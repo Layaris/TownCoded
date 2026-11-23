@@ -1481,3 +1481,51 @@ body:has(.world-page) .chat-fab,
 body:has(.world-page) .daily-fab {
   bottom: 72px;
 }
+
+.chat-fab {
+  overflow: visible;
+}
+.unread-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--bg, #14101f);
+}
+.daily-fab {
+  font-size: 15px;
+  animation: gift-pulse 2.4s ease-in-out infinite;
+}
+.daily-fab .daily-fab-text {
+  font-size: 13px;
+  font-weight: 700;
+  margin-left: 4px;
+}
+@keyframes gift-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 209, 102, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(255, 209, 102, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .daily-fab {
+    animation: none;
+  }
+}
+@media (max-width: 520px) {
+  .daily-fab .daily-fab-text {
+    font-size: 12px;
+  }
+}

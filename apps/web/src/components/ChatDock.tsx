@@ -15,6 +15,7 @@ interface ChatMessage {
 }
 
 const BLOCK_KEY = 'tc_chat_blocked';
+const SEEN_KEY = 'tc_chat_seen';
 const readBlocked = (): string[] => {
   try {
     return JSON.parse(localStorage.getItem(BLOCK_KEY) ?? '[]') as string[];
@@ -24,8 +25,8 @@ const readBlocked = (): string[] => {
 };
 
 /**
- * Global chat for signed-in humans. Closed by default; the live socket only exists while it is open,
- * so a closed chat costs nothing. Blocking is kept in this browser only.
+ * Global chat for signed-in humans. Closed by default; a hibernating live socket counts unread messages,
+ * (one request per page load). Blocking is kept in this browser only.
  */
 export function ChatDock() {
   const { t, lang } = useLang();
@@ -48,8 +49,26 @@ export function ChatDock() {
     return () => window.removeEventListener('tc-session', check);
   }, []);
 
+  // Last message this browser has seen, to count unread ones while the chat is closed.
+  const [seen, setSeen] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem(SEEN_KEY) ?? 0);
+    } catch {
+      return 0;
+    }
+  });
+  const markSeen = (id: number) => {
+    setSeen(id);
+    try {
+      localStorage.setItem(SEEN_KEY, String(id));
+    } catch {
+      // ignore
+    }
+  };
+
+  // The socket stays open (hibernating) for signed-in humans: one request per page load, unread counts for free.
   useEffect(() => {
-    if (!open) return;
+    if (!signedIn) return;
     let ws: WebSocket | null = null;
     let stop = false;
     let retry = 1000;
@@ -77,7 +96,13 @@ export function ChatDock() {
       stop = true;
       ws?.close();
     };
-  }, [open]);
+  }, [signedIn]);
+
+  const lastId = msgs.length ? msgs[msgs.length - 1]!.id : 0;
+  useEffect(() => {
+    if (open && lastId > seen) markSeen(lastId);
+  }, [open, lastId]);
+  const unread = open ? 0 : msgs.filter((m) => m.id > seen && m.tag !== you && !blocked.includes(m.tag)).length;
 
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
@@ -116,8 +141,9 @@ export function ChatDock() {
   return (
     <>
       {!open && (
-        <button className="btn chat-fab" onClick={() => setOpen(true)} aria-label={c.open}>
+        <button className="btn chat-fab" onClick={() => setOpen(true)} aria-label={unread ? c.unread(unread) : c.open}>
           💬
+          {unread > 0 && <span className="unread-badge">{unread > 99 ? '99+' : unread}</span>}
         </button>
       )}
       {open && (

@@ -394,6 +394,7 @@ const en = {
   },
   daily: {
     title: 'Daily gift',
+    fab: (ki: number) => `Claim today’s gift · ${ki} Ki`,
     subtitle: 'Drop by once a day: a small gift of Ki for your spirit, a free capsule on day 7.',
     day: (n: number) => `Day ${n}`,
     claim: (ki: number) => `Claim ${ki} Ki`,
@@ -409,6 +410,7 @@ const en = {
   chat: {
     title: 'Global chat',
     open: 'Open the chat',
+    unread: (n: number) => `Open the chat: ${n} unread`,
     close: 'Close',
     empty: 'No messages in the last 72 hours. Say hi!',
     placeholder: 'Write a message…',
@@ -888,6 +890,7 @@ const it: Dict = {
   },
   daily: {
     title: 'Regalo del giorno',
+    fab: (ki: number) => `Riscatta il regalo di oggi · ${ki} Ki`,
     subtitle: 'Passa una volta al giorno: un piccolo regalo di Ki per il tuo spirito, una capsula gratis al 7° giorno.',
     day: (n: number) => `Giorno ${n}`,
     claim: (ki: number) => `Riscatta ${ki} Ki`,
@@ -903,6 +906,7 @@ const it: Dict = {
   chat: {
     title: 'Chat globale',
     open: 'Apri la chat',
+    unread: (n: number) => `Apri la chat: ${n} da leggere`,
     close: 'Chiudi',
     empty: 'Nessun messaggio nelle ultime 72 ore. Saluta tu per primo!',
     placeholder: 'Scrivi un messaggio…',

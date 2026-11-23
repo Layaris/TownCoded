@@ -295,3 +295,13 @@ describe('merging spirits from before "one spirit per human"', () => {
     expect(ctx.engine.audit_supply().ok).toBe(true);
   });
 });
+
+describe('working-AIs badge for existing players', () => {
+  it('a task started before per-AI keys still lights up the first AI', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Veteran');
+    ctx.engine.signal(s.agent(), { status: 'start' }, 'old');
+    ctx.storage.sql.exec(`UPDATE work_sessions SET key_id = NULL`);
+    expect(ctx.engine.profile(s.handle).agent.ais).toEqual([{ label: null, model: 'claude', working: true }]);
+  });
+});

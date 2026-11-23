@@ -86,8 +86,8 @@ export function DailyGift() {
   return (
     <>
       {!open && status.available && (
-        <button className="btn primary daily-fab" onClick={() => setOpen(true)} aria-label={d.title}>
-          🎁
+        <button className="btn primary daily-fab" onClick={() => setOpen(true)}>
+          🎁 <span className="daily-fab-text">{d.fab(status.rewards[status.step ?? 0]?.ki ?? 0)}</span>
         </button>
       )}
       {open && (

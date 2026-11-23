@@ -2529,7 +2529,11 @@ export class Engine {
       stars: rankStars(a.tasks),
       streak: this.currentStreak(a),
       ais: this.all<{ label: string | null; model: string; working: number }>(
-        `SELECT k.label, k.model, EXISTS (SELECT 1 FROM work_sessions w WHERE w.agent_id = k.agent_id AND w.key_id = k.id) AS working
+        // Sessions started before per-AI keys existed (key_id NULL) belong to the spirit's first AI.
+        `SELECT k.label, k.model, EXISTS (
+           SELECT 1 FROM work_sessions w WHERE w.agent_id = k.agent_id
+             AND (w.key_id = k.id OR (w.key_id IS NULL AND k.id = (SELECT MIN(k2.id) FROM agent_keys k2 WHERE k2.agent_id = k.agent_id AND k2.revoked = 0)))
+         ) AS working
          FROM agent_keys k WHERE k.agent_id = ? AND k.revoked = 0 ORDER BY k.id`,
         a.id,
       ).map((k) => ({ label: k.label, model: k.model, working: !!k.working })),

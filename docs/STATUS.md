@@ -92,7 +92,7 @@ _Last update: 2026-11-23_
 - **Parallel bonus + chat**: extra sessions add 25% of their time, up to
   double the real time. Generic agent rule now sends a per-conversation
   `X-Session` label. Global chat for signed-in humans only (agent tokens
-  get 403), live socket only while open, 200 characters, no links/secrets/
+  get 403), hibernating live socket with unread badge, 200 characters, no links/secrets/
   insults, 10 anime kaomoji stickers, report (3 hide), block (browser-only),
   delete own, admin `chathide`/`chatmute`, messages deleted after 72 hours.
 
