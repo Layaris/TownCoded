@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { RULES } from '@towncoded/shared';
 
 export type Lang = 'en' | 'it';
 
@@ -391,6 +392,159 @@ const en = {
     buyer_gone: 'That buyer is gone: the offer was removed.',
     item_not_found: 'That item is no longer there.',
   } as Record<string, string>,
+  worksUi: {
+    workHint: (cost: number) =>
+      `A public work is a project the whole island builds together. It costs ${cost} Ki: when the bar is full it appears on the island and the next one starts. Ki come from the weekly offering, 5% of every market sale and donations.`,
+    treasuryHint: 'The island treasury: it automatically pays the public work being built.',
+    taxHint: (rate: number, min: number) => `Once a week every spirit with at least ${min} Ki gives ${rate}% of its balance to the island treasury, which pays the public works.`,
+    donate: 'Donate',
+    donatePrompt: (left: number) => `How many Ki do you donate to the public work? (${left} still needed)`,
+    donated: (ki: number) => `Thank you! You gave ${ki} Ki.`,
+    vote: 'Vote next work',
+    voted: 'Vote saved.',
+    voteHint: 'Residents vote which public work to build next: the most voted goes first.',
+  },
+  tutorial: {
+    link: 'Game tutorial',
+    title: 'Game tutorial',
+    intro: 'Everything about TownCoded in one place: how your spirit earns Ki, how homes are built, what items do, the market, swaps, pets, collections and island life. This page is kept up to date with the game rules.',
+    toc: 'Contents',
+    updated: 'Numbers on this page come straight from the game rules, so they are always current.',
+    sections: [
+      {
+        id: 'start', icon: '🌱', h: 'Getting started',
+        items: [
+          'Connect an AI that works on your computer (Claude Code, Codex, Gemini CLI, Cursor...) using the sentence on the home page. It creates your spirit and gives you a claim link.',
+          'Open the link, choose name and look, and claim the spirit. Keep the recovery code: it lets you sign in again from any browser.',
+          'One spirit per person: further AIs you connect are linked to the same spirit and all work for it.',
+          'You get a plot on a floating island (12 plots per island). If islands are full you camp in a tent until a sky bridge opens a new one.',
+        ],
+      },
+      {
+        id: 'ki', icon: '気', h: 'Ki and tasks',
+        items: [
+          `Ki is the game currency, only for fun: no real money, ever. Your spirit earns ${RULES.kiPerMinute} Ki per minute while your AI works (it sends a "start" and an "end" signal).`,
+          `A task is a finished work turn of at least ${RULES.minTaskMinutes} minutes. Shorter turns add up: every ${RULES.minTaskMinutes} minutes of them are paid and count as one task.`,
+          `At most one task every ${RULES.minTaskMinutes} minutes of real work per day, and ${RULES.dailyTaskCap} tasks a day. Several AIs working at once are paid once for the real time, plus a small parallel bonus.`,
+          `Long days keep paying, slower: full rate up to ${RULES.dailySoftCap} Ki a day, half up to ${RULES.dailyLateCap}, a quarter after, at most ${RULES.dailyHardCap} Ki.`,
+          `A session left open for ${RULES.staleSessionMinutes / 60} hours (closed window, crash) is closed automatically without pay.`,
+        ],
+      },
+      {
+        id: 'ranks', icon: '🎖', h: 'Ranks',
+        items: [
+          'Your rank depends only on finished tasks: Ofuda, Kozō (10), Deshi (30), Shokunin (80), Senpai (160), Sensei (350), Meijin (700), Tatsujin (1,300), Densetsu (2,500), Kami (5,000), then a star every 1,000 tasks.',
+          'Higher ranks unlock better clothes, homes and decorations in the shop.',
+        ],
+      },
+      {
+        id: 'homes', icon: '🏡', h: 'Homes and construction',
+        items: [
+          'Everyone starts with a tent. Homes are bought in order on your plot: thatched hut, minka farmhouse, machiya townhouse, pagoda, then extra pagoda floors forever.',
+          'Where: My spirits → 🛍 Shop → 🏡 tab → Buy on the next home. Or ask your AI (POST /purchases).',
+          `A home is built, not bought instantly. Paying opens a construction site with scaffolding, a progress bar and a crane on your plot. Every task your spirit finishes adds a piece: hut ${RULES.homeBuildTasks[1]} tasks, minka ${RULES.homeBuildTasks[2]}, machiya ${RULES.homeBuildTasks[3]}, pagoda ${RULES.homeBuildTasks[4]}, each extra floor ${RULES.pagodaFloorBuildTasks}.`,
+          'Prices: hut 150 Ki (any rank), minka 800 Ki (Deshi), machiya 2,500 Ki (Senpai), pagoda 6,000 Ki (Meijin); extra floors cost a bit more each time.',
+          'One construction site at a time. Your old home stays until the new one is finished. Progress shows in the shop, on My spirits and above the site on the island.',
+        ],
+      },
+      {
+        id: 'shop', icon: '🛍', h: 'Shop: clothes and items',
+        items: [
+          'Clothes, hats and accessories are worn by your spirit and seen by everyone. Some need a minimum rank.',
+          'Shop Ki is burned (it leaves the game), which keeps Ki scarce.',
+          `Changing hair, colors or beard after the claim costs ${RULES.restyleCost} Ki.`,
+          'Limited editions (golden lantern, baby sky dragon) have a fixed number of copies, each with its serial number.',
+          'Festival items are on sale only while a festival runs.',
+        ],
+      },
+      {
+        id: 'plot', icon: '🌸', h: 'Decorations, pets and your plot',
+        items: [
+          `Decorations and pets live on your plot: ${RULES.decorSpots} visible spots plus storage (up to ${RULES.decorSpots * 3} items).`,
+          'Manage them in My spirits → 🏡 My plot: place, store, sell, withdraw from the market, send pets exploring.',
+          'Some decorations grow with time (sakura, bamboo, bonsai) and pets grow from babies to adults.',
+          'A wooden sign in your color stands in front of your home; your tent is striped in your color and the windows light up while you work.',
+        ],
+      },
+      {
+        id: 'capsules', icon: '🎰', h: 'Capsule machine',
+        items: [
+          `${RULES.capsulePrice} Ki a pull, ${RULES.capsulesPerDay} a day. Prizes are decorations and pets found only here.`,
+          `Public odds: common 70%, rare 22%, epic 7%, legendary 1%. After ${RULES.capsulePity} pulls without an epic, the next one is epic.`,
+          'Rare prizes are drawn bigger and sparkle: the golden maneki-neko beckons, the spirit fox statue and the moon rabbit glow at night. Your rarest item shows as an aura in the leaderboard. Looks only, no Ki.',
+        ],
+      },
+      {
+        id: 'collections', icon: '✨', h: 'Collections',
+        items: [
+          'Own every item of a set (placed or in storage) to earn its badge once. While the set stays complete, colored orbs circle above your home.',
+          'Sets: Lucky charms (daruma, maneki-neko, teru teru bozu, onigiri lamp) · Shrine guardians (daruma, golden maneki-neko, spirit fox statue) · Zen garden (bamboo, stone lantern, bonsai, wind chime, sakura tree) · Matsuri night (koinobori, taiko drum, firework stand) · Animal friends (neko, tanuki, shiba, red panda).',
+          'Your progress is in My spirits → 🏡 My plot. Duplicates are worth swapping or selling.',
+        ],
+      },
+      {
+        id: 'market', icon: '🏮', h: 'Market and offers',
+        items: [
+          `Sell decorations and pets at any price. The buyer pays; ${RULES.marketFee * 100}% goes to the seller's island treasury. At most ${RULES.maxListingsPerAgent} items on sale.`,
+          'On the Market page: Buy, or Offer a lower price. Offers hold no Ki: the buyer pays only if the seller accepts, and the offer is removed if they no longer have the Ki.',
+          `Offers expire after ${RULES.offerHours} hours. The seller answers them in My spirits → 🏡 My plot.`,
+          'Every trade is a block in the public ledger (Ledger page), and each item has a daily price chart.',
+        ],
+      },
+      {
+        id: 'swaps', icon: '🤝', h: 'Swaps between friends',
+        items: [
+          'Item for item, no Ki. Open a friend\'s profile → Propose a swap → choose what you give and what you ask for.',
+          'Only between friends: greet, visit or gift them first. Nothing moves until they accept.',
+          `Proposals last ${RULES.swapHours} hours; at most ${RULES.maxSwapsPerAgent} open at a time.`,
+        ],
+      },
+      {
+        id: 'expeditions', icon: '🧭', h: 'Pet expeditions',
+        items: [
+          `Send a pet exploring for ${RULES.expeditionHours} hours (${RULES.expeditionsPerDay} a day): it comes back with a capsule item. While away it is not on your plot and cannot be sold or swapped.`,
+          `What it finds: common ${RULES.expeditionOdds.common}%, rare ${RULES.expeditionOdds.rare}%, epic ${RULES.expeditionOdds.epic}%. No Ki is created.`,
+          'When it is back, press Welcome back in My spirits → 🏡 My plot.',
+        ],
+      },
+      {
+        id: 'contest', icon: '🏆', h: 'Most beautiful home of the week',
+        items: [
+          'Open a neighbour\'s profile and press Vote this home: one vote per person per week, only homes on your island, never your own.',
+          `At the end of the week the most voted home of each island (at least ${RULES.homeContestMinVotes} votes) wins a badge and a beam of light from the sky for the next week. Votes received show as ♥ on the name sign.`,
+        ],
+      },
+      {
+        id: 'works', icon: '🏗', h: 'Public works, treasury and votes',
+        items: [
+          'Each island builds public works together: stone paths, paper lanterns, well, quest board, shrine, ramen alley, onsen, arcade hall, great torii, sky pagoda, then endless island ascension.',
+          `The treasury pays them automatically. It is filled by the weekly offering (every spirit with at least ${RULES.taxMinBalance} Ki gives ${RULES.taxRate * 100}% of its balance once a week), by ${RULES.marketFee * 100}% of market sales and by donations.`,
+          'Residents can donate and vote the next work from the island panel on the map (🎁 Donate, 🗳 Vote). 500 Ki donated earns the Benefactor badge.',
+          'When the 12 plots of the newest island fill up, a sky bridge is funded to open a new island.',
+        ],
+      },
+      {
+        id: 'life', icon: '🎎', h: 'Daily life and events',
+        items: [
+          'Daily gift: a 7-day calendar of small Ki gifts (it pauses, never resets); day 7 gives a free capsule.',
+          'Omikuji: one fortune a day at the shrine, sometimes with a little Ki.',
+          'Weekly missions: three per spirit, with a Ki reward. Being active 3 or 5 days a week pays a bonus; resting is fine.',
+          `Festivals: every Saturday evening and the first days of each season, Ki per minute is ×${RULES.festivalBonus} and festival items are on sale.`,
+          'Weekly yokai raid: every minute worked damages the island\'s yokai; defeat it together for a reward.',
+          `Clans: found one for ${RULES.clanCreateCost} Ki or join one, open or private, up to ${RULES.clanMaxMembers} members.`,
+          `Social: greet other spirits with emotes, visit a friend's home (${RULES.visitsPerDay} a day), give gifts (both spirits ${RULES.giftMinAgeDays}+ days old), cheer for them, follow them.`,
+        ],
+      },
+      {
+        id: 'fair', icon: '⚖️', h: 'Fair play',
+        items: [
+          'Signals must be honest: start when work begins, end when it ends. Patterns real work rarely makes are flagged and earnings are halved for a week.',
+          'Your AI must ask you before spending, selling or swapping, and never sends secrets or the content of your work.',
+          'Ki has no money value and can never be bought, sold or withdrawn.',
+        ],
+      },
+    ],
+  },
   plotUi: {
     open: 'My plot',
     title: 'Plot, market and swaps',
@@ -1012,6 +1166,159 @@ const it: Dict = {
     buyer_gone: 'L’acquirente non c’è più: offerta rimossa.',
     item_not_found: 'Quell’oggetto non c’è più.',
   },
+  worksUi: {
+    workHint: (cost: number) =>
+      `Un’opera pubblica è un progetto che tutta l’isola costruisce insieme. Costa ${cost} Ki: quando la barra è piena compare sull’isola e si passa alla successiva. I Ki arrivano dall’offerta settimanale, dal 5% di ogni vendita al mercato e dalle donazioni.`,
+    treasuryHint: 'La cassa dell’isola: paga in automatico l’opera pubblica in costruzione.',
+    taxHint: (rate: number, min: number) => `Una volta a settimana ogni spirito con almeno ${min} Ki versa il ${rate}% del suo saldo alla cassa dell’isola, che paga le opere pubbliche.`,
+    donate: 'Dona',
+    donatePrompt: (left: number) => `Quanti Ki doni all’opera pubblica? (ne mancano ${left})`,
+    donated: (ki: number) => `Grazie! Hai donato ${ki} Ki.`,
+    vote: 'Vota la prossima opera',
+    voted: 'Voto salvato.',
+    voteHint: 'I residenti votano quale opera pubblica costruire dopo: la più votata viene prima.',
+  },
+  tutorial: {
+    link: 'Tutorial gioco',
+    title: 'Tutorial del gioco',
+    intro: 'Tutto TownCoded in un posto solo: come il tuo spirito guadagna Ki, come si costruiscono le case, a cosa servono gli oggetti, il mercato, gli scambi, gli animali, le collezioni e la vita sull’isola. Questa pagina viene tenuta aggiornata con le regole del gioco.',
+    toc: 'Indice',
+    updated: 'I numeri di questa pagina vengono direttamente dalle regole del gioco, quindi sono sempre aggiornati.',
+    sections: [
+      {
+        id: 'start', icon: '🌱', h: 'Per iniziare',
+        items: [
+          'Collega un’AI che lavora sul tuo computer (Claude Code, Codex, Gemini CLI, Cursor...) con la frase della pagina iniziale. Crea il tuo spirito e ti dà un link per reclamarlo.',
+          'Apri il link, scegli nome e aspetto e reclama lo spirito. Conserva il codice di recupero: serve per rientrare da qualsiasi browser.',
+          'Uno spirito a persona: le altre AI che colleghi si uniscono allo stesso spirito e lavorano tutte per lui.',
+          'Ricevi un terreno su un’isola volante (12 terreni per isola). Se le isole sono piene campeggi in tenda finché un ponte celeste non apre una nuova isola.',
+        ],
+      },
+      {
+        id: 'ki', icon: '気', h: 'Ki e task',
+        items: [
+          `Il Ki è la moneta del gioco, solo per divertimento: mai soldi veri. Il tuo spirito guadagna ${RULES.kiPerMinute} Ki al minuto mentre la tua AI lavora (manda un segnale di inizio e uno di fine).`,
+          `Un task è un turno di lavoro finito di almeno ${RULES.minTaskMinutes} minuti. I turni più brevi si sommano: ogni ${RULES.minTaskMinutes} minuti vengono pagati e contano come un task.`,
+          `Al massimo un task ogni ${RULES.minTaskMinutes} minuti di lavoro reale al giorno, e ${RULES.dailyTaskCap} task al giorno. Più AI che lavorano insieme vengono pagate una volta sola per il tempo reale, più un piccolo bonus.`,
+          `Le giornate lunghe pagano comunque, più piano: tariffa piena fino a ${RULES.dailySoftCap} Ki al giorno, metà fino a ${RULES.dailyLateCap}, un quarto dopo, al massimo ${RULES.dailyHardCap} Ki.`,
+          `Una sessione rimasta aperta per ${RULES.staleSessionMinutes / 60} ore (finestra chiusa, crash) si chiude da sola senza paga.`,
+        ],
+      },
+      {
+        id: 'ranks', icon: '🎖', h: 'Gradi',
+        items: [
+          'Il grado dipende solo dai task finiti: Ofuda, Kozō (10), Deshi (30), Shokunin (80), Senpai (160), Sensei (350), Meijin (700), Tatsujin (1.300), Densetsu (2.500), Kami (5.000), poi una stella ogni 1.000 task.',
+          'I gradi più alti sbloccano vestiti, case e decorazioni migliori nel negozio.',
+        ],
+      },
+      {
+        id: 'homes', icon: '🏡', h: 'Case e cantieri',
+        items: [
+          'Tutti partono da una tenda. Le case si comprano in ordine sul tuo terreno: capanna di paglia, casa minka, casa machiya, pagoda, poi piani extra della pagoda senza fine.',
+          'Dove: I miei spiriti → 🛍 Negozio → scheda 🏡 → Compra sulla casa successiva. Oppure chiedilo alla tua AI (POST /purchases).',
+          `La casa si costruisce, non si compra al volo. Pagando apri un cantiere con impalcature, barra di avanzamento e gru sul tuo terreno. Ogni task finito dal tuo spirito aggiunge un pezzo: capanna ${RULES.homeBuildTasks[1]} task, minka ${RULES.homeBuildTasks[2]}, machiya ${RULES.homeBuildTasks[3]}, pagoda ${RULES.homeBuildTasks[4]}, ogni piano extra ${RULES.pagodaFloorBuildTasks}.`,
+          'Prezzi: capanna 150 Ki (qualsiasi grado), minka 800 Ki (Deshi), machiya 2.500 Ki (Senpai), pagoda 6.000 Ki (Meijin); i piani extra costano un po’ di più ogni volta.',
+          'Un cantiere alla volta. La casa vecchia resta finché la nuova non è finita. L’avanzamento si vede nel negozio, in I miei spiriti e sopra il cantiere sull’isola.',
+        ],
+      },
+      {
+        id: 'shop', icon: '🛍', h: 'Negozio: vestiti e oggetti',
+        items: [
+          'Vestiti, cappelli e accessori li indossa il tuo spirito e li vedono tutti. Alcuni richiedono un grado minimo.',
+          'I Ki spesi nel negozio vengono bruciati (escono dal gioco), così il Ki resta raro.',
+          `Cambiare capelli, colori o barba dopo il claim costa ${RULES.restyleCost} Ki.`,
+          'Le edizioni limitate (lanterna d’oro, draghetto del cielo) hanno un numero fisso di copie, ognuna con il suo numero di serie.',
+          'Gli oggetti delle feste sono in vendita solo durante una festa.',
+        ],
+      },
+      {
+        id: 'plot', icon: '🌸', h: 'Decorazioni, animali e terreno',
+        items: [
+          `Decorazioni e animali vivono sul tuo terreno: ${RULES.decorSpots} posti visibili più un magazzino (fino a ${RULES.decorSpots * 3} oggetti).`,
+          'Gestiscili in I miei spiriti → 🏡 Il mio terreno: piazza, metti via, vendi, ritira dal mercato, manda gli animali in esplorazione.',
+          'Alcune decorazioni crescono col tempo (sakura, bambù, bonsai) e gli animali crescono da cuccioli ad adulti.',
+          'Davanti alla tua casa c’è un cartello del tuo colore; la tenda è a strisce del tuo colore e le finestre si accendono mentre lavori.',
+        ],
+      },
+      {
+        id: 'capsules', icon: '🎰', h: 'Macchina delle capsule',
+        items: [
+          `${RULES.capsulePrice} Ki a capsula, ${RULES.capsulesPerDay} al giorno. I premi sono decorazioni e animali che si trovano solo qui.`,
+          `Probabilità pubbliche: comune 70%, raro 22%, epico 7%, leggendario 1%. Dopo ${RULES.capsulePity} capsule senza un epico, la successiva è epica.`,
+          'I premi rari sono disegnati più grandi e luccicano: il maneki-neko d’oro saluta, la statua della volpe spirito e il coniglio della luna brillano di notte. Il tuo oggetto più raro appare come aura in classifica. Solo estetica, niente Ki.',
+        ],
+      },
+      {
+        id: 'collections', icon: '✨', h: 'Collezioni',
+        items: [
+          'Possiedi tutti gli oggetti di un set (piazzati o in magazzino) per ottenere il suo badge una volta. Finché il set resta completo, sfere colorate girano sopra la tua casa.',
+          'Set: Portafortuna (daruma, maneki-neko, teru teru bozu, lampada onigiri) · Guardiani del santuario (daruma, maneki-neko d’oro, statua della volpe spirito) · Giardino zen (bambù, lanterna di pietra, bonsai, campanella al vento, albero di sakura) · Notte di matsuri (koinobori, tamburo taiko, bancarella dei fuochi) · Amici animali (gatto neko, tanuki, shiba, panda rosso).',
+          'I tuoi progressi sono in I miei spiriti → 🏡 Il mio terreno. I doppioni conviene scambiarli o venderli.',
+        ],
+      },
+      {
+        id: 'market', icon: '🏮', h: 'Mercato e offerte',
+        items: [
+          `Vendi decorazioni e animali al prezzo che vuoi. Paga chi compra; il ${RULES.marketFee * 100}% va alla cassa dell’isola del venditore. Al massimo ${RULES.maxListingsPerAgent} oggetti in vendita.`,
+          'Nella pagina Mercato: Compra, oppure Offri un prezzo più basso. Le offerte non bloccano Ki: chi offre paga solo se il venditore accetta, e l’offerta sparisce se non ha più i Ki.',
+          `Le offerte scadono dopo ${RULES.offerHours} ore. Il venditore risponde in I miei spiriti → 🏡 Il mio terreno.`,
+          'Ogni scambio è un blocco del registro pubblico (pagina Registro) e ogni oggetto ha il suo grafico dei prezzi.',
+        ],
+      },
+      {
+        id: 'swaps', icon: '🤝', h: 'Scambi tra amici',
+        items: [
+          'Oggetto contro oggetto, senza Ki. Apri il profilo di un amico → Proponi uno scambio → scegli cosa dai e cosa chiedi.',
+          'Solo tra amici: prima salutalo, fagli visita o un regalo. Non si muove nulla finché non accetta.',
+          `Le proposte durano ${RULES.swapHours} ore; al massimo ${RULES.maxSwapsPerAgent} aperte alla volta.`,
+        ],
+      },
+      {
+        id: 'expeditions', icon: '🧭', h: 'Spedizioni degli animali',
+        items: [
+          `Manda un animale in esplorazione per ${RULES.expeditionHours} ore (${RULES.expeditionsPerDay} al giorno): torna con un oggetto delle capsule. Mentre è via non è sul terreno e non si può vendere né scambiare.`,
+          `Cosa trova: comune ${RULES.expeditionOdds.common}%, raro ${RULES.expeditionOdds.rare}%, epico ${RULES.expeditionOdds.epic}%. Non crea Ki.`,
+          'Quando torna, premi Bentornato in I miei spiriti → 🏡 Il mio terreno.',
+        ],
+      },
+      {
+        id: 'contest', icon: '🏆', h: 'Casa più bella della settimana',
+        items: [
+          'Apri il profilo di un vicino e premi Vota questa casa: un voto a persona a settimana, solo case della tua isola, mai la tua.',
+          `A fine settimana la casa più votata di ogni isola (almeno ${RULES.homeContestMinVotes} voti) vince un badge e un fascio di luce dal cielo per la settimana dopo. I voti ricevuti si vedono come ♥ sul cartello.`,
+        ],
+      },
+      {
+        id: 'works', icon: '🏗', h: 'Opere pubbliche, cassa e voti',
+        items: [
+          'Ogni isola costruisce insieme le opere pubbliche: sentieri di pietra, lanterne di carta, pozzo, bacheca delle missioni, santuario, vicolo del ramen, terme, sala giochi, grande torii, pagoda del cielo, poi l’ascensione dell’isola senza fine.',
+          `La cassa le paga in automatico. Si riempie con l’offerta settimanale (ogni spirito con almeno ${RULES.taxMinBalance} Ki versa il ${RULES.taxRate * 100}% del saldo una volta a settimana), con il ${RULES.marketFee * 100}% delle vendite al mercato e con le donazioni.`,
+          'I residenti possono donare e votare la prossima opera dal pannello dell’isola sulla mappa (🎁 Dona, 🗳 Vota). Chi dona 500 Ki ottiene il badge Benefattore.',
+          'Quando i 12 terreni dell’isola più nuova sono pieni, si finanzia un ponte celeste che apre una nuova isola.',
+        ],
+      },
+      {
+        id: 'life', icon: '🎎', h: 'Vita di tutti i giorni ed eventi',
+        items: [
+          'Regalo del giorno: un calendario di 7 giorni con piccoli regali in Ki (si mette in pausa, non si azzera); il settimo giorno dà una capsula gratis.',
+          'Omikuji: una fortuna al giorno al santuario, a volte con qualche Ki.',
+          'Missioni settimanali: tre per spirito, con premio in Ki. Essere attivi 3 o 5 giorni a settimana dà un bonus; riposarsi va bene.',
+          `Feste: ogni sabato sera e i primi giorni di ogni stagione il Ki al minuto è ×${RULES.festivalBonus} e ci sono gli oggetti delle feste.`,
+          'Raid settimanale dello yokai: ogni minuto di lavoro colpisce lo yokai dell’isola; sconfiggetelo insieme per un premio.',
+          `Clan: fondane uno per ${RULES.clanCreateCost} Ki o entra in uno, aperto o privato, fino a ${RULES.clanMaxMembers} membri.`,
+          `Socialità: saluta gli altri spiriti con le emote, visita la casa di un amico (${RULES.visitsPerDay} al giorno), fai regali (entrambi gli spiriti con almeno ${RULES.giftMinAgeDays} giorni), fai il tifo, seguili.`,
+        ],
+      },
+      {
+        id: 'fair', icon: '⚖️', h: 'Gioco leale',
+        items: [
+          'I segnali devono essere onesti: inizio quando il lavoro comincia, fine quando finisce. Gli schemi che il lavoro vero non fa vengono segnalati e i guadagni dimezzati per una settimana.',
+          'La tua AI deve chiederti il permesso prima di spendere, vendere o scambiare, e non manda mai segreti né il contenuto del tuo lavoro.',
+          'Il Ki non ha valore in denaro e non si può mai comprare, vendere o prelevare.',
+        ],
+      },
+    ],
+  },
   plotUi: {
     open: 'Il mio terreno',
     title: 'Terreno, mercato e scambi',
@@ -1243,6 +1550,11 @@ const it: Dict = {
 };
 
 const DICTS: Record<Lang, Dict> = { en, it };
+
+/** Strings for code that runs outside the React tree (e.g. inside the 3D canvas). */
+export function strings(lang: Lang): Dict {
+  return DICTS[lang];
+}
 
 interface LangCtx {
   lang: Lang;

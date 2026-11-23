@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html, Sparkles } from '@react-three/drei';
+import { Billboard, Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
 import { DECOR_SPOTS, decorParts, homeParts, petParts, treeParts, workParts } from './models';
@@ -8,6 +8,8 @@ import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, plotPlacement, plotToWorld, workP
 import { Terrain } from './Terrain';
 import { V, glowMaterial, glowTexture, seeded } from './voxel';
 import { Vox } from './Vox';
+import { Hint } from '../components/Hint';
+import { strings } from '../i18n';
 
 /** Who lives on each plot (by owner tag): shown on the name sign, lit windows while working. */
 export interface Resident {
@@ -213,15 +215,74 @@ function HomeSite({ at, ry, build, showLabel }: { at: THREE.Vector3; ry: number;
           return parts;
         }}
       />
+      {/* The symbol floats well above the label, so both stay visible. */}
+      <BuildProgress y={(h + 2) * V + 1.5} pct={pct} />
       {showLabel && (
-        <Html position={[0, (h + 3) * V, 0]} zIndexRange={[14, 0]} style={{ pointerEvents: 'none' }}>
+        <Html position={[0, (h + 2) * V, 0]} zIndexRange={[14, 0]} style={{ pointerEvents: 'none' }}>
           <div className="label3d">
             <span className="tag work-label">
-              🏗 {build.done}/{build.need}
+              🏗 {Math.floor(pct * 100)}% · {build.done}/{build.need}
             </span>
           </div>
         </Html>
       )}
+    </group>
+  );
+}
+
+/**
+ * Always-visible construction symbol over a home being built: a progress bar that faces the camera,
+ * a little crane hook that swings, and a blinking work light.
+ */
+function BuildProgress({ y, pct }: { y: number; pct: number }) {
+  const hook = useRef<THREE.Group>(null);
+  const light = useRef<THREE.SpriteMaterial>(null);
+  useFrame(() => {
+    const t = performance.now() / 1000;
+    if (hook.current) hook.current.rotation.z = Math.sin(t * 1.6) * 0.25;
+    if (light.current) light.current.opacity = 0.35 + (Math.sin(t * 5) > 0 ? 0.5 : 0);
+  });
+  const w = 2.2;
+  return (
+    <group position={[0, y, 0]} scale={1.25}>
+      <Billboard>
+        <mesh position={[0, 0, -0.01]}>
+          <planeGeometry args={[w + 0.12, 0.34]} />
+          <meshBasicMaterial color="#2b2000" transparent opacity={0.8} depthWrite={false} />
+        </mesh>
+        <mesh position={[(-w / 2) * (1 - pct), 0, 0]}>
+          <planeGeometry args={[Math.max(0.02, w * pct), 0.22]} />
+          <meshBasicMaterial color="#ffd166" depthWrite={false} />
+        </mesh>
+        {[0.25, 0.5, 0.75].map((k) => (
+          <mesh key={k} position={[-w / 2 + w * k, 0, 0.01]}>
+            <planeGeometry args={[0.03, 0.22]} />
+            <meshBasicMaterial color="#2b2000" transparent opacity={0.6} depthWrite={false} />
+          </mesh>
+        ))}
+      </Billboard>
+      {/* Crane arm with a swinging hook above the bar. */}
+      <mesh position={[0.2, 0.75, 0]}>
+        <boxGeometry args={[1.8, 0.08, 0.08]} />
+        <meshStandardMaterial color="#f2a900" />
+      </mesh>
+      <mesh position={[-0.7, 0.45, 0]}>
+        <boxGeometry args={[0.08, 0.7, 0.08]} />
+        <meshStandardMaterial color="#f2a900" />
+      </mesh>
+      <group ref={hook} position={[0.9, 0.75, 0]}>
+        <mesh position={[0, -0.22, 0]}>
+          <boxGeometry args={[0.02, 0.44, 0.02]} />
+          <meshStandardMaterial color="#444" />
+        </mesh>
+        <mesh position={[0, -0.48, 0]}>
+          <boxGeometry args={[0.16, 0.12, 0.16]} />
+          <meshStandardMaterial color="#c49a50" />
+        </mesh>
+      </group>
+      <sprite position={[-0.7, 0.85, 0]} scale={[0.5, 0.5, 1]}>
+        <spriteMaterial ref={light} map={glowTexture()} color="#ff9f1c" transparent depthWrite={false} blending={THREE.AdditiveBlending} />
+      </sprite>
     </group>
   );
 }
@@ -403,6 +464,7 @@ function Steam({ at }: { at: { x: number; z: number } }) {
 
 /** Scaffolding where the island's current public work is being built. */
 function Construction({ work, lang, showLabel }: { work: WorkView; lang: 'en' | 'it'; showLabel: boolean }) {
+  const hint = strings(lang).worksUi.workHint(work.cost);
   const p = workPlace(work.id);
   const pct = Math.min(100, Math.floor((work.funded / work.cost) * 100));
   const def = WORK_BY_ID.get(work.id);
@@ -429,6 +491,7 @@ function Construction({ work, lang, showLabel }: { work: WorkView; lang: 'en' | 
           <div className="label3d">
             <span className="tag work-label">
               🏗 {def?.name[lang] ?? work.id} · {pct}% · {work.funded}/{work.cost}
+              <Hint text={hint} />
             </span>
           </div>
         </Html>

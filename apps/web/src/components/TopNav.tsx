@@ -37,10 +37,15 @@ export function TopNav({ overlay = false, hud }: { overlay?: boolean; hud?: Reac
   const cls = (p: string) => (path.startsWith(p) ? 'active' : undefined);
   return (
     <header className={`topnav${overlay ? ' overlay' : ''}`}>
-      <a className="brand" href="/">
-        <BrandMark />
-        Town<b>Coded</b>
-      </a>
+      <div className="brand-wrap">
+        <a className="brand" href="/">
+          <BrandMark />
+          Town<b>Coded</b>
+        </a>
+        <a className={`tutorial-link ${cls('/tutorial') ?? ''}`} href="/tutorial">
+          📖 {t.tutorial.link}
+        </a>
+      </div>
       {hud && <div className="hud-inline">{hud}</div>}
       <nav className="navlinks">
         <a href="/world" className={cls('/world')}>

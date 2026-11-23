@@ -529,6 +529,10 @@ export class World extends DurableObject<Env> {
             return ok(e.collectExpedition(a, b.inventory_id));
           case 'homeVote':
             return ok(e.homeVote(a, b.vote_for));
+          case 'contribute':
+            return ok(e.contribute(a, b.amount));
+          case 'vote':
+            return ok(e.vote(a, b.work));
           case 'capsule':
             this.limit(`capsule:${ip}`, 30, 60_000);
             return ok(e.capsule(a));

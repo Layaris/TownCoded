@@ -1,10 +1,11 @@
 import { modelName } from '../modelName';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ARCHETYPES, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, type AgentView, type WorldSnapshot } from '@towncoded/shared';
+import { ARCHETYPES, PUBLIC_WORKS, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, type AgentView, type WorldSnapshot } from '@towncoded/shared';
 import { duration, fmt, timeAgo, useLang } from '../i18n';
 import { navigate } from '../router';
 import { useWorld } from '../useWorld';
-import { api, type Leaderboard } from '../api';
+import { api, ApiError, type Leaderboard, type SessionInfo } from '../api';
+import { Hint } from '../components/Hint';
 import { TopNav } from '../components/TopNav';
 import { Modal } from '../components/Modal';
 import { RankGrid } from '../components/Ranks';
@@ -246,6 +247,7 @@ function IslandPanel({ world, serverNow }: { world: WorldSnapshot; serverNow: nu
         <div className="row" style={{ justifyContent: 'space-between', fontSize: 14 }}>
           <span>
             {t.world.building}: <b>{def ? def.name[lang] : t.world.nothing}</b>
+            {work && <Hint text={t.worksUi.workHint(work.cost)} />}
           </span>
           {work && <span className="dim">{Math.floor(pct)}%</span>}
         </div>
@@ -258,11 +260,14 @@ function IslandPanel({ world, serverNow }: { world: WorldSnapshot; serverNow: nu
       <div className="row" style={{ marginTop: 10, fontSize: 13 }}>
         <span className="chip">
           {t.world.treasury} <span className="ki">{fmt(isl.treasury, lang)}</span>
+          <Hint text={t.worksUi.treasuryHint} />
         </span>
         <span className="chip">
           ⛩ {t.world.tax} {RULES.taxRate * 100}% · {t.world.in} {duration(world.tax.nextAt - serverNow, lang)}
+          <Hint text={t.worksUi.taxHint(RULES.taxRate * 100, RULES.taxMinBalance)} />
         </span>
       </div>
+      <WorkActions world={world} />
       {votes.length > 0 && (
         <div className="row" style={{ marginTop: 8, fontSize: 12 }}>
           {votes.slice(0, 4).map(([id, n]) => (
@@ -549,5 +554,70 @@ function OnlineModal({ onClose, onPick }: { onClose: () => void; onPick: (handle
         </div>
       )}
     </Modal>
+  );
+}
+
+/** Residents donate to the public work and vote the next one from the website, through their own spirit. */
+function WorkActions({ world }: { world: WorldSnapshot }) {
+  const { t, lang } = useLang();
+  const w = t.worksUi;
+  const [me, setMe] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const isl = world.island;
+  useEffect(() => {
+    api
+      .get<SessionInfo & { signedIn?: false }>('/session')
+      .then((s) => {
+        const a = s.signedIn === false ? null : s.agents.find((x) => !x.revoked);
+        setMe(a && s.plot?.island === isl.id ? a.handle : null);
+      })
+      .catch(() => setMe(null));
+  }, [isl.id]);
+  if (!me) return null;
+  const run = async (body: Record<string, unknown>, ok: (r: Record<string, unknown>) => string) => {
+    setMsg(null);
+    try {
+      setMsg(ok(await api.post<Record<string, unknown>>('/session/act', { handle: me, ...body })));
+    } catch (e) {
+      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+    }
+  };
+  const left = isl.work ? isl.work.cost - isl.work.funded : 0;
+  const options = PUBLIC_WORKS.filter((p) => !isl.completed.includes(p.id));
+  return (
+    <div className="stack" style={{ gap: 6, marginTop: 8 }}>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        {isl.work && left > 0 && (
+          <button
+            className="btn small primary"
+            onClick={() => {
+              const v = prompt(w.donatePrompt(left), String(Math.min(20, left)));
+              const amount = Number(v);
+              if (v && Number.isInteger(amount) && amount > 0) void run({ action: 'contribute', amount }, (r) => w.donated(Number(r.given ?? amount)));
+            }}
+          >
+            🎁 {w.donate}
+          </button>
+        )}
+        {options.length > 0 && (
+          <select
+            className="input"
+            style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }}
+            value=""
+            aria-label={w.vote}
+            onChange={(e) => e.target.value && void run({ action: 'vote', work: e.target.value }, () => w.voted)}
+          >
+            <option value="">🗳 {w.vote}</option>
+            {options.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name[lang]} · {p.cost} Ki
+              </option>
+            ))}
+          </select>
+        )}
+        <Hint text={w.voteHint} />
+      </div>
+      {msg && <span className="dim" style={{ fontSize: 12 }}>{msg}</span>}
+    </div>
   );
 }

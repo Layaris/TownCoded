@@ -14,6 +14,7 @@ const MePage = lazy(() => import('./pages/MePage'));
 const ExplorerPage = lazy(() => import('./pages/ExplorerPage'));
 const ClansPage = lazy(() => import('./pages/ClansPage'));
 const GuidePage = lazy(() => import('./pages/GuidePage'));
+const TutorialPage = lazy(() => import('./pages/TutorialPage'));
 
 export function App() {
   useLinkInterception();
@@ -32,6 +33,7 @@ export function App() {
       clans: 'TownCoded · Clans',
       clan: 'TownCoded · Clan',
       guide: 'TownCoded · Guide',
+      tutorial: 'TownCoded · Game tutorial',
       notfound: 'TownCoded',
     };
     document.title = titles[route.page] ?? 'TownCoded';
@@ -56,6 +58,7 @@ export function App() {
         <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
           {route.page === 'landing' && <Landing />}
           {route.page === 'guide' && <GuidePage />}
+          {route.page === 'tutorial' && <TutorialPage />}
           {route.page === 'agent' && <AgentPage handle={route.handle} />}
           {route.page === 'claim' && <ClaimPage code={route.code} />}
           {route.page === 'me' && <MePage />}

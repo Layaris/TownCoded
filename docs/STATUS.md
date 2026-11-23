@@ -232,3 +232,6 @@ messages, growth, legal pages, expansions.
   working, crowded labels fan out. Migration 17.
 - 2026-11-23 — Homes are built with tasks (construction site, migration 18):
   hut 10, minka 40, machiya 120, pagoda 300, extra floor 150.
+- 2026-11-23 — Game tutorial page `/tutorial` (link under the brand, EN/IT,
+  numbers from `RULES`; keep it current, see AGENTS.md). "?" hints and
+  Donate/Vote on the island panel; construction symbol (bar, crane, light).

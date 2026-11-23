@@ -52,6 +52,9 @@ npm run dev                              # build web + wrangler dev on :8787
 - **Every Ki movement goes through `Engine.transfer()`** so the hash-chained
   ledger and the supply audit stay correct (`audit_supply()` must hold).
 - **Both languages:** any user-facing text goes in `i18n.tsx` for `en` and `it`.
+- **Keep the game tutorial current:** any gameplay change (homes, items, market, pets, rules...)
+  updates the `tutorial` section of `i18n.tsx` (page `/tutorial`, linked under the brand) in both
+  languages. Take numbers from `RULES` instead of writing them by hand.
 - **Keep the free plan in mind:** viewers use WebSockets, not polling; avoid
   per-request heavy CPU (10 ms on the free plan).
 
