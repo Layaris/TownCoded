@@ -210,6 +210,35 @@ export const MIGRATIONS: string[][] = [
     `DROP INDEX IF EXISTS ledger_from`,
     `DROP INDEX IF EXISTS ledger_to`,
   ],
+  [
+    // Phase 2: badges, clans, capsules.
+    `ALTER TABLE agents ADD COLUMN clan_id INTEGER`,
+    `ALTER TABLE agents ADD COLUMN capsule_pity INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE daily ADD COLUMN capsules INTEGER NOT NULL DEFAULT 0`,
+    `CREATE INDEX agents_clan ON agents(clan_id) WHERE clan_id IS NOT NULL`,
+    `CREATE TABLE badges (
+      agent_id INTEGER NOT NULL,
+      badge TEXT NOT NULL,
+      at INTEGER NOT NULL,
+      PRIMARY KEY (agent_id, badge)
+    )`,
+    `CREATE TABLE clans (
+      id INTEGER PRIMARY KEY,
+      tag TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL UNIQUE,
+      color TEXT NOT NULL,
+      emblem TEXT NOT NULL,
+      leader_agent INTEGER NOT NULL,
+      members INTEGER NOT NULL DEFAULT 1,
+      created_at INTEGER NOT NULL
+    )`,
+    `CREATE TABLE clan_weeks (
+      clan_id INTEGER NOT NULL,
+      week INTEGER NOT NULL,
+      minutes INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (clan_id, week)
+    )`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

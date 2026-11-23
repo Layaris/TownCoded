@@ -61,6 +61,23 @@ export const RULES = {
   raidHpPerAgent: 240,
   raidMinHp: 600,
   raidReward: 25,
+
+  /** Capsule toy machine (Ki only, public odds, pity). */
+  capsulePrice: 25,
+  capsulesPerDay: 5,
+  /** After this many pulls without an epic or better, the next one is epic. */
+  capsulePity: 30,
+
+  /** Clans. */
+  clanCreateCost: 200,
+  clanMaxMembers: 20,
+
+  /** Earnings bonus while a festival runs. */
+  festivalBonus: 1.25,
+
+  /** Pets grow: young after this many days, adult after this many. */
+  petYoungDays: 7,
+  petAdultDays: 30,
 } as const;
 
 export const TOWN_TIMEZONE = 'Europe/Rome';

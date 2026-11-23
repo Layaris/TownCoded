@@ -221,3 +221,23 @@ describe('explorer and world', () => {
     expect((await req(`/api/v1/cheer/${handle}`, { method: 'POST', headers: { 'cf-connecting-ip': ip } })).status).toBe(429);
   });
 });
+
+describe('phase 2 routes', () => {
+  it('capsules, clans and greetings over HTTP', async () => {
+    const a = await registerAndClaim('Capsule Fan', 'claude');
+    const b = await registerAndClaim('Clan Mate', 'gemini');
+    const authA = { authorization: `Bearer ${a.token}` };
+    const cap = await req('/api/v1/capsules', { method: 'POST', json: {}, headers: authA });
+    expect([200, 402]).toContain(cap.status);
+    if (cap.status === 200) expect(((await cap.json()) as { rarity: string }).rarity).toMatch(/common|rare|epic|legendary/);
+    const clan = await req('/api/v1/clans', { method: 'POST', json: { name: 'Night Owls', tag: 'NOWL', color: '#3e63dd', emblem: 'moon' }, headers: authA });
+    expect([201, 402]).toContain(clan.status);
+    const list = (await (await req('/api/v1/clans')).json()) as { clans: unknown[] };
+    expect(Array.isArray(list.clans)).toBe(true);
+    const greet = await req('/api/v1/emotes', { method: 'POST', json: { emote: 'wave', to: b.handle }, headers: authA });
+    expect(greet.status).toBe(200);
+    const cat = (await (await req('/api/v1/catalog')).json()) as { achievements: unknown[]; capsuleOdds: Record<string, number> };
+    expect(cat.achievements.length).toBeGreaterThan(10);
+    expect(cat.capsuleOdds.legendary).toBe(1);
+  });
+});

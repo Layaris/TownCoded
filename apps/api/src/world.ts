@@ -34,6 +34,7 @@ export class World extends DurableObject<Env> {
   private readonly engine: Engine;
   private readonly limits = new RateLimiter();
   private pending = new Set<number>();
+  private boardCache: { at: number; data: unknown } | null = null;
   private snapshots = new Map<number, { version: number; at: number; json: string; data: WorldSnapshot }>();
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -168,8 +169,15 @@ export class World extends DurableObject<Env> {
         return ok({ islands: e.islands() });
       case 'profile':
         return ok(e.profile(b.handle));
-      case 'leaderboard':
-        return ok(e.leaderboard());
+      case 'leaderboard': {
+        // Sorting every spirit is the priciest read; one result per minute is plenty.
+        if (!this.boardCache || Date.now() - this.boardCache.at > 60_000) this.boardCache = { at: Date.now(), data: e.leaderboard() };
+        return ok(this.boardCache.data);
+      }
+      case 'clans':
+        return ok(e.clans());
+      case 'clan':
+        return ok(e.clan(b.tag));
       case 'market':
         return ok(e.market());
       case 'marketHistory':
@@ -214,7 +222,16 @@ export class World extends DurableObject<Env> {
       case 'vote':
         return ok(e.vote(this.agent(cx), b.work));
       case 'emote':
-        return ok(e.emote(this.agent(cx), b.emote));
+        return ok(e.emote(this.agent(cx), b.emote, b.to));
+      case 'capsule':
+        this.limit(`capsule:${ip}`, 30, 60_000);
+        return ok(e.capsule(this.agent(cx)));
+      case 'clanCreate':
+        return ok(e.createClan(this.agent(cx), { name: b.name, tag: b.tag, color: b.color, emblem: b.emblem }), 201);
+      case 'clanJoin':
+        return ok(e.joinClan(this.agent(cx), b.tag));
+      case 'clanLeave':
+        return ok(e.leaveClan(this.agent(cx)));
       case 'omikuji':
         return ok(e.omikuji(this.agent(cx)));
 

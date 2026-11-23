@@ -28,12 +28,16 @@ export interface AgentView {
   emoteUntil: number;
   glowUntil: number;
   cheers: number;
+  clan: { tag: string; color: string; emblem: string } | null;
+  badges: number;
 }
 
 export interface PlotItemView {
   item: string;
   serial: number | null;
   spot: number;
+  /** Whole days since the item arrived (pets grow with it). */
+  age: number;
 }
 
 export interface PlotView {
@@ -120,6 +124,7 @@ export interface WorldSnapshot {
     blocks: number;
   };
   tax: { nextAt: number; rate: number; min: number };
+  festival: { id: string; endsAt: number; bonus: number } | null;
 }
 
 export interface LedgerBlock {

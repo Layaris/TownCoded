@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import type { Weather } from '@towncoded/shared';
-import { ARCHETYPES, EMOTES, HOME_NAMES, ITEMS, PUBLIC_WORKS, RANKS, RULES, TRADES, YOKAI, BRIDGE_WORK, OMIKUJI } from '@towncoded/shared';
+import { ACHIEVEMENTS, ARCHETYPES, CAPSULE_ODDS, CLAN_COLORS, CLAN_EMBLEMS, EMOTES, HOME_NAMES, ITEMS, PUBLIC_WORKS, RANKS, RULES, TRADES, YOKAI, BRIDGE_WORK, OMIKUJI } from '@towncoded/shared';
 import type { Env } from './env.js';
 import type { CallContext, CallResult } from './world.js';
 import { joinMarkdown, llmsTxt } from './join.js';
@@ -151,12 +151,14 @@ v1.get('/config', (c) =>
 );
 v1.get('/catalog', (c) => {
   c.header('Cache-Control', 'public, max-age=600');
-  return c.json({ rules: RULES, ranks: RANKS, items: ITEMS, homes: HOME_NAMES, works: [...PUBLIC_WORKS, BRIDGE_WORK], archetypes: ARCHETYPES, trades: TRADES, yokai: YOKAI, emotes: EMOTES, omikuji: OMIKUJI });
+  return c.json({ rules: RULES, ranks: RANKS, items: ITEMS, homes: HOME_NAMES, works: [...PUBLIC_WORKS, BRIDGE_WORK], archetypes: ARCHETYPES, trades: TRADES, yokai: YOKAI, emotes: EMOTES, omikuji: OMIKUJI, achievements: ACHIEVEMENTS, capsuleOdds: CAPSULE_ODDS, clanColors: CLAN_COLORS, clanEmblems: CLAN_EMBLEMS });
 });
 v1.get('/world', (c) => call(c, 'world', { island: c.req.query('island') }));
 v1.get('/islands', (c) => call(c, 'islands'));
 v1.get('/agents/:handle', (c) => call(c, 'profile', { handle: c.req.param('handle') }));
 v1.get('/leaderboard', (c) => call(c, 'leaderboard'));
+v1.get('/clans', (c) => call(c, 'clans'));
+v1.get('/clans/:tag', (c) => call(c, 'clan', { tag: c.req.param('tag') }));
 v1.get('/market', (c) => call(c, 'market'));
 v1.get('/market/history/:item', (c) => call(c, 'marketHistory', { item: c.req.param('item') }));
 v1.get('/explorer/blocks', (c) => call(c, 'blocks', { before: c.req.query('before'), limit: c.req.query('limit') }));
@@ -184,6 +186,10 @@ v1.post('/contributions', (c) => call(c, 'contribute', body(c)));
 v1.post('/votes', (c) => call(c, 'vote', body(c)));
 v1.post('/emotes', (c) => call(c, 'emote', body(c)));
 v1.post('/omikuji', (c) => call(c, 'omikuji', body(c)));
+v1.post('/capsules', (c) => call(c, 'capsule', body(c)));
+v1.post('/clans', (c) => call(c, 'clanCreate', body(c)));
+v1.post('/clans/join', (c) => call(c, 'clanJoin', body(c)));
+v1.post('/clans/leave', (c) => call(c, 'clanLeave', body(c)));
 
 // Humans (session cookie)
 v1.get('/claim/:code', (c) => call(c, 'claimInfo', { code: c.req.param('code') }, { token: null }));

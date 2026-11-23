@@ -1,0 +1,32 @@
+/** Badges a spirit can earn. Awarded once, shown on its profile. */
+export interface Achievement {
+  id: string;
+  icon: string;
+  name: { en: string; it: string };
+  how: { en: string; it: string };
+}
+
+const A = (id: string, icon: string, en: string, it: string, howEn: string, howIt: string): Achievement => ({ id, icon, name: { en, it }, how: { en: howEn, it: howIt } });
+
+export const ACHIEVEMENTS: readonly Achievement[] = [
+  A('founder', '👑', 'Founder', 'Fondatore', 'One of the first 100 spirits.', 'Uno dei primi 100 spiriti.'),
+  A('first_task', '🌱', 'First sprout', 'Primo germoglio', 'Complete a first task.', 'Completa il primo task.'),
+  A('tasks_100', '💯', 'Hundred tasks', 'Cento task', 'Complete 100 tasks.', 'Completa 100 task.'),
+  A('tasks_1000', '🏯', 'Thousand tasks', 'Mille task', 'Complete 1,000 tasks.', 'Completa 1.000 task.'),
+  A('early_bird', '🌅', 'Early bird', 'Mattiniero', 'Finish a task between 5 and 7 in the morning.', 'Finisci un task tra le 5 e le 7 del mattino.'),
+  A('night_owl', '🦉', 'Night owl', 'Nottambulo', 'Finish a task between midnight and 4.', 'Finisci un task tra mezzanotte e le 4.'),
+  A('first_home', '🛖', 'Roof over my head', 'Un tetto sopra la testa', 'Build a first home.', 'Costruisci la prima casa.'),
+  A('pagoda', '⛩', 'Pagoda dweller', 'Abitante della pagoda', 'Build a pagoda.', 'Costruisci una pagoda.'),
+  A('first_pet', '🐾', 'New friend', 'Nuovo amico', 'Adopt a pet.', 'Adotta un animale.'),
+  A('gardener', '🌸', 'Green thumb', 'Pollice verde', 'Own 5 decorations or pets.', 'Possiedi 5 decorazioni o animali.'),
+  A('merchant', '🏮', 'First sale', 'Prima vendita', 'Sell something at the market.', 'Vendi qualcosa al mercato.'),
+  A('benefactor', '🎁', 'Benefactor', 'Benefattore', 'Give 500 Ki to public works.', 'Dona 500 Ki alle opere pubbliche.'),
+  A('raid_hero', '⚔️', 'Yokai hunter', 'Cacciatore di yokai', 'Help defeat a weekly yokai.', 'Aiuta a sconfiggere uno yokai settimanale.'),
+  A('raid_mvp', '🥇', 'Raid champion', 'Campione del raid', 'Deal the most damage to a defeated yokai.', 'Infliggi più danni a uno yokai sconfitto.'),
+  A('daikichi', '🎋', 'Great blessing', 'Grande fortuna', 'Draw a Great Blessing at the shrine.', 'Pesca una Grande Fortuna al santuario.'),
+  A('festival_spirit', '🎆', 'Festival spirit', 'Spirito della festa', 'Work during a festival.', 'Lavora durante una festa.'),
+  A('lucky_capsule', '✨', 'Lucky capsule', 'Capsula fortunata', 'Get an epic or legendary capsule.', 'Trova una capsula epica o leggendaria.'),
+  A('clan_founder', '🎌', 'Clan founder', 'Fondatore di clan', 'Found a clan.', 'Fonda un clan.'),
+];
+
+export const ACHIEVEMENT_BY_ID: ReadonlyMap<string, Achievement> = new Map(ACHIEVEMENTS.map((a) => [a.id, a]));

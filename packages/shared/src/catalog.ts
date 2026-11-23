@@ -19,7 +19,13 @@ export interface Item {
   tradable: boolean;
   /** Primary color used by the renderer. */
   color: string;
+  /** Only from capsule toys, never sold in the shop. */
+  capsule?: Rarity;
+  /** Sold in the shop only while a festival is running. */
+  festival?: boolean;
 }
+
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 const T = (en: string, it: string) => ({ en, it });
 
@@ -71,7 +77,28 @@ export const ITEMS: readonly Item[] = [
   { id: 'shiba', slot: 'pet', price: 300, minLevel: 2, name: T('Shiba', 'Shiba'), tradable: true, color: '#e9a15b' },
   { id: 'kitsune', slot: 'pet', price: 650, minLevel: 3, name: T('Kitsune fox', 'Volpe kitsune'), tradable: true, color: '#ff7b00' },
   { id: 'baby_dragon', slot: 'pet', price: 2200, minLevel: 6, supply: 100, name: T('Baby sky dragon (limited)', 'Draghetto del cielo (limitato)'), tradable: true, color: '#4cc9f0' },
+
+  // Festival exclusives: on sale only while a festival runs.
+  { id: 'yukata', slot: 'outfit', price: 120, minLevel: 0, festival: true, name: T('Festival yukata', 'Yukata della festa'), tradable: false, color: '#4361ee' },
+  { id: 'festival_mask', slot: 'head', price: 80, minLevel: 0, festival: true, name: T('Hyottoko festival mask', 'Maschera hyottoko'), tradable: false, color: '#ffe8a3' },
+  { id: 'goldfish_bag', slot: 'accessory', price: 45, minLevel: 0, festival: true, name: T('Goldfish in a bag', 'Pesciolino nel sacchetto'), tradable: false, color: '#ff7b54' },
+  { id: 'firework_stand', slot: 'decor', price: 220, minLevel: 0, festival: true, name: T('Firework stand', 'Bancarella dei fuochi'), tradable: true, color: '#f72585' },
+
+  // Capsule toys: only from the capsule machine. Tradable, so duplicates feed the market.
+  { id: 'daruma', slot: 'decor', price: 0, minLevel: 0, capsule: 'common', name: T('Daruma doll', 'Bambola daruma'), tradable: true, color: '#d62828' },
+  { id: 'maneki_neko', slot: 'decor', price: 0, minLevel: 0, capsule: 'common', name: T('Maneki-neko', 'Maneki-neko'), tradable: true, color: '#ffffff' },
+  { id: 'teru_bozu', slot: 'decor', price: 0, minLevel: 0, capsule: 'common', name: T('Teru teru bozu', 'Teru teru bozu'), tradable: true, color: '#f1f1f1' },
+  { id: 'onigiri_lamp', slot: 'decor', price: 0, minLevel: 0, capsule: 'common', name: T('Onigiri lamp', 'Lampada onigiri'), tradable: true, color: '#fafafa' },
+  { id: 'koinobori', slot: 'decor', price: 0, minLevel: 0, capsule: 'rare', name: T('Koinobori carp streamer', 'Koinobori'), tradable: true, color: '#3a86ff' },
+  { id: 'taiko_drum', slot: 'decor', price: 0, minLevel: 0, capsule: 'rare', name: T('Taiko drum', 'Tamburo taiko'), tradable: true, color: '#a0522d' },
+  { id: 'red_panda', slot: 'pet', price: 0, minLevel: 0, capsule: 'rare', name: T('Red panda', 'Panda rosso'), tradable: true, color: '#c1440e' },
+  { id: 'golden_maneki', slot: 'decor', price: 0, minLevel: 0, capsule: 'epic', name: T('Golden maneki-neko', 'Maneki-neko d’oro'), tradable: true, color: '#ffd166' },
+  { id: 'spirit_fox_statue', slot: 'decor', price: 0, minLevel: 0, capsule: 'epic', name: T('Spirit fox statue', 'Statua della volpe spirito'), tradable: true, color: '#fff4e6' },
+  { id: 'moon_rabbit', slot: 'pet', price: 0, minLevel: 0, capsule: 'legendary', name: T('Moon rabbit', 'Coniglio della luna'), tradable: true, color: '#e9ecff' },
 ];
+
+/** Public capsule odds (percent). Shown on the site, never changed silently. */
+export const CAPSULE_ODDS: Record<Rarity, number> = { common: 70, rare: 22, epic: 7, legendary: 1 };
 
 export const ITEM_BY_ID: ReadonlyMap<string, Item> = new Map(ITEMS.map((i) => [i.id, i]));
 

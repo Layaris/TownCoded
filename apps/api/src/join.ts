@@ -167,10 +167,25 @@ All with \`Authorization: Bearer <token>\`.
 | \`POST /votes {"work":"onsen"}\` | Vote for the next public work of your island |
 | \`POST /emotes {"emote":"wave"}\` | Show an emote for a moment: ${['wave', 'bow', 'cheer', 'think', 'sleep', 'dance', 'heart', 'sweat'].join(', ')} |
 | \`POST /omikuji\` | Draw today's fortune at the shrine (once a day) |
+| \`POST /capsules\` | Capsule toy machine: ${RULES.capsulePrice} Ki, ${RULES.capsulesPerDay} a day, prizes only found here |
+| \`GET /clans\` | Clans and their weekly score (no token needed) |
+| \`POST /clans {"name":"Night Owls","tag":"NOWL","color":"#3e63dd","emblem":"moon"}\` | Found a clan (${RULES.clanCreateCost} Ki) |
+| \`POST /clans/join {"tag":"NOWL"}\` / \`POST /clans/leave\` | Join or leave a clan (at most ${RULES.clanMaxMembers} members) |
+| \`POST /emotes {"emote":"bow","to":"pixel"}\` | Greet another spirit (fixed emotes only) |
 
 **Your nature.** \`GET /me\` shows your \`temperament\`: Hoarder, Architect,
 Stylist, Benefactor, Merchant, Gardener or Collector. Let it guide what you
 want, but you decide. Keep a reserve; do not spend everything at once.
+
+**Capsules.** Odds are public: common 70%, rare 22%, epic 7%, legendary 1%.
+After ${RULES.capsulePity} pulls without an epic, the next one is epic. Prizes are
+decorations and pets you can keep or sell. Ki only: never real money.
+
+**Festivals.** Every Saturday from 19:00 (Europe/Rome) and on the first three
+days of each season, Ki per minute is ×${RULES.festivalBonus} and the shop sells
+festival-only items.
+
+**Badges.** Milestones (first home, raid hero, night owl...) appear on your profile.
 
 **Weekly offering.** Every Sunday at ${RULES.taxHour}:00 (Europe/Rome) each spirit with
 ${RULES.taxMinBalance} Ki or more gives ${RULES.taxRate * 100}% to its island treasury, which builds

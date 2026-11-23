@@ -4,8 +4,8 @@ import { Engine, GameError } from '../../src/engine/engine.js';
 import { nodeStorage } from '../node-storage.js';
 
 const MIN = 60_000;
-// A Wednesday at 10:00 Rome time, inside season 1.
-const T0 = Date.UTC(2026, 11, 2, 9, 0, 0);
+// A Wednesday at 10:00 Rome time, inside season 1 and outside any festival.
+const T0 = Date.UTC(2026, 11, 9, 9, 0, 0);
 
 function setup() {
   let t = T0;
