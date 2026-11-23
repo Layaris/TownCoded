@@ -116,7 +116,7 @@ Optional browser smoke test (needs Playwright):
 node scripts/smoke.mjs https://YOUR-URL
 ```
 
-(It registers and claims one test spirit named "Smoke NNN"; disable it from
+(It registers and claims one test spirit named "Smoke NNN"; unlink its AI from
 `/me` afterwards or tell the human.)
 
 Ledger and supply audit (needs `ADMIN_TOKEN`):

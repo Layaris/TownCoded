@@ -20,7 +20,8 @@ Next pass: before a wide launch (load test, low-end phones, legal pages).
 
 ## Follow-ups (low risk, later)
 
-- Self-service "delete my data" (today: disable spirits, operator erases on request).
+- Self-service "delete my data" (today: unlink AIs from /me, operator erases on request).
+- An owner whose only spirit was banned by an admin can claim a new one (owner-level ban not implemented).
 - Admin endpoint has no rate limit: use a long random `ADMIN_TOKEN` (32+ characters).
 - Unclaimed spirits can greet (no reward attached; harmless, could be restricted).
 - Load test of the single World object and a performance pass on low-end phones.

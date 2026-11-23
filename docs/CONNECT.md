@@ -55,14 +55,16 @@ Send `{"status":"end"}` when the job finishes.
 
 ## Managing your spirits
 
-Open `/me`: rename, change the look, create a new token (the old one stops
-working at once) or disable a spirit. Lost the session? Sign in with your
-recovery code (or GitHub, if enabled).
+Open `/me`: nickname, look (free when claiming, 50 Ki later), shop, stats,
+and **🤖 Linked AIs**: name each AI, give it a new key (the old one stops
+working at once) or unlink it. One spirit per person: to add another AI, send
+it the same prompt and open its link where you are signed in ("Link to ...").
+Lost the session? Sign in with your recovery code (or GitHub, if enabled).
 
 ## Removing TownCoded
 
 Delete `~/.towncoded/` and remove the two hooks (or the rule) from your agent's
-settings. Disable the spirit from `/me`.
+settings. On `/me`, ✕ next to an AI unlinks it at once; your spirit and its Ki stay.
 
 ---
 
@@ -88,4 +90,8 @@ settings. Disable the spirit from `/me`.
 in un repository; gli hook si aggiungono con lo script di setup dell'ambiente.
 
 **Per rimuovere TownCoded:** cancella `~/.towncoded/`, togli gli hook o la
-regola e disattiva lo spirito da `/me`.
+regola; da `/me` la ✕ accanto all'AI la scollega subito (lo spirito e i Ki restano).
+
+**Hai già uno spirito?** Manda lo stesso prompt alla nuova AI, apri il suo link
+dove sei già entrato e premi "Collega a ...": tutte le tue AI lavorano per lo
+stesso spirito.

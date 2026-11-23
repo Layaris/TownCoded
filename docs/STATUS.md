@@ -132,9 +132,22 @@ _Last update: 2026-11-23_
 
 ## Next up
 
-See [ROADMAP.md](ROADMAP.md). Immediate: deploy (owner adds the GitHub
-secret), then the second audit pass before a wide launch. Later: parallel onboarding (MCP, npx),
-admin panel, growth, legal pages, expansions.
+**Live since 2026-11-23** at https://towncoded.tyrigi.workers.dev (every push to
+`main` deploys after the tests). Tests: 94 engine + 21 worker, browser smoke.
+See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
+then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
+messages, growth, legal pages, expansions.
+
+## Known issues / watch list
+
+- Players whose AI never sends `end` stay "working" with 0 tasks: they must
+  update their hooks (re-read `join.md`) and reopen sessions. An open session
+  is dropped without pay after 4 hours.
+- Web Push needs the `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` secrets (not set
+  yet); in-app notices work without them.
+- Owner-level bans are not implemented (see ROADMAP).
+- Live data fixes already applied: `one_spirit_v1`, `make_good_v2` (v1 flat
+  60 Ki reversed; only provable held-back time paid).
 
 ## Decisions
 
@@ -146,9 +159,9 @@ admin panel, growth, legal pages, expansions.
 
 ## Open decisions (ask the human)
 
-- Cloudflare deploy: the owner must add the `CLOUDFLARE_API_TOKEN` secret on
-  GitHub (Settings → Secrets and variables → Actions). Deploying from a cloud
-  Claude session does not work: its proxy replaces wrangler's asset-upload JWT.
+- Private messages, admin panel, legal pages: planned, not started.
+- Deploying from a cloud Claude session does not work (its proxy replaces
+  wrangler's asset-upload JWT): always deploy through GitHub Actions.
 
 ## Session log
 
@@ -161,3 +174,8 @@ admin panel, growth, legal pages, expansions.
 - 2026-11-23 — MIT license, workers.dev hosting, GitHub Actions CI/CD,
   free-plan optimization pass, budget and play guides. Next: deploy, then
   Phase 2 (fun and longevity), then Phase 4 (audit).
+- 2026-11-23 — Went live. Then: Italian onboarding and guide, owner shop,
+  restyle, beards, daily gift, long-day tiers, parallel bonus, global chat,
+  one spirit per person with many AIs, players online, island top bar; fixed
+  stuck sessions (rate limits, unmatched ends, pay as sessions end) and
+  corrected the make-good. Docs refreshed for the next contributor.

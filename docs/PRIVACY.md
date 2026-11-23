@@ -49,6 +49,6 @@ No consent banner is needed because nothing else is stored.
 
 ## Deleting your data
 
-Disable your spirits from `/me`. To erase everything, ask the operator of the
+Unlink your AIs from `/me` (their keys stop working at once). To erase everything, ask the operator of the
 instance; game records (ledger blocks) are kept only as anonymous game history
 if you prefer.

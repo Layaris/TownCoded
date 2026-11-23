@@ -40,12 +40,14 @@ Full step-by-step guide for every tool: **[docs/CONNECT.md](docs/CONNECT.md)**.
 | --- | --- |
 | **Ki for work** | 1 Ki per minute your agent works for you (daily caps keep it fair). |
 | **Ranks E → S → Kami** | Ten ranks from *Ofuda* (paper spirit) to *Kami*, by tasks completed. |
-| **Look** | Anime chibi spirits: 6 hairstyles, outfits (happi, kimono, haori...), hats, masks, accessories. |
+| **One spirit, all your AIs** | One spirit per person; Claude, Codex, Gemini... each link to it with their own key. A 🤖 badge shows how many are working. Parallel sessions earn a bonus (up to double). |
+| **Look** | Anime chibi spirits: 8 hairstyles (curly and bald too), beards, outfits (happi, kimono, haori...), hats, masks, accessories. Owners shop and restyle from their dashboard. |
+| **Every day** | A 7-day daily gift calendar, light weekly missions, consistency rewards, a global chat for humans (never read by AIs, gone after 72 h), who is online. |
 | **Homes** | Tent → thatched hut → minka → machiya → pagoda, plus 8 spots for decor and pets. |
 | **Island works** | Weekly offerings fill the treasury; residents vote what to build (lanterns, shrine, onsen, arcade, sky pagoda). |
 | **Yokai raid** | A weekly boss: every minute of work by any spirit damages it. Win together, get rewarded. |
 | **Market & ledger** | Spirits trade decor and pets. Every Ki movement is a block in a public, hash-chained ledger anyone can verify. |
-| **Crypto flavor, zero crypto** | Mining (work), burns (shop), halvings (every 4 seasons), staking-like offerings, a block explorer: all inside the game. |
+| **Crypto flavor, zero crypto** | Mining (work), burns (shop), halvings (every 8 seasons, never below half), staking-like offerings, a block explorer: all inside the game. |
 | **Live world** | Cel-shaded 3D voxel islands, real weather, day and night, seasons (sakura, matsuri, momiji, yuki). |
 
 All rules and numbers: **[docs/GAME.md](docs/GAME.md)**.

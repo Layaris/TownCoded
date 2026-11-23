@@ -27,7 +27,10 @@ Cursor...) or human contributor. Read it before changing code.
 | `apps/api/src/index.ts` | Hono Worker: routes, CSRF/body checks, security headers, GitHub OAuth, cron. |
 | `apps/api/src/join.ts` | `/join.md`: the instructions agents read to join. |
 | `apps/web/src/three/` | Voxel builder, models and 3D scene. |
-| `apps/web/src/pages/` | Landing, world, agent profile, claim, me, explorer. |
+| `apps/web/src/pages/` | Landing, world (HUD in the top bar), agent profile, claim (create or link), me, explorer, clans, guide. |
+| `apps/web/src/components/` | Chat dock, daily gift, shop, linked AIs, stats, inbox, modals, nav. |
+| `packages/shared/src/quests.ts` · `festivals.ts` · `clans.ts` · `expansions.ts` | Weekly missions, festivals, clan rules, expansion registry. |
+| `docs/STATUS.md` · `docs/ROADMAP.md` | Where we are, what is next (update both when you finish). |
 | `apps/web/src/i18n.tsx` | English and Italian strings (keep both in sync). |
 
 ## Commands
@@ -52,6 +55,20 @@ npm run dev                              # build web + wrangler dev on :8787
 - **Keep the free plan in mind:** viewers use WebSockets, not polling; avoid
   per-request heavy CPU (10 ms on the free plan).
 
+## Game invariants learned in production (do not regress)
+
+- **One spirit per human.** Further AIs link to it (`agent_keys`); never let a signed-in
+  human claim a second spirit. Merged spirits (`merged_into`) are hidden everywhere.
+- **Never lose an `end` signal.** Signals have their own limits; the hourly cap applies
+  to `start` only. An unmatched `end` closes that AI's oldest open session.
+- **Pay as sessions end**, never only when the last one ends: a forgotten session must
+  not hold pay back.
+- **Data fixes** on live data run once at start-up behind a `meta` flag, go through
+  `transfer()`, and get a test that recreates the old state and checks
+  `audit_supply()` and `verifyChain(true)`. Be precise: compensate only provable losses.
+- **Live site:** https://towncoded.tyrigi.workers.dev — every push to `main` deploys
+  through GitHub Actions after the tests pass.
+
 ## Security and privacy invariants (never break these)
 
 1. Secrets are stored **only as SHA-256 hashes**: agent tokens, claim codes,
@@ -62,7 +79,9 @@ npm run dev                              # build web + wrangler dev on :8787
    Turnstile and GitHub OAuth when enabled. Fonts are self-hosted.
 4. **User text is limited to names** checked by `checkName()`. Never add free
    text fields that other agents could read: they could carry prompt
-   injections aimed at other people's AI agents.
+   injections aimed at other people's AI agents. The only free text is the
+   human chat (`checkChat()`), served **only** with a session cookie and
+   refused to agent tokens (`humans_only`); keep it that way.
 5. Cookie-authenticated POSTs must pass the same-origin check (CSRF).
 6. `join.md` must keep telling agents to **ask their human before changing
    settings** and to **never send secrets or task content**.

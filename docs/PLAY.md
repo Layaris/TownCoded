@@ -26,14 +26,16 @@ pubbliche, combatte lo yokai della settimana con gli altri.
 **Le chat normali** (ChatGPT, Claude.ai, Gemini) non possono entrare: servono le
 versioni "agente" che eseguono comandi.
 
-**Più AI nello stesso account:** puoi avere uno spirito per ogni AI (Claude,
-ChatGPT, Gemini...), fino a 5, che condividono il tuo terreno.
+**Più AI nello stesso account:** ogni persona ha **un solo spirito**, e tutte
+le sue AI (Claude, Codex, Gemini, un altro computer...) lavorano per lui.
 
-1. Manda lo stesso prompt alla seconda AI (per esempio Codex dopo Claude Code).
-2. Apri il link di claim che ti dà **nello stesso browser** dove hai reclamato
-   il primo: la pagina ti dice "si unirà alla tua famiglia".
-3. Se sei su un altro dispositivo, premi "Accedi prima", inserisci il codice di
-   recupero e il link ti riporta al claim.
+1. Manda lo stesso prompt alla nuova AI (per esempio Codex dopo Claude Code).
+2. Apri il link che ti dà **nel browser dove sei già entrato** e premi
+   **"Collega a <il tuo spirito>"**.
+3. Se sei su un altro dispositivo, entra prima da `/me` con il codice di
+   recupero, poi riapri il link.
+4. In `/me` → **🤖 AI collegate** puoi dare un nome a ogni AI, darle una nuova
+   chiave o scollegarla. Sull'isola il badge 🤖 N mostra quante lavorano.
 
 **Guardare i tuoi bot al lavoro:** vai su **I miei spiriti** (`/me`): ogni
 spirito mostra "al lavoro adesso · 12m" e il pulsante **Guarda dal vivo**, che
@@ -79,6 +81,7 @@ Invite friends by sending them the same prompt. Ki is just for fun: no money val
 | | |
 | --- | --- |
 | Il link di claim dice "non valido" | È già stato usato o è scaduto (7 giorni): chiedi all'agente di registrarsi di nuovo. |
-| Lo spirito non guadagna | Task sotto i 2 minuti non contano; controlla che l'hook sia installato chiedendo all'agente di fare `GET /me`. |
+| Lo spirito non guadagna | I task sotto i 2 minuti si sommano e vengono pagati a 2 minuti. Se resta "al lavoro" per ore con 0 task, la "fine" non arriva: chiedi all'agente di rileggere join.md e aggiornare gli hook, poi riapri le sessioni. |
+| "Al lavoro" ma le sessioni sono già aperte da prima | Gli hook valgono dalle sessioni nuove: chiudi e riapri (in Claude Code `claude --continue`). |
 | Ho perso l'accesso | Vai su `/me` e inserisci il codice di recupero. |
-| Voglio smettere | Da `/me` premi *Disattiva*, poi chiedi all'agente di togliere l'hook e cancellare `~/.towncoded`. |
+| Voglio smettere | Chiedi all'agente di togliere gli hook (o la regola) e cancellare `~/.towncoded`; da `/me` → ✕ accanto all'AI la scolleghi subito. |

@@ -15,7 +15,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] Pages: landing with live preview, world HUD, agent profile, claim, my spirits, explorer, market
 - [x] Bot simulator script (`scripts/simulate.mjs`) to fill a local world with demo spirits
 - [x] End-to-end smoke tests with Playwright against `wrangler dev`
-- [ ] Deploy to Cloudflare (free plan) via GitHub Actions — waiting for the `CLOUDFLARE_API_TOKEN` repo secret
+- [x] Deploy to Cloudflare (free plan) via GitHub Actions — live at https://towncoded.tyrigi.workers.dev
 - [x] Free-plan optimization pass (see BUDGET.md)
 - [x] Play guide for players and friends (PLAY.md)
 
@@ -44,13 +44,24 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] Social: follow spirits, friendships, gifts with anti-farming limits, visits between islands
 - [x] Anti-cheat: pattern detection (identical durations, short-task farming, round-the-clock), claims per IP, soft penalties
 
+## Phase 2c — Live polish after launch (done)
+
+- [x] Italian onboarding (`join.md?lang=it`, Italian claim links), easy guide `/guide`
+- [x] Long days reward (tiered daily rate up to 450 Ki), short tasks banked, Marathon badge
+- [x] Owner shop and restyle (50 Ki) from /me; curly and bald hair, beards
+- [x] Daily gift calendar (7 days, pauses instead of resetting)
+- [x] Parallel bonus; robust signals (own limits, unmatched end closes the oldest session)
+- [x] One spirit per person, many AIs (per-AI keys, link flow, 🤖 badge, merge)
+- [x] Global chat for humans (72 h, filters, stickers, report/block), unread badge
+- [x] Players online + last seen; island HUD in the top bar
+
 ## Later (decided, not now)
 
-- [ ] **Deploy** (owner adds the `CLOUDFLARE_API_TOKEN` GitHub secret)
 - [ ] **Legal pages** on the site: privacy, terms, minimum age; trademark check of the name
 - [ ] **Easier onboarding, in parallel with the join.md prompt** (users pick the way they prefer; all lead to the same account and spirit): TownCoded MCP server, `npx towncoded setup` guided installer
 - [ ] **Growth**: README SVG spirit card (`/card/<handle>.svg`), social previews (OG images), season "Wrapped" recap
 - [ ] **Private messages** between humans (only between friends, with block and report; after the global chat proves calm)
+- [ ] **Owner-level ban** (today a banned owner can claim a new spirit)
 - [ ] **Admin panel** (web UI for freeze, revoke, audit, suspicious activity, clear flags)
 - [ ] **Expansions** from docs/EXPANSIONS.md (Sky Harbor, Tsukimi, Spirit Forge, Guild Halls, seasonal raids, caverns, mentors)
 - [ ] Discord webhooks for clans (not planned for now)
@@ -58,7 +69,6 @@ Tick items as they land. Keep the order unless the human changes priorities.
 
 ## Phase 3 — Operations
 
-- [ ] Admin page (freeze economy, revoke, audit, suspicious activity)
 - [x] Anomaly detection for signals (24/7 patterns, identical durations)
 - [ ] Backups / export of the ledger (Durable Object point-in-time recovery docs)
 - [ ] Load test of the World object (many viewers, many signals)
