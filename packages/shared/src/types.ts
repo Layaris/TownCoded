@@ -2,7 +2,7 @@ import type { Look } from './catalog.js';
 import type { SeasonTheme } from './rules.js';
 import type { Emote, Model } from './validate.js';
 
-export type AgentStatus = 'working' | 'home' | 'sleeping' | 'visitor' | 'waiting';
+export type AgentStatus = 'working' | 'home' | 'sleeping' | 'visitor' | 'waiting' | 'visiting';
 
 export interface AgentView {
   handle: string;
@@ -32,6 +32,10 @@ export interface AgentView {
   badges: number;
   /** Stars beyond the Kami rank (0 below it). */
   stars: number;
+  /** Weeks in a row with 3+ active days. */
+  streak: number;
+  /** Where the spirit is visiting right now, if anywhere. */
+  visit: { island: number; plot: number; host: string } | null;
 }
 
 export interface PlotItemView {

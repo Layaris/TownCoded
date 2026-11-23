@@ -1,4 +1,8 @@
 import {
+  QUESTS,
+  QUEST_BY_ID,
+  friendLevel,
+  questsFor,
   isReleased,
   ASCENSION_WORK,
   ascensionCost,
@@ -56,6 +60,7 @@ import {
   type WorldSnapshot,
 } from '@towncoded/shared';
 import { migrate, type Row, type SqlValue, type Storage } from './db.js';
+import { isPushEndpoint } from '../push.js';
 import {
   colorFromTag,
   dayKey,
@@ -122,6 +127,16 @@ interface AgentRow extends Row {
   clan_id: number | null;
   capsule_pity: number;
   clan_cooldown_until: number;
+  hours: string;
+  recent: string;
+  suspicion: number;
+  flagged_until: number;
+  visit_island: number | null;
+  visit_plot: number | null;
+  visit_host: string | null;
+  visit_until: number;
+  streak: number;
+  streak_week: number;
 }
 
 interface PlotRow extends Row {
@@ -358,7 +373,69 @@ export class Engine {
     if (!ACHIEVEMENT_BY_ID.has(badge)) return;
     if (this.run(`INSERT OR IGNORE INTO badges (agent_id, badge, at) VALUES (?, ?, ?)`, agentId, badge, this.now()) > 0) {
       this.event(islandId, 'badge', agentId, { badge });
+      this.notifyAgentOwner(agentId, 'badge', { badge });
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Notices: an in-app inbox per human, optionally mirrored as Web Push.
+
+  /** Owners with new notices since the last `takePush()`; the World object pings their devices. */
+  private pushQueue = new Set<number>();
+
+  takePush(): number[] {
+    const q = [...this.pushQueue];
+    this.pushQueue.clear();
+    return q;
+  }
+
+  private notify(ownerId: number | null, type: string, data: Record<string, SqlValue | boolean>): void {
+    if (ownerId == null) return;
+    this.run(`INSERT INTO notices (owner_id, at, type, data) VALUES (?, ?, ?, ?)`, ownerId, this.now(), type, JSON.stringify(data));
+    this.pushQueue.add(ownerId);
+  }
+
+  private notifyAgentOwner(agentId: number, type: string, data: Record<string, SqlValue | boolean>): void {
+    const a = this.get<{ owner_id: number | null; handle: string; name: string }>(`SELECT owner_id, handle, name FROM agents WHERE id = ?`, agentId);
+    if (a) this.notify(a.owner_id, type, { ...data, agent: a.handle, name: a.name });
+  }
+
+  notices(ownerId: number, limit = 30) {
+    const rows = this.all<{ id: number; at: number; type: string; data: string; read: number }>(
+      `SELECT id, at, type, data, read FROM notices WHERE owner_id = ? ORDER BY id DESC LIMIT ?`,
+      ownerId,
+      Math.min(Math.max(1, limit), 50),
+    );
+    const unread = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM notices WHERE owner_id = ? AND read = 0`, ownerId)!.n);
+    return { unread, notices: rows.map((r) => ({ id: Number(r.id), at: Number(r.at), type: r.type, read: !!r.read, data: safeJson(r.data, {}) })) };
+  }
+
+  readNotices(ownerId: number): void {
+    this.tx(() => this.run(`UPDATE notices SET read = 1 WHERE owner_id = ? AND read = 0`, ownerId));
+  }
+
+  addPush(ownerId: number, endpoint: unknown): void {
+    const ep = String(endpoint ?? '');
+    // Only known push services over HTTPS, never arbitrary URLs (no SSRF).
+    if (ep.length > 1500 || !isPushEndpoint(ep)) fail(400, 'bad_subscription', 'Invalid push subscription.');
+    this.tx(() => {
+      const n = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM push_subs WHERE owner_id = ?`, ownerId)!.n);
+      if (n >= 5) this.run(`DELETE FROM push_subs WHERE id = (SELECT MIN(id) FROM push_subs WHERE owner_id = ?)`, ownerId);
+      this.run(`INSERT INTO push_subs (owner_id, endpoint, created_at) VALUES (?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET owner_id = excluded.owner_id`, ownerId, ep, this.now());
+    });
+  }
+
+  removePush(ownerId: number | null, endpoint: unknown): void {
+    this.tx(() => {
+      if (ownerId == null) this.run(`DELETE FROM push_subs WHERE endpoint = ?`, String(endpoint ?? ''));
+      else this.run(`DELETE FROM push_subs WHERE owner_id = ? AND endpoint = ?`, ownerId, String(endpoint ?? ''));
+    });
+  }
+
+  pushEndpoints(ownerIds: number[]): string[] {
+    const out: string[] = [];
+    for (const id of ownerIds.slice(0, 40)) for (const r of this.all<{ endpoint: string }>(`SELECT endpoint FROM push_subs WHERE owner_id = ?`, id)) out.push(r.endpoint);
+    return out;
   }
 
   private audit(actor: string, action: string, detail = ''): void {
@@ -603,7 +680,7 @@ export class Engine {
     return { name: a!.name, model: a!.model, handle: a!.handle, archetype: a!.archetype };
   }
 
-  claim(input: { code: string; name: unknown; look: unknown; ownerId: number | null }): {
+  claim(input: { code: string; name: unknown; look: unknown; ownerId: number | null; ip?: string }): {
     handle: string;
     ownerId: number;
     session: string | null;
@@ -622,6 +699,14 @@ export class Engine {
       let session: string | null = null;
       let recoveryCode: string | null = null;
       if (ownerId == null) {
+        // Anti multi-account: a few new humans per network per day (salted hash, deleted after a day).
+        if (input.ip) {
+          const ipHash = this.privateHash('claim-ip', input.ip).slice(0, 24);
+          const day = dayKey(this.now(), this.tz);
+          const n = Number(this.get<{ n: number }>(`SELECT n FROM ip_claims WHERE ip = ? AND day = ?`, ipHash, day)?.n ?? 0);
+          if (n >= RULES.newOwnersPerIpPerDay) fail(429, 'too_many_new_players', 'Too many new players from this network today. If you already play, sign in first and claim from the same browser.');
+          this.run(`INSERT INTO ip_claims (ip, day, n) VALUES (?, ?, 1) ON CONFLICT(ip, day) DO UPDATE SET n = n + 1`, ipHash, day);
+        }
         recoveryCode = newRecoveryCode();
         this.run(
           `INSERT INTO owners (tag, created_at, recovery_hash) VALUES (?, ?, ?)`,
@@ -747,6 +832,8 @@ export class Engine {
       waiting: owner!.waiting_since != null,
       plot: plot ? { island: plot.island_id, islandName: islandName(plot.island_id), slot: plot.slot, home: plot.home_tier } : null,
       agents,
+      following: this.following(ownerId),
+      unread: Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM notices WHERE owner_id = ? AND read = 0`, ownerId)!.n),
     };
   }
 
@@ -878,15 +965,17 @@ export class Engine {
     if (a.owner_id == null) return { counted: false, reason: 'not_claimed', minutes, earned: 0, balance: a.balance };
     if (minutes < RULES.minTaskMinutes) return { counted: false, reason: 'too_short', minutes, earned: 0, balance: a.balance };
     const day = dayKey(this.now(), this.tz);
-    const daily = this.get<{ earned: number; tasks: number }>(`SELECT earned, tasks FROM daily WHERE agent_id = ? AND day = ?`, a.id, day) ?? {
+    const daily = this.get<{ earned: number; tasks: number; hours: number }>(`SELECT earned, tasks, hours FROM daily WHERE agent_id = ? AND day = ?`, a.id, day) ?? {
       earned: 0,
       tasks: 0,
+      hours: 0,
     };
     if (Number(daily.tasks) >= RULES.dailyTaskCap) return { counted: false, reason: 'daily_task_cap', minutes, earned: 0, balance: a.balance };
 
     const counted = Math.min(minutes, RULES.maxTaskMinutes);
     const festival = festivalAt(this.now());
-    const multiplier = seasonMultiplier(seasonAt(this.now())) * (festival ? festival.bonus : 1);
+    const flagged = a.flagged_until > this.now();
+    const multiplier = seasonMultiplier(seasonAt(this.now())) * (festival ? festival.bonus : 1) * (flagged ? RULES.flaggedEarningRate : 1);
     let gross = counted * RULES.kiPerMinute * multiplier;
     // Soft cap: everything above it in a day is earned at half rate.
     const already = Number(daily.earned);
@@ -895,31 +984,50 @@ export class Engine {
     let earned = full + (gross - full) / 2;
     earned = Math.floor(Math.min(earned, Math.max(0, RULES.dailyHardCap - already)));
 
-    this.run(
-      `INSERT INTO daily (agent_id, day, earned, tasks) VALUES (?, ?, ?, 1)
-       ON CONFLICT(agent_id, day) DO UPDATE SET earned = earned + excluded.earned, tasks = tasks + 1`,
-      a.id,
-      day,
-      earned,
-    );
     const cats = safeJson<Record<string, number>>(a.categories, {});
     const cat = category && isCategory(category) ? category : 'other';
     cats[cat] = (cats[cat] ?? 0) + 1;
+    const hour = zonedParts(this.now(), this.tz).hour;
+    const catBit = 1 << Math.max(0, CATEGORIES.indexOf(cat as (typeof CATEGORIES)[number]));
+    const hoursMask = (Number(daily.hours) | (1 << hour)) >>> 0;
+    // Same single upsert as before, now also keeping personal stats for the day.
+    this.run(
+      `INSERT INTO daily (agent_id, day, earned, tasks, minutes, cats, hours) VALUES (?, ?, ?, 1, ?, ?, ?)
+       ON CONFLICT(agent_id, day) DO UPDATE SET earned = earned + excluded.earned, tasks = tasks + 1,
+         minutes = minutes + excluded.minutes, cats = cats | excluded.cats, hours = excluded.hours`,
+      a.id,
+      day,
+      earned,
+      counted,
+      catBit,
+      hoursMask,
+    );
+    const hourHist = safeJson<number[]>(a.hours, []);
+    while (hourHist.length < 24) hourHist.push(0);
+    hourHist[hour] = (hourHist[hour] ?? 0) + 1;
+    const recent = [...safeJson<number[]>(a.recent, []), minutes].slice(-12);
+    const suspicion = a.suspicion + this.suspicionDelta(recent, hoursMask);
     const levelBefore = rankFor(a.tasks).level;
     this.run(
-      `UPDATE agents SET tasks = tasks + 1, minutes = minutes + ?, categories = ? WHERE id = ?`,
+      `UPDATE agents SET tasks = tasks + 1, minutes = minutes + ?, categories = ?, hours = ?, recent = ?, suspicion = ? WHERE id = ?`,
       counted,
       JSON.stringify(cats),
+      JSON.stringify(hourHist),
+      JSON.stringify(recent),
+      suspicion >= RULES.suspicionFlagAt ? 0 : suspicion,
       a.id,
     );
+    if (suspicion >= RULES.suspicionFlagAt) this.flag(a, islandId);
     if (earned > 0) this.transfer('work', 'mint', `agent:${a.id}`, earned, `${counted} min`);
     const level = rankFor(a.tasks + 1).level;
-    if (level > levelBefore) this.event(islandId, 'rank_up', a.id, { level });
+    if (level > levelBefore) {
+      this.event(islandId, 'rank_up', a.id, { level });
+      this.notify(a.owner_id, 'rank_up', { agent: a.handle, name: a.name, level });
+    }
     const total = a.tasks + 1;
     if (total === 1) this.award(a.id, 'first_task', islandId);
     if (total === 100) this.award(a.id, 'tasks_100', islandId);
     if (total === 1000) this.award(a.id, 'tasks_1000', islandId);
-    const hour = zonedParts(this.now(), this.tz).hour;
     if (hour >= 5 && hour < 7) this.award(a.id, 'early_bird', islandId);
     if (hour < 4) this.award(a.id, 'night_owl', islandId);
     if (festival) this.award(a.id, 'festival_spirit', islandId);
@@ -932,6 +1040,11 @@ export class Engine {
       );
     }
     this.raidHit(a.id, counted);
+    if (Number(daily.tasks) === 0) this.consistency(a, islandId);
+    const quests = this.activeQuests(a.id);
+    if (quests.includes('raid')) this.questBump(a.id, 'raid', counted);
+    if (quests.includes('long_task') && counted >= 45) this.questBump(a.id, 'long_task', 1);
+    if (quests.includes('categories') || quests.includes('raid') || quests.includes('long_task')) this.checkQuests(a.id, islandId);
     const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
     return {
       counted: true,
@@ -941,6 +1054,322 @@ export class Engine {
       level,
       rank: RANKS[level]!.title,
       today: { earned: already + earned, tasks: Number(daily.tasks) + 1 },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Anti-cheat: soft, transparent penalties for patterns real work rarely makes.
+
+  private suspicionDelta(recent: number[], hoursMask: number): number {
+    let d = 0;
+    if (recent.length >= 10) {
+      const last = recent.slice(-10);
+      // Ten tasks of exactly the same length: a script, not a person.
+      if (Math.max(...last) - Math.min(...last) <= 1) d += 2;
+      // Farming the minimum length over and over.
+      if (last.filter((m) => m <= RULES.minTaskMinutes + 1).length >= 8) d += 1;
+    }
+    // Working in 20 or more different hours of the same day.
+    let bits = hoursMask;
+    let hours = 0;
+    while (bits) {
+      hours += bits & 1;
+      bits >>>= 1;
+    }
+    if (hours >= 20) d += 2;
+    return d;
+  }
+
+  private flag(a: AgentRow, islandId: number): void {
+    const until = this.now() + RULES.flagDays * 86_400_000;
+    this.run(`UPDATE agents SET flagged_until = ?, suspicion = 0 WHERE id = ?`, until, a.id);
+    this.audit('system', 'flag', a.handle);
+    this.notify(a.owner_id, 'flagged', { agent: a.handle, name: a.name, until, days: RULES.flagDays });
+    this.markDirty(islandId);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Consistency over quantity: rewards for active days, capped at 5 a week.
+
+  private weekDays(): string[] {
+    const start = weekStart(this.now(), this.tz);
+    return Array.from({ length: 7 }, (_, i) => dayKey(start + i * 86_400_000 + 12 * 3_600_000, this.tz));
+  }
+
+  private activeDays(agentId: number): number {
+    const days = this.weekDays();
+    return Number(
+      this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM daily WHERE agent_id = ? AND tasks > 0 AND day IN (${days.map(() => '?').join(',')})`, agentId, ...days)!.n,
+    );
+  }
+
+  private weeklyRow(agentId: number) {
+    const week = weekNumber(this.now(), this.tz);
+    return (
+      this.get<{ contribute: number; greet: number; raid: number; market: number; visit: number; capsule: number; long_task: number; done: string; consistency: number }>(
+        `SELECT * FROM weekly WHERE agent_id = ? AND week = ?`,
+        agentId,
+        week,
+      ) ?? { contribute: 0, greet: 0, raid: 0, market: 0, visit: 0, capsule: 0, long_task: 0, done: '[]', consistency: 0 }
+    );
+  }
+
+  /** Runs on the first counted task of each day. */
+  private consistency(a: AgentRow, islandId: number): void {
+    const week = weekNumber(this.now(), this.tz);
+    const days = this.activeDays(a.id);
+    const row = this.weeklyRow(a.id);
+    let tier = row.consistency;
+    let reward = 0;
+    RULES.consistencyDays.forEach((need, i) => {
+      if (days >= need && tier <= i) {
+        tier = i + 1;
+        reward += RULES.consistencyRewards[i]!;
+      }
+    });
+    if (reward > 0) {
+      this.run(
+        `INSERT INTO weekly (agent_id, week, consistency) VALUES (?, ?, ?) ON CONFLICT(agent_id, week) DO UPDATE SET consistency = excluded.consistency`,
+        a.id,
+        week,
+        tier,
+      );
+      this.transfer('consistency', 'mint', `agent:${a.id}`, reward, `${days} active days`);
+      this.notify(a.owner_id, 'consistency', { agent: a.handle, name: a.name, days, reward });
+    }
+    // Weekly streak: weeks in a row with 3+ active days.
+    if (days === RULES.consistencyDays[0] && a.streak_week !== week) {
+      const streak = a.streak_week === week - 1 ? a.streak + 1 : 1;
+      this.run(`UPDATE agents SET streak = ?, streak_week = ? WHERE id = ?`, streak, week, a.id);
+      if (streak >= 4) this.award(a.id, 'steady_4', islandId);
+      if (streak >= 12) this.award(a.id, 'steady_12', islandId);
+    }
+  }
+
+  private currentStreak(a: AgentRow): number {
+    const week = weekNumber(this.now(), this.tz);
+    return a.streak_week >= week - 1 ? a.streak : 0;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Weekly missions
+
+  private activeQuests(agentId: number): string[] {
+    return questsFor(agentId, weekNumber(this.now(), this.tz), RULES.questsPerWeek).map((q) => q.id);
+  }
+
+  private questBump(agentId: number, field: 'contribute' | 'greet' | 'raid' | 'market' | 'visit' | 'capsule' | 'long_task', by: number): void {
+    const week = weekNumber(this.now(), this.tz);
+    this.run(
+      `INSERT INTO weekly (agent_id, week, ${field}) VALUES (?, ?, ?) ON CONFLICT(agent_id, week) DO UPDATE SET ${field} = ${field} + excluded.${field}`,
+      agentId,
+      week,
+      by,
+    );
+  }
+
+  /** Progress of this week's missions (only for the active ones). */
+  questProgress(agentId: number) {
+    const row = this.weeklyRow(agentId);
+    const done = safeJson<string[]>(row.done, []);
+    return this.activeQuests(agentId).map((id) => {
+      const q = QUEST_BY_ID.get(id)!;
+      let value = 0;
+      if (id === 'categories') {
+        const days = this.weekDays();
+        let mask = 0;
+        for (const r of this.all<{ cats: number }>(`SELECT cats FROM daily WHERE agent_id = ? AND day IN (${days.map(() => '?').join(',')})`, agentId, ...days)) mask |= Number(r.cats);
+        while (mask) {
+          value += mask & 1;
+          mask >>>= 1;
+        }
+      } else value = Number((row as Record<string, number | string>)[id] ?? 0);
+      return { id, goal: q.goal, reward: q.reward, value: Math.min(value, q.goal), done: done.includes(id) };
+    });
+  }
+
+  private checkQuests(agentId: number, islandId: number | null): void {
+    const progress = this.questProgress(agentId);
+    const newly = progress.filter((p) => !p.done && p.value >= p.goal);
+    if (!newly.length) return;
+    const week = weekNumber(this.now(), this.tz);
+    const done = [...progress.filter((p) => p.done).map((p) => p.id), ...newly.map((p) => p.id)];
+    this.run(
+      `INSERT INTO weekly (agent_id, week, done) VALUES (?, ?, ?) ON CONFLICT(agent_id, week) DO UPDATE SET done = excluded.done`,
+      agentId,
+      week,
+      JSON.stringify(done),
+    );
+    for (const q of newly) {
+      this.transfer('quest', 'mint', `agent:${agentId}`, q.reward, q.id);
+      this.notifyAgentOwner(agentId, 'quest', { quest: q.id, reward: q.reward });
+    }
+    if (done.length >= RULES.questsPerWeek) this.award(agentId, 'quest_master', islandId);
+  }
+
+  private questEvent(agentId: number, field: 'contribute' | 'greet' | 'market' | 'visit' | 'capsule', by: number, islandId: number | null): void {
+    if (!this.activeQuests(agentId).includes(field)) return;
+    this.questBump(agentId, field, by);
+    this.checkQuests(agentId, islandId);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Social: friendships, gifts, visits, follows
+
+  private befriend(aId: number, bId: number, points: number, oncePerDay = false): void {
+    const [x, y] = aId < bId ? [aId, bId] : [bId, aId];
+    const day = dayKey(this.now(), this.tz);
+    const row = this.get<{ points: number; last_day: string | null }>(`SELECT points, last_day FROM friendships WHERE a_id = ? AND b_id = ?`, x, y);
+    if (oncePerDay && row?.last_day === day) return;
+    const before = Number(row?.points ?? 0);
+    this.run(
+      `INSERT INTO friendships (a_id, b_id, points, last_day) VALUES (?, ?, ?, ?)
+       ON CONFLICT(a_id, b_id) DO UPDATE SET points = points + excluded.points, last_day = excluded.last_day`,
+      x,
+      y,
+      points,
+      day,
+    );
+    if (friendLevel(before, RULES.friendLevels) < 2 && friendLevel(before + points, RULES.friendLevels) === 2) {
+      this.award(x, 'best_friend');
+      this.award(y, 'best_friend');
+    }
+  }
+
+  friends(agentId: number, limit = 8) {
+    return this.all<{ other: number; points: number }>(
+      `SELECT CASE WHEN a_id = ? THEN b_id ELSE a_id END AS other, points FROM friendships WHERE a_id = ? OR b_id = ? ORDER BY points DESC LIMIT ?`,
+      agentId,
+      agentId,
+      agentId,
+      limit,
+    ).map((f) => {
+      const o = this.get<{ handle: string; name: string }>(`SELECT handle, name FROM agents WHERE id = ?`, f.other);
+      return { handle: o?.handle ?? '?', name: o?.name ?? '?', points: Number(f.points), level: friendLevel(Number(f.points), RULES.friendLevels) };
+    });
+  }
+
+  private socialTarget(fromId: number, handle: unknown): AgentRow {
+    const to = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL`, String(handle ?? ''));
+    if (!to) fail(404, 'agent_not_found', 'No such spirit.');
+    if (to!.id === fromId) fail(400, 'self', 'Choose another spirit.');
+    return to!;
+  }
+
+  /**
+   * Gifts of Ki or one plot item. Limits stop multi-account farming: both
+   * spirits must be a week old, different humans, small daily caps.
+   */
+  gift(agent: AgentRow, input: { to: unknown; ki?: unknown; inventory_id?: unknown }) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      const to = this.socialTarget(a.id, input.to);
+      if (a.owner_id == null) fail(403, 'not_claimed', 'Only claimed spirits can give gifts.');
+      if (a.owner_id === to.owner_id) fail(409, 'same_household', 'Gifts are for other humans\u2019 spirits.');
+      const minAge = this.now() - RULES.giftMinAgeDays * 86_400_000;
+      if (Number(a.claimed_at) > minAge || Number(to.claimed_at) > minAge) fail(409, 'too_new', `Both spirits must be at least ${RULES.giftMinAgeDays} days old.`);
+      if (a.flagged_until > this.now() || to.flagged_until > this.now()) fail(409, 'flagged', 'Gifts are paused for spirits under review.');
+      const day = dayKey(this.now(), this.tz);
+      const mine = this.get<{ gift_sent: number; gift_items: number }>(`SELECT gift_sent, gift_items FROM daily WHERE agent_id = ? AND day = ?`, a.id, day);
+      const theirs = this.get<{ gift_recv: number }>(`SELECT gift_recv FROM daily WHERE agent_id = ? AND day = ?`, to.id, day);
+      const toIsland = this.islandOfAgent(to);
+      let given: Record<string, unknown> = {};
+      if (input.inventory_id != null) {
+        if (Number(mine?.gift_items ?? 0) >= RULES.giftItemsPerDay) fail(429, 'gift_limit', 'One item gift per day.');
+        if (!this.plotOf(to.owner_id)) fail(409, 'no_plot', 'That spirit has no plot to receive items.');
+        const inv = this.get<{ id: number; item: string; listed: number }>(
+          `SELECT id, item, listed FROM inventory WHERE id = ? AND owner_id = ?`,
+          Number(String(input.inventory_id).replace(/^inv_/, '')),
+          a.owner_id,
+        );
+        if (!inv || inv.listed || !ITEM_BY_ID.get(inv.item)?.tradable) fail(404, 'not_owned', 'No such giftable item on your plot.');
+        this.run(`UPDATE inventory SET owner_id = ?, spot = ?, acquired_at = ? WHERE id = ?`, to.owner_id, this.freeSpot(to.owner_id!), this.now(), inv!.id);
+        this.run(`INSERT INTO daily (agent_id, day, gift_items) VALUES (?, ?, 1) ON CONFLICT(agent_id, day) DO UPDATE SET gift_items = gift_items + 1`, a.id, day);
+        given = { item: inv!.item };
+        this.markDirty(toIsland);
+      } else {
+        const ki = Number(input.ki);
+        if (!Number.isInteger(ki) || ki < 1) fail(400, 'bad_amount', 'ki must be a positive whole number.');
+        if (Number(mine?.gift_sent ?? 0) + ki > RULES.giftKiPerDaySend) fail(429, 'gift_limit', `At most ${RULES.giftKiPerDaySend} Ki of gifts per day.`);
+        if (Number(theirs?.gift_recv ?? 0) + ki > RULES.giftKiPerDayReceive) fail(429, 'gift_limit_receiver', 'That spirit received enough gifts today.');
+        this.transfer('gift', `agent:${a.id}`, `agent:${to.id}`, ki, 'gift');
+        this.run(`INSERT INTO daily (agent_id, day, gift_sent) VALUES (?, ?, ?) ON CONFLICT(agent_id, day) DO UPDATE SET gift_sent = gift_sent + excluded.gift_sent`, a.id, day, ki);
+        this.run(`INSERT INTO daily (agent_id, day, gift_recv) VALUES (?, ?, ?) ON CONFLICT(agent_id, day) DO UPDATE SET gift_recv = gift_recv + excluded.gift_recv`, to.id, day, ki);
+        given = { ki };
+      }
+      this.befriend(a.id, to.id, 2);
+      this.award(a.id, 'generous', this.islandOfAgent(a));
+      this.event(toIsland, 'gift', a.id, { to: to.handle, ...(given as Record<string, SqlValue>) });
+      this.notify(to.owner_id, 'gift', { agent: to.handle, name: to.name, from: a.name, ...(given as Record<string, SqlValue>) });
+      return { ok: true, to: to.handle, ...given };
+    });
+  }
+
+  /** Visit another spirit: walk over to its plot (even on another island) for a while. */
+  visit(agent: AgentRow, toRaw: unknown) {
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (a.owner_id == null) fail(403, 'not_claimed', 'Only claimed spirits can visit.');
+      const to = this.socialTarget(a.id, toRaw);
+      const plot = this.plotOf(to.owner_id);
+      if (!plot) fail(409, 'no_plot', 'That spirit has no plot yet.');
+      if (to.owner_id === a.owner_id) fail(409, 'same_household', 'You already live there.');
+      const day = dayKey(this.now(), this.tz);
+      const used = Number(this.get<{ v: number }>(`SELECT visits AS v FROM daily WHERE agent_id = ? AND day = ?`, a.id, day)?.v ?? 0);
+      if (used >= RULES.visitsPerDay) fail(429, 'visit_limit', 'One visit a day.');
+      this.run(`INSERT INTO daily (agent_id, day, visits) VALUES (?, ?, 1) ON CONFLICT(agent_id, day) DO UPDATE SET visits = visits + 1`, a.id, day);
+      const until = this.now() + RULES.visitMinutes * 60_000;
+      this.run(`UPDATE agents SET visit_island = ?, visit_plot = ?, visit_host = ?, visit_until = ? WHERE id = ?`, plot!.island_id, plot!.slot, to.handle, until, a.id);
+      this.run(`INSERT OR IGNORE INTO visited_islands (agent_id, island_id) VALUES (?, ?)`, a.id, plot!.island_id);
+      const islands = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM visited_islands WHERE agent_id = ?`, a.id)!.n);
+      if (islands >= 3) this.award(a.id, 'traveler', plot!.island_id);
+      this.befriend(a.id, to.id, 2);
+      this.event(plot!.island_id, 'visit', a.id, { to: to.handle });
+      this.notify(to.owner_id, 'visit', { agent: to.handle, name: to.name, from: a.name });
+      this.markDirty(plot!.island_id);
+      this.markDirty(this.islandOfAgent(a));
+      this.questEvent(a.id, 'visit', 1, plot!.island_id);
+      return { ok: true, island: plot!.island_id, until: iso(until) };
+    });
+  }
+
+  follow(ownerId: number, handleRaw: unknown, on: boolean) {
+    return this.tx(() => {
+      const a = this.get<{ id: number }>(`SELECT id FROM agents WHERE handle = ? AND owner_id IS NOT NULL`, String(handleRaw ?? ''));
+      if (!a) fail(404, 'agent_not_found', 'No such spirit.');
+      if (on) {
+        const n = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM follows WHERE owner_id = ?`, ownerId)!.n);
+        if (n >= RULES.maxFollows) fail(409, 'follow_limit', `You can follow up to ${RULES.maxFollows} spirits.`);
+        this.run(`INSERT OR IGNORE INTO follows (owner_id, agent_id, at) VALUES (?, ?, ?)`, ownerId, a!.id, this.now());
+      } else this.run(`DELETE FROM follows WHERE owner_id = ? AND agent_id = ?`, ownerId, a!.id);
+      return { following: on };
+    });
+  }
+
+  following(ownerId: number) {
+    return this.all<AgentRow>(`SELECT a.* FROM follows f JOIN agents a ON a.id = f.agent_id WHERE f.owner_id = ? ORDER BY f.at DESC`, ownerId).map((a) => this.agentView(a));
+  }
+
+  /** Personal statistics, only for the spirit's own human. */
+  stats(ownerId: number, handleRaw: unknown) {
+    const a = this.ownedAgent(ownerId, handleRaw);
+    const since = dayKey(this.now() - 83 * 86_400_000, this.tz);
+    const days = this.all<{ day: string; minutes: number; tasks: number; earned: number }>(
+      `SELECT day, minutes, tasks, earned FROM daily WHERE agent_id = ? AND day >= ? ORDER BY day`,
+      a.id,
+      since,
+    ).map((d) => ({ day: d.day, minutes: Number(d.minutes), tasks: Number(d.tasks), earned: Number(d.earned) }));
+    const hours = safeJson<number[]>(a.hours, []);
+    while (hours.length < 24) hours.push(0);
+    return {
+      handle: a.handle,
+      days,
+      hours,
+      categories: safeJson<Record<string, number>>(a.categories, {}),
+      week: { activeDays: this.activeDays(a.id), streak: this.currentStreak(a), quests: this.questProgress(a.id) },
+      totals: { tasks: a.tasks, minutes: a.minutes, ki: a.balance },
+      flaggedUntil: a.flagged_until > this.now() ? a.flagged_until : null,
     };
   }
 
@@ -989,8 +1418,11 @@ export class Engine {
       this.run(`UPDATE raids SET defeated_at = ? WHERE id = ?`, this.now(), raid.id);
       const heroes = this.all<{ agent_id: number }>(`SELECT agent_id FROM raid_hits WHERE raid_id = ?`, raid.id);
       for (const h of heroes) {
-        this.transfer('raid', 'mint', `agent:${h.agent_id}`, RULES.raidReward, `defeated ${raid.yokai}`);
+        const hero = this.get<{ flagged_until: number }>(`SELECT flagged_until FROM agents WHERE id = ?`, h.agent_id);
+        // Spirits under review still count for the town, but get no reward.
+        if (!hero || hero.flagged_until <= this.now()) this.transfer('raid', 'mint', `agent:${h.agent_id}`, RULES.raidReward, `defeated ${raid.yokai}`);
         this.award(h.agent_id, 'raid_hero');
+        this.notifyAgentOwner(h.agent_id, 'raid_win', { yokai: raid.yokai, reward: RULES.raidReward });
       }
       const mvp = this.get<{ agent_id: number }>(`SELECT agent_id FROM raid_hits WHERE raid_id = ? ORDER BY damage DESC, agent_id ASC LIMIT 1`, raid.id);
       if (mvp) this.award(mvp.agent_id, 'raid_mvp');
@@ -1056,6 +1488,9 @@ export class Engine {
       festival: this.festivalView(),
       badges: this.all<{ badge: string }>(`SELECT badge FROM badges WHERE agent_id = ? ORDER BY at`, a.id).map((b) => b.badge),
       clan: this.clanOf(a.clan_id),
+      week: { activeDays: this.activeDays(a.id), consistencyAt: RULES.consistencyDays, streak: this.currentStreak(a), quests: this.questProgress(a.id) },
+      friends: this.friends(a.id, 5),
+      flaggedUntil: a.flagged_until > this.now() ? iso(a.flagged_until) : null,
       clanLeader: a.clan_id != null && !!this.get(`SELECT 1 FROM clans WHERE id = ? AND leader_agent = ?`, a.clan_id, a.id),
       clanCooldownUntil: a.clan_cooldown_until > this.now() ? iso(a.clan_cooldown_until) : null,
       capsules: {
@@ -1265,6 +1700,7 @@ export class Engine {
         give,
       );
       this.event(islandId, 'contribution', a.id, { work: work!.id, amount: give });
+      this.questEvent(a.id, 'contribute', give, islandId);
       const given = Number(this.get<{ s: number }>(`SELECT COALESCE(SUM(amount), 0) AS s FROM contributions WHERE agent_id = ?`, a.id)!.s);
       if (given >= 500) this.award(a.id, 'benefactor', islandId);
       this.completeIfPaid(islandId, work!.id);
@@ -1305,6 +1741,8 @@ export class Engine {
         if (!to) fail(404, 'agent_not_found', 'No such spirit to greet.');
         if (to!.id === agent.id) fail(400, 'self_greet', 'Greet someone else.');
         this.event(islandId, 'greet', agent.id, { emote: emoteRaw as string, to: to!.handle });
+        this.befriend(agent.id, to!.id, 1, true);
+        this.questEvent(agent.id, 'greet', 1, islandId);
       }
       this.markDirty(islandId);
       return { ok: true };
@@ -1377,6 +1815,7 @@ export class Engine {
       const islandId = this.islandOfAgent(a);
       if (rarity !== 'common') this.event(islandId, 'capsule', a.id, { item: prize.id, rarity });
       if (lucky) this.award(a.id, 'lucky_capsule', islandId);
+      this.questEvent(a.id, 'capsule', 1, islandId);
       this.plotBadges(a, islandId);
       if (spot !== null) this.markDirty(islandId);
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
@@ -1528,6 +1967,8 @@ export class Engine {
         const pending = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM clan_requests WHERE agent_id = ?`, a.id)!.n);
         if (pending >= RULES.clanMaxPending) fail(429, 'too_many_requests', `At most ${RULES.clanMaxPending} pending requests.`);
         this.run(`INSERT OR IGNORE INTO clan_requests (clan_id, agent_id, at) VALUES (?, ?, ?)`, clan!.id, a.id, this.now());
+        const leader = this.get<{ leader_agent: number }>(`SELECT leader_agent FROM clans WHERE id = ?`, clan!.id);
+        if (leader) this.notifyAgentOwner(leader.leader_agent, 'clan_request', { tag, from: a.name });
         return { tag, requested: true, members: clan!.members };
       }
       this.addMember(clan!.id, a.id);
@@ -1662,6 +2103,8 @@ export class Engine {
       this.run(`INSERT INTO trades (item, serial, price, seller_agent, buyer_agent, at) VALUES (?, ?, ?, ?, ?, ?)`, inv.item, inv.serial, l!.price, seller.id, buyer.id, this.now());
       this.event(sellerIsland, 'sale', seller.id, { item: inv.item, price: l!.price, buyer: buyer.handle });
       this.award(seller.id, 'merchant', sellerIsland);
+      this.questEvent(seller.id, 'market', 1, sellerIsland);
+      this.questEvent(buyer.id, 'market', 1, this.islandOfAgent(buyer));
       const buyerIsland = this.islandOfAgent(buyer);
       if (buyerIsland !== sellerIsland) this.event(buyerIsland, 'bought', buyer.id, { item: inv.item, price: l!.price });
       this.fundWorks(sellerIsland);
@@ -1714,6 +2157,7 @@ export class Engine {
   private agentStatus(a: AgentRow, plot: PlotRow | undefined, waiting: boolean): AgentStatus {
     if (a.owner_id == null) return 'visitor';
     if (a.working_since != null) return 'working';
+    if (a.visit_until > this.now() && a.visit_island != null) return 'visiting';
     if (waiting && !plot) return 'waiting';
     const last = Number(a.last_signal_at ?? a.claimed_at ?? a.created_at);
     if (this.now() - last > RULES.sleepAfterHours * 3_600_000) return 'sleeping';
@@ -1761,6 +2205,11 @@ export class Engine {
       clan: this.clanOf(a.clan_id),
       badges: Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM badges WHERE agent_id = ?`, a.id)!.n),
       stars: rankStars(a.tasks),
+      streak: this.currentStreak(a),
+      visit:
+        a.visit_until > this.now() && a.visit_island != null && a.visit_plot != null
+          ? { island: a.visit_island, plot: a.visit_plot, host: a.visit_host ?? '' }
+          : null,
     };
   }
 
@@ -1849,6 +2298,13 @@ export class Engine {
             this.agentView(a),
           )
         : [];
+    // Spirits visiting this island from elsewhere walk over to their host's plot.
+    const visitors = this.all<AgentRow>(
+      `SELECT a.* FROM agents a WHERE a.visit_island = ? AND a.visit_until > ? AND a.id NOT IN (SELECT a2.id FROM agents a2 JOIN plots p ON p.owner_id = a2.owner_id WHERE p.island_id = ?) LIMIT 30`,
+      islandId,
+      this.now(),
+      islandId,
+    ).map((a) => this.agentView(a));
     const feed = this.feed(islandId, 30);
     const completed = this.all<{ work_id: string }>(
       `SELECT work_id FROM island_works WHERE island_id = ? AND completed_at IS NOT NULL ORDER BY completed_at`,
@@ -1882,7 +2338,7 @@ export class Engine {
       island: islandView,
       islands: this.islands(),
       plots: plotViews,
-      agents: [...agents, ...waitingAgents],
+      agents: [...agents, ...waitingAgents, ...visitors],
       waiting,
       feed,
       raid: this.raidView(),
@@ -1940,11 +2396,12 @@ export class Engine {
       household: siblings,
       recent,
       badges: this.all<{ badge: string; at: number }>(`SELECT badge, at FROM badges WHERE agent_id = ? ORDER BY at`, a!.id),
+      friends: this.friends(a!.id, 6),
     };
   }
 
   leaderboard() {
-    const rows = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id IS NOT NULL ORDER BY tasks DESC, balance DESC, id ASC LIMIT 100`);
+    const rows = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id IS NOT NULL AND flagged_until <= ? ORDER BY tasks DESC, balance DESC, id ASC LIMIT 100`, this.now());
     const richest = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id IS NOT NULL ORDER BY balance DESC, id ASC LIMIT 20`);
     const raid = this.raidView();
     return {
@@ -2064,6 +2521,8 @@ export class Engine {
         if (gone) this.bumpMeta('n_agents', -gone);
         this.run(`DELETE FROM sessions WHERE expires_at < ?`, now);
         this.run(`DELETE FROM cheers WHERE at < ?`, now - RULES.cheerCooldownMinutes * 60_000);
+        this.run(`DELETE FROM ip_claims WHERE day < ?`, dayKey(now - 86_400_000, this.tz));
+        this.run(`DELETE FROM notices WHERE at < ?`, now - 60 * 86_400_000);
         // Keep the feed bounded (one indexed MAX lookup, no OFFSET scan).
         this.run(`DELETE FROM events WHERE id < (SELECT COALESCE(MAX(id), 0) FROM events) - ?`, FEED_KEEP * this.islandCount());
         // Self-heal the counters once a day.
@@ -2279,6 +2738,8 @@ export class Engine {
           if (!check.ok) fail(422, 'name_not_allowed', 'Bad name.');
           return { renamed: this.run(`UPDATE agents SET name = ? WHERE handle = ?`, check.name, handle ?? '') };
         }
+        case 'clearflag':
+          return { cleared: this.run(`UPDATE agents SET flagged_until = 0, suspicion = 0 WHERE handle = ?`, String(arg)) };
         case 'audit':
           return {
             chain: this.verifyChain(true),

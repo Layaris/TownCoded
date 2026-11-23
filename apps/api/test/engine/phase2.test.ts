@@ -56,7 +56,8 @@ describe('capsules', () => {
     const ctx = setup();
     const s = spirit(ctx, 'Gacha');
     const r = ctx.engine.capsule(s.agent());
-    expect(r.balance).toBe(RULES.genesisAirdrop - RULES.capsulePrice);
+    const bonus = ctx.engine.me(s.agent()).week.quests.find((q) => q.id === 'capsule' && q.done)?.reward ?? 0;
+    expect(r.balance).toBe(RULES.genesisAirdrop - RULES.capsulePrice + bonus);
     expect(ITEM_BY_ID.get(r.item)?.capsule).toBe(r.rarity);
     expect(ITEM_BY_ID.get(r.item)?.tradable).toBe(true);
     for (let i = 1; i < RULES.capsulesPerDay; i++) {

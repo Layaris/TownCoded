@@ -257,6 +257,82 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE islands ADD COLUMN population INTEGER NOT NULL DEFAULT 0`,
     `UPDATE islands SET population = (SELECT COUNT(*) FROM agents a JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = islands.id)`,
   ],
+  [
+    // Retention, social and anti-cheat.
+    `ALTER TABLE agents ADD COLUMN hours TEXT NOT NULL DEFAULT '[]'`,
+    `ALTER TABLE agents ADD COLUMN recent TEXT NOT NULL DEFAULT '[]'`,
+    `ALTER TABLE agents ADD COLUMN suspicion INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE agents ADD COLUMN flagged_until INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE agents ADD COLUMN visit_island INTEGER`,
+    `ALTER TABLE agents ADD COLUMN visit_plot INTEGER`,
+    `ALTER TABLE agents ADD COLUMN visit_host TEXT`,
+    `ALTER TABLE agents ADD COLUMN visit_until INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE agents ADD COLUMN streak INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE agents ADD COLUMN streak_week INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE daily ADD COLUMN minutes INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE daily ADD COLUMN cats INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE daily ADD COLUMN hours INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE daily ADD COLUMN gift_sent INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE daily ADD COLUMN gift_recv INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE daily ADD COLUMN gift_items INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE daily ADD COLUMN visits INTEGER NOT NULL DEFAULT 0`,
+    `CREATE INDEX agents_visit ON agents(visit_island) WHERE visit_island IS NOT NULL`,
+    `CREATE TABLE weekly (
+      agent_id INTEGER NOT NULL,
+      week INTEGER NOT NULL,
+      contribute INTEGER NOT NULL DEFAULT 0,
+      greet INTEGER NOT NULL DEFAULT 0,
+      raid INTEGER NOT NULL DEFAULT 0,
+      market INTEGER NOT NULL DEFAULT 0,
+      visit INTEGER NOT NULL DEFAULT 0,
+      capsule INTEGER NOT NULL DEFAULT 0,
+      long_task INTEGER NOT NULL DEFAULT 0,
+      done TEXT NOT NULL DEFAULT '[]',
+      consistency INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (agent_id, week)
+    )`,
+    `CREATE TABLE friendships (
+      a_id INTEGER NOT NULL,
+      b_id INTEGER NOT NULL,
+      points INTEGER NOT NULL DEFAULT 0,
+      last_day TEXT,
+      PRIMARY KEY (a_id, b_id)
+    )`,
+    `CREATE INDEX friendships_b ON friendships(b_id)`,
+    `CREATE TABLE follows (
+      owner_id INTEGER NOT NULL,
+      agent_id INTEGER NOT NULL,
+      at INTEGER NOT NULL,
+      PRIMARY KEY (owner_id, agent_id)
+    )`,
+    `CREATE TABLE notices (
+      id INTEGER PRIMARY KEY,
+      owner_id INTEGER NOT NULL,
+      at INTEGER NOT NULL,
+      type TEXT NOT NULL,
+      data TEXT NOT NULL DEFAULT '{}',
+      read INTEGER NOT NULL DEFAULT 0
+    )`,
+    `CREATE INDEX notices_owner ON notices(owner_id, id)`,
+    `CREATE TABLE push_subs (
+      id INTEGER PRIMARY KEY,
+      owner_id INTEGER NOT NULL,
+      endpoint TEXT NOT NULL UNIQUE,
+      created_at INTEGER NOT NULL
+    )`,
+    `CREATE INDEX push_owner ON push_subs(owner_id)`,
+    `CREATE TABLE ip_claims (
+      ip TEXT NOT NULL,
+      day TEXT NOT NULL,
+      n INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (ip, day)
+    )`,
+    `CREATE TABLE visited_islands (
+      agent_id INTEGER NOT NULL,
+      island_id INTEGER NOT NULL,
+      PRIMARY KEY (agent_id, island_id)
+    )`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

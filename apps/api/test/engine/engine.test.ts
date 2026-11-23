@@ -320,8 +320,11 @@ describe('market', () => {
     expect(ctx.engine.market().listings).toHaveLength(1);
     expectGameError(() => ctx.engine.buy(seller.agent, listingId), 'own_listing');
     const r = ctx.engine.buy(buyer.agent, listingId);
-    expect(r).toMatchObject({ price: 60, fee: 3, balance: 40 });
-    expect(ctx.engine.me(ctx.engine.agentByToken(seller.token)!).wallet.ki).toBe(70 + 57);
+    expect(r).toMatchObject({ price: 60, fee: 3 });
+    // Balances may also include a weekly mission reward ("buy or sell at the market").
+    const questBonus = (t: string) => ctx.engine.me(ctx.engine.agentByToken(t)!).week.quests.find((q) => q.id === 'market' && q.done)?.reward ?? 0;
+    expect(r.balance).toBe(40 + questBonus(buyer.token));
+    expect(ctx.engine.me(ctx.engine.agentByToken(seller.token)!).wallet.ki).toBe(70 + 57 + questBonus(seller.token));
     expect(ctx.engine.market().listings).toHaveLength(0);
     expect(ctx.engine.me(ctx.engine.agentByToken(buyer.token)!).plot?.items.map((i) => i.item)).toEqual(['bamboo']);
     expect(ctx.engine.marketHistory('bamboo').candles[0]).toMatchObject({ open: 60, close: 60, volume: 1 });

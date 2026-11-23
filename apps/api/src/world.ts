@@ -1,8 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
-import type { Weather, WorldSnapshot } from '@towncoded/shared';
+import { RULES, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import type { Env } from './env.js';
 import { RateLimiter } from './ratelimit.js';
+import { pushEnabled, sendPing } from './push.js';
 
 export interface CallContext {
   token?: string | null;
@@ -34,6 +35,7 @@ export class World extends DurableObject<Env> {
   private readonly engine: Engine;
   private readonly limits = new RateLimiter();
   private pending = new Set<number>();
+  private pendingPush = new Set<number>();
   private boardCache: { at: number; data: unknown } | null = null;
   private snapshots = new Map<number, { version: number; at: number; json: string; data: WorldSnapshot }>();
 
@@ -93,6 +95,16 @@ export class World extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
+    // Push pings are batched here too (at most 40 owners per alarm, to respect subrequest limits).
+    if (this.pendingPush.size) {
+      const owners = [...this.pendingPush].slice(0, 40);
+      owners.forEach((o) => this.pendingPush.delete(o));
+      for (const endpoint of this.engine.pushEndpoints(owners)) {
+        const status = await sendPing(endpoint, this.env).catch(() => 0);
+        if (status === 404 || status === 410) this.engine.removePush(null, endpoint);
+      }
+      if (this.pendingPush.size) await this.ctx.storage.setAlarm(Date.now() + BROADCAST_DELAY_MS);
+    }
     const dirty = this.pending.size ? [...this.pending] : [0];
     this.pending.clear();
     const all = dirty.includes(0);
@@ -115,8 +127,9 @@ export class World extends DurableObject<Env> {
   }
 
   private async scheduleBroadcast(): Promise<void> {
+    for (const o of this.engine.takePush()) if (pushEnabled(this.env)) this.pendingPush.add(o);
     const dirty = this.engine.takeDirty();
-    if (!dirty.length) return;
+    if (!dirty.length && !this.pendingPush.size) return;
     for (const d of dirty) this.pending.add(d);
     if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(Date.now() + BROADCAST_DELAY_MS);
   }
@@ -203,6 +216,7 @@ export class World extends DurableObject<Env> {
         this.limit('register-global', 600, 3_600_000);
         return ok(e.register({ name: b.name, model: b.model }), 201);
       case 'signal':
+        this.limit(`signal-hour:${cx.token ?? ip}`, RULES.signalsPerHour, 3_600_000);
         return ok(e.signal(this.agent(cx), { status: b.status, category: b.category }, String(b.sessionKey ?? ip)));
       case 'me':
         return ok(e.me(this.agent(cx)));
@@ -235,6 +249,25 @@ export class World extends DurableObject<Env> {
         return ok(e.joinClan(this.agent(cx), b.tag));
       case 'clanLeave':
         return ok(e.leaveClan(this.agent(cx)));
+      case 'gift':
+        return ok(e.gift(this.agent(cx), { to: b.to, ki: b.ki, inventory_id: b.inventory_id }));
+      case 'visit':
+        return ok(e.visit(this.agent(cx), b.to));
+      case 'follow':
+        return ok(e.follow(this.owner(cx), b.handle, b.on !== false));
+      case 'notices':
+        return ok(e.notices(this.owner(cx)));
+      case 'noticesRead':
+        e.readNotices(this.owner(cx));
+        return ok({ ok: true });
+      case 'stats':
+        return ok(e.stats(this.owner(cx), b.handle));
+      case 'pushAdd':
+        e.addPush(this.owner(cx), b.endpoint);
+        return ok({ ok: true });
+      case 'pushRemove':
+        e.removePush(this.owner(cx), b.endpoint);
+        return ok({ ok: true });
       case 'clanSettings':
         return ok(e.clanSettings(this.agent(cx), { open: b.open }));
       case 'clanRequests':
@@ -265,7 +298,7 @@ export class World extends DurableObject<Env> {
         const ownerId = e.ownerBySession(cx.session);
         if (this.env.REQUIRE_GITHUB === '1' && !e.ownerHasGithub(ownerId))
           throw new GameError(403, 'github_required', 'Sign in with GitHub before claiming an agent.');
-        const r = e.claim({ code: String(b.code), name: b.name, look: b.look, ownerId });
+        const r = e.claim({ code: String(b.code), name: b.name, look: b.look, ownerId, ip });
         return {
           status: 200,
           body: { handle: r.handle, founderNo: r.founderNo, waiting: r.waiting, recoveryCode: r.recoveryCode },

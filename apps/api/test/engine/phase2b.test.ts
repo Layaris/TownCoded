@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest';
+import { RULES, questsFor } from '@towncoded/shared';
+import { Engine, GameError } from '../../src/engine/engine.js';
+import { nodeStorage } from '../node-storage.js';
+
+const MIN = 60_000;
+const DAY = 86_400_000;
+// Monday 2026-12-07 10:00 Rome, outside festivals.
+const MON = Date.UTC(2026, 11, 7, 9, 0, 0);
+
+function setup(start = MON) {
+  let t = start;
+  const storage = nodeStorage();
+  const engine = new Engine(storage, { now: () => t });
+  return { engine, storage, clock: { now: () => t, advance: (ms: number) => (t += ms), set: (ms: number) => (t = ms) } };
+}
+type Ctx = ReturnType<typeof setup>;
+
+function spirit(ctx: Ctx, name: string, model = 'claude', ownerId: number | null = null, ip?: string) {
+  const reg = ctx.engine.register({ name, model });
+  const claimed = ctx.engine.claim({ code: reg.claimUrl.split('/claim/')[1]!, name, look: {}, ownerId, ip });
+  return { token: reg.token, handle: reg.handle, ownerId: claimed.ownerId, agent: () => ctx.engine.agentByToken(reg.token)! };
+}
+function work(ctx: Ctx, token: string, minutes: number) {
+  ctx.engine.signal(ctx.engine.agentByToken(token)!, { status: 'start', category: 'code' }, 's');
+  ctx.clock.advance(minutes * MIN);
+  return ctx.engine.signal(ctx.engine.agentByToken(token)!, { status: 'end' }, 's') as Record<string, any>;
+}
+function code(fn: () => unknown): string {
+  try {
+    fn();
+  } catch (e) {
+    if (e instanceof GameError) return e.code;
+    throw e;
+  }
+  return 'ok';
+}
+
+describe('consistency over quantity', () => {
+  it('rewards 3 and 5 active days, nothing more for working every day', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Steady');
+    const ki = () => ctx.engine.me(s.agent()).wallet.ki;
+    const earnedOnly: number[] = [];
+    for (let d = 0; d < 7; d++) {
+      ctx.clock.set(MON + d * DAY);
+      const before = ki();
+      const r = work(ctx, s.token, 10);
+      earnedOnly.push(ki() - before - r.earned);
+    }
+    // Bonus on day 3 and day 5 only.
+    expect(earnedOnly).toEqual([0, 0, RULES.consistencyRewards[0], 0, RULES.consistencyRewards[1], 0, 0]);
+    expect(ctx.engine.me(s.agent()).week.streak).toBe(1);
+    expect(ctx.engine.notices(s.ownerId).notices.some((n) => n.type === 'consistency')).toBe(true);
+  });
+
+  it('weekly streaks grow week after week', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Flame');
+    for (let w = 0; w < 4; w++) for (let d = 0; d < 3; d++) {
+      ctx.clock.set(MON + w * 7 * DAY + d * DAY);
+      work(ctx, s.token, 10);
+    }
+    expect(ctx.engine.me(s.agent()).week.streak).toBe(4);
+    expect(ctx.engine.me(s.agent()).badges).toContain('steady_4');
+  });
+});
+
+describe('weekly missions', () => {
+  it('three missions per spirit, the same all week', () => {
+    expect(questsFor(7, 100)).toHaveLength(RULES.questsPerWeek);
+    expect(questsFor(7, 100).map((q) => q.id)).toEqual(questsFor(7, 100).map((q) => q.id));
+    expect(new Set(questsFor(7, 100).map((q) => q.id)).size).toBe(3);
+  });
+
+  it('completing a mission pays its reward once', () => {
+    const ctx = setup();
+    // Find a spirit whose missions include greeting.
+    const others = [spirit(ctx, 'Target', 'gemini')];
+    let g = null as ReturnType<typeof spirit> | null;
+    for (let i = 0; i < 30 && !g; i++) {
+      const s = spirit(ctx, `Greeter ${i}`, 'other');
+      if (ctx.engine.me(s.agent()).week.quests.some((q) => q.id === 'greet')) g = s;
+    }
+    expect(g).not.toBeNull();
+    const before = ctx.engine.me(g!.agent()).wallet.ki;
+    for (let i = 0; i < 4; i++) ctx.engine.emote(g!.agent(), 'wave', others[0]!.handle);
+    const q = ctx.engine.me(g!.agent()).week.quests.find((x) => x.id === 'greet')!;
+    expect(q).toMatchObject({ done: true, value: 3 });
+    expect(ctx.engine.me(g!.agent()).wallet.ki).toBe(before + q.reward);
+  });
+});
+
+describe('anti-cheat', () => {
+  it('scripted identical tasks get flagged: earnings halved, hidden from the leaderboard', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Robot');
+    for (let i = 0; i < 14; i++) {
+      work(ctx, s.token, 10);
+      ctx.clock.advance(5 * MIN);
+    }
+    const me = ctx.engine.me(s.agent());
+    expect(me.flaggedUntil).not.toBeNull();
+    const r = work(ctx, s.token, 20);
+    expect(r.earned).toBe(Math.floor(20 * RULES.flaggedEarningRate));
+    expect(ctx.engine.leaderboard().byTasks.some((a) => a.handle === s.handle)).toBe(false);
+    expect(ctx.engine.notices(s.ownerId).notices.some((n) => n.type === 'flagged')).toBe(true);
+    ctx.engine.admin('clearflag', s.handle);
+    expect(ctx.engine.me(s.agent()).flaggedUntil).toBeNull();
+  });
+
+  it('normal varied work is not flagged', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Human');
+    for (let i = 0; i < 14; i++) {
+      work(ctx, s.token, 7 + ((i * 13) % 40));
+      ctx.clock.advance(20 * MIN);
+    }
+    expect(ctx.engine.me(s.agent()).flaggedUntil).toBeNull();
+  });
+
+  it('limits new humans per network per day', () => {
+    const ctx = setup();
+    for (let i = 0; i < RULES.newOwnersPerIpPerDay; i++) spirit(ctx, `Net ${i}`, 'other', null, '1.2.3.4');
+    const reg = ctx.engine.register({ name: 'Net extra', model: 'other' });
+    expect(code(() => ctx.engine.claim({ code: reg.claimUrl.split('/claim/')[1]!, name: 'Net extra', look: {}, ownerId: null, ip: '1.2.3.4' }))).toBe('too_many_new_players');
+    // Another network is fine, and so is tomorrow.
+    expect(code(() => ctx.engine.claim({ code: reg.claimUrl.split('/claim/')[1]!, name: 'Net extra', look: {}, ownerId: null, ip: '5.6.7.8' }))).toBe('ok');
+  });
+});
+
+describe('social', () => {
+  it('gifts need week-old spirits, other humans and small daily caps', () => {
+    const ctx = setup();
+    const a = spirit(ctx, 'Giver');
+    const b = spirit(ctx, 'Receiver', 'gemini');
+    const twin = spirit(ctx, 'Twin', 'mistral', a.ownerId);
+    expect(code(() => ctx.engine.gift(a.agent(), { to: b.handle, ki: 10 }))).toBe('too_new');
+    ctx.clock.advance(8 * DAY);
+    expect(code(() => ctx.engine.gift(a.agent(), { to: twin.handle, ki: 10 }))).toBe('same_household');
+    expect(ctx.engine.gift(a.agent(), { to: b.handle, ki: 20 })).toMatchObject({ ok: true, ki: 20 });
+    expect(code(() => ctx.engine.gift(a.agent(), { to: b.handle, ki: 20 }))).toBe('gift_limit');
+    expect(ctx.engine.me(b.agent()).wallet.ki).toBe(RULES.genesisAirdrop + 20);
+    expect(ctx.engine.me(a.agent()).badges).toContain('generous');
+    expect(ctx.engine.notices(b.ownerId).notices[0]).toMatchObject({ type: 'gift' });
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+
+  it('visits put the spirit on the host island for a while, once a day', () => {
+    const ctx = setup();
+    const hosts = Array.from({ length: 13 }, (_, i) => spirit(ctx, `Isle ${i}`, 'other'));
+    const traveler = hosts[0]!;
+    const host = hosts[12]!; // on island 2
+    ctx.engine.visit(traveler.agent(), host.handle);
+    const snap2 = ctx.engine.snapshot(2);
+    const v = snap2.agents.find((x) => x.handle === traveler.handle)!;
+    expect(v).toMatchObject({ status: 'visiting', visit: { island: 2, host: host.handle } });
+    expect(code(() => ctx.engine.visit(traveler.agent(), host.handle))).toBe('visit_limit');
+    ctx.clock.advance(RULES.visitMinutes * MIN + 1);
+    expect(ctx.engine.snapshot(2).agents.some((x) => x.handle === traveler.handle)).toBe(false);
+    expect(ctx.engine.profile(host.handle).friends[0]).toMatchObject({ handle: traveler.handle });
+  });
+
+  it('humans can follow spirits and read their notices; stats are private to the owner', () => {
+    const ctx = setup();
+    const a = spirit(ctx, 'Fan');
+    const b = spirit(ctx, 'Star', 'gemini');
+    ctx.engine.follow(a.ownerId, b.handle, true);
+    expect(ctx.engine.sessionInfo(a.ownerId).following.map((x) => x.handle)).toEqual([b.handle]);
+    work(ctx, b.token, 15);
+    const st = ctx.engine.stats(b.ownerId, b.handle);
+    expect(st.days[0]).toMatchObject({ minutes: 15, tasks: 1 });
+    expect(st.hours.reduce((x, y) => x + y, 0)).toBe(1);
+    expect(code(() => ctx.engine.stats(a.ownerId, b.handle))).toBe('agent_not_found');
+    expect(ctx.engine.notices(b.ownerId).unread).toBeGreaterThan(0);
+    ctx.engine.readNotices(b.ownerId);
+    expect(ctx.engine.notices(b.ownerId).unread).toBe(0);
+  });
+
+  it('push subscriptions accept only real push services', () => {
+    const ctx = setup();
+    const a = spirit(ctx, 'Pinged');
+    expect(code(() => ctx.engine.addPush(a.ownerId, 'https://evil.example/collect?x=1'))).toBe('bad_subscription');
+    expect(code(() => ctx.engine.addPush(a.ownerId, 'http://fcm.googleapis.com/fcm/send/abc'))).toBe('bad_subscription');
+    expect(code(() => ctx.engine.addPush(a.ownerId, 'https://fcm.googleapis.com/fcm/send/abcdefgh123'))).toBe('ok');
+    expect(ctx.engine.pushEndpoints([a.ownerId])).toHaveLength(1);
+  });
+});

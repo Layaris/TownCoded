@@ -20,6 +20,9 @@ export interface Env {
   /** Where the town's weather comes from (Open-Meteo). */
   WEATHER_LAT?: string;
   WEATHER_LON?: string;
+  /** Web Push (optional): VAPID keys from `node scripts/vapid.mjs`. */
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
   /** "1" enables development tools (admin/seed). Never set in production. */
   DEV_TOOLS?: string;
 }

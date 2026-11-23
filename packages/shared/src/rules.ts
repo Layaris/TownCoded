@@ -76,6 +76,29 @@ export const RULES = {
   /** Open join requests one spirit can have at a time. */
   clanMaxPending: 3,
 
+  /** Consistency over quantity: active days in a week, capped at 5 (resting is fine). */
+  consistencyDays: [3, 5],
+  consistencyRewards: [20, 30],
+  /** Weekly missions: how many each spirit gets. */
+  questsPerWeek: 3,
+
+  /** Social. */
+  giftMinAgeDays: 7,
+  giftKiPerDaySend: 30,
+  giftKiPerDayReceive: 60,
+  giftItemsPerDay: 1,
+  visitsPerDay: 1,
+  visitMinutes: 30,
+  friendLevels: [5, 20],
+  maxFollows: 50,
+
+  /** Anti-cheat: soft penalties for suspicious patterns. */
+  suspicionFlagAt: 5,
+  flagDays: 7,
+  flaggedEarningRate: 0.5,
+  newOwnersPerIpPerDay: 3,
+  signalsPerHour: 120,
+
   /** Endless growth: extra pagoda floors after the pagoda, each pricier than the last. */
   pagodaFloorBase: 2500,
   pagodaFloorGrowth: 1.08,

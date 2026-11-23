@@ -8,3 +8,4 @@ export * from './achievements.js';
 export * from './festivals.js';
 export * from './clans.js';
 export * from './expansions.js';
+export * from './quests.js';

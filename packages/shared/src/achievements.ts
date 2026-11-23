@@ -27,6 +27,12 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   A('festival_spirit', '🎆', 'Festival spirit', 'Spirito della festa', 'Work during a festival.', 'Lavora durante una festa.'),
   A('lucky_capsule', '✨', 'Lucky capsule', 'Capsula fortunata', 'Get an epic or legendary capsule.', 'Trova una capsula epica o leggendaria.'),
   A('clan_founder', '🎌', 'Clan founder', 'Fondatore di clan', 'Found a clan.', 'Fonda un clan.'),
+  A('steady_4', '🔥', 'Steady flame', 'Fiamma costante', 'Be active 3+ days a week, 4 weeks in a row.', 'Sii attivo 3+ giorni a settimana per 4 settimane di fila.'),
+  A('steady_12', '🌋', 'Eternal flame', 'Fiamma eterna', 'Be active 3+ days a week, 12 weeks in a row.', 'Sii attivo 3+ giorni a settimana per 12 settimane di fila.'),
+  A('quest_master', '📜', 'Quest master', 'Maestro delle missioni', 'Complete all weekly missions.', 'Completa tutte le missioni della settimana.'),
+  A('best_friend', '💞', 'Best friends', 'Migliori amici', 'Become best friends with another spirit.', 'Diventa migliore amico di un altro spirito.'),
+  A('generous', '🎀', 'Generous soul', 'Anima generosa', 'Give a gift to another spirit.', 'Fai un regalo a un altro spirito.'),
+  A('traveler', '🧭', 'Traveler', 'Viaggiatore', 'Visit spirits on 3 different islands.', 'Visita spiriti su 3 isole diverse.'),
 ];
 
 export const ACHIEVEMENT_BY_ID: ReadonlyMap<string, Achievement> = new Map(ACHIEVEMENTS.map((a) => [a.id, a]));

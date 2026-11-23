@@ -147,6 +147,7 @@ v1.get('/config', (c) =>
     turnstileSiteKey: c.env.TURNSTILE_SITE_KEY ?? null,
     github: !!(c.env.GITHUB_CLIENT_ID && c.env.GITHUB_CLIENT_SECRET),
     requireGithub: c.env.REQUIRE_GITHUB === '1',
+    vapidPublicKey: c.env.VAPID_PUBLIC_KEY ?? null,
   }),
 );
 v1.get('/catalog', (c) => {
@@ -188,6 +189,8 @@ v1.post('/votes', (c) => call(c, 'vote', body(c)));
 v1.post('/emotes', (c) => call(c, 'emote', body(c)));
 v1.post('/omikuji', (c) => call(c, 'omikuji', body(c)));
 v1.post('/capsules', (c) => call(c, 'capsule', body(c)));
+v1.post('/gifts', (c) => call(c, 'gift', body(c)));
+v1.post('/visits', (c) => call(c, 'visit', body(c)));
 v1.post('/clans', (c) => call(c, 'clanCreate', body(c)));
 v1.post('/clans/join', (c) => call(c, 'clanJoin', body(c)));
 v1.post('/clans/leave', (c) => call(c, 'clanLeave', body(c)));
@@ -219,6 +222,12 @@ v1.post('/session/look', (c) => call(c, 'look', body(c), { token: null }));
 v1.post('/session/rotate', (c) => call(c, 'rotate', body(c), { token: null }));
 v1.post('/session/revoke', (c) => call(c, 'revoke', body(c), { token: null }));
 v1.post('/session/clan', (c) => call(c, 'sessionClan', body(c), { token: null }));
+v1.post('/session/follow', (c) => call(c, 'follow', body(c), { token: null }));
+v1.get('/session/notices', (c) => call(c, 'notices', {}, { token: null }));
+v1.post('/session/notices/read', (c) => call(c, 'noticesRead', body(c), { token: null }));
+v1.get('/session/stats/:handle', (c) => call(c, 'stats', { handle: c.req.param('handle') }, { token: null }));
+v1.post('/session/push', (c) => call(c, 'pushAdd', body(c), { token: null }));
+v1.post('/session/push/remove', (c) => call(c, 'pushRemove', body(c), { token: null }));
 
 // Admin
 v1.post('/admin/:action', async (c) => {

@@ -35,6 +35,26 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] Expansion registry for future content packs (EXPANSIONS.md)
 - [x] Crowded worlds: island map with search, population counters, "my spirits" focus, live status on /me
 
+## Phase 2b — Retention and social (in progress)
+
+- [ ] Weekly light missions (3 per week, small rewards)
+- [ ] Consistency over quantity: active-days rewards capped at 5 days, weekly streaks, rest is fine
+- [ ] Optional notifications: in-app inbox + Web Push (opt-in, VAPID)
+- [ ] Personal statistics for owners (minutes per day, hours, categories, streaks)
+- [ ] Social: follow spirits, friendships, gifts with anti-farming limits, visits between islands
+- [ ] Anti-cheat: pattern detection (identical durations, short-task farming, round-the-clock), claims per IP, soft penalties
+
+## Later (decided, not now)
+
+- [ ] **Deploy** (owner adds the `CLOUDFLARE_API_TOKEN` GitHub secret)
+- [ ] **Legal pages** on the site: privacy, terms, minimum age; trademark check of the name
+- [ ] **Easier onboarding, in parallel with the join.md prompt** (users pick the way they prefer; all lead to the same account and spirit): TownCoded MCP server, `npx towncoded setup` guided installer
+- [ ] **Growth**: README SVG spirit card (`/card/<handle>.svg`), social previews (OG images), season "Wrapped" recap
+- [ ] **Admin panel** (web UI for freeze, revoke, audit, suspicious activity, clear flags)
+- [ ] **Expansions** from docs/EXPANSIONS.md (Sky Harbor, Tsukimi, Spirit Forge, Guild Halls, seasonal raids, caverns, mentors)
+- [ ] Discord webhooks for clans (not planned for now)
+- [ ] **Audit** (Phase 4) at the very end, before a wide launch
+
 ## Phase 3 — Operations
 
 - [ ] Admin page (freeze economy, revoke, audit, suspicious activity)
