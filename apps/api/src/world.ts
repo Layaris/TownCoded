@@ -264,8 +264,8 @@ export class World extends DurableObject<Env> {
       case 'profile':
         return ok(e.profile(b.handle));
       case 'leaderboard': {
-        // Sorting every spirit is the priciest read; one result per minute is plenty.
-        if (!this.boardCache || Date.now() - this.boardCache.at > 60_000) this.boardCache = { at: Date.now(), data: e.leaderboard() };
+        // Sorting every spirit is the priciest read; one result every 15 s keeps it close to the live residents list.
+        if (!this.boardCache || Date.now() - this.boardCache.at > 15_000) this.boardCache = { at: Date.now(), data: e.leaderboard() };
         return ok(this.boardCache.data);
       }
       case 'clans':

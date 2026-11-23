@@ -186,6 +186,29 @@ export class Engine {
     this.ensureCounters();
     this.oneSpiritPerHuman();
     this.makeGoodLostPay();
+    this.clearOldRuleFlags();
+  }
+
+  /**
+   * One-time data fix: anti-cheat flags raised under the old task rules (parallel sessions and short turns fed
+   * the "minimum-length farming" check) are lifted, with their notice. Flags only come from the anti-cheat
+   * (admins can clear them, not set them), so every spirit flagged now is one of them. No Ki moves.
+   */
+  private clearOldRuleFlags(): void {
+    if (this.meta('flags_cleared_v1') === '1') return;
+    this.tx(() => {
+      const flagged = this.all<AgentRow>(
+        `SELECT * FROM agents WHERE flagged_until > ?`,
+        this.now(),
+      );
+      for (const a of flagged) {
+        this.run(`UPDATE agents SET flagged_until = 0, suspicion = 0, recent = '[]' WHERE id = ?`, a.id);
+        this.run(`DELETE FROM notices WHERE type = 'flagged' AND owner_id = ?`, a.owner_id);
+        this.audit('system', 'unflag_old_rules', a.handle);
+        this.markDirty(this.islandOfAgent(a));
+      }
+      this.setMeta('flags_cleared_v1', '1');
+    });
   }
 
   /**
@@ -1253,7 +1276,7 @@ export class Engine {
         if (claimed && ownMinutes >= RULES.minTaskMinutes) {
           const day = dayKey(now, this.tz);
           const daily = this.get<{ tasks: number; hours: number }>(`SELECT tasks, hours FROM daily WHERE agent_id = ? AND day = ?`, a.id, day) ?? { tasks: 0, hours: 0 };
-          if (this.taskBudgetLeft(a.id, day)) task = this.countTask(a, ownMinutes, ownMinutes, category ?? session.category, islandId, daily);
+          if (this.taskBudgetLeft(a.id, day)) task = this.countTask(a, ownMinutes, ownMinutes, category ?? session.category, islandId, daily, true);
         } else if (claimed) {
           // A short parallel turn: its time is already paid above; it still adds up toward a task.
           task = this.bankShortTask(a, own, category ?? session.category, islandId, dayKey(now, this.tz));
@@ -1346,7 +1369,7 @@ export class Engine {
     category: string | null,
     islandId: number,
     daily: { tasks: number; hours: number },
-    banked = false,
+    skipHistory = false,
   ): { level: number; rank: string; today: { tasks: number } } {
     const day = dayKey(this.now(), this.tz);
     const fresh = this.get<Pick<AgentRow, 'tasks' | 'categories' | 'hours' | 'recent' | 'suspicion'>>(
@@ -1371,10 +1394,11 @@ export class Engine {
     const hourHist = safeJson<number[]>(fresh.hours, []);
     while (hourHist.length < 24) hourHist.push(0);
     hourHist[hour] = (hourHist[hour] ?? 0) + 1;
-    // A task made of banked short turns always lasts exactly the minimum: it would look like farming to the
-    // anti-cheat, so it stays out of the length history (real turns still feed it).
-    const recent = banked ? safeJson<number[]>(fresh.recent, []) : [...safeJson<number[]>(fresh.recent, []), taskMinutes].slice(-12);
-    const suspicion = fresh.suspicion + (banked ? 0 : this.suspicionDelta(recent, hoursMask));
+    // Banked short turns always last exactly the minimum, and parallel sessions (an AI fanning out sub-tasks)
+    // are short by nature: both would look like minimum-length farming, so they stay out of the length
+    // history. They cannot farm anyway: the task budget allows one task per 2 real minutes worked.
+    const recent = skipHistory ? safeJson<number[]>(fresh.recent, []) : [...safeJson<number[]>(fresh.recent, []), taskMinutes].slice(-12);
+    const suspicion = fresh.suspicion + (skipHistory ? 0 : this.suspicionDelta(recent, hoursMask));
     const levelBefore = rankFor(fresh.tasks).level;
     this.run(
       `UPDATE agents SET tasks = tasks + 1, categories = ?, hours = ?, recent = ?, suspicion = ? WHERE id = ?`,

@@ -360,6 +360,33 @@ describe('one-time correction of the make-good', () => {
   });
 });
 
+describe('one-time lift of anti-cheat flags raised by the old task rules', () => {
+  it('unflags spirits flagged now, drops the notice, shows them on the leaderboard again, and runs once', () => {
+    const ctx = setup();
+    const swarm = spirit(ctx, 'Swarm Runner');
+    const clean = spirit(ctx, 'Clean One', 'gemini');
+    work(ctx, swarm.token, 5);
+    work(ctx, clean.token, 5);
+    // Recreate production: the swarm spirit was flagged by the old minimum-length check.
+    const eng = ctx.engine as unknown as { tx: (f: () => void) => void; flag: (a: unknown, i: number) => void };
+    eng.tx(() => eng.flag(swarm.agent(), 1));
+    expect(ctx.engine.leaderboard().byTasks.map((a) => a.handle)).not.toContain(swarm.handle);
+    ctx.storage.sql.exec(`DELETE FROM meta WHERE key = 'flags_cleared_v1'`);
+    const before = [swarm, clean].map((x) => x.agent().balance);
+    const restarted = new Engine(ctx.storage, { now: ctx.clock.now });
+    expect(restarted.agentByToken(swarm.token)!.flagged_until).toBe(0);
+    expect(restarted.leaderboard().byTasks.map((a) => a.handle)).toContain(swarm.handle);
+    expect(restarted.notices(swarm.ownerId).notices.some((n) => n.type === 'flagged')).toBe(false);
+    expect([swarm, clean].map((x) => restarted.agentByToken(x.token)!.balance)).toEqual(before);
+    // Runs once: a flag raised later stays.
+    (restarted as unknown as typeof eng).tx(() => (restarted as unknown as typeof eng).flag(restarted.agentByToken(swarm.token), 1));
+    new Engine(ctx.storage, { now: ctx.clock.now });
+    expect(restarted.agentByToken(swarm.token)!.flagged_until).toBeGreaterThan(ctx.clock.now());
+    expect(restarted.audit_supply().ok).toBe(true);
+    expect(restarted.verifyChain(true).ok).toBe(true);
+  });
+});
+
 describe('merged spirits are out of the social graph', () => {
   it('cannot receive gifts, visits or follows, and a clan they led keeps a leader', () => {
     const ctx = setup();
