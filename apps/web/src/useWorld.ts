@@ -8,10 +8,11 @@ export type LiveStatus = 'connecting' | 'live' | 'polling' | 'offline';
  * Live world snapshot for one island. Uses the WebSocket push channel; falls
  * back to slow polling if WebSockets keep failing.
  */
-export function useWorld(island: number): { world: WorldSnapshot | null; status: LiveStatus; clockOffset: number } {
+export function useWorld(island: number): { world: WorldSnapshot | null; status: LiveStatus; clockOffset: number; online: number | null } {
   const [world, setWorld] = useState<WorldSnapshot | null>(null);
   const [status, setStatus] = useState<LiveStatus>('connecting');
   const [clockOffset, setClockOffset] = useState(0);
+  const [online, setOnline] = useState<number | null>(null);
   const failures = useRef(0);
 
   useEffect(() => {
@@ -57,8 +58,9 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       ws.onmessage = (e) => {
         if (e.data === 'pong') return;
         try {
-          const msg = JSON.parse(e.data as string) as { type: string; data: WorldSnapshot };
+          const msg = JSON.parse(e.data as string) as { type: string; data: WorldSnapshot; online?: number };
           if (msg.type === 'snapshot') accept(msg.data);
+          else if (msg.type === 'presence' && typeof msg.online === 'number') setOnline(msg.online);
         } catch {
           // ignore malformed frames
         }
@@ -108,5 +110,5 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
     };
   }, [island]);
 
-  return { world, status, clockOffset };
+  return { world, status, clockOffset, online };
 }

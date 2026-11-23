@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useLang } from '../i18n';
 import { usePath } from '../router';
 
@@ -29,7 +30,8 @@ export function LangSwitch() {
   );
 }
 
-export function TopNav({ overlay = false }: { overlay?: boolean }) {
+/** `hud` (world page only) sits right after the brand, so the island view keeps a single clean top bar. */
+export function TopNav({ overlay = false, hud }: { overlay?: boolean; hud?: ReactNode }) {
   const { t } = useLang();
   const path = usePath();
   const cls = (p: string) => (path.startsWith(p) ? 'active' : undefined);
@@ -39,6 +41,7 @@ export function TopNav({ overlay = false }: { overlay?: boolean }) {
         <BrandMark />
         Town<b>Coded</b>
       </a>
+      {hud && <div className="hud-inline">{hud}</div>}
       <nav className="navlinks">
         <a href="/world" className={cls('/world')}>
           {t.nav.world}

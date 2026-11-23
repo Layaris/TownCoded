@@ -21,7 +21,7 @@ type Spot = { handle: string; name: string; island: number | null; status: strin
 
 export default function WorldPage({ island }: { island: number }) {
   const { t, lang } = useLang();
-  const { world, status, clockOffset } = useWorld(island);
+  const { world, status, clockOffset, online } = useWorld(island);
   // Shareable links: /world?focus=handle opens the island centered on that spirit.
   const [selected, setSelected] = useState<string | null>(() => new URLSearchParams(location.search).get('focus'));
   const [sound, setSound] = useState(false);
@@ -33,7 +33,7 @@ export default function WorldPage({ island }: { island: number }) {
     if (on) startAmbient();
     else stopAmbient();
   };
-  const [modal, setModal] = useState<'leaderboard' | 'ranks' | 'isles' | null>(null);
+  const [modal, setModal] = useState<'leaderboard' | 'ranks' | 'isles' | 'online' | 'raid' | null>(null);
   const [mine, setMine] = useState<Spot[]>([]);
   const [followed, setFollowed] = useState<Spot[]>([]);
   useEffect(() => {
@@ -104,42 +104,47 @@ export default function WorldPage({ island }: { island: number }) {
           />
         </Suspense>
       </div>
-      <TopNav overlay />
-
-      <div className="hud-top">
-        <span className="hud-pill panel">
-          <span className="clock">{clock}</span>
-          <span className="dim">{phase}</span>
-        </span>
-        {world.weather && (
-          <span className="hud-pill panel">
-            {WEATHER_ICON[world.weather.kind]} {world.weather.temperatureC}°
-          </span>
-        )}
-        <span className="hud-pill panel">
-          {SEASON_ICON[world.season.theme]} <span className="lbl">{t.world.season}</span> {world.season.number} · ×{world.season.multiplier}
-        </span>
-        <span className="hud-pill panel" title={status}>
-          <span className={`live-dot ${status}`} /> <span className="lbl">{t.world[status]}</span>
-        </span>
-        <button className="hud-pill panel btn" onClick={() => setModal('leaderboard')} aria-label={t.world.leaderboard}>
-          🏆 <span className="lbl">{t.world.leaderboard}</span>
-        </button>
-        <button className="hud-pill panel btn" onClick={() => setModal('ranks')} aria-label={t.world.ranks}>
-          ⭐ <span className="lbl">{t.world.ranks}</span>
-        </button>
-        <button className="hud-pill panel btn" onClick={toggleSound} aria-pressed={sound} aria-label={sound ? t.sound.on : t.sound.off} title={soundPref() ? t.sound.on : t.sound.off}>
-          {sound ? '🔊' : '🔈'}
-        </button>
-        {world.festival && (
-          <span className="hud-pill panel festival-pill">
-            {world.festival.id === 'yomise' ? t.festival.yomise : t.festival.matsuri} · {t.festival.bonus(world.festival.bonus)} ·{' '}
-            <span className="lbl">{t.festival.ends}</span> {duration(world.festival.endsAt - serverNow, lang)}
-          </span>
-        )}
-      </div>
-
-      {world.raid && <RaidBar world={world} serverNow={serverNow} />}
+      <TopNav
+        overlay
+        hud={
+          <>
+            <span className="hud-pill panel">
+              <span className="clock">{clock}</span>
+              <span className="dim lbl">{phase}</span>
+            </span>
+            {world.weather && (
+              <span className="hud-pill panel">
+                {WEATHER_ICON[world.weather.kind]} {world.weather.temperatureC}°
+              </span>
+            )}
+            <span className="hud-pill panel" title={t.world.season}>
+              {SEASON_ICON[world.season.theme]} <span className="lbl">{world.season.number} · ×{world.season.multiplier}</span>
+            </span>
+            <button className="hud-pill panel btn" onClick={() => setModal('online')} title={t.world[status]} aria-label={t.online.title}>
+              <span className={`live-dot ${status}`} /> {online ?? '·'} <span className="lbl">{t.online.short}</span>
+            </button>
+            {world.raid && (
+              <button className="hud-pill panel btn raid-pill" onClick={() => setModal('raid')} aria-label={t.online.raid}>
+                👹 <span className="lbl">{raidPct(world)}%</span>
+              </button>
+            )}
+            <button className="hud-pill panel btn" onClick={() => setModal('leaderboard')} aria-label={t.world.leaderboard} title={t.world.leaderboard}>
+              🏆
+            </button>
+            <button className="hud-pill panel btn" onClick={() => setModal('ranks')} aria-label={t.world.ranks} title={t.world.ranks}>
+              ⭐
+            </button>
+            <button className="hud-pill panel btn" onClick={toggleSound} aria-pressed={sound} aria-label={sound ? t.sound.on : t.sound.off} title={soundPref() ? t.sound.on : t.sound.off}>
+              {sound ? '🔊' : '🔈'}
+            </button>
+            {world.festival && (
+              <span className="hud-pill panel festival-pill" title={`${t.festival.ends} ${duration(world.festival.endsAt - serverNow, lang)}`}>
+                {world.festival.id === 'yomise' ? t.festival.yomise : t.festival.matsuri} · {t.festival.bonus(world.festival.bonus)}
+              </span>
+            )}
+          </>
+        }
+      />
 
       <aside className={`side${sheetOpen ? ' open' : ''}`}>
         <div className="panel">
@@ -203,6 +208,13 @@ export default function WorldPage({ island }: { island: number }) {
       {agent && <SelectedCard agent={agent} onClose={() => setSelected(null)} />}
 
       {modal === 'leaderboard' && <LeaderboardModal onClose={() => setModal(null)} />}
+      {modal === 'online' && <OnlineModal onClose={() => setModal(null)} onPick={goTo} />}
+      {modal === 'raid' && world.raid && (
+        <Modal title={t.online.raid} onClose={() => setModal(null)}>
+          <RaidBar world={world} serverNow={serverNow} />
+          <p className="faint" style={{ marginBottom: 0 }}>{t.online.raidHelp}</p>
+        </Modal>
+      )}
       {modal === 'isles' && <IslesModal world={world} onClose={() => setModal(null)} onPick={goTo} />}
       {modal === 'ranks' && (
         <Modal title={t.world.ranks} onClose={() => setModal(null)}>
@@ -271,7 +283,7 @@ function RaidBar({ world, serverNow }: { world: WorldSnapshot; serverNow: number
   const left = Math.max(0, raid.hp - raid.damage);
   const pct = raid.defeatedAt ? 0 : (left / raid.hp) * 100;
   return (
-    <div className="raid panel">
+    <div className="raid-card">
       <div className="title">
         <span>👹 {def?.name[lang] ?? raid.yokai}</span>
         <span className="dim">{raid.defeatedAt ? t.world.defeated : `${t.world.hp} ${fmt(left, lang)}/${fmt(raid.hp, lang)} · ${duration(raid.endsAt - serverNow, lang)}`}</span>
@@ -477,6 +489,64 @@ function IslesModal({ world, onClose, onPick }: { world: WorldSnapshot; onClose:
           </a>
         ))}
       </div>
+    </Modal>
+  );
+}
+
+function raidPct(world: WorldSnapshot): number {
+  const r = world.raid!;
+  if (r.defeatedAt) return 0;
+  return Math.round((Math.max(0, r.hp - r.damage) / r.hp) * 100);
+}
+
+/** Humans on the website now, and when the others were last seen (loaded only when opened). */
+function OnlineModal({ onClose, onPick }: { onClose: () => void; onPick: (handle: string, island: number | null) => void }) {
+  const { t, lang } = useLang();
+  const [data, setData] = useState<{
+    count: number;
+    online: { handle: string; name: string; island: number | null; working: boolean }[];
+    recent: { handle: string; name: string; island: number | null; lastSeen: number }[];
+  } | null>(null);
+  useEffect(() => {
+    api.get<typeof data>('/online').then(setData).catch(() => setData({ count: 0, online: [], recent: [] }));
+  }, []);
+  return (
+    <Modal title={t.online.title} onClose={onClose}>
+      {!data && <p className="faint">{t.common.loading}</p>}
+      {data && (
+        <div className="stack" style={{ gap: 10 }}>
+          <div>
+            <b>
+              🟢 {t.online.now} · {data.online.length}
+            </b>
+            {data.online.length === 0 && <p className="faint" style={{ margin: '4px 0 0' }}>{t.online.nobody}</p>}
+            <ul className="online-list">
+              {data.online.map((p) => (
+                <li key={p.handle}>
+                  <button className="linklike" onClick={() => onPick(p.handle, p.island)}>
+                    {p.working ? '⌨️' : '🙂'} {p.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <b>🕒 {t.online.recent}</b>
+            {data.recent.length === 0 && <p className="faint" style={{ margin: '4px 0 0' }}>{t.online.nobodyRecent}</p>}
+            <ul className="online-list">
+              {data.recent.map((p) => (
+                <li key={p.handle}>
+                  <button className="linklike" onClick={() => onPick(p.handle, p.island)}>
+                    {p.name}
+                  </button>
+                  <span className="faint"> · {timeAgo(p.lastSeen, lang)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <p className="faint" style={{ margin: 0, fontSize: 12 }}>{t.online.note}</p>
+        </div>
+      )}
     </Modal>
   );
 }

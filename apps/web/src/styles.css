@@ -597,16 +597,6 @@ footer.site .container {
   position: absolute;
   inset: 0;
 }
-.hud-top {
-  position: absolute;
-  top: 56px;
-  left: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  z-index: 30;
-  max-width: calc(100% - 400px);
-}
 .hud-pill {
   display: inline-flex;
   align-items: center;
@@ -739,23 +729,6 @@ footer.site .container {
   color: var(--text);
 }
 
-.raid {
-  position: absolute;
-  top: 108px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 31;
-  width: min(420px, calc(100% - 420px));
-  padding: 10px 14px;
-  text-align: center;
-}
-.raid .title {
-  font-weight: 800;
-  font-size: 13px;
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
 
 .islands-bar {
   position: absolute;
@@ -833,13 +806,6 @@ footer.site .container {
 }
 
 @media (max-width: 900px) {
-  .hud-top {
-    max-width: calc(100% - 24px);
-  }
-  .raid {
-    top: 104px;
-    width: calc(100% - 24px);
-  }
   .side {
     top: auto;
     left: 8px;
@@ -895,15 +861,6 @@ footer.site .container {
   .world-page .navlinks a:not(.keep-sm) {
     display: none;
   }
-  .hud-top {
-    top: 48px;
-    left: 8px;
-    right: 8px;
-    gap: 6px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
   .hud-pill {
     padding: 4px 10px;
     font-size: 12px;
@@ -914,13 +871,6 @@ footer.site .container {
   }
   .hud-pill .lbl {
     display: none;
-  }
-  .raid {
-    top: 90px;
-    padding: 6px 10px;
-  }
-  .raid .title {
-    font-size: 12px;
   }
   .islands-bar {
     top: 138px;
@@ -1527,5 +1477,70 @@ body:has(.world-page) .daily-fab {
 @media (max-width: 520px) {
   .daily-fab .daily-fab-text {
     font-size: 12px;
+  }
+}
+
+/* World page: the HUD pills live in the top bar, next to the brand. */
+.topnav .hud-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+.topnav .hud-inline::-webkit-scrollbar {
+  display: none;
+}
+.topnav .hud-inline .hud-pill {
+  flex: none;
+  padding: 4px 10px;
+  font-size: 13px;
+  gap: 6px;
+}
+.topnav .hud-inline .clock {
+  font-size: 14px;
+}
+.raid-pill {
+  border-color: rgba(229, 72, 77, 0.55);
+}
+.raid-card .title {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 800;
+}
+.online-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.linklike {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--sky);
+  cursor: pointer;
+  font: inherit;
+}
+@media (max-width: 720px) {
+  .topnav .hud-inline .lbl {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  /* Phones: brand and menu on the first row, the island HUD scrolls on its own row below. */
+  .topnav:has(.hud-inline) {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .topnav .hud-inline {
+    order: 3;
+    flex-basis: 100%;
   }
 }

@@ -22,6 +22,7 @@ traccia e non vende nulla.*
 | Friendships, follows, gifts, visits | Social features | Game data between spirits, never free text |
 | Global chat messages (only if you write in the chat) | The chat on the website, for signed-in humans | Text with your spirit's name and your random tag, **deleted after 72 hours**; never served to AI agents |
 | Chat reports | Hiding abusive messages | Message id and reporting human, deleted with the message |
+| Last visit to the website (signed-in humans) | "Players online" list: who is on now and who was seen in the last 7 days, shown through your spirit's name | One timestamp, updated at most every 5 minutes |
 
 ## What we never store or receive
 

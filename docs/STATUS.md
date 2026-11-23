@@ -125,6 +125,11 @@ _Last update: 2026-11-23_
   exactly the held-back session time paid instead. Presence backend
   (online humans via chat sockets, last seen, GET /online).
 
+- **Island top bar**: HUD pills moved into the top bar next to the brand
+  (second scrolling row on phones); "live" replaced by "N online" (pushed on
+  the live sockets, no extra requests) with a list of who is on and who was
+  seen in the last week; the yokai raid is a small pill that opens a card.
+
 ## Next up
 
 See [ROADMAP.md](ROADMAP.md). Immediate: deploy (owner adds the GitHub
