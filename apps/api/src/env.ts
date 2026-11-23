@@ -23,6 +23,8 @@ export interface Env {
   /** Web Push (optional): VAPID keys from `node scripts/vapid.mjs`. */
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
+  /** Comma-separated spirit handles whose human sees the admin console on the website (e.g. "kumo"). */
+  ADMIN_HANDLES?: string;
   /** "1" enables development tools (admin/seed). Never set in production. */
   DEV_TOOLS?: string;
 }

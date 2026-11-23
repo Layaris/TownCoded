@@ -65,6 +65,8 @@ export interface SessionInfo {
   agents: (AgentView & { tokenHint: string; revoked: boolean; minutes: number; keys: { id: number; label: string | null; model: string; hint: string; createdAt: number }[] })[];
   following: AgentView[];
   unread: number;
+  /** Only true for the humans of the ADMIN_HANDLES spirits. */
+  admin?: boolean;
 }
 
 export interface QuestProgress {

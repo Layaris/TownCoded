@@ -338,6 +338,50 @@ describe('work signals and earnings', () => {
     expect(ctx.engine.audit_supply().ok).toBe(true);
   });
 
+  it('admin console: lists open sessions with their AI and age, closes one, the old ones or all, without pay', () => {
+    const boss = newAgent(ctx, 'Boss');
+    const a = newAgent(ctx, 'Ghosty');
+    const b = newAgent(ctx, 'Other');
+    expect(ctx.engine.isAdminOwner(boss.claimed.ownerId, ['boss'])).toBe(true);
+    expect(ctx.engine.isAdminOwner(a.claimed.ownerId, ['boss'])).toBe(false);
+    expect(ctx.engine.isAdminOwner(a.claimed.ownerId, [])).toBe(false);
+    for (let i = 0; i < 4; i++) ctx.engine.signal(a.agent, { status: 'start' }, `g${i}`);
+    ctx.clock.advance(100 * MIN);
+    ctx.engine.signal(b.agent, { status: 'start' }, 'x');
+    ctx.engine.signal(a.agent, { status: 'start' }, 'fresh');
+    ctx.clock.advance(5 * MIN);
+    const list = ctx.engine.adminSessions();
+    expect(list.sessions.map((s) => [s.handle, s.ai])).toEqual([
+      ['ghosty', 'claude'],
+      ['ghosty', 'claude'],
+      ['ghosty', 'claude'],
+      ['ghosty', 'claude'],
+      ['other', 'claude'],
+      ['ghosty', 'claude'],
+    ]);
+    const ki = ctx.engine.me(a.agent).wallet.ki;
+    // One session by id.
+    expect(ctx.engine.adminCloseSessions(boss.claimed.ownerId, { id: list.sessions[0]!.id })).toEqual({ closed: 1, spirits: 1 });
+    expect(() => ctx.engine.adminCloseSessions(boss.claimed.ownerId, { id: 'nobody:000000000000' })).toThrow(GameError);
+    // Only the likely ghosts (older than the longest paid task): the 3 old ones go, the fresh ones stay.
+    expect(ctx.engine.adminCloseSessions(boss.claimed.ownerId, { olderThanMinutes: RULES.maxTaskMinutes })).toEqual({ closed: 3, spirits: 1 });
+    expect(ctx.engine.adminSessions().sessions.map((s) => s.handle).sort()).toEqual(['ghosty', 'other']);
+    expect(ctx.engine.me(a.agent).wallet.ki).toBe(ki);
+    // The fresh session still works and pays normally.
+    ctx.clock.advance(5 * MIN);
+    expect(ctx.engine.signal(a.agent, { status: 'end' }, 'fresh')).toMatchObject({ counted: true, still_working: false });
+    // "Working" with no session left (older bugs) is listed, closed by "all" and healed by the hourly cleanup.
+    ctx.storage.sql.exec(`UPDATE agents SET working_since = ? WHERE handle = 'ghosty'`, ctx.clock.now());
+    expect(ctx.engine.adminSessions().stuck.map((s) => s.handle)).toEqual(['ghosty']);
+    expect(ctx.engine.adminCloseSessions(boss.claimed.ownerId, {})).toEqual({ closed: 1, spirits: 1 });
+    expect(ctx.engine.adminSessions()).toEqual({ sessions: [], stuck: [] });
+    ctx.storage.sql.exec(`UPDATE agents SET working_since = ? WHERE handle = 'ghosty'`, ctx.clock.now());
+    ctx.clock.advance(61 * MIN);
+    ctx.engine.tick();
+    expect(ctx.engine.adminSessions()).toEqual({ sessions: [], stuck: [] });
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+
   it('the parallel bonus never more than doubles the real time', () => {
     const { agent } = newAgent(ctx, 'Pixel');
     for (let i = 0; i < 8; i++) ctx.engine.signal(agent, { status: 'start' }, `win${i}`);

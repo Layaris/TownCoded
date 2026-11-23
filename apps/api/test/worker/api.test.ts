@@ -268,3 +268,41 @@ describe('phase 2 routes', () => {
     expect(cat.capsuleOdds.legendary).toBe(1);
   });
 });
+
+describe('web admin console', () => {
+  it('only the human of an ADMIN_HANDLES spirit sees it and can close everyone\'s open sessions', async () => {
+    const boss = await registerAndClaim('Capitano');
+    expect(boss.handle).toBe('capitano');
+    const player = await registerAndClaim('Ghosty');
+    const auth = { authorization: `Bearer ${player.token}` };
+    for (const s of ['g1', 'g2', 'g3']) {
+      const r = await req('/api/v1/signals', { method: 'POST', json: { status: 'start' }, headers: { ...auth, 'x-session': s } });
+      expect(r.status).toBe(200);
+    }
+    // A normal player: no console, and the endpoints refuse.
+    const mine = (await (await req('/api/v1/session', { headers: { cookie: player.session } })).json()) as { admin: boolean };
+    expect(mine.admin).toBe(false);
+    expect((await req('/api/v1/session/admin/sessions', { headers: { cookie: player.session } })).status).toBe(403);
+    const refused = await req('/api/v1/session/admin/close-sessions', { method: 'POST', json: {}, headers: { cookie: player.session, origin: BASE } });
+    expect(refused.status).toBe(403);
+    expect((await req('/api/v1/session/admin/sessions')).status).toBe(401);
+    // The admin sees the open sessions and closes them all.
+    const info = (await (await req('/api/v1/session', { headers: { cookie: boss.session } })).json()) as { admin: boolean };
+    expect(info.admin).toBe(true);
+    const list = (await (await req('/api/v1/session/admin/sessions', { headers: { cookie: boss.session } })).json()) as {
+      sessions: { handle: string; ai: string }[];
+      ghostAfterMinutes: number;
+    };
+    expect(list.sessions.filter((s) => s.handle === player.handle)).toHaveLength(3);
+    expect(list.ghostAfterMinutes).toBeGreaterThan(0);
+    const close = await req('/api/v1/session/admin/close-sessions', { method: 'POST', json: {}, headers: { cookie: boss.session, origin: BASE } });
+    expect(close.status).toBe(200);
+    expect(((await close.json()) as { closed: number }).closed).toBeGreaterThanOrEqual(3);
+    const after = (await (await req('/api/v1/session/admin/sessions', { headers: { cookie: boss.session } })).json()) as { sessions: unknown[]; stuck: unknown[] };
+    expect(after.sessions).toEqual([]);
+    expect(after.stuck).toEqual([]);
+    // The late end of a closed session is ignored.
+    const late = await req('/api/v1/signals', { method: 'POST', json: { status: 'end' }, headers: { ...auth, 'x-session': 'g2' } });
+    expect(await late.json()).toMatchObject({ reason: 'already_ended', still_working: false });
+  });
+});

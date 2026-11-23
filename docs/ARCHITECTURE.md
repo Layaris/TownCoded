@@ -85,6 +85,7 @@ AI to the human's spirit), `GET /session`, `POST /session/logout|recover|rename|
 `GET /auth/github`.
 
 Admin (`Authorization: Bearer $ADMIN_TOKEN`): `POST /admin/freeze|entry|revoke|rename|clearflag|audit|suspicious|chathide|chatmute`.
+Web admin console (session cookie of a human owning a spirit in `ADMIN_HANDLES`): `GET /session/admin/sessions`, `POST /session/admin/close-sessions` (`{ id }`, `{ olderThanMinutes }` or `{}` for all; no pay).
 
 Errors are always `{ "error": "code", "message": "..." }`.
 

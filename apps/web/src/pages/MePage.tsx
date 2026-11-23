@@ -10,6 +10,7 @@ import { Inbox } from '../components/Inbox';
 import { StatsPanel } from '../components/StatsPanel';
 import { ShopPanel } from '../components/ShopPanel';
 import { AiKeys } from '../components/AiKeys';
+import { AdminConsole } from '../components/AdminConsole';
 
 export default function MePage() {
   const { t, lang } = useLang();
@@ -127,6 +128,7 @@ export default function MePage() {
           </div>
         </div>
       )}
+      {session.admin && <AdminConsole />}
       {session.plot && (
         <p className="dim">
           🏡 {t.me.plot}: {session.plot.islandName} · {homeName(session.plot.home)[lang]}{' '}

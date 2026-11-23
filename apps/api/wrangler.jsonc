@@ -20,7 +20,9 @@
     // Kyoto: the sky islands drift above it.
     "WEATHER_LAT": "35.0116",
     "WEATHER_LON": "135.7681",
-    "GITHUB_MIN_AGE_DAYS": "30"
+    "GITHUB_MIN_AGE_DAYS": "30",
+    // Spirits whose human gets the admin console on /me (public handles; the session cookie proves who it is).
+    "ADMIN_HANDLES": "kumo"
   },
   // Request logs are off: TownCoded collects no analytics. Turn on only to debug.
   "observability": { "enabled": false }
