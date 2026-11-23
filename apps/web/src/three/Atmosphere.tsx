@@ -69,7 +69,7 @@ export function Atmosphere({ hour, weather, season }: AtmosphereProps) {
       if (Math.random() < dt * 0.15) flash.current = 1;
       flash.current = Math.max(0, flash.current - dt * 3);
     } else flash.current = 0;
-    if (hemi.current) hemi.current.intensity = 0.55 + (1 - n) * 0.6 + flash.current * 2.5;
+    if (hemi.current) hemi.current.intensity = 1.0 + (1 - n) * 0.25 + flash.current * 2.5;
   });
 
   // Sun (or moon) direction: rises in the east, sets in the west.
@@ -79,11 +79,11 @@ export function Atmosphere({ hour, weather, season }: AtmosphereProps) {
 
   return (
     <>
-      <hemisphereLight ref={hemi} args={[n > 0.5 ? '#6a7bd1' : '#dff3ff', season === 'yuki' ? '#cfd8e6' : '#5f7d4a', 0.9]} />
+      <hemisphereLight ref={hemi} args={[n > 0.5 ? '#8f9ee8' : '#dff3ff', season === 'yuki' ? '#cfd8e6' : n > 0.5 ? '#3d4a6b' : '#5f7d4a', 1.1]} />
       <directionalLight
         ref={sun}
         position={sunPos}
-        intensity={n > 0.95 ? 0.45 : 1.6 * (1 - n * 0.6)}
+        intensity={n > 0.95 ? 0.9 : 1.6 * (1 - n * 0.5)}
         color={sunColor}
         castShadow
         shadow-mapSize={[2048, 2048]}

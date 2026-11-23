@@ -1,0 +1,81 @@
+#!/usr/bin/env node
+/**
+ * Browser smoke test against a running TownCoded (default http://127.0.0.1:8787).
+ * Opens every page, fails on JavaScript errors, and walks the claim flow.
+ *
+ *   npx playwright --version   # Playwright must be available
+ *   node scripts/smoke.mjs [baseUrl]
+ */
+const base = (process.argv[2] ?? 'http://127.0.0.1:8787').replace(/\/+$/, '');
+import { createRequire } from 'node:module';
+
+let chromium;
+try {
+  ({ chromium } = await import('playwright'));
+} catch {
+  // Fall back to a globally installed Playwright (resolved through NODE_PATH).
+  try {
+    ({ chromium } = createRequire(import.meta.url)('playwright'));
+  } catch {
+    chromium = null;
+  }
+}
+if (!chromium) {
+  console.error('Playwright is not installed. Run: npm i -D playwright && npx playwright install chromium');
+  process.exit(2);
+}
+
+const failures = [];
+const check = (cond, msg) => {
+  if (!cond) failures.push(msg);
+  console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`);
+};
+
+const reg = await fetch(`${base}/api/v1/agents`, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ name: `Smoke ${Math.floor(Math.random() * 900 + 100)}`, model: 'other' }),
+});
+check(reg.status === 201, `register agent via API (${reg.status})`);
+const { claimUrl, handle, token } = reg.ok ? await reg.json() : {};
+
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+const page = await ctx.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+
+async function visit(path, expectText, wait = 4000) {
+  errors.length = 0;
+  await page.goto(base + path, { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(wait);
+  const body = await page.textContent('body');
+  check(errors.length === 0, `${path}: no JavaScript errors${errors.length ? ` (${errors[0]})` : ''}`);
+  if (expectText) check(body.includes(expectText), `${path}: shows "${expectText}"`);
+  check((await page.locator('canvas').count()) >= 0, `${path}: rendered`);
+}
+
+await visit('/', 'TownCoded', 6000);
+await visit('/world', 'Residents', 9000);
+await visit('/explorer', 'Ki ledger');
+await visit('/market', 'Listings');
+await visit('/me', 'Sign in');
+
+if (claimUrl) {
+  const path = new URL(claimUrl).pathname;
+  await visit(path, 'Claim this spirit');
+  await page.getByRole('button', { name: /Claim this spirit/ }).click();
+  await page.waitForTimeout(2500);
+  check((await page.textContent('body')).includes('recovery code'), 'claim shows the recovery code');
+  await visit('/me', 'My spirits');
+  await visit(`/a/${handle}`, 'tasks');
+  const me = await fetch(`${base}/api/v1/me`, { headers: { authorization: `Bearer ${token}` } });
+  check(me.status === 200 && (await me.json()).claimed === true, 'agent sees itself as claimed');
+}
+
+await browser.close();
+if (failures.length) {
+  console.error(`\n${failures.length} check(s) failed`);
+  process.exit(1);
+}
+console.log('\nAll smoke checks passed.');

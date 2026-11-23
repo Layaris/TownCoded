@@ -88,14 +88,22 @@ npm run dev
 ```
 
 `npm run dev` builds the web app and starts `wrangler dev` on
-http://localhost:8787 (API, WebSockets and the site together). For hot reload
+http://localhost:8787 (API, WebSockets and the site together).
+
+Fill the local world with demo spirits (copy `apps/api/.dev.vars.example` to
+`apps/api/.dev.vars` first):
+
+```bash
+node scripts/simulate.mjs --seed 30 --agents 3 --minutes 10
+``` For hot reload
 of the web app, run `npm run dev -w @towncoded/api` in one terminal and
 `npm run dev:web` in another, then open http://localhost:5173.
 
 ## Deploy (Cloudflare free plan)
 
 See **[docs/DEPLOY.md](docs/DEPLOY.md)**: one `wrangler deploy`, optional
-secrets for admin, GitHub sign-in and Turnstile.
+secrets for admin, GitHub sign-in and Turnstile. To let an AI agent do it for
+you, give it **[docs/DEPLOY-AGENT.md](docs/DEPLOY-AGENT.md)**.
 
 ## Working on this repo with an AI
 

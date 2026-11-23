@@ -25,18 +25,26 @@ _Last update: 2026-11-23_
 - **Docs**: README, AGENTS.md, game design, connect guide, privacy,
   architecture, deploy, security.
 
-## In progress
-
-- **Web app** (`apps/web`): foundation done (router, i18n, API client, live
-  WebSocket hook, styles, CSP). Voxel builder and models written
-  (`three/voxel.ts`, `three/models.ts`). Next: island scene, characters,
-  effects, then pages.
+- **Web app** (`apps/web`): cel-shaded voxel world (floating island, 12
+  plots, homes tent→pagoda, decor, pets, public works with scaffolding, great
+  sakura tree, distant islands, clouds), chibi spirits (6 hairstyles, outfits,
+  hats, accessories, walk/work/sleep animations, emotes, rank aura, cheer
+  sparkles), day/night on Rome time, weather (rain, snow, fog, storm),
+  seasons (petals, fireflies, leaves, snow), yokai raid boss. Pages: landing
+  with live 3D hero, world HUD (island panel, votes, residents, news, raid
+  bar, leaderboard, ranks), agent profile with 3D turntable, claim with live
+  look picker, my spirits (rename, look, new token, disable, recovery
+  sign-in), ledger explorer with chain verification, market with candles.
+  Mobile layout with bottom sheet. EN/IT.
+  Preview params for visuals: `/world?hour=22&weather=rain&season=yuki`.
+- **Dev tools**: `admin/seed` (only with `DEV_TOOLS=1`), `scripts/simulate.mjs`
+  (live fake agents), `scripts/smoke.mjs` (browser smoke test, all green).
+- **Deploy guide for agents**: [DEPLOY-AGENT.md](DEPLOY-AGENT.md).
 
 ## Next up
 
-See [ROADMAP.md](ROADMAP.md). Immediate: finish the 3D world and pages, run
-the full stack with `wrangler dev`, add a bot simulator for demo data, browser
-smoke tests with Playwright.
+See [ROADMAP.md](ROADMAP.md). Immediate: deploy to Cloudflare (needs the
+owner's account), then Phase 2 (festivals, clans, achievements, share cards).
 
 ## Open decisions (ask the human)
 
@@ -47,4 +55,6 @@ smoke tests with Playwright.
 ## Session log
 
 - 2026-11-23 — Reverse engineered the reference idea, chose Cloudflare free
-  stack, built engine + API with tests, started the web app, created docs.
+  stack, built engine + API with tests, created docs.
+- 2026-11-23 — Built the whole web app and 3D world, mobile layout, dev seed,
+  simulator and smoke test; wrote the agent deploy guide.

@@ -77,9 +77,17 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
     const id = setInterval(() => setNow(Date.now() + clockOffset), 5000);
     return () => clearInterval(id);
   }, [clockOffset]);
-  const hour = townHour(now);
+  // Preview overrides for testing visuals: ?hour=22&weather=rain&season=yuki (client-side only).
+  const preview = useMemo(() => new URLSearchParams(location.search), []);
+  const hourParam = Number(preview.get('hour'));
+  const hour = preview.has('hour') && hourParam >= 0 && hourParam < 24 ? hourParam : townHour(now);
   const night = nightAmount(hour);
-  const season = world.season.theme;
+  const seasonParam = preview.get('season');
+  const season = (['sakura', 'matsuri', 'momiji', 'yuki'] as const).find((x) => x === seasonParam) ?? world.season.theme;
+  const weatherParam = preview.get('weather');
+  const weather = (['clear', 'cloudy', 'fog', 'rain', 'snow', 'storm'] as const).find((x) => x === weatherParam)
+    ? { kind: weatherParam as 'rain', temperatureC: 12, windSpeed: 5, isDay: night < 0.5, fetchedAt: now }
+    : world.weather;
   const placed = useMemo(() => placeAgents(world), [world]);
   const full = mode === 'full';
   const others = world.islands.filter((i) => i.id !== world.island.id);
@@ -87,7 +95,7 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
 
   return (
     <>
-      <Atmosphere hour={hour} weather={world.weather} season={season} />
+      <Atmosphere hour={hour} weather={weather} season={season} />
       <Island
         plots={world.plots}
         completed={world.island.completed}
@@ -116,7 +124,7 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
           now={now}
         />
       ))}
-      <WeatherFx weather={world.weather} season={season} night={night} />
+      <WeatherFx weather={weather} season={season} night={night} />
       <Clouds seed={`clouds-${world.island.id}`} />
       {world.raid && <Yokai raid={world.raid} lang={lang} showLabel={full} />}
       {others.slice(0, 12).map((isl, i) => {
