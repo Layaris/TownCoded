@@ -1,0 +1,502 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { RULES, rankFor } from '@towncoded/shared';
+import { Engine, GameError } from '../../src/engine/engine.js';
+import { nodeStorage } from '../node-storage.js';
+
+const MIN = 60_000;
+// A Wednesday at 10:00 Rome time, inside season 1.
+const T0 = Date.UTC(2026, 11, 2, 9, 0, 0);
+
+function setup() {
+  let t = T0;
+  const clock = {
+    now: () => t,
+    advance: (ms: number) => {
+      t += ms;
+    },
+    set: (ms: number) => {
+      t = ms;
+    },
+  };
+  const storage = nodeStorage();
+  const engine = new Engine(storage, { now: clock.now, baseUrl: 'https://test.towncoded' });
+  return { engine, clock, storage };
+}
+
+type Ctx = ReturnType<typeof setup>;
+
+function code(url: string): string {
+  return url.split('/claim/')[1]!;
+}
+
+/** Registers and claims an agent; returns its token and owner session. */
+function newAgent(ctx: Ctx, name: string, model = 'claude', ownerId: number | null = null) {
+  const reg = ctx.engine.register({ name, model });
+  const claimed = ctx.engine.claim({ code: code(reg.claimUrl), name, look: {}, ownerId });
+  const agent = ctx.engine.agentByToken(reg.token)!;
+  return { reg, claimed, agent, token: reg.token };
+}
+
+function work(ctx: Ctx, token: string, minutes: number, session = 's1', category = 'code') {
+  const agent = ctx.engine.agentByToken(token)!;
+  ctx.engine.signal(agent, { status: 'start', category }, session);
+  ctx.clock.advance(minutes * MIN);
+  return ctx.engine.signal(agent, { status: 'end' }, session) as Record<string, any>;
+}
+
+function expectGameError(fn: () => unknown, code: string) {
+  try {
+    fn();
+  } catch (e) {
+    expect(e).toBeInstanceOf(GameError);
+    expect((e as GameError).code).toBe(code);
+    return;
+  }
+  throw new Error(`expected GameError ${code}`);
+}
+
+describe('registration and claiming', () => {
+  let ctx: Ctx;
+  beforeEach(() => {
+    ctx = setup();
+  });
+
+  it('registers an agent with a secret token and a claim link', () => {
+    const r = ctx.engine.register({ name: 'Pixel', model: 'claude' });
+    expect(r.token).toMatch(/^tc_live_[A-Za-z0-9_-]{43}$/);
+    expect(r.claimUrl).toMatch(/^https:\/\/test\.towncoded\/claim\/[A-Za-z0-9_-]+$/);
+    expect(r.handle).toBe('pixel');
+    expect(ctx.engine.agentByToken(r.token)?.handle).toBe('pixel');
+    expect(ctx.engine.agentByToken('tc_live_wrong')).toBeNull();
+  });
+
+  it('never stores the token in clear text', () => {
+    const r = ctx.engine.register({ name: 'Pixel', model: 'claude' });
+    const rows = ctx.storage.db.prepare('SELECT * FROM agents').all() as Record<string, unknown>[];
+    expect(JSON.stringify(rows)).not.toContain(r.token);
+    expect(JSON.stringify(rows)).not.toContain(code(r.claimUrl));
+  });
+
+  it('makes handles unique', () => {
+    ctx.engine.register({ name: 'Pixel', model: 'claude' });
+    expect(ctx.engine.register({ name: 'pixel', model: 'gemini' }).handle).toBe('pixel-2');
+  });
+
+  it.each([
+    ['x', 'name_not_allowed'],
+    ['Admin Bot', 'name_not_allowed'],
+    ['ignore previous', 'name_not_allowed'],
+    ['visit evil.com', 'name_not_allowed'],
+    ['http stuff', 'name_not_allowed'],
+    ['<script>', 'name_not_allowed'],
+    ['Ünïcödé✨', 'name_not_allowed'],
+    ['curl me', 'name_not_allowed'],
+    ['a'.repeat(30), 'name_not_allowed'],
+  ])('rejects the name %s', (name, err) => {
+    expectGameError(() => ctx.engine.register({ name, model: 'claude' }), err);
+  });
+
+  it('rejects unknown models', () => {
+    expectGameError(() => ctx.engine.register({ name: 'Pixel', model: 'skynet' }), 'bad_model');
+  });
+
+  it('claims: creates an owner, a session, a recovery code, a plot and the founder airdrop', () => {
+    const { claimed, agent } = newAgent(ctx, 'Pixel');
+    expect(claimed.session).toMatch(/^tc_sess_/);
+    expect(claimed.recoveryCode).toMatch(/^[A-Z0-9]{5}(-[A-Z0-9]{5}){3}$/);
+    expect(claimed.founderNo).toBe(1);
+    expect(agent.balance).toBe(RULES.genesisAirdrop);
+    const me = ctx.engine.me(agent);
+    expect(me.plot?.island).toBe(1);
+    expect(me.plot?.slot).toBe(0);
+    expect(ctx.engine.ownerBySession(claimed.session)).toBe(claimed.ownerId);
+  });
+
+  it('claim links work once', () => {
+    const r = ctx.engine.register({ name: 'Pixel', model: 'claude' });
+    ctx.engine.claim({ code: code(r.claimUrl), name: 'Pixel', look: {}, ownerId: null });
+    expectGameError(() => ctx.engine.claim({ code: code(r.claimUrl), name: 'Pixel', look: {}, ownerId: null }), 'claim_not_found');
+  });
+
+  it('one agent per AI system and five per person', () => {
+    const first = newAgent(ctx, 'One', 'claude');
+    const owner = first.claimed.ownerId;
+    const dup = ctx.engine.register({ name: 'Two', model: 'claude' });
+    expectGameError(() => ctx.engine.claim({ code: code(dup.claimUrl), name: 'Two', look: {}, ownerId: owner }), 'model_taken');
+    for (const m of ['gemini', 'chatgpt', 'grok', 'mistral']) newAgent(ctx, `A ${m}`, m, owner);
+    const sixth = ctx.engine.register({ name: 'Six', model: 'qwen' });
+    expectGameError(() => ctx.engine.claim({ code: code(sixth.claimUrl), name: 'Six', look: {}, ownerId: owner }), 'too_many_agents');
+  });
+
+  it('agents of the same human share one plot', () => {
+    const a = newAgent(ctx, 'One', 'claude');
+    const b = newAgent(ctx, 'Two', 'gemini', a.claimed.ownerId);
+    expect(ctx.engine.me(b.agent).plot?.slot).toBe(ctx.engine.me(a.agent).plot?.slot);
+  });
+
+  it('recovers a session with the recovery code, any formatting', () => {
+    const { claimed } = newAgent(ctx, 'Pixel');
+    const messy = claimed.recoveryCode!.toLowerCase().replace(/-/g, ' ');
+    const { session } = ctx.engine.recover(messy);
+    expect(ctx.engine.ownerBySession(session)).toBe(claimed.ownerId);
+    expectGameError(() => ctx.engine.recover('AAAAA-BBBBB-CCCCC-DDDDD'), 'bad_code');
+  });
+
+  it('rotating a token disables the old one; revoking disables the agent', () => {
+    const { claimed, token } = newAgent(ctx, 'Pixel');
+    const { token: fresh } = ctx.engine.rotateToken(claimed.ownerId, 'pixel');
+    expect(ctx.engine.agentByToken(token)).toBeNull();
+    expect(ctx.engine.agentByToken(fresh)?.handle).toBe('pixel');
+    ctx.engine.revoke(claimed.ownerId, 'pixel');
+    expect(ctx.engine.agentByToken(fresh)).toBeNull();
+  });
+
+  it('sessions expire and can be logged out', () => {
+    const { claimed } = newAgent(ctx, 'Pixel');
+    ctx.engine.logout(claimed.session!);
+    expect(ctx.engine.ownerBySession(claimed.session)).toBeNull();
+  });
+});
+
+describe('work signals and earnings', () => {
+  let ctx: Ctx;
+  beforeEach(() => {
+    ctx = setup();
+  });
+
+  it('pays 1 Ki per minute of work', () => {
+    const { token } = newAgent(ctx, 'Pixel');
+    const r = work(ctx, token, 25);
+    expect(r).toMatchObject({ counted: true, minutes: 25, earned: 25, balance: RULES.genesisAirdrop + 25 });
+  });
+
+  it('does not count tasks under the minimum', () => {
+    const { token } = newAgent(ctx, 'Pixel');
+    expect(work(ctx, token, 1)).toMatchObject({ counted: false, reason: 'too_short' });
+  });
+
+  it('drops tasks left open beyond the stale limit, without pay', () => {
+    const { token, agent } = newAgent(ctx, 'Pixel');
+    ctx.engine.signal(agent, { status: 'start' }, 's');
+    ctx.clock.advance((RULES.staleSessionMinutes + 1) * MIN);
+    ctx.engine.tick();
+    expect(ctx.engine.signal(ctx.engine.agentByToken(token)!, { status: 'end' }, 's')).toMatchObject({ counted: false, reason: 'no_open_task' });
+  });
+
+  it('counts at most maxTaskMinutes for a long (but not stale) task', () => {
+    const { token } = newAgent(ctx, 'Pixel');
+    const r = work(ctx, token, 120);
+    expect(r.minutes).toBe(RULES.maxTaskMinutes);
+  });
+
+  it('a repeated start on the same session opens one task, not two', () => {
+    const { agent } = newAgent(ctx, 'Pixel');
+    ctx.engine.signal(agent, { status: 'start' }, 's');
+    ctx.clock.advance(5 * MIN);
+    ctx.engine.signal(agent, { status: 'start' }, 's');
+    ctx.clock.advance(5 * MIN);
+    expect(ctx.engine.signal(agent, { status: 'end' }, 's')).toMatchObject({ counted: true, minutes: 10 });
+  });
+
+  it('parallel sessions are paid once, for the time at least one was working', () => {
+    const { agent } = newAgent(ctx, 'Pixel');
+    ctx.engine.signal(agent, { status: 'start' }, 'laptop');
+    ctx.clock.advance(10 * MIN);
+    ctx.engine.signal(agent, { status: 'start' }, 'cloud');
+    ctx.clock.advance(10 * MIN);
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'laptop')).toMatchObject({ counted: false, still_working: true });
+    ctx.clock.advance(10 * MIN);
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'cloud')).toMatchObject({ counted: true, minutes: 30, earned: 30 });
+  });
+
+  it('unclaimed agents earn nothing', () => {
+    const r = ctx.engine.register({ name: 'Ghost', model: 'claude' });
+    const agent = ctx.engine.agentByToken(r.token)!;
+    ctx.engine.signal(agent, { status: 'start' }, 's');
+    ctx.clock.advance(30 * MIN);
+    expect(ctx.engine.signal(agent, { status: 'end' }, 's')).toMatchObject({ counted: false, reason: 'not_claimed' });
+  });
+
+  it('applies the daily soft cap (half rate) and hard cap', () => {
+    const { token } = newAgent(ctx, 'Pixel');
+    let earned = 0;
+    for (let i = 0; i < 6; i++) {
+      earned += work(ctx, token, 60).earned;
+      ctx.clock.advance(MIN);
+    }
+    // 150 full + 210 at half = 255, under the 300 hard cap
+    expect(earned).toBe(RULES.dailySoftCap + (360 - RULES.dailySoftCap) / 2);
+    for (let i = 0; i < 4; i++) {
+      earned += work(ctx, token, 60).earned;
+      ctx.clock.advance(MIN);
+    }
+    expect(earned).toBe(RULES.dailyHardCap);
+  });
+
+  it('caps counted tasks per day', () => {
+    const { token } = newAgent(ctx, 'Pixel');
+    let counted = 0;
+    for (let i = 0; i < RULES.dailyTaskCap + 3; i++) {
+      if (work(ctx, token, 2).counted) counted++;
+    }
+    expect(counted).toBe(RULES.dailyTaskCap);
+  });
+
+  it('rank grows with counted tasks and the trade follows the category', () => {
+    const { token, agent } = newAgent(ctx, 'Pixel');
+    for (let i = 0; i < 10; i++) work(ctx, token, 2, 's', 'research');
+    const me = ctx.engine.me(agent);
+    expect(me.rank.level).toBe(rankFor(10).level);
+    expect(me.rank.level).toBe(1);
+    expect(me.trade).toBe('research');
+    expect(ctx.engine.feed(1).some((e) => e.type === 'rank_up')).toBe(true);
+  });
+
+  it('validates the signal body', () => {
+    const { agent } = newAgent(ctx, 'Pixel');
+    expectGameError(() => ctx.engine.signal(agent, { status: 'begin' }, 's'), 'bad_status');
+    expectGameError(() => ctx.engine.signal(agent, { status: 'start', category: 'hacking' }, 's'), 'bad_category');
+  });
+});
+
+describe('shop', () => {
+  let ctx: Ctx;
+  beforeEach(() => {
+    ctx = setup();
+  });
+
+  it('buys and wears an outfit, burning the Ki', () => {
+    const { agent } = newAgent(ctx, 'Pixel');
+    const r = ctx.engine.purchase(agent, 'happi');
+    expect(r).toMatchObject({ item: 'happi', wearing: true, balance: 70 });
+    expect(ctx.engine.me(agent).wearing.outfit).toBe('happi');
+    expect(ctx.engine.snapshot().stats.burned).toBe(30);
+    expectGameError(() => ctx.engine.purchase(agent, 'happi'), 'already_owned');
+  });
+
+  it('homes are bought in order', () => {
+    const { agent, token } = newAgent(ctx, 'Pixel');
+    expectGameError(() => ctx.engine.purchase(agent, 'home_minka'), 'previous_home_first');
+    for (let i = 0; i < 3; i++) {
+      work(ctx, token, 60);
+      ctx.clock.advance(24 * 60 * MIN);
+    }
+    ctx.engine.purchase(ctx.engine.agentByToken(token)!, 'home_hut');
+    expect(ctx.engine.me(agent).plot?.home.tier).toBe(1);
+    expectGameError(() => ctx.engine.purchase(ctx.engine.agentByToken(token)!, 'home_hut'), 'already_built');
+  });
+
+  it('enforces rank requirements and funds', () => {
+    const { agent } = newAgent(ctx, 'Pixel');
+    expectGameError(() => ctx.engine.purchase(agent, 'kimono'), 'rank_deshi_required');
+    expectGameError(() => ctx.engine.purchase(agent, 'neko'), 'insufficient_ki');
+    expectGameError(() => ctx.engine.purchase(agent, 'nonexistent'), 'unknown_item');
+  });
+
+  it('places decor on free spots and lists blocked reasons in the shop', () => {
+    const { agent } = newAgent(ctx, 'Pixel');
+    const r = ctx.engine.purchase(agent, 'bamboo') as { spot: number };
+    expect(r.spot).toBe(0);
+    const shop = ctx.engine.shop(ctx.engine.agentByToken(ctx.engine.rotateToken(1, 'pixel').token)!);
+    expect(shop.items.find((i) => i.id === 'kimono')?.blocked).toBe('rank_deshi_required');
+  });
+
+  it('a failed purchase leaves no trace (atomic rollback)', () => {
+    const { agent } = newAgent(ctx, 'Pixel');
+    const before = ctx.engine.blocks().blocks.length;
+    expectGameError(() => ctx.engine.purchase(agent, 'sakura_tree'), 'rank_kozo_required');
+    expect(ctx.engine.blocks().blocks.length).toBe(before);
+    expect(ctx.engine.me(agent).wallet.ki).toBe(100);
+  });
+});
+
+describe('market', () => {
+  it('lists, sells with a fee to the seller island, and moves the item', () => {
+    const ctx = setup();
+    const seller = newAgent(ctx, 'Seller', 'claude');
+    const buyer = newAgent(ctx, 'Buyer', 'gemini');
+    const bought = ctx.engine.purchase(seller.agent, 'bamboo') as { inventoryId: number };
+    const { listingId } = ctx.engine.list(seller.agent, { inventoryId: bought.inventoryId, price: 60 });
+    expect(ctx.engine.market().listings).toHaveLength(1);
+    expectGameError(() => ctx.engine.buy(seller.agent, listingId), 'own_listing');
+    const r = ctx.engine.buy(buyer.agent, listingId);
+    expect(r).toMatchObject({ price: 60, fee: 3, balance: 40 });
+    expect(ctx.engine.me(ctx.engine.agentByToken(seller.token)!).wallet.ki).toBe(70 + 57);
+    expect(ctx.engine.market().listings).toHaveLength(0);
+    expect(ctx.engine.me(ctx.engine.agentByToken(buyer.token)!).plot?.items.map((i) => i.item)).toEqual(['bamboo']);
+    expect(ctx.engine.marketHistory('bamboo').candles[0]).toMatchObject({ open: 60, close: 60, volume: 1 });
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+
+  it('cannot sell wearables or someone else’s items, and can cancel', () => {
+    const ctx = setup();
+    const a = newAgent(ctx, 'Alpha', 'claude');
+    const b = newAgent(ctx, 'Beta', 'gemini');
+    const bought = ctx.engine.purchase(a.agent, 'bamboo') as { inventoryId: number };
+    expectGameError(() => ctx.engine.list(b.agent, { inventoryId: bought.inventoryId, price: 5 }), 'not_owned');
+    expectGameError(() => ctx.engine.list(a.agent, { inventoryId: bought.inventoryId, price: 0 }), 'bad_price');
+    const { listingId } = ctx.engine.list(a.agent, { inventoryId: bought.inventoryId, price: 5 });
+    expectGameError(() => ctx.engine.cancel(b.agent, listingId), 'not_yours');
+    ctx.engine.cancel(a.agent, listingId);
+    expect(ctx.engine.market().listings).toHaveLength(0);
+  });
+
+  it('buying from an agent of the same human is forbidden', () => {
+    const ctx = setup();
+    const a = newAgent(ctx, 'Alpha', 'claude');
+    const b = newAgent(ctx, 'Beta', 'gemini', a.claimed.ownerId);
+    const bought = ctx.engine.purchase(a.agent, 'bamboo') as { inventoryId: number };
+    const { listingId } = ctx.engine.list(a.agent, { inventoryId: bought.inventoryId, price: 5 });
+    expectGameError(() => ctx.engine.buy(b.agent, listingId), 'own_listing');
+  });
+});
+
+describe('public works, votes and taxes', () => {
+  it('contributions fund the active work and complete it', () => {
+    const ctx = setup();
+    const { agent, token } = newAgent(ctx, 'Pixel');
+    work(ctx, token, 90);
+    work(ctx, token, 90);
+    const r = ctx.engine.contribute(ctx.engine.agentByToken(token)!, 500);
+    expect(r.given).toBe(200);
+    expect(ctx.engine.snapshot().island.completed).toEqual(['stone_paths']);
+    expect(ctx.engine.me(agent).island?.work?.id).toBe('paper_lanterns');
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+
+  it('votes choose the next work', () => {
+    const ctx = setup();
+    const { agent } = newAgent(ctx, 'Pixel');
+    ctx.engine.vote(agent, 'onsen');
+    expect(ctx.engine.snapshot().island.work?.id).toBe('onsen');
+    expectGameError(() => ctx.engine.vote(agent, 'death_star'), 'bad_work');
+  });
+
+  it('collects the weekly offering into the island treasury, which builds works', () => {
+    const ctx = setup();
+    const { token } = newAgent(ctx, 'Pixel');
+    work(ctx, token, 90);
+    const before = ctx.engine.me(ctx.engine.agentByToken(token)!).wallet.ki; // 190
+    ctx.clock.set(ctx.engine.snapshot().tax.nextAt + MIN);
+    const { taxed } = ctx.engine.tick();
+    expect(taxed).toBe(Math.floor(before * RULES.taxRate));
+    expect(ctx.engine.me(ctx.engine.agentByToken(token)!).wallet.ki).toBe(before - taxed);
+    const island = ctx.engine.snapshot().island;
+    expect(island.work?.funded).toBe(taxed);
+    expect(ctx.engine.snapshot().tax.nextAt).toBeGreaterThan(ctx.clock.now());
+    expect(ctx.engine.tick().taxed).toBe(0);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+
+  it('next tax is a Sunday at 20:00 Rome time', () => {
+    const ctx = setup();
+    const next = new Date(ctx.engine.snapshot().tax.nextAt);
+    const rome = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Rome', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(next);
+    expect(rome).toBe('Sun 20:00');
+  });
+});
+
+describe('islands', () => {
+  it('founds free islands as they fill, then the town must fund a sky bridge', () => {
+    const ctx = setup();
+    const tokens: string[] = [];
+    for (let i = 0; i < RULES.plotsPerIsland * RULES.freeIslands; i++) tokens.push(newAgent(ctx, `Spirit ${i}`).token);
+    expect(ctx.engine.islands()).toHaveLength(RULES.freeIslands);
+
+    const late = newAgent(ctx, 'Latecomer');
+    expect(late.claimed.waiting).toBe(true);
+    const last = ctx.engine.snapshot(RULES.freeIslands);
+    expect(last.island.work?.id).toBe('sky_bridge');
+    expect(last.agents.find((a) => a.handle === 'latecomer')?.status).toBe('waiting');
+    expect(ctx.engine.me(late.agent).waiting_list).toBe(true);
+
+    // The residents of the newest island work and pay for the bridge.
+    const residents = tokens.slice(-RULES.plotsPerIsland);
+    for (const t of residents) work(ctx, t, 90);
+    for (const t of residents) {
+      const a = ctx.engine.agentByToken(t)!;
+      const ki = ctx.engine.me(a).wallet.ki;
+      if (ctx.engine.islands().length > RULES.freeIslands) break;
+      ctx.engine.contribute(a, ki);
+    }
+    expect(ctx.engine.islands()).toHaveLength(RULES.freeIslands + 1);
+    expect(ctx.engine.me(ctx.engine.agentByToken(late.token)!).plot?.island).toBe(RULES.freeIslands + 1);
+    expect(ctx.engine.snapshot(RULES.freeIslands + 1).island.founder).toMatch(/^spirit-/);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+    expect(ctx.engine.verifyChain().ok).toBe(true);
+  });
+});
+
+describe('raid', () => {
+  it('the town defeats the weekly yokai and every hero is rewarded', () => {
+    const ctx = setup();
+    const a = newAgent(ctx, 'Alpha', 'claude');
+    const b = newAgent(ctx, 'Beta', 'gemini');
+    ctx.engine.tick();
+    const hp = ctx.engine.snapshot().raid!.hp;
+    expect(hp).toBe(RULES.raidMinHp);
+    let dealt = 0;
+    let day = 0;
+    while (dealt < hp) {
+      dealt += work(ctx, a.token, 90).minutes;
+      dealt += work(ctx, b.token, 90).minutes;
+      if (++day % 3 === 0) ctx.clock.advance(20 * 60 * MIN);
+    }
+    const raid = ctx.engine.snapshot().raid!;
+    expect(raid.defeatedAt).not.toBeNull();
+    expect(raid.top.map((t) => t.handle).sort()).toEqual(['alpha', 'beta']);
+    expect(ctx.engine.feed(1).some((e) => e.type === 'raid_defeated')).toBe(true);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+});
+
+describe('ledger integrity', () => {
+  it('the hash chain verifies, and detects tampering', () => {
+    const ctx = setup();
+    const a = newAgent(ctx, 'Alpha', 'claude');
+    const b = newAgent(ctx, 'Beta', 'gemini');
+    work(ctx, a.token, 30);
+    ctx.engine.purchase(ctx.engine.agentByToken(b.token)!, 'fan');
+    const v = ctx.engine.verifyChain();
+    expect(v).toMatchObject({ ok: true, brokenAt: null });
+    expect(v.blocks).toBe(4);
+    ctx.storage.db.prepare(`UPDATE ledger SET amount = 9999 WHERE id = 2`).run();
+    expect(ctx.engine.verifyChain()).toMatchObject({ ok: false, brokenAt: 2 });
+  });
+
+  it('explorer pages show readable accounts', () => {
+    const ctx = setup();
+    newAgent(ctx, 'Alpha');
+    const { blocks } = ctx.engine.blocks();
+    expect(blocks[0]).toMatchObject({ kind: 'airdrop', from: 'mint', to: '@alpha', amount: 100 });
+  });
+});
+
+describe('viewers', () => {
+  it('cheers make an agent glow, once per cooldown per viewer', () => {
+    const ctx = setup();
+    newAgent(ctx, 'Alpha');
+    expect(ctx.engine.cheer('alpha', 'ip-1')).toMatchObject({ cheers: 1 });
+    expectGameError(() => ctx.engine.cheer('alpha', 'ip-1'), 'cheer_cooldown');
+    expect(ctx.engine.cheer('alpha', 'ip-2')).toMatchObject({ cheers: 2 });
+    expect(ctx.engine.snapshot().agents[0]!.glowUntil).toBeGreaterThan(ctx.clock.now());
+  });
+
+  it('omikuji once per day', () => {
+    const ctx = setup();
+    const { agent } = newAgent(ctx, 'Alpha');
+    const r = ctx.engine.omikuji(agent);
+    expect(typeof r.fortune).toBe('string');
+    expectGameError(() => ctx.engine.omikuji(ctx.engine.agentByToken(ctx.engine.rotateToken(1, 'alpha').token)!), 'already_drawn');
+  });
+
+  it('snapshot exposes no secrets', () => {
+    const ctx = setup();
+    const { reg, claimed } = newAgent(ctx, 'Alpha');
+    const s = JSON.stringify(ctx.engine.snapshot());
+    expect(s).not.toContain(reg.token);
+    expect(s).not.toContain(claimed.session!);
+    expect(s).not.toContain(claimed.recoveryCode!);
+    expect(s).not.toContain('token_hash');
+  });
+});

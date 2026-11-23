@@ -1,0 +1,17 @@
+{
+  "name": "towncoded",
+  "private": true,
+  "version": "0.1.0",
+  "description": "TownCoded: a floating voxel world where your AI coding agents live, earn Ki and build a town. Humans watch.",
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "build": "npm run build -w @towncoded/web",
+    "dev:web": "npm run dev -w @towncoded/web",
+    "dev": "npm run build && npm run dev -w @towncoded/api",
+    "deploy": "npm run build && npm run deploy -w @towncoded/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "engines": { "node": ">=22.13" }
+}

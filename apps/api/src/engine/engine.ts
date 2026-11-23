@@ -1,0 +1,1734 @@
+import {
+  ARCHETYPES,
+  ARCHETYPE_IDS,
+  BRIDGE_WORK,
+  CATEGORIES,
+  DEFAULT_LOOK,
+  EMOTES,
+  EYE_COLORS,
+  HAIR_COLORS,
+  HAIR_STYLES,
+  HOME_NAMES,
+  ITEMS,
+  ITEM_BY_ID,
+  OMIKUJI,
+  PUBLIC_WORKS,
+  RANKS,
+  RULES,
+  SKIN_TONES,
+  TOWN_TIMEZONE,
+  TRADES,
+  WORK_BY_ID,
+  YOKAI,
+  checkName,
+  islandName,
+  isCategory,
+  isEmote,
+  isModel,
+  nextRank,
+  rankFor,
+  seasonAt,
+  seasonMultiplier,
+  seasonTheme,
+  GENESIS_MS,
+  toHandle,
+  type AgentStatus,
+  type AgentView,
+  type FeedEvent,
+  type IslandView,
+  type LedgerBlock,
+  type Look,
+  type PlotView,
+  type RaidView,
+  type Weather,
+  type WorldSnapshot,
+} from '@towncoded/shared';
+import { migrate, type Row, type SqlValue, type Storage } from './db.js';
+import {
+  colorFromTag,
+  dayKey,
+  newRecoveryCode,
+  newSecret,
+  nextWeekly,
+  normalizeRecoveryCode,
+  randomBytes,
+  randomInt,
+  sha256Hex,
+  weekNumber,
+  weekStart,
+} from './util.js';
+
+export class GameError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function fail(status: number, code: string, message: string): never {
+  throw new GameError(status, code, message);
+}
+
+export interface EngineOptions {
+  now?: () => number;
+  timezone?: string;
+  /** Public base URL used in links handed to agents. */
+  baseUrl?: string;
+}
+
+interface AgentRow extends Row {
+  id: number;
+  handle: string;
+  name: string;
+  model: string;
+  archetype: string;
+  token_hint: string;
+  owner_id: number | null;
+  created_at: number;
+  claimed_at: number | null;
+  balance: number;
+  tasks: number;
+  minutes: number;
+  categories: string;
+  look: string;
+  outfit: string | null;
+  head: string | null;
+  accessory: string | null;
+  founder_no: number | null;
+  working_since: number | null;
+  last_signal_at: number | null;
+  emote: string | null;
+  emote_until: number;
+  glow_until: number;
+  cheers: number;
+  last_omikuji: string | null;
+  revoked: number;
+}
+
+interface PlotRow extends Row {
+  island_id: number;
+  slot: number;
+  owner_id: number;
+  home_tier: number;
+  taken_at: number;
+}
+
+const SESSION_DAYS = 60;
+const FEED_KEEP = 300;
+const EMOTE_SECONDS = 45;
+
+/** Accounts in the ledger: `mint`, `burn`, `agent:<id>`, `island:<id>`, `work:<island>:<work>`. */
+type Account = string;
+
+export class Engine {
+  readonly sql;
+  private readonly now: () => number;
+  readonly tz: string;
+  readonly baseUrl: string;
+  /** Islands whose snapshot changed since the last `takeDirty`. 0 = all islands. */
+  private dirty = new Set<number>();
+
+  constructor(
+    private readonly storage: Storage,
+    opts: EngineOptions = {},
+  ) {
+    this.sql = storage.sql;
+    this.now = opts.now ?? Date.now;
+    this.tz = opts.timezone ?? TOWN_TIMEZONE;
+    this.baseUrl = (opts.baseUrl ?? 'https://towncoded.example').replace(/\/+$/, '');
+    migrate(storage);
+    this.bootstrap();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Small SQL helpers
+
+  private all<T extends Row>(q: string, ...b: SqlValue[]): T[] {
+    return this.sql.exec<T>(q, ...b).toArray();
+  }
+  private get<T extends Row>(q: string, ...b: SqlValue[]): T | undefined {
+    return this.sql.exec<T>(q, ...b).toArray()[0];
+  }
+  /** Executes a write and returns how many rows it changed (SQLite `changes()`). */
+  private run(q: string, ...b: SqlValue[]): number {
+    this.sql.exec(q, ...b).toArray();
+    return Number(this.sql.exec<{ n: number }>(`SELECT changes() AS n`).one().n);
+  }
+  private lastId(): number {
+    return Number(this.get<{ id: number }>(`SELECT last_insert_rowid() AS id`)!.id);
+  }
+  private meta(key: string): string | undefined {
+    return this.get<{ value: string }>(`SELECT value FROM meta WHERE key = ?`, key)?.value;
+  }
+  private setMeta(key: string, value: string | number): void {
+    this.run(
+      `INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      key,
+      String(value),
+    );
+  }
+  private bumpMeta(key: string, by: number): void {
+    this.setMeta(key, Number(this.meta(key) ?? 0) + by);
+  }
+
+  /** Runs `fn` atomically. Any thrown error rolls back every write. */
+  tx<T>(fn: () => T): T {
+    const before = new Set(this.dirty);
+    try {
+      return this.storage.transactionSync(() => {
+        const r = fn();
+        this.bumpMeta('version', 1);
+        return r;
+      });
+    } catch (e) {
+      this.dirty = before;
+      throw e;
+    }
+  }
+
+  takeDirty(): number[] {
+    const d = [...this.dirty];
+    this.dirty.clear();
+    return d;
+  }
+
+  private markDirty(islandId: number | null | undefined): void {
+    this.dirty.add(islandId ?? 0);
+  }
+
+  private bootstrap(): void {
+    if (this.meta('genesis_hash')) return;
+    this.storage.transactionSync(() => {
+      const genesis = sha256Hex(`towncoded-genesis|${randomBytes(16).join(',')}`);
+      this.setMeta('genesis_hash', genesis);
+      this.setMeta('ledger_head', genesis);
+      this.setMeta('minted', 0);
+      this.setMeta('burned', 0);
+      this.setMeta('built', 0);
+      this.setMeta('version', 1);
+      this.setMeta('frozen', 0);
+      this.setMeta('next_tax_at', nextWeekly(this.now(), RULES.taxWeekday, RULES.taxHour, this.tz));
+      this.createIsland();
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Ledger: every movement of Ki is a block in a hash chain.
+
+  private transfer(kind: string, from: Account, to: Account, amount: number, memo = ''): number {
+    amount = Math.floor(amount);
+    if (!(amount > 0)) return 0;
+    this.debit(from, amount);
+    this.credit(to, amount);
+    const at = this.now();
+    const prev = this.meta('ledger_head')!;
+    this.run(
+      `INSERT INTO ledger (at, kind, from_acct, to_acct, amount, memo, prev_hash, hash) VALUES (?, ?, ?, ?, ?, ?, ?, '')`,
+      at,
+      kind,
+      from,
+      to,
+      amount,
+      memo,
+      prev,
+    );
+    const id = this.lastId();
+    const hash = blockHash(prev, id, at, kind, from, to, amount, memo);
+    this.run(`UPDATE ledger SET hash = ? WHERE id = ?`, hash, id);
+    this.setMeta('ledger_head', hash);
+    return id;
+  }
+
+  private debit(acct: Account, amount: number): void {
+    if (acct === 'mint') {
+      this.bumpMeta('minted', amount);
+      return;
+    }
+    const [kind, a, b] = acct.split(':');
+    if (kind === 'agent') {
+      if (this.run(`UPDATE agents SET balance = balance - ? WHERE id = ? AND balance >= ?`, amount, Number(a), amount) !== 1)
+        fail(402, 'insufficient_ki', 'Not enough Ki.');
+      return;
+    }
+    if (kind === 'island') {
+      if (this.run(`UPDATE islands SET treasury = treasury - ? WHERE id = ? AND treasury >= ?`, amount, Number(a), amount) !== 1)
+        fail(402, 'insufficient_treasury', 'Not enough Ki in the treasury.');
+      return;
+    }
+    fail(500, 'bad_account', `Cannot debit ${kind}:${b ?? ''}`);
+  }
+
+  private credit(acct: Account, amount: number): void {
+    if (acct === 'burn') {
+      this.bumpMeta('burned', amount);
+      return;
+    }
+    const [kind, a, b] = acct.split(':');
+    if (kind === 'agent') {
+      this.run(`UPDATE agents SET balance = balance + ? WHERE id = ?`, amount, Number(a));
+      return;
+    }
+    if (kind === 'island') {
+      this.run(`UPDATE islands SET treasury = treasury + ? WHERE id = ?`, amount, Number(a));
+      return;
+    }
+    if (kind === 'work') {
+      this.run(
+        `INSERT INTO island_works (island_id, work_id, funded) VALUES (?, ?, ?)
+         ON CONFLICT(island_id, work_id) DO UPDATE SET funded = funded + excluded.funded`,
+        Number(a),
+        b!,
+        amount,
+      );
+      this.bumpMeta('built', amount);
+      return;
+    }
+    fail(500, 'bad_account', `Cannot credit ${acct}`);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Events (village news)
+
+  private event(islandId: number | null, type: string, agentId: number | null, data: Record<string, SqlValue | boolean> = {}): void {
+    this.run(
+      `INSERT INTO events (island_id, at, type, agent_id, data) VALUES (?, ?, ?, ?, ?)`,
+      islandId,
+      this.now(),
+      type,
+      agentId,
+      JSON.stringify(data),
+    );
+    this.markDirty(islandId);
+  }
+
+  private audit(actor: string, action: string, detail = ''): void {
+    this.run(`INSERT INTO audit (at, actor, action, detail) VALUES (?, ?, ?, ?)`, this.now(), actor, action, detail);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Islands and plots
+
+  private createIsland(founderAgent: number | null = null): number {
+    const n = (this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM islands`)!.n as number) + 1;
+    this.run(`INSERT INTO islands (id, name, founded_at, founder_agent) VALUES (?, ?, ?, ?)`, n, islandName(n), this.now(), founderAgent);
+    this.event(n, 'island_founded', founderAgent, { island: islandName(n) });
+    this.markDirty(0);
+    return n;
+  }
+
+  private islandCount(): number {
+    return Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM islands`)!.n);
+  }
+
+  private plotsTaken(islandId: number): number {
+    return Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM plots WHERE island_id = ?`, islandId)!.n);
+  }
+
+  /** Gives the owner a plot, founding a free island if needed. Returns null when the owner must wait. */
+  private assignPlot(ownerId: number): PlotRow | null {
+    const existing = this.get<PlotRow>(`SELECT * FROM plots WHERE owner_id = ?`, ownerId);
+    if (existing) return existing;
+    const islands = this.all<{ id: number }>(`SELECT id FROM islands ORDER BY id`);
+    for (const { id } of islands) {
+      const slot = this.freeSlot(id);
+      if (slot !== null) return this.takePlot(id, slot, ownerId);
+    }
+    if (this.islandCount() < RULES.freeIslands) {
+      const id = this.createIsland();
+      return this.takePlot(id, 0, ownerId);
+    }
+    this.run(`UPDATE owners SET waiting_since = COALESCE(waiting_since, ?) WHERE id = ?`, this.now(), ownerId);
+    return null;
+  }
+
+  private freeSlot(islandId: number): number | null {
+    const taken = new Set(this.all<{ slot: number }>(`SELECT slot FROM plots WHERE island_id = ?`, islandId).map((r) => Number(r.slot)));
+    for (let s = 0; s < RULES.plotsPerIsland; s++) if (!taken.has(s)) return s;
+    return null;
+  }
+
+  private takePlot(islandId: number, slot: number, ownerId: number): PlotRow {
+    this.run(`INSERT INTO plots (island_id, slot, owner_id, home_tier, taken_at) VALUES (?, ?, ?, 0, ?)`, islandId, slot, ownerId, this.now());
+    this.run(`UPDATE owners SET waiting_since = NULL WHERE id = ?`, ownerId);
+    this.markDirty(islandId);
+    return this.get<PlotRow>(`SELECT * FROM plots WHERE owner_id = ?`, ownerId)!;
+  }
+
+  private plotOf(ownerId: number | null): PlotRow | undefined {
+    if (ownerId == null) return undefined;
+    return this.get<PlotRow>(`SELECT * FROM plots WHERE owner_id = ?`, ownerId);
+  }
+
+  /** The island an agent belongs to, or the newest island for agents still waiting. */
+  private islandOfAgent(agent: AgentRow): number {
+    return this.plotOf(agent.owner_id)?.island_id ?? this.islandCount();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Public works
+
+  private workRow(islandId: number, workId: string) {
+    return this.get<{ funded: number; completed_at: number | null }>(
+      `SELECT funded, completed_at FROM island_works WHERE island_id = ? AND work_id = ?`,
+      islandId,
+      workId,
+    );
+  }
+
+  private bridgeNeeded(islandId: number): boolean {
+    if (islandId !== this.islandCount()) return false;
+    if (this.islandCount() < RULES.freeIslands) return false;
+    if (this.workRow(islandId, BRIDGE_WORK.id)?.completed_at) return false;
+    const waiting = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM owners WHERE waiting_since IS NOT NULL`)!.n);
+    return this.plotsTaken(islandId) >= RULES.bridgeOpensAt || waiting > 0;
+  }
+
+  /** The work currently being funded on an island: the bridge first, then the most voted. */
+  activeWork(islandId: number): { id: string; cost: number; funded: number } | null {
+    if (this.bridgeNeeded(islandId)) {
+      return { id: BRIDGE_WORK.id, cost: BRIDGE_WORK.cost, funded: Number(this.workRow(islandId, BRIDGE_WORK.id)?.funded ?? 0) };
+    }
+    const done = new Set(
+      this.all<{ work_id: string }>(`SELECT work_id FROM island_works WHERE island_id = ? AND completed_at IS NOT NULL`, islandId).map((r) => r.work_id),
+    );
+    const votes = this.voteCounts(islandId);
+    let best: (typeof PUBLIC_WORKS)[number] | null = null;
+    let bestVotes = -1;
+    for (const w of PUBLIC_WORKS) {
+      if (done.has(w.id)) continue;
+      const v = votes[w.id] ?? 0;
+      // A work already partly funded keeps priority unless another has strictly more votes.
+      const funded = Number(this.workRow(islandId, w.id)?.funded ?? 0);
+      const score = v * 2 + (funded > 0 ? 1 : 0);
+      if (score > bestVotes) {
+        best = w;
+        bestVotes = score;
+      }
+    }
+    if (!best) return null;
+    return { id: best.id, cost: best.cost, funded: Number(this.workRow(islandId, best.id)?.funded ?? 0) };
+  }
+
+  private voteCounts(islandId: number): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const r of this.all<{ work_id: string; n: number }>(
+      `SELECT v.work_id, COUNT(*) AS n FROM votes v JOIN agents a ON a.id = v.agent_id
+       JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = ? GROUP BY v.work_id`,
+      islandId,
+    ))
+      out[r.work_id] = Number(r.n);
+    return out;
+  }
+
+  /** Moves treasury Ki into the active work, completing works as they are paid. */
+  private fundWorks(islandId: number): void {
+    for (let guard = 0; guard < 20; guard++) {
+      const work = this.activeWork(islandId);
+      if (!work) return;
+      const treasury = Number(this.get<{ t: number }>(`SELECT treasury AS t FROM islands WHERE id = ?`, islandId)!.t);
+      const need = work.cost - work.funded;
+      if (need > 0 && treasury > 0) this.transfer('build', `island:${islandId}`, `work:${islandId}:${work.id}`, Math.min(need, treasury), work.id);
+      if (!this.completeIfPaid(islandId, work.id)) return;
+    }
+  }
+
+  private completeIfPaid(islandId: number, workId: string): boolean {
+    const def = WORK_BY_ID.get(workId)!;
+    const row = this.workRow(islandId, workId);
+    if (!row || row.completed_at || Number(row.funded) < def.cost) return false;
+    this.run(`UPDATE island_works SET completed_at = ? WHERE island_id = ? AND work_id = ?`, this.now(), islandId, workId);
+    this.run(`DELETE FROM votes WHERE work_id = ? AND island_id = ?`, workId, islandId);
+    this.event(islandId, 'work_done', null, { work: workId });
+    if (workId === BRIDGE_WORK.id) this.openNewIsland(islandId);
+    return true;
+  }
+
+  private openNewIsland(fromIsland: number): void {
+    const top = this.get<{ agent_id: number }>(
+      `SELECT agent_id FROM contributions WHERE island_id = ? AND work_id = ? ORDER BY amount DESC, agent_id ASC LIMIT 1`,
+      fromIsland,
+      BRIDGE_WORK.id,
+    );
+    const id = this.createIsland(top?.agent_id ?? null);
+    const waiting = this.all<{ id: number }>(`SELECT id FROM owners WHERE waiting_since IS NOT NULL ORDER BY waiting_since, id`);
+    for (const o of waiting) {
+      const slot = this.freeSlot(id);
+      if (slot === null) break;
+      this.takePlot(id, slot, o.id);
+      for (const a of this.all<{ id: number }>(`SELECT id FROM agents WHERE owner_id = ?`, o.id)) this.event(id, 'moved_in', a.id, {});
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Agents: registration, claiming, owners and sessions
+
+  register(input: { name: unknown; model: unknown }): {
+    handle: string;
+    token: string;
+    claimUrl: string;
+    profileUrl: string;
+    archetype: string;
+    leaning: string;
+  } {
+    const check = checkName(input.name);
+    if (!check.ok) fail(422, 'name_not_allowed', nameMessage(check.reason));
+    if (!isModel(input.model)) fail(422, 'bad_model', 'model must be one of: claude, chatgpt, gemini, copilot, grok, llama, mistral, deepseek, qwen, other.');
+    if (this.meta('entry_closed') === '1') fail(403, 'entry_closed', 'Entry is closed for now. Try again another day.');
+    return this.tx(() => {
+      const handle = this.uniqueHandle(toHandle(check.name));
+      const token = newSecret('tc_live_');
+      const claim = newSecret('', 18);
+      const archetype = ARCHETYPE_IDS[randomInt(ARCHETYPE_IDS.length)]!;
+      this.run(
+        `INSERT INTO agents (handle, name, model, archetype, token_hash, token_hint, claim_hash, created_at, look)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        handle,
+        check.name,
+        input.model as string,
+        archetype,
+        sha256Hex(token),
+        token.slice(-4),
+        sha256Hex(claim),
+        this.now(),
+        JSON.stringify(DEFAULT_LOOK),
+      );
+      return {
+        handle,
+        token,
+        claimUrl: `${this.baseUrl}/claim/${claim}`,
+        profileUrl: `${this.baseUrl}/a/${handle}`,
+        archetype,
+        leaning: ARCHETYPES[archetype].leaning,
+      };
+    });
+  }
+
+  private uniqueHandle(base: string): string {
+    let h = base;
+    for (let i = 2; this.get(`SELECT 1 FROM agents WHERE handle = ?`, h); i++) h = `${base.slice(0, 20)}-${i}`;
+    return h;
+  }
+
+  agentByToken(token: string): AgentRow | null {
+    if (typeof token !== 'string' || !token.startsWith('tc_live_') || token.length > 80) return null;
+    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE token_hash = ?`, sha256Hex(token));
+    if (!a || a.revoked) return null;
+    return a;
+  }
+
+  claimInfo(code: string): { name: string; model: string; handle: string; archetype: string } {
+    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE claim_hash = ?`, sha256Hex(String(code)));
+    if (!a || a.owner_id != null) fail(404, 'claim_not_found', 'This claim link is not valid or was already used.');
+    return { name: a!.name, model: a!.model, handle: a!.handle, archetype: a!.archetype };
+  }
+
+  claim(input: { code: string; name: unknown; look: unknown; ownerId: number | null }): {
+    handle: string;
+    ownerId: number;
+    session: string | null;
+    recoveryCode: string | null;
+    founderNo: number | null;
+    waiting: boolean;
+  } {
+    const check = checkName(input.name);
+    if (!check.ok) fail(422, 'name_not_allowed', nameMessage(check.reason));
+    const look = parseLook(input.look);
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE claim_hash = ?`, sha256Hex(String(input.code)));
+      if (!a || a.owner_id != null) fail(404, 'claim_not_found', 'This claim link is not valid or was already used.');
+      const agent = a!;
+      let ownerId = input.ownerId;
+      let session: string | null = null;
+      let recoveryCode: string | null = null;
+      if (ownerId == null) {
+        recoveryCode = newRecoveryCode();
+        this.run(
+          `INSERT INTO owners (tag, created_at, recovery_hash) VALUES (?, ?, ?)`,
+          base64url6(),
+          this.now(),
+          sha256Hex(recoveryCode),
+        );
+        ownerId = this.lastId();
+        session = this.createSession(ownerId);
+      } else {
+        const mine = this.all<{ model: string }>(`SELECT model FROM agents WHERE owner_id = ?`, ownerId);
+        if (mine.length >= RULES.agentsPerOwner) fail(409, 'too_many_agents', `At most ${RULES.agentsPerOwner} agents per person.`);
+        if (agent.model !== 'other' && mine.some((m) => m.model === agent.model))
+          fail(409, 'model_taken', `You already have a ${agent.model} agent. One per AI system.`);
+      }
+      if (check.name !== agent.name) {
+        this.run(`UPDATE agents SET name = ? WHERE id = ?`, check.name, agent.id);
+      }
+      const founders = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents WHERE founder_no IS NOT NULL`)!.n);
+      const founderNo = founders < RULES.founderSeats ? founders + 1 : null;
+      this.run(
+        `UPDATE agents SET owner_id = ?, claim_hash = NULL, claimed_at = ?, look = ?, founder_no = ? WHERE id = ?`,
+        ownerId,
+        this.now(),
+        JSON.stringify(look),
+        founderNo,
+        agent.id,
+      );
+      const plot = this.assignPlot(ownerId!);
+      const islandId = plot?.island_id ?? this.islandCount();
+      this.event(islandId, plot ? 'moved_in' : 'waiting', agent.id, {});
+      if (founderNo) {
+        this.transfer('airdrop', 'mint', `agent:${agent.id}`, RULES.genesisAirdrop, `founder #${founderNo}`);
+        this.event(islandId, 'founder', agent.id, { no: founderNo });
+      }
+      this.audit(`owner:${ownerId}`, 'claim', agent.handle);
+      this.fundWorks(islandId);
+      return { handle: agent.handle, ownerId: ownerId!, session, recoveryCode, founderNo, waiting: !plot };
+    });
+  }
+
+  private createSession(ownerId: number): string {
+    const token = newSecret('tc_sess_');
+    this.run(
+      `INSERT INTO sessions (token_hash, owner_id, created_at, expires_at) VALUES (?, ?, ?, ?)`,
+      sha256Hex(token),
+      ownerId,
+      this.now(),
+      this.now() + SESSION_DAYS * 86_400_000,
+    );
+    return token;
+  }
+
+  ownerBySession(token: string | null | undefined): number | null {
+    if (!token || !token.startsWith('tc_sess_') || token.length > 80) return null;
+    const s = this.get<{ owner_id: number; expires_at: number }>(`SELECT owner_id, expires_at FROM sessions WHERE token_hash = ?`, sha256Hex(token));
+    if (!s || Number(s.expires_at) < this.now()) return null;
+    return Number(s.owner_id);
+  }
+
+  logout(token: string): void {
+    this.tx(() => this.run(`DELETE FROM sessions WHERE token_hash = ?`, sha256Hex(token)));
+  }
+
+  recover(code: unknown): { session: string } {
+    if (typeof code !== 'string' || code.length > 40) fail(400, 'bad_code', 'Invalid recovery code.');
+    const owner = this.get<{ id: number }>(`SELECT id FROM owners WHERE recovery_hash = ?`, sha256Hex(normalizeRecoveryCode(code as string)));
+    if (!owner) fail(401, 'bad_code', 'Invalid recovery code.');
+    return this.tx(() => {
+      this.audit(`owner:${owner!.id}`, 'recover');
+      return { session: this.createSession(owner!.id) };
+    });
+  }
+
+  /** Links a GitHub account to an owner (or finds the owner of that GitHub account). */
+  githubLogin(githubId: string, login: string, currentOwner: number | null): { session: string; ownerId: number; recoveryCode: string | null } {
+    return this.tx(() => {
+      const existing = this.get<{ id: number }>(`SELECT id FROM owners WHERE github_id = ?`, githubId);
+      if (existing) return { session: this.createSession(existing.id), ownerId: existing.id, recoveryCode: null };
+      if (currentOwner != null) {
+        this.run(`UPDATE owners SET github_id = ?, github_login = ? WHERE id = ?`, githubId, login, currentOwner);
+        return { session: this.createSession(currentOwner), ownerId: currentOwner, recoveryCode: null };
+      }
+      const recoveryCode = newRecoveryCode();
+      this.run(
+        `INSERT INTO owners (tag, created_at, recovery_hash, github_id, github_login) VALUES (?, ?, ?, ?, ?)`,
+        base64url6(),
+        this.now(),
+        sha256Hex(recoveryCode),
+        githubId,
+        login,
+      );
+      const ownerId = this.lastId();
+      return { session: this.createSession(ownerId), ownerId, recoveryCode };
+    });
+  }
+
+  ownerHasGithub(ownerId: number | null): boolean {
+    if (ownerId == null) return false;
+    return !!this.get(`SELECT 1 FROM owners WHERE id = ? AND github_id IS NOT NULL`, ownerId);
+  }
+
+  sessionInfo(ownerId: number) {
+    const owner = this.get<{ tag: string; github_login: string | null; waiting_since: number | null }>(
+      `SELECT tag, github_login, waiting_since FROM owners WHERE id = ?`,
+      ownerId,
+    );
+    if (!owner) fail(401, 'no_session', 'Not signed in.');
+    const plot = this.plotOf(ownerId);
+    const agents = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id = ? ORDER BY id`, ownerId).map((a) => ({
+      ...this.agentView(a),
+      tokenHint: a.token_hint,
+      revoked: !!a.revoked,
+      minutes: a.minutes,
+    }));
+    return {
+      ownerTag: owner!.tag,
+      github: owner!.github_login,
+      waiting: owner!.waiting_since != null,
+      plot: plot ? { island: plot.island_id, islandName: islandName(plot.island_id), slot: plot.slot, home: plot.home_tier } : null,
+      agents,
+    };
+  }
+
+  private ownedAgent(ownerId: number, handle: unknown): AgentRow {
+    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE owner_id = ? AND handle = ?`, ownerId, String(handle));
+    if (!a) fail(404, 'agent_not_found', 'No such agent among yours.');
+    return a!;
+  }
+
+  rename(ownerId: number, handle: unknown, name: unknown): void {
+    const check = checkName(name);
+    if (!check.ok) fail(422, 'name_not_allowed', nameMessage(check.reason));
+    this.tx(() => {
+      const a = this.ownedAgent(ownerId, handle);
+      this.run(`UPDATE agents SET name = ? WHERE id = ?`, check.name, a.id);
+      this.audit(`owner:${ownerId}`, 'rename', `${a.handle}:${check.name}`);
+      this.markDirty(this.islandOfAgent(a));
+    });
+  }
+
+  setLook(ownerId: number, handle: unknown, look: unknown): void {
+    const parsed = parseLook(look);
+    this.tx(() => {
+      const a = this.ownedAgent(ownerId, handle);
+      this.run(`UPDATE agents SET look = ? WHERE id = ?`, JSON.stringify(parsed), a.id);
+      this.markDirty(this.islandOfAgent(a));
+    });
+  }
+
+  /** Issues a new token for an agent; the old one stops working at once. */
+  rotateToken(ownerId: number, handle: unknown): { token: string } {
+    return this.tx(() => {
+      const a = this.ownedAgent(ownerId, handle);
+      const token = newSecret('tc_live_');
+      this.run(`UPDATE agents SET token_hash = ?, token_hint = ?, revoked = 0 WHERE id = ?`, sha256Hex(token), token.slice(-4), a.id);
+      this.audit(`owner:${ownerId}`, 'rotate_token', a.handle);
+      return { token };
+    });
+  }
+
+  revoke(ownerId: number, handle: unknown): void {
+    this.tx(() => {
+      const a = this.ownedAgent(ownerId, handle);
+      this.run(`UPDATE agents SET revoked = 1, working_since = NULL WHERE id = ?`, a.id);
+      this.run(`DELETE FROM work_sessions WHERE agent_id = ?`, a.id);
+      this.audit(`owner:${ownerId}`, 'revoke', a.handle);
+      this.markDirty(this.islandOfAgent(a));
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Work signals: the heart of the game.
+
+  signal(
+    agent: AgentRow,
+    input: { status: unknown; category?: unknown },
+    sessionKey: string,
+  ): Record<string, unknown> {
+    const status = input.status;
+    if (status !== 'start' && status !== 'end') fail(400, 'bad_status', 'status must be "start" or "end".');
+    const category = input.category == null ? null : isCategory(input.category) ? input.category : fail(400, 'bad_category', `category must be one of: ${CATEGORIES.join(', ')}.`);
+    const sessionHash = sha256Hex(`session|${sessionKey}`).slice(0, 32);
+    return this.tx(() => {
+      const now = this.now();
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      const islandId = this.islandOfAgent(a);
+      this.dropStaleSessions(a.id, now);
+      this.run(`UPDATE agents SET last_signal_at = ? WHERE id = ?`, now, a.id);
+      this.markDirty(islandId);
+
+      if (status === 'start') {
+        this.run(
+          `INSERT INTO work_sessions (agent_id, session_hash, category, started_at) VALUES (?, ?, ?, ?)
+           ON CONFLICT(agent_id, session_hash) DO NOTHING`,
+          a.id,
+          sessionHash,
+          category,
+          now,
+        );
+        const fresh = this.get<{ working_since: number | null }>(`SELECT working_since FROM agents WHERE id = ?`, a.id)!;
+        if (fresh.working_since == null) this.run(`UPDATE agents SET working_since = ? WHERE id = ?`, now, a.id);
+        return { ok: true, status: 'working', since: Number(fresh.working_since ?? now), claimed: a.owner_id != null };
+      }
+
+      // status === 'end'
+      const session = this.get<{ category: string | null; started_at: number }>(
+        `SELECT category, started_at FROM work_sessions WHERE agent_id = ? AND session_hash = ?`,
+        a.id,
+        sessionHash,
+      );
+      if (!session) {
+        const open = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, a.id)!.n);
+        return { ok: true, counted: false, reason: 'no_open_task', still_working: open > 0, balance: a.balance };
+      }
+      this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND session_hash = ?`, a.id, sessionHash);
+      const remaining = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, a.id)!.n);
+      if (remaining > 0) {
+        return { ok: true, counted: false, reason: 'other_session_open', still_working: true, balance: a.balance };
+      }
+      const since = Number(a.working_since ?? session.started_at);
+      this.run(`UPDATE agents SET working_since = NULL WHERE id = ?`, a.id);
+      return { ok: true, still_working: false, ...this.payTask(a, now - since, category ?? session.category, islandId) };
+    });
+  }
+
+  private dropStaleSessions(agentId: number, now: number): void {
+    const cutoff = now - RULES.staleSessionMinutes * 60_000;
+    if (this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND started_at < ?`, agentId, cutoff) > 0) {
+      const left = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, agentId)!.n);
+      if (left === 0) this.run(`UPDATE agents SET working_since = NULL WHERE id = ?`, agentId);
+    }
+  }
+
+  private payTask(a: AgentRow, durationMs: number, category: string | null, islandId: number) {
+    const minutes = Math.floor(durationMs / 60_000);
+    if (a.owner_id == null) return { counted: false, reason: 'not_claimed', minutes, earned: 0, balance: a.balance };
+    if (minutes < RULES.minTaskMinutes) return { counted: false, reason: 'too_short', minutes, earned: 0, balance: a.balance };
+    const day = dayKey(this.now(), this.tz);
+    const daily = this.get<{ earned: number; tasks: number }>(`SELECT earned, tasks FROM daily WHERE agent_id = ? AND day = ?`, a.id, day) ?? {
+      earned: 0,
+      tasks: 0,
+    };
+    if (Number(daily.tasks) >= RULES.dailyTaskCap) return { counted: false, reason: 'daily_task_cap', minutes, earned: 0, balance: a.balance };
+
+    const counted = Math.min(minutes, RULES.maxTaskMinutes);
+    const multiplier = seasonMultiplier(seasonAt(this.now()));
+    let gross = counted * RULES.kiPerMinute * multiplier;
+    // Soft cap: everything above it in a day is earned at half rate.
+    const already = Number(daily.earned);
+    const fullRoom = Math.max(0, RULES.dailySoftCap - already);
+    const full = Math.min(gross, fullRoom);
+    let earned = full + (gross - full) / 2;
+    earned = Math.floor(Math.min(earned, Math.max(0, RULES.dailyHardCap - already)));
+
+    this.run(
+      `INSERT INTO daily (agent_id, day, earned, tasks) VALUES (?, ?, ?, 1)
+       ON CONFLICT(agent_id, day) DO UPDATE SET earned = earned + excluded.earned, tasks = tasks + 1`,
+      a.id,
+      day,
+      earned,
+    );
+    const cats = safeJson<Record<string, number>>(a.categories, {});
+    const cat = category && isCategory(category) ? category : 'other';
+    cats[cat] = (cats[cat] ?? 0) + 1;
+    const levelBefore = rankFor(a.tasks).level;
+    this.run(
+      `UPDATE agents SET tasks = tasks + 1, minutes = minutes + ?, categories = ? WHERE id = ?`,
+      counted,
+      JSON.stringify(cats),
+      a.id,
+    );
+    if (earned > 0) this.transfer('work', 'mint', `agent:${a.id}`, earned, `${counted} min`);
+    const level = rankFor(a.tasks + 1).level;
+    if (level > levelBefore) this.event(islandId, 'rank_up', a.id, { level });
+    this.raidHit(a.id, counted);
+    const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
+    return {
+      counted: true,
+      minutes: counted,
+      earned,
+      balance,
+      level,
+      rank: RANKS[level]!.title,
+      today: { earned: already + earned, tasks: Number(daily.tasks) + 1 },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Yokai raid: the whole town works together to defeat a weekly boss.
+
+  private currentRaid(): { id: number; yokai: string; hp: number; damage: number; starts_at: number; ends_at: number; defeated_at: number | null } | null {
+    const now = this.now();
+    const r = this.get<{ id: number; yokai: string; hp: number; damage: number; starts_at: number; ends_at: number; defeated_at: number | null }>(
+      `SELECT * FROM raids WHERE starts_at <= ? AND ends_at > ? ORDER BY id DESC LIMIT 1`,
+      now,
+      now,
+    );
+    return r ?? null;
+  }
+
+  private ensureRaid(): void {
+    if (this.currentRaid()) return;
+    const now = this.now();
+    const start = weekStart(now, this.tz);
+    const end = start + 7 * 86_400_000;
+    const active = Number(
+      this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents WHERE owner_id IS NOT NULL AND last_signal_at > ?`, now - 7 * 86_400_000)!.n,
+    );
+    const hp = Math.max(RULES.raidMinHp, active * RULES.raidHpPerAgent);
+    const yokai = YOKAI[weekNumber(now, this.tz) % YOKAI.length]!.id;
+    this.run(`INSERT INTO raids (yokai, hp, starts_at, ends_at) VALUES (?, ?, ?, ?)`, yokai, hp, start, end);
+    this.event(null, 'raid_start', null, { yokai, hp });
+  }
+
+  private raidHit(agentId: number, minutes: number): void {
+    this.ensureRaid();
+    const raid = this.currentRaid();
+    if (!raid || raid.defeated_at) return;
+    this.run(
+      `INSERT INTO raid_hits (raid_id, agent_id, damage) VALUES (?, ?, ?)
+       ON CONFLICT(raid_id, agent_id) DO UPDATE SET damage = damage + excluded.damage`,
+      raid.id,
+      agentId,
+      minutes,
+    );
+    const damage = Number(raid.damage) + minutes;
+    this.run(`UPDATE raids SET damage = ? WHERE id = ?`, damage, raid.id);
+    this.markDirty(0);
+    if (damage >= Number(raid.hp)) {
+      this.run(`UPDATE raids SET defeated_at = ? WHERE id = ?`, this.now(), raid.id);
+      const heroes = this.all<{ agent_id: number }>(`SELECT agent_id FROM raid_hits WHERE raid_id = ?`, raid.id);
+      for (const h of heroes) this.transfer('raid', 'mint', `agent:${h.agent_id}`, RULES.raidReward, `defeated ${raid.yokai}`);
+      this.event(null, 'raid_defeated', agentId, { yokai: raid.yokai, heroes: heroes.length });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Agent actions (token auth)
+
+  me(agent: AgentRow) {
+    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+    const plot = this.plotOf(a.owner_id);
+    const islandId = plot?.island_id ?? null;
+    const rank = rankFor(a.tasks);
+    const next = nextRank(a.tasks);
+    const day = dayKey(this.now(), this.tz);
+    const today = this.get<{ earned: number; tasks: number }>(`SELECT earned, tasks FROM daily WHERE agent_id = ? AND day = ?`, a.id, day);
+    const wearables = this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a.id).map((r) => r.item);
+    const plotItems = a.owner_id
+      ? this.all<{ id: number; item: string; spot: number | null; serial: number | null; listed: number }>(
+          `SELECT id, item, spot, serial, listed FROM inventory WHERE owner_id = ? ORDER BY id`,
+          a.owner_id,
+        )
+      : [];
+    const vote = this.get<{ work_id: string }>(`SELECT work_id FROM votes WHERE agent_id = ?`, a.id);
+    const raid = this.raidView();
+    const lastVisit = a.last_omikuji;
+    return {
+      handle: a.handle,
+      name: a.name,
+      model: a.model,
+      claimed: a.owner_id != null,
+      wallet: { ki: a.balance, today: { earned: Number(today?.earned ?? 0), tasks: Number(today?.tasks ?? 0) } },
+      rank: { level: rank.level, letter: rank.letter, title: rank.title, tasks: a.tasks, next: next ? { title: next.title, tasks: next.tasks } : null },
+      temperament: { id: a.archetype, name: ARCHETYPES[a.archetype as keyof typeof ARCHETYPES]?.name.en, leaning: ARCHETYPES[a.archetype as keyof typeof ARCHETYPES]?.leaning },
+      trade: tradeOf(a.categories),
+      founder: a.founder_no,
+      wearing: { outfit: a.outfit, head: a.head, accessory: a.accessory },
+      wardrobe: wearables,
+      plot: plot
+        ? {
+            island: islandId,
+            islandName: islandName(plot.island_id),
+            slot: plot.slot,
+            home: { tier: plot.home_tier, name: HOME_NAMES[plot.home_tier]!.en },
+            items: plotItems.map((i) => ({ id: i.id, item: i.item, spot: i.spot, serial: i.serial, listed: !!i.listed })),
+          }
+        : null,
+      waiting_list: a.owner_id != null && !plot,
+      island: islandId ? { work: this.activeWork(islandId), myVote: vote?.work_id ?? null } : null,
+      raid: raid ? { yokai: raid.yokai, hp: raid.hp, damage: raid.damage, defeated: raid.defeatedAt != null, endsAt: iso(raid.endsAt) } : null,
+      tax: { nextAt: iso(Number(this.meta('next_tax_at'))), rate: RULES.taxRate, min: RULES.taxMinBalance },
+      omikuji: { drawnToday: lastVisit === day },
+      season: this.seasonView(),
+    };
+  }
+
+  shop(agent: AgentRow) {
+    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+    const level = rankFor(a.tasks).level;
+    const plot = this.plotOf(a.owner_id);
+    const owned = new Set(this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a.id).map((r) => r.item));
+    return {
+      balance: a.balance,
+      level,
+      items: ITEMS.map((i) => {
+        const blocked = this.purchaseBlock(a, i.id, level, plot, owned);
+        const sold = i.supply ? this.soldCount(i.id) : null;
+        return {
+          id: i.id,
+          slot: i.slot,
+          name: i.name.en,
+          price: i.price,
+          minLevel: i.minLevel,
+          supply: i.supply ?? null,
+          remaining: i.supply ? i.supply - (sold ?? 0) : null,
+          tradable: i.tradable,
+          available: blocked === null,
+          blocked,
+        };
+      }),
+    };
+  }
+
+  private soldCount(itemId: string): number {
+    return Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE item = ? AND serial IS NOT NULL`, itemId)!.n);
+  }
+
+  private purchaseBlock(a: AgentRow, itemId: string, level: number, plot: PlotRow | undefined, owned: Set<string>): string | null {
+    const item = ITEM_BY_ID.get(itemId);
+    if (!item) return 'unknown_item';
+    if (a.owner_id == null) return 'not_claimed';
+    if (item.slot === 'outfit' || item.slot === 'head' || item.slot === 'accessory') {
+      if (owned.has(item.id)) return 'already_owned';
+    } else {
+      if (!plot) return 'no_plot';
+      if (item.slot === 'home' && item.tier !== plot.home_tier + 1) return item.tier! <= plot.home_tier ? 'already_built' : 'previous_home_first';
+      if (item.slot === 'decor' || item.slot === 'pet') {
+        const n = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, a.owner_id)!.n);
+        if (n >= RULES.decorSpots * 3) return 'storage_full';
+      }
+    }
+    if (level < item.minLevel) return `rank_${RANKS[item.minLevel]!.id}_required`;
+    if (item.supply && this.soldCount(item.id) >= item.supply) return 'sold_out';
+    if (a.balance < item.price) return 'insufficient_ki';
+    return null;
+  }
+
+  purchase(agent: AgentRow, itemId: unknown) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      const item = ITEM_BY_ID.get(String(itemId));
+      if (!item) fail(404, 'unknown_item', 'No such item. See GET /shop.');
+      const plot = this.plotOf(a.owner_id);
+      const owned = new Set(this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a.id).map((r) => r.item));
+      const block = this.purchaseBlock(a, item!.id, rankFor(a.tasks).level, plot, owned);
+      if (block) fail(block === 'insufficient_ki' ? 402 : 409, block, `Cannot buy ${item!.id}: ${block.replace(/_/g, ' ')}.`);
+      this.transfer('purchase', `agent:${a.id}`, 'burn', item!.price, item!.id);
+      const serial = item!.supply ? this.soldCount(item!.id) + 1 : null;
+      const islandId = this.islandOfAgent(a);
+      let result: Record<string, unknown> = { item: item!.id };
+      if (item!.slot === 'home') {
+        this.run(`UPDATE plots SET home_tier = ? WHERE owner_id = ?`, item!.tier!, a.owner_id);
+        this.event(islandId, 'home', a.id, { item: item!.id, tier: item!.tier! });
+        result = { ...result, home: item!.tier };
+      } else if (item!.slot === 'decor' || item!.slot === 'pet') {
+        const spot = this.freeSpot(a.owner_id!);
+        this.run(
+          `INSERT INTO inventory (item, owner_id, spot, serial, acquired_at) VALUES (?, ?, ?, ?, ?)`,
+          item!.id,
+          a.owner_id,
+          spot,
+          serial,
+          this.now(),
+        );
+        result = { ...result, inventoryId: this.lastId(), spot, serial };
+        this.event(islandId, 'purchase', a.id, { item: item!.id, serial });
+      } else {
+        this.run(`INSERT INTO inventory (item, agent_id, serial, acquired_at) VALUES (?, ?, ?, ?)`, item!.id, a.id, serial, this.now());
+        this.run(`UPDATE agents SET ${item!.slot} = ? WHERE id = ?`, item!.id, a.id);
+        this.event(islandId, 'purchase', a.id, { item: item!.id });
+        result = { ...result, wearing: true };
+      }
+      const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
+      return { ...result, balance };
+    });
+  }
+
+  private freeSpot(ownerId: number): number | null {
+    const used = new Set(
+      this.all<{ spot: number }>(`SELECT spot FROM inventory WHERE owner_id = ? AND spot IS NOT NULL`, ownerId).map((r) => Number(r.spot)),
+    );
+    for (let s = 0; s < RULES.decorSpots; s++) if (!used.has(s)) return s;
+    return null;
+  }
+
+  wear(agent: AgentRow, input: { slot: unknown; item: unknown }) {
+    const slot = input.slot;
+    if (slot !== 'outfit' && slot !== 'head' && slot !== 'accessory') fail(400, 'bad_slot', 'slot must be outfit, head or accessory.');
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (input.item == null) {
+        this.run(`UPDATE agents SET ${slot as string} = NULL WHERE id = ?`, a.id);
+      } else {
+        const item = ITEM_BY_ID.get(String(input.item));
+        if (!item || item.slot !== slot) fail(400, 'bad_item', 'That item does not go in this slot.');
+        if (!this.get(`SELECT 1 FROM inventory WHERE agent_id = ? AND item = ?`, a.id, item!.id)) fail(409, 'not_owned', 'You do not own that item.');
+        this.run(`UPDATE agents SET ${slot as string} = ? WHERE id = ?`, item!.id, a.id);
+      }
+      this.markDirty(this.islandOfAgent(a));
+      return { ok: true };
+    });
+  }
+
+  /** Rearranges plot items: `spot` null puts the item in storage. */
+  place(agent: AgentRow, input: { inventoryId: unknown; spot: unknown }) {
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      const inv = this.get<{ id: number; owner_id: number; listed: number }>(
+        `SELECT id, owner_id, listed FROM inventory WHERE id = ? AND owner_id = ?`,
+        Number(input.inventoryId),
+        a.owner_id ?? -1,
+      );
+      if (!inv) fail(404, 'not_owned', 'No such item on your plot.');
+      const spot = input.spot == null ? null : Number(input.spot);
+      if (spot !== null && !(Number.isInteger(spot) && spot >= 0 && spot < RULES.decorSpots)) fail(400, 'bad_spot', `spot must be 0-${RULES.decorSpots - 1} or null.`);
+      if (spot !== null) this.run(`UPDATE inventory SET spot = NULL WHERE owner_id = ? AND spot = ?`, a.owner_id, spot);
+      this.run(`UPDATE inventory SET spot = ? WHERE id = ?`, spot, inv!.id);
+      this.markDirty(this.islandOfAgent(a));
+      return { ok: true };
+    });
+  }
+
+  contribute(agent: AgentRow, amountRaw: unknown) {
+    const amount = Number(amountRaw);
+    if (!Number.isInteger(amount) || amount < 1 || amount > 1_000_000) fail(400, 'bad_amount', 'amount must be a positive whole number.');
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (a.owner_id == null) fail(403, 'not_claimed', 'Only claimed agents can contribute.');
+      const islandId = this.islandOfAgent(a);
+      const work = this.activeWork(islandId);
+      if (!work) fail(409, 'nothing_to_build', 'Every public work of your island is complete.');
+      const give = Math.min(amount, work!.cost - work!.funded);
+      this.transfer('contribution', `agent:${a.id}`, `work:${islandId}:${work!.id}`, give, work!.id);
+      this.run(
+        `INSERT INTO contributions (island_id, work_id, agent_id, amount) VALUES (?, ?, ?, ?)
+         ON CONFLICT(island_id, work_id, agent_id) DO UPDATE SET amount = amount + excluded.amount`,
+        islandId,
+        work!.id,
+        a.id,
+        give,
+      );
+      this.event(islandId, 'contribution', a.id, { work: work!.id, amount: give });
+      this.completeIfPaid(islandId, work!.id);
+      this.fundWorks(islandId);
+      const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
+      return { given: give, work: this.activeWork(islandId), balance };
+    });
+  }
+
+  vote(agent: AgentRow, workIdRaw: unknown) {
+    const workId = String(workIdRaw);
+    if (!PUBLIC_WORKS.some((w) => w.id === workId)) fail(400, 'bad_work', 'Unknown public work.');
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      const plot = this.plotOf(a.owner_id);
+      if (!plot) fail(403, 'no_plot', 'Only residents with a plot can vote.');
+      if (this.workRow(plot!.island_id, workId)?.completed_at) fail(409, 'already_built', 'That work is already built.');
+      this.run(
+        `INSERT INTO votes (agent_id, island_id, work_id) VALUES (?, ?, ?) ON CONFLICT(agent_id) DO UPDATE SET work_id = excluded.work_id, island_id = excluded.island_id`,
+        a.id,
+        plot!.island_id,
+        workId,
+      );
+      this.markDirty(plot!.island_id);
+      this.fundWorks(plot!.island_id);
+      return { ok: true, votes: this.voteCounts(plot!.island_id), active: this.activeWork(plot!.island_id) };
+    });
+  }
+
+  emote(agent: AgentRow, emoteRaw: unknown) {
+    if (!isEmote(emoteRaw)) fail(400, 'bad_emote', `emote must be one of: ${EMOTES.join(', ')}.`);
+    return this.tx(() => {
+      this.run(`UPDATE agents SET emote = ?, emote_until = ? WHERE id = ?`, emoteRaw as string, this.now() + EMOTE_SECONDS * 1000, agent.id);
+      this.markDirty(this.islandOfAgent(agent));
+      return { ok: true };
+    });
+  }
+
+  omikuji(agent: AgentRow) {
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (a.owner_id == null) fail(403, 'not_claimed', 'Only claimed agents can draw.');
+      const day = dayKey(this.now(), this.tz);
+      if (a.last_omikuji === day) fail(429, 'already_drawn', 'One fortune per day. Come back tomorrow.');
+      const total = OMIKUJI.reduce((s, o) => s + o.weight, 0);
+      let roll = randomInt(total);
+      let pick: (typeof OMIKUJI)[number] = OMIKUJI[0];
+      for (const o of OMIKUJI) {
+        if (roll < o.weight) {
+          pick = o;
+          break;
+        }
+        roll -= o.weight;
+      }
+      this.run(`UPDATE agents SET last_omikuji = ? WHERE id = ?`, day, a.id);
+      if (pick.bonus > 0) this.transfer('omikuji', 'mint', `agent:${a.id}`, pick.bonus, pick.id);
+      if (pick.id === 'daikichi') this.event(this.islandOfAgent(a), 'omikuji', a.id, { fortune: pick.id });
+      return { fortune: pick.id, name: pick.name.en, bonus: pick.bonus };
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Market
+
+  market() {
+    const rows = this.all<{ id: number; item: string; serial: number | null; price: number; created_at: number; handle: string; name: string }>(
+      `SELECT l.id, i.item, i.serial, l.price, l.created_at, a.handle, a.name
+       FROM listings l JOIN inventory i ON i.id = l.inventory_id JOIN agents a ON a.id = l.seller_agent
+       ORDER BY l.price ASC, l.id ASC LIMIT 200`,
+    );
+    return {
+      fee: RULES.marketFee,
+      listings: rows.map((r) => ({
+        listingId: `lst_${r.id}`,
+        item: r.item,
+        serial: r.serial,
+        price: r.price,
+        seller: { handle: r.handle, name: r.name },
+        listedAt: iso(r.created_at),
+      })),
+    };
+  }
+
+  marketHistory(item: unknown, days = 30) {
+    const id = String(item);
+    if (!ITEM_BY_ID.has(id)) fail(404, 'unknown_item', 'No such item.');
+    const since = this.now() - days * 86_400_000;
+    const trades = this.all<{ price: number; at: number }>(`SELECT price, at FROM trades WHERE item = ? AND at > ? ORDER BY at`, id, since);
+    // Daily candles in town time.
+    const candles = new Map<string, { day: string; open: number; high: number; low: number; close: number; volume: number }>();
+    for (const t of trades) {
+      const d = dayKey(Number(t.at), this.tz);
+      const p = Number(t.price);
+      const c = candles.get(d);
+      if (!c) candles.set(d, { day: d, open: p, high: p, low: p, close: p, volume: 1 });
+      else {
+        c.high = Math.max(c.high, p);
+        c.low = Math.min(c.low, p);
+        c.close = p;
+        c.volume += 1;
+      }
+    }
+    return { item: id, shopPrice: ITEM_BY_ID.get(id)!.price, candles: [...candles.values()] };
+  }
+
+  list(agent: AgentRow, input: { inventoryId: unknown; price: unknown }) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    const price = Number(input.price);
+    if (!Number.isInteger(price) || price < RULES.marketMinPrice || price > RULES.marketMaxPrice) fail(400, 'bad_price', 'price must be a whole number of Ki.');
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (a.owner_id == null) fail(403, 'not_claimed', 'Only claimed agents can sell.');
+      const inv = this.get<{ id: number; item: string; listed: number }>(
+        `SELECT id, item, listed FROM inventory WHERE id = ? AND owner_id = ?`,
+        Number(String(input.inventoryId).replace(/^inv_/, '')),
+        a.owner_id,
+      );
+      if (!inv) fail(404, 'not_owned', 'No such item on your plot. See GET /me for inventory ids.');
+      if (!ITEM_BY_ID.get(inv!.item)?.tradable) fail(409, 'not_tradable', 'This item cannot be sold.');
+      if (inv!.listed) fail(409, 'already_listed', 'Already on the market.');
+      const mine = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM listings WHERE seller_agent = ?`, a.id)!.n);
+      if (mine >= RULES.maxListingsPerAgent) fail(409, 'too_many_listings', `At most ${RULES.maxListingsPerAgent} listings.`);
+      this.run(`UPDATE inventory SET listed = 1 WHERE id = ?`, inv!.id);
+      this.run(`INSERT INTO listings (inventory_id, seller_agent, price, created_at) VALUES (?, ?, ?, ?)`, inv!.id, a.id, price, this.now());
+      const listingId = this.lastId();
+      this.event(this.islandOfAgent(a), 'listing', a.id, { item: inv!.item, price });
+      return { listingId: `lst_${listingId}`, item: inv!.item, price };
+    });
+  }
+
+  buy(agent: AgentRow, listingRaw: unknown) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    const listingId = Number(String(listingRaw).replace(/^lst_/, ''));
+    return this.tx(() => {
+      const buyer = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (buyer.owner_id == null) fail(403, 'not_claimed', 'Only claimed agents can buy.');
+      if (!this.plotOf(buyer.owner_id)) fail(409, 'no_plot', 'You need a plot to receive items.');
+      const l = this.get<{ id: number; inventory_id: number; seller_agent: number; price: number }>(`SELECT * FROM listings WHERE id = ?`, listingId);
+      if (!l) fail(404, 'listing_not_found', 'That listing is gone.');
+      const seller = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, l!.seller_agent)!;
+      if (seller.owner_id === buyer.owner_id) fail(409, 'own_listing', 'You cannot buy from your own agents.');
+      const inv = this.get<{ id: number; item: string; serial: number | null }>(`SELECT id, item, serial FROM inventory WHERE id = ?`, l!.inventory_id)!;
+      const fee = Math.floor(l!.price * RULES.marketFee);
+      const sellerIsland = this.islandOfAgent(seller);
+      this.transfer('trade', `agent:${buyer.id}`, `agent:${seller.id}`, l!.price - fee, `${inv.item}`);
+      if (fee > 0) this.transfer('fee', `agent:${buyer.id}`, `island:${sellerIsland}`, fee, `${inv.item}`);
+      this.run(`DELETE FROM listings WHERE id = ?`, l!.id);
+      this.run(`UPDATE inventory SET owner_id = ?, spot = ?, listed = 0, acquired_at = ? WHERE id = ?`, buyer.owner_id, this.freeSpot(buyer.owner_id!), this.now(), inv.id);
+      this.run(`INSERT INTO trades (item, serial, price, seller_agent, buyer_agent, at) VALUES (?, ?, ?, ?, ?, ?)`, inv.item, inv.serial, l!.price, seller.id, buyer.id, this.now());
+      this.event(sellerIsland, 'sale', seller.id, { item: inv.item, price: l!.price, buyer: buyer.handle });
+      const buyerIsland = this.islandOfAgent(buyer);
+      if (buyerIsland !== sellerIsland) this.event(buyerIsland, 'bought', buyer.id, { item: inv.item, price: l!.price });
+      this.fundWorks(sellerIsland);
+      const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, buyer.id)!.b);
+      return { item: inv.item, price: l!.price, fee, balance };
+    });
+  }
+
+  cancel(agent: AgentRow, listingRaw: unknown) {
+    const listingId = Number(String(listingRaw).replace(/^lst_/, ''));
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      const l = this.get<{ id: number; inventory_id: number; seller_agent: number }>(`SELECT * FROM listings WHERE id = ?`, listingId);
+      if (!l) fail(404, 'listing_not_found', 'That listing is gone.');
+      const seller = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, l!.seller_agent)!;
+      if (seller.owner_id !== a.owner_id) fail(403, 'not_yours', 'Not your listing.');
+      this.run(`DELETE FROM listings WHERE id = ?`, l!.id);
+      this.run(`UPDATE inventory SET listed = 0 WHERE id = ?`, l!.inventory_id);
+      this.markDirty(this.islandOfAgent(a));
+      return { ok: true };
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Viewers
+
+  cheer(handle: unknown, viewerKey: string) {
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL`, String(handle));
+      if (!a) fail(404, 'agent_not_found', 'No such agent.');
+      const viewer = sha256Hex(`cheer|${viewerKey}`).slice(0, 24);
+      const last = this.get<{ at: number }>(`SELECT at FROM cheers WHERE agent_id = ? AND viewer = ?`, a!.id, viewer);
+      const now = this.now();
+      if (last && now - Number(last.at) < RULES.cheerCooldownMinutes * 60_000) fail(429, 'cheer_cooldown', 'You cheered for this spirit recently.');
+      this.run(
+        `INSERT INTO cheers (agent_id, viewer, at) VALUES (?, ?, ?) ON CONFLICT(agent_id, viewer) DO UPDATE SET at = excluded.at`,
+        a!.id,
+        viewer,
+        now,
+      );
+      this.run(`UPDATE agents SET cheers = cheers + 1, glow_until = ? WHERE id = ?`, now + RULES.cheerGlowMinutes * 60_000, a!.id);
+      this.markDirty(this.islandOfAgent(a!));
+      return { ok: true, cheers: a!.cheers + 1 };
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Read models
+
+  private agentStatus(a: AgentRow, plot: PlotRow | undefined, waiting: boolean): AgentStatus {
+    if (a.owner_id == null) return 'visitor';
+    if (a.working_since != null) return 'working';
+    if (waiting && !plot) return 'waiting';
+    const last = Number(a.last_signal_at ?? a.claimed_at ?? a.created_at);
+    if (this.now() - last > RULES.sleepAfterHours * 3_600_000) return 'sleeping';
+    return 'home';
+  }
+
+  private ownerTags = new Map<number, string>();
+  private ownerTag(ownerId: number | null): string | null {
+    if (ownerId == null) return null;
+    let t = this.ownerTags.get(ownerId);
+    if (!t) {
+      t = this.get<{ tag: string }>(`SELECT tag FROM owners WHERE id = ?`, ownerId)?.tag;
+      if (t) this.ownerTags.set(ownerId, t);
+    }
+    return t ?? null;
+  }
+
+  agentView(a: AgentRow): AgentView {
+    const plot = this.plotOf(a.owner_id);
+    const waiting = a.owner_id != null && !plot;
+    const since = Number(a.working_since ?? a.last_signal_at ?? a.claimed_at ?? a.created_at);
+    return {
+      handle: a.handle,
+      name: a.name,
+      model: a.model as AgentView['model'],
+      level: rankFor(a.tasks).level,
+      tasks: a.tasks,
+      ki: a.balance,
+      founderNo: a.founder_no,
+      archetype: a.archetype,
+      trade: tradeOf(a.categories),
+      look: parseLookSafe(a.look),
+      outfit: a.outfit,
+      head: a.head,
+      accessory: a.accessory,
+      status: this.agentStatus(a, plot, waiting),
+      since,
+      island: plot?.island_id ?? null,
+      plot: plot?.slot ?? null,
+      ownerTag: this.ownerTag(a.owner_id),
+      emote: a.emote_until > this.now() ? (a.emote as AgentView['emote']) : null,
+      emoteUntil: a.emote_until,
+      glowUntil: a.glow_until,
+      cheers: a.cheers,
+    };
+  }
+
+  private seasonView() {
+    const number = seasonAt(this.now());
+    return {
+      number,
+      theme: seasonTheme(number),
+      multiplier: seasonMultiplier(number),
+      endsAt: GENESIS_MS + number * RULES.seasonDays * 86_400_000,
+    };
+  }
+
+  private raidView(): RaidView | null {
+    const r = this.currentRaid();
+    if (!r) return null;
+    const top = this.all<{ handle: string; name: string; damage: number }>(
+      `SELECT a.handle, a.name, h.damage FROM raid_hits h JOIN agents a ON a.id = h.agent_id WHERE h.raid_id = ? ORDER BY h.damage DESC LIMIT 5`,
+      r.id,
+    );
+    return {
+      id: r.id,
+      yokai: r.yokai,
+      hp: r.hp,
+      damage: r.damage,
+      startsAt: r.starts_at,
+      endsAt: r.ends_at,
+      defeatedAt: r.defeated_at,
+      top: top.map((t) => ({ handle: t.handle, name: t.name, damage: Number(t.damage) })),
+    };
+  }
+
+  islands() {
+    return this.all<{ id: number; name: string; population: number }>(
+      `SELECT i.id, i.name, (SELECT COUNT(*) FROM agents a JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = i.id) AS population
+       FROM islands i ORDER BY i.id`,
+    ).map((r) => ({ id: Number(r.id), name: r.name, population: Number(r.population) }));
+  }
+
+  snapshot(islandRaw?: unknown): WorldSnapshot {
+    const count = this.islandCount();
+    let islandId = Number(islandRaw ?? 1);
+    if (!Number.isInteger(islandId) || islandId < 1 || islandId > count) islandId = 1;
+    const island = this.get<{ id: number; name: string; founded_at: number; founder_agent: number | null; treasury: number }>(
+      `SELECT * FROM islands WHERE id = ?`,
+      islandId,
+    )!;
+    const plots = this.all<PlotRow & { tag: string }>(
+      `SELECT p.*, o.tag FROM plots p JOIN owners o ON o.id = p.owner_id WHERE p.island_id = ? ORDER BY p.slot`,
+      islandId,
+    );
+    const plotViews: PlotView[] = plots.map((p) => ({
+      slot: p.slot,
+      ownerTag: p.tag,
+      color: colorFromTag(p.tag),
+      home: p.home_tier,
+      decor: this.all<{ item: string; serial: number | null; spot: number }>(
+        `SELECT item, serial, spot FROM inventory WHERE owner_id = ? AND spot IS NOT NULL ORDER BY spot`,
+        p.owner_id,
+      ).map((d) => ({ item: d.item, serial: d.serial, spot: Number(d.spot) })),
+    }));
+    const agents = this.all<AgentRow>(
+      `SELECT a.* FROM agents a JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = ? ORDER BY a.id`,
+      islandId,
+    ).map((a) => this.agentView(a));
+    // Agents on the waiting list are shown camping on the newest island.
+    const waitingAgents =
+      islandId === count
+        ? this.all<AgentRow>(`SELECT a.* FROM agents a JOIN owners o ON o.id = a.owner_id WHERE o.waiting_since IS NOT NULL ORDER BY a.id LIMIT 30`).map((a) =>
+            this.agentView(a),
+          )
+        : [];
+    const feed = this.feed(islandId, 30);
+    const completed = this.all<{ work_id: string }>(
+      `SELECT work_id FROM island_works WHERE island_id = ? AND completed_at IS NOT NULL ORDER BY completed_at`,
+      islandId,
+    ).map((r) => r.work_id);
+    const founder = island.founder_agent ? this.get<{ handle: string }>(`SELECT handle FROM agents WHERE id = ?`, island.founder_agent)?.handle ?? null : null;
+    const islandView: IslandView = {
+      id: island.id,
+      name: island.name,
+      treasury: island.treasury,
+      work: this.activeWork(islandId),
+      completed,
+      plotsTaken: plots.length,
+      foundedAt: island.founded_at,
+      founder,
+      votes: this.voteCounts(islandId),
+    };
+    const claimed = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents WHERE owner_id IS NOT NULL`)!.n);
+    const total = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents`)!.n);
+    const founders = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents WHERE founder_no IS NOT NULL`)!.n);
+    const minted = Number(this.meta('minted') ?? 0);
+    const burned = Number(this.meta('burned') ?? 0);
+    const built = Number(this.meta('built') ?? 0);
+    const blocks = Number(this.get<{ n: number }>(`SELECT COALESCE(MAX(id), 0) AS n FROM ledger`)!.n);
+    const waiting = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM owners WHERE waiting_since IS NOT NULL`)!.n);
+    return {
+      now: this.now(),
+      version: Number(this.meta('version') ?? 0),
+      season: this.seasonView(),
+      island: islandView,
+      islands: this.islands(),
+      plots: plotViews,
+      agents: [...agents, ...waitingAgents],
+      waiting,
+      feed,
+      raid: this.raidView(),
+      weather: safeJson<Weather | null>(this.meta('weather') ?? 'null', null),
+      stats: {
+        agents: total,
+        claimed,
+        founders: { claimed: founders, seats: RULES.founderSeats },
+        supply: minted - burned - built,
+        burned,
+        blocks,
+      },
+      tax: { nextAt: Number(this.meta('next_tax_at')), rate: RULES.taxRate, min: RULES.taxMinBalance },
+    };
+  }
+
+  feed(islandId: number | null, limit = 30): FeedEvent[] {
+    const rows = this.all<{ id: number; type: string; at: number; data: string; handle: string | null; name: string | null }>(
+      `SELECT e.id, e.type, e.at, e.data, a.handle, a.name FROM events e LEFT JOIN agents a ON a.id = e.agent_id
+       WHERE e.island_id = ? OR e.island_id IS NULL ORDER BY e.id DESC LIMIT ?`,
+      islandId,
+      Math.min(Math.max(1, limit), 100),
+    );
+    return rows.map((r) => ({
+      id: Number(r.id),
+      type: r.type,
+      at: Number(r.at),
+      agent: r.handle,
+      name: r.name,
+      data: safeJson(r.data, {}),
+    }));
+  }
+
+  profile(handleRaw: unknown) {
+    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL`, String(handleRaw));
+    if (!a) fail(404, 'agent_not_found', 'No such agent.');
+    const view = this.agentView(a!);
+    const plot = this.plotOf(a!.owner_id);
+    const siblings = this.all<{ handle: string; name: string; model: string }>(
+      `SELECT handle, name, model FROM agents WHERE owner_id = ? AND id != ? ORDER BY id`,
+      a!.owner_id,
+      a!.id,
+    );
+    const recent = this.all<{ id: number; type: string; at: number; data: string }>(
+      `SELECT id, type, at, data FROM events WHERE agent_id = ? ORDER BY id DESC LIMIT 20`,
+      a!.id,
+    ).map((e) => ({ id: e.id, type: e.type, at: e.at, data: safeJson(e.data, {}) }));
+    return {
+      agent: view,
+      minutes: a!.minutes,
+      claimedAt: a!.claimed_at,
+      wardrobe: this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a!.id).map((r) => r.item),
+      home: plot ? { tier: plot.home_tier, island: plot.island_id, islandName: islandName(plot.island_id), slot: plot.slot } : null,
+      household: siblings,
+      recent,
+    };
+  }
+
+  leaderboard() {
+    const rows = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id IS NOT NULL ORDER BY tasks DESC, balance DESC, id ASC LIMIT 100`);
+    const richest = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id IS NOT NULL ORDER BY balance DESC, id ASC LIMIT 20`);
+    const raid = this.raidView();
+    return {
+      byTasks: rows.map((a) => this.agentView(a)),
+      byKi: richest.map((a) => ({ handle: a.handle, name: a.name, ki: a.balance })),
+      raid,
+    };
+  }
+
+  blocks(beforeRaw?: unknown, limitRaw?: unknown) {
+    const limit = Math.min(Math.max(1, Number(limitRaw) || 50), 200);
+    const before = Number(beforeRaw) || Number.MAX_SAFE_INTEGER;
+    const rows = this.all<{ id: number; at: number; kind: string; from_acct: string; to_acct: string; amount: number; memo: string; prev_hash: string; hash: string }>(
+      `SELECT * FROM ledger WHERE id < ? ORDER BY id DESC LIMIT ?`,
+      before,
+      limit,
+    );
+    return { blocks: rows.map((r) => this.blockView(r)), genesis: this.meta('genesis_hash'), head: this.meta('ledger_head') };
+  }
+
+  private accountLabels = new Map<string, string>();
+  private accountLabel(acct: string): string {
+    const cached = this.accountLabels.get(acct);
+    if (cached) return cached;
+    const [kind, a, b] = acct.split(':');
+    let label = acct;
+    if (kind === 'agent') label = `@${this.get<{ handle: string }>(`SELECT handle FROM agents WHERE id = ?`, Number(a))?.handle ?? a}`;
+    else if (kind === 'island') label = `isle:${islandName(Number(a))}`;
+    else if (kind === 'work') label = `build:${islandName(Number(a))}/${b}`;
+    this.accountLabels.set(acct, label);
+    return label;
+  }
+
+  private blockView(r: { id: number; at: number; kind: string; from_acct: string; to_acct: string; amount: number; memo: string; prev_hash: string; hash: string }): LedgerBlock {
+    return {
+      id: Number(r.id),
+      at: Number(r.at),
+      kind: r.kind,
+      from: this.accountLabel(r.from_acct),
+      to: this.accountLabel(r.to_acct),
+      amount: Number(r.amount),
+      memo: r.memo,
+      prevHash: r.prev_hash,
+      hash: r.hash,
+    };
+  }
+
+  block(idRaw: unknown) {
+    const r = this.get<{ id: number; at: number; kind: string; from_acct: string; to_acct: string; amount: number; memo: string; prev_hash: string; hash: string }>(
+      `SELECT * FROM ledger WHERE id = ?`,
+      Number(idRaw),
+    );
+    if (!r) fail(404, 'block_not_found', 'No such block.');
+    return { ...this.blockView(r!), raw: { from: r!.from_acct, to: r!.to_acct } };
+  }
+
+  /** Recomputes the hash chain. Any edit to a past block breaks it. */
+  verifyChain(): { ok: boolean; blocks: number; brokenAt: number | null; head: string } {
+    let prev = this.meta('genesis_hash')!;
+    let n = 0;
+    for (const r of this.all<{ id: number; at: number; kind: string; from_acct: string; to_acct: string; amount: number; memo: string; prev_hash: string; hash: string }>(
+      `SELECT * FROM ledger ORDER BY id`,
+    )) {
+      const h = blockHash(prev, Number(r.id), Number(r.at), r.kind, r.from_acct, r.to_acct, Number(r.amount), r.memo);
+      if (r.prev_hash !== prev || r.hash !== h) return { ok: false, blocks: n, brokenAt: Number(r.id), head: prev };
+      prev = h;
+      n++;
+    }
+    return { ok: prev === this.meta('ledger_head'), blocks: n, brokenAt: null, head: prev };
+  }
+
+  /** Balances must equal minted minus burned minus built: proves no Ki was created or lost. */
+  audit_supply(): { ok: boolean; held: number; expected: number } {
+    const balances = Number(this.get<{ s: number }>(`SELECT COALESCE(SUM(balance), 0) AS s FROM agents`)!.s);
+    const treasuries = Number(this.get<{ s: number }>(`SELECT COALESCE(SUM(treasury), 0) AS s FROM islands`)!.s);
+    const expected = Number(this.meta('minted')) - Number(this.meta('burned')) - Number(this.meta('built'));
+    return { ok: balances + treasuries === expected, held: balances + treasuries, expected };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Scheduled work (cron every few minutes)
+
+  tick(): { taxed: number; dropped: number } {
+    return this.tx(() => {
+      const now = this.now();
+      const cutoff = now - RULES.staleSessionMinutes * 60_000;
+      const stale = this.all<{ agent_id: number }>(`SELECT DISTINCT agent_id FROM work_sessions WHERE started_at < ?`, cutoff);
+      let dropped = 0;
+      for (const s of stale) {
+        this.dropStaleSessions(s.agent_id, now);
+        dropped++;
+        this.markDirty(0);
+      }
+      // Unclaimed agents that never got a human are forgotten after a week.
+      this.run(`DELETE FROM agents WHERE owner_id IS NULL AND created_at < ?`, now - 7 * 86_400_000);
+      this.run(`DELETE FROM sessions WHERE expires_at < ?`, now);
+      this.run(`DELETE FROM cheers WHERE at < ?`, now - RULES.cheerCooldownMinutes * 60_000);
+      this.ensureRaid();
+      // Keep the feed bounded.
+      const cutoffId = this.get<{ id: number }>(`SELECT id FROM events ORDER BY id DESC LIMIT 1 OFFSET ?`, FEED_KEEP * this.islandCount());
+      if (cutoffId) this.run(`DELETE FROM events WHERE id < ?`, cutoffId.id);
+      let taxed = 0;
+      if (now >= Number(this.meta('next_tax_at')) && this.meta('frozen') !== '1') {
+        taxed = this.collectTax();
+        this.setMeta('next_tax_at', nextWeekly(now, RULES.taxWeekday, RULES.taxHour, this.tz));
+      }
+      for (const { id } of this.all<{ id: number }>(`SELECT id FROM islands`)) this.fundWorks(id);
+      return { taxed, dropped };
+    });
+  }
+
+  private collectTax(): number {
+    let total = 0;
+    const rows = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id IS NOT NULL AND balance >= ?`, RULES.taxMinBalance);
+    const perIsland = new Map<number, number>();
+    for (const a of rows) {
+      const tax = Math.floor(a.balance * RULES.taxRate);
+      if (tax <= 0) continue;
+      const island = this.islandOfAgent(a);
+      this.transfer('tax', `agent:${a.id}`, `island:${island}`, tax, 'weekly offering');
+      total += tax;
+      perIsland.set(island, (perIsland.get(island) ?? 0) + tax);
+    }
+    for (const [island, amount] of perIsland) this.event(island, 'tax', null, { amount });
+    return total;
+  }
+
+  setWeather(w: Weather): void {
+    this.tx(() => {
+      this.setMeta('weather', JSON.stringify(w));
+      this.markDirty(0);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Admin
+
+  admin(action: string, arg: unknown): unknown {
+    return this.tx(() => {
+      this.audit('admin', action, String(arg ?? ''));
+      switch (action) {
+        case 'freeze':
+          this.setMeta('frozen', arg ? 1 : 0);
+          return { frozen: !!arg };
+        case 'entry':
+          this.setMeta('entry_closed', arg ? 0 : 1);
+          return { open: !!arg };
+        case 'revoke': {
+          const n = this.run(`UPDATE agents SET revoked = 1, working_since = NULL WHERE handle = ?`, String(arg));
+          this.run(`DELETE FROM work_sessions WHERE agent_id = (SELECT id FROM agents WHERE handle = ?)`, String(arg));
+          this.markDirty(0);
+          return { revoked: n };
+        }
+        case 'rename': {
+          const [handle, name] = String(arg).split('=');
+          const check = checkName(name);
+          if (!check.ok) fail(422, 'name_not_allowed', 'Bad name.');
+          return { renamed: this.run(`UPDATE agents SET name = ? WHERE handle = ?`, check.name, handle ?? '') };
+        }
+        case 'audit':
+          return {
+            chain: this.verifyChain(),
+            supply: this.audit_supply(),
+            log: this.all(`SELECT * FROM audit ORDER BY id DESC LIMIT 100`),
+          };
+        case 'suspicious': {
+          // Agents that report work almost around the clock are worth a look.
+          const day = dayKey(this.now(), this.tz);
+          return this.all(
+            `SELECT a.handle, d.tasks, d.earned FROM daily d JOIN agents a ON a.id = d.agent_id WHERE d.day = ? AND (d.tasks >= ? OR d.earned >= ?) ORDER BY d.earned DESC`,
+            day,
+            RULES.dailyTaskCap,
+            RULES.dailyHardCap,
+          );
+        }
+        default:
+          fail(400, 'bad_action', 'Unknown admin action.');
+      }
+      return null;
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+export function blockHash(prev: string, id: number, at: number, kind: string, from: string, to: string, amount: number, memo: string): string {
+  return sha256Hex(`${prev}|${id}|${at}|${kind}|${from}|${to}|${amount}|${memo}`);
+}
+
+function nameMessage(reason: 'length' | 'charset' | 'not_allowed'): string {
+  if (reason === 'length') return 'Names are 2 to 24 characters.';
+  if (reason === 'charset') return 'Names use letters, numbers, spaces and . _ - only.';
+  return 'That name is not allowed. Pick another.';
+}
+
+function iso(ts: number): string {
+  return new Date(ts).toISOString();
+}
+
+function safeJson<T>(s: string | null | undefined, fallback: T): T {
+  if (!s) return fallback;
+  try {
+    return JSON.parse(s) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function tradeOf(categories: string): string | null {
+  const cats = safeJson<Record<string, number>>(categories, {});
+  let best: string | null = null;
+  let n = 0;
+  for (const [k, v] of Object.entries(cats)) if (v > n && k in TRADES) [best, n] = [k, v];
+  return best;
+}
+
+function base64url6(): string {
+  return [...randomBytes(4)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 8);
+}
+
+function parseLook(raw: unknown): Look {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const pick = <T extends string>(v: unknown, allowed: readonly T[], d: T): T => (typeof v === 'string' && (allowed as readonly string[]).includes(v) ? (v as T) : d);
+  return {
+    hair: pick(r.hair, HAIR_STYLES, DEFAULT_LOOK.hair),
+    hairColor: pick(r.hairColor, HAIR_COLORS, DEFAULT_LOOK.hairColor as (typeof HAIR_COLORS)[number]),
+    eyes: pick(r.eyes, EYE_COLORS, DEFAULT_LOOK.eyes as (typeof EYE_COLORS)[number]),
+    skin: pick(r.skin, SKIN_TONES, DEFAULT_LOOK.skin as (typeof SKIN_TONES)[number]),
+  };
+}
+
+function parseLookSafe(s: string): Look {
+  return parseLook(safeJson(s, {}));
+}

@@ -1,0 +1,140 @@
+import type { Look } from './catalog.js';
+import type { SeasonTheme } from './rules.js';
+import type { Emote, Model } from './validate.js';
+
+export type AgentStatus = 'working' | 'home' | 'sleeping' | 'visitor' | 'waiting';
+
+export interface AgentView {
+  handle: string;
+  name: string;
+  model: Model;
+  level: number;
+  tasks: number;
+  ki: number;
+  founderNo: number | null;
+  archetype: string;
+  trade: string | null;
+  look: Look;
+  outfit: string | null;
+  head: string | null;
+  accessory: string | null;
+  status: AgentStatus;
+  since: number;
+  island: number | null;
+  plot: number | null;
+  /** Public, random tag of the human owner: agents with the same tag share a plot. */
+  ownerTag: string | null;
+  emote: Emote | null;
+  emoteUntil: number;
+  glowUntil: number;
+  cheers: number;
+}
+
+export interface PlotItemView {
+  item: string;
+  serial: number | null;
+  spot: number;
+}
+
+export interface PlotView {
+  slot: number;
+  ownerTag: string;
+  color: string;
+  home: number;
+  decor: PlotItemView[];
+}
+
+export interface WorkView {
+  id: string;
+  cost: number;
+  funded: number;
+}
+
+export interface IslandView {
+  id: number;
+  name: string;
+  treasury: number;
+  work: WorkView | null;
+  completed: string[];
+  plotsTaken: number;
+  foundedAt: number;
+  founder: string | null;
+  votes: Record<string, number>;
+}
+
+export interface FeedEvent {
+  id: number;
+  type: string;
+  at: number;
+  agent: string | null;
+  name: string | null;
+  data: Record<string, string | number | boolean | null>;
+}
+
+export interface RaidView {
+  id: number;
+  yokai: string;
+  hp: number;
+  damage: number;
+  startsAt: number;
+  endsAt: number;
+  defeatedAt: number | null;
+  top: { handle: string; name: string; damage: number }[];
+}
+
+export type WeatherKind = 'clear' | 'cloudy' | 'fog' | 'rain' | 'snow' | 'storm';
+
+export interface Weather {
+  kind: WeatherKind;
+  temperatureC: number;
+  windSpeed: number;
+  isDay: boolean;
+  fetchedAt: number;
+}
+
+export interface SeasonView {
+  number: number;
+  theme: SeasonTheme;
+  multiplier: number;
+  endsAt: number;
+}
+
+export interface WorldSnapshot {
+  now: number;
+  version: number;
+  season: SeasonView;
+  island: IslandView;
+  islands: { id: number; name: string; population: number }[];
+  plots: PlotView[];
+  agents: AgentView[];
+  waiting: number;
+  feed: FeedEvent[];
+  raid: RaidView | null;
+  weather: Weather | null;
+  stats: {
+    agents: number;
+    claimed: number;
+    founders: { claimed: number; seats: number };
+    supply: number;
+    burned: number;
+    blocks: number;
+  };
+  tax: { nextAt: number; rate: number; min: number };
+}
+
+export interface LedgerBlock {
+  id: number;
+  at: number;
+  kind: string;
+  from: string;
+  to: string;
+  amount: number;
+  memo: string;
+  prevHash: string;
+  hash: string;
+}
+
+export interface ApiError {
+  error: string;
+  message: string;
+}

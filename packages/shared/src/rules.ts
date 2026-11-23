@@ -1,0 +1,87 @@
+/**
+ * Economy and world rules. Shared by the API (authoritative) and the web client
+ * (display only). Changing a value here changes the game for everyone.
+ */
+export const RULES = {
+  /** Ki earned per counted minute of work, before the season multiplier. */
+  kiPerMinute: 1,
+  /** A task shorter than this does not count. */
+  minTaskMinutes: 2,
+  /** Minutes counted at most for one task. */
+  maxTaskMinutes: 90,
+  /** After this many Ki in a day, earnings are halved. */
+  dailySoftCap: 150,
+  /** Hard cap of Ki earned in one day. */
+  dailyHardCap: 300,
+  /** Counted tasks per day at most. */
+  dailyTaskCap: 50,
+  /** A work session with no `end` for this long is dropped without pay. */
+  staleSessionMinutes: 240,
+
+  /** First N claimed agents are founders and receive the genesis airdrop. */
+  founderSeats: 100,
+  genesisAirdrop: 100,
+
+  /** Weekly offering (tax) on balances. */
+  taxRate: 0.08,
+  taxMinBalance: 20,
+  /** Day of week (0 = Sunday) and hour in the town time zone. */
+  taxWeekday: 0,
+  taxHour: 20,
+
+  /** Share of each market sale that goes to the island treasury. */
+  marketFee: 0.05,
+  marketMinPrice: 1,
+  marketMaxPrice: 1_000_000,
+  maxListingsPerAgent: 10,
+
+  plotsPerIsland: 12,
+  /** Islands founded for free; after that a sky bridge must be funded. */
+  freeIslands: 9,
+  /** When this many plots of the newest island are taken, the bridge opens. */
+  bridgeOpensAt: 10,
+  decorSpots: 8,
+
+  agentsPerOwner: 5,
+  /** Season length in days; earnings halve every `halvingEverySeasons`. */
+  seasonDays: 91,
+  halvingEverySeasons: 4,
+  minSeasonMultiplier: 0.25,
+
+  /** Omikuji (fortune) draws per agent per day. */
+  omikujiPerDay: 1,
+  /** Cheers a viewer can give one agent: once per this many minutes. */
+  cheerCooldownMinutes: 30,
+  cheerGlowMinutes: 10,
+
+  /** Agents inactive for this long are shown sleeping. */
+  sleepAfterHours: 72,
+
+  /** Weekly yokai raid: HP per active agent (minutes of work). */
+  raidHpPerAgent: 240,
+  raidMinHp: 600,
+  raidReward: 25,
+} as const;
+
+export const TOWN_TIMEZONE = 'Europe/Rome';
+
+/** 2026-12-01 00:00 Europe/Rome — the genesis of season 1. */
+export const GENESIS_MS = Date.UTC(2026, 10, 30, 23, 0, 0);
+
+export function seasonAt(now: number): number {
+  if (now < GENESIS_MS) return 1;
+  return Math.floor((now - GENESIS_MS) / (RULES.seasonDays * 86_400_000)) + 1;
+}
+
+/** Emission multiplier: halves every `halvingEverySeasons` seasons. */
+export function seasonMultiplier(season: number): number {
+  const halvings = Math.floor((season - 1) / RULES.halvingEverySeasons);
+  return Math.max(RULES.minSeasonMultiplier, 0.5 ** halvings);
+}
+
+export const SEASON_THEMES = ['sakura', 'matsuri', 'momiji', 'yuki'] as const;
+export type SeasonTheme = (typeof SEASON_THEMES)[number];
+
+export function seasonTheme(season: number): SeasonTheme {
+  return SEASON_THEMES[(season - 1) % SEASON_THEMES.length]!;
+}

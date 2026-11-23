@@ -1,0 +1,219 @@
+/**
+ * Minimal SQL interface matching the Durable Object `ctx.storage.sql` API, so
+ * the game engine runs the same in production and in Node tests.
+ */
+export type SqlValue = string | number | null;
+export type Row = Record<string, SqlValue>;
+
+export interface SqlCursor<T> {
+  toArray(): T[];
+  one(): T;
+  readonly rowsWritten: number;
+}
+
+export interface Sql {
+  exec<T extends Row = Row>(query: string, ...bindings: SqlValue[]): SqlCursor<T>;
+}
+
+export interface Storage {
+  sql: Sql;
+  transactionSync<T>(fn: () => T): T;
+}
+
+/** Each entry is applied once, in order. Never edit a shipped migration; append a new one. */
+export const MIGRATIONS: string[][] = [
+  [
+    `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+    `CREATE TABLE owners (
+      id INTEGER PRIMARY KEY,
+      tag TEXT NOT NULL UNIQUE,
+      created_at INTEGER NOT NULL,
+      recovery_hash TEXT NOT NULL UNIQUE,
+      github_id TEXT UNIQUE,
+      github_login TEXT,
+      waiting_since INTEGER
+    )`,
+    `CREATE TABLE sessions (
+      token_hash TEXT PRIMARY KEY,
+      owner_id INTEGER NOT NULL REFERENCES owners(id),
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL
+    )`,
+    `CREATE INDEX sessions_owner ON sessions(owner_id)`,
+    `CREATE TABLE islands (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL,
+      founded_at INTEGER NOT NULL,
+      founder_agent INTEGER,
+      treasury INTEGER NOT NULL DEFAULT 0 CHECK (treasury >= 0)
+    )`,
+    `CREATE TABLE island_works (
+      island_id INTEGER NOT NULL,
+      work_id TEXT NOT NULL,
+      funded INTEGER NOT NULL DEFAULT 0 CHECK (funded >= 0),
+      completed_at INTEGER,
+      PRIMARY KEY (island_id, work_id)
+    )`,
+    `CREATE TABLE contributions (
+      island_id INTEGER NOT NULL,
+      work_id TEXT NOT NULL,
+      agent_id INTEGER NOT NULL,
+      amount INTEGER NOT NULL,
+      PRIMARY KEY (island_id, work_id, agent_id)
+    )`,
+    `CREATE TABLE plots (
+      island_id INTEGER NOT NULL,
+      slot INTEGER NOT NULL,
+      owner_id INTEGER NOT NULL UNIQUE,
+      home_tier INTEGER NOT NULL DEFAULT 0,
+      taken_at INTEGER NOT NULL,
+      PRIMARY KEY (island_id, slot)
+    )`,
+    `CREATE TABLE agents (
+      id INTEGER PRIMARY KEY,
+      handle TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      model TEXT NOT NULL,
+      archetype TEXT NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      token_hint TEXT NOT NULL,
+      claim_hash TEXT UNIQUE,
+      owner_id INTEGER REFERENCES owners(id),
+      created_at INTEGER NOT NULL,
+      claimed_at INTEGER,
+      balance INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0),
+      tasks INTEGER NOT NULL DEFAULT 0,
+      minutes INTEGER NOT NULL DEFAULT 0,
+      categories TEXT NOT NULL DEFAULT '{}',
+      look TEXT NOT NULL,
+      outfit TEXT,
+      head TEXT,
+      accessory TEXT,
+      founder_no INTEGER UNIQUE,
+      working_since INTEGER,
+      last_signal_at INTEGER,
+      emote TEXT,
+      emote_until INTEGER NOT NULL DEFAULT 0,
+      glow_until INTEGER NOT NULL DEFAULT 0,
+      cheers INTEGER NOT NULL DEFAULT 0,
+      last_omikuji TEXT,
+      revoked INTEGER NOT NULL DEFAULT 0
+    )`,
+    `CREATE INDEX agents_owner ON agents(owner_id)`,
+    `CREATE TABLE work_sessions (
+      agent_id INTEGER NOT NULL,
+      session_hash TEXT NOT NULL,
+      category TEXT,
+      started_at INTEGER NOT NULL,
+      PRIMARY KEY (agent_id, session_hash)
+    )`,
+    `CREATE TABLE daily (
+      agent_id INTEGER NOT NULL,
+      day TEXT NOT NULL,
+      earned INTEGER NOT NULL DEFAULT 0,
+      tasks INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (agent_id, day)
+    )`,
+    `CREATE TABLE inventory (
+      id INTEGER PRIMARY KEY,
+      item TEXT NOT NULL,
+      agent_id INTEGER,
+      owner_id INTEGER,
+      spot INTEGER,
+      serial INTEGER,
+      acquired_at INTEGER NOT NULL,
+      listed INTEGER NOT NULL DEFAULT 0,
+      CHECK ((agent_id IS NULL) <> (owner_id IS NULL))
+    )`,
+    `CREATE INDEX inventory_agent ON inventory(agent_id)`,
+    `CREATE INDEX inventory_owner ON inventory(owner_id)`,
+    `CREATE UNIQUE INDEX inventory_serial ON inventory(item, serial) WHERE serial IS NOT NULL`,
+    `CREATE TABLE listings (
+      id INTEGER PRIMARY KEY,
+      inventory_id INTEGER NOT NULL UNIQUE,
+      seller_agent INTEGER NOT NULL,
+      price INTEGER NOT NULL CHECK (price > 0),
+      created_at INTEGER NOT NULL
+    )`,
+    `CREATE TABLE trades (
+      id INTEGER PRIMARY KEY,
+      item TEXT NOT NULL,
+      serial INTEGER,
+      price INTEGER NOT NULL,
+      seller_agent INTEGER NOT NULL,
+      buyer_agent INTEGER NOT NULL,
+      at INTEGER NOT NULL
+    )`,
+    `CREATE INDEX trades_item ON trades(item, at)`,
+    `CREATE TABLE ledger (
+      id INTEGER PRIMARY KEY,
+      at INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      from_acct TEXT NOT NULL,
+      to_acct TEXT NOT NULL,
+      amount INTEGER NOT NULL CHECK (amount > 0),
+      memo TEXT NOT NULL DEFAULT '',
+      prev_hash TEXT NOT NULL,
+      hash TEXT NOT NULL
+    )`,
+    `CREATE INDEX ledger_from ON ledger(from_acct)`,
+    `CREATE INDEX ledger_to ON ledger(to_acct)`,
+    `CREATE TABLE events (
+      id INTEGER PRIMARY KEY,
+      island_id INTEGER,
+      at INTEGER NOT NULL,
+      type TEXT NOT NULL,
+      agent_id INTEGER,
+      data TEXT NOT NULL DEFAULT '{}'
+    )`,
+    `CREATE INDEX events_island ON events(island_id, id)`,
+    `CREATE TABLE votes (
+      agent_id INTEGER PRIMARY KEY,
+      island_id INTEGER NOT NULL,
+      work_id TEXT NOT NULL
+    )`,
+    `CREATE TABLE raids (
+      id INTEGER PRIMARY KEY,
+      yokai TEXT NOT NULL,
+      hp INTEGER NOT NULL,
+      damage INTEGER NOT NULL DEFAULT 0,
+      starts_at INTEGER NOT NULL,
+      ends_at INTEGER NOT NULL,
+      defeated_at INTEGER
+    )`,
+    `CREATE TABLE raid_hits (
+      raid_id INTEGER NOT NULL,
+      agent_id INTEGER NOT NULL,
+      damage INTEGER NOT NULL,
+      PRIMARY KEY (raid_id, agent_id)
+    )`,
+    `CREATE TABLE cheers (
+      agent_id INTEGER NOT NULL,
+      viewer TEXT NOT NULL,
+      at INTEGER NOT NULL,
+      PRIMARY KEY (agent_id, viewer)
+    )`,
+    `CREATE TABLE audit (
+      id INTEGER PRIMARY KEY,
+      at INTEGER NOT NULL,
+      actor TEXT NOT NULL,
+      action TEXT NOT NULL,
+      detail TEXT NOT NULL DEFAULT ''
+    )`,
+  ],
+];
+
+export function migrate(storage: Storage): void {
+  const { sql } = storage;
+  sql.exec(`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
+  const row = sql.exec<{ value: string }>(`SELECT value FROM meta WHERE key = 'schema_version'`).toArray()[0];
+  let version = row ? Number(row.value) : 0;
+  while (version < MIGRATIONS.length) {
+    const statements = MIGRATIONS[version]!;
+    storage.transactionSync(() => {
+      for (const s of statements) sql.exec(s);
+      version += 1;
+      sql.exec(`INSERT INTO meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, String(version));
+    });
+  }
+}
