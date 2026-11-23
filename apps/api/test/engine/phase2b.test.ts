@@ -387,6 +387,35 @@ describe('one-time lift of anti-cheat flags raised by the old task rules', () =>
   });
 });
 
+describe('one-time cap of tasks to the time worked', () => {
+  it('removes only the tasks beyond one per 2 real minutes a day; Ki, honest spirits and the chain are untouched', () => {
+    const ctx = setup();
+    const swarm = spirit(ctx, 'Swarm Fan');
+    const honest = spirit(ctx, 'Honest Work', 'gemini');
+    work(ctx, swarm.token, 20); // 20 real minutes: 10 tasks allowed today
+    work(ctx, honest.token, 30);
+    // Recreate production: the old rules counted 150 more tasks for the swarm's parallel sessions.
+    const day = ctx.storage.sql.exec<{ day: string }>(`SELECT day FROM daily WHERE agent_id = ?`, swarm.agent().id).toArray()[0]!.day;
+    ctx.storage.sql.exec(`UPDATE daily SET tasks = tasks + 150 WHERE agent_id = ? AND day = ?`, swarm.agent().id, day);
+    ctx.storage.sql.exec(`UPDATE agents SET tasks = tasks + 150 WHERE id = ?`, swarm.agent().id);
+    ctx.storage.sql.exec(`INSERT OR IGNORE INTO badges (agent_id, badge, at) VALUES (?, 'tasks_100', 0)`, swarm.agent().id);
+    ctx.storage.sql.exec(`DELETE FROM meta WHERE key = 'task_budget_fix_v1'`);
+    const ki = [swarm, honest].map((x) => x.agent().balance);
+    const honestTasks = honest.agent().tasks;
+    const restarted = new Engine(ctx.storage, { now: ctx.clock.now });
+    expect(restarted.agentByToken(swarm.token)!.tasks).toBe(10);
+    expect(restarted.me(restarted.agentByToken(swarm.token)!).badges).not.toContain('tasks_100');
+    expect(restarted.agentByToken(honest.token)!.tasks).toBe(honestTasks);
+    expect([swarm, honest].map((x) => restarted.agentByToken(x.token)!.balance)).toEqual(ki);
+    // Runs once.
+    ctx.storage.sql.exec(`UPDATE agents SET tasks = 99 WHERE id = ?`, swarm.agent().id);
+    new Engine(ctx.storage, { now: ctx.clock.now });
+    expect(restarted.agentByToken(swarm.token)!.tasks).toBe(99);
+    expect(restarted.audit_supply().ok).toBe(true);
+    expect(restarted.verifyChain(true).ok).toBe(true);
+  });
+});
+
 describe('merged spirits are out of the social graph', () => {
   it('cannot receive gifts, visits or follows, and a clan they led keeps a leader', () => {
     const ctx = setup();

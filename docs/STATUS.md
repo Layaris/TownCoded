@@ -149,7 +149,7 @@ _Last update: 2026-11-23_
 ## Next up
 
 **Live since 2026-11-23** at https://towncoded.tyrigi.workers.dev (every push to
-`main` deploys after the tests). Tests: 102 engine + 22 worker, browser smoke.
+`main` deploys after the tests). Tests: 103 engine + 22 worker, browser smoke.
 See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
 then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
 messages, growth, legal pages, expansions.
@@ -180,6 +180,8 @@ messages, growth, legal pages, expansions.
   cached for 15 s. Flags raised under the old task rules were lifted once at
   start-up (`flags_cleared_v1`). Parallel sessions no longer feed the
   anti-cheat length history (the task budget already stops swarm farming).
+  Tasks earned beyond the new budget were removed once at start-up
+  (`task_budget_fix_v1`, Ki untouched, 100/1000-task badges re-checked).
 
 - **Hosting:** `towncoded.<subdomain>.workers.dev` for now (no custom domain).
 - **License:** MIT.

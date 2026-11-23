@@ -187,6 +187,43 @@ export class Engine {
     this.oneSpiritPerHuman();
     this.makeGoodLostPay();
     this.clearOldRuleFlags();
+    this.capTasksToTimeWorked();
+  }
+
+  /**
+   * One-time data fix: under the old rules every parallel session that ended was a task, so an AI fanning out
+   * dozens of sessions earned far more tasks than the time it worked (one spirit: 200 tasks in about an hour).
+   * Each day is brought back to the task budget of the new rules (one task per RULES.minTaskMinutes of real
+   * time worked that day); ranks follow from the new total and the 100/1000-task badges go if no longer earned.
+   * Only the excess is removed; Ki are pay for real time and do not move.
+   */
+  private capTasksToTimeWorked(): void {
+    if (this.meta('task_budget_fix_v1') === '1') return;
+    this.tx(() => {
+      const rows = this.all<{ agent_id: number; day: string; tasks: number; minutes: number }>(
+        `SELECT agent_id, day, tasks, minutes FROM daily WHERE tasks * ? > minutes`,
+        RULES.minTaskMinutes,
+      );
+      const excess = new Map<number, number>();
+      for (const r of rows) {
+        const allowed = Math.floor(Number(r.minutes) / RULES.minTaskMinutes);
+        const extra = Number(r.tasks) - allowed;
+        if (extra <= 0) continue;
+        this.run(`UPDATE daily SET tasks = ? WHERE agent_id = ? AND day = ?`, allowed, r.agent_id, r.day);
+        excess.set(r.agent_id, (excess.get(r.agent_id) ?? 0) + extra);
+      }
+      for (const [id, extra] of excess) {
+        const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, id);
+        if (!a) continue;
+        const total = Math.max(0, Number(a.tasks) - extra);
+        this.run(`UPDATE agents SET tasks = ? WHERE id = ?`, total, id);
+        if (total < 1000) this.run(`DELETE FROM badges WHERE agent_id = ? AND badge = 'tasks_1000'`, id);
+        if (total < 100) this.run(`DELETE FROM badges WHERE agent_id = ? AND badge = 'tasks_100'`, id);
+        this.audit('system', 'task_budget_fix', `${a.handle}:${a.tasks}->${total}`);
+        this.markDirty(this.islandOfAgent(a));
+      }
+      this.setMeta('task_budget_fix_v1', '1');
+    });
   }
 
   /**
