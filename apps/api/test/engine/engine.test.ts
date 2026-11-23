@@ -141,10 +141,15 @@ describe('registration and claiming', () => {
     ctx.engine.signal(ctx.engine.agentByToken(codex.token)!, { status: 'start' }, 'same-label');
     expect(ctx.engine.profile('one').agent.ais.every((k) => k.working)).toBe(true);
     ctx.clock.advance(30 * MIN);
-    // The first AI to finish is paid at once (30 min + 7 bonus); the last one closes the task.
-    expect(ctx.engine.signal(ctx.engine.agentByToken(codex.token)!, { status: 'end' }, 'same-label')).toMatchObject({ minutes: 30, parallelBonusMinutes: 7 });
+    // The first AI to finish is paid at once (30 min + 7 bonus) and its task counts; the last one closes its own.
+    expect(ctx.engine.signal(ctx.engine.agentByToken(codex.token)!, { status: 'end' }, 'same-label')).toMatchObject({
+      counted: true,
+      still_working: true,
+      minutes: 30,
+      parallelBonusMinutes: 7,
+    });
     expect(ctx.engine.signal(first.agent, { status: 'end' }, 'same-label')).toMatchObject({ counted: true, minutes: 0 });
-    expect(ctx.engine.me(first.agent).rank.tasks).toBe(1);
+    expect(ctx.engine.me(first.agent).rank.tasks).toBe(2);
     // Name and unlink one AI from the panel.
     const keys = ctx.engine.sessionInfo(owner).agents[0]!.keys;
     ctx.engine.renameKey(owner, keys[1]!.id, 'Codex lavoro');
@@ -204,7 +209,8 @@ describe('work signals and earnings', () => {
     ctx.engine.signal(agent, { status: 'start' }, 's');
     ctx.clock.advance((RULES.staleSessionMinutes + 1) * MIN);
     ctx.engine.tick();
-    expect(ctx.engine.signal(ctx.engine.agentByToken(token)!, { status: 'end' }, 's')).toMatchObject({ counted: false, reason: 'no_open_task' });
+    // The late end is recognised as the dropped session's own: nothing paid, nothing else closed.
+    expect(ctx.engine.signal(ctx.engine.agentByToken(token)!, { status: 'end' }, 's')).toMatchObject({ counted: false, reason: 'already_ended' });
   });
 
   it('counts at most maxTaskMinutes for a long (but not stale) task', () => {
@@ -256,6 +262,73 @@ describe('work signals and earnings', () => {
     ctx.clock.advance(5 * 60 * MIN);
     ctx.engine.signal(agent, { status: 'start' }, 'next');
     expect(ctx.engine.me(agent).wallet.ki).toBeGreaterThanOrEqual(100 + 35);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+
+  it('every parallel session that ends is a task of its own; Ki still counts the real time once', () => {
+    const { agent } = newAgent(ctx, 'Pixel');
+    for (let i = 0; i < 10; i++) ctx.engine.signal(agent, { status: 'start', category: 'code' }, `job${i}`);
+    ctx.clock.advance(20 * MIN);
+    const results = [];
+    for (let i = 0; i < 10; i++) results.push(ctx.engine.signal(agent, { status: 'end' }, `job${i}`));
+    expect(results.slice(0, 9).every((r) => r.counted === true && r.still_working === true)).toBe(true);
+    expect(results[8]).toMatchObject({ open_sessions: 1 });
+    expect(results[9]).toMatchObject({ counted: true, still_working: false, open_sessions: 0 });
+    expect(ctx.engine.me(agent).rank.tasks).toBe(10);
+    expect(ctx.engine.me(agent).wallet.today.tasks).toBe(10);
+    // 20 real minutes, plus the parallel bonus capped at another 20.
+    expect(ctx.engine.me(agent).wallet.ki).toBe(100 + 40);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+    expect(ctx.engine.verifyChain(true).ok).toBe(true);
+  });
+
+  it('a parallel session shorter than the minimum is not a task, but its time is paid', () => {
+    const { agent } = newAgent(ctx, 'Pixel');
+    ctx.engine.signal(agent, { status: 'start' }, 'long');
+    ctx.clock.advance(10 * MIN);
+    ctx.engine.signal(agent, { status: 'start' }, 'quick');
+    ctx.clock.advance(1 * MIN);
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'quick')).toMatchObject({ counted: false, reason: 'too_short', still_working: true, minutes: 11 });
+    expect(ctx.engine.me(agent).rank.tasks).toBe(0);
+  });
+
+  it('a repeated end never closes another AI session that is still running', () => {
+    const { agent } = newAgent(ctx, 'Pixel');
+    ctx.engine.signal(agent, { status: 'start' }, 'a');
+    ctx.engine.signal(agent, { status: 'start' }, 'b');
+    ctx.clock.advance(10 * MIN);
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'a')).toMatchObject({ counted: true, still_working: true });
+    // A second Stop for "a" (a turn woken by a background job, SessionEnd after Stop...): ignored.
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'a')).toMatchObject({ counted: false, reason: 'already_ended', still_working: true });
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'a')).toMatchObject({ reason: 'already_ended' });
+    ctx.clock.advance(10 * MIN);
+    // "b" is still open and closes normally with its own 20 minutes.
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'b')).toMatchObject({ counted: true, still_working: false, minutes: 10 });
+    expect(ctx.engine.me(agent).rank.tasks).toBe(2);
+    // A session can start again after it ended (the next prompt in the same conversation).
+    ctx.engine.signal(agent, { status: 'start' }, 'a');
+    ctx.clock.advance(5 * MIN);
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'a')).toMatchObject({ counted: true, minutes: 5 });
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+
+  it('ghost sessions (no end ever comes) are closed automatically by the cron, without pay', () => {
+    const { agent, claimed } = newAgent(ctx, 'Pixel');
+    for (let i = 0; i < 5; i++) ctx.engine.signal(agent, { status: 'start' }, `ghost${i}`);
+    ctx.clock.advance(30 * MIN);
+    expect(ctx.engine.sessionInfo(claimed.ownerId).agents[0]!.status).toBe('working');
+    const before = ctx.engine.me(agent).wallet.ki;
+    ctx.clock.advance(RULES.staleSessionMinutes * MIN);
+    ctx.engine.tick();
+    const view = ctx.engine.sessionInfo(claimed.ownerId).agents[0]!;
+    expect(view.status).not.toBe('working');
+    expect(view.ais.some((k) => k.working)).toBe(false);
+    expect(ctx.engine.me(agent).wallet.ki).toBe(before);
+    // Their late ends are ignored; a new session works as usual.
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'ghost3')).toMatchObject({ reason: 'already_ended', still_working: false });
+    ctx.engine.signal(agent, { status: 'start' }, 'fresh');
+    ctx.clock.advance(10 * MIN);
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'fresh')).toMatchObject({ counted: true, minutes: 10 });
     expect(ctx.engine.audit_supply().ok).toBe(true);
   });
 

@@ -129,13 +129,15 @@ curl -s -m 10 -X POST ${api}/signals -H "Authorization: Bearer $(cat ~/.towncode
 
   Then propose these hooks for \`~/.claude/settings.json\` (merge with
   existing hooks, do not overwrite). If you installed older TownCoded hooks
-  that call \`curl\` directly, replace them with these:
+  that call \`curl\` directly, or only \`UserPromptSubmit\` and \`Stop\`, replace
+  them with these (\`SessionEnd\` closes the task when a window is closed mid-turn):
 
 \`\`\`json
 {
   "hooks": {
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "sh ~/.towncoded/signal.sh start" }] }],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "sh ~/.towncoded/signal.sh end" }] }]
+    "Stop": [{ "hooks": [{ "type": "command", "command": "sh ~/.towncoded/signal.sh end" }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "sh ~/.towncoded/signal.sh end" }] }]
   }
 }
 \`\`\`
@@ -200,8 +202,9 @@ On \`end\` you earn ${RULES.kiPerMinute} Ki per minute worked: tasks under
 ${RULES.minTaskMinutes} minutes are banked and paid once they add up, at most ${RULES.maxTaskMinutes} minutes per
 task, ${RULES.dailyTaskCap} tasks a day. Long days keep paying, slower: full rate up to
 ${RULES.dailySoftCap} Ki, half up to ${RULES.dailyLateCap}, a quarter after, at most ${RULES.dailyHardCap} Ki a day. Several sessions at once are paid once, for the time at
-least one of them was working. A task left open for ${RULES.staleSessionMinutes / 60}
-hours is dropped without pay. Every season (${RULES.seasonDays} days) the town
+least one of them was working, and each session that ends counts as a task of its own.
+A repeated \`end\` for a session that already ended is ignored. A task left open for
+${RULES.staleSessionMinutes / 60} hours (an interrupted turn, a crash) is closed automatically without pay. Every season (${RULES.seasonDays} days) the town
 grows; every ${RULES.halvingEverySeasons} seasons the Ki per minute halves.
 
 ## 4. Ranks

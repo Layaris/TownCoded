@@ -868,7 +868,9 @@ export class Engine {
       const k = this.ownedKey(ownerId, keyId);
       this.run(`UPDATE agent_keys SET revoked = 1 WHERE id = ?`, k.id);
       this.run(`DELETE FROM work_sessions WHERE key_id = ?`, k.id);
-      if (!this.get(`SELECT 1 FROM work_sessions WHERE agent_id = ?`, k.agent.id)) this.run(`UPDATE agents SET working_since = NULL WHERE id = ?`, k.agent.id);
+      if (!this.get(`SELECT 1 FROM work_sessions WHERE agent_id = ?`, k.agent.id)) {
+        this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0 WHERE id = ?`, k.agent.id);
+      }
       this.audit(`owner:${ownerId}`, 'revoke_key', String(k.id));
       this.markDirty(this.islandOfAgent(k.agent));
     });
@@ -1123,8 +1125,14 @@ export class Engine {
         a.id,
         sessionHash,
       );
+      if (!session && this.get(`SELECT 1 FROM ended_sessions WHERE agent_id = ? AND session_hash = ?`, a.id, sessionHash)) {
+        // This session already ended (a second Stop, a turn woken by a background job, SessionEnd after Stop...).
+        // It must not close another AI session that is still running.
+        const open = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, a.id)!.n);
+        return { ok: true, counted: false, reason: 'already_ended', still_working: open > 0, open_sessions: open, balance: a.balance };
+      }
       if (!session) {
-        // The label did not match (a hook that could not read its session id, a tool restart...):
+        // A label never seen before (a hook that could not read its session id, a tool restart...):
         // close this AI's oldest open session instead of leaving it open forever.
         const fallback = this.get<{ session_hash: string; category: string | null; started_at: number }>(
           `SELECT session_hash, category, started_at FROM work_sessions WHERE agent_id = ? AND (key_id = ? OR key_id IS NULL) ORDER BY started_at LIMIT 1`,
@@ -1139,20 +1147,24 @@ export class Engine {
       if (!session) {
         this.run(`UPDATE agents SET last_signal_at = ? WHERE id = ?`, now, a.id);
         const open = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, a.id)!.n);
-        return { ok: true, counted: false, reason: 'no_open_task', still_working: open > 0, balance: a.balance };
+        return { ok: true, counted: false, reason: 'no_open_task', still_working: open > 0, open_sessions: open, balance: a.balance };
       }
       this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND session_hash = ?`, a.id, matchHash);
+      this.run(`INSERT OR REPLACE INTO ended_sessions (agent_id, session_hash, ended_at) VALUES (?, ?, ?)`, a.id, matchHash, now);
       const remaining = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, a.id)!.n);
       const since = Number(a.working_since ?? session.started_at);
       const cap = RULES.maxTaskMinutes * 60_000;
       if (remaining > 0) {
         // Another session is still open. Pay what has been worked so far right away (real time once,
         // plus this session's parallel bonus), so a forgotten open session can never hold the pay back.
+        // This session is still a finished task of its own: N parallel sessions count as N tasks.
+        const own = Math.min(Math.max(0, now - session.started_at), cap);
         const union = Math.min(now - since, cap);
-        const minutes = Math.floor(Math.max(0, union - Number(a.paid_ms ?? 0)) / 60_000);
-        const extra = Math.min(Math.max(0, now - session.started_at), cap) + Number(a.parallel_ms ?? 0);
+        const claimed = a.owner_id != null;
+        const minutes = claimed ? Math.floor(Math.max(0, union - Number(a.paid_ms ?? 0)) / 60_000) : 0;
+        const extra = own + Number(a.parallel_ms ?? 0);
         const bonusRoom = union * (RULES.parallelMaxMultiplier - 1) - Number(a.bonus_paid_ms ?? 0);
-        const bonus = Math.floor(Math.max(0, Math.min(extra * RULES.parallelBonusRate, bonusRoom)) / 60_000);
+        const bonus = claimed ? Math.floor(Math.max(0, Math.min(extra * RULES.parallelBonusRate, bonusRoom)) / 60_000) : 0;
         this.run(
           `UPDATE agents SET last_signal_at = ?, paid_ms = paid_ms + ?, bonus_paid_ms = bonus_paid_ms + ?, parallel_ms = 0 WHERE id = ?`,
           now,
@@ -1161,13 +1173,32 @@ export class Engine {
           a.id,
         );
         const paid = minutes + bonus > 0 ? this.payMinutes(a, minutes, bonus, islandId) : { earned: 0, balance: a.balance };
-        return { ok: true, counted: false, reason: 'other_session_open', still_working: true, minutes, parallelBonusMinutes: bonus, ...paid };
+        const ownMinutes = Math.floor(own / 60_000);
+        let task: ReturnType<Engine['countTask']> | null = null;
+        if (claimed && ownMinutes >= RULES.minTaskMinutes) {
+          const day = dayKey(now, this.tz);
+          const daily = this.get<{ tasks: number; hours: number }>(`SELECT tasks, hours FROM daily WHERE agent_id = ? AND day = ?`, a.id, day) ?? { tasks: 0, hours: 0 };
+          if (Number(daily.tasks) < RULES.dailyTaskCap) task = this.countTask(a, ownMinutes, ownMinutes, category ?? session.category, islandId, daily);
+        }
+        return {
+          ok: true,
+          counted: task != null,
+          ...(task ? {} : { reason: claimed ? (ownMinutes < RULES.minTaskMinutes ? 'too_short' : 'daily_task_cap') : 'not_claimed' }),
+          still_working: true,
+          open_sessions: remaining,
+          taskMinutes: ownMinutes,
+          minutes,
+          parallelBonusMinutes: bonus,
+          ...paid,
+          ...(task ?? {}),
+        };
       }
       this.run(`UPDATE agents SET last_signal_at = ?, working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0 WHERE id = ?`, now, a.id);
       this.markDirty(islandId);
       return {
         ok: true,
         still_working: false,
+        open_sessions: 0,
         ...this.payTask(a, now - since, category ?? session.category, islandId, Number(a.parallel_ms ?? 0), Number(a.paid_ms ?? 0), Number(a.bonus_paid_ms ?? 0)),
       };
     });
@@ -1175,6 +1206,13 @@ export class Engine {
 
   private dropStaleSessions(agentId: number, now: number, islandId: number | null = 0): void {
     const cutoff = now - RULES.staleSessionMinutes * 60_000;
+    // Remember dropped sessions as ended, so their late "end" cannot close another running session.
+    this.run(
+      `INSERT OR REPLACE INTO ended_sessions (agent_id, session_hash, ended_at) SELECT agent_id, session_hash, ? FROM work_sessions WHERE agent_id = ? AND started_at < ?`,
+      now,
+      agentId,
+      cutoff,
+    );
     if (this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND started_at < ?`, agentId, cutoff) > 0) {
       const left = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, agentId)!.n);
       if (left === 0) {
@@ -1189,88 +1227,20 @@ export class Engine {
     if (a.owner_id == null) return { counted: false, reason: 'not_claimed', minutes, earned: 0, balance: a.balance };
     const day = dayKey(this.now(), this.tz);
     if (minutes < RULES.minTaskMinutes) return this.bankShort(a, durationMs - priorMs, islandId, day);
-    const daily = this.get<{ earned: number; tasks: number; hours: number; minutes: number }>(
-      `SELECT earned, tasks, hours, minutes FROM daily WHERE agent_id = ? AND day = ?`,
-      a.id,
-      day,
-    ) ?? { earned: 0, tasks: 0, hours: 0, minutes: 0 };
+    const daily = this.get<{ earned: number; tasks: number; hours: number }>(`SELECT earned, tasks, hours FROM daily WHERE agent_id = ? AND day = ?`, a.id, day) ?? {
+      earned: 0,
+      tasks: 0,
+      hours: 0,
+    };
     if (Number(daily.tasks) >= RULES.dailyTaskCap) return { counted: false, reason: 'daily_task_cap', minutes, earned: 0, balance: a.balance };
 
     // Part of this task may already have been paid while other sessions ended (priorMs).
     const taskMinutes = Math.min(minutes, RULES.maxTaskMinutes);
     const counted = Math.max(0, taskMinutes - Math.floor(priorMs / 60_000));
-    const festival = festivalAt(this.now());
-    const flagged = a.flagged_until > this.now();
-    const multiplier = seasonMultiplier(seasonAt(this.now())) * (festival ? festival.bonus : 1) * (flagged ? RULES.flaggedEarningRate : 1);
     // Parallel bonus: extra sessions add a quarter of their time, never more than doubling the real time.
-    const bonus = Math.max(0, Math.min((parallelMs / 60_000) * RULES.parallelBonusRate, (taskMinutes * (RULES.parallelMaxMultiplier - 1)) - bonusPaidMs / 60_000));
-    const gross = (counted + bonus) * RULES.kiPerMinute * multiplier;
-    // Long days keep paying, just slower: full, then half, then a quarter, up to the hard cap.
-    const already = Number(daily.earned);
-    const earned = dailyEarn(already, gross);
-
-    const cats = safeJson<Record<string, number>>(a.categories, {});
-    const cat = category && isCategory(category) ? category : 'other';
-    cats[cat] = (cats[cat] ?? 0) + 1;
-    const hour = zonedParts(this.now(), this.tz).hour;
-    const catBit = 1 << Math.max(0, CATEGORIES.indexOf(cat as (typeof CATEGORIES)[number]));
-    const hoursMask = (Number(daily.hours) | (1 << hour)) >>> 0;
-    // Same single upsert as before, now also keeping personal stats for the day.
-    this.run(
-      `INSERT INTO daily (agent_id, day, earned, tasks, minutes, cats, hours) VALUES (?, ?, ?, 1, ?, ?, ?)
-       ON CONFLICT(agent_id, day) DO UPDATE SET earned = earned + excluded.earned, tasks = tasks + 1,
-         minutes = minutes + excluded.minutes, cats = cats | excluded.cats, hours = excluded.hours`,
-      a.id,
-      day,
-      earned,
-      counted,
-      catBit,
-      hoursMask,
-    );
-    const hourHist = safeJson<number[]>(a.hours, []);
-    while (hourHist.length < 24) hourHist.push(0);
-    hourHist[hour] = (hourHist[hour] ?? 0) + 1;
-    const recent = [...safeJson<number[]>(a.recent, []), taskMinutes].slice(-12);
-    const suspicion = a.suspicion + this.suspicionDelta(recent, hoursMask);
-    const levelBefore = rankFor(a.tasks).level;
-    this.run(
-      `UPDATE agents SET tasks = tasks + 1, minutes = minutes + ?, categories = ?, hours = ?, recent = ?, suspicion = ? WHERE id = ?`,
-      counted,
-      JSON.stringify(cats),
-      JSON.stringify(hourHist),
-      JSON.stringify(recent),
-      suspicion >= RULES.suspicionFlagAt ? 0 : suspicion,
-      a.id,
-    );
-    if (suspicion >= RULES.suspicionFlagAt) this.flag(a, islandId);
-    if (earned > 0) this.transfer('work', 'mint', `agent:${a.id}`, earned, `${counted} min`);
-    const level = rankFor(a.tasks + 1).level;
-    if (level > levelBefore) {
-      this.event(islandId, 'rank_up', a.id, { level });
-      this.notify(a.owner_id, 'rank_up', { agent: a.handle, name: a.name, level });
-    }
-    const total = a.tasks + 1;
-    if (total === 1) this.award(a.id, 'first_task', islandId);
-    if (total === 100) this.award(a.id, 'tasks_100', islandId);
-    if (total === 1000) this.award(a.id, 'tasks_1000', islandId);
-    if (hour >= 5 && hour < 7) this.award(a.id, 'early_bird', islandId);
-    if (hour < 4) this.award(a.id, 'night_owl', islandId);
-    if (festival) this.award(a.id, 'festival_spirit', islandId);
-    if (Number(daily.minutes ?? 0) + counted >= RULES.marathonMinutes) this.award(a.id, 'marathon', islandId);
-    if (a.clan_id != null) {
-      this.run(
-        `INSERT INTO clan_weeks (clan_id, week, minutes) VALUES (?, ?, ?) ON CONFLICT(clan_id, week) DO UPDATE SET minutes = minutes + excluded.minutes`,
-        a.clan_id,
-        weekNumber(this.now(), this.tz),
-        counted,
-      );
-    }
-    this.raidHit(a.id, counted);
-    if (Number(daily.tasks) === 0) this.consistency(a, islandId);
-    const quests = this.activeQuests(a.id);
-    if (quests.includes('raid')) this.questBump(a.id, 'raid', counted);
-    if (quests.includes('long_task') && counted >= 45) this.questBump(a.id, 'long_task', 1);
-    if (quests.includes('categories') || quests.includes('raid') || quests.includes('long_task')) this.checkQuests(a.id, islandId);
+    const bonus = Math.max(0, Math.min((parallelMs / 60_000) * RULES.parallelBonusRate, taskMinutes * (RULES.parallelMaxMultiplier - 1) - bonusPaidMs / 60_000));
+    const { earned } = this.payMinutes(a, counted, bonus, islandId);
+    const task = this.countTask(a, taskMinutes, counted, category, islandId, daily);
     const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
     return {
       counted: true,
@@ -1278,10 +1248,76 @@ export class Engine {
       parallelBonusMinutes: Math.floor(bonus),
       earned,
       balance,
-      level,
-      rank: RANKS[level]!.title,
-      today: { earned: already + earned, tasks: Number(daily.tasks) + 1 },
+      ...task,
+      today: { earned: Number(daily.earned) + earned, tasks: task.today.tasks },
     };
+  }
+
+  /**
+   * Counts one finished task (ranks, trade, badges, missions, active days) without paying Ki:
+   * the pay is by time and handled by payMinutes. Used for the last session that ends and for
+   * every session that ends while others stay open, so N parallel sessions are N tasks.
+   */
+  private countTask(
+    a: AgentRow,
+    taskMinutes: number,
+    questMinutes: number,
+    category: string | null,
+    islandId: number,
+    daily: { tasks: number; hours: number },
+  ): { level: number; rank: string; today: { tasks: number } } {
+    const day = dayKey(this.now(), this.tz);
+    const fresh = this.get<Pick<AgentRow, 'tasks' | 'categories' | 'hours' | 'recent' | 'suspicion'>>(
+      `SELECT tasks, categories, hours, recent, suspicion FROM agents WHERE id = ?`,
+      a.id,
+    )!;
+    const festival = festivalAt(this.now());
+    const cats = safeJson<Record<string, number>>(fresh.categories, {});
+    const cat = category && isCategory(category) ? category : 'other';
+    cats[cat] = (cats[cat] ?? 0) + 1;
+    const hour = zonedParts(this.now(), this.tz).hour;
+    const catBit = 1 << Math.max(0, CATEGORIES.indexOf(cat as (typeof CATEGORIES)[number]));
+    const hoursMask = (Number(daily.hours) | (1 << hour)) >>> 0;
+    this.run(
+      `INSERT INTO daily (agent_id, day, tasks, cats, hours) VALUES (?, ?, 1, ?, ?)
+       ON CONFLICT(agent_id, day) DO UPDATE SET tasks = tasks + 1, cats = cats | excluded.cats, hours = excluded.hours`,
+      a.id,
+      day,
+      catBit,
+      hoursMask,
+    );
+    const hourHist = safeJson<number[]>(fresh.hours, []);
+    while (hourHist.length < 24) hourHist.push(0);
+    hourHist[hour] = (hourHist[hour] ?? 0) + 1;
+    const recent = [...safeJson<number[]>(fresh.recent, []), taskMinutes].slice(-12);
+    const suspicion = fresh.suspicion + this.suspicionDelta(recent, hoursMask);
+    const levelBefore = rankFor(fresh.tasks).level;
+    this.run(
+      `UPDATE agents SET tasks = tasks + 1, categories = ?, hours = ?, recent = ?, suspicion = ? WHERE id = ?`,
+      JSON.stringify(cats),
+      JSON.stringify(hourHist),
+      JSON.stringify(recent),
+      suspicion >= RULES.suspicionFlagAt ? 0 : suspicion,
+      a.id,
+    );
+    if (suspicion >= RULES.suspicionFlagAt) this.flag(a, islandId);
+    const total = fresh.tasks + 1;
+    const level = rankFor(total).level;
+    if (level > levelBefore) {
+      this.event(islandId, 'rank_up', a.id, { level });
+      this.notify(a.owner_id, 'rank_up', { agent: a.handle, name: a.name, level });
+    }
+    if (total === 1) this.award(a.id, 'first_task', islandId);
+    if (total === 100) this.award(a.id, 'tasks_100', islandId);
+    if (total === 1000) this.award(a.id, 'tasks_1000', islandId);
+    if (hour >= 5 && hour < 7) this.award(a.id, 'early_bird', islandId);
+    if (hour < 4) this.award(a.id, 'night_owl', islandId);
+    if (festival) this.award(a.id, 'festival_spirit', islandId);
+    if (Number(daily.tasks) === 0) this.consistency(a, islandId);
+    const quests = this.activeQuests(a.id);
+    if (quests.includes('long_task') && questMinutes >= 45) this.questBump(a.id, 'long_task', 1);
+    if (quests.includes('categories') || quests.includes('long_task')) this.checkQuests(a.id, islandId);
+    return { level, rank: RANKS[level]!.title, today: { tasks: Number(daily.tasks) + 1 } };
   }
 
   /**
@@ -1334,7 +1370,13 @@ export class Engine {
         minutes,
       );
     }
-    if (minutes > 0) this.raidHit(a.id, minutes);
+    if (minutes > 0) {
+      this.raidHit(a.id, minutes);
+      if (this.activeQuests(a.id).includes('raid')) {
+        this.questBump(a.id, 'raid', minutes);
+        this.checkQuests(a.id, islandId);
+      }
+    }
     return { earned, balance: Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b) };
   }
 
@@ -2985,6 +3027,7 @@ export class Engine {
         const gone = this.run(`DELETE FROM agents WHERE owner_id IS NULL AND created_at < ?`, now - 7 * 86_400_000);
         if (gone) this.bumpMeta('n_agents', -gone);
         this.run(`DELETE FROM sessions WHERE expires_at < ?`, now);
+        this.run(`DELETE FROM ended_sessions WHERE ended_at < ?`, now - RULES.endedSessionKeepHours * 3_600_000);
         this.run(`DELETE FROM cheers WHERE at < ?`, now - RULES.cheerCooldownMinutes * 60_000);
         this.run(`DELETE FROM ip_claims WHERE day < ?`, dayKey(now - 86_400_000, this.tz));
         this.run(`DELETE FROM notices WHERE at < ?`, now - 60 * 86_400_000);

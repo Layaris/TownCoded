@@ -381,6 +381,16 @@ export const MIGRATIONS: string[][] = [
   [`ALTER TABLE agents ADD COLUMN paid_ms INTEGER NOT NULL DEFAULT 0`, `ALTER TABLE agents ADD COLUMN bonus_paid_ms INTEGER NOT NULL DEFAULT 0`],
   // 14: last visit of each human (updated at most every few minutes), for the online list.
   [`ALTER TABLE owners ADD COLUMN last_seen INTEGER`],
+  // 15: sessions that already ended, kept a day, so a repeated "end" (or one arriving after the session was
+  // dropped) is ignored instead of closing another AI session that is still running.
+  [
+    `CREATE TABLE ended_sessions (
+      agent_id INTEGER NOT NULL,
+      session_hash TEXT NOT NULL,
+      ended_at INTEGER NOT NULL,
+      PRIMARY KEY (agent_id, session_hash)
+    )`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

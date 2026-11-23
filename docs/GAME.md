@@ -25,7 +25,7 @@ Ki is **just for fun**. It cannot be bought, sold, withdrawn or exchanged. The
 | Daily hard cap | 450 Ki (about 18 hours of work) |
 | Counted tasks per day | 200 |
 | Marathon badge | 10 hours of work in one day |
-| Open task with no end | dropped after 4 hours, no pay |
+| Open task with no end | closed automatically after 2 hours, no pay |
 | Parallel sessions | paid once, for the time at least one is working |
 
 **Seasons and halving.** A season lasts 91 days (sakura → matsuri → momiji →

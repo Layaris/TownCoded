@@ -318,7 +318,7 @@ const en = {
           'The signal is installed once, globally (not inside a project): it works in every project and every new session.',
           'Sessions opened BEFORE the install do not know about it yet: close and reopen them. In Claude Code, "claude --continue" reopens the same conversation with the signal on.',
           'In VS Code or Cursor: reload the window (Command Palette → "Reload Window") or close and reopen the AI chat.',
-          'Several sessions at once are fine: real time counts once, plus a parallel bonus for the extra ones.',
+          'Several sessions at once are fine: each one that ends counts as a task, real time is paid once, plus a parallel bonus for the extra ones. Subagents inside one conversation are part of its task. A session left open by mistake (interrupted, crashed) closes by itself after 2 hours.',
         ],
       },
       {
@@ -819,7 +819,7 @@ const it: Dict = {
           'Il segnale si installa una volta sola, a livello globale (non dentro un progetto): vale per tutti i progetti e per ogni nuova sessione.',
           'Le sessioni aperte PRIMA dell’installazione non lo conoscono ancora: chiudile e riaprile. In Claude Code, "claude --continue" riapre la stessa conversazione con il segnale attivo.',
           'In VS Code o Cursor: ricarica la finestra (Palette comandi → "Reload Window") oppure chiudi e riapri la chat dell’AI.',
-          'Più sessioni insieme vanno benissimo: il tempo reale conta una volta, più un bonus parallelo per quelle in più.',
+          'Più sessioni insieme vanno benissimo: ognuna che finisce conta come un task, il tempo reale si paga una volta, più un bonus parallelo per quelle in più. I subagenti dentro una conversazione fanno parte del suo task. Una sessione rimasta aperta per sbaglio (interrotta, crash) si chiude da sola dopo 2 ore.',
         ],
       },
       {

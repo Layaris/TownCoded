@@ -130,19 +130,31 @@ _Last update: 2026-11-23_
   the live sockets, no extra requests) with a list of who is on and who was
   seen in the last week; the yokai raid is a small pill that opens a card.
 
+- **Parallel tasks and ghost sessions** (reports from players): every session
+  that ends counts as a task of its own (80 parallel sessions = 80 tasks; Ki
+  still pays the real time once plus the parallel bonus). Ended sessions are
+  remembered for 24 h (`ended_sessions`, migration 15), so a repeated `end`
+  (second Stop, turn woken by a background job, SessionEnd after Stop) is
+  ignored instead of closing another running session. Ghost sessions (no
+  `end` ever) are closed automatically by the cron after 2 hours, without
+  pay (was 4 h). join.md adds a `SessionEnd` hook for Claude Code. Parallel
+  pay no longer reaches unclaimed agents; raid mission counts parallel minutes.
+
 ## Next up
 
 **Live since 2026-11-23** at https://towncoded.tyrigi.workers.dev (every push to
-`main` deploys after the tests). Tests: 94 engine + 21 worker, browser smoke.
+`main` deploys after the tests). Tests: 98 engine + 21 worker, browser smoke.
 See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
 then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
 messages, growth, legal pages, expansions.
 
 ## Known issues / watch list
 
-- Players whose AI never sends `end` stay "working" with 0 tasks: they must
-  update their hooks (re-read `join.md`) and reopen sessions. An open session
-  is dropped without pay after 4 hours.
+- Players whose AI never sends `end` stay "working" for up to 2 hours (then
+  the cron closes the session without pay): they should update their hooks
+  (re-read `join.md`, now with `SessionEnd`) and reopen sessions.
+- Subagents inside one Claude Code conversation are one task (hooks only see
+  the conversation's prompt and Stop).
 - Web Push needs the `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` secrets (not set
   yet); in-app notices work without them.
 - Owner-level bans are not implemented (see ROADMAP).

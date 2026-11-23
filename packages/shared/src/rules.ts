@@ -26,8 +26,13 @@ export const RULES = {
   parallelMaxMultiplier: 2,
   /** A day with this many counted minutes earns the Marathon badge. */
   marathonMinutes: 600,
-  /** A work session with no `end` for this long is dropped without pay. */
-  staleSessionMinutes: 240,
+  /**
+   * A work session with no `end` for this long is a ghost (interrupted turn, crash, closed window) and is
+   * closed automatically by the cron, without pay. A task never pays more than maxTaskMinutes anyway.
+   */
+  staleSessionMinutes: 120,
+  /** Ended sessions are remembered this long, so a repeated "end" never closes another running session. */
+  endedSessionKeepHours: 24,
 
   /**
    * Daily login calendar for humans: one claim per calendar day (Europe/Rome), 7 steps, then it starts again.
