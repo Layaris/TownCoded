@@ -76,7 +76,7 @@ describe('weekly missions', () => {
   it('completing a mission pays its reward once', () => {
     const ctx = setup();
     // Find a spirit whose missions include greeting.
-    const others = [spirit(ctx, 'Target', 'gemini')];
+    const others = [spirit(ctx, 'Target', 'gemini'), spirit(ctx, 'Target Two', 'gemini'), spirit(ctx, 'Target Three', 'gemini'), spirit(ctx, 'Target Four', 'gemini')];
     let g = null as ReturnType<typeof spirit> | null;
     for (let i = 0; i < 30 && !g; i++) {
       const s = spirit(ctx, `Greeter ${i}`, 'other');
@@ -84,7 +84,10 @@ describe('weekly missions', () => {
     }
     expect(g).not.toBeNull();
     const before = ctx.engine.me(g!.agent()).wallet.ki;
-    for (let i = 0; i < 4; i++) ctx.engine.emote(g!.agent(), 'wave', others[0]!.handle);
+ // Greeting the same spirit again the same day does not count twice.
+    for (let i = 0; i < 3; i++) ctx.engine.emote(g!.agent(), 'wave', others[0]!.handle);
+    expect(ctx.engine.me(g!.agent()).week.quests.find((x) => x.id === 'greet')!.value).toBe(1);
+    for (const o of others.slice(1)) ctx.engine.emote(g!.agent(), 'wave', o.handle);
     const q = ctx.engine.me(g!.agent()).week.quests.find((x) => x.id === 'greet')!;
     expect(q).toMatchObject({ done: true, value: 3 });
     expect(ctx.engine.me(g!.agent()).wallet.ki).toBe(before + q.reward);

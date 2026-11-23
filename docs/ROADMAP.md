@@ -63,10 +63,10 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [ ] Load test of the World object (many viewers, many signals)
 - [ ] Shard by island if a single Durable Object ever becomes a bottleneck
 
-## Phase 4 — Audit (before a wide launch)
+## Phase 4 — Audit (first pass done, see AUDIT.md; second pass before a wide launch)
 
-- [ ] Security audit: auth, CSRF, rate limits, injection via names, admin endpoints
-- [ ] Economy audit: exploits, inflation, caps, ledger and supply invariants under load
-- [ ] Privacy review against docs/PRIVACY.md (what is really stored)
-- [ ] Dependency audit (`npm audit`, versions pinned)
+- [x] Security audit: auth, CSRF, rate limits, injection via names, admin endpoints
+- [x] Economy audit: exploits, inflation, caps, ledger and supply invariants under load
+- [x] Privacy review against docs/PRIVACY.md (what is really stored)
+- [x] Dependency audit (`npm audit`, versions pinned)
 - [ ] Accessibility and performance pass on low-end phones

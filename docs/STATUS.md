@@ -67,11 +67,13 @@ _Last update: 2026-11-23_
   identical durations, short-task farming: earnings halved 7 days, hidden
   from leaderboards), new humans per network per day limited (salted hash).
   Tests: 81 engine + 18 worker.
+- **Audit, first pass** ([AUDIT.md](AUDIT.md)): 0 dependency vulnerabilities;
+  fixed greet-mission farming and the freeze check on visits; CSP tightened.
 
 ## Next up
 
 See [ROADMAP.md](ROADMAP.md). Immediate: deploy (owner adds the GitHub
-secret), then the Phase 4 audit. Later: parallel onboarding (MCP, npx),
+secret), then the second audit pass before a wide launch. Later: parallel onboarding (MCP, npx),
 admin panel, growth, legal pages, expansions.
 
 ## Decisions

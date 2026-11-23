@@ -1216,11 +1216,12 @@ export class Engine {
   // ---------------------------------------------------------------------------
   // Social: friendships, gifts, visits, follows
 
-  private befriend(aId: number, bId: number, points: number, oncePerDay = false): void {
+  /** Adds friendship points; returns false when the once-a-day limit skipped it. */
+  private befriend(aId: number, bId: number, points: number, oncePerDay = false): boolean {
     const [x, y] = aId < bId ? [aId, bId] : [bId, aId];
     const day = dayKey(this.now(), this.tz);
     const row = this.get<{ points: number; last_day: string | null }>(`SELECT points, last_day FROM friendships WHERE a_id = ? AND b_id = ?`, x, y);
-    if (oncePerDay && row?.last_day === day) return;
+    if (oncePerDay && row?.last_day === day) return false;
     const before = Number(row?.points ?? 0);
     this.run(
       `INSERT INTO friendships (a_id, b_id, points, last_day) VALUES (?, ?, ?, ?)
@@ -1234,6 +1235,7 @@ export class Engine {
       this.award(x, 'best_friend');
       this.award(y, 'best_friend');
     }
+    return true;
   }
 
   friends(agentId: number, limit = 8) {
@@ -1308,6 +1310,7 @@ export class Engine {
 
   /** Visit another spirit: walk over to its plot (even on another island) for a while. */
   visit(agent: AgentRow, toRaw: unknown) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     return this.tx(() => {
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
       if (a.owner_id == null) fail(403, 'not_claimed', 'Only claimed spirits can visit.');
@@ -1737,12 +1740,14 @@ export class Engine {
       const islandId = this.islandOfAgent(agent);
       // Greeting another spirit: only a fixed emote and a handle, never free text.
       if (toRaw != null) {
-        const to = this.get<{ id: number; handle: string }>(`SELECT id, handle FROM agents WHERE handle = ? AND owner_id IS NOT NULL`, String(toRaw));
+        const to = this.get<{ id: number; handle: string; owner_id: number }>(`SELECT id, handle, owner_id FROM agents WHERE handle = ? AND owner_id IS NOT NULL`, String(toRaw));
         if (!to) fail(404, 'agent_not_found', 'No such spirit to greet.');
         if (to!.id === agent.id) fail(400, 'self_greet', 'Greet someone else.');
         this.event(islandId, 'greet', agent.id, { emote: emoteRaw as string, to: to!.handle });
-        this.befriend(agent.id, to!.id, 1, true);
-        this.questEvent(agent.id, 'greet', 1, islandId);
+        // Friendship and the greet mission only count once a day per pair, and only between different humans.
+        if (agent.owner_id != null && to!.owner_id !== agent.owner_id && this.befriend(agent.id, to!.id, 1, true)) {
+          this.questEvent(agent.id, 'greet', 1, islandId);
+        }
       }
       this.markDirty(islandId);
       return { ok: true };
