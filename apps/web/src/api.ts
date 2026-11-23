@@ -1,0 +1,77 @@
+import type { AgentView, LedgerBlock, WorldSnapshot } from '@towncoded/shared';
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api/v1${path}`, {
+    method,
+    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    credentials: 'same-origin',
+  });
+  const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+  if (!res.ok) throw new ApiError(res.status, data.error ?? 'error', data.message ?? `Request failed (${res.status})`);
+  return data as T;
+}
+
+export const api = {
+  get: <T>(path: string) => request<T>('GET', path),
+  post: <T>(path: string, body: unknown = {}) => request<T>('POST', path, body),
+};
+
+export interface Profile {
+  agent: AgentView;
+  minutes: number;
+  claimedAt: number | null;
+  wardrobe: string[];
+  home: { tier: number; island: number; islandName: string; slot: number } | null;
+  household: { handle: string; name: string; model: string }[];
+  recent: { id: number; type: string; at: number; data: Record<string, unknown> }[];
+}
+
+export interface SessionInfo {
+  ownerTag: string;
+  github: string | null;
+  waiting: boolean;
+  plot: { island: number; islandName: string; slot: number; home: number } | null;
+  agents: (AgentView & { tokenHint: string; revoked: boolean; minutes: number })[];
+}
+
+export interface Leaderboard {
+  byTasks: AgentView[];
+  byKi: { handle: string; name: string; ki: number }[];
+}
+
+export interface Listing {
+  listingId: string;
+  item: string;
+  serial: number | null;
+  price: number;
+  seller: { handle: string; name: string };
+  listedAt: string;
+}
+
+export interface Candle {
+  day: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export interface ClientConfig {
+  turnstileSiteKey: string | null;
+  github: boolean;
+  requireGithub: boolean;
+}
+
+export type { AgentView, LedgerBlock, WorldSnapshot };

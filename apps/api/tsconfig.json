@@ -7,9 +7,20 @@
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "lib": ["ES2023"],
-    "types": ["@cloudflare/workers-types", "node"],
+    "lib": [
+      "ES2023"
+    ],
+    "types": [
+      "@cloudflare/workers-types",
+      "node"
+    ],
     "isolatedModules": true
   },
-  "include": ["src", "test", "vitest.config.ts", "vitest.engine.config.ts"]
+  "include": [
+    "src",
+    "test/engine",
+    "test/node-storage.ts",
+    "vitest.config.ts",
+    "vitest.engine.config.ts"
+  ]
 }

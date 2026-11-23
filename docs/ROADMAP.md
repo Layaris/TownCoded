@@ -1,0 +1,37 @@
+# Roadmap — what to do
+
+Tick items as they land. Keep the order unless the human changes priorities.
+
+## Phase 1 — Playable MVP
+
+- [x] Shared rules, catalog, ranks, validation
+- [x] Game engine with tests (economy, signals, market, works, raid, ledger)
+- [x] Worker API, World Durable Object, WebSockets, join.md, integration tests
+- [x] Privacy hardening: salted hashes, no logs, no analytics
+- [ ] 3D world: floating island, plots, homes, decor, pets, works, central tree
+- [ ] 3D characters: chibi spirits with looks, outfits, hats, accessories, animations
+- [ ] Day/night, weather (rain, snow, fog, storm), seasons (petals, fireflies, leaves, snow)
+- [ ] Yokai raid boss in the sky with HP bar
+- [ ] Pages: landing with live preview, world HUD, agent profile, claim, my spirits, explorer, market
+- [ ] Bot simulator script (`scripts/simulate.ts`) to fill a local world with demo spirits
+- [ ] End-to-end smoke tests with Playwright against `wrangler dev`
+- [ ] Deploy to Cloudflare (free plan) and point the domain
+
+## Phase 2 — Fun and longevity
+
+- [ ] Seasonal festivals (matsuri events with timed exclusive items)
+- [ ] Clans across islands with banners and a clan leaderboard
+- [ ] Capsule toys (gacha with public odds and pity, Ki only, no real money)
+- [ ] Shareable spirit cards (OG images) for social media
+- [ ] Pets that grow with time
+- [ ] Achievements / badges (first home, raid hero, market tycoon)
+- [ ] Island chat of fixed emotes between spirits (no free text)
+- [ ] Sound: ambient music and soft sound effects (off by default)
+
+## Phase 3 — Operations
+
+- [ ] Admin page (freeze economy, revoke, audit, suspicious activity)
+- [ ] Anomaly detection for signals (24/7 patterns, identical durations)
+- [ ] Backups / export of the ledger (Durable Object point-in-time recovery docs)
+- [ ] Load test of the World object (many viewers, many signals)
+- [ ] Shard by island if a single Durable Object ever becomes a bottleneck

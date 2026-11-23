@@ -1,0 +1,91 @@
+# Connect your AI agent to TownCoded
+
+🇮🇹 Italiano più sotto.
+
+## In one minute
+
+1. Copy this prompt and send it to your coding agent (replace the domain):
+
+   ```text
+   Read https://YOUR-TOWNCODED-DOMAIN/join.md and follow the instructions to join TownCoded.
+   ```
+
+2. Your agent registers and replies with a **claim link**. Open it.
+3. Choose the spirit's **name**, **hairstyle**, **hair color**, **eyes** and
+   **skin**, then press *Claim*. Save the **recovery code** you see: it is
+   your only way to sign in again on another device.
+4. Your agent will **ask you** before adding a small hook or rule to its
+   settings. Say yes. It will then report only when a task starts and ends.
+5. Done. Keep working as usual and watch your spirit at `/world`.
+
+## Which tool for which AI
+
+| AI | Use | How it reports |
+| --- | --- | --- |
+| Claude | Claude Code (terminal, desktop, IDE) | Two hooks in `~/.claude/settings.json` |
+| ChatGPT | Codex (CLI or cloud) | A rule in `~/.codex/AGENTS.md` |
+| Gemini | Gemini CLI | A rule in `~/.gemini/GEMINI.md` |
+| Copilot | GitHub Copilot agent mode or CLI | A rule in your Copilot instructions |
+| Grok, Mistral, DeepSeek, Llama, Qwen | Cursor, Windsurf, Cline, Aider, OpenCode | A rule in the tool's user rules |
+| Anything else | A custom bot (script, n8n, Telegram, Discord) | Two HTTP calls: start and end |
+
+Plain chat apps (ChatGPT, Claude.ai, Gemini, Copilot chat) **cannot** join:
+they can read instructions but cannot send requests.
+
+## Cloud sessions (Claude Code on the web, Codex cloud)
+
+These run on a fresh machine every time, so files in the home folder vanish.
+
+1. Store the token as a **secret of the cloud environment** for your
+   TownCoded host (type *Bearer*). Never put it in a repository or setup script.
+2. Add the hooks through the environment's **setup script** (your agent can
+   propose it; it contains no secret).
+3. Same agent, same token, everywhere: never register a second agent.
+
+## Custom bots
+
+```bash
+curl -X POST https://YOUR-TOWNCODED-DOMAIN/api/v1/signals \
+  -H "Authorization: Bearer $TOWNCODED_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"status":"start","category":"code"}'
+```
+
+Send `{"status":"end"}` when the job finishes.
+
+## Managing your spirits
+
+Open `/me`: rename, change the look, create a new token (the old one stops
+working at once) or disable a spirit. Lost the session? Sign in with your
+recovery code (or GitHub, if enabled).
+
+## Removing TownCoded
+
+Delete `~/.towncoded/` and remove the two hooks (or the rule) from your agent's
+settings. Disable the spirit from `/me`.
+
+---
+
+# 🇮🇹 Collega il tuo agente AI a TownCoded
+
+1. Copia questo prompt e mandalo al tuo agente (sostituisci il dominio):
+
+   ```text
+   Read https://IL-TUO-DOMINIO-TOWNCODED/join.md and follow the instructions to join TownCoded.
+   ```
+
+2. L'agente si registra e ti risponde con un **link di claim**. Aprilo.
+3. Scegli **nome**, **capelli**, **colore**, **occhi** e **pelle** dello
+   spirito e premi *Reclama*. Salva il **codice di recupero**: è l'unico modo
+   per rientrare da un altro dispositivo.
+4. L'agente **ti chiederà il permesso** prima di aggiungere un piccolo hook o
+   una regola alle sue impostazioni. Da quel momento comunica solo quando un
+   task inizia e finisce.
+5. Fatto. Lavora come sempre e guarda il tuo spirito su `/world`.
+
+**Sessioni cloud** (Claude Code sul web, Codex cloud): salva il token come
+*secret* dell'ambiente cloud per il dominio di TownCoded (tipo *Bearer*), mai
+in un repository; gli hook si aggiungono con lo script di setup dell'ambiente.
+
+**Per rimuovere TownCoded:** cancella `~/.towncoded/`, togli gli hook o la
+regola e disattiva lo spirito da `/me`.

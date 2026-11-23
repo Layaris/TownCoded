@@ -1,0 +1,627 @@
+import type { Look } from '@towncoded/shared';
+import { type Part, seeded, shade } from './voxel';
+
+/** Box centered on x/z, standing on y. */
+const B = (cx: number, y: number, cz: number, w: number, h: number, d: number, c: string): Part => [cx - w / 2, y, cz - d / 2, w, h, d, c];
+
+// ---------------------------------------------------------------------------
+// Characters: chibi spirits. Front is +z. Units: voxels (1/8 of a tile).
+
+interface OutfitColors {
+  torso: string;
+  trim?: string;
+  sleeve: string;
+  legs: string;
+  wideLegs?: boolean;
+  belt?: string;
+}
+
+const OUTFITS: Record<string, OutfitColors> = {
+  none: { torso: '#ece7f7', sleeve: '#ece7f7', legs: '#4a4868' },
+  happi: { torso: '#e5484d', trim: '#ffffff', sleeve: '#e5484d', legs: '#2f2d45' },
+  hakama: { torso: '#f4f1ea', trim: '#c9c2b0', sleeve: '#f4f1ea', legs: '#3e63dd', wideLegs: true },
+  kimono: { torso: '#f06aa7', trim: '#ffd6e8', sleeve: '#f06aa7', legs: '#f06aa7', belt: '#ffd166', wideLegs: true },
+  haori: { torso: '#2b2d42', trim: '#12a594', sleeve: '#12a594', legs: '#5c5f7a' },
+  kitsune_robe: { torso: '#f76b15', trim: '#fff4e6', sleeve: '#fff4e6', legs: '#fff4e6', belt: '#c2185b', wideLegs: true },
+  starlight_robe: { torso: '#5b3fa8', trim: '#ffd166', sleeve: '#7b5fd0', legs: '#3d2a7a', belt: '#ffd166', wideLegs: true },
+};
+
+export function outfitOf(id: string | null): OutfitColors {
+  return OUTFITS[id ?? 'none'] ?? OUTFITS.none!;
+}
+
+export function characterBody(look: Look, outfit: string | null, head: string | null, paper = false): Part[] {
+  const o = outfitOf(outfit);
+  const skin = paper ? '#f5f1e6' : look.skin;
+  const hc = look.hairColor;
+  const p: Part[] = [];
+  // Torso (y 3..7)
+  p.push(B(0, 3, 0, 5, 4, 3, o.torso));
+  if (o.trim) {
+    p.push(B(-0.9, 3.4, 1.45, 0.6, 3.6, 0.2, o.trim));
+    p.push(B(0.9, 3.4, 1.45, 0.6, 3.6, 0.2, o.trim));
+  }
+  if (o.belt) p.push(B(0, 4.2, 0, 5.2, 0.9, 3.2, o.belt));
+  // Head (y 7..13)
+  p.push(B(0, 7, 0, 6, 6, 6, skin));
+  if (paper) {
+    // Paper spirit: a talisman mark instead of a face.
+    p.push(B(0, 8.3, 3, 0.6, 3.6, 0.2, '#d62828'));
+    p.push(B(0, 10.6, 3, 2.4, 0.5, 0.2, '#d62828'));
+    p.push(B(-1.6, 9.6, 3.05, 0.7, 0.7, 0.2, '#2b2b2b'));
+    p.push(B(1.6, 9.6, 3.05, 0.7, 0.7, 0.2, '#2b2b2b'));
+    return p;
+  }
+  // Big anime eyes
+  for (const s of [-1, 1]) {
+    p.push(B(s * 1.45, 8.6, 3.0, 1.3, 2.0, 0.2, look.eyes));
+    p.push(B(s * 1.45, 9.9, 3.05, 1.3, 0.7, 0.2, '#1a1426'));
+    p.push(B(s * 1.45 - 0.3, 10.0, 3.12, 0.45, 0.45, 0.2, '#ffffff'));
+    p.push(B(s * 2.35, 8.1, 3.0, 0.9, 0.45, 0.2, '#ff9fb3'));
+  }
+  p.push(B(0, 7.9, 3.0, 0.7, 0.3, 0.2, '#7a3b3b'));
+  // Hair
+  p.push(B(0, 12.4, 0, 6.5, 1.4, 6.5, hc));
+  p.push(B(0, 8.2, -2.95, 6.5, 5.4, 1.1, hc));
+  for (const s of [-1, 1]) p.push(B(s * 3.05, 9.4, -0.4, 0.7, 3.6, 5.6, hc));
+  p.push(B(0, 11.6, 3.0, 6.5, 1.2, 0.6, hc));
+  p.push(B(-1.9, 10.7, 3.0, 1.6, 1.0, 0.6, hc));
+  p.push(B(0.6, 10.9, 3.0, 1.4, 0.8, 0.6, hc));
+  p.push(B(2.4, 10.5, 3.0, 1.0, 1.2, 0.6, hc));
+  const r = seeded(`hair${look.hair}${hc}`);
+  switch (look.hair) {
+    case 'spiky':
+      for (let i = 0; i < 7; i++) p.push(B(-2.4 + r() * 4.8, 13.6, -2.4 + r() * 4.8, 1.3, 1.2 + r() * 1.6, 1.3, hc));
+      for (const s of [-1, 1]) p.push(B(s * 3.4, 11.5, -1, 1, 1.4, 1.4, hc));
+      break;
+    case 'bob':
+      for (const s of [-1, 1]) p.push(B(s * 3.1, 7.6, 0, 0.8, 3, 5, hc));
+      p.push(B(0, 7.4, -2.95, 6.5, 1.2, 1.1, hc));
+      break;
+    case 'long':
+      p.push(B(0, 3.6, -2.7, 6.4, 5, 1.0, hc));
+      for (const s of [-1, 1]) p.push(B(s * 3.05, 6.4, -0.6, 0.7, 3.2, 3.8, hc));
+      break;
+    case 'twintails':
+      for (const s of [-1, 1]) {
+        p.push(B(s * 3.9, 10.6, -1.2, 1.4, 1.4, 1.4, '#ff6fae'));
+        p.push(B(s * 4.1, 5.2, -1.4, 1.7, 5.6, 1.7, hc));
+        p.push(B(s * 4.1, 4.4, -1.4, 1.2, 1, 1.2, hc));
+      }
+      break;
+    case 'bun':
+      p.push(B(0, 13.6, -1.2, 2.8, 2.4, 2.8, hc));
+      p.push(B(0, 13.5, -1.2, 3.1, 0.5, 3.1, '#e63946'));
+      break;
+    default: // messy
+      for (let i = 0; i < 6; i++) p.push(B(-2.6 + r() * 5.2, 13.5, -2.6 + r() * 5.2, 1.6, 0.8 + r(), 1.6, hc));
+      p.push(B(-3.3, 11.8, 2.2, 1, 1, 1, hc));
+  }
+  // Headwear
+  switch (head) {
+    case 'hachimaki':
+      p.push(B(0, 11.3, 0, 6.8, 0.8, 6.8, '#ffffff'));
+      p.push(B(0, 11.25, 3.42, 1, 0.9, 0.2, '#e5484d'));
+      p.push(B(-1.2, 10.4, -3.6, 0.6, 1.6, 0.4, '#ffffff'));
+      p.push(B(0.2, 10.2, -3.6, 0.6, 1.8, 0.4, '#ffffff'));
+      break;
+    case 'kasa':
+      p.push(B(0, 13.3, 0, 11, 0.7, 11, '#d8b46a'));
+      p.push(B(0, 14, 0, 7.6, 0.8, 7.6, '#cfa65a'));
+      p.push(B(0, 14.8, 0, 4.4, 0.8, 4.4, '#c49a50'));
+      p.push(B(0, 15.6, 0, 1.6, 0.6, 1.6, '#b08640'));
+      break;
+    case 'kitsune_mask':
+      p.push(B(3.45, 8.8, 0.2, 0.6, 3.4, 3.4, '#fafafa'));
+      p.push(B(3.8, 10.1, 1.1, 0.2, 0.5, 0.9, '#d62828'));
+      p.push(B(3.8, 10.1, -0.7, 0.2, 0.5, 0.9, '#d62828'));
+      p.push(B(3.45, 12.2, 1.3, 0.6, 1.2, 0.8, '#fafafa'));
+      p.push(B(3.45, 12.2, -0.9, 0.6, 1.2, 0.8, '#fafafa'));
+      break;
+    case 'cat_ears':
+      for (const s of [-1, 1]) {
+        p.push(B(s * 2.1, 13.6, 0.4, 1.8, 1.9, 1.1, '#2b2b2b'));
+        p.push(B(s * 2.1, 13.8, 0.98, 0.9, 1.1, 0.2, '#ff9fb3'));
+      }
+      break;
+    case 'oni_horns':
+      for (const s of [-1, 1]) {
+        p.push(B(s * 1.9, 13.6, 0.6, 1.2, 1.4, 1.2, '#e5484d'));
+        p.push(B(s * 2.1, 15, 0.6, 0.7, 1.1, 0.7, '#ffd166'));
+      }
+      break;
+    case 'halo':
+      p.push(B(0, 15.6, -2.2, 5, 0.6, 0.7, '#ffe066'));
+      p.push(B(0, 15.6, 2.2, 5, 0.6, 0.7, '#ffe066'));
+      p.push(B(-2.2, 15.6, 0, 0.7, 0.6, 3.8, '#ffe066'));
+      p.push(B(2.2, 15.6, 0, 0.7, 0.6, 3.8, '#ffe066'));
+      break;
+  }
+  return p;
+}
+
+/** A leg hanging from the hip (origin at the hip, extends down 3 voxels). */
+export function characterLeg(outfit: string | null): Part[] {
+  const o = outfitOf(outfit);
+  const w = o.wideLegs ? 2.6 : 2;
+  return [B(0, -3, 0, w, 2.4, w, o.legs), B(0, -3, 0.2, 2, 0.7, 2.4, '#3a2b2b')];
+}
+
+/** An arm hanging from the shoulder (origin at the shoulder). */
+export function characterArm(outfit: string | null, skin: string): Part[] {
+  const o = outfitOf(outfit);
+  return [B(0, -2.4, 0, 1.6, 2.4, 1.6, o.sleeve), B(0, -3.4, 0, 1.4, 1.1, 1.4, skin)];
+}
+
+export function accessoryParts(id: string | null): Part[] {
+  switch (id) {
+    case 'fan':
+      return [B(0, -4.2, 1.2, 0.3, 0.8, 0.3, '#5a3a2a'), B(0, -4.4, 2.4, 0.3, 2.8, 2.4, '#ff8fab'), B(0, -3.2, 2.4, 0.32, 0.4, 2.4, '#ffffff')];
+    case 'lantern':
+      return [B(0, -4.0, 1.2, 0.3, 0.3, 1.6, '#5a3a2a'), B(0, -6.2, 2.0, 1.8, 2.2, 1.8, '#ff9f1c'), B(0, -6.4, 2.0, 1.4, 0.3, 1.4, '#3a2b2b')];
+    case 'scroll':
+      return [B(0, -4.6, 1.2, 1.2, 1.2, 3.4, '#f1e3c2'), B(0, -4.6, 1.2, 1.3, 1.3, 0.4, '#b5651d')];
+    case 'bokken':
+      return [B(0, -4.2, 1.0, 0.7, 0.7, 7.5, '#a0703c'), B(0, -4.35, 2.0, 1.2, 1.0, 0.3, '#2b2b2b')];
+    case 'spirit_orb':
+      return [B(1.6, -2.0, 1.6, 1.8, 1.8, 1.8, '#7ee0ff')];
+    default:
+      return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Pets (origin at feet)
+
+export function petParts(id: string): Part[] {
+  switch (id) {
+    case 'neko':
+      return [
+        B(0, 1, 0, 3, 2.4, 4.4, '#f4a261'),
+        B(0, 2.4, 2.4, 3.2, 2.8, 2.8, '#f4a261'),
+        B(-1, 5.2, 2.6, 0.9, 1, 0.9, '#f4a261'),
+        B(1, 5.2, 2.6, 0.9, 1, 0.9, '#f4a261'),
+        B(-0.7, 3.8, 3.82, 0.5, 0.6, 0.2, '#1a1426'),
+        B(0.7, 3.8, 3.82, 0.5, 0.6, 0.2, '#1a1426'),
+        B(0, 3.2, 3.82, 0.5, 0.3, 0.2, '#ff9fb3'),
+        B(0, 2.4, -2.6, 0.8, 3, 0.8, '#e07b39'),
+        ...[-1, 1].flatMap((s) => [B(s * 0.9, 0, 1.4, 0.9, 1, 0.9, '#f4a261'), B(s * 0.9, 0, -1.4, 0.9, 1, 0.9, '#f4a261')]),
+      ];
+    case 'tanuki':
+      return [
+        B(0, 1, 0, 3.6, 2.8, 4.4, '#8b6b4a'),
+        B(0, 2.6, 2.4, 3.4, 2.8, 2.8, '#8b6b4a'),
+        B(0, 3.6, 3.82, 3.0, 0.9, 0.2, '#3a2b20'),
+        B(-0.7, 3.9, 3.9, 0.5, 0.5, 0.2, '#ffffff'),
+        B(0.7, 3.9, 3.9, 0.5, 0.5, 0.2, '#ffffff'),
+        B(-1.1, 5.4, 2.6, 0.9, 0.8, 0.8, '#6b4f36'),
+        B(1.1, 5.4, 2.6, 0.9, 0.8, 0.8, '#6b4f36'),
+        B(0, 1.6, -2.9, 1.8, 1.8, 1.8, '#6b4f36'),
+        B(0, 1.6, -3.9, 1.8, 1.8, 0.6, '#3a2b20'),
+        ...[-1, 1].flatMap((s) => [B(s * 1, 0, 1.4, 1, 1, 1, '#3a2b20'), B(s * 1, 0, -1.4, 1, 1, 1, '#3a2b20')]),
+      ];
+    case 'shiba':
+      return [
+        B(0, 1.2, 0, 3, 2.4, 4.8, '#e9a15b'),
+        B(0, 1.2, 1.2, 2.2, 1.4, 2.4, '#fff4e6'),
+        B(0, 2.6, 2.6, 3, 2.6, 2.6, '#e9a15b'),
+        B(0, 2.6, 3.9, 1.6, 1.2, 1, '#fff4e6'),
+        B(0, 3.5, 4.45, 0.6, 0.4, 0.2, '#1a1426'),
+        B(-0.7, 4.1, 3.92, 0.45, 0.5, 0.2, '#1a1426'),
+        B(0.7, 4.1, 3.92, 0.45, 0.5, 0.2, '#1a1426'),
+        B(-0.9, 5.2, 2.6, 0.9, 1.1, 0.8, '#e9a15b'),
+        B(0.9, 5.2, 2.6, 0.9, 1.1, 0.8, '#e9a15b'),
+        B(0, 3.4, -2.6, 1.4, 1.4, 1.2, '#e9a15b'),
+        B(0, 4.6, -2.2, 1.2, 1, 1, '#fff4e6'),
+        ...[-1, 1].flatMap((s) => [B(s * 0.9, 0, 1.6, 0.9, 1.2, 0.9, '#e9a15b'), B(s * 0.9, 0, -1.6, 0.9, 1.2, 0.9, '#e9a15b')]),
+      ];
+    case 'kitsune':
+      return [
+        B(0, 1.2, 0, 3, 2.6, 5, '#ff7b00'),
+        B(0, 1.2, 1.4, 2.2, 1.6, 2, '#fff4e6'),
+        B(0, 2.8, 2.8, 3.2, 2.8, 2.8, '#ff7b00'),
+        B(0, 2.8, 4.4, 1.6, 1.2, 1.2, '#fff4e6'),
+        B(0, 3.6, 5.0, 0.6, 0.4, 0.2, '#1a1426'),
+        B(-0.7, 4.3, 4.22, 0.5, 0.5, 0.2, '#1a1426'),
+        B(0.7, 4.3, 4.22, 0.5, 0.5, 0.2, '#1a1426'),
+        B(-1, 5.6, 2.8, 1, 1.6, 0.8, '#ff7b00'),
+        B(1, 5.6, 2.8, 1, 1.6, 0.8, '#ff7b00'),
+        B(0, 2.4, -3.6, 2.4, 2.4, 3.2, '#ff7b00'),
+        B(0, 3.4, -5.4, 2, 2, 1.6, '#fff4e6'),
+        ...[-1, 1].flatMap((s) => [B(s * 0.9, 0, 1.8, 0.9, 1.2, 0.9, '#2b2b2b'), B(s * 0.9, 0, -1.6, 0.9, 1.2, 0.9, '#2b2b2b')]),
+      ];
+    case 'baby_dragon':
+      return [
+        B(0, 2, 0, 3.2, 3, 4.6, '#4cc9f0'),
+        B(0, 2.2, 1.2, 2.2, 2.2, 2, '#caf0f8'),
+        B(0, 4.2, 2.6, 3.2, 3, 3.2, '#4cc9f0'),
+        B(-0.8, 5.6, 4.22, 0.6, 0.7, 0.2, '#1a1426'),
+        B(0.8, 5.6, 4.22, 0.6, 0.7, 0.2, '#1a1426'),
+        B(-1, 7.2, 2.2, 0.6, 1.4, 0.6, '#ffd166'),
+        B(1, 7.2, 2.2, 0.6, 1.4, 0.6, '#ffd166'),
+        B(-2.8, 4, -0.4, 2.6, 0.4, 3, '#90e0ef'),
+        B(2.8, 4, -0.4, 2.6, 0.4, 3, '#90e0ef'),
+        B(0, 2.6, -3.4, 1.4, 1.4, 2.6, '#4cc9f0'),
+        B(0, 3.2, -4.8, 0.8, 0.8, 1.4, '#4cc9f0'),
+      ];
+    default:
+      return [B(0, 0, 0, 3, 3, 3, '#cccccc')];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Homes (origin at ground center, door faces +z). Footprint up to ~26 voxels.
+
+export function homeParts(tier: number, accent: string): Part[] {
+  const p: Part[] = [];
+  switch (tier) {
+    case 0: {
+      // Tent
+      const c = '#e9e1cf';
+      for (let i = 0; i < 6; i++) p.push(B(0, i * 1.6, 0, 14 - i * 2.3, 1.6, 14, i % 2 ? c : shade(c, 0.93)));
+      p.push(B(0, 0, 7.05, 3, 5, 0.3, '#3a2b2b'));
+      p.push(B(0, 9.6, 0, 0.8, 2, 0.8, '#8d6e4a'));
+      p.push(B(0, 11.2, 0.8, 0.2, 1.6, 2, accent));
+      break;
+    }
+    case 1: {
+      // Thatched hut
+      p.push(B(0, 0, 0, 16, 1, 14, '#8d6e4a'));
+      p.push(B(0, 1, 0, 14, 7, 12, '#c9a66b'));
+      for (const x of [-7, 7]) for (const z of [-6, 6]) p.push(B(x, 1, z, 1.2, 7, 1.2, '#6b4f3a'));
+      p.push(B(0, 1, 6.05, 3.4, 5.4, 0.3, '#3a2b2b'));
+      p.push(B(0, 4.6, 6.2, 3.8, 2, 0.3, accent));
+      p.push(B(-4.5, 3.5, 6.05, 2.4, 2, 0.3, '#ffe8a3'));
+      for (let i = 0; i < 5; i++) p.push(B(0, 8 + i * 1.4, 0, 18 - i * 3.4, 1.5, 16 - i * 2.2, i % 2 ? '#d8b46a' : '#c49a50'));
+      break;
+    }
+    case 2: {
+      // Minka farmhouse
+      p.push(B(0, 0, 0, 22, 1.4, 18, '#6b4f3a'));
+      p.push(B(0, 1.4, 0.5, 20, 0.6, 18, '#a0703c')); // engawa
+      p.push(B(0, 2, -1, 18, 8, 14, '#efe6d2'));
+      for (const x of [-9, -3, 3, 9]) p.push(B(x, 2, 6.1, 1, 8, 1, '#5a3a2a'));
+      for (const x of [-9, 9]) p.push(B(x, 2, -7.9, 1, 8, 1, '#5a3a2a'));
+      p.push(B(0, 6, 6.1, 18, 0.8, 0.8, '#5a3a2a'));
+      p.push(B(0, 2, 6.1, 4, 5.6, 0.3, '#3a2b2b'));
+      p.push(B(0, 5.2, 6.3, 4.4, 2.4, 0.3, accent));
+      for (const x of [-6, 6]) p.push(B(x, 3.4, 6.1, 3.6, 2.6, 0.3, '#ffe8a3'));
+      for (let i = 0; i < 6; i++) p.push(B(0, 10 + i * 1.5, -1, 24 - i * 3.8, 1.6, 20 - i * 2.6, i % 2 ? '#7a5b3a' : '#6a4d31'));
+      p.push(B(0, 19, -1, 3, 1.5, 12, '#4a3524'));
+      break;
+    }
+    case 3: {
+      // Machiya: two storeys, lattice front, tiled roof
+      p.push(B(0, 0, 0, 20, 1.2, 18, '#5a5a66'));
+      p.push(B(0, 1.2, 0, 18, 8, 15, '#4a3a2e'));
+      for (let x = -7.5; x <= 7.5; x += 1.5) p.push(B(x, 1.6, 7.6, 0.5, 6.8, 0.4, '#a0703c'));
+      p.push(B(0, 2, 7.7, 3.6, 5.6, 0.3, accent));
+      p.push(B(0, 9.2, 0.5, 21, 1.2, 17, '#3d4250'));
+      p.push(B(0, 10.4, -0.5, 17, 6.5, 13, '#efe6d2'));
+      for (const x of [-5, 0, 5]) p.push(B(x, 11.6, 6.1, 3, 3.6, 0.4, '#ffe8a3'));
+      for (const x of [-5, 0, 5]) p.push(B(x, 11.6, 6.3, 0.3, 3.6, 0.3, '#5a3a2a'));
+      for (let i = 0; i < 4; i++) p.push(B(0, 16.9 + i * 1.4, -0.5, 21 - i * 4.4, 1.4, 17 - i * 3, i % 2 ? '#3d4250' : '#2f3340'));
+      p.push(B(-6, 1.2, 9, 1.2, 4, 1.2, '#2b2b2b'));
+      p.push(B(-6, 5.2, 9, 2, 2.4, 2, '#ff6b35'));
+      break;
+    }
+    default: {
+      // Pagoda: three tiers
+      p.push(B(0, 0, 0, 20, 1.6, 20, '#8a8a95'));
+      let y = 1.6;
+      const sizes = [14, 11, 8];
+      sizes.forEach((s, i) => {
+        p.push(B(0, y, 0, s, 6, s, '#c2412d'));
+        for (const x of [-s / 2, s / 2]) for (const z of [-s / 2, s / 2]) p.push(B(x, y, z, 1, 6, 1, '#7a1f12'));
+        if (i === 0) {
+          p.push(B(0, y, s / 2 + 0.05, 3.6, 5, 0.3, '#2b1a14'));
+          p.push(B(0, y + 3.4, s / 2 + 0.3, 4, 2, 0.3, accent));
+        } else {
+          p.push(B(0, y + 1.5, s / 2 + 0.05, 2.4, 2.4, 0.3, '#ffe8a3'));
+        }
+        y += 6;
+        p.push(B(0, y, 0, s + 6, 1.2, s + 6, '#2f3340'));
+        p.push(B(0, y + 1.2, 0, s + 2, 1, s + 2, '#3d4250'));
+        y += 2.2;
+      });
+      p.push(B(0, y, 0, 0.8, 7, 0.8, '#ffd166'));
+      for (let i = 0; i < 4; i++) p.push(B(0, y + 1.5 + i * 1.3, 0, 2.2, 0.4, 2.2, '#ffd166'));
+    }
+  }
+  return p;
+}
+
+// ---------------------------------------------------------------------------
+// Decorations (origin at ground center)
+
+export function decorParts(id: string, season = 'sakura'): Part[] {
+  const r = seeded(id);
+  switch (id) {
+    case 'bamboo': {
+      const p: Part[] = [];
+      for (let i = 0; i < 5; i++) {
+        const x = -3 + r() * 6;
+        const z = -3 + r() * 6;
+        const h = 14 + r() * 8;
+        p.push(B(x, 0, z, 1, h, 1, '#5bb450'));
+        for (let y = 3; y < h; y += 3.5) p.push(B(x, y, z, 1.2, 0.4, 1.2, '#3f8f3a'));
+        p.push(B(x + 1, h - 3, z, 2.4, 0.4, 1, '#7ccf6a'));
+      }
+      return p;
+    }
+    case 'stone_lantern':
+      return [
+        B(0, 0, 0, 4, 1.2, 4, '#8f8f88'),
+        B(0, 1.2, 0, 1.6, 3.4, 1.6, '#a8a8a0'),
+        B(0, 4.6, 0, 3.4, 0.8, 3.4, '#9a9a92'),
+        B(0, 5.4, 0, 2.6, 2.4, 2.6, '#b5b5ad'),
+        B(0, 5.9, 0, 2.7, 1.4, 1.4, '#ffd27a'),
+        B(0, 7.8, 0, 4.4, 1, 4.4, '#8f8f88'),
+        B(0, 8.8, 0, 1.4, 1, 1.4, '#8f8f88'),
+      ];
+    case 'bonsai':
+      return [
+        B(0, 0, 0, 5, 1.8, 3.4, '#8c3b2a'),
+        B(0, 1.8, 0, 0.9, 3.2, 0.9, '#6b4f3a'),
+        B(0.9, 4, 0, 2, 0.8, 0.8, '#6b4f3a'),
+        B(-1, 4.6, 0, 3.4, 1.6, 3, '#3f8f3a'),
+        B(1.8, 5, 0.2, 2.6, 1.4, 2.4, '#4caf50'),
+        B(0.2, 6.2, -0.2, 2.4, 1.2, 2.2, '#5bbf5f'),
+      ];
+    case 'wind_chime':
+      return [B(0, 0, 0, 0.8, 9, 0.8, '#6b4f3a'), B(1.4, 8.4, 0, 3.6, 0.6, 0.6, '#6b4f3a'), B(2.6, 6, 0, 1.6, 1.8, 1.6, '#9ad0ec'), B(2.6, 4.4, 0, 0.4, 1.6, 0.4, '#ffffff'), B(2.6, 3.6, 0, 1, 0.9, 0.2, '#ff8fab')];
+    case 'sakura_tree':
+      return treeParts('sakura', season, 'small');
+    case 'koi_pond': {
+      const p: Part[] = [B(0, 0, 0, 12, 0.6, 9, '#7d7d76')];
+      p.push(B(0, 0.2, 0, 10.4, 0.6, 7.4, '#3fa7d6'));
+      p.push(B(-2, 0.82, 1, 2, 0.2, 0.9, '#ff7f3f'));
+      p.push(B(2.5, 0.82, -1.5, 1.8, 0.2, 0.8, '#ffffff'));
+      p.push(B(2.9, 0.83, -1.5, 0.6, 0.2, 0.8, '#ff4d4d'));
+      p.push(B(-4, 0.82, -2, 1.6, 0.2, 1.6, '#4caf50'));
+      for (let i = 0; i < 6; i++) p.push(B(-6 + r() * 12, 0.4, (r() > 0.5 ? 4 : -4.4) + r() * 0.4, 1.6, 1, 1.4, '#9a9a92'));
+      return p;
+    }
+    case 'torii':
+      return [
+        B(-4.5, 0, 0, 1.4, 12, 1.4, '#d62828'),
+        B(4.5, 0, 0, 1.4, 12, 1.4, '#d62828'),
+        B(0, 9, 0, 11, 1, 1.2, '#d62828'),
+        B(0, 11.6, 0, 14, 1.3, 1.8, '#2b2b2b'),
+        B(0, 11, 0, 13, 0.8, 1.6, '#d62828'),
+        B(0, 9.8, 0.75, 1.6, 1.8, 0.2, '#ffd166'),
+        B(-4.5, 0, 0, 1.8, 1, 1.8, '#2b2b2b'),
+        B(4.5, 0, 0, 1.8, 1, 1.8, '#2b2b2b'),
+      ];
+    case 'ramen_stall':
+      return [
+        B(0, 0, 0, 12, 5, 5, '#a0703c'),
+        B(0, 5, 0, 12.6, 0.6, 5.6, '#6b4f3a'),
+        B(-5.6, 5.6, -2.2, 0.8, 6, 0.8, '#6b4f3a'),
+        B(5.6, 5.6, -2.2, 0.8, 6, 0.8, '#6b4f3a'),
+        B(0, 11.4, 0, 14, 1, 7, '#e9c46a'),
+        B(0, 12.4, 0, 12, 1, 5, '#d4a73c'),
+        B(0, 9, 2.6, 11, 2.4, 0.3, '#e5484d'),
+        B(-6.6, 8, 2.6, 1.6, 2.2, 1.6, '#ff6b35'),
+        B(3, 5.6, 0.5, 1.8, 1.2, 1.8, '#f4f1ea'),
+        B(-2.5, 0, 4, 1.6, 2.6, 1.6, '#6b4f3a'),
+        B(2.5, 0, 4, 1.6, 2.6, 1.6, '#6b4f3a'),
+      ];
+    case 'arcade_cabinet':
+      return [
+        B(0, 0, 0, 4.6, 9, 4, '#7209b7'),
+        B(0, 9, -0.6, 4.6, 2, 2.8, '#560bad'),
+        B(0, 5, 2.05, 3.4, 3, 0.2, '#4cc9f0'),
+        B(0, 3.6, 2.2, 4, 0.9, 1.2, '#3a0ca3'),
+        B(-0.8, 4.5, 2.4, 0.6, 0.6, 0.6, '#ff006e'),
+        B(0.8, 4.5, 2.4, 0.6, 0.6, 0.6, '#ffd166'),
+        B(0, 9.4, 0.85, 4, 1.2, 0.2, '#f72585'),
+      ];
+    case 'golden_lantern':
+      return [
+        B(0, 0, 0, 4.4, 1.2, 4.4, '#b8860b'),
+        B(0, 1.2, 0, 1.6, 4, 1.6, '#daa520'),
+        B(0, 5.2, 0, 3.8, 0.8, 3.8, '#daa520'),
+        B(0, 6, 0, 3, 3, 3, '#ffd166'),
+        B(0, 9, 0, 4.8, 1, 4.8, '#b8860b'),
+        B(0, 10, 0, 2, 1, 2, '#daa520'),
+        B(0, 11, 0, 0.8, 1.2, 0.8, '#ffd166'),
+      ];
+    default:
+      return [B(0, 0, 0, 3, 3, 3, '#cccccc')];
+  }
+}
+
+/** Ground positions of decor spots on a plot (local tile units, front = +z). */
+export const DECOR_SPOTS: readonly [number, number][] = [
+  [-2.6, -1.2],
+  [2.6, -1.2],
+  [-2.6, 0.6],
+  [2.6, 0.6],
+  [-2.2, 2.2],
+  [2.2, 2.2],
+  [-1.2, -2.7],
+  [1.2, -2.7],
+];
+
+// ---------------------------------------------------------------------------
+// Trees
+
+export function treeParts(kind: 'sakura' | 'pine' | 'round', season: string, size: 'small' | 'medium' | 'giant' = 'medium'): Part[] {
+  const r = seeded(`${kind}${size}${season}`);
+  const scale = size === 'giant' ? 3.2 : size === 'small' ? 0.7 : 1;
+  const p: Part[] = [];
+  const trunkH = 10 * scale;
+  const tw = (size === 'giant' ? 2.4 : 1.6) * scale;
+  const trunk = '#6b4f3a';
+  p.push(B(0, 0, 0, tw, trunkH, tw, trunk));
+  let leaf = '#4caf50';
+  let leaf2 = '#5bbf5f';
+  if (kind === 'sakura') {
+    if (season === 'sakura') [leaf, leaf2] = ['#ffb7c5', '#ff9fb8'];
+    else if (season === 'matsuri') [leaf, leaf2] = ['#57b65a', '#6fcf72'];
+    else if (season === 'momiji') [leaf, leaf2] = ['#ff7a3d', '#e5484d'];
+    else [leaf, leaf2] = ['#f2f6ff', '#dfe8f5'];
+  } else if (kind === 'pine') {
+    [leaf, leaf2] = season === 'yuki' ? ['#e9f1fb', '#2f6b3b'] : ['#2f6b3b', '#3a7d46'];
+  } else if (season === 'momiji') [leaf, leaf2] = ['#f4a261', '#e76f51'];
+  else if (season === 'yuki') [leaf, leaf2] = ['#eaf2fb', '#cfdced'];
+
+  if (kind === 'pine') {
+    for (let i = 0; i < 4; i++) p.push(B(0, trunkH * 0.5 + i * 3 * scale, 0, (12 - i * 3) * scale, 3 * scale, (12 - i * 3) * scale, i % 2 ? leaf : leaf2));
+    return p;
+  }
+  // Branches for the giant tree
+  if (size === 'giant') {
+    p.push(B(-3 * scale, trunkH * 0.7, 0, 6 * scale, tw * 0.6, tw * 0.6, trunk));
+    p.push(B(2.5 * scale, trunkH * 0.8, 1, tw * 0.6, tw * 0.6, 5 * scale, trunk));
+  }
+  const n = size === 'giant' ? 26 : 9;
+  for (let i = 0; i < n; i++) {
+    const w = (4 + r() * 4) * scale;
+    p.push(B((r() - 0.5) * 9 * scale, trunkH + (r() - 0.3) * 4 * scale, (r() - 0.5) * 9 * scale, w, (3 + r() * 2.4) * scale, w, r() > 0.5 ? leaf : leaf2));
+  }
+  p.push(B(0, trunkH + 1.5 * scale, 0, 9 * scale, 4 * scale, 9 * scale, leaf));
+  return p;
+}
+
+// ---------------------------------------------------------------------------
+// Public works (origin at ground center)
+
+export function workParts(id: string): Part[] {
+  switch (id) {
+    case 'paper_lantern_post':
+      return [B(0, 0, 0, 0.8, 10, 0.8, '#5a3a2a'), B(1.2, 9.4, 0, 2.6, 0.5, 0.5, '#5a3a2a'), B(2.2, 6.4, 0, 2.2, 3, 2.2, '#ff8a5b'), B(2.2, 6.2, 0, 1.6, 0.3, 1.6, '#2b2b2b'), B(2.2, 9.4, 0, 1.6, 0.3, 1.6, '#2b2b2b')];
+    case 'well':
+      return [
+        B(0, 0, 0, 8, 4, 8, '#9a9a92'),
+        B(0, 3.6, 0, 6, 0.6, 6, '#2f6fa3'),
+        B(-3.4, 4, 0, 0.8, 7, 0.8, '#6b4f3a'),
+        B(3.4, 4, 0, 0.8, 7, 0.8, '#6b4f3a'),
+        B(0, 10.6, 0, 9.4, 0.8, 4, '#7a5b3a'),
+        B(0, 11.4, 0, 7, 0.8, 3, '#6a4d31'),
+        B(0, 7.5, 0, 6.4, 0.5, 0.5, '#5a3a2a'),
+        B(0.6, 5.6, 0, 1.4, 1.6, 1.4, '#a0703c'),
+      ];
+    case 'notice_board':
+      return [
+        B(-4.5, 0, 0, 1, 11, 1, '#6b4f3a'),
+        B(4.5, 0, 0, 1, 11, 1, '#6b4f3a'),
+        B(0, 4, 0, 9, 6, 0.6, '#a0703c'),
+        B(-2.5, 5, 0.35, 2.4, 3, 0.2, '#f1e3c2'),
+        B(0.6, 6, 0.35, 2.2, 2.8, 0.2, '#fff3b0'),
+        B(3, 4.8, 0.35, 1.8, 2.4, 0.2, '#ffd6e8'),
+        B(0, 10.6, 0, 11, 1, 2.4, '#7a5b3a'),
+      ];
+    case 'shrine':
+      return [
+        B(0, 0, 0, 22, 2, 18, '#9a9a92'),
+        B(0, 2, 0, 16, 1, 14, '#a0703c'),
+        B(0, 3, -1, 14, 8, 10, '#f4f1ea'),
+        ...[-7, 7].flatMap((x) => [B(x, 3, 4, 1.2, 8, 1.2, '#d62828'), B(x, 3, -6, 1.2, 8, 1.2, '#d62828')]),
+        B(0, 3, 4.2, 4, 3, 1.4, '#6b4f3a'),
+        B(0, 6.4, 4.4, 2.6, 2.6, 0.6, '#ffd166'),
+        B(0, 11, -1, 20, 1.4, 16, '#2f6b3b'),
+        B(0, 12.4, -1, 15, 1.4, 12, '#2a5e34'),
+        B(0, 13.8, -1, 9, 1.4, 8, '#245030'),
+        B(0, 15.2, -1, 18, 1, 1.4, '#ffd166'),
+        B(-9, 0, 10, 3, 5, 3, '#a8a8a0'),
+        B(9, 0, 10, 3, 5, 3, '#a8a8a0'),
+        B(-9, 5, 10, 2.4, 2.4, 3.4, '#b5b5ad'),
+        B(9, 5, 10, 2.4, 2.4, 3.4, '#b5b5ad'),
+      ];
+    case 'ramen_alley':
+      return [...decorParts('ramen_stall'), ...decorParts('ramen_stall').map((q) => [q[0] + 15, q[1], q[2], q[3], q[4], q[5], q[6] === '#e5484d' ? '#3e63dd' : q[6]] as Part)];
+    case 'onsen': {
+      const p: Part[] = [B(0, 0, 0, 22, 1, 16, '#7d7d76'), B(0, 0.4, 0, 18, 1, 12, '#8fd3e8')];
+      const r = seeded('onsen');
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2;
+        p.push(B(Math.cos(a) * 10, 0.6, Math.sin(a) * 7, 2.4 + r() * 1.6, 1.6 + r() * 1.6, 2.4, '#9a9a92'));
+      }
+      p.push(B(0, 0, -9, 20, 8, 1, '#a0703c'));
+      p.push(B(0, 8, -9, 22, 1, 3, '#6a4d31'));
+      p.push(B(-8, 1.4, 4, 2, 0.4, 3, '#ffffff'));
+      return p;
+    }
+    case 'arcade_hall':
+      return [
+        B(0, 0, 0, 20, 12, 14, '#3a0ca3'),
+        B(0, 12, 0, 21, 1.2, 15, '#240046'),
+        B(0, 0, 7.05, 5, 7, 0.3, '#10002b'),
+        B(0, 8.4, 7.1, 16, 3, 0.3, '#f72585'),
+        B(-6.5, 2, 7.1, 3.6, 4, 0.3, '#4cc9f0'),
+        B(6.5, 2, 7.1, 3.6, 4, 0.3, '#4cc9f0'),
+        B(-9.8, 13.2, 6, 1, 4, 1, '#ffd166'),
+        B(9.8, 13.2, 6, 1, 4, 1, '#ffd166'),
+      ];
+    case 'great_torii':
+      return decorParts('torii').map((q) => [q[0] * 3, q[1] * 3, q[2] * 3, q[3] * 3, q[4] * 3, q[5] * 3, q[6]] as Part);
+    case 'sky_pagoda':
+      return homeParts(4, '#ffd166').map((q) => [q[0] * 1.8, q[1] * 1.8, q[2] * 1.8, q[3] * 1.8, q[4] * 1.8, q[5] * 1.8, q[6]] as Part);
+    case 'sky_bridge': {
+      const p: Part[] = [];
+      for (let i = 0; i < 26; i++) {
+        const z = i * 4;
+        const sag = Math.sin((i / 25) * Math.PI) * -3;
+        p.push(B(0, sag, z, 8, 0.8, 3.2, i % 2 ? '#a0703c' : '#8d6e4a'));
+        if (i % 3 === 0) for (const x of [-4.2, 4.2]) p.push(B(x, sag, z, 0.6, 5, 0.6, '#6b4f3a'));
+      }
+      for (const x of [-4.2, 4.2]) for (let i = 0; i < 26; i++) p.push(B(x, Math.sin((i / 25) * Math.PI) * -3 + 4.4, i * 4, 0.3, 0.3, 4, '#d8b46a'));
+      return p;
+    }
+    default:
+      return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Yokai bosses: big, chunky, a little silly.
+
+export function yokaiParts(id: string, color: string): Part[] {
+  const dark = shade(color, 0.6);
+  const p: Part[] = [B(0, 0, 0, 18, 16, 16, color), B(0, 16, 0, 14, 4, 12, dark)];
+  // Eyes and mouth
+  for (const s of [-1, 1]) {
+    p.push(B(s * 4, 9, 8.05, 4, 4, 0.4, '#ffffff'));
+    p.push(B(s * 4, 9.6, 8.3, 2, 2.4, 0.4, '#1a1426'));
+  }
+  p.push(B(0, 4, 8.05, 8, 2, 0.4, '#1a1426'));
+  for (const x of [-3, 0, 3]) p.push(B(x, 5.2, 8.2, 1.4, 1, 0.4, '#ffffff'));
+  switch (id) {
+    case 'bakeneko':
+      for (const s of [-1, 1]) p.push(B(s * 5.5, 20, 0, 4, 5, 4, color));
+      p.push(B(0, 6, -11, 3, 3, 6, dark), B(0, 9, -15, 3, 8, 3, color));
+      break;
+    case 'kappa':
+      p.push(B(0, 20, 0, 10, 1.4, 10, '#e9f5db'), B(0, 6, -9, 16, 12, 3, '#386641'));
+      break;
+    case 'tengu':
+      p.push(B(0, 8, 10, 2.4, 2.4, 8, '#9d0208'), B(0, 20, 0, 16, 1.4, 16, '#2b2b2b'));
+      for (const s of [-1, 1]) p.push(B(s * 14, 6, -2, 10, 12, 1.4, '#2b2b2b'));
+      break;
+    case 'nurikabe':
+      p.push(B(0, 0, 0, 26, 22, 6, '#8d99ae'));
+      for (let i = 0; i < 6; i++) p.push(B(-10 + i * 4, 18, 3.2, 2, 1, 0.4, '#d90429'));
+      break;
+    case 'jorogumo':
+      for (let i = 0; i < 4; i++) for (const s of [-1, 1]) p.push(B(s * (11 + i), -6 + i * 2, -6 + i * 4, 10, 1.4, 1.4, dark));
+      break;
+    default:
+      p.push(B(0, -6, 0, 22, 6, 20, '#0077b6'));
+  }
+  return p;
+}
+
+// ---------------------------------------------------------------------------
+
+export function cloudParts(seed: string): Part[] {
+  const r = seeded(seed);
+  const p: Part[] = [];
+  const n = 5 + Math.floor(r() * 6);
+  for (let i = 0; i < n; i++) {
+    const w = 8 + r() * 12;
+    p.push(B((r() - 0.5) * 30, r() * 4, (r() - 0.5) * 14, w, 3 + r() * 4, w * 0.7, r() > 0.3 ? '#ffffff' : '#eef1ff'));
+  }
+  return p;
+}

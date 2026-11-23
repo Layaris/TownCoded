@@ -1,7 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Weather } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
-import { sha256Hex } from './engine/util.js';
 import type { Env } from './env.js';
 import { RateLimiter } from './ratelimit.js';
 
@@ -46,7 +45,7 @@ export class World extends DurableObject<Env> {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
     const url = new URL(request.url);
     const island = Math.max(1, Math.floor(Number(url.searchParams.get('island')) || 1));
-    const ipTag = `ip:${sha256Hex(`ws|${request.headers.get('cf-connecting-ip') ?? 'local'}`).slice(0, 16)}`;
+    const ipTag = `ip:${this.engine.privateHash('ws', request.headers.get('cf-connecting-ip') ?? 'local').slice(0, 16)}`;
     if (this.ctx.getWebSockets(ipTag).length >= MAX_SOCKETS_PER_IP) return new Response('Too many connections', { status: 429 });
     if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return new Response('World is full of viewers, try later', { status: 503 });
     const pair = new WebSocketPair();

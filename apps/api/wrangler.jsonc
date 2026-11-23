@@ -20,5 +20,6 @@
     "WEATHER_LON": "135.7681",
     "GITHUB_MIN_AGE_DAYS": "30"
   },
-  "observability": { "enabled": true }
+  // Request logs are off: TownCoded collects no analytics. Turn on only to debug.
+  "observability": { "enabled": false }
 }

@@ -189,6 +189,11 @@ export class Engine {
     }
   }
 
+  /** Salted one-way hash for anything derived from IPs or client labels. */
+  privateHash(purpose: string, value: string): string {
+    return sha256Hex(`${purpose}|${this.meta('salt') ?? ''}|${value}`);
+  }
+
   takeDirty(): number[] {
     const d = [...this.dirty];
     this.dirty.clear();
@@ -204,6 +209,8 @@ export class Engine {
     this.storage.transactionSync(() => {
       const genesis = sha256Hex(`towncoded-genesis|${randomBytes(16).join(',')}`);
       this.setMeta('genesis_hash', genesis);
+      // Secret salt: hashes of IPs and session labels cannot be reversed by brute force.
+      this.setMeta('salt', hexBytes(randomBytes(32)));
       this.setMeta('ledger_head', genesis);
       this.setMeta('minted', 0);
       this.setMeta('burned', 0);
@@ -726,7 +733,7 @@ export class Engine {
     const status = input.status;
     if (status !== 'start' && status !== 'end') fail(400, 'bad_status', 'status must be "start" or "end".');
     const category = input.category == null ? null : isCategory(input.category) ? input.category : fail(400, 'bad_category', `category must be one of: ${CATEGORIES.join(', ')}.`);
-    const sessionHash = sha256Hex(`session|${sessionKey}`).slice(0, 32);
+    const sessionHash = this.privateHash('session', sessionKey).slice(0, 32);
     return this.tx(() => {
       const now = this.now();
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
@@ -1267,7 +1274,7 @@ export class Engine {
     return this.tx(() => {
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL`, String(handle));
       if (!a) fail(404, 'agent_not_found', 'No such agent.');
-      const viewer = sha256Hex(`cheer|${viewerKey}`).slice(0, 24);
+      const viewer = this.privateHash('cheer', viewerKey).slice(0, 24);
       const last = this.get<{ at: number }>(`SELECT at FROM cheers WHERE agent_id = ? AND viewer = ?`, a!.id, viewer);
       const now = this.now();
       if (last && now - Number(last.at) < RULES.cheerCooldownMinutes * 60_000) fail(429, 'cheer_cooldown', 'You cheered for this spirit recently.');
@@ -1722,6 +1729,10 @@ function tradeOf(categories: string): string | null {
   let n = 0;
   for (const [k, v] of Object.entries(cats)) if (v > n && k in TRADES) [best, n] = [k, v];
   return best;
+}
+
+function hexBytes(b: Uint8Array): string {
+  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 
 function base64url6(): string {

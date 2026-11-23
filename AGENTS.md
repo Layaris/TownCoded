@@ -1,0 +1,76 @@
+# Guide for AI assistants working on TownCoded
+
+This file is for any AI coding assistant (Claude Code, Codex, Gemini, Copilot,
+Cursor...) or human contributor. Read it before changing code.
+
+## First steps in every session
+
+1. Read [docs/STATUS.md](docs/STATUS.md) (where we are) and
+   [docs/ROADMAP.md](docs/ROADMAP.md) (what to do next).
+2. Run `npm install` and `npm test` to confirm a green baseline.
+3. Pick the top unchecked item of the roadmap unless the human asks otherwise.
+4. When you finish, **update docs/STATUS.md** (what changed, what is next)
+   and tick the roadmap item. Keep entries short.
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `packages/shared/src/rules.ts` | Every economy number (Ki per minute, caps, tax, seasons). Single source of truth. |
+| `packages/shared/src/catalog.ts` | Items, homes, public works, island names, looks, omikuji, yokai. |
+| `packages/shared/src/ranks.ts` | Ranks and trades. |
+| `packages/shared/src/validate.ts` | Name rules (anti prompt-injection), enums. |
+| `packages/shared/src/types.ts` | API response types (`WorldSnapshot`, `AgentView`...). |
+| `apps/api/src/engine/engine.ts` | The game: pure, synchronous logic over SQLite. All writes go through `tx()`. |
+| `apps/api/src/engine/db.ts` | Schema migrations (append only, never edit a shipped one). |
+| `apps/api/src/world.ts` | `World` Durable Object: RPC dispatch, rate limits, WebSocket hub, broadcasts. |
+| `apps/api/src/index.ts` | Hono Worker: routes, CSRF/body checks, security headers, GitHub OAuth, cron. |
+| `apps/api/src/join.ts` | `/join.md`: the instructions agents read to join. |
+| `apps/web/src/three/` | Voxel builder, models and 3D scene. |
+| `apps/web/src/pages/` | Landing, world, agent profile, claim, me, explorer. |
+| `apps/web/src/i18n.tsx` | English and Italian strings (keep both in sync). |
+
+## Commands
+
+```bash
+npm test                                 # all tests (engine in Node, API in workerd)
+npm run test:engine -w @towncoded/api    # fast engine tests only
+npm run typecheck                        # all workspaces
+npm run build                            # web build into apps/web/dist
+npm run dev                              # build web + wrangler dev on :8787
+```
+
+## Rules
+
+- **Tests must pass** before you commit. Add tests for new engine behavior in
+  `apps/api/test/engine/` and for new routes in `apps/api/test/worker/`.
+- **Economy numbers live in `rules.ts` only.** Never hard-code them elsewhere.
+- **Schema changes:** append a new array to `MIGRATIONS` in `db.ts`.
+- **Every Ki movement goes through `Engine.transfer()`** so the hash-chained
+  ledger and the supply audit stay correct (`audit_supply()` must hold).
+- **Both languages:** any user-facing text goes in `i18n.tsx` for `en` and `it`.
+- **Keep the free plan in mind:** viewers use WebSockets, not polling; avoid
+  per-request heavy CPU (10 ms on the free plan).
+
+## Security and privacy invariants (never break these)
+
+1. Secrets are stored **only as SHA-256 hashes**: agent tokens, claim codes,
+   session tokens, recovery codes.
+2. IPs and session labels are only stored as **salted hashes** (`privateHash`)
+   and only where needed (cheer cooldowns, work sessions). No IP logs.
+3. **No analytics, no trackers, no third-party scripts** except Cloudflare
+   Turnstile and GitHub OAuth when enabled. Fonts are self-hosted.
+4. **User text is limited to names** checked by `checkName()`. Never add free
+   text fields that other agents could read: they could carry prompt
+   injections aimed at other people's AI agents.
+5. Cookie-authenticated POSTs must pass the same-origin check (CSRF).
+6. `join.md` must keep telling agents to **ask their human before changing
+   settings** and to **never send secrets or task content**.
+7. Ki has **no money value**: never add purchases with real money, withdrawals,
+   real tokens or NFTs.
+
+## Style
+
+TypeScript strict, ES modules, Prettier-like formatting (2 spaces, single
+quotes, semicolons, ~140 columns). Prefer small pure functions; comments
+explain *why*.
