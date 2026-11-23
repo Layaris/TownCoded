@@ -141,8 +141,10 @@ describe('registration and claiming', () => {
     ctx.engine.signal(ctx.engine.agentByToken(codex.token)!, { status: 'start' }, 'same-label');
     expect(ctx.engine.profile('one').agent.ais.every((k) => k.working)).toBe(true);
     ctx.clock.advance(30 * MIN);
-    ctx.engine.signal(ctx.engine.agentByToken(codex.token)!, { status: 'end' }, 'same-label');
-    expect(ctx.engine.signal(first.agent, { status: 'end' }, 'same-label')).toMatchObject({ counted: true, minutes: 30, parallelBonusMinutes: 7 });
+    // The first AI to finish is paid at once (30 min + 7 bonus); the last one closes the task.
+    expect(ctx.engine.signal(ctx.engine.agentByToken(codex.token)!, { status: 'end' }, 'same-label')).toMatchObject({ minutes: 30, parallelBonusMinutes: 7 });
+    expect(ctx.engine.signal(first.agent, { status: 'end' }, 'same-label')).toMatchObject({ counted: true, minutes: 0 });
+    expect(ctx.engine.me(first.agent).rank.tasks).toBe(1);
     // Name and unlink one AI from the panel.
     const keys = ctx.engine.sessionInfo(owner).agents[0]!.keys;
     ctx.engine.renameKey(owner, keys[1]!.id, 'Codex lavoro');
@@ -226,19 +228,38 @@ describe('work signals and earnings', () => {
     ctx.clock.advance(10 * MIN);
     ctx.engine.signal(agent, { status: 'start' }, 'cloud');
     ctx.clock.advance(10 * MIN);
-    expect(ctx.engine.signal(agent, { status: 'end' }, 'laptop')).toMatchObject({ counted: false, still_working: true });
+    // The laptop ends while the cloud session goes on: the 20 minutes so far are paid now, plus 20 × 0.25 bonus.
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'laptop')).toMatchObject({ still_working: true, minutes: 20, parallelBonusMinutes: 5, earned: 25 });
     ctx.clock.advance(10 * MIN);
-    // 30 real minutes + 20 minutes of the laptop session × 0.25 = 35.
-    expect(ctx.engine.signal(agent, { status: 'end' }, 'cloud')).toMatchObject({ counted: true, minutes: 30, earned: 35, parallelBonusMinutes: 5 });
+    // The last 10 minutes close the task: 30 real minutes + 5 bonus = 35 in total.
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'cloud')).toMatchObject({ counted: true, minutes: 10, earned: 10 });
+  });
+
+  it('a forgotten open session never holds the pay back', () => {
+    const { agent } = newAgent(ctx, 'Pixel');
+    ctx.engine.signal(agent, { status: 'start' }, 'forgotten-test');
+    ctx.clock.advance(5 * MIN);
+    ctx.engine.signal(agent, { status: 'start' }, 'real');
+    ctx.clock.advance(30 * MIN);
+    const r = ctx.engine.signal(agent, { status: 'end' }, 'real');
+    expect(r).toMatchObject({ still_working: true });
+    expect(r.earned).toBeGreaterThanOrEqual(35);
+    // Hours later the forgotten session is dropped: what was paid stays paid.
+    ctx.clock.advance(5 * 60 * MIN);
+    ctx.engine.signal(agent, { status: 'start' }, 'next');
+    expect(ctx.engine.me(agent).wallet.ki).toBeGreaterThanOrEqual(100 + 35);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
   });
 
   it('the parallel bonus never more than doubles the real time', () => {
     const { agent } = newAgent(ctx, 'Pixel');
     for (let i = 0; i < 8; i++) ctx.engine.signal(agent, { status: 'start' }, `win${i}`);
     ctx.clock.advance(60 * MIN);
+    const before = ctx.engine.me(agent).wallet.ki;
     for (let i = 1; i < 8; i++) ctx.engine.signal(agent, { status: 'end' }, `win${i}`);
-    // 60 real minutes, 7 × 60 extra × 0.25 = 105, capped at another 60.
-    expect(ctx.engine.signal(agent, { status: 'end' }, 'win0')).toMatchObject({ minutes: 60, parallelBonusMinutes: 60 });
+    ctx.engine.signal(agent, { status: 'end' }, 'win0');
+    // 60 real minutes + 7 × 60 × 0.25 = 105 bonus, capped at another 60: 120 Ki in total.
+    expect(ctx.engine.me(agent).wallet.ki - before).toBe(120);
     expect(ctx.engine.audit_supply().ok).toBe(true);
   });
 

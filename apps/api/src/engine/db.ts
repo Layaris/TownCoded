@@ -377,6 +377,8 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE work_sessions ADD COLUMN key_id INTEGER`,
     `ALTER TABLE agents ADD COLUMN merged_into INTEGER`,
   ],
+  // 13: pay as sessions end, even while another session stays open (a forgotten session no longer blocks pay).
+  [`ALTER TABLE agents ADD COLUMN paid_ms INTEGER NOT NULL DEFAULT 0`, `ALTER TABLE agents ADD COLUMN bonus_paid_ms INTEGER NOT NULL DEFAULT 0`],
 ];
 
 export function migrate(storage: Storage): void {
