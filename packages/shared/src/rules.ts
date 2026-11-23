@@ -5,16 +5,21 @@
 export const RULES = {
   /** Ki earned per counted minute of work, before the season multiplier. */
   kiPerMinute: 1,
-  /** A task shorter than this does not count. */
+  /** A task shorter than this is not paid on its own: its time is banked and paid once the day's short tasks add up to this. */
   minTaskMinutes: 2,
   /** Minutes counted at most for one task. */
   maxTaskMinutes: 90,
   /** After this many Ki in a day, earnings are halved. */
   dailySoftCap: 150,
-  /** Hard cap of Ki earned in one day. */
-  dailyHardCap: 300,
-  /** Counted tasks per day at most. */
-  dailyTaskCap: 50,
+  /** After this many Ki in a day, earnings drop to a quarter (long days still pay, just slower). */
+  dailyLateCap: 300,
+  dailyLateRate: 0.25,
+  /** Hard cap of Ki earned in one day (reached after about 18 hours of work). */
+  dailyHardCap: 450,
+  /** Counted tasks per day at most (banked short tasks do not use it). */
+  dailyTaskCap: 200,
+  /** A day with this many counted minutes earns the Marathon badge. */
+  marathonMinutes: 600,
   /** A work session with no `end` for this long is dropped without pay. */
   staleSessionMinutes: 240,
 
@@ -148,4 +153,28 @@ export function floorPrice(tier: number): number {
 /** Cost of the next island ascension level. */
 export function ascensionCost(level: number): number {
   return Math.round((RULES.ascensionBase * RULES.ascensionGrowth ** level) / 100) * 100;
+}
+
+/**
+ * Ki actually earned for `gross` full-rate Ki when `already` Ki were earned today:
+ * full rate up to the soft cap, half up to the late cap, a quarter after, never past the hard cap.
+ */
+export function dailyEarn(already: number, gross: number): number {
+  const bands: [number, number][] = [
+    [RULES.dailySoftCap, 1],
+    [RULES.dailyLateCap, 0.5],
+    [RULES.dailyHardCap, RULES.dailyLateRate],
+  ];
+  let at = already;
+  let left = gross;
+  let earned = 0;
+  for (const [limit, rate] of bands) {
+    if (left <= 0) break;
+    if (at >= limit) continue;
+    const use = Math.min(left, (limit - at) / rate);
+    earned += use * rate;
+    at += use * rate;
+    left -= use;
+  }
+  return Math.floor(earned + 1e-9);
 }

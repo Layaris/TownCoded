@@ -333,6 +333,8 @@ export const MIGRATIONS: string[][] = [
       PRIMARY KEY (agent_id, island_id)
     )`,
   ],
+  // 8: short tasks bank their time per day and get paid once they add up.
+  [`ALTER TABLE daily ADD COLUMN short_ms INTEGER NOT NULL DEFAULT 0`],
 ];
 
 export function migrate(storage: Storage): void {

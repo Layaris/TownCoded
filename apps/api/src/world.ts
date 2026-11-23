@@ -318,6 +318,13 @@ export class World extends DurableObject<Env> {
       case 'rename':
         e.rename(this.owner(cx), b.handle, b.name);
         return ok({ ok: true });
+      // The human shops and dresses their own spirit from the dashboard, with the spirit's Ki.
+      case 'sessionShop':
+        return ok(e.shop(e.ownedAgentRow(this.owner(cx), b.handle)));
+      case 'sessionPurchase':
+        return ok(e.purchase(e.ownedAgentRow(this.owner(cx), b.handle), b.item));
+      case 'sessionWear':
+        return ok(e.wear(e.ownedAgentRow(this.owner(cx), b.handle), { slot: b.slot, item: b.item }));
       case 'look':
         e.setLook(this.owner(cx), b.handle, b.look);
         return ok({ ok: true });

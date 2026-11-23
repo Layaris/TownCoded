@@ -33,6 +33,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   A('best_friend', '💞', 'Best friends', 'Migliori amici', 'Become best friends with another spirit.', 'Diventa migliore amico di un altro spirito.'),
   A('generous', '🎀', 'Generous soul', 'Anima generosa', 'Give a gift to another spirit.', 'Fai un regalo a un altro spirito.'),
   A('traveler', '🧭', 'Traveler', 'Viaggiatore', 'Visit spirits on 3 different islands.', 'Visita spiriti su 3 isole diverse.'),
+  A('marathon', '🏃', 'Marathon', 'Maratoneta', 'Work 10 hours in a single day.', 'Lavora 10 ore in un solo giorno.'),
 ];
 
 export const ACHIEVEMENT_BY_ID: ReadonlyMap<string, Achievement> = new Map(ACHIEVEMENTS.map((a) => [a.id, a]));

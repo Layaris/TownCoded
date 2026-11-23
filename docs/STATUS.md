@@ -77,6 +77,12 @@ _Last update: 2026-11-23_
   Language auto-detection also checks every browser language and the Italian
   time zone.
 
+- **Long days and shop**: earnings slow down instead of stopping (full to
+  150 Ki, half to 300, a quarter to 450), short tasks are banked and paid
+  once they add up (as minutes, not tasks), 200 tasks a day, Marathon badge
+  at 10 hours. Owners shop and dress their spirit from /me (🛍 Shop).
+  Spirits show their chosen look from rank 0; clearer nickname editing.
+
 ## Next up
 
 See [ROADMAP.md](ROADMAP.md). Immediate: deploy (owner adds the GitHub

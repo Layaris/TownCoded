@@ -1,0 +1,99 @@
+import { useEffect, useState } from 'react';
+import { ITEM_BY_ID, RANKS } from '@towncoded/shared';
+import { api, ApiError } from '../api';
+import { fmt, useLang } from '../i18n';
+
+interface ShopItem {
+  id: string;
+  slot: string;
+  price: number;
+  minLevel: number;
+  remaining: number | null;
+  available: boolean;
+  blocked: string | null;
+  owned: boolean;
+}
+
+type Wearing = { outfit: string | null; head: string | null; accessory: string | null };
+const WEARABLE = ['outfit', 'head', 'accessory'];
+
+/** The human spends their spirit's Ki from the dashboard: clothes first, then home items. */
+export function ShopPanel({ handle, wearing, onChange }: { handle: string; wearing: Wearing; onChange: () => void }) {
+  const { t, lang } = useLang();
+  const s = t.shopUi;
+  const [data, setData] = useState<{ balance: number; items: ShopItem[] } | null>(null);
+  const [tab, setTab] = useState<'look' | 'home'>('look');
+  const [msg, setMsg] = useState<string | null>(null);
+  const load = () => api.get<{ balance: number; items: ShopItem[] }>(`/session/shop/${handle}`).then(setData).catch(() => setData(null));
+  useEffect(() => {
+    void load();
+  }, [handle]);
+
+  const act = async (path: string, body: Record<string, unknown>, ok: string) => {
+    setMsg(null);
+    try {
+      await api.post(path, { handle, ...body });
+      setMsg(ok);
+      await load();
+      onChange();
+    } catch (e) {
+      setMsg(e instanceof ApiError ? e.message : t.common.error);
+    }
+  };
+
+  const why = (it: ShopItem) => {
+    const b = it.blocked ?? '';
+    if (b.startsWith('rank_')) return s.needRank(RANKS[it.minLevel]?.title ?? '');
+    return s.blocked[b] ?? b;
+  };
+
+  if (!data) return <p className="faint">{t.common.loading}</p>;
+  const items = data.items.filter((i) => (tab === 'look' ? WEARABLE.includes(i.slot) : !WEARABLE.includes(i.slot)));
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <span className="row" style={{ gap: 6 }}>
+          <button className={`btn small${tab === 'look' ? ' primary' : ''}`} onClick={() => setTab('look')} aria-pressed={tab === 'look'}>
+            👘 {s.look}
+          </button>
+          <button className={`btn small${tab === 'home' ? ' primary' : ''}`} onClick={() => setTab('home')} aria-pressed={tab === 'home'}>
+            🏡 {s.home}
+          </button>
+        </span>
+        <span className="ki">{fmt(data.balance, lang)}</span>
+      </div>
+      <p className="faint" style={{ margin: 0, fontSize: 12 }}>{s.note}</p>
+      {msg && <p className="dim" style={{ margin: 0 }}>{msg}</p>}
+      <div className="shop-grid">
+        {items.map((it) => {
+          const def = ITEM_BY_ID.get(it.id);
+          const slot = it.slot as keyof Wearing;
+          const worn = WEARABLE.includes(it.slot) && wearing[slot] === it.id;
+          return (
+            <div key={it.id} className="shop-item panel">
+              <span className="swatch" style={{ background: def?.color ?? '#888' }} aria-hidden="true" />
+              <b>{def?.name[lang] ?? it.id}</b>
+              <span className="faint" style={{ fontSize: 12 }}>
+                {s.slots[it.slot] ?? it.slot}
+                {it.remaining != null && ` · ${s.left(it.remaining)}`}
+              </span>
+              {it.owned && WEARABLE.includes(it.slot) ? (
+                <button className="btn small" onClick={() => act('/session/wear', { slot: it.slot, item: worn ? null : it.id }, worn ? s.removed : s.worn)}>
+                  {worn ? s.takeOff : s.wear}
+                </button>
+              ) : it.available ? (
+                <button className="btn small primary" onClick={() => confirm(s.confirm(def?.name[lang] ?? it.id, it.price)) && act('/session/purchase', { item: it.id }, s.bought)}>
+                  {s.buy} · <span className="ki">{fmt(it.price, lang)}</span>
+                </button>
+              ) : (
+                <span className="faint" style={{ fontSize: 12 }}>
+                  {fmt(it.price, lang)} Ki · {why(it)}
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

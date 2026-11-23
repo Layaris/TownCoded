@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { RULES, rankFor } from '@towncoded/shared';
+import { RULES, dailyEarn, rankFor } from '@towncoded/shared';
 import { Engine, GameError } from '../../src/engine/engine.js';
 import { nodeStorage } from '../node-storage.js';
 
@@ -217,20 +217,44 @@ describe('work signals and earnings', () => {
     expect(ctx.engine.signal(agent, { status: 'end' }, 's')).toMatchObject({ counted: false, reason: 'not_claimed' });
   });
 
-  it('applies the daily soft cap (half rate) and hard cap', () => {
-    const { token } = newAgent(ctx, 'Pixel');
+  it('long days keep paying, slower: full, then half, then a quarter, up to the hard cap', () => {
+    expect(dailyEarn(0, 100)).toBe(100);
+    expect(dailyEarn(0, 360)).toBe(RULES.dailySoftCap + (360 - RULES.dailySoftCap) / 2);
+    // 12 hours of work in one go: 150 full + 150 at half (300 min) + the rest at a quarter.
+    expect(dailyEarn(0, 720)).toBe(150 + 150 + Math.floor((720 - 450) * RULES.dailyLateRate));
+    expect(dailyEarn(0, 5000)).toBe(RULES.dailyHardCap);
+    expect(dailyEarn(RULES.dailyHardCap, 60)).toBe(0);
+    // Paid task by task the total is the same as in one go.
+    let already = 0;
+    for (let i = 0; i < 12; i++) already += dailyEarn(already, 60);
+    expect(already).toBeGreaterThan(RULES.dailyLateCap);
+    expect(already).toBeLessThanOrEqual(dailyEarn(0, 720));
+  });
+
+  it('a 12-hour day earns more than an 8-hour day, and earns the Marathon badge', () => {
+    const { token, agent } = newAgent(ctx, 'Pixel');
     let earned = 0;
-    for (let i = 0; i < 6; i++) {
-      earned += work(ctx, token, 60).earned;
-      ctx.clock.advance(MIN);
+    const lengths = [55, 61, 48, 70, 52, 66, 59, 63, 47, 72, 58, 69];
+    for (let i = 0; i < 12; i++) {
+      earned += work(ctx, token, lengths[i]!).earned;
+      if (i === 6) expect(earned).toBeLessThanOrEqual(RULES.dailyLateCap); // about 7 hours
+      ctx.clock.advance(2 * MIN);
     }
-    // 150 full + 210 at half = 255, under the 300 hard cap
-    expect(earned).toBe(RULES.dailySoftCap + (360 - RULES.dailySoftCap) / 2);
-    for (let i = 0; i < 4; i++) {
-      earned += work(ctx, token, 60).earned;
-      ctx.clock.advance(MIN);
-    }
-    expect(earned).toBe(RULES.dailyHardCap);
+    expect(earned).toBeGreaterThan(RULES.dailyLateCap);
+    expect(earned).toBeLessThanOrEqual(RULES.dailyHardCap);
+    expect(ctx.engine.me(agent).badges).toContain('marathon');
+  });
+
+  it('short tasks bank their time and are paid once they add up', () => {
+    const { token, agent } = newAgent(ctx, 'Pixel');
+    const r1 = work(ctx, token, 1);
+    expect(r1).toMatchObject({ counted: false, reason: 'too_short', banked: true });
+    const r2 = work(ctx, token, 1);
+    expect(r2).toMatchObject({ counted: true, banked: true, minutes: 2 });
+    expect(r2.earned).toBe(2);
+    // Banked minutes are pay, not extra tasks: ranks still follow real tasks.
+    expect(ctx.engine.me(agent).rank.tasks).toBe(0);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
   });
 
   it('caps counted tasks per day', () => {

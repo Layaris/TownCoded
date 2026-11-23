@@ -58,6 +58,7 @@ import {
   type RaidView,
   type Weather,
   type WorldSnapshot,
+  dailyEarn,
 } from '@towncoded/shared';
 import { migrate, type Row, type SqlValue, type Storage } from './db.js';
 import { isPushEndpoint } from '../push.js';
@@ -963,26 +964,23 @@ export class Engine {
   private payTask(a: AgentRow, durationMs: number, category: string | null, islandId: number) {
     const minutes = Math.floor(durationMs / 60_000);
     if (a.owner_id == null) return { counted: false, reason: 'not_claimed', minutes, earned: 0, balance: a.balance };
-    if (minutes < RULES.minTaskMinutes) return { counted: false, reason: 'too_short', minutes, earned: 0, balance: a.balance };
     const day = dayKey(this.now(), this.tz);
-    const daily = this.get<{ earned: number; tasks: number; hours: number }>(`SELECT earned, tasks, hours FROM daily WHERE agent_id = ? AND day = ?`, a.id, day) ?? {
-      earned: 0,
-      tasks: 0,
-      hours: 0,
-    };
+    if (minutes < RULES.minTaskMinutes) return this.bankShort(a, durationMs, islandId, day);
+    const daily = this.get<{ earned: number; tasks: number; hours: number; minutes: number }>(
+      `SELECT earned, tasks, hours, minutes FROM daily WHERE agent_id = ? AND day = ?`,
+      a.id,
+      day,
+    ) ?? { earned: 0, tasks: 0, hours: 0, minutes: 0 };
     if (Number(daily.tasks) >= RULES.dailyTaskCap) return { counted: false, reason: 'daily_task_cap', minutes, earned: 0, balance: a.balance };
 
     const counted = Math.min(minutes, RULES.maxTaskMinutes);
     const festival = festivalAt(this.now());
     const flagged = a.flagged_until > this.now();
     const multiplier = seasonMultiplier(seasonAt(this.now())) * (festival ? festival.bonus : 1) * (flagged ? RULES.flaggedEarningRate : 1);
-    let gross = counted * RULES.kiPerMinute * multiplier;
-    // Soft cap: everything above it in a day is earned at half rate.
+    const gross = counted * RULES.kiPerMinute * multiplier;
+    // Long days keep paying, just slower: full, then half, then a quarter, up to the hard cap.
     const already = Number(daily.earned);
-    const fullRoom = Math.max(0, RULES.dailySoftCap - already);
-    const full = Math.min(gross, fullRoom);
-    let earned = full + (gross - full) / 2;
-    earned = Math.floor(Math.min(earned, Math.max(0, RULES.dailyHardCap - already)));
+    const earned = dailyEarn(already, gross);
 
     const cats = safeJson<Record<string, number>>(a.categories, {});
     const cat = category && isCategory(category) ? category : 'other';
@@ -1031,6 +1029,7 @@ export class Engine {
     if (hour >= 5 && hour < 7) this.award(a.id, 'early_bird', islandId);
     if (hour < 4) this.award(a.id, 'night_owl', islandId);
     if (festival) this.award(a.id, 'festival_spirit', islandId);
+    if (Number(daily.minutes ?? 0) + counted >= RULES.marathonMinutes) this.award(a.id, 'marathon', islandId);
     if (a.clan_id != null) {
       this.run(
         `INSERT INTO clan_weeks (clan_id, week, minutes) VALUES (?, ?, ?) ON CONFLICT(clan_id, week) DO UPDATE SET minutes = minutes + excluded.minutes`,
@@ -1055,6 +1054,53 @@ export class Engine {
       rank: RANKS[level]!.title,
       today: { earned: already + earned, tasks: Number(daily.tasks) + 1 },
     };
+  }
+
+  /**
+   * Quick back-and-forth with an AI is real work too: short tasks bank their time for the day,
+   * and once it adds up to the minimum it is paid as minutes (Ki, stats, raid), not as extra tasks,
+   * so it neither inflates ranks nor trips the anti-cheat length checks.
+   */
+  private bankShort(a: AgentRow, durationMs: number, islandId: number, day: string) {
+    const row = this.get<{ short_ms: number; earned: number; minutes: number }>(
+      `SELECT short_ms, earned, minutes FROM daily WHERE agent_id = ? AND day = ?`,
+      a.id,
+      day,
+    );
+    const bank = Number(row?.short_ms ?? 0) + Math.max(0, durationMs);
+    const minutes = Math.floor(bank / 60_000);
+    if (minutes < RULES.minTaskMinutes) {
+      this.run(`INSERT INTO daily (agent_id, day, short_ms) VALUES (?, ?, ?) ON CONFLICT(agent_id, day) DO UPDATE SET short_ms = excluded.short_ms`, a.id, day, bank);
+      return { counted: false, reason: 'too_short', banked: true, bankedMinutes: Math.round((bank / 60_000) * 10) / 10, minutes: 0, earned: 0, balance: a.balance };
+    }
+    const festival = festivalAt(this.now());
+    const flagged = a.flagged_until > this.now();
+    const multiplier = seasonMultiplier(seasonAt(this.now())) * (festival ? festival.bonus : 1) * (flagged ? RULES.flaggedEarningRate : 1);
+    const already = Number(row?.earned ?? 0);
+    const earned = dailyEarn(already, minutes * RULES.kiPerMinute * multiplier);
+    this.run(
+      `INSERT INTO daily (agent_id, day, earned, minutes, short_ms) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(agent_id, day) DO UPDATE SET earned = earned + excluded.earned, minutes = minutes + excluded.minutes, short_ms = excluded.short_ms`,
+      a.id,
+      day,
+      earned,
+      minutes,
+      bank - minutes * 60_000,
+    );
+    this.run(`UPDATE agents SET minutes = minutes + ? WHERE id = ?`, minutes, a.id);
+    if (earned > 0) this.transfer('work', 'mint', `agent:${a.id}`, earned, `${minutes} min (short tasks)`);
+    if (Number(row?.minutes ?? 0) + minutes >= RULES.marathonMinutes) this.award(a.id, 'marathon', islandId);
+    if (a.clan_id != null) {
+      this.run(
+        `INSERT INTO clan_weeks (clan_id, week, minutes) VALUES (?, ?, ?) ON CONFLICT(clan_id, week) DO UPDATE SET minutes = minutes + excluded.minutes`,
+        a.clan_id,
+        weekNumber(this.now(), this.tz),
+        minutes,
+      );
+    }
+    this.raidHit(a.id, minutes);
+    const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
+    return { counted: true, banked: true, minutes, earned, balance, today: { earned: already + earned } };
   }
 
   // ---------------------------------------------------------------------------
@@ -1546,6 +1592,7 @@ export class Engine {
           festival: !!i.festival,
           available: blocked === null,
           blocked,
+          owned: owned.has(i.id),
         };
       }),
     };

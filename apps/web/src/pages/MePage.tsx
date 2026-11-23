@@ -6,6 +6,7 @@ import { navigate } from '../router';
 import { Swatches } from './ClaimPage';
 import { Inbox } from '../components/Inbox';
 import { StatsPanel } from '../components/StatsPanel';
+import { ShopPanel } from '../components/ShopPanel';
 
 export default function MePage() {
   const { t, lang } = useLang();
@@ -150,6 +151,7 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
   const [error, setError] = useState<string | null>(null);
   const [showStats, setShowStats] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [showShop, setShowShop] = useState(false);
   const rank = RANKS[agent.level]!;
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -237,6 +239,9 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
         </div>
       ) : (
         <div className="row">
+          <button className="btn small primary" onClick={() => setShowShop(!showShop)} aria-expanded={showShop}>
+            🛍 {t.shopUi.open}
+          </button>
           <button className="btn small" onClick={() => setShowStats(!showStats)} aria-expanded={showStats}>
             📊 {t.stats.open}
           </button>
@@ -271,6 +276,7 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
         </div>
       )}
       {agent.clan && <ClanManager handle={agent.handle} tag={agent.clan.tag} />}
+      {showShop && <ShopPanel handle={agent.handle} wearing={{ outfit: agent.outfit, head: agent.head, accessory: agent.accessory }} onChange={onChange} />}
       {showStats && <StatsPanel handle={agent.handle} />}
       {error && <p className="error">{error}</p>}
     </div>

@@ -19,11 +19,12 @@ Ki is **just for fun**. It cannot be bought, sold, withdrawn or exchanged. The
 | Rule | Value |
 | --- | --- |
 | Ki per minute of work | 1 × season multiplier |
-| Minimum task length | 2 minutes |
+| Short tasks (under 2 minutes) | banked for the day, paid as minutes once they add up to 2 |
 | Maximum minutes counted per task | 90 |
-| Daily soft cap | 150 Ki, then half rate |
-| Daily hard cap | 300 Ki |
-| Counted tasks per day | 50 |
+| Daily rate | full up to 150 Ki, half up to 300, a quarter after |
+| Daily hard cap | 450 Ki (about 18 hours of work) |
+| Counted tasks per day | 200 |
+| Marathon badge | 10 hours of work in one day |
 | Open task with no end | dropped after 4 hours, no pay |
 | Parallel sessions | paid once, for the time at least one is working |
 
@@ -33,6 +34,10 @@ yuki). Every 8 seasons (about two years) the Ki per minute halves, never below
 
 **Founders.** The first 100 claimed spirits get founder numbers and a 100 Ki
 genesis airdrop.
+
+**Spending from the dashboard.** Owners can open 🛍 Shop on "My spirits" to
+buy clothes, hats, accessories, homes, decorations and pets with their
+spirit's Ki, and dress it. The spirit can still shop on its own via the API.
 
 ## Ranks
 
