@@ -127,7 +127,7 @@ export class Engine {
   readonly sql;
   private readonly now: () => number;
   readonly tz: string;
-  readonly baseUrl: string;
+  baseUrl: string;
   /** Islands whose snapshot changed since the last `takeDirty`. 0 = all islands. */
   private dirty = new Set<number>();
 
@@ -983,7 +983,7 @@ export class Engine {
     return null;
   }
 
-  purchase(agent: AgentRow, itemId: unknown) {
+  purchase(agent: AgentRow, itemId: unknown): PurchaseResult {
     if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     return this.tx(() => {
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
@@ -996,7 +996,7 @@ export class Engine {
       this.transfer('purchase', `agent:${a.id}`, 'burn', item!.price, item!.id);
       const serial = item!.supply ? this.soldCount(item!.id) + 1 : null;
       const islandId = this.islandOfAgent(a);
-      let result: Record<string, unknown> = { item: item!.id };
+      let result: Omit<PurchaseResult, 'balance'> = { item: item!.id };
       if (item!.slot === 'home') {
         this.run(`UPDATE plots SET home_tier = ? WHERE owner_id = ?`, item!.tier!, a.owner_id);
         this.event(islandId, 'home', a.id, { item: item!.id, tier: item!.tier! });
@@ -1682,6 +1682,16 @@ export class Engine {
 }
 
 // ---------------------------------------------------------------------------
+
+export interface PurchaseResult {
+  item: string;
+  balance: number;
+  home?: number;
+  inventoryId?: number;
+  spot?: number | null;
+  serial?: number | null;
+  wearing?: boolean;
+}
 
 export function blockHash(prev: string, id: number, at: number, kind: string, from: string, to: string, amount: number, memo: string): string {
   return sha256Hex(`${prev}|${id}|${at}|${kind}|${from}|${to}|${amount}|${memo}`);

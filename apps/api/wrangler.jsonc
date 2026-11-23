@@ -1,0 +1,24 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "towncoded",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-15",
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/auth/*", "/join.md", "/llms.txt"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "WORLD", "class_name": "World" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["World"] }],
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "vars": {
+    // Kyoto: the sky islands drift above it.
+    "WEATHER_LAT": "35.0116",
+    "WEATHER_LON": "135.7681",
+    "GITHUB_MIN_AGE_DAYS": "30"
+  },
+  "observability": { "enabled": true }
+}

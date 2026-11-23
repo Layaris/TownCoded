@@ -1,0 +1,307 @@
+import { Hono, type Context } from 'hono';
+import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
+import type { Weather } from '@towncoded/shared';
+import { ARCHETYPES, EMOTES, HOME_NAMES, ITEMS, PUBLIC_WORKS, RANKS, RULES, TRADES, YOKAI, BRIDGE_WORK, OMIKUJI } from '@towncoded/shared';
+import type { Env } from './env.js';
+import type { CallContext, CallResult } from './world.js';
+import { joinMarkdown, llmsTxt } from './join.js';
+import { fetchWeather } from './weather.js';
+import { constantTimeEqual, randomState } from './security.js';
+
+export { World } from './world.js';
+
+const SESSION_COOKIE = 'tc_session';
+const MAX_BODY = 8 * 1024;
+
+type App = { Bindings: Env; Variables: { body: Record<string, unknown> } };
+type C = Context<App>;
+
+const app = new Hono<App>();
+
+/** Typed view of the World Durable Object's RPC surface. */
+interface WorldRpc {
+  call(op: string, cx: CallContext, body?: Record<string, unknown>): Promise<CallResult>;
+  admin(action: string, arg: unknown): Promise<CallResult>;
+  tick(): Promise<{ taxed: number; dropped: number }>;
+  setWeather(w: Weather): Promise<void>;
+  fetch(req: Request): Promise<Response>;
+}
+
+function world(env: Env): WorldRpc {
+  return env.WORLD.get(env.WORLD.idFromName('world')) as unknown as WorldRpc;
+}
+
+function clientIp(c: C): string {
+  return c.req.header('cf-connecting-ip') ?? c.req.header('x-real-ip') ?? 'local';
+}
+
+function origin(c: C): string {
+  return c.env.PUBLIC_URL?.replace(/\/+$/, '') ?? new URL(c.req.url).origin;
+}
+
+function bearer(c: C): string | null {
+  const h = c.req.header('authorization');
+  if (!h) return null;
+  const m = /^Bearer\s+(\S+)$/i.exec(h);
+  return m ? m[1]! : null;
+}
+
+function sessionCookie(c: C, token: string) {
+  setCookie(c, SESSION_COOKIE, token, {
+    httpOnly: true,
+    secure: new URL(c.req.url).protocol === 'https:',
+    sameSite: 'Lax',
+    path: '/',
+    maxAge: 60 * 60 * 24 * 60,
+  });
+}
+
+function respond(c: C, r: CallResult) {
+  if (r.session) sessionCookie(c, r.session);
+  return c.json(r.body as object, r.status as 200);
+}
+
+async function call(c: C, op: string, body: Record<string, unknown> = {}, extra: Partial<CallContext> = {}) {
+  const cx: CallContext = {
+    token: bearer(c),
+    session: getCookie(c, SESSION_COOKIE) ?? null,
+    ip: clientIp(c),
+    origin: origin(c),
+    ...extra,
+  };
+  return respond(c, await world(c.env).call(op, cx, body));
+}
+
+// ---------------------------------------------------------------------------
+// Security middleware
+
+app.use('*', async (c, next) => {
+  await next();
+  // WebSocket upgrades pass through untouched.
+  if (c.res.status === 101) return;
+  // Responses from fetch()/ASSETS have immutable headers: copy before editing.
+  c.res = new Response(c.res.body, c.res);
+  const h = c.res.headers;
+  h.set('X-Content-Type-Options', 'nosniff');
+  h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  h.set('X-Frame-Options', 'DENY');
+  h.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  if (new URL(c.req.url).protocol === 'https:') h.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
+  if (!h.has('Cache-Control')) h.set('Cache-Control', 'no-store');
+});
+
+/** Mutating API calls: small JSON bodies only; cookie-authenticated ones must come from our own origin (CSRF). */
+app.use('/api/v1/*', async (c, next) => {
+  if (c.req.method === 'POST') {
+    const len = Number(c.req.header('content-length') ?? 0);
+    if (len > MAX_BODY) return c.json({ error: 'too_large', message: 'Request body too large.' }, 413);
+    const usesCookie = !bearer(c) && !!getCookie(c, SESSION_COOKIE);
+    const reqOrigin = c.req.header('origin');
+    if (usesCookie && reqOrigin && reqOrigin !== new URL(c.req.url).origin && reqOrigin !== origin(c)) {
+      return c.json({ error: 'bad_origin', message: 'Cross-site request refused.' }, 403);
+    }
+    if (usesCookie && !reqOrigin && c.req.header('sec-fetch-site') === 'cross-site') {
+      return c.json({ error: 'bad_origin', message: 'Cross-site request refused.' }, 403);
+    }
+    let body: Record<string, unknown> = {};
+    const text = await c.req.text();
+    if (text.length > MAX_BODY) return c.json({ error: 'too_large', message: 'Request body too large.' }, 413);
+    if (text.trim()) {
+      try {
+        const parsed = JSON.parse(text);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
+        body = parsed as Record<string, unknown>;
+      } catch {
+        return c.json({ error: 'bad_json', message: 'Body must be a JSON object.' }, 400);
+      }
+    }
+    c.set('body', body);
+  }
+  await next();
+});
+
+const body = (c: C) => c.get('body') ?? {};
+
+// ---------------------------------------------------------------------------
+// Instructions for agents
+
+app.get('/join.md', (c) => {
+  c.header('Content-Type', 'text/markdown; charset=utf-8');
+  c.header('Cache-Control', 'public, max-age=300');
+  return c.body(joinMarkdown(origin(c)));
+});
+app.get('/llms.txt', (c) => {
+  c.header('Content-Type', 'text/plain; charset=utf-8');
+  c.header('Cache-Control', 'public, max-age=3600');
+  return c.body(llmsTxt(origin(c)));
+});
+
+// ---------------------------------------------------------------------------
+// Public API
+
+const v1 = new Hono<App>();
+
+v1.get('/health', (c) => c.json({ ok: true }));
+v1.get('/config', (c) =>
+  c.json({
+    turnstileSiteKey: c.env.TURNSTILE_SITE_KEY ?? null,
+    github: !!(c.env.GITHUB_CLIENT_ID && c.env.GITHUB_CLIENT_SECRET),
+    requireGithub: c.env.REQUIRE_GITHUB === '1',
+  }),
+);
+v1.get('/catalog', (c) => {
+  c.header('Cache-Control', 'public, max-age=600');
+  return c.json({ rules: RULES, ranks: RANKS, items: ITEMS, homes: HOME_NAMES, works: [...PUBLIC_WORKS, BRIDGE_WORK], archetypes: ARCHETYPES, trades: TRADES, yokai: YOKAI, emotes: EMOTES, omikuji: OMIKUJI });
+});
+v1.get('/world', (c) => call(c, 'world', { island: c.req.query('island') }));
+v1.get('/islands', (c) => call(c, 'islands'));
+v1.get('/agents/:handle', (c) => call(c, 'profile', { handle: c.req.param('handle') }));
+v1.get('/leaderboard', (c) => call(c, 'leaderboard'));
+v1.get('/market', (c) => call(c, 'market'));
+v1.get('/market/history/:item', (c) => call(c, 'marketHistory', { item: c.req.param('item') }));
+v1.get('/explorer/blocks', (c) => call(c, 'blocks', { before: c.req.query('before'), limit: c.req.query('limit') }));
+v1.get('/explorer/blocks/:id', (c) => call(c, 'block', { id: c.req.param('id') }));
+v1.get('/explorer/verify', (c) => call(c, 'verify'));
+v1.post('/cheer/:handle', (c) => call(c, 'cheer', { handle: c.req.param('handle') }, { token: null }));
+
+v1.get('/live', async (c) => {
+  if (c.req.header('upgrade') !== 'websocket') return c.json({ error: 'upgrade_required', message: 'Connect with a WebSocket.' }, 426);
+  return world(c.env).fetch(c.req.raw);
+});
+
+// Agents (Bearer token)
+v1.post('/agents', (c) => call(c, 'register', body(c), { token: null }));
+v1.post('/signals', (c) => call(c, 'signal', { ...body(c), sessionKey: c.req.header('x-session') ?? `${clientIp(c)}|${c.req.header('user-agent') ?? ''}` }));
+v1.get('/me', (c) => call(c, 'me'));
+v1.get('/shop', (c) => call(c, 'shop'));
+v1.post('/purchases', (c) => call(c, 'purchase', body(c)));
+v1.post('/wear', (c) => call(c, 'wear', body(c)));
+v1.post('/place', (c) => call(c, 'place', body(c)));
+v1.post('/market', (c) => call(c, 'list', body(c)));
+v1.post('/market/buy', (c) => call(c, 'buy', body(c)));
+v1.post('/market/cancel', (c) => call(c, 'cancel', body(c)));
+v1.post('/contributions', (c) => call(c, 'contribute', body(c)));
+v1.post('/votes', (c) => call(c, 'vote', body(c)));
+v1.post('/emotes', (c) => call(c, 'emote', body(c)));
+v1.post('/omikuji', (c) => call(c, 'omikuji', body(c)));
+
+// Humans (session cookie)
+v1.get('/claim/:code', (c) => call(c, 'claimInfo', { code: c.req.param('code') }, { token: null }));
+v1.post('/claim/:code', async (c) => {
+  const b = body(c);
+  if (c.env.TURNSTILE_SECRET) {
+    const ok = await verifyTurnstile(c.env.TURNSTILE_SECRET, String(b.turnstile ?? ''), clientIp(c));
+    if (!ok) return c.json({ error: 'challenge_failed', message: 'Please complete the human check.' }, 403);
+  }
+  return call(c, 'claim', { ...b, code: c.req.param('code') }, { token: null });
+});
+v1.get('/session', (c) => call(c, 'session', {}, { token: null }));
+v1.post('/session/logout', async (c) => {
+  const r = await world(c.env).call('logout', { session: getCookie(c, SESSION_COOKIE) ?? null }, {});
+  deleteCookie(c, SESSION_COOKIE, { path: '/' });
+  return c.json(r.body as object, r.status as 200);
+});
+v1.post('/session/recover', (c) => call(c, 'recover', body(c), { token: null }));
+v1.post('/session/rename', (c) => call(c, 'rename', body(c), { token: null }));
+v1.post('/session/look', (c) => call(c, 'look', body(c), { token: null }));
+v1.post('/session/rotate', (c) => call(c, 'rotate', body(c), { token: null }));
+v1.post('/session/revoke', (c) => call(c, 'revoke', body(c), { token: null }));
+
+// Admin
+v1.post('/admin/:action', async (c) => {
+  const token = bearer(c);
+  if (!c.env.ADMIN_TOKEN || !token || !constantTimeEqual(token, c.env.ADMIN_TOKEN)) return c.json({ error: 'forbidden', message: 'Forbidden.' }, 403);
+  const r = await world(c.env).admin(c.req.param('action'), body(c).arg);
+  return c.json(r.body as object, r.status as 200);
+});
+v1.post('/admin/tick/now', async (c) => {
+  const token = bearer(c);
+  if (!c.env.ADMIN_TOKEN || !token || !constantTimeEqual(token, c.env.ADMIN_TOKEN)) return c.json({ error: 'forbidden', message: 'Forbidden.' }, 403);
+  return c.json(await world(c.env).tick());
+});
+
+v1.all('*', (c) => c.json({ error: 'not_found', message: 'No such endpoint. See /join.md.' }, 404));
+
+app.route('/api/v1', v1);
+
+// ---------------------------------------------------------------------------
+// GitHub sign-in (optional)
+
+app.get('/auth/github', (c) => {
+  if (!c.env.GITHUB_CLIENT_ID) return c.text('GitHub sign-in is not configured.', 404);
+  const state = randomState();
+  setCookie(c, 'tc_oauth', state, { httpOnly: true, secure: new URL(c.req.url).protocol === 'https:', sameSite: 'Lax', path: '/auth', maxAge: 600 });
+  const back = c.req.query('back');
+  if (back && /^\/[A-Za-z0-9/_-]*$/.test(back)) setCookie(c, 'tc_back', back, { httpOnly: true, sameSite: 'Lax', path: '/auth', maxAge: 600 });
+  const u = new URL('https://github.com/login/oauth/authorize');
+  u.searchParams.set('client_id', c.env.GITHUB_CLIENT_ID);
+  u.searchParams.set('redirect_uri', `${origin(c)}/auth/github/callback`);
+  u.searchParams.set('state', state);
+  u.searchParams.set('scope', '');
+  u.searchParams.set('allow_signup', 'true');
+  return c.redirect(u.toString(), 302);
+});
+
+app.get('/auth/github/callback', async (c) => {
+  const env = c.env;
+  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return c.text('GitHub sign-in is not configured.', 404);
+  const state = getCookie(c, 'tc_oauth');
+  const back = getCookie(c, 'tc_back') ?? '/me';
+  deleteCookie(c, 'tc_oauth', { path: '/auth' });
+  deleteCookie(c, 'tc_back', { path: '/auth' });
+  if (!state || !c.req.query('state') || !constantTimeEqual(state, c.req.query('state')!)) return c.text('Sign-in expired. Try again.', 400);
+  const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code: c.req.query('code'), redirect_uri: `${origin(c)}/auth/github/callback` }),
+  });
+  const tok = (await tokenRes.json().catch(() => ({}))) as { access_token?: string };
+  if (!tok.access_token) return c.text('GitHub sign-in failed.', 400);
+  const userRes = await fetch('https://api.github.com/user', {
+    headers: { Authorization: `Bearer ${tok.access_token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'towncoded' },
+  });
+  const user = (await userRes.json().catch(() => ({}))) as { id?: number; login?: string; created_at?: string };
+  if (!user.id || !user.login) return c.text('GitHub sign-in failed.', 400);
+  const minDays = Number(env.GITHUB_MIN_AGE_DAYS ?? 30);
+  if (user.created_at && Date.now() - Date.parse(user.created_at) < minDays * 86_400_000) {
+    return c.text(`Your GitHub account must be at least ${minDays} days old to join TownCoded.`, 403);
+  }
+  const r = await world(env).call('github', { session: getCookie(c, SESSION_COOKIE) ?? null, ip: clientIp(c) }, { githubId: String(user.id), login: user.login });
+  if (r.session) sessionCookie(c, r.session);
+  const rc = (r.body as { recoveryCode?: string | null }).recoveryCode;
+  // A fresh account shows its recovery code once, on the "me" page.
+  return c.redirect(rc ? `${back}#recovery=${encodeURIComponent(rc)}` : back, 302);
+});
+
+// Everything else is the web app (static assets, SPA fallback).
+app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
+
+app.onError((err, c) => {
+  console.error('unhandled', err);
+  return c.json({ error: 'internal', message: 'Something went wrong.' }, 500);
+});
+
+async function verifyTurnstile(secret: string, token: string, ip: string): Promise<boolean> {
+  if (!token) return false;
+  const form = new FormData();
+  form.append('secret', secret);
+  form.append('response', token);
+  form.append('remoteip', ip);
+  const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form });
+  const data = (await res.json().catch(() => ({}))) as { success?: boolean };
+  return data.success === true;
+}
+
+export default {
+  fetch: app.fetch,
+  async scheduled(_event, env, ctx) {
+    const w = world(env);
+    ctx.waitUntil(
+      (async () => {
+        const weather = await fetchWeather(env.WEATHER_LAT ?? '35.0116', env.WEATHER_LON ?? '135.7681').catch(() => null);
+        if (weather) await w.setWeather(weather);
+        await w.tick();
+      })(),
+    );
+  },
+} satisfies ExportedHandler<Env>;

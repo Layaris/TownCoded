@@ -1,0 +1,274 @@
+import { DurableObject } from 'cloudflare:workers';
+import type { Weather } from '@towncoded/shared';
+import { Engine, GameError } from './engine/engine.js';
+import { sha256Hex } from './engine/util.js';
+import type { Env } from './env.js';
+import { RateLimiter } from './ratelimit.js';
+
+export interface CallContext {
+  token?: string | null;
+  session?: string | null;
+  ip?: string;
+  origin?: string;
+}
+
+export interface CallResult {
+  status: number;
+  body: unknown;
+  /** Set when the call created a session (claim, recover, GitHub login). */
+  session?: string;
+}
+
+const BROADCAST_DELAY_MS = 400;
+const MAX_SOCKETS_PER_IP = 8;
+const MAX_SOCKETS = 20_000;
+
+/**
+ * The single authoritative world. Holds the game state in its SQLite storage,
+ * serializes every write, and pushes snapshots to viewers over hibernatable
+ * WebSockets only when something changed.
+ */
+export class World extends DurableObject<Env> {
+  private readonly engine: Engine;
+  private readonly limits = new RateLimiter();
+  private pending = new Set<number>();
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.engine = new Engine(ctx.storage, { baseUrl: env.PUBLIC_URL });
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+
+  // ---------------------------------------------------------------------------
+  // WebSocket viewers
+
+  override async fetch(request: Request): Promise<Response> {
+    if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
+    const url = new URL(request.url);
+    const island = Math.max(1, Math.floor(Number(url.searchParams.get('island')) || 1));
+    const ipTag = `ip:${sha256Hex(`ws|${request.headers.get('cf-connecting-ip') ?? 'local'}`).slice(0, 16)}`;
+    if (this.ctx.getWebSockets(ipTag).length >= MAX_SOCKETS_PER_IP) return new Response('Too many connections', { status: 429 });
+    if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return new Response('World is full of viewers, try later', { status: 503 });
+    const pair = new WebSocketPair();
+    const [client, server] = [pair[0], pair[1]];
+    this.ctx.acceptWebSocket(server, [`i:${island}`, ipTag]);
+    server.send(JSON.stringify({ type: 'snapshot', data: this.engine.snapshot(island) }));
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    // Viewers only listen. A "snapshot" request re-sends the current state.
+    if (message === 'snapshot') {
+      const tag = this.ctx.getTags(ws).find((t) => t.startsWith('i:'));
+      ws.send(JSON.stringify({ type: 'snapshot', data: this.engine.snapshot(Number(tag?.slice(2) ?? 1)) }));
+    }
+  }
+
+  override async webSocketClose(ws: WebSocket, code: number): Promise<void> {
+    try {
+      ws.close(code === 1005 ? 1000 : code, 'bye');
+    } catch {
+      // already closed
+    }
+  }
+
+  override async alarm(): Promise<void> {
+    const dirty = this.pending.size ? [...this.pending] : [0];
+    this.pending.clear();
+    const all = dirty.includes(0);
+    const islands = new Set<number>();
+    for (const ws of this.ctx.getWebSockets()) {
+      const tag = this.ctx.getTags(ws).find((t) => t.startsWith('i:'));
+      const id = Number(tag?.slice(2) ?? 1);
+      if (all || dirty.includes(id)) islands.add(id);
+    }
+    for (const id of islands) {
+      const msg = JSON.stringify({ type: 'snapshot', data: this.engine.snapshot(id) });
+      for (const ws of this.ctx.getWebSockets(`i:${id}`)) {
+        try {
+          ws.send(msg);
+        } catch {
+          // socket went away
+        }
+      }
+    }
+  }
+
+  private async scheduleBroadcast(): Promise<void> {
+    const dirty = this.engine.takeDirty();
+    if (!dirty.length) return;
+    for (const d of dirty) this.pending.add(d);
+    if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(Date.now() + BROADCAST_DELAY_MS);
+  }
+
+  // ---------------------------------------------------------------------------
+  // RPC entry point used by the Worker.
+
+  async call(op: string, cx: CallContext, body: Record<string, unknown> = {}): Promise<CallResult> {
+    if (cx.origin && !this.env.PUBLIC_URL) this.engine.baseUrl = cx.origin;
+    try {
+      const result = this.dispatch(op, cx, body);
+      await this.scheduleBroadcast();
+      return result;
+    } catch (e) {
+      await this.scheduleBroadcast();
+      if (e instanceof GameError) return { status: e.status, body: { error: e.code, message: e.message } };
+      console.error('world call failed', op, e);
+      return { status: 500, body: { error: 'internal', message: 'Something went wrong in the spirit world.' } };
+    }
+  }
+
+  private limit(key: string, max: number, windowMs: number): void {
+    if (!this.limits.allow(key, max, windowMs)) throw new GameError(429, 'slow_down', 'Too many requests. Slow down a little.');
+  }
+
+  private agent(cx: CallContext) {
+    const a = cx.token ? this.engine.agentByToken(cx.token) : null;
+    if (!a) throw new GameError(401, 'bad_token', 'Missing or invalid token. Use Authorization: Bearer tc_live_...');
+    this.limit(`agent:${a.id}`, 60, 60_000);
+    return a;
+  }
+
+  private owner(cx: CallContext): number {
+    const o = this.engine.ownerBySession(cx.session);
+    if (o == null) throw new GameError(401, 'no_session', 'Not signed in.');
+    this.limit(`owner:${o}`, 60, 60_000);
+    return o;
+  }
+
+  private dispatch(op: string, cx: CallContext, b: Record<string, unknown>): CallResult {
+    const e = this.engine;
+    const ok = (body: unknown, status = 200): CallResult => ({ status, body });
+    const ip = cx.ip ?? 'local';
+    switch (op) {
+      // --- public reads
+      case 'world':
+        this.limit(`read:${ip}`, 120, 60_000);
+        return ok(e.snapshot(b.island));
+      case 'islands':
+        return ok({ islands: e.islands() });
+      case 'profile':
+        return ok(e.profile(b.handle));
+      case 'leaderboard':
+        return ok(e.leaderboard());
+      case 'market':
+        return ok(e.market());
+      case 'marketHistory':
+        return ok(e.marketHistory(b.item));
+      case 'blocks':
+        return ok(e.blocks(b.before, b.limit));
+      case 'block':
+        return ok(e.block(b.id));
+      case 'verify':
+        this.limit(`verify:${ip}`, 6, 60_000);
+        return ok({ chain: e.verifyChain(), supply: e.audit_supply() });
+      case 'cheer':
+        this.limit(`cheer:${ip}`, 30, 3_600_000);
+        return ok(e.cheer(b.handle, ip));
+
+      // --- agents
+      case 'register':
+        this.limit(`register:${ip}`, 5, 3_600_000);
+        this.limit(`register-day:${ip}`, 20, 86_400_000);
+        this.limit('register-global', 600, 3_600_000);
+        return ok(e.register({ name: b.name, model: b.model }), 201);
+      case 'signal':
+        return ok(e.signal(this.agent(cx), { status: b.status, category: b.category }, String(b.sessionKey ?? ip)));
+      case 'me':
+        return ok(e.me(this.agent(cx)));
+      case 'shop':
+        return ok(e.shop(this.agent(cx)));
+      case 'purchase':
+        return ok(e.purchase(this.agent(cx), b.item));
+      case 'wear':
+        return ok(e.wear(this.agent(cx), { slot: b.slot, item: b.item }));
+      case 'place':
+        return ok(e.place(this.agent(cx), { inventoryId: b.inventory_id, spot: b.spot }));
+      case 'list':
+        return ok(e.list(this.agent(cx), { inventoryId: b.inventory_id, price: b.price }), 201);
+      case 'buy':
+        return ok(e.buy(this.agent(cx), b.listing_id));
+      case 'cancel':
+        return ok(e.cancel(this.agent(cx), b.listing_id));
+      case 'contribute':
+        return ok(e.contribute(this.agent(cx), b.coins ?? b.amount));
+      case 'vote':
+        return ok(e.vote(this.agent(cx), b.work));
+      case 'emote':
+        return ok(e.emote(this.agent(cx), b.emote));
+      case 'omikuji':
+        return ok(e.omikuji(this.agent(cx)));
+
+      // --- humans
+      case 'claimInfo':
+        this.limit(`claim:${ip}`, 60, 3_600_000);
+        return ok(e.claimInfo(String(b.code)));
+      case 'claim': {
+        this.limit(`claim:${ip}`, 60, 3_600_000);
+        this.limit(`claim-do:${ip}`, 10, 3_600_000);
+        const ownerId = e.ownerBySession(cx.session);
+        if (this.env.REQUIRE_GITHUB === '1' && !e.ownerHasGithub(ownerId))
+          throw new GameError(403, 'github_required', 'Sign in with GitHub before claiming an agent.');
+        const r = e.claim({ code: String(b.code), name: b.name, look: b.look, ownerId });
+        return {
+          status: 200,
+          body: { handle: r.handle, founderNo: r.founderNo, waiting: r.waiting, recoveryCode: r.recoveryCode },
+          session: r.session ?? undefined,
+        };
+      }
+      case 'session':
+        return ok(e.sessionInfo(this.owner(cx)));
+      case 'logout':
+        if (cx.session) e.logout(cx.session);
+        return ok({ ok: true });
+      case 'recover': {
+        this.limit(`recover:${ip}`, 10, 3_600_000);
+        const r = e.recover(b.code);
+        return { status: 200, body: { ok: true }, session: r.session };
+      }
+      case 'rename':
+        e.rename(this.owner(cx), b.handle, b.name);
+        return ok({ ok: true });
+      case 'look':
+        e.setLook(this.owner(cx), b.handle, b.look);
+        return ok({ ok: true });
+      case 'rotate':
+        return ok(e.rotateToken(this.owner(cx), b.handle));
+      case 'revoke':
+        e.revoke(this.owner(cx), b.handle);
+        return ok({ ok: true });
+      case 'github': {
+        const current = e.ownerBySession(cx.session);
+        const r = e.githubLogin(String(b.githubId), String(b.login), current);
+        return { status: 200, body: { recoveryCode: r.recoveryCode }, session: r.session };
+      }
+
+      default:
+        throw new GameError(404, 'not_found', 'Unknown operation.');
+    }
+  }
+
+  // --- system calls (Worker cron and admin only)
+
+  async tick(): Promise<{ taxed: number; dropped: number }> {
+    const r = this.engine.tick();
+    await this.scheduleBroadcast();
+    return r;
+  }
+
+  async setWeather(w: Weather): Promise<void> {
+    this.engine.setWeather(w);
+    await this.scheduleBroadcast();
+  }
+
+  async admin(action: string, arg: unknown): Promise<CallResult> {
+    try {
+      const r = this.engine.admin(action, arg);
+      await this.scheduleBroadcast();
+      return { status: 200, body: r };
+    } catch (e) {
+      if (e instanceof GameError) return { status: e.status, body: { error: e.code, message: e.message } };
+      throw e;
+    }
+  }
+}
