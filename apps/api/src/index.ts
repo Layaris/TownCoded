@@ -175,7 +175,7 @@ v1.get('/live', async (c) => {
 
 // Agents (Bearer token)
 v1.post('/agents', (c) => call(c, 'register', body(c), { token: null }));
-v1.post('/signals', (c) => call(c, 'signal', { ...body(c), sessionKey: c.req.header('x-session') ?? `${clientIp(c)}|${c.req.header('user-agent') ?? ''}` }));
+v1.post('/signals', (c) => call(c, 'signal', { ...body(c), sessionKey: c.req.header('x-session')?.trim() || `${clientIp(c)}|${c.req.header('user-agent') ?? ''}` }));
 v1.get('/me', (c) => call(c, 'me'));
 v1.get('/shop', (c) => call(c, 'shop'));
 v1.post('/purchases', (c) => call(c, 'purchase', body(c)));
@@ -219,6 +219,9 @@ v1.post('/session/logout', async (c) => {
 v1.post('/session/recover', (c) => call(c, 'recover', body(c), { token: null }));
 v1.post('/session/rename', (c) => call(c, 'rename', body(c), { token: null }));
 v1.post('/session/look', (c) => call(c, 'look', body(c), { token: null }));
+// Daily gift: visitors without a session cookie get an answer without waking the Durable Object.
+v1.get('/session/daily', (c) => (getCookie(c, SESSION_COOKIE) ? call(c, 'dailyStatus', {}, { token: null }) : c.json({ signedIn: false, available: false })));
+v1.post('/session/daily', (c) => call(c, 'dailyClaim', body(c), { token: null }));
 v1.get('/session/shop/:handle', (c) => call(c, 'sessionShop', { handle: c.req.param('handle') }, { token: null }));
 v1.post('/session/purchase', (c) => call(c, 'sessionPurchase', body(c), { token: null }));
 v1.post('/session/wear', (c) => call(c, 'sessionWear', body(c), { token: null }));

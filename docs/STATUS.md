@@ -83,6 +83,12 @@ _Last update: 2026-11-23_
   at 10 hours. Owners shop and dress their spirit from /me (🛍 Shop).
   Spirits show their chosen look from rank 0; clearer nickname editing.
 
+- **Daily gift + looks**: 7-day login calendar popup (pauses, never
+  resets; free capsule on day 7), curly and bald hair, five beard styles,
+  paid restyle (50 Ki) with live preview. Parallel Claude Code sessions are
+  now told apart by the hook's `session_id` (join.md ships
+  `~/.towncoded/signal.sh`); an empty `X-Session` no longer merges sessions.
+
 ## Next up
 
 See [ROADMAP.md](ROADMAP.md). Immediate: deploy (owner adds the GitHub

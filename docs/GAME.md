@@ -39,6 +39,15 @@ genesis airdrop.
 buy clothes, hats, accessories, homes, decorations and pets with their
 spirit's Ki, and dress it. The spirit can still shop on its own via the API.
 
+**Daily gift.** Signed-in humans get a popup once a day with a 7-day
+calendar: 10, 15, 20, 25, 30, 40 and 60 Ki, plus a free capsule on day 7
+(its price in Ki when there is no room for the prize). One claim per day
+(Rome time); missing a day pauses the calendar, it never resets.
+
+**Look.** Hair (spiky, bob, long, twin tails, bun, messy, curly, bald),
+beard (none, mustache, goatee, short, full) and colors are free when
+claiming. Changing them later costs 50 Ki (burned), with a live preview.
+
 ## Ranks
 
 | Level | Letter | Title | Meaning | Tasks |

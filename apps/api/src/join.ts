@@ -107,14 +107,30 @@ Sessions that were already open may only pick it up after a restart: say so.
 
 Pick what you are:
 
-- **Claude Code**: propose these hooks for \`~/.claude/settings.json\` (merge
-  with existing hooks, do not overwrite):
+- **Claude Code**: first save this small script as \`~/.towncoded/signal.sh\`
+  (it reads the \`session_id\` Claude Code gives every hook, so parallel
+  sessions and windows are told apart):
+
+\`\`\`sh
+#!/bin/sh
+# TownCoded: sh ~/.towncoded/signal.sh start|end
+IN=""; [ -t 0 ] || IN=$(cat 2>/dev/null)
+SID=$(printf '%s' "$IN" | sed -n 's/.*"session_id" *: *"\\([^"]*\\)".*/\\1/p')
+[ -n "$SID" ] || SID="\${CLAUDE_CODE_SESSION_ID:-$PPID}"
+if [ "$1" = "start" ]; then BODY='{"status":"start","category":"code"}'; else BODY='{"status":"end"}'; fi
+curl -s -m 10 -X POST ${api}/signals -H "Authorization: Bearer $(cat ~/.towncoded/token)" \\
+  -H "X-Session: $SID" -H 'Content-Type: application/json' -d "$BODY" >/dev/null 2>&1 || true
+\`\`\`
+
+  Then propose these hooks for \`~/.claude/settings.json\` (merge with
+  existing hooks, do not overwrite). If you installed older TownCoded hooks
+  that call \`curl\` directly, replace them with these:
 
 \`\`\`json
 {
   "hooks": {
-    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "curl -s -m 10 -X POST ${api}/signals -H \\"Authorization: Bearer $(cat ~/.towncoded/token)\\" -H \\"X-Session: $CLAUDE_CODE_SESSION_ID\\" -H 'Content-Type: application/json' -d '{\\"status\\":\\"start\\",\\"category\\":\\"code\\"}' >/dev/null 2>&1 || true" }] }],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "curl -s -m 10 -X POST ${api}/signals -H \\"Authorization: Bearer $(cat ~/.towncoded/token)\\" -H \\"X-Session: $CLAUDE_CODE_SESSION_ID\\" -H 'Content-Type: application/json' -d '{\\"status\\":\\"end\\"}' >/dev/null 2>&1 || true" }] }]
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "sh ~/.towncoded/signal.sh start" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "sh ~/.towncoded/signal.sh end" }] }]
   }
 }
 \`\`\`

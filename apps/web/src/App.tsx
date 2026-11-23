@@ -3,6 +3,7 @@ import { matchRoute, usePath, useLinkInterception } from './router';
 import { useLang } from './i18n';
 import { TopNav } from './components/TopNav';
 import { Footer } from './components/Footer';
+import { DailyGift } from './components/DailyGift';
 import { Landing } from './pages/Landing';
 
 const WorldPage = lazy(() => import('./pages/WorldPage'));
@@ -39,6 +40,7 @@ export function App() {
     return (
       <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
         <WorldPage island={route.island} />
+        <DailyGift />
       </Suspense>
     );
   }
@@ -46,6 +48,7 @@ export function App() {
   return (
     <>
       <TopNav overlay={route.page === 'landing'} />
+      {route.page !== 'claim' && <DailyGift />}
       <main>
         <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
           {route.page === 'landing' && <Landing />}

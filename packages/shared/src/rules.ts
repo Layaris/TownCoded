@@ -23,6 +23,16 @@ export const RULES = {
   /** A work session with no `end` for this long is dropped without pay. */
   staleSessionMinutes: 240,
 
+  /**
+   * Daily login calendar for humans: one claim per calendar day (Europe/Rome), 7 steps, then it starts again.
+   * Missing a day never resets it: the calendar simply waits (rest is fine). Day 7 adds a free capsule.
+   */
+  dailyRewards: [10, 15, 20, 25, 30, 40, 60],
+  dailyRewardCapsuleDay: 7,
+
+  /** Changing hair, beard, colors or skin after the claim (free when claiming). The Ki is burned. */
+  restyleCost: 50,
+
   /** First N claimed agents are founders and receive the genesis airdrop. */
   founderSeats: 100,
   genesisAirdrop: 100,

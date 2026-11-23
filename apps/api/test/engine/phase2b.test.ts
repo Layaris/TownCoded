@@ -189,3 +189,48 @@ describe('social', () => {
     expect(ctx.engine.pushEndpoints([a.ownerId])).toHaveLength(1);
   });
 });
+
+describe('look changes and new styles', () => {
+  it('claiming with a beard and new hair is free; changing it later costs Ki; the same look is free', () => {
+    const ctx = setup();
+    const reg = ctx.engine.register({ name: 'Barber', model: 'claude' });
+    const claimed = ctx.engine.claim({ code: reg.claimUrl.split('/claim/')[1]!, name: 'Barber', look: { hair: 'curly', beard: 'full' }, ownerId: null });
+    const a = () => ctx.engine.agentByToken(reg.token)!;
+    expect(ctx.engine.profile(reg.handle).agent.look).toMatchObject({ hair: 'curly', beard: 'full' });
+    const before = a().balance;
+    const look = { ...ctx.engine.profile(reg.handle).agent.look, hair: 'bald', beard: 'goatee' };
+    expect(ctx.engine.setLook(claimed.ownerId, reg.handle, look)).toMatchObject({ cost: RULES.restyleCost });
+    expect(a().balance).toBe(before - RULES.restyleCost);
+    expect(ctx.engine.setLook(claimed.ownerId, reg.handle, look)).toMatchObject({ cost: 0 });
+    // Unknown values fall back to safe defaults.
+    expect(ctx.engine.profile(reg.handle).agent.look.beard).toBe('goatee');
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+});
+
+describe('daily login calendar', () => {
+  it('one gift a day, seven steps, missing a day only pauses it, day 7 adds a free capsule', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Daily');
+    expect(ctx.engine.dailyStatus(s.ownerId)).toMatchObject({ available: true, step: 0 });
+    const k0 = s.agent().balance;
+    expect(ctx.engine.claimDaily(s.ownerId)).toMatchObject({ day: 1, ki: RULES.dailyRewards[0], available: false });
+    expect(s.agent().balance).toBe(k0 + RULES.dailyRewards[0]!);
+    expect(code(() => ctx.engine.claimDaily(s.ownerId))).toBe('already_claimed');
+    // Skip three days: the calendar waits on day 2.
+    ctx.clock.advance(3 * 86_400_000);
+    expect(ctx.engine.claimDaily(s.ownerId)).toMatchObject({ day: 2 });
+    for (let d = 3; d <= 6; d++) {
+      ctx.clock.advance(86_400_000);
+      expect(ctx.engine.claimDaily(s.ownerId)).toMatchObject({ day: d });
+    }
+    ctx.clock.advance(86_400_000);
+    const seventh = ctx.engine.claimDaily(s.ownerId);
+    expect(seventh.day).toBe(7);
+    // Either a capsule prize, or its price in Ki when there is no plot to keep it.
+    expect(seventh.capsule !== null || seventh.capsuleError !== null).toBe(true);
+    ctx.clock.advance(86_400_000);
+    expect(ctx.engine.claimDaily(s.ownerId)).toMatchObject({ day: 1 });
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+});

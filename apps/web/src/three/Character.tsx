@@ -48,7 +48,7 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
 
   const look = agent.look;
   const paper = agent.level === 0;
-  const lookKey = `${look.hair}|${look.hairColor}|${look.eyes}|${look.skin}|${agent.outfit}|${agent.head}|${paper}`;
+  const lookKey = `${look.hair}|${look.beard}|${look.hairColor}|${look.eyes}|${look.skin}|${agent.outfit}|${agent.head}|${paper}`;
   const rank = RANKS[agent.level] ?? RANKS[0]!;
   const working = agent.status === 'working';
   const sleeping = agent.status === 'sleeping';

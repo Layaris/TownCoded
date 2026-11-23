@@ -1153,7 +1153,7 @@ table.tbl {
 }
 .candles {
   width: 100%;
-  height: 220px;
+  height: 300px;
   display: block;
 }
 
@@ -1298,4 +1298,48 @@ table.tbl {
   height: 22px;
   border-radius: 6px;
   border: 1px solid var(--line);
+}
+
+.look-preview {
+  height: 300px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.look-preview > * {
+  height: 100%;
+}
+
+.daily-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.daily-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 2px;
+  min-width: 0;
+  text-align: center;
+}
+.daily-tile.current {
+  outline: 2px solid var(--gold);
+}
+.daily-tile.done {
+  opacity: 0.55;
+}
+@media (max-width: 520px) {
+  .daily-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.daily-fab {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 35;
+  border-radius: 999px;
+  font-size: 20px;
+  padding: 10px 14px;
 }

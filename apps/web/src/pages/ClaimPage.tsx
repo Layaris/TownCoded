@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { ARCHETYPES, DEFAULT_LOOK, EYE_COLORS, HAIR_COLORS, HAIR_STYLES, SKIN_TONES, checkName, type Look } from '@towncoded/shared';
+import { ARCHETYPES, BEARDS, DEFAULT_LOOK, EYE_COLORS, HAIR_COLORS, HAIR_STYLES, SKIN_TONES, checkName, type Look } from '@towncoded/shared';
 import { api, ApiError, type ClientConfig, type SessionInfo } from '../api';
 import { useLang } from '../i18n';
 
@@ -32,7 +32,10 @@ export default function ClaimPage({ code }: { code: string }) {
   const [session, setSession] = useState<SessionInfo | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
-  const [look, setLook] = useState<Look>({ ...DEFAULT_LOOK, hair: HAIR_STYLES[Math.floor(Math.random() * HAIR_STYLES.length)]! });
+  const [look, setLook] = useState<Look>(() => {
+    const styles = HAIR_STYLES.filter((h) => h !== 'bald');
+    return { ...DEFAULT_LOOK, hair: styles[Math.floor(Math.random() * styles.length)]! };
+  });
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ClaimResult | null>(null);
   const [turnstileToken, setTurnstileToken] = useState('');
@@ -161,19 +164,7 @@ export default function ClaimPage({ code }: { code: string }) {
             <input className="input" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />
             <small>{t.claim.nameHint}</small>
           </label>
-          <div className="field">
-            {t.claim.hair}
-            <div className="picker">
-              {HAIR_STYLES.map((h) => (
-                <button type="button" key={h} aria-pressed={look.hair === h} onClick={() => setLook({ ...look, hair: h })}>
-                  {h}
-                </button>
-              ))}
-            </div>
-          </div>
-          <Swatches label={t.claim.hairColor} colors={HAIR_COLORS} value={look.hairColor} onPick={(c) => setLook({ ...look, hairColor: c })} />
-          <Swatches label={t.claim.eyes} colors={EYE_COLORS} value={look.eyes} onPick={(c) => setLook({ ...look, eyes: c })} />
-          <Swatches label={t.claim.skin} colors={SKIN_TONES} value={look.skin} onPick={(c) => setLook({ ...look, skin: c })} />
+          <LookPickers look={look} onChange={setLook} />
           {cfg.turnstileSiteKey && <div ref={widget} />}
           {error && <p className="error">{error}</p>}
           {needsGithub ? (
@@ -201,5 +192,37 @@ export function Swatches({ label, colors, value, onPick }: { label: string; colo
         ))}
       </div>
     </div>
+  );
+}
+
+/** Hair, beard and colors: used when claiming (free) and on "My spirits" (a new look costs Ki). */
+export function LookPickers({ look, onChange }: { look: Look; onChange: (l: Look) => void }) {
+  const { t } = useLang();
+  return (
+    <>
+      <div className="field">
+        {t.claim.hair}
+        <div className="picker">
+          {HAIR_STYLES.map((h) => (
+            <button type="button" key={h} aria-pressed={look.hair === h} onClick={() => onChange({ ...look, hair: h })}>
+              {t.claim.hairNames[h] ?? h}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="field">
+        {t.claim.beard}
+        <div className="picker">
+          {BEARDS.map((b) => (
+            <button type="button" key={b} aria-pressed={(look.beard ?? 'none') === b} onClick={() => onChange({ ...look, beard: b })}>
+              {t.claim.beardNames[b] ?? b}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Swatches label={t.claim.hairColor} colors={HAIR_COLORS} value={look.hairColor} onPick={(c) => onChange({ ...look, hairColor: c })} />
+      <Swatches label={t.claim.eyes} colors={EYE_COLORS} value={look.eyes} onPick={(c) => onChange({ ...look, eyes: c })} />
+      <Swatches label={t.claim.skin} colors={SKIN_TONES} value={look.skin} onPick={(c) => onChange({ ...look, skin: c })} />
+    </>
   );
 }

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
-import { EYE_COLORS, HAIR_COLORS, HAIR_STYLES, homeName, RANKS, SKIN_TONES, checkName, type Look } from '@towncoded/shared';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { homeName, RANKS, RULES, checkName, type Look } from '@towncoded/shared';
 import { api, ApiError, type ClanDetail, type ClientConfig, type SessionInfo } from '../api';
 import { duration, fmt, useLang } from '../i18n';
 import { navigate } from '../router';
-import { Swatches } from './ClaimPage';
+import { LookPickers } from './ClaimPage';
+const AvatarStage = lazy(() => import('../three/AvatarStage').then((m) => ({ default: m.AvatarStage })));
 import { Inbox } from '../components/Inbox';
 import { StatsPanel } from '../components/StatsPanel';
 import { ShopPanel } from '../components/ShopPanel';
@@ -215,27 +216,39 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
       </label>
       {editingLook ? (
         <div className="stack">
-          <div className="picker">
-            {HAIR_STYLES.map((h) => (
-              <button type="button" key={h} aria-pressed={look.hair === h} onClick={() => setLook({ ...look, hair: h })}>
-                {h}
-              </button>
-            ))}
+          <div className="look-preview">
+            <Suspense fallback={null}>
+              <AvatarStage look={look} outfit={agent.outfit} head={agent.head} accessory={agent.accessory} level={agent.level} />
+            </Suspense>
           </div>
-          <Swatches label={t.claim.hairColor} colors={HAIR_COLORS} value={look.hairColor} onPick={(c) => setLook({ ...look, hairColor: c })} />
-          <Swatches label={t.claim.eyes} colors={EYE_COLORS} value={look.eyes} onPick={(c) => setLook({ ...look, eyes: c })} />
-          <Swatches label={t.claim.skin} colors={SKIN_TONES} value={look.skin} onPick={(c) => setLook({ ...look, skin: c })} />
-          <button
-            className="btn small primary"
-            onClick={() =>
-              run(async () => {
-                await api.post('/session/look', { handle: agent.handle, look });
+          <LookPickers look={look} onChange={setLook} />
+          <p className="faint" style={{ margin: 0, fontSize: 13 }}>
+            {t.me.restyleNote(RULES.restyleCost)}
+          </p>
+          <div className="row">
+            <button
+              className="btn small primary"
+              disabled={agent.ki < RULES.restyleCost}
+              onClick={() =>
+                confirm(t.me.restyleConfirm(RULES.restyleCost)) &&
+                run(async () => {
+                  await api.post('/session/look', { handle: agent.handle, look });
+                  setEditingLook(false);
+                })
+              }
+            >
+              {t.me.restyle} · <span className="ki">{RULES.restyleCost}</span>
+            </button>
+            <button
+              className="btn small"
+              onClick={() => {
+                setLook(agent.look);
                 setEditingLook(false);
-              })
-            }
-          >
-            {t.me.save}
-          </button>
+              }}
+            >
+              {t.me.cancel}
+            </button>
+          </div>
         </div>
       ) : (
         <div className="row">

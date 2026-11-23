@@ -59,6 +59,7 @@ import {
   type Weather,
   type WorldSnapshot,
   dailyEarn,
+  BEARDS,
 } from '@towncoded/shared';
 import { migrate, type Row, type SqlValue, type Storage } from './db.js';
 import { isPushEndpoint } from '../push.js';
@@ -860,12 +861,18 @@ export class Engine {
     });
   }
 
-  setLook(ownerId: number, handle: unknown, look: unknown): void {
+  /** A new look after the claim is a visit to the barber: it costs Ki (burned). Same look again is free. */
+  setLook(ownerId: number, handle: unknown, look: unknown): { ok: true; cost: number; balance: number } {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     const parsed = parseLook(look);
-    this.tx(() => {
+    return this.tx(() => {
       const a = this.ownedAgent(ownerId, handle);
+      if (JSON.stringify(parseLookSafe(a.look)) === JSON.stringify(parsed)) return { ok: true as const, cost: 0, balance: a.balance };
+      if (a.balance < RULES.restyleCost) fail(409, 'insufficient_ki', `A new look costs ${RULES.restyleCost} Ki.`);
+      this.transfer('restyle', `agent:${a.id}`, 'burn', RULES.restyleCost, 'restyle');
       this.run(`UPDATE agents SET look = ? WHERE id = ?`, JSON.stringify(parsed), a.id);
       this.markDirty(this.islandOfAgent(a));
+      return { ok: true as const, cost: RULES.restyleCost, balance: a.balance - RULES.restyleCost };
     });
   }
 
@@ -1837,7 +1844,7 @@ export class Engine {
   // ---------------------------------------------------------------------------
   // Capsule toys: Ki only, public odds, pity. Prizes are tradable plot items.
 
-  capsule(agent: AgentRow) {
+  capsule(agent: AgentRow, free = false) {
     if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     return this.tx(() => {
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
@@ -1845,20 +1852,22 @@ export class Engine {
       if (!this.plotOf(a.owner_id)) fail(409, 'no_plot', 'You need a plot to keep capsule prizes.');
       const day = dayKey(this.now(), this.tz);
       const used = Number(this.get<{ c: number }>(`SELECT capsules AS c FROM daily WHERE agent_id = ? AND day = ?`, a.id, day)?.c ?? 0);
-      if (used >= RULES.capsulesPerDay) fail(429, 'capsule_limit', `At most ${RULES.capsulesPerDay} capsules a day.`);
+      if (!free && used >= RULES.capsulesPerDay) fail(429, 'capsule_limit', `At most ${RULES.capsulesPerDay} capsules a day.`);
       const stored = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, a.owner_id)!.n);
       if (stored >= RULES.decorSpots * 3) fail(409, 'storage_full', 'Your plot storage is full. Sell or place some items first.');
-      this.transfer('capsule', `agent:${a.id}`, 'burn', RULES.capsulePrice, 'capsule');
+      if (!free) this.transfer('capsule', `agent:${a.id}`, 'burn', RULES.capsulePrice, 'capsule');
       let rarity = rollRarity();
       const pity = a.capsule_pity + 1;
       if (pity >= RULES.capsulePity && (rarity === 'common' || rarity === 'rare')) rarity = 'epic';
       const lucky = rarity === 'epic' || rarity === 'legendary';
       this.run(`UPDATE agents SET capsule_pity = ? WHERE id = ?`, lucky ? 0 : pity, a.id);
-      this.run(
-        `INSERT INTO daily (agent_id, day, capsules) VALUES (?, ?, 1) ON CONFLICT(agent_id, day) DO UPDATE SET capsules = capsules + 1`,
-        a.id,
-        day,
-      );
+      if (!free) {
+        this.run(
+          `INSERT INTO daily (agent_id, day, capsules) VALUES (?, ?, 1) ON CONFLICT(agent_id, day) DO UPDATE SET capsules = capsules + 1`,
+          a.id,
+          day,
+        );
+      }
       const pool = ITEMS.filter((i) => i.capsule === rarity && isReleased(i.expansion, this.now()));
       const prize = pool[randomInt(pool.length)]!;
       const spot = this.freeSpot(a.owner_id!);
@@ -1871,8 +1880,59 @@ export class Engine {
       this.plotBadges(a, islandId);
       if (spot !== null) this.markDirty(islandId);
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
-      return { item: prize.id, rarity, inventoryId, spot, pity: lucky ? 0 : pity, balance, left: RULES.capsulesPerDay - used - 1 };
+      return { item: prize.id, rarity, inventoryId, spot, pity: lucky ? 0 : pity, balance, left: RULES.capsulesPerDay - used - (free ? 0 : 1) };
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Daily login calendar: a small gift for humans who drop by, one per day, 7 steps.
+
+  dailyStatus(ownerId: number) {
+    const o = this.get<{ daily_day: string | null; daily_step: number }>(`SELECT daily_day, daily_step FROM owners WHERE id = ?`, ownerId);
+    if (!o) fail(401, 'no_session', 'Not signed in.');
+    const today = dayKey(this.now(), this.tz);
+    const spirits = this.all<{ handle: string; name: string }>(`SELECT handle, name FROM agents WHERE owner_id = ? AND revoked = 0 ORDER BY id`, ownerId);
+    return {
+      available: o!.daily_day !== today && spirits.length > 0,
+      step: Number(o!.daily_step) % RULES.dailyRewards.length,
+      claimedToday: o!.daily_day === today,
+      rewards: RULES.dailyRewards.map((ki, i) => ({ day: i + 1, ki, capsule: i + 1 === RULES.dailyRewardCapsuleDay })),
+      spirits,
+    };
+  }
+
+  claimDaily(ownerId: number, handleRaw?: unknown) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    const result = this.tx(() => {
+      const o = this.get<{ daily_day: string | null; daily_step: number }>(`SELECT daily_day, daily_step FROM owners WHERE id = ?`, ownerId);
+      if (!o) fail(401, 'no_session', 'Not signed in.');
+      const today = dayKey(this.now(), this.tz);
+      if (o!.daily_day === today) fail(409, 'already_claimed', 'Today’s gift is already claimed. Come back tomorrow.');
+      const a =
+        handleRaw != null && handleRaw !== ''
+          ? this.ownedAgent(ownerId, handleRaw)
+          : this.get<AgentRow>(`SELECT * FROM agents WHERE owner_id = ? AND revoked = 0 ORDER BY id LIMIT 1`, ownerId);
+      if (!a || a.revoked) fail(409, 'no_spirit', 'Claim a spirit first.');
+      const step = Number(o!.daily_step) % RULES.dailyRewards.length;
+      const ki = RULES.dailyRewards[step]!;
+      this.transfer('daily', 'mint', `agent:${a!.id}`, ki, `day ${step + 1}`);
+      this.run(`UPDATE owners SET daily_day = ?, daily_step = ? WHERE id = ?`, today, (step + 1) % RULES.dailyRewards.length, ownerId);
+      return { a: a!, step, ki, capsuleDay: step + 1 === RULES.dailyRewardCapsuleDay };
+    });
+    // The capsule is a separate step: if the plot is missing or full, the Ki are still paid.
+    let capsule: { item: string; rarity: string } | null = null;
+    let capsuleError: string | null = null;
+    if (result.capsuleDay) {
+      try {
+        const c = this.capsule(result.a, true);
+        capsule = { item: c.item, rarity: c.rarity };
+      } catch (e) {
+        capsuleError = e instanceof GameError ? e.code : 'error';
+        // No plot yet or storage full: the capsule becomes its price in Ki, nothing is lost.
+        if (capsuleError !== 'economy_frozen') this.tx(() => this.transfer('daily', 'mint', `agent:${result.a.id}`, RULES.capsulePrice, 'day 7 capsule'));
+      }
+    }
+    return { ok: true, day: result.step + 1, ki: result.ki, spirit: result.a.handle, capsule, capsuleError, ...this.dailyStatus(ownerId) };
   }
 
   // ---------------------------------------------------------------------------
@@ -2885,6 +2945,7 @@ function parseLook(raw: unknown): Look {
     hairColor: pick(r.hairColor, HAIR_COLORS, DEFAULT_LOOK.hairColor as (typeof HAIR_COLORS)[number]),
     eyes: pick(r.eyes, EYE_COLORS, DEFAULT_LOOK.eyes as (typeof EYE_COLORS)[number]),
     skin: pick(r.skin, SKIN_TONES, DEFAULT_LOOK.skin as (typeof SKIN_TONES)[number]),
+    beard: pick(r.beard, BEARDS, 'none'),
   };
 }
 

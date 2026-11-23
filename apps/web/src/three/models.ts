@@ -58,6 +58,26 @@ export function characterBody(look: Look, outfit: string | null, head: string | 
     p.push(B(s * 2.35, 8.1, 3.0, 0.9, 0.45, 0.2, '#ff9fb3'));
   }
   p.push(B(0, 7.9, 3.0, 0.7, 0.3, 0.2, '#7a3b3b'));
+  // Beard (the mouth is drawn again in front of it so the face keeps its smile)
+  const beard = look.beard ?? 'none';
+  if (beard !== 'none') {
+    if (beard === 'mustache' || beard === 'goatee' || beard === 'short' || beard === 'full') p.push(B(0, 8.25, 3.12, 2.8, 0.5, 0.3, hc));
+    if (beard === 'goatee') p.push(B(0, 6.5, 3.0, 1.8, 1.4, 0.6, hc));
+    if (beard === 'short') {
+      p.push(B(0, 6.9, 3.05, 5.2, 1.1, 0.5, hc));
+      for (const s of [-1, 1]) p.push(B(s * 2.75, 7.4, 1.6, 0.6, 1.8, 2.8, hc));
+    }
+    if (beard === 'full') {
+      p.push(B(0, 5.9, 2.5, 5.6, 2.3, 1.6, hc));
+      for (const s of [-1, 1]) p.push(B(s * 2.85, 6.6, 1.4, 0.7, 2.8, 3.4, hc));
+    }
+    p.push(B(0, 7.9, 3.36, 0.7, 0.3, 0.1, '#7a3b3b'));
+  }
+  if (look.hair === 'bald') {
+    // Bald: a little shine on top, nothing else.
+    p.push(B(-1, 12.95, 0.6, 1.4, 0.1, 1.4, '#ffffff'));
+    return headwear(p, head);
+  }
   // Hair
   p.push(B(0, 12.4, 0, 6.5, 1.4, 6.5, hc));
   p.push(B(0, 8.2, -2.95, 6.5, 5.4, 1.1, hc));
@@ -87,6 +107,12 @@ export function characterBody(look: Look, outfit: string | null, head: string | 
         p.push(B(s * 4.1, 4.4, -1.4, 1.2, 1, 1.2, hc));
       }
       break;
+    case 'curly':
+      // Round curls all over the top and around the sides.
+      for (let x = -2.6; x <= 2.6; x += 1.3) for (let z = -2.6; z <= 2.6; z += 1.3) p.push(B(x + (r() - 0.5) * 0.3, 13.4 + r() * 0.6, z, 1.4, 1.3, 1.4, hc));
+      for (const s of [-1, 1]) for (let y = 8.6; y <= 12; y += 1.2) p.push(B(s * 3.45, y, -0.8 + (r() - 0.5), 1.0, 1.2, 1.2, hc));
+      for (let x = -2.4; x <= 2.4; x += 1.2) p.push(B(x, 11.9, 3.2, 1.1, 1.1, 0.8, hc));
+      break;
     case 'bun':
       p.push(B(0, 13.6, -1.2, 2.8, 2.4, 2.8, hc));
       p.push(B(0, 13.5, -1.2, 3.1, 0.5, 3.1, '#e63946'));
@@ -95,6 +121,11 @@ export function characterBody(look: Look, outfit: string | null, head: string | 
       for (let i = 0; i < 6; i++) p.push(B(-2.6 + r() * 5.2, 13.5, -2.6 + r() * 5.2, 1.6, 0.8 + r(), 1.6, hc));
       p.push(B(-3.3, 11.8, 2.2, 1, 1, 1, hc));
   }
+  return headwear(p, head);
+}
+
+/** Hats and headbands drawn over the head (shared by every hair style, bald included). */
+function headwear(p: Part[], head: string | null): Part[] {
   // Headwear
   switch (head) {
     case 'hachimaki':
