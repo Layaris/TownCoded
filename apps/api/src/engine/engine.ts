@@ -862,6 +862,81 @@ export class Engine {
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // Web admin console (only the owners of the spirits listed in ADMIN_HANDLES)
+
+  /** True when this human owns one of the admin spirits. Handles are public, the session cookie is not. */
+  isAdminOwner(ownerId: number, handles: string[]): boolean {
+    if (!handles.length) return false;
+    return !!this.get(
+      `SELECT 1 FROM agents WHERE owner_id = ? AND merged_into IS NULL AND handle IN (${handles.map(() => '?').join(',')})`,
+      ownerId,
+      ...handles,
+    );
+  }
+
+  /**
+   * Every open work session (spirit, which AI, since when), oldest first, plus spirits marked "working"
+   * with no session at all. The server only hears "start" and "end", so it cannot prove a session is a
+   * ghost: the console shows its age against maxTaskMinutes (a task never pays more) as the hint.
+   */
+  adminSessions(): {
+    sessions: { id: string; handle: string; name: string; ai: string; startedAt: number }[];
+    stuck: { handle: string; name: string; workingSince: number }[];
+  } {
+    const sessions = this.all<{ session_hash: string; handle: string; name: string; label: string | null; model: string | null; started_at: number }>(
+      `SELECT w.session_hash, a.handle, a.name, k.label, COALESCE(k.model, a.model) AS model, w.started_at
+         FROM work_sessions w JOIN agents a ON a.id = w.agent_id LEFT JOIN agent_keys k ON k.id = w.key_id
+        ORDER BY w.started_at`,
+    ).map((r) => ({
+      id: `${r.handle}:${r.session_hash.slice(0, 12)}`,
+      handle: r.handle,
+      name: r.name,
+      ai: r.label ?? r.model ?? '?',
+      startedAt: Number(r.started_at),
+    }));
+    const stuck = this.all<{ handle: string; name: string; working_since: number }>(
+      `SELECT handle, name, working_since FROM agents WHERE working_since IS NOT NULL AND id NOT IN (SELECT agent_id FROM work_sessions)`,
+    ).map((r) => ({ handle: r.handle, name: r.name, workingSince: Number(r.working_since) }));
+    return { sessions, stuck };
+  }
+
+  /**
+   * Admin: close open work sessions without pay (no proof of the work): one session (`id` from adminSessions),
+   * every session older than `olderThanMinutes`, or all of them. Spirits left with no session stop "working"
+   * (also those marked working with none). Late "end" signals of closed sessions are then ignored.
+   */
+  adminCloseSessions(adminOwner: number, opts: { id?: unknown; olderThanMinutes?: unknown }): { closed: number; spirits: number } {
+    return this.tx(() => {
+      const now = this.now();
+      let filter = '1 = 1';
+      const params: (string | number)[] = [];
+      if (typeof opts.id === 'string' && opts.id !== '') {
+        const [handle, prefix] = opts.id.split(':');
+        const a = this.get<{ id: number }>(`SELECT id FROM agents WHERE handle = ?`, handle ?? '');
+        if (!a || !prefix || !/^[0-9a-f]{12}$/.test(prefix)) fail(404, 'session_not_found', 'No such open session.');
+        filter = `agent_id = ? AND substr(session_hash, 1, 12) = ?`;
+        params.push(a!.id, prefix!);
+      } else if (opts.olderThanMinutes != null) {
+        const min = Math.floor(Number(opts.olderThanMinutes));
+        if (!Number.isFinite(min) || min < 1) fail(400, 'bad_minutes', 'olderThanMinutes must be a positive number.');
+        filter = `started_at < ?`;
+        params.push(now - min * 60_000);
+      }
+      const touched = this.all<{ agent_id: number }>(`SELECT DISTINCT agent_id FROM work_sessions WHERE ${filter}`, ...params).map((r) => r.agent_id);
+      this.run(`INSERT OR REPLACE INTO ended_sessions (agent_id, session_hash, ended_at) SELECT agent_id, session_hash, ? FROM work_sessions WHERE ${filter}`, now, ...params);
+      const closed = this.run(`DELETE FROM work_sessions WHERE ${filter}`, ...params);
+      // Spirits with no session left stop working (pay already made for ended sessions stays).
+      const idle = this.run(
+        `UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0
+          WHERE working_since IS NOT NULL AND id NOT IN (SELECT agent_id FROM work_sessions)`,
+      );
+      if (closed || idle) this.markDirty(0);
+      this.audit(`owner:${adminOwner}`, 'admin_close_sessions', `${String(opts.id ?? opts.olderThanMinutes ?? '*')}:${closed}`);
+      return { closed, spirits: new Set(touched).size };
+    });
+  }
+
   /** Unlink one AI: its token stops working, the spirit stays. */
   revokeKey(ownerId: number, keyId: unknown): void {
     this.tx(() => {
@@ -3028,6 +3103,10 @@ export class Engine {
         if (gone) this.bumpMeta('n_agents', -gone);
         this.run(`DELETE FROM sessions WHERE expires_at < ?`, now);
         this.run(`DELETE FROM ended_sessions WHERE ended_at < ?`, now - RULES.endedSessionKeepHours * 3_600_000);
+        // Self-heal: a spirit marked "working" with no open session at all (left over by older bugs).
+        const healed = this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0
+                  WHERE working_since IS NOT NULL AND id NOT IN (SELECT agent_id FROM work_sessions)`);
+        if (healed) this.markDirty(0);
         this.run(`DELETE FROM cheers WHERE at < ?`, now - RULES.cheerCooldownMinutes * 60_000);
         this.run(`DELETE FROM ip_claims WHERE day < ?`, dayKey(now - 86_400_000, this.tz));
         this.run(`DELETE FROM notices WHERE at < ?`, now - 60 * 86_400_000);

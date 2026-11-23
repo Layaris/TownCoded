@@ -229,6 +229,24 @@ export class World extends DurableObject<Env> {
     return o;
   }
 
+  private adminHandles(): string[] {
+    return (this.env.ADMIN_HANDLES ?? '')
+      .split(',')
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean);
+  }
+
+  private isAdmin(ownerId: number): boolean {
+    return this.engine.isAdminOwner(ownerId, this.adminHandles());
+  }
+
+  /** A signed-in human who owns one of the ADMIN_HANDLES spirits; anyone else gets 403. */
+  private requireAdmin(cx: CallContext): number {
+    const o = this.owner(cx);
+    if (!this.isAdmin(o)) throw new GameError(403, 'forbidden', 'Admins only.');
+    return o;
+  }
+
   private dispatch(op: string, cx: CallContext, b: Record<string, unknown>): CallResult {
     const e = this.engine;
     const ok = (body: unknown, status = 200): CallResult => ({ status, body });
@@ -372,8 +390,15 @@ export class World extends DurableObject<Env> {
           session: r.session ?? undefined,
         };
       }
-      case 'session':
-        return ok(e.sessionInfo(this.owner(cx)));
+      case 'session': {
+        const ownerId = this.owner(cx);
+        return ok({ ...e.sessionInfo(ownerId), admin: this.isAdmin(ownerId) });
+      }
+      case 'adminSessions':
+        this.requireAdmin(cx);
+        return ok({ ...e.adminSessions(), now: Date.now(), ghostAfterMinutes: RULES.maxTaskMinutes, autoCloseMinutes: RULES.staleSessionMinutes });
+      case 'adminCloseSessions':
+        return ok(e.adminCloseSessions(this.requireAdmin(cx), { id: b.id, olderThanMinutes: b.olderThanMinutes }));
       case 'logout':
         if (cx.session) e.logout(cx.session);
         return ok({ ok: true });

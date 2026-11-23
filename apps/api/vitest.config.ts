@@ -14,7 +14,7 @@ export default defineConfig({
     cloudflareTest({
       wrangler: { configPath: './wrangler.jsonc' },
       miniflare: {
-        bindings: { ADMIN_TOKEN: 'test-admin-token', PUBLIC_URL: 'https://towncoded.test' },
+        bindings: { ADMIN_TOKEN: 'test-admin-token', PUBLIC_URL: 'https://towncoded.test', ADMIN_HANDLES: 'capitano' },
       },
     }),
   ],
