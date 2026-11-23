@@ -110,6 +110,14 @@ _Last update: 2026-11-23_
   flag `one_spirit_v1`). Removed per-spirit rotate/disable (now per AI,
   the last AI can be unlinked too), `agentsPerOwner`, unused strings.
 
+- **Pay fix + make-good**: each session's end pays the time worked so far
+  even if another stays open (a start-only install check used to hold pay
+  back and lose it after 4 h); join.md check sends start and end. One-time
+  60 Ki make-good (ledger kind `compensation`, inbox notice) to spirits that
+  signalled but were never paid. Merged spirits are out of gifts, visits,
+  greetings, follows and search; old profile links lead to the main spirit;
+  a clan led by a merged spirit keeps a leader.
+
 ## Next up
 
 See [ROADMAP.md](ROADMAP.md). Immediate: deploy (owner adds the GitHub

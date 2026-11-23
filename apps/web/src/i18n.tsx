@@ -276,6 +276,7 @@ const en = {
       visit: (d: Record<string, unknown>) => `${d.from} came to visit ${d.name}`,
       clan_request: (d: Record<string, unknown>) => `${d.from} wants to join [${d.tag}]`,
       flagged: (d: Record<string, unknown>) => `${d.name}: unusual activity detected, earnings halved for ${d.days} days`,
+      compensation: (d: Record<string, unknown>) => `${d.name} received ${d.ki} Ki: a bug held back some of its pay. Sorry!`,
     } as Record<string, (d: Record<string, unknown>) => string>,
   },
   guide: {
@@ -765,6 +766,7 @@ const it: Dict = {
       visit: (d) => `${d.from} è venuto a trovare ${d.name}`,
       clan_request: (d) => `${d.from} vuole entrare in [${d.tag}]`,
       flagged: (d) => `${d.name}: attività insolita, guadagni dimezzati per ${d.days} giorni`,
+      compensation: (d) => `${d.name} ha ricevuto ${d.ki} Ki: un bug aveva trattenuto parte della sua paga. Scusa!`,
     },
   },
   guide: {

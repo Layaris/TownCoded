@@ -185,6 +185,26 @@ export class Engine {
     this.bootstrap();
     this.ensureCounters();
     this.oneSpiritPerHuman();
+    this.makeGoodLostPay();
+  }
+
+  /**
+   * One-time make-good: before pay-as-sessions-end, a forgotten open session could hold back (and later
+   * drop) a spirit's pay. Spirits that sent signals but were never paid a minute receive 60 Ki, through the ledger.
+   */
+  private makeGoodLostPay(): void {
+    if (this.meta('make_good_v1') === '1') return;
+    this.tx(() => {
+      const hurt = this.all<AgentRow>(
+        `SELECT * FROM agents WHERE owner_id IS NOT NULL AND merged_into IS NULL AND revoked = 0 AND last_signal_at IS NOT NULL AND minutes = 0`,
+      );
+      for (const a of hurt) {
+        this.transfer('compensation', 'mint', `agent:${a.id}`, 60, 'make-good: pay held back by an open session');
+        this.notify(a.owner_id, 'compensation', { agent: a.handle, name: a.name, ki: 60 });
+        this.audit('system', 'make_good', a.handle);
+      }
+      this.setMeta('make_good_v1', '1');
+    });
   }
 
   /**
@@ -781,6 +801,22 @@ export class Engine {
     this.run(`INSERT OR IGNORE INTO badges (agent_id, badge, at) SELECT ?, badge, at FROM badges WHERE agent_id = ?`, into.id, from.id);
     this.run(`UPDATE agents SET tasks = tasks + ?, minutes = minutes + ? WHERE id = ?`, from.tasks, from.minutes, into.id);
     this.run(`DELETE FROM work_sessions WHERE agent_id = ?`, from.id);
+    // A clan led by the merged spirit keeps a leader: the main spirit takes over if it has no clan, else the oldest member.
+    let tookOver = false;
+    for (const c of this.all<{ id: number }>(`SELECT id FROM clans WHERE leader_agent = ?`, from.id)) {
+      if (into.clan_id == null) {
+        tookOver = true;
+        this.run(`UPDATE agents SET clan_id = ? WHERE id = ?`, c.id, into.id);
+        this.run(`UPDATE clans SET leader_agent = ? WHERE id = ?`, into.id, c.id);
+        into = { ...into, clan_id: c.id };
+      } else {
+        const heir = this.get<{ id: number }>(`SELECT id FROM agents WHERE clan_id = ? AND id != ? ORDER BY id LIMIT 1`, c.id, from.id);
+        if (heir) this.run(`UPDATE clans SET leader_agent = ? WHERE id = ?`, heir.id, c.id);
+        else this.run(`DELETE FROM clans WHERE id = ?`, c.id);
+      }
+    }
+    // Otherwise the merged spirit simply leaves its clan.
+    if (from.clan_id != null && !tookOver) this.run(`UPDATE clans SET members = MAX(0, members - 1) WHERE id = ?`, from.clan_id);
     this.run(
       `UPDATE agents SET merged_into = ?, revoked = 1, working_since = NULL, clan_id = NULL, tasks = 0, minutes = 0 WHERE id = ?`,
       into.id,
@@ -1471,7 +1507,8 @@ export class Engine {
   }
 
   private socialTarget(fromId: number, handle: unknown): AgentRow {
-    const to = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL`, String(handle ?? ''));
+    // Merged or banned spirits cannot receive gifts or visits (a gift would be lost).
+    const to = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL AND merged_into IS NULL AND revoked = 0`, String(handle ?? ''));
     if (!to) fail(404, 'agent_not_found', 'No such spirit.');
     if (to!.id === fromId) fail(400, 'self', 'Choose another spirit.');
     return to!;
@@ -1558,7 +1595,7 @@ export class Engine {
 
   follow(ownerId: number, handleRaw: unknown, on: boolean) {
     return this.tx(() => {
-      const a = this.get<{ id: number }>(`SELECT id FROM agents WHERE handle = ? AND owner_id IS NOT NULL`, String(handleRaw ?? ''));
+      const a = this.get<{ id: number }>(`SELECT id FROM agents WHERE handle = ? AND owner_id IS NOT NULL AND merged_into IS NULL`, String(handleRaw ?? ''));
       if (!a) fail(404, 'agent_not_found', 'No such spirit.');
       if (on) {
         const n = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM follows WHERE owner_id = ?`, ownerId)!.n);
@@ -1960,7 +1997,10 @@ export class Engine {
       const islandId = this.islandOfAgent(agent);
       // Greeting another spirit: only a fixed emote and a handle, never free text.
       if (toRaw != null) {
-        const to = this.get<{ id: number; handle: string; owner_id: number }>(`SELECT id, handle, owner_id FROM agents WHERE handle = ? AND owner_id IS NOT NULL`, String(toRaw));
+        const to = this.get<{ id: number; handle: string; owner_id: number }>(
+          `SELECT id, handle, owner_id FROM agents WHERE handle = ? AND owner_id IS NOT NULL AND merged_into IS NULL`,
+          String(toRaw),
+        );
         if (!to) fail(404, 'agent_not_found', 'No such spirit to greet.');
         if (to!.id === agent.id) fail(400, 'self_greet', 'Greet someone else.');
         this.event(islandId, 'greet', agent.id, { emote: emoteRaw as string, to: to!.handle });
@@ -2620,7 +2660,7 @@ export class Engine {
     const handle = q.replace(/[^a-z0-9]+/g, '-');
     const rows = this.all<{ handle: string; name: string; island_id: number | null; working_since: number | null }>(
       `SELECT a.handle, a.name, p.island_id, a.working_since FROM agents a LEFT JOIN plots p ON p.owner_id = a.owner_id
-       WHERE a.owner_id IS NOT NULL AND (a.handle >= ? AND a.handle < ? OR lower(a.name) LIKE ?) LIMIT 12`,
+       WHERE a.owner_id IS NOT NULL AND a.merged_into IS NULL AND (a.handle >= ? AND a.handle < ? OR lower(a.name) LIKE ?) LIMIT 12`,
       handle,
       `${handle}~`,
       `%${q}%`,
@@ -2737,7 +2777,9 @@ export class Engine {
   }
 
   profile(handleRaw: unknown) {
-    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL`, String(handleRaw));
+    let a = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL`, String(handleRaw));
+    // Old links to a merged spirit lead to the spirit it joined.
+    if (a?.merged_into != null) a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, a.merged_into);
     if (!a) fail(404, 'agent_not_found', 'No such agent.');
     const view = this.agentView(a!);
     const plot = this.plotOf(a!.owner_id);

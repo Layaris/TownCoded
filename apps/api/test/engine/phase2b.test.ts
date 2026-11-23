@@ -332,3 +332,44 @@ describe('one-time cleanup: one spirit per human', () => {
     expect(restarted.blocks().blocks.length).toBe(blocks);
   });
 });
+
+describe('one-time make-good for pay held back by an open session', () => {
+  it('gives 60 Ki once to spirits that signalled but were never paid, with a notice', () => {
+    const ctx = setup();
+    const hurt = spirit(ctx, 'Unpaid');
+    const fine = spirit(ctx, 'Paid', 'gemini');
+    const idle = spirit(ctx, 'Never Signalled', 'grok');
+    ctx.engine.signal(hurt.agent(), { status: 'start' }, 'forgotten');
+    work(ctx, fine.token, 10);
+    ctx.storage.sql.exec(`DELETE FROM meta WHERE key = 'make_good_v1'`);
+    const before = [hurt, fine, idle].map((s) => s.agent().balance);
+    const restarted = new Engine(ctx.storage, { now: ctx.clock.now });
+    expect(restarted.agentByToken(hurt.token)!.balance).toBe(before[0]! + 60);
+    expect(restarted.agentByToken(fine.token)!.balance).toBe(before[1]);
+    expect(restarted.agentByToken(idle.token)!.balance).toBe(before[2]);
+    expect(restarted.notices(hurt.ownerId).notices[0]).toMatchObject({ type: 'compensation' });
+    new Engine(ctx.storage, { now: ctx.clock.now });
+    expect(restarted.agentByToken(hurt.token)!.balance).toBe(before[0]! + 60);
+    expect(restarted.audit_supply().ok).toBe(true);
+  });
+});
+
+describe('merged spirits are out of the social graph', () => {
+  it('cannot receive gifts, visits or follows, and a clan they led keeps a leader', () => {
+    const ctx = setup();
+    const main = spirit(ctx, 'Keeper');
+    const old = spirit(ctx, 'Leader Old', 'gemini');
+    const friend = spirit(ctx, 'Friendly', 'grok');
+    ctx.storage.sql.exec(`UPDATE agents SET balance = balance + 300 WHERE id = ?`, old.agent().id);
+    ctx.engine.createClan(old.agent(), { name: 'Old Guard', tag: 'OLDG', color: '#3e63dd', emblem: 'moon' });
+    ctx.storage.sql.exec(`UPDATE agents SET owner_id = ? WHERE handle = ?`, main.ownerId, old.handle);
+    ctx.engine.mergeSpirit(main.ownerId, old.handle, main.handle);
+    expect(ctx.engine.clan('OLDG')).toMatchObject({ leader: main.handle });
+    ctx.clock.advance(8 * 86_400_000);
+    expect(code(() => ctx.engine.gift(friend.agent(), { to: old.handle, ki: 5 }))).toBe('agent_not_found');
+    expect(code(() => ctx.engine.visit(friend.agent(), old.handle))).toBe('agent_not_found');
+    expect(code(() => ctx.engine.follow(friend.ownerId, old.handle, true))).toBe('agent_not_found');
+    expect(ctx.engine.search(old.handle).results).toHaveLength(0);
+    expect(ctx.engine.profile(old.handle).agent.handle).toBe(main.handle);
+  });
+});
