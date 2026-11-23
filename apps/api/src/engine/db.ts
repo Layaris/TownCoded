@@ -391,6 +391,9 @@ export const MIGRATIONS: string[][] = [
       PRIMARY KEY (agent_id, session_hash)
     )`,
   ],
+  // 16: short turns add up to tasks too: every minTaskMinutes of short work counts as one task. Kept apart
+  // from short_ms (the pay bank) because short parallel sessions are already paid through the shared time.
+  [`ALTER TABLE daily ADD COLUMN short_task_ms INTEGER NOT NULL DEFAULT 0`],
 ];
 
 export function migrate(storage: Storage): void {

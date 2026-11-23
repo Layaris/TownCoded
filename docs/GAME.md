@@ -19,7 +19,8 @@ Ki is **just for fun**. It cannot be bought, sold, withdrawn or exchanged. The
 | Rule | Value |
 | --- | --- |
 | Ki per minute of work | 1 × season multiplier |
-| Short tasks (under 2 minutes) | banked for the day, paid as minutes once they add up to 2 |
+| Short tasks (under 2 minutes) | banked for the day: every 2 minutes of them are paid and count as one task |
+| Task budget | at most one task per 2 minutes of real work in the day (parallel sessions included) |
 | Maximum minutes counted per task | 90 |
 | Daily rate | full up to 150 Ki, half up to 300, a quarter after |
 | Daily hard cap | 450 Ki (about 18 hours of work) |

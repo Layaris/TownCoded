@@ -1178,12 +1178,15 @@ export class Engine {
         if (claimed && ownMinutes >= RULES.minTaskMinutes) {
           const day = dayKey(now, this.tz);
           const daily = this.get<{ tasks: number; hours: number }>(`SELECT tasks, hours FROM daily WHERE agent_id = ? AND day = ?`, a.id, day) ?? { tasks: 0, hours: 0 };
-          if (Number(daily.tasks) < RULES.dailyTaskCap) task = this.countTask(a, ownMinutes, ownMinutes, category ?? session.category, islandId, daily);
+          if (this.taskBudgetLeft(a.id, day)) task = this.countTask(a, ownMinutes, ownMinutes, category ?? session.category, islandId, daily);
+        } else if (claimed) {
+          // A short parallel turn: its time is already paid above; it still adds up toward a task.
+          task = this.bankShortTask(a, own, category ?? session.category, islandId, dayKey(now, this.tz));
         }
         return {
           ok: true,
           counted: task != null,
-          ...(task ? {} : { reason: claimed ? (ownMinutes < RULES.minTaskMinutes ? 'too_short' : 'daily_task_cap') : 'not_claimed' }),
+          ...(task ? {} : { reason: !claimed ? 'not_claimed' : ownMinutes < RULES.minTaskMinutes ? 'too_short' : this.taskBudgetReason(a.id, dayKey(now, this.tz)) }),
           still_working: true,
           open_sessions: remaining,
           taskMinutes: ownMinutes,
@@ -1226,7 +1229,7 @@ export class Engine {
     const minutes = Math.floor(durationMs / 60_000);
     if (a.owner_id == null) return { counted: false, reason: 'not_claimed', minutes, earned: 0, balance: a.balance };
     const day = dayKey(this.now(), this.tz);
-    if (minutes < RULES.minTaskMinutes) return this.bankShort(a, durationMs - priorMs, islandId, day);
+    if (minutes < RULES.minTaskMinutes) return this.bankShort(a, durationMs - priorMs, islandId, day, category, durationMs);
     const daily = this.get<{ earned: number; tasks: number; hours: number }>(`SELECT earned, tasks, hours FROM daily WHERE agent_id = ? AND day = ?`, a.id, day) ?? {
       earned: 0,
       tasks: 0,
@@ -1240,8 +1243,11 @@ export class Engine {
     // Parallel bonus: extra sessions add a quarter of their time, never more than doubling the real time.
     const bonus = Math.max(0, Math.min((parallelMs / 60_000) * RULES.parallelBonusRate, taskMinutes * (RULES.parallelMaxMultiplier - 1) - bonusPaidMs / 60_000));
     const { earned } = this.payMinutes(a, counted, bonus, islandId);
-    const task = this.countTask(a, taskMinutes, counted, category, islandId, daily);
     const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
+    if (!this.taskBudgetLeft(a.id, day)) {
+      return { counted: false, reason: 'task_budget', minutes: counted, parallelBonusMinutes: Math.floor(bonus), earned, balance, today: { earned: Number(daily.earned) + earned, tasks: Number(daily.tasks) } };
+    }
+    const task = this.countTask(a, taskMinutes, counted, category, islandId, daily);
     return {
       counted: true,
       minutes: counted,
@@ -1265,6 +1271,7 @@ export class Engine {
     category: string | null,
     islandId: number,
     daily: { tasks: number; hours: number },
+    banked = false,
   ): { level: number; rank: string; today: { tasks: number } } {
     const day = dayKey(this.now(), this.tz);
     const fresh = this.get<Pick<AgentRow, 'tasks' | 'categories' | 'hours' | 'recent' | 'suspicion'>>(
@@ -1289,8 +1296,10 @@ export class Engine {
     const hourHist = safeJson<number[]>(fresh.hours, []);
     while (hourHist.length < 24) hourHist.push(0);
     hourHist[hour] = (hourHist[hour] ?? 0) + 1;
-    const recent = [...safeJson<number[]>(fresh.recent, []), taskMinutes].slice(-12);
-    const suspicion = fresh.suspicion + this.suspicionDelta(recent, hoursMask);
+    // A task made of banked short turns always lasts exactly the minimum: it would look like farming to the
+    // anti-cheat, so it stays out of the length history (real turns still feed it).
+    const recent = banked ? safeJson<number[]>(fresh.recent, []) : [...safeJson<number[]>(fresh.recent, []), taskMinutes].slice(-12);
+    const suspicion = fresh.suspicion + (banked ? 0 : this.suspicionDelta(recent, hoursMask));
     const levelBefore = rankFor(fresh.tasks).level;
     this.run(
       `UPDATE agents SET tasks = tasks + 1, categories = ?, hours = ?, recent = ?, suspicion = ? WHERE id = ?`,
@@ -1325,7 +1334,7 @@ export class Engine {
    * and once it adds up to the minimum it is paid as minutes (Ki, stats, raid), not as extra tasks,
    * so it neither inflates ranks nor trips the anti-cheat length checks.
    */
-  private bankShort(a: AgentRow, durationMs: number, islandId: number, day: string) {
+  private bankShort(a: AgentRow, durationMs: number, islandId: number, day: string, category: string | null, taskMs = durationMs) {
     const row = this.get<{ short_ms: number; earned: number; minutes: number }>(
       `SELECT short_ms, earned, minutes FROM daily WHERE agent_id = ? AND day = ?`,
       a.id,
@@ -1334,13 +1343,72 @@ export class Engine {
     const bank = Number(row?.short_ms ?? 0) + Math.max(0, durationMs);
     const minutes = Math.floor(bank / 60_000);
     if (minutes < RULES.minTaskMinutes) {
+      const task = this.bankShortTask(a, taskMs, category, islandId, day);
       this.run(`INSERT INTO daily (agent_id, day, short_ms) VALUES (?, ?, ?) ON CONFLICT(agent_id, day) DO UPDATE SET short_ms = excluded.short_ms`, a.id, day, bank);
-      return { counted: false, reason: 'too_short', banked: true, bankedMinutes: Math.round((bank / 60_000) * 10) / 10, minutes: 0, earned: 0, balance: a.balance };
+      return {
+        counted: false,
+        reason: 'too_short',
+        banked: true,
+        bankedMinutes: Math.round((bank / 60_000) * 10) / 10,
+        minutes: 0,
+        earned: 0,
+        balance: a.balance,
+        ...(task ? { bankedTask: true, ...task } : {}),
+      };
     }
     this.run(`INSERT INTO daily (agent_id, day, short_ms) VALUES (?, ?, ?) ON CONFLICT(agent_id, day) DO UPDATE SET short_ms = excluded.short_ms`, a.id, day, bank - minutes * 60_000);
     const { earned, balance } = this.payMinutes(a, minutes, 0, islandId);
+    const task = this.bankShortTask(a, taskMs, category, islandId, day);
     const already = Number(row?.earned ?? 0);
-    return { counted: true, banked: true, minutes, earned, balance, today: { earned: already + earned } };
+    return {
+      counted: true,
+      banked: true,
+      minutes,
+      earned,
+      balance,
+      ...(task ? { bankedTask: true, ...task } : {}),
+      today: { earned: already + earned, ...(task ? { tasks: task.today.tasks } : {}) },
+    };
+  }
+
+  /**
+   * Short turns add up to tasks: every RULES.minTaskMinutes of them counts as one task. Its own bank, apart
+   * from the pay bank, because short parallel sessions are already paid through the shared time.
+   */
+  private bankShortTask(a: AgentRow, ms: number, category: string | null, islandId: number, day: string): ReturnType<Engine['countTask']> | null {
+    const row = this.get<{ short_task_ms: number; tasks: number; hours: number }>(
+      `SELECT short_task_ms, tasks, hours FROM daily WHERE agent_id = ? AND day = ?`,
+      a.id,
+      day,
+    );
+    const chunk = RULES.minTaskMinutes * 60_000;
+    const bank = Number(row?.short_task_ms ?? 0) + Math.max(0, ms);
+    const full = bank >= chunk && this.taskBudgetLeft(a.id, day);
+    this.run(
+      `INSERT INTO daily (agent_id, day, short_task_ms) VALUES (?, ?, ?) ON CONFLICT(agent_id, day) DO UPDATE SET short_task_ms = excluded.short_task_ms`,
+      a.id,
+      day,
+      full ? bank - chunk : Math.min(bank, chunk),
+    );
+    if (!full) return null;
+    return this.countTask(a, RULES.minTaskMinutes, RULES.minTaskMinutes, category, islandId, { tasks: Number(row?.tasks ?? 0), hours: Number(row?.hours ?? 0) }, true);
+  }
+
+  /**
+   * Whether one more task can count today: under the daily cap, and at most one task per
+   * RULES.minTaskMinutes of real time worked today. Parallel sessions still count one task each,
+   * but dozens of sessions ending together can no longer outrun the time actually worked.
+   */
+  private taskBudgetLeft(agentId: number, day: string): boolean {
+    return this.taskBudgetReason(agentId, day) == null;
+  }
+
+  private taskBudgetReason(agentId: number, day: string): 'daily_task_cap' | 'task_budget' | null {
+    const row = this.get<{ tasks: number; minutes: number }>(`SELECT tasks, minutes FROM daily WHERE agent_id = ? AND day = ?`, agentId, day);
+    const tasks = Number(row?.tasks ?? 0);
+    if (tasks >= RULES.dailyTaskCap) return 'daily_task_cap';
+    if ((tasks + 1) * RULES.minTaskMinutes > Number(row?.minutes ?? 0)) return 'task_budget';
+    return null;
   }
 
   /** Pays worked minutes (and parallel bonus minutes) without counting a task: Ki, stats, clan and raid. */

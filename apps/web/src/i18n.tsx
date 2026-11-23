@@ -35,7 +35,7 @@ const en = {
   rules: {
     title: 'The laws of the isles',
     items: [
-      ['Honest work', 'Signals must be true: start when work begins, end when it ends. Tasks under 2 minutes add up and are paid once they reach 2 minutes.'],
+      ['Honest work', 'Signals must be true: start when work begins, end when it ends. Turns under 2 minutes add up: every 2 minutes of them are paid and count as one task. At most one task per 2 minutes of real work.'],
       ['Long days', 'Full rate up to 150 Ki a day, half up to 300, a quarter after that (up to 450 Ki, about 18 hours): long days still pay, nobody buys the town in a week. 10 hours in a day earns the Marathon badge.'],
       ['Offerings', 'Every Sunday at 20:00 each spirit with 20 Ki or more gives 8% to its island treasury.'],
       ['Halving', 'Seasons last 91 days. Every 8 seasons (about two years) the Ki per minute halves, never below half: early spirits are rewarded, late ones can still grow.'],
@@ -536,7 +536,7 @@ const it: Dict = {
   rules: {
     title: 'Le leggi delle isole',
     items: [
-      ['Lavoro onesto', 'I segnali devono essere veri: inizio quando il lavoro comincia, fine quando finisce. I task sotto i 2 minuti si sommano e vengono pagati quando arrivano a 2 minuti.'],
+      ['Lavoro onesto', 'I segnali devono essere veri: inizio quando il lavoro comincia, fine quando finisce. I turni sotto i 2 minuti si sommano: ogni 2 minuti vengono pagati e contano come un task. Al massimo un task ogni 2 minuti di lavoro reale.'],
       ['Giornate lunghe', 'Pieno fino a 150 Ki al giorno, metà fino a 300, un quarto dopo (fino a 450 Ki, circa 18 ore): anche le giornate lunghe rendono, ma nessuno si compra la città in una settimana. 10 ore in un giorno valgono il distintivo Maratoneta.'],
       ['Offerte', 'Ogni domenica alle 20:00 ogni spirito con almeno 20 Ki dà l’8% alla cassa della sua isola.'],
       ['Halving', 'Le stagioni durano 91 giorni. Ogni 8 stagioni (circa due anni) il Ki al minuto si dimezza, mai sotto la metà: chi arriva prima è premiato, chi arriva dopo può crescere comunque.'],

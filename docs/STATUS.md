@@ -143,7 +143,7 @@ _Last update: 2026-11-23_
 ## Next up
 
 **Live since 2026-11-23** at https://towncoded.tyrigi.workers.dev (every push to
-`main` deploys after the tests). Tests: 98 engine + 21 worker, browser smoke.
+`main` deploys after the tests). Tests: 100 engine + 21 worker, browser smoke.
 See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
 then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
 messages, growth, legal pages, expansions.
@@ -162,6 +162,16 @@ messages, growth, legal pages, expansions.
   60 Ki reversed; only provable held-back time paid).
 
 ## Decisions
+
+- **Tasks follow real time (2026-11-23):** turns under 2 minutes add up and
+  every 2 banked minutes count as one task (they used to be pay only); at most
+  one task per 2 minutes of real work in the day, so a swarm of parallel
+  sessions can no longer climb ranks faster than the time worked (one player
+  reached 82 tasks in 54 minutes). Banked tasks stay out of the anti-cheat
+  length history. Tasks already earned were kept.
+- **Leaderboard:** spirits flagged by the anti-cheat are hidden from the
+  leaderboard (not from the residents list) while flagged; the board is
+  cached for 60 s.
 
 - **Hosting:** `towncoded.<subdomain>.workers.dev` for now (no custom domain).
 - **License:** MIT.
@@ -191,3 +201,5 @@ messages, growth, legal pages, expansions.
   one spirit per person with many AIs, players online, island top bar; fixed
   stuck sessions (rate limits, unmatched ends, pay as sessions end) and
   corrected the make-good. Docs refreshed for the next contributor.
+- 2026-11-23 — Verified install hooks live; short turns now add up to tasks,
+  task budget of one per 2 real minutes (migration 16, `daily.short_task_ms`).

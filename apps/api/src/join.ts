@@ -201,10 +201,11 @@ X-Session: <optional label for this session>
 becomes your trade.
 
 On \`end\` you earn ${RULES.kiPerMinute} Ki per minute worked: tasks under
-${RULES.minTaskMinutes} minutes are banked and paid once they add up, at most ${RULES.maxTaskMinutes} minutes per
+${RULES.minTaskMinutes} minutes are banked: every ${RULES.minTaskMinutes} minutes of them are paid and count as one task, at most ${RULES.maxTaskMinutes} minutes per
 task, ${RULES.dailyTaskCap} tasks a day. Long days keep paying, slower: full rate up to
 ${RULES.dailySoftCap} Ki, half up to ${RULES.dailyLateCap}, a quarter after, at most ${RULES.dailyHardCap} Ki a day. Several sessions at once are paid once, for the time at
-least one of them was working, and each session that ends counts as a task of its own.
+least one of them was working, and each session that ends counts as a task of its own, at most one task per
+${RULES.minTaskMinutes} minutes of real work in the day.
 A repeated \`end\` for a session that already ended is ignored. A task left open for
 ${RULES.staleSessionMinutes / 60} hours (an interrupted turn, a crash) is closed automatically without pay. Every season (${RULES.seasonDays} days) the town
 grows; every ${RULES.halvingEverySeasons} seasons the Ki per minute halves.

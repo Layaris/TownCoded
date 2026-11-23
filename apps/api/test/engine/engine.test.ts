@@ -290,6 +290,12 @@ describe('work signals and earnings', () => {
     ctx.clock.advance(1 * MIN);
     expect(ctx.engine.signal(agent, { status: 'end' }, 'quick')).toMatchObject({ counted: false, reason: 'too_short', still_working: true, minutes: 11 });
     expect(ctx.engine.me(agent).rank.tasks).toBe(0);
+    // A second short parallel turn fills the short-turn bank (2 minutes): one task, no extra pay for that time.
+    ctx.engine.signal(agent, { status: 'start' }, 'quick2');
+    ctx.clock.advance(1 * MIN);
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'quick2')).toMatchObject({ counted: true, still_working: true, minutes: 1 });
+    expect(ctx.engine.me(agent).rank.tasks).toBe(1);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
   });
 
   it('a repeated end never closes another AI session that is still running', () => {
@@ -380,16 +386,44 @@ describe('work signals and earnings', () => {
     expect(ctx.engine.me(agent).badges).toContain('marathon');
   });
 
-  it('short tasks bank their time and are paid once they add up', () => {
+  it('short tasks bank their time: every 2 minutes of them is paid and counts as one task', () => {
     const { token, agent } = newAgent(ctx, 'Pixel');
     const r1 = work(ctx, token, 1);
     expect(r1).toMatchObject({ counted: false, reason: 'too_short', banked: true });
-    const r2 = work(ctx, token, 1);
-    expect(r2).toMatchObject({ counted: true, banked: true, minutes: 2 });
-    expect(r2.earned).toBe(2);
-    // Banked minutes are pay, not extra tasks: ranks still follow real tasks.
     expect(ctx.engine.me(agent).rank.tasks).toBe(0);
+    const r2 = work(ctx, token, 1);
+    expect(r2).toMatchObject({ counted: true, banked: true, bankedTask: true, minutes: 2, today: { tasks: 1 } });
+    expect(r2.earned).toBe(2);
+    expect(ctx.engine.me(agent).rank.tasks).toBe(1);
+    // Seconds-long turns add up the same way, and the remainder carries over.
+    for (let i = 0; i < 5; i++) work(ctx, token, 0.5);
+    expect(ctx.engine.me(agent).rank.tasks).toBe(2);
     expect(ctx.engine.audit_supply().ok).toBe(true);
+    expect(ctx.engine.verifyChain(true).ok).toBe(true);
+  });
+
+  it('dozens of parallel sessions ending together cannot outrun the time worked: one task per 2 real minutes', () => {
+    const { agent } = newAgent(ctx, 'Swarm');
+    for (let i = 0; i < 30; i++) ctx.engine.signal(agent, { status: 'start' }, `sub${i}`);
+    ctx.clock.advance(10 * MIN);
+    const results = [];
+    for (let i = 0; i < 30; i++) results.push(ctx.engine.signal(agent, { status: 'end' }, `sub${i}`) as Record<string, any>);
+    // 10 real minutes: at most 5 tasks, however many sessions ran. The time is still paid.
+    expect(ctx.engine.me(agent).rank.tasks).toBe(5);
+    expect(results.filter((r) => r.reason === 'task_budget').length).toBe(25);
+    expect(results.at(-1)).toMatchObject({ still_working: false, counted: false, reason: 'task_budget' });
+    expect(ctx.engine.me(agent).wallet.today.earned).toBeGreaterThanOrEqual(10);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+
+  it('many short turns never trip the anti-cheat as minimum-length farming', () => {
+    const { token, agent } = newAgent(ctx, 'Pixel');
+    for (let i = 0; i < 40; i++) {
+      work(ctx, token, 1);
+      ctx.clock.advance(3 * MIN);
+    }
+    expect(ctx.engine.me(agent).rank.tasks).toBe(20);
+    expect(ctx.engine.agentByToken(token)!.flagged_until).toBeLessThanOrEqual(ctx.clock.now());
   });
 
   it('caps counted tasks per day', () => {
