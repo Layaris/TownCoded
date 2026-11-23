@@ -141,6 +141,25 @@ export class Engine {
     this.baseUrl = (opts.baseUrl ?? 'https://towncoded.example').replace(/\/+$/, '');
     migrate(storage);
     this.bootstrap();
+    this.ensureCounters();
+  }
+
+  /**
+   * Global counts are kept as counters: counting rows on every snapshot would
+   * read the whole agents table each time and burn the free-plan row budget.
+   */
+  private ensureCounters(): void {
+    if (this.meta('n_agents') !== undefined) return;
+    this.storage.transactionSync(() => this.recount());
+  }
+
+  private recount(): void {
+    this.setMeta('n_agents', Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents`)!.n));
+    this.setMeta('n_claimed', Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents WHERE owner_id IS NOT NULL`)!.n));
+  }
+
+  version(): number {
+    return Number(this.meta('version') ?? 0);
   }
 
   // ---------------------------------------------------------------------------
@@ -232,19 +251,23 @@ export class Engine {
     this.credit(to, amount);
     const at = this.now();
     const prev = this.meta('ledger_head')!;
-    this.run(
-      `INSERT INTO ledger (at, kind, from_acct, to_acct, amount, memo, prev_hash, hash) VALUES (?, ?, ?, ?, ?, ?, ?, '')`,
-      at,
-      kind,
-      from,
-      to,
-      amount,
-      memo,
-      prev,
-    );
-    const id = this.lastId();
+    // Writes are serialized by the Durable Object, so MAX(id)+1 is the next id.
+    const id = Number(this.get<{ n: number }>(`SELECT COALESCE(MAX(id), 0) + 1 AS n FROM ledger`)!.n);
     const hash = blockHash(prev, id, at, kind, from, to, amount, memo);
-    this.run(`UPDATE ledger SET hash = ? WHERE id = ?`, hash, id);
+    this.sql
+      .exec(
+        `INSERT INTO ledger (id, at, kind, from_acct, to_acct, amount, memo, prev_hash, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id,
+        at,
+        kind,
+        from,
+        to,
+        amount,
+        memo,
+        prev,
+        hash,
+      )
+      .toArray();
     this.setMeta('ledger_head', hash);
     return id;
   }
@@ -502,6 +525,7 @@ export class Engine {
         this.now(),
         JSON.stringify(DEFAULT_LOOK),
       );
+      this.bumpMeta('n_agents', 1);
       return {
         handle,
         token,
@@ -569,7 +593,8 @@ export class Engine {
       if (check.name !== agent.name) {
         this.run(`UPDATE agents SET name = ? WHERE id = ?`, check.name, agent.id);
       }
-      const founders = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents WHERE founder_no IS NOT NULL`)!.n);
+      // founder_no is unique and assigned in order, so MAX is the count (index lookup, one row).
+      const founders = Number(this.get<{ n: number }>(`SELECT COALESCE(MAX(founder_no), 0) AS n FROM agents`)!.n);
       const founderNo = founders < RULES.founderSeats ? founders + 1 : null;
       this.run(
         `UPDATE agents SET owner_id = ?, claim_hash = NULL, claimed_at = ?, look = ?, founder_no = ? WHERE id = ?`,
@@ -579,6 +604,7 @@ export class Engine {
         founderNo,
         agent.id,
       );
+      this.bumpMeta('n_claimed', 1);
       const plot = this.assignPlot(ownerId!);
       const islandId = plot?.island_id ?? this.islandCount();
       this.event(islandId, plot ? 'moved_in' : 'waiting', agent.id, {});
@@ -738,9 +764,9 @@ export class Engine {
       const now = this.now();
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
       const islandId = this.islandOfAgent(a);
-      this.dropStaleSessions(a.id, now);
-      this.run(`UPDATE agents SET last_signal_at = ? WHERE id = ?`, now, a.id);
-      this.markDirty(islandId);
+      this.dropStaleSessions(a.id, now, islandId);
+      // Row writes are the scarcest free-plan resource: each branch below
+      // updates the agent row once, folding last_signal_at into that write.
 
       if (status === 'start') {
         this.run(
@@ -752,7 +778,9 @@ export class Engine {
           now,
         );
         const fresh = this.get<{ working_since: number | null }>(`SELECT working_since FROM agents WHERE id = ?`, a.id)!;
-        if (fresh.working_since == null) this.run(`UPDATE agents SET working_since = ? WHERE id = ?`, now, a.id);
+        this.run(`UPDATE agents SET last_signal_at = ?, working_since = COALESCE(working_since, ?) WHERE id = ?`, now, now, a.id);
+        // Viewers only need an update when the spirit actually starts working.
+        if (fresh.working_since == null) this.markDirty(islandId);
         return { ok: true, status: 'working', since: Number(fresh.working_since ?? now), claimed: a.owner_id != null };
       }
 
@@ -763,25 +791,31 @@ export class Engine {
         sessionHash,
       );
       if (!session) {
+        this.run(`UPDATE agents SET last_signal_at = ? WHERE id = ?`, now, a.id);
         const open = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, a.id)!.n);
         return { ok: true, counted: false, reason: 'no_open_task', still_working: open > 0, balance: a.balance };
       }
       this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND session_hash = ?`, a.id, sessionHash);
       const remaining = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, a.id)!.n);
       if (remaining > 0) {
+        this.run(`UPDATE agents SET last_signal_at = ? WHERE id = ?`, now, a.id);
         return { ok: true, counted: false, reason: 'other_session_open', still_working: true, balance: a.balance };
       }
       const since = Number(a.working_since ?? session.started_at);
-      this.run(`UPDATE agents SET working_since = NULL WHERE id = ?`, a.id);
+      this.run(`UPDATE agents SET last_signal_at = ?, working_since = NULL WHERE id = ?`, now, a.id);
+      this.markDirty(islandId);
       return { ok: true, still_working: false, ...this.payTask(a, now - since, category ?? session.category, islandId) };
     });
   }
 
-  private dropStaleSessions(agentId: number, now: number): void {
+  private dropStaleSessions(agentId: number, now: number, islandId: number | null = 0): void {
     const cutoff = now - RULES.staleSessionMinutes * 60_000;
     if (this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND started_at < ?`, agentId, cutoff) > 0) {
       const left = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, agentId)!.n);
-      if (left === 0) this.run(`UPDATE agents SET working_since = NULL WHERE id = ?`, agentId);
+      if (left === 0) {
+        this.run(`UPDATE agents SET working_since = NULL WHERE id = ?`, agentId);
+        this.markDirty(islandId);
+      }
     }
   }
 
@@ -1429,9 +1463,9 @@ export class Engine {
       founder,
       votes: this.voteCounts(islandId),
     };
-    const claimed = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents WHERE owner_id IS NOT NULL`)!.n);
-    const total = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents`)!.n);
-    const founders = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents WHERE founder_no IS NOT NULL`)!.n);
+    const claimed = Number(this.meta('n_claimed') ?? 0);
+    const total = Number(this.meta('n_agents') ?? 0);
+    const founders = Math.min(claimed, Number(this.get<{ n: number }>(`SELECT COALESCE(MAX(founder_no), 0) AS n FROM agents`)!.n));
     const minted = Number(this.meta('minted') ?? 0);
     const burned = Number(this.meta('burned') ?? 0);
     const built = Number(this.meta('built') ?? 0);
@@ -1561,19 +1595,37 @@ export class Engine {
     return { ...this.blockView(r!), raw: { from: r!.from_acct, to: r!.to_acct } };
   }
 
-  /** Recomputes the hash chain. Any edit to a past block breaks it. */
-  verifyChain(): { ok: boolean; blocks: number; brokenAt: number | null; head: string } {
+  /**
+   * Recomputes the hash chain. Any edit to a past block breaks it.
+   * Public checks are incremental (from the last verified block) so they stay
+   * cheap as the ledger grows; `full` re-reads everything (admin audit).
+   */
+  verifyChain(full = false): { ok: boolean; blocks: number; brokenAt: number | null; head: string } {
     let prev = this.meta('genesis_hash')!;
+    let fromId = 0;
     let n = 0;
+    if (!full && this.meta('verified_id')) {
+      fromId = Number(this.meta('verified_id'));
+      prev = this.meta('verified_hash')!;
+      n = fromId;
+    }
     for (const r of this.all<{ id: number; at: number; kind: string; from_acct: string; to_acct: string; amount: number; memo: string; prev_hash: string; hash: string }>(
-      `SELECT * FROM ledger ORDER BY id`,
+      `SELECT * FROM ledger WHERE id > ? ORDER BY id`,
+      fromId,
     )) {
       const h = blockHash(prev, Number(r.id), Number(r.at), r.kind, r.from_acct, r.to_acct, Number(r.amount), r.memo);
       if (r.prev_hash !== prev || r.hash !== h) return { ok: false, blocks: n, brokenAt: Number(r.id), head: prev };
       prev = h;
       n++;
     }
-    return { ok: prev === this.meta('ledger_head'), blocks: n, brokenAt: null, head: prev };
+    const ok = prev === this.meta('ledger_head');
+    if (ok && n > 0) {
+      this.storage.transactionSync(() => {
+        this.setMeta('verified_id', n);
+        this.setMeta('verified_hash', prev);
+      });
+    }
+    return { ok, blocks: n, brokenAt: null, head: prev };
   }
 
   /** Balances must equal minted minus burned minus built: proves no Ki was created or lost. */
@@ -1596,16 +1648,24 @@ export class Engine {
       for (const s of stale) {
         this.dropStaleSessions(s.agent_id, now);
         dropped++;
-        this.markDirty(0);
       }
-      // Unclaimed agents that never got a human are forgotten after a week.
-      this.run(`DELETE FROM agents WHERE owner_id IS NULL AND created_at < ?`, now - 7 * 86_400_000);
-      this.run(`DELETE FROM sessions WHERE expires_at < ?`, now);
-      this.run(`DELETE FROM cheers WHERE at < ?`, now - RULES.cheerCooldownMinutes * 60_000);
+      // Table-scanning cleanup runs at most once an hour to save the row budget.
+      if (now - Number(this.meta('last_cleanup') ?? 0) >= 3_600_000) {
+        this.setMeta('last_cleanup', now);
+        // Unclaimed agents that never got a human are forgotten after a week.
+        const gone = this.run(`DELETE FROM agents WHERE owner_id IS NULL AND created_at < ?`, now - 7 * 86_400_000);
+        if (gone) this.bumpMeta('n_agents', -gone);
+        this.run(`DELETE FROM sessions WHERE expires_at < ?`, now);
+        this.run(`DELETE FROM cheers WHERE at < ?`, now - RULES.cheerCooldownMinutes * 60_000);
+        // Keep the feed bounded (one indexed MAX lookup, no OFFSET scan).
+        this.run(`DELETE FROM events WHERE id < (SELECT COALESCE(MAX(id), 0) FROM events) - ?`, FEED_KEEP * this.islandCount());
+        // Self-heal the counters once a day.
+        if (dayKey(now, this.tz) !== this.meta('last_recount')) {
+          this.setMeta('last_recount', dayKey(now, this.tz));
+          this.recount();
+        }
+      }
       this.ensureRaid();
-      // Keep the feed bounded.
-      const cutoffId = this.get<{ id: number }>(`SELECT id FROM events ORDER BY id DESC LIMIT 1 OFFSET ?`, FEED_KEEP * this.islandCount());
-      if (cutoffId) this.run(`DELETE FROM events WHERE id < ?`, cutoffId.id);
       let taxed = 0;
       if (now >= Number(this.meta('next_tax_at')) && this.meta('frozen') !== '1') {
         taxed = this.collectTax();
@@ -1742,7 +1802,7 @@ export class Engine {
         }
         case 'audit':
           return {
-            chain: this.verifyChain(),
+            chain: this.verifyChain(true),
             supply: this.audit_supply(),
             log: this.all(`SELECT * FROM audit ORDER BY id DESC LIMIT 100`),
           };

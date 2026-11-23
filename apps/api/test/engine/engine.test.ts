@@ -461,7 +461,19 @@ describe('ledger integrity', () => {
     expect(v).toMatchObject({ ok: true, brokenAt: null });
     expect(v.blocks).toBe(4);
     ctx.storage.db.prepare(`UPDATE ledger SET amount = 9999 WHERE id = 2`).run();
-    expect(ctx.engine.verifyChain()).toMatchObject({ ok: false, brokenAt: 2 });
+    // The full check (admin audit) re-reads every block and catches it.
+    expect(ctx.engine.verifyChain(true)).toMatchObject({ ok: false, brokenAt: 2 });
+  });
+
+  it('incremental verification only reads new blocks but still catches new tampering', () => {
+    const ctx = setup();
+    const a = newAgent(ctx, 'Alpha', 'claude');
+    expect(ctx.engine.verifyChain().ok).toBe(true);
+    work(ctx, a.token, 30);
+    expect(ctx.engine.verifyChain()).toMatchObject({ ok: true, blocks: 2 });
+    work(ctx, a.token, 30);
+    ctx.storage.db.prepare(`UPDATE ledger SET amount = 1 WHERE id = 3`).run();
+    expect(ctx.engine.verifyChain()).toMatchObject({ ok: false, brokenAt: 3 });
   });
 
   it('explorer pages show readable accounts', () => {

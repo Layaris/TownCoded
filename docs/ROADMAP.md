@@ -15,7 +15,9 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] Pages: landing with live preview, world HUD, agent profile, claim, my spirits, explorer, market
 - [x] Bot simulator script (`scripts/simulate.mjs`) to fill a local world with demo spirits
 - [x] End-to-end smoke tests with Playwright against `wrangler dev`
-- [ ] Deploy to Cloudflare (free plan) and point the domain
+- [ ] Deploy to Cloudflare (free plan) via GitHub Actions — waiting for the `CLOUDFLARE_API_TOKEN` repo secret
+- [x] Free-plan optimization pass (see BUDGET.md)
+- [x] Play guide for players and friends (PLAY.md)
 
 ## Phase 2 — Fun and longevity
 
@@ -35,3 +37,11 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [ ] Backups / export of the ledger (Durable Object point-in-time recovery docs)
 - [ ] Load test of the World object (many viewers, many signals)
 - [ ] Shard by island if a single Durable Object ever becomes a bottleneck
+
+## Phase 4 — Audit (before a wide launch)
+
+- [ ] Security audit: auth, CSRF, rate limits, injection via names, admin endpoints
+- [ ] Economy audit: exploits, inflation, caps, ledger and supply invariants under load
+- [ ] Privacy review against docs/PRIVACY.md (what is really stored)
+- [ ] Dependency audit (`npm audit`, versions pinned)
+- [ ] Accessibility and performance pass on low-end phones

@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import type { Weather } from '@towncoded/shared';
+import type { Weather, WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import type { Env } from './env.js';
 import { RateLimiter } from './ratelimit.js';
@@ -18,7 +18,10 @@ export interface CallResult {
   session?: string;
 }
 
-const BROADCAST_DELAY_MS = 400;
+/** Changes within this window are sent to viewers as one snapshot. */
+const BROADCAST_DELAY_MS = 1500;
+/** A cached snapshot is reused while the world version is unchanged, up to this age. */
+const SNAPSHOT_TTL_MS = 30_000;
 const MAX_SOCKETS_PER_IP = 8;
 const MAX_SOCKETS = 20_000;
 
@@ -31,11 +34,28 @@ export class World extends DurableObject<Env> {
   private readonly engine: Engine;
   private readonly limits = new RateLimiter();
   private pending = new Set<number>();
+  private snapshots = new Map<number, { version: number; at: number; json: string; data: WorldSnapshot }>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.engine = new Engine(ctx.storage, { baseUrl: env.PUBLIC_URL });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+
+  /**
+   * Snapshots are cached per island and version: many viewers and HTTP polls
+   * share one computation, which keeps SQLite row reads low on the free plan.
+   */
+  private snapshot(islandRaw: unknown): { json: string; data: WorldSnapshot } {
+    const island = Math.max(1, Math.floor(Number(islandRaw) || 1));
+    const version = this.engine.version();
+    const now = Date.now();
+    const hit = this.snapshots.get(island);
+    if (hit && hit.version === version && now - hit.at < SNAPSHOT_TTL_MS) return hit;
+    const data = this.engine.snapshot(island);
+    const entry = { version, at: now, data, json: JSON.stringify({ type: 'snapshot', data }) };
+    this.snapshots.set(data.island.id, entry);
+    return entry;
   }
 
   // ---------------------------------------------------------------------------
@@ -51,7 +71,7 @@ export class World extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server, [`i:${island}`, ipTag]);
-    server.send(JSON.stringify({ type: 'snapshot', data: this.engine.snapshot(island) }));
+    server.send(this.snapshot(island).json);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -59,7 +79,7 @@ export class World extends DurableObject<Env> {
     // Viewers only listen. A "snapshot" request re-sends the current state.
     if (message === 'snapshot') {
       const tag = this.ctx.getTags(ws).find((t) => t.startsWith('i:'));
-      ws.send(JSON.stringify({ type: 'snapshot', data: this.engine.snapshot(Number(tag?.slice(2) ?? 1)) }));
+      ws.send(this.snapshot(Number(tag?.slice(2) ?? 1)).json);
     }
   }
 
@@ -82,7 +102,7 @@ export class World extends DurableObject<Env> {
       if (all || dirty.includes(id)) islands.add(id);
     }
     for (const id of islands) {
-      const msg = JSON.stringify({ type: 'snapshot', data: this.engine.snapshot(id) });
+      const msg = this.snapshot(id).json;
       for (const ws of this.ctx.getWebSockets(`i:${id}`)) {
         try {
           ws.send(msg);
@@ -143,7 +163,7 @@ export class World extends DurableObject<Env> {
       // --- public reads
       case 'world':
         this.limit(`read:${ip}`, 120, 60_000);
-        return ok(e.snapshot(b.island));
+        return ok(this.snapshot(b.island).data);
       case 'islands':
         return ok({ islands: e.islands() });
       case 'profile':

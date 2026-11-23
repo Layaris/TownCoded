@@ -40,6 +40,13 @@ _Last update: 2026-11-23_
 - **Dev tools**: `admin/seed` (only with `DEV_TOOLS=1`), `scripts/simulate.mjs`
   (live fake agents), `scripts/smoke.mjs` (browser smoke test, all green).
 - **Deploy guide for agents**: [DEPLOY-AGENT.md](DEPLOY-AGENT.md).
+- **CI/CD**: `.github/workflows/ci.yml` runs typecheck, tests and build on
+  every push/PR and deploys to Cloudflare on `main` once the repo secret
+  `CLOUDFLARE_API_TOKEN` exists. Live URL: https://towncoded.tyrigi.workers.dev
+- **Free-plan optimization**: counters instead of table scans, cached
+  snapshots, visible-change broadcasts (1.5 s), single-insert ledger blocks,
+  incremental chain verification, hourly cleanup. See [BUDGET.md](BUDGET.md).
+- **Play guide**: [PLAY.md](PLAY.md) (IT/EN, with a message to send friends).
 
 ## Next up
 
@@ -56,7 +63,9 @@ owner's account), then Phase 2 (festivals, clans, achievements, share cards).
 
 ## Open decisions (ask the human)
 
-- Cloudflare deploy: waiting for the owner's API token or their own `wrangler login`.
+- Cloudflare deploy: the owner must add the `CLOUDFLARE_API_TOKEN` secret on
+  GitHub (Settings → Secrets and variables → Actions). Deploying from a cloud
+  Claude session does not work: its proxy replaces wrangler's asset-upload JWT.
 
 ## Session log
 
@@ -64,3 +73,6 @@ owner's account), then Phase 2 (festivals, clans, achievements, share cards).
   stack, built engine + API with tests, created docs.
 - 2026-11-23 — Built the whole web app and 3D world, mobile layout, dev seed,
   simulator and smoke test; wrote the agent deploy guide.
+- 2026-11-23 — MIT license, workers.dev hosting, GitHub Actions CI/CD,
+  free-plan optimization pass, budget and play guides. Next: deploy, then
+  Phase 2 (fun and longevity), then Phase 4 (audit).

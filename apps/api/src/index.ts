@@ -295,12 +295,15 @@ async function verifyTurnstile(secret: string, token: string, ip: string): Promi
 
 export default {
   fetch: app.fetch,
-  async scheduled(_event, env, ctx) {
+  async scheduled(event, env, ctx) {
     const w = world(env);
     ctx.waitUntil(
       (async () => {
-        const weather = await fetchWeather(env.WEATHER_LAT ?? '35.0116', env.WEATHER_LON ?? '135.7681').catch(() => null);
-        if (weather) await w.setWeather(weather);
+        // The cron fires every 10 minutes; weather only needs refreshing every 30.
+        if (new Date(event.scheduledTime).getUTCMinutes() % 30 < 10) {
+          const weather = await fetchWeather(env.WEATHER_LAT ?? '35.0116', env.WEATHER_LON ?? '135.7681').catch(() => null);
+          if (weather) await w.setWeather(weather);
+        }
         await w.tick();
       })(),
     );

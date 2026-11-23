@@ -20,8 +20,10 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
     let retry: ReturnType<typeof setTimeout> | undefined;
     let ping: ReturnType<typeof setInterval> | undefined;
     let poll: ReturnType<typeof setTimeout> | undefined;
+    let gotSnapshot = false;
 
     const accept = (snap: WorldSnapshot) => {
+      gotSnapshot = true;
       setWorld(snap);
       setClockOffset(snap.now - Date.now());
     };
@@ -50,7 +52,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       ws.onopen = () => {
         failures.current = 0;
         setStatus('live');
-        ping = setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send('ping'), 30_000);
+        ping = setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send('ping'), 50_000);
       };
       ws.onmessage = (e) => {
         if (e.data === 'pong') return;
@@ -75,15 +77,23 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       ws.onerror = () => ws?.close();
     };
 
-    // Show something immediately, then go live.
-    api
-      .get<WorldSnapshot>(`/world?island=${island}`)
-      .then((s) => !closed && accept(s))
-      .catch(() => undefined);
+    // The WebSocket sends a snapshot as soon as it opens. Only if it is slow
+    // do we fetch one over HTTP, so a normal visit costs a single request.
+    const slow = setTimeout(() => {
+      if (gotSnapshot || closed) return;
+      api
+        .get<WorldSnapshot>(`/world?island=${island}`)
+        .then((s) => !closed && !gotSnapshot && accept(s))
+        .catch(() => undefined);
+    }, 2500);
     connect();
 
+    // Pushes keep arriving while the tab is hidden; ask for a fresh snapshot
+    // only after a long absence (each message wakes the world object).
+    let hiddenAt = 0;
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && ws?.readyState === WebSocket.OPEN) ws.send('snapshot');
+      if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 60_000 && ws?.readyState === WebSocket.OPEN) ws.send('snapshot');
     };
     document.addEventListener('visibilitychange', onVisible);
 
@@ -91,6 +101,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       closed = true;
       clearTimeout(retry);
       clearTimeout(poll);
+      clearTimeout(slow);
       clearInterval(ping);
       document.removeEventListener('visibilitychange', onVisible);
       ws?.close();

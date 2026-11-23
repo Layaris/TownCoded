@@ -201,6 +201,15 @@ export const MIGRATIONS: string[][] = [
       detail TEXT NOT NULL DEFAULT ''
     )`,
   ],
+  [
+    // Partial index: counting people on the waiting list reads only those rows.
+    `CREATE INDEX IF NOT EXISTS owners_waiting ON owners(waiting_since) WHERE waiting_since IS NOT NULL`,
+  ],
+  [
+    // No query looks blocks up by account; these indexes only cost two extra row writes per block.
+    `DROP INDEX IF EXISTS ledger_from`,
+    `DROP INDEX IF EXISTS ledger_to`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {
