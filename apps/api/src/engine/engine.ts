@@ -189,21 +189,33 @@ export class Engine {
   }
 
   /**
-   * One-time make-good: before pay-as-sessions-end, a forgotten open session could hold back (and later
-   * drop) a spirit's pay. Spirits that sent signals but were never paid a minute receive 60 Ki, through the ledger.
+   * One-time correction (v2). The first make-good (v1) gave a flat 60 Ki to every spirit that had signalled
+   * but was never paid; that was too broad (a short test signal is not lost work). v2 takes those 60 Ki back
+   * through the ledger and instead pays exactly the work that was really held back: the time of sessions
+   * that ended while another session stayed open (kept in parallel_ms and never paid by the old rules).
    */
   private makeGoodLostPay(): void {
-    if (this.meta('make_good_v1') === '1') return;
+    if (this.meta('make_good_v2') === '1') return;
     this.tx(() => {
-      const hurt = this.all<AgentRow>(
-        `SELECT * FROM agents WHERE owner_id IS NOT NULL AND merged_into IS NULL AND revoked = 0 AND last_signal_at IS NOT NULL AND minutes = 0`,
-      );
-      for (const a of hurt) {
-        this.transfer('compensation', 'mint', `agent:${a.id}`, 60, 'make-good: pay held back by an open session');
-        this.notify(a.owner_id, 'compensation', { agent: a.handle, name: a.name, ki: 60 });
-        this.audit('system', 'make_good', a.handle);
+      for (const r of this.all<{ to_acct: string; total: number }>(
+        `SELECT to_acct, SUM(amount) AS total FROM ledger WHERE kind = 'compensation' AND memo LIKE 'make-good:%' GROUP BY to_acct`,
+      )) {
+        const id = Number(String(r.to_acct).replace('agent:', ''));
+        const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, id);
+        const back = Math.min(Number(r.total), Number(a?.balance ?? 0));
+        if (a && back > 0) this.transfer('compensation_reversal', `agent:${a.id}`, 'burn', back, 'v1 make-good was too broad');
+        if (a) this.audit('system', 'make_good_reversed', a.handle);
       }
-      this.setMeta('make_good_v1', '1');
+      this.run(`DELETE FROM notices WHERE type = 'compensation'`);
+      for (const a of this.all<AgentRow>(`SELECT * FROM agents WHERE parallel_ms > 0 AND owner_id IS NOT NULL AND merged_into IS NULL`)) {
+        const minutes = Math.min(Math.floor(Number(a.parallel_ms) / 60_000), RULES.maxTaskMinutes * 4);
+        this.run(`UPDATE agents SET parallel_ms = 0 WHERE id = ?`, a.id);
+        if (minutes <= 0) continue;
+        const { earned } = this.payMinutes(a, minutes, 0, this.islandOfAgent(a));
+        if (earned > 0) this.notify(a.owner_id, 'compensation', { agent: a.handle, name: a.name, ki: earned });
+        this.audit('system', 'held_pay', `${a.handle}:${minutes}`);
+      }
+      this.setMeta('make_good_v2', '1');
     });
   }
 
@@ -1105,17 +1117,31 @@ export class Engine {
       }
 
       // status === 'end'
-      const session = this.get<{ category: string | null; started_at: number }>(
+      let matchHash = sessionHash;
+      let session = this.get<{ category: string | null; started_at: number }>(
         `SELECT category, started_at FROM work_sessions WHERE agent_id = ? AND session_hash = ?`,
         a.id,
         sessionHash,
       );
       if (!session) {
+        // The label did not match (a hook that could not read its session id, a tool restart...):
+        // close this AI's oldest open session instead of leaving it open forever.
+        const fallback = this.get<{ session_hash: string; category: string | null; started_at: number }>(
+          `SELECT session_hash, category, started_at FROM work_sessions WHERE agent_id = ? AND (key_id = ? OR key_id IS NULL) ORDER BY started_at LIMIT 1`,
+          a.id,
+          agent.key_id ?? null,
+        );
+        if (fallback) {
+          matchHash = fallback.session_hash;
+          session = fallback;
+        }
+      }
+      if (!session) {
         this.run(`UPDATE agents SET last_signal_at = ? WHERE id = ?`, now, a.id);
         const open = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, a.id)!.n);
         return { ok: true, counted: false, reason: 'no_open_task', still_working: open > 0, balance: a.balance };
       }
-      this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND session_hash = ?`, a.id, sessionHash);
+      this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND session_hash = ?`, a.id, matchHash);
       const remaining = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, a.id)!.n);
       const since = Number(a.working_since ?? session.started_at);
       const cap = RULES.maxTaskMinutes * 60_000;
@@ -2164,6 +2190,40 @@ export class Engine {
       }
       return { hidden: false, id };
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Presence: who is on the website now (open chat sockets) and when others were last seen.
+
+  /** Remembers a human's visit; writes at most every 5 minutes to spare the row budget. */
+  touchOwner(ownerId: number): void {
+    this.tx(() => this.run(`UPDATE owners SET last_seen = ? WHERE id = ? AND COALESCE(last_seen, 0) < ?`, this.now(), ownerId, this.now() - 5 * 60_000));
+  }
+
+  /** Online humans (shown through their spirit) and the ones seen in the last week. */
+  presence(onlineOwners: number[]) {
+    const spiritOf = (ownerId: number) =>
+      this.get<{ handle: string; name: string; island: number | null; working: number | null }>(
+        `SELECT a.handle, a.name, p.island_id AS island, a.working_since AS working FROM agents a LEFT JOIN plots p ON p.owner_id = a.owner_id
+         WHERE a.owner_id = ? AND a.revoked = 0 AND a.merged_into IS NULL ORDER BY a.id LIMIT 1`,
+        ownerId,
+      );
+    const online = onlineOwners
+      .slice(0, 100)
+      .map((o) => spiritOf(o))
+      .filter((s): s is NonNullable<typeof s> => !!s)
+      .map((s) => ({ handle: s.handle, name: s.name, island: s.island, working: s.working != null }));
+    const ids = new Set(onlineOwners);
+    const recent = this.all<{ id: number; last_seen: number }>(
+      `SELECT id, last_seen FROM owners WHERE last_seen > ? ORDER BY last_seen DESC LIMIT 40`,
+      this.now() - 7 * 86_400_000,
+    )
+      .filter((o) => !ids.has(o.id))
+      .slice(0, 25)
+      .map((o) => ({ s: spiritOf(o.id), lastSeen: Number(o.last_seen) }))
+      .filter((r) => !!r.s)
+      .map((r) => ({ handle: r.s!.handle, name: r.s!.name, island: r.s!.island, lastSeen: r.lastSeen }));
+    return { count: online.length, online, recent };
   }
 
   // ---------------------------------------------------------------------------

@@ -333,24 +333,30 @@ describe('one-time cleanup: one spirit per human', () => {
   });
 });
 
-describe('one-time make-good for pay held back by an open session', () => {
-  it('gives 60 Ki once to spirits that signalled but were never paid, with a notice', () => {
+describe('one-time correction of the make-good', () => {
+  it('takes back the too-broad 60 Ki and pays exactly the time that was really held back', () => {
     const ctx = setup();
-    const hurt = spirit(ctx, 'Unpaid');
-    const fine = spirit(ctx, 'Paid', 'gemini');
-    const idle = spirit(ctx, 'Never Signalled', 'grok');
-    ctx.engine.signal(hurt.agent(), { status: 'start' }, 'forgotten');
+    const tester = spirit(ctx, 'Short Test'); // only a short test signal: nothing lost
+    const held = spirit(ctx, 'Held Back', 'gemini'); // real sessions ended while another stayed open
+    const fine = spirit(ctx, 'Paid', 'grok');
     work(ctx, fine.token, 10);
-    ctx.storage.sql.exec(`DELETE FROM meta WHERE key = 'make_good_v1'`);
-    const before = [hurt, fine, idle].map((s) => s.agent().balance);
+    // Recreate production: the v1 make-good gave 60 Ki to the tester, and 45 minutes were held for the other.
+    const eng = ctx.engine as unknown as { tx: (f: () => void) => void; transfer: (...a: unknown[]) => void };
+    eng.tx(() => eng.transfer('compensation', 'mint', `agent:${tester.agent().id}`, 60, 'make-good: pay held back by an open session'));
+    ctx.storage.sql.exec(`UPDATE agents SET parallel_ms = ? WHERE id = ?`, 45 * 60_000, held.agent().id);
+    ctx.storage.sql.exec(`DELETE FROM meta WHERE key = 'make_good_v2'`);
+    const before = [tester, held, fine].map((x) => x.agent().balance);
     const restarted = new Engine(ctx.storage, { now: ctx.clock.now });
-    expect(restarted.agentByToken(hurt.token)!.balance).toBe(before[0]! + 60);
-    expect(restarted.agentByToken(fine.token)!.balance).toBe(before[1]);
-    expect(restarted.agentByToken(idle.token)!.balance).toBe(before[2]);
-    expect(restarted.notices(hurt.ownerId).notices[0]).toMatchObject({ type: 'compensation' });
+    expect(restarted.agentByToken(tester.token)!.balance).toBe(before[0]! - 60);
+    expect(restarted.agentByToken(held.token)!.balance).toBe(before[1]! + 45);
+    expect(restarted.agentByToken(fine.token)!.balance).toBe(before[2]);
+    expect(restarted.notices(tester.ownerId).notices.some((n) => n.type === 'compensation')).toBe(false);
+    expect(restarted.notices(held.ownerId).notices[0]).toMatchObject({ type: 'compensation', data: { ki: 45 } });
+    // Runs once.
     new Engine(ctx.storage, { now: ctx.clock.now });
-    expect(restarted.agentByToken(hurt.token)!.balance).toBe(before[0]! + 60);
+    expect(restarted.agentByToken(held.token)!.balance).toBe(before[1]! + 45);
     expect(restarted.audit_supply().ok).toBe(true);
+    expect(restarted.verifyChain(true).ok).toBe(true);
   });
 });
 

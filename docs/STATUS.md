@@ -118,6 +118,13 @@ _Last update: 2026-11-23_
   greetings, follows and search; old profile links lead to the main spirit;
   a clan led by a merged spirit keeps a leader.
 
+- **Signal robustness**: signals have their own limits (120/min, 1200 starts/h
+  per spirit; an "end" is never refused by the hourly cap), an end whose label
+  does not match closes that AI's oldest open session, signal.sh falls back
+  to a stable label. Make-good v2: the flat 60 Ki of v1 taken back (too broad),
+  exactly the held-back session time paid instead. Presence backend
+  (online humans via chat sockets, last seen, GET /online).
+
 ## Next up
 
 See [ROADMAP.md](ROADMAP.md). Immediate: deploy (owner adds the GitHub

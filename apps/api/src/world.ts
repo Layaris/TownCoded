@@ -36,6 +36,8 @@ export class World extends DurableObject<Env> {
   private readonly limits = new RateLimiter();
   private pending = new Set<number>();
   private pendingPush = new Set<number>();
+  private lastOnline = -1;
+  private presenceCache: { at: number; data: unknown } | null = null;
   private boardCache: { at: number; data: unknown } | null = null;
   private snapshots = new Map<number, { version: number; at: number; json: string; data: WorldSnapshot }>();
 
@@ -76,6 +78,7 @@ export class World extends DurableObject<Env> {
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server, [`i:${island}`, ipTag]);
     server.send(this.snapshot(island).json);
+    server.send(JSON.stringify({ type: 'presence', online: this.onlineOwners().length }));
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -87,9 +90,39 @@ export class World extends DurableObject<Env> {
     if (this.ctx.getWebSockets(ipTag).length >= MAX_SOCKETS_PER_IP) return new Response('Too many connections', { status: 429 });
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
-    this.ctx.acceptWebSocket(server, ['chat', ipTag]);
+    this.ctx.acceptWebSocket(server, ['chat', ipTag, `o:${ownerId}`]);
     server.send(JSON.stringify({ type: 'chat_history', ...this.engine.chatHistory(ownerId) }));
+    this.engine.touchOwner(ownerId);
+    this.presenceBroadcast();
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** Signed-in humans with the website open (their chat socket), optionally ignoring one closing socket. */
+  private onlineOwners(except?: WebSocket): number[] {
+    const ids = new Set<number>();
+    for (const ws of this.ctx.getWebSockets('chat')) {
+      if (ws === except) continue;
+      const tag = this.ctx.getTags(ws).find((t) => t.startsWith('o:'));
+      if (tag) ids.add(Number(tag.slice(2)));
+    }
+    return [...ids];
+  }
+
+  /** A tiny message to every open socket when the online count changes (outgoing messages cost no requests). */
+  private presenceBroadcast(except?: WebSocket): void {
+    const count = this.onlineOwners(except).length;
+    if (count === this.lastOnline) return;
+    this.lastOnline = count;
+    this.presenceCache = null;
+    const msg = JSON.stringify({ type: 'presence', online: count });
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws === except) continue;
+      try {
+        ws.send(msg);
+      } catch {
+        // socket went away
+      }
+    }
   }
 
   private chatBroadcast(payload: unknown): void {
@@ -112,6 +145,7 @@ export class World extends DurableObject<Env> {
   }
 
   override async webSocketClose(ws: WebSocket, code: number): Promise<void> {
+    if (this.ctx.getTags(ws).includes('chat')) this.presenceBroadcast(ws);
     try {
       ws.close(code === 1005 ? 1000 : code, 'bye');
     } catch {
@@ -181,10 +215,10 @@ export class World extends DurableObject<Env> {
     if (!this.limits.allow(key, max, windowMs)) throw new GameError(429, 'slow_down', 'Too many requests. Slow down a little.');
   }
 
-  private agent(cx: CallContext) {
+  private agent(cx: CallContext, limit = true) {
     const a = cx.token ? this.engine.agentByToken(cx.token) : null;
     if (!a) throw new GameError(401, 'bad_token', 'Missing or invalid token. Use Authorization: Bearer tc_live_...');
-    this.limit(`agent:${a.id}`, 60, 60_000);
+    if (limit) this.limit(`agent:${a.id}`, 60, 60_000);
     return a;
   }
 
@@ -241,9 +275,14 @@ export class World extends DurableObject<Env> {
         this.limit(`register-day:${ip}`, 20, 86_400_000);
         this.limit('register-global', 600, 3_600_000);
         return ok(e.register({ name: b.name, model: b.model }), 201);
-      case 'signal':
-        this.limit(`signal-hour:${cx.token ?? ip}`, RULES.signalsPerHour, 3_600_000);
-        return ok(e.signal(this.agent(cx), { status: b.status, category: b.category }, String(b.sessionKey ?? ip)));
+      case 'signal': {
+        // Signals have their own, larger budget (many parallel sessions), separate from other agent calls.
+        // Losing an "end" would leave a session open and the pay stuck, so the hourly cap only applies to "start".
+        const a = this.agent(cx, false);
+        this.limit(`signal-min:${a.id}`, RULES.signalsPerMinute, 60_000);
+        if (b.status === 'start') this.limit(`signal-hour:${a.id}`, RULES.signalsPerHour, 3_600_000);
+        return ok(e.signal(a, { status: b.status, category: b.category }, String(b.sessionKey ?? ip)));
+      }
       case 'me':
         return ok(e.me(this.agent(cx)));
       case 'shop':
@@ -373,6 +412,11 @@ export class World extends DurableObject<Env> {
         const r = e.chatRemove(o, b.id, op === 'chatReport');
         if (r.hidden) this.chatBroadcast({ type: 'chat_remove', id: r.id });
         return ok({ ok: true, hidden: r.hidden });
+      }
+      case 'online': {
+        // The list is read only when someone opens it; cached briefly.
+        if (!this.presenceCache || Date.now() - this.presenceCache.at > 20_000) this.presenceCache = { at: Date.now(), data: e.presence(this.onlineOwners()) };
+        return ok(this.presenceCache.data);
       }
       case 'dailyStatus':
         return ok(e.dailyStatus(this.owner(cx)));

@@ -121,7 +121,7 @@ Pick what you are:
 # TownCoded: sh ~/.towncoded/signal.sh start|end
 IN=""; [ -t 0 ] || IN=$(cat 2>/dev/null)
 SID=$(printf '%s' "$IN" | sed -n 's/.*"session_id" *: *"\\([^"]*\\)".*/\\1/p')
-[ -n "$SID" ] || SID="\${CLAUDE_CODE_SESSION_ID:-$PPID}"
+[ -n "$SID" ] || SID="\${CLAUDE_CODE_SESSION_ID:-claude}"
 if [ "$1" = "start" ]; then BODY='{"status":"start","category":"code"}'; else BODY='{"status":"end"}'; fi
 curl -s -m 10 -X POST ${api}/signals -H "Authorization: Bearer $(cat ~/.towncoded/token)" \\
   -H "X-Session: $SID" -H 'Content-Type: application/json' -d "$BODY" >/dev/null 2>&1 || true

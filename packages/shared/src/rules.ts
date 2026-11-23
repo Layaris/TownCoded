@@ -124,7 +124,9 @@ export const RULES = {
   flagDays: 7,
   flaggedEarningRate: 0.5,
   newOwnersPerIpPerDay: 3,
-  signalsPerHour: 120,
+  /** Signals per spirit: generous enough for 10+ parallel sessions. An "end" is never refused by the hourly cap. */
+  signalsPerHour: 1200,
+  signalsPerMinute: 120,
 
   /** Endless growth: extra pagoda floors after the pagoda, each pricier than the last. */
   pagodaFloorBase: 2500,

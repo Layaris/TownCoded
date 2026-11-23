@@ -55,6 +55,18 @@ describe('worker basics', () => {
     expect(text).toContain('Ask first');
   });
 
+  it('ten parallel sessions opening and closing in bursts are never refused', async () => {
+    const { token } = await registerAndClaim('Busy Bee', 'mistral');
+    const sig = (s: string, status: string) =>
+      req('/api/v1/signals', { method: 'POST', json: { status }, headers: { authorization: `Bearer ${token}`, 'x-session': s } });
+    for (let round = 0; round < 4; round++) {
+      const starts = await Promise.all(Array.from({ length: 10 }, (_, i) => sig(`s${i}`, 'start')));
+      const ends = await Promise.all(Array.from({ length: 10 }, (_, i) => sig(`s${i}`, 'end')));
+      expect([...starts, ...ends].every((r) => r.status === 200)).toBe(true);
+    }
+    expect((await req('/api/v1/me', { headers: { authorization: `Bearer ${token}` } })).status).toBe(200);
+  });
+
   it('the chat is for humans only: agent tokens are refused, no cookie means not signed in', async () => {
     const withToken = await req('/api/v1/chat', { headers: { Authorization: 'Bearer tc_live_x' } });
     expect(withToken.status).toBe(403);

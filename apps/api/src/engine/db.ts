@@ -379,6 +379,8 @@ export const MIGRATIONS: string[][] = [
   ],
   // 13: pay as sessions end, even while another session stays open (a forgotten session no longer blocks pay).
   [`ALTER TABLE agents ADD COLUMN paid_ms INTEGER NOT NULL DEFAULT 0`, `ALTER TABLE agents ADD COLUMN bonus_paid_ms INTEGER NOT NULL DEFAULT 0`],
+  // 14: last visit of each human (updated at most every few minutes), for the online list.
+  [`ALTER TABLE owners ADD COLUMN last_seen INTEGER`],
 ];
 
 export function migrate(storage: Storage): void {

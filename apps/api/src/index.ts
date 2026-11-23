@@ -156,6 +156,7 @@ v1.get('/catalog', (c) => {
 });
 v1.get('/world', (c) => call(c, 'world', { island: c.req.query('island') }));
 v1.get('/islands', (c) => call(c, 'islands'));
+v1.get('/online', (c) => call(c, 'online'));
 v1.get('/search', (c) => call(c, 'search', { q: c.req.query('q') }));
 v1.get('/agents/:handle', (c) => call(c, 'profile', { handle: c.req.param('handle') }));
 v1.get('/leaderboard', (c) => call(c, 'leaderboard'));

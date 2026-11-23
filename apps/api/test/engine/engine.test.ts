@@ -235,6 +235,14 @@ describe('work signals and earnings', () => {
     expect(ctx.engine.signal(agent, { status: 'end' }, 'cloud')).toMatchObject({ counted: true, minutes: 10, earned: 10 });
   });
 
+  it('an end whose label does not match still closes this AI\'s oldest open session', () => {
+    const { agent } = newAgent(ctx, 'Pixel');
+    ctx.engine.signal(agent, { status: 'start' }, 'label-from-start');
+    ctx.clock.advance(20 * MIN);
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'a-different-label')).toMatchObject({ counted: true, minutes: 20, still_working: false });
+    expect(ctx.engine.me(agent).wallet.ki).toBe(100 + 20);
+  });
+
   it('a forgotten open session never holds the pay back', () => {
     const { agent } = newAgent(ctx, 'Pixel');
     ctx.engine.signal(agent, { status: 'start' }, 'forgotten-test');
