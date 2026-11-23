@@ -1,3 +1,4 @@
+import { useCompact } from '../useCompact';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
@@ -18,6 +19,8 @@ export interface SceneProps {
   onSelect?: (handle: string | null) => void;
   onIsland?: (id: number) => void;
   lang: 'en' | 'it';
+  /** Handles whose names always show (the viewer's own and followed spirits). */
+  highlight?: string[];
 }
 
 const CENTER = new THREE.Vector3(0, 0, 0);
@@ -76,7 +79,7 @@ export function WorldScene(props: SceneProps) {
   );
 }
 
-function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, lang }: SceneProps) {
+function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, lang, highlight }: SceneProps) {
   const [now, setNow] = useState(() => Date.now() + clockOffset);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now() + clockOffset), 5000);
@@ -111,6 +114,10 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
   }, [world]);
   const workers = placed.filter((p) => p.agent.status === 'working').map((p) => p.agent.handle);
   const full = mode === 'full';
+  // Phones: only the labels that matter (yours, the selected one, a few workers); tap a spirit to see the rest.
+  const compact = useCompact();
+  const mine = new Set(highlight ?? []);
+  const focusTag = selected ? world.agents.find((a) => a.handle === selected)?.ownerTag ?? null : null;
   const others = world.islands.filter((i) => i.id !== world.island.id);
   const waitingCount = world.agents.filter((a) => a.status === 'waiting').length;
 
@@ -128,6 +135,8 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
         lang={lang}
         seed={`isle-${world.island.id}`}
         showLabels={full}
+        compact={compact}
+        focusTag={focusTag}
       />
       {Array.from({ length: Math.ceil(waitingCount / 2) }, (_, i) => {
         const p = campSpot(i * 2);
@@ -143,17 +152,21 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
           color={p.color}
           selected={selected === p.agent.handle}
           onSelect={onSelect ? (h) => onSelect(h) : undefined}
-          showLabel={full || placed.length < 12}
+          showLabel={
+            compact
+              ? full && (selected === p.agent.handle || mine.has(p.agent.handle) || (p.agent.status === 'working' && workers.length <= 4))
+              : full || placed.length < 12
+          }
           // Under the great tree: names fan out at different heights, and only show on hover when it is crowded.
           labelLift={p.agent.status === 'working' && workers.length > 3 ? (workers.indexOf(p.agent.handle) % 3) * 0.32 : 0}
-          labelOnHover={p.agent.status === 'working' && workers.length > 6}
+          labelOnHover={!compact && p.agent.status === 'working' && workers.length > 6}
           now={now}
         />
       ))}
       <WeatherFx weather={weather} season={season} night={night} />
       {(world.festival || preview.get('festival') === '1') && <FestivalFx night={night} />}
       <Clouds seed={`clouds-${world.island.id}`} />
-      {world.raid && <Yokai raid={world.raid} lang={lang} showLabel={full} />}
+      {world.raid && <Yokai raid={world.raid} lang={lang} showLabel={full && !compact} />}
       {others.slice(0, 12).map((isl, i) => {
         const a = (i / Math.max(others.length, 6)) * Math.PI * 2 + 0.6;
         return (

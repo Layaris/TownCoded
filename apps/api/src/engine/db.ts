@@ -448,6 +448,12 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE plots ADD COLUMN build_done INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE plots ADD COLUMN build_need INTEGER NOT NULL DEFAULT 0`,
   ],
+  // 19: leaderboards by time worked, capped per day (all time and this week).
+  [
+    `ALTER TABLE agents ADD COLUMN board_minutes INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE agents ADD COLUMN board_week INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE agents ADD COLUMN board_week_minutes INTEGER NOT NULL DEFAULT 0`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

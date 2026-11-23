@@ -31,9 +31,12 @@ interface IslandProps {
   lang: 'en' | 'it';
   seed: string;
   showLabels: boolean;
+  /** Phones: plot signs and site labels only for the selected spirit's plot; the island work label is in the panel. */
+  compact?: boolean;
+  focusTag?: string | null;
 }
 
-export function Island({ residents, ascension, plots, completed, work, season, night, lang, seed, showLabels }: IslandProps) {
+export function Island({ residents, ascension, plots, completed, work, season, night, lang, seed, showLabels, compact = false, focusTag = null }: IslandProps) {
   const done = useMemo(() => new Set(completed), [completed]);
   const plotKey = plots.map((p) => `${p.slot}:${p.color}`).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -45,10 +48,10 @@ export function Island({ residents, ascension, plots, completed, work, season, n
       <GreatTree season={season} />
       <Scenery season={season} seed={seed} />
       {plots.map((p) => (
-        <Plot key={p.slot} plot={p} season={season} night={night} resident={residents?.get(p.ownerTag)} showLabel={showLabels} />
+        <Plot key={p.slot} plot={p} season={season} night={night} resident={residents?.get(p.ownerTag)} showLabel={showLabels && (!compact || p.ownerTag === focusTag)} />
       ))}
       <Works done={done} night={night} />
-      {work && <Construction work={work} lang={lang} showLabel={showLabels} />}
+      {work && <Construction work={work} lang={lang} showLabel={showLabels && !compact} />}
       {ascension > 0 && <Ascension level={ascension} />}
     </group>
   );

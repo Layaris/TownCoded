@@ -1624,3 +1624,144 @@ body:has(.world-page) .daily-fab {
   opacity: 1;
   text-decoration: underline;
 }
+
+/* ---------- Island on phones: one top row, quiet 3D, compact sheet ---------- */
+.only-compact,
+.nav-menu-btn {
+  display: none;
+}
+@media (max-width: 720px) {
+  .topnav:has(.hud-inline) {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .topnav:has(.hud-inline) .hud-inline {
+    order: 0;
+    flex-basis: auto;
+  }
+  .topnav:has(.hud-inline) .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .topnav:has(.hud-inline) .tutorial-link,
+  .topnav:has(.hud-inline) .navlinks {
+    display: none;
+  }
+  .topnav:has(.hud-inline) .brand-wrap {
+    flex: none;
+  }
+  .nav-menu-btn {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 32px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: rgba(20, 18, 31, 0.7);
+    color: var(--text, #fff);
+    font-size: 18px;
+  }
+  .nav-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 8px;
+    z-index: 60;
+    display: grid;
+    gap: 2px;
+    min-width: 200px;
+    padding: 8px;
+  }
+  .nav-menu a {
+    padding: 10px 12px;
+    border-radius: 8px;
+    color: inherit;
+    text-decoration: none;
+  }
+  .nav-menu a:hover,
+  .nav-menu a:focus-visible {
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .only-compact {
+    display: inline-flex;
+  }
+  .world-page .islands-bar {
+    display: none;
+  }
+  .world-page .selected-card {
+    top: 56px;
+    bottom: auto;
+    left: 8px;
+    width: calc(100% - 16px);
+    max-height: calc(100dvh - 140px);
+    overflow-y: auto;
+  }
+  .side:not(.open) .island-panel-body {
+    display: none;
+  }
+  .side .sheet-toggle {
+    margin-top: 0;
+    justify-content: center;
+    gap: 6px;
+  }
+  .side.open .sheet-toggle {
+    margin-bottom: 10px;
+  }
+  .label3d .tag {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+  body:has(.world-page) .daily-fab .daily-fab-text {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  /* The open island sheet owns the bottom of the screen. */
+  body:has(.side.open) .chat-fab,
+  body:has(.side.open) .daily-fab {
+    display: none;
+  }
+}
+
+/* ---------- Every page on phones: one top row, buttons that never cover content ---------- */
+@media (max-width: 720px) {
+  .topnav {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .nav-menu-btn {
+    display: inline-flex;
+  }
+  .tutorial-link {
+    display: none;
+  }
+  .navlinks > a:not(.me-link),
+  .navlinks > .langswitch {
+    display: none;
+  }
+  .topnav:has(.hud-inline) .navlinks {
+    display: none;
+  }
+  .navlinks {
+    margin-left: auto;
+  }
+  main {
+    padding-bottom: 84px;
+  }
+  .daily-fab .daily-fab-text {
+    display: none;
+  }
+  .daily-fab::after {
+    content: '';
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #e5484d;
+    box-shadow: 0 0 0 2px var(--bg, #14101f);
+  }
+}

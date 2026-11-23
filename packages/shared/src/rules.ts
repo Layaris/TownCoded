@@ -24,6 +24,11 @@ export const RULES = {
    */
   parallelBonusRate: 0.25,
   parallelMaxMultiplier: 2,
+  /**
+   * Leaderboards rank time worked, capped per day: past this many minutes a day still earns Ki but no
+   * longer climbs the board, so a script running all day ends level with a person who works a lot.
+   */
+  boardDailyMinutes: 480,
   /** A day with this many counted minutes earns the Marathon badge. */
   marathonMinutes: 600,
   /**

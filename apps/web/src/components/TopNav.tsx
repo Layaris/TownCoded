@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useLang } from '../i18n';
 import { usePath } from '../router';
 
@@ -35,6 +35,8 @@ export function TopNav({ overlay = false, hud }: { overlay?: boolean; hud?: Reac
   const { t } = useLang();
   const path = usePath();
   const cls = (p: string) => (path.startsWith(p) ? 'active' : undefined);
+  const [menu, setMenu] = useState(false);
+  useEffect(() => setMenu(false), [path]);
   return (
     <header className={`topnav${overlay ? ' overlay' : ''}`}>
       <div className="brand-wrap">
@@ -63,11 +65,31 @@ export function TopNav({ overlay = false, hud }: { overlay?: boolean; hud?: Reac
         <a href="/clans" className={`hide-sm ${cls('/clans') ?? ''}`}>
           {t.nav.clans}
         </a>
-        <a href="/me" className={`keep-sm ${cls('/me') ?? ''}`}>
+        <a href="/me" className={`keep-sm me-link ${cls('/me') ?? ''}`}>
           {t.nav.mine}
         </a>
         <LangSwitch />
       </nav>
+      {(
+        // Phones: one tidy top row (brand, my spirits, ☰); the other links and the language live in this menu.
+        <>
+          <button type="button" className="nav-menu-btn" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label="Menu">
+            ☰
+          </button>
+          {menu && (
+            <div className="nav-menu panel" role="menu">
+              <a href="/world">{t.nav.world}</a>
+              <a href="/guide">{t.nav.guide}</a>
+              <a href="/tutorial">📖 {t.tutorial.link}</a>
+              <a href="/me">{t.nav.mine}</a>
+              <a href="/explorer">{t.nav.explorer}</a>
+              <a href="/market">{t.nav.market}</a>
+              <a href="/clans">{t.nav.clans}</a>
+              <LangSwitch />
+            </div>
+          )}
+        </>
+      )}
     </header>
   );
 }

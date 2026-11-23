@@ -102,7 +102,19 @@ export interface Friend {
   level: 0 | 1 | 2;
 }
 
+export interface BoardRow {
+  handle: string;
+  name: string;
+  level: number;
+  minutes: number;
+  aura?: 'rare' | 'epic' | 'legendary' | null;
+}
+
 export interface Leaderboard {
+  /** Time worked, at most RULES.boardDailyMinutes a day: this week and all time. */
+  weekly: BoardRow[];
+  allTime: BoardRow[];
+  weekEndsAt: number;
   /** `aura`: rarity of the rarest plot item the spirit's human owns (looks only). */
   byTasks: (AgentView & { aura?: 'rare' | 'epic' | 'legendary' | null })[];
   byKi: { handle: string; name: string; ki: number }[];

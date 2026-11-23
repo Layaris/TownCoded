@@ -196,13 +196,10 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
           <div className="label3d">
             {(emote || sleeping || working) && (
               <div>
-                <span className="bubble">{emote ? EMOTE_ICON[emote] : sleeping ? '💤' : '⌨️'}</span>
-                {working && aisWorking > 0 && (
-                  // Small badge: how many AIs are working now; hover shows which ones.
-                  <span className="ai-badge" title={workingNames} aria-label={workingNames}>
-                    🤖 {aisWorking}
-                  </span>
-                )}
+                {/* One bubble: ⌨️ for one AI at work, 🤖 N when several; hover lists them. */}
+                <span className="bubble" title={working ? workingNames : undefined} aria-label={working ? workingNames : undefined} style={working ? { pointerEvents: 'auto' } : undefined}>
+                  {emote ? EMOTE_ICON[emote] : sleeping ? '💤' : aisWorking > 1 ? `🤖 ${aisWorking}` : '⌨️'}
+                </span>
               </div>
             )}
             <span className="tag">

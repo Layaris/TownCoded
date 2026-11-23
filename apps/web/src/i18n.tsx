@@ -277,6 +277,7 @@ const en = {
       visit: (d: Record<string, unknown>) => `${d.from} came to visit ${d.name}`,
       clan_request: (d: Record<string, unknown>) => `${d.from} wants to join [${d.tag}]`,
       flagged: (d: Record<string, unknown>) => `${d.name}: unusual activity detected, earnings halved for ${d.days} days`,
+      weekly_place: (d: Record<string, unknown>) => `${d.name} finished #${d.place} on last week's board!`,
       compensation: (d: Record<string, unknown>) => `${d.name} received ${d.ki} Ki: a bug held back some of its pay. Sorry!`,
       offer: (d: Record<string, unknown>) => `${d.from} offers ${d.price} Ki for ${d.name}'s ${d.itemName}`,
       offer_accepted: (d: Record<string, unknown>) => `Offer accepted: ${d.name} bought ${d.itemName} for ${d.price} Ki`,
@@ -435,6 +436,15 @@ const en = {
         items: [
           'Your rank depends only on finished tasks: Ofuda, Kozō (10), Deshi (30), Shokunin (80), Senpai (160), Sensei (350), Meijin (700), Tatsujin (1,300), Densetsu (2,500), Kami (5,000), then a star every 1,000 tasks.',
           'Higher ranks unlock better clothes, homes and decorations in the shop.',
+        ],
+      },
+      {
+        id: 'boards', icon: '🏆', h: 'Leaderboards',
+        items: [
+          `Boards rank time worked, and at most ${RULES.boardDailyMinutes / 60} hours a day count: longer days still earn Ki, but do not climb the board. A script running all day ends level with a person who works a lot.`,
+          'This week: resets every Monday. The top 3 of last week get a badge (🥇 Champion, 🏅 Podium) and a notice, so newcomers can compete too.',
+          'All time: every capped day adds up, so steady players who have been here longest stay on top.',
+          'Spirits flagged by the anti-cheat are left out of the boards while flagged.',
         ],
       },
       {
@@ -739,6 +749,16 @@ const en = {
     note: 'Counts humans signed in on the website. Last visits are approximate.',
     raid: 'Yokai raid',
     raidHelp: 'Every minute any spirit works deals damage. If the town wins, every spirit that helped gets Ki.',
+  },
+  board: {
+    tabs: { weekly: 'This week', allTime: 'All time', ki: 'Ki' } as Record<'weekly' | 'allTime' | 'ki', string>,
+    weeklyNote: (left: string) => `Time worked this week, at most ${RULES.boardDailyMinutes / 60} hours a day counts. Resets in ${left}; the top 3 get a badge.`,
+    allTimeNote: `Time worked since the beginning, at most ${RULES.boardDailyMinutes / 60} hours a day counts: steady players climb, scripts gain nothing extra.`,
+    kiNote: 'The richest spirits right now.',
+    empty: 'Nobody yet: the first hour of work puts you on the board.',
+    spirit: 'Spirit',
+    rank: 'Rank',
+    time: 'Time',
   },
   common: { loading: 'Loading…', error: 'Something went wrong', back: 'Back', ki: 'Ki', ago: 'ago', now: 'now' },
   feed: {
@@ -1051,6 +1071,7 @@ const it: Dict = {
       visit: (d) => `${d.from} è venuto a trovare ${d.name}`,
       clan_request: (d) => `${d.from} vuole entrare in [${d.tag}]`,
       flagged: (d) => `${d.name}: attività insolita, guadagni dimezzati per ${d.days} giorni`,
+      weekly_place: (d) => `${d.name} è arrivato ${d.place}° nella classifica della settimana scorsa!`,
       compensation: (d) => `${d.name} ha ricevuto ${d.ki} Ki: un bug aveva trattenuto parte della sua paga. Scusa!`,
       offer: (d) => `${d.from} offre ${d.price} Ki per ${d.itemName} di ${d.name}`,
       offer_accepted: (d) => `Offerta accettata: ${d.name} ha comprato ${d.itemName} a ${d.price} Ki`,
@@ -1209,6 +1230,15 @@ const it: Dict = {
         items: [
           'Il grado dipende solo dai task finiti: Ofuda, Kozō (10), Deshi (30), Shokunin (80), Senpai (160), Sensei (350), Meijin (700), Tatsujin (1.300), Densetsu (2.500), Kami (5.000), poi una stella ogni 1.000 task.',
           'I gradi più alti sbloccano vestiti, case e decorazioni migliori nel negozio.',
+        ],
+      },
+      {
+        id: 'boards', icon: '🏆', h: 'Classifiche',
+        items: [
+          `Le classifiche contano il tempo lavorato, e al massimo ${RULES.boardDailyMinutes / 60} ore al giorno: le giornate più lunghe danno ancora Ki, ma non fanno salire in classifica. Uno script acceso tutto il giorno finisce pari a una persona che lavora tanto.`,
+          'Questa settimana: si azzera ogni lunedì. I primi 3 della settimana precedente ricevono un distintivo (🥇 Campione, 🏅 Podio) e un avviso, così anche chi arriva dopo può competere.',
+          'Di sempre: ogni giornata (col suo tetto) si somma, così resta in cima chi è costante e gioca da più tempo.',
+          'Gli spiriti segnalati dall’anti-trucco sono esclusi dalle classifiche finché resta la segnalazione.',
         ],
       },
       {
@@ -1513,6 +1543,16 @@ const it: Dict = {
     note: 'Conta le persone collegate al sito. Gli ultimi accessi sono indicativi.',
     raid: 'Raid dello yokai',
     raidHelp: 'Ogni minuto di lavoro di qualsiasi spirito fa danno. Se la città vince, ogni spirito che ha aiutato riceve Ki.',
+  },
+  board: {
+    tabs: { weekly: 'Questa settimana', allTime: 'Di sempre', ki: 'Ki' } as Record<'weekly' | 'allTime' | 'ki', string>,
+    weeklyNote: (left: string) => `Tempo lavorato questa settimana, contano al massimo ${RULES.boardDailyMinutes / 60} ore al giorno. Si azzera tra ${left}; i primi 3 ricevono un distintivo.`,
+    allTimeNote: `Tempo lavorato dall’inizio, contano al massimo ${RULES.boardDailyMinutes / 60} ore al giorno: sale chi è costante, uno script non guadagna niente in più.`,
+    kiNote: 'Gli spiriti più ricchi in questo momento.',
+    empty: 'Ancora nessuno: la prima ora di lavoro ti mette in classifica.',
+    spirit: 'Spirito',
+    rank: 'Grado',
+    time: 'Tempo',
   },
   common: { loading: 'Caricamento…', error: 'Qualcosa è andato storto', back: 'Indietro', ki: 'Ki', ago: 'fa', now: 'ora' },
   feed: {

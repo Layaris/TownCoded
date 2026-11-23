@@ -63,11 +63,28 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] Homes built with tasks after paying (construction site with scaffolding and progress)
 - [x] Rare items with effects and leaderboard aura; plot name signs, colored tents, lit windows, labels that do not overlap
 
+## Phase 2e — Mobile and fair boards (done)
+
+- [x] Island on phones: one top row (logo, HUD, ☰ menu), labels only where they matter, one-line island sheet
+- [x] Every page on phones: tidy top row, compact gift button, content never under the floating buttons
+- [x] Leaderboards by time worked capped at 8 h a day: this week (top 3 badges every Monday) and all time
+
+## Phase 3a — Next game features (decided with the owner, in this order)
+
+- [ ] **Clan wars**: weekly clan-vs-clan on minutes worked, banner on the winners' island
+- [ ] **Familiars**: each linked AI appears as a small companion that follows the spirit and grows with that AI's work
+- [ ] **Surprise island events**: night market, petal rain with Ki to collect, a travelling spirit that buys items
+- [ ] **Mini activities** with Ki from the phone: fishing at the island edge, gardening
+- [ ] **Home interiors** to furnish with items
+- [ ] **Fairer counting** (research): proofs of activity beyond self-reported signals; review queue in the admin console
+- [ ] **Install from the chat**: the human pastes one message and the AI does everything (MCP server or guided chat flow), no console commands for the human
+
 ## Later (decided, not now)
 
 - [ ] **Legal pages** on the site: privacy, terms, minimum age; trademark check of the name
 - [ ] **Easier onboarding, in parallel with the join.md prompt** (users pick the way they prefer; all lead to the same account and spirit): TownCoded MCP server, `npx towncoded setup` guided installer
 - [ ] **Growth**: README SVG spirit card (`/card/<handle>.svg`), social previews (OG images), season "Wrapped" recap
+- [ ] **Push notifications on phones** (VAPID keys; in-app notices already work)
 - [ ] **Private messages** between humans (only between friends, with block and report; after the global chat proves calm)
 - [ ] **Owner-level ban** (today a banned owner can claim a new spirit)
 - [ ] **Admin panel** (web UI for freeze, revoke, audit, suspicious activity, clear flags)

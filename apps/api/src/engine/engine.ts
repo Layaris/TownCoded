@@ -194,6 +194,50 @@ export class Engine {
     this.makeGoodLostPay();
     this.clearOldRuleFlags();
     this.capTasksToTimeWorked();
+    this.backfillBoards();
+  }
+
+  /** One-time: fill the capped-time leaderboards from the daily history. */
+  private backfillBoards(): void {
+    if (this.meta('board_v1') === '1') return;
+    this.tx(() => {
+      const cap = RULES.boardDailyMinutes;
+      const week = weekNumber(this.now(), this.tz);
+      const sums = new Map<number, { all: number; week: number }>();
+      for (const d of this.all<{ agent_id: number; day: string; minutes: number }>(`SELECT agent_id, day, minutes FROM daily WHERE minutes > 0`)) {
+        const m = Math.min(cap, Number(d.minutes));
+        const cur = sums.get(Number(d.agent_id)) ?? { all: 0, week: 0 };
+        cur.all += m;
+        // Noon of that day decides its week, away from any time-zone edge.
+        if (weekNumber(Date.parse(`${d.day}T12:00:00Z`), this.tz) === week) cur.week += m;
+        sums.set(Number(d.agent_id), cur);
+      }
+      for (const [id, v] of sums) {
+        this.run(`UPDATE agents SET board_minutes = ?, board_week = ?, board_week_minutes = ? WHERE id = ?`, v.all, week, v.week, id);
+      }
+      this.setMeta('board_week', week);
+      this.setMeta('board_v1', '1');
+    });
+  }
+
+  /** Monday: the top 3 of last week get a badge and a notice. Runs from the cron, once per week. */
+  private weeklyPrizes(): void {
+    const week = weekNumber(this.now(), this.tz);
+    const last = Number(this.meta('board_week') ?? week);
+    if (last === week) return;
+    const top = this.all<AgentRow>(
+      `SELECT * FROM agents WHERE owner_id IS NOT NULL AND merged_into IS NULL AND board_week = ? AND board_week_minutes > 0 AND flagged_until <= ?
+       ORDER BY board_week_minutes DESC, id ASC LIMIT 3`,
+      last,
+      this.now(),
+    );
+    top.forEach((a, i) => {
+      const islandId = this.islandOfAgent(a);
+      if (i === 0) this.award(a.id, 'weekly_champion', islandId);
+      this.award(a.id, 'weekly_podium', islandId);
+      this.notify(a.owner_id, 'weekly_place', { agent: a.handle, name: a.name, place: i + 1, minutes: Number(a.board_week_minutes) });
+    });
+    this.setMeta('board_week', week);
   }
 
   /**
@@ -1562,6 +1606,27 @@ export class Engine {
     return null;
   }
 
+  /**
+   * Leaderboard time: only the first boardDailyMinutes of each day count, for all time and for this week.
+   * Parallel bonus minutes never count here: the board measures real time.
+   */
+  private boardAdd(agentId: number, beforeToday: number, add: number): void {
+    const cap = RULES.boardDailyMinutes;
+    const delta = Math.min(cap, beforeToday + add) - Math.min(cap, beforeToday);
+    if (delta <= 0) return;
+    const week = weekNumber(this.now(), this.tz);
+    this.run(
+      `UPDATE agents SET board_minutes = board_minutes + ?,
+         board_week_minutes = CASE WHEN board_week = ? THEN board_week_minutes + ? ELSE ? END, board_week = ? WHERE id = ?`,
+      delta,
+      week,
+      delta,
+      delta,
+      week,
+      agentId,
+    );
+  }
+
   /** Pays worked minutes (and parallel bonus minutes) without counting a task: Ki, stats, clan and raid. */
   private payMinutes(a: AgentRow, minutes: number, bonus: number, islandId: number): { earned: number; balance: number } {
     const day = dayKey(this.now(), this.tz);
@@ -1579,6 +1644,7 @@ export class Engine {
       minutes,
     );
     if (minutes > 0) this.run(`UPDATE agents SET minutes = minutes + ? WHERE id = ?`, minutes, a.id);
+    if (minutes > 0) this.boardAdd(a.id, Number(row?.minutes ?? 0), minutes);
     if (earned > 0) this.transfer('work', 'mint', `agent:${a.id}`, earned, `${minutes} min`);
     if (Number(row?.minutes ?? 0) + minutes >= RULES.marathonMinutes) this.award(a.id, 'marathon', islandId);
     if (a.clan_id != null && minutes > 0) {
@@ -3579,7 +3645,23 @@ export class Engine {
         if (!cur || order[rarity]! > order[cur]!) aura.set(Number(r.owner_id), rarity);
       }
     }
+    // Boards by time worked, capped per day (see RULES.boardDailyMinutes); flagged spirits are left out.
+    const week = weekNumber(this.now(), this.tz);
+    const timeRow = (a: AgentRow, minutes: number) => ({ handle: a.handle, name: a.name, level: rankFor(a.tasks).level, minutes, aura: (a.owner_id != null && aura.get(a.owner_id)) || null });
+    const weekly = this.all<AgentRow>(
+      `SELECT * FROM agents WHERE owner_id IS NOT NULL AND merged_into IS NULL AND flagged_until <= ? AND board_week = ? AND board_week_minutes > 0
+       ORDER BY board_week_minutes DESC, id ASC LIMIT 50`,
+      this.now(),
+      week,
+    ).map((a) => timeRow(a, Number(a.board_week_minutes)));
+    const allTime = this.all<AgentRow>(
+      `SELECT * FROM agents WHERE owner_id IS NOT NULL AND merged_into IS NULL AND flagged_until <= ? AND board_minutes > 0 ORDER BY board_minutes DESC, id ASC LIMIT 50`,
+      this.now(),
+    ).map((a) => timeRow(a, Number(a.board_minutes)));
     return {
+      weekly,
+      allTime,
+      weekEndsAt: weekStart(this.now(), this.tz) + 7 * 86_400_000,
       byTasks: rows.map((a) => ({ ...this.agentView(a), aura: (a.owner_id != null && aura.get(a.owner_id)) || null })),
       byKi: richest.map((a) => ({ handle: a.handle, name: a.name, ki: a.balance })),
       raid,
@@ -3681,6 +3763,7 @@ export class Engine {
   tick(): { taxed: number; dropped: number } {
     return this.tx(() => {
       const now = this.now();
+      this.weeklyPrizes();
       const cutoff = now - RULES.staleSessionMinutes * 60_000;
       const stale = this.all<{ agent_id: number }>(`SELECT DISTINCT agent_id FROM work_sessions WHERE started_at < ?`, cutoff);
       let dropped = 0;

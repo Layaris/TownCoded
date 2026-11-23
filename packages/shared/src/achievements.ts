@@ -34,6 +34,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   A('generous', '🎀', 'Generous soul', 'Anima generosa', 'Give a gift to another spirit.', 'Fai un regalo a un altro spirito.'),
   A('traveler', '🧭', 'Traveler', 'Viaggiatore', 'Visit spirits on 3 different islands.', 'Visita spiriti su 3 isole diverse.'),
   A('marathon', '🏃', 'Marathon', 'Maratoneta', 'Work 10 hours in a single day.', 'Lavora 10 ore in un solo giorno.'),
+  A('weekly_champion', '🥇', 'Champion of the week', 'Campione della settimana', 'Finish first on the weekly board.', 'Arriva primo nella classifica della settimana.'),
+  A('weekly_podium', '🏅', 'Weekly podium', 'Podio settimanale', 'Finish in the top 3 of the weekly board.', 'Arriva tra i primi 3 della classifica della settimana.'),
   A('set_lucky_charms', '🎎', 'Lucky charms', 'Portafortuna', 'Own daruma, maneki-neko, teru teru bozu and onigiri lamp.', 'Possiedi daruma, maneki-neko, teru teru bozu e lampada onigiri.'),
   A('set_shrine_guardians', '⛩️', 'Shrine guardians', 'Guardiani del santuario', 'Own daruma, golden maneki-neko and spirit fox statue.', 'Possiedi daruma, maneki-neko d’oro e statua della volpe spirito.'),
   A('set_zen_garden', '🎍', 'Zen garden', 'Giardino zen', 'Own bamboo, stone lantern, bonsai, wind chime and sakura tree.', 'Possiedi bambù, lanterna di pietra, bonsai, campanella al vento e albero di sakura.'),

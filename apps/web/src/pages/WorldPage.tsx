@@ -102,6 +102,7 @@ export default function WorldPage({ island }: { island: number }) {
             onSelect={setSelected}
             onIsland={(id) => navigate(`/world/${id}`)}
             lang={lang}
+            highlight={[...mine, ...followed].map((m) => m.handle)}
           />
         </Suspense>
       </div>
@@ -129,6 +130,14 @@ export default function WorldPage({ island }: { island: number }) {
                 👹 <span className="lbl">{raidPct(world)}%</span>
               </button>
             )}
+            <button className="hud-pill panel btn only-compact" onClick={() => setModal('isles')} aria-label={t.world.islands} title={t.world.islands}>
+              🗺
+            </button>
+            {mine[0] && (
+              <button className="hud-pill panel btn only-compact" onClick={() => goTo(mine[0]!.handle, mine[0]!.island)} aria-label={t.world.mine} title={mine[0].name}>
+                ⭐{mine[0].status === 'working' ? '⌨️' : ''}
+              </button>
+            )}
             <button className="hud-pill panel btn" onClick={() => setModal('leaderboard')} aria-label={t.world.leaderboard} title={t.world.leaderboard}>
               🏆
             </button>
@@ -149,10 +158,12 @@ export default function WorldPage({ island }: { island: number }) {
 
       <aside className={`side${sheetOpen ? ' open' : ''}`}>
         <div className="panel">
-          <IslandPanel world={world} serverNow={serverNow} />
           <button className="btn small sheet-toggle" onClick={() => setSheetOpen(!sheetOpen)} aria-expanded={sheetOpen}>
-            {t.world.residents} · {world.agents.length} {sheetOpen ? '▾' : '▴'}
+            <b>{world.island.name}</b> · {world.island.plotsTaken}/12 · {t.world.residents} {world.agents.length} {sheetOpen ? '▾' : '▴'}
           </button>
+          <div className="island-panel-body">
+            <IslandPanel world={world} serverNow={serverNow} />
+          </div>
         </div>
         <div className="panel scroll">
           <h3>
@@ -403,31 +414,45 @@ export function CheerButton({ handle }: { handle: string }) {
 
 function LeaderboardModal({ onClose }: { onClose: () => void }) {
   const { t, lang } = useLang();
+  const b = t.board;
   const [data, setData] = useState<Leaderboard | null>(null);
+  const [tab, setTab] = useState<'weekly' | 'allTime' | 'ki'>('weekly');
   useEffect(() => {
-    api.get<Leaderboard>('/leaderboard').then(setData).catch(() => setData({ byTasks: [], byKi: [] }));
+    api.get<Leaderboard>('/leaderboard').then(setData).catch(() => setData({ weekly: [], allTime: [], byTasks: [], byKi: [], weekEndsAt: 0 }));
   }, []);
+  const hours = (m: number) => `${fmt(Math.floor(m / 60), lang)} h ${String(m % 60).padStart(2, '0')}`;
+  const rows = data ? (tab === 'ki' ? null : data[tab]) : null;
   return (
     <Modal title={t.world.leaderboard} onClose={onClose}>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }} role="tablist">
+        {(['weekly', 'allTime', 'ki'] as const).map((k) => (
+          <button key={k} role="tab" aria-selected={tab === k} className={`btn small${tab === k ? ' primary' : ''}`} onClick={() => setTab(k)}>
+            {b.tabs[k]}
+          </button>
+        ))}
+      </div>
+      <p className="faint" style={{ margin: '0 0 8px', fontSize: 12 }}>
+        {tab === 'weekly' ? b.weeklyNote(data?.weekEndsAt ? duration(data.weekEndsAt - Date.now(), lang) : '…') : tab === 'allTime' ? b.allTimeNote : b.kiNote}
+      </p>
       {!data && <p className="dim">{t.common.loading}</p>}
-      {data && (
+      {rows && rows.length === 0 && <p className="faint">{b.empty}</p>}
+      {rows && rows.length > 0 && (
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr>
                 <th>#</th>
-                <th>Spirit</th>
-                <th>Rank</th>
-                <th className="num">{t.agent.tasks}</th>
-                <th className="num">Ki</th>
+                <th>{b.spirit}</th>
+                <th>{b.rank}</th>
+                <th className="num">{b.time}</th>
               </tr>
             </thead>
             <tbody>
-              {data.byTasks.map((a, i) => {
+              {rows.map((a, i) => {
                 const r = RANKS[a.level]!;
                 return (
                   <tr key={a.handle}>
-                    <td>{i + 1}</td>
+                    <td>{i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</td>
                     <td>
                       <a href={`/a/${a.handle}`} onClick={onClose} className={a.aura ? `aura aura-${a.aura}` : undefined} title={a.aura ? RARITY[lang][a.aura] : undefined}>
                         {a.name}
@@ -437,11 +462,36 @@ function LeaderboardModal({ onClose }: { onClose: () => void }) {
                     <td style={{ color: r.color }}>
                       {r.letter} {r.title}
                     </td>
-                    <td className="num">{fmt(a.tasks, lang)}</td>
-                    <td className="num ki">{fmt(a.ki, lang)}</td>
+                    <td className="num">{hours(a.minutes)}</td>
                   </tr>
                 );
               })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {data && tab === 'ki' && (
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>{b.spirit}</th>
+                <th className="num">Ki</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.byKi.map((a, i) => (
+                <tr key={a.handle}>
+                  <td>{i + 1}</td>
+                  <td>
+                    <a href={`/a/${a.handle}`} onClick={onClose}>
+                      {a.name}
+                    </a>
+                  </td>
+                  <td className="num ki">{fmt(a.ki, lang)}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

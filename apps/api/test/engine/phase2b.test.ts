@@ -435,3 +435,38 @@ describe('merged spirits are out of the social graph', () => {
     expect(ctx.engine.profile(old.handle).agent.handle).toBe(main.handle);
   });
 });
+
+describe('leaderboards by time worked, capped per day', () => {
+  it('counts at most boardDailyMinutes a day, keeps a weekly board, and gives the top 3 a badge on Monday', () => {
+    const ctx = setup();
+    const grinder = spirit(ctx, 'Script Bot');
+    const steady = spirit(ctx, 'Steady', 'gemini');
+    // The grinder works 12 hours in one day, the steady one 4 hours a day for 3 days.
+    // Real work has uneven lengths (identical ones are flagged as scripted).
+    for (const m of [90, 85, 88, 90, 87, 89, 90, 101]) {
+      work(ctx, grinder.token, m);
+      ctx.clock.advance(60_000);
+    }
+    for (let d = 0; d < 3; d++) {
+      for (const m of [55, 62, 58, 65]) {
+        work(ctx, steady.token, m);
+        ctx.clock.advance(60_000);
+      }
+      ctx.clock.advance(86_400_000 - 244 * 60_000);
+    }
+    const board = ctx.engine.leaderboard();
+    const minutesOf = (rows: { handle: string; minutes: number }[], h: string) => rows.find((r) => r.handle === h)?.minutes ?? 0;
+    expect(minutesOf(board.allTime, grinder.handle)).toBe(RULES.boardDailyMinutes); // ~12 h worked, 8 h count
+    expect(minutesOf(board.allTime, steady.handle)).toBe(720);
+    expect(board.allTime[0]!.handle).toBe(steady.handle);
+    expect(board.weekly.length).toBeGreaterThan(0);
+    // Next Monday the cron hands out last week's prizes once.
+    ctx.clock.advance(7 * 86_400_000);
+    ctx.engine.tick();
+    ctx.engine.tick();
+    expect(ctx.engine.me(steady.agent()).badges).toContain('weekly_champion');
+    expect(ctx.engine.me(grinder.agent()).badges).toContain('weekly_podium');
+    expect(ctx.engine.notices(steady.ownerId).notices.filter((n) => n.type === 'weekly_place')).toHaveLength(1);
+    expect(ctx.engine.leaderboard().weekly).toHaveLength(0); // new week, fresh board
+  });
+});
