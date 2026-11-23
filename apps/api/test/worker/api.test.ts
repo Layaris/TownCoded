@@ -170,9 +170,10 @@ describe('human sessions', () => {
     expect(ok.status).toBe(200);
   });
 
-  it('rotating a token from the session invalidates the old token', async () => {
-    const { session, handle, token } = await registerAndClaim('Rotor', 'deepseek');
-    const r = await req('/api/v1/session/rotate', { method: 'POST', json: { handle }, headers: { cookie: session, origin: BASE } });
+  it('a new key for an AI, from the session, invalidates the old token', async () => {
+    const { session, token } = await registerAndClaim('Rotor', 'deepseek');
+    const info = (await (await req('/api/v1/session', { headers: { cookie: session } })).json()) as { agents: { keys: { id: number }[] }[] };
+    const r = await req('/api/v1/session/ai/rotate', { method: 'POST', json: { id: info.agents[0]!.keys[0]!.id }, headers: { cookie: session, origin: BASE } });
     const { token: fresh } = (await r.json()) as { token: string };
     expect((await req('/api/v1/me', { headers: { authorization: `Bearer ${token}` } })).status).toBe(401);
     expect((await req('/api/v1/me', { headers: { authorization: `Bearer ${fresh}` } })).status).toBe(200);

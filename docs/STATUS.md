@@ -104,6 +104,12 @@ _Last update: 2026-11-23_
   working AIs (hover for names). Guide: already have an account, sessions
   already open, uninstall in one minute.
 
+- **Cleanup**: one-time start-up fix merges every human's extra spirits
+  into their oldest active one (ledger transfer, AIs, tasks, clothes,
+  badges; disabled spirits keep their AIs unlinked; admin bans untouched;
+  flag `one_spirit_v1`). Removed per-spirit rotate/disable (now per AI,
+  the last AI can be unlinked too), `agentsPerOwner`, unused strings.
+
 ## Next up
 
 See [ROADMAP.md](ROADMAP.md). Immediate: deploy (owner adds the GitHub

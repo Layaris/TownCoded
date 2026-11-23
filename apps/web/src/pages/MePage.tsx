@@ -148,7 +148,6 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
   const [name, setName] = useState(agent.name);
   const [editingLook, setEditingLook] = useState(false);
   const [look, setLook] = useState<Look>(agent.look);
-  const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showStats, setShowStats] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -261,19 +260,6 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
           <button className="btn small" onClick={() => setEditingLook(true)}>
             {t.me.look}
           </button>
-          {!agent.revoked && (
-            <button className="btn small danger" onClick={() => confirm(t.me.revokeConfirm) && run(() => api.post('/session/revoke', { handle: agent.handle }))}>
-              {t.me.revoke}
-            </button>
-          )}
-        </div>
-      )}
-      {token && (
-        <div className="stack">
-          <span className="dim">{t.me.newToken}</span>
-          <div className="recovery-code" style={{ fontSize: 13 }}>
-            {token}
-          </div>
         </div>
       )}
       <AiKeys keys={agent.keys} working={agent.keys.map((_, i) => agent.ais[i]?.working ?? false)} onChange={onChange} />

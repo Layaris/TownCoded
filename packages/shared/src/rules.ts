@@ -68,7 +68,6 @@ export const RULES = {
   bridgeOpensAt: 10,
   decorSpots: 8,
 
-  agentsPerOwner: 5,
   /** AIs (keys) linked to one spirit at most. */
   keysPerSpirit: 10,
   /** Season length in days; earnings halve every `halvingEverySeasons` (about two years), never below half. */

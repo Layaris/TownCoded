@@ -182,6 +182,28 @@ export class Engine {
     migrate(storage);
     this.bootstrap();
     this.ensureCounters();
+    this.oneSpiritPerHuman();
+  }
+
+  /**
+   * One-time data fix for "one spirit per human": every human with several spirits keeps the oldest
+   * active one and the others are merged into it (Ki through the ledger, AIs, tasks, clothes, badges).
+   * A spirit its human had disabled keeps its AIs unlinked; spirits banned by an admin stay banned.
+   */
+  private oneSpiritPerHuman(): void {
+    if (this.meta('one_spirit_v1') === '1') return;
+    this.tx(() => {
+      const owners = this.all<{ owner_id: number }>(
+        `SELECT owner_id FROM agents WHERE owner_id IS NOT NULL AND merged_into IS NULL GROUP BY owner_id HAVING COUNT(*) > 1`,
+      );
+      for (const { owner_id } of owners) {
+        const spirits = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id = ? AND merged_into IS NULL ORDER BY id`, owner_id);
+        const main = spirits.find((s) => !s.revoked);
+        if (!main) continue;
+        for (const s of spirits) if (s.id !== main.id) this.mergeInto(s, main, owner_id);
+      }
+      this.setMeta('one_spirit_v1', '1');
+    });
   }
 
   /**
@@ -743,24 +765,30 @@ export class Engine {
       if (from.id === into.id) fail(400, 'same_spirit', 'Choose two different spirits.');
       if (into.merged_into != null || into.revoked) fail(409, 'not_active', 'Merge into an active spirit.');
       if (from.merged_into != null) fail(409, 'already_merged', 'Already merged.');
-      if (from.balance > 0) this.transfer('merge', `agent:${from.id}`, `agent:${into.id}`, from.balance, `merge ${from.handle}`);
-      this.run(`UPDATE agent_keys SET agent_id = ? WHERE agent_id = ?`, into.id, from.id);
-      this.run(`UPDATE inventory SET agent_id = ? WHERE agent_id = ?`, into.id, from.id);
-      this.run(`INSERT OR IGNORE INTO badges (agent_id, badge, at) SELECT ?, badge, at FROM badges WHERE agent_id = ?`, into.id, from.id);
-      this.run(`UPDATE agents SET tasks = tasks + ?, minutes = minutes + ? WHERE id = ?`, from.tasks, from.minutes, into.id);
-      this.run(`DELETE FROM work_sessions WHERE agent_id = ?`, from.id);
-      this.run(
-        `UPDATE agents SET merged_into = ?, revoked = 1, working_since = NULL, clan_id = NULL, tasks = 0, minutes = 0 WHERE id = ?`,
-        into.id,
-        from.id,
-      );
-      const plot = this.plotOf(ownerId);
-      if (plot) this.run(`UPDATE islands SET population = MAX(0, population - 1) WHERE id = ?`, plot.island_id);
-      this.bumpMeta('n_claimed', -1);
-      this.audit(`owner:${ownerId}`, 'merge', `${from.handle}->${into.handle}`);
-      this.markDirty(this.islandOfAgent(into));
+      this.mergeInto(from, into, ownerId);
       return { into: into.handle };
     });
+  }
+
+  private mergeInto(from: AgentRow, into: AgentRow, ownerId: number): void {
+    if (from.balance > 0) this.transfer('merge', `agent:${from.id}`, `agent:${into.id}`, from.balance, `merge ${from.handle}`);
+    // A spirit its human had disabled brings its AIs along, but unlinked.
+    if (from.revoked) this.run(`UPDATE agent_keys SET revoked = 1 WHERE agent_id = ?`, from.id);
+    this.run(`UPDATE agent_keys SET agent_id = ? WHERE agent_id = ?`, into.id, from.id);
+    this.run(`UPDATE inventory SET agent_id = ? WHERE agent_id = ?`, into.id, from.id);
+    this.run(`INSERT OR IGNORE INTO badges (agent_id, badge, at) SELECT ?, badge, at FROM badges WHERE agent_id = ?`, into.id, from.id);
+    this.run(`UPDATE agents SET tasks = tasks + ?, minutes = minutes + ? WHERE id = ?`, from.tasks, from.minutes, into.id);
+    this.run(`DELETE FROM work_sessions WHERE agent_id = ?`, from.id);
+    this.run(
+      `UPDATE agents SET merged_into = ?, revoked = 1, working_since = NULL, clan_id = NULL, tasks = 0, minutes = 0 WHERE id = ?`,
+      into.id,
+      from.id,
+    );
+    const plot = this.plotOf(ownerId);
+    if (plot) this.run(`UPDATE islands SET population = MAX(0, population - 1) WHERE id = ?`, plot.island_id);
+    this.bumpMeta('n_claimed', -1);
+    this.audit(`owner:${ownerId}`, 'merge', `${from.handle}->${into.handle}`);
+    this.markDirty(this.islandOfAgent(into));
   }
 
   renameKey(ownerId: number, keyId: unknown, label: unknown): void {
@@ -997,30 +1025,6 @@ export class Engine {
       this.run(`UPDATE agents SET look = ? WHERE id = ?`, JSON.stringify(parsed), a.id);
       this.markDirty(this.islandOfAgent(a));
       return { ok: true as const, cost: RULES.restyleCost, balance: a.balance - RULES.restyleCost };
-    });
-  }
-
-  /** New token for the spirit's first AI (re-enables a disabled spirit); the old one stops working at once. */
-  rotateToken(ownerId: number, handle: unknown): { token: string } {
-    return this.tx(() => {
-      const a = this.ownedAgent(ownerId, handle);
-      const token = newSecret('tc_live_');
-      const first = this.get<{ id: number }>(`SELECT id FROM agent_keys WHERE agent_id = ? AND revoked = 0 ORDER BY id LIMIT 1`, a.id);
-      if (first) this.run(`UPDATE agent_keys SET token_hash = ?, hint = ? WHERE id = ?`, sha256Hex(token), token.slice(-4), first.id);
-      else this.run(`INSERT INTO agent_keys (agent_id, token_hash, hint, model, created_at) VALUES (?, ?, ?, ?, ?)`, a.id, sha256Hex(token), token.slice(-4), a.model, this.now());
-      this.run(`UPDATE agents SET token_hint = ?, revoked = 0 WHERE id = ?`, token.slice(-4), a.id);
-      this.audit(`owner:${ownerId}`, 'rotate_token', a.handle);
-      return { token };
-    });
-  }
-
-  revoke(ownerId: number, handle: unknown): void {
-    this.tx(() => {
-      const a = this.ownedAgent(ownerId, handle);
-      this.run(`UPDATE agents SET revoked = 1, working_since = NULL WHERE id = ?`, a.id);
-      this.run(`DELETE FROM work_sessions WHERE agent_id = ?`, a.id);
-      this.audit(`owner:${ownerId}`, 'revoke', a.handle);
-      this.markDirty(this.islandOfAgent(a));
     });
   }
 

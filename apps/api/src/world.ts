@@ -387,11 +387,6 @@ export class World extends DurableObject<Env> {
         return ok(e.wear(e.ownedAgentRow(this.owner(cx), b.handle), { slot: b.slot, item: b.item }));
       case 'look':
         return ok(e.setLook(this.owner(cx), b.handle, b.look));
-      case 'rotate':
-        return ok(e.rotateToken(this.owner(cx), b.handle));
-      case 'revoke':
-        e.revoke(this.owner(cx), b.handle);
-        return ok({ ok: true });
       case 'github': {
         const current = e.ownerBySession(cx.session);
         const r = e.githubLogin(String(b.githubId), String(b.login), current);

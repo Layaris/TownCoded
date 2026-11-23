@@ -90,11 +90,9 @@ export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: bo
                 >
                   🔑
                 </button>
-                {keys.length > 1 && (
-                  <button className="btn small danger" title={k.unlink} aria-label={k.unlink} onClick={() => confirm(k.unlinkConfirm) && run(() => api.post('/session/ai/revoke', { id: key.id }))}>
-                    ✕
-                  </button>
-                )}
+                <button className="btn small danger" title={k.unlink} aria-label={k.unlink} onClick={() => confirm(k.unlinkConfirm) && run(() => api.post('/session/ai/revoke', { id: key.id }))}>
+                  ✕
+                </button>
               </span>
             </>
           )}

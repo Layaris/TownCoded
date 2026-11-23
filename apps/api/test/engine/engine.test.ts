@@ -37,6 +37,12 @@ function newAgent(ctx: Ctx, name: string, model = 'claude', ownerId: number | nu
   return { reg, claimed, agent, token: reg.token };
 }
 
+/** The first human's spirit, freshly loaded through a new key of its first AI. */
+function freshRow(ctx: Ctx) {
+  const key = ctx.engine.sessionInfo(1).agents[0]!.keys[0]!.id;
+  return ctx.engine.agentByToken(ctx.engine.rotateKey(1, key).token)!;
+}
+
 function work(ctx: Ctx, token: string, minutes: number, session = 's1', category = 'code') {
   const agent = ctx.engine.agentByToken(token)!;
   ctx.engine.signal(agent, { status: 'start', category }, session);
@@ -156,13 +162,15 @@ describe('registration and claiming', () => {
     expectGameError(() => ctx.engine.recover('AAAAA-BBBBB-CCCCC-DDDDD'), 'bad_code');
   });
 
-  it('rotating a token disables the old one; revoking disables the agent', () => {
+  it('a new key disables the old one; unlinking the last AI keeps the spirit', () => {
     const { claimed, token } = newAgent(ctx, 'Pixel');
-    const { token: fresh } = ctx.engine.rotateToken(claimed.ownerId, 'pixel');
+    const keyId = ctx.engine.sessionInfo(claimed.ownerId).agents[0]!.keys[0]!.id;
+    const { token: fresh } = ctx.engine.rotateKey(claimed.ownerId, keyId);
     expect(ctx.engine.agentByToken(token)).toBeNull();
     expect(ctx.engine.agentByToken(fresh)?.handle).toBe('pixel');
-    ctx.engine.revoke(claimed.ownerId, 'pixel');
+    ctx.engine.revokeKey(claimed.ownerId, keyId);
     expect(ctx.engine.agentByToken(fresh)).toBeNull();
+    expect(ctx.engine.sessionInfo(claimed.ownerId).agents[0]).toMatchObject({ handle: 'pixel', keys: [] });
   });
 
   it('sessions expire and can be logged out', () => {
@@ -346,7 +354,7 @@ describe('shop', () => {
     const { agent } = newAgent(ctx, 'Pixel');
     const r = ctx.engine.purchase(agent, 'bamboo') as { spot: number };
     expect(r.spot).toBe(0);
-    const shop = ctx.engine.shop(ctx.engine.agentByToken(ctx.engine.rotateToken(1, 'pixel').token)!);
+    const shop = ctx.engine.shop(freshRow(ctx));
     expect(shop.items.find((i) => i.id === 'kimono')?.blocked).toBe('rank_deshi_required');
   });
 
@@ -550,7 +558,7 @@ describe('viewers', () => {
     const { agent } = newAgent(ctx, 'Alpha');
     const r = ctx.engine.omikuji(agent);
     expect(typeof r.fortune).toBe('string');
-    expectGameError(() => ctx.engine.omikuji(ctx.engine.agentByToken(ctx.engine.rotateToken(1, 'alpha').token)!), 'already_drawn');
+    expectGameError(() => ctx.engine.omikuji(freshRow(ctx)), 'already_drawn');
   });
 
   it('snapshot exposes no secrets', () => {

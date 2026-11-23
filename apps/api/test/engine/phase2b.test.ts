@@ -305,3 +305,30 @@ describe('working-AIs badge for existing players', () => {
     expect(ctx.engine.profile(s.handle).agent.ais).toEqual([{ label: null, model: 'claude', working: true }]);
   });
 });
+
+describe('one-time cleanup: one spirit per human', () => {
+  it('merges every household on start-up, keeps disabled AIs unlinked, never runs twice, keeps the ledger whole', () => {
+    const ctx = setup();
+    const main = spirit(ctx, 'Elder');
+    const second = spirit(ctx, 'Second', 'gemini');
+    const disabled = spirit(ctx, 'Disabled', 'grok');
+    const solo = spirit(ctx, 'Solo', 'qwen');
+    // A household from before: three spirits of the same human, one of them disabled by its human.
+    for (const s of [second, disabled]) ctx.storage.sql.exec(`UPDATE agents SET owner_id = ? WHERE handle = ?`, main.ownerId, s.handle);
+    ctx.storage.sql.exec(`UPDATE agents SET revoked = 1 WHERE handle = ?`, disabled.handle);
+    ctx.storage.sql.exec(`DELETE FROM meta WHERE key = 'one_spirit_v1'`);
+    const total = main.agent().balance + second.agent().balance + Number(ctx.storage.sql.exec(`SELECT balance FROM agents WHERE handle = ?`, disabled.handle).one().balance);
+    const restarted = new Engine(ctx.storage, { now: ctx.clock.now });
+    expect(restarted.sessionInfo(main.ownerId).agents.map((a) => a.handle)).toEqual([main.handle]);
+    expect(restarted.agentByToken(main.token)!.balance).toBe(total);
+    expect(restarted.agentByToken(second.token)?.handle).toBe(main.handle); // its AI now works for the main spirit
+    expect(restarted.agentByToken(disabled.token)).toBeNull(); // disabled stays disabled
+    expect(restarted.agentByToken(solo.token)?.handle).toBe(solo.handle); // other humans untouched
+    expect(restarted.audit_supply().ok).toBe(true);
+    expect(restarted.verifyChain(true).ok).toBe(true);
+    // Running again changes nothing.
+    const blocks = restarted.blocks().blocks.length;
+    new Engine(ctx.storage, { now: ctx.clock.now });
+    expect(restarted.blocks().blocks.length).toBe(blocks);
+  });
+});
