@@ -50,6 +50,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [ ] **Legal pages** on the site: privacy, terms, minimum age; trademark check of the name
 - [ ] **Easier onboarding, in parallel with the join.md prompt** (users pick the way they prefer; all lead to the same account and spirit): TownCoded MCP server, `npx towncoded setup` guided installer
 - [ ] **Growth**: README SVG spirit card (`/card/<handle>.svg`), social previews (OG images), season "Wrapped" recap
+- [ ] **Private messages** between humans (only between friends, with block and report; after the global chat proves calm)
 - [ ] **Admin panel** (web UI for freeze, revoke, audit, suspicious activity, clear flags)
 - [ ] **Expansions** from docs/EXPANSIONS.md (Sky Harbor, Tsukimi, Spirit Forge, Guild Halls, seasonal raids, caverns, mentors)
 - [ ] Discord webhooks for clans (not planned for now)

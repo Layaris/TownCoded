@@ -337,6 +337,28 @@ export const MIGRATIONS: string[][] = [
   [`ALTER TABLE daily ADD COLUMN short_ms INTEGER NOT NULL DEFAULT 0`],
   // 9: daily login calendar for humans (last claimed day, next step 0-6).
   [`ALTER TABLE owners ADD COLUMN daily_day TEXT`, `ALTER TABLE owners ADD COLUMN daily_step INTEGER NOT NULL DEFAULT 0`],
+  // 10: parallel bonus: time of extra sessions that ended while another was still working.
+  [`ALTER TABLE agents ADD COLUMN parallel_ms INTEGER NOT NULL DEFAULT 0`],
+  // 11: global chat for signed-in humans (kept 72 hours), reports and mutes.
+  [
+    `CREATE TABLE chat (
+      id INTEGER PRIMARY KEY,
+      at INTEGER NOT NULL,
+      owner_id INTEGER NOT NULL,
+      tag TEXT NOT NULL,
+      name TEXT NOT NULL,
+      handle TEXT NOT NULL,
+      text TEXT,
+      sticker TEXT,
+      hidden INTEGER NOT NULL DEFAULT 0
+    )`,
+    `CREATE TABLE chat_reports (
+      msg_id INTEGER NOT NULL,
+      owner_id INTEGER NOT NULL,
+      PRIMARY KEY (msg_id, owner_id)
+    )`,
+    `ALTER TABLE owners ADD COLUMN chat_muted_until INTEGER NOT NULL DEFAULT 0`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

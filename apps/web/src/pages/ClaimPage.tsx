@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ARCHETYPES, BEARDS, DEFAULT_LOOK, EYE_COLORS, HAIR_COLORS, HAIR_STYLES, SKIN_TONES, checkName, type Look } from '@towncoded/shared';
 import { api, ApiError, type ClientConfig, type SessionInfo } from '../api';
 import { useLang } from '../i18n';
+import { resetSessionProbe } from '../signedIn';
 
 const AvatarStage = lazy(() => import('../three/AvatarStage').then((m) => ({ default: m.AvatarStage })));
 
@@ -118,6 +119,7 @@ export default function ClaimPage({ code }: { code: string }) {
     setError(null);
     try {
       const r = await api.post<ClaimResult>(`/claim/${code}`, { name, look, turnstile: turnstileToken });
+      resetSessionProbe();
       setResult(r);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t.common.error);

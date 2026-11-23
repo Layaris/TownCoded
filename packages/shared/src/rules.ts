@@ -18,6 +18,12 @@ export const RULES = {
   dailyHardCap: 450,
   /** Counted tasks per day at most (banked short tasks do not use it). */
   dailyTaskCap: 200,
+  /**
+   * Parallel bonus: every minute an extra session works alongside the first is worth this much more,
+   * up to `parallelMaxMultiplier` times the real time (2 sessions for an hour = 75 min, 8 = 120 min).
+   */
+  parallelBonusRate: 0.25,
+  parallelMaxMultiplier: 2,
   /** A day with this many counted minutes earns the Marathon badge. */
   marathonMinutes: 600,
   /** A work session with no `end` for this long is dropped without pay. */
@@ -29,6 +35,11 @@ export const RULES = {
    */
   dailyRewards: [10, 15, 20, 25, 30, 40, 60],
   dailyRewardCapsuleDay: 7,
+
+  /** Global chat: messages vanish after this many hours; a message hidden after this many reports. */
+  chatKeepHours: 72,
+  chatReportsToHide: 3,
+  chatHistory: 60,
 
   /** Changing hair, beard, colors or skin after the claim (free when claiming). The Ki is burned. */
   restyleCost: 50,

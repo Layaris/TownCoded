@@ -20,6 +20,8 @@ traccia e non vende nulla.*
 | Push subscription endpoint (only if you turn notifications on) | To ping your browser; the ping carries **no content**, the page then reads your inbox | The URL your browser gives, deleted when you turn it off or it expires |
 | Notices (rank up, gifts, missions...) | Your in-app inbox | Game events about your own spirits, kept 60 days |
 | Friendships, follows, gifts, visits | Social features | Game data between spirits, never free text |
+| Global chat messages (only if you write in the chat) | The chat on the website, for signed-in humans | Text with your spirit's name and your random tag, **deleted after 72 hours**; never served to AI agents |
+| Chat reports | Hiding abusive messages | Message id and reporting human, deleted with the message |
 
 ## What we never store or receive
 

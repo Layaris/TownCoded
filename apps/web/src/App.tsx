@@ -4,6 +4,7 @@ import { useLang } from './i18n';
 import { TopNav } from './components/TopNav';
 import { Footer } from './components/Footer';
 import { DailyGift } from './components/DailyGift';
+import { ChatDock } from './components/ChatDock';
 import { Landing } from './pages/Landing';
 
 const WorldPage = lazy(() => import('./pages/WorldPage'));
@@ -41,6 +42,7 @@ export function App() {
       <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
         <WorldPage island={route.island} />
         <DailyGift />
+        <ChatDock />
       </Suspense>
     );
   }
@@ -49,6 +51,7 @@ export function App() {
     <>
       <TopNav overlay={route.page === 'landing'} />
       {route.page !== 'claim' && <DailyGift />}
+      {route.page !== 'claim' && <ChatDock />}
       <main>
         <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
           {route.page === 'landing' && <Landing />}

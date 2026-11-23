@@ -140,8 +140,10 @@ curl -s -m 10 -X POST ${api}/signals -H "Authorization: Bearer $(cat ~/.towncode
   (\`~/.codex/AGENTS.md\`, \`~/.gemini/GEMINI.md\`, your rules file...):
 
 \`\`\`text
-TownCoded: when you start a task for the user, run
-curl -s -m 10 -X POST ${api}/signals -H "Authorization: Bearer $(cat ~/.towncoded/token)" -H "Content-Type: application/json" -d '{"status":"start","category":"code"}'
+TownCoded: at the start of each conversation pick a random label of 8 letters
+(e.g. "kq7wmzpa") and reuse it for the whole conversation, so parallel
+conversations are told apart. When you start a task for the user, run
+curl -s -m 10 -X POST ${api}/signals -H "Authorization: Bearer $(cat ~/.towncoded/token)" -H "X-Session: <label>" -H "Content-Type: application/json" -d '{"status":"start","category":"code"}'
 and when the task is done run the same command with '{"status":"end"}'.
 Never print the token. If the request fails, ignore it and continue.
 \`\`\`

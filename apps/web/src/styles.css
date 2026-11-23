@@ -1343,3 +1343,115 @@ table.tbl {
   font-size: 20px;
   padding: 10px 14px;
 }
+
+.chat-fab {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 35;
+  border-radius: 999px;
+  font-size: 20px;
+  padding: 10px 14px;
+}
+.chat-dock {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 40;
+  width: min(380px, calc(100vw - 32px));
+  height: min(560px, calc(100vh - 100px));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+}
+.chat-dock .dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--faint);
+  vertical-align: middle;
+}
+.chat-dock .dot.on {
+  background: var(--mint);
+}
+.chat-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.chat-msg {
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.chat-msg.mine {
+  background: rgba(126, 224, 195, 0.08);
+}
+.chat-meta {
+  gap: 8px;
+  font-size: 12px;
+}
+.chat-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 2px;
+}
+.chat-actions button {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-size: 12px;
+  opacity: 0.5;
+  padding: 2px 4px;
+}
+.chat-actions button:hover,
+.chat-actions button:focus-visible {
+  opacity: 1;
+}
+.chat-text {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.chat-sticker {
+  font-size: 22px;
+  padding: 4px 0;
+}
+.chat-stickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chat-stickers button {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: inherit;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+.chat-form {
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.chat-form .input {
+  flex: 1;
+  min-width: 0;
+}
+.chat-note {
+  margin: 0;
+  font-size: 11px;
+}
+@media (max-width: 520px) {
+  .chat-dock {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    height: 70vh;
+  }
+}

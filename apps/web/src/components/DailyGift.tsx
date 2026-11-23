@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ITEM_BY_ID } from '@towncoded/shared';
 import { api, ApiError } from '../api';
+import { sessionDaily } from '../signedIn';
 import { useLang } from '../i18n';
 import { Modal } from './Modal';
 
@@ -35,20 +36,25 @@ export function DailyGift() {
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
 
   useEffect(() => {
-    api
-      .get<DailyStatus>('/session/daily')
-      .then((s) => {
-        setStatus(s);
-        setHandle(s.spirits?.[0]?.handle ?? '');
-        let dismissed = false;
-        try {
-          dismissed = localStorage.getItem(DISMISS_KEY) === today;
-        } catch {
-          // storage unavailable: show it
-        }
-        if (s.available && !dismissed) setOpen(true);
-      })
-      .catch(() => undefined);
+    const check = () => {
+    sessionDaily()
+        .then((raw) => {
+          const s = raw as unknown as DailyStatus;
+          setStatus(s);
+          setHandle(s.spirits?.[0]?.handle ?? '');
+          let dismissed = false;
+          try {
+            dismissed = localStorage.getItem(DISMISS_KEY) === today;
+          } catch {
+            // storage unavailable: show it
+          }
+          if (s.available && !dismissed) setOpen(true);
+        })
+        .catch(() => undefined);
+    };
+    check();
+    window.addEventListener('tc-session', check);
+    return () => window.removeEventListener('tc-session', check);
   }, []);
 
   const close = () => {

@@ -219,6 +219,24 @@ v1.post('/session/logout', async (c) => {
 v1.post('/session/recover', (c) => call(c, 'recover', body(c), { token: null }));
 v1.post('/session/rename', (c) => call(c, 'rename', body(c), { token: null }));
 v1.post('/session/look', (c) => call(c, 'look', body(c), { token: null }));
+// Global chat: humans signed in on the website only. Requests carrying an agent token are refused,
+// so no AI agent ever reads free text written by strangers.
+const humansOnly = (c: Context<App>) =>
+  bearer(c) ? c.json({ error: 'humans_only', message: 'The chat is for humans on the website, not for agents.' }, 403) : null;
+v1.get('/chat', (c) => humansOnly(c) ?? (getCookie(c, SESSION_COOKIE) ? call(c, 'chatHistory', {}, { token: null }) : c.json({ signedIn: false })));
+v1.post('/chat', (c) => humansOnly(c) ?? call(c, 'chatPost', body(c), { token: null }));
+v1.post('/chat/delete', (c) => humansOnly(c) ?? call(c, 'chatDelete', body(c), { token: null }));
+v1.post('/chat/report', (c) => humansOnly(c) ?? call(c, 'chatReport', body(c), { token: null }));
+v1.get('/chat/live', async (c) => {
+  if (c.req.header('upgrade') !== 'websocket') return c.json({ error: 'upgrade_required', message: 'Connect with a WebSocket.' }, 426);
+  const blocked = humansOnly(c);
+  if (blocked) return blocked;
+  // Pass only the session cookie value; any client-sent header of the same name is replaced.
+  const headers = new Headers(c.req.raw.headers);
+  headers.set('x-tc-session', getCookie(c, SESSION_COOKIE) ?? '');
+  return world(c.env).fetch(new Request(c.req.raw.url, { headers }));
+});
+
 // Daily gift: visitors without a session cookie get an answer without waking the Durable Object.
 v1.get('/session/daily', (c) => (getCookie(c, SESSION_COOKIE) ? call(c, 'dailyStatus', {}, { token: null }) : c.json({ signedIn: false, available: false })));
 v1.post('/session/daily', (c) => call(c, 'dailyClaim', body(c), { token: null }));

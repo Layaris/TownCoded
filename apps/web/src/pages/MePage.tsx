@@ -3,6 +3,7 @@ import { homeName, RANKS, RULES, checkName, type Look } from '@towncoded/shared'
 import { api, ApiError, type ClanDetail, type ClientConfig, type SessionInfo } from '../api';
 import { duration, fmt, useLang } from '../i18n';
 import { navigate } from '../router';
+import { resetSessionProbe } from '../signedIn';
 import { LookPickers } from './ClaimPage';
 const AvatarStage = lazy(() => import('../three/AvatarStage').then((m) => ({ default: m.AvatarStage })));
 import { Inbox } from '../components/Inbox';
@@ -45,6 +46,7 @@ export default function MePage() {
       setError(null);
       try {
         await api.post('/session/recover', { code });
+        resetSessionProbe();
         // Coming from a claim link: go back there so the new spirit joins this household.
         const back = new URLSearchParams(location.search).get('back');
         if (back && /^\/claim\/[A-Za-z0-9_-]+$/.test(back)) {
@@ -93,6 +95,7 @@ export default function MePage() {
             className="btn small"
             onClick={async () => {
               await api.post('/session/logout');
+              resetSessionProbe();
               setSession(null);
             }}
           >

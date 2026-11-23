@@ -60,6 +60,9 @@ import {
   type WorldSnapshot,
   dailyEarn,
   BEARDS,
+  checkChat,
+  CHAT_MAX,
+  STICKER_BY_ID,
 } from '@towncoded/shared';
 import { migrate, type Row, type SqlValue, type Storage } from './db.js';
 import { isPushEndpoint } from '../push.js';
@@ -119,6 +122,7 @@ interface AgentRow extends Row {
   accessory: string | null;
   founder_no: number | null;
   working_since: number | null;
+  parallel_ms: number;
   last_signal_at: number | null;
   emote: string | null;
   emote_until: number;
@@ -947,13 +951,15 @@ export class Engine {
       this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND session_hash = ?`, a.id, sessionHash);
       const remaining = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, a.id)!.n);
       if (remaining > 0) {
-        this.run(`UPDATE agents SET last_signal_at = ? WHERE id = ?`, now, a.id);
+        // Its time is banked for the parallel bonus, paid when the last session ends.
+        const extra = Math.min(now - session.started_at, RULES.maxTaskMinutes * 60_000);
+        this.run(`UPDATE agents SET last_signal_at = ?, parallel_ms = parallel_ms + ? WHERE id = ?`, now, Math.max(0, extra), a.id);
         return { ok: true, counted: false, reason: 'other_session_open', still_working: true, balance: a.balance };
       }
       const since = Number(a.working_since ?? session.started_at);
-      this.run(`UPDATE agents SET last_signal_at = ?, working_since = NULL WHERE id = ?`, now, a.id);
+      this.run(`UPDATE agents SET last_signal_at = ?, working_since = NULL, parallel_ms = 0 WHERE id = ?`, now, a.id);
       this.markDirty(islandId);
-      return { ok: true, still_working: false, ...this.payTask(a, now - since, category ?? session.category, islandId) };
+      return { ok: true, still_working: false, ...this.payTask(a, now - since, category ?? session.category, islandId, Number(a.parallel_ms ?? 0)) };
     });
   }
 
@@ -962,13 +968,13 @@ export class Engine {
     if (this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND started_at < ?`, agentId, cutoff) > 0) {
       const left = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, agentId)!.n);
       if (left === 0) {
-        this.run(`UPDATE agents SET working_since = NULL WHERE id = ?`, agentId);
+        this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0 WHERE id = ?`, agentId);
         this.markDirty(islandId);
       }
     }
   }
 
-  private payTask(a: AgentRow, durationMs: number, category: string | null, islandId: number) {
+  private payTask(a: AgentRow, durationMs: number, category: string | null, islandId: number, parallelMs = 0) {
     const minutes = Math.floor(durationMs / 60_000);
     if (a.owner_id == null) return { counted: false, reason: 'not_claimed', minutes, earned: 0, balance: a.balance };
     const day = dayKey(this.now(), this.tz);
@@ -984,7 +990,9 @@ export class Engine {
     const festival = festivalAt(this.now());
     const flagged = a.flagged_until > this.now();
     const multiplier = seasonMultiplier(seasonAt(this.now())) * (festival ? festival.bonus : 1) * (flagged ? RULES.flaggedEarningRate : 1);
-    const gross = counted * RULES.kiPerMinute * multiplier;
+    // Parallel bonus: extra sessions add a quarter of their time, never more than doubling the real time.
+    const bonus = Math.min((parallelMs / 60_000) * RULES.parallelBonusRate, counted * (RULES.parallelMaxMultiplier - 1));
+    const gross = (counted + bonus) * RULES.kiPerMinute * multiplier;
     // Long days keep paying, just slower: full, then half, then a quarter, up to the hard cap.
     const already = Number(daily.earned);
     const earned = dailyEarn(already, gross);
@@ -1055,6 +1063,7 @@ export class Engine {
     return {
       counted: true,
       minutes: counted,
+      parallelBonusMinutes: Math.floor(bonus),
       earned,
       balance,
       level,
@@ -1885,6 +1894,82 @@ export class Engine {
   }
 
   // ---------------------------------------------------------------------------
+  // Global chat: humans only (session cookie), short, filtered, gone after 72 hours.
+
+  private chatView(m: { id: number; at: number; tag: string; name: string; handle: string; text: string | null; sticker: string | null }) {
+    return { id: Number(m.id), at: Number(m.at), tag: m.tag, name: m.name, handle: m.handle, text: m.text, sticker: m.sticker };
+  }
+
+  chatHistory(ownerId: number) {
+    const o = this.get<{ tag: string }>(`SELECT tag FROM owners WHERE id = ?`, ownerId);
+    if (!o) fail(401, 'no_session', 'Not signed in.');
+    const since = this.now() - RULES.chatKeepHours * 3_600_000;
+    const rows = this.all<{ id: number; at: number; tag: string; name: string; handle: string; text: string | null; sticker: string | null }>(
+      `SELECT id, at, tag, name, handle, text, sticker FROM chat WHERE hidden = 0 AND at >= ? ORDER BY id DESC LIMIT ?`,
+      since,
+      RULES.chatHistory,
+    );
+    return { you: o!.tag, messages: rows.reverse().map((m) => this.chatView(m)) };
+  }
+
+  chatPost(ownerId: number, input: { text?: unknown; sticker?: unknown; handle?: unknown }) {
+    const o = this.get<{ tag: string; chat_muted_until: number }>(`SELECT tag, chat_muted_until FROM owners WHERE id = ?`, ownerId);
+    if (!o) fail(401, 'no_session', 'Not signed in.');
+    if (Number(o!.chat_muted_until) > this.now()) fail(403, 'muted', 'You cannot write in the chat for a while.');
+    let text: string | null = null;
+    let sticker: string | null = null;
+    if (input.sticker != null) {
+      if (!STICKER_BY_ID.has(String(input.sticker))) fail(400, 'bad_sticker', 'Unknown sticker.');
+      sticker = String(input.sticker);
+    } else {
+      const c = checkChat(input.text);
+      if (!c.ok) {
+        const msg: Record<string, string> = {
+          empty: 'Write something first.',
+          too_long: `At most ${CHAT_MAX} characters.`,
+          link: 'Links are not allowed in the chat.',
+          secret: 'That looks like a token or a secret: never share it.',
+          not_allowed: 'Please keep the chat friendly.',
+        };
+        fail(422, `chat_${c.reason}`, msg[c.reason]!);
+      }
+      text = (c as { text: string }).text;
+    }
+    const a =
+      input.handle != null && input.handle !== ''
+        ? this.ownedAgent(ownerId, input.handle)
+        : this.get<AgentRow>(`SELECT * FROM agents WHERE owner_id = ? AND revoked = 0 ORDER BY id LIMIT 1`, ownerId);
+    if (!a) fail(409, 'no_spirit', 'Claim a spirit first: it speaks for you in the chat.');
+    return this.tx(() => {
+      this.run(`INSERT INTO chat (at, owner_id, tag, name, handle, text, sticker) VALUES (?, ?, ?, ?, ?, ?, ?)`, this.now(), ownerId, o!.tag, a!.name, a!.handle, text, sticker);
+      return this.chatView({ id: this.lastId(), at: this.now(), tag: o!.tag, name: a!.name, handle: a!.handle, text, sticker });
+    });
+  }
+
+  /** Authors delete their own messages; anyone can report; enough reports hide a message for everyone. */
+  chatRemove(ownerId: number, msgIdRaw: unknown, report: boolean): { hidden: boolean; id: number } {
+    const id = Math.floor(Number(msgIdRaw));
+    return this.tx(() => {
+      const m = this.get<{ owner_id: number; hidden: number }>(`SELECT owner_id, hidden FROM chat WHERE id = ?`, id);
+      if (!m) fail(404, 'not_found', 'No such message.');
+      if (!report) {
+        if (Number(m!.owner_id) !== ownerId) fail(403, 'not_yours', 'You can only delete your own messages.');
+        this.run(`UPDATE chat SET hidden = 1 WHERE id = ?`, id);
+        return { hidden: true, id };
+      }
+      if (Number(m!.owner_id) === ownerId) fail(400, 'self', 'Delete it instead.');
+      this.run(`INSERT OR IGNORE INTO chat_reports (msg_id, owner_id) VALUES (?, ?)`, id, ownerId);
+      const n = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM chat_reports WHERE msg_id = ?`, id)!.n);
+      if (n >= RULES.chatReportsToHide && !m!.hidden) {
+        this.run(`UPDATE chat SET hidden = 1 WHERE id = ?`, id);
+        this.audit('chat', 'hidden_by_reports', String(id));
+        return { hidden: true, id };
+      }
+      return { hidden: false, id };
+    });
+  }
+
+  // ---------------------------------------------------------------------------
   // Daily login calendar: a small gift for humans who drop by, one per day, 7 steps.
 
   dailyStatus(ownerId: number) {
@@ -2635,6 +2720,8 @@ export class Engine {
         this.run(`DELETE FROM cheers WHERE at < ?`, now - RULES.cheerCooldownMinutes * 60_000);
         this.run(`DELETE FROM ip_claims WHERE day < ?`, dayKey(now - 86_400_000, this.tz));
         this.run(`DELETE FROM notices WHERE at < ?`, now - 60 * 86_400_000);
+        this.run(`DELETE FROM chat WHERE at < ?`, now - RULES.chatKeepHours * 3_600_000);
+        this.run(`DELETE FROM chat_reports WHERE msg_id < (SELECT COALESCE(MIN(id), 0) FROM chat)`);
         // Keep the feed bounded (one indexed MAX lookup, no OFFSET scan).
         this.run(`DELETE FROM events WHERE id < (SELECT COALESCE(MAX(id), 0) FROM events) - ?`, FEED_KEEP * this.islandCount());
         // Self-heal the counters once a day.
@@ -2852,6 +2939,13 @@ export class Engine {
         }
         case 'clearflag':
           return { cleared: this.run(`UPDATE agents SET flagged_until = 0, suspicion = 0 WHERE handle = ?`, String(arg)) };
+        case 'chathide':
+          return { hidden: this.run(`UPDATE chat SET hidden = 1 WHERE id = ?`, Number(arg)) };
+        case 'chatmute': {
+          // arg: "<owner tag>=<hours>", e.g. "ab12cd34=24"; 0 hours lifts the mute.
+          const [tag, hours] = String(arg).split('=');
+          return { muted: this.run(`UPDATE owners SET chat_muted_until = ? WHERE tag = ?`, this.now() + Math.max(0, Number(hours) || 0) * 3_600_000, tag ?? '') };
+        }
         case 'audit':
           return {
             chain: this.verifyChain(true),

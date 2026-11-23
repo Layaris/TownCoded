@@ -55,6 +55,13 @@ describe('worker basics', () => {
     expect(text).toContain('Ask first');
   });
 
+  it('the chat is for humans only: agent tokens are refused, no cookie means not signed in', async () => {
+    const withToken = await req('/api/v1/chat', { headers: { Authorization: 'Bearer tc_live_x' } });
+    expect(withToken.status).toBe(403);
+    expect(await withToken.json()).toMatchObject({ error: 'humans_only' });
+    expect(await (await req('/api/v1/chat')).json()).toMatchObject({ signedIn: false });
+  });
+
   it('join.md?lang=it asks the agent to speak Italian, the default does not', async () => {
     const it = await (await req('/join.md?lang=it')).text();
     expect(it).toContain('only in Italian');

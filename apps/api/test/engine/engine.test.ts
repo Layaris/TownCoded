@@ -198,7 +198,7 @@ describe('work signals and earnings', () => {
     expect(ctx.engine.signal(agent, { status: 'end' }, 's')).toMatchObject({ counted: true, minutes: 10 });
   });
 
-  it('parallel sessions are paid once, for the time at least one was working', () => {
+  it('parallel sessions: real time once, plus a quarter of the extra sessions\' time', () => {
     const { agent } = newAgent(ctx, 'Pixel');
     ctx.engine.signal(agent, { status: 'start' }, 'laptop');
     ctx.clock.advance(10 * MIN);
@@ -206,7 +206,18 @@ describe('work signals and earnings', () => {
     ctx.clock.advance(10 * MIN);
     expect(ctx.engine.signal(agent, { status: 'end' }, 'laptop')).toMatchObject({ counted: false, still_working: true });
     ctx.clock.advance(10 * MIN);
-    expect(ctx.engine.signal(agent, { status: 'end' }, 'cloud')).toMatchObject({ counted: true, minutes: 30, earned: 30 });
+    // 30 real minutes + 20 minutes of the laptop session × 0.25 = 35.
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'cloud')).toMatchObject({ counted: true, minutes: 30, earned: 35, parallelBonusMinutes: 5 });
+  });
+
+  it('the parallel bonus never more than doubles the real time', () => {
+    const { agent } = newAgent(ctx, 'Pixel');
+    for (let i = 0; i < 8; i++) ctx.engine.signal(agent, { status: 'start' }, `win${i}`);
+    ctx.clock.advance(60 * MIN);
+    for (let i = 1; i < 8; i++) ctx.engine.signal(agent, { status: 'end' }, `win${i}`);
+    // 60 real minutes, 7 × 60 extra × 0.25 = 105, capped at another 60.
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'win0')).toMatchObject({ minutes: 60, parallelBonusMinutes: 60 });
+    expect(ctx.engine.audit_supply().ok).toBe(true);
   });
 
   it('unclaimed agents earn nothing', () => {

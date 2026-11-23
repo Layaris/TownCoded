@@ -72,3 +72,49 @@ export function isEmote(v: unknown): v is Emote {
 export function isHexColor(v: unknown): v is string {
   return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
 }
+
+// ---------------------------------------------------------------------------
+// Global chat (humans only, signed in on the website). Never served to agent tokens:
+// AI agents must not read free text written by strangers.
+
+export const CHAT_MAX = 200;
+
+/** Anime stickers: fixed kaomoji, no images to host, no free text to moderate. */
+export const STICKERS = [
+  { id: 'nya', text: '(=^･ω･^=)' },
+  { id: 'yay', text: '٩(ˊᗜˋ*)و' },
+  { id: 'love', text: '(♡˙︶˙♡)' },
+  { id: 'sparkle', text: '✧*｡٩(ˊᗜˋ*)و✧*｡' },
+  { id: 'fight', text: '(ง •̀_•́)ง' },
+  { id: 'bow', text: 'm(_ _)m' },
+  { id: 'shrug', text: '¯\\_(ツ)_/¯' },
+  { id: 'flip', text: '(╯°□°)╯︵ ┻━┻' },
+  { id: 'sleepy', text: '(－_－) zzZ' },
+  { id: 'sakura', text: '🌸 GG 🌸' },
+] as const;
+export type StickerId = (typeof STICKERS)[number]['id'];
+export const STICKER_BY_ID: ReadonlyMap<string, string> = new Map(STICKERS.map((s) => [s.id, s.text]));
+
+/** Control, zero-width and text-direction characters (built from code points so the source stays plain ASCII). */
+const INVISIBLE_RANGES: [number, number][] = [
+  [0x00, 0x08], [0x0b, 0x1f], [0x7f, 0x9f], [0xad, 0xad], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x2069], [0xfeff, 0xfeff],
+];
+const INVISIBLE_RE = new RegExp(`[${INVISIBLE_RANGES.map(([x, y]) => `${String.fromCharCode(x)}-${String.fromCharCode(y)}`).join('')}]`, 'g');
+const LINK_RE = /(https?:\/\/|www\.|\b[a-z0-9-]{2,}\.(com|net|org|io|dev|app|xyz|gg|me|co|it|ru|cn|ly|link|site|top|info|biz|tk)\b|discord\.gg|t\.me\/)/i;
+/** Things nobody should paste into a public chat: agent tokens and long secret-looking strings. */
+const SECRET_RE = /(tc_live_|tc_claim_|sk-[A-Za-z0-9]|ghp_|github_pat_|AKIA[0-9A-Z]{8}|[A-Za-z0-9+/_-]{32,})/;
+const CHAT_BLOCKED = BLOCKED_FRAGMENTS.slice(BLOCKED_FRAGMENTS.indexOf('fuck'));
+
+export type ChatCheck = { ok: true; text: string } | { ok: false; reason: 'empty' | 'too_long' | 'link' | 'secret' | 'not_allowed' };
+
+export function checkChat(raw: unknown): ChatCheck {
+  if (typeof raw !== 'string') return { ok: false, reason: 'empty' };
+  const text = raw.normalize('NFKC').replace(INVISIBLE_RE, '').replace(/\s+/g, ' ').trim();
+  if (!text) return { ok: false, reason: 'empty' };
+  if (text.length > CHAT_MAX) return { ok: false, reason: 'too_long' };
+  if (LINK_RE.test(text)) return { ok: false, reason: 'link' };
+  if (SECRET_RE.test(text)) return { ok: false, reason: 'secret' };
+  const folded = text.toLowerCase().replace(/[0]/g, 'o').replace(/[1!]/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's');
+  if (CHAT_BLOCKED.some((w) => folded.includes(w))) return { ok: false, reason: 'not_allowed' };
+  return { ok: true, text };
+}

@@ -67,6 +67,7 @@ export class World extends DurableObject<Env> {
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
     const url = new URL(request.url);
+    if (url.pathname.endsWith('/chat/live')) return this.openChat(request);
     const island = Math.max(1, Math.floor(Number(url.searchParams.get('island')) || 1));
     const ipTag = `ip:${this.engine.privateHash('ws', request.headers.get('cf-connecting-ip') ?? 'local').slice(0, 16)}`;
     if (this.ctx.getWebSockets(ipTag).length >= MAX_SOCKETS_PER_IP) return new Response('Too many connections', { status: 429 });
@@ -76,6 +77,30 @@ export class World extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server, [`i:${island}`, ipTag]);
     server.send(this.snapshot(island).json);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** Chat sockets: only for signed-in humans (the Worker passes the session cookie), never for agent tokens. */
+  private openChat(request: Request): Response {
+    const ownerId = this.engine.ownerBySession(request.headers.get('x-tc-session'));
+    if (ownerId == null) return new Response('Sign in to chat', { status: 401 });
+    const ipTag = `ip:${this.engine.privateHash('ws', request.headers.get('cf-connecting-ip') ?? 'local').slice(0, 16)}`;
+    if (this.ctx.getWebSockets(ipTag).length >= MAX_SOCKETS_PER_IP) return new Response('Too many connections', { status: 429 });
+    const pair = new WebSocketPair();
+    const [client, server] = [pair[0], pair[1]];
+    this.ctx.acceptWebSocket(server, ['chat', ipTag]);
+    server.send(JSON.stringify({ type: 'chat_history', ...this.engine.chatHistory(ownerId) }));
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  private chatBroadcast(payload: unknown): void {
+    const msg = JSON.stringify(payload);
+    for (const ws of this.ctx.getWebSockets('chat')) {
+      try {
+        ws.send(msg);
+      } catch {
+        // socket went away
+      }
+    }
   }
 
   override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
@@ -111,7 +136,8 @@ export class World extends DurableObject<Env> {
     const islands = new Set<number>();
     for (const ws of this.ctx.getWebSockets()) {
       const tag = this.ctx.getTags(ws).find((t) => t.startsWith('i:'));
-      const id = Number(tag?.slice(2) ?? 1);
+      if (!tag) continue; // chat sockets do not receive world snapshots
+      const id = Number(tag.slice(2));
       if (all || dirty.includes(id)) islands.add(id);
     }
     for (const id of islands) {
@@ -318,6 +344,24 @@ export class World extends DurableObject<Env> {
       case 'rename':
         e.rename(this.owner(cx), b.handle, b.name);
         return ok({ ok: true });
+      case 'chatHistory':
+        return ok(e.chatHistory(this.owner(cx)));
+      case 'chatPost': {
+        const o = this.owner(cx);
+        this.limit(`chat-burst:${o}`, 1, 2_000);
+        this.limit(`chat:${o}`, 10, 60_000);
+        const m = e.chatPost(o, { text: b.text, sticker: b.sticker, handle: b.handle });
+        this.chatBroadcast({ type: 'chat', message: m });
+        return ok(m, 201);
+      }
+      case 'chatDelete':
+      case 'chatReport': {
+        const o = this.owner(cx);
+        this.limit(`chat-mod:${o}`, 20, 60_000);
+        const r = e.chatRemove(o, b.id, op === 'chatReport');
+        if (r.hidden) this.chatBroadcast({ type: 'chat_remove', id: r.id });
+        return ok({ ok: true, hidden: r.hidden });
+      }
       case 'dailyStatus':
         return ok(e.dailyStatus(this.owner(cx)));
       case 'dailyClaim':

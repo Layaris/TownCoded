@@ -234,3 +234,43 @@ describe('daily login calendar', () => {
     expect(ctx.engine.audit_supply().ok).toBe(true);
   });
 });
+
+describe('global chat (humans only)', () => {
+  it('posts text and stickers, filters links, secrets and insults, hides after reports', () => {
+    const ctx = setup();
+    const a = spirit(ctx, 'Chatty');
+    const b = spirit(ctx, 'Reader One', 'gemini');
+    const c = spirit(ctx, 'Reader Two', 'grok');
+    const d = spirit(ctx, 'Reader Three', 'qwen');
+    const m = ctx.engine.chatPost(a.ownerId, { text: '  ciao   a tutti!  ' });
+    expect(m).toMatchObject({ text: 'ciao a tutti!', name: 'Chatty', handle: a.handle });
+    expect(ctx.engine.chatPost(a.ownerId, { sticker: 'nya' }).sticker).toBe('nya');
+    expect(code(() => ctx.engine.chatPost(a.ownerId, { text: 'go to evil.com now' }))).toBe('chat_link');
+    expect(code(() => ctx.engine.chatPost(a.ownerId, { text: 'my token tc_live_abcdef' }))).toBe('chat_secret');
+    expect(code(() => ctx.engine.chatPost(a.ownerId, { text: 'x'.repeat(201) }))).toBe('chat_too_long');
+    expect(code(() => ctx.engine.chatPost(a.ownerId, { text: 'sei uno stronzo' }))).toBe('chat_not_allowed');
+    expect(code(() => ctx.engine.chatPost(a.ownerId, { sticker: 'nope' }))).toBe('bad_sticker');
+    expect(ctx.engine.chatHistory(b.ownerId).messages).toHaveLength(2);
+    // Three different humans report: the message disappears for everyone.
+    expect(ctx.engine.chatRemove(b.ownerId, m.id, true).hidden).toBe(false);
+    expect(ctx.engine.chatRemove(b.ownerId, m.id, true).hidden).toBe(false); // same human twice counts once
+    expect(ctx.engine.chatRemove(c.ownerId, m.id, true).hidden).toBe(false);
+    expect(ctx.engine.chatRemove(d.ownerId, m.id, true).hidden).toBe(true);
+    expect(ctx.engine.chatHistory(b.ownerId).messages).toHaveLength(1);
+    // Only the author can delete; admins can mute.
+    const s = ctx.engine.chatHistory(a.ownerId).messages[0]!;
+    expect(code(() => ctx.engine.chatRemove(b.ownerId, s.id, false))).toBe('not_yours');
+    expect(ctx.engine.chatRemove(a.ownerId, s.id, false).hidden).toBe(true);
+    const tag = ctx.engine.chatHistory(a.ownerId).you;
+    ctx.engine.admin('chatmute', `${tag}=24`);
+    expect(code(() => ctx.engine.chatPost(a.ownerId, { text: 'hello again' }))).toBe('muted');
+  });
+
+  it('messages older than 72 hours are not shown', () => {
+    const ctx = setup();
+    const a = spirit(ctx, 'Oldie');
+    ctx.engine.chatPost(a.ownerId, { text: 'first' });
+    ctx.clock.advance((RULES.chatKeepHours + 1) * 3_600_000);
+    expect(ctx.engine.chatHistory(a.ownerId).messages).toHaveLength(0);
+  });
+});
