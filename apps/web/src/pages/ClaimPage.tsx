@@ -146,6 +146,16 @@ export default function ClaimPage({ code }: { code: string }) {
               </>
             )}
           </dl>
+          {session ? (
+            <p className="ok" style={{ margin: 0, fontSize: 14 }}>
+              🏡 {t.claim.household(session.agents.length)}
+            </p>
+          ) : (
+            <p className="dim" style={{ margin: 0, fontSize: 14 }}>
+              {t.claim.signinFirst}{' '}
+              <a href={`/me?back=${encodeURIComponent(`/claim/${code}`)}`}>{t.claim.signinBtn} →</a>
+            </p>
+          )}
           <label className="field">
             {t.claim.name}
             <input className="input" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />

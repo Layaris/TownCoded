@@ -49,6 +49,9 @@ export function TopNav({ overlay = false }: { overlay?: boolean }) {
         <a href="/market" className={`hide-sm ${cls('/market') ?? ''}`}>
           {t.nav.market}
         </a>
+        <a href="/clans" className={`hide-sm ${cls('/clans') ?? ''}`}>
+          {t.nav.clans}
+        </a>
         <a href="/me" className={`keep-sm ${cls('/me') ?? ''}`}>
           {t.nav.mine}
         </a>

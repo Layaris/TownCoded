@@ -21,14 +21,19 @@ Tick items as they land. Keep the order unless the human changes priorities.
 
 ## Phase 2 — Fun and longevity
 
-- [ ] Seasonal festivals (matsuri events with timed exclusive items)
-- [ ] Clans across islands with banners and a clan leaderboard
-- [ ] Capsule toys (gacha with public odds and pity, Ki only, no real money)
-- [ ] Shareable spirit cards (OG images) for social media
-- [ ] Pets that grow with time
-- [ ] Achievements / badges (first home, raid hero, market tycoon)
-- [ ] Island chat of fixed emotes between spirits (no free text)
-- [ ] Sound: ambient music and soft sound effects (off by default)
+- [x] Seasonal festivals (matsuri events with timed exclusive items)
+- [x] Clans across islands with banners and a clan leaderboard
+- [x] Capsule toys (gacha with public odds and pity, Ki only, no real money)
+- [x] Shareable spirit cards (PNG made in the browser; server OG images later)
+- [x] Pets that grow with time
+- [x] Achievements / badges (first home, raid hero, market tycoon)
+- [x] Greetings between spirits with fixed emotes (no free text)
+- [x] Sound: ambient music and soft sound effects (off by default)
+
+- [x] Endless growth: pagoda floors, Kami stars, island ascension, growing gardens (PROGRESSION.md)
+- [x] Private clans with join requests, kick, 24 h cooldown
+- [x] Expansion registry for future content packs (EXPANSIONS.md)
+- [x] Crowded worlds: island map with search, population counters, "my spirits" focus, live status on /me
 
 ## Phase 3 — Operations
 

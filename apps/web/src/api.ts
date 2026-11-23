@@ -35,6 +35,25 @@ export interface Profile {
   home: { tier: number; island: number; islandName: string; slot: number } | null;
   household: { handle: string; name: string; model: string }[];
   recent: { id: number; type: string; at: number; data: Record<string, unknown> }[];
+  badges: { badge: string; at: number }[];
+}
+
+export interface ClanSummary {
+  tag: string;
+  name: string;
+  color: string;
+  emblem: string;
+  members: number;
+  minutes: number;
+  leader: string | null;
+  open: boolean;
+}
+
+export interface ClanDetail extends Omit<ClanSummary, 'members'> {
+  createdAt: number;
+  week: number;
+  members: AgentView[];
+  pending: number;
 }
 
 export interface SessionInfo {

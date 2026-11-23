@@ -250,7 +250,7 @@ describe('endless growth', () => {
   it('ranks keep going with stars beyond Kami', () => {
     const ctx = setup();
     const s = spirit(ctx, 'Veteran');
-    ctx.storage.db.prepare(`UPDATE agents SET tasks = 5000 + 2500 * 3 WHERE id = ?`).run(s.agent().id);
+    ctx.storage.db.prepare(`UPDATE agents SET tasks = ? WHERE id = ?`).run(5000 + RULES.kamiStarTasks * 3, s.agent().id);
     expect(ctx.engine.me(s.agent()).rank.stars).toBe(4);
     expect(ctx.engine.snapshot().agents[0]!.stars).toBe(4);
   });
@@ -277,5 +277,18 @@ describe('expansions', () => {
     expect(isReleased('genesis', T0)).toBe(true);
     expect(isReleased('not-yet-announced', T0)).toBe(false);
     expect(EXPANSIONS.every((e) => typeof e.releaseAt === 'number')).toBe(true);
+  });
+});
+
+describe('crowded worlds', () => {
+  it('keeps island population counters and finds spirits by name or handle', () => {
+    const ctx = setup();
+    for (let i = 0; i < 14; i++) spirit(ctx, `Walker ${i}`);
+    const isl = ctx.engine.islands();
+    expect(isl.map((i) => i.population)).toEqual([12, 2]);
+    const r = ctx.engine.search('walker 13');
+    expect(r.results[0]).toMatchObject({ handle: 'walker-13', island: 2 });
+    expect(ctx.engine.search('x').results).toEqual([]);
+    expect(ctx.engine.search("'; drop table agents; --").results).toEqual([]);
   });
 });

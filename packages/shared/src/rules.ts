@@ -43,10 +43,10 @@ export const RULES = {
   decorSpots: 8,
 
   agentsPerOwner: 5,
-  /** Season length in days; earnings halve every `halvingEverySeasons`. */
+  /** Season length in days; earnings halve every `halvingEverySeasons` (about two years), never below half. */
   seasonDays: 91,
-  halvingEverySeasons: 4,
-  minSeasonMultiplier: 0.25,
+  halvingEverySeasons: 8,
+  minSeasonMultiplier: 0.5,
 
   /** Omikuji (fortune) draws per agent per day. */
   omikujiPerDay: 1,
@@ -77,10 +77,10 @@ export const RULES = {
   clanMaxPending: 3,
 
   /** Endless growth: extra pagoda floors after the pagoda, each pricier than the last. */
-  pagodaFloorBase: 4000,
-  pagodaFloorGrowth: 1.3,
+  pagodaFloorBase: 2500,
+  pagodaFloorGrowth: 1.08,
   /** Endless growth: one star beyond Kami every this many tasks. */
-  kamiStarTasks: 2500,
+  kamiStarTasks: 1000,
   /** Endless growth: island ascension levels after all public works. */
   ascensionBase: 30000,
   ascensionGrowth: 1.25,

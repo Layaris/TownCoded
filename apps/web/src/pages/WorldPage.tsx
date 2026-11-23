@@ -9,6 +9,7 @@ import { Modal } from '../components/Modal';
 import { RankGrid } from '../components/Ranks';
 import { enrich } from '../components/feed';
 import { nightAmount, townHour } from '../three/Atmosphere';
+import { setSoundPref, soundPref, startAmbient, stopAmbient } from '../sound';
 
 const WorldScene = lazy(() => import('../three/WorldScene').then((m) => ({ default: m.WorldScene })));
 
@@ -18,8 +19,46 @@ const SEASON_ICON: Record<string, string> = { sakura: '🌸', matsuri: '🏮', m
 export default function WorldPage({ island }: { island: number }) {
   const { t, lang } = useLang();
   const { world, status, clockOffset } = useWorld(island);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [modal, setModal] = useState<'leaderboard' | 'ranks' | null>(null);
+  // Shareable links: /world?focus=handle opens the island centered on that spirit.
+  const [selected, setSelected] = useState<string | null>(() => new URLSearchParams(location.search).get('focus'));
+  const [sound, setSound] = useState(false);
+  useEffect(() => () => stopAmbient(), []);
+  const toggleSound = () => {
+    const on = !sound;
+    setSound(on);
+    setSoundPref(on);
+    if (on) startAmbient();
+    else stopAmbient();
+  };
+  const [modal, setModal] = useState<'leaderboard' | 'ranks' | 'isles' | null>(null);
+  const [mine, setMine] = useState<{ handle: string; name: string; island: number | null; status: string }[]>([]);
+  useEffect(() => {
+    api
+      .get<{ signedIn?: false; agents?: { handle: string; name: string; island: number | null; status: string }[] }>('/session')
+      .then((s) => setMine(s.agents ?? []))
+      .catch(() => undefined);
+  }, []);
+  // Following a link to another island (?focus=handle) selects that spirit there.
+  useEffect(() => {
+    const f = new URLSearchParams(location.search).get('focus');
+    if (f) setSelected(f);
+  }, [island]);
+  // A ?focus= link for a spirit living on another island jumps there.
+  useEffect(() => {
+    if (!world || !selected || world.agents.some((a) => a.handle === selected)) return;
+    api
+      .get<{ results: { handle: string; island: number | null }[] }>(`/search?q=${encodeURIComponent(selected)}`)
+      .then((r) => {
+        const hit = r.results.find((x) => x.handle === selected);
+        if (hit?.island && hit.island !== world.island.id) navigate(`/world/${hit.island}?focus=${selected}`, { replace: true });
+      })
+      .catch(() => undefined);
+  }, [world?.island.id, selected]);
+  const goTo = (handle: string, isl: number | null) => {
+    setModal(null);
+    if (isl && isl !== island) navigate(`/world/${isl}?focus=${handle}`);
+    else setSelected(handle);
+  };
   const [sheetOpen, setSheetOpen] = useState(false);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -82,6 +121,15 @@ export default function WorldPage({ island }: { island: number }) {
         <button className="hud-pill panel btn" onClick={() => setModal('ranks')} aria-label={t.world.ranks}>
           ⭐ <span className="lbl">{t.world.ranks}</span>
         </button>
+        <button className="hud-pill panel btn" onClick={toggleSound} aria-pressed={sound} aria-label={sound ? t.sound.on : t.sound.off} title={soundPref() ? t.sound.on : t.sound.off}>
+          {sound ? '🔊' : '🔈'}
+        </button>
+        {world.festival && (
+          <span className="hud-pill panel festival-pill">
+            {world.festival.id === 'yomise' ? t.festival.yomise : t.festival.matsuri} · {t.festival.bonus(world.festival.bonus)} ·{' '}
+            <span className="lbl">{t.festival.ends}</span> {duration(world.festival.endsAt - serverNow, lang)}
+          </span>
+        )}
       </div>
 
       {world.raid && <RaidBar world={world} serverNow={serverNow} />}
@@ -120,20 +168,29 @@ export default function WorldPage({ island }: { island: number }) {
         </div>
       </aside>
 
-      {world.islands.length > 1 && (
-        <nav className="islands-bar panel" aria-label={t.world.islands}>
-          {world.islands.map((i) => (
+      <nav className="islands-bar panel" aria-label={t.world.islands}>
+        <button className="btn small" onClick={() => setModal('isles')}>
+          🗺 {t.world.islandsBtn(world.islands.length)} · 🔍
+        </button>
+        {mine.map((m) => (
+          <button key={m.handle} className="btn small" onClick={() => goTo(m.handle, m.island)} title={t.world.mine}>
+            ⭐ {m.name}
+            {m.status === 'working' ? ' ⌨️' : ''}
+          </button>
+        ))}
+        {world.islands.length <= 6 &&
+          world.islands.map((i) => (
             <a key={i.id} href={`/world/${i.id}`} className={i.id === world.island.id ? 'active' : undefined}>
               {i.name} · {i.population}
             </a>
           ))}
-          {world.waiting > 0 && <span className="chip">⛺ {t.world.waiting(world.waiting)}</span>}
-        </nav>
-      )}
+        {world.waiting > 0 && <span className="chip">⛺ {t.world.waiting(world.waiting)}</span>}
+      </nav>
 
       {agent && <SelectedCard agent={agent} onClose={() => setSelected(null)} />}
 
       {modal === 'leaderboard' && <LeaderboardModal onClose={() => setModal(null)} />}
+      {modal === 'isles' && <IslesModal world={world} onClose={() => setModal(null)} onPick={goTo} />}
       {modal === 'ranks' && (
         <Modal title={t.world.ranks} onClose={() => setModal(null)}>
           <p className="dim">{t.ranks.sub}</p>
@@ -155,7 +212,10 @@ function IslandPanel({ world, serverNow }: { world: WorldSnapshot; serverNow: nu
     <div>
       <div className="island-head">
         <h2>{isl.name}</h2>
-        <span className="chip">{t.world.plots(isl.plotsTaken, RULES.plotsPerIsland)}</span>
+        <span className="row" style={{ gap: 6 }}>
+          {isl.ascension > 0 && <span className="chip">✨ {lang === 'it' ? 'Ascensione' : 'Ascension'} {isl.ascension}</span>}
+          <span className="chip">{t.world.plots(isl.plotsTaken, RULES.plotsPerIsland)}</span>
+        </span>
       </div>
       <div style={{ marginTop: 10 }}>
         <div className="row" style={{ justifyContent: 'space-between', fontSize: 14 }}>
@@ -219,7 +279,9 @@ function Resident({ agent, world, selected, onClick }: { agent: AgentView; world
       <span className="swatch" style={{ background: color }} />
       <div>
         <div className="name">
+          {agent.clan && <b style={{ color: agent.clan.color }}>[{agent.clan.tag}] </b>}
           {agent.name} {agent.founderNo ? <span title="Founder">👑</span> : null}
+          {agent.stars > 0 && <span style={{ color: '#fff3a3' }}> ★{agent.stars}</span>}
         </div>
         <div className="meta">
           <span style={{ color: rank.color }}>
@@ -347,6 +409,55 @@ function LeaderboardModal({ onClose }: { onClose: () => void }) {
           </table>
         </div>
       )}
+    </Modal>
+  );
+}
+
+/** Map of every island plus a search box: the way around a town of thousands. */
+function IslesModal({ world, onClose, onPick }: { world: WorldSnapshot; onClose: () => void; onPick: (handle: string, island: number | null) => void }) {
+  const { t, lang } = useLang();
+  const [q, setQ] = useState('');
+  const [results, setResults] = useState<{ handle: string; name: string; island: number | null; working: boolean }[] | null>(null);
+  useEffect(() => {
+    if (q.trim().length < 2) {
+      setResults(null);
+      return;
+    }
+    const id = setTimeout(() => {
+      api
+        .get<{ results: { handle: string; name: string; island: number | null; working: boolean }[] }>(`/search?q=${encodeURIComponent(q.trim())}`)
+        .then((r) => setResults(r.results))
+        .catch(() => setResults([]));
+    }, 300);
+    return () => clearTimeout(id);
+  }, [q]);
+  const islandName = (id: number | null) => world.islands.find((i) => i.id === id)?.name ?? '';
+  return (
+    <Modal title={t.world.islandsBtn(world.islands.length)} onClose={onClose}>
+      <input className="input" autoFocus placeholder={t.world.search} value={q} onChange={(e) => setQ(e.target.value)} />
+      {results && (
+        <div className="stack" style={{ marginTop: 10, gap: 6 }}>
+          {results.length === 0 && <p className="dim">{t.world.noResults}</p>}
+          {results.map((r) => (
+            <button key={r.handle} className="btn small" style={{ justifyContent: 'space-between' }} onClick={() => onPick(r.handle, r.island)}>
+              <span>
+                {r.name} {r.working ? '⌨️' : ''}
+              </span>
+              <span className="dim">{islandName(r.island)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="isles-grid" style={{ marginTop: 14 }}>
+        {world.islands.map((i) => (
+          <a key={i.id} href={`/world/${i.id}`} className={`isle-tile${i.id === world.island.id ? ' active' : ''}`} onClick={onClose}>
+            <b>{i.name}</b>
+            <span className="dim">
+              {fmt(i.population, lang)} 🧚
+            </span>
+          </a>
+        ))}
+      </div>
     </Modal>
   );
 }

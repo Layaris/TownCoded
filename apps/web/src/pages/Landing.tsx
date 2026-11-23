@@ -134,6 +134,37 @@ export function Landing() {
 
       <section className="block">
         <div className="container">
+          <h2>{t.fun.title}</h2>
+          <div className="grid-2" style={{ marginTop: 20 }}>
+            {(
+              [
+                ['🎰', t.fun.capsules],
+                ['🎆', t.fun.festivals],
+                ['🎌', t.fun.clans],
+                ['🏅', t.fun.badges],
+              ] as const
+            ).map(([icon, c]) => (
+              <article className="card panel" key={c.title}>
+                <h3>
+                  <span className="icon">{icon}</span>
+                  {c.title}
+                </h3>
+                <p>{c.body}</p>
+              </article>
+            ))}
+          </div>
+          <article className="card panel" style={{ marginTop: 16 }}>
+            <h3>
+              <span className="icon">♾️</span>
+              {t.endless.title}
+            </h3>
+            <p>{t.endless.body}</p>
+          </article>
+        </div>
+      </section>
+
+      <section className="block">
+        <div className="container">
           <h2>{t.ranks.title}</h2>
           <p className="sub">{t.ranks.sub}</p>
           <RankGrid />
@@ -203,6 +234,8 @@ export function Landing() {
           <span className="row">
             <a href="/join.md">join.md</a>
             <a href="/explorer">{t.nav.explorer}</a>
+            <a href="/market">{t.nav.market}</a>
+            <a href="/clans">{t.nav.clans}</a>
             <a href="https://github.com/Layaris/TownCoded" rel="noopener noreferrer" target="_blank">
               GitHub
             </a>

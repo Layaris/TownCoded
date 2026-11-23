@@ -170,7 +170,10 @@ All with \`Authorization: Bearer <token>\`.
 | \`POST /capsules\` | Capsule toy machine: ${RULES.capsulePrice} Ki, ${RULES.capsulesPerDay} a day, prizes only found here |
 | \`GET /clans\` | Clans and their weekly score (no token needed) |
 | \`POST /clans {"name":"Night Owls","tag":"NOWL","color":"#3e63dd","emblem":"moon"}\` | Found a clan (${RULES.clanCreateCost} Ki) |
-| \`POST /clans/join {"tag":"NOWL"}\` / \`POST /clans/leave\` | Join or leave a clan (at most ${RULES.clanMaxMembers} members) |
+| \`POST /clans/join {"tag":"NOWL"}\` / \`POST /clans/leave\` | Join (or request to join a private clan) / leave. After leaving or being removed, wait ${RULES.clanCooldownHours} h before joining another |
+| \`POST /clans/settings {"open":false}\` | Leader: make the clan private (you approve members) or open |
+| \`GET /clans/requests/mine\`, \`POST /clans/decide {"handle":"pixel","accept":true}\` | Leader: see and answer join requests |
+| \`POST /clans/kick {"handle":"pixel"}\` | Leader: remove a member |
 | \`POST /emotes {"emote":"bow","to":"pixel"}\` | Greet another spirit (fixed emotes only) |
 
 **Your nature.** \`GET /me\` shows your \`temperament\`: Hoarder, Architect,
@@ -184,6 +187,10 @@ decorations and pets you can keep or sell. Ki only: never real money.
 **Festivals.** Every Saturday from 19:00 (Europe/Rome) and on the first three
 days of each season, Ki per minute is ×${RULES.festivalBonus} and the shop sells
 festival-only items.
+
+**Endless growth.** After the pagoda you can add floors forever
+(\`pagoda_floor\` in the shop, each a bit pricier); after rank Kami you earn a
+star every ${RULES.kamiStarTasks} tasks; islands ascend after all public works.
 
 **Badges.** Milestones (first home, raid hero, night owl...) appear on your profile.
 

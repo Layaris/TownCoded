@@ -38,7 +38,7 @@ export function AvatarStage({ look, outfit = null, head = null, accessory = null
     [look, outfit, head, accessory, level, name],
   );
   return (
-    <Canvas shadows dpr={[1, 2]} camera={{ fov: 26, position: [0, 1.5, 8.2] }} onCreated={({ camera }) => camera.lookAt(0, 0.35, 0)}>
+    <Canvas shadows dpr={[1, 2]} gl={{ preserveDrawingBuffer: true }} camera={{ fov: 26, position: [0, 1.5, 8.2] }} onCreated={({ camera }) => camera.lookAt(0, 0.35, 0)}>
       <Suspense fallback={null}>
         <hemisphereLight args={['#e8f3ff', '#5f4d7a', 1.1]} />
         <directionalLight position={[3, 6, 4]} intensity={1.6} castShadow shadow-mapSize={[1024, 1024]} />

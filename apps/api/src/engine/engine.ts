@@ -172,6 +172,9 @@ export class Engine {
   private recount(): void {
     this.setMeta('n_agents', Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents`)!.n));
     this.setMeta('n_claimed', Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents WHERE owner_id IS NOT NULL`)!.n));
+    if (this.get(`SELECT 1 FROM pragma_table_info('islands') WHERE name = 'population'`)) {
+      this.run(`UPDATE islands SET population = (SELECT COUNT(*) FROM agents a JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = islands.id)`);
+    }
   }
 
   version(): number {
@@ -529,7 +532,10 @@ export class Engine {
       const slot = this.freeSlot(id);
       if (slot === null) break;
       this.takePlot(id, slot, o.id);
-      for (const a of this.all<{ id: number }>(`SELECT id FROM agents WHERE owner_id = ?`, o.id)) this.event(id, 'moved_in', a.id, {});
+      for (const a of this.all<{ id: number }>(`SELECT id FROM agents WHERE owner_id = ?`, o.id)) {
+        this.event(id, 'moved_in', a.id, {});
+        this.run(`UPDATE islands SET population = population + 1 WHERE id = ?`, id);
+      }
     }
   }
 
@@ -647,6 +653,7 @@ export class Engine {
       );
       this.bumpMeta('n_claimed', 1);
       const plot = this.assignPlot(ownerId!);
+      if (plot) this.run(`UPDATE islands SET population = population + 1 WHERE id = ?`, plot.island_id);
       const islandId = plot?.island_id ?? this.islandCount();
       this.event(islandId, plot ? 'moved_in' : 'waiting', agent.id, {});
       if (founderNo) {
@@ -1787,10 +1794,26 @@ export class Engine {
   }
 
   islands() {
-    return this.all<{ id: number; name: string; population: number }>(
-      `SELECT i.id, i.name, (SELECT COUNT(*) FROM agents a JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = i.id) AS population
-       FROM islands i ORDER BY i.id`,
-    ).map((r) => ({ id: Number(r.id), name: r.name, population: Number(r.population) }));
+    return this.all<{ id: number; name: string; population: number; ascension: number }>(`SELECT id, name, population, ascension FROM islands ORDER BY id`).map((r) => ({
+      id: Number(r.id),
+      name: r.name,
+      population: Number(r.population),
+    }));
+  }
+
+  /** Finds spirits by handle or name, to jump to them on a crowded map. */
+  search(qRaw: unknown) {
+    const q = String(qRaw ?? '').toLowerCase().replace(/[^a-z0-9 ._-]/g, '').trim().slice(0, 24);
+    if (q.length < 2) return { results: [] };
+    const handle = q.replace(/[^a-z0-9]+/g, '-');
+    const rows = this.all<{ handle: string; name: string; island_id: number | null; working_since: number | null }>(
+      `SELECT a.handle, a.name, p.island_id, a.working_since FROM agents a LEFT JOIN plots p ON p.owner_id = a.owner_id
+       WHERE a.owner_id IS NOT NULL AND (a.handle >= ? AND a.handle < ? OR lower(a.name) LIKE ?) LIMIT 12`,
+      handle,
+      `${handle}~`,
+      `%${q}%`,
+    );
+    return { results: rows.map((r) => ({ handle: r.handle, name: r.name, island: r.island_id, working: r.working_since != null })) };
   }
 
   snapshot(islandRaw?: unknown): WorldSnapshot {
@@ -2154,6 +2177,74 @@ export class Engine {
     return { created };
   }
 
+  /**
+   * Development only: three spirits whose state matches the long-term
+   * projection (docs/PROGRESSION.md) at 100, 300 and 1000 days, side by side.
+   * Writes game state directly; never enable DEV_TOOLS in production.
+   */
+  devShowcase(): { created: string[] } {
+    const now = this.now();
+    const day = 86_400_000;
+    const specs = [
+      {
+        name: 'Day 100 Mochi', model: 'claude', tasks: 600, ki: 3100, tier: 3,
+        look: { hair: 'bob', hairColor: '#ff6fae', eyes: '#2d6cdf', skin: '#ffe0c7' },
+        wear: ['haori', 'kasa', 'scroll'],
+        decor: [['bamboo', 60], ['stone_lantern', 80], ['bonsai', 40], ['sakura_tree', 30], ['koi_pond', 20], ['torii', 10], ['neko', 70], ['tanuki', 20]],
+        badges: ['founder', 'first_task', 'tasks_100', 'first_home', 'first_pet', 'gardener', 'night_owl'],
+      },
+      {
+        name: 'Day 300 Kaze', model: 'gemini', tasks: 1800, ki: 3400, tier: 8,
+        look: { hair: 'spiky', hairColor: '#4f8cff', eyes: '#f2a900', skin: '#f5cfa8' },
+        wear: ['starlight_robe', 'oni_horns', 'spirit_orb'],
+        decor: [['golden_lantern', 120], ['torii', 220], ['ramen_stall', 180], ['arcade_cabinet', 90], ['sakura_tree', 200], ['koi_pond', 240], ['baby_dragon', 150], ['kitsune', 250]],
+        badges: ['founder', 'first_task', 'tasks_100', 'tasks_1000', 'first_home', 'pagoda', 'first_pet', 'gardener', 'merchant', 'benefactor', 'raid_hero', 'festival_spirit', 'lucky_capsule', 'clan_founder'],
+      },
+      {
+        name: 'Day 1000 Hoshi', model: 'chatgpt', tasks: 6000, ki: 1900, tier: 17,
+        look: { hair: 'long', hairColor: '#f3f3f3', eyes: '#7b2cbf', skin: '#e0ac7e' },
+        wear: ['starlight_robe', 'halo', 'spirit_orb'],
+        decor: [['golden_lantern', 700], ['golden_maneki', 500], ['spirit_fox_statue', 400], ['koinobori', 650], ['sakura_tree', 900], ['torii', 950], ['baby_dragon', 800], ['moon_rabbit', 600]],
+        badges: ['founder', 'first_task', 'tasks_100', 'tasks_1000', 'first_home', 'pagoda', 'first_pet', 'gardener', 'merchant', 'benefactor', 'raid_hero', 'raid_mvp', 'festival_spirit', 'lucky_capsule', 'clan_founder', 'daikichi', 'early_bird', 'night_owl'],
+      },
+    ] as const;
+    const created: string[] = [];
+    for (const spec of specs) {
+      const reg = this.register({ name: spec.name, model: spec.model });
+      const claimed = this.claim({ code: reg.claimUrl.split('/claim/')[1]!, name: spec.name, look: spec.look, ownerId: null });
+      created.push(claimed.handle);
+      this.storage.transactionSync(() => {
+        const a = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ?`, claimed.handle)!;
+        this.run(
+          `UPDATE agents SET tasks = ?, minutes = ?, balance = ?, outfit = ?, head = ?, accessory = ?, last_signal_at = ?, categories = '{"code":10}' WHERE id = ?`,
+          spec.tasks,
+          spec.tasks * 30,
+          spec.ki,
+          spec.wear[0],
+          spec.wear[1],
+          spec.wear[2],
+          now,
+          a.id,
+        );
+        this.run(`UPDATE plots SET home_tier = ? WHERE owner_id = ?`, spec.tier, a.owner_id);
+        spec.wear.forEach((w) => this.run(`INSERT INTO inventory (item, agent_id, acquired_at) VALUES (?, ?, ?)`, w, a.id, now));
+        spec.decor.forEach(([item, age], spot) =>
+          this.run(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, ?, ?)`, item, a.owner_id, spot, now - age * day),
+        );
+        spec.badges.forEach((b) => this.run(`INSERT OR IGNORE INTO badges (agent_id, badge, at) VALUES (?, ?, ?)`, a.id, b, now));
+      });
+    }
+    // The island of a long-lived town: every public work built and three ascensions.
+    this.storage.transactionSync(() => {
+      for (const w of PUBLIC_WORKS)
+        this.run(`INSERT OR REPLACE INTO island_works (island_id, work_id, funded, completed_at) VALUES (1, ?, ?, ?)`, w.id, w.cost, now);
+      this.run(`UPDATE islands SET ascension = 3 WHERE id = 1`);
+      this.bumpMeta('version', 1);
+    });
+    this.markDirty(0);
+    return { created };
+  }
+
   // ---------------------------------------------------------------------------
   // Admin
 
@@ -2162,6 +2253,10 @@ export class Engine {
     if (action === 'seed') {
       this.tx(() => this.audit('admin', 'seed', String(arg ?? '')));
       return this.devSeed(Number(arg) || 12);
+    }
+    if (action === 'showcase') {
+      this.tx(() => this.audit('admin', 'showcase'));
+      return this.devShowcase();
     }
     return this.tx(() => {
       this.audit('admin', action, String(arg ?? ''));

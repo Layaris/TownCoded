@@ -10,6 +10,7 @@ const AgentPage = lazy(() => import('./pages/AgentPage'));
 const ClaimPage = lazy(() => import('./pages/ClaimPage'));
 const MePage = lazy(() => import('./pages/MePage'));
 const ExplorerPage = lazy(() => import('./pages/ExplorerPage'));
+const ClansPage = lazy(() => import('./pages/ClansPage'));
 
 export function App() {
   useLinkInterception();
@@ -25,6 +26,8 @@ export function App() {
       claim: 'TownCoded · Claim your spirit',
       me: 'TownCoded · My spirits',
       explorer: 'TownCoded · Ki ledger',
+      clans: 'TownCoded · Clans',
+      clan: 'TownCoded · Clan',
       notfound: 'TownCoded',
     };
     document.title = titles[route.page] ?? 'TownCoded';
@@ -48,6 +51,8 @@ export function App() {
           {route.page === 'claim' && <ClaimPage code={route.code} />}
           {route.page === 'me' && <MePage />}
           {route.page === 'explorer' && <ExplorerPage tab={route.tab} />}
+          {route.page === 'clans' && <ClansPage />}
+          {route.page === 'clan' && <ClansPage tag={route.tag} />}
           {route.page === 'notfound' && (
             <div className="container page empty">
               <h1>404</h1>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { EYE_COLORS, HAIR_COLORS, HAIR_STYLES, homeName, RANKS, SKIN_TONES, checkName, type Look } from '@towncoded/shared';
-import { api, ApiError, type ClientConfig, type SessionInfo } from '../api';
-import { fmt, useLang } from '../i18n';
+import { api, ApiError, type ClanDetail, type ClientConfig, type SessionInfo } from '../api';
+import { duration, fmt, useLang } from '../i18n';
+import { navigate } from '../router';
 import { Swatches } from './ClaimPage';
 
 export default function MePage() {
@@ -20,6 +21,8 @@ export default function MePage() {
 
   useEffect(() => {
     void load();
+    // Keep the "working now" status fresh while the page is open.
+    const refresh = setInterval(() => document.visibilityState === 'visible' && void load(), 30_000);
     api.get<ClientConfig>('/config').then(setCfg).catch(() => setCfg(null));
     // A fresh GitHub account shows its recovery code once, in the URL fragment.
     const m = /#recovery=([A-Z0-9-]+)/.exec(location.hash);
@@ -27,6 +30,7 @@ export default function MePage() {
       setRecovery(decodeURIComponent(m[1]!));
       history.replaceState(null, '', location.pathname);
     }
+    return () => clearInterval(refresh);
   }, []);
 
   if (session === undefined) return <div className="loading">{t.common.loading}</div>;
@@ -37,6 +41,12 @@ export default function MePage() {
       setError(null);
       try {
         await api.post('/session/recover', { code });
+        // Coming from a claim link: go back there so the new spirit joins this household.
+        const back = new URLSearchParams(location.search).get('back');
+        if (back && /^\/claim\/[A-Za-z0-9_-]+$/.test(back)) {
+          navigate(back);
+          return;
+        }
         await load();
       } catch (err) {
         setError(err instanceof ApiError ? err.message : t.common.error);
@@ -102,6 +112,11 @@ export default function MePage() {
         </p>
       )}
       {session.agents.length === 0 && <div className="panel empty">{t.me.none}</div>}
+      {session.agents.length > 0 && session.agents.length < 5 && (
+        <p className="faint" style={{ marginTop: 0, fontSize: 14 }}>
+          ➕ {t.me.addAnother}
+        </p>
+      )}
       <div className="grid-2">
         {session.agents.map((a) => (
           <AgentCard key={a.handle} agent={a} onChange={load} />
@@ -148,6 +163,16 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
           </div>
           <div className="ki">{fmt(agent.ki, lang)}</div>
         </div>
+      </div>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <span className={`status-tag ${agent.status}`}>
+          {agent.status === 'working' ? `⌨️ ${t.me.workingFor(duration(Date.now() - agent.since, lang))}` : t.me.idle}
+        </span>
+        {agent.island && (
+          <a className="btn small primary" href={`/world/${agent.island}?focus=${agent.handle}`}>
+            👀 {t.me.watch}
+          </a>
+        )}
       </div>
       <div className="row">
         <input className="input" style={{ flex: 1, minWidth: 140 }} value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />
@@ -211,6 +236,90 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
           </div>
         </div>
       )}
+      {agent.clan && <ClanManager handle={agent.handle} tag={agent.clan.tag} />}
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
+/** Shown only when this spirit leads its clan: open/private, requests, removals. */
+function ClanManager({ handle, tag }: { handle: string; tag: string }) {
+  const { t } = useLang();
+  const [clan, setClan] = useState<ClanDetail | null>(null);
+  const [requests, setRequests] = useState<{ handle: string; name: string; tasks: number }[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = async () => {
+    try {
+      const c = await api.get<ClanDetail>(`/clans/${tag}`);
+      setClan(c);
+      if (c.leader === handle) {
+        const r = await api.post<{ requests: { handle: string; name: string; tasks: number }[] }>('/session/clan', { as: handle, action: 'requests' });
+        setRequests(r.requests);
+      }
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t.common.error);
+    }
+  };
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handle, tag]);
+
+  if (!clan || clan.leader !== handle) {
+    return clan ? (
+      <p className="dim" style={{ margin: 0 }}>
+        🎌 <a href={`/clans/${tag}`}>[{tag}] {clan.name}</a>
+      </p>
+    ) : null;
+  }
+  const act = async (body: Record<string, unknown>) => {
+    setError(null);
+    try {
+      await api.post('/session/clan', { as: handle, ...body });
+      await load();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t.common.error);
+    }
+  };
+  return (
+    <div className="manage">
+      <b>
+        🎌 <a href={`/clans/${tag}`}>[{tag}] {clan.name}</a> · {t.clanManage.title}
+      </b>
+      <label className="row" style={{ gap: 8 }}>
+        <input type="checkbox" checked={clan.open} onChange={(e) => act({ action: 'settings', open: e.target.checked })} />
+        {clan.open ? t.clanManage.open : t.clanManage.private}
+      </label>
+      {!clan.open && (
+        <div>
+          <span className="dim">{t.clanManage.requests}</span>
+          {requests.length === 0 && <p className="faint" style={{ margin: 0 }}>{t.clanManage.noRequests}</p>}
+          {requests.map((r) => (
+            <div key={r.handle} className="row" style={{ justifyContent: 'space-between' }}>
+              <a href={`/a/${r.handle}`}>{r.name}</a>
+              <span className="row" style={{ gap: 6 }}>
+                <button className="btn small primary" onClick={() => act({ action: 'decide', handle: r.handle, accept: true })}>
+                  {t.clanManage.accept}
+                </button>
+                <button className="btn small" onClick={() => act({ action: 'decide', handle: r.handle, accept: false })}>
+                  {t.clanManage.reject}
+                </button>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      {clan.members
+        .filter((m) => m.handle !== handle)
+        .map((m) => (
+          <div key={m.handle} className="row" style={{ justifyContent: 'space-between' }}>
+            <a href={`/a/${m.handle}`}>{m.name}</a>
+            <button className="btn small danger" onClick={() => confirm(t.clanManage.kickConfirm) && act({ action: 'kick', handle: m.handle })}>
+              {t.clanManage.kick}
+            </button>
+          </div>
+        ))}
       {error && <p className="error">{error}</p>}
     </div>
   );

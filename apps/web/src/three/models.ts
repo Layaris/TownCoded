@@ -351,16 +351,18 @@ export function homeParts(tier: number, accent: string): Part[] {
       for (let i = 0; i < floors; i++) {
         const s = Math.max(7, 14 - i * (floors > 3 ? 7 / floors : 3));
         const wall = grand && i % 3 === 2 ? '#d4a017' : '#c2412d';
-        p.push(B(0, y, 0, s, 6, s, wall));
-        for (const x of [-s / 2, s / 2]) for (const z of [-s / 2, s / 2]) p.push(B(x, y, z, 1, 6, 1, '#7a1f12'));
+        // The first three floors are full height; extra floors are lower so tall towers stay in proportion.
+        const h = i < 3 ? 6 : 4;
+        p.push(B(0, y, 0, s, h, s, wall));
+        for (const x of [-s / 2, s / 2]) for (const z of [-s / 2, s / 2]) p.push(B(x, y, z, 1, h, 1, '#7a1f12'));
         if (i === 0) {
           p.push(B(0, y, s / 2 + 0.05, 3.6, 5, 0.3, '#2b1a14'));
           p.push(B(0, y + 3.4, s / 2 + 0.3, 4, 2, 0.3, accent));
         } else {
-          p.push(B(0, y + 1.5, s / 2 + 0.05, 2.4, 2.4, 0.3, '#ffe8a3'));
-          if (s > 9) p.push(B(0, y + 1.5, -s / 2 - 0.05, 2.4, 2.4, 0.3, '#ffe8a3'));
+          p.push(B(0, y + 1, s / 2 + 0.05, 2.4, Math.min(2.4, h - 1.5), 0.3, '#ffe8a3'));
+          if (s > 9) p.push(B(0, y + 1, -s / 2 - 0.05, 2.4, Math.min(2.4, h - 1.5), 0.3, '#ffe8a3'));
         }
-        y += 6;
+        y += h;
         p.push(B(0, y, 0, s + 6, 1.2, s + 6, grand ? '#3a2f55' : '#2f3340'));
         p.push(B(0, y + 1.2, 0, s + 2, 1, s + 2, '#3d4250'));
         // Upturned eave tips, a little touch of anime temple style.

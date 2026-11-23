@@ -1156,3 +1156,66 @@ table.tbl {
   height: 220px;
   display: block;
 }
+
+.clan-emblem {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 16px;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25);
+}
+.badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.badge {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 13px;
+  line-height: 1.25;
+}
+.badge .icon {
+  font-size: 20px;
+}
+.badge.locked {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+.festival-pill {
+  background: linear-gradient(90deg, rgba(247, 37, 133, 0.85), rgba(255, 159, 28, 0.85)) !important;
+  color: #fff;
+}
+.manage {
+  border-top: 1px dashed var(--line);
+  padding-top: 10px;
+  display: grid;
+  gap: 8px;
+}
+
+.isles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+}
+.isle-tile {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  text-decoration: none !important;
+}
+.isle-tile:hover,
+.isle-tile.active {
+  border-color: var(--sakura);
+}

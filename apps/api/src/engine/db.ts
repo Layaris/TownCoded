@@ -252,6 +252,11 @@ export const MIGRATIONS: string[][] = [
     `CREATE INDEX clan_requests_agent ON clan_requests(agent_id)`,
     `ALTER TABLE islands ADD COLUMN ascension INTEGER NOT NULL DEFAULT 0`,
   ],
+  [
+    // Population counter per island: listing 80+ islands must not scan every resident.
+    `ALTER TABLE islands ADD COLUMN population INTEGER NOT NULL DEFAULT 0`,
+    `UPDATE islands SET population = (SELECT COUNT(*) FROM agents a JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = islands.id)`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

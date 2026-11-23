@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ARCHETYPES, homeName, ITEM_BY_ID, RANKS, TRADES, nextRank } from '@towncoded/shared';
+import { ACHIEVEMENTS, ARCHETYPES, EMBLEM_ICON, homeName, ITEM_BY_ID, RANKS, TRADES, nextRank, type ClanEmblem } from '@towncoded/shared';
+import { SpiritCardButton } from '../components/SpiritCard';
 import { api, ApiError, type Profile } from '../api';
 import { fmt, timeAgo, useLang } from '../i18n';
 import { CheerButton } from './WorldPage';
@@ -40,6 +41,7 @@ export default function AgentPage({ handle }: { handle: string }) {
           </div>
           <div className="row">
             <CheerButton handle={a.handle} />
+            <SpiritCardButton agent={a} badges={data.badges.map((b) => b.badge)} island={data.home?.islandName ?? null} stage={() => document.querySelector('.avatar-stage canvas')} />
             {data.home && (
               <a className="btn small" href={`/world/${data.home.island}`}>
                 🏝 {data.home.islandName}
@@ -57,7 +59,13 @@ export default function AgentPage({ handle }: { handle: string }) {
             </h1>
             <p className="dim" style={{ margin: 0 }}>
               @{a.handle} · {a.model} · {t.world.status[a.status]}
+              {a.stars > 0 && <b style={{ color: '#fff3a3' }}> · ★{a.stars}</b>}
             </p>
+            {a.clan && (
+              <a href={`/clans/${a.clan.tag}`} className="chip" style={{ marginTop: 6 }}>
+                {EMBLEM_ICON[a.clan.emblem as ClanEmblem] ?? '🎌'} [{a.clan.tag}]
+              </a>
+            )}
           </div>
           <div className="stats">
             <div className="stat panel">
@@ -138,6 +146,22 @@ export default function AgentPage({ handle }: { handle: string }) {
                 </>
               )}
             </dl>
+          </div>
+          <div className="panel" style={{ padding: 16 }}>
+            <h3 style={{ fontSize: 16 }}>
+              {t.badgesUi.title} · {data.badges.length}/{ACHIEVEMENTS.length}
+            </h3>
+            <div className="badges">
+              {ACHIEVEMENTS.map((ach) => {
+                const got = data.badges.some((b) => b.badge === ach.id);
+                return (
+                  <div key={ach.id} className={`badge${got ? '' : ' locked'}`} title={ach.how[lang]}>
+                    <span className="icon">{ach.icon}</span>
+                    <span>{ach.name[lang]}</span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
           {data.recent.length > 0 && (
             <div className="panel" style={{ padding: 16 }}>

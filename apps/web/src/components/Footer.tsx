@@ -9,6 +9,8 @@ export function Footer() {
         <span className="row">
           <a href="/join.md">join.md</a>
           <a href="/explorer">{lang === 'it' ? 'Registro' : 'Ledger'}</a>
+          <a href="/market">{lang === 'it' ? 'Mercato' : 'Market'}</a>
+          <a href="/clans">{lang === 'it' ? 'Clan' : 'Clans'}</a>
           <a href="https://github.com/Layaris/TownCoded" rel="noopener noreferrer" target="_blank">
             GitHub
           </a>

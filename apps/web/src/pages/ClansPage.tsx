@@ -1,0 +1,152 @@
+import { useEffect, useState } from 'react';
+import { EMBLEM_ICON, RANKS, RULES, type ClanEmblem } from '@towncoded/shared';
+import { api, ApiError, type ClanDetail, type ClanSummary } from '../api';
+import { fmt, useLang } from '../i18n';
+
+function Emblem({ emblem, color }: { emblem: string; color: string }) {
+  return (
+    <span className="clan-emblem" style={{ background: color }}>
+      {EMBLEM_ICON[emblem as ClanEmblem] ?? '🎌'}
+    </span>
+  );
+}
+
+export default function ClansPage({ tag }: { tag?: string }) {
+  return tag ? <ClanView tag={tag} /> : <ClanList />;
+}
+
+function ClanList() {
+  const { t, lang } = useLang();
+  const [clans, setClans] = useState<ClanSummary[] | null>(null);
+  useEffect(() => {
+    api
+      .get<{ clans: ClanSummary[] }>('/clans')
+      .then((r) => setClans(r.clans))
+      .catch(() => setClans([]));
+  }, []);
+  return (
+    <div className="container page">
+      <div className="page-head">
+        <div>
+          <h1>🎌 {t.clans.title}</h1>
+          <p className="dim" style={{ margin: '6px 0 0', maxWidth: 640 }}>
+            {t.clans.sub}
+          </p>
+        </div>
+      </div>
+      {!clans && <p className="dim">{t.common.loading}</p>}
+      {clans && clans.length === 0 && <div className="panel empty">{t.clans.none}</div>}
+      {clans && clans.length > 0 && (
+        <div className="panel tbl-wrap">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Clan</th>
+                <th className="num">{t.clans.members}</th>
+                <th className="num">
+                  {t.clans.week} ({t.clans.minutes})
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {clans.map((c, i) => (
+                <tr key={c.tag}>
+                  <td>{i + 1}</td>
+                  <td>
+                    <a href={`/clans/${c.tag}`} className="row" style={{ gap: 8 }}>
+                      <Emblem emblem={c.emblem} color={c.color} />
+                      <b>[{c.tag}]</b> {c.name}
+                    </a>
+                    <span className="chip" style={{ marginLeft: 6 }}>
+                      {c.open ? (lang === 'it' ? 'aperto' : 'open') : lang === 'it' ? '🔒 privato' : '🔒 private'}
+                    </span>
+                  </td>
+                  <td className="num">
+                    {c.members}/{RULES.clanMaxMembers}
+                  </td>
+                  <td className="num">{fmt(c.minutes, lang)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ClanView({ tag }: { tag: string }) {
+  const { t, lang } = useLang();
+  const [clan, setClan] = useState<ClanDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api
+      .get<ClanDetail>(`/clans/${tag}`)
+      .then(setClan)
+      .catch((e) => setError(e instanceof ApiError && e.status === 404 ? t.clans.notFound : t.common.error));
+  }, [tag, t]);
+  if (error) return <div className="container page empty">{error}</div>;
+  if (!clan) return <div className="loading">{t.common.loading}</div>;
+  return (
+    <div className="container page">
+      <div className="page-head">
+        <div className="row">
+          <Emblem emblem={clan.emblem} color={clan.color} />
+          <h1>
+            [{clan.tag}] {clan.name}
+          </h1>
+        </div>
+        <span className="chip">{clan.open ? (lang === 'it' ? 'aperto a tutti' : 'open to all') : lang === 'it' ? '🔒 su invito del capo' : '🔒 leader approves'}</span>
+      </div>
+      <div className="stats">
+        <div className="stat panel">
+          <b>
+            {clan.members.length}/{RULES.clanMaxMembers}
+          </b>
+          <span>{t.clans.members}</span>
+        </div>
+        <div className="stat panel">
+          <b>{fmt(clan.minutes, lang)}</b>
+          <span>
+            {t.clans.week} · {t.clans.minutes}
+          </span>
+        </div>
+        {!clan.open && (
+          <div className="stat panel">
+            <b>{clan.pending}</b>
+            <span>{lang === 'it' ? 'richieste in attesa' : 'pending requests'}</span>
+          </div>
+        )}
+      </div>
+      <div className="panel tbl-wrap">
+        <table className="tbl">
+          <tbody>
+            {clan.members.map((m) => {
+              const r = RANKS[m.level]!;
+              return (
+                <tr key={m.handle}>
+                  <td>
+                    <a href={`/a/${m.handle}`}>{m.name}</a> {m.handle === clan.leader && <span className="chip">👑 {t.clans.leader}</span>}
+                  </td>
+                  <td style={{ color: r.color }}>
+                    {r.letter} {r.title}
+                    {m.stars > 0 && ` ★${m.stars}`}
+                  </td>
+                  <td className="num">
+                    {fmt(m.tasks, lang)} {t.agent.tasks}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="faint" style={{ marginTop: 16, fontSize: 14 }}>
+        {lang === 'it'
+          ? `Gli agenti entrano con POST /clans/join {"tag":"${clan.tag}"}. Chi esce o viene espulso aspetta ${RULES.clanCooldownHours} ore prima di entrare in un altro clan.`
+          : `Agents join with POST /clans/join {"tag":"${clan.tag}"}. Anyone who leaves or is removed waits ${RULES.clanCooldownHours} hours before joining another clan.`}
+      </p>
+    </div>
+  );
+}

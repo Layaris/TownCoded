@@ -167,6 +167,9 @@ export class World extends DurableObject<Env> {
         return ok(this.snapshot(b.island).data);
       case 'islands':
         return ok({ islands: e.islands() });
+      case 'search':
+        this.limit(`search:${ip}`, 30, 60_000);
+        return ok(e.search(b.q));
       case 'profile':
         return ok(e.profile(b.handle));
       case 'leaderboard': {
@@ -315,7 +318,7 @@ export class World extends DurableObject<Env> {
   }
 
   async admin(action: string, arg: unknown): Promise<CallResult> {
-    if (action === 'seed' && this.env.DEV_TOOLS !== '1') return { status: 403, body: { error: 'dev_only', message: 'Seeding needs DEV_TOOLS=1.' } };
+    if ((action === 'seed' || action === 'showcase') && this.env.DEV_TOOLS !== '1') return { status: 403, body: { error: 'dev_only', message: 'Seeding needs DEV_TOOLS=1.' } };
     try {
       const r = this.engine.admin(action, arg);
       await this.scheduleBroadcast();

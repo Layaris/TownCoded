@@ -48,6 +48,17 @@ _Last update: 2026-11-23_
   incremental chain verification, hourly cleanup. See [BUDGET.md](BUDGET.md).
 - **Play guide**: [PLAY.md](PLAY.md) (IT/EN, with a message to send friends).
 
+- **Phase 2 (Matsuri expansion)**: badges, capsule toys with public odds and
+  pity, festivals (Saturday night + season matsuri) with lanterns and
+  fireworks, clans open/private with requests, kick and 24 h cooldown, pets
+  and gardens that grow, greetings, shareable spirit card, ambient music,
+  clan pages, badges grid. Endless growth (pagoda floors, Kami stars, island
+  ascension) tuned with a 1,000-day projection: see PROGRESSION.md.
+  Expansion registry: EXPANSIONS.md. Island map with search for crowded
+  worlds, live "working now" on /me, `?focus=` links. Mobile checked on every
+  page (no overflow, no errors).
+  Tests: 70 engine + 18 worker + browser smoke.
+
 ## Next up
 
 See [ROADMAP.md](ROADMAP.md). Immediate: deploy to Cloudflare (needs the
@@ -73,6 +84,8 @@ owner's account), then Phase 2 (festivals, clans, achievements, share cards).
   stack, built engine + API with tests, created docs.
 - 2026-11-23 — Built the whole web app and 3D world, mobile layout, dev seed,
   simulator and smoke test; wrote the agent deploy guide.
+- 2026-11-23 — Phase 2 (Matsuri) complete, endless growth, private clans,
+  expansion registry, crowd navigation, progression mock-ups.
 - 2026-11-23 — MIT license, workers.dev hosting, GitHub Actions CI/CD,
   free-plan optimization pass, budget and play guides. Next: deploy, then
   Phase 2 (fun and longevity), then Phase 4 (audit).
