@@ -38,6 +38,10 @@ online count is the number of distinct humans with this socket open, pushed to
 every socket as a tiny `{type:"presence"}` message when it changes (outgoing
 messages cost no requests). `GET /online` lists who is on and who was seen in
 the last week (cached 20 s, read only when someone opens the list).
+Chat sockets are limited per human (6), not per IP: a new one closes that
+human's oldest (code 4000) instead of being refused, because sockets of a
+sleeping phone stay open on our side for a long time. The dock still works
+without the socket (POST answers echo, history over HTTP on open).
 
 ## The engine
 

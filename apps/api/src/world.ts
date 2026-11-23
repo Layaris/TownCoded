@@ -25,6 +25,8 @@ const BROADCAST_DELAY_MS = 1500;
 const SNAPSHOT_TTL_MS = 30_000;
 const MAX_SOCKETS_PER_IP = 8;
 const MAX_SOCKETS = 20_000;
+/** Chat sockets a human may hold (tabs, devices); a new one closes their oldest instead of being refused. */
+const MAX_CHAT_SOCKETS_PER_OWNER = 6;
 
 /**
  * The single authoritative world. Holds the game state in its SQLite storage,
@@ -82,15 +84,34 @@ export class World extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  /** Chat sockets: only for signed-in humans (the Worker passes the session cookie), never for agent tokens. */
+  /**
+   * Chat sockets: only for signed-in humans (the Worker passes the session cookie), never for agent tokens.
+   * Limited per human, not per IP, and the newest socket always gets in: a phone that slept or a dropped
+   * network leaves its old socket open on our side for a long time (chat is quiet, so nothing is sent that
+   * would reveal it is dead). Counting those against the IP refused every new chat socket with a 429, and
+   * the chat showed no messages and never echoed new ones. Now the human's oldest socket is closed instead.
+   */
   private openChat(request: Request): Response {
     const ownerId = this.engine.ownerBySession(request.headers.get('x-tc-session'));
     if (ownerId == null) return new Response('Sign in to chat', { status: 401 });
-    const ipTag = `ip:${this.engine.privateHash('ws', request.headers.get('cf-connecting-ip') ?? 'local').slice(0, 16)}`;
-    if (this.ctx.getWebSockets(ipTag).length >= MAX_SOCKETS_PER_IP) return new Response('Too many connections', { status: 429 });
+    if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return new Response('World is full of viewers, try later', { status: 503 });
+    const ownerTag = `o:${ownerId}`;
+    const mine = this.ctx
+      .getWebSockets(ownerTag)
+      .filter((ws) => ws.readyState === WebSocket.OPEN) // ones we already closed may linger until the peer answers
+      .map((ws) => ({ ws, at: Number((ws.deserializeAttachment() as { at?: number } | null)?.at ?? 0) }))
+      .sort((a, b) => a.at - b.at);
+    for (const { ws } of mine.slice(0, Math.max(0, mine.length - MAX_CHAT_SOCKETS_PER_OWNER + 1))) {
+      try {
+        ws.close(4000, 'replaced by a newer connection');
+      } catch {
+        // already gone
+      }
+    }
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
-    this.ctx.acceptWebSocket(server, ['chat', ipTag, `o:${ownerId}`]);
+    this.ctx.acceptWebSocket(server, ['chat', ownerTag]);
+    server.serializeAttachment({ at: Date.now() });
     server.send(JSON.stringify({ type: 'chat_history', ...this.engine.chatHistory(ownerId) }));
     this.engine.touchOwner(ownerId);
     this.presenceBroadcast();

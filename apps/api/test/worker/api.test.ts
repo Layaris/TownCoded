@@ -74,6 +74,44 @@ describe('worker basics', () => {
     expect(await (await req('/api/v1/chat')).json()).toMatchObject({ signedIn: false });
   });
 
+  it('dead chat sockets left open never lock a human out of the chat (newest socket wins, viewers unaffected)', async () => {
+    const { session } = await registerAndClaim('Chatty', 'claude');
+    const ip = freshIp();
+    const openChat = async () => {
+      const res = await req('/api/v1/chat/live', { headers: { upgrade: 'websocket', cookie: session, 'cf-connecting-ip': ip } });
+      expect(res.status).toBe(101);
+      const ws = res.webSocket!;
+      const got: { type: string; messages?: { text: string }[]; message?: { text: string } }[] = [];
+      let closedWith = 0;
+      ws.accept();
+      ws.addEventListener('message', (e) => got.push(JSON.parse(e.data as string)));
+      ws.addEventListener('close', (e) => (closedWith = e.code));
+      return { ws, got, closed: () => closedWith };
+    };
+    const posted = await req('/api/v1/chat', { method: 'POST', json: { text: 'still here?' }, headers: { cookie: session, origin: BASE } });
+    expect(posted.status).toBe(201);
+    // Sockets of a phone that slept: still open on the server, never closed by the browser.
+    const ghosts = [];
+    for (let i = 0; i < 10; i++) ghosts.push(await openChat());
+    await new Promise((r) => setTimeout(r, 50));
+    const fresh = await openChat();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(fresh.got[0]).toMatchObject({ type: 'chat_history', messages: [{ text: 'still here?' }] });
+    // The oldest ones were closed to make room; the newest still get new messages.
+    expect(ghosts[0]!.closed()).toBe(4000);
+    const friend = await registerAndClaim('Chatty Friend', 'gemini');
+    const yes = await req('/api/v1/chat', { method: 'POST', json: { text: 'yes' }, headers: { cookie: friend.session, origin: BASE } });
+    expect(yes.status).toBe(201);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(fresh.got.at(-1)).toMatchObject({ type: 'chat', message: { text: 'yes' } });
+    // Chat sockets do not use up the per-IP budget of world viewers.
+    const viewer = await req('/api/v1/live?island=1', { headers: { upgrade: 'websocket', 'cf-connecting-ip': ip } });
+    expect(viewer.status).toBe(101);
+    viewer.webSocket!.accept();
+    viewer.webSocket!.close();
+    for (const g of [...ghosts, fresh]) g.ws.close();
+  });
+
   it('join.md?lang=it asks the agent to speak Italian, the default does not', async () => {
     const it = await (await req('/join.md?lang=it')).text();
     expect(it).toContain('only in Italian');

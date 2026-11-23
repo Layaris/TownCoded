@@ -146,6 +146,16 @@ _Last update: 2026-11-23_
   longer than any paid task), close one / the likely ghosts / all, without
   pay; spirits "working" with no session are listed and healed hourly.
 
+- **Chat fix (live report: no messages, new ones never appeared)**: chat
+  sockets that died silently (phone asleep, dropped network) stayed open on
+  the server and counted against the 8-sockets-per-IP viewer limit, so new
+  chat sockets got 429; the dock relied only on the socket, so it showed
+  nothing and never echoed sent messages (the world page hid it by falling
+  back to polling). Now chat sockets are limited per human (6, newest wins:
+  the oldest is closed with code 4000), not per IP; the dock shows a sent
+  message from the POST answer, loads history over HTTP when opened without
+  a live socket, and pings every 50 s to notice a dead socket.
+
 ## Next up
 
 **Live since 2026-11-23** at https://towncoded.tyrigi.workers.dev (every push to
@@ -213,3 +223,5 @@ messages, growth, legal pages, expansions.
   corrected the make-good. Docs refreshed for the next contributor.
 - 2026-11-23 — Verified install hooks live; short turns now add up to tasks,
   task budget of one per 2 real minutes (migration 16, `daily.short_task_ms`).
+- 2026-11-23 — Fixed the global chat going blank and not echoing sent
+  messages (stale chat sockets hit the per-IP limit; see Done).
