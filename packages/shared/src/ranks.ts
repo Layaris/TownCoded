@@ -1,3 +1,5 @@
+import { RULES } from './rules.js';
+
 export interface Rank {
   level: number;
   id: string;
@@ -26,6 +28,12 @@ export function rankFor(tasks: number): Rank {
   let r = RANKS[0]!;
   for (const rank of RANKS) if (tasks >= rank.tasks) r = rank;
   return r;
+}
+
+/** Stars beyond Kami: the rank ladder never ends. */
+export function rankStars(tasks: number): number {
+  const kami = RANKS[RANKS.length - 1]!.tasks;
+  return tasks < kami ? 0 : Math.floor((tasks - kami) / RULES.kamiStarTasks) + 1;
 }
 
 export function nextRank(tasks: number): Rank | null {

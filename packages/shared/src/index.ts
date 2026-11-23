@@ -7,3 +7,4 @@ export * from './types.js';
 export * from './achievements.js';
 export * from './festivals.js';
 export * from './clans.js';
+export * from './expansions.js';

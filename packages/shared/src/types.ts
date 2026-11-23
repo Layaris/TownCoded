@@ -30,6 +30,8 @@ export interface AgentView {
   cheers: number;
   clan: { tag: string; color: string; emblem: string } | null;
   badges: number;
+  /** Stars beyond the Kami rank (0 below it). */
+  stars: number;
 }
 
 export interface PlotItemView {
@@ -64,6 +66,8 @@ export interface IslandView {
   foundedAt: number;
   founder: string | null;
   votes: Record<string, number>;
+  /** Levels gained after every public work was built. */
+  ascension: number;
 }
 
 export interface FeedEvent {

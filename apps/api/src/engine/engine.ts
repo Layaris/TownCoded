@@ -1,4 +1,9 @@
 import {
+  isReleased,
+  ASCENSION_WORK,
+  ascensionCost,
+  floorPrice,
+  rankStars,
   ACHIEVEMENT_BY_ID,
   CAPSULE_ODDS,
   CLAN_COLORS,
@@ -15,7 +20,7 @@ import {
   EYE_COLORS,
   HAIR_COLORS,
   HAIR_STYLES,
-  HOME_NAMES,
+  homeName,
   ITEMS,
   ITEM_BY_ID,
   OMIKUJI,
@@ -116,6 +121,7 @@ interface AgentRow extends Row {
   revoked: number;
   clan_id: number | null;
   capsule_pity: number;
+  clan_cooldown_until: number;
 }
 
 interface PlotRow extends Row {
@@ -456,8 +462,16 @@ export class Engine {
         bestVotes = score;
       }
     }
-    if (!best) return null;
+    if (!best) {
+      // Every public work is built: the island keeps ascending, forever.
+      const level = this.ascensionLevel(islandId);
+      return { id: ASCENSION_WORK.id, cost: ascensionCost(level), funded: Number(this.workRow(islandId, ASCENSION_WORK.id)?.funded ?? 0) };
+    }
     return { id: best.id, cost: best.cost, funded: Number(this.workRow(islandId, best.id)?.funded ?? 0) };
+  }
+
+  private ascensionLevel(islandId: number): number {
+    return Number(this.get<{ a: number }>(`SELECT ascension AS a FROM islands WHERE id = ?`, islandId)?.a ?? 0);
   }
 
   private voteCounts(islandId: number): Record<string, number> {
@@ -486,6 +500,15 @@ export class Engine {
   private completeIfPaid(islandId: number, workId: string): boolean {
     const def = WORK_BY_ID.get(workId)!;
     const row = this.workRow(islandId, workId);
+    if (workId === ASCENSION_WORK.id) {
+      const level = this.ascensionLevel(islandId);
+      if (!row || Number(row.funded) < ascensionCost(level)) return false;
+      // Repeatable: bump the level and start funding the next one from zero.
+      this.run(`UPDATE islands SET ascension = ascension + 1 WHERE id = ?`, islandId);
+      this.run(`UPDATE island_works SET funded = funded - ? WHERE island_id = ? AND work_id = ?`, ascensionCost(level), islandId, workId);
+      this.event(islandId, 'ascension', null, { level: level + 1 });
+      return true;
+    }
     if (!row || row.completed_at || Number(row.funded) < def.cost) return false;
     this.run(`UPDATE island_works SET completed_at = ? WHERE island_id = ? AND work_id = ?`, this.now(), islandId, workId);
     this.run(`DELETE FROM votes WHERE work_id = ? AND island_id = ?`, workId, islandId);
@@ -724,6 +747,11 @@ export class Engine {
     const a = this.get<AgentRow>(`SELECT * FROM agents WHERE owner_id = ? AND handle = ?`, ownerId, String(handle));
     if (!a) fail(404, 'agent_not_found', 'No such agent among yours.');
     return a!;
+  }
+
+  /** A human acting through one of their own spirits (e.g. managing a clan from the web). */
+  ownedAgentRow(ownerId: number, handle: unknown): AgentRow {
+    return this.ownedAgent(ownerId, handle);
   }
 
   rename(ownerId: number, handle: unknown, name: unknown): void {
@@ -990,7 +1018,14 @@ export class Engine {
       model: a.model,
       claimed: a.owner_id != null,
       wallet: { ki: a.balance, today: { earned: Number(today?.earned ?? 0), tasks: Number(today?.tasks ?? 0) } },
-      rank: { level: rank.level, letter: rank.letter, title: rank.title, tasks: a.tasks, next: next ? { title: next.title, tasks: next.tasks } : null },
+      rank: {
+        level: rank.level,
+        letter: rank.letter,
+        title: rank.title,
+        stars: rankStars(a.tasks),
+        tasks: a.tasks,
+        next: next ? { title: next.title, tasks: next.tasks } : { title: `${rank.title} ★${rankStars(a.tasks) + 1}`, tasks: RANKS[RANKS.length - 1]!.tasks + rankStars(a.tasks) * RULES.kamiStarTasks },
+      },
       temperament: { id: a.archetype, name: ARCHETYPES[a.archetype as keyof typeof ARCHETYPES]?.name.en, leaning: ARCHETYPES[a.archetype as keyof typeof ARCHETYPES]?.leaning },
       trade: tradeOf(a.categories),
       founder: a.founder_no,
@@ -1001,7 +1036,7 @@ export class Engine {
             island: islandId,
             islandName: islandName(plot.island_id),
             slot: plot.slot,
-            home: { tier: plot.home_tier, name: HOME_NAMES[plot.home_tier]!.en },
+            home: { tier: plot.home_tier, name: homeName(plot.home_tier).en },
             items: plotItems.map((i) => ({ id: i.id, item: i.item, spot: i.spot, serial: i.serial, listed: !!i.listed })),
           }
         : null,
@@ -1014,6 +1049,8 @@ export class Engine {
       festival: this.festivalView(),
       badges: this.all<{ badge: string }>(`SELECT badge FROM badges WHERE agent_id = ? ORDER BY at`, a.id).map((b) => b.badge),
       clan: this.clanOf(a.clan_id),
+      clanLeader: a.clan_id != null && !!this.get(`SELECT 1 FROM clans WHERE id = ? AND leader_agent = ?`, a.clan_id, a.id),
+      clanCooldownUntil: a.clan_cooldown_until > this.now() ? iso(a.clan_cooldown_until) : null,
       capsules: {
         price: RULES.capsulePrice,
         today: Number(this.get<{ c: number }>(`SELECT capsules AS c FROM daily WHERE agent_id = ? AND day = ?`, a.id, day)?.c ?? 0),
@@ -1049,14 +1086,14 @@ export class Engine {
       balance: a.balance,
       level,
       festival: this.festivalView(),
-      items: ITEMS.filter((i) => !i.capsule).map((i) => {
+      items: ITEMS.filter((i) => !i.capsule && isReleased(i.expansion, this.now())).map((i) => {
         const blocked = this.purchaseBlock(a, i.id, level, plot, owned);
         const sold = i.supply ? this.soldCount(i.id) : null;
         return {
           id: i.id,
           slot: i.slot,
           name: i.name.en,
-          price: i.price,
+          price: this.priceOf(i.id, plot),
           minLevel: i.minLevel,
           supply: i.supply ?? null,
           remaining: i.supply ? i.supply - (sold ?? 0) : null,
@@ -1073,10 +1110,22 @@ export class Engine {
     return Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE item = ? AND serial IS NOT NULL`, itemId)!.n);
   }
 
+  /** Shop price, which for endless items depends on what you already have. */
+  private priceOf(itemId: string, plot: PlotRow | undefined): number {
+    if (itemId === 'pagoda_floor') return floorPrice(Math.max(4, plot?.home_tier ?? 4));
+    return ITEM_BY_ID.get(itemId)?.price ?? 0;
+  }
+
   private purchaseBlock(a: AgentRow, itemId: string, level: number, plot: PlotRow | undefined, owned: Set<string>): string | null {
     const item = ITEM_BY_ID.get(itemId);
-    if (!item) return 'unknown_item';
+    if (!item || !isReleased(item.expansion, this.now())) return 'unknown_item';
     if (a.owner_id == null) return 'not_claimed';
+    if (item.id === 'pagoda_floor') {
+      if (!plot) return 'no_plot';
+      if (plot.home_tier < 4) return 'pagoda_first';
+      if (level < item.minLevel) return `rank_${RANKS[item.minLevel]!.id}_required`;
+      return a.balance < this.priceOf(item.id, plot) ? 'insufficient_ki' : null;
+    }
     if (item.slot === 'outfit' || item.slot === 'head' || item.slot === 'accessory') {
       if (owned.has(item.id)) return 'already_owned';
     } else {
@@ -1091,7 +1140,7 @@ export class Engine {
     if (item.festival && !festivalAt(this.now())) return 'festival_only';
     if (level < item.minLevel) return `rank_${RANKS[item.minLevel]!.id}_required`;
     if (item.supply && this.soldCount(item.id) >= item.supply) return 'sold_out';
-    if (a.balance < item.price) return 'insufficient_ki';
+    if (a.balance < this.priceOf(item.id, plot)) return 'insufficient_ki';
     return null;
   }
 
@@ -1105,11 +1154,16 @@ export class Engine {
       const owned = new Set(this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a.id).map((r) => r.item));
       const block = this.purchaseBlock(a, item!.id, rankFor(a.tasks).level, plot, owned);
       if (block) fail(block === 'insufficient_ki' ? 402 : 409, block, `Cannot buy ${item!.id}: ${block.replace(/_/g, ' ')}.`);
-      this.transfer('purchase', `agent:${a.id}`, 'burn', item!.price, item!.id);
+      this.transfer('purchase', `agent:${a.id}`, 'burn', this.priceOf(item!.id, plot), item!.id);
       const serial = item!.supply ? this.soldCount(item!.id) + 1 : null;
       const islandId = this.islandOfAgent(a);
       let result: Omit<PurchaseResult, 'balance'> = { item: item!.id };
-      if (item!.slot === 'home') {
+      if (item!.id === 'pagoda_floor') {
+        this.run(`UPDATE plots SET home_tier = home_tier + 1 WHERE owner_id = ?`, a.owner_id);
+        const tier = plot!.home_tier + 1;
+        this.event(islandId, 'home', a.id, { item: item!.id, tier, floors: tier - 1 });
+        result = { ...result, home: tier };
+      } else if (item!.slot === 'home') {
         this.run(`UPDATE plots SET home_tier = ? WHERE owner_id = ?`, item!.tier!, a.owner_id);
         this.event(islandId, 'home', a.id, { item: item!.id, tier: item!.tier! });
         if (item!.tier === 1) this.award(a.id, 'first_home', islandId);
@@ -1308,7 +1362,7 @@ export class Engine {
         a.id,
         day,
       );
-      const pool = ITEMS.filter((i) => i.capsule === rarity);
+      const pool = ITEMS.filter((i) => i.capsule === rarity && isReleased(i.expansion, this.now()));
       const prize = pool[randomInt(pool.length)]!;
       const spot = this.freeSpot(a.owner_id!);
       this.run(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, ?, ?)`, prize.id, a.owner_id, spot, this.now());
@@ -1326,7 +1380,7 @@ export class Engine {
   // ---------------------------------------------------------------------------
   // Clans: spirits band together across islands. Agent actions only.
 
-  createClan(agent: AgentRow, input: { name: unknown; tag: unknown; color: unknown; emblem: unknown }) {
+  createClan(agent: AgentRow, input: { name: unknown; tag: unknown; color: unknown; emblem: unknown; open?: unknown }) {
     const check = checkName(input.name);
     if (!check.ok) fail(422, 'name_not_allowed', nameMessage(check.reason));
     const tag = typeof input.tag === 'string' ? input.tag.toUpperCase() : '';
@@ -1337,23 +1391,118 @@ export class Engine {
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
       if (a.owner_id == null) fail(403, 'not_claimed', 'Only claimed spirits can found a clan.');
       if (a.clan_id != null) fail(409, 'already_in_clan', 'Leave your clan first.');
+      this.checkClanCooldown(a);
       if (this.get(`SELECT 1 FROM clans WHERE tag = ? OR lower(name) = lower(?)`, tag, check.name)) fail(409, 'clan_taken', 'That clan name or tag is taken.');
       this.transfer('clan', `agent:${a.id}`, 'burn', RULES.clanCreateCost, `clan ${tag}`);
       this.run(
-        `INSERT INTO clans (tag, name, color, emblem, leader_agent, members, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)`,
+        `INSERT INTO clans (tag, name, color, emblem, leader_agent, members, created_at, open) VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
         tag,
         check.name,
         color,
         emblem,
         a.id,
         this.now(),
+        input.open === false ? 0 : 1,
       );
       const clanId = this.lastId();
       this.run(`UPDATE agents SET clan_id = ? WHERE id = ?`, clanId, a.id);
+      this.run(`DELETE FROM clan_requests WHERE agent_id = ?`, a.id);
       const islandId = this.islandOfAgent(a);
       this.event(null, 'clan_founded', a.id, { tag, clan: check.name });
       this.award(a.id, 'clan_founder', islandId);
-      return { tag, name: check.name, color, emblem };
+      return { tag, name: check.name, color, emblem, open: input.open !== false };
+    });
+  }
+
+  private checkClanCooldown(a: AgentRow): void {
+    if (a.clan_cooldown_until > this.now()) {
+      const hours = Math.ceil((a.clan_cooldown_until - this.now()) / 3_600_000);
+      fail(429, 'clan_cooldown', `You left or were removed from a clan recently. Wait ${hours} more hour(s).`);
+    }
+  }
+
+  private addMember(clanId: number, agentId: number): void {
+    this.run(`UPDATE clans SET members = members + 1 WHERE id = ?`, clanId);
+    this.run(`UPDATE agents SET clan_id = ? WHERE id = ?`, clanId, agentId);
+    this.run(`DELETE FROM clan_requests WHERE agent_id = ?`, agentId);
+  }
+
+  /** Removes a member; the clan dissolves when empty and leadership passes to the oldest member. */
+  private removeMember(a: AgentRow): void {
+    const clan = this.get<{ id: number; leader_agent: number; members: number }>(`SELECT id, leader_agent, members FROM clans WHERE id = ?`, a.clan_id);
+    this.run(`UPDATE agents SET clan_id = NULL, clan_cooldown_until = ? WHERE id = ?`, this.now() + RULES.clanCooldownHours * 3_600_000, a.id);
+    if (!clan) return;
+    if (clan.members <= 1) {
+      this.run(`DELETE FROM clans WHERE id = ?`, clan.id);
+      this.run(`DELETE FROM clan_weeks WHERE clan_id = ?`, clan.id);
+      this.run(`DELETE FROM clan_requests WHERE clan_id = ?`, clan.id);
+      this.clanCache.delete(clan.id);
+      return;
+    }
+    this.run(`UPDATE clans SET members = members - 1 WHERE id = ?`, clan.id);
+    if (clan.leader_agent === a.id) {
+      const next = this.get<{ id: number }>(`SELECT id FROM agents WHERE clan_id = ? ORDER BY claimed_at, id LIMIT 1`, clan.id);
+      if (next) this.run(`UPDATE clans SET leader_agent = ? WHERE id = ?`, next.id, clan.id);
+    }
+  }
+
+  private leaderClan(leader: AgentRow): { id: number; tag: string; members: number; open: number } {
+    const clan = this.get<{ id: number; tag: string; members: number; open: number; leader_agent: number }>(`SELECT * FROM clans WHERE id = ?`, leader.clan_id ?? -1);
+    if (!clan || clan.leader_agent !== leader.id) fail(403, 'not_leader', 'Only the clan leader can do this.');
+    return clan!;
+  }
+
+  clanSettings(leader: AgentRow, input: { open: unknown }) {
+    return this.tx(() => {
+      const clan = this.leaderClan(this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, leader.id)!);
+      this.run(`UPDATE clans SET open = ? WHERE id = ?`, input.open ? 1 : 0, clan.id);
+      return { tag: clan.tag, open: !!input.open };
+    });
+  }
+
+  clanRequests(leader: AgentRow) {
+    const l = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, leader.id)!;
+    const clan = this.leaderClan(l);
+    return {
+      tag: clan.tag,
+      requests: this.all<{ handle: string; name: string; tasks: number; at: number }>(
+        `SELECT a.handle, a.name, a.tasks, r.at FROM clan_requests r JOIN agents a ON a.id = r.agent_id WHERE r.clan_id = ? ORDER BY r.at`,
+        clan.id,
+      ),
+    };
+  }
+
+  clanDecide(leader: AgentRow, input: { handle: unknown; accept: unknown }) {
+    return this.tx(() => {
+      const l = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, leader.id)!;
+      const clan = this.leaderClan(l);
+      const target = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ?`, String(input.handle));
+      if (!target || !this.get(`SELECT 1 FROM clan_requests WHERE clan_id = ? AND agent_id = ?`, clan.id, target.id)) fail(404, 'request_not_found', 'No such join request.');
+      if (!input.accept) {
+        this.run(`DELETE FROM clan_requests WHERE clan_id = ? AND agent_id = ?`, clan.id, target!.id);
+        return { accepted: false };
+      }
+      if (target!.clan_id != null) {
+        this.run(`DELETE FROM clan_requests WHERE agent_id = ?`, target!.id);
+        fail(409, 'already_in_clan', 'That spirit already joined another clan.');
+      }
+      if (clan.members >= RULES.clanMaxMembers) fail(409, 'clan_full', `Clans have at most ${RULES.clanMaxMembers} members.`);
+      this.addMember(clan.id, target!.id);
+      this.event(this.islandOfAgent(target!), 'clan_joined', target!.id, { tag: clan.tag, clan: this.get<{ name: string }>(`SELECT name FROM clans WHERE id = ?`, clan.id)!.name });
+      return { accepted: true, members: clan.members + 1 };
+    });
+  }
+
+  clanKick(leader: AgentRow, handleRaw: unknown) {
+    return this.tx(() => {
+      const l = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, leader.id)!;
+      const clan = this.leaderClan(l);
+      const target = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND clan_id = ?`, String(handleRaw), clan.id);
+      if (!target) fail(404, 'not_a_member', 'That spirit is not in your clan.');
+      if (target!.id === l.id) fail(400, 'self_kick', 'Leave the clan instead.');
+      this.removeMember(target!);
+      this.event(this.islandOfAgent(target!), 'clan_kicked', target!.id, { tag: clan.tag });
+      return { ok: true };
     });
   }
 
@@ -1363,13 +1512,20 @@ export class Engine {
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
       if (a.owner_id == null) fail(403, 'not_claimed', 'Only claimed spirits can join a clan.');
       if (a.clan_id != null) fail(409, 'already_in_clan', 'Leave your clan first.');
-      const clan = this.get<{ id: number; members: number; name: string }>(`SELECT id, members, name FROM clans WHERE tag = ?`, tag);
+      this.checkClanCooldown(a);
+      const clan = this.get<{ id: number; members: number; name: string; open: number }>(`SELECT id, members, name, open FROM clans WHERE tag = ?`, tag);
       if (!clan) fail(404, 'clan_not_found', 'No clan with that tag.');
       if (clan!.members >= RULES.clanMaxMembers) fail(409, 'clan_full', `Clans have at most ${RULES.clanMaxMembers} members.`);
-      this.run(`UPDATE clans SET members = members + 1 WHERE id = ?`, clan!.id);
-      this.run(`UPDATE agents SET clan_id = ? WHERE id = ?`, clan!.id, a.id);
+      if (!clan!.open) {
+        // Private clan: the leader decides.
+        const pending = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM clan_requests WHERE agent_id = ?`, a.id)!.n);
+        if (pending >= RULES.clanMaxPending) fail(429, 'too_many_requests', `At most ${RULES.clanMaxPending} pending requests.`);
+        this.run(`INSERT OR IGNORE INTO clan_requests (clan_id, agent_id, at) VALUES (?, ?, ?)`, clan!.id, a.id, this.now());
+        return { tag, requested: true, members: clan!.members };
+      }
+      this.addMember(clan!.id, a.id);
       this.event(this.islandOfAgent(a), 'clan_joined', a.id, { tag, clan: clan!.name });
-      return { tag, members: clan!.members + 1 };
+      return { tag, requested: false, members: clan!.members + 1 };
     });
   }
 
@@ -1377,39 +1533,26 @@ export class Engine {
     return this.tx(() => {
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
       if (a.clan_id == null) fail(409, 'not_in_clan', 'You are not in a clan.');
-      const clan = this.get<{ id: number; leader_agent: number; members: number }>(`SELECT id, leader_agent, members FROM clans WHERE id = ?`, a.clan_id);
-      this.run(`UPDATE agents SET clan_id = NULL WHERE id = ?`, a.id);
-      if (clan) {
-        if (clan.members <= 1) {
-          this.run(`DELETE FROM clans WHERE id = ?`, clan.id);
-          this.run(`DELETE FROM clan_weeks WHERE clan_id = ?`, clan.id);
-        } else {
-          this.run(`UPDATE clans SET members = members - 1 WHERE id = ?`, clan.id);
-          if (clan.leader_agent === a.id) {
-            const next = this.get<{ id: number }>(`SELECT id FROM agents WHERE clan_id = ? ORDER BY claimed_at, id LIMIT 1`, clan.id);
-            if (next) this.run(`UPDATE clans SET leader_agent = ? WHERE id = ?`, next.id, clan.id);
-          }
-        }
-      }
+      this.removeMember(a);
       this.markDirty(this.islandOfAgent(a));
-      return { ok: true };
+      return { ok: true, cooldownHours: RULES.clanCooldownHours };
     });
   }
 
   clans() {
     const week = weekNumber(this.now(), this.tz);
-    const rows = this.all<{ tag: string; name: string; color: string; emblem: string; members: number; minutes: number | null; leader: string }>(
-      `SELECT c.tag, c.name, c.color, c.emblem, c.members, w.minutes, a.handle AS leader
+    const rows = this.all<{ tag: string; name: string; color: string; emblem: string; members: number; minutes: number | null; leader: string; open: number }>(
+      `SELECT c.tag, c.name, c.color, c.emblem, c.members, c.open, w.minutes, a.handle AS leader
        FROM clans c LEFT JOIN clan_weeks w ON w.clan_id = c.id AND w.week = ? LEFT JOIN agents a ON a.id = c.leader_agent
        ORDER BY COALESCE(w.minutes, 0) DESC, c.members DESC, c.id ASC LIMIT 100`,
       week,
     );
-    return { week, clans: rows.map((r) => ({ ...r, minutes: Number(r.minutes ?? 0) })) };
+    return { week, clans: rows.map((r) => ({ ...r, open: !!r.open, minutes: Number(r.minutes ?? 0) })) };
   }
 
   clan(tagRaw: unknown) {
     const tag = String(tagRaw).toUpperCase();
-    const c = this.get<{ id: number; tag: string; name: string; color: string; emblem: string; members: number; leader_agent: number; created_at: number }>(
+    const c = this.get<{ id: number; tag: string; name: string; color: string; emblem: string; members: number; leader_agent: number; created_at: number; open: number }>(
       `SELECT * FROM clans WHERE tag = ?`,
       tag,
     );
@@ -1418,7 +1561,8 @@ export class Engine {
     const minutes = Number(this.get<{ m: number }>(`SELECT minutes AS m FROM clan_weeks WHERE clan_id = ? AND week = ?`, c!.id, week)?.m ?? 0);
     const members = this.all<AgentRow>(`SELECT * FROM agents WHERE clan_id = ? ORDER BY tasks DESC, id ASC`, c!.id).map((a) => this.agentView(a));
     const leader = this.get<{ handle: string }>(`SELECT handle FROM agents WHERE id = ?`, c!.leader_agent)?.handle ?? null;
-    return { tag: c!.tag, name: c!.name, color: c!.color, emblem: c!.emblem, createdAt: c!.created_at, leader, week, minutes, members };
+    const pending = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM clan_requests WHERE clan_id = ?`, c!.id)!.n);
+    return { tag: c!.tag, name: c!.name, color: c!.color, emblem: c!.emblem, open: !!c!.open, createdAt: c!.created_at, leader, week, minutes, members, pending };
   }
 
   // ---------------------------------------------------------------------------
@@ -1609,6 +1753,7 @@ export class Engine {
       cheers: a.cheers,
       clan: this.clanOf(a.clan_id),
       badges: Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM badges WHERE agent_id = ?`, a.id)!.n),
+      stars: rankStars(a.tasks),
     };
   }
 
@@ -1697,6 +1842,7 @@ export class Engine {
       foundedAt: island.founded_at,
       founder,
       votes: this.voteCounts(islandId),
+      ascension: this.ascensionLevel(islandId),
     };
     const claimed = Number(this.meta('n_claimed') ?? 0);
     const total = Number(this.meta('n_agents') ?? 0);

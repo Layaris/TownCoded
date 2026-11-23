@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { ITEM_BY_ID, WORK_BY_ID, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
+import { ITEM_BY_ID, RULES, WORK_BY_ID, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
 import { DECOR_SPOTS, decorParts, homeParts, petParts, treeParts, workParts } from './models';
 import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, plotPlacement, plotToWorld, workPlace } from './layout';
 import { Terrain } from './Terrain';
@@ -84,7 +84,7 @@ function Plot({ plot, season, night }: { plot: PlotView; season: SeasonTheme; ni
         const spot = DECOR_SPOTS[d.spot] ?? DECOR_SPOTS[0]!;
         const pos = plotToWorld(plot.slot, spot[0], spot[1]);
         const item = ITEM_BY_ID.get(d.item);
-        if (item?.slot === 'pet') return <Pet key={`${d.item}-${d.spot}`} id={d.item} home={pos} />;
+        if (item?.slot === 'pet') return <Pet key={`${d.item}-${d.spot}`} id={d.item} home={pos} age={d.age ?? 0} />;
         const glows = d.item === 'stone_lantern' || d.item === 'golden_lantern' || d.item === 'arcade_cabinet';
         return (
           <group key={`${d.item}-${d.spot}`}>
@@ -101,7 +101,9 @@ function Plot({ plot, season, night }: { plot: PlotView; season: SeasonTheme; ni
   );
 }
 
-function Pet({ id, home }: { id: string; home: THREE.Vector3 }) {
+/** Pets grow: small as babies, full size as adults. */
+function Pet({ id, home, age }: { id: string; home: THREE.Vector3; age: number }) {
+  const growth = age < RULES.petYoungDays ? 0.6 : age < RULES.petAdultDays ? 0.8 : 1;
   const ref = useRef<THREE.Group>(null);
   const st = useRef({ goal: home.clone(), pos: home.clone(), next: 0, phase: Math.random() * 10 });
   const flying = id === 'baby_dragon';
@@ -130,7 +132,7 @@ function Pet({ id, home }: { id: string; home: THREE.Vector3 }) {
   });
   return (
     <group ref={ref}>
-      <Vox model={`pet:${id}`} parts={() => petParts(id)} />
+      <Vox model={`pet:${id}`} parts={() => petParts(id)} scale={growth} />
     </group>
   );
 }

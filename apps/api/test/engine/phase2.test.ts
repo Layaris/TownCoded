@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAPSULE_ODDS, ITEM_BY_ID, RULES, festivalAt } from '@towncoded/shared';
+import { CAPSULE_ODDS, EXPANSIONS, ITEM_BY_ID, RULES, festivalAt, isReleased } from '@towncoded/shared';
 import { Engine, GameError, rollRarity } from '../../src/engine/engine.js';
 import { nodeStorage } from '../node-storage.js';
 
@@ -171,5 +171,111 @@ describe('badges, pets and greetings', () => {
     expect(ctx.engine.feed(1).find((e) => e.type === 'greet')?.data).toMatchObject({ emote: 'wave', to: b.handle });
     expect(code(() => ctx.engine.emote(a.agent(), 'wave', a.handle))).toBe('self_greet');
     expect(code(() => ctx.engine.emote(a.agent(), 'wave', 'nobody'))).toBe('agent_not_found');
+  });
+});
+
+describe('private clans and cooldowns', () => {
+  function rich(ctx: Ctx, s: { agent: () => { id: number } }) {
+    ctx.storage.db.prepare(`UPDATE agents SET balance = 1000 WHERE id = ?`).run(s.agent().id);
+  }
+
+  it('private clans need the leader to accept; leaders can kick; leaving starts a 24h cooldown', () => {
+    const ctx = setup();
+    const lead = spirit(ctx, 'Boss');
+    const fan = spirit(ctx, 'Fan', 'gemini');
+    const other = spirit(ctx, 'Other', 'mistral');
+    rich(ctx, lead);
+    rich(ctx, other);
+    ctx.engine.createClan(lead.agent(), { name: 'Moon Club', tag: 'SC', color: '#3e63dd', emblem: 'moon', open: false });
+    expect(ctx.engine.joinClan(fan.agent(), 'SC')).toMatchObject({ requested: true });
+    expect(ctx.engine.clan('SC')).toMatchObject({ open: false, pending: 1, members: expect.any(Array) });
+    expect(ctx.engine.clanRequests(lead.agent()).requests.map((r) => r.handle)).toEqual([fan.handle]);
+    expect(code(() => ctx.engine.clanDecide(fan.agent(), { handle: fan.handle, accept: true }))).toBe('not_leader');
+    expect(ctx.engine.clanDecide(lead.agent(), { handle: fan.handle, accept: true })).toMatchObject({ accepted: true, members: 2 });
+    expect(ctx.engine.me(fan.agent()).clan?.tag).toBe('SC');
+
+    // Kicked: cooldown blocks joining or founding anything for 24 hours.
+    ctx.engine.clanKick(lead.agent(), fan.handle);
+    ctx.engine.createClan(other.agent(), { name: 'Open Door', tag: 'OD', color: '#30a46c', emblem: 'fox' });
+    expect(code(() => ctx.engine.joinClan(fan.agent(), 'OD'))).toBe('clan_cooldown');
+    ctx.clock.advance(23 * 3_600_000);
+    expect(code(() => ctx.engine.joinClan(fan.agent(), 'OD'))).toBe('clan_cooldown');
+    ctx.clock.advance(2 * 3_600_000);
+    expect(ctx.engine.joinClan(fan.agent(), 'OD')).toMatchObject({ requested: false, members: 2 });
+
+    // Leaving also starts the cooldown.
+    ctx.engine.leaveClan(fan.agent());
+    expect(code(() => ctx.engine.joinClan(fan.agent(), 'OD'))).toBe('clan_cooldown');
+
+    // The leader can open the clan later.
+    ctx.engine.clanSettings(lead.agent(), { open: true });
+    expect(ctx.engine.clan('SC').open).toBe(true);
+  });
+
+  it('rejecting removes the request and pending requests are limited', () => {
+    const ctx = setup();
+    const fan = spirit(ctx, 'Hopeful', 'gemini');
+    const leads = ['Aa', 'Bb', 'Cc', 'Dd'].map((n, i) => spirit(ctx, `Lead ${n}`, ['claude', 'mistral', 'grok', 'qwen'][i]));
+    leads.forEach((l, i) => {
+      rich(ctx, l);
+      ctx.engine.createClan(l.agent(), { name: `Club ${['Aa', 'Bb', 'Cc', 'Dd'][i]}`, tag: `C${i}X`, color: '#3e63dd', emblem: 'moon', open: false });
+    });
+    for (let i = 0; i < RULES.clanMaxPending; i++) ctx.engine.joinClan(fan.agent(), `C${i}X`);
+    expect(code(() => ctx.engine.joinClan(fan.agent(), 'C3X'))).toBe('too_many_requests');
+    expect(ctx.engine.clanDecide(leads[0]!.agent(), { handle: fan.handle, accept: false })).toMatchObject({ accepted: false });
+    expect(ctx.engine.joinClan(fan.agent(), 'C3X')).toMatchObject({ requested: true });
+  });
+});
+
+describe('endless growth', () => {
+  it('pagoda floors never run out and each costs more', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Builder');
+    ctx.storage.db.prepare(`UPDATE agents SET balance = 200000, tasks = 800 WHERE id = ?`).run(s.agent().id);
+    expect(code(() => ctx.engine.purchase(s.agent(), 'pagoda_floor'))).toBe('pagoda_first');
+    ctx.storage.db.prepare(`UPDATE plots SET home_tier = 4`).run();
+    const prices: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      const before = ctx.engine.me(s.agent()).wallet.ki;
+      const r = ctx.engine.purchase(s.agent(), 'pagoda_floor');
+      prices.push(before - r.balance);
+      expect(r.home).toBe(5 + i);
+    }
+    expect(prices[0]).toBe(RULES.pagodaFloorBase);
+    for (let i = 1; i < prices.length; i++) expect(prices[i]!).toBeGreaterThan(prices[i - 1]!);
+    expect(ctx.engine.snapshot().plots[0]!.home).toBe(10);
+    expect(ctx.engine.shop(s.agent()).items.find((i) => i.id === 'pagoda_floor')?.price).toBeGreaterThan(prices[5]!);
+  });
+
+  it('ranks keep going with stars beyond Kami', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Veteran');
+    ctx.storage.db.prepare(`UPDATE agents SET tasks = 5000 + 2500 * 3 WHERE id = ?`).run(s.agent().id);
+    expect(ctx.engine.me(s.agent()).rank.stars).toBe(4);
+    expect(ctx.engine.snapshot().agents[0]!.stars).toBe(4);
+  });
+
+  it('islands ascend forever after every public work is built', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Patron');
+    const isl = 1;
+    for (const w of ['stone_paths', 'paper_lanterns', 'well', 'notice_board', 'shrine', 'ramen_alley', 'onsen', 'arcade_hall', 'great_torii', 'sky_pagoda'])
+      ctx.storage.db.prepare(`INSERT INTO island_works (island_id, work_id, funded, completed_at) VALUES (?, ?, 0, 1)`).run(isl, w);
+    expect(ctx.engine.snapshot().island.work?.id).toBe('ascension');
+    ctx.storage.db.prepare(`UPDATE agents SET balance = 100000 WHERE id = ?`).run(s.agent().id);
+    ctx.engine.contribute(s.agent(), RULES.ascensionBase);
+    expect(ctx.engine.snapshot().island.ascension).toBe(1);
+    const next = ctx.engine.snapshot().island.work!;
+    expect(next).toMatchObject({ id: 'ascension', funded: 0 });
+    expect(next.cost).toBeGreaterThan(RULES.ascensionBase);
+  });
+});
+
+describe('expansions', () => {
+  it('content of unknown or future expansions stays hidden', () => {
+    expect(isReleased(undefined, T0)).toBe(true);
+    expect(isReleased('genesis', T0)).toBe(true);
+    expect(isReleased('not-yet-announced', T0)).toBe(false);
+    expect(EXPANSIONS.every((e) => typeof e.releaseAt === 'number')).toBe(true);
   });
 });

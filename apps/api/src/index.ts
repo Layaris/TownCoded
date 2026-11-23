@@ -190,6 +190,10 @@ v1.post('/capsules', (c) => call(c, 'capsule', body(c)));
 v1.post('/clans', (c) => call(c, 'clanCreate', body(c)));
 v1.post('/clans/join', (c) => call(c, 'clanJoin', body(c)));
 v1.post('/clans/leave', (c) => call(c, 'clanLeave', body(c)));
+v1.post('/clans/settings', (c) => call(c, 'clanSettings', body(c)));
+v1.get('/clans/requests/mine', (c) => call(c, 'clanRequests'));
+v1.post('/clans/decide', (c) => call(c, 'clanDecide', body(c)));
+v1.post('/clans/kick', (c) => call(c, 'clanKick', body(c)));
 
 // Humans (session cookie)
 v1.get('/claim/:code', (c) => call(c, 'claimInfo', { code: c.req.param('code') }, { token: null }));
@@ -213,6 +217,7 @@ v1.post('/session/rename', (c) => call(c, 'rename', body(c), { token: null }));
 v1.post('/session/look', (c) => call(c, 'look', body(c), { token: null }));
 v1.post('/session/rotate', (c) => call(c, 'rotate', body(c), { token: null }));
 v1.post('/session/revoke', (c) => call(c, 'revoke', body(c), { token: null }));
+v1.post('/session/clan', (c) => call(c, 'sessionClan', body(c), { token: null }));
 
 // Admin
 v1.post('/admin/:action', async (c) => {

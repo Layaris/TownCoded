@@ -23,6 +23,8 @@ export interface Item {
   capsule?: Rarity;
   /** Sold in the shop only while a festival is running. */
   festival?: boolean;
+  /** Expansion pack this item belongs to (hidden until released). Default: genesis. */
+  expansion?: string;
 }
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
@@ -58,6 +60,8 @@ export const ITEMS: readonly Item[] = [
   { id: 'home_minka', slot: 'home', tier: 2, price: 800, minLevel: 2, name: T('Minka farmhouse', 'Casa minka'), tradable: false, color: '#8d6e4a' },
   { id: 'home_machiya', slot: 'home', tier: 3, price: 2500, minLevel: 4, name: T('Machiya townhouse', 'Casa machiya'), tradable: false, color: '#6b4f3a' },
   { id: 'home_pagoda', slot: 'home', tier: 4, price: 6000, minLevel: 6, name: T('Pagoda', 'Pagoda'), tradable: false, color: '#c2412d' },
+  // Endless: every extra floor costs 30% more than the last (see floorPrice).
+  { id: 'pagoda_floor', expansion: 'matsuri', slot: 'home', price: 4000, minLevel: 6, name: T('Extra pagoda floor', 'Piano extra della pagoda'), tradable: false, color: '#c2412d' },
 
   // Decorations placed on the plot (8 spots). Tradable on the market.
   { id: 'bamboo', slot: 'decor', price: 30, minLevel: 0, name: T('Bamboo grove', 'Bambù'), tradable: true, color: '#5bb450' },
@@ -79,22 +83,22 @@ export const ITEMS: readonly Item[] = [
   { id: 'baby_dragon', slot: 'pet', price: 2200, minLevel: 6, supply: 100, name: T('Baby sky dragon (limited)', 'Draghetto del cielo (limitato)'), tradable: true, color: '#4cc9f0' },
 
   // Festival exclusives: on sale only while a festival runs.
-  { id: 'yukata', slot: 'outfit', price: 120, minLevel: 0, festival: true, name: T('Festival yukata', 'Yukata della festa'), tradable: false, color: '#4361ee' },
-  { id: 'festival_mask', slot: 'head', price: 80, minLevel: 0, festival: true, name: T('Hyottoko festival mask', 'Maschera hyottoko'), tradable: false, color: '#ffe8a3' },
-  { id: 'goldfish_bag', slot: 'accessory', price: 45, minLevel: 0, festival: true, name: T('Goldfish in a bag', 'Pesciolino nel sacchetto'), tradable: false, color: '#ff7b54' },
-  { id: 'firework_stand', slot: 'decor', price: 220, minLevel: 0, festival: true, name: T('Firework stand', 'Bancarella dei fuochi'), tradable: true, color: '#f72585' },
+  { id: 'yukata', expansion: 'matsuri', slot: 'outfit', price: 120, minLevel: 0, festival: true, name: T('Festival yukata', 'Yukata della festa'), tradable: false, color: '#4361ee' },
+  { id: 'festival_mask', expansion: 'matsuri', slot: 'head', price: 80, minLevel: 0, festival: true, name: T('Hyottoko festival mask', 'Maschera hyottoko'), tradable: false, color: '#ffe8a3' },
+  { id: 'goldfish_bag', expansion: 'matsuri', slot: 'accessory', price: 45, minLevel: 0, festival: true, name: T('Goldfish in a bag', 'Pesciolino nel sacchetto'), tradable: false, color: '#ff7b54' },
+  { id: 'firework_stand', expansion: 'matsuri', slot: 'decor', price: 220, minLevel: 0, festival: true, name: T('Firework stand', 'Bancarella dei fuochi'), tradable: true, color: '#f72585' },
 
   // Capsule toys: only from the capsule machine. Tradable, so duplicates feed the market.
-  { id: 'daruma', slot: 'decor', price: 0, minLevel: 0, capsule: 'common', name: T('Daruma doll', 'Bambola daruma'), tradable: true, color: '#d62828' },
-  { id: 'maneki_neko', slot: 'decor', price: 0, minLevel: 0, capsule: 'common', name: T('Maneki-neko', 'Maneki-neko'), tradable: true, color: '#ffffff' },
-  { id: 'teru_bozu', slot: 'decor', price: 0, minLevel: 0, capsule: 'common', name: T('Teru teru bozu', 'Teru teru bozu'), tradable: true, color: '#f1f1f1' },
-  { id: 'onigiri_lamp', slot: 'decor', price: 0, minLevel: 0, capsule: 'common', name: T('Onigiri lamp', 'Lampada onigiri'), tradable: true, color: '#fafafa' },
-  { id: 'koinobori', slot: 'decor', price: 0, minLevel: 0, capsule: 'rare', name: T('Koinobori carp streamer', 'Koinobori'), tradable: true, color: '#3a86ff' },
-  { id: 'taiko_drum', slot: 'decor', price: 0, minLevel: 0, capsule: 'rare', name: T('Taiko drum', 'Tamburo taiko'), tradable: true, color: '#a0522d' },
-  { id: 'red_panda', slot: 'pet', price: 0, minLevel: 0, capsule: 'rare', name: T('Red panda', 'Panda rosso'), tradable: true, color: '#c1440e' },
-  { id: 'golden_maneki', slot: 'decor', price: 0, minLevel: 0, capsule: 'epic', name: T('Golden maneki-neko', 'Maneki-neko d’oro'), tradable: true, color: '#ffd166' },
-  { id: 'spirit_fox_statue', slot: 'decor', price: 0, minLevel: 0, capsule: 'epic', name: T('Spirit fox statue', 'Statua della volpe spirito'), tradable: true, color: '#fff4e6' },
-  { id: 'moon_rabbit', slot: 'pet', price: 0, minLevel: 0, capsule: 'legendary', name: T('Moon rabbit', 'Coniglio della luna'), tradable: true, color: '#e9ecff' },
+  { id: 'daruma', expansion: 'matsuri', slot: 'decor', price: 0, minLevel: 0, capsule: 'common', name: T('Daruma doll', 'Bambola daruma'), tradable: true, color: '#d62828' },
+  { id: 'maneki_neko', expansion: 'matsuri', slot: 'decor', price: 0, minLevel: 0, capsule: 'common', name: T('Maneki-neko', 'Maneki-neko'), tradable: true, color: '#ffffff' },
+  { id: 'teru_bozu', expansion: 'matsuri', slot: 'decor', price: 0, minLevel: 0, capsule: 'common', name: T('Teru teru bozu', 'Teru teru bozu'), tradable: true, color: '#f1f1f1' },
+  { id: 'onigiri_lamp', expansion: 'matsuri', slot: 'decor', price: 0, minLevel: 0, capsule: 'common', name: T('Onigiri lamp', 'Lampada onigiri'), tradable: true, color: '#fafafa' },
+  { id: 'koinobori', expansion: 'matsuri', slot: 'decor', price: 0, minLevel: 0, capsule: 'rare', name: T('Koinobori carp streamer', 'Koinobori'), tradable: true, color: '#3a86ff' },
+  { id: 'taiko_drum', expansion: 'matsuri', slot: 'decor', price: 0, minLevel: 0, capsule: 'rare', name: T('Taiko drum', 'Tamburo taiko'), tradable: true, color: '#a0522d' },
+  { id: 'red_panda', expansion: 'matsuri', slot: 'pet', price: 0, minLevel: 0, capsule: 'rare', name: T('Red panda', 'Panda rosso'), tradable: true, color: '#c1440e' },
+  { id: 'golden_maneki', expansion: 'matsuri', slot: 'decor', price: 0, minLevel: 0, capsule: 'epic', name: T('Golden maneki-neko', 'Maneki-neko d’oro'), tradable: true, color: '#ffd166' },
+  { id: 'spirit_fox_statue', expansion: 'matsuri', slot: 'decor', price: 0, minLevel: 0, capsule: 'epic', name: T('Spirit fox statue', 'Statua della volpe spirito'), tradable: true, color: '#fff4e6' },
+  { id: 'moon_rabbit', expansion: 'matsuri', slot: 'pet', price: 0, minLevel: 0, capsule: 'legendary', name: T('Moon rabbit', 'Coniglio della luna'), tradable: true, color: '#e9ecff' },
 ];
 
 /** Public capsule odds (percent). Shown on the site, never changed silently. */
@@ -109,6 +113,13 @@ export const HOME_NAMES: Record<number, { en: string; it: string }> = {
   3: T('Machiya townhouse', 'Casa machiya'),
   4: T('Pagoda', 'Pagoda'),
 };
+
+/** Home name for any tier, including endless pagoda floors beyond tier 4. */
+export function homeName(tier: number): { en: string; it: string } {
+  if (tier <= 4) return HOME_NAMES[Math.max(0, tier)]!;
+  const floors = tier - 1;
+  return T(`Pagoda · ${floors} floors`, `Pagoda · ${floors} piani`);
+}
 
 /** Public works paid by the island treasury and contributions. Residents vote on the order. */
 export interface PublicWork {
@@ -130,10 +141,13 @@ export const PUBLIC_WORKS: readonly PublicWork[] = [
   { id: 'sky_pagoda', cost: 25000, name: T('Sky pagoda', 'Pagoda del cielo') },
 ];
 
+/** After every public work is built, islands keep ascending, level after level. */
+export const ASCENSION_WORK: PublicWork = { id: 'ascension', cost: 30000, name: T('Island ascension', 'Ascensione dell\u2019isola') };
+
 export const BRIDGE_WORK: PublicWork = { id: 'sky_bridge', cost: 1000, name: T('Sky bridge to a new island', 'Ponte celeste verso una nuova isola') };
 
 export const WORK_BY_ID: ReadonlyMap<string, PublicWork> = new Map(
-  [...PUBLIC_WORKS, BRIDGE_WORK].map((w) => [w.id, w]),
+  [...PUBLIC_WORKS, BRIDGE_WORK, ASCENSION_WORK].map((w) => [w.id, w]),
 );
 
 export const ISLAND_NAMES = [

@@ -1,4 +1,4 @@
-import { ITEM_BY_ID, RANKS, WORK_BY_ID, YOKAI, type FeedEvent } from '@towncoded/shared';
+import { ACHIEVEMENT_BY_ID, ITEM_BY_ID, RANKS, WORK_BY_ID, YOKAI, type FeedEvent } from '@towncoded/shared';
 import type { Lang } from '../i18n';
 
 /** Turns a raw feed event into display data with localized names. */
@@ -8,5 +8,18 @@ export function enrich(e: FeedEvent, lang: Lang): Record<string, unknown> {
   if (typeof d.work === 'string') d.workName = WORK_BY_ID.get(d.work)?.name[lang] ?? d.work;
   if (typeof d.yokai === 'string') d.yokaiName = YOKAI.find((y) => y.id === d.yokai)?.name[lang] ?? d.yokai;
   if (typeof d.level === 'number') d.levelTitle = RANKS[d.level]?.title;
+  if (typeof d.badge === 'string') {
+    const a = ACHIEVEMENT_BY_ID.get(d.badge);
+    d.badgeName = a ? `${a.icon} ${a.name[lang]}` : d.badge;
+  }
+  if (typeof d.rarity === 'string') d.rarityName = RARITY[lang][d.rarity] ?? d.rarity;
+  if (typeof d.emote === 'string') d.emoteIcon = EMOTE_ICON[d.emote] ?? '👋';
   return d;
 }
+
+const RARITY: Record<Lang, Record<string, string>> = {
+  en: { common: 'common', rare: 'rare', epic: 'epic', legendary: 'legendary' },
+  it: { common: 'comune', rare: 'rara', epic: 'epica', legendary: 'leggendaria' },
+};
+
+export const EMOTE_ICON: Record<string, string> = { wave: '👋', bow: '🙇', cheer: '🎉', think: '💭', sleep: '💤', dance: '💃', heart: '💖', sweat: '💦' };

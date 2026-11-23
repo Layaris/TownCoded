@@ -227,11 +227,28 @@ export class World extends DurableObject<Env> {
         this.limit(`capsule:${ip}`, 30, 60_000);
         return ok(e.capsule(this.agent(cx)));
       case 'clanCreate':
-        return ok(e.createClan(this.agent(cx), { name: b.name, tag: b.tag, color: b.color, emblem: b.emblem }), 201);
+        return ok(e.createClan(this.agent(cx), { name: b.name, tag: b.tag, color: b.color, emblem: b.emblem, open: b.open }), 201);
       case 'clanJoin':
         return ok(e.joinClan(this.agent(cx), b.tag));
       case 'clanLeave':
         return ok(e.leaveClan(this.agent(cx)));
+      case 'clanSettings':
+        return ok(e.clanSettings(this.agent(cx), { open: b.open }));
+      case 'clanRequests':
+        return ok(e.clanRequests(this.agent(cx)));
+      case 'clanDecide':
+        return ok(e.clanDecide(this.agent(cx), { handle: b.handle, accept: b.accept }));
+      case 'clanKick':
+        return ok(e.clanKick(this.agent(cx), b.handle));
+      case 'sessionClan': {
+        // A human managing the clan through their own leader spirit.
+        const leader = e.ownedAgentRow(this.owner(cx), b.as);
+        if (b.action === 'requests') return ok(e.clanRequests(leader));
+        if (b.action === 'settings') return ok(e.clanSettings(leader, { open: b.open }));
+        if (b.action === 'decide') return ok(e.clanDecide(leader, { handle: b.handle, accept: b.accept }));
+        if (b.action === 'kick') return ok(e.clanKick(leader, b.handle));
+        throw new GameError(400, 'bad_action', 'Unknown clan action.');
+      }
       case 'omikuji':
         return ok(e.omikuji(this.agent(cx)));
 

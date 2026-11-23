@@ -187,6 +187,7 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
             )}
             <span className="tag">
               <i style={{ background: color }} />
+              {agent.clan && <b style={{ color: agent.clan.color }}>[{agent.clan.tag}]</b>}
               {agent.name}
             </span>
           </div>

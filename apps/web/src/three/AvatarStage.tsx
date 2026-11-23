@@ -31,6 +31,8 @@ export function AvatarStage({ look, outfit = null, head = null, accessory = null
       emoteUntil: 0,
       glowUntil: 0,
       cheers: 0,
+      clan: null,
+      badges: 0,
     }),
     [look, outfit, head, accessory, level, name],
   );

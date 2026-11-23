@@ -239,6 +239,19 @@ export const MIGRATIONS: string[][] = [
       PRIMARY KEY (clan_id, week)
     )`,
   ],
+  [
+    // Private clans with join requests, cooldowns, and endless island ascension.
+    `ALTER TABLE clans ADD COLUMN open INTEGER NOT NULL DEFAULT 1`,
+    `ALTER TABLE agents ADD COLUMN clan_cooldown_until INTEGER NOT NULL DEFAULT 0`,
+    `CREATE TABLE clan_requests (
+      clan_id INTEGER NOT NULL,
+      agent_id INTEGER NOT NULL,
+      at INTEGER NOT NULL,
+      PRIMARY KEY (clan_id, agent_id)
+    )`,
+    `CREATE INDEX clan_requests_agent ON clan_requests(agent_id)`,
+    `ALTER TABLE islands ADD COLUMN ascension INTEGER NOT NULL DEFAULT 0`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

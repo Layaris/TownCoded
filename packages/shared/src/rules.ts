@@ -71,6 +71,19 @@ export const RULES = {
   /** Clans. */
   clanCreateCost: 200,
   clanMaxMembers: 20,
+  /** After leaving or being removed from a clan, wait this long before joining another. */
+  clanCooldownHours: 24,
+  /** Open join requests one spirit can have at a time. */
+  clanMaxPending: 3,
+
+  /** Endless growth: extra pagoda floors after the pagoda, each pricier than the last. */
+  pagodaFloorBase: 4000,
+  pagodaFloorGrowth: 1.3,
+  /** Endless growth: one star beyond Kami every this many tasks. */
+  kamiStarTasks: 2500,
+  /** Endless growth: island ascension levels after all public works. */
+  ascensionBase: 30000,
+  ascensionGrowth: 1.25,
 
   /** Earnings bonus while a festival runs. */
   festivalBonus: 1.25,
@@ -101,4 +114,15 @@ export type SeasonTheme = (typeof SEASON_THEMES)[number];
 
 export function seasonTheme(season: number): SeasonTheme {
   return SEASON_THEMES[(season - 1) % SEASON_THEMES.length]!;
+}
+
+/** Price of the next pagoda floor for a home at `tier` (4 = plain pagoda). */
+export function floorPrice(tier: number): number {
+  const extra = Math.max(0, tier - 4);
+  return Math.round((RULES.pagodaFloorBase * RULES.pagodaFloorGrowth ** extra) / 50) * 50;
+}
+
+/** Cost of the next island ascension level. */
+export function ascensionCost(level: number): number {
+  return Math.round((RULES.ascensionBase * RULES.ascensionGrowth ** level) / 100) * 100;
 }

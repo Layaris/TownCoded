@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { AgentView, WorldSnapshot } from '@towncoded/shared';
 import { Character } from './Character';
 import { DistantIsland, Island } from './Island';
-import { Atmosphere, Clouds, WeatherFx, Yokai, nightAmount, townHour } from './Atmosphere';
+import { Atmosphere, Clouds, FestivalFx, WeatherFx, Yokai, nightAmount, townHour } from './Atmosphere';
 import { campSpot, plotToWorld, workSpot } from './layout';
 import { homeParts } from './models';
 import { Vox } from './Vox';
@@ -125,6 +125,7 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
         />
       ))}
       <WeatherFx weather={weather} season={season} night={night} />
+      {(world.festival || preview.get('festival') === '1') && <FestivalFx night={night} />}
       <Clouds seed={`clouds-${world.island.id}`} />
       {world.raid && <Yokai raid={world.raid} lang={lang} showLabel={full} />}
       {others.slice(0, 12).map((isl, i) => {

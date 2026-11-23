@@ -243,3 +243,104 @@ export function Yokai({ raid, lang, showLabel }: { raid: RaidView; lang: 'en' | 
     </group>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Festivals: lantern strings around the plaza and fireworks after dark.
+
+const LANTERN_COLORS = ['#ff6b6b', '#ffd166', '#ff9f1c', '#f72585', '#ffffff'];
+
+export function FestivalFx({ night }: { night: number }) {
+  const lanterns = useMemo(
+    () =>
+      Array.from({ length: 36 }, (_, i) => {
+        const a = (i / 36) * Math.PI * 2;
+        const sag = Math.abs(Math.sin(i * 0.5)) * 0.5;
+        return { x: Math.cos(a) * 6.6, z: Math.sin(a) * 6.6, y: 3.2 - sag, c: LANTERN_COLORS[i % LANTERN_COLORS.length]! };
+      }),
+    [],
+  );
+  return (
+    <group>
+      {lanterns.map((l, i) => (
+        <group key={i} position={[l.x, l.y, l.z]}>
+          <mesh>
+            <boxGeometry args={[0.28, 0.36, 0.28]} />
+            <meshBasicMaterial color={l.c} toneMapped={false} />
+          </mesh>
+          {night > 0.3 && (
+            <sprite scale={[1.1, 1.1, 1]}>
+              <spriteMaterial map={glowTexture()} color={l.c} transparent opacity={0.55 * night} depthWrite={false} blending={THREE.AdditiveBlending} />
+            </sprite>
+          )}
+        </group>
+      ))}
+      {night > 0.5 && <Fireworks />}
+    </group>
+  );
+}
+
+const BURSTS = 5;
+const SPARKS = 70;
+
+function Fireworks() {
+  const ref = useRef<THREE.Points>(null);
+  const state = useMemo(() => {
+    const positions = new Float32Array(BURSTS * SPARKS * 3);
+    const colors = new Float32Array(BURSTS * SPARKS * 3);
+    const vel = new Float32Array(BURSTS * SPARKS * 3);
+    const bursts = Array.from({ length: BURSTS }, (_, b) => ({ born: -10 - b, x: 0, y: 0, z: 0 }));
+    return { positions, colors, vel, bursts };
+  }, []);
+
+  useFrame(() => {
+    const p = ref.current;
+    if (!p) return;
+    const t = performance.now() / 1000;
+    const { positions, colors, vel, bursts } = state;
+    const color = new THREE.Color();
+    bursts.forEach((b, bi) => {
+      let age = t - b.born;
+      if (age > 2.2 + bi * 0.3) {
+        // Launch a new burst somewhere above the island.
+        b.born = t;
+        age = 0;
+        b.x = (Math.random() - 0.5) * 30;
+        b.y = 14 + Math.random() * 8;
+        b.z = (Math.random() - 0.5) * 30;
+        color.set(LANTERN_COLORS[Math.floor(Math.random() * LANTERN_COLORS.length)]!);
+        for (let i = 0; i < SPARKS; i++) {
+          const k = (bi * SPARKS + i) * 3;
+          const th = Math.random() * Math.PI * 2;
+          const ph = Math.acos(2 * Math.random() - 1);
+          const sp = 3 + Math.random() * 2;
+          vel[k] = Math.sin(ph) * Math.cos(th) * sp;
+          vel[k + 1] = Math.cos(ph) * sp;
+          vel[k + 2] = Math.sin(ph) * Math.sin(th) * sp;
+          colors[k] = color.r;
+          colors[k + 1] = color.g;
+          colors[k + 2] = color.b;
+        }
+      }
+      const fade = Math.max(0, 1 - age / 1.8);
+      for (let i = 0; i < SPARKS; i++) {
+        const k = (bi * SPARKS + i) * 3;
+        positions[k] = b.x + vel[k]! * age;
+        positions[k + 1] = b.y + vel[k + 1]! * age - 1.6 * age * age;
+        positions[k + 2] = b.z + vel[k + 2]! * age;
+        if (fade <= 0) positions[k + 1] = -999;
+      }
+    });
+    p.geometry.attributes.position!.needsUpdate = true;
+    p.geometry.attributes.color!.needsUpdate = true;
+  });
+
+  return (
+    <points ref={ref} frustumCulled={false}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[state.positions, 3]} />
+        <bufferAttribute attach="attributes-color" args={[state.colors, 3]} />
+      </bufferGeometry>
+      <pointsMaterial size={0.5} vertexColors transparent depthWrite={false} map={glowTexture()} blending={THREE.AdditiveBlending} sizeAttenuation />
+    </points>
+  );
+}
