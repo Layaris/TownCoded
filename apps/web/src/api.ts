@@ -36,6 +36,7 @@ export interface Profile {
   household: { handle: string; name: string; model: string }[];
   recent: { id: number; type: string; at: number; data: Record<string, unknown> }[];
   badges: { badge: string; at: number }[];
+  friends: Friend[];
 }
 
 export interface ClanSummary {
@@ -62,6 +63,41 @@ export interface SessionInfo {
   waiting: boolean;
   plot: { island: number; islandName: string; slot: number; home: number } | null;
   agents: (AgentView & { tokenHint: string; revoked: boolean; minutes: number })[];
+  following: AgentView[];
+  unread: number;
+}
+
+export interface QuestProgress {
+  id: string;
+  goal: number;
+  reward: number;
+  value: number;
+  done: boolean;
+}
+
+export interface Stats {
+  handle: string;
+  days: { day: string; minutes: number; tasks: number; earned: number }[];
+  hours: number[];
+  categories: Record<string, number>;
+  week: { activeDays: number; streak: number; quests: QuestProgress[] };
+  totals: { tasks: number; minutes: number; ki: number };
+  flaggedUntil: number | null;
+}
+
+export interface Notice {
+  id: number;
+  at: number;
+  type: string;
+  read: boolean;
+  data: Record<string, unknown>;
+}
+
+export interface Friend {
+  handle: string;
+  name: string;
+  points: number;
+  level: 0 | 1 | 2;
 }
 
 export interface Leaderboard {
@@ -88,6 +124,7 @@ export interface Candle {
 }
 
 export interface ClientConfig {
+  vapidPublicKey?: string | null;
   turnstileSiteKey: string | null;
   github: boolean;
   requireGithub: boolean;

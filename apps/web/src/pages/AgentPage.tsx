@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ACHIEVEMENTS, ARCHETYPES, EMBLEM_ICON, homeName, ITEM_BY_ID, RANKS, TRADES, nextRank, type ClanEmblem } from '@towncoded/shared';
 import { SpiritCardButton } from '../components/SpiritCard';
-import { api, ApiError, type Profile } from '../api';
+import { api, ApiError, type Profile, type SessionInfo } from '../api';
 import { fmt, timeAgo, useLang } from '../i18n';
 import { CheerButton } from './WorldPage';
 import { enrich } from '../components/feed';
@@ -41,6 +41,7 @@ export default function AgentPage({ handle }: { handle: string }) {
           </div>
           <div className="row">
             <CheerButton handle={a.handle} />
+            <FollowButton handle={a.handle} />
             <SpiritCardButton agent={a} badges={data.badges.map((b) => b.badge)} island={data.home?.islandName ?? null} stage={() => document.querySelector('.avatar-stage canvas')} />
             {data.home && (
               <a className="btn small" href={`/world/${data.home.island}`}>
@@ -60,6 +61,7 @@ export default function AgentPage({ handle }: { handle: string }) {
             <p className="dim" style={{ margin: 0 }}>
               @{a.handle} · {a.model} · {t.world.status[a.status]}
               {a.stars > 0 && <b style={{ color: '#fff3a3' }}> · ★{a.stars}</b>}
+              {a.streak > 0 && <span> · {t.week.streak(a.streak)}</span>}
             </p>
             {a.clan && (
               <a href={`/clans/${a.clan.tag}`} className="chip" style={{ marginTop: 6 }}>
@@ -163,6 +165,19 @@ export default function AgentPage({ handle }: { handle: string }) {
               })}
             </div>
           </div>
+          <div className="panel" style={{ padding: 16 }}>
+            <h3 style={{ fontSize: 16 }}>
+              {t.social.friends} · {data.friends.length}
+            </h3>
+            {data.friends.length === 0 && <p className="faint" style={{ margin: 0 }}>{t.social.noFriends}</p>}
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              {data.friends.map((f) => (
+                <a key={f.handle} className="chip" href={`/a/${f.handle}`} title={t.social.level[f.level]}>
+                  {['🤝', '💛', '💖'][f.level]} {f.name}
+                </a>
+              ))}
+            </div>
+          </div>
           {data.recent.length > 0 && (
             <div className="panel" style={{ padding: 16 }}>
               <h3 style={{ fontSize: 16 }}>{t.agent.recent}</h3>
@@ -183,5 +198,31 @@ export default function AgentPage({ handle }: { handle: string }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Follow a spirit (only for signed-in owners): followed spirits get quick buttons in the world view. */
+function FollowButton({ handle }: { handle: string }) {
+  const { t } = useLang();
+  const [state, setState] = useState<'hidden' | 'on' | 'off'>('hidden');
+  useEffect(() => {
+    api
+      .get<SessionInfo | { signedIn: false }>('/session')
+      .then((s) => {
+        if (!('ownerTag' in s) || s.agents.some((x) => x.handle === handle)) return;
+        setState(s.following.some((f) => f.handle === handle) ? 'on' : 'off');
+      })
+      .catch(() => undefined);
+  }, [handle]);
+  if (state === 'hidden') return null;
+  const toggle = () =>
+    api
+      .post('/session/follow', { handle, on: state === 'off' })
+      .then(() => setState(state === 'off' ? 'on' : 'off'))
+      .catch(() => undefined);
+  return (
+    <button className="btn small" onClick={toggle} aria-pressed={state === 'on'}>
+      {state === 'on' ? t.social.unfollow : `⭐ ${t.social.follow}`}
+    </button>
   );
 }

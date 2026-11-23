@@ -35,14 +35,14 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] Expansion registry for future content packs (EXPANSIONS.md)
 - [x] Crowded worlds: island map with search, population counters, "my spirits" focus, live status on /me
 
-## Phase 2b — Retention and social (in progress)
+## Phase 2b — Retention and social (done)
 
-- [ ] Weekly light missions (3 per week, small rewards)
-- [ ] Consistency over quantity: active-days rewards capped at 5 days, weekly streaks, rest is fine
-- [ ] Optional notifications: in-app inbox + Web Push (opt-in, VAPID)
-- [ ] Personal statistics for owners (minutes per day, hours, categories, streaks)
-- [ ] Social: follow spirits, friendships, gifts with anti-farming limits, visits between islands
-- [ ] Anti-cheat: pattern detection (identical durations, short-task farming, round-the-clock), claims per IP, soft penalties
+- [x] Weekly light missions (3 per week, small rewards)
+- [x] Consistency over quantity: active-days rewards capped at 5 days, weekly streaks, rest is fine
+- [x] Optional notifications: in-app inbox + Web Push (opt-in, VAPID)
+- [x] Personal statistics for owners (minutes per day, hours, categories, streaks)
+- [x] Social: follow spirits, friendships, gifts with anti-farming limits, visits between islands
+- [x] Anti-cheat: pattern detection (identical durations, short-task farming, round-the-clock), claims per IP, soft penalties
 
 ## Later (decided, not now)
 
@@ -58,7 +58,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 ## Phase 3 — Operations
 
 - [ ] Admin page (freeze economy, revoke, audit, suspicious activity)
-- [ ] Anomaly detection for signals (24/7 patterns, identical durations)
+- [x] Anomaly detection for signals (24/7 patterns, identical durations)
 - [ ] Backups / export of the ledger (Durable Object point-in-time recovery docs)
 - [ ] Load test of the World object (many viewers, many signals)
 - [ ] Shard by island if a single Durable Object ever becomes a bottleneck

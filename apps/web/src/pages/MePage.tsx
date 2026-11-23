@@ -4,6 +4,8 @@ import { api, ApiError, type ClanDetail, type ClientConfig, type SessionInfo } f
 import { duration, fmt, useLang } from '../i18n';
 import { navigate } from '../router';
 import { Swatches } from './ClaimPage';
+import { Inbox } from '../components/Inbox';
+import { StatsPanel } from '../components/StatsPanel';
 
 export default function MePage() {
   const { t, lang } = useLang();
@@ -105,6 +107,19 @@ export default function MePage() {
           </p>
         </div>
       )}
+      <Inbox config={cfg} />
+      {session.following.length > 0 && (
+        <div className="panel card" style={{ marginBottom: 16 }}>
+          <h3 style={{ marginTop: 0 }}>⭐ {t.social.following}</h3>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            {session.following.map((f) => (
+              <a key={f.handle} className="chip" href={f.island ? `/world/${f.island}?focus=${f.handle}` : `/a/${f.handle}`}>
+                {f.status === 'working' ? '⌨️' : '💤'} {f.name}
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
       {session.plot && (
         <p className="dim">
           🏡 {t.me.plot}: {session.plot.islandName} · {homeName(session.plot.home)[lang]}{' '}
@@ -133,6 +148,7 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
   const [look, setLook] = useState<Look>(agent.look);
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showStats, setShowStats] = useState(false);
   const rank = RANKS[agent.level]!;
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -206,6 +222,9 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
         </div>
       ) : (
         <div className="row">
+          <button className="btn small" onClick={() => setShowStats(!showStats)} aria-expanded={showStats}>
+            📊 {t.stats.open}
+          </button>
           <button className="btn small" onClick={() => setEditingLook(true)}>
             {t.me.look}
           </button>
@@ -237,6 +256,7 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
         </div>
       )}
       {agent.clan && <ClanManager handle={agent.handle} tag={agent.clan.tag} />}
+      {showStats && <StatsPanel handle={agent.handle} />}
       {error && <p className="error">{error}</p>}
     </div>
   );

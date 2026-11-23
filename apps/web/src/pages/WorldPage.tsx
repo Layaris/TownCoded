@@ -16,6 +16,8 @@ const WorldScene = lazy(() => import('../three/WorldScene').then((m) => ({ defau
 const WEATHER_ICON: Record<string, string> = { clear: '☀️', cloudy: '☁️', fog: '🌫', rain: '🌧', snow: '❄️', storm: '⛈' };
 const SEASON_ICON: Record<string, string> = { sakura: '🌸', matsuri: '🏮', momiji: '🍁', yuki: '❄️' };
 
+type Spot = { handle: string; name: string; island: number | null; status: string };
+
 export default function WorldPage({ island }: { island: number }) {
   const { t, lang } = useLang();
   const { world, status, clockOffset } = useWorld(island);
@@ -31,11 +33,15 @@ export default function WorldPage({ island }: { island: number }) {
     else stopAmbient();
   };
   const [modal, setModal] = useState<'leaderboard' | 'ranks' | 'isles' | null>(null);
-  const [mine, setMine] = useState<{ handle: string; name: string; island: number | null; status: string }[]>([]);
+  const [mine, setMine] = useState<Spot[]>([]);
+  const [followed, setFollowed] = useState<Spot[]>([]);
   useEffect(() => {
     api
-      .get<{ signedIn?: false; agents?: { handle: string; name: string; island: number | null; status: string }[] }>('/session')
-      .then((s) => setMine(s.agents ?? []))
+      .get<{ signedIn?: false; agents?: Spot[]; following?: Spot[] }>('/session')
+      .then((s) => {
+        setMine(s.agents ?? []);
+        setFollowed((s.following ?? []).slice(0, 6));
+      })
       .catch(() => undefined);
   }, []);
   // Following a link to another island (?focus=handle) selects that spirit there.
@@ -175,6 +181,12 @@ export default function WorldPage({ island }: { island: number }) {
         {mine.map((m) => (
           <button key={m.handle} className="btn small" onClick={() => goTo(m.handle, m.island)} title={t.world.mine}>
             ⭐ {m.name}
+            {m.status === 'working' ? ' ⌨️' : ''}
+          </button>
+        ))}
+        {followed.map((m) => (
+          <button key={m.handle} className="btn small ghost" onClick={() => goTo(m.handle, m.island)} title={t.social.following}>
+            ♥ {m.name}
             {m.status === 'working' ? ' ⌨️' : ''}
           </button>
         ))}

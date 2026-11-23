@@ -58,11 +58,21 @@ _Last update: 2026-11-23_
   worlds, live "working now" on /me, `?focus=` links. Mobile checked on every
   page (no overflow, no errors).
   Tests: 70 engine + 18 worker + browser smoke.
+- **Phase 2b (retention and social)**: 3 light weekly missions, consistency
+  rewards at 3 and 5 active days with week streaks (rest is fine), in-app
+  inbox + optional Web Push pings (VAPID, content-free, allowlisted push
+  hosts), personal stats on /me (minutes per day, hours, table view),
+  follows, friendships (levels), gifts with age/daily limits, visits across
+  islands (drawn at the host's home), anti-cheat flags (round-the-clock,
+  identical durations, short-task farming: earnings halved 7 days, hidden
+  from leaderboards), new humans per network per day limited (salted hash).
+  Tests: 81 engine + 18 worker.
 
 ## Next up
 
-See [ROADMAP.md](ROADMAP.md). Immediate: deploy to Cloudflare (needs the
-owner's account), then Phase 2 (festivals, clans, achievements, share cards).
+See [ROADMAP.md](ROADMAP.md). Immediate: deploy (owner adds the GitHub
+secret), then the Phase 4 audit. Later: parallel onboarding (MCP, npx),
+admin panel, growth, legal pages, expansions.
 
 ## Decisions
 

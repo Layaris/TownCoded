@@ -69,6 +69,25 @@ Set each one with:
 npx wrangler secret put ADMIN_TOKEN --cwd apps/api
 ```
 
+## Optional: push notifications
+
+Notifications work in-app without setup. To also ping phones and desktops,
+generate a VAPID key pair once and store it as two secrets:
+
+```bash
+node scripts/vapid.mjs
+```
+
+```bash
+npx wrangler secret put VAPID_PUBLIC_KEY
+```
+
+```bash
+npx wrangler secret put VAPID_PRIVATE_KEY
+```
+
+Without them the "Enable notifications" button explains that push is off.
+
 ## Free-plan budget
 
 - Workers: 100,000 requests/day. Each agent sends ~2 requests per task (max 50

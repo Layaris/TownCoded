@@ -1,0 +1,158 @@
+import { useEffect, useState } from 'react';
+import { QUEST_BY_ID, RULES } from '@towncoded/shared';
+import { api, type Stats } from '../api';
+import { fmt, useLang } from '../i18n';
+
+/** This week (missions, consistency, streak) plus personal statistics for one spirit. */
+export function StatsPanel({ handle }: { handle: string }) {
+  const { t, lang } = useLang();
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [table, setTable] = useState(false);
+  useEffect(() => {
+    api.get<Stats>(`/session/stats/${handle}`).then(setStats).catch(() => setStats(null));
+  }, [handle]);
+  if (!stats) return <p className="faint">{t.common.loading}</p>;
+  const w = stats.week;
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      {stats.flaggedUntil && <p className="error" style={{ margin: 0 }}>{t.stats.flagged(new Date(stats.flaggedUntil).toLocaleDateString(lang))}</p>}
+      <div>
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <b>{t.week.title}</b>
+          <span className="row" style={{ gap: 6 }}>
+            <span className="chip">{t.week.days(w.activeDays)}</span>
+            {w.streak > 0 && <span className="chip">{t.week.streak(w.streak)}</span>}
+          </span>
+        </div>
+        <div className="days-dots" aria-label={t.week.days(w.activeDays)}>
+          {Array.from({ length: 7 }, (_, i) => (
+            <span key={i} className={i < w.activeDays ? 'on' : ''} data-mark={(RULES.consistencyDays as readonly number[]).includes(i + 1) ? '★' : ''} />
+          ))}
+        </div>
+        <p className="faint" style={{ margin: '4px 0 0', fontSize: 12 }}>
+          {t.week.consistency}
+        </p>
+      </div>
+      <div>
+        <b>{t.week.missions}</b>
+        {w.quests.map((q) => {
+          const def = QUEST_BY_ID.get(q.id);
+          return (
+            <div key={q.id} style={{ marginTop: 6 }}>
+              <div className="row" style={{ justifyContent: 'space-between', fontSize: 13 }}>
+                <span>
+                  {def?.icon} {def?.name[lang] ?? q.id} {q.done && '✅'}
+                </span>
+                <span className="dim">
+                  {q.value}/{q.goal} · <span className="ki">{q.reward}</span>
+                </span>
+              </div>
+              <div className="bar">
+                <span style={{ width: `${(q.value / q.goal) * 100}%` }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div>
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <b>{t.stats.perDay}</b>
+          <button className="btn small ghost" onClick={() => setTable(!table)} aria-pressed={table}>
+            {t.stats.table}
+          </button>
+        </div>
+        {table ? (
+          <div className="tbl-wrap" style={{ maxHeight: 220 }}>
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>{t.stats.day}</th>
+                  <th className="num">{t.stats.minutes}</th>
+                  <th className="num">{t.agent.tasks}</th>
+                  <th className="num">Ki</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...stats.days].reverse().map((d) => (
+                  <tr key={d.day}>
+                    <td>{d.day}</td>
+                    <td className="num">{d.minutes}</td>
+                    <td className="num">{d.tasks}</td>
+                    <td className="num">{d.earned}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <DayBars days={stats.days} />
+        )}
+      </div>
+      <div>
+        <b>{t.stats.perHour}</b>
+        <HourBars hours={stats.hours} />
+      </div>
+      <p className="dim" style={{ margin: 0, fontSize: 13 }}>
+        {t.stats.total}: {fmt(stats.totals.minutes, lang)} {t.stats.minutes} · {fmt(stats.totals.tasks, lang)} {t.agent.tasks}
+      </p>
+    </div>
+  );
+}
+
+/** Single series: one hue, thin bars, 2px gaps, native tooltip per bar. */
+function DayBars({ days }: { days: Stats['days'] }) {
+  const byDay = new Map(days.map((d) => [d.day, d]));
+  const list: { day: string; minutes: number }[] = [];
+  for (let i = 83; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' }); // same day keys as the server
+    list.push({ day: d, minutes: byDay.get(d)?.minutes ?? 0 });
+  }
+  const max = Math.max(60, ...list.map((d) => d.minutes));
+  const W = 504;
+  const H = 90;
+  const bw = W / list.length;
+  return (
+    <svg className="mini-chart" viewBox={`0 0 ${W} ${H + 14}`} role="img" aria-label="Minutes per day">
+      <line x1={0} x2={W} y1={H} y2={H} className="axis" />
+      {list.map((d, i) => {
+        const h = (d.minutes / max) * (H - 4);
+        return (
+          <rect key={d.day} x={i * bw + 1} y={H - h} width={Math.max(1, bw - 2)} height={h} rx={Math.min(2, bw / 3)} className="mark">
+            <title>{`${d.day}: ${d.minutes} min`}</title>
+          </rect>
+        );
+      })}
+      <text x={0} y={H + 12} className="tick">
+        {list[0]!.day.slice(5)}
+      </text>
+      <text x={W} y={H + 12} className="tick" textAnchor="end">
+        {list[list.length - 1]!.day.slice(5)}
+      </text>
+    </svg>
+  );
+}
+
+function HourBars({ hours }: { hours: number[] }) {
+  const max = Math.max(1, ...hours);
+  const W = 504;
+  const H = 60;
+  const bw = W / 24;
+  return (
+    <svg className="mini-chart" viewBox={`0 0 ${W} ${H + 14}`} role="img" aria-label="Tasks by hour of day">
+      <line x1={0} x2={W} y1={H} y2={H} className="axis" />
+      {hours.map((n, h) => {
+        const hh = (n / max) * (H - 4);
+        return (
+          <rect key={h} x={h * bw + 1} y={H - hh} width={bw - 2} height={hh} rx={3} className="mark">
+            <title>{`${String(h).padStart(2, '0')}:00 · ${n}`}</title>
+          </rect>
+        );
+      })}
+      {[0, 6, 12, 18].map((h) => (
+        <text key={h} x={h * bw + 1} y={H + 12} className="tick">
+          {String(h).padStart(2, '0')}
+        </text>
+      ))}
+    </svg>
+  );
+}

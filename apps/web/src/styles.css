@@ -1219,3 +1219,49 @@ table.tbl {
 .isle-tile.active {
   border-color: var(--sakura);
 }
+
+.mini-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin-top: 6px;
+}
+.mini-chart .mark {
+  fill: var(--mint);
+}
+.mini-chart .mark:hover {
+  fill: var(--sky);
+}
+.mini-chart .axis {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.mini-chart .tick {
+  fill: var(--faint);
+  font-size: 10px;
+}
+.days-dots {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.days-dots span {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  position: relative;
+}
+.days-dots span.on {
+  background: var(--mint);
+  border-color: transparent;
+}
+.days-dots span[data-mark='★']::after {
+  content: '★';
+  position: absolute;
+  top: -10px;
+  right: -4px;
+  font-size: 10px;
+  color: var(--gold);
+}

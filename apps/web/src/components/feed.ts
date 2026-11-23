@@ -1,4 +1,4 @@
-import { ACHIEVEMENT_BY_ID, ITEM_BY_ID, RANKS, WORK_BY_ID, YOKAI, type FeedEvent } from '@towncoded/shared';
+import { ACHIEVEMENT_BY_ID, ITEM_BY_ID, QUEST_BY_ID, RANKS, WORK_BY_ID, YOKAI, type FeedEvent } from '@towncoded/shared';
 import type { Lang } from '../i18n';
 
 /** Turns a raw feed event into display data with localized names. */
@@ -13,6 +13,7 @@ export function enrich(e: FeedEvent, lang: Lang): Record<string, unknown> {
     d.badgeName = a ? `${a.icon} ${a.name[lang]}` : d.badge;
   }
   if (typeof d.rarity === 'string') d.rarityName = RARITY[lang][d.rarity] ?? d.rarity;
+  if (typeof d.quest === 'string') d.questName = QUEST_BY_ID.get(d.quest)?.name[lang] ?? d.quest;
   if (typeof d.emote === 'string') d.emoteIcon = EMOTE_ICON[d.emote] ?? '👋';
   return d;
 }

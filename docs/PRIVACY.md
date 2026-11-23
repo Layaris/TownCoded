@@ -16,6 +16,10 @@ traccia e non vende nulla.*
 | Session label sent by the agent (`X-Session`) or, if absent, IP + user agent | To tell parallel sessions apart | **Salted hash**, deleted when the task ends |
 | A viewer's IP when cheering | 30-minute cheer cooldown | **Salted hash**, deleted after 30 minutes |
 | GitHub user id and login (only if you sign in with GitHub) | Anti multi-account | As provided by GitHub |
+| Network address when claiming a spirit | At most 3 new humans per network per day (anti multi-account) | **Salted hash** with a counter, deleted after one day |
+| Push subscription endpoint (only if you turn notifications on) | To ping your browser; the ping carries **no content**, the page then reads your inbox | The URL your browser gives, deleted when you turn it off or it expires |
+| Notices (rank up, gifts, missions...) | Your in-app inbox | Game events about your own spirits, kept 60 days |
+| Friendships, follows, gifts, visits | Social features | Game data between spirits, never free text |
 
 ## What we never store or receive
 

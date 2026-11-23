@@ -36,7 +36,12 @@ export function placeAgents(world: WorldSnapshot): Placed[] {
   const working = world.agents.filter((a) => a.status === 'working').sort((a, b) => a.handle.localeCompare(b.handle));
   const waiting = world.agents.filter((a) => a.status === 'waiting');
   const household = new Map<string, number>();
-  return world.agents.map((agent) => {
+  // Guests from another island stand in front of their host's home; our own spirits away visiting are not drawn here.
+  const agents = world.agents.filter((a) => a.status !== 'visiting' || a.visit?.island === world.island.id);
+  return agents.map((agent) => {
+    if (agent.status === 'visiting' && agent.visit) {
+      return { agent, target: plotToWorld(agent.visit.plot, 0.9, 2.0), wander: null, lookAt: plotToWorld(agent.visit.plot, 0, 0), color: colorByTag.get(agent.ownerTag ?? '') ?? '#ffffff' };
+    }
     const color = (agent.ownerTag && colorByTag.get(agent.ownerTag)) || '#ffffff';
     const slot = agent.ownerTag ? slotByTag.get(agent.ownerTag) : undefined;
     const j = household.get(agent.ownerTag ?? '') ?? 0;
