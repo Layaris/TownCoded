@@ -8,7 +8,7 @@ import { api, type Leaderboard } from '../api';
 import { TopNav } from '../components/TopNav';
 import { Modal } from '../components/Modal';
 import { RankGrid } from '../components/Ranks';
-import { enrich } from '../components/feed';
+import { enrich, RARITY } from '../components/feed';
 import { nightAmount, townHour } from '../three/Atmosphere';
 import { setSoundPref, soundPref, startAmbient, stopAmbient } from '../sound';
 
@@ -424,9 +424,10 @@ function LeaderboardModal({ onClose }: { onClose: () => void }) {
                   <tr key={a.handle}>
                     <td>{i + 1}</td>
                     <td>
-                      <a href={`/a/${a.handle}`} onClick={onClose}>
+                      <a href={`/a/${a.handle}`} onClick={onClose} className={a.aura ? `aura aura-${a.aura}` : undefined} title={a.aura ? RARITY[lang][a.aura] : undefined}>
                         {a.name}
                       </a>
+                      {a.aura && <span aria-hidden="true"> {a.aura === 'legendary' ? '🌟' : a.aura === 'epic' ? '✨' : '·'}</span>}
                     </td>
                     <td style={{ color: r.color }}>
                       {r.letter} {r.title}

@@ -320,8 +320,9 @@ export function homeParts(tier: number, accent: string): Part[] {
   switch (tier) {
     case 0: {
       // Tent
+      // Striped in the owner's color, so every tent can be told apart from afar.
       const c = '#e9e1cf';
-      for (let i = 0; i < 6; i++) p.push(B(0, i * 1.6, 0, 14 - i * 2.3, 1.6, 14, i % 2 ? c : shade(c, 0.93)));
+      for (let i = 0; i < 6; i++) p.push(B(0, i * 1.6, 0, 14 - i * 2.3, 1.6, 14, i % 2 ? c : accent));
       p.push(B(0, 0, 7.05, 3, 5, 0.3, '#3a2b2b'));
       p.push(B(0, 9.6, 0, 0.8, 2, 0.8, '#8d6e4a'));
       p.push(B(0, 11.2, 0.8, 0.2, 1.6, 2, accent));

@@ -1,15 +1,25 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
-import { ITEM_BY_ID, RULES, WORK_BY_ID, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
+import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
 import { DECOR_SPOTS, decorParts, homeParts, petParts, treeParts, workParts } from './models';
 import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, plotPlacement, plotToWorld, workPlace } from './layout';
 import { Terrain } from './Terrain';
 import { V, glowMaterial, glowTexture, seeded } from './voxel';
 import { Vox } from './Vox';
 
+/** Who lives on each plot (by owner tag): shown on the name sign, lit windows while working. */
+export interface Resident {
+  name: string;
+  handle: string;
+  working: boolean;
+  /** A spirit of this human stands at home: its own name label already marks the plot. */
+  atHome: boolean;
+}
+
 interface IslandProps {
+  residents?: Map<string, Resident>;
   ascension: number;
   plots: PlotView[];
   completed: string[];
@@ -21,7 +31,7 @@ interface IslandProps {
   showLabels: boolean;
 }
 
-export function Island({ ascension, plots, completed, work, season, night, lang, seed, showLabels }: IslandProps) {
+export function Island({ residents, ascension, plots, completed, work, season, night, lang, seed, showLabels }: IslandProps) {
   const done = useMemo(() => new Set(completed), [completed]);
   const plotKey = plots.map((p) => `${p.slot}:${p.color}`).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -33,7 +43,7 @@ export function Island({ ascension, plots, completed, work, season, night, lang,
       <GreatTree season={season} />
       <Scenery season={season} seed={seed} />
       {plots.map((p) => (
-        <Plot key={p.slot} plot={p} season={season} night={night} />
+        <Plot key={p.slot} plot={p} season={season} night={night} resident={residents?.get(p.ownerTag)} showLabel={showLabels} />
       ))}
       <Works done={done} night={night} />
       {work && <Construction work={work} lang={lang} showLabel={showLabels} />}
@@ -108,32 +118,71 @@ function Scenery({ season, seed }: { season: SeasonTheme; seed: string }) {
   );
 }
 
-function Plot({ plot, season, night }: { plot: PlotView; season: SeasonTheme; night: number }) {
+function Plot({ plot, season, night, resident, showLabel }: { plot: PlotView; season: SeasonTheme; night: number; resident?: Resident; showLabel: boolean }) {
   const place = plotPlacement(plot.slot);
   const home = plotToWorld(plot.slot, 0, -1.1);
+  const sign = plotToWorld(plot.slot, 1.9, 2.1);
+  // Windows light up while the spirit works (and every night once there is a real home).
+  const lit = resident?.working ? 1 : plot.home > 0 && night > 0.4 ? night : 0;
   return (
     <group>
       <Vox model={`home:${plot.home}:${plot.color}`} parts={() => homeParts(plot.home, plot.color)} position={home} rotation={[0, place.ry, 0]} />
-      {plot.home > 0 && night > 0.4 && (
-        <sprite position={[home.x, 1, home.z]} scale={[3, 3, 1]}>
-          <spriteMaterial map={glowTexture()} color="#ffcf7a" transparent opacity={0.35 * night} depthWrite={false} blending={THREE.AdditiveBlending} />
+      {lit > 0 && (
+        <sprite position={[home.x, 0.9, home.z]} scale={[3, 3, 1]}>
+          <spriteMaterial map={glowTexture()} color="#ffcf7a" transparent opacity={Math.min(0.6, 0.35 * lit + (resident?.working ? 0.2 : 0))} depthWrite={false} blending={THREE.AdditiveBlending} />
         </sprite>
+      )}
+      {resident?.working && <WorkSmoke at={home} />}
+      {(plot.sets?.length ?? 0) > 0 && <SetOrbs at={home} colors={plot.sets!.map((s) => COLLECTION_BY_ID.get(s)?.color ?? '#ffffff')} />}
+      {plot.spotlight && <Spotlight at={home} />}
+      {/* Name sign in front of the home: always says whose plot it is. */}
+      <group position={sign} rotation={[0, place.ry, 0]}>
+        <Vox model={`sign:${plot.color}`} parts={() => signParts(plot.color)} />
+      </group>
+      {showLabel && resident && (!resident.atHome || plot.spotlight) && (
+        <Html position={[sign.x, 0.95, sign.z]} zIndexRange={[12, 0]} style={{ pointerEvents: 'none' }}>
+          <div className="label3d plot-sign">
+            <span className="tag">
+              <i style={{ background: plot.color }} />
+              {plot.spotlight ? '🏆 ' : '🏡 '}
+              {resident.name}
+              {(plot.homeVotes ?? 0) > 0 && <b style={{ color: '#ffd166' }}>♥{plot.homeVotes}</b>}
+            </span>
+          </div>
+        </Html>
       )}
       {plot.decor.map((d) => {
         const spot = DECOR_SPOTS[d.spot] ?? DECOR_SPOTS[0]!;
         const pos = plotToWorld(plot.slot, spot[0], spot[1]);
         const item = ITEM_BY_ID.get(d.item);
-        if (item?.slot === 'pet') return <Pet key={`${d.item}-${d.spot}`} id={d.item} home={pos} age={d.age ?? 0} />;
+        const rare = item?.capsule === 'epic' || item?.capsule === 'legendary' ? item.capsule : null;
+        if (item?.slot === 'pet') return <Pet key={`${d.item}-${d.spot}`} id={d.item} home={pos} age={d.age ?? 0} night={night} rare={rare} />;
         const glows = d.item === 'stone_lantern' || d.item === 'golden_lantern' || d.item === 'arcade_cabinet';
         // Living decorations keep growing for two months.
         const living = d.item === 'sakura_tree' || d.item === 'bamboo' || d.item === 'bonsai';
         const grow = living ? 0.75 + Math.min(1, (d.age ?? 0) / 60) * 0.5 : 1;
+        // Rare capsule prizes are drawn bigger, with their own little effect (looks only).
+        const scale = grow * (rare === 'legendary' ? 1.7 : rare === 'epic' ? 1.5 : 1);
         return (
           <group key={`${d.item}-${d.spot}`}>
-            <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} position={pos} rotation={[0, place.ry, 0]} scale={grow} />
-            {glows && night > 0.3 && (
-              <sprite position={[pos.x, 0.8, pos.z]} scale={[1.8, 1.8, 1]}>
-                <spriteMaterial map={glowTexture()} color={d.item === 'arcade_cabinet' ? '#7ee0ff' : '#ffd27a'} transparent opacity={0.6 * night} depthWrite={false} blending={THREE.AdditiveBlending} />
+            {d.item === 'golden_maneki' ? (
+              <Beckoning position={pos} ry={place.ry} scale={scale}>
+                <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} />
+              </Beckoning>
+            ) : (
+              <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} position={pos} rotation={[0, place.ry, 0]} scale={scale} />
+            )}
+            {rare && <Sparkles count={rare === 'legendary' ? 16 : 10} scale={[1.2, 1.4, 1.2]} position={[pos.x, 0.7, pos.z]} size={3} speed={0.4} color={item?.color ?? '#ffd166'} />}
+            {(glows || (d.item === 'spirit_fox_statue' && night > 0.2)) && night > 0.2 && (
+              <sprite position={[pos.x, d.item === 'spirit_fox_statue' ? 1 : 0.8, pos.z]} scale={d.item === 'spirit_fox_statue' ? [2.6, 2.6, 1] : [1.8, 1.8, 1]}>
+                <spriteMaterial
+                  map={glowTexture()}
+                  color={d.item === 'arcade_cabinet' ? '#7ee0ff' : d.item === 'spirit_fox_statue' ? '#bfe9ff' : '#ffd27a'}
+                  transparent
+                  opacity={0.6 * night}
+                  depthWrite={false}
+                  blending={THREE.AdditiveBlending}
+                />
               </sprite>
             )}
           </group>
@@ -143,8 +192,94 @@ function Plot({ plot, season, night }: { plot: PlotView; season: SeasonTheme; ni
   );
 }
 
-/** Pets grow: small as babies, full size as adults. */
-function Pet({ id, home, age }: { id: string; home: THREE.Vector3; age: number }) {
+/** A small wooden sign in the owner's color in front of every home. */
+function signParts(color: string): [number, number, number, number, number, number, string][] {
+  return [
+    [-0.4, 0, -0.4, 0.8, 5, 0.8, '#8d6e4a'],
+    [-2.6, 4.2, -0.3, 5.2, 2.6, 0.6, '#c9a66b'],
+    [-2.2, 4.6, 0.31, 4.4, 1.8, 0.1, color],
+  ];
+}
+
+/** The golden maneki-neko greets passers-by: a gentle beckoning sway. */
+function Beckoning({ position, ry, scale, children }: { position: THREE.Vector3; ry: number; scale: number; children: React.ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (!ref.current) return;
+    const t = performance.now() / 1000;
+    ref.current.rotation.set(Math.max(0, Math.sin(t * 3)) * 0.12, ry + Math.sin(t * 1.5) * 0.15, 0);
+  });
+  return (
+    <group ref={ref} position={position} scale={scale}>
+      {children}
+    </group>
+  );
+}
+
+/** Collections complete: colored orbs circling slowly above the home. */
+function SetOrbs({ at, colors }: { at: THREE.Vector3; colors: string[] }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (ref.current) ref.current.rotation.y = performance.now() / 2500;
+  });
+  return (
+    <group ref={ref} position={[at.x, 2.9, at.z]}>
+      {colors.flatMap((c, i) =>
+        [0, 1].map((k) => {
+          const a = ((i * 2 + k) / (colors.length * 2)) * Math.PI * 2;
+          return (
+            <sprite key={`${i}-${k}`} position={[Math.cos(a) * 1.4, Math.sin(a * 2) * 0.2, Math.sin(a) * 1.4]} scale={[0.7, 0.7, 1]}>
+              <spriteMaterial map={glowTexture()} color={c} transparent opacity={0.9} depthWrite={false} blending={THREE.AdditiveBlending} />
+            </sprite>
+          );
+        }),
+      )}
+    </group>
+  );
+}
+
+/** Last week's most beautiful home: a soft beam of light from the sky. */
+function Spotlight({ at }: { at: THREE.Vector3 }) {
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), []);
+  const ref = useRef<THREE.Mesh>(null);
+  useFrame(() => {
+    mat.opacity = 0.12 + Math.sin(performance.now() / 900) * 0.04;
+  });
+  return (
+    <group position={[at.x, 0, at.z]}>
+      <mesh ref={ref} position={[0, 6, 0]} material={mat}>
+        <cylinderGeometry args={[0.6, 2.4, 12, 24, 1, true]} />
+      </mesh>
+      <Sparkles count={20} scale={[3, 5, 3]} position={[0, 2.5, 0]} size={3} speed={0.3} color="#fff3a3" />
+    </group>
+  );
+}
+
+/** While the spirit works, a little smoke rises from the home. */
+function WorkSmoke({ at }: { at: THREE.Vector3 }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(() => {
+    const t = performance.now() / 1000;
+    ref.current?.children.forEach((c, i) => {
+      const k = (t * 0.3 + i / 4) % 1;
+      c.position.set(0.3 + Math.sin(t + i) * 0.15, 2.2 + k * 1.6, 0);
+      ((c as THREE.Sprite).material as THREE.SpriteMaterial).opacity = 0.3 * (1 - k);
+      c.scale.setScalar(0.4 + k * 0.8);
+    });
+  });
+  return (
+    <group ref={ref} position={[at.x, 0, at.z]}>
+      {Array.from({ length: 4 }, (_, i) => (
+        <sprite key={i}>
+          <spriteMaterial map={glowTexture()} color="#e8e8f0" transparent depthWrite={false} />
+        </sprite>
+      ))}
+    </group>
+  );
+}
+
+/** Pets grow: small as babies, full size as adults. Rare ones shine (the moon rabbit glows at night). */
+function Pet({ id, home, age, night = 0, rare = null }: { id: string; home: THREE.Vector3; age: number; night?: number; rare?: string | null }) {
   const growth = age < RULES.petYoungDays ? 0.6 : age < RULES.petAdultDays ? 0.8 : 1;
   const ref = useRef<THREE.Group>(null);
   const st = useRef({ goal: home.clone(), pos: home.clone(), next: 0, phase: Math.random() * 10 });
@@ -175,6 +310,12 @@ function Pet({ id, home, age }: { id: string; home: THREE.Vector3; age: number }
   return (
     <group ref={ref}>
       <Vox model={`pet:${id}`} parts={() => petParts(id)} scale={growth} />
+      {rare && <Sparkles count={8} scale={[0.9, 0.9, 0.9]} position={[0, 0.4, 0]} size={2.5} speed={0.4} color={rare === 'legendary' ? '#e9ecff' : '#ffd166'} />}
+      {id === 'moon_rabbit' && night > 0.2 && (
+        <sprite position={[0, 0.4, 0]} scale={[1.6, 1.6, 1]}>
+          <spriteMaterial map={glowTexture()} color="#d6dcff" transparent opacity={0.7 * night} depthWrite={false} blending={THREE.AdditiveBlending} />
+        </sprite>
+      )}
     </group>
   );
 }

@@ -41,7 +41,8 @@ export function worldToPlotLocal(slot: number, x: number, z: number): [number, n
 /** Where working spirits gather: a ring around the great tree in the plaza. */
 export function workSpot(index: number, count: number): THREE.Vector3 {
   const n = Math.max(count, 6);
-  const ring = index < 12 ? 2.6 : 4.4;
+  // The ring widens as more spirits work, so they (and their names) do not stand on each other.
+  const ring = index < 12 ? Math.min(4, 1.7 + Math.min(count, 12) * 0.19) : 5;
   const a = (index / Math.min(n, 12)) * Math.PI * 2 + (index >= 12 ? 0.25 : 0);
   return new THREE.Vector3(Math.cos(a) * ring, 0, Math.sin(a) * ring);
 }

@@ -1544,3 +1544,16 @@ body:has(.world-page) .daily-fab {
     flex-basis: 100%;
   }
 }
+
+/* Rare items: names glow in the leaderboard and plot lists (looks only). */
+.aura-rare, .rarity-rare { color: #7fb8ff; }
+.aura-epic, .rarity-epic { color: #ffd166; text-shadow: 0 0 8px rgba(255, 209, 102, 0.55); }
+.aura-legendary, .rarity-legendary { color: #e9ecff; text-shadow: 0 0 6px #b8a6ff, 0 0 14px rgba(184, 166, 255, 0.8); }
+
+/* Name signs in front of the homes: smaller and calmer than spirit names. */
+.label3d.plot-sign .tag {
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(20, 18, 31, 0.62);
+  padding: 0 7px;
+}

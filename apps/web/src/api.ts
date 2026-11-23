@@ -103,7 +103,8 @@ export interface Friend {
 }
 
 export interface Leaderboard {
-  byTasks: AgentView[];
+  /** `aura`: rarity of the rarest plot item the spirit's human owns (looks only). */
+  byTasks: (AgentView & { aura?: 'rare' | 'epic' | 'legendary' | null })[];
   byKi: { handle: string; name: string; ki: number }[];
 }
 

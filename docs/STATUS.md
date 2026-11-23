@@ -149,7 +149,7 @@ _Last update: 2026-11-23_
 ## Next up
 
 **Live since 2026-11-23** at https://towncoded.tyrigi.workers.dev (every push to
-`main` deploys after the tests). Tests: 103 engine + 22 worker, browser smoke.
+`main` deploys after the tests). Tests: 113 engine + 23 worker, browser smoke.
 See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
 then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
 messages, growth, legal pages, expansions.
@@ -213,3 +213,8 @@ messages, growth, legal pages, expansions.
   corrected the make-good. Docs refreshed for the next contributor.
 - 2026-11-23 — Verified install hooks live; short turns now add up to tasks,
   task budget of one per 2 real minutes (migration 16, `daily.short_task_ms`).
+- 2026-11-23 — Phase 2d: trading and homes from the website (sell, buy,
+  offers, swaps between friends, pet expeditions, capsules), collections,
+  weekly home vote with spotlight, rare item effects and leaderboard aura;
+  3D plot name signs, tents in the owner's color, lit windows and smoke while
+  working, crowded labels fan out. Migration 17.

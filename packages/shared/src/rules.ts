@@ -65,6 +65,19 @@ export const RULES = {
   marketMinPrice: 1,
   marketMaxPrice: 1_000_000,
   maxListingsPerAgent: 10,
+  /** Offers on a listing (Ki only, no escrow: the buyer must still have the Ki when the seller accepts). */
+  maxOffersPerAgent: 10,
+  offerHours: 72,
+  /** Item-for-item swaps between friends, confirmed by both. */
+  maxSwapsPerAgent: 5,
+  swapHours: 72,
+  /** Pet expeditions: a pet leaves for a few hours and brings back a capsule-style item. */
+  expeditionHours: 4,
+  expeditionsPerDay: 2,
+  /** Odds (percent) of what a pet brings back. Lower than the capsule machine: expeditions are free. */
+  expeditionOdds: { common: 85, rare: 14, epic: 1, legendary: 0 },
+  /** "Most beautiful home of the week": one vote per human per week, winner per island needs at least this many. */
+  homeContestMinVotes: 2,
 
   plotsPerIsland: 12,
   /** Islands founded for free; after that a sky bridge must be funded. */

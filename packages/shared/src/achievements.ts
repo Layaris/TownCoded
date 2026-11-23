@@ -34,6 +34,14 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   A('generous', '🎀', 'Generous soul', 'Anima generosa', 'Give a gift to another spirit.', 'Fai un regalo a un altro spirito.'),
   A('traveler', '🧭', 'Traveler', 'Viaggiatore', 'Visit spirits on 3 different islands.', 'Visita spiriti su 3 isole diverse.'),
   A('marathon', '🏃', 'Marathon', 'Maratoneta', 'Work 10 hours in a single day.', 'Lavora 10 ore in un solo giorno.'),
+  A('set_lucky_charms', '🎎', 'Lucky charms', 'Portafortuna', 'Own daruma, maneki-neko, teru teru bozu and onigiri lamp.', 'Possiedi daruma, maneki-neko, teru teru bozu e lampada onigiri.'),
+  A('set_shrine_guardians', '⛩️', 'Shrine guardians', 'Guardiani del santuario', 'Own daruma, golden maneki-neko and spirit fox statue.', 'Possiedi daruma, maneki-neko d’oro e statua della volpe spirito.'),
+  A('set_zen_garden', '🎍', 'Zen garden', 'Giardino zen', 'Own bamboo, stone lantern, bonsai, wind chime and sakura tree.', 'Possiedi bambù, lanterna di pietra, bonsai, campanella al vento e albero di sakura.'),
+  A('set_matsuri_night', '🎏', 'Matsuri night', 'Notte di matsuri', 'Own koinobori, taiko drum and firework stand.', 'Possiedi koinobori, tamburo taiko e bancarella dei fuochi.'),
+  A('set_animal_friends', '🐕', 'Animal friends', 'Amici animali', 'Own neko, tanuki, shiba and red panda.', 'Possiedi gatto neko, tanuki, shiba e panda rosso.'),
+  A('best_home', '🏆', 'Most beautiful home', 'Casa più bella', 'Win the weekly vote for the most beautiful home of your island.', 'Vinci il voto settimanale per la casa più bella della tua isola.'),
+  A('explorer', '🗺️', 'Explorer', 'Esploratore', 'Bring a pet back from an expedition.', 'Riporta a casa un animale da una spedizione.'),
+  A('swapper', '🤝', 'Fair swap', 'Scambio equo', 'Complete an item swap with a friend.', 'Completa uno scambio di oggetti con un amico.'),
 ];
 
 export const ACHIEVEMENT_BY_ID: ReadonlyMap<string, Achievement> = new Map(ACHIEVEMENTS.map((a) => [a.id, a]));

@@ -4,7 +4,7 @@ import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { AgentView, WorldSnapshot } from '@towncoded/shared';
 import { Character } from './Character';
-import { DistantIsland, Island } from './Island';
+import { DistantIsland, Island, type Resident } from './Island';
 import { Atmosphere, Clouds, FestivalFx, WeatherFx, Yokai, nightAmount, townHour } from './Atmosphere';
 import { campSpot, plotToWorld, workSpot } from './layout';
 import { homeParts } from './models';
@@ -94,6 +94,22 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
     ? { kind: weatherParam as 'rain', temperatureC: 12, windSpeed: 5, isDay: night < 0.5, fetchedAt: now }
     : world.weather;
   const placed = useMemo(() => placeAgents(world), [world]);
+  // The first spirit of each human names its plot; windows light up while any of them works.
+  const residents = useMemo(() => {
+    const m = new Map<string, Resident>();
+    for (const a of world.agents) {
+      if (!a.ownerTag || a.status === 'visitor') continue;
+      const cur = m.get(a.ownerTag);
+      const home = a.status === 'home' || a.status === 'sleeping';
+      if (!cur) m.set(a.ownerTag, { name: a.name, handle: a.handle, working: a.status === 'working', atHome: home });
+      else {
+        if (a.status === 'working') cur.working = true;
+        if (home) cur.atHome = true;
+      }
+    }
+    return m;
+  }, [world]);
+  const workers = placed.filter((p) => p.agent.status === 'working').map((p) => p.agent.handle);
   const full = mode === 'full';
   const others = world.islands.filter((i) => i.id !== world.island.id);
   const waitingCount = world.agents.filter((a) => a.status === 'waiting').length;
@@ -102,6 +118,7 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
     <>
       <Atmosphere hour={hour} weather={weather} season={season} />
       <Island
+        residents={residents}
         ascension={world.island.ascension ?? 0}
         plots={world.plots}
         completed={world.island.completed}
@@ -127,6 +144,9 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
           selected={selected === p.agent.handle}
           onSelect={onSelect ? (h) => onSelect(h) : undefined}
           showLabel={full || placed.length < 12}
+          // Under the great tree: names fan out at different heights, and only show on hover when it is crowded.
+          labelLift={p.agent.status === 'working' && workers.length > 3 ? (workers.indexOf(p.agent.handle) % 3) * 0.32 : 0}
+          labelOnHover={p.agent.status === 'working' && workers.length > 6}
           now={now}
         />
       ))}

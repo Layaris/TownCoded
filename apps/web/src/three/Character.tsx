@@ -1,5 +1,5 @@
 import { modelName } from '../modelName';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
@@ -31,6 +31,10 @@ export interface CharacterProps {
   selected?: boolean;
   onSelect?: (handle: string) => void;
   showLabel?: boolean;
+  /** Extra label height (world units), so crowded labels do not sit on top of each other. */
+  labelLift?: number;
+  /** In a crowd, the name shows only on hover or when selected. */
+  labelOnHover?: boolean;
   now: number;
   /** Static pose for avatar previews. */
   preview?: boolean;
@@ -38,7 +42,8 @@ export interface CharacterProps {
 
 const tmp = new THREE.Vector3();
 
-export function Character({ agent, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, now, preview }: CharacterProps) {
+export function Character({ agent, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, now, preview }: CharacterProps) {
+  const [hovered, setHovered] = useState(false);
   const group = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const legL = useRef<THREE.Mesh>(null);
@@ -144,9 +149,11 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
       }}
       onPointerOver={(e) => {
         e.stopPropagation();
+        setHovered(true);
         document.body.style.cursor = onSelect ? 'pointer' : '';
       }}
       onPointerOut={() => {
+        setHovered(false);
         document.body.style.cursor = '';
       }}
     >
@@ -184,8 +191,8 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
       )}
       {glowing && <Sparkles count={14} scale={[1.2, 1.8, 1.2]} position={[0, 1, 0]} size={4} speed={0.6} color="#ffd166" />}
 
-      {showLabel && (
-        <Html position={[0, sleeping ? 1.0 : 2.15, 0]} center={false} zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+      {showLabel && (!labelOnHover || hovered || selected) && (
+        <Html position={[0, (sleeping ? 1.0 : 2.15) + labelLift, 0]} center={false} zIndexRange={[hovered || selected ? 30 : 20, 0]} style={{ pointerEvents: 'none' }}>
           <div className="label3d">
             {(emote || sleeping || working) && (
               <div>

@@ -55,6 +55,13 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] Global chat for humans (72 h, filters, stickers, report/block), unread badge
 - [x] Players online + last seen; island HUD in the top bar
 
+## Phase 2d — Trading and homes (done)
+
+- [x] Market, decorations and capsules from the website (cookie routes `/session/act`, `/session/trade/:handle`)
+- [x] Offers on listings, item swaps between friends, pet expeditions
+- [x] Collections with badges and home effects; weekly "most beautiful home" vote with spotlight
+- [x] Rare items with effects and leaderboard aura; plot name signs, colored tents, lit windows, labels that do not overlap
+
 ## Later (decided, not now)
 
 - [ ] **Legal pages** on the site: privacy, terms, minimum age; trademark check of the name

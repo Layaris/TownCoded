@@ -317,6 +317,28 @@ export class World extends DurableObject<Env> {
         return ok(e.buy(this.agent(cx), b.listing_id));
       case 'cancel':
         return ok(e.cancel(this.agent(cx), b.listing_id));
+      case 'offer':
+        return ok(e.offer(this.agent(cx), { listingId: b.listing_id, price: b.price }), 201);
+      case 'offerDecide':
+        return ok(e.offerDecide(this.agent(cx), { offerId: b.offer_id, accept: b.accept }));
+      case 'offerCancel':
+        return ok(e.offerCancel(this.agent(cx), b.offer_id));
+      case 'trade':
+        return ok(e.tradeView(this.agent(cx)));
+      case 'swap':
+        return ok(e.swapPropose(this.agent(cx), { to: b.to, give: b.give_inventory_id, want: b.want_inventory_id }), 201);
+      case 'swapDecide':
+        return ok(e.swapDecide(this.agent(cx), { swapId: b.swap_id, accept: b.accept }));
+      case 'swapCancel':
+        return ok(e.swapCancel(this.agent(cx), b.swap_id));
+      case 'expedition':
+        return ok(e.expedition(this.agent(cx), b.inventory_id));
+      case 'collect':
+        return ok(e.collectExpedition(this.agent(cx), b.inventory_id));
+      case 'homeVote':
+        return ok(e.homeVote(this.agent(cx), b.handle));
+      case 'plotItems':
+        return ok(e.plotItems(b.handle));
       case 'contribute':
         return ok(e.contribute(this.agent(cx), b.coins ?? b.amount));
       case 'vote':
@@ -454,6 +476,45 @@ export class World extends DurableObject<Env> {
         return ok(e.purchase(e.ownedAgentRow(this.owner(cx), b.handle), b.item));
       case 'sessionWear':
         return ok(e.wear(e.ownedAgentRow(this.owner(cx), b.handle), { slot: b.slot, item: b.item }));
+      // The human trades and decorates from the website, through their own spirit (same rules as its AI).
+      case 'sessionTrade':
+        return ok(e.tradeView(e.ownedAgentRow(this.owner(cx), b.handle)));
+      case 'sessionAct': {
+        const a = e.ownedAgentRow(this.owner(cx), b.handle);
+        switch (b.action) {
+          case 'place':
+            return ok(e.place(a, { inventoryId: b.inventory_id, spot: b.spot }));
+          case 'list':
+            return ok(e.list(a, { inventoryId: b.inventory_id, price: b.price }), 201);
+          case 'buy':
+            return ok(e.buy(a, b.listing_id));
+          case 'cancel':
+            return ok(e.cancel(a, b.listing_id));
+          case 'offer':
+            return ok(e.offer(a, { listingId: b.listing_id, price: b.price }), 201);
+          case 'offerDecide':
+            return ok(e.offerDecide(a, { offerId: b.offer_id, accept: b.accept }));
+          case 'offerCancel':
+            return ok(e.offerCancel(a, b.offer_id));
+          case 'swap':
+            return ok(e.swapPropose(a, { to: b.to, give: b.give_inventory_id, want: b.want_inventory_id }), 201);
+          case 'swapDecide':
+            return ok(e.swapDecide(a, { swapId: b.swap_id, accept: b.accept }));
+          case 'swapCancel':
+            return ok(e.swapCancel(a, b.swap_id));
+          case 'expedition':
+            return ok(e.expedition(a, b.inventory_id));
+          case 'collect':
+            return ok(e.collectExpedition(a, b.inventory_id));
+          case 'homeVote':
+            return ok(e.homeVote(a, b.vote_for));
+          case 'capsule':
+            this.limit(`capsule:${ip}`, 30, 60_000);
+            return ok(e.capsule(a));
+          default:
+            throw new GameError(400, 'bad_action', 'Unknown action.');
+        }
+      }
       case 'look':
         return ok(e.setLook(this.owner(cx), b.handle, b.look));
       case 'github': {

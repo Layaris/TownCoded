@@ -54,6 +54,12 @@ export interface PlotView {
   color: string;
   home: number;
   decor: PlotItemView[];
+  /** Collections the owner has complete right now (effect on the home). */
+  sets?: string[];
+  /** Last week's winner of the island's "most beautiful home" vote. */
+  spotlight?: boolean;
+  /** Votes received this week in the home contest. */
+  homeVotes?: number;
 }
 
 export interface WorkView {

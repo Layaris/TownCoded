@@ -9,6 +9,7 @@ const AvatarStage = lazy(() => import('../three/AvatarStage').then((m) => ({ def
 import { Inbox } from '../components/Inbox';
 import { StatsPanel } from '../components/StatsPanel';
 import { ShopPanel } from '../components/ShopPanel';
+import { PlotPanel } from '../components/PlotPanel';
 import { AiKeys } from '../components/AiKeys';
 import { AdminConsole } from '../components/AdminConsole';
 
@@ -154,6 +155,7 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
   const [showStats, setShowStats] = useState(false);
   const [saved, setSaved] = useState(false);
   const [showShop, setShowShop] = useState(false);
+  const [showPlot, setShowPlot] = useState(false);
   const rank = RANKS[agent.level]!;
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -256,6 +258,11 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
           <button className="btn small primary" onClick={() => setShowShop(!showShop)} aria-expanded={showShop}>
             🛍 {t.shopUi.open}
           </button>
+          {agent.island && (
+            <button className="btn small primary" onClick={() => setShowPlot(!showPlot)} aria-expanded={showPlot}>
+              🏡 {t.plotUi.open}
+            </button>
+          )}
           <button className="btn small" onClick={() => setShowStats(!showStats)} aria-expanded={showStats}>
             📊 {t.stats.open}
           </button>
@@ -267,6 +274,7 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
       <AiKeys keys={agent.keys} working={agent.keys.map((_, i) => agent.ais[i]?.working ?? false)} onChange={onChange} />
       {agent.clan && <ClanManager handle={agent.handle} tag={agent.clan.tag} />}
       {showShop && <ShopPanel handle={agent.handle} wearing={{ outfit: agent.outfit, head: agent.head, accessory: agent.accessory }} onChange={onChange} />}
+      {showPlot && <PlotPanel handle={agent.handle} onChange={onChange} />}
       {showStats && <StatsPanel handle={agent.handle} />}
       {error && <p className="error">{error}</p>}
     </div>

@@ -394,6 +394,53 @@ export const MIGRATIONS: string[][] = [
   // 16: short turns add up to tasks too: every minTaskMinutes of short work counts as one task. Kept apart
   // from short_ms (the pay bank) because short parallel sessions are already paid through the shared time.
   [`ALTER TABLE daily ADD COLUMN short_task_ms INTEGER NOT NULL DEFAULT 0`],
+  // 17: offers on listings, item swaps between friends, pet expeditions, weekly home contest.
+  [
+    `CREATE TABLE offers (
+      id INTEGER PRIMARY KEY,
+      listing_id INTEGER NOT NULL,
+      buyer_agent INTEGER NOT NULL,
+      price INTEGER NOT NULL,
+      created_at INTEGER NOT NULL
+    )`,
+    `CREATE UNIQUE INDEX offers_unique ON offers(listing_id, buyer_agent)`,
+    `CREATE INDEX offers_buyer ON offers(buyer_agent)`,
+    `CREATE TABLE swaps (
+      id INTEGER PRIMARY KEY,
+      from_agent INTEGER NOT NULL,
+      to_agent INTEGER NOT NULL,
+      give_inv INTEGER NOT NULL,
+      want_inv INTEGER NOT NULL,
+      created_at INTEGER NOT NULL
+    )`,
+    `CREATE INDEX swaps_to ON swaps(to_agent)`,
+    `CREATE INDEX swaps_from ON swaps(from_agent)`,
+    `CREATE TABLE expeditions (
+      inventory_id INTEGER PRIMARY KEY,
+      owner_id INTEGER NOT NULL,
+      agent_id INTEGER NOT NULL,
+      started_at INTEGER NOT NULL,
+      returns_at INTEGER NOT NULL
+    )`,
+    `CREATE INDEX expeditions_owner ON expeditions(owner_id)`,
+    `ALTER TABLE daily ADD COLUMN expeditions INTEGER NOT NULL DEFAULT 0`,
+    `CREATE TABLE home_votes (
+      week INTEGER NOT NULL,
+      voter_owner INTEGER NOT NULL,
+      plot_owner INTEGER NOT NULL,
+      island_id INTEGER NOT NULL,
+      at INTEGER NOT NULL,
+      PRIMARY KEY (week, voter_owner)
+    )`,
+    `CREATE INDEX home_votes_island ON home_votes(week, island_id)`,
+    `CREATE TABLE home_winners (
+      week INTEGER NOT NULL,
+      island_id INTEGER NOT NULL,
+      owner_id INTEGER NOT NULL,
+      votes INTEGER NOT NULL,
+      PRIMARY KEY (week, island_id)
+    )`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

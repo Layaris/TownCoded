@@ -1,0 +1,237 @@
+import { useEffect, useState } from 'react';
+import { COLLECTIONS, ITEM_BY_ID, RULES } from '@towncoded/shared';
+import { api, ApiError } from '../api';
+import { duration, fmt, useLang } from '../i18n';
+import { RARITY } from './feed';
+
+export interface TradeView {
+  balance: number;
+  items: { id: number; item: string; spot: number | null; serial: number | null; listing: { listingId: string; price: number } | null; awayUntil: number | null }[];
+  decorSpots: number;
+  storage: number;
+  offersIn: { offerId: string; price: number; item: string; from: { handle: string; name: string } }[];
+  offersOut: { offerId: string; price: number; listed: number; item: string; seller: { handle: string; name: string } }[];
+  swapsIn: { swapId: string; give: string; want: string; from: { handle: string; name: string } }[];
+  swapsOut: { swapId: string; give: string; want: string; to: { handle: string; name: string } }[];
+  expeditions: { today: number; perDay: number; hours: number };
+  homeVote: string | null;
+}
+
+/** The human decorates, sells, sends pets exploring and answers offers and swaps, through their own spirit. */
+export function PlotPanel({ handle, onChange }: { handle: string; onChange: () => void }) {
+  const { t, lang } = useLang();
+  const p = t.plotUi;
+  const [data, setData] = useState<TradeView | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const name = (id: string) => ITEM_BY_ID.get(id)?.name[lang] ?? id;
+  const load = () =>
+    api
+      .get<TradeView>(`/session/trade/${handle}`)
+      .then(setData)
+      .catch(() => setData(null));
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handle]);
+
+  const act = async (body: Record<string, unknown>, ok: string | ((r: Record<string, unknown>) => string) = p.done) => {
+    setMsg(null);
+    try {
+      const r = await api.post<Record<string, unknown>>('/session/act', { handle, ...body });
+      setMsg(r && r.ok === false ? t.tradeErrors[String(r.reason)] ?? String(r.reason ?? t.common.error) : typeof ok === 'function' ? ok(r) : ok);
+      await load();
+      onChange();
+    } catch (e) {
+      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+    }
+  };
+
+  if (!data) return <p className="faint">{t.common.loading}</p>;
+  const used = new Set(data.items.filter((i) => i.spot != null).map((i) => i.spot!));
+  const firstFree = Array.from({ length: data.decorSpots }, (_, i) => i).find((i) => !used.has(i));
+  const owned = new Set(data.items.map((i) => i.item));
+  const left = data.expeditions.perDay - data.expeditions.today;
+  const placed = data.items.filter((i) => i.spot != null);
+  const stored = data.items.filter((i) => i.spot == null);
+
+  const row = (i: TradeView['items'][number]) => {
+    const def = ITEM_BY_ID.get(i.item);
+    const rarity = def?.capsule && def.capsule !== 'common' ? def.capsule : null;
+    const away = i.awayUntil != null;
+    return (
+      <div key={i.id} className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+        <span className="row" style={{ gap: 6 }}>
+          <span className="swatch" style={{ background: def?.color ?? '#888', width: 14, height: 14 }} aria-hidden="true" />
+          <span className={rarity ? `rarity-${rarity}` : undefined}>
+            {name(i.item)}
+            {i.serial ? ` #${i.serial}` : ''}
+          </span>
+          {rarity && <span className="faint" style={{ fontSize: 12 }}>· {RARITY[lang][rarity]}</span>}
+          {i.spot != null && <span className="faint" style={{ fontSize: 12 }}>· {p.spot(i.spot)}</span>}
+          {i.listing && <span className="chip">{p.listed(i.listing.price)}</span>}
+          {away && <span className="chip">{p.away(duration(Math.max(0, i.awayUntil! - Date.now()), lang))}</span>}
+        </span>
+        <span className="row" style={{ gap: 4 }}>
+          {away ? (
+            i.awayUntil! <= Date.now() && (
+              <button className="btn small primary" onClick={() => act({ action: 'collect', inventory_id: i.id }, (r) => p.capsuleGot(name(String(r.item)), RARITY[lang][String(r.rarity)] ?? ''))}>
+                🎁 {p.collect}
+              </button>
+            )
+          ) : i.listing ? (
+            <button className="btn small" onClick={() => act({ action: 'cancel', listing_id: i.listing!.listingId })}>
+              {p.withdraw}
+            </button>
+          ) : (
+            <>
+              {i.spot != null ? (
+                <button className="btn small" onClick={() => act({ action: 'place', inventory_id: i.id, spot: null })}>
+                  {p.store}
+                </button>
+              ) : (
+                firstFree != null && (
+                  <button className="btn small" onClick={() => act({ action: 'place', inventory_id: i.id, spot: firstFree })}>
+                    {p.place}
+                  </button>
+                )
+              )}
+              {def?.slot === 'pet' && left > 0 && (
+                <button className="btn small" onClick={() => act({ action: 'expedition', inventory_id: i.id })}>
+                  🧭 {p.expedition}
+                </button>
+              )}
+              {def?.tradable && (
+                <button
+                  className="btn small"
+                  onClick={() => {
+                    const v = prompt(p.sellPrompt(name(i.item)), String(def.price || 50));
+                    const price = Number(v);
+                    if (v && Number.isInteger(price) && price > 0) void act({ action: 'list', inventory_id: i.id, price });
+                  }}
+                >
+                  {p.sell}
+                </button>
+              )}
+            </>
+          )}
+        </span>
+      </div>
+    );
+  };
+
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <b>🏡 {p.title}</b>
+        <span className="ki">{fmt(data.balance, lang)}</span>
+      </div>
+      <button
+        className="btn small"
+        disabled={data.balance < RULES.capsulePrice}
+        onClick={() => act({ action: 'capsule' }, (r) => p.capsuleGot(name(String(r.item)), RARITY[lang][String(r.rarity)] ?? ''))}
+      >
+        🎰 {p.capsule(RULES.capsulePrice)}
+      </button>
+      {msg && <p className="dim" style={{ margin: 0 }}>{msg}</p>}
+
+      {data.offersIn.length > 0 && (
+        <div className="manage">
+          <b>{p.offersIn}</b>
+          {data.offersIn.map((o) => (
+            <div key={o.offerId} className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+              <span>{p.offerFrom(o.from.name, o.price, name(o.item))}</span>
+              <span className="row" style={{ gap: 4 }}>
+                <button className="btn small primary" onClick={() => act({ action: 'offerDecide', offer_id: o.offerId, accept: true })}>
+                  {p.accept}
+                </button>
+                <button className="btn small" onClick={() => act({ action: 'offerDecide', offer_id: o.offerId, accept: false })}>
+                  {p.decline}
+                </button>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      {data.swapsIn.length > 0 && (
+        <div className="manage">
+          <b>{p.swapsIn}</b>
+          {data.swapsIn.map((w) => (
+            <div key={w.swapId} className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+              <span>{p.swapFrom(w.from.name, name(w.give), name(w.want))}</span>
+              <span className="row" style={{ gap: 4 }}>
+                <button className="btn small primary" onClick={() => act({ action: 'swapDecide', swap_id: w.swapId, accept: true })}>
+                  {p.accept}
+                </button>
+                <button className="btn small" onClick={() => act({ action: 'swapDecide', swap_id: w.swapId, accept: false })}>
+                  {p.decline}
+                </button>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {data.items.length === 0 && <p className="faint" style={{ margin: 0 }}>{p.empty}</p>}
+      {placed.length > 0 && (
+        <div className="stack" style={{ gap: 4 }}>
+          <span className="dim" style={{ fontSize: 13 }}>
+            {p.placed} · {placed.length}/{data.decorSpots}
+          </span>
+          {placed.map(row)}
+        </div>
+      )}
+      {stored.length > 0 && (
+        <div className="stack" style={{ gap: 4 }}>
+          <span className="dim" style={{ fontSize: 13 }}>
+            {p.stored} · {data.items.length}/{data.storage}
+          </span>
+          {stored.map(row)}
+        </div>
+      )}
+      {data.items.some((i) => ITEM_BY_ID.get(i.item)?.slot === 'pet') && (
+        <p className="faint" style={{ margin: 0, fontSize: 12 }}>
+          🧭 {p.expeditionNote(data.expeditions.hours, Math.max(0, left))}
+        </p>
+      )}
+
+      {(data.offersOut.length > 0 || data.swapsOut.length > 0) && (
+        <div className="stack" style={{ gap: 4 }}>
+          {data.offersOut.length > 0 && <span className="dim" style={{ fontSize: 13 }}>{p.offersOut}</span>}
+          {data.offersOut.map((o) => (
+            <div key={o.offerId} className="row" style={{ justifyContent: 'space-between', gap: 6 }}>
+              <span>{p.offerTo(o.price, name(o.item), o.seller.name, o.listed)}</span>
+              <button className="btn small" onClick={() => act({ action: 'offerCancel', offer_id: o.offerId })}>
+                {p.cancel}
+              </button>
+            </div>
+          ))}
+          {data.swapsOut.length > 0 && <span className="dim" style={{ fontSize: 13 }}>{p.swapsOut}</span>}
+          {data.swapsOut.map((w) => (
+            <div key={w.swapId} className="row" style={{ justifyContent: 'space-between', gap: 6 }}>
+              <span>{p.swapTo(w.to.name, name(w.give), name(w.want))}</span>
+              <button className="btn small" onClick={() => act({ action: 'swapCancel', swap_id: w.swapId })}>
+                {p.cancel}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="stack" style={{ gap: 4 }}>
+        <span className="dim" style={{ fontSize: 13 }}>✨ {p.sets}</span>
+        {COLLECTIONS.map((c) => {
+          const have = c.items.filter((i) => owned.has(i)).length;
+          const done = have === c.items.length;
+          return (
+            <div key={c.id} className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+              <span style={{ color: done ? c.color : undefined, fontWeight: done ? 800 : undefined }}>{c.name[lang]}</span>
+              <span className="faint" style={{ fontSize: 12 }}>
+                {done ? `✓ ${p.setDone}` : c.items.map((i) => (owned.has(i) ? `✓ ${name(i)}` : `· ${name(i)}`)).join('  ')}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

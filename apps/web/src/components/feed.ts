@@ -5,6 +5,8 @@ import type { Lang } from '../i18n';
 export function enrich(e: FeedEvent, lang: Lang): Record<string, unknown> {
   const d: Record<string, unknown> = { ...e.data };
   if (typeof d.item === 'string') d.itemName = ITEM_BY_ID.get(d.item)?.name[lang] ?? d.item;
+  // Other item fields of swaps and expeditions.
+  for (const k of ['pet', 'got', 'gave', 'give', 'want'] as const) if (typeof d[k] === 'string') d[`${k}Name`] = ITEM_BY_ID.get(d[k] as string)?.name[lang] ?? d[k];
   if (typeof d.work === 'string') d.workName = WORK_BY_ID.get(d.work)?.name[lang] ?? d.work;
   if (typeof d.yokai === 'string') d.yokaiName = YOKAI.find((y) => y.id === d.yokai)?.name[lang] ?? d.yokai;
   if (typeof d.level === 'number') d.levelTitle = RANKS[d.level]?.title;
@@ -18,7 +20,7 @@ export function enrich(e: FeedEvent, lang: Lang): Record<string, unknown> {
   return d;
 }
 
-const RARITY: Record<Lang, Record<string, string>> = {
+export const RARITY: Record<Lang, Record<string, string>> = {
   en: { common: 'common', rare: 'rare', epic: 'epic', legendary: 'legendary' },
   it: { common: 'comune', rare: 'rara', epic: 'epica', legendary: 'leggendaria' },
 };

@@ -50,6 +50,7 @@ export default function AgentPage({ handle }: { handle: string }) {
               </a>
             )}
           </div>
+          {data.home && <HomeActions handle={a.handle} island={data.home.island} />}
         </div>
         <div className="stack">
           <div>
@@ -234,5 +235,114 @@ function FollowButton({ handle }: { handle: string }) {
     <button className="btn small" onClick={toggle} aria-pressed={state === 'on'}>
       {state === 'on' ? t.social.unfollow : `⭐ ${t.social.follow}`}
     </button>
+  );
+}
+
+/** Signed-in visitors: vote this home for the week and propose an item-for-item swap. Ids and numbers only. */
+function HomeActions({ handle, island }: { handle: string; island: number }) {
+  const { t, lang } = useLang();
+  const h = t.homeUi;
+  const [me, setMe] = useState<{ handle: string; island: number | null } | null>(null);
+  const [mine, setMine] = useState<{ id: number; item: string }[]>([]);
+  const [theirs, setTheirs] = useState<{ inventoryId: string; item: string }[]>([]);
+  const [voted, setVoted] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [give, setGive] = useState('');
+  const [want, setWant] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const name = (id: string) => ITEM_BY_ID.get(id)?.name[lang] ?? id;
+
+  useEffect(() => {
+    api
+      .get<SessionInfo | { signedIn: false }>('/session')
+      .then(async (s) => {
+        if (!('ownerTag' in s) || s.agents.some((x) => x.handle === handle)) return;
+        const a = s.agents.find((x) => !x.revoked);
+        if (!a) return;
+        setMe({ handle: a.handle, island: s.plot?.island ?? null });
+        const tv = await api.get<{ items: { id: number; item: string; listing: unknown; awayUntil: number | null }[]; homeVote: string | null }>(`/session/trade/${a.handle}`);
+        setVoted(tv.homeVote);
+        setMine(tv.items.filter((i) => ITEM_BY_ID.get(i.item)?.tradable && !i.listing && i.awayUntil == null));
+      })
+      .catch(() => undefined);
+  }, [handle]);
+
+  if (!me) return null;
+  const run = async (body: Record<string, unknown>, ok: string) => {
+    setMsg(null);
+    try {
+      await api.post('/session/act', { handle: me.handle, ...body });
+      setMsg(ok);
+      return true;
+    } catch (e) {
+      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      return false;
+    }
+  };
+  const openSwap = () => {
+    setOpen(!open);
+    if (!open)
+      api
+        .get<{ items: { inventoryId: string; item: string }[] }>(`/agents/${handle}/items`)
+        .then((r) => setTheirs(r.items))
+        .catch(() => setTheirs([]));
+  };
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        {me.island === island &&
+          (voted === handle ? (
+            <span className="chip">🏆 {h.voted}</span>
+          ) : (
+            <button className="btn small" title={h.note} onClick={async () => (await run({ action: 'homeVote', vote_for: handle }, '🏆 ' + h.voted)) && setVoted(handle)}>
+              🏆 {h.vote}
+            </button>
+          ))}
+        <button className="btn small" onClick={openSwap} aria-expanded={open}>
+          🤝 {h.swap}
+        </button>
+      </div>
+      {open && (
+        <div className="manage">
+          <span className="faint" style={{ fontSize: 12 }}>{h.swapNote}</span>
+          {mine.length === 0 || theirs.length === 0 ? (
+            <span className="faint">{h.nothing}</span>
+          ) : (
+            <>
+              <label className="row" style={{ gap: 6 }}>
+                {h.swapGive}
+                <select className="input" style={{ width: 'auto' }} value={give} onChange={(e) => setGive(e.target.value)}>
+                  <option value="">—</option>
+                  {mine.map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {name(i.item)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="row" style={{ gap: 6 }}>
+                {h.swapWant}
+                <select className="input" style={{ width: 'auto' }} value={want} onChange={(e) => setWant(e.target.value)}>
+                  <option value="">—</option>
+                  {theirs.map((i) => (
+                    <option key={i.inventoryId} value={i.inventoryId}>
+                      {name(i.item)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="btn small primary"
+                disabled={!give || !want}
+                onClick={() => run({ action: 'swap', to: handle, give_inventory_id: Number(give), want_inventory_id: want }, h.swapSent)}
+              >
+                {h.swapSend}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {msg && <p className="dim" style={{ margin: 0 }}>{msg}</p>}
+    </div>
   );
 }

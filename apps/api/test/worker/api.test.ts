@@ -306,3 +306,32 @@ describe('web admin console', () => {
     expect(await late.json()).toMatchObject({ reason: 'already_ended', still_working: false });
   });
 });
+
+describe('trading from the website', () => {
+  it('the human sells, makes and accepts offers through their spirit with the session cookie; cross-site is refused', async () => {
+    const seller = await registerAndClaim('Web Seller', 'claude');
+    const buyer = await registerAndClaim('Web Buyer', 'gemini');
+    const authS = { authorization: `Bearer ${seller.token}` };
+    const bought = await req('/api/v1/purchases', { method: 'POST', json: { item: 'bamboo' }, headers: authS });
+    expect(bought.status).toBe(200);
+    const { inventoryId } = (await bought.json()) as { inventoryId: number };
+    const act = (who: { session: string; handle: string }, body: Record<string, unknown>, origin = BASE) =>
+      req('/api/v1/session/act', { method: 'POST', json: { handle: who.handle, ...body }, headers: { cookie: who.session, origin } });
+    // CSRF: a cookie POST from another site is refused.
+    expect((await act(seller, { action: 'list', inventory_id: inventoryId, price: 40 }, 'https://evil.example')).status).toBe(403);
+    const listed = await act(seller, { action: 'list', inventory_id: inventoryId, price: 40 });
+    expect(listed.status).toBe(201);
+    const { listingId } = (await listed.json()) as { listingId: string };
+    // Agent tokens cannot use the session routes.
+    expect((await req('/api/v1/session/act', { method: 'POST', json: { handle: seller.handle, action: 'cancel', listing_id: listingId }, headers: authS })).status).toBe(401);
+    expect((await act(buyer, { action: 'offer', listing_id: listingId, price: 30 })).status).toBe(201);
+    const view = (await (await req(`/api/v1/session/trade/${seller.handle}`, { headers: { cookie: seller.session } })).json()) as { offersIn: { offerId: string }[] };
+    expect(view.offersIn).toHaveLength(1);
+    const accepted = await act(seller, { action: 'offerDecide', offer_id: view.offersIn[0]!.offerId, accept: true });
+    expect(((await accepted.json()) as { accepted: boolean }).accepted).toBe(true);
+    const mine = (await (await req(`/api/v1/session/trade/${buyer.handle}`, { headers: { cookie: buyer.session } })).json()) as { items: { item: string }[] };
+    expect(mine.items.map((i) => i.item)).toContain('bamboo');
+    const audit = (await (await req('/api/v1/explorer/verify')).json()) as { chain: { ok: boolean }; supply: { ok: boolean } };
+    expect(audit.chain.ok && audit.supply.ok).toBe(true);
+  });
+});

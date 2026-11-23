@@ -63,6 +63,8 @@ import {
   checkChat,
   CHAT_MAX,
   STICKER_BY_ID,
+  completedCollections,
+  COLLECTION_BY_ID,
 } from '@towncoded/shared';
 import { migrate, type Row, type SqlValue, type Storage } from './db.js';
 import { isPushEndpoint } from '../push.js';
@@ -1814,7 +1816,10 @@ export class Engine {
           a.owner_id,
         );
         if (!inv || inv.listed || !ITEM_BY_ID.get(inv.item)?.tradable) fail(404, 'not_owned', 'No such giftable item on your plot.');
+        if (this.away(inv!.id)) fail(409, 'on_expedition', 'That pet is away on an expedition.');
         this.run(`UPDATE inventory SET owner_id = ?, spot = ?, acquired_at = ? WHERE id = ?`, to.owner_id, this.freeSpot(to.owner_id!), this.now(), inv!.id);
+        this.dropSwapsOf(inv!.id);
+        this.plotBadges(to, toIsland);
         this.run(`INSERT INTO daily (agent_id, day, gift_items) VALUES (?, ?, 1) ON CONFLICT(agent_id, day) DO UPDATE SET gift_items = gift_items + 1`, a.id, day);
         given = { item: inv!.item };
         this.markDirty(toIsland);
@@ -2203,6 +2208,7 @@ export class Engine {
         a.owner_id ?? -1,
       );
       if (!inv) fail(404, 'not_owned', 'No such item on your plot.');
+      if (this.away(inv!.id)) fail(409, 'on_expedition', 'That pet is away on an expedition.');
       const spot = input.spot == null ? null : Number(input.spot);
       if (spot !== null && !(Number.isInteger(spot) && spot >= 0 && spot < RULES.decorSpots)) fail(400, 'bad_spot', `spot must be 0-${RULES.decorSpots - 1} or null.`);
       if (spot !== null) this.run(`UPDATE inventory SET spot = NULL WHERE owner_id = ? AND spot = ?`, a.owner_id, spot);
@@ -2317,6 +2323,8 @@ export class Engine {
     const rows = this.all<{ item: string }>(`SELECT item FROM inventory WHERE owner_id = ?`, a.owner_id);
     if (rows.some((r) => ITEM_BY_ID.get(r.item)?.slot === 'pet')) this.award(a.id, 'first_pet', islandId);
     if (rows.length >= 5) this.award(a.id, 'gardener', islandId);
+    // Collections: the badge is earned once; the effect on the home follows what is owned now.
+    for (const id of completedCollections(rows.map((r) => r.item))) this.award(a.id, COLLECTION_BY_ID.get(id)!.badge, islandId);
   }
 
   // ---------------------------------------------------------------------------
@@ -2771,6 +2779,7 @@ export class Engine {
       );
       if (!inv) fail(404, 'not_owned', 'No such item on your plot. See GET /me for inventory ids.');
       if (!ITEM_BY_ID.get(inv!.item)?.tradable) fail(409, 'not_tradable', 'This item cannot be sold.');
+      if (this.away(inv!.id)) fail(409, 'on_expedition', 'That pet is away on an expedition.');
       if (inv!.listed) fail(409, 'already_listed', 'Already on the market.');
       const mine = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM listings WHERE seller_agent = ?`, a.id)!.n);
       if (mine >= RULES.maxListingsPerAgent) fail(409, 'too_many_listings', `At most ${RULES.maxListingsPerAgent} listings.`);
@@ -2787,30 +2796,41 @@ export class Engine {
     const listingId = Number(String(listingRaw).replace(/^lst_/, ''));
     return this.tx(() => {
       const buyer = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
-      if (buyer.owner_id == null) fail(403, 'not_claimed', 'Only claimed agents can buy.');
-      if (!this.plotOf(buyer.owner_id)) fail(409, 'no_plot', 'You need a plot to receive items.');
       const l = this.get<{ id: number; inventory_id: number; seller_agent: number; price: number }>(`SELECT * FROM listings WHERE id = ?`, listingId);
       if (!l) fail(404, 'listing_not_found', 'That listing is gone.');
-      const seller = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, l!.seller_agent)!;
-      if (seller.owner_id === buyer.owner_id) fail(409, 'own_listing', 'You cannot buy from your own agents.');
-      const inv = this.get<{ id: number; item: string; serial: number | null }>(`SELECT id, item, serial FROM inventory WHERE id = ?`, l!.inventory_id)!;
-      const fee = Math.floor(l!.price * RULES.marketFee);
-      const sellerIsland = this.islandOfAgent(seller);
-      this.transfer('trade', `agent:${buyer.id}`, `agent:${seller.id}`, l!.price - fee, `${inv.item}`);
-      if (fee > 0) this.transfer('fee', `agent:${buyer.id}`, `island:${sellerIsland}`, fee, `${inv.item}`);
-      this.run(`DELETE FROM listings WHERE id = ?`, l!.id);
-      this.run(`UPDATE inventory SET owner_id = ?, spot = ?, listed = 0, acquired_at = ? WHERE id = ?`, buyer.owner_id, this.freeSpot(buyer.owner_id!), this.now(), inv.id);
-      this.run(`INSERT INTO trades (item, serial, price, seller_agent, buyer_agent, at) VALUES (?, ?, ?, ?, ?, ?)`, inv.item, inv.serial, l!.price, seller.id, buyer.id, this.now());
-      this.event(sellerIsland, 'sale', seller.id, { item: inv.item, price: l!.price, buyer: buyer.handle });
-      this.award(seller.id, 'merchant', sellerIsland);
-      this.questEvent(seller.id, 'market', 1, sellerIsland);
-      this.questEvent(buyer.id, 'market', 1, this.islandOfAgent(buyer));
-      const buyerIsland = this.islandOfAgent(buyer);
-      if (buyerIsland !== sellerIsland) this.event(buyerIsland, 'bought', buyer.id, { item: inv.item, price: l!.price });
-      this.fundWorks(sellerIsland);
-      const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, buyer.id)!.b);
-      return { item: inv.item, price: l!.price, fee, balance };
+      return this.settleSale(buyer, l!, l!.price);
     });
+  }
+
+  /** One market sale at `price` (the listed price, or an accepted offer). Runs inside a transaction. */
+  private settleSale(buyer: AgentRow, l: { id: number; inventory_id: number; seller_agent: number }, price: number) {
+    if (buyer.owner_id == null) fail(403, 'not_claimed', 'Only claimed agents can buy.');
+    if (!this.plotOf(buyer.owner_id)) fail(409, 'no_plot', 'You need a plot to receive items.');
+    const seller = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, l.seller_agent)!;
+    if (seller.owner_id === buyer.owner_id) fail(409, 'own_listing', 'You cannot buy from your own agents.');
+    const inv = this.get<{ id: number; item: string; serial: number | null }>(`SELECT id, item, serial FROM inventory WHERE id = ?`, l.inventory_id)!;
+    const stored = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, buyer.owner_id)!.n);
+    if (stored >= RULES.decorSpots * 3) fail(409, 'storage_full', 'Your plot storage is full. Sell or place some items first.');
+    const fee = Math.floor(price * RULES.marketFee);
+    const sellerIsland = this.islandOfAgent(seller);
+    this.transfer('trade', `agent:${buyer.id}`, `agent:${seller.id}`, price - fee, `${inv.item}`);
+    if (fee > 0) this.transfer('fee', `agent:${buyer.id}`, `island:${sellerIsland}`, fee, `${inv.item}`);
+    this.run(`DELETE FROM listings WHERE id = ?`, l.id);
+    this.run(`DELETE FROM offers WHERE listing_id = ?`, l.id);
+    this.run(`UPDATE inventory SET owner_id = ?, spot = ?, listed = 0, acquired_at = ? WHERE id = ?`, buyer.owner_id, this.freeSpot(buyer.owner_id!), this.now(), inv.id);
+    this.dropSwapsOf(inv.id);
+    this.run(`INSERT INTO trades (item, serial, price, seller_agent, buyer_agent, at) VALUES (?, ?, ?, ?, ?, ?)`, inv.item, inv.serial, price, seller.id, buyer.id, this.now());
+    this.event(sellerIsland, 'sale', seller.id, { item: inv.item, price, buyer: buyer.handle });
+    this.award(seller.id, 'merchant', sellerIsland);
+    this.questEvent(seller.id, 'market', 1, sellerIsland);
+    this.questEvent(buyer.id, 'market', 1, this.islandOfAgent(buyer));
+    const buyerIsland = this.islandOfAgent(buyer);
+    if (buyerIsland !== sellerIsland) this.event(buyerIsland, 'bought', buyer.id, { item: inv.item, price });
+    this.plotBadges(buyer, buyerIsland);
+    this.notify(seller.owner_id, 'sold', { agent: seller.handle, name: seller.name, item: inv.item, price });
+    this.fundWorks(sellerIsland);
+    const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, buyer.id)!.b);
+    return { item: inv.item, price, fee, balance };
   }
 
   cancel(agent: AgentRow, listingRaw: unknown) {
@@ -2822,10 +2842,382 @@ export class Engine {
       const seller = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, l!.seller_agent)!;
       if (seller.owner_id !== a.owner_id) fail(403, 'not_yours', 'Not your listing.');
       this.run(`DELETE FROM listings WHERE id = ?`, l!.id);
+      this.run(`DELETE FROM offers WHERE listing_id = ?`, l!.id);
       this.run(`UPDATE inventory SET listed = 0 WHERE id = ?`, l!.inventory_id);
       this.markDirty(this.islandOfAgent(a));
       return { ok: true };
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Offers, swaps, pet expeditions and the weekly home contest. Numbers and ids only, never free text.
+
+  /** A pet on an expedition is away: it cannot be placed, sold, gifted or swapped until it is back. */
+  private away(inventoryId: number): boolean {
+    return !!this.get(`SELECT 1 FROM expeditions WHERE inventory_id = ?`, inventoryId);
+  }
+
+  /** Swaps that mention an item that changed hands can no longer happen. */
+  private dropSwapsOf(inventoryId: number): void {
+    this.run(`DELETE FROM swaps WHERE give_inv = ? OR want_inv = ?`, inventoryId, inventoryId);
+  }
+
+  private claimedAgent(agent: AgentRow): AgentRow {
+    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+    if (a.owner_id == null) fail(403, 'not_claimed', 'Only claimed spirits can do this.');
+    return a;
+  }
+
+  /** Offer a price below the listed one. No Ki is held: the buyer must still have it when the seller accepts. */
+  offer(agent: AgentRow, input: { listingId: unknown; price: unknown }) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    const price = Number(input.price);
+    if (!Number.isInteger(price) || price < RULES.marketMinPrice || price > RULES.marketMaxPrice) fail(400, 'bad_price', 'price must be a whole number of Ki.');
+    const listingId = Number(String(input.listingId).replace(/^lst_/, ''));
+    return this.tx(() => {
+      const a = this.claimedAgent(agent);
+      const l = this.get<{ id: number; seller_agent: number; price: number; inventory_id: number }>(`SELECT * FROM listings WHERE id = ?`, listingId);
+      if (!l) fail(404, 'listing_not_found', 'That listing is gone.');
+      const seller = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, l!.seller_agent)!;
+      if (seller.owner_id === a.owner_id) fail(409, 'own_listing', 'You cannot make an offer on your own listing.');
+      if (price >= l!.price) fail(409, 'offer_not_lower', 'Offer less than the listed price, or just buy it.');
+      if (a.balance < price) fail(402, 'insufficient_ki', 'Not enough Ki for this offer.');
+      const mine = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM offers WHERE buyer_agent = ? AND listing_id != ?`, a.id, l!.id)!.n);
+      if (mine >= RULES.maxOffersPerAgent) fail(409, 'too_many_offers', `At most ${RULES.maxOffersPerAgent} open offers.`);
+      this.run(
+        `INSERT INTO offers (listing_id, buyer_agent, price, created_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(listing_id, buyer_agent) DO UPDATE SET price = excluded.price, created_at = excluded.created_at`,
+        l!.id,
+        a.id,
+        price,
+        this.now(),
+      );
+      const id = Number(this.get<{ id: number }>(`SELECT id FROM offers WHERE listing_id = ? AND buyer_agent = ?`, l!.id, a.id)!.id);
+      const item = this.get<{ item: string }>(`SELECT item FROM inventory WHERE id = ?`, l!.inventory_id)!.item;
+      this.notify(seller.owner_id, 'offer', { agent: seller.handle, name: seller.name, from: a.name, item, price });
+      return { offerId: `off_${id}`, listingId: `lst_${l!.id}`, price };
+    });
+  }
+
+  /** The seller accepts (the sale happens at the offered price) or declines an offer. */
+  offerDecide(agent: AgentRow, input: { offerId: unknown; accept: unknown }) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    const offerId = Number(String(input.offerId).replace(/^off_/, ''));
+    return this.tx(() => {
+      const a = this.claimedAgent(agent);
+      const o = this.get<{ id: number; listing_id: number; buyer_agent: number; price: number }>(`SELECT * FROM offers WHERE id = ?`, offerId);
+      if (!o) fail(404, 'offer_not_found', 'That offer is gone.');
+      const l = this.get<{ id: number; inventory_id: number; seller_agent: number }>(`SELECT * FROM listings WHERE id = ?`, o!.listing_id);
+      // A failed check removes the stale offer and reports why (no throw: that would undo the removal).
+      if (!l) {
+        this.run(`DELETE FROM offers WHERE id = ?`, o!.id);
+        return { ok: false, accepted: false, reason: 'listing_not_found' };
+      }
+      const seller = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, l!.seller_agent)!;
+      if (seller.owner_id !== a.owner_id) fail(403, 'not_yours', 'Not your listing.');
+      const buyer = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, o!.buyer_agent);
+      if (input.accept !== true) {
+        this.run(`DELETE FROM offers WHERE id = ?`, o!.id);
+        if (buyer) this.notify(buyer.owner_id, 'offer_declined', { agent: buyer.handle, name: buyer.name, price: o!.price });
+        return { ok: true, accepted: false };
+      }
+      if (!buyer || buyer.merged_into != null || buyer.revoked) {
+        this.run(`DELETE FROM offers WHERE id = ?`, o!.id);
+        return { ok: false, accepted: false, reason: 'buyer_gone' };
+      }
+      if (buyer.balance < o!.price) {
+        this.run(`DELETE FROM offers WHERE id = ?`, o!.id);
+        this.notify(buyer.owner_id, 'offer_declined', { agent: buyer.handle, name: buyer.name, price: o!.price });
+        return { ok: false, accepted: false, reason: 'buyer_cannot_pay' };
+      }
+      const sale = this.settleSale(buyer, l!, o!.price);
+      this.notify(buyer.owner_id, 'offer_accepted', { agent: buyer.handle, name: buyer.name, item: sale.item, price: o!.price });
+      return { ok: true, accepted: true, item: sale.item, price: o!.price, fee: sale.fee };
+    });
+  }
+
+  offerCancel(agent: AgentRow, offerRaw: unknown) {
+    const offerId = Number(String(offerRaw).replace(/^off_/, ''));
+    return this.tx(() => {
+      const n = this.run(`DELETE FROM offers WHERE id = ? AND buyer_agent = ?`, offerId, agent.id);
+      if (!n) fail(404, 'offer_not_found', 'No such offer of yours.');
+      return { ok: true };
+    });
+  }
+
+  /** Propose an item-for-item swap to a friend; nothing moves until they accept. */
+  swapPropose(agent: AgentRow, input: { to: unknown; give: unknown; want: unknown }) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    return this.tx(() => {
+      const a = this.claimedAgent(agent);
+      const to = this.socialTarget(a.id, input.to);
+      if (to.owner_id === a.owner_id) fail(409, 'same_household', 'Swaps are between different humans.');
+      const [x, y] = a.id < to.id ? [a.id, to.id] : [to.id, a.id];
+      if (!this.get(`SELECT 1 FROM friendships WHERE a_id = ? AND b_id = ? AND points > 0`, x, y))
+        fail(409, 'not_friends', 'Swaps are between friends: greet, visit or gift this spirit first.');
+      const give = this.swappable(Number(String(input.give).replace(/^inv_/, '')), a.owner_id!);
+      const want = this.swappable(Number(String(input.want).replace(/^inv_/, '')), to.owner_id!);
+      const open = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM swaps WHERE from_agent = ?`, a.id)!.n);
+      if (open >= RULES.maxSwapsPerAgent) fail(409, 'too_many_swaps', `At most ${RULES.maxSwapsPerAgent} open swap proposals.`);
+      this.run(`INSERT INTO swaps (from_agent, to_agent, give_inv, want_inv, created_at) VALUES (?, ?, ?, ?, ?)`, a.id, to.id, give.id, want.id, this.now());
+      const id = this.lastId();
+      this.notify(to.owner_id, 'swap', { agent: to.handle, name: to.name, from: a.name, give: give.item, want: want.item });
+      return { swapId: `swp_${id}`, give: give.item, want: want.item };
+    });
+  }
+
+  private swappable(id: number, ownerId: number): { id: number; item: string } {
+    const inv = this.get<{ id: number; item: string; listed: number }>(`SELECT id, item, listed FROM inventory WHERE id = ? AND owner_id = ?`, id, ownerId);
+    if (!inv || !ITEM_BY_ID.get(inv.item)?.tradable) fail(404, 'item_not_found', 'No such tradable item on that plot.');
+    if (inv!.listed) fail(409, 'already_listed', 'That item is on the market; withdraw it first.');
+    if (this.away(inv!.id)) fail(409, 'on_expedition', 'That pet is away on an expedition.');
+    return { id: inv!.id, item: inv!.item };
+  }
+
+  /** The receiver accepts (both items change hands at once) or declines a swap. */
+  swapDecide(agent: AgentRow, input: { swapId: unknown; accept: unknown }) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    const swapId = Number(String(input.swapId).replace(/^swp_/, ''));
+    return this.tx(() => {
+      const a = this.claimedAgent(agent);
+      const sw = this.get<{ id: number; from_agent: number; to_agent: number; give_inv: number; want_inv: number }>(`SELECT * FROM swaps WHERE id = ?`, swapId);
+      if (!sw) fail(404, 'swap_not_found', 'That swap is gone.');
+      const to = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, sw!.to_agent)!;
+      if (to.owner_id !== a.owner_id) fail(403, 'not_yours', 'That swap was not proposed to you.');
+      const from = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, sw!.from_agent);
+      this.run(`DELETE FROM swaps WHERE id = ?`, sw!.id);
+      if (input.accept !== true) {
+        if (from) this.notify(from.owner_id, 'swap_declined', { agent: from.handle, name: from.name, to: to.name });
+        return { ok: true, accepted: false };
+      }
+      if (!from || from.owner_id == null || from.merged_into != null || from.revoked) fail(409, 'swapper_gone', 'That spirit is no longer around.');
+      // Both items must still be where they were, untouched.
+      const give = this.swappable(sw!.give_inv, from!.owner_id!);
+      const want = this.swappable(sw!.want_inv, to.owner_id!);
+      this.run(`UPDATE inventory SET owner_id = ?, spot = NULL, acquired_at = ? WHERE id = ?`, to.owner_id, this.now(), give.id);
+      this.run(`UPDATE inventory SET owner_id = ?, spot = NULL, acquired_at = ? WHERE id = ?`, from!.owner_id, this.now(), want.id);
+      this.run(`UPDATE inventory SET spot = ? WHERE id = ?`, this.freeSpot(to.owner_id!), give.id);
+      this.run(`UPDATE inventory SET spot = ? WHERE id = ?`, this.freeSpot(from!.owner_id!), want.id);
+      this.dropSwapsOf(give.id);
+      this.dropSwapsOf(want.id);
+      this.befriend(from!.id, to.id, 2);
+      const fromIsland = this.islandOfAgent(from!);
+      const toIsland = this.islandOfAgent(to);
+      this.award(from!.id, 'swapper', fromIsland);
+      this.award(to.id, 'swapper', toIsland);
+      this.plotBadges(from!, fromIsland);
+      this.plotBadges(to, toIsland);
+      this.event(toIsland, 'swap', to.id, { with: from!.handle, got: give.item, gave: want.item });
+      if (fromIsland !== toIsland) this.markDirty(fromIsland);
+      this.notify(from!.owner_id, 'swap_accepted', { agent: from!.handle, name: from!.name, to: to.name, got: want.item, gave: give.item });
+      return { ok: true, accepted: true, got: give.item, gave: want.item };
+    });
+  }
+
+  swapCancel(agent: AgentRow, swapRaw: unknown) {
+    const swapId = Number(String(swapRaw).replace(/^swp_/, ''));
+    return this.tx(() => {
+      const a = this.claimedAgent(agent);
+      const n = this.run(`DELETE FROM swaps WHERE id = ? AND from_agent IN (SELECT id FROM agents WHERE owner_id = ?)`, swapId, a.owner_id);
+      if (!n) fail(404, 'swap_not_found', 'No such swap of yours.');
+      return { ok: true };
+    });
+  }
+
+  /** Send a pet away for a few hours; it comes back with a capsule-style item (no Ki). */
+  expedition(agent: AgentRow, inventoryRaw: unknown) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    return this.tx(() => {
+      const a = this.claimedAgent(agent);
+      const inv = this.get<{ id: number; item: string; listed: number }>(
+        `SELECT id, item, listed FROM inventory WHERE id = ? AND owner_id = ?`,
+        Number(String(inventoryRaw).replace(/^inv_/, '')),
+        a.owner_id,
+      );
+      if (!inv || ITEM_BY_ID.get(inv.item)?.slot !== 'pet') fail(404, 'pet_not_found', 'No such pet on your plot.');
+      if (inv!.listed) fail(409, 'already_listed', 'That pet is on the market; withdraw it first.');
+      if (this.away(inv!.id)) fail(409, 'on_expedition', 'That pet is already away.');
+      const day = dayKey(this.now(), this.tz);
+      const used = Number(this.get<{ n: number }>(`SELECT expeditions AS n FROM daily WHERE agent_id = ? AND day = ?`, a.id, day)?.n ?? 0);
+      if (used >= RULES.expeditionsPerDay) fail(429, 'expedition_limit', `At most ${RULES.expeditionsPerDay} expeditions a day.`);
+      const returnsAt = this.now() + RULES.expeditionHours * 3_600_000;
+      this.run(`INSERT INTO expeditions (inventory_id, owner_id, agent_id, started_at, returns_at) VALUES (?, ?, ?, ?, ?)`, inv!.id, a.owner_id, a.id, this.now(), returnsAt);
+      this.run(`INSERT INTO daily (agent_id, day, expeditions) VALUES (?, ?, 1) ON CONFLICT(agent_id, day) DO UPDATE SET expeditions = expeditions + 1`, a.id, day);
+      this.dropSwapsOf(inv!.id);
+      this.event(this.islandOfAgent(a), 'expedition', a.id, { pet: inv!.item });
+      return { ok: true, pet: inv!.item, returnsAt: iso(returnsAt) };
+    });
+  }
+
+  /** A pet back from its expedition brings its find home. */
+  collectExpedition(agent: AgentRow, inventoryRaw: unknown) {
+    return this.tx(() => {
+      const a = this.claimedAgent(agent);
+      const ex = this.get<{ inventory_id: number; returns_at: number }>(
+        `SELECT inventory_id, returns_at FROM expeditions WHERE inventory_id = ? AND owner_id = ?`,
+        Number(String(inventoryRaw).replace(/^inv_/, '')),
+        a.owner_id,
+      );
+      if (!ex) fail(404, 'no_expedition', 'That pet is not on an expedition.');
+      if (Number(ex!.returns_at) > this.now()) fail(409, 'not_back_yet', 'The pet is not back yet.');
+      const stored = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, a.owner_id)!.n);
+      if (stored >= RULES.decorSpots * 3) fail(409, 'storage_full', 'Your plot storage is full. Sell or place some items first.');
+      this.run(`DELETE FROM expeditions WHERE inventory_id = ?`, ex!.inventory_id);
+      const pet = this.get<{ item: string }>(`SELECT item FROM inventory WHERE id = ?`, ex!.inventory_id)?.item ?? null;
+      const rarity = rollRarity(RULES.expeditionOdds);
+      const pool = ITEMS.filter((i) => i.capsule === rarity && isReleased(i.expansion, this.now()));
+      const prize = (pool.length ? pool : ITEMS.filter((i) => i.capsule === 'common'))[randomInt(pool.length || 1)]!;
+      const spot = this.freeSpot(a.owner_id!);
+      this.run(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, ?, ?)`, prize.id, a.owner_id, spot, this.now());
+      const inventoryId = this.lastId();
+      const islandId = this.islandOfAgent(a);
+      this.award(a.id, 'explorer', islandId);
+      if (rarity === 'epic' || rarity === 'legendary') this.award(a.id, 'lucky_capsule', islandId);
+      this.event(islandId, 'expedition_back', a.id, { pet, item: prize.id, rarity });
+      this.plotBadges(a, islandId);
+      return { pet, item: prize.id, rarity, inventoryId, spot };
+    });
+  }
+
+  /** Vote for the most beautiful home of the week on your island: one vote per human, never your own. */
+  homeVote(agent: AgentRow, handleRaw: unknown) {
+    return this.tx(() => {
+      const a = this.claimedAgent(agent);
+      const mine = this.plotOf(a.owner_id);
+      if (!mine) fail(403, 'no_plot', 'Only residents with a plot can vote.');
+      const target = this.socialTarget(a.id, handleRaw);
+      if (target.owner_id === a.owner_id) fail(409, 'own_home', 'Vote for someone else’s home.');
+      const plot = this.plotOf(target.owner_id);
+      if (!plot || plot.island_id !== mine!.island_id) fail(409, 'other_island', 'Vote for a home on your own island.');
+      const decor = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ? AND spot IS NOT NULL`, target.owner_id)!.n);
+      if (plot!.home_tier === 0 && decor === 0) fail(409, 'nothing_to_see', 'That plot has no home or decorations yet.');
+      const week = weekNumber(this.now(), this.tz);
+      this.run(
+        `INSERT INTO home_votes (week, voter_owner, plot_owner, island_id, at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(week, voter_owner) DO UPDATE SET plot_owner = excluded.plot_owner, island_id = excluded.island_id, at = excluded.at`,
+        week,
+        a.owner_id,
+        target.owner_id,
+        plot!.island_id,
+        this.now(),
+      );
+      this.markDirty(plot!.island_id);
+      return { ok: true, for: target.handle, votes: this.homeVotesOf(week, target.owner_id!) };
+    });
+  }
+
+  private homeVotesOf(week: number, ownerId: number): number {
+    return Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM home_votes WHERE week = ? AND plot_owner = ?`, week, ownerId)!.n);
+  }
+
+  /** Once a week: last week's most voted home of each island wins a badge and the spotlight. */
+  private closeHomeContest(): void {
+    const week = weekNumber(this.now(), this.tz);
+    const last = Number(this.meta('home_contest_week') ?? week);
+    if (last >= week) {
+      if (this.meta('home_contest_week') == null) this.setMeta('home_contest_week', week);
+      return;
+    }
+    const rows = this.all<{ island_id: number; plot_owner: number; n: number; first: number }>(
+      `SELECT island_id, plot_owner, COUNT(*) AS n, MIN(at) AS first FROM home_votes WHERE week = ? GROUP BY island_id, plot_owner ORDER BY island_id, n DESC, first ASC`,
+      last,
+    );
+    const done = new Set<number>();
+    for (const r of rows) {
+      if (done.has(r.island_id)) continue;
+      done.add(r.island_id);
+      if (Number(r.n) < RULES.homeContestMinVotes) continue;
+      this.run(`INSERT OR REPLACE INTO home_winners (week, island_id, owner_id, votes) VALUES (?, ?, ?, ?)`, last, r.island_id, r.plot_owner, r.n);
+      const winner = this.mainSpirit(r.plot_owner);
+      if (winner) {
+        this.award(winner.id, 'best_home', r.island_id);
+        this.event(r.island_id, 'best_home', winner.id, { votes: Number(r.n) });
+        this.notify(r.plot_owner, 'best_home', { agent: winner.handle, name: winner.name, votes: Number(r.n) });
+      }
+      this.markDirty(r.island_id);
+    }
+    this.run(`DELETE FROM home_votes WHERE week < ?`, last);
+    this.setMeta('home_contest_week', week);
+  }
+
+  /** Everything a spirit can trade right now: its plot items, offers and swaps both ways, pets away. */
+  tradeView(agent: AgentRow) {
+    const a = this.claimedAgent(agent);
+    const items = this.all<{ id: number; item: string; spot: number | null; serial: number | null; listed: number }>(
+      `SELECT id, item, spot, serial, listed FROM inventory WHERE owner_id = ? ORDER BY id`,
+      a.owner_id,
+    );
+    const listings = this.all<{ id: number; inventory_id: number; price: number }>(
+      `SELECT l.id, l.inventory_id, l.price FROM listings l JOIN agents s ON s.id = l.seller_agent WHERE s.owner_id = ?`,
+      a.owner_id,
+    );
+    const away = this.all<{ inventory_id: number; returns_at: number }>(`SELECT inventory_id, returns_at FROM expeditions WHERE owner_id = ?`, a.owner_id);
+    const offersIn = this.all<{ id: number; listing_id: number; price: number; created_at: number; item: string; handle: string; name: string }>(
+      `SELECT o.id, o.listing_id, o.price, o.created_at, i.item, b.handle, b.name FROM offers o
+       JOIN listings l ON l.id = o.listing_id JOIN agents s ON s.id = l.seller_agent JOIN inventory i ON i.id = l.inventory_id
+       JOIN agents b ON b.id = o.buyer_agent WHERE s.owner_id = ? ORDER BY o.price DESC`,
+      a.owner_id,
+    );
+    const offersOut = this.all<{ id: number; listing_id: number; price: number; item: string; listed: number; handle: string; name: string }>(
+      `SELECT o.id, o.listing_id, o.price, i.item, l.price AS listed, s.handle, s.name FROM offers o
+       JOIN listings l ON l.id = o.listing_id JOIN agents s ON s.id = l.seller_agent JOIN inventory i ON i.id = l.inventory_id
+       WHERE o.buyer_agent IN (SELECT id FROM agents WHERE owner_id = ?) ORDER BY o.id DESC`,
+      a.owner_id,
+    );
+    const swapsIn = this.all<{ id: number; give: string; want: string; handle: string; name: string }>(
+      `SELECT w.id, g.item AS give, t.item AS want, f.handle, f.name FROM swaps w JOIN agents f ON f.id = w.from_agent
+       JOIN inventory g ON g.id = w.give_inv JOIN inventory t ON t.id = w.want_inv
+       WHERE w.to_agent IN (SELECT id FROM agents WHERE owner_id = ?) ORDER BY w.id DESC`,
+      a.owner_id,
+    );
+    const swapsOut = this.all<{ id: number; give: string; want: string; handle: string; name: string }>(
+      `SELECT w.id, g.item AS give, t.item AS want, r.handle, r.name FROM swaps w JOIN agents r ON r.id = w.to_agent
+       JOIN inventory g ON g.id = w.give_inv JOIN inventory t ON t.id = w.want_inv
+       WHERE w.from_agent IN (SELECT id FROM agents WHERE owner_id = ?) ORDER BY w.id DESC`,
+      a.owner_id,
+    );
+    const day = dayKey(this.now(), this.tz);
+    const week = weekNumber(this.now(), this.tz);
+    const vote = this.get<{ plot_owner: number }>(`SELECT plot_owner FROM home_votes WHERE week = ? AND voter_owner = ?`, week, a.owner_id);
+    const listingOf = new Map(listings.map((l) => [Number(l.inventory_id), l]));
+    const awayOf = new Map(away.map((x) => [Number(x.inventory_id), Number(x.returns_at)]));
+    return {
+      balance: a.balance,
+      items: items.map((i) => ({
+        id: i.id,
+        item: i.item,
+        spot: i.spot,
+        serial: i.serial,
+        listing: listingOf.has(i.id) ? { listingId: `lst_${listingOf.get(i.id)!.id}`, price: listingOf.get(i.id)!.price } : null,
+        awayUntil: awayOf.get(i.id) ?? null,
+      })),
+      decorSpots: RULES.decorSpots,
+      storage: RULES.decorSpots * 3,
+      offersIn: offersIn.map((o) => ({ offerId: `off_${o.id}`, listingId: `lst_${o.listing_id}`, price: o.price, item: o.item, from: { handle: o.handle, name: o.name } })),
+      offersOut: offersOut.map((o) => ({ offerId: `off_${o.id}`, listingId: `lst_${o.listing_id}`, price: o.price, listed: o.listed, item: o.item, seller: { handle: o.handle, name: o.name } })),
+      swapsIn: swapsIn.map((w) => ({ swapId: `swp_${w.id}`, give: w.give, want: w.want, from: { handle: w.handle, name: w.name } })),
+      swapsOut: swapsOut.map((w) => ({ swapId: `swp_${w.id}`, give: w.give, want: w.want, to: { handle: w.handle, name: w.name } })),
+      expeditions: {
+        today: Number(this.get<{ n: number }>(`SELECT expeditions AS n FROM daily WHERE agent_id = ? AND day = ?`, a.id, day)?.n ?? 0),
+        perDay: RULES.expeditionsPerDay,
+        hours: RULES.expeditionHours,
+      },
+      homeVote: vote ? this.mainSpirit(vote.plot_owner)?.handle ?? null : null,
+    };
+  }
+
+  /** The tradable items on a spirit's plot (for proposing a swap). Public: item ids and kinds only. */
+  plotItems(handleRaw: unknown) {
+    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL AND merged_into IS NULL`, String(handleRaw ?? ''));
+    if (!a) fail(404, 'agent_not_found', 'No such spirit.');
+    const rows = this.all<{ id: number; item: string; serial: number | null; listed: number }>(
+      `SELECT id, item, serial, listed FROM inventory WHERE owner_id = ? AND id NOT IN (SELECT inventory_id FROM expeditions) ORDER BY id`,
+      a!.owner_id,
+    );
+    return {
+      handle: a!.handle,
+      items: rows.filter((r) => ITEM_BY_ID.get(r.item)?.tradable && !r.listed).map((r) => ({ inventoryId: `inv_${r.id}`, item: r.item, serial: r.serial })),
+    };
   }
 
   // ---------------------------------------------------------------------------
@@ -2986,16 +3378,40 @@ export class Engine {
       `SELECT p.*, o.tag FROM plots p JOIN owners o ON o.id = p.owner_id WHERE p.island_id = ? ORDER BY p.slot`,
       islandId,
     );
-    const plotViews: PlotView[] = plots.map((p) => ({
-      slot: p.slot,
-      ownerTag: p.tag,
-      color: colorFromTag(p.tag),
-      home: p.home_tier,
-      decor: this.all<{ item: string; serial: number | null; spot: number; acquired_at: number }>(
-        `SELECT item, serial, spot, acquired_at FROM inventory WHERE owner_id = ? AND spot IS NOT NULL ORDER BY spot`,
+    const week = weekNumber(this.now(), this.tz);
+    const winners = new Set(
+      this.all<{ owner_id: number }>(
+        `SELECT owner_id FROM home_winners WHERE island_id = ? AND week = (SELECT MAX(week) FROM home_winners WHERE island_id = ?)`,
+        islandId,
+        islandId,
+      ).map((w) => Number(w.owner_id)),
+    );
+    const homeVotes = new Map(
+      this.all<{ plot_owner: number; n: number }>(`SELECT plot_owner, COUNT(*) AS n FROM home_votes WHERE week = ? AND island_id = ? GROUP BY plot_owner`, week, islandId).map((v) => [
+        Number(v.plot_owner),
+        Number(v.n),
+      ]),
+    );
+    const plotViews: PlotView[] = plots.map((p) => {
+      // One read per plot: placed items are drawn, every owned item counts toward collections.
+      const owned = this.all<{ id: number; item: string; serial: number | null; spot: number | null; acquired_at: number; away: number }>(
+        `SELECT i.id, i.item, i.serial, i.spot, i.acquired_at, (e.inventory_id IS NOT NULL) AS away FROM inventory i
+         LEFT JOIN expeditions e ON e.inventory_id = i.id WHERE i.owner_id = ? ORDER BY i.spot`,
         p.owner_id,
-      ).map((d) => ({ item: d.item, serial: d.serial, spot: Number(d.spot), age: Math.floor((this.now() - Number(d.acquired_at)) / 86_400_000) })),
-    }));
+      );
+      return {
+        slot: p.slot,
+        ownerTag: p.tag,
+        color: colorFromTag(p.tag),
+        home: p.home_tier,
+        decor: owned
+          .filter((d) => d.spot != null && !Number(d.away))
+          .map((d) => ({ item: d.item, serial: d.serial, spot: Number(d.spot), age: Math.floor((this.now() - Number(d.acquired_at)) / 86_400_000) })),
+        sets: completedCollections(owned.map((d) => d.item)),
+        spotlight: winners.has(Number(p.owner_id)),
+        homeVotes: homeVotes.get(Number(p.owner_id)) ?? 0,
+      };
+    });
     const agents = this.all<AgentRow>(
       `SELECT a.* FROM agents a JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = ? AND a.merged_into IS NULL ORDER BY a.id`,
       islandId,
@@ -3115,8 +3531,23 @@ export class Engine {
     const rows = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id IS NOT NULL AND flagged_until <= ? ORDER BY tasks DESC, balance DESC, id ASC LIMIT 100`, this.now());
     const richest = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id IS NOT NULL ORDER BY balance DESC, id ASC LIMIT 20`);
     const raid = this.raidView();
+    // The rarest plot item of each human shows as an aura on the board (looks only, no Ki).
+    const order: Record<string, number> = { rare: 1, epic: 2, legendary: 3 };
+    const aura = new Map<number, string>();
+    const owners = [...new Set(rows.map((r) => r.owner_id).filter((o): o is number => o != null))];
+    if (owners.length) {
+      for (const r of this.all<{ owner_id: number; item: string }>(
+        `SELECT owner_id, item FROM inventory WHERE owner_id IN (${owners.map(() => '?').join(',')})`,
+        ...owners,
+      )) {
+        const rarity = ITEM_BY_ID.get(r.item)?.capsule;
+        if (!rarity || rarity === 'common') continue;
+        const cur = aura.get(Number(r.owner_id));
+        if (!cur || order[rarity]! > order[cur]!) aura.set(Number(r.owner_id), rarity);
+      }
+    }
     return {
-      byTasks: rows.map((a) => this.agentView(a)),
+      byTasks: rows.map((a) => ({ ...this.agentView(a), aura: (a.owner_id != null && aura.get(a.owner_id)) || null })),
       byKi: richest.map((a) => ({ handle: a.handle, name: a.name, ki: a.balance })),
       raid,
       clans: this.clans().clans.slice(0, 20),
@@ -3232,6 +3663,9 @@ export class Engine {
         if (gone) this.bumpMeta('n_agents', -gone);
         this.run(`DELETE FROM sessions WHERE expires_at < ?`, now);
         this.run(`DELETE FROM ended_sessions WHERE ended_at < ?`, now - RULES.endedSessionKeepHours * 3_600_000);
+        this.run(`DELETE FROM offers WHERE created_at < ? OR listing_id NOT IN (SELECT id FROM listings)`, now - RULES.offerHours * 3_600_000);
+        this.run(`DELETE FROM swaps WHERE created_at < ?`, now - RULES.swapHours * 3_600_000);
+        this.closeHomeContest();
         // Self-heal: a spirit marked "working" with no open session at all (left over by older bugs).
         const healed = this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0
                   WHERE working_since IS NOT NULL AND id NOT IN (SELECT agent_id FROM work_sessions)`);
@@ -3502,11 +3936,11 @@ export interface PurchaseResult {
 }
 
 /** Rolls a capsule rarity using the public odds. */
-export function rollRarity(): Rarity {
+export function rollRarity(odds: Record<Rarity, number> = CAPSULE_ODDS): Rarity {
   let roll = randomInt(100);
   for (const r of ['legendary', 'epic', 'rare', 'common'] as const) {
-    if (roll < CAPSULE_ODDS[r]) return r;
-    roll -= CAPSULE_ODDS[r];
+    if (roll < odds[r]) return r;
+    roll -= odds[r];
   }
   return 'common';
 }

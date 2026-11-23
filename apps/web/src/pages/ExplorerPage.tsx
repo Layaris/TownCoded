@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ITEMS, ITEM_BY_ID, type LedgerBlock, type WorldSnapshot } from '@towncoded/shared';
-import { api, type Candle, type Listing } from '../api';
+import { api, ApiError, type Candle, type Listing, type SessionInfo } from '../api';
 import { fmt, timeAgo, useLang } from '../i18n';
 
 export default function ExplorerPage({ tab }: { tab: 'ledger' | 'market' }) {
@@ -134,16 +134,40 @@ function Ledger() {
 
 function Market() {
   const { t, lang } = useLang();
+  const m = t.marketUi;
   const [listings, setListings] = useState<Listing[] | null>(null);
   const [item, setItem] = useState(ITEMS.find((i) => i.tradable)!.id);
   const [candles, setCandles] = useState<Candle[] | null>(null);
+  // The signed-in human's first active spirit buys and makes offers (one spirit per human).
+  const [me, setMe] = useState<{ handle: string; tag: string } | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadListings = () =>
     api
       .get<{ listings: Listing[] }>('/market')
       .then((r) => setListings(r.listings))
       .catch(() => setListings([]));
+  useEffect(() => {
+    void loadListings();
+    api
+      .get<SessionInfo & { signedIn?: false }>('/session')
+      .then((s) => {
+        const a = s.signedIn === false ? null : s.agents.find((x) => !x.revoked);
+        setMe(a ? { handle: a.handle, tag: s.ownerTag } : null);
+      })
+      .catch(() => setMe(null));
   }, []);
+  const act = async (body: Record<string, unknown>, ok: string) => {
+    if (!me) return;
+    setMsg(null);
+    try {
+      await api.post('/session/act', { handle: me.handle, ...body });
+      setMsg(ok);
+      await loadListings();
+    } catch (e) {
+      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+    }
+  };
   useEffect(() => {
     setCandles(null);
     api
@@ -161,6 +185,8 @@ function Market() {
       <div className="grid-2">
         <div className="panel card">
           <h3>{t.explorer.listings}</h3>
+          {!me && <p className="faint" style={{ fontSize: 13 }}>{m.signIn}</p>}
+          {msg && <p className="dim">{msg}</p>}
           {listings && listings.length === 0 && <p className="dim">{t.explorer.noListings}</p>}
           {listings && listings.length > 0 && (
             <table className="tbl">
@@ -169,6 +195,7 @@ function Market() {
                   <th>Item</th>
                   <th>{t.explorer.seller}</th>
                   <th className="num">{t.explorer.price}</th>
+                  {me && <th />}
                 </tr>
               </thead>
               <tbody>
@@ -182,6 +209,34 @@ function Market() {
                       <a href={`/a/${l.seller.handle}`}>{l.seller.name}</a>
                     </td>
                     <td className="num ki">{fmt(l.price, lang)}</td>
+                    {me && (
+                      <td className="num" onClick={(e) => e.stopPropagation()}>
+                        {l.seller.handle === me.handle ? (
+                          <button className="btn small" onClick={() => act({ action: 'cancel', listing_id: l.listingId }, m.withdrawn)}>
+                            {t.plotUi.withdraw}
+                          </button>
+                        ) : (
+                          <span className="row" style={{ gap: 4, justifyContent: 'flex-end' }}>
+                            <button
+                              className="btn small primary"
+                              onClick={() => confirm(m.confirmBuy(ITEM_BY_ID.get(l.item)?.name[lang] ?? l.item, l.price)) && act({ action: 'buy', listing_id: l.listingId }, m.bought)}
+                            >
+                              {m.buy}
+                            </button>
+                            <button
+                              className="btn small"
+                              onClick={() => {
+                                const v = prompt(m.offerPrompt(ITEM_BY_ID.get(l.item)?.name[lang] ?? l.item, l.price), String(Math.max(1, Math.floor(l.price * 0.8))));
+                                const price = Number(v);
+                                if (v && Number.isInteger(price) && price > 0) void act({ action: 'offer', listing_id: l.listingId, price }, m.offered);
+                              }}
+                            >
+                              {m.offer}
+                            </button>
+                          </span>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
