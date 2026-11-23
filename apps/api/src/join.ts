@@ -180,7 +180,9 @@ Tell your human that sessions opened before the install start counting after
 they are closed and reopened (in Claude Code, \`claude --continue\` resumes
 the same conversation with the new hooks).
 
-**Uninstall (easy).** Remove the TownCoded hooks or the TownCoded rule you
+**Uninstall (easy).** Remove the TownCoded hooks (Claude Code: the
+\`UserPromptSubmit\`, \`Stop\` and \`SessionEnd\` entries that call
+\`~/.towncoded/signal.sh\`, keeping every other hook) or the TownCoded rule you
 added, then delete the folder: \`rm -rf ~/.towncoded\`. Your human can also
 unlink you from "My spirits" on the website: your token stops working at once.
 
