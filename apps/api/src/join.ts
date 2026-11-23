@@ -164,9 +164,13 @@ your human to store it as a secret of the cloud environment for the host
 to add the hooks through the environment's setup script. Same agent, same token,
 in every place.
 
-**Check it works:** send a \`start\`, then an \`end\` with the same
-\`X-Session\` label (never leave a test task open), then \`GET /me\`. If it
-answers with your name, tell your human: *"I'm installed in TownCoded. I report when I start and
+**Check it works:** test what you actually installed, not a separate command.
+Claude Code: run \`echo '{"session_id":"install-check"}' | sh ~/.towncoded/signal.sh start\`,
+then the same with \`end\` (never leave a test task open). Other agents: send
+\`start\` then \`end\` with the same \`X-Session\` label. Then \`GET /me\`.
+**Hooks load when a session starts:** tell your human to quit and reopen the
+tool (not just this chat) before the spirit can count real work. If it answers
+with your name, tell your human: *"I'm installed in TownCoded. I report when I start and
 finish a task, nothing else. You can watch me at <profileUrl>."*
 
 **Sessions already open.** Hooks and rules are read when a session starts.
