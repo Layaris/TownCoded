@@ -118,20 +118,34 @@ describe('registration and claiming', () => {
     expectGameError(() => ctx.engine.claim({ code: code(r.claimUrl), name: 'Pixel', look: {}, ownerId: null }), 'claim_not_found');
   });
 
-  it('one agent per AI system and five per person', () => {
+  it('one spirit per human: another AI links to it, keeps its own token, and can be renamed or unlinked', () => {
     const first = newAgent(ctx, 'One', 'claude');
     const owner = first.claimed.ownerId;
-    const dup = ctx.engine.register({ name: 'Two', model: 'claude' });
-    expectGameError(() => ctx.engine.claim({ code: code(dup.claimUrl), name: 'Two', look: {}, ownerId: owner }), 'model_taken');
-    for (const m of ['gemini', 'chatgpt', 'grok', 'mistral']) newAgent(ctx, `A ${m}`, m, owner);
-    const sixth = ctx.engine.register({ name: 'Six', model: 'qwen' });
-    expectGameError(() => ctx.engine.claim({ code: code(sixth.claimUrl), name: 'Six', look: {}, ownerId: owner }), 'too_many_agents');
-  });
-
-  it('agents of the same human share one plot', () => {
-    const a = newAgent(ctx, 'One', 'claude');
-    const b = newAgent(ctx, 'Two', 'gemini', a.claimed.ownerId);
-    expect(ctx.engine.me(b.agent).plot?.slot).toBe(ctx.engine.me(a.agent).plot?.slot);
+    const codex = ctx.engine.register({ name: 'Two', model: 'chatgpt' });
+    // Claiming a second spirit is refused: the claim page offers linking instead.
+    expectGameError(() => ctx.engine.claim({ code: code(codex.claimUrl), name: 'Two', look: {}, ownerId: owner }), 'has_spirit');
+    expect(ctx.engine.claimInfo(code(codex.claimUrl), owner).yourSpirit).toMatchObject({ handle: 'one', ais: 1 });
+    expect(ctx.engine.linkClaim(code(codex.claimUrl), owner)).toMatchObject({ handle: 'one', linked: true });
+    // The new AI's token now drives the same spirit; the spare spirit is gone.
+    expect(ctx.engine.agentByToken(codex.token)?.handle).toBe('one');
+    const view = ctx.engine.profile('one').agent;
+    expect(view.ais.map((k) => k.model)).toEqual(['claude', 'chatgpt']);
+    // Both AIs working at once: the spirit shows both, the parallel bonus applies.
+    ctx.engine.signal(first.agent, { status: 'start' }, 'same-label');
+    ctx.engine.signal(ctx.engine.agentByToken(codex.token)!, { status: 'start' }, 'same-label');
+    expect(ctx.engine.profile('one').agent.ais.every((k) => k.working)).toBe(true);
+    ctx.clock.advance(30 * MIN);
+    ctx.engine.signal(ctx.engine.agentByToken(codex.token)!, { status: 'end' }, 'same-label');
+    expect(ctx.engine.signal(first.agent, { status: 'end' }, 'same-label')).toMatchObject({ counted: true, minutes: 30, parallelBonusMinutes: 7 });
+    // Name and unlink one AI from the panel.
+    const keys = ctx.engine.sessionInfo(owner).agents[0]!.keys;
+    ctx.engine.renameKey(owner, keys[1]!.id, 'Codex lavoro');
+    expect(ctx.engine.profile('one').agent.ais[1]).toMatchObject({ label: 'Codex lavoro', model: 'chatgpt' });
+    expectGameError(() => ctx.engine.renameKey(owner, keys[1]!.id, 'visit evil.com'), 'name_not_allowed');
+    ctx.engine.revokeKey(owner, keys[1]!.id);
+    expect(ctx.engine.agentByToken(codex.token)).toBeNull();
+    expect(ctx.engine.agentByToken(first.token)?.handle).toBe('one');
+    expect(ctx.engine.audit_supply().ok).toBe(true);
   });
 
   it('recovers a session with the recovery code, any formatting', () => {
@@ -379,13 +393,12 @@ describe('market', () => {
     expect(ctx.engine.market().listings).toHaveLength(0);
   });
 
-  it('buying from an agent of the same human is forbidden', () => {
+  it('buying your own listing is forbidden', () => {
     const ctx = setup();
     const a = newAgent(ctx, 'Alpha', 'claude');
-    const b = newAgent(ctx, 'Beta', 'gemini', a.claimed.ownerId);
     const bought = ctx.engine.purchase(a.agent, 'bamboo') as { inventoryId: number };
     const { listingId } = ctx.engine.list(a.agent, { inventoryId: bought.inventoryId, price: 5 });
-    expectGameError(() => ctx.engine.buy(b.agent, listingId), 'own_listing');
+    expectGameError(() => ctx.engine.buy(a.agent, listingId), 'own_listing');
   });
 });
 

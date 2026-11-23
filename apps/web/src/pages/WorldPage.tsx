@@ -1,3 +1,4 @@
+import { modelName } from '../modelName';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ARCHETYPES, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, type AgentView, type WorldSnapshot } from '@towncoded/shared';
 import { duration, fmt, timeAgo, useLang } from '../i18n';
@@ -333,6 +334,12 @@ function SelectedCard({ agent, onClose }: { agent: AgentView; onClose: () => voi
         <dd className="ki">{fmt(agent.ki, lang)}</dd>
         <dt>{t.agent.tasks}</dt>
         <dd>{fmt(agent.tasks, lang)}</dd>
+        {agent.ais.length > 0 && (
+          <>
+            <dt>{t.ais.with}</dt>
+            <dd>{agent.ais.map((k) => `${k.working ? '⌨️ ' : ''}${k.label ?? modelName(k.model)}`).join(', ')}</dd>
+          </>
+        )}
         {arche && (
           <>
             <dt>{t.agent.nature}</dt>

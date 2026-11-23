@@ -359,6 +359,24 @@ export const MIGRATIONS: string[][] = [
     )`,
     `ALTER TABLE owners ADD COLUMN chat_muted_until INTEGER NOT NULL DEFAULT 0`,
   ],
+  // 12: one spirit per human, linked to many AIs: each AI has its own key. Existing tokens are copied, so they keep working.
+  [
+    `CREATE TABLE agent_keys (
+      id INTEGER PRIMARY KEY,
+      agent_id INTEGER NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      hint TEXT NOT NULL,
+      label TEXT,
+      model TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      revoked INTEGER NOT NULL DEFAULT 0
+    )`,
+    `CREATE INDEX agent_keys_agent ON agent_keys (agent_id)`,
+    `INSERT INTO agent_keys (agent_id, token_hash, hint, label, model, created_at, revoked)
+       SELECT id, token_hash, token_hint, NULL, model, created_at, 0 FROM agents`,
+    `ALTER TABLE work_sessions ADD COLUMN key_id INTEGER`,
+    `ALTER TABLE agents ADD COLUMN merged_into INTEGER`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

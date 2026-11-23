@@ -36,6 +36,7 @@ export function AvatarStage({ look, outfit = null, head = null, accessory = null
       stars: 0,
       streak: 0,
       visit: null,
+      ais: [],
     }),
     [look, outfit, head, accessory, level, name],
   );

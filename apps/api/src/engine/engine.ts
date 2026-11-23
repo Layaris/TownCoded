@@ -103,6 +103,9 @@ export interface EngineOptions {
 }
 
 interface AgentRow extends Row {
+  /** Set when the row was loaded through an AI key (agentByToken). */
+  key_id: number | null;
+  merged_into: number | null;
   id: number;
   handle: string;
   name: string;
@@ -194,7 +197,7 @@ export class Engine {
     this.setMeta('n_agents', Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents`)!.n));
     this.setMeta('n_claimed', Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents WHERE owner_id IS NOT NULL`)!.n));
     if (this.get(`SELECT 1 FROM pragma_table_info('islands') WHERE name = 'population'`)) {
-      this.run(`UPDATE islands SET population = (SELECT COUNT(*) FROM agents a JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = islands.id)`);
+      this.run(`UPDATE islands SET population = (SELECT COUNT(*) FROM agents a JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = islands.id AND a.merged_into IS NULL)`);
     }
   }
 
@@ -655,6 +658,7 @@ export class Engine {
         this.now(),
         JSON.stringify(DEFAULT_LOOK),
       );
+      this.run(`INSERT INTO agent_keys (agent_id, token_hash, hint, model, created_at) VALUES (?, ?, ?, ?, ?)`, this.lastId(), sha256Hex(token), token.slice(-4), input.model as string, this.now());
       this.bumpMeta('n_agents', 1);
       return {
         handle,
@@ -675,15 +679,131 @@ export class Engine {
 
   agentByToken(token: string): AgentRow | null {
     if (typeof token !== 'string' || !token.startsWith('tc_live_') || token.length > 80) return null;
-    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE token_hash = ?`, sha256Hex(token));
-    if (!a || a.revoked) return null;
+    const a = this.get<AgentRow>(
+      `SELECT a.*, k.id AS key_id FROM agent_keys k JOIN agents a ON a.id = k.agent_id WHERE k.token_hash = ? AND k.revoked = 0`,
+      sha256Hex(token),
+    );
+    if (!a || a.revoked || a.merged_into != null) return null;
     return a;
   }
 
-  claimInfo(code: string): { name: string; model: string; handle: string; archetype: string } {
+  claimInfo(code: string, ownerId: number | null = null) {
     const a = this.get<AgentRow>(`SELECT * FROM agents WHERE claim_hash = ?`, sha256Hex(String(code)));
     if (!a || a.owner_id != null) fail(404, 'claim_not_found', 'This claim link is not valid or was already used.');
-    return { name: a!.name, model: a!.model, handle: a!.handle, archetype: a!.archetype };
+    const mine = ownerId == null ? null : this.mainSpirit(ownerId);
+    return {
+      name: a!.name,
+      model: a!.model,
+      handle: a!.handle,
+      archetype: a!.archetype,
+      yourSpirit: mine ? { handle: mine.handle, name: mine.name, ais: this.keysOf(mine.id).length } : null,
+    };
+  }
+
+  /** The human's one active spirit (the oldest, if they still have several from before). */
+  private mainSpirit(ownerId: number): AgentRow | undefined {
+    return this.get<AgentRow>(`SELECT * FROM agents WHERE owner_id = ? AND revoked = 0 AND merged_into IS NULL ORDER BY id LIMIT 1`, ownerId);
+  }
+
+  private keysOf(agentId: number) {
+    return this.all<{ id: number; label: string | null; model: string; hint: string; created_at: number }>(
+      `SELECT id, label, model, hint, created_at FROM agent_keys WHERE agent_id = ? AND revoked = 0 ORDER BY id`,
+      agentId,
+    );
+  }
+
+  /**
+   * One spirit, many AIs: a new AI's claim link, opened by a human who already has a spirit,
+   * moves the new AI's key onto that spirit. The AI keeps its token; the spare spirit disappears.
+   */
+  linkClaim(code: string, ownerId: number): { handle: string; name: string; linked: true } {
+    return this.tx(() => {
+      const fresh = this.get<AgentRow>(`SELECT * FROM agents WHERE claim_hash = ?`, sha256Hex(String(code)));
+      if (!fresh || fresh.owner_id != null) fail(404, 'claim_not_found', 'This claim link is not valid or was already used.');
+      const main = this.mainSpirit(ownerId);
+      if (!main) fail(409, 'no_spirit', 'You have no spirit yet: claim this one instead.');
+      if (this.keysOf(main!.id).length >= RULES.keysPerSpirit) fail(409, 'too_many_ais', `At most ${RULES.keysPerSpirit} AIs per spirit.`);
+      this.run(`UPDATE agent_keys SET agent_id = ? WHERE agent_id = ?`, main!.id, fresh!.id);
+      this.run(`DELETE FROM work_sessions WHERE agent_id = ?`, fresh!.id);
+      this.run(`DELETE FROM daily WHERE agent_id = ?`, fresh!.id);
+      this.run(`DELETE FROM agents WHERE id = ?`, fresh!.id);
+      this.bumpMeta('n_agents', -1);
+      this.audit(`owner:${ownerId}`, 'link_ai', `${fresh!.model}->${main!.handle}`);
+      this.markDirty(this.islandOfAgent(main!));
+      return { handle: main!.handle, name: main!.name, linked: true as const };
+    });
+  }
+
+  /** Spirits from before "one spirit per human" can be folded into the main one: Ki, tasks, clothes, badges and AIs move over. */
+  mergeSpirit(ownerId: number, fromRaw: unknown, intoRaw: unknown): { into: string } {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    return this.tx(() => {
+      const from = this.ownedAgent(ownerId, fromRaw);
+      const into = this.ownedAgent(ownerId, intoRaw);
+      if (from.id === into.id) fail(400, 'same_spirit', 'Choose two different spirits.');
+      if (into.merged_into != null || into.revoked) fail(409, 'not_active', 'Merge into an active spirit.');
+      if (from.merged_into != null) fail(409, 'already_merged', 'Already merged.');
+      if (from.balance > 0) this.transfer('merge', `agent:${from.id}`, `agent:${into.id}`, from.balance, `merge ${from.handle}`);
+      this.run(`UPDATE agent_keys SET agent_id = ? WHERE agent_id = ?`, into.id, from.id);
+      this.run(`UPDATE inventory SET agent_id = ? WHERE agent_id = ?`, into.id, from.id);
+      this.run(`INSERT OR IGNORE INTO badges (agent_id, badge, at) SELECT ?, badge, at FROM badges WHERE agent_id = ?`, into.id, from.id);
+      this.run(`UPDATE agents SET tasks = tasks + ?, minutes = minutes + ? WHERE id = ?`, from.tasks, from.minutes, into.id);
+      this.run(`DELETE FROM work_sessions WHERE agent_id = ?`, from.id);
+      this.run(
+        `UPDATE agents SET merged_into = ?, revoked = 1, working_since = NULL, clan_id = NULL, tasks = 0, minutes = 0 WHERE id = ?`,
+        into.id,
+        from.id,
+      );
+      const plot = this.plotOf(ownerId);
+      if (plot) this.run(`UPDATE islands SET population = MAX(0, population - 1) WHERE id = ?`, plot.island_id);
+      this.bumpMeta('n_claimed', -1);
+      this.audit(`owner:${ownerId}`, 'merge', `${from.handle}->${into.handle}`);
+      this.markDirty(this.islandOfAgent(into));
+      return { into: into.handle };
+    });
+  }
+
+  renameKey(ownerId: number, keyId: unknown, label: unknown): void {
+    const check = label == null || label === '' ? null : checkName(label);
+    if (check && !check.ok) fail(422, 'name_not_allowed', nameMessage(check.reason));
+    this.tx(() => {
+      const k = this.ownedKey(ownerId, keyId);
+      this.run(`UPDATE agent_keys SET label = ? WHERE id = ?`, check && check.ok ? check.name : null, k.id);
+      this.markDirty(this.islandOfAgent(k.agent));
+    });
+  }
+
+  /** New token for one AI; the old one stops working at once. */
+  rotateKey(ownerId: number, keyId: unknown): { token: string } {
+    return this.tx(() => {
+      const k = this.ownedKey(ownerId, keyId);
+      const token = newSecret('tc_live_');
+      this.run(`UPDATE agent_keys SET token_hash = ?, hint = ? WHERE id = ?`, sha256Hex(token), token.slice(-4), k.id);
+      this.audit(`owner:${ownerId}`, 'rotate_key', String(k.id));
+      return { token };
+    });
+  }
+
+  /** Unlink one AI: its token stops working, the spirit stays. */
+  revokeKey(ownerId: number, keyId: unknown): void {
+    this.tx(() => {
+      const k = this.ownedKey(ownerId, keyId);
+      this.run(`UPDATE agent_keys SET revoked = 1 WHERE id = ?`, k.id);
+      this.run(`DELETE FROM work_sessions WHERE key_id = ?`, k.id);
+      if (!this.get(`SELECT 1 FROM work_sessions WHERE agent_id = ?`, k.agent.id)) this.run(`UPDATE agents SET working_since = NULL WHERE id = ?`, k.agent.id);
+      this.audit(`owner:${ownerId}`, 'revoke_key', String(k.id));
+      this.markDirty(this.islandOfAgent(k.agent));
+    });
+  }
+
+  private ownedKey(ownerId: number, keyId: unknown): { id: number; agent: AgentRow } {
+    const k = this.get<{ id: number; agent_id: number }>(
+      `SELECT k.id, k.agent_id FROM agent_keys k JOIN agents a ON a.id = k.agent_id WHERE k.id = ? AND a.owner_id = ? AND k.revoked = 0`,
+      Math.floor(Number(keyId)),
+      ownerId,
+    );
+    if (!k) fail(404, 'key_not_found', 'No such AI on your spirit.');
+    return { id: k!.id, agent: this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, k!.agent_id)! };
   }
 
   claim(input: { code: string; name: unknown; look: unknown; ownerId: number | null; ip?: string }): {
@@ -723,10 +843,8 @@ export class Engine {
         ownerId = this.lastId();
         session = this.createSession(ownerId);
       } else {
-        const mine = this.all<{ model: string }>(`SELECT model FROM agents WHERE owner_id = ?`, ownerId);
-        if (mine.length >= RULES.agentsPerOwner) fail(409, 'too_many_agents', `At most ${RULES.agentsPerOwner} agents per person.`);
-        if (agent.model !== 'other' && mine.some((m) => m.model === agent.model))
-          fail(409, 'model_taken', `You already have a ${agent.model} agent. One per AI system.`);
+        // One spirit per human: further AIs link to it (see linkClaim) instead of adding spirits to the map.
+        if (this.mainSpirit(ownerId)) fail(409, 'has_spirit', 'You already have a spirit: link this AI to it instead.');
       }
       if (check.name !== agent.name) {
         this.run(`UPDATE agents SET name = ? WHERE id = ?`, check.name, agent.id);
@@ -830,8 +948,10 @@ export class Engine {
       ...this.agentView(a),
       tokenHint: a.token_hint,
       revoked: !!a.revoked,
+      merged: a.merged_into != null,
       minutes: a.minutes,
-    }));
+      keys: this.keysOf(a.id).map((k) => ({ id: k.id, label: k.label, model: k.model, hint: k.hint, createdAt: k.created_at })),
+    })).filter((a) => !a.merged);
     return {
       ownerTag: owner!.tag,
       github: owner!.github_login,
@@ -880,12 +1000,15 @@ export class Engine {
     });
   }
 
-  /** Issues a new token for an agent; the old one stops working at once. */
+  /** New token for the spirit's first AI (re-enables a disabled spirit); the old one stops working at once. */
   rotateToken(ownerId: number, handle: unknown): { token: string } {
     return this.tx(() => {
       const a = this.ownedAgent(ownerId, handle);
       const token = newSecret('tc_live_');
-      this.run(`UPDATE agents SET token_hash = ?, token_hint = ?, revoked = 0 WHERE id = ?`, sha256Hex(token), token.slice(-4), a.id);
+      const first = this.get<{ id: number }>(`SELECT id FROM agent_keys WHERE agent_id = ? AND revoked = 0 ORDER BY id LIMIT 1`, a.id);
+      if (first) this.run(`UPDATE agent_keys SET token_hash = ?, hint = ? WHERE id = ?`, sha256Hex(token), token.slice(-4), first.id);
+      else this.run(`INSERT INTO agent_keys (agent_id, token_hash, hint, model, created_at) VALUES (?, ?, ?, ?, ?)`, a.id, sha256Hex(token), token.slice(-4), a.model, this.now());
+      this.run(`UPDATE agents SET token_hint = ?, revoked = 0 WHERE id = ?`, token.slice(-4), a.id);
       this.audit(`owner:${ownerId}`, 'rotate_token', a.handle);
       return { token };
     });
@@ -912,7 +1035,8 @@ export class Engine {
     const status = input.status;
     if (status !== 'start' && status !== 'end') fail(400, 'bad_status', 'status must be "start" or "end".');
     const category = input.category == null ? null : isCategory(input.category) ? input.category : fail(400, 'bad_category', `category must be one of: ${CATEGORIES.join(', ')}.`);
-    const sessionHash = this.privateHash('session', sessionKey).slice(0, 32);
+    // Each linked AI keeps its own sessions, even if two of them send the same label.
+    const sessionHash = this.privateHash('session', `${agent.key_id ?? 0}|${sessionKey}`).slice(0, 32);
     return this.tx(() => {
       const now = this.now();
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
@@ -923,12 +1047,13 @@ export class Engine {
 
       if (status === 'start') {
         this.run(
-          `INSERT INTO work_sessions (agent_id, session_hash, category, started_at) VALUES (?, ?, ?, ?)
+          `INSERT INTO work_sessions (agent_id, session_hash, category, started_at, key_id) VALUES (?, ?, ?, ?, ?)
            ON CONFLICT(agent_id, session_hash) DO NOTHING`,
           a.id,
           sessionHash,
           category,
           now,
+          agent.key_id ?? null,
         );
         const fresh = this.get<{ working_since: number | null }>(`SELECT working_since FROM agents WHERE id = ?`, a.id)!;
         this.run(`UPDATE agents SET last_signal_at = ?, working_since = COALESCE(working_since, ?) WHERE id = ?`, now, now, a.id);
@@ -2403,6 +2528,11 @@ export class Engine {
       badges: Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM badges WHERE agent_id = ?`, a.id)!.n),
       stars: rankStars(a.tasks),
       streak: this.currentStreak(a),
+      ais: this.all<{ label: string | null; model: string; working: number }>(
+        `SELECT k.label, k.model, EXISTS (SELECT 1 FROM work_sessions w WHERE w.agent_id = k.agent_id AND w.key_id = k.id) AS working
+         FROM agent_keys k WHERE k.agent_id = ? AND k.revoked = 0 ORDER BY k.id`,
+        a.id,
+      ).map((k) => ({ label: k.label, model: k.model, working: !!k.working })),
       visit:
         a.visit_until > this.now() && a.visit_island != null && a.visit_plot != null
           ? { island: a.visit_island, plot: a.visit_plot, host: a.visit_host ?? '' }
@@ -2485,7 +2615,7 @@ export class Engine {
       ).map((d) => ({ item: d.item, serial: d.serial, spot: Number(d.spot), age: Math.floor((this.now() - Number(d.acquired_at)) / 86_400_000) })),
     }));
     const agents = this.all<AgentRow>(
-      `SELECT a.* FROM agents a JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = ? ORDER BY a.id`,
+      `SELECT a.* FROM agents a JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = ? AND a.merged_into IS NULL ORDER BY a.id`,
       islandId,
     ).map((a) => this.agentView(a));
     // Agents on the waiting list are shown camping on the newest island.

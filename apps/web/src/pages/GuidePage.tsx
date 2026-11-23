@@ -30,6 +30,7 @@ export default function GuidePage() {
             {copied ? t.hero.copied : t.hero.copy}
           </button>
         </div>
+        <p className="faint" style={{ margin: '8px 0 0', fontSize: 13 }}>🔗 {t.hero.already}</p>
       </div>
       {g.sections.map((s) => (
         <section key={s.h} className="panel card">

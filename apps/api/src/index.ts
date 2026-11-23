@@ -240,6 +240,10 @@ v1.get('/chat/live', async (c) => {
 // Daily gift: visitors without a session cookie get an answer without waking the Durable Object.
 v1.get('/session/daily', (c) => (getCookie(c, SESSION_COOKIE) ? call(c, 'dailyStatus', {}, { token: null }) : c.json({ signedIn: false, available: false })));
 v1.post('/session/daily', (c) => call(c, 'dailyClaim', body(c), { token: null }));
+v1.post('/session/merge', (c) => call(c, 'merge', body(c), { token: null }));
+v1.post('/session/ai/rename', (c) => call(c, 'keyRename', body(c), { token: null }));
+v1.post('/session/ai/rotate', (c) => call(c, 'keyRotate', body(c), { token: null }));
+v1.post('/session/ai/revoke', (c) => call(c, 'keyRevoke', body(c), { token: null }));
 v1.get('/session/shop/:handle', (c) => call(c, 'sessionShop', { handle: c.req.param('handle') }, { token: null }));
 v1.post('/session/purchase', (c) => call(c, 'sessionPurchase', body(c), { token: null }));
 v1.post('/session/wear', (c) => call(c, 'sessionWear', body(c), { token: null }));

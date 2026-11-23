@@ -9,6 +9,7 @@ const AvatarStage = lazy(() => import('../three/AvatarStage').then((m) => ({ def
 import { Inbox } from '../components/Inbox';
 import { StatsPanel } from '../components/StatsPanel';
 import { ShopPanel } from '../components/ShopPanel';
+import { AiKeys } from '../components/AiKeys';
 
 export default function MePage() {
   const { t, lang } = useLang();
@@ -112,6 +113,7 @@ export default function MePage() {
           </p>
         </div>
       )}
+      {session.agents.length > 1 && <MergePanel agents={session.agents} onDone={load} />}
       <Inbox config={cfg} />
       {session.following.length > 0 && (
         <div className="panel card" style={{ marginBottom: 16 }}>
@@ -132,11 +134,6 @@ export default function MePage() {
         </p>
       )}
       {session.agents.length === 0 && <div className="panel empty">{t.me.none}</div>}
-      {session.agents.length > 0 && session.agents.length < 5 && (
-        <p className="faint" style={{ marginTop: 0, fontSize: 14 }}>
-          ➕ {t.me.addAnother}
-        </p>
-      )}
       <div className="grid-2">
         {session.agents.map((a) => (
           <AgentCard key={a.handle} agent={a} onChange={load} />
@@ -176,7 +173,7 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
             <a href={`/a/${agent.handle}`}>{agent.name}</a>
           </h3>
           <span className="dim" style={{ fontSize: 13 }}>
-            @{agent.handle} · {agent.model} · {t.me.token} …{agent.tokenHint}
+            @{agent.handle}
             {agent.revoked && <b className="error"> · {t.me.revoked}</b>}
           </span>
         </div>
@@ -264,18 +261,6 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
           <button className="btn small" onClick={() => setEditingLook(true)}>
             {t.me.look}
           </button>
-          <button
-            className="btn small"
-            onClick={() =>
-              confirm(t.me.rotateConfirm) &&
-              run(async () => {
-                const r = await api.post<{ token: string }>('/session/rotate', { handle: agent.handle });
-                setToken(r.token);
-              })
-            }
-          >
-            {t.me.rotate}
-          </button>
           {!agent.revoked && (
             <button className="btn small danger" onClick={() => confirm(t.me.revokeConfirm) && run(() => api.post('/session/revoke', { handle: agent.handle }))}>
               {t.me.revoke}
@@ -291,6 +276,7 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
           </div>
         </div>
       )}
+      <AiKeys keys={agent.keys} working={agent.keys.map((_, i) => agent.ais[i]?.working ?? false)} onChange={onChange} />
       {agent.clan && <ClanManager handle={agent.handle} tag={agent.clan.tag} />}
       {showShop && <ShopPanel handle={agent.handle} wearing={{ outfit: agent.outfit, head: agent.head, accessory: agent.accessory }} onChange={onChange} />}
       {showStats && <StatsPanel handle={agent.handle} />}
@@ -378,6 +364,36 @@ function ClanManager({ handle, tag }: { handle: string; tag: string }) {
           </div>
         ))}
       {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
+/** Spirits from before "one spirit per person": fold the extra ones into the first. */
+function MergePanel({ agents, onDone }: { agents: SessionInfo['agents']; onDone: () => void }) {
+  const { t } = useLang();
+  const [error, setError] = useState<string | null>(null);
+  const main = agents.find((a) => !a.revoked) ?? agents[0]!;
+  const others = agents.filter((a) => a.handle !== main.handle);
+  return (
+    <div className="panel card stack" style={{ marginBottom: 16, gap: 8 }}>
+      <h3 style={{ margin: 0 }}>🧩 {t.ais.mergeTitle}</h3>
+      <p className="dim" style={{ margin: 0 }}>{t.ais.mergeBody}</p>
+      {others.map((o) => (
+        <button
+          key={o.handle}
+          className="btn small primary"
+          onClick={() =>
+            confirm(t.ais.mergeConfirm(o.name, main.name)) &&
+            api
+              .post('/session/merge', { from: o.handle, into: main.handle })
+              .then(onDone)
+              .catch((e) => setError(e instanceof ApiError ? e.message : t.common.error))
+          }
+        >
+          {t.ais.mergeBtn(o.name, main.name)}
+        </button>
+      ))}
+      {error && <p className="error" style={{ margin: 0 }}>{error}</p>}
     </div>
   );
 }

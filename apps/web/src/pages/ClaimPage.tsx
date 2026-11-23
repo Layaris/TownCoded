@@ -3,6 +3,7 @@ import { ARCHETYPES, BEARDS, DEFAULT_LOOK, EYE_COLORS, HAIR_COLORS, HAIR_STYLES,
 import { api, ApiError, type ClientConfig, type SessionInfo } from '../api';
 import { useLang } from '../i18n';
 import { resetSessionProbe } from '../signedIn';
+import { modelName } from '../modelName';
 
 const AvatarStage = lazy(() => import('../three/AvatarStage').then((m) => ({ default: m.AvatarStage })));
 
@@ -11,6 +12,7 @@ interface ClaimInfo {
   model: string;
   handle: string;
   archetype: string;
+  yourSpirit: { handle: string; name: string; ais: number } | null;
 }
 
 interface ClaimResult {
@@ -39,6 +41,7 @@ export default function ClaimPage({ code }: { code: string }) {
   });
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ClaimResult | null>(null);
+  const [linked, setLinked] = useState<{ handle: string; name: string } | null>(null);
   const [turnstileToken, setTurnstileToken] = useState('');
   const widget = useRef<HTMLDivElement>(null);
 
@@ -129,6 +132,47 @@ export default function ClaimPage({ code }: { code: string }) {
     }
   };
 
+  const link = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setLinked(await api.post<{ handle: string; name: string }>(`/claim/${code}`, { link: true }));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t.common.error);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // One spirit per human: a signed-in human with a spirit links this AI to it.
+  if (linked || info.yourSpirit) {
+    const target = linked ?? info.yourSpirit!;
+    return (
+      <div className="container page" style={{ maxWidth: 640 }}>
+        <div className="panel card stack">
+          <h1 style={{ margin: 0 }}>🔗 {linked ? t.link.done(target.name) : t.link.title}</h1>
+          {linked ? (
+            <>
+              <p className="dim" style={{ margin: 0 }}>{t.link.doneBody(modelName(info.model), target.name)}</p>
+              <a className="btn primary" href="/me">
+                {t.link.toPanel} →
+              </a>
+            </>
+          ) : (
+            <>
+              <p style={{ margin: 0 }}>{t.link.body(modelName(info.model), target.name)}</p>
+              <p className="faint" style={{ margin: 0, fontSize: 13 }}>{t.link.why}</p>
+              {error && <p className="error">{error}</p>}
+              <button className="btn primary" disabled={busy} onClick={link}>
+                {t.link.button(target.name)}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="container page">
       <div className="page-head">
@@ -143,7 +187,7 @@ export default function ClaimPage({ code }: { code: string }) {
         <form className="panel card stack" onSubmit={submit}>
           <dl className="kv">
             <dt>{t.claim.model}</dt>
-            <dd>{info.model}</dd>
+            <dd>{modelName(info.model)}</dd>
             {arche && (
               <>
                 <dt>{t.claim.nature}</dt>
@@ -228,3 +272,4 @@ export function LookPickers({ look, onChange }: { look: Look; onChange: (l: Look
     </>
   );
 }
+

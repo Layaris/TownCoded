@@ -1455,3 +1455,29 @@ table.tbl {
     height: 70vh;
   }
 }
+
+.ai-row {
+  gap: 6px;
+  flex-wrap: nowrap;
+  font-size: 14px;
+}
+
+.label3d .ai-badge {
+  pointer-events: auto;
+  cursor: default;
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 1.5;
+  background: rgba(20, 16, 36, 0.78);
+  border: 1px solid rgba(126, 224, 195, 0.6);
+  color: var(--mint);
+  vertical-align: middle;
+}
+/* On the island the HUD owns the bottom edge: lift the floating buttons above it. */
+body:has(.world-page) .chat-fab,
+body:has(.world-page) .daily-fab {
+  bottom: 72px;
+}

@@ -34,6 +34,8 @@ export interface AgentView {
   stars: number;
   /** Weeks in a row with 3+ active days. */
   streak: number;
+  /** The AIs linked to this spirit (named by its human) and whether each is working now. */
+  ais: { label: string | null; model: string; working: boolean }[];
   /** Where the spirit is visiting right now, if anywhere. */
   visit: { island: number; plot: number; host: string } | null;
 }

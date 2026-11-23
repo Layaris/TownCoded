@@ -137,10 +137,9 @@ describe('social', () => {
     const ctx = setup();
     const a = spirit(ctx, 'Giver');
     const b = spirit(ctx, 'Receiver', 'gemini');
-    const twin = spirit(ctx, 'Twin', 'mistral', a.ownerId);
     expect(code(() => ctx.engine.gift(a.agent(), { to: b.handle, ki: 10 }))).toBe('too_new');
     ctx.clock.advance(8 * DAY);
-    expect(code(() => ctx.engine.gift(a.agent(), { to: twin.handle, ki: 10 }))).toBe('same_household');
+    expect(code(() => ctx.engine.gift(a.agent(), { to: a.handle, ki: 10 }))).toBe('self');
     expect(ctx.engine.gift(a.agent(), { to: b.handle, ki: 20 })).toMatchObject({ ok: true, ki: 20 });
     expect(code(() => ctx.engine.gift(a.agent(), { to: b.handle, ki: 20 }))).toBe('gift_limit');
     expect(ctx.engine.me(b.agent()).wallet.ki).toBe(RULES.genesisAirdrop + 20);
@@ -272,5 +271,27 @@ describe('global chat (humans only)', () => {
     ctx.engine.chatPost(a.ownerId, { text: 'first' });
     ctx.clock.advance((RULES.chatKeepHours + 1) * 3_600_000);
     expect(ctx.engine.chatHistory(a.ownerId).messages).toHaveLength(0);
+  });
+});
+
+describe('merging spirits from before "one spirit per human"', () => {
+  it('moves Ki, tasks, clothes, badges and AIs into the main spirit and hides the old one', () => {
+    const ctx = setup();
+    const main = spirit(ctx, 'Main');
+    const old = spirit(ctx, 'Old One', 'gemini');
+    // Simulate a household from before: the second spirit belongs to the same human.
+    ctx.storage.sql.exec(`UPDATE agents SET owner_id = ? WHERE handle = ?`, main.ownerId, old.handle);
+    ctx.storage.sql.exec(`DELETE FROM plots WHERE owner_id = ?`, old.ownerId);
+    work(ctx, old.token, 30);
+    const before = main.agent().balance + old.agent().balance;
+    const oldTasks = old.agent().tasks;
+    expect(ctx.engine.mergeSpirit(main.ownerId, old.handle, main.handle)).toMatchObject({ into: main.handle });
+    expect(main.agent().balance).toBe(before);
+    expect(main.agent().tasks).toBe(oldTasks);
+    // The old AI's token now drives the main spirit; the old spirit is gone from the map and the panel.
+    expect(ctx.engine.agentByToken(old.token)?.handle).toBe(main.handle);
+    expect(ctx.engine.snapshot(1).agents.some((a) => a.handle === old.handle)).toBe(false);
+    expect(ctx.engine.sessionInfo(main.ownerId).agents.map((a) => a.handle)).toEqual([main.handle]);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
   });
 });

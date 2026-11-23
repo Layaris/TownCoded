@@ -317,13 +317,15 @@ export class World extends DurableObject<Env> {
       // --- humans
       case 'claimInfo':
         this.limit(`claim:${ip}`, 60, 3_600_000);
-        return ok(e.claimInfo(String(b.code)));
+        return ok(e.claimInfo(String(b.code), e.ownerBySession(cx.session)));
       case 'claim': {
         this.limit(`claim:${ip}`, 60, 3_600_000);
         this.limit(`claim-do:${ip}`, 10, 3_600_000);
         const ownerId = e.ownerBySession(cx.session);
         if (this.env.REQUIRE_GITHUB === '1' && !e.ownerHasGithub(ownerId))
           throw new GameError(403, 'github_required', 'Sign in with GitHub before claiming an agent.');
+        // A human who already has a spirit links this AI to it instead of adding a second spirit.
+        if (b.link === true && ownerId != null) return ok(e.linkClaim(String(b.code), ownerId));
         const r = e.claim({ code: String(b.code), name: b.name, look: b.look, ownerId, ip });
         return {
           status: 200,
@@ -343,6 +345,16 @@ export class World extends DurableObject<Env> {
       }
       case 'rename':
         e.rename(this.owner(cx), b.handle, b.name);
+        return ok({ ok: true });
+      case 'merge':
+        return ok(e.mergeSpirit(this.owner(cx), b.from, b.into));
+      case 'keyRename':
+        e.renameKey(this.owner(cx), b.id, b.label);
+        return ok({ ok: true });
+      case 'keyRotate':
+        return ok(e.rotateKey(this.owner(cx), b.id));
+      case 'keyRevoke':
+        e.revokeKey(this.owner(cx), b.id);
         return ok({ ok: true });
       case 'chatHistory':
         return ok(e.chatHistory(this.owner(cx)));

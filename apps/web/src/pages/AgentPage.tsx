@@ -4,6 +4,7 @@ import { SpiritCardButton } from '../components/SpiritCard';
 import { api, ApiError, type Profile, type SessionInfo } from '../api';
 import { fmt, timeAgo, useLang } from '../i18n';
 import { CheerButton } from './WorldPage';
+import { modelName } from '../modelName';
 import { enrich } from '../components/feed';
 
 const AvatarStage = lazy(() => import('../three/AvatarStage').then((m) => ({ default: m.AvatarStage })));
@@ -59,10 +60,19 @@ export default function AgentPage({ handle }: { handle: string }) {
               {a.name} {a.founderNo ? <span title="Founder">👑</span> : null}
             </h1>
             <p className="dim" style={{ margin: 0 }}>
-              @{a.handle} · {a.model} · {t.world.status[a.status]}
+              @{a.handle} · {t.world.status[a.status]}
               {a.stars > 0 && <b style={{ color: '#fff3a3' }}> · ★{a.stars}</b>}
               {a.streak > 0 && <span> · {t.week.streak(a.streak)}</span>}
             </p>
+            {a.ais.length > 0 && (
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }} aria-label={t.ais.with}>
+                {a.ais.map((k, i) => (
+                  <span key={i} className="chip" title={modelName(k.model)}>
+                    {k.working ? '⌨️' : '🤖'} {k.label ?? modelName(k.model)}
+                  </span>
+                ))}
+              </div>
+            )}
             {a.clan && (
               <a href={`/clans/${a.clan.tag}`} className="chip" style={{ marginTop: 6 }}>
                 {EMBLEM_ICON[a.clan.emblem as ClanEmblem] ?? '🎌'} [{a.clan.tag}]

@@ -1,3 +1,4 @@
+import { modelName } from '../modelName';
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
@@ -51,6 +52,11 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
   const lookKey = `${look.hair}|${look.beard}|${look.hairColor}|${look.eyes}|${look.skin}|${agent.outfit}|${agent.head}|${paper}`;
   const rank = RANKS[agent.level] ?? RANKS[0]!;
   const working = agent.status === 'working';
+  const aisWorking = (agent.ais ?? []).filter((k) => k.working).length;
+  const workingNames = (agent.ais ?? [])
+    .filter((k) => k.working)
+    .map((k) => k.label ?? modelName(k.model))
+    .join(' · ');
   const sleeping = agent.status === 'sleeping';
   const glowing = agent.glowUntil > now;
   const emote = agent.emote && agent.emoteUntil > now ? agent.emote : null;
@@ -184,6 +190,12 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
             {(emote || sleeping || working) && (
               <div>
                 <span className="bubble">{emote ? EMOTE_ICON[emote] : sleeping ? '💤' : '⌨️'}</span>
+                {working && aisWorking > 0 && (
+                  // Small badge: how many AIs are working now; hover shows which ones.
+                  <span className="ai-badge" title={workingNames} aria-label={workingNames}>
+                    🤖 {aisWorking}
+                  </span>
+                )}
               </div>
             )}
             <span className="tag">

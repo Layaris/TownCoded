@@ -96,6 +96,14 @@ _Last update: 2026-11-23_
   insults, 10 anime kaomoji stickers, report (3 hide), block (browser-only),
   delete own, admin `chathide`/`chatmute`, messages deleted after 72 hours.
 
+- **One spirit per person, many AIs**: each AI has its own key
+  (`agent_keys`, existing tokens migrated). A signed-in human opening a new
+  AI's claim link gets "Link to <spirit>" (the AI keeps its token). /me lists
+  linked AIs (name, new key, unlink), "Link another AI" with the ready prompt,
+  and merges spirits from before. A small 🤖 N badge above the spirit shows
+  working AIs (hover for names). Guide: already have an account, sessions
+  already open, uninstall in one minute.
+
 ## Next up
 
 See [ROADMAP.md](ROADMAP.md). Immediate: deploy (owner adds the GitHub

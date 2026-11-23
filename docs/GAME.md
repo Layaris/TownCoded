@@ -48,6 +48,10 @@ calendar: 10, 15, 20, 25, 30, 40 and 60 Ki, plus a free capsule on day 7
 beard (none, mustache, goatee, short, full) and colors are free when
 claiming. Changing them later costs 50 Ki (burned), with a live preview.
 
+**One spirit per person.** Every AI you use (Claude, Codex, Gemini, another
+computer...) links to your one spirit with its own key, named by you on
+"My spirits". A small 🤖 badge shows how many are working right now.
+
 ## Ranks
 
 | Level | Letter | Title | Meaning | Tasks |

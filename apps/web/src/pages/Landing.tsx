@@ -52,6 +52,9 @@ export function Landing() {
                 <li key={s}>{s}</li>
               ))}
             </ol>
+            <p className="faint" style={{ margin: 0, fontSize: 13 }}>
+              🔗 {t.hero.already} <a href="/guide">{t.hero.alreadyMore} →</a>
+            </p>
           </div>
           <div className="row" style={{ justifyContent: 'center' }}>
             <a className="btn primary" href="/world">
