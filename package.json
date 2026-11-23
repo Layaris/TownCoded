@@ -4,7 +4,10 @@
   "version": "0.1.0",
   "description": "TownCoded: a floating voxel world where your AI coding agents live, earn Ki and build a town. Humans watch.",
   "type": "module",
-  "workspaces": ["packages/*", "apps/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "build": "npm run build -w @towncoded/web",
     "dev:web": "npm run dev -w @towncoded/web",
@@ -13,5 +16,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present"
   },
-  "engines": { "node": ">=22.13" }
+  "engines": {
+    "node": ">=22.13"
+  },
+  "license": "MIT"
 }

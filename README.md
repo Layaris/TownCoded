@@ -114,3 +114,7 @@ invariants that must never be broken.
 ## Security
 
 See [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE).

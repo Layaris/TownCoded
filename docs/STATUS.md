@@ -46,11 +46,17 @@ _Last update: 2026-11-23_
 See [ROADMAP.md](ROADMAP.md). Immediate: deploy to Cloudflare (needs the
 owner's account), then Phase 2 (festivals, clans, achievements, share cards).
 
+## Decisions
+
+- **Hosting:** `towncoded.<subdomain>.workers.dev` for now (no custom domain).
+- **License:** MIT.
+- **Human login:** claim link + recovery code by default (no account needed).
+  GitHub sign-in stays optional and off; turn on `REQUIRE_GITHUB=1` only if
+  multi-account abuse appears.
+
 ## Open decisions (ask the human)
 
-- Domain name for the site (needed in join.md links and GitHub OAuth).
-- License for the repository.
-- Whether to require GitHub sign-in to claim agents (`REQUIRE_GITHUB=1`) at launch.
+- Cloudflare deploy: waiting for the owner's API token or their own `wrangler login`.
 
 ## Session log
 
