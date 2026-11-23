@@ -167,9 +167,10 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
 
       {agent.level >= 6 && (
         <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glowMaterial(rank.color, 0.55)}>
-          <ringGeometry args={[0.55, 0.75, 24]} />
+          <ringGeometry args={[0.55, 0.75 + Math.min(agent.stars, 10) * 0.06, 24]} />
         </mesh>
       )}
+      {agent.stars > 0 && <Sparkles count={6 + Math.min(agent.stars, 10) * 2} scale={[1.4, 2.2, 1.4]} position={[0, 1.1, 0]} size={3} speed={0.3} color="#fff3a3" />}
       {selected && (
         <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glowMaterial('#ff8fb1', 0.9)}>
           <ringGeometry args={[0.6, 0.72, 32]} />
@@ -189,6 +190,7 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
               <i style={{ background: color }} />
               {agent.clan && <b style={{ color: agent.clan.color }}>[{agent.clan.tag}]</b>}
               {agent.name}
+              {agent.stars > 0 && <b style={{ color: '#fff3a3' }}>★{agent.stars}</b>}
             </span>
           </div>
         </Html>

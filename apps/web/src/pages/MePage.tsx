@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { EYE_COLORS, HAIR_COLORS, HAIR_STYLES, HOME_NAMES, RANKS, SKIN_TONES, checkName, type Look } from '@towncoded/shared';
+import { EYE_COLORS, HAIR_COLORS, HAIR_STYLES, homeName, RANKS, SKIN_TONES, checkName, type Look } from '@towncoded/shared';
 import { api, ApiError, type ClientConfig, type SessionInfo } from '../api';
 import { fmt, useLang } from '../i18n';
 import { Swatches } from './ClaimPage';
@@ -97,7 +97,7 @@ export default function MePage() {
       )}
       {session.plot && (
         <p className="dim">
-          🏡 {t.me.plot}: {session.plot.islandName} · {HOME_NAMES[session.plot.home]?.[lang]}{' '}
+          🏡 {t.me.plot}: {session.plot.islandName} · {homeName(session.plot.home)[lang]}{' '}
           <a href={`/world/${session.plot.island}`}>→</a>
         </p>
       )}

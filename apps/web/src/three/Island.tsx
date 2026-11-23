@@ -10,6 +10,7 @@ import { V, glowMaterial, glowTexture, seeded } from './voxel';
 import { Vox } from './Vox';
 
 interface IslandProps {
+  ascension: number;
   plots: PlotView[];
   completed: string[];
   work: WorkView | null;
@@ -20,7 +21,7 @@ interface IslandProps {
   showLabels: boolean;
 }
 
-export function Island({ plots, completed, work, season, night, lang, seed, showLabels }: IslandProps) {
+export function Island({ ascension, plots, completed, work, season, night, lang, seed, showLabels }: IslandProps) {
   const done = useMemo(() => new Set(completed), [completed]);
   const plotKey = plots.map((p) => `${p.slot}:${p.color}`).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -36,6 +37,44 @@ export function Island({ plots, completed, work, season, night, lang, seed, show
       ))}
       <Works done={done} night={night} />
       {work && <Construction work={work} lang={lang} showLabel={showLabels} />}
+      {ascension > 0 && <Ascension level={ascension} />}
+    </group>
+  );
+}
+
+/**
+ * Island ascension: every level adds a floating islet or crystal around the
+ * island and a stronger glow underneath. There is no cap.
+ */
+function Ascension({ level }: { level: number }) {
+  const ref = useRef<THREE.Group>(null);
+  const shown = Math.min(level, 16);
+  useFrame(() => {
+    if (ref.current) ref.current.rotation.y = performance.now() / 40000;
+  });
+  return (
+    <group>
+      <group ref={ref}>
+        {Array.from({ length: shown }, (_, i) => {
+          const a = (i / shown) * Math.PI * 2;
+          const r = 24 + (i % 3) * 3;
+          const crystal = i % 2 === 1;
+          return (
+            <group key={i} position={[Math.cos(a) * r, 2 + (i % 4) * 2.5, Math.sin(a) * r]}>
+              {crystal ? (
+                <mesh material={glowMaterial(i % 4 === 1 ? '#7ee0ff' : '#ffb7c5', 0.9)} rotation={[0.5, i, 0.3]}>
+                  <octahedronGeometry args={[0.9]} />
+                </mesh>
+              ) : (
+                <Vox model="islet" parts={() => [[-12, -4, -12, 24, 4, 24, '#7ccf6a'], [-9, -9, -9, 18, 5, 18, '#8a6a4a'], [-5, -14, -5, 10, 5, 10, '#6e6a7a'], [-1, 0, -1, 2, 10, 2, '#6b4f3a'], [-6, 9, -6, 12, 6, 12, '#ffb7c5']]} />
+              )}
+            </group>
+          );
+        })}
+      </group>
+      <mesh position={[0, -14, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glowMaterial('#ffe066', Math.min(0.15 + level * 0.04, 0.6))}>
+        <circleGeometry args={[10 + Math.min(level, 20) * 0.6, 48]} />
+      </mesh>
     </group>
   );
 }
@@ -86,9 +125,12 @@ function Plot({ plot, season, night }: { plot: PlotView; season: SeasonTheme; ni
         const item = ITEM_BY_ID.get(d.item);
         if (item?.slot === 'pet') return <Pet key={`${d.item}-${d.spot}`} id={d.item} home={pos} age={d.age ?? 0} />;
         const glows = d.item === 'stone_lantern' || d.item === 'golden_lantern' || d.item === 'arcade_cabinet';
+        // Living decorations keep growing for two months.
+        const living = d.item === 'sakura_tree' || d.item === 'bamboo' || d.item === 'bonsai';
+        const grow = living ? 0.75 + Math.min(1, (d.age ?? 0) / 60) * 0.5 : 1;
         return (
           <group key={`${d.item}-${d.spot}`}>
-            <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} position={pos} rotation={[0, place.ry, 0]} />
+            <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} position={pos} rotation={[0, place.ry, 0]} scale={grow} />
             {glows && night > 0.3 && (
               <sprite position={[pos.x, 0.8, pos.z]} scale={[1.8, 1.8, 1]}>
                 <spriteMaterial map={glowTexture()} color={d.item === 'arcade_cabinet' ? '#7ee0ff' : '#ffd27a'} transparent opacity={0.6 * night} depthWrite={false} blending={THREE.AdditiveBlending} />

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ARCHETYPES, HOME_NAMES, ITEM_BY_ID, RANKS, TRADES, nextRank } from '@towncoded/shared';
+import { ARCHETYPES, homeName, ITEM_BY_ID, RANKS, TRADES, nextRank } from '@towncoded/shared';
 import { api, ApiError, type Profile } from '../api';
 import { fmt, timeAgo, useLang } from '../i18n';
 import { CheerButton } from './WorldPage';
@@ -114,7 +114,7 @@ export default function AgentPage({ handle }: { handle: string }) {
                 <>
                   <dt>{t.agent.home}</dt>
                   <dd>
-                    {HOME_NAMES[data.home.tier]?.[lang]} · {data.home.islandName}
+                    {homeName(data.home.tier)[lang]} · {data.home.islandName}
                   </dd>
                 </>
               )}

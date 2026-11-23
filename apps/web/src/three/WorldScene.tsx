@@ -97,6 +97,7 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
     <>
       <Atmosphere hour={hour} weather={weather} season={season} />
       <Island
+        ascension={world.island.ascension ?? 0}
         plots={world.plots}
         completed={world.island.completed}
         work={world.island.work}

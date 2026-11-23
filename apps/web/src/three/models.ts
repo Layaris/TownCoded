@@ -341,26 +341,39 @@ export function homeParts(tier: number, accent: string): Part[] {
       break;
     }
     default: {
-      // Pagoda: three tiers
+      // Pagoda: 3 floors at tier 4, one more floor for every tier after that, forever.
+      // Floors shrink gently and settle at a minimum width, so the tower keeps rising.
+      const floors = Math.max(3, tier - 1);
+      const grand = floors >= 10;
       p.push(B(0, 0, 0, 20, 1.6, 20, '#8a8a95'));
+      if (floors > 6) p.push(B(0, 1.6, 0, 18, 0.8, 18, '#b5b5ad'));
       let y = 1.6;
-      const sizes = [14, 11, 8];
-      sizes.forEach((s, i) => {
-        p.push(B(0, y, 0, s, 6, s, '#c2412d'));
+      for (let i = 0; i < floors; i++) {
+        const s = Math.max(7, 14 - i * (floors > 3 ? 7 / floors : 3));
+        const wall = grand && i % 3 === 2 ? '#d4a017' : '#c2412d';
+        p.push(B(0, y, 0, s, 6, s, wall));
         for (const x of [-s / 2, s / 2]) for (const z of [-s / 2, s / 2]) p.push(B(x, y, z, 1, 6, 1, '#7a1f12'));
         if (i === 0) {
           p.push(B(0, y, s / 2 + 0.05, 3.6, 5, 0.3, '#2b1a14'));
           p.push(B(0, y + 3.4, s / 2 + 0.3, 4, 2, 0.3, accent));
         } else {
           p.push(B(0, y + 1.5, s / 2 + 0.05, 2.4, 2.4, 0.3, '#ffe8a3'));
+          if (s > 9) p.push(B(0, y + 1.5, -s / 2 - 0.05, 2.4, 2.4, 0.3, '#ffe8a3'));
         }
         y += 6;
-        p.push(B(0, y, 0, s + 6, 1.2, s + 6, '#2f3340'));
+        p.push(B(0, y, 0, s + 6, 1.2, s + 6, grand ? '#3a2f55' : '#2f3340'));
         p.push(B(0, y + 1.2, 0, s + 2, 1, s + 2, '#3d4250'));
+        // Upturned eave tips, a little touch of anime temple style.
+        for (const x of [-(s + 6) / 2, (s + 6) / 2]) for (const z of [-(s + 6) / 2, (s + 6) / 2]) p.push(B(x, y + 1.0, z, 1, 1, 1, '#ffd166'));
         y += 2.2;
-      });
+      }
       p.push(B(0, y, 0, 0.8, 7, 0.8, '#ffd166'));
       for (let i = 0; i < 4; i++) p.push(B(0, y + 1.5 + i * 1.3, 0, 2.2, 0.4, 2.2, '#ffd166'));
+      if (grand) {
+        // A golden crown and a floating jewel for towers of ten floors or more.
+        p.push(B(0, y + 7, 0, 3.4, 1, 3.4, '#ffd166'));
+        p.push(B(0, y + 9.5, 0, 1.6, 1.6, 1.6, '#7ee0ff'));
+      }
     }
   }
   return p;
