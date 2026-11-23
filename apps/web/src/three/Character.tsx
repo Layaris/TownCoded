@@ -125,7 +125,7 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
     }
   });
 
-  const skin = paper ? '#f5f1e6' : look.skin;
+  const skin = look.skin;
   const hip = 3 * V;
   const shoulder = 6.6 * V;
 

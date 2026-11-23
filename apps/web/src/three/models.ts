@@ -33,7 +33,7 @@ export function outfitOf(id: string | null): OutfitColors {
 
 export function characterBody(look: Look, outfit: string | null, head: string | null, paper = false): Part[] {
   const o = outfitOf(outfit);
-  const skin = paper ? '#f5f1e6' : look.skin;
+  const skin = look.skin;
   const hc = look.hairColor;
   const p: Part[] = [];
   // Torso (y 3..7)
@@ -46,12 +46,9 @@ export function characterBody(look: Look, outfit: string | null, head: string | 
   // Head (y 7..13)
   p.push(B(0, 7, 0, 6, 6, 6, skin));
   if (paper) {
-    // Paper spirit: a talisman mark instead of a face.
-    p.push(B(0, 8.3, 3, 0.6, 3.6, 0.2, '#d62828'));
-    p.push(B(0, 10.6, 3, 2.4, 0.5, 0.2, '#d62828'));
-    p.push(B(-1.6, 9.6, 3.05, 0.7, 0.7, 0.2, '#2b2b2b'));
-    p.push(B(1.6, 9.6, 3.05, 0.7, 0.7, 0.2, '#2b2b2b'));
-    return p;
+    // Paper spirit (rank 0): the chosen look from day one, plus an ofuda talisman tucked in the hair.
+    p.push(B(-3.55, 9.2, 1.4, 0.2, 3.4, 1.4, '#f5f1e6'));
+    p.push(B(-3.68, 9.8, 1.4, 0.1, 1.8, 0.35, '#d62828'));
   }
   // Big anime eyes
   for (const s of [-1, 1]) {

@@ -132,7 +132,7 @@ export default function ClaimPage({ code }: { code: string }) {
       <div className="profile">
         <div className="avatar-stage">
           <Suspense fallback={null}>
-            <AvatarStage look={look} level={1} />
+            <AvatarStage look={look} level={0} />
           </Suspense>
         </div>
         <form className="panel card stack" onSubmit={submit}>

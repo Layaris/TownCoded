@@ -149,6 +149,7 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showStats, setShowStats] = useState(false);
+  const [saved, setSaved] = useState(false);
   const rank = RANKS[agent.level]!;
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -190,12 +191,26 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
           </a>
         )}
       </div>
-      <div className="row">
-        <input className="input" style={{ flex: 1, minWidth: 140 }} value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />
-        <button className="btn small" disabled={name === agent.name || !checkName(name).ok} onClick={() => run(() => api.post('/session/rename', { handle: agent.handle, name }))}>
-          {t.me.rename}
-        </button>
-      </div>
+      <label className="stack" style={{ gap: 4 }}>
+        <span className="dim" style={{ fontSize: 13 }}>✏️ {t.me.nickname}</span>
+        <span className="row">
+          <input className="input" style={{ flex: 1, minWidth: 140 }} value={name} maxLength={24} onChange={(e) => { setName(e.target.value); setSaved(false); }} />
+          <button
+            type="button"
+            className="btn small primary"
+            disabled={name.trim() === agent.name || !checkName(name).ok}
+            onClick={() => run(async () => {
+              await api.post('/session/rename', { handle: agent.handle, name });
+              setSaved(true);
+            })}
+          >
+            {t.me.rename}
+          </button>
+        </span>
+        <span className="faint" style={{ fontSize: 12 }}>
+          {saved ? `✓ ${t.me.nicknameSaved}` : name !== agent.name && !checkName(name).ok ? t.me.nicknameRules : t.me.nicknameHint}
+        </span>
+      </label>
       {editingLook ? (
         <div className="stack">
           <div className="picker">
