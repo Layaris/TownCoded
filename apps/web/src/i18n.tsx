@@ -621,7 +621,20 @@ function initialLang(): Lang {
   } catch {
     // storage unavailable
   }
-  return navigator.language?.toLowerCase().startsWith('it') ? 'it' : 'en';
+  return detectLang();
+}
+
+/** Italian when any browser language is Italian or the clock is set to Italy (many Italians browse in English). Nothing is sent anywhere. */
+const ITALIAN_ZONES = ['Europe/Rome', 'Europe/San_Marino', 'Europe/Vatican'];
+function detectLang(): Lang {
+  try {
+    const langs = navigator.languages?.length ? navigator.languages : [navigator.language];
+    if (langs.some((l) => l?.toLowerCase().startsWith('it'))) return 'it';
+    if (ITALIAN_ZONES.includes(Intl.DateTimeFormat().resolvedOptions().timeZone)) return 'it';
+  } catch {
+    // very old browser: fall back to English
+  }
+  return 'en';
 }
 
 export function LangProvider({ children }: { children: ReactNode }) {
