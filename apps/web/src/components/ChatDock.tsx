@@ -16,6 +16,8 @@ interface ChatMessage {
 
 const BLOCK_KEY = 'tc_chat_blocked';
 const SEEN_KEY = 'tc_chat_seen';
+/** Keep-alive ping interval for the chat socket (same as the world socket). */
+const PING_MS = 50_000;
 const readBlocked = (): string[] => {
   try {
     return JSON.parse(localStorage.getItem(BLOCK_KEY) ?? '[]') as string[];
@@ -66,37 +68,100 @@ export function ChatDock() {
     }
   };
 
+  const addMessage = (m: ChatMessage) => setMsgs((x) => [...x.filter((y) => y.id !== m.id), m].sort((a, b) => a.id - b.id).slice(-120));
+  // Reconnects the live socket on demand (opening the chat), e.g. after another tab took its place.
+  const reconnect = useRef<() => void>(() => undefined);
+
   // The socket stays open (hibernating) for signed-in humans: one request per page load, unread counts for free.
+  // A keep-alive ping (answered by the runtime without waking the world) shows when the socket died silently
+  // (a phone that slept, a dropped network): without it the chat looked open but showed nothing new.
   useEffect(() => {
     if (!signedIn) return;
     let ws: WebSocket | null = null;
     let stop = false;
     let retry = 1000;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let ping: ReturnType<typeof setInterval> | undefined;
+    let lastHeard = 0;
+    const drop = () => {
+      clearInterval(ping);
+      if (!ws) return;
+      ws.onclose = ws.onmessage = ws.onopen = null;
+      ws.close();
+      ws = null;
+      setOnline(false);
+    };
     const connect = () => {
-      ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/chat/live`);
-      ws.onopen = () => {
+      clearTimeout(timer);
+      drop();
+      if (stop) return;
+      const sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/chat/live`);
+      ws = sock;
+      sock.onopen = () => {
         setOnline(true);
         retry = 1000;
+        lastHeard = Date.now();
+        ping = setInterval(() => {
+          // No answer to the last ping: the socket is dead even if the browser has not noticed.
+          if (Date.now() - lastHeard > 2 * PING_MS) return connect();
+          if (sock.readyState === WebSocket.OPEN) sock.send('ping');
+        }, PING_MS);
       };
-      ws.onmessage = (ev) => {
-        const m = JSON.parse(String(ev.data)) as { type: string; messages?: ChatMessage[]; you?: string; message?: ChatMessage; id?: number };
+      sock.onmessage = (ev) => {
+        lastHeard = Date.now();
+        if (ev.data === 'pong') return;
+        let m: { type: string; messages?: ChatMessage[]; you?: string; message?: ChatMessage; id?: number };
+        try {
+          m = JSON.parse(String(ev.data)) as typeof m;
+        } catch {
+          return;
+        }
         if (m.type === 'chat_history') {
           setMsgs(m.messages ?? []);
           setYou(m.you ?? '');
-        } else if (m.type === 'chat' && m.message) setMsgs((x) => [...x.filter((y) => y.id !== m.message!.id), m.message!].slice(-120));
+        } else if (m.type === 'chat' && m.message) addMessage(m.message);
         else if (m.type === 'chat_remove') setMsgs((x) => x.filter((y) => y.id !== m.id));
       };
-      ws.onclose = () => {
+      sock.onclose = (ev) => {
+        clearInterval(ping);
+        if (ws !== sock) return;
+        ws = null;
         setOnline(false);
-        if (!stop) setTimeout(connect, (retry = Math.min(retry * 2, 30_000)));
+        // 4000: a newer tab of this human took the place; reconnect only when this chat is opened again.
+        if (!stop && ev.code !== 4000) timer = setTimeout(connect, (retry = Math.min(retry * 2, 30_000)));
       };
     };
+    reconnect.current = () => {
+      if (!ws) connect();
+    };
+    // Back on the tab after a long while (timers sleep in hidden tabs): a fresh socket brings the missed messages.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && ws && Date.now() - lastHeard > 2 * PING_MS) connect();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     connect();
     return () => {
       stop = true;
-      ws?.close();
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      drop();
+      reconnect.current = () => undefined;
     };
   }, [signedIn]);
+
+  // Opening the chat without a live socket: load the messages over HTTP and try the socket again.
+  useEffect(() => {
+    if (!open || online) return;
+    reconnect.current();
+    api
+      .get<{ you?: string; messages?: ChatMessage[] }>('/chat')
+      .then((r) => {
+        if (!r.messages) return;
+        setMsgs((x) => [...new Map([...r.messages!, ...x].map((m) => [m.id, m])).values()].sort((a, b) => a.id - b.id).slice(-120));
+        if (r.you) setYou(r.you);
+      })
+      .catch(() => undefined);
+  }, [open]);
 
   const lastId = msgs.length ? msgs[msgs.length - 1]!.id : 0;
   useEffect(() => {
@@ -111,7 +176,10 @@ export function ChatDock() {
   const send = async (body: Record<string, unknown>) => {
     setError(null);
     try {
-      await api.post('/chat', body);
+      // Shown at once from the answer: the live socket echo is only a bonus (same id, no duplicate).
+      const m = await api.post<ChatMessage>('/chat', body);
+      addMessage(m);
+      setYou((y) => y || m.tag);
       setText('');
       setStickers(false);
     } catch (e) {
