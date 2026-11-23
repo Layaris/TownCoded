@@ -1265,3 +1265,18 @@ table.tbl {
   font-size: 10px;
   color: var(--gold);
 }
+
+.guide-list {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+  line-height: 1.5;
+}
+.guide > * {
+  min-width: 0;
+}
+.guide .tbl code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

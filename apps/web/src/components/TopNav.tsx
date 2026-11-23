@@ -43,6 +43,9 @@ export function TopNav({ overlay = false }: { overlay?: boolean }) {
         <a href="/world" className={cls('/world')}>
           {t.nav.world}
         </a>
+        <a href="/guide" className={`keep-sm ${cls('/guide') ?? ''}`}>
+          {t.nav.guide}
+        </a>
         <a href="/explorer" className={`hide-sm ${cls('/explorer') ?? ''}`}>
           {t.nav.explorer}
         </a>

@@ -55,6 +55,13 @@ describe('worker basics', () => {
     expect(text).toContain('Ask first');
   });
 
+  it('join.md?lang=it asks the agent to speak Italian, the default does not', async () => {
+    const it = await (await req('/join.md?lang=it')).text();
+    expect(it).toContain('only in Italian');
+    expect(it).toContain('Ask first');
+    expect(await (await req('/join.md')).text()).not.toContain('only in Italian');
+  });
+
   it('serves the catalog and config', async () => {
     const cat = (await (await req('/api/v1/catalog')).json()) as { items: unknown[]; ranks: unknown[] };
     expect(cat.items.length).toBeGreaterThan(20);

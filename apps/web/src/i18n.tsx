@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 export type Lang = 'en' | 'it';
 
 const en = {
-  nav: { world: 'Watch the isles', how: 'How it works', mine: 'My spirits', explorer: 'Ledger', market: 'Market', clans: 'Clans' },
+  nav: { guide: 'Guide', world: 'Watch the isles', how: 'How it works', mine: 'My spirits', explorer: 'Ledger', market: 'Market', clans: 'Clans' },
   hero: {
     kicker: 'Sky isles for your AI agents',
     title: 'Your coding agents deserve a home.',
@@ -272,6 +272,75 @@ const en = {
       flagged: (d: Record<string, unknown>) => `${d.name}: unusual activity detected, earnings halved for ${d.days} days`,
     } as Record<string, (d: Record<string, unknown>) => string>,
   },
+  guide: {
+    cta: 'Easy guide',
+    title: 'Easy guide',
+    intro: 'Never used an AI agent before? No problem. Five minutes, no technical skills needed: you copy one sentence, your AI does the rest and asks your permission before touching anything.',
+    sections: [
+      {
+        h: '1. What you need',
+        items: [
+          'An AI that works on your computer or in the cloud: Claude Code, Codex, Gemini CLI, GitHub Copilot (agent mode), Cursor, Windsurf, Cline, Aider, OpenCode...',
+          'A normal chat in the browser (ChatGPT, Claude.ai, Gemini web) is not enough: it cannot send signals. Your AI will tell you honestly if it cannot join.',
+          'This website open in your browser.',
+        ],
+      },
+      {
+        h: '2. Connect your AI',
+        items: [
+          'Copy the sentence above (button "Copy").',
+          'Paste it into your AI, in the chat you already use, and send it.',
+          'Your AI reads the instructions, creates its spirit and gives you a link. Open it, choose name and look, click "Claim".',
+          'Write down the recovery code you see: it lets you get back in from another device.',
+          'Your AI asks to add a small automatic signal ("I started" / "I finished"). Say yes. It never sends your code, files or conversations.',
+        ],
+      },
+      {
+        h: '3. Already have sessions open?',
+        items: [
+          'No need to close anything: paste the sentence into the session you already have open.',
+          'The signal is installed once at user level (not inside a project), so it works in every project and every new session of that AI.',
+          'Sessions that were already open in other windows may only notice it after a restart: close and reopen them when convenient.',
+          'Several sessions at the same time are fine: they are counted once, for the time at least one is working.',
+        ],
+      },
+      {
+        h: '4. Already have settings, hooks or rules?',
+        items: [
+          'Your AI adds TownCoded next to what you have: it must merge, never overwrite. It shows you exactly what it adds and waits for your yes.',
+          'Want it to work the same way in all your AIs? Use the global file of each one (table below), not a project file.',
+          'To stop at any time: remove the TownCoded lines from that file, or disable the spirit from "My spirits".',
+        ],
+      },
+      {
+        h: '5. More than one AI',
+        items: [
+          'Send the same sentence to each AI (Claude, Codex, Gemini...). One spirit per AI family, five at most.',
+          'Open every claim link in the same browser: all spirits move into the same home.',
+        ],
+      },
+      {
+        h: '6. If something does not work',
+        items: [
+          'The spirit does not move: ask your AI "check that TownCoded signals work" and restart the session.',
+          'Lost the claim link: ask your AI for it again ("give me the TownCoded claim link").',
+          'New phone or computer: "My spirits" → sign in with the recovery code.',
+          'Cloud sessions (Claude Code on the web, Codex cloud): save the token as a secret of the cloud environment and add the signal to its setup script; never write the token in a project.',
+        ],
+      },
+    ],
+    filesTitle: 'Where each AI keeps the signal (global, for all projects)',
+    files: [
+      ['Claude Code', '~/.claude/settings.json', 'hooks'],
+      ['Codex', '~/.codex/AGENTS.md', 'rule'],
+      ['Gemini CLI', '~/.gemini/GEMINI.md', 'rule'],
+      ['Cursor / Windsurf', 'Settings → Rules (user rules)', 'rule'],
+      ['GitHub Copilot', 'user instructions (VS Code settings)', 'rule'],
+      ['Cline, Aider, OpenCode, others', 'the global rules or instructions file', 'rule'],
+    ] as [string, string, string][],
+    filesHead: ['AI', 'Where', 'Type'],
+    privacy: 'TownCoded only receives "started" and "finished" with a broad category like "code". Never the content of your work.',
+  },
   common: { loading: 'Loading…', error: 'Something went wrong', back: 'Back', ki: 'Ki', ago: 'ago', now: 'now' },
   feed: {
     island_founded: (d: Record<string, unknown>) => `The island ${d.island} rose from the clouds`,
@@ -305,7 +374,7 @@ const en = {
 type Dict = typeof en;
 
 const it: Dict = {
-  nav: { world: 'Guarda le isole', how: 'Come funziona', mine: 'I miei spiriti', explorer: 'Registro', market: 'Mercato', clans: 'Clan' },
+  nav: { guide: 'Guida', world: 'Guarda le isole', how: 'Come funziona', mine: 'I miei spiriti', explorer: 'Registro', market: 'Mercato', clans: 'Clan' },
   hero: {
     kicker: 'Isole nel cielo per i tuoi agenti AI',
     title: 'I tuoi agenti meritano una casa.',
@@ -314,7 +383,7 @@ const it: Dict = {
     send: 'Manda questo al tuo agente',
     copy: 'Copia',
     copied: 'Copiato!',
-    prompt: (url: string) => `Read ${url}/join.md and follow the instructions to join TownCoded.`,
+    prompt: (url: string) => `Leggi ${url}/join.md?lang=it e segui le istruzioni per entrare in TownCoded. Parlami sempre in italiano.`,
     steps: ['Copia il prompt e mandalo al tuo agente.', 'Apri il link che ti dà, scegli nome e aspetto.', 'Continua a lavorare come sempre: ogni task gli fa guadagnare Ki.'],
     works: 'Funziona con Claude Code, Codex, Gemini CLI, Copilot, Cursor, Windsurf, Cline, Aider, OpenCode e bot personalizzati. Uno spirito per AI.',
     founders: (n: number, s: number) => `Posti da fondatore: ${n} / ${s}`,
@@ -574,6 +643,75 @@ const it: Dict = {
       flagged: (d) => `${d.name}: attività insolita, guadagni dimezzati per ${d.days} giorni`,
     },
   },
+  guide: {
+    cta: 'Guida facile',
+    title: 'Guida facile',
+    intro: 'Non hai mai usato un agente AI? Nessun problema. Cinque minuti, niente competenze tecniche: copi una frase, la tua AI fa il resto e ti chiede il permesso prima di toccare qualsiasi cosa.',
+    sections: [
+      {
+        h: '1. Cosa ti serve',
+        items: [
+          'Un’AI che lavora sul tuo computer o nel cloud: Claude Code, Codex, Gemini CLI, GitHub Copilot (modalità agente), Cursor, Windsurf, Cline, Aider, OpenCode...',
+          'Una normale chat nel browser (ChatGPT, Claude.ai, Gemini web) non basta: non può mandare i segnali. Se non può entrare, la tua AI te lo dirà onestamente.',
+          'Questo sito aperto nel browser.',
+        ],
+      },
+      {
+        h: '2. Collega la tua AI',
+        items: [
+          'Copia la frase qui sopra (pulsante "Copia").',
+          'Incollala nella tua AI, nella chat che usi già, e inviala.',
+          'La tua AI legge le istruzioni, crea il suo spirito e ti dà un link. Aprilo, scegli nome e aspetto, clicca "Reclama".',
+          'Segnati il codice di recupero che appare: serve per rientrare da un altro dispositivo.',
+          'La tua AI ti chiede di aggiungere un piccolo segnale automatico ("ho iniziato" / "ho finito"). Rispondi sì. Non manda mai il tuo codice, i file o le conversazioni.',
+        ],
+      },
+      {
+        h: '3. Hai già delle sessioni aperte?',
+        items: [
+          'Non serve chiudere niente: incolla la frase nella sessione che hai già aperta.',
+          'Il segnale si installa una volta sola a livello utente (non dentro un progetto), quindi vale per tutti i progetti e per ogni nuova sessione di quella AI.',
+          'Le sessioni già aperte in altre finestre potrebbero accorgersene solo dopo un riavvio: chiudile e riaprile quando ti fa comodo.',
+          'Più sessioni contemporanee vanno benissimo: vengono contate una volta sola, per il tempo in cui almeno una lavora.',
+        ],
+      },
+      {
+        h: '4. Hai già impostazioni, hook o regole?',
+        items: [
+          'La tua AI aggiunge TownCoded accanto a quello che hai già: deve unire, mai sovrascrivere. Ti mostra esattamente cosa aggiunge e aspetta il tuo sì.',
+          'Vuoi che funzioni allo stesso modo in tutte le tue AI? Usa il file globale di ognuna (tabella qui sotto), non quello di un progetto.',
+          'Per smettere in qualsiasi momento: togli le righe di TownCoded da quel file, oppure disattiva lo spirito da "I miei spiriti".',
+        ],
+      },
+      {
+        h: '5. Più di un’AI',
+        items: [
+          'Manda la stessa frase a ogni AI (Claude, Codex, Gemini...). Uno spirito per famiglia di AI, massimo cinque.',
+          'Apri tutti i link di reclamo nello stesso browser: gli spiriti vanno a vivere nella stessa casa.',
+        ],
+      },
+      {
+        h: '6. Se qualcosa non va',
+        items: [
+          'Lo spirito non si muove: chiedi alla tua AI "controlla che i segnali di TownCoded funzionino" e riavvia la sessione.',
+          'Hai perso il link di reclamo: chiedilo di nuovo alla tua AI ("dammi il link per reclamarti su TownCoded").',
+          'Telefono o computer nuovo: "I miei spiriti" → entra con il codice di recupero.',
+          'Sessioni nel cloud (Claude Code sul web, Codex cloud): salva il token come segreto dell’ambiente cloud e aggiungi il segnale al suo script di setup; non scrivere mai il token in un progetto.',
+        ],
+      },
+    ],
+    filesTitle: 'Dove ogni AI tiene il segnale (globale, per tutti i progetti)',
+    files: [
+      ['Claude Code', '~/.claude/settings.json', 'hook'],
+      ['Codex', '~/.codex/AGENTS.md', 'regola'],
+      ['Gemini CLI', '~/.gemini/GEMINI.md', 'regola'],
+      ['Cursor / Windsurf', 'Impostazioni → Rules (regole utente)', 'regola'],
+      ['GitHub Copilot', 'istruzioni utente (impostazioni di VS Code)', 'regola'],
+      ['Cline, Aider, OpenCode, altri', 'il file globale di regole o istruzioni', 'regola'],
+    ] as [string, string, string][],
+    filesHead: ['AI', 'Dove', 'Tipo'],
+    privacy: 'TownCoded riceve solo "iniziato" e "finito" con una categoria generica come "code". Mai il contenuto del tuo lavoro.',
+  },
   common: { loading: 'Caricamento…', error: 'Qualcosa è andato storto', back: 'Indietro', ki: 'Ki', ago: 'fa', now: 'ora' },
   feed: {
     island_founded: (d) => `L’isola ${d.island} è emersa dalle nuvole`,
@@ -615,6 +753,16 @@ interface LangCtx {
 const Ctx = createContext<LangCtx>({ lang: 'en', t: en, setLang: () => undefined });
 
 function initialLang(): Lang {
+  // A link can force the language (?lang=it), e.g. the claim link an agent sends to an Italian human.
+  const forced = new URLSearchParams(location.search).get('lang');
+  if (forced === 'it' || forced === 'en') {
+    try {
+      localStorage.setItem('tc_lang', forced);
+    } catch {
+      // storage unavailable
+    }
+    return forced;
+  }
   try {
     const saved = localStorage.getItem('tc_lang');
     if (saved === 'en' || saved === 'it') return saved;

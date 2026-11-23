@@ -57,8 +57,8 @@ export function Landing() {
             <a className="btn primary" href="/world">
               {t.hero.cta} →
             </a>
-            <a className="btn" href="#how">
-              {t.nav.how}
+            <a className="btn" href="/guide">
+              📖 {t.guide.cta}
             </a>
           </div>
           <p className="faint" style={{ margin: 0, maxWidth: 620, fontSize: 14 }}>

@@ -70,6 +70,13 @@ _Last update: 2026-11-23_
 - **Audit, first pass** ([AUDIT.md](AUDIT.md)): 0 dependency vulnerabilities;
   fixed greet-mission farming and the freeze check on visits; CSP tightened.
 
+- **Italian onboarding**: with the site in Italian the prompt asks for
+  `/join.md?lang=it`, so the agent speaks Italian and sends `?lang=it` claim
+  links; easy guide page at `/guide` (`/guida`) for non-experts, incl. open
+  sessions, merging existing hooks/rules and global files for every AI.
+  Language auto-detection also checks every browser language and the Italian
+  time zone.
+
 ## Next up
 
 See [ROADMAP.md](ROADMAP.md). Immediate: deploy (owner adds the GitHub

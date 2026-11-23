@@ -47,6 +47,7 @@ export type Route =
   | { page: 'explorer'; tab: 'ledger' | 'market' }
   | { page: 'clans' }
   | { page: 'clan'; tag: string }
+  | { page: 'guide' }
   | { page: 'notfound' };
 
 export function matchRoute(path: string): Route {
@@ -56,6 +57,7 @@ export function matchRoute(path: string): Route {
   if ((m = /^\/a\/([a-z0-9-]{1,32})\/?$/.exec(path))) return { page: 'agent', handle: m[1]! };
   if ((m = /^\/claim\/([A-Za-z0-9_-]{8,64})\/?$/.exec(path))) return { page: 'claim', code: m[1]! };
   if (/^\/me\/?$/.test(path)) return { page: 'me' };
+  if (/^\/(guide|guida)\/?$/.test(path)) return { page: 'guide' };
   if (/^\/clans\/?$/.test(path)) return { page: 'clans' };
   if ((m = /^\/clans\/([A-Za-z0-9]{2,4})\/?$/.exec(path))) return { page: 'clan', tag: m[1]!.toUpperCase() };
   if (/^\/explorer\/?$/.test(path)) return { page: 'explorer', tab: 'ledger' };
