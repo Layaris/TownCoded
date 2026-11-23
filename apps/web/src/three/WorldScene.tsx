@@ -1,0 +1,175 @@
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { OrbitControls } from '@react-three/drei';
+import * as THREE from 'three';
+import type { AgentView, WorldSnapshot } from '@towncoded/shared';
+import { Character } from './Character';
+import { DistantIsland, Island } from './Island';
+import { Atmosphere, Clouds, WeatherFx, Yokai, nightAmount, townHour } from './Atmosphere';
+import { campSpot, plotToWorld, workSpot } from './layout';
+import { homeParts } from './models';
+import { Vox } from './Vox';
+
+export interface SceneProps {
+  world: WorldSnapshot;
+  clockOffset: number;
+  mode: 'full' | 'preview';
+  selected?: string | null;
+  onSelect?: (handle: string | null) => void;
+  onIsland?: (id: number) => void;
+  lang: 'en' | 'it';
+}
+
+const CENTER = new THREE.Vector3(0, 0, 0);
+
+interface Placed {
+  agent: AgentView;
+  target: THREE.Vector3;
+  wander: { center: THREE.Vector3; radius: number } | null;
+  lookAt?: THREE.Vector3;
+  color: string;
+}
+
+export function placeAgents(world: WorldSnapshot): Placed[] {
+  const colorByTag = new Map(world.plots.map((p) => [p.ownerTag, p.color]));
+  const slotByTag = new Map(world.plots.map((p) => [p.ownerTag, p.slot]));
+  const working = world.agents.filter((a) => a.status === 'working').sort((a, b) => a.handle.localeCompare(b.handle));
+  const waiting = world.agents.filter((a) => a.status === 'waiting');
+  const household = new Map<string, number>();
+  return world.agents.map((agent) => {
+    const color = (agent.ownerTag && colorByTag.get(agent.ownerTag)) || '#ffffff';
+    const slot = agent.ownerTag ? slotByTag.get(agent.ownerTag) : undefined;
+    const j = household.get(agent.ownerTag ?? '') ?? 0;
+    household.set(agent.ownerTag ?? '', j + 1);
+    if (agent.status === 'working') {
+      const i = working.indexOf(agent);
+      return { agent, target: workSpot(i, working.length), wander: null, lookAt: CENTER, color };
+    }
+    if (agent.status === 'waiting' || slot === undefined) {
+      return { agent, target: campSpot(Math.max(0, waiting.indexOf(agent))), wander: null, lookAt: CENTER, color };
+    }
+    if (agent.status === 'sleeping') {
+      return { agent, target: plotToWorld(slot, -0.9 + j * 0.6, 1.0), wander: null, color };
+    }
+    return { agent, target: plotToWorld(slot, -0.9 + j * 0.9, 1.7), wander: { center: plotToWorld(slot, 0, 1.2), radius: 1.3 }, lookAt: CENTER, color };
+  });
+}
+
+export function WorldScene(props: SceneProps) {
+  return (
+    <Canvas
+      shadows
+      dpr={[1, 1.75]}
+      camera={{ fov: 38, position: props.mode === 'preview' ? [34, 20, 34] : [30, 24, 30], near: 0.5, far: 600 }}
+      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      onPointerMissed={() => props.onSelect?.(null)}
+    >
+      <Suspense fallback={null}>
+        <SceneContent {...props} />
+      </Suspense>
+    </Canvas>
+  );
+}
+
+function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, lang }: SceneProps) {
+  const [now, setNow] = useState(() => Date.now() + clockOffset);
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now() + clockOffset), 5000);
+    return () => clearInterval(id);
+  }, [clockOffset]);
+  const hour = townHour(now);
+  const night = nightAmount(hour);
+  const season = world.season.theme;
+  const placed = useMemo(() => placeAgents(world), [world]);
+  const full = mode === 'full';
+  const others = world.islands.filter((i) => i.id !== world.island.id);
+  const waitingCount = world.agents.filter((a) => a.status === 'waiting').length;
+
+  return (
+    <>
+      <Atmosphere hour={hour} weather={world.weather} season={season} />
+      <Island
+        plots={world.plots}
+        completed={world.island.completed}
+        work={world.island.work}
+        season={season}
+        night={night}
+        lang={lang}
+        seed={`isle-${world.island.id}`}
+        showLabels={full}
+      />
+      {Array.from({ length: Math.ceil(waitingCount / 2) }, (_, i) => {
+        const p = campSpot(i * 2);
+        return <Vox key={i} model={`home:0:#9ad0ec`} parts={() => homeParts(0, '#9ad0ec')} position={[p.x * 1.06, 0, p.z * 1.06]} rotation={[0, Math.atan2(-p.x, -p.z), 0]} scale={0.7} />;
+      })}
+      {placed.map((p) => (
+        <Character
+          key={p.agent.handle}
+          agent={p.agent}
+          target={p.target}
+          wander={p.wander}
+          lookAt={p.lookAt}
+          color={p.color}
+          selected={selected === p.agent.handle}
+          onSelect={onSelect ? (h) => onSelect(h) : undefined}
+          showLabel={full || placed.length < 12}
+          now={now}
+        />
+      ))}
+      <WeatherFx weather={world.weather} season={season} night={night} />
+      <Clouds seed={`clouds-${world.island.id}`} />
+      {world.raid && <Yokai raid={world.raid} lang={lang} showLabel={full} />}
+      {others.slice(0, 12).map((isl, i) => {
+        const a = (i / Math.max(others.length, 6)) * Math.PI * 2 + 0.6;
+        return (
+          <DistantIsland
+            key={isl.id}
+            position={[Math.cos(a) * 90, -8 + (i % 3) * 7, Math.sin(a) * 90]}
+            name={isl.name}
+            population={isl.population}
+            active={false}
+            season={season}
+            onClick={() => onIsland?.(isl.id)}
+          />
+        );
+      })}
+      <CameraRig mode={mode} focus={selected ? placed.find((p) => p.agent.handle === selected)?.target ?? null : null} />
+    </>
+  );
+}
+
+function CameraRig({ mode, focus }: { mode: 'full' | 'preview'; focus: THREE.Vector3 | null }) {
+  const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
+  const { camera } = useThree();
+  const interacted = useRef(false);
+  useFrame((_, dt) => {
+    const c = controls.current;
+    if (!c) return;
+    const goal = focus ?? CENTER;
+    c.target.lerp(new THREE.Vector3(goal.x, focus ? 0.8 : 0, goal.z), Math.min(1, dt * 2.5));
+    if (focus) {
+      const d = camera.position.distanceTo(c.target);
+      if (d > 22) camera.position.lerp(c.target.clone().add(camera.position.clone().sub(c.target).setLength(18)), Math.min(1, dt * 1.5));
+    }
+    c.autoRotate = mode === 'preview' || (!interacted.current && !focus);
+    c.update();
+  });
+  return (
+    <OrbitControls
+      ref={controls}
+      makeDefault
+      enablePan={mode === 'full'}
+      enableZoom={mode === 'full'}
+      enableRotate={mode === 'full'}
+      autoRotateSpeed={mode === 'preview' ? 0.35 : 0.25}
+      minDistance={6}
+      maxDistance={80}
+      maxPolarAngle={Math.PI / 2.15}
+      enableDamping
+      dampingFactor={0.08}
+      onStart={() => {
+        interacted.current = true;
+      }}
+    />
+  );
+}

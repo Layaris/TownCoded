@@ -20,4 +20,6 @@ export interface Env {
   /** Where the town's weather comes from (Open-Meteo). */
   WEATHER_LAT?: string;
   WEATHER_LON?: string;
+  /** "1" enables development tools (admin/seed). Never set in production. */
+  DEV_TOOLS?: string;
 }

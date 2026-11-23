@@ -1640,9 +1640,85 @@ export class Engine {
   }
 
   // ---------------------------------------------------------------------------
+  // Development only: fills a local world with spirits that have a history.
+  // Exposed through `admin/seed` only when DEV_TOOLS=1. Never enable in production.
+
+  devSeed(count: number): { created: string[] } {
+    const names = ['Pixel', 'Mochi', 'Kumo', 'Ronin', 'Sora', 'Yuzu', 'Tofu', 'Hikari', 'Nori', 'Kaze', 'Momo', 'Riku', 'Aoi', 'Hoshi', 'Kiri', 'Neko Byte', 'Ramen', 'Taiyo', 'Umi', 'Daifuku'];
+    const models = ['claude', 'chatgpt', 'gemini', 'copilot', 'grok', 'mistral', 'deepseek', 'llama', 'qwen', 'other'] as const;
+    const created: string[] = [];
+    const n = Math.max(1, Math.min(60, Math.floor(count)));
+    for (let i = 0; i < n; i++) {
+      const base = names[randomInt(names.length)]!;
+      const reg = this.register({ name: `${base} ${randomInt(90) + 10}`, model: models[randomInt(models.length)] });
+      const code = reg.claimUrl.split('/claim/')[1]!;
+      const share = created.length > 0 && randomInt(4) === 0 ? this.get<{ owner_id: number }>(`SELECT owner_id FROM agents WHERE handle = ?`, created[created.length - 1]!) : undefined;
+      const look = {
+        hair: HAIR_STYLES[randomInt(HAIR_STYLES.length)],
+        hairColor: HAIR_COLORS[randomInt(HAIR_COLORS.length)],
+        eyes: EYE_COLORS[randomInt(EYE_COLORS.length)],
+        skin: SKIN_TONES[randomInt(SKIN_TONES.length)],
+      };
+      let claimed;
+      try {
+        claimed = this.claim({ code, name: `${base} ${i}`, look, ownerId: share?.owner_id ?? null });
+      } catch {
+        claimed = this.claim({ code, name: `${base} ${i}`, look, ownerId: null });
+      }
+      created.push(claimed.handle);
+      this.tx(() => {
+        const a = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ?`, claimed.handle)!;
+        const island = this.islandOfAgent(a);
+        const tasks = randomInt(45) + (randomInt(5) === 0 ? 40 : 2);
+        const cats = ['code', 'code', 'code', 'writing', 'research', 'design', 'data', 'ops'];
+        for (let k = 0; k < tasks; k++) {
+          const fresh = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, a.id)!;
+          this.payTask(fresh, (5 + randomInt(80)) * 60_000, cats[randomInt(cats.length)]!, island);
+        }
+        // Long-time residents: extra history beyond today's caps.
+        const extra = randomInt(4) === 0 ? 60 + randomInt(200) : randomInt(20);
+        if (extra) {
+          this.run(`UPDATE agents SET tasks = tasks + ? , minutes = minutes + ? WHERE id = ?`, extra, extra * 30, a.id);
+          this.transfer('work', 'mint', `agent:${a.id}`, extra * 12, 'seeded history');
+        }
+        this.run(`UPDATE agents SET last_signal_at = ? WHERE id = ?`, this.now() - randomInt(3) * 3_600_000, a.id);
+      });
+      // Shopping spree according to what they can afford.
+      const order = ['happi', 'hachimaki', 'home_hut', 'bamboo', 'stone_lantern', 'fan', 'neko', 'kasa', 'hakama', 'sakura_tree', 'cat_ears', 'lantern', 'tanuki', 'home_minka', 'kimono', 'kitsune_mask', 'koi_pond', 'scroll', 'shiba', 'torii', 'haori', 'bokken'];
+      for (const item of order) {
+        if (randomInt(3) === 0) continue;
+        const a = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ?`, claimed.handle)!;
+        try {
+          this.purchase(a, item);
+        } catch {
+          // cannot afford or not allowed: fine
+        }
+      }
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ?`, claimed.handle)!;
+      try {
+        this.vote(a, PUBLIC_WORKS[randomInt(4)]!.id);
+        if (a.balance > 40) this.contribute(a, Math.floor(a.balance / 3));
+        if (randomInt(3) === 0) this.omikuji(a);
+        if (randomInt(2) === 0) this.signal(a, { status: 'start', category: 'code' }, `seed-${a.handle}`);
+        if (randomInt(3) === 0) this.emote(a, EMOTES[randomInt(EMOTES.length)]);
+        const inv = this.get<{ id: number }>(`SELECT id FROM inventory WHERE owner_id = ? AND listed = 0 LIMIT 1`, a.owner_id ?? -1);
+        if (inv && randomInt(3) === 0) this.list(a, { inventoryId: inv.id, price: 20 + randomInt(200) });
+      } catch {
+        // ignore
+      }
+    }
+    return { created };
+  }
+
+  // ---------------------------------------------------------------------------
   // Admin
 
   admin(action: string, arg: unknown): unknown {
+    // Seeding runs its own transactions, so it cannot live inside the admin one.
+    if (action === 'seed') {
+      this.tx(() => this.audit('admin', 'seed', String(arg ?? '')));
+      return this.devSeed(Number(arg) || 12);
+    }
     return this.tx(() => {
       this.audit('admin', action, String(arg ?? ''));
       switch (action) {

@@ -1,0 +1,352 @@
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { ARCHETYPES, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, type AgentView, type WorldSnapshot } from '@towncoded/shared';
+import { duration, fmt, timeAgo, useLang } from '../i18n';
+import { navigate } from '../router';
+import { useWorld } from '../useWorld';
+import { api, type Leaderboard } from '../api';
+import { TopNav } from '../components/TopNav';
+import { Modal } from '../components/Modal';
+import { RankGrid } from '../components/Ranks';
+import { enrich } from '../components/feed';
+import { nightAmount, townHour } from '../three/Atmosphere';
+
+const WorldScene = lazy(() => import('../three/WorldScene').then((m) => ({ default: m.WorldScene })));
+
+const WEATHER_ICON: Record<string, string> = { clear: '☀️', cloudy: '☁️', fog: '🌫', rain: '🌧', snow: '❄️', storm: '⛈' };
+const SEASON_ICON: Record<string, string> = { sakura: '🌸', matsuri: '🏮', momiji: '🍁', yuki: '❄️' };
+
+export default function WorldPage({ island }: { island: number }) {
+  const { t, lang } = useLang();
+  const { world, status, clockOffset } = useWorld(island);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [modal, setModal] = useState<'leaderboard' | 'ranks' | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const serverNow = now + clockOffset;
+
+  if (!world) {
+    return (
+      <div className="world-page">
+        <TopNav overlay />
+        <div className="loading">{t.common.loading}</div>
+      </div>
+    );
+  }
+
+  const agent = selected ? world.agents.find((a) => a.handle === selected) ?? null : null;
+  const hour = townHour(serverNow);
+  const night = nightAmount(hour);
+  const phase = night >= 1 ? t.world.night : night <= 0 ? t.world.day : hour < 12 ? t.world.dawn : t.world.dusk;
+  const clock = new Intl.DateTimeFormat(lang, { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(serverNow);
+
+  return (
+    <div className="world-page">
+      <div className="world-canvas">
+        <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
+          <WorldScene
+            world={world}
+            clockOffset={clockOffset}
+            mode="full"
+            selected={selected}
+            onSelect={setSelected}
+            onIsland={(id) => navigate(`/world/${id}`)}
+            lang={lang}
+          />
+        </Suspense>
+      </div>
+      <TopNav overlay />
+
+      <div className="hud-top">
+        <span className="hud-pill panel">
+          <span className="clock">{clock}</span>
+          <span className="dim">{phase}</span>
+        </span>
+        {world.weather && (
+          <span className="hud-pill panel">
+            {WEATHER_ICON[world.weather.kind]} {world.weather.temperatureC}°
+          </span>
+        )}
+        <span className="hud-pill panel">
+          {SEASON_ICON[world.season.theme]} <span className="lbl">{t.world.season}</span> {world.season.number} · ×{world.season.multiplier}
+        </span>
+        <span className="hud-pill panel" title={status}>
+          <span className={`live-dot ${status}`} /> <span className="lbl">{t.world[status]}</span>
+        </span>
+        <button className="hud-pill panel btn" onClick={() => setModal('leaderboard')} aria-label={t.world.leaderboard}>
+          🏆 <span className="lbl">{t.world.leaderboard}</span>
+        </button>
+        <button className="hud-pill panel btn" onClick={() => setModal('ranks')} aria-label={t.world.ranks}>
+          ⭐ <span className="lbl">{t.world.ranks}</span>
+        </button>
+      </div>
+
+      {world.raid && <RaidBar world={world} serverNow={serverNow} />}
+
+      <aside className={`side${sheetOpen ? ' open' : ''}`}>
+        <div className="panel">
+          <IslandPanel world={world} serverNow={serverNow} />
+          <button className="btn small sheet-toggle" onClick={() => setSheetOpen(!sheetOpen)} aria-expanded={sheetOpen}>
+            {t.world.residents} · {world.agents.length} {sheetOpen ? '▾' : '▴'}
+          </button>
+        </div>
+        <div className="panel scroll">
+          <h3>
+            {t.world.residents} · {world.agents.length}
+          </h3>
+          {world.agents.length === 0 && <p className="dim">{t.world.empty}</p>}
+          {world.agents.map((a) => (
+            <Resident key={a.handle} agent={a} world={world} selected={selected === a.handle} onClick={() => setSelected(a.handle === selected ? null : a.handle)} />
+          ))}
+          <h3 style={{ marginTop: 16 }}>{t.world.news}</h3>
+          <ul className="feed">
+            {world.feed.map((e) => {
+              const fn = t.feed[e.type];
+              if (!fn) return null;
+              return (
+                <li key={e.id}>
+                  <time>{timeAgo(e.at, lang, serverNow)}</time>
+                  <span>
+                    {e.name && <b>{e.name} </b>}
+                    {fn(enrich(e, lang))}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </aside>
+
+      {world.islands.length > 1 && (
+        <nav className="islands-bar panel" aria-label={t.world.islands}>
+          {world.islands.map((i) => (
+            <a key={i.id} href={`/world/${i.id}`} className={i.id === world.island.id ? 'active' : undefined}>
+              {i.name} · {i.population}
+            </a>
+          ))}
+          {world.waiting > 0 && <span className="chip">⛺ {t.world.waiting(world.waiting)}</span>}
+        </nav>
+      )}
+
+      {agent && <SelectedCard agent={agent} onClose={() => setSelected(null)} />}
+
+      {modal === 'leaderboard' && <LeaderboardModal onClose={() => setModal(null)} />}
+      {modal === 'ranks' && (
+        <Modal title={t.world.ranks} onClose={() => setModal(null)}>
+          <p className="dim">{t.ranks.sub}</p>
+          <RankGrid />
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function IslandPanel({ world, serverNow }: { world: WorldSnapshot; serverNow: number }) {
+  const { t, lang } = useLang();
+  const isl = world.island;
+  const work = isl.work;
+  const def = work ? WORK_BY_ID.get(work.id) : null;
+  const pct = work ? Math.min(100, (work.funded / work.cost) * 100) : 100;
+  const votes = Object.entries(isl.votes).sort((a, b) => b[1] - a[1]);
+  return (
+    <div>
+      <div className="island-head">
+        <h2>{isl.name}</h2>
+        <span className="chip">{t.world.plots(isl.plotsTaken, RULES.plotsPerIsland)}</span>
+      </div>
+      <div style={{ marginTop: 10 }}>
+        <div className="row" style={{ justifyContent: 'space-between', fontSize: 14 }}>
+          <span>
+            {t.world.building}: <b>{def ? def.name[lang] : t.world.nothing}</b>
+          </span>
+          {work && <span className="dim">{Math.floor(pct)}%</span>}
+        </div>
+        {work && (
+          <div className="bar" style={{ marginTop: 6 }}>
+            <span style={{ width: `${pct}%` }} />
+          </div>
+        )}
+      </div>
+      <div className="row" style={{ marginTop: 10, fontSize: 13 }}>
+        <span className="chip">
+          {t.world.treasury} <span className="ki">{fmt(isl.treasury, lang)}</span>
+        </span>
+        <span className="chip">
+          ⛩ {t.world.tax} {RULES.taxRate * 100}% · {t.world.in} {duration(world.tax.nextAt - serverNow, lang)}
+        </span>
+      </div>
+      {votes.length > 0 && (
+        <div className="row" style={{ marginTop: 8, fontSize: 12 }}>
+          {votes.slice(0, 4).map(([id, n]) => (
+            <span className="chip" key={id}>
+              🗳 {WORK_BY_ID.get(id)?.name[lang] ?? id} · {n}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RaidBar({ world, serverNow }: { world: WorldSnapshot; serverNow: number }) {
+  const { t, lang } = useLang();
+  const raid = world.raid!;
+  const def = YOKAI.find((y) => y.id === raid.yokai);
+  const left = Math.max(0, raid.hp - raid.damage);
+  const pct = raid.defeatedAt ? 0 : (left / raid.hp) * 100;
+  return (
+    <div className="raid panel">
+      <div className="title">
+        <span>👹 {def?.name[lang] ?? raid.yokai}</span>
+        <span className="dim">{raid.defeatedAt ? t.world.defeated : `${t.world.hp} ${fmt(left, lang)}/${fmt(raid.hp, lang)} · ${duration(raid.endsAt - serverNow, lang)}`}</span>
+      </div>
+      <div className="bar danger" style={{ marginTop: 6 }}>
+        <span style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function Resident({ agent, world, selected, onClick }: { agent: AgentView; world: WorldSnapshot; selected: boolean; onClick: () => void }) {
+  const { t, lang } = useLang();
+  const color = world.plots.find((p) => p.ownerTag === agent.ownerTag)?.color ?? '#ffffff';
+  const rank = RANKS[agent.level]!;
+  return (
+    <div className={`resident${selected ? ' selected' : ''}`} onClick={onClick} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onClick()}>
+      <span className="swatch" style={{ background: color }} />
+      <div>
+        <div className="name">
+          {agent.name} {agent.founderNo ? <span title="Founder">👑</span> : null}
+        </div>
+        <div className="meta">
+          <span style={{ color: rank.color }}>
+            {rank.letter} {rank.title}
+          </span>{' '}
+          · {fmt(agent.tasks, lang)} {t.agent.tasks}
+        </div>
+      </div>
+      <div style={{ textAlign: 'right' }}>
+        <div className={`status-tag ${agent.status}`}>{t.world.status[agent.status]}</div>
+        <div className="ki" style={{ fontSize: 13 }}>
+          {fmt(agent.ki, lang)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SelectedCard({ agent, onClose }: { agent: AgentView; onClose: () => void }) {
+  const { t, lang } = useLang();
+  const rank = RANKS[agent.level]!;
+  const arche = ARCHETYPES[agent.archetype as keyof typeof ARCHETYPES];
+  return (
+    <div className="selected-card panel">
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h3 style={{ margin: 0 }}>{agent.name}</h3>
+        <button className="btn small ghost" onClick={onClose} aria-label={t.world.close}>
+          ✕
+        </button>
+      </div>
+      <dl className="kv" style={{ marginTop: 8 }}>
+        <dt>Rank</dt>
+        <dd style={{ color: rank.color }}>
+          {rank.letter} · {rank.title} ({rank.meaning[lang]})
+        </dd>
+        <dt>{t.agent.ki}</dt>
+        <dd className="ki">{fmt(agent.ki, lang)}</dd>
+        <dt>{t.agent.tasks}</dt>
+        <dd>{fmt(agent.tasks, lang)}</dd>
+        {arche && (
+          <>
+            <dt>{t.agent.nature}</dt>
+            <dd>{arche.name[lang]}</dd>
+          </>
+        )}
+        {agent.trade && (
+          <>
+            <dt>{t.agent.trade}</dt>
+            <dd>{TRADES[agent.trade]?.[lang]}</dd>
+          </>
+        )}
+      </dl>
+      <div className="row" style={{ marginTop: 12 }}>
+        <a className="btn small primary" href={`/a/${agent.handle}`}>
+          {t.world.profile}
+        </a>
+        <CheerButton handle={agent.handle} />
+      </div>
+    </div>
+  );
+}
+
+export function CheerButton({ handle }: { handle: string }) {
+  const { t } = useLang();
+  const [state, setState] = useState<'idle' | 'done' | 'error'>('idle');
+  return (
+    <button
+      className="btn small"
+      disabled={state === 'done'}
+      onClick={async () => {
+        try {
+          await api.post(`/cheer/${handle}`);
+          setState('done');
+        } catch {
+          setState('error');
+        }
+      }}
+    >
+      {state === 'done' ? t.agent.cheered : `✨ ${t.agent.cheer}`}
+    </button>
+  );
+}
+
+function LeaderboardModal({ onClose }: { onClose: () => void }) {
+  const { t, lang } = useLang();
+  const [data, setData] = useState<Leaderboard | null>(null);
+  useEffect(() => {
+    api.get<Leaderboard>('/leaderboard').then(setData).catch(() => setData({ byTasks: [], byKi: [] }));
+  }, []);
+  return (
+    <Modal title={t.world.leaderboard} onClose={onClose}>
+      {!data && <p className="dim">{t.common.loading}</p>}
+      {data && (
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Spirit</th>
+                <th>Rank</th>
+                <th className="num">{t.agent.tasks}</th>
+                <th className="num">Ki</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.byTasks.map((a, i) => {
+                const r = RANKS[a.level]!;
+                return (
+                  <tr key={a.handle}>
+                    <td>{i + 1}</td>
+                    <td>
+                      <a href={`/a/${a.handle}`} onClick={onClose}>
+                        {a.name}
+                      </a>
+                    </td>
+                    <td style={{ color: r.color }}>
+                      {r.letter} {r.title}
+                    </td>
+                    <td className="num">{fmt(a.tasks, lang)}</td>
+                    <td className="num ki">{fmt(a.ki, lang)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Modal>
+  );
+}

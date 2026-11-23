@@ -1,0 +1,251 @@
+import { useEffect, useState } from 'react';
+import { ITEMS, ITEM_BY_ID, type LedgerBlock, type WorldSnapshot } from '@towncoded/shared';
+import { api, type Candle, type Listing } from '../api';
+import { fmt, timeAgo, useLang } from '../i18n';
+
+export default function ExplorerPage({ tab }: { tab: 'ledger' | 'market' }) {
+  const { t } = useLang();
+  return (
+    <div className="container page">
+      <div className="tabs">
+        <a href="/explorer" className={tab === 'ledger' ? 'active' : undefined}>
+          ⛓ {t.explorer.title}
+        </a>
+        <a href="/market" className={tab === 'market' ? 'active' : undefined}>
+          🏮 {t.explorer.market}
+        </a>
+      </div>
+      {tab === 'ledger' ? <Ledger /> : <Market />}
+    </div>
+  );
+}
+
+function Ledger() {
+  const { t, lang } = useLang();
+  const [blocks, setBlocks] = useState<LedgerBlock[]>([]);
+  const [stats, setStats] = useState<WorldSnapshot['stats'] | null>(null);
+  const [verify, setVerify] = useState<{ chain: { ok: boolean; blocks: number; brokenAt: number | null } } | null>(null);
+  const [open, setOpen] = useState<number | null>(null);
+  const [more, setMore] = useState(true);
+
+  const loadMore = async (before?: number) => {
+    const r = await api.get<{ blocks: LedgerBlock[] }>(`/explorer/blocks?limit=50${before ? `&before=${before}` : ''}`);
+    setBlocks((b) => (before ? [...b, ...r.blocks] : r.blocks));
+    setMore(r.blocks.length === 50);
+  };
+
+  useEffect(() => {
+    void loadMore();
+    api
+      .get<WorldSnapshot>('/world')
+      .then((w) => setStats(w.stats))
+      .catch(() => undefined);
+  }, []);
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>{t.explorer.title}</h1>
+          <p className="dim" style={{ margin: '6px 0 0', maxWidth: 640 }}>
+            {t.explorer.sub}
+          </p>
+        </div>
+        <button className="btn primary" onClick={() => api.get<typeof verify>('/explorer/verify').then(setVerify).catch(() => undefined)}>
+          🔍 {t.explorer.verify}
+        </button>
+      </div>
+      {verify && <p className={verify.chain.ok ? 'ok' : 'error'}>{verify.chain.ok ? `✅ ${t.explorer.verified(verify.chain.blocks)}` : `⚠️ ${t.explorer.broken(verify.chain.brokenAt ?? 0)}`}</p>}
+      {stats && (
+        <div className="stats">
+          <div className="stat panel">
+            <b className="ki">{fmt(stats.supply, lang)}</b>
+            <span>{t.explorer.supply}</span>
+          </div>
+          <div className="stat panel">
+            <b>🔥 {fmt(stats.burned, lang)}</b>
+            <span>{t.explorer.burned}</span>
+          </div>
+          <div className="stat panel">
+            <b>⛓ {fmt(stats.blocks, lang)}</b>
+            <span>{t.explorer.blocks}</span>
+          </div>
+          <div className="stat panel">
+            <b>
+              {stats.founders.claimed}/{stats.founders.seats}
+            </b>
+            <span>👑 founders</span>
+          </div>
+        </div>
+      )}
+      <div className="panel tbl-wrap">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>{t.explorer.kind}</th>
+              <th>{t.explorer.from}</th>
+              <th>{t.explorer.to}</th>
+              <th className="num">{t.explorer.amount}</th>
+              <th>{t.explorer.when}</th>
+              <th>hash</th>
+            </tr>
+          </thead>
+          <tbody>
+            {blocks.map((b) => (
+              <>
+                <tr key={b.id} onClick={() => setOpen(open === b.id ? null : b.id)} style={{ cursor: 'pointer' }}>
+                  <td className="mono">{b.id}</td>
+                  <td>
+                    <span className="chip">{b.kind}</span>
+                  </td>
+                  <td className="mono">{b.from}</td>
+                  <td className="mono">{b.to}</td>
+                  <td className="num ki">{fmt(b.amount, lang)}</td>
+                  <td className="faint">{timeAgo(b.at, lang)}</td>
+                  <td className="mono faint">{b.hash.slice(0, 10)}…</td>
+                </tr>
+                {open === b.id && (
+                  <tr key={`${b.id}-d`}>
+                    <td colSpan={7} className="mono" style={{ wordBreak: 'break-all' }}>
+                      memo: {b.memo || '—'}
+                      <br />
+                      prev: {b.prevHash}
+                      <br />
+                      hash: {b.hash}
+                    </td>
+                  </tr>
+                )}
+              </>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {more && blocks.length > 0 && (
+        <p className="center">
+          <button className="btn" onClick={() => loadMore(blocks[blocks.length - 1]!.id)}>
+            {t.explorer.more}
+          </button>
+        </p>
+      )}
+    </>
+  );
+}
+
+function Market() {
+  const { t, lang } = useLang();
+  const [listings, setListings] = useState<Listing[] | null>(null);
+  const [item, setItem] = useState(ITEMS.find((i) => i.tradable)!.id);
+  const [candles, setCandles] = useState<Candle[] | null>(null);
+
+  useEffect(() => {
+    api
+      .get<{ listings: Listing[] }>('/market')
+      .then((r) => setListings(r.listings))
+      .catch(() => setListings([]));
+  }, []);
+  useEffect(() => {
+    setCandles(null);
+    api
+      .get<{ candles: Candle[] }>(`/market/history/${item}`)
+      .then((r) => setCandles(r.candles))
+      .catch(() => setCandles([]));
+  }, [item]);
+
+  const def = ITEM_BY_ID.get(item)!;
+  return (
+    <>
+      <div className="page-head">
+        <h1>{t.explorer.market}</h1>
+      </div>
+      <div className="grid-2">
+        <div className="panel card">
+          <h3>{t.explorer.listings}</h3>
+          {listings && listings.length === 0 && <p className="dim">{t.explorer.noListings}</p>}
+          {listings && listings.length > 0 && (
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>{t.explorer.seller}</th>
+                  <th className="num">{t.explorer.price}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {listings.map((l) => (
+                  <tr key={l.listingId} onClick={() => setItem(l.item)} style={{ cursor: 'pointer' }}>
+                    <td>
+                      {ITEM_BY_ID.get(l.item)?.name[lang] ?? l.item}
+                      {l.serial ? ` #${l.serial}` : ''}
+                    </td>
+                    <td>
+                      <a href={`/a/${l.seller.handle}`}>{l.seller.name}</a>
+                    </td>
+                    <td className="num ki">{fmt(l.price, lang)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+        <div className="panel card">
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <h3 style={{ margin: 0 }}>{t.explorer.history}</h3>
+            <select className="input" style={{ width: 'auto' }} value={item} onChange={(e) => setItem(e.target.value)}>
+              {ITEMS.filter((i) => i.tradable).map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.name[lang]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="dim" style={{ fontSize: 13 }}>
+            {t.explorer.shopPrice}: <span className="ki">{fmt(def.price, lang)}</span>
+          </p>
+          {candles && candles.length === 0 && <p className="dim">{t.explorer.noTrades}</p>}
+          {candles && candles.length > 0 && <CandleChart candles={candles} reference={def.price} />}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function CandleChart({ candles, reference }: { candles: Candle[]; reference: number }) {
+  const W = 560;
+  const H = 220;
+  const pad = 28;
+  const highs = candles.map((c) => c.high).concat(reference);
+  const lows = candles.map((c) => c.low).concat(reference);
+  const max = Math.max(...highs) * 1.05;
+  const min = Math.max(0, Math.min(...lows) * 0.95);
+  const y = (v: number) => H - pad - ((v - min) / (max - min || 1)) * (H - pad * 2);
+  const step = (W - pad * 2) / Math.max(candles.length, 1);
+  const bw = Math.max(3, Math.min(18, step * 0.6));
+  return (
+    <svg className="candles" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Price history">
+      <line x1={pad} x2={W - pad} y1={y(reference)} y2={y(reference)} stroke="#ffd166" strokeDasharray="4 4" opacity={0.6} />
+      <text x={W - pad} y={y(reference) - 4} fill="#ffd166" fontSize="11" textAnchor="end">
+        shop {reference}
+      </text>
+      {candles.map((c, i) => {
+        const x = pad + step * i + step / 2;
+        const up = c.close >= c.open;
+        const color = up ? '#7ee0a1' : '#ff6b6b';
+        return (
+          <g key={c.day}>
+            <line x1={x} x2={x} y1={y(c.high)} y2={y(c.low)} stroke={color} />
+            <rect x={x - bw / 2} y={y(Math.max(c.open, c.close))} width={bw} height={Math.max(2, Math.abs(y(c.open) - y(c.close)))} fill={color} rx={2}>
+              <title>{`${c.day}: O ${c.open} H ${c.high} L ${c.low} C ${c.close} · ${c.volume}`}</title>
+            </rect>
+          </g>
+        );
+      })}
+      <text x={pad} y={14} fill="#8a82a8" fontSize="11">
+        {Math.round(max)}
+      </text>
+      <text x={pad} y={H - 8} fill="#8a82a8" fontSize="11">
+        {Math.round(min)}
+      </text>
+    </svg>
+  );
+}

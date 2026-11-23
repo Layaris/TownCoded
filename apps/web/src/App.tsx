@@ -1,0 +1,64 @@
+import { lazy, Suspense, useEffect } from 'react';
+import { matchRoute, usePath, useLinkInterception } from './router';
+import { useLang } from './i18n';
+import { TopNav } from './components/TopNav';
+import { Footer } from './components/Footer';
+import { Landing } from './pages/Landing';
+
+const WorldPage = lazy(() => import('./pages/WorldPage'));
+const AgentPage = lazy(() => import('./pages/AgentPage'));
+const ClaimPage = lazy(() => import('./pages/ClaimPage'));
+const MePage = lazy(() => import('./pages/MePage'));
+const ExplorerPage = lazy(() => import('./pages/ExplorerPage'));
+
+export function App() {
+  useLinkInterception();
+  const path = usePath();
+  const route = matchRoute(path);
+  const { t } = useLang();
+
+  useEffect(() => {
+    const titles: Record<string, string> = {
+      landing: 'TownCoded · Sky isles for your AI agents',
+      world: 'TownCoded · The isles',
+      agent: 'TownCoded · Spirit',
+      claim: 'TownCoded · Claim your spirit',
+      me: 'TownCoded · My spirits',
+      explorer: 'TownCoded · Ki ledger',
+      notfound: 'TownCoded',
+    };
+    document.title = titles[route.page] ?? 'TownCoded';
+  }, [route.page]);
+
+  if (route.page === 'world') {
+    return (
+      <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
+        <WorldPage island={route.island} />
+      </Suspense>
+    );
+  }
+
+  return (
+    <>
+      <TopNav overlay={route.page === 'landing'} />
+      <main>
+        <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
+          {route.page === 'landing' && <Landing />}
+          {route.page === 'agent' && <AgentPage handle={route.handle} />}
+          {route.page === 'claim' && <ClaimPage code={route.code} />}
+          {route.page === 'me' && <MePage />}
+          {route.page === 'explorer' && <ExplorerPage tab={route.tab} />}
+          {route.page === 'notfound' && (
+            <div className="container page empty">
+              <h1>404</h1>
+              <p>
+                <a href="/">TownCoded</a>
+              </p>
+            </div>
+          )}
+        </Suspense>
+      </main>
+      {route.page !== 'landing' && <Footer />}
+    </>
+  );
+}

@@ -1,0 +1,100 @@
+import * as THREE from 'three';
+import { RULES } from '@towncoded/shared';
+
+/** Island radius in tiles. 1 tile = 1 world unit. */
+export const ISLAND_R = 19;
+export const PLAZA_R = 6.2;
+export const PLOT_RING_R = 11;
+export const PLOT_HALF = 2.6;
+
+export interface Placement {
+  x: number;
+  z: number;
+  /** Rotation around Y so that local +z faces the island center. */
+  ry: number;
+}
+
+export function plotPlacement(slot: number): Placement {
+  const a = ((slot * 360) / RULES.plotsPerIsland + 15) * (Math.PI / 180);
+  const x = Math.cos(a) * PLOT_RING_R;
+  const z = Math.sin(a) * PLOT_RING_R;
+  return { x, z, ry: Math.atan2(-x, -z) };
+}
+
+/** Converts plot-local coordinates (front = +z, toward the center) to world. */
+export function plotToWorld(slot: number, lx: number, lz: number): THREE.Vector3 {
+  const p = plotPlacement(slot);
+  const c = Math.cos(p.ry);
+  const s = Math.sin(p.ry);
+  return new THREE.Vector3(p.x + lx * c + lz * s, 0, p.z - lx * s + lz * c);
+}
+
+export function worldToPlotLocal(slot: number, x: number, z: number): [number, number] {
+  const p = plotPlacement(slot);
+  const dx = x - p.x;
+  const dz = z - p.z;
+  const c = Math.cos(p.ry);
+  const s = Math.sin(p.ry);
+  return [dx * c - dz * s, dx * s + dz * c];
+}
+
+/** Where working spirits gather: a ring around the great tree in the plaza. */
+export function workSpot(index: number, count: number): THREE.Vector3 {
+  const n = Math.max(count, 6);
+  const ring = index < 12 ? 2.6 : 4.4;
+  const a = (index / Math.min(n, 12)) * Math.PI * 2 + (index >= 12 ? 0.25 : 0);
+  return new THREE.Vector3(Math.cos(a) * ring, 0, Math.sin(a) * ring);
+}
+
+/** Where spirits waiting for a sky bridge camp. */
+export function campSpot(index: number): THREE.Vector3 {
+  const a = (128 + (index % 8) * 5) * (Math.PI / 180);
+  const r = 15.6 + Math.floor(index / 8) * 1.2;
+  return new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
+}
+
+const polar = (deg: number, r: number, ry?: number): Placement => {
+  const a = (deg * Math.PI) / 180;
+  const x = Math.cos(a) * r;
+  const z = Math.sin(a) * r;
+  return { x, z, ry: ry ?? Math.atan2(-x, -z) };
+};
+
+/** Fixed spots of public works. */
+export const WORK_PLACES: Record<string, Placement & { y?: number }> = {
+  well: { x: 4.8, z: -2.4, ry: -Math.PI / 2 },
+  notice_board: { x: -4.6, z: 2.6, ry: Math.PI / 2 + 0.4 },
+  shrine: polar(-90, 16.2),
+  ramen_alley: polar(150, 16, Math.PI / 2 - (150 * Math.PI) / 180 + Math.PI),
+  onsen: polar(210, 15.8),
+  arcade_hall: polar(-30, 16.2),
+  great_torii: { ...polar(90, 21.5), y: 2.5 },
+  sky_pagoda: polar(-140, 16.4),
+  sky_bridge: { x: ISLAND_R - 1.5, z: 0, ry: Math.PI / 2 },
+};
+
+export const LANTERN_POSTS: Placement[] = Array.from({ length: 8 }, (_, i) => polar(i * 45 + 22.5, 6.8));
+
+/** The scaffold of the work being funded is shown here. */
+export function workPlace(id: string): Placement & { y?: number } {
+  if (id === 'paper_lanterns') return polar(22.5, 6.8);
+  if (id === 'stone_paths') return { x: 0, z: 5.5, ry: 0 };
+  return WORK_PLACES[id] ?? { x: 0, z: 6, ry: 0 };
+}
+
+/** Is this tile on a path from the plaza to a plot? */
+export function onPath(x: number, z: number): boolean {
+  const d = Math.hypot(x, z);
+  if (d < PLAZA_R - 0.5 || d > PLOT_RING_R - PLOT_HALF + 0.4) return false;
+  const a = (Math.atan2(z, x) * 180) / Math.PI;
+  const step = 360 / RULES.plotsPerIsland;
+  const rel = (((a - 15) % step) + step) % step;
+  const off = Math.min(rel, step - rel);
+  return off * (Math.PI / 180) * d < 0.8;
+}
+
+export function hash01(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 10000) / 10000;
+}

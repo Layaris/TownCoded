@@ -195,7 +195,8 @@ v1.post('/claim/:code', async (c) => {
   }
   return call(c, 'claim', { ...b, code: c.req.param('code') }, { token: null });
 });
-v1.get('/session', (c) => call(c, 'session', {}, { token: null }));
+// Signed-out visitors get a plain answer instead of a 401, so pages can check quietly.
+v1.get('/session', (c) => (getCookie(c, SESSION_COOKIE) ? call(c, 'session', {}, { token: null }) : c.json({ signedIn: false })));
 v1.post('/session/logout', async (c) => {
   const r = await world(c.env).call('logout', { session: getCookie(c, SESSION_COOKIE) ?? null }, {});
   deleteCookie(c, SESSION_COOKIE, { path: '/' });

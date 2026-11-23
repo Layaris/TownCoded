@@ -1,0 +1,59 @@
+import { useLang } from '../i18n';
+import { usePath } from '../router';
+
+export function BrandMark() {
+  return (
+    <svg className="brand-mark" viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true">
+      <rect x="2" y="9" width="12" height="3" fill="#7ccf6a" />
+      <rect x="3" y="12" width="10" height="2" fill="#8a6a4a" />
+      <rect x="5" y="14" width="6" height="1" fill="#6e6a7a" />
+      <rect x="5" y="3" width="6" height="1" fill="#e5484d" />
+      <rect x="4" y="4" width="8" height="1" fill="#e5484d" />
+      <rect x="5" y="5" width="1" height="4" fill="#e5484d" />
+      <rect x="10" y="5" width="1" height="4" fill="#e5484d" />
+      <rect x="12" y="1" width="2" height="2" fill="#ffb7c5" />
+    </svg>
+  );
+}
+
+export function LangSwitch() {
+  const { lang, setLang } = useLang();
+  return (
+    <div className="langswitch" role="group" aria-label="Language">
+      {(['en', 'it'] as const).map((l) => (
+        <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)}>
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function TopNav({ overlay = false }: { overlay?: boolean }) {
+  const { t } = useLang();
+  const path = usePath();
+  const cls = (p: string) => (path.startsWith(p) ? 'active' : undefined);
+  return (
+    <header className={`topnav${overlay ? ' overlay' : ''}`}>
+      <a className="brand" href="/">
+        <BrandMark />
+        Town<b>Coded</b>
+      </a>
+      <nav className="navlinks">
+        <a href="/world" className={cls('/world')}>
+          {t.nav.world}
+        </a>
+        <a href="/explorer" className={`hide-sm ${cls('/explorer') ?? ''}`}>
+          {t.nav.explorer}
+        </a>
+        <a href="/market" className={`hide-sm ${cls('/market') ?? ''}`}>
+          {t.nav.market}
+        </a>
+        <a href="/me" className={`keep-sm ${cls('/me') ?? ''}`}>
+          {t.nav.mine}
+        </a>
+        <LangSwitch />
+      </nav>
+    </header>
+  );
+}

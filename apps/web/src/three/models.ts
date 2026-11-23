@@ -471,12 +471,26 @@ export function treeParts(kind: 'sakura' | 'pine' | 'round', season: string, siz
     for (let i = 0; i < 4; i++) p.push(B(0, trunkH * 0.5 + i * 3 * scale, 0, (12 - i * 3) * scale, 3 * scale, (12 - i * 3) * scale, i % 2 ? leaf : leaf2));
     return p;
   }
-  // Branches for the giant tree
+  // The giant tree: branches and a fluffy dome of small clusters.
   if (size === 'giant') {
     p.push(B(-3 * scale, trunkH * 0.7, 0, 6 * scale, tw * 0.6, tw * 0.6, trunk));
     p.push(B(2.5 * scale, trunkH * 0.8, 1, tw * 0.6, tw * 0.6, 5 * scale, trunk));
+    p.push(B(0, 0, 0, tw * 1.8, 1.4 * scale, tw * 1.8, shade(trunk, 0.85)));
+    const R = 8.5 * scale;
+    for (let i = 0; i < 70; i++) {
+      const th = r() * Math.PI * 2;
+      const ph = Math.acos(1 - r() * 1.15);
+      const rr = R * (0.75 + r() * 0.3);
+      const w = (2.4 + r() * 2.4) * scale;
+      const x = Math.sin(ph) * Math.cos(th) * rr;
+      const z = Math.sin(ph) * Math.sin(th) * rr;
+      const y = trunkH + 1 * scale + Math.cos(ph) * rr * 0.75;
+      p.push(B(x, y, z, w, w * 0.8, w, r() > 0.45 ? leaf : leaf2));
+    }
+    p.push(B(0, trunkH + 1.5 * scale, 0, R * 1.5, R * 0.9, R * 1.5, leaf));
+    return p;
   }
-  const n = size === 'giant' ? 26 : 9;
+  const n = 9;
   for (let i = 0; i < n; i++) {
     const w = (4 + r() * 4) * scale;
     p.push(B((r() - 0.5) * 9 * scale, trunkH + (r() - 0.3) * 4 * scale, (r() - 0.5) * 9 * scale, w, (3 + r() * 2.4) * scale, w, r() > 0.5 ? leaf : leaf2));

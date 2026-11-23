@@ -1,0 +1,204 @@
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { Html, Sparkles } from '@react-three/drei';
+import * as THREE from 'three';
+import { RANKS, type AgentView } from '@towncoded/shared';
+import { accessoryParts, characterArm, characterBody, characterLeg } from './models';
+import { V, glowMaterial } from './voxel';
+import { Vox } from './Vox';
+
+const EMOTE_ICON: Record<string, string> = {
+  wave: '👋',
+  bow: '🙇',
+  cheer: '🎉',
+  think: '💭',
+  sleep: '💤',
+  dance: '💃',
+  heart: '💖',
+  sweat: '💦',
+};
+
+export interface CharacterProps {
+  agent: AgentView;
+  /** Where the spirit wants to be. */
+  target: THREE.Vector3;
+  /** Where to look when standing still (e.g. the plaza tree). */
+  lookAt?: THREE.Vector3;
+  /** Plot-local wander area center, for idle strolls. */
+  wander?: { center: THREE.Vector3; radius: number } | null;
+  color?: string;
+  selected?: boolean;
+  onSelect?: (handle: string) => void;
+  showLabel?: boolean;
+  now: number;
+  /** Static pose for avatar previews. */
+  preview?: boolean;
+}
+
+const tmp = new THREE.Vector3();
+
+export function Character({ agent, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, now, preview }: CharacterProps) {
+  const group = useRef<THREE.Group>(null);
+  const body = useRef<THREE.Group>(null);
+  const legL = useRef<THREE.Mesh>(null);
+  const legR = useRef<THREE.Mesh>(null);
+  const armL = useRef<THREE.Group>(null);
+  const armR = useRef<THREE.Group>(null);
+  const state = useRef({ pos: target.clone(), goal: target.clone(), nextWander: 0, phase: Math.random() * 10, init: false });
+
+  const look = agent.look;
+  const paper = agent.level === 0;
+  const lookKey = `${look.hair}|${look.hairColor}|${look.eyes}|${look.skin}|${agent.outfit}|${agent.head}|${paper}`;
+  const rank = RANKS[agent.level] ?? RANKS[0]!;
+  const working = agent.status === 'working';
+  const sleeping = agent.status === 'sleeping';
+  const glowing = agent.glowUntil > now;
+  const emote = agent.emote && agent.emoteUntil > now ? agent.emote : null;
+
+  const targetKey = `${target.x.toFixed(2)},${target.z.toFixed(2)}`;
+  useMemo(() => {
+    state.current.goal.copy(target);
+    state.current.nextWander = performance.now() / 1000 + 4 + Math.random() * 6;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetKey]);
+
+  useFrame((_, dtRaw) => {
+    const g = group.current;
+    if (!g) return;
+    const dt = Math.min(dtRaw, 0.1);
+    const s = state.current;
+    const t = performance.now() / 1000 + s.phase;
+    if (!s.init) {
+      s.pos.copy(target);
+      s.init = true;
+    }
+    // Idle strolls around the home plot.
+    if (!preview && wander && agent.status === 'home' && t - s.phase > s.nextWander) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * wander.radius;
+      s.goal.set(wander.center.x + Math.cos(a) * r, 0, wander.center.z + Math.sin(a) * r);
+      s.nextWander = t - s.phase + 5 + Math.random() * 8;
+    }
+    tmp.subVectors(s.goal, s.pos);
+    tmp.y = 0;
+    const dist = tmp.length();
+    const moving = dist > 0.05 && !preview;
+    if (moving) {
+      const step = Math.min(dist, 1.7 * dt);
+      tmp.normalize();
+      s.pos.addScaledVector(tmp, step);
+      const yaw = Math.atan2(tmp.x, tmp.z);
+      g.rotation.y = lerpAngle(g.rotation.y, yaw, Math.min(1, dt * 10));
+    } else if (lookAt && !preview) {
+      const yaw = Math.atan2(lookAt.x - s.pos.x, lookAt.z - s.pos.z);
+      g.rotation.y = lerpAngle(g.rotation.y, yaw, Math.min(1, dt * 4));
+    }
+    g.position.set(s.pos.x, 0, s.pos.z);
+
+    const b = body.current!;
+    const swing = moving ? Math.sin(t * 11) * 0.7 : 0;
+    legL.current!.rotation.x = swing;
+    legR.current!.rotation.x = -swing;
+    if (sleeping && !moving) {
+      b.rotation.x = -Math.PI / 2;
+      b.position.set(0, 0.35, -0.6);
+      armL.current!.rotation.x = 0;
+      armR.current!.rotation.x = 0;
+    } else if (working && !moving) {
+      b.rotation.x = 0;
+      b.position.set(0, Math.abs(Math.sin(t * 6)) * 0.05, 0);
+      armL.current!.rotation.x = -1.1 + Math.sin(t * 14) * 0.25;
+      armR.current!.rotation.x = -1.1 + Math.cos(t * 14) * 0.25;
+    } else {
+      b.rotation.x = 0;
+      const bob = moving ? Math.abs(Math.sin(t * 11)) * 0.06 : Math.sin(t * 2) * 0.02;
+      b.position.set(0, bob, 0);
+      armL.current!.rotation.x = -swing * 0.8;
+      armR.current!.rotation.x = swing * 0.8;
+      if (emote === 'wave' || emote === 'cheer') armR.current!.rotation.x = -2.6 + Math.sin(t * 10) * 0.3;
+      if (emote === 'cheer') armL.current!.rotation.x = -2.6 + Math.cos(t * 10) * 0.3;
+      if (emote === 'bow') b.rotation.x = 0.5;
+      if (emote === 'dance') {
+        b.rotation.z = Math.sin(t * 6) * 0.2;
+        b.position.y = Math.abs(Math.sin(t * 6)) * 0.15;
+      } else b.rotation.z = 0;
+    }
+  });
+
+  const skin = paper ? '#f5f1e6' : look.skin;
+  const hip = 3 * V;
+  const shoulder = 6.6 * V;
+
+  return (
+    <group
+      ref={group}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect?.(agent.handle);
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        document.body.style.cursor = onSelect ? 'pointer' : '';
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = '';
+      }}
+    >
+      <group ref={body}>
+        <Vox model={`body:${lookKey}`} parts={() => characterBody(look, agent.outfit, agent.head, paper)} />
+        <group position={[0, hip, 0]}>
+          <Vox ref={legL} model={`leg:${agent.outfit}`} parts={() => characterLeg(agent.outfit)} position={[-1.2 * V, 0, 0]} />
+          <Vox ref={legR} model={`leg:${agent.outfit}`} parts={() => characterLeg(agent.outfit)} position={[1.2 * V, 0, 0]} />
+        </group>
+        <group ref={armL} position={[-3.3 * V, shoulder, 0]}>
+          <Vox model={`arm:${agent.outfit}:${skin}`} parts={() => characterArm(agent.outfit, skin)} />
+        </group>
+        <group ref={armR} position={[3.3 * V, shoulder, 0]}>
+          <Vox model={`arm:${agent.outfit}:${skin}`} parts={() => characterArm(agent.outfit, skin)} />
+          {agent.accessory && <Vox model={`acc:${agent.accessory}`} parts={() => accessoryParts(agent.accessory)} />}
+        </group>
+      </group>
+
+      {working && !preview && (
+        <mesh position={[0, 0.75, 0.55]} rotation={[-0.5, 0, 0]} material={glowMaterial('#7ee0ff', 0.75)}>
+          <planeGeometry args={[0.7, 0.42]} />
+        </mesh>
+      )}
+
+      {agent.level >= 6 && (
+        <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glowMaterial(rank.color, 0.55)}>
+          <ringGeometry args={[0.55, 0.75, 24]} />
+        </mesh>
+      )}
+      {selected && (
+        <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glowMaterial('#ff8fb1', 0.9)}>
+          <ringGeometry args={[0.6, 0.72, 32]} />
+        </mesh>
+      )}
+      {glowing && <Sparkles count={14} scale={[1.2, 1.8, 1.2]} position={[0, 1, 0]} size={4} speed={0.6} color="#ffd166" />}
+
+      {showLabel && (
+        <Html position={[0, sleeping ? 1.0 : 2.15, 0]} center={false} zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+          <div className="label3d">
+            {(emote || sleeping || working) && (
+              <div>
+                <span className="bubble">{emote ? EMOTE_ICON[emote] : sleeping ? '💤' : '⌨️'}</span>
+              </div>
+            )}
+            <span className="tag">
+              <i style={{ background: color }} />
+              {agent.name}
+            </span>
+          </div>
+        </Html>
+      )}
+    </group>
+  );
+}
+
+function lerpAngle(a: number, b: number, t: number): number {
+  let d = b - a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}

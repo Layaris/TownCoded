@@ -1,7 +1,8 @@
-@import '@fontsource/m-plus-rounded-1c/400.css';
-@import '@fontsource/m-plus-rounded-1c/700.css';
-@import '@fontsource/m-plus-rounded-1c/800.css';
-@import '@fontsource/dela-gothic-one/400.css';
+/* Latin subsets only: the Japanese glyph sets weigh megabytes. */
+@import '@fontsource/m-plus-rounded-1c/latin-400.css';
+@import '@fontsource/m-plus-rounded-1c/latin-700.css';
+@import '@fontsource/m-plus-rounded-1c/latin-800.css';
+@import '@fontsource/dela-gothic-one/latin-400.css';
 
 :root {
   --bg: #14121f;
@@ -319,7 +320,9 @@ label.field small {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(20, 18, 31, 0.35) 0%, rgba(20, 18, 31, 0) 25%, rgba(20, 18, 31, 0.15) 45%, rgba(20, 18, 31, 0.85) 72%, var(--bg) 100%);
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 42%, rgba(20, 18, 31, 0.55), rgba(20, 18, 31, 0) 70%),
+    linear-gradient(180deg, rgba(20, 18, 31, 0.4) 0%, rgba(20, 18, 31, 0.05) 22%, rgba(20, 18, 31, 0.3) 45%, rgba(20, 18, 31, 0.88) 70%, var(--bg) 100%);
 }
 .hero-content {
   position: relative;
@@ -345,7 +348,8 @@ label.field small {
 }
 .hero p.lead {
   max-width: 640px;
-  color: var(--dim);
+  color: #ece6fb;
+  text-shadow: 0 2px 10px rgba(10, 8, 20, 0.95), 0 0 2px rgba(10, 8, 20, 0.9);
   font-size: clamp(15px, 2.2vw, 18px);
   margin: 0;
 }
@@ -600,7 +604,7 @@ footer.site .container {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  z-index: 10;
+  z-index: 30;
   max-width: calc(100% - 400px);
 }
 .hud-pill {
@@ -642,7 +646,7 @@ footer.site .container {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  z-index: 10;
+  z-index: 30;
   overflow: hidden;
 }
 .side .panel {
@@ -723,7 +727,7 @@ footer.site .container {
 }
 .feed li {
   display: grid;
-  grid-template-columns: 46px 1fr;
+  grid-template-columns: 64px 1fr;
   gap: 8px;
   color: var(--dim);
 }
@@ -737,10 +741,10 @@ footer.site .container {
 
 .raid {
   position: absolute;
-  top: 56px;
+  top: 108px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 11;
+  z-index: 31;
   width: min(420px, calc(100% - 420px));
   padding: 10px 14px;
   text-align: center;
@@ -757,7 +761,7 @@ footer.site .container {
   position: absolute;
   left: 12px;
   bottom: 12px;
-  z-index: 10;
+  z-index: 30;
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
@@ -782,7 +786,7 @@ footer.site .container {
   position: absolute;
   left: 12px;
   bottom: 64px;
-  z-index: 12;
+  z-index: 32;
   width: 300px;
   padding: 14px;
 }
@@ -829,27 +833,106 @@ footer.site .container {
 }
 
 @media (max-width: 900px) {
-  .side {
-    top: auto;
-    left: 8px;
-    right: 8px;
-    width: auto;
-    height: 42dvh;
-  }
-  .hud-top,
-  .islands-bar {
+  .hud-top {
     max-width: calc(100% - 24px);
-  }
-  .islands-bar {
-    bottom: calc(42dvh + 20px);
   }
   .raid {
     top: 104px;
     width: calc(100% - 24px);
   }
+  .side {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: 60dvh;
+  }
+  .side .scroll {
+    display: none;
+  }
+  .side.open .scroll {
+    display: block;
+    max-height: 38dvh;
+  }
+  .islands-bar {
+    top: 150px;
+    bottom: auto;
+    left: 8px;
+    right: 8px;
+    max-width: none;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 6px;
+  }
   .selected-card {
-    bottom: calc(42dvh + 64px);
-    width: calc(100% - 24px);
+    top: 196px;
+    bottom: auto;
+    left: 8px;
+    width: calc(100% - 16px);
+  }
+}
+.sheet-toggle {
+  display: none;
+}
+@media (max-width: 900px) {
+  .sheet-toggle {
+    display: inline-flex;
+    margin-top: 10px;
+    width: 100%;
+  }
+}
+@media (max-width: 720px) {
+  .topnav {
+    padding: 8px 10px;
+  }
+  .brand {
+    font-size: 15px;
+  }
+  .navlinks a {
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+  .world-page .navlinks a:not(.keep-sm) {
+    display: none;
+  }
+  .hud-top {
+    top: 48px;
+    left: 8px;
+    right: 8px;
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .hud-pill {
+    padding: 4px 10px;
+    font-size: 12px;
+    flex: none;
+  }
+  .hud-pill .clock {
+    font-size: 14px;
+  }
+  .hud-pill .lbl {
+    display: none;
+  }
+  .raid {
+    top: 90px;
+    padding: 6px 10px;
+  }
+  .raid .title {
+    font-size: 12px;
+  }
+  .islands-bar {
+    top: 138px;
+  }
+  .selected-card {
+    top: 184px;
+  }
+  .side .panel {
+    padding: 10px 12px;
+  }
+  .island-head h2 {
+    font-size: 18px;
   }
 }
 

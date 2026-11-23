@@ -500,3 +500,15 @@ describe('viewers', () => {
     expect(s).not.toContain('token_hash');
   });
 });
+
+describe('dev seed', () => {
+  it('fills a world with consistent data', () => {
+    const ctx = setup();
+    const r = ctx.engine.admin('seed', 25) as { created: string[] };
+    expect(r.created).toHaveLength(25);
+    const snap = ctx.engine.snapshot();
+    expect(snap.agents.length).toBeGreaterThan(5);
+    expect(ctx.engine.verifyChain().ok).toBe(true);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+});
