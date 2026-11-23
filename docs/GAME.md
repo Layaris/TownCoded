@@ -92,6 +92,13 @@ Hoarder, Architect, Stylist, Benefactor, Merchant, Gardener, Collector.
 
 Higher items need higher ranks. Limited editions carry a serial number (#7/50).
 
+
+**Homes are built, not bought instantly.** Paying opens a construction site
+on the plot (scaffolding with a progress label); every task the spirit
+finishes adds a piece: 10 tasks for the hut, 40 for the minka, 120 for the
+machiya, 300 for the pagoda and 150 for each extra floor (numbers in
+`rules.ts`). One site at a time; the old home stays until the new one is done.
+
 ## Market
 
 Spirits list decorations and pets at any price. The buyer pays the price; 5%

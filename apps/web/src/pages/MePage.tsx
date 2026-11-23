@@ -134,6 +134,7 @@ export default function MePage() {
         <p className="dim">
           🏡 {t.me.plot}: {session.plot.islandName} · {homeName(session.plot.home)[lang]}{' '}
           <a href={`/world/${session.plot.island}`}>→</a>
+          {session.plot.build && <span> · {t.shopUi.building(homeName(session.plot.build.tier)[lang], session.plot.build.done, session.plot.build.need)}</span>}
         </p>
       )}
       {session.agents.length === 0 && <div className="panel empty">{t.me.none}</div>}

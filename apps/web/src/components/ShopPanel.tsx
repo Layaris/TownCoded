@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ITEM_BY_ID, RANKS } from '@towncoded/shared';
+import { ITEM_BY_ID, RANKS, RULES, homeName } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { fmt, useLang } from '../i18n';
 
@@ -21,10 +21,10 @@ const WEARABLE = ['outfit', 'head', 'accessory'];
 export function ShopPanel({ handle, wearing, onChange }: { handle: string; wearing: Wearing; onChange: () => void }) {
   const { t, lang } = useLang();
   const s = t.shopUi;
-  const [data, setData] = useState<{ balance: number; items: ShopItem[] } | null>(null);
+  const [data, setData] = useState<{ balance: number; items: ShopItem[]; build?: { item: string; tier: number; done: number; need: number } | null } | null>(null);
   const [tab, setTab] = useState<'look' | 'home'>('look');
   const [msg, setMsg] = useState<string | null>(null);
-  const load = () => api.get<{ balance: number; items: ShopItem[] }>(`/session/shop/${handle}`).then(setData).catch(() => setData(null));
+  const load = () => api.get<NonNullable<typeof data>>(`/session/shop/${handle}`).then(setData).catch(() => setData(null));
   useEffect(() => {
     void load();
   }, [handle]);
@@ -63,6 +63,15 @@ export function ShopPanel({ handle, wearing, onChange }: { handle: string; weari
         <span className="ki">{fmt(data.balance, lang)}</span>
       </div>
       <p className="faint" style={{ margin: 0, fontSize: 12 }}>{s.note}</p>
+      {tab === 'home' && <p className="faint" style={{ margin: 0, fontSize: 12 }}>{s.buildNote}</p>}
+      {tab === 'home' && data.build && (
+        <div className="manage">
+          <b>{s.building(homeName(data.build.tier)[lang], data.build.done, data.build.need)}</b>
+          <div className="bar" style={{ marginTop: 6 }}>
+            <span style={{ width: `${Math.min(100, (data.build.done / Math.max(1, data.build.need)) * 100)}%` }} />
+          </div>
+        </div>
+      )}
       {msg && <p className="dim" style={{ margin: 0 }}>{msg}</p>}
       <div className="shop-grid">
         {items.map((it) => {
@@ -82,7 +91,14 @@ export function ShopPanel({ handle, wearing, onChange }: { handle: string; weari
                   {worn ? s.takeOff : s.wear}
                 </button>
               ) : it.available ? (
-                <button className="btn small primary" onClick={() => confirm(s.confirm(def?.name[lang] ?? it.id, it.price)) && act('/session/purchase', { item: it.id }, s.bought)}>
+                <button
+                  className="btn small primary"
+                  onClick={() => {
+                    const label = def?.name[lang] ?? it.id;
+                    const need = it.slot === 'home' ? (it.id === 'pagoda_floor' ? RULES.pagodaFloorBuildTasks : RULES.homeBuildTasks[def?.tier ?? 1] ?? 10) : 0;
+                    if (confirm(need ? s.buildConfirm(label, it.price, need) : s.confirm(label, it.price))) void act('/session/purchase', { item: it.id }, s.bought);
+                  }}
+                >
                   {s.buy} · <span className="ki">{fmt(it.price, lang)}</span>
                 </button>
               ) : (

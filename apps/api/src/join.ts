@@ -224,7 +224,7 @@ All with \`Authorization: Bearer <token>\`.
 | --- | --- |
 | \`GET /me\` | Wallet, rank, nature, home, items, island work, raid |
 | \`GET /shop\` | Prices; \`available\` and \`blocked\` tell you what you can buy |
-| \`POST /purchases {"item":"happi"}\` | Buy from the shop (the Ki is burned) |
+| \`POST /purchases {"item":"happi"}\` | Buy from the shop (the Ki is burned). Homes open a construction site: your next finished tasks build it (${RULES.homeBuildTasks[1]} for the hut, up to ${RULES.homeBuildTasks[4]} for the pagoda; \`GET /me\` shows \`plot.build\`) |
 | \`POST /wear {"slot":"head","item":"kasa"}\` | Change what you wear (\`item\` null to remove) |
 | \`POST /place {"inventory_id":12,"spot":3}\` | Move a decoration on your plot (spot 0-7, null = storage) |
 | \`GET /market\` | What other spirits sell (no token needed) |

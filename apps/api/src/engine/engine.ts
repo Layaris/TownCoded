@@ -158,6 +158,10 @@ interface PlotRow extends Row {
   owner_id: number;
   home_tier: number;
   taken_at: number;
+  build_item: string | null;
+  build_tier: number;
+  build_done: number;
+  build_need: number;
 }
 
 const SESSION_DAYS = 60;
@@ -1173,7 +1177,15 @@ export class Engine {
       ownerTag: owner!.tag,
       github: owner!.github_login,
       waiting: owner!.waiting_since != null,
-      plot: plot ? { island: plot.island_id, islandName: islandName(plot.island_id), slot: plot.slot, home: plot.home_tier } : null,
+      plot: plot
+        ? {
+            island: plot.island_id,
+            islandName: islandName(plot.island_id),
+            slot: plot.slot,
+            home: plot.home_tier,
+            build: plot.build_item ? { tier: plot.build_tier, done: plot.build_done, need: plot.build_need } : null,
+          }
+        : null,
       agents,
       following: this.following(ownerId),
       unread: Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM notices WHERE owner_id = ? AND read = 0`, ownerId)!.n),
@@ -1454,6 +1466,7 @@ export class Engine {
       this.event(islandId, 'rank_up', a.id, { level });
       this.notify(a.owner_id, 'rank_up', { agent: a.handle, name: a.name, level });
     }
+    this.advanceBuild(a, islandId);
     if (total === 1) this.award(a.id, 'first_task', islandId);
     if (total === 100) this.award(a.id, 'tasks_100', islandId);
     if (total === 1000) this.award(a.id, 'tasks_1000', islandId);
@@ -2012,6 +2025,7 @@ export class Engine {
             islandName: islandName(plot.island_id),
             slot: plot.slot,
             home: { tier: plot.home_tier, name: homeName(plot.home_tier).en },
+            build: plot.build_item ? { item: plot.build_item, tier: plot.build_tier, done: plot.build_done, need: plot.build_need } : null,
             items: plotItems.map((i) => ({ id: i.id, item: i.item, spot: i.spot, serial: i.serial, listed: !!i.listed })),
           }
         : null,
@@ -2063,6 +2077,7 @@ export class Engine {
     return {
       balance: a.balance,
       level,
+      build: plot?.build_item ? { item: plot.build_item, tier: plot.build_tier, done: plot.build_done, need: plot.build_need } : null,
       festival: this.festivalView(),
       items: ITEMS.filter((i) => !i.capsule && isReleased(i.expansion, this.now())).map((i) => {
         const blocked = this.purchaseBlock(a, i.id, level, plot, owned);
@@ -2099,6 +2114,7 @@ export class Engine {
     const item = ITEM_BY_ID.get(itemId);
     if (!item || !isReleased(item.expansion, this.now())) return 'unknown_item';
     if (a.owner_id == null) return 'not_claimed';
+    if (item.slot === 'home' && plot?.build_item) return 'under_construction';
     if (item.id === 'pagoda_floor') {
       if (!plot) return 'no_plot';
       if (plot.home_tier < 4) return 'pagoda_first';
@@ -2137,17 +2153,13 @@ export class Engine {
       const serial = item!.supply ? this.soldCount(item!.id) + 1 : null;
       const islandId = this.islandOfAgent(a);
       let result: Omit<PurchaseResult, 'balance'> = { item: item!.id };
-      if (item!.id === 'pagoda_floor') {
-        this.run(`UPDATE plots SET home_tier = home_tier + 1 WHERE owner_id = ?`, a.owner_id);
-        const tier = plot!.home_tier + 1;
-        this.event(islandId, 'home', a.id, { item: item!.id, tier, floors: tier - 1 });
-        result = { ...result, home: tier };
-      } else if (item!.slot === 'home') {
-        this.run(`UPDATE plots SET home_tier = ? WHERE owner_id = ?`, item!.tier!, a.owner_id);
-        this.event(islandId, 'home', a.id, { item: item!.id, tier: item!.tier! });
-        if (item!.tier === 1) this.award(a.id, 'first_home', islandId);
-        if (item!.tier === 4) this.award(a.id, 'pagoda', islandId);
-        result = { ...result, home: item!.tier };
+      if (item!.slot === 'home') {
+        // Homes are built: the Ki opens a construction site that the spirit's finished tasks complete.
+        const tier = item!.id === 'pagoda_floor' ? plot!.home_tier + 1 : item!.tier!;
+        const need = item!.id === 'pagoda_floor' ? RULES.pagodaFloorBuildTasks : (RULES.homeBuildTasks[tier] ?? 10);
+        this.run(`UPDATE plots SET build_item = ?, build_tier = ?, build_done = 0, build_need = ? WHERE owner_id = ?`, item!.id, tier, need, a.owner_id);
+        this.event(islandId, 'home_build', a.id, { item: item!.id, tier, need });
+        result = { ...result, home: plot!.home_tier, build: { tier, done: 0, need } };
       } else if (item!.slot === 'decor' || item!.slot === 'pet') {
         const spot = this.freeSpot(a.owner_id!);
         this.run(
@@ -2316,6 +2328,26 @@ export class Engine {
       }
       return { fortune: pick.id, name: pick.name.en, bonus: pick.bonus };
     });
+  }
+
+  /** One finished task adds a piece to the home under construction; the last piece completes it. */
+  private advanceBuild(a: AgentRow, islandId: number): void {
+    if (a.owner_id == null) return;
+    if (this.run(`UPDATE plots SET build_done = build_done + 1 WHERE owner_id = ? AND build_item IS NOT NULL`, a.owner_id) === 0) return;
+    const plot = this.plotOf(a.owner_id)!;
+    if (plot.build_done < plot.build_need) {
+      // Viewers see the scaffolding grow (a cheap, debounced broadcast).
+      this.markDirty(plot.island_id);
+      return;
+    }
+    const item = plot.build_item!;
+    const tier = plot.build_tier;
+    this.run(`UPDATE plots SET home_tier = ?, build_item = NULL, build_tier = 0, build_done = 0, build_need = 0 WHERE owner_id = ?`, tier, a.owner_id);
+    const home = plot.island_id ?? islandId;
+    this.event(home, 'home', a.id, item === 'pagoda_floor' ? { item, tier, floors: tier - 1 } : { item, tier });
+    if (tier === 1) this.award(a.id, 'first_home', home);
+    if (tier === 4) this.award(a.id, 'pagoda', home);
+    this.notify(a.owner_id, 'home_built', { agent: a.handle, name: a.name, tier });
   }
 
   private plotBadges(a: AgentRow, islandId: number): void {
@@ -3410,6 +3442,7 @@ export class Engine {
         sets: completedCollections(owned.map((d) => d.item)),
         spotlight: winners.has(Number(p.owner_id)),
         homeVotes: homeVotes.get(Number(p.owner_id)) ?? 0,
+        build: p.build_item ? { tier: Number(p.build_tier), done: Number(p.build_done), need: Number(p.build_need) } : null,
       };
     });
     const agents = this.all<AgentRow>(
@@ -3929,6 +3962,8 @@ export interface PurchaseResult {
   item: string;
   balance: number;
   home?: number;
+  /** Homes: the construction site that was opened (tasks needed to finish it). */
+  build?: { tier: number; done: number; need: number };
   inventoryId?: number;
   spot?: number | null;
   serial?: number | null;

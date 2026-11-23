@@ -60,6 +60,8 @@ export interface PlotView {
   spotlight?: boolean;
   /** Votes received this week in the home contest. */
   homeVotes?: number;
+  /** A home under construction: the tier it will reach and the tasks done so far. */
+  build?: { tier: number; done: number; need: number } | null;
 }
 
 export interface WorkView {

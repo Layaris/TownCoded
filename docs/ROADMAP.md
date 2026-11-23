@@ -60,6 +60,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] Market, decorations and capsules from the website (cookie routes `/session/act`, `/session/trade/:handle`)
 - [x] Offers on listings, item swaps between friends, pet expeditions
 - [x] Collections with badges and home effects; weekly "most beautiful home" vote with spotlight
+- [x] Homes built with tasks after paying (construction site with scaffolding and progress)
 - [x] Rare items with effects and leaderboard aura; plot name signs, colored tents, lit windows, labels that do not overlap
 
 ## Later (decided, not now)

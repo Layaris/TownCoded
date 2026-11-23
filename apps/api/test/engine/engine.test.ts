@@ -518,8 +518,19 @@ describe('shop', () => {
       work(ctx, token, 60);
       ctx.clock.advance(24 * 60 * MIN);
     }
-    ctx.engine.purchase(ctx.engine.agentByToken(token)!, 'home_hut');
+    const r = ctx.engine.purchase(ctx.engine.agentByToken(token)!, 'home_hut');
+    // Paying opens a construction site: the home is built by finished tasks, not bought instantly.
+    expect(r.build).toEqual({ tier: 1, done: 0, need: RULES.homeBuildTasks[1] });
+    expect(ctx.engine.me(agent).plot?.home.tier).toBe(0);
+    expectGameError(() => ctx.engine.purchase(ctx.engine.agentByToken(token)!, 'home_minka'), 'under_construction');
+    for (let i = 0; i < RULES.homeBuildTasks[1]!; i++) {
+      work(ctx, token, 5);
+      ctx.clock.advance(10 * MIN);
+    }
     expect(ctx.engine.me(agent).plot?.home.tier).toBe(1);
+    expect(ctx.engine.me(agent).plot?.build).toBeNull();
+    expect(ctx.engine.me(agent).badges).toContain('first_home');
+    expect(ctx.engine.snapshot().feed.some((e) => e.type === 'home')).toBe(true);
     expectGameError(() => ctx.engine.purchase(ctx.engine.agentByToken(token)!, 'home_hut'), 'already_built');
   });
 

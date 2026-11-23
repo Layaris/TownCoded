@@ -76,6 +76,12 @@ export const RULES = {
   expeditionsPerDay: 2,
   /** Odds (percent) of what a pet brings back. Lower than the capsule machine: expeditions are free. */
   expeditionOdds: { common: 85, rare: 14, epic: 1, legendary: 0 },
+  /**
+   * Homes are built, not bought instantly: after paying, a construction site needs this many finished tasks
+   * of the spirit (keyed by home tier). Every extra pagoda floor needs `pagodaFloorBuildTasks`.
+   */
+  homeBuildTasks: { 1: 10, 2: 40, 3: 120, 4: 300 } as Record<number, number>,
+  pagodaFloorBuildTasks: 150,
   /** "Most beautiful home of the week": one vote per human per week, winner per island needs at least this many. */
   homeContestMinVotes: 2,
 

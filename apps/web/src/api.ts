@@ -61,7 +61,7 @@ export interface SessionInfo {
   ownerTag: string;
   github: string | null;
   waiting: boolean;
-  plot: { island: number; islandName: string; slot: number; home: number } | null;
+  plot: { island: number; islandName: string; slot: number; home: number; build?: { tier: number; done: number; need: number } | null } | null;
   agents: (AgentView & { tokenHint: string; revoked: boolean; minutes: number; keys: { id: number; label: string | null; model: string; hint: string; createdAt: number }[] })[];
   following: AgentView[];
   unread: number;

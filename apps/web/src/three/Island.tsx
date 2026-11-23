@@ -133,6 +133,7 @@ function Plot({ plot, season, night, resident, showLabel }: { plot: PlotView; se
         </sprite>
       )}
       {resident?.working && <WorkSmoke at={home} />}
+      {plot.build && <HomeSite at={home} ry={place.ry} build={plot.build} showLabel={showLabel} />}
       {(plot.sets?.length ?? 0) > 0 && <SetOrbs at={home} colors={plot.sets!.map((s) => COLLECTION_BY_ID.get(s)?.color ?? '#ffffff')} />}
       {plot.spotlight && <Spotlight at={home} />}
       {/* Name sign in front of the home: always says whose plot it is. */}
@@ -188,6 +189,39 @@ function Plot({ plot, season, night, resident, showLabel }: { plot: PlotView; se
           </group>
         );
       })}
+    </group>
+  );
+}
+
+/** A home under construction: scaffolding that rises with every finished task, and its progress. */
+function HomeSite({ at, ry, build, showLabel }: { at: THREE.Vector3; ry: number; build: { tier: number; done: number; need: number }; showLabel: boolean }) {
+  const pct = Math.min(1, build.done / Math.max(1, build.need));
+  // Height in voxels grows in steps, so the scaffold model is shared between plots.
+  const h = 6 + Math.round(pct * 10) * 2;
+  return (
+    <group position={[at.x, 0, at.z]} rotation={[0, ry, 0]}>
+      <Vox
+        model={`home-scaffold:${h}`}
+        parts={() => {
+          const parts: [number, number, number, number, number, number, string][] = [];
+          for (const x of [-9, 9]) for (const z of [-8, 8]) parts.push([x - 0.4, 0, z - 0.4, 0.8, h, 0.8, '#c49a50']);
+          for (let y = 4; y < h; y += 4) {
+            parts.push([-9, y, -8.4, 18, 0.5, 0.8, '#a0703c']);
+            parts.push([-9, y, 7.6, 18, 0.5, 0.8, '#a0703c']);
+          }
+          parts.push([7, 0, 9, 3, 1.5, 2, '#d8b46a'], [7.4, 1.5, 9.3, 2.2, 1, 1.4, '#c49a50']);
+          return parts;
+        }}
+      />
+      {showLabel && (
+        <Html position={[0, (h + 3) * V, 0]} zIndexRange={[14, 0]} style={{ pointerEvents: 'none' }}>
+          <div className="label3d">
+            <span className="tag work-label">
+              🏗 {build.done}/{build.need}
+            </span>
+          </div>
+        </Html>
+      )}
     </group>
   );
 }

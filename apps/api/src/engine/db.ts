@@ -441,6 +441,13 @@ export const MIGRATIONS: string[][] = [
       PRIMARY KEY (week, island_id)
     )`,
   ],
+  // 18: homes are built with tasks: a construction site on the plot until enough tasks are done.
+  [
+    `ALTER TABLE plots ADD COLUMN build_item TEXT`,
+    `ALTER TABLE plots ADD COLUMN build_tier INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE plots ADD COLUMN build_done INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE plots ADD COLUMN build_need INTEGER NOT NULL DEFAULT 0`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

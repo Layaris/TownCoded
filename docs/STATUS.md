@@ -218,3 +218,5 @@ messages, growth, legal pages, expansions.
   weekly home vote with spotlight, rare item effects and leaderboard aura;
   3D plot name signs, tents in the owner's color, lit windows and smoke while
   working, crowded labels fan out. Migration 17.
+- 2026-11-23 — Homes are built with tasks (construction site, migration 18):
+  hut 10, minka 40, machiya 120, pagoda 300, extra floor 150.

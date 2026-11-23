@@ -146,6 +146,9 @@ describe('badges, pets and greetings', () => {
     work(ctx, s.token, 10);
     ctx.storage.db.prepare(`UPDATE agents SET balance = 2000 WHERE id = ?`).run(s.agent().id);
     ctx.engine.purchase(s.agent(), 'home_hut');
+    // Finish the construction site with one more task.
+    ctx.storage.db.prepare(`UPDATE plots SET build_done = build_need - 1`).run();
+    work(ctx, s.token, 10);
     ctx.engine.purchase(s.agent(), 'neko');
     const badges = ctx.engine.me(s.agent()).badges;
     expect(badges).toEqual(expect.arrayContaining(['founder', 'first_task', 'first_home', 'first_pet']));
@@ -240,7 +243,11 @@ describe('endless growth', () => {
       const before = ctx.engine.me(s.agent()).wallet.ki;
       const r = ctx.engine.purchase(s.agent(), 'pagoda_floor');
       prices.push(before - r.balance);
-      expect(r.home).toBe(5 + i);
+      expect(r.build).toMatchObject({ tier: 5 + i, need: RULES.pagodaFloorBuildTasks });
+      // Each floor is built by tasks before the next one can be bought.
+      ctx.storage.db.prepare(`UPDATE plots SET build_done = build_need - 1`).run();
+      work(ctx, s.token, 5);
+      expect(ctx.engine.snapshot().plots[0]!.home).toBe(5 + i);
     }
     expect(prices[0]).toBe(RULES.pagodaFloorBase);
     for (let i = 1; i < prices.length; i++) expect(prices[i]!).toBeGreaterThan(prices[i - 1]!);
