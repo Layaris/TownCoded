@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLang } from '../i18n';
 import { usePath } from '../router';
 
@@ -30,7 +30,68 @@ export function LangSwitch() {
   );
 }
 
-/** `hud` (world page only) sits right after the brand, so the island view keeps a single clean top bar. */
+/**
+ * The island HUD row. It can be wider than the screen, so it shows ◀ ▶ buttons only while there is more to see,
+ * fades the cut edge, and turns the mouse wheel into a sideways scroll: players never had to guess that the
+ * row moves (the old row scrolled only with the keyboard arrows, and nobody found that).
+ */
+function HudScroller({ children }: { children: ReactNode }) {
+  const { t } = useLang();
+  const row = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const update = () => {
+      const left = el.scrollLeft > 2;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+      setEdges((e) => (e.left === left && e.right === right ? e : { left, right }));
+    };
+    // A vertical wheel over the row scrolls it sideways (touchpads already scroll sideways by themselves).
+    const onWheel = (ev: WheelEvent) => {
+      if (Math.abs(ev.deltaY) <= Math.abs(ev.deltaX) || el.scrollWidth <= el.clientWidth) return;
+      ev.preventDefault();
+      el.scrollLeft += ev.deltaY;
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    el.addEventListener('wheel', onWheel, { passive: false });
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
+    ro?.observe(el);
+    // Pills come and go (raid, festival, event): watch the content too.
+    const mo = new MutationObserver(update);
+    mo.observe(el, { childList: true, subtree: true });
+    return () => {
+      el.removeEventListener('scroll', update);
+      el.removeEventListener('wheel', onWheel);
+      ro?.disconnect();
+      mo.disconnect();
+    };
+  }, []);
+  const go = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * Math.max(160, row.current.clientWidth * 0.7), behavior: 'smooth' });
+  return (
+    <div className={`hud-scroller${edges.left ? ' more-left' : ''}${edges.right ? ' more-right' : ''}`}>
+      {edges.left && (
+        <button type="button" className="hud-arrow left" onClick={() => go(-1)} aria-label={t.nav.scrollLeft} title={t.nav.scrollLeft}>
+          ◀
+        </button>
+      )}
+      <div className="hud-inline" ref={row}>
+        {children}
+      </div>
+      {edges.right && (
+        <button type="button" className="hud-arrow right" onClick={() => go(1)} aria-label={t.nav.scrollRight} title={t.nav.scrollRight}>
+          ▶
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * `hud` (world page only) sits right after the brand. On the island the site links move into the ☰ Menu
+ * at every width, so the island buttons get the whole top bar instead of being squeezed next to six links.
+ */
 export function TopNav({ overlay = false, hud }: { overlay?: boolean; hud?: ReactNode }) {
   const { t } = useLang();
   const path = usePath();
@@ -38,17 +99,17 @@ export function TopNav({ overlay = false, hud }: { overlay?: boolean; hud?: Reac
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [path]);
   return (
-    <header className={`topnav${overlay ? ' overlay' : ''}`}>
+    <header className={`topnav${overlay ? ' overlay' : ''}${hud ? ' with-hud' : ''}`}>
       <div className="brand-wrap">
         <a className="brand" href="/">
           <BrandMark />
           Town<b>Coded</b>
         </a>
-        <a className={`tutorial-link ${cls('/tutorial') ?? ''}`} href="/tutorial">
-          📖 {t.tutorial.link}
+        <a className={`tutorial-link ${cls('/tutorial') ?? ''}`} href="/tutorial" title={t.tutorial.link}>
+          <span aria-hidden="true">📖</span> <span className="tutorial-text">{t.tutorial.link}</span>
         </a>
       </div>
-      {hud && <div className="hud-inline">{hud}</div>}
+      {hud && <HudScroller>{hud}</HudScroller>}
       <nav className="navlinks">
         <a href="/world" className={cls('/world')}>
           {t.nav.world}
@@ -70,25 +131,23 @@ export function TopNav({ overlay = false, hud }: { overlay?: boolean; hud?: Reac
         </a>
         <LangSwitch />
       </nav>
-      {(
-        // Phones: one tidy top row (brand, my spirits, ☰); the other links and the language live in this menu.
-        <>
-          <button type="button" className="nav-menu-btn" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label="Menu">
-            ☰
-          </button>
-          {menu && (
-            <div className="nav-menu panel" role="menu">
-              <a href="/world">{t.nav.world}</a>
-              <a href="/guide">{t.nav.guide}</a>
-              <a href="/tutorial">📖 {t.tutorial.link}</a>
-              <a href="/me">{t.nav.mine}</a>
-              <a href="/explorer">{t.nav.explorer}</a>
-              <a href="/market">{t.nav.market}</a>
-              <a href="/clans">{t.nav.clans}</a>
-              <LangSwitch />
-            </div>
-          )}
-        </>
+      {/* Phones (and the island at every width): the site links and the language live in this menu. */}
+      <button type="button" className="nav-menu-btn" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label={t.nav.menu}>
+        ☰<span className="nav-menu-label"> {t.nav.menu}</span>
+      </button>
+      {menu && (
+        <div className="nav-menu panel" role="menu">
+          <a href="/world">{t.nav.world}</a>
+          <a href="/tutorial" className="nav-menu-tutorial">
+            📖 {t.tutorial.link}
+          </a>
+          <a href="/guide">{t.nav.guide}</a>
+          <a href="/me">{t.nav.mine}</a>
+          <a href="/explorer">{t.nav.explorer}</a>
+          <a href="/market">{t.nav.market}</a>
+          <a href="/clans">{t.nav.clans}</a>
+          <LangSwitch />
+        </div>
       )}
     </header>
   );

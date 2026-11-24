@@ -152,7 +152,7 @@ export function ChatDock() {
 
   // Opening the chat without a live socket: load the messages over HTTP and try the socket again.
   useEffect(() => {
-    if (!open || online) return;
+    if (!open || online || !signedIn) return;
     reconnect.current();
     api
       .get<{ you?: string; messages?: ChatMessage[] }>('/chat')
@@ -162,7 +162,7 @@ export function ChatDock() {
         if (r.you) setYou(r.you);
       })
       .catch(() => undefined);
-  }, [open]);
+  }, [open, signedIn]);
 
   const lastId = msgs.length ? msgs[msgs.length - 1]!.id : 0;
   useEffect(() => {
@@ -205,16 +205,40 @@ export function ChatDock() {
       .catch(() => undefined);
   const remove = (id: number) => api.post('/chat/delete', { id }).catch(() => undefined);
 
-  if (!signedIn) return null;
   const visible = msgs.filter((m) => !blocked.includes(m.tag));
+  const fab = !open && (
+    <button className="btn chat-fab" onClick={() => setOpen(true)} aria-label={unread ? c.unread(unread) : c.open} title={c.open}>
+      💬<span className="chat-fab-text">{c.label}</span>
+      {unread > 0 && <span className="unread-badge">{unread > 99 ? '99+' : unread}</span>}
+    </button>
+  );
+  // Signed out the button stays: hiding it made players think the chat was gone. It explains how to join instead.
+  if (!signedIn)
+    return (
+      <>
+        {fab}
+        {open && (
+          <section className="chat-dock panel chat-dock-guest" aria-label={c.title}>
+            <header className="row" style={{ justifyContent: 'space-between' }}>
+              <b>💬 {c.title}</b>
+              <button className="btn small" onClick={() => setOpen(false)}>
+                {c.close}
+              </button>
+            </header>
+            <div className="chat-signin">
+              <p>{c.signIn}</p>
+              <a className="btn primary" href="/me">
+                {c.signInCta}
+              </a>
+              <p className="faint chat-note">{c.note}</p>
+            </div>
+          </section>
+        )}
+      </>
+    );
   return (
     <>
-      {!open && (
-        <button className="btn chat-fab" onClick={() => setOpen(true)} aria-label={unread ? c.unread(unread) : c.open}>
-          💬
-          {unread > 0 && <span className="unread-badge">{unread > 99 ? '99+' : unread}</span>}
-        </button>
-      )}
+      {fab}
       {open && (
         <section className="chat-dock panel" aria-label={c.title}>
           <header className="row" style={{ justifyContent: 'space-between' }}>
