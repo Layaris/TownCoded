@@ -31,6 +31,7 @@ import {
   HAIR_STYLES,
   homeName,
   ITEMS,
+  type Item,
   ITEM_BY_ID,
   OMIKUJI,
   PUBLIC_WORKS,
@@ -74,7 +75,7 @@ import {
   completedCollections,
   workshopOf,
   WORKSHOP_MAX,
-  SHINY_PREFIX,
+  forgeTier,
   COLLECTION_BY_ID,
 } from '@towncoded/shared';
 import { migrate, type Row, type SqlValue, type Storage } from './db.js';
@@ -2561,9 +2562,8 @@ export class Engine {
     return this.tx(() => {
       const a = this.claimedAgent(agent);
       const id = String(itemRaw ?? '');
-      const base = ITEM_BY_ID.get(id);
-      const shiny = ITEM_BY_ID.get(`${SHINY_PREFIX}${id}`);
-      if (!base?.capsule || !shiny) fail(404, 'not_forgeable', 'Only capsule decorations can be forged.');
+      const target = this.forgeTarget(id);
+      if (!target) fail(404, 'not_forgeable', 'Only capsule decorations and their shiny versions can be forged.');
       // Copies on sale or away cannot melt; stored copies go first, then those inside, then placed ones.
       const copies = this.all<{ id: number; spot: number | null }>(
         `SELECT i.id, i.spot FROM inventory i WHERE i.owner_id = ? AND i.item = ? AND i.listed = 0
@@ -2574,27 +2574,36 @@ export class Engine {
         RULES.forgeCopies,
       );
       if (copies.length < RULES.forgeCopies) fail(409, 'not_enough_copies', `The forge needs ${RULES.forgeCopies} copies of ${id} that are not on sale.`);
-      const cost = RULES.forgeKi[base!.capsule!];
-      this.transfer('forge', `agent:${a.id}`, 'burn', cost, shiny!.id);
+      const { item, cost } = target!;
+      this.transfer('forge', `agent:${a.id}`, 'burn', cost, item.id);
       for (const c of copies) {
         this.dropSwapsOf(c.id);
         this.run(`DELETE FROM inventory WHERE id = ?`, c.id);
       }
-      // The shiny item takes the place of a copy that stood on the plot, else the first free spot.
+      // The forged item takes the place of a copy that stood on the plot, else the first free spot.
       const spot = copies.find((c) => c.spot != null)?.spot ?? this.freeSpot(a.owner_id!);
-      this.run(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, ?, ?)`, shiny!.id, a.owner_id, spot, this.now());
+      this.run(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, ?, ?)`, item.id, a.owner_id, spot, this.now());
       const inventoryId = this.lastId();
       const islandId = this.islandOfAgent(a);
-      this.event(islandId, 'forge', a.id, { item: shiny!.id });
-      this.award(a.id, 'spirit_smith', islandId);
+      this.event(islandId, 'forge', a.id, { item: item.id });
+      this.award(a.id, forgeTier(item.id) === 2 ? 'mythic_smith' : 'spirit_smith', islandId);
       this.plotBadges(a, islandId);
       this.markDirty(islandId);
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
-      return { item: shiny!.id, from: id, copies: RULES.forgeCopies, cost, inventoryId, spot, balance };
+      return { item: item.id, from: id, copies: RULES.forgeCopies, cost, inventoryId, spot, balance };
     });
   }
 
-  /** What the forge can make right now from the human's items: copies owned (not on sale) per capsule decoration. */
+  /** What copies of `id` melt into at the forge, and the Ki it burns (null when it cannot be forged). */
+  private forgeTarget(id: string): { item: Item; cost: number } | null {
+    const from = ITEM_BY_ID.get(id);
+    const item = ITEMS.find((i) => i.forgedFrom === id);
+    if (!from || !item || !isReleased(item.expansion, this.now())) return null;
+    const rarity = (from.capsule ?? from.capsuleOf)!;
+    return { item, cost: forgeTier(item.id) === 2 ? RULES.forgeMythicKi[rarity] : RULES.forgeKi[rarity] };
+  }
+
+  /** What the forge can make right now from the human's items: copies owned (not on sale) per recipe. */
   forgeView(agent: AgentRow) {
     const a = this.claimedAgent(agent);
     const counts = new Map(
@@ -2604,14 +2613,11 @@ export class Engine {
         a.owner_id,
       ).map((r) => [r.item, Number(r.n)]),
     );
-    return {
-      copies: RULES.forgeCopies,
-      balance: a.balance,
-      recipes: ITEMS.filter((i) => i.forgedFrom && isReleased(i.expansion, this.now())).map((s) => {
-        const base = ITEM_BY_ID.get(s.forgedFrom!)!;
-        return { from: base.id, item: s.id, rarity: base.capsule!, have: counts.get(base.id) ?? 0, cost: RULES.forgeKi[base.capsule!] };
-      }),
-    };
+    const recipes = ITEMS.filter((i) => i.forgedFrom).flatMap((i) => {
+      const t = this.forgeTarget(i.forgedFrom!);
+      return t ? [{ from: i.forgedFrom!, item: i.id, tier: forgeTier(i.id), rarity: i.capsuleOf!, have: counts.get(i.forgedFrom!) ?? 0, cost: t.cost }] : [];
+    });
+    return { copies: RULES.forgeCopies, balance: a.balance, recipes };
   }
 
   // ---------------------------------------------------------------------------
@@ -4670,7 +4676,7 @@ export class Engine {
         name: 'Day 1000 Hoshi', model: 'chatgpt', tasks: 6000, ki: 1900, tier: 17,
         look: { hair: 'long', hairColor: '#f3f3f3', eyes: '#7b2cbf', skin: '#e0ac7e' },
         wear: ['starlight_robe', 'halo', 'spirit_orb'],
-        decor: [['golden_lantern', 700], ['golden_maneki', 500], ['spirit_fox_statue', 400], ['koinobori', 650], ['sakura_tree', 900], ['torii', 950], ['baby_dragon', 800], ['moon_rabbit', 600]],
+        decor: [['golden_lantern', 700], ['mythic_golden_maneki', 500], ['spirit_fox_statue', 400], ['shiny_koinobori', 650], ['sakura_tree', 900], ['torii', 950], ['baby_dragon', 800], ['moon_rabbit', 600]],
         badges: ['founder', 'first_task', 'tasks_100', 'tasks_1000', 'first_home', 'pagoda', 'first_pet', 'gardener', 'merchant', 'benefactor', 'raid_hero', 'raid_mvp', 'festival_spirit', 'lucky_capsule', 'clan_founder', 'daikichi', 'early_bird', 'night_owl'],
       },
     ] as const;

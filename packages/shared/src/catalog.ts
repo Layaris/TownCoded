@@ -25,8 +25,10 @@ export interface Item {
   festival?: boolean;
   /** Expansion pack this item belongs to (hidden until released). Default: genesis. */
   expansion?: string;
-  /** Shiny version made at the spirit forge from copies of this item (never sold, never from capsules). */
+  /** Made at the spirit forge from copies of this item (never sold, never from capsules). */
   forgedFrom?: string;
+  /** For forged items: the capsule rarity of the plain item (decides the forge cost). */
+  capsuleOf?: Rarity;
 }
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
@@ -105,26 +107,39 @@ const BASE_ITEMS: readonly Item[] = [
 
 /**
  * Spirit forge: every capsule decoration has a shiny version, made only by melting copies of it
- * (RULES.forgeCopies) at the forge. Shiny items trade like any other and count for collections.
+ * (RULES.forgeCopies) at the forge, and copies of the shiny one melt into a mythic version that floats.
+ * Forged items trade like any other and count for collections in place of the plain one.
  */
 export const SHINY_PREFIX = 'shiny_';
-const SHINY_ITEMS: readonly Item[] = BASE_ITEMS.filter((i) => i.capsule && i.slot === 'decor').map((i) => ({
-  id: `${SHINY_PREFIX}${i.id}`,
-  slot: 'decor',
-  price: 0,
-  minLevel: 0,
-  name: T(`Shiny ${i.name.en}`, `${i.name.it} brillante`),
-  tradable: true,
-  color: i.color,
-  expansion: i.expansion,
-  forgedFrom: i.id,
-}));
+export const MYTHIC_PREFIX = 'mythic_';
+const FORGEABLE = BASE_ITEMS.filter((i) => i.capsule && i.slot === 'decor');
+const forged = (prefix: string, from: (i: Item) => string, en: (n: string) => string, it: (n: string) => string): Item[] =>
+  FORGEABLE.map((i) => ({
+    id: `${prefix}${i.id}`,
+    slot: 'decor',
+    price: 0,
+    minLevel: 0,
+    name: T(en(i.name.en), it(i.name.it)),
+    tradable: true,
+    color: i.color,
+    capsuleOf: i.capsule,
+    expansion: i.expansion,
+    forgedFrom: from(i),
+  }));
+const SHINY_ITEMS = forged(SHINY_PREFIX, (i) => i.id, (n) => `Shiny ${n}`, (n) => `${n} brillante`);
+const MYTHIC_ITEMS = forged(MYTHIC_PREFIX, (i) => `${SHINY_PREFIX}${i.id}`, (n) => `Mythic ${n}`, (n) => `${n} mitico`);
 
-export const ITEMS: readonly Item[] = [...BASE_ITEMS, ...SHINY_ITEMS];
+export const ITEMS: readonly Item[] = [...BASE_ITEMS, ...SHINY_ITEMS, ...MYTHIC_ITEMS];
 
-/** The item a shiny one was forged from, or the item itself. */
+/** The plain item a shiny or mythic one was forged from, or the item itself. */
 export function baseItem(id: string): string {
-  return id.startsWith(SHINY_PREFIX) ? id.slice(SHINY_PREFIX.length) : id;
+  for (const p of [MYTHIC_PREFIX, SHINY_PREFIX]) if (id.startsWith(p)) return id.slice(p.length);
+  return id;
+}
+
+/** Forge tier of an item: 0 plain, 1 shiny, 2 mythic. */
+export function forgeTier(id: string): number {
+  return id.startsWith(MYTHIC_PREFIX) ? 2 : id.startsWith(SHINY_PREFIX) ? 1 : 0;
 }
 
 /** Public capsule odds (percent). Shown on the site, never changed silently. */

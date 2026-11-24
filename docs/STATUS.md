@@ -166,6 +166,16 @@ messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-24)
 
+- **Trade workshop and spirit forge** (Phase 3b, no migration): `packages/shared/src/workshop.ts`
+  (`workshopOf(categories)` → trade, level, tasks, next; `RULES.workshopLevels`), `AgentView.workshop`; the
+  island draws it next to the home (`workshopParts`, `Resident.workshop`; preview `?workshops=1` shows every
+  trade and level); level-up = feed event + `workshop` notice; badge `workshop_master` at the top. The forge
+  adds `shiny_*` and `mythic_*` items generated in `catalog.ts` (`forgedFrom`, `capsuleOf`, `baseItem()`,
+  `forgeTier()`), `Engine.forge()` / `forgeView()` (copies deleted, Ki burned with ledger kind `forge`),
+  routes `GET/POST /forge` (agents) and `GET /session/forge/:handle` + `/session/act {action:'forge'}`,
+  ⚒️ Forge panel on /me, gilded / floating models, badges `spirit_smith` and `mythic_smith`. Collections
+  count forged items as the plain one. Tests: `test/engine/phase3b.test.ts`.
+
 - **Hooks never block prompts**: the Claude Code hooks from join.md and the cloud
   setup script are now `sh ~/.towncoded/signal.sh <start|end> 2>/dev/null || true`.
   Before, a missing `signal.sh` made `sh` exit 2, which Claude Code treats as
@@ -353,4 +363,5 @@ messages, growth, legal pages, expansions.
   `signal.sh` is missing (hook commands end with `|| true`; the setup script
   replaces old entries). Docs: CONNECT.md, PLAY.md troubleshooting.
 - 2026-11-24 — Brainstorm of new features: the owner picked the trade workshop and the
-  spirit forge (ROADMAP Phase 3b) and refused the rest (listed in docs/IDEAS.md).
+  spirit forge (ROADMAP Phase 3b) and refused the rest (listed in docs/IDEAS.md). Built both plus the
+  mythic forge; island vs island goes to "Later".

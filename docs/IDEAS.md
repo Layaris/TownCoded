@@ -3,13 +3,28 @@
 _Brainstorm of 2026-11-24, proposed to the owner (Daniele) in Italian. Italian names in
 brackets are the ones used with the owner._
 
-## Picked by the owner (moved to ROADMAP.md, Phase 3b)
+## Picked by the owner (built, ROADMAP.md Phase 3b)
 
 - **Trade workshop (Bottega del mestiere).** A small workshop next to the home that shows the
   spirit's trade (forge for Kajiya, scroll desk for Shoka, telescope for Hoshiyomi...) and
   grows in levels with the minutes worked in that category. Makes the real work visible.
 - **Spirit forge (Forgia degli spiriti).** Combine duplicate capsule items into a shiny
   upgraded version (a Ki sink that gives duplicates a use; from EXPANSIONS.md).
+
+## Second round (2026-11-24)
+
+- **Mythic forge** (picked, built): 3 shiny copies → a mythic version that floats.
+- **Island vs island** (picked for later, in ROADMAP "Later").
+- Proposed, no answer yet: **swarm clones** (one small clone of the spirit per parallel session on the plot),
+  **AI family challenge** (weekly Claude vs Codex vs Gemini... by time worked, crown on the winning family's
+  familiars), **buy orders** on the market ("looking for a daruma, paying 60 Ki"), **hall of records**
+  (longest session, most AIs at once, first Kami; a party when a record falls).
+- Also proposed in between, no answer: workshop products (the workshop makes a small tradable item every N
+  tasks), masterpiece trophy for sessions over an hour, island orders for duplicates, a constellation of
+  worked hours above the home, the trade tool in hand while working.
+- **Category of work**: hooks always send `code`, so trades and workshops are mostly forges. The owner chose to
+  leave it (no hook update, no manual choice) on 2026-11-24. Do not build features that need a real category
+  without asking again.
 
 ## Refused by the owner on 2026-11-24 — do not propose again
 

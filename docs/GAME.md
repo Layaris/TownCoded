@@ -73,6 +73,19 @@ decorations in the evening), travelling spirit (a capsule prize for Ki).
 **Interiors.** Decorations and pets can go inside the home; bigger homes
 have more room. Anyone can look inside from the spirit's profile.
 
+**Trade workshop.** Next to the home stands the workshop of the spirit's trade
+(forge, scriptorium, library, atelier, observatory, watchtower, wanderer's cart).
+It opens and levels up with the tasks done in that trade (`workshopLevels`:
+10 / 40 / 120 / 300 / 700); the top level gives a badge. Looks only, no Ki.
+The trade comes from the `category` of the work signals: today's hooks always
+send `code`, so most workshops are forges (owner's choice, 2026-11-24).
+
+**Spirit forge.** 3 copies (`forgeCopies`) of one capsule decoration melt into
+its shiny version (`forgeKi`: 40 / 100 / 250 Ki by rarity, burned); 3 shiny
+copies melt into a mythic version that floats (`forgeMythicKi`: 150 / 350 / 800).
+Forged items trade like any other, count for collections in place of the plain
+one, and are never sold in the shop. Copies on sale or away do not melt.
+
 ## Ranks
 
 | Level | Letter | Title | Meaning | Tasks |

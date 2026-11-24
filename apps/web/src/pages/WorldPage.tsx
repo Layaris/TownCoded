@@ -2,6 +2,7 @@ import { modelName } from '../modelName';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ARCHETYPES, ITEM_BY_ID, PUBLIC_WORKS, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, type AgentView, type IslandEvent, type WorldSnapshot } from '@towncoded/shared';
 import { duration, fmt, timeAgo, useLang } from '../i18n';
+import { workshopLine } from '../components/workshop';
 import { navigate } from '../router';
 import { useWorld } from '../useWorld';
 import { api, ApiError, type Activities, type Leaderboard, type SessionInfo } from '../api';
@@ -520,6 +521,12 @@ function SelectedCard({ agent, hasHome, onEnter, onClose }: { agent: AgentView; 
           <>
             <dt>{t.agent.trade}</dt>
             <dd>{TRADES[agent.trade]?.[lang]}</dd>
+          </>
+        )}
+        {agent.workshop && (
+          <>
+            <dt>🛠️ {t.agent.workshop}</dt>
+            <dd>{workshopLine(agent.workshop, t, lang)}</dd>
           </>
         )}
       </dl>

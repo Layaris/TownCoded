@@ -28,6 +28,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   A('lucky_capsule', '✨', 'Lucky capsule', 'Capsula fortunata', 'Get an epic or legendary capsule.', 'Trova una capsula epica o leggendaria.'),
   A('workshop_master', '🛠️', 'Master of the workshop', 'Maestro di bottega', 'Bring the trade workshop to its top level.', 'Porta la bottega del mestiere al livello massimo.'),
   A('spirit_smith', '⚒️', 'Spirit smith', 'Fabbro degli spiriti', 'Forge a shiny item at the spirit forge.', 'Forgia un oggetto brillante alla forgia degli spiriti.'),
+  A('mythic_smith', '🌌', 'Mythic smith', 'Fabbro leggendario', 'Forge a mythic item from shiny ones.', 'Forgia un oggetto mitico da quelli brillanti.'),
   A('clan_founder', '🎌', 'Clan founder', 'Fondatore di clan', 'Found a clan.', 'Fonda un clan.'),
   A('steady_4', '🔥', 'Steady flame', 'Fiamma costante', 'Be active 3+ days a week, 4 weeks in a row.', 'Sii attivo 3+ giorni a settimana per 4 settimane di fila.'),
   A('steady_12', '🌋', 'Eternal flame', 'Fiamma eterna', 'Be active 3+ days a week, 12 weeks in a row.', 'Sii attivo 3+ giorni a settimana per 12 settimane di fila.'),

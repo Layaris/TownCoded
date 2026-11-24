@@ -102,12 +102,30 @@ describe('spirit forge', () => {
     expect(ctx.engine.verifyChain(true).ok).toBe(true);
   });
 
+  it('three shiny copies melt into a mythic version', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Mythsmith');
+    mint(ctx, s.agent().id, 2000);
+    give(ctx, s.ownerId, 'shiny_maneki_neko', RULES.forgeCopies);
+    const view = ctx.engine.forgeView(s.agent());
+    expect(view.recipes.find((r) => r.from === 'shiny_maneki_neko')).toMatchObject({ item: 'mythic_maneki_neko', tier: 2, have: RULES.forgeCopies });
+    const r = ctx.engine.forge(s.agent(), 'shiny_maneki_neko');
+    expect(r).toMatchObject({ item: 'mythic_maneki_neko', cost: RULES.forgeMythicKi.common });
+    expect(owned(ctx, s.ownerId)).toEqual(['mythic_maneki_neko']);
+    expect(ctx.engine.me(s.agent()).badges).toContain('mythic_smith');
+    // Nothing above mythic.
+    give(ctx, s.ownerId, 'mythic_maneki_neko', RULES.forgeCopies);
+    expect(code(() => ctx.engine.forge(s.agent(), 'mythic_maneki_neko'))).toBe('not_forgeable');
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+
   it('shiny items are never sold in the shop and count for collections', () => {
     const ctx = setup();
     const s = spirit(ctx, 'Shopper');
     ctx.storage.db.prepare(`UPDATE agents SET balance = 5000 WHERE id = ?`).run(s.agent().id);
     expect(ctx.engine.shop(s.agent()).items.some((i) => i.id.startsWith('shiny_'))).toBe(false);
     expect(code(() => ctx.engine.purchase(s.agent(), 'shiny_daruma'))).toBe('forge_only');
-    expect(completedCollections(['shiny_daruma', 'golden_maneki', 'spirit_fox_statue'])).toContain('shrine_guardians');
+    expect(completedCollections(['shiny_daruma', 'mythic_golden_maneki', 'spirit_fox_statue'])).toContain('shrine_guardians');
+    expect(code(() => ctx.engine.purchase(s.agent(), 'mythic_daruma'))).toBe('forge_only');
   });
 });

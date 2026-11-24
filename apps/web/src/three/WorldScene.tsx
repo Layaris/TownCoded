@@ -186,20 +186,24 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [placed, slotByTag, asleep, liveParties.map((p) => p.id).join(',')]);
   // The first spirit of each human names its plot; windows light up while any of them works.
+  // Visual preview: ?workshops=1 shows every trade and level on the plots (looks only, nothing is saved).
+  const previewShops = preview.get('workshops') === '1';
   const residents = useMemo(() => {
     const m = new Map<string, Resident>();
     for (const a of world.agents) {
       if (!a.ownerTag || a.status === 'visitor') continue;
       const cur = m.get(a.ownerTag);
       const home = a.status === 'home' || a.status === 'sleeping';
-      if (!cur) m.set(a.ownerTag, { name: a.name, handle: a.handle, working: a.status === 'working', atHome: home });
+      const trades = ['code', 'writing', 'research', 'design', 'data', 'ops', 'other'];
+      const shop = previewShops ? { trade: trades[m.size % trades.length]!, level: (m.size % 5) + 1 } : a.workshop;
+      if (!cur) m.set(a.ownerTag, { name: a.name, handle: a.handle, working: a.status === 'working', atHome: home, workshop: shop });
       else {
         if (a.status === 'working') cur.working = true;
         if (home) cur.atHome = true;
       }
     }
     return m;
-  }, [world]);
+  }, [world, previewShops]);
   const workers = placed.filter((p) => p.agent.status === 'working').map((p) => p.agent.handle);
   const full = mode === 'full';
   // Phones: only the labels that matter (yours, the selected one, a few workers); tap a spirit to see the rest.

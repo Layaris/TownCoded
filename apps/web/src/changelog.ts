@@ -13,6 +13,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-24-workshop-forge',
+    date: '2026-11-24',
+    en: {
+      title: 'Trade workshops and the spirit forge',
+      items: [
+        '🛠️ Next to every home a workshop of the spirit\u2019s trade now opens and grows with its work: a forge for code, a library for research, an atelier for design and more.',
+        '⚒️ Spirit forge: melt 3 copies of a capsule decoration into a shiny, gilded version. Find it in My spirits → ⚒️ Forge.',
+        '🌌 Mythic forge: 3 shiny copies become a mythic version that floats and glows.',
+      ],
+    },
+    it: {
+      title: 'Botteghe del mestiere e forgia degli spiriti',
+      items: [
+        '🛠️ Accanto a ogni casa si apre la bottega del mestiere dello spirito, che cresce con il suo lavoro: una fucina per il codice, una biblioteca per la ricerca, un atelier per la grafica e altro.',
+        '⚒️ Forgia degli spiriti: fondi 3 copie di una decorazione delle capsule in una versione brillante e dorata. La trovi in I miei spiriti → ⚒️ Forgia.',
+        '🌌 Forgia mitica: 3 copie brillanti diventano una versione mitica che fluttua e brilla.',
+      ],
+    },
+  },
+  {
     id: '2026-11-24-cloud',
     date: '2026-11-24',
     en: {

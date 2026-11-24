@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { Billboard, Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, type IslandEvent, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
-import { DECOR_SPOTS, bannerParts, decorParts, eventParts, gardenParts, homeParts, petParts, snowCap, treeParts, workParts } from './models';
+import { DECOR_SPOTS, bannerParts, decorParts, eventParts, gardenParts, homeParts, petParts, snowCap, treeParts, workParts, workshopParts } from './models';
 import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, plotPlacement, plotToWorld, polar, workPlace } from './layout';
 import { Terrain } from './Terrain';
 import { V, glowMaterial, glowTexture, seeded } from './voxel';
@@ -18,6 +18,8 @@ export interface Resident {
   working: boolean;
   /** A spirit of this human stands at home: its own name label already marks the plot. */
   atHome: boolean;
+  /** Trade workshop next to the home (level 1+ only). */
+  workshop?: { trade: string; level: number } | null;
 }
 
 interface IslandProps {
@@ -195,6 +197,11 @@ function Plot({ plot, season, night, resident, showLabel, onHome, snowy }: { plo
           <Vox model={`garden:${plot.garden}`} parts={() => gardenParts(plot.garden ?? 0)} />
         </group>
       )}
+      {resident?.workshop && resident.workshop.level > 0 && (
+        <group position={plotToWorld(plot.slot, -1.5, 1.6)} rotation={[0, place.ry, 0]}>
+          <Vox model={`workshop:${resident.workshop.trade}:${resident.workshop.level}`} parts={() => workshopParts(resident.workshop!.trade, resident.workshop!.level)} />
+        </group>
+      )}
       {/* Name sign in front of the home: always says whose plot it is. */}
       <group position={sign} rotation={[0, place.ry, 0]}>
         <Vox model={`sign:${plot.color}`} parts={() => signParts(plot.color)} />
@@ -216,6 +223,9 @@ function Plot({ plot, season, night, resident, showLabel, onHome, snowy }: { plo
         const pos = plotToWorld(plot.slot, spot[0], spot[1]);
         const item = ITEM_BY_ID.get(d.item);
         const rare = item?.capsule === 'epic' || item?.capsule === 'legendary' ? item.capsule : null;
+        // Forged items always sparkle: gold for shiny, violet for mythic (which also float).
+        const shiny = !!item?.forgedFrom;
+        const mythic = d.item.startsWith('mythic_');
         if (item?.slot === 'pet') return <Pet key={`${d.item}-${d.spot}`} id={d.item} home={pos} age={d.age ?? 0} night={night} rare={rare} />;
         const glows = d.item === 'stone_lantern' || d.item === 'golden_lantern' || d.item === 'arcade_cabinet';
         // Living decorations keep growing for two months.
@@ -225,7 +235,11 @@ function Plot({ plot, season, night, resident, showLabel, onHome, snowy }: { plo
         const scale = grow * (rare === 'legendary' ? 1.7 : rare === 'epic' ? 1.5 : 1);
         return (
           <group key={`${d.item}-${d.spot}`}>
-            {d.item === 'golden_maneki' ? (
+            {mythic ? (
+              <Floating position={pos} ry={place.ry} scale={scale}>
+                <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} />
+              </Floating>
+            ) : d.item === 'golden_maneki' ? (
               <Beckoning position={pos} ry={place.ry} scale={scale}>
                 <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} />
               </Beckoning>
@@ -233,6 +247,7 @@ function Plot({ plot, season, night, resident, showLabel, onHome, snowy }: { plo
               <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} position={pos} rotation={[0, place.ry, 0]} scale={scale} />
             )}
             {rare && <Sparkles count={rare === 'legendary' ? 16 : 10} scale={[1.2, 1.4, 1.2]} position={[pos.x, 0.7, pos.z]} size={3} speed={0.4} color={item?.color ?? '#ffd166'} />}
+            {shiny && <Sparkles count={mythic ? 20 : 12} scale={[1.1, 1.3, 1.1]} position={[pos.x, 0.7, pos.z]} size={mythic ? 4 : 3.5} speed={0.5} color={mythic ? '#c9a0ff' : '#ffd166'} />}
             {(glows || (d.item === 'spirit_fox_statue' && night > 0.2)) && night > 0.2 && (
               <sprite position={[pos.x, d.item === 'spirit_fox_statue' ? 1 : 0.8, pos.z]} scale={d.item === 'spirit_fox_statue' ? [2.6, 2.6, 1] : [1.8, 1.8, 1]}>
                 <spriteMaterial
@@ -360,6 +375,22 @@ function Beckoning({ position, ry, scale, children }: { position: THREE.Vector3;
     if (!ref.current) return;
     const t = performance.now() / 1000;
     ref.current.rotation.set(Math.max(0, Math.sin(t * 3)) * 0.12, ry + Math.sin(t * 1.5) * 0.15, 0);
+  });
+  return (
+    <group ref={ref} position={position} scale={scale}>
+      {children}
+    </group>
+  );
+}
+
+/** Mythic forged items hover above the ground and turn slowly. */
+function Floating({ position, ry, scale, children }: { position: THREE.Vector3; ry: number; scale: number; children: React.ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (!ref.current) return;
+    const t = performance.now() / 1000;
+    ref.current.position.set(position.x, 0.25 + Math.sin(t * 1.4) * 0.08, position.z);
+    ref.current.rotation.set(0, ry + t * 0.4, 0);
   });
   return (
     <group ref={ref} position={position} scale={scale}>
