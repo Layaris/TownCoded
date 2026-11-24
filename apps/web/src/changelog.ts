@@ -33,6 +33,18 @@ export const CHANGELOG: readonly Release[] = [
     },
   },
   {
+    id: '2026-11-24-fishing-casts',
+    date: '2026-11-24',
+    en: {
+      title: 'Fishing needs quick hands',
+      items: ['🎣 A missed bite now uses up the cast: pull too early or too late and the fish takes the cast with it. Be quick when ❗ appears!'],
+    },
+    it: {
+      title: 'Per pescare servono riflessi',
+      items: ['🎣 Ora se manchi il pesce il lancio è perso: tiri troppo presto o troppo tardi e il lancio si consuma. Sii rapido quando compare ❗!'],
+    },
+  },
+  {
     id: '2026-11-24-cloud',
     date: '2026-11-24',
     en: {
