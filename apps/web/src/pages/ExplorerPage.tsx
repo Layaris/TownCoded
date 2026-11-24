@@ -1,3 +1,4 @@
+import { askConfirm } from '../components/ConfirmHost';
 import { useEffect, useState } from 'react';
 import { ITEMS, ITEM_BY_ID, type LedgerBlock, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError, type Candle, type Listing, type SessionInfo } from '../api';
@@ -219,7 +220,7 @@ function Market() {
                           <span className="row" style={{ gap: 4, justifyContent: 'flex-end' }}>
                             <button
                               className="btn small primary"
-                              onClick={() => confirm(m.confirmBuy(ITEM_BY_ID.get(l.item)?.name[lang] ?? l.item, l.price)) && act({ action: 'buy', listing_id: l.listingId }, m.bought)}
+                              onClick={async () => await askConfirm(m.confirmBuy(ITEM_BY_ID.get(l.item)?.name[lang] ?? l.item, l.price)) && act({ action: 'buy', listing_id: l.listingId }, m.bought)}
                             >
                               {m.buy}
                             </button>

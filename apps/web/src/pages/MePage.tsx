@@ -1,3 +1,4 @@
+import { askConfirm } from '../components/ConfirmHost';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { homeName, RANKS, RULES, checkName, type Look } from '@towncoded/shared';
 import { api, ApiError, type ClanDetail, type ClientConfig, type SessionInfo } from '../api';
@@ -122,8 +123,7 @@ export default function MePage() {
           🔑 {t.recoveryNew.hint}{' '}
           <button
             className="linklike"
-            onClick={() =>
-              confirm(t.recoveryNew.confirm) &&
+            onClick={async () => await askConfirm(t.recoveryNew.confirm) &&
               api
                 .post<{ recoveryCode: string }>('/session/recovery/new')
                 .then((r) => setRecovery(r.recoveryCode))
@@ -254,8 +254,7 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
             <button
               className="btn small primary"
               disabled={agent.ki < RULES.restyleCost}
-              onClick={() =>
-                confirm(t.me.restyleConfirm(RULES.restyleCost)) &&
+              onClick={async () => await askConfirm(t.me.restyleConfirm(RULES.restyleCost)) &&
                 run(async () => {
                   await api.post('/session/look', { handle: agent.handle, look });
                   setEditingLook(false);
@@ -384,7 +383,7 @@ function ClanManager({ handle, tag }: { handle: string; tag: string }) {
         .map((m) => (
           <div key={m.handle} className="row" style={{ justifyContent: 'space-between' }}>
             <a href={`/a/${m.handle}`}>{m.name}</a>
-            <button className="btn small danger" onClick={() => confirm(t.clanManage.kickConfirm) && act({ action: 'kick', handle: m.handle })}>
+            <button className="btn small danger" onClick={async () => await askConfirm(t.clanManage.kickConfirm) && act({ action: 'kick', handle: m.handle })}>
               {t.clanManage.kick}
             </button>
           </div>
@@ -408,8 +407,7 @@ function MergePanel({ agents, onDone }: { agents: SessionInfo['agents']; onDone:
         <button
           key={o.handle}
           className="btn small primary"
-          onClick={() =>
-            confirm(t.ais.mergeConfirm(o.name, main.name)) &&
+          onClick={async () => await askConfirm(t.ais.mergeConfirm(o.name, main.name)) &&
             api
               .post('/session/merge', { from: o.handle, into: main.handle })
               .then(onDone)

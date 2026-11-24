@@ -69,6 +69,8 @@ npm run dev                              # build web + wrangler dev on :8787
 - **Data fixes** on live data run once at start-up behind a `meta` flag, go through
   `transfer()`, and get a test that recreates the old state and checks
   `audit_supply()` and `verifyChain(true)`. Be precise: compensate only provable losses.
+- **Never use `window.confirm/alert/prompt`**: some browsers block them silently. Use
+  `askConfirm()` from `components/ConfirmHost.tsx`.
 - **Live site:** https://towncoded.tyrigi.workers.dev — every push to `main` deploys
   through GitHub Actions after the tests pass.
 

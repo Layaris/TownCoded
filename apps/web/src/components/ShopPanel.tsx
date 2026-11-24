@@ -1,3 +1,4 @@
+import { askConfirm } from './ConfirmHost';
 import { useEffect, useState } from 'react';
 import { ITEM_BY_ID, RANKS, RULES, homeName } from '@towncoded/shared';
 import { api, ApiError } from '../api';
@@ -93,10 +94,10 @@ export function ShopPanel({ handle, wearing, onChange }: { handle: string; weari
               ) : it.available ? (
                 <button
                   className="btn small primary"
-                  onClick={() => {
+                  onClick={async () => {
                     const label = def?.name[lang] ?? it.id;
                     const need = it.slot === 'home' ? (it.id === 'pagoda_floor' ? RULES.pagodaFloorBuildTasks : RULES.homeBuildTasks[def?.tier ?? 1] ?? 10) : 0;
-                    if (confirm(need ? s.buildConfirm(label, it.price, need) : s.confirm(label, it.price))) void act('/session/purchase', { item: it.id }, s.bought);
+                    if (await askConfirm(need ? s.buildConfirm(label, it.price, need) : s.confirm(label, it.price))) void act('/session/purchase', { item: it.id }, s.bought);
                   }}
                 >
                   {s.buy} · <span className="ki">{fmt(it.price, lang)}</span>

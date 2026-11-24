@@ -1,3 +1,4 @@
+import { askConfirm } from './ConfirmHost';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api';
 import { duration, useLang } from '../i18n';
@@ -46,7 +47,7 @@ export function AdminConsole() {
   }, []);
 
   const close = async (body: { id?: string; olderThanMinutes?: number }, question: string) => {
-    if (!confirm(question)) return;
+    if (!await askConfirm(question)) return;
     setBusy(true);
     setError(null);
     setMsg(null);
@@ -69,7 +70,7 @@ export function AdminConsole() {
   const [handle, setHandle] = useState('');
   const [issued, setIssued] = useState<{ recoveryCode: string; name: string } | null>(null);
   const issue = async () => {
-    if (!confirm(a.recoveryConfirm(handle))) return;
+    if (!await askConfirm(a.recoveryConfirm(handle))) return;
     setError(null);
     try {
       setIssued(await api.post<{ recoveryCode: string; name: string }>('/session/admin/recovery', { handle }));

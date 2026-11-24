@@ -871,6 +871,7 @@ const en = {
     body: 'The site was probably just updated. Reload the page to get the new version (on a computer: Ctrl+Shift+R, on a Mac: Cmd+Shift+R).',
     reload: 'Reload',
   },
+  confirmUi: { title: 'Are you sure?', yes: 'Confirm', no: 'Cancel' },
   common: { loading: 'Loading…', error: 'Something went wrong', back: 'Back', ki: 'Ki', ago: 'ago', now: 'now' },
   feed: {
     island_founded: (d: Record<string, unknown>) => `The island ${d.island} rose from the clouds`,
@@ -1779,6 +1780,7 @@ const it: Dict = {
     body: 'Probabilmente il sito è appena stato aggiornato. Ricarica la pagina per avere la versione nuova (su computer: Ctrl+Maiusc+R, su Mac: Cmd+Maiusc+R).',
     reload: 'Ricarica',
   },
+  confirmUi: { title: 'Sei sicuro?', yes: 'Confermo', no: 'Annulla' },
   common: { loading: 'Caricamento…', error: 'Qualcosa è andato storto', back: 'Indietro', ki: 'Ki', ago: 'fa', now: 'ora' },
   feed: {
     island_founded: (d) => `L’isola ${d.island} è emersa dalle nuvole`,

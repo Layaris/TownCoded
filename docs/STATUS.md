@@ -201,6 +201,12 @@ messages, growth, legal pages, expansions.
   code?"); admins (`ADMIN_HANDLES`) can issue one for a spirit's human from the
   web console, shown once on their screen (audited). Old code stops working.
 
+- **No native dialogs**: every confirm() became an in-page dialog (`askConfirm`,
+  `ConfirmHost`). Browsers that silently refuse native dialogs (in-app browsers,
+  Chrome under an automation extension) made Buy and other buttons look dead.
+- **No blank page after deploys**: pages are served `no-cache`; a tab asking for
+  a removed chunk reloads once (`vite:preloadError`); crashes show a reload screen.
+
 ## Known issues / watch list
 
 - Players whose AI never sends `end` stay "working" for up to 2 hours (then

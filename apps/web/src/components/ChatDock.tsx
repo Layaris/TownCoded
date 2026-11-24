@@ -1,3 +1,4 @@
+import { askConfirm } from './ConfirmHost';
 import { useEffect, useRef, useState } from 'react';
 import { CHAT_MAX, STICKERS, STICKER_BY_ID } from '@towncoded/shared';
 import { api, ApiError } from '../api';
@@ -186,8 +187,8 @@ export function ChatDock() {
       setError(e instanceof ApiError ? (c.errors[e.code] ?? e.message) : t.common.error);
     }
   };
-  const block = (tag: string) => {
-    if (!confirm(c.blockConfirm)) return;
+  const block = async (tag: string) => {
+    if (!await askConfirm(c.blockConfirm)) return;
     const next = [...new Set([...blocked, tag])];
     setBlocked(next);
     try {
@@ -196,8 +197,8 @@ export function ChatDock() {
       // ignore
     }
   };
-  const report = (id: number) =>
-    confirm(c.reportConfirm) &&
+  const report = async (id: number) =>
+    (await askConfirm(c.reportConfirm)) &&
     api
       .post('/chat/report', { id })
       .then(() => setError(c.reported))

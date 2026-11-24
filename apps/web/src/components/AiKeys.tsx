@@ -1,3 +1,4 @@
+import { askConfirm } from './ConfirmHost';
 import { useState } from 'react';
 import { checkName } from '@towncoded/shared';
 import { api, ApiError } from '../api';
@@ -80,8 +81,7 @@ export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: bo
                   className="btn small"
                   title={k.rotate}
                   aria-label={k.rotate}
-                  onClick={() =>
-                    confirm(k.rotateConfirm) &&
+                  onClick={async () => await askConfirm(k.rotateConfirm) &&
                     run(async () => {
                       const r = await api.post<{ token: string }>('/session/ai/rotate', { id: key.id });
                       setToken(r.token);
@@ -90,7 +90,7 @@ export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: bo
                 >
                   🔑
                 </button>
-                <button className="btn small danger" title={k.unlink} aria-label={k.unlink} onClick={() => confirm(k.unlinkConfirm) && run(() => api.post('/session/ai/revoke', { id: key.id }))}>
+                <button className="btn small danger" title={k.unlink} aria-label={k.unlink} onClick={async () => await askConfirm(k.unlinkConfirm) && run(() => api.post('/session/ai/revoke', { id: key.id }))}>
                   ✕
                 </button>
               </span>

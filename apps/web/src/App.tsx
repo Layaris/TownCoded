@@ -5,6 +5,7 @@ import { TopNav } from './components/TopNav';
 import { Footer } from './components/Footer';
 import { DailyGift } from './components/DailyGift';
 import { ChatDock } from './components/ChatDock';
+import { ConfirmHost } from './components/ConfirmHost';
 import { Landing } from './pages/Landing';
 
 const WorldPage = lazy(() => import('./pages/WorldPage'));
@@ -45,6 +46,7 @@ export function App() {
         <WorldPage island={route.island} />
         <DailyGift />
         <ChatDock />
+        <ConfirmHost />
       </Suspense>
     );
   }
@@ -54,6 +56,7 @@ export function App() {
       <TopNav overlay={route.page === 'landing'} />
       {route.page !== 'claim' && <DailyGift />}
       {route.page !== 'claim' && <ChatDock />}
+      <ConfirmHost />
       <main>
         <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
           {route.page === 'landing' && <Landing />}
