@@ -208,6 +208,16 @@ export const RULES = {
   gardenHours: 6,
   gardenHarvest: [8, 14],
 
+  // --- Daily missions (small things to do from the website, never about working more) and the album.
+  dailyMissions: 3,
+  dailyMissionReward: 5,
+  /** Extra Ki when all of the day's missions are done. */
+  dailyMissionBonus: 5,
+  /** Full days needed for the "Every day" badge. */
+  dailyRegularDays: 7,
+  /** One-time Ki for completing the fish album or the harvest album. */
+  albumReward: 50,
+
   // --- Home interiors: items placed inside, slots by home tier (tent, hut, minka, machiya, pagoda).
   interiorSlots: [2, 4, 6, 8, 10],
 } as const;

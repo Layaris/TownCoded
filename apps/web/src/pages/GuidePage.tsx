@@ -31,6 +31,9 @@ export default function GuidePage() {
           </button>
         </div>
         <p className="faint" style={{ margin: '8px 0 0', fontSize: 13 }}>🔗 {t.hero.already}</p>
+        <a className="btn small" href="/connect" style={{ marginTop: 8 }}>
+          {t.hero.guided} →
+        </a>
       </div>
       {g.sections.map((s) => (
         <section key={s.h} className="panel card">

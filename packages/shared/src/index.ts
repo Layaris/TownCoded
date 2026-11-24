@@ -11,3 +11,4 @@ export * from './expansions.js';
 export * from './quests.js';
 export * from './collections.js';
 export * from './familiars.js';
+export * from './album.js';

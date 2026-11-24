@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RULES, familiarStage } from '@towncoded/shared';
+import { FISH, RULES, dailyMissionsFor, familiarStage } from '@towncoded/shared';
 import { Engine, GameError } from '../../src/engine/engine.js';
 import { nodeStorage } from '../node-storage.js';
 
@@ -196,5 +196,59 @@ describe('recovery codes', () => {
     expect(code(() => ctx.engine.recover(recoveryCode))).toBe('bad_code');
     expect(ctx.engine.ownerBySession(ctx.engine.recover(byAdmin.recoveryCode).session)).toBe(claimed.ownerId);
     expect(code(() => ctx.engine.adminRecoveryCode(999, 'nobody'))).toBe('agent_not_found');
+  });
+});
+
+describe('daily missions and the album', () => {
+  it('pays each of the day’s missions once, then the all-done bonus; a new day brings new missions', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Daily');
+    const host = spirit(ctx, 'Host');
+    const day = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(ctx.clock.now());
+    const active = dailyMissionsFor(s.agent().id, day(), RULES.dailyMissions).map((m) => m.id);
+    expect(active).toHaveLength(RULES.dailyMissions);
+    const minted = () =>
+      Number(ctx.storage.sql.exec<{ s: number }>(`SELECT COALESCE(SUM(amount), 0) AS s FROM ledger WHERE kind = 'mission'`).toArray()[0]!.s);
+    // Do every possible mission, twice where it matters: only today's three pay, each once.
+    ctx.engine.fish(s.agent());
+    ctx.clock.advance(RULES.fishCooldownMinutes * MIN);
+    ctx.engine.fish(s.agent());
+    ctx.engine.garden(s.agent(), 'plant');
+    expect(ctx.engine.peek(s.agent(), host.handle).counted).toBe(true);
+    expect(ctx.engine.peek(s.agent(), s.handle).counted).toBe(false);
+    const bought = ctx.engine.purchase(s.agent(), 'bamboo') as { inventoryId: number };
+    ctx.engine.place(s.agent(), { inventoryId: bought.inventoryId, spot: 1 });
+    ctx.engine.place(s.agent(), { inventoryId: bought.inventoryId, spot: 2 });
+    ctx.engine.contribute(s.agent(), 10);
+    const m = ctx.engine.dailyMissions(s.agent().id);
+    expect(m.list.every((x) => x.done)).toBe(true);
+    expect(m.allDone).toBe(true);
+    expect(minted()).toBe(RULES.dailyMissions * RULES.dailyMissionReward + RULES.dailyMissionBonus);
+    ctx.clock.advance(RULES.fishCooldownMinutes * MIN);
+    ctx.engine.fish(s.agent());
+    expect(minted()).toBe(RULES.dailyMissions * RULES.dailyMissionReward + RULES.dailyMissionBonus);
+    ctx.clock.advance(DAY);
+    expect(ctx.engine.dailyMissions(s.agent().id).list.some((x) => x.done)).toBe(false);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+    expect(ctx.engine.verifyChain(true).ok).toBe(true);
+  });
+
+  it('records catches in the album and pays the full album once', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Collector');
+    const r = ctx.engine.fish(s.agent()) as { tier: number; species: string; newSpecies: boolean };
+    expect(FISH.find((f) => f.id === r.species)!.tier).toBe(r.tier);
+    expect(r.newSpecies).toBe(true);
+    // The last missing kind (never the one just caught, so the test does not depend on luck).
+    const last = r.species === 'dragon_koi' ? 'ebi' : 'dragon_koi';
+    for (const f of FISH.filter((x) => x.id !== last)) ctx.storage.sql.exec(`INSERT OR IGNORE INTO album (owner_id, entry, count, first_at) VALUES (?, ?, 1, 0)`, s.ownerId, f.id);
+    const before = s.agent().balance;
+    const add = (id: string) => (ctx.engine as unknown as { albumAdd: (a: unknown, e: string, i: number) => boolean }).albumAdd(s.agent(), id, 1);
+    expect(add(last)).toBe(true);
+    expect(s.agent().balance).toBe(before + RULES.albumReward);
+    expect(add(last)).toBe(false);
+    expect(s.agent().balance).toBe(before + RULES.albumReward);
+    expect(ctx.engine.album(s.ownerId)[last]).toBe(2);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
   });
 });

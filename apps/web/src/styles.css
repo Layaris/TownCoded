@@ -1904,3 +1904,133 @@ body:has(.world-page) .daily-fab {
     display: none;
   }
 }
+
+/* Daily missions and the album */
+.mission-list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.mission-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.mission-list li.done {
+  opacity: 0.7;
+}
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+.album-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 12px;
+  text-align: center;
+}
+.album-cell.missing {
+  opacity: 0.45;
+}
+.album-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+.album-name {
+  line-height: 1.2;
+}
+
+/* Update banner and What's new */
+.update-banner {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 999px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  font-size: 14px;
+  background: var(--panel-solid);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+.whatsnew-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.linklike {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Guided connect page */
+.step-h {
+  margin-top: 0;
+  font-size: 19px;
+}
+.tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.tool-btn {
+  padding: 12px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+}
+.tool-btn.on {
+  border-color: var(--sakura);
+  background: rgba(255, 143, 177, 0.16);
+}
+.connect-steps {
+  margin: 0 0 10px;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+}
+.connect-steps li.done::marker {
+  content: '✅ ';
+}
+.connect-status {
+  color: var(--text);
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  font-weight: 700;
+}
+.connect-status.linked,
+.connect-status.working {
+  background: rgba(80, 200, 120, 0.18);
+  color: var(--text);
+}

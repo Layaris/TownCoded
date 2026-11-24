@@ -1,4 +1,5 @@
 import { useLang } from '../i18n';
+import { openWhatsNew } from './UpdateNotice';
 
 export function Footer() {
   const { lang } = useLang();
@@ -7,6 +8,10 @@ export function Footer() {
       <div className="container">
         <span>TownCoded · {lang === 'it' ? 'Ki è solo per divertimento: nessun valore in denaro.' : 'Ki is just for fun: no money value.'}</span>
         <span className="row">
+          <button type="button" className="linklike" onClick={openWhatsNew}>
+            {lang === 'it' ? '✨ Novità' : '✨ What\'s new'}
+          </button>
+          <a href="/connect">{lang === 'it' ? 'Collega la tua AI' : 'Connect your AI'}</a>
           <a href="/join.md">join.md</a>
           <a href="/explorer">{lang === 'it' ? 'Registro' : 'Ledger'}</a>
           <a href="/market">{lang === 'it' ? 'Mercato' : 'Market'}</a>

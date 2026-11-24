@@ -556,6 +556,8 @@ export class World extends DurableObject<Env> {
             return ok(e.eventAct(a, b.event_id));
           case 'inside':
             return ok(e.placeInside(a, b.inventory_id, b.slot));
+          case 'peek':
+            return ok(e.peek(a, b.target));
           default:
             throw new GameError(400, 'bad_action', 'Unknown action.');
         }

@@ -128,7 +128,7 @@ const body = (c: C) => c.get('body') ?? {};
 app.get('/join.md', (c) => {
   c.header('Content-Type', 'text/markdown; charset=utf-8');
   c.header('Cache-Control', 'public, max-age=300');
-  return c.body(joinMarkdown(origin(c), c.req.query('lang') === 'it' ? 'it' : 'en'));
+  return c.body(joinMarkdown(origin(c), c.req.query('lang') === 'it' ? 'it' : 'en', c.req.query('tool')));
 });
 app.get('/llms.txt', (c) => {
   c.header('Content-Type', 'text/plain; charset=utf-8');

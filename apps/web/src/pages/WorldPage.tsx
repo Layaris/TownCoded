@@ -243,6 +243,7 @@ export default function WorldPage({ island }: { island: number }) {
           handle={inside}
           agent={world.agents.find((a) => a.handle === inside) ?? null}
           mine={mine.some((m) => m.handle === inside)}
+          visitor={mine[0]?.handle ?? null}
           onClose={() => setInside(null)}
         />
       )}
@@ -371,9 +372,13 @@ function Resident({ agent, world, selected, onClick }: { agent: AgentView; world
 }
 
 /** A home seen from inside: a room you can turn, with its spirit and familiars; the owner can furnish it. */
-function HomeModal({ handle, agent, mine, onClose }: { handle: string; agent: AgentView | null; mine: boolean; onClose: () => void }) {
+function HomeModal({ handle, agent, mine, visitor, onClose }: { handle: string; agent: AgentView | null; mine: boolean; visitor: string | null; onClose: () => void }) {
   const { t } = useLang();
   const [furnish, setFurnish] = useState(false);
+  // Going inside someone else's home counts for the daily mission (the server ignores your own home).
+  useEffect(() => {
+    if (visitor && !mine) api.post('/session/act', { handle: visitor, action: 'peek', target: handle }).catch(() => undefined);
+  }, [handle, visitor, mine]);
   return (
     <Modal title={t.interior.homeOf(agent?.name ?? handle)} onClose={onClose}>
       <InteriorPanel handle={handle} agent={agent} walk editable={mine && furnish} />

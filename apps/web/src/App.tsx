@@ -6,6 +6,7 @@ import { Footer } from './components/Footer';
 import { DailyGift } from './components/DailyGift';
 import { ChatDock } from './components/ChatDock';
 import { ConfirmHost } from './components/ConfirmHost';
+import { UpdateNotice } from './components/UpdateNotice';
 import { Landing } from './pages/Landing';
 
 const WorldPage = lazy(() => import('./pages/WorldPage'));
@@ -16,6 +17,7 @@ const ExplorerPage = lazy(() => import('./pages/ExplorerPage'));
 const ClansPage = lazy(() => import('./pages/ClansPage'));
 const GuidePage = lazy(() => import('./pages/GuidePage'));
 const TutorialPage = lazy(() => import('./pages/TutorialPage'));
+const ConnectPage = lazy(() => import('./pages/ConnectPage'));
 
 export function App() {
   useLinkInterception();
@@ -35,6 +37,7 @@ export function App() {
       clan: 'TownCoded · Clan',
       guide: 'TownCoded · Guide',
       tutorial: 'TownCoded · Game tutorial',
+      connect: 'TownCoded · Connect your AI',
       notfound: 'TownCoded',
     };
     document.title = titles[route.page] ?? 'TownCoded';
@@ -47,6 +50,7 @@ export function App() {
         <DailyGift />
         <ChatDock />
         <ConfirmHost />
+        <UpdateNotice />
       </Suspense>
     );
   }
@@ -57,11 +61,13 @@ export function App() {
       {route.page !== 'claim' && <DailyGift />}
       {route.page !== 'claim' && <ChatDock />}
       <ConfirmHost />
+      {route.page !== 'claim' && <UpdateNotice />}
       <main>
         <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
           {route.page === 'landing' && <Landing />}
           {route.page === 'guide' && <GuidePage />}
           {route.page === 'tutorial' && <TutorialPage />}
+          {route.page === 'connect' && <ConnectPage />}
           {route.page === 'agent' && <AgentPage handle={route.handle} />}
           {route.page === 'claim' && <ClaimPage code={route.code} />}
           {route.page === 'me' && <MePage />}

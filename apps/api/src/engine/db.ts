@@ -497,6 +497,26 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE agents ADD COLUMN garden_notified INTEGER NOT NULL DEFAULT 0`,
     `CREATE INDEX agents_garden_ready ON agents (garden_at) WHERE garden_at IS NOT NULL AND garden_notified = 0`,
   ],
+  // 22: daily missions (progress per spirit and day; '_all' marks the bonus) and the fish and harvest album (per human).
+  [
+    `CREATE TABLE daily_missions (
+      agent_id INTEGER NOT NULL,
+      day TEXT NOT NULL,
+      mission TEXT NOT NULL,
+      value INTEGER NOT NULL DEFAULT 0,
+      paid INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (agent_id, day, mission)
+    )`,
+    `CREATE INDEX daily_missions_day ON daily_missions (day)`,
+    `CREATE TABLE album (
+      owner_id INTEGER NOT NULL,
+      entry TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      first_at INTEGER NOT NULL,
+      PRIMARY KEY (owner_id, entry)
+    )`,
+    `ALTER TABLE agents ADD COLUMN daily_full INTEGER NOT NULL DEFAULT 0`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

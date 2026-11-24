@@ -68,9 +68,18 @@ export interface ClanWar {
   now: WarSide | null;
   last: WarSide | null;
 }
+export interface DailyMissionsView {
+  list: { id: string; goal: number; reward: number; value: number; done: boolean }[];
+  bonus: number;
+  allDone: boolean;
+  resetsAt: number;
+}
 export interface Activities {
   fish: { left: number; nextAt: number; total: number };
   garden: { plantedAt: number | null; readyAt: number | null; total: number };
+  missions: DailyMissionsView;
+  /** Album entry id → how many caught or harvested. */
+  album: Record<string, number>;
 }
 export interface Interior {
   handle: string;

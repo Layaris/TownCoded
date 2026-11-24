@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { RULES } from '@towncoded/shared';
+import { ALBUM_BY_ID, CROPS, FISH, RULES, type AlbumEntry } from '@towncoded/shared';
 import { api, ApiError, type Activities } from '../api';
 import { duration, useLang } from '../i18n';
 
@@ -19,6 +19,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
   const [rod, setRod] = useState<Rod>('idle');
   const [msg, setMsg] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
+  const [showAlbum, setShowAlbum] = useState(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const clear = () => {
     timers.current.forEach(clearTimeout);
@@ -75,7 +76,11 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
     if (rod !== 'bite') return;
     clear();
     setRod('reeling');
-    await act({ action: 'fish' }, (r) => (r.legendary ? a.legendary(Number(r.ki)) : a.caught(a.fishNames[Number(r.tier)] ?? '', Number(r.ki))));
+    await act({ action: 'fish' }, (r) => {
+      const kind = ALBUM_BY_ID.get(String(r.species));
+      const line = r.legendary ? a.legendary(Number(r.ki)) : a.caught(kind ? `${kind.icon} ${kind.name[lang]}` : '', Number(r.ki));
+      return r.newSpecies ? `${line} · ${a.newInAlbum}` : line;
+    });
     setRod('idle');
   };
 
@@ -132,13 +137,51 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
             <div className="bar">
               <span style={{ width: `${pct}%` }} />
             </div>
-            <button className="btn small primary" disabled={growing} onClick={() => act({ action: 'garden', step: 'harvest' }, (r) => a.harvested(Number(r.ki)))}>
+            <button className="btn small primary" disabled={growing} onClick={() => act({ action: 'garden', step: 'harvest' }, (r) => {
+                const crop = ALBUM_BY_ID.get(String(r.crop));
+                const line = a.harvestedCrop(crop ? `${crop.icon} ${crop.name[lang]}` : '', Number(r.ki));
+                return r.newCrop ? `${line} · ${a.newInAlbum}` : line;
+              })}>
               {growing ? a.growing(duration(g.readyAt! - now, lang)) : `🥕 ${a.harvest}`}
             </button>
           </div>
         )}
       </div>
       {msg && <p className="dim" style={{ margin: 0 }}>{msg}</p>}
+      <button className="btn small" onClick={() => setShowAlbum((v) => !v)}>
+        📖 {a.album(Object.keys(data.album).length, FISH.length + CROPS.length)}
+      </button>
+      {showAlbum && (
+        <div className="panel" style={{ padding: 12 }}>
+          <p className="faint" style={{ margin: '0 0 8px', fontSize: 13 }}>{a.albumHint(RULES.albumReward)}</p>
+          <AlbumGrid title={`🎣 ${a.fishing}`} entries={FISH} album={data.album} />
+          <AlbumGrid title={`🌱 ${a.garden}`} entries={CROPS} album={data.album} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AlbumGrid({ title, entries, album }: { title: string; entries: readonly AlbumEntry[]; album: Record<string, number> }) {
+  const { lang } = useLang();
+  const have = entries.filter((e) => album[e.id]).length;
+  return (
+    <div style={{ marginBottom: 10 }}>
+      <b style={{ fontSize: 13 }}>
+        {title} · {have}/{entries.length}
+      </b>
+      <div className="album-grid">
+        {entries.map((e) => {
+          const n = album[e.id] ?? 0;
+          return (
+            <div key={e.id} className={`album-cell${n ? '' : ' missing'}`} title={n ? e.name[lang] : '???'}>
+              <span className="album-icon">{n ? e.icon : '❔'}</span>
+              <span className="album-name">{n ? e.name[lang] : '???'}</span>
+              {n > 0 && <span className="faint">×{n}</span>}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -14,6 +14,7 @@ import { PlotPanel } from '../components/PlotPanel';
 import { AiKeys } from '../components/AiKeys';
 import { ActivitiesPanel } from '../components/ActivitiesPanel';
 import { InteriorPanel } from '../components/InteriorPanel';
+import { DailyMissions } from '../components/DailyMissions';
 import { AdminConsole } from '../components/AdminConsole';
 
 export default function MePage() {
@@ -219,6 +220,23 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
           </a>
         )}
       </div>
+      {!agent.revoked && (
+        <DailyMissions
+          handle={agent.handle}
+          refresh={agent.ki}
+          onGo={(m) => {
+            const show = (id: string) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+            if (m === 'fish' || m === 'garden') {
+              setShowPlay(true);
+              show(`play-${agent.handle}`);
+            } else if (m === 'decorate') {
+              setShowPlot(true);
+              show(`plot-${agent.handle}`);
+            }
+            else if (agent.island) navigate(`/world/${agent.island}?focus=${agent.handle}`);
+          }}
+        />
+      )}
       <label className="stack" style={{ gap: 4 }}>
         <span className="dim" style={{ fontSize: 13 }}>✏️ {t.me.nickname}</span>
         <span className="row">
@@ -301,8 +319,16 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
       <AiKeys keys={agent.keys} working={agent.keys.map((_, i) => agent.ais[i]?.working ?? false)} onChange={onChange} />
       {agent.clan && <ClanManager handle={agent.handle} tag={agent.clan.tag} />}
       {showShop && <ShopPanel handle={agent.handle} wearing={{ outfit: agent.outfit, head: agent.head, accessory: agent.accessory }} onChange={onChange} />}
-      {showPlot && <PlotPanel handle={agent.handle} onChange={onChange} />}
-      {showPlay && <ActivitiesPanel handle={agent.handle} onChange={onChange} />}
+      {showPlot && (
+        <div id={`plot-${agent.handle}`}>
+          <PlotPanel handle={agent.handle} onChange={onChange} />
+        </div>
+      )}
+      {showPlay && (
+        <div id={`play-${agent.handle}`}>
+          <ActivitiesPanel handle={agent.handle} onChange={onChange} />
+        </div>
+      )}
       {showInside && <InteriorPanel handle={agent.handle} editable />}
       {showStats && <StatsPanel handle={agent.handle} />}
       {error && <p className="error">{error}</p>}

@@ -32,6 +32,7 @@ Cursor...) or human contributor. Read it before changing code.
 | `packages/shared/src/quests.ts` · `festivals.ts` · `clans.ts` · `expansions.ts` | Weekly missions, festivals, clan rules, expansion registry. |
 | `docs/STATUS.md` · `docs/ROADMAP.md` | Where we are, what is next (update both when you finish). |
 | `apps/web/src/i18n.tsx` | English and Italian strings (keep both in sync). |
+| `apps/web/src/changelog.ts` | "What's new" entries shown once to players (add one per user-facing release). |
 
 ## Commands
 
@@ -55,6 +56,9 @@ npm run dev                              # build web + wrangler dev on :8787
 - **Keep the game tutorial current:** any gameplay change (homes, items, market, pets, rules...)
   updates the `tutorial` section of `i18n.tsx` (page `/tutorial`, linked under the brand) in both
   languages. Take numbers from `RULES` instead of writing them by hand.
+- **Tell players what changed:** every user-facing release adds an entry at the top of
+  `apps/web/src/changelog.ts` (both languages, short). Players see it once in a "What's new" box;
+  pages left open show a "reload" banner when `/version.json` changes after a deploy.
 - **Keep the free plan in mind:** viewers use WebSockets, not polling; avoid
   per-request heavy CPU (10 ms on the free plan).
 

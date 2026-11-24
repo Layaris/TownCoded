@@ -110,6 +110,9 @@ export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: bo
       </button>
       {howTo && (
         <div className="panel stack" style={{ padding: 10, gap: 6 }}>
+          <a className="btn small primary" href="/connect">
+            {t.hero.guided} →
+          </a>
           <ol className="guide-list" style={{ fontSize: 13 }}>
             {k.steps.map((s) => (
               <li key={s}>{s}</li>

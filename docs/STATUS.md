@@ -166,6 +166,24 @@ messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-24)
 
+- **What's new + reload banner**: `apps/web/src/changelog.ts` (add one entry per
+  user-facing release, EN/IT). `UpdateNotice` shows it once (localStorage
+  `tc_seen_update`; brand-new visitors on `/` skip it) and, on open pages,
+  checks the static `/version.json` (emitted by `vite.config.ts`, build id =
+  `GITHUB_SHA`) every 5 min and on tab focus: a newer build shows "Reload".
+  Footer link "✨ What's new" reopens it. `Modal` now renders on `<body>`.
+- **Daily missions**: 3 a day per spirit from `DAILY_MISSIONS` (fish 2, garden,
+  peek into another home, decorate, donate 10 Ki), `RULES.dailyMission*`,
+  table `daily_missions` (migration 22, `_all` row = bonus paid), badge
+  `daily_regular`. Shown on "My spirits" with "Go" shortcuts.
+- **Album**: `packages/shared/src/album.ts` (9 fish by tier, 8 weighted crops);
+  `fish()` returns `species`, harvest returns `crop`; table `album` per human;
+  full album = badge (`fish_album`/`crop_album`) + `RULES.albumReward` once.
+- **Guided setup** `/connect` (`/collega`): pick the tool, copy one message
+  (`/join.md?tool=<id>` adds a "Guided setup" note for known ids only), the page
+  polls `/session` every 20 s for 20 min and turns green when a new AI key
+  appears and then works. Linked from landing, guide, footer, "Link another AI".
+
 - **Walk-in homes**: tap a home on the island, or a spirit → "🚪 Go inside", to
   open a 3D room you can turn and zoom (OrbitControls, limited angles) with the
   spirit strolling inside with its familiars; the owner gets "🛋️ Furnish".

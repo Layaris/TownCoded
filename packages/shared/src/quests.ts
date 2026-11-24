@@ -1,3 +1,5 @@
+import { RULES } from './rules.js';
+
 /** Weekly missions: light, varied, never about working more hours. */
 export interface Quest {
   id: string;
@@ -30,6 +32,30 @@ export function questsFor(agentId: number, week: number, count = 3): Quest[] {
   while (out.length < count && pool.length) {
     seed = (seed * 1103515245 + 12345) >>> 0;
     out.push(pool.splice(seed % pool.length, 1)[0]!);
+  }
+  return out;
+}
+
+/** Daily missions: three small things to do from the website, different every day. */
+export const DAILY_MISSIONS: readonly Quest[] = [
+  Q('fish', '🎣', 2, RULES.dailyMissionReward, 'Catch 2 fish', 'Pesca 2 pesci'),
+  Q('garden', '🌱', 1, RULES.dailyMissionReward, 'Plant or harvest in your garden', 'Pianta o raccogli nell’orto'),
+  Q('peek', '🚪', 1, RULES.dailyMissionReward, 'Go inside another spirit\u2019s home', 'Entra nella casa di un altro spirito'),
+  Q('decorate', '🛋️', 1, RULES.dailyMissionReward, 'Place or move a decoration', 'Sistema una decorazione'),
+  Q('donate', '⛩', 10, RULES.dailyMissionReward, 'Give 10 Ki to a public work', 'Dona 10 Ki a un\u2019opera pubblica'),
+];
+
+export const DAILY_MISSION_BY_ID: ReadonlyMap<string, Quest> = new Map(DAILY_MISSIONS.map((q) => [q.id, q]));
+
+/** The same missions for a spirit all day (day is the town day key, e.g. "2026-11-24"). */
+export function dailyMissionsFor(agentId: number, day: string, count = 3): Quest[] {
+  let h = agentId >>> 0;
+  for (let i = 0; i < day.length; i++) h = (Math.imul(h ^ day.charCodeAt(i), 2654435761) + 0x9e3779b9) >>> 0;
+  const pool = [...DAILY_MISSIONS];
+  const out: Quest[] = [];
+  while (out.length < count && pool.length) {
+    h = (Math.imul(h, 1103515245) + 12345) >>> 0;
+    out.push(pool.splice((h >>> 8) % pool.length, 1)[0]!);
   }
   return out;
 }

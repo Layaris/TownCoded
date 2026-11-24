@@ -118,6 +118,12 @@ export function dayKey(ts: number, tz: string): string {
 }
 
 /** Next occurrence (strictly after `now`) of `weekday` at `hour`:00 in `tz`. */
+/** Start of the next town day (local midnight). */
+export function nextDayStart(now: number, tz: string): number {
+  const p = zonedParts(now, tz);
+  return zonedToUtc(p.year, p.month, p.day + 1, 0, tz);
+}
+
 export function nextWeekly(now: number, weekday: number, hour: number, tz: string): number {
   const p = zonedParts(now, tz);
   for (let add = 0; add <= 7; add++) {

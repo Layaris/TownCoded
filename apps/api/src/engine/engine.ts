@@ -1,6 +1,10 @@
 import {
   QUESTS,
   QUEST_BY_ID,
+  DAILY_MISSION_BY_ID,
+  dailyMissionsFor,
+  FISH,
+  CROPS,
   friendLevel,
   questsFor,
   isReleased,
@@ -79,6 +83,7 @@ import {
   randomBytes,
   randomInt,
   sha256Hex,
+  nextDayStart,
   weekNumber,
   weekStart,
   zonedParts,
@@ -2326,6 +2331,7 @@ export class Engine {
       if (spot !== null) this.run(`UPDATE inventory SET spot = NULL WHERE owner_id = ? AND spot = ?`, a.owner_id, spot);
       this.run(`UPDATE inventory SET spot = ?, inside = CASE WHEN ? IS NULL THEN inside ELSE NULL END WHERE id = ?`, spot, spot, inv!.id);
       this.markDirty(this.islandOfAgent(a));
+      this.missionBump(a.id, 'decorate', 1);
       return { ok: true };
     });
   }
@@ -2351,6 +2357,7 @@ export class Engine {
       );
       this.event(islandId, 'contribution', a.id, { work: work!.id, amount: give });
       this.questEvent(a.id, 'contribute', give, islandId);
+      this.missionBump(a.id, 'donate', give);
       const given = Number(this.get<{ s: number }>(`SELECT COALESCE(SUM(amount), 0) AS s FROM contributions WHERE agent_id = ?`, a.id)!.s);
       if (given >= 500) this.award(a.id, 'benefactor', islandId);
       this.completeIfPaid(islandId, work!.id);
@@ -2843,17 +2850,21 @@ export class Engine {
       while (roll >= RULES.fishTable[tier]!.w) roll -= RULES.fishTable[tier++]!.w;
       const row = RULES.fishTable[tier]!;
       const ki = row.min + randomInt(row.max - row.min + 1);
+      const kinds = FISH.filter((f) => f.tier === tier);
+      const species = kinds[randomInt(kinds.length)]!.id;
       this.transfer('fishing', 'mint', `agent:${a.id}`, ki, `catch ${tier}`);
       this.run(`UPDATE agents SET fish_day = ?, fish_count = ?, fish_last = ?, fish_total = fish_total + 1 WHERE id = ?`, day, count + 1, this.now(), a.id);
       const islandId = this.islandOfAgent(a);
       if (Number(a.fish_total) + 1 >= 20) this.award(a.id, 'angler', islandId);
+      const newSpecies = this.albumAdd(a, species, islandId);
+      this.missionBump(a.id, 'fish', 1);
       const legendary = tier === RULES.fishTable.length - 1;
       if (legendary) {
         this.award(a.id, 'lucky_catch', islandId);
         this.event(islandId, 'legendary_catch', a.id, {});
       }
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
-      return { ok: true, ki, tier, legendary, left: RULES.fishPerDay - count - 1, nextAt: this.now() + RULES.fishCooldownMinutes * 60_000, balance };
+      return { ok: true, ki, tier, species, newSpecies, legendary, left: RULES.fishPerDay - count - 1, nextAt: this.now() + RULES.fishCooldownMinutes * 60_000, balance };
     });
   }
 
@@ -2871,6 +2882,7 @@ export class Engine {
         if (a.balance < RULES.gardenSeedCost) fail(409, 'insufficient_ki', `Seeds cost ${RULES.gardenSeedCost} Ki.`);
         this.transfer('garden', `agent:${a.id}`, 'burn', RULES.gardenSeedCost, 'seeds');
         this.run(`UPDATE agents SET garden_at = ?, garden_notified = 0 WHERE id = ?`, this.now(), a.id);
+        this.missionBump(a.id, 'garden', 1);
         result = { planted: true, readyAt: this.now() + RULES.gardenHours * 3_600_000 };
       } else if (actionRaw === 'harvest') {
         if (readyAt == null) fail(409, 'garden_empty', 'Plant something first.');
@@ -2880,7 +2892,14 @@ export class Engine {
         this.transfer('garden', 'mint', `agent:${a.id}`, ki, 'harvest');
         this.run(`UPDATE agents SET garden_at = NULL, garden_total = garden_total + 1 WHERE id = ?`, a.id);
         if (Number(a.garden_total) + 1 >= 10) this.award(a.id, 'green_thumb', plot!.island_id);
-        result = { harvested: true, ki };
+        // Which crop came up: weighted, cosmetic (for the album).
+        let roll = randomInt(CROPS.reduce((t, c) => t + c.tier, 0));
+        let pick = 0;
+        while (roll >= CROPS[pick]!.tier) roll -= CROPS[pick++]!.tier;
+        const crop = CROPS[pick]!.id;
+        const newCrop = this.albumAdd(a, crop, plot!.island_id);
+        this.missionBump(a.id, 'garden', 1);
+        result = { harvested: true, ki, crop, newCrop };
       } else fail(400, 'bad_action', 'action must be plant or harvest.');
       this.markDirty(plot!.island_id);
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
@@ -2915,7 +2934,97 @@ export class Engine {
     return {
       fish: { left: Math.max(0, RULES.fishPerDay - count), nextAt: Math.max(this.now(), Number(a.fish_last) + RULES.fishCooldownMinutes * 60_000), total: a.fish_total },
       garden: { plantedAt: a.garden_at, readyAt: a.garden_at == null ? null : Number(a.garden_at) + RULES.gardenHours * 3_600_000, total: a.garden_total },
+      missions: this.dailyMissions(a.id),
+      album: this.album(a.owner_id),
     };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Daily missions and the album
+
+  /** Counts progress on today's mission (if it is one of today's) and pays it once, plus the all-done bonus. */
+  private missionBump(agentId: number, mission: string, by: number): void {
+    const day = dayKey(this.now(), this.tz);
+    if (by <= 0 || !dailyMissionsFor(agentId, day, RULES.dailyMissions).some((m) => m.id === mission)) return;
+    const owner = this.get<{ owner_id: number | null }>(`SELECT owner_id FROM agents WHERE id = ?`, agentId);
+    if (owner?.owner_id == null) return;
+    this.run(
+      `INSERT INTO daily_missions (agent_id, day, mission, value) VALUES (?, ?, ?, ?)
+       ON CONFLICT(agent_id, day, mission) DO UPDATE SET value = value + excluded.value`,
+      agentId,
+      day,
+      mission,
+      by,
+    );
+    const row = this.get<{ value: number; paid: number }>(`SELECT value, paid FROM daily_missions WHERE agent_id = ? AND day = ? AND mission = ?`, agentId, day, mission)!;
+    const m = DAILY_MISSION_BY_ID.get(mission)!;
+    if (row.paid || row.value < m.goal) return;
+    this.run(`UPDATE daily_missions SET paid = 1 WHERE agent_id = ? AND day = ? AND mission = ?`, agentId, day, mission);
+    this.transfer('mission', 'mint', `agent:${agentId}`, m.reward, mission);
+    const paid = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM daily_missions WHERE agent_id = ? AND day = ? AND paid = 1 AND mission != '_all'`, agentId, day)!.n);
+    if (paid < RULES.dailyMissions) return;
+    if (this.run(`INSERT OR IGNORE INTO daily_missions (agent_id, day, mission, value, paid) VALUES (?, ?, '_all', 1, 1)`, agentId, day) === 0) return;
+    this.transfer('mission', 'mint', `agent:${agentId}`, RULES.dailyMissionBonus, 'all daily missions');
+    this.run(`UPDATE agents SET daily_full = daily_full + 1 WHERE id = ?`, agentId);
+    const full = Number(this.get<{ n: number }>(`SELECT daily_full AS n FROM agents WHERE id = ?`, agentId)!.n);
+    if (full >= RULES.dailyRegularDays) this.award(agentId, 'daily_regular', this.islandOfAgent(this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agentId)!));
+  }
+
+  dailyMissions(agentId: number) {
+    const day = dayKey(this.now(), this.tz);
+    const rows = new Map(
+      this.all<{ mission: string; value: number; paid: number }>(`SELECT mission, value, paid FROM daily_missions WHERE agent_id = ? AND day = ?`, agentId, day).map((r) => [r.mission, r]),
+    );
+    return {
+      list: dailyMissionsFor(agentId, day, RULES.dailyMissions).map((m) => {
+        const r = rows.get(m.id);
+        return { id: m.id, goal: m.goal, reward: m.reward, value: Math.min(Number(r?.value ?? 0), m.goal), done: Boolean(r?.paid) };
+      }),
+      bonus: RULES.dailyMissionBonus,
+      allDone: rows.has('_all'),
+      resetsAt: nextDayStart(this.now(), this.tz),
+    };
+  }
+
+  /** Adds a catch or a crop to the human's album; completing a whole album gives a badge and Ki once. Returns true for a new entry. */
+  private albumAdd(a: AgentRow, entry: string, islandId: number | null): boolean {
+    if (a.owner_id == null) return false;
+    const fresh =
+      this.run(`INSERT OR IGNORE INTO album (owner_id, entry, count, first_at) VALUES (?, ?, 1, ?)`, a.owner_id, entry, this.now()) > 0;
+    if (!fresh) {
+      this.run(`UPDATE album SET count = count + 1 WHERE owner_id = ? AND entry = ?`, a.owner_id, entry);
+      return false;
+    }
+    for (const [list, badge] of [
+      [FISH, 'fish_album'],
+      [CROPS, 'crop_album'],
+    ] as const) {
+      if (!list.some((e) => e.id === entry)) continue;
+      const have = Number(
+        this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM album WHERE owner_id = ? AND entry IN (${list.map(() => '?').join(',')})`, a.owner_id, ...list.map((e) => e.id))!.n,
+      );
+      if (have >= list.length && !this.get(`SELECT 1 FROM badges WHERE agent_id = ? AND badge = ?`, a.id, badge)) {
+        this.award(a.id, badge, islandId);
+        this.transfer('album', 'mint', `agent:${a.id}`, RULES.albumReward, badge);
+      }
+    }
+    return true;
+  }
+
+  album(ownerId: number | null): Record<string, number> {
+    if (ownerId == null) return {};
+    return Object.fromEntries(this.all<{ entry: string; count: number }>(`SELECT entry, count FROM album WHERE owner_id = ?`, ownerId).map((r) => [r.entry, Number(r.count)]));
+  }
+
+  /** A visit inside someone else's home (counts for the daily mission). */
+  peek(agent: AgentRow, targetRaw: unknown) {
+    return this.tx(() => {
+      const to = this.get<{ owner_id: number | null }>(`SELECT owner_id FROM agents WHERE handle = ? AND owner_id IS NOT NULL AND merged_into IS NULL`, String(targetRaw ?? ''));
+      if (!to) fail(404, 'agent_not_found', 'No such spirit.');
+      if (to!.owner_id === agent.owner_id) return { ok: true, counted: false };
+      this.missionBump(agent.id, 'peek', 1);
+      return { ok: true, counted: true };
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -2966,6 +3075,7 @@ export class Engine {
       const inside = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ? AND inside IS NOT NULL`, a.owner_id)!.n);
       const islandId = this.islandOfAgent(a);
       if (inside >= 4) this.award(a.id, 'cozy_home', islandId);
+      this.missionBump(a.id, 'decorate', 1);
       this.markDirty(islandId);
       return { ok: true, slot, inside, slots };
     });
@@ -4188,6 +4298,7 @@ export class Engine {
         this.run(`DELETE FROM cheers WHERE at < ?`, now - RULES.cheerCooldownMinutes * 60_000);
         this.run(`DELETE FROM ip_claims WHERE day < ?`, dayKey(now - 86_400_000, this.tz));
         this.run(`DELETE FROM notices WHERE at < ?`, now - 60 * 86_400_000);
+        this.run(`DELETE FROM daily_missions WHERE day < ?`, dayKey(now - 3 * 86_400_000, this.tz));
         this.run(`DELETE FROM chat WHERE at < ?`, now - RULES.chatKeepHours * 3_600_000);
         this.run(`DELETE FROM chat_reports WHERE msg_id < (SELECT COALESCE(MIN(id), 0) FROM chat)`);
         // Keep the feed bounded (one indexed MAX lookup, no OFFSET scan).
