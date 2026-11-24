@@ -18,7 +18,11 @@ export interface SceneProps {
   selected?: string | null;
   onSelect?: (handle: string | null) => void;
   onIsland?: (id: number) => void;
+  /** A home was tapped: open it from inside. */
+  onHome?: (ownerTag: string) => void;
   lang: 'en' | 'it';
+  /** Stop drawing the island (a home is open on top): saves the phone's GPU for the room. */
+  paused?: boolean;
   /** Handles whose names always show (the viewer's own and followed spirits). */
   highlight?: string[];
 }
@@ -70,6 +74,7 @@ export function WorldScene(props: SceneProps) {
       dpr={[1, 1.75]}
       camera={{ fov: 38, position: props.mode === 'preview' ? [34, 20, 34] : [30, 24, 30], near: 0.5, far: 600 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
+      frameloop={props.paused ? 'never' : 'always'}
       onPointerMissed={() => props.onSelect?.(null)}
     >
       <Suspense fallback={null}>
@@ -79,7 +84,7 @@ export function WorldScene(props: SceneProps) {
   );
 }
 
-function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, lang, highlight }: SceneProps) {
+function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, onHome, lang, highlight }: SceneProps) {
   const [now, setNow] = useState(() => Date.now() + clockOffset);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now() + clockOffset), 5000);
@@ -139,6 +144,7 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
         focusTag={focusTag}
         event={world.island.event ?? null}
         banners={world.island.banners ?? []}
+        onHome={full ? onHome : undefined}
       />
       {Array.from({ length: Math.ceil(waitingCount / 2) }, (_, i) => {
         const p = campSpot(i * 2);

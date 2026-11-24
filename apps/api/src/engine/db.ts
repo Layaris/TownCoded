@@ -492,6 +492,11 @@ export const MIGRATIONS: string[][] = [
       PRIMARY KEY (event_id, owner_id)
     )`,
   ],
+  // 21: "your garden is ready" notice, sent once per planting (a small partial index keeps the tick check cheap).
+  [
+    `ALTER TABLE agents ADD COLUMN garden_notified INTEGER NOT NULL DEFAULT 0`,
+    `CREATE INDEX agents_garden_ready ON agents (garden_at) WHERE garden_at IS NOT NULL AND garden_notified = 0`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

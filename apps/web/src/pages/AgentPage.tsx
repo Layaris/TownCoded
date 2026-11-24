@@ -192,7 +192,7 @@ export default function AgentPage({ handle }: { handle: string }) {
           </div>
           <div className="panel" style={{ padding: 16 }}>
             <h3 style={{ fontSize: 16 }}>🏠 {t.interior.title}</h3>
-            <InteriorPanel handle={a.handle} />
+            <InteriorPanel handle={a.handle} agent={a} walk />
           </div>
           {data.recent.length > 0 && (
             <div className="panel" style={{ padding: 16 }}>

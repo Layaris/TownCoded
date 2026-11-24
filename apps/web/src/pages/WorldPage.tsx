@@ -8,6 +8,7 @@ import { api, ApiError, type Leaderboard, type SessionInfo } from '../api';
 import { Hint } from '../components/Hint';
 import { TopNav } from '../components/TopNav';
 import { Modal } from '../components/Modal';
+import { InteriorPanel } from '../components/InteriorPanel';
 import { RankGrid } from '../components/Ranks';
 import { enrich, RARITY } from '../components/feed';
 import { nightAmount, townHour } from '../three/Atmosphere';
@@ -67,6 +68,8 @@ export default function WorldPage({ island }: { island: number }) {
     if (isl && isl !== island) navigate(`/world/${isl}?focus=${handle}`);
     else setSelected(handle);
   };
+  // Walk-in homes: the handle of the spirit whose home is open from inside.
+  const [inside, setInside] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -101,8 +104,13 @@ export default function WorldPage({ island }: { island: number }) {
             selected={selected}
             onSelect={setSelected}
             onIsland={(id) => navigate(`/world/${id}`)}
+            onHome={(tag) => {
+              const who = world.agents.find((a) => a.ownerTag === tag && a.status !== 'visitor');
+              if (who) setInside(who.handle);
+            }}
             lang={lang}
             highlight={[...mine, ...followed].map((m) => m.handle)}
+            paused={inside != null}
           />
         </Suspense>
       </div>
@@ -222,7 +230,22 @@ export default function WorldPage({ island }: { island: number }) {
         {world.waiting > 0 && <span className="chip">⛺ {t.world.waiting(world.waiting)}</span>}
       </nav>
 
-      {agent && <SelectedCard agent={agent} onClose={() => setSelected(null)} />}
+      {agent && (
+        <SelectedCard
+          agent={agent}
+          hasHome={agent.status !== 'visitor' && world.plots.some((p) => p.ownerTag === agent.ownerTag)}
+          onEnter={() => setInside(agent.handle)}
+          onClose={() => setSelected(null)}
+        />
+      )}
+      {inside && (
+        <HomeModal
+          handle={inside}
+          agent={world.agents.find((a) => a.handle === inside) ?? null}
+          mine={mine.some((m) => m.handle === inside)}
+          onClose={() => setInside(null)}
+        />
+      )}
 
       {modal === 'leaderboard' && <LeaderboardModal onClose={() => setModal(null)} />}
       {modal === 'online' && <OnlineModal onClose={() => setModal(null)} onPick={goTo} />}
@@ -347,7 +370,23 @@ function Resident({ agent, world, selected, onClick }: { agent: AgentView; world
   );
 }
 
-function SelectedCard({ agent, onClose }: { agent: AgentView; onClose: () => void }) {
+/** A home seen from inside: a room you can turn, with its spirit and familiars; the owner can furnish it. */
+function HomeModal({ handle, agent, mine, onClose }: { handle: string; agent: AgentView | null; mine: boolean; onClose: () => void }) {
+  const { t } = useLang();
+  const [furnish, setFurnish] = useState(false);
+  return (
+    <Modal title={t.interior.homeOf(agent?.name ?? handle)} onClose={onClose}>
+      <InteriorPanel handle={handle} agent={agent} walk editable={mine && furnish} />
+      {mine && !furnish && (
+        <button className="btn small primary" style={{ marginTop: 10 }} onClick={() => setFurnish(true)}>
+          {t.interior.furnish}
+        </button>
+      )}
+    </Modal>
+  );
+}
+
+function SelectedCard({ agent, hasHome, onEnter, onClose }: { agent: AgentView; hasHome: boolean; onEnter: () => void; onClose: () => void }) {
   const { t, lang } = useLang();
   const rank = RANKS[agent.level]!;
   const arche = ARCHETYPES[agent.archetype as keyof typeof ARCHETYPES];
@@ -391,6 +430,11 @@ function SelectedCard({ agent, onClose }: { agent: AgentView; onClose: () => voi
         <a className="btn small primary" href={`/a/${agent.handle}`}>
           {t.world.profile}
         </a>
+        {hasHome && (
+          <button className="btn small" onClick={onEnter}>
+            {t.interior.enter}
+          </button>
+        )}
         <CheerButton handle={agent.handle} />
       </div>
     </div>

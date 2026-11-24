@@ -1,41 +1,95 @@
-import { Suspense } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { ITEM_BY_ID } from '@towncoded/shared';
+import { OrbitControls } from '@react-three/drei';
+import * as THREE from 'three';
+import { ITEM_BY_ID, type AgentView } from '@towncoded/shared';
+import { Character } from './Character';
 import { decorParts, petParts } from './models';
 import { Vox } from './Vox';
 
-/** A cosy room drawn from the home's interior slots (2 rows across the floor). */
-export function InteriorStage({ items, slots, color = '#d9a066' }: { items: { slot: number; item: string }[]; slots: number; color?: string }) {
+/** Where the spirit strolls: the free strip in front of the furniture rows. */
+const HOME_SPOT = new THREE.Vector3(0, 0, 1.45);
+const LOOK = new THREE.Vector3(0, 0, 4);
+
+/**
+ * A cosy room drawn from the home's interior slots (2 rows across the floor).
+ * With `walk`, it can be turned and zoomed by finger or mouse and the owner's spirit (with its familiars) lives in it.
+ */
+export function InteriorStage({
+  items,
+  slots,
+  color = '#d9a066',
+  agent = null,
+  walk = false,
+}: {
+  items: { slot: number; item: string }[];
+  slots: number;
+  color?: string;
+  agent?: AgentView | null;
+  walk?: boolean;
+}) {
   const cols = Math.max(2, Math.ceil(slots / 2));
   const spot = (slot: number): [number, number, number] => {
     const row = slot % 2;
     const col = Math.floor(slot / 2);
-    return [(col - (cols - 1) / 2) * 1.4, 0, row === 0 ? -0.7 : 0.7];
+    return [(col - (cols - 1) / 2) * 1.4, 0, row === 0 ? -0.8 : 0.4];
   };
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!agent) return;
+    const id = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(id);
+  }, [agent]);
+  const w = cols * 11.2 + 8;
+  // Small homes get a closer camera so the room fills the frame.
+  const f = 0.55 + cols * 0.1;
   return (
-    <Canvas shadows dpr={[1, 2]} camera={{ fov: 32, position: [5.5, 5, 7] }} onCreated={({ camera }) => camera.lookAt(0, 0.4, 0)}>
+    <Canvas shadows dpr={[1, 2]} camera={{ fov: 32, position: [5.5 * f, 5 * f, 8 * f] }} onCreated={({ camera }) => camera.lookAt(0, 0.4, 0.3)}>
       <Suspense fallback={null}>
         <hemisphereLight args={['#fff4e0', '#5f4d7a', 1.1]} />
         <directionalLight position={[3, 6, 4]} intensity={1.4} castShadow shadow-mapSize={[1024, 1024]} />
         <pointLight position={[0, 2.2, 0]} intensity={6} distance={6} color="#ffcf7a" />
         <Vox
           model={`room:${cols}`}
-          parts={() => {
-            const w = cols * 11.2 + 8;
-            return [
-              [-w / 2, -1, -12, w, 1, 24, color],
-              [-w / 2, 0, -12.6, w, 18, 0.6, '#f2e4c8'],
-              [-w / 2 - 0.6, 0, -12.6, 0.6, 18, 24.6, '#e8d6b4'],
-              [-4, 7, -12.2, 8, 6, 0.3, '#9ad0ec'],
-              [-4.4, 6.6, -12.3, 8.8, 0.5, 0.4, '#8a6a4a'],
-              [-w / 2 + 2, 0, -11.4, 6, 0.4, 4, '#c2185b'],
-            ];
-          }}
+          parts={() => [
+            [-w / 2, -1, -12, w, 1, 28, color],
+            [-w / 2, 0, -12.6, w, 18, 0.6, '#f2e4c8'],
+            [-w / 2 - 0.6, 0, -12.6, 0.6, 18, 28.6, '#e8d6b4'],
+            [-4, 7, -12.2, 8, 6, 0.3, '#9ad0ec'],
+            [-4.4, 6.6, -12.3, 8.8, 0.5, 0.4, '#8a6a4a'],
+            [-w / 2 + 2, 0, -11.4, 6, 0.4, 4, '#c2185b'],
+            [-5, 0, 9, 10, 0.3, 5, '#b5523b'],
+          ]}
         />
         {items.map((it) => {
           const pet = ITEM_BY_ID.get(it.item)?.slot === 'pet';
           return <Vox key={it.slot} model={`${pet ? 'pet' : 'decor'}:${it.item}:in`} parts={() => (pet ? petParts(it.item) : decorParts(it.item))} position={spot(it.slot)} scale={pet ? 0.9 : 0.75} />;
         })}
+        {agent && (
+          <group scale={0.8}>
+            <Character
+              agent={{ ...agent, status: agent.status === 'working' || agent.status === 'sleeping' ? agent.status : 'home' }}
+              target={HOME_SPOT}
+              lookAt={LOOK}
+              wander={{ center: HOME_SPOT, radius: 0.6 }}
+              showLabel={false}
+              now={now}
+            />
+          </group>
+        )}
+        {walk && (
+          <OrbitControls
+            target={[0, 0.5, 0.3]}
+            enablePan={false}
+            minDistance={3}
+            maxDistance={13}
+            minPolarAngle={0.25}
+            maxPolarAngle={1.35}
+            minAzimuthAngle={-0.15}
+            maxAzimuthAngle={1.45}
+            enableDamping
+          />
+        )}
       </Suspense>
     </Canvas>
   );

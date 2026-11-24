@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ITEM_BY_ID } from '@towncoded/shared';
+import { ITEM_BY_ID, type AgentView } from '@towncoded/shared';
 import { api, ApiError, type Interior } from '../api';
 import { useLang } from '../i18n';
 
@@ -12,7 +12,7 @@ interface TradeItem {
 }
 
 /** The home seen from inside. Owners (editable) choose what goes in each slot; visitors just look. */
-export function InteriorPanel({ handle, editable = false }: { handle: string; editable?: boolean }) {
+export function InteriorPanel({ handle, editable = false, agent = null, walk = false }: { handle: string; editable?: boolean; agent?: AgentView | null; walk?: boolean }) {
   const { t, lang } = useLang();
   const h = t.interior;
   const [data, setData] = useState<Interior | null>(null);
@@ -44,12 +44,15 @@ export function InteriorPanel({ handle, editable = false }: { handle: string; ed
   const free = owned.filter((o) => !insideIds.has(o.id));
   return (
     <div className="stack" style={{ gap: 8 }}>
-      <div className="interior-stage">
-        <Suspense fallback={null}>
-          <InteriorStage items={data.items} slots={data.slots} />
+      <div className={`interior-stage${walk ? ' walk' : ''}`}>
+        <Suspense fallback={<p className="faint" style={{ margin: 0, padding: 16 }}>{t.common.loading}</p>}>
+          <InteriorStage items={data.items} slots={data.slots} agent={agent} walk={walk} />
         </Suspense>
       </div>
-      <p className="faint" style={{ margin: 0, fontSize: 12 }}>{h.slots(data.items.length, data.slots)}</p>
+      <p className="faint" style={{ margin: 0, fontSize: 12 }}>
+        {h.slots(data.items.length, data.slots)}
+        {walk ? ` · ${h.turn}` : ''}
+      </p>
       {editable && (
         <div className="stack" style={{ gap: 6 }}>
           {Array.from({ length: data.slots }, (_, slot) => {

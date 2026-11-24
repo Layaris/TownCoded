@@ -1780,37 +1780,105 @@ body:has(.world-page) .daily-fab {
 }
 .fishing-water {
   position: relative;
-  height: 46px;
+  display: block;
+  width: 100%;
+  height: 64px;
   margin: 8px 0;
+  padding: 0;
+  border: 0;
   border-radius: 10px;
   background: linear-gradient(180deg, #4f8cff55, #2a4b9a88);
   overflow: hidden;
+  cursor: pointer;
+}
+.fishing-water:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 .fishing-water .float {
   position: absolute;
   left: 50%;
-  top: 8px;
+  top: 14px;
   transform: translateX(-50%);
-  font-size: 20px;
+  font-size: 22px;
 }
-.fishing-water.casting .float {
-  animation: bob 0.5s ease-in-out infinite alternate;
+.fishing-water.waiting .float {
+  animation: bob 0.9s ease-in-out infinite alternate;
+}
+.fishing-water.bite .float {
+  font-size: 30px;
+  top: 10px;
+  animation: tug 0.12s linear infinite alternate;
+}
+.fishing-water .ripple {
+  position: absolute;
+  left: 50%;
+  top: 32px;
+  width: 20px;
+  height: 8px;
+  margin-left: -10px;
+  border: 2px solid #ffffffaa;
+  border-radius: 50%;
+  animation: ripple 0.6s ease-out infinite;
 }
 @keyframes bob {
   to {
-    transform: translate(-50%, 10px);
+    transform: translate(-50%, 8px);
+  }
+}
+@keyframes tug {
+  to {
+    transform: translate(-50%, 4px) rotate(8deg);
+  }
+}
+.btn.pull {
+  animation: pulse-btn 0.3s ease-in-out infinite alternate;
+}
+@keyframes pulse-btn {
+  to {
+    transform: scale(1.06);
+  }
+}
+@keyframes ripple {
+  to {
+    transform: scale(4);
+    opacity: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fishing-water.casting .float {
+  .fishing-water .float,
+  .fishing-water .ripple,
+  .btn.pull {
     animation: none;
   }
+}
+.garden-steps {
+  margin: 8px 0 10px;
+  padding-left: 20px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.garden-steps li {
+  margin: 3px 0;
+}
+.garden-steps li.on {
+  font-weight: 700;
+  color: var(--text);
+}
+.garden-steps li.done {
+  text-decoration: line-through;
+  opacity: 0.6;
 }
 .interior-stage {
   height: 240px;
   border-radius: 12px;
   overflow: hidden;
   background: #241d33;
+}
+.interior-stage.walk {
+  height: min(56vh, 420px);
+  touch-action: none;
+  cursor: grab;
 }
 .event-pill {
   border-color: rgba(255, 183, 197, 0.7);

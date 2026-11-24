@@ -2870,7 +2870,7 @@ export class Engine {
         if (a.garden_at != null) fail(409, 'garden_busy', 'Something is already growing.');
         if (a.balance < RULES.gardenSeedCost) fail(409, 'insufficient_ki', `Seeds cost ${RULES.gardenSeedCost} Ki.`);
         this.transfer('garden', `agent:${a.id}`, 'burn', RULES.gardenSeedCost, 'seeds');
-        this.run(`UPDATE agents SET garden_at = ? WHERE id = ?`, this.now(), a.id);
+        this.run(`UPDATE agents SET garden_at = ?, garden_notified = 0 WHERE id = ?`, this.now(), a.id);
         result = { planted: true, readyAt: this.now() + RULES.gardenHours * 3_600_000 };
       } else if (actionRaw === 'harvest') {
         if (readyAt == null) fail(409, 'garden_empty', 'Plant something first.');
@@ -2889,6 +2889,18 @@ export class Engine {
   }
 
   /** The garden of a human's main spirit, as a stage the 3D plot can draw. */
+  /** Tells owners once when their garden is ready, so they can close the site while it grows. */
+  private gardenNotices(now: number): void {
+    const ready = this.all<{ id: number; owner_id: number; handle: string; name: string }>(
+      `SELECT id, owner_id, handle, name FROM agents WHERE garden_at IS NOT NULL AND garden_notified = 0 AND garden_at <= ? LIMIT 50`,
+      now - RULES.gardenHours * 3_600_000,
+    );
+    for (const a of ready) {
+      this.run(`UPDATE agents SET garden_notified = 1 WHERE id = ?`, a.id);
+      this.notify(a.owner_id, 'garden_ready', { agent: a.handle, name: a.name });
+    }
+  }
+
   private gardenStage(ownerId: number): number {
     const r = this.get<{ garden_at: number | null }>(`SELECT garden_at FROM agents WHERE owner_id = ? AND revoked = 0 AND merged_into IS NULL ORDER BY id LIMIT 1`, ownerId);
     if (r?.garden_at == null) return 0;
@@ -4150,6 +4162,7 @@ export class Engine {
       this.payingKey = null;
       this.weeklyPrizes();
       this.rollEvents();
+      this.gardenNotices(now);
       const cutoff = now - RULES.staleSessionMinutes * 60_000;
       const stale = this.all<{ agent_id: number }>(`SELECT DISTINCT agent_id FROM work_sessions WHERE started_at < ?`, cutoff);
       let dropped = 0;

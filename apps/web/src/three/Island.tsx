@@ -37,9 +37,11 @@ interface IslandProps {
   /** Surprise event happening now, and banners of last week's winning clans living here. */
   event?: IslandEvent | null;
   banners?: { tag: string; color: string; emblem: string }[];
+  /** Tapping a home opens it from inside (by owner tag). */
+  onHome?: (ownerTag: string) => void;
 }
 
-export function Island({ residents, ascension, plots, completed, work, season, night, lang, seed, showLabels, compact = false, focusTag = null, event = null, banners = [] }: IslandProps) {
+export function Island({ residents, ascension, plots, completed, work, season, night, lang, seed, showLabels, compact = false, focusTag = null, event = null, banners = [], onHome }: IslandProps) {
   const done = useMemo(() => new Set(completed), [completed]);
   const plotKey = plots.map((p) => `${p.slot}:${p.color}`).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -51,7 +53,7 @@ export function Island({ residents, ascension, plots, completed, work, season, n
       <GreatTree season={season} />
       <Scenery season={season} seed={seed} />
       {plots.map((p) => (
-        <Plot key={p.slot} plot={p} season={season} night={night} resident={residents?.get(p.ownerTag)} showLabel={showLabels && (!compact || p.ownerTag === focusTag)} />
+        <Plot key={p.slot} plot={p} season={season} night={night} resident={residents?.get(p.ownerTag)} showLabel={showLabels && (!compact || p.ownerTag === focusTag)} onHome={onHome} />
       ))}
       <Works done={done} night={night} />
       {work && <Construction work={work} lang={lang} showLabel={showLabels && !compact} />}
@@ -152,7 +154,7 @@ function Scenery({ season, seed }: { season: SeasonTheme; seed: string }) {
   );
 }
 
-function Plot({ plot, season, night, resident, showLabel }: { plot: PlotView; season: SeasonTheme; night: number; resident?: Resident; showLabel: boolean }) {
+function Plot({ plot, season, night, resident, showLabel, onHome }: { plot: PlotView; season: SeasonTheme; night: number; resident?: Resident; showLabel: boolean; onHome?: (ownerTag: string) => void }) {
   const place = plotPlacement(plot.slot);
   const home = plotToWorld(plot.slot, 0, -1.1);
   const sign = plotToWorld(plot.slot, 1.9, 2.1);
@@ -160,7 +162,22 @@ function Plot({ plot, season, night, resident, showLabel }: { plot: PlotView; se
   const lit = resident?.working ? 1 : plot.home > 0 && night > 0.4 ? night : 0;
   return (
     <group>
-      <Vox model={`home:${plot.home}:${plot.color}`} parts={() => homeParts(plot.home, plot.color)} position={home} rotation={[0, place.ry, 0]} />
+      <Vox
+        model={`home:${plot.home}:${plot.color}`}
+        parts={() => homeParts(plot.home, plot.color)}
+        position={home}
+        rotation={[0, place.ry, 0]}
+        onClick={
+          onHome
+            ? (e) => {
+                e.stopPropagation();
+                onHome(plot.ownerTag);
+              }
+            : undefined
+        }
+        onPointerOver={onHome ? () => (document.body.style.cursor = 'pointer') : undefined}
+        onPointerOut={onHome ? () => (document.body.style.cursor = '') : undefined}
+      />
       {lit > 0 && (
         <sprite position={[home.x, 0.9, home.z]} scale={[3, 3, 1]}>
           <spriteMaterial map={glowTexture()} color="#ffcf7a" transparent opacity={Math.min(0.6, 0.35 * lit + (resident?.working ? 0.2 : 0))} depthWrite={false} blending={THREE.AdditiveBlending} />

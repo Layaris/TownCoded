@@ -75,7 +75,8 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] **Familiars**: each linked AI appears as a small companion that follows the spirit and grows with that AI's work
 - [x] **Surprise island events**: night market, petal rain with Ki to collect, a travelling spirit that buys items
 - [x] **Mini activities** with Ki from the phone: fishing at the island edge, gardening
-- [x] **Home interiors** to furnish with items
+- [x] **Home interiors** to furnish with items; walk-in 3D rooms from the island (2026-11-24)
+- [x] **Clearer mini activities**: fishing timing game, garden steps and "ready" notice (2026-11-24)
 - [ ] **Fairer counting** (research): proofs of activity beyond self-reported signals; review queue in the admin console
 - [ ] **Install from the chat**: the human pastes one message and the AI does everything (MCP server or guided chat flow), no console commands for the human
 

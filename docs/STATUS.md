@@ -166,6 +166,18 @@ messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-24)
 
+- **Walk-in homes**: tap a home on the island, or a spirit → "🚪 Go inside", to
+  open a 3D room you can turn and zoom (OrbitControls, limited angles) with the
+  spirit strolling inside with its familiars; the owner gets "🛋️ Furnish".
+  The profile page uses the same walk-in room. `Island` → `onHome(ownerTag)`
+  → `WorldScene` → `WorldPage` `HomeModal`.
+- **Fishing is a timing game**: cast, random 2-6 s wait, "❗ Pull!" for 1.3 s.
+  Early or late = the fish escapes with no server call (no cast used). The
+  server still decides the catch and enforces casts and rest time.
+- **Garden steps** (plant → grows → harvest) and a one-time `garden_ready`
+  inbox notice from `tick()` (migration 21: `agents.garden_notified` + a small
+  partial index). Tutorial updated in both languages.
+
 - **Phones**: the island uses one top row (logo, HUD pills incl. 🗺 isles and
   ⭐ my spirit, ☰ menu with links and language), 3D labels only for your own,
   followed, selected and a few working spirits (plot signs and site labels only

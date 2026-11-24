@@ -144,6 +144,25 @@ describe('fishing and gardening', () => {
     expect(ctx.engine.snapshot(1).plots[0]!.garden).toBe(0);
     expect(ctx.engine.audit_supply().ok).toBe(true);
   });
+
+  it('sends one "garden ready" notice per planting, from the tick', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Gardener');
+    const ready = () => ctx.engine.notices(s.ownerId).notices.filter((n) => n.type === 'garden_ready').length;
+    ctx.engine.garden(s.agent(), 'plant');
+    ctx.engine.tick();
+    expect(ready()).toBe(0);
+    ctx.clock.advance(RULES.gardenHours * 3_600_000);
+    ctx.engine.tick();
+    ctx.clock.advance(MIN);
+    ctx.engine.tick();
+    expect(ready()).toBe(1);
+    ctx.engine.garden(s.agent(), 'harvest');
+    ctx.engine.garden(s.agent(), 'plant');
+    ctx.clock.advance(RULES.gardenHours * 3_600_000);
+    ctx.engine.tick();
+    expect(ready()).toBe(2);
+  });
 });
 
 describe('home interiors', () => {
