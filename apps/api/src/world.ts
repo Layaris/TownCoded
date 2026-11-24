@@ -580,7 +580,7 @@ export class World extends DurableObject<Env> {
   }
 
   async admin(action: string, arg: unknown): Promise<CallResult> {
-    if ((action === 'seed' || action === 'showcase') && this.env.DEV_TOOLS !== '1') return { status: 403, body: { error: 'dev_only', message: 'Seeding needs DEV_TOOLS=1.' } };
+    if ((action === 'seed' || action === 'showcase' || action === 'wardemo') && this.env.DEV_TOOLS !== '1') return { status: 403, body: { error: 'dev_only', message: 'Seeding needs DEV_TOOLS=1.' } };
     try {
       const r = this.engine.admin(action, arg);
       await this.scheduleBroadcast();

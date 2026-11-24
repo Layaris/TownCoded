@@ -236,7 +236,7 @@ function Familiar({ model, minutes, working, index }: { model: string; minutes: 
   const ref = useRef<THREE.Group>(null);
   const f = familiarFor(model);
   const stage = familiarStage(minutes);
-  const scale = [0.45, 0.6, 0.78][stage]!;
+  const scale = [0.75, 0.95, 1.15][stage]!;
   const flying = FLYING.has(f.species);
   const [x, z] = FAMILIAR_SPOTS[index] ?? FAMILIAR_SPOTS[0]!;
   const phase = index * 1.7;

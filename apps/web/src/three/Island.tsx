@@ -57,8 +57,8 @@ export function Island({ residents, ascension, plots, completed, work, season, n
       {work && <Construction work={work} lang={lang} showLabel={showLabels && !compact} />}
       {ascension > 0 && <Ascension level={ascension} />}
       {banners.map((b, i) => {
-        const at = polar(135 + i * 45, 7.6);
-        return <Vox key={b.tag} model={`banner:${b.color}`} parts={() => bannerParts(b.color)} position={[at.x, 0, at.z]} rotation={[0, at.ry, 0]} />;
+        const at = polar(45 + (i - 1) * 25, 7.9); // in front of the default camera, between the lanterns
+        return <Vox key={b.tag} model={`banner:${b.color}`} parts={() => bannerParts(b.color)} position={[at.x, 0, at.z]} rotation={[0, at.ry, 0]} scale={1.6} />;
       })}
       {event && <EventScene event={event} />}
     </group>
@@ -70,7 +70,12 @@ function EventScene({ event }: { event: IslandEvent }) {
   const stall = polar(70, 4.6);
   const traveler = polar(200, 4.8);
   if (event.kind === 'petals') {
-    return <Sparkles count={160} scale={[ISLAND_R * 1.6, 10, ISLAND_R * 1.6]} position={[0, 6, 0]} size={7} speed={0.35} color="#ffb7c5" />;
+    return (
+      <>
+        <Sparkles count={320} scale={[ISLAND_R * 1.6, 12, ISLAND_R * 1.6]} position={[0, 6, 0]} size={16} speed={0.35} color="#ff9fbf" />
+        <Sparkles count={120} scale={[ISLAND_R * 1.2, 6, ISLAND_R * 1.2]} position={[0, 3, 0]} size={22} speed={0.25} color="#ffd1dc" />
+      </>
+    );
   }
   const at = event.kind === 'night_market' ? stall : traveler;
   return (

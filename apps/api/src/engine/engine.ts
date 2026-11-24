@@ -2683,6 +2683,31 @@ export class Engine {
     }
   }
 
+  /**
+   * Local development only (DEV_TOOLS): two clans from the first claimed spirits, a war this week and one
+   * already won last week, so the war card and the island banner can be seen without waiting a week.
+   */
+  private devWarDemo() {
+    return this.tx(() => {
+      const spirits = this.all<{ id: number }>(`SELECT id FROM agents WHERE owner_id IS NOT NULL AND merged_into IS NULL ORDER BY id LIMIT 6`).map((r) => r.id);
+      if (spirits.length < 2) fail(409, 'need_spirits', 'Seed some spirits first.');
+      const make = (tag: string, name: string, color: string, emblem: string, members: number[]) => {
+        this.run(`INSERT INTO clans (tag, name, color, emblem, leader_agent, created_at, members, open) VALUES (?, ?, ?, ?, ?, ?, ?, 1)`, tag, name, color, emblem, members[0]!, this.now(), members.length);
+        const id = this.lastId();
+        for (const m of members) this.run(`UPDATE agents SET clan_id = ? WHERE id = ?`, id, m);
+        return id;
+      };
+      const half = Math.ceil(spirits.length / 2);
+      const red = make('RED', 'Red Foxes', '#e5484d', 'fox', spirits.slice(0, half));
+      const blue = make('BLUE', 'Blue Cranes', '#3e63dd', 'moon', spirits.slice(half));
+      const week = weekNumber(this.now(), this.tz);
+      this.run(`INSERT INTO clan_wars (week, a_clan, b_clan, a_score, b_score, winner) VALUES (?, ?, ?, 1260, 980, ?)`, week - 1, red, blue, red);
+      this.warPairs(week);
+      for (const isl of this.all<{ id: number }>(`SELECT id FROM islands`)) this.markDirty(isl.id);
+      return { red: 'RED', blue: 'BLUE' };
+    });
+  }
+
   /** Banners of last week's winning clans that have members living on this island (at most 3). */
   private warBanners(islandId: number) {
     const week = weekNumber(this.now(), this.tz) - 1;
@@ -4323,6 +4348,7 @@ export class Engine {
       this.tx(() => this.audit('admin', 'showcase'));
       return this.devShowcase();
     }
+    if (action === 'wardemo') return this.devWarDemo();
     return this.tx(() => {
       this.audit('admin', action, String(arg ?? ''));
       switch (action) {

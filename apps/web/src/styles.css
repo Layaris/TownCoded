@@ -1815,3 +1815,24 @@ body:has(.world-page) .daily-fab {
 .event-pill {
   border-color: rgba(255, 183, 197, 0.7);
 }
+
+/* Island on desktop: the floating buttons sit at the bottom, between the 3D view and the side panel,
+   so they never cover the spirit card (bottom left) or the residents list (right). */
+@media (min-width: 901px) {
+  body:has(.world-page) .chat-fab {
+    left: auto;
+    right: 392px;
+    bottom: 16px;
+  }
+  body:has(.world-page) .chat-dock {
+    left: auto;
+    right: 392px;
+  }
+  body:has(.world-page) .daily-fab {
+    right: 452px;
+    bottom: 16px;
+  }
+  body:has(.world-page) .daily-fab .daily-fab-text {
+    display: none;
+  }
+}
