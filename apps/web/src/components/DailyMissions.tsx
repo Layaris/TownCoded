@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { play } from '../sfx';
 import { DAILY_MISSION_BY_ID } from '@towncoded/shared';
 import { api, type Activities } from '../api';
 import { duration, useLang } from '../i18n';
@@ -8,10 +9,17 @@ export function DailyMissions({ handle, refresh, onGo }: { handle: string; refre
   const { t, lang } = useLang();
   const d = t.missions;
   const [data, setData] = useState<Activities['missions'] | null>(null);
+  const doneBefore = useRef<number | null>(null);
   useEffect(() => {
     api
       .get<Activities>(`/session/activities/${handle}`)
-      .then((r) => setData(r.missions))
+      .then((r) => {
+        // A little bell when a mission gets done while you watch.
+        const done = r.missions.list.filter((m) => m.done).length;
+        if (doneBefore.current != null && done > doneBefore.current) play('mission');
+        doneBefore.current = done;
+        setData(r.missions);
+      })
       .catch(() => setData(null));
   }, [handle, refresh]);
   if (!data) return null;

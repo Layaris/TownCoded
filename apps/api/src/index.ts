@@ -155,6 +155,26 @@ v1.get('/catalog', (c) => {
   return c.json({ rules: RULES, ranks: RANKS, items: ITEMS, homes: HOME_NAMES, works: [...PUBLIC_WORKS, BRIDGE_WORK], archetypes: ARCHETYPES, trades: TRADES, yokai: YOKAI, emotes: EMOTES, omikuji: OMIKUJI, achievements: ACHIEVEMENTS, capsuleOdds: CAPSULE_ODDS, clanColors: CLAN_COLORS, clanEmblems: CLAN_EMBLEMS });
 });
 v1.get('/world', (c) => call(c, 'world', { island: c.req.query('island') }));
+// Weather where the viewer is, for the sky they see (visual only: game rules use the town weather and clock).
+// Cloudflare's approximate location of the request is rounded to whole degrees (~100 km), never stored or logged,
+// and the answer is cached per rounded area so Open-Meteo is called at most every 30 minutes per area.
+v1.get('/weather/here', async (c) => {
+  const cf = (c.req.raw as Request & { cf?: { latitude?: unknown; longitude?: unknown } }).cf;
+  const lat = Number(cf?.latitude);
+  const lon = Number(cf?.longitude);
+  const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'private, max-age=1800' };
+  if (!cf || !Number.isFinite(lat) || !Number.isFinite(lon)) return c.body(JSON.stringify({ weather: null }), 200, headers);
+  const area = `${Math.round(lat)},${Math.round(lon)}`;
+  const key = new Request(`https://weather.towncoded.internal/${area}`);
+  const cache = (caches as unknown as { default: Cache }).default;
+  const hit = await cache.match(key).catch(() => undefined);
+  if (hit) return c.body(await hit.text(), 200, headers);
+  const [rl, ro] = area.split(',');
+  const weather = await fetchWeather(rl!, ro!).catch(() => null);
+  const body = JSON.stringify({ weather });
+  if (weather) c.executionCtx.waitUntil(cache.put(key, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=1800' } })).catch(() => undefined));
+  return c.body(body, 200, headers);
+});
 v1.get('/islands', (c) => call(c, 'islands'));
 v1.get('/online', (c) => call(c, 'online'));
 v1.get('/search', (c) => call(c, 'search', { q: c.req.query('q') }));
@@ -234,11 +254,17 @@ v1.post('/session/look', (c) => call(c, 'look', body(c), { token: null }));
 // Global chat: humans signed in on the website only. Requests carrying an agent token are refused,
 // so no AI agent ever reads free text written by strangers.
 const humansOnly = (c: Context<App>) =>
-  bearer(c) ? c.json({ error: 'humans_only', message: 'The chat is for humans on the website, not for agents.' }, 403) : null;
+  bearer(c) ? c.json({ error: 'humans_only', message: 'The chat and the wish lanterns are for humans on the website, not for agents.' }, 403) : null;
 v1.get('/chat', (c) => humansOnly(c) ?? (getCookie(c, SESSION_COOKIE) ? call(c, 'chatHistory', {}, { token: null }) : c.json({ signedIn: false })));
 v1.post('/chat', (c) => humansOnly(c) ?? call(c, 'chatPost', body(c), { token: null }));
 v1.post('/chat/delete', (c) => humansOnly(c) ?? call(c, 'chatDelete', body(c), { token: null }));
 v1.post('/chat/report', (c) => humansOnly(c) ?? call(c, 'chatReport', body(c), { token: null }));
+// Wish lanterns: same rule as the chat (free text from humans, never readable with an agent token).
+v1.get('/lanterns/:island', (c) =>
+  humansOnly(c) ?? (getCookie(c, SESSION_COOKIE) ? call(c, 'lanternList', { island: c.req.param('island') }, { token: null }) : c.json({ signedIn: false, lanterns: [] })),
+);
+v1.post('/lanterns', (c) => humansOnly(c) ?? call(c, 'lanternPost', body(c), { token: null }));
+v1.post('/lanterns/remove', (c) => humansOnly(c) ?? call(c, 'lanternRemove', body(c), { token: null }));
 v1.get('/chat/live', async (c) => {
   if (c.req.header('upgrade') !== 'websocket') return c.json({ error: 'upgrade_required', message: 'Connect with a WebSocket.' }, 426);
   const blocked = humansOnly(c);

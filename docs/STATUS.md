@@ -166,6 +166,30 @@ messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-24)
 
+- **Viewer sky**: the island sky uses the viewer's clock and `/api/v1/weather/here`
+  (Cloudflare's request location rounded to whole degrees, cached per area 30 min
+  in the Cache API, never stored). Tap the clock for town time (`tc_time_mode`).
+  Visual only: rules, resets and events stay on Rome time.
+- **Night**: at deep night (viewer's clock) idle spirits walk to the door and hide
+  (`Character inside`); windows lit at dusk/dawn only, always while working.
+- **Parties** (`three/Celebrations.tsx`): new live feed events (rank_up, home,
+  legendary_catch, best_home, album/war badges; work_done/raid_defeated in the
+  centre) fire fireworks and up to 6 idle neighbours gather with 🎉. `?party=1`.
+- **Special nights** (`three/SpecialNights.tsx`): shooting stars (tap → `star`
+  action, `RULES.shootingStarKi` once per human per day, `agents.star_day`),
+  rainbow when raining in daylight, snow caps on roofs (`snowCap`), sky ferry on
+  a shared 150 s cycle.
+- **Wish lanterns**: free text (`checkLantern`, no word list by the owner's
+  choice; no links/secrets), 1 a day per human, 24 h, hidden after 3 reports or
+  by the author, admin action `lantern <id>`. Routes `/lanterns*` are humans only;
+  the snapshot carries ids only (migration 23).
+- **Rod and garden levels** (`RULES.rodLevels/rodWeights/rodKiBonus`,
+  `gardenLevels/gardenLevelHours/gardenLevelKiBonus/gardenRareBoost`); results
+  shown inside the fishing/garden boxes.
+- **🎣🌱 on the island HUD** opens missions + fishing + garden + lantern (dot when
+  a cast or a harvest is ready; the island pauses under modals). **🔔 sound
+  effects** (`sfx.ts`, WebAudio, `tc_sfx`) separate from the 🔊 music.
+
 - **What's new + reload banner**: `apps/web/src/changelog.ts` (add one entry per
   user-facing release, EN/IT). `UpdateNotice` shows it once (localStorage
   `tc_seen_update`; brand-new visitors on `/` skip it) and, on open pages,

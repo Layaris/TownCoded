@@ -480,6 +480,19 @@ export class World extends DurableObject<Env> {
         this.chatBroadcast({ type: 'chat', message: m });
         return ok(m, 201);
       }
+      // Wish lanterns: written and read by signed-in humans only (the routes refuse agent tokens).
+      case 'lanternPost': {
+        const o = this.owner(cx);
+        this.limit(`lantern:${o}`, 5, 60_000);
+        return ok(e.lanternPost(o, e.ownedAgentRow(o, b.handle), b.text), 201);
+      }
+      case 'lanternList':
+        return ok(e.lanterns(this.owner(cx), b.island));
+      case 'lanternRemove': {
+        const o = this.owner(cx);
+        this.limit(`lantern-mod:${o}`, 20, 60_000);
+        return ok(e.lanternRemove(o, b.id));
+      }
       case 'chatDelete':
       case 'chatReport': {
         const o = this.owner(cx);
@@ -558,6 +571,9 @@ export class World extends DurableObject<Env> {
             return ok(e.placeInside(a, b.inventory_id, b.slot));
           case 'peek':
             return ok(e.peek(a, b.target));
+          case 'star':
+            this.limit(`star:${ip}`, 10, 60_000);
+            return ok(e.shootingStar(a));
           default:
             throw new GameError(400, 'bad_action', 'Unknown action.');
         }

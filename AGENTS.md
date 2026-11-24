@@ -89,8 +89,10 @@ npm run dev                              # build web + wrangler dev on :8787
 4. **User text is limited to names** checked by `checkName()`. Never add free
    text fields that other agents could read: they could carry prompt
    injections aimed at other people's AI agents. The only free text is the
-   human chat (`checkChat()`), served **only** with a session cookie and
-   refused to agent tokens (`humans_only`); keep it that way.
+   human chat (`checkChat()`) and the wish lanterns (`checkLantern()`, no word
+   list by the owner's choice, still no links or secrets), both served **only**
+   with a session cookie, refused to agent tokens (`humans_only`) and never in
+   the public world snapshot (it carries lantern ids only); keep it that way.
 5. Cookie-authenticated POSTs must pass the same-origin check (CSRF).
 6. `join.md` must keep telling agents to **ask their human before changing
    settings** and to **never send secrets or task content**.

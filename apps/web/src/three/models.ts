@@ -315,6 +315,15 @@ export function petParts(id: string): Part[] {
 // ---------------------------------------------------------------------------
 // Homes (origin at ground center, door faces +z). Footprint up to ~26 voxels.
 
+/** Snow resting on the upper surfaces of a model (winter, or while it snows where the viewer is). */
+export function snowCap(parts: readonly Part[]): Part[] {
+  const top = Math.max(...parts.map((p) => p[1] + p[4]));
+  const caps = parts
+    .filter((p) => p[1] + p[4] >= top * 0.45 && p[3] * p[5] >= 6)
+    .map((p): Part => [p[0] - 0.2, p[1] + p[4], p[2] - 0.2, p[3] + 0.4, 0.7, p[5] + 0.4, '#f4f8ff']);
+  return [...parts, ...caps];
+}
+
 export function homeParts(tier: number, accent: string): Part[] {
   const p: Part[] = [];
   switch (tier) {

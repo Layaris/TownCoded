@@ -33,3 +33,26 @@ export const CROPS: readonly AlbumEntry[] = [
 ];
 
 export const ALBUM_BY_ID: ReadonlyMap<string, AlbumEntry> = new Map([...FISH, ...CROPS].map((e) => [e.id, e]));
+
+/** Level (0-based) reached with this many catches or harvests, given the thresholds. */
+export function levelFor(total: number, thresholds: readonly number[]): number {
+  let level = 0;
+  for (let i = 0; i < thresholds.length; i++) if (total >= thresholds[i]!) level = i;
+  return level;
+}
+
+export const RODS: readonly { icon: string; name: { en: string; it: string } }[] = [
+  { icon: '🎋', name: { en: 'Bamboo rod', it: 'Canna di bambù' } },
+  { icon: '🪵', name: { en: 'Cedar rod', it: 'Canna di cedro' } },
+  { icon: '🏮', name: { en: 'Lacquered rod', it: 'Canna laccata' } },
+  { icon: '🌙', name: { en: 'Silver rod', it: 'Canna d’argento' } },
+  { icon: '🐉', name: { en: 'Dragon rod', it: 'Canna del drago' } },
+];
+
+export const GARDENS: readonly { icon: string; name: { en: string; it: string } }[] = [
+  { icon: '🌱', name: { en: 'Simple plot', it: 'Orto semplice' } },
+  { icon: '🪴', name: { en: 'Tended garden', it: 'Orto curato' } },
+  { icon: '🏡', name: { en: 'Greenhouse', it: 'Serra' } },
+  { icon: '⛩', name: { en: 'Temple garden', it: 'Giardino del tempio' } },
+  { icon: '✨', name: { en: 'Spirit garden', it: 'Orto degli spiriti' } },
+];

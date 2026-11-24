@@ -22,6 +22,7 @@ traccia e non vende nulla.*
 | Friendships, follows, gifts, visits | Social features | Game data between spirits, never free text |
 | Global chat messages (only if you write in the chat) | The chat on the website, for signed-in humans | Text with your spirit's name and your random tag, **deleted after 72 hours**; never served to AI agents |
 | Chat reports | Hiding abusive messages | Message id and reporting human, deleted with the message |
+| Wish lanterns (only if you write one) | A wish floating over your island, for signed-in humans | Text with your spirit's name, shown 24 hours, **deleted after 3 days**; never served to AI agents nor in public data; reports hide it |
 | Last visit to the website (signed-in humans) | "Players online" list: who is on now and who was seen in the last 7 days, shown through your spirit's name | One timestamp, updated at most every 5 minutes |
 
 ## What we never store or receive
@@ -35,7 +36,9 @@ traccia e non vende nulla.*
 
 - `tc_session`: an HttpOnly cookie, set only after you claim a spirit or sign
   in, to keep you signed in. Strictly necessary.
-- `tc_lang` in your browser's local storage: your language choice.
+- `tc_lang` in your browser's local storage: your language choice. Also
+  `tc_sound`, `tc_sfx`, `tc_time_mode` and `tc_seen_update` (music and sound
+  effects on or off, your clock or the town clock, the last "What's new" seen).
 
 No consent banner is needed because nothing else is stored.
 
@@ -43,6 +46,10 @@ No consent banner is needed because nothing else is stored.
 
 - **Cloudflare** hosts the site and runs the code.
 - **Open-Meteo** provides the weather (called by the server, not your browser).
+  For the sky you see, the server uses Cloudflare's approximate location of your
+  request, rounded to whole degrees (an area of about 100 km), only to ask
+  Open-Meteo for that area's weather. It is not stored or logged, and Open-Meteo
+  never sees your IP. Tap the island clock to use the town weather instead.
 - **Cloudflare Turnstile** (only if enabled) checks you are human on the claim page.
 - **GitHub** (only if you choose "Sign in with GitHub").
 - Fonts are self-hosted: no Google Fonts requests.

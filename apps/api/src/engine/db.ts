@@ -517,6 +517,28 @@ export const MIGRATIONS: string[][] = [
     )`,
     `ALTER TABLE agents ADD COLUMN daily_full INTEGER NOT NULL DEFAULT 0`,
   ],
+  // 23: wish lanterns (free text from humans only, never served to agents) and the daily shooting star.
+  [
+    `CREATE TABLE lanterns (
+      id INTEGER PRIMARY KEY,
+      island_id INTEGER NOT NULL,
+      owner_id INTEGER NOT NULL,
+      agent_id INTEGER NOT NULL,
+      text TEXT NOT NULL,
+      at INTEGER NOT NULL,
+      day TEXT NOT NULL,
+      reports INTEGER NOT NULL DEFAULT 0,
+      hidden INTEGER NOT NULL DEFAULT 0
+    )`,
+    `CREATE INDEX lanterns_island ON lanterns (island_id, at)`,
+    `CREATE INDEX lanterns_owner_day ON lanterns (owner_id, day)`,
+    `CREATE TABLE lantern_reports (
+      lantern_id INTEGER NOT NULL,
+      owner_id INTEGER NOT NULL,
+      PRIMARY KEY (lantern_id, owner_id)
+    )`,
+    `ALTER TABLE agents ADD COLUMN star_day TEXT`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

@@ -3,10 +3,14 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import type { AgentView, WorldSnapshot } from '@towncoded/shared';
+import type { AgentView, Weather, WorldSnapshot } from '@towncoded/shared';
 import { Character } from './Character';
 import { DistantIsland, Island, type Resident } from './Island';
-import { Atmosphere, Clouds, FestivalFx, WeatherFx, Yokai, nightAmount, townHour } from './Atmosphere';
+import { Atmosphere, Clouds, FestivalFx, WeatherFx, Yokai, nightAmount } from './Atmosphere';
+import { skyHour, type TimeMode } from '../viewerSky';
+import { Fireworks } from './Celebrations';
+import { play } from '../sfx';
+import { Lanterns, Rainbow, ShootingStars, SkyFerry } from './SpecialNights';
 import { campSpot, plotToWorld, workSpot } from './layout';
 import { homeParts } from './models';
 import { Vox } from './Vox';
@@ -23,11 +27,31 @@ export interface SceneProps {
   lang: 'en' | 'it';
   /** Stop drawing the island (a home is open on top): saves the phone's GPU for the room. */
   paused?: boolean;
+  /** Whose clock and weather draw the sky: the viewer's own (default) or the town's. */
+  timeMode?: TimeMode;
+  weather?: Weather | null;
+  /** A shooting star was caught, or a wish lantern tapped (full view only). */
+  onStar?: () => void;
+  onLantern?: (id: number) => void;
   /** Handles whose names always show (the viewer's own and followed spirits). */
   highlight?: string[];
 }
 
 const CENTER = new THREE.Vector3(0, 0, 0);
+
+/** Feed events that throw a party: over the spirit's home, or in the island centre for shared wins. */
+const PARTY_AT_HOME = new Set(['rank_up', 'home', 'legendary_catch', 'best_home']);
+const PARTY_AT_CENTER = new Set(['work_done', 'raid_defeated', 'island_event']);
+const PARTY_BADGES = new Set(['fish_album', 'crop_album', 'daily_regular', 'clan_war_win', 'weekly_champion']);
+const PARTY_MS = 14_000;
+const PARTY_GUESTS = 6;
+
+interface Party {
+  id: number;
+  at: THREE.Vector3;
+  until: number;
+  host: string | null;
+}
 
 interface Placed {
   agent: AgentView;
@@ -84,7 +108,7 @@ export function WorldScene(props: SceneProps) {
   );
 }
 
-function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, onHome, lang, highlight }: SceneProps) {
+function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, onHome, lang, highlight, timeMode = 'local', weather: viewerWeather, onStar, onLantern }: SceneProps) {
   const [now, setNow] = useState(() => Date.now() + clockOffset);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now() + clockOffset), 5000);
@@ -93,15 +117,74 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
   // Preview overrides for testing visuals: ?hour=22&weather=rain&season=yuki (client-side only).
   const preview = useMemo(() => new URLSearchParams(location.search), []);
   const hourParam = Number(preview.get('hour'));
-  const hour = preview.has('hour') && hourParam >= 0 && hourParam < 24 ? hourParam : townHour(now);
+  const hour = preview.has('hour') && hourParam >= 0 && hourParam < 24 ? hourParam : skyHour(now, timeMode);
   const night = nightAmount(hour);
   const seasonParam = preview.get('season');
   const season = (['sakura', 'matsuri', 'momiji', 'yuki'] as const).find((x) => x === seasonParam) ?? world.season.theme;
   const weatherParam = preview.get('weather');
   const weather = (['clear', 'cloudy', 'fog', 'rain', 'snow', 'storm'] as const).find((x) => x === weatherParam)
     ? { kind: weatherParam as 'rain', temperatureC: 12, windSpeed: 5, isDay: night < 0.5, fetchedAt: now }
-    : world.weather;
+    : viewerWeather !== undefined
+      ? viewerWeather
+      : world.weather;
   const placed = useMemo(() => placeAgents(world), [world]);
+  // Deep night where the viewer is: spirits that are not working go inside their home (their light goes out).
+  const asleep = night >= 0.85;
+  const slotByTag = useMemo(() => new Map(world.plots.map((p) => [p.ownerTag, p.slot])), [world]);
+  // Celebrations: new feed events (seen live, not old ones on page load) throw a short party.
+  const [parties, setParties] = useState<Party[]>([]);
+  const seenFeed = useRef<Set<number> | null>(null);
+  useEffect(() => {
+    const first = seenFeed.current == null;
+    const seen = (seenFeed.current ??= new Set());
+    const serverNow = Date.now() + clockOffset;
+    const fresh: Party[] = [];
+    for (const e of world.feed) {
+      if (seen.has(e.id)) continue;
+      seen.add(e.id);
+      if (first || e.at < serverNow - 90_000) continue;
+      const atHome = PARTY_AT_HOME.has(e.type) || (e.type === 'badge' && PARTY_BADGES.has(String(e.data.badge)));
+      if (!atHome && !PARTY_AT_CENTER.has(e.type)) continue;
+      const host = atHome ? world.agents.find((a) => a.handle === e.agent) : undefined;
+      const slot = host?.ownerTag ? slotByTag.get(host.ownerTag) : undefined;
+      fresh.push({ id: e.id, at: slot !== undefined ? plotToWorld(slot, 0, -1.1) : new THREE.Vector3(0, 2, 0), until: Date.now() + PARTY_MS, host: host?.handle ?? null });
+    }
+    // ?party=1 (client-side preview): a party at the first resident's home.
+    if (first && preview.get('party') === '1') {
+      const host = world.agents.find((a) => a.ownerTag && slotByTag.has(a.ownerTag));
+      if (host) fresh.push({ id: -1, at: plotToWorld(slotByTag.get(host.ownerTag!)!, 0, -1.1), until: Date.now() + 10 * PARTY_MS, host: host.handle });
+    }
+    if (fresh.length) {
+      setParties((cur) => [...cur.filter((p) => p.until > Date.now()), ...fresh].slice(-3));
+      if (mode === 'full') [0, 1600, 3300, 5200].forEach((ms) => setTimeout(() => play('firework'), ms));
+    }
+  }, [world.feed]);
+  const liveParties = parties.filter((p) => p.until > now - clockOffset);
+
+  const shown = useMemo(() => {
+    const out = placed.map((p) => {
+      const slot = p.agent.ownerTag ? slotByTag.get(p.agent.ownerTag) : undefined;
+      const goesIn = asleep && slot !== undefined && (p.agent.status === 'home' || p.agent.status === 'sleeping');
+      return goesIn ? { ...p, target: plotToWorld(slot!, 0, -0.35), wander: null as Placed['wander'], inside: true } : { ...p, inside: false };
+    });
+    // The nearest idle spirits (even sleepy ones: fireworks wake the neighbours) gather around and cheer.
+    const taken = new Set<string>();
+    for (const party of liveParties) {
+      const guests = out
+        .filter((p) => !taken.has(p.agent.handle) && (p.agent.status === 'home' || p.agent.status === 'sleeping' || p.agent.handle === party.host))
+        .sort((a, b) => a.target.distanceTo(party.at) - b.target.distanceTo(party.at))
+        .slice(0, PARTY_GUESTS);
+      guests.forEach((g, i) => {
+        taken.add(g.agent.handle);
+        const a = (i / Math.max(1, guests.length)) * Math.PI * 2;
+        const spot = new THREE.Vector3(party.at.x + Math.cos(a) * 2.2, 0, party.at.z + Math.sin(a) * 2.2);
+        const idx = out.indexOf(g);
+        out[idx] = { ...g, target: spot, wander: null, lookAt: party.at, inside: false, agent: { ...g.agent, emote: 'cheer', emoteUntil: party.until } };
+      });
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placed, slotByTag, asleep, liveParties.map((p) => p.id).join(',')]);
   // The first spirit of each human names its plot; windows light up while any of them works.
   const residents = useMemo(() => {
     const m = new Map<string, Resident>();
@@ -145,12 +228,13 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
         event={world.island.event ?? null}
         banners={world.island.banners ?? []}
         onHome={full ? onHome : undefined}
+        snowy={season === 'yuki' || weather?.kind === 'snow'}
       />
       {Array.from({ length: Math.ceil(waitingCount / 2) }, (_, i) => {
         const p = campSpot(i * 2);
         return <Vox key={i} model={`home:0:#9ad0ec`} parts={() => homeParts(0, '#9ad0ec')} position={[p.x * 1.06, 0, p.z * 1.06]} rotation={[0, Math.atan2(-p.x, -p.z), 0]} scale={0.7} />;
       })}
-      {placed.map((p) => (
+      {shown.map((p) => (
         <Character
           key={p.agent.handle}
           agent={p.agent}
@@ -169,9 +253,17 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
           labelLift={p.agent.status === 'working' && workers.length > 3 ? (workers.indexOf(p.agent.handle) % 3) * 0.32 : 0}
           labelOnHover={!compact && p.agent.status === 'working' && workers.length > 6}
           now={now}
+          inside={p.inside}
         />
       ))}
+      {liveParties.map((p) => (
+        <Fireworks key={p.id} at={p.at} until={p.until} night={night} />
+      ))}
       <WeatherFx weather={weather} season={season} night={night} />
+      {full && <ShootingStars active={night >= 0.85 && weather?.kind !== 'rain' && weather?.kind !== 'storm'} onCatch={() => onStar?.()} />}
+      {night < 0.3 && weather?.kind === 'rain' && <Rainbow />}
+      <SkyFerry night={night} />
+      {(world.island.lanterns?.length ?? 0) > 0 && <Lanterns items={world.island.lanterns!} night={night} onPick={(id) => onLantern?.(id)} />}
       {(world.festival || preview.get('festival') === '1') && <FestivalFx night={night} />}
       <Clouds seed={`clouds-${world.island.id}`} />
       {world.raid && <Yokai raid={world.raid} lang={lang} showLabel={full && !compact} />}

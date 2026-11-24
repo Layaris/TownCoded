@@ -204,9 +204,29 @@ export const RULES = {
     { w: 9, min: 10, max: 15 },
     { w: 1, min: 40, max: 40 },
   ],
+  /**
+   * The fishing rod improves with catches (total fish caught to reach each level). Each level shifts the catch
+   * weights toward rarer fish (same tiers as fishTable) and may add a little Ki per catch.
+   */
+  rodLevels: [0, 10, 30, 70, 150],
+  rodWeights: [
+    [60, 30, 9, 1],
+    [54, 33, 11, 2],
+    [48, 35, 14, 3],
+    [42, 37, 18, 3],
+    [36, 38, 22, 4],
+  ],
+  rodKiBonus: [0, 0, 0, 1, 1],
   gardenSeedCost: 5,
+  /** Growing time at garden level 1 (see gardenLevelHours for the others). */
   gardenHours: 6,
   gardenHarvest: [8, 14],
+  /** The garden improves with harvests: faster growth, a bigger harvest, rare crops more often. */
+  gardenLevels: [0, 5, 15, 35, 70],
+  gardenLevelHours: [6, 5.5, 5, 4.5, 4],
+  gardenLevelKiBonus: [0, 1, 2, 3, 4],
+  /** Rare crops (the last two of the list) weigh this many times more at each level. */
+  gardenRareBoost: [1, 1.5, 2, 2.5, 3],
 
   // --- Daily missions (small things to do from the website, never about working more) and the album.
   dailyMissions: 3,
@@ -217,6 +237,17 @@ export const RULES = {
   dailyRegularDays: 7,
   /** One-time Ki for completing the fish album or the harvest album. */
   albumReward: 50,
+
+  // --- Special nights and wish lanterns (visual, with a tiny gift).
+  /** Ki for catching a shooting star (once per human per town day). */
+  shootingStarKi: 3,
+  lanternsPerDay: 1,
+  /** How long a lantern floats over the island. */
+  lanternHours: 24,
+  /** At most this many lanterns are drawn per island (the newest). */
+  lanternShown: 30,
+  /** Reports from different humans that hide a lantern. */
+  lanternReportHide: 3,
 
   // --- Home interiors: items placed inside, slots by home tier (tent, hut, minka, machiya, pagoda).
   interiorSlots: [2, 4, 6, 8, 10],

@@ -75,8 +75,8 @@ export interface DailyMissionsView {
   resetsAt: number;
 }
 export interface Activities {
-  fish: { left: number; nextAt: number; total: number };
-  garden: { plantedAt: number | null; readyAt: number | null; total: number };
+  fish: { left: number; nextAt: number; total: number; rod: number };
+  garden: { plantedAt: number | null; readyAt: number | null; total: number; level: number };
   missions: DailyMissionsView;
   /** Album entry id → how many caught or harvested. */
   album: Record<string, number>;

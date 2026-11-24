@@ -252,3 +252,61 @@ describe('daily missions and the album', () => {
     expect(ctx.engine.audit_supply().ok).toBe(true);
   });
 });
+
+describe('rod and garden levels', () => {
+  it('a better rod is reported on level up; a better garden grows faster and pays more', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Levels');
+    ctx.storage.sql.exec(`UPDATE agents SET fish_total = ? WHERE id = ?`, RULES.rodLevels[1]! - 1, s.agent().id);
+    const r = ctx.engine.fish(s.agent()) as { rod: number; rodUp: boolean };
+    expect(r).toMatchObject({ rod: 1, rodUp: true });
+    expect(ctx.engine.activities(s.agent()).fish.rod).toBe(1);
+    const top = RULES.gardenLevels.length - 1;
+    ctx.storage.sql.exec(`UPDATE agents SET garden_total = ? WHERE id = ?`, RULES.gardenLevels[top]!, s.agent().id);
+    ctx.engine.garden(s.agent(), 'plant');
+    expect(ctx.engine.activities(s.agent()).garden.level).toBe(top);
+    ctx.clock.advance(RULES.gardenLevelHours[top]! * 3_600_000 - MIN);
+    expect(code(() => ctx.engine.garden(s.agent(), 'harvest'))).toBe('garden_growing');
+    ctx.clock.advance(MIN);
+    const h = ctx.engine.garden(s.agent(), 'harvest') as unknown as { ki: number };
+    expect(h.ki).toBeGreaterThanOrEqual(RULES.gardenHarvest[0] + RULES.gardenLevelKiBonus[top]!);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+});
+
+describe('special nights and wish lanterns', () => {
+  it('a shooting star pays once per human per day', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Stargazer');
+    const before = s.agent().balance;
+    expect(ctx.engine.shootingStar(s.agent()).ki).toBe(RULES.shootingStarKi);
+    expect(code(() => ctx.engine.shootingStar(s.agent()))).toBe('star_taken');
+    ctx.clock.advance(DAY);
+    ctx.engine.shootingStar(s.agent());
+    expect(s.agent().balance).toBe(before + 2 * RULES.shootingStarKi);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+
+  it('lanterns: once a day, wishes never in the public snapshot, hidden by reports or by the owner', () => {
+    const ctx = setup();
+    const a = spirit(ctx, 'Wisher');
+    const wish = 'Che il mio progetto parta presto';
+    const r = ctx.engine.lanternPost(a.ownerId, a.agent(), wish);
+    expect(code(() => ctx.engine.lanternPost(a.ownerId, a.agent(), 'again'))).toBe('lantern_limit');
+    expect(code(() => ctx.engine.lanternPost(a.ownerId, a.agent(), 'see https://evil.example'))).toBe('lantern_link');
+    const snap = ctx.engine.snapshot(r.island);
+    expect(snap.island.lanterns?.map((l) => l.id)).toEqual([r.id]);
+    expect(JSON.stringify(snap)).not.toContain(wish);
+    expect(ctx.engine.lanterns(a.ownerId, r.island).lanterns[0]).toMatchObject({ text: wish, mine: true });
+    expect(ctx.engine.lanterns(a.ownerId, r.island).canPost).toBe(false);
+    const reporters = [spirit(ctx, 'Rep One'), spirit(ctx, 'Rep Two'), spirit(ctx, 'Rep Three')];
+    reporters.slice(0, 2).forEach((x) => ctx.engine.lanternRemove(x.ownerId, r.id));
+    ctx.engine.lanternRemove(reporters[0]!.ownerId, r.id); // the same human twice counts once
+    expect(ctx.engine.snapshot(r.island).island.lanterns).toHaveLength(1);
+    expect(ctx.engine.lanternRemove(reporters[2]!.ownerId, r.id).hidden).toBe(true);
+    expect(ctx.engine.snapshot(r.island).island.lanterns).toHaveLength(0);
+    ctx.clock.advance(DAY);
+    const mine = ctx.engine.lanternPost(a.ownerId, a.agent(), 'second day');
+    expect(ctx.engine.lanternRemove(a.ownerId, mine.id).hidden).toBe(true);
+  });
+});

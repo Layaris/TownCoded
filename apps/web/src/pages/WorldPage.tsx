@@ -4,14 +4,19 @@ import { ARCHETYPES, ITEM_BY_ID, PUBLIC_WORKS, RANKS, RULES, TRADES, WORK_BY_ID,
 import { duration, fmt, timeAgo, useLang } from '../i18n';
 import { navigate } from '../router';
 import { useWorld } from '../useWorld';
-import { api, ApiError, type Leaderboard, type SessionInfo } from '../api';
+import { api, ApiError, type Activities, type Leaderboard, type SessionInfo } from '../api';
 import { Hint } from '../components/Hint';
 import { TopNav } from '../components/TopNav';
 import { Modal } from '../components/Modal';
 import { InteriorPanel } from '../components/InteriorPanel';
+import { ActivitiesPanel } from '../components/ActivitiesPanel';
+import { DailyMissions } from '../components/DailyMissions';
+import { LanternModal, LanternWriter, useLanterns } from '../components/Lanterns';
+import { play, sfxLabel, useSfx } from '../sfx';
 import { RankGrid } from '../components/Ranks';
 import { enrich, RARITY } from '../components/feed';
-import { nightAmount, townHour } from '../three/Atmosphere';
+import { nightAmount } from '../three/Atmosphere';
+import { skyHour, useViewerSky } from '../viewerSky';
 import { setSoundPref, soundPref, startAmbient, stopAmbient } from '../sound';
 
 const WorldScene = lazy(() => import('../three/WorldScene').then((m) => ({ default: m.WorldScene })));
@@ -70,6 +75,32 @@ export default function WorldPage({ island }: { island: number }) {
   };
   // Walk-in homes: the handle of the spirit whose home is open from inside.
   const [inside, setInside] = useState<string | null>(null);
+  // Fishing, garden, missions and lanterns from the island; a dot on the button when something is ready.
+  const [playOpen, setPlayOpen] = useState(false);
+  const [acts, setActs] = useState<Activities | null>(null);
+  const [lanternFocus, setLanternFocus] = useState<number | null | undefined>(undefined);
+  const [toast, setToast] = useState<string | null>(null);
+  const [sfx, toggleSfx] = useSfx();
+  const myHandle = mine[0]?.handle ?? null;
+  useEffect(() => {
+    if (!myHandle || playOpen) return;
+    api.get<Activities>(`/session/activities/${myHandle}`).then(setActs).catch(() => setActs(null));
+  }, [myHandle, playOpen]);
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 4500);
+    return () => clearTimeout(id);
+  }, [toast]);
+  const catchStar = async () => {
+    play('star');
+    if (!myHandle) return setToast(t.stars.signIn);
+    try {
+      const r = await api.post<{ ki: number }>('/session/act', { handle: myHandle, action: 'star' });
+      setToast(t.stars.caught(r.ki));
+    } catch (e) {
+      setToast(e instanceof ApiError && e.code === 'star_taken' ? t.stars.already : t.common.error);
+    }
+  };
   const [sheetOpen, setSheetOpen] = useState(false);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -77,6 +108,7 @@ export default function WorldPage({ island }: { island: number }) {
     return () => clearInterval(id);
   }, []);
   const serverNow = now + clockOffset;
+  const sky = useViewerSky(world?.weather);
 
   if (!world) {
     return (
@@ -88,10 +120,10 @@ export default function WorldPage({ island }: { island: number }) {
   }
 
   const agent = selected ? world.agents.find((a) => a.handle === selected) ?? null : null;
-  const hour = townHour(serverNow);
+  const hour = skyHour(serverNow, sky.mode);
   const night = nightAmount(hour);
   const phase = night >= 1 ? t.world.night : night <= 0 ? t.world.day : hour < 12 ? t.world.dawn : t.world.dusk;
-  const clock = new Intl.DateTimeFormat(lang, { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(serverNow);
+  const clock = new Intl.DateTimeFormat(lang, { ...(sky.mode === 'town' ? { timeZone: 'Europe/Rome' } : {}), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(serverNow);
 
   return (
     <div className="world-page">
@@ -110,7 +142,11 @@ export default function WorldPage({ island }: { island: number }) {
             }}
             lang={lang}
             highlight={[...mine, ...followed].map((m) => m.handle)}
-            paused={inside != null}
+            timeMode={sky.mode}
+            weather={sky.weather}
+            onStar={catchStar}
+            onLantern={(id) => setLanternFocus(id)}
+            paused={inside != null || playOpen || lanternFocus !== undefined}
           />
         </Suspense>
       </div>
@@ -118,13 +154,25 @@ export default function WorldPage({ island }: { island: number }) {
         overlay
         hud={
           <>
-            <span className="hud-pill panel">
+            <button
+              className="hud-pill panel btn"
+              onClick={sky.toggle}
+              title={sky.mode === 'local' ? t.world.timeLocal : t.world.timeTown}
+              aria-label={sky.mode === 'local' ? t.world.timeLocal : t.world.timeTown}
+            >
+              {sky.mode === 'town' && <span aria-hidden="true">🏯</span>}
               <span className="clock">{clock}</span>
               <span className="dim lbl">{phase}</span>
-            </span>
-            {world.weather && (
+            </button>
+            {myHandle && (
+              <button className="hud-pill panel btn play-pill" onClick={() => setPlayOpen(true)} aria-label={t.play.open} title={t.play.open}>
+                🎣🌱
+                {acts && playReady(acts, serverNow) && <span className="dot" aria-label={t.play.ready} />}
+              </button>
+            )}
+            {sky.weather && (
               <span className="hud-pill panel">
-                {WEATHER_ICON[world.weather.kind]} {world.weather.temperatureC}°
+                {WEATHER_ICON[sky.weather.kind]} {sky.weather.temperatureC}°
               </span>
             )}
             <span className="hud-pill panel" title={t.world.season}>
@@ -159,6 +207,9 @@ export default function WorldPage({ island }: { island: number }) {
             </button>
             <button className="hud-pill panel btn" onClick={toggleSound} aria-pressed={sound} aria-label={sound ? t.sound.on : t.sound.off} title={soundPref() ? t.sound.on : t.sound.off}>
               {sound ? '🔊' : '🔈'}
+            </button>
+            <button className="hud-pill panel btn" onClick={toggleSfx} aria-pressed={sfx} aria-label={sfx ? t.activities.sfxOff : t.activities.sfxOn} title={sfx ? t.activities.sfxOff : t.activities.sfxOn}>
+              {sfxLabel(sfx)}
             </button>
             {world.festival && (
               <span className="hud-pill panel festival-pill" title={`${t.festival.ends} ${duration(world.festival.endsAt - serverNow, lang)}`}>
@@ -237,6 +288,13 @@ export default function WorldPage({ island }: { island: number }) {
           onEnter={() => setInside(agent.handle)}
           onClose={() => setSelected(null)}
         />
+      )}
+      {playOpen && myHandle && <PlayModal handle={myHandle} island={world.island.id} onClose={() => setPlayOpen(false)} />}
+      {lanternFocus !== undefined && <LanternModal island={world.island.id} focus={lanternFocus} onClose={() => setLanternFocus(undefined)} />}
+      {toast && (
+        <div className="world-toast" role="status">
+          {toast}
+        </div>
       )}
       {inside && (
         <HomeModal
@@ -368,6 +426,40 @@ function Resident({ agent, world, selected, onClick }: { agent: AgentView; world
         </div>
       </div>
     </div>
+  );
+}
+
+/** Fishing ready (a cast left and rested) or a harvest waiting. */
+function playReady(a: Activities, now: number): boolean {
+  return (a.fish.left > 0 && a.fish.nextAt <= now) || (a.garden.readyAt != null && a.garden.readyAt <= now);
+}
+
+/** Everything to do from the island without opening "My spirits": missions, fishing, garden, a lantern. */
+function PlayModal({ handle, island, onClose }: { handle: string; island: number; onClose: () => void }) {
+  const { t } = useLang();
+  const [tick, setTick] = useState(0);
+  const lanterns = useLanterns(island, tick);
+  const go = (m: string) => {
+    if (m === 'fish' || m === 'garden') document.querySelector('.play-modal .fishing-water')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    else if (m === 'decorate') navigate('/me');
+    else onClose();
+  };
+  return (
+    <Modal title={`🎣 ${t.play.open}`} onClose={onClose}>
+      <div className="stack play-modal" style={{ gap: 12 }}>
+        <DailyMissions handle={handle} refresh={tick} onGo={go} />
+        <ActivitiesPanel handle={handle} onChange={() => setTick((n) => n + 1)} />
+        <div className="panel" style={{ padding: 12 }}>
+          <b>🏮 {t.lanterns.write}</b>
+          <p className="faint" style={{ margin: '4px 0 8px', fontSize: 13 }}>{t.lanterns.tap}</p>
+          {lanterns == null ? null : lanterns.canPost ? (
+            <LanternWriter handle={handle} onDone={() => setTick((n) => n + 1)} />
+          ) : (
+            <p className="dim" style={{ margin: 0 }}>{t.lanterns.used}</p>
+          )}
+        </div>
+      </div>
+    </Modal>
   );
 }
 

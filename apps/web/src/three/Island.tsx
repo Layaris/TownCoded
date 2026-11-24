@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { Billboard, Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, type IslandEvent, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
-import { DECOR_SPOTS, bannerParts, decorParts, eventParts, gardenParts, homeParts, petParts, treeParts, workParts } from './models';
+import { DECOR_SPOTS, bannerParts, decorParts, eventParts, gardenParts, homeParts, petParts, snowCap, treeParts, workParts } from './models';
 import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, plotPlacement, plotToWorld, polar, workPlace } from './layout';
 import { Terrain } from './Terrain';
 import { V, glowMaterial, glowTexture, seeded } from './voxel';
@@ -39,9 +39,11 @@ interface IslandProps {
   banners?: { tag: string; color: string; emblem: string }[];
   /** Tapping a home opens it from inside (by owner tag). */
   onHome?: (ownerTag: string) => void;
+  /** Winter or snowing where the viewer is: snow rests on the roofs. */
+  snowy?: boolean;
 }
 
-export function Island({ residents, ascension, plots, completed, work, season, night, lang, seed, showLabels, compact = false, focusTag = null, event = null, banners = [], onHome }: IslandProps) {
+export function Island({ residents, ascension, plots, completed, work, season, night, lang, seed, showLabels, compact = false, focusTag = null, event = null, banners = [], onHome, snowy = false }: IslandProps) {
   const done = useMemo(() => new Set(completed), [completed]);
   const plotKey = plots.map((p) => `${p.slot}:${p.color}`).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -53,7 +55,7 @@ export function Island({ residents, ascension, plots, completed, work, season, n
       <GreatTree season={season} />
       <Scenery season={season} seed={seed} />
       {plots.map((p) => (
-        <Plot key={p.slot} plot={p} season={season} night={night} resident={residents?.get(p.ownerTag)} showLabel={showLabels && (!compact || p.ownerTag === focusTag)} onHome={onHome} />
+        <Plot key={p.slot} plot={p} season={season} night={night} resident={residents?.get(p.ownerTag)} showLabel={showLabels && (!compact || p.ownerTag === focusTag)} onHome={onHome} snowy={snowy} />
       ))}
       <Works done={done} night={night} />
       {work && <Construction work={work} lang={lang} showLabel={showLabels && !compact} />}
@@ -154,17 +156,18 @@ function Scenery({ season, seed }: { season: SeasonTheme; seed: string }) {
   );
 }
 
-function Plot({ plot, season, night, resident, showLabel, onHome }: { plot: PlotView; season: SeasonTheme; night: number; resident?: Resident; showLabel: boolean; onHome?: (ownerTag: string) => void }) {
+function Plot({ plot, season, night, resident, showLabel, onHome, snowy }: { plot: PlotView; season: SeasonTheme; night: number; resident?: Resident; showLabel: boolean; onHome?: (ownerTag: string) => void; snowy?: boolean }) {
   const place = plotPlacement(plot.slot);
   const home = plotToWorld(plot.slot, 0, -1.1);
   const sign = plotToWorld(plot.slot, 1.9, 2.1);
-  // Windows light up while the spirit works (and every night once there is a real home).
-  const lit = resident?.working ? 1 : plot.home > 0 && night > 0.4 ? night : 0;
+  // Windows light up while the spirit works; at dusk and dawn the household is awake with the light on,
+  // in deep night the spirits sleep inside and the light goes out.
+  const lit = resident?.working ? 1 : plot.home > 0 && night > 0.4 && night < 0.85 ? night : 0;
   return (
     <group>
       <Vox
-        model={`home:${plot.home}:${plot.color}`}
-        parts={() => homeParts(plot.home, plot.color)}
+        model={`home:${plot.home}:${plot.color}${snowy ? ':snow' : ''}`}
+        parts={() => (snowy ? snowCap(homeParts(plot.home, plot.color)) : homeParts(plot.home, plot.color))}
         position={home}
         rotation={[0, place.ry, 0]}
         onClick={

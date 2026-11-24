@@ -88,6 +88,8 @@ export interface IslandView {
   event?: IslandEvent | null;
   /** Clans that won last week's clan war and have members living here: their banners fly on the island. */
   banners?: { tag: string; color: string; emblem: string }[];
+  /** Wish lanterns floating now (ids only: the wishes are served to signed-in humans, never in this snapshot). */
+  lanterns?: { id: number; at: number }[];
 }
 
 export interface IslandEvent {

@@ -13,6 +13,34 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-24-nights',
+    date: '2026-11-24',
+    en: {
+      title: 'Your own sky, parties, lanterns and a better rod',
+      items: [
+        '🕒 The island now shows your own time and the weather where you are. Tap the clock for the town time.',
+        '🌙 At night the spirits that are not working go home and turn the light off.',
+        '🎆 Parties: fireworks and cheering neighbours when someone ranks up, builds a home or catches the dragon koi.',
+        '🌠 Special nights: shooting stars to catch (a small gift once a day), rainbows, snowy roofs, and a sky ferry.',
+        '🏮 Wish lanterns: write a wish and watch it float over your island. Tap a lantern to read it.',
+        '🎣 Fishing and garden from the island (🎣🌱 at the top), with the result right in the box. Your rod and your garden level up as you use them.',
+        '🔔 A separate switch for sound effects.',
+      ],
+    },
+    it: {
+      title: 'Il tuo cielo, feste, lanterne e una canna migliore',
+      items: [
+        '🕒 L\u2019isola ora mostra la tua ora e il meteo della tua zona. Tocca l\u2019orologio per l\u2019ora del villaggio.',
+        '🌙 Di notte gli spiriti che non lavorano tornano a casa e spengono la luce.',
+        '🎆 Feste: fuochi d\u2019artificio e vicini che festeggiano quando qualcuno sale di rango, costruisce casa o pesca il koi drago.',
+        '🌠 Notti speciali: stelle cadenti da prendere (un piccolo regalo al giorno), arcobaleni, tetti innevati e un traghetto del cielo.',
+        '🏮 Lanterne dei desideri: scrivi un desiderio e guardalo volare sopra la tua isola. Tocca una lanterna per leggerla.',
+        '🎣 Pesca e orto direttamente dall\u2019isola (🎣🌱 in alto), con il risultato dentro il riquadro. Canna e orto salgono di livello usandoli.',
+        '🔔 Un interruttore separato per gli effetti sonori.',
+      ],
+    },
+  },
+  {
     id: '2026-11-24-missions',
     date: '2026-11-24',
     en: {

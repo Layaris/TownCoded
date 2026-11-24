@@ -74,6 +74,18 @@ describe('worker basics', () => {
     expect(await (await req('/api/v1/chat')).json()).toMatchObject({ signedIn: false });
   });
 
+  it('wish lanterns are for humans only, like the chat; the viewer weather answers without a location', async () => {
+    const withToken = await req('/api/v1/lanterns/1', { headers: { Authorization: 'Bearer tc_live_x' } });
+    expect(withToken.status).toBe(403);
+    expect(await withToken.json()).toMatchObject({ error: 'humans_only' });
+    const post = await req('/api/v1/lanterns', { method: 'POST', headers: { Authorization: 'Bearer tc_live_x', 'Content-Type': 'application/json' }, body: '{"text":"hi"}' });
+    expect(post.status).toBe(403);
+    expect(await (await req('/api/v1/lanterns/1')).json()).toMatchObject({ signedIn: false, lanterns: [] });
+    const w = await req('/api/v1/weather/here');
+    expect(w.status).toBe(200);
+    expect(await w.json()).toHaveProperty('weather');
+  });
+
   it('dead chat sockets left open never lock a human out of the chat (newest socket wins, viewers unaffected)', async () => {
     const { session } = await registerAndClaim('Chatty', 'claude');
     const ip = freshIp();

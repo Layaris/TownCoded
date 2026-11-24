@@ -1,25 +1,46 @@
 import { useEffect, useRef, useState } from 'react';
-import { ALBUM_BY_ID, CROPS, FISH, RULES, type AlbumEntry } from '@towncoded/shared';
+import { ALBUM_BY_ID, CROPS, FISH, GARDENS, RODS, RULES, type AlbumEntry } from '@towncoded/shared';
 import { api, ApiError, type Activities } from '../api';
 import { duration, useLang } from '../i18n';
+import { play, sfxLabel, useSfx } from '../sfx';
 
 type Rod = 'idle' | 'waiting' | 'bite' | 'reeling';
 /** How long the "❗ Pull!" window stays open. */
 const BITE_MS = 1300;
 
+interface Result {
+  icon: string;
+  title: string;
+  ki?: number;
+  isNew?: boolean;
+  up?: string;
+  bad?: boolean;
+}
+
+/** Progress to the next level, given the total done and the thresholds. */
+function progress(total: number, level: number, levels: readonly number[]) {
+  const next = levels[level + 1];
+  if (next == null) return null;
+  const from = levels[level]!;
+  return { done: total - from, need: next - from, left: next - total };
+}
+
 /**
  * Fishing at the island edge and a garden bed: small things to do from the phone.
  * Fishing is a timing game played in the browser; the server still decides the catch and enforces the
  * daily casts and the rest time, so skipping the game gains nothing. A missed bite costs no cast.
+ * The rod and the garden get better with use (levels decided by the server from the totals).
  */
 export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange: () => void }) {
   const { t, lang } = useLang();
   const a = t.activities;
   const [data, setData] = useState<Activities | null>(null);
   const [rod, setRod] = useState<Rod>('idle');
-  const [msg, setMsg] = useState<string | null>(null);
+  const [fishOut, setFishOut] = useState<Result | null>(null);
+  const [gardenOut, setGardenOut] = useState<Result | null>(null);
   const [now, setNow] = useState(Date.now());
   const [showAlbum, setShowAlbum] = useState(false);
+  const [sfx, toggleSfx] = useSfx();
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const clear = () => {
     timers.current.forEach(clearTimeout);
@@ -35,31 +56,30 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
     };
   }, [handle]);
 
-  const act = async (body: Record<string, unknown>, done: (r: Record<string, unknown>) => string) => {
-    setMsg(null);
-    try {
-      const r = await api.post<Record<string, unknown>>('/session/act', { handle, ...body });
-      setMsg(done(r));
-      await load();
-      onChange();
-    } catch (e) {
-      setMsg(e instanceof ApiError ? e.message : t.common.error);
-    }
+  const post = async (body: Record<string, unknown>) => {
+    const r = await api.post<Record<string, unknown>>('/session/act', { handle, ...body });
+    await load();
+    onChange();
+    return r;
   };
+  const fail = (e: unknown): Result => ({ icon: '⚠️', title: e instanceof ApiError ? e.message : t.common.error, bad: true });
 
   const cast = () => {
     clear();
-    setMsg(null);
+    setFishOut(null);
     setRod('waiting');
+    play('cast');
     const wait = 2000 + Math.random() * 4000;
     timers.current.push(
       setTimeout(() => {
         setRod('bite');
+        play('bite');
         navigator.vibrate?.(80);
         timers.current.push(
           setTimeout(() => {
             setRod('idle');
-            setMsg(a.escaped);
+            setFishOut({ icon: '💨', title: a.escaped, bad: true });
+            play('escape');
           }, BITE_MS),
         );
       }, wait),
@@ -70,18 +90,51 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
     if (rod === 'waiting') {
       clear();
       setRod('idle');
-      setMsg(a.tooEarly);
+      setFishOut({ icon: '🫧', title: a.tooEarly, bad: true });
+      play('escape');
       return;
     }
     if (rod !== 'bite') return;
     clear();
     setRod('reeling');
-    await act({ action: 'fish' }, (r) => {
+    try {
+      const r = await post({ action: 'fish' });
       const kind = ALBUM_BY_ID.get(String(r.species));
-      const line = r.legendary ? a.legendary(Number(r.ki)) : a.caught(kind ? `${kind.icon} ${kind.name[lang]}` : '', Number(r.ki));
-      return r.newSpecies ? `${line} · ${a.newInAlbum}` : line;
-    });
+      const rodUp = r.rodUp ? RODS[Number(r.rod)] : null;
+      setFishOut({
+        icon: kind?.icon ?? '🐟',
+        title: r.legendary ? a.legendaryTitle : (kind?.name[lang] ?? ''),
+        ki: Number(r.ki),
+        isNew: Boolean(r.newSpecies),
+        up: rodUp ? a.rodUp(`${rodUp.icon} ${rodUp.name[lang]}`) : undefined,
+      });
+      play(rodUp ? 'levelup' : Number(r.tier) >= 2 ? 'rare' : 'catch');
+    } catch (e) {
+      setFishOut(fail(e));
+    }
     setRod('idle');
+  };
+  const gardenAct = async (step: 'plant' | 'harvest') => {
+    try {
+      const r = await post({ action: 'garden', step });
+      if (step === 'plant') {
+        setGardenOut({ icon: '🌰', title: a.planted });
+        play('plant');
+      } else {
+        const crop = ALBUM_BY_ID.get(String(r.crop));
+        const up = r.gardenUp ? GARDENS[Number(r.gardenLevel)] : null;
+        setGardenOut({
+          icon: crop?.icon ?? '🥕',
+          title: crop?.name[lang] ?? '',
+          ki: Number(r.ki),
+          isNew: Boolean(r.newCrop),
+          up: up ? a.gardenUp(`${up.icon} ${up.name[lang]}`) : undefined,
+        });
+        play(up ? 'levelup' : 'harvest');
+      }
+    } catch (e) {
+      setGardenOut(fail(e));
+    }
   };
 
   if (!data) return <p className="faint">{t.common.loading}</p>;
@@ -92,29 +145,39 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
   const pct = g.plantedAt != null && g.readyAt != null ? Math.min(100, ((now - g.plantedAt) / (g.readyAt - g.plantedAt)) * 100) : 0;
   const step = g.plantedAt == null ? 0 : growing ? 1 : 2;
   const plant = g.plantedAt == null ? '🟫' : !growing ? '🥕' : pct < 40 ? '🌰' : '🌱';
+  const rodInfo = RODS[data.fish.rod]!;
+  const rodNext = progress(Number(data.fish.total), data.fish.rod, RULES.rodLevels);
+  const gardenInfo = GARDENS[g.level]!;
+  const gardenNext = progress(Number(g.total), g.level, RULES.gardenLevels);
   const rodLabel =
     rod === 'bite' ? a.pull : rod === 'waiting' ? a.waiting : rod === 'reeling' ? '🎣…' : waitFish > 0 ? a.rest(duration(waitFish, lang)) : data.fish.left === 0 ? a.tomorrow : a.cast;
   return (
     <div className="stack" style={{ gap: 12 }}>
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn small" onClick={toggleSfx} aria-pressed={sfx} title={sfx ? a.sfxOff : a.sfxOn}>
+          {sfxLabel(sfx)} {a.sfx}
+        </button>
+      </div>
       <div className="panel" style={{ padding: 12 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <b>🎣 {a.fishing}</b>
           <span className="faint" style={{ fontSize: 12 }}>{a.fishLeft(data.fish.left, RULES.fishPerDay)}</span>
         </div>
-        <p className="faint" style={{ margin: '4px 0 0', fontSize: 13 }}>{a.fishHow}</p>
-        <button
-          type="button"
-          className={`fishing-water ${rod}`}
-          disabled={!canFish && rod === 'idle'}
-          onClick={tap}
-          aria-label={rodLabel}
-        >
-          <span className="float">{rod === 'bite' ? '❗' : '🎐'}</span>
-          {rod === 'bite' && <span className="ripple" />}
+        <Level icon={rodInfo.icon} name={rodInfo.name[lang]} level={data.fish.rod} max={RODS.length} next={rodNext} unit="🐟" hint={a.rodHint} />
+        <button type="button" className={`fishing-water ${rod}`} disabled={!canFish && rod === 'idle'} onClick={tap} aria-label={rodLabel}>
+          {fishOut && rod === 'idle' ? (
+            <ResultCard r={fishOut} />
+          ) : (
+            <>
+              <span className="float">{rod === 'bite' ? '❗' : '🎐'}</span>
+              {rod === 'bite' && <span className="ripple" />}
+            </>
+          )}
         </button>
         <button className={`btn small ${rod === 'bite' ? 'primary pull' : rod === 'waiting' ? '' : 'primary'}`} disabled={(!canFish && rod === 'idle') || rod === 'reeling'} onClick={tap}>
           {rodLabel}
         </button>
+        {rod === 'idle' && !fishOut && <p className="faint" style={{ margin: '8px 0 0', fontSize: 13 }}>{a.fishHow}</p>}
       </div>
       <div className="panel" style={{ padding: 12 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -123,13 +186,19 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
             {plant}
           </span>
         </div>
+        <Level icon={gardenInfo.icon} name={gardenInfo.name[lang]} level={g.level} max={GARDENS.length} next={gardenNext} unit="🧺" hint={a.gardenHint} />
+        {gardenOut && (
+          <div className="result-box">
+            <ResultCard r={gardenOut} />
+          </div>
+        )}
         <ol className="garden-steps">
           <li className={step === 0 ? 'on' : 'done'}>{a.step1(RULES.gardenSeedCost)}</li>
-          <li className={step === 1 ? 'on' : step > 1 ? 'done' : ''}>{a.step2(RULES.gardenHours)}</li>
-          <li className={step === 2 ? 'on' : ''}>{a.step3(RULES.gardenHarvest[0], RULES.gardenHarvest[1])}</li>
+          <li className={step === 1 ? 'on' : step > 1 ? 'done' : ''}>{a.step2(RULES.gardenLevelHours[g.level]!)}</li>
+          <li className={step === 2 ? 'on' : ''}>{a.step3(RULES.gardenHarvest[0] + RULES.gardenLevelKiBonus[g.level]!, RULES.gardenHarvest[1] + RULES.gardenLevelKiBonus[g.level]!)}</li>
         </ol>
         {step === 0 ? (
-          <button className="btn small primary" onClick={() => act({ action: 'garden', step: 'plant' }, () => a.planted)}>
+          <button className="btn small primary" onClick={() => gardenAct('plant')}>
             {a.plant(RULES.gardenSeedCost)}
           </button>
         ) : (
@@ -137,17 +206,12 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
             <div className="bar">
               <span style={{ width: `${pct}%` }} />
             </div>
-            <button className="btn small primary" disabled={growing} onClick={() => act({ action: 'garden', step: 'harvest' }, (r) => {
-                const crop = ALBUM_BY_ID.get(String(r.crop));
-                const line = a.harvestedCrop(crop ? `${crop.icon} ${crop.name[lang]}` : '', Number(r.ki));
-                return r.newCrop ? `${line} · ${a.newInAlbum}` : line;
-              })}>
+            <button className="btn small primary" disabled={growing} onClick={() => gardenAct('harvest')}>
               {growing ? a.growing(duration(g.readyAt! - now, lang)) : `🥕 ${a.harvest}`}
             </button>
           </div>
         )}
       </div>
-      {msg && <p className="dim" style={{ margin: 0 }}>{msg}</p>}
       <button className="btn small" onClick={() => setShowAlbum((v) => !v)}>
         📖 {a.album(Object.keys(data.album).length, FISH.length + CROPS.length)}
       </button>
@@ -157,6 +221,42 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
           <AlbumGrid title={`🎣 ${a.fishing}`} entries={FISH} album={data.album} />
           <AlbumGrid title={`🌱 ${a.garden}`} entries={CROPS} album={data.album} />
         </div>
+      )}
+    </div>
+  );
+}
+
+function ResultCard({ r }: { r: Result }) {
+  const { t } = useLang();
+  return (
+    <span className={`result-card${r.bad ? ' bad' : ''}`} role="status">
+      <span className="result-icon">{r.icon}</span>
+      <span className="result-text">
+        <b>{r.title}</b>
+        {r.ki != null && <span className="ki"> +{r.ki} Ki</span>}
+        {r.isNew && <span className="result-new">{t.activities.newInAlbum}</span>}
+        {r.up && <span className="result-up">{r.up}</span>}
+      </span>
+    </span>
+  );
+}
+
+function Level({ icon, name, level, max, next, unit, hint }: { icon: string; name: string; level: number; max: number; next: ReturnType<typeof progress>; unit: string; hint: string }) {
+  const { t } = useLang();
+  return (
+    <div className="level-row" title={hint}>
+      <span className="level-name">
+        {icon} {name} · {t.activities.level(level + 1, max)}
+      </span>
+      {next ? (
+        <span className="level-next">
+          <span className="bar small">
+            <span style={{ width: `${(next.done / next.need) * 100}%` }} />
+          </span>
+          <span className="faint">{t.activities.toNext(next.left, unit)}</span>
+        </span>
+      ) : (
+        <span className="faint">{t.activities.maxLevel}</span>
       )}
     </div>
   );

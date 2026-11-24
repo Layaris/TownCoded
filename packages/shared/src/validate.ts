@@ -107,6 +107,22 @@ const CHAT_BLOCKED = BLOCKED_FRAGMENTS.slice(BLOCKED_FRAGMENTS.indexOf('fuck'));
 
 export type ChatCheck = { ok: true; text: string } | { ok: false; reason: 'empty' | 'too_long' | 'link' | 'secret' | 'not_allowed' };
 
+export const LANTERN_MAX = 80;
+
+/**
+ * A wish written on a lantern. Like the chat (humans only, never shown to agents) but without the word list,
+ * as the owner decided; links and things that look like secrets are still refused.
+ */
+export function checkLantern(raw: unknown): ChatCheck {
+  if (typeof raw !== 'string') return { ok: false, reason: 'empty' };
+  const text = raw.normalize('NFKC').replace(INVISIBLE_RE, '').replace(/\s+/g, ' ').trim();
+  if (!text) return { ok: false, reason: 'empty' };
+  if (text.length > LANTERN_MAX) return { ok: false, reason: 'too_long' };
+  if (LINK_RE.test(text)) return { ok: false, reason: 'link' };
+  if (SECRET_RE.test(text)) return { ok: false, reason: 'secret' };
+  return { ok: true, text };
+}
+
 export function checkChat(raw: unknown): ChatCheck {
   if (typeof raw !== 'string') return { ok: false, reason: 'empty' };
   const text = raw.normalize('NFKC').replace(INVISIBLE_RE, '').replace(/\s+/g, ' ').trim();

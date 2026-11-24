@@ -2034,3 +2034,135 @@ body:has(.world-page) .daily-fab {
   background: rgba(80, 200, 120, 0.18);
   color: var(--text);
 }
+
+/* Fishing and garden results, levels */
+.result-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 6px 12px;
+  text-align: left;
+  color: var(--text);
+  animation: result-pop 0.35s ease-out;
+}
+.result-card.bad {
+  opacity: 0.85;
+}
+.result-icon {
+  font-size: 34px;
+  line-height: 1;
+}
+.result-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+.result-new {
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 12px;
+}
+.result-up {
+  color: var(--mint);
+  font-weight: 700;
+  font-size: 12px;
+}
+.result-box {
+  margin: 8px 0;
+  min-height: 56px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #5b8a3a44, #3b5a2a66);
+  display: flex;
+}
+.fishing-water:has(.result-card) {
+  height: auto;
+  min-height: 64px;
+}
+@keyframes result-pop {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+}
+.level-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin: 6px 0 2px;
+  font-size: 13px;
+}
+.level-name {
+  font-weight: 700;
+}
+.level-next {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.bar.small {
+  width: 70px;
+  height: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .result-card {
+    animation: none;
+  }
+}
+
+/* Island toast, play pill, wishes */
+.world-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  z-index: 75;
+  max-width: calc(100vw - 32px);
+  width: max-content;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: var(--panel-solid);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow);
+  font-weight: 700;
+  animation: result-pop 0.3s ease-out;
+}
+.play-pill {
+  position: relative;
+}
+.play-pill .dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--sakura);
+  box-shadow: 0 0 0 2px var(--panel-solid);
+}
+.wish-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.wish-list li {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 179, 92, 0.08);
+  border: 1px solid rgba(255, 179, 92, 0.25);
+}
+.wish-list li.focus {
+  border-color: var(--gold);
+}
+.wish-text {
+  margin: 0 0 6px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}

@@ -38,11 +38,13 @@ export interface CharacterProps {
   now: number;
   /** Static pose for avatar previews. */
   preview?: boolean;
+  /** Night at home: walk to the door, then disappear inside until morning. */
+  inside?: boolean;
 }
 
 const tmp = new THREE.Vector3();
 
-export function Character({ agent, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, now, preview }: CharacterProps) {
+export function Character({ agent, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, now, preview, inside = false }: CharacterProps) {
   const [hovered, setHovered] = useState(false);
   const group = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
@@ -105,6 +107,7 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
       g.rotation.y = lerpAngle(g.rotation.y, yaw, Math.min(1, dt * 4));
     }
     g.position.set(s.pos.x, 0, s.pos.z);
+    g.visible = !(inside && dist < 0.25);
 
     const b = body.current!;
     const swing = moving ? Math.sin(t * 11) * 0.7 : 0;
@@ -194,7 +197,7 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
       {/* Familiars: one small companion per linked AI (at most 3 shown), growing with that AI's work. */}
       {!preview &&
         (agent.ais ?? []).slice(0, 3).map((k, i) => <Familiar key={i} model={k.model} minutes={k.minutes ?? 0} working={k.working} index={i} />)}
-      {showLabel && (!labelOnHover || hovered || selected) && (
+      {showLabel && !inside && (!labelOnHover || hovered || selected) && (
         <Html position={[0, (sleeping ? 1.0 : 2.15) + labelLift, 0]} center={false} zIndexRange={[hovered || selected ? 30 : 20, 0]} style={{ pointerEvents: 'none' }}>
           <div className="label3d">
             {(emote || sleeping || working) && (

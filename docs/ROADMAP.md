@@ -83,6 +83,8 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] **Install from the chat**: guided page `/connect`, one message per tool, live confirmation (2026-11-24; an MCP server stays optional for later)
 - [x] **Daily missions** and the **fish/harvest album** (2026-11-24)
 - [x] **What's new box and reload banner** for every release (2026-11-24)
+- [x] **Living sky**: viewer's own time and weather, spirits sleep at night, parties, shooting stars, rainbow, snowy roofs, sky ferry, wish lanterns (2026-11-24)
+- [x] **Rod and garden levels**, fishing/garden from the island, sound effects switch (2026-11-24)
 
 ## Later (decided, not now)
 
