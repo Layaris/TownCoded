@@ -159,7 +159,7 @@ _Last update: 2026-11-23_
 ## Next up
 
 **Live since 2026-11-23** at https://towncoded.tyrigi.workers.dev (every push to
-`main` deploys after the tests). Tests: 124 engine + 24 worker, browser smoke.
+`main` deploys after the tests). Tests: 119 engine + 24 worker, browser smoke.
 See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
 then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
 messages, growth, legal pages, expansions.
@@ -194,7 +194,7 @@ messages, growth, legal pages, expansions.
     catch table and seeds/harvest in `RULES`; garden bed drawn on the plot.
   - *Home interiors*: `inventory.inside` slots by home tier
     (`interiorSlots`), 3D room on the profile (public) and editor on /me.
-  - 6 new badges; tutorial sections EN/IT. Tests: 124 engine + 24 worker.
+  - 6 new badges; tutorial sections EN/IT. Tests: 119 engine + 24 worker.
 
 ## Known issues / watch list
 
