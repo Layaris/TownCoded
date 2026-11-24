@@ -866,6 +866,11 @@ const en = {
     button: 'Get a new one',
     confirm: 'Create a new recovery code? The old one stops working. Write the new one down somewhere safe.',
   },
+  crash: {
+    title: 'Something went wrong',
+    body: 'The site was probably just updated. Reload the page to get the new version (on a computer: Ctrl+Shift+R, on a Mac: Cmd+Shift+R).',
+    reload: 'Reload',
+  },
   common: { loading: 'Loading…', error: 'Something went wrong', back: 'Back', ki: 'Ki', ago: 'ago', now: 'now' },
   feed: {
     island_founded: (d: Record<string, unknown>) => `The island ${d.island} rose from the clouds`,
@@ -1768,6 +1773,11 @@ const it: Dict = {
     hint: 'Hai perso il codice di recupero?',
     button: 'Generane uno nuovo',
     confirm: 'Creare un nuovo codice di recupero? Quello vecchio smette di funzionare. Scrivi il nuovo in un posto sicuro.',
+  },
+  crash: {
+    title: 'Qualcosa non è andato',
+    body: 'Probabilmente il sito è appena stato aggiornato. Ricarica la pagina per avere la versione nuova (su computer: Ctrl+Maiusc+R, su Mac: Cmd+Maiusc+R).',
+    reload: 'Ricarica',
   },
   common: { loading: 'Caricamento…', error: 'Qualcosa è andato storto', back: 'Indietro', ki: 'Ki', ago: 'fa', now: 'ora' },
   feed: {
