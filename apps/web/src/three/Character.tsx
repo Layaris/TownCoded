@@ -3,8 +3,8 @@ import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
-import { RANKS, type AgentView } from '@towncoded/shared';
-import { accessoryParts, characterArm, characterBody, characterLeg } from './models';
+import { RANKS, familiarFor, familiarStage, type AgentView } from '@towncoded/shared';
+import { accessoryParts, characterArm, characterBody, characterLeg, familiarParts } from './models';
 import { V, glowMaterial } from './voxel';
 import { Vox } from './Vox';
 
@@ -191,6 +191,9 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
       )}
       {glowing && <Sparkles count={14} scale={[1.2, 1.8, 1.2]} position={[0, 1, 0]} size={4} speed={0.6} color="#ffd166" />}
 
+      {/* Familiars: one small companion per linked AI (at most 3 shown), growing with that AI's work. */}
+      {!preview &&
+        (agent.ais ?? []).slice(0, 3).map((k, i) => <Familiar key={i} model={k.model} minutes={k.minutes ?? 0} working={k.working} index={i} />)}
       {showLabel && (!labelOnHover || hovered || selected) && (
         <Html position={[0, (sleeping ? 1.0 : 2.15) + labelLift, 0]} center={false} zIndexRange={[hovered || selected ? 30 : 20, 0]} style={{ pointerEvents: 'none' }}>
           <div className="label3d">
@@ -220,4 +223,34 @@ function lerpAngle(a: number, b: number, t: number): number {
   while (d > Math.PI) d -= Math.PI * 2;
   while (d < -Math.PI) d += Math.PI * 2;
   return a + d * t;
+}
+
+const FAMILIAR_SPOTS: [number, number][] = [
+  [-0.6, -0.35],
+  [0.6, -0.35],
+  [0, -0.8],
+];
+const FLYING = new Set(['crane', 'crow', 'koi', 'wisp']);
+
+function Familiar({ model, minutes, working, index }: { model: string; minutes: number; working: boolean; index: number }) {
+  const ref = useRef<THREE.Group>(null);
+  const f = familiarFor(model);
+  const stage = familiarStage(minutes);
+  const scale = [0.45, 0.6, 0.78][stage]!;
+  const flying = FLYING.has(f.species);
+  const [x, z] = FAMILIAR_SPOTS[index] ?? FAMILIAR_SPOTS[0]!;
+  const phase = index * 1.7;
+  useFrame(({ clock }) => {
+    const g = ref.current;
+    if (!g) return;
+    const t = clock.elapsedTime + phase;
+    // Flyers bob in the air; walkers hop while their AI is working.
+    g.position.y = flying ? 1.15 + Math.sin(t * 2) * 0.08 : working ? Math.abs(Math.sin(t * 7)) * 0.12 : 0;
+  });
+  return (
+    <group ref={ref} position={[x, 0, z]}>
+      <Vox model={`familiar:${f.species}:${f.color}`} parts={() => familiarParts(f.species, f.color)} scale={scale} />
+      {stage === 2 && <Sparkles count={4} scale={[0.5, 0.5, 0.5]} position={[0, 0.5, 0]} size={2} speed={0.4} color="#fff3a3" />}
+    </group>
+  );
 }

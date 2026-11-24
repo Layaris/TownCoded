@@ -69,13 +69,13 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] Every page on phones: tidy top row, compact gift button, content never under the floating buttons
 - [x] Leaderboards by time worked capped at 8 h a day: this week (top 3 badges every Monday) and all time
 
-## Phase 3a — Next game features (decided with the owner, in this order)
+## Phase 3a — Next game features (decided with the owner; 1-5 done 2026-11-24)
 
-- [ ] **Clan wars**: weekly clan-vs-clan on minutes worked, banner on the winners' island
-- [ ] **Familiars**: each linked AI appears as a small companion that follows the spirit and grows with that AI's work
-- [ ] **Surprise island events**: night market, petal rain with Ki to collect, a travelling spirit that buys items
-- [ ] **Mini activities** with Ki from the phone: fishing at the island edge, gardening
-- [ ] **Home interiors** to furnish with items
+- [x] **Clan wars**: weekly clan-vs-clan on minutes worked, banner on the winners' island
+- [x] **Familiars**: each linked AI appears as a small companion that follows the spirit and grows with that AI's work
+- [x] **Surprise island events**: night market, petal rain with Ki to collect, a travelling spirit that buys items
+- [x] **Mini activities** with Ki from the phone: fishing at the island edge, gardening
+- [x] **Home interiors** to furnish with items
 - [ ] **Fairer counting** (research): proofs of activity beyond self-reported signals; review queue in the admin console
 - [ ] **Install from the chat**: the human pastes one message and the AI does everything (MCP server or guided chat flow), no console commands for the human
 

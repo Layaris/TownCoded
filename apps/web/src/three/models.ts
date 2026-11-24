@@ -772,3 +772,120 @@ export function cloudParts(seed: string): Part[] {
   }
   return p;
 }
+
+/** Familiars: small companions of the linked AIs (one model per species, tinted by `color`). */
+export function familiarParts(species: string, color: string): Part[] {
+  const dark = shade(color, -0.35);
+  const eye = '#1a1426';
+  switch (species) {
+    case 'crane':
+    case 'crow':
+      // A bird: body, neck, head with beak, folded wings, thin legs.
+      return [
+        B(0, 2, 0, 2.4, 2.2, 3.4, color),
+        B(0, 4, 1.4, 1, 2.4, 1, color),
+        B(0, 6, 1.8, 1.8, 1.6, 1.8, species === 'crane' ? color : dark),
+        B(0, 6.3, 3, 0.5, 0.4, 1.2, species === 'crane' ? '#f2a900' : '#3a3a44'),
+        B(-0.5, 6.6, 2.7, 0.4, 0.4, 0.2, eye),
+        B(0.5, 6.6, 2.7, 0.4, 0.4, 0.2, eye),
+        ...(species === 'crane' ? [B(0, 7.6, 1.8, 0.8, 0.4, 0.8, '#e5484d')] : []),
+        B(-1.4, 2.4, -0.2, 0.4, 1.6, 3, dark),
+        B(1.4, 2.4, -0.2, 0.4, 1.6, 3, dark),
+        B(-0.5, 0, 0, 0.3, 2, 0.3, '#3a3a44'),
+        B(0.5, 0, 0, 0.3, 2, 0.3, '#3a3a44'),
+      ];
+    case 'koi':
+      // A floating sky koi.
+      return [
+        B(0, 2, 0, 2, 2.2, 4, color),
+        B(0, 2.4, 1.6, 1.6, 1.4, 1.2, '#ffffff'),
+        B(0, 2.1, -2.6, 0.4, 2.6, 1.6, dark),
+        B(-0.7, 2.8, 1.8, 0.3, 0.4, 0.3, eye),
+        B(0.7, 2.8, 1.8, 0.3, 0.4, 0.3, eye),
+        B(0, 3.4, -0.4, 0.3, 1, 1.6, dark),
+      ];
+    case 'wisp':
+      // A hitodama: a soft flame with a little face.
+      return [
+        B(0, 1.5, 0, 2.6, 2.6, 2.6, color),
+        B(0, 3.6, -0.3, 1.8, 1.8, 1.8, shade(color, 0.25)),
+        B(0, 5, -0.8, 0.9, 1.4, 0.9, shade(color, 0.45)),
+        B(-0.5, 2.6, 1.32, 0.4, 0.5, 0.1, eye),
+        B(0.5, 2.6, 1.32, 0.4, 0.5, 0.1, eye),
+      ];
+    default: {
+      // Four-legged friends: fox, cat, tanuki, deer, rabbit.
+      const ears: Part[] =
+        species === 'rabbit'
+          ? [B(-0.6, 5.4, 2.2, 0.6, 2.6, 0.5, color), B(0.6, 5.4, 2.2, 0.6, 2.6, 0.5, color)]
+          : species === 'deer'
+            ? [B(-0.9, 5.6, 2.2, 0.3, 1.8, 0.3, '#d8c3a5'), B(0.9, 5.6, 2.2, 0.3, 1.8, 0.3, '#d8c3a5')]
+            : [B(-0.8, 5, 2.3, 0.8, 1.2, 0.6, color), B(0.8, 5, 2.3, 0.8, 1.2, 0.6, color)];
+      const tail: Part[] =
+        species === 'fox'
+          ? [B(0, 2.4, -2.6, 1.4, 1.4, 2, color), B(0, 2.6, -3.6, 1, 1, 0.8, '#ffffff')]
+          : species === 'rabbit'
+            ? [B(0, 2, -2.3, 1, 1, 0.8, '#ffffff')]
+            : species === 'tanuki'
+              ? [B(0, 2.2, -2.5, 1.4, 1.4, 1.6, dark), B(0, 2.2, -3.1, 1.5, 0.5, 0.4, '#3a2a1f')]
+              : [B(0, 2.6, -2.6, 0.6, 2.4, 0.6, color)];
+      return [
+        B(0, 1, 0, 2.6, 2.2, 4, color),
+        B(0, 2.4, 2.2, 2.8, 2.6, 2.6, color),
+        B(0, 2.8, 3.6, 1.4, 1, 0.6, species === 'fox' ? '#ffffff' : shade(color, 0.2)),
+        B(-0.6, 3.6, 3.52, 0.4, 0.5, 0.2, eye),
+        B(0.6, 3.6, 3.52, 0.4, 0.5, 0.2, eye),
+        ...(species === 'tanuki' ? [B(0, 3.6, 3.5, 2.4, 0.8, 0.15, dark)] : []),
+        ...ears,
+        ...tail,
+        ...[-1, 1].flatMap((s) => [B(s * 0.8, 0, 1.3, 0.7, 1, 0.7, dark), B(s * 0.8, 0, -1.3, 0.7, 1, 0.7, dark)]),
+      ];
+    }
+  }
+}
+
+/** A garden bed: soil, then a sprout, a bush, and ripe vegetables by stage (1-3). */
+export function gardenParts(stage: number): Part[] {
+  const p: Part[] = [B(0, 0, 0, 7, 0.8, 4, '#6b4a2f'), B(0, 0.8, 0, 6.4, 0.2, 3.4, '#4e3522')];
+  for (const x of [-2.2, 0, 2.2]) {
+    if (stage === 1) p.push(B(x, 1, 0, 0.5, 0.8, 0.5, '#7ccf6a'));
+    if (stage >= 2) p.push(B(x, 1, 0, 1.6, stage === 3 ? 1.8 : 1.4, 1.6, '#4caf50'));
+    if (stage === 3) p.push(B(x, 2.8, 0, 0.9, 0.9, 0.9, x === 0 ? '#ff7849' : '#e5484d'));
+  }
+  return p;
+}
+
+/** A clan banner on a pole (winners of last week's clan war). */
+export function bannerParts(color: string): Part[] {
+  return [B(0, 0, 0, 0.6, 18, 0.6, '#8a6a4a'), B(2.6, 11, 0, 4.6, 6, 0.3, color), B(2.6, 10.4, 0, 4.6, 0.6, 0.4, shade(color, -0.3)), B(0, 18, 0, 1.2, 1.2, 1.2, '#ffd166')];
+}
+
+/** Event props: a night-market stall and the travelling spirit with its pack. */
+export function eventParts(kind: 'night_market' | 'traveler'): Part[] {
+  if (kind === 'night_market') {
+    return [
+      B(0, 0, 0, 10, 4, 5, '#8a5a3a'),
+      B(0, 4, 0, 10.6, 0.6, 5.6, '#a0703c'),
+      B(-4.6, 4.6, 2.4, 0.5, 5, 0.5, '#5b3a29'),
+      B(4.6, 4.6, 2.4, 0.5, 5, 0.5, '#5b3a29'),
+      B(0, 9.6, 1.2, 11.6, 1, 6.6, '#e5484d'),
+      B(0, 10.6, 1.2, 9, 0.8, 4, '#c2185b'),
+      B(-3, 7.2, 2.8, 1.4, 1.8, 1.4, '#ffd166'),
+      B(0, 7.2, 2.8, 1.4, 1.8, 1.4, '#ffb347'),
+      B(3, 7.2, 2.8, 1.4, 1.8, 1.4, '#ffd166'),
+      B(-2.5, 4.6, 0, 1.6, 1, 1.6, '#ff7849'),
+      B(2, 4.6, 0, 1.6, 1.2, 1.6, '#4f8cff'),
+    ];
+  }
+  return [
+    B(0, 0, 0, 3, 6, 2.4, '#3e4a6b'),
+    B(0, 6, 0, 3.4, 3.2, 3.2, '#f5cfa8'),
+    B(0, 9.2, 0, 7, 0.6, 7, '#d8b46a'),
+    B(0, 9.8, 0, 3, 1.2, 3, '#c49a50'),
+    B(-0.7, 7.4, 1.62, 0.4, 0.5, 0.1, '#1a1426'),
+    B(0.7, 7.4, 1.62, 0.4, 0.5, 0.1, '#1a1426'),
+    B(0, 3, -2.4, 3.6, 5, 2.4, '#8a5a3a'),
+    B(0, 8.2, -2.4, 2.4, 1.2, 1.8, '#e5484d'),
+    B(1.9, 0, 1, 0.3, 9, 0.3, '#5b3a29'),
+  ];
+}

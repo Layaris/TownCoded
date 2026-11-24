@@ -1,6 +1,6 @@
 import { modelName } from '../modelName';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ARCHETYPES, PUBLIC_WORKS, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, type AgentView, type WorldSnapshot } from '@towncoded/shared';
+import { ARCHETYPES, ITEM_BY_ID, PUBLIC_WORKS, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, type AgentView, type IslandEvent, type WorldSnapshot } from '@towncoded/shared';
 import { duration, fmt, timeAgo, useLang } from '../i18n';
 import { navigate } from '../router';
 import { useWorld } from '../useWorld';
@@ -34,7 +34,7 @@ export default function WorldPage({ island }: { island: number }) {
     if (on) startAmbient();
     else stopAmbient();
   };
-  const [modal, setModal] = useState<'leaderboard' | 'ranks' | 'isles' | 'online' | 'raid' | null>(null);
+  const [modal, setModal] = useState<'leaderboard' | 'ranks' | 'isles' | 'online' | 'raid' | 'event' | null>(null);
   const [mine, setMine] = useState<Spot[]>([]);
   const [followed, setFollowed] = useState<Spot[]>([]);
   useEffect(() => {
@@ -125,6 +125,11 @@ export default function WorldPage({ island }: { island: number }) {
             <button className="hud-pill panel btn" onClick={() => setModal('online')} title={t.world[status]} aria-label={t.online.title}>
               <span className={`live-dot ${status}`} /> {online ?? '·'} <span className="lbl">{t.online.short}</span>
             </button>
+            {world.island.event && (
+              <button className="hud-pill panel btn event-pill" onClick={() => setModal('event')} aria-label={t.events.names[world.island.event.kind]}>
+                {t.events.icons[world.island.event.kind]} <span className="lbl">{t.events.names[world.island.event.kind]}</span>
+              </button>
+            )}
             {world.raid && (
               <button className="hud-pill panel btn raid-pill" onClick={() => setModal('raid')} aria-label={t.online.raid}>
                 👹 <span className="lbl">{raidPct(world)}%</span>
@@ -221,6 +226,7 @@ export default function WorldPage({ island }: { island: number }) {
 
       {modal === 'leaderboard' && <LeaderboardModal onClose={() => setModal(null)} />}
       {modal === 'online' && <OnlineModal onClose={() => setModal(null)} onPick={goTo} />}
+      {modal === 'event' && world.island.event && <EventModal event={world.island.event} spirit={mine[0]?.handle ?? null} onClose={() => setModal(null)} />}
       {modal === 'raid' && world.raid && (
         <Modal title={t.online.raid} onClose={() => setModal(null)}>
           <RaidBar world={world} serverNow={serverNow} />
@@ -669,5 +675,41 @@ function WorkActions({ world }: { world: WorldSnapshot }) {
       </div>
       {msg && <span className="dim" style={{ fontSize: 12 }}>{msg}</span>}
     </div>
+  );
+}
+
+/** A surprise event on this island: what it is, and the one thing a human can do in it. */
+function EventModal({ event, spirit, onClose }: { event: IslandEvent; spirit: string | null; onClose: () => void }) {
+  const { t, lang } = useLang();
+  const e = t.events;
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const join = async () => {
+    setBusy(true);
+    try {
+      const r = await api.post<{ ki?: number; item?: string }>('/session/act', { handle: spirit, action: 'event', event_id: event.id });
+      setMsg(r.ki ? e.gotKi(r.ki) : e.gotItem(ITEM_BY_ID.get(r.item ?? '')?.name[lang] ?? r.item ?? ''));
+    } catch (err) {
+      setMsg(err instanceof ApiError ? err.message : t.common.error);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title={`${e.icons[event.kind]} ${e.names[event.kind]}`} onClose={onClose}>
+      <p style={{ marginTop: 0 }}>{e.about[event.kind]?.(event.price ?? 0, ITEM_BY_ID.get(event.item ?? '')?.name[lang] ?? '')}</p>
+      <p className="faint">{e.ends(duration(event.endsAt - Date.now(), lang))}</p>
+      {event.kind !== 'night_market' &&
+        (spirit ? (
+          <button className="btn primary" disabled={busy || !!msg} onClick={join}>
+            {event.kind === 'petals' ? e.collect : e.buy(event.price ?? 0)}
+          </button>
+        ) : (
+          <a className="btn" href="/me">
+            {e.signIn}
+          </a>
+        ))}
+      {msg && <p className="dim">{msg}</p>}
+    </Modal>
   );
 }

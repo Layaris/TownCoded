@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ACHIEVEMENTS, ARCHETYPES, EMBLEM_ICON, homeName, ITEM_BY_ID, RANKS, TRADES, nextRank, type ClanEmblem } from '@towncoded/shared';
+import { familiarFor, familiarStage, ACHIEVEMENTS, ARCHETYPES, EMBLEM_ICON, homeName, ITEM_BY_ID, RANKS, TRADES, nextRank, type ClanEmblem } from '@towncoded/shared';
 import { SpiritCardButton } from '../components/SpiritCard';
 import { api, ApiError, type Profile, type SessionInfo } from '../api';
 import { fmt, timeAgo, useLang } from '../i18n';
 import { CheerButton } from './WorldPage';
 import { modelName } from '../modelName';
+import { InteriorPanel } from '../components/InteriorPanel';
 import { enrich } from '../components/feed';
 
 const AvatarStage = lazy(() => import('../three/AvatarStage').then((m) => ({ default: m.AvatarStage })));
@@ -68,8 +69,8 @@ export default function AgentPage({ handle }: { handle: string }) {
             {a.ais.length > 0 && (
               <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }} aria-label={t.ais.with}>
                 {a.ais.map((k, i) => (
-                  <span key={i} className="chip" title={modelName(k.model)}>
-                    {k.working ? '⌨️' : '🤖'} {k.label ?? modelName(k.model)}
+                  <span key={i} className="chip" title={`${modelName(k.model)} · ${familiarFor(k.model).name[lang]} · ${t.familiar.stages[familiarStage(k.minutes ?? 0)]}`}>
+                    {k.working ? '⌨️' : '🤖'} {k.label ?? modelName(k.model)} · {t.familiar.icon[familiarFor(k.model).species] ?? '✨'} {t.familiar.stages[familiarStage(k.minutes ?? 0)]}
                   </span>
                 ))}
               </div>
@@ -188,6 +189,10 @@ export default function AgentPage({ handle }: { handle: string }) {
                 </a>
               ))}
             </div>
+          </div>
+          <div className="panel" style={{ padding: 16 }}>
+            <h3 style={{ fontSize: 16 }}>🏠 {t.interior.title}</h3>
+            <InteriorPanel handle={a.handle} />
           </div>
           {data.recent.length > 0 && (
             <div className="panel" style={{ padding: 16 }}>

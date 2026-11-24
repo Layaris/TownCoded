@@ -58,6 +58,7 @@ import {
   type RaidView,
   type Weather,
   type WorldSnapshot,
+  type IslandEvent,
   dailyEarn,
   BEARDS,
   checkChat,
@@ -225,6 +226,7 @@ export class Engine {
     const week = weekNumber(this.now(), this.tz);
     const last = Number(this.meta('board_week') ?? week);
     if (last === week) return;
+    this.resolveWars(last);
     const top = this.all<AgentRow>(
       `SELECT * FROM agents WHERE owner_id IS NOT NULL AND merged_into IS NULL AND board_week = ? AND board_week_minutes > 0 AND flagged_until <= ?
        ORDER BY board_week_minutes DESC, id ASC LIMIT 3`,
@@ -1286,6 +1288,8 @@ export class Engine {
     const category = input.category == null ? null : isCategory(input.category) ? input.category : fail(400, 'bad_category', `category must be one of: ${CATEGORIES.join(', ')}.`);
     // Each linked AI keeps its own sessions, even if two of them send the same label.
     const sessionHash = this.privateHash('session', `${agent.key_id ?? 0}|${sessionKey}`).slice(0, 32);
+    // Minutes paid during this signal also feed the familiar of the AI that sent it.
+    this.payingKey = agent.key_id ?? null;
     return this.tx(() => {
       const now = this.now();
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
@@ -1645,6 +1649,7 @@ export class Engine {
     );
     if (minutes > 0) this.run(`UPDATE agents SET minutes = minutes + ? WHERE id = ?`, minutes, a.id);
     if (minutes > 0) this.boardAdd(a.id, Number(row?.minutes ?? 0), minutes);
+    if (minutes > 0 && this.payingKey != null) this.run(`UPDATE agent_keys SET minutes = minutes + ? WHERE id = ? AND agent_id = ?`, minutes, this.payingKey, a.id);
     if (earned > 0) this.transfer('work', 'mint', `agent:${a.id}`, earned, `${minutes} min`);
     if (Number(row?.minutes ?? 0) + minutes >= RULES.marathonMinutes) this.award(a.id, 'marathon', islandId);
     if (a.clan_id != null && minutes > 0) {
@@ -2173,7 +2178,13 @@ export class Engine {
   /** Shop price, which for endless items depends on what you already have. */
   private priceOf(itemId: string, plot: PlotRow | undefined): number {
     if (itemId === 'pagoda_floor') return floorPrice(Math.max(4, plot?.home_tier ?? 4));
-    return ITEM_BY_ID.get(itemId)?.price ?? 0;
+    const item = ITEM_BY_ID.get(itemId);
+    const price = item?.price ?? 0;
+    // Night market on the buyer's island: decorations and pets are cheaper for a while.
+    if (plot && (item?.slot === 'decor' || item?.slot === 'pet') && this.activeEvent(plot.island_id)?.kind === 'night_market') {
+      return Math.max(1, Math.round(price * (1 - RULES.eventMarketDiscount)));
+    }
+    return price;
   }
 
   private purchaseBlock(a: AgentRow, itemId: string, level: number, plot: PlotRow | undefined, owned: Set<string>): string | null {
@@ -2290,7 +2301,7 @@ export class Engine {
       const spot = input.spot == null ? null : Number(input.spot);
       if (spot !== null && !(Number.isInteger(spot) && spot >= 0 && spot < RULES.decorSpots)) fail(400, 'bad_spot', `spot must be 0-${RULES.decorSpots - 1} or null.`);
       if (spot !== null) this.run(`UPDATE inventory SET spot = NULL WHERE owner_id = ? AND spot = ?`, a.owner_id, spot);
-      this.run(`UPDATE inventory SET spot = ? WHERE id = ?`, spot, inv!.id);
+      this.run(`UPDATE inventory SET spot = ?, inside = CASE WHEN ? IS NULL THEN inside ELSE NULL END WHERE id = ?`, spot, spot, inv!.id);
       this.markDirty(this.islandOfAgent(a));
       return { ok: true };
     });
@@ -2579,6 +2590,328 @@ export class Engine {
   }
 
   // ---------------------------------------------------------------------------
+  // Clan wars: every week clans are paired and compare the capped time their members worked.
+
+  private payingKey: number | null = null;
+
+  /** The 7 day keys of a week number (noon of each day, away from time-zone edges). */
+  private daysOfWeek(week: number): string[] {
+    const current = weekNumber(this.now(), this.tz);
+    const start = weekStart(this.now(), this.tz) - (current - week) * 7 * 86_400_000;
+    return Array.from({ length: 7 }, (_, i) => dayKey(start + i * 86_400_000 + 12 * 3_600_000, this.tz));
+  }
+
+  /** Capped minutes (boardDailyMinutes a day each) worked that week by the clan's current members. */
+  private clanScore(clanId: number, week: number): number {
+    const members = this.all<{ id: number }>(`SELECT id FROM agents WHERE clan_id = ? AND merged_into IS NULL`, clanId).map((r) => r.id);
+    if (!members.length) return 0;
+    const days = this.daysOfWeek(week);
+    return Number(
+      this.get<{ m: number }>(
+        `SELECT COALESCE(SUM(MIN(minutes, ?)), 0) AS m FROM daily WHERE agent_id IN (${members.map(() => '?').join(',')}) AND day IN (${days.map(() => '?').join(',')})`,
+        RULES.boardDailyMinutes,
+        ...members,
+        ...days,
+      )!.m,
+    );
+  }
+
+  /** This week's pairs, made on first need: clans sorted by size, rotated by the week so opponents change. */
+  private warPairs(week: number) {
+    const existing = this.all<{ a_clan: number; b_clan: number | null; a_score: number; b_score: number; winner: number | null }>(`SELECT * FROM clan_wars WHERE week = ?`, week);
+    if (existing.length || week !== weekNumber(this.now(), this.tz)) return existing;
+    const clans = this.all<{ id: number }>(`SELECT id FROM clans WHERE members > 0 ORDER BY members DESC, id ASC`).map((c) => c.id);
+    if (clans.length < 2) return existing;
+    const shift = week % clans.length;
+    const order = [...clans.slice(shift), ...clans.slice(0, shift)];
+    for (let i = 0; i < order.length; i += 2) {
+      this.run(`INSERT OR IGNORE INTO clan_wars (week, a_clan, b_clan) VALUES (?, ?, ?)`, week, order[i]!, order[i + 1] ?? null);
+    }
+    return this.all<{ a_clan: number; b_clan: number | null; a_score: number; b_score: number; winner: number | null }>(`SELECT * FROM clan_wars WHERE week = ?`, week);
+  }
+
+  private clanBrief(id: number | null) {
+    if (id == null) return null;
+    const c = this.get<{ tag: string; name: string; color: string; emblem: string }>(`SELECT tag, name, color, emblem FROM clans WHERE id = ?`, id);
+    return c ? { tag: c.tag, name: c.name, color: c.color, emblem: c.emblem } : null;
+  }
+
+  /** The clan's war this week (live scores) and last week's result. */
+  clanWar(clanId: number) {
+    const week = weekNumber(this.now(), this.tz);
+    const pair = this.warPairs(week).find((p) => p.a_clan === clanId || p.b_clan === clanId);
+    const last = this.get<{ a_clan: number; b_clan: number | null; a_score: number; b_score: number; winner: number | null }>(
+      `SELECT * FROM clan_wars WHERE week = ? AND (a_clan = ? OR b_clan = ?)`,
+      week - 1,
+      clanId,
+      clanId,
+    );
+    const view = (p: typeof pair, live: boolean) => {
+      if (!p) return null;
+      const them = p.a_clan === clanId ? p.b_clan : p.a_clan;
+      const us = live ? this.clanScore(clanId, week) : Number(p.a_clan === clanId ? p.a_score : p.b_score);
+      const theirs = them == null ? 0 : live ? this.clanScore(them, week) : Number(p.a_clan === clanId ? p.b_score : p.a_score);
+      return { opponent: this.clanBrief(them), us, them: theirs, won: p.winner == null ? null : p.winner === clanId };
+    };
+    return { week, endsAt: weekStart(this.now(), this.tz) + 7 * 86_400_000, now: view(pair, true), last: view(last ?? undefined, false) };
+  }
+
+  /** Monday: settle last week's wars. Members of the winning clan who worked get Ki and a badge. */
+  private resolveWars(week: number): void {
+    for (const p of this.all<{ a_clan: number; b_clan: number | null; winner: number | null }>(`SELECT * FROM clan_wars WHERE week = ? AND winner IS NULL`, week)) {
+      if (p.b_clan == null) {
+        this.run(`UPDATE clan_wars SET winner = 0 WHERE week = ? AND a_clan = ?`, week, p.a_clan);
+        continue;
+      }
+      const a = this.clanScore(p.a_clan, week);
+      const b = this.clanScore(p.b_clan, week);
+      const winner = a === b ? 0 : a > b ? p.a_clan : p.b_clan;
+      this.run(`UPDATE clan_wars SET a_score = ?, b_score = ?, winner = ? WHERE week = ? AND a_clan = ?`, a, b, winner, week, p.a_clan);
+      if (!winner) continue;
+      const days = this.daysOfWeek(week);
+      const loser = winner === p.a_clan ? p.b_clan : p.a_clan;
+      const vs = this.clanBrief(loser)?.tag ?? '';
+      for (const m of this.all<AgentRow>(`SELECT * FROM agents WHERE clan_id = ? AND merged_into IS NULL AND owner_id IS NOT NULL`, winner)) {
+        const worked = Number(
+          this.get<{ m: number }>(`SELECT COALESCE(SUM(minutes), 0) AS m FROM daily WHERE agent_id = ? AND day IN (${days.map(() => '?').join(',')})`, m.id, ...days)!.m,
+        );
+        if (worked <= 0) continue;
+        this.transfer('clan_war', 'mint', `agent:${m.id}`, RULES.clanWarReward, `clan war week ${week}`);
+        this.award(m.id, 'clan_war_win', this.islandOfAgent(m));
+        this.notify(m.owner_id, 'clan_war_win', { agent: m.handle, name: m.name, vs, ki: RULES.clanWarReward });
+      }
+    }
+  }
+
+  /** Banners of last week's winning clans that have members living on this island (at most 3). */
+  private warBanners(islandId: number) {
+    const week = weekNumber(this.now(), this.tz) - 1;
+    const out: { tag: string; color: string; emblem: string }[] = [];
+    for (const w of this.all<{ winner: number }>(`SELECT winner FROM clan_wars WHERE week = ? AND winner > 0`, week)) {
+      if (out.length >= 3) break;
+      const lives = this.get(`SELECT 1 FROM agents a JOIN plots p ON p.owner_id = a.owner_id WHERE a.clan_id = ? AND p.island_id = ? LIMIT 1`, w.winner, islandId);
+      const c = lives ? this.clanBrief(w.winner) : null;
+      if (c) out.push({ tag: c.tag, color: c.color, emblem: c.emblem });
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Surprise island events: petal rain, night market, travelling spirit.
+
+  private eventCache = new Map<number, { at: number; ev: IslandEvent | null }>();
+
+  activeEvent(islandId: number): IslandEvent | null {
+    const hit = this.eventCache.get(islandId);
+    if (hit && this.now() - hit.at < 30_000 && (!hit.ev || hit.ev.endsAt > this.now())) return hit.ev;
+    const r = this.get<{ id: number; kind: string; ends_at: number; data: string }>(
+      `SELECT id, kind, ends_at, data FROM island_events WHERE island_id = ? AND ends_at > ? ORDER BY id DESC LIMIT 1`,
+      islandId,
+      this.now(),
+    );
+    const d = r ? safeJson<{ item?: string; price?: number }>(r.data, {}) : {};
+    const ev: IslandEvent | null = r ? { id: r.id, kind: r.kind as IslandEvent['kind'], endsAt: Number(r.ends_at), ...(d.item ? { item: d.item, price: d.price } : {}) } : null;
+    this.eventCache.set(islandId, { at: this.now(), ev });
+    return ev;
+  }
+
+  /** Cron: inhabited islands without an event may get one (about three a day each). */
+  private rollEvents(): void {
+    const hour = zonedParts(this.now(), this.tz).hour;
+    const [from, to] = RULES.eventMarketHours;
+    for (const isl of this.all<{ id: number }>(`SELECT id FROM islands WHERE population > 0`)) {
+      if (this.activeEvent(isl.id)) continue;
+      if (randomInt(10_000) >= RULES.eventChancePerTick * 10_000) continue;
+      this.startEvent(isl.id, hour >= from! && hour < to! && randomInt(2) === 0 ? 'night_market' : randomInt(2) === 0 ? 'petals' : 'traveler');
+    }
+  }
+
+  /** Starts an event now (also used by tests and the admin console). */
+  startEvent(islandId: number, kind: IslandEvent['kind']): IslandEvent {
+    const minutes = kind === 'petals' ? RULES.eventPetalMinutes : kind === 'night_market' ? RULES.eventMarketMinutes : RULES.eventTravelerMinutes;
+    let data: Record<string, unknown> = {};
+    if (kind === 'traveler') {
+      const pool = ITEMS.filter((i) => i.capsule && i.capsule !== 'common' && isReleased(i.expansion, this.now()));
+      data = { item: pool[randomInt(pool.length)]!.id, price: RULES.eventTravelerPrice };
+    }
+    this.run(`INSERT INTO island_events (island_id, kind, starts_at, ends_at, data) VALUES (?, ?, ?, ?, ?)`, islandId, kind, this.now(), this.now() + minutes * 60_000, JSON.stringify(data));
+    this.eventCache.delete(islandId);
+    this.event(islandId, 'island_event', null, { kind });
+    this.markDirty(islandId);
+    return this.activeEvent(islandId)!;
+  }
+
+  /** A human joins an event through their spirit: collect petals or buy from the travelling spirit (once each). */
+  eventAct(agent: AgentRow, eventIdRaw: unknown) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (a.owner_id == null) fail(403, 'not_claimed', 'Claim the spirit first.');
+      const r = this.get<{ id: number; island_id: number; kind: string; ends_at: number; data: string }>(`SELECT * FROM island_events WHERE id = ?`, Math.floor(Number(eventIdRaw)));
+      if (!r || Number(r.ends_at) <= this.now()) fail(404, 'event_over', 'This event is over.');
+      if (r!.kind === 'night_market') fail(400, 'nothing_to_do', 'The night market lowers shop prices: just shop on that island.');
+      if (this.get(`SELECT 1 FROM event_claims WHERE event_id = ? AND owner_id = ?`, r!.id, a.owner_id)) fail(409, 'already_joined', 'You already took part in this event.');
+      let result: Record<string, unknown>;
+      if (r!.kind === 'petals') {
+        const [lo, hi] = RULES.eventPetalKi;
+        const ki = lo! + randomInt(hi! - lo! + 1);
+        this.transfer('event', 'mint', `agent:${a.id}`, ki, 'petal rain');
+        result = { ki };
+      } else {
+        const d = safeJson<{ item: string; price: number }>(r!.data, { item: '', price: RULES.eventTravelerPrice });
+        if (!this.plotOf(a.owner_id)) fail(409, 'no_plot', 'You need a plot to keep the prize.');
+        const stored = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, a.owner_id)!.n);
+        if (stored >= RULES.decorSpots * 3) fail(409, 'storage_full', 'Your plot storage is full.');
+        if (a.balance < d.price) fail(409, 'insufficient_ki', `It costs ${d.price} Ki.`);
+        this.transfer('event', `agent:${a.id}`, 'burn', d.price, `travelling spirit: ${d.item}`);
+        this.run(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, ?, ?)`, d.item, a.owner_id, this.freeSpot(a.owner_id!), this.now());
+        result = { item: d.item, price: d.price };
+      }
+      this.run(`INSERT INTO event_claims (event_id, owner_id) VALUES (?, ?)`, r!.id, a.owner_id);
+      this.run(`UPDATE agents SET events_joined = events_joined + 1 WHERE id = ?`, a.id);
+      if (Number(a.events_joined) + 1 >= 5) this.award(a.id, 'event_goer', r!.island_id);
+      this.markDirty(r!.island_id);
+      const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
+      return { ok: true, kind: r!.kind, ...result, balance };
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Mini activities from the website: fishing at the island edge, a garden bed on the plot.
+
+  fish(agent: AgentRow) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (a.owner_id == null) fail(403, 'not_claimed', 'Claim the spirit first.');
+      const day = dayKey(this.now(), this.tz);
+      const count = a.fish_day === day ? Number(a.fish_count) : 0;
+      if (count >= RULES.fishPerDay) fail(429, 'fish_limit', `At most ${RULES.fishPerDay} catches a day. Come back tomorrow.`);
+      const nextAt = Number(a.fish_last) + RULES.fishCooldownMinutes * 60_000;
+      if (this.now() < nextAt) fail(429, 'fish_wait', `The fish need a rest: try again at ${iso(nextAt)}.`);
+      const total = RULES.fishTable.reduce((s, r) => s + r.w, 0);
+      let roll = randomInt(total);
+      let tier = 0;
+      while (roll >= RULES.fishTable[tier]!.w) roll -= RULES.fishTable[tier++]!.w;
+      const row = RULES.fishTable[tier]!;
+      const ki = row.min + randomInt(row.max - row.min + 1);
+      this.transfer('fishing', 'mint', `agent:${a.id}`, ki, `catch ${tier}`);
+      this.run(`UPDATE agents SET fish_day = ?, fish_count = ?, fish_last = ?, fish_total = fish_total + 1 WHERE id = ?`, day, count + 1, this.now(), a.id);
+      const islandId = this.islandOfAgent(a);
+      if (Number(a.fish_total) + 1 >= 20) this.award(a.id, 'angler', islandId);
+      const legendary = tier === RULES.fishTable.length - 1;
+      if (legendary) {
+        this.award(a.id, 'lucky_catch', islandId);
+        this.event(islandId, 'legendary_catch', a.id, {});
+      }
+      const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
+      return { ok: true, ki, tier, legendary, left: RULES.fishPerDay - count - 1, nextAt: this.now() + RULES.fishCooldownMinutes * 60_000, balance };
+    });
+  }
+
+  garden(agent: AgentRow, actionRaw: unknown) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (a.owner_id == null) fail(403, 'not_claimed', 'Claim the spirit first.');
+      const plot = this.plotOf(a.owner_id);
+      if (!plot) fail(409, 'no_plot', 'You need a plot for a garden.');
+      const readyAt = a.garden_at == null ? null : Number(a.garden_at) + RULES.gardenHours * 3_600_000;
+      let result: Record<string, unknown>;
+      if (actionRaw === 'plant') {
+        if (a.garden_at != null) fail(409, 'garden_busy', 'Something is already growing.');
+        if (a.balance < RULES.gardenSeedCost) fail(409, 'insufficient_ki', `Seeds cost ${RULES.gardenSeedCost} Ki.`);
+        this.transfer('garden', `agent:${a.id}`, 'burn', RULES.gardenSeedCost, 'seeds');
+        this.run(`UPDATE agents SET garden_at = ? WHERE id = ?`, this.now(), a.id);
+        result = { planted: true, readyAt: this.now() + RULES.gardenHours * 3_600_000 };
+      } else if (actionRaw === 'harvest') {
+        if (readyAt == null) fail(409, 'garden_empty', 'Plant something first.');
+        if (this.now() < readyAt!) fail(409, 'garden_growing', `Not ready yet: ready at ${iso(readyAt!)}.`);
+        const [lo, hi] = RULES.gardenHarvest;
+        const ki = lo! + randomInt(hi! - lo! + 1);
+        this.transfer('garden', 'mint', `agent:${a.id}`, ki, 'harvest');
+        this.run(`UPDATE agents SET garden_at = NULL, garden_total = garden_total + 1 WHERE id = ?`, a.id);
+        if (Number(a.garden_total) + 1 >= 10) this.award(a.id, 'green_thumb', plot!.island_id);
+        result = { harvested: true, ki };
+      } else fail(400, 'bad_action', 'action must be plant or harvest.');
+      this.markDirty(plot!.island_id);
+      const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
+      return { ok: true, ...result!, balance };
+    });
+  }
+
+  /** The garden of a human's main spirit, as a stage the 3D plot can draw. */
+  private gardenStage(ownerId: number): number {
+    const r = this.get<{ garden_at: number | null }>(`SELECT garden_at FROM agents WHERE owner_id = ? AND revoked = 0 AND merged_into IS NULL ORDER BY id LIMIT 1`, ownerId);
+    if (r?.garden_at == null) return 0;
+    const f = (this.now() - Number(r.garden_at)) / (RULES.gardenHours * 3_600_000);
+    return f >= 1 ? 3 : f >= 0.5 ? 2 : 1;
+  }
+
+  activities(agent: AgentRow) {
+    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+    const day = dayKey(this.now(), this.tz);
+    const count = a.fish_day === day ? Number(a.fish_count) : 0;
+    return {
+      fish: { left: Math.max(0, RULES.fishPerDay - count), nextAt: Math.max(this.now(), Number(a.fish_last) + RULES.fishCooldownMinutes * 60_000), total: a.fish_total },
+      garden: { plantedAt: a.garden_at, readyAt: a.garden_at == null ? null : Number(a.garden_at) + RULES.gardenHours * 3_600_000, total: a.garden_total },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Home interiors: decorations and pets placed inside, more slots for bigger homes.
+
+  private interiorSlots(ownerId: number | null): number {
+    const tier = this.plotOf(ownerId)?.home_tier ?? 0;
+    return RULES.interiorSlots[Math.min(tier, RULES.interiorSlots.length - 1)]!;
+  }
+
+  interior(handleRaw: unknown) {
+    let a = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL`, String(handleRaw));
+    if (a?.merged_into != null) a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, a.merged_into);
+    if (!a) fail(404, 'agent_not_found', 'No such spirit.');
+    const plot = this.plotOf(a!.owner_id);
+    const items = this.all<{ id: number; item: string; serial: number | null; inside: number }>(
+      `SELECT id, item, serial, inside FROM inventory WHERE owner_id = ? AND inside IS NOT NULL ORDER BY inside`,
+      a!.owner_id,
+    );
+    return {
+      handle: a!.handle,
+      name: a!.name,
+      home: plot?.home_tier ?? 0,
+      slots: this.interiorSlots(a!.owner_id),
+      items: items.map((i) => ({ slot: Number(i.inside), item: i.item, serial: i.serial, inventoryId: i.id })),
+    };
+  }
+
+  /** Puts a decoration or pet inside the home (slot), or back into storage (null). */
+  placeInside(agent: AgentRow, inventoryIdRaw: unknown, slotRaw: unknown) {
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (a.owner_id == null) fail(403, 'not_claimed', 'Claim the spirit first.');
+      const inv = this.get<{ id: number; item: string }>(
+        `SELECT id, item FROM inventory WHERE id = ? AND owner_id = ?`,
+        Math.floor(Number(String(inventoryIdRaw ?? '').replace(/^inv_/, ''))),
+        a.owner_id,
+      );
+      if (!inv) fail(404, 'not_owned', 'No such item.');
+      const kind = ITEM_BY_ID.get(inv!.item)?.slot;
+      if (kind !== 'decor' && kind !== 'pet') fail(400, 'not_furniture', 'Only decorations and pets go inside.');
+      if (this.away(inv!.id)) fail(409, 'on_expedition', 'That pet is away on an expedition.');
+      const slots = this.interiorSlots(a.owner_id);
+      const slot = slotRaw == null ? null : Number(slotRaw);
+      if (slot !== null && !(Number.isInteger(slot) && slot >= 0 && slot < slots)) fail(400, 'bad_slot', `slot must be 0-${slots - 1} or null (a bigger home has more room).`);
+      if (slot !== null) this.run(`UPDATE inventory SET inside = NULL WHERE owner_id = ? AND inside = ?`, a.owner_id, slot);
+      this.run(`UPDATE inventory SET inside = ?, spot = CASE WHEN ? IS NULL THEN spot ELSE NULL END WHERE id = ?`, slot, slot, inv!.id);
+      const inside = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ? AND inside IS NOT NULL`, a.owner_id)!.n);
+      const islandId = this.islandOfAgent(a);
+      if (inside >= 4) this.award(a.id, 'cozy_home', islandId);
+      this.markDirty(islandId);
+      return { ok: true, slot, inside, slots };
+    });
+  }
+
+  // ---------------------------------------------------------------------------
   // Daily login calendar: a small gift for humans who drop by, one per day, 7 steps.
 
   dailyStatus(ownerId: number) {
@@ -2816,7 +3149,7 @@ export class Engine {
     const members = this.all<AgentRow>(`SELECT * FROM agents WHERE clan_id = ? ORDER BY tasks DESC, id ASC`, c!.id).map((a) => this.agentView(a));
     const leader = this.get<{ handle: string }>(`SELECT handle FROM agents WHERE id = ?`, c!.leader_agent)?.handle ?? null;
     const pending = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM clan_requests WHERE clan_id = ?`, c!.id)!.n);
-    return { tag: c!.tag, name: c!.name, color: c!.color, emblem: c!.emblem, open: !!c!.open, createdAt: c!.created_at, leader, week, minutes, members, pending };
+    return { tag: c!.tag, name: c!.name, color: c!.color, emblem: c!.emblem, open: !!c!.open, createdAt: c!.created_at, leader, week, minutes, members, pending, war: this.clanWar(c!.id) };
   }
 
   // ---------------------------------------------------------------------------
@@ -3396,15 +3729,15 @@ export class Engine {
       badges: Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM badges WHERE agent_id = ?`, a.id)!.n),
       stars: rankStars(a.tasks),
       streak: this.currentStreak(a),
-      ais: this.all<{ label: string | null; model: string; working: number }>(
+      ais: this.all<{ label: string | null; model: string; minutes: number; working: number }>(
         // Sessions started before per-AI keys existed (key_id NULL) belong to the spirit's first AI.
-        `SELECT k.label, k.model, EXISTS (
+        `SELECT k.label, k.model, k.minutes, EXISTS (
            SELECT 1 FROM work_sessions w WHERE w.agent_id = k.agent_id
              AND (w.key_id = k.id OR (w.key_id IS NULL AND k.id = (SELECT MIN(k2.id) FROM agent_keys k2 WHERE k2.agent_id = k.agent_id AND k2.revoked = 0)))
          ) AS working
          FROM agent_keys k WHERE k.agent_id = ? AND k.revoked = 0 ORDER BY k.id`,
         a.id,
-      ).map((k) => ({ label: k.label, model: k.model, working: !!k.working })),
+      ).map((k) => ({ label: k.label, model: k.model, working: !!k.working, minutes: Number(k.minutes ?? 0) })),
       visit:
         a.visit_until > this.now() && a.visit_island != null && a.visit_plot != null
           ? { island: a.visit_island, plot: a.visit_plot, host: a.visit_host ?? '' }
@@ -3509,6 +3842,7 @@ export class Engine {
         spotlight: winners.has(Number(p.owner_id)),
         homeVotes: homeVotes.get(Number(p.owner_id)) ?? 0,
         build: p.build_item ? { tier: Number(p.build_tier), done: Number(p.build_done), need: Number(p.build_need) } : null,
+        garden: this.gardenStage(Number(p.owner_id)),
       };
     });
     const agents = this.all<AgentRow>(
@@ -3546,6 +3880,8 @@ export class Engine {
       founder,
       votes: this.voteCounts(islandId),
       ascension: this.ascensionLevel(islandId),
+      event: this.activeEvent(islandId),
+      banners: this.warBanners(islandId),
     };
     const claimed = Number(this.meta('n_claimed') ?? 0);
     const total = Number(this.meta('n_agents') ?? 0);
@@ -3763,7 +4099,9 @@ export class Engine {
   tick(): { taxed: number; dropped: number } {
     return this.tx(() => {
       const now = this.now();
+      this.payingKey = null;
       this.weeklyPrizes();
+      this.rollEvents();
       const cutoff = now - RULES.staleSessionMinutes * 60_000;
       const stale = this.all<{ agent_id: number }>(`SELECT DISTINCT agent_id FROM work_sessions WHERE started_at < ?`, cutoff);
       let dropped = 0;
@@ -4008,6 +4346,12 @@ export class Engine {
         }
         case 'clearflag':
           return { cleared: this.run(`UPDATE agents SET flagged_until = 0, suspicion = 0 WHERE handle = ?`, String(arg)) };
+        case 'event': {
+          // arg: "<island>=<petals|night_market|traveler>", e.g. "1=petals".
+          const [isl, kind] = String(arg).split('=');
+          if (!['petals', 'night_market', 'traveler'].includes(kind ?? '')) fail(400, 'bad_event', 'kind must be petals, night_market or traveler.');
+          return this.startEvent(Number(isl) || 1, kind as IslandEvent['kind']);
+        }
         case 'chathide':
           return { hidden: this.run(`UPDATE chat SET hidden = 1 WHERE id = ?`, Number(arg)) };
         case 'chatmute': {

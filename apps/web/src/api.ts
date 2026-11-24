@@ -50,7 +50,38 @@ export interface ClanSummary {
   open: boolean;
 }
 
+export interface ClanBrief {
+  tag: string;
+  name: string;
+  color: string;
+  emblem: string;
+}
+export interface WarSide {
+  opponent: ClanBrief | null;
+  us: number;
+  them: number;
+  won: boolean | null;
+}
+export interface ClanWar {
+  week: number;
+  endsAt: number;
+  now: WarSide | null;
+  last: WarSide | null;
+}
+export interface Activities {
+  fish: { left: number; nextAt: number; total: number };
+  garden: { plantedAt: number | null; readyAt: number | null; total: number };
+}
+export interface Interior {
+  handle: string;
+  name: string;
+  home: number;
+  slots: number;
+  items: { slot: number; item: string; serial: number | null; inventoryId: number }[];
+}
+
 export interface ClanDetail extends Omit<ClanSummary, 'members'> {
+  war?: ClanWar;
   createdAt: number;
   week: number;
   members: AgentView[];

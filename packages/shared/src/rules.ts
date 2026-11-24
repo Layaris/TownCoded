@@ -172,6 +172,44 @@ export const RULES = {
   /** Pets grow: young after this many days, adult after this many. */
   petYoungDays: 7,
   petAdultDays: 30,
+
+  // --- Clan wars: clans are paired every week and compare capped time worked (boardDailyMinutes a day per member).
+  /** Ki for each member of the winning clan who worked that week. */
+  clanWarReward: 30,
+
+  // --- Familiars: each linked AI appears as a small companion that grows with that AI's minutes of work.
+  /** Minutes of that AI's work to become young, then adult. */
+  familiarStages: [600, 3000],
+
+  // --- Surprise island events (rolled by the cron, every 10 minutes per inhabited island).
+  eventChancePerTick: 0.02,
+  /** Petal rain: Ki collected once per human, random in this range. */
+  eventPetalKi: [5, 15],
+  eventPetalMinutes: 30,
+  /** Night market (evenings only, Rome time): decorations and pets cheaper by this fraction. */
+  eventMarketMinutes: 120,
+  eventMarketDiscount: 0.2,
+  eventMarketHours: [18, 24],
+  /** Travelling spirit: sells one capsule-only prize at a fixed price, once per human. */
+  eventTravelerMinutes: 60,
+  eventTravelerPrice: 120,
+
+  // --- Mini activities from the website (phone friendly).
+  fishCooldownMinutes: 30,
+  fishPerDay: 6,
+  /** Catch table: weight and Ki range; the last row is the legendary catch. */
+  fishTable: [
+    { w: 60, min: 2, max: 4 },
+    { w: 30, min: 5, max: 8 },
+    { w: 9, min: 10, max: 15 },
+    { w: 1, min: 40, max: 40 },
+  ],
+  gardenSeedCost: 5,
+  gardenHours: 6,
+  gardenHarvest: [8, 14],
+
+  // --- Home interiors: items placed inside, slots by home tier (tent, hut, minka, machiya, pagoda).
+  interiorSlots: [2, 4, 6, 8, 10],
 } as const;
 
 export const TOWN_TIMEZONE = 'Europe/Rome';

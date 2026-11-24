@@ -1765,3 +1765,53 @@ body:has(.world-page) .daily-fab {
     box-shadow: 0 0 0 2px var(--bg, #14101f);
   }
 }
+
+/* ---------- Clan war, activities, interiors ---------- */
+.war-bar {
+  display: flex;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  gap: 2px;
+}
+.war-bar span:first-child {
+  background: var(--mint);
+}
+.fishing-water {
+  position: relative;
+  height: 46px;
+  margin: 8px 0;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #4f8cff55, #2a4b9a88);
+  overflow: hidden;
+}
+.fishing-water .float {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  transform: translateX(-50%);
+  font-size: 20px;
+}
+.fishing-water.casting .float {
+  animation: bob 0.5s ease-in-out infinite alternate;
+}
+@keyframes bob {
+  to {
+    transform: translate(-50%, 10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fishing-water.casting .float {
+    animation: none;
+  }
+}
+.interior-stage {
+  height: 240px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #241d33;
+}
+.event-pill {
+  border-color: rgba(255, 183, 197, 0.7);
+}

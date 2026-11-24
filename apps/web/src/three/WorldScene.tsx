@@ -137,6 +137,8 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
         showLabels={full}
         compact={compact}
         focusTag={focusTag}
+        event={world.island.event ?? null}
+        banners={world.island.banners ?? []}
       />
       {Array.from({ length: Math.ceil(waitingCount / 2) }, (_, i) => {
         const p = campSpot(i * 2);

@@ -2,9 +2,9 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Billboard, Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
-import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
-import { DECOR_SPOTS, decorParts, homeParts, petParts, treeParts, workParts } from './models';
-import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, plotPlacement, plotToWorld, workPlace } from './layout';
+import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, type IslandEvent, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
+import { DECOR_SPOTS, bannerParts, decorParts, eventParts, gardenParts, homeParts, petParts, treeParts, workParts } from './models';
+import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, plotPlacement, plotToWorld, polar, workPlace } from './layout';
 import { Terrain } from './Terrain';
 import { V, glowMaterial, glowTexture, seeded } from './voxel';
 import { Vox } from './Vox';
@@ -34,9 +34,12 @@ interface IslandProps {
   /** Phones: plot signs and site labels only for the selected spirit's plot; the island work label is in the panel. */
   compact?: boolean;
   focusTag?: string | null;
+  /** Surprise event happening now, and banners of last week's winning clans living here. */
+  event?: IslandEvent | null;
+  banners?: { tag: string; color: string; emblem: string }[];
 }
 
-export function Island({ residents, ascension, plots, completed, work, season, night, lang, seed, showLabels, compact = false, focusTag = null }: IslandProps) {
+export function Island({ residents, ascension, plots, completed, work, season, night, lang, seed, showLabels, compact = false, focusTag = null, event = null, banners = [] }: IslandProps) {
   const done = useMemo(() => new Set(completed), [completed]);
   const plotKey = plots.map((p) => `${p.slot}:${p.color}`).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -53,6 +56,27 @@ export function Island({ residents, ascension, plots, completed, work, season, n
       <Works done={done} night={night} />
       {work && <Construction work={work} lang={lang} showLabel={showLabels && !compact} />}
       {ascension > 0 && <Ascension level={ascension} />}
+      {banners.map((b, i) => {
+        const at = polar(135 + i * 45, 7.6);
+        return <Vox key={b.tag} model={`banner:${b.color}`} parts={() => bannerParts(b.color)} position={[at.x, 0, at.z]} rotation={[0, at.ry, 0]} />;
+      })}
+      {event && <EventScene event={event} />}
+    </group>
+  );
+}
+
+/** Surprise events: petals fall over the whole island, or a stall / the travelling spirit appears in the plaza. */
+function EventScene({ event }: { event: IslandEvent }) {
+  const stall = polar(70, 4.6);
+  const traveler = polar(200, 4.8);
+  if (event.kind === 'petals') {
+    return <Sparkles count={160} scale={[ISLAND_R * 1.6, 10, ISLAND_R * 1.6]} position={[0, 6, 0]} size={7} speed={0.35} color="#ffb7c5" />;
+  }
+  const at = event.kind === 'night_market' ? stall : traveler;
+  return (
+    <group position={[at.x, 0, at.z]} rotation={[0, at.ry, 0]}>
+      <Vox model={`event:${event.kind}`} parts={() => eventParts(event.kind as 'night_market' | 'traveler')} />
+      <Sparkles count={18} scale={[2.4, 2.4, 2.4]} position={[0, 1.4, 0]} size={4} speed={0.5} color={event.kind === 'night_market' ? '#ffd166' : '#b9a7ff'} />
     </group>
   );
 }
@@ -141,6 +165,11 @@ function Plot({ plot, season, night, resident, showLabel }: { plot: PlotView; se
       {plot.build && <HomeSite at={home} ry={place.ry} build={plot.build} showLabel={showLabel} />}
       {(plot.sets?.length ?? 0) > 0 && <SetOrbs at={home} colors={plot.sets!.map((s) => COLLECTION_BY_ID.get(s)?.color ?? '#ffffff')} />}
       {plot.spotlight && <Spotlight at={home} />}
+      {(plot.garden ?? 0) > 0 && (
+        <group position={plotToWorld(plot.slot, 1.5, 1.6)} rotation={[0, place.ry, 0]}>
+          <Vox model={`garden:${plot.garden}`} parts={() => gardenParts(plot.garden ?? 0)} />
+        </group>
+      )}
       {/* Name sign in front of the home: always says whose plot it is. */}
       <group position={sign} rotation={[0, place.ry, 0]}>
         <Vox model={`sign:${plot.color}`} parts={() => signParts(plot.color)} />

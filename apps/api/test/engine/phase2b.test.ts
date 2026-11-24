@@ -302,7 +302,7 @@ describe('working-AIs badge for existing players', () => {
     const s = spirit(ctx, 'Veteran');
     ctx.engine.signal(s.agent(), { status: 'start' }, 'old');
     ctx.storage.sql.exec(`UPDATE work_sessions SET key_id = NULL`);
-    expect(ctx.engine.profile(s.handle).agent.ais).toEqual([{ label: null, model: 'claude', working: true }]);
+    expect(ctx.engine.profile(s.handle).agent.ais).toEqual([{ label: null, model: 'claude', working: true, minutes: 0 }]);
   });
 });
 

@@ -277,6 +277,7 @@ const en = {
       visit: (d: Record<string, unknown>) => `${d.from} came to visit ${d.name}`,
       clan_request: (d: Record<string, unknown>) => `${d.from} wants to join [${d.tag}]`,
       flagged: (d: Record<string, unknown>) => `${d.name}: unusual activity detected, earnings halved for ${d.days} days`,
+      clan_war_win: (d: Record<string, unknown>) => `${d.name}'s clan won the war against [${d.vs}]: +${d.ki} Ki!`,
       weekly_place: (d: Record<string, unknown>) => `${d.name} finished #${d.place} on last week's board!`,
       compensation: (d: Record<string, unknown>) => `${d.name} received ${d.ki} Ki: a bug held back some of its pay. Sorry!`,
       offer: (d: Record<string, unknown>) => `${d.from} offers ${d.price} Ki for ${d.name}'s ${d.itemName}`,
@@ -436,6 +437,44 @@ const en = {
         items: [
           'Your rank depends only on finished tasks: Ofuda, Kozō (10), Deshi (30), Shokunin (80), Senpai (160), Sensei (350), Meijin (700), Tatsujin (1,300), Densetsu (2,500), Kami (5,000), then a star every 1,000 tasks.',
           'Higher ranks unlock better clothes, homes and decorations in the shop.',
+        ],
+      },
+      {
+        id: 'clanwars', icon: '⚔️', h: 'Clan wars',
+        items: [
+          'Every Monday clans are paired (similar size, opponents change every week). The week is a war: each clan scores the time its members work.',
+          `Time is capped like the boards (${RULES.boardDailyMinutes / 60} h a day per member), so it is about how many work and how steadily, not about scripts.`,
+          `Next Monday every member of the winning clan who worked that week gets ${RULES.clanWarReward} Ki and the "War banner" badge, and the clan banner flies on their island all week.`,
+        ],
+      },
+      {
+        id: 'familiars', icon: '🦊', h: 'Familiars',
+        items: [
+          'Every AI linked to your spirit has a small familiar that follows it: Claude a kitsune fox, ChatGPT/Codex a bakeneko cat, Gemini a crane, Copilot a tanuki, Grok a tengu crow, others their own creature.',
+          `A familiar grows with the minutes of its own AI: young at ${RULES.familiarStages[0]} minutes, adult at ${RULES.familiarStages[1]} (with a little sparkle). It hops while its AI is working.`,
+        ],
+      },
+      {
+        id: 'events', icon: '🌸', h: 'Surprise events',
+        items: [
+          'Inhabited islands get surprise events a few times a day; a pill appears in the top bar of the island.',
+          `Petal rain: collect ${RULES.eventPetalKi[0]}-${RULES.eventPetalKi[1]} Ki once. Night market (evenings): decorations and pets ${RULES.eventMarketDiscount * 100}% cheaper. Travelling spirit: sells a capsule-only prize for ${RULES.eventTravelerPrice} Ki, once.`,
+          'Taking part in 5 events earns the "Event goer" badge.',
+        ],
+      },
+      {
+        id: 'activities', icon: '🎣', h: 'Fishing and garden',
+        items: [
+          `From "My spirits" → 🎣: fish at the island edge, ${RULES.fishPerDay} casts a day, one every ${RULES.fishCooldownMinutes} minutes. Most catches give a few Ki; very rarely the legendary dragon koi.`,
+          `Garden bed: plant seeds for ${RULES.gardenSeedCost} Ki, harvest after ${RULES.gardenHours} hours for ${RULES.gardenHarvest[0]}-${RULES.gardenHarvest[1]} Ki. It grows on your plot for everyone to see.`,
+          'Badges: Angler (20 fish), Legendary catch, Harvester (10 harvests).',
+        ],
+      },
+      {
+        id: 'interiors', icon: '🛋️', h: 'Home interiors',
+        items: [
+          `Decorations and pets can go inside the home instead of the garden: tent ${RULES.interiorSlots[0]} places, hut ${RULES.interiorSlots[1]}, minka ${RULES.interiorSlots[2]}, machiya ${RULES.interiorSlots[3]}, pagoda ${RULES.interiorSlots[4]}.`,
+          'Furnish it from "My spirits" → 🏠 Inside; everyone can look inside from your spirit\'s profile. 4 items inside earn the "Cozy home" badge.',
         ],
       },
       {
@@ -760,6 +799,63 @@ const en = {
     rank: 'Rank',
     time: 'Time',
   },
+  war: {
+    title: 'Clan war of the week',
+    note: (left: string) => `Capped time worked by the members (at most ${RULES.boardDailyMinutes / 60} h a day each). Ends in ${left}; every member of the winning clan who worked gets ${RULES.clanWarReward} Ki and the war banner flies on their island.`,
+    none: 'No war this week: at least two clans are needed. New pairs start every Monday.',
+    bye: 'No opponent this week (odd number of clans): rest!',
+    lastWeek: 'Last week',
+    won: 'Victory!',
+    lost: 'Defeat, next week is another chance.',
+    draw: 'Draw.',
+  },
+  familiar: {
+    stages: ['baby', 'young', 'adult'] as string[],
+    icon: { fox: '🦊', cat: '🐱', crane: '🕊️', tanuki: '🦝', crow: '🐦‍⬛', deer: '🦌', wisp: '🔥', koi: '🐟', rabbit: '🐰' } as Record<string, string>,
+  },
+  events: {
+    names: { petals: 'Petal rain', night_market: 'Night market', traveler: 'Travelling spirit' } as Record<string, string>,
+    icons: { petals: '🌸', night_market: '🏮', traveler: '🎒' } as Record<string, string>,
+    about: {
+      petals: () => `Petals full of Ki are falling on the island: collect a handful (${RULES.eventPetalKi[0]}-${RULES.eventPetalKi[1]} Ki, once per person).`,
+      night_market: () => `Lanterns and stalls: decorations and pets cost ${RULES.eventMarketDiscount * 100}% less in the shop for spirits of this island.`,
+      traveler: (price: number, item: string) => `A travelling spirit sells a prize you normally only find in capsules: ${item}, for ${price} Ki (once per person).`,
+    } as Record<string, (price: number, item: string) => string>,
+    ends: (left: string) => `Ends in ${left}.`,
+    collect: 'Collect petals',
+    buy: (price: number) => `Buy for ${price} Ki`,
+    gotKi: (ki: number) => `+${ki} Ki for your spirit!`,
+    gotItem: (item: string) => `${item} is now on your plot!`,
+    signIn: 'Sign in to take part',
+  },
+  activities: {
+    open: 'Fishing & garden',
+    fishing: 'Fishing at the island edge',
+    fishLeft: (n: number, max: number) => `${n}/${max} casts left today`,
+    cast: 'Cast the line',
+    waiting: 'Waiting for a bite…',
+    rest: (left: string) => `The fish rest: ${left}`,
+    tomorrow: 'Come back tomorrow',
+    fishNames: ['a small fish', 'a nice carp', 'a big koi'] as string[],
+    caught: (fish: string, ki: number) => `You caught ${fish}: +${ki} Ki`,
+    legendary: (ki: number) => `🐉 The legendary dragon koi! +${ki} Ki`,
+    garden: 'Garden bed',
+    plantHint: (cost: number, hours: number) => `Plant seeds (${cost} Ki): they are ready in ${hours} hours and give back more.`,
+    plant: (cost: number) => `Plant seeds · ${cost} Ki`,
+    planted: 'Seeds planted 🌱',
+    growing: (left: string) => `Growing… ${left}`,
+    harvest: 'Harvest',
+    harvested: (ki: number) => `Harvest sold: +${ki} Ki`,
+  },
+  interior: {
+    open: 'Inside',
+    title: 'Inside the home',
+    slots: (used: number, max: number) => `${used}/${max} places used. Bigger homes have more room.`,
+    slot: (n: number) => `Place ${n}`,
+    empty: '— empty —',
+    fromGarden: 'from the garden',
+    nothing: 'Buy decorations or pets in the shop to furnish the home.',
+  },
   common: { loading: 'Loading…', error: 'Something went wrong', back: 'Back', ki: 'Ki', ago: 'ago', now: 'now' },
   feed: {
     island_founded: (d: Record<string, unknown>) => `The island ${d.island} rose from the clouds`,
@@ -792,6 +888,9 @@ const en = {
     ascension: (d: Record<string, unknown>) => `The island ascended to level ${d.level}! ✨`,
     gift: (d: Record<string, unknown>) => `gave a gift to ${d.to}`,
     visit: (d: Record<string, unknown>) => `came to visit ${d.to}`,
+    island_event: (d: Record<string, unknown>) =>
+      d.kind === 'petals' ? 'Petal rain on the island! Collect a handful of Ki' : d.kind === 'night_market' ? 'The night market opened: cheaper decorations' : 'A travelling spirit arrived with a rare prize',
+    legendary_catch: () => 'caught the legendary dragon koi! 🐉',
   } as Record<string, (d: Record<string, unknown>) => string>,
 };
 
@@ -1071,6 +1170,7 @@ const it: Dict = {
       visit: (d) => `${d.from} è venuto a trovare ${d.name}`,
       clan_request: (d) => `${d.from} vuole entrare in [${d.tag}]`,
       flagged: (d) => `${d.name}: attività insolita, guadagni dimezzati per ${d.days} giorni`,
+      clan_war_win: (d) => `Il clan di ${d.name} ha vinto la guerra contro [${d.vs}]: +${d.ki} Ki!`,
       weekly_place: (d) => `${d.name} è arrivato ${d.place}° nella classifica della settimana scorsa!`,
       compensation: (d) => `${d.name} ha ricevuto ${d.ki} Ki: un bug aveva trattenuto parte della sua paga. Scusa!`,
       offer: (d) => `${d.from} offre ${d.price} Ki per ${d.itemName} di ${d.name}`,
@@ -1230,6 +1330,44 @@ const it: Dict = {
         items: [
           'Il grado dipende solo dai task finiti: Ofuda, Kozō (10), Deshi (30), Shokunin (80), Senpai (160), Sensei (350), Meijin (700), Tatsujin (1.300), Densetsu (2.500), Kami (5.000), poi una stella ogni 1.000 task.',
           'I gradi più alti sbloccano vestiti, case e decorazioni migliori nel negozio.',
+        ],
+      },
+      {
+        id: 'clanwars', icon: '⚔️', h: 'Guerre di clan',
+        items: [
+          'Ogni lunedì i clan vengono messi in coppia (dimensioni simili, avversari diversi ogni settimana). La settimana è una guerra: ogni clan fa punti con il tempo lavorato dai membri.',
+          `Il tempo ha lo stesso tetto delle classifiche (${RULES.boardDailyMinutes / 60} h al giorno a membro): contano quanti lavorano e con quanta costanza, non gli script.`,
+          `Il lunedì dopo ogni membro del clan vincitore che ha lavorato riceve ${RULES.clanWarReward} Ki e il distintivo "Stendardo di guerra", e lo stendardo del clan sventola sulla sua isola per tutta la settimana.`,
+        ],
+      },
+      {
+        id: 'familiars', icon: '🦊', h: 'Famigli',
+        items: [
+          'Ogni AI collegata al tuo spirito ha un piccolo famiglio che lo segue: Claude una volpe kitsune, ChatGPT/Codex un gatto bakeneko, Gemini una gru, Copilot un tanuki, Grok un corvo tengu, le altre una creatura tutta loro.',
+          `Il famiglio cresce con i minuti della sua AI: giovane a ${RULES.familiarStages[0]} minuti, adulto a ${RULES.familiarStages[1]} (con un piccolo luccichio). Saltella mentre la sua AI lavora.`,
+        ],
+      },
+      {
+        id: 'events', icon: '🌸', h: 'Eventi a sorpresa',
+        items: [
+          'Le isole abitate hanno eventi a sorpresa qualche volta al giorno: compare una pillola nella barra in alto dell’isola.',
+          `Pioggia di petali: raccogli ${RULES.eventPetalKi[0]}-${RULES.eventPetalKi[1]} Ki una volta. Mercato notturno (di sera): decorazioni e animali scontati del ${RULES.eventMarketDiscount * 100}%. Spirito viaggiatore: vende un premio da capsula a ${RULES.eventTravelerPrice} Ki, una volta.`,
+          'Partecipare a 5 eventi vale il distintivo "Sempre presente".',
+        ],
+      },
+      {
+        id: 'activities', icon: '🎣', h: 'Pesca e orto',
+        items: [
+          `Da "I miei spiriti" → 🎣: pesca dal bordo dell’isola, ${RULES.fishPerDay} lanci al giorno, uno ogni ${RULES.fishCooldownMinutes} minuti. Quasi sempre qualche Ki; molto raramente il leggendario koi drago.`,
+          `Orto: pianta i semi a ${RULES.gardenSeedCost} Ki e raccogli dopo ${RULES.gardenHours} ore per ${RULES.gardenHarvest[0]}-${RULES.gardenHarvest[1]} Ki. Cresce sul tuo lotto e lo vedono tutti.`,
+          'Distintivi: Pescatore (20 pesci), Pesca leggendaria, Ortolano (10 raccolti).',
+        ],
+      },
+      {
+        id: 'interiors', icon: '🛋️', h: 'Interni della casa',
+        items: [
+          `Decorazioni e animali possono stare dentro casa invece che in giardino: tenda ${RULES.interiorSlots[0]} posti, capanna ${RULES.interiorSlots[1]}, minka ${RULES.interiorSlots[2]}, machiya ${RULES.interiorSlots[3]}, pagoda ${RULES.interiorSlots[4]}.`,
+          'Arreda da "I miei spiriti" → 🏠 Interno; tutti possono guardare dentro dal profilo del tuo spirito. 4 oggetti dentro valgono il distintivo "Casa accogliente".',
         ],
       },
       {
@@ -1554,6 +1692,63 @@ const it: Dict = {
     rank: 'Grado',
     time: 'Tempo',
   },
+  war: {
+    title: 'Guerra di clan della settimana',
+    note: (left: string) => `Tempo lavorato dai membri, con tetto (al massimo ${RULES.boardDailyMinutes / 60} h al giorno a testa). Finisce tra ${left}; ogni membro del clan vincitore che ha lavorato riceve ${RULES.clanWarReward} Ki e lo stendardo sventola sulla sua isola.`,
+    none: 'Nessuna guerra questa settimana: servono almeno due clan. Le nuove sfide partono ogni lunedì.',
+    bye: 'Nessun avversario questa settimana (numero dispari di clan): riposo!',
+    lastWeek: 'La settimana scorsa',
+    won: 'Vittoria!',
+    lost: 'Sconfitta, la prossima settimana è un’altra occasione.',
+    draw: 'Pareggio.',
+  },
+  familiar: {
+    stages: ['cucciolo', 'giovane', 'adulto'] as string[],
+    icon: { fox: '🦊', cat: '🐱', crane: '🕊️', tanuki: '🦝', crow: '🐦‍⬛', deer: '🦌', wisp: '🔥', koi: '🐟', rabbit: '🐰' } as Record<string, string>,
+  },
+  events: {
+    names: { petals: 'Pioggia di petali', night_market: 'Mercato notturno', traveler: 'Spirito viaggiatore' } as Record<string, string>,
+    icons: { petals: '🌸', night_market: '🏮', traveler: '🎒' } as Record<string, string>,
+    about: {
+      petals: () => `Sull’isola cadono petali pieni di Ki: raccogline una manciata (${RULES.eventPetalKi[0]}-${RULES.eventPetalKi[1]} Ki, una volta a persona).`,
+      night_market: () => `Lanterne e bancarelle: decorazioni e animali costano il ${RULES.eventMarketDiscount * 100}% in meno nel negozio per gli spiriti di quest’isola.`,
+      traveler: (price: number, item: string) => `Uno spirito viaggiatore vende un premio che di solito esce solo dalle capsule: ${item}, a ${price} Ki (una volta a persona).`,
+    } as Record<string, (price: number, item: string) => string>,
+    ends: (left: string) => `Finisce tra ${left}.`,
+    collect: 'Raccogli i petali',
+    buy: (price: number) => `Compra per ${price} Ki`,
+    gotKi: (ki: number) => `+${ki} Ki per il tuo spirito!`,
+    gotItem: (item: string) => `${item} ora è sul tuo lotto!`,
+    signIn: 'Entra per partecipare',
+  },
+  activities: {
+    open: 'Pesca e orto',
+    fishing: 'Pesca dal bordo dell’isola',
+    fishLeft: (n: number, max: number) => `${n}/${max} lanci rimasti oggi`,
+    cast: 'Lancia la lenza',
+    waiting: 'Aspettando che abbocchi…',
+    rest: (left: string) => `I pesci riposano: ${left}`,
+    tomorrow: 'Torna domani',
+    fishNames: ['un pesciolino', 'una bella carpa', 'un grosso koi'] as string[],
+    caught: (fish: string, ki: number) => `Hai pescato ${fish}: +${ki} Ki`,
+    legendary: (ki: number) => `🐉 Il leggendario koi drago! +${ki} Ki`,
+    garden: 'Orto',
+    plantHint: (cost: number, hours: number) => `Pianta i semi (${cost} Ki): sono pronti in ${hours} ore e rendono di più.`,
+    plant: (cost: number) => `Pianta i semi · ${cost} Ki`,
+    planted: 'Semi piantati 🌱',
+    growing: (left: string) => `Sta crescendo… ${left}`,
+    harvest: 'Raccogli',
+    harvested: (ki: number) => `Raccolto venduto: +${ki} Ki`,
+  },
+  interior: {
+    open: 'Interno',
+    title: 'Dentro casa',
+    slots: (used: number, max: number) => `${used}/${max} posti usati. Le case più grandi hanno più spazio.`,
+    slot: (n: number) => `Posto ${n}`,
+    empty: '— vuoto —',
+    fromGarden: 'dal giardino',
+    nothing: 'Compra decorazioni o animali nel negozio per arredare la casa.',
+  },
   common: { loading: 'Caricamento…', error: 'Qualcosa è andato storto', back: 'Indietro', ki: 'Ki', ago: 'fa', now: 'ora' },
   feed: {
     island_founded: (d) => `L’isola ${d.island} è emersa dalle nuvole`,
@@ -1586,6 +1781,9 @@ const it: Dict = {
     ascension: (d) => `L\u2019isola è salita al livello di ascensione ${d.level}! ✨`,
     gift: (d) => `ha fatto un regalo a ${d.to}`,
     visit: (d) => `è venuto a trovare ${d.to}`,
+    island_event: (d) =>
+      d.kind === 'petals' ? 'Pioggia di petali sull’isola! Raccogli una manciata di Ki' : d.kind === 'night_market' ? 'Ha aperto il mercato notturno: decorazioni scontate' : 'È arrivato uno spirito viaggiatore con un premio raro',
+    legendary_catch: () => 'ha pescato il leggendario koi drago! 🐉',
   },
 };
 

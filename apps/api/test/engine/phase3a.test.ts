@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest';
+import { RULES, familiarStage } from '@towncoded/shared';
+import { Engine, GameError } from '../../src/engine/engine.js';
+import { nodeStorage } from '../node-storage.js';
+
+const MIN = 60_000;
+const DAY = 86_400_000;
+// Monday 2026-12-07 10:00 Rome, outside festivals.
+const MON = Date.UTC(2026, 11, 7, 9, 0, 0);
+
+function setup(start = MON) {
+  let t = start;
+  const storage = nodeStorage();
+  const engine = new Engine(storage, { now: () => t });
+  return { engine, storage, clock: { now: () => t, advance: (ms: number) => (t += ms), set: (ms: number) => (t = ms) } };
+}
+type Ctx = ReturnType<typeof setup>;
+
+function spirit(ctx: Ctx, name: string, model = 'claude', ownerId: number | null = null, ip?: string) {
+  const reg = ctx.engine.register({ name, model });
+  const claimed = ctx.engine.claim({ code: reg.claimUrl.split('/claim/')[1]!, name, look: {}, ownerId, ip });
+  return { token: reg.token, handle: reg.handle, ownerId: claimed.ownerId, agent: () => ctx.engine.agentByToken(reg.token)! };
+}
+function work(ctx: Ctx, token: string, minutes: number) {
+  ctx.engine.signal(ctx.engine.agentByToken(token)!, { status: 'start', category: 'code' }, 's');
+  ctx.clock.advance(minutes * MIN);
+  return ctx.engine.signal(ctx.engine.agentByToken(token)!, { status: 'end' }, 's') as Record<string, any>;
+}
+function code(fn: () => unknown): string {
+  try {
+    fn();
+  } catch (e) {
+    if (e instanceof GameError) return e.code;
+    throw e;
+  }
+  return 'ok';
+}
+/** Gives a spirit Ki through the ledger (a test-only mint), so the supply audit still holds. */
+function mint(ctx: Ctx, agentId: number, ki: number) {
+  const eng = ctx.engine as unknown as { tx: (f: () => void) => void; transfer: (...a: unknown[]) => void };
+  eng.tx(() => eng.transfer('test', 'mint', `agent:${agentId}`, ki, 'test'));
+}
+
+describe('clan wars', () => {
+  it('pairs clans each week, scores capped time, pays the winners on Monday and flies their banner', () => {
+    const ctx = setup();
+    const a = spirit(ctx, 'Red Leader');
+    const b = spirit(ctx, 'Blue Leader', 'gemini');
+    const helper = spirit(ctx, 'Red Helper', 'grok');
+    for (const s of [a, b]) mint(ctx, s.agent().id, 300);
+    ctx.engine.createClan(a.agent(), { name: 'Red Foxes', tag: 'RED', color: '#e5484d', emblem: 'fox' });
+    ctx.engine.createClan(b.agent(), { name: 'Blue Cranes', tag: 'BLUE', color: '#3e63dd', emblem: 'moon' });
+    ctx.engine.joinClan(helper.agent(), 'RED');
+    const war = ctx.engine.clan('RED').war;
+    expect(war.now?.opponent?.tag).toBe('BLUE');
+    // Red works more (two members), Blue a little.
+    for (const m of [55, 61, 58]) work(ctx, a.token, m);
+    for (const m of [47, 52]) work(ctx, helper.token, m);
+    work(ctx, b.token, 40);
+    const live = ctx.engine.clan('RED').war.now!;
+    expect(live.us).toBeGreaterThan(live.them);
+    ctx.clock.advance(7 * DAY);
+    ctx.engine.tick();
+    // (The Sunday offering also ran, so check the reward through the notice.)
+    expect(ctx.engine.notices(helper.ownerId).notices.find((n) => n.type === 'clan_war_win')).toMatchObject({ data: { ki: RULES.clanWarReward, vs: 'BLUE' } });
+    expect(ctx.engine.notices(b.ownerId).notices.some((n) => n.type === 'clan_war_win')).toBe(false);
+    expect(ctx.engine.me(helper.agent()).badges).toContain('clan_war_win');
+    expect(ctx.engine.clan('RED').war.last).toMatchObject({ won: true });
+    expect(ctx.engine.clan('BLUE').war.last).toMatchObject({ won: false });
+    expect(ctx.engine.snapshot(1).island.banners?.map((x) => x.tag)).toContain('RED');
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+});
+
+describe('familiars', () => {
+  it('each linked AI grows its own familiar with the minutes it works', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Tamer');
+    const codex = ctx.engine.register({ name: 'Codex', model: 'chatgpt' });
+    ctx.engine.linkClaim(codex.claimUrl.split('/claim/')[1]!, s.ownerId);
+    work(ctx, s.token, 40);
+    work(ctx, codex.token, 25);
+    const ais = ctx.engine.profile(s.handle).agent.ais;
+    expect(ais.map((k) => [k.model, k.minutes])).toEqual([
+      ['claude', 40],
+      ['chatgpt', 25],
+    ]);
+    expect(familiarStage(0)).toBe(0);
+    expect(familiarStage(RULES.familiarStages[0]!)).toBe(1);
+    expect(familiarStage(RULES.familiarStages[1]!)).toBe(2);
+  });
+});
+
+describe('surprise island events', () => {
+  it('petals are collected once per human; the travelling spirit sells its prize once; the night market lowers prices', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Visitor');
+    const island = ctx.engine.snapshot(1).island.id;
+    const petals = ctx.engine.startEvent(island, 'petals');
+    expect(ctx.engine.snapshot(1).island.event).toMatchObject({ kind: 'petals' });
+    const before = s.agent().balance;
+    const r = ctx.engine.eventAct(s.agent(), petals.id) as unknown as { ki: number };
+    expect(r.ki).toBeGreaterThanOrEqual(RULES.eventPetalKi[0]!);
+    expect(s.agent().balance).toBe(before + r.ki);
+    expect(code(() => ctx.engine.eventAct(s.agent(), petals.id))).toBe('already_joined');
+    ctx.clock.advance(RULES.eventPetalMinutes * MIN + 1);
+    expect(code(() => ctx.engine.eventAct(s.agent(), petals.id))).toBe('event_over');
+    mint(ctx, s.agent().id, 300);
+    const trav = ctx.engine.startEvent(island, 'traveler');
+    const bought = ctx.engine.eventAct(s.agent(), trav.id) as unknown as { item: string };
+    expect(bought.item).toBe(trav.item);
+    ctx.clock.advance(RULES.eventTravelerMinutes * MIN + 1);
+    const price = (ctx.engine.shop(s.agent()).items.find((i) => i.id === 'bamboo') as { price: number }).price;
+    ctx.engine.startEvent(island, 'night_market');
+    const cheaper = (ctx.engine.shop(s.agent()).items.find((i) => i.id === 'bamboo') as { price: number }).price;
+    expect(cheaper).toBeLessThan(price);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+});
+
+describe('fishing and gardening', () => {
+  it('fishing has a cooldown and a daily limit; the garden grows, then pays more than the seeds', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Angler');
+    const first = ctx.engine.fish(s.agent()) as { ki: number; left: number };
+    expect(first.ki).toBeGreaterThan(0);
+    expect(first.left).toBe(RULES.fishPerDay - 1);
+    expect(code(() => ctx.engine.fish(s.agent()))).toBe('fish_wait');
+    for (let i = 1; i < RULES.fishPerDay; i++) {
+      ctx.clock.advance(RULES.fishCooldownMinutes * MIN);
+      ctx.engine.fish(s.agent());
+    }
+    ctx.clock.advance(RULES.fishCooldownMinutes * MIN);
+    expect(code(() => ctx.engine.fish(s.agent()))).toBe('fish_limit');
+    const before = s.agent().balance;
+    ctx.engine.garden(s.agent(), 'plant');
+    expect(s.agent().balance).toBe(before - RULES.gardenSeedCost);
+    expect(code(() => ctx.engine.garden(s.agent(), 'harvest'))).toBe('garden_growing');
+    expect(ctx.engine.snapshot(1).plots[0]!.garden).toBe(1);
+    ctx.clock.advance(RULES.gardenHours * 3_600_000);
+    expect(ctx.engine.snapshot(1).plots[0]!.garden).toBe(3);
+    const h = ctx.engine.garden(s.agent(), 'harvest') as unknown as { ki: number };
+    expect(h.ki).toBeGreaterThan(RULES.gardenSeedCost);
+    expect(ctx.engine.snapshot(1).plots[0]!.garden).toBe(0);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+});
+
+describe('home interiors', () => {
+  it('decorations move inside (slots by home tier), leave the garden, and come back out', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Homebody');
+    const bamboo = ctx.engine.purchase(s.agent(), 'bamboo') as { inventoryId: number };
+    expect(ctx.engine.snapshot(1).plots[0]!.decor).toHaveLength(1);
+    ctx.engine.placeInside(s.agent(), bamboo.inventoryId, 0);
+    expect(ctx.engine.snapshot(1).plots[0]!.decor).toHaveLength(0);
+    expect(ctx.engine.interior(s.handle)).toMatchObject({ slots: RULES.interiorSlots[0], items: [{ slot: 0, item: 'bamboo' }] });
+    expect(code(() => ctx.engine.placeInside(s.agent(), bamboo.inventoryId, RULES.interiorSlots[0]))).toBe('bad_slot');
+    ctx.engine.place(s.agent(), { inventoryId: bamboo.inventoryId, spot: 2 });
+    expect(ctx.engine.interior(s.handle).items).toHaveLength(0);
+    expect(ctx.engine.snapshot(1).plots[0]!.decor).toHaveLength(1);
+  });
+});

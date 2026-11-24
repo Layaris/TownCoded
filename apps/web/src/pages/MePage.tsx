@@ -11,6 +11,8 @@ import { StatsPanel } from '../components/StatsPanel';
 import { ShopPanel } from '../components/ShopPanel';
 import { PlotPanel } from '../components/PlotPanel';
 import { AiKeys } from '../components/AiKeys';
+import { ActivitiesPanel } from '../components/ActivitiesPanel';
+import { InteriorPanel } from '../components/InteriorPanel';
 import { AdminConsole } from '../components/AdminConsole';
 
 export default function MePage() {
@@ -156,6 +158,8 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
   const [showStats, setShowStats] = useState(false);
   const [saved, setSaved] = useState(false);
   const [showShop, setShowShop] = useState(false);
+  const [showPlay, setShowPlay] = useState(false);
+  const [showInside, setShowInside] = useState(false);
   const [showPlot, setShowPlot] = useState(false);
   const rank = RANKS[agent.level]!;
 
@@ -259,6 +263,12 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
           <button className="btn small primary" onClick={() => setShowShop(!showShop)} aria-expanded={showShop}>
             🛍 {t.shopUi.open}
           </button>
+          <button className="btn small" onClick={() => setShowPlay(!showPlay)} aria-expanded={showPlay}>
+            🎣 {t.activities.open}
+          </button>
+          <button className="btn small" onClick={() => setShowInside(!showInside)} aria-expanded={showInside}>
+            🏠 {t.interior.open}
+          </button>
           {agent.island && (
             <button className="btn small primary" onClick={() => setShowPlot(!showPlot)} aria-expanded={showPlot}>
               🏡 {t.plotUi.open}
@@ -276,6 +286,8 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
       {agent.clan && <ClanManager handle={agent.handle} tag={agent.clan.tag} />}
       {showShop && <ShopPanel handle={agent.handle} wearing={{ outfit: agent.outfit, head: agent.head, accessory: agent.accessory }} onChange={onChange} />}
       {showPlot && <PlotPanel handle={agent.handle} onChange={onChange} />}
+      {showPlay && <ActivitiesPanel handle={agent.handle} onChange={onChange} />}
+      {showInside && <InteriorPanel handle={agent.handle} editable />}
       {showStats && <StatsPanel handle={agent.handle} />}
       {error && <p className="error">{error}</p>}
     </div>

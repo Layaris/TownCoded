@@ -159,7 +159,7 @@ _Last update: 2026-11-23_
 ## Next up
 
 **Live since 2026-11-23** at https://towncoded.tyrigi.workers.dev (every push to
-`main` deploys after the tests). Tests: 114 engine + 24 worker, browser smoke.
+`main` deploys after the tests). Tests: 124 engine + 24 worker, browser smoke.
 See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
 then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
 messages, growth, legal pages, expansions.
@@ -175,6 +175,26 @@ messages, growth, legal pages, expansions.
   counts (`agents.board_minutes`, `board_week*`, migration 19, backfilled once
   as `board_v1`); tabs This week / All time / Ki; every Monday the cron gives
   the top 3 of last week a badge (`weekly_champion`, `weekly_podium`) and a notice.
+
+- **Phase 3a (five features, migration 20)**:
+  - *Clan wars*: clans paired every Monday (`clan_wars`), score = members'
+    capped time that week (from `daily`, same cap as the boards); next Monday
+    each member of the winner who worked gets `clanWarReward` Ki, a badge, a
+    notice; winners' banners fly on their islands for a week. War card on the
+    clan page.
+  - *Familiars*: each AI key has `minutes` (fed by the signal that pays);
+    species per AI family (`familiars.ts`), baby/young/adult by
+    `familiarStages`; drawn next to the spirit, hop while working; chips on
+    the profile. Existing spirits: first AI got all past minutes.
+  - *Surprise events*: cron rolls petal rain, night market (evenings,
+    shop discount) or travelling spirit (capsule prize for Ki) per inhabited
+    island (`island_events`, `event_claims`); pill + modal on the island, 3D
+    props. Admin `event` action (`"1=petals"`) starts one.
+  - *Fishing and garden* (`/session/act` fish/garden): cooldown, daily limit,
+    catch table and seeds/harvest in `RULES`; garden bed drawn on the plot.
+  - *Home interiors*: `inventory.inside` slots by home tier
+    (`interiorSlots`), 3D room on the profile (public) and editor on /me.
+  - 6 new badges; tutorial sections EN/IT. Tests: 124 engine + 24 worker.
 
 ## Known issues / watch list
 

@@ -10,3 +10,4 @@ export * from './clans.js';
 export * from './expansions.js';
 export * from './quests.js';
 export * from './collections.js';
+export * from './familiars.js';

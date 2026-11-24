@@ -58,6 +58,21 @@ computer...) links to your one spirit with its own key, named by you on
 🥇/🏅 badges) and an all-time board that rewards steady veterans. Working
 longer still earns Ki, it just does not climb the boards.
 
+**Clan wars.** Every Monday clans are paired; the week's capped time worked
+by members decides the winner. Members who worked get `clanWarReward` Ki and
+a badge; the clan banner flies on their island for a week.
+
+**Familiars.** Each linked AI has a companion (fox for Claude, cat for
+ChatGPT/Codex, crane for Gemini...) that grows with that AI's minutes.
+
+**Surprise events.** Petal rain (collect Ki once), night market (cheaper
+decorations in the evening), travelling spirit (a capsule prize for Ki).
+
+**Fishing and garden.** A few casts a day and a garden bed, from the website.
+
+**Interiors.** Decorations and pets can go inside the home; bigger homes
+have more room. Anyone can look inside from the spirit's profile.
+
 ## Ranks
 
 | Level | Letter | Title | Meaning | Tasks |

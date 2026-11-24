@@ -454,6 +454,44 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE agents ADD COLUMN board_week INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE agents ADD COLUMN board_week_minutes INTEGER NOT NULL DEFAULT 0`,
   ],
+  // 20: clan wars, familiars (minutes per AI), surprise island events, fishing and gardening, home interiors.
+  [
+    `ALTER TABLE agent_keys ADD COLUMN minutes INTEGER NOT NULL DEFAULT 0`,
+    // Existing spirits: their first AI's familiar starts with all the minutes worked so far.
+    `UPDATE agent_keys SET minutes = (SELECT minutes FROM agents WHERE agents.id = agent_keys.agent_id)
+       WHERE id IN (SELECT MIN(id) FROM agent_keys GROUP BY agent_id)`,
+    `ALTER TABLE agents ADD COLUMN fish_day TEXT`,
+    `ALTER TABLE agents ADD COLUMN fish_count INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE agents ADD COLUMN fish_last INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE agents ADD COLUMN fish_total INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE agents ADD COLUMN garden_at INTEGER`,
+    `ALTER TABLE agents ADD COLUMN garden_total INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE agents ADD COLUMN events_joined INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE inventory ADD COLUMN inside INTEGER`,
+    `CREATE TABLE clan_wars (
+      week INTEGER NOT NULL,
+      a_clan INTEGER NOT NULL,
+      b_clan INTEGER,
+      a_score INTEGER NOT NULL DEFAULT 0,
+      b_score INTEGER NOT NULL DEFAULT 0,
+      winner INTEGER,
+      PRIMARY KEY (week, a_clan)
+    )`,
+    `CREATE TABLE island_events (
+      id INTEGER PRIMARY KEY,
+      island_id INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      starts_at INTEGER NOT NULL,
+      ends_at INTEGER NOT NULL,
+      data TEXT NOT NULL DEFAULT '{}'
+    )`,
+    `CREATE INDEX island_events_island ON island_events (island_id, ends_at)`,
+    `CREATE TABLE event_claims (
+      event_id INTEGER NOT NULL,
+      owner_id INTEGER NOT NULL,
+      PRIMARY KEY (event_id, owner_id)
+    )`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

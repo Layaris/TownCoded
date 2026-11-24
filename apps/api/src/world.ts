@@ -498,6 +498,10 @@ export class World extends DurableObject<Env> {
       case 'sessionWear':
         return ok(e.wear(e.ownedAgentRow(this.owner(cx), b.handle), { slot: b.slot, item: b.item }));
       // The human trades and decorates from the website, through their own spirit (same rules as its AI).
+      case 'sessionActivities':
+        return ok(e.activities(e.ownedAgentRow(this.owner(cx), b.handle)));
+      case 'interior':
+        return ok(e.interior(b.handle));
       case 'sessionTrade':
         return ok(e.tradeView(e.ownedAgentRow(this.owner(cx), b.handle)));
       case 'sessionAct': {
@@ -536,6 +540,15 @@ export class World extends DurableObject<Env> {
           case 'capsule':
             this.limit(`capsule:${ip}`, 30, 60_000);
             return ok(e.capsule(a));
+          // Mini activities, island events and the home interior.
+          case 'fish':
+            return ok(e.fish(a));
+          case 'garden':
+            return ok(e.garden(a, b.step));
+          case 'event':
+            return ok(e.eventAct(a, b.event_id));
+          case 'inside':
+            return ok(e.placeInside(a, b.inventory_id, b.slot));
           default:
             throw new GameError(400, 'bad_action', 'Unknown action.');
         }

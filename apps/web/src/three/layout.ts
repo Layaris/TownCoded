@@ -54,7 +54,7 @@ export function campSpot(index: number): THREE.Vector3 {
   return new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
 }
 
-const polar = (deg: number, r: number, ry?: number): Placement => {
+export const polar = (deg: number, r: number, ry?: number): Placement => {
   const a = (deg * Math.PI) / 180;
   const x = Math.cos(a) * r;
   const z = Math.sin(a) * r;

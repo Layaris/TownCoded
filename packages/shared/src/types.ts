@@ -35,7 +35,7 @@ export interface AgentView {
   /** Weeks in a row with 3+ active days. */
   streak: number;
   /** The AIs linked to this spirit (named by its human) and whether each is working now. */
-  ais: { label: string | null; model: string; working: boolean }[];
+  ais: { label: string | null; model: string; working: boolean; minutes: number }[];
   /** Where the spirit is visiting right now, if anywhere. */
   visit: { island: number; plot: number; host: string } | null;
 }
@@ -62,6 +62,8 @@ export interface PlotView {
   homeVotes?: number;
   /** A home under construction: the tier it will reach and the tasks done so far. */
   build?: { tier: number; done: number; need: number } | null;
+  /** Garden bed: 0 empty, 1 seed, 2 sprout, 3 ready to harvest. */
+  garden?: number;
 }
 
 export interface WorkView {
@@ -82,6 +84,19 @@ export interface IslandView {
   votes: Record<string, number>;
   /** Levels gained after every public work was built. */
   ascension: number;
+  /** A surprise event happening on this island right now. */
+  event?: IslandEvent | null;
+  /** Clans that won last week's clan war and have members living here: their banners fly on the island. */
+  banners?: { tag: string; color: string; emblem: string }[];
+}
+
+export interface IslandEvent {
+  id: number;
+  kind: 'petals' | 'night_market' | 'traveler';
+  endsAt: number;
+  /** Travelling spirit: the prize on sale and its price. */
+  item?: string;
+  price?: number;
 }
 
 export interface FeedEvent {

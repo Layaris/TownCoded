@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { EMBLEM_ICON, RANKS, RULES, type ClanEmblem } from '@towncoded/shared';
 import { api, ApiError, type ClanDetail, type ClanSummary } from '../api';
+import { WarCard } from '../components/WarCard';
 import { fmt, useLang } from '../i18n';
 
 function Emblem({ emblem, color }: { emblem: string; color: string }) {
@@ -99,6 +100,7 @@ function ClanView({ tag }: { tag: string }) {
         </div>
         <span className="chip">{clan.open ? (lang === 'it' ? 'aperto a tutti' : 'open to all') : lang === 'it' ? '🔒 su invito del capo' : '🔒 leader approves'}</span>
       </div>
+      <WarCard war={clan.war} tag={clan.tag} />
       <div className="stats">
         <div className="stat panel">
           <b>
