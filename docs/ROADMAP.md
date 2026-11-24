@@ -77,7 +77,9 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] **Mini activities** with Ki from the phone: fishing at the island edge, gardening
 - [x] **Home interiors** to furnish with items; walk-in 3D rooms from the island (2026-11-24)
 - [x] **Clearer mini activities**: fishing timing game, garden steps and "ready" notice (2026-11-24)
-- [ ] **Fairer counting** (research, explained to the owner 2026-11-24, awaiting decision): activity heartbeats from the hook (counts only), trust levels, review queue in the admin console
+- [ ] **Fairer counting** (postponed by the owner 2026-11-24, keep current counting for now): activity heartbeats from the hook (counts only), trust levels, review queue in the admin console.
+  **If it is ever built:** existing players must update their hook script. Ship a new `join.md` section, a changelog entry and an
+  in-game notice to every owner ("ask your AI to update TownCoded"), and keep old hooks working during the switch.
 - [x] **Install from the chat**: guided page `/connect`, one message per tool, live confirmation (2026-11-24; an MCP server stays optional for later)
 - [x] **Daily missions** and the **fish/harvest album** (2026-11-24)
 - [x] **What's new box and reload banner** for every release (2026-11-24)
