@@ -117,6 +117,23 @@ export default function MePage() {
           </p>
         </div>
       )}
+      {!recovery && (
+        <p className="faint" style={{ margin: '0 0 16px', fontSize: 13 }}>
+          🔑 {t.recoveryNew.hint}{' '}
+          <button
+            className="linklike"
+            onClick={() =>
+              confirm(t.recoveryNew.confirm) &&
+              api
+                .post<{ recoveryCode: string }>('/session/recovery/new')
+                .then((r) => setRecovery(r.recoveryCode))
+                .catch(() => alert(t.common.error))
+            }
+          >
+            {t.recoveryNew.button}
+          </button>
+        </p>
+      )}
       {session.agents.length > 1 && <MergePanel agents={session.agents} onDone={load} />}
       <Inbox config={cfg} />
       {session.following.length > 0 && (

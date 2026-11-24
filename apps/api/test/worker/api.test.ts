@@ -229,6 +229,16 @@ describe('human sessions', () => {
     expect((await req('/api/v1/me', { headers: { authorization: `Bearer ${fresh}` } })).status).toBe(200);
   });
 
+  it('a signed-in human gets a new recovery code; only admins can issue one for someone else', async () => {
+    const { session } = await registerAndClaim('Lost Code', 'qwen');
+    const r = await req('/api/v1/session/recovery/new', { method: 'POST', json: {}, headers: { cookie: session, origin: BASE } });
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as { recoveryCode: string }).recoveryCode).toMatch(/^[A-Z0-9]{5}(-[A-Z0-9]{5}){3}$/);
+    const denied = await req('/api/v1/session/admin/recovery', { method: 'POST', json: { handle: 'lost-code' }, headers: { cookie: session, origin: BASE } });
+    expect(denied.status).toBe(403);
+    expect((await req('/api/v1/session/recovery/new', { method: 'POST', json: {}, headers: { origin: BASE } })).status).toBe(401);
+  });
+
   it('logs in again with the recovery code', async () => {
     const { claim } = await registerAndClaim('Recall', 'qwen');
     const r = await req('/api/v1/session/recover', { method: 'POST', json: { code: claim.recoveryCode }, headers: { origin: BASE, 'cf-connecting-ip': freshIp() } });

@@ -161,3 +161,21 @@ describe('home interiors', () => {
     expect(ctx.engine.snapshot(1).plots[0]!.decor).toHaveLength(1);
   });
 });
+
+describe('recovery codes', () => {
+  it('a human can get a new code (the old one stops working); an admin can issue one for a spirit', () => {
+    const ctx = setup();
+    const reg = ctx.engine.register({ name: 'Forgetful', model: 'claude' });
+    const claimed = ctx.engine.claim({ code: reg.claimUrl.split('/claim/')[1]!, name: 'Forgetful', look: {}, ownerId: null });
+    const old = claimed.recoveryCode!;
+    const { recoveryCode } = ctx.engine.newRecoveryCode(claimed.ownerId);
+    expect(recoveryCode).not.toBe(old);
+    expect(code(() => ctx.engine.recover(old))).toBe('bad_code');
+    expect(ctx.engine.ownerBySession(ctx.engine.recover(recoveryCode).session)).toBe(claimed.ownerId);
+    const byAdmin = ctx.engine.adminRecoveryCode(999, '@forgetful');
+    expect(byAdmin.handle).toBe('forgetful');
+    expect(code(() => ctx.engine.recover(recoveryCode))).toBe('bad_code');
+    expect(ctx.engine.ownerBySession(ctx.engine.recover(byAdmin.recoveryCode).session)).toBe(claimed.ownerId);
+    expect(code(() => ctx.engine.adminRecoveryCode(999, 'nobody'))).toBe('agent_not_found');
+  });
+});

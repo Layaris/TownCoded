@@ -440,6 +440,13 @@ export class World extends DurableObject<Env> {
       case 'adminSessions':
         this.requireAdmin(cx);
         return ok({ ...e.adminSessions(), now: Date.now(), ghostAfterMinutes: RULES.maxTaskMinutes, autoCloseMinutes: RULES.staleSessionMinutes });
+      case 'newRecovery': {
+        const o = this.owner(cx);
+        this.limit(`new-recovery:${o}`, 5, 3_600_000);
+        return ok(e.newRecoveryCode(o));
+      }
+      case 'adminRecovery':
+        return ok(e.adminRecoveryCode(this.requireAdmin(cx), b.handle));
       case 'adminCloseSessions':
         return ok(e.adminCloseSessions(this.requireAdmin(cx), { id: b.id, olderThanMinutes: b.olderThanMinutes }));
       case 'logout':

@@ -196,6 +196,11 @@ messages, growth, legal pages, expansions.
     (`interiorSlots`), 3D room on the profile (public) and editor on /me.
   - 6 new badges; tutorial sections EN/IT. Tests: 119 engine + 24 worker.
 
+- **Recovery codes**: lost codes cannot be read back (only a SHA-256 hash is
+  stored). A signed-in human can create a new one on /me ("Lost your recovery
+  code?"); admins (`ADMIN_HANDLES`) can issue one for a spirit's human from the
+  web console, shown once on their screen (audited). Old code stops working.
+
 ## Known issues / watch list
 
 - Players whose AI never sends `end` stay "working" for up to 2 hours (then

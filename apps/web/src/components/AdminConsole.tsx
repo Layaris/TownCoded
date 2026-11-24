@@ -66,6 +66,18 @@ export function AdminConsole() {
 
   const ghosts = data ? data.sessions.filter((s) => (data.now - s.startedAt) / 60_000 >= data.ghostAfterMinutes).length + data.stuck.length : 0;
 
+  const [handle, setHandle] = useState('');
+  const [issued, setIssued] = useState<{ recoveryCode: string; name: string } | null>(null);
+  const issue = async () => {
+    if (!confirm(a.recoveryConfirm(handle))) return;
+    setError(null);
+    try {
+      setIssued(await api.post<{ recoveryCode: string; name: string }>('/session/admin/recovery', { handle }));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t.common.error);
+    }
+  };
+
   return (
     <div className="panel card stack">
       <h3 style={{ margin: 0 }}>🛠 {a.title}</h3>
@@ -124,6 +136,22 @@ export function AdminConsole() {
       </div>
       {msg && <p style={{ margin: 0 }}>✓ {msg}</p>}
       {error && <p className="error" style={{ margin: 0 }}>{error}</p>}
+      <div className="stack" style={{ gap: 6, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+        <b>🔑 {a.recoveryTitle}</b>
+        <p className="faint" style={{ margin: 0, fontSize: 12 }}>{a.recoveryHint}</p>
+        <div className="row" style={{ gap: 6 }}>
+          <input className="input" style={{ flex: 1, minWidth: 0 }} placeholder="@handle" value={handle} onChange={(e) => setHandle(e.target.value)} />
+          <button className="btn small primary" disabled={!handle.trim()} onClick={issue}>
+            {a.recoveryButton}
+          </button>
+        </div>
+        {issued && (
+          <div className="stack" style={{ gap: 4 }}>
+            <span className="dim" style={{ fontSize: 13 }}>{a.recoveryFor(issued.name)}</span>
+            <div className="recovery-code">{issued.recoveryCode}</div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

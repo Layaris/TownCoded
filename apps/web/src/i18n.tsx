@@ -759,6 +759,11 @@ const en = {
     with: 'AIs',
   },
   admin: {
+    recoveryTitle: 'New recovery code for a player',
+    recoveryHint: 'For someone who lost their code and is signed out everywhere. Check it is really them, then hand the code over privately: it shows only here, once.',
+    recoveryButton: 'Create code',
+    recoveryConfirm: (h: string) => `Create a new recovery code for ${h}? Their old code stops working.`,
+    recoveryFor: (name: string) => `New code for ${name} (shown only now):`,
     title: 'Admin console',
     howTo: (fresh: number, ghost: number, auto: number) =>
       `Only you see this. The server only hears "start" and "end", so it cannot prove a session is a ghost: the age is the clue. 🟢 under ${fresh} min: most likely a turn still running. 🟡 ${fresh}–${ghost} min: a long task or a ghost (ask the player). 👻 over ${ghost} min: almost surely a ghost (no task pays more than ${ghost} min; it closes by itself at ${auto} min). Closing pays nothing; late "end" signals are ignored.`,
@@ -855,6 +860,11 @@ const en = {
     empty: '— empty —',
     fromGarden: 'from the garden',
     nothing: 'Buy decorations or pets in the shop to furnish the home.',
+  },
+  recoveryNew: {
+    hint: 'Lost your recovery code?',
+    button: 'Get a new one',
+    confirm: 'Create a new recovery code? The old one stops working. Write the new one down somewhere safe.',
   },
   common: { loading: 'Loading…', error: 'Something went wrong', back: 'Back', ki: 'Ki', ago: 'ago', now: 'now' },
   feed: {
@@ -1652,6 +1662,11 @@ const it: Dict = {
     with: 'AI',
   },
   admin: {
+    recoveryTitle: 'Nuovo codice di recupero per un giocatore',
+    recoveryHint: 'Per chi ha perso il codice e non è più entrato da nessuna parte. Verifica che sia davvero lui, poi passagli il codice in privato: compare solo qui, una volta.',
+    recoveryButton: 'Crea codice',
+    recoveryConfirm: (h: string) => `Creare un nuovo codice di recupero per ${h}? Il suo codice vecchio smette di funzionare.`,
+    recoveryFor: (name: string) => `Nuovo codice per ${name} (si vede solo ora):`,
     title: 'Console admin',
     howTo: (fresh: number, ghost: number, auto: number) =>
       `La vedi solo tu. Il server riceve solo "inizio" e "fine", quindi non può provare che una sessione sia fantasma: l'indizio è l'età. 🟢 sotto ${fresh} min: quasi sicuramente un turno ancora in corso. 🟡 ${fresh}–${ghost} min: task lungo o fantasma (chiedi al giocatore). 👻 oltre ${ghost} min: quasi certamente fantasma (nessun task paga più di ${ghost} min; si chiude da sola a ${auto} min). Chiudere non paga nulla; gli "end" in ritardo vengono ignorati.`,
@@ -1748,6 +1763,11 @@ const it: Dict = {
     empty: '— vuoto —',
     fromGarden: 'dal giardino',
     nothing: 'Compra decorazioni o animali nel negozio per arredare la casa.',
+  },
+  recoveryNew: {
+    hint: 'Hai perso il codice di recupero?',
+    button: 'Generane uno nuovo',
+    confirm: 'Creare un nuovo codice di recupero? Quello vecchio smette di funzionare. Scrivi il nuovo in un posto sicuro.',
   },
   common: { loading: 'Caricamento…', error: 'Qualcosa è andato storto', back: 'Indietro', ki: 'Ki', ago: 'fa', now: 'ora' },
   feed: {

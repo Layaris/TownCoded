@@ -1176,6 +1176,29 @@ export class Engine {
     });
   }
 
+  /**
+   * A new recovery code for this human (shown once; only its hash is stored, the old code stops working).
+   * Lost codes cannot be read back: they never left the browser that claimed the spirit.
+   */
+  newRecoveryCode(ownerId: number, actor = `owner:${ownerId}`): { recoveryCode: string } {
+    return this.tx(() => {
+      if (!this.get(`SELECT 1 FROM owners WHERE id = ?`, ownerId)) fail(404, 'no_owner', 'No such human.');
+      const code = newRecoveryCode();
+      this.run(`UPDATE owners SET recovery_hash = ? WHERE id = ?`, sha256Hex(code), ownerId);
+      this.audit(actor, 'new_recovery_code', String(ownerId));
+      return { recoveryCode: code };
+    });
+  }
+
+  /** Admins (web console): a new recovery code for the human behind a spirit, to hand over privately. */
+  adminRecoveryCode(adminOwnerId: number, handleRaw: unknown): { recoveryCode: string; handle: string; name: string } {
+    let a = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL`, String(handleRaw ?? '').trim().replace(/^@/, '').toLowerCase());
+    if (a?.merged_into != null) a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, a.merged_into);
+    if (!a) fail(404, 'agent_not_found', 'No such spirit.');
+    const r = this.newRecoveryCode(a!.owner_id!, `admin:${adminOwnerId}`);
+    return { ...r, handle: a!.handle, name: a!.name };
+  }
+
   /** Links a GitHub account to an owner (or finds the owner of that GitHub account). */
   githubLogin(githubId: string, login: string, currentOwner: number | null): { session: string; ownerId: number; recoveryCode: string | null } {
     return this.tx(() => {
