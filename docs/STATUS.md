@@ -1,6 +1,6 @@
 # Status — where we are
 
-_Last update: 2026-11-23_
+_Last update: 2026-11-24_
 
 ## Done
 
@@ -159,7 +159,7 @@ _Last update: 2026-11-23_
 ## Next up
 
 **Live since 2026-11-23** at https://towncoded.tyrigi.workers.dev (every push to
-`main` deploys after the tests). Tests: 119 engine + 24 worker, browser smoke.
+`main` deploys after the tests). Tests: 135 engine + 27 worker, browser smoke.
 See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
 then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
 messages, growth, legal pages, expansions.
@@ -176,6 +176,55 @@ messages, growth, legal pages, expansions.
   ⚒️ Forge panel on /me, gilded / floating models, badges `spirit_smith` and `mythic_smith`. Collections
   count forged items as the plain one. Tests: `test/engine/phase3b.test.ts`.
 
+- **Bug hunt (fixes, tests in `apps/api/test/engine/bugfixes.test.ts`)**:
+  - Items that change hands (gift, sale, swap) clear `inventory.inside`: before, they kept the giver's
+    interior slot and appeared inside the new owner's home, even on a slot already used.
+  - Accepting a swap whose item was sold/listed meanwhile removes it and returns `{ ok: false, reason }`
+    (like offers) instead of throwing, which undid the removal and left a swap that failed forever.
+  - `ownedAgentRow` (every website action through a spirit) refuses merged and admin-revoked spirits:
+    merged spirits could fish/garden/do missions again with their own daily limits, banned ones kept playing.
+  - The hourly cleanup of unclaimed agents also deletes their `agent_keys`, `work_sessions`, `ended_sessions`.
+    Agent ids are SQLite rowids and get reused, so the old token could open the next new agent. One-time
+    start-up sweep of orphan keys behind meta flag `orphan_keys_v1` (no Ki moves).
+  - Economy freeze now also covers omikuji, contributions and clan founding.
+  - GitHub sign-in `back` path refuses `//host` (open redirect that would carry the recovery code fragment).
+  - No native `prompt()`/`alert()` left in the web app: Sell, Offer and Donate use `askNumber()` from
+    `ConfirmHost.tsx` (in-page dialog); /me recovery errors show inline.
+  - Merged spirits hidden in more places: leaderboard (by tasks, by Ki; by Ki now also skips flagged ones),
+    profile household, waiting campers, visitors, raid top 5; raid rewards skip them (Ki would be stuck there).
+    `clanDecide` drops a request from a spirit merged or banned since; merging removes its clan requests and an
+    emptied clan's `clan_weeks`/`clan_requests`; `chatPost` speaks only as an active spirit.
+  - `World.snapshot`: an unknown island id (falls back to 1) is cached too, and live sockets are tagged with
+    the island they really show (before, `?island=999` recomputed every time and its socket got few updates).
+  - `useWorld`: after 4 failed sockets the page polled every 15 s forever; it now retries the socket every
+    2 minutes and stops polling once it is live.
+- **Clearer top bar, chat back, tutorial as a button** (owner feedback: "too many
+  buttons next to TownCoded, nobody knows the row scrolls with the arrow keys; the
+  chat vanished; the tutorial does not look clickable"):
+  - Island page: the site links (Watch the isles, Guide, Ledger...) moved into a
+    "☰ Menu" button at **every** width (`.topnav.with-hud`), so the island pills get
+    the whole bar. The pill row lives in `HudScroller` (`TopNav.tsx`): ◀ ▶ buttons
+    appear only while there is more to see, the cut edge fades, the mouse wheel
+    scrolls it sideways. Phones keep the same row with the arrows.
+  - Chat: `ChatDock` used to render **nothing** for signed-out visitors, so a player
+    whose session cookie was gone (other browser, cleared cookies) saw no chat at
+    all. Now the labelled "💬 Chat" pill is always there; signed out it opens a
+    small panel that explains and links to `/me` to sign in. The chat itself is
+    still humans-only and cookie-only (no change to the privacy invariants).
+    On the island (desktop) the daily gift pill moved left so it no longer covers it.
+  - "📖 Game tutorial" under the brand is now a gold pill with a › arrow (hover
+    lift), and the first highlighted item of the ☰ Menu; on phones (off the island)
+    a 📖 pill sits next to the brand.
+  - Not done here: the "What's new" box and the daily gift popup can open on top
+    of each other on first visit (seen while testing; worth a small fix later).
+
+- **A missed bite costs the cast** (owner's request): fishing is now two server steps.
+  `sessionAct {action:'fish', step:'cast'}` uses up the cast and starts the rest time
+  (`fishCast`, column `fish_cast` from migration 24); `step:'reel'` claims the catch only
+  within `RULES.fishReelSeconds` of the cast (`fishReel`, error `fish_no_cast`);
+  `step:'miss'` just closes the open cast. Too early, too late or closing the page all
+  lose the cast. `Engine.fish()` still does cast+reel in one go for tests. Tutorial,
+  hints and changelog updated in both languages.
 - **Hooks never block prompts**: the Claude Code hooks from join.md and the cloud
   setup script are now `sh ~/.towncoded/signal.sh <start|end> 2>/dev/null || true`.
   Before, a missing `signal.sh` made `sh` exit 2, which Claude Code treats as
@@ -365,3 +414,8 @@ messages, growth, legal pages, expansions.
 - 2026-11-24 — Brainstorm of new features: the owner picked the trade workshop and the
   spirit forge (ROADMAP Phase 3b) and refused the rest (listed in docs/IDEAS.md). Built both plus the
   mythic forge; island vs island goes to "Later".
+- 2026-11-24 — Bug hunt: interior slots on traded items, stale swaps, web actions through merged/banned
+  spirits, orphan agent keys (reused ids), freeze gaps, OAuth `back` redirect, native prompt() in Sell/Offer/Donate.
+- 2026-11-24 — UI fixes asked by the owner: island top bar with ☰ Menu and
+  ◀ ▶ scroll buttons, chat button always visible (sign-in hint when signed
+  out), tutorial link styled as a pill button. No engine changes.

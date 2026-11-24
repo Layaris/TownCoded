@@ -3,6 +3,7 @@ import { COLLECTIONS, ITEM_BY_ID, RULES } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { duration, fmt, useLang } from '../i18n';
 import { RARITY } from './feed';
+import { askNumber } from './ConfirmHost';
 
 export interface TradeView {
   balance: number;
@@ -103,10 +104,9 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
               {def?.tradable && (
                 <button
                   className="btn small"
-                  onClick={() => {
-                    const v = prompt(p.sellPrompt(name(i.item)), String(def.price || 50));
-                    const price = Number(v);
-                    if (v && Number.isInteger(price) && price > 0) void act({ action: 'list', inventory_id: i.id, price });
+                  onClick={async () => {
+                    const price = await askNumber(p.sellPrompt(name(i.item)), def.price || 50);
+                    if (price != null) void act({ action: 'list', inventory_id: i.id, price });
                   }}
                 >
                   {p.sell}

@@ -61,7 +61,9 @@ export class World extends DurableObject<Env> {
     if (hit && hit.version === version && now - hit.at < SNAPSHOT_TTL_MS) return hit;
     const data = this.engine.snapshot(island);
     const entry = { version, at: now, data, json: JSON.stringify({ type: 'snapshot', data }) };
+    // Unknown islands fall back to island 1: cache under both keys, or every such request would recompute.
     this.snapshots.set(data.island.id, entry);
+    if (island !== data.island.id && this.snapshots.size < 1000) this.snapshots.set(island, entry);
     return entry;
   }
 
@@ -72,7 +74,8 @@ export class World extends DurableObject<Env> {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
     const url = new URL(request.url);
     if (url.pathname.endsWith('/chat/live')) return this.openChat(request);
-    const island = Math.max(1, Math.floor(Number(url.searchParams.get('island')) || 1));
+    // Tag the socket with the island it really shows (unknown ids fall back to 1), so it gets that island's updates.
+    const island = this.snapshot(url.searchParams.get('island')).data.island.id;
     const ipTag = `ip:${this.engine.privateHash('ws', request.headers.get('cf-connecting-ip') ?? 'local').slice(0, 16)}`;
     if (this.ctx.getWebSockets(ipTag).length >= MAX_SOCKETS_PER_IP) return new Response('Too many connections', { status: 429 });
     if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return new Response('World is full of viewers, try later', { status: 503 });
@@ -574,8 +577,9 @@ export class World extends DurableObject<Env> {
           case 'forge':
             return ok(e.forge(a, b.item));
           // Mini activities, island events and the home interior.
+          // Fishing in two steps so a missed bite costs the cast: 'cast' uses it up, 'reel' claims the catch.
           case 'fish':
-            return ok(e.fish(a));
+            return ok(e.fishStep(a, b.step));
           case 'garden':
             return ok(e.garden(a, b.step));
           case 'event':

@@ -28,7 +28,8 @@ function progress(total: number, level: number, levels: readonly number[]) {
 /**
  * Fishing at the island edge and a garden bed: small things to do from the phone.
  * Fishing is a timing game played in the browser; the server still decides the catch and enforces the
- * daily casts and the rest time, so skipping the game gains nothing. A missed bite costs no cast.
+ * daily casts and the rest time. The cast is used up on the server when the line goes in, so a missed bite
+ * (too early, too late, or the page closed) costs it: only a pull in time claims the catch.
  * The rod and the garden get better with use (levels decided by the server from the totals).
  */
 export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange: () => void }) {
@@ -64,9 +65,26 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
   };
   const fail = (e: unknown): Result => ({ icon: '⚠️', title: e instanceof ApiError ? e.message : t.common.error, bad: true });
 
-  const cast = () => {
+  /** The bite was missed: the cast is already used up on the server; just close it there. */
+  const missed = (title: string, icon: string) => {
+    clear();
+    setRod('idle');
+    setFishOut({ icon, title, bad: true });
+    play('escape');
+    void post({ action: 'fish', step: 'miss' }).catch(() => undefined);
+  };
+  const cast = async () => {
     clear();
     setFishOut(null);
+    setRod('reeling');
+    try {
+      // Uses up the cast now: missing the bite later costs it.
+      await post({ action: 'fish', step: 'cast' });
+    } catch (e) {
+      setRod('idle');
+      setFishOut(fail(e));
+      return;
+    }
     setRod('waiting');
     play('cast');
     const wait = 2000 + Math.random() * 4000;
@@ -75,30 +93,18 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
         setRod('bite');
         play('bite');
         navigator.vibrate?.(80);
-        timers.current.push(
-          setTimeout(() => {
-            setRod('idle');
-            setFishOut({ icon: '💨', title: a.escaped, bad: true });
-            play('escape');
-          }, BITE_MS),
-        );
+        timers.current.push(setTimeout(() => missed(a.escaped, '💨'), BITE_MS));
       }, wait),
     );
   };
   const tap = async () => {
     if (rod === 'idle') return cast();
-    if (rod === 'waiting') {
-      clear();
-      setRod('idle');
-      setFishOut({ icon: '🫧', title: a.tooEarly, bad: true });
-      play('escape');
-      return;
-    }
+    if (rod === 'waiting') return missed(a.tooEarly, '🫧');
     if (rod !== 'bite') return;
     clear();
     setRod('reeling');
     try {
-      const r = await post({ action: 'fish' });
+      const r = await post({ action: 'fish', step: 'reel' });
       const kind = ALBUM_BY_ID.get(String(r.species));
       const rodUp = r.rodUp ? RODS[Number(r.rod)] : null;
       setFishOut({

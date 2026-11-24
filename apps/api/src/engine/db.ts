@@ -539,6 +539,8 @@ export const MIGRATIONS: string[][] = [
     )`,
     `ALTER TABLE agents ADD COLUMN star_day TEXT`,
   ],
+  // 24: fishing uses up the cast when the line goes in (time of the open cast, 0 = none), so a missed bite costs it.
+  [`ALTER TABLE agents ADD COLUMN fish_cast INTEGER NOT NULL DEFAULT 0`],
 ];
 
 export function migrate(storage: Storage): void {

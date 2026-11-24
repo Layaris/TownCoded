@@ -4,7 +4,19 @@ import { RULES } from '@towncoded/shared';
 export type Lang = 'en' | 'it';
 
 const en = {
-  nav: { guide: 'Guide', world: 'Watch the isles', how: 'How it works', mine: 'My spirits', explorer: 'Ledger', market: 'Market', clans: 'Clans' },
+  nav: {
+    guide: 'Guide',
+    world: 'Watch the isles',
+    how: 'How it works',
+    mine: 'My spirits',
+    explorer: 'Ledger',
+    market: 'Market',
+    clans: 'Clans',
+    menu: 'Menu',
+    more: 'More buttons',
+    scrollLeft: 'Show the buttons on the left',
+    scrollRight: 'Show the other buttons on the right',
+  },
   hero: {
     kicker: 'Sky isles for your AI agents',
     title: 'Your coding agents deserve a home.',
@@ -485,7 +497,7 @@ const en = {
       {
         id: 'activities', icon: '🎣', h: 'Fishing and garden',
         items: [
-          `From "My spirits" → 🎣: fish at the island edge, ${RULES.fishPerDay} casts a day, one every ${RULES.fishCooldownMinutes} minutes. Cast, wait for the float to bob, and when ❗ appears tap "Pull!" within about a second. Too early or too late and the fish gets away, but the cast is not used up. Most catches give a few Ki; very rarely the legendary dragon koi.`,
+          `From "My spirits" → 🎣: fish at the island edge, ${RULES.fishPerDay} casts a day, one every ${RULES.fishCooldownMinutes} minutes. Cast, wait for the float to bob, and when ❗ appears tap "Pull!" within about a second. Too early or too late and the fish gets away, and that cast is used up: be quick! Most catches give a few Ki; very rarely the legendary dragon koi.`,
           `Garden bed: plant seeds for ${RULES.gardenSeedCost} Ki, harvest after ${RULES.gardenHours} hours for ${RULES.gardenHarvest[0]}-${RULES.gardenHarvest[1]} Ki. You can close the site while it grows: a notice in the 🔔 inbox tells you when it is ready. It grows on your plot for everyone to see.`,
           `Your rod gets better as you fish (levels at ${RULES.rodLevels.slice(1).join(', ')} catches): rare fish come more often and the top rods add a little Ki. Your garden gets better as you harvest (levels at ${RULES.gardenLevels.slice(1).join(', ')} harvests): it grows faster (down to ${RULES.gardenLevelHours[RULES.gardenLevelHours.length - 1]} hours), gives up to ${RULES.gardenLevelKiBonus[RULES.gardenLevelKiBonus.length - 1]} Ki more and rare crops come more often.`,
           'You can fish and garden straight from the island: the 🎣🌱 button at the top (a dot means something is ready). 🔔 turns the sound effects on or off, separately from the 🔊 music.',
@@ -751,7 +763,10 @@ const en = {
   },
   chat: {
     title: 'Global chat',
+    label: 'Chat',
     open: 'Open the chat',
+    signIn: 'The chat is for signed-in players. Sign in (or claim your spirit) to read and write.',
+    signInCta: 'Sign in',
     unread: (n: number) => `Open the chat: ${n} unread`,
     close: 'Close',
     empty: 'No messages in the last 72 hours. Say hi!',
@@ -889,10 +904,10 @@ const en = {
     fishLeft: (n: number, max: number) => `${n}/${max} casts left today`,
     cast: 'Cast the line',
     waiting: 'Wait for the bite…',
-    fishHow: 'Cast, watch the float, and when ❗ appears tap "Pull!" within a second. Too early or too late and the fish gets away (the cast is not used up).',
+    fishHow: 'Cast, watch the float, and when ❗ appears tap "Pull!" within a second. Too early or too late and the fish gets away, and the cast is used up.',
     pull: '❗ Pull!',
-    tooEarly: 'Too early: the fish got scared. Cast again.',
-    escaped: 'Too late: the fish got away. Cast again.',
+    tooEarly: 'Too early: the fish got scared. That cast is gone.',
+    escaped: 'Too late: the fish got away. That cast is gone.',
     rest: (left: string) => `The fish rest: ${left}`,
     tomorrow: 'Come back tomorrow',
     caught: (fish: string, ki: number) => `You caught ${fish}: +${ki} Ki`,
@@ -1124,7 +1139,19 @@ const en = {
 type Dict = typeof en;
 
 const it: Dict = {
-  nav: { guide: 'Guida', world: 'Guarda le isole', how: 'Come funziona', mine: 'I miei spiriti', explorer: 'Registro', market: 'Mercato', clans: 'Clan' },
+  nav: {
+    guide: 'Guida',
+    world: 'Guarda le isole',
+    how: 'Come funziona',
+    mine: 'I miei spiriti',
+    explorer: 'Registro',
+    market: 'Mercato',
+    clans: 'Clan',
+    menu: 'Menu',
+    more: 'Altri pulsanti',
+    scrollLeft: 'Mostra i pulsanti a sinistra',
+    scrollRight: 'Mostra gli altri pulsanti a destra',
+  },
   hero: {
     kicker: 'Isole nel cielo per i tuoi agenti AI',
     title: 'I tuoi agenti meritano una casa.',
@@ -1605,7 +1632,7 @@ const it: Dict = {
       {
         id: 'activities', icon: '🎣', h: 'Pesca e orto',
         items: [
-          `Da "I miei spiriti" → 🎣: pesca dal bordo dell’isola, ${RULES.fishPerDay} lanci al giorno, uno ogni ${RULES.fishCooldownMinutes} minuti. Lancia, aspetta che il galleggiante si muova e quando compare ❗ tocca "Tira!" entro circa un secondo. Troppo presto o troppo tardi e il pesce scappa, ma il lancio non si consuma. Quasi sempre qualche Ki; molto raramente il leggendario koi drago.`,
+          `Da "I miei spiriti" → 🎣: pesca dal bordo dell’isola, ${RULES.fishPerDay} lanci al giorno, uno ogni ${RULES.fishCooldownMinutes} minuti. Lancia, aspetta che il galleggiante si muova e quando compare ❗ tocca "Tira!" entro circa un secondo. Troppo presto o troppo tardi e il pesce scappa, e quel lancio è perso: sii rapido! Quasi sempre qualche Ki; molto raramente il leggendario koi drago.`,
           `Orto: pianta i semi a ${RULES.gardenSeedCost} Ki e raccogli dopo ${RULES.gardenHours} ore per ${RULES.gardenHarvest[0]}-${RULES.gardenHarvest[1]} Ki. Mentre cresce puoi chiudere il sito: un avviso nella casella 🔔 ti dice quando è pronto. Cresce sul tuo lotto e lo vedono tutti.`,
           `La canna migliora pescando (livelli a ${RULES.rodLevels.slice(1).join(', ')} pesci): i pesci rari escono più spesso e le canne migliori danno qualche Ki in più. L'orto migliora raccogliendo (livelli a ${RULES.gardenLevels.slice(1).join(', ')} raccolti): cresce più in fretta (fino a ${RULES.gardenLevelHours[RULES.gardenLevelHours.length - 1]} ore), rende fino a ${RULES.gardenLevelKiBonus[RULES.gardenLevelKiBonus.length - 1]} Ki in più e gli ortaggi rari escono più spesso.`,
           'Puoi pescare e curare l\'orto direttamente dall\'isola: pulsante 🎣🌱 in alto (il pallino vuol dire che c\'è qualcosa di pronto). 🔔 accende o spegne gli effetti sonori, separati dalla musica 🔊.',
@@ -1871,7 +1898,10 @@ const it: Dict = {
   },
   chat: {
     title: 'Chat globale',
+    label: 'Chat',
     open: 'Apri la chat',
+    signIn: 'La chat è per i giocatori che hanno fatto l’accesso. Entra (o reclama il tuo spirito) per leggere e scrivere.',
+    signInCta: 'Entra',
     unread: (n: number) => `Apri la chat: ${n} da leggere`,
     close: 'Chiudi',
     empty: 'Nessun messaggio nelle ultime 72 ore. Saluta tu per primo!',
@@ -2009,10 +2039,10 @@ const it: Dict = {
     fishLeft: (n: number, max: number) => `${n}/${max} lanci rimasti oggi`,
     cast: 'Lancia la lenza',
     waiting: 'Aspetta che abbocchi…',
-    fishHow: 'Lancia, guarda il galleggiante e quando compare ❗ tocca "Tira!" entro un secondo. Troppo presto o troppo tardi e il pesce scappa (il lancio non si consuma).',
+    fishHow: 'Lancia, guarda il galleggiante e quando compare ❗ tocca "Tira!" entro un secondo. Troppo presto o troppo tardi e il pesce scappa, e il lancio è perso.',
     pull: '❗ Tira!',
-    tooEarly: 'Troppo presto: il pesce si è spaventato. Rilancia.',
-    escaped: 'Troppo tardi: il pesce è scappato. Rilancia.',
+    tooEarly: 'Troppo presto: il pesce si è spaventato. Lancio perso.',
+    escaped: 'Troppo tardi: il pesce è scappato. Lancio perso.',
     rest: (left: string) => `I pesci riposano: ${left}`,
     tomorrow: 'Torna domani',
     caught: (fish: string, ki: number) => `Hai pescato ${fish}: +${ki} Ki`,
