@@ -141,7 +141,7 @@ describe('swaps between friends', () => {
     const theirs = giveItem(ctx, b, 'koinobori', 0);
     const { swapId } = ctx.engine.swapPropose(a.agent(), { to: b.handle, give: mine, want: theirs });
     ctx.engine.list(a.agent(), { inventoryId: mine, price: 50 });
-    expect(code(() => ctx.engine.swapDecide(b.agent(), { swapId, accept: true }))).toBe('already_listed');
+    expect(ctx.engine.swapDecide(b.agent(), { swapId, accept: true })).toMatchObject({ accepted: false, reason: 'already_listed' });
     expect(ctx.engine.tradeView(b.agent()).items.map((i) => i.item)).toEqual(['koinobori']);
   });
 });

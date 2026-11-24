@@ -199,6 +199,11 @@ export const RULES = {
   // --- Mini activities from the website (phone friendly).
   fishCooldownMinutes: 30,
   fishPerDay: 6,
+  /**
+   * The cast is used up when the line goes in: a bite missed (too early, too late, page closed) costs it.
+   * The catch must be claimed within this many seconds of the cast (the bite comes after 2-6 s in the browser).
+   */
+  fishReelSeconds: 15,
   /** Catch table: weight and Ki range; the last row is the legendary catch. */
   fishTable: [
     { w: 60, min: 2, max: 4 },

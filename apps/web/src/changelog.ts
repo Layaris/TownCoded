@@ -31,6 +31,58 @@ export const CHANGELOG: readonly Release[] = [
     },
   },
   {
+    id: '2026-11-24-fixes',
+    date: '2026-11-24',
+    en: {
+      title: 'Small fixes',
+      items: [
+        '🛒 Sell, Offer and Donate now ask the amount in our own box: on some phones and in-app browsers those buttons did nothing.',
+        '🏠 An item you give, sell or swap now leaves your home interior too, instead of showing up in a room of its new owner.',
+        '🔁 A swap that can no longer happen (the item was sold or listed) now disappears when you accept it, instead of failing every time.',
+      ],
+    },
+    it: {
+      title: 'Piccole correzioni',
+      items: [
+        '🛒 Vendi, Offri e Dona ora chiedono la cifra in un nostro riquadro: su alcuni telefoni e browser interni alle app quei pulsanti non facevano nulla.',
+        '🏠 Un oggetto che regali, vendi o scambi ora esce anche dall\u2019interno della tua casa, invece di comparire in una stanza del nuovo padrone.',
+        '🔁 Uno scambio che non può più avvenire (l\u2019oggetto è stato venduto o messo in vendita) ora sparisce quando lo accetti, invece di fallire ogni volta.',
+      ],
+    },
+  },
+  {
+    id: '2026-11-24-topbar',
+    date: '2026-11-24',
+    en: {
+      title: 'A tidier top bar, and the chat is easy to find',
+      items: [
+        '☰ On the island the site links are now in the Menu button, so the island buttons fit. When there are more, ◀ ▶ arrows show up: click them (or use the mouse wheel).',
+        '💬 The Chat button is always at the bottom of the screen. Not signed in? It tells you how to join.',
+        '📖 The Game tutorial is a clear button under the TownCoded name.',
+      ],
+    },
+    it: {
+      title: 'Barra in alto più ordinata e chat facile da trovare',
+      items: [
+        '☰ Sull\u2019isola i link del sito ora sono nel pulsante Menu, così i pulsanti dell\u2019isola ci stanno. Quando sono tanti compaiono le frecce ◀ ▶: cliccale (o usa la rotellina del mouse).',
+        '💬 Il pulsante Chat è sempre in basso. Non hai fatto l\u2019accesso? Ti spiega come entrare.',
+        '📖 Il Tutorial del gioco è un pulsante ben visibile sotto il nome TownCoded.',
+      ],
+    },
+  },
+  {
+    id: '2026-11-24-fishing-casts',
+    date: '2026-11-24',
+    en: {
+      title: 'Fishing needs quick hands',
+      items: ['🎣 A missed bite now uses up the cast: pull too early or too late and the fish takes the cast with it. Be quick when ❗ appears!'],
+    },
+    it: {
+      title: 'Per pescare servono riflessi',
+      items: ['🎣 Ora se manchi il pesce il lancio è perso: tiri troppo presto o troppo tardi e il lancio si consuma. Sii rapido quando compare ❗!'],
+    },
+  },
+  {
     id: '2026-11-24-cloud',
     date: '2026-11-24',
     en: {

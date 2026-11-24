@@ -128,11 +128,12 @@ export default function MePage() {
               api
                 .post<{ recoveryCode: string }>('/session/recovery/new')
                 .then((r) => setRecovery(r.recoveryCode))
-                .catch(() => alert(t.common.error))
+                .catch((err) => setError(err instanceof ApiError ? err.message : t.common.error))
             }
           >
             {t.recoveryNew.button}
           </button>
+          {error && <span className="error"> {error}</span>}
         </p>
       )}
       {session.agents.length > 1 && <MergePanel agents={session.agents} onDone={load} />}

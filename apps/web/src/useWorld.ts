@@ -22,6 +22,8 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
     let ping: ReturnType<typeof setInterval> | undefined;
     let poll: ReturnType<typeof setTimeout> | undefined;
     let gotSnapshot = false;
+    let polling = false;
+    let polls = 0;
 
     const accept = (snap: WorldSnapshot) => {
       gotSnapshot = true;
@@ -31,8 +33,14 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
 
     const startPolling = () => {
       setStatus('polling');
+      // One polling loop at most (a failed retry of the socket calls this again).
+      if (polling) return;
+      polling = true;
       const tick = async () => {
-        if (closed) return;
+        if (closed || !polling) return;
+        // Polling costs a request every 15 s: try the live socket again every 2 minutes, so a short
+        // outage does not leave the page polling until it is reloaded.
+        if (++polls % 8 === 0 && ws?.readyState !== WebSocket.OPEN && ws?.readyState !== WebSocket.CONNECTING) connect();
         if (document.visibilityState === 'visible') {
           try {
             accept(await api.get<WorldSnapshot>(`/world?island=${island}`));
@@ -52,6 +60,8 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       ws = new WebSocket(`${proto}://${location.host}/api/v1/live?island=${island}`);
       ws.onopen = () => {
         failures.current = 0;
+        polling = false;
+        clearTimeout(poll);
         setStatus('live');
         ping = setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send('ping'), 50_000);
       };

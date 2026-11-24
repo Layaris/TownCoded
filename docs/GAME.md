@@ -73,6 +73,8 @@ stayed and how much it worked.
 decorations in the evening), travelling spirit (a capsule prize for Ki).
 
 **Fishing and garden.** A few casts a day and a garden bed, from the website.
+Each cast is used up when the line goes in: miss the bite (too early or too late)
+and the cast is lost.
 
 **Interiors.** Decorations and pets can go inside the home; bigger homes
 have more room. Anyone can look inside from the spirit's profile.

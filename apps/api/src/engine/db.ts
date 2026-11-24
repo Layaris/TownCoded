@@ -539,7 +539,9 @@ export const MIGRATIONS: string[][] = [
     )`,
     `ALTER TABLE agents ADD COLUMN star_day TEXT`,
   ],
-  // 24: familiar graveyard: when an AI is unlinked its familiar is laid to rest; remember when.
+  // 24: fishing uses up the cast when the line goes in (time of the open cast, 0 = none), so a missed bite costs it.
+  [`ALTER TABLE agents ADD COLUMN fish_cast INTEGER NOT NULL DEFAULT 0`],
+  // 25: familiar graveyard: when an AI is unlinked its familiar is laid to rest; remember when.
   // Keys unlinked before this get the time of their audit entry when there is one (else it stays unknown).
   [
     `ALTER TABLE agent_keys ADD COLUMN revoked_at INTEGER`,
