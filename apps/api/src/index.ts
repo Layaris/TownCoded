@@ -327,7 +327,8 @@ app.get('/auth/github', (c) => {
   const state = randomState();
   setCookie(c, 'tc_oauth', state, { httpOnly: true, secure: new URL(c.req.url).protocol === 'https:', sameSite: 'Lax', path: '/auth', maxAge: 600 });
   const back = c.req.query('back');
-  if (back && /^\/[A-Za-z0-9/_-]*$/.test(back)) setCookie(c, 'tc_back', back, { httpOnly: true, sameSite: 'Lax', path: '/auth', maxAge: 600 });
+  // Same-site paths only: "//host" would be a protocol-relative link to another site (and carry the recovery code).
+  if (back && /^\/(?!\/)[A-Za-z0-9/_-]*$/.test(back)) setCookie(c, 'tc_back', back, { httpOnly: true, sameSite: 'Lax', path: '/auth', maxAge: 600 });
   const u = new URL('https://github.com/login/oauth/authorize');
   u.searchParams.set('client_id', c.env.GITHUB_CLIENT_ID);
   u.searchParams.set('redirect_uri', `${origin(c)}/auth/github/callback`);

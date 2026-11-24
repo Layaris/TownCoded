@@ -8,6 +8,7 @@ import { api, ApiError, type Activities, type Leaderboard, type SessionInfo } fr
 import { Hint } from '../components/Hint';
 import { TopNav } from '../components/TopNav';
 import { Modal } from '../components/Modal';
+import { askNumber } from '../components/ConfirmHost';
 import { InteriorPanel } from '../components/InteriorPanel';
 import { ActivitiesPanel } from '../components/ActivitiesPanel';
 import { DailyMissions } from '../components/DailyMissions';
@@ -787,10 +788,9 @@ function WorkActions({ world }: { world: WorldSnapshot }) {
         {isl.work && left > 0 && (
           <button
             className="btn small primary"
-            onClick={() => {
-              const v = prompt(w.donatePrompt(left), String(Math.min(20, left)));
-              const amount = Number(v);
-              if (v && Number.isInteger(amount) && amount > 0) void run({ action: 'contribute', amount }, (r) => w.donated(Number(r.given ?? amount)));
+            onClick={async () => {
+              const amount = await askNumber(w.donatePrompt(left), Math.min(20, left));
+              if (amount != null) void run({ action: 'contribute', amount }, (r) => w.donated(Number(r.given ?? amount)));
             }}
           >
             🎁 {w.donate}

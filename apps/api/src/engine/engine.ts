@@ -204,6 +204,22 @@ export class Engine {
     this.clearOldRuleFlags();
     this.capTasksToTimeWorked();
     this.backfillBoards();
+    this.dropOrphanKeys();
+  }
+
+  /**
+   * One-time cleanup: keys of unclaimed agents deleted by the hourly cleanup used to stay behind. Agent ids can
+   * be reused by SQLite, so such a key could later open a brand-new agent. No Ki moves; only rows pointing to
+   * no agent are removed.
+   */
+  private dropOrphanKeys(): void {
+    if (this.meta('orphan_keys_v1') === '1') return;
+    this.tx(() => {
+      const n = this.run(`DELETE FROM agent_keys WHERE agent_id NOT IN (SELECT id FROM agents)`);
+      this.run(`DELETE FROM work_sessions WHERE agent_id NOT IN (SELECT id FROM agents)`);
+      if (n) this.audit('system', 'orphan_keys_removed', String(n));
+      this.setMeta('orphan_keys_v1', '1');
+    });
   }
 
   /** One-time: fill the capped-time leaderboards from the daily history. */
@@ -1304,9 +1320,15 @@ export class Engine {
     return a!;
   }
 
-  /** A human acting through one of their own spirits (e.g. managing a clan from the web). */
+  /**
+   * A human acting through one of their own spirits (e.g. managing a clan from the web). Only the active spirit:
+   * a merged one (hidden everywhere) would get its own fishing, missions and limits again, and a spirit banned
+   * by an admin (revoked) must not keep playing from the website.
+   */
   ownedAgentRow(ownerId: number, handle: unknown): AgentRow {
-    return this.ownedAgent(ownerId, handle);
+    const a = this.ownedAgent(ownerId, handle);
+    if (a.merged_into != null || a.revoked) fail(403, 'revoked', 'This spirit is not active.');
+    return a;
   }
 
   rename(ownerId: number, handle: unknown, name: unknown): void {
@@ -1961,7 +1983,7 @@ export class Engine {
         );
         if (!inv || inv.listed || !ITEM_BY_ID.get(inv.item)?.tradable) fail(404, 'not_owned', 'No such giftable item on your plot.');
         if (this.away(inv!.id)) fail(409, 'on_expedition', 'That pet is away on an expedition.');
-        this.run(`UPDATE inventory SET owner_id = ?, spot = ?, acquired_at = ? WHERE id = ?`, to.owner_id, this.freeSpot(to.owner_id!), this.now(), inv!.id);
+        this.run(`UPDATE inventory SET owner_id = ?, spot = ?, inside = NULL, acquired_at = ? WHERE id = ?`, to.owner_id, this.freeSpot(to.owner_id!), this.now(), inv!.id);
         this.dropSwapsOf(inv!.id);
         this.plotBadges(to, toIsland);
         this.run(`INSERT INTO daily (agent_id, day, gift_items) VALUES (?, ?, 1) ON CONFLICT(agent_id, day) DO UPDATE SET gift_items = gift_items + 1`, a.id, day);
@@ -2369,6 +2391,7 @@ export class Engine {
   }
 
   contribute(agent: AgentRow, amountRaw: unknown) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     const amount = Number(amountRaw);
     if (!Number.isInteger(amount) || amount < 1 || amount > 1_000_000) fail(400, 'bad_amount', 'amount must be a positive whole number.');
     return this.tx(() => {
@@ -2444,6 +2467,7 @@ export class Engine {
   }
 
   omikuji(agent: AgentRow) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     return this.tx(() => {
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
       if (a.owner_id == null) fail(403, 'not_claimed', 'Only claimed agents can draw.');
@@ -3288,6 +3312,7 @@ export class Engine {
   // Clans: spirits band together across islands. Agent actions only.
 
   createClan(agent: AgentRow, input: { name: unknown; tag: unknown; color: unknown; emblem: unknown; open?: unknown }) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     const check = checkName(input.name);
     if (!check.ok) fail(422, 'name_not_allowed', nameMessage(check.reason));
     const tag = typeof input.tag === 'string' ? input.tag.toUpperCase() : '';
@@ -3570,7 +3595,7 @@ export class Engine {
     if (fee > 0) this.transfer('fee', `agent:${buyer.id}`, `island:${sellerIsland}`, fee, `${inv.item}`);
     this.run(`DELETE FROM listings WHERE id = ?`, l.id);
     this.run(`DELETE FROM offers WHERE listing_id = ?`, l.id);
-    this.run(`UPDATE inventory SET owner_id = ?, spot = ?, listed = 0, acquired_at = ? WHERE id = ?`, buyer.owner_id, this.freeSpot(buyer.owner_id!), this.now(), inv.id);
+    this.run(`UPDATE inventory SET owner_id = ?, spot = ?, inside = NULL, listed = 0, acquired_at = ? WHERE id = ?`, buyer.owner_id, this.freeSpot(buyer.owner_id!), this.now(), inv.id);
     this.dropSwapsOf(inv.id);
     this.run(`INSERT INTO trades (item, serial, price, seller_agent, buyer_agent, at) VALUES (?, ?, ?, ?, ?, ?)`, inv.item, inv.serial, price, seller.id, buyer.id, this.now());
     this.event(sellerIsland, 'sale', seller.id, { item: inv.item, price, buyer: buyer.handle });
@@ -3743,12 +3768,21 @@ export class Engine {
         if (from) this.notify(from.owner_id, 'swap_declined', { agent: from.handle, name: from.name, to: to.name });
         return { ok: true, accepted: false };
       }
-      if (!from || from.owner_id == null || from.merged_into != null || from.revoked) fail(409, 'swapper_gone', 'That spirit is no longer around.');
+      // A failed check keeps the removal and reports why (a throw would undo it and leave a swap that can never happen).
+      if (!from || from.owner_id == null || from.merged_into != null || from.revoked) return { ok: false, accepted: false, reason: 'swapper_gone' };
       // Both items must still be where they were, untouched.
-      const give = this.swappable(sw!.give_inv, from!.owner_id!);
-      const want = this.swappable(sw!.want_inv, to.owner_id!);
-      this.run(`UPDATE inventory SET owner_id = ?, spot = NULL, acquired_at = ? WHERE id = ?`, to.owner_id, this.now(), give.id);
-      this.run(`UPDATE inventory SET owner_id = ?, spot = NULL, acquired_at = ? WHERE id = ?`, from!.owner_id, this.now(), want.id);
+      let give: { id: number; item: string };
+      let want: { id: number; item: string };
+      try {
+        give = this.swappable(sw!.give_inv, from!.owner_id!);
+        want = this.swappable(sw!.want_inv, to.owner_id!);
+      } catch (e) {
+        if (e instanceof GameError) return { ok: false, accepted: false, reason: e.code };
+        throw e;
+      }
+      // The item leaves the old home too (interior slot), or it would sit in a slot of the new owner's home.
+      this.run(`UPDATE inventory SET owner_id = ?, spot = NULL, inside = NULL, acquired_at = ? WHERE id = ?`, to.owner_id, this.now(), give.id);
+      this.run(`UPDATE inventory SET owner_id = ?, spot = NULL, inside = NULL, acquired_at = ? WHERE id = ?`, from!.owner_id, this.now(), want.id);
       this.run(`UPDATE inventory SET spot = ? WHERE id = ?`, this.freeSpot(to.owner_id!), give.id);
       this.run(`UPDATE inventory SET spot = ? WHERE id = ?`, this.freeSpot(from!.owner_id!), want.id);
       this.dropSwapsOf(give.id);
@@ -4436,8 +4470,15 @@ export class Engine {
       // Table-scanning cleanup runs at most once an hour to save the row budget.
       if (now - Number(this.meta('last_cleanup') ?? 0) >= 3_600_000) {
         this.setMeta('last_cleanup', now);
-        // Unclaimed agents that never got a human are forgotten after a week.
-        const gone = this.run(`DELETE FROM agents WHERE owner_id IS NULL AND created_at < ?`, now - 7 * 86_400_000);
+        // Unclaimed agents that never got a human are forgotten after a week, with their keys and sessions:
+        // agent ids are SQLite rowids and can be given again to the next new agent, which would otherwise
+        // inherit the old token (and the old AI could act as the new spirit).
+        const forgotten = `SELECT id FROM agents WHERE owner_id IS NULL AND created_at < ?`;
+        const old = now - 7 * 86_400_000;
+        this.run(`DELETE FROM agent_keys WHERE agent_id IN (${forgotten})`, old);
+        this.run(`DELETE FROM work_sessions WHERE agent_id IN (${forgotten})`, old);
+        this.run(`DELETE FROM ended_sessions WHERE agent_id IN (${forgotten})`, old);
+        const gone = this.run(`DELETE FROM agents WHERE owner_id IS NULL AND created_at < ?`, old);
         if (gone) this.bumpMeta('n_agents', -gone);
         this.run(`DELETE FROM sessions WHERE expires_at < ?`, now);
         this.run(`DELETE FROM ended_sessions WHERE ended_at < ?`, now - RULES.endedSessionKeepHours * 3_600_000);

@@ -159,12 +159,30 @@ _Last update: 2026-11-23_
 ## Next up
 
 **Live since 2026-11-23** at https://towncoded.tyrigi.workers.dev (every push to
-`main` deploys after the tests). Tests: 119 engine + 24 worker, browser smoke.
+`main` deploys after the tests). Tests: 133 engine + 27 worker, browser smoke.
 See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
 then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
 messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-24)
+
+- **Bug hunt (fixes, tests in `apps/api/test/engine/bugfixes.test.ts`)**:
+  - Items that change hands (gift, sale, swap) clear `inventory.inside`: before, they kept the giver's
+    interior slot and appeared inside the new owner's home, even on a slot already used.
+  - Accepting a swap whose item was sold/listed meanwhile removes it and returns `{ ok: false, reason }`
+    (like offers) instead of throwing, which undid the removal and left a swap that failed forever.
+  - `ownedAgentRow` (every website action through a spirit) refuses merged and admin-revoked spirits:
+    merged spirits could fish/garden/do missions again with their own daily limits, banned ones kept playing.
+  - The hourly cleanup of unclaimed agents also deletes their `agent_keys`, `work_sessions`, `ended_sessions`.
+    Agent ids are SQLite rowids and get reused, so the old token could open the next new agent. One-time
+    start-up sweep of orphan keys behind meta flag `orphan_keys_v1` (no Ki moves).
+  - Economy freeze now also covers omikuji, contributions and clan founding.
+  - GitHub sign-in `back` path refuses `//host` (open redirect that would carry the recovery code fragment).
+  - No native `prompt()`/`alert()` left in the web app: Sell, Offer and Donate use `askNumber()` from
+    `ConfirmHost.tsx` (in-page dialog); /me recovery errors show inline.
+  - Seen, not fixed (minor): `clanDecide` can accept a request from a spirit merged later; `mergeInto` deleting
+    an empty clan leaves its `clan_weeks`/`clan_requests` rows; `chatPost` with a merged spirit's handle speaks
+    under that name.
 
 - **Hooks never block prompts**: the Claude Code hooks from join.md and the cloud
   setup script are now `sh ~/.towncoded/signal.sh <start|end> 2>/dev/null || true`.
@@ -352,3 +370,5 @@ messages, growth, legal pages, expansions.
 - 2026-11-24 — Fixed cloud sessions blocked by the TownCoded hook when
   `signal.sh` is missing (hook commands end with `|| true`; the setup script
   replaces old entries). Docs: CONNECT.md, PLAY.md troubleshooting.
+- 2026-11-24 — Bug hunt: interior slots on traded items, stale swaps, web actions through merged/banned
+  spirits, orphan agent keys (reused ids), freeze gaps, OAuth `back` redirect, native prompt() in Sell/Offer/Donate.
