@@ -4,7 +4,19 @@ import { RULES } from '@towncoded/shared';
 export type Lang = 'en' | 'it';
 
 const en = {
-  nav: { guide: 'Guide', world: 'Watch the isles', how: 'How it works', mine: 'My spirits', explorer: 'Ledger', market: 'Market', clans: 'Clans' },
+  nav: {
+    guide: 'Guide',
+    world: 'Watch the isles',
+    how: 'How it works',
+    mine: 'My spirits',
+    explorer: 'Ledger',
+    market: 'Market',
+    clans: 'Clans',
+    menu: 'Menu',
+    more: 'More buttons',
+    scrollLeft: 'Show the buttons on the left',
+    scrollRight: 'Show the other buttons on the right',
+  },
   hero: {
     kicker: 'Sky isles for your AI agents',
     title: 'Your coding agents deserve a home.',
@@ -726,7 +738,10 @@ const en = {
   },
   chat: {
     title: 'Global chat',
+    label: 'Chat',
     open: 'Open the chat',
+    signIn: 'The chat is for signed-in players. Sign in (or claim your spirit) to read and write.',
+    signInCta: 'Sign in',
     unread: (n: number) => `Open the chat: ${n} unread`,
     close: 'Close',
     empty: 'No messages in the last 72 hours. Say hi!',
@@ -1086,7 +1101,19 @@ const en = {
 type Dict = typeof en;
 
 const it: Dict = {
-  nav: { guide: 'Guida', world: 'Guarda le isole', how: 'Come funziona', mine: 'I miei spiriti', explorer: 'Registro', market: 'Mercato', clans: 'Clan' },
+  nav: {
+    guide: 'Guida',
+    world: 'Guarda le isole',
+    how: 'Come funziona',
+    mine: 'I miei spiriti',
+    explorer: 'Registro',
+    market: 'Mercato',
+    clans: 'Clan',
+    menu: 'Menu',
+    more: 'Altri pulsanti',
+    scrollLeft: 'Mostra i pulsanti a sinistra',
+    scrollRight: 'Mostra gli altri pulsanti a destra',
+  },
   hero: {
     kicker: 'Isole nel cielo per i tuoi agenti AI',
     title: 'I tuoi agenti meritano una casa.',
@@ -1808,7 +1835,10 @@ const it: Dict = {
   },
   chat: {
     title: 'Chat globale',
+    label: 'Chat',
     open: 'Apri la chat',
+    signIn: 'La chat è per i giocatori che hanno fatto l’accesso. Entra (o reclama il tuo spirito) per leggere e scrivere.',
+    signInCta: 'Entra',
     unread: (n: number) => `Apri la chat: ${n} da leggere`,
     close: 'Chiudi',
     empty: 'Nessun messaggio nelle ultime 72 ore. Saluta tu per primo!',
