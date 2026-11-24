@@ -467,6 +467,11 @@ export class World extends DurableObject<Env> {
         return ok({ ok: true });
       case 'keyRotate':
         return ok(e.rotateKey(this.owner(cx), b.id));
+      case 'keyNew': {
+        const o = this.owner(cx);
+        this.limit(`key-new:${o}`, 10, 3_600_000);
+        return ok(e.newKey(o, b.handle, b.model, b.label), 201);
+      }
       case 'keyRevoke':
         e.revokeKey(this.owner(cx), b.id);
         return ok({ ok: true });

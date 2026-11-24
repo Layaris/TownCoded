@@ -113,6 +113,9 @@ export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: bo
           <a className="btn small primary" href="/connect">
             {t.hero.guided} →
           </a>
+          <a className="btn small" href="/connect?tab=cloud">
+            ☁️ {t.connect.tabCloud} →
+          </a>
           <ol className="guide-list" style={{ fontSize: 13 }}>
             {k.steps.map((s) => (
               <li key={s}>{s}</li>

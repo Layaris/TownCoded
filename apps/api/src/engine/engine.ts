@@ -971,6 +971,35 @@ export class Engine {
     });
   }
 
+  /**
+   * A new key for the human's own spirit, made from the website (for a cloud environment, where the AI starts on a
+   * fresh machine each time and the key lives in the environment's secrets). Shown once, stored only as a hash.
+   */
+  newKey(ownerId: number, handleRaw: unknown, modelRaw: unknown, labelRaw: unknown): { token: string; id: number } {
+    if (!isModel(modelRaw)) fail(400, 'bad_model', 'Unknown AI family.');
+    const check = labelRaw == null || labelRaw === '' ? null : checkName(labelRaw);
+    if (check && !check.ok) fail(422, 'name_not_allowed', nameMessage(check.reason));
+    return this.tx(() => {
+      const a = this.ownedAgentRow(ownerId, handleRaw);
+      if (a.revoked) fail(403, 'revoked', 'This spirit was revoked.');
+      if (this.keysOf(a.id).length >= RULES.keysPerSpirit) fail(409, 'too_many_ais', `At most ${RULES.keysPerSpirit} AIs per spirit.`);
+      const token = newSecret('tc_live_');
+      this.run(
+        `INSERT INTO agent_keys (agent_id, token_hash, hint, label, model, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+        a.id,
+        sha256Hex(token),
+        token.slice(-4),
+        check && check.ok ? check.name : null,
+        modelRaw as string,
+        this.now(),
+      );
+      const id = this.lastId();
+      this.audit(`owner:${ownerId}`, 'new_key', String(id));
+      this.markDirty(this.islandOfAgent(a));
+      return { token, id };
+    });
+  }
+
   /** New token for one AI; the old one stops working at once. */
   rotateKey(ownerId: number, keyId: unknown): { token: string } {
     return this.tx(() => {

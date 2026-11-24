@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, type SessionInfo } from '../api';
 import { useLang } from '../i18n';
+import { CloudSetup } from '../components/CloudSetup';
 
 /** Tools the guided setup knows; the id is passed to /join.md so the AI jumps to its own instructions. */
 export const CONNECT_TOOLS = ['claude-code', 'codex', 'cursor', 'gemini', 'copilot', 'windsurf', 'cline', 'other', 'chat'] as const;
@@ -16,6 +17,10 @@ const POLL_FOR_MS = 20 * 60_000;
 export default function ConnectPage() {
   const { t } = useLang();
   const c = t.connect;
+  // ?cloud=codex|claude (or ?tab=cloud) opens the cloud environment tab directly, e.g. from join.md.
+  const params = new URLSearchParams(location.search);
+  const cloudParam = params.get('cloud');
+  const [tab, setTab] = useState<'local' | 'cloud'>(cloudParam || params.get('tab') === 'cloud' ? 'cloud' : 'local');
   const [tool, setTool] = useState<Tool | null>(null);
   const [copied, setCopied] = useState(false);
   const [me, setMe] = useState<SessionInfo | null>(null);
@@ -71,6 +76,20 @@ export default function ConnectPage() {
         <p className="lead" style={{ margin: 0 }}>{c.intro}</p>
         {spirit && <p className="dim" style={{ margin: '8px 0 0' }}>🔗 {c.signedIn(spirit.name)}</p>}
       </div>
+
+      <div className="tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'local'} className={`tab${tab === 'local' ? ' on' : ''}`} onClick={() => setTab('local')}>
+          💻 {c.tabLocal}
+        </button>
+        <button role="tab" aria-selected={tab === 'cloud'} className={`tab${tab === 'cloud' ? ' on' : ''}`} onClick={() => setTab('cloud')}>
+          ☁️ {c.tabCloud}
+        </button>
+      </div>
+      <p className="faint" style={{ margin: 0, fontSize: 13 }}>{tab === 'local' ? c.tabLocalHint : c.tabCloudHint}</p>
+
+      {tab === 'cloud' && <CloudSetup initial={cloudParam === 'codex' || cloudParam === 'claude' ? cloudParam : null} />}
+      {tab === 'local' && (
+      <>
 
       <section className="panel card">
         <h2 className="step-h">1 · {c.pick}</h2>
@@ -139,6 +158,8 @@ export default function ConnectPage() {
             </ul>
           </details>
         </>
+      )}
+      </>
       )}
       <p className="faint" style={{ margin: 0 }}>🔒 {t.guide.privacy}</p>
     </div>

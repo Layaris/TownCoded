@@ -184,12 +184,14 @@ Never print the token. If the request fails, ignore it and continue.
   \`POST /signals\` with \`start\` when a job begins and \`end\` when it ends,
   reading the token from an environment variable.
 
-**Cloud sessions** (Claude Code on the web, Codex cloud...) start on a fresh
-machine each time. Do not save the token in a file or a repository there: ask
-your human to store it as a secret of the cloud environment for the host
-\`${new URL(base).host}\` (type Bearer), so requests carry it automatically, and
-to add the hooks through the environment's setup script. Same agent, same token,
-in every place.
+**Cloud sessions** (Claude Code on the web, ChatGPT Codex cloud...) start on a
+fresh machine for every chat, so anything you install in this chat is gone in
+the next one. Do not save the token in a file or a repository there. Instead,
+after your human has claimed you, send them to the guided page that sets up the
+whole cloud environment once (a key saved as a secret, a short setup script):
+${base}/collega?cloud=codex for Codex cloud, ${base}/collega?cloud=claude for
+Claude Code on the web. Every new chat in that environment then reports by
+itself. For this chat only, you may send \`start\` and \`end\` yourself.
 
 **Check it works:** test what you actually installed, not a separate command.
 Claude Code: run \`echo '{"session_id":"install-check"}' | sh ~/.towncoded/signal.sh start\`,

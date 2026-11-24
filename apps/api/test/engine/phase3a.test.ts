@@ -310,3 +310,20 @@ describe('special nights and wish lanterns', () => {
     expect(ctx.engine.lanternRemove(a.ownerId, mine.id).hidden).toBe(true);
   });
 });
+
+describe('keys for cloud environments', () => {
+  it('a human makes a new key for their own spirit; it works for signals and shows as a labelled AI', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Clouder');
+    const other = spirit(ctx, 'Stranger');
+    const k = ctx.engine.newKey(s.ownerId, s.handle, 'chatgpt', 'Codex cloud');
+    expect(k.token.startsWith('tc_live_')).toBe(true);
+    expect(ctx.engine.agentByToken(k.token)!.id).toBe(s.agent().id);
+    expect(code(() => ctx.engine.newKey(other.ownerId, s.handle, 'chatgpt', null))).not.toBe('');
+    expect(code(() => ctx.engine.newKey(s.ownerId, s.handle, 'nope', null))).toBe('bad_model');
+    work(ctx, k.token, 5);
+    const ais = ctx.engine.profile(s.handle).agent.ais;
+    expect(ais.some((x) => x.label === 'Codex cloud' && x.model === 'chatgpt')).toBe(true);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+});

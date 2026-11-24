@@ -2166,3 +2166,51 @@ body:has(.world-page) .daily-fab {
   font-size: 15px;
   overflow-wrap: anywhere;
 }
+
+/* Connect page tabs and copyable scripts */
+.connect .tabs {
+  margin-bottom: 0;
+  align-self: flex-start;
+}
+.tabs button.tab {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 800;
+  color: var(--dim);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.tabs button.tab.on {
+  background: var(--sakura);
+  color: #2a0f1d;
+}
+.script-box {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.script-box pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px dashed var(--line);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.script-box.big pre {
+  max-height: 220px;
+  overflow: auto;
+}
+@media (max-width: 560px) {
+  .script-box {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

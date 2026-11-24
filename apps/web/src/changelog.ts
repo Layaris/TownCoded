@@ -13,6 +13,22 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-24-cloud',
+    date: '2026-11-24',
+    en: {
+      title: 'TownCoded in your cloud environments',
+      items: [
+        '☁️ Use ChatGPT Codex in the cloud or Claude Code on the web? "Connect your AI" → "Cloud environment" sets up the whole environment once: a key and a short script to paste in its settings. Then every new chat counts by itself.',
+      ],
+    },
+    it: {
+      title: 'TownCoded nei tuoi ambienti cloud',
+      items: [
+        '☁️ Usi ChatGPT Codex nel cloud o Claude Code sul web? "Collega la tua AI" → "Ambiente cloud" imposta l\u2019ambiente una volta sola: una chiave e un breve script da incollare nelle sue impostazioni. Poi ogni nuova chat conta da sola.',
+      ],
+    },
+  },
+  {
     id: '2026-11-24-nights',
     date: '2026-11-24',
     en: {

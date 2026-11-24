@@ -166,6 +166,16 @@ messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-24)
 
+- **Cloud environments** (`/collega?cloud=codex|claude`, tab "Cloud environment"):
+  the signed-in human makes a labelled key for their spirit (`POST
+  /session/ai/new`, `Engine.newKey`, shown once), saves it as a secret of the
+  environment (Codex: secret `TOWNCODED_TOKEN`; Claude on the web: Network secret
+  for our host, Bearer) and pastes a setup script (`apps/web/src/cloudScripts.ts`:
+  no key inside, idempotent, never fails the session). The page turns green when
+  that labelled AI sends work. join.md sends cloud agents to this page. Menu names
+  of the two platforms were written from their docs as of 2026-11: re-check if
+  players report a different UI.
+
 - **Viewer sky**: the island sky uses the viewer's clock and `/api/v1/weather/here`
   (Cloudflare's request location rounded to whole degrees, cached per area 30 min
   in the Cache API, never stored). Tap the clock for town time (`tc_time_mode`).
