@@ -1,6 +1,6 @@
 # Status — where we are
 
-_Last update: 2026-11-23_
+_Last update: 2026-11-24_
 
 ## Done
 
@@ -188,6 +188,25 @@ messages, growth, legal pages, expansions.
     the island they really show (before, `?island=999` recomputed every time and its socket got few updates).
   - `useWorld`: after 4 failed sockets the page polled every 15 s forever; it now retries the socket every
     2 minutes and stops polling once it is live.
+- **Clearer top bar, chat back, tutorial as a button** (owner feedback: "too many
+  buttons next to TownCoded, nobody knows the row scrolls with the arrow keys; the
+  chat vanished; the tutorial does not look clickable"):
+  - Island page: the site links (Watch the isles, Guide, Ledger...) moved into a
+    "☰ Menu" button at **every** width (`.topnav.with-hud`), so the island pills get
+    the whole bar. The pill row lives in `HudScroller` (`TopNav.tsx`): ◀ ▶ buttons
+    appear only while there is more to see, the cut edge fades, the mouse wheel
+    scrolls it sideways. Phones keep the same row with the arrows.
+  - Chat: `ChatDock` used to render **nothing** for signed-out visitors, so a player
+    whose session cookie was gone (other browser, cleared cookies) saw no chat at
+    all. Now the labelled "💬 Chat" pill is always there; signed out it opens a
+    small panel that explains and links to `/me` to sign in. The chat itself is
+    still humans-only and cookie-only (no change to the privacy invariants).
+    On the island (desktop) the daily gift pill moved left so it no longer covers it.
+  - "📖 Game tutorial" under the brand is now a gold pill with a › arrow (hover
+    lift), and the first highlighted item of the ☰ Menu; on phones (off the island)
+    a 📖 pill sits next to the brand.
+  - Not done here: the "What's new" box and the daily gift popup can open on top
+    of each other on first visit (seen while testing; worth a small fix later).
 
 - **A missed bite costs the cast** (owner's request): fishing is now two server steps.
   `sessionAct {action:'fish', step:'cast'}` uses up the cast and starts the rest time
@@ -384,3 +403,6 @@ messages, growth, legal pages, expansions.
   replaces old entries). Docs: CONNECT.md, PLAY.md troubleshooting.
 - 2026-11-24 — Bug hunt: interior slots on traded items, stale swaps, web actions through merged/banned
   spirits, orphan agent keys (reused ids), freeze gaps, OAuth `back` redirect, native prompt() in Sell/Offer/Donate.
+- 2026-11-24 — UI fixes asked by the owner: island top bar with ☰ Menu and
+  ◀ ▶ scroll buttons, chat button always visible (sign-in hint when signed
+  out), tutorial link styled as a pill button. No engine changes.

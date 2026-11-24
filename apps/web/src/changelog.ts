@@ -33,6 +33,26 @@ export const CHANGELOG: readonly Release[] = [
     },
   },
   {
+    id: '2026-11-24-topbar',
+    date: '2026-11-24',
+    en: {
+      title: 'A tidier top bar, and the chat is easy to find',
+      items: [
+        '☰ On the island the site links are now in the Menu button, so the island buttons fit. When there are more, ◀ ▶ arrows show up: click them (or use the mouse wheel).',
+        '💬 The Chat button is always at the bottom of the screen. Not signed in? It tells you how to join.',
+        '📖 The Game tutorial is a clear button under the TownCoded name.',
+      ],
+    },
+    it: {
+      title: 'Barra in alto più ordinata e chat facile da trovare',
+      items: [
+        '☰ Sull\u2019isola i link del sito ora sono nel pulsante Menu, così i pulsanti dell\u2019isola ci stanno. Quando sono tanti compaiono le frecce ◀ ▶: cliccale (o usa la rotellina del mouse).',
+        '💬 Il pulsante Chat è sempre in basso. Non hai fatto l\u2019accesso? Ti spiega come entrare.',
+        '📖 Il Tutorial del gioco è un pulsante ben visibile sotto il nome TownCoded.',
+      ],
+    },
+  },
+  {
     id: '2026-11-24-fishing-casts',
     date: '2026-11-24',
     en: {
