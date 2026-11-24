@@ -25,13 +25,15 @@ export interface Item {
   festival?: boolean;
   /** Expansion pack this item belongs to (hidden until released). Default: genesis. */
   expansion?: string;
+  /** Shiny version made at the spirit forge from copies of this item (never sold, never from capsules). */
+  forgedFrom?: string;
 }
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 const T = (en: string, it: string) => ({ en, it });
 
-export const ITEMS: readonly Item[] = [
+const BASE_ITEMS: readonly Item[] = [
   // Outfits — worn by the agent.
   { id: 'happi', slot: 'outfit', price: 30, minLevel: 0, name: T('Happi coat', 'Giacca happi'), tradable: false, color: '#e5484d' },
   { id: 'hakama', slot: 'outfit', price: 70, minLevel: 1, name: T('Hakama', 'Hakama'), tradable: false, color: '#3e63dd' },
@@ -100,6 +102,30 @@ export const ITEMS: readonly Item[] = [
   { id: 'spirit_fox_statue', expansion: 'matsuri', slot: 'decor', price: 0, minLevel: 0, capsule: 'epic', name: T('Spirit fox statue', 'Statua della volpe spirito'), tradable: true, color: '#fff4e6' },
   { id: 'moon_rabbit', expansion: 'matsuri', slot: 'pet', price: 0, minLevel: 0, capsule: 'legendary', name: T('Moon rabbit', 'Coniglio della luna'), tradable: true, color: '#e9ecff' },
 ];
+
+/**
+ * Spirit forge: every capsule decoration has a shiny version, made only by melting copies of it
+ * (RULES.forgeCopies) at the forge. Shiny items trade like any other and count for collections.
+ */
+export const SHINY_PREFIX = 'shiny_';
+const SHINY_ITEMS: readonly Item[] = BASE_ITEMS.filter((i) => i.capsule && i.slot === 'decor').map((i) => ({
+  id: `${SHINY_PREFIX}${i.id}`,
+  slot: 'decor',
+  price: 0,
+  minLevel: 0,
+  name: T(`Shiny ${i.name.en}`, `${i.name.it} brillante`),
+  tradable: true,
+  color: i.color,
+  expansion: i.expansion,
+  forgedFrom: i.id,
+}));
+
+export const ITEMS: readonly Item[] = [...BASE_ITEMS, ...SHINY_ITEMS];
+
+/** The item a shiny one was forged from, or the item itself. */
+export function baseItem(id: string): string {
+  return id.startsWith(SHINY_PREFIX) ? id.slice(SHINY_PREFIX.length) : id;
+}
 
 /** Public capsule odds (percent). Shown on the site, never changed silently. */
 export const CAPSULE_ODDS: Record<Rarity, number> = { common: 70, rare: 22, epic: 7, legendary: 1 };

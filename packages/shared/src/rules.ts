@@ -124,6 +124,16 @@ export const RULES = {
   /** After this many pulls without an epic or better, the next one is epic. */
   capsulePity: 30,
 
+  /**
+   * Trade workshop: a workshop next to the home shows the spirit's trade and levels up with the tasks
+   * done in that trade (the category it works in most). Looks only, no Ki. Level n needs workshopLevels[n-1].
+   */
+  workshopLevels: [10, 40, 120, 300, 700],
+  /** Spirit forge: this many copies of one capsule decoration melt into its shiny version. */
+  forgeCopies: 3,
+  /** Ki burned by the forge, by the rarity of the item. */
+  forgeKi: { common: 40, rare: 100, epic: 250, legendary: 500 },
+
   /** Clans. */
   clanCreateCost: 200,
   clanMaxMembers: 20,
