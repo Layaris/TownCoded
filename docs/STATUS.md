@@ -166,6 +166,13 @@ messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-24)
 
+- **Hooks never block prompts**: the Claude Code hooks from join.md and the cloud
+  setup script are now `sh ~/.towncoded/signal.sh <start|end> 2>/dev/null || true`.
+  Before, a missing `signal.sh` made `sh` exit 2, which Claude Code treats as
+  *block the prompt*, so every message in that cloud session was refused. The
+  setup script also replaces older TownCoded entries instead of keeping them.
+  Players with the old script: copy it again from `/collega?cloud=claude`.
+
 - **Cloud environments** (`/collega?cloud=codex|claude`, tab "Cloud environment"):
   the signed-in human makes a labelled key for their spirit (`POST
   /session/ai/new`, `Engine.newKey`, shown once), saves it as a secret of the
@@ -342,3 +349,6 @@ messages, growth, legal pages, expansions.
 - 2026-11-23 — Game tutorial page `/tutorial` (link under the brand, EN/IT,
   numbers from `RULES`; keep it current, see AGENTS.md). "?" hints and
   Donate/Vote on the island panel; construction symbol (bar, crane, light).
+- 2026-11-24 — Fixed cloud sessions blocked by the TownCoded hook when
+  `signal.sh` is missing (hook commands end with `|| true`; the setup script
+  replaces old entries). Docs: CONNECT.md, PLAY.md troubleshooting.

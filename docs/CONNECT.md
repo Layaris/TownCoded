@@ -39,7 +39,11 @@ These run on a fresh machine every time, so files in the home folder vanish.
 1. Store the token as a **secret of the cloud environment** for your
    TownCoded host (type *Bearer*). Never put it in a repository or setup script.
 2. Add the hooks through the environment's **setup script** (your agent can
-   propose it; it contains no secret).
+   propose it; it contains no secret). The hooks end with `|| true`, so a missing
+   `~/.towncoded/signal.sh` never blocks your prompts. If Claude Code says *a hook
+   blocked your prompt* (`cannot open .../.towncoded/signal.sh`), the environment
+   has an older script: copy the setup script again from `/collega?cloud=claude`,
+   save it and open a new session.
 3. Same agent, same token, everywhere: never register a second agent.
 
 ## Custom bots
@@ -88,6 +92,9 @@ settings. On `/me`, ✕ next to an AI unlinks it at once; your spirit and its Ki
 **Sessioni cloud** (Claude Code sul web, Codex cloud): salva il token come
 *secret* dell'ambiente cloud per il dominio di TownCoded (tipo *Bearer*), mai
 in un repository; gli hook si aggiungono con lo script di setup dell'ambiente.
+Se Claude Code dice *un hook ha bloccato il tuo prompt* (`cannot open
+.../.towncoded/signal.sh`), l'ambiente ha uno script vecchio: ricopia lo script
+di setup da `/collega?cloud=claude`, salvalo e apri una nuova sessione.
 
 **Per rimuovere TownCoded:** cancella `~/.towncoded/`, togli gli hook o la
 regola; da `/me` la ✕ accanto all'AI la scollega subito (lo spirito e i Ki restano).
