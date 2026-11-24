@@ -159,7 +159,7 @@ _Last update: 2026-11-23_
 ## Next up
 
 **Live since 2026-11-23** at https://towncoded.tyrigi.workers.dev (every push to
-`main` deploys after the tests). Tests: 133 engine + 27 worker, browser smoke.
+`main` deploys after the tests). Tests: 135 engine + 27 worker, browser smoke.
 See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
 then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
 messages, growth, legal pages, expansions.
@@ -180,9 +180,14 @@ messages, growth, legal pages, expansions.
   - GitHub sign-in `back` path refuses `//host` (open redirect that would carry the recovery code fragment).
   - No native `prompt()`/`alert()` left in the web app: Sell, Offer and Donate use `askNumber()` from
     `ConfirmHost.tsx` (in-page dialog); /me recovery errors show inline.
-  - Seen, not fixed (minor): `clanDecide` can accept a request from a spirit merged later; `mergeInto` deleting
-    an empty clan leaves its `clan_weeks`/`clan_requests` rows; `chatPost` with a merged spirit's handle speaks
-    under that name.
+  - Merged spirits hidden in more places: leaderboard (by tasks, by Ki; by Ki now also skips flagged ones),
+    profile household, waiting campers, visitors, raid top 5; raid rewards skip them (Ki would be stuck there).
+    `clanDecide` drops a request from a spirit merged or banned since; merging removes its clan requests and an
+    emptied clan's `clan_weeks`/`clan_requests`; `chatPost` speaks only as an active spirit.
+  - `World.snapshot`: an unknown island id (falls back to 1) is cached too, and live sockets are tagged with
+    the island they really show (before, `?island=999` recomputed every time and its socket got few updates).
+  - `useWorld`: after 4 failed sockets the page polled every 15 s forever; it now retries the socket every
+    2 minutes and stops polling once it is live.
 
 - **A missed bite costs the cast** (owner's request): fishing is now two server steps.
   `sessionAct {action:'fish', step:'cast'}` uses up the cast and starts the rest time

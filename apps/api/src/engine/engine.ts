@@ -949,6 +949,7 @@ export class Engine {
     this.run(`INSERT OR IGNORE INTO badges (agent_id, badge, at) SELECT ?, badge, at FROM badges WHERE agent_id = ?`, into.id, from.id);
     this.run(`UPDATE agents SET tasks = tasks + ?, minutes = minutes + ? WHERE id = ?`, from.tasks, from.minutes, into.id);
     this.run(`DELETE FROM work_sessions WHERE agent_id = ?`, from.id);
+    this.run(`DELETE FROM clan_requests WHERE agent_id = ?`, from.id);
     // A clan led by the merged spirit keeps a leader: the main spirit takes over if it has no clan, else the oldest member.
     let tookOver = false;
     for (const c of this.all<{ id: number }>(`SELECT id FROM clans WHERE leader_agent = ?`, from.id)) {
@@ -960,7 +961,12 @@ export class Engine {
       } else {
         const heir = this.get<{ id: number }>(`SELECT id FROM agents WHERE clan_id = ? AND id != ? ORDER BY id LIMIT 1`, c.id, from.id);
         if (heir) this.run(`UPDATE clans SET leader_agent = ? WHERE id = ?`, heir.id, c.id);
-        else this.run(`DELETE FROM clans WHERE id = ?`, c.id);
+        else {
+          this.run(`DELETE FROM clans WHERE id = ?`, c.id);
+          this.run(`DELETE FROM clan_weeks WHERE clan_id = ?`, c.id);
+          this.run(`DELETE FROM clan_requests WHERE clan_id = ?`, c.id);
+          this.clanCache.delete(c.id);
+        }
       }
     }
     // Otherwise the merged spirit simply leaves its clan.
@@ -2120,7 +2126,9 @@ export class Engine {
       this.run(`UPDATE raids SET defeated_at = ? WHERE id = ?`, this.now(), raid.id);
       const heroes = this.all<{ agent_id: number }>(`SELECT agent_id FROM raid_hits WHERE raid_id = ?`, raid.id);
       for (const h of heroes) {
-        const hero = this.get<{ flagged_until: number }>(`SELECT flagged_until FROM agents WHERE id = ?`, h.agent_id);
+        const hero = this.get<{ flagged_until: number; merged_into: number | null }>(`SELECT flagged_until, merged_into FROM agents WHERE id = ?`, h.agent_id);
+        // A spirit merged since its hits is gone (its human's main spirit has its own hits, if any).
+        if (hero?.merged_into != null) continue;
         // Spirits under review still count for the town, but get no reward.
         if (!hero || hero.flagged_until <= this.now()) this.transfer('raid', 'mint', `agent:${h.agent_id}`, RULES.raidReward, `defeated ${raid.yokai}`);
         this.award(h.agent_id, 'raid_hero');
@@ -2609,8 +2617,8 @@ export class Engine {
     }
     const a =
       input.handle != null && input.handle !== ''
-        ? this.ownedAgent(ownerId, input.handle)
-        : this.get<AgentRow>(`SELECT * FROM agents WHERE owner_id = ? AND revoked = 0 ORDER BY id LIMIT 1`, ownerId);
+        ? this.ownedAgentRow(ownerId, input.handle)
+        : this.get<AgentRow>(`SELECT * FROM agents WHERE owner_id = ? AND revoked = 0 AND merged_into IS NULL ORDER BY id LIMIT 1`, ownerId);
     if (!a) fail(409, 'no_spirit', 'Claim a spirit first: it speaks for you in the chat.');
     return this.tx(() => {
       this.run(`INSERT INTO chat (at, owner_id, tag, name, handle, text, sticker) VALUES (?, ?, ?, ?, ?, ?, ?)`, this.now(), ownerId, o!.tag, a!.name, a!.handle, text, sticker);
@@ -3457,6 +3465,11 @@ export class Engine {
       const l = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, leader.id)!;
       const clan = this.leaderClan(l);
       const target = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ?`, String(input.handle));
+      if (target && input.accept && (target.merged_into != null || target.revoked)) {
+        // Merged or banned since asking: the request goes away instead of adding a hidden member.
+        this.run(`DELETE FROM clan_requests WHERE agent_id = ?`, target.id);
+        return { accepted: false, reason: 'spirit_gone' };
+      }
       if (!target || !this.get(`SELECT 1 FROM clan_requests WHERE clan_id = ? AND agent_id = ?`, clan.id, target.id)) fail(404, 'request_not_found', 'No such join request.');
       if (!input.accept) {
         this.run(`DELETE FROM clan_requests WHERE clan_id = ? AND agent_id = ?`, clan.id, target!.id);
@@ -4163,7 +4176,7 @@ export class Engine {
     const r = this.currentRaid();
     if (!r) return null;
     const top = this.all<{ handle: string; name: string; damage: number }>(
-      `SELECT a.handle, a.name, h.damage FROM raid_hits h JOIN agents a ON a.id = h.agent_id WHERE h.raid_id = ? ORDER BY h.damage DESC LIMIT 5`,
+      `SELECT a.handle, a.name, h.damage FROM raid_hits h JOIN agents a ON a.id = h.agent_id WHERE h.raid_id = ? AND a.merged_into IS NULL ORDER BY h.damage DESC LIMIT 5`,
       r.id,
     );
     return {
@@ -4256,13 +4269,13 @@ export class Engine {
     // Agents on the waiting list are shown camping on the newest island.
     const waitingAgents =
       islandId === count
-        ? this.all<AgentRow>(`SELECT a.* FROM agents a JOIN owners o ON o.id = a.owner_id WHERE o.waiting_since IS NOT NULL ORDER BY a.id LIMIT 30`).map((a) =>
+        ? this.all<AgentRow>(`SELECT a.* FROM agents a JOIN owners o ON o.id = a.owner_id WHERE o.waiting_since IS NOT NULL AND a.merged_into IS NULL ORDER BY a.id LIMIT 30`).map((a) =>
             this.agentView(a),
           )
         : [];
     // Spirits visiting this island from elsewhere walk over to their host's plot.
     const visitors = this.all<AgentRow>(
-      `SELECT a.* FROM agents a WHERE a.visit_island = ? AND a.visit_until > ? AND a.id NOT IN (SELECT a2.id FROM agents a2 JOIN plots p ON p.owner_id = a2.owner_id WHERE p.island_id = ?) LIMIT 30`,
+      `SELECT a.* FROM agents a WHERE a.visit_island = ? AND a.visit_until > ? AND a.merged_into IS NULL AND a.id NOT IN (SELECT a2.id FROM agents a2 JOIN plots p ON p.owner_id = a2.owner_id WHERE p.island_id = ?) LIMIT 30`,
       islandId,
       this.now(),
       islandId,
@@ -4346,7 +4359,7 @@ export class Engine {
     const view = this.agentView(a!);
     const plot = this.plotOf(a!.owner_id);
     const siblings = this.all<{ handle: string; name: string; model: string }>(
-      `SELECT handle, name, model FROM agents WHERE owner_id = ? AND id != ? ORDER BY id`,
+      `SELECT handle, name, model FROM agents WHERE owner_id = ? AND id != ? AND merged_into IS NULL ORDER BY id`,
       a!.owner_id,
       a!.id,
     );
@@ -4368,8 +4381,15 @@ export class Engine {
   }
 
   leaderboard() {
-    const rows = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id IS NOT NULL AND flagged_until <= ? ORDER BY tasks DESC, balance DESC, id ASC LIMIT 100`, this.now());
-    const richest = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id IS NOT NULL ORDER BY balance DESC, id ASC LIMIT 20`);
+    // Merged spirits are hidden everywhere; flagged ones stay off every board.
+    const rows = this.all<AgentRow>(
+      `SELECT * FROM agents WHERE owner_id IS NOT NULL AND merged_into IS NULL AND flagged_until <= ? ORDER BY tasks DESC, balance DESC, id ASC LIMIT 100`,
+      this.now(),
+    );
+    const richest = this.all<AgentRow>(
+      `SELECT * FROM agents WHERE owner_id IS NOT NULL AND merged_into IS NULL AND flagged_until <= ? ORDER BY balance DESC, id ASC LIMIT 20`,
+      this.now(),
+    );
     const raid = this.raidView();
     // The rarest plot item of each human shows as an aura on the board (looks only, no Ki).
     const order: Record<string, number> = { rare: 1, epic: 2, legendary: 3 };

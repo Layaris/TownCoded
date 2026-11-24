@@ -161,3 +161,28 @@ describe('economy freeze', () => {
     healthy(ctx);
   });
 });
+
+describe('merged spirits stay hidden', () => {
+  it('not on the boards, not in the household, and a clan request from one is dropped', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Main Spirit');
+    const leader = spirit(ctx, 'Clan Leader', 'gemini');
+    fund(ctx, leader, RULES.clanCreateCost);
+    ctx.engine.createClan(leader.agent(), { name: 'Quiet Clan', tag: 'QC', color: null, emblem: null, open: false });
+    const old = ctx.engine.register({ name: 'Old Twin', model: 'gemini' });
+    ctx.storage.sql.exec(`UPDATE agents SET owner_id = ?, claim_hash = NULL, claimed_at = ? WHERE handle = ?`, s.ownerId, ctx.clock.now(), old.handle);
+    const twin = ctx.engine.agentByToken(old.token)!;
+    expect(ctx.engine.joinClan(twin, 'QC')).toMatchObject({ requested: true });
+    ctx.engine.mergeSpirit(s.ownerId, old.handle, s.handle);
+    const board = ctx.engine.leaderboard();
+    expect(board.byTasks.map((a) => a.handle)).not.toContain(old.handle);
+    expect(board.byKi.map((a) => a.handle)).not.toContain(old.handle);
+    expect(ctx.engine.profile(s.handle).household).toEqual([]);
+    // The merge took the request away; one left over from before is refused and removed.
+    expect(ctx.engine.clanRequests(leader.agent()).requests).toEqual([]);
+    ctx.storage.sql.exec(`INSERT INTO clan_requests (clan_id, agent_id, at) SELECT id, ?, 0 FROM clans WHERE tag = 'QC'`, twin.id);
+    expect(ctx.engine.clanDecide(leader.agent(), { handle: old.handle, accept: true })).toEqual({ accepted: false, reason: 'spirit_gone' });
+    expect(ctx.engine.clan('QC').members.map((m) => m.handle)).toEqual([leader.handle]);
+    healthy(ctx);
+  });
+});
