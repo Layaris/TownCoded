@@ -1,3 +1,5 @@
+import { baseItem } from './catalog.js';
+
 /**
  * Collections: owning every item of a set (placed or in storage) earns a badge once and shows an effect on
  * the home while the set stays complete. Duplicates become something worth trading.
@@ -26,6 +28,7 @@ export const COLLECTION_BY_ID: ReadonlyMap<string, Collection> = new Map(COLLECT
 
 /** Ids of the collections fully contained in `owned` (item ids, duplicates allowed). */
 export function completedCollections(owned: Iterable<string>): string[] {
-  const have = new Set(owned);
+  // A shiny forged item stands in for its plain version.
+  const have = new Set([...owned].map(baseItem));
   return COLLECTIONS.filter((c) => c.items.every((i) => have.has(i))).map((c) => c.id);
 }

@@ -31,6 +31,7 @@ import {
   HAIR_STYLES,
   homeName,
   ITEMS,
+  type Item,
   ITEM_BY_ID,
   OMIKUJI,
   PUBLIC_WORKS,
@@ -72,6 +73,9 @@ import {
   CHAT_MAX,
   STICKER_BY_ID,
   completedCollections,
+  workshopOf,
+  WORKSHOP_MAX,
+  forgeTier,
   COLLECTION_BY_ID,
 } from '@towncoded/shared';
 import { migrate, type Row, type SqlValue, type Storage } from './db.js';
@@ -1565,8 +1569,10 @@ export class Engine {
     )!;
     const festival = festivalAt(this.now());
     const cats = safeJson<Record<string, number>>(fresh.categories, {});
+    const shopBefore = workshopOf(cats);
     const cat = category && isCategory(category) ? category : 'other';
     cats[cat] = (cats[cat] ?? 0) + 1;
+    const shopAfter = workshopOf(cats);
     const hour = zonedParts(this.now(), this.tz).hour;
     const catBit = 1 << Math.max(0, CATEGORIES.indexOf(cat as (typeof CATEGORIES)[number]));
     const hoursMask = (Number(daily.hours) | (1 << hour)) >>> 0;
@@ -1603,6 +1609,12 @@ export class Engine {
       this.notify(a.owner_id, 'rank_up', { agent: a.handle, name: a.name, level });
     }
     this.advanceBuild(a, islandId);
+    // The trade workshop grows with the work done in the trade (a change of trade alone is not a level up).
+    if (shopAfter && shopAfter.level > 0 && shopAfter.trade === shopBefore?.trade && shopAfter.level > shopBefore.level) {
+      this.event(islandId, 'workshop', a.id, { trade: shopAfter.trade, level: shopAfter.level });
+      this.notify(a.owner_id, 'workshop', { agent: a.handle, name: a.name, trade: shopAfter.trade, level: shopAfter.level });
+      if (shopAfter.level >= WORKSHOP_MAX) this.award(a.id, 'workshop_master', islandId);
+    }
     if (total === 1) this.award(a.id, 'first_task', islandId);
     if (total === 100) this.award(a.id, 'tasks_100', islandId);
     if (total === 1000) this.award(a.id, 'tasks_1000', islandId);
@@ -2240,7 +2252,7 @@ export class Engine {
       level,
       build: plot?.build_item ? { item: plot.build_item, tier: plot.build_tier, done: plot.build_done, need: plot.build_need } : null,
       festival: this.festivalView(),
-      items: ITEMS.filter((i) => !i.capsule && isReleased(i.expansion, this.now())).map((i) => {
+      items: ITEMS.filter((i) => !i.capsule && !i.forgedFrom && isReleased(i.expansion, this.now())).map((i) => {
         const blocked = this.purchaseBlock(a, i.id, level, plot, owned);
         const sold = i.supply ? this.soldCount(i.id) : null;
         return {
@@ -2299,6 +2311,7 @@ export class Engine {
       }
     }
     if (item.capsule) return 'capsule_only';
+    if (item.forgedFrom) return 'forge_only';
     if (item.festival && !festivalAt(this.now())) return 'festival_only';
     if (level < item.minLevel) return `rank_${RANKS[item.minLevel]!.id}_required`;
     if (item.supply && this.soldCount(item.id) >= item.supply) return 'sold_out';
@@ -2571,6 +2584,72 @@ export class Engine {
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
       return { item: prize.id, rarity, inventoryId, spot, pity: lucky ? 0 : pity, balance, left: RULES.capsulesPerDay - used - (free ? 0 : 1) };
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Spirit forge: copies of one capsule decoration melt into its shiny version. Ki is burned, never created.
+
+  forge(agent: AgentRow, itemRaw: unknown) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    return this.tx(() => {
+      const a = this.claimedAgent(agent);
+      const id = String(itemRaw ?? '');
+      const target = this.forgeTarget(id);
+      if (!target) fail(404, 'not_forgeable', 'Only capsule decorations and their shiny versions can be forged.');
+      // Copies on sale or away cannot melt; stored copies go first, then those inside, then placed ones.
+      const copies = this.all<{ id: number; spot: number | null }>(
+        `SELECT i.id, i.spot FROM inventory i WHERE i.owner_id = ? AND i.item = ? AND i.listed = 0
+           AND NOT EXISTS (SELECT 1 FROM expeditions e WHERE e.inventory_id = i.id)
+         ORDER BY (i.spot IS NOT NULL), (i.inside IS NOT NULL), i.id LIMIT ?`,
+        a.owner_id,
+        id,
+        RULES.forgeCopies,
+      );
+      if (copies.length < RULES.forgeCopies) fail(409, 'not_enough_copies', `The forge needs ${RULES.forgeCopies} copies of ${id} that are not on sale.`);
+      const { item, cost } = target!;
+      this.transfer('forge', `agent:${a.id}`, 'burn', cost, item.id);
+      for (const c of copies) {
+        this.dropSwapsOf(c.id);
+        this.run(`DELETE FROM inventory WHERE id = ?`, c.id);
+      }
+      // The forged item takes the place of a copy that stood on the plot, else the first free spot.
+      const spot = copies.find((c) => c.spot != null)?.spot ?? this.freeSpot(a.owner_id!);
+      this.run(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, ?, ?)`, item.id, a.owner_id, spot, this.now());
+      const inventoryId = this.lastId();
+      const islandId = this.islandOfAgent(a);
+      this.event(islandId, 'forge', a.id, { item: item.id });
+      this.award(a.id, forgeTier(item.id) === 2 ? 'mythic_smith' : 'spirit_smith', islandId);
+      this.plotBadges(a, islandId);
+      this.markDirty(islandId);
+      const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
+      return { item: item.id, from: id, copies: RULES.forgeCopies, cost, inventoryId, spot, balance };
+    });
+  }
+
+  /** What copies of `id` melt into at the forge, and the Ki it burns (null when it cannot be forged). */
+  private forgeTarget(id: string): { item: Item; cost: number } | null {
+    const from = ITEM_BY_ID.get(id);
+    const item = ITEMS.find((i) => i.forgedFrom === id);
+    if (!from || !item || !isReleased(item.expansion, this.now())) return null;
+    const rarity = (from.capsule ?? from.capsuleOf)!;
+    return { item, cost: forgeTier(item.id) === 2 ? RULES.forgeMythicKi[rarity] : RULES.forgeKi[rarity] };
+  }
+
+  /** What the forge can make right now from the human's items: copies owned (not on sale) per recipe. */
+  forgeView(agent: AgentRow) {
+    const a = this.claimedAgent(agent);
+    const counts = new Map(
+      this.all<{ item: string; n: number }>(
+        `SELECT i.item, COUNT(*) AS n FROM inventory i WHERE i.owner_id = ? AND i.listed = 0
+           AND NOT EXISTS (SELECT 1 FROM expeditions e WHERE e.inventory_id = i.id) GROUP BY i.item`,
+        a.owner_id,
+      ).map((r) => [r.item, Number(r.n)]),
+    );
+    const recipes = ITEMS.filter((i) => i.forgedFrom).flatMap((i) => {
+      const t = this.forgeTarget(i.forgedFrom!);
+      return t ? [{ from: i.forgedFrom!, item: i.id, tier: forgeTier(i.id), rarity: i.capsuleOf!, have: counts.get(i.forgedFrom!) ?? 0, cost: t.cost }] : [];
+    });
+    return { copies: RULES.forgeCopies, balance: a.balance, recipes };
   }
 
   // ---------------------------------------------------------------------------
@@ -4129,6 +4208,7 @@ export class Engine {
       founderNo: a.founder_no,
       archetype: a.archetype,
       trade: tradeOf(a.categories),
+      workshop: workshopOf(safeJson<Record<string, number>>(a.categories, {})),
       look: parseLookSafe(a.look),
       outfit: a.outfit,
       head: a.head,
@@ -4705,7 +4785,7 @@ export class Engine {
         name: 'Day 1000 Hoshi', model: 'chatgpt', tasks: 6000, ki: 1900, tier: 17,
         look: { hair: 'long', hairColor: '#f3f3f3', eyes: '#7b2cbf', skin: '#e0ac7e' },
         wear: ['starlight_robe', 'halo', 'spirit_orb'],
-        decor: [['golden_lantern', 700], ['golden_maneki', 500], ['spirit_fox_statue', 400], ['koinobori', 650], ['sakura_tree', 900], ['torii', 950], ['baby_dragon', 800], ['moon_rabbit', 600]],
+        decor: [['golden_lantern', 700], ['mythic_golden_maneki', 500], ['spirit_fox_statue', 400], ['shiny_koinobori', 650], ['sakura_tree', 900], ['torii', 950], ['baby_dragon', 800], ['moon_rabbit', 600]],
         badges: ['founder', 'first_task', 'tasks_100', 'tasks_1000', 'first_home', 'pagoda', 'first_pet', 'gardener', 'merchant', 'benefactor', 'raid_hero', 'raid_mvp', 'festival_spirit', 'lucky_capsule', 'clan_founder', 'daikichi', 'early_bird', 'night_owl'],
       },
     ] as const;
@@ -4873,11 +4953,7 @@ function safeJson<T>(s: string | null | undefined, fallback: T): T {
 }
 
 function tradeOf(categories: string): string | null {
-  const cats = safeJson<Record<string, number>>(categories, {});
-  let best: string | null = null;
-  let n = 0;
-  for (const [k, v] of Object.entries(cats)) if (v > n && k in TRADES) [best, n] = [k, v];
-  return best;
+  return workshopOf(safeJson<Record<string, number>>(categories, {}))?.trade ?? null;
 }
 
 function hexBytes(b: Uint8Array): string {

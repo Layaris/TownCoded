@@ -18,6 +18,7 @@ export function AvatarStage({ look, outfit = null, head = null, accessory = null
       founderNo: null,
       archetype: 'saver',
       trade: null,
+      workshop: null,
       look,
       outfit,
       head,

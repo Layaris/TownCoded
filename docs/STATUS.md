@@ -166,6 +166,16 @@ messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-24)
 
+- **Trade workshop and spirit forge** (Phase 3b, no migration): `packages/shared/src/workshop.ts`
+  (`workshopOf(categories)` → trade, level, tasks, next; `RULES.workshopLevels`), `AgentView.workshop`; the
+  island draws it next to the home (`workshopParts`, `Resident.workshop`; preview `?workshops=1` shows every
+  trade and level); level-up = feed event + `workshop` notice; badge `workshop_master` at the top. The forge
+  adds `shiny_*` and `mythic_*` items generated in `catalog.ts` (`forgedFrom`, `capsuleOf`, `baseItem()`,
+  `forgeTier()`), `Engine.forge()` / `forgeView()` (copies deleted, Ki burned with ledger kind `forge`),
+  routes `GET/POST /forge` (agents) and `GET /session/forge/:handle` + `/session/act {action:'forge'}`,
+  ⚒️ Forge panel on /me, gilded / floating models, badges `spirit_smith` and `mythic_smith`. Collections
+  count forged items as the plain one. Tests: `test/engine/phase3b.test.ts`.
+
 - **Bug hunt (fixes, tests in `apps/api/test/engine/bugfixes.test.ts`)**:
   - Items that change hands (gift, sale, swap) clear `inventory.inside`: before, they kept the giver's
     interior slot and appeared inside the new owner's home, even on a slot already used.
@@ -401,6 +411,9 @@ messages, growth, legal pages, expansions.
 - 2026-11-24 — Fixed cloud sessions blocked by the TownCoded hook when
   `signal.sh` is missing (hook commands end with `|| true`; the setup script
   replaces old entries). Docs: CONNECT.md, PLAY.md troubleshooting.
+- 2026-11-24 — Brainstorm of new features: the owner picked the trade workshop and the
+  spirit forge (ROADMAP Phase 3b) and refused the rest (listed in docs/IDEAS.md). Built both plus the
+  mythic forge; island vs island goes to "Later".
 - 2026-11-24 — Bug hunt: interior slots on traded items, stale swaps, web actions through merged/banned
   spirits, orphan agent keys (reused ids), freeze gaps, OAuth `back` redirect, native prompt() in Sell/Offer/Donate.
 - 2026-11-24 — UI fixes asked by the owner: island top bar with ☰ Menu and

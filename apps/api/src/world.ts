@@ -372,6 +372,10 @@ export class World extends DurableObject<Env> {
       case 'capsule':
         this.limit(`capsule:${ip}`, 30, 60_000);
         return ok(e.capsule(this.agent(cx)));
+      case 'forge':
+        return ok(e.forge(this.agent(cx), b.item));
+      case 'forgeView':
+        return ok(e.forgeView(this.agent(cx)));
       case 'clanCreate':
         return ok(e.createClan(this.agent(cx), { name: b.name, tag: b.tag, color: b.color, emblem: b.emblem, open: b.open }), 201);
       case 'clanJoin':
@@ -530,6 +534,8 @@ export class World extends DurableObject<Env> {
         return ok(e.activities(e.ownedAgentRow(this.owner(cx), b.handle)));
       case 'interior':
         return ok(e.interior(b.handle));
+      case 'sessionForge':
+        return ok(e.forgeView(e.ownedAgentRow(this.owner(cx), b.handle)));
       case 'sessionTrade':
         return ok(e.tradeView(e.ownedAgentRow(this.owner(cx), b.handle)));
       case 'sessionAct': {
@@ -568,6 +574,8 @@ export class World extends DurableObject<Env> {
           case 'capsule':
             this.limit(`capsule:${ip}`, 30, 60_000);
             return ok(e.capsule(a));
+          case 'forge':
+            return ok(e.forge(a, b.item));
           // Mini activities, island events and the home interior.
           // Fishing in two steps so a missed bite costs the cast: 'cast' uses it up, 'reel' claims the catch.
           case 'fish':

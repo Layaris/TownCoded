@@ -1,4 +1,4 @@
-import { ACHIEVEMENT_BY_ID, ITEM_BY_ID, QUEST_BY_ID, RANKS, WORK_BY_ID, YOKAI, type FeedEvent } from '@towncoded/shared';
+import { ACHIEVEMENT_BY_ID, ITEM_BY_ID, QUEST_BY_ID, RANKS, WORKSHOP_NAMES, WORK_BY_ID, YOKAI, type FeedEvent } from '@towncoded/shared';
 import type { Lang } from '../i18n';
 
 /** Turns a raw feed event into display data with localized names. */
@@ -10,6 +10,7 @@ export function enrich(e: FeedEvent, lang: Lang): Record<string, unknown> {
   if (typeof d.work === 'string') d.workName = WORK_BY_ID.get(d.work)?.name[lang] ?? d.work;
   if (typeof d.yokai === 'string') d.yokaiName = YOKAI.find((y) => y.id === d.yokai)?.name[lang] ?? d.yokai;
   if (typeof d.level === 'number') d.levelTitle = RANKS[d.level]?.title;
+  if (typeof d.trade === 'string') d.workshopName = WORKSHOP_NAMES[d.trade]?.[lang] ?? d.trade;
   if (typeof d.badge === 'string') {
     const a = ACHIEVEMENT_BY_ID.get(d.badge);
     d.badgeName = a ? `${a.icon} ${a.name[lang]}` : d.badge;

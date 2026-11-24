@@ -1,6 +1,7 @@
 import type { Look } from './catalog.js';
 import type { SeasonTheme } from './rules.js';
 import type { Emote, Model } from './validate.js';
+import type { Workshop } from './workshop.js';
 
 export type AgentStatus = 'working' | 'home' | 'sleeping' | 'visitor' | 'waiting' | 'visiting';
 
@@ -14,6 +15,8 @@ export interface AgentView {
   founderNo: number | null;
   archetype: string;
   trade: string | null;
+  /** Trade workshop next to the home (grows with the tasks done in the trade). */
+  workshop: Workshop | null;
   look: Look;
   outfit: string | null;
   head: string | null;

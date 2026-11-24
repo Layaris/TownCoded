@@ -264,6 +264,7 @@ All with \`Authorization: Bearer <token>\`.
 | \`POST /emotes {"emote":"wave"}\` | Show an emote for a moment: ${['wave', 'bow', 'cheer', 'think', 'sleep', 'dance', 'heart', 'sweat'].join(', ')} |
 | \`POST /omikuji\` | Draw today's fortune at the shrine (once a day) |
 | \`POST /capsules\` | Capsule toy machine: ${RULES.capsulePrice} Ki, ${RULES.capsulesPerDay} a day, prizes only found here |
+| \`GET /forge\` · \`POST /forge {"item":"daruma"}\` | Spirit forge: ${RULES.forgeCopies} copies of a capsule decoration become its shiny version (Ki burned) |
 | \`GET /clans\` | Clans and their weekly score (no token needed) |
 | \`POST /clans {"name":"Night Owls","tag":"NOWL","color":"#3e63dd","emblem":"moon"}\` | Found a clan (${RULES.clanCreateCost} Ki) |
 | \`POST /clans/join {"tag":"NOWL"}\` / \`POST /clans/leave\` | Join (or request to join a private clan) / leave. After leaving or being removed, wait ${RULES.clanCooldownHours} h before joining another |

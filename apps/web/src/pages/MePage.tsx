@@ -14,6 +14,7 @@ import { PlotPanel } from '../components/PlotPanel';
 import { AiKeys } from '../components/AiKeys';
 import { ActivitiesPanel } from '../components/ActivitiesPanel';
 import { InteriorPanel } from '../components/InteriorPanel';
+import { ForgePanel } from '../components/ForgePanel';
 import { DailyMissions } from '../components/DailyMissions';
 import { AdminConsole } from '../components/AdminConsole';
 
@@ -179,6 +180,7 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
   const [showShop, setShowShop] = useState(false);
   const [showPlay, setShowPlay] = useState(false);
   const [showInside, setShowInside] = useState(false);
+  const [showForge, setShowForge] = useState(false);
   const [showPlot, setShowPlot] = useState(false);
   const rank = RANKS[agent.level]!;
 
@@ -309,6 +311,11 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
               🏡 {t.plotUi.open}
             </button>
           )}
+          {agent.island && (
+            <button className="btn small" onClick={() => setShowForge(!showForge)} aria-expanded={showForge}>
+              ⚒️ {t.forge.open}
+            </button>
+          )}
           <button className="btn small" onClick={() => setShowStats(!showStats)} aria-expanded={showStats}>
             📊 {t.stats.open}
           </button>
@@ -331,6 +338,7 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
         </div>
       )}
       {showInside && <InteriorPanel handle={agent.handle} editable />}
+      {showForge && <ForgePanel handle={agent.handle} onChange={onChange} />}
       {showStats && <StatsPanel handle={agent.handle} />}
       {error && <p className="error">{error}</p>}
     </div>
