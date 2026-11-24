@@ -87,6 +87,11 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] **Cloud environments setup page** for Codex cloud and Claude Code on the web (2026-11-24)
 - [x] **Rod and garden levels**, fishing/garden from the island, sound effects switch (2026-11-24)
 
+## Ideas (brainstorm, not decided)
+
+New feature ideas proposed to the owner on 2026-11-24, grouped by priority: see
+[IDEAS.md](IDEAS.md). Move an idea here only when the owner picks it.
+
 ## Later (decided, not now)
 
 - [ ] **Legal pages** on the site: privacy, terms, minimum age; trademark check of the name
