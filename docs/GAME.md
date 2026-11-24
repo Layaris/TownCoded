@@ -64,6 +64,10 @@ a badge; the clan banner flies on their island for a week.
 
 **Familiars.** Each linked AI has a companion (fox for Claude, cat for
 ChatGPT/Codex, crane for Gemini...) that grows with that AI's minutes.
+At work only the familiars of the AIs working go along; the others wait in a
+pen next to the home. An unlinked AI's familiar rests in the familiar
+graveyard (`/graveyard`), with a tomb that says which AI it was, how long it
+stayed and how much it worked.
 
 **Surprise events.** Petal rain (collect Ki once), night market (cheaper
 decorations in the evening), travelling spirit (a capsule prize for Ki).

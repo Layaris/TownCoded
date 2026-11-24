@@ -159,12 +159,26 @@ _Last update: 2026-11-23_
 ## Next up
 
 **Live since 2026-11-23** at https://towncoded.tyrigi.workers.dev (every push to
-`main` deploys after the tests). Tests: 119 engine + 24 worker, browser smoke.
+`main` deploys after the tests). Tests: 129 engine + 28 worker, browser smoke.
 See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
 then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
 messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-24)
+
+- **Familiars: pen and graveyard** (owner request). Familiars = one per AI key (`agent_keys`).
+  - *Only the working AI's familiar goes to work*: `followers()` / `penned()` in `three/Character.tsx`.
+    While the spirit works, the familiars of its idle AIs stroll in a small bamboo pen next to the home
+    (`FamiliarPen` in `three/Island.tsx`, `penParts()` in `models.ts`, drawn when the spirit has 2+ AIs;
+    `Resident.pen/familiars` filled in `WorldScene`). Visual only, no rules changed.
+  - *Graveyard*: unlinking an AI (`revokeKey`) stamps `agent_keys.revoked_at` (migration 24; older unlinks get
+    the time of their `revoke_key` audit entry, else "date unknown"). `Engine.graveyard(handle?)` →
+    public `GET /api/v1/graveyard[?spirit=handle]` (newest first, `RULES.graveyardPage` per page, banned and
+    merged spirits left out). Page `/graveyard` (`/cimitero`): night 3D scene (`three/GraveyardStage.tsx`:
+    graves with a stone statue and a floating ghost of the familiar, wisps, fireflies, lanterns) plus tomb
+    cards (which AI, spirit, dates, how long it stayed, minutes worked). Profile shows "🪦 N in the graveyard"
+    (`profile().graves`); footer link. Tutorial, unlink confirm and changelog updated (EN/IT).
+  - New ideas for familiars proposed to the owner, **not built**: see [PROPOSALS.md](PROPOSALS.md).
 
 - **Hooks never block prompts**: the Claude Code hooks from join.md and the cloud
   setup script are now `sh ~/.towncoded/signal.sh <start|end> 2>/dev/null || true`.
@@ -349,6 +363,8 @@ messages, growth, legal pages, expansions.
 - 2026-11-23 — Game tutorial page `/tutorial` (link under the brand, EN/IT,
   numbers from `RULES`; keep it current, see AGENTS.md). "?" hints and
   Donate/Vote on the island panel; construction symbol (bar, crane, light).
+- 2026-11-24 — Familiars: only the working AI's familiar goes to work (others in a pen at home);
+  familiar graveyard for unlinked AIs (migration 24, `/graveyard`). Ideas in PROPOSALS.md.
 - 2026-11-24 — Fixed cloud sessions blocked by the TownCoded hook when
   `signal.sh` is missing (hook commands end with `|| true`; the setup script
   replaces old entries). Docs: CONNECT.md, PLAY.md troubleshooting.

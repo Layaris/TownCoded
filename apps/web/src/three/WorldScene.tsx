@@ -4,7 +4,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { AgentView, Weather, WorldSnapshot } from '@towncoded/shared';
-import { Character } from './Character';
+import { Character, penned } from './Character';
 import { DistantIsland, Island, type Resident } from './Island';
 import { Atmosphere, Clouds, FestivalFx, WeatherFx, Yokai, nightAmount } from './Atmosphere';
 import { skyHour, type TimeMode } from '../viewerSky';
@@ -192,10 +192,14 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
       if (!a.ownerTag || a.status === 'visitor') continue;
       const cur = m.get(a.ownerTag);
       const home = a.status === 'home' || a.status === 'sleeping';
-      if (!cur) m.set(a.ownerTag, { name: a.name, handle: a.handle, working: a.status === 'working', atHome: home });
+      // Familiars of AIs not at work wait in the pen while their spirit works with another AI.
+      const pen = penned(a).map((k) => ({ model: k.model, minutes: k.minutes ?? 0 }));
+      if (!cur) m.set(a.ownerTag, { name: a.name, handle: a.handle, working: a.status === 'working', atHome: home, familiars: a.ais?.length ?? 0, pen });
       else {
         if (a.status === 'working') cur.working = true;
         if (home) cur.atHome = true;
+        cur.familiars = (cur.familiars ?? 0) + (a.ais?.length ?? 0);
+        cur.pen = [...(cur.pen ?? []), ...pen];
       }
     }
     return m;

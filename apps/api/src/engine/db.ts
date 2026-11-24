@@ -539,6 +539,15 @@ export const MIGRATIONS: string[][] = [
     )`,
     `ALTER TABLE agents ADD COLUMN star_day TEXT`,
   ],
+  // 24: familiar graveyard: when an AI is unlinked its familiar is laid to rest; remember when.
+  // Keys unlinked before this get the time of their audit entry when there is one (else it stays unknown).
+  [
+    `ALTER TABLE agent_keys ADD COLUMN revoked_at INTEGER`,
+    `UPDATE agent_keys SET revoked_at = (
+       SELECT MAX(at) FROM audit WHERE action = 'revoke_key' AND detail = CAST(agent_keys.id AS TEXT)
+     ) WHERE revoked = 1`,
+    `CREATE INDEX agent_keys_rest ON agent_keys (revoked, revoked_at)`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

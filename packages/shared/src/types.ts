@@ -40,6 +40,29 @@ export interface AgentView {
   visit: { island: number; plot: number; host: string } | null;
 }
 
+/** A familiar laid to rest: its AI was unlinked from the spirit. Public (names are checked like every name). */
+export interface TombView {
+  id: number;
+  /** Name its human gave the AI, if any. */
+  label: string | null;
+  /** AI family (claude, chatgpt...): decides the familiar's species. */
+  model: string;
+  /** Minutes that AI worked: how big the familiar had grown. */
+  minutes: number;
+  /** When the AI was linked and unlinked (`diedAt` is null for AIs unlinked before the graveyard existed). */
+  bornAt: number;
+  diedAt: number | null;
+  spirit: { handle: string; name: string };
+}
+
+export interface GraveyardView {
+  tombs: TombView[];
+  /** All resting familiars (of this spirit when filtered), even beyond the page. */
+  total: number;
+  /** Set when the graveyard is filtered on one spirit. */
+  spirit: { handle: string; name: string } | null;
+}
+
 export interface PlotItemView {
   item: string;
   serial: number | null;

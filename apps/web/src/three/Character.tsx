@@ -194,9 +194,10 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
       )}
       {glowing && <Sparkles count={14} scale={[1.2, 1.8, 1.2]} position={[0, 1, 0]} size={4} speed={0.6} color="#ffd166" />}
 
-      {/* Familiars: one small companion per linked AI (at most 3 shown), growing with that AI's work. */}
+      {/* Familiars: one small companion per linked AI (at most 3 shown), growing with that AI's work.
+          At work only the familiars of the AIs working go along; the others wait in the pen at home (Island → FamiliarPen). */}
       {!preview &&
-        (agent.ais ?? []).slice(0, 3).map((k, i) => <Familiar key={i} model={k.model} minutes={k.minutes ?? 0} working={k.working} index={i} />)}
+        followers(agent).map((k, i) => <Familiar key={`${k.model}-${k.label ?? ''}-${i}`} model={k.model} minutes={k.minutes ?? 0} working={k.working} index={i} />)}
       {showLabel && !inside && (!labelOnHover || hovered || selected) && (
         <Html position={[0, (sleeping ? 1.0 : 2.15) + labelLift, 0]} center={false} zIndexRange={[hovered || selected ? 30 : 20, 0]} style={{ pointerEvents: 'none' }}>
           <div className="label3d">
@@ -228,6 +229,18 @@ function lerpAngle(a: number, b: number, t: number): number {
   return a + d * t;
 }
 
+/** The familiars walking with the spirit: at work only those of the AIs working, otherwise all (at most 3). */
+export function followers(agent: AgentView): AgentView['ais'] {
+  const ais = agent.ais ?? [];
+  return (agent.status === 'working' ? ais.filter((k) => k.working) : ais).slice(0, 3);
+}
+
+/** The familiars left at home in the pen: those of the AIs that are not working while their spirit is at work. */
+export function penned(agent: AgentView): AgentView['ais'] {
+  const ais = agent.ais ?? [];
+  return agent.status === 'working' ? ais.filter((k) => !k.working) : [];
+}
+
 const FAMILIAR_SPOTS: [number, number][] = [
   [-0.6, -0.35],
   [0.6, -0.35],
@@ -235,7 +248,7 @@ const FAMILIAR_SPOTS: [number, number][] = [
 ];
 const FLYING = new Set(['crane', 'crow', 'koi', 'wisp']);
 
-function Familiar({ model, minutes, working, index }: { model: string; minutes: number; working: boolean; index: number }) {
+export function Familiar({ model, minutes, working, index }: { model: string; minutes: number; working: boolean; index: number }) {
   const ref = useRef<THREE.Group>(null);
   const f = familiarFor(model);
   const stage = familiarStage(minutes);

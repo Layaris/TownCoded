@@ -73,6 +73,7 @@ import {
   STICKER_BY_ID,
   completedCollections,
   COLLECTION_BY_ID,
+  type GraveyardView,
 } from '@towncoded/shared';
 import { migrate, type Row, type SqlValue, type Storage } from './db.js';
 import { isPushEndpoint } from '../push.js';
@@ -927,7 +928,7 @@ export class Engine {
   private mergeInto(from: AgentRow, into: AgentRow, ownerId: number): void {
     if (from.balance > 0) this.transfer('merge', `agent:${from.id}`, `agent:${into.id}`, from.balance, `merge ${from.handle}`);
     // A spirit its human had disabled brings its AIs along, but unlinked.
-    if (from.revoked) this.run(`UPDATE agent_keys SET revoked = 1 WHERE agent_id = ?`, from.id);
+    if (from.revoked) this.run(`UPDATE agent_keys SET revoked = 1, revoked_at = COALESCE(revoked_at, ?) WHERE agent_id = ?`, this.now(), from.id);
     this.run(`UPDATE agent_keys SET agent_id = ? WHERE agent_id = ?`, into.id, from.id);
     this.run(`UPDATE inventory SET agent_id = ? WHERE agent_id = ?`, into.id, from.id);
     this.run(`INSERT OR IGNORE INTO badges (agent_id, badge, at) SELECT ?, badge, at FROM badges WHERE agent_id = ?`, into.id, from.id);
@@ -1090,7 +1091,8 @@ export class Engine {
   revokeKey(ownerId: number, keyId: unknown): void {
     this.tx(() => {
       const k = this.ownedKey(ownerId, keyId);
-      this.run(`UPDATE agent_keys SET revoked = 1 WHERE id = ?`, k.id);
+      // Its familiar is laid to rest in the graveyard (see graveyard()).
+      this.run(`UPDATE agent_keys SET revoked = 1, revoked_at = ? WHERE id = ?`, this.now(), k.id);
       this.run(`DELETE FROM work_sessions WHERE key_id = ?`, k.id);
       if (!this.get(`SELECT 1 FROM work_sessions WHERE agent_id = ?`, k.agent.id)) {
         this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0 WHERE id = ?`, k.agent.id);
@@ -3448,6 +3450,45 @@ export class Engine {
     });
   }
 
+  /**
+   * The familiar graveyard: familiars of unlinked AIs, newest first. Spirits that were banned or merged away are
+   * left out (their keys moved to the main spirit anyway). Filtered on one spirit with `handle`.
+   */
+  graveyard(handle?: unknown): GraveyardView {
+    const h = typeof handle === 'string' && handle ? handle : null;
+    const spirit = h
+      ? this.get<{ id: number; handle: string; name: string }>(
+          `SELECT id, handle, name FROM agents WHERE handle = ? AND revoked = 0 AND merged_into IS NULL`,
+          h,
+        )
+      : null;
+    if (h && !spirit) fail(404, 'not_found', 'No such spirit.');
+    const where = `k.revoked = 1 AND a.revoked = 0 AND a.merged_into IS NULL AND a.owner_id IS NOT NULL${spirit ? ' AND a.id = ?' : ''}`;
+    const args = spirit ? [spirit.id] : [];
+    const rows = this.all<{ id: number; label: string | null; model: string; minutes: number; created_at: number; revoked_at: number | null; handle: string; name: string }>(
+      `SELECT k.id, k.label, k.model, k.minutes, k.created_at, k.revoked_at, a.handle, a.name
+         FROM agent_keys k JOIN agents a ON a.id = k.agent_id
+        WHERE ${where}
+        ORDER BY COALESCE(k.revoked_at, k.created_at) DESC, k.id DESC LIMIT ?`,
+      ...args,
+      RULES.graveyardPage,
+    );
+    const total = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agent_keys k JOIN agents a ON a.id = k.agent_id WHERE ${where}`, ...args)!.n);
+    return {
+      tombs: rows.map((r) => ({
+        id: r.id,
+        label: r.label,
+        model: r.model,
+        minutes: Number(r.minutes ?? 0),
+        bornAt: r.created_at,
+        diedAt: r.revoked_at ?? null,
+        spirit: { handle: r.handle, name: r.name },
+      })),
+      total,
+      spirit: spirit ? { handle: spirit.handle, name: spirit.name } : null,
+    };
+  }
+
   clans() {
     const week = weekNumber(this.now(), this.tz);
     const rows = this.all<{ tag: string; name: string; color: string; emblem: string; members: number; minutes: number | null; leader: string; open: number }>(
@@ -4282,6 +4323,8 @@ export class Engine {
       recent,
       badges: this.all<{ badge: string; at: number }>(`SELECT badge, at FROM badges WHERE agent_id = ? ORDER BY at`, a!.id),
       friends: this.friends(a!.id, 6),
+      /** Familiars of this spirit resting in the graveyard (unlinked AIs). */
+      graves: Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agent_keys WHERE agent_id = ? AND revoked = 1`, a!.id)!.n),
     };
   }
 

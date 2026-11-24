@@ -180,6 +180,8 @@ export const RULES = {
   // --- Familiars: each linked AI appears as a small companion that grows with that AI's minutes of work.
   /** Minutes of that AI's work to become young, then adult. */
   familiarStages: [600, 3000],
+  /** Graveyard: how many resting familiars one page shows (newest first). */
+  graveyardPage: 60,
 
   // --- Surprise island events (rolled by the cron, every 10 minutes per inhabited island).
   eventChancePerTick: 0.02,

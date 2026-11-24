@@ -13,6 +13,24 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-24-graveyard',
+    date: '2026-11-24',
+    en: {
+      title: 'Familiars: the pen and the graveyard',
+      items: [
+        '🦊 When your spirit goes to work, only the familiar of the AI that is working goes along. The others wait at home, in a little pen next to the house.',
+        '🪦 Unlink an AI and its familiar rests in the new familiar graveyard (link at the bottom of every page and on the spirit page): each tomb says which AI it was, how long it stayed and how much it worked.',
+      ],
+    },
+    it: {
+      title: 'Famigli: il recinto e il cimitero',
+      items: [
+        '🦊 Quando il tuo spirito va a lavorare, lo segue solo il famiglio dell\u2019AI che sta lavorando. Gli altri aspettano a casa, in un piccolo recinto accanto alla casa.',
+        '🪦 Se scolleghi un\u2019AI il suo famiglio riposa nel nuovo cimitero dei famigli (link in fondo a ogni pagina e nella pagina dello spirito): ogni tomba dice che AI era, quanto è rimasta e quanto ha lavorato.',
+      ],
+    },
+  },
+  {
     id: '2026-11-24-cloud',
     date: '2026-11-24',
     en: {

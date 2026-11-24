@@ -2,8 +2,8 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Billboard, Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
-import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, type IslandEvent, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
-import { DECOR_SPOTS, bannerParts, decorParts, eventParts, gardenParts, homeParts, petParts, snowCap, treeParts, workParts } from './models';
+import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, familiarFor, familiarStage, type IslandEvent, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
+import { DECOR_SPOTS, bannerParts, decorParts, eventParts, familiarParts, gardenParts, homeParts, penParts, petParts, snowCap, treeParts, workParts } from './models';
 import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, plotPlacement, plotToWorld, polar, workPlace } from './layout';
 import { Terrain } from './Terrain';
 import { V, glowMaterial, glowTexture, seeded } from './voxel';
@@ -18,6 +18,10 @@ export interface Resident {
   working: boolean;
   /** A spirit of this human stands at home: its own name label already marks the plot. */
   atHome: boolean;
+  /** How many AIs (familiars) the spirit has: with 2 or more a pen stands next to the home. */
+  familiars?: number;
+  /** Familiars waiting in the pen while their spirit works with another AI. */
+  pen?: { model: string; minutes: number }[];
 }
 
 interface IslandProps {
@@ -190,6 +194,7 @@ function Plot({ plot, season, night, resident, showLabel, onHome, snowy }: { plo
       {plot.build && <HomeSite at={home} ry={place.ry} build={plot.build} showLabel={showLabel} />}
       {(plot.sets?.length ?? 0) > 0 && <SetOrbs at={home} colors={plot.sets!.map((s) => COLLECTION_BY_ID.get(s)?.color ?? '#ffffff')} />}
       {plot.spotlight && <Spotlight at={home} />}
+      {(resident?.familiars ?? 0) >= 2 && <FamiliarPen at={plotToWorld(plot.slot, -1.3, 1.6)} ry={place.ry} familiars={resident?.pen ?? []} />}
       {(plot.garden ?? 0) > 0 && (
         <group position={plotToWorld(plot.slot, 1.5, 1.6)} rotation={[0, place.ry, 0]}>
           <Vox model={`garden:${plot.garden}`} parts={() => gardenParts(plot.garden ?? 0)} />
@@ -426,6 +431,57 @@ function WorkSmoke({ at }: { at: THREE.Vector3 }) {
           <spriteMaterial map={glowTexture()} color="#e8e8f0" transparent depthWrite={false} />
         </sprite>
       ))}
+    </group>
+  );
+}
+
+/**
+ * The pen next to the home: when the spirit goes to work with one AI, the familiars of its other AIs stay here,
+ * strolling inside the fence (flyers hover low), until their own AI works or the spirit comes home.
+ */
+function FamiliarPen({ at, ry, familiars }: { at: THREE.Vector3; ry: number; familiars: { model: string; minutes: number }[] }) {
+  return (
+    <group position={at} rotation={[0, ry, 0]}>
+      <Vox model="familiar-pen" parts={penParts} />
+      {familiars.slice(0, 4).map((f, i) => (
+        <PenFamiliar key={`${f.model}-${i}`} model={f.model} minutes={f.minutes} index={i} />
+      ))}
+    </group>
+  );
+}
+
+function PenFamiliar({ model, minutes, index }: { model: string; minutes: number; index: number }) {
+  const f = familiarFor(model);
+  const scale = [0.6, 0.72, 0.85][familiarStage(minutes)]!;
+  const flying = f.species === 'crane' || f.species === 'crow' || f.species === 'koi' || f.species === 'wisp';
+  const ref = useRef<THREE.Group>(null);
+  const st = useRef({ x: index % 2 ? 0.3 : -0.3, z: index < 2 ? -0.2 : 0.2, gx: 0, gz: 0, next: 0, phase: index * 1.3 });
+  useFrame((_, dt) => {
+    const g = ref.current;
+    if (!g) return;
+    const s = st.current;
+    const t = performance.now() / 1000;
+    if (t > s.next) {
+      s.gx = (Math.random() - 0.5) * 1.0;
+      s.gz = (Math.random() - 0.5) * 0.75;
+      s.next = t + 2.5 + Math.random() * 4;
+    }
+    const dx = s.gx - s.x;
+    const dz = s.gz - s.z;
+    const d = Math.hypot(dx, dz);
+    const moving = d > 0.04;
+    if (moving) {
+      const step = Math.min(d, 0.6 * Math.min(dt, 0.1));
+      s.x += (dx / d) * step;
+      s.z += (dz / d) * step;
+      g.rotation.y = Math.atan2(dx, dz);
+    }
+    const hop = moving && !flying ? Math.abs(Math.sin((t + s.phase) * 8)) * 0.08 : 0;
+    g.position.set(s.x, (flying ? 0.45 + Math.sin(t * 2 + s.phase) * 0.06 : 0) + hop, s.z);
+  });
+  return (
+    <group ref={ref}>
+      <Vox model={`familiar:${f.species}:${f.color}`} parts={() => familiarParts(f.species, f.color)} scale={scale} />
     </group>
   );
 }

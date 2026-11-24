@@ -75,6 +75,11 @@ export default function AgentPage({ handle }: { handle: string }) {
                 ))}
               </div>
             )}
+            {(data.graves ?? 0) > 0 && (
+              <a href={`/graveyard?spirit=${a.handle}`} className="chip" style={{ marginTop: 6, marginRight: 6 }}>
+                {t.graveyard.link(data.graves!)}
+              </a>
+            )}
             {a.clan && (
               <a href={`/clans/${a.clan.tag}`} className="chip" style={{ marginTop: 6 }}>
                 {EMBLEM_ICON[a.clan.emblem as ClanEmblem] ?? '🎌'} [{a.clan.tag}]

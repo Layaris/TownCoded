@@ -853,6 +853,48 @@ export function familiarParts(species: string, color: string): Part[] {
   }
 }
 
+/** A Japanese grave (haka) for a familiar at rest: stepped base, upright stone, incense, flowers; the cap takes its color. */
+export function tombParts(color: string): Part[] {
+  const stone = '#9a9ea8';
+  const light = '#b4b8c1';
+  return [
+    B(0, 0, 0, 9, 1.4, 7, '#7c808a'),
+    B(0, 1.4, -0.6, 7, 1.4, 5, stone),
+    B(0, 2.8, -1, 4.6, 7.4, 2.8, light),
+    B(0, 10.2, -1, 5, 0.8, 3.2, shade(color, -0.15)),
+    B(0, 2.8, 1.6, 2.2, 0.8, 1.2, '#5b5f69'),
+    B(-0.5, 3.6, 1.6, 0.2, 1.8, 0.2, '#e8c07a'),
+    B(0.5, 3.6, 1.6, 0.2, 1.4, 0.2, '#e8c07a'),
+    B(-3.1, 1.4, 1.6, 1, 1.6, 1, '#5b5f69'),
+    B(3.1, 1.4, 1.6, 1, 1.6, 1, '#5b5f69'),
+    B(-3.1, 3, 1.6, 1.4, 0.8, 1.4, '#e5484d'),
+    B(3.1, 3, 1.6, 1.4, 0.8, 1.4, '#ffd166'),
+  ];
+}
+
+/** A small bamboo pen next to the home, where the familiars of AIs that are not working wait. */
+export function penParts(): Part[] {
+  const post = '#8a6a3a';
+  const rail = '#c9a56a';
+  const p: Part[] = [B(0, 0, 0, 11, 0.3, 9, '#9ccc65')];
+  for (const [x, z] of [
+    [-5, -4],
+    [5, -4],
+    [-5, 4],
+    [5, 4],
+    [0, -4],
+    [0, 4],
+    [-5, 0],
+    [5, 0],
+  ] as const)
+    p.push(B(x, 0, z, 0.8, 3.4, 0.8, post));
+  for (const y of [1.2, 2.6]) {
+    p.push(B(0, y, -4, 10.4, 0.5, 0.4, rail), B(0, y, 4, 10.4, 0.5, 0.4, rail));
+    p.push(B(-5, y, 0, 0.4, 0.5, 8.4, rail), B(5, y, 0, 0.4, 0.5, 8.4, rail));
+  }
+  return p;
+}
+
 /** A garden bed: soil, then a sprout, a bush, and ripe vegetables by stage (1-3). */
 export function gardenParts(stage: number): Part[] {
   const p: Part[] = [B(0, 0, 0, 7, 0.8, 4, '#6b4a2f'), B(0, 0.8, 0, 6.4, 0.2, 3.4, '#4e3522')];

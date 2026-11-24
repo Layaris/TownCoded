@@ -289,6 +289,9 @@ export class World extends DurableObject<Env> {
         if (!this.boardCache || Date.now() - this.boardCache.at > 15_000) this.boardCache = { at: Date.now(), data: e.leaderboard() };
         return ok(this.boardCache.data);
       }
+      case 'graveyard':
+        this.limit(`read:${ip}`, 120, 60_000);
+        return ok(e.graveyard(b.spirit));
       case 'clans':
         return ok(e.clans());
       case 'clan':

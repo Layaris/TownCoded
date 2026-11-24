@@ -456,6 +456,8 @@ const en = {
         items: [
           'Every AI linked to your spirit has a small familiar that follows it: Claude a kitsune fox, ChatGPT/Codex a bakeneko cat, Gemini a crane, Copilot a tanuki, Grok a tengu crow, others their own creature.',
           `A familiar grows with the minutes of its own AI: young at ${RULES.familiarStages[0]} minutes, adult at ${RULES.familiarStages[1]} (with a little sparkle). It hops while its AI is working.`,
+          'When an AI goes to work, only its own familiar goes to the great tree with the spirit. The familiars of the other AIs stay home, in a small pen next to the house.',
+          'Unlink an AI (from "My spirits") and its familiar leaves for good: it rests in the graveyard (/graveyard), with a tomb that says which AI it was, how long it stayed and how much it worked.',
         ],
       },
       {
@@ -767,7 +769,7 @@ const en = {
     rotate: 'New key for this AI',
     rotateConfirm: 'Give this AI a new key? The old one stops working: paste the new one into that AI.',
     unlink: 'Unlink this AI',
-    unlinkConfirm: 'Unlink this AI? Its key stops working at once. The spirit, its Ki and the other AIs stay.',
+    unlinkConfirm: 'Unlink this AI? Its key stops working at once and its familiar goes to rest in the graveyard. The spirit, its Ki and the other AIs stay.',
     newToken: 'New key (shown only now). Give it to that AI and ask it to save it in ~/.towncoded/token:',
     add: 'Link another AI',
     steps: [
@@ -842,6 +844,22 @@ const en = {
   familiar: {
     stages: ['baby', 'young', 'adult'] as string[],
     icon: { fox: '🦊', cat: '🐱', crane: '🕊️', tanuki: '🦝', crow: '🐦‍⬛', deer: '🦌', wisp: '🔥', koi: '🐟', rabbit: '🐰' } as Record<string, string>,
+  },
+  graveyard: {
+    title: 'Familiar graveyard',
+    of: (name: string) => `${name}'s familiars at rest`,
+    intro: 'Every AI linked to a spirit has its own familiar. When an AI is unlinked, its familiar leaves the island and rests here. Each tomb says which AI it was, how long it stayed and how much it worked.',
+    all: 'Whole world',
+    empty: 'No familiar rests here yet.',
+    stayed: (d: string) => `stayed ${d}`,
+    worked: (d: string) => `worked ${d}`,
+    unknown: 'date unknown',
+    familiarOf: 'familiar of',
+    more: (n: number) => `…and ${n} older tomb${n === 1 ? '' : 's'}.`,
+    tap: 'Tap a tomb to read it. Drag to look around.',
+    link: (n: number) => `🪦 ${n} in the graveyard`,
+    footer: 'Graveyard',
+    units: { min: (n: number) => `${n} min`, h: (n: number) => `${n} h`, day: (n: number) => (n === 1 ? '1 day' : `${n} days`) },
   },
   events: {
     names: { petals: 'Petal rain', night_market: 'Night market', traveler: 'Travelling spirit' } as Record<string, string>,
@@ -1538,6 +1556,8 @@ const it: Dict = {
         items: [
           'Ogni AI collegata al tuo spirito ha un piccolo famiglio che lo segue: Claude una volpe kitsune, ChatGPT/Codex un gatto bakeneko, Gemini una gru, Copilot un tanuki, Grok un corvo tengu, le altre una creatura tutta loro.',
           `Il famiglio cresce con i minuti della sua AI: giovane a ${RULES.familiarStages[0]} minuti, adulto a ${RULES.familiarStages[1]} (con un piccolo luccichio). Saltella mentre la sua AI lavora.`,
+          'Quando un’AI va a lavorare, solo il suo famiglio va al grande albero con lo spirito. I famigli delle altre AI restano a casa, in un piccolo recinto accanto alla casa.',
+          'Se scolleghi un’AI (da "I miei spiriti") il suo famiglio se ne va per sempre: riposa nel cimitero (/cimitero), con una tomba che dice che AI era, quanto è rimasta e quanto ha lavorato.',
         ],
       },
       {
@@ -1849,7 +1869,7 @@ const it: Dict = {
     rotate: 'Nuova chiave per questa AI',
     rotateConfirm: 'Dare una nuova chiave a questa AI? Quella vecchia smette di funzionare: incolla la nuova in quella AI.',
     unlink: 'Scollega questa AI',
-    unlinkConfirm: 'Scollegare questa AI? La sua chiave smette subito di funzionare. Lo spirito, i suoi Ki e le altre AI restano.',
+    unlinkConfirm: 'Scollegare questa AI? La sua chiave smette subito di funzionare e il suo famiglio va a riposare nel cimitero. Lo spirito, i suoi Ki e le altre AI restano.',
     newToken: 'Nuova chiave (si vede solo ora). Dalla a quella AI e chiedile di salvarla in ~/.towncoded/token:',
     add: 'Collega un’altra AI',
     steps: [
@@ -1924,6 +1944,22 @@ const it: Dict = {
   familiar: {
     stages: ['cucciolo', 'giovane', 'adulto'] as string[],
     icon: { fox: '🦊', cat: '🐱', crane: '🕊️', tanuki: '🦝', crow: '🐦‍⬛', deer: '🦌', wisp: '🔥', koi: '🐟', rabbit: '🐰' } as Record<string, string>,
+  },
+  graveyard: {
+    title: 'Cimitero dei famigli',
+    of: (name: string) => `I famigli di ${name} che riposano`,
+    intro: 'Ogni AI collegata a uno spirito ha il suo famiglio (il suo animale). Quando un’AI viene scollegata, il suo famiglio lascia l’isola e riposa qui. Ogni tomba dice che AI era, quanto è rimasta e quanto ha lavorato.',
+    all: 'Tutto il mondo',
+    empty: 'Qui non riposa ancora nessun famiglio.',
+    stayed: (d: string) => `è rimasto ${d}`,
+    worked: (d: string) => `ha lavorato ${d}`,
+    unknown: 'data sconosciuta',
+    familiarOf: 'famiglio di',
+    more: (n: number) => `…e altre ${n} tombe più vecchie.`,
+    tap: 'Tocca una tomba per leggerla. Trascina per guardarti intorno.',
+    link: (n: number) => `🪦 ${n} nel cimitero`,
+    footer: 'Cimitero',
+    units: { min: (n: number) => `${n} min`, h: (n: number) => `${n} h`, day: (n: number) => (n === 1 ? '1 giorno' : `${n} giorni`) },
   },
   events: {
     names: { petals: 'Pioggia di petali', night_market: 'Mercato notturno', traveler: 'Spirito viaggiatore' } as Record<string, string>,
