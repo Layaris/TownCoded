@@ -166,6 +166,13 @@ messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-24)
 
+- **A missed bite costs the cast** (owner's request): fishing is now two server steps.
+  `sessionAct {action:'fish', step:'cast'}` uses up the cast and starts the rest time
+  (`fishCast`, column `fish_cast` from migration 24); `step:'reel'` claims the catch only
+  within `RULES.fishReelSeconds` of the cast (`fishReel`, error `fish_no_cast`);
+  `step:'miss'` just closes the open cast. Too early, too late or closing the page all
+  lose the cast. `Engine.fish()` still does cast+reel in one go for tests. Tutorial,
+  hints and changelog updated in both languages.
 - **Hooks never block prompts**: the Claude Code hooks from join.md and the cloud
   setup script are now `sh ~/.towncoded/signal.sh <start|end> 2>/dev/null || true`.
   Before, a missing `signal.sh` made `sh` exit 2, which Claude Code treats as

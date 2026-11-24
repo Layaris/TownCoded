@@ -86,6 +86,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] **Living sky**: viewer's own time and weather, spirits sleep at night, parties, shooting stars, rainbow, snowy roofs, sky ferry, wish lanterns (2026-11-24)
 - [x] **Cloud environments setup page** for Codex cloud and Claude Code on the web (2026-11-24)
 - [x] **Rod and garden levels**, fishing/garden from the island, sound effects switch (2026-11-24)
+- [x] **Missed bite uses up the cast** (fishing cast/reel on the server) (2026-11-24)
 
 ## Later (decided, not now)
 

@@ -119,6 +119,38 @@ describe('surprise island events', () => {
 });
 
 describe('fishing and gardening', () => {
+  it('a missed bite uses up the cast: only a pull soon after casting pays, once', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Slowhand');
+    const start = s.agent().balance;
+    // No line in the water: nothing to reel.
+    expect(code(() => ctx.engine.fishReel(s.agent()))).toBe('fish_no_cast');
+    // Cast, then miss: the cast is gone, no Ki, and the rest time runs.
+    expect((ctx.engine.fishStep(s.agent(), 'cast') as { left: number }).left).toBe(RULES.fishPerDay - 1);
+    expect((ctx.engine.fishStep(s.agent(), 'miss') as { left: number }).left).toBe(RULES.fishPerDay - 1);
+    expect(code(() => ctx.engine.fishReel(s.agent()))).toBe('fish_no_cast');
+    expect(code(() => ctx.engine.fishCast(s.agent()))).toBe('fish_wait');
+    expect(s.agent().balance).toBe(start);
+    expect(ctx.engine.activities(s.agent()).fish.left).toBe(RULES.fishPerDay - 1);
+    // Cast and never come back (page closed): too late to reel, the cast stays used.
+    ctx.clock.advance(RULES.fishCooldownMinutes * MIN);
+    ctx.engine.fishCast(s.agent());
+    ctx.clock.advance(RULES.fishReelSeconds * 1000 + 1);
+    expect(code(() => ctx.engine.fishReel(s.agent()))).toBe('fish_no_cast');
+    expect(ctx.engine.activities(s.agent()).fish.left).toBe(RULES.fishPerDay - 2);
+    // Cast and pull in time: one catch, and only one per cast.
+    ctx.clock.advance(RULES.fishCooldownMinutes * MIN);
+    ctx.engine.fishCast(s.agent());
+    ctx.clock.advance(3000);
+    const r = ctx.engine.fishStep(s.agent(), 'reel') as { ki: number; left: number };
+    expect(r.ki).toBeGreaterThan(0);
+    expect(r.left).toBe(RULES.fishPerDay - 3);
+    expect(code(() => ctx.engine.fishReel(s.agent()))).toBe('fish_no_cast');
+    expect(code(() => ctx.engine.fishStep(s.agent(), 'nope'))).toBe('bad_step');
+    expect(s.agent().balance).toBe(start + r.ki);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+
   it('fishing has a cooldown and a daily limit; the garden grows, then pays more than the seeds', () => {
     const ctx = setup();
     const s = spirit(ctx, 'Angler');

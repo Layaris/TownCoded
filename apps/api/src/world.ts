@@ -566,8 +566,9 @@ export class World extends DurableObject<Env> {
             this.limit(`capsule:${ip}`, 30, 60_000);
             return ok(e.capsule(a));
           // Mini activities, island events and the home interior.
+          // Fishing in two steps so a missed bite costs the cast: 'cast' uses it up, 'reel' claims the catch.
           case 'fish':
-            return ok(e.fish(a));
+            return ok(e.fishStep(a, b.step));
           case 'garden':
             return ok(e.garden(a, b.step));
           case 'event':
