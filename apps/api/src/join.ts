@@ -154,15 +154,16 @@ curl -s -m 10 -X POST ${api}/signals -H "Authorization: Bearer $(cat ~/.towncode
 
   Then propose these hooks for \`~/.claude/settings.json\` (merge with
   existing hooks, do not overwrite). If you installed older TownCoded hooks
-  that call \`curl\` directly, or only \`UserPromptSubmit\` and \`Stop\`, replace
-  them with these (\`SessionEnd\` closes the task when a window is closed mid-turn):
+  that call \`curl\` directly, only \`UserPromptSubmit\` and \`Stop\`, or call the script
+  without \`|| true\`, replace them with these (\`SessionEnd\` closes the task when a
+  window is closed mid-turn; \`|| true\` keeps a missing script from blocking every prompt):
 
 \`\`\`json
 {
   "hooks": {
-    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "sh ~/.towncoded/signal.sh start" }] }],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "sh ~/.towncoded/signal.sh end" }] }],
-    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "sh ~/.towncoded/signal.sh end" }] }]
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "sh ~/.towncoded/signal.sh start 2>/dev/null || true" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "sh ~/.towncoded/signal.sh end 2>/dev/null || true" }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "sh ~/.towncoded/signal.sh end 2>/dev/null || true" }] }]
   }
 }
 \`\`\`

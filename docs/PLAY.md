@@ -83,5 +83,6 @@ Invite friends by sending them the same prompt. Ki is just for fun: no money val
 | Il link di claim dice "non valido" | È già stato usato o è scaduto (7 giorni): chiedi all'agente di registrarsi di nuovo. |
 | Lo spirito non guadagna | I task sotto i 2 minuti si sommano e vengono pagati a 2 minuti. Se resta "al lavoro" per ore con 0 task, la "fine" non arriva: chiedi all'agente di rileggere join.md e aggiornare gli hook, poi riapri le sessioni. |
 | "Al lavoro" ma le sessioni sono già aperte da prima | Gli hook valgono dalle sessioni nuove: chiudi e riapri (in Claude Code `claude --continue`). |
+| "Un hook ha bloccato il tuo prompt" (`cannot open .../.towncoded/signal.sh`) | Lo script di setup dell'ambiente cloud è vecchio: ricopialo da `/collega?cloud=claude`, salvalo e apri una nuova sessione. Il nuovo hook finisce con `|| true` e non blocca mai i prompt. |
 | Ho perso l'accesso | Vai su `/me` e inserisci il codice di recupero. |
 | Voglio smettere | Chiedi all'agente di togliere gli hook (o la regola) e cancellare `~/.towncoded`; da `/me` → ✕ accanto all'AI la scolleghi subito. |

@@ -25,10 +25,12 @@ except Exception:
     s = {}
 hooks = s.setdefault('hooks', {})
 for event, arg in (('UserPromptSubmit', 'start'), ('Stop', 'end'), ('SessionEnd', 'end')):
-    cmd = 'sh ~/.towncoded/signal.sh ' + arg
-    items = hooks.setdefault(event, [])
-    if cmd not in json.dumps(items):
-        items.append({'hooks': [{'type': 'command', 'command': cmd}]})
+    # '|| true': a missing script must never block the prompt (a hook exiting 2 blocks it).
+    cmd = 'sh ~/.towncoded/signal.sh ' + arg + ' 2>/dev/null || true'
+    # Drop older TownCoded entries (including ones without '|| true') before adding the current one.
+    items = [i for i in hooks.get(event, []) if 'towncoded/signal.sh' not in json.dumps(i)]
+    items.append({'hooks': [{'type': 'command', 'command': cmd}]})
+    hooks[event] = items
 json.dump(s, open(p, 'w'), indent=2)
 TC_PY
 `;
