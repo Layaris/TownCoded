@@ -2890,7 +2890,24 @@ export class Engine {
   // ---------------------------------------------------------------------------
   // Mini activities from the website: fishing at the island edge, a garden bed on the plot.
 
+  /** Cast and catch in one go (tests and tools); the website uses the two steps below. */
   fish(agent: AgentRow) {
+    this.fishCast(agent);
+    return this.fishReel(agent);
+  }
+
+  fishStep(agent: AgentRow, step: unknown) {
+    if (step === 'cast') return this.fishCast(agent);
+    if (step === 'reel') return this.fishReel(agent);
+    if (step === 'miss') return this.fishMiss(agent);
+    return fail(400, 'bad_step', 'step must be cast, reel or miss.');
+  }
+
+  /**
+   * Casting uses up one of the day's casts and starts the rest time, whatever happens next: a player who
+   * misses the bite (too early, too late, or closes the page) loses the cast. Only the catch pays.
+   */
+  fishCast(agent: AgentRow) {
     if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     return this.tx(() => {
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
@@ -2900,6 +2917,35 @@ export class Engine {
       if (count >= RULES.fishPerDay) fail(429, 'fish_limit', `At most ${RULES.fishPerDay} catches a day. Come back tomorrow.`);
       const nextAt = Number(a.fish_last) + RULES.fishCooldownMinutes * 60_000;
       if (this.now() < nextAt) fail(429, 'fish_wait', `The fish need a rest: try again at ${iso(nextAt)}.`);
+      this.run(`UPDATE agents SET fish_day = ?, fish_count = ?, fish_last = ?, fish_cast = ? WHERE id = ?`, day, count + 1, this.now(), this.now(), a.id);
+      return { ok: true, left: RULES.fishPerDay - count - 1, nextAt: this.now() + RULES.fishCooldownMinutes * 60_000 };
+    });
+  }
+
+  /** The bite was missed: close the open cast (it stays used up). */
+  fishMiss(agent: AgentRow) {
+    return this.tx(() => {
+      this.run(`UPDATE agents SET fish_cast = 0 WHERE id = ?`, agent.id);
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      const count = a.fish_day === dayKey(this.now(), this.tz) ? Number(a.fish_count) : 0;
+      return { ok: true, left: Math.max(0, RULES.fishPerDay - count) };
+    });
+  }
+
+  /** Pull in time: claims the catch of the open cast (one catch per cast, only shortly after casting). */
+  fishReel(agent: AgentRow) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (a.owner_id == null) fail(403, 'not_claimed', 'Claim the spirit first.');
+      const castAt = Number(a.fish_cast);
+      if (!castAt || this.now() - castAt > RULES.fishReelSeconds * 1000) {
+        if (castAt) this.run(`UPDATE agents SET fish_cast = 0 WHERE id = ?`, a.id);
+        fail(409, 'fish_no_cast', 'No line in the water: cast first.');
+      }
+      this.run(`UPDATE agents SET fish_cast = 0 WHERE id = ?`, a.id);
+      const day = dayKey(this.now(), this.tz);
+      const count = a.fish_day === day ? Number(a.fish_count) : 0;
       // A better rod (more catches) makes rare fish more likely.
       const rod = levelFor(Number(a.fish_total), RULES.rodLevels);
       const weights = RULES.rodWeights[rod]!;
@@ -2911,7 +2957,7 @@ export class Engine {
       const kinds = FISH.filter((f) => f.tier === tier);
       const species = kinds[randomInt(kinds.length)]!.id;
       this.transfer('fishing', 'mint', `agent:${a.id}`, ki, `catch ${tier}`);
-      this.run(`UPDATE agents SET fish_day = ?, fish_count = ?, fish_last = ?, fish_total = fish_total + 1 WHERE id = ?`, day, count + 1, this.now(), a.id);
+      this.run(`UPDATE agents SET fish_total = fish_total + 1 WHERE id = ?`, a.id);
       const islandId = this.islandOfAgent(a);
       if (Number(a.fish_total) + 1 >= 20) this.award(a.id, 'angler', islandId);
       const newSpecies = this.albumAdd(a, species, islandId);
@@ -2923,9 +2969,11 @@ export class Engine {
       }
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
       const rodNow = levelFor(Number(a.fish_total) + 1, RULES.rodLevels);
-      return { ok: true, ki, tier, species, newSpecies, legendary, rod: rodNow, rodUp: rodNow > rod, left: RULES.fishPerDay - count - 1, nextAt: this.now() + RULES.fishCooldownMinutes * 60_000, balance };
+      const nextAt = Number(a.fish_last) + RULES.fishCooldownMinutes * 60_000;
+      return { ok: true, ki, tier, species, newSpecies, legendary, rod: rodNow, rodUp: rodNow > rod, left: Math.max(0, RULES.fishPerDay - count), nextAt, balance };
     });
   }
+
 
   garden(agent: AgentRow, actionRaw: unknown) {
     if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
