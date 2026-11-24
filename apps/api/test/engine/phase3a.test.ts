@@ -142,7 +142,7 @@ describe('fishing and gardening', () => {
     ctx.clock.advance(RULES.fishCooldownMinutes * MIN);
     ctx.engine.fishCast(s.agent());
     ctx.clock.advance(3000);
-    const r = ctx.engine.fishStep(s.agent(), 'reel') as { ki: number; left: number };
+    const r = ctx.engine.fishStep(s.agent(), 'reel') as unknown as { ki: number; left: number };
     expect(r.ki).toBeGreaterThan(0);
     expect(r.left).toBe(RULES.fishPerDay - 3);
     expect(code(() => ctx.engine.fishReel(s.agent()))).toBe('fish_no_cast');
