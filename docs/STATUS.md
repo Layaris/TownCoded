@@ -352,5 +352,5 @@ messages, growth, legal pages, expansions.
 - 2026-11-24 — Fixed cloud sessions blocked by the TownCoded hook when
   `signal.sh` is missing (hook commands end with `|| true`; the setup script
   replaces old entries). Docs: CONNECT.md, PLAY.md troubleshooting.
-- 2026-11-24 — Brainstorm of new features for the owner (kitchen, season bosses,
-  weekly recap, titles and guest stamps, and more): docs/IDEAS.md, not decided yet.
+- 2026-11-24 — Brainstorm of new features: the owner picked the trade workshop and the
+  spirit forge (ROADMAP Phase 3b) and refused the rest (listed in docs/IDEAS.md).

@@ -87,10 +87,13 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] **Cloud environments setup page** for Codex cloud and Claude Code on the web (2026-11-24)
 - [x] **Rod and garden levels**, fishing/garden from the island, sound effects switch (2026-11-24)
 
-## Ideas (brainstorm, not decided)
+## Phase 3b — Picked from the brainstorm (owner, 2026-11-24)
 
-New feature ideas proposed to the owner on 2026-11-24, grouped by priority: see
-[IDEAS.md](IDEAS.md). Move an idea here only when the owner picks it.
+- [ ] **Trade workshop**: a small workshop next to the home that shows the spirit's trade
+  (forge, scroll desk, telescope...) and levels up with the minutes worked in that category
+- [ ] **Spirit forge**: combine duplicate capsule items into a shiny upgraded version (Ki sink)
+
+The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposing new ones.
 
 ## Later (decided, not now)
 
