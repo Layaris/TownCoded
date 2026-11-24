@@ -13,6 +13,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-24-fixes',
+    date: '2026-11-24',
+    en: {
+      title: 'Small fixes',
+      items: [
+        '🛒 Sell, Offer and Donate now ask the amount in our own box: on some phones and in-app browsers those buttons did nothing.',
+        '🏠 An item you give, sell or swap now leaves your home interior too, instead of showing up in a room of its new owner.',
+        '🔁 A swap that can no longer happen (the item was sold or listed) now disappears when you accept it, instead of failing every time.',
+      ],
+    },
+    it: {
+      title: 'Piccole correzioni',
+      items: [
+        '🛒 Vendi, Offri e Dona ora chiedono la cifra in un nostro riquadro: su alcuni telefoni e browser interni alle app quei pulsanti non facevano nulla.',
+        '🏠 Un oggetto che regali, vendi o scambi ora esce anche dall\u2019interno della tua casa, invece di comparire in una stanza del nuovo padrone.',
+        '🔁 Uno scambio che non può più avvenire (l\u2019oggetto è stato venduto o messo in vendita) ora sparisce quando lo accetti, invece di fallire ogni volta.',
+      ],
+    },
+  },
+  {
     id: '2026-11-24-topbar',
     date: '2026-11-24',
     en: {

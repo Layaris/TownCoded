@@ -159,13 +159,35 @@ _Last update: 2026-11-24_
 ## Next up
 
 **Live since 2026-11-23** at https://towncoded.tyrigi.workers.dev (every push to
-`main` deploys after the tests). Tests: 119 engine + 24 worker, browser smoke.
+`main` deploys after the tests). Tests: 135 engine + 27 worker, browser smoke.
 See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
 then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
 messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-24)
 
+- **Bug hunt (fixes, tests in `apps/api/test/engine/bugfixes.test.ts`)**:
+  - Items that change hands (gift, sale, swap) clear `inventory.inside`: before, they kept the giver's
+    interior slot and appeared inside the new owner's home, even on a slot already used.
+  - Accepting a swap whose item was sold/listed meanwhile removes it and returns `{ ok: false, reason }`
+    (like offers) instead of throwing, which undid the removal and left a swap that failed forever.
+  - `ownedAgentRow` (every website action through a spirit) refuses merged and admin-revoked spirits:
+    merged spirits could fish/garden/do missions again with their own daily limits, banned ones kept playing.
+  - The hourly cleanup of unclaimed agents also deletes their `agent_keys`, `work_sessions`, `ended_sessions`.
+    Agent ids are SQLite rowids and get reused, so the old token could open the next new agent. One-time
+    start-up sweep of orphan keys behind meta flag `orphan_keys_v1` (no Ki moves).
+  - Economy freeze now also covers omikuji, contributions and clan founding.
+  - GitHub sign-in `back` path refuses `//host` (open redirect that would carry the recovery code fragment).
+  - No native `prompt()`/`alert()` left in the web app: Sell, Offer and Donate use `askNumber()` from
+    `ConfirmHost.tsx` (in-page dialog); /me recovery errors show inline.
+  - Merged spirits hidden in more places: leaderboard (by tasks, by Ki; by Ki now also skips flagged ones),
+    profile household, waiting campers, visitors, raid top 5; raid rewards skip them (Ki would be stuck there).
+    `clanDecide` drops a request from a spirit merged or banned since; merging removes its clan requests and an
+    emptied clan's `clan_weeks`/`clan_requests`; `chatPost` speaks only as an active spirit.
+  - `World.snapshot`: an unknown island id (falls back to 1) is cached too, and live sockets are tagged with
+    the island they really show (before, `?island=999` recomputed every time and its socket got few updates).
+  - `useWorld`: after 4 failed sockets the page polled every 15 s forever; it now retries the socket every
+    2 minutes and stops polling once it is live.
 - **Clearer top bar, chat back, tutorial as a button** (owner feedback: "too many
   buttons next to TownCoded, nobody knows the row scrolls with the arrow keys; the
   chat vanished; the tutorial does not look clickable"):
@@ -379,6 +401,8 @@ messages, growth, legal pages, expansions.
 - 2026-11-24 — Fixed cloud sessions blocked by the TownCoded hook when
   `signal.sh` is missing (hook commands end with `|| true`; the setup script
   replaces old entries). Docs: CONNECT.md, PLAY.md troubleshooting.
+- 2026-11-24 — Bug hunt: interior slots on traded items, stale swaps, web actions through merged/banned
+  spirits, orphan agent keys (reused ids), freeze gaps, OAuth `back` redirect, native prompt() in Sell/Offer/Donate.
 - 2026-11-24 — UI fixes asked by the owner: island top bar with ☰ Menu and
   ◀ ▶ scroll buttons, chat button always visible (sign-in hint when signed
   out), tutorial link styled as a pill button. No engine changes.

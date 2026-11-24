@@ -1,4 +1,4 @@
-import { askConfirm } from '../components/ConfirmHost';
+import { askConfirm, askNumber } from '../components/ConfirmHost';
 import { useEffect, useState } from 'react';
 import { ITEMS, ITEM_BY_ID, type LedgerBlock, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError, type Candle, type Listing, type SessionInfo } from '../api';
@@ -226,10 +226,9 @@ function Market() {
                             </button>
                             <button
                               className="btn small"
-                              onClick={() => {
-                                const v = prompt(m.offerPrompt(ITEM_BY_ID.get(l.item)?.name[lang] ?? l.item, l.price), String(Math.max(1, Math.floor(l.price * 0.8))));
-                                const price = Number(v);
-                                if (v && Number.isInteger(price) && price > 0) void act({ action: 'offer', listing_id: l.listingId, price }, m.offered);
+                              onClick={async () => {
+                                const price = await askNumber(m.offerPrompt(ITEM_BY_ID.get(l.item)?.name[lang] ?? l.item, l.price), Math.max(1, Math.floor(l.price * 0.8)));
+                                if (price != null) void act({ action: 'offer', listing_id: l.listingId, price }, m.offered);
                               }}
                             >
                               {m.offer}
