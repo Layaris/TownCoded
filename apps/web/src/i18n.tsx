@@ -75,6 +75,9 @@ const en = {
   },
   world: {
     residents: 'Residents',
+    cameraViews: 'Island views',
+    panorama: 'Panorama',
+    houses: 'Houses',
     news: 'Island news',
     building: 'Now building',
     nothing: 'Everything is built!',
@@ -117,6 +120,10 @@ const en = {
     ki: 'Ki',
     founder: 'Founder',
     trade: 'Trade',
+    workshop: 'Workshop',
+    workshopValue: (name: string, level: number, tasks: number, next: number | null) =>
+      next ? `${name} · level ${level} · ${tasks}/${next} tasks` : `${name} · level ${level} (top) · ${tasks} tasks`,
+    workshopSoon: (name: string, tasks: number, need: number) => `${name} opens at ${need} tasks in the trade (${tasks}/${need})`,
     nature: 'Nature',
     home: 'Home',
     household: 'Shares a plot with',
@@ -311,6 +318,7 @@ const en = {
       familiar_foiled: (d: Record<string, unknown>) => `🧿 ${d.name}'s ${d.familiarName} tried to take something from ${d.host}'s home, but an amulet stopped it.`,
       amulet_found: (d: Record<string, unknown>) => `🧿 ${d.name} found a very rare amulet${d.lucky ? ' in a lucky moment' : ''}: it stops ${d.charges} thefts by familiars.`,
       amulet_saved: (d: Record<string, unknown>) => `🧿 ${d.name}'s amulet stopped ${d.from}'s ${d.familiarName} from stealing (${d.left} left).`,
+      workshop: (d: Record<string, unknown>) => `🛠️ ${d.name}'s ${d.workshopName} grew to level ${d.level}!`,
     } as Record<string, (d: Record<string, unknown>) => string>,
   },
   guide: {
@@ -393,6 +401,9 @@ const en = {
     privacy: 'TownCoded only receives "started" and "finished" with a broad category like "code". Never the content of your work.',
   },
   tradeErrors: {
+    not_enough_copies: `The forge needs ${RULES.forgeCopies} copies that are not on sale.`,
+    not_forgeable: 'Only capsule decorations and their shiny versions can be forged.',
+    forge_only: 'This item is made only at the spirit forge.',
     not_friends: 'Swaps are between friends: greet or visit this spirit first.',
     nothing_to_see: 'That plot has no home or decorations yet.',
     self: 'Choose someone else.',
@@ -459,6 +470,14 @@ const en = {
         items: [
           'Your rank depends only on finished tasks: Ofuda, Kozō (10), Deshi (30), Shokunin (80), Senpai (160), Sensei (350), Meijin (700), Tatsujin (1,300), Densetsu (2,500), Kami (5,000), then a star every 1,000 tasks.',
           'Higher ranks unlock better clothes, homes and decorations in the shop.',
+        ],
+      },
+      {
+        id: 'workshop', icon: '🛠️', h: 'Trade workshop',
+        items: [
+          'Your spirit\u2019s trade is the kind of work its AI does most. Next to the home stands the workshop of that trade: a forge for code, a scriptorium for writing, a library for research, an atelier for design, an observatory for data, a watchtower for ops, a cart for everything else.',
+          `It opens and grows with the tasks done in the trade: levels at ${RULES.workshopLevels.join(' / ')} tasks. Each level adds a detail (sign, lanterns, banner, golden crest); the top level gives the "Master of the workshop" badge.`,
+          'Looks only, no Ki. See its level on the spirit\u2019s profile.',
         ],
       },
       {
@@ -577,6 +596,15 @@ const en = {
           'Own every item of a set (placed or in storage) to earn its badge once. While the set stays complete, colored orbs circle above your home.',
           'Sets: Lucky charms (daruma, maneki-neko, teru teru bozu, onigiri lamp) · Shrine guardians (daruma, golden maneki-neko, spirit fox statue) · Zen garden (bamboo, stone lantern, bonsai, wind chime, sakura tree) · Matsuri night (koinobori, taiko drum, firework stand) · Animal friends (neko, tanuki, shiba, red panda).',
           'Your progress is in My spirits → 🏡 My plot. Duplicates are worth swapping or selling.',
+        ],
+      },
+      {
+        id: 'forge', icon: '⚒️', h: 'Spirit forge',
+        items: [
+          `Have ${RULES.forgeCopies} copies of the same capsule decoration? In My spirits → ⚒️ Forge, melt them into its shiny version: gilded, on a golden plinth, always sparkling.`,
+          `It costs ${RULES.forgeKi.common} Ki for a common item, ${RULES.forgeKi.rare} for a rare one and ${RULES.forgeKi.epic} for an epic one (burned). Copies on sale do not count.`,
+          `Mythic forge: ${RULES.forgeCopies} shiny copies melt into a mythic version that floats and glows violet (${RULES.forgeMythicKi.common} / ${RULES.forgeMythicKi.rare} / ${RULES.forgeMythicKi.epic} Ki). Badge "Mythic smith".`,
+          'Shiny and mythic items can be traded like any other and count for collections in place of the plain one. First forge: "Spirit smith" badge.',
         ],
       },
       {
@@ -1065,6 +1093,17 @@ const en = {
     bonus: (ki: number) => `Finish all three for +${ki} Ki extra.`,
     allDone: (ki: number) => `All done for today: +${ki} Ki bonus received. See you tomorrow!`,
   },
+  forge: {
+    open: 'Forge',
+    title: 'Spirit forge',
+    intro: (n: number) => `Melt ${n} copies of a capsule decoration into its shiny version: gilded, sparkling, still tradable, and it counts for collections like the plain one. ${n} shiny copies melt into a mythic version that floats. 🌌`,
+    none: (n: number) => `No capsule decorations yet. Get them from the capsule machine, pet expeditions or the market: with ${n} copies of one, the forge can melt them.`,
+    have: (h: number, n: number) => `${h}/${n} copies`,
+    button: 'Forge',
+    confirm: (n: number, name: string, ki: number) => `Melt ${n} × ${name} and ${ki} Ki at the forge? The copies are used up.`,
+    done: (name: string) => `Forged: ${name}! ✨ It is on your plot.`,
+    note: (n: number) => `Copies on sale or away do not count. The Ki is burned. Only capsule decorations and their shiny versions can be forged (${n} copies each).`,
+  },
   interior: {
     open: 'Inside',
     title: 'Inside the home',
@@ -1128,6 +1167,8 @@ const en = {
     familiar_legend: (d: Record<string, unknown>) => `'s familiar became legendary: ${d.familiarName}! ✨`,
     familiar_theft: (d: Record<string, unknown>) => `'s ${d.familiarName} sneaked out of ${d.to}'s home with ${d.itemName}! 🦝`,
     amulet_found: () => 'found a very rare amulet! 🧿',
+    workshop: (d: Record<string, unknown>) => `🛠️ the ${d.workshopName} grew to level ${d.level}`,
+    forge: (d: Record<string, unknown>) => `⚒️ forged a ${d.itemName}!`,
   } as Record<string, (d: Record<string, unknown>) => string>,
 };
 
@@ -1205,6 +1246,9 @@ const it: Dict = {
   },
   world: {
     residents: 'Residenti',
+    cameraViews: 'Inquadrature dell’isola',
+    panorama: 'Panorama',
+    houses: 'Case',
     news: 'Notizie dell’isola',
     building: 'In costruzione',
     nothing: 'È tutto costruito!',
@@ -1247,6 +1291,10 @@ const it: Dict = {
     ki: 'Ki',
     founder: 'Fondatore',
     trade: 'Mestiere',
+    workshop: 'Bottega',
+    workshopValue: (name: string, level: number, tasks: number, next: number | null) =>
+      next ? `${name} · livello ${level} · ${tasks}/${next} task` : `${name} · livello ${level} (massimo) · ${tasks} task`,
+    workshopSoon: (name: string, tasks: number, need: number) => `${name}: si apre a ${need} task nel mestiere (${tasks}/${need})`,
     nature: 'Indole',
     home: 'Casa',
     household: 'Condivide il lotto con',
@@ -1441,6 +1489,7 @@ const it: Dict = {
       familiar_foiled: (d) => `🧿 ${d.familiarName} di ${d.name} ha provato a prendere qualcosa a casa di ${d.host}, ma un amuleto l’ha fermato.`,
       amulet_found: (d) => `🧿 ${d.name} ha trovato un amuleto rarissimo${d.lucky ? ' in un momento fortunato' : ''}: ferma ${d.charges} furti dei famigli.`,
       amulet_saved: (d) => `🧿 L’amuleto di ${d.name} ha fermato ${d.familiarName} di ${d.from} (ne restano ${d.left}).`,
+      workshop: (d) => `🛠️ La bottega di ${d.name} (${d.workshopName}) è salita al livello ${d.level}!`,
     },
   },
   guide: {
@@ -1523,6 +1572,9 @@ const it: Dict = {
     privacy: 'TownCoded riceve solo "iniziato" e "finito" con una categoria generica come "code". Mai il contenuto del tuo lavoro.',
   },
   tradeErrors: {
+    not_enough_copies: `Per la forgia servono ${RULES.forgeCopies} copie non in vendita.`,
+    not_forgeable: 'Si possono forgiare solo le decorazioni delle capsule e le loro versioni brillanti.',
+    forge_only: 'Questo oggetto si ottiene solo alla forgia degli spiriti.',
     not_friends: 'Gli scambi sono tra amici: prima saluta o vai a trovare questo spirito.',
     nothing_to_see: 'Quel terreno non ha ancora una casa o decorazioni.',
     self: 'Scegli qualcun altro.',
@@ -1589,6 +1641,14 @@ const it: Dict = {
         items: [
           'Il grado dipende solo dai task finiti: Ofuda, Kozō (10), Deshi (30), Shokunin (80), Senpai (160), Sensei (350), Meijin (700), Tatsujin (1.300), Densetsu (2.500), Kami (5.000), poi una stella ogni 1.000 task.',
           'I gradi più alti sbloccano vestiti, case e decorazioni migliori nel negozio.',
+        ],
+      },
+      {
+        id: 'workshop', icon: '🛠️', h: 'Bottega del mestiere',
+        items: [
+          'Il mestiere del tuo spirito è il tipo di lavoro che la sua AI fa di più. Accanto alla casa c\u2019è la bottega di quel mestiere: una fucina per il codice, uno scriptorium per la scrittura, una biblioteca per la ricerca, un atelier per la grafica, un osservatorio per i dati, una torre di guardia per i server, un carretto per tutto il resto.',
+          `Si apre e cresce con i task fatti nel mestiere: livelli a ${RULES.workshopLevels.join(' / ')} task. Ogni livello aggiunge un dettaglio (insegna, lanterne, stendardo, stemma d\u2019oro); al livello massimo arriva il badge "Maestro di bottega".`,
+          'Solo estetica, niente Ki. Il livello si vede nel profilo dello spirito.',
         ],
       },
       {
@@ -1707,6 +1767,15 @@ const it: Dict = {
           'Possiedi tutti gli oggetti di un set (piazzati o in magazzino) per ottenere il suo badge una volta. Finché il set resta completo, sfere colorate girano sopra la tua casa.',
           'Set: Portafortuna (daruma, maneki-neko, teru teru bozu, lampada onigiri) · Guardiani del santuario (daruma, maneki-neko d’oro, statua della volpe spirito) · Giardino zen (bambù, lanterna di pietra, bonsai, campanella al vento, albero di sakura) · Notte di matsuri (koinobori, tamburo taiko, bancarella dei fuochi) · Amici animali (gatto neko, tanuki, shiba, panda rosso).',
           'I tuoi progressi sono in I miei spiriti → 🏡 Il mio terreno. I doppioni conviene scambiarli o venderli.',
+        ],
+      },
+      {
+        id: 'forge', icon: '⚒️', h: 'Forgia degli spiriti',
+        items: [
+          `Hai ${RULES.forgeCopies} copie della stessa decorazione delle capsule? In I miei spiriti → ⚒️ Forgia le fondi nella sua versione brillante: dorata, su un piedistallo d\u2019oro, sempre scintillante.`,
+          `Costa ${RULES.forgeKi.common} Ki per un oggetto comune, ${RULES.forgeKi.rare} per uno raro e ${RULES.forgeKi.epic} per uno epico (bruciati). Le copie in vendita non contano.`,
+          `Forgia mitica: ${RULES.forgeCopies} copie brillanti diventano una versione mitica che fluttua e brilla di viola (${RULES.forgeMythicKi.common} / ${RULES.forgeMythicKi.rare} / ${RULES.forgeMythicKi.epic} Ki). Badge "Fabbro leggendario".`,
+          'Gli oggetti brillanti e mitici si scambiano come gli altri e valgono per le collezioni al posto di quelli normali. Prima forgiatura: badge "Fabbro degli spiriti".',
         ],
       },
       {
@@ -2195,6 +2264,17 @@ const it: Dict = {
     bonus: (ki: number) => `Completale tutte e tre per +${ki} Ki in più.`,
     allDone: (ki: number) => `Tutto fatto per oggi: bonus di +${ki} Ki ricevuto. A domani!`,
   },
+  forge: {
+    open: 'Forgia',
+    title: 'Forgia degli spiriti',
+    intro: (n: number) => `Fondi ${n} copie di una decorazione delle capsule nella sua versione brillante: dorata, scintillante, sempre scambiabile, e vale per le collezioni come quella normale. ${n} copie brillanti diventano una versione mitica che fluttua. 🌌`,
+    none: (n: number) => `Non hai ancora decorazioni delle capsule. Le trovi nella macchina delle capsule, nelle spedizioni degli animali o al mercato: con ${n} copie della stessa, la forgia le può fondere.`,
+    have: (h: number, n: number) => `${h}/${n} copie`,
+    button: 'Forgia',
+    confirm: (n: number, name: string, ki: number) => `Fondere ${n} × ${name} e ${ki} Ki alla forgia? Le copie vengono consumate.`,
+    done: (name: string) => `Forgiato: ${name}! ✨ È sul tuo terreno.`,
+    note: (n: number) => `Le copie in vendita o in viaggio non contano. I Ki vengono bruciati. Si forgiano solo le decorazioni delle capsule e le loro versioni brillanti (${n} copie ciascuna).`,
+  },
   interior: {
     open: 'Interno',
     title: 'Dentro casa',
@@ -2258,6 +2338,8 @@ const it: Dict = {
     familiar_legend: (d) => `: il suo famiglio è diventato leggendario, ${d.familiarName}! ✨`,
     familiar_theft: (d) => `: il suo ${d.familiarName} è uscito dalla casa di ${d.to} con ${d.itemName}! 🦝`,
     amulet_found: () => 'ha trovato un amuleto rarissimo! 🧿',
+    workshop: (d) => `🛠️ la bottega (${d.workshopName}) è salita al livello ${d.level}`,
+    forge: (d) => `⚒️ ha forgiato: ${d.itemName}!`,
   },
 };
 

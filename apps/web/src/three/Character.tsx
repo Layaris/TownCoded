@@ -7,6 +7,9 @@ import { RANKS, familiarFor, familiarStage, type AgentView } from '@towncoded/sh
 import { accessoryParts, characterArm, characterBody, characterLeg, familiarParts } from './models';
 import { V, glowMaterial } from './voxel';
 import { Vox } from './Vox';
+import { detailedGraphics } from './graphics';
+import { OfudaRig } from './OfudaRig';
+import { GraphicAsset } from './GraphicAsset';
 
 const EMOTE_ICON: Record<string, string> = {
   wave: '👋',
@@ -48,8 +51,8 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
   const [hovered, setHovered] = useState(false);
   const group = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
-  const legL = useRef<THREE.Mesh>(null);
-  const legR = useRef<THREE.Mesh>(null);
+  const legL = useRef<THREE.Group>(null);
+  const legR = useRef<THREE.Group>(null);
   const armL = useRef<THREE.Group>(null);
   const armR = useRef<THREE.Group>(null);
   const state = useRef({ pos: target.clone(), goal: target.clone(), nextWander: 0, phase: Math.random() * 10, init: false });
@@ -109,7 +112,8 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
     g.position.set(s.pos.x, 0, s.pos.z);
     g.visible = !(inside && dist < 0.25);
 
-    const b = body.current!;
+    const b = body.current;
+    if (!b || !legL.current || !legR.current || !armL.current || !armR.current) return;
     const swing = moving ? Math.sin(t * 11) * 0.7 : 0;
     legL.current!.rotation.x = swing;
     legR.current!.rotation.x = -swing;
@@ -142,10 +146,31 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
   const skin = look.skin;
   const hip = 3 * V;
   const shoulder = 6.6 * V;
+  const legacyRig = (
+    <>
+      <Vox model={`body:${lookKey}`} parts={() => characterBody(look, agent.outfit, agent.head, paper)} />
+      <group position={[0, hip, 0]}>
+        <group ref={legL} position={[-1.2 * V, 0, 0]}>
+          <Vox model={`leg:${agent.outfit}`} parts={() => characterLeg(agent.outfit)} />
+        </group>
+        <group ref={legR} position={[1.2 * V, 0, 0]}>
+          <Vox model={`leg:${agent.outfit}`} parts={() => characterLeg(agent.outfit)} />
+        </group>
+      </group>
+      <group ref={armL} position={[-3.3 * V, shoulder, 0]}>
+        <Vox model={`arm:${agent.outfit}:${skin}`} parts={() => characterArm(agent.outfit, skin)} />
+      </group>
+      <group ref={armR} position={[3.3 * V, shoulder, 0]}>
+        <Vox model={`arm:${agent.outfit}:${skin}`} parts={() => characterArm(agent.outfit, skin)} />
+        {agent.accessory && <Vox model={`acc:${agent.accessory}`} parts={() => accessoryParts(agent.accessory)} />}
+      </group>
+    </>
+  );
 
   return (
     <group
       ref={group}
+      name={'spirit:' + agent.handle}
       onClick={(e) => {
         e.stopPropagation();
         onSelect?.(agent.handle);
@@ -161,18 +186,11 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
       }}
     >
       <group ref={body}>
-        <Vox model={`body:${lookKey}`} parts={() => characterBody(look, agent.outfit, agent.head, paper)} />
-        <group position={[0, hip, 0]}>
-          <Vox ref={legL} model={`leg:${agent.outfit}`} parts={() => characterLeg(agent.outfit)} position={[-1.2 * V, 0, 0]} />
-          <Vox ref={legR} model={`leg:${agent.outfit}`} parts={() => characterLeg(agent.outfit)} position={[1.2 * V, 0, 0]} />
-        </group>
-        <group ref={armL} position={[-3.3 * V, shoulder, 0]}>
-          <Vox model={`arm:${agent.outfit}:${skin}`} parts={() => characterArm(agent.outfit, skin)} />
-        </group>
-        <group ref={armR} position={[3.3 * V, shoulder, 0]}>
-          <Vox model={`arm:${agent.outfit}:${skin}`} parts={() => characterArm(agent.outfit, skin)} />
-          {agent.accessory && <Vox model={`acc:${agent.accessory}`} parts={() => accessoryParts(agent.accessory)} />}
-        </group>
+        {detailedGraphics ? (
+          <GraphicAsset key={lookKey + '|' + agent.accessory} fallback={legacyRig}>
+            <OfudaRig agent={agent} armL={armL} armR={armR} legL={legL} legR={legR} />
+          </GraphicAsset>
+        ) : legacyRig}
       </group>
 
       {working && !preview && (

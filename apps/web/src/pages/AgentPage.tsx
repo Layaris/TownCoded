@@ -3,6 +3,7 @@ import { familiarFor, familiarName, familiarStage, ACHIEVEMENTS, ARCHETYPES, EMB
 import { SpiritCardButton } from '../components/SpiritCard';
 import { api, ApiError, type Profile, type SessionInfo } from '../api';
 import { fmt, timeAgo, useLang } from '../i18n';
+import { workshopLine } from '../components/workshop';
 import { CheerButton } from './WorldPage';
 import { modelName } from '../modelName';
 import { InteriorPanel } from '../components/InteriorPanel';
@@ -141,6 +142,12 @@ export default function AgentPage({ handle }: { handle: string }) {
                 <>
                   <dt>{t.agent.trade}</dt>
                   <dd>{TRADES[a.trade]?.[lang]}</dd>
+                </>
+              )}
+              {a.workshop && (
+                <>
+                  <dt>🛠️ {t.agent.workshop}</dt>
+                  <dd>{workshopLine(a.workshop, t, lang)}</dd>
                 </>
               )}
               {data.home && (

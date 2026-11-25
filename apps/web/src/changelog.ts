@@ -14,7 +14,7 @@ export interface Release {
 export const CHANGELOG: readonly Release[] = [
   {
     id: '2026-11-24-familiar-thieves',
-    date: '2026-11-24',
+    date: '2026-11-26',
     en: {
       title: 'Legendary familiars, sneaky visits and the amulet',
       items: [
@@ -34,7 +34,7 @@ export const CHANGELOG: readonly Release[] = [
   },
   {
     id: '2026-11-24-graveyard',
-    date: '2026-11-24',
+    date: '2026-11-26',
     en: {
       title: 'Familiars: the pen and the graveyard',
       items: [
@@ -47,6 +47,56 @@ export const CHANGELOG: readonly Release[] = [
       items: [
         '🦊 Quando il tuo spirito va a lavorare, lo segue solo il famiglio dell\u2019AI che sta lavorando. Gli altri aspettano a casa, in un piccolo recinto accanto alla casa.',
         '🪦 Se scolleghi un\u2019AI il suo famiglio riposa nel nuovo cimitero dei famigli (link in fondo a ogni pagina e nella pagina dello spirito): ogni tomba dice che AI era, quanto è rimasta e quanto ha lavorato.',
+      ],
+    },
+  },
+  {
+    id: '2026-11-25-ofuda-long-hair',
+    date: '2026-11-25',
+    en: {
+      title: 'Ofuda appearance fixes',
+      items: ['Long hair now falls past the shoulders with an open forehead. Softer portrait lighting brings out the chosen skin tone.'],
+    },
+    it: {
+      title: 'Ritocchi all’aspetto degli Ofuda',
+      items: ['I capelli lunghi scendono oltre le spalle e lasciano libera la fronte. Una luce più morbida nei ritratti valorizza il tono di pelle scelto.'],
+    },
+  },
+  {
+    id: '2026-11-25-island-graphics',
+    date: '2026-11-25',
+    en: {
+      title: 'A new view of the island',
+      items: [
+        'Explore the new scenery, houses and Ofuda spirits with the Panorama and Houses views.',
+        'Open the global chat from the button beside the island menu.',
+      ],
+    },
+    it: {
+      title: 'Una nuova vista dell’isola',
+      items: [
+        'Esplora il nuovo paesaggio, le case e gli spiriti Ofuda con le inquadrature Panorama e Case.',
+        'Apri la chat globale dal pulsante accanto al menu dell’isola.',
+      ],
+    },
+  },
+  {
+    id: '2026-11-24-workshop-forge',
+    date: '2026-11-24',
+    en: {
+      title: 'Trade workshops and the spirit forge',
+      items: [
+        '🛠️ Next to every home a workshop of the spirit\u2019s trade now opens and grows with its work: a forge for code, a library for research, an atelier for design and more.',
+        '⚒️ Spirit forge: melt 3 copies of a capsule decoration into a shiny, gilded version. Find it in My spirits → ⚒️ Forge.',
+        '🌌 Mythic forge: 3 shiny copies become a mythic version that floats and glows.',
+      ],
+    },
+    it: {
+      title: 'Botteghe del mestiere e forgia degli spiriti',
+      items: [
+        '🛠️ Accanto a ogni casa si apre la bottega del mestiere dello spirito, che cresce con il suo lavoro: una fucina per il codice, una biblioteca per la ricerca, un atelier per la grafica e altro.',
+        '⚒️ Forgia degli spiriti: fondi 3 copie di una decorazione delle capsule in una versione brillante e dorata. La trovi in I miei spiriti → ⚒️ Forgia.',
+        '🌌 Forgia mitica: 3 copie brillanti diventano una versione mitica che fluttua e brilla.',
       ],
     },
   },

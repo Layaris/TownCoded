@@ -9,6 +9,8 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] Worker API, World Durable Object, WebSockets, join.md, integration tests
 - [x] Privacy hardening: salted hashes, no logs, no analytics
 - [x] 3D world: floating island, plots, homes, decor, pets, works, central tree
+- [x] Island art refresh with Ofuda avatars, two camera presets and toolbar chat
+- [x] Correct the Ofuda long hairstyle and improve complexion visibility in portraits
 - [x] 3D characters: chibi spirits with looks, outfits, hats, accessories, animations
 - [x] Day/night, weather (rain, snow, fog, storm), seasons (petals, fireflies, leaves, snow)
 - [x] Yokai raid boss in the sky with HP bar
@@ -91,6 +93,16 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] **Legendary familiars, familiar outings with rare thefts (0.5%), the anti-theft amulet** (owner's choice, 2026-11-24)
 - [ ] **Other familiar ideas** proposed to the owner (1, 2, 4, 6 still waiting): see [PROPOSALS.md](PROPOSALS.md)
 
+## Phase 3b — Picked from the brainstorm (owner, 2026-11-24)
+
+- [x] **Trade workshop**: a workshop next to the home shows the spirit's trade and levels up with the
+  tasks done in it (2026-11-24). The trade follows the signal `category`; hooks always send `code`, and the
+  owner chose to leave it like that for now (no hook update).
+- [x] **Spirit forge**: 3 copies of a capsule decoration → shiny version (Ki burned) (2026-11-24)
+- [x] **Mythic forge**: 3 shiny copies → a mythic version that floats (2026-11-24)
+
+The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposing new ones.
+
 ## Later (decided, not now)
 
 - [ ] **Legal pages** on the site: privacy, terms, minimum age; trademark check of the name
@@ -102,6 +114,8 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [ ] **Admin panel** (web UI for freeze, revoke, audit, suspicious activity, clear flags)
 - [ ] **Expansions** from docs/EXPANSIONS.md (Sky Harbor, Tsukimi, Spirit Forge, Guild Halls, seasonal raids, caverns, mentors)
 - [ ] Discord webhooks for clans (not planned for now)
+- [ ] **Island vs island**: a monthly challenge between islands on time worked; the winning island gets a big
+  statue for a month (owner, 2026-11-24: possible later, not now)
 - [ ] **Audit** (Phase 4) at the very end, before a wide launch
 
 ## Phase 3 — Operations

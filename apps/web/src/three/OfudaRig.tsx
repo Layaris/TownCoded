@@ -1,0 +1,142 @@
+import { useEffect, useMemo, type RefObject } from 'react';
+import { useLoader } from '@react-three/fiber';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as THREE from 'three';
+import type { AgentView } from '@towncoded/shared';
+import { prepareAsset } from './Diorama';
+import { graphicAsset } from './graphics';
+
+const scale = .76;
+const skinReference = new THREE.Color('#ebae8c');
+const slots = ['core', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'] as const;
+type Slot = typeof slots[number];
+type Joint = RefObject<THREE.Group | null>;
+type Kind = 'base' | 'clothes' | 'hair' | 'beard' | 'hat' | 'accessory' | 'charm';
+
+const pivots: Record<Slot, THREE.Vector3> = {
+  core: new THREE.Vector3(),
+  leftArm: new THREE.Vector3(-.365, 1.17, -.015),
+  rightArm: new THREE.Vector3(.365, 1.17, -.015),
+  leftLeg: new THREE.Vector3(-.222, .774, 0),
+  rightLeg: new THREE.Vector3(.222, .774, 0),
+};
+const anchors: Partial<Record<Kind, THREE.Vector3>> = {
+  hair: new THREE.Vector3(0, 1.81, -.03),
+  beard: new THREE.Vector3(0, 1.81, -.03),
+  hat: new THREE.Vector3(0, 1.81, -.03),
+  accessory: new THREE.Vector3(.59, .57, .04),
+};
+
+function assembly(agent: AgentView): { kind: Kind; url: string }[] {
+  const parts: [string, Kind][] = [
+    ['catalogo/shikigami', 'base'],
+    [graphicAsset('abiti/' + agent.outfit) ? 'abiti/' + agent.outfit : 'abiti/haori', 'clothes'],
+    ['capelli/' + agent.look.hair, 'hair'],
+    ['barbe/' + agent.look.beard, 'beard'],
+    ['copricapi/' + agent.head, 'hat'],
+    ['accessori/' + agent.accessory, 'accessory'],
+  ];
+  if (agent.level === 0) parts.push(['extra/ofuda', 'charm']);
+  return parts.flatMap(([key, kind]) => {
+    const url = graphicAsset(key);
+    return url ? [{ kind, url }] : [];
+  });
+}
+
+function joint(kind: Kind, node: THREE.Mesh, name: string): Slot {
+  if (kind === 'accessory') return 'rightArm';
+  if (kind !== 'base' && kind !== 'clothes') return 'core';
+  const arm = /^(Palmo|Pollice|Manica|Orlo del polso)/.test(name);
+  const leg = /^(Sandalo|Gamba|Piega degli hakama)/.test(name);
+  if (!arm && !leg) return 'core';
+  node.geometry.computeBoundingBox();
+  const x = node.geometry.boundingBox!.getCenter(new THREE.Vector3()).applyMatrix4(node.matrixWorld).x;
+  return arm ? (x < 0 ? 'leftArm' : 'rightArm') : (x < 0 ? 'leftLeg' : 'rightLeg');
+}
+
+function build(agent: AgentView, matches: { kind: Kind; scene: THREE.Group }[]) {
+  const groups = Object.fromEntries(slots.map(slot => [slot, new THREE.Group()])) as Record<Slot, THREE.Group>;
+  const tintCache = new Map<string, THREE.MeshStandardMaterial>();
+  const { skin, hairColor, eyes } = agent.look;
+  const skinTone = new THREE.Color(skin);
+  const skinFactor = new THREE.Color(skinTone.r / skinReference.r, skinTone.g / skinReference.g, skinTone.b / skinReference.b);
+  const hairTone = new THREE.Color(hairColor);
+  const sourceSkin = new Set(['ebae8c','d59583','e2a38b','f0bc98','c48478','955e5f']);
+  for (const { kind, scene } of matches) {
+    scene.updateMatrixWorld(true);
+    scene.traverse(node => {
+      if (!(node instanceof THREE.Mesh) || Array.isArray(node.material)) return;
+      const name = String(node.userData.name ?? node.name);
+      if (kind === 'charm' && !/Ofuda/.test(name.replace('Testa Ofuda', ''))) return;
+      const slot = joint(kind, node, name);
+      const piece = node.clone(false);
+      const original = node.material;
+      let mode = '';
+      if (original instanceof THREE.MeshStandardMaterial) {
+        const matKey = original.color.getHexString();
+        if (kind === 'base' && /^Iride/.test(name)) mode = 'eyes';
+        else if (kind === 'base' && /^Sopracciglio/.test(name)) mode = 'brow';
+        else if (kind === 'base' && (/^(Testa Ofuda|Padiglione auricolare)/.test(name) || sourceSkin.has(matKey))) mode = 'skin';
+        else if ((kind === 'hair' || kind === 'beard') && !/(Spillone|Gioiello|Nastro|Corda|Gemma|Fermaglio)/i.test(name)) mode = 'hair';
+        if (mode) {
+          const key = original.uuid + ':' + mode;
+          let mat = tintCache.get(key);
+          if (!mat) {
+            mat = original.clone();
+            if (mode === 'skin') {
+              mat.color.multiply(skinFactor);
+              // Retain the selected complexion as the face turns away from the key light.
+              mat.emissive.copy(mat.vertexColors ? skinTone : mat.color);
+              mat.emissiveIntensity = 0.13;
+            } else if (mode === 'eyes') mat.color.set(eyes).multiplyScalar(1.12);
+            else {
+              const { r, g, b } = original.color;
+              const tone = .2126 * r + .7152 * g + .0722 * b;
+              mat.color.copy(hairTone).multiplyScalar(mode === 'brow' ? .65 : .79 + 1.35 * tone);
+            }
+            tintCache.set(key, mat);
+          }
+          piece.material = mat;
+        }
+      }
+      const offset = (anchors[kind]?.clone() ?? new THREE.Vector3()).sub(pivots[slot]);
+      piece.matrix.copy(node.matrixWorld).premultiply(new THREE.Matrix4().makeTranslation(offset.x, offset.y, offset.z));
+      piece.matrix.decompose(piece.position, piece.quaternion, piece.scale);
+      groups[slot].add(piece);
+    });
+  }
+  const result = Object.fromEntries(slots.map(slot => [slot, prepareAsset(groups[slot])])) as Record<Slot, THREE.Group>;
+  for (const part of Object.values(result)) part.traverse(node => {
+    if (node instanceof THREE.Mesh) { node.castShadow = true; node.receiveShadow = true; }
+  });
+  return {
+    result,
+    dispose() {
+      for (const part of Object.values(result)) part.traverse(node => {
+        if (node instanceof THREE.Mesh) node.geometry.dispose();
+      });
+      for (const material of tintCache.values()) material.dispose();
+    },
+  };
+}
+
+export function OfudaRig({ agent, armL, armR, legL, legR }: { agent: AgentView; armL: Joint; armR: Joint; legL: Joint; legR: Joint }) {
+  const parts = assembly(agent);
+  const recipe = parts.map(part => part.url).join('|');
+  const models = useLoader(GLTFLoader, parts.map(part => part.url));
+  const assembled = useMemo(() => build(agent, models.map((model, i) => ({ scene: model.scene, kind: parts[i]!.kind }))),
+    [models, recipe, agent.look.skin, agent.look.eyes, agent.look.hairColor]);
+  const joints = { leftArm: armL, rightArm: armR, leftLeg: legL, rightLeg: legR };
+  useEffect(() => () => assembled.dispose(), [assembled]);
+
+  return (
+    <group name={'ofuda:' + agent.handle} scale={scale}>
+      <primitive object={assembled.result.core} dispose={null} />
+      {(Object.keys(joints) as (keyof typeof joints)[]).map(slot => (
+        <group key={slot} name={slot} position={pivots[slot]} ref={joints[slot]}>
+          <primitive object={assembled.result[slot]} dispose={null} />
+        </group>
+      ))}
+    </group>
+  );
+}

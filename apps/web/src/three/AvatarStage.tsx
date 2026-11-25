@@ -3,6 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { AgentView, Look } from '@towncoded/shared';
 import { Character } from './Character';
+import { detailedGraphics } from './graphics';
 import { Vox } from './Vox';
 
 /** A single spirit on a little grass pedestal, slowly turning. */
@@ -18,6 +19,7 @@ export function AvatarStage({ look, outfit = null, head = null, accessory = null
       founderNo: null,
       archetype: 'saver',
       trade: null,
+      workshop: null,
       look,
       outfit,
       head,
@@ -45,6 +47,7 @@ export function AvatarStage({ look, outfit = null, head = null, accessory = null
       <Suspense fallback={null}>
         <hemisphereLight args={['#e8f3ff', '#5f4d7a', 1.1]} />
         <directionalLight position={[3, 6, 4]} intensity={1.6} castShadow shadow-mapSize={[1024, 1024]} />
+        {detailedGraphics && <directionalLight position={[0, 1.5, 5]} intensity={0.9} />}
         <Turntable>
           <Character agent={agent} target={new THREE.Vector3(0, 0, 0)} showLabel={false} now={0} preview />
           <Vox

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { askConfirm } from './ConfirmHost';
 import { useEffect, useRef, useState } from 'react';
 import { CHAT_MAX, STICKERS, STICKER_BY_ID } from '@towncoded/shared';
@@ -31,7 +32,7 @@ const readBlocked = (): string[] => {
  * Global chat for signed-in humans. Closed by default; a hibernating live socket counts unread messages,
  * (one request per page load). Blocking is kept in this browser only.
  */
-export function ChatDock() {
+export function ChatDock({ inToolbar = false }: { inToolbar?: boolean }) {
   const { t, lang } = useLang();
   const c = t.chat;
   const [signedIn, setSignedIn] = useState(false);
@@ -206,19 +207,30 @@ export function ChatDock() {
   const remove = (id: number) => api.post('/chat/delete', { id }).catch(() => undefined);
 
   const visible = msgs.filter((m) => !blocked.includes(m.tag));
-  const fab = !open && (
-    <button className="btn chat-fab" onClick={() => setOpen(true)} aria-label={unread ? c.unread(unread) : c.open} title={c.open}>
-      💬<span className="chat-fab-text">{c.label}</span>
+  const fab = (inToolbar || !open) && (
+    <button
+      type="button"
+      className={inToolbar ? 'btn island-chat-trigger' : 'btn chat-fab'}
+      onClick={() => setOpen((value) => !value)}
+      aria-expanded={open}
+      aria-controls={open ? 'towncoded-chat' : undefined}
+      aria-label={open ? c.close : unread ? c.unread(unread) : c.open}
+      title={open ? c.close : c.open}
+    >
+      {inToolbar ? <span className="island-chat-icon" aria-hidden="true" /> : '💬'}
+      <span className={inToolbar ? 'island-chat-label' : 'chat-fab-text'}>{c.label}</span>
       {unread > 0 && <span className="unread-badge">{unread > 99 ? '99+' : unread}</span>}
     </button>
   );
+  const panel = (content: React.ReactNode) => inToolbar ? createPortal(content, document.body) : content;
+  const dockClass = `chat-dock panel${inToolbar ? ' island-chat-dock' : ''}`;
   // Signed out the button stays: hiding it made players think the chat was gone. It explains how to join instead.
   if (!signedIn)
     return (
       <>
         {fab}
-        {open && (
-          <section className="chat-dock panel chat-dock-guest" aria-label={c.title}>
+        {open && panel(
+          <section id="towncoded-chat" className={`${dockClass} chat-dock-guest`} aria-label={c.title}>
             <header className="row" style={{ justifyContent: 'space-between' }}>
               <b>💬 {c.title}</b>
               <button className="btn small" onClick={() => setOpen(false)}>
@@ -239,8 +251,8 @@ export function ChatDock() {
   return (
     <>
       {fab}
-      {open && (
-        <section className="chat-dock panel" aria-label={c.title}>
+      {open && panel(
+        <section id="towncoded-chat" className={dockClass} aria-label={c.title}>
           <header className="row" style={{ justifyContent: 'space-between' }}>
             <b>
               💬 {c.title} <span className={`dot${online ? ' on' : ''}`} aria-label={online ? c.online : c.offline} />

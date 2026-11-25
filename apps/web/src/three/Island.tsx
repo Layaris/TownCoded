@@ -3,9 +3,13 @@ import { useFrame } from '@react-three/fiber';
 import { Billboard, Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, familiarFor, familiarStage, type FamiliarGuest, type IslandEvent, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
-import { DECOR_SPOTS, bannerParts, decorParts, eventParts, familiarParts, gardenParts, homeParts, penParts, petParts, snowCap, treeParts, workParts } from './models';
+import { DECOR_SPOTS, bannerParts, decorParts, eventParts, familiarParts, gardenParts, homeParts, penParts, petParts, snowCap, treeParts, workParts, workshopParts } from './models';
 import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, plotPlacement, plotToWorld, polar, workPlace } from './layout';
 import { Terrain } from './Terrain';
+import { DioramaLand, DioramaModel } from './Diorama';
+import { detailedGraphics } from './graphics';
+import { GraphicAsset } from './GraphicAsset';
+import { thatchedHut } from './thatchedHut';
 import { V, glowMaterial, glowTexture, seeded } from './voxel';
 import { Vox } from './Vox';
 import { Hint } from '../components/Hint';
@@ -22,6 +26,8 @@ export interface Resident {
   familiars?: number;
   /** Familiars waiting in the pen while their spirit works with another AI. */
   pen?: { model: string; minutes: number }[];
+  /** Trade workshop next to the home (level 1+ only). */
+  workshop?: { trade: string; level: number } | null;
 }
 
 interface IslandProps {
@@ -57,7 +63,9 @@ export function Island({ residents, ascension, plots, completed, work, season, n
 
   return (
     <group>
-      <Terrain season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} />
+      {detailedGraphics
+        ? <DioramaLand season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} />
+        : <Terrain season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} />}
       <GreatTree season={season} />
       <Scenery season={season} seed={seed} />
       {plots.map((p) => (
@@ -144,7 +152,10 @@ function Ascension({ level }: { level: number }) {
 }
 
 function GreatTree({ season }: { season: SeasonTheme }) {
-  return <Vox model={`great-tree:${season}`} parts={() => treeParts('sakura', season, 'giant')} position={[0, 0, 0]} />;
+  const fallback = <Vox original model={`great-tree:${season}`} parts={() => treeParts('sakura', season, 'giant')} position={[0, 0, 0]} />;
+  if (!detailedGraphics) return fallback;
+  const tint = season === 'yuki' ? '#e6eaf0' : season === 'momiji' ? '#d78b67' : season === 'matsuri' ? '#96bb84' : undefined;
+  return <GraphicAsset fallback={fallback}><DioramaModel name="sakura" size={[8.8, 7.4, 7.8]} seasonalTint={tint} /></GraphicAsset>;
 }
 
 function Scenery({ season, seed }: { season: SeasonTheme; seed: string }) {
@@ -194,27 +205,46 @@ function Plot({
   const place = plotPlacement(plot.slot);
   const home = plotToWorld(plot.slot, 0, -1.1);
   const sign = plotToWorld(plot.slot, 1.9, 2.1);
+  const hasWorkshop = (resident?.workshop?.level ?? 0) > 0;
   // Windows light up while the spirit works; at dusk and dawn the household is awake with the light on,
   // in deep night the spirits sleep inside and the light goes out.
   const lit = resident?.working ? 1 : plot.home > 0 && night > 0.4 && night < 0.85 ? night : 0;
+  const enter = onHome ? (event: import('@react-three/fiber').ThreeEvent<MouseEvent>) => {
+    event.stopPropagation();
+    onHome(plot.ownerTag);
+  } : undefined;
+  const parts = () => {
+    const original = detailedGraphics && plot.home === 1 ? thatchedHut(plot.color) : homeParts(plot.home, plot.color);
+    return snowy ? snowCap(original) : original;
+  };
+  const styledHome = detailedGraphics && !snowy && (plot.home === 0 || plot.home === 2);
+  const fallback = (
+    <Vox
+      original={styledHome}
+      model={`home:${plot.home}:${plot.color}${snowy ? ':snow' : ''}`}
+      parts={parts}
+      position={home}
+      rotation={[0, place.ry, 0]}
+      onClick={enter}
+      onPointerOver={enter ? () => (document.body.style.cursor = 'pointer') : undefined}
+      onPointerOut={enter ? () => (document.body.style.cursor = '') : undefined}
+    />
+  );
   return (
     <group>
-      <Vox
-        model={`home:${plot.home}:${plot.color}${snowy ? ':snow' : ''}`}
-        parts={() => (snowy ? snowCap(homeParts(plot.home, plot.color)) : homeParts(plot.home, plot.color))}
-        position={home}
-        rotation={[0, place.ry, 0]}
-        onClick={
-          onHome
-            ? (e) => {
-                e.stopPropagation();
-                onHome(plot.ownerTag);
-              }
-            : undefined
-        }
-        onPointerOver={onHome ? () => (document.body.style.cursor = 'pointer') : undefined}
-        onPointerOut={onHome ? () => (document.body.style.cursor = '') : undefined}
-      />
+      {styledHome ? (
+        <GraphicAsset fallback={fallback}>
+          <DioramaModel
+            name={plot.home === 0 ? 'tent' : 'minka'}
+            size={plot.home === 0 ? [1.75, 1.6, 1.75] : [3, 2.55, 2.5]}
+            position={home}
+            ry={place.ry}
+            accent={plot.color}
+            lit={lit > 0}
+            onClick={enter}
+          />
+        </GraphicAsset>
+      ) : fallback}
       {lit > 0 && (
         <sprite position={[home.x, 0.9, home.z]} scale={[3, 3, 1]}>
           <spriteMaterial map={glowTexture()} color="#ffcf7a" transparent opacity={Math.min(0.6, 0.35 * lit + (resident?.working ? 0.2 : 0))} depthWrite={false} blending={THREE.AdditiveBlending} />
@@ -225,10 +255,18 @@ function Plot({
       {(plot.sets?.length ?? 0) > 0 && <SetOrbs at={home} colors={plot.sets!.map((s) => COLLECTION_BY_ID.get(s)?.color ?? '#ffffff')} />}
       {plot.spotlight && <Spotlight at={home} />}
       {guests.length > 0 && <GuestFamiliars slot={plot.slot} ry={place.ry} guests={guests} showLabel={showLabel} />}
-      {(resident?.familiars ?? 0) >= 2 && <FamiliarPen at={plotToWorld(plot.slot, -1.3, 1.6)} ry={place.ry} familiars={resident?.pen ?? []} />}
+      {(resident?.familiars ?? 0) >= 2 && (
+        // The trade workshop takes the left front corner when it stands: the pen then moves to the front, by the path.
+        <FamiliarPen at={hasWorkshop ? plotToWorld(plot.slot, -0.1, 2.25) : plotToWorld(plot.slot, -1.3, 1.6)} ry={place.ry} familiars={resident?.pen ?? []} />
+      )}
       {(plot.garden ?? 0) > 0 && (
         <group position={plotToWorld(plot.slot, 1.5, 1.6)} rotation={[0, place.ry, 0]}>
           <Vox model={`garden:${plot.garden}`} parts={() => gardenParts(plot.garden ?? 0)} />
+        </group>
+      )}
+      {resident?.workshop && resident.workshop.level > 0 && (
+        <group position={plotToWorld(plot.slot, -1.5, 1.6)} rotation={[0, place.ry, 0]}>
+          <Vox model={`workshop:${resident.workshop.trade}:${resident.workshop.level}`} parts={() => workshopParts(resident.workshop!.trade, resident.workshop!.level)} />
         </group>
       )}
       {/* Name sign in front of the home: always says whose plot it is. */}
@@ -252,6 +290,9 @@ function Plot({
         const pos = plotToWorld(plot.slot, spot[0], spot[1]);
         const item = ITEM_BY_ID.get(d.item);
         const rare = item?.capsule === 'epic' || item?.capsule === 'legendary' ? item.capsule : null;
+        // Forged items always sparkle: gold for shiny, violet for mythic (which also float).
+        const shiny = !!item?.forgedFrom;
+        const mythic = d.item.startsWith('mythic_');
         if (item?.slot === 'pet') return <Pet key={`${d.item}-${d.spot}`} id={d.item} home={pos} age={d.age ?? 0} night={night} rare={rare} />;
         const glows = d.item === 'stone_lantern' || d.item === 'golden_lantern' || d.item === 'arcade_cabinet';
         // Living decorations keep growing for two months.
@@ -261,7 +302,11 @@ function Plot({
         const scale = grow * (rare === 'legendary' ? 1.7 : rare === 'epic' ? 1.5 : 1);
         return (
           <group key={`${d.item}-${d.spot}`}>
-            {d.item === 'golden_maneki' ? (
+            {mythic ? (
+              <Floating position={pos} ry={place.ry} scale={scale}>
+                <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} />
+              </Floating>
+            ) : d.item === 'golden_maneki' ? (
               <Beckoning position={pos} ry={place.ry} scale={scale}>
                 <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} />
               </Beckoning>
@@ -269,6 +314,7 @@ function Plot({
               <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} position={pos} rotation={[0, place.ry, 0]} scale={scale} />
             )}
             {rare && <Sparkles count={rare === 'legendary' ? 16 : 10} scale={[1.2, 1.4, 1.2]} position={[pos.x, 0.7, pos.z]} size={3} speed={0.4} color={item?.color ?? '#ffd166'} />}
+            {shiny && <Sparkles count={mythic ? 20 : 12} scale={[1.1, 1.3, 1.1]} position={[pos.x, 0.7, pos.z]} size={mythic ? 4 : 3.5} speed={0.5} color={mythic ? '#c9a0ff' : '#ffd166'} />}
             {(glows || (d.item === 'spirit_fox_statue' && night > 0.2)) && night > 0.2 && (
               <sprite position={[pos.x, d.item === 'spirit_fox_statue' ? 1 : 0.8, pos.z]} scale={d.item === 'spirit_fox_statue' ? [2.6, 2.6, 1] : [1.8, 1.8, 1]}>
                 <spriteMaterial
@@ -396,6 +442,22 @@ function Beckoning({ position, ry, scale, children }: { position: THREE.Vector3;
     if (!ref.current) return;
     const t = performance.now() / 1000;
     ref.current.rotation.set(Math.max(0, Math.sin(t * 3)) * 0.12, ry + Math.sin(t * 1.5) * 0.15, 0);
+  });
+  return (
+    <group ref={ref} position={position} scale={scale}>
+      {children}
+    </group>
+  );
+}
+
+/** Mythic forged items hover above the ground and turn slowly. */
+function Floating({ position, ry, scale, children }: { position: THREE.Vector3; ry: number; scale: number; children: React.ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (!ref.current) return;
+    const t = performance.now() / 1000;
+    ref.current.position.set(position.x, 0.25 + Math.sin(t * 1.4) * 0.08, position.z);
+    ref.current.rotation.set(0, ry + t * 0.4, 0);
   });
   return (
     <group ref={ref} position={position} scale={scale}>

@@ -2,10 +2,15 @@ import { modelName } from '../modelName';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ARCHETYPES, ITEM_BY_ID, PUBLIC_WORKS, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, type AgentView, type IslandEvent, type WorldSnapshot } from '@towncoded/shared';
 import { duration, fmt, timeAgo, useLang } from '../i18n';
+import { workshopLine } from '../components/workshop';
 import { navigate } from '../router';
 import { useWorld } from '../useWorld';
 import { api, ApiError, type Activities, type Leaderboard, type SessionInfo } from '../api';
 import { Hint } from '../components/Hint';
+import { ChatDock } from '../components/ChatDock';
+import { detailedGraphics } from '../three/graphics';
+import type { IslandView } from '../three/WorldScene';
+import './island-graphics.css';
 import { TopNav } from '../components/TopNav';
 import { Modal } from '../components/Modal';
 import { askNumber } from '../components/ConfirmHost';
@@ -17,7 +22,7 @@ import { play, sfxLabel, useSfx } from '../sfx';
 import { RankGrid } from '../components/Ranks';
 import { enrich, RARITY } from '../components/feed';
 import { nightAmount } from '../three/Atmosphere';
-import { skyHour, useViewerSky } from '../viewerSky';
+import { previewHour, skyHour, useViewerSky } from '../viewerSky';
 import { setSoundPref, soundPref, startAmbient, stopAmbient } from '../sound';
 
 const WorldScene = lazy(() => import('../three/WorldScene').then((m) => ({ default: m.WorldScene })));
@@ -32,6 +37,14 @@ export default function WorldPage({ island }: { island: number }) {
   const { world, status, clockOffset, online } = useWorld(island);
   // Shareable links: /world?focus=handle opens the island centered on that spirit.
   const [selected, setSelected] = useState<string | null>(() => new URLSearchParams(location.search).get('focus'));
+  const [camera, setCamera] = useState<{ view: IslandView }>({ view: 'panorama' });
+  const { view } = camera;
+  const chooseView = (next: IslandView) => {
+    setSelected(null);
+    setCamera({ view: next });
+  };
+  const className = detailedGraphics ? 'world-page diorama-look' : 'world-page';
+  const chat = detailedGraphics ? <ChatDock inToolbar /> : undefined;
   const [sound, setSound] = useState(false);
   useEffect(() => () => stopAmbient(), []);
   const toggleSound = () => {
@@ -113,27 +126,34 @@ export default function WorldPage({ island }: { island: number }) {
 
   if (!world) {
     return (
-      <div className="world-page">
-        <TopNav overlay />
+      <div className={className}>
+        <TopNav overlay illustrated={detailedGraphics} actions={chat} />
+        {!detailedGraphics && <ChatDock />}
         <div className="loading">{t.common.loading}</div>
       </div>
     );
   }
 
   const agent = selected ? world.agents.find((a) => a.handle === selected) ?? null : null;
-  const hour = skyHour(serverNow, sky.mode);
+  const overrideHour = previewHour(new URLSearchParams(location.search));
+  const hour = overrideHour ?? skyHour(serverNow, sky.mode);
   const night = nightAmount(hour);
   const phase = night >= 1 ? t.world.night : night <= 0 ? t.world.day : hour < 12 ? t.world.dawn : t.world.dusk;
-  const clock = new Intl.DateTimeFormat(lang, { ...(sky.mode === 'town' ? { timeZone: 'Europe/Rome' } : {}), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(serverNow);
+  const clockTime = overrideHour === undefined ? serverNow : Math.round(overrideHour * 60) * 60_000;
+  const clock = new Intl.DateTimeFormat(lang, {
+    ...(overrideHour !== undefined ? { timeZone: 'UTC' } : sky.mode === 'town' ? { timeZone: 'Europe/Rome' } : {}),
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(clockTime);
 
   return (
-    <div className="world-page">
+    <div className={className} data-sky={night >= 0.85 ? 'night' : night > 0 ? 'twilight' : 'day'} data-weather={sky.weather?.kind}>
       <div className="world-canvas">
         <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
           <WorldScene
             world={world}
             clockOffset={clockOffset}
             mode="full"
+            framing={camera}
             selected={selected}
             onSelect={setSelected}
             onIsland={(id) => navigate(`/world/${id}`)}
@@ -151,8 +171,23 @@ export default function WorldPage({ island }: { island: number }) {
           />
         </Suspense>
       </div>
+      {detailedGraphics && (
+        <>
+          <div className="diorama-heading">
+            <h1>{world.island.name}</h1>
+            <p>{t.world.plots(world.island.plotsTaken, RULES.plotsPerIsland)} · {t.world.residents} {world.agents.length}</p>
+          </div>
+          <div className="diorama-tools" role="group" aria-label={t.world.cameraViews}>
+            <button type="button" aria-pressed={view === 'panorama' && !selected} onClick={() => chooseView('panorama')}>{t.world.panorama}</button>
+            <button type="button" aria-pressed={view === 'houses' && !selected} onClick={() => chooseView('houses')}>{t.world.houses}</button>
+          </div>
+        </>
+      )}
+      {!detailedGraphics && <ChatDock />}
       <TopNav
         overlay
+        illustrated={detailedGraphics}
+        actions={chat}
         hud={
           <>
             <button
@@ -527,6 +562,12 @@ function SelectedCard({ agent, hasHome, onEnter, onClose }: { agent: AgentView; 
           <>
             <dt>{t.agent.trade}</dt>
             <dd>{TRADES[agent.trade]?.[lang]}</dd>
+          </>
+        )}
+        {agent.workshop && (
+          <>
+            <dt>🛠️ {t.agent.workshop}</dt>
+            <dd>{workshopLine(agent.workshop, t, lang)}</dd>
           </>
         )}
       </dl>

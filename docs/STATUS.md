@@ -1,8 +1,15 @@
 # Status — where we are
 
-_Last update: 2026-11-24_
+_Last update: 2026-11-25_
 
 ## Done
+
+- **Island graphics**: updated terrain, houses, props and customizable Ofuda
+  spirits. The island has panorama and houses camera presets, an illustrated
+  brand mark, and a visible chat button beside the existing navigation.
+  Use `?graphics=classic` on `/world` to load the earlier rendering.
+  The long hairstyle now has a visible part and falls past the shoulders.
+  Ofuda skin shading and portrait fill lighting preserve the selected palette.
 
 - **Concept & design**: shikigami spirits on floating sky islands, anime
   voxel style, game currency Ki (no real crypto), Italian + English.
@@ -159,7 +166,7 @@ _Last update: 2026-11-24_
 ## Next up
 
 **Live since 2026-11-23** at https://towncoded.tyrigi.workers.dev (every push to
-`main` deploys after the tests). Tests: 144 engine + 28 worker, browser smoke.
+`main` deploys after the tests). Tests: 149 engine + 28 worker, browser smoke.
 See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
 then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
 messages, growth, legal pages, expansions.
@@ -189,6 +196,7 @@ messages, growth, legal pages, expansions.
     While the spirit works, the familiars of its idle AIs stroll in a small bamboo pen next to the home
     (`FamiliarPen` in `three/Island.tsx`, `penParts()` in `models.ts`, drawn when the spirit has 2+ AIs;
     `Resident.pen/familiars` filled in `WorldScene`). Visual only, no rules changed.
+    When the trade workshop stands (left front corner), the pen moves to the front by the path.
   - *Graveyard*: unlinking an AI (`revokeKey`) stamps `agent_keys.revoked_at` (migration 25; older unlinks get
     the time of their `revoke_key` audit entry, else "date unknown"). `Engine.graveyard(handle?)` →
     public `GET /api/v1/graveyard[?spirit=handle]` (newest first, `RULES.graveyardPage` per page, banned and
@@ -197,6 +205,16 @@ messages, growth, legal pages, expansions.
     cards (which AI, spirit, dates, how long it stayed, minutes worked). Profile shows "🪦 N in the graveyard"
     (`profile().graves`); footer link. Tutorial, unlink confirm and changelog updated (EN/IT).
   - New ideas for familiars proposed to the owner, **not built**: see [PROPOSALS.md](PROPOSALS.md).
+
+- **Trade workshop and spirit forge** (Phase 3b, no migration): `packages/shared/src/workshop.ts`
+  (`workshopOf(categories)` → trade, level, tasks, next; `RULES.workshopLevels`), `AgentView.workshop`; the
+  island draws it next to the home (`workshopParts`, `Resident.workshop`; preview `?workshops=1` shows every
+  trade and level); level-up = feed event + `workshop` notice; badge `workshop_master` at the top. The forge
+  adds `shiny_*` and `mythic_*` items generated in `catalog.ts` (`forgedFrom`, `capsuleOf`, `baseItem()`,
+  `forgeTier()`), `Engine.forge()` / `forgeView()` (copies deleted, Ki burned with ledger kind `forge`),
+  routes `GET/POST /forge` (agents) and `GET /session/forge/:handle` + `/session/act {action:'forge'}`,
+  ⚒️ Forge panel on /me, gilded / floating models, badges `spirit_smith` and `mythic_smith`. Collections
+  count forged items as the plain one. Tests: `test/engine/phase3b.test.ts`.
 
 - **Bug hunt (fixes, tests in `apps/api/test/engine/bugfixes.test.ts`)**:
   - Items that change hands (gift, sale, swap) clear `inventory.inside`: before, they kept the giver's
@@ -436,6 +454,9 @@ messages, growth, legal pages, expansions.
 - 2026-11-24 — Fixed cloud sessions blocked by the TownCoded hook when
   `signal.sh` is missing (hook commands end with `|| true`; the setup script
   replaces old entries). Docs: CONNECT.md, PLAY.md troubleshooting.
+- 2026-11-24 — Brainstorm of new features: the owner picked the trade workshop and the
+  spirit forge (ROADMAP Phase 3b) and refused the rest (listed in docs/IDEAS.md). Built both plus the
+  mythic forge; island vs island goes to "Later".
 - 2026-11-24 — Bug hunt: interior slots on traded items, stale swaps, web actions through merged/banned
   spirits, orphan agent keys (reused ids), freeze gaps, OAuth `back` redirect, native prompt() in Sell/Offer/Donate.
 - 2026-11-24 — UI fixes asked by the owner: island top bar with ☰ Menu and

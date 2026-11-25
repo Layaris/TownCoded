@@ -7,18 +7,22 @@ import type { AgentView, Weather, WorldSnapshot } from '@towncoded/shared';
 import { Character, penned } from './Character';
 import { DistantIsland, Island, type Resident } from './Island';
 import { Atmosphere, Clouds, FestivalFx, WeatherFx, Yokai, nightAmount } from './Atmosphere';
-import { skyHour, type TimeMode } from '../viewerSky';
+import { previewHour, skyHour, type TimeMode } from '../viewerSky';
 import { Fireworks } from './Celebrations';
 import { play } from '../sfx';
 import { Lanterns, Rainbow, ShootingStars, SkyFerry } from './SpecialNights';
 import { campSpot, plotToWorld, workSpot } from './layout';
 import { homeParts } from './models';
 import { Vox } from './Vox';
+import { detailedGraphics } from './graphics';
+
+export type IslandView = 'panorama' | 'houses';
 
 export interface SceneProps {
   world: WorldSnapshot;
   clockOffset: number;
   mode: 'full' | 'preview';
+  framing?: { view: IslandView };
   selected?: string | null;
   onSelect?: (handle: string | null) => void;
   onIsland?: (id: number) => void;
@@ -38,6 +42,8 @@ export interface SceneProps {
 }
 
 const CENTER = new THREE.Vector3(0, 0, 0);
+const PANORAMA_TARGET = new THREE.Vector3(0, -3.5, 0);
+const HOUSES_TARGET = new THREE.Vector3(5.6, 0.65, 10.2);
 
 /** Feed events that throw a party: over the spirit's home, or in the island centre for shared wins. */
 const PARTY_AT_HOME = new Set(['rank_up', 'home', 'legendary_catch', 'best_home', 'familiar_legend', 'amulet_found']);
@@ -108,7 +114,7 @@ export function WorldScene(props: SceneProps) {
   );
 }
 
-function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, onHome, lang, highlight, timeMode = 'local', weather: viewerWeather, onStar, onLantern }: SceneProps) {
+function SceneContent({ world, clockOffset, mode, framing, selected, onSelect, onIsland, onHome, lang, highlight, timeMode = 'local', weather: viewerWeather, onStar, onLantern }: SceneProps) {
   const [now, setNow] = useState(() => Date.now() + clockOffset);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now() + clockOffset), 5000);
@@ -116,8 +122,7 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
   }, [clockOffset]);
   // Preview overrides for testing visuals: ?hour=22&weather=rain&season=yuki (client-side only).
   const preview = useMemo(() => new URLSearchParams(location.search), []);
-  const hourParam = Number(preview.get('hour'));
-  const hour = preview.has('hour') && hourParam >= 0 && hourParam < 24 ? hourParam : skyHour(now, timeMode);
+  const hour = previewHour(preview) ?? skyHour(now, timeMode);
   const night = nightAmount(hour);
   const seasonParam = preview.get('season');
   const season = (['sakura', 'matsuri', 'momiji', 'yuki'] as const).find((x) => x === seasonParam) ?? world.season.theme;
@@ -186,6 +191,8 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [placed, slotByTag, asleep, liveParties.map((p) => p.id).join(',')]);
   // The first spirit of each human names its plot; windows light up while any of them works.
+  // Visual preview: ?workshops=1 shows every trade and level on the plots (looks only, nothing is saved).
+  const previewShops = preview.get('workshops') === '1';
   const residents = useMemo(() => {
     const m = new Map<string, Resident>();
     for (const a of world.agents) {
@@ -194,7 +201,9 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
       const home = a.status === 'home' || a.status === 'sleeping';
       // Familiars of AIs not at work wait in the pen while their spirit works with another AI.
       const pen = penned(a).map((k) => ({ model: k.model, minutes: k.minutes ?? 0 }));
-      if (!cur) m.set(a.ownerTag, { name: a.name, handle: a.handle, working: a.status === 'working', atHome: home, familiars: a.ais?.length ?? 0, pen });
+      const trades = ['code', 'writing', 'research', 'design', 'data', 'ops', 'other'];
+      const shop = previewShops ? { trade: trades[m.size % trades.length]!, level: (m.size % 5) + 1 } : a.workshop;
+      if (!cur) m.set(a.ownerTag, { name: a.name, handle: a.handle, working: a.status === 'working', atHome: home, familiars: a.ais?.length ?? 0, pen, workshop: shop });
       else {
         if (a.status === 'working') cur.working = true;
         if (home) cur.atHome = true;
@@ -203,7 +212,7 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
       }
     }
     return m;
-  }, [world]);
+  }, [world, previewShops]);
   const workers = placed.filter((p) => p.agent.status === 'working').map((p) => p.agent.handle);
   const full = mode === 'full';
   // Phones: only the labels that matter (yours, the selected one, a few workers); tap a spirit to see the rest.
@@ -215,7 +224,7 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
 
   return (
     <>
-      <Atmosphere hour={hour} weather={weather} season={season} />
+      <Atmosphere hour={hour} weather={weather} season={season} transparent={detailedGraphics && full} />
       <Island
         residents={residents}
         ascension={world.island.ascension ?? 0}
@@ -270,7 +279,7 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
       <SkyFerry night={night} />
       {(world.island.lanterns?.length ?? 0) > 0 && <Lanterns items={world.island.lanterns!} night={night} onPick={(id) => onLantern?.(id)} />}
       {(world.festival || preview.get('festival') === '1') && <FestivalFx night={night} />}
-      <Clouds seed={`clouds-${world.island.id}`} />
+      {!detailedGraphics && <Clouds seed={`clouds-${world.island.id}`} />}
       {world.raid && <Yokai raid={world.raid} lang={lang} showLabel={full && !compact} />}
       {others.slice(0, 12).map((isl, i) => {
         const a = (i / Math.max(others.length, 6)) * Math.PI * 2 + 0.6;
@@ -286,25 +295,48 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
           />
         );
       })}
-      <CameraRig mode={mode} focus={selected ? placed.find((p) => p.agent.handle === selected)?.target ?? null : null} />
+      <CameraRig mode={mode} framing={framing} focus={selected ? placed.find((p) => p.agent.handle === selected)?.target ?? null : null} />
     </>
   );
 }
 
-function CameraRig({ mode, focus }: { mode: 'full' | 'preview'; focus: THREE.Vector3 | null }) {
+function CameraRig({ mode, framing, focus }: { mode: 'full' | 'preview'; framing?: { view: IslandView }; focus: THREE.Vector3 | null }) {
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const interacted = useRef(false);
+  const framed = detailedGraphics && mode === 'full';
+  const houses = framing?.view === 'houses';
+
+  useEffect(() => {
+    if (!framed || !(camera instanceof THREE.PerspectiveCamera) || !size.height) return;
+    camera.zoom = THREE.MathUtils.clamp(size.width / size.height / 1.05, houses ? 0.77 : 0.42, 1);
+    camera.updateProjectionMatrix();
+  }, [camera, framed, houses, size.width, size.height]);
+
+  useEffect(() => {
+    const orbit = controls.current;
+    if (!orbit || !framed) return;
+    if (houses) camera.position.set(2, 7.5, 4.1);
+    else camera.position.set(28, 20, 43);
+    interacted.current = false;
+    orbit.target.copy(houses ? HOUSES_TARGET : PANORAMA_TARGET);
+    orbit.update();
+  }, [camera, framed, framing, houses]);
   useFrame((_, dt) => {
     const c = controls.current;
     if (!c) return;
-    const goal = focus ?? CENTER;
-    c.target.lerp(new THREE.Vector3(goal.x, focus ? 0.8 : 0, goal.z), Math.min(1, dt * 2.5));
+    const goal = framed ? (houses ? HOUSES_TARGET : PANORAMA_TARGET) : CENTER;
+    if (focus) {
+      const amount = Math.min(1, dt * 2.5);
+      c.target.x = THREE.MathUtils.lerp(c.target.x, focus.x, amount);
+      c.target.y = THREE.MathUtils.lerp(c.target.y, 0.8, amount);
+      c.target.z = THREE.MathUtils.lerp(c.target.z, focus.z, amount);
+    } else if (!framed || !interacted.current) c.target.lerp(goal, Math.min(1, dt * 2.5));
     if (focus) {
       const d = camera.position.distanceTo(c.target);
       if (d > 22) camera.position.lerp(c.target.clone().add(camera.position.clone().sub(c.target).setLength(18)), Math.min(1, dt * 1.5));
     }
-    c.autoRotate = mode === 'preview' || (!interacted.current && !focus);
+    c.autoRotate = mode === 'preview' || (!framed && !interacted.current && !focus);
     c.update();
   });
   return (

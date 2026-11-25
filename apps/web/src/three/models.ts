@@ -1,5 +1,5 @@
 import type { Look } from '@towncoded/shared';
-import { type Part, seeded, shade } from './voxel';
+import { type Part, mix, seeded, shade } from './voxel';
 
 /** Box centered on x/z, standing on y. */
 const B = (cx: number, y: number, cz: number, w: number, h: number, d: number, c: string): Part => [cx - w / 2, y, cz - d / 2, w, h, d, c];
@@ -423,6 +423,20 @@ export function homeParts(tier: number, accent: string): Part[] {
 // Decorations (origin at ground center)
 
 export function decorParts(id: string, season = 'sakura'): Part[] {
+  // Forged items: shiny ones are gilded on a golden plinth, mythic ones turn starry violet-gold
+  // on a plinth with a crystal (they also float, see Island).
+  if (id.startsWith('shiny_') || id.startsWith('mythic_')) {
+    const mythic = id.startsWith('mythic_');
+    const base = decorParts(id.slice(mythic ? 'mythic_'.length : 'shiny_'.length), season);
+    const lift = 0.8;
+    const tint = mythic ? '#c9a0ff' : '#ffd166';
+    const parts: Part[] = [
+      B(0, 0, 0, 5.2, lift, 5.2, mythic ? '#5a2a9c' : '#e0b400'),
+      ...base.map(([x, y, z, w, h, d, c]): Part => [x, y + lift, z, w, h, d, mix(shade(c, 1.12), tint, mythic ? 0.45 : 0.35)]),
+    ];
+    if (mythic) parts.push(B(0, lift, 0, 5.6, 0.3, 5.6, '#ffd166'));
+    return parts;
+  }
   const r = seeded(id);
   switch (id) {
     case 'bamboo': {
@@ -976,4 +990,50 @@ export function eventParts(kind: 'night_market' | 'traveler'): Part[] {
     B(0, 8.2, -2.4, 2.4, 1.2, 1.8, '#e5484d'),
     B(1.9, 0, 1, 0.3, 9, 0.3, '#5b3a29'),
   ];
+}
+
+/**
+ * Trade workshop next to the home: one small building per trade (see WORKSHOP_NAMES), with more
+ * details at each level (1-5): a sign, lanterns, a roof ornament, a banner and a golden crest.
+ */
+export function workshopParts(trade: string, level: number): Part[] {
+  const wood = '#8a5a3a';
+  const roof = { code: '#5b3a29', writing: '#3e63dd', research: '#12a594', design: '#d6409f', data: '#3a2a6b', ops: '#6b6b74', other: '#c49a50' }[trade] ?? '#5b3a29';
+  const p: Part[] = [
+    B(0, 0, 0, 8, 0.6, 6, '#a8a8a0'),
+    B(0, 0.6, -0.6, 7, 4.4, 4.2, '#efe3c8'),
+    B(-3.3, 0.6, 1.4, 0.6, 5, 0.6, wood),
+    B(3.3, 0.6, 1.4, 0.6, 5, 0.6, wood),
+    B(0, 5, 0, 8.6, 0.8, 6.4, roof),
+    B(0, 5.8, 0, 6, 0.8, 4.4, shade(roof, 0.85)),
+    B(0, 1.8, 1.55, 2.4, 2.4, 0.2, '#5b3a29'),
+  ];
+  // The tool of the trade, in front of the workshop.
+  switch (trade) {
+    case 'code': // forge: anvil and a glowing hearth
+      p.push(B(-2, 0.6, 2.2, 1.8, 1, 1, '#4a4a52'), B(-2, 1.6, 2.2, 2.6, 0.6, 1.2, '#5c5c66'), B(2.2, 0.6, 2.2, 1.8, 1.4, 1.4, '#6b4a2f'), B(2.2, 2, 2.2, 1.2, 0.6, 1, '#ff7849'));
+      break;
+    case 'writing': // scribe: desk with a scroll and ink
+      p.push(B(-1.6, 0.6, 2.2, 3, 1.4, 1.4, wood), B(-1.6, 2, 2.2, 2.4, 0.3, 1, '#f1e3c2'), B(-0.6, 2, 2.4, 0.4, 0.6, 0.4, '#1b1b1f'));
+      break;
+    case 'research': // scholar: stacked books
+      p.push(B(-2, 0.6, 2.2, 1.8, 0.6, 1.2, '#e5484d'), B(-2, 1.2, 2.2, 1.6, 0.6, 1.1, '#3e63dd'), B(-2, 1.8, 2.2, 1.7, 0.6, 1.2, '#12a594'), B(2, 0.6, 2.2, 1.2, 2.4, 0.8, '#f1e3c2'));
+      break;
+    case 'design': // painter: easel with a canvas
+      p.push(B(-2, 0.6, 2.3, 0.3, 3.6, 0.3, wood), B(-2, 2, 2.5, 2.4, 2, 0.2, '#ffffff'), B(-2.4, 2.6, 2.62, 0.8, 0.6, 0.05, '#ff7849'), B(-1.6, 2.4, 2.62, 0.6, 0.8, 0.05, '#4f8cff'));
+      break;
+    case 'data': // star reader: telescope
+      p.push(B(-2, 0.6, 2.2, 0.4, 2, 0.4, '#5c5c66'), B(-1.6, 2.6, 2.2, 2.6, 0.8, 0.8, '#ffd166'), B(-0.4, 2.8, 2.2, 0.6, 0.5, 0.5, '#7ee0ff'));
+      break;
+    case 'ops': // guardian: shield and gong
+      p.push(B(-2, 0.6, 2.2, 0.3, 2.8, 0.3, wood), B(-2, 2.2, 2.4, 1.8, 1.8, 0.2, '#c2412d'), B(2, 0.6, 2.2, 1.6, 2, 0.4, '#a0703c'), B(2, 1.2, 2.45, 1.2, 1.2, 0.1, '#ffd166'));
+      break;
+    default: // wanderer: a cart with bundles
+      p.push(B(-1.6, 1, 2.3, 3, 1, 1.6, wood), B(-2.8, 0.4, 2.3, 0.4, 1.2, 1.8, '#5b3a29'), B(-1.6, 2, 2.3, 1.4, 1, 1.2, '#d8b46a'));
+  }
+  if (level >= 2) p.push(B(0, 4, 1.62, 3.4, 1, 0.2, '#f1e3c2'), B(0, 4.2, 1.74, 2.6, 0.6, 0.05, roof));
+  if (level >= 3) p.push(B(-3.3, 3.2, 1.9, 0.9, 1.2, 0.9, '#ff9f1c'), B(3.3, 3.2, 1.9, 0.9, 1.2, 0.9, '#ff9f1c'));
+  if (level >= 4) p.push(B(3.6, 6.6, -2, 0.3, 4, 0.3, wood), B(4.6, 8.2, -2, 1.8, 2.2, 0.2, roof));
+  if (level >= 5) p.push(B(0, 6.6, 0, 1.4, 1.4, 1.4, '#ffd166'), B(0, 8, 0, 0.7, 0.7, 0.7, '#fff3a3'));
+  return p;
 }

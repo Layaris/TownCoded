@@ -1960,6 +1960,7 @@ body:has(.world-page) .daily-fab {
 .album-cell.missing {
   opacity: 0.45;
 }
+.album-illustration { width: 34px; height: 34px; object-fit: contain; }
 .album-icon {
   font-size: 26px;
   line-height: 1;
