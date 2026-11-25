@@ -8,6 +8,8 @@ _Last update: 2026-11-25_
   spirits. The island has panorama and houses camera presets, an illustrated
   brand mark, and a visible chat button beside the existing navigation.
   Use `?graphics=classic` on `/world` to load the earlier rendering.
+  The long hairstyle now has a visible part and falls past the shoulders.
+  Ofuda skin shading and portrait fill lighting preserve the selected palette.
 
 - **Concept & design**: shikigami spirits on floating sky islands, anime
   voxel style, game currency Ki (no real crypto), Italian + English.

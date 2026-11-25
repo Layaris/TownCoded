@@ -147,7 +147,10 @@ const names = new Set([
   'extra/ofuda',
 ]);
 export function graphicAsset(key: string): string | undefined {
-  return names.has(key) ? `${graphicsAssets}/${key}.glb` : undefined;
+  if (!names.has(key)) return;
+  // Static assets are cached as immutable, so revised geometry gets a new URL.
+  const file = key === 'capelli/long' ? 'capelli/long-v2' : key;
+  return `${graphicsAssets}/${file}.glb`;
 }
 
 const aliases: Readonly<Record<string, string | undefined>> = {
