@@ -2399,3 +2399,32 @@ body:has(.world-page) .daily-fab {
 .chat-dock.chat-dock-guest {
   height: auto;
 }
+
+/* Familiar graveyard: a night scene of graves, then the tombs as cards. */
+.graveyard-stage {
+  height: min(58vh, 440px);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #141024;
+  touch-action: none;
+  cursor: grab;
+}
+.tomb-card {
+  padding: 14px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tomb-card[aria-pressed='true'] {
+  border-color: #ff8fb1;
+}
+.tomb-picked {
+  padding: 14px;
+  border-color: #ff8fb1;
+}
+@media (max-width: 600px) {
+  .graveyard-stage {
+    height: 320px;
+  }
+}

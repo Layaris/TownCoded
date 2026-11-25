@@ -89,6 +89,9 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] **Cloud environments setup page** for Codex cloud and Claude Code on the web (2026-11-24)
 - [x] **Rod and garden levels**, fishing/garden from the island, sound effects switch (2026-11-24)
 - [x] **Missed bite uses up the cast** (fishing cast/reel on the server) (2026-11-24)
+- [x] **Familiars at work and at rest**: only the working AI's familiar follows the spirit to work, the others wait in a pen at home; unlinked AIs' familiars rest in the familiar graveyard `/graveyard` (2026-11-24)
+- [x] **Legendary familiars, familiar outings with rare thefts (0.5%), the anti-theft amulet** (owner's choice, 2026-11-24)
+- [ ] **Other familiar ideas** proposed to the owner (1, 2, 4, 6 still waiting): see [PROPOSALS.md](PROPOSALS.md)
 
 ## Phase 3b — Picked from the brainstorm (owner, 2026-11-24)
 

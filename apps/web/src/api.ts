@@ -37,6 +37,8 @@ export interface Profile {
   recent: { id: number; type: string; at: number; data: Record<string, unknown> }[];
   badges: { badge: string; at: number }[];
   friends: Friend[];
+  /** Familiars of this spirit resting in the graveyard. */
+  graves?: number;
 }
 
 export interface ClanSummary {

@@ -212,9 +212,10 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
       )}
       {glowing && <Sparkles count={14} scale={[1.2, 1.8, 1.2]} position={[0, 1, 0]} size={4} speed={0.6} color="#ffd166" />}
 
-      {/* Familiars: one small companion per linked AI (at most 3 shown), growing with that AI's work. */}
+      {/* Familiars: one small companion per linked AI (at most 3 shown), growing with that AI's work.
+          At work only the familiars of the AIs working go along; the others wait in the pen at home (Island → FamiliarPen). */}
       {!preview &&
-        (agent.ais ?? []).slice(0, 3).map((k, i) => <Familiar key={i} model={k.model} minutes={k.minutes ?? 0} working={k.working} index={i} />)}
+        followers(agent).map((k, i) => <Familiar key={`${k.model}-${k.label ?? ''}-${i}`} model={k.model} minutes={k.minutes ?? 0} working={k.working} index={i} />)}
       {showLabel && !inside && (!labelOnHover || hovered || selected) && (
         <Html position={[0, (sleeping ? 1.0 : 2.15) + labelLift, 0]} center={false} zIndexRange={[hovered || selected ? 30 : 20, 0]} style={{ pointerEvents: 'none' }}>
           <div className="label3d">
@@ -246,6 +247,19 @@ function lerpAngle(a: number, b: number, t: number): number {
   return a + d * t;
 }
 
+/** The familiars walking with the spirit: at work only those of the AIs working, otherwise all (at most 3). */
+export function followers(agent: AgentView): AgentView['ais'] {
+  // Familiars visiting a friend's home are drawn there, not here.
+  const ais = (agent.ais ?? []).filter((k) => !k.away);
+  return (agent.status === 'working' ? ais.filter((k) => k.working) : ais).slice(0, 3);
+}
+
+/** The familiars left at home in the pen: those of the AIs that are not working while their spirit is at work. */
+export function penned(agent: AgentView): AgentView['ais'] {
+  const ais = (agent.ais ?? []).filter((k) => !k.away);
+  return agent.status === 'working' ? ais.filter((k) => !k.working) : [];
+}
+
 const FAMILIAR_SPOTS: [number, number][] = [
   [-0.6, -0.35],
   [0.6, -0.35],
@@ -253,11 +267,12 @@ const FAMILIAR_SPOTS: [number, number][] = [
 ];
 const FLYING = new Set(['crane', 'crow', 'koi', 'wisp']);
 
-function Familiar({ model, minutes, working, index }: { model: string; minutes: number; working: boolean; index: number }) {
+export function Familiar({ model, minutes, working, index }: { model: string; minutes: number; working: boolean; index: number }) {
   const ref = useRef<THREE.Group>(null);
   const f = familiarFor(model);
   const stage = familiarStage(minutes);
-  const scale = [0.75, 0.95, 1.15][stage]!;
+  const scale = [0.75, 0.95, 1.15, 1.3][stage]!;
+  const legend = stage === 3;
   const flying = FLYING.has(f.species);
   const [x, z] = FAMILIAR_SPOTS[index] ?? FAMILIAR_SPOTS[0]!;
   const phase = index * 1.7;
@@ -270,8 +285,8 @@ function Familiar({ model, minutes, working, index }: { model: string; minutes: 
   });
   return (
     <group ref={ref} position={[x, 0, z]}>
-      <Vox model={`familiar:${f.species}:${f.color}`} parts={() => familiarParts(f.species, f.color)} scale={scale} />
-      {stage === 2 && <Sparkles count={4} scale={[0.5, 0.5, 0.5]} position={[0, 0.5, 0]} size={2} speed={0.4} color="#fff3a3" />}
+      <Vox model={`familiar:${f.species}:${f.color}${legend ? ':legend' : ''}`} parts={() => familiarParts(f.species, f.color, legend)} scale={scale} />
+      {stage >= 2 && <Sparkles count={legend ? 10 : 4} scale={legend ? [0.8, 0.8, 0.8] : [0.5, 0.5, 0.5]} position={[0, 0.5, 0]} size={legend ? 3 : 2} speed={0.4} color={legend ? '#ffd166' : '#fff3a3'} />}
     </group>
   );
 }

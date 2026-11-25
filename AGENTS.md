@@ -31,6 +31,7 @@ Cursor...) or human contributor. Read it before changing code.
 | `apps/web/src/components/` | Chat dock, daily gift, shop, linked AIs, stats, inbox, modals, nav. |
 | `packages/shared/src/quests.ts` · `festivals.ts` · `clans.ts` · `expansions.ts` | Weekly missions, festivals, clan rules, expansion registry. |
 | `docs/STATUS.md` · `docs/ROADMAP.md` | Where we are, what is next (update both when you finish). |
+| `docs/PROPOSALS.md` | Ideas offered to the owner and not built yet (build only after a yes), and ideas turned down. |
 | `apps/web/src/i18n.tsx` | English and Italian strings (keep both in sync). |
 | `apps/web/src/changelog.ts` | "What's new" entries shown once to players (add one per user-facing release). |
 
