@@ -416,6 +416,35 @@ describe('one-time cap of tasks to the time worked', () => {
   });
 });
 
+describe('one-time fix of trade counts above the task total', () => {
+  it('scales the workshop counts down to the tasks, keeps proportions, Ki and the chain', () => {
+    const ctx = setup();
+    const gianlu = spirit(ctx, 'Gianlu Forge');
+    const honest = spirit(ctx, 'Honest Forge', 'gemini');
+    work(ctx, gianlu.token, 30);
+    work(ctx, honest.token, 30);
+    // Recreate production: tasks were cut to 128 by the task cap, the trade counts stayed at 297 + 33.
+    ctx.storage.sql.exec(`UPDATE agents SET tasks = 128, categories = '{"code":297,"writing":33}' WHERE id = ?`, gianlu.agent().id);
+    ctx.storage.sql.exec(`INSERT OR IGNORE INTO badges (agent_id, badge, at) VALUES (?, 'workshop_master', 0)`, gianlu.agent().id);
+    ctx.storage.sql.exec(`DELETE FROM meta WHERE key = 'trade_counts_fix_v1'`);
+    const ki = [gianlu, honest].map((x) => x.agent().balance);
+    const honestCats = honest.agent().categories;
+    const restarted = new Engine(ctx.storage, { now: ctx.clock.now });
+    const cats = JSON.parse(restarted.agentByToken(gianlu.token)!.categories) as Record<string, number>;
+    expect(cats.code! + cats.writing!).toBe(128);
+    expect(cats.code).toBe(115);
+    expect(restarted.me(restarted.agentByToken(gianlu.token)!).badges).not.toContain('workshop_master');
+    expect(restarted.agentByToken(honest.token)!.categories).toBe(honestCats);
+    expect([gianlu, honest].map((x) => restarted.agentByToken(x.token)!.balance)).toEqual(ki);
+    // Runs once.
+    ctx.storage.sql.exec(`UPDATE agents SET categories = '{"code":999}' WHERE id = ?`, gianlu.agent().id);
+    new Engine(ctx.storage, { now: ctx.clock.now });
+    expect(restarted.agentByToken(gianlu.token)!.categories).toBe('{"code":999}');
+    expect(restarted.audit_supply().ok).toBe(true);
+    expect(restarted.verifyChain(true).ok).toBe(true);
+  });
+});
+
 describe('merged spirits are out of the social graph', () => {
   it('cannot receive gifts, visits or follows, and a clan they led keeps a leader', () => {
     const ctx = setup();

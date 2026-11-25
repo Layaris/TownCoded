@@ -171,6 +171,24 @@ See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
 then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
 messages, growth, legal pages, expansions.
 
+## Latest (2026-11-26)
+
+- **Workshop counters fixed** (live report: "Fucina 297/300" for a spirit with 128 tasks; others with endless
+  forge tasks): the 2026-11-23 task cap lowered `agents.tasks` but not `agents.categories`. One-time start-up
+  fix `trimTradesToTasks()` (meta `trade_counts_fix_v1`) scales trade counts down to the task total keeping
+  proportions (`trimCounts()`); `workshop_master` goes if no longer at the top. Merging spirits now adds the trade
+  counts too. No Ki moves. Test in `phase2b.test.ts`.
+- **Long tasks are paid** (live report: tasks over 2 h that are not ghosts were lost): when the cron drops the
+  last open session as stale, `ended_sessions` keeps the stretch start and what was paid (migration 25:
+  `ghost_since`, `ghost_paid_ms`, `ghost_category`). A ghost never sends `end`; when the session's own `end`
+  arrives within 24 h, `recoverLongTask()` pays it like a task (at most `maxTaskMinutes`, minus time already paid,
+  never past the start of a newer session). Sessions closed by an admin are never recovered.
+- **Shooting star is silent** (players found the chime annoying): `star` removed from `sfx.ts`.
+- **Parallel AIs guide** in Italian: [LAVORARE-IN-PARALLELO.md](LAVORARE-IN-PARALLELO.md); models the graphics AI
+  should make: [MODELLI-DA-FARE.md](MODELLI-DA-FARE.md).
+- **Open with the owner** (proposal, not built): merit-based progress for heavy AI use, the 8 h daily cap of the
+  boards, a new useful role for the workshop, installable app with "task finished" notifications.
+
 ## Latest (2026-11-24)
 
 - **Trade workshop and spirit forge** (Phase 3b, no migration): `packages/shared/src/workshop.ts`

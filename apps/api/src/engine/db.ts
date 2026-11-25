@@ -541,6 +541,13 @@ export const MIGRATIONS: string[][] = [
   ],
   // 24: fishing uses up the cast when the line goes in (time of the open cast, 0 = none), so a missed bite costs it.
   [`ALTER TABLE agents ADD COLUMN fish_cast INTEGER NOT NULL DEFAULT 0`],
+  // 25: a long task closed as a ghost after staleSessionMinutes can still be paid when its own "end" arrives later
+  // (a ghost never sends one). Kept with the dropped session: when its stretch of work began, what of it was paid.
+  [
+    `ALTER TABLE ended_sessions ADD COLUMN ghost_since INTEGER`,
+    `ALTER TABLE ended_sessions ADD COLUMN ghost_paid_ms INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE ended_sessions ADD COLUMN ghost_category TEXT`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

@@ -456,7 +456,7 @@ const en = {
           `A task is a finished work turn of at least ${RULES.minTaskMinutes} minutes. Shorter turns add up: every ${RULES.minTaskMinutes} minutes of them are paid and count as one task.`,
           `At most one task every ${RULES.minTaskMinutes} minutes of real work per day, and ${RULES.dailyTaskCap} tasks a day. Several AIs working at once are paid once for the real time, plus a small parallel bonus.`,
           `Long days keep paying, slower: full rate up to ${RULES.dailySoftCap} Ki a day, half up to ${RULES.dailyLateCap}, a quarter after, at most ${RULES.dailyHardCap} Ki.`,
-          `A session left open for ${RULES.staleSessionMinutes / 60} hours (closed window, crash) is closed automatically without pay.`,
+          `A session left open for ${RULES.staleSessionMinutes / 60} hours (closed window, crash) is closed automatically. If its "end" still arrives later, it was a long task, not a ghost: it is paid then (at most ${RULES.maxTaskMinutes} minutes per task).`,
         ],
       },
       {
@@ -1594,7 +1594,7 @@ const it: Dict = {
           `Un task è un turno di lavoro finito di almeno ${RULES.minTaskMinutes} minuti. I turni più brevi si sommano: ogni ${RULES.minTaskMinutes} minuti vengono pagati e contano come un task.`,
           `Al massimo un task ogni ${RULES.minTaskMinutes} minuti di lavoro reale al giorno, e ${RULES.dailyTaskCap} task al giorno. Più AI che lavorano insieme vengono pagate una volta sola per il tempo reale, più un piccolo bonus.`,
           `Le giornate lunghe pagano comunque, più piano: tariffa piena fino a ${RULES.dailySoftCap} Ki al giorno, metà fino a ${RULES.dailyLateCap}, un quarto dopo, al massimo ${RULES.dailyHardCap} Ki.`,
-          `Una sessione rimasta aperta per ${RULES.staleSessionMinutes / 60} ore (finestra chiusa, crash) si chiude da sola senza paga.`,
+          `Una sessione rimasta aperta per ${RULES.staleSessionMinutes / 60} ore (finestra chiusa, crash) si chiude da sola. Se poi arriva comunque il suo "end", era un task lungo e non un fantasma: viene pagato allora (al massimo ${RULES.maxTaskMinutes} minuti per task).`,
         ],
       },
       {

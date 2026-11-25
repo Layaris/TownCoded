@@ -204,13 +204,37 @@ describe('work signals and earnings', () => {
     expect(work(ctx, token, 1)).toMatchObject({ counted: false, reason: 'too_short' });
   });
 
-  it('drops tasks left open beyond the stale limit, without pay', () => {
+  it('drops tasks left open beyond the stale limit; their own late end proves a long task and pays it once', () => {
     const { token, agent } = newAgent(ctx, 'Pixel');
     ctx.engine.signal(agent, { status: 'start' }, 's');
     ctx.clock.advance((RULES.staleSessionMinutes + 1) * MIN);
     ctx.engine.tick();
-    // The late end is recognised as the dropped session's own: nothing paid, nothing else closed.
+    expect(ctx.engine.me(ctx.engine.agentByToken(token)!).status).not.toBe('working');
+    ctx.clock.advance(60 * MIN);
+    // A ghost never sends "end": this one did, so it was a long task, paid up to maxTaskMinutes.
+    const r = ctx.engine.signal(ctx.engine.agentByToken(token)!, { status: 'end' }, 's');
+    expect(r).toMatchObject({ recovered: true, counted: true, minutes: RULES.maxTaskMinutes });
+    // A second end of the same session pays nothing more.
     expect(ctx.engine.signal(ctx.engine.agentByToken(token)!, { status: 'end' }, 's')).toMatchObject({ counted: false, reason: 'already_ended' });
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+
+  it('a late end never pays time already paid nor time that belongs to a newer session', () => {
+    const { token, agent } = newAgent(ctx, 'Pixel');
+    ctx.engine.signal(agent, { status: 'start' }, 'long');
+    ctx.engine.signal(agent, { status: 'start' }, 'side');
+    ctx.clock.advance(30 * MIN);
+    // The side session ends: 30 minutes of the shared stretch are paid now.
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'side')).toMatchObject({ counted: true, minutes: 30 });
+    ctx.clock.advance((RULES.staleSessionMinutes + 1) * MIN);
+    ctx.engine.tick();
+    ctx.engine.signal(ctx.engine.agentByToken(token)!, { status: 'start' }, 'fresh');
+    ctx.clock.advance(20 * MIN);
+    // The stretch is capped at maxTaskMinutes and stops where the fresh session began; the 30 paid minutes are not paid again.
+    const r = ctx.engine.signal(ctx.engine.agentByToken(token)!, { status: 'end' }, 'long');
+    expect(r).toMatchObject({ recovered: true, counted: true, minutes: RULES.maxTaskMinutes - 30, still_working: true });
+    expect(ctx.engine.signal(ctx.engine.agentByToken(token)!, { status: 'end' }, 'fresh')).toMatchObject({ counted: true, minutes: 20 });
+    expect(ctx.engine.audit_supply().ok).toBe(true);
   });
 
   it('counts at most maxTaskMinutes for a long (but not stale) task', () => {
@@ -330,8 +354,9 @@ describe('work signals and earnings', () => {
     expect(view.status).not.toBe('working');
     expect(view.ais.some((k) => k.working)).toBe(false);
     expect(ctx.engine.me(agent).wallet.ki).toBe(before);
-    // Their late ends are ignored; a new session works as usual.
-    expect(ctx.engine.signal(agent, { status: 'end' }, 'ghost3')).toMatchObject({ reason: 'already_ended', still_working: false });
+    // The first late end proves the shared stretch was real work and pays it once; the others pay nothing.
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'ghost3')).toMatchObject({ recovered: true, still_working: false });
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'ghost4')).toMatchObject({ reason: 'already_ended', still_working: false });
     ctx.engine.signal(agent, { status: 'start' }, 'fresh');
     ctx.clock.advance(10 * MIN);
     expect(ctx.engine.signal(agent, { status: 'end' }, 'fresh')).toMatchObject({ counted: true, minutes: 10 });

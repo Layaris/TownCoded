@@ -98,6 +98,15 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] **Spirit forge**: 3 copies of a capsule decoration → shiny version (Ki burned) (2026-11-24)
 - [x] **Mythic forge**: 3 shiny copies → a mythic version that floats (2026-11-24)
 
+## Phase 3c — Live reports (2026-11-25)
+
+- [x] Silent shooting star; workshop counters match the real tasks; long tasks (over 2 h, with their own `end`) are paid
+- [ ] Merit: heavy AI use (many sub-agents, long days) progresses visibly more, not linearly (formula to approve with the owner)
+- [ ] A new role for the workshop with a real use (the AI work category is not shared)
+- [ ] Installable app (PWA) on iOS/Android with "task finished" notifications naming the AI
+- [ ] More economy and an API for every action, so an AI can play too
+- [ ] Study BotVillage (village growth) and report what to bring here
+
 The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposing new ones.
 
 ## Later (decided, not now)

@@ -12,6 +12,12 @@ Cursor...) or human contributor. Read it before changing code.
 4. When you finish, **update docs/STATUS.md** (what changed, what is next)
    and tick the roadmap item. Keep entries short.
 
+## Working in parallel with other AIs
+
+Several AIs work on this repo at the same time. Follow [docs/LAVORARE-IN-PARALLELO.md](docs/LAVORARE-IN-PARALLELO.md)
+(own branch, one zone per AI, one migration at a time). Graphics (GLB models) belong to the graphics AI: if you need a
+new model, draw a light voxel placeholder in code and list the model in [docs/MODELLI-DA-FARE.md](docs/MODELLI-DA-FARE.md).
+
 ## Layout
 
 | Path | What |

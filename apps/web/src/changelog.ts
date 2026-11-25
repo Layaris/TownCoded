@@ -13,6 +13,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-26-workshop-long-tasks',
+    date: '2026-11-26',
+    en: {
+      title: 'Fairer workshops and long tasks',
+      items: [
+        'Workshop counters now match your real tasks (some showed far more than the spirit had done).',
+        'A task longer than 2 hours that really ends is now paid, instead of being thrown away as a ghost.',
+        'Catching a shooting star is silent now.',
+      ],
+    },
+    it: {
+      title: 'Botteghe e task lunghi più giusti',
+      items: [
+        'I contatori della bottega ora corrispondono ai task veri (alcuni mostravano molti più task di quelli fatti).',
+        'Un task più lungo di 2 ore che finisce davvero ora viene pagato, invece di essere scartato come fantasma.',
+        'Prendere una stella cadente ora è silenzioso.',
+      ],
+    },
+  },
+  {
     id: '2026-11-25-ofuda-long-hair',
     date: '2026-11-25',
     en: {
