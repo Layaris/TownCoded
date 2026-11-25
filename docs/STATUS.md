@@ -1,8 +1,13 @@
 # Status — where we are
 
-_Last update: 2026-11-24_
+_Last update: 2026-11-25_
 
 ## Done
+
+- **Island graphics**: updated terrain, houses, props and customizable Ofuda
+  spirits. The island has panorama and houses camera presets, an illustrated
+  brand mark, and a visible chat button beside the existing navigation.
+  Use `?graphics=classic` on `/world` to load the earlier rendering.
 
 - **Concept & design**: shikigami spirits on floating sky islands, anime
   voxel style, game currency Ki (no real crypto), Italian + English.

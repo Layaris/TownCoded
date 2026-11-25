@@ -1,3 +1,4 @@
+import { detailedGraphics, graphicsAssets } from '../three/graphics';
 import { useEffect, useRef, useState } from 'react';
 import { ALBUM_BY_ID, CROPS, FISH, GARDENS, RODS, RULES, type AlbumEntry } from '@towncoded/shared';
 import { api, ApiError, type Activities } from '../api';
@@ -268,6 +269,11 @@ function Level({ icon, name, level, max, next, unit, hint }: { icon: string; nam
   );
 }
 
+const ALBUM_ILLUSTRATIONS = new Set([
+  'cabbage', 'carp', 'corn', 'cucumber', 'daikon', 'dragon_koi', 'ebi', 'eggplant', 'kame', 'koi',
+  'medaka', 'namazu', 'sawagani', 'strawberry', 'sweet_potato', 'tomato', 'yamame',
+]);
+
 function AlbumGrid({ title, entries, album }: { title: string; entries: readonly AlbumEntry[]; album: Record<string, number> }) {
   const { lang } = useLang();
   const have = entries.filter((e) => album[e.id]).length;
@@ -281,7 +287,11 @@ function AlbumGrid({ title, entries, album }: { title: string; entries: readonly
           const n = album[e.id] ?? 0;
           return (
             <div key={e.id} className={`album-cell${n ? '' : ' missing'}`} title={n ? e.name[lang] : '???'}>
-              <span className="album-icon">{n ? e.icon : '❔'}</span>
+              <span className="album-icon">
+                {n && detailedGraphics && ALBUM_ILLUSTRATIONS.has(e.id) ? (
+                  <img className="album-illustration" src={`${graphicsAssets}/immagini-album/${e.id}.png`} alt="" loading="lazy" />
+                ) : n ? e.icon : '❔'}
+              </span>
               <span className="album-name">{n ? e.name[lang] : '???'}</span>
               {n > 0 && <span className="faint">×{n}</span>}
             </div>

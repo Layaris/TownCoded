@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLang } from '../i18n';
 import { usePath } from '../router';
+import { graphicsAssets } from '../three/graphics';
 
 export function BrandMark() {
   return (
@@ -92,7 +93,7 @@ function HudScroller({ children }: { children: ReactNode }) {
  * `hud` (world page only) sits right after the brand. On the island the site links move into the ☰ Menu
  * at every width, so the island buttons get the whole top bar instead of being squeezed next to six links.
  */
-export function TopNav({ overlay = false, hud }: { overlay?: boolean; hud?: ReactNode }) {
+export function TopNav({ overlay = false, hud, actions, illustrated = false }: { overlay?: boolean; hud?: ReactNode; actions?: ReactNode; illustrated?: boolean }) {
   const { t } = useLang();
   const path = usePath();
   const cls = (p: string) => (path.startsWith(p) ? 'active' : undefined);
@@ -102,8 +103,12 @@ export function TopNav({ overlay = false, hud }: { overlay?: boolean; hud?: Reac
     <header className={`topnav${overlay ? ' overlay' : ''}${hud ? ' with-hud' : ''}`}>
       <div className="brand-wrap">
         <a className="brand" href="/">
-          <BrandMark />
-          Town<b>Coded</b>
+          {illustrated ? (
+            <picture className="island-brand">
+              <source media="(max-width: 850px)" srcSet={`${graphicsAssets}/brand/towncoded-marchio.png`} />
+              <img src={`${graphicsAssets}/brand/towncoded-logo.png`} alt="TownCoded" />
+            </picture>
+          ) : <><BrandMark />Town<b>Coded</b></>}
         </a>
         <a className={`tutorial-link ${cls('/tutorial') ?? ''}`} href="/tutorial" title={t.tutorial.link}>
           <span aria-hidden="true">📖</span> <span className="tutorial-text">{t.tutorial.link}</span>
@@ -131,6 +136,7 @@ export function TopNav({ overlay = false, hud }: { overlay?: boolean; hud?: Reac
         </a>
         <LangSwitch />
       </nav>
+      {actions && <div className="island-nav-actions">{actions}</div>}
       {/* Phones (and the island at every width): the site links and the language live in this menu. */}
       <button type="button" className="nav-menu-btn" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label={t.nav.menu}>
         ☰<span className="nav-menu-label"> {t.nav.menu}</span>

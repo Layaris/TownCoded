@@ -75,6 +75,9 @@ const en = {
   },
   world: {
     residents: 'Residents',
+    cameraViews: 'Island views',
+    panorama: 'Panorama',
+    houses: 'Houses',
     news: 'Island news',
     building: 'Now building',
     nothing: 'Everything is built!',
@@ -1210,6 +1213,9 @@ const it: Dict = {
   },
   world: {
     residents: 'Residenti',
+    cameraViews: 'Inquadrature dell’isola',
+    panorama: 'Panorama',
+    houses: 'Case',
     news: 'Notizie dell’isola',
     building: 'In costruzione',
     nothing: 'È tutto costruito!',
