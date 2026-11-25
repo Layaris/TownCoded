@@ -83,8 +83,12 @@ function build(agent: AgentView, matches: { kind: Kind; scene: THREE.Group }[]) 
           let mat = tintCache.get(key);
           if (!mat) {
             mat = original.clone();
-            if (mode === 'skin') mat.color.multiply(skinFactor);
-            else if (mode === 'eyes') mat.color.set(eyes).multiplyScalar(1.12);
+            if (mode === 'skin') {
+              mat.color.multiply(skinFactor);
+              // Retain the selected complexion as the face turns away from the key light.
+              mat.emissive.copy(mat.vertexColors ? skinTone : mat.color);
+              mat.emissiveIntensity = 0.13;
+            } else if (mode === 'eyes') mat.color.set(eyes).multiplyScalar(1.12);
             else {
               const { r, g, b } = original.color;
               const tone = .2126 * r + .7152 * g + .0722 * b;

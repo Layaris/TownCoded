@@ -13,6 +13,18 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-25-ofuda-long-hair',
+    date: '2026-11-25',
+    en: {
+      title: 'Ofuda appearance fixes',
+      items: ['Long hair now falls past the shoulders with an open forehead. Softer portrait lighting brings out the chosen skin tone.'],
+    },
+    it: {
+      title: 'Ritocchi all’aspetto degli Ofuda',
+      items: ['I capelli lunghi scendono oltre le spalle e lasciano libera la fronte. Una luce più morbida nei ritratti valorizza il tono di pelle scelto.'],
+    },
+  },
+  {
     id: '2026-11-25-island-graphics',
     date: '2026-11-25',
     en: {
