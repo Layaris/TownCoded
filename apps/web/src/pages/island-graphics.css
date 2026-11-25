@@ -1,5 +1,8 @@
 .world-page.diorama-look {
   --surface:#f8f2e9;
+  --panel:#fcf8f0;
+  --panel-solid:#fcf8f0;
+  --bg-2:#f1e9dd;
   --line:#d9cdd1;
   --text:#23373c;
   --muted:#515c67;
@@ -86,7 +89,7 @@
   .diorama-look .world-canvas { inset:68px 8px 11px; }
   .diorama-look .side { width:auto; right:13px; top:auto; bottom:17px; }
   .diorama-heading { top:88px; left:24px; }
-  .diorama-tools { right:18px; bottom:77px; }
+  .diorama-tools { right:18px; bottom:91px; }
   .diorama-look .islands-bar { left:18px; bottom:76px; }
 }
 .diorama-look .island-brand { display:block; line-height:0; }
@@ -189,11 +192,11 @@ body:has(.diorama-look) .island-chat-dock {
 .diorama-look .topnav.with-hud .nav-menu a { color: #344a50; }
 .diorama-look .topnav.with-hud .nav-menu a:is(:hover, :focus-visible) { background: #e9e2da; }
 .diorama-look .topnav.with-hud .nav-menu-btn { color: #344a50; background: #eeebe2; border-color: #dfd7cc; }
+body:has(.diorama-look) .island-chat-dock.chat-dock-guest { height: auto; }
 .island-chat-dock .chat-meta a { color: #74444c; }
 .island-chat-dock .chat-msg { background: #eeebe2; color: #23373c; }
 .island-chat-dock .chat-msg.mine { background: #e3ece2; }
 .island-chat-dock .input { background: #fffaf1; }
-.album-illustration { width: 34px; height: 34px; object-fit: contain; }
 @media (min-width: 761px) and (max-width: 900px) {
   .diorama-look .world-canvas { right: 16px; }
   .diorama-look .side { bottom: 20px; top: auto; }
