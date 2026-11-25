@@ -6,6 +6,10 @@ import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, type IslandEvent, type
 import { DECOR_SPOTS, bannerParts, decorParts, eventParts, gardenParts, homeParts, petParts, snowCap, treeParts, workParts, workshopParts } from './models';
 import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, plotPlacement, plotToWorld, polar, workPlace } from './layout';
 import { Terrain } from './Terrain';
+import { DioramaLand, DioramaModel } from './Diorama';
+import { detailedGraphics } from './graphics';
+import { GraphicAsset } from './GraphicAsset';
+import { thatchedHut } from './thatchedHut';
 import { V, glowMaterial, glowTexture, seeded } from './voxel';
 import { Vox } from './Vox';
 import { Hint } from '../components/Hint';
@@ -53,7 +57,9 @@ export function Island({ residents, ascension, plots, completed, work, season, n
 
   return (
     <group>
-      <Terrain season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} />
+      {detailedGraphics
+        ? <DioramaLand season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} />
+        : <Terrain season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} />}
       <GreatTree season={season} />
       <Scenery season={season} seed={seed} />
       {plots.map((p) => (
@@ -130,7 +136,10 @@ function Ascension({ level }: { level: number }) {
 }
 
 function GreatTree({ season }: { season: SeasonTheme }) {
-  return <Vox model={`great-tree:${season}`} parts={() => treeParts('sakura', season, 'giant')} position={[0, 0, 0]} />;
+  const fallback = <Vox original model={`great-tree:${season}`} parts={() => treeParts('sakura', season, 'giant')} position={[0, 0, 0]} />;
+  if (!detailedGraphics) return fallback;
+  const tint = season === 'yuki' ? '#e6eaf0' : season === 'momiji' ? '#d78b67' : season === 'matsuri' ? '#96bb84' : undefined;
+  return <GraphicAsset fallback={fallback}><DioramaModel name="sakura" size={[8.8, 7.4, 7.8]} seasonalTint={tint} /></GraphicAsset>;
 }
 
 function Scenery({ season, seed }: { season: SeasonTheme; seed: string }) {
@@ -165,24 +174,42 @@ function Plot({ plot, season, night, resident, showLabel, onHome, snowy }: { plo
   // Windows light up while the spirit works; at dusk and dawn the household is awake with the light on,
   // in deep night the spirits sleep inside and the light goes out.
   const lit = resident?.working ? 1 : plot.home > 0 && night > 0.4 && night < 0.85 ? night : 0;
+  const enter = onHome ? (event: import('@react-three/fiber').ThreeEvent<MouseEvent>) => {
+    event.stopPropagation();
+    onHome(plot.ownerTag);
+  } : undefined;
+  const parts = () => {
+    const original = detailedGraphics && plot.home === 1 ? thatchedHut(plot.color) : homeParts(plot.home, plot.color);
+    return snowy ? snowCap(original) : original;
+  };
+  const styledHome = detailedGraphics && !snowy && (plot.home === 0 || plot.home === 2);
+  const fallback = (
+    <Vox
+      original={styledHome}
+      model={`home:${plot.home}:${plot.color}${snowy ? ':snow' : ''}`}
+      parts={parts}
+      position={home}
+      rotation={[0, place.ry, 0]}
+      onClick={enter}
+      onPointerOver={enter ? () => (document.body.style.cursor = 'pointer') : undefined}
+      onPointerOut={enter ? () => (document.body.style.cursor = '') : undefined}
+    />
+  );
   return (
     <group>
-      <Vox
-        model={`home:${plot.home}:${plot.color}${snowy ? ':snow' : ''}`}
-        parts={() => (snowy ? snowCap(homeParts(plot.home, plot.color)) : homeParts(plot.home, plot.color))}
-        position={home}
-        rotation={[0, place.ry, 0]}
-        onClick={
-          onHome
-            ? (e) => {
-                e.stopPropagation();
-                onHome(plot.ownerTag);
-              }
-            : undefined
-        }
-        onPointerOver={onHome ? () => (document.body.style.cursor = 'pointer') : undefined}
-        onPointerOut={onHome ? () => (document.body.style.cursor = '') : undefined}
-      />
+      {styledHome ? (
+        <GraphicAsset fallback={fallback}>
+          <DioramaModel
+            name={plot.home === 0 ? 'tent' : 'minka'}
+            size={plot.home === 0 ? [1.75, 1.6, 1.75] : [3, 2.55, 2.5]}
+            position={home}
+            ry={place.ry}
+            accent={plot.color}
+            lit={lit > 0}
+            onClick={enter}
+          />
+        </GraphicAsset>
+      ) : fallback}
       {lit > 0 && (
         <sprite position={[home.x, 0.9, home.z]} scale={[3, 3, 1]}>
           <spriteMaterial map={glowTexture()} color="#ffcf7a" transparent opacity={Math.min(0.6, 0.35 * lit + (resident?.working ? 0.2 : 0))} depthWrite={false} blending={THREE.AdditiveBlending} />

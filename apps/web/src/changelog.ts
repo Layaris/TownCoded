@@ -13,6 +13,24 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-25-island-graphics',
+    date: '2026-11-25',
+    en: {
+      title: 'A new view of the island',
+      items: [
+        'Explore the new scenery, houses and Ofuda spirits with the Panorama and Houses views.',
+        'Open the global chat from the button beside the island menu.',
+      ],
+    },
+    it: {
+      title: 'Una nuova vista dell’isola',
+      items: [
+        'Esplora il nuovo paesaggio, le case e gli spiriti Ofuda con le inquadrature Panorama e Case.',
+        'Apri la chat globale dal pulsante accanto al menu dell’isola.',
+      ],
+    },
+  },
+  {
     id: '2026-11-24-workshop-forge',
     date: '2026-11-24',
     en: {

@@ -19,6 +19,13 @@ export function skyHour(now: number, mode: TimeMode): number {
   return mode === 'town' ? townHour(now) : localHour(now);
 }
 
+export function previewHour(query: URLSearchParams): number | undefined {
+  const value = query.get('hour');
+  if (value === null) return;
+  const hour = Number(value);
+  if (hour >= 0 && hour < 24) return hour;
+}
+
 export function useViewerSky(townWeather: Weather | null | undefined) {
   const [mode, setMode] = useState<TimeMode>(() => {
     try {

@@ -46,10 +46,11 @@ interface AtmosphereProps {
   hour: number;
   weather: Weather | null;
   season: SeasonTheme;
+  transparent?: boolean;
 }
 
 /** Background, fog and lights following the town clock and weather. */
-export function Atmosphere({ hour, weather, season }: AtmosphereProps) {
+export function Atmosphere({ hour, weather, season, transparent = false }: AtmosphereProps) {
   const { scene } = useThree();
   const sun = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
@@ -59,9 +60,9 @@ export function Atmosphere({ hour, weather, season }: AtmosphereProps) {
   const fogDensity = weather?.kind === 'fog' ? 0.022 : weather?.kind === 'rain' || weather?.kind === 'storm' ? 0.012 : 0.006;
 
   useMemo(() => {
-    scene.background = sky.clone();
+    scene.background = transparent ? null : sky.clone();
     scene.fog = new THREE.FogExp2(sky.clone(), fogDensity);
-  }, [scene, sky, fogDensity]);
+  }, [scene, sky, fogDensity, transparent]);
 
   useFrame((_, dt) => {
     // Lightning during storms.

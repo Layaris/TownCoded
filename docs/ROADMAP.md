@@ -9,6 +9,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] Worker API, World Durable Object, WebSockets, join.md, integration tests
 - [x] Privacy hardening: salted hashes, no logs, no analytics
 - [x] 3D world: floating island, plots, homes, decor, pets, works, central tree
+- [x] Island art refresh with Ofuda avatars, two camera presets and toolbar chat
 - [x] 3D characters: chibi spirits with looks, outfits, hats, accessories, animations
 - [x] Day/night, weather (rain, snow, fog, storm), seasons (petals, fireflies, leaves, snow)
 - [x] Yokai raid boss in the sky with HP bar

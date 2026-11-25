@@ -1,0 +1,334 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame, useLoader } from '@react-three/fiber';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { PlotView, SeasonTheme } from '@towncoded/shared';
+import { ISLAND_R, PLAZA_R, PLOT_HALF, PLOT_RING_R, onPath, plotPlacement, worldToPlotLocal } from './layout';
+import { seeded } from './voxel';
+import { graphicAsset } from './graphics';
+
+type AssetName = 'minka' | 'tent' | 'sakura';
+type Triple = [number, number, number];
+type MeshEvent = import('@react-three/fiber').ThreeEvent<MouseEvent>;
+
+const modelKeys = { minka: 'home_2', tent: 'home_0', sakura: 'sakura_tree' };
+const assetPath = (name: AssetName) => graphicAsset('catalogo/' + modelKeys[name])!;
+const sourceAccent = new THREE.Color('#b96654');
+const sourceEdge = new THREE.Color('#965649');
+const curtain = ['#bd6e61','#c87b69','#b7665c'].map(hex => new THREE.Color(hex));
+const ivory = new THREE.Color('#f2dfac');
+const nearColor = (a: THREE.Color,b: THREE.Color) => Math.abs(a.r-b.r)+Math.abs(a.g-b.g)+Math.abs(a.b-b.b)<.018;
+
+const prepared = new WeakMap<THREE.Group, THREE.Group>();
+
+export function prepareAsset(scene: THREE.Group) {
+  const existing = prepared.get(scene);
+  if (existing) return existing;
+  const groups = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  scene.updateMatrixWorld(true);
+  scene.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    if (Array.isArray(node.material)) return;
+    const model = node.geometry.index ? node.geometry.toNonIndexed() : node.geometry.clone();
+    model.applyMatrix4(node.matrixWorld);
+    const geometries = groups.get(node.material) ?? [];
+    geometries.push(model);
+    groups.set(node.material, geometries);
+  });
+  const asset = new THREE.Group();
+  for (const [material, geometries] of groups) {
+    const byAttributes = new Map<string, THREE.BufferGeometry[]>();
+    for (const geometry of geometries) {
+      const key=Object.keys(geometry.attributes).sort().join(',');
+      const compatible=byAttributes.get(key) ?? [];
+      compatible.push(geometry);
+      byAttributes.set(key,compatible);
+    }
+    for (const compatible of byAttributes.values()) {
+      const geometry = compatible.length > 1 ? mergeGeometries(compatible) : null;
+      if (geometry) {
+        compatible.forEach(part=>part.dispose());
+        asset.add(new THREE.Mesh(geometry,material));
+      } else {
+        for (const part of compatible) asset.add(new THREE.Mesh(part,material));
+      }
+    }
+  }
+  prepared.set(scene, asset);
+  return asset;
+}
+
+export function DioramaModel({ name, size, position, ry = 0, accent, onClick, lit = false, seasonalTint }: {
+  name: AssetName;
+  size: Triple;
+  position?: THREE.Vector3 | Triple;
+  ry?: number;
+  accent?: string;
+  onClick?: (e: MeshEvent) => void;
+  lit?: boolean;
+  seasonalTint?: string;
+}) {
+  const { scene } = useLoader(GLTFLoader,assetPath(name));
+  const model = useMemo(() => {
+    const root = prepareAsset(scene).clone(true);
+    const bounds = new THREE.Box3().setFromObject(root);
+    const dimensions = bounds.getSize(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
+    root.position.set(-center.x, -bounds.min.y, -center.z);
+    const scaled = new THREE.Group();
+    scaled.add(root);
+    scaled.scale.set(size[0] / dimensions.x, size[1] / dimensions.y, size[2] / dimensions.z);
+    const newAccent = accent ? new THREE.Color(accent).lerp(ivory, .26) : null;
+    const newEdge = newAccent?.clone().multiplyScalar(.64);
+    const tinted: THREE.Material[] = [];
+    root.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return;
+      child.castShadow = true;
+      child.receiveShadow = true;
+      const mat = child.material as THREE.MeshStandardMaterial;
+      const edit = newAccent || seasonalTint || (lit && mat.emissiveIntensity > 0);
+      if (!edit) return;
+      const colored = mat.clone();
+      if (newAccent && (nearColor(mat.color,sourceAccent) || (name === 'minka' && curtain.some(c => nearColor(mat.color,c))))) colored.color.copy(newAccent);
+      if (newEdge && nearColor(mat.color,sourceEdge)) colored.color.copy(newEdge);
+      if (seasonalTint && mat.color.r > .5) colored.color.lerp(new THREE.Color(seasonalTint), .73);
+      if (lit && mat.emissiveIntensity > 0) colored.emissiveIntensity *= 1.8;
+      child.material = colored;
+      tinted.push(colored);
+    });
+    return { object: scaled, tinted };
+  }, [scene, size[0], size[1], size[2], accent, lit, seasonalTint, name]);
+  useEffect(() => () => model.tinted.forEach(material => material.dispose()), [model]);
+  return (
+    <group position={position} rotation={[0,ry,0]} onClick={onClick}
+      onPointerOver={onClick ? () => { document.body.style.cursor = 'pointer'; } : undefined}
+      onPointerOut={onClick ? () => { document.body.style.cursor = ''; } : undefined}>
+      <primitive object={model.object} dispose={null} />
+    </group>
+  );
+}
+
+const terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
+const botanicalMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
+const leafPalette = ['#92ab93','#97af93','#92a991','#9bb093','#96ab91','#9bb394'];
+const cliffPalette = ['#556479','#617184','#6a7b8c','#47596f','#788494','#516376','#6a7280'];
+const waterMaterial = new THREE.MeshStandardMaterial({ color:'#8ed4d1', emissive:'#51a8ad', emissiveIntensity:.18, roughness:.30, metalness:.17, side:THREE.DoubleSide });
+
+function colorGeometry(verts: number[], colors: number[]): THREE.BufferGeometry {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts,3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function makeLand(seed: string, radius: number, depth: number, season: SeasonTheme) {
+  const r = seeded(seed);
+  const points = 48;
+  const coast = Array.from({length:points},(_,i) => {
+    const a = (Math.PI * 2 * i) / points;
+    const bump = Math.cos(3*a+.4)*.039 + Math.cos(7*a+1.1)*.022;
+    return { a, d: radius*(1+bump+(r()-.5)*.052) };
+  });
+  const ring = (fraction: number, y: number, shift: number, jitter = 0): THREE.Vector3[] =>
+    coast.map(({a,d}) => new THREE.Vector3(Math.cos(a)*d*fraction+shift, y + (r()-.5)*jitter, Math.sin(a)*d*fraction+shift*.12));
+  const rind = [
+    ring(1, 0, 0),
+    ring(1.002, -depth*.055, 0, depth*.046),
+    ring(.98, -depth*.30, depth*.018, depth*.12),
+    ring(.72, -depth*.64, depth*.07, depth*.18),
+    ring(.46, -depth*.89, depth*.12, depth*.14),
+    ring(.084, -depth, depth*.17, depth*.086),
+  ];
+  const top = [ring(.24,0,0),ring(.47,0,0),ring(.69,0,0),ring(.86,0,0),rind[0]!];
+  const vertices: number[] = [];
+  const colors: number[] = [];
+  const greens = season === 'yuki' ? ['#d4dee4','#d9e2e6','#d6e7ea'] : season === 'momiji' ? ['#b7ae89','#bab383','#c1b28a'] : leafPalette;
+  const color = new THREE.Color();
+  const tri = (a: THREE.Vector3,b: THREE.Vector3,c: THREE.Vector3,col: string,shade = 1) => {
+    color.set(col).multiplyScalar(shade);
+    for (const p of [a,b,c]) {
+      vertices.push(p.x,p.y,p.z);
+      colors.push(color.r,color.g,color.b);
+    }
+  };
+  const pick = (p: string[]) => p[Math.floor(r()*p.length)]!;
+  for (let i=0;i<points;i++) {
+    const j=(i+1)%points;
+    tri(new THREE.Vector3(0,0,0),top[0]![j]!,top[0]![i]!,pick(greens));
+    for (let k=0;k<top.length-1;k++) {
+      const a=top[k]!, b=top[k+1]!;
+      tri(a[i]!,b[j]!,b[i]!,pick(greens));
+      tri(a[i]!,a[j]!,b[j]!,pick(greens));
+    }
+    for (let k=0;k<rind.length-1;k++) {
+      const a=rind[k]!, b=rind[k+1]!;
+      const palette=k===0 ? greens : cliffPalette;
+      tri(a[i]!,a[j]!,b[j]!,pick(palette), .96-k*.038);
+      tri(a[i]!,b[j]!,b[i]!,pick(palette), .96-k*.038);
+    }
+    tri(rind.at(-1)![i]!,rind.at(-1)![j]!,new THREE.Vector3(depth*.2,-depth*1.02,0),pick(cliffPalette),.73);
+  }
+  return colorGeometry(vertices,colors);
+}
+
+function combinedPaint(parts: {geometry: THREE.BufferGeometry; color: string}[]) {
+  const colors = new THREE.Color();
+  const geometries = parts.map(({geometry,color}) => {
+    const nonIndexed = geometry.index ? geometry.toNonIndexed() : geometry;
+    nonIndexed.deleteAttribute('uv');
+    colors.set(color);
+    const count = nonIndexed.getAttribute('position').count;
+    const data = new Float32Array(count*3);
+    for (let i=0;i<count;i++) data.set([colors.r,colors.g,colors.b],i*3);
+    nonIndexed.setAttribute('color',new THREE.BufferAttribute(data,3));
+    if (nonIndexed !== geometry) geometry.dispose();
+    return nonIndexed;
+  });
+  const merged = mergeGeometries(geometries)!;
+  geometries.forEach(geo => geo.dispose());
+  return merged;
+}
+
+export function makeDioramaPaths(plots: PlotView[], paved: boolean, seed: string) {
+  const rng = seeded(seed+'-stones');
+  const parts: {geometry:THREE.BufferGeometry;color:string}[] = [];
+  const stones = paved ? ['#cfc5b0','#d9cfba','#bcb49f'] : ['#cfb69b','#dac0a0','#c8b098','#c6af90'];
+  const addStone = (x: number,z: number,w: number,d: number,a: number,c: string,height = .055) => {
+    const g = new THREE.CylinderGeometry(.64,.66,height,5 + Math.floor(rng()*3),1);
+    g.scale(w,1,d).rotateY(a).translate(x,.011+height*.27,z);
+    parts.push({geometry:g,color:c});
+  };
+  for (let step=0; step<37; step++) {
+    const a=step/37*Math.PI*2;
+    const d=4.05+(rng()-.5)*.22;
+    addStone(Math.cos(a)*d,Math.sin(a)*d,.63,.54,-a+.2,stones[step%stones.length]!);
+  }
+  for (let slot=0;slot<12;slot++) {
+    const placement=plotPlacement(slot);
+    for (let distance=4.72;distance<8.95;distance+=.61) {
+      addStone(placement.x/PLOT_RING_R*distance,placement.z/PLOT_RING_R*distance,.53,.57,placement.ry + (rng()-.5)*.3,stones[slot%stones.length]!);
+    }
+  }
+  for (const plot of plots) {
+    const placement = plotPlacement(plot.slot);
+    const tint = new THREE.Color(plot.color).lerp(new THREE.Color('#c2b296'),.64).getHexString();
+    for (const [x,z] of [[-1.93,-1.94],[1.93,-1.94],[-1.96,1.75],[1.96,1.75]]) {
+      const angle=placement.ry;
+      addStone(placement.x+x!*Math.cos(angle)+z!*Math.sin(angle),placement.z-x!*Math.sin(angle)+z!*Math.cos(angle),.39,.37,rng()*3,'#'+tint,.08);
+    }
+  }
+  for (let n=0;n<285;n++) {
+    const x=(rng()-.5)*36; const z=(rng()-.5)*36;
+    const d = Math.hypot(x,z);
+    const occupied=plots.some(({slot})=>{
+      const [u,v]=worldToPlotLocal(slot,x,z);
+      return Math.abs(u)<PLOT_HALF+.18 && Math.abs(v)<PLOT_HALF+.18;
+    });
+    if (d>ISLAND_R-1.0 || d<PLAZA_R-.3 || onPath(x,z) || occupied) continue;
+    const s=.08+rng()*.24;
+    const g=new THREE.IcosahedronGeometry(1,0).scale(s,.34*s,s*.84).rotateY(rng()*5).translate(x,.24*s,z);
+    parts.push({geometry:g,color:['#7d9c83','#9caf90','#c7b09a','#dbadad','#788a83'][Math.floor(rng()*5)]!});
+  }
+  return combinedPaint(parts);
+}
+export function DioramaLand({ plots, paved, season, seed }: {plots: PlotView[]; paved: boolean; season: SeasonTheme; seed: string}) {
+  const land = useMemo(() => makeLand(seed,ISLAND_R,9.7,season),[seed,season]);
+  const paths = useMemo(() => makeDioramaPaths(plots, paved, seed),[seed,paved,plots]);
+  return (
+    <group name="Diorama Hanabira">
+      <mesh name="Scogliera e prato" geometry={land} material={terrainMaterial} receiveShadow />
+      <mesh name="Sentieri e pietre dei lotti" geometry={paths} material={botanicalMaterial} receiveShadow />
+      <Falls angle={.57} radius={ISLAND_R} seed={seed} />
+      <Falls angle={3.98} radius={ISLAND_R} seed={seed+'-seconda'} small />
+      <SkyIslet seed={seed+'-a'} position={[-27,-4,5]} season={season} />
+      <SkyIslet seed={seed+'-b'} position={[7,2,-24]} season={season} small />
+      <DioramaClouds seed={seed+'-clouds'} />
+    </group>
+  );
+}
+
+function Falls({angle,radius,seed,small=false}:{angle:number;radius:number;seed:string;small?:boolean}) {
+  const foam = useRef<THREE.Group>(null);
+  const width = small ? .91 : 2.18;
+  const height = small ? 5.5 : 7.25;
+  const water = useMemo(()=>{
+    const r=seeded(seed+'-ribbons');
+    const verts: number[]=[];
+    const colors:number[]=[];
+    const paint=new THREE.Color();
+    const ribbons=11;
+    for (let i=0;i<ribbons;i++) {
+      const x=width*(i/ribbons-.5);
+      const w=width/ribbons*.95;
+      const tr=(r()-.5)*.5;
+      const anchors: [number,number][]=[[-1.55,.033],[-.38,.034],[.05,.038],[.43,-.24],[.69,-1.15],[.74,-height+.59*tr]];
+      for (let j=0;j<anchors.length-1;j++) {
+        const [z0,y0]=anchors[j]!,[z1,y1]=anchors[j+1]!;
+        paint.set(['#76c6c3','#8ed3d3','#c1e6df','#8bcfca'][i%4]!);
+        const a=[x+j*tr*.06,y0,z0], b=[x+w+j*tr*.08,y0,z0], c=[x+w+(j+1)*tr*.08,y1,z1], d=[x+(j+1)*tr*.06,y1,z1];
+        for (const p of [a,b,c,a,c,d]) {verts.push(...p);colors.push(paint.r,paint.g,paint.b);}
+      }
+    }
+    return colorGeometry(verts,colors);
+  },[height,seed,width]);
+  const droplets=useMemo(()=>{
+    const r=seeded(seed+'-foam');
+    return Array.from({length:12},()=>[(r()-.5)*width*1.12,r()*.63,(r()-.5)*.86] as Triple);
+  },[seed,width]);
+  useFrame(({clock})=>{
+    if (foam.current) foam.current.position.y=-height+Math.sin(clock.elapsedTime*2.4)*.16;
+  });
+  return (
+    <group position={[Math.sin(angle)*(radius-.07),0,Math.cos(angle)*(radius-.07)]} rotation={[0,angle,0]} name="Cascata">
+      <mesh geometry={water}>
+        <meshStandardMaterial vertexColors roughness={.38} metalness={.08} side={THREE.DoubleSide} emissive="#63c7c4" emissiveIntensity={.18} />
+      </mesh>
+      <mesh position={[0,.034,-1.22]} scale={[width*.68,.064,.96]} material={waterMaterial}>
+        <sphereGeometry args={[1,13,7]} />
+      </mesh>
+      {Array.from({length:11},(_,i) => {
+        const a = Math.PI*.17+i*Math.PI*1.68/10;
+        return <mesh key={i} position={[Math.cos(a)*width*.68,.065,-1.22-Math.sin(a)*1.03]} scale={[.22,.115,.18]}>
+          <icosahedronGeometry args={[1,0]}/><meshStandardMaterial color={i%2 ? '#9fae9e' : '#879c8b'} />
+        </mesh>;
+      })}
+      <group ref={foam} position={[0,-height,.77]}>
+        {droplets.map((p,i)=>(
+          <mesh key={i} position={p} scale={[.24+(i%3)*.08,.085,.20]}>
+            <icosahedronGeometry args={[1,1]} /><meshStandardMaterial color={i%3===0 ? '#b2e8e2' : '#c4dedc'} roughness={.8} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+function SkyIslet({ seed, position, season, small=false }:{seed:string;position:Triple;season:SeasonTheme;small?:boolean}) {
+  const rock = useMemo(()=>makeLand(seed,small?3.4:4.65,small?3.8:5,season),[seed,season,small]);
+  return (
+    <group position={position} name="Isolotto di sfondo">
+      <mesh geometry={rock} material={terrainMaterial} receiveShadow />
+      <DioramaModel name="sakura" size={small?[1.8,2,1.7]:[3.0,3.1,2.8]} position={[.19,0,.15]} seasonalTint={season==='yuki'?'#e6eaf0':season==='momiji'?'#d78b67':undefined}/>
+    </group>
+  );
+}
+
+function DioramaClouds({seed}:{seed:string}) {
+  const clouds = useMemo(()=>{
+    const rng=seeded(seed);
+    const parts:{geometry:THREE.BufferGeometry;color:string}[]=[];
+    const placements: [number,number,number,number][] = [[-24,-6,16,1.45],[20,-7,19,1.78],[-16,-10,25,1.75],[24,-3,3,1.4],[-29,-4,-9,1.3],[16,-3,-29,1.5],[2,-11,28,1.6],[31,-8,13,1.3]];
+    for (const [x,y,z,s] of placements) {
+      for (let i=0;i<12;i++) {
+        const f=(i-5.5)*s*.64;
+        const g=new THREE.IcosahedronGeometry(1,2).scale(s*(1.2+rng()),.60*s+s*rng()*.37,s*(.7+rng()*.66));
+        g.rotateY(rng()*5).translate(x+f,y+(rng()-.5)*s*.55,z+(rng()-.5)*s*1.5);
+        parts.push({geometry:g,color:['#ced6e1','#dce0e7','#dce3e9','#c8d3db'][Math.floor(rng()*4)]!});
+      }
+    }
+    return combinedPaint(parts);
+  },[seed]);
+  return <mesh name="Nuvole sfaccettate" geometry={clouds} material={botanicalMaterial} />;
+}
