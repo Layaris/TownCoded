@@ -796,8 +796,45 @@ export function cloudParts(seed: string): Part[] {
   return p;
 }
 
-/** Familiars: small companions of the linked AIs (one model per species, tinted by `color`). */
-export function familiarParts(species: string, color: string): Part[] {
+/** Familiars: small companions of the linked AIs (one model per species, tinted by `color`). `legend`: legendary form. */
+export function familiarParts(species: string, color: string, legend = false): Part[] {
+  const base = familiarBase(species, color);
+  return legend ? [...base, ...legendParts(species, color)] : base;
+}
+
+/** What the legendary form adds: more tails, a second tail with a ghost flame, golden wings, horns and whiskers... */
+function legendParts(species: string, color: string): Part[] {
+  const gold = '#ffd166';
+  switch (species) {
+    case 'fox':
+      // Two more tails fanned out, each with a golden tip.
+      return [B(-1.3, 2.6, -2.4, 1.2, 1.2, 2, color), B(-1.8, 3, -3.4, 0.9, 0.9, 0.8, gold), B(1.3, 2.6, -2.4, 1.2, 1.2, 2, color), B(1.8, 3, -3.4, 0.9, 0.9, 0.8, gold), B(0, 2.6, -3.6, 1, 1, 0.8, gold)];
+    case 'cat':
+      // Nekomata: a second tail and two small purple ghost flames.
+      return [B(0.9, 2.6, -2.6, 0.6, 2.4, 0.6, color), B(-0.9, 5.4, -2.6, 0.8, 0.9, 0.8, '#b98cff'), B(0.9, 5.4, -2.6, 0.8, 0.9, 0.8, '#b98cff')];
+    case 'crane':
+      return [B(-1.7, 2.6, -0.2, 0.5, 2, 3.2, gold), B(1.7, 2.6, -0.2, 0.5, 2, 3.2, gold), B(0, 7.6, 1.8, 1, 0.6, 1, gold)];
+    case 'crow':
+      // Great tengu: long red nose, a little tokin cap.
+      return [B(0, 6.4, 3.4, 0.5, 0.5, 1.6, '#e5484d'), B(0, 7.6, 1.8, 0.8, 0.6, 0.8, '#1a1426'), B(-1.7, 2.6, -0.4, 0.4, 2.2, 3.6, shade(color, 0.2)), B(1.7, 2.6, -0.4, 0.4, 2.2, 3.6, shade(color, 0.2))];
+    case 'tanuki':
+      // The magic leaf on its head and a round belly.
+      return [B(0, 5.2, 2.2, 1.6, 0.3, 1.2, '#5bb450'), B(0, 5.5, 2.2, 0.3, 0.6, 0.3, '#3f8f3a'), B(0, 1.2, 1.6, 2, 1.6, 0.6, '#e8d2b0')];
+    case 'deer':
+      return [B(-1.1, 6.6, 2.2, 0.4, 2.2, 0.4, gold), B(1.1, 6.6, 2.2, 0.4, 2.2, 0.4, gold), B(-1.6, 7.8, 2.2, 1, 0.4, 0.4, gold), B(1.6, 7.8, 2.2, 1, 0.4, 0.4, gold)];
+    case 'koi':
+      // A little sky dragon: horns, whiskers, a mane and a longer tail.
+      return [B(-0.6, 4.2, 1.6, 0.3, 1.2, 0.3, gold), B(0.6, 4.2, 1.6, 0.3, 1.2, 0.3, gold), B(-1.3, 2.4, 2.4, 1, 0.2, 0.2, gold), B(1.3, 2.4, 2.4, 1, 0.2, 0.2, gold), B(0, 4.2, -0.6, 0.5, 0.8, 2.4, '#5bc0be'), B(0, 2.3, -4.2, 0.4, 1.8, 1.6, shade(color, -0.2))];
+    case 'rabbit':
+      // The moon mallet and a golden crescent.
+      return [B(1.8, 1, 1.6, 0.3, 2.6, 0.3, '#8a6a4a'), B(1.8, 3.4, 1.6, 1.4, 1, 1, '#c9925a'), B(0, 1.2, -2.8, 1.6, 1.6, 0.3, gold)];
+    default:
+      // Wisps get a golden crown.
+      return [B(0, 4.9, -0.3, 1.8, 0.5, 1.8, gold), B(-0.6, 5.4, -0.3, 0.4, 0.5, 0.4, gold), B(0.6, 5.4, -0.3, 0.4, 0.5, 0.4, gold)];
+  }
+}
+
+function familiarBase(species: string, color: string): Part[] {
   const dark = shade(color, -0.35);
   const eye = '#1a1426';
   switch (species) {
@@ -865,6 +902,48 @@ export function familiarParts(species: string, color: string): Part[] {
       ];
     }
   }
+}
+
+/** A Japanese grave (haka) for a familiar at rest: stepped base, upright stone, incense, flowers; the cap takes its color. */
+export function tombParts(color: string): Part[] {
+  const stone = '#9a9ea8';
+  const light = '#b4b8c1';
+  return [
+    B(0, 0, 0, 9, 1.4, 7, '#7c808a'),
+    B(0, 1.4, -0.6, 7, 1.4, 5, stone),
+    B(0, 2.8, -1, 4.6, 7.4, 2.8, light),
+    B(0, 10.2, -1, 5, 0.8, 3.2, shade(color, -0.15)),
+    B(0, 2.8, 1.6, 2.2, 0.8, 1.2, '#5b5f69'),
+    B(-0.5, 3.6, 1.6, 0.2, 1.8, 0.2, '#e8c07a'),
+    B(0.5, 3.6, 1.6, 0.2, 1.4, 0.2, '#e8c07a'),
+    B(-3.1, 1.4, 1.6, 1, 1.6, 1, '#5b5f69'),
+    B(3.1, 1.4, 1.6, 1, 1.6, 1, '#5b5f69'),
+    B(-3.1, 3, 1.6, 1.4, 0.8, 1.4, '#e5484d'),
+    B(3.1, 3, 1.6, 1.4, 0.8, 1.4, '#ffd166'),
+  ];
+}
+
+/** A small bamboo pen next to the home, where the familiars of AIs that are not working wait. */
+export function penParts(): Part[] {
+  const post = '#8a6a3a';
+  const rail = '#c9a56a';
+  const p: Part[] = [B(0, 0, 0, 11, 0.3, 9, '#9ccc65')];
+  for (const [x, z] of [
+    [-5, -4],
+    [5, -4],
+    [-5, 4],
+    [5, 4],
+    [0, -4],
+    [0, 4],
+    [-5, 0],
+    [5, 0],
+  ] as const)
+    p.push(B(x, 0, z, 0.8, 3.4, 0.8, post));
+  for (const y of [1.2, 2.6]) {
+    p.push(B(0, y, -4, 10.4, 0.5, 0.4, rail), B(0, y, 4, 10.4, 0.5, 0.4, rail));
+    p.push(B(-5, y, 0, 0.4, 0.5, 8.4, rail), B(5, y, 0, 0.4, 0.5, 8.4, rail));
+  }
+  return p;
 }
 
 /** A garden bed: soil, then a sprout, a bush, and ripe vegetables by stage (1-3). */

@@ -38,9 +38,43 @@ export interface AgentView {
   /** Weeks in a row with 3+ active days. */
   streak: number;
   /** The AIs linked to this spirit (named by its human) and whether each is working now. */
-  ais: { label: string | null; model: string; working: boolean; minutes: number }[];
+  ais: { label: string | null; model: string; working: boolean; minutes: number; away?: boolean }[];
+  /** Thefts by familiars the spirit's amulet can still stop (0 = no amulet). */
+  amulet?: number;
   /** Where the spirit is visiting right now, if anywhere. */
   visit: { island: number; plot: number; host: string } | null;
+}
+
+/** A familiar laid to rest: its AI was unlinked from the spirit. Public (names are checked like every name). */
+export interface TombView {
+  id: number;
+  /** Name its human gave the AI, if any. */
+  label: string | null;
+  /** AI family (claude, chatgpt...): decides the familiar's species. */
+  model: string;
+  /** Minutes that AI worked: how big the familiar had grown. */
+  minutes: number;
+  /** When the AI was linked and unlinked (`diedAt` is null for AIs unlinked before the graveyard existed). */
+  bornAt: number;
+  diedAt: number | null;
+  spirit: { handle: string; name: string };
+}
+
+export interface GraveyardView {
+  tombs: TombView[];
+  /** All resting familiars (of this spirit when filtered), even beyond the page. */
+  total: number;
+  /** Set when the graveyard is filtered on one spirit. */
+  spirit: { handle: string; name: string } | null;
+}
+
+/** A familiar visiting a home on this island (it may steal something when it leaves). */
+export interface FamiliarGuest {
+  slot: number;
+  model: string;
+  minutes: number;
+  /** The spirit it belongs to. */
+  from: string;
 }
 
 export interface PlotItemView {
@@ -93,6 +127,8 @@ export interface IslandView {
   banners?: { tag: string; color: string; emblem: string }[];
   /** Wish lanterns floating now (ids only: the wishes are served to signed-in humans, never in this snapshot). */
   lanterns?: { id: number; at: number }[];
+  /** Familiars visiting homes on this island right now. */
+  familiarGuests?: FamiliarGuest[];
 }
 
 export interface IslandEvent {

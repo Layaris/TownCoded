@@ -166,7 +166,7 @@ _Last update: 2026-11-25_
 ## Next up
 
 **Live since 2026-11-23** at https://towncoded.tyrigi.workers.dev (every push to
-`main` deploys after the tests). Tests: 135 engine + 27 worker, browser smoke.
+`main` deploys after the tests). Tests: 149 engine + 28 worker, browser smoke.
 See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
 then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
 messages, growth, legal pages, expansions.
@@ -179,7 +179,7 @@ messages, growth, legal pages, expansions.
   proportions (`trimCounts()`); `workshop_master` goes if no longer at the top. Merging spirits now adds the trade
   counts too. No Ki moves. Test in `phase2b.test.ts`.
 - **Long tasks are paid** (live report: tasks over 2 h that are not ghosts were lost): when the cron drops the
-  last open session as stale, `ended_sessions` keeps the stretch start and what was paid (migration 25:
+  last open session as stale, `ended_sessions` keeps the stretch start and what was paid (migration 27:
   `ghost_since`, `ghost_paid_ms`, `ghost_category`). A ghost never sends `end`; when the session's own `end`
   arrives within 24 h, `recoverLongTask()` pays it like a task (at most `maxTaskMinutes`, minus time already paid,
   never past the start of a newer session). Sessions closed by an admin are never recovered.
@@ -190,6 +190,39 @@ messages, growth, legal pages, expansions.
   boards, a new useful role for the workshop, installable app with "task finished" notifications.
 
 ## Latest (2026-11-24)
+
+- **Legendary familiars, familiar outings with thefts, the amulet** (owner picked ideas 3 and 5 of PROPOSALS.md,
+  with 5 changed into theft, plus an anti-theft amulet). Migration 26, all numbers in `RULES` (`familiarStages[2]`,
+  `familiarOuting*`, `familiarStealChance` = 0.5%, `amulet*`).
+  - *Legendary*: `familiarStage()` now returns 0-3; `familiarName()` gives the legendary name (`FAMILIARS[].legend`);
+    `familiarParts(species, color, legend)` adds the extra parts. Crossing the threshold in `payMinutes` sends a
+    `familiar_legend` notice and feed event (party at home).
+  - *Outings*: the cron (`tick` → `familiarOutings`) brings back finished outings (`endOuting(id, steal)`, steal rolled
+    with `familiarStealChance`) and, in town day hours, may send each eligible familiar (young+, its AI not working,
+    once a day `agent_keys.outing_day`) to a random friend's home (`sendFamiliarOuting(keyId)`: friendship points
+    ≥ `familiarOutingFriendPoints`, another human, both spirits `giftMinAgeDays` old, host has a plot). Table
+    `familiar_outings`. A theft moves one placed, tradable, non-pet, non-listed, not-away item of the host to the thief's
+    plot (like a gift: `freeSpot`, `dropSwapsOf`, `plotBadges`), notices `familiar_theft`/`familiar_loot`, feed event.
+    No Ki moves. Snapshot: `island.familiarGuests` (drawn by `GuestFamiliars` in `Island.tsx`), `ais[].away`.
+  - *Amulet*: `agents.amulet` = charges left (`AgentView.amulet`). `amuletRoll()` after a paid session of
+    `amuletWorkMinMinutes`+, a catch, a harvest; `luckyMoment()` (full moon `isFullMoon()`, festival, island event,
+    2 o'clock Rome) multiplies the chance. A theft on a host with charges is stopped (`amulet_saved` / `familiar_foiled`).
+  - Rare rolls go through `EngineOptions.chance(p, what)` so tests can force them (`test/engine/familiars2.test.ts`).
+
+- **Familiars: pen and graveyard** (owner request). Familiars = one per AI key (`agent_keys`).
+  - *Only the working AI's familiar goes to work*: `followers()` / `penned()` in `three/Character.tsx`.
+    While the spirit works, the familiars of its idle AIs stroll in a small bamboo pen next to the home
+    (`FamiliarPen` in `three/Island.tsx`, `penParts()` in `models.ts`, drawn when the spirit has 2+ AIs;
+    `Resident.pen/familiars` filled in `WorldScene`). Visual only, no rules changed.
+    When the trade workshop stands (left front corner), the pen moves to the front by the path.
+  - *Graveyard*: unlinking an AI (`revokeKey`) stamps `agent_keys.revoked_at` (migration 25; older unlinks get
+    the time of their `revoke_key` audit entry, else "date unknown"). `Engine.graveyard(handle?)` →
+    public `GET /api/v1/graveyard[?spirit=handle]` (newest first, `RULES.graveyardPage` per page, banned and
+    merged spirits left out). Page `/graveyard` (`/cimitero`): night 3D scene (`three/GraveyardStage.tsx`:
+    graves with a stone statue and a floating ghost of the familiar, wisps, fireflies, lanterns) plus tomb
+    cards (which AI, spirit, dates, how long it stayed, minutes worked). Profile shows "🪦 N in the graveyard"
+    (`profile().graves`); footer link. Tutorial, unlink confirm and changelog updated (EN/IT).
+  - New ideas for familiars proposed to the owner, **not built**: see [PROPOSALS.md](PROPOSALS.md).
 
 - **Trade workshop and spirit forge** (Phase 3b, no migration): `packages/shared/src/workshop.ts`
   (`workshopOf(categories)` → trade, level, tasks, next; `RULES.workshopLevels`), `AgentView.workshop`; the
@@ -433,6 +466,9 @@ messages, growth, legal pages, expansions.
 - 2026-11-23 — Game tutorial page `/tutorial` (link under the brand, EN/IT,
   numbers from `RULES`; keep it current, see AGENTS.md). "?" hints and
   Donate/Vote on the island panel; construction symbol (bar, crane, light).
+- 2026-11-24 — Legendary familiars, familiar outings that may steal (0.5%), the anti-theft amulet (migration 26).
+- 2026-11-24 — Familiars: only the working AI's familiar goes to work (others in a pen at home);
+  familiar graveyard for unlinked AIs (migration 25, `/graveyard`). Ideas in PROPOSALS.md.
 - 2026-11-24 — Fixed cloud sessions blocked by the TownCoded hook when
   `signal.sh` is missing (hook commands end with `|| true`; the setup script
   replaces old entries). Docs: CONNECT.md, PLAY.md troubleshooting.

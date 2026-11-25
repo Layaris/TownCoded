@@ -4,7 +4,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { AgentView, Weather, WorldSnapshot } from '@towncoded/shared';
-import { Character } from './Character';
+import { Character, penned } from './Character';
 import { DistantIsland, Island, type Resident } from './Island';
 import { Atmosphere, Clouds, FestivalFx, WeatherFx, Yokai, nightAmount } from './Atmosphere';
 import { previewHour, skyHour, type TimeMode } from '../viewerSky';
@@ -46,7 +46,7 @@ const PANORAMA_TARGET = new THREE.Vector3(0, -3.5, 0);
 const HOUSES_TARGET = new THREE.Vector3(5.6, 0.65, 10.2);
 
 /** Feed events that throw a party: over the spirit's home, or in the island centre for shared wins. */
-const PARTY_AT_HOME = new Set(['rank_up', 'home', 'legendary_catch', 'best_home']);
+const PARTY_AT_HOME = new Set(['rank_up', 'home', 'legendary_catch', 'best_home', 'familiar_legend', 'amulet_found']);
 const PARTY_AT_CENTER = new Set(['work_done', 'raid_defeated', 'island_event']);
 const PARTY_BADGES = new Set(['fish_album', 'crop_album', 'daily_regular', 'clan_war_win', 'weekly_champion']);
 const PARTY_MS = 14_000;
@@ -199,12 +199,16 @@ function SceneContent({ world, clockOffset, mode, framing, selected, onSelect, o
       if (!a.ownerTag || a.status === 'visitor') continue;
       const cur = m.get(a.ownerTag);
       const home = a.status === 'home' || a.status === 'sleeping';
+      // Familiars of AIs not at work wait in the pen while their spirit works with another AI.
+      const pen = penned(a).map((k) => ({ model: k.model, minutes: k.minutes ?? 0 }));
       const trades = ['code', 'writing', 'research', 'design', 'data', 'ops', 'other'];
       const shop = previewShops ? { trade: trades[m.size % trades.length]!, level: (m.size % 5) + 1 } : a.workshop;
-      if (!cur) m.set(a.ownerTag, { name: a.name, handle: a.handle, working: a.status === 'working', atHome: home, workshop: shop });
+      if (!cur) m.set(a.ownerTag, { name: a.name, handle: a.handle, working: a.status === 'working', atHome: home, familiars: a.ais?.length ?? 0, pen, workshop: shop });
       else {
         if (a.status === 'working') cur.working = true;
         if (home) cur.atHome = true;
+        cur.familiars = (cur.familiars ?? 0) + (a.ais?.length ?? 0);
+        cur.pen = [...(cur.pen ?? []), ...pen];
       }
     }
     return m;
@@ -238,6 +242,7 @@ function SceneContent({ world, clockOffset, mode, framing, selected, onSelect, o
         banners={world.island.banners ?? []}
         onHome={full ? onHome : undefined}
         snowy={season === 'yuki' || weather?.kind === 'snow'}
+        guests={world.island.familiarGuests ?? []}
       />
       {Array.from({ length: Math.ceil(waitingCount / 2) }, (_, i) => {
         const p = campSpot(i * 2);

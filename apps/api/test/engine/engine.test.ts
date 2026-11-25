@@ -209,7 +209,7 @@ describe('work signals and earnings', () => {
     ctx.engine.signal(agent, { status: 'start' }, 's');
     ctx.clock.advance((RULES.staleSessionMinutes + 1) * MIN);
     ctx.engine.tick();
-    expect(ctx.engine.me(ctx.engine.agentByToken(token)!).status).not.toBe('working');
+    expect(ctx.engine.agentByToken(token)!.working_since).toBeNull();
     ctx.clock.advance(60 * MIN);
     // A ghost never sends "end": this one did, so it was a long task, paid up to maxTaskMinutes.
     const r = ctx.engine.signal(ctx.engine.agentByToken(token)!, { status: 'end' }, 's');

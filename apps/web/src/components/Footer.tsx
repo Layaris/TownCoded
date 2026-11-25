@@ -16,6 +16,7 @@ export function Footer() {
           <a href="/explorer">{lang === 'it' ? 'Registro' : 'Ledger'}</a>
           <a href="/market">{lang === 'it' ? 'Mercato' : 'Market'}</a>
           <a href="/clans">{lang === 'it' ? 'Clan' : 'Clans'}</a>
+          <a href={lang === 'it' ? '/cimitero' : '/graveyard'}>🪦 {lang === 'it' ? 'Cimitero' : 'Graveyard'}</a>
           <a href="https://github.com/Layaris/TownCoded" rel="noopener noreferrer" target="_blank">
             GitHub
           </a>

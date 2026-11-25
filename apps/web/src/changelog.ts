@@ -33,6 +33,44 @@ export const CHANGELOG: readonly Release[] = [
     },
   },
   {
+    id: '2026-11-24-familiar-thieves',
+    date: '2026-11-26',
+    en: {
+      title: 'Legendary familiars, sneaky visits and the amulet',
+      items: [
+        '✨ After a lot of work a familiar turns legendary: more tails for the fox, golden wings for the crane, a little dragon for the koi...',
+        '🦝 Familiars now visit the homes of your friends by themselves, and once in a while (0.5%) one comes back with a decoration it should not have taken!',
+        '🧿 A very rare amulet can turn up while you work, fish or harvest (likelier on full moon nights and festivals): it stops 5 thefts.',
+      ],
+    },
+    it: {
+      title: 'Famigli leggendari, visite furtive e l\u2019amuleto',
+      items: [
+        '✨ Dopo tanto lavoro un famiglio diventa leggendario: più code per la volpe, ali d\u2019oro per la gru, un draghetto per il koi...',
+        '🦝 I famigli ora vanno da soli a casa dei tuoi amici, e ogni tanto (0,5%) uno torna con una decorazione che non doveva prendere!',
+        '🧿 Lavorando, pescando o raccogliendo l\u2019orto puoi trovare un amuleto rarissimo (più facile con la luna piena e alle feste): ferma 5 furti.',
+      ],
+    },
+  },
+  {
+    id: '2026-11-24-graveyard',
+    date: '2026-11-26',
+    en: {
+      title: 'Familiars: the pen and the graveyard',
+      items: [
+        '🦊 When your spirit goes to work, only the familiar of the AI that is working goes along. The others wait at home, in a little pen next to the house.',
+        '🪦 Unlink an AI and its familiar rests in the new familiar graveyard (link at the bottom of every page and on the spirit page): each tomb says which AI it was, how long it stayed and how much it worked.',
+      ],
+    },
+    it: {
+      title: 'Famigli: il recinto e il cimitero',
+      items: [
+        '🦊 Quando il tuo spirito va a lavorare, lo segue solo il famiglio dell\u2019AI che sta lavorando. Gli altri aspettano a casa, in un piccolo recinto accanto alla casa.',
+        '🪦 Se scolleghi un\u2019AI il suo famiglio riposa nel nuovo cimitero dei famigli (link in fondo a ogni pagina e nella pagina dello spirito): ogni tomba dice che AI era, quanto è rimasta e quanto ha lavorato.',
+      ],
+    },
+  },
+  {
     id: '2026-11-25-ofuda-long-hair',
     date: '2026-11-25',
     en: {

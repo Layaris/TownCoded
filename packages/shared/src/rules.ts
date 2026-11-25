@@ -190,7 +190,30 @@ export const RULES = {
 
   // --- Familiars: each linked AI appears as a small companion that grows with that AI's minutes of work.
   /** Minutes of that AI's work to become young, then adult. */
-  familiarStages: [600, 3000],
+  /** ...and legendary (a special look per species: more tails, golden wings, a little dragon...). */
+  familiarStages: [600, 3000, 10_000],
+  /**
+   * Familiar outings: a familiar (young or older, its AI resting) may go and visit the home of a friend of its
+   * spirit (friendship points >= familiarOutingFriendPoints, both spirits giftMinAgeDays old), once a day, in the day
+   * hours of the town. Rolled by the cron every 10 minutes. When it comes back it may have stolen one item of that
+   * home (not pets, not listed or away items), unless the friend has an amulet.
+   */
+  familiarOutingChance: 0.005,
+  familiarOutingHours: [8, 22],
+  familiarOutingMinutes: 60,
+  familiarOutingFriendPoints: 5,
+  familiarStealChance: 0.005,
+  /**
+   * The amulet (omamori): very rare find while working (a session of amuletWorkMinMinutes+), fishing or harvesting.
+   * Lucky moments (full moon, a festival, a surprise event on the island, the 2 o'clock "hour of the ox") make it
+   * amuletLuckyBoost times likelier. It stops amuletCharges thefts by familiars; finding another refills it.
+   */
+  amuletCharges: 5,
+  amuletChance: { work: 0.001, fish: 0.002, garden: 0.003 },
+  amuletWorkMinMinutes: 10,
+  amuletLuckyBoost: 5,
+  /** Graveyard: how many resting familiars one page shows (newest first). */
+  graveyardPage: 60,
 
   // --- Surprise island events (rolled by the cron, every 10 minutes per inhabited island).
   eventChancePerTick: 0.02,

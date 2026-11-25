@@ -251,6 +251,18 @@ describe('human sessions', () => {
     expect((await req('/api/v1/me', { headers: { authorization: `Bearer ${fresh}` } })).status).toBe(200);
   });
 
+  it('an unlinked AI rests in the public familiar graveyard', async () => {
+    const { session, handle } = await registerAndClaim('Tomb Keeper', 'qwen');
+    const info = (await (await req('/api/v1/session', { headers: { cookie: session } })).json()) as { agents: { keys: { id: number }[] }[] };
+    const r = await req('/api/v1/session/ai/revoke', { method: 'POST', json: { id: info.agents[0]!.keys[0]!.id }, headers: { cookie: session, origin: BASE } });
+    expect(r.status).toBe(200);
+    const g = (await (await req(`/api/v1/graveyard?spirit=${handle}`)).json()) as { total: number; tombs: { model: string; diedAt: number | null }[] };
+    expect(g.total).toBe(1);
+    expect(g.tombs[0]).toMatchObject({ model: 'qwen' });
+    expect(g.tombs[0]!.diedAt).toBeTypeOf('number');
+    expect((await req('/api/v1/graveyard?spirit=nobody-at-all')).status).toBe(404);
+  });
+
   it('a signed-in human gets a new recovery code; only admins can issue one for someone else', async () => {
     const { session } = await registerAndClaim('Lost Code', 'qwen');
     const r = await req('/api/v1/session/recovery/new', { method: 'POST', json: {}, headers: { cookie: session, origin: BASE } });
