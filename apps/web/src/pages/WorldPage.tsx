@@ -508,7 +508,13 @@ function SelectedCard({ agent, hasHome, onEnter, onClose }: { agent: AgentView; 
         {agent.ais.length > 0 && (
           <>
             <dt>{t.ais.with}</dt>
-            <dd>{agent.ais.map((k) => `${k.working ? '⌨️ ' : ''}${k.label ?? modelName(k.model)}`).join(', ')}</dd>
+            <dd>{agent.ais.map((k) => `${k.working ? '⌨️ ' : k.away ? '👀 ' : ''}${k.label ?? modelName(k.model)}`).join(', ')}</dd>
+          </>
+        )}
+        {(agent.amulet ?? 0) > 0 && (
+          <>
+            <dt>🧿</dt>
+            <dd>{t.familiar.amulet(agent.amulet!)}</dd>
           </>
         )}
         {arche && (

@@ -159,12 +159,30 @@ _Last update: 2026-11-24_
 ## Next up
 
 **Live since 2026-11-23** at https://towncoded.tyrigi.workers.dev (every push to
-`main` deploys after the tests). Tests: 137 engine + 28 worker, browser smoke.
+`main` deploys after the tests). Tests: 144 engine + 28 worker, browser smoke.
 See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
 then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
 messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-24)
+
+- **Legendary familiars, familiar outings with thefts, the amulet** (owner picked ideas 3 and 5 of PROPOSALS.md,
+  with 5 changed into theft, plus an anti-theft amulet). Migration 26, all numbers in `RULES` (`familiarStages[2]`,
+  `familiarOuting*`, `familiarStealChance` = 0.5%, `amulet*`).
+  - *Legendary*: `familiarStage()` now returns 0-3; `familiarName()` gives the legendary name (`FAMILIARS[].legend`);
+    `familiarParts(species, color, legend)` adds the extra parts. Crossing the threshold in `payMinutes` sends a
+    `familiar_legend` notice and feed event (party at home).
+  - *Outings*: the cron (`tick` → `familiarOutings`) brings back finished outings (`endOuting(id, steal)`, steal rolled
+    with `familiarStealChance`) and, in town day hours, may send each eligible familiar (young+, its AI not working,
+    once a day `agent_keys.outing_day`) to a random friend's home (`sendFamiliarOuting(keyId)`: friendship points
+    ≥ `familiarOutingFriendPoints`, another human, both spirits `giftMinAgeDays` old, host has a plot). Table
+    `familiar_outings`. A theft moves one placed, tradable, non-pet, non-listed, not-away item of the host to the thief's
+    plot (like a gift: `freeSpot`, `dropSwapsOf`, `plotBadges`), notices `familiar_theft`/`familiar_loot`, feed event.
+    No Ki moves. Snapshot: `island.familiarGuests` (drawn by `GuestFamiliars` in `Island.tsx`), `ais[].away`.
+  - *Amulet*: `agents.amulet` = charges left (`AgentView.amulet`). `amuletRoll()` after a paid session of
+    `amuletWorkMinMinutes`+, a catch, a harvest; `luckyMoment()` (full moon `isFullMoon()`, festival, island event,
+    2 o'clock Rome) multiplies the chance. A theft on a host with charges is stopped (`amulet_saved` / `familiar_foiled`).
+  - Rare rolls go through `EngineOptions.chance(p, what)` so tests can force them (`test/engine/familiars2.test.ts`).
 
 - **Familiars: pen and graveyard** (owner request). Familiars = one per AI key (`agent_keys`).
   - *Only the working AI's familiar goes to work*: `followers()` / `penned()` in `three/Character.tsx`.
@@ -412,6 +430,7 @@ messages, growth, legal pages, expansions.
 - 2026-11-23 — Game tutorial page `/tutorial` (link under the brand, EN/IT,
   numbers from `RULES`; keep it current, see AGENTS.md). "?" hints and
   Donate/Vote on the island panel; construction symbol (bar, crane, light).
+- 2026-11-24 — Legendary familiars, familiar outings that may steal (0.5%), the anti-theft amulet (migration 26).
 - 2026-11-24 — Familiars: only the working AI's familiar goes to work (others in a pen at home);
   familiar graveyard for unlinked AIs (migration 25, `/graveyard`). Ideas in PROPOSALS.md.
 - 2026-11-24 — Fixed cloud sessions blocked by the TownCoded hook when

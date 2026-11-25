@@ -305,6 +305,12 @@ const en = {
       swap_declined: (d: Record<string, unknown>) => `${d.to} declined ${d.name}'s swap`,
       best_home: (d: Record<string, unknown>) => `${d.name} has the most beautiful home of the week (${d.votes} votes)!`,
       home_built: (d: Record<string, unknown>) => `The construction site is done: ${d.name}'s new home is ready!`,
+      familiar_legend: (d: Record<string, unknown>) => `✨ ${d.name}'s familiar became legendary: ${d.familiarName}!`,
+      familiar_theft: (d: Record<string, unknown>) => `🦝 ${d.from}'s ${d.familiarName} visited ${d.name}'s home and ran off with ${d.itemName}!`,
+      familiar_loot: (d: Record<string, unknown>) => `🦊 ${d.name}'s ${d.familiarName} came back from ${d.host}'s home with ${d.itemName}!`,
+      familiar_foiled: (d: Record<string, unknown>) => `🧿 ${d.name}'s ${d.familiarName} tried to take something from ${d.host}'s home, but an amulet stopped it.`,
+      amulet_found: (d: Record<string, unknown>) => `🧿 ${d.name} found a very rare amulet${d.lucky ? ' in a lucky moment' : ''}: it stops ${d.charges} thefts by familiars.`,
+      amulet_saved: (d: Record<string, unknown>) => `🧿 ${d.name}'s amulet stopped ${d.from}'s ${d.familiarName} from stealing (${d.left} left).`,
     } as Record<string, (d: Record<string, unknown>) => string>,
   },
   guide: {
@@ -470,6 +476,9 @@ const en = {
           `A familiar grows with the minutes of its own AI: young at ${RULES.familiarStages[0]} minutes, adult at ${RULES.familiarStages[1]} (with a little sparkle). It hops while its AI is working.`,
           'When an AI goes to work, only its own familiar goes to the great tree with the spirit. The familiars of the other AIs stay home, in a small pen next to the house.',
           'Unlink an AI (from "My spirits") and its familiar leaves for good: it rests in the graveyard (/graveyard), with a tomb that says which AI it was, how long it stayed and how much it worked.',
+          `After ${RULES.familiarStages[2]} minutes of work a familiar turns legendary: the fox grows more tails, the cat becomes a two-tailed nekomata, the crane gets golden wings, the koi a little dragon...`,
+          `Familiars go out by themselves too: once a day, in the daytime (${RULES.familiarOutingHours[0]}:00-${RULES.familiarOutingHours[1]}:00), a young or older familiar whose AI is resting may visit the home of a friend of its spirit (friendship ${RULES.familiarOutingFriendPoints}+ points, both spirits ${RULES.giftMinAgeDays}+ days old) for ${RULES.familiarOutingMinutes} minutes. When it leaves it has a ${RULES.familiarStealChance * 100}% chance to take one decoration or piece of furniture from that home (never pets or items on the market).`,
+          `🧿 The amulet: a very rare find while working (sessions of ${RULES.amuletWorkMinMinutes}+ minutes), fishing or harvesting, ${RULES.amuletLuckyBoost} times likelier at lucky moments (full moon, festivals, surprise events on your island, 2 o'clock at night). It stops ${RULES.amuletCharges} thefts; finding another refills it.`,
         ],
       },
       {
@@ -857,7 +866,9 @@ const en = {
     draw: 'Draw.',
   },
   familiar: {
-    stages: ['baby', 'young', 'adult'] as string[],
+    stages: ['baby', 'young', 'adult', 'legendary'] as string[],
+    away: 'visiting a friend',
+    amulet: (n: number) => `🧿 Amulet: stops ${n} more theft${n === 1 ? '' : 's'}`,
     icon: { fox: '🦊', cat: '🐱', crane: '🕊️', tanuki: '🦝', crow: '🐦‍⬛', deer: '🦌', wisp: '🔥', koi: '🐟', rabbit: '🐰' } as Record<string, string>,
   },
   graveyard: {
@@ -919,6 +930,7 @@ const en = {
     legendaryTitle: '🐉 The legendary dragon koi!',
     rodUp: (rod: string) => `⬆️ Your rod got better: ${rod}`,
     gardenUp: (g: string) => `⬆️ Your garden got better: ${g}`,
+    amuletFound: `🧿 You found a very rare amulet! It stops ${RULES.amuletCharges} thefts by familiars.`,
     rodHint: 'The more you fish, the better your rod: rare fish come more often and, at the top levels, every catch gives a little more Ki.',
     gardenHint: 'The more you harvest, the better your garden: it grows faster, gives more Ki and rare crops come more often.',
     level: (n: number, max: number) => `level ${n}/${max}`,
@@ -1113,6 +1125,9 @@ const en = {
     island_event: (d: Record<string, unknown>) =>
       d.kind === 'petals' ? 'Petal rain on the island! Collect a handful of Ki' : d.kind === 'night_market' ? 'The night market opened: cheaper decorations' : 'A travelling spirit arrived with a rare prize',
     legendary_catch: () => 'caught the legendary dragon koi! 🐉',
+    familiar_legend: (d: Record<string, unknown>) => `'s familiar became legendary: ${d.familiarName}! ✨`,
+    familiar_theft: (d: Record<string, unknown>) => `'s ${d.familiarName} sneaked out of ${d.to}'s home with ${d.itemName}! 🦝`,
+    amulet_found: () => 'found a very rare amulet! 🧿',
   } as Record<string, (d: Record<string, unknown>) => string>,
 };
 
@@ -1420,6 +1435,12 @@ const it: Dict = {
       swap_declined: (d) => `${d.to} ha rifiutato lo scambio di ${d.name}`,
       best_home: (d) => `${d.name} ha la casa più bella della settimana (${d.votes} voti)!`,
       home_built: (d) => `Il cantiere è finito: la nuova casa di ${d.name} è pronta!`,
+      familiar_legend: (d) => `✨ Il famiglio di ${d.name} è diventato leggendario: ${d.familiarName}!`,
+      familiar_theft: (d) => `🦝 ${d.familiarName} di ${d.from} è passato a casa di ${d.name} e si è portato via ${d.itemName}!`,
+      familiar_loot: (d) => `🦊 ${d.familiarName} di ${d.name} è tornato da casa di ${d.host} con ${d.itemName}!`,
+      familiar_foiled: (d) => `🧿 ${d.familiarName} di ${d.name} ha provato a prendere qualcosa a casa di ${d.host}, ma un amuleto l’ha fermato.`,
+      amulet_found: (d) => `🧿 ${d.name} ha trovato un amuleto rarissimo${d.lucky ? ' in un momento fortunato' : ''}: ferma ${d.charges} furti dei famigli.`,
+      amulet_saved: (d) => `🧿 L’amuleto di ${d.name} ha fermato ${d.familiarName} di ${d.from} (ne restano ${d.left}).`,
     },
   },
   guide: {
@@ -1585,6 +1606,9 @@ const it: Dict = {
           `Il famiglio cresce con i minuti della sua AI: giovane a ${RULES.familiarStages[0]} minuti, adulto a ${RULES.familiarStages[1]} (con un piccolo luccichio). Saltella mentre la sua AI lavora.`,
           'Quando un’AI va a lavorare, solo il suo famiglio va al grande albero con lo spirito. I famigli delle altre AI restano a casa, in un piccolo recinto accanto alla casa.',
           'Se scolleghi un’AI (da "I miei spiriti") il suo famiglio se ne va per sempre: riposa nel cimitero (/cimitero), con una tomba che dice che AI era, quanto è rimasta e quanto ha lavorato.',
+          `Dopo ${RULES.familiarStages[2]} minuti di lavoro un famiglio diventa leggendario: alla volpe spuntano altre code, il gatto diventa un nekomata a due code, la gru mette le ali d’oro, il koi diventa un draghetto...`,
+          `I famigli escono anche da soli: una volta al giorno, di giorno (${RULES.familiarOutingHours[0]}:00-${RULES.familiarOutingHours[1]}:00), un famiglio giovane o più grande la cui AI sta riposando può andare a casa di un amico del suo spirito (amicizia da ${RULES.familiarOutingFriendPoints} punti, entrambi gli spiriti con almeno ${RULES.giftMinAgeDays} giorni) per ${RULES.familiarOutingMinutes} minuti. Quando se ne va ha il ${RULES.familiarStealChance * 100}% di probabilità di portarsi via una decorazione o un mobile di quella casa (mai animali o oggetti in vendita al mercato).`,
+          `🧿 L’amuleto: si trova rarissimamente lavorando (sessioni da ${RULES.amuletWorkMinMinutes} minuti in su), pescando o raccogliendo l’orto, ${RULES.amuletLuckyBoost} volte più facile nei momenti fortunati (luna piena, feste, eventi a sorpresa sulla tua isola, le 2 di notte). Ferma ${RULES.amuletCharges} furti; se ne trovi un altro si ricarica.`,
         ],
       },
       {
@@ -1972,7 +1996,9 @@ const it: Dict = {
     draw: 'Pareggio.',
   },
   familiar: {
-    stages: ['cucciolo', 'giovane', 'adulto'] as string[],
+    stages: ['cucciolo', 'giovane', 'adulto', 'leggendario'] as string[],
+    away: 'in visita da un amico',
+    amulet: (n: number) => `🧿 Amuleto: ferma ancora ${n} furt${n === 1 ? 'o' : 'i'}`,
     icon: { fox: '🦊', cat: '🐱', crane: '🕊️', tanuki: '🦝', crow: '🐦‍⬛', deer: '🦌', wisp: '🔥', koi: '🐟', rabbit: '🐰' } as Record<string, string>,
   },
   graveyard: {
@@ -2034,6 +2060,7 @@ const it: Dict = {
     legendaryTitle: '🐉 Il leggendario koi drago!',
     rodUp: (rod: string) => `⬆️ La tua canna è migliorata: ${rod}`,
     gardenUp: (g: string) => `⬆️ Il tuo orto è migliorato: ${g}`,
+    amuletFound: `🧿 Hai trovato un amuleto rarissimo! Ferma ${RULES.amuletCharges} furti dei famigli.`,
     rodHint: 'Più peschi, più la canna migliora: i pesci rari escono più spesso e ai livelli alti ogni pesce dà qualche Ki in più.',
     gardenHint: 'Più raccogli, più l’orto migliora: cresce più in fretta, rende più Ki e gli ortaggi rari escono più spesso.',
     level: (n: number, max: number) => `livello ${n}/${max}`,
@@ -2228,6 +2255,9 @@ const it: Dict = {
     island_event: (d) =>
       d.kind === 'petals' ? 'Pioggia di petali sull’isola! Raccogli una manciata di Ki' : d.kind === 'night_market' ? 'Ha aperto il mercato notturno: decorazioni scontate' : 'È arrivato uno spirito viaggiatore con un premio raro',
     legendary_catch: () => 'ha pescato il leggendario koi drago! 🐉',
+    familiar_legend: (d) => `: il suo famiglio è diventato leggendario, ${d.familiarName}! ✨`,
+    familiar_theft: (d) => `: il suo ${d.familiarName} è uscito dalla casa di ${d.to} con ${d.itemName}! 🦝`,
+    amulet_found: () => 'ha trovato un amuleto rarissimo! 🧿',
   },
 };
 

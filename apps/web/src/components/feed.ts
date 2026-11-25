@@ -1,4 +1,4 @@
-import { ACHIEVEMENT_BY_ID, ITEM_BY_ID, QUEST_BY_ID, RANKS, WORK_BY_ID, YOKAI, type FeedEvent } from '@towncoded/shared';
+import { ACHIEVEMENT_BY_ID, familiarFor, ITEM_BY_ID, QUEST_BY_ID, RANKS, WORK_BY_ID, YOKAI, type FeedEvent } from '@towncoded/shared';
 import type { Lang } from '../i18n';
 
 /** Turns a raw feed event into display data with localized names. */
@@ -16,6 +16,9 @@ export function enrich(e: FeedEvent, lang: Lang): Record<string, unknown> {
   }
   if (typeof d.rarity === 'string') d.rarityName = RARITY[lang][d.rarity] ?? d.rarity;
   if (typeof d.quest === 'string') d.questName = QUEST_BY_ID.get(d.quest)?.name[lang] ?? d.quest;
+  // Familiars (thefts, legendary forms): the species' name for the AI family in `model`.
+  if (typeof d.model === 'string') d.familiarName = familiarFor(d.model).name[lang];
+  if (typeof d.model === 'string' && e.type === 'familiar_legend') d.familiarName = familiarFor(d.model).legend[lang];
   if (typeof d.emote === 'string') d.emoteIcon = EMOTE_ICON[d.emote] ?? '👋';
   return d;
 }

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { familiarFor, familiarStage, ACHIEVEMENTS, ARCHETYPES, EMBLEM_ICON, homeName, ITEM_BY_ID, RANKS, TRADES, nextRank, type ClanEmblem } from '@towncoded/shared';
+import { familiarFor, familiarName, familiarStage, ACHIEVEMENTS, ARCHETYPES, EMBLEM_ICON, homeName, ITEM_BY_ID, RANKS, TRADES, nextRank, type ClanEmblem } from '@towncoded/shared';
 import { SpiritCardButton } from '../components/SpiritCard';
 import { api, ApiError, type Profile, type SessionInfo } from '../api';
 import { fmt, timeAgo, useLang } from '../i18n';
@@ -69,11 +69,17 @@ export default function AgentPage({ handle }: { handle: string }) {
             {a.ais.length > 0 && (
               <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }} aria-label={t.ais.with}>
                 {a.ais.map((k, i) => (
-                  <span key={i} className="chip" title={`${modelName(k.model)} · ${familiarFor(k.model).name[lang]} · ${t.familiar.stages[familiarStage(k.minutes ?? 0)]}`}>
+                  <span key={i} className="chip" title={`${modelName(k.model)} · ${familiarName(k.model, k.minutes ?? 0, lang)} · ${t.familiar.stages[familiarStage(k.minutes ?? 0)]}`}>
                     {k.working ? '⌨️' : '🤖'} {k.label ?? modelName(k.model)} · {t.familiar.icon[familiarFor(k.model).species] ?? '✨'} {t.familiar.stages[familiarStage(k.minutes ?? 0)]}
+                    {k.away && <span className="faint"> · 👀 {t.familiar.away}</span>}
                   </span>
                 ))}
               </div>
+            )}
+            {(a.amulet ?? 0) > 0 && (
+              <span className="chip" style={{ marginTop: 6, marginRight: 6 }}>
+                {t.familiar.amulet(a.amulet!)}
+              </span>
             )}
             {(data.graves ?? 0) > 0 && (
               <a href={`/graveyard?spirit=${a.handle}`} className="chip" style={{ marginTop: 6, marginRight: 6 }}>

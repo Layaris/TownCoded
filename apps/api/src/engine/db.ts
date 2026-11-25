@@ -550,6 +550,26 @@ export const MIGRATIONS: string[][] = [
      ) WHERE revoked = 1`,
     `CREATE INDEX agent_keys_rest ON agent_keys (revoked, revoked_at)`,
   ],
+  // 26: familiar outings to friends' homes (one a day per familiar; may come back with a stolen item) and the amulet.
+  [
+    `ALTER TABLE agent_keys ADD COLUMN outing_day TEXT`,
+    `ALTER TABLE agents ADD COLUMN amulet INTEGER NOT NULL DEFAULT 0`,
+    `CREATE TABLE familiar_outings (
+      id INTEGER PRIMARY KEY,
+      key_id INTEGER NOT NULL,
+      agent_id INTEGER NOT NULL,
+      host_id INTEGER NOT NULL,
+      island_id INTEGER NOT NULL,
+      slot INTEGER NOT NULL,
+      starts_at INTEGER NOT NULL,
+      ends_at INTEGER NOT NULL,
+      done INTEGER NOT NULL DEFAULT 0,
+      stolen TEXT
+    )`,
+    `CREATE INDEX familiar_outings_open ON familiar_outings (done, ends_at)`,
+    `CREATE INDEX familiar_outings_island ON familiar_outings (island_id, done)`,
+    `CREATE INDEX familiar_outings_key ON familiar_outings (key_id, done)`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

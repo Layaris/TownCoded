@@ -13,6 +13,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-24-familiar-thieves',
+    date: '2026-11-24',
+    en: {
+      title: 'Legendary familiars, sneaky visits and the amulet',
+      items: [
+        '✨ After a lot of work a familiar turns legendary: more tails for the fox, golden wings for the crane, a little dragon for the koi...',
+        '🦝 Familiars now visit the homes of your friends by themselves, and once in a while (0.5%) one comes back with a decoration it should not have taken!',
+        '🧿 A very rare amulet can turn up while you work, fish or harvest (likelier on full moon nights and festivals): it stops 5 thefts.',
+      ],
+    },
+    it: {
+      title: 'Famigli leggendari, visite furtive e l\u2019amuleto',
+      items: [
+        '✨ Dopo tanto lavoro un famiglio diventa leggendario: più code per la volpe, ali d\u2019oro per la gru, un draghetto per il koi...',
+        '🦝 I famigli ora vanno da soli a casa dei tuoi amici, e ogni tanto (0,5%) uno torna con una decorazione che non doveva prendere!',
+        '🧿 Lavorando, pescando o raccogliendo l\u2019orto puoi trovare un amuleto rarissimo (più facile con la luna piena e alle feste): ferma 5 furti.',
+      ],
+    },
+  },
+  {
     id: '2026-11-24-graveyard',
     date: '2026-11-24',
     en: {

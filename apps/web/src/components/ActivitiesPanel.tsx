@@ -112,9 +112,9 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
         title: r.legendary ? a.legendaryTitle : (kind?.name[lang] ?? ''),
         ki: Number(r.ki),
         isNew: Boolean(r.newSpecies),
-        up: rodUp ? a.rodUp(`${rodUp.icon} ${rodUp.name[lang]}`) : undefined,
+        up: [rodUp ? a.rodUp(`${rodUp.icon} ${rodUp.name[lang]}`) : '', r.amulet ? a.amuletFound : ''].filter(Boolean).join(' · ') || undefined,
       });
-      play(rodUp ? 'levelup' : Number(r.tier) >= 2 ? 'rare' : 'catch');
+      play(rodUp || r.amulet ? 'levelup' : Number(r.tier) >= 2 ? 'rare' : 'catch');
     } catch (e) {
       setFishOut(fail(e));
     }
@@ -134,9 +134,9 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
           title: crop?.name[lang] ?? '',
           ki: Number(r.ki),
           isNew: Boolean(r.newCrop),
-          up: up ? a.gardenUp(`${up.icon} ${up.name[lang]}`) : undefined,
+          up: [up ? a.gardenUp(`${up.icon} ${up.name[lang]}`) : '', r.amulet ? a.amuletFound : ''].filter(Boolean).join(' · ') || undefined,
         });
-        play(up ? 'levelup' : 'harvest');
+        play(up || r.amulet ? 'levelup' : 'harvest');
       }
     } catch (e) {
       setGardenOut(fail(e));

@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Billboard, Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
-import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, familiarFor, familiarStage, type IslandEvent, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
+import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, familiarFor, familiarStage, type FamiliarGuest, type IslandEvent, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
 import { DECOR_SPOTS, bannerParts, decorParts, eventParts, familiarParts, gardenParts, homeParts, penParts, petParts, snowCap, treeParts, workParts } from './models';
 import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, plotPlacement, plotToWorld, polar, workPlace } from './layout';
 import { Terrain } from './Terrain';
@@ -45,9 +45,11 @@ interface IslandProps {
   onHome?: (ownerTag: string) => void;
   /** Winter or snowing where the viewer is: snow rests on the roofs. */
   snowy?: boolean;
+  /** Familiars of friends visiting homes on this island. */
+  guests?: FamiliarGuest[];
 }
 
-export function Island({ residents, ascension, plots, completed, work, season, night, lang, seed, showLabels, compact = false, focusTag = null, event = null, banners = [], onHome, snowy = false }: IslandProps) {
+export function Island({ residents, ascension, plots, completed, work, season, night, lang, seed, showLabels, compact = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
   const done = useMemo(() => new Set(completed), [completed]);
   const plotKey = plots.map((p) => `${p.slot}:${p.color}`).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -59,7 +61,17 @@ export function Island({ residents, ascension, plots, completed, work, season, n
       <GreatTree season={season} />
       <Scenery season={season} seed={seed} />
       {plots.map((p) => (
-        <Plot key={p.slot} plot={p} season={season} night={night} resident={residents?.get(p.ownerTag)} showLabel={showLabels && (!compact || p.ownerTag === focusTag)} onHome={onHome} snowy={snowy} />
+        <Plot
+          key={p.slot}
+          plot={p}
+          season={season}
+          night={night}
+          resident={residents?.get(p.ownerTag)}
+          showLabel={showLabels && (!compact || p.ownerTag === focusTag)}
+          onHome={onHome}
+          snowy={snowy}
+          guests={guests.filter((g) => g.slot === p.slot)}
+        />
       ))}
       <Works done={done} night={night} />
       {work && <Construction work={work} lang={lang} showLabel={showLabels && !compact} />}
@@ -160,7 +172,25 @@ function Scenery({ season, seed }: { season: SeasonTheme; seed: string }) {
   );
 }
 
-function Plot({ plot, season, night, resident, showLabel, onHome, snowy }: { plot: PlotView; season: SeasonTheme; night: number; resident?: Resident; showLabel: boolean; onHome?: (ownerTag: string) => void; snowy?: boolean }) {
+function Plot({
+  plot,
+  season,
+  night,
+  resident,
+  showLabel,
+  onHome,
+  snowy,
+  guests = [],
+}: {
+  plot: PlotView;
+  season: SeasonTheme;
+  night: number;
+  resident?: Resident;
+  showLabel: boolean;
+  onHome?: (ownerTag: string) => void;
+  snowy?: boolean;
+  guests?: FamiliarGuest[];
+}) {
   const place = plotPlacement(plot.slot);
   const home = plotToWorld(plot.slot, 0, -1.1);
   const sign = plotToWorld(plot.slot, 1.9, 2.1);
@@ -194,6 +224,7 @@ function Plot({ plot, season, night, resident, showLabel, onHome, snowy }: { plo
       {plot.build && <HomeSite at={home} ry={place.ry} build={plot.build} showLabel={showLabel} />}
       {(plot.sets?.length ?? 0) > 0 && <SetOrbs at={home} colors={plot.sets!.map((s) => COLLECTION_BY_ID.get(s)?.color ?? '#ffffff')} />}
       {plot.spotlight && <Spotlight at={home} />}
+      {guests.length > 0 && <GuestFamiliars slot={plot.slot} ry={place.ry} guests={guests} showLabel={showLabel} />}
       {(resident?.familiars ?? 0) >= 2 && <FamiliarPen at={plotToWorld(plot.slot, -1.3, 1.6)} ry={place.ry} familiars={resident?.pen ?? []} />}
       {(plot.garden ?? 0) > 0 && (
         <group position={plotToWorld(plot.slot, 1.5, 1.6)} rotation={[0, place.ry, 0]}>
@@ -452,7 +483,8 @@ function FamiliarPen({ at, ry, familiars }: { at: THREE.Vector3; ry: number; fam
 
 function PenFamiliar({ model, minutes, index }: { model: string; minutes: number; index: number }) {
   const f = familiarFor(model);
-  const scale = [0.6, 0.72, 0.85][familiarStage(minutes)]!;
+  const stage = familiarStage(minutes);
+  const scale = [0.6, 0.72, 0.85, 0.95][stage]!;
   const flying = f.species === 'crane' || f.species === 'crow' || f.species === 'koi' || f.species === 'wisp';
   const ref = useRef<THREE.Group>(null);
   const st = useRef({ x: index % 2 ? 0.3 : -0.3, z: index < 2 ? -0.2 : 0.2, gx: 0, gz: 0, next: 0, phase: index * 1.3 });
@@ -481,7 +513,30 @@ function PenFamiliar({ model, minutes, index }: { model: string; minutes: number
   });
   return (
     <group ref={ref}>
-      <Vox model={`familiar:${f.species}:${f.color}`} parts={() => familiarParts(f.species, f.color)} scale={scale} />
+      <Vox model={`familiar:${f.species}:${f.color}${stage === 3 ? ':legend' : ''}`} parts={() => familiarParts(f.species, f.color, stage === 3)} scale={scale} />
+    </group>
+  );
+}
+
+/**
+ * Familiars of friends visiting this home: they sniff around in front of it (one may leave with an item).
+ * A small "👀" bubble tells whose familiar it is.
+ */
+function GuestFamiliars({ slot, ry, guests, showLabel }: { slot: number; ry: number; guests: FamiliarGuest[]; showLabel: boolean }) {
+  return (
+    <group position={plotToWorld(slot, 0.9, 0.3)} rotation={[0, ry, 0]}>
+      {guests.slice(0, 3).map((g, i) => (
+        <group key={`${g.model}-${g.from}-${i}`} position={[(i - (Math.min(guests.length, 3) - 1) / 2) * 0.7, 0, 0]}>
+          <PenFamiliar model={g.model} minutes={g.minutes} index={i} />
+          {showLabel && (
+            <Html position={[0, 0.9, 0]} center zIndexRange={[11, 0]} style={{ pointerEvents: 'none' }}>
+              <div className="label3d">
+                <span className="tag">👀 {g.from}</span>
+              </div>
+            </Html>
+          )}
+        </group>
+      ))}
     </group>
   );
 }

@@ -40,7 +40,7 @@ export interface SceneProps {
 const CENTER = new THREE.Vector3(0, 0, 0);
 
 /** Feed events that throw a party: over the spirit's home, or in the island centre for shared wins. */
-const PARTY_AT_HOME = new Set(['rank_up', 'home', 'legendary_catch', 'best_home']);
+const PARTY_AT_HOME = new Set(['rank_up', 'home', 'legendary_catch', 'best_home', 'familiar_legend', 'amulet_found']);
 const PARTY_AT_CENTER = new Set(['work_done', 'raid_defeated', 'island_event']);
 const PARTY_BADGES = new Set(['fish_album', 'crop_album', 'daily_regular', 'clan_war_win', 'weekly_champion']);
 const PARTY_MS = 14_000;
@@ -233,6 +233,7 @@ function SceneContent({ world, clockOffset, mode, selected, onSelect, onIsland, 
         banners={world.island.banners ?? []}
         onHome={full ? onHome : undefined}
         snowy={season === 'yuki' || weather?.kind === 'snow'}
+        guests={world.island.familiarGuests ?? []}
       />
       {Array.from({ length: Math.ceil(waitingCount / 2) }, (_, i) => {
         const p = campSpot(i * 2);

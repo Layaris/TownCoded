@@ -106,7 +106,8 @@ function Grave({ tomb, x, z, index, selected, onSelect, label }: { tomb: TombVie
   const stage = familiarStage(tomb.minutes);
   const ghost = useRef<THREE.Group>(null);
   const [hover, setHover] = useState(false);
-  const geo = useMemo(() => voxGeometry(`familiar:${f.species}:${f.color}`, () => familiarParts(f.species, f.color)), [f.species, f.color]);
+  const legend = stage === 3;
+  const geo = useMemo(() => voxGeometry(`familiar:${f.species}:${f.color}${legend ? ':legend' : ''}`, () => familiarParts(f.species, f.color, legend)), [f.species, f.color, legend]);
   useFrame(({ clock }) => {
     const g = ghost.current;
     if (!g) return;
@@ -134,7 +135,7 @@ function Grave({ tomb, x, z, index, selected, onSelect, label }: { tomb: TombVie
     >
       <Vox model={`tomb:${f.color}`} parts={() => tombParts(f.color)} />
       <Vox model={`familiar:${f.species}:#a7abb4`} parts={() => familiarParts(f.species, '#a7abb4')} position={[0, 0.18, 0.5]} scale={0.5} />
-      <group ref={ghost} position={[0, 1.75, -0.1]} scale={[0.8, 0.95, 1.1][stage]!}>
+      <group ref={ghost} position={[0, 1.75, -0.1]} scale={[0.8, 0.95, 1.1, 1.2][stage]!}>
         <mesh geometry={geo} material={ghostMaterial(f.color)} />
         <sprite position={[0, 0.3, 0]} scale={[1.4, 1.4, 1]}>
           <spriteMaterial map={glowTexture()} color={f.color} transparent opacity={0.45} depthWrite={false} blending={THREE.AdditiveBlending} />

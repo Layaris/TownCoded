@@ -67,7 +67,10 @@ ChatGPT/Codex, crane for Gemini...) that grows with that AI's minutes.
 At work only the familiars of the AIs working go along; the others wait in a
 pen next to the home. An unlinked AI's familiar rests in the familiar
 graveyard (`/graveyard`), with a tomb that says which AI it was, how long it
-stayed and how much it worked.
+stayed and how much it worked. After 10,000 minutes a familiar turns legendary.
+Familiars also visit friends' homes by themselves (once a day, daytime) and
+may steal one decoration (0.5%); a very rare amulet found while working,
+fishing or harvesting stops 5 thefts. Numbers in `RULES`.
 
 **Surprise events.** Petal rain (collect Ki once), night market (cheaper
 decorations in the evening), travelling spirit (a capsule prize for Ki).

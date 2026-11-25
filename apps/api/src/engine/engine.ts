@@ -74,6 +74,7 @@ import {
   completedCollections,
   COLLECTION_BY_ID,
   type GraveyardView,
+  isFullMoon,
 } from '@towncoded/shared';
 import { migrate, type Row, type SqlValue, type Storage } from './db.js';
 import { isPushEndpoint } from '../push.js';
@@ -112,6 +113,8 @@ export interface EngineOptions {
   timezone?: string;
   /** Public base URL used in links handed to agents. */
   baseUrl?: string;
+  /** Rolls a rare chance (familiar outings, thefts, amulets). Tests force it; the default is a fair dice. */
+  chance?: (p: number, what: string) => boolean;
 }
 
 interface AgentRow extends Row {
@@ -195,6 +198,7 @@ export class Engine {
   ) {
     this.sql = storage.sql;
     this.now = opts.now ?? Date.now;
+    this.chance = opts.chance ?? ((p) => randomInt(1_000_000) < p * 1_000_000);
     this.tz = opts.timezone ?? TOWN_TIMEZONE;
     this.baseUrl = (opts.baseUrl ?? 'https://towncoded.example').replace(/\/+$/, '');
     migrate(storage);
@@ -1739,7 +1743,17 @@ export class Engine {
     );
     if (minutes > 0) this.run(`UPDATE agents SET minutes = minutes + ? WHERE id = ?`, minutes, a.id);
     if (minutes > 0) this.boardAdd(a.id, Number(row?.minutes ?? 0), minutes);
-    if (minutes > 0 && this.payingKey != null) this.run(`UPDATE agent_keys SET minutes = minutes + ? WHERE id = ? AND agent_id = ?`, minutes, this.payingKey, a.id);
+    if (minutes > 0 && this.payingKey != null) {
+      const before = this.get<{ minutes: number; model: string; label: string | null }>(`SELECT minutes, model, label FROM agent_keys WHERE id = ? AND agent_id = ?`, this.payingKey, a.id);
+      this.run(`UPDATE agent_keys SET minutes = minutes + ? WHERE id = ? AND agent_id = ?`, minutes, this.payingKey, a.id);
+      // The familiar of this AI reaches its legendary form: a notice and a party at home.
+      const legend = RULES.familiarStages[2]!;
+      if (before && Number(before.minutes) < legend && Number(before.minutes) + minutes >= legend) {
+        this.notify(a.owner_id, 'familiar_legend', { agent: a.handle, name: a.name, model: before.model, ai: before.label ?? before.model });
+        this.event(islandId, 'familiar_legend', a.id, { model: before.model });
+      }
+    }
+    if (minutes >= RULES.amuletWorkMinMinutes) this.amuletRoll(a, 'work', islandId);
     if (earned > 0) this.transfer('work', 'mint', `agent:${a.id}`, earned, `${minutes} min`);
     if (Number(row?.minutes ?? 0) + minutes >= RULES.marathonMinutes) this.award(a.id, 'marathon', islandId);
     if (a.clan_id != null && minutes > 0) {
@@ -2689,6 +2703,7 @@ export class Engine {
   // Clan wars: every week clans are paired and compare the capped time their members worked.
 
   private payingKey: number | null = null;
+  private readonly chance: (p: number, what: string) => boolean;
 
   /** The 7 day keys of a week number (noon of each day, away from time-zone edges). */
   private daysOfWeek(week: number): string[] {
@@ -2836,6 +2851,141 @@ export class Engine {
     return ev;
   }
 
+  // ---------------------------------------------------------------------------
+  // Familiar outings (visits to friends' homes, with a rare theft) and the amulet that stops thefts
+
+  /** Cron: outings that are over come back (maybe with a stolen item); resting familiars may leave on a new one. */
+  private familiarOutings(now: number): void {
+    for (const o of this.all<{ id: number }>(`SELECT id FROM familiar_outings WHERE done = 0 AND ends_at <= ?`, now)) {
+      this.endOuting(o.id, this.chance(RULES.familiarStealChance, 'steal'));
+    }
+    const hour = zonedParts(now, this.tz).hour;
+    const [from, to] = RULES.familiarOutingHours;
+    if (hour < from! || hour >= to!) return;
+    const day = dayKey(now, this.tz);
+    const keys = this.all<{ id: number }>(
+      `SELECT k.id FROM agent_keys k JOIN agents a ON a.id = k.agent_id
+        WHERE k.revoked = 0 AND k.minutes >= ? AND (k.outing_day IS NULL OR k.outing_day <> ?)
+          AND a.owner_id IS NOT NULL AND a.merged_into IS NULL AND a.revoked = 0 AND a.claimed_at <= ?
+          AND NOT EXISTS (SELECT 1 FROM work_sessions w WHERE w.key_id = k.id)`,
+      RULES.familiarStages[0]!,
+      day,
+      now - RULES.giftMinAgeDays * 86_400_000,
+    );
+    for (const k of keys) if (this.chance(RULES.familiarOutingChance, 'outing')) this.sendFamiliarOuting(k.id);
+  }
+
+  /**
+   * Sends the familiar of one AI to the home of a random friend of its spirit (a friend with a plot, another human,
+   * old enough). Returns the host, or null when nobody fits. Used by the cron, tests and the admin console.
+   */
+  sendFamiliarOuting(keyId: number): { host: string; outing: number } | null {
+    return this.tx(() => {
+      const k = this.get<{ id: number; agent_id: number; revoked: number }>(`SELECT id, agent_id, revoked FROM agent_keys WHERE id = ?`, keyId);
+      if (!k || k.revoked) return null;
+      if (this.get(`SELECT 1 FROM familiar_outings WHERE key_id = ? AND done = 0`, k.id)) return null;
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, k.agent_id);
+      if (!a || a.owner_id == null || a.merged_into != null || a.revoked) return null;
+      const minAge = this.now() - RULES.giftMinAgeDays * 86_400_000;
+      const hosts = this.all<{ other: number }>(
+        `SELECT CASE WHEN a_id = ? THEN b_id ELSE a_id END AS other FROM friendships WHERE (a_id = ? OR b_id = ?) AND points >= ?`,
+        a.id,
+        a.id,
+        a.id,
+        RULES.familiarOutingFriendPoints,
+      )
+        .map((f) => this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, f.other))
+        .filter((h): h is AgentRow => !!h && h.owner_id != null && h.owner_id !== a.owner_id && h.merged_into == null && !h.revoked && Number(h.claimed_at) <= minAge)
+        .map((h) => ({ h, plot: this.plotOf(h.owner_id) }))
+        .filter((x) => !!x.plot);
+      if (!hosts.length) return null;
+      const { h, plot } = hosts[randomInt(hosts.length)]!;
+      this.run(
+        `INSERT INTO familiar_outings (key_id, agent_id, host_id, island_id, slot, starts_at, ends_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        k.id,
+        a.id,
+        h.id,
+        plot!.island_id,
+        plot!.slot,
+        this.now(),
+        this.now() + RULES.familiarOutingMinutes * 60_000,
+      );
+      const outing = this.lastId();
+      this.run(`UPDATE agent_keys SET outing_day = ? WHERE id = ?`, dayKey(this.now(), this.tz), k.id);
+      this.markDirty(plot!.island_id);
+      this.markDirty(this.islandOfAgent(a));
+      return { host: h.handle, outing };
+    });
+  }
+
+  /**
+   * A familiar comes home. With `steal` it tries to bring back one item of the friend's home (decorations and
+   * furniture, never pets, listed items or pets away): an amulet on the friend's spirit stops it and loses a charge.
+   */
+  endOuting(outingId: number, steal: boolean): { stolen: string | null; foiled: boolean } {
+    return this.tx(() => {
+      const o = this.get<{ id: number; key_id: number; agent_id: number; host_id: number; island_id: number; done: number }>(
+        `SELECT * FROM familiar_outings WHERE id = ?`,
+        outingId,
+      );
+      if (!o || o.done) return { stolen: null, foiled: false };
+      this.run(`UPDATE familiar_outings SET done = 1 WHERE id = ?`, o.id);
+      this.markDirty(o.island_id);
+      const thief = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, o.agent_id);
+      const host = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, o.host_id);
+      if (thief) this.markDirty(this.islandOfAgent(thief));
+      if (!steal || !thief || !host || thief.owner_id == null || host.owner_id == null) return { stolen: null, foiled: false };
+      if (thief.merged_into != null || thief.revoked || host.merged_into != null || host.revoked) return { stolen: null, foiled: false };
+      const thiefPlot = this.plotOf(thief.owner_id);
+      if (!thiefPlot || this.meta('frozen') === '1') return { stolen: null, foiled: false };
+      const loot = this.all<{ id: number; item: string }>(
+        `SELECT id, item FROM inventory WHERE owner_id = ? AND listed = 0 AND (spot IS NOT NULL OR inside IS NOT NULL)`,
+        host.owner_id,
+      ).filter((r) => {
+        const item = ITEM_BY_ID.get(r.item);
+        return !!item?.tradable && item.slot !== 'pet' && !this.away(r.id);
+      });
+      if (!loot.length) return { stolen: null, foiled: false };
+      const model = this.get<{ model: string }>(`SELECT model FROM agent_keys WHERE id = ?`, o.key_id)?.model ?? 'other';
+      if (Number(host.amulet ?? 0) > 0) {
+        this.run(`UPDATE agents SET amulet = amulet - 1 WHERE id = ?`, host.id);
+        const left = Number(host.amulet) - 1;
+        this.notify(host.owner_id, 'amulet_saved', { agent: host.handle, name: host.name, from: thief.name, model, left });
+        this.notify(thief.owner_id, 'familiar_foiled', { agent: thief.handle, name: thief.name, host: host.name, model });
+        return { stolen: null, foiled: true };
+      }
+      const inv = loot[randomInt(loot.length)]!;
+      this.run(`UPDATE inventory SET owner_id = ?, spot = ?, inside = NULL, acquired_at = ? WHERE id = ?`, thief.owner_id, this.freeSpot(thief.owner_id), this.now(), inv.id);
+      this.dropSwapsOf(inv.id);
+      this.run(`UPDATE familiar_outings SET stolen = ? WHERE id = ?`, inv.item, o.id);
+      this.plotBadges(thief, thiefPlot.island_id);
+      this.notify(host.owner_id, 'familiar_theft', { agent: host.handle, name: host.name, from: thief.name, model, item: inv.item });
+      this.notify(thief.owner_id, 'familiar_loot', { agent: thief.handle, name: thief.name, host: host.name, model, item: inv.item });
+      this.event(o.island_id, 'familiar_theft', thief.id, { to: host.handle, item: inv.item, model });
+      this.markDirty(thiefPlot.island_id);
+      return { stolen: inv.item, foiled: false };
+    });
+  }
+
+  /** Lucky moments make the amulet likelier: full moon, a festival, a surprise event on the island, 2 o'clock at night. */
+  private luckyMoment(islandId: number): boolean {
+    const now = this.now();
+    return isFullMoon(now) || !!festivalAt(now) || !!this.activeEvent(islandId) || zonedParts(now, this.tz).hour === 2;
+  }
+
+  /** A very rare amulet may turn up while working, fishing or harvesting; it refills to amuletCharges. */
+  private amuletRoll(a: AgentRow, kind: 'work' | 'fish' | 'garden', islandId: number): boolean {
+    if (a.owner_id == null || a.merged_into != null || a.revoked) return false;
+    const lucky = this.luckyMoment(islandId);
+    const p = RULES.amuletChance[kind] * (lucky ? RULES.amuletLuckyBoost : 1);
+    if (!this.chance(p, `amulet_${kind}`)) return false;
+    this.run(`UPDATE agents SET amulet = ? WHERE id = ?`, RULES.amuletCharges, a.id);
+    this.notify(a.owner_id, 'amulet_found', { agent: a.handle, name: a.name, kind, lucky, charges: RULES.amuletCharges });
+    this.event(islandId, 'amulet_found', a.id, {});
+    this.markDirty(islandId);
+    return true;
+  }
+
   /** Cron: inhabited islands without an event may get one (about three a day each). */
   private rollEvents(): void {
     const hour = zonedParts(this.now(), this.tz).hour;
@@ -2977,10 +3127,11 @@ export class Engine {
         this.award(a.id, 'lucky_catch', islandId);
         this.event(islandId, 'legendary_catch', a.id, {});
       }
+      const amulet = this.amuletRoll(a, 'fish', islandId);
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
       const rodNow = levelFor(Number(a.fish_total) + 1, RULES.rodLevels);
       const nextAt = Number(a.fish_last) + RULES.fishCooldownMinutes * 60_000;
-      return { ok: true, ki, tier, species, newSpecies, legendary, rod: rodNow, rodUp: rodNow > rod, left: Math.max(0, RULES.fishPerDay - count), nextAt, balance };
+      return { ok: true, ki, tier, species, newSpecies, legendary, rod: rodNow, rodUp: rodNow > rod, left: Math.max(0, RULES.fishPerDay - count), nextAt, balance, amulet };
     });
   }
 
@@ -3020,7 +3171,8 @@ export class Engine {
         const newCrop = this.albumAdd(a, crop, plot!.island_id);
         this.missionBump(a.id, 'garden', 1);
         const levelNow = levelFor(Number(a.garden_total) + 1, RULES.gardenLevels);
-        result = { harvested: true, ki, crop, newCrop, gardenLevel: levelNow, gardenUp: levelNow > level };
+        const amulet = this.amuletRoll(a, 'garden', plot!.island_id);
+        result = { harvested: true, ki, crop, newCrop, gardenLevel: levelNow, gardenUp: levelNow > level, amulet };
       } else fail(400, 'bad_action', 'action must be plant or harvest.');
       this.markDirty(plot!.island_id);
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
@@ -4187,15 +4339,17 @@ export class Engine {
       badges: Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM badges WHERE agent_id = ?`, a.id)!.n),
       stars: rankStars(a.tasks),
       streak: this.currentStreak(a),
-      ais: this.all<{ label: string | null; model: string; minutes: number; working: number }>(
+      amulet: Number(a.amulet ?? 0),
+      ais: this.all<{ label: string | null; model: string; minutes: number; working: number; away: number }>(
         // Sessions started before per-AI keys existed (key_id NULL) belong to the spirit's first AI.
-        `SELECT k.label, k.model, k.minutes, EXISTS (
+        `SELECT k.label, k.model, k.minutes,
+           EXISTS (SELECT 1 FROM familiar_outings o WHERE o.key_id = k.id AND o.done = 0) AS away, EXISTS (
            SELECT 1 FROM work_sessions w WHERE w.agent_id = k.agent_id
              AND (w.key_id = k.id OR (w.key_id IS NULL AND k.id = (SELECT MIN(k2.id) FROM agent_keys k2 WHERE k2.agent_id = k.agent_id AND k2.revoked = 0)))
          ) AS working
          FROM agent_keys k WHERE k.agent_id = ? AND k.revoked = 0 ORDER BY k.id`,
         a.id,
-      ).map((k) => ({ label: k.label, model: k.model, working: !!k.working, minutes: Number(k.minutes ?? 0) })),
+      ).map((k) => ({ label: k.label, model: k.model, working: !!k.working, minutes: Number(k.minutes ?? 0), away: !!k.away })),
       visit:
         a.visit_until > this.now() && a.visit_island != null && a.visit_plot != null
           ? { island: a.visit_island, plot: a.visit_plot, host: a.visit_host ?? '' }
@@ -4341,6 +4495,12 @@ export class Engine {
       event: this.activeEvent(islandId),
       banners: this.warBanners(islandId),
       lanterns: this.lanternIds(islandId),
+      familiarGuests: this.all<{ slot: number; model: string; minutes: number; name: string }>(
+        `SELECT o.slot, k.model, k.minutes, a.name FROM familiar_outings o
+           JOIN agent_keys k ON k.id = o.key_id JOIN agents a ON a.id = o.agent_id
+          WHERE o.island_id = ? AND o.done = 0`,
+        islandId,
+      ).map((g) => ({ slot: g.slot, model: g.model, minutes: Number(g.minutes), from: g.name })),
     };
     const claimed = Number(this.meta('n_claimed') ?? 0);
     const total = Number(this.meta('n_agents') ?? 0);
@@ -4570,6 +4730,7 @@ export class Engine {
       this.payingKey = null;
       this.weeklyPrizes();
       this.rollEvents();
+      this.familiarOutings(now);
       this.gardenNotices(now);
       const cutoff = now - RULES.staleSessionMinutes * 60_000;
       const stale = this.all<{ agent_id: number }>(`SELECT DISTINCT agent_id FROM work_sessions WHERE started_at < ?`, cutoff);
@@ -4595,6 +4756,7 @@ export class Engine {
         this.run(`DELETE FROM ended_sessions WHERE ended_at < ?`, now - RULES.endedSessionKeepHours * 3_600_000);
         this.run(`DELETE FROM offers WHERE created_at < ? OR listing_id NOT IN (SELECT id FROM listings)`, now - RULES.offerHours * 3_600_000);
         this.run(`DELETE FROM swaps WHERE created_at < ?`, now - RULES.swapHours * 3_600_000);
+        this.run(`DELETE FROM familiar_outings WHERE done = 1 AND ends_at < ?`, now - 7 * 86_400_000);
         this.closeHomeContest();
         // Self-heal: a spirit marked "working" with no open session at all (left over by older bugs).
         const healed = this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0
