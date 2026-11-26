@@ -127,6 +127,14 @@ export const RULES = {
   freeIslands: 9,
   /** When this many plots of the newest island are taken, the bridge opens. */
   bridgeOpensAt: 10,
+  /**
+   * Islands grow in rings of land before a bridge is needed: plots after 0, 1 and 2 rings (ring 2 has 16 spots,
+   * 3 of them for the ring's public buildings; ring 3 has 24). A ring is funded like a public work, with priority,
+   * once only `ringOpensFree` plots are left; the bridge comes after the last ring of the newest island.
+   */
+  ringPlots: [12, 25, 49],
+  ringCosts: [1200, 2400],
+  ringOpensFree: 2,
   decorSpots: 8,
 
   /** AIs (keys) linked to one spirit at most. */

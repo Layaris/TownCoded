@@ -116,6 +116,9 @@ export interface IslandView {
   work: WorkView | null;
   completed: string[];
   plotsTaken: number;
+  /** Rings of land added around the island (0 to 2) and the plots it holds now. */
+  rings?: number;
+  capacity?: number;
   foundedAt: number;
   founder: string | null;
   votes: Record<string, number>;

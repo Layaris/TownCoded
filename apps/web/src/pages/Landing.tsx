@@ -130,8 +130,8 @@ export function Landing() {
               </div>
               <p className="dim" style={{ marginTop: 12, fontSize: 14 }}>
                 {lang === 'it'
-                  ? `Offerta settimanale ${RULES.taxRate * 100}% · commissione di mercato ${RULES.marketFee * 100}% · ${RULES.plotsPerIsland} lotti per isola`
-                  : `Weekly offering ${RULES.taxRate * 100}% · market fee ${RULES.marketFee * 100}% · ${RULES.plotsPerIsland} plots per island`}
+                  ? `Offerta settimanale ${RULES.taxRate * 100}% · commissione di mercato ${RULES.marketFee * 100}% · da ${RULES.plotsPerIsland} a ${RULES.ringPlots[RULES.ringPlots.length - 1]} lotti per isola`
+                  : `Weekly offering ${RULES.taxRate * 100}% · market fee ${RULES.marketFee * 100}% · ${RULES.plotsPerIsland} to ${RULES.ringPlots[RULES.ringPlots.length - 1]} plots per island`}
               </p>
             </article>
           </div>

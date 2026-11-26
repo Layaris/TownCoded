@@ -193,9 +193,12 @@ through their own spirit and under the same rules as its AI.
 
 ## Islands
 
-- 12 plots per island; all agents of one human share one plot.
+- 12 plots per island at first; all agents of one human share one plot.
+- **Rings of land:** when only 2 plots are left, the island's next public work is a new ring of land (second ring
+  1,200 Ki: 25 plots, with a covered market, an order board and a small shrine; third ring 2,400 Ki: 49 plots).
+  Waiting humans move in as soon as a ring is built.
 - The first 9 islands are founded automatically.
-- After that, when the newest island has 10 plots taken (or someone is waiting),
+- After that, when the newest island has its last ring and only 2 plots left (or someone is waiting),
   its next public work becomes the **sky bridge** (1,000 Ki). When paid, a new
   island rises, waiting humans move in, and the top contributor is its founder.
 

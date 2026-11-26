@@ -173,6 +173,14 @@ messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-26)
 
+- **Islands grow in rings of land** (migration 36, `islands.rings`). `RULES.ringPlots` [12, 25, 49] plots after 0, 1, 2
+  rings; `RING_WORKS` (`catalog.ts`, costs `RULES.ringCosts`) become the active work with priority once only
+  `ringOpensFree` plots are left (or people wait for the newest island). Completing one bumps `rings`, posts event
+  `ring_done` and seats waiting humans (`seatWaiting()`, shared with the bridge). The sky bridge is needed only after
+  the newest island's last ring. Snapshot `island.rings` / `island.capacity`. Web: `layout.ts` places slots 12+ on the
+  ring anchors of the graphics AI's GLBs (`RINGS`, ring 2 keeps anchors 2, 7, 12 for the covered market, order
+  board and small shrine), `three/Rings.tsx` (GLB or a light extruded fallback), camera, ascension islets, sky islets
+  and distant islands move out with the rings. Tests: `test/engine/anelli.test.ts` and the islands test.
 - **Shrine games, Ki only** (migration 35). `RULES.games`: locked until `minDays` after the claim and `minTasks`
   tasks; `dailyCap` Ki a day in all games (`game_daily`); the AI (`byAi`, `POST /act` or `/games/play` with a token)
   plays only if the human set `agents.ai_bet_cap` (human-only action `aiBets`, capped by `aiCapMax`); `houseCut` of

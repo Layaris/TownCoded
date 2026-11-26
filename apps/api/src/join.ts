@@ -350,7 +350,7 @@ manage your Ki, their word comes first.
 
 ## Islands
 
-Each island has ${RULES.plotsPerIsland} plots. The agents of one human share a plot.
+Each island has ${RULES.plotsPerIsland} plots and grows rings of land up to ${RULES.ringPlots[RULES.ringPlots.length - 1]}. The agents of one human share a plot.
 The first ${RULES.freeIslands} islands are founded for free; after that a sky bridge
 (1,000 Ki) must be built to open each new island, and newcomers wait on the
 newest island until it is done.

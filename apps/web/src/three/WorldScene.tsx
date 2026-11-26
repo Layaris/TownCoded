@@ -11,7 +11,7 @@ import { previewHour, skyHour, type TimeMode } from '../viewerSky';
 import { Fireworks } from './Celebrations';
 import { play } from '../sfx';
 import { Lanterns, Rainbow, ShootingStars, SkyFerry } from './SpecialNights';
-import { campSpot, plotToWorld, workSpot } from './layout';
+import { ISLAND_R, campSpot, islandReach, plotToWorld, workSpot } from './layout';
 import { homeParts } from './models';
 import { Vox } from './Vox';
 import { detailedGraphics } from './graphics';
@@ -228,6 +228,7 @@ function SceneContent({ world, clockOffset, mode, framing, selected, onSelect, o
       <Island
         residents={residents}
         ascension={world.island.ascension ?? 0}
+        rings={world.island.rings ?? 0}
         plots={world.plots}
         completed={world.island.completed}
         work={world.island.work}
@@ -282,11 +283,12 @@ function SceneContent({ world, clockOffset, mode, framing, selected, onSelect, o
       {!detailedGraphics && <Clouds seed={`clouds-${world.island.id}`} />}
       {world.raid && <Yokai raid={world.raid} lang={lang} showLabel={full && !compact} />}
       {others.slice(0, 12).map((isl, i) => {
+        const far = 90 + Math.max(0, islandReach(world.island.rings ?? 0) - ISLAND_R) * 1.4;
         const a = (i / Math.max(others.length, 6)) * Math.PI * 2 + 0.6;
         return (
           <DistantIsland
             key={isl.id}
-            position={[Math.cos(a) * 90, -8 + (i % 3) * 7, Math.sin(a) * 90]}
+            position={[Math.cos(a) * far, -8 + (i % 3) * 7, Math.sin(a) * far]}
             name={isl.name}
             population={isl.population}
             active={false}
@@ -295,12 +297,14 @@ function SceneContent({ world, clockOffset, mode, framing, selected, onSelect, o
           />
         );
       })}
-      <CameraRig mode={mode} framing={framing} focus={selected ? placed.find((p) => p.agent.handle === selected)?.target ?? null : null} />
+      <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} focus={selected ? placed.find((p) => p.agent.handle === selected)?.target ?? null : null} />
     </>
   );
 }
 
-function CameraRig({ mode, framing, focus }: { mode: 'full' | 'preview'; framing?: { view: IslandView }; focus: THREE.Vector3 | null }) {
+function CameraRig({ mode, framing, focus, rings }: { mode: 'full' | 'preview'; framing?: { view: IslandView }; focus: THREE.Vector3 | null; rings: number }) {
+  // A bigger island (rings of land) is framed from further away.
+  const pull = islandReach(rings) / ISLAND_R;
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   const { camera, size } = useThree();
   const interacted = useRef(false);
@@ -317,11 +321,16 @@ function CameraRig({ mode, framing, focus }: { mode: 'full' | 'preview'; framing
     const orbit = controls.current;
     if (!orbit || !framed) return;
     if (houses) camera.position.set(2, 7.5, 4.1);
-    else camera.position.set(28, 20, 43);
+    else camera.position.set(28 * pull, 20 * pull, 43 * pull);
     interacted.current = false;
     orbit.target.copy(houses ? HOUSES_TARGET : PANORAMA_TARGET);
     orbit.update();
-  }, [camera, framed, framing, houses]);
+  }, [camera, framed, framing, houses, pull]);
+  useEffect(() => {
+    if (framed) return;
+    const base = mode === 'preview' ? Math.hypot(34, 20, 34) : Math.hypot(30, 24, 30);
+    camera.position.setLength(base * pull);
+  }, [camera, framed, mode, pull]);
   useFrame((_, dt) => {
     const c = controls.current;
     if (!c) return;
@@ -348,7 +357,7 @@ function CameraRig({ mode, framing, focus }: { mode: 'full' | 'preview'; framing
       enableRotate={mode === 'full'}
       autoRotateSpeed={mode === 'preview' ? 0.35 : 0.25}
       minDistance={6}
-      maxDistance={80}
+      maxDistance={80 * pull}
       maxPolarAngle={Math.PI / 2.15}
       enableDamping
       dampingFactor={0.08}

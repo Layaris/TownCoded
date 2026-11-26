@@ -175,6 +175,10 @@ const aliases: Readonly<Record<string, string | undefined>> = {
   'lantern-wish': 'eventi/wish_lantern',
   'event:night_market': 'eventi/night_market_awning',
   'event:traveler': 'eventi/traveler',
+  // The public buildings of an island's second ring of land.
+  'ring:covered_market': 'ambiente/covered_market',
+  'ring:order_board': 'ambiente/order_board',
+  'ring:shrine': 'ambiente/shrine',
 };
 const family: Readonly<Record<string, string | undefined>> = {
   decor: 'catalogo', pet: 'catalogo', work: 'catalogo', familiar: 'famigli', yokai: 'yokai',
