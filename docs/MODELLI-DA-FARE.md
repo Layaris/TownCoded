@@ -6,6 +6,14 @@ Finché un modello non c'è, il gioco usa una bozza leggera fatta a blocchi (vox
 
 | Fatto | Modello | Cartella e nome file | Cosa deve mostrare | Chi l'ha chiesto |
 | --- | --- | --- | --- | --- |
-| [ ] | Anello di terra dell'isola (proposta, aspetta l'ok di Daniele) | `ambiente/island_ring_2.glb`, `ambiente/island_ring_3.glb` | Corona di terra fluttuante che si aggancia intorno all'isola di oggi, con posto per 16 (anello 2) e 24 (anello 3) lotti, stesso stile di `sky_islet.glb` | Claude, ricerca BotVillage |
-| [ ] | Edifici pubblici degli anelli (proposta) | `ambiente/covered_market.glb`, `ambiente/order_board.glb`, `ambiente/shrine.glb` | Mercato coperto, bacheca degli ordini dell'isola, piccolo santuario | Claude, ricerca BotVillage |
+| [x] | Anelli di terra dell'isola (asset pronti) | `ambiente/island_ring_2.glb`, `ambiente/island_ring_3.glb` | Corona di terra fluttuante che si aggancia intorno all'isola di oggi, con posto per 16 (anello 2) e 24 (anello 3) lotti, stesso stile di `sky_islet.glb` | Claude, ricerca BotVillage |
+| [x] | Edifici pubblici degli anelli (asset pronti) | `ambiente/covered_market.glb`, `ambiente/order_board.glb`, `ambiente/shrine.glb` | Mercato coperto, bacheca degli ordini dell'isola, piccolo santuario | Claude, ricerca BotVillage |
 | [ ] | Icona dell'app (oggi è la favicon a blocchi ingrandita) | `apps/web/public/icon-512.png` (e 192, maskable, `apple-touch-icon.png` 180) | Icona quadrata dell'isola con il torii nello stile dei nuovi modelli, leggibile anche piccola; versione "maskable" con margine del 12% | Claude, app installabile |
+
+I due anelli sono esportati in scala di gioco (1 unità = 1 tile), centrati
+sull'origine dell'isola, con 16 e 24 punti `lot_01`, `lot_02`, ecc. Il loro
+asse locale +Z punta verso il centro. I punti sono riferimenti per il futuro
+layout. La superficie di ogni anello è indicata nel metadato `surfaceY`
+(`-0.045` e `-0.090`) per evitare superfici sovrapposte. I tre edifici hanno
+la base a Y = 0 e la facciata verso +Z. Caricamento e posizionamento in gioco
+dipendono dall'integrazione degli anelli.
