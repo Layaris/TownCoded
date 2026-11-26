@@ -108,7 +108,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [ ] A new role for the workshop with a real use (the AI work category is not shared)
 - [ ] Installable app (PWA) on iOS/Android with "task finished" notifications naming the AI
 - [ ] More economy and an API for every action, so an AI can play too
-- [ ] Study BotVillage (village growth) and report what to bring here
+- [x] Study BotVillage (village growth) and report what to bring here: docs/RICERCA-BOTVILLAGE.md
 
 The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposing new ones.
 

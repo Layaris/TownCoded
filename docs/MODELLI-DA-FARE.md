@@ -6,3 +6,5 @@ Finché un modello non c'è, il gioco usa una bozza leggera fatta a blocchi (vox
 
 | Fatto | Modello | Cartella e nome file | Cosa deve mostrare | Chi l'ha chiesto |
 | --- | --- | --- | --- | --- |
+| [ ] | Anello di terra dell'isola (proposta, aspetta l'ok di Daniele) | `ambiente/island_ring_2.glb`, `ambiente/island_ring_3.glb` | Corona di terra fluttuante che si aggancia intorno all'isola di oggi, con posto per 16 (anello 2) e 24 (anello 3) lotti, stesso stile di `sky_islet.glb` | Claude, ricerca BotVillage |
+| [ ] | Edifici pubblici degli anelli (proposta) | `ambiente/covered_market.glb`, `ambiente/order_board.glb`, `ambiente/shrine.glb` | Mercato coperto, bacheca degli ordini dell'isola, piccolo santuario | Claude, ricerca BotVillage |

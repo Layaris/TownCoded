@@ -186,7 +186,8 @@ messages, growth, legal pages, expansions.
 - **Shooting star is silent** (players found the chime annoying): `star` removed from `sfx.ts`.
 - **Parallel AIs guide** in Italian: [LAVORARE-IN-PARALLELO.md](LAVORARE-IN-PARALLELO.md); models the graphics AI
   should make: [MODELLI-DA-FARE.md](MODELLI-DA-FARE.md).
-- **Open with the owner** (proposal, not built): merit-based progress for heavy AI use, the 8 h daily cap of the
+- **BotVillage study and proposals** (not built, waiting for the owner): [RICERCA-BOTVILLAGE.md](RICERCA-BOTVILLAGE.md).
+  Open with the owner: merit-based progress for heavy AI use, the 8 h daily cap of the
   boards, a new useful role for the workshop, installable app with "task finished" notifications.
 
 ## Latest (2026-11-24)
