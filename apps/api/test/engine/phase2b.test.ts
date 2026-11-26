@@ -467,26 +467,26 @@ describe('merged spirits are out of the social graph', () => {
 
 describe('leaderboards by time worked, capped per day', () => {
   it('counts at most boardDailyMinutes a day, keeps a weekly board, and gives the top 3 a badge on Monday', () => {
-    const ctx = setup();
+    const ctx = setup(MON - 9 * 3_600_000); // Monday 01:00 Rome
     const grinder = spirit(ctx, 'Script Bot');
     const steady = spirit(ctx, 'Steady', 'gemini');
-    // The grinder works 12 hours in one day, the steady one 4 hours a day for 3 days.
+    // The grinder works about 18 hours in one day, the steady one 6 hours a day for 3 days.
     // Real work has uneven lengths (identical ones are flagged as scripted).
-    for (const m of [90, 85, 88, 90, 87, 89, 90, 101]) {
+    for (const m of [90, 85, 88, 90, 87, 89, 90, 86, 88, 90, 84, 89]) {
       work(ctx, grinder.token, m);
       ctx.clock.advance(60_000);
     }
     for (let d = 0; d < 3; d++) {
-      for (const m of [55, 62, 58, 65]) {
+      for (const m of [55, 62, 58, 65, 60, 63]) {
         work(ctx, steady.token, m);
         ctx.clock.advance(60_000);
       }
-      ctx.clock.advance(86_400_000 - 244 * 60_000);
+      ctx.clock.advance(86_400_000 - 369 * 60_000);
     }
     const board = ctx.engine.leaderboard();
     const minutesOf = (rows: { handle: string; minutes: number }[], h: string) => rows.find((r) => r.handle === h)?.minutes ?? 0;
-    expect(minutesOf(board.allTime, grinder.handle)).toBe(RULES.boardDailyMinutes); // ~12 h worked, 8 h count
-    expect(minutesOf(board.allTime, steady.handle)).toBe(720);
+    expect(minutesOf(board.allTime, grinder.handle)).toBe(RULES.boardDailyMinutes); // ~18 h worked, 16 h count
+    expect(minutesOf(board.allTime, steady.handle)).toBe(3 * 363);
     expect(board.allTime[0]!.handle).toBe(steady.handle);
     expect(board.weekly.length).toBeGreaterThan(0);
     // Next Monday the cron hands out last week's prizes once.

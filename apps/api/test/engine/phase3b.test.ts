@@ -47,9 +47,11 @@ function owned(ctx: Ctx, ownerId: number): string[] {
 }
 
 describe('trade workshop', () => {
-  it('follows the trade and levels up with the tasks done in it', () => {
+  it('follows the trade and levels up with every task, whatever its kind', () => {
     expect(workshopOf({})).toBeNull();
-    expect(workshopOf({ code: 3, writing: 12 })).toMatchObject({ trade: 'writing', level: 1, tasks: 12, next: RULES.workshopLevels[1] });
+    // Chri's case: half the tasks labelled research, half code; the workshop counts them all.
+    expect(workshopOf({ code: 3, writing: 12 })).toMatchObject({ trade: 'writing', level: 1, tasks: 15, next: RULES.workshopLevels[1] });
+    expect(workshopOf({ code: 210, research: 211 })).toMatchObject({ trade: 'research', tasks: 421 });
     expect(workshopOf({ data: 5000 })).toMatchObject({ level: RULES.workshopLevels.length, next: null });
   });
 

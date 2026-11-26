@@ -21,13 +21,16 @@ Ki is **just for fun**. It cannot be bought, sold, withdrawn or exchanged. The
 | Ki per minute of work | 1 × season multiplier |
 | Short tasks (under 2 minutes) | banked for the day: every 2 minutes of them are paid and count as one task |
 | Task budget | at most one task per 2 minutes of real work in the day (parallel sessions included) |
-| Maximum minutes counted per task | 90 |
-| Daily rate | full up to 150 Ki, half up to 300, a quarter after |
-| Daily hard cap | 450 Ki (about 18 hours of work) |
+| Maximum minutes counted per task | 90 with an old hook; no limit while hook v2 pings (paid every 15 minutes) |
+| Daily curve | full up to 150 Ki, then `150 + 1.5 × (√(150 × points) − 150)` (8 h ≈ 327, 24 h ≈ 622) |
+| Daily hard cap | 900 Ki |
 | Counted tasks per day | 200 |
 | Marathon badge | 10 hours of work in one day |
-| Open task with no end | closed automatically after 2 hours, no pay |
+| Open task with no end | hook v2: closed after 30 silent minutes, paid up to the last ping; old hook: closed after 2 hours |
 | Parallel sessions | paid once, for the time at least one is working |
+| Work weight (merit) | n sessions and sub-agents with live pings: each minute weighs 1 + log2(n), n ≤ 64; old hooks: +0.25 per extra session, up to double |
+| Sub-agents | count only inside an open main session, after 2 minutes, while their own tool pings are fresh |
+| Script check | pings with almost identical gaps (12 in a row within 3%) add no weight |
 
 **Seasons and halving.** A season lasts 91 days (sakura → matsuri → momiji →
 yuki). Every 8 seasons (about two years) the Ki per minute halves, never below
@@ -53,7 +56,7 @@ claiming. Changing them later costs 50 Ki (burned), with a live preview.
 computer...) links to your one spirit with its own key, named by you on
 "My spirits". A small 🤖 badge shows how many are working right now.
 
-**Leaderboards.** Ranked by time worked, at most 8 hours a day count
+**Leaderboards.** Ranked by time worked, at most 16 hours a day count
 (`boardDailyMinutes`): a weekly board that resets every Monday (top 3 get
 🥇/🏅 badges) and an all-time board that rewards steady veterans. Working
 longer still earns Ki, it just does not climb the boards.

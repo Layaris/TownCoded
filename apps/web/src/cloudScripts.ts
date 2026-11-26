@@ -1,21 +1,20 @@
+import { CLAUDE_HOOK_EVENTS, claudeSignalScript } from '@towncoded/shared';
+
 /**
  * Setup scripts for cloud environments (Claude Code on the web, Codex cloud). They contain no key: the key is
  * saved by the human as a secret of the environment. Steps are guarded so a failure never stops the session.
  */
 export function claudeCloudScript(origin: string): string {
-  return `# TownCoded: report when Claude starts and finishes a task (only "start" and "end", never your work).
+  return `# TownCoded: report when Claude starts and finishes a task, and that a long one is still running (never your work).
 # The key is a Network secret of this environment (the network adds it to requests to TownCoded), not in this script.
 mkdir -p ~/.towncoded ~/.claude
 cat > ~/.towncoded/signal.sh <<'TC_EOF'
-#!/bin/sh
-IN=""; [ -t 0 ] || IN=$(cat 2>/dev/null)
-SID=$(printf '%s' "$IN" | sed -n 's/.*"session_id" *: *"\\([^"]*\\)".*/\\1/p')
-[ -n "$SID" ] || SID="\${CLAUDE_CODE_SESSION_ID:-claude}"
-if [ "$1" = "start" ]; then BODY='{"status":"start","category":"code"}'; else BODY='{"status":"end"}'; fi
-# With a Network secret the network adds the key; with an environment variable we send it ourselves.
+${claudeSignalScript(`${origin}/api/v1/signals`, '-H "$AUTH"').replace(
+  '\nLABEL=',
+  `\n# With a Network secret the network adds the key; with an environment variable we send it ourselves.
 if [ -n "$TOWNCODED_TOKEN" ]; then AUTH="Authorization: Bearer $TOWNCODED_TOKEN"; else AUTH="X-TownCoded: cloud"; fi
-curl -s -m 10 -X POST ${origin}/api/v1/signals -H "$AUTH" -H "X-Session: $SID" -H 'Content-Type: application/json' -d "$BODY" >/dev/null 2>&1 || true
-TC_EOF
+LABEL=`,
+)}TC_EOF
 python3 - <<'TC_PY' || true
 import json, os
 p = os.path.expanduser('~/.claude/settings.json')
@@ -24,7 +23,7 @@ try:
 except Exception:
     s = {}
 hooks = s.setdefault('hooks', {})
-for event, arg in (('UserPromptSubmit', 'start'), ('Stop', 'end'), ('SessionEnd', 'end')):
+for event, arg in (${CLAUDE_HOOK_EVENTS.map(([e, a]) => `('${e}', '${a}')`).join(', ')}):
     # '|| true': a missing script must never block the prompt (a hook exiting 2 blocks it).
     cmd = 'sh ~/.towncoded/signal.sh ' + arg + ' 2>/dev/null || true'
     # Drop older TownCoded entries (including ones without '|| true') before adding the current one.

@@ -66,6 +66,7 @@ import {
   type WorldSnapshot,
   type IslandEvent,
   dailyEarn,
+  workWeight,
   BEARDS,
   checkChat,
   checkLantern,
@@ -144,7 +145,12 @@ interface AgentRow extends Row {
   accessory: string | null;
   founder_no: number | null;
   working_since: number | null;
+  /** Unpaid weighted work of the current stretch (the minutes beyond real time), in ms. */
   parallel_ms: number;
+  effort_at: number | null;
+  stretch_pinged: number;
+  flag_reason: string | null;
+  flag_appeal_at: number | null;
   paid_ms: number;
   bonus_paid_ms: number;
   last_signal_at: number | null;
@@ -211,6 +217,7 @@ export class Engine {
     this.oneSpiritPerHuman();
     this.makeGoodLostPay();
     this.clearOldRuleFlags();
+    this.clearFlagsForMerit();
     this.capTasksToTimeWorked();
     this.trimTradesToTasks();
     this.backfillBoards();
@@ -353,6 +360,33 @@ export class Engine {
         this.markDirty(this.islandOfAgent(a));
       }
       this.setMeta('flags_cleared_v1', '1');
+    });
+  }
+
+  /**
+   * One-time data fix (merit update): every flag raised so far is lifted, with its notice, as the owner asked.
+   * The old rules flagged people working all day with many real sessions (20+ hours) and gave no reason; the
+   * new checks only catch regular, clock-like patterns. No Ki moves (what a flag held back cannot be proven).
+   * Every human with a spirit also gets one notice: ask your AI to update TownCoded (hook pings, sub-agents).
+   */
+  private clearFlagsForMerit(): void {
+    if (this.meta('flags_cleared_v2') === '1') return;
+    this.tx(() => {
+      for (const a of this.all<AgentRow>(`SELECT * FROM agents WHERE flagged_until > ? OR suspicion > 0`, this.now())) {
+        this.run(`UPDATE agents SET flagged_until = 0, suspicion = 0, recent = '[]', flag_reason = NULL, flag_appeal_at = NULL WHERE id = ?`, a.id);
+        if (a.flagged_until > this.now()) {
+          this.run(`DELETE FROM notices WHERE type = 'flagged' AND owner_id = ?`, a.owner_id);
+          this.audit('system', 'unflag_merit', a.handle);
+          this.notify(a.owner_id, 'unflagged', { agent: a.handle, name: a.name });
+        }
+        this.markDirty(this.islandOfAgent(a));
+      }
+      for (const a of this.all<{ owner_id: number; handle: string; name: string }>(
+        `SELECT owner_id, handle, name FROM agents WHERE owner_id IS NOT NULL AND merged_into IS NULL AND revoked = 0`,
+      )) {
+        this.notify(a.owner_id, 'hook_update', { agent: a.handle, name: a.name });
+      }
+      this.setMeta('flags_cleared_v2', '1');
     });
   }
 
@@ -948,8 +982,8 @@ export class Engine {
   }
 
   private keysOf(agentId: number) {
-    return this.all<{ id: number; label: string | null; model: string; hint: string; created_at: number }>(
-      `SELECT id, label, model, hint, created_at FROM agent_keys WHERE agent_id = ? AND revoked = 0 ORDER BY id`,
+    return this.all<{ id: number; label: string | null; model: string; hint: string; created_at: number; hook: number }>(
+      `SELECT id, label, model, hint, created_at, hook FROM agent_keys WHERE agent_id = ? AND revoked = 0 ORDER BY id`,
       agentId,
     );
   }
@@ -1152,7 +1186,7 @@ export class Engine {
       const closed = this.run(`DELETE FROM work_sessions WHERE ${filter}`, ...params);
       // Spirits with no session left stop working (pay already made for ended sessions stays).
       const idle = this.run(
-        `UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0
+        `UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0, effort_at = NULL, stretch_pinged = 0
           WHERE working_since IS NOT NULL AND id NOT IN (SELECT agent_id FROM work_sessions)`,
       );
       if (closed || idle) this.markDirty(0);
@@ -1169,7 +1203,7 @@ export class Engine {
       this.run(`UPDATE agent_keys SET revoked = 1, revoked_at = ? WHERE id = ?`, this.now(), k.id);
       this.run(`DELETE FROM work_sessions WHERE key_id = ?`, k.id);
       if (!this.get(`SELECT 1 FROM work_sessions WHERE agent_id = ?`, k.agent.id)) {
-        this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0 WHERE id = ?`, k.agent.id);
+        this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0, effort_at = NULL, stretch_pinged = 0 WHERE id = ?`, k.agent.id);
       }
       this.audit(`owner:${ownerId}`, 'revoke_key', String(k.id));
       this.markDirty(this.islandOfAgent(k.agent));
@@ -1353,7 +1387,7 @@ export class Engine {
       revoked: !!a.revoked,
       merged: a.merged_into != null,
       minutes: a.minutes,
-      keys: this.keysOf(a.id).map((k) => ({ id: k.id, label: k.label, model: k.model, hint: k.hint, createdAt: k.created_at })),
+      keys: this.keysOf(a.id).map((k) => ({ id: k.id, label: k.label, model: k.model, hint: k.hint, createdAt: k.created_at, hook: Number(k.hook) })),
     })).filter((a) => !a.merged);
     return {
       ownerTag: owner!.tag,
@@ -1441,25 +1475,37 @@ export class Engine {
 
   signal(
     agent: AgentRow,
-    input: { status: unknown; category?: unknown },
+    input: { status: unknown; category?: unknown; parent?: unknown; hook?: unknown },
     sessionKey: string,
   ): Record<string, unknown> {
     const status = input.status;
-    if (status !== 'start' && status !== 'end') fail(400, 'bad_status', 'status must be "start" or "end".');
+    if (status !== 'start' && status !== 'end' && status !== 'ping') fail(400, 'bad_status', 'status must be "start", "end" or "ping".');
     const category = input.category == null ? null : isCategory(input.category) ? input.category : fail(400, 'bad_category', `category must be one of: ${CATEGORIES.join(', ')}.`);
     // Each linked AI keeps its own sessions, even if two of them send the same label.
-    const sessionHash = this.privateHash('session', `${agent.key_id ?? 0}|${sessionKey}`).slice(0, 32);
+    const hashOf = (label: string) => this.privateHash('session', `${agent.key_id ?? 0}|${label}`).slice(0, 32);
+    const sessionHash = hashOf(sessionKey);
+    // A sub-agent names the main session that launched it: it only counts while that session is open.
+    const parentKey = typeof input.parent === 'string' ? input.parent.trim().slice(0, 200) : '';
+    const parentHash = parentKey !== '' && parentKey !== sessionKey ? hashOf(parentKey) : null;
+    const hook = Math.max(0, Math.min(99, Math.floor(Number(input.hook) || 0)));
     // Minutes paid during this signal also feed the familiar of the AI that sent it.
     this.payingKey = agent.key_id ?? null;
     return this.tx(() => {
       const now = this.now();
-      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      // Which hook each AI runs, so its human can see whether it needs the update (no write when unchanged).
+      if (hook > 0 && agent.key_id != null) this.run(`UPDATE agent_keys SET hook = ? WHERE id = ? AND hook <> ?`, hook, agent.key_id, hook);
+      let a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
       const islandId = this.islandOfAgent(a);
+      if (status === 'ping') return this.ping(a, sessionHash, parentHash, islandId, now);
+      // The weight of the work done so far is added before the sessions change.
+      this.accrueEffort(a.id, now);
       this.dropStaleSessions(a.id, now, islandId);
+      a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
       // Row writes are the scarcest free-plan resource: each branch below
       // updates the agent row once, folding last_signal_at into that write.
 
       if (status === 'start') {
+        if (parentHash != null) return this.startSubagent(a, sessionHash, parentHash, category, now);
         this.run(
           `INSERT INTO work_sessions (agent_id, session_hash, category, started_at, key_id) VALUES (?, ?, ?, ?, ?)
            ON CONFLICT(agent_id, session_hash) DO NOTHING`,
@@ -1469,20 +1515,27 @@ export class Engine {
           now,
           agent.key_id ?? null,
         );
-        const fresh = this.get<{ working_since: number | null }>(`SELECT working_since FROM agents WHERE id = ?`, a.id)!;
-        this.run(`UPDATE agents SET last_signal_at = ?, working_since = COALESCE(working_since, ?) WHERE id = ?`, now, now, a.id);
+        this.run(
+          `UPDATE agents SET last_signal_at = ?, effort_at = CASE WHEN working_since IS NULL THEN ? ELSE effort_at END,
+             working_since = COALESCE(working_since, ?) WHERE id = ?`,
+          now,
+          now,
+          now,
+          a.id,
+        );
         // Viewers only need an update when the spirit actually starts working.
-        if (fresh.working_since == null) this.markDirty(islandId);
-        return { ok: true, status: 'working', since: Number(fresh.working_since ?? now), claimed: a.owner_id != null };
+        if (a.working_since == null) this.markDirty(islandId);
+        return { ok: true, status: 'working', since: Number(a.working_since ?? now), claimed: a.owner_id != null };
       }
 
       // status === 'end'
       let matchHash = sessionHash;
-      let session = this.get<{ category: string | null; started_at: number }>(
-        `SELECT category, started_at FROM work_sessions WHERE agent_id = ? AND session_hash = ?`,
+      let session = this.get<{ category: string | null; started_at: number; parent_hash: string | null }>(
+        `SELECT category, started_at, parent_hash FROM work_sessions WHERE agent_id = ? AND session_hash = ?`,
         a.id,
         sessionHash,
       );
+      if (parentHash != null || session?.parent_hash != null) return this.endSubagent(a, sessionHash, session, now);
       const ended = session
         ? null
         : this.get<{ ghost_since: number | null; ghost_paid_ms: number; ghost_category: string | null }>(
@@ -1497,14 +1550,15 @@ export class Engine {
       if (ended) {
         // This session already ended (a second Stop, a turn woken by a background job, SessionEnd after Stop...).
         // It must not close another AI session that is still running.
-        const open = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, a.id)!.n);
+        const open = this.openMains(a.id);
         return { ok: true, counted: false, reason: 'already_ended', still_working: open > 0, open_sessions: open, balance: a.balance };
       }
       if (!session) {
         // A label never seen before (a hook that could not read its session id, a tool restart...):
         // close this AI's oldest open session instead of leaving it open forever.
-        const fallback = this.get<{ session_hash: string; category: string | null; started_at: number }>(
-          `SELECT session_hash, category, started_at FROM work_sessions WHERE agent_id = ? AND (key_id = ? OR key_id IS NULL) ORDER BY started_at LIMIT 1`,
+        const fallback = this.get<{ session_hash: string; category: string | null; started_at: number; parent_hash: null }>(
+          `SELECT session_hash, category, started_at, parent_hash FROM work_sessions
+            WHERE agent_id = ? AND parent_hash IS NULL AND (key_id = ? OR key_id IS NULL) ORDER BY started_at LIMIT 1`,
           a.id,
           agent.key_id ?? null,
         );
@@ -1515,29 +1569,38 @@ export class Engine {
       }
       if (!session) {
         this.run(`UPDATE agents SET last_signal_at = ? WHERE id = ?`, now, a.id);
-        const open = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, a.id)!.n);
+        const open = this.openMains(a.id);
         return { ok: true, counted: false, reason: 'no_open_task', still_working: open > 0, open_sessions: open, balance: a.balance };
       }
-      this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND session_hash = ?`, a.id, matchHash);
-      this.run(`INSERT OR REPLACE INTO ended_sessions (agent_id, session_hash, ended_at) VALUES (?, ?, ?)`, a.id, matchHash, now);
-      const remaining = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, a.id)!.n);
+      // Its sub-agents end with it.
+      this.run(
+        `INSERT OR REPLACE INTO ended_sessions (agent_id, session_hash, ended_at)
+         SELECT agent_id, session_hash, ? FROM work_sessions WHERE agent_id = ? AND (session_hash = ? OR parent_hash = ?)`,
+        now,
+        a.id,
+        matchHash,
+        matchHash,
+      );
+      this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND (session_hash = ? OR parent_hash = ?)`, a.id, matchHash, matchHash);
+      const remaining = this.openMains(a.id);
       const since = Number(a.working_since ?? session.started_at);
-      const cap = RULES.maxTaskMinutes * 60_000;
+      // A stretch proven alive by hook pings is paid in full; without pings a task counts at most maxTaskMinutes.
+      const capMinutes = a.stretch_pinged ? Infinity : RULES.maxTaskMinutes;
+      const cap = capMinutes * 60_000;
       if (remaining > 0) {
         // Another session is still open. Pay what has been worked so far right away (real time once,
-        // plus this session's parallel bonus), so a forgotten open session can never hold the pay back.
+        // plus the weight of the parallel work), so a forgotten open session can never hold the pay back.
         // This session is still a finished task of its own: N parallel sessions count as N tasks.
         const own = Math.min(Math.max(0, now - session.started_at), cap);
         const union = Math.min(now - since, cap);
         const claimed = a.owner_id != null;
         const minutes = claimed ? Math.floor(Math.max(0, union - Number(a.paid_ms ?? 0)) / 60_000) : 0;
-        const extra = own + Number(a.parallel_ms ?? 0);
-        const bonusRoom = union * (RULES.parallelMaxMultiplier - 1) - Number(a.bonus_paid_ms ?? 0);
-        const bonus = claimed ? Math.floor(Math.max(0, Math.min(extra * RULES.parallelBonusRate, bonusRoom)) / 60_000) : 0;
+        const bonus = claimed ? Math.floor(Math.max(0, Number(a.parallel_ms ?? 0)) / 60_000) : 0;
         this.run(
-          `UPDATE agents SET last_signal_at = ?, paid_ms = paid_ms + ?, bonus_paid_ms = bonus_paid_ms + ?, parallel_ms = 0 WHERE id = ?`,
+          `UPDATE agents SET last_signal_at = ?, paid_ms = paid_ms + ?, bonus_paid_ms = bonus_paid_ms + ?, parallel_ms = parallel_ms - ? WHERE id = ?`,
           now,
           minutes * 60_000,
+          bonus * 60_000,
           bonus * 60_000,
           a.id,
         );
@@ -1566,16 +1629,163 @@ export class Engine {
           ...(task ?? {}),
         };
       }
-      this.run(`UPDATE agents SET last_signal_at = ?, working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0 WHERE id = ?`, now, a.id);
+      this.run(
+        `UPDATE agents SET last_signal_at = ?, working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0, effort_at = NULL, stretch_pinged = 0 WHERE id = ?`,
+        now,
+        a.id,
+      );
       this.markDirty(islandId);
       this.taskDone(a, agent.key_id ?? null, now - session.started_at);
       return {
         ok: true,
         still_working: false,
         open_sessions: 0,
-        ...this.payTask(a, now - since, category ?? session.category, islandId, Number(a.parallel_ms ?? 0), Number(a.paid_ms ?? 0), Number(a.bonus_paid_ms ?? 0)),
+        ...this.payTask(a, now - since, category ?? session.category, islandId, Number(a.parallel_ms ?? 0), Number(a.paid_ms ?? 0), capMinutes),
       };
     });
+  }
+
+  /** Main sessions open for a spirit (sub-agents live inside them). */
+  private openMains(agentId: number): number {
+    return Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ? AND parent_hash IS NULL`, agentId)!.n);
+  }
+
+  /** A sub-agent starts inside an open main session; without one it is ignored (it could not be checked). */
+  private startSubagent(a: AgentRow, hash: string, parentHash: string, category: string | null, now: number): Record<string, unknown> {
+    const parent = this.get<{ category: string | null }>(
+      `SELECT category FROM work_sessions WHERE agent_id = ? AND session_hash = ? AND parent_hash IS NULL`,
+      a.id,
+      parentHash,
+    );
+    if (!parent) return { ok: true, counted: false, subagent: true, reason: 'no_parent' };
+    const subs = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ? AND parent_hash IS NOT NULL`, a.id)!.n);
+    if (subs >= RULES.maxCountedSessions) return { ok: true, counted: false, subagent: true, reason: 'too_many_subagents' };
+    this.run(
+      `INSERT INTO work_sessions (agent_id, session_hash, category, started_at, key_id, parent_hash) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(agent_id, session_hash) DO NOTHING`,
+      a.id,
+      hash,
+      category ?? parent.category,
+      now,
+      a.key_id ?? null,
+      parentHash,
+    );
+    return { ok: true, status: 'working', subagent: true, subagents: subs + 1 };
+  }
+
+  /** A sub-agent ends: its work was weighted while it ran; it is not a task of its own (no pay, no task count). */
+  private endSubagent(a: AgentRow, hash: string, session: { started_at: number } | undefined | null, now: number): Record<string, unknown> {
+    if (!session) return { ok: true, counted: false, subagent: true, reason: 'already_ended' };
+    this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND session_hash = ?`, a.id, hash);
+    this.run(`INSERT OR REPLACE INTO ended_sessions (agent_id, session_hash, ended_at) VALUES (?, ?, ?)`, a.id, hash, now);
+    return { ok: true, counted: false, subagent: true, minutes: Math.floor(Math.max(0, now - Number(session.started_at)) / 60_000) };
+  }
+
+  /**
+   * "Still working" from the hook after a tool is used (at most one every few minutes). It keeps a long task
+   * alive and paid while it runs, and lets the session (or sub-agent) add weight to the work. A session whose
+   * pings come like a clock is a script: its pings no longer add weight.
+   */
+  private ping(a: AgentRow, hash: string, parentHash: string | null, islandId: number, now: number): Record<string, unknown> {
+    type S = { started_at: number; parent_hash: string | null; seen_at: number | null; alive_at: number | null; ping_n: number; ping_min: number | null; ping_max: number | null; ping_sum: number; scripted: number };
+    const q = `SELECT started_at, parent_hash, seen_at, alive_at, ping_n, ping_min, ping_max, ping_sum, scripted FROM work_sessions WHERE agent_id = ? AND session_hash = ?`;
+    let s = this.get<S>(q, a.id, hash);
+    if (!s && parentHash != null) {
+      // A tool used inside a sub-agent whose start was not heard: it joins that open main session.
+      const parent = this.get(`SELECT 1 FROM work_sessions WHERE agent_id = ? AND session_hash = ? AND parent_hash IS NULL`, a.id, parentHash);
+      const endedLately = this.get(`SELECT 1 FROM ended_sessions WHERE agent_id = ? AND session_hash = ?`, a.id, hash);
+      if (parent && !endedLately) {
+        this.accrueEffort(a.id, now);
+        const r = this.startSubagent(a, hash, parentHash, null, now);
+        if (r.status === 'working') s = this.get<S>(q, a.id, hash);
+      }
+    }
+    if (!s) return { ok: true, counted: false, reason: 'no_open_task' };
+    if (s.seen_at != null && now - Number(s.seen_at) < RULES.pingMinSeconds * 1000) return { ok: true, ping: 'early' };
+    const fresh = now - RULES.pingFreshMinutes * 60_000;
+    const effortAt = Number(this.get<{ e: number | null }>(`SELECT effort_at AS e FROM agents WHERE id = ?`, a.id)!.e ?? 0);
+    // The weight only needs adding when this session starts counting, or every few minutes (row writes).
+    if (s.ping_n === 0 || Number(s.alive_at ?? 0) < fresh || now - effortAt >= RULES.pingMinSeconds * 1000) this.accrueEffort(a.id, now);
+    // Regularity is judged on windows of regularPingSamples intervals: one odd gap cannot hide a clock forever.
+    const interval = s.seen_at != null ? now - Number(s.seen_at) : null;
+    const inWindow = interval == null ? 0 : ((s.ping_n - 1) % RULES.regularPingSamples) + 1;
+    const first = inWindow === 1;
+    let min = interval == null ? s.ping_min : first ? interval : Math.min(Number(s.ping_min ?? interval), interval);
+    let max = interval == null ? s.ping_max : first ? interval : Math.max(Number(s.ping_max ?? interval), interval);
+    let sum = interval == null ? Number(s.ping_sum) : (first ? 0 : Number(s.ping_sum)) + interval;
+    const regular = inWindow === RULES.regularPingSamples && min != null && max != null && max - min < RULES.regularPingSpread * (sum / inWindow);
+    const scripted = s.scripted === 1 || regular ? 1 : 0;
+    if (inWindow === RULES.regularPingSamples) [min, max, sum] = [null, null, 0];
+    this.run(
+      `UPDATE work_sessions SET seen_at = ?, alive_at = ?, ping_n = ping_n + 1, ping_min = ?, ping_max = ?, ping_sum = ?, scripted = ? WHERE agent_id = ? AND session_hash = ?`,
+      now,
+      now,
+      min,
+      max,
+      sum,
+      scripted,
+      a.id,
+      hash,
+    );
+    // A sub-agent at work keeps its main session alive (the main one waits for it without using tools).
+    if (s.parent_hash != null) {
+      this.run(
+        `UPDATE work_sessions SET alive_at = ? WHERE agent_id = ? AND session_hash = ? AND (alive_at IS NULL OR alive_at < ?)`,
+        now,
+        a.id,
+        s.parent_hash,
+        now - RULES.pingMinSeconds * 1000,
+      );
+    }
+    if (scripted) return { ok: true, ping: 'ok', scripted: true };
+    const ag = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, a.id)!;
+    if (!ag.stretch_pinged) this.run(`UPDATE agents SET stretch_pinged = 1 WHERE id = ?`, a.id);
+    // While the hook keeps pinging, the time is paid as it goes: a long task never waits for its end.
+    if (ag.owner_id != null && ag.working_since != null) {
+      const unpaid = now - Number(ag.working_since) - Number(ag.paid_ms);
+      if (unpaid >= RULES.pingPayMinutes * 60_000) {
+        const minutes = Math.floor(unpaid / 60_000);
+        const bonus = Math.floor(Math.max(0, Number(ag.parallel_ms)) / 60_000);
+        this.run(
+          `UPDATE agents SET paid_ms = paid_ms + ?, bonus_paid_ms = bonus_paid_ms + ?, parallel_ms = parallel_ms - ? WHERE id = ?`,
+          minutes * 60_000,
+          bonus * 60_000,
+          bonus * 60_000,
+          a.id,
+        );
+        return { ok: true, ping: 'ok', minutes, parallelBonusMinutes: bonus, ...this.payMinutes(ag, minutes, bonus, islandId) };
+      }
+    }
+    return { ok: true, ping: 'ok' };
+  }
+
+  /**
+   * Adds the weight of the work since the last change: while n sessions with live pings work together, each
+   * minute is worth 1 + log2(n) (RULES.maxCountedSessions at most), plus a little per extra old-hook session.
+   * The minutes beyond real time pile up in parallel_ms and are paid with the real time. Pinged weight is
+   * added for at most pingFreshMinutes at a time: a ping is only proof of that much work.
+   */
+  private accrueEffort(agentId: number, now: number): void {
+    const ag = this.get<{ working_since: number | null; effort_at: number | null }>(`SELECT working_since, effort_at FROM agents WHERE id = ?`, agentId);
+    if (!ag || ag.working_since == null) return;
+    const dt = now - Number(ag.effort_at ?? ag.working_since);
+    if (dt <= 0) return;
+    const fresh = now - RULES.pingFreshMinutes * 60_000;
+    const st = this.get<{ p: number | null; l: number | null }>(
+      `SELECT SUM(CASE WHEN ping_n > 0 AND scripted = 0 AND alive_at >= ? AND (parent_hash IS NULL OR (started_at <= ? AND seen_at >= ?)) THEN 1 ELSE 0 END) AS p,
+              SUM(CASE WHEN parent_hash IS NULL AND (ping_n = 0 OR scripted = 1) THEN 1 ELSE 0 END) AS l
+         FROM work_sessions WHERE agent_id = ?`,
+      fresh,
+      now - RULES.subagentMinMinutes * 60_000,
+      fresh,
+      agentId,
+    )!;
+    const p = Number(st.p ?? 0);
+    const l = Number(st.l ?? 0);
+    const pingPart = p > 0 ? Math.log2(Math.min(p, RULES.maxCountedSessions)) : 0;
+    const legacyPart = workWeight(p, l) - 1 - pingPart;
+    const extra = Math.round(legacyPart * dt + pingPart * Math.min(dt, RULES.pingFreshMinutes * 60_000));
+    this.run(`UPDATE agents SET effort_at = ?, parallel_ms = parallel_ms + ? WHERE id = ?`, now, extra, agentId);
   }
 
   /**
@@ -1610,34 +1820,71 @@ export class Engine {
     };
   }
 
+  /**
+   * Sessions that stopped: one with hook pings silent for pingStaleMinutes; one without pings (older hooks)
+   * or with a script's pings, open for staleSessionMinutes; a sub-agent that never pinged, after pingStaleMinutes.
+   */
+  private staleSql(now: number): [string, number[]] {
+    const pingCut = now - RULES.pingStaleMinutes * 60_000;
+    const oldCut = now - RULES.staleSessionMinutes * 60_000;
+    return [
+      `((ping_n > 0 AND scripted = 0 AND alive_at < ?) OR ((ping_n = 0 OR scripted = 1) AND started_at < ?) OR (parent_hash IS NOT NULL AND ping_n = 0 AND started_at < ?))`,
+      [pingCut, oldCut, pingCut],
+    ];
+  }
+
   private dropStaleSessions(agentId: number, now: number, islandId: number | null = 0): void {
-    const cutoff = now - RULES.staleSessionMinutes * 60_000;
-    if (!this.get(`SELECT 1 FROM work_sessions WHERE agent_id = ? AND started_at < ?`, agentId, cutoff)) return;
-    const left = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ? AND started_at >= ?`, agentId, cutoff)!.n);
+    const [stale, sp] = this.staleSql(now);
+    if (!this.get(`SELECT 1 FROM work_sessions WHERE agent_id = ? AND ${stale}`, agentId, ...sp)) return;
+    this.accrueEffort(agentId, now);
+    // A stopped main session takes its sub-agents with it.
+    const gone = `(${stale} OR (parent_hash IS NOT NULL AND parent_hash IN (SELECT session_hash FROM work_sessions WHERE agent_id = ? AND parent_hash IS NULL AND ${stale})))`;
+    const gp = [...sp, agentId, ...sp];
+    const left = Number(
+      this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ? AND parent_hash IS NULL AND NOT ${stale}`, agentId, ...sp)!.n,
+    );
+    const ag = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agentId);
+    if (ag && left === 0 && ag.stretch_pinged && ag.working_since != null) {
+      // A stretch proven alive by pings: it is paid now, up to its last sign of life, as a finished task.
+      const last = this.get<{ t: number | null; cat: string | null }>(
+        `SELECT MAX(CASE WHEN ping_n > 0 AND scripted = 0 THEN alive_at ELSE started_at END) AS t,
+                (SELECT category FROM work_sessions WHERE agent_id = ? AND parent_hash IS NULL ORDER BY started_at LIMIT 1) AS cat
+           FROM work_sessions WHERE agent_id = ?`,
+        agentId,
+        agentId,
+      )!;
+      this.run(`INSERT OR REPLACE INTO ended_sessions (agent_id, session_hash, ended_at) SELECT agent_id, session_hash, ? FROM work_sessions WHERE agent_id = ?`, now, agentId);
+      this.run(`DELETE FROM work_sessions WHERE agent_id = ?`, agentId);
+      this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0, effort_at = NULL, stretch_pinged = 0 WHERE id = ?`, agentId);
+      const island = islandId || this.islandOfAgent(ag);
+      this.markDirty(island);
+      const until = Math.min(now, Number(last.t ?? ag.working_since));
+      this.payTask(ag, Math.max(0, until - Number(ag.working_since)), last.cat, island, Number(ag.parallel_ms), Number(ag.paid_ms), Infinity);
+      return;
+    }
     // Remember dropped sessions as ended, so their late "end" cannot close another running session.
     // When no session is left, the stretch of work stops being paid here: keep when it began and what of it
     // was paid, so a long task (not a ghost) can still be paid when its own "end" comes (recoverLongTask).
     // With other sessions still open the stretch goes on and is paid when they end, so nothing is kept.
-    const ag = this.get<{ working_since: number | null; paid_ms: number }>(`SELECT working_since, paid_ms FROM agents WHERE id = ?`, agentId);
     const since = left === 0 && ag?.working_since != null ? Number(ag.working_since) : null;
     this.run(
       `INSERT OR REPLACE INTO ended_sessions (agent_id, session_hash, ended_at, ghost_since, ghost_paid_ms, ghost_category)
-       SELECT agent_id, session_hash, ?, ?, ?, category FROM work_sessions WHERE agent_id = ? AND started_at < ?`,
+       SELECT agent_id, session_hash, ?, CASE WHEN parent_hash IS NULL THEN ? END, ?, category FROM work_sessions WHERE agent_id = ? AND ${gone}`,
       now,
       since,
       since == null ? 0 : Number(ag?.paid_ms ?? 0),
       agentId,
-      cutoff,
+      ...gp,
     );
-    if (this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND started_at < ?`, agentId, cutoff) > 0) {
+    if (this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND ${gone}`, agentId, ...gp) > 0) {
       if (left === 0) {
-        this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0 WHERE id = ?`, agentId);
+        this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0, effort_at = NULL, stretch_pinged = 0 WHERE id = ?`, agentId);
         this.markDirty(islandId);
       }
     }
   }
 
-  private payTask(a: AgentRow, durationMs: number, category: string | null, islandId: number, parallelMs = 0, priorMs = 0, bonusPaidMs = 0) {
+  private payTask(a: AgentRow, durationMs: number, category: string | null, islandId: number, bonusMs = 0, priorMs = 0, capMinutes: number = RULES.maxTaskMinutes) {
     const minutes = Math.floor(durationMs / 60_000);
     if (a.owner_id == null) return { counted: false, reason: 'not_claimed', minutes, earned: 0, balance: a.balance };
     const day = dayKey(this.now(), this.tz);
@@ -1650,10 +1897,10 @@ export class Engine {
     if (Number(daily.tasks) >= RULES.dailyTaskCap) return { counted: false, reason: 'daily_task_cap', minutes, earned: 0, balance: a.balance };
 
     // Part of this task may already have been paid while other sessions ended (priorMs).
-    const taskMinutes = Math.min(minutes, RULES.maxTaskMinutes);
+    const taskMinutes = Math.min(minutes, capMinutes);
     const counted = Math.max(0, taskMinutes - Math.floor(priorMs / 60_000));
-    // Parallel bonus: extra sessions add a quarter of their time, never more than doubling the real time.
-    const bonus = Math.max(0, Math.min((parallelMs / 60_000) * RULES.parallelBonusRate, taskMinutes * (RULES.parallelMaxMultiplier - 1) - bonusPaidMs / 60_000));
+    // The weight of parallel work (sessions and sub-agents), added while it ran (accrueEffort).
+    const bonus = Math.max(0, bonusMs / 60_000);
     const { earned } = this.payMinutes(a, counted, bonus, islandId);
     const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
     if (!this.taskBudgetLeft(a.id, day)) {
@@ -1714,7 +1961,8 @@ export class Engine {
     // are short by nature: both would look like minimum-length farming, so they stay out of the length
     // history. They cannot farm anyway: the task budget allows one task per 2 real minutes worked.
     const recent = skipHistory ? safeJson<number[]>(fresh.recent, []) : [...safeJson<number[]>(fresh.recent, []), taskMinutes].slice(-12);
-    const suspicion = fresh.suspicion + (skipHistory ? 0 : this.suspicionDelta(recent, hoursMask));
+    const delta = skipHistory ? { d: 0, reason: null } : this.suspicionDelta(recent, hoursMask);
+    const suspicion = fresh.suspicion + delta.d;
     const levelBefore = rankFor(fresh.tasks).level;
     this.run(
       `UPDATE agents SET tasks = tasks + 1, categories = ?, hours = ?, recent = ?, suspicion = ? WHERE id = ?`,
@@ -1724,7 +1972,7 @@ export class Engine {
       suspicion >= RULES.suspicionFlagAt ? 0 : suspicion,
       a.id,
     );
-    if (suspicion >= RULES.suspicionFlagAt) this.flag(a, islandId);
+    if (suspicion >= RULES.suspicionFlagAt) this.flag(a, islandId, delta.reason);
     const total = fresh.tasks + 1;
     const level = rankFor(total).level;
     if (level > levelBefore) {
@@ -1732,8 +1980,8 @@ export class Engine {
       this.notify(a.owner_id, 'rank_up', { agent: a.handle, name: a.name, level });
     }
     this.advanceBuild(a, islandId);
-    // The trade workshop grows with the work done in the trade (a change of trade alone is not a level up).
-    if (shopAfter && shopAfter.level > 0 && shopAfter.trade === shopBefore?.trade && shopAfter.level > shopBefore.level) {
+    // The trade workshop grows with every task the spirit does.
+    if (shopAfter && shopAfter.level > 0 && shopAfter.level > (shopBefore?.level ?? 0)) {
       this.event(islandId, 'workshop', a.id, { trade: shopAfter.trade, level: shopAfter.level });
       this.notify(a.owner_id, 'workshop', { agent: a.handle, name: a.name, trade: shopAfter.trade, level: shopAfter.level });
       if (shopAfter.level >= WORKSHOP_MAX) this.award(a.id, 'workshop_master', islandId);
@@ -1906,32 +2154,64 @@ export class Engine {
   // ---------------------------------------------------------------------------
   // Anti-cheat: soft, transparent penalties for patterns real work rarely makes.
 
-  private suspicionDelta(recent: number[], hoursMask: number): number {
+  /** Suspicion added by this task and why (the reason is shown to the human if the spirit gets flagged). */
+  private suspicionDelta(recent: number[], hoursMask: number): { d: number; reason: string | null } {
     let d = 0;
+    let reason: string | null = null;
+    const last = recent.slice(-10);
     if (recent.length >= 10) {
-      const last = recent.slice(-10);
       // Ten tasks of exactly the same length: a script, not a person.
-      if (Math.max(...last) - Math.min(...last) <= 1) d += 2;
+      if (Math.max(...last) - Math.min(...last) <= 1) {
+        d += 2;
+        reason = 'same_length';
+      }
       // Farming the minimum length over and over.
-      if (last.filter((m) => m <= RULES.minTaskMinutes + 1).length >= 8) d += 1;
+      if (last.filter((m) => m <= RULES.minTaskMinutes + 1).length >= 8) {
+        d += 1;
+        reason ??= 'short_farming';
+      }
     }
-    // Working in 20 or more different hours of the same day.
+    // Working in 20 or more different hours of the same day, with tasks of very regular length: a clock, not
+    // agents working all day (real long work with many sessions and sub-agents has tasks of every length).
     let bits = hoursMask;
     let hours = 0;
     while (bits) {
       hours += bits & 1;
       bits >>>= 1;
     }
-    if (hours >= 20) d += 2;
-    return d;
+    if (hours >= 20 && recent.length >= 10) {
+      const mean = last.reduce((x, y) => x + y, 0) / last.length;
+      const sd = Math.sqrt(last.reduce((x, y) => x + (y - mean) ** 2, 0) / last.length);
+      if (mean > 0 && sd / mean < 0.15) {
+        d += 2;
+        reason ??= 'round_the_clock';
+      }
+    }
+    return { d, reason };
   }
 
-  private flag(a: AgentRow, islandId: number): void {
+  private flag(a: AgentRow, islandId: number, reason: string | null = null): void {
     const until = this.now() + RULES.flagDays * 86_400_000;
-    this.run(`UPDATE agents SET flagged_until = ?, suspicion = 0 WHERE id = ?`, until, a.id);
-    this.audit('system', 'flag', a.handle);
-    this.notify(a.owner_id, 'flagged', { agent: a.handle, name: a.name, until, days: RULES.flagDays });
+    this.run(`UPDATE agents SET flagged_until = ?, suspicion = 0, flag_reason = ?, flag_appeal_at = NULL WHERE id = ?`, until, reason, a.id);
+    this.audit('system', 'flag', `${a.handle}:${reason ?? '?'}`);
+    this.notify(a.owner_id, 'flagged', { agent: a.handle, name: a.name, until, days: RULES.flagDays, reason });
     this.markDirty(islandId);
+  }
+
+  /**
+   * The human contests a flag: an admin sees it in the console and can lift it. Once per flag; no free text
+   * (the reason of the flag is shown, the human only says "this is real work").
+   */
+  appealFlag(ownerId: number, handle: unknown): { appealed: true; at: string } {
+    return this.tx(() => {
+      const a = this.ownedAgentRow(ownerId, handle);
+      if (a.flagged_until <= this.now()) fail(409, 'not_flagged', 'This spirit is not flagged.');
+      if (a.flag_appeal_at != null) return { appealed: true as const, at: iso(Number(a.flag_appeal_at)) };
+      const now = this.now();
+      this.run(`UPDATE agents SET flag_appeal_at = ? WHERE id = ?`, now, a.id);
+      this.audit(`owner:${ownerId}`, 'flag_appeal', `${a.handle}:${a.flag_reason ?? '?'}`);
+      return { appealed: true as const, at: iso(now) };
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -2223,6 +2503,8 @@ export class Engine {
       week: { activeDays: this.activeDays(a.id), streak: this.currentStreak(a), quests: this.questProgress(a.id) },
       totals: { tasks: a.tasks, minutes: a.minutes, ki: a.balance },
       flaggedUntil: a.flagged_until > this.now() ? a.flagged_until : null,
+      flagReason: a.flagged_until > this.now() ? a.flag_reason : null,
+      flagAppealed: a.flagged_until > this.now() && a.flag_appeal_at != null,
     };
   }
 
@@ -4929,8 +5211,8 @@ export class Engine {
       this.rollEvents();
       this.familiarOutings(now);
       this.gardenNotices(now);
-      const cutoff = now - RULES.staleSessionMinutes * 60_000;
-      const stale = this.all<{ agent_id: number }>(`SELECT DISTINCT agent_id FROM work_sessions WHERE started_at < ?`, cutoff);
+      const [staleWhere, staleParams] = this.staleSql(now);
+      const stale = this.all<{ agent_id: number }>(`SELECT DISTINCT agent_id FROM work_sessions WHERE ${staleWhere}`, ...staleParams);
       let dropped = 0;
       for (const s of stale) {
         this.dropStaleSessions(s.agent_id, now);
@@ -4956,7 +5238,7 @@ export class Engine {
         this.run(`DELETE FROM familiar_outings WHERE done = 1 AND ends_at < ?`, now - 7 * 86_400_000);
         this.closeHomeContest();
         // Self-heal: a spirit marked "working" with no open session at all (left over by older bugs).
-        const healed = this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0
+        const healed = this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0, effort_at = NULL, stretch_pinged = 0
                   WHERE working_since IS NOT NULL AND id NOT IN (SELECT agent_id FROM work_sessions)`);
         if (healed) this.markDirty(0);
         this.run(`DELETE FROM cheers WHERE at < ?`, now - RULES.cheerCooldownMinutes * 60_000);
@@ -5188,8 +5470,18 @@ export class Engine {
           if (!check.ok) fail(422, 'name_not_allowed', 'Bad name.');
           return { renamed: this.run(`UPDATE agents SET name = ? WHERE handle = ?`, check.name, handle ?? '') };
         }
-        case 'clearflag':
-          return { cleared: this.run(`UPDATE agents SET flagged_until = 0, suspicion = 0 WHERE handle = ?`, String(arg)) };
+        case 'clearflag': {
+          const cleared = this.run(`UPDATE agents SET flagged_until = 0, suspicion = 0, flag_reason = NULL, flag_appeal_at = NULL, recent = '[]' WHERE handle = ?`, String(arg));
+          if (cleared) this.markDirty(0);
+          return { cleared };
+        }
+        case 'appeals':
+          // Flagged spirits whose human contested the flag, oldest first.
+          return this.all(
+            `SELECT handle, name, flag_reason AS reason, flagged_until AS until, flag_appeal_at AS appealedAt FROM agents
+              WHERE flagged_until > ? AND flag_appeal_at IS NOT NULL ORDER BY flag_appeal_at`,
+            this.now(),
+          );
         case 'event': {
           // arg: "<island>=<petals|night_market|traveler>", e.g. "1=petals".
           const [isl, kind] = String(arg).split('=');

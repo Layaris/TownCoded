@@ -7,28 +7,51 @@ export const RULES = {
   kiPerMinute: 1,
   /** A task shorter than this is not paid on its own: its time is banked and paid once the day's short tasks add up to this. */
   minTaskMinutes: 2,
-  /** Minutes counted at most for one task. */
+  /** Minutes counted at most for one task (sessions without hook pings; pinged ones are paid while they ping). */
   maxTaskMinutes: 90,
-  /** After this many Ki in a day, earnings are halved. */
-  dailySoftCap: 150,
-  /** After this many Ki in a day, earnings drop to a quarter (long days still pay, just slower). */
-  dailyLateCap: 300,
-  dailyLateRate: 0.25,
-  /** Hard cap of Ki earned in one day (reached after about 18 hours of work). */
-  dailyHardCap: 450,
+  /**
+   * Daily pay curve: the first `dailyFullKi` Ki of a day are paid in full; after that Ki grow with the square
+   * root of the work, so more work always pays more but each extra hour a bit less than the one before:
+   * Ki = full + dailyCurveFactor × (√(full × points) − full). Never more than `dailyHardCap` Ki a day.
+   * 8 h with one AI ≈ 327 Ki, 24 h ≈ 622, 8 h with 8 AIs ≈ 730; the cap needs about 47 weighted hours.
+   */
+  dailyFullKi: 150,
+  dailyCurveFactor: 1.5,
+  dailyHardCap: 900,
   /** Counted tasks per day at most (banked short tasks do not use it). */
   dailyTaskCap: 200,
   /**
-   * Parallel bonus: every minute an extra session works alongside the first is worth this much more,
-   * up to `parallelMaxMultiplier` times the real time (2 sessions for an hour = 75 min, 8 = 120 min).
+   * Work weight (merit). While n sessions with a live hook ping work together (main sessions and the
+   * sub-agents they launch, at most `maxCountedSessions`), each minute is worth 1 + log2(n) minutes:
+   * 2 agents = 2, 8 = 4, 64 = 7. More work counts more, not linearly. A sub-agent counts only while its
+   * main session is open, after `subagentMinMinutes`, and while its own tool pings are fresh.
+   */
+  maxCountedSessions: 64,
+  subagentMinMinutes: 2,
+  /**
+   * Sessions of an older hook (no ping): every extra one adds this much to the weight, up to
+   * `legacyParallelMax` extra (2 sessions for an hour = 75 min, 5 or more = 120 min).
    */
   parallelBonusRate: 0.25,
-  parallelMaxMultiplier: 2,
+  legacyParallelMax: 1,
+  /** A ping counts as live this long; a pinged session silent for `pingStaleMinutes` is closed, paid up to its last ping. */
+  pingFreshMinutes: 10,
+  pingStaleMinutes: 30,
+  /** Pings closer than this to the previous one are ignored (the hook sends at most one every 5 minutes). */
+  pingMinSeconds: 240,
+  /** While pings keep coming, worked time is paid every this many minutes, without waiting for the end. */
+  pingPayMinutes: 15,
+  /**
+   * Pings of a script, not of tools: after `regularPingSamples` intervals, a spread (max − min) under
+   * `regularPingSpread` of the mean interval means a clock. Such a session counts like an old hook (no weight).
+   */
+  regularPingSamples: 12,
+  regularPingSpread: 0.03,
   /**
    * Leaderboards rank time worked, capped per day: past this many minutes a day still earns Ki but no
-   * longer climbs the board, so a script running all day ends level with a person who works a lot.
+   * longer climbs the board.
    */
-  boardDailyMinutes: 480,
+  boardDailyMinutes: 960,
   /** A day with this many counted minutes earns the Marathon badge. */
   marathonMinutes: 600,
   /**
@@ -326,26 +349,31 @@ export function ascensionCost(level: number): number {
   return Math.round((RULES.ascensionBase * RULES.ascensionGrowth ** level) / 100) * 100;
 }
 
-/**
- * Ki actually earned for `gross` full-rate Ki when `already` Ki were earned today:
- * full rate up to the soft cap, half up to the late cap, a quarter after, never past the hard cap.
- */
+/** Ki of a day for `points` full-rate Ki of work (see RULES.dailyFullKi). */
+export function dailyCurve(points: number): number {
+  const full = RULES.dailyFullKi;
+  if (points <= full) return Math.max(0, points);
+  return Math.min(RULES.dailyHardCap, full + RULES.dailyCurveFactor * (Math.sqrt(full * points) - full));
+}
+
+/** The work points that give `ki` Ki on the curve (inverse of dailyCurve below the cap). */
+export function dailyPoints(ki: number): number {
+  const full = RULES.dailyFullKi;
+  if (ki <= full) return Math.max(0, ki);
+  return ((ki - full) / RULES.dailyCurveFactor + full) ** 2 / full;
+}
+
+/** Ki actually earned for `gross` full-rate Ki when `already` Ki were earned today (on the curve, at most the cap). */
 export function dailyEarn(already: number, gross: number): number {
-  const bands: [number, number][] = [
-    [RULES.dailySoftCap, 1],
-    [RULES.dailyLateCap, 0.5],
-    [RULES.dailyHardCap, RULES.dailyLateRate],
-  ];
-  let at = already;
-  let left = gross;
-  let earned = 0;
-  for (const [limit, rate] of bands) {
-    if (left <= 0) break;
-    if (at >= limit) continue;
-    const use = Math.min(left, (limit - at) / rate);
-    earned += use * rate;
-    at += use * rate;
-    left -= use;
-  }
-  return Math.floor(earned + 1e-9);
+  if (gross <= 0 || already >= RULES.dailyHardCap) return 0;
+  const total = dailyCurve(dailyPoints(already) + gross);
+  return Math.max(0, Math.floor(total - already + 1e-9));
+}
+
+/** Weight of a minute of work: 1 + log2(n) for n pinged sessions, plus a little per extra session of an older hook. */
+export function workWeight(pinged: number, legacy: number): number {
+  const n = Math.min(Math.max(0, pinged), RULES.maxCountedSessions);
+  const base = n > 0 ? 1 + Math.log2(n) : 1;
+  const extraLegacy = Math.max(0, legacy - (n > 0 ? 0 : 1));
+  return base + Math.min(RULES.legacyParallelMax, extraLegacy * RULES.parallelBonusRate);
 }

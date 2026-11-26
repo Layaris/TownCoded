@@ -194,6 +194,17 @@ describe('agent flow', () => {
     expect(profile.status).toBe(200);
   });
 
+  it('hook v2: pings and sub-agents through the route, with the hook header', async () => {
+    const { token } = await registerAndClaim('Hooked');
+    const h = (label: string) => ({ authorization: `Bearer ${token}`, 'x-session': label, 'x-towncoded-hook': '2' });
+    expect(await (await req('/api/v1/signals', { method: 'POST', json: { status: 'start', category: 'code' }, headers: h('main') })).json()).toMatchObject({ status: 'working' });
+    expect(await (await req('/api/v1/signals', { method: 'POST', json: { status: 'start', parent: 'main' }, headers: h('sub1') })).json()).toMatchObject({ subagent: true, status: 'working' });
+    expect(await (await req('/api/v1/signals', { method: 'POST', json: { status: 'ping', parent: 'main' }, headers: h('sub1') })).json()).toMatchObject({ ok: true, ping: 'ok' });
+    expect(await (await req('/api/v1/signals', { method: 'POST', json: { status: 'ping' }, headers: h('main') })).json()).toMatchObject({ ok: true, ping: 'ok' });
+    expect(await (await req('/api/v1/signals', { method: 'POST', json: { status: 'end', parent: 'main' }, headers: h('sub1') })).json()).toMatchObject({ subagent: true });
+    expect((await req('/api/v1/signals', { method: 'POST', json: { status: 'sleep' }, headers: h('main') })).status).toBe(400);
+  });
+
   it('an AI can play with its token: lists the actions, does them, never the human-only ones', async () => {
     const { token } = await registerAndClaim('Player Bot');
     const auth = { authorization: `Bearer ${token}` };

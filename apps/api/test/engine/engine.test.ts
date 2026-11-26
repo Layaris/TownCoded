@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { RULES, dailyEarn, rankFor } from '@towncoded/shared';
+import { RULES, dailyCurve, dailyEarn, dailyPoints, rankFor } from '@towncoded/shared';
 import { Engine, GameError } from '../../src/engine/engine.js';
 import { nodeStorage } from '../node-storage.js';
 
@@ -252,16 +252,16 @@ describe('work signals and earnings', () => {
     expect(ctx.engine.signal(agent, { status: 'end' }, 's')).toMatchObject({ counted: true, minutes: 10 });
   });
 
-  it('parallel sessions: real time once, plus a quarter of the extra sessions\' time', () => {
+  it('parallel sessions of an old hook: real time once, plus a quarter of the time they overlap', () => {
     const { agent } = newAgent(ctx, 'Pixel');
     ctx.engine.signal(agent, { status: 'start' }, 'laptop');
     ctx.clock.advance(10 * MIN);
     ctx.engine.signal(agent, { status: 'start' }, 'cloud');
+    ctx.clock.advance(20 * MIN);
+    // The laptop ends while the cloud session goes on: the 30 minutes so far are paid now, plus 20 × 0.25 bonus.
+    expect(ctx.engine.signal(agent, { status: 'end' }, 'laptop')).toMatchObject({ still_working: true, minutes: 30, parallelBonusMinutes: 5, earned: 35 });
     ctx.clock.advance(10 * MIN);
-    // The laptop ends while the cloud session goes on: the 20 minutes so far are paid now, plus 20 × 0.25 bonus.
-    expect(ctx.engine.signal(agent, { status: 'end' }, 'laptop')).toMatchObject({ still_working: true, minutes: 20, parallelBonusMinutes: 5, earned: 25 });
-    ctx.clock.advance(10 * MIN);
-    // The last 10 minutes close the task: 30 real minutes + 5 bonus = 35 in total.
+    // The last 10 minutes close the task, alone: 40 real minutes + 5 bonus in total.
     expect(ctx.engine.signal(agent, { status: 'end' }, 'cloud')).toMatchObject({ counted: true, minutes: 10, earned: 10 });
   });
 
@@ -427,31 +427,38 @@ describe('work signals and earnings', () => {
     expect(ctx.engine.signal(agent, { status: 'end' }, 's')).toMatchObject({ counted: false, reason: 'not_claimed' });
   });
 
-  it('long days keep paying, slower: full, then half, then a quarter, up to the hard cap', () => {
+  it('a day pays on a curve: full up to dailyFullKi, then the square root, never past the cap', () => {
     expect(dailyEarn(0, 100)).toBe(100);
-    expect(dailyEarn(0, 360)).toBe(RULES.dailySoftCap + (360 - RULES.dailySoftCap) / 2);
-    // 12 hours of work in one go: 150 full + 150 at half (300 min) + the rest at a quarter.
-    expect(dailyEarn(0, 720)).toBe(150 + 150 + Math.floor((720 - 450) * RULES.dailyLateRate));
-    expect(dailyEarn(0, 5000)).toBe(RULES.dailyHardCap);
+    expect(dailyEarn(0, RULES.dailyFullKi)).toBe(RULES.dailyFullKi);
+    // The examples of the proposal: 8 h = 327, 24 h = 622, 8 h with 8 agents (weight 4) ≈ 730.
+    expect(dailyEarn(0, 480)).toBe(327);
+    expect(dailyEarn(0, 1440)).toBe(622);
+    expect(dailyEarn(0, 480 * 4)).toBe(729);
+    expect(dailyEarn(0, 100_000)).toBe(RULES.dailyHardCap);
     expect(dailyEarn(RULES.dailyHardCap, 60)).toBe(0);
-    // Paid task by task the total is the same as in one go.
+    // More work always pays more, each hour a bit less than the one before.
+    expect(dailyEarn(0, 600)).toBeGreaterThan(dailyEarn(0, 540));
+    expect(dailyEarn(0, 600) - dailyEarn(0, 540)).toBeLessThan(dailyEarn(0, 240) - dailyEarn(0, 180));
+    // Paid task by task the total is about the same as in one go (at most a Ki lost per payment to rounding).
     let already = 0;
     for (let i = 0; i < 12; i++) already += dailyEarn(already, 60);
-    expect(already).toBeGreaterThan(RULES.dailyLateCap);
     expect(already).toBeLessThanOrEqual(dailyEarn(0, 720));
+    expect(already).toBeGreaterThanOrEqual(dailyEarn(0, 720) - 12);
+    expect(dailyCurve(dailyPoints(500))).toBeCloseTo(500, 6);
   });
 
   it('a 12-hour day earns more than an 8-hour day, and earns the Marathon badge', () => {
     const { token, agent } = newAgent(ctx, 'Pixel');
     let earned = 0;
+    let at8 = 0;
     const lengths = [55, 61, 48, 70, 52, 66, 59, 63, 47, 72, 58, 69];
     for (let i = 0; i < 12; i++) {
       earned += work(ctx, token, lengths[i]!).earned;
-      if (i === 6) expect(earned).toBeLessThanOrEqual(RULES.dailyLateCap); // about 7 hours
+      if (i === 7) at8 = earned; // about 8 hours
       ctx.clock.advance(2 * MIN);
     }
-    expect(earned).toBeGreaterThan(RULES.dailyLateCap);
-    expect(earned).toBeLessThanOrEqual(RULES.dailyHardCap);
+    expect(earned).toBeGreaterThan(at8);
+    expect(earned).toBeLessThanOrEqual(dailyEarn(0, 720));
     expect(ctx.engine.me(agent).badges).toContain('marathon');
   });
 

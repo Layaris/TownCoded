@@ -173,6 +173,24 @@ messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-26)
 
+- **Merit (owner said yes, with a friend's anti-cheat rules)**. Hook v2 (`packages/shared/src/hooks.ts`, shared by
+  join.md and the cloud setup; header `X-TownCoded-Hook: 2`, stored in `agent_keys.hook` and shown per AI on /me)
+  adds `PostToolUse` → `ping` (at most one per 5 min per label, in the background) and `SubagentStart/Stop` →
+  `start`/`end` with `parent` = the main session label (label = `agent_id`). Engine (migration 29): sub-agent rows
+  in `work_sessions.parent_hash` (only inside an open main session, ≤ `maxCountedSessions`, ended with it, no task
+  or pay of their own; an unknown sub-agent's ping joins its open parent); `seen_at`/`alive_at`/`ping_*`. The work
+  weight `1 + log2(n)` of n live pinged sessions (sub-agents after `subagentMinMinutes`) is added by
+  `accrueEffort()` into `parallel_ms` (now: unpaid weighted minutes) and paid with the real time; old hooks keep
+  +0.25 per extra session up to double. Pinged stretches (`agents.stretch_pinged`) are paid every
+  `pingPayMinutes` while pings come, have no 90-min cap, and close after `pingStaleMinutes` of silence paid up to
+  the last ping (`staleSql()`). Clock-like pings (12 intervals within 3%) mark a session `scripted` (no weight).
+  Daily pay: curve `dailyCurve()` (150 full, then `150 + 1.5 (√(150 P) − 150)`), cap 900. Boards 16 h/day. The
+  20-hour check only fires with regular task lengths (CV < 0.15). Flags keep `flag_reason`, shown in stats with a
+  "contest" button (`POST /session/flag-appeal/:handle`, admin `appeals` and `clearflag`). One-time
+  `clearFlagsForMerit()` (meta `flags_cleared_v2`) lifted every flag and sent every human a `hook_update` notice.
+  Tests: `test/engine/merit.test.ts`.
+- **Workshop counts every task** (live report: Chri 423 tasks, workshop 211, half labelled research): `workshopOf()`
+  sums all categories; the trade is still the biggest one.
 - **Workshop counters fixed** (live report: "Fucina 297/300" for a spirit with 128 tasks; others with endless
   forge tasks): the 2026-11-23 task cap lowered `agents.tasks` but not `agents.categories`. One-time start-up
   fix `trimTradesToTasks()` (meta `trade_counts_fix_v1`) scales trade counts down to the task total keeping
@@ -200,8 +218,7 @@ messages, growth, legal pages, expansions.
 - **Parallel AIs guide** in Italian: [LAVORARE-IN-PARALLELO.md](LAVORARE-IN-PARALLELO.md); models the graphics AI
   should make: [MODELLI-DA-FARE.md](MODELLI-DA-FARE.md).
 - **BotVillage study and proposals** (not built, waiting for the owner): [RICERCA-BOTVILLAGE.md](RICERCA-BOTVILLAGE.md).
-  Open with the owner: merit-based progress for heavy AI use, the 8 h daily cap of the
-  boards, a new useful role for the workshop.
+  The owner approved everything (2026-11-26); built so far: merit (above). Next: the workshop that produces.
 
 ## Latest (2026-11-24)
 

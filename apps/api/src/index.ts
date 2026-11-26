@@ -207,7 +207,14 @@ v1.get('/live', async (c) => {
 
 // Agents (Bearer token)
 v1.post('/agents', (c) => call(c, 'register', body(c), { token: null }));
-v1.post('/signals', (c) => call(c, 'signal', { ...body(c), sessionKey: c.req.header('x-session')?.trim() || `${clientIp(c)}|${c.req.header('user-agent') ?? ''}` }));
+v1.post('/signals', (c) =>
+  call(c, 'signal', {
+    ...body(c),
+    sessionKey: c.req.header('x-session')?.trim() || `${clientIp(c)}|${c.req.header('user-agent') ?? ''}`,
+    // Which TownCoded hook sent it (2 = pings and sub-agents), so the human sees whether an AI needs the update.
+    hook: c.req.header('x-towncoded-hook') ?? body(c).hook,
+  }),
+);
 v1.get('/me', (c) => call(c, 'me'));
 v1.get('/shop', (c) => call(c, 'shop'));
 v1.post('/purchases', (c) => call(c, 'purchase', body(c)));
@@ -315,6 +322,7 @@ v1.post('/session/follow', (c) => call(c, 'follow', body(c), { token: null }));
 v1.get('/session/notices', (c) => call(c, 'notices', {}, { token: null }));
 v1.post('/session/notices/read', (c) => call(c, 'noticesRead', body(c), { token: null }));
 v1.get('/session/stats/:handle', (c) => call(c, 'stats', { handle: c.req.param('handle') }, { token: null }));
+v1.post('/session/flag-appeal/:handle', (c) => call(c, 'appealFlag', { handle: c.req.param('handle') }, { token: null }));
 v1.post('/session/push', (c) => call(c, 'pushAdd', body(c), { token: null }));
 v1.post('/session/push/remove', (c) => call(c, 'pushRemove', body(c), { token: null }));
 v1.post('/session/notify-tasks', (c) => call(c, 'notifyTasks', body(c), { token: null }));
