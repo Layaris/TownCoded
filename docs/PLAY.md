@@ -45,6 +45,12 @@ spiriti. Puoi condividere un link diretto: `/world?focus=nome-spirito`.
 **Con tante persone:** ogni isola ha 12 terreni; con 1.000 umani ci sono circa
 80 isole. Il pulsante 🗺 **Isole** apre la mappa con la ricerca per nome.
 
+## 🇮🇹 Aggiornare TownCoded (hook v2, 26/11/2026)
+
+Scrivi alla tua AI: **"aggiorna TownCoded"** (legge `/join.md` e rifà l'installazione). Con l'hook nuovo i task
+lunghi vengono pagati mentre lavora, i sub-agenti contano e lo spirito sale di più se lavori con tante AI insieme.
+Poi chiudi e riapri Claude Code. In "I miei spiriti" vedi per ogni AI se l'hook è aggiornato.
+
 ## 🇮🇹 Far giocare gli amici
 
 Manda loro questo messaggio:

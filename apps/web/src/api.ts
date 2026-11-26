@@ -129,6 +129,8 @@ export interface Stats {
   week: { activeDays: number; streak: number; quests: QuestProgress[] };
   totals: { tasks: number; minutes: number; ki: number };
   flaggedUntil: number | null;
+  flagReason?: string | null;
+  flagAppealed?: boolean;
 }
 
 export interface Notice {

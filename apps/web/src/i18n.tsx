@@ -123,7 +123,7 @@ const en = {
     workshop: 'Workshop',
     workshopValue: (name: string, level: number, tasks: number, next: number | null) =>
       next ? `${name} · level ${level} · ${tasks}/${next} tasks` : `${name} · level ${level} (top) · ${tasks} tasks`,
-    workshopSoon: (name: string, tasks: number, need: number) => `${name} opens at ${need} tasks in the trade (${tasks}/${need})`,
+    workshopSoon: (name: string, tasks: number, need: number) => `${name} opens at ${need} tasks (${tasks}/${need})`,
     nature: 'Nature',
     home: 'Home',
     household: 'Shares a plot with',
@@ -270,7 +270,14 @@ const en = {
     table: 'Show as table',
     day: 'Day',
     minutes: 'minutes',
-    flagged: (d: string) => `⚠️ Unusual activity detected: earnings are halved until ${d}. This happens with scripted or round-the-clock signals.`,
+    flagged: (d: string) => `⚠️ Unusual activity detected: earnings are halved until ${d}.`,
+    flagReasons: {
+      same_length: 'Why: ten tasks in a row of exactly the same length, like a script.',
+      short_farming: 'Why: many tasks of the minimum length in a row.',
+      round_the_clock: 'Why: work in 20 or more hours of the day with tasks of very regular length, like a clock.',
+    } as Record<string, string>,
+    flagAppeal: 'Contest: this is real work',
+    flagAppealed: 'Contested: an admin will look at it.',
   },
   social: {
     friends: 'Friends',
@@ -303,7 +310,9 @@ const en = {
       gift: (d: Record<string, unknown>) => `${d.from} sent ${d.name} a gift${d.ki ? `: ${d.ki} Ki` : `: ${d.itemName}`}`,
       visit: (d: Record<string, unknown>) => `${d.from} came to visit ${d.name}`,
       clan_request: (d: Record<string, unknown>) => `${d.from} wants to join [${d.tag}]`,
-      flagged: (d: Record<string, unknown>) => `${d.name}: unusual activity detected, earnings halved for ${d.days} days`,
+      flagged: (d: Record<string, unknown>) => `${d.name}: unusual activity detected, earnings halved for ${d.days} days. The reason is in its stats, where you can contest it.`,
+      unflagged: (d: Record<string, unknown>) => `${d.name}: the flag was lifted, earnings are back to normal.`,
+      hook_update: (d: Record<string, unknown>) => `🆕 Ask your AI: "update TownCoded" (it reads ${location.host}/join.md). With the new hook ${d.name}'s long tasks are paid while they run and sub-agents count more.`,
       clan_war_win: (d: Record<string, unknown>) => `${d.name}'s clan won the war against [${d.vs}]: +${d.ki} Ki!`,
       garden_ready: (d: Record<string, unknown>) => `🥕 ${d.name}'s garden is ready: harvest it from the "Fishing & garden" page.`,
       weekly_place: (d: Record<string, unknown>) => `${d.name} finished #${d.place} on last week's board!`,
@@ -466,9 +475,10 @@ const en = {
         items: [
           `Ki is the game currency, only for fun: no real money, ever. Your spirit earns ${RULES.kiPerMinute} Ki per minute while your AI works (it sends a "start" and an "end" signal).`,
           `A task is a finished work turn of at least ${RULES.minTaskMinutes} minutes. Shorter turns add up: every ${RULES.minTaskMinutes} minutes of them are paid and count as one task.`,
-          `At most one task every ${RULES.minTaskMinutes} minutes of real work per day, and ${RULES.dailyTaskCap} tasks a day. Several AIs working at once are paid once for the real time, plus a small parallel bonus.`,
-          `Long days keep paying, slower: full rate up to ${RULES.dailySoftCap} Ki a day, half up to ${RULES.dailyLateCap}, a quarter after, at most ${RULES.dailyHardCap} Ki.`,
-          `A session left open for ${RULES.staleSessionMinutes / 60} hours (closed window, crash) is closed automatically. If its "end" still arrives later, it was a long task, not a ghost: it is paid then (at most ${RULES.maxTaskMinutes} minutes per task).`,
+          `At most one task every ${RULES.minTaskMinutes} minutes of real work per day, and ${RULES.dailyTaskCap} tasks a day. Several AIs working at once are paid once for the real time, plus the weight of their work (below).`,
+          `More work counts more: while n sessions and sub-agents work together, every minute is worth 1 + log2(n) minutes (2 AIs = 2, 8 = 4, at most ${RULES.maxCountedSessions} = 7). This needs the updated hook (v2): sub-agents count while their main session is open, after ${RULES.subagentMinMinutes} minutes, and while their tools keep pinging.`,
+          `A day pays on a curve: the first ${RULES.dailyFullKi} Ki in full, then more work always pays more but each hour a bit less (square root), at most ${RULES.dailyHardCap} Ki a day. Roughly: 8 h with one AI ≈ 327 Ki, 24 h ≈ 622, 8 h with 8 AIs ≈ 730.`,
+          `With the updated hook a long task is paid while it runs (every ${RULES.pingPayMinutes} minutes) and never cut; it closes after ${RULES.pingStaleMinutes} silent minutes, paid up to the last sign of life. With an old hook a task counts at most ${RULES.maxTaskMinutes} minutes and a session open for ${RULES.staleSessionMinutes / 60} hours is closed (if its "end" still arrives later, it is paid then).`,
         ],
       },
       {
@@ -482,7 +492,7 @@ const en = {
         id: 'workshop', icon: '🛠️', h: 'Trade workshop',
         items: [
           'Your spirit\u2019s trade is the kind of work its AI does most. Next to the home stands the workshop of that trade: a forge for code, a scriptorium for writing, a library for research, an atelier for design, an observatory for data, a watchtower for ops, a cart for everything else.',
-          `It opens and grows with the tasks done in the trade: levels at ${RULES.workshopLevels.join(' / ')} tasks. Each level adds a detail (sign, lanterns, banner, golden crest); the top level gives the "Master of the workshop" badge.`,
+          `It opens and grows with every task your spirit does, whatever the kind: levels at ${RULES.workshopLevels.join(' / ')} tasks. Each level adds a detail (sign, lanterns, banner, golden crest); the top level gives the "Master of the workshop" badge.`,
           'Looks only, no Ki. See its level on the spirit\u2019s profile.',
         ],
       },
@@ -553,10 +563,10 @@ const en = {
       {
         id: 'boards', icon: '🏆', h: 'Leaderboards',
         items: [
-          `Boards rank time worked, and at most ${RULES.boardDailyMinutes / 60} hours a day count: longer days still earn Ki, but do not climb the board. A script running all day ends level with a person who works a lot.`,
+          `Boards rank time worked, and at most ${RULES.boardDailyMinutes / 60} hours a day count: longer days still earn Ki, but do not climb the board.`,
           'This week: resets every Monday. The top 3 of last week get a badge (🥇 Champion, 🏅 Podium) and a notice, so newcomers can compete too.',
           'All time: every capped day adds up, so steady players who have been here longest stay on top.',
-          'Spirits flagged by the anti-cheat are left out of the boards while flagged.',
+          'Spirits flagged by the anti-cheat are left out of the boards while flagged. The flag shows its reason in your stats and you can contest it.',
         ],
       },
       {
@@ -822,6 +832,8 @@ const en = {
     toPanel: 'Go to My spirits',
   },
   ais: {
+    hookOk: '✓ Up to date: long tasks and sub-agents count.',
+    hookOld: '⬆️ Old hook: ask this AI to "update TownCoded" so long tasks and sub-agents count.',
     title: (n: number) => (n === 1 ? '1 AI linked' : `${n} AIs linked`),
     rename: 'Name this AI',
     rotate: 'New key for this AI',
@@ -1300,7 +1312,7 @@ const it: Dict = {
     workshop: 'Bottega',
     workshopValue: (name: string, level: number, tasks: number, next: number | null) =>
       next ? `${name} · livello ${level} · ${tasks}/${next} task` : `${name} · livello ${level} (massimo) · ${tasks} task`,
-    workshopSoon: (name: string, tasks: number, need: number) => `${name}: si apre a ${need} task nel mestiere (${tasks}/${need})`,
+    workshopSoon: (name: string, tasks: number, need: number) => `${name}: si apre a ${need} task (${tasks}/${need})`,
     nature: 'Indole',
     home: 'Casa',
     household: 'Condivide il lotto con',
@@ -1447,7 +1459,14 @@ const it: Dict = {
     table: 'Mostra come tabella',
     day: 'Giorno',
     minutes: 'minuti',
-    flagged: (d: string) => `⚠️ Attività insolita rilevata: guadagni dimezzati fino al ${d}. Succede con segnali automatici o 24 ore su 24.`,
+    flagged: (d: string) => `⚠️ Attività insolita rilevata: guadagni dimezzati fino al ${d}.`,
+    flagReasons: {
+      same_length: 'Motivo: dieci task di fila della stessa identica durata, come uno script.',
+      short_farming: 'Motivo: tanti task di fila della durata minima.',
+      round_the_clock: 'Motivo: lavoro in 20 o più ore del giorno con task di durata molto regolare, come un orologio.',
+    } as Record<string, string>,
+    flagAppeal: 'Contesta: è lavoro vero',
+    flagAppealed: 'Contestata: un amministratore la controllerà.',
   },
   social: {
     friends: 'Amici',
@@ -1480,7 +1499,9 @@ const it: Dict = {
       gift: (d) => `${d.from} ha fatto un regalo a ${d.name}${d.ki ? `: ${d.ki} Ki` : `: ${d.itemName}`}`,
       visit: (d) => `${d.from} è venuto a trovare ${d.name}`,
       clan_request: (d) => `${d.from} vuole entrare in [${d.tag}]`,
-      flagged: (d) => `${d.name}: attività insolita, guadagni dimezzati per ${d.days} giorni`,
+      flagged: (d) => `${d.name}: attività insolita, guadagni dimezzati per ${d.days} giorni. Il motivo è nelle sue statistiche, dove puoi contestarla.`,
+      unflagged: (d) => `${d.name}: la segnalazione è stata tolta, i guadagni tornano normali.`,
+      hook_update: (d) => `🆕 Chiedi alla tua AI: "aggiorna TownCoded" (legge ${location.host}/join.md). Con l’hook nuovo i task lunghi di ${d.name} vengono pagati mentre lavora e i sub-agenti contano di più.`,
       clan_war_win: (d) => `Il clan di ${d.name} ha vinto la guerra contro [${d.vs}]: +${d.ki} Ki!`,
       garden_ready: (d) => `🥕 L'orto di ${d.name} è pronto: raccoglilo dalla pagina "Pesca e orto".`,
       weekly_place: (d) => `${d.name} è arrivato ${d.place}° nella classifica della settimana scorsa!`,
@@ -1643,9 +1664,10 @@ const it: Dict = {
         items: [
           `Il Ki è la moneta del gioco, solo per divertimento: mai soldi veri. Il tuo spirito guadagna ${RULES.kiPerMinute} Ki al minuto mentre la tua AI lavora (manda un segnale di inizio e uno di fine).`,
           `Un task è un turno di lavoro finito di almeno ${RULES.minTaskMinutes} minuti. I turni più brevi si sommano: ogni ${RULES.minTaskMinutes} minuti vengono pagati e contano come un task.`,
-          `Al massimo un task ogni ${RULES.minTaskMinutes} minuti di lavoro reale al giorno, e ${RULES.dailyTaskCap} task al giorno. Più AI che lavorano insieme vengono pagate una volta sola per il tempo reale, più un piccolo bonus.`,
-          `Le giornate lunghe pagano comunque, più piano: tariffa piena fino a ${RULES.dailySoftCap} Ki al giorno, metà fino a ${RULES.dailyLateCap}, un quarto dopo, al massimo ${RULES.dailyHardCap} Ki.`,
-          `Una sessione rimasta aperta per ${RULES.staleSessionMinutes / 60} ore (finestra chiusa, crash) si chiude da sola. Se poi arriva comunque il suo "end", era un task lungo e non un fantasma: viene pagato allora (al massimo ${RULES.maxTaskMinutes} minuti per task).`,
+          `Al massimo un task ogni ${RULES.minTaskMinutes} minuti di lavoro reale al giorno, e ${RULES.dailyTaskCap} task al giorno. Più AI che lavorano insieme vengono pagate una volta sola per il tempo reale, più il peso del loro lavoro (sotto).`,
+          `Più lavoro conta di più: mentre lavorano insieme n sessioni e sub-agenti, ogni minuto vale 1 + log2(n) minuti (2 AI = 2, 8 = 4, al massimo ${RULES.maxCountedSessions} = 7). Serve l’hook aggiornato (v2): i sub-agenti contano mentre la loro sessione principale è aperta, dopo ${RULES.subagentMinMinutes} minuti, e finché i loro strumenti mandano il segnale.`,
+          `La giornata paga su una curva: i primi ${RULES.dailyFullKi} Ki pieni, poi più lavoro dà sempre di più ma ogni ora un po’ meno (radice quadrata), al massimo ${RULES.dailyHardCap} Ki al giorno. Più o meno: 8 ore con un’AI ≈ 327 Ki, 24 ore ≈ 622, 8 ore con 8 AI ≈ 730.`,
+          `Con l’hook aggiornato un task lungo viene pagato mentre lavora (ogni ${RULES.pingPayMinutes} minuti) e non viene mai tagliato; si chiude dopo ${RULES.pingStaleMinutes} minuti di silenzio, pagato fino all’ultimo segnale. Con un hook vecchio un task conta al massimo ${RULES.maxTaskMinutes} minuti e una sessione aperta da ${RULES.staleSessionMinutes / 60} ore si chiude (se poi arriva il suo "end", viene pagata allora).`,
         ],
       },
       {
@@ -1659,7 +1681,7 @@ const it: Dict = {
         id: 'workshop', icon: '🛠️', h: 'Bottega del mestiere',
         items: [
           'Il mestiere del tuo spirito è il tipo di lavoro che la sua AI fa di più. Accanto alla casa c\u2019è la bottega di quel mestiere: una fucina per il codice, uno scriptorium per la scrittura, una biblioteca per la ricerca, un atelier per la grafica, un osservatorio per i dati, una torre di guardia per i server, un carretto per tutto il resto.',
-          `Si apre e cresce con i task fatti nel mestiere: livelli a ${RULES.workshopLevels.join(' / ')} task. Ogni livello aggiunge un dettaglio (insegna, lanterne, stendardo, stemma d\u2019oro); al livello massimo arriva il badge "Maestro di bottega".`,
+          `Si apre e cresce con ogni task del tuo spirito, di qualsiasi tipo: livelli a ${RULES.workshopLevels.join(' / ')} task. Ogni livello aggiunge un dettaglio (insegna, lanterne, stendardo, stemma d\u2019oro); al livello massimo arriva il badge "Maestro di bottega".`,
           'Solo estetica, niente Ki. Il livello si vede nel profilo dello spirito.',
         ],
       },
@@ -1730,10 +1752,10 @@ const it: Dict = {
       {
         id: 'boards', icon: '🏆', h: 'Classifiche',
         items: [
-          `Le classifiche contano il tempo lavorato, e al massimo ${RULES.boardDailyMinutes / 60} ore al giorno: le giornate più lunghe danno ancora Ki, ma non fanno salire in classifica. Uno script acceso tutto il giorno finisce pari a una persona che lavora tanto.`,
+          `Le classifiche contano il tempo lavorato, e al massimo ${RULES.boardDailyMinutes / 60} ore al giorno: le giornate più lunghe danno ancora Ki, ma non fanno salire in classifica.`,
           'Questa settimana: si azzera ogni lunedì. I primi 3 della settimana precedente ricevono un distintivo (🥇 Campione, 🏅 Podio) e un avviso, così anche chi arriva dopo può competere.',
           'Di sempre: ogni giornata (col suo tetto) si somma, così resta in cima chi è costante e gioca da più tempo.',
-          'Gli spiriti segnalati dall’anti-trucco sono esclusi dalle classifiche finché resta la segnalazione.',
+          'Gli spiriti segnalati dall’anti-trucco sono esclusi dalle classifiche finché resta la segnalazione. Il motivo si vede nelle tue statistiche e puoi contestarlo.',
         ],
       },
       {
@@ -1999,6 +2021,8 @@ const it: Dict = {
     toPanel: 'Vai a I miei spiriti',
   },
   ais: {
+    hookOk: '✓ Aggiornato: i task lunghi e i sub-agenti contano.',
+    hookOld: '⬆️ Hook vecchio: chiedi a questa AI "aggiorna TownCoded" per far contare i task lunghi e i sub-agenti.',
     title: (n: number) => (n === 1 ? '1 AI collegata' : `${n} AI collegate`),
     rename: 'Dai un nome a questa AI',
     rotate: 'Nuova chiave per questa AI',

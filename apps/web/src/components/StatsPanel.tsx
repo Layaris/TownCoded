@@ -15,7 +15,23 @@ export function StatsPanel({ handle }: { handle: string }) {
   const w = stats.week;
   return (
     <div className="stack" style={{ gap: 10 }}>
-      {stats.flaggedUntil && <p className="error" style={{ margin: 0 }}>{t.stats.flagged(new Date(stats.flaggedUntil).toLocaleDateString(lang))}</p>}
+      {stats.flaggedUntil && (
+        <div className="stack" style={{ gap: 4 }}>
+          <p className="error" style={{ margin: 0 }}>{t.stats.flagged(new Date(stats.flaggedUntil).toLocaleDateString(lang))}</p>
+          {stats.flagReason && t.stats.flagReasons[stats.flagReason] && <p className="faint" style={{ margin: 0 }}>{t.stats.flagReasons[stats.flagReason]}</p>}
+          {stats.flagAppealed ? (
+            <p className="faint" style={{ margin: 0 }}>{t.stats.flagAppealed}</p>
+          ) : (
+            <button
+              className="btn small"
+              style={{ alignSelf: 'flex-start' }}
+              onClick={() => api.post(`/session/flag-appeal/${handle}`).then(() => setStats({ ...stats, flagAppealed: true })).catch(() => undefined)}
+            >
+              {t.stats.flagAppeal}
+            </button>
+          )}
+        </div>
+      )}
       <div>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <b>{t.week.title}</b>

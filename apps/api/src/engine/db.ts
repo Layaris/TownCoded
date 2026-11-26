@@ -579,6 +579,24 @@ export const MIGRATIONS: string[][] = [
   ],
   // 28: optional "your AI finished a task" notices (off by default, the human turns them on).
   [`ALTER TABLE owners ADD COLUMN notify_tasks INTEGER NOT NULL DEFAULT 0`],
+  // 29: merit. Hook pings ("still working", after tool use) and sub-agents (parent_hash) on work sessions;
+  // the weighted work of a stretch (effort_at, parallel_ms reused as unpaid weight); why a spirit was flagged
+  // and whether its human contested it; which hook version each AI runs.
+  [
+    `ALTER TABLE work_sessions ADD COLUMN parent_hash TEXT`,
+    `ALTER TABLE work_sessions ADD COLUMN seen_at INTEGER`,
+    `ALTER TABLE work_sessions ADD COLUMN alive_at INTEGER`,
+    `ALTER TABLE work_sessions ADD COLUMN ping_n INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE work_sessions ADD COLUMN ping_min INTEGER`,
+    `ALTER TABLE work_sessions ADD COLUMN ping_max INTEGER`,
+    `ALTER TABLE work_sessions ADD COLUMN ping_sum INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE work_sessions ADD COLUMN scripted INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE agents ADD COLUMN effort_at INTEGER`,
+    `ALTER TABLE agents ADD COLUMN stretch_pinged INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE agents ADD COLUMN flag_reason TEXT`,
+    `ALTER TABLE agents ADD COLUMN flag_appeal_at INTEGER`,
+    `ALTER TABLE agent_keys ADD COLUMN hook INTEGER NOT NULL DEFAULT 0`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

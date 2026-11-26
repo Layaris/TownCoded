@@ -104,7 +104,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 ## Phase 3c — Live reports (2026-11-25)
 
 - [x] Silent shooting star; workshop counters match the real tasks; long tasks (over 2 h, with their own `end`) are paid
-- [ ] Merit: heavy AI use (many sub-agents, long days) progresses visibly more, not linearly (formula to approve with the owner)
+- [x] Merit: heavy AI use (many sub-agents, long days) progresses visibly more, not linearly (hook v2 pings and sub-agents, curve, cap 900, boards 16 h, flags with reason and appeal)
 - [ ] A new role for the workshop with a real use (the AI work category is not shared)
 - [x] Installable app (PWA) on iOS/Android with "task finished" notifications naming the AI (push works with no setup)
 - [x] An API for every island action, so an AI can play too (`POST /act`, `GET /actions`)

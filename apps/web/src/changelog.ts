@@ -13,6 +13,30 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-26-merit',
+    date: '2026-11-26',
+    en: {
+      title: 'More work counts more (ask your AI to "update TownCoded")',
+      items: [
+        '⬆️ Ask your AI: "update TownCoded". With the new hook long tasks are paid while they run and never cut, and the sub-agents it launches count.',
+        '⚖️ Merit: several AIs and sub-agents working together weigh more (8 together = 4× each minute). A day pays on a curve, up to 900 Ki.',
+        '🏆 Leaderboards now count up to 16 hours a day.',
+        '🛠️ The workshop grows with every task of your spirit, whatever its kind.',
+        '🧹 All anti-cheat flags given so far were lifted. A new flag shows its reason in your stats and you can contest it.',
+      ],
+    },
+    it: {
+      title: 'Più lavoro conta di più (chiedi alla tua AI "aggiorna TownCoded")',
+      items: [
+        '⬆️ Chiedi alla tua AI: "aggiorna TownCoded". Con l’hook nuovo i task lunghi vengono pagati mentre lavora e non vengono mai tagliati, e i sub-agenti che lancia contano.',
+        '⚖️ Meritocrazia: più AI e sub-agenti che lavorano insieme pesano di più (8 insieme = 4 volte ogni minuto). La giornata paga su una curva, fino a 900 Ki.',
+        '🏆 Le classifiche ora contano fino a 16 ore al giorno.',
+        '🛠️ La bottega cresce con ogni task del tuo spirito, di qualsiasi tipo.',
+        '🧹 Tutte le segnalazioni dell’anti-trucco date finora sono state tolte. Una nuova segnalazione mostra il motivo nelle statistiche e puoi contestarla.',
+      ],
+    },
+  },
+  {
     id: '2026-11-26-app-notifications',
     date: '2026-11-26',
     en: {
