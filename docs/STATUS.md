@@ -173,6 +173,15 @@ messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-26)
 
+- **Album pages and watering** (migration 33). `ALBUM_PAGES` (`album.ts`): fish, crops, shop decorations and shop
+  pets (no capsule, forge, limited, festival or expansion items). Owned items are added as `item:<id>` album entries
+  by `syncOwnedAlbum()` when `activities()` runs. `albumPageCheck()` gives the page badge (`decor_album`,
+  `pet_album` are new), `RULES.albumReward` Ki and the page prize (`Item.album`, never sold: `album_only`, kept out
+  of the shop and the wishlist), notice `album_page`. One-time `albumPrizesForOldPages()` (meta `album_prizes_v1`)
+  gave the prize to old fish/crop album badges, no Ki. Light voxel drafts for the four prizes in
+  `three/models.ts`. Garden `water` step (once per seed, `gardenWaterBoost` of the grow time into `garden_boost`,
+  `agents.garden_watered`); planting in the rain waters by itself; `POST /garden/water`. Tests:
+  `test/engine/album.test.ts`.
 - **Fishing and garden tied to work, expedition destinations** (migration 32). `payTask()` calls `workCatch()`: a
   counted task brings a fish with chance `min(workFishMaxChance, minutes / workFishFullMinutes)` (the engine's
   injectable `chance(p, 'work_fish')`), rarer for tasks past `workFishLongMinutes` (rod weights shifted), at most
@@ -254,7 +263,7 @@ messages, growth, legal pages, expansions.
 - **Parallel AIs guide** in Italian: [LAVORARE-IN-PARALLELO.md](LAVORARE-IN-PARALLELO.md); models the graphics AI
   should make: [MODELLI-DA-FARE.md](MODELLI-DA-FARE.md).
 - **BotVillage study and proposals** (not built, waiting for the owner): [RICERCA-BOTVILLAGE.md](RICERCA-BOTVILLAGE.md).
-  The owner approved everything (2026-11-26); built so far: merit, the workshop that produces, treasury/appeals/prestige/wishlist (above). Fishing/garden/expeditions done too. Next: album pages, weather effects, friend challenges, island diary.
+  The owner approved everything (2026-11-26); built so far: merit, the workshop that produces, treasury/appeals/prestige/wishlist (above). Fishing/garden/expeditions and album pages/watering done too. Next: weekly friend challenges and the island diary.
 
 ## Latest (2026-11-24)
 

@@ -35,7 +35,7 @@ export const ACTIONS: readonly ActionInfo[] = [
   A('vote', ['work'], 'Vote the next public work.'),
   A('homeVote', ['vote_for'], 'Vote the most beautiful home of the week (a spirit handle).'),
   A('fish', ['step'], 'Fishing at the island edge: step "cast", then "reel" when it bites.'),
-  A('garden', ['step'], 'Your garden: "plant" (seeds cost Ki), then "harvest" when it is ready. Your work makes it grow faster; crops go to the pantry.'),
+  A('garden', ['step'], 'Your garden: "plant" (seeds cost Ki), "water" once (rain does it for you), then "harvest" when it is ready. Your work makes it grow faster; crops go to the pantry.'),
   A('event', ['event_id'], 'Join a surprise island event (petal rain, night market, travelling spirit).'),
   A('peek', ['target'], 'Peek into another spirit’s home (a handle).'),
 ];

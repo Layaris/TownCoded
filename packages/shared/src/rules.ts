@@ -200,6 +200,8 @@ export const RULES = {
   /** Each minute of AI work makes the planted seed grow this many minutes faster, at most this share of its time. */
   gardenWorkBoost: 2,
   gardenMaxBoost: 0.75,
+  /** Watering once makes the seed grow this share of its time faster; rain at planting waters it by itself. */
+  gardenWaterBoost: 0.2,
   /** Night on the island (Rome time) for night-only fish: from this hour to the next. */
   nightHours: [19, 6],
   /** Prestige of the home aquarium: per fish species caught, by catch tier. */

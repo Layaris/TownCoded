@@ -27,6 +27,8 @@ export interface Item {
   expansion?: string;
   /** Made at the spirit forge from copies of this item (never sold, never from capsules). */
   forgedFrom?: string;
+  /** The prize of a completed album page (fish, crops, decor, pets): given once, never sold or traded. */
+  album?: string;
   /** For forged items: the capsule rarity of the plain item (decides the forge cost). */
   capsuleOf?: Rarity;
 }
@@ -91,6 +93,12 @@ const BASE_ITEMS: readonly Item[] = [
   { id: 'festival_mask', expansion: 'matsuri', slot: 'head', price: 80, minLevel: 0, festival: true, name: T('Hyottoko festival mask', 'Maschera hyottoko'), tradable: false, color: '#ffe8a3' },
   { id: 'goldfish_bag', expansion: 'matsuri', slot: 'accessory', price: 45, minLevel: 0, festival: true, name: T('Goldfish in a bag', 'Pesciolino nel sacchetto'), tradable: false, color: '#ff7b54' },
   { id: 'firework_stand', expansion: 'matsuri', slot: 'decor', price: 220, minLevel: 0, festival: true, name: T('Firework stand', 'Bancarella dei fuochi'), tradable: true, color: '#f72585' },
+
+  // Album prizes: one for each completed album page, never sold or traded.
+  { id: 'album_aquarium', slot: 'decor', price: 0, minLevel: 0, album: 'fish', name: T('Golden aquarium', 'Acquario d’oro'), tradable: false, color: '#ffd166' },
+  { id: 'album_scarecrow', slot: 'decor', price: 0, minLevel: 0, album: 'crops', name: T('Harvest scarecrow', 'Spaventapasseri del raccolto'), tradable: false, color: '#e9c46a' },
+  { id: 'album_cabinet', slot: 'decor', price: 0, minLevel: 0, album: 'decor', name: T('Collector’s cabinet', 'Vetrina del collezionista'), tradable: false, color: '#8b5a2b' },
+  { id: 'album_kennel', slot: 'decor', price: 0, minLevel: 0, album: 'pets', name: T('Pet pagoda', 'Pagoda degli animali'), tradable: false, color: '#c2412d' },
 
   // Capsule toys: only from the capsule machine. Tradable, so duplicates feed the market.
   { id: 'daruma', expansion: 'matsuri', slot: 'decor', price: 0, minLevel: 0, capsule: 'common', name: T('Daruma doll', 'Bambola daruma'), tradable: true, color: '#d62828' },

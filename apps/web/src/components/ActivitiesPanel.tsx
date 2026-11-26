@@ -1,6 +1,6 @@
 import { detailedGraphics, graphicsAssets } from '../three/graphics';
 import { useEffect, useRef, useState } from 'react';
-import { ALBUM_BY_ID, CROPS, FISH, GARDENS, RODS, RULES, type AlbumEntry } from '@towncoded/shared';
+import { ALBUM_BY_ID, ALBUM_PAGES, CROPS, FISH, GARDENS, ITEM_BY_ID, RODS, RULES, type AlbumEntry } from '@towncoded/shared';
 import { api, ApiError, type Activities } from '../api';
 import { duration, useLang } from '../i18n';
 import { WorkshopPanel } from './WorkshopPanel';
@@ -123,11 +123,14 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
     }
     setRod('idle');
   };
-  const gardenAct = async (step: 'plant' | 'harvest') => {
+  const gardenAct = async (step: 'plant' | 'water' | 'harvest') => {
     try {
       const r = await post({ action: 'garden', step });
       if (step === 'plant') {
-        setGardenOut({ icon: '🌰', title: a.planted });
+        setGardenOut({ icon: r.watered ? '🌧' : '🌰', title: r.watered ? a.plantedRain : a.planted });
+        play('plant');
+      } else if (step === 'water') {
+        setGardenOut({ icon: '💧', title: a.watered });
         play('plant');
       } else {
         const crop = ALBUM_BY_ID.get(String(r.crop));
@@ -232,6 +235,11 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
             <div className="bar">
               <span style={{ width: `${pct}%` }} />
             </div>
+            {growing && !g.watered && (
+              <button className="btn small" onClick={() => gardenAct('water')}>
+                💧 {a.water(RULES.gardenWaterBoost * 100)}
+              </button>
+            )}
             <button className="btn small primary" disabled={growing} onClick={() => gardenAct('harvest')}>
               {growing ? a.growing(duration(g.readyAt! - now, lang)) : `🥕 ${a.harvest}`}
             </button>
@@ -247,13 +255,20 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
         </p>
       )}
       <button className="btn small" onClick={() => setShowAlbum((v) => !v)}>
-        📖 {a.album(Object.keys(data.album).length, FISH.length + CROPS.length)}
+        📖 {a.album(ALBUM_PAGES.reduce((n, p) => n + p.entries.filter((e) => data.album[e]).length, 0), ALBUM_PAGES.reduce((n, p) => n + p.entries.length, 0))}
       </button>
       {showAlbum && (
         <div className="panel" style={{ padding: 12 }}>
           <p className="faint" style={{ margin: '0 0 8px', fontSize: 13 }}>{a.albumHint(RULES.albumReward)}</p>
-          <AlbumGrid title={`🎣 ${a.fishing}`} entries={FISH} album={data.album} />
-          <AlbumGrid title={`🌱 ${a.garden}`} entries={CROPS} album={data.album} />
+          {ALBUM_PAGES.map((page) => (
+            <AlbumGrid
+              key={page.id}
+              title={`${page.icon} ${a.albumPages[page.id] ?? page.id}`}
+              prize={ITEM_BY_ID.get(page.prize)?.name[lang]}
+              entries={page.id === 'fish' ? FISH : page.id === 'crops' ? CROPS : page.entries.map((id) => itemEntry(id, page.icon))}
+              album={data.album}
+            />
+          ))}
         </div>
       )}
       {data.workshop && <WorkshopPanel w={data.workshop} act={post} />}
@@ -303,14 +318,21 @@ const ALBUM_ILLUSTRATIONS = new Set<string>([
   'medaka', 'namazu', 'sawagani', 'strawberry', 'sweet_potato', 'tomato', 'yamame',
 ]);
 
-function AlbumGrid({ title, entries, album }: { title: string; entries: readonly AlbumEntry[]; album: Record<string, number> }) {
-  const { lang } = useLang();
+/** An owned-item album entry (`item:<id>`) shown like a fish or a crop. */
+function itemEntry(key: string, icon: string): AlbumEntry {
+  const item = ITEM_BY_ID.get(key.slice(5));
+  return { id: key, icon, tier: 0, name: item?.name ?? { en: key, it: key } };
+}
+
+function AlbumGrid({ title, entries, album, prize }: { title: string; entries: readonly AlbumEntry[]; album: Record<string, number>; prize?: string }) {
+  const { t, lang } = useLang();
   const have = entries.filter((e) => album[e.id]).length;
   return (
     <div style={{ marginBottom: 10 }}>
       <b style={{ fontSize: 13 }}>
         {title} · {have}/{entries.length}
       </b>
+      {prize && <span className="faint" style={{ fontSize: 12 }}> · {t.activities.albumPrize(prize)}</span>}
       <div className="album-grid">
         {entries.map((e) => {
           const n = album[e.id] ?? 0;

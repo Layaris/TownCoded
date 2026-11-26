@@ -4,7 +4,7 @@ import { ApiError } from '../api';
 import { fmt, useLang } from '../i18n';
 
 /** Shop items a spirit can wish for: decorations, pets and clothes sold in the shop (not homes, capsules or forge). */
-const WISHABLE = ITEMS.filter((i) => i.slot !== 'home' && !i.capsule && !i.forgedFrom);
+const WISHABLE = ITEMS.filter((i) => i.slot !== 'home' && !i.capsule && !i.forgedFrom && !i.album);
 
 /**
  * The wishlist: items the spirit buys by itself, in order, when its Ki stay above the reserve.

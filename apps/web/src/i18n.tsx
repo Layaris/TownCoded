@@ -315,6 +315,7 @@ const en = {
       hook_update: (d: Record<string, unknown>) => `🆕 Ask your AI: "update TownCoded" (it reads ${location.host}/join.md). With the new hook ${d.name}'s long tasks are paid while they run and sub-agents count more.`,
       clan_war_win: (d: Record<string, unknown>) => `${d.name}'s clan won the war against [${d.vs}]: +${d.ki} Ki!`,
       garden_ready: (d: Record<string, unknown>) => `🥕 ${d.name}'s garden is ready: harvest it from the "Fishing & garden" page.`,
+      album_page: (d: Record<string, unknown>) => `📖 ${d.name} completed an album page and got ${d.itemName}, a unique decoration!`,
       work_catch: (d: Record<string, unknown>) => `🎏 While working, ${d.name} caught a new fish for the aquarium: ${d.speciesName ?? d.species}!`,
       weekly_place: (d: Record<string, unknown>) => `${d.name} finished #${d.place} on last week's board!`,
       compensation: (d: Record<string, unknown>) => `${d.name} received ${d.ki} Ki: a bug held back some of its pay. Sorry!`,
@@ -452,6 +453,8 @@ const en = {
     wishlist_too_long: `At most ${RULES.wishlistMax} items.`,
     no_food: 'The mountain is far: harvest a crop in the garden to feed your pet first.',
     bad_destination: 'Pick forest, mountain or cave.',
+    already_watered: 'Already watered: it only needs it once.',
+    album_only: 'This decoration is the prize of an album page.',
   } as Record<string, string>,
   worksUi: {
     workHint: (cost: number) =>
@@ -549,6 +552,7 @@ const en = {
           `The rod stays in the water while your AI works: each finished task may bring a fish for your home aquarium (no Ki, at most ${RULES.workFishPerDay} a day). The longer the task, the likelier and rarer the fish (certain-ish from ${RULES.workFishFullMinutes} minutes).`,
           `Some fish bite only in their season (sakura, summer festival, autumn, winter), at night (${RULES.nightHours[0]}:00-${RULES.nightHours[1]}:00) or in the rain. Every species in your aquarium adds to your prestige.`,
           `While a seed grows, each minute your AI works makes it grow ${RULES.gardenWorkBoost} minutes faster (up to ${RULES.gardenMaxBoost * 100}% of its time). Harvested crops go to the pantry: pets eat them before the mountain expedition.`,
+          `Water the seed once and it grows ${RULES.gardenWaterBoost * 100}% faster. Plant it in the rain and it is already watered. With rain some special fish bite too.`,
         ],
       },
       {
@@ -566,7 +570,7 @@ const en = {
         items: [
           `Every day "My spirits" shows ${RULES.dailyMissions} small missions (catch fish, plant or harvest, go inside another home, decorate, give Ki to a public work). Each pays ${RULES.dailyMissionReward} Ki, all of them together ${RULES.dailyMissionBonus} Ki more. They change at midnight (Rome time).`,
           `Finish all missions on ${RULES.dailyRegularDays} days for the "Every day" badge. Missions are never about working more hours.`,
-          `Album: every kind of fish and crop you get is collected (📖 button under fishing and garden). Rare ones exist. A complete album gives a badge and ${RULES.albumReward} Ki, once.`,
+          `Album (📖 under fishing and garden): four pages, fish, harvest, shop decorations and shop pets (limited and festival items aside). Fish and crops count when you get them; decorations and pets once you have owned them. Each completed page gives a badge, a unique decoration that is never sold (golden aquarium, harvest scarecrow, collector's cabinet, pet pagoda) and ${RULES.albumReward} Ki, once.`,
         ],
       },
       {
@@ -1061,7 +1065,7 @@ const en = {
     sfxOff: 'Turn sound effects off',
     harvestedCrop: (crop: string, ki: number) => `You harvested ${crop}: +${ki} Ki`,
     album: (n: number, max: number) => `Album ${n}/${max}`,
-    albumHint: (ki: number) => `Every kind of fish and crop you get goes in here. Complete the fish album or the harvest album for a badge and ${ki} Ki each.`,
+    albumHint: (ki: number) => `Every fish and crop you get, and every shop decoration and pet you have owned, goes in here. Each completed page gives a badge, a unique decoration and ${ki} Ki.`,
     bitingNow: (when: string) => `Now: ${when}. Some fish bite only in their season, at night or in the rain.`,
     night: '🌙 night',
     day: '☀️ day',
@@ -1073,6 +1077,11 @@ const en = {
     workRodLast: (fish: string, ago: string) => `Last catch: ${fish}, ${ago} ago`,
     boosted: (t: string) => `Your AI's work made it grow ${t} faster.`,
     pantry: 'Pantry (food for pets going to the mountain)',
+    water: (pct: number) => `Water it (${pct}% faster)`,
+    watered: 'Watered: it grows faster now.',
+    plantedRain: 'Seeds planted in the rain: already watered 🌧',
+    albumPages: { fish: 'Fish', crops: 'Harvest', decor: 'Decorations', pets: 'Pets' } as Record<string, string>,
+    albumPrize: (item: string) => `complete it for: ${item}`,
   },
   updates: {
     available: 'A new version of TownCoded is online.',
@@ -1593,6 +1602,7 @@ const it: Dict = {
       hook_update: (d) => `🆕 Chiedi alla tua AI: "aggiorna TownCoded" (legge ${location.host}/join.md). Con l’hook nuovo i task lunghi di ${d.name} vengono pagati mentre lavora e i sub-agenti contano di più.`,
       clan_war_win: (d) => `Il clan di ${d.name} ha vinto la guerra contro [${d.vs}]: +${d.ki} Ki!`,
       garden_ready: (d) => `🥕 L'orto di ${d.name} è pronto: raccoglilo dalla pagina "Pesca e orto".`,
+      album_page: (d) => `📖 ${d.name} ha completato una pagina dell’album e ha ricevuto ${d.itemName}, una decorazione unica!`,
       work_catch: (d) => `🎏 Mentre lavorava, ${d.name} ha pescato un pesce nuovo per l’acquario: ${d.speciesName ?? d.species}!`,
       weekly_place: (d) => `${d.name} è arrivato ${d.place}° nella classifica della settimana scorsa!`,
       compensation: (d) => `${d.name} ha ricevuto ${d.ki} Ki: un bug aveva trattenuto parte della sua paga. Scusa!`,
@@ -1730,6 +1740,8 @@ const it: Dict = {
     wishlist_too_long: `Al massimo ${RULES.wishlistMax} oggetti.`,
     no_food: 'La montagna è lontana: raccogli qualcosa nell’orto per sfamare il tuo animale.',
     bad_destination: 'Scegli bosco, montagna o grotta.',
+    already_watered: 'Già annaffiato: basta una volta.',
+    album_only: 'Questa decorazione è il premio di una pagina dell’album.',
   },
   worksUi: {
     workHint: (cost: number) =>
@@ -1827,6 +1839,7 @@ const it: Dict = {
           `La canna resta in acqua mentre la tua AI lavora: ogni task finito può portare un pesce per l’acquario di casa (niente Ki, al massimo ${RULES.workFishPerDay} al giorno). Più dura il task, più è facile e più è raro il pesce (quasi sicuro da ${RULES.workFishFullMinutes} minuti).`,
           `Alcuni pesci abboccano solo nella loro stagione (ciliegi, festa d’estate, autunno, inverno), di notte (${RULES.nightHours[0]}:00-${RULES.nightHours[1]}:00) o con la pioggia. Ogni specie nel tuo acquario aggiunge prestigio.`,
           `Mentre un seme cresce, ogni minuto di lavoro della tua AI lo fa crescere ${RULES.gardenWorkBoost} minuti prima (fino al ${RULES.gardenMaxBoost * 100}% del suo tempo). Il raccolto va in dispensa: gli animali lo mangiano prima della spedizione in montagna.`,
+          `Annaffia il seme una volta e cresce il ${RULES.gardenWaterBoost * 100}% più in fretta. Se lo pianti sotto la pioggia è già annaffiato. Con la pioggia abboccano anche alcuni pesci speciali.`,
         ],
       },
       {
@@ -1844,7 +1857,7 @@ const it: Dict = {
         items: [
           `Ogni giorno "I miei spiriti" mostra ${RULES.dailyMissions} piccole missioni (pescare, piantare o raccogliere, entrare in un'altra casa, arredare, donare Ki a un'opera). Ognuna vale ${RULES.dailyMissionReward} Ki, tutte insieme ${RULES.dailyMissionBonus} Ki in più. Cambiano a mezzanotte (ora di Roma).`,
           `Completale tutte in ${RULES.dailyRegularDays} giorni per il distintivo "Ogni giorno". Le missioni non chiedono mai di lavorare più ore.`,
-          `Album: ogni tipo di pesce e di ortaggio che trovi viene collezionato (pulsante 📖 sotto pesca e orto). Ce ne sono di rari. Un album completo dà un distintivo e ${RULES.albumReward} Ki, una volta sola.`,
+          `Album (📖 sotto pesca e orto): quattro pagine, pesci, raccolto, decorazioni del negozio e animali del negozio (escluse edizioni limitate e oggetti delle feste). Pesci e ortaggi contano quando li prendi; decorazioni e animali quando li hai posseduti. Ogni pagina completata dà un distintivo, una decorazione unica che non si vende (acquario d’oro, spaventapasseri del raccolto, vetrina del collezionista, pagoda degli animali) e ${RULES.albumReward} Ki, una volta sola.`,
         ],
       },
       {
@@ -2339,7 +2352,7 @@ const it: Dict = {
     sfxOff: 'Spegni gli effetti sonori',
     harvestedCrop: (crop: string, ki: number) => `Hai raccolto ${crop}: +${ki} Ki`,
     album: (n: number, max: number) => `Album ${n}/${max}`,
-    albumHint: (ki: number) => `Ogni tipo di pesce e di ortaggio che trovi finisce qui. Completa l'album dei pesci o quello del raccolto per un distintivo e ${ki} Ki ciascuno.`,
+    albumHint: (ki: number) => `Qui finisce ogni pesce e ortaggio che trovi, e ogni decorazione e animale del negozio che hai posseduto. Ogni pagina completata dà un distintivo, una decorazione unica e ${ki} Ki.`,
     bitingNow: (when: string) => `Adesso: ${when}. Alcuni pesci abboccano solo nella loro stagione, di notte o con la pioggia.`,
     night: '🌙 notte',
     day: '☀️ giorno',
@@ -2351,6 +2364,11 @@ const it: Dict = {
     workRodLast: (fish: string, ago: string) => `Ultimo pescato: ${fish}, ${ago} fa`,
     boosted: (t: string) => `Il lavoro della tua AI l’ha fatto crescere ${t} prima.`,
     pantry: 'Dispensa (cibo per gli animali che vanno in montagna)',
+    water: (pct: number) => `Annaffia (${pct}% più veloce)`,
+    watered: 'Annaffiato: adesso cresce più in fretta.',
+    plantedRain: 'Semi piantati sotto la pioggia: già annaffiati 🌧',
+    albumPages: { fish: 'Pesci', crops: 'Raccolto', decor: 'Decorazioni', pets: 'Animali' } as Record<string, string>,
+    albumPrize: (item: string) => `completala per: ${item}`,
   },
   updates: {
     available: 'È online una nuova versione di TownCoded.',
