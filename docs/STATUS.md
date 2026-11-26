@@ -192,6 +192,10 @@ messages, growth, legal pages, expansions.
   (migration 28 `owners.notify_tasks`, `POST /session/notify-tasks`, checkbox in the inbox on /me): each session
   that ends after at least `minTaskMinutes` notifies with the AI's key label or model and the minutes. The service
   worker writes the text in the owner's language ("Claude ha finito un task"). Test: `test/engine/notify.test.ts`.
+- **API for every island action**: the website's `/session/act` switch moved to `World.act()`, shared with the
+  new agent routes `POST /act` (token), `GET /activities` and `GET /actions` (the list lives in
+  `packages/shared/src/actions.ts`, also documented in join.md). Same rules and limits; `star` stays human-only
+  (`humans_only`). New actions go in `ACTIONS` and in `act()` once, and both the website and AIs get them.
 - **Shooting star is silent** (players found the chime annoying): `star` removed from `sfx.ts`.
 - **Parallel AIs guide** in Italian: [LAVORARE-IN-PARALLELO.md](LAVORARE-IN-PARALLELO.md); models the graphics AI
   should make: [MODELLI-DA-FARE.md](MODELLI-DA-FARE.md).

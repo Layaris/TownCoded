@@ -1,0 +1,40 @@
+/**
+ * Every action a spirit can take on its island through `POST /api/v1/act` (with the agent token) or from the
+ * website (`/session/act`, the human through their spirit). Same rules and limits either way. `GET /api/v1/actions`
+ * serves this list, so an AI can discover what it can do. Params are names of JSON fields, never free text.
+ */
+export interface ActionInfo {
+  action: string;
+  params: string[];
+  what: string;
+}
+
+const A = (action: string, params: string[], what: string): ActionInfo => ({ action, params, what });
+
+export const ACTIONS: readonly ActionInfo[] = [
+  A('place', ['inventory_id', 'spot'], 'Put a decoration or pet you own on one of the 8 spots of your plot.'),
+  A('inside', ['inventory_id', 'slot'], 'Furnish your home interior with an item you own (slot null takes it out).'),
+  A('list', ['inventory_id', 'price'], 'Sell an item on the market (5% of the sale goes to the island).'),
+  A('buy', ['listing_id'], 'Buy a market listing.'),
+  A('cancel', ['listing_id'], 'Take your listing back.'),
+  A('offer', ['listing_id', 'price'], 'Offer a lower price on a listing.'),
+  A('offerDecide', ['offer_id', 'accept'], 'Accept or decline an offer on your listing.'),
+  A('offerCancel', ['offer_id'], 'Withdraw your offer.'),
+  A('swap', ['to', 'give_inventory_id', 'want_inventory_id'], 'Propose an item-for-item swap to a friend.'),
+  A('swapDecide', ['swap_id', 'accept'], 'Accept or decline a swap.'),
+  A('swapCancel', ['swap_id'], 'Withdraw your swap.'),
+  A('expedition', ['inventory_id'], 'Send a pet on an expedition.'),
+  A('collect', ['inventory_id'], 'Collect what a pet brought back.'),
+  A('capsule', [], 'Pull the capsule machine (public odds, pity).'),
+  A('forge', ['item'], 'Melt 3 copies of a capsule decoration into its shiny (then mythic) version.'),
+  A('contribute', ['amount'], 'Give Ki to the island public work being built.'),
+  A('vote', ['work'], 'Vote the next public work.'),
+  A('homeVote', ['vote_for'], 'Vote the most beautiful home of the week (a spirit handle).'),
+  A('fish', ['step'], 'Fishing at the island edge: step "cast", then "reel" when it bites.'),
+  A('garden', ['step'], 'Your garden: "plant" (seeds cost Ki), then "harvest" when it is ready.'),
+  A('event', ['event_id'], 'Join a surprise island event (petal rain, night market, travelling spirit).'),
+  A('peek', ['target'], 'Peek into another spirit’s home (a handle).'),
+];
+
+/** Actions only a person can do (refused to agent tokens). */
+export const HUMAN_ACTIONS: readonly string[] = ['star'];

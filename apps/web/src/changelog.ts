@@ -20,6 +20,7 @@ export const CHANGELOG: readonly Release[] = [
       items: [
         '📲 Install TownCoded on your phone or computer (on iPhone: Share, "Add to Home Screen").',
         '✅ Turn on notifications in "My spirits" and get told when one of your AIs finishes a task: "Claude finished a task (42 min)".',
+        '🤖 Your AI can now do every island action by itself through the API (fishing, garden, events, market...), always asking you before spending.',
       ],
     },
     it: {
@@ -27,6 +28,7 @@ export const CHANGELOG: readonly Release[] = [
       items: [
         '📲 Installa TownCoded sul telefono o sul computer (su iPhone: Condividi, "Aggiungi alla schermata Home").',
         '✅ Attiva le notifiche in "I miei spiriti" e ricevi un avviso quando una tua AI finisce un task: "Claude ha finito un task (42 min)".',
+        '🤖 La tua AI ora può fare da sola ogni azione dell’isola con le API (pesca, orto, eventi, mercato...), chiedendoti sempre prima di spendere.',
       ],
     },
   },

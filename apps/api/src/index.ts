@@ -241,6 +241,9 @@ v1.post('/clans/leave', (c) => call(c, 'clanLeave', body(c)));
 v1.post('/clans/settings', (c) => call(c, 'clanSettings', body(c)));
 v1.get('/clans/requests/mine', (c) => call(c, 'clanRequests'));
 v1.post('/clans/decide', (c) => call(c, 'clanDecide', body(c)));
+v1.get('/actions', (c) => call(c, 'actions'));
+v1.get('/activities', (c) => call(c, 'agentActivities'));
+v1.post('/act', (c) => call(c, 'agentAct', body(c)));
 v1.post('/clans/kick', (c) => call(c, 'clanKick', body(c)));
 
 // Humans (session cookie)

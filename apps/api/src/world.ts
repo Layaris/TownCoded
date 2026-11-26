@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { RULES, type Weather, type WorldSnapshot } from '@towncoded/shared';
+import { ACTIONS, RULES, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import type { Env } from './env.js';
 import { RateLimiter } from './ratelimit.js';
@@ -559,63 +559,15 @@ export class World extends DurableObject<Env> {
         return ok(e.forgeView(e.ownedAgentRow(this.owner(cx), b.handle)));
       case 'sessionTrade':
         return ok(e.tradeView(e.ownedAgentRow(this.owner(cx), b.handle)));
-      case 'sessionAct': {
-        const a = e.ownedAgentRow(this.owner(cx), b.handle);
-        switch (b.action) {
-          case 'place':
-            return ok(e.place(a, { inventoryId: b.inventory_id, spot: b.spot }));
-          case 'list':
-            return ok(e.list(a, { inventoryId: b.inventory_id, price: b.price }), 201);
-          case 'buy':
-            return ok(e.buy(a, b.listing_id));
-          case 'cancel':
-            return ok(e.cancel(a, b.listing_id));
-          case 'offer':
-            return ok(e.offer(a, { listingId: b.listing_id, price: b.price }), 201);
-          case 'offerDecide':
-            return ok(e.offerDecide(a, { offerId: b.offer_id, accept: b.accept }));
-          case 'offerCancel':
-            return ok(e.offerCancel(a, b.offer_id));
-          case 'swap':
-            return ok(e.swapPropose(a, { to: b.to, give: b.give_inventory_id, want: b.want_inventory_id }), 201);
-          case 'swapDecide':
-            return ok(e.swapDecide(a, { swapId: b.swap_id, accept: b.accept }));
-          case 'swapCancel':
-            return ok(e.swapCancel(a, b.swap_id));
-          case 'expedition':
-            return ok(e.expedition(a, b.inventory_id));
-          case 'collect':
-            return ok(e.collectExpedition(a, b.inventory_id));
-          case 'homeVote':
-            return ok(e.homeVote(a, b.vote_for));
-          case 'contribute':
-            return ok(e.contribute(a, b.amount));
-          case 'vote':
-            return ok(e.vote(a, b.work));
-          case 'capsule':
-            this.limit(`capsule:${ip}`, 30, 60_000);
-            return ok(e.capsule(a));
-          case 'forge':
-            return ok(e.forge(a, b.item));
-          // Mini activities, island events and the home interior.
-          // Fishing in two steps so a missed bite costs the cast: 'cast' uses it up, 'reel' claims the catch.
-          case 'fish':
-            return ok(e.fishStep(a, b.step));
-          case 'garden':
-            return ok(e.garden(a, b.step));
-          case 'event':
-            return ok(e.eventAct(a, b.event_id));
-          case 'inside':
-            return ok(e.placeInside(a, b.inventory_id, b.slot));
-          case 'peek':
-            return ok(e.peek(a, b.target));
-          case 'star':
-            this.limit(`star:${ip}`, 10, 60_000);
-            return ok(e.shootingStar(a));
-          default:
-            throw new GameError(400, 'bad_action', 'Unknown action.');
-        }
-      }
+      case 'sessionAct':
+        return this.act(e.ownedAgentRow(this.owner(cx), b.handle), b, ip, true);
+      // The same actions for an AI with its own token, so it can play by itself (the human's word comes first: join.md).
+      case 'agentAct':
+        return this.act(this.agent(cx), b, ip, false);
+      case 'agentActivities':
+        return ok(e.activities(this.agent(cx)));
+      case 'actions':
+        return ok({ actions: ACTIONS });
       case 'look':
         return ok(e.setLook(this.owner(cx), b.handle, b.look));
       case 'github': {
@@ -626,6 +578,71 @@ export class World extends DurableObject<Env> {
 
       default:
         throw new GameError(404, 'not_found', 'Unknown operation.');
+    }
+  }
+
+  /**
+   * Every action a spirit can take on its island, shared by the website (the human, through their spirit) and the
+   * API (the AI, with its token): same rules and limits either way. `human` marks the few that stay for people.
+   */
+  private act(a: ReturnType<Engine['ownedAgentRow']>, b: Record<string, unknown>, ip: string, human: boolean): CallResult {
+    const e = this.engine;
+    const ok = (body: unknown, status = 200): CallResult => ({ status, body });
+    switch (b.action) {
+      case 'place':
+        return ok(e.place(a, { inventoryId: b.inventory_id, spot: b.spot }));
+      case 'list':
+        return ok(e.list(a, { inventoryId: b.inventory_id, price: b.price }), 201);
+      case 'buy':
+        return ok(e.buy(a, b.listing_id));
+      case 'cancel':
+        return ok(e.cancel(a, b.listing_id));
+      case 'offer':
+        return ok(e.offer(a, { listingId: b.listing_id, price: b.price }), 201);
+      case 'offerDecide':
+        return ok(e.offerDecide(a, { offerId: b.offer_id, accept: b.accept }));
+      case 'offerCancel':
+        return ok(e.offerCancel(a, b.offer_id));
+      case 'swap':
+        return ok(e.swapPropose(a, { to: b.to, give: b.give_inventory_id, want: b.want_inventory_id }), 201);
+      case 'swapDecide':
+        return ok(e.swapDecide(a, { swapId: b.swap_id, accept: b.accept }));
+      case 'swapCancel':
+        return ok(e.swapCancel(a, b.swap_id));
+      case 'expedition':
+        return ok(e.expedition(a, b.inventory_id));
+      case 'collect':
+        return ok(e.collectExpedition(a, b.inventory_id));
+      case 'homeVote':
+        return ok(e.homeVote(a, b.vote_for));
+      case 'contribute':
+        return ok(e.contribute(a, b.amount));
+      case 'vote':
+        return ok(e.vote(a, b.work));
+      case 'capsule':
+        this.limit(`capsule:${ip}`, 30, 60_000);
+        return ok(e.capsule(a));
+      case 'forge':
+        return ok(e.forge(a, b.item));
+      // Mini activities, island events and the home interior.
+      // Fishing in two steps so a missed bite costs the cast: 'cast' uses it up, 'reel' claims the catch.
+      case 'fish':
+        return ok(e.fishStep(a, b.step));
+      case 'garden':
+        return ok(e.garden(a, b.step));
+      case 'event':
+        return ok(e.eventAct(a, b.event_id));
+      case 'inside':
+        return ok(e.placeInside(a, b.inventory_id, b.slot));
+      case 'peek':
+        return ok(e.peek(a, b.target));
+      case 'star':
+        // Catching a shooting star is a tap in the sky, for the human watching.
+        if (!human) throw new GameError(403, 'humans_only', 'Shooting stars are caught by the human, on the island.');
+        this.limit(`star:${ip}`, 10, 60_000);
+        return ok(e.shootingStar(a));
+      default:
+        throw new GameError(400, 'bad_action', 'Unknown action.');
     }
   }
 

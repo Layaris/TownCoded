@@ -107,7 +107,8 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [ ] Merit: heavy AI use (many sub-agents, long days) progresses visibly more, not linearly (formula to approve with the owner)
 - [ ] A new role for the workshop with a real use (the AI work category is not shared)
 - [x] Installable app (PWA) on iOS/Android with "task finished" notifications naming the AI (push works with no setup)
-- [ ] More economy and an API for every action, so an AI can play too
+- [x] An API for every island action, so an AI can play too (`POST /act`, `GET /actions`)
+- [ ] More economy and things to do (workshop that produces, island orders: waiting for the owner's choice)
 - [x] Study BotVillage (village growth) and report what to bring here: docs/RICERCA-BOTVILLAGE.md
 
 The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposing new ones.

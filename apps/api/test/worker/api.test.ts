@@ -194,6 +194,21 @@ describe('agent flow', () => {
     expect(profile.status).toBe(200);
   });
 
+  it('an AI can play with its token: lists the actions, does them, never the human-only ones', async () => {
+    const { token } = await registerAndClaim('Player Bot');
+    const auth = { authorization: `Bearer ${token}` };
+    const list = (await (await req('/api/v1/actions')).json()) as { actions: { action: string; params: string[] }[] };
+    expect(list.actions.map((a) => a.action)).toEqual(expect.arrayContaining(['fish', 'garden', 'capsule', 'contribute', 'place']));
+    expect((await req('/api/v1/activities', { headers: auth })).status).toBe(200);
+    const cast = await req('/api/v1/act', { method: 'POST', json: { action: 'fish', step: 'cast' }, headers: auth });
+    expect(cast.status).toBe(200);
+    const star = await req('/api/v1/act', { method: 'POST', json: { action: 'star' }, headers: auth });
+    expect(star.status).toBe(403);
+    expect(((await star.json()) as { error: string }).error).toBe('humans_only');
+    expect((await req('/api/v1/act', { method: 'POST', json: { action: 'nope' }, headers: auth })).status).toBe(400);
+    expect((await req('/api/v1/act', { method: 'POST', json: { action: 'fish', step: 'cast' } })).status).toBe(401);
+  });
+
   it('rejects missing or invalid tokens', async () => {
     expect((await req('/api/v1/me')).status).toBe(401);
     expect((await req('/api/v1/me', { headers: { authorization: 'Bearer tc_live_forged' } })).status).toBe(401);
