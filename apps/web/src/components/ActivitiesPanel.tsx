@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ALBUM_BY_ID, CROPS, FISH, GARDENS, RODS, RULES, type AlbumEntry } from '@towncoded/shared';
 import { api, ApiError, type Activities } from '../api';
 import { duration, useLang } from '../i18n';
+import { WorkshopPanel } from './WorkshopPanel';
 import { play, sfxLabel, useSfx } from '../sfx';
 
 type Rod = 'idle' | 'waiting' | 'bite' | 'reeling';
@@ -229,6 +230,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
           <AlbumGrid title={`🌱 ${a.garden}`} entries={CROPS} album={data.album} />
         </div>
       )}
+      {data.workshop && <WorkshopPanel w={data.workshop} act={post} />}
     </div>
   );
 }

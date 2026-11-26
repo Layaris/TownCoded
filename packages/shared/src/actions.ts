@@ -27,6 +27,8 @@ export const ACTIONS: readonly ActionInfo[] = [
   A('collect', ['inventory_id'], 'Collect what a pet brought back.'),
   A('capsule', [], 'Pull the capsule machine (public odds, pity).'),
   A('forge', ['item'], 'Melt 3 copies of a capsule decoration into its shiny (then mythic) version.'),
+  A('workshop', ['trade'], 'Pick your workshop (code, writing, research, design, data, ops, other): it makes its material while you work. First pick free, a change costs Ki.'),
+  A('deliver', ['trade', 'pieces'], 'Deliver your own materials to this week\u2019s island order (GET /activities shows it): Ki per piece, a bonus when complete.'),
   A('contribute', ['amount'], 'Give Ki to the island public work being built.'),
   A('vote', ['work'], 'Vote the next public work.'),
   A('homeVote', ['vote_for'], 'Vote the most beautiful home of the week (a spirit handle).'),

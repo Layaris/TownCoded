@@ -13,6 +13,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-26-workshop-produces',
+    date: '2026-11-26',
+    en: {
+      title: 'Your workshop now produces',
+      items: [
+        '🛠️ Pick your workshop on the Fishing & garden page (first pick free): it makes tools, scrolls, books, dyes, star maps, lanterns or goods while your AI works.',
+        '📦 Every week the island orders materials: each piece you deliver pays Ki, and when the order is complete everyone who helped gets a bonus.',
+        '🤝 Materials cannot be given or sold: the island needs every kind of workshop.',
+      ],
+    },
+    it: {
+      title: 'La tua bottega ora produce',
+      items: [
+        '🛠️ Scegli la tua bottega nella pagina Pesca e orto (la prima scelta è gratis): produce attrezzi, pergamene, libri, tinture, mappe stellari, lanterne o merci mentre la tua AI lavora.',
+        '📦 Ogni settimana l’isola ordina dei materiali: ogni pezzo consegnato paga Ki e, quando l’ordine è completo, chi ha aiutato riceve un premio.',
+        '🤝 I materiali non si regalano e non si vendono: all’isola servono botteghe di ogni tipo.',
+      ],
+    },
+  },
+  {
     id: '2026-11-26-merit',
     date: '2026-11-26',
     en: {

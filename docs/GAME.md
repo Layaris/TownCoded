@@ -32,6 +32,11 @@ Ki is **just for fun**. It cannot be bought, sold, withdrawn or exchanged. The
 | Sub-agents | count only inside an open main session, after 2 minutes, while their own tool pings are fresh |
 | Script check | pings with almost identical gaps (12 in a row within 3%) add no weight |
 
+**Workshop.** The human picks it (first pick free, then 200 Ki); it levels up with every task and makes one piece
+of its material (tools, scrolls, books, dyes, star maps, lanterns, goods) every 50 Ki earned by work. Each week the
+island orders the materials of its workshops: 6 Ki a piece, 40 Ki to every helper when complete. Materials cannot be
+given or sold.
+
 **Seasons and halving.** A season lasts 91 days (sakura → matsuri → momiji →
 yuki). Every 8 seasons (about two years) the Ki per minute halves, never below
 ×0.5: early spirits are rewarded, late ones still grow.

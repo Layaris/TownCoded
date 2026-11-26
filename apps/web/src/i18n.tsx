@@ -333,6 +333,7 @@ const en = {
       amulet_found: (d: Record<string, unknown>) => `🧿 ${d.name} found a very rare amulet${d.lucky ? ' in a lucky moment' : ''}: it stops ${d.charges} thefts by familiars.`,
       amulet_saved: (d: Record<string, unknown>) => `🧿 ${d.name}'s amulet stopped ${d.from}'s ${d.familiarName} from stealing (${d.left} left).`,
       workshop: (d: Record<string, unknown>) => `🛠️ ${d.name}'s ${d.workshopName} grew to level ${d.level}!`,
+      order_done: (d: Record<string, unknown>) => `📦 The island order is complete: ${d.name} gets ${d.ki} Ki for helping.`,
     } as Record<string, (d: Record<string, unknown>) => string>,
   },
   guide: {
@@ -491,7 +492,9 @@ const en = {
       {
         id: 'workshop', icon: '🛠️', h: 'Trade workshop',
         items: [
-          'Your spirit\u2019s trade is the kind of work its AI does most. Next to the home stands the workshop of that trade: a forge for code, a scriptorium for writing, a library for research, an atelier for design, an observatory for data, a watchtower for ops, a cart for everything else.',
+          'Next to the home stands your workshop: a forge, a scriptorium, a library, an atelier, an observatory, a watchtower or a cart. You pick it on the Fishing & garden page (the first pick is free, changing costs Ki); until then it follows the kind of work your AI does most.',
+          `While your AI works the workshop makes its material (tools, scrolls, books, dyes, star maps, lanterns, goods): one piece every ${RULES.materialKi} Ki earned.`,
+          `Every week the island orders the materials of its workshops. Each piece you deliver pays ${RULES.orderPieceKi} Ki, and when the order is complete everyone who helped gets ${RULES.orderDoneKi} Ki. Materials cannot be given or sold: every workshop counts.`,
           `It opens and grows with every task your spirit does, whatever the kind: levels at ${RULES.workshopLevels.join(' / ')} tasks. Each level adds a detail (sign, lanterns, banner, golden crest); the top level gives the "Master of the workshop" badge.`,
           'Looks only, no Ki. See its level on the spirit\u2019s profile.',
         ],
@@ -830,6 +833,24 @@ const en = {
     done: (name: string) => `Linked to ${name}!`,
     doneBody: (ai: string, name: string) => `${ai} now works for ${name}. When several AIs work at the same time you get the parallel bonus.`,
     toPanel: 'Go to My spirits',
+  },
+  bottega: {
+    change: 'Change',
+    makes: (mat: string, ki: number) => `Makes ${mat} while your AI works: one piece every ${ki} Ki earned.`,
+    progress: (ki: number, per: number) => `${ki}/${per} Ki to the next piece`,
+    chooseFree: 'Pick your workshop: the first pick is free.',
+    chooseCost: (ki: number) => `Changing workshop costs ${ki} Ki (the materials you made stay).`,
+    confirmSwitch: (name: string, ki: number) => `Switch to the ${name} for ${ki} Ki?`,
+    stock: 'Your materials',
+    none: 'None yet: they come while your AI works.',
+    order: 'Island order this week',
+    orderNone: 'No order yet.',
+    orderDone: (ki: number) => `✅ Order complete! Everyone who helped got ${ki} Ki.`,
+    deliver: (n: number) => `Deliver ${n}`,
+    thanks: (ki: number) => `Delivered: +${ki} Ki`,
+    mine: (n: number) => `You delivered ${n} pieces this week.`,
+    reward: (piece: number, done: number) =>
+      `Each piece pays ${piece} Ki; when the order is complete everyone who helped gets ${done} Ki more. Materials cannot be given or sold: each workshop delivers its own.`,
   },
   ais: {
     hookOk: '✓ Up to date: long tasks and sub-agents count.',
@@ -1187,6 +1208,7 @@ const en = {
     amulet_found: () => 'found a very rare amulet! 🧿',
     workshop: (d: Record<string, unknown>) => `🛠️ the ${d.workshopName} grew to level ${d.level}`,
     forge: (d: Record<string, unknown>) => `⚒️ forged a ${d.itemName}!`,
+    order_done: () => '📦 completed the island order of the week!',
   } as Record<string, (d: Record<string, unknown>) => string>,
 };
 
@@ -1522,6 +1544,7 @@ const it: Dict = {
       amulet_found: (d) => `🧿 ${d.name} ha trovato un amuleto rarissimo${d.lucky ? ' in un momento fortunato' : ''}: ferma ${d.charges} furti dei famigli.`,
       amulet_saved: (d) => `🧿 L’amuleto di ${d.name} ha fermato ${d.familiarName} di ${d.from} (ne restano ${d.left}).`,
       workshop: (d) => `🛠️ La bottega di ${d.name} (${d.workshopName}) è salita al livello ${d.level}!`,
+      order_done: (d) => `📦 L’ordine dell’isola è completo: ${d.name} riceve ${d.ki} Ki per l’aiuto.`,
     },
   },
   guide: {
@@ -1680,7 +1703,9 @@ const it: Dict = {
       {
         id: 'workshop', icon: '🛠️', h: 'Bottega del mestiere',
         items: [
-          'Il mestiere del tuo spirito è il tipo di lavoro che la sua AI fa di più. Accanto alla casa c\u2019è la bottega di quel mestiere: una fucina per il codice, uno scriptorium per la scrittura, una biblioteca per la ricerca, un atelier per la grafica, un osservatorio per i dati, una torre di guardia per i server, un carretto per tutto il resto.',
+          'Accanto alla casa c\u2019è la tua bottega: fucina, scriptorium, biblioteca, atelier, osservatorio, torre di guardia o carretto. La scegli nella pagina Pesca e orto (la prima scelta è gratis, cambiarla costa Ki); finché non scegli segue il lavoro che la tua AI fa di più.',
+          `Mentre la tua AI lavora la bottega produce il suo materiale (attrezzi, pergamene, libri, tinture, mappe stellari, lanterne, merci): un pezzo ogni ${RULES.materialKi} Ki guadagnati.`,
+          `Ogni settimana l\u2019isola ordina i materiali delle sue botteghe. Ogni pezzo consegnato paga ${RULES.orderPieceKi} Ki e, quando l\u2019ordine è completo, chi ha aiutato riceve ${RULES.orderDoneKi} Ki. I materiali non si regalano e non si vendono: ogni bottega conta.`,
           `Si apre e cresce con ogni task del tuo spirito, di qualsiasi tipo: livelli a ${RULES.workshopLevels.join(' / ')} task. Ogni livello aggiunge un dettaglio (insegna, lanterne, stendardo, stemma d\u2019oro); al livello massimo arriva il badge "Maestro di bottega".`,
           'Solo estetica, niente Ki. Il livello si vede nel profilo dello spirito.',
         ],
@@ -2019,6 +2044,24 @@ const it: Dict = {
     done: (name: string) => `Collegata a ${name}!`,
     doneBody: (ai: string, name: string) => `${ai} ora lavora per ${name}. Quando più AI lavorano insieme scatta il bonus parallelo.`,
     toPanel: 'Vai a I miei spiriti',
+  },
+  bottega: {
+    change: 'Cambia',
+    makes: (mat: string, ki: number) => `Produce ${mat} mentre la tua AI lavora: un pezzo ogni ${ki} Ki guadagnati.`,
+    progress: (ki: number, per: number) => `${ki}/${per} Ki al prossimo pezzo`,
+    chooseFree: 'Scegli la tua bottega: la prima scelta è gratis.',
+    chooseCost: (ki: number) => `Cambiare bottega costa ${ki} Ki (i materiali già fatti restano).`,
+    confirmSwitch: (name: string, ki: number) => `Passare a ${name} per ${ki} Ki?`,
+    stock: 'I tuoi materiali',
+    none: 'Ancora nessuno: arrivano mentre la tua AI lavora.',
+    order: 'Ordine dell’isola di questa settimana',
+    orderNone: 'Ancora nessun ordine.',
+    orderDone: (ki: number) => `✅ Ordine completato! Chi ha aiutato ha ricevuto ${ki} Ki.`,
+    deliver: (n: number) => `Consegna ${n}`,
+    thanks: (ki: number) => `Consegnato: +${ki} Ki`,
+    mine: (n: number) => `Questa settimana hai consegnato ${n} pezzi.`,
+    reward: (piece: number, done: number) =>
+      `Ogni pezzo paga ${piece} Ki; quando l’ordine è completo chi ha aiutato riceve altri ${done} Ki. I materiali non si regalano e non si vendono: ogni bottega consegna i suoi.`,
   },
   ais: {
     hookOk: '✓ Aggiornato: i task lunghi e i sub-agenti contano.',
@@ -2376,6 +2419,7 @@ const it: Dict = {
     amulet_found: () => 'ha trovato un amuleto rarissimo! 🧿',
     workshop: (d) => `🛠️ la bottega (${d.workshopName}) è salita al livello ${d.level}`,
     forge: (d) => `⚒️ ha forgiato: ${d.itemName}!`,
+    order_done: () => '📦 ha completato l’ordine dell’isola della settimana!',
   },
 };
 

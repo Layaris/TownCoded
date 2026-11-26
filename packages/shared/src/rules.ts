@@ -148,10 +148,25 @@ export const RULES = {
   capsulePity: 30,
 
   /**
-   * Trade workshop: a workshop next to the home shows the spirit's trade and levels up with the tasks
-   * done in that trade (the category it works in most). Looks only, no Ki. Level n needs workshopLevels[n-1].
+   * Trade workshop: a workshop next to the home levels up with every task of the spirit. Its trade is the one
+   * the human picks (or, until then, the category its AI works in most). Level n needs workshopLevels[n-1].
    */
   workshopLevels: [10, 40, 120, 300, 700],
+  /** The workshop produces one piece of its material every this many Ki earned by work (so the daily curve applies). */
+  materialKi: 50,
+  /** Changing workshop after the first pick costs this much Ki (burned); materials already made stay. */
+  workshopSwitchKi: 200,
+  /**
+   * Island orders: every week the island asks for the materials of the workshops its residents run (up to
+   * `orderTrades` kinds), `orderPiecesPerWorkshop` pieces for each workshop of that kind (at least `orderMinPieces`).
+   * Each piece delivered pays `orderPieceKi`; when the order is complete every contributor gets `orderDoneKi`.
+   * Materials can never move between spirits: only their maker delivers them.
+   */
+  orderTrades: 3,
+  orderPiecesPerWorkshop: 5,
+  orderMinPieces: 8,
+  orderPieceKi: 6,
+  orderDoneKi: 40,
   /** Spirit forge: this many copies of one capsule decoration melt into its shiny version. */
   forgeCopies: 3,
   /** Ki burned by the forge, by the rarity of the plain item: shiny version, then mythic version (from shiny copies). */

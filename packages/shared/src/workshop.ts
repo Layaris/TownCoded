@@ -53,3 +53,18 @@ export function workshopOf(categories: Record<string, number>): Workshop | null 
   const level = workshopLevel(tasks);
   return { trade, level, tasks, next: RULES.workshopLevels[level] ?? null };
 }
+
+/** What each workshop produces while its AI works (one piece every RULES.materialKi Ki earned). */
+export const MATERIALS: Record<string, { icon: string; en: string; it: string }> = {
+  code: { icon: '🔧', en: 'tools', it: 'attrezzi' },
+  writing: { icon: '📜', en: 'scrolls', it: 'pergamene' },
+  research: { icon: '📚', en: 'books', it: 'libri' },
+  design: { icon: '🎨', en: 'dyes', it: 'tinture' },
+  data: { icon: '🗺️', en: 'star maps', it: 'mappe stellari' },
+  ops: { icon: '🏮', en: 'lanterns', it: 'lanterne' },
+  other: { icon: '📦', en: 'goods', it: 'merci varie' },
+};
+
+export function isTrade(v: unknown): v is string {
+  return typeof v === 'string' && v in TRADES;
+}

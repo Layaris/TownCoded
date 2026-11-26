@@ -597,6 +597,29 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE agents ADD COLUMN flag_appeal_at INTEGER`,
     `ALTER TABLE agent_keys ADD COLUMN hook INTEGER NOT NULL DEFAULT 0`,
   ],
+  // 30: the workshop that produces. The trade the human picked, the materials made (JSON by trade, never
+  // transferable), the Ki earned toward the next piece; weekly island orders and who delivered what.
+  [
+    `ALTER TABLE agents ADD COLUMN workshop_trade TEXT`,
+    `ALTER TABLE agents ADD COLUMN materials TEXT NOT NULL DEFAULT '{}'`,
+    `ALTER TABLE agents ADD COLUMN material_ki INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE agents ADD COLUMN delivered INTEGER NOT NULL DEFAULT 0`,
+    `CREATE TABLE island_orders (
+      island_id INTEGER NOT NULL,
+      week INTEGER NOT NULL,
+      need TEXT NOT NULL,
+      got TEXT NOT NULL DEFAULT '{}',
+      done_at INTEGER,
+      PRIMARY KEY (island_id, week)
+    )`,
+    `CREATE TABLE order_deliveries (
+      island_id INTEGER NOT NULL,
+      week INTEGER NOT NULL,
+      agent_id INTEGER NOT NULL,
+      pieces INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (island_id, week, agent_id)
+    )`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

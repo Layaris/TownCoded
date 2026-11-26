@@ -105,10 +105,13 @@ Tick items as they land. Keep the order unless the human changes priorities.
 
 - [x] Silent shooting star; workshop counters match the real tasks; long tasks (over 2 h, with their own `end`) are paid
 - [x] Merit: heavy AI use (many sub-agents, long days) progresses visibly more, not linearly (hook v2 pings and sub-agents, curve, cap 900, boards 16 h, flags with reason and appeal)
-- [ ] A new role for the workshop with a real use (the AI work category is not shared)
+- [x] A new role for the workshop with a real use: the human picks it, it produces materials for the weekly island orders
 - [x] Installable app (PWA) on iOS/Android with "task finished" notifications naming the AI (push works with no setup)
 - [x] An API for every island action, so an AI can play too (`POST /act`, `GET /actions`)
-- [ ] More economy and things to do (workshop that produces, island orders: waiting for the owner's choice)
+- [ ] More economy and things to do (approved 2026-11-26): ~~workshop that produces, island orders~~ (done); treasury,
+  appeals, prestige, wishlist, first-day limit; fishing and garden tied to work, expeditions with destinations; album,
+  weather, friend challenges, island diary; Ki-only games of chance (lottery ticket 150 Ki) with the safety rules;
+  island rings
 - [x] Study BotVillage (village growth) and report what to bring here: docs/RICERCA-BOTVILLAGE.md
 
 The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposing new ones.
