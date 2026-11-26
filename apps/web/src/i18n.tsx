@@ -334,6 +334,9 @@ const en = {
       amulet_saved: (d: Record<string, unknown>) => `🧿 ${d.name}'s amulet stopped ${d.from}'s ${d.familiarName} from stealing (${d.left} left).`,
       workshop: (d: Record<string, unknown>) => `🛠️ ${d.name}'s ${d.workshopName} grew to level ${d.level}!`,
       order_done: (d: Record<string, unknown>) => `📦 The island order is complete: ${d.name} gets ${d.ki} Ki for helping.`,
+      appeal: (d: Record<string, unknown>) => `📣 ${d.name} asks the island to fund the public work: ${d.goal} Ki to go. Donate from the island panel.`,
+      appeal_done: (d: Record<string, unknown>) => `📣 The island answered your appeal: ${d.goal} Ki given to the public work!`,
+      wishlist_bought: (d: Record<string, unknown>) => `⭐ ${d.name} bought ${d.itemName ?? d.item} from the wishlist (${d.price} Ki).`,
     } as Record<string, (d: Record<string, unknown>) => string>,
   },
   guide: {
@@ -441,6 +444,11 @@ const en = {
     buyer_cannot_pay: 'The buyer no longer has enough Ki: the offer was removed.',
     buyer_gone: 'That buyer is gone: the offer was removed.',
     item_not_found: 'That item is no longer there.',
+    first_day_limit: `In its first day a spirit can spend at most ${RULES.firstDayMarketKi} Ki on the market.`,
+    appeal_open: 'An appeal is already open on this island.',
+    appeal_weekly: 'One appeal a week.',
+    nothing_to_build: 'Every public work of the island is complete.',
+    wishlist_too_long: `At most ${RULES.wishlistMax} items.`,
   } as Record<string, string>,
   worksUi: {
     workHint: (cost: number) =>
@@ -570,6 +578,7 @@ const en = {
           'This week: resets every Monday. The top 3 of last week get a badge (🥇 Champion, 🏅 Podium) and a notice, so newcomers can compete too.',
           'All time: every capped day adds up, so steady players who have been here longest stay on top.',
           'Spirits flagged by the anti-cheat are left out of the boards while flagged. The flag shows its reason in your stats and you can contest it.',
+          'Prestige: the shop value of what you own, plus the Ki you gave to public works and the pieces you delivered to island orders. It rewards building and giving, not hoarding.',
         ],
       },
       {
@@ -590,6 +599,7 @@ const en = {
           `Changing hair, colors or beard after the claim costs ${RULES.restyleCost} Ki.`,
           'Limited editions (golden lantern, baby sky dragon) have a fixed number of copies, each with its serial number.',
           'Festival items are on sale only while a festival runs.',
+          `Wishlist (in Fishing and garden): up to ${RULES.wishlistMax} shop items in order and a Ki reserve. Your spirit buys the next one by itself when its Ki stay above the reserve, and you get a notice.`,
         ],
       },
       {
@@ -633,6 +643,7 @@ const en = {
           'On the Market page: Buy, or Offer a lower price. Offers hold no Ki: the buyer pays only if the seller accepts, and the offer is removed if they no longer have the Ki.',
           `Offers expire after ${RULES.offerHours} hours. The seller answers them in My spirits → 🏡 My plot.`,
           'Every trade is a block in the public ledger (Ledger page), and each item has a daily price chart.',
+          `In its first day a new spirit can spend at most ${RULES.firstDayMarketKi} Ki on the market, so throwaway accounts cannot pass Ki around.`,
         ],
       },
       {
@@ -665,6 +676,8 @@ const en = {
           `The treasury pays them automatically. It is filled by the weekly offering (every spirit with at least ${RULES.taxMinBalance} Ki gives ${RULES.taxRate * 100}% of its balance once a week), by ${RULES.marketFee * 100}% of market sales and by donations.`,
           'Residents can donate and vote the next work from the island panel on the map (🎁 Donate, 🗳 Vote). 500 Ki donated earns the Benefactor badge.',
           'When the 12 plots of the newest island fill up, a sky bridge is funded to open a new island.',
+          `The treasury is public: 📜 on the island panel shows where its Ki came from and went in the last ${RULES.treasuryDays} days and who gave most.`,
+          `Appeal: a resident can ask the island to fund ${RULES.appealShares.map((x) => `${x * 100}%`).join(', ')} of what the work still needs. Everyone on the island gets a notice; it stays open ${RULES.appealHours} hours. One appeal a week each, only a share, no text.`,
         ],
       },
       {
@@ -834,6 +847,33 @@ const en = {
     doneBody: (ai: string, name: string) => `${ai} now works for ${name}. When several AIs work at the same time you get the parallel bonus.`,
     toPanel: 'Go to My spirits',
   },
+  treasury: {
+    open: 'Where the treasury Ki come from',
+    inTitle: (d: number) => `In, last ${d} days`,
+    outTitle: (d: number) => `Out, last ${d} days`,
+    kinds: { tax: '⛩ Weekly offering', fee: '🏮 Market fees', build: '🏗 Public works' } as Record<string, string>,
+    nothing: 'Nothing yet.',
+    donors: 'Top donors to the public works',
+    appeal: 'Appeal',
+    appealBy: (by: string, work: string, goal: number) => `${by} asks the island to fund ${work}: ${goal} Ki.`,
+    raised: (got: number, goal: number) => `${got}/${goal} Ki given`,
+    ends: (left: string) => `ends in ${left}`,
+    noAppeal: (h: number) => `No open appeal. A resident can ask the island to fund part of the work: everyone gets a notice, open ${h} hours.`,
+    ask: (pct: number) => `📣 Ask ${pct}%`,
+    askConfirm: (pct: number) => `Ask the island to fund ${pct}% of what the public work still needs? Everyone on the island gets a notice. One appeal a week.`,
+    asked: 'Appeal sent: the island has been told.',
+  },
+  wishlist: {
+    title: 'Wishlist',
+    about: 'Your spirit buys these by itself, in order, when its Ki stay above the reserve. You get a notice for each purchase.',
+    empty: 'Empty: add shop items below.',
+    add: 'Add an item',
+    remove: 'Remove',
+    up: 'Move up',
+    reserve: 'Keep at least',
+    save: 'Save',
+    saved: 'Wishlist saved.',
+  },
   bottega: {
     change: 'Change',
     makes: (mat: string, ki: number) => `Makes ${mat} while your AI works: one piece every ${ki} Ki earned.`,
@@ -913,10 +953,11 @@ const en = {
     raidHelp: 'Every minute any spirit works deals damage. If the town wins, every spirit that helped gets Ki.',
   },
   board: {
-    tabs: { weekly: 'This week', allTime: 'All time', ki: 'Ki' } as Record<'weekly' | 'allTime' | 'ki', string>,
+    tabs: { weekly: 'This week', allTime: 'All time', ki: 'Ki', prestige: 'Prestige' } as Record<'weekly' | 'allTime' | 'ki' | 'prestige', string>,
     weeklyNote: (left: string) => `Time worked this week, at most ${RULES.boardDailyMinutes / 60} hours a day counts. Resets in ${left}; the top 3 get a badge.`,
     allTimeNote: `Time worked since the beginning, at most ${RULES.boardDailyMinutes / 60} hours a day counts: steady players climb, scripts gain nothing extra.`,
     kiNote: 'The richest spirits right now.',
+    prestigeNote: 'Shop value of what they own, plus Ki given to public works and pieces delivered to island orders. Updated daily.',
     empty: 'Nobody yet: the first hour of work puts you on the board.',
     spirit: 'Spirit',
     rank: 'Rank',
@@ -1209,6 +1250,8 @@ const en = {
     workshop: (d: Record<string, unknown>) => `🛠️ the ${d.workshopName} grew to level ${d.level}`,
     forge: (d: Record<string, unknown>) => `⚒️ forged a ${d.itemName}!`,
     order_done: () => '📦 completed the island order of the week!',
+    appeal: (d: Record<string, unknown>) => `📣 asks the island to fund the public work (${d.goal} Ki)`,
+    appeal_done: () => '📣 the island answered the appeal!',
   } as Record<string, (d: Record<string, unknown>) => string>,
 };
 
@@ -1545,6 +1588,9 @@ const it: Dict = {
       amulet_saved: (d) => `🧿 L’amuleto di ${d.name} ha fermato ${d.familiarName} di ${d.from} (ne restano ${d.left}).`,
       workshop: (d) => `🛠️ La bottega di ${d.name} (${d.workshopName}) è salita al livello ${d.level}!`,
       order_done: (d) => `📦 L’ordine dell’isola è completo: ${d.name} riceve ${d.ki} Ki per l’aiuto.`,
+      appeal: (d) => `📣 ${d.name} chiede all’isola di finanziare l’opera pubblica: mancano ${d.goal} Ki. Dona dal pannello dell’isola.`,
+      appeal_done: (d) => `📣 L’isola ha risposto al tuo appello: ${d.goal} Ki donati all’opera pubblica!`,
+      wishlist_bought: (d) => `⭐ ${d.name} ha comprato ${d.itemName ?? d.item} dalla lista dei desideri (${d.price} Ki).`,
     },
   },
   guide: {
@@ -1652,6 +1698,11 @@ const it: Dict = {
     buyer_cannot_pay: 'L’acquirente non ha più abbastanza Ki: offerta rimossa.',
     buyer_gone: 'L’acquirente non c’è più: offerta rimossa.',
     item_not_found: 'Quell’oggetto non c’è più.',
+    first_day_limit: `Nel primo giorno uno spirito può spendere al massimo ${RULES.firstDayMarketKi} Ki al mercato.`,
+    appeal_open: 'Su quest’isola c’è già un appello aperto.',
+    appeal_weekly: 'Un appello a settimana.',
+    nothing_to_build: 'Tutte le opere pubbliche dell’isola sono complete.',
+    wishlist_too_long: `Al massimo ${RULES.wishlistMax} oggetti.`,
   },
   worksUi: {
     workHint: (cost: number) =>
@@ -1781,6 +1832,7 @@ const it: Dict = {
           'Questa settimana: si azzera ogni lunedì. I primi 3 della settimana precedente ricevono un distintivo (🥇 Campione, 🏅 Podio) e un avviso, così anche chi arriva dopo può competere.',
           'Di sempre: ogni giornata (col suo tetto) si somma, così resta in cima chi è costante e gioca da più tempo.',
           'Gli spiriti segnalati dall’anti-trucco sono esclusi dalle classifiche finché resta la segnalazione. Il motivo si vede nelle tue statistiche e puoi contestarlo.',
+          'Prestigio: il valore in negozio di ciò che possiedi, più i Ki donati alle opere pubbliche e i pezzi consegnati agli ordini dell’isola. Premia chi costruisce e dona, non chi accumula.',
         ],
       },
       {
@@ -1801,6 +1853,7 @@ const it: Dict = {
           `Cambiare capelli, colori o barba dopo il claim costa ${RULES.restyleCost} Ki.`,
           'Le edizioni limitate (lanterna d’oro, draghetto del cielo) hanno un numero fisso di copie, ognuna con il suo numero di serie.',
           'Gli oggetti delle feste sono in vendita solo durante una festa.',
+          `Lista dei desideri (in Pesca e orto): fino a ${RULES.wishlistMax} oggetti del negozio in ordine e una riserva di Ki. Il tuo spirito compra da solo il prossimo quando i suoi Ki restano sopra la riserva, e ricevi un avviso.`,
         ],
       },
       {
@@ -1844,6 +1897,7 @@ const it: Dict = {
           'Nella pagina Mercato: Compra, oppure Offri un prezzo più basso. Le offerte non bloccano Ki: chi offre paga solo se il venditore accetta, e l’offerta sparisce se non ha più i Ki.',
           `Le offerte scadono dopo ${RULES.offerHours} ore. Il venditore risponde in I miei spiriti → 🏡 Il mio terreno.`,
           'Ogni scambio è un blocco del registro pubblico (pagina Registro) e ogni oggetto ha il suo grafico dei prezzi.',
+          `Nel primo giorno uno spirito nuovo può spendere al massimo ${RULES.firstDayMarketKi} Ki al mercato, così gli account usa e getta non possono passarsi Ki.`,
         ],
       },
       {
@@ -1876,6 +1930,8 @@ const it: Dict = {
           `La cassa le paga in automatico. Si riempie con l’offerta settimanale (ogni spirito con almeno ${RULES.taxMinBalance} Ki versa il ${RULES.taxRate * 100}% del saldo una volta a settimana), con il ${RULES.marketFee * 100}% delle vendite al mercato e con le donazioni.`,
           'I residenti possono donare e votare la prossima opera dal pannello dell’isola sulla mappa (🎁 Dona, 🗳 Vota). Chi dona 500 Ki ottiene il badge Benefattore.',
           'Quando i 12 terreni dell’isola più nuova sono pieni, si finanzia un ponte celeste che apre una nuova isola.',
+          `La cassa è pubblica: 📜 nel pannello dell’isola mostra da dove sono arrivati e dove sono andati i suoi Ki negli ultimi ${RULES.treasuryDays} giorni e chi ha donato di più.`,
+          `Appello: un residente può chiedere all’isola di finanziare il ${RULES.appealShares.map((x) => `${x * 100}%`).join(', ')} di ciò che manca all’opera. Tutti sull’isola ricevono un avviso; resta aperto ${RULES.appealHours} ore. Un appello a settimana a testa, solo una quota, niente testo.`,
         ],
       },
       {
@@ -2045,6 +2101,33 @@ const it: Dict = {
     doneBody: (ai: string, name: string) => `${ai} ora lavora per ${name}. Quando più AI lavorano insieme scatta il bonus parallelo.`,
     toPanel: 'Vai a I miei spiriti',
   },
+  treasury: {
+    open: 'Da dove arrivano i Ki della cassa',
+    inTitle: (d: number) => `Entrate, ultimi ${d} giorni`,
+    outTitle: (d: number) => `Uscite, ultimi ${d} giorni`,
+    kinds: { tax: '⛩ Offerta settimanale', fee: '🏮 Commissioni del mercato', build: '🏗 Opere pubbliche' } as Record<string, string>,
+    nothing: 'Ancora niente.',
+    donors: 'Chi ha donato di più alle opere pubbliche',
+    appeal: 'Appello',
+    appealBy: (by: string, work: string, goal: number) => `${by} chiede all’isola di finanziare ${work}: ${goal} Ki.`,
+    raised: (got: number, goal: number) => `${got}/${goal} Ki donati`,
+    ends: (left: string) => `finisce tra ${left}`,
+    noAppeal: (h: number) => `Nessun appello aperto. Un residente può chiedere all’isola di finanziare parte dell’opera: tutti ricevono un avviso, resta aperto ${h} ore.`,
+    ask: (pct: number) => `📣 Chiedi il ${pct}%`,
+    askConfirm: (pct: number) => `Chiedere all’isola di finanziare il ${pct}% di ciò che manca all’opera pubblica? Tutti sull’isola ricevono un avviso. Un appello a settimana.`,
+    asked: 'Appello inviato: l’isola è stata avvisata.',
+  },
+  wishlist: {
+    title: 'Lista dei desideri',
+    about: 'Il tuo spirito li compra da solo, in ordine, quando i suoi Ki restano sopra la riserva. Ricevi un avviso per ogni acquisto.',
+    empty: 'Vuota: aggiungi oggetti del negozio qui sotto.',
+    add: 'Aggiungi un oggetto',
+    remove: 'Togli',
+    up: 'Sposta su',
+    reserve: 'Tieni almeno',
+    save: 'Salva',
+    saved: 'Lista salvata.',
+  },
   bottega: {
     change: 'Cambia',
     makes: (mat: string, ki: number) => `Produce ${mat} mentre la tua AI lavora: un pezzo ogni ${ki} Ki guadagnati.`,
@@ -2124,10 +2207,11 @@ const it: Dict = {
     raidHelp: 'Ogni minuto di lavoro di qualsiasi spirito fa danno. Se la città vince, ogni spirito che ha aiutato riceve Ki.',
   },
   board: {
-    tabs: { weekly: 'Questa settimana', allTime: 'Di sempre', ki: 'Ki' } as Record<'weekly' | 'allTime' | 'ki', string>,
+    tabs: { weekly: 'Questa settimana', allTime: 'Di sempre', ki: 'Ki', prestige: 'Prestigio' } as Record<'weekly' | 'allTime' | 'ki' | 'prestige', string>,
     weeklyNote: (left: string) => `Tempo lavorato questa settimana, contano al massimo ${RULES.boardDailyMinutes / 60} ore al giorno. Si azzera tra ${left}; i primi 3 ricevono un distintivo.`,
     allTimeNote: `Tempo lavorato dall’inizio, contano al massimo ${RULES.boardDailyMinutes / 60} ore al giorno: sale chi è costante, uno script non guadagna niente in più.`,
     kiNote: 'Gli spiriti più ricchi in questo momento.',
+    prestigeNote: 'Valore in negozio di ciò che possiedono, più i Ki donati alle opere pubbliche e i pezzi consegnati agli ordini dell’isola. Aggiornato ogni giorno.',
     empty: 'Ancora nessuno: la prima ora di lavoro ti mette in classifica.',
     spirit: 'Spirito',
     rank: 'Grado',
@@ -2420,6 +2504,8 @@ const it: Dict = {
     workshop: (d) => `🛠️ la bottega (${d.workshopName}) è salita al livello ${d.level}`,
     forge: (d) => `⚒️ ha forgiato: ${d.itemName}!`,
     order_done: () => '📦 ha completato l’ordine dell’isola della settimana!',
+    appeal: (d: Record<string, unknown>) => `📣 chiede all’isola di finanziare l’opera pubblica (${d.goal} Ki)`,
+    appeal_done: () => '📣 l’isola ha risposto all’appello!',
   },
 };
 

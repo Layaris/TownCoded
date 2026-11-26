@@ -220,6 +220,19 @@ describe('agent flow', () => {
     expect((await req('/api/v1/act', { method: 'POST', json: { action: 'fish', step: 'cast' } })).status).toBe(401);
   });
 
+  it('serves the public treasury and lets an AI set its wishlist and open an appeal', async () => {
+    const { token } = await registerAndClaim('Treasury Bot');
+    const auth = { authorization: `Bearer ${token}` };
+    const t = await req('/api/v1/islands/1/treasury');
+    expect(t.status).toBe(200);
+    expect(await t.json()).toMatchObject({ island: 1, sources: expect.any(Array), donors: expect.any(Array) });
+    expect((await req('/api/v1/islands/9999/treasury')).status).toBe(404);
+    const wl = await req('/api/v1/act', { method: 'POST', json: { action: 'wishlist', items: ['bamboo'], reserve: 100 }, headers: auth });
+    expect(await wl.json()).toEqual({ wishlist: ['bamboo'], reserve: 100 });
+    const ap = await req('/api/v1/act', { method: 'POST', json: { action: 'appeal', share: 0.1 }, headers: auth });
+    expect([201, 409]).toContain(ap.status);
+  });
+
   it('rejects missing or invalid tokens', async () => {
     expect((await req('/api/v1/me')).status).toBe(401);
     expect((await req('/api/v1/me', { headers: { authorization: 'Bearer tc_live_forged' } })).status).toBe(401);

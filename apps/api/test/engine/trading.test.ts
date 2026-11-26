@@ -55,6 +55,8 @@ describe('market offers', () => {
     const ctx = setup();
     const seller = spirit(ctx, 'Kitsune Seller');
     const buyer = spirit(ctx, 'Offer Maker', 'gemini');
+    // Past the first-day market limit (RULES.firstDayMarketKi).
+    ctx.clock.advance(86_400_000);
     fund(ctx, buyer, 300);
     const start = buyer.agent().balance;
     const sellerStart = seller.agent().balance;

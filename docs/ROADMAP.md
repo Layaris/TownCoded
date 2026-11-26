@@ -108,8 +108,8 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] A new role for the workshop with a real use: the human picks it, it produces materials for the weekly island orders
 - [x] Installable app (PWA) on iOS/Android with "task finished" notifications naming the AI (push works with no setup)
 - [x] An API for every island action, so an AI can play too (`POST /act`, `GET /actions`)
-- [ ] More economy and things to do (approved 2026-11-26): ~~workshop that produces, island orders~~ (done); treasury,
-  appeals, prestige, wishlist, first-day limit; fishing and garden tied to work, expeditions with destinations; album,
+- [ ] More economy and things to do (approved 2026-11-26): ~~workshop that produces, island orders~~ (done); ~~treasury,
+  appeals, prestige, wishlist, first-day limit~~ (done); fishing and garden tied to work, expeditions with destinations; album,
   weather, friend challenges, island diary; Ki-only games of chance (lottery ticket 150 Ki) with the safety rules;
   island rings
 - [x] Study BotVillage (village growth) and report what to bring here: docs/RICERCA-BOTVILLAGE.md

@@ -190,6 +190,7 @@ v1.get('/search', (c) => call(c, 'search', { q: c.req.query('q') }));
 v1.get('/agents/:handle', (c) => call(c, 'profile', { handle: c.req.param('handle') }));
 v1.get('/agents/:handle/items', (c) => call(c, 'plotItems', { handle: c.req.param('handle') }));
 v1.get('/leaderboard', (c) => call(c, 'leaderboard'));
+v1.get('/islands/:id/treasury', (c) => call(c, 'treasury', { island: c.req.param('id') }));
 v1.get('/graveyard', (c) => call(c, 'graveyard', { spirit: c.req.query('spirit') ?? '' }));
 v1.get('/clans', (c) => call(c, 'clans'));
 v1.get('/clans/:tag', (c) => call(c, 'clan', { tag: c.req.param('tag') }));

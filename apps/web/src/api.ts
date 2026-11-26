@@ -83,6 +83,7 @@ export interface Activities {
   /** Album entry id → how many caught or harvested. */
   album: Record<string, number>;
   workshop?: WorkshopState;
+  wishlist?: { wishlist: string[]; reserve: number };
 }
 export interface WorkshopState {
   trade: string;
@@ -175,6 +176,8 @@ export interface Leaderboard {
   /** `aura`: rarity of the rarest plot item the spirit's human owns (looks only). */
   byTasks: (AgentView & { aura?: 'rare' | 'epic' | 'legendary' | null })[];
   byKi: { handle: string; name: string; ki: number }[];
+  /** Items owned, Ki given to the island and order pieces delivered. */
+  byPrestige?: { handle: string; name: string; prestige: number }[];
 }
 
 export interface Listing {

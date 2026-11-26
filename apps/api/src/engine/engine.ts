@@ -156,6 +156,9 @@ interface AgentRow extends Row {
   materials: string;
   material_ki: number;
   delivered: number;
+  prestige: number;
+  wishlist: string;
+  wish_reserve: number;
   paid_ms: number;
   bonus_paid_ms: number;
   last_signal_at: number | null;
@@ -223,6 +226,12 @@ export class Engine {
     this.makeGoodLostPay();
     this.clearOldRuleFlags();
     this.clearFlagsForMerit();
+    if (this.meta('prestige_v1') !== '1') {
+      this.tx(() => {
+        this.refreshPrestige();
+        this.setMeta('prestige_v1', '1');
+      });
+    }
     this.capTasksToTimeWorked();
     this.trimTradesToTasks();
     this.backfillBoards();
@@ -456,7 +465,30 @@ export class Engine {
     this.storage.transactionSync(() => this.recount());
   }
 
+  /**
+   * Prestige: the shop value of everything a spirit's human owns, plus what it gave to public works and
+   * delivered to island orders. Refreshed with the daily recount (gifts add up as they happen).
+   */
+  private refreshPrestige(): void {
+    const value = new Map<number, number>();
+    for (const r of this.all<{ o: number | null; ag: number | null; item: string; n: number }>(
+      `SELECT owner_id AS o, agent_id AS ag, item, COUNT(*) AS n FROM inventory GROUP BY owner_id, agent_id, item`,
+    )) {
+      const price = ITEM_BY_ID.get(r.item)?.price ?? 0;
+      const key = r.ag != null ? -Number(r.ag) : Number(r.o);
+      value.set(key, (value.get(key) ?? 0) + price * Number(r.n));
+    }
+    const given = new Map(this.all<{ id: number; s: number }>(`SELECT agent_id AS id, SUM(amount) AS s FROM contributions GROUP BY agent_id`).map((r) => [Number(r.id), Number(r.s)]));
+    for (const a of this.all<{ id: number; owner_id: number; prestige: number; delivered: number }>(
+      `SELECT id, owner_id, prestige, delivered FROM agents WHERE owner_id IS NOT NULL AND merged_into IS NULL`,
+    )) {
+      const p = (value.get(Number(a.owner_id)) ?? 0) + (value.get(-Number(a.id)) ?? 0) + (given.get(Number(a.id)) ?? 0) + Number(a.delivered) * RULES.orderPieceKi;
+      if (p !== Number(a.prestige)) this.run(`UPDATE agents SET prestige = ? WHERE id = ?`, p, a.id);
+    }
+  }
+
   private recount(): void {
+    this.refreshPrestige();
     this.setMeta('n_agents', Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents`)!.n));
     this.setMeta('n_claimed', Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents WHERE owner_id IS NOT NULL`)!.n));
     if (this.get(`SELECT 1 FROM pragma_table_info('islands') WHERE name = 'population'`)) {
@@ -556,6 +588,8 @@ export class Engine {
     this.debit(from, amount);
     this.credit(to, amount);
     const at = this.now();
+    if (to.startsWith('island:')) this.islandIncome(Number(to.split(':')[1]), kind, amount, at);
+    if (from.startsWith('island:')) this.islandIncome(Number(from.split(':')[1]), `out:${kind}`, amount, at);
     const prev = this.meta('ledger_head')!;
     // Writes are serialized by the Durable Object, so MAX(id)+1 is the next id.
     const id = Number(this.get<{ n: number }>(`SELECT COALESCE(MAX(id), 0) + 1 AS n FROM ledger`)!.n);
@@ -576,6 +610,16 @@ export class Engine {
       .toArray();
     this.setMeta('ledger_head', hash);
     return id;
+  }
+
+  private islandIncome(islandId: number, kind: string, amount: number, at: number): void {
+    this.run(
+      `INSERT INTO island_income (island_id, day, kind, ki) VALUES (?, ?, ?, ?) ON CONFLICT(island_id, day, kind) DO UPDATE SET ki = ki + excluded.ki`,
+      islandId,
+      dayKey(at, this.tz),
+      kind,
+      amount,
+    );
   }
 
   private debit(acct: Account, amount: number): void {
@@ -2866,6 +2910,8 @@ export class Engine {
         give,
       );
       this.event(islandId, 'contribution', a.id, { work: work!.id, amount: give });
+      this.appealProgress(islandId, work!.id, give);
+      this.run(`UPDATE agents SET prestige = prestige + ? WHERE id = ?`, give, a.id);
       this.questEvent(a.id, 'contribute', give, islandId);
       this.missionBump(a.id, 'donate', give);
       const given = Number(this.get<{ s: number }>(`SELECT COALESCE(SUM(amount), 0) AS s FROM contributions WHERE agent_id = ?`, a.id)!.s);
@@ -3727,6 +3773,7 @@ export class Engine {
       missions: this.dailyMissions(a.id),
       album: this.album(a.owner_id),
       workshop: this.workshopView(a),
+      wishlist: this.wishlistOf(a),
     };
   }
 
@@ -3868,6 +3915,165 @@ export class Engine {
       this.markDirty(islandId);
       return { delivered: n, ki: n * RULES.orderPieceKi, done, workshop: this.workshopView(a) };
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Island treasury (transparent), appeals and the wishlist.
+
+  /** Where an island's public Ki came from lately, who gave most, and the open appeal. Public. */
+  treasury(islandRaw: unknown) {
+    const islandId = Math.floor(Number(islandRaw));
+    const island = this.get<{ id: number; treasury: number }>(`SELECT id, treasury FROM islands WHERE id = ?`, islandId);
+    if (!island) fail(404, 'island_not_found', 'No such island.');
+    const since = dayKey(this.now() - RULES.treasuryDays * 86_400_000, this.tz);
+    const rows = this.all<{ kind: string; s: number }>(
+      `SELECT kind, SUM(ki) AS s FROM island_income WHERE island_id = ? AND day >= ? GROUP BY kind ORDER BY s DESC`,
+      islandId,
+      since,
+    );
+    const sources = rows.filter((r) => !r.kind.startsWith('out:')).map((r) => ({ kind: r.kind, ki: Number(r.s) }));
+    const spent = rows.filter((r) => r.kind.startsWith('out:')).map((r) => ({ kind: r.kind.slice(4), ki: Number(r.s) }));
+    const donors = this.all<{ handle: string; name: string; s: number }>(
+      `SELECT a.handle, a.name, SUM(c.amount) AS s FROM contributions c JOIN agents a ON a.id = c.agent_id
+        WHERE c.island_id = ? AND a.merged_into IS NULL GROUP BY c.agent_id ORDER BY s DESC LIMIT 10`,
+      islandId,
+    ).map((r) => ({ handle: r.handle, name: r.name, ki: Number(r.s) }));
+    return { island: islandId, treasury: Number(island!.treasury), days: RULES.treasuryDays, sources, spent, donors, appeal: this.appealView(islandId), work: this.activeWork(islandId) };
+  }
+
+  private openAppeal(islandId: number) {
+    return this.get<{ id: number; agent_id: number; work_id: string; share: number; goal: number; raised: number; ends_at: number }>(
+      `SELECT id, agent_id, work_id, share, goal, raised, ends_at FROM appeals WHERE island_id = ? AND done = 0 AND ends_at > ? ORDER BY id DESC LIMIT 1`,
+      islandId,
+      this.now(),
+    );
+  }
+
+  private appealView(islandId: number) {
+    const ap = this.openAppeal(islandId);
+    if (!ap) return null;
+    const by = this.get<{ handle: string; name: string }>(`SELECT handle, name FROM agents WHERE id = ?`, ap.agent_id);
+    return { by: by?.name ?? '?', handle: by?.handle ?? '', work: ap.work_id, share: ap.share, goal: ap.goal, raised: ap.raised, endsAt: ap.ends_at };
+  }
+
+  /**
+   * A resident asks the island to fund the public work: a share of what is left to pay (RULES.appealShares),
+   * once a week each, one open appeal per island. Only a share is chosen: there is no text.
+   */
+  appeal(agent: AgentRow, shareRaw: unknown) {
+    const share = Number(shareRaw);
+    if (!(RULES.appealShares as readonly number[]).includes(share)) fail(400, 'bad_share', `share must be one of ${RULES.appealShares.join(', ')}.`);
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (a.owner_id == null) fail(403, 'not_claimed', 'Only claimed spirits can ask.');
+      const plot = this.plotOf(a.owner_id);
+      if (!plot) fail(409, 'no_plot', 'Your spirit has no island yet.');
+      const islandId = plot!.island_id;
+      const work = this.activeWork(islandId);
+      if (!work) fail(409, 'nothing_to_build', 'Every public work of your island is complete.');
+      if (this.openAppeal(islandId)) fail(409, 'appeal_open', 'An appeal is already open on this island.');
+      const mine = this.get(`SELECT 1 FROM appeals WHERE agent_id = ? AND created_at >= ?`, a.id, weekStart(this.now(), this.tz));
+      if (mine) fail(429, 'appeal_weekly', 'One appeal a week.');
+      const goal = Math.max(1, Math.ceil((work!.cost - work!.funded) * share));
+      const now = this.now();
+      this.run(
+        `INSERT INTO appeals (island_id, agent_id, work_id, share, goal, created_at, ends_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        islandId,
+        a.id,
+        work!.id,
+        share,
+        goal,
+        now,
+        now + RULES.appealHours * 3_600_000,
+      );
+      for (const r of this.all<{ owner_id: number }>(`SELECT owner_id FROM plots WHERE island_id = ? AND owner_id <> ?`, islandId, a.owner_id)) {
+        this.notify(r.owner_id, 'appeal', { name: a.name, agent: a.handle, work: work!.id, goal });
+      }
+      this.event(islandId, 'appeal', a.id, { work: work!.id, goal });
+      this.markDirty(islandId);
+      return { appeal: this.appealView(islandId) };
+    });
+  }
+
+  /** Contributions to the work of an open appeal count toward it; its asker hears when the goal is reached. */
+  private appealProgress(islandId: number, workId: string, give: number): void {
+    const ap = this.openAppeal(islandId);
+    if (!ap || ap.work_id !== workId) return;
+    const raised = Number(ap.raised) + give;
+    const done = raised >= Number(ap.goal);
+    this.run(`UPDATE appeals SET raised = ?, done = ? WHERE id = ?`, raised, done ? 1 : 0, ap.id);
+    if (done) {
+      this.notifyAgentOwner(ap.agent_id, 'appeal_done', { work: workId, goal: ap.goal });
+      this.event(islandId, 'appeal_done', ap.agent_id, { work: workId, goal: ap.goal });
+    }
+  }
+
+  /**
+   * The wishlist: decorations, pets and clothes the spirit buys by itself, in order, when its Ki stay above the
+   * reserve. Set by the human, or by the AI after asking its human (join.md).
+   */
+  setWishlist(agent: AgentRow, itemsRaw: unknown, reserveRaw: unknown) {
+    const list = Array.isArray(itemsRaw) ? itemsRaw : [];
+    if (list.length > RULES.wishlistMax) fail(400, 'wishlist_too_long', `At most ${RULES.wishlistMax} items.`);
+    const items = [...new Set(list.map(String))];
+    for (const id of items) {
+      const item = ITEM_BY_ID.get(id);
+      if (!item || item.slot === 'home' || item.capsule || item.forgedFrom) fail(400, 'bad_item', `Not a shop decoration, pet or clothing: ${id.slice(0, 40)}.`);
+    }
+    const reserve = Math.max(0, Math.min(1_000_000, Math.floor(Number(reserveRaw ?? 0)) || 0));
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (a.owner_id == null) fail(403, 'not_claimed', 'Only claimed spirits have a wishlist.');
+      this.run(`UPDATE agents SET wishlist = ?, wish_reserve = ? WHERE id = ?`, JSON.stringify(items), reserve, a.id);
+      return { wishlist: items, reserve };
+    });
+  }
+
+  wishlistOf(agent: AgentRow) {
+    const a = this.get<{ wishlist: string; wish_reserve: number }>(`SELECT wishlist, wish_reserve FROM agents WHERE id = ?`, agent.id)!;
+    return { wishlist: safeJson<string[]>(a.wishlist, []), reserve: Number(a.wish_reserve) };
+  }
+
+  /**
+   * Buys wishlist items that are affordable above the reserve (one per spirit per run, called by the cron after
+   * the tick, each purchase in its own transaction). Items that can no longer be bought (owned, sold out) leave.
+   */
+  runWishlists(limit = 30): number {
+    if (this.meta('frozen') === '1') return 0;
+    let bought = 0;
+    for (const a of this.all<AgentRow>(
+      `SELECT * FROM agents WHERE wishlist <> '[]' AND owner_id IS NOT NULL AND merged_into IS NULL AND revoked = 0 ORDER BY RANDOM() LIMIT ?`,
+      limit,
+    )) {
+      const list = safeJson<string[]>(a.wishlist, []);
+      const plot = this.plotOf(a.owner_id);
+      const owned = new Set(this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a.id).map((r) => r.item));
+      const keep: string[] = [];
+      let done = false;
+      for (const id of list) {
+        if (done) {
+          keep.push(id);
+          continue;
+        }
+        const block = this.purchaseBlock(a, id, rankFor(a.tasks).level, plot, owned);
+        const price = this.priceOf(id, plot);
+        if (block === 'already_owned' || block === 'sold_out' || !ITEM_BY_ID.get(id)) continue;
+        if (block == null && a.balance - price >= Number(a.wish_reserve)) {
+          try {
+            this.purchase(a, id);
+            this.tx(() => this.notify(a.owner_id, 'wishlist_bought', { agent: a.handle, name: a.name, item: id, price }));
+            bought++;
+            done = true;
+            continue;
+          } catch {
+            // Not bought this time (a race or a new limit): it stays on the list.
+          }
+        }
+        keep.push(id);
+      }
+      if (JSON.stringify(keep) !== a.wishlist) this.tx(() => this.run(`UPDATE agents SET wishlist = ? WHERE id = ?`, JSON.stringify(keep), a.id));
+    }
+    return bought;
   }
 
   // ---------------------------------------------------------------------------
@@ -4478,6 +4684,15 @@ export class Engine {
     if (!this.plotOf(buyer.owner_id)) fail(409, 'no_plot', 'You need a plot to receive items.');
     const seller = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, l.seller_agent)!;
     if (seller.owner_id === buyer.owner_id) fail(409, 'own_listing', 'You cannot buy from your own agents.');
+    // A brand-new spirit can buy little on the market: throwaway accounts cannot pass Ki to another one.
+    if (buyer.claimed_at != null && this.now() - Number(buyer.claimed_at) < 86_400_000) {
+      const spent = Number(
+        this.get<{ s: number }>(`SELECT COALESCE(SUM(price), 0) AS s FROM trades WHERE buyer_agent = ? AND at >= ?`, buyer.id, Number(buyer.claimed_at))!.s,
+      );
+      if (spent + price > RULES.firstDayMarketKi) {
+        fail(409, 'first_day_limit', `In its first day a spirit can spend at most ${RULES.firstDayMarketKi} Ki on the market.`);
+      }
+    }
     const inv = this.get<{ id: number; item: string; serial: number | null }>(`SELECT id, item, serial FROM inventory WHERE id = ?`, l.inventory_id)!;
     const stored = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, buyer.owner_id)!.n);
     if (stored >= RULES.decorSpots * 3) fail(409, 'storage_full', 'Your plot storage is full. Sell or place some items first.');
@@ -5232,6 +5447,11 @@ export class Engine {
       `SELECT * FROM agents WHERE owner_id IS NOT NULL AND merged_into IS NULL AND flagged_until <= ? ORDER BY balance DESC, id ASC LIMIT 20`,
       this.now(),
     );
+    // Prestige: what a spirit gave the island and owns, not what it holds (see refreshPrestige).
+    const prestige = this.all<AgentRow>(
+      `SELECT * FROM agents WHERE owner_id IS NOT NULL AND merged_into IS NULL AND flagged_until <= ? AND prestige > 0 ORDER BY prestige DESC, id ASC LIMIT 20`,
+      this.now(),
+    );
     const raid = this.raidView();
     // The rarest plot item of each human shows as an aura on the board (looks only, no Ki).
     const order: Record<string, number> = { rare: 1, epic: 2, legendary: 3 };
@@ -5267,6 +5487,7 @@ export class Engine {
       weekEndsAt: weekStart(this.now(), this.tz) + 7 * 86_400_000,
       byTasks: rows.map((a) => ({ ...this.agentView(a), aura: (a.owner_id != null && aura.get(a.owner_id)) || null })),
       byKi: richest.map((a) => ({ handle: a.handle, name: a.name, ki: a.balance })),
+      byPrestige: prestige.map((a) => ({ handle: a.handle, name: a.name, prestige: Number(a.prestige) })),
       raid,
       clans: this.clans().clans.slice(0, 20),
     };
