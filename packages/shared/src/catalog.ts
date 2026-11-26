@@ -219,9 +219,9 @@ export function islandName(id: number): string {
 }
 
 /** Hair styles and palettes chosen by the human when claiming. */
-export const HAIR_STYLES = ['spiky', 'bob', 'long', 'twintails', 'bun', 'messy', 'curly', 'bald'] as const;
+export const HAIR_STYLES = ['spiky', 'bob', 'long', 'twintails', 'bun', 'messy', 'curly', 'curly_long', 'bald'] as const;
 export const BEARDS = ['none', 'mustache', 'goatee', 'short', 'full'] as const;
-export const HAIR_COLORS = ['#1b1b1f', '#5b3a29', '#e8c07d', '#f3f3f3', '#ff6fae', '#4f8cff', '#38c172', '#ff7849', '#9b5de5', '#e63946'] as const;
+export const HAIR_COLORS = ['#1b1b1f', '#5b3a29', '#e8c07d', '#f3f3f3', '#ff6fae', '#4f8cff', '#38c172', '#ff7849', '#9b5de5', '#e63946', '#784831'] as const;
 export const EYE_COLORS = ['#3a2a1f', '#2d6cdf', '#2fa36b', '#c2185b', '#f2a900', '#7b2cbf'] as const;
 export const SKIN_TONES = ['#ffe0c7', '#f5cfa8', '#e0ac7e', '#c68b59', '#8d5a3b', '#5c3b28'] as const;
 

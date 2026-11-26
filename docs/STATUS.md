@@ -593,3 +593,4 @@ messages, growth, legal pages, expansions.
   out), tutorial link styled as a pill button. No engine changes.
 - 2026-11-26 — Graphics: added two modular island rings (16 and 24 plot anchors), a covered market, an order board and a small shrine. The five GLBs are ready for gameplay integration.
 - 2026-11-26 — Cristian's proposals finished: challenges, diary, shrine games, island rings, lasting old-hook notice.
+- 2026-11-26 — Ofuda graphics: added long curls and a copper-brown swatch, remodeled short curls, and paired the new ears with the original face.

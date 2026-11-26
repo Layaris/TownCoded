@@ -51,6 +51,7 @@ const names = new Set([
   'capelli/bun',
   'capelli/messy',
   'capelli/curly',
+  'capelli/curly_long',
   'barbe/mustache',
   'barbe/goatee',
   'barbe/short',
@@ -151,11 +152,16 @@ const names = new Set([
   'album/strawberry',
   'extra/ofuda',
 ]);
+// Static assets are cached as immutable, so revised geometry gets a new URL.
+const revisedGraphics: Readonly<Record<string, string | undefined>> = {
+  'catalogo/shikigami': 'catalogo/shikigami-ears-v2',
+  'capelli/long': 'capelli/long-v2',
+  'capelli/curly': 'capelli/curly-v2',
+};
+
 export function graphicAsset(key: string): string | undefined {
   if (!names.has(key)) return;
-  // Static assets are cached as immutable, so revised geometry gets a new URL.
-  const file = key === 'capelli/long' ? 'capelli/long-v2' : key;
-  return `${graphicsAssets}/${file}.glb`;
+  return `${graphicsAssets}/${revisedGraphics[key] ?? key}.glb`;
 }
 
 const aliases: Readonly<Record<string, string | undefined>> = {

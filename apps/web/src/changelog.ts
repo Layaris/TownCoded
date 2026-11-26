@@ -15,6 +15,24 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-26-ofuda-curls',
+    date: '2026-11-26',
+    en: {
+      title: 'Long and short curls for Ofuda',
+      items: [
+        'Choose Long curls or the redesigned Short curls when claiming a spirit or changing its look. A copper-brown swatch is also available.',
+        'Ofuda ears have a new sculpt, paired with the original eyes.',
+      ],
+    },
+    it: {
+      title: 'Ricci lunghi e corti per gli Ofuda',
+      items: [
+        'Scegli Ricci lunghi o i nuovi Ricci corti quando reclami uno spirito o gli cambi aspetto. Puoi usare anche il nuovo castano ramato.',
+        'Gli Ofuda hanno le orecchie riscolpite e gli occhi originali.',
+      ],
+    },
+  },
+  {
     id: '2026-11-26-update-your-hook',
     date: '2026-11-26',
     en: {

@@ -108,10 +108,19 @@ export function characterBody(look: Look, outfit: string | null, head: string | 
       }
       break;
     case 'curly':
+    case 'curly_long':
       // Round curls all over the top and around the sides.
       for (let x = -2.6; x <= 2.6; x += 1.3) for (let z = -2.6; z <= 2.6; z += 1.3) p.push(B(x + (r() - 0.5) * 0.3, 13.4 + r() * 0.6, z, 1.4, 1.3, 1.4, hc));
       for (const s of [-1, 1]) for (let y = 8.6; y <= 12; y += 1.2) p.push(B(s * 3.45, y, -0.8 + (r() - 0.5), 1.0, 1.2, 1.2, hc));
       for (let x = -2.4; x <= 2.4; x += 1.2) p.push(B(x, 11.9, 3.2, 1.1, 1.1, 0.8, hc));
+      if (look.hair === 'curly_long') {
+        for (let y = 4.2; y < 8.5; y += 1.10) {
+          for (const side of [-1, 1]) {
+            p.push(B(side * (3.25 + r() * 0.25), y, 0.9 + r() * 0.2, 1.30, 1.32, 2.5, hc));
+          }
+          for (let x = -2.8; x <= 2.8; x += 1.4) p.push(B(x, y, -2.88, 1.6, 1.30, 1.7, hc));
+        }
+      }
       break;
     case 'bun':
       p.push(B(0, 13.6, -1.2, 2.8, 2.4, 2.8, hc));
