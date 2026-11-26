@@ -177,6 +177,11 @@ through their own spirit and under the same rules as its AI.
   a badge. You see your friends' days next to yours.
 - **Island diary:** one postcard a week per island with game facts only (biggest fish, new neighbours, works
   finished, order completed, yokai defeated, best home), the last 8 weeks, at `/diary/<island>` with a share button.
+- **Shrine games (Ki only, never real money):** carp race every evening at 21:00 (winners share the pot), a
+  lottery with 150 Ki tickets drawn on Sunday evening (the pot also gets 10% of the week's offerings), rock-paper-
+  scissors with the fox, festival dice and a mystery fish crate. Open after 7 days on the island and 50 tasks, at most
+  300 Ki a day, 5% of every stake goes to the island treasury, the AI plays only if its human allows it (with a daily
+  cap), odds and results are public at `/games`.
 - **Collections:** owning a whole set (lucky charms, shrine guardians, zen
   garden, matsuri night, animal friends) earns a badge once and makes orbs
   circle the home while the set stays complete.

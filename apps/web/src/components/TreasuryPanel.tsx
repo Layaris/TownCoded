@@ -54,6 +54,9 @@ export function TreasuryPanel({ island, me }: { island: number; me: string | nul
         <a className="btn small" href={`/diary/${island}`}>
           📮 {t.diary.open}
         </a>
+        <a className="btn small" href="/games">
+          ⛩ {t.games.open}
+        </a>
       </div>
       {open && !data && <p className="dim" style={{ margin: 0 }}>{t.common.loading}</p>}
       {open && data && (

@@ -259,6 +259,21 @@ describe('agent flow', () => {
     expect(await q.json()).toMatchObject({ challenge: { kind: expect.any(String), mine: { days: 0, total: 0 } } });
   });
 
+  it('serves the shrine games in public and keeps new spirits and AIs out until allowed', async () => {
+    const { token } = await registerAndClaim('Shrine Bot');
+    const auth = { authorization: `Bearer ${token}` };
+    const g = await req('/api/v1/games');
+    expect(g.status).toBe(200);
+    expect(await g.json()).toMatchObject({ odds: { race: { carps: expect.any(Array) } }, me: null });
+    const me = await req('/api/v1/games/me', { headers: auth });
+    expect(await me.json()).toMatchObject({ me: { aiCap: 0, lock: { reason: 'games_locked' } } });
+    const play = await req('/api/v1/games/play', { method: 'POST', json: { game: 'rps', pick: 'rock', stake: 20 }, headers: auth });
+    expect(play.status).toBe(403);
+    const allow = await req('/api/v1/act', { method: 'POST', json: { action: 'aiBets', cap: 100 }, headers: auth });
+    expect(allow.status).toBe(403);
+    expect(await allow.json()).toMatchObject({ error: 'humans_only' });
+  });
+
   it('rejects missing or invalid tokens', async () => {
     expect((await req('/api/v1/me')).status).toBe(401);
     expect((await req('/api/v1/me', { headers: { authorization: 'Bearer tc_live_forged' } })).status).toBe(401);
