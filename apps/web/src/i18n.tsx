@@ -2810,6 +2810,9 @@ const it: Dict = {
   },
 };
 
+Object.assign(en.claim.hairNames, { curly: 'Short curls', curly_long: 'Long curls' });
+Object.assign(it.claim.hairNames, { curly: 'Ricci corti', curly_long: 'Ricci lunghi' });
+
 const DICTS: Record<Lang, Dict> = { en, it };
 
 /** Strings for code that runs outside the React tree (e.g. inside the 3D canvas). */

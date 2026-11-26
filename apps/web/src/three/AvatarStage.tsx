@@ -46,7 +46,14 @@ export function AvatarStage({ look, outfit = null, head = null, accessory = null
     <Canvas shadows dpr={[1, 2]} gl={{ preserveDrawingBuffer: true }} camera={{ fov: 26, position: [0, 1.5, 8.2] }} onCreated={({ camera }) => camera.lookAt(0, 0.35, 0)}>
       <Suspense fallback={null}>
         <hemisphereLight args={['#e8f3ff', '#5f4d7a', 1.1]} />
-        <directionalLight position={[3, 6, 4]} intensity={1.6} castShadow shadow-mapSize={[1024, 1024]} />
+        <directionalLight
+          position={[3, 6, 4]}
+          intensity={1.6}
+          castShadow
+          shadow-mapSize={[1024, 1024]}
+          shadow-normalBias={0.018}
+          shadow-bias={-0.0002}
+        />
         {detailedGraphics && <directionalLight position={[0, 1.5, 5]} intensity={0.9} />}
         <Turntable>
           <Character agent={agent} target={new THREE.Vector3(0, 0, 0)} showLabel={false} now={0} preview />

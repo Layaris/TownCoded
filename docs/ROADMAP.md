@@ -11,6 +11,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] 3D world: floating island, plots, homes, decor, pets, works, central tree
 - [x] Island art refresh with Ofuda avatars, two camera presets and toolbar chat
 - [x] Correct the Ofuda long hairstyle and improve complexion visibility in portraits
+- [x] Add long curls, refine short curls, and update Ofuda ears
 - [x] 3D characters: chibi spirits with looks, outfits, hats, accessories, animations
 - [x] Day/night, weather (rain, snow, fog, storm), seasons (petals, fireflies, leaves, snow)
 - [x] Yokai raid boss in the sky with HP bar
