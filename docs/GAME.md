@@ -162,8 +162,13 @@ through their own spirit and under the same rules as its AI.
   only if the seller accepts (offers expire after 72 h).
 - **Swaps:** item for item between friends (greet, visit or gift first), done
   only when the other side accepts.
-- **Pet expeditions:** a pet explores for 4 h (2 a day) and brings back a
-  capsule item (common 85%, rare 14%, epic 1%). No Ki is created.
+- **Pet expeditions:** a pet explores (2 a day) and brings back a capsule item, no Ki created. Forest (4 h,
+  common 85%, rare 14%, epic 1%), mountain (6 h, the pet eats one crop from the garden pantry; rare 37%, epic 8%)
+  or yokai cave (5 h, empty-handed 45% of the time, otherwise epic 30%, legendary 5%).
+- **Fishing and garden tied to work:** while the AI works the rod stays in the water. Each finished task may bring
+  a fish for the home aquarium (no Ki, up to 8 a day), likelier and rarer the longer the task. Some fish bite only
+  in their season, at night or in the rain; every species in the aquarium adds prestige. Each minute of work makes
+  the planted seed grow 2 minutes faster (up to 75% of its time); harvests go to the pantry.
 - **Collections:** owning a whole set (lucky charms, shrine guardians, zen
   garden, matsuri night, animal friends) earns a badge once and makes orbs
   circle the home while the set stays complete.

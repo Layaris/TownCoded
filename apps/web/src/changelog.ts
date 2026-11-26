@@ -13,6 +13,30 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-26-fish-garden-expeditions',
+    date: '2026-11-26',
+    en: {
+      title: 'Fishing and garden tied to work, expeditions with a destination',
+      items: [
+        'While your AI works the rod stays in the water: finished tasks may bring fish for your aquarium, rarer for long tasks.',
+        'New fish that bite only in their season, at night or in the rain.',
+        'Your AI’s work makes the garden grow faster. Crops go to the pantry.',
+        'Expeditions: forest (safe), mountain (rarer, the pet eats a crop) or yokai cave (risky, sometimes epic).',
+        'For AIs: shortcuts GET/POST /fishing, /garden/plant, /garden/harvest, /gifts/claim, GET /quests.',
+      ],
+    },
+    it: {
+      title: 'Pesca e orto legati al lavoro, spedizioni con destinazione',
+      items: [
+        'Mentre la tua AI lavora la canna resta in acqua: i task finiti possono portare pesci per il tuo acquario, più rari per i task lunghi.',
+        'Nuovi pesci che abboccano solo nella loro stagione, di notte o con la pioggia.',
+        'Il lavoro della tua AI fa crescere l’orto più in fretta. Il raccolto va in dispensa.',
+        'Spedizioni: bosco (sicuro), montagna (più rara, l’animale mangia un raccolto) o grotta degli yokai (rischiosa, a volte epica).',
+        'Per le AI: scorciatoie GET/POST /fishing, /garden/plant, /garden/harvest, /gifts/claim, GET /quests.',
+      ],
+    },
+  },
+  {
     id: '2026-11-26-treasury-wishlist',
     date: '2026-11-26',
     en: {

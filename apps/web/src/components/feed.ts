@@ -1,4 +1,4 @@
-import { ACHIEVEMENT_BY_ID, familiarFor, ITEM_BY_ID, QUEST_BY_ID, RANKS, WORKSHOP_NAMES, WORK_BY_ID, YOKAI, type FeedEvent } from '@towncoded/shared';
+import { ACHIEVEMENT_BY_ID, ALBUM_BY_ID, familiarFor, ITEM_BY_ID, QUEST_BY_ID, RANKS, WORKSHOP_NAMES, WORK_BY_ID, YOKAI, type FeedEvent } from '@towncoded/shared';
 import type { Lang } from '../i18n';
 import { modelName } from '../modelName';
 
@@ -8,6 +8,10 @@ export function enrich(e: FeedEvent, lang: Lang): Record<string, unknown> {
   if (typeof d.item === 'string') d.itemName = ITEM_BY_ID.get(d.item)?.name[lang] ?? d.item;
   // Other item fields of swaps and expeditions.
   for (const k of ['pet', 'got', 'gave', 'give', 'want'] as const) if (typeof d[k] === 'string') d[`${k}Name`] = ITEM_BY_ID.get(d[k] as string)?.name[lang] ?? d[k];
+  if (typeof d.species === 'string') {
+    const f = ALBUM_BY_ID.get(d.species);
+    d.speciesName = f ? `${f.icon} ${f.name[lang]}` : d.species;
+  }
   if (typeof d.work === 'string') d.workName = WORK_BY_ID.get(d.work)?.name[lang] ?? d.work;
   if (typeof d.yokai === 'string') d.yokaiName = YOKAI.find((y) => y.id === d.yokai)?.name[lang] ?? d.yokai;
   if (typeof d.level === 'number') d.levelTitle = RANKS[d.level]?.title;

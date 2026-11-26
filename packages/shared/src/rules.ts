@@ -105,6 +105,15 @@ export const RULES = {
   /** Odds (percent) of what a pet brings back. Lower than the capsule machine: expeditions are free. */
   expeditionOdds: { common: 85, rare: 14, epic: 1, legendary: 0 },
   /**
+   * Where a pet can go. Forest: safe, common finds. Mountain: rarer finds, but the pet must be fed one crop
+   * from the garden. Yokai cave: the pet may come back empty-handed (`empty` percent), sometimes with an epic.
+   */
+  expeditionDestinations: {
+    forest: { hours: 4, food: 0, empty: 0, odds: { common: 85, rare: 14, epic: 1, legendary: 0 } },
+    mountain: { hours: 6, food: 1, empty: 0, odds: { common: 55, rare: 37, epic: 8, legendary: 0 } },
+    cave: { hours: 5, food: 0, empty: 45, odds: { common: 30, rare: 35, epic: 30, legendary: 5 } },
+  },
+  /**
    * Homes are built, not bought instantly: after paying, a construction site needs this many finished tasks
    * of the spirit (keyed by home tier). Every extra pagoda floor needs `pagodaFloorBuildTasks`.
    */
@@ -179,6 +188,22 @@ export const RULES = {
   wishlistMax: 10,
   /** Market purchases in the first 24 hours after the claim are capped (throwaway accounts cannot move value). */
   firstDayMarketKi: 50,
+  /**
+   * The rod stays in the water while the AI works: a finished task may bring a fish (no Ki, the task is paid),
+   * more likely the longer it ran (certain from `workFishFullMinutes`, at most `workFishMaxChance`). Tasks of
+   * `workFishLongMinutes` minutes or more shift the odds one or two rod levels toward rarer fish.
+   */
+  workFishFullMinutes: 45,
+  workFishMaxChance: 0.9,
+  workFishPerDay: 8,
+  workFishLongMinutes: [45, 120],
+  /** Each minute of AI work makes the planted seed grow this many minutes faster, at most this share of its time. */
+  gardenWorkBoost: 2,
+  gardenMaxBoost: 0.75,
+  /** Night on the island (Rome time) for night-only fish: from this hour to the next. */
+  nightHours: [19, 6],
+  /** Prestige of the home aquarium: per fish species caught, by catch tier. */
+  aquariumPrestige: [5, 10, 25, 100],
   /** Spirit forge: this many copies of one capsule decoration melt into its shiny version. */
   forgeCopies: 3,
   /** Ki burned by the forge, by the rarity of the plain item: shiny version, then mythic version (from shiny copies). */
@@ -341,6 +366,16 @@ export const RULES = {
   // --- Home interiors: items placed inside, slots by home tier (tent, hut, minka, machiya, pagoda).
   interiorSlots: [2, 4, 6, 8, 10],
 } as const;
+
+export interface ExpeditionDest {
+  hours: number;
+  food: number;
+  empty: number;
+  odds: { common: number; rare: number; epic: number; legendary: number };
+}
+/** RULES.expeditionDestinations by id, for lookups. */
+export const EXPEDITION_DESTS: Readonly<Record<string, ExpeditionDest>> = RULES.expeditionDestinations;
+
 
 export const TOWN_TIMEZONE = 'Europe/Rome';
 

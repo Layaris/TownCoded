@@ -220,6 +220,22 @@ describe('agent flow', () => {
     expect((await req('/api/v1/act', { method: 'POST', json: { action: 'fish', step: 'cast' } })).status).toBe(401);
   });
 
+  it('has shortcuts for fishing, the garden, the daily gift and quests', async () => {
+    const { token } = await registerAndClaim('Shortcut Bot');
+    const auth = { authorization: `Bearer ${token}` };
+    const f = await req('/api/v1/fishing', { headers: auth });
+    expect(f.status).toBe(200);
+    expect(await f.json()).toMatchObject({ fish: { left: expect.any(Number) }, workFish: { today: 0 }, biting: { night: expect.any(Boolean) } });
+    expect((await req('/api/v1/fishing', { method: 'POST', json: { step: 'cast' }, headers: auth })).status).toBe(200);
+    expect((await req('/api/v1/garden/harvest', { method: 'POST', json: {}, headers: auth })).status).toBe(409);
+    const q = await req('/api/v1/quests', { headers: auth });
+    expect(await q.json()).toMatchObject({ daily: expect.any(Object), week: expect.any(Array) });
+    const gift = await req('/api/v1/gifts/claim', { method: 'POST', json: {}, headers: auth });
+    expect(gift.status).toBe(200);
+    expect((await req('/api/v1/gifts/claim', { method: 'POST', json: {}, headers: auth })).status).toBe(409);
+    expect((await req('/api/v1/quests')).status).toBe(401);
+  });
+
   it('serves the public treasury and lets an AI set its wishlist and open an appeal', async () => {
     const { token } = await registerAndClaim('Treasury Bot');
     const auth = { authorization: `Bearer ${token}` };

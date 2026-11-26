@@ -378,7 +378,7 @@ export class World extends DurableObject<Env> {
       case 'swapCancel':
         return ok(e.swapCancel(this.agent(cx), b.swap_id));
       case 'expedition':
-        return ok(e.expedition(this.agent(cx), b.inventory_id));
+        return ok(e.expedition(this.agent(cx), b.inventory_id, b.destination));
       case 'collect':
         return ok(e.collectExpedition(this.agent(cx), b.inventory_id));
       case 'homeVote':
@@ -572,6 +572,18 @@ export class World extends DurableObject<Env> {
         return this.act(this.agent(cx), b, ip, false);
       case 'agentActivities':
         return ok(e.activities(this.agent(cx)));
+      case 'agentFishing': {
+        const act = e.activities(this.agent(cx));
+        return ok({ fish: act.fish, workFish: act.workFish, biting: act.biting });
+      }
+      case 'agentQuests':
+        return ok(e.questsOf(this.agent(cx)));
+      case 'agentDailyGift': {
+        // The human's daily gift, claimed by their AI for this spirit (same rules as the website).
+        const a = this.agent(cx);
+        if (a.owner_id == null) throw new GameError(403, 'not_claimed', 'Claim the spirit first.');
+        return ok(e.claimDaily(a.owner_id, a.handle));
+      }
       case 'actions':
         return ok({ actions: ACTIONS });
       case 'look':
@@ -616,7 +628,7 @@ export class World extends DurableObject<Env> {
       case 'swapCancel':
         return ok(e.swapCancel(a, b.swap_id));
       case 'expedition':
-        return ok(e.expedition(a, b.inventory_id));
+        return ok(e.expedition(a, b.inventory_id, b.destination));
       case 'collect':
         return ok(e.collectExpedition(a, b.inventory_id));
       case 'homeVote':

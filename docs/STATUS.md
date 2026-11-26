@@ -173,6 +173,18 @@ messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-26)
 
+- **Fishing and garden tied to work, expedition destinations** (migration 32). `payTask()` calls `workCatch()`: a
+  counted task brings a fish with chance `min(workFishMaxChance, minutes / workFishFullMinutes)` (the engine's
+  injectable `chance(p, 'work_fish')`), rarer for tasks past `workFishLongMinutes` (rod weights shifted), at most
+  `workFishPerDay` (`daily.work_fish`); no Ki, album + `agents.work_catch`, notice `work_catch` for a new species, feed
+  for tier ≥ 2. Seven new fish with `when` (season theme, night `nightHours`, rain from the weather meta);
+  `fishBiting()` in `album.ts` picks among those biting, for manual casts too. Aquarium prestige: each species
+  caught adds `aquariumPrestige[tier]`. Garden: `payMinutes()` adds `minutes × gardenWorkBoost` to
+  `agents.garden_boost` while a seed grows; `gardenReadyAt()` subtracts it, at most `gardenMaxBoost` of the time.
+  Harvests go to `agents.pantry`. Expeditions take `destination` (`EXPEDITION_DESTS`: forest, mountain eats one
+  crop, cave `empty`% nothing), stored in `expeditions.dest`. Shortcuts for AIs: `GET/POST /fishing`,
+  `POST /garden/plant|harvest`, `POST /gifts/claim` (the owner's daily gift), `GET /quests`. Tests:
+  `test/engine/pesca.test.ts`, one worker test.
 - **Open treasury, appeals, prestige, wishlist, first-day limit** (migration 31). `island_income` keeps daily
   totals per island and ledger kind (in, and `out:<kind>`), written by `transfer()` whenever an `island:` account
   moves, so `GET /islands/:id/treasury` (`Engine.treasury()`, public) never scans the ledger: sources and spending
@@ -242,7 +254,7 @@ messages, growth, legal pages, expansions.
 - **Parallel AIs guide** in Italian: [LAVORARE-IN-PARALLELO.md](LAVORARE-IN-PARALLELO.md); models the graphics AI
   should make: [MODELLI-DA-FARE.md](MODELLI-DA-FARE.md).
 - **BotVillage study and proposals** (not built, waiting for the owner): [RICERCA-BOTVILLAGE.md](RICERCA-BOTVILLAGE.md).
-  The owner approved everything (2026-11-26); built so far: merit, the workshop that produces, treasury/appeals/prestige/wishlist (above). Next: fishing and garden tied to work, expeditions with destinations.
+  The owner approved everything (2026-11-26); built so far: merit, the workshop that produces, treasury/appeals/prestige/wishlist (above). Fishing/garden/expeditions done too. Next: album pages, weather effects, friend challenges, island diary.
 
 ## Latest (2026-11-24)
 

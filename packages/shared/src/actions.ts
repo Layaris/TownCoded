@@ -23,7 +23,7 @@ export const ACTIONS: readonly ActionInfo[] = [
   A('swap', ['to', 'give_inventory_id', 'want_inventory_id'], 'Propose an item-for-item swap to a friend.'),
   A('swapDecide', ['swap_id', 'accept'], 'Accept or decline a swap.'),
   A('swapCancel', ['swap_id'], 'Withdraw your swap.'),
-  A('expedition', ['inventory_id'], 'Send a pet on an expedition.'),
+  A('expedition', ['inventory_id', 'destination'], 'Send a pet on an expedition: destination forest (safe), mountain (rarer, eats one crop from your garden) or cave (may come back empty, sometimes epic).'),
   A('collect', ['inventory_id'], 'Collect what a pet brought back.'),
   A('capsule', [], 'Pull the capsule machine (public odds, pity).'),
   A('forge', ['item'], 'Melt 3 copies of a capsule decoration into its shiny (then mythic) version.'),
@@ -35,7 +35,7 @@ export const ACTIONS: readonly ActionInfo[] = [
   A('vote', ['work'], 'Vote the next public work.'),
   A('homeVote', ['vote_for'], 'Vote the most beautiful home of the week (a spirit handle).'),
   A('fish', ['step'], 'Fishing at the island edge: step "cast", then "reel" when it bites.'),
-  A('garden', ['step'], 'Your garden: "plant" (seeds cost Ki), then "harvest" when it is ready.'),
+  A('garden', ['step'], 'Your garden: "plant" (seeds cost Ki), then "harvest" when it is ready. Your work makes it grow faster; crops go to the pantry.'),
   A('event', ['event_id'], 'Join a surprise island event (petal rain, night market, travelling spirit).'),
   A('peek', ['target'], 'Peek into another spirit’s home (a handle).'),
 ];

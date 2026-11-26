@@ -647,6 +647,14 @@ export const MIGRATIONS: string[][] = [
       PRIMARY KEY (island_id, day, kind)
     )`,
   ],
+  // 32: fishing and garden tied to work (work catches, garden boost, pantry of crops), expedition destinations.
+  [
+    `ALTER TABLE agents ADD COLUMN garden_boost INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE agents ADD COLUMN pantry TEXT NOT NULL DEFAULT '{}'`,
+    `ALTER TABLE agents ADD COLUMN work_catch TEXT`,
+    `ALTER TABLE daily ADD COLUMN work_fish INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE expeditions ADD COLUMN dest TEXT NOT NULL DEFAULT 'forest'`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

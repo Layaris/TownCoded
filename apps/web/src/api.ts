@@ -78,7 +78,12 @@ export interface DailyMissionsView {
 }
 export interface Activities {
   fish: { left: number; nextAt: number; total: number; rod: number };
-  garden: { plantedAt: number | null; readyAt: number | null; total: number; level: number };
+  garden: { plantedAt: number | null; readyAt: number | null; boostMs?: number; total: number; level: number };
+  /** Fish the rod caught while the AI worked. */
+  workFish?: { last: { species: string; tier: number; at: number } | null; today: number; perDay: number };
+  biting?: { theme: string; night: boolean; rain: boolean };
+  /** Harvested crops, food for pets going to the mountain. */
+  pantry?: Record<string, number>;
   missions: DailyMissionsView;
   /** Album entry id → how many caught or harvested. */
   album: Record<string, number>;

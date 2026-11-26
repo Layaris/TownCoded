@@ -5,6 +5,8 @@ import {
   dailyMissionsFor,
   FISH,
   CROPS,
+  fishBiting,
+  EXPEDITION_DESTS,
   levelFor,
   friendLevel,
   questsFor,
@@ -159,6 +161,9 @@ interface AgentRow extends Row {
   prestige: number;
   wishlist: string;
   wish_reserve: number;
+  garden_boost: number;
+  pantry: string;
+  work_catch: string | null;
   paid_ms: number;
   bonus_paid_ms: number;
   last_signal_at: number | null;
@@ -479,6 +484,12 @@ export class Engine {
       value.set(key, (value.get(key) ?? 0) + price * Number(r.n));
     }
     const given = new Map(this.all<{ id: number; s: number }>(`SELECT agent_id AS id, SUM(amount) AS s FROM contributions GROUP BY agent_id`).map((r) => [Number(r.id), Number(r.s)]));
+    // The home aquarium: every fish species caught adds by its tier (RULES.aquariumPrestige).
+    const fishTier = new Map(FISH.map((f) => [f.id, f.tier]));
+    for (const r of this.all<{ o: number; entry: string }>(`SELECT owner_id AS o, entry FROM album`)) {
+      const tier = fishTier.get(r.entry);
+      if (tier != null) value.set(Number(r.o), (value.get(Number(r.o)) ?? 0) + RULES.aquariumPrestige[tier]!);
+    }
     for (const a of this.all<{ id: number; owner_id: number; prestige: number; delivered: number }>(
       `SELECT id, owner_id, prestige, delivered FROM agents WHERE owner_id IS NOT NULL AND merged_into IS NULL`,
     )) {
@@ -1088,6 +1099,9 @@ export class Engine {
     const mats = safeJson<Record<string, number>>(into.materials, {});
     for (const [k, v] of Object.entries(safeJson<Record<string, number>>(from.materials, {}))) mats[k] = (mats[k] ?? 0) + Number(v);
     this.run(`UPDATE agents SET materials = ?, delivered = delivered + ? WHERE id = ?`, JSON.stringify(mats), Number(from.delivered ?? 0), into.id);
+    const pantry = safeJson<Record<string, number>>(into.pantry, {});
+    for (const [k, n] of Object.entries(safeJson<Record<string, number>>(from.pantry, {}))) pantry[k] = (pantry[k] ?? 0) + Number(n);
+    this.run(`UPDATE agents SET pantry = ? WHERE id = ?`, JSON.stringify(pantry), into.id);
     this.run(`DELETE FROM work_sessions WHERE agent_id = ?`, from.id);
     this.run(`DELETE FROM clan_requests WHERE agent_id = ?`, from.id);
     // A clan led by the merged spirit keeps a leader: the main spirit takes over if it has no clan, else the oldest member.
@@ -1112,7 +1126,7 @@ export class Engine {
     // Otherwise the merged spirit simply leaves its clan.
     if (from.clan_id != null && !tookOver) this.run(`UPDATE clans SET members = MAX(0, members - 1) WHERE id = ?`, from.clan_id);
     this.run(
-      `UPDATE agents SET merged_into = ?, revoked = 1, working_since = NULL, clan_id = NULL, tasks = 0, minutes = 0, categories = '{}', materials = '{}', delivered = 0 WHERE id = ?`,
+      `UPDATE agents SET merged_into = ?, revoked = 1, working_since = NULL, clan_id = NULL, tasks = 0, minutes = 0, categories = '{}', materials = '{}', delivered = 0, pantry = '{}' WHERE id = ?`,
       into.id,
       from.id,
     );
@@ -1960,7 +1974,9 @@ export class Engine {
       return { counted: false, reason: 'task_budget', minutes: counted, parallelBonusMinutes: Math.floor(bonus), earned, balance, today: { earned: Number(daily.earned) + earned, tasks: Number(daily.tasks) } };
     }
     const task = this.countTask(a, taskMinutes, counted, category, islandId, daily);
+    const fish = this.workCatch(a, taskMinutes, islandId, day);
     return {
+      ...(fish ? { fish } : {}),
       counted: true,
       minutes: counted,
       parallelBonusMinutes: Math.floor(bonus),
@@ -2175,10 +2191,12 @@ export class Engine {
     const made = earned > 0 && a.owner_id != null ? this.produce(a, earned) : null;
     if (minutes > 0 || made) {
       this.run(
-        `UPDATE agents SET minutes = minutes + ?, material_ki = COALESCE(?, material_ki), materials = COALESCE(?, materials) WHERE id = ?`,
+        `UPDATE agents SET minutes = minutes + ?, material_ki = COALESCE(?, material_ki), materials = COALESCE(?, materials),
+           garden_boost = CASE WHEN garden_at IS NULL THEN 0 ELSE garden_boost + ? END WHERE id = ?`,
         minutes,
         made?.materialKi ?? null,
         made?.materials ?? null,
+        minutes * 60_000 * RULES.gardenWorkBoost,
         a.id,
       );
     }
@@ -3657,8 +3675,7 @@ export class Engine {
       while (roll >= weights[tier]!) roll -= weights[tier++]!;
       const row = RULES.fishTable[tier]!;
       const ki = row.min + randomInt(row.max - row.min + 1) + RULES.rodKiBonus[rod]!;
-      const kinds = FISH.filter((f) => f.tier === tier);
-      const species = kinds[randomInt(kinds.length)]!.id;
+      const species = this.pickFish(tier);
       this.transfer('fishing', 'mint', `agent:${a.id}`, ki, `catch ${tier}`);
       this.run(`UPDATE agents SET fish_total = fish_total + 1 WHERE id = ?`, a.id);
       const islandId = this.islandOfAgent(a);
@@ -3678,6 +3695,52 @@ export class Engine {
     });
   }
 
+  /** Season, night and rain right now, for the fish that bite. */
+  private fishMoment() {
+    const hour = zonedParts(this.now(), this.tz).hour;
+    const [from, to] = RULES.nightHours;
+    const w = safeJson<Weather | null>(this.meta('weather') ?? 'null', null);
+    return { theme: seasonTheme(seasonAt(this.now())), night: hour >= from! || hour < to!, rain: w?.kind === 'rain' || w?.kind === 'storm' };
+  }
+
+  /** A species of this tier among those biting now (a seasonal, night or rain fish when its moment comes). */
+  private pickFish(tier: number): string {
+    const kinds = fishBiting(tier, this.fishMoment());
+    const pool = kinds.length ? kinds : FISH.filter((f) => f.tier === tier && !f.when);
+    return pool[randomInt(pool.length)]!.id;
+  }
+
+  /**
+   * The rod stays in the water while the AI works: a finished task may bring a fish for the home aquarium
+   * (album), more likely and rarer the longer the task ran. No Ki: the task is already paid.
+   */
+  private workCatch(a: AgentRow, minutes: number, islandId: number, day: string): { species: string; tier: number; isNew: boolean } | null {
+    if (a.owner_id == null) return null;
+    const chance = Math.min(RULES.workFishMaxChance, minutes / RULES.workFishFullMinutes);
+    if (!this.chance(chance, 'work_fish')) return null;
+    const used = Number(this.get<{ n: number }>(`SELECT work_fish AS n FROM daily WHERE agent_id = ? AND day = ?`, a.id, day)?.n ?? 0);
+    if (used >= RULES.workFishPerDay) return null;
+    const rod = levelFor(Number(a.fish_total), RULES.rodLevels);
+    const shift = RULES.workFishLongMinutes.filter((m) => minutes >= m).length;
+    const weights = RULES.rodWeights[Math.min(RULES.rodWeights.length - 1, rod + shift)]!;
+    let roll = randomInt(weights.reduce((t, w) => t + w, 0));
+    let tier = 0;
+    while (roll >= weights[tier]!) roll -= weights[tier++]!;
+    const species = this.pickFish(tier);
+    this.run(`UPDATE daily SET work_fish = work_fish + 1 WHERE agent_id = ? AND day = ?`, a.id, day);
+    this.run(`UPDATE agents SET work_catch = ? WHERE id = ?`, JSON.stringify({ species, tier, at: this.now() }), a.id);
+    const isNew = this.albumAdd(a, species, islandId);
+    if (isNew) this.notify(a.owner_id, 'work_catch', { agent: a.handle, name: a.name, species });
+    if (tier >= 2) this.event(islandId, 'work_catch', a.id, { species });
+    return { species, tier, isNew };
+  }
+
+  /** When the planted seed is ready: its growing time, shortened by the AI's work since planting. */
+  private gardenReadyAt(a: { garden_at?: unknown; garden_total?: unknown; garden_boost?: unknown }): number | null {
+    if (a.garden_at == null) return null;
+    const grow = this.growMs(Number(a.garden_total));
+    return Number(a.garden_at) + grow - Math.min(Number(a.garden_boost ?? 0), grow * RULES.gardenMaxBoost);
+  }
 
   garden(agent: AgentRow, actionRaw: unknown) {
     if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
@@ -3687,13 +3750,13 @@ export class Engine {
       const plot = this.plotOf(a.owner_id);
       if (!plot) fail(409, 'no_plot', 'You need a plot for a garden.');
       const level = levelFor(Number(a.garden_total), RULES.gardenLevels);
-      const readyAt = a.garden_at == null ? null : Number(a.garden_at) + this.growMs(Number(a.garden_total));
+      const readyAt = this.gardenReadyAt(a);
       let result: Record<string, unknown>;
       if (actionRaw === 'plant') {
         if (a.garden_at != null) fail(409, 'garden_busy', 'Something is already growing.');
         if (a.balance < RULES.gardenSeedCost) fail(409, 'insufficient_ki', `Seeds cost ${RULES.gardenSeedCost} Ki.`);
         this.transfer('garden', `agent:${a.id}`, 'burn', RULES.gardenSeedCost, 'seeds');
-        this.run(`UPDATE agents SET garden_at = ?, garden_notified = 0 WHERE id = ?`, this.now(), a.id);
+        this.run(`UPDATE agents SET garden_at = ?, garden_notified = 0, garden_boost = 0 WHERE id = ?`, this.now(), a.id);
         this.missionBump(a.id, 'garden', 1);
         result = { planted: true, readyAt: this.now() + this.growMs(Number(a.garden_total)) };
       } else if (actionRaw === 'harvest') {
@@ -3702,7 +3765,7 @@ export class Engine {
         const [lo, hi] = RULES.gardenHarvest;
         const ki = lo! + randomInt(hi! - lo! + 1) + RULES.gardenLevelKiBonus[level]!;
         this.transfer('garden', 'mint', `agent:${a.id}`, ki, 'harvest');
-        this.run(`UPDATE agents SET garden_at = NULL, garden_total = garden_total + 1 WHERE id = ?`, a.id);
+        this.run(`UPDATE agents SET garden_at = NULL, garden_boost = 0, garden_total = garden_total + 1 WHERE id = ?`, a.id);
         if (Number(a.garden_total) + 1 >= 10) this.award(a.id, 'green_thumb', plot!.island_id);
         // Which crop came up: weighted, cosmetic (for the album).
         // A better garden (more harvests) grows the rare crops (the last two) more often.
@@ -3712,6 +3775,10 @@ export class Engine {
         while (roll >= cropW[pick]!) roll -= cropW[pick++]!;
         const crop = CROPS[pick]!.id;
         const newCrop = this.albumAdd(a, crop, plot!.island_id);
+        // The crop goes to the pantry: food for pets going to the mountain.
+        const pantry = safeJson<Record<string, number>>(a.pantry, {});
+        pantry[crop] = (pantry[crop] ?? 0) + 1;
+        this.run(`UPDATE agents SET pantry = ? WHERE id = ?`, JSON.stringify(pantry), a.id);
         this.missionBump(a.id, 'garden', 1);
         const levelNow = levelFor(Number(a.garden_total) + 1, RULES.gardenLevels);
         const amulet = this.amuletRoll(a, 'garden', plot!.island_id);
@@ -3726,13 +3793,13 @@ export class Engine {
   /** The garden of a human's main spirit, as a stage the 3D plot can draw. */
   /** Tells owners once when their garden is ready, so they can close the site while it grows. */
   private gardenNotices(now: number): void {
-    const ready = this.all<{ id: number; owner_id: number; handle: string; name: string; garden_at: number; garden_total: number }>(
-      `SELECT id, owner_id, handle, name, garden_at, garden_total FROM agents
+    const ready = this.all<{ id: number; owner_id: number; handle: string; name: string; garden_at: number; garden_total: number; garden_boost: number }>(
+      `SELECT id, owner_id, handle, name, garden_at, garden_total, garden_boost FROM agents
        WHERE garden_at IS NOT NULL AND garden_notified = 0 AND garden_at <= ? ORDER BY garden_at LIMIT 50`,
-      now - Math.min(...RULES.gardenLevelHours) * 3_600_000,
+      now - Math.min(...RULES.gardenLevelHours) * 3_600_000 * (1 - RULES.gardenMaxBoost),
     );
     for (const a of ready) {
-      if (Number(a.garden_at) + this.growMs(Number(a.garden_total)) > now) continue;
+      if (this.gardenReadyAt(a)! > now) continue;
       this.run(`UPDATE agents SET garden_notified = 1 WHERE id = ?`, a.id);
       this.notify(a.owner_id, 'garden_ready', { agent: a.handle, name: a.name });
     }
@@ -3744,12 +3811,12 @@ export class Engine {
   }
 
   private gardenStage(ownerId: number): number {
-    const r = this.get<{ garden_at: number | null; garden_total: number }>(
-      `SELECT garden_at, garden_total FROM agents WHERE owner_id = ? AND revoked = 0 AND merged_into IS NULL ORDER BY id LIMIT 1`,
+    const r = this.get<{ garden_at: number | null; garden_total: number; garden_boost: number }>(
+      `SELECT garden_at, garden_total, garden_boost FROM agents WHERE owner_id = ? AND revoked = 0 AND merged_into IS NULL ORDER BY id LIMIT 1`,
       ownerId,
     );
     if (r?.garden_at == null) return 0;
-    const f = (this.now() - Number(r.garden_at)) / this.growMs(Number(r.garden_total));
+    const f = (this.now() - Number(r.garden_at)) / Math.max(1, this.gardenReadyAt(r)! - Number(r.garden_at));
     return f >= 1 ? 3 : f >= 0.5 ? 2 : 1;
   }
 
@@ -3766,10 +3833,19 @@ export class Engine {
       },
       garden: {
         plantedAt: a.garden_at,
-        readyAt: a.garden_at == null ? null : Number(a.garden_at) + this.growMs(Number(a.garden_total)),
+        readyAt: this.gardenReadyAt(a),
+        boostMs: Number(a.garden_boost),
         total: a.garden_total,
         level: levelFor(Number(a.garden_total), RULES.gardenLevels),
       },
+      /** What the rod caught while the AI worked: the last fish and the day's count. */
+      workFish: {
+        last: safeJson<{ species: string; tier: number; at: number } | null>(a.work_catch ?? 'null', null),
+        today: Number(this.get<{ n: number }>(`SELECT work_fish AS n FROM daily WHERE agent_id = ? AND day = ?`, a.id, day)?.n ?? 0),
+        perDay: RULES.workFishPerDay,
+      },
+      biting: this.fishMoment(),
+      pantry: safeJson<Record<string, number>>(a.pantry, {}),
       missions: this.dailyMissions(a.id),
       album: this.album(a.owner_id),
       workshop: this.workshopView(a),
@@ -4105,6 +4181,11 @@ export class Engine {
     this.run(`UPDATE agents SET daily_full = daily_full + 1 WHERE id = ?`, agentId);
     const full = Number(this.get<{ n: number }>(`SELECT daily_full AS n FROM agents WHERE id = ?`, agentId)!.n);
     if (full >= RULES.dailyRegularDays) this.award(agentId, 'daily_regular', this.islandOfAgent(this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agentId)!));
+  }
+
+  /** Today's missions and this week's quests of a spirit (GET /quests). */
+  questsOf(agent: AgentRow) {
+    return { daily: this.dailyMissions(agent.id), week: this.questProgress(agent.id), weekEndsAt: weekStart(this.now(), this.tz) + 7 * 86_400_000 };
   }
 
   dailyMissions(agentId: number) {
@@ -4918,8 +4999,15 @@ export class Engine {
     });
   }
 
-  /** Send a pet away for a few hours; it comes back with a capsule-style item (no Ki). */
-  expedition(agent: AgentRow, inventoryRaw: unknown) {
+  /**
+   * Send a pet away for a few hours to a destination (RULES.expeditionDestinations); it comes back with a
+   * capsule-style item (no Ki). The mountain needs one crop from the pantry; the yokai cave may give nothing.
+   */
+  expedition(agent: AgentRow, inventoryRaw: unknown, destRaw: unknown = 'forest') {
+    const destId = destRaw == null || destRaw === '' ? 'forest' : String(destRaw);
+    const dests = EXPEDITION_DESTS;
+    const dest = dests[destId];
+    if (!dest) fail(400, 'bad_destination', `destination must be one of ${Object.keys(dests).join(', ')}.`);
     if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     return this.tx(() => {
       const a = this.claimedAgent(agent);
@@ -4934,12 +5022,31 @@ export class Engine {
       const day = dayKey(this.now(), this.tz);
       const used = Number(this.get<{ n: number }>(`SELECT expeditions AS n FROM daily WHERE agent_id = ? AND day = ?`, a.id, day)?.n ?? 0);
       if (used >= RULES.expeditionsPerDay) fail(429, 'expedition_limit', `At most ${RULES.expeditionsPerDay} expeditions a day.`);
-      const returnsAt = this.now() + RULES.expeditionHours * 3_600_000;
-      this.run(`INSERT INTO expeditions (inventory_id, owner_id, agent_id, started_at, returns_at) VALUES (?, ?, ?, ?, ?)`, inv!.id, a.owner_id, a.id, this.now(), returnsAt);
+      let fed: string | null = null;
+      if (dest!.food > 0) {
+        // Feed the pet the most plentiful crop of the pantry.
+        const pantry = safeJson<Record<string, number>>(this.get<{ p: string }>(`SELECT pantry AS p FROM agents WHERE id = ?`, a.id)!.p, {});
+        const best = Object.entries(pantry).filter(([, n]) => n >= dest!.food).sort((x, y) => y[1] - x[1])[0];
+        if (!best) fail(409, 'no_food', 'The mountain is far: harvest a crop in the garden to feed your pet first.');
+        fed = best![0];
+        pantry[fed] = best![1] - dest!.food;
+        if (pantry[fed]! <= 0) delete pantry[fed];
+        this.run(`UPDATE agents SET pantry = ? WHERE id = ?`, JSON.stringify(pantry), a.id);
+      }
+      const returnsAt = this.now() + dest!.hours * 3_600_000;
+      this.run(
+        `INSERT INTO expeditions (inventory_id, owner_id, agent_id, started_at, returns_at, dest) VALUES (?, ?, ?, ?, ?, ?)`,
+        inv!.id,
+        a.owner_id,
+        a.id,
+        this.now(),
+        returnsAt,
+        destId,
+      );
       this.run(`INSERT INTO daily (agent_id, day, expeditions) VALUES (?, ?, 1) ON CONFLICT(agent_id, day) DO UPDATE SET expeditions = expeditions + 1`, a.id, day);
       this.dropSwapsOf(inv!.id);
-      this.event(this.islandOfAgent(a), 'expedition', a.id, { pet: inv!.item });
-      return { ok: true, pet: inv!.item, returnsAt: iso(returnsAt) };
+      this.event(this.islandOfAgent(a), 'expedition', a.id, { pet: inv!.item, dest: destId });
+      return { ok: true, pet: inv!.item, destination: destId, fed, returnsAt: iso(returnsAt) };
     });
   }
 
@@ -4947,8 +5054,8 @@ export class Engine {
   collectExpedition(agent: AgentRow, inventoryRaw: unknown) {
     return this.tx(() => {
       const a = this.claimedAgent(agent);
-      const ex = this.get<{ inventory_id: number; returns_at: number }>(
-        `SELECT inventory_id, returns_at FROM expeditions WHERE inventory_id = ? AND owner_id = ?`,
+      const ex = this.get<{ inventory_id: number; returns_at: number; dest: string }>(
+        `SELECT inventory_id, returns_at, dest FROM expeditions WHERE inventory_id = ? AND owner_id = ?`,
         Number(String(inventoryRaw).replace(/^inv_/, '')),
         a.owner_id,
       );
@@ -4958,18 +5065,25 @@ export class Engine {
       if (stored >= RULES.decorSpots * 3) fail(409, 'storage_full', 'Your plot storage is full. Sell or place some items first.');
       this.run(`DELETE FROM expeditions WHERE inventory_id = ?`, ex!.inventory_id);
       const pet = this.get<{ item: string }>(`SELECT item FROM inventory WHERE id = ?`, ex!.inventory_id)?.item ?? null;
-      const rarity = rollRarity(RULES.expeditionOdds);
+      const dest = EXPEDITION_DESTS[ex!.dest] ?? EXPEDITION_DESTS.forest!;
+      const islandId = this.islandOfAgent(a);
+      if (dest.empty > 0 && randomInt(100) < dest.empty) {
+        // The yokai cave: the pet came back with nothing this time.
+        this.award(a.id, 'explorer', islandId);
+        this.event(islandId, 'expedition_back', a.id, { pet, item: null, dest: ex!.dest });
+        return { pet, destination: ex!.dest, item: null, rarity: null, inventoryId: null, spot: null, empty: true };
+      }
+      const rarity = rollRarity(dest.odds);
       const pool = ITEMS.filter((i) => i.capsule === rarity && isReleased(i.expansion, this.now()));
       const prize = (pool.length ? pool : ITEMS.filter((i) => i.capsule === 'common'))[randomInt(pool.length || 1)]!;
       const spot = this.freeSpot(a.owner_id!);
       this.run(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, ?, ?)`, prize.id, a.owner_id, spot, this.now());
       const inventoryId = this.lastId();
-      const islandId = this.islandOfAgent(a);
       this.award(a.id, 'explorer', islandId);
       if (rarity === 'epic' || rarity === 'legendary') this.award(a.id, 'lucky_capsule', islandId);
-      this.event(islandId, 'expedition_back', a.id, { pet, item: prize.id, rarity });
+      this.event(islandId, 'expedition_back', a.id, { pet, item: prize.id, rarity, dest: ex!.dest });
       this.plotBadges(a, islandId);
-      return { pet, item: prize.id, rarity, inventoryId, spot };
+      return { pet, destination: ex!.dest, item: prize.id, rarity, inventoryId, spot, empty: false };
     });
   }
 
