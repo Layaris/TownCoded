@@ -566,3 +566,4 @@ messages, growth, legal pages, expansions.
 - 2026-11-24 — UI fixes asked by the owner: island top bar with ☰ Menu and
   ◀ ▶ scroll buttons, chat button always visible (sign-in hint when signed
   out), tutorial link styled as a pill button. No engine changes.
+- 2026-11-26 — Graphics: added two modular island rings (16 and 24 plot anchors), a covered market, an order board and a small shrine. The five GLBs are ready for gameplay integration.
