@@ -2,6 +2,8 @@
  * What's new, newest first. Every user-facing release adds an entry here (both languages):
  * players see it once in a box, and pages left open get a "reload" banner when a new deploy lands.
  */
+import { RULES } from '@towncoded/shared';
+
 export interface Release {
   /** Unique and never reused: players who saw this id are not shown it again. */
   id: string;
@@ -12,6 +14,24 @@ export interface Release {
 }
 
 export const CHANGELOG: readonly Release[] = [
+  {
+    id: '2026-11-26-island-rings',
+    date: '2026-11-26',
+    en: {
+      title: 'Islands grow in rings of land',
+      items: [
+        `When an island is almost full, its treasury builds a new ring of land around it: ${RULES.ringPlots.join(' → ')} plots, with a covered market, an order board and a small shrine.`,
+        'Neighbours stay together longer: a new island opens only after the last ring.',
+      ],
+    },
+    it: {
+      title: 'Le isole crescono ad anelli di terra',
+      items: [
+        `Quando un’isola è quasi piena, la sua cassa costruisce un nuovo anello di terra intorno: ${RULES.ringPlots.join(' → ')} terreni, con un mercato coperto, una bacheca degli ordini e un piccolo santuario.`,
+        'I vicini restano insieme più a lungo: una nuova isola si apre solo dopo l’ultimo anello.',
+      ],
+    },
+  },
   {
     id: '2026-11-26-shrine-games',
     date: '2026-11-26',

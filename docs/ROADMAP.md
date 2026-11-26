@@ -111,7 +111,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [ ] More economy and things to do (approved 2026-11-26): ~~workshop that produces, island orders~~ (done); ~~treasury,
   appeals, prestige, wishlist, first-day limit~~ (done); ~~fishing and garden tied to work, expeditions with destinations~~ (done); ~~album,
   weather~~ (album pages, watering; weather visuals listed for the graphics AI), ~~friend challenges, island diary~~ (done); ~~Ki-only games of chance (lottery ticket 150 Ki) with the safety rules~~ (done);
-  island rings
+  ~~island rings~~ (done)
 - [x] Study BotVillage (village growth) and report what to bring here: docs/RICERCA-BOTVILLAGE.md
 
 The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposing new ones.

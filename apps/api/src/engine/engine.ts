@@ -26,6 +26,8 @@ import {
   ARCHETYPES,
   ARCHETYPE_IDS,
   BRIDGE_WORK,
+  RING_WORKS,
+  type PublicWork,
   CATEGORIES,
   DEFAULT_LOOK,
   EMOTES,
@@ -840,8 +842,42 @@ export class Engine {
 
   private freeSlot(islandId: number): number | null {
     const taken = new Set(this.all<{ slot: number }>(`SELECT slot FROM plots WHERE island_id = ?`, islandId).map((r) => Number(r.slot)));
-    for (let s = 0; s < RULES.plotsPerIsland; s++) if (!taken.has(s)) return s;
+    const capacity = this.capacity(islandId);
+    for (let s = 0; s < capacity; s++) if (!taken.has(s)) return s;
     return null;
+  }
+
+  private islandRings(islandId: number): number {
+    return Number(this.get<{ r: number }>(`SELECT rings AS r FROM islands WHERE id = ?`, islandId)?.r ?? 0);
+  }
+
+  /** Plots an island holds now (it grows with its rings of land). */
+  private capacity(islandId: number): number {
+    return RULES.ringPlots[Math.min(this.islandRings(islandId), RING_WORKS.length)]!;
+  }
+
+  /** The next ring of land, funded first once the island is almost full (or people wait for the newest one). */
+  private ringNeeded(islandId: number): PublicWork | null {
+    const ring = RING_WORKS[this.islandRings(islandId)];
+    if (!ring) return null;
+    if (this.plotsTaken(islandId) >= this.capacity(islandId) - RULES.ringOpensFree) return ring;
+    const newest = islandId === this.islandCount() && this.islandCount() >= RULES.freeIslands;
+    const waiting = newest && Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM owners WHERE waiting_since IS NOT NULL`)!.n) > 0;
+    return waiting ? ring : null;
+  }
+
+  /** People waiting for a home move into the free plots of an island (after a bridge or a new ring). */
+  private seatWaiting(islandId: number): void {
+    const waiting = this.all<{ id: number }>(`SELECT id FROM owners WHERE waiting_since IS NOT NULL ORDER BY waiting_since, id`);
+    for (const o of waiting) {
+      const slot = this.freeSlot(islandId);
+      if (slot === null) break;
+      this.takePlot(islandId, slot, o.id);
+      for (const a of this.all<{ id: number }>(`SELECT id FROM agents WHERE owner_id = ?`, o.id)) {
+        this.event(islandId, 'moved_in', a.id, {});
+        this.run(`UPDATE islands SET population = population + 1 WHERE id = ?`, islandId);
+      }
+    }
   }
 
   private takePlot(islandId: number, slot: number, ownerId: number): PlotRow {
@@ -876,12 +912,16 @@ export class Engine {
     if (islandId !== this.islandCount()) return false;
     if (this.islandCount() < RULES.freeIslands) return false;
     if (this.workRow(islandId, BRIDGE_WORK.id)?.completed_at) return false;
+    // The island first grows its rings of land; the bridge comes after the last one.
+    if (this.islandRings(islandId) < RING_WORKS.length) return false;
     const waiting = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM owners WHERE waiting_since IS NOT NULL`)!.n);
-    return this.plotsTaken(islandId) >= RULES.bridgeOpensAt || waiting > 0;
+    return this.plotsTaken(islandId) >= this.capacity(islandId) - (RULES.plotsPerIsland - RULES.bridgeOpensAt) || waiting > 0;
   }
 
   /** The work currently being funded on an island: the bridge first, then the most voted. */
   activeWork(islandId: number): { id: string; cost: number; funded: number } | null {
+    const ring = this.ringNeeded(islandId);
+    if (ring) return { id: ring.id, cost: ring.cost, funded: Number(this.workRow(islandId, ring.id)?.funded ?? 0) };
     if (this.bridgeNeeded(islandId)) {
       return { id: BRIDGE_WORK.id, cost: BRIDGE_WORK.cost, funded: Number(this.workRow(islandId, BRIDGE_WORK.id)?.funded ?? 0) };
     }
@@ -957,6 +997,12 @@ export class Engine {
       d.works = [...((d.works as string[] | undefined) ?? []), workId];
     });
     if (workId === BRIDGE_WORK.id) this.openNewIsland(islandId);
+    if (RING_WORKS.some((r) => r.id === workId)) {
+      this.run(`UPDATE islands SET rings = rings + 1 WHERE id = ?`, islandId);
+      this.event(islandId, 'ring_done', null, { rings: this.islandRings(islandId), plots: this.capacity(islandId) });
+      this.seatWaiting(islandId);
+      this.markDirty(islandId);
+    }
     return true;
   }
 
@@ -967,16 +1013,7 @@ export class Engine {
       BRIDGE_WORK.id,
     );
     const id = this.createIsland(top?.agent_id ?? null);
-    const waiting = this.all<{ id: number }>(`SELECT id FROM owners WHERE waiting_since IS NOT NULL ORDER BY waiting_since, id`);
-    for (const o of waiting) {
-      const slot = this.freeSlot(id);
-      if (slot === null) break;
-      this.takePlot(id, slot, o.id);
-      for (const a of this.all<{ id: number }>(`SELECT id FROM agents WHERE owner_id = ?`, o.id)) {
-        this.event(id, 'moved_in', a.id, {});
-        this.run(`UPDATE islands SET population = population + 1 WHERE id = ?`, id);
-      }
-    }
+    this.seatWaiting(id);
   }
 
   // ---------------------------------------------------------------------------
@@ -5993,6 +6030,8 @@ export class Engine {
       work: this.activeWork(islandId),
       completed,
       plotsTaken: plots.length,
+      rings: this.islandRings(islandId),
+      capacity: this.capacity(islandId),
       foundedAt: island.founded_at,
       founder,
       votes: this.voteCounts(islandId),

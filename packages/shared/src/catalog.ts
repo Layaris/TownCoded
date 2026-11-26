@@ -2,6 +2,8 @@
  * Everything that can be bought with Ki. Purchases in the shop are burned
  * (removed from supply). Market trades move Ki between agents.
  */
+import { RULES } from './rules.js';
+
 export type Slot = 'outfit' | 'head' | 'accessory' | 'home' | 'decor' | 'pet';
 
 export interface Item {
@@ -195,8 +197,14 @@ export const ASCENSION_WORK: PublicWork = { id: 'ascension', cost: 30000, name: 
 
 export const BRIDGE_WORK: PublicWork = { id: 'sky_bridge', cost: 1000, name: T('Sky bridge to a new island', 'Ponte celeste verso una nuova isola') };
 
+/** Rings of land that make an island bigger (see RULES.ringPlots), funded in order. */
+export const RING_WORKS: readonly PublicWork[] = [
+  { id: 'island_ring_2', cost: RULES.ringCosts[0]!, name: T('Second ring of land', 'Secondo anello di terra') },
+  { id: 'island_ring_3', cost: RULES.ringCosts[1]!, name: T('Third ring of land', 'Terzo anello di terra') },
+];
+
 export const WORK_BY_ID: ReadonlyMap<string, PublicWork> = new Map(
-  [...PUBLIC_WORKS, BRIDGE_WORK, ASCENSION_WORK].map((w) => [w.id, w]),
+  [...PUBLIC_WORKS, BRIDGE_WORK, ASCENSION_WORK, ...RING_WORKS].map((w) => [w.id, w]),
 );
 
 export const ISLAND_NAMES = [

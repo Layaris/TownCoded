@@ -4,11 +4,12 @@ import { Billboard, Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, familiarFor, familiarStage, type FamiliarGuest, type IslandEvent, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
 import { DECOR_SPOTS, bannerParts, decorParts, eventParts, familiarParts, gardenParts, homeParts, penParts, petParts, snowCap, treeParts, workParts, workshopParts } from './models';
-import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, plotPlacement, plotToWorld, polar, workPlace } from './layout';
+import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, islandReach, plotPlacement, plotToWorld, polar, workPlace } from './layout';
 import { Terrain } from './Terrain';
 import { DioramaLand, DioramaModel } from './Diorama';
 import { detailedGraphics } from './graphics';
 import { GraphicAsset } from './GraphicAsset';
+import { RingLands } from './Rings';
 import { thatchedHut } from './thatchedHut';
 import { V, glowMaterial, glowTexture, seeded } from './voxel';
 import { Vox } from './Vox';
@@ -33,6 +34,8 @@ export interface Resident {
 interface IslandProps {
   residents?: Map<string, Resident>;
   ascension: number;
+  /** Rings of land grown around the island (0 to 2). */
+  rings?: number;
   plots: PlotView[];
   completed: string[];
   work: WorkView | null;
@@ -55,7 +58,7 @@ interface IslandProps {
   guests?: FamiliarGuest[];
 }
 
-export function Island({ residents, ascension, plots, completed, work, season, night, lang, seed, showLabels, compact = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
+export function Island({ residents, ascension, rings = 0, plots, completed, work, season, night, lang, seed, showLabels, compact = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
   const done = useMemo(() => new Set(completed), [completed]);
   const plotKey = plots.map((p) => `${p.slot}:${p.color}`).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -64,8 +67,9 @@ export function Island({ residents, ascension, plots, completed, work, season, n
   return (
     <group>
       {detailedGraphics
-        ? <DioramaLand season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} />
+        ? <DioramaLand season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} rings={rings} />
         : <Terrain season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} />}
+      <RingLands rings={rings} season={season} />
       <GreatTree season={season} />
       <Scenery season={season} seed={seed} />
       {plots.map((p) => (
@@ -81,9 +85,9 @@ export function Island({ residents, ascension, plots, completed, work, season, n
           guests={guests.filter((g) => g.slot === p.slot)}
         />
       ))}
-      <Works done={done} night={night} />
-      {work && <Construction work={work} lang={lang} showLabel={showLabels && !compact} />}
-      {ascension > 0 && <Ascension level={ascension} />}
+      <Works done={done} night={night} rings={rings} />
+      {work && <Construction work={work} lang={lang} showLabel={showLabels && !compact} rings={rings} />}
+      {ascension > 0 && <Ascension level={ascension} reach={islandReach(rings)} />}
       {banners.map((b, i) => {
         const at = polar(45 + (i - 1) * 25, 7.9); // in front of the default camera, between the lanterns
         return <Vox key={b.tag} model={`banner:${b.color}`} parts={() => bannerParts(b.color)} position={[at.x, 0, at.z]} rotation={[0, at.ry, 0]} scale={1.6} />;
@@ -118,7 +122,7 @@ function EventScene({ event }: { event: IslandEvent }) {
  * Island ascension: every level adds a floating islet or crystal around the
  * island and a stronger glow underneath. There is no cap.
  */
-function Ascension({ level }: { level: number }) {
+function Ascension({ level, reach }: { level: number; reach: number }) {
   const ref = useRef<THREE.Group>(null);
   const shown = Math.min(level, 16);
   useFrame(() => {
@@ -129,7 +133,8 @@ function Ascension({ level }: { level: number }) {
       <group ref={ref}>
         {Array.from({ length: shown }, (_, i) => {
           const a = (i / shown) * Math.PI * 2;
-          const r = 24 + (i % 3) * 3;
+          // Beyond the outermost ring of land, so the islets never float into homes.
+          const r = reach + 5 + (i % 3) * 3;
           const crystal = i % 2 === 1;
           return (
             <group key={i} position={[Math.cos(a) * r, 2 + (i % 4) * 2.5, Math.sin(a) * r]}>
@@ -645,7 +650,7 @@ function Pet({ id, home, age, night = 0, rare = null }: { id: string; home: THRE
   );
 }
 
-function Works({ done, night }: { done: Set<string>; night: number }) {
+function Works({ done, night, rings }: { done: Set<string>; night: number; rings: number }) {
   return (
     <group>
       {done.has('paper_lanterns') &&
@@ -661,7 +666,7 @@ function Works({ done, night }: { done: Set<string>; night: number }) {
         ))}
       {['well', 'notice_board', 'shrine', 'ramen_alley', 'onsen', 'arcade_hall', 'great_torii', 'sky_pagoda', 'sky_bridge'].map((id) => {
         if (!done.has(id)) return null;
-        const p = WORK_PLACES[id]!;
+        const p = id === 'sky_bridge' ? workPlace(id, rings) : WORK_PLACES[id]!;
         return <Vox key={id} model={`work:${id}`} parts={() => workParts(id)} position={[p.x, p.y ?? 0, p.z]} rotation={[0, p.ry, 0]} />;
       })}
       {done.has('onsen') && <Steam at={WORK_PLACES.onsen!} />}
@@ -693,9 +698,9 @@ function Steam({ at }: { at: { x: number; z: number } }) {
 }
 
 /** Scaffolding where the island's current public work is being built. */
-function Construction({ work, lang, showLabel }: { work: WorkView; lang: 'en' | 'it'; showLabel: boolean }) {
+function Construction({ work, lang, showLabel, rings }: { work: WorkView; lang: 'en' | 'it'; showLabel: boolean; rings: number }) {
   const hint = strings(lang).worksUi.workHint(work.cost);
-  const p = workPlace(work.id);
+  const p = workPlace(work.id, rings);
   const pct = Math.min(100, Math.floor((work.funded / work.cost) * 100));
   const def = WORK_BY_ID.get(work.id);
   const h = 4 + Math.floor((pct / 100) * 10);

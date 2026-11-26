@@ -176,7 +176,7 @@ export default function WorldPage({ island }: { island: number }) {
         <>
           <div className="diorama-heading">
             <h1>{world.island.name}</h1>
-            <p>{t.world.plots(world.island.plotsTaken, RULES.plotsPerIsland)} · {t.world.residents} {world.agents.length}</p>
+            <p>{t.world.plots(world.island.plotsTaken, world.island.capacity ?? RULES.plotsPerIsland)} · {t.world.residents} {world.agents.length}</p>
           </div>
           <div className="diorama-tools" role="group" aria-label={t.world.cameraViews}>
             <button type="button" aria-pressed={view === 'panorama' && !selected} onClick={() => chooseView('panorama')}>{t.world.panorama}</button>
@@ -376,7 +376,7 @@ function IslandPanel({ world, serverNow }: { world: WorldSnapshot; serverNow: nu
         <h2>{isl.name}</h2>
         <span className="row" style={{ gap: 6 }}>
           {isl.ascension > 0 && <span className="chip">✨ {lang === 'it' ? 'Ascensione' : 'Ascension'} {isl.ascension}</span>}
-          <span className="chip">{t.world.plots(isl.plotsTaken, RULES.plotsPerIsland)}</span>
+          <span className="chip">{t.world.plots(isl.plotsTaken, isl.capacity ?? RULES.plotsPerIsland)}</span>
         </span>
       </div>
       <div style={{ marginTop: 10 }}>

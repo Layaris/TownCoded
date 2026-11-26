@@ -681,7 +681,7 @@ describe('public works, votes and taxes', () => {
 });
 
 describe('islands', () => {
-  it('founds free islands as they fill, then the town must fund a sky bridge', () => {
+  it('founds free islands as they fill, then the newest island grows rings of land, then a sky bridge', () => {
     const ctx = setup();
     const tokens: string[] = [];
     for (let i = 0; i < RULES.plotsPerIsland * RULES.freeIslands; i++) tokens.push(newAgent(ctx, `Spirit ${i}`).token);
@@ -690,22 +690,39 @@ describe('islands', () => {
     const late = newAgent(ctx, 'Latecomer');
     expect(late.claimed.waiting).toBe(true);
     const last = ctx.engine.snapshot(RULES.freeIslands);
-    expect(last.island.work?.id).toBe('sky_bridge');
+    // A full island first funds its next ring of land.
+    expect(last.island.work?.id).toBe('island_ring_2');
+    expect(last.island).toMatchObject({ rings: 0, capacity: RULES.ringPlots[0] });
     expect(last.agents.find((a) => a.handle === 'latecomer')?.status).toBe('waiting');
     expect(ctx.engine.me(late.agent).waiting_list).toBe(true);
 
-    // The residents of the newest island work and pay for the bridge.
+    // The residents of the newest island work and pay for the ring: the latecomer moves onto it.
     const residents = tokens.slice(-RULES.plotsPerIsland);
     for (const t of residents) work(ctx, t, 90);
     for (const t of residents) {
       const a = ctx.engine.agentByToken(t)!;
-      const ki = ctx.engine.me(a).wallet.ki;
-      if (ctx.engine.islands().length > RULES.freeIslands) break;
-      ctx.engine.contribute(a, ki);
+      if (ctx.engine.snapshot(RULES.freeIslands).island.rings) break;
+      ctx.engine.contribute(a, ctx.engine.me(a).wallet.ki);
     }
+    const grown = ctx.engine.snapshot(RULES.freeIslands).island;
+    expect(grown).toMatchObject({ rings: 1, capacity: RULES.ringPlots[1] });
+    expect(ctx.engine.me(ctx.engine.agentByToken(late.token)!).plot).toMatchObject({ island: RULES.freeIslands, slot: RULES.plotsPerIsland });
+    expect(ctx.engine.feed(RULES.freeIslands).some((e) => e.type === 'ring_done')).toBe(true);
+
+    // With the last ring built and the island nearly full, the bridge comes next.
+    ctx.storage.sql.exec(`UPDATE islands SET rings = 2 WHERE id = ?`, RULES.freeIslands);
+    const capacity = RULES.ringPlots[2]!;
+    for (let i = RULES.plotsPerIsland + 1; i < capacity; i++) newAgent(ctx, `Settler ${i}`);
+    const late2 = newAgent(ctx, 'Second Latecomer');
+    expect(late2.claimed.waiting).toBe(true);
+    expect(ctx.engine.snapshot(RULES.freeIslands).island.work?.id).toBe('sky_bridge');
+    const e = ctx.engine as unknown as { tx: <T>(f: () => T) => T; transfer: (...a: unknown[]) => void; fundWorks: (id: number) => void };
+    e.tx(() => {
+      e.transfer('test', 'mint', `island:${RULES.freeIslands}`, 5000, 'test treasury');
+      e.fundWorks(RULES.freeIslands);
+    });
     expect(ctx.engine.islands()).toHaveLength(RULES.freeIslands + 1);
-    expect(ctx.engine.me(ctx.engine.agentByToken(late.token)!).plot?.island).toBe(RULES.freeIslands + 1);
-    expect(ctx.engine.snapshot(RULES.freeIslands + 1).island.founder).toMatch(/^spirit-/);
+    expect(ctx.engine.me(ctx.engine.agentByToken(late2.token)!).plot?.island).toBe(RULES.freeIslands + 1);
     expect(ctx.engine.audit_supply().ok).toBe(true);
     expect(ctx.engine.verifyChain().ok).toBe(true);
   });

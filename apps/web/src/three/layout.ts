@@ -14,7 +14,45 @@ export interface Placement {
   ry: number;
 }
 
+/**
+ * The rings of land around the island (models by the graphics AI: `ambiente/island_ring_2|3`). Their lot anchors
+ * sit at these radii, every `step` degrees from 15°; on ring 2 three anchors hold the ring's public buildings.
+ */
+export const RINGS = [
+  { radius: 25, step: 22.5, spots: 16, inner: 17.13, outer: 30.42, y: -0.045, buildings: [2, 7, 12] },
+  { radius: 37.45, step: 15, spots: 24, inner: 29.35, outer: 43.3, y: -0.09, buildings: [] as number[] },
+] as const;
+
+/** The ring buildings, in the order of `RINGS[0].buildings`. */
+export const RING_BUILDINGS = ['covered_market', 'order_board', 'shrine'] as const;
+
+/** Anchor index on each ring for the plots after the first 12, skipping the building spots. */
+const RING_SLOTS: { ring: number; spot: number }[] = RINGS.flatMap((r, ring) =>
+  Array.from({ length: r.spots }, (_, spot) => ({ ring, spot })).filter((x) => !(r.buildings as readonly number[]).includes(x.spot)),
+);
+
+/** Where an anchor of a ring is (local +z toward the island center). */
+export function ringSpot(ring: number, spot: number): Placement & { y: number } {
+  const r = RINGS[ring]!;
+  const a = (15 + spot * r.step) * (Math.PI / 180);
+  const x = Math.cos(a) * r.radius;
+  const z = Math.sin(a) * r.radius;
+  return { x, z, y: r.y, ry: Math.atan2(-x, -z) };
+}
+
+/** How far out things around the island (ascension islets, distant isles) go with this many rings. */
+export function islandReach(rings: number): number {
+  return rings > 0 ? RINGS[Math.min(rings, RINGS.length) - 1]!.outer : ISLAND_R;
+}
+
 export function plotPlacement(slot: number): Placement {
+  if (slot >= RULES.plotsPerIsland) {
+    const at = RING_SLOTS[slot - RULES.plotsPerIsland];
+    if (at) {
+      const p = ringSpot(at.ring, at.spot);
+      return { x: p.x, z: p.z, ry: p.ry };
+    }
+  }
   const a = ((slot * 360) / RULES.plotsPerIsland + 15) * (Math.PI / 180);
   const x = Math.cos(a) * PLOT_RING_R;
   const z = Math.sin(a) * PLOT_RING_R;
@@ -77,8 +115,12 @@ export const WORK_PLACES: Record<string, Placement & { y?: number }> = {
 export const LANTERN_POSTS: Placement[] = Array.from({ length: 8 }, (_, i) => polar(i * 45 + 22.5, 6.8));
 
 /** The scaffold of the work being funded is shown here. */
-export function workPlace(id: string): Placement & { y?: number } {
+export function workPlace(id: string, rings = 0): Placement & { y?: number } {
   if (id === 'paper_lanterns') return polar(22.5, 6.8);
+  // A ring being built: the scaffold stands where the new land will join.
+  if (id === 'island_ring_2') return polar(120, 17.6);
+  if (id === 'island_ring_3') return polar(120, 29.8);
+  if (id === 'sky_bridge' && rings > 0) return { ...WORK_PLACES.sky_bridge!, x: islandReach(rings) - 1.5 };
   if (id === 'stone_paths') return { x: 0, z: 5.5, ry: 0 };
   return WORK_PLACES[id] ?? { x: 0, z: 6, ry: 0 };
 }

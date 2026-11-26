@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlotView, SeasonTheme } from '@towncoded/shared';
-import { ISLAND_R, PLAZA_R, PLOT_HALF, PLOT_RING_R, onPath, plotPlacement, worldToPlotLocal } from './layout';
+import { ISLAND_R, PLAZA_R, PLOT_HALF, PLOT_RING_R, islandReach, onPath, plotPlacement, worldToPlotLocal } from './layout';
 import { seeded } from './voxel';
 import { graphicAsset } from './graphics';
 
@@ -233,7 +233,9 @@ export function makeDioramaPaths(plots: PlotView[], paved: boolean, seed: string
   }
   return combinedPaint(parts);
 }
-export function DioramaLand({ plots, paved, season, seed }: {plots: PlotView[]; paved: boolean; season: SeasonTheme; seed: string}) {
+export function DioramaLand({ plots, paved, season, seed, rings = 0 }: {plots: PlotView[]; paved: boolean; season: SeasonTheme; seed: string; rings?: number}) {
+  // The little sky islets float beyond the rings of land.
+  const out = islandReach(rings) / ISLAND_R;
   const land = useMemo(() => makeLand(seed,ISLAND_R,9.7,season),[seed,season]);
   const paths = useMemo(() => makeDioramaPaths(plots, paved, seed),[seed,paved,plots]);
   return (
@@ -242,8 +244,8 @@ export function DioramaLand({ plots, paved, season, seed }: {plots: PlotView[]; 
       <mesh name="Sentieri e pietre dei lotti" geometry={paths} material={botanicalMaterial} receiveShadow />
       <Falls angle={.57} radius={ISLAND_R} seed={seed} />
       <Falls angle={3.98} radius={ISLAND_R} seed={seed+'-seconda'} small />
-      <SkyIslet seed={seed+'-a'} position={[-27,-4,5]} season={season} />
-      <SkyIslet seed={seed+'-b'} position={[7,2,-24]} season={season} small />
+      <SkyIslet seed={seed+'-a'} position={[-27*out,-4,5*out]} season={season} />
+      <SkyIslet seed={seed+'-b'} position={[7*out,2,-24*out]} season={season} small />
       <DioramaClouds seed={seed+'-clouds'} />
     </group>
   );

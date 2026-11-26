@@ -704,6 +704,8 @@ export const MIGRATIONS: string[][] = [
     `CREATE TABLE game_results (id INTEGER PRIMARY KEY, game TEXT NOT NULL, round INTEGER NOT NULL, at INTEGER NOT NULL, data TEXT NOT NULL DEFAULT '{}')`,
     `CREATE INDEX game_results_game ON game_results (game, id)`,
   ],
+  // 36: islands grow in rings of land (more plots) before a bridge is needed.
+  [`ALTER TABLE islands ADD COLUMN rings INTEGER NOT NULL DEFAULT 0`],
 ];
 
 export function migrate(storage: Storage): void {
