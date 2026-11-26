@@ -8,6 +8,7 @@ import { ChatDock } from './components/ChatDock';
 import { ConfirmHost } from './components/ConfirmHost';
 import { UpdateNotice } from './components/UpdateNotice';
 import { Landing } from './pages/Landing';
+import { registerSw } from './pwa';
 
 const WorldPage = lazy(() => import('./pages/WorldPage'));
 const AgentPage = lazy(() => import('./pages/AgentPage'));
@@ -24,7 +25,12 @@ export function App() {
   useLinkInterception();
   const path = usePath();
   const route = matchRoute(path);
-  const { t } = useLang();
+  const { t, lang } = useLang();
+
+  // The service worker makes the site installable as an app; it follows the language for notification texts.
+  useEffect(() => {
+    void registerSw(lang);
+  }, [lang]);
 
   useEffect(() => {
     const titles: Record<string, string> = {

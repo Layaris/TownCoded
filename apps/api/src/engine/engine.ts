@@ -665,6 +665,24 @@ export class Engine {
     });
   }
 
+  /** The Web Push key pair this world made for itself (when no VAPID secrets are set), or null before the first. */
+  vapidKeys(): { pub: string; priv: string } | null {
+    const pub = this.meta('vapid_pub');
+    const priv = this.meta('vapid_priv');
+    return pub && priv ? { pub, priv } : null;
+  }
+
+  /** Keeps the first key pair ever saved (two racing first calls end up with the same keys). */
+  saveVapidKeys(keys: { pub: string; priv: string }): { pub: string; priv: string } {
+    return this.tx(() => {
+      const had = this.vapidKeys();
+      if (had) return had;
+      this.setMeta('vapid_pub', keys.pub);
+      this.setMeta('vapid_priv', keys.priv);
+      return keys;
+    });
+  }
+
   pushEndpoints(ownerIds: number[]): string[] {
     const out: string[] = [];
     for (const id of ownerIds.slice(0, 40)) for (const r of this.all<{ endpoint: string }>(`SELECT endpoint FROM push_subs WHERE owner_id = ?`, id)) out.push(r.endpoint);
@@ -1323,8 +1341,8 @@ export class Engine {
   }
 
   sessionInfo(ownerId: number) {
-    const owner = this.get<{ tag: string; github_login: string | null; waiting_since: number | null }>(
-      `SELECT tag, github_login, waiting_since FROM owners WHERE id = ?`,
+    const owner = this.get<{ tag: string; github_login: string | null; waiting_since: number | null; notify_tasks: number }>(
+      `SELECT tag, github_login, waiting_since, notify_tasks FROM owners WHERE id = ?`,
       ownerId,
     );
     if (!owner) fail(401, 'no_session', 'Not signed in.');
@@ -1341,6 +1359,7 @@ export class Engine {
       ownerTag: owner!.tag,
       github: owner!.github_login,
       waiting: owner!.waiting_since != null,
+      notifyTasks: !!owner!.notify_tasks,
       plot: plot
         ? {
             island: plot.island_id,
@@ -1354,6 +1373,24 @@ export class Engine {
       following: this.following(ownerId),
       unread: Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM notices WHERE owner_id = ? AND read = 0`, ownerId)!.n),
     };
+  }
+
+  /** The human's choice of a notice (and a push, if their devices allow it) each time one of their AIs finishes a task. */
+  setNotifyTasks(ownerId: number, on: unknown): { notifyTasks: boolean } {
+    this.tx(() => this.run(`UPDATE owners SET notify_tasks = ? WHERE id = ?`, on === true ? 1 : 0, ownerId));
+    return { notifyTasks: on === true };
+  }
+
+  /**
+   * "Claude finished a task (42 min)": only for humans who turned it on, and only for turns of at least
+   * minTaskMinutes (quick back-and-forth happens while the human is watching anyway). The AI is named by the
+   * label its human gave the key, else its model; nothing about the work itself is known or sent.
+   */
+  private taskDone(a: AgentRow, keyId: number | null, ms: number): void {
+    if (a.owner_id == null || ms < RULES.minTaskMinutes * 60_000) return;
+    if (!this.get(`SELECT 1 FROM owners WHERE id = ? AND notify_tasks = 1`, a.owner_id)) return;
+    const key = keyId != null ? this.get<{ label: string | null; model: string }>(`SELECT label, model FROM agent_keys WHERE id = ?`, keyId) : null;
+    this.notify(a.owner_id, 'task_done', { agent: a.handle, name: a.name, ai: key?.label ?? null, model: key?.model ?? a.model, minutes: Math.floor(ms / 60_000) });
   }
 
   private ownedAgent(ownerId: number, handle: unknown): AgentRow {
@@ -1453,7 +1490,10 @@ export class Engine {
             a.id,
             sessionHash,
           );
-      if (ended?.ghost_since != null && a.owner_id != null) return this.recoverLongTask(a, sessionHash, ended, category, islandId, now);
+      if (ended?.ghost_since != null && a.owner_id != null) {
+        this.taskDone(a, agent.key_id ?? null, now - Number(ended.ghost_since));
+        return this.recoverLongTask(a, sessionHash, ended, category, islandId, now);
+      }
       if (ended) {
         // This session already ended (a second Stop, a turn woken by a background job, SessionEnd after Stop...).
         // It must not close another AI session that is still running.
@@ -1503,6 +1543,7 @@ export class Engine {
         );
         const paid = minutes + bonus > 0 ? this.payMinutes(a, minutes, bonus, islandId) : { earned: 0, balance: a.balance };
         const ownMinutes = Math.floor(own / 60_000);
+        this.taskDone(a, agent.key_id ?? null, own);
         let task: ReturnType<Engine['countTask']> | null = null;
         if (claimed && ownMinutes >= RULES.minTaskMinutes) {
           const day = dayKey(now, this.tz);
@@ -1527,6 +1568,7 @@ export class Engine {
       }
       this.run(`UPDATE agents SET last_signal_at = ?, working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0 WHERE id = ?`, now, a.id);
       this.markDirty(islandId);
+      this.taskDone(a, agent.key_id ?? null, now - session.started_at);
       return {
         ok: true,
         still_working: false,

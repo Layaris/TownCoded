@@ -142,14 +142,23 @@ app.get('/llms.txt', (c) => {
 const v1 = new Hono<App>();
 
 v1.get('/health', (c) => c.json({ ok: true }));
-v1.get('/config', (c) =>
-  c.json({
+// The public push key: a secret when set, else the one the World object made for itself (asked once per isolate).
+let vapidPublic: string | null = null;
+v1.get('/config', async (c) => {
+  if (!vapidPublic) {
+    vapidPublic = c.env.VAPID_PUBLIC_KEY ?? null;
+    if (!vapidPublic) {
+      const r = await world(c.env).call('vapidKey', { token: null, session: null, origin: origin(c) }, {});
+      vapidPublic = r.status === 200 ? String((r.body as { key?: string }).key ?? '') || null : null;
+    }
+  }
+  return c.json({
     turnstileSiteKey: c.env.TURNSTILE_SITE_KEY ?? null,
     github: !!(c.env.GITHUB_CLIENT_ID && c.env.GITHUB_CLIENT_SECRET),
     requireGithub: c.env.REQUIRE_GITHUB === '1',
-    vapidPublicKey: c.env.VAPID_PUBLIC_KEY ?? null,
-  }),
-);
+    vapidPublicKey: vapidPublic,
+  });
+});
 v1.get('/catalog', (c) => {
   c.header('Cache-Control', 'public, max-age=600');
   return c.json({ rules: RULES, ranks: RANKS, items: ITEMS, homes: HOME_NAMES, works: [...PUBLIC_WORKS, BRIDGE_WORK], archetypes: ARCHETYPES, trades: TRADES, yokai: YOKAI, emotes: EMOTES, omikuji: OMIKUJI, achievements: ACHIEVEMENTS, capsuleOdds: CAPSULE_ODDS, clanColors: CLAN_COLORS, clanEmblems: CLAN_EMBLEMS });
@@ -305,6 +314,7 @@ v1.post('/session/notices/read', (c) => call(c, 'noticesRead', body(c), { token:
 v1.get('/session/stats/:handle', (c) => call(c, 'stats', { handle: c.req.param('handle') }, { token: null }));
 v1.post('/session/push', (c) => call(c, 'pushAdd', body(c), { token: null }));
 v1.post('/session/push/remove', (c) => call(c, 'pushRemove', body(c), { token: null }));
+v1.post('/session/notify-tasks', (c) => call(c, 'notifyTasks', body(c), { token: null }));
 
 // Admin
 v1.post('/admin/:action', async (c) => {

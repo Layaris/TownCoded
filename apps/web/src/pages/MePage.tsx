@@ -138,7 +138,7 @@ export default function MePage() {
         </p>
       )}
       {session.agents.length > 1 && <MergePanel agents={session.agents} onDone={load} />}
-      <Inbox config={cfg} />
+      <Inbox config={cfg} notifyTasks={session.notifyTasks} />
       {session.following.length > 0 && (
         <div className="panel card" style={{ marginBottom: 16 }}>
           <h3 style={{ marginTop: 0 }}>⭐ {t.social.following}</h3>

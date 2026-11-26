@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type ClientConfig, type Notice } from '../api';
 import { timeAgo, useLang } from '../i18n';
 import { enrich } from './feed';
+import { canPromptInstall, isIos, isStandalone, onInstallChange, promptInstall, registerSw } from '../pwa';
 
 function urlB64ToUint8(b64: string): Uint8Array<ArrayBuffer> {
   const pad = '='.repeat((4 - (b64.length % 4)) % 4);
@@ -9,9 +10,19 @@ function urlB64ToUint8(b64: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
-/** In-app notifications, plus optional browser push (opt-in, off by default). */
-export function Inbox({ config }: { config: ClientConfig | null }) {
+/**
+ * In-app notifications, plus optional browser push (opt-in, off by default), the "an AI finished a task"
+ * setting and how to install the site as an app on phones.
+ */
+export function Inbox({ config, notifyTasks: notifyInit = false }: { config: ClientConfig | null; notifyTasks?: boolean }) {
   const { t, lang } = useLang();
+  const [notifyTasks, setNotifyTasks] = useState(notifyInit);
+  const [, rerender] = useState(0);
+  useEffect(() => setNotifyTasks(notifyInit), [notifyInit]);
+  useEffect(() => onInstallChange(() => rerender((n) => n + 1)), []);
+  const standalone = isStandalone();
+  // iPhone and iPad: notifications only work once the site is on the Home Screen.
+  const iosNeedsHome = isIos() && !standalone;
   const [data, setData] = useState<{ unread: number; notices: Notice[] } | null>(null);
   const [push, setPush] = useState<'off' | 'on' | 'busy'>('off');
   const [msg, setMsg] = useState<string | null>(null);
@@ -26,6 +37,7 @@ export function Inbox({ config }: { config: ClientConfig | null }) {
 
   const enablePush = async () => {
     setMsg(null);
+    if (iosNeedsHome) return setMsg(t.inbox.iosHome);
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) return setMsg(t.inbox.pushUnsupported);
     if (!config?.vapidPublicKey) return setMsg(t.inbox.pushNotConfigured);
     setPush('busy');
@@ -34,12 +46,22 @@ export function Inbox({ config }: { config: ClientConfig | null }) {
         setPush('off');
         return setMsg(t.inbox.pushDenied);
       }
-      const reg = await navigator.serviceWorker.register('/sw.js');
+      const reg = (await registerSw(lang)) ?? (await navigator.serviceWorker.register('/sw.js'));
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(config.vapidPublicKey) });
       await api.post('/session/push', { endpoint: sub.endpoint });
       setPush('on');
+      // Turning notifications on is the moment to offer the most useful one.
+      if (!notifyTasks) await toggleTasks(true);
     } catch {
       setPush('off');
+      setMsg(t.common.error);
+    }
+  };
+  const toggleTasks = async (on: boolean) => {
+    try {
+      const r = await api.post<{ notifyTasks: boolean }>('/session/notify-tasks', { on });
+      setNotifyTasks(r.notifyTasks);
+    } catch {
       setMsg(t.common.error);
     }
   };
@@ -70,6 +92,20 @@ export function Inbox({ config }: { config: ClientConfig | null }) {
           </button>
         </span>
       </div>
+      <label className="row" style={{ gap: 8, fontSize: 14 }}>
+        <input type="checkbox" checked={notifyTasks} onChange={(e) => void toggleTasks(e.target.checked)} />
+        <span>{t.inbox.notifyTasks}</span>
+      </label>
+      {!standalone && (canPromptInstall() || isIos()) && (
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap', fontSize: 13 }}>
+          <span className="faint">📲 {isIos() ? t.inbox.iosHome : t.inbox.installHint}</span>
+          {canPromptInstall() && (
+            <button className="btn small" onClick={() => void promptInstall()}>
+              {t.inbox.install}
+            </button>
+          )}
+        </div>
+      )}
       {msg && <p className="faint" style={{ margin: 0 }}>{msg}</p>}
       {data && data.notices.length === 0 && <p className="faint" style={{ margin: 0 }}>{t.inbox.empty}</p>}
       <ul className="feed">

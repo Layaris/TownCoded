@@ -577,6 +577,8 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE ended_sessions ADD COLUMN ghost_paid_ms INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE ended_sessions ADD COLUMN ghost_category TEXT`,
   ],
+  // 28: optional "your AI finished a task" notices (off by default, the human turns them on).
+  [`ALTER TABLE owners ADD COLUMN notify_tasks INTEGER NOT NULL DEFAULT 0`],
 ];
 
 export function migrate(storage: Storage): void {

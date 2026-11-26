@@ -3,7 +3,7 @@ import { RULES, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import type { Env } from './env.js';
 import { RateLimiter } from './ratelimit.js';
-import { pushEnabled, sendPing } from './push.js';
+import { envVapid, makeVapidKeys, sendPing, type VapidKeys } from './push.js';
 
 export interface CallContext {
   token?: string | null;
@@ -182,8 +182,9 @@ export class World extends DurableObject<Env> {
     if (this.pendingPush.size) {
       const owners = [...this.pendingPush].slice(0, 40);
       owners.forEach((o) => this.pendingPush.delete(o));
+      const keys = await this.vapid();
       for (const endpoint of this.engine.pushEndpoints(owners)) {
-        const status = await sendPing(endpoint, this.env).catch(() => 0);
+        const status = await sendPing(endpoint, keys, this.env).catch(() => 0);
         if (status === 404 || status === 410) this.engine.removePush(null, endpoint);
       }
       if (this.pendingPush.size) await this.ctx.storage.setAlarm(Date.now() + BROADCAST_DELAY_MS);
@@ -211,7 +212,7 @@ export class World extends DurableObject<Env> {
   }
 
   private async scheduleBroadcast(): Promise<void> {
-    for (const o of this.engine.takePush()) if (pushEnabled(this.env)) this.pendingPush.add(o);
+    for (const o of this.engine.takePush()) this.pendingPush.add(o);
     const dirty = this.engine.takeDirty();
     if (!dirty.length && !this.pendingPush.size) return;
     for (const d of dirty) this.pending.add(d);
@@ -223,6 +224,8 @@ export class World extends DurableObject<Env> {
 
   async call(op: string, cx: CallContext, body: Record<string, unknown> = {}): Promise<CallResult> {
     if (cx.origin && !this.env.PUBLIC_URL) this.engine.baseUrl = cx.origin;
+    // The only async read: the public push key, made once on first use when no VAPID secrets are set.
+    if (op === 'vapidKey') return { status: 200, body: { key: (await this.vapid()).pub } };
     try {
       const result = this.dispatch(op, cx, body);
       await this.scheduleBroadcast();
@@ -233,6 +236,19 @@ export class World extends DurableObject<Env> {
       console.error('world call failed', op, e);
       return { status: 500, body: { error: 'internal', message: 'Something went wrong in the spirit world.' } };
     }
+  }
+
+  private vapidKeys: VapidKeys | null = null;
+
+  /**
+   * Web Push keys: the VAPID secrets when set, else a pair made once and kept in the world's storage, so
+   * notifications work with no setup. Only the public half ever leaves this object.
+   */
+  private async vapid(): Promise<VapidKeys> {
+    if (this.vapidKeys) return this.vapidKeys;
+    const keys = envVapid(this.env) ?? this.engine.vapidKeys() ?? this.engine.saveVapidKeys(await makeVapidKeys());
+    this.vapidKeys = keys;
+    return keys;
   }
 
   private limit(key: string, max: number, windowMs: number): void {
@@ -401,6 +417,8 @@ export class World extends DurableObject<Env> {
       case 'pushAdd':
         e.addPush(this.owner(cx), b.endpoint);
         return ok({ ok: true });
+      case 'notifyTasks':
+        return ok(e.setNotifyTasks(this.owner(cx), b.on));
       case 'pushRemove':
         e.removePush(this.owner(cx), b.endpoint);
         return ok({ ok: true });

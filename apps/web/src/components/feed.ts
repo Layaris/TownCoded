@@ -1,5 +1,6 @@
 import { ACHIEVEMENT_BY_ID, familiarFor, ITEM_BY_ID, QUEST_BY_ID, RANKS, WORKSHOP_NAMES, WORK_BY_ID, YOKAI, type FeedEvent } from '@towncoded/shared';
 import type { Lang } from '../i18n';
+import { modelName } from '../modelName';
 
 /** Turns a raw feed event into display data with localized names. */
 export function enrich(e: FeedEvent, lang: Lang): Record<string, unknown> {
@@ -20,6 +21,7 @@ export function enrich(e: FeedEvent, lang: Lang): Record<string, unknown> {
   // Familiars (thefts, legendary forms): the species' name for the AI family in `model`.
   if (typeof d.model === 'string') d.familiarName = familiarFor(d.model).name[lang];
   if (typeof d.model === 'string' && e.type === 'familiar_legend') d.familiarName = familiarFor(d.model).legend[lang];
+  if (typeof d.model === 'string') d.modelName = modelName(d.model);
   if (typeof d.emote === 'string') d.emoteIcon = EMOTE_ICON[d.emote] ?? '👋';
   return d;
 }

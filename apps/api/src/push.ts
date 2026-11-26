@@ -25,38 +25,53 @@ const b64url = (buf: ArrayBuffer | Uint8Array) => {
 };
 const fromB64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
 
+/** A VAPID key pair: public key (uncompressed point, base64url) and private scalar `d` (base64url). */
+export interface VapidKeys {
+  pub: string;
+  priv: string;
+}
+
+/** Keys set as Worker secrets win; without them the World object makes a pair once and keeps it (see World.vapid). */
+export function envVapid(env: Env): VapidKeys | null {
+  return env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY ? { pub: env.VAPID_PUBLIC_KEY, priv: env.VAPID_PRIVATE_KEY } : null;
+}
+
+/** A fresh P-256 key pair, so push works with no setup at all. */
+export async function makeVapidKeys(): Promise<VapidKeys> {
+  const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
+  const raw = (await crypto.subtle.exportKey('raw', pair.publicKey)) as ArrayBuffer;
+  const jwk = (await crypto.subtle.exportKey('jwk', pair.privateKey)) as JsonWebKey;
+  return { pub: b64url(raw), priv: jwk.d! };
+}
+
 let keyCache: { pub: string; key: CryptoKey } | null = null;
 
-async function signingKey(env: Env): Promise<CryptoKey> {
-  if (keyCache && keyCache.pub === env.VAPID_PUBLIC_KEY) return keyCache.key;
-  const raw = fromB64url(env.VAPID_PUBLIC_KEY!);
-  const jwk: JsonWebKey = { kty: 'EC', crv: 'P-256', x: b64url(raw.slice(1, 33)), y: b64url(raw.slice(33, 65)), d: env.VAPID_PRIVATE_KEY!, ext: false };
+async function signingKey(keys: VapidKeys): Promise<CryptoKey> {
+  if (keyCache && keyCache.pub === keys.pub) return keyCache.key;
+  const raw = fromB64url(keys.pub);
+  const jwk: JsonWebKey = { kty: 'EC', crv: 'P-256', x: b64url(raw.slice(1, 33)), y: b64url(raw.slice(33, 65)), d: keys.priv, ext: false };
   const key = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
-  keyCache = { pub: env.VAPID_PUBLIC_KEY!, key };
+  keyCache = { pub: keys.pub, key };
   return key;
 }
 
-async function vapidJwt(audience: string, env: Env): Promise<string> {
+async function vapidJwt(audience: string, keys: VapidKeys, env: Env): Promise<string> {
   const enc = new TextEncoder();
   const header = b64url(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
   const payload = b64url(
     enc.encode(JSON.stringify({ aud: audience, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: env.PUBLIC_URL ?? 'mailto:admin@towncoded.invalid' })),
   );
-  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, await signingKey(env), enc.encode(`${header}.${payload}`));
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, await signingKey(keys), enc.encode(`${header}.${payload}`));
   return `${header}.${payload}.${b64url(sig)}`;
 }
 
-export function pushEnabled(env: Env): boolean {
-  return !!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY);
-}
-
 /** Returns the HTTP status from the push service (404/410 = subscription gone). */
-export async function sendPing(endpoint: string, env: Env): Promise<number> {
-  if (!pushEnabled(env) || !isPushEndpoint(endpoint)) return 0;
-  const jwt = await vapidJwt(new URL(endpoint).origin, env);
+export async function sendPing(endpoint: string, keys: VapidKeys, env: Env): Promise<number> {
+  if (!isPushEndpoint(endpoint)) return 0;
+  const jwt = await vapidJwt(new URL(endpoint).origin, keys, env);
   const res = await fetch(endpoint, {
     method: 'POST',
-    headers: { TTL: '86400', Urgency: 'normal', Authorization: `vapid t=${jwt}, k=${env.VAPID_PUBLIC_KEY}`, 'Content-Length': '0' },
+    headers: { TTL: '86400', Urgency: 'normal', Authorization: `vapid t=${jwt}, k=${keys.pub}`, 'Content-Length': '0' },
   });
   return res.status;
 }

@@ -183,12 +183,21 @@ messages, growth, legal pages, expansions.
   `ghost_since`, `ghost_paid_ms`, `ghost_category`). A ghost never sends `end`; when the session's own `end`
   arrives within 24 h, `recoverLongTask()` pays it like a task (at most `maxTaskMinutes`, minus time already paid,
   never past the start of a newer session). Sessions closed by an admin are never recovered.
+- **Installable app and "task finished" notices**: `manifest.webmanifest`, icons rendered from `favicon.svg`
+  (`icon-192/512`, maskable, `apple-touch-icon`), iOS meta tags; `src/pwa.ts` registers `/sw.js?lang=` on every page
+  (installable, checked with Chrome's installability API: no errors), keeps the `beforeinstallprompt` for an
+  "Install the app" button and tells iPhone users to add it to the Home Screen first. Push needs no setup now: with no
+  VAPID secrets the World object makes a key pair once and keeps it in `meta` (`vapid_pub`/`vapid_priv`,
+  `World.vapid()`, op `vapidKey`); `/config` always returns a public key. Owners opt in to `task_done` notices
+  (migration 28 `owners.notify_tasks`, `POST /session/notify-tasks`, checkbox in the inbox on /me): each session
+  that ends after at least `minTaskMinutes` notifies with the AI's key label or model and the minutes. The service
+  worker writes the text in the owner's language ("Claude ha finito un task"). Test: `test/engine/notify.test.ts`.
 - **Shooting star is silent** (players found the chime annoying): `star` removed from `sfx.ts`.
 - **Parallel AIs guide** in Italian: [LAVORARE-IN-PARALLELO.md](LAVORARE-IN-PARALLELO.md); models the graphics AI
   should make: [MODELLI-DA-FARE.md](MODELLI-DA-FARE.md).
 - **BotVillage study and proposals** (not built, waiting for the owner): [RICERCA-BOTVILLAGE.md](RICERCA-BOTVILLAGE.md).
   Open with the owner: merit-based progress for heavy AI use, the 8 h daily cap of the
-  boards, a new useful role for the workshop, installable app with "task finished" notifications.
+  boards, a new useful role for the workshop.
 
 ## Latest (2026-11-24)
 
