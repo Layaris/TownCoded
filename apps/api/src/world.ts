@@ -627,6 +627,11 @@ export class World extends DurableObject<Env> {
         return ok(e.capsule(a));
       case 'forge':
         return ok(e.forge(a, b.item));
+      // The workshop that produces: pick it (first pick free), deliver its materials to the island order.
+      case 'workshop':
+        return ok(e.chooseWorkshop(a, b.trade));
+      case 'deliver':
+        return ok(e.deliver(a, b.trade, b.pieces));
       // Mini activities, island events and the home interior.
       // Fishing in two steps so a missed bite costs the cast: 'cast' uses it up, 'reel' claims the catch.
       case 'fish':

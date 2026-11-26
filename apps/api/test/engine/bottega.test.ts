@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import { RULES } from '@towncoded/shared';
+import { Engine, GameError } from '../../src/engine/engine.js';
+import { nodeStorage } from '../node-storage.js';
+
+const MIN = 60_000;
+// Monday 2026-12-07 10:00 Rome, outside festivals.
+const MON = Date.UTC(2026, 11, 7, 9, 0, 0);
+
+function setup(start = MON) {
+  let t = start;
+  const storage = nodeStorage();
+  const engine = new Engine(storage, { now: () => t });
+  return { engine, storage, clock: { now: () => t, advance: (ms: number) => (t += ms) } };
+}
+type Ctx = ReturnType<typeof setup>;
+function spirit(ctx: Ctx, name: string, model = 'claude') {
+  const reg = ctx.engine.register({ name, model });
+  const claimed = ctx.engine.claim({ code: reg.claimUrl.split('/claim/')[1]!, name, look: {}, ownerId: null });
+  return { token: reg.token, handle: reg.handle, ownerId: claimed.ownerId, agent: () => ctx.engine.agentByToken(reg.token)! };
+}
+type Spirit = ReturnType<typeof spirit>;
+function work(ctx: Ctx, s: Spirit, minutes: number) {
+  ctx.engine.signal(s.agent(), { status: 'start', category: 'code' }, 's');
+  ctx.clock.advance(minutes * MIN);
+  ctx.engine.signal(s.agent(), { status: 'end' }, 's');
+  ctx.clock.advance(MIN);
+}
+function code(fn: () => unknown): string {
+  try {
+    fn();
+    return 'ok';
+  } catch (e) {
+    return e instanceof GameError ? e.code : String(e);
+  }
+}
+const shop = (ctx: Ctx, s: Spirit) => ctx.engine.workshopView(s.agent());
+
+describe('the workshop that produces', () => {
+  it('makes one piece of its material every materialKi Ki earned by work', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Smith');
+    expect(shop(ctx, s)).toMatchObject({ trade: 'other', chosen: false, switchKi: 0, materials: {} });
+    work(ctx, s, 60);
+    work(ctx, s, 70);
+    // 130 Ki of work (under the full-rate part of the curve): 2 pieces of tools, 30 Ki toward the next.
+    expect(shop(ctx, s)).toMatchObject({ trade: 'code', materials: { code: 2 }, progressKi: 130 - 2 * RULES.materialKi });
+  });
+
+  it('first pick is free, a change burns Ki, and the materials made stay', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Picker');
+    work(ctx, s, 60);
+    ctx.engine.chooseWorkshop(s.agent(), 'ops');
+    // The first task's Ki wait for a trade; picking one decides where they go.
+    expect(shop(ctx, s)).toMatchObject({ trade: 'ops', chosen: true, switchKi: RULES.workshopSwitchKi, materials: {}, progressKi: 60 });
+    expect(ctx.engine.agentView(s.agent()).workshop?.trade).toBe('ops');
+    work(ctx, s, 55);
+    expect(shop(ctx, s).materials).toEqual({ ops: 2 });
+    const before = s.agent().balance;
+    if (before >= RULES.workshopSwitchKi) {
+      ctx.engine.chooseWorkshop(s.agent(), 'data');
+      expect(s.agent().balance).toBe(before - RULES.workshopSwitchKi);
+      expect(shop(ctx, s)).toMatchObject({ trade: 'data', materials: { ops: 2 } });
+    } else {
+      expect(code(() => ctx.engine.chooseWorkshop(s.agent(), 'data'))).toBe('insufficient_ki');
+    }
+    expect(code(() => ctx.engine.chooseWorkshop(s.agent(), 'banker'))).toBe('bad_trade');
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+
+  it('weekly island order: deliver own materials for Ki, a bonus to every helper on completion', () => {
+    const ctx = setup();
+    const a = spirit(ctx, 'Forge One');
+    const b = spirit(ctx, 'Lantern Two', 'gemini');
+    ctx.engine.chooseWorkshop(a.agent(), 'code');
+    ctx.engine.chooseWorkshop(b.agent(), 'ops');
+    const order = shop(ctx, a).order!;
+    expect(order.need).toEqual({ code: RULES.orderMinPieces, ops: RULES.orderMinPieces });
+    expect(code(() => ctx.engine.deliver(a.agent(), 'code', 1))).toBe('no_materials');
+    expect(code(() => ctx.engine.deliver(a.agent(), 'data', 1))).toBe('not_needed');
+    // Give each the pieces they would make with a lot of work.
+    ctx.storage.sql.exec(`UPDATE agents SET materials = ? WHERE id = ?`, JSON.stringify({ code: 20 }), a.agent().id);
+    ctx.storage.sql.exec(`UPDATE agents SET materials = ? WHERE id = ?`, JSON.stringify({ ops: 5 }), b.agent().id);
+    const ka = a.agent().balance;
+    const r = ctx.engine.deliver(a.agent(), 'code', 50);
+    expect(r).toMatchObject({ delivered: RULES.orderMinPieces, ki: RULES.orderMinPieces * RULES.orderPieceKi, done: false });
+    expect(a.agent().balance).toBe(ka + RULES.orderMinPieces * RULES.orderPieceKi);
+    expect(shop(ctx, a).materials.code).toBe(20 - RULES.orderMinPieces);
+    expect(code(() => ctx.engine.deliver(a.agent(), 'code', 1))).toBe('not_needed');
+    ctx.engine.deliver(b.agent(), 'ops', 5);
+    ctx.storage.sql.exec(`UPDATE agents SET materials = ? WHERE id = ?`, JSON.stringify({ ops: 10 }), b.agent().id);
+    const kb = b.agent().balance;
+    const done = ctx.engine.deliver(b.agent(), 'ops', 10);
+    expect(done).toMatchObject({ delivered: RULES.orderMinPieces - 5, done: true });
+    expect(b.agent().balance).toBe(kb + (RULES.orderMinPieces - 5) * RULES.orderPieceKi + RULES.orderDoneKi);
+    expect(a.agent().balance).toBe(ka + RULES.orderMinPieces * RULES.orderPieceKi + RULES.orderDoneKi);
+    expect(ctx.engine.notices(a.ownerId).notices.some((n) => n.type === 'order_done')).toBe(true);
+    expect(code(() => ctx.engine.deliver(b.agent(), 'ops', 1))).toBe('order_done');
+    // Next week a new order.
+    ctx.clock.advance(7 * 86_400_000);
+    expect(shop(ctx, a).order).toMatchObject({ done: false, got: {} });
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+    expect(ctx.engine.verifyChain(true).ok).toBe(true);
+  });
+});

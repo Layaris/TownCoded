@@ -82,6 +82,17 @@ export interface Activities {
   missions: DailyMissionsView;
   /** Album entry id → how many caught or harvested. */
   album: Record<string, number>;
+  workshop?: WorkshopState;
+}
+export interface WorkshopState {
+  trade: string;
+  chosen: boolean;
+  switchKi: number;
+  materials: Record<string, number>;
+  progressKi: number;
+  perPieceKi: number;
+  delivered: number;
+  order: { need: Record<string, number>; got: Record<string, number>; done: boolean; mine: number; pieceKi: number; doneKi: number; endsAt: number } | null;
 }
 export interface Interior {
   handle: string;

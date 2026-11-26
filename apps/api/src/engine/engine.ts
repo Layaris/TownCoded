@@ -75,6 +75,7 @@ import {
   STICKER_BY_ID,
   completedCollections,
   workshopOf,
+  isTrade,
   WORKSHOP_MAX,
   forgeTier,
   COLLECTION_BY_ID,
@@ -151,6 +152,10 @@ interface AgentRow extends Row {
   stretch_pinged: number;
   flag_reason: string | null;
   flag_appeal_at: number | null;
+  workshop_trade: string | null;
+  materials: string;
+  material_ki: number;
+  delivered: number;
   paid_ms: number;
   bonus_paid_ms: number;
   last_signal_at: number | null;
@@ -1035,6 +1040,10 @@ export class Engine {
     const cats = safeJson<Record<string, number>>(into.categories, {});
     for (const [k, v] of Object.entries(safeJson<Record<string, number>>(from.categories, {}))) cats[k] = (cats[k] ?? 0) + Number(v);
     this.run(`UPDATE agents SET tasks = tasks + ?, minutes = minutes + ?, categories = ? WHERE id = ?`, from.tasks, from.minutes, JSON.stringify(cats), into.id);
+    // Materials follow their maker into the spirit it is merged with (the same human), never to anyone else.
+    const mats = safeJson<Record<string, number>>(into.materials, {});
+    for (const [k, v] of Object.entries(safeJson<Record<string, number>>(from.materials, {}))) mats[k] = (mats[k] ?? 0) + Number(v);
+    this.run(`UPDATE agents SET materials = ?, delivered = delivered + ? WHERE id = ?`, JSON.stringify(mats), Number(from.delivered ?? 0), into.id);
     this.run(`DELETE FROM work_sessions WHERE agent_id = ?`, from.id);
     this.run(`DELETE FROM clan_requests WHERE agent_id = ?`, from.id);
     // A clan led by the merged spirit keeps a leader: the main spirit takes over if it has no clan, else the oldest member.
@@ -1059,7 +1068,7 @@ export class Engine {
     // Otherwise the merged spirit simply leaves its clan.
     if (from.clan_id != null && !tookOver) this.run(`UPDATE clans SET members = MAX(0, members - 1) WHERE id = ?`, from.clan_id);
     this.run(
-      `UPDATE agents SET merged_into = ?, revoked = 1, working_since = NULL, clan_id = NULL, tasks = 0, minutes = 0, categories = '{}' WHERE id = ?`,
+      `UPDATE agents SET merged_into = ?, revoked = 1, working_since = NULL, clan_id = NULL, tasks = 0, minutes = 0, categories = '{}', materials = '{}', delivered = 0 WHERE id = ?`,
       into.id,
       from.id,
     );
@@ -2118,7 +2127,17 @@ export class Engine {
       earned,
       minutes,
     );
-    if (minutes > 0) this.run(`UPDATE agents SET minutes = minutes + ? WHERE id = ?`, minutes, a.id);
+    // The workshop produces its material from the Ki earned by work (one piece every RULES.materialKi).
+    const made = earned > 0 && a.owner_id != null ? this.produce(a, earned) : null;
+    if (minutes > 0 || made) {
+      this.run(
+        `UPDATE agents SET minutes = minutes + ?, material_ki = COALESCE(?, material_ki), materials = COALESCE(?, materials) WHERE id = ?`,
+        minutes,
+        made?.materialKi ?? null,
+        made?.materials ?? null,
+        a.id,
+      );
+    }
     if (minutes > 0) this.boardAdd(a.id, Number(row?.minutes ?? 0), minutes);
     if (minutes > 0 && this.payingKey != null) {
       const before = this.get<{ minutes: number; model: string; label: string | null }>(`SELECT minutes, model, label FROM agent_keys WHERE id = ? AND agent_id = ?`, this.payingKey, a.id);
@@ -2603,7 +2622,7 @@ export class Engine {
         next: next ? { title: next.title, tasks: next.tasks } : { title: `${rank.title} ★${rankStars(a.tasks) + 1}`, tasks: RANKS[RANKS.length - 1]!.tasks + rankStars(a.tasks) * RULES.kamiStarTasks },
       },
       temperament: { id: a.archetype, name: ARCHETYPES[a.archetype as keyof typeof ARCHETYPES]?.name.en, leaning: ARCHETYPES[a.archetype as keyof typeof ARCHETYPES]?.leaning },
-      trade: tradeOf(a.categories),
+      trade: tradeOf(a),
       founder: a.founder_no,
       wearing: { outfit: a.outfit, head: a.head, accessory: a.accessory },
       wardrobe: wearables,
@@ -3707,7 +3726,148 @@ export class Engine {
       },
       missions: this.dailyMissions(a.id),
       album: this.album(a.owner_id),
+      workshop: this.workshopView(a),
     };
+  }
+
+  // ---------------------------------------------------------------------------
+  // The workshop that produces, and weekly island orders.
+
+  /** New material pieces for `earned` Ki of work (the materials JSON and the Ki left toward the next piece). */
+  private produce(a: AgentRow, earned: number): { materialKi: number; materials: string } | null {
+    const fresh = this.get<{ categories: string; workshop_trade: string | null; materials: string; material_ki: number }>(
+      `SELECT categories, workshop_trade, materials, material_ki FROM agents WHERE id = ?`,
+      a.id,
+    )!;
+    // Before its first task a spirit has no trade yet: the Ki wait and become pieces once it has one.
+    const trade = tradeOf(fresh);
+    const total = Number(fresh.material_ki) + earned;
+    const pieces = trade == null ? 0 : Math.floor(total / RULES.materialKi);
+    const mats = safeJson<Record<string, number>>(fresh.materials, {});
+    if (pieces > 0 && trade != null) mats[trade] = (mats[trade] ?? 0) + pieces;
+    return { materialKi: total - pieces * RULES.materialKi, materials: JSON.stringify(mats) };
+  }
+
+  workshopView(agent: AgentRow) {
+    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+    const plot = this.plotOf(a.owner_id ?? -1);
+    return {
+      trade: tradeOf(a) ?? 'other',
+      chosen: a.workshop_trade != null,
+      switchKi: a.workshop_trade != null ? RULES.workshopSwitchKi : 0,
+      materials: safeJson<Record<string, number>>(a.materials, {}),
+      progressKi: Number(a.material_ki),
+      perPieceKi: RULES.materialKi,
+      delivered: Number(a.delivered),
+      order: plot ? this.orderView(plot.island_id, a.id) : null,
+    };
+  }
+
+  /** Picks the workshop (and so the material it makes). The first pick is free; changing later burns Ki. */
+  chooseWorkshop(agent: AgentRow, tradeRaw: unknown) {
+    if (!isTrade(tradeRaw)) fail(400, 'bad_trade', `trade must be one of: ${Object.keys(TRADES).join(', ')}.`);
+    const trade = tradeRaw as string;
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (a.owner_id == null) fail(403, 'not_claimed', 'Only a claimed spirit has a workshop.');
+      if (a.workshop_trade === trade) return this.workshopView(a);
+      const cost = a.workshop_trade != null ? RULES.workshopSwitchKi : 0;
+      if (cost > 0) {
+        if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+        if (a.balance < cost) fail(409, 'insufficient_ki', `Changing workshop costs ${cost} Ki.`);
+        this.transfer('workshop', `agent:${a.id}`, 'burn', cost, `workshop ${trade}`);
+      }
+      this.run(`UPDATE agents SET workshop_trade = ? WHERE id = ?`, trade, a.id);
+      this.audit(`agent:${a.id}`, 'workshop', trade);
+      this.markDirty(this.islandOfAgent(a));
+      return this.workshopView(a);
+    });
+  }
+
+  /**
+   * This week's order of an island: the materials of the workshops its residents run (the most common kinds
+   * first), sized by how many run each one. Until the first delivery it follows the residents' choices; the
+   * first delivery fixes it for the week.
+   */
+  private islandOrder(islandId: number, persist = false): { week: number; need: Record<string, number>; got: Record<string, number>; done_at: number | null } {
+    const week = weekNumber(this.now(), this.tz);
+    const row = this.get<{ need: string; got: string; done_at: number | null }>(`SELECT need, got, done_at FROM island_orders WHERE island_id = ? AND week = ?`, islandId, week);
+    if (row) return { week, need: safeJson(row.need, {}), got: safeJson(row.got, {}), done_at: row.done_at };
+    const counts = new Map<string, number>();
+    for (const r of this.all<{ categories: string; workshop_trade: string | null }>(
+      `SELECT a.categories, a.workshop_trade FROM plots p JOIN agents a ON a.owner_id = p.owner_id
+        WHERE p.island_id = ? AND a.merged_into IS NULL AND a.revoked = 0`,
+      islandId,
+    )) {
+      const t = tradeOf(r) ?? 'other';
+      counts.set(t, (counts.get(t) ?? 0) + 1);
+    }
+    const need: Record<string, number> = {};
+    for (const [t, n] of [...counts].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).slice(0, RULES.orderTrades)) {
+      need[t] = Math.max(RULES.orderMinPieces, n * RULES.orderPiecesPerWorkshop);
+    }
+    if (persist) this.run(`INSERT OR IGNORE INTO island_orders (island_id, week, need) VALUES (?, ?, ?)`, islandId, week, JSON.stringify(need));
+    return { week, need, got: {}, done_at: null };
+  }
+
+  private orderView(islandId: number, agentId: number) {
+    const o = this.islandOrder(islandId);
+    const mine = this.get<{ pieces: number }>(`SELECT pieces FROM order_deliveries WHERE island_id = ? AND week = ? AND agent_id = ?`, islandId, o.week, agentId);
+    return {
+      need: o.need,
+      got: o.got,
+      done: o.done_at != null,
+      mine: Number(mine?.pieces ?? 0),
+      pieceKi: RULES.orderPieceKi,
+      doneKi: RULES.orderDoneKi,
+      endsAt: weekStart(this.now(), this.tz) + 7 * 86_400_000,
+    };
+  }
+
+  /** Delivers own materials to this week's island order: Ki per piece, and a bonus to everyone who helped once it is complete. */
+  deliver(agent: AgentRow, tradeRaw: unknown, piecesRaw: unknown) {
+    if (!isTrade(tradeRaw)) fail(400, 'bad_trade', `trade must be one of: ${Object.keys(TRADES).join(', ')}.`);
+    const trade = tradeRaw as string;
+    const want = Math.floor(Number(piecesRaw ?? 1));
+    if (!Number.isFinite(want) || want < 1 || want > 1000) fail(400, 'bad_pieces', 'pieces must be a whole number from 1.');
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (a.owner_id == null) fail(403, 'not_claimed', 'Only a claimed spirit can deliver.');
+      const plot = this.plotOf(a.owner_id);
+      if (!plot) fail(409, 'no_plot', 'Your spirit has no island yet.');
+      const islandId = plot!.island_id;
+      const o = this.islandOrder(islandId, true);
+      if (o.done_at != null) fail(409, 'order_done', 'This week\u2019s order is already complete.');
+      const left = Number(o.need[trade] ?? 0) - Number(o.got[trade] ?? 0);
+      if (left <= 0) fail(409, 'not_needed', 'The island does not need this material this week.');
+      const mats = safeJson<Record<string, number>>(a.materials, {});
+      const n = Math.min(want, left, Number(mats[trade] ?? 0));
+      if (n <= 0) fail(409, 'no_materials', 'You have none of this material: your workshop makes it while your AI works.');
+      mats[trade] = Number(mats[trade]) - n;
+      o.got[trade] = Number(o.got[trade] ?? 0) + n;
+      const done = Object.entries(o.need).every(([t, need]) => Number(o.got[t] ?? 0) >= Number(need));
+      this.run(`UPDATE agents SET materials = ?, delivered = delivered + ? WHERE id = ?`, JSON.stringify(mats), n, a.id);
+      this.run(`UPDATE island_orders SET got = ?, done_at = ? WHERE island_id = ? AND week = ?`, JSON.stringify(o.got), done ? this.now() : null, islandId, o.week);
+      this.run(
+        `INSERT INTO order_deliveries (island_id, week, agent_id, pieces) VALUES (?, ?, ?, ?)
+         ON CONFLICT(island_id, week, agent_id) DO UPDATE SET pieces = pieces + excluded.pieces`,
+        islandId,
+        o.week,
+        a.id,
+        n,
+      );
+      this.transfer('order', 'mint', `agent:${a.id}`, n * RULES.orderPieceKi, `${n} ${trade}`);
+      if (done) {
+        for (const d of this.all<{ agent_id: number }>(`SELECT agent_id FROM order_deliveries WHERE island_id = ? AND week = ? AND pieces > 0`, islandId, o.week)) {
+          this.transfer('order', 'mint', `agent:${d.agent_id}`, RULES.orderDoneKi, 'island order complete');
+          this.notifyAgentOwner(d.agent_id, 'order_done', { ki: RULES.orderDoneKi });
+        }
+        this.event(islandId, 'order_done', a.id, {});
+      }
+      this.markDirty(islandId);
+      return { delivered: n, ki: n * RULES.orderPieceKi, done, workshop: this.workshopView(a) };
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -4799,8 +4959,8 @@ export class Engine {
       ki: a.balance,
       founderNo: a.founder_no,
       archetype: a.archetype,
-      trade: tradeOf(a.categories),
-      workshop: workshopOf(safeJson<Record<string, number>>(a.categories, {})),
+      trade: tradeOf(a),
+      workshop: shopOf(a),
       look: parseLookSafe(a.look),
       outfit: a.outfit,
       head: a.head,
@@ -5587,8 +5747,15 @@ export function trimCounts(cats: Record<string, number>, total: number): Record<
   return Object.fromEntries(parts.filter((p) => p.n > 0).map((p) => [p.k, p.n]));
 }
 
-function tradeOf(categories: string): string | null {
-  return workshopOf(safeJson<Record<string, number>>(categories, {}))?.trade ?? null;
+/** The spirit's trade: the workshop its human picked, or else the category its AI works in most. */
+function tradeOf(a: { categories: string; workshop_trade?: string | null }): string | null {
+  return a.workshop_trade ?? workshopOf(safeJson<Record<string, number>>(a.categories, {}))?.trade ?? null;
+}
+
+/** The workshop shown on the island: levels from every task, trade as tradeOf(). */
+function shopOf(a: { categories: string; workshop_trade?: string | null }) {
+  const w = workshopOf(safeJson<Record<string, number>>(a.categories, {}));
+  return w && a.workshop_trade ? { ...w, trade: a.workshop_trade } : w;
 }
 
 function hexBytes(b: Uint8Array): string {

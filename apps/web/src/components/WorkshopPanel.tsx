@@ -1,0 +1,97 @@
+import { useState } from 'react';
+import { MATERIALS, TRADES, WORKSHOP_NAMES } from '@towncoded/shared';
+import { ApiError, type WorkshopState } from '../api';
+import { askConfirm } from './ConfirmHost';
+import { useLang } from '../i18n';
+
+/**
+ * The workshop that produces: the human picks it, it makes its material while the AI works, and the
+ * materials go to the island's weekly order (they can never be given or sold).
+ */
+export function WorkshopPanel({ w, act }: { w: WorkshopState; act: (body: Record<string, unknown>) => Promise<unknown> }) {
+  const { t, lang } = useLang();
+  const b = t.bottega;
+  const [picking, setPicking] = useState(!w.chosen);
+  const [msg, setMsg] = useState<string | null>(null);
+  const run = async (body: Record<string, unknown>, ok?: string) => {
+    setMsg(null);
+    try {
+      await act(body);
+      if (ok) setMsg(ok);
+    } catch (e) {
+      setMsg(e instanceof ApiError ? e.message : t.common.error);
+    }
+  };
+  const mat = (trade: string) => `${MATERIALS[trade]?.icon ?? '📦'} ${MATERIALS[trade]?.[lang] ?? trade}`;
+  const owned = Object.entries(w.materials).filter(([, n]) => n > 0);
+  const choose = async (trade: string) => {
+    if (w.switchKi > 0 && !(await askConfirm(b.confirmSwitch(WORKSHOP_NAMES[trade]?.[lang] ?? trade, w.switchKi)))) return;
+    await run({ action: 'workshop', trade });
+    setPicking(false);
+  };
+  return (
+    <div className="panel stack" style={{ padding: 12, gap: 8 }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <b>
+          🛠️ {WORKSHOP_NAMES[w.trade]?.[lang] ?? w.trade}
+        </b>
+        <button className="btn small" onClick={() => setPicking(!picking)} aria-expanded={picking}>
+          {b.change}
+        </button>
+      </div>
+      <p className="faint" style={{ margin: 0, fontSize: 13 }}>{b.makes(mat(w.trade), w.perPieceKi)}</p>
+      <div className="level-next">
+        <span className="bar small">
+          <span style={{ width: `${Math.min(100, (w.progressKi / w.perPieceKi) * 100)}%` }} />
+        </span>
+        <span className="faint">{b.progress(w.progressKi, w.perPieceKi)}</span>
+      </div>
+      {picking && (
+        <div className="stack" style={{ gap: 4 }}>
+          <span className="faint" style={{ fontSize: 13 }}>{w.switchKi > 0 ? b.chooseCost(w.switchKi) : b.chooseFree}</span>
+          <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
+            {Object.keys(TRADES).map((trade) => (
+              <button key={trade} className={`btn small${trade === w.trade ? ' primary' : ''}`} onClick={() => void choose(trade)}>
+                {WORKSHOP_NAMES[trade]?.[lang]} · {MATERIALS[trade]?.icon}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div>
+        <b style={{ fontSize: 14 }}>{b.stock}</b>
+        <p style={{ margin: '2px 0 0' }}>{owned.length ? owned.map(([k, n]) => `${mat(k)} × ${n}`).join(' · ') : <span className="faint">{b.none}</span>}</p>
+      </div>
+      <div>
+        <b style={{ fontSize: 14 }}>{b.order}</b>
+        {!w.order || Object.keys(w.order.need).length === 0 ? (
+          <p className="faint" style={{ margin: 0 }}>{b.orderNone}</p>
+        ) : (
+          <div className="stack" style={{ gap: 4, marginTop: 4 }}>
+            {Object.entries(w.order.need).map(([trade, need]) => {
+              const got = w.order!.got[trade] ?? 0;
+              const have = w.materials[trade] ?? 0;
+              const n = Math.min(have, need - got);
+              return (
+                <div key={trade} className="row" style={{ justifyContent: 'space-between', gap: 6 }}>
+                  <span>
+                    {mat(trade)}: {got}/{need}
+                  </span>
+                  {!w.order!.done && n > 0 && (
+                    <button className="btn small primary" onClick={() => void run({ action: 'deliver', trade, pieces: n }, b.thanks(n * w.order!.pieceKi))}>
+                      {b.deliver(n)}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+            {w.order.done ? <p style={{ margin: 0 }}>{b.orderDone(w.order.doneKi)}</p> : null}
+            {w.order.mine > 0 && <p className="faint" style={{ margin: 0, fontSize: 13 }}>{b.mine(w.order.mine)}</p>}
+            <p className="faint" style={{ margin: 0, fontSize: 12 }}>{b.reward(w.order.pieceKi, w.order.doneKi)}</p>
+          </div>
+        )}
+      </div>
+      {msg && <p className="faint" style={{ margin: 0 }} role="status">{msg}</p>}
+    </div>
+  );
+}

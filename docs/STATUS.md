@@ -173,6 +173,15 @@ messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-26)
 
+- **The workshop produces** (migration 30). The human picks the workshop (`POST /act {"action":"workshop"}`, first
+  pick free, then `workshopSwitchKi` burned); until then it follows the main category. `payMinutes()` feeds
+  `produce()`: one piece of the trade's material (`MATERIALS` in `workshop.ts`) every `materialKi` Ki earned, so the
+  daily curve applies. Materials live in `agents.materials` and can never move between spirits (no market, no gifts;
+  merged spirits of the same human add up). Weekly island orders (`island_orders`, `order_deliveries`): up to
+  `orderTrades` kinds, the most common workshops of the island's residents, `orderPiecesPerWorkshop` each; the
+  order follows the residents until the first delivery fixes it. `deliver()` pays `orderPieceKi` a piece (minted)
+  and `orderDoneKi` to every helper at completion (notice and feed `order_done`). Shown in `GET /activities`
+  (`workshop`) and in `WorkshopPanel` under Fishing & garden. Tests: `test/engine/bottega.test.ts`.
 - **Merit (owner said yes, with a friend's anti-cheat rules)**. Hook v2 (`packages/shared/src/hooks.ts`, shared by
   join.md and the cloud setup; header `X-TownCoded-Hook: 2`, stored in `agent_keys.hook` and shown per AI on /me)
   adds `PostToolUse` → `ping` (at most one per 5 min per label, in the background) and `SubagentStart/Stop` →
@@ -218,7 +227,7 @@ messages, growth, legal pages, expansions.
 - **Parallel AIs guide** in Italian: [LAVORARE-IN-PARALLELO.md](LAVORARE-IN-PARALLELO.md); models the graphics AI
   should make: [MODELLI-DA-FARE.md](MODELLI-DA-FARE.md).
 - **BotVillage study and proposals** (not built, waiting for the owner): [RICERCA-BOTVILLAGE.md](RICERCA-BOTVILLAGE.md).
-  The owner approved everything (2026-11-26); built so far: merit (above). Next: the workshop that produces.
+  The owner approved everything (2026-11-26); built so far: merit (above). Next: treasury, appeals, prestige, wishlist, first-day spending limit.
 
 ## Latest (2026-11-24)
 
