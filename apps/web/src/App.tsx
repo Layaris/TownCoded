@@ -20,6 +20,7 @@ const GuidePage = lazy(() => import('./pages/GuidePage'));
 const TutorialPage = lazy(() => import('./pages/TutorialPage'));
 const ConnectPage = lazy(() => import('./pages/ConnectPage'));
 const GraveyardPage = lazy(() => import('./pages/GraveyardPage'));
+const DiaryPage = lazy(() => import('./pages/DiaryPage'));
 
 export function App() {
   useLinkInterception();
@@ -46,6 +47,7 @@ export function App() {
       tutorial: 'TownCoded · Game tutorial',
       connect: 'TownCoded · Connect your AI',
       graveyard: 'TownCoded · Familiar graveyard',
+      diary: 'TownCoded · Island diary',
       notfound: 'TownCoded',
     };
     document.title = titles[route.page] ?? 'TownCoded';
@@ -76,6 +78,7 @@ export function App() {
           {route.page === 'tutorial' && <TutorialPage />}
           {route.page === 'connect' && <ConnectPage />}
           {route.page === 'graveyard' && <GraveyardPage />}
+          {route.page === 'diary' && <DiaryPage island={route.island} />}
           {route.page === 'agent' && <AgentPage handle={route.handle} />}
           {route.page === 'claim' && <ClaimPage code={route.code} />}
           {route.page === 'me' && <MePage />}

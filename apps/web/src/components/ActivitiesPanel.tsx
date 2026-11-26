@@ -5,6 +5,7 @@ import { api, ApiError, type Activities } from '../api';
 import { duration, useLang } from '../i18n';
 import { WorkshopPanel } from './WorkshopPanel';
 import { WishlistPanel } from './WishlistPanel';
+import { ChallengeCard } from './ChallengeCard';
 import { play, sfxLabel, useSfx } from '../sfx';
 
 type Rod = 'idle' | 'waiting' | 'bite' | 'reeling';
@@ -271,6 +272,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
           ))}
         </div>
       )}
+      {data.challenge && <ChallengeCard c={data.challenge} me={handle} />}
       {data.workshop && <WorkshopPanel w={data.workshop} act={post} />}
       {data.wishlist && <WishlistPanel w={data.wishlist} act={post} />}
     </div>

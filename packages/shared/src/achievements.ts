@@ -21,6 +21,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   A('gardener', '🌸', 'Green thumb', 'Pollice verde', 'Own 5 decorations or pets.', 'Possiedi 5 decorazioni o animali.'),
   A('merchant', '🏮', 'First sale', 'Prima vendita', 'Sell something at the market.', 'Vendi qualcosa al mercato.'),
   A('benefactor', '🎁', 'Benefactor', 'Benefattore', 'Give 500 Ki to public works.', 'Dona 500 Ki alle opere pubbliche.'),
+  A('challenge_winner', '🏅', 'Challenge winner', 'Vincitore della sfida', 'Win a weekly challenge.', 'Vinci una sfida settimanale.'),
   A('raid_hero', '⚔️', 'Yokai hunter', 'Cacciatore di yokai', 'Help defeat a weekly yokai.', 'Aiuta a sconfiggere uno yokai settimanale.'),
   A('raid_mvp', '🥇', 'Raid champion', 'Campione del raid', 'Deal the most damage to a defeated yokai.', 'Infliggi più danni a uno yokai sconfitto.'),
   A('daikichi', '🎋', 'Great blessing', 'Grande fortuna', 'Draw a Great Blessing at the shrine.', 'Pesca una Grande Fortuna al santuario.'),

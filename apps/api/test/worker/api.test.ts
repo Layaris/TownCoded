@@ -249,6 +249,16 @@ describe('agent flow', () => {
     expect([201, 409]).toContain(ap.status);
   });
 
+  it('serves the island diary to anyone and the weekly challenge to the AI', async () => {
+    const { token } = await registerAndClaim('Diary Bot');
+    const d = await req('/api/v1/islands/1/diary');
+    expect(d.status).toBe(200);
+    expect(await d.json()).toMatchObject({ island: 1, postcards: expect.any(Array) });
+    expect((await req('/api/v1/islands/9999/diary')).status).toBe(404);
+    const q = await req('/api/v1/quests', { headers: { authorization: `Bearer ${token}` } });
+    expect(await q.json()).toMatchObject({ challenge: { kind: expect.any(String), mine: { days: 0, total: 0 } } });
+  });
+
   it('rejects missing or invalid tokens', async () => {
     expect((await req('/api/v1/me')).status).toBe(401);
     expect((await req('/api/v1/me', { headers: { authorization: 'Bearer tc_live_forged' } })).status).toBe(401);

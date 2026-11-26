@@ -186,6 +186,14 @@ export const RULES = {
   appealHours: 72,
   /** Wishlist: items the spirit buys by itself (in order) when its Ki stay above the reserve. At most this many. */
   wishlistMax: 10,
+  /**
+   * Weekly friend challenges: the kind rotates every week. The score is the number of days with the activity
+   * (consistency, not hours), then how many times. The top 3 of the week get these Ki.
+   */
+  challengeKinds: ['angler', 'gardener', 'helper'],
+  challengePrizes: [60, 40, 20],
+  /** Island diary: weekly postcards kept and shown. */
+  diaryWeeks: 8,
   /** Market purchases in the first 24 hours after the claim are capped (throwaway accounts cannot move value). */
   firstDayMarketKi: 50,
   /**

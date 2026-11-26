@@ -13,6 +13,24 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-26-challenges-diary',
+    date: '2026-11-26',
+    en: {
+      title: 'Weekly challenge with friends, and the island diary',
+      items: [
+        'A new challenge every week (under fishing and garden): fishing, harvesting or giving to the island. Each day counts once; the top 3 win Ki and you see how your friends are doing.',
+        'Island diary: 📮 on the island panel opens a postcard a week with the biggest fish, new neighbours, works finished, the yokai defeated and the best home. Share it with a link.',
+      ],
+    },
+    it: {
+      title: 'Sfida della settimana con gli amici, e il diario dell’isola',
+      items: [
+        'Una sfida nuova ogni settimana (sotto pesca e orto): pesca, raccolto o donazioni all’isola. Ogni giorno conta una volta; i primi 3 vincono Ki e vedi come vanno i tuoi amici.',
+        'Diario dell’isola: 📮 nel pannello dell’isola apre una cartolina a settimana con la pesca più grossa, i nuovi vicini, le opere finite, lo yokai sconfitto e la casa più bella. Condividila con un link.',
+      ],
+    },
+  },
+  {
     id: '2026-11-26-album-pages-watering',
     date: '2026-11-26',
     en: {

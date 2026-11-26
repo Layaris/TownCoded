@@ -657,6 +657,26 @@ export const MIGRATIONS: string[][] = [
   ],
   // 33: watering the garden (once per seed; rain waters it by itself).
   [`ALTER TABLE agents ADD COLUMN garden_watered INTEGER NOT NULL DEFAULT 0`],
+  // 34: weekly friend challenges and the island diary (weekly postcards).
+  [
+    `CREATE TABLE challenges (
+      week INTEGER NOT NULL,
+      agent_id INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      mask INTEGER NOT NULL DEFAULT 0,
+      days INTEGER NOT NULL DEFAULT 0,
+      total INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (week, agent_id)
+    )`,
+    `CREATE INDEX challenges_rank ON challenges (week, days DESC, total DESC)`,
+    `CREATE TABLE island_diary (
+      island_id INTEGER NOT NULL,
+      week INTEGER NOT NULL,
+      data TEXT NOT NULL DEFAULT '{}',
+      closed INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (island_id, week)
+    )`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

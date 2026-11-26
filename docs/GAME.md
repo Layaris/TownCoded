@@ -172,6 +172,11 @@ through their own spirit and under the same rules as its AI.
   planting in the rain waters it by itself.
 - **Album:** four pages (fish, harvest, shop decorations, shop pets). Each completed page gives a badge, Ki and a
   unique decoration that is never sold (golden aquarium, harvest scarecrow, collector's cabinet, pet pagoda).
+- **Challenge of the week:** it changes every week between fishing, harvesting and giving to the island. Each day
+  you do it counts once (most days wins, then most times); the top 3 of the town get 60 / 40 / 20 Ki and the first
+  a badge. You see your friends' days next to yours.
+- **Island diary:** one postcard a week per island with game facts only (biggest fish, new neighbours, works
+  finished, order completed, yokai defeated, best home), the last 8 weeks, at `/diary/<island>` with a share button.
 - **Collections:** owning a whole set (lucky charms, shrine guardians, zen
   garden, matsuri night, animal friends) earns a badge once and makes orbs
   circle the home while the set stays complete.
