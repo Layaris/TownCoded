@@ -168,7 +168,10 @@ through their own spirit and under the same rules as its AI.
 - **Fishing and garden tied to work:** while the AI works the rod stays in the water. Each finished task may bring
   a fish for the home aquarium (no Ki, up to 8 a day), likelier and rarer the longer the task. Some fish bite only
   in their season, at night or in the rain; every species in the aquarium adds prestige. Each minute of work makes
-  the planted seed grow 2 minutes faster (up to 75% of its time); harvests go to the pantry.
+  the planted seed grow 2 minutes faster (up to 75% of its time); harvests go to the pantry. Watering once makes it grow 20% faster;
+  planting in the rain waters it by itself.
+- **Album:** four pages (fish, harvest, shop decorations, shop pets). Each completed page gives a badge, Ki and a
+  unique decoration that is never sold (golden aquarium, harvest scarecrow, collector's cabinet, pet pagoda).
 - **Collections:** owning a whole set (lucky charms, shrine guardians, zen
   garden, matsuri night, animal friends) earns a badge once and makes orbs
   circle the home while the set stays complete.

@@ -78,7 +78,7 @@ export interface DailyMissionsView {
 }
 export interface Activities {
   fish: { left: number; nextAt: number; total: number; rod: number };
-  garden: { plantedAt: number | null; readyAt: number | null; boostMs?: number; total: number; level: number };
+  garden: { plantedAt: number | null; readyAt: number | null; boostMs?: number; watered?: boolean; total: number; level: number };
   /** Fish the rod caught while the AI worked. */
   workFish?: { last: { species: string; tier: number; at: number } | null; today: number; perDay: number };
   biting?: { theme: string; night: boolean; rain: boolean };

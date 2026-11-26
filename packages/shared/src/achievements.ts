@@ -46,6 +46,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   A('daily_regular', '📅', 'Every day', 'Ogni giorno', 'Finish all daily missions on 7 days.', 'Completa tutte le missioni del giorno in 7 giorni.'),
   A('fish_album', '📖', 'Fish album', 'Album dei pesci', 'Catch every kind of fish.', 'Pesca ogni tipo di pesce.'),
   A('crop_album', '🧺', 'Harvest album', 'Album del raccolto', 'Harvest every kind of crop.', 'Raccogli ogni tipo di ortaggio.'),
+  A('decor_album', '🏮', 'Decoration album', 'Album delle decorazioni', 'Own every shop decoration once.', 'Possiedi almeno una volta ogni decorazione del negozio.'),
+  A('pet_album', '🐾', 'Pet album', 'Album degli animali', 'Own every shop pet once.', 'Possiedi almeno una volta ogni animale del negozio.'),
   A('event_goer', '🎐', 'Event goer', 'Sempre presente', 'Take part in 5 surprise island events.', 'Partecipa a 5 eventi a sorpresa sull’isola.'),
   A('weekly_podium', '🏅', 'Weekly podium', 'Podio settimanale', 'Finish in the top 3 of the weekly board.', 'Arriva tra i primi 3 della classifica della settimana.'),
   A('set_lucky_charms', '🎎', 'Lucky charms', 'Portafortuna', 'Own daruma, maneki-neko, teru teru bozu and onigiri lamp.', 'Possiedi daruma, maneki-neko, teru teru bozu e lampada onigiri.'),

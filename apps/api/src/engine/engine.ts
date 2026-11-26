@@ -5,6 +5,7 @@ import {
   dailyMissionsFor,
   FISH,
   CROPS,
+  ALBUM_PAGES,
   fishBiting,
   EXPEDITION_DESTS,
   levelFor,
@@ -162,6 +163,7 @@ interface AgentRow extends Row {
   wishlist: string;
   wish_reserve: number;
   garden_boost: number;
+  garden_watered: number;
   pantry: string;
   work_catch: string | null;
   paid_ms: number;
@@ -231,6 +233,7 @@ export class Engine {
     this.makeGoodLostPay();
     this.clearOldRuleFlags();
     this.clearFlagsForMerit();
+    this.albumPrizesForOldPages();
     if (this.meta('prestige_v1') !== '1') {
       this.tx(() => {
         this.refreshPrestige();
@@ -2748,7 +2751,7 @@ export class Engine {
       level,
       build: plot?.build_item ? { item: plot.build_item, tier: plot.build_tier, done: plot.build_done, need: plot.build_need } : null,
       festival: this.festivalView(),
-      items: ITEMS.filter((i) => !i.capsule && !i.forgedFrom && isReleased(i.expansion, this.now())).map((i) => {
+      items: ITEMS.filter((i) => !i.capsule && !i.forgedFrom && !i.album && isReleased(i.expansion, this.now())).map((i) => {
         const blocked = this.purchaseBlock(a, i.id, level, plot, owned);
         const sold = i.supply ? this.soldCount(i.id) : null;
         return {
@@ -2808,6 +2811,7 @@ export class Engine {
     }
     if (item.capsule) return 'capsule_only';
     if (item.forgedFrom) return 'forge_only';
+    if (item.album) return 'album_only';
     if (item.festival && !festivalAt(this.now())) return 'festival_only';
     if (level < item.minLevel) return `rank_${RANKS[item.minLevel]!.id}_required`;
     if (item.supply && this.soldCount(item.id) >= item.supply) return 'sold_out';
@@ -3756,16 +3760,26 @@ export class Engine {
         if (a.garden_at != null) fail(409, 'garden_busy', 'Something is already growing.');
         if (a.balance < RULES.gardenSeedCost) fail(409, 'insufficient_ki', `Seeds cost ${RULES.gardenSeedCost} Ki.`);
         this.transfer('garden', `agent:${a.id}`, 'burn', RULES.gardenSeedCost, 'seeds');
-        this.run(`UPDATE agents SET garden_at = ?, garden_notified = 0, garden_boost = 0 WHERE id = ?`, this.now(), a.id);
+        // Rain waters the new seed by itself.
+        const rain = this.fishMoment().rain;
+        const water = rain ? Math.floor(this.growMs(Number(a.garden_total)) * RULES.gardenWaterBoost) : 0;
+        this.run(`UPDATE agents SET garden_at = ?, garden_notified = 0, garden_boost = ?, garden_watered = ? WHERE id = ?`, this.now(), water, rain ? 1 : 0, a.id);
         this.missionBump(a.id, 'garden', 1);
-        result = { planted: true, readyAt: this.now() + this.growMs(Number(a.garden_total)) };
+        result = { planted: true, watered: rain, readyAt: this.now() + this.growMs(Number(a.garden_total)) - water };
+      } else if (actionRaw === 'water') {
+        // Watering once makes the seed grow faster; in the rain it is already watered.
+        if (readyAt == null) fail(409, 'garden_empty', 'Plant something first.');
+        if (Number(a.garden_watered)) fail(409, 'already_watered', 'Already watered: it only needs it once.');
+        const water = Math.floor(this.growMs(Number(a.garden_total)) * RULES.gardenWaterBoost);
+        this.run(`UPDATE agents SET garden_boost = garden_boost + ?, garden_watered = 1 WHERE id = ?`, water, a.id);
+        result = { watered: true, readyAt: this.gardenReadyAt({ ...a, garden_boost: Number(a.garden_boost) + water }) };
       } else if (actionRaw === 'harvest') {
         if (readyAt == null) fail(409, 'garden_empty', 'Plant something first.');
         if (this.now() < readyAt!) fail(409, 'garden_growing', `Not ready yet: ready at ${iso(readyAt!)}.`);
         const [lo, hi] = RULES.gardenHarvest;
         const ki = lo! + randomInt(hi! - lo! + 1) + RULES.gardenLevelKiBonus[level]!;
         this.transfer('garden', 'mint', `agent:${a.id}`, ki, 'harvest');
-        this.run(`UPDATE agents SET garden_at = NULL, garden_boost = 0, garden_total = garden_total + 1 WHERE id = ?`, a.id);
+        this.run(`UPDATE agents SET garden_at = NULL, garden_boost = 0, garden_watered = 0, garden_total = garden_total + 1 WHERE id = ?`, a.id);
         if (Number(a.garden_total) + 1 >= 10) this.award(a.id, 'green_thumb', plot!.island_id);
         // Which crop came up: weighted, cosmetic (for the album).
         // A better garden (more harvests) grows the rare crops (the last two) more often.
@@ -3783,7 +3797,7 @@ export class Engine {
         const levelNow = levelFor(Number(a.garden_total) + 1, RULES.gardenLevels);
         const amulet = this.amuletRoll(a, 'garden', plot!.island_id);
         result = { harvested: true, ki, crop, newCrop, gardenLevel: levelNow, gardenUp: levelNow > level, amulet };
-      } else fail(400, 'bad_action', 'action must be plant or harvest.');
+      } else fail(400, 'bad_action', 'action must be plant, water or harvest.');
       this.markDirty(plot!.island_id);
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
       return { ok: true, ...result!, balance };
@@ -3821,6 +3835,7 @@ export class Engine {
   }
 
   activities(agent: AgentRow) {
+    this.tx(() => this.syncOwnedAlbum(this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!));
     const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
     const day = dayKey(this.now(), this.tz);
     const count = a.fish_day === day ? Number(a.fish_count) : 0;
@@ -3835,6 +3850,7 @@ export class Engine {
         plantedAt: a.garden_at,
         readyAt: this.gardenReadyAt(a),
         boostMs: Number(a.garden_boost),
+        watered: Number(a.garden_watered) === 1,
         total: a.garden_total,
         level: levelFor(Number(a.garden_total), RULES.gardenLevels),
       },
@@ -4094,7 +4110,7 @@ export class Engine {
     const items = [...new Set(list.map(String))];
     for (const id of items) {
       const item = ITEM_BY_ID.get(id);
-      if (!item || item.slot === 'home' || item.capsule || item.forgedFrom) fail(400, 'bad_item', `Not a shop decoration, pet or clothing: ${id.slice(0, 40)}.`);
+      if (!item || item.slot === 'home' || item.capsule || item.forgedFrom || item.album) fail(400, 'bad_item', `Not a shop decoration, pet or clothing: ${id.slice(0, 40)}.`);
     }
     const reserve = Math.max(0, Math.min(1_000_000, Math.floor(Number(reserveRaw ?? 0)) || 0));
     return this.tx(() => {
@@ -4213,20 +4229,59 @@ export class Engine {
       this.run(`UPDATE album SET count = count + 1 WHERE owner_id = ? AND entry = ?`, a.owner_id, entry);
       return false;
     }
-    for (const [list, badge] of [
-      [FISH, 'fish_album'],
-      [CROPS, 'crop_album'],
-    ] as const) {
-      if (!list.some((e) => e.id === entry)) continue;
-      const have = Number(
-        this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM album WHERE owner_id = ? AND entry IN (${list.map(() => '?').join(',')})`, a.owner_id, ...list.map((e) => e.id))!.n,
-      );
-      if (have >= list.length && !this.get(`SELECT 1 FROM badges WHERE agent_id = ? AND badge = ?`, a.id, badge)) {
-        this.award(a.id, badge, islandId);
-        this.transfer('album', 'mint', `agent:${a.id}`, RULES.albumReward, badge);
-      }
-    }
+    for (const page of ALBUM_PAGES) if (page.entries.includes(entry)) this.albumPageCheck(a, page, islandId);
     return true;
+  }
+
+  /** A completed album page gives its badge, its prize decoration and Ki, once per spirit. */
+  private albumPageCheck(a: AgentRow, page: (typeof ALBUM_PAGES)[number], islandId: number | null): void {
+    if (a.owner_id == null || this.get(`SELECT 1 FROM badges WHERE agent_id = ? AND badge = ?`, a.id, page.badge)) return;
+    const have = Number(
+      this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM album WHERE owner_id = ? AND entry IN (${page.entries.map(() => '?').join(',')})`, a.owner_id, ...page.entries)!.n,
+    );
+    if (have < page.entries.length) return;
+    this.award(a.id, page.badge, islandId);
+    this.transfer('album', 'mint', `agent:${a.id}`, RULES.albumReward, page.badge);
+    this.givePrize(a.owner_id, page.prize);
+    this.notify(a.owner_id, 'album_page', { agent: a.handle, name: a.name, page: page.id, item: page.prize });
+  }
+
+  /** Puts an album prize on the human's plot storage (once: a second copy is never given). */
+  private givePrize(ownerId: number, item: string): void {
+    if (this.get(`SELECT 1 FROM inventory WHERE owner_id = ? AND item = ?`, ownerId, item)) return;
+    this.run(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, NULL, ?)`, item, ownerId, this.now());
+  }
+
+  /**
+   * Decorations and pets count in the album once owned: the human's current items are added when the album is
+   * looked at (new entries only), and the decor and pet pages are checked.
+   */
+  private syncOwnedAlbum(a: AgentRow): void {
+    if (a.owner_id == null) return;
+    const ids = this.all<{ item: string }>(`SELECT DISTINCT item FROM inventory WHERE owner_id = ?`, a.owner_id).map((r) => `item:${r.item}`);
+    const pages = ALBUM_PAGES.filter((p) => p.id === 'decor' || p.id === 'pets');
+    let fresh = false;
+    for (const id of ids) {
+      if (!pages.some((p) => p.entries.includes(id))) continue;
+      if (this.run(`INSERT OR IGNORE INTO album (owner_id, entry, count, first_at) VALUES (?, ?, 1, ?)`, a.owner_id, id, this.now()) > 0) fresh = true;
+    }
+    if (fresh) for (const p of pages) this.albumPageCheck(a, p, this.islandOfAgent(a));
+  }
+
+  /** Album pages finished before prizes existed (fish and crops): their prize, once. No Ki moves. */
+  private albumPrizesForOldPages(): void {
+    if (this.meta('album_prizes_v1') === '1') return;
+    this.tx(() => {
+      for (const page of ALBUM_PAGES) {
+        for (const r of this.all<{ owner_id: number }>(
+          `SELECT DISTINCT a.owner_id FROM badges b JOIN agents a ON a.id = b.agent_id WHERE b.badge = ? AND a.owner_id IS NOT NULL`,
+          page.badge,
+        )) {
+          this.givePrize(Number(r.owner_id), page.prize);
+        }
+      }
+      this.setMeta('album_prizes_v1', '1');
+    });
   }
 
   album(ownerId: number | null): Record<string, number> {

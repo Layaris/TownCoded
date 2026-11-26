@@ -256,6 +256,7 @@ v1.post('/act', (c) => call(c, 'agentAct', body(c)));
 v1.get('/fishing', (c) => call(c, 'agentFishing'));
 v1.post('/fishing', (c) => call(c, 'agentAct', { ...body(c), action: 'fish' }));
 v1.post('/garden/plant', (c) => call(c, 'agentAct', { action: 'garden', step: 'plant' }));
+v1.post('/garden/water', (c) => call(c, 'agentAct', { action: 'garden', step: 'water' }));
 v1.post('/garden/harvest', (c) => call(c, 'agentAct', { action: 'garden', step: 'harvest' }));
 v1.post('/gifts/claim', (c) => call(c, 'agentDailyGift'));
 v1.get('/quests', (c) => call(c, 'agentQuests'));

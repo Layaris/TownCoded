@@ -655,6 +655,8 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE daily ADD COLUMN work_fish INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE expeditions ADD COLUMN dest TEXT NOT NULL DEFAULT 'forest'`,
   ],
+  // 33: watering the garden (once per seed; rain waters it by itself).
+  [`ALTER TABLE agents ADD COLUMN garden_watered INTEGER NOT NULL DEFAULT 0`],
 ];
 
 export function migrate(storage: Storage): void {

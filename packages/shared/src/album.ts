@@ -1,4 +1,5 @@
 import type { SeasonTheme } from './rules.js';
+import { ITEMS } from './catalog.js';
 
 /** When a fish bites: only in this season, only at night, only in the rain (all that are set must hold). */
 export interface FishWhen {
@@ -83,4 +84,26 @@ export const GARDENS: readonly { icon: string; name: { en: string; it: string } 
   { icon: '🏡', name: { en: 'Greenhouse', it: 'Serra' } },
   { icon: '⛩', name: { en: 'Temple garden', it: 'Giardino del tempio' } },
   { icon: '✨', name: { en: 'Spirit garden', it: 'Orto degli spiriti' } },
+];
+
+/**
+ * Album pages. Fish and crops are caught and harvested; decorations and pets count once owned (any time since
+ * the page opened). A completed page gives its badge, its prize decoration (Item.album) and RULES.albumReward Ki.
+ * Limited editions and festival items are left out so every page can be completed.
+ */
+export interface AlbumPage {
+  id: 'fish' | 'crops' | 'decor' | 'pets';
+  icon: string;
+  badge: string;
+  prize: string;
+  /** Album entry keys: fish and crop ids, or `item:<id>` for owned items. */
+  entries: readonly string[];
+}
+const collectable = (slot: 'decor' | 'pet') =>
+  ITEMS.filter((i) => i.slot === slot && !i.capsule && !i.forgedFrom && !i.album && !i.supply && !i.festival && !i.expansion).map((i) => `item:${i.id}`);
+export const ALBUM_PAGES: readonly AlbumPage[] = [
+  { id: 'fish', icon: '🎣', badge: 'fish_album', prize: 'album_aquarium', entries: FISH.map((f) => f.id) },
+  { id: 'crops', icon: '🌱', badge: 'crop_album', prize: 'album_scarecrow', entries: CROPS.map((c) => c.id) },
+  { id: 'decor', icon: '🏮', badge: 'decor_album', prize: 'album_cabinet', entries: collectable('decor') },
+  { id: 'pets', icon: '🐾', badge: 'pet_album', prize: 'album_kennel', entries: collectable('pet') },
 ];

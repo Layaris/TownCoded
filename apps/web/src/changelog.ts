@@ -13,6 +13,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-26-album-pages-watering',
+    date: '2026-11-26',
+    en: {
+      title: 'Album pages with unique prizes, and watering',
+      items: [
+        'The album (📖 under fishing and garden) now has four pages: fish, harvest, decorations and pets.',
+        'Each completed page gives a badge, Ki and a unique decoration that is never sold. Pages you had already finished get their prize now.',
+        'Water your seed once and it grows faster. In the rain it is already watered.',
+      ],
+    },
+    it: {
+      title: 'Album a pagine con premi unici, e l’orto da annaffiare',
+      items: [
+        'L’album (📖 sotto pesca e orto) ora ha quattro pagine: pesci, raccolto, decorazioni e animali.',
+        'Ogni pagina completata dà un distintivo, Ki e una decorazione unica che non si vende. Chi aveva già finito una pagina riceve ora il suo premio.',
+        'Annaffia il seme una volta e cresce più in fretta. Sotto la pioggia è già annaffiato.',
+      ],
+    },
+  },
+  {
     id: '2026-11-26-fish-garden-expeditions',
     date: '2026-11-26',
     en: {
