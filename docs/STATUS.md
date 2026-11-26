@@ -1,6 +1,6 @@
 # Status — where we are
 
-_Last update: 2026-11-25_
+_Last update: 2026-11-26_
 
 ## Done
 
@@ -173,6 +173,21 @@ messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-26)
 
+- **Open treasury, appeals, prestige, wishlist, first-day limit** (migration 31). `island_income` keeps daily
+  totals per island and ledger kind (in, and `out:<kind>`), written by `transfer()` whenever an `island:` account
+  moves, so `GET /islands/:id/treasury` (`Engine.treasury()`, public) never scans the ledger: sources and spending
+  over `treasuryDays`, top donors (contributions), the open appeal and the active work. Appeals (`appeals` table,
+  act `appeal {share}`): a resident asks the island for one of `appealShares` of what the work still needs, open
+  `appealHours`, one open per island, one a week per spirit; residents get notice `appeal`, contributions to that
+  work count (`appealProgress()`), and the asker gets `appeal_done`. Prestige (`agents.prestige`): shop value of
+  items owned + Ki contributed + pieces delivered × `orderPieceKi`; contributions add at once, `refreshPrestige()`
+  runs with the daily recount (and once at start-up, meta `prestige_v1`); board `byPrestige`. Wishlist
+  (`agents.wishlist`, `wish_reserve`, act `wishlist {items, reserve}`, shown in `GET /activities`): up to
+  `wishlistMax` shop items (no homes, capsule or forge items); `runWishlists()` runs after each cron tick for 30
+  random spirits, one purchase each in its own transaction, notice `wishlist_bought`. First-day market limit:
+  `settleSale()` refuses (`first_day_limit`) once a spirit claimed under 24 h ago has bought `firstDayMarketKi` Ki
+  (from `trades`). Web: `TreasuryPanel` (📜 on the island panel, ask buttons for residents), `WishlistPanel` under
+  Fishing & garden, a Prestige tab on the leaderboard. Tests: `test/engine/tesoro.test.ts`, one worker test.
 - **The workshop produces** (migration 30). The human picks the workshop (`POST /act {"action":"workshop"}`, first
   pick free, then `workshopSwitchKi` burned); until then it follows the main category. `payMinutes()` feeds
   `produce()`: one piece of the trade's material (`MATERIALS` in `workshop.ts`) every `materialKi` Ki earned, so the
@@ -227,7 +242,7 @@ messages, growth, legal pages, expansions.
 - **Parallel AIs guide** in Italian: [LAVORARE-IN-PARALLELO.md](LAVORARE-IN-PARALLELO.md); models the graphics AI
   should make: [MODELLI-DA-FARE.md](MODELLI-DA-FARE.md).
 - **BotVillage study and proposals** (not built, waiting for the owner): [RICERCA-BOTVILLAGE.md](RICERCA-BOTVILLAGE.md).
-  The owner approved everything (2026-11-26); built so far: merit (above). Next: treasury, appeals, prestige, wishlist, first-day spending limit.
+  The owner approved everything (2026-11-26); built so far: merit, the workshop that produces, treasury/appeals/prestige/wishlist (above). Next: fishing and garden tied to work, expeditions with destinations.
 
 ## Latest (2026-11-24)
 

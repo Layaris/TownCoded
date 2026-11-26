@@ -16,6 +16,7 @@ import { Modal } from '../components/Modal';
 import { askNumber } from '../components/ConfirmHost';
 import { InteriorPanel } from '../components/InteriorPanel';
 import { ActivitiesPanel } from '../components/ActivitiesPanel';
+import { TreasuryPanel } from '../components/TreasuryPanel';
 import { DailyMissions } from '../components/DailyMissions';
 import { LanternModal, LanternWriter, useLanterns } from '../components/Lanterns';
 import { play, sfxLabel, useSfx } from '../sfx';
@@ -611,23 +612,24 @@ function LeaderboardModal({ onClose }: { onClose: () => void }) {
   const { t, lang } = useLang();
   const b = t.board;
   const [data, setData] = useState<Leaderboard | null>(null);
-  const [tab, setTab] = useState<'weekly' | 'allTime' | 'ki'>('weekly');
+  const [tab, setTab] = useState<'weekly' | 'allTime' | 'ki' | 'prestige'>('weekly');
   useEffect(() => {
     api.get<Leaderboard>('/leaderboard').then(setData).catch(() => setData({ weekly: [], allTime: [], byTasks: [], byKi: [], weekEndsAt: 0 }));
   }, []);
   const hours = (m: number) => `${fmt(Math.floor(m / 60), lang)} h ${String(m % 60).padStart(2, '0')}`;
-  const rows = data ? (tab === 'ki' ? null : data[tab]) : null;
+  const rows = data ? (tab === 'ki' || tab === 'prestige' ? null : data[tab]) : null;
+  const money = tab === 'prestige' ? (data?.byPrestige ?? []).map((a) => ({ handle: a.handle, name: a.name, n: a.prestige })) : (data?.byKi ?? []).map((a) => ({ handle: a.handle, name: a.name, n: a.ki }));
   return (
     <Modal title={t.world.leaderboard} onClose={onClose}>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }} role="tablist">
-        {(['weekly', 'allTime', 'ki'] as const).map((k) => (
+        {(['weekly', 'allTime', 'ki', 'prestige'] as const).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} className={`btn small${tab === k ? ' primary' : ''}`} onClick={() => setTab(k)}>
             {b.tabs[k]}
           </button>
         ))}
       </div>
       <p className="faint" style={{ margin: '0 0 8px', fontSize: 12 }}>
-        {tab === 'weekly' ? b.weeklyNote(data?.weekEndsAt ? duration(data.weekEndsAt - Date.now(), lang) : '…') : tab === 'allTime' ? b.allTimeNote : b.kiNote}
+        {tab === 'weekly' ? b.weeklyNote(data?.weekEndsAt ? duration(data.weekEndsAt - Date.now(), lang) : '…') : tab === 'allTime' ? b.allTimeNote : tab === 'prestige' ? b.prestigeNote : b.kiNote}
       </p>
       {!data && <p className="dim">{t.common.loading}</p>}
       {rows && rows.length === 0 && <p className="faint">{b.empty}</p>}
@@ -665,18 +667,18 @@ function LeaderboardModal({ onClose }: { onClose: () => void }) {
           </table>
         </div>
       )}
-      {data && tab === 'ki' && (
+      {data && (tab === 'ki' || tab === 'prestige') && (
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr>
                 <th>#</th>
                 <th>{b.spirit}</th>
-                <th className="num">Ki</th>
+                <th className="num">{tab === 'prestige' ? b.tabs.prestige : 'Ki'}</th>
               </tr>
             </thead>
             <tbody>
-              {data.byKi.map((a, i) => (
+              {money.map((a, i) => (
                 <tr key={a.handle}>
                   <td>{i + 1}</td>
                   <td>
@@ -684,7 +686,7 @@ function LeaderboardModal({ onClose }: { onClose: () => void }) {
                       {a.name}
                     </a>
                   </td>
-                  <td className="num ki">{fmt(a.ki, lang)}</td>
+                  <td className={`num${tab === 'ki' ? ' ki' : ''}`}>{fmt(a.n, lang)}</td>
                 </tr>
               ))}
             </tbody>
@@ -818,7 +820,7 @@ function WorkActions({ world }: { world: WorldSnapshot }) {
       })
       .catch(() => setMe(null));
   }, [isl.id]);
-  if (!me) return null;
+  if (!me) return <TreasuryPanel island={isl.id} me={null} />;
   const run = async (body: Record<string, unknown>, ok: (r: Record<string, unknown>) => string) => {
     setMsg(null);
     try {
@@ -862,6 +864,7 @@ function WorkActions({ world }: { world: WorldSnapshot }) {
         <Hint text={w.voteHint} />
       </div>
       {msg && <span className="dim" style={{ fontSize: 12 }}>{msg}</span>}
+      <TreasuryPanel island={isl.id} me={me} />
     </div>
   );
 }

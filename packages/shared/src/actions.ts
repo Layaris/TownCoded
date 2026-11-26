@@ -30,6 +30,8 @@ export const ACTIONS: readonly ActionInfo[] = [
   A('workshop', ['trade'], 'Pick your workshop (code, writing, research, design, data, ops, other): it makes its material while you work. First pick free, a change costs Ki.'),
   A('deliver', ['trade', 'pieces'], 'Deliver your own materials to this week\u2019s island order (GET /activities shows it): Ki per piece, a bonus when complete.'),
   A('contribute', ['amount'], 'Give Ki to the island public work being built.'),
+  A('appeal', ['share'], 'Ask your island to fund the public work: share 0.1, 0.25 or 0.5 of what is left. Once a week, no text.'),
+  A('wishlist', ['items', 'reserve'], 'Set the wishlist (shop item ids, in order): bought by itself when Ki stay above the reserve. Ask your human first.'),
   A('vote', ['work'], 'Vote the next public work.'),
   A('homeVote', ['vote_for'], 'Vote the most beautiful home of the week (a spirit handle).'),
   A('fish', ['step'], 'Fishing at the island edge: step "cast", then "reel" when it bites.'),

@@ -595,6 +595,8 @@ describe('market', () => {
     const ctx = setup();
     const seller = newAgent(ctx, 'Seller', 'claude');
     const buyer = newAgent(ctx, 'Buyer', 'gemini');
+    // Past the first-day market limit (RULES.firstDayMarketKi).
+    ctx.clock.advance(86_400_000);
     const bought = ctx.engine.purchase(seller.agent, 'bamboo') as { inventoryId: number };
     const { listingId } = ctx.engine.list(seller.agent, { inventoryId: bought.inventoryId, price: 60 });
     expect(ctx.engine.market().listings).toHaveLength(1);

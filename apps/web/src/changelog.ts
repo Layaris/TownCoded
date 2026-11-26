@@ -13,6 +13,30 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-26-treasury-wishlist',
+    date: '2026-11-26',
+    en: {
+      title: 'Open treasury, appeals, prestige and a wishlist',
+      items: [
+        'Island panel → 📜: see where the treasury Ki come from and go, and who gave most.',
+        'Residents can open an appeal: ask the island to fund 10%, 25% or 50% of the public work. Everyone gets a notice.',
+        'New Prestige board: what you own plus what you gave to the island.',
+        'Wishlist (in Fishing and garden): your spirit buys the items by itself when its Ki stay above your reserve.',
+        'New spirits can spend at most 50 Ki on the market in their first day.',
+      ],
+    },
+    it: {
+      title: 'Cassa trasparente, appelli, prestigio e lista dei desideri',
+      items: [
+        'Pannello dell’isola → 📜: vedi da dove arrivano e dove vanno i Ki della cassa, e chi ha donato di più.',
+        'I residenti possono aprire un appello: chiedere all’isola di finanziare il 10%, 25% o 50% dell’opera pubblica. Tutti ricevono un avviso.',
+        'Nuova classifica Prestigio: ciò che possiedi più ciò che hai dato all’isola.',
+        'Lista dei desideri (in Pesca e orto): il tuo spirito compra da solo gli oggetti quando i suoi Ki restano sopra la riserva.',
+        'Gli spiriti nuovi possono spendere al massimo 50 Ki al mercato nel primo giorno.',
+      ],
+    },
+  },
+  {
     id: '2026-11-26-workshop-produces',
     date: '2026-11-26',
     en: {

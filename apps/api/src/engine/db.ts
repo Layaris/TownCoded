@@ -620,6 +620,33 @@ export const MIGRATIONS: string[][] = [
       PRIMARY KEY (island_id, week, agent_id)
     )`,
   ],
+  // 31: prestige (what a spirit owns plus what it gave, refreshed daily), the wishlist, island appeals.
+  [
+    `ALTER TABLE agents ADD COLUMN prestige INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE agents ADD COLUMN wishlist TEXT NOT NULL DEFAULT '[]'`,
+    `ALTER TABLE agents ADD COLUMN wish_reserve INTEGER NOT NULL DEFAULT 0`,
+    `CREATE TABLE appeals (
+      id INTEGER PRIMARY KEY,
+      island_id INTEGER NOT NULL,
+      agent_id INTEGER NOT NULL,
+      work_id TEXT NOT NULL,
+      share REAL NOT NULL,
+      goal INTEGER NOT NULL,
+      raised INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      ends_at INTEGER NOT NULL,
+      done INTEGER NOT NULL DEFAULT 0
+    )`,
+    `CREATE INDEX appeals_island ON appeals (island_id, ends_at)`,
+    // The treasury's daily totals by kind (in and out), so the public treasury page never scans the ledger.
+    `CREATE TABLE island_income (
+      island_id INTEGER NOT NULL,
+      day TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      ki INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (island_id, day, kind)
+    )`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

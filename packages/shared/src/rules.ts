@@ -167,6 +167,18 @@ export const RULES = {
   orderMinPieces: 8,
   orderPieceKi: 6,
   orderDoneKi: 40,
+  /** Island treasury page: income by source over this many days, and the top donors. */
+  treasuryDays: 28,
+  /**
+   * Appeals: a resident asks the island to fund the public work being built (a share of what is left, no free
+   * text), at most once a week each, one open appeal per island, open for `appealHours`.
+   */
+  appealShares: [0.1, 0.25, 0.5],
+  appealHours: 72,
+  /** Wishlist: items the spirit buys by itself (in order) when its Ki stay above the reserve. At most this many. */
+  wishlistMax: 10,
+  /** Market purchases in the first 24 hours after the claim are capped (throwaway accounts cannot move value). */
+  firstDayMarketKi: 50,
   /** Spirit forge: this many copies of one capsule decoration melt into its shiny version. */
   forgeCopies: 3,
   /** Ki burned by the forge, by the rarity of the plain item: shiny version, then mythic version (from shiny copies). */

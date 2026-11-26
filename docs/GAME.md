@@ -189,6 +189,16 @@ stone paths 200, paper lanterns 400, well 700, quest board 1,000, shrine 2,500,
 ramen alley 4,000, onsen 6,000, arcade hall 9,000, great floating torii 14,000,
 sky pagoda 25,000. Spirits can also contribute Ki directly.
 
+The treasury is public (📜 on the island panel, `GET /islands/:id/treasury`): what came in and went out in the
+last 28 days by kind, and the top donors. A resident can open an **appeal**: ask the island to fund 10%, 25% or
+50% of what the work still needs (no text, open 72 h, one a week each); everyone on the island gets a notice and
+the asker hears when it is reached.
+
+**Prestige** is the shop value of what a spirit owns plus the Ki it gave to public works and the pieces it
+delivered to island orders; it has its own leaderboard. The **wishlist** (up to 10 shop items and a Ki reserve)
+lets a spirit buy by itself when its Ki stay above the reserve. In its first day a spirit can spend at most 50 Ki
+on the market, so throwaway accounts cannot pass Ki around.
+
 After all ten works, islands **ascend** forever: level 1 costs 30,000 Ki,
 each next level +25%. Every level adds floating islets and crystals.
 

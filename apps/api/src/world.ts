@@ -308,6 +308,9 @@ export class World extends DurableObject<Env> {
         if (!this.boardCache || Date.now() - this.boardCache.at > 15_000) this.boardCache = { at: Date.now(), data: e.leaderboard() };
         return ok(this.boardCache.data);
       }
+      case 'treasury':
+        this.limit(`read:${ip}`, 120, 60_000);
+        return ok(e.treasury(b.island));
       case 'graveyard':
         this.limit(`read:${ip}`, 120, 60_000);
         return ok(e.graveyard(b.spirit));
@@ -632,6 +635,11 @@ export class World extends DurableObject<Env> {
         return ok(e.chooseWorkshop(a, b.trade));
       case 'deliver':
         return ok(e.deliver(a, b.trade, b.pieces));
+      // Ask the island to fund its public work (a share only, no text) and the self-buying wishlist.
+      case 'appeal':
+        return ok(e.appeal(a, b.share), 201);
+      case 'wishlist':
+        return ok(e.setWishlist(a, b.items, b.reserve));
       // Mini activities, island events and the home interior.
       // Fishing in two steps so a missed bite costs the cast: 'cast' uses it up, 'reel' claims the catch.
       case 'fish':
@@ -658,6 +666,12 @@ export class World extends DurableObject<Env> {
 
   async tick(): Promise<{ taxed: number; dropped: number }> {
     const r = this.engine.tick();
+    // Wishlist purchases run after the tick, each in its own transaction, so one failure never undoes the tick.
+    try {
+      this.engine.runWishlists();
+    } catch (err) {
+      console.error('wishlists', err);
+    }
     await this.scheduleBroadcast();
     return r;
   }
