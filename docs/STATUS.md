@@ -173,6 +173,18 @@ messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-26)
 
+- **Shrine games, Ki only** (migration 35). `RULES.games`: locked until `minDays` after the claim and `minTasks`
+  tasks; `dailyCap` Ki a day in all games (`game_daily`); the AI (`byAi`, `POST /act` or `/games/play` with a token)
+  plays only if the human set `agents.ai_bet_cap` (human-only action `aiBets`, capped by `aiCapMax`); `houseCut` of
+  every stake goes to the island treasury (`game_cut`). Pooled games keep their Ki in a new ledger account
+  `pot:<game>` (table `pots`, counted by `audit_supply()`): carp race every evening at `raceHour` (winners share the
+  pot by stake, otherwise it rolls over) and the lottery (`lotteryTicket` 150 Ki, `lotteryMaxTickets` a week, Sunday
+  `lotteryHour`, the pot also takes `lotteryTaxShare` of each island's week of offerings from `island_income`).
+  Instant games burn the stake after the cut and mint fair odds on a win (rps, festival-only dice), so the expected
+  loss is exactly the cut; the crate gives an album fish by `crateOdds`. Draws run in `tick()` and before each play
+  (`settleGames()`). The engine takes an injectable `pick(n, what)` for tests. Public `GET /games` (odds, pots, pools,
+  last results and plays), `GET /games/me`, `GET /session/games/:handle`; web page `/games` (⛩ on the island panel).
+  Tests: `test/engine/giochi.test.ts`.
 - **Weekly friend challenges and the island diary** (migration 34). `challenges` (week, agent, kind, day bitmask,
   days, total): the kind rotates every week through `RULES.challengeKinds` (angler: manual and work fish; gardener:
   harvests; helper: donations, each counts once whatever the amount). Most days wins, then most times.

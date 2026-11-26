@@ -581,6 +581,13 @@ export class World extends DurableObject<Env> {
       }
       case 'agentQuests':
         return ok(e.questsOf(this.agent(cx)));
+      case 'games':
+        this.limit(`read:${ip}`, 120, 60_000);
+        return ok(e.gamesView(null));
+      case 'agentGames':
+        return ok(e.gamesView(this.agent(cx)));
+      case 'sessionGames':
+        return ok(e.gamesView(e.ownedAgentRow(this.owner(cx), b.handle)));
       case 'agentDailyGift': {
         // The human's daily gift, claimed by their AI for this spirit (same rules as the website).
         const a = this.agent(cx);
@@ -655,6 +662,13 @@ export class World extends DurableObject<Env> {
         return ok(e.appeal(a, b.share), 201);
       case 'wishlist':
         return ok(e.setWishlist(a, b.items, b.reserve));
+      // Shrine games of chance (Ki only). The AI plays only within the daily cap its human allowed.
+      case 'play':
+        this.limit(`play:${ip}`, 30, 60_000);
+        return ok(e.playGame(a, b.game, { pick: b.pick, stake: b.stake, tickets: b.tickets }, !human));
+      case 'aiBets':
+        if (!human) throw new GameError(403, 'humans_only', 'Only your human can let you play the shrine games.');
+        return ok(e.setAiBetCap(a, b.cap));
       // Mini activities, island events and the home interior.
       // Fishing in two steps so a missed bite costs the cast: 'cast' uses it up, 'reel' claims the catch.
       case 'fish':

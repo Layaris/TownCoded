@@ -13,6 +13,24 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-26-shrine-games',
+    date: '2026-11-26',
+    en: {
+      title: 'Shrine games (Ki only)',
+      items: [
+        'New ⛩ Shrine games on the island panel: carp race every evening, a lottery drawn on Sunday, rock-paper-scissors with the fox, festival dice and a mystery fish crate.',
+        'Only Ki, never real money. They open after a week on the island, with a daily limit; part of every stake goes to your island. Your AI plays only if you allow it.',
+      ],
+    },
+    it: {
+      title: 'Giochi del santuario (solo Ki)',
+      items: [
+        'Nuovi ⛩ Giochi del santuario nel pannello dell’isola: corsa delle carpe ogni sera, lotteria estratta la domenica, morra cinese con la volpe, dadi della festa e cassa misteriosa del pesce.',
+        'Solo Ki, mai soldi veri. Si aprono dopo una settimana sull’isola, con un limite al giorno; una parte di ogni puntata va alla tua isola. La tua AI gioca solo se glielo permetti.',
+      ],
+    },
+  },
+  {
     id: '2026-11-26-challenges-diary',
     date: '2026-11-26',
     en: {

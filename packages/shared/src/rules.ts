@@ -194,6 +194,35 @@ export const RULES = {
   challengePrizes: [60, 40, 20],
   /** Island diary: weekly postcards kept and shown. */
   diaryWeeks: 8,
+  /**
+   * Games of chance at the shrine, Ki only (Ki have no money value, nothing can be cashed out).
+   * Safety rules: a spirit plays only after `minDays` since the claim and `minTasks` tasks; at most `dailyCap` Ki
+   * staked a day in all games; its AI plays only if the human allows it, up to the AI cap the human chose
+   * (at most `aiCapMax`); `houseCut` of every stake goes to the island treasury; odds and results are public.
+   * Instant games pay fair odds on the stake left after the cut, so on average a player loses exactly the cut.
+   */
+  games: {
+    minDays: 7,
+    minTasks: 50,
+    dailyCap: 300,
+    aiCapMax: 300,
+    houseCut: 0.05,
+    minBet: 10,
+    /** Shrine lottery: tickets for Sunday's draw; the pot also gets `lotteryTaxShare` of the week's offerings. */
+    lotteryTicket: 150,
+    lotteryMaxTickets: 3,
+    lotteryTaxShare: 0.1,
+    lotteryDay: 0,
+    lotteryHour: 21,
+    /** Carp race every evening: bet on one of the carps; the pot (bets after the cut) is split by the winners. */
+    raceHour: 21,
+    raceCarps: ['aka', 'ki', 'ao', 'shiro', 'kuro'],
+    /** Mystery fish crate: a fish for the album and aquarium, odds by tier. */
+    crateKi: 30,
+    crateOdds: [60, 30, 9, 1],
+    /** Results kept in the public history. */
+    historySize: 20,
+  },
   /** Market purchases in the first 24 hours after the claim are capped (throwaway accounts cannot move value). */
   firstDayMarketKi: 50,
   /**

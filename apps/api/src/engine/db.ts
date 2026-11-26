@@ -677,6 +677,33 @@ export const MIGRATIONS: string[][] = [
       PRIMARY KEY (island_id, week)
     )`,
   ],
+  // 35: games of chance at the shrine (Ki only): pots held between draws, bets, daily stakes, public results.
+  [
+    `ALTER TABLE agents ADD COLUMN ai_bet_cap INTEGER NOT NULL DEFAULT 0`,
+    `CREATE TABLE pots (game TEXT PRIMARY KEY, ki INTEGER NOT NULL DEFAULT 0 CHECK (ki >= 0))`,
+    `CREATE TABLE bets (
+      id INTEGER PRIMARY KEY,
+      game TEXT NOT NULL,
+      round INTEGER NOT NULL DEFAULT 0,
+      agent_id INTEGER NOT NULL,
+      pick TEXT NOT NULL DEFAULT '',
+      stake INTEGER NOT NULL,
+      payout INTEGER,
+      by_ai INTEGER NOT NULL DEFAULT 0,
+      at INTEGER NOT NULL
+    )`,
+    `CREATE INDEX bets_round ON bets (game, round)`,
+    `CREATE INDEX bets_agent ON bets (agent_id, at)`,
+    `CREATE TABLE game_daily (
+      agent_id INTEGER NOT NULL,
+      day TEXT NOT NULL,
+      staked INTEGER NOT NULL DEFAULT 0,
+      ai_staked INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (agent_id, day)
+    )`,
+    `CREATE TABLE game_results (id INTEGER PRIMARY KEY, game TEXT NOT NULL, round INTEGER NOT NULL, at INTEGER NOT NULL, data TEXT NOT NULL DEFAULT '{}')`,
+    `CREATE INDEX game_results_game ON game_results (game, id)`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

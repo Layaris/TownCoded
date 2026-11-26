@@ -261,6 +261,10 @@ v1.post('/garden/water', (c) => call(c, 'agentAct', { action: 'garden', step: 'w
 v1.post('/garden/harvest', (c) => call(c, 'agentAct', { action: 'garden', step: 'harvest' }));
 v1.post('/gifts/claim', (c) => call(c, 'agentDailyGift'));
 v1.get('/quests', (c) => call(c, 'agentQuests'));
+// Shrine games (Ki only): public odds and results; the AI's own caps; a play (only if the human allowed it).
+v1.get('/games', (c) => call(c, 'games', {}, { token: null }));
+v1.get('/games/me', (c) => call(c, 'agentGames'));
+v1.post('/games/play', (c) => call(c, 'agentAct', { ...body(c), action: 'play' }));
 v1.post('/clans/kick', (c) => call(c, 'clanKick', body(c)));
 
 // Humans (session cookie)
@@ -325,6 +329,7 @@ v1.post('/session/wear', (c) => call(c, 'sessionWear', body(c), { token: null })
 v1.get('/session/trade/:handle', (c) => call(c, 'sessionTrade', { handle: c.req.param('handle') }, { token: null }));
 v1.post('/session/act', (c) => call(c, 'sessionAct', body(c), { token: null }));
 v1.get('/session/forge/:handle', (c) => call(c, 'sessionForge', { handle: c.req.param('handle') }, { token: null }));
+v1.get('/session/games/:handle', (c) => call(c, 'sessionGames', { handle: c.req.param('handle') }, { token: null }));
 v1.get('/session/activities/:handle', (c) => call(c, 'sessionActivities', { handle: c.req.param('handle') }, { token: null }));
 v1.get('/interior/:handle', (c) => call(c, 'interior', { handle: c.req.param('handle') }));
 v1.post('/session/clan', (c) => call(c, 'sessionClan', body(c), { token: null }));
