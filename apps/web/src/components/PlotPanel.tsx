@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { COLLECTIONS, ITEM_BY_ID, RULES } from '@towncoded/shared';
+import { COLLECTIONS, EXPEDITION_DESTS, ITEM_BY_ID, RULES } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { duration, fmt, useLang } from '../i18n';
 import { RARITY } from './feed';
@@ -75,7 +75,7 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
         <span className="row" style={{ gap: 4 }}>
           {away ? (
             i.awayUntil! <= Date.now() && (
-              <button className="btn small primary" onClick={() => act({ action: 'collect', inventory_id: i.id }, (r) => p.capsuleGot(name(String(r.item)), RARITY[lang][String(r.rarity)] ?? ''))}>
+              <button className="btn small primary" onClick={() => act({ action: 'collect', inventory_id: i.id }, (r) => (r.empty ? p.cameBackEmpty : p.capsuleGot(name(String(r.item)), RARITY[lang][String(r.rarity)] ?? '')))}>
                 🎁 {p.collect}
               </button>
             )
@@ -97,9 +97,20 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
                 )
               )}
               {def?.slot === 'pet' && left > 0 && (
-                <button className="btn small" onClick={() => act({ action: 'expedition', inventory_id: i.id })}>
-                  🧭 {p.expedition}
-                </button>
+                <select
+                  className="input"
+                  style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }}
+                  value=""
+                  aria-label={p.expedition}
+                  onChange={(e) => e.target.value && void act({ action: 'expedition', inventory_id: i.id, destination: e.target.value })}
+                >
+                  <option value="">🧭 {p.expedition}</option>
+                  {Object.entries(EXPEDITION_DESTS).map(([id, d]) => (
+                    <option key={id} value={id}>
+                      {p.dests[id]?.(d.hours) ?? id}
+                    </option>
+                  ))}
+                </select>
               )}
               {def?.tradable && (
                 <button

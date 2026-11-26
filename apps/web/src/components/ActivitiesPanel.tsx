@@ -187,6 +187,22 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
           {rodLabel}
         </button>
         {rod === 'idle' && !fishOut && <p className="faint" style={{ margin: '8px 0 0', fontSize: 13 }}>{a.fishHow}</p>}
+        {data.biting && (
+          <p className="faint" style={{ margin: '6px 0 0', fontSize: 12 }}>
+            {a.bitingNow([data.biting.night ? a.night : a.day, data.biting.rain ? a.rain : '', a.seasons[data.biting.theme] ?? ''].filter(Boolean).join(' · '))}
+          </p>
+        )}
+        {data.workFish && (
+          <div className="manage" style={{ marginTop: 8, fontSize: 13 }}>
+            <b>🎏 {a.workRod}</b>
+            <p className="faint" style={{ margin: '2px 0 0' }}>{a.workRodHow(data.workFish.today, data.workFish.perDay)}</p>
+            {data.workFish.last && (
+              <p style={{ margin: '2px 0 0' }}>
+                {a.workRodLast(`${ALBUM_BY_ID.get(data.workFish.last.species)?.icon ?? '🐟'} ${ALBUM_BY_ID.get(data.workFish.last.species)?.name[lang] ?? data.workFish.last.species}`, duration(Math.max(0, now - data.workFish.last.at), lang))}
+              </p>
+            )}
+          </div>
+        )}
       </div>
       <div className="panel" style={{ padding: 12 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -201,6 +217,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
             <ResultCard r={gardenOut} />
           </div>
         )}
+        {growing && g.boostMs ? <p className="faint" style={{ margin: '0 0 6px', fontSize: 12 }}>{a.boosted(duration(g.boostMs, lang))}</p> : null}
         <ol className="garden-steps">
           <li className={step === 0 ? 'on' : 'done'}>{a.step1(RULES.gardenSeedCost)}</li>
           <li className={step === 1 ? 'on' : step > 1 ? 'done' : ''}>{a.step2(RULES.gardenLevelHours[g.level]!)}</li>
@@ -221,6 +238,14 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
           </div>
         )}
       </div>
+      {data.pantry && Object.keys(data.pantry).length > 0 && (
+        <p className="faint" style={{ margin: 0, fontSize: 13 }}>
+          🧺 {a.pantry}:{' '}
+          {Object.entries(data.pantry)
+            .map(([id, n]) => `${ALBUM_BY_ID.get(id)?.icon ?? '🥕'} ${ALBUM_BY_ID.get(id)?.name[lang] ?? id} ×${n}`)
+            .join(' · ')}
+        </p>
+      )}
       <button className="btn small" onClick={() => setShowAlbum((v) => !v)}>
         📖 {a.album(Object.keys(data.album).length, FISH.length + CROPS.length)}
       </button>
@@ -273,7 +298,7 @@ function Level({ icon, name, level, max, next, unit, hint }: { icon: string; nam
   );
 }
 
-const ALBUM_ILLUSTRATIONS = new Set([
+const ALBUM_ILLUSTRATIONS = new Set<string>([
   'cabbage', 'carp', 'corn', 'cucumber', 'daikon', 'dragon_koi', 'ebi', 'eggplant', 'kame', 'koi',
   'medaka', 'namazu', 'sawagani', 'strawberry', 'sweet_potato', 'tomato', 'yamame',
 ]);

@@ -1,3 +1,12 @@
+import type { SeasonTheme } from './rules.js';
+
+/** When a fish bites: only in this season, only at night, only in the rain (all that are set must hold). */
+export interface FishWhen {
+  theme?: SeasonTheme;
+  night?: boolean;
+  rain?: boolean;
+}
+
 /** Album entries: what you can catch at the island edge and harvest from the garden. Cosmetic, for collecting. */
 export interface AlbumEntry {
   id: string;
@@ -5,9 +14,11 @@ export interface AlbumEntry {
   /** Fish: the catch tier it belongs to (index in RULES.fishTable). Crops: the weight of being harvested. */
   tier: number;
   name: { en: string; it: string };
+  /** Fish only: it bites only then. */
+  when?: FishWhen;
 }
 
-const E = (id: string, icon: string, tier: number, en: string, it: string): AlbumEntry => ({ id, icon, tier, name: { en, it } });
+const E = (id: string, icon: string, tier: number, en: string, it: string, when?: FishWhen): AlbumEntry => ({ id, icon, tier, name: { en, it }, ...(when ? { when } : {}) });
 
 export const FISH: readonly AlbumEntry[] = [
   E('ebi', '🦐', 0, 'River shrimp', 'Gamberetto di fiume'),
@@ -19,7 +30,24 @@ export const FISH: readonly AlbumEntry[] = [
   E('koi', '🎏', 2, 'Big koi', 'Grosso koi'),
   E('kame', '🐢', 2, 'Sky turtle', 'Tartaruga del cielo'),
   E('dragon_koi', '🐉', 3, 'Dragon koi', 'Koi drago'),
+  // Seasonal, night and rain fish.
+  E('wakasagi', '🐟', 0, 'Pond smelt', 'Eperlano', { theme: 'yuki' }),
+  E('ayu', '🐟', 0, 'Sweetfish', 'Pesce dolce ayu', { theme: 'matsuri' }),
+  E('kajika', '🐡', 1, 'Autumn sculpin', 'Scazzone d’autunno', { theme: 'momiji' }),
+  E('iwana', '🐟', 1, 'Moonlight char', 'Salmerino del chiaro di luna', { night: true }),
+  E('amago', '🐠', 1, 'Rain trout', 'Trota della pioggia', { rain: true }),
+  E('sakura_masu', '🌸', 2, 'Cherry salmon', 'Salmone dei ciliegi', { theme: 'sakura' }),
+  E('hotaru_ika', '🦑', 2, 'Firefly squid', 'Calamaro lucciola', { night: true }),
 ];
+
+/** Fish that bite in this moment (always-there fish, plus the season's, the night's and the rain's). */
+export function fishBiting(tier: number, now: { theme: SeasonTheme; night: boolean; rain: boolean }): AlbumEntry[] {
+  return FISH.filter(
+    (f) =>
+      f.tier === tier &&
+      (!f.when || ((f.when.theme == null || f.when.theme === now.theme) && (!f.when.night || now.night) && (!f.when.rain || now.rain))),
+  );
+}
 
 export const CROPS: readonly AlbumEntry[] = [
   E('daikon', '🥕', 30, 'Daikon', 'Daikon'),

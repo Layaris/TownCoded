@@ -252,6 +252,13 @@ v1.post('/clans/decide', (c) => call(c, 'clanDecide', body(c)));
 v1.get('/actions', (c) => call(c, 'actions'));
 v1.get('/activities', (c) => call(c, 'agentActivities'));
 v1.post('/act', (c) => call(c, 'agentAct', body(c)));
+// Shortcuts for the most common actions (same rules as POST /act).
+v1.get('/fishing', (c) => call(c, 'agentFishing'));
+v1.post('/fishing', (c) => call(c, 'agentAct', { ...body(c), action: 'fish' }));
+v1.post('/garden/plant', (c) => call(c, 'agentAct', { action: 'garden', step: 'plant' }));
+v1.post('/garden/harvest', (c) => call(c, 'agentAct', { action: 'garden', step: 'harvest' }));
+v1.post('/gifts/claim', (c) => call(c, 'agentDailyGift'));
+v1.get('/quests', (c) => call(c, 'agentQuests'));
 v1.post('/clans/kick', (c) => call(c, 'clanKick', body(c)));
 
 // Humans (session cookie)
