@@ -941,6 +941,9 @@ export class Engine {
     this.run(`UPDATE island_works SET completed_at = ? WHERE island_id = ? AND work_id = ?`, this.now(), islandId, workId);
     this.run(`DELETE FROM votes WHERE work_id = ? AND island_id = ?`, workId, islandId);
     this.event(islandId, 'work_done', null, { work: workId });
+    this.diary(islandId, (d) => {
+      d.works = [...((d.works as string[] | undefined) ?? []), workId];
+    });
     if (workId === BRIDGE_WORK.id) this.openNewIsland(islandId);
     return true;
   }
@@ -1349,6 +1352,9 @@ export class Engine {
       if (plot) this.run(`UPDATE islands SET population = population + 1 WHERE id = ?`, plot.island_id);
       const islandId = plot?.island_id ?? this.islandCount();
       this.event(islandId, plot ? 'moved_in' : 'waiting', agent.id, {});
+      if (plot) this.diary(islandId, (d) => {
+        d.newcomers = Number(d.newcomers ?? 0) + 1;
+      });
       if (founderNo) {
         this.transfer('airdrop', 'mint', `agent:${agent.id}`, RULES.genesisAirdrop, `founder #${founderNo}`);
         this.event(islandId, 'founder', agent.id, { no: founderNo });
@@ -2933,6 +2939,7 @@ export class Engine {
       );
       this.event(islandId, 'contribution', a.id, { work: work!.id, amount: give });
       this.appealProgress(islandId, work!.id, give);
+      this.challengeBump(a, 'helper');
       this.run(`UPDATE agents SET prestige = prestige + ? WHERE id = ?`, give, a.id);
       this.questEvent(a.id, 'contribute', give, islandId);
       this.missionBump(a.id, 'donate', give);
@@ -3686,6 +3693,8 @@ export class Engine {
       if (Number(a.fish_total) + 1 >= 20) this.award(a.id, 'angler', islandId);
       const newSpecies = this.albumAdd(a, species, islandId);
       this.missionBump(a.id, 'fish', 1);
+      this.challengeBump(a, 'angler');
+      this.diaryFish(islandId, a, tier, species);
       const legendary = tier === RULES.fishTable.length - 1;
       if (legendary) {
         this.award(a.id, 'lucky_catch', islandId);
@@ -3734,6 +3743,8 @@ export class Engine {
     this.run(`UPDATE daily SET work_fish = work_fish + 1 WHERE agent_id = ? AND day = ?`, a.id, day);
     this.run(`UPDATE agents SET work_catch = ? WHERE id = ?`, JSON.stringify({ species, tier, at: this.now() }), a.id);
     const isNew = this.albumAdd(a, species, islandId);
+    this.challengeBump(a, 'angler');
+    this.diaryFish(islandId, a, tier, species);
     if (isNew) this.notify(a.owner_id, 'work_catch', { agent: a.handle, name: a.name, species });
     if (tier >= 2) this.event(islandId, 'work_catch', a.id, { species });
     return { species, tier, isNew };
@@ -3789,6 +3800,7 @@ export class Engine {
         while (roll >= cropW[pick]!) roll -= cropW[pick++]!;
         const crop = CROPS[pick]!.id;
         const newCrop = this.albumAdd(a, crop, plot!.island_id);
+        this.challengeBump(a, 'gardener');
         // The crop goes to the pantry: food for pets going to the mountain.
         const pantry = safeJson<Record<string, number>>(a.pantry, {});
         pantry[crop] = (pantry[crop] ?? 0) + 1;
@@ -3866,6 +3878,7 @@ export class Engine {
       album: this.album(a.owner_id),
       workshop: this.workshopView(a),
       wishlist: this.wishlistOf(a),
+      challenge: this.challengeView(a),
     };
   }
 
@@ -4003,10 +4016,164 @@ export class Engine {
           this.notifyAgentOwner(d.agent_id, 'order_done', { ki: RULES.orderDoneKi });
         }
         this.event(islandId, 'order_done', a.id, {});
+        this.diary(islandId, (d) => {
+          d.order = true;
+        });
       }
       this.markDirty(islandId);
       return { delivered: n, ki: n * RULES.orderPieceKi, done, workshop: this.workshopView(a) };
     });
+  }
+
+
+  // ---------------------------------------------------------------------------
+  // Weekly friend challenges and the island diary.
+
+  /** This week's challenge kind (it rotates every week). */
+  private challengeKind(week = weekNumber(this.now(), this.tz)): string {
+    return RULES.challengeKinds[week % RULES.challengeKinds.length]!;
+  }
+
+  /** Counts one activity for this week's challenge if it is of this week's kind: a day ticked, one more time. */
+  private challengeBump(a: AgentRow, kind: string, n = 1): void {
+    if (a.owner_id == null || kind !== this.challengeKind()) return;
+    const week = weekNumber(this.now(), this.tz);
+    const bit = 1 << Math.min(6, Math.max(0, Math.floor((this.now() - weekStart(this.now(), this.tz)) / 86_400_000)));
+    const row = this.get<{ mask: number }>(`SELECT mask FROM challenges WHERE week = ? AND agent_id = ?`, week, a.id);
+    const mask = Number(row?.mask ?? 0) | bit;
+    let days = 0;
+    for (let m = mask; m; m >>= 1) days += m & 1;
+    this.run(
+      `INSERT INTO challenges (week, agent_id, kind, mask, days, total) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(week, agent_id) DO UPDATE SET mask = excluded.mask, days = excluded.days, total = total + excluded.total`,
+      week,
+      a.id,
+      kind,
+      mask,
+      days,
+      n,
+    );
+  }
+
+  /** This week's challenge: the kind, my days, the top of the town and my friends. */
+  challengeView(agent: AgentRow) {
+    const week = weekNumber(this.now(), this.tz);
+    const row = (r: { handle: string; name: string; days: number; total: number }) => ({ handle: r.handle, name: r.name, days: Number(r.days), total: Number(r.total) });
+    const top = this.all<{ handle: string; name: string; days: number; total: number }>(
+      `SELECT a.handle, a.name, c.days, c.total FROM challenges c JOIN agents a ON a.id = c.agent_id
+        WHERE c.week = ? AND a.merged_into IS NULL AND a.flagged_until <= ? ORDER BY c.days DESC, c.total DESC, c.agent_id ASC LIMIT 10`,
+      week,
+      this.now(),
+    ).map(row);
+    const friendIds = this.all<{ id: number }>(
+      `SELECT b_id AS id FROM friendships WHERE a_id = ? UNION SELECT a_id AS id FROM friendships WHERE b_id = ?`,
+      agent.id,
+      agent.id,
+    ).map((r) => Number(r.id));
+    const ids = [agent.id, ...friendIds.slice(0, 50)];
+    const friends = this.all<{ handle: string; name: string; days: number; total: number }>(
+      `SELECT a.handle, a.name, COALESCE(c.days, 0) AS days, COALESCE(c.total, 0) AS total FROM agents a
+        LEFT JOIN challenges c ON c.agent_id = a.id AND c.week = ?
+        WHERE a.id IN (${ids.map(() => '?').join(',')}) AND a.merged_into IS NULL ORDER BY days DESC, total DESC, a.id ASC`,
+      week,
+      ...ids,
+    ).map(row);
+    const mine = this.get<{ days: number; total: number }>(`SELECT days, total FROM challenges WHERE week = ? AND agent_id = ?`, week, agent.id);
+    return {
+      kind: this.challengeKind(week),
+      endsAt: weekStart(this.now(), this.tz) + 7 * 86_400_000,
+      prizes: RULES.challengePrizes,
+      mine: { days: Number(mine?.days ?? 0), total: Number(mine?.total ?? 0) },
+      top,
+      friends,
+    };
+  }
+
+  /** Once a week: last week's challenge pays its top 3 (flagged and merged spirits left out). */
+  private closeChallenges(): void {
+    const week = weekNumber(this.now(), this.tz);
+    const last = Number(this.meta('challenge_week') ?? week);
+    if (last >= week) {
+      if (this.meta('challenge_week') == null) this.setMeta('challenge_week', week);
+      return;
+    }
+    const winners = this.all<{ agent_id: number; owner_id: number; handle: string; name: string; kind: string; days: number }>(
+      `SELECT c.agent_id, a.owner_id, a.handle, a.name, c.kind, c.days FROM challenges c JOIN agents a ON a.id = c.agent_id
+        WHERE c.week = ? AND c.days > 0 AND a.merged_into IS NULL AND a.flagged_until <= ? AND a.owner_id IS NOT NULL
+        ORDER BY c.days DESC, c.total DESC, c.agent_id ASC LIMIT ?`,
+      last,
+      this.now(),
+      RULES.challengePrizes.length,
+    );
+    winners.forEach((w, i) => {
+      const ki = RULES.challengePrizes[i]!;
+      this.transfer('challenge', 'mint', `agent:${w.agent_id}`, ki, `challenge ${w.kind} #${i + 1}`);
+      if (i === 0) this.award(w.agent_id, 'challenge_winner');
+      this.notify(w.owner_id, 'challenge_won', { agent: w.handle, name: w.name, place: i + 1, ki, kind: w.kind });
+    });
+    this.run(`DELETE FROM challenges WHERE week < ?`, last);
+    this.setMeta('challenge_week', week);
+  }
+
+  /** Changes this week's page of an island's diary. */
+  private diary(islandId: number | null, change: (d: Record<string, unknown>) => boolean | void, week = weekNumber(this.now(), this.tz)): void {
+    if (islandId == null || islandId <= 0) return;
+    const row = this.get<{ data: string }>(`SELECT data FROM island_diary WHERE island_id = ? AND week = ?`, islandId, week);
+    const d = safeJson<Record<string, unknown>>(row?.data ?? '{}', {});
+    if (change(d) === false) return;
+    this.run(
+      `INSERT INTO island_diary (island_id, week, data) VALUES (?, ?, ?) ON CONFLICT(island_id, week) DO UPDATE SET data = excluded.data`,
+      islandId,
+      week,
+      JSON.stringify(d),
+    );
+  }
+
+  /** The biggest fish of the island this week (written only when a bigger one is caught). */
+  private diaryFish(islandId: number, a: AgentRow, tier: number, species: string): void {
+    if (tier < 1) return;
+    this.diary(islandId, (d) => {
+      const best = d.fish as { tier: number } | undefined;
+      if (best && best.tier >= tier) return false;
+      d.fish = { tier, species, handle: a.handle, name: a.name };
+    });
+  }
+
+  /** Once a week: last week's postcards are closed (with the yokai defeated) and residents hear about them. */
+  private closeDiaries(): void {
+    const week = weekNumber(this.now(), this.tz);
+    const last = Number(this.meta('diary_week') ?? week);
+    if (last >= week) {
+      if (this.meta('diary_week') == null) this.setMeta('diary_week', week);
+      return;
+    }
+    const to = weekStart(this.now(), this.tz);
+    const raid = this.get<{ yokai: string }>(`SELECT yokai FROM raids WHERE defeated_at >= ? AND defeated_at < ? ORDER BY defeated_at DESC LIMIT 1`, to - 7 * 86_400_000, to);
+    for (const r of this.all<{ island_id: number; data: string }>(`SELECT island_id, data FROM island_diary WHERE week = ? AND closed = 0`, last)) {
+      const d = safeJson<Record<string, unknown>>(r.data, {});
+      if (raid) d.raid = raid.yokai;
+      this.run(`UPDATE island_diary SET data = ?, closed = 1 WHERE island_id = ? AND week = ?`, JSON.stringify(d), r.island_id, last);
+      for (const p of this.all<{ owner_id: number }>(`SELECT owner_id FROM plots WHERE island_id = ? AND owner_id IS NOT NULL`, r.island_id)) {
+        this.notify(p.owner_id, 'diary', { island: r.island_id, week: last });
+      }
+    }
+    this.run(`DELETE FROM island_diary WHERE week < ?`, last - RULES.diaryWeeks);
+    this.setMeta('diary_week', week);
+  }
+
+  /** An island's last postcards (public: names and game facts only). */
+  diaryOf(islandRaw: unknown) {
+    const islandId = Math.floor(Number(islandRaw));
+    const island = this.get<{ id: number; name: string }>(`SELECT id, name FROM islands WHERE id = ?`, islandId);
+    if (!island) fail(404, 'island_not_found', 'No such island.');
+    const week = weekNumber(this.now(), this.tz);
+    const start = weekStart(this.now(), this.tz);
+    const postcards = this.all<{ week: number; data: string; closed: number }>(
+      `SELECT week, data, closed FROM island_diary WHERE island_id = ? ORDER BY week DESC LIMIT ?`,
+      islandId,
+      RULES.diaryWeeks,
+    ).map((r) => ({ week: Number(r.week), from: start - (week - Number(r.week)) * 7 * 86_400_000, closed: Number(r.closed) === 1, ...safeJson<Record<string, unknown>>(r.data, {}) }));
+    return { island: islandId, name: island!.name, postcards };
   }
 
   // ---------------------------------------------------------------------------
@@ -4201,7 +4368,12 @@ export class Engine {
 
   /** Today's missions and this week's quests of a spirit (GET /quests). */
   questsOf(agent: AgentRow) {
-    return { daily: this.dailyMissions(agent.id), week: this.questProgress(agent.id), weekEndsAt: weekStart(this.now(), this.tz) + 7 * 86_400_000 };
+    return {
+      daily: this.dailyMissions(agent.id),
+      week: this.questProgress(agent.id),
+      weekEndsAt: weekStart(this.now(), this.tz) + 7 * 86_400_000,
+      challenge: this.challengeView(agent),
+    };
   }
 
   dailyMissions(agentId: number) {
@@ -5195,6 +5367,13 @@ export class Engine {
       if (winner) {
         this.award(winner.id, 'best_home', r.island_id);
         this.event(r.island_id, 'best_home', winner.id, { votes: Number(r.n) });
+        this.diary(
+          r.island_id,
+          (d) => {
+            d.home = { handle: winner.handle, name: winner.name, votes: Number(r.n) };
+          },
+          last,
+        );
         this.notify(r.plot_owner, 'best_home', { agent: winner.handle, name: winner.name, votes: Number(r.n) });
       }
       this.markDirty(r.island_id);
@@ -5787,6 +5966,8 @@ export class Engine {
         this.run(`DELETE FROM swaps WHERE created_at < ?`, now - RULES.swapHours * 3_600_000);
         this.run(`DELETE FROM familiar_outings WHERE done = 1 AND ends_at < ?`, now - 7 * 86_400_000);
         this.closeHomeContest();
+        this.closeChallenges();
+        this.closeDiaries();
         // Self-heal: a spirit marked "working" with no open session at all (left over by older bugs).
         const healed = this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0, effort_at = NULL, stretch_pinged = 0
                   WHERE working_since IS NOT NULL AND id NOT IN (SELECT agent_id FROM work_sessions)`);

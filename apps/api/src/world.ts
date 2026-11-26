@@ -308,6 +308,9 @@ export class World extends DurableObject<Env> {
         if (!this.boardCache || Date.now() - this.boardCache.at > 15_000) this.boardCache = { at: Date.now(), data: e.leaderboard() };
         return ok(this.boardCache.data);
       }
+      case 'diary':
+        this.limit(`read:${ip}`, 120, 60_000);
+        return ok(e.diaryOf(b.island));
       case 'treasury':
         this.limit(`read:${ip}`, 120, 60_000);
         return ok(e.treasury(b.island));

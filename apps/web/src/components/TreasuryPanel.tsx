@@ -47,9 +47,14 @@ export function TreasuryPanel({ island, me }: { island: number; me: string | nul
   const label = (kind: string) => x.kinds[kind] ?? kind;
   return (
     <div className="stack" style={{ gap: 6, marginTop: 8 }}>
-      <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={toggle} aria-expanded={open}>
-        📜 {x.open}
-      </button>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <button className="btn small" onClick={toggle} aria-expanded={open}>
+          📜 {x.open}
+        </button>
+        <a className="btn small" href={`/diary/${island}`}>
+          📮 {t.diary.open}
+        </a>
+      </div>
       {open && !data && <p className="dim" style={{ margin: 0 }}>{t.common.loading}</p>}
       {open && data && (
         <div className="panel stack" style={{ padding: 12, gap: 8, fontSize: 13 }}>

@@ -76,6 +76,22 @@ export interface DailyMissionsView {
   allDone: boolean;
   resetsAt: number;
 }
+export interface ChallengeRow {
+  handle: string;
+  name: string;
+  days: number;
+  total: number;
+}
+/** This week's challenge: the kind, my days, the top of the town and my friends. */
+export interface ChallengeView {
+  kind: string;
+  endsAt: number;
+  prizes: number[];
+  mine: { days: number; total: number };
+  top: ChallengeRow[];
+  friends: ChallengeRow[];
+}
+
 export interface Activities {
   fish: { left: number; nextAt: number; total: number; rod: number };
   garden: { plantedAt: number | null; readyAt: number | null; boostMs?: number; watered?: boolean; total: number; level: number };
@@ -89,6 +105,7 @@ export interface Activities {
   album: Record<string, number>;
   workshop?: WorkshopState;
   wishlist?: { wishlist: string[]; reserve: number };
+  challenge?: ChallengeView;
 }
 export interface WorkshopState {
   trade: string;

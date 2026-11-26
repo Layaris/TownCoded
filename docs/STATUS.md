@@ -173,6 +173,16 @@ messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-26)
 
+- **Weekly friend challenges and the island diary** (migration 34). `challenges` (week, agent, kind, day bitmask,
+  days, total): the kind rotates every week through `RULES.challengeKinds` (angler: manual and work fish; gardener:
+  harvests; helper: donations, each counts once whatever the amount). Most days wins, then most times.
+  `closeChallenges()` (hourly cleanup, meta `challenge_week`) mints `RULES.challengePrizes` to the top 3 (not flagged,
+  not merged), badge `challenge_winner` for the first, notice `challenge_won`. `challengeView()` is in `activities()`
+  and `GET /quests` (kind, my days, top 10, me and my friends). `island_diary` (island, week, JSON of game facts
+  only: biggest fish tier ≥ 1, newcomers, works done, order completed, best home; the week's defeated raid yokai
+  added at closing). `closeDiaries()` (meta `diary_week`) closes last week, tells residents (notice `diary`) and keeps
+  `RULES.diaryWeeks`. Public `GET /islands/:id/diary`; web `ChallengeCard` under fishing and garden, page
+  `/diary/:id` (share button) linked with 📮 on the island panel. Tests: `test/engine/sfide.test.ts`.
 - **Album pages and watering** (migration 33). `ALBUM_PAGES` (`album.ts`): fish, crops, shop decorations and shop
   pets (no capsule, forge, limited, festival or expansion items). Owned items are added as `item:<id>` album entries
   by `syncOwnedAlbum()` when `activities()` runs. `albumPageCheck()` gives the page badge (`decor_album`,
