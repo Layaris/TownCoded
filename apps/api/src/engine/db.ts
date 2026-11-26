@@ -706,6 +706,8 @@ export const MIGRATIONS: string[][] = [
   ],
   // 36: islands grow in rings of land (more plots) before a bridge is needed.
   [`ALTER TABLE islands ADD COLUMN rings INTEGER NOT NULL DEFAULT 0`],
+  // 37: when each AI key last started work, to show a lasting notice to humans whose Claude Code runs an old hook.
+  [`ALTER TABLE agent_keys ADD COLUMN signal_at INTEGER`],
 ];
 
 export function migrate(storage: Storage): void {

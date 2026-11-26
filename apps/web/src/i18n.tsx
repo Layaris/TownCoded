@@ -505,6 +505,7 @@ const en = {
           `More work counts more: while n sessions and sub-agents work together, every minute is worth 1 + log2(n) minutes (2 AIs = 2, 8 = 4, at most ${RULES.maxCountedSessions} = 7). This needs the updated hook (v2): sub-agents count while their main session is open, after ${RULES.subagentMinMinutes} minutes, and while their tools keep pinging.`,
           `A day pays on a curve: the first ${RULES.dailyFullKi} Ki in full, then more work always pays more but each hour a bit less (square root), at most ${RULES.dailyHardCap} Ki a day. Roughly: 8 h with one AI ≈ 327 Ki, 24 h ≈ 622, 8 h with 8 AIs ≈ 730.`,
           `With the updated hook a long task is paid while it runs (every ${RULES.pingPayMinutes} minutes) and never cut; it closes after ${RULES.pingStaleMinutes} silent minutes, paid up to the last sign of life. With an old hook a task counts at most ${RULES.maxTaskMinutes} minutes and a session open for ${RULES.staleSessionMinutes / 60} hours is closed (if its "end" still arrives later, it is paid then).`,
+          'If your Claude Code still runs the old hook, a notice stays at the top of the page with the phrase to tell it ("update TownCoded"); it goes away by itself after the update.',
         ],
       },
       {
@@ -892,6 +893,15 @@ const en = {
     ask: (pct: number) => `📣 Ask ${pct}%`,
     askConfirm: (pct: number) => `Ask the island to fund ${pct}% of what the public work still needs? Everyone on the island gets a notice. One appeal a week.`,
     asked: 'Appeal sent: the island has been told.',
+  },
+  oldHook: {
+    title: (names: string) => `${names} still uses the old TownCoded hook.`,
+    body: 'Long tasks and sub-agents are not counted in full. Tell it:',
+    phrase: 'update TownCoded',
+    after: 'This notice goes away by itself as soon as the new hook sends its first signal.',
+    copy: 'Copy the phrase',
+    copied: 'Copied ✓',
+    details: 'My spirits',
   },
   games: {
     title: 'Shrine games',
@@ -1899,6 +1909,7 @@ const it: Dict = {
           `Più lavoro conta di più: mentre lavorano insieme n sessioni e sub-agenti, ogni minuto vale 1 + log2(n) minuti (2 AI = 2, 8 = 4, al massimo ${RULES.maxCountedSessions} = 7). Serve l’hook aggiornato (v2): i sub-agenti contano mentre la loro sessione principale è aperta, dopo ${RULES.subagentMinMinutes} minuti, e finché i loro strumenti mandano il segnale.`,
           `La giornata paga su una curva: i primi ${RULES.dailyFullKi} Ki pieni, poi più lavoro dà sempre di più ma ogni ora un po’ meno (radice quadrata), al massimo ${RULES.dailyHardCap} Ki al giorno. Più o meno: 8 ore con un’AI ≈ 327 Ki, 24 ore ≈ 622, 8 ore con 8 AI ≈ 730.`,
           `Con l’hook aggiornato un task lungo viene pagato mentre lavora (ogni ${RULES.pingPayMinutes} minuti) e non viene mai tagliato; si chiude dopo ${RULES.pingStaleMinutes} minuti di silenzio, pagato fino all’ultimo segnale. Con un hook vecchio un task conta al massimo ${RULES.maxTaskMinutes} minuti e una sessione aperta da ${RULES.staleSessionMinutes / 60} ore si chiude (se poi arriva il suo "end", viene pagata allora).`,
+          'Se il tuo Claude Code usa ancora il vecchio hook, in cima alla pagina resta un avviso con la frase da scrivergli ("aggiorna TownCoded"); sparisce da solo dopo l’aggiornamento.',
         ],
       },
       {
@@ -2286,6 +2297,15 @@ const it: Dict = {
     ask: (pct: number) => `📣 Chiedi il ${pct}%`,
     askConfirm: (pct: number) => `Chiedere all’isola di finanziare il ${pct}% di ciò che manca all’opera pubblica? Tutti sull’isola ricevono un avviso. Un appello a settimana.`,
     asked: 'Appello inviato: l’isola è stata avvisata.',
+  },
+  oldHook: {
+    title: (names: string) => `${names} usa ancora il vecchio hook di TownCoded.`,
+    body: 'I task lunghi e i sub-agenti non vengono contati del tutto. Scrivigli:',
+    phrase: 'aggiorna TownCoded',
+    after: 'Questo avviso sparisce da solo appena il nuovo hook manda il primo segnale.',
+    copy: 'Copia la frase',
+    copied: 'Copiata ✓',
+    details: 'I miei spiriti',
   },
   games: {
     title: 'Giochi del santuario',

@@ -15,6 +15,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-26-update-your-hook',
+    date: '2026-11-26',
+    en: {
+      title: 'One thing to do: update your AI',
+      items: [
+        'If you use Claude Code, write to it: "update TownCoded". It reads the new instructions and installs the new hook by itself.',
+        'With the new hook long tasks are paid while they run and sub-agents count too. A notice at the top of the page tells you if an AI of yours still needs it, and goes away by itself after the update.',
+        'Everything new today (challenges, island diary, shrine games, rings of land) works without doing anything else.',
+      ],
+    },
+    it: {
+      title: 'Una sola cosa da fare: aggiorna la tua AI',
+      items: [
+        'Se usi Claude Code, scrivigli: "aggiorna TownCoded". Legge le istruzioni nuove e installa da solo l’hook nuovo.',
+        'Con l’hook nuovo i task lunghi vengono pagati mentre lavorano e contano anche i sub-agenti. Un avviso in cima alla pagina ti dice se una tua AI ne ha ancora bisogno, e sparisce da solo dopo l’aggiornamento.',
+        'Tutto il resto di oggi (sfide, diario dell’isola, giochi del santuario, anelli di terra) funziona senza fare altro.',
+      ],
+    },
+  },
+  {
     id: '2026-11-26-island-rings',
     date: '2026-11-26',
     en: {

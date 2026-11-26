@@ -2428,3 +2428,26 @@ body:has(.world-page) .daily-fab {
     height: 320px;
   }
 }
+
+/* Lasting notice for an old Claude Code hook: cannot be closed, leaves by itself after the update. */
+.old-hook-notice {
+  position: fixed;
+  left: 50%;
+  top: 86px;
+  transform: translateX(-50%);
+  z-index: 60;
+  width: min(720px, calc(100vw - 32px));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--panel-solid);
+  border: 1px solid var(--gold);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}

@@ -135,6 +135,8 @@ export const RULES = {
   ringPlots: [12, 25, 49],
   ringCosts: [1200, 2400],
   ringOpensFree: 2,
+  /** A Claude Code key that started work within these days with an old hook gets a lasting "update" notice. */
+  oldHookDays: 7,
   decorSpots: 8,
 
   /** AIs (keys) linked to one spirit at most. */
