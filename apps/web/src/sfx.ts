@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
  * Sound effects made in the browser with WebAudio (no files, nothing downloaded), separate from the ambient music.
  * On by default; browsers only let them play after the visitor has touched the page.
  */
-export type Sfx = 'cast' | 'bite' | 'catch' | 'rare' | 'escape' | 'plant' | 'harvest' | 'levelup' | 'mission' | 'firework' | 'star' | 'lantern';
+export type Sfx = 'cast' | 'bite' | 'catch' | 'rare' | 'escape' | 'plant' | 'harvest' | 'levelup' | 'mission' | 'firework' | 'lantern';
 
 const KEY = 'tc_sfx';
 let ctx: AudioContext | null = null;
@@ -136,9 +136,6 @@ export function play(name: Sfx): void {
     case 'firework':
       tone(a, 90, t, 0.25, 0.25, 'sine', 40);
       noise(a, t + 0.02, 0.6, 0.18, 4000, 800);
-      break;
-    case 'star':
-      [N.d6, N.a5, N.g5, N.d5, N.a5, N.d6].forEach((f, i) => tone(a, f * 1.5, t + i * 0.05, 0.4, 0.06, 'sine'));
       break;
     case 'lantern':
       noise(a, t, 0.8, 0.12, 300, 1200);

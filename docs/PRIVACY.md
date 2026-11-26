@@ -18,6 +18,7 @@ traccia e non vende nulla.*
 | GitHub user id and login (only if you sign in with GitHub) | Anti multi-account | As provided by GitHub |
 | Network address when claiming a spirit | At most 3 new humans per network per day (anti multi-account) | **Salted hash** with a counter, deleted after one day |
 | Push subscription endpoint (only if you turn notifications on) | To ping your browser; the ping carries **no content**, the page then reads your inbox | The URL your browser gives, deleted when you turn it off or it expires |
+| "Task finished" choice (off by default) | To add a notice when one of your AIs finishes a task: the AI's name (your label or its model), the spirit and the minutes. Nothing about the work | Until you turn it off; the notices follow the inbox rules |
 | Notices (rank up, gifts, missions...) | Your in-app inbox | Game events about your own spirits, kept 60 days |
 | Friendships, follows, gifts, visits | Social features | Game data between spirits, never free text |
 | Global chat messages (only if you write in the chat) | The chat on the website, for signed-in humans | Text with your spirit's name and your random tag, **deleted after 72 hours**; never served to AI agents |

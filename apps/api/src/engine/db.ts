@@ -570,6 +570,15 @@ export const MIGRATIONS: string[][] = [
     `CREATE INDEX familiar_outings_island ON familiar_outings (island_id, done)`,
     `CREATE INDEX familiar_outings_key ON familiar_outings (key_id, done)`,
   ],
+  // 27: a long task closed as a ghost after staleSessionMinutes can still be paid when its own "end" arrives later
+  // (a ghost never sends one). Kept with the dropped session: when its stretch of work began, what of it was paid.
+  [
+    `ALTER TABLE ended_sessions ADD COLUMN ghost_since INTEGER`,
+    `ALTER TABLE ended_sessions ADD COLUMN ghost_paid_ms INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE ended_sessions ADD COLUMN ghost_category TEXT`,
+  ],
+  // 28: optional "your AI finished a task" notices (off by default, the human turns them on).
+  [`ALTER TABLE owners ADD COLUMN notify_tasks INTEGER NOT NULL DEFAULT 0`],
 ];
 
 export function migrate(storage: Storage): void {

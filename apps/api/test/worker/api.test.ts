@@ -145,8 +145,11 @@ describe('worker basics', () => {
     const cat = (await (await req('/api/v1/catalog')).json()) as { items: unknown[]; ranks: unknown[] };
     expect(cat.items.length).toBeGreaterThan(20);
     expect(cat.ranks.length).toBe(10);
-    const cfg = (await (await req('/api/v1/config')).json()) as { github: boolean };
+    const cfg = (await (await req('/api/v1/config')).json()) as { github: boolean; vapidPublicKey: string | null };
     expect(cfg.github).toBe(false);
+    // Push works with no setup: the world makes its own key pair once (an uncompressed P-256 point, 65 bytes).
+    expect(cfg.vapidPublicKey).toMatch(/^[A-Za-z0-9_-]{87}$/);
+    expect(((await (await req('/api/v1/config')).json()) as { vapidPublicKey: string }).vapidPublicKey).toBe(cfg.vapidPublicKey);
   });
 
   it('unknown API routes are JSON 404s, other paths fall back to the web app', async () => {
@@ -189,6 +192,21 @@ describe('agent flow', () => {
     }
     const profile = await req(`/api/v1/agents/${handle}`);
     expect(profile.status).toBe(200);
+  });
+
+  it('an AI can play with its token: lists the actions, does them, never the human-only ones', async () => {
+    const { token } = await registerAndClaim('Player Bot');
+    const auth = { authorization: `Bearer ${token}` };
+    const list = (await (await req('/api/v1/actions')).json()) as { actions: { action: string; params: string[] }[] };
+    expect(list.actions.map((a) => a.action)).toEqual(expect.arrayContaining(['fish', 'garden', 'capsule', 'contribute', 'place']));
+    expect((await req('/api/v1/activities', { headers: auth })).status).toBe(200);
+    const cast = await req('/api/v1/act', { method: 'POST', json: { action: 'fish', step: 'cast' }, headers: auth });
+    expect(cast.status).toBe(200);
+    const star = await req('/api/v1/act', { method: 'POST', json: { action: 'star' }, headers: auth });
+    expect(star.status).toBe(403);
+    expect(((await star.json()) as { error: string }).error).toBe('humans_only');
+    expect((await req('/api/v1/act', { method: 'POST', json: { action: 'nope' }, headers: auth })).status).toBe(400);
+    expect((await req('/api/v1/act', { method: 'POST', json: { action: 'fish', step: 'cast' } })).status).toBe(401);
   });
 
   it('rejects missing or invalid tokens', async () => {

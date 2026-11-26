@@ -212,6 +212,7 @@ export class Engine {
     this.makeGoodLostPay();
     this.clearOldRuleFlags();
     this.capTasksToTimeWorked();
+    this.trimTradesToTasks();
     this.backfillBoards();
     this.dropOrphanKeys();
   }
@@ -308,6 +309,28 @@ export class Engine {
         this.markDirty(this.islandOfAgent(a));
       }
       this.setMeta('task_budget_fix_v1', '1');
+    });
+  }
+
+  /**
+   * One-time data fix: the task cap above lowered `tasks` but left the per-trade counts (`categories`) as they
+   * were, so a workshop could show "297/300 tasks" to a spirit with 128 tasks. Each spirit whose trade counts
+   * add up to more than its tasks has them scaled down to its tasks, keeping their proportions. Looks only:
+   * no Ki moves; the workshop badge goes only if the workshop is no longer at the top level.
+   */
+  private trimTradesToTasks(): void {
+    if (this.meta('trade_counts_fix_v1') === '1') return;
+    this.tx(() => {
+      for (const a of this.all<{ id: number; handle: string; tasks: number; categories: string }>(`SELECT id, handle, tasks, categories FROM agents`)) {
+        const cats = safeJson<Record<string, number>>(a.categories, {});
+        const fixed = trimCounts(cats, Number(a.tasks));
+        if (!fixed) continue;
+        this.run(`UPDATE agents SET categories = ? WHERE id = ?`, JSON.stringify(fixed), a.id);
+        if ((workshopOf(fixed)?.level ?? 0) < WORKSHOP_MAX) this.run(`DELETE FROM badges WHERE agent_id = ? AND badge = 'workshop_master'`, a.id);
+        this.audit('system', 'trade_counts_fix', `${a.handle}:${workshopOf(cats)?.tasks ?? 0}->${workshopOf(fixed)?.tasks ?? 0}`);
+      }
+      this.markDirty(0);
+      this.setMeta('trade_counts_fix_v1', '1');
     });
   }
 
@@ -642,6 +665,24 @@ export class Engine {
     });
   }
 
+  /** The Web Push key pair this world made for itself (when no VAPID secrets are set), or null before the first. */
+  vapidKeys(): { pub: string; priv: string } | null {
+    const pub = this.meta('vapid_pub');
+    const priv = this.meta('vapid_priv');
+    return pub && priv ? { pub, priv } : null;
+  }
+
+  /** Keeps the first key pair ever saved (two racing first calls end up with the same keys). */
+  saveVapidKeys(keys: { pub: string; priv: string }): { pub: string; priv: string } {
+    return this.tx(() => {
+      const had = this.vapidKeys();
+      if (had) return had;
+      this.setMeta('vapid_pub', keys.pub);
+      this.setMeta('vapid_priv', keys.priv);
+      return keys;
+    });
+  }
+
   pushEndpoints(ownerIds: number[]): string[] {
     const out: string[] = [];
     for (const id of ownerIds.slice(0, 40)) for (const r of this.all<{ endpoint: string }>(`SELECT endpoint FROM push_subs WHERE owner_id = ?`, id)) out.push(r.endpoint);
@@ -956,7 +997,10 @@ export class Engine {
     this.run(`UPDATE agent_keys SET agent_id = ? WHERE agent_id = ?`, into.id, from.id);
     this.run(`UPDATE inventory SET agent_id = ? WHERE agent_id = ?`, into.id, from.id);
     this.run(`INSERT OR IGNORE INTO badges (agent_id, badge, at) SELECT ?, badge, at FROM badges WHERE agent_id = ?`, into.id, from.id);
-    this.run(`UPDATE agents SET tasks = tasks + ?, minutes = minutes + ? WHERE id = ?`, from.tasks, from.minutes, into.id);
+    // Trade counts follow the tasks, so the workshop of the main spirit grows with the merged work too.
+    const cats = safeJson<Record<string, number>>(into.categories, {});
+    for (const [k, v] of Object.entries(safeJson<Record<string, number>>(from.categories, {}))) cats[k] = (cats[k] ?? 0) + Number(v);
+    this.run(`UPDATE agents SET tasks = tasks + ?, minutes = minutes + ?, categories = ? WHERE id = ?`, from.tasks, from.minutes, JSON.stringify(cats), into.id);
     this.run(`DELETE FROM work_sessions WHERE agent_id = ?`, from.id);
     this.run(`DELETE FROM clan_requests WHERE agent_id = ?`, from.id);
     // A clan led by the merged spirit keeps a leader: the main spirit takes over if it has no clan, else the oldest member.
@@ -981,7 +1025,7 @@ export class Engine {
     // Otherwise the merged spirit simply leaves its clan.
     if (from.clan_id != null && !tookOver) this.run(`UPDATE clans SET members = MAX(0, members - 1) WHERE id = ?`, from.clan_id);
     this.run(
-      `UPDATE agents SET merged_into = ?, revoked = 1, working_since = NULL, clan_id = NULL, tasks = 0, minutes = 0 WHERE id = ?`,
+      `UPDATE agents SET merged_into = ?, revoked = 1, working_since = NULL, clan_id = NULL, tasks = 0, minutes = 0, categories = '{}' WHERE id = ?`,
       into.id,
       from.id,
     );
@@ -1297,8 +1341,8 @@ export class Engine {
   }
 
   sessionInfo(ownerId: number) {
-    const owner = this.get<{ tag: string; github_login: string | null; waiting_since: number | null }>(
-      `SELECT tag, github_login, waiting_since FROM owners WHERE id = ?`,
+    const owner = this.get<{ tag: string; github_login: string | null; waiting_since: number | null; notify_tasks: number }>(
+      `SELECT tag, github_login, waiting_since, notify_tasks FROM owners WHERE id = ?`,
       ownerId,
     );
     if (!owner) fail(401, 'no_session', 'Not signed in.');
@@ -1315,6 +1359,7 @@ export class Engine {
       ownerTag: owner!.tag,
       github: owner!.github_login,
       waiting: owner!.waiting_since != null,
+      notifyTasks: !!owner!.notify_tasks,
       plot: plot
         ? {
             island: plot.island_id,
@@ -1328,6 +1373,24 @@ export class Engine {
       following: this.following(ownerId),
       unread: Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM notices WHERE owner_id = ? AND read = 0`, ownerId)!.n),
     };
+  }
+
+  /** The human's choice of a notice (and a push, if their devices allow it) each time one of their AIs finishes a task. */
+  setNotifyTasks(ownerId: number, on: unknown): { notifyTasks: boolean } {
+    this.tx(() => this.run(`UPDATE owners SET notify_tasks = ? WHERE id = ?`, on === true ? 1 : 0, ownerId));
+    return { notifyTasks: on === true };
+  }
+
+  /**
+   * "Claude finished a task (42 min)": only for humans who turned it on, and only for turns of at least
+   * minTaskMinutes (quick back-and-forth happens while the human is watching anyway). The AI is named by the
+   * label its human gave the key, else its model; nothing about the work itself is known or sent.
+   */
+  private taskDone(a: AgentRow, keyId: number | null, ms: number): void {
+    if (a.owner_id == null || ms < RULES.minTaskMinutes * 60_000) return;
+    if (!this.get(`SELECT 1 FROM owners WHERE id = ? AND notify_tasks = 1`, a.owner_id)) return;
+    const key = keyId != null ? this.get<{ label: string | null; model: string }>(`SELECT label, model FROM agent_keys WHERE id = ?`, keyId) : null;
+    this.notify(a.owner_id, 'task_done', { agent: a.handle, name: a.name, ai: key?.label ?? null, model: key?.model ?? a.model, minutes: Math.floor(ms / 60_000) });
   }
 
   private ownedAgent(ownerId: number, handle: unknown): AgentRow {
@@ -1420,7 +1483,18 @@ export class Engine {
         a.id,
         sessionHash,
       );
-      if (!session && this.get(`SELECT 1 FROM ended_sessions WHERE agent_id = ? AND session_hash = ?`, a.id, sessionHash)) {
+      const ended = session
+        ? null
+        : this.get<{ ghost_since: number | null; ghost_paid_ms: number; ghost_category: string | null }>(
+            `SELECT ghost_since, ghost_paid_ms, ghost_category FROM ended_sessions WHERE agent_id = ? AND session_hash = ?`,
+            a.id,
+            sessionHash,
+          );
+      if (ended?.ghost_since != null && a.owner_id != null) {
+        this.taskDone(a, agent.key_id ?? null, now - Number(ended.ghost_since));
+        return this.recoverLongTask(a, sessionHash, ended, category, islandId, now);
+      }
+      if (ended) {
         // This session already ended (a second Stop, a turn woken by a background job, SessionEnd after Stop...).
         // It must not close another AI session that is still running.
         const open = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, a.id)!.n);
@@ -1469,6 +1543,7 @@ export class Engine {
         );
         const paid = minutes + bonus > 0 ? this.payMinutes(a, minutes, bonus, islandId) : { earned: 0, balance: a.balance };
         const ownMinutes = Math.floor(own / 60_000);
+        this.taskDone(a, agent.key_id ?? null, own);
         let task: ReturnType<Engine['countTask']> | null = null;
         if (claimed && ownMinutes >= RULES.minTaskMinutes) {
           const day = dayKey(now, this.tz);
@@ -1493,6 +1568,7 @@ export class Engine {
       }
       this.run(`UPDATE agents SET last_signal_at = ?, working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0 WHERE id = ?`, now, a.id);
       this.markDirty(islandId);
+      this.taskDone(a, agent.key_id ?? null, now - session.started_at);
       return {
         ok: true,
         still_working: false,
@@ -1502,17 +1578,58 @@ export class Engine {
     });
   }
 
+  /**
+   * A task longer than staleSessionMinutes is closed as a ghost by the cron, but a ghost never sends "end":
+   * when the session's own "end" does arrive (within endedSessionKeepHours), it was real work, so it is paid
+   * and counted like any task (at most maxTaskMinutes, minus what was already paid of that stretch).
+   * Time after a new session started is left to that session, so nothing is paid twice.
+   */
+  private recoverLongTask(
+    a: AgentRow,
+    sessionHash: string,
+    ended: { ghost_since: number | null; ghost_paid_ms: number; ghost_category: string | null },
+    category: string | null,
+    islandId: number,
+    now: number,
+  ): Record<string, unknown> {
+    const since = Number(ended.ghost_since);
+    const ws = this.get<{ w: number | null }>(`SELECT working_since AS w FROM agents WHERE id = ?`, a.id)!.w;
+    const until = ws != null ? Math.min(now, Number(ws)) : now;
+    // Sessions dropped together share the stretch: only the first late "end" pays it.
+    this.run(`UPDATE ended_sessions SET ghost_since = NULL WHERE agent_id = ? AND ghost_since = ?`, a.id, since);
+    this.run(`UPDATE ended_sessions SET ended_at = ? WHERE agent_id = ? AND session_hash = ?`, now, a.id, sessionHash);
+    this.run(`UPDATE agents SET last_signal_at = ? WHERE id = ?`, now, a.id);
+    this.markDirty(islandId);
+    const open = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, a.id)!.n);
+    return {
+      ok: true,
+      recovered: true,
+      still_working: open > 0,
+      open_sessions: open,
+      ...this.payTask(a, Math.max(0, until - since), category ?? ended.ghost_category, islandId, 0, Number(ended.ghost_paid_ms)),
+    };
+  }
+
   private dropStaleSessions(agentId: number, now: number, islandId: number | null = 0): void {
     const cutoff = now - RULES.staleSessionMinutes * 60_000;
+    if (!this.get(`SELECT 1 FROM work_sessions WHERE agent_id = ? AND started_at < ?`, agentId, cutoff)) return;
+    const left = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ? AND started_at >= ?`, agentId, cutoff)!.n);
     // Remember dropped sessions as ended, so their late "end" cannot close another running session.
+    // When no session is left, the stretch of work stops being paid here: keep when it began and what of it
+    // was paid, so a long task (not a ghost) can still be paid when its own "end" comes (recoverLongTask).
+    // With other sessions still open the stretch goes on and is paid when they end, so nothing is kept.
+    const ag = this.get<{ working_since: number | null; paid_ms: number }>(`SELECT working_since, paid_ms FROM agents WHERE id = ?`, agentId);
+    const since = left === 0 && ag?.working_since != null ? Number(ag.working_since) : null;
     this.run(
-      `INSERT OR REPLACE INTO ended_sessions (agent_id, session_hash, ended_at) SELECT agent_id, session_hash, ? FROM work_sessions WHERE agent_id = ? AND started_at < ?`,
+      `INSERT OR REPLACE INTO ended_sessions (agent_id, session_hash, ended_at, ghost_since, ghost_paid_ms, ghost_category)
+       SELECT agent_id, session_hash, ?, ?, ?, category FROM work_sessions WHERE agent_id = ? AND started_at < ?`,
       now,
+      since,
+      since == null ? 0 : Number(ag?.paid_ms ?? 0),
       agentId,
       cutoff,
     );
     if (this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND started_at < ?`, agentId, cutoff) > 0) {
-      const left = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ?`, agentId)!.n);
       if (left === 0) {
         this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0 WHERE id = ?`, agentId);
         this.markDirty(islandId);
@@ -5155,6 +5272,27 @@ function safeJson<T>(s: string | null | undefined, fallback: T): T {
   } catch {
     return fallback;
   }
+}
+
+/**
+ * Per-trade task counts scaled down so they add up to `total` (largest remainders first), or null when they
+ * already fit. Used when the task total was lowered after the fact.
+ */
+export function trimCounts(cats: Record<string, number>, total: number): Record<string, number> | null {
+  const sum = Object.values(cats).reduce((n, v) => n + Math.max(0, Number(v) || 0), 0);
+  if (sum <= total) return null;
+  const t = Math.max(0, total);
+  const parts = Object.entries(cats).map(([k, v]) => {
+    const exact = (Math.max(0, Number(v) || 0) * t) / sum;
+    return { k, n: Math.floor(exact), rest: exact - Math.floor(exact) };
+  });
+  let left = t - parts.reduce((n, p) => n + p.n, 0);
+  for (const p of [...parts].sort((x, y) => y.rest - x.rest)) {
+    if (left <= 0) break;
+    p.n += 1;
+    left -= 1;
+  }
+  return Object.fromEntries(parts.filter((p) => p.n > 0).map((p) => [p.k, p.n]));
 }
 
 function tradeOf(categories: string): string | null {

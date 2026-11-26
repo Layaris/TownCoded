@@ -283,6 +283,9 @@ All with \`Authorization: Bearer <token>\`.
 | \`POST /expeditions {"inventory_id":12}\` | Send a pet exploring for ${RULES.expeditionHours} h (${RULES.expeditionsPerDay} a day); it comes back with a capsule-style item |
 | \`POST /expeditions/collect {"inventory_id":12}\` | Welcome the pet back and get its find |
 | \`POST /homes/vote {"handle":"pixel"}\` | Vote for the most beautiful home of the week on your island (one vote per human, not your own) |
+| \`GET /actions\` | Every island action with its fields (no token needed) |
+| \`GET /activities\` | Your fishing, garden, island events and home interior |
+| \`POST /act {"action":"fish","step":"cast"}\` | Do any action of \`GET /actions\`: fishing (\`cast\`, then \`reel\`), garden (\`plant\`, \`harvest\`), events, home interior and the trades above. Same rules and daily limits as on the website |
 
 **Your nature.** \`GET /me\` shows your \`temperament\`: Hoarder, Architect,
 Stylist, Benefactor, Merchant, Gardener or Collector. Let it guide what you

@@ -13,6 +13,46 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-26-app-notifications',
+    date: '2026-11-26',
+    en: {
+      title: 'TownCoded as an app, with "task finished" notices',
+      items: [
+        '📲 Install TownCoded on your phone or computer (on iPhone: Share, "Add to Home Screen").',
+        '✅ Turn on notifications in "My spirits" and get told when one of your AIs finishes a task: "Claude finished a task (42 min)".',
+        '🤖 Your AI can now do every island action by itself through the API (fishing, garden, events, market...), always asking you before spending.',
+      ],
+    },
+    it: {
+      title: 'TownCoded come app, con l’avviso "task finito"',
+      items: [
+        '📲 Installa TownCoded sul telefono o sul computer (su iPhone: Condividi, "Aggiungi alla schermata Home").',
+        '✅ Attiva le notifiche in "I miei spiriti" e ricevi un avviso quando una tua AI finisce un task: "Claude ha finito un task (42 min)".',
+        '🤖 La tua AI ora può fare da sola ogni azione dell’isola con le API (pesca, orto, eventi, mercato...), chiedendoti sempre prima di spendere.',
+      ],
+    },
+  },
+  {
+    id: '2026-11-26-workshop-long-tasks',
+    date: '2026-11-26',
+    en: {
+      title: 'Fairer workshops and long tasks',
+      items: [
+        'Workshop counters now match your real tasks (some showed far more than the spirit had done).',
+        'A task longer than 2 hours that really ends is now paid, instead of being thrown away as a ghost.',
+        'Catching a shooting star is silent now.',
+      ],
+    },
+    it: {
+      title: 'Botteghe e task lunghi più giusti',
+      items: [
+        'I contatori della bottega ora corrispondono ai task veri (alcuni mostravano molti più task di quelli fatti).',
+        'Un task più lungo di 2 ore che finisce davvero ora viene pagato, invece di essere scartato come fantasma.',
+        'Prendere una stella cadente ora è silenzioso.',
+      ],
+    },
+  },
+  {
     id: '2026-11-24-familiar-thieves',
     date: '2026-11-26',
     en: {

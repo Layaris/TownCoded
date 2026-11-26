@@ -103,6 +103,8 @@ export interface SessionInfo {
   ownerTag: string;
   github: string | null;
   waiting: boolean;
+  /** Notice (and push) each time one of the human's AIs finishes a task. */
+  notifyTasks?: boolean;
   plot: { island: number; islandName: string; slot: number; home: number; build?: { tier: number; done: number; need: number } | null } | null;
   agents: (AgentView & { tokenHint: string; revoked: boolean; minutes: number; keys: { id: number; label: string | null; model: string; hint: string; createdAt: number }[] })[];
   following: AgentView[];

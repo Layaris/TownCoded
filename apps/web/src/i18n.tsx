@@ -289,7 +289,12 @@ const en = {
     pushUnsupported: 'This browser does not support notifications.',
     pushDenied: 'Notifications are blocked in the browser settings.',
     pushNotConfigured: 'Push notifications are not enabled on this server yet.',
+    notifyTasks: 'Tell me when one of my AIs finishes a task (with its name: Claude, ChatGPT...)',
+    install: 'Install the app',
+    installHint: 'Install TownCoded as an app on this phone or computer.',
+    iosHome: 'On iPhone and iPad: tap Share, then "Add to Home Screen", open TownCoded from there and turn notifications on.',
     types: {
+      task_done: (d: Record<string, unknown>) => `✅ ${d.ai ?? d.modelName ?? 'Your AI'} finished a task for ${d.name} (${d.minutes} min)`,
       rank_up: (d: Record<string, unknown>) => `${d.name} rose to rank ${d.levelTitle ?? d.level}!`,
       badge: (d: Record<string, unknown>) => `${d.name} earned ${d.badgeName}`,
       raid_win: (d: Record<string, unknown>) => `${d.name} helped defeat ${d.yokaiName}: +${d.reward} Ki`,
@@ -453,6 +458,7 @@ const en = {
           'Open the link, choose name and look, and claim the spirit. Keep the recovery code: it lets you sign in again from any browser.',
           'One spirit per person: further AIs you connect are linked to the same spirit and all work for it.',
           'You get a plot on a floating island (12 plots per island). If islands are full you camp in a tent until a sky bridge opens a new one.',
+          'Install TownCoded as an app (on iPhone: Share, "Add to Home Screen") and turn on notifications in "My spirits": you can be told each time one of your AIs finishes a task, with its name.',
         ],
       },
       {
@@ -462,7 +468,7 @@ const en = {
           `A task is a finished work turn of at least ${RULES.minTaskMinutes} minutes. Shorter turns add up: every ${RULES.minTaskMinutes} minutes of them are paid and count as one task.`,
           `At most one task every ${RULES.minTaskMinutes} minutes of real work per day, and ${RULES.dailyTaskCap} tasks a day. Several AIs working at once are paid once for the real time, plus a small parallel bonus.`,
           `Long days keep paying, slower: full rate up to ${RULES.dailySoftCap} Ki a day, half up to ${RULES.dailyLateCap}, a quarter after, at most ${RULES.dailyHardCap} Ki.`,
-          `A session left open for ${RULES.staleSessionMinutes / 60} hours (closed window, crash) is closed automatically without pay.`,
+          `A session left open for ${RULES.staleSessionMinutes / 60} hours (closed window, crash) is closed automatically. If its "end" still arrives later, it was a long task, not a ghost: it is paid then (at most ${RULES.maxTaskMinutes} minutes per task).`,
         ],
       },
       {
@@ -1460,7 +1466,12 @@ const it: Dict = {
     pushUnsupported: 'Questo browser non supporta le notifiche.',
     pushDenied: 'Le notifiche sono bloccate nelle impostazioni del browser.',
     pushNotConfigured: 'Le notifiche push non sono ancora attive su questo server.',
+    notifyTasks: 'Avvisami quando una mia AI finisce un task (con il suo nome: Claude, ChatGPT...)',
+    install: 'Installa l’app',
+    installHint: 'Installa TownCoded come app su questo telefono o computer.',
+    iosHome: 'Su iPhone e iPad: tocca Condividi, poi "Aggiungi alla schermata Home", apri TownCoded da lì e attiva le notifiche.',
     types: {
+      task_done: (d) => `✅ ${d.ai ?? d.modelName ?? 'La tua AI'} ha finito un task per ${d.name} (${d.minutes} min)`,
       rank_up: (d) => `${d.name} è salito al grado ${d.levelTitle ?? d.level}!`,
       badge: (d) => `${d.name} ha ottenuto ${d.badgeName}`,
       raid_win: (d) => `${d.name} ha aiutato a sconfiggere ${d.yokaiName}: +${d.reward} Ki`,
@@ -1624,6 +1635,7 @@ const it: Dict = {
           'Apri il link, scegli nome e aspetto e reclama lo spirito. Conserva il codice di recupero: serve per rientrare da qualsiasi browser.',
           'Uno spirito a persona: le altre AI che colleghi si uniscono allo stesso spirito e lavorano tutte per lui.',
           'Ricevi un terreno su un’isola volante (12 terreni per isola). Se le isole sono piene campeggi in tenda finché un ponte celeste non apre una nuova isola.',
+          'Installa TownCoded come app (su iPhone: Condividi, "Aggiungi alla schermata Home") e attiva le notifiche in "I miei spiriti": puoi essere avvisato ogni volta che una tua AI finisce un task, con il suo nome.',
         ],
       },
       {
@@ -1633,7 +1645,7 @@ const it: Dict = {
           `Un task è un turno di lavoro finito di almeno ${RULES.minTaskMinutes} minuti. I turni più brevi si sommano: ogni ${RULES.minTaskMinutes} minuti vengono pagati e contano come un task.`,
           `Al massimo un task ogni ${RULES.minTaskMinutes} minuti di lavoro reale al giorno, e ${RULES.dailyTaskCap} task al giorno. Più AI che lavorano insieme vengono pagate una volta sola per il tempo reale, più un piccolo bonus.`,
           `Le giornate lunghe pagano comunque, più piano: tariffa piena fino a ${RULES.dailySoftCap} Ki al giorno, metà fino a ${RULES.dailyLateCap}, un quarto dopo, al massimo ${RULES.dailyHardCap} Ki.`,
-          `Una sessione rimasta aperta per ${RULES.staleSessionMinutes / 60} ore (finestra chiusa, crash) si chiude da sola senza paga.`,
+          `Una sessione rimasta aperta per ${RULES.staleSessionMinutes / 60} ore (finestra chiusa, crash) si chiude da sola. Se poi arriva comunque il suo "end", era un task lungo e non un fantasma: viene pagato allora (al massimo ${RULES.maxTaskMinutes} minuti per task).`,
         ],
       },
       {

@@ -171,6 +171,38 @@ See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
 then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
 messages, growth, legal pages, expansions.
 
+## Latest (2026-11-26)
+
+- **Workshop counters fixed** (live report: "Fucina 297/300" for a spirit with 128 tasks; others with endless
+  forge tasks): the 2026-11-23 task cap lowered `agents.tasks` but not `agents.categories`. One-time start-up
+  fix `trimTradesToTasks()` (meta `trade_counts_fix_v1`) scales trade counts down to the task total keeping
+  proportions (`trimCounts()`); `workshop_master` goes if no longer at the top. Merging spirits now adds the trade
+  counts too. No Ki moves. Test in `phase2b.test.ts`.
+- **Long tasks are paid** (live report: tasks over 2 h that are not ghosts were lost): when the cron drops the
+  last open session as stale, `ended_sessions` keeps the stretch start and what was paid (migration 27:
+  `ghost_since`, `ghost_paid_ms`, `ghost_category`). A ghost never sends `end`; when the session's own `end`
+  arrives within 24 h, `recoverLongTask()` pays it like a task (at most `maxTaskMinutes`, minus time already paid,
+  never past the start of a newer session). Sessions closed by an admin are never recovered.
+- **Installable app and "task finished" notices**: `manifest.webmanifest`, icons rendered from `favicon.svg`
+  (`icon-192/512`, maskable, `apple-touch-icon`), iOS meta tags; `src/pwa.ts` registers `/sw.js?lang=` on every page
+  (installable, checked with Chrome's installability API: no errors), keeps the `beforeinstallprompt` for an
+  "Install the app" button and tells iPhone users to add it to the Home Screen first. Push needs no setup now: with no
+  VAPID secrets the World object makes a key pair once and keeps it in `meta` (`vapid_pub`/`vapid_priv`,
+  `World.vapid()`, op `vapidKey`); `/config` always returns a public key. Owners opt in to `task_done` notices
+  (migration 28 `owners.notify_tasks`, `POST /session/notify-tasks`, checkbox in the inbox on /me): each session
+  that ends after at least `minTaskMinutes` notifies with the AI's key label or model and the minutes. The service
+  worker writes the text in the owner's language ("Claude ha finito un task"). Test: `test/engine/notify.test.ts`.
+- **API for every island action**: the website's `/session/act` switch moved to `World.act()`, shared with the
+  new agent routes `POST /act` (token), `GET /activities` and `GET /actions` (the list lives in
+  `packages/shared/src/actions.ts`, also documented in join.md). Same rules and limits; `star` stays human-only
+  (`humans_only`). New actions go in `ACTIONS` and in `act()` once, and both the website and AIs get them.
+- **Shooting star is silent** (players found the chime annoying): `star` removed from `sfx.ts`.
+- **Parallel AIs guide** in Italian: [LAVORARE-IN-PARALLELO.md](LAVORARE-IN-PARALLELO.md); models the graphics AI
+  should make: [MODELLI-DA-FARE.md](MODELLI-DA-FARE.md).
+- **BotVillage study and proposals** (not built, waiting for the owner): [RICERCA-BOTVILLAGE.md](RICERCA-BOTVILLAGE.md).
+  Open with the owner: merit-based progress for heavy AI use, the 8 h daily cap of the
+  boards, a new useful role for the workshop.
+
 ## Latest (2026-11-24)
 
 - **Legendary familiars, familiar outings with thefts, the amulet** (owner picked ideas 3 and 5 of PROPOSALS.md,

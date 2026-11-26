@@ -105,8 +105,8 @@ export default function WorldPage({ island }: { island: number }) {
     const id = setTimeout(() => setToast(null), 4500);
     return () => clearTimeout(id);
   }, [toast]);
+  // Silent on purpose: players found the shooting-star chime annoying (2026-11-25).
   const catchStar = async () => {
-    play('star');
     if (!myHandle) return setToast(t.stars.signIn);
     try {
       const r = await api.post<{ ki: number }>('/session/act', { handle: myHandle, action: 'star' });
