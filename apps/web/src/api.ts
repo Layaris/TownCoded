@@ -135,6 +135,8 @@ export interface ClanDetail extends Omit<ClanSummary, 'members'> {
 
 export interface SessionInfo {
   ownerTag: string;
+  /** Claude Code AIs that worked lately with an old TownCoded hook (the notice stays until they update). */
+  oldHooks?: { handle: string; label: string | null; model: string }[];
   github: string | null;
   waiting: boolean;
   /** Notice (and push) each time one of the human's AIs finishes a task. */

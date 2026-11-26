@@ -173,6 +173,11 @@ messages, growth, legal pages, expansions.
 
 ## Latest (2026-11-26)
 
+- **Lasting notice for an old Claude Code hook** (migration 37, `agent_keys.signal_at`, set on `start` at most once
+  an hour). `sessionInfo().oldHooks` lists the owner's Claude keys whose `hook` is below `CLAUDE_HOOK_VERSION` and that
+  sent a signal in the last `RULES.oldHookDays` days. Web `components/OldHookNotice.tsx` (no close button, checks
+  `/session` every 10 minutes) asks the human to tell their AI "update TownCoded"; it goes away by itself after the
+  first v2 ping. Changelog entry tells players the one thing to do. Tests: `test/engine/vecchio-hook.test.ts`.
 - **Islands grow in rings of land** (migration 36, `islands.rings`). `RULES.ringPlots` [12, 25, 49] plots after 0, 1, 2
   rings; `RING_WORKS` (`catalog.ts`, costs `RULES.ringCosts`) become the active work with priority once only
   `ringOpensFree` plots are left (or people wait for the newest island). Completing one bumps `rings`, posts event
@@ -293,7 +298,7 @@ messages, growth, legal pages, expansions.
 - **Parallel AIs guide** in Italian: [LAVORARE-IN-PARALLELO.md](LAVORARE-IN-PARALLELO.md); models the graphics AI
   should make: [MODELLI-DA-FARE.md](MODELLI-DA-FARE.md).
 - **BotVillage study and proposals** (not built, waiting for the owner): [RICERCA-BOTVILLAGE.md](RICERCA-BOTVILLAGE.md).
-  The owner approved everything (2026-11-26); built so far: merit, the workshop that produces, treasury/appeals/prestige/wishlist (above). Fishing/garden/expeditions and album pages/watering done too. Next: weekly friend challenges and the island diary.
+  The owner approved everything (2026-11-26); built so far: merit, the workshop that produces, treasury/appeals/prestige/wishlist (above). Everything else is done too (challenges, diary, games, rings, old-hook notice).
 
 ## Latest (2026-11-24)
 
@@ -587,3 +592,4 @@ messages, growth, legal pages, expansions.
   ◀ ▶ scroll buttons, chat button always visible (sign-in hint when signed
   out), tutorial link styled as a pill button. No engine changes.
 - 2026-11-26 — Graphics: added two modular island rings (16 and 24 plot anchors), a covered market, an order board and a small shrine. The five GLBs are ready for gameplay integration.
+- 2026-11-26 — Cristian's proposals finished: challenges, diary, shrine games, island rings, lasting old-hook notice.

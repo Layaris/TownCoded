@@ -7,6 +7,7 @@ import { DailyGift } from './components/DailyGift';
 import { ChatDock } from './components/ChatDock';
 import { ConfirmHost } from './components/ConfirmHost';
 import { UpdateNotice } from './components/UpdateNotice';
+import { OldHookNotice } from './components/OldHookNotice';
 import { Landing } from './pages/Landing';
 import { registerSw } from './pwa';
 
@@ -62,6 +63,7 @@ export function App() {
         <DailyGift />
         <ConfirmHost />
         <UpdateNotice />
+        <OldHookNotice />
       </Suspense>
     );
   }
@@ -73,6 +75,7 @@ export function App() {
       {route.page !== 'claim' && <ChatDock />}
       <ConfirmHost />
       {route.page !== 'claim' && <UpdateNotice />}
+      {route.page !== 'claim' && <OldHookNotice />}
       <main>
         <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
           {route.page === 'landing' && <Landing />}

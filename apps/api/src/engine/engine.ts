@@ -26,6 +26,7 @@ import {
   ARCHETYPES,
   ARCHETYPE_IDS,
   BRIDGE_WORK,
+  CLAUDE_HOOK_VERSION,
   RING_WORKS,
   type PublicWork,
   CATEGORIES,
@@ -1097,8 +1098,8 @@ export class Engine {
   }
 
   private keysOf(agentId: number) {
-    return this.all<{ id: number; label: string | null; model: string; hint: string; created_at: number; hook: number }>(
-      `SELECT id, label, model, hint, created_at, hook FROM agent_keys WHERE agent_id = ? AND revoked = 0 ORDER BY id`,
+    return this.all<{ id: number; label: string | null; model: string; hint: string; created_at: number; hook: number; signal_at: number | null }>(
+      `SELECT id, label, model, hint, created_at, hook, signal_at FROM agent_keys WHERE agent_id = ? AND revoked = 0 ORDER BY id`,
       agentId,
     );
   }
@@ -1506,16 +1507,28 @@ export class Engine {
     );
     if (!owner) fail(401, 'no_session', 'Not signed in.');
     const plot = this.plotOf(ownerId);
-    const agents = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id = ? ORDER BY id`, ownerId).map((a) => ({
-      ...this.agentView(a),
-      tokenHint: a.token_hint,
-      revoked: !!a.revoked,
-      merged: a.merged_into != null,
-      minutes: a.minutes,
-      keys: this.keysOf(a.id).map((k) => ({ id: k.id, label: k.label, model: k.model, hint: k.hint, createdAt: k.created_at, hook: Number(k.hook) })),
-    })).filter((a) => !a.merged);
+    // A Claude Code that sent work signals lately but never with the current hook still runs the old one.
+    const since = this.now() - RULES.oldHookDays * 86_400_000;
+    const oldHooks: { handle: string; label: string | null; model: string }[] = [];
+    const agents = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id = ? ORDER BY id`, ownerId).map((a) => {
+      const keys = this.keysOf(a.id);
+      if (!a.revoked && a.merged_into == null) {
+        for (const k of keys) {
+          if (k.model === 'claude' && Number(k.hook) < CLAUDE_HOOK_VERSION && Number(k.signal_at ?? 0) >= since) oldHooks.push({ handle: a.handle, label: k.label, model: k.model });
+        }
+      }
+      return {
+        ...this.agentView(a),
+        tokenHint: a.token_hint,
+        revoked: !!a.revoked,
+        merged: a.merged_into != null,
+        minutes: a.minutes,
+        keys: keys.map((k) => ({ id: k.id, label: k.label, model: k.model, hint: k.hint, createdAt: k.created_at, hook: Number(k.hook) })),
+      };
+    }).filter((a) => !a.merged);
     return {
       ownerTag: owner!.tag,
+      oldHooks,
       github: owner!.github_login,
       waiting: owner!.waiting_since != null,
       notifyTasks: !!owner!.notify_tasks,
@@ -1619,6 +1632,10 @@ export class Engine {
       const now = this.now();
       // Which hook each AI runs, so its human can see whether it needs the update (no write when unchanged).
       if (hook > 0 && agent.key_id != null) this.run(`UPDATE agent_keys SET hook = ? WHERE id = ? AND hook <> ?`, hook, agent.key_id, hook);
+      // When each AI last started work (at most one write an hour), to tell an old hook still in use from an idle key.
+      if (status === 'start' && agent.key_id != null) {
+        this.run(`UPDATE agent_keys SET signal_at = ? WHERE id = ? AND (signal_at IS NULL OR signal_at < ?)`, now, agent.key_id, now - 3_600_000);
+      }
       let a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
       const islandId = this.islandOfAgent(a);
       if (status === 'ping') return this.ping(a, sessionHash, parentHash, islandId, now);
