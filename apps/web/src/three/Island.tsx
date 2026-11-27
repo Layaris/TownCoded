@@ -188,7 +188,7 @@ function Scenery({ season, seed }: { season: SeasonTheme; seed: string }) {
   );
 }
 
-function Plot({
+export function Plot({
   plot,
   season,
   night,

@@ -133,6 +133,10 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
   statue for a month (owner, 2026-11-24: possible later, not now)
 - [ ] **Audit** (Phase 4) at the very end, before a wide launch
 
+## District life
+
+- [x] District map, shop previews, visible deliveries, two-workshop lantern blueprint, home aquarium and expressive Ofuda.
+
 ## Phase 3 — Operations
 
 - [x] Anomaly detection for signals (24/7 patterns, identical durations)

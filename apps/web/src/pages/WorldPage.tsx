@@ -1,3 +1,4 @@
+import { DistrictMap, type MapTarget } from '../components/DistrictMap';
 import { modelName } from '../modelName';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ARCHETYPES, ITEM_BY_ID, PUBLIC_WORKS, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, type AgentView, type IslandEvent, type WorldSnapshot } from '@towncoded/shared';
@@ -39,9 +40,13 @@ export default function WorldPage({ island }: { island: number }) {
   // Shareable links: /world?focus=handle opens the island centered on that spirit.
   const [selected, setSelected] = useState<string | null>(() => new URLSearchParams(location.search).get('focus'));
   const [camera, setCamera] = useState<{ view: IslandView }>({ view: 'panorama' });
+  const [mapTarget, setMapTarget] = useState<MapTarget | null>(null);
+  const selectSpirit = (handle: string | null) => { setMapTarget(null); setSelected(handle); };
+  useEffect(() => setMapTarget(null), [island]);
   const { view } = camera;
   const chooseView = (next: IslandView) => {
     setSelected(null);
+    setMapTarget(null);
     setCamera({ view: next });
   };
   const className = detailedGraphics ? 'world-page diorama-look' : 'world-page';
@@ -55,7 +60,7 @@ export default function WorldPage({ island }: { island: number }) {
     if (on) startAmbient();
     else stopAmbient();
   };
-  const [modal, setModal] = useState<'leaderboard' | 'ranks' | 'isles' | 'online' | 'raid' | 'event' | null>(null);
+  const [modal, setModal] = useState<'districts' | 'leaderboard' | 'ranks' | 'isles' | 'online' | 'raid' | 'event' | null>(null);
   const [mine, setMine] = useState<Spot[]>([]);
   const [followed, setFollowed] = useState<Spot[]>([]);
   useEffect(() => {
@@ -86,7 +91,7 @@ export default function WorldPage({ island }: { island: number }) {
   const goTo = (handle: string, isl: number | null) => {
     setModal(null);
     if (isl && isl !== island) navigate(`/world/${isl}?focus=${handle}`);
-    else setSelected(handle);
+    else selectSpirit(handle);
   };
   // Walk-in homes: the handle of the spirit whose home is open from inside.
   const [inside, setInside] = useState<string | null>(null);
@@ -156,7 +161,8 @@ export default function WorldPage({ island }: { island: number }) {
             mode="full"
             framing={camera}
             selected={selected}
-            onSelect={setSelected}
+            landmark={mapTarget}
+            onSelect={selectSpirit}
             onIsland={(id) => navigate(`/world/${id}`)}
             onHome={(tag) => {
               const who = world.agents.find((a) => a.ownerTag === tag && a.status !== 'visitor');
@@ -179,8 +185,8 @@ export default function WorldPage({ island }: { island: number }) {
             <p>{t.world.plots(world.island.plotsTaken, world.island.capacity ?? RULES.plotsPerIsland)} · {t.world.residents} {world.agents.length}</p>
           </div>
           <div className="diorama-tools" role="group" aria-label={t.world.cameraViews}>
-            <button type="button" aria-pressed={view === 'panorama' && !selected} onClick={() => chooseView('panorama')}>{t.world.panorama}</button>
-            <button type="button" aria-pressed={view === 'houses' && !selected} onClick={() => chooseView('houses')}>{t.world.houses}</button>
+            <button type="button" aria-pressed={view === 'panorama' && !selected && !mapTarget} onClick={() => chooseView('panorama')}>{t.world.panorama}</button>
+            <button type="button" aria-pressed={view === 'houses' && !selected && !mapTarget} onClick={() => chooseView('houses')}>{t.world.houses}</button>
           </div>
         </>
       )}
@@ -228,6 +234,7 @@ export default function WorldPage({ island }: { island: number }) {
                 👹 <span className="lbl">{raidPct(world)}%</span>
               </button>
             )}
+            <button className="hud-pill panel btn" onClick={() => setModal('districts')} aria-label={t.life.map} title={t.life.map}>🗺️</button>
             <button className="hud-pill panel btn only-compact" onClick={() => setModal('isles')} aria-label={t.world.islands} title={t.world.islands}>
               🗺
             </button>
@@ -272,7 +279,7 @@ export default function WorldPage({ island }: { island: number }) {
           </h3>
           {world.agents.length === 0 && <p className="dim">{t.world.empty}</p>}
           {world.agents.map((a) => (
-            <Resident key={a.handle} agent={a} world={world} selected={selected === a.handle} onClick={() => setSelected(a.handle === selected ? null : a.handle)} />
+            <Resident key={a.handle} agent={a} world={world} selected={selected === a.handle} onClick={() => selectSpirit(a.handle === selected ? null : a.handle)} />
           ))}
           <h3 style={{ marginTop: 16 }}>{t.world.news}</h3>
           <ul className="feed">
@@ -352,6 +359,9 @@ export default function WorldPage({ island }: { island: number }) {
           <p className="faint" style={{ marginBottom: 0 }}>{t.online.raidHelp}</p>
         </Modal>
       )}
+      {modal === 'districts' && <DistrictMap world={world} mine={myHandle} followed={followed.map(f => f.handle)} onClose={() => setModal(null)} onGo={at => {
+        setSelected(null); setMapTarget(at); setModal(null);
+      }} />}
       {modal === 'isles' && <IslesModal world={world} onClose={() => setModal(null)} onPick={goTo} />}
       {modal === 'ranks' && (
         <Modal title={t.world.ranks} onClose={() => setModal(null)}>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MATERIALS, TRADES, WORKSHOP_NAMES } from '@towncoded/shared';
+import { MATERIALS, RULES, TRADES, WORKSHOP_NAMES } from '@towncoded/shared';
 import { ApiError, type WorkshopState } from '../api';
 import { askConfirm } from './ConfirmHost';
 import { useLang } from '../i18n';
@@ -8,7 +8,7 @@ import { useLang } from '../i18n';
  * The workshop that produces: the human picks it, it makes its material while the AI works, and the
  * materials go to the island's weekly order (they can never be given or sold).
  */
-export function WorkshopPanel({ w, act }: { w: WorkshopState; act: (body: Record<string, unknown>) => Promise<unknown> }) {
+export function WorkshopPanel({ w, act, reload }: { reload: () => Promise<unknown>; w: WorkshopState; act: (body: Record<string, unknown>) => Promise<unknown> }) {
   const { t, lang } = useLang();
   const b = t.bottega;
   const [picking, setPicking] = useState(!w.chosen);
@@ -91,6 +91,22 @@ export function WorkshopPanel({ w, act }: { w: WorkshopState; act: (body: Record
           </div>
         )}
       </div>
+      <section className="stack" style={{gap:6}}>
+        <b>{t.life.project}</b><small>{t.life.plan}</small>
+        {w.commission?.finished ? <>
+          <small>{t.life.finished}</small>
+          <button className="btn small" disabled={(w.materials[w.trade] ?? 0) < RULES.commissionPieces}
+            onClick={() => void run({action:'commission',step:'craft',copies:w.commission!.copies})}>{t.life.craft} · {mat(w.trade)} × {RULES.commissionPieces}</button>
+        </> : w.commission ? <>
+          <small>{t.life.waiting} {mat(w.commission.trade)}</small>
+          <button className="btn small" onClick={() => void run({ action:'commission', step:'cancel' })}>{t.life.cancel}</button>
+        </> : <>
+          <button className="btn small" disabled={!w.order || (w.materials[w.trade] ?? 0) < RULES.commissionPieces} onClick={() => void run({ action:'commission', step:'open' })}>{t.life.open} · {mat(w.trade)}</button>
+          {w.offers?.filter(o => o.trade !== w.trade).map(o => <button className="btn small" key={o.handle} disabled={(w.materials[w.trade] ?? 0) < RULES.commissionPieces}
+            onClick={() => void run({ action:'commission', step:'join', partner:o.handle })}>{t.life.join} {o.name} · {mat(o.trade)}</button>)}
+        </>}
+        {!w.commission?.finished && <button className="btn small" onClick={() => void reload()}>{t.life.reload}</button>}
+      </section>
       {msg && <p className="faint" style={{ margin: 0 }} role="status">{msg}</p>}
     </div>
   );

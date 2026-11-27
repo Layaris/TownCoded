@@ -69,6 +69,49 @@ describe('the workshop that produces', () => {
     expect(ctx.engine.audit_supply().ok).toBe(true);
   });
 
+  it('reserves and returns materials, then awards both owners once for different trades', () => {
+    const ctx = setup();
+    const a = spirit(ctx, 'Maker');
+    const b = spirit(ctx, 'Weaver');
+    for (const s of [a,b]) {
+      ctx.engine.chooseWorkshop(s.agent(), 'ops');
+      ctx.storage.sql.exec(`UPDATE agents SET materials = ? WHERE id = ?`, '{"ops":2,"code":2}', s.agent().id);
+    }
+    ctx.engine.commission(a.agent(),'open',null);
+    expect(shop(ctx,a).materials.ops).toBe(1);
+    expect(code(() => ctx.engine.commission(b.agent(),'join',a.handle))).toBe('bad_partner');
+    ctx.engine.commission(a.agent(),'cancel',null);
+    expect(shop(ctx,a).materials.ops).toBe(2);
+    ctx.engine.commission(a.agent(),'open',null);
+    ctx.storage.sql.exec(`UPDATE agents SET workshop_trade = 'code' WHERE id = ?`, b.agent().id);
+    expect(shop(ctx,b).offers.map(o => o.handle)).toContain(a.handle);
+    ctx.engine.commission(b.agent(),'join',a.handle);
+    for (const s of [a,b]) {
+      expect(shop(ctx,s).commission?.finished).toBe(1);
+      expect(code(() => ctx.engine.commission(s.agent(),'join',a.handle))).toBe('commission_exists');
+      expect(ctx.storage.sql.exec(`SELECT id FROM inventory WHERE item='paired_lantern' AND owner_id=?`,s.ownerId).toArray()).toHaveLength(1);
+    }
+    expect(shop(ctx,b).materials.code).toBe(1);
+    expect(ctx.engine.commission(b.agent(),'craft',null,1)).toEqual({copies:2});
+    expect(code(() => ctx.engine.commission(b.agent(),'craft',null,1))).toBe('stale_stock');
+    expect(shop(ctx,b).materials.code).toBe(0);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+
+  it('only displays collected fish, keeps the old selection on error, and preserves historical dates', () => {
+    const ctx = setup();
+    const a = spirit(ctx,'Keeper');
+    for (const fish of ['ebi','koi','ayu','carp']) ctx.storage.sql.exec(
+      `INSERT INTO album (owner_id,entry,count,first_at) VALUES (?,?,1,?)`,a.ownerId,fish,MON);
+    ctx.engine.setAquarium(a.agent(),['ebi','koi','ayu']);
+    for (const selection of [['ebi','koi','ayu','carp'],['koi','koi'],['daikon'],['ebi','medaka']])
+      expect(() => ctx.engine.setAquarium(a.agent(),selection)).toThrow();
+    expect(ctx.engine.interior(a.handle).aquarium.map(f => f.entry)).toEqual(['ebi','koi','ayu']);
+    expect(ctx.engine.interior(a.handle).aquarium[0]).toMatchObject({first_at:MON,island:null});
+    ctx.engine.setAquarium(a.agent(),[]);
+    expect(ctx.engine.interior(a.handle).aquarium).toEqual([]);
+  });
+
   it('weekly island order: deliver own materials for Ki, a bonus to every helper on completion', () => {
     const ctx = setup();
     const a = spirit(ctx, 'Forge One');
@@ -85,6 +128,7 @@ describe('the workshop that produces', () => {
     const ka = a.agent().balance;
     const r = ctx.engine.deliver(a.agent(), 'code', 50);
     expect(r).toMatchObject({ delivered: RULES.orderMinPieces, ki: RULES.orderMinPieces * RULES.orderPieceKi, done: false });
+    expect(ctx.engine.snapshot().feed.find(e => e.type === 'order_delivery')).toMatchObject({agent:a.handle,data:{pieces:RULES.orderMinPieces}});
     expect(a.agent().balance).toBe(ka + RULES.orderMinPieces * RULES.orderPieceKi);
     expect(shop(ctx, a).materials.code).toBe(20 - RULES.orderMinPieces);
     expect(code(() => ctx.engine.deliver(a.agent(), 'code', 1))).toBe('not_needed');

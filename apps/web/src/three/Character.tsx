@@ -1,3 +1,4 @@
+import type { Delivery } from './WorldScene';
 import { modelName } from '../modelName';
 import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -23,6 +24,8 @@ const EMOTE_ICON: Record<string, string> = {
 };
 
 export interface CharacterProps {
+  delivery?: Delivery;
+  onDelivered?: (trip: Delivery) => void;
   agent: AgentView;
   /** Where the spirit wants to be. */
   target: THREE.Vector3;
@@ -47,8 +50,11 @@ export interface CharacterProps {
 
 const tmp = new THREE.Vector3();
 
-export function Character({ agent, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, now, preview, inside = false }: CharacterProps) {
+export function Character({ agent, delivery, onDelivered, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, now, preview, inside = false }: CharacterProps) {
   const [hovered, setHovered] = useState(false);
+  const walking = useRef(false);
+  const route = useRef({ trip: null as Delivery | null, elapsed: 0 });
+  const parcel = useRef<THREE.Group>(null);
   const group = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const legL = useRef<THREE.Group>(null);
@@ -98,8 +104,19 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
     tmp.subVectors(s.goal, s.pos);
     tmp.y = 0;
     const dist = tmp.length();
-    const moving = dist > 0.05 && !preview;
-    if (moving) {
+    let moving = dist > 0.05 && !preview;
+    if (delivery && route.current.trip !== delivery) route.current = {trip:delivery,elapsed:0};
+    const before = route.current.elapsed;
+    if (delivery) route.current.elapsed += dt*1000;
+    const progress = delivery ? route.current.elapsed/delivery.duration : 1;
+    if (delivery && progress >= 1 && before < delivery.duration) onDelivered?.(delivery);
+    const carrying = !!delivery && progress < 1;
+    if (parcel.current) parcel.current.visible = carrying;
+    if (carrying) {
+      s.pos.lerpVectors(delivery.start, delivery.end, Math.max(0,progress));
+      g.rotation.y = Math.atan2(delivery.end.x-delivery.start.x,delivery.end.z-delivery.start.z);
+      moving = true;
+    } else if (moving) {
       const step = Math.min(dist, 1.7 * dt);
       tmp.normalize();
       s.pos.addScaledVector(tmp, step);
@@ -110,7 +127,8 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
       g.rotation.y = lerpAngle(g.rotation.y, yaw, Math.min(1, dt * 4));
     }
     g.position.set(s.pos.x, 0, s.pos.z);
-    g.visible = !(inside && dist < 0.25);
+    walking.current = moving;
+    g.visible = carrying || !(inside && dist < 0.25);
 
     const b = body.current;
     if (!b || !legL.current || !legR.current || !armL.current || !armR.current) return;
@@ -188,12 +206,15 @@ export function Character({ agent, target, lookAt, wander, color = '#ffffff', se
       <group ref={body}>
         {detailedGraphics ? (
           <GraphicAsset key={lookKey + '|' + agent.accessory} fallback={legacyRig}>
-            <OfudaRig agent={agent} armL={armL} armR={armR} legL={legL} legR={legR} />
+            <OfudaRig walking={walking} agent={agent} armL={armL} armR={armR} legL={legL} legR={legR} />
           </GraphicAsset>
         ) : legacyRig}
       </group>
 
-      {working && !preview && (
+      {delivery && <group name="delivery-parcel" ref={parcel} position={[0,.72,.5]}>
+        <Vox model="delivery-box" parts={() => [[-2.1,-1.4,-1.4,4.2,2.8,2.8,'#af7950'],[-.45,-1.45,-1.45,.9,2.9,2.9,'#f3ce8d']]} />
+      </group>}
+      {working && !preview && !delivery && (
         <mesh position={[0, 0.75, 0.55]} rotation={[-0.5, 0, 0]} material={glowMaterial('#7ee0ff', 0.75)}>
           <planeGeometry args={[0.7, 0.42]} />
         </mesh>

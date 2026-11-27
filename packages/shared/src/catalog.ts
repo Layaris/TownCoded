@@ -31,6 +31,7 @@ export interface Item {
   forgedFrom?: string;
   /** The prize of a completed album page (fish, crops, decor, pets): given once, never sold or traded. */
   album?: string;
+  commission?: boolean;
   /** For forged items: the capsule rarity of the plain item (decides the forge cost). */
   capsuleOf?: Rarity;
 }
@@ -95,6 +96,8 @@ const BASE_ITEMS: readonly Item[] = [
   { id: 'festival_mask', expansion: 'matsuri', slot: 'head', price: 80, minLevel: 0, festival: true, name: T('Hyottoko festival mask', 'Maschera hyottoko'), tradable: false, color: '#ffe8a3' },
   { id: 'goldfish_bag', expansion: 'matsuri', slot: 'accessory', price: 45, minLevel: 0, festival: true, name: T('Goldfish in a bag', 'Pesciolino nel sacchetto'), tradable: false, color: '#ff7b54' },
   { id: 'firework_stand', expansion: 'matsuri', slot: 'decor', price: 220, minLevel: 0, festival: true, name: T('Firework stand', 'Bancarella dei fuochi'), tradable: true, color: '#f72585' },
+
+  { id: 'paired_lantern', commission: true, slot: 'decor', price: 0, minLevel: 0, name: T('Twin workshop lantern', 'Lanterna delle due botteghe'), tradable: false, color: '#edaa64' },
 
   // Album prizes: one for each completed album page, never sold or traded.
   { id: 'album_aquarium', slot: 'decor', price: 0, minLevel: 0, album: 'fish', name: T('Golden aquarium', 'Acquario d’oro'), tradable: false, color: '#ffd166' },

@@ -173,6 +173,8 @@ export const RULES = {
   workshopLevels: [10, 40, 120, 300, 700],
   /** The workshop produces one piece of its material every this many Ki earned by work (so the daily curve applies). */
   materialKi: 50,
+  /** Materials reserved by each owner for the twin lantern. */
+  commissionPieces: 1,
   /** Changing workshop after the first pick costs this much Ki (burned); materials already made stay. */
   workshopSwitchKi: 200,
   /**

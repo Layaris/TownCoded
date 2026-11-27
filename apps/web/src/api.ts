@@ -115,9 +115,13 @@ export interface WorkshopState {
   progressKi: number;
   perPieceKi: number;
   delivered: number;
+  commission?: { trade: string; finished: number; copies: number } | null;
+  offers?: { trade: string; handle: string; name: string }[];
   order: { need: Record<string, number>; got: Record<string, number>; done: boolean; mine: number; pieceKi: number; doneKi: number; endsAt: number } | null;
 }
+export interface AquariumFish { entry: string; first_at: number; island: string | null }
 export interface Interior {
+  aquarium?: AquariumFish[];
   handle: string;
   name: string;
   home: number;

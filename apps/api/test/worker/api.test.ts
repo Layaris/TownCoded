@@ -500,3 +500,13 @@ describe('trading from the website', () => {
     expect(audit.chain.ok && audit.supply.ok).toBe(true);
   });
 });
+
+it('saves a home aquarium through the owner session and exposes it to visitors', async () => {
+  const owner = await registerAndClaim('Tank Keeper');
+  const act = (fish: string[]) => req('/api/v1/session/act', { method:'POST', headers:{cookie:owner.session,origin:BASE},
+    json:{handle:owner.handle,action:'aquarium',fish} });
+  expect((await act(['koi'])).status).toBe(409);
+  expect((await act([])).status).toBe(200);
+  const interior = await req('/api/v1/interior/'+owner.handle);
+  expect(await interior.json()).toMatchObject({aquarium:[]});
+});

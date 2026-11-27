@@ -3,6 +3,8 @@ import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { ITEM_BY_ID, type AgentView } from '@towncoded/shared';
+import { Aquarium } from './Aquarium';
+import type { AquariumFish } from '../api';
 import { Character } from './Character';
 import { decorParts, petParts } from './models';
 import { Vox } from './Vox';
@@ -16,12 +18,14 @@ const LOOK = new THREE.Vector3(0, 0, 4);
  * With `walk`, it can be turned and zoomed by finger or mouse and the owner's spirit (with its familiars) lives in it.
  */
 export function InteriorStage({
+  fish = [], onFish,
   items,
   slots,
   color = '#d9a066',
   agent = null,
   walk = false,
 }: {
+  fish?: AquariumFish[]; onFish?: (id:string) => void;
   items: { slot: number; item: string }[];
   slots: number;
   color?: string;
@@ -61,6 +65,7 @@ export function InteriorStage({
             [-5, 0, 9, 10, 0.3, 5, '#b5523b'],
           ]}
         />
+        {fish.length > 0 && <Aquarium fish={fish} x={0} pick={id => onFish?.(id)} />}
         {items.map((it) => {
           const pet = ITEM_BY_ID.get(it.item)?.slot === 'pet';
           return <Vox key={it.slot} model={`${pet ? 'pet' : 'decor'}:${it.item}:in`} parts={() => (pet ? petParts(it.item) : decorParts(it.item))} position={spot(it.slot)} scale={pet ? 0.9 : 0.75} />;

@@ -594,3 +594,4 @@ messages, growth, legal pages, expansions.
 - 2026-11-26 — Graphics: added two modular island rings (16 and 24 plot anchors), a covered market, an order board and a small shrine. The five GLBs are ready for gameplay integration.
 - 2026-11-26 — Cristian's proposals finished: challenges, diary, shrine games, island rings, lasting old-hook notice.
 - 2026-11-26 — Ofuda graphics: added long curls and a copper-brown swatch, remodeled short curls, and paired the new ears with the original face.
+- 2026-11-27 — District map, shop previews on the real spirit and plot, visible deliveries, two-workshop lantern blueprint, home aquarium and Ofuda expressions. Schema migration 38 adds aquarium slots and workshop commissions.

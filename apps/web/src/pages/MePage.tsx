@@ -327,7 +327,7 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
       {(agent.amulet ?? 0) > 0 && <span className="chip">{t.familiar.amulet(agent.amulet!)}</span>}
       <AiKeys keys={agent.keys} working={agent.keys.map((_, i) => agent.ais[i]?.working ?? false)} onChange={onChange} />
       {agent.clan && <ClanManager handle={agent.handle} tag={agent.clan.tag} />}
-      {showShop && <ShopPanel handle={agent.handle} wearing={{ outfit: agent.outfit, head: agent.head, accessory: agent.accessory }} onChange={onChange} />}
+      {showShop && <ShopPanel agent={agent} wearing={{ outfit: agent.outfit, head: agent.head, accessory: agent.accessory }} onChange={onChange} />}
       {showPlot && (
         <div id={`plot-${agent.handle}`}>
           <PlotPanel handle={agent.handle} onChange={onChange} />

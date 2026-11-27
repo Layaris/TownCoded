@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ITEM_BY_ID, type AgentView } from '@towncoded/shared';
+import { FISH, ITEM_BY_ID, type AgentView } from '@towncoded/shared';
 import { api, ApiError, type Interior } from '../api';
 import { useLang } from '../i18n';
 
@@ -15,6 +15,14 @@ interface TradeItem {
 export function InteriorPanel({ handle, editable = false, agent = null, walk = false }: { handle: string; editable?: boolean; agent?: AgentView | null; walk?: boolean }) {
   const { t, lang } = useLang();
   const h = t.interior;
+  const [album,setAlbum] = useState<Record<string,number>>({});
+  const [selected,setSelected] = useState<string | null>(null);
+  const [saving,setSaving] = useState(false);
+  useEffect(() => {
+    let active = true;
+    if (editable) api.get<{album:Record<string,number>}>(`/session/activities/${handle}`).then(r => { if (active) setAlbum(r.album); }).catch(() => {});
+    return () => { active = false; };
+  },[editable,handle]);
   const [data, setData] = useState<Interior | null>(null);
   const [owned, setOwned] = useState<TradeItem[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
@@ -39,6 +47,19 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
   };
 
   if (!data) return null;
+  const fish = data.aquarium ?? [];
+  const info = fish.find(f => f.entry === selected);
+  const toggle = async (id: string) => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const ids = fish.map(f => f.entry);
+      await api.post('/session/act',{handle,action:'aquarium',fish:ids.includes(id) ? ids.filter(x => x !== id) : [...ids,id]});
+      setData(await api.get<Interior>(`/interior/${handle}`));
+      setMsg(null);
+    } catch (e) { setMsg(e instanceof ApiError ? e.message : t.common.error); }
+    finally { setSaving(false); }
+  };
   const inside = new Map(data.items.map((i) => [i.slot, i]));
   const insideIds = new Set(data.items.map((i) => i.inventoryId));
   const free = owned.filter((o) => !insideIds.has(o.id));
@@ -46,13 +67,23 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
     <div className="stack" style={{ gap: 8 }}>
       <div className={`interior-stage${walk ? ' walk' : ''}`}>
         <Suspense fallback={<p className="faint" style={{ margin: 0, padding: 16 }}>{t.common.loading}</p>}>
-          <InteriorStage items={data.items} slots={data.slots} agent={agent} walk={walk} />
+          <InteriorStage fish={fish} onFish={setSelected} items={data.items} slots={data.slots} agent={agent} walk={walk} />
         </Suspense>
       </div>
       <p className="faint" style={{ margin: 0, fontSize: 12 }}>
         {h.slots(data.items.length, data.slots)}
         {walk ? ` · ${h.turn}` : ''}
       </p>
+      {(editable || fish.length > 0) && <section className="stack"><b>{t.life.tank}</b>
+        {editable && <><small>{t.life.fish}</small><div className="row" style={{flexWrap:'wrap'}}>
+          {FISH.filter(f => album[f.id]).map(f => {
+            const checked = fish.some(s => s.entry === f.id);
+            return <label key={f.id}><input type="checkbox" checked={checked} disabled={saving || (!checked && fish.length >= 3)} onChange={() => void toggle(f.id)} />{f.icon} {f.name[lang]}</label>;
+          })}
+        </div></>}
+        <div className="row">{fish.map(s => <button key={s.entry} className="btn small" onClick={() => setSelected(s.entry)}>{FISH.find(f => f.id === s.entry)?.name[lang]}</button>)}</div>
+        {info && <small role="status">{FISH.find(f => f.id === info.entry)?.name[lang]} · {t.life.first} {new Date(info.first_at).toLocaleDateString(lang)} {info.island && '· '+info.island}</small>}
+      </section>}
       {editable && (
         <div className="stack" style={{ gap: 6 }}>
           {Array.from({ length: data.slots }, (_, slot) => {

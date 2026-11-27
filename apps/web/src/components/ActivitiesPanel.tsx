@@ -273,7 +273,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
         </div>
       )}
       {data.challenge && <ChallengeCard c={data.challenge} me={handle} />}
-      {data.workshop && <WorkshopPanel w={data.workshop} act={post} />}
+      {data.workshop && <WorkshopPanel w={data.workshop} act={post} reload={load} />}
       {data.wishlist && <WishlistPanel w={data.wishlist} act={post} />}
     </div>
   );

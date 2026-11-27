@@ -11,7 +11,7 @@ import { previewHour, skyHour, type TimeMode } from '../viewerSky';
 import { Fireworks } from './Celebrations';
 import { play } from '../sfx';
 import { Lanterns, Rainbow, ShootingStars, SkyFerry } from './SpecialNights';
-import { ISLAND_R, campSpot, islandReach, plotToWorld, workSpot } from './layout';
+import { ISLAND_R, RINGS, ringSpot, WORK_PLACES, campSpot, islandReach, plotToWorld, workSpot } from './layout';
 import { homeParts } from './models';
 import { Vox } from './Vox';
 import { detailedGraphics } from './graphics';
@@ -23,6 +23,7 @@ export interface SceneProps {
   clockOffset: number;
   mode: 'full' | 'preview';
   framing?: { view: IslandView };
+  landmark?: { x: number; z: number } | null;
   selected?: string | null;
   onSelect?: (handle: string | null) => void;
   onIsland?: (id: number) => void;
@@ -51,6 +52,13 @@ const PARTY_AT_CENTER = new Set(['work_done', 'raid_defeated', 'island_event']);
 const PARTY_BADGES = new Set(['fish_album', 'crop_album', 'daily_regular', 'clan_war_win', 'weekly_champion']);
 const PARTY_MS = 14_000;
 const PARTY_GUESTS = 6;
+
+export interface Delivery {
+  handle: string;
+  start: THREE.Vector3;
+  end: THREE.Vector3;
+  duration: number;
+}
 
 interface Party {
   id: number;
@@ -114,7 +122,8 @@ export function WorldScene(props: SceneProps) {
   );
 }
 
-function SceneContent({ world, clockOffset, mode, framing, selected, onSelect, onIsland, onHome, lang, highlight, timeMode = 'local', weather: viewerWeather, onStar, onLantern }: SceneProps) {
+function SceneContent({ world, clockOffset, mode, framing, landmark, selected, onSelect, onIsland, onHome, lang, highlight, timeMode = 'local', weather: viewerWeather, onStar, onLantern }: SceneProps) {
+  const landmarkFocus = useMemo(() => landmark ? new THREE.Vector3(landmark.x, 0, landmark.z) : null, [landmark]);
   const [now, setNow] = useState(() => Date.now() + clockOffset);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now() + clockOffset), 5000);
@@ -138,22 +147,44 @@ function SceneContent({ world, clockOffset, mode, framing, selected, onSelect, o
   const slotByTag = useMemo(() => new Map(world.plots.map((p) => [p.ownerTag, p.slot])), [world]);
   // Celebrations: new feed events (seen live, not old ones on page load) throw a short party.
   const [parties, setParties] = useState<Party[]>([]);
+  const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const seenFeed = useRef<Set<number> | null>(null);
   useEffect(() => {
     const first = seenFeed.current == null;
     const seen = (seenFeed.current ??= new Set());
     const serverNow = Date.now() + clockOffset;
     const fresh: Party[] = [];
+    const trips: Delivery[] = [];
+    const deliveryKey = 'tc_last_delivery_' + world.island.id;
+    const lastDelivery = Number(sessionStorage.getItem(deliveryKey));
+    let newestDelivery = lastDelivery;
     for (const e of world.feed) {
       if (seen.has(e.id)) continue;
       seen.add(e.id);
-      if (first || e.at < serverNow - 90_000) continue;
+      if (e.at < serverNow - 90_000) continue;
+      if (first && (e.type !== 'order_delivery' || e.at < serverNow - 15_000)) continue;
+      if (e.type === 'order_delivery' && e.agent && mode === 'full') {
+        // A player may enter the island straight after delivering from their dashboard.
+        if (first && e.id <= lastDelivery) continue;
+        newestDelivery = Math.max(newestDelivery, e.id);
+        const resident = world.agents.find(a => a.handle === e.agent);
+        const slot = resident?.ownerTag ? slotByTag.get(resident.ownerTag) : undefined;
+        if (slot !== undefined && !trips.some(d => d.handle === e.agent)) {
+          const start = plotToWorld(slot, -1.5, 2.1);
+          const board = world.island.rings ? ringSpot(0,RINGS[0].buildings[1]) :
+            world.island.completed.includes('notice_board') ? WORK_PLACES.notice_board! : { x:0, z:4 };
+          const end = new THREE.Vector3(board.x,0,board.z).multiplyScalar(.95);
+          trips.push({handle:e.agent, start, end, duration:Math.max(2200,start.distanceTo(end)*370)});
+        }
+      }
       const atHome = PARTY_AT_HOME.has(e.type) || (e.type === 'badge' && PARTY_BADGES.has(String(e.data.badge)));
       if (!atHome && !PARTY_AT_CENTER.has(e.type)) continue;
       const host = atHome ? world.agents.find((a) => a.handle === e.agent) : undefined;
       const slot = host?.ownerTag ? slotByTag.get(host.ownerTag) : undefined;
       fresh.push({ id: e.id, at: slot !== undefined ? plotToWorld(slot, 0, -1.1) : new THREE.Vector3(0, 2, 0), until: Date.now() + PARTY_MS, host: host?.handle ?? null });
     }
+    if (newestDelivery > lastDelivery) sessionStorage.setItem(deliveryKey, String(newestDelivery));
+    if (trips.length) setDeliveries(previous => [...previous.filter(d => !trips.some(newTrip => newTrip.handle === d.handle)), ...trips]);
     // ?party=1 (client-side preview): a party at the first resident's home.
     if (first && preview.get('party') === '1') {
       const host = world.agents.find((a) => a.ownerTag && slotByTag.has(a.ownerTag));
@@ -252,6 +283,8 @@ function SceneContent({ world, clockOffset, mode, framing, selected, onSelect, o
       {shown.map((p) => (
         <Character
           key={p.agent.handle}
+          delivery={deliveries.find(d => d.handle === p.agent.handle)}
+          onDelivered={trip => setDeliveries(all => all.filter(d => d !== trip))}
           agent={p.agent}
           target={p.target}
           wander={p.wander}
@@ -297,7 +330,7 @@ function SceneContent({ world, clockOffset, mode, framing, selected, onSelect, o
           />
         );
       })}
-      <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} focus={selected ? placed.find((p) => p.agent.handle === selected)?.target ?? null : null} />
+      <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} focus={selected ? placed.find((p) => p.agent.handle === selected)?.target ?? null : landmarkFocus} />
     </>
   );
 }

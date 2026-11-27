@@ -28,6 +28,8 @@ export const ACTIONS: readonly ActionInfo[] = [
   A('capsule', [], 'Pull the capsule machine (public odds, pity).'),
   A('forge', ['item'], 'Melt 3 copies of a capsule decoration into its shiny (then mythic) version.'),
   A('workshop', ['trade'], 'Pick your workshop (code, writing, research, design, data, ops, other): it makes its material while you work. First pick free, a change costs Ki.'),
+  A('commission', ['step', 'partner', 'copies'], 'Open or cancel a workshop offer, or join a different trade by partner handle. One piece per workshop crafts a twin lantern for each owner. Then craft another for one piece with step craft and the current copies count.'),
+  A('aquarium', ['fish'], 'Display up to three different fish species from your album in your home. An empty list clears the aquarium.'),
   A('deliver', ['trade', 'pieces'], 'Deliver your own materials to this week\u2019s island order (GET /activities shows it): Ki per piece, a bonus when complete.'),
   A('contribute', ['amount'], 'Give Ki to the island public work being built.'),
   A('appeal', ['share'], 'Ask your island to fund the public work: share 0.1, 0.25 or 0.5 of what is left. Once a week, no text.'),

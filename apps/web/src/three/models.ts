@@ -593,6 +593,9 @@ export function decorParts(id: string, season = 'sakura'): Part[] {
         B(0, 3.6, 1.6, 3.2, 0.6, 1.6, '#d62828'),
       ];
     // Album prizes: light voxel drafts until the graphics models arrive (docs/MODELLI-DA-FARE.md).
+    case 'paired_lantern':
+      return [[-3,0,-2,6,1,4,'#465557'], [-.5,1,-.5,1,7,1,'#765338'], [-3.5,7,-.55,7,1,1.1,'#846544'],
+        ...[-2.6,2.6].flatMap((x): Part[] => [[x-.8,4,-.8,1.6,2.4,1.6,'#ffd68b'],[x-1.2,6.3,-1.1,2.4,.5,2.2,'#406666'],[x-.9,3.7,-.9,1.8,.4,1.8,'#ab6848']])];
     case 'album_aquarium':
       return [
         B(0, 0, 0, 6, 1, 3.6, '#b8860b'),
