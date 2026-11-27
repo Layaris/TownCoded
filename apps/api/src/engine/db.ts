@@ -708,6 +708,7 @@ export const MIGRATIONS: string[][] = [
   [`ALTER TABLE islands ADD COLUMN rings INTEGER NOT NULL DEFAULT 0`],
   // 37: when each AI key last started work, to show a lasting notice to humans whose Claude Code runs an old hook.
   [`ALTER TABLE agent_keys ADD COLUMN signal_at INTEGER`],
+  // 38: aquarium choices and the first recorded catch location (home aquarium), and workshop commissions.
   // Aquarium choices and the first recorded catch location. Older catches keep their known date.
   [`ALTER TABLE album ADD COLUMN first_island INTEGER`,
    `ALTER TABLE album ADD COLUMN tank_slot INTEGER`,

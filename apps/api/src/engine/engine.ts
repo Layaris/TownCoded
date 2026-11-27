@@ -4000,13 +4000,15 @@ export class Engine {
       if (owner == null) fail(403, 'not_claimed', 'Claim your spirit first.');
       const current = this.get<{trade: string; finished: number}>(`SELECT trade,finished FROM workshop_commissions WHERE owner_id = ?`, owner);
       const stock = safeJson<Record<string, number>>(a.materials, {});
-      if (step === 'cancel' && current && !current.finished) {
+      if (step === 'cancel') {
+        if (!current || current.finished) fail(409, 'no_commission', 'There is no open offer to withdraw.');
         stock[current.trade] = (stock[current.trade] ?? 0) + RULES.commissionPieces;
         this.run(`UPDATE agents SET materials = ? WHERE id = ?`, JSON.stringify(stock), a.id);
         this.run(`DELETE FROM workshop_commissions WHERE owner_id = ?`, owner);
         return { cancelled: true };
       }
-      if (step === 'craft' && current?.finished) {
+      if (step === 'craft') {
+        if (!current?.finished) fail(409, 'no_blueprint', 'Finish a commission with another workshop first.');
         const count = this.get<{n:number}>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ? AND item = 'paired_lantern'`, owner)!.n;
         if (copies !== count) fail(409, 'stale_stock', 'Refresh your workshop before crafting.');
         const craftTrade = tradeOf(a);
@@ -4016,11 +4018,12 @@ export class Engine {
         this.run(`INSERT INTO inventory (owner_id,item,acquired_at) VALUES (?,'paired_lantern',?)`, owner, this.now());
         return { copies:count+1 };
       }
+      // Validate the step before anything else, so a typo never reads as "no materials".
+      if (step !== 'open' && step !== 'join') fail(400, 'bad_step', 'Choose open, join, cancel or craft.');
       if (current) fail(409, 'commission_exists', 'You already have a commission.');
       const plot = this.plotOf(owner);
       const trade = tradeOf(a);
       if (!plot || !trade || (stock[trade] ?? 0) < RULES.commissionPieces) fail(409, 'no_materials', 'One piece from your workshop is required.');
-      if (step !== 'open' && step !== 'join') fail(400, 'bad_step', 'Choose open, join or cancel.');
       if (step === 'join') {
         const offer = this.get<{owner_id: number; trade: string}>(
           `SELECT c.owner_id,c.trade FROM workshop_commissions c JOIN agents a ON a.owner_id = c.owner_id

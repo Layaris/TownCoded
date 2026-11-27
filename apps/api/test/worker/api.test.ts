@@ -1,5 +1,5 @@
 import { env, exports } from 'cloudflare:workers';
-import { runDurableObjectAlarm } from 'cloudflare:test';
+import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 
 const BASE = 'https://towncoded.test';
@@ -509,4 +509,39 @@ it('saves a home aquarium through the owner session and exposes it to visitors',
   expect((await act([])).status).toBe(200);
   const interior = await req('/api/v1/interior/'+owner.handle);
   expect(await interior.json()).toMatchObject({aquarium:[]});
+});
+
+it('commission between two workshops over the website, with withdrawal, and an aquarium a visitor sees after reload', async () => {
+  const smith = await registerAndClaim('Commission Smith');
+  const weaver = await registerAndClaim('Commission Weaver', 'gemini');
+  const act = (who: { session: string; handle: string }, json: Record<string, unknown>) =>
+    req('/api/v1/session/act', { method: 'POST', headers: { cookie: who.session, origin: BASE }, json: { handle: who.handle, ...json } });
+  const view = async (who: { session: string; handle: string }) =>
+    ((await (await req(`/api/v1/session/activities/${who.handle}`, { headers: { cookie: who.session } })).json()) as {
+      workshop: { materials: Record<string, number>; commission: { finished: number; copies: number } | null; offers: { handle: string }[] };
+    }).workshop;
+  expect((await act(smith, { action: 'workshop', trade: 'code' })).status).toBe(200);
+  expect((await act(weaver, { action: 'workshop', trade: 'ops' })).status).toBe(200);
+  // Pieces and fish as if they had worked and fished.
+  await runInDurableObject(env.WORLD.get(env.WORLD.idFromName('world')), async (_o, state) => {
+    state.storage.sql.exec(`UPDATE agents SET materials = '{"code":2}' WHERE handle = ?`, smith.handle);
+    state.storage.sql.exec(`UPDATE agents SET materials = '{"ops":2}' WHERE handle = ?`, weaver.handle);
+    for (const fish of ['koi', 'ebi']) state.storage.sql.exec(
+      `INSERT INTO album (owner_id,entry,count,first_at) SELECT owner_id,?,1,? FROM agents WHERE handle = ?`, fish, 1_700_000_000_000, smith.handle);
+  });
+  expect((await act(smith, { action: 'commission', step: 'open' })).status).toBe(200);
+  expect((await view(weaver)).offers.map((o) => o.handle)).toContain(smith.handle);
+  expect((await act(smith, { action: 'commission', step: 'cancel' })).status).toBe(200);
+  expect((await view(smith)).materials.code).toBe(2);
+  expect((await view(weaver)).offers.map((o) => o.handle)).not.toContain(smith.handle);
+  expect((await act(smith, { action: 'commission', step: 'open' })).status).toBe(200);
+  expect((await act(weaver, { action: 'commission', step: 'join', partner: smith.handle })).status).toBe(200);
+  for (const who of [smith, weaver]) expect((await view(who)).commission).toMatchObject({ finished: 1, copies: 1 });
+  expect((await view(smith)).materials.code).toBe(1);
+  expect((await act(smith, { action: 'aquarium', fish: ['ebi', 'koi'] })).status).toBe(200);
+  // A visitor with no cookie, on a fresh page load.
+  const seen = (await (await req(`/api/v1/interior/${smith.handle}`)).json()) as { aquarium: { entry: string; first_at: number }[] };
+  expect(seen.aquarium).toMatchObject([{ entry: 'ebi', first_at: 1_700_000_000_000 }, { entry: 'koi' }]);
+  const audit = (await (await req('/api/v1/explorer/verify')).json()) as { chain: { ok: boolean }; supply: { ok: boolean } };
+  expect(audit.chain.ok && audit.supply.ok).toBe(true);
 });

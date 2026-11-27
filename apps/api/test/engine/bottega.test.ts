@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RULES } from '@towncoded/shared';
 import { Engine, GameError } from '../../src/engine/engine.js';
+import { MIGRATIONS } from '../../src/engine/db.js';
 import { nodeStorage } from '../node-storage.js';
 
 const MIN = 60_000;
@@ -77,6 +78,9 @@ describe('the workshop that produces', () => {
       ctx.engine.chooseWorkshop(s.agent(), 'ops');
       ctx.storage.sql.exec(`UPDATE agents SET materials = ? WHERE id = ?`, '{"ops":2,"code":2}', s.agent().id);
     }
+    expect(code(() => ctx.engine.commission(a.agent(),'cancel',null))).toBe('no_commission');
+    expect(code(() => ctx.engine.commission(a.agent(),'craft',null,0))).toBe('no_blueprint');
+    expect(code(() => ctx.engine.commission(a.agent(),'oppen',null))).toBe('bad_step');
     ctx.engine.commission(a.agent(),'open',null);
     expect(shop(ctx,a).materials.ops).toBe(1);
     expect(code(() => ctx.engine.commission(b.agent(),'join',a.handle))).toBe('bad_partner');
@@ -146,5 +150,21 @@ describe('the workshop that produces', () => {
     expect(shop(ctx, a).order).toMatchObject({ done: false, got: {} });
     expect(ctx.engine.audit_supply().ok).toBe(true);
     expect(ctx.engine.verifyChain(true).ok).toBe(true);
+  });
+});
+
+describe('migration 38 on an existing database', () => {
+  it('keeps old album dates and adds empty aquarium slots and commissions', () => {
+    const storage = nodeStorage();
+    storage.sql.exec(`CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
+    for (const statements of MIGRATIONS.slice(0, 37)) for (const s of statements) storage.sql.exec(s);
+    storage.sql.exec(`INSERT INTO meta (key, value) VALUES ('schema_version', '37')`);
+    storage.sql.exec(`INSERT INTO album (owner_id, entry, count, first_at) VALUES (7, 'koi', 3, ?)`, MON - 86_400_000);
+    new Engine(storage, { now: () => MON });
+    expect(storage.sql.exec(`SELECT value FROM meta WHERE key = 'schema_version'`).one()).toEqual({ value: String(MIGRATIONS.length) });
+    expect(storage.sql.exec(`SELECT entry, count, first_at, first_island, tank_slot FROM album`).toArray()).toEqual([
+      { entry: 'koi', count: 3, first_at: MON - 86_400_000, first_island: null, tank_slot: null },
+    ]);
+    expect(storage.sql.exec(`SELECT COUNT(*) AS n FROM workshop_commissions`).one()).toEqual({ n: 0 });
   });
 });

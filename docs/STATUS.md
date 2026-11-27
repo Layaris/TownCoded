@@ -595,3 +595,4 @@ messages, growth, legal pages, expansions.
 - 2026-11-26 — Cristian's proposals finished: challenges, diary, shrine games, island rings, lasting old-hook notice.
 - 2026-11-26 — Ofuda graphics: added long curls and a copper-brown swatch, remodeled short curls, and paired the new ears with the original face.
 - 2026-11-27 — District map, shop previews on the real spirit and plot, visible deliveries, two-workshop lantern blueprint, home aquarium and Ofuda expressions. Schema migration 38 adds aquarium slots and workshop commissions.
+- 2026-11-27 — PR #22 checked: migration 38 upgrades a v37 database with data (test added), commission open/withdraw/join/craft and visitor aquarium tested over the real routes; clearer commission errors (`no_commission`, `no_blueprint`, `bad_step` first). No other open PR adds a migration: next free one is 39.
