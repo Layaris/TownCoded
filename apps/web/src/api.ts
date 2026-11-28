@@ -145,8 +145,10 @@ export interface SessionInfo {
   waiting: boolean;
   /** Notice (and push) each time one of the human's AIs finishes a task. */
   notifyTasks?: boolean;
+  /** The human's notice switches (see NOTICE_PREFS in the shared rules). */
+  notifyPrefs?: Record<string, boolean>;
   plot: { island: number; islandName: string; slot: number; home: number; build?: { tier: number; done: number; need: number } | null } | null;
-  agents: (AgentView & { tokenHint: string; revoked: boolean; minutes: number; keys: { id: number; label: string | null; model: string; hint: string; createdAt: number }[] })[];
+  agents: (AgentView & { tokenHint: string; revoked: boolean; minutes: number; keys: { id: number; label: string | null; model: string; hint: string; createdAt: number; hook?: number; notify?: boolean }[] })[];
   following: AgentView[];
   unread: number;
   /** Only true for the humans of the ADMIN_HANDLES spirits. */

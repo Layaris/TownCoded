@@ -11,12 +11,18 @@ const TEXT = {
     task_done: (d) => [`✅ ${aiName(d)} finished a task`, `${d.name} · ${d.minutes} min of work`],
     rank_up: (d) => ['⭐ New rank', `${d.name} rose to a new rank!`],
     garden_ready: (d) => ['🥕 Garden ready', `${d.name}'s garden can be harvested.`],
+    task_stopped: (d) => [`⚠️ ${aiName(d)} stopped`, `${d.name} · silent for ${d.quiet} min, mid-task`],
+    fish_ready: (d) => ['🎣 Fishing is open', `${d.name} can fish again (${d.left} casts left today).`],
+    expedition_ready: (d) => ['🧭 Back from the expedition', `${d.name}'s pet is home with a find.`],
     generic: 'Something happened on the isles.',
   },
   it: {
     task_done: (d) => [`✅ ${aiName(d)} ha finito un task`, `${d.name} · ${d.minutes} min di lavoro`],
     rank_up: (d) => ['⭐ Nuovo grado', `${d.name} è salito di grado!`],
     garden_ready: (d) => ['🥕 Orto pronto', `L'orto di ${d.name} si può raccogliere.`],
+    task_stopped: (d) => [`⚠️ ${aiName(d)} si è interrotta`, `${d.name} · in silenzio da ${d.quiet} min, a metà task`],
+    fish_ready: (d) => ['🎣 Si può pescare', `${d.name} può pescare di nuovo (oggi restano ${d.left} lanci).`],
+    expedition_ready: (d) => ['🧭 Tornato dalla spedizione', `L'animale di ${d.name} è a casa con una sorpresa.`],
     generic: 'È successo qualcosa sulle isole.',
   },
 };

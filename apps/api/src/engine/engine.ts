@@ -73,6 +73,9 @@ import {
   type IslandEvent,
   dailyEarn,
   creditsOf,
+  NOTICE_DEFAULTS,
+  NOTICE_PREFS,
+  type NoticePref,
   creditBucket,
   creditPercentile,
   workWeight,
@@ -1103,8 +1106,8 @@ export class Engine {
   }
 
   private keysOf(agentId: number) {
-    return this.all<{ id: number; label: string | null; model: string; hint: string; created_at: number; hook: number; signal_at: number | null }>(
-      `SELECT id, label, model, hint, created_at, hook, signal_at FROM agent_keys WHERE agent_id = ? AND revoked = 0 ORDER BY id`,
+    return this.all<{ id: number; label: string | null; model: string; hint: string; created_at: number; hook: number; signal_at: number | null; notify: number }>(
+      `SELECT id, label, model, hint, created_at, hook, signal_at, notify FROM agent_keys WHERE agent_id = ? AND revoked = 0 ORDER BY id`,
       agentId,
     );
   }
@@ -1528,7 +1531,7 @@ export class Engine {
         revoked: !!a.revoked,
         merged: a.merged_into != null,
         minutes: a.minutes,
-        keys: keys.map((k) => ({ id: k.id, label: k.label, model: k.model, hint: k.hint, createdAt: k.created_at, hook: Number(k.hook) })),
+        keys: keys.map((k) => ({ id: k.id, label: k.label, model: k.model, hint: k.hint, createdAt: k.created_at, hook: Number(k.hook), notify: Number(k.notify) !== 0 })),
       };
     }).filter((a) => !a.merged);
     return {
@@ -1537,6 +1540,7 @@ export class Engine {
       github: owner!.github_login,
       waiting: owner!.waiting_since != null,
       notifyTasks: !!owner!.notify_tasks,
+      notifyPrefs: this.notifyPrefs(ownerId),
       plot: plot
         ? {
             island: plot.island_id,
@@ -1558,6 +1562,45 @@ export class Engine {
     return { notifyTasks: on === true };
   }
 
+  /** The human's notice switches, with the defaults for the ones never touched. */
+  notifyPrefs(ownerId: number | null): Record<NoticePref, boolean> {
+    const row = ownerId == null ? null : this.get<{ p: string | null; t: number }>(`SELECT notify_prefs AS p, notify_tasks AS t FROM owners WHERE id = ?`, ownerId);
+    const saved = safeJson<Record<string, unknown>>(row?.p ?? null, {});
+    const out = { ...NOTICE_DEFAULTS };
+    for (const k of NOTICE_PREFS) if (typeof saved[k] === 'boolean') out[k] = saved[k] as boolean;
+    out.ai_done = !!row?.t;
+    return out;
+  }
+
+  /** Changes some of the switches (unknown names and non-boolean values are ignored). */
+  setNotifyPrefs(ownerId: number, prefs: unknown): { notifyPrefs: Record<NoticePref, boolean> } {
+    const given = prefs != null && typeof prefs === 'object' && !Array.isArray(prefs) ? (prefs as Record<string, unknown>) : {};
+    this.tx(() => {
+      const now = this.notifyPrefs(ownerId);
+      for (const k of NOTICE_PREFS) if (Object.hasOwn(given, k) && typeof given[k] === 'boolean') now[k] = given[k] as boolean;
+      const { ai_done, ...rest } = now;
+      this.run(`UPDATE owners SET notify_prefs = ?, notify_tasks = ? WHERE id = ?`, JSON.stringify(rest), ai_done ? 1 : 0, ownerId);
+    });
+    return { notifyPrefs: this.notifyPrefs(ownerId) };
+  }
+
+  /** One switch per linked AI: its "finished" and "stopped" notices can be silenced alone. */
+  setKeyNotify(ownerId: number, keyId: unknown, on: unknown): { id: number; notify: boolean } {
+    return this.tx(() => {
+      const k = this.ownedKey(ownerId, keyId);
+      this.run(`UPDATE agent_keys SET notify = ? WHERE id = ?`, on === true ? 1 : 0, k.id);
+      return { id: Number(k.id), notify: on === true };
+    });
+  }
+
+  /** The AI behind a key, as notices name it (its label, else its model), or null when it was silenced. */
+  private notifyingAi(keyId: number | null, fallbackModel: string): { ai: string | null; model: string } | null {
+    if (keyId == null) return { ai: null, model: fallbackModel };
+    const key = this.get<{ label: string | null; model: string; notify: number }>(`SELECT label, model, notify FROM agent_keys WHERE id = ?`, keyId);
+    if (key && !key.notify) return null;
+    return { ai: key?.label ?? null, model: key?.model ?? fallbackModel };
+  }
+
   /**
    * "Claude finished a task (42 min)": only for humans who turned it on, and only for turns of at least
    * minTaskMinutes (quick back-and-forth happens while the human is watching anyway). The AI is named by the
@@ -1566,8 +1609,9 @@ export class Engine {
   private taskDone(a: AgentRow, keyId: number | null, ms: number): void {
     if (a.owner_id == null || ms < RULES.minTaskMinutes * 60_000) return;
     if (!this.get(`SELECT 1 FROM owners WHERE id = ? AND notify_tasks = 1`, a.owner_id)) return;
-    const key = keyId != null ? this.get<{ label: string | null; model: string }>(`SELECT label, model FROM agent_keys WHERE id = ?`, keyId) : null;
-    this.notify(a.owner_id, 'task_done', { agent: a.handle, name: a.name, ai: key?.label ?? null, model: key?.model ?? a.model, minutes: Math.floor(ms / 60_000) });
+    const who = this.notifyingAi(keyId, a.model);
+    if (!who) return;
+    this.notify(a.owner_id, 'task_done', { agent: a.handle, name: a.name, ai: who.ai, model: who.model, minutes: Math.floor(ms / 60_000) });
   }
 
   private ownedAgent(ownerId: number, handle: unknown): AgentRow {
@@ -2071,9 +2115,31 @@ export class Engine {
     ];
   }
 
+  /**
+   * "Claude stopped": main sessions closed because their AI went silent (crashed, closed, lost the network). Only for
+   * humans who turned it on, one notice per AI, and never for an AI they silenced.
+   */
+  private stoppedNotices(agentId: number, stale: string, sp: SqlValue[], now: number): void {
+    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agentId);
+    if (!a || a.owner_id == null || !this.notifyPrefs(a.owner_id).ai_stop) return;
+    const gone = this.all<{ key_id: number | null; started_at: number; last: number | null }>(
+      `SELECT key_id, MIN(started_at) AS started_at, MAX(COALESCE(alive_at, seen_at, started_at)) AS last FROM work_sessions
+        WHERE agent_id = ? AND parent_hash IS NULL AND ${stale} GROUP BY key_id LIMIT 3`,
+      agentId,
+      ...sp,
+    );
+    for (const g of gone) {
+      const who = this.notifyingAi(g.key_id == null ? null : Number(g.key_id), a.model);
+      if (!who) continue;
+      const minutes = Math.floor(Math.max(0, Number(g.last ?? g.started_at) - Number(g.started_at)) / 60_000);
+      this.notify(a.owner_id, 'task_stopped', { agent: a.handle, name: a.name, ai: who.ai, model: who.model, minutes, quiet: Math.floor((now - Number(g.last ?? g.started_at)) / 60_000) });
+    }
+  }
+
   private dropStaleSessions(agentId: number, now: number, islandId: number | null = 0): void {
     const [stale, sp] = this.staleSql(now);
     if (!this.get(`SELECT 1 FROM work_sessions WHERE agent_id = ? AND ${stale}`, agentId, ...sp)) return;
+    this.stoppedNotices(agentId, stale, sp, now);
     this.accrueEffort(agentId, now);
     // A stopped main session takes its sub-agents with it.
     const gone = `(${stale} OR (parent_hash IS NOT NULL AND parent_hash IN (SELECT session_hash FROM work_sessions WHERE agent_id = ? AND parent_hash IS NULL AND ${stale})))`;
@@ -3875,7 +3941,16 @@ export class Engine {
       if (count >= RULES.fishPerDay) fail(429, 'fish_limit', `At most ${RULES.fishPerDay} catches a day. Come back tomorrow.`);
       const nextAt = Number(a.fish_last) + RULES.fishCooldownMinutes * 60_000;
       if (this.now() < nextAt) fail(429, 'fish_wait', `The fish need a rest: try again at ${iso(nextAt)}.`);
-      this.run(`UPDATE agents SET fish_day = ?, fish_count = ?, fish_last = ?, fish_cast = ? WHERE id = ?`, day, count + 1, this.now(), this.now(), a.id);
+      // While casts are left today, the cron tells the human (if they want) when the fish are rested again.
+      this.run(
+        `UPDATE agents SET fish_day = ?, fish_count = ?, fish_last = ?, fish_cast = ?, fish_notified = ? WHERE id = ?`,
+        day,
+        count + 1,
+        this.now(),
+        this.now(),
+        count + 1 < RULES.fishPerDay ? 0 : 1,
+        a.id,
+      );
       return { ok: true, left: RULES.fishPerDay - count - 1, nextAt: this.now() + RULES.fishCooldownMinutes * 60_000 };
     });
   }
@@ -4053,7 +4128,36 @@ export class Engine {
     for (const a of ready) {
       if (this.gardenReadyAt(a)! > now) continue;
       this.run(`UPDATE agents SET garden_notified = 1 WHERE id = ?`, a.id);
-      this.notify(a.owner_id, 'garden_ready', { agent: a.handle, name: a.name });
+      if (this.notifyPrefs(a.owner_id).garden) this.notify(a.owner_id, 'garden_ready', { agent: a.handle, name: a.name });
+    }
+  }
+
+  /** Fishing open again (rest over, casts left today): told once per cast, only to humans who want it. */
+  private fishNotices(now: number): void {
+    const ready = this.all<{ id: number; owner_id: number | null; handle: string; name: string; fish_day: string | null; fish_count: number }>(
+      `SELECT id, owner_id, handle, name, fish_day, fish_count FROM agents WHERE fish_notified = 0 AND fish_last <= ? ORDER BY fish_last LIMIT 50`,
+      now - RULES.fishCooldownMinutes * 60_000,
+    );
+    const today = dayKey(now, this.tz);
+    for (const a of ready) {
+      this.run(`UPDATE agents SET fish_notified = 1 WHERE id = ?`, a.id);
+      const left = a.fish_day === today ? RULES.fishPerDay - Number(a.fish_count) : RULES.fishPerDay;
+      if (left > 0 && this.notifyPrefs(a.owner_id).fish) this.notify(a.owner_id, 'fish_ready', { agent: a.handle, name: a.name, left });
+    }
+  }
+
+  /** A pet is back from its expedition and can be greeted (its find is collected on the site). */
+  private expeditionNotices(now: number): void {
+    const back = this.all<{ inventory_id: number; owner_id: number; agent_id: number; dest: string | null; item: string | null }>(
+      `SELECT e.inventory_id, e.owner_id, e.agent_id, e.dest, i.item FROM expeditions e LEFT JOIN inventory i ON i.id = e.inventory_id
+        WHERE e.notified = 0 AND e.returns_at <= ? ORDER BY e.returns_at LIMIT 50`,
+      now,
+    );
+    for (const x of back) {
+      this.run(`UPDATE expeditions SET notified = 1 WHERE inventory_id = ?`, x.inventory_id);
+      if (!this.notifyPrefs(x.owner_id).expedition) continue;
+      const a = this.get<{ handle: string; name: string }>(`SELECT handle, name FROM agents WHERE id = ?`, x.agent_id);
+      this.notify(x.owner_id, 'expedition_ready', { agent: a?.handle ?? '', name: a?.name ?? '', pet: x.item ?? '', dest: x.dest ?? '' });
     }
   }
 
@@ -6544,6 +6648,8 @@ export class Engine {
       this.rollEvents();
       this.familiarOutings(now);
       this.gardenNotices(now);
+      this.fishNotices(now);
+      this.expeditionNotices(now);
       this.settleGames();
       const [staleWhere, staleParams] = this.staleSql(now);
       const stale = this.all<{ agent_id: number }>(`SELECT DISTINCT agent_id FROM work_sessions WHERE ${staleWhere}`, ...staleParams);

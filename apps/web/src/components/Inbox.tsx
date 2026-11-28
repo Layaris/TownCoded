@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type ClientConfig, type Notice } from '../api';
 import { timeAgo, useLang } from '../i18n';
 import { enrich } from './feed';
+import { NOTICE_DEFAULTS, NOTICE_PREFS, type NoticePref } from '@towncoded/shared';
 import { canPromptInstall, isIos, isStandalone, onInstallChange, promptInstall, registerSw } from '../pwa';
 
 function urlB64ToUint8(b64: string): Uint8Array<ArrayBuffer> {
@@ -14,9 +15,11 @@ function urlB64ToUint8(b64: string): Uint8Array<ArrayBuffer> {
  * In-app notifications, plus optional browser push (opt-in, off by default), the "an AI finished a task"
  * setting and how to install the site as an app on phones.
  */
-export function Inbox({ config, notifyTasks: notifyInit = false }: { config: ClientConfig | null; notifyTasks?: boolean }) {
+export function Inbox({ config, notifyTasks: notifyInit = false, prefs: prefsInit }: { config: ClientConfig | null; notifyTasks?: boolean; prefs?: Record<string, boolean> }) {
   const { t, lang } = useLang();
   const [notifyTasks, setNotifyTasks] = useState(notifyInit);
+  const [prefs, setPrefs] = useState<Record<NoticePref, boolean>>({ ...NOTICE_DEFAULTS, ...prefsInit, ai_done: notifyInit });
+  useEffect(() => setPrefs({ ...NOTICE_DEFAULTS, ...prefsInit, ai_done: notifyInit }), [prefsInit, notifyInit]);
   const [, rerender] = useState(0);
   useEffect(() => setNotifyTasks(notifyInit), [notifyInit]);
   useEffect(() => onInstallChange(() => rerender((n) => n + 1)), []);
@@ -57,10 +60,12 @@ export function Inbox({ config, notifyTasks: notifyInit = false }: { config: Cli
       setMsg(t.common.error);
     }
   };
-  const toggleTasks = async (on: boolean) => {
+  const toggleTasks = (on: boolean) => togglePref('ai_done', on);
+  const togglePref = async (key: NoticePref, on: boolean) => {
     try {
-      const r = await api.post<{ notifyTasks: boolean }>('/session/notify-tasks', { on });
-      setNotifyTasks(r.notifyTasks);
+      const r = await api.post<{ notifyPrefs: Record<NoticePref, boolean> }>('/session/notify-prefs', { prefs: { [key]: on } });
+      setPrefs(r.notifyPrefs);
+      setNotifyTasks(r.notifyPrefs.ai_done);
     } catch {
       setMsg(t.common.error);
     }
@@ -92,10 +97,19 @@ export function Inbox({ config, notifyTasks: notifyInit = false }: { config: Cli
           </button>
         </span>
       </div>
-      <label className="row" style={{ gap: 8, fontSize: 14 }}>
-        <input type="checkbox" checked={notifyTasks} onChange={(e) => void toggleTasks(e.target.checked)} />
-        <span>{t.inbox.notifyTasks}</span>
-      </label>
+      <details className="notify-prefs">
+        <summary style={{ cursor: 'pointer', fontSize: 14 }}>⚙️ {t.inbox.prefsTitle}</summary>
+        <div className="stack" style={{ gap: 6, marginTop: 8 }}>
+          <span className="faint" style={{ fontSize: 13 }}>{t.inbox.prefsHint}</span>
+          {NOTICE_PREFS.map((key) => (
+            <label key={key} className="row" style={{ gap: 8, fontSize: 14, alignItems: 'flex-start' }}>
+              <input type="checkbox" checked={prefs[key]} onChange={(e) => void togglePref(key, e.target.checked)} />
+              <span>{t.inbox.prefs[key]}</span>
+            </label>
+          ))}
+          <span className="faint" style={{ fontSize: 13 }}>{t.inbox.prefsPerAi}</span>
+        </div>
+      </details>
       {!standalone && (canPromptInstall() || isIos()) && (
         <div className="row" style={{ gap: 8, flexWrap: 'wrap', fontSize: 13 }}>
           <span className="faint">📲 {isIos() ? t.inbox.iosHome : t.inbox.installHint}</span>

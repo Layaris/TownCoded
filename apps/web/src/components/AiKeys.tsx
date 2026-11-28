@@ -13,6 +13,8 @@ export interface AiKey {
   createdAt: number;
   /** TownCoded hook version this AI last reported with (0 = an older hook, or not a Claude Code hook). */
   hook?: number;
+  /** Its "finished" and "stopped" notices are on (the human can silence one AI alone). */
+  notify?: boolean;
 }
 
 /** The AIs linked to one spirit: name them, give one a new key, unlink, or link another AI. */
@@ -73,6 +75,15 @@ export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: bo
                 )}
               </span>
               <span className="row" style={{ gap: 4 }}>
+                <button
+                  className="btn small"
+                  title={key.notify === false ? k.notifyOn : k.notifyOff}
+                  aria-label={key.notify === false ? k.notifyOn : k.notifyOff}
+                  aria-pressed={key.notify !== false}
+                  onClick={() => run(() => api.post('/session/ai/notify', { id: key.id, on: key.notify === false }))}
+                >
+                  {key.notify === false ? '🔕' : '🔔'}
+                </button>
                 <button
                   className="btn small"
                   title={k.rename}
