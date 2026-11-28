@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { COLLECTIONS, EXPEDITION_DESTS, ITEM_BY_ID, RULES } from '@towncoded/shared';
+import { COLLECTIONS, EXPEDITION_DESTS, ITEM_BY_ID, RANKS, RULES } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { duration, fmt, useLang } from '../i18n';
 import { RARITY } from './feed';
@@ -10,6 +10,8 @@ export interface TradeView {
   items: { id: number; item: string; spot: number | null; serial: number | null; listing: { listingId: string; price: number } | null; awayUntil: number | null }[];
   decorSpots: number;
   storage: number;
+  /** Spot numbers on the flying islet (empty until it opens). */
+  isletSpots?: number[];
   offersIn: { offerId: string; price: number; item: string; from: { handle: string; name: string } }[];
   offersOut: { offerId: string; price: number; listed: number; item: string; seller: { handle: string; name: string } }[];
   swapsIn: { swapId: string; give: string; want: string; from: { handle: string; name: string } }[];
@@ -50,6 +52,8 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
   if (!data) return <p className="faint">{t.common.loading}</p>;
   const used = new Set(data.items.filter((i) => i.spot != null).map((i) => i.spot!));
   const firstFree = Array.from({ length: data.decorSpots }, (_, i) => i).find((i) => !used.has(i));
+  const isletSpots = data.isletSpots ?? [];
+  const isletFree = isletSpots.find((i) => !used.has(i));
   const owned = new Set(data.items.map((i) => i.item));
   const left = data.expeditions.perDay - data.expeditions.today;
   const placed = data.items.filter((i) => i.spot != null);
@@ -90,11 +94,18 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
                   {p.store}
                 </button>
               ) : (
-                firstFree != null && (
-                  <button className="btn small" onClick={() => act({ action: 'place', inventory_id: i.id, spot: firstFree })}>
-                    {p.place}
-                  </button>
-                )
+                <>
+                  {firstFree != null && (
+                    <button className="btn small" onClick={() => act({ action: 'place', inventory_id: i.id, spot: firstFree })}>
+                      {p.place}
+                    </button>
+                  )}
+                  {isletFree != null && (
+                    <button className="btn small" onClick={() => act({ action: 'place', inventory_id: i.id, spot: isletFree })}>
+                      🏝️ {p.toIslet}
+                    </button>
+                  )}
+                </>
               )}
               {def?.slot === 'pet' && left > 0 && (
                 <select
@@ -183,10 +194,13 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
       )}
 
       {data.items.length === 0 && <p className="faint" style={{ margin: 0 }}>{p.empty}</p>}
+      <p className="faint" style={{ margin: 0, fontSize: 12 }}>
+        {isletSpots.length > 0 ? p.isletOpen(isletSpots.filter((x) => used.has(x)).length, isletSpots.length) : p.isletLocked(RANKS[RULES.islet.minLevel]!.title)}
+      </p>
       {placed.length > 0 && (
         <div className="stack" style={{ gap: 4 }}>
           <span className="dim" style={{ fontSize: 13 }}>
-            {p.placed} · {placed.length}/{data.decorSpots}
+            {p.placed} · {placed.length}/{data.decorSpots + isletSpots.length}
           </span>
           {placed.map(row)}
         </div>

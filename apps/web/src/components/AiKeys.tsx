@@ -1,6 +1,6 @@
 import { askConfirm } from './ConfirmHost';
 import { useState } from 'react';
-import { CLAUDE_HOOK_VERSION, checkName } from '@towncoded/shared';
+import { CLAUDE_HOOK_REQUIRED, CLAUDE_HOOK_VERSION, checkName } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
 import { modelName } from '../modelName';
@@ -68,7 +68,7 @@ export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: bo
                 </span>
                 {key.model === 'claude' && (
                   <span className="faint" style={{ display: 'block', fontSize: 12 }}>
-                    {(key.hook ?? 0) >= CLAUDE_HOOK_VERSION ? k.hookOk : k.hookOld}
+                    {(key.hook ?? 0) >= CLAUDE_HOOK_VERSION ? k.hookOk : (key.hook ?? 0) >= CLAUDE_HOOK_REQUIRED ? k.hookCredits : k.hookOld}
                   </span>
                 )}
               </span>

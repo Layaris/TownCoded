@@ -115,6 +115,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
   ~~island rings~~ (done)
 - [x] Lasting notice for players whose Claude Code hook is old; it disappears after the update
 - [x] Study BotVillage (village growth) and report what to bring here: docs/RICERCA-BOTVILLAGE.md
+- [x] Merit 2 (2026-11-28, on branch, waiting for the owner): credits from token counts (hook v3, optional, trial week then p99 cap), ranks by tasks or hours, flying islet at Meijin + machiya
 
 The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposing new ones.
 

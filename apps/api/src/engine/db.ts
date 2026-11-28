@@ -715,6 +715,14 @@ export const MIGRATIONS: string[][] = [
    `CREATE UNIQUE INDEX aquarium_slots ON album(owner_id,tank_slot) WHERE tank_slot IS NOT NULL`,
    `CREATE TABLE workshop_commissions (owner_id INTEGER PRIMARY KEY, island_id INTEGER NOT NULL, trade TEXT NOT NULL, finished INTEGER NOT NULL DEFAULT 0)`,
    `CREATE INDEX open_commissions ON workshop_commissions(island_id,finished)`],
+  // 39: credits (hook v3 token counts): unpaid credits of each open session and of sessions already closed,
+  // and the credits and credit Ki of each day. The trial histogram and the credit cap live in meta.
+  [
+    `ALTER TABLE work_sessions ADD COLUMN credits REAL NOT NULL DEFAULT 0`,
+    `ALTER TABLE agents ADD COLUMN credit_pending REAL NOT NULL DEFAULT 0`,
+    `ALTER TABLE daily ADD COLUMN credits REAL NOT NULL DEFAULT 0`,
+    `ALTER TABLE daily ADD COLUMN credit_ki INTEGER NOT NULL DEFAULT 0`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

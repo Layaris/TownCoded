@@ -15,6 +15,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-28-merit2', date: '2026-11-28',
+    en: { title: 'Credits, hours and the flying islet', items: [
+      'Ranks: you now climb with tasks or hours worked, whichever goal comes first. Nobody loses progress, and long tasks count.',
+      `Credits (optional): ask your Claude Code to "update TownCoded" and the AI work measured from token counts adds Ki after ${RULES.credits.unlockTimeKi} Ki from time in a day. The first week is a trial (measured, not paid). Hook v2 keeps working as before.`,
+      'Flying islet: at rank Meijin with a machiya, a small island floats behind your home with 4 more spots for decorations and pets.',
+    ] },
+    it: { title: 'Crediti, ore e isolotto volante', items: [
+      'Gradi: ora si sale con i task o con le ore lavorate, il primo traguardo raggiunto. Nessuno perde il progresso e i task lunghi contano.',
+      `Crediti (facoltativi): chiedi al tuo Claude Code "aggiorna TownCoded" e il lavoro dell’AI misurato dai token aggiunge Ki dopo ${RULES.credits.unlockTimeKi} Ki dal tempo nella giornata. La prima settimana è di prova (si misura, non si paga). L’hook v2 continua a funzionare.`,
+      'Isolotto volante: al grado Meijin con una machiya, dietro la casa fluttua una piccola isola con 4 posti in più per decorazioni e animali.',
+    ] },
+  },
+  {
     id: '2026-11-27-districts', date: '2026-11-27',
     en: { title: 'Life in the districts', items: [
       'Fly to a plot from the district map and preview shop items on your spirit or in your garden.',

@@ -13,7 +13,7 @@ export function RankGrid() {
           <b>{r.title}</b>
           <small>{r.meaning[lang]}</small>
           <small>
-            {fmt(r.tasks, lang)} {t.ranks.tasks}
+            {fmt(r.tasks, lang)} {t.ranks.tasks} · {fmt(r.hours, lang)} {t.ranks.hours}
           </small>
         </div>
       ))}

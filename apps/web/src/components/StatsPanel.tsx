@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { QUEST_BY_ID, RULES } from '@towncoded/shared';
+import { CLAUDE_HOOK_VERSION, QUEST_BY_ID, RULES } from '@towncoded/shared';
 import { api, type Stats } from '../api';
 import { fmt, useLang } from '../i18n';
 
@@ -108,6 +108,27 @@ export function StatsPanel({ handle }: { handle: string }) {
         <b>{t.stats.perHour}</b>
         <HourBars hours={stats.hours} />
       </div>
+      {stats.credits && (
+        <div>
+          <b>{t.stats.credits}</b>
+          <p style={{ margin: '4px 0 0', fontSize: 13 }}>{t.stats.creditsToday(fmt(stats.credits.today, lang), fmt(stats.credits.kiToday, lang))}</p>
+          <p className="faint" style={{ margin: '2px 0 0', fontSize: 12 }}>
+            {stats.credits.trial
+              ? t.stats.creditsTrial(new Date(stats.credits.trialEnds ?? Date.now()).toLocaleDateString(lang))
+              : stats.credits.timeKiToday < stats.credits.unlockKi
+                ? t.stats.creditsLocked(stats.credits.timeKiToday, stats.credits.unlockKi)
+                : t.stats.creditsCap(fmt(stats.credits.cap ?? 0, lang))}
+          </p>
+          {stats.credits.hook != null && stats.credits.hook < CLAUDE_HOOK_VERSION && (
+            <p className="faint" style={{ margin: '2px 0 0', fontSize: 12 }}>
+              {t.stats.creditsHook}
+            </p>
+          )}
+          <p className="faint" style={{ margin: '2px 0 0', fontSize: 12 }}>
+            {t.stats.creditsInfo(stats.credits.unlockKi)}
+          </p>
+        </div>
+      )}
       <p className="dim" style={{ margin: 0, fontSize: 13 }}>
         {t.stats.total}: {fmt(stats.totals.minutes, lang)} {t.stats.minutes} · {fmt(stats.totals.tasks, lang)} {t.agent.tasks}
       </p>

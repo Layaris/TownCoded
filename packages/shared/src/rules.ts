@@ -137,7 +137,37 @@ export const RULES = {
   ringOpensFree: 2,
   /** A Claude Code key that started work within these days with an old hook gets a lasting "update" notice. */
   oldHookDays: 7,
+  /**
+   * Credits (hook v3, optional): the AI work measured from the token counts Claude Code keeps on the computer
+   * (numbers only, never the work). Tokens are weighed by their list price: kind weights (fresh input, cache
+   * write, cache read, output) times the model weight (Opus = 1; Sonnet 0.6, Haiku 0.2 and Fable 1.6 as their
+   * prices). `tokensPerCredit` weighted tokens make one credit. Credits pay `kiPerCredit` Ki each, on the same
+   * daily curve and cap as time, and only once a spirit earned `unlockTimeKi` Ki from time that day. At most
+   * the credit cap per minute worked counts: the `percentile` of the per-minute rates measured during a trial
+   * of `trialDays` days (credits are measured, not paid, during the trial; it lasts until `trialMinMinutes`
+   * minutes of samples are in). Older hooks keep earning by time exactly as before.
+   */
+  credits: {
+    modelWeights: { opus: 1, sonnet: 0.6, haiku: 0.2, fable: 1.6 } as Record<string, number>,
+    kindWeights: [1, 1.25, 0.1, 5] as readonly number[],
+    tokensPerCredit: 1000,
+    kiPerCredit: 0.02,
+    unlockTimeKi: 200,
+    trialDays: 7,
+    trialMinMinutes: 3000,
+    percentile: 0.99,
+    /** Trial histogram: rates are kept in buckets growing by this factor (about 5% precision). */
+    histStep: 1.1,
+    /** Tokens of one kind in one report, at most (anything above is ignored as a broken report). */
+    maxTokensPerReport: 200_000_000,
+  },
   decorSpots: 8,
+  /**
+   * The flying islet: a small island floating by the home, joined by a little bridge. It opens for a spirit of
+   * rank `minLevel` (Meijin) whose home is at least `minHomeTier` (machiya), and holds `spots` more decorations
+   * or pets, at spot numbers from `firstSpot`. The pagoda stays the goal after it.
+   */
+  islet: { minLevel: 6, minHomeTier: 3, spots: 4, firstSpot: 100 },
 
   /** AIs (keys) linked to one spirit at most. */
   keysPerSpirit: 10,
@@ -299,6 +329,8 @@ export const RULES = {
   pagodaFloorGrowth: 1.08,
   /** Endless growth: one star beyond Kami every this many tasks. */
   kamiStarTasks: 1000,
+  /** Hours worked for each star beyond Kami (the hours path of the ranks). */
+  kamiStarHours: 500,
   /** Endless growth: island ascension levels after all public works. */
   ascensionBase: 30000,
   ascensionGrowth: 1.25,
@@ -489,4 +521,50 @@ export function workWeight(pinged: number, legacy: number): number {
   const base = n > 0 ? 1 + Math.log2(n) : 1;
   const extraLegacy = Math.max(0, legacy - (n > 0 ? 0 : 1));
   return base + Math.min(RULES.legacyParallelMax, extraLegacy * RULES.parallelBonusRate);
+}
+
+/**
+ * Credits in a hook usage report: `{ opus: [input, cacheWrite, cacheRead, output], sonnet: [...], ... }`.
+ * Unknown models, bad numbers and oversized counts count nothing. Never throws.
+ */
+export function creditsOf(usage: unknown): number {
+  if (usage == null || typeof usage !== 'object' || Array.isArray(usage)) return 0;
+  const c = RULES.credits;
+  let weighted = 0;
+  for (const [model, counts] of Object.entries(usage as Record<string, unknown>).slice(0, 8)) {
+    // Own keys only: a name like "constructor" must not reach the object's prototype.
+    const w = Object.hasOwn(c.modelWeights, model) ? Number(c.modelWeights[model]) : 0;
+    if (!(w > 0) || !Array.isArray(counts) || counts.length !== 4) continue;
+    let sum = 0;
+    for (let i = 0; i < 4; i++) {
+      const n = Number(counts[i]);
+      if (!Number.isFinite(n) || n < 0 || n > c.maxTokensPerReport) return 0;
+      sum += Math.floor(n) * c.kindWeights[i]!;
+    }
+    weighted += sum * w;
+  }
+  return weighted / c.tokensPerCredit;
+}
+
+/** Histogram bucket of a credits-per-minute rate (trial), and the rate at the top of a bucket. */
+export function creditBucket(rate: number): number {
+  return rate <= 1 ? 0 : Math.ceil(Math.log(rate) / Math.log(RULES.credits.histStep));
+}
+export function creditBucketTop(bucket: number): number {
+  return RULES.credits.histStep ** bucket;
+}
+
+/** The rate below which `p` of the weighted samples fall, from a histogram { bucket: minutes }. */
+export function creditPercentile(hist: Record<string, number>, p = RULES.credits.percentile): { cap: number; minutes: number } {
+  const rows = Object.entries(hist)
+    .map(([b, m]) => [Number(b), Number(m)] as const)
+    .filter(([b, m]) => Number.isFinite(b) && m > 0)
+    .sort((x, y) => x[0] - y[0]);
+  const total = rows.reduce((s, [, m]) => s + m, 0);
+  let seen = 0;
+  for (const [b, m] of rows) {
+    seen += m;
+    if (seen >= p * total) return { cap: creditBucketTop(b), minutes: total };
+  }
+  return { cap: 0, minutes: total };
 }
