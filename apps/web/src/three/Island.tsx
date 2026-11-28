@@ -4,7 +4,7 @@ import { Billboard, Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, familiarFor, familiarStage, type FamiliarGuest, type IslandEvent, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
 import { DECOR_SPOTS, bannerParts, decorParts, eventParts, familiarParts, gardenParts, homeParts, penParts, petParts, snowCap, treeParts, workParts, workshopParts } from './models';
-import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, islandReach, plotPlacement, plotToWorld, polar, workPlace } from './layout';
+import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, islandReach, isletLocal, plotPlacement, plotToWorld, polar, workPlace } from './layout';
 import { Terrain } from './Terrain';
 import { DioramaLand, DioramaModel } from './Diorama';
 import { detailedGraphics } from './graphics';
@@ -472,6 +472,8 @@ function Floating({ position, ry, scale, children }: { position: THREE.Vector3; 
   );
 }
 
+const ISLET_Y = 3.4;
+
 /** Where the islet's decorations stand, in islet-local units (front = +z, toward the home). */
 const ISLET_SPOTS: readonly [number, number][] = [
   [-0.6, -0.45],
@@ -513,18 +515,20 @@ function stoneParts(): Part[] {
 
 function FlyingIslet({ slot, ry, season, decor }: { slot: number; ry: number; season: SeasonTheme; decor: PlotView['decor'] }) {
   const ref = useRef<THREE.Group>(null);
-  const center = useMemo(() => plotToWorld(slot, 0, -4.9), [slot]);
+  const [ix, iz] = useMemo(() => isletLocal(slot), [slot]);
+  const center = useMemo(() => plotToWorld(slot, ix, iz), [slot, ix, iz]);
   // Stepping stones from the back of the plot up to the islet.
-  const stones = useMemo(() => [0.25, 0.5, 0.75].map((f) => ({ at: plotToWorld(slot, 0, -2.8 - f * 1.3), y: 0.5 + f * 1.6 })), [slot]);
+  const stones = useMemo(() => [0.25, 0.5, 0.75].map((f) => ({ at: plotToWorld(slot, ix * f, -2.8 - f * (-2.8 - iz) * 0.62), y: 0.6 + f * 2.4 })), [slot, ix, iz]);
+  // High enough that tents of waiting spirits and walking spirits pass underneath.
   useFrame(() => {
-    if (ref.current) ref.current.position.y = 2.5 + Math.sin(performance.now() / 1250) * 0.12;
+    if (ref.current) ref.current.position.y = ISLET_Y + Math.sin(performance.now() / 1250) * 0.12;
   });
   return (
     <group>
       {stones.map((st, i) => (
         <Vox key={i} model="home-islet-stone" parts={stoneParts} position={[st.at.x, st.y, st.at.z]} rotation={[0, ry, 0]} />
       ))}
-      <group ref={ref} position={[center.x, 2.5, center.z]} rotation={[0, ry, 0]}>
+      <group ref={ref} position={[center.x, ISLET_Y, center.z]} rotation={[0, ry, 0]}>
         <Vox model="home-islet" parts={isletParts} />
         {decor.map((d) => {
           const [lx, lz] = ISLET_SPOTS[d.spot - RULES.islet.firstSpot] ?? ISLET_SPOTS[0]!;

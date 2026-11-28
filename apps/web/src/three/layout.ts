@@ -125,6 +125,23 @@ export function workPlace(id: string, rings = 0): Placement & { y?: number } {
   return WORK_PLACES[id] ?? { x: 0, z: 6, ry: 0 };
 }
 
+/**
+ * Where a home's flying islet floats, in plot-local coordinates: behind the home, shifted sideways when a public
+ * work (built now or later) stands too close, so the two never overlap.
+ */
+export function isletLocal(slot: number): [number, number] {
+  const places = Object.values(WORK_PLACES).filter((w) => !w.y);
+  let best: [number, number] = [0, -4.9];
+  let bestGap = -1;
+  for (const lx of [0, 1.5, -1.5, 2.5, -2.5]) {
+    const at = plotToWorld(slot, lx, -4.9);
+    const gap = Math.min(...places.map((w) => Math.hypot(at.x - w.x, at.z - w.z)));
+    if (gap >= 3.5) return [lx, -4.9];
+    if (gap > bestGap) [best, bestGap] = [[lx, -4.9], gap];
+  }
+  return best;
+}
+
 /** Is this tile on a path from the plaza to a plot? */
 export function onPath(x: number, z: number): boolean {
   const d = Math.hypot(x, z);
