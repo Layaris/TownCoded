@@ -138,6 +138,8 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 
 - [x] District map, shop previews, visible deliveries, two-workshop lantern blueprint, home aquarium and expressive Ofuda.
 
+- [x] Site-wide diorama theme and spirit dashboard, home islet and stepping-stone GLBs, seven pet refinements.
+
 ## Phase 3 — Operations
 
 - [x] Anomaly detection for signals (24/7 patterns, identical durations)

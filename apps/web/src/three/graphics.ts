@@ -44,6 +44,8 @@ const names = new Set([
   'catalogo/sky_pagoda',
   'catalogo/sky_bridge',
   'catalogo/shikigami',
+  'ambiente/home_islet',
+  'ambiente/home_islet_stone',
   'capelli/spiky',
   'capelli/bob',
   'capelli/long',
@@ -154,6 +156,13 @@ const names = new Set([
 ]);
 // Static assets are cached as immutable, so revised geometry gets a new URL.
 const revisedGraphics: Readonly<Record<string, string | undefined>> = {
+  'catalogo/baby_dragon': 'catalogo/baby_dragon-v2',
+  'catalogo/kitsune': 'catalogo/kitsune-v2',
+  'catalogo/moon_rabbit': 'catalogo/moon_rabbit-v2',
+  'catalogo/neko': 'catalogo/neko-v2',
+  'catalogo/red_panda': 'catalogo/red_panda-v2',
+  'catalogo/shiba': 'catalogo/shiba-v2',
+  'catalogo/tanuki': 'catalogo/tanuki-v2',
   'catalogo/shikigami': 'catalogo/shikigami-ears-v2',
   'capelli/long': 'capelli/long-v2',
   'capelli/curly': 'capelli/curly-v2',
@@ -177,6 +186,8 @@ const aliases: Readonly<Record<string, string | undefined>> = {
   'home-scaffold': 'ambiente/construction_scaffold',
   islet: 'ambiente/sky_islet',
   'mini-island': 'ambiente/sky_islet',
+  'home-islet': 'ambiente/home_islet',
+  'home-islet-stone': 'ambiente/home_islet_stone',
   'sky-ferry': 'eventi/sky_ferry',
   'lantern-wish': 'eventi/wish_lantern',
   'event:night_market': 'eventi/night_market_awning',

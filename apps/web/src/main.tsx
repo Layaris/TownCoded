@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { LangProvider, strings } from './i18n';
 import './styles.css';
+import './town-paper.css';
 
 const RELOADED = 'tc_reloaded_after_deploy';
 

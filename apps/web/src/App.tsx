@@ -29,6 +29,11 @@ export function App() {
   const path = usePath();
   const route = matchRoute(path);
   const { t, lang } = useLang();
+  const paperTheme = route.page !== 'world';
+  useEffect(() => {
+    document.body.classList.toggle('town-paper', paperTheme);
+    return () => document.body.classList.remove('town-paper');
+  }, [paperTheme]);
 
   // The service worker makes the site installable as an app; it follows the language for notification texts.
   useEffect(() => {
@@ -70,8 +75,8 @@ export function App() {
 
   return (
     <>
-      <TopNav overlay={route.page === 'landing'} />
-      {route.page !== 'claim' && <DailyGift />}
+      <TopNav illustrated />
+      {route.page !== 'claim' && route.page !== 'me' && <DailyGift />}
       {route.page !== 'claim' && <ChatDock />}
       <ConfirmHost />
       {route.page !== 'claim' && <UpdateNotice />}

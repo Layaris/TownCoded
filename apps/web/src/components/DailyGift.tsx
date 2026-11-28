@@ -24,7 +24,7 @@ interface ClaimResult extends DailyStatus {
 const DISMISS_KEY = 'tc_daily_dismissed';
 
 /** Daily gift for signed-in humans: pops up once a day until claimed (or dismissed for that day). */
-export function DailyGift() {
+export function DailyGift({ inline = false }: { inline?: boolean }) {
   const { t, lang } = useLang();
   const d = t.daily;
   const [status, setStatus] = useState<DailyStatus | null>(null);
@@ -86,7 +86,7 @@ export function DailyGift() {
   return (
     <>
       {!open && status.available && (
-        <button className="btn primary daily-fab" onClick={() => setOpen(true)}>
+        <button className={inline ? "btn primary" : "btn primary daily-fab"} onClick={() => setOpen(true)}>
           🎁 <span className="daily-fab-text">{d.fab(status.rewards[status.step ?? 0]?.ki ?? 0)}</span>
         </button>
       )}

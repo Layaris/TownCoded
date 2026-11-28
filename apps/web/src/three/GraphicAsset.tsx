@@ -44,8 +44,11 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
     const center = source.getCenter(new THREE.Vector3());
     const anchor = target.getCenter(new THREE.Vector3());
     anchor.y = target.min.y;
-    root.scale.setScalar(factor);
-    root.position.copy(anchor).sub(new THREE.Vector3(center.x, source.min.y, center.z).multiplyScalar(factor));
+    // The home islet and its stones are authored in world units with the lawn at y=0.
+    if (model !== 'home-islet' && model !== 'home-islet-stone') {
+      root.scale.setScalar(factor);
+      root.position.copy(anchor).sub(new THREE.Vector3(center.x, source.min.y, center.z).multiplyScalar(factor));
+    }
     const palette = paletteFor(model);
     const materials: THREE.Material[] = [];
     root.traverse(child => {
