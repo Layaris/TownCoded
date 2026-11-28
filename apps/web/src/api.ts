@@ -163,11 +163,13 @@ export interface QuestProgress {
 
 export interface Stats {
   handle: string;
-  days: { day: string; minutes: number; tasks: number; earned: number }[];
+  days: { day: string; minutes: number; tasks: number; earned: number; credits?: number; creditKi?: number }[];
   hours: number[];
   categories: Record<string, number>;
   week: { activeDays: number; streak: number; quests: QuestProgress[] };
   totals: { tasks: number; minutes: number; ki: number };
+  /** Credits (hook v3): today's, the Ki they paid, and the trial or the cap per minute. */
+  credits?: { trial: boolean; trialEnds: number | null; cap: number | null; unlockKi: number; today: number; kiToday: number; timeKiToday: number; hook: number | null };
   flaggedUntil: number | null;
   flagReason?: string | null;
   flagAppealed?: boolean;

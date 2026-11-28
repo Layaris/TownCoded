@@ -11,6 +11,8 @@ export interface AgentView {
   model: Model;
   level: number;
   tasks: number;
+  /** Hours worked (leaderboard time): the second path of the ranks. */
+  hours: number;
   ki: number;
   founderNo: number | null;
   archetype: string;
@@ -101,6 +103,8 @@ export interface PlotView {
   build?: { tier: number; done: number; need: number } | null;
   /** Garden bed: 0 empty, 1 seed, 2 sprout, 3 ready to harvest. */
   garden?: number;
+  /** The flying islet floats by this home (Meijin with a machiya or better); its decorations use spots 100+. */
+  islet?: boolean;
 }
 
 export interface WorkView {

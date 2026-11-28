@@ -11,7 +11,7 @@ import { detailedGraphics } from './graphics';
 import { GraphicAsset } from './GraphicAsset';
 import { RingLands } from './Rings';
 import { thatchedHut } from './thatchedHut';
-import { V, glowMaterial, glowTexture, seeded } from './voxel';
+import { V, glowMaterial, glowTexture, seeded, type Part } from './voxel';
 import { Vox } from './Vox';
 import { Hint } from '../components/Hint';
 import { strings } from '../i18n';
@@ -290,7 +290,8 @@ export function Plot({
           </div>
         </Html>
       )}
-      {plot.decor.map((d) => {
+      {plot.islet && <FlyingIslet slot={plot.slot} ry={place.ry} season={season} decor={plot.decor.filter((d) => d.spot >= RULES.islet.firstSpot)} />}
+      {plot.decor.filter((d) => d.spot < RULES.islet.firstSpot).map((d) => {
         const spot = DECOR_SPOTS[d.spot] ?? DECOR_SPOTS[0]!;
         const pos = plotToWorld(plot.slot, spot[0], spot[1]);
         const item = ITEM_BY_ID.get(d.item);
@@ -467,6 +468,74 @@ function Floating({ position, ry, scale, children }: { position: THREE.Vector3; 
   return (
     <group ref={ref} position={position} scale={scale}>
       {children}
+    </group>
+  );
+}
+
+/** Where the islet's decorations stand, in islet-local units (front = +z, toward the home). */
+const ISLET_SPOTS: readonly [number, number][] = [
+  [-0.6, -0.45],
+  [0.6, -0.45],
+  [-0.7, 0.55],
+  [0.7, 0.55],
+];
+
+/** The flying islet: grass on a rocky cone, a path of floating stepping stones from the back of the plot. */
+function isletParts(): Part[] {
+  const parts: Part[] = [];
+  const layers: [number, number, string][] = [
+    [14, 2, '#7cc36b'],
+    [14, 2, '#8a6a45'],
+    [12, 2, '#7d6b5a'],
+    [10, 2, '#6f6355'],
+    [7, 2, '#655a4f'],
+    [4, 2, '#5c5248'],
+    [2, 2, '#544b42'],
+  ];
+  let y = 0;
+  for (const [r, h, color] of layers) {
+    y -= h;
+    for (let z = -r; z < r; z++) {
+      const hw = Math.floor(Math.sqrt(r * r - (z + 0.5) ** 2));
+      if (hw > 0) parts.push([-hw, y, z, hw * 2, h, 1, color]);
+    }
+  }
+  // A small stone lantern and a tuft of flowers make it read as a garden even when empty.
+  parts.push([-11, 0, -3, 2, 1, 2, '#e9f2c9'], [9, 0, 4, 2, 1, 2, '#ffd1e8'], [10, 0, -6, 1, 1, 1, '#fff3a3']);
+  return parts;
+}
+function stoneParts(): Part[] {
+  return [
+    [-3, -2, -3, 6, 2, 6, '#7d6b5a'],
+    [-3, 0, -3, 6, 1, 6, '#7cc36b'],
+  ];
+}
+
+function FlyingIslet({ slot, ry, season, decor }: { slot: number; ry: number; season: SeasonTheme; decor: PlotView['decor'] }) {
+  const ref = useRef<THREE.Group>(null);
+  const center = useMemo(() => plotToWorld(slot, 0, -4.9), [slot]);
+  // Stepping stones from the back of the plot up to the islet.
+  const stones = useMemo(() => [0.25, 0.5, 0.75].map((f) => ({ at: plotToWorld(slot, 0, -2.8 - f * 1.3), y: 0.5 + f * 1.6 })), [slot]);
+  useFrame(() => {
+    if (ref.current) ref.current.position.y = 2.5 + Math.sin(performance.now() / 1250) * 0.12;
+  });
+  return (
+    <group>
+      {stones.map((st, i) => (
+        <Vox key={i} model="home-islet-stone" parts={stoneParts} position={[st.at.x, st.y, st.at.z]} rotation={[0, ry, 0]} />
+      ))}
+      <group ref={ref} position={[center.x, 2.5, center.z]} rotation={[0, ry, 0]}>
+        <Vox model="home-islet" parts={isletParts} />
+        {decor.map((d) => {
+          const [lx, lz] = ISLET_SPOTS[d.spot - RULES.islet.firstSpot] ?? ISLET_SPOTS[0]!;
+          const pet = ITEM_BY_ID.get(d.item)?.slot === 'pet';
+          return pet ? (
+            <Vox key={`${d.item}-${d.spot}`} model={`pet:${d.item}`} parts={() => petParts(d.item)} position={[lx, 0, lz]} />
+          ) : (
+            <Vox key={`${d.item}-${d.spot}`} model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} position={[lx, 0, lz]} />
+          );
+        })}
+      </group>
     </group>
   );
 }

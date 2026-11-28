@@ -1,6 +1,6 @@
 # Status — where we are
 
-_Last update: 2026-11-26_
+_Last update: 2026-11-28_
 
 ## Done
 
@@ -170,6 +170,29 @@ _Last update: 2026-11-26_
 See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
 then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
 messages, growth, legal pages, expansions.
+
+## Latest (2026-11-28) — Merit 2 (branch `claude/project-thread-t5p7nc`, NOT published: the owner reviews screenshots first)
+
+- **Credits from tokens (hook v3, optional).** `CLAUDE_HOOK_VERSION` 3, `CLAUDE_HOOK_REQUIRED` 2 (the lasting old-hook
+  notice only shows below v2). The hook reads Claude Code's local transcript (numbers only: input, cache write, cache
+  read, output per model family), keeps line offsets in `~/.towncoded/off-*`, and sends `usage` with start/ping/end.
+  `creditsOf()` in `rules.ts`: model weight (opus 1, sonnet 0.6, haiku 0.2, fable 1.6) × kind weights [1, 1.25, 0.1, 5]
+  / 1000. Credits ride on the existing ping row write (`work_sessions.credits`), start/end ones on
+  `agents.credit_pending`; `keepCredits()` moves them before any session delete. Paid in `payMinutes` → `payCredits()`:
+  `kiPerCredit` 0.02 on the same daily curve and 900 cap, only after `unlockTimeKi` 200 Ki from time that day, at most
+  `credit_cap` × real minutes.
+- **Trial week**: while `meta.credit_cap` is unset, credits are only measured into `meta.credit_hist` (log buckets,
+  weighted by minutes). The hourly cleanup (`settleCreditTrial`) sets the cap at the 99th percentile after 7 days and
+  ≥ 3000 sample minutes. Known limit: a heavy cheater during the trial can push the percentile up a little; the daily
+  curve and the 900 cap still bound everyone.
+- **Ranks by tasks OR hours** (`Rank.hours`, `rankFor(tasks, boardMinutes)`): hours use `board_minutes` (real time,
+  16 h/day cap). Nobody loses a rank. Rank-ups by hours fire from `boardAdd`.
+- **Flying islet** by the home (`RULES.islet`): Meijin (level 6) + machiya (home tier 3) open 4 extra decor/pet spots
+  100–103 (no migration). Voxel placeholder `home-islet` / `home-islet-stone` in `three/Island.tsx` (do NOT name it
+  `islet`: that alias loads the big `sky_islet` GLB). Notice + feed event `islet` when it opens.
+- Migration 39 (credit columns). Tests: `test/engine/crediti.test.ts`; real upgrade check from a schema-38 DB with
+  `test/seed-upgrade.mts` (run on main) + `test/upgrade-check.mts` (run on the branch).
+- Next: owner reviews the screenshots; graphics AI makes the islet models (MODELLI-DA-FARE.md) and the page revamp.
 
 ## Latest (2026-11-26)
 

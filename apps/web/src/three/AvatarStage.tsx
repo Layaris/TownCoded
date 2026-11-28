@@ -15,6 +15,7 @@ export function AvatarStage({ look, outfit = null, head = null, accessory = null
       model: 'other',
       level,
       tasks: 0,
+      hours: 0,
       ki: 0,
       founderNo: null,
       archetype: 'saver',

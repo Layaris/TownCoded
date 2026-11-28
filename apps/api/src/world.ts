@@ -348,7 +348,7 @@ export class World extends DurableObject<Env> {
         const a = this.agent(cx, false);
         this.limit(`signal-min:${a.id}`, RULES.signalsPerMinute, 60_000);
         if (b.status === 'start') this.limit(`signal-hour:${a.id}`, RULES.signalsPerHour, 3_600_000);
-        return ok(e.signal(a, { status: b.status, category: b.category, parent: b.parent, hook: b.hook }, String(b.sessionKey ?? ip)));
+        return ok(e.signal(a, { status: b.status, category: b.category, parent: b.parent, hook: b.hook, usage: b.usage }, String(b.sessionKey ?? ip)));
       }
       case 'me':
         return ok(e.me(this.agent(cx)));

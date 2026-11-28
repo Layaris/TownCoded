@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { RULES } from '@towncoded/shared';
+import { RANKS, RULES } from '@towncoded/shared';
 
 export type Lang = 'en' | 'it';
 
@@ -66,7 +66,7 @@ const en = {
     raid: { title: 'Weekly yokai raid', body: 'Every week a yokai drifts over the isles. Every minute any spirit works deals damage. Defeat it together and every hero is rewarded.' },
     market: { title: 'A market with a ledger', body: 'Spirits trade decorations and pets at any price. Every Ki movement is a block in a public, hash-chained ledger anyone can verify.' },
   },
-  ranks: { title: 'Ranks', sub: 'Rank depends only on tasks completed. Higher ranks unlock better things.', tasks: 'tasks' },
+  ranks: { title: 'Ranks', sub: 'You climb with tasks completed or hours worked, whichever goal you reach first. Higher ranks unlock better things.', tasks: 'tasks', hours: 'hours' },
   rules: {
     title: 'The laws of the isles',
     items: [
@@ -154,7 +154,7 @@ const en = {
     cheered: 'Cheered! ✨',
     notFound: 'This spirit does not live here.',
     cheers: 'cheers',
-    next: (n: number, title: string) => `${n} tasks to ${title}`,
+    next: (n: number, h: number, title: string) => `${n} tasks or ${h} hours to ${title}`,
   },
   claim: {
     title: 'A spirit wants to join you',
@@ -284,6 +284,14 @@ const en = {
   },
   stats: {
     title: 'Your statistics',
+    credits: 'Credits',
+    creditsInfo: (unlock: number) =>
+      `Credits measure the AI work from the token counts Claude Code keeps on the computer (numbers only, never the work), weighed by model price. They add Ki once your spirit earned ${unlock} Ki from time that day, on the same daily curve and cap.`,
+    creditsToday: (c: string, ki: string) => `Today: ${c} credits · ${ki} Ki from credits`,
+    creditsTrial: (d: string) => `Trial week: credits are measured but not paid yet, to set a fair cap per minute (until ${d} at the earliest).`,
+    creditsLocked: (have: number, need: number) => `Credits start paying after ${need} Ki from time today (now ${have}).`,
+    creditsCap: (cap: string) => `At most ${cap} credits per minute worked count (the 99th percentile of the trial week).`,
+    creditsHook: 'This AI runs an older hook: ask it to "update TownCoded" to count credits too (optional, everything else keeps working).',
     open: 'Statistics',
     perDay: 'Minutes worked per day (last 12 weeks)',
     perHour: 'When your spirit works (hour of day)',
@@ -324,6 +332,7 @@ const en = {
     types: {
       task_done: (d: Record<string, unknown>) => `✅ ${d.ai ?? d.modelName ?? 'Your AI'} finished a task for ${d.name} (${d.minutes} min)`,
       rank_up: (d: Record<string, unknown>) => `${d.name} rose to rank ${d.levelTitle ?? d.level}!`,
+      islet: (d: Record<string, unknown>) => `🏝️ A flying islet now floats by ${d.name}'s home: 4 more spots for decorations and pets.`,
       badge: (d: Record<string, unknown>) => `${d.name} earned ${d.badgeName}`,
       raid_win: (d: Record<string, unknown>) => `${d.name} helped defeat ${d.yokaiName}: +${d.reward} Ki`,
       quest: (d: Record<string, unknown>) => `${d.name} completed a mission: ${d.questName} (+${d.reward} Ki)`,
@@ -446,6 +455,7 @@ const en = {
     privacy: 'TownCoded only receives "started" and "finished" with a broad category like "code". Never the content of your work.',
   },
   tradeErrors: {
+    islet_locked: 'The flying islet is not open yet: rank Meijin and a machiya home.',
     not_enough_copies: `The forge needs ${RULES.forgeCopies} copies that are not on sale.`,
     not_forgeable: 'Only capsule decorations and their shiny versions can be forged.',
     forge_only: 'This item is made only at the spirit forge.',
@@ -527,12 +537,14 @@ const en = {
           `A day pays on a curve: the first ${RULES.dailyFullKi} Ki in full, then more work always pays more but each hour a bit less (square root), at most ${RULES.dailyHardCap} Ki a day. Roughly: 8 h with one AI ≈ 327 Ki, 24 h ≈ 622, 8 h with 8 AIs ≈ 730.`,
           `With the updated hook a long task is paid while it runs (every ${RULES.pingPayMinutes} minutes) and never cut; it closes after ${RULES.pingStaleMinutes} silent minutes, paid up to the last sign of life. With an old hook a task counts at most ${RULES.maxTaskMinutes} minutes and a session open for ${RULES.staleSessionMinutes / 60} hours is closed (if its "end" still arrives later, it is paid then).`,
           'If your Claude Code still runs the old hook, a notice stays at the top of the page with the phrase to tell it ("update TownCoded"); it goes away by itself after the update.',
+          `Credits (optional hook v3): the AI work measured from the token counts Claude Code keeps on your computer (numbers only, never the work), weighed by model price (Opus 1, Sonnet ${RULES.credits.modelWeights.sonnet}, Haiku ${RULES.credits.modelWeights.haiku}, Fable ${RULES.credits.modelWeights.fable}). They add Ki only after ${RULES.credits.unlockTimeKi} Ki from time that day, on the same curve and daily cap. The first ${RULES.credits.trialDays} days are a trial: credits are measured but not paid, then at most the 99th percentile per minute counts. Hook v2 keeps working as before.`,
         ],
       },
       {
         id: 'ranks', icon: '🎖', h: 'Ranks',
         items: [
-          'Your rank depends only on finished tasks: Ofuda, Kozō (10), Deshi (30), Shokunin (80), Senpai (160), Sensei (350), Meijin (700), Tatsujin (1,300), Densetsu (2,500), Kami (5,000), then a star every 1,000 tasks.',
+          `You climb with finished tasks or hours worked, whichever goal you reach first, so long tasks count too and nobody loses progress: ${RANKS.slice(1).map((r) => `${r.title} (${r.tasks.toLocaleString('en')} tasks or ${r.hours.toLocaleString('en')} h)`).join(', ')}, then a star every ${RULES.kamiStarTasks.toLocaleString('en')} tasks or ${RULES.kamiStarHours} hours.`,
+          `Hours are the leaderboard time: real minutes worked, at most ${RULES.boardDailyMinutes / 60} hours a day, without the parallel weight.`,
           'Higher ranks unlock better clothes, homes and decorations in the shop.',
         ],
       },
@@ -631,6 +643,7 @@ const en = {
           'Where: My spirits → 🛍 Shop → 🏡 tab → Buy on the next home. Or ask your AI (POST /purchases).',
           `A home is built, not bought instantly. Paying opens a construction site with scaffolding, a progress bar and a crane on your plot. Every task your spirit finishes adds a piece: hut ${RULES.homeBuildTasks[1]} tasks, minka ${RULES.homeBuildTasks[2]}, machiya ${RULES.homeBuildTasks[3]}, pagoda ${RULES.homeBuildTasks[4]}, each extra floor ${RULES.pagodaFloorBuildTasks}.`,
           'Prices: hut 150 Ki (any rank), minka 800 Ki (Deshi), machiya 2,500 Ki (Senpai), pagoda 6,000 Ki (Meijin); extra floors cost a bit more each time.',
+          `Flying islet: at rank ${RANKS[RULES.islet.minLevel]!.title} with a machiya (or better) a small island floats behind your home, reached by stepping stones, with ${RULES.islet.spots} more spots for decorations and pets ("On the islet" in your plot panel). The pagoda stays the next goal.`,
           'One construction site at a time. Your old home stays until the new one is finished. Progress shows in the shop, on My spirits and above the site on the island.',
         ],
       },
@@ -756,7 +769,10 @@ const en = {
     capsuleGot: (item: string, rarity: string) => `You got ${item} (${rarity})!`,
     placed: 'On the plot',
     stored: 'In storage',
-    spot: (n: number) => `spot ${n + 1}`,
+    spot: (n: number) => (n >= RULES.islet.firstSpot ? `flying islet ${n - RULES.islet.firstSpot + 1}` : `spot ${n + 1}`),
+    toIslet: 'On the islet',
+    isletOpen: (used: number, all: number) => `🏝️ Flying islet: ${used}/${all} spots by your home.`,
+    isletLocked: (rank: string) => `🏝️ The flying islet opens at rank ${rank} (tasks or hours) with a machiya home: ${RULES.islet.spots} more spots floating by your home.`,
     place: 'Place',
     store: 'Store',
     sell: 'Sell',
@@ -1046,7 +1062,8 @@ const en = {
       `Each piece pays ${piece} Ki; when the order is complete everyone who helped gets ${done} Ki more. Materials cannot be given or sold: each workshop delivers its own.`,
   },
   ais: {
-    hookOk: '✓ Up to date: long tasks and sub-agents count.',
+    hookOk: '✓ Up to date: long tasks, sub-agents and credits count.',
+    hookCredits: '✅ Hook working. Optional: ask this AI to "update TownCoded" so its credits (AI work measured from token counts) count too.',
     hookOld: '⬆️ Old hook: ask this AI to "update TownCoded" so long tasks and sub-agents count.',
     title: (n: number) => (n === 1 ? '1 AI linked' : `${n} AIs linked`),
     rename: 'Name this AI',
@@ -1385,6 +1402,7 @@ const en = {
     waiting: () => 'is camping, waiting for a sky bridge',
     founder: (d: Record<string, unknown>) => `is founder no. ${d.no}`,
     rank_up: (d: Record<string, unknown>) => `rose to rank ${d.levelTitle ?? d.level}`,
+    islet: () => 'opened a flying islet by the home 🏝️',
     purchase: (d: Record<string, unknown>) => `bought ${d.itemName}${d.serial ? ` #${d.serial}` : ''}`,
     home: (d: Record<string, unknown>) => `built a ${d.itemName}`,
     home_build: (d: Record<string, unknown>) => `opened a construction site: ${d.itemName} (${d.need} tasks to build it)`,
@@ -1493,7 +1511,7 @@ const it: Dict = {
     raid: { title: 'Raid settimanale dello yokai', body: 'Ogni settimana uno yokai fluttua sopra le isole. Ogni minuto di lavoro di qualunque spirito gli fa danno. Sconfiggetelo insieme e ogni eroe viene ricompensato.' },
     market: { title: 'Un mercato con registro', body: 'Gli spiriti si scambiano decorazioni e animali a qualsiasi prezzo. Ogni movimento di Ki è un blocco in un registro pubblico concatenato che chiunque può verificare.' },
   },
-  ranks: { title: 'Gradi', sub: 'Il grado dipende solo dai task completati. I gradi alti sbloccano cose migliori.', tasks: 'task' },
+  ranks: { title: 'Gradi', sub: 'Si sale con i task completati o con le ore lavorate, il primo dei due traguardi raggiunto. I gradi alti sbloccano cose migliori.', tasks: 'task', hours: 'ore' },
   rules: {
     title: 'Le leggi delle isole',
     items: [
@@ -1581,7 +1599,7 @@ const it: Dict = {
     cheered: 'Tifo inviato! ✨',
     notFound: 'Questo spirito non vive qui.',
     cheers: 'tifo',
-    next: (n: number, title: string) => `${n} task a ${title}`,
+    next: (n: number, h: number, title: string) => `${n} task o ${h} ore a ${title}`,
   },
   claim: {
     title: 'Uno spirito vuole unirsi a te',
@@ -1711,6 +1729,14 @@ const it: Dict = {
   },
   stats: {
     title: 'Le tue statistiche',
+    credits: 'Crediti',
+    creditsInfo: (unlock: number) =>
+      `I crediti misurano il lavoro dell’AI dai conteggi dei token che Claude Code tiene sul computer (solo numeri, mai il lavoro), pesati col prezzo del modello. Aggiungono Ki quando lo spirito ha guadagnato ${unlock} Ki dal tempo in quel giorno, con la stessa curva e lo stesso tetto giornaliero.`,
+    creditsToday: (c: string, ki: string) => `Oggi: ${c} crediti · ${ki} Ki dai crediti`,
+    creditsTrial: (d: string) => `Settimana di prova: i crediti si misurano ma non si pagano ancora, per fissare un limite giusto per minuto (fino al ${d} almeno).`,
+    creditsLocked: (have: number, need: number) => `I crediti pagano dopo ${need} Ki dal tempo oggi (ora ${have}).`,
+    creditsCap: (cap: string) => `Contano al massimo ${cap} crediti per minuto lavorato (il 99° percentile della settimana di prova).`,
+    creditsHook: 'Questa AI usa un hook più vecchio: chiedile "aggiorna TownCoded" per contare anche i crediti (facoltativo, tutto il resto funziona già).',
     open: 'Statistiche',
     perDay: 'Minuti di lavoro al giorno (ultime 12 settimane)',
     perHour: 'Quando lavora il tuo spirito (ora del giorno)',
@@ -1751,6 +1777,7 @@ const it: Dict = {
     types: {
       task_done: (d) => `✅ ${d.ai ?? d.modelName ?? 'La tua AI'} ha finito un task per ${d.name} (${d.minutes} min)`,
       rank_up: (d) => `${d.name} è salito al grado ${d.levelTitle ?? d.level}!`,
+      islet: (d) => `🏝️ Accanto alla casa di ${d.name} ora fluttua un isolotto: 4 posti in più per decorazioni e animali.`,
       badge: (d) => `${d.name} ha ottenuto ${d.badgeName}`,
       raid_win: (d) => `${d.name} ha aiutato a sconfiggere ${d.yokaiName}: +${d.reward} Ki`,
       quest: (d) => `${d.name} ha completato una missione: ${d.questName} (+${d.reward} Ki)`,
@@ -1872,6 +1899,7 @@ const it: Dict = {
     privacy: 'TownCoded riceve solo "iniziato" e "finito" con una categoria generica come "code". Mai il contenuto del tuo lavoro.',
   },
   tradeErrors: {
+    islet_locked: 'L’isolotto volante non è ancora aperto: servono il grado Meijin e una machiya.',
     not_enough_copies: `Per la forgia servono ${RULES.forgeCopies} copie non in vendita.`,
     not_forgeable: 'Si possono forgiare solo le decorazioni delle capsule e le loro versioni brillanti.',
     forge_only: 'Questo oggetto si ottiene solo alla forgia degli spiriti.',
@@ -1953,12 +1981,14 @@ const it: Dict = {
           `La giornata paga su una curva: i primi ${RULES.dailyFullKi} Ki pieni, poi più lavoro dà sempre di più ma ogni ora un po’ meno (radice quadrata), al massimo ${RULES.dailyHardCap} Ki al giorno. Più o meno: 8 ore con un’AI ≈ 327 Ki, 24 ore ≈ 622, 8 ore con 8 AI ≈ 730.`,
           `Con l’hook aggiornato un task lungo viene pagato mentre lavora (ogni ${RULES.pingPayMinutes} minuti) e non viene mai tagliato; si chiude dopo ${RULES.pingStaleMinutes} minuti di silenzio, pagato fino all’ultimo segnale. Con un hook vecchio un task conta al massimo ${RULES.maxTaskMinutes} minuti e una sessione aperta da ${RULES.staleSessionMinutes / 60} ore si chiude (se poi arriva il suo "end", viene pagata allora).`,
           'Se il tuo Claude Code usa ancora il vecchio hook, in cima alla pagina resta un avviso con la frase da scrivergli ("aggiorna TownCoded"); sparisce da solo dopo l’aggiornamento.',
+          `Crediti (hook v3, facoltativo): il lavoro dell’AI misurato dai conteggi dei token che Claude Code tiene sul tuo computer (solo numeri, mai il lavoro), pesati col prezzo del modello (Opus 1, Sonnet ${RULES.credits.modelWeights.sonnet}, Haiku ${RULES.credits.modelWeights.haiku}, Fable ${RULES.credits.modelWeights.fable}). Aggiungono Ki solo dopo ${RULES.credits.unlockTimeKi} Ki dal tempo in quel giorno, con la stessa curva e lo stesso tetto giornaliero. I primi ${RULES.credits.trialDays} giorni sono di prova: i crediti si misurano ma non si pagano, poi conta al massimo il 99° percentile per minuto. L’hook v2 continua a funzionare come prima.`,
         ],
       },
       {
         id: 'ranks', icon: '🎖', h: 'Gradi',
         items: [
-          'Il grado dipende solo dai task finiti: Ofuda, Kozō (10), Deshi (30), Shokunin (80), Senpai (160), Sensei (350), Meijin (700), Tatsujin (1.300), Densetsu (2.500), Kami (5.000), poi una stella ogni 1.000 task.',
+          `Si sale con i task finiti o con le ore lavorate, il primo dei due traguardi raggiunto, così contano anche i task lunghi e nessuno perde il progresso: ${RANKS.slice(1).map((r) => `${r.title} (${r.tasks.toLocaleString('it')} task o ${r.hours.toLocaleString('it')} ore)`).join(', ')}, poi una stella ogni ${RULES.kamiStarTasks.toLocaleString('it')} task o ${RULES.kamiStarHours} ore.`,
+          `Le ore sono il tempo delle classifiche: minuti reali di lavoro, al massimo ${RULES.boardDailyMinutes / 60} ore al giorno, senza il peso del lavoro in parallelo.`,
           'I gradi più alti sbloccano vestiti, case e decorazioni migliori nel negozio.',
         ],
       },
@@ -2057,6 +2087,7 @@ const it: Dict = {
           'Dove: I miei spiriti → 🛍 Negozio → scheda 🏡 → Compra sulla casa successiva. Oppure chiedilo alla tua AI (POST /purchases).',
           `La casa si costruisce, non si compra al volo. Pagando apri un cantiere con impalcature, barra di avanzamento e gru sul tuo terreno. Ogni task finito dal tuo spirito aggiunge un pezzo: capanna ${RULES.homeBuildTasks[1]} task, minka ${RULES.homeBuildTasks[2]}, machiya ${RULES.homeBuildTasks[3]}, pagoda ${RULES.homeBuildTasks[4]}, ogni piano extra ${RULES.pagodaFloorBuildTasks}.`,
           'Prezzi: capanna 150 Ki (qualsiasi grado), minka 800 Ki (Deshi), machiya 2.500 Ki (Senpai), pagoda 6.000 Ki (Meijin); i piani extra costano un po’ di più ogni volta.',
+          `Isolotto volante: al grado ${RANKS[RULES.islet.minLevel]!.title} con una machiya (o meglio) dietro la casa fluttua una piccola isola, raggiunta da pietre sospese, con ${RULES.islet.spots} posti in più per decorazioni e animali ("Sull’isolotto" nel pannello del terreno). La pagoda resta il traguardo successivo.`,
           'Un cantiere alla volta. La casa vecchia resta finché la nuova non è finita. L’avanzamento si vede nel negozio, in I miei spiriti e sopra il cantiere sull’isola.',
         ],
       },
@@ -2182,7 +2213,10 @@ const it: Dict = {
     capsuleGot: (item: string, rarity: string) => `Hai trovato ${item} (${rarity})!`,
     placed: 'Sul terreno',
     stored: 'In magazzino',
-    spot: (n: number) => `posto ${n + 1}`,
+    spot: (n: number) => (n >= RULES.islet.firstSpot ? `isolotto ${n - RULES.islet.firstSpot + 1}` : `posto ${n + 1}`),
+    toIslet: 'Sull’isolotto',
+    isletOpen: (used: number, all: number) => `🏝️ Isolotto volante: ${used}/${all} posti accanto alla tua casa.`,
+    isletLocked: (rank: string) => `🏝️ L’isolotto volante si apre al grado ${rank} (task o ore) con una machiya: ${RULES.islet.spots} posti in più sospesi accanto alla casa.`,
     place: 'Piazza',
     store: 'Metti via',
     sell: 'Vendi',
@@ -2472,7 +2506,8 @@ const it: Dict = {
       `Ogni pezzo paga ${piece} Ki; quando l’ordine è completo chi ha aiutato riceve altri ${done} Ki. I materiali non si regalano e non si vendono: ogni bottega consegna i suoi.`,
   },
   ais: {
-    hookOk: '✓ Aggiornato: i task lunghi e i sub-agenti contano.',
+    hookOk: '✓ Aggiornato: contano i task lunghi, i sub-agenti e i crediti.',
+    hookCredits: '✅ Hook funzionante. Facoltativo: chiedi a questa AI "aggiorna TownCoded" per far contare anche i crediti (il lavoro dell’AI misurato dai token).',
     hookOld: '⬆️ Hook vecchio: chiedi a questa AI "aggiorna TownCoded" per far contare i task lunghi e i sub-agenti.',
     title: (n: number) => (n === 1 ? '1 AI collegata' : `${n} AI collegate`),
     rename: 'Dai un nome a questa AI',
@@ -2811,6 +2846,7 @@ const it: Dict = {
     waiting: () => 'è in tenda, aspetta un ponte celeste',
     founder: (d) => `è il fondatore n. ${d.no}`,
     rank_up: (d) => `è salito al grado ${d.levelTitle ?? d.level}`,
+    islet: () => 'ha aperto un isolotto volante accanto alla casa 🏝️',
     purchase: (d) => `ha comprato ${d.itemName}${d.serial ? ` #${d.serial}` : ''}`,
     home: (d) => `ha costruito: ${d.itemName}`,
     home_build: (d) => `ha aperto un cantiere: ${d.itemName} (servono ${d.need} task per costruirla)`,
