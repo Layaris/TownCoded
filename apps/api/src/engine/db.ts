@@ -723,6 +723,17 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE daily ADD COLUMN credits REAL NOT NULL DEFAULT 0`,
     `ALTER TABLE daily ADD COLUMN credit_ki INTEGER NOT NULL DEFAULT 0`,
   ],
+  // 40: optional notices with a switch each (JSON of the human's choices), one switch per AI key, and the
+  // "told once" marks for fishing ready again and pets back from an expedition (partial indexes: the cron
+  // only reads rows still waiting to be told).
+  [
+    `ALTER TABLE owners ADD COLUMN notify_prefs TEXT`,
+    `ALTER TABLE agent_keys ADD COLUMN notify INTEGER NOT NULL DEFAULT 1`,
+    `ALTER TABLE agents ADD COLUMN fish_notified INTEGER NOT NULL DEFAULT 1`,
+    `CREATE INDEX agents_fish_waiting ON agents (fish_last) WHERE fish_notified = 0`,
+    `ALTER TABLE expeditions ADD COLUMN notified INTEGER NOT NULL DEFAULT 0`,
+    `CREATE INDEX expeditions_waiting ON expeditions (returns_at) WHERE notified = 0`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

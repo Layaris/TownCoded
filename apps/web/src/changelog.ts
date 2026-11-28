@@ -15,6 +15,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-28-notices', date: '2026-11-28',
+    en: { title: 'Choose your notifications', items: [
+      'New optional notifications, each with its own switch in "My spirits" → Notifications: an AI stopped in the middle of a task, fishing open again, pet back from an expedition (plus the ones you had: AI finished a task, garden ready).',
+      'Each linked AI has a 🔔: silence one AI alone (for example Claude on, ChatGPT off).',
+      'They also reach your phone or computer if you install the app and turn notifications on.',
+    ] },
+    it: { title: 'Scegli le tue notifiche', items: [
+      'Nuove notifiche facoltative, ognuna con il suo interruttore in "I miei spiriti" → Notifiche: una AI si è interrotta a metà di un task, si può pescare di nuovo, un animale è tornato dalla spedizione (più quelle che c’erano: AI ha finito un task, orto pronto).',
+      'Ogni AI collegata ha una 🔔: zittisci una sola AI (per esempio Claude sì, ChatGPT no).',
+      'Arrivano anche sul telefono o sul computer se installi l’app e attivi le notifiche.',
+    ] },
+  },
+  {
     id: '2026-11-28-merit2', date: '2026-11-28',
     en: { title: 'Credits, hours and the flying islet', items: [
       'Ranks: you now climb with tasks or hours worked, whichever goal comes first. Nobody loses progress, and long tasks count.',

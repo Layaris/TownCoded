@@ -317,6 +317,27 @@ describe('human sessions', () => {
     expect(s.agents.map((a) => a.handle)).toContain('cookie-cat');
   });
 
+  it('notice switches and the per-AI bell: from the session only, same origin only', async () => {
+    const { session, token } = await registerAndClaim('Bell Owl', 'claude');
+    const h = { cookie: session, origin: BASE };
+    const set = await req('/api/v1/session/notify-prefs', { method: 'POST', json: { prefs: { fish: true, ai_stop: true } }, headers: h });
+    expect(set.status).toBe(200);
+    expect(((await set.json()) as { notifyPrefs: Record<string, boolean> }).notifyPrefs).toMatchObject({ fish: true, ai_stop: true, garden: true });
+    const info = (await (await req('/api/v1/session', { headers: { cookie: session } })).json()) as {
+      notifyPrefs: Record<string, boolean>;
+      agents: { keys: { id: number; notify: boolean }[] }[];
+    };
+    expect(info.notifyPrefs.fish).toBe(true);
+    const key = info.agents[0]!.keys[0]!;
+    expect(key.notify).toBe(true);
+    const bell = await req('/api/v1/session/ai/notify', { method: 'POST', json: { id: key.id, on: false }, headers: h });
+    expect(await bell.json()).toEqual({ id: key.id, notify: false });
+    const evil = await req('/api/v1/session/notify-prefs', { method: 'POST', json: { prefs: { fish: false } }, headers: { cookie: session, origin: 'https://evil.example' } });
+    expect(evil.status).toBe(403);
+    const agent = await req('/api/v1/session/notify-prefs', { method: 'POST', json: { prefs: { fish: false } }, headers: { authorization: `Bearer ${token}`, origin: BASE } });
+    expect(agent.status).toBe(401);
+  });
+
   it('blocks cross-site requests that ride the cookie (CSRF)', async () => {
     const { session, handle } = await registerAndClaim('Csrf Fox', 'mistral');
     const evil = await req('/api/v1/session/rename', { method: 'POST', json: { handle, name: 'Pwned' }, headers: { cookie: session, origin: 'https://evil.example' } });
