@@ -15,6 +15,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-27-districts', date: '2026-11-27',
+    en: { title: 'Life in the districts', items: [
+      'Fly to a plot from the district map and preview shop items on your spirit or in your garden.',
+      'Watch workshop deliveries, craft a twin lantern with another resident, and display fish from your album at home.',
+      'Ofuda blink and glance around. Curls sway as they walk.',
+    ] },
+    it: { title: 'Vita nei quartieri', items: [
+      'Raggiungi un lotto dalla mappa e prova gli articoli del negozio sul tuo spirito o in giardino.',
+      'Guarda le consegne, costruisci una lanterna con un’altra bottega ed esponi in casa i pesci del tuo album.',
+      'Gli Ofuda sbattono le palpebre e muovono lo sguardo. I ricci ondeggiano mentre camminano.',
+    ] },
+  },
+  {
     id: '2026-11-26-ofuda-curls',
     date: '2026-11-26',
     en: {

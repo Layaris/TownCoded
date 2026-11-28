@@ -1,0 +1,77 @@
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { ITEM_BY_ID, type AgentView, type WorldSnapshot } from '@towncoded/shared';
+import { api } from '../api';
+import { useLang } from '../i18n';
+import { Modal } from './Modal';
+import { DECOR_SPOTS } from '../three/models';
+
+const Avatar = lazy(() => import('../three/AvatarStage').then((m) => ({ default: m.AvatarStage })));
+const Garden = lazy(() => import('../three/GardenPreview').then((m) => ({ default: m.GardenPreview })));
+
+export function ShopPreview({ item, agent, close }: { item: string; agent: AgentView; close: () => void }) {
+  const { t, lang } = useLang();
+  const def = ITEM_BY_ID.get(item)!;
+  const garden = def.slot === 'decor' || def.slot === 'pet';
+  const [world, setWorld] = useState<WorldSnapshot | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [spot, setSpot] = useState(0);
+  useEffect(() => {
+    let active = true;
+    if (garden && agent.island != null)
+      api
+        .get<WorldSnapshot>(`/world?island=${agent.island}`)
+        .then((w) => {
+          if (!active) return;
+          setWorld(w);
+          const plot = w.plots.find((p) => p.ownerTag === agent.ownerTag);
+          const empty = DECOR_SPOTS.findIndex((_, i) => !plot?.decor.some((d) => d.spot === i));
+          setSpot(Math.max(0, empty));
+        })
+        .catch(() => {
+          if (active) setFailed(true);
+        });
+    return () => {
+      active = false;
+    };
+  }, [garden, agent.island, agent.ownerTag]);
+  const plot = world?.plots.find((p) => p.ownerTag === agent.ownerTag);
+  return (
+    <Modal title={def.name[lang]} onClose={close}>
+      <Suspense fallback={<p>{t.common.loading}</p>}>
+        <div style={{ height: 'min(42vh,340px)' }}>
+          {!garden ? (
+            <Avatar
+              look={agent.look}
+              level={agent.level}
+              outfit={def.slot === 'outfit' ? item : agent.outfit}
+              accessory={def.slot === 'accessory' ? item : agent.accessory}
+              head={def.slot === 'head' ? item : agent.head}
+            />
+          ) : world && plot ? (
+            <Garden
+              plot={plot}
+              item={item}
+              spot={spot}
+              season={world.season.theme}
+              resident={{ name: agent.name, handle: agent.handle, working: false, atHome: true, workshop: agent.workshop }}
+            />
+          ) : (
+            <p>{failed ? t.common.error : world || agent.island == null ? t.life.noPlot : t.common.loading}</p>
+          )}
+        </div>
+        {garden && plot && (
+          <label>
+            {t.life.spot}{' '}
+            <select value={spot} onChange={(e) => setSpot(Number(e.target.value))}>
+              {DECOR_SPOTS.map((_, i) => (
+                <option key={i} value={i}>
+                  {i + 1}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </Suspense>
+    </Modal>
+  );
+}

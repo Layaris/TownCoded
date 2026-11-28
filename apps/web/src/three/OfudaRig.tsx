@@ -1,20 +1,23 @@
 import { useEffect, useMemo, type RefObject } from 'react';
-import { useLoader } from '@react-three/fiber';
+import { useFrame, useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
 import type { AgentView } from '@towncoded/shared';
 import { prepareAsset } from './Diorama';
+import { hash01 } from './layout';
 import { graphicAsset } from './graphics';
 
 const scale = .76;
 const skinReference = new THREE.Color('#ebae8c');
-const slots = ['core', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'] as const;
+const slots = ['core', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg', 'eyes', 'curls'] as const;
 type Slot = typeof slots[number];
 type Joint = RefObject<THREE.Group | null>;
 type Kind = 'base' | 'clothes' | 'hair' | 'beard' | 'hat' | 'accessory' | 'charm';
 
 const pivots: Record<Slot, THREE.Vector3> = {
   core: new THREE.Vector3(),
+  eyes: new THREE.Vector3(),
+  curls: new THREE.Vector3(0, 1.81, -.03),
   leftArm: new THREE.Vector3(-.365, 1.17, -.015),
   rightArm: new THREE.Vector3(.365, 1.17, -.015),
   leftLeg: new THREE.Vector3(-.222, .774, 0),
@@ -68,7 +71,9 @@ function build(agent: AgentView, matches: { kind: Kind; scene: THREE.Group }[]) 
       if (!(node instanceof THREE.Mesh) || Array.isArray(node.material)) return;
       const name = String(node.userData.name ?? node.name);
       if (kind === 'charm' && !/Ofuda/.test(name.replace('Testa Ofuda', ''))) return;
-      const slot = joint(kind, node, name);
+      const eye = kind === 'base' && /^(Contorno dell|Iride|Pupilla|Riflesso|Ciglia)/.test(name);
+      const curls = kind === 'hair' && ['curly','curly_long'].includes(agent.look.hair);
+      const slot = eye ? 'eyes' : curls ? 'curls' : joint(kind, node, name);
       const piece = node.clone(false);
       const original = node.material;
       let mode = '';
@@ -109,8 +114,13 @@ function build(agent: AgentView, matches: { kind: Kind; scene: THREE.Group }[]) 
   for (const part of Object.values(result)) part.traverse(node => {
     if (node instanceof THREE.Mesh) { node.castShadow = true; node.receiveShadow = true; }
   });
+  // Scale around the middle of the existing eyes when blinking.
+  const eyeCenter = new THREE.Box3().setFromObject(result.eyes).getCenter(new THREE.Vector3());
+  for (const child of result.eyes.children) child.position.sub(eyeCenter);
+  result.eyes.position.copy(eyeCenter);
+  result.curls.position.copy(pivots.curls);
   return {
-    result,
+    result, eyeCenter,
     dispose() {
       for (const part of Object.values(result)) part.traverse(node => {
         if (node instanceof THREE.Mesh) node.geometry.dispose();
@@ -120,18 +130,30 @@ function build(agent: AgentView, matches: { kind: Kind; scene: THREE.Group }[]) 
   };
 }
 
-export function OfudaRig({ agent, armL, armR, legL, legR }: { agent: AgentView; armL: Joint; armR: Joint; legL: Joint; legR: Joint }) {
+export function OfudaRig({ walking, agent, armL, armR, legL, legR }: { walking: RefObject<boolean>; agent: AgentView; armL: Joint; armR: Joint; legL: Joint; legR: Joint }) {
   const parts = assembly(agent);
   const recipe = parts.map(part => part.url).join('|');
   const models = useLoader(GLTFLoader, parts.map(part => part.url));
   const assembled = useMemo(() => build(agent, models.map((model, i) => ({ scene: model.scene, kind: parts[i]!.kind }))),
     [models, recipe, agent.look.skin, agent.look.eyes, agent.look.hairColor]);
+  const phase = hash01(agent.handle)*5;
+  useFrame(({clock}, dt) => {
+    const time = clock.elapsedTime + phase;
+    const blink = Math.max(0,1-Math.abs((time % (4.5+phase))-.13)/.12);
+    const eyes = assembled.result.eyes;
+    eyes.scale.y = 1-.94*blink;
+    eyes.position.x = assembled.eyeCenter.x + Math.sin(time*.67)*.007;
+    const hair = assembled.result.curls;
+    hair.rotation.z = THREE.MathUtils.damp(hair.rotation.z, walking.current ? Math.sin(time*10)*.033 : 0, 12, dt);
+  });
   const joints = { leftArm: armL, rightArm: armR, leftLeg: legL, rightLeg: legR };
   useEffect(() => () => assembled.dispose(), [assembled]);
 
   return (
     <group name={'ofuda:' + agent.handle} scale={scale}>
       <primitive object={assembled.result.core} dispose={null} />
+      <primitive name="ofuda-eyes" object={assembled.result.eyes} dispose={null} />
+      <primitive name="ofuda-curls" object={assembled.result.curls} dispose={null} />
       {(Object.keys(joints) as (keyof typeof joints)[]).map(slot => (
         <group key={slot} name={slot} position={pivots[slot]} ref={joints[slot]}>
           <primitive object={assembled.result[slot]} dispose={null} />

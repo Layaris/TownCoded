@@ -2823,7 +2823,7 @@ export class Engine {
       level,
       build: plot?.build_item ? { item: plot.build_item, tier: plot.build_tier, done: plot.build_done, need: plot.build_need } : null,
       festival: this.festivalView(),
-      items: ITEMS.filter((i) => !i.capsule && !i.forgedFrom && !i.album && isReleased(i.expansion, this.now())).map((i) => {
+      items: ITEMS.filter((i) => !i.capsule && !i.forgedFrom && !i.album && !i.commission && isReleased(i.expansion, this.now())).map((i) => {
         const blocked = this.purchaseBlock(a, i.id, level, plot, owned);
         const sold = i.supply ? this.soldCount(i.id) : null;
         return {
@@ -2883,6 +2883,7 @@ export class Engine {
     }
     if (item.capsule) return 'capsule_only';
     if (item.forgedFrom) return 'forge_only';
+    if (item.commission) return 'commission_only';
     if (item.album) return 'album_only';
     if (item.festival && !festivalAt(this.now())) return 'festival_only';
     if (level < item.minLevel) return `rank_${RANKS[item.minLevel]!.id}_required`;
@@ -3978,8 +3979,66 @@ export class Engine {
       progressKi: Number(a.material_ki),
       perPieceKi: RULES.materialKi,
       delivered: Number(a.delivered),
+      commission: this.get<{trade: string; finished: number; copies: number}>(
+        `SELECT trade, finished, (SELECT COUNT(*) FROM inventory WHERE owner_id = c.owner_id AND item = 'paired_lantern') AS copies
+         FROM workshop_commissions c WHERE c.owner_id = ?`, a.owner_id) ?? null,
+      offers: plot ? this.all<{name: string; trade: string; handle: string}>(
+        `SELECT a.name,c.trade,a.handle FROM workshop_commissions c JOIN agents a ON a.owner_id = c.owner_id
+         JOIN plots p ON p.owner_id = c.owner_id AND p.island_id = c.island_id
+         WHERE c.island_id = ? AND c.finished = 0 AND c.owner_id != ? AND a.merged_into IS NULL AND a.revoked = 0 ORDER BY a.handle`,
+        plot.island_id, a.owner_id) : [],
       order: plot ? this.orderView(plot.island_id, a.id) : null,
     };
+  }
+
+  /** Reserve one material, or accept another resident's offer. Completing the pair unlocks the blueprint for both owners. */
+  commission(agent: AgentRow, step: unknown, partner: unknown, copies?: unknown) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      const owner = a.owner_id;
+      if (owner == null) fail(403, 'not_claimed', 'Claim your spirit first.');
+      const current = this.get<{trade: string; finished: number}>(`SELECT trade,finished FROM workshop_commissions WHERE owner_id = ?`, owner);
+      const stock = safeJson<Record<string, number>>(a.materials, {});
+      if (step === 'cancel') {
+        if (!current || current.finished) fail(409, 'no_commission', 'There is no open offer to withdraw.');
+        stock[current.trade] = (stock[current.trade] ?? 0) + RULES.commissionPieces;
+        this.run(`UPDATE agents SET materials = ? WHERE id = ?`, JSON.stringify(stock), a.id);
+        this.run(`DELETE FROM workshop_commissions WHERE owner_id = ?`, owner);
+        return { cancelled: true };
+      }
+      if (step === 'craft') {
+        if (!current?.finished) fail(409, 'no_blueprint', 'Finish a commission with another workshop first.');
+        const count = this.get<{n:number}>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ? AND item = 'paired_lantern'`, owner)!.n;
+        if (copies !== count) fail(409, 'stale_stock', 'Refresh your workshop before crafting.');
+        const craftTrade = tradeOf(a);
+        if (!craftTrade || (stock[craftTrade] ?? 0) < RULES.commissionPieces) fail(409, 'no_materials', 'A workshop piece is required.');
+        stock[craftTrade] = stock[craftTrade]! - RULES.commissionPieces;
+        this.run(`UPDATE agents SET materials = ? WHERE id = ?`, JSON.stringify(stock), a.id);
+        this.run(`INSERT INTO inventory (owner_id,item,acquired_at) VALUES (?,'paired_lantern',?)`, owner, this.now());
+        return { copies:count+1 };
+      }
+      // Validate the step before anything else, so a typo never reads as "no materials".
+      if (step !== 'open' && step !== 'join') fail(400, 'bad_step', 'Choose open, join, cancel or craft.');
+      if (current) fail(409, 'commission_exists', 'You already have a commission.');
+      const plot = this.plotOf(owner);
+      const trade = tradeOf(a);
+      if (!plot || !trade || (stock[trade] ?? 0) < RULES.commissionPieces) fail(409, 'no_materials', 'One piece from your workshop is required.');
+      if (step === 'join') {
+        const offer = this.get<{owner_id: number; trade: string}>(
+          `SELECT c.owner_id,c.trade FROM workshop_commissions c JOIN agents a ON a.owner_id = c.owner_id
+           JOIN plots p ON p.owner_id = c.owner_id AND p.island_id = c.island_id
+           WHERE a.handle = ? AND a.merged_into IS NULL AND a.revoked = 0 AND c.island_id = ? AND c.finished = 0`,
+          String(partner), plot.island_id);
+        if (!offer || offer.owner_id === owner || offer.trade === trade) fail(409, 'bad_partner', 'Choose an open offer from a different trade.');
+        this.run(`UPDATE workshop_commissions SET finished = 1 WHERE owner_id = ?`, offer.owner_id);
+        for (const id of [owner, offer.owner_id]) this.givePrize(id, 'paired_lantern');
+      }
+      this.run(`INSERT INTO workshop_commissions(owner_id,island_id,trade,finished) VALUES(?,?,?,?)`, owner, plot.island_id, trade, step === 'join' ? 1 : 0);
+      stock[trade] = stock[trade]! - RULES.commissionPieces;
+      this.run(`UPDATE agents SET materials = ? WHERE id = ?`, JSON.stringify(stock), a.id);
+      return { finished: step === 'join' };
+    });
   }
 
   /** Picks the workshop (and so the material it makes). The first pick is free; changing later burns Ki. */
@@ -4076,6 +4135,7 @@ export class Engine {
         a.id,
         n,
       );
+      this.event(islandId, 'order_delivery', a.id, { pieces: n });
       this.transfer('order', 'mint', `agent:${a.id}`, n * RULES.orderPieceKi, `${n} ${trade}`);
       if (done) {
         for (const d of this.all<{ agent_id: number }>(`SELECT agent_id FROM order_deliveries WHERE island_id = ? AND week = ? AND pieces > 0`, islandId, o.week)) {
@@ -4634,7 +4694,7 @@ export class Engine {
     const items = [...new Set(list.map(String))];
     for (const id of items) {
       const item = ITEM_BY_ID.get(id);
-      if (!item || item.slot === 'home' || item.capsule || item.forgedFrom || item.album) fail(400, 'bad_item', `Not a shop decoration, pet or clothing: ${id.slice(0, 40)}.`);
+      if (!item || item.slot === 'home' || item.capsule || item.forgedFrom || item.album || item.commission) fail(400, 'bad_item', `Not a shop decoration, pet or clothing: ${id.slice(0, 40)}.`);
     }
     const reserve = Math.max(0, Math.min(1_000_000, Math.floor(Number(reserveRaw ?? 0)) || 0));
     return this.tx(() => {
@@ -4753,7 +4813,7 @@ export class Engine {
   private albumAdd(a: AgentRow, entry: string, islandId: number | null): boolean {
     if (a.owner_id == null) return false;
     const fresh =
-      this.run(`INSERT OR IGNORE INTO album (owner_id, entry, count, first_at) VALUES (?, ?, 1, ?)`, a.owner_id, entry, this.now()) > 0;
+      this.run(`INSERT OR IGNORE INTO album (owner_id, entry, count, first_at, first_island) VALUES (?, ?, 1, ?, ?)`, a.owner_id, entry, this.now(), islandId) > 0;
     if (!fresh) {
       this.run(`UPDATE album SET count = count + 1 WHERE owner_id = ? AND entry = ?`, a.owner_id, entry);
       return false;
@@ -4944,8 +5004,26 @@ export class Engine {
       name: a!.name,
       home: plot?.home_tier ?? 0,
       slots: this.interiorSlots(a!.owner_id),
+      aquarium: this.all<{entry: string; first_at: number; island: string | null}>(
+        `SELECT entry,first_at,i.name AS island FROM album LEFT JOIN islands i ON i.id = first_island
+         WHERE owner_id = ? AND tank_slot IS NOT NULL ORDER BY tank_slot`, a!.owner_id),
       items: items.map((i) => ({ slot: Number(i.inside), item: i.item, serial: i.serial, inventoryId: i.id })),
     };
+  }
+
+  setAquarium(agent: AgentRow, selection: unknown) {
+    const owner = agent.owner_id;
+    if (owner == null) fail(403, 'not_claimed', 'Claim your spirit first.');
+    if (!Array.isArray(selection) || selection.length > 3 || new Set(selection).size !== selection.length ||
+        selection.some(id => !FISH.some(f => f.id === id))) fail(400, 'bad_fish', 'Choose up to three different fish.');
+    return this.tx(() => {
+      this.run(`UPDATE album SET tank_slot = NULL WHERE owner_id = ? AND tank_slot IS NOT NULL`, owner);
+      selection.forEach((id, slot) => {
+        if (!this.run(`UPDATE album SET tank_slot = ? WHERE owner_id = ? AND entry = ?`, slot, owner, id))
+          fail(409, 'not_caught', 'This fish is missing from your album.');
+      });
+      return { saved: true };
+    });
   }
 
   /** Puts a decoration or pet inside the home (slot), or back into storage (null). */

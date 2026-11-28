@@ -100,7 +100,7 @@ export interface AlbumPage {
   entries: readonly string[];
 }
 const collectable = (slot: 'decor' | 'pet') =>
-  ITEMS.filter((i) => i.slot === slot && !i.capsule && !i.forgedFrom && !i.album && !i.supply && !i.festival && !i.expansion).map((i) => `item:${i.id}`);
+  ITEMS.filter((i) => i.slot === slot && !i.capsule && !i.forgedFrom && !i.album && !i.commission && !i.supply && !i.festival && !i.expansion).map((i) => `item:${i.id}`);
 export const ALBUM_PAGES: readonly AlbumPage[] = [
   { id: 'fish', icon: '🎣', badge: 'fish_album', prize: 'album_aquarium', entries: FISH.map((f) => f.id) },
   { id: 'crops', icon: '🌱', badge: 'crop_album', prize: 'album_scarecrow', entries: CROPS.map((c) => c.id) },

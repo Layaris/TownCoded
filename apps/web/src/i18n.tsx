@@ -4,6 +4,27 @@ import { RULES } from '@towncoded/shared';
 export type Lang = 'en' | 'it';
 
 const en = {
+  life: {
+    map: 'District map',
+    home: 'Go home',
+    find: 'Find a resident',
+    sites: ['Market','Order board','Shrine'],
+    preview: 'Preview in 3D',
+    spot: 'Garden spot',
+    noPlot:'A plot is needed for a garden preview.',
+    tank: 'Home aquarium',
+    fish: 'Choose up to three species from your album.',
+    first: 'First collected',
+    project: 'Workshop commission',
+    plan: 'Two different workshops each contribute one piece to craft a twin lantern for both gardens.',
+    open: 'Offer one piece',
+    cancel: 'Withdraw and recover your piece',
+    join: 'Craft with',
+    waiting: 'Your piece is reserved.',
+    finished: 'Your twin lantern is in your inventory.',
+    craft: 'Use the blueprint to craft another lantern',
+    reload: 'Refresh offers',
+  },
   nav: {
     guide: 'Guide',
     world: 'Watch the isles',
@@ -1399,6 +1420,7 @@ const en = {
     amulet_found: () => 'found a very rare amulet! 🧿',
     workshop: (d: Record<string, unknown>) => `🛠️ the ${d.workshopName} grew to level ${d.level}`,
     forge: (d: Record<string, unknown>) => `⚒️ forged a ${d.itemName}!`,
+    order_delivery: (d: Record<string, unknown>) => `📦 delivered ${d.pieces} workshop pieces.`,
     order_done: () => '📦 completed the island order of the week!',
     appeal: (d: Record<string, unknown>) => `📣 asks the island to fund the public work (${d.goal} Ki)`,
     appeal_done: () => '📣 the island answered the appeal!',
@@ -1409,6 +1431,27 @@ const en = {
 type Dict = typeof en;
 
 const it: Dict = {
+  life: {
+    map: 'Mappa dei quartieri',
+    home: 'Vai a casa',
+    find: 'Trova un residente',
+    sites: ['Mercato','Bacheca degli ordini','Santuario'],
+    preview: 'Prova in 3D',
+    spot: 'Posto in giardino',
+    noPlot:'Per vedere il giardino serve un lotto.',
+    tank: 'Acquario di casa',
+    fish: 'Scegli fino a tre specie dal tuo album.',
+    first: 'Prima raccolta',
+    project: 'Commissione tra botteghe',
+    plan: 'Due botteghe diverse mettono un pezzo ciascuna per costruire una lanterna gemella per entrambi i giardini.',
+    open: 'Offri un pezzo',
+    cancel: 'Ritira e recupera il pezzo',
+    join: 'Costruisci con',
+    waiting: 'Il tuo pezzo è riservato.',
+    finished: 'La lanterna delle due botteghe è nel tuo inventario.',
+    craft: 'Usa il progetto per creare un’altra lanterna',
+    reload: 'Aggiorna offerte',
+  },
   nav: {
     guide: 'Guida',
     world: 'Guarda le isole',
@@ -2803,6 +2846,7 @@ const it: Dict = {
     amulet_found: () => 'ha trovato un amuleto rarissimo! 🧿',
     workshop: (d) => `🛠️ la bottega (${d.workshopName}) è salita al livello ${d.level}`,
     forge: (d) => `⚒️ ha forgiato: ${d.itemName}!`,
+    order_delivery: (d) => `📦 ha consegnato ${d.pieces} pezzi della bottega.`,
     order_done: () => '📦 ha completato l’ordine dell’isola della settimana!',
     appeal: (d: Record<string, unknown>) => `📣 chiede all’isola di finanziare l’opera pubblica (${d.goal} Ki)`,
     appeal_done: () => '📣 l’isola ha risposto all’appello!',
@@ -2813,6 +2857,16 @@ const it: Dict = {
 Object.assign(en.claim.hairNames, { curly: 'Short curls', curly_long: 'Long curls' });
 Object.assign(it.claim.hairNames, { curly: 'Ricci corti', curly_long: 'Ricci lunghi' });
 
+en.tutorial.sections.push({ id:'districts', icon:'🏡', h:'Life in the districts', items:[
+  'Open the district map to fly to a home or a public building. Preview clothes and garden decorations in your shop before buying.',
+  'Deliver workshop pieces to see the courier on the island. Offer one piece or accept a different workshop’s offer to make a twin lantern for each garden.',
+  'Open your home interior to display up to three species from your album. Visitors can select each one to see its first collection date.'
+] });
+it.tutorial.sections.push({ id:'districts', icon:'🏡', h:'Vita nei quartieri', items:[
+  'Apri la mappa dei quartieri per raggiungere case ed edifici pubblici. Nel negozio puoi provare vestiti e decorazioni prima di acquistarli.',
+  'Consegna pezzi della bottega per vedere il trasporto sull’isola. Offri un pezzo o accetta l’offerta di una bottega diversa per costruire una lanterna per ciascun giardino.',
+  'Apri gli interni della tua casa per esporre fino a tre specie dell’album. Chi visita può selezionarle per vedere la data della prima raccolta.'
+] });
 const DICTS: Record<Lang, Dict> = { en, it };
 
 /** Strings for code that runs outside the React tree (e.g. inside the 3D canvas). */

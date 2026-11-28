@@ -655,6 +655,10 @@ export class World extends DurableObject<Env> {
       // The workshop that produces: pick it (first pick free), deliver its materials to the island order.
       case 'workshop':
         return ok(e.chooseWorkshop(a, b.trade));
+      case 'commission':
+        return ok(e.commission(a, b.step, b.partner, b.copies));
+      case 'aquarium':
+        return ok(e.setAquarium(a, b.fish));
       case 'deliver':
         return ok(e.deliver(a, b.trade, b.pieces));
       // Ask the island to fund its public work (a share only, no text) and the self-buying wishlist.
