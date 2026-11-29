@@ -308,6 +308,71 @@ export const RULES = {
   clanCooldownHours: 24,
   /** Open join requests one spirit can have at a time. */
   clanMaxPending: 3,
+  /**
+   * Clan levels: total hours worked by the members while in the clan (level 1 at 0 h). Level 2 gives the
+   * founding cost back to the founder, each later level gives `clanLevelKi` to every member and a clan item.
+   */
+  clanLevelHours: [0, 100, 300, 700, 1500, 3000],
+  clanLevelKi: { 3: 50, 4: 70, 5: 90, 6: 120 } as Record<number, number>,
+  /** Rarity of the item every member gets at each level from 3 (from the capsule pool). */
+  clanLevelItem: { 3: 'rare', 4: 'rare', 5: 'epic', 6: 'epic' } as Record<number, 'common' | 'rare' | 'epic' | 'legendary'>,
+  /** Perks, level prizes and mission prizes start this many days after joining (no clan hopping). */
+  clanPerkDays: 3,
+  /** Ki each member can put in the clan treasury per day. */
+  clanDepositPerDay: 50,
+  /** Hall buildings, paid from the treasury (Ki burned). Slots open at levels 4, 5 and 6. */
+  clanBuildingCost: 1500,
+  clanBuildingSlots: { 4: 1, 5: 2, 6: 3 } as Record<number, number>,
+  /** Dojo: the workshop makes pieces this much faster. Onsen: expeditions this many minutes shorter. Pond: casts more a day. */
+  clanDojoSpeed: 0.05,
+  clanOnsenMinutes: 30,
+  clanPondCasts: 1,
+  /** Members who have been in the clan `clanPerkDays` get this discount in the shop (homes, decorations, pets, clothes). */
+  clanShopDiscount: 0.05,
+  /** When at least this many members work at the same time, each gets this much more Ki from time (inside the daily cap). */
+  clanTogetherMin: 3,
+  clanTogetherBonus: 0.03,
+  /** Renaming a clan (name and tag): once every this many days, for this many Ki (the first rename of an older clan is free). */
+  clanRenameDays: 30,
+  clanRenameCost: 100,
+  /** Clan missions: daily prize (Ki to each member who helped), weekly prize (Ki and a capsule item), monthly item. */
+  clanDailyMissionKi: 15,
+  clanWeeklyMissionKi: 50,
+  /** A week where the clan completes at least this many of its 3 weekly missions writes a chapter of the month's story. */
+  clanChapterMissions: 2,
+  clanMonthChapters: 4,
+  /** Weekly clan board (hours per active member; active = worked at least `clanActiveDays` days that week). */
+  clanActiveDays: 3,
+  clanBoardKi: [60, 40, 20],
+  /** Monthly tournament (blocks of 4 weeks, knockout, one round a week): Ki to each active member of the champion and finalist. */
+  clanTourneyKi: [100, 40],
+  clanTourneyMaxClans: 16,
+  /** Material swaps between clan members (1 for 1, no Ki): open offers per member, and how long they last. */
+  clanSwapsOpen: 3,
+  clanSwapHours: 48,
+  /** Level-6 weekly clan raid: hit points in minutes worked by the members; prize to each member who hit it. */
+  clanRaidHp: 2400,
+  clanRaidKi: 50,
+  /** Surprise yokai over the clan hall: chance per clan per hourly roll, how long it stays, hit points (minutes). */
+  clanYokaiChance: 0.02,
+  clanYokaiMinutes: 60,
+  clanYokaiHp: 90,
+  /** Fireworks night: this many minutes worked by the clan in one evening (from 18:00) give a free capsule item to each one who worked. */
+  clanFireworksMinutes: 1200,
+  clanEveningHour: 18,
+  /** Saturday fishing cup during a festival: the 30 minutes from this hour; Ki to each member of the winning clan who fished. */
+  clanFishCupHour: 21,
+  clanFishCupMinutes: 30,
+  clanFishCupKi: 20,
+  /** Sunday clan lottery: share of the treasury drawn (capped), one free ticket per active member. */
+  clanLotteryShare: 0.1,
+  clanLotteryMax: 300,
+  clanLotteryHour: 20,
+  /** Travelling merchant for a clan: chance per hourly roll when enough members work now, how long, price of its item. */
+  clanMerchantChance: 0.1,
+  clanMerchantMin: 3,
+  clanMerchantMinutes: 60,
+  clanMerchantPrice: 400,
 
   /** Consistency over quantity: active days in a week, capped at 5 (resting is fine). */
   consistencyDays: [3, 5],

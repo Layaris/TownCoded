@@ -22,6 +22,13 @@ import {
   CLAN_EMBLEMS,
   festivalAt,
   isClanTag,
+  CLAN_BUILDINGS,
+  CLAN_ROLES,
+  type ClanBuilding,
+  type ClanMission,
+  clanLevelFor,
+  clanDailyMission,
+  clanWeeklyMissions,
   type Rarity,
   ARCHETYPES,
   ARCHETYPE_IDS,
@@ -192,6 +199,7 @@ interface AgentRow extends Row {
   clan_id: number | null;
   capsule_pity: number;
   clan_cooldown_until: number;
+  clan_joined_at: number;
   hours: string;
   recent: string;
   suspicion: number;
@@ -202,6 +210,32 @@ interface AgentRow extends Row {
   visit_until: number;
   streak: number;
   streak_week: number;
+}
+
+interface ClanRow extends Row {
+  id: number;
+  tag: string;
+  name: string;
+  color: string;
+  emblem: string;
+  leader_agent: number;
+  members: number;
+  created_at: number;
+  open: number;
+  treasury: number;
+  minutes_total: number;
+  level: number;
+  founder_agent: number | null;
+  vice_agent: number | null;
+  treasurer_agent: number | null;
+  buildings: string;
+  renamed_at: number | null;
+  rename_free: number;
+  refunded: number;
+  ribbons: string;
+  first_clan: number;
+  merchant_until: number | null;
+  merchant_item: string | null;
 }
 
 interface PlotRow extends Row {
@@ -280,6 +314,7 @@ export class Engine {
     this.trimTradesToTasks();
     this.backfillBoards();
     this.dropOrphanKeys();
+    this.clanGrowthFix();
   }
 
   /**
@@ -326,6 +361,7 @@ export class Engine {
     const last = Number(this.meta('board_week') ?? week);
     if (last === week) return;
     this.resolveWars(last);
+    this.clanWeekly(last);
     const top = this.all<AgentRow>(
       `SELECT * FROM agents WHERE owner_id IS NOT NULL AND merged_into IS NULL AND board_week = ? AND board_week_minutes > 0 AND flagged_until <= ?
        ORDER BY board_week_minutes DESC, id ASC LIMIT 3`,
@@ -712,6 +748,11 @@ export class Engine {
       if (this.run(`UPDATE pots SET ki = ki - ? WHERE game = ? AND ki >= ?`, amount, a!, amount) !== 1) fail(500, 'pot_short', 'The pot is short.');
       return;
     }
+    if (kind === 'clan') {
+      if (this.run(`UPDATE clans SET treasury = treasury - ? WHERE id = ? AND treasury >= ?`, amount, Number(a), amount) !== 1)
+        fail(402, 'insufficient_treasury', 'Not enough Ki in the clan treasury.');
+      return;
+    }
     fail(500, 'bad_account', `Cannot debit ${kind}:${b ?? ''}`);
   }
 
@@ -727,6 +768,10 @@ export class Engine {
     }
     if (kind === 'island') {
       this.run(`UPDATE islands SET treasury = treasury + ? WHERE id = ?`, amount, Number(a));
+      return;
+    }
+    if (kind === 'clan') {
+      if (this.run(`UPDATE clans SET treasury = treasury + ? WHERE id = ?`, amount, Number(a)) !== 1) fail(500, 'bad_account', 'No such clan.');
       return;
     }
     if (kind === 'pot') {
@@ -1209,6 +1254,9 @@ export class Engine {
     this.run(`UPDATE agents SET pantry = ? WHERE id = ?`, JSON.stringify(pantry), into.id);
     this.run(`DELETE FROM work_sessions WHERE agent_id = ?`, from.id);
     this.run(`DELETE FROM clan_requests WHERE agent_id = ?`, from.id);
+    this.run(`DELETE FROM clan_swaps WHERE from_agent = ? OR to_agent = ?`, from.id, from.id);
+    this.run(`UPDATE clans SET vice_agent = NULL WHERE vice_agent = ?`, from.id);
+    this.run(`UPDATE clans SET treasurer_agent = NULL WHERE treasurer_agent = ?`, from.id);
     // A clan led by the merged spirit keeps a leader: the main spirit takes over if it has no clan, else the oldest member.
     let tookOver = false;
     for (const c of this.all<{ id: number }>(`SELECT id FROM clans WHERE leader_agent = ?`, from.id)) {
@@ -1221,10 +1269,7 @@ export class Engine {
         const heir = this.get<{ id: number }>(`SELECT id FROM agents WHERE clan_id = ? AND id != ? ORDER BY id LIMIT 1`, c.id, from.id);
         if (heir) this.run(`UPDATE clans SET leader_agent = ? WHERE id = ?`, heir.id, c.id);
         else {
-          this.run(`DELETE FROM clans WHERE id = ?`, c.id);
-          this.run(`DELETE FROM clan_weeks WHERE clan_id = ?`, c.id);
-          this.run(`DELETE FROM clan_requests WHERE clan_id = ?`, c.id);
-          this.clanCache.delete(c.id);
+          this.dissolveClan(c.id);
         }
       }
     }
@@ -2475,7 +2520,9 @@ export class Engine {
     const festival = festivalAt(this.now());
     const flagged = a.flagged_until > this.now();
     const multiplier = seasonMultiplier(seasonAt(this.now())) * (festival ? festival.bonus : 1) * (flagged ? RULES.flaggedEarningRate : 1);
-    const timeEarned = dailyEarn(Number(row?.earned ?? 0), (minutes + bonus) * RULES.kiPerMinute * multiplier);
+    // Working together with the clan: a small boost on Ki from time, still inside the daily cap.
+    const together = minutes > 0 && this.clanTogether(a) ? 1 + RULES.clanTogetherBonus : 1;
+    const timeEarned = dailyEarn(Number(row?.earned ?? 0), (minutes + bonus) * RULES.kiPerMinute * multiplier * together);
     const credit = minutes > 0 ? this.payCredits(a.id, minutes, Number(row?.earned ?? 0) + timeEarned, Number(row?.credit_ki ?? 0), multiplier) : { credits: 0, ki: 0, reset: false };
     const earned = timeEarned + credit.ki;
     this.run(
@@ -2525,6 +2572,7 @@ export class Engine {
         weekNumber(this.now(), this.tz),
         minutes,
       );
+      this.clanWork(a, minutes);
     }
     if (minutes > 0) {
       this.raidHit(a.id, minutes);
@@ -2951,6 +2999,8 @@ export class Engine {
     );
     const damage = Number(raid.damage) + minutes;
     this.run(`UPDATE raids SET damage = ? WHERE id = ?`, damage, raid.id);
+    const hitter = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agentId);
+    if (hitter) this.clanBump(hitter, 'raid', minutes);
     this.markDirty(0);
     if (damage >= Number(raid.hp)) {
       this.run(`UPDATE raids SET defeated_at = ? WHERE id = ?`, this.now(), raid.id);
@@ -3089,7 +3139,7 @@ export class Engine {
           id: i.id,
           slot: i.slot,
           name: i.name.en,
-          price: this.priceOf(i.id, plot),
+          price: this.priceOf(i.id, plot, a),
           minLevel: i.minLevel,
           supply: i.supply ?? null,
           remaining: i.supply ? i.supply - (sold ?? 0) : null,
@@ -3108,7 +3158,13 @@ export class Engine {
   }
 
   /** Shop price, which for endless items depends on what you already have. */
-  private priceOf(itemId: string, plot: PlotRow | undefined): number {
+  private priceOf(itemId: string, plot: PlotRow | undefined, buyer?: AgentRow): number {
+    const price0 = this.basePrice(itemId, plot);
+    // Clan members (after the first days) get a small discount in the shop.
+    return buyer && price0 > 0 && this.clanPerk(buyer) ? Math.max(1, Math.round(price0 * (1 - RULES.clanShopDiscount))) : price0;
+  }
+
+  private basePrice(itemId: string, plot: PlotRow | undefined): number {
     if (itemId === 'pagoda_floor') return floorPrice(Math.max(4, plot?.home_tier ?? 4));
     const item = ITEM_BY_ID.get(itemId);
     const price = item?.price ?? 0;
@@ -3128,7 +3184,7 @@ export class Engine {
       if (!plot) return 'no_plot';
       if (plot.home_tier < 4) return 'pagoda_first';
       if (level < item.minLevel) return `rank_${RANKS[item.minLevel]!.id}_required`;
-      return a.balance < this.priceOf(item.id, plot) ? 'insufficient_ki' : null;
+      return a.balance < this.priceOf(item.id, plot, a) ? 'insufficient_ki' : null;
     }
     if (item.slot === 'outfit' || item.slot === 'head' || item.slot === 'accessory') {
       if (owned.has(item.id)) return 'already_owned';
@@ -3147,7 +3203,7 @@ export class Engine {
     if (item.festival && !festivalAt(this.now())) return 'festival_only';
     if (level < item.minLevel) return `rank_${RANKS[item.minLevel]!.id}_required`;
     if (item.supply && this.soldCount(item.id) >= item.supply) return 'sold_out';
-    if (a.balance < this.priceOf(item.id, plot)) return 'insufficient_ki';
+    if (a.balance < this.priceOf(item.id, plot, a)) return 'insufficient_ki';
     return null;
   }
 
@@ -3161,7 +3217,7 @@ export class Engine {
       const owned = new Set(this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a.id).map((r) => r.item));
       const block = this.purchaseBlock(a, item!.id, rankFor(a.tasks, a.board_minutes).level, plot, owned);
       if (block) fail(block === 'insufficient_ki' ? 402 : 409, block, `Cannot buy ${item!.id}: ${block.replace(/_/g, ' ')}.`);
-      this.transfer('purchase', `agent:${a.id}`, 'burn', this.priceOf(item!.id, plot), item!.id);
+      this.transfer('purchase', `agent:${a.id}`, 'burn', this.priceOf(item!.id, plot, a), item!.id);
       const serial = item!.supply ? this.soldCount(item!.id) + 1 : null;
       const islandId = this.islandOfAgent(a);
       let result: Omit<PurchaseResult, 'balance'> = { item: item!.id };
@@ -3980,7 +4036,7 @@ export class Engine {
       if (a.owner_id == null) fail(403, 'not_claimed', 'Claim the spirit first.');
       const day = dayKey(this.now(), this.tz);
       const count = a.fish_day === day ? Number(a.fish_count) : 0;
-      if (count >= RULES.fishPerDay) fail(429, 'fish_limit', `At most ${RULES.fishPerDay} catches a day. Come back tomorrow.`);
+      if (count >= this.fishPerDay(a.id)) fail(429, 'fish_limit', `At most ${this.fishPerDay(a.id)} catches a day. Come back tomorrow.`);
       const nextAt = Number(a.fish_last) + RULES.fishCooldownMinutes * 60_000;
       if (this.now() < nextAt) fail(429, 'fish_wait', `The fish need a rest: try again at ${iso(nextAt)}.`);
       // While casts are left today, the cron tells the human (if they want) when the fish are rested again.
@@ -3990,10 +4046,10 @@ export class Engine {
         count + 1,
         this.now(),
         this.now(),
-        count + 1 < RULES.fishPerDay ? 0 : 1,
+        count + 1 < this.fishPerDay(a.id) ? 0 : 1,
         a.id,
       );
-      return { ok: true, left: RULES.fishPerDay - count - 1, nextAt: this.now() + RULES.fishCooldownMinutes * 60_000 };
+      return { ok: true, left: this.fishPerDay(a.id) - count - 1, nextAt: this.now() + RULES.fishCooldownMinutes * 60_000 };
     });
   }
 
@@ -4003,7 +4059,7 @@ export class Engine {
       this.run(`UPDATE agents SET fish_cast = 0 WHERE id = ?`, agent.id);
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
       const count = a.fish_day === dayKey(this.now(), this.tz) ? Number(a.fish_count) : 0;
-      return { ok: true, left: Math.max(0, RULES.fishPerDay - count) };
+      return { ok: true, left: Math.max(0, this.fishPerDay(a.id) - count) };
     });
   }
 
@@ -4040,6 +4096,7 @@ export class Engine {
       if (Number(a.fish_total) + 1 >= 20) this.award(a.id, 'angler', islandId);
       const newSpecies = this.albumAdd(a, species, islandId);
       this.missionBump(a.id, 'fish', 1);
+      this.clanFish(a, tier);
       this.challengeBump(a, 'angler');
       this.diaryFish(islandId, a, tier, species);
       const legendary = tier === RULES.fishTable.length - 1;
@@ -4052,7 +4109,7 @@ export class Engine {
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
       const rodNow = levelFor(Number(a.fish_total) + 1, RULES.rodLevels);
       const nextAt = Number(a.fish_last) + RULES.fishCooldownMinutes * 60_000;
-      return { ok: true, ki, tier, species, newSpecies, legendary, gold, rod: rodNow, rodUp: rodNow > rod, left: Math.max(0, RULES.fishPerDay - count), nextAt, balance, amulet };
+      return { ok: true, ki, tier, species, newSpecies, legendary, gold, rod: rodNow, rodUp: rodNow > rod, left: Math.max(0, this.fishPerDay(a.id) - count), nextAt, balance, amulet };
     });
   }
 
@@ -4136,6 +4193,7 @@ export class Engine {
           this.now(), water, rain ? 1 : 0, seedId, grow, a.id,
         );
         this.missionBump(a.id, 'garden', 1);
+        this.clanBump(a, 'garden', 1);
         result = { planted: true, seed: seedId, weather, watered: rain, readyAt: this.now() + grow - water };
       } else if (actionRaw === 'water') {
         // Watering once makes the seed grow faster; in the rain it is already watered.
@@ -4172,6 +4230,7 @@ export class Engine {
         pantry[crop] = (pantry[crop] ?? 0) + 1;
         this.run(`UPDATE agents SET pantry = ? WHERE id = ?`, JSON.stringify(pantry), a.id);
         this.missionBump(a.id, 'garden', 1);
+        this.clanBump(a, 'garden', 1);
         const levelNow = levelFor(Number(a.garden_total) + 1, RULES.gardenLevels);
         const amulet = this.amuletRoll(a, 'garden', plot!.island_id);
         result = { harvested: true, ki, crop, newCrop, gold, rare, gardenLevel: levelNow, gardenUp: levelNow > level, amulet };
@@ -4206,7 +4265,7 @@ export class Engine {
     const today = dayKey(now, this.tz);
     for (const a of ready) {
       this.run(`UPDATE agents SET fish_notified = 1 WHERE id = ?`, a.id);
-      const left = a.fish_day === today ? RULES.fishPerDay - Number(a.fish_count) : RULES.fishPerDay;
+      const left = a.fish_day === today ? this.fishPerDay(a.id) - Number(a.fish_count) : this.fishPerDay(a.id);
       if (left > 0 && this.notifyPrefs(a.owner_id).fish) this.notify(a.owner_id, 'fish_ready', { agent: a.handle, name: a.name, left });
     }
   }
@@ -4256,7 +4315,7 @@ export class Engine {
     const count = a.fish_day === day ? Number(a.fish_count) : 0;
     return {
       fish: {
-        left: Math.max(0, RULES.fishPerDay - count),
+        left: Math.max(0, this.fishPerDay(a.id) - count),
         nextAt: Math.max(this.now(), Number(a.fish_last) + RULES.fishCooldownMinutes * 60_000),
         total: a.fish_total,
         rod: levelFor(Number(a.fish_total), RULES.rodLevels),
@@ -4298,7 +4357,8 @@ export class Engine {
     )!;
     // Before its first task a spirit has no trade yet: the Ki wait and become pieces once it has one.
     const trade = tradeOf(fresh);
-    const total = Number(fresh.material_ki) + earned;
+    // The clan dojo: the workshop works a little faster.
+    const total = Number(fresh.material_ki) + (this.clanHas(a, 'dojo') ? earned * (1 + RULES.clanDojoSpeed) : earned);
     const pieces = trade == null ? 0 : Math.floor(total / RULES.materialKi);
     const mats = safeJson<Record<string, number>>(fresh.materials, {});
     if (pieces > 0 && trade != null) mats[trade] = (mats[trade] ?? 0) + pieces;
@@ -4473,6 +4533,7 @@ export class Engine {
         n,
       );
       this.event(islandId, 'order_delivery', a.id, { pieces: n });
+      this.clanBump(a, 'delivered', n);
       this.transfer('order', 'mint', `agent:${a.id}`, n * RULES.orderPieceKi, `${n} ${trade}`);
       if (done) {
         for (const d of this.all<{ agent_id: number }>(`SELECT agent_id FROM order_deliveries WHERE island_id = ? AND week = ? AND pieces > 0`, islandId, o.week)) {
@@ -5247,7 +5308,7 @@ export class Engine {
           continue;
         }
         const block = this.purchaseBlock(a, id, rankFor(a.tasks, a.board_minutes).level, plot, owned);
-        const price = this.priceOf(id, plot);
+        const price = this.priceOf(id, plot, a);
         if (block === 'already_owned' || block === 'sold_out' || !ITEM_BY_ID.get(id)) continue;
         if (block == null && a.balance - price >= Number(a.wish_reserve)) {
           try {
@@ -5639,7 +5700,7 @@ export class Engine {
       if (this.get(`SELECT 1 FROM clans WHERE tag = ? OR lower(name) = lower(?)`, tag, check.name)) fail(409, 'clan_taken', 'That clan name or tag is taken.');
       this.transfer('clan', `agent:${a.id}`, 'burn', RULES.clanCreateCost, `clan ${tag}`);
       this.run(
-        `INSERT INTO clans (tag, name, color, emblem, leader_agent, members, created_at, open) VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
+        `INSERT INTO clans (tag, name, color, emblem, leader_agent, members, created_at, open, founder_agent) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)`,
         tag,
         check.name,
         color,
@@ -5647,9 +5708,15 @@ export class Engine {
         a.id,
         this.now(),
         input.open === false ? 0 : 1,
+        a.id,
       );
       const clanId = this.lastId();
-      this.run(`UPDATE agents SET clan_id = ? WHERE id = ?`, clanId, a.id);
+      this.run(`UPDATE agents SET clan_id = ?, clan_joined_at = ? WHERE id = ?`, clanId, this.now(), a.id);
+      // The very first clan keeps a founder emblem forever.
+      if (this.meta('first_clan') == null) {
+        this.run(`UPDATE clans SET first_clan = 1 WHERE id = ?`, clanId);
+        this.setMeta('first_clan', clanId);
+      }
       this.run(`DELETE FROM clan_requests WHERE agent_id = ?`, a.id);
       const islandId = this.islandOfAgent(a);
       this.event(null, 'clan_founded', a.id, { tag, clan: check.name });
@@ -5667,7 +5734,7 @@ export class Engine {
 
   private addMember(clanId: number, agentId: number): void {
     this.run(`UPDATE clans SET members = members + 1 WHERE id = ?`, clanId);
-    this.run(`UPDATE agents SET clan_id = ? WHERE id = ?`, clanId, agentId);
+    this.run(`UPDATE agents SET clan_id = ?, clan_joined_at = ? WHERE id = ?`, clanId, this.now(), agentId);
     this.run(`DELETE FROM clan_requests WHERE agent_id = ?`, agentId);
   }
 
@@ -5676,11 +5743,12 @@ export class Engine {
     const clan = this.get<{ id: number; leader_agent: number; members: number }>(`SELECT id, leader_agent, members FROM clans WHERE id = ?`, a.clan_id);
     this.run(`UPDATE agents SET clan_id = NULL, clan_cooldown_until = ? WHERE id = ?`, this.now() + RULES.clanCooldownHours * 3_600_000, a.id);
     if (!clan) return;
+    // Open swaps of the leaving member go, and so do its roles.
+    this.run(`DELETE FROM clan_swaps WHERE from_agent = ? OR to_agent = ?`, a.id, a.id);
+    this.run(`UPDATE clans SET vice_agent = CASE WHEN vice_agent = ? THEN NULL ELSE vice_agent END,
+      treasurer_agent = CASE WHEN treasurer_agent = ? THEN NULL ELSE treasurer_agent END WHERE id = ?`, a.id, a.id, clan.id);
     if (clan.members <= 1) {
-      this.run(`DELETE FROM clans WHERE id = ?`, clan.id);
-      this.run(`DELETE FROM clan_weeks WHERE clan_id = ?`, clan.id);
-      this.run(`DELETE FROM clan_requests WHERE clan_id = ?`, clan.id);
-      this.clanCache.delete(clan.id);
+      this.dissolveClan(clan.id);
       return;
     }
     this.run(`UPDATE clans SET members = members - 1 WHERE id = ?`, clan.id);
@@ -5690,23 +5758,75 @@ export class Engine {
     }
   }
 
-  private leaderClan(leader: AgentRow): { id: number; tag: string; members: number; open: number } {
-    const clan = this.get<{ id: number; tag: string; members: number; open: number; leader_agent: number }>(`SELECT * FROM clans WHERE id = ?`, leader.clan_id ?? -1);
-    if (!clan || clan.leader_agent !== leader.id) fail(403, 'not_leader', 'Only the clan leader can do this.');
+  /** The clan this spirit leads (or, with `vice`, where it is the vice: the vice answers join requests too). */
+  private leaderClan(leader: AgentRow, vice = false): { id: number; tag: string; name: string; members: number; open: number } {
+    const clan = this.get<{ id: number; tag: string; name: string; members: number; open: number; leader_agent: number; vice_agent: number | null }>(
+      `SELECT * FROM clans WHERE id = ?`,
+      leader.clan_id ?? -1,
+    );
+    if (!clan || (clan.leader_agent !== leader.id && !(vice && clan.vice_agent === leader.id))) fail(403, 'not_leader', 'Only the clan leader can do this.');
     return clan!;
   }
 
-  clanSettings(leader: AgentRow, input: { open: unknown }) {
+  /**
+   * Leader settings. Fields not sent stay as they are. Color and emblem change freely; name and tag once every
+   * RULES.clanRenameDays for RULES.clanRenameCost Ki (burned). The first rename of a clan founded before renames
+   * existed is free.
+   */
+  clanSettings(leader: AgentRow, input: { open?: unknown; name?: unknown; tag?: unknown; color?: unknown; emblem?: unknown }) {
+    if (this.meta('frozen') === '1' && (input.name != null || input.tag != null)) fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     return this.tx(() => {
-      const clan = this.leaderClan(this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, leader.id)!);
-      this.run(`UPDATE clans SET open = ? WHERE id = ?`, input.open ? 1 : 0, clan.id);
-      return { tag: clan.tag, open: !!input.open };
+      const l = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, leader.id)!;
+      const clan = this.leaderClan(l);
+      const row = this.get<{ name: string; tag: string; color: string; emblem: string; open: number; renamed_at: number | null; rename_free: number }>(
+        `SELECT name, tag, color, emblem, open, renamed_at, rename_free FROM clans WHERE id = ?`,
+        clan.id,
+      )!;
+      if (input.open != null) {
+        if (typeof input.open !== 'boolean') fail(400, 'bad_open', 'open must be true or false.');
+        this.run(`UPDATE clans SET open = ? WHERE id = ?`, input.open ? 1 : 0, clan.id);
+      }
+      if (input.color != null) {
+        if (!(CLAN_COLORS as readonly string[]).includes(String(input.color))) fail(400, 'bad_color', `color must be one of ${CLAN_COLORS.join(', ')}.`);
+        this.run(`UPDATE clans SET color = ? WHERE id = ?`, String(input.color), clan.id);
+      }
+      if (input.emblem != null) {
+        if (!(CLAN_EMBLEMS as readonly string[]).includes(String(input.emblem))) fail(400, 'bad_emblem', `emblem must be one of ${CLAN_EMBLEMS.join(', ')}.`);
+        this.run(`UPDATE clans SET emblem = ? WHERE id = ?`, String(input.emblem), clan.id);
+      }
+      let name = row.name;
+      let tag = row.tag;
+      if (input.name != null) {
+        const check = checkName(input.name);
+        if (!check.ok) fail(422, 'name_not_allowed', nameMessage(check.reason));
+        name = check.name;
+      }
+      if (input.tag != null) {
+        tag = typeof input.tag === 'string' ? input.tag.toUpperCase() : '';
+        if (!isClanTag(tag) || !checkName(`${tag} clan`).ok) fail(422, 'bad_tag', 'Clan tags are 2-4 capital letters or digits.');
+      }
+      let paid = 0;
+      if (name !== row.name || tag !== row.tag) {
+        if (this.get(`SELECT 1 FROM clans WHERE id != ? AND (tag = ? OR lower(name) = lower(?))`, clan.id, tag, name)) fail(409, 'clan_taken', 'That clan name or tag is taken.');
+        if (!row.rename_free) {
+          const next = Number(row.renamed_at ?? 0) + RULES.clanRenameDays * 86_400_000;
+          if (row.renamed_at != null && this.now() < next) fail(429, 'rename_wait', `One rename every ${RULES.clanRenameDays} days: next at ${iso(next)}.`);
+          this.transfer('clan_rename', `agent:${l.id}`, 'burn', RULES.clanRenameCost, `rename ${row.tag} to ${tag}`);
+          paid = RULES.clanRenameCost;
+        }
+        this.run(`UPDATE clans SET name = ?, tag = ?, renamed_at = ?, rename_free = 0 WHERE id = ?`, name, tag, this.now(), clan.id);
+        this.event(null, 'clan_renamed', l.id, { tag, clan: name, from: row.tag });
+      }
+      this.clanCache.delete(clan.id);
+      this.markDirty(0);
+      const now = this.get<{ name: string; tag: string; color: string; emblem: string; open: number }>(`SELECT name, tag, color, emblem, open FROM clans WHERE id = ?`, clan.id)!;
+      return { tag: now.tag, name: now.name, color: now.color, emblem: now.emblem, open: !!now.open, paid };
     });
   }
 
   clanRequests(leader: AgentRow) {
     const l = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, leader.id)!;
-    const clan = this.leaderClan(l);
+    const clan = this.leaderClan(l, true);
     return {
       tag: clan.tag,
       requests: this.all<{ handle: string; name: string; tasks: number; at: number }>(
@@ -5719,7 +5839,7 @@ export class Engine {
   clanDecide(leader: AgentRow, input: { handle: unknown; accept: unknown }) {
     return this.tx(() => {
       const l = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, leader.id)!;
-      const clan = this.leaderClan(l);
+      const clan = this.leaderClan(l, true);
       const target = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ?`, String(input.handle));
       if (target && input.accept && (target.merged_into != null || target.revoked)) {
         // Merged or banned since asking: the request goes away instead of adding a hidden member.
@@ -5831,13 +5951,19 @@ export class Engine {
 
   clans() {
     const week = weekNumber(this.now(), this.tz);
-    const rows = this.all<{ tag: string; name: string; color: string; emblem: string; members: number; minutes: number | null; leader: string; open: number }>(
-      `SELECT c.tag, c.name, c.color, c.emblem, c.members, c.open, w.minutes, a.handle AS leader
+    const rows = this.all<{ id: number; tag: string; name: string; color: string; emblem: string; members: number; minutes: number | null; leader: string; open: number; level: number; first_clan: number }>(
+      `SELECT c.id, c.tag, c.name, c.color, c.emblem, c.members, c.open, c.level, c.first_clan, w.minutes, a.handle AS leader
        FROM clans c LEFT JOIN clan_weeks w ON w.clan_id = c.id AND w.week = ? LEFT JOIN agents a ON a.id = c.leader_agent
        ORDER BY COALESCE(w.minutes, 0) DESC, c.members DESC, c.id ASC LIMIT 100`,
       week,
     );
-    return { week, clans: rows.map((r) => ({ ...r, open: !!r.open, minutes: Number(r.minutes ?? 0) })) };
+    // The board is hours per active member (small clans can win); the list keeps the minutes of the week too.
+    const clans = rows.map(({ id, first_clan, ...r }) => {
+      const b = this.clanBoardScore(id, week);
+      return { ...r, open: !!r.open, minutes: Number(r.minutes ?? 0), level: Number(r.level), firstClan: !!first_clan, score: b.score, active: b.active };
+    });
+    clans.sort((x, y) => y.score - x.score || y.minutes - x.minutes);
+    return { week, clans };
   }
 
   clan(tagRaw: unknown) {
@@ -5852,7 +5978,791 @@ export class Engine {
     const members = this.all<AgentRow>(`SELECT * FROM agents WHERE clan_id = ? ORDER BY tasks DESC, id ASC`, c!.id).map((a) => this.agentView(a));
     const leader = this.get<{ handle: string }>(`SELECT handle FROM agents WHERE id = ?`, c!.leader_agent)?.handle ?? null;
     const pending = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM clan_requests WHERE clan_id = ?`, c!.id)!.n);
-    return { tag: c!.tag, name: c!.name, color: c!.color, emblem: c!.emblem, open: !!c!.open, createdAt: c!.created_at, leader, week, minutes, members, pending, war: this.clanWar(c!.id) };
+    const hall = this.clanHall(this.clanRow(c!.id)!);
+    return { tag: c!.tag, name: c!.name, color: c!.color, emblem: c!.emblem, open: !!c!.open, createdAt: c!.created_at, leader, week, minutes, members, pending, war: this.clanWar(c!.id), ...hall };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Clans that grow: levels from the members' hours, a treasury, a hall with buildings, missions, the weekly
+  // board per active member, the monthly tournament, member perks and clan events. Every Ki moves by transfer().
+
+  private clanRow(clanId: number | null | undefined): ClanRow | undefined {
+    return clanId == null ? undefined : this.get<ClanRow>(`SELECT * FROM clans WHERE id = ?`, clanId);
+  }
+
+  /** The member's clan when its perks apply (joined at least RULES.clanPerkDays ago, not under review). */
+  private clanPerk(a: { id: number }): ClanRow | null {
+    const r = this.get<{ clan_id: number | null; clan_joined_at: number; flagged_until: number }>(
+      `SELECT clan_id, clan_joined_at, flagged_until FROM agents WHERE id = ?`,
+      a.id,
+    );
+    if (!r || r.clan_id == null || r.flagged_until > this.now()) return null;
+    if (this.now() - Number(r.clan_joined_at) < RULES.clanPerkDays * 86_400_000) return null;
+    return this.clanRow(r.clan_id) ?? null;
+  }
+
+  private clanBuildingsOf(c: ClanRow | null | undefined): ClanBuilding[] {
+    return c ? safeJson<string[]>(c.buildings, []).filter((b): b is ClanBuilding => (CLAN_BUILDINGS as readonly string[]).includes(b)) : [];
+  }
+
+  /** True when the member's clan built this hall building (and the member's perks apply). */
+  private clanHas(a: { id: number }, building: ClanBuilding): boolean {
+    return this.clanBuildingsOf(this.clanPerk(a)).includes(building);
+  }
+
+  /** Casts a day: one more with the clan pond. */
+  private fishPerDay(agentId: number): number {
+    return RULES.fishPerDay + (this.clanHas({ id: agentId }, 'pond') ? RULES.clanPondCasts : 0);
+  }
+
+  /** At least RULES.clanTogetherMin members (this one included) are working right now. */
+  private clanTogether(a: AgentRow): boolean {
+    if (a.clan_id == null || !this.clanPerk(a)) return false;
+    // This member is being paid (its session may be ending now): count it, plus the others at work.
+    const others = Number(
+      this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents WHERE clan_id = ? AND id != ? AND working_since IS NOT NULL AND merged_into IS NULL`, a.clan_id, a.id)!.n,
+    );
+    return others + 1 >= RULES.clanTogetherMin;
+  }
+
+  private clanMembers(clanId: number): AgentRow[] {
+    return this.all<AgentRow>(`SELECT * FROM agents WHERE clan_id = ? AND merged_into IS NULL AND owner_id IS NOT NULL ORDER BY id`, clanId);
+  }
+
+  /** A clan item for a member: a random capsule item of this rarity, kept in the plot storage. */
+  private clanItem(a: AgentRow, rarity: Rarity): string | null {
+    if (a.owner_id == null || !this.plotOf(a.owner_id)) return null;
+    const pool = ITEMS.filter((i) => i.capsule === rarity && isReleased(i.expansion, this.now()));
+    if (!pool.length) return null;
+    const prize = pool[randomInt(pool.length)]!;
+    this.run(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, ?, ?)`, prize.id, a.owner_id, this.freeSpot(a.owner_id), this.now());
+    return prize.id;
+  }
+
+  /** Ki for a clan prize (minted, like every other game prize). Spirits under review get no prize. */
+  private clanReward(a: AgentRow, ki: number, memo: string): number {
+    if (ki <= 0 || a.flagged_until > this.now() || a.merged_into != null) return 0;
+    return this.transfer('clan_prize', 'mint', `agent:${a.id}`, ki, memo) ? ki : 0;
+  }
+
+  private clanProgress(clanId: number, period: string, key: string, by: number): { value: number; done: number } {
+    this.run(
+      `INSERT INTO clan_progress (clan_id, period, key, value) VALUES (?, ?, ?, ?)
+       ON CONFLICT(clan_id, period, key) DO UPDATE SET value = value + excluded.value`,
+      clanId,
+      period,
+      key,
+      by,
+    );
+    return this.get<{ value: number; done: number }>(`SELECT value, done FROM clan_progress WHERE clan_id = ? AND period = ? AND key = ?`, clanId, period, key)!;
+  }
+
+  /** Marks a goal done once; false when it already was. */
+  private clanMarkDone(clanId: number, period: string, key: string): boolean {
+    this.run(`INSERT OR IGNORE INTO clan_progress (clan_id, period, key, value) VALUES (?, ?, ?, 0)`, clanId, period, key);
+    return this.run(`UPDATE clan_progress SET done = 1 WHERE clan_id = ? AND period = ? AND key = ? AND done = 0`, clanId, period, key) === 1;
+  }
+
+  private clanHelp(clanId: number, period: string, key: string, agentId: number, by: number): void {
+    this.run(
+      `INSERT INTO clan_help (clan_id, period, key, agent_id, value) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(clan_id, period, key, agent_id) DO UPDATE SET value = value + excluded.value`,
+      clanId,
+      period,
+      key,
+      agentId,
+      by,
+    );
+  }
+
+  /** Members still in the clan who helped with this goal. */
+  private clanHelpers(clanId: number, period: string, key: string): AgentRow[] {
+    return this.all<AgentRow>(
+      `SELECT a.* FROM clan_help h JOIN agents a ON a.id = h.agent_id
+       WHERE h.clan_id = ? AND h.period = ? AND h.key = ? AND h.value > 0 AND a.clan_id = ? AND a.merged_into IS NULL ORDER BY a.id`,
+      clanId,
+      period,
+      key,
+      clanId,
+    );
+  }
+
+  private monthKey(t = this.now()): string {
+    return dayKey(t, this.tz).slice(0, 7);
+  }
+
+  /**
+   * Something a member did that clans count: minutes worked, fish, garden actions, pieces delivered, yokai damage.
+   * Feeds the daily mission, the weekly missions (from level 3, with the month's story) and the tournament score.
+   */
+  private clanBump(a: AgentRow, kind: ClanMission['kind'], n: number): void {
+    if (n <= 0) return;
+    const fresh = this.get<{ clan_id: number | null }>(`SELECT clan_id FROM agents WHERE id = ?`, a.id);
+    const c = this.clanRow(fresh?.clan_id);
+    if (!c) return;
+    const day = dayKey(this.now(), this.tz);
+    const week = weekNumber(this.now(), this.tz);
+    // Weekly totals by kind, for the tournament score.
+    this.clanProgress(c.id, `w:${week}`, `k:${kind}`, n);
+    const dm = clanDailyMission(c.id, day);
+    if (dm.kind === kind) {
+      this.clanHelp(c.id, `d:${day}`, dm.id, a.id, n);
+      const p = this.clanProgress(c.id, `d:${day}`, dm.id, n);
+      if (p.value >= dm.goal && this.clanMarkDone(c.id, `d:${day}`, dm.id)) {
+        for (const h of this.clanHelpers(c.id, `d:${day}`, dm.id)) {
+          if (!this.clanPerk(h)) continue;
+          const ki = this.clanReward(h, RULES.clanDailyMissionKi, `clan mission ${dm.id}`);
+          this.notify(h.owner_id, 'clan_mission', { agent: h.handle, name: h.name, tag: c.tag, mission: dm.id, ki });
+        }
+        this.event(null, 'clan_mission', a.id, { tag: c.tag, mission: dm.id });
+      }
+    }
+    if (c.level < 3) return;
+    const month = this.monthKey();
+    for (const wm of clanWeeklyMissions(c.id, week)) {
+      if (wm.kind !== kind) continue;
+      this.clanHelp(c.id, `w:${week}`, wm.id, a.id, n);
+      this.clanHelp(c.id, `m:${month}`, 'story', a.id, n);
+      const p = this.clanProgress(c.id, `w:${week}`, wm.id, n);
+      if (p.value < wm.goal || !this.clanMarkDone(c.id, `w:${week}`, wm.id)) continue;
+      for (const h of this.clanHelpers(c.id, `w:${week}`, wm.id)) {
+        if (!this.clanPerk(h)) continue;
+        const ki = this.clanReward(h, RULES.clanWeeklyMissionKi, `clan mission ${wm.id}`);
+        const item = h.flagged_until > this.now() ? null : this.clanItem(h, rollRarity());
+        this.notify(h.owner_id, 'clan_mission', { agent: h.handle, name: h.name, tag: c.tag, mission: wm.id, ki, item });
+      }
+      this.event(null, 'clan_mission', a.id, { tag: c.tag, mission: wm.id });
+      // Enough weekly missions write a chapter of the month's story; the last chapter gives the month's item.
+      const doneThisWeek = Number(
+        this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM clan_progress WHERE clan_id = ? AND period = ? AND key LIKE 'w\\_%' ESCAPE '\\' AND done = 1`, c.id, `w:${week}`)!.n,
+      );
+      if (doneThisWeek >= RULES.clanChapterMissions && this.clanMarkDone(c.id, `w:${week}`, 'chapter')) {
+        const ch = this.clanProgress(c.id, `m:${month}`, 'chapters', 1);
+        this.event(null, 'clan_chapter', a.id, { tag: c.tag, chapter: ch.value });
+        if (ch.value >= RULES.clanMonthChapters && this.clanMarkDone(c.id, `m:${month}`, 'chapters')) {
+          for (const h of this.clanHelpers(c.id, `m:${month}`, 'story')) {
+            if (!this.clanPerk(h) || h.flagged_until > this.now()) continue;
+            const item = this.clanItem(h, 'epic');
+            this.notify(h.owner_id, 'clan_story', { agent: h.handle, name: h.name, tag: c.tag, item });
+          }
+        }
+      }
+    }
+  }
+
+  /** Minutes worked by a member: the clan's hours (levels), missions, the yokai over the hall and fireworks night. */
+  private clanWork(a: AgentRow, minutes: number): void {
+    const c = this.clanRow(a.clan_id);
+    if (!c) return;
+    this.run(`UPDATE clans SET minutes_total = minutes_total + ? WHERE id = ?`, minutes, c.id);
+    const level = clanLevelFor((Number(c.minutes_total) + minutes) / 60, RULES.clanLevelHours);
+    if (level > c.level) this.clanLevelUp(c.id, c.level, level);
+    this.clanBump(a, 'minutes', minutes);
+    this.clanYokaiHit(a, c.id, minutes);
+    // Fireworks night: the clan's evening work adds up; at the goal, everyone who worked that evening gets a capsule item.
+    const hour = zonedParts(this.now(), this.tz).hour;
+    if (hour >= RULES.clanEveningHour) {
+      const day = dayKey(this.now(), this.tz);
+      this.clanHelp(c.id, `f:${day}`, 'evening', a.id, minutes);
+      const p = this.clanProgress(c.id, `f:${day}`, 'evening', minutes);
+      if (p.value >= RULES.clanFireworksMinutes && this.clanMarkDone(c.id, `f:${day}`, 'evening')) {
+        for (const h of this.clanHelpers(c.id, `f:${day}`, 'evening')) {
+          if (h.flagged_until > this.now()) continue;
+          const item = this.clanItem(h, rollRarity());
+          this.notify(h.owner_id, 'clan_fireworks', { agent: h.handle, name: h.name, tag: c.tag, item });
+        }
+        this.event(null, 'clan_fireworks', a.id, { tag: c.tag });
+        this.markDirty(0);
+      }
+    }
+  }
+
+  /** Level up: the founder gets the founding cost back at level 2, every member a prize from level 3. */
+  private clanLevelUp(clanId: number, from: number, to: number): void {
+    this.run(`UPDATE clans SET level = ? WHERE id = ?`, to, clanId);
+    const c = this.clanRow(clanId)!;
+    for (let level = from + 1; level <= to; level++) {
+      if (level === 2 && !c.refunded) this.clanFounderRefund(c);
+      const ki = RULES.clanLevelKi[level] ?? 0;
+      const rarity = RULES.clanLevelItem[level];
+      for (const m of this.clanMembers(clanId)) {
+        if (ki > 0 && !this.clanPerk(m)) continue;
+        const got = ki > 0 ? this.clanReward(m, ki, `clan level ${level}`) : 0;
+        const item = rarity && m.flagged_until <= this.now() ? this.clanItem(m, rarity) : null;
+        this.notify(m.owner_id, 'clan_level', { agent: m.handle, name: m.name, tag: c.tag, level, ki: got, item });
+      }
+      this.event(null, 'clan_level', c.founder_agent ?? c.leader_agent, { tag: c.tag, level });
+    }
+    this.markDirty(0);
+  }
+
+  /** The founding cost back to the founder (or its human's main spirit, if merged since), once. */
+  private clanFounderRefund(c: ClanRow): void {
+    if (this.run(`UPDATE clans SET refunded = 1 WHERE id = ? AND refunded = 0`, c.id) !== 1) return;
+    let founder = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, c.founder_agent ?? c.leader_agent);
+    for (let i = 0; founder?.merged_into != null && i < 5; i++) founder = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, founder.merged_into);
+    if (!founder || founder.merged_into != null || founder.owner_id == null) return;
+    this.transfer('clan_refund', 'mint', `agent:${founder.id}`, RULES.clanCreateCost, `founder refund ${c.tag}`);
+    this.notify(founder.owner_id, 'clan_refund', { agent: founder.handle, name: founder.name, tag: c.tag, ki: RULES.clanCreateCost });
+  }
+
+  /** A clan with no members left: its treasury is burned, its rows go. */
+  private dissolveClan(clanId: number): void {
+    const t = Number(this.get<{ t: number }>(`SELECT treasury AS t FROM clans WHERE id = ?`, clanId)?.t ?? 0);
+    if (t > 0) this.transfer('clan_dissolved', `clan:${clanId}`, 'burn', t, 'clan dissolved');
+    for (const table of ['clan_weeks', 'clan_requests', 'clan_progress', 'clan_help', 'clan_swaps', 'clan_yokai']) {
+      this.run(`DELETE FROM ${table} WHERE clan_id = ?`, clanId);
+    }
+    this.run(`DELETE FROM clans WHERE id = ?`, clanId);
+    this.clanCache.delete(clanId);
+  }
+
+  /** Puts Ki in the clan treasury (at most RULES.clanDepositPerDay a day per member). */
+  clanDeposit(agent: AgentRow, amountRaw: unknown) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    const amount = Number(amountRaw);
+    if (!Number.isInteger(amount) || amount < 1) fail(400, 'bad_amount', 'amount must be a positive whole number.');
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (a.clan_id == null) fail(409, 'not_in_clan', 'You are not in a clan.');
+      const day = dayKey(this.now(), this.tz);
+      const done = Number(this.get<{ n: number }>(`SELECT clan_deposit AS n FROM daily WHERE agent_id = ? AND day = ?`, a.id, day)?.n ?? 0);
+      if (done + amount > RULES.clanDepositPerDay) fail(429, 'deposit_limit', `At most ${RULES.clanDepositPerDay} Ki a day in the clan treasury (left today: ${Math.max(0, RULES.clanDepositPerDay - done)}).`);
+      this.transfer('clan_deposit', `agent:${a.id}`, `clan:${a.clan_id}`, amount, 'clan treasury');
+      this.run(
+        `INSERT INTO daily (agent_id, day, clan_deposit) VALUES (?, ?, ?) ON CONFLICT(agent_id, day) DO UPDATE SET clan_deposit = clan_deposit + excluded.clan_deposit`,
+        a.id,
+        day,
+        amount,
+      );
+      const c = this.clanRow(a.clan_id)!;
+      return { treasury: Number(c.treasury), depositLeft: RULES.clanDepositPerDay - done - amount, balance: this.balanceOf(a.id) };
+    });
+  }
+
+  /** Leader or treasurer: builds a hall building with the treasury (slots open at levels 4, 5 and 6). */
+  clanBuild(agent: AgentRow, buildingRaw: unknown) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    const building = String(buildingRaw);
+    if (!(CLAN_BUILDINGS as readonly string[]).includes(building)) fail(400, 'bad_building', `building must be one of ${CLAN_BUILDINGS.join(', ')}.`);
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      const c = this.clanRow(a.clan_id);
+      if (!c) fail(409, 'not_in_clan', 'You are not in a clan.');
+      if (c!.leader_agent !== a.id && c!.treasurer_agent !== a.id) fail(403, 'not_treasurer', 'Only the leader or the treasurer can build.');
+      const built = this.clanBuildingsOf(c);
+      if (built.includes(building as ClanBuilding)) fail(409, 'already_built', 'Your hall already has it.');
+      const slots = this.clanSlots(c!.level);
+      if (built.length >= slots) fail(409, 'no_slot', slots === 0 ? 'The hall gets its first building at clan level 4.' : 'No free building slot: the clan needs a higher level.');
+      this.transfer('clan_build', `clan:${c!.id}`, 'burn', RULES.clanBuildingCost, `hall ${building}`);
+      this.run(`UPDATE clans SET buildings = ? WHERE id = ?`, JSON.stringify([...built, building]), c!.id);
+      this.event(null, 'clan_building', a.id, { tag: c!.tag, building });
+      for (const m of this.clanMembers(c!.id)) this.notify(m.owner_id, 'clan_building', { agent: m.handle, name: m.name, tag: c!.tag, building });
+      return { buildings: [...built, building], treasury: Number(c!.treasury) - RULES.clanBuildingCost };
+    });
+  }
+
+  private clanSlots(level: number): number {
+    let n = 0;
+    for (const [lv, slots] of Object.entries(RULES.clanBuildingSlots)) if (level >= Number(lv)) n = Math.max(n, slots);
+    return n;
+  }
+
+  /** Leader: gives (or takes back, with role "none") the vice or treasurer role. */
+  clanRole(leader: AgentRow, input: { handle: unknown; role: unknown }) {
+    return this.tx(() => {
+      const l = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, leader.id)!;
+      const clan = this.leaderClan(l);
+      const target = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND clan_id = ? AND merged_into IS NULL`, String(input.handle ?? ''), clan.id);
+      if (!target) fail(404, 'not_a_member', 'That spirit is not in your clan.');
+      if (target!.id === l.id) fail(400, 'self_role', 'The leader already does everything.');
+      const role = String(input.role);
+      if (role !== 'none' && !(CLAN_ROLES as readonly string[]).includes(role)) fail(400, 'bad_role', 'role must be vice, treasurer or none.');
+      this.run(`UPDATE clans SET vice_agent = CASE WHEN vice_agent = ? THEN NULL ELSE vice_agent END,
+        treasurer_agent = CASE WHEN treasurer_agent = ? THEN NULL ELSE treasurer_agent END WHERE id = ?`, target!.id, target!.id, clan.id);
+      if (role !== 'none') this.run(`UPDATE clans SET ${role}_agent = ? WHERE id = ?`, target!.id, clan.id);
+      if (role !== 'none') this.notify(target!.owner_id, 'clan_role', { agent: target!.handle, name: target!.name, tag: clan.tag, role });
+      return { handle: target!.handle, role };
+    });
+  }
+
+  /** Offers a 1-for-1 swap of workshop materials to another member (no Ki). */
+  clanSwap(agent: AgentRow, input: { to: unknown; give: unknown; want: unknown; pieces: unknown }) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    const pieces = Number(input.pieces ?? 1);
+    if (!Number.isInteger(pieces) || pieces < 1 || pieces > 100) fail(400, 'bad_pieces', 'pieces must be a whole number from 1 to 100.');
+    if (!isTrade(input.give) || !isTrade(input.want)) fail(400, 'bad_trade', `give and want must be trades: ${Object.keys(TRADES).join(', ')}.`);
+    if (input.give === input.want) fail(400, 'same_trade', 'Swap two different materials.');
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (a.clan_id == null) fail(409, 'not_in_clan', 'You are not in a clan.');
+      const to = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND clan_id = ? AND merged_into IS NULL AND owner_id IS NOT NULL`, String(input.to ?? ''), a.clan_id);
+      if (!to || to.id === a.id) fail(404, 'not_a_member', 'Swap with another member of your clan.');
+      const open = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM clan_swaps WHERE from_agent = ?`, a.id)!.n);
+      if (open >= RULES.clanSwapsOpen) fail(429, 'too_many_swaps', `At most ${RULES.clanSwapsOpen} open swaps.`);
+      const mats = safeJson<Record<string, number>>(a.materials, {});
+      if (Number(mats[String(input.give)] ?? 0) < pieces) fail(409, 'no_materials', 'You do not have those pieces.');
+      this.run(
+        `INSERT INTO clan_swaps (clan_id, from_agent, to_agent, give, want, pieces, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        a.clan_id,
+        a.id,
+        to!.id,
+        String(input.give),
+        String(input.want),
+        pieces,
+        this.now(),
+      );
+      const id = this.lastId();
+      this.notify(to!.owner_id, 'clan_swap', { agent: to!.handle, name: to!.name, from: a.name, give: String(input.give), want: String(input.want), pieces });
+      return { swapId: id, to: to!.handle, give: input.give, want: input.want, pieces };
+    });
+  }
+
+  /** The member who got a swap accepts or declines it. Both must still have the pieces. */
+  clanSwapDecide(agent: AgentRow, input: { swap_id: unknown; accept: unknown }) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    return this.tx(() => {
+      const s = this.get<{ id: number; clan_id: number; from_agent: number; to_agent: number; give: string; want: string; pieces: number; created_at: number }>(
+        `SELECT * FROM clan_swaps WHERE id = ? AND to_agent = ?`,
+        Number(input.swap_id),
+        agent.id,
+      );
+      if (!s) fail(404, 'swap_not_found', 'No such swap for you.');
+      this.run(`DELETE FROM clan_swaps WHERE id = ?`, s!.id);
+      if (input.accept !== true) return { accepted: false };
+      if (this.now() - s!.created_at > RULES.clanSwapHours * 3_600_000) fail(409, 'swap_expired', 'That swap expired.');
+      const from = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, s!.from_agent);
+      const to = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, s!.to_agent)!;
+      if (!from || from.clan_id !== s!.clan_id || to.clan_id !== s!.clan_id) fail(409, 'not_a_member', 'One of you left the clan.');
+      const fm = safeJson<Record<string, number>>(from!.materials, {});
+      const tm = safeJson<Record<string, number>>(to.materials, {});
+      if (Number(fm[s!.give] ?? 0) < s!.pieces) fail(409, 'no_materials', 'The other member no longer has those pieces.');
+      if (Number(tm[s!.want] ?? 0) < s!.pieces) fail(409, 'no_materials', 'You do not have the pieces asked for.');
+      fm[s!.give] = Number(fm[s!.give]) - s!.pieces;
+      fm[s!.want] = Number(fm[s!.want] ?? 0) + s!.pieces;
+      tm[s!.want] = Number(tm[s!.want]) - s!.pieces;
+      tm[s!.give] = Number(tm[s!.give] ?? 0) + s!.pieces;
+      this.run(`UPDATE agents SET materials = ? WHERE id = ?`, JSON.stringify(fm), from!.id);
+      this.run(`UPDATE agents SET materials = ? WHERE id = ?`, JSON.stringify(tm), to.id);
+      this.notify(from!.owner_id, 'clan_swap_done', { agent: from!.handle, name: from!.name, with: to.name, give: s!.give, want: s!.want, pieces: s!.pieces });
+      return { accepted: true, got: s!.give, gave: s!.want, pieces: s!.pieces };
+    });
+  }
+
+  clanSwapCancel(agent: AgentRow, swapRaw: unknown) {
+    return this.tx(() => {
+      if (this.run(`DELETE FROM clan_swaps WHERE id = ? AND from_agent = ?`, Number(swapRaw), agent.id) !== 1) fail(404, 'swap_not_found', 'No such swap of yours.');
+      return { ok: true };
+    });
+  }
+
+  /** Buys the travelling merchant's item (members only, one each, while it is there). */
+  clanMerchantBuy(agent: AgentRow) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      const c = this.clanRow(a.clan_id);
+      if (!c) fail(409, 'not_in_clan', 'You are not in a clan.');
+      if (!c!.merchant_item || Number(c!.merchant_until ?? 0) <= this.now()) fail(409, 'no_merchant', 'The travelling merchant is not here now.');
+      if (!this.plotOf(a.owner_id)) fail(409, 'no_plot', 'You need a plot to keep the item.');
+      const period = `merchant:${c!.merchant_until}`;
+      if (this.get(`SELECT 1 FROM clan_help WHERE clan_id = ? AND period = ? AND agent_id = ?`, c!.id, period, a.id)) fail(409, 'already_bought', 'One item each.');
+      this.transfer('clan_merchant', `agent:${a.id}`, 'burn', RULES.clanMerchantPrice, c!.merchant_item!);
+      this.clanHelp(c!.id, period, 'bought', a.id, 1);
+      this.run(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, ?, ?)`, c!.merchant_item, a.owner_id, this.freeSpot(a.owner_id!), this.now());
+      this.markDirty(this.islandOfAgent(a));
+      return { item: c!.merchant_item, balance: this.balanceOf(a.id) };
+    });
+  }
+
+  /** Damage to the yokai over the clan hall (a surprise one, or the level-6 weekly raid, made on first need). */
+  private clanYokaiHit(a: AgentRow, clanId: number, minutes: number): void {
+    const c = this.clanRow(clanId)!;
+    if (c.level >= 6) {
+      const start = weekStart(this.now(), this.tz);
+      if (!this.get(`SELECT 1 FROM clan_yokai WHERE clan_id = ? AND kind = 'raid' AND started_at = ?`, clanId, start)) {
+        this.run(`INSERT INTO clan_yokai (clan_id, kind, started_at, ends_at, hp) VALUES (?, 'raid', ?, ?, ?)`, clanId, start, start + 7 * 86_400_000, RULES.clanRaidHp);
+      }
+    }
+    for (const y of this.all<{ id: number; kind: string; hp: number; dmg: number }>(
+      `SELECT id, kind, hp, dmg FROM clan_yokai WHERE clan_id = ? AND defeated_at IS NULL AND started_at <= ? AND ends_at > ?`,
+      clanId,
+      this.now(),
+      this.now(),
+    )) {
+      this.clanHelp(clanId, `y:${y.id}`, 'hit', a.id, minutes);
+      this.run(`UPDATE clan_yokai SET dmg = dmg + ? WHERE id = ?`, minutes, y.id);
+      if (Number(y.dmg) + minutes < Number(y.hp)) continue;
+      this.run(`UPDATE clan_yokai SET defeated_at = ? WHERE id = ?`, this.now(), y.id);
+      for (const h of this.clanHelpers(clanId, `y:${y.id}`, 'hit')) {
+        if (h.flagged_until > this.now()) continue;
+        const ki = y.kind === 'raid' ? this.clanReward(h, RULES.clanRaidKi, 'clan raid') : 0;
+        const item = this.clanItem(h, y.kind === 'raid' ? 'epic' : 'rare');
+        this.award(h.id, 'clan_yokai');
+        this.notify(h.owner_id, 'clan_yokai_win', { agent: h.handle, name: h.name, tag: c.tag, kind: y.kind, ki, item });
+      }
+      this.event(null, 'clan_yokai', a.id, { tag: c.tag, kind: y.kind });
+      this.markDirty(0);
+    }
+  }
+
+  /** A catch during the Saturday fishing cup (festival weekends): weight 2^tier kg for the clan's total. */
+  private clanFish(a: AgentRow, tier: number): void {
+    const fresh = this.get<{ clan_id: number | null }>(`SELECT clan_id FROM agents WHERE id = ?`, a.id);
+    if (fresh?.clan_id == null) return;
+    this.clanBump(a, 'fish', 1);
+    const cup = this.fishCup();
+    if (!cup.active) return;
+    const kg = 2 ** tier;
+    this.clanHelp(fresh.clan_id, `cup:${cup.day}`, 'kg', a.id, kg);
+    this.clanProgress(fresh.clan_id, `cup:${cup.day}`, 'kg', kg);
+    const best = Number(this.get<{ v: number }>(`SELECT value AS v FROM clan_help WHERE clan_id = ? AND period = ? AND key = 'best' AND agent_id = ?`, fresh.clan_id, `cup:${cup.day}`, a.id)?.v ?? 0);
+    if (kg > best) this.clanHelp(fresh.clan_id, `cup:${cup.day}`, 'best', a.id, kg - best);
+  }
+
+  /** The Saturday fishing cup: during a festival, the RULES.clanFishCupMinutes from RULES.clanFishCupHour. */
+  private fishCup(t = this.now()): { active: boolean; day: string; start: number; end: number } {
+    const p = zonedParts(t, this.tz);
+    const start = t - ((p.hour - RULES.clanFishCupHour) * 60 + p.minute) * 60_000 - p.second * 1000;
+    const end = start + RULES.clanFishCupMinutes * 60_000;
+    const active = p.weekday === 6 && !!festivalAt(t) && t >= start && t < end;
+    return { active, day: dayKey(t, this.tz), start, end };
+  }
+
+  /** Hourly clan work: the fishing cup result, surprise yokai, the travelling merchant, Sunday lottery, birthdays. */
+  private clanHourly(now: number): void {
+    const p = zonedParts(now, this.tz);
+    const day = dayKey(now, this.tz);
+    this.run(`DELETE FROM clan_swaps WHERE created_at < ?`, now - RULES.clanSwapHours * 3_600_000);
+    this.run(`DELETE FROM clan_yokai WHERE ends_at < ?`, now - 14 * 86_400_000);
+    this.run(`DELETE FROM clan_help WHERE period LIKE 'd:%' AND period < ?`, `d:${dayKey(now - 3 * 86_400_000, this.tz)}`);
+    this.run(`DELETE FROM clan_help WHERE (period LIKE 'f:%' OR period LIKE 'cup:%') AND substr(period, instr(period, ':') + 1) < ?`, dayKey(now - 3 * 86_400_000, this.tz));
+    // The fishing cup ends: the clan with the heaviest catch wins, the biggest fish gets the trophy.
+    const cup = this.fishCup(now);
+    if (p.weekday === 6 && festivalAt(now) && now >= cup.end && this.meta('fish_cup_done') !== day) {
+      this.setMeta('fish_cup_done', day);
+      const win = this.get<{ clan_id: number; value: number }>(
+        `SELECT clan_id, value FROM clan_progress WHERE period = ? AND key = 'kg' ORDER BY value DESC, clan_id ASC LIMIT 1`,
+        `cup:${day}`,
+      );
+      if (win && win.value > 0) {
+        const c = this.clanRow(win.clan_id);
+        for (const h of this.clanHelpers(win.clan_id, `cup:${day}`, 'kg')) {
+          const ki = this.clanReward(h, RULES.clanFishCupKi, 'fishing cup');
+          this.notify(h.owner_id, 'clan_fish_cup', { agent: h.handle, name: h.name, tag: c?.tag ?? '', ki });
+        }
+        if (c) this.event(null, 'clan_fish_cup', null, { tag: c.tag, kg: Number(win.value) });
+      }
+      const big = this.get<{ agent_id: number }>(`SELECT agent_id FROM clan_help WHERE period = ? AND key = 'best' ORDER BY value DESC, agent_id ASC LIMIT 1`, `cup:${day}`);
+      if (big) this.award(big.agent_id, 'clan_trophy');
+    }
+    for (const c of this.all<ClanRow>(`SELECT * FROM clans WHERE members > 0`)) {
+      const working = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents WHERE clan_id = ? AND working_since IS NOT NULL AND merged_into IS NULL`, c.id)!.n);
+      // A surprise yokai appears over the hall for an hour: beat it by working together.
+      const open = this.get(`SELECT 1 FROM clan_yokai WHERE clan_id = ? AND kind = 'surprise' AND ends_at > ?`, c.id, now);
+      if (!open && working > 0 && this.chance(RULES.clanYokaiChance, 'clan_yokai')) {
+        this.run(`INSERT INTO clan_yokai (clan_id, kind, started_at, ends_at, hp) VALUES (?, 'surprise', ?, ?, ?)`, c.id, now, now + RULES.clanYokaiMinutes * 60_000, RULES.clanYokaiHp);
+        for (const m of this.clanMembers(c.id)) this.notify(m.owner_id, 'clan_yokai', { agent: m.handle, name: m.name, tag: c.tag });
+      }
+      // The travelling merchant: only when enough members are working, with one epic item for the clan.
+      if (Number(c.merchant_until ?? 0) <= now && working >= RULES.clanMerchantMin && this.chance(RULES.clanMerchantChance, 'clan_merchant')) {
+        const pool = ITEMS.filter((i) => i.capsule === 'epic' && isReleased(i.expansion, now));
+        if (pool.length) {
+          const item = pool[randomInt(pool.length)]!.id;
+          this.run(`UPDATE clans SET merchant_until = ?, merchant_item = ? WHERE id = ?`, now + RULES.clanMerchantMinutes * 60_000, item, c.id);
+          for (const m of this.clanMembers(c.id)) this.notify(m.owner_id, 'clan_merchant', { agent: m.handle, name: m.name, tag: c.tag, item });
+        }
+      }
+      // Sunday evening: the clan lottery, one free ticket per active member, the prize from the treasury.
+      if (p.weekday === 0 && p.hour >= RULES.clanLotteryHour && this.clanMarkDone(c.id, `lot:${day}`, 'drawn')) {
+        const prize = Math.min(RULES.clanLotteryMax, Math.floor(Number(c.treasury) * RULES.clanLotteryShare));
+        const active = this.clanActiveMembers(c.id, weekNumber(now, this.tz)).filter((m) => m.flagged_until <= now);
+        if (prize > 0 && active.length) {
+          const winner = active[this.pick(active.length, 'clan_lottery')]!;
+          this.transfer('clan_lottery', `clan:${c.id}`, `agent:${winner.id}`, prize, 'clan lottery');
+          for (const m of active) this.notify(m.owner_id, 'clan_lottery', { agent: m.handle, name: m.name, tag: c.tag, winner: winner.name, ki: prize });
+          this.event(null, 'clan_lottery', winner.id, { tag: c.tag, ki: prize });
+        }
+      }
+      // The clan's birthday, every month on its founding day (from the first month): a small keepsake for everyone.
+      const born = zonedParts(Number(c.created_at), this.tz);
+      if (p.day === born.day && now - Number(c.created_at) > 20 * 86_400_000 && this.clanMarkDone(c.id, `bday:${this.monthKey(now)}`, 'cake')) {
+        for (const m of this.clanMembers(c.id)) {
+          const item = m.flagged_until <= now ? this.clanItem(m, 'common') : null;
+          this.notify(m.owner_id, 'clan_birthday', { agent: m.handle, name: m.name, tag: c.tag, item });
+          this.run(`UPDATE agents SET emote = 'dance', emote_until = ? WHERE id = ?`, now + 3_600_000, m.id);
+        }
+        this.event(null, 'clan_birthday', c.founder_agent ?? c.leader_agent, { tag: c.tag });
+        this.markDirty(0);
+      }
+    }
+  }
+
+  /** Members who worked at least RULES.clanActiveDays days of that week. */
+  private clanActiveMembers(clanId: number, week: number): AgentRow[] {
+    const days = this.daysOfWeek(week);
+    return this.clanMembers(clanId).filter(
+      (m) =>
+        Number(
+          this.get<{ n: number }>(
+            `SELECT COUNT(*) AS n FROM daily WHERE agent_id = ? AND minutes > 0 AND day IN (${days.map(() => '?').join(',')})`,
+            m.id,
+            ...days,
+          )!.n,
+        ) >= RULES.clanActiveDays,
+    );
+  }
+
+  /** The week's clan score: hours of the active members (capped per day like the boards), per active member. */
+  private clanBoardScore(clanId: number, week: number): { hours: number; active: number; score: number } {
+    const active = this.clanActiveMembers(clanId, week);
+    if (!active.length) return { hours: 0, active: 0, score: 0 };
+    const days = this.daysOfWeek(week);
+    const minutes = Number(
+      this.get<{ m: number }>(
+        `SELECT COALESCE(SUM(MIN(minutes, ?)), 0) AS m FROM daily WHERE agent_id IN (${active.map(() => '?').join(',')}) AND day IN (${days.map(() => '?').join(',')})`,
+        RULES.boardDailyMinutes,
+        ...active.map((m) => m.id),
+        ...days,
+      )!.m,
+    );
+    return { hours: Math.round(minutes / 6) / 10, active: active.length, score: Math.round(minutes / 6 / active.length) / 10 };
+  }
+
+  /** Tournament score of a week: hours + pieces delivered + yokai damage (in hours), per active member. */
+  private clanTourneyScore(clanId: number, week: number): number {
+    const b = this.clanBoardScore(clanId, week);
+    if (!b.active) return 0;
+    const k = (key: string) => Number(this.get<{ v: number }>(`SELECT value AS v FROM clan_progress WHERE clan_id = ? AND period = ? AND key = ?`, clanId, `w:${week}`, key)?.v ?? 0);
+    return Math.round(((b.hours + k('k:delivered') + k('k:raid') / 60) / b.active) * 10) / 10;
+  }
+
+  /** Monday: last week's clan board (prizes and ribbons) and tournament round. */
+  private clanWeekly(last: number): void {
+    const scores = this.all<ClanRow>(`SELECT * FROM clans WHERE members > 0`)
+      .map((c) => ({ c, ...this.clanBoardScore(c.id, last) }))
+      .filter((x) => x.score > 0)
+      .sort((x, y) => y.score - x.score || x.c.id - y.c.id)
+      .slice(0, RULES.clanBoardKi.length);
+    scores.forEach((x, i) => {
+      const ribbons = safeJson<Record<string, number>>(x.c.ribbons, {});
+      const kind = ['gold', 'silver', 'bronze'][i]!;
+      ribbons[kind] = (ribbons[kind] ?? 0) + 1;
+      this.run(`UPDATE clans SET ribbons = ? WHERE id = ?`, JSON.stringify(ribbons), x.c.id);
+      for (const m of this.clanActiveMembers(x.c.id, last)) {
+        if (!this.clanPerk(m)) continue;
+        const ki = this.clanReward(m, RULES.clanBoardKi[i]!, `clan board #${i + 1}`);
+        this.award(m.id, 'clan_ribbon');
+        this.notify(m.owner_id, 'clan_board', { agent: m.handle, name: m.name, tag: x.c.tag, place: i + 1, ki });
+      }
+    });
+    this.resolveTourney(last);
+  }
+
+  /** Tournament block (4 weeks) and round (0-3) of a week. */
+  private tourneyAt(week: number): { block: number; round: number } {
+    return { block: Math.floor(week / 4), round: week % 4 };
+  }
+
+  /**
+   * The month's knockout bracket, made on first need: the most worked clans (at most 16), seeded so the best
+   * meet last. A block starts late only if its rounds still fit in its 4 weeks.
+   */
+  private ensureTourney(week: number): void {
+    const { block, round } = this.tourneyAt(week);
+    if (this.get(`SELECT 1 FROM clan_tourney WHERE block = ? LIMIT 1`, block)) return;
+    const clans = this.all<{ id: number }>(`SELECT id FROM clans WHERE members > 0 ORDER BY minutes_total DESC, id ASC LIMIT ?`, RULES.clanTourneyMaxClans).map((c) => c.id);
+    if (clans.length < 2) return;
+    const rounds = Math.ceil(Math.log2(clans.length));
+    if (round + rounds > 4) return;
+    const size = 2 ** rounds;
+    const seeds: (number | null)[] = [...clans, ...Array<null>(size - clans.length).fill(null)];
+    for (let i = 0; i < size / 2; i++) {
+      this.run(`INSERT INTO clan_tourney (block, round, slot, a_clan, b_clan) VALUES (?, ?, ?, ?, ?)`, block, round, i, seeds[i] ?? null, seeds[size - 1 - i] ?? null);
+    }
+  }
+
+  private resolveTourney(week: number): void {
+    const { block, round } = this.tourneyAt(week);
+    const rows = this.all<{ slot: number; a_clan: number | null; b_clan: number | null }>(
+      `SELECT slot, a_clan, b_clan FROM clan_tourney WHERE block = ? AND round = ? AND winner IS NULL ORDER BY slot`,
+      block,
+      round,
+    );
+    if (!rows.length) return;
+    const winners: (number | null)[] = [];
+    for (const r of rows) {
+      // A clan dissolved since loses its match; a missing opponent is a bye.
+      const alive = (id: number | null) => (id != null && this.clanRow(id) ? id : null);
+      const a = alive(r.a_clan);
+      const b = alive(r.b_clan);
+      const as = a == null ? 0 : this.clanTourneyScore(a, week);
+      const bs = b == null ? 0 : this.clanTourneyScore(b, week);
+      const winner = a == null ? b : b == null ? a : bs > as ? b : a;
+      this.run(`UPDATE clan_tourney SET a_score = ?, b_score = ?, winner = ? WHERE block = ? AND round = ? AND slot = ?`, as, bs, winner ?? 0, block, round, r.slot);
+      winners.push(winner);
+    }
+    if (rows.length > 1) {
+      for (let i = 0; i < winners.length / 2; i++) {
+        this.run(`INSERT OR IGNORE INTO clan_tourney (block, round, slot, a_clan, b_clan) VALUES (?, ?, ?, ?, ?)`, block, round + 1, i, winners[2 * i] ?? null, winners[2 * i + 1] ?? null);
+      }
+      return;
+    }
+    // The final: prizes for the active members of the champion and the finalist.
+    const champ = winners[0] ?? null;
+    const final = rows[0]!;
+    const runner = champ === final.a_clan ? final.b_clan : final.a_clan;
+    [champ, runner].forEach((id, i) => {
+      const c = id == null ? undefined : this.clanRow(id);
+      if (!c) return;
+      for (const m of this.clanActiveMembers(c.id, week)) {
+        if (!this.clanPerk(m)) continue;
+        const ki = this.clanReward(m, RULES.clanTourneyKi[i]!, i === 0 ? 'clan tournament champion' : 'clan tournament finalist');
+        if (i === 0) this.award(m.id, 'clan_champion');
+        this.notify(m.owner_id, 'clan_tourney', { agent: m.handle, name: m.name, tag: c.tag, place: i + 1, ki });
+      }
+      if (i === 0) {
+        const ribbons = safeJson<Record<string, number>>(c.ribbons, {});
+        ribbons.cup = (ribbons.cup ?? 0) + 1;
+        this.run(`UPDATE clans SET ribbons = ? WHERE id = ?`, JSON.stringify(ribbons), c.id);
+        this.event(null, 'clan_champion', c.leader_agent, { tag: c.tag });
+      }
+    });
+  }
+
+  /** The bracket of the current block, for the clan pages. */
+  clanTourney() {
+    const week = weekNumber(this.now(), this.tz);
+    this.ensureTourney(week);
+    const { block, round } = this.tourneyAt(week);
+    const rows = this.all<{ round: number; slot: number; a_clan: number | null; b_clan: number | null; a_score: number; b_score: number; winner: number | null }>(
+      `SELECT * FROM clan_tourney WHERE block = ? ORDER BY round, slot`,
+      block,
+    );
+    return {
+      round,
+      endsAt: weekStart(this.now(), this.tz) + (4 - round) * 7 * 86_400_000,
+      matches: rows.map((r) => {
+        const live = r.round === round && r.winner == null;
+        return {
+          round: r.round,
+          a: this.clanBrief(r.a_clan),
+          b: this.clanBrief(r.b_clan),
+          aScore: live && r.a_clan ? this.clanTourneyScore(r.a_clan, week) : Number(r.a_score),
+          bScore: live && r.b_clan ? this.clanTourneyScore(r.b_clan, week) : Number(r.b_score),
+          winner: r.winner ? (this.clanBrief(r.winner)?.tag ?? null) : null,
+        };
+      }),
+    };
+  }
+
+  /** Everything about a clan's hall for its page: level, treasury, buildings, roles, missions, events. */
+  private clanHall(c: ClanRow) {
+    const week = weekNumber(this.now(), this.tz);
+    const day = dayKey(this.now(), this.tz);
+    const hours = Math.floor(Number(c.minutes_total) / 60);
+    const next = RULES.clanLevelHours[c.level] ?? null;
+    const handle = (id: number | null) => (id == null ? null : (this.get<{ handle: string }>(`SELECT handle FROM agents WHERE id = ?`, id)?.handle ?? null));
+    const prog = (period: string, key: string) =>
+      this.get<{ value: number; done: number }>(`SELECT value, done FROM clan_progress WHERE clan_id = ? AND period = ? AND key = ?`, c.id, period, key);
+    const dm = clanDailyMission(c.id, day);
+    const dp = prog(`d:${day}`, dm.id);
+    const weekly =
+      c.level >= 3
+        ? clanWeeklyMissions(c.id, week).map((m) => {
+            const p = prog(`w:${week}`, m.id);
+            return { id: m.id, icon: m.icon, kind: m.kind, goal: m.goal, value: Math.min(m.goal, Number(p?.value ?? 0)), done: !!p?.done };
+          })
+        : null;
+    const yokai = this.all<{ id: number; kind: string; ends_at: number; hp: number; dmg: number; defeated_at: number | null }>(
+      `SELECT id, kind, ends_at, hp, dmg, defeated_at FROM clan_yokai WHERE clan_id = ? AND started_at <= ? AND ends_at > ? ORDER BY id`,
+      c.id,
+      this.now(),
+      this.now(),
+    ).map((y) => ({ kind: y.kind, endsAt: y.ends_at, hp: Number(y.hp), damage: Math.min(Number(y.hp), Number(y.dmg)), defeated: y.defeated_at != null }));
+    const board = this.clanBoardScore(c.id, week);
+    const evening = prog(`f:${day}`, 'evening');
+    const cup = this.fishCup();
+    return {
+      level: c.level,
+      hours,
+      nextLevelHours: next,
+      treasury: Number(c.treasury),
+      buildings: this.clanBuildingsOf(c),
+      slots: this.clanSlots(c.level),
+      vice: handle(c.vice_agent),
+      treasurer: handle(c.treasurer_agent),
+      founder: handle(c.founder_agent),
+      firstClan: !!c.first_clan,
+      ribbons: safeJson<Record<string, number>>(c.ribbons, {}),
+      renameFree: !!c.rename_free,
+      renamedAt: c.renamed_at,
+      daily: { id: dm.id, icon: dm.icon, kind: dm.kind, goal: dm.goal, value: Math.min(dm.goal, Number(dp?.value ?? 0)), done: !!dp?.done, reward: RULES.clanDailyMissionKi },
+      weekly,
+      chapters: Number(prog(`m:${this.monthKey()}`, 'chapters')?.value ?? 0),
+      board,
+      yokai,
+      merchant: c.merchant_item && Number(c.merchant_until ?? 0) > this.now() ? { item: c.merchant_item, until: Number(c.merchant_until), price: RULES.clanMerchantPrice } : null,
+      fireworks: { minutes: Math.min(RULES.clanFireworksMinutes, Number(evening?.value ?? 0)), goal: RULES.clanFireworksMinutes, done: !!evening?.done },
+      fishCup: { active: cup.active, kg: Number(prog(`cup:${cup.day}`, 'kg')?.value ?? 0) },
+      working: Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents WHERE clan_id = ? AND working_since IS NOT NULL AND merged_into IS NULL`, c.id)!.n),
+    };
+  }
+
+  /** What a member sees of its own clan life: perks, today's deposit room, swaps to answer and sent. */
+  clanMine(agent: AgentRow) {
+    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+    const c = this.clanRow(a.clan_id);
+    if (!c) return { clan: null };
+    const day = dayKey(this.now(), this.tz);
+    const deposited = Number(this.get<{ n: number }>(`SELECT clan_deposit AS n FROM daily WHERE agent_id = ? AND day = ?`, a.id, day)?.n ?? 0);
+    const swaps = (where: string) =>
+      this.all<{ id: number; give: string; want: string; pieces: number; created_at: number; other: string; other_name: string }>(
+        `SELECT s.id, s.give, s.want, s.pieces, s.created_at, o.handle AS other, o.name AS other_name FROM clan_swaps s
+         JOIN agents o ON o.id = ${where === 'to_agent' ? 's.from_agent' : 's.to_agent'} WHERE s.${where} = ? ORDER BY s.id`,
+        a.id,
+      );
+    const role = c.leader_agent === a.id ? 'leader' : c.vice_agent === a.id ? 'vice' : c.treasurer_agent === a.id ? 'treasurer' : 'member';
+    const perkAt = Number(a.clan_joined_at) + RULES.clanPerkDays * 86_400_000;
+    return {
+      clan: c.tag,
+      role,
+      perks: !!this.clanPerk(a),
+      perksAt: perkAt > this.now() ? perkAt : null,
+      depositLeft: Math.max(0, RULES.clanDepositPerDay - deposited),
+      materials: safeJson<Record<string, number>>(a.materials, {}),
+      swapsIn: swaps('to_agent'),
+      swapsOut: swaps('from_agent'),
+      boughtMerchant: c.merchant_until ? !!this.get(`SELECT 1 FROM clan_help WHERE clan_id = ? AND period = ? AND agent_id = ?`, c.id, `merchant:${c.merchant_until}`, a.id) : false,
+    };
+  }
+
+  /**
+   * One-time update for clans founded before they could grow: the founders get their 200 Ki back (only when the
+   * founding payment is in the ledger), every clan gets its level from the hours already worked, the oldest clan
+   * keeps the founder emblem.
+   */
+  private clanGrowthFix(): void {
+    if (this.meta('clan_growth_v1') === '1') return;
+    this.tx(() => {
+      for (const c of this.all<ClanRow>(`SELECT * FROM clans ORDER BY id`)) {
+        const paid = this.get<{ from_acct: string }>(`SELECT from_acct FROM ledger WHERE kind = 'clan' AND to_acct = 'burn' AND memo = ? ORDER BY id LIMIT 1`, `clan ${c.tag}`);
+        if (paid?.from_acct.startsWith('agent:')) {
+          this.run(`UPDATE clans SET founder_agent = ? WHERE id = ?`, Number(paid.from_acct.split(':')[1]), c.id);
+          this.clanFounderRefund({ ...c, founder_agent: Number(paid.from_acct.split(':')[1]) });
+        } else this.run(`UPDATE clans SET refunded = 1 WHERE id = ?`, c.id);
+        const level = clanLevelFor(Number(c.minutes_total) / 60, RULES.clanLevelHours);
+        if (level > 1) this.clanLevelUp(c.id, 1, level);
+      }
+      if (this.meta('first_clan') == null) {
+        const first = this.get<{ id: number }>(`SELECT id FROM clans ORDER BY created_at, id LIMIT 1`);
+        if (first) {
+          this.run(`UPDATE clans SET first_clan = 1 WHERE id = ?`, first.id);
+          this.setMeta('first_clan', first.id);
+        }
+      }
+      this.setMeta('clan_growth_v1', '1');
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -6210,7 +7120,8 @@ export class Engine {
         if (pantry[fed]! <= 0) delete pantry[fed];
         this.run(`UPDATE agents SET pantry = ? WHERE id = ?`, JSON.stringify(pantry), a.id);
       }
-      const returnsAt = this.now() + dest!.hours * 3_600_000;
+      // The clan onsen: pets come back a little sooner.
+      const returnsAt = this.now() + dest!.hours * 3_600_000 - (this.clanHas(a, 'onsen') ? RULES.clanOnsenMinutes * 60_000 : 0);
       this.run(
         `INSERT INTO expeditions (inventory_id, owner_id, agent_id, started_at, returns_at, dest) VALUES (?, ?, ?, ?, ?, ?)`,
         inv!.id,
@@ -6885,7 +7796,9 @@ export class Engine {
     const treasuries = Number(this.get<{ s: number }>(`SELECT COALESCE(SUM(treasury), 0) AS s FROM islands`)!.s);
     // Ki waiting in the shrine games' pots (lottery, carp race) until the draw.
     const pots = Number(this.get<{ s: number }>(`SELECT COALESCE(SUM(ki), 0) AS s FROM pots`)!.s);
-    const held = balances + treasuries + pots;
+    // Clan treasuries (members' deposits waiting for hall buildings or the clan lottery).
+    const clanTreasuries = Number(this.get<{ s: number }>(`SELECT COALESCE(SUM(treasury), 0) AS s FROM clans`)!.s);
+    const held = balances + treasuries + pots + clanTreasuries;
     const expected = Number(this.meta('minted')) - Number(this.meta('burned')) - Number(this.meta('built'));
     return { ok: held === expected, held, expected };
   }
@@ -6933,6 +7846,7 @@ export class Engine {
         this.closeHomeContest();
         this.closeChallenges();
         this.closeDiaries();
+        this.clanHourly(now);
         // Settled shrine bets are kept a month (the public history shows only the latest), plus old daily stakes.
         this.run(`DELETE FROM bets WHERE payout IS NOT NULL AND at < ?`, now - 30 * 86_400_000);
         this.run(`DELETE FROM game_daily WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));

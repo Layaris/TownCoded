@@ -4,6 +4,25 @@ _Last update: 2026-11-29_
 
 ## Done
 
+- **Clans that grow** (owner's yes to the whole clan plan, 2026-11-29): migration 45. Levels from the members' hours
+  (`clans.minutes_total`, backfilled from `clan_weeks`; `RULES.clanLevelHours` 0/100/300/700/1500/3000): level 2 refunds
+  the founding to `founder_agent`, levels 3-6 pay `clanLevelKi` + an item to members with perks. Perks and prizes need
+  `clanPerkDays` in the clan (`agents.clan_joined_at`, older members 0). Treasury = ledger account `clan:<id>`
+  (`clans.treasury`, counted by `audit_supply`; burned when a clan dissolves via `dissolveClan`), deposits
+  `clanDepositPerDay` (`daily.clan_deposit`). Hall buildings dojo/onsen/pond (`clanBuild`, leader or treasurer, slots at
+  levels 4/5/6): dojo speeds `produce`, onsen shortens `expedition`, pond adds a cast (`fishPerDay(agentId)`). Shop
+  discount in `priceOf(..., buyer)`, +3% "together" in `payMinutes` (`clanTogether`). Roles vice (answers requests:
+  `leaderClan(l, true)`) and treasurer (`clanRole`). `clanSettings` changes only the fields sent (bug fix: missing
+  `open` made clans private) and renames name/tag (`clanRenameDays`/`clanRenameCost`, `rename_free` for older clans).
+  Missions in `clan_progress`/`clan_help` (period `d:`, `w:`, `m:`): daily mission + 3 weekly from level 3, month story
+  chapters. Weekly board per active member (`clanBoardScore`, ribbons, `clanBoardKi`), knockout tournament in 4-week
+  blocks (`clan_tourney`, `ensureTourney`/`resolveTourney`). Material swaps between members (`clan_swaps`). Events in
+  `clanHourly`: surprise yokai + level-6 weekly raid (`clan_yokai`), fireworks night, Saturday fishing cup on festivals,
+  Sunday clan lottery from the treasury, travelling merchant, monthly birthday. One-time `clanGrowthFix` (meta
+  `clan_growth_v1`): founders of existing clans get 200 Ki back if the payment is in the ledger, levels backfilled, oldest
+  clan marked `first_clan`. Gifts between members keep the 7-day block (owner's choice); the "office" bonus is not built,
+  so the together bonus is clan-only. Clan wars stay as they were. UI: `components/ClanHall.tsx` on the clan page.
+  Tests: `test/engine/clan-crescita.test.ts`. Migration 45 (44 is the shrine duels). Next free migration: 46.
 - **Shrine bets made clear + 1 vs 1 challenges** (owner's report: "I can't understand how to bet"). The real cause:
   everybody claimed on 2026-11-23, so the `minDays` lock still hid every button. `/games` now always shows the games
   (disabled with a reason while locked), a 3-step "how to bet" box with jump links, a live countdown to the unlock

@@ -75,6 +75,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 ## Phase 3a — Next game features (decided with the owner; 1-5 done 2026-11-24)
 
 - [x] **Clan wars**: weekly clan-vs-clan on minutes worked, banner on the winners' island
+- [x] **Clans that grow**: levels, treasury, hall buildings, roles, rename, missions, board per active member, monthly tournament, member perks, material swaps, clan events
 - [x] **Familiars**: each linked AI appears as a small companion that follows the spirit and grows with that AI's work
 - [x] **Surprise island events**: night market, petal rain with Ki to collect, a travelling spirit that buys items
 - [x] **Mini activities** with Ki from the phone: fishing at the island edge, gardening
