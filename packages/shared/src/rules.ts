@@ -421,7 +421,7 @@ export const RULES = {
     [20, 35, 36, 9],
   ],
   rodKiBonus: [0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
-  rodKiMult: [1, 1, 1, 1, 1, 1.02, 1.04, 1.06, 1.08, 1.1],
+  rodKiMult: [1, 1.05, 1.1, 1.15, 1.2, 1.3, 1.4, 1.5, 1.6, 1.65],
   /** Golden fish: this chance on every cast, worth `goldFishKi` Ki by rod level instead of the normal catch. */
   goldChance: 0.01,
   goldFishKi: [100, 111, 122, 133, 144, 156, 167, 178, 189, 200],
@@ -433,11 +433,11 @@ export const RULES = {
   gardenLevels: [0, 5, 15, 35, 70, 200, 450, 800, 1300, 2000],
   /** Growing time (minutes) at each garden level; AI work and watering shorten it (see gardenMaxBoost). */
   gardenLevelMinutes: [45, 44, 43, 42, 41, 40, 39, 38, 37, 36],
-  gardenLevelKiBonus: [0, 0, 1, 1, 2, 2, 2, 3, 3, 3],
-  gardenKiMult: [1, 1, 1, 1, 1, 1.02, 1.04, 1.06, 1.08, 1.1],
+  gardenLevelKiBonus: [0, 1, 2, 3, 4, 4, 4, 4, 4, 4],
+  gardenKiMult: [1, 1.02, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.38, 1.45],
   /** Rare crops (the last two of the list) weigh this many times more at each level, and pay `gardenRareKiMult` times. */
-  gardenRareBoost: [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3],
-  gardenRareKiMult: 1.5,
+  gardenRareBoost: [1, 1.5, 2, 2.5, 3, 3.25, 3.5, 3.75, 4, 4],
+  gardenRareKiMult: 2,
   /** Golden crop: this chance on every harvest, worth `goldCropKi` Ki by garden level instead of the normal harvest. */
   goldCropKi: [80, 88, 96, 103, 111, 119, 127, 134, 142, 150],
 
