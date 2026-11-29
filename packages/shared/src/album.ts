@@ -76,6 +76,11 @@ export const RODS: readonly { icon: string; name: { en: string; it: string } }[]
   { icon: '🏮', name: { en: 'Lacquered rod', it: 'Canna laccata' } },
   { icon: '🌙', name: { en: 'Silver rod', it: 'Canna d’argento' } },
   { icon: '🐉', name: { en: 'Dragon rod', it: 'Canna del drago' } },
+  { icon: '🌊', name: { en: 'Tide rod', it: 'Canna delle maree' } },
+  { icon: '⚡', name: { en: 'Thunder rod', it: 'Canna del tuono' } },
+  { icon: '🌸', name: { en: 'Sakura rod', it: 'Canna di sakura' } },
+  { icon: '🌟', name: { en: 'Star rod', it: 'Canna delle stelle' } },
+  { icon: '👑', name: { en: 'Rod of the sea king', it: 'Canna del re del mare' } },
 ];
 
 export const GARDENS: readonly { icon: string; name: { en: string; it: string } }[] = [
@@ -84,6 +89,11 @@ export const GARDENS: readonly { icon: string; name: { en: string; it: string } 
   { icon: '🏡', name: { en: 'Greenhouse', it: 'Serra' } },
   { icon: '⛩', name: { en: 'Temple garden', it: 'Giardino del tempio' } },
   { icon: '✨', name: { en: 'Spirit garden', it: 'Orto degli spiriti' } },
+  { icon: '🎋', name: { en: 'Bamboo terraces', it: 'Terrazze di bambù' } },
+  { icon: '🌸', name: { en: 'Blossom orchard', it: 'Frutteto in fiore' } },
+  { icon: '🍵', name: { en: 'Tea fields', it: 'Campi di tè' } },
+  { icon: '🌙', name: { en: 'Moon garden', it: 'Orto della luna' } },
+  { icon: '👑', name: { en: 'Garden of the gods', it: 'Orto degli dei' } },
 ];
 
 /**

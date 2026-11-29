@@ -86,6 +86,12 @@ decorations in the evening), travelling spirit (a capsule prize for Ki).
 **Fishing and garden.** A few casts a day and a garden bed, from the website.
 Each cast is used up when the line goes in: miss the bite (too early or too late)
 and the cast is lost.
+Ten casts a day (one every 45 minutes) and ten seeds a day (ready in 45 minutes,
+less while the AI works). Rod and garden have ten levels each: every level pays a
+bit more, the last ones take months (rod 3000 catches, garden 2000 harvests).
+1% golden fish or crop on every cast or harvest (100-200 / 80-150 Ki by level).
+With every turn used: about 140 Ki a day at the start, about 455 at the top
+(8 hours of AI work ≈ 327). Numbers in `RULES`.
 
 **Interiors.** Decorations and pets can go inside the home; bigger homes
 have more room. Anyone can look inside from the spirit's profile.

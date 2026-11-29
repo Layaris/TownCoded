@@ -4,9 +4,15 @@ _Last update: 2026-11-29_
 
 ## Done
 
+- **Fishing and garden rebalanced** (owner's request, "generous" option): `fishPerDay` 10 every 45 min, garden
+  `gardenPerDay` 10 seeds (migration 42: `agents.garden_day/garden_count`, checked at `plant`), grow time
+  `gardenLevelMinutes` (45 → 36, work/water boosts unchanged). Ten levels each (first five thresholds kept, so nobody
+  loses a level); `rodKiMult`/`gardenKiMult`, rare crops pay `gardenRareKiMult`, `goldChance` 1% golden fish/crop
+  (`goldFishKi`/`goldCropKi`, events `golden_catch`/`golden_harvest`). Expected with every turn: ≈136 Ki/day at
+  level 1, ≈455 at level 10 (more than 8 h of AI work, owner's choice). Tests in `test/engine/livelli.test.ts`. Next free migration: 43.
+
 - **Plan limit notices removed** (owner's choice, same day as PR #30): no 5-hour or weekly-reset notices, no 🗓️ button.
   Migration 41 stays (already applied live); its `agent_keys.window_at/window_notified/week_next_at` columns are unused.
-  Next free migration: 42.
 
 - **iPhone installed app (safe areas)**: the app runs with `viewport-fit=cover` and a black-translucent status bar,
   so the top bar slipped under the clock/notch (menu button unreachable). `styles.css` now defines `--sat/--sab/--sal/--sar`

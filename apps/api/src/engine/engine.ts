@@ -4008,9 +4008,13 @@ export class Engine {
       let tier = 0;
       while (roll >= weights[tier]!) roll -= weights[tier++]!;
       const row = RULES.fishTable[tier]!;
-      const ki = row.min + randomInt(row.max - row.min + 1) + RULES.rodKiBonus[rod]!;
+      // A golden fish (rare, any rod) pays a jackpot instead of the normal catch.
+      const gold = this.chance(RULES.goldChance, 'gold_fish');
+      const ki = gold
+        ? RULES.goldFishKi[rod]!
+        : Math.round((row.min + randomInt(row.max - row.min + 1) + RULES.rodKiBonus[rod]!) * RULES.rodKiMult[rod]!);
       const species = this.pickFish(tier);
-      this.transfer('fishing', 'mint', `agent:${a.id}`, ki, `catch ${tier}`);
+      this.transfer('fishing', 'mint', `agent:${a.id}`, ki, gold ? 'golden catch' : `catch ${tier}`);
       this.run(`UPDATE agents SET fish_total = fish_total + 1 WHERE id = ?`, a.id);
       const islandId = this.islandOfAgent(a);
       if (Number(a.fish_total) + 1 >= 20) this.award(a.id, 'angler', islandId);
@@ -4023,11 +4027,12 @@ export class Engine {
         this.award(a.id, 'lucky_catch', islandId);
         this.event(islandId, 'legendary_catch', a.id, {});
       }
+      if (gold) this.event(islandId, 'golden_catch', a.id, { ki });
       const amulet = this.amuletRoll(a, 'fish', islandId);
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
       const rodNow = levelFor(Number(a.fish_total) + 1, RULES.rodLevels);
       const nextAt = Number(a.fish_last) + RULES.fishCooldownMinutes * 60_000;
-      return { ok: true, ki, tier, species, newSpecies, legendary, rod: rodNow, rodUp: rodNow > rod, left: Math.max(0, RULES.fishPerDay - count), nextAt, balance, amulet };
+      return { ok: true, ki, tier, species, newSpecies, legendary, gold, rod: rodNow, rodUp: rodNow > rod, left: Math.max(0, RULES.fishPerDay - count), nextAt, balance, amulet };
     });
   }
 
@@ -4092,7 +4097,11 @@ export class Engine {
       let result: Record<string, unknown>;
       if (actionRaw === 'plant') {
         if (a.garden_at != null) fail(409, 'garden_busy', 'Something is already growing.');
+        const day = dayKey(this.now(), this.tz);
+        const planted = a.garden_day === day ? Number(a.garden_count) : 0;
+        if (planted >= RULES.gardenPerDay) fail(429, 'garden_limit', `At most ${RULES.gardenPerDay} seeds a day. Come back tomorrow.`);
         if (a.balance < RULES.gardenSeedCost) fail(409, 'insufficient_ki', `Seeds cost ${RULES.gardenSeedCost} Ki.`);
+        this.run(`UPDATE agents SET garden_day = ?, garden_count = ? WHERE id = ?`, day, planted + 1, a.id);
         this.transfer('garden', `agent:${a.id}`, 'burn', RULES.gardenSeedCost, 'seeds');
         // Rain waters the new seed by itself.
         const rain = this.fishMoment().rain;
@@ -4110,18 +4119,23 @@ export class Engine {
       } else if (actionRaw === 'harvest') {
         if (readyAt == null) fail(409, 'garden_empty', 'Plant something first.');
         if (this.now() < readyAt!) fail(409, 'garden_growing', `Not ready yet: ready at ${iso(readyAt!)}.`);
-        const [lo, hi] = RULES.gardenHarvest;
-        const ki = lo! + randomInt(hi! - lo! + 1) + RULES.gardenLevelKiBonus[level]!;
-        this.transfer('garden', 'mint', `agent:${a.id}`, ki, 'harvest');
-        this.run(`UPDATE agents SET garden_at = NULL, garden_boost = 0, garden_watered = 0, garden_total = garden_total + 1 WHERE id = ?`, a.id);
-        if (Number(a.garden_total) + 1 >= 10) this.award(a.id, 'green_thumb', plot!.island_id);
-        // Which crop came up: weighted, cosmetic (for the album).
-        // A better garden (more harvests) grows the rare crops (the last two) more often.
+        // Which crop came up: weighted. A better garden (more harvests) grows the rare crops (the last two) more
+        // often, and they pay more.
         const cropW = CROPS.map((c, i) => Math.round(c.tier * (i >= CROPS.length - 2 ? RULES.gardenRareBoost[level]! : 1)));
         let roll = randomInt(cropW.reduce((t, w) => t + w, 0));
         let pick = 0;
         while (roll >= cropW[pick]!) roll -= cropW[pick++]!;
         const crop = CROPS[pick]!.id;
+        const rare = pick >= CROPS.length - 2;
+        // A golden crop (rare, any garden) pays a jackpot instead of the normal harvest.
+        const gold = this.chance(RULES.goldChance, 'gold_crop');
+        const [lo, hi] = RULES.gardenHarvest;
+        const base = (lo! + randomInt(hi! - lo! + 1) + RULES.gardenLevelKiBonus[level]!) * RULES.gardenKiMult[level]!;
+        const ki = gold ? RULES.goldCropKi[level]! : Math.round(base * (rare ? RULES.gardenRareKiMult : 1));
+        this.transfer('garden', 'mint', `agent:${a.id}`, ki, gold ? 'golden harvest' : 'harvest');
+        this.run(`UPDATE agents SET garden_at = NULL, garden_boost = 0, garden_watered = 0, garden_total = garden_total + 1 WHERE id = ?`, a.id);
+        if (Number(a.garden_total) + 1 >= 10) this.award(a.id, 'green_thumb', plot!.island_id);
+        if (gold) this.event(plot!.island_id, 'golden_harvest', a.id, { ki });
         const newCrop = this.albumAdd(a, crop, plot!.island_id);
         this.challengeBump(a, 'gardener');
         // The crop goes to the pantry: food for pets going to the mountain.
@@ -4131,7 +4145,7 @@ export class Engine {
         this.missionBump(a.id, 'garden', 1);
         const levelNow = levelFor(Number(a.garden_total) + 1, RULES.gardenLevels);
         const amulet = this.amuletRoll(a, 'garden', plot!.island_id);
-        result = { harvested: true, ki, crop, newCrop, gardenLevel: levelNow, gardenUp: levelNow > level, amulet };
+        result = { harvested: true, ki, crop, newCrop, gold, rare, gardenLevel: levelNow, gardenUp: levelNow > level, amulet };
       } else fail(400, 'bad_action', 'action must be plant, water or harvest.');
       this.markDirty(plot!.island_id);
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
@@ -4145,7 +4159,7 @@ export class Engine {
     const ready = this.all<{ id: number; owner_id: number; handle: string; name: string; garden_at: number; garden_total: number; garden_boost: number }>(
       `SELECT id, owner_id, handle, name, garden_at, garden_total, garden_boost FROM agents
        WHERE garden_at IS NOT NULL AND garden_notified = 0 AND garden_at <= ? ORDER BY garden_at LIMIT 50`,
-      now - Math.min(...RULES.gardenLevelHours) * 3_600_000 * (1 - RULES.gardenMaxBoost),
+      now - Math.min(...RULES.gardenLevelMinutes) * 60_000 * (1 - RULES.gardenMaxBoost),
     );
     for (const a of ready) {
       if (this.gardenReadyAt(a)! > now) continue;
@@ -4185,7 +4199,7 @@ export class Engine {
 
   /** Growing time for a garden that was harvested this many times (better gardens grow faster). */
   private growMs(gardenTotal: number): number {
-    return RULES.gardenLevelHours[levelFor(gardenTotal, RULES.gardenLevels)]! * 3_600_000;
+    return RULES.gardenLevelMinutes[levelFor(gardenTotal, RULES.gardenLevels)]! * 60_000;
   }
 
   private gardenStage(ownerId: number): number {
@@ -4217,6 +4231,7 @@ export class Engine {
         watered: Number(a.garden_watered) === 1,
         total: a.garden_total,
         level: levelFor(Number(a.garden_total), RULES.gardenLevels),
+        left: Math.max(0, RULES.gardenPerDay - (a.garden_day === day ? Number(a.garden_count) : 0)),
       },
       /** What the rod caught while the AI worked: the last fish and the day's count. */
       workFish: {
