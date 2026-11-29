@@ -159,4 +159,8 @@
   border-color: #d4b891;
   box-shadow: none;
 }
-.town-paper.modal { background: var(--panel-solid); border-color: var(--line); }
+.town-paper.modal {
+  background: var(--panel-solid);
+  border-color: var(--line);
+  color: var(--text);
+}
