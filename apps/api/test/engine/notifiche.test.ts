@@ -112,7 +112,7 @@ describe('optional notices with a switch each', () => {
     const stopped = notices(ctx, s.ownerId, 'task_stopped');
     expect(stopped).toHaveLength(1);
     expect(stopped[0]!.data).toMatchObject({ name: 'Stopper Bot', model: 'claude' });
-    expect(Number(stopped[0]!.data.minutes)).toBeGreaterThanOrEqual(20);
+    expect(Number((stopped[0]!.data as { minutes: number }).minutes)).toBeGreaterThanOrEqual(20);
     ctx.engine.tick();
     expect(notices(ctx, s.ownerId, 'task_stopped')).toHaveLength(1);
 
