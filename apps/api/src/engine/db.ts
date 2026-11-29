@@ -743,6 +743,8 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE agent_keys ADD COLUMN week_next_at INTEGER`,
     `CREATE INDEX agent_keys_week ON agent_keys (week_next_at) WHERE week_next_at IS NOT NULL`,
   ],
+  // 42: seeds planted per day (the garden now grows in 45 minutes, so it has a daily limit like fishing).
+  [`ALTER TABLE agents ADD COLUMN garden_day TEXT`, `ALTER TABLE agents ADD COLUMN garden_count INTEGER NOT NULL DEFAULT 0`],
 ];
 
 export function migrate(storage: Storage): void {

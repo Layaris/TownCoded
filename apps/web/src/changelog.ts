@@ -15,6 +15,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-29-fishing-garden-levels', date: '2026-11-29',
+    en: { title: 'Fishing and garden: more turns, ten levels, golden jackpots', items: [
+      `Fishing: ${RULES.fishPerDay} casts a day, one every ${RULES.fishCooldownMinutes} minutes. Garden: up to ${RULES.gardenPerDay} seeds a day, ready in ${RULES.gardenLevelMinutes[0]} minutes.`,
+      `Rod and garden now have ${RULES.rodLevels.length} levels: every level pays a bit more, and the last ones take months.`,
+      `${RULES.goldChance * 100}% chance on every cast and harvest of a golden fish or crop worth up to ${RULES.goldFishKi[RULES.goldFishKi.length - 1]} Ki. Rare crops now pay ${RULES.gardenRareKiMult}×.`,
+    ] },
+    it: { title: 'Pesca e orto: più turni, dieci livelli, colpi d’oro', items: [
+      `Pesca: ${RULES.fishPerDay} lanci al giorno, uno ogni ${RULES.fishCooldownMinutes} minuti. Orto: fino a ${RULES.gardenPerDay} semine al giorno, pronte in ${RULES.gardenLevelMinutes[0]} minuti.`,
+      `Canna e orto ora hanno ${RULES.rodLevels.length} livelli: ogni livello rende un po’ di più, e gli ultimi richiedono mesi.`,
+      `${RULES.goldChance * 100}% di probabilità a ogni lancio e raccolto di un pesce o ortaggio d’oro che vale fino a ${RULES.goldFishKi[RULES.goldFishKi.length - 1]} Ki. Gli ortaggi rari ora valgono ${RULES.gardenRareKiMult}×.`,
+    ] },
+  },
+  {
     id: '2026-11-29-iphone-safe-areas', date: '2026-11-29',
     en: { title: 'Better on iPhone', items: [
       'In the app installed on iPhone the top bar no longer slips under the clock and the notch: the menu is reachable again, and the bottom buttons stay above the home bar.',

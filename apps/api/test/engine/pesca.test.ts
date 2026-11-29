@@ -99,9 +99,9 @@ describe('the garden grows with the work', () => {
     const g0 = ctx.engine.activities(s.agent()).garden;
     const planted = Number(g0.plantedAt);
     const grow = g0.readyAt! - planted;
-    work(ctx, s, 30);
+    work(ctx, s, 10);
     const g1 = ctx.engine.activities(s.agent()).garden;
-    expect(g1.readyAt).toBe(g0.readyAt! - 30 * MIN * RULES.gardenWorkBoost);
+    expect(g1.readyAt).toBe(g0.readyAt! - 10 * MIN * RULES.gardenWorkBoost);
     // Lots of work: never faster than the cap.
     for (let i = 0; i < 4; i++) work(ctx, s, 90, `g${i}`);
     const g2 = ctx.engine.activities(s.agent()).garden;

@@ -47,7 +47,7 @@ const PANORAMA_TARGET = new THREE.Vector3(0, -3.5, 0);
 const HOUSES_TARGET = new THREE.Vector3(5.6, 0.65, 10.2);
 
 /** Feed events that throw a party: over the spirit's home, or in the island centre for shared wins. */
-const PARTY_AT_HOME = new Set(['rank_up', 'home', 'legendary_catch', 'best_home', 'familiar_legend', 'amulet_found']);
+const PARTY_AT_HOME = new Set(['rank_up', 'home', 'legendary_catch', 'golden_catch', 'golden_harvest', 'best_home', 'familiar_legend', 'amulet_found']);
 const PARTY_AT_CENTER = new Set(['work_done', 'raid_defeated', 'island_event']);
 const PARTY_BADGES = new Set(['fish_album', 'crop_album', 'daily_regular', 'clan_war_win', 'weekly_champion']);
 const PARTY_MS = 14_000;

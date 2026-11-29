@@ -169,7 +169,7 @@ describe('fishing and gardening', () => {
     expect(s.agent().balance).toBe(before - RULES.gardenSeedCost);
     expect(code(() => ctx.engine.garden(s.agent(), 'harvest'))).toBe('garden_growing');
     expect(ctx.engine.snapshot(1).plots[0]!.garden).toBe(1);
-    ctx.clock.advance(RULES.gardenHours * 3_600_000);
+    ctx.clock.advance(RULES.gardenLevelMinutes[0]! * MIN);
     expect(ctx.engine.snapshot(1).plots[0]!.garden).toBe(3);
     const h = ctx.engine.garden(s.agent(), 'harvest') as unknown as { ki: number };
     expect(h.ki).toBeGreaterThan(RULES.gardenSeedCost);
@@ -184,14 +184,14 @@ describe('fishing and gardening', () => {
     ctx.engine.garden(s.agent(), 'plant');
     ctx.engine.tick();
     expect(ready()).toBe(0);
-    ctx.clock.advance(RULES.gardenHours * 3_600_000);
+    ctx.clock.advance(RULES.gardenLevelMinutes[0]! * MIN);
     ctx.engine.tick();
     ctx.clock.advance(MIN);
     ctx.engine.tick();
     expect(ready()).toBe(1);
     ctx.engine.garden(s.agent(), 'harvest');
     ctx.engine.garden(s.agent(), 'plant');
-    ctx.clock.advance(RULES.gardenHours * 3_600_000);
+    ctx.clock.advance(RULES.gardenLevelMinutes[0]! * MIN);
     ctx.engine.tick();
     expect(ready()).toBe(2);
   });
@@ -297,7 +297,7 @@ describe('rod and garden levels', () => {
     ctx.storage.sql.exec(`UPDATE agents SET garden_total = ? WHERE id = ?`, RULES.gardenLevels[top]!, s.agent().id);
     ctx.engine.garden(s.agent(), 'plant');
     expect(ctx.engine.activities(s.agent()).garden.level).toBe(top);
-    ctx.clock.advance(RULES.gardenLevelHours[top]! * 3_600_000 - MIN);
+    ctx.clock.advance(RULES.gardenLevelMinutes[top]! * MIN - MIN);
     expect(code(() => ctx.engine.garden(s.agent(), 'harvest'))).toBe('garden_growing');
     ctx.clock.advance(MIN);
     const h = ctx.engine.garden(s.agent(), 'harvest') as unknown as { ki: number };

@@ -387,8 +387,10 @@ export const RULES = {
   eventTravelerPrice: 120,
 
   // --- Mini activities from the website (phone friendly).
-  fishCooldownMinutes: 30,
-  fishPerDay: 6,
+  // Fishing and the garden: 10 a day each, one every 45 minutes. Ten levels each, the last ones a long way off
+  // (about 10 months of daily fishing, 7 of daily harvests) so veterans keep a goal; every level pays a bit more.
+  fishCooldownMinutes: 45,
+  fishPerDay: 10,
   /**
    * The cast is used up when the line goes in: a bite missed (too early, too late, page closed) costs it.
    * The catch must be claimed within this many seconds of the cast (the bite comes after 2-6 s in the browser).
@@ -403,27 +405,41 @@ export const RULES = {
   ],
   /**
    * The fishing rod improves with catches (total fish caught to reach each level). Each level shifts the catch
-   * weights toward rarer fish (same tiers as fishTable) and may add a little Ki per catch.
+   * weights toward rarer fish (same tiers as fishTable), adds `rodKiBonus` and multiplies the catch by `rodKiMult`.
    */
-  rodLevels: [0, 10, 30, 70, 150],
+  rodLevels: [0, 10, 30, 70, 150, 400, 800, 1400, 2200, 3000],
   rodWeights: [
     [60, 30, 9, 1],
     [54, 33, 11, 2],
     [48, 35, 14, 3],
     [42, 37, 18, 3],
     [36, 38, 22, 4],
+    [32, 38, 25, 5],
+    [28, 38, 28, 6],
+    [25, 37, 31, 7],
+    [22, 36, 34, 8],
+    [20, 35, 36, 9],
   ],
-  rodKiBonus: [0, 0, 0, 1, 1],
+  rodKiBonus: [0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+  rodKiMult: [1, 1, 1, 1, 1, 1.02, 1.04, 1.06, 1.08, 1.1],
+  /** Golden fish: this chance on every cast, worth `goldFishKi` Ki by rod level instead of the normal catch. */
+  goldChance: 0.01,
+  goldFishKi: [100, 111, 122, 133, 144, 156, 167, 178, 189, 200],
   gardenSeedCost: 5,
-  /** Growing time at garden level 1 (see gardenLevelHours for the others). */
-  gardenHours: 6,
+  /** Seeds planted per day at most (the harvest of each one counts). */
+  gardenPerDay: 10,
   gardenHarvest: [8, 14],
   /** The garden improves with harvests: faster growth, a bigger harvest, rare crops more often. */
-  gardenLevels: [0, 5, 15, 35, 70],
-  gardenLevelHours: [6, 5.5, 5, 4.5, 4],
-  gardenLevelKiBonus: [0, 1, 2, 3, 4],
-  /** Rare crops (the last two of the list) weigh this many times more at each level. */
-  gardenRareBoost: [1, 1.5, 2, 2.5, 3],
+  gardenLevels: [0, 5, 15, 35, 70, 200, 450, 800, 1300, 2000],
+  /** Growing time (minutes) at each garden level; AI work and watering shorten it (see gardenMaxBoost). */
+  gardenLevelMinutes: [45, 44, 43, 42, 41, 40, 39, 38, 37, 36],
+  gardenLevelKiBonus: [0, 0, 1, 1, 2, 2, 2, 3, 3, 3],
+  gardenKiMult: [1, 1, 1, 1, 1, 1.02, 1.04, 1.06, 1.08, 1.1],
+  /** Rare crops (the last two of the list) weigh this many times more at each level, and pay `gardenRareKiMult` times. */
+  gardenRareBoost: [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3],
+  gardenRareKiMult: 1.5,
+  /** Golden crop: this chance on every harvest, worth `goldCropKi` Ki by garden level instead of the normal harvest. */
+  goldCropKi: [80, 88, 96, 103, 111, 119, 127, 134, 142, 150],
 
   // --- Daily missions (small things to do from the website, never about working more) and the album.
   dailyMissions: 3,

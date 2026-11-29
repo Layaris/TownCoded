@@ -113,12 +113,12 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
       const rodUp = r.rodUp ? RODS[Number(r.rod)] : null;
       setFishOut({
         icon: kind?.icon ?? '🐟',
-        title: r.legendary ? a.legendaryTitle : (kind?.name[lang] ?? ''),
+        title: r.gold ? a.goldFish(kind?.name[lang] ?? '') : r.legendary ? a.legendaryTitle : (kind?.name[lang] ?? ''),
         ki: Number(r.ki),
         isNew: Boolean(r.newSpecies),
         up: [rodUp ? a.rodUp(`${rodUp.icon} ${rodUp.name[lang]}`) : '', r.amulet ? a.amuletFound : ''].filter(Boolean).join(' · ') || undefined,
       });
-      play(rodUp || r.amulet ? 'levelup' : Number(r.tier) >= 2 ? 'rare' : 'catch');
+      play(rodUp || r.amulet || r.gold ? 'levelup' : Number(r.tier) >= 2 ? 'rare' : 'catch');
     } catch (e) {
       setFishOut(fail(e));
     }
@@ -138,12 +138,12 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
         const up = r.gardenUp ? GARDENS[Number(r.gardenLevel)] : null;
         setGardenOut({
           icon: crop?.icon ?? '🥕',
-          title: crop?.name[lang] ?? '',
+          title: r.gold ? a.goldCrop(crop?.name[lang] ?? '') : (crop?.name[lang] ?? ''),
           ki: Number(r.ki),
           isNew: Boolean(r.newCrop),
           up: [up ? a.gardenUp(`${up.icon} ${up.name[lang]}`) : '', r.amulet ? a.amuletFound : ''].filter(Boolean).join(' · ') || undefined,
         });
-        play(up || r.amulet ? 'levelup' : 'harvest');
+        play(up || r.amulet || r.gold ? 'levelup' : 'harvest');
       }
     } catch (e) {
       setGardenOut(fail(e));
@@ -211,6 +211,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
       <div className="panel" style={{ padding: 12 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <b>🌱 {a.garden}</b>
+          <span className="faint" style={{ fontSize: 12 }}>{a.gardenLeft(g.left, RULES.gardenPerDay)}</span>
           <span style={{ fontSize: 28, lineHeight: 1 }} aria-hidden="true">
             {plant}
           </span>
@@ -224,8 +225,11 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
         {growing && g.boostMs ? <p className="faint" style={{ margin: '0 0 6px', fontSize: 12 }}>{a.boosted(duration(g.boostMs, lang))}</p> : null}
         <ol className="garden-steps">
           <li className={step === 0 ? 'on' : 'done'}>{a.step1(RULES.gardenSeedCost)}</li>
-          <li className={step === 1 ? 'on' : step > 1 ? 'done' : ''}>{a.step2(RULES.gardenLevelHours[g.level]!)}</li>
-          <li className={step === 2 ? 'on' : ''}>{a.step3(RULES.gardenHarvest[0] + RULES.gardenLevelKiBonus[g.level]!, RULES.gardenHarvest[1] + RULES.gardenLevelKiBonus[g.level]!)}</li>
+          <li className={step === 1 ? 'on' : step > 1 ? 'done' : ''}>{a.step2(RULES.gardenLevelMinutes[g.level]!)}</li>
+          <li className={step === 2 ? 'on' : ''}>{a.step3(
+            Math.round((RULES.gardenHarvest[0] + RULES.gardenLevelKiBonus[g.level]!) * RULES.gardenKiMult[g.level]!),
+            Math.round((RULES.gardenHarvest[1] + RULES.gardenLevelKiBonus[g.level]!) * RULES.gardenKiMult[g.level]!),
+          )}</li>
         </ol>
         {step === 0 ? (
           <button className="btn small primary" onClick={() => gardenAct('plant')}>
