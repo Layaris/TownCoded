@@ -140,6 +140,8 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 
 - [x] Site-wide diorama theme and spirit dashboard, home islet and stepping-stone GLBs, seven pet refinements.
 
+- [x] Machiya lighting and materials, seven pet gestures, refined haori and islet, and touch rotation in previews.
+
 ## Phase 3 — Operations
 
 - [x] Anomaly detection for signals (24/7 patterns, identical durations)

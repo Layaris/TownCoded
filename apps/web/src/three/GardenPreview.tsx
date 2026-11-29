@@ -3,6 +3,8 @@ import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import type { PlotView, SeasonTheme } from '@towncoded/shared';
 import { Plot, type Resident } from './Island';
+import { PreviewLighting } from './PreviewLighting';
+import { detailedGraphics } from './graphics';
 import { plotPlacement } from './layout';
 
 export function GardenPreview({
@@ -22,8 +24,12 @@ export function GardenPreview({
   const preview = { ...plot, decor: [...plot.decor.filter((d) => d.spot !== spot), { item, spot, age: 0, serial: null }] };
   return (
     <Canvas dpr={[1, 1.5]} camera={{ position: [5, 5, 8], fov: 40 }}>
-      <hemisphereLight args={['#fff0dd', '#9caaa2', 1.6]} />
-      <directionalLight position={[3, 6, 4]} intensity={2} />
+      {detailedGraphics ? <PreviewLighting /> : (
+        <>
+          <hemisphereLight args={['#fff0dd', '#9caaa2', 1.6]} />
+          <directionalLight position={[3, 6, 4]} intensity={2} />
+        </>
+      )}
       <mesh position={[0, -0.15, 0]}>
         <boxGeometry args={[6.6, 0.25, 6.6]} />
         <meshStandardMaterial color="#97b77a" />

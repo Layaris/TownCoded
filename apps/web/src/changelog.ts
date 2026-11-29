@@ -15,6 +15,18 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-29-machiya',
+    date: '2026-11-29',
+    en: { title: 'Evening lights and lively pets', items: [
+      'Watch the machiya windows light up at dusk. Roof tiles, timber, grass and floating steps have new 3D details.',
+      'Seven pets have their own resting gestures. Turn the redesigned haori with one finger in the profile, wardrobe and shop previews.',
+    ] },
+    it: { title: 'Luci della sera e animali in movimento', items: [
+      'Al tramonto si accendono le finestre della machiya. Tegole, legno, prato e gradini sospesi hanno nuovi dettagli 3D.',
+      'Sette animali hanno un gesto proprio quando si fermano. Ruota l’haori rifinito con un dito nel profilo, nel guardaroba e nel negozio.',
+    ] },
+  },
+  {
     id: '2026-11-28-grafica',
     date: '2026-11-28',
     en: { title: 'A new look for the isles', items: [

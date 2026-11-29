@@ -8,6 +8,7 @@ import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, islandReach, isletLocal, plotPlac
 import { Terrain } from './Terrain';
 import { DioramaLand, DioramaModel } from './Diorama';
 import { detailedGraphics } from './graphics';
+import { LanternPool } from './MachiyaLight';
 import { GraphicAsset } from './GraphicAsset';
 import { RingLands } from './Rings';
 import { thatchedHut } from './thatchedHut';
@@ -222,6 +223,7 @@ export function Plot({
     const original = detailedGraphics && plot.home === 1 ? thatchedHut(plot.color) : homeParts(plot.home, plot.color);
     return snowy ? snowCap(original) : original;
   };
+  const machiya = detailedGraphics && plot.home === 3 && !snowy;
   const styledHome = detailedGraphics && !snowy && (plot.home === 0 || plot.home === 2);
   const fallback = (
     <Vox
@@ -229,6 +231,7 @@ export function Plot({
       model={`home:${plot.home}:${plot.color}${snowy ? ':snow' : ''}`}
       parts={parts}
       position={home}
+      night={night}
       rotation={[0, place.ry, 0]}
       onClick={enter}
       onPointerOver={enter ? () => (document.body.style.cursor = 'pointer') : undefined}
@@ -250,7 +253,9 @@ export function Plot({
           />
         </GraphicAsset>
       ) : fallback}
-      {lit > 0 && (
+      {machiya && <LanternPool at={[home.x, .025, home.z]} night={night} width={3.1} />}
+      {machiya && <LanternPool at={plotToWorld(plot.slot, 0, .42).setY(.029)} night={night} width={2.45} strength={.82} />}
+      {lit > 0 && !machiya && (
         <sprite position={[home.x, 0.9, home.z]} scale={[3, 3, 1]}>
           <spriteMaterial map={glowTexture()} color="#ffcf7a" transparent opacity={Math.min(0.6, 0.35 * lit + (resident?.working ? 0.2 : 0))} depthWrite={false} blending={THREE.AdditiveBlending} />
         </sprite>
@@ -290,7 +295,7 @@ export function Plot({
           </div>
         </Html>
       )}
-      {plot.islet && <FlyingIslet slot={plot.slot} ry={place.ry} season={season} decor={plot.decor.filter((d) => d.spot >= RULES.islet.firstSpot)} />}
+      {plot.islet && <FlyingIslet slot={plot.slot} ry={place.ry} season={season} night={night} decor={plot.decor.filter((d) => d.spot >= RULES.islet.firstSpot)} />}
       {plot.decor.filter((d) => d.spot < RULES.islet.firstSpot).map((d) => {
         const spot = DECOR_SPOTS[d.spot] ?? DECOR_SPOTS[0]!;
         const pos = plotToWorld(plot.slot, spot[0], spot[1]);
@@ -318,6 +323,9 @@ export function Plot({
               </Beckoning>
             ) : (
               <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} position={pos} rotation={[0, place.ry, 0]} scale={scale} />
+            )}
+            {detailedGraphics && (d.item === 'stone_lantern' || d.item === 'golden_lantern') && (
+              <LanternPool at={[pos.x, .024, pos.z]} night={night} width={2.15} />
             )}
             {rare && <Sparkles count={rare === 'legendary' ? 16 : 10} scale={[1.2, 1.4, 1.2]} position={[pos.x, 0.7, pos.z]} size={3} speed={0.4} color={item?.color ?? '#ffd166'} />}
             {shiny && <Sparkles count={mythic ? 20 : 12} scale={[1.1, 1.3, 1.1]} position={[pos.x, 0.7, pos.z]} size={mythic ? 4 : 3.5} speed={0.5} color={mythic ? '#c9a0ff' : '#ffd166'} />}
@@ -513,7 +521,7 @@ function stoneParts(): Part[] {
   ];
 }
 
-function FlyingIslet({ slot, ry, season, decor }: { slot: number; ry: number; season: SeasonTheme; decor: PlotView['decor'] }) {
+function FlyingIslet({ slot, ry, season, night, decor }: { slot: number; ry: number; season: SeasonTheme; night: number; decor: PlotView['decor'] }) {
   const ref = useRef<THREE.Group>(null);
   const [ix, iz] = useMemo(() => isletLocal(slot), [slot]);
   const center = useMemo(() => plotToWorld(slot, ix, iz), [slot, ix, iz]);
@@ -526,10 +534,14 @@ function FlyingIslet({ slot, ry, season, decor }: { slot: number; ry: number; se
   return (
     <group>
       {stones.map((st, i) => (
-        <Vox key={i} model="home-islet-stone" parts={stoneParts} position={[st.at.x, st.y, st.at.z]} rotation={[0, ry, 0]} />
+        <group key={i} position={[st.at.x, st.y, st.at.z]} rotation={[0, ry, 0]}>
+          <Vox model="home-islet-stone" parts={stoneParts} />
+          {detailedGraphics && <LanternPool at={[0, .031, 0]} night={night} width={.71} strength={.72} />}
+        </group>
       ))}
       <group ref={ref} position={[center.x, ISLET_Y, center.z]} rotation={[0, ry, 0]}>
         <Vox model="home-islet" parts={isletParts} />
+        {detailedGraphics && <LanternPool at={[0, .022, 1.27]} night={night} width={.77} strength={.83} />}
         {decor.map((d) => {
           const [lx, lz] = ISLET_SPOTS[d.spot - RULES.islet.firstSpot] ?? ISLET_SPOTS[0]!;
           const pet = ITEM_BY_ID.get(d.item)?.slot === 'pet';
@@ -686,7 +698,8 @@ function Pet({ id, home, age, night = 0, rare = null }: { id: string; home: THRE
   const growth = age < RULES.petYoungDays ? 0.6 : age < RULES.petAdultDays ? 0.8 : 1;
   const ref = useRef<THREE.Group>(null);
   const st = useRef({ goal: home.clone(), pos: home.clone(), next: 0, phase: Math.random() * 10 });
-  const flying = id === 'baby_dragon';
+  const movingRef = useRef(false);
+  const flying = id === 'baby_dragon' && !detailedGraphics;
   useFrame((_, dt) => {
     const g = ref.current;
     if (!g) return;
@@ -701,6 +714,7 @@ function Pet({ id, home, age, night = 0, rare = null }: { id: string; home: THRE
     const dz = s.goal.z - s.pos.z;
     const d = Math.hypot(dx, dz);
     const moving = d > 0.05;
+    movingRef.current = moving;
     if (moving) {
       const step = Math.min(d, 1.1 * Math.min(dt, 0.1));
       s.pos.x += (dx / d) * step;
@@ -712,7 +726,7 @@ function Pet({ id, home, age, night = 0, rare = null }: { id: string; home: THRE
   });
   return (
     <group ref={ref}>
-      <Vox model={`pet:${id}`} parts={() => petParts(id)} scale={growth} />
+      <Vox model={`pet:${id}`} parts={() => petParts(id)} moving={movingRef} scale={growth} />
       {rare && <Sparkles count={8} scale={[0.9, 0.9, 0.9]} position={[0, 0.4, 0]} size={2.5} speed={0.4} color={rare === 'legendary' ? '#e9ecff' : '#ffd166'} />}
       {id === 'moon_rabbit' && night > 0.2 && (
         <sprite position={[0, 0.4, 0]} scale={[1.6, 1.6, 1]}>
@@ -730,6 +744,7 @@ function Works({ done, night, rings }: { done: Set<string>; night: number; rings
         LANTERN_POSTS.map((p, i) => (
           <group key={i} position={[p.x, 0, p.z]} rotation={[0, p.ry, 0]}>
             <Vox model="work:paper_lantern_post" parts={() => workParts('paper_lantern_post')} />
+            {detailedGraphics && <LanternPool at={[.28, .026, 0]} night={night} />}
             {night > 0.25 && (
               <sprite position={[2.2 * V, 8 * V, 0]} scale={[2.4, 2.4, 1]}>
                 <spriteMaterial map={glowTexture()} color="#ff9a5b" transparent opacity={0.7 * night} depthWrite={false} blending={THREE.AdditiveBlending} />
