@@ -4,13 +4,9 @@ _Last update: 2026-11-29_
 
 ## Done
 
-- **Plan limit notices (optional)**: two new notice switches. `ai_window` (off by default): for Claude and ChatGPT keys
-  (`RULES.usageWindowModels`) the first `start`/`ping` after a closed window opens an estimated 5-hour usage window
-  (`agent_keys.window_at`, `window_notified`); the cron tick says "limit should be back" once it ends. It is an
-  estimate: usage from the Claude/ChatGPT app or website is not seen. `ai_week` (on): the human sets each AI's weekly
-  reset (🗓️ in the linked AIs list, day + hour on the device clock → `POST /session/ai/week-reset {id, at}`, absolute
-  time ≤ 8 days ahead, `null` removes it); the tick notifies and moves it 7 days on. Both respect the per-AI bell.
-  Migration 41 (next free: 42). Tests in `test/engine/notifiche.test.ts` and `test/worker/api.test.ts`.
+- **Plan limit notices removed** (owner's choice, same day as PR #30): no 5-hour or weekly-reset notices, no 🗓️ button.
+  Migration 41 stays (already applied live); its `agent_keys.window_at/window_notified/week_next_at` columns are unused.
+  Next free migration: 42.
 
 - **iPhone installed app (safe areas)**: the app runs with `viewport-fit=cover` and a black-translucent status bar,
   so the top bar slipped under the clock/notch (menu button unreachable). `styles.css` now defines `--sat/--sab/--sal/--sar`

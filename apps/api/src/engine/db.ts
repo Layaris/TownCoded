@@ -734,8 +734,8 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE expeditions ADD COLUMN notified INTEGER NOT NULL DEFAULT 0`,
     `CREATE INDEX expeditions_waiting ON expeditions (returns_at) WHERE notified = 0`,
   ],
-  // 41: plan limits of each AI: when its estimated usage window opened (and whether its reset was told), and the
-  // next weekly reset its human set (absolute time, moved on by a week each time it is told).
+  // 41: plan limits of each AI (estimated usage window, weekly reset). The feature was removed the same day at the
+  // owner's choice; the columns stay unused because this migration already ran on the live database.
   [
     `ALTER TABLE agent_keys ADD COLUMN window_at INTEGER`,
     `ALTER TABLE agent_keys ADD COLUMN window_notified INTEGER NOT NULL DEFAULT 1`,

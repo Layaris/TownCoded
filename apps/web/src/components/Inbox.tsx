@@ -102,7 +102,7 @@ export function Inbox({ config, notifyTasks: notifyInit = false, prefs: prefsIni
         <div className="stack" style={{ gap: 6, marginTop: 8 }}>
           <span className="faint" style={{ fontSize: 13 }}>{t.inbox.prefsHint}</span>
           {NOTICE_PREFS.map((key) => (
-            <label key={key} className="row" style={{ gap: 8, fontSize: 14, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
+            <label key={key} className="row" style={{ gap: 8, fontSize: 14, alignItems: 'flex-start' }}>
               <input type="checkbox" checked={prefs[key]} onChange={(e) => void togglePref(key, e.target.checked)} />
               <span>{t.inbox.prefs[key]}</span>
             </label>
