@@ -11,6 +11,8 @@ _Last update: 2026-11-29_
   reason `short_farming` (notice `unflagged`, no Ki moves) and resets everyone's suspicion. The workshop
   commission shows why its buttons are off (`life.needPiece`: you need 1 piece of your material). Tests in
   `test/engine/merit.test.ts`.
+- **Sky and sound polish**: lower cloud banks frame the diorama, the classic sky follows time and weather, and ambient music and activity cues are softer.
+
 - **Shop pictures**: every item sold in the shop shows a static picture
   (`apps/web/public/assets/anteprime-negozio-v1/<item>.png`) next to the 3D
   preview button; tapping the picture opens the 3D preview. The pictures are

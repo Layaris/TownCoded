@@ -30,6 +30,28 @@ const SKY = {
   storm: new THREE.Color('#5d6475'),
 };
 
+const SKY_VERTEX = `
+  varying vec3 direction;
+  void main() {
+    direction = position;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const SKY_FRAGMENT = `
+  uniform vec3 horizon;
+  uniform vec3 zenith;
+  uniform vec3 cloudSea;
+  varying vec3 direction;
+  void main() {
+    float altitude = normalize(direction).y;
+    vec3 color = mix(horizon, zenith, smoothstep(-0.04, 0.72, altitude));
+    color = mix(color, cloudSea, smoothstep(0.0, 0.7, -altitude));
+    gl_FragColor = vec4(color, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
 export function skyColor(hour: number, weather: Weather | null): THREE.Color {
   const n = nightAmount(hour);
   const c = new THREE.Color();
@@ -57,12 +79,25 @@ export function Atmosphere({ hour, weather, season, transparent = false }: Atmos
   const flash = useRef(0);
   const n = nightAmount(hour);
   const sky = useMemo(() => skyColor(hour, weather), [hour, weather]);
+  const palette = useMemo(() => {
+    const twilight = Math.sin(n * Math.PI);
+    const muted = weather?.kind === 'storm' || weather?.kind === 'rain' || weather?.kind === 'fog';
+    const horizon = new THREE.Color('#e3f5ff').lerp(new THREE.Color('#353560'), n);
+    horizon.lerp(new THREE.Color('#ffbc9c'), twilight * 0.84);
+    const zenith = new THREE.Color('#5b9cf0').lerp(new THREE.Color('#080f29'), n);
+    const cloudSea = new THREE.Color('#acc8e8').lerp(new THREE.Color('#141c3d'), n);
+    cloudSea.lerp(new THREE.Color('#9d89c3'), twilight * 0.68);
+    for (const color of [horizon, zenith, cloudSea]) {
+      color.lerp(sky, muted ? 0.7 : weather?.kind === 'cloudy' ? 0.32 : 0);
+    }
+    return { horizon: { value: horizon }, zenith: { value: zenith }, cloudSea: { value: cloudSea } };
+  }, [n, sky, weather?.kind]);
   const fogDensity = weather?.kind === 'fog' ? 0.022 : weather?.kind === 'rain' || weather?.kind === 'storm' ? 0.012 : 0.006;
 
   useMemo(() => {
     scene.background = transparent ? null : sky.clone();
-    scene.fog = new THREE.FogExp2(sky.clone(), fogDensity);
-  }, [scene, sky, fogDensity, transparent]);
+    scene.fog = new THREE.FogExp2(transparent ? sky : palette.horizon.value, fogDensity);
+  }, [scene, sky, palette, fogDensity, transparent]);
 
   useFrame((_, dt) => {
     // Lightning during storms.
@@ -80,6 +115,16 @@ export function Atmosphere({ hour, weather, season, transparent = false }: Atmos
 
   return (
     <>
+      {!transparent && <mesh renderOrder={-100} raycast={() => {}}>
+        <sphereGeometry args={[250, 24, 16]} />
+        <shaderMaterial
+          uniforms={palette}
+          vertexShader={SKY_VERTEX}
+          fragmentShader={SKY_FRAGMENT}
+          side={THREE.BackSide}
+          depthWrite={false}
+        />
+      </mesh>}
       <hemisphereLight ref={hemi} args={[n > 0.5 ? '#8f9ee8' : '#dff3ff', season === 'yuki' ? '#cfd8e6' : n > 0.5 ? '#3d4a6b' : '#5f7d4a', 1.1]} />
       <directionalLight
         ref={sun}

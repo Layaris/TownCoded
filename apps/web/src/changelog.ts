@@ -26,6 +26,18 @@ export const CHANGELOG: readonly Release[] = [
     ] },
   },
   {
+    id: '2026-11-29-sky-and-sound',
+    date: '2026-11-29',
+    en: {
+      title: 'A softer sky and soundtrack',
+      items: ['Lower clouds frame the floating island, and the classic view gains a layered horizon that changes with time and weather.', 'Ambient music plays gentle plucked melodies. Fishing bites and wish lanterns have softer chimes.'],
+    },
+    it: {
+      title: 'Un cielo e una colonna sonora più delicati',
+      items: ['Banchi di nuvole più bassi incorniciano l’isola. Nella vista classica il cielo sfuma verso l’orizzonte e cambia con l’ora e il meteo.', 'La musica d’ambiente ha nuove melodie pizzicate. Le abboccate e le lanterne dei desideri hanno suoni più dolci.'],
+    },
+  },
+  {
     id: '2026-11-29-anteprime-negozio',
     date: '2026-11-29',
     en: { title: 'See what you buy', items: [

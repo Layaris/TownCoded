@@ -360,7 +360,9 @@ function DioramaClouds({seed}:{seed:string}) {
     const rng=seeded(seed);
     const parts:{geometry:THREE.BufferGeometry;color:string}[]=[];
     const placements: [number,number,number,number][] = [[-24,-6,16,1.45],[20,-7,19,1.78],[-16,-10,25,1.75],[24,-3,3,1.4],[-29,-4,-9,1.3],[16,-3,-29,1.5],[2,-11,28,1.6],[31,-8,13,1.3]];
-    for (const [x,y,z,s] of placements) {
+    // Broader banks at a lower altitude frame the floating rock without covering the plots.
+    const lowerBanks: typeof placements = [[-28, -16, 22, 2.4], [8, -18, 32, 2.7], [32, -15, -7, 2.2]];
+    for (const [x,y,z,s] of [...placements, ...lowerBanks]) {
       for (let i=0;i<12;i++) {
         const f=(i-5.5)*s*.64;
         const g=new THREE.IcosahedronGeometry(1,2).scale(s*(1.2+rng()),.60*s+s*rng()*.37,s*(.7+rng()*.66));
