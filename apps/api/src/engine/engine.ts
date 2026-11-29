@@ -4079,13 +4079,13 @@ export class Engine {
   }
 
   /** When the planted seed is ready: its growing time, shortened by the AI's work since planting. */
-  private gardenReadyAt(a: { garden_at?: unknown; garden_total?: unknown; garden_boost?: unknown }): number | null {
+  private gardenReadyAt(a: { garden_at?: unknown; garden_total?: unknown; garden_boost?: unknown; garden_grow?: unknown }): number | null {
     if (a.garden_at == null) return null;
-    const grow = this.growMs(Number(a.garden_total));
+    const grow = a.garden_grow != null ? Number(a.garden_grow) : this.growMs(Number(a.garden_total));
     return Number(a.garden_at) + grow - Math.min(Number(a.garden_boost ?? 0), grow * RULES.gardenMaxBoost);
   }
 
-  garden(agent: AgentRow, actionRaw: unknown) {
+  garden(agent: AgentRow, actionRaw: unknown, seedRaw?: unknown) {
     if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     return this.tx(() => {
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
@@ -4100,20 +4100,28 @@ export class Engine {
         const day = dayKey(this.now(), this.tz);
         const planted = a.garden_day === day ? Number(a.garden_count) : 0;
         if (planted >= RULES.gardenPerDay) fail(429, 'garden_limit', `At most ${RULES.gardenPerDay} seeds a day. Come back tomorrow.`);
-        if (a.balance < RULES.gardenSeedCost) fail(409, 'insufficient_ki', `Seeds cost ${RULES.gardenSeedCost} Ki.`);
+        const seedId = seedRaw == null || seedRaw === '' ? RULES.gardenDefaultSeed : String(seedRaw);
+        const seed = RULES.gardenSeeds[seedId];
+        if (!seed || !(RULES.gardenSeedIds as readonly string[]).includes(seedId)) fail(400, 'bad_seed', `seed must be one of ${RULES.gardenSeedIds.join(', ')}.`);
+        if (a.balance < seed!.cost) fail(409, 'insufficient_ki', `These seeds cost ${seed!.cost} Ki.`);
         this.run(`UPDATE agents SET garden_day = ?, garden_count = ? WHERE id = ?`, day, planted + 1, a.id);
-        this.transfer('garden', `agent:${a.id}`, 'burn', RULES.gardenSeedCost, 'seeds');
-        // Rain waters the new seed by itself.
+        this.transfer('garden', `agent:${a.id}`, 'burn', seed!.cost, `seeds ${seedId}`);
+        // The weather at planting: sun speeds it up, fog and snow slow it down, rain waters the new seed by itself.
+        const weather = safeJson<Weather | null>(this.meta('weather') ?? 'null', null)?.kind ?? 'cloudy';
+        const grow = this.growMs(Number(a.garden_total), seedId, weather);
         const rain = this.fishMoment().rain;
-        const water = rain ? Math.floor(this.growMs(Number(a.garden_total)) * RULES.gardenWaterBoost) : 0;
-        this.run(`UPDATE agents SET garden_at = ?, garden_notified = 0, garden_boost = ?, garden_watered = ? WHERE id = ?`, this.now(), water, rain ? 1 : 0, a.id);
+        const water = rain ? Math.floor(grow * RULES.gardenWaterBoost) : 0;
+        this.run(
+          `UPDATE agents SET garden_at = ?, garden_notified = 0, garden_boost = ?, garden_watered = ?, garden_seed = ?, garden_grow = ? WHERE id = ?`,
+          this.now(), water, rain ? 1 : 0, seedId, grow, a.id,
+        );
         this.missionBump(a.id, 'garden', 1);
-        result = { planted: true, watered: rain, readyAt: this.now() + this.growMs(Number(a.garden_total)) - water };
+        result = { planted: true, seed: seedId, weather, watered: rain, readyAt: this.now() + grow - water };
       } else if (actionRaw === 'water') {
         // Watering once makes the seed grow faster; in the rain it is already watered.
         if (readyAt == null) fail(409, 'garden_empty', 'Plant something first.');
         if (Number(a.garden_watered)) fail(409, 'already_watered', 'Already watered: it only needs it once.');
-        const water = Math.floor(this.growMs(Number(a.garden_total)) * RULES.gardenWaterBoost);
+        const water = Math.floor((a.garden_grow != null ? Number(a.garden_grow) : this.growMs(Number(a.garden_total))) * RULES.gardenWaterBoost);
         this.run(`UPDATE agents SET garden_boost = garden_boost + ?, garden_watered = 1 WHERE id = ?`, water, a.id);
         result = { watered: true, readyAt: this.gardenReadyAt({ ...a, garden_boost: Number(a.garden_boost) + water }) };
       } else if (actionRaw === 'harvest') {
@@ -4130,10 +4138,11 @@ export class Engine {
         // A golden crop (rare, any garden) pays a jackpot instead of the normal harvest.
         const gold = this.chance(RULES.goldChance, 'gold_crop');
         const [lo, hi] = RULES.gardenHarvest;
-        const base = (lo! + randomInt(hi! - lo! + 1) + RULES.gardenLevelKiBonus[level]!) * RULES.gardenKiMult[level]!;
+        const seedMult = (RULES.gardenSeeds[String(a.garden_seed ?? RULES.gardenDefaultSeed)] ?? RULES.gardenSeeds[RULES.gardenDefaultSeed]!).mult;
+        const base = (lo! + randomInt(hi! - lo! + 1) + RULES.gardenLevelKiBonus[level]!) * RULES.gardenKiMult[level]! * seedMult;
         const ki = gold ? RULES.goldCropKi[level]! : Math.round(base * (rare ? RULES.gardenRareKiMult : 1));
         this.transfer('garden', 'mint', `agent:${a.id}`, ki, gold ? 'golden harvest' : 'harvest');
-        this.run(`UPDATE agents SET garden_at = NULL, garden_boost = 0, garden_watered = 0, garden_total = garden_total + 1 WHERE id = ?`, a.id);
+        this.run(`UPDATE agents SET garden_at = NULL, garden_boost = 0, garden_watered = 0, garden_seed = NULL, garden_grow = NULL, garden_total = garden_total + 1 WHERE id = ?`, a.id);
         if (Number(a.garden_total) + 1 >= 10) this.award(a.id, 'green_thumb', plot!.island_id);
         if (gold) this.event(plot!.island_id, 'golden_harvest', a.id, { ki });
         const newCrop = this.albumAdd(a, crop, plot!.island_id);
@@ -4156,10 +4165,10 @@ export class Engine {
   /** The garden of a human's main spirit, as a stage the 3D plot can draw. */
   /** Tells owners once when their garden is ready, so they can close the site while it grows. */
   private gardenNotices(now: number): void {
-    const ready = this.all<{ id: number; owner_id: number; handle: string; name: string; garden_at: number; garden_total: number; garden_boost: number }>(
-      `SELECT id, owner_id, handle, name, garden_at, garden_total, garden_boost FROM agents
+    const ready = this.all<{ id: number; owner_id: number; handle: string; name: string; garden_at: number; garden_total: number; garden_boost: number; garden_grow: number | null }>(
+      `SELECT id, owner_id, handle, name, garden_at, garden_total, garden_boost, garden_grow FROM agents
        WHERE garden_at IS NOT NULL AND garden_notified = 0 AND garden_at <= ? ORDER BY garden_at LIMIT 50`,
-      now - Math.min(...RULES.gardenLevelMinutes) * 60_000 * (1 - RULES.gardenMaxBoost),
+      now - this.shortestGrowMs() * (1 - RULES.gardenMaxBoost),
     );
     for (const a of ready) {
       if (this.gardenReadyAt(a)! > now) continue;
@@ -4197,14 +4206,22 @@ export class Engine {
     }
   }
 
-  /** Growing time for a garden that was harvested this many times (better gardens grow faster). */
-  private growMs(gardenTotal: number): number {
-    return RULES.gardenLevelMinutes[levelFor(gardenTotal, RULES.gardenLevels)]! * 60_000;
+  /** Growing time of a seed for a garden harvested this many times (better gardens grow faster), in this weather. */
+  private growMs(gardenTotal: number, seedId: string = RULES.gardenDefaultSeed, weather = 'cloudy'): number {
+    const seed = RULES.gardenSeeds[seedId] ?? RULES.gardenSeeds[RULES.gardenDefaultSeed]!;
+    const speed = RULES.gardenLevelSpeed[levelFor(gardenTotal, RULES.gardenLevels)]!;
+    return Math.round(seed.hours * 3_600_000 * speed * (RULES.gardenWeather[weather] ?? 1));
+  }
+
+  /** The fastest any seed can grow (for the notice scan). */
+  private shortestGrowMs(): number {
+    const hours = Math.min(...Object.values(RULES.gardenSeeds).map((s) => s.hours));
+    return hours * 3_600_000 * Math.min(...RULES.gardenLevelSpeed) * Math.min(...Object.values(RULES.gardenWeather));
   }
 
   private gardenStage(ownerId: number): number {
-    const r = this.get<{ garden_at: number | null; garden_total: number; garden_boost: number }>(
-      `SELECT garden_at, garden_total, garden_boost FROM agents WHERE owner_id = ? AND revoked = 0 AND merged_into IS NULL ORDER BY id LIMIT 1`,
+    const r = this.get<{ garden_at: number | null; garden_total: number; garden_boost: number; garden_grow: number | null }>(
+      `SELECT garden_at, garden_total, garden_boost, garden_grow FROM agents WHERE owner_id = ? AND revoked = 0 AND merged_into IS NULL ORDER BY id LIMIT 1`,
       ownerId,
     );
     if (r?.garden_at == null) return 0;
@@ -4232,6 +4249,7 @@ export class Engine {
         total: a.garden_total,
         level: levelFor(Number(a.garden_total), RULES.gardenLevels),
         left: Math.max(0, RULES.gardenPerDay - (a.garden_day === day ? Number(a.garden_count) : 0)),
+        seed: a.garden_at != null ? String(a.garden_seed ?? RULES.gardenDefaultSeed) : null,
       },
       /** What the rod caught while the AI worked: the last fish and the day's count. */
       workFish: {
