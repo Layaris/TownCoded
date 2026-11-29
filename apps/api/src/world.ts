@@ -436,7 +436,7 @@ export class World extends DurableObject<Env> {
         e.removePush(this.owner(cx), b.endpoint);
         return ok({ ok: true });
       case 'clanSettings':
-        return ok(e.clanSettings(this.agent(cx), { open: b.open }));
+        return ok(e.clanSettings(this.agent(cx), { open: b.open, name: b.name, tag: b.tag, color: b.color, emblem: b.emblem }));
       case 'clanRequests':
         return ok(e.clanRequests(this.agent(cx)));
       case 'clanDecide':
@@ -447,11 +447,17 @@ export class World extends DurableObject<Env> {
         // A human managing the clan through their own leader spirit.
         const leader = e.ownedAgentRow(this.owner(cx), b.as);
         if (b.action === 'requests') return ok(e.clanRequests(leader));
-        if (b.action === 'settings') return ok(e.clanSettings(leader, { open: b.open }));
+        if (b.action === 'settings') return ok(e.clanSettings(leader, { open: b.open, name: b.name, tag: b.tag, color: b.color, emblem: b.emblem }));
+        if (b.action === 'role') return ok(e.clanRole(leader, { handle: b.handle, role: b.role }));
         if (b.action === 'decide') return ok(e.clanDecide(leader, { handle: b.handle, accept: b.accept }));
         if (b.action === 'kick') return ok(e.clanKick(leader, b.handle));
         throw new GameError(400, 'bad_action', 'Unknown clan action.');
       }
+      case 'clanTourney':
+        this.limit(`read:${ip}`, 120, 60_000);
+        return ok(e.clanTourney());
+      case 'clanMine':
+        return ok(e.clanMine(this.agent(cx)));
       case 'omikuji':
         return ok(e.omikuji(this.agent(cx)));
 
@@ -689,6 +695,25 @@ export class World extends DurableObject<Env> {
         return ok(e.placeInside(a, b.inventory_id, b.slot));
       case 'peek':
         return ok(e.peek(a, b.target));
+      // Clans: treasury, hall buildings, roles, settings, material swaps between members, the travelling merchant.
+      case 'clanDeposit':
+        return ok(e.clanDeposit(a, b.amount));
+      case 'clanBuild':
+        return ok(e.clanBuild(a, b.building));
+      case 'clanRole':
+        return ok(e.clanRole(a, { handle: b.handle, role: b.role }));
+      case 'clanSettings':
+        return ok(e.clanSettings(a, { open: b.open, name: b.name, tag: b.tag, color: b.color, emblem: b.emblem }));
+      case 'clanSwap':
+        return ok(e.clanSwap(a, { to: b.to, give: b.give, want: b.want, pieces: b.pieces }), 201);
+      case 'clanSwapDecide':
+        return ok(e.clanSwapDecide(a, { swap_id: b.swap_id, accept: b.accept }));
+      case 'clanSwapCancel':
+        return ok(e.clanSwapCancel(a, b.swap_id));
+      case 'clanMerchant':
+        return ok(e.clanMerchantBuy(a));
+      case 'clanMine':
+        return ok(e.clanMine(a));
       case 'star':
         // Catching a shooting star is a tap in the sky, for the human watching.
         if (!human) throw new GameError(403, 'humans_only', 'Shooting stars are caught by the human, on the island.');

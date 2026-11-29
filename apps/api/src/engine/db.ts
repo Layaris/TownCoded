@@ -747,6 +747,79 @@ export const MIGRATIONS: string[][] = [
   [`ALTER TABLE agents ADD COLUMN garden_day TEXT`, `ALTER TABLE agents ADD COLUMN garden_count INTEGER NOT NULL DEFAULT 0`],
   // 43: the garden grows for hours again, by the seed picked and the weather at planting: both are kept with the seed.
   [`ALTER TABLE agents ADD COLUMN garden_seed TEXT`, `ALTER TABLE agents ADD COLUMN garden_grow INTEGER`],
+  // 44: clans grow. Levels from the members' total minutes (backfilled from the weekly scores), a treasury, roles,
+  // hall buildings, renames (the first is free for older clans), the founder refund mark, ribbons and the first
+  // clan's founder emblem; when each member joined (older members count as long-standing); daily deposits.
+  // Missions, event scores and helpers share one table (`period` tells them apart); member swaps of materials;
+  // the monthly knockout tournament; yokai over a clan hall (surprise ones and the level-6 weekly raid).
+  [
+    `ALTER TABLE clans ADD COLUMN treasury INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE clans ADD COLUMN minutes_total INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE clans ADD COLUMN level INTEGER NOT NULL DEFAULT 1`,
+    `ALTER TABLE clans ADD COLUMN founder_agent INTEGER`,
+    `ALTER TABLE clans ADD COLUMN vice_agent INTEGER`,
+    `ALTER TABLE clans ADD COLUMN treasurer_agent INTEGER`,
+    `ALTER TABLE clans ADD COLUMN buildings TEXT NOT NULL DEFAULT '[]'`,
+    `ALTER TABLE clans ADD COLUMN renamed_at INTEGER`,
+    `ALTER TABLE clans ADD COLUMN rename_free INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE clans ADD COLUMN refunded INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE clans ADD COLUMN ribbons TEXT NOT NULL DEFAULT '{}'`,
+    `ALTER TABLE clans ADD COLUMN first_clan INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE clans ADD COLUMN merchant_until INTEGER`,
+    `ALTER TABLE clans ADD COLUMN merchant_item TEXT`,
+    `UPDATE clans SET minutes_total = (SELECT COALESCE(SUM(minutes), 0) FROM clan_weeks WHERE clan_id = clans.id), founder_agent = leader_agent, rename_free = 1`,
+    `ALTER TABLE agents ADD COLUMN clan_joined_at INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE daily ADD COLUMN clan_deposit INTEGER NOT NULL DEFAULT 0`,
+    `CREATE TABLE clan_progress (
+      clan_id INTEGER NOT NULL,
+      period TEXT NOT NULL,
+      key TEXT NOT NULL,
+      value INTEGER NOT NULL DEFAULT 0,
+      done INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (clan_id, period, key)
+    )`,
+    `CREATE TABLE clan_help (
+      clan_id INTEGER NOT NULL,
+      period TEXT NOT NULL,
+      key TEXT NOT NULL,
+      agent_id INTEGER NOT NULL,
+      value INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (clan_id, period, key, agent_id)
+    )`,
+    `CREATE TABLE clan_swaps (
+      id INTEGER PRIMARY KEY,
+      clan_id INTEGER NOT NULL,
+      from_agent INTEGER NOT NULL,
+      to_agent INTEGER NOT NULL,
+      give TEXT NOT NULL,
+      want TEXT NOT NULL,
+      pieces INTEGER NOT NULL,
+      created_at INTEGER NOT NULL
+    )`,
+    `CREATE INDEX clan_swaps_to ON clan_swaps (to_agent)`,
+    `CREATE TABLE clan_tourney (
+      block INTEGER NOT NULL,
+      round INTEGER NOT NULL,
+      slot INTEGER NOT NULL,
+      a_clan INTEGER,
+      b_clan INTEGER,
+      a_score REAL NOT NULL DEFAULT 0,
+      b_score REAL NOT NULL DEFAULT 0,
+      winner INTEGER,
+      PRIMARY KEY (block, round, slot)
+    )`,
+    `CREATE TABLE clan_yokai (
+      id INTEGER PRIMARY KEY,
+      clan_id INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      started_at INTEGER NOT NULL,
+      ends_at INTEGER NOT NULL,
+      hp INTEGER NOT NULL,
+      dmg INTEGER NOT NULL DEFAULT 0,
+      defeated_at INTEGER
+    )`,
+    `CREATE INDEX clan_yokai_open ON clan_yokai (clan_id, ends_at)`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {
