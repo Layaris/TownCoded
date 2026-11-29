@@ -15,6 +15,20 @@ export interface AiKey {
   hook?: number;
   /** Its "finished" and "stopped" notices are on (the human can silence one AI alone). */
   notify?: boolean;
+  /** Estimated end of its plan's usage window, while one is open. */
+  windowEndsAt?: number | null;
+  /** Next weekly reset of its plan, as its human set it. */
+  weekResetAt?: number | null;
+}
+
+/** Next time (after now) that falls on `weekday` (0 = Sunday) at `hour`:00 on this device's clock. */
+function nextLocal(weekday: number, hour: number): number {
+  const d = new Date();
+  d.setMinutes(0, 0, 0);
+  d.setHours(hour);
+  d.setDate(d.getDate() + ((weekday - d.getDay() + 7) % 7));
+  if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 7);
+  return d.getTime();
 }
 
 /** The AIs linked to one spirit: name them, give one a new key, unlink, or link another AI. */
@@ -26,6 +40,11 @@ export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: bo
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [howTo, setHowTo] = useState(false);
+  const [resetFor, setResetFor] = useState<number | null>(null);
+  const [resetDay, setResetDay] = useState(1);
+  const [resetHour, setResetHour] = useState(9);
+  const time = (at: number) => new Date(at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+  const weekday = (at: number) => new Date(at).toLocaleDateString(lang, { weekday: 'long' });
   const [copied, setCopied] = useState(false);
   const prompt = t.hero.prompt(location.origin);
 
@@ -76,6 +95,62 @@ export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: bo
                     {(key.hook ?? 0) >= CLAUDE_HOOK_VERSION ? k.hookOk : (key.hook ?? 0) >= CLAUDE_HOOK_REQUIRED ? k.hookCredits : k.hookOld}
                   </span>
                 )}
+                {key.windowEndsAt != null && (
+                  <span className="faint" style={{ display: 'block', fontSize: 12 }}>
+                    ⏳ {k.windowEnds(time(key.windowEndsAt))}
+                  </span>
+                )}
+                {key.weekResetAt != null && (
+                  <span className="faint" style={{ display: 'block', fontSize: 12 }}>
+                    🗓️ {k.weekResetAt(weekday(key.weekResetAt), time(key.weekResetAt))}
+                  </span>
+                )}
+                {resetFor === key.id && (
+                  <span className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6, fontSize: 13 }}>
+                    <span>{k.weekResetAsk}</span>
+                    <select className="input" style={{ width: 'auto' }} value={resetDay} onChange={(e) => setResetDay(Number(e.target.value))} aria-label={k.weekResetDay}>
+                      {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                        <option key={d} value={d}>
+                          {new Date(2026, 10, 29 + d).toLocaleDateString(lang, { weekday: 'long' })}
+                        </option>
+                      ))}
+                    </select>
+                    <select className="input" style={{ width: 'auto' }} value={resetHour} onChange={(e) => setResetHour(Number(e.target.value))} aria-label={k.weekResetHour}>
+                      {Array.from({ length: 24 }, (_, h) => (
+                        <option key={h} value={h}>
+                          {String(h).padStart(2, '0')}:00
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      className="btn small primary"
+                      onClick={() =>
+                        run(async () => {
+                          await api.post('/session/ai/week-reset', { id: key.id, at: nextLocal(resetDay, resetHour) });
+                          setResetFor(null);
+                        })
+                      }
+                    >
+                      {t.me.save}
+                    </button>
+                    {key.weekResetAt != null && (
+                      <button
+                        className="btn small"
+                        onClick={() =>
+                          run(async () => {
+                            await api.post('/session/ai/week-reset', { id: key.id, at: null });
+                            setResetFor(null);
+                          })
+                        }
+                      >
+                        {k.weekResetOff}
+                      </button>
+                    )}
+                    <span className="faint" style={{ display: 'block', width: '100%', fontSize: 12 }}>
+                      {k.weekResetHint}
+                    </span>
+                  </span>
+                )}
               </span>
               <span className="row" style={{ gap: 4 }}>
                 <button
@@ -86,6 +161,23 @@ export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: bo
                   onClick={() => run(() => api.post('/session/ai/notify', { id: key.id, on: key.notify === false }))}
                 >
                   {key.notify === false ? '🔕' : '🔔'}
+                </button>
+                <button
+                  className="btn small"
+                  title={k.weekResetSet}
+                  aria-label={k.weekResetSet}
+                  aria-expanded={resetFor === key.id}
+                  onClick={() => {
+                    if (resetFor === key.id) return setResetFor(null);
+                    if (key.weekResetAt != null) {
+                      const d = new Date(key.weekResetAt);
+                      setResetDay(d.getDay());
+                      setResetHour(d.getHours());
+                    }
+                    setResetFor(key.id);
+                  }}
+                >
+                  🗓️
                 </button>
                 <button
                   className="btn small"

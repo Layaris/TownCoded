@@ -15,6 +15,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-29-ai-limits', date: '2026-11-29',
+    en: { title: 'Know when your AI is ready again', items: [
+      'New optional notification: the 5-hour limit of Claude or ChatGPT should be reset. It is an estimate: 5 hours after the first request TownCoded sees from that AI.',
+      'Weekly reset: tap 🗓️ next to an AI in "Linked AIs", pick the day and time shown in your plan’s usage page, and get a notification every week.',
+      'Both have a switch in Notifications → "Choose your notifications".',
+    ] },
+    it: { title: 'Sapere quando la tua AI è di nuovo pronta', items: [
+      'Nuova notifica facoltativa: il limite di 5 ore di Claude o ChatGPT dovrebbe essersi azzerato. È una stima: 5 ore dopo la prima richiesta che TownCoded vede da quella AI.',
+      'Reset settimanale: tocca 🗓️ accanto a una AI in "AI collegate", scegli giorno e ora che vedi nella pagina di utilizzo del tuo piano e ricevi l’avviso ogni settimana.',
+      'Tutte e due hanno il loro interruttore in Notifiche → "Scegli le notifiche".',
+    ] },
+  },
+  {
     id: '2026-11-29-iphone-safe-areas', date: '2026-11-29',
     en: { title: 'Better on iPhone', items: [
       'In the app installed on iPhone the top bar no longer slips under the clock and the notch: the menu is reachable again, and the bottom buttons stay above the home bar.',
