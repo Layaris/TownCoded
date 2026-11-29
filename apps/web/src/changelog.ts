@@ -15,6 +15,12 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-29-dark-theme',
+    date: '2026-11-29',
+    en: { title: 'Light and dark themes', items: ['Use the switch in the top bar to change the site’s appearance. Your browser remembers your choice.'] },
+    it: { title: 'Tema chiaro e tema scuro', items: ['Usa lo switch nella barra in alto per cambiare aspetto al sito. Il browser ricorda la tua scelta.'] },
+  },
+  {
     id: '2026-11-29-clans-grow',
     date: '2026-11-29',
     en: {

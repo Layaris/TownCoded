@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLang } from '../i18n';
 import { usePath } from '../router';
 import { graphicsAssets } from '../three/graphics';
+import { useTheme } from '../theme';
 
 export function BrandMark() {
   return (
@@ -95,6 +96,8 @@ function HudScroller({ children }: { children: ReactNode }) {
  */
 export function TopNav({ overlay = false, hud, actions, illustrated = false }: { overlay?: boolean; hud?: ReactNode; actions?: ReactNode; illustrated?: boolean }) {
   const { t } = useLang();
+  const { theme, toggle } = useTheme();
+  const dark = theme === 'dark';
   const path = usePath();
   const cls = (p: string) => (path.startsWith(p) ? 'active' : undefined);
   const [menu, setMenu] = useState(false);
@@ -106,7 +109,7 @@ export function TopNav({ overlay = false, hud, actions, illustrated = false }: {
           {illustrated ? (
             <picture className="island-brand">
               <source media="(max-width: 850px)" srcSet={`${graphicsAssets}/brand/towncoded-marchio.png`} />
-              <img src={`${graphicsAssets}/brand/towncoded-logo.png`} alt="TownCoded" />
+              <img src={`${graphicsAssets}/brand/towncoded-logo${dark ? '-scuro' : ''}.png`} alt="TownCoded" />
             </picture>
           ) : <><BrandMark />Town<b>Coded</b></>}
         </a>
@@ -137,10 +140,17 @@ export function TopNav({ overlay = false, hud, actions, illustrated = false }: {
         <LangSwitch />
       </nav>
       {actions && <div className="island-nav-actions">{actions}</div>}
-      {/* Phones (and the island at every width): the site links and the language live in this menu. */}
-      <button type="button" className="nav-menu-btn" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label={t.nav.menu}>
-        ☰<span className="nav-menu-label"> {t.nav.menu}</span>
-      </button>
+      <div className="nav-controls">
+        <button type="button" className="theme-switch" role="switch" aria-label={t.nav.darkTheme} aria-checked={dark}
+          title={dark ? t.nav.useLight : t.nav.useDark} onClick={toggle}>
+          <span className="theme-switch-icon" aria-hidden="true">{dark ? '☾' : '☀'}</span>
+          <span className="theme-switch-label" aria-hidden="true">{dark ? t.nav.dark : t.nav.light}</span>
+        </button>
+        {/* Phones and the island put site links and language in this menu. */}
+        <button type="button" className="nav-menu-btn" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label={t.nav.menu}>
+          ☰<span className="nav-menu-label"> {t.nav.menu}</span>
+        </button>
+      </div>
       {menu && (
         <div className="nav-menu panel" role="menu">
           <a href="/world">{t.nav.world}</a>

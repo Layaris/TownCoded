@@ -1,0 +1,158 @@
+.nav-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.theme-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 4px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-solid);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.theme-switch:hover { border-color: var(--sakura); }
+.theme-switch:focus-visible { outline: 2px solid var(--sakura); outline-offset: 3px; }
+.theme-switch-icon { font-size: 18px; line-height: 1; }
+@media (max-width: 900px) {
+  .theme-switch-label { display: none; }
+}
+@media (max-width: 720px) {
+  .theme-switch { min-width: 44px; min-height: 44px; padding: 4px; }
+}
+
+:root[data-theme="dark"] {
+  --night-bg: #121724;
+  --night-panel: #1b2333;
+  --night-raised: #252e40;
+  --night-hover: #323e53;
+  --night-line: #3d4961;
+  --night-text: #f2eef7;
+  --night-dim: #c2c9dc;
+  --night-faint: #a9b4cd;
+  --night-rose: #f6b1c3;
+  --night-gold: #f4d394;
+  --night-mint: #9ce0c9;
+  --night-sky: #a7cfff;
+  --night-violet: #d0b8ff;
+}
+
+:root[data-theme="dark"],
+:root[data-theme="dark"] .town-paper,
+:root[data-theme="dark"] .world-page.diorama-look,
+:root[data-theme="dark"] body:has(.diorama-look) .island-chat-dock {
+  --bg: var(--night-bg);
+  --bg-2: var(--night-raised);
+  --panel: var(--night-panel);
+  --panel-solid: var(--night-panel);
+  --line: var(--night-line);
+  --line-strong: #67748c;
+  --text: var(--night-text);
+  --dim: var(--night-dim);
+  --muted: var(--night-dim);
+  --faint: var(--night-faint);
+  --sakura: var(--night-rose);
+  --sakura-2: var(--night-rose);
+  --gold: var(--night-gold);
+  --mint: var(--night-mint);
+  --sky: var(--night-sky);
+  --violet: var(--night-violet);
+  --danger: #ff9da8;
+  --ok: var(--night-mint);
+  --shadow: 0 12px 30px #080b1659;
+  color-scheme: dark;
+}
+
+:root[data-theme="dark"] body.town-paper {
+  background: radial-gradient(ellipse at 86% 4%, #2b243b, transparent 36rem), var(--bg);
+}
+:root[data-theme="dark"] .world-page.diorama-look { background: var(--bg); color: var(--text); }
+:root[data-theme="dark"] :is(.town-paper, .diorama-look) :is(.topnav, .nav-menu, .side .panel, .islands-bar, .chapter-index, .prompt-box, footer.site),
+:root[data-theme="dark"] body:has(.diorama-look) .island-chat-dock {
+  background: var(--panel-solid);
+  border-color: var(--line);
+  color: var(--text);
+}
+:root[data-theme="dark"] :is(.town-paper, .diorama-look) :is(.topnav .panel, .topnav .nav-menu-btn, .side .btn),
+:root[data-theme="dark"] .town-paper :is(.btn, .chip, .rank-card, .manage, .status-tag, .profile .badge, .credit-card, .islet-layout, .prompt-row code),
+:root[data-theme="dark"] .diorama-look .side .hint {
+  background: var(--bg-2);
+  border-color: var(--line);
+  color: var(--text);
+}
+:root[data-theme="dark"] :is(.town-paper, .diorama-look) :is(.btn:hover, .side .resident:hover, .nav-menu a:hover, .nav-menu a:focus-visible, .navlinks a:hover, .navlinks a.active),
+:root[data-theme="dark"] .town-paper :is(.langswitch button[aria-pressed="true"], .tbl tr:hover td) {
+  background: var(--night-hover);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+:root[data-theme="dark"] :is(.town-paper, .diorama-look) .btn.primary {
+  background: var(--night-rose);
+  border-color: var(--night-rose);
+  color: #281c2a;
+  box-shadow: 0 2px 0 #a46176;
+}
+:root[data-theme="dark"] :is(.town-paper, .diorama-look) .btn.primary:hover { background: #ffcad6; }
+:root[data-theme="dark"] .town-paper .btn.danger { color: var(--danger); border-color: var(--danger); }
+:root[data-theme="dark"] .town-paper :is(.btn, a, .input):focus-visible { outline-color: var(--sakura); }
+:root[data-theme="dark"] :is(.town-paper, .diorama-look) :is(.navlinks a, .nav-menu a) { color: var(--dim); }
+:root[data-theme="dark"] :is(.town-paper, .diorama-look) .tutorial-link {
+  background: var(--bg-2);
+  border-color: var(--line);
+  color: var(--gold);
+}
+:root[data-theme="dark"] .diorama-look .side .resident .meta span { color: var(--sky) !important; }
+:root[data-theme="dark"] :is(.town-paper, .island-chat-dock) .input {
+  background: var(--bg);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+:root[data-theme="dark"] .town-paper :is(.bar, .langswitch, .tbl th, .hero .chip) { background: var(--bg-2); }
+:root[data-theme="dark"] .town-paper .rank-letter { color: var(--sakura) !important; }
+:root[data-theme="dark"] .town-paper :is(.profile .badge.locked, .islet-mini > div.locked) { color: var(--dim); background: var(--bg-2); }
+:root[data-theme="dark"] .town-paper .daily-tile.current { border-color: var(--sakura); }
+:root[data-theme="dark"] .town-paper :is(.avatar-stage, .look-preview, .interior-stage) {
+  background: radial-gradient(ellipse at 48% 39%, #475573, #242c43);
+}
+:root[data-theme="dark"] .town-paper .hero-shade {
+  background: linear-gradient(90deg, #121724 0%, #121724eb 38%, #12172435 84%), linear-gradient(0deg, #121724 0%, transparent 24%);
+}
+:root[data-theme="dark"] .town-paper .hero h1 { color: var(--text); }
+:root[data-theme="dark"] .town-paper .hero :is(p.lead, .kicker) { color: var(--dim); }
+@media (max-width: 640px) {
+  :root[data-theme="dark"] .town-paper .hero-shade {
+    background: linear-gradient(120deg, #121724f5 10%, #121724e0 60%, #12172499), linear-gradient(0deg, #121724, transparent 19%);
+  }
+}
+:root[data-theme="dark"] :is(.town-paper, .island-chat-dock) .chat-msg { background: var(--bg-2); color: var(--text); }
+:root[data-theme="dark"] :is(.town-paper, .island-chat-dock) .chat-msg.mine { background: #25433e; color: var(--text); }
+:root[data-theme="dark"] .island-chat-dock .chat-meta a { color: var(--sakura); }
+:root[data-theme="dark"] .town-paper .spirit-rank { color: var(--sakura); }
+:root[data-theme="dark"] .town-paper .spirit-sections .btn { background: var(--bg-2); color: var(--text); }
+:root[data-theme="dark"] .town-paper .spirit-sections .btn[aria-expanded="true"] { background: #513447; color: var(--text); border-color: #a46b87; }
+:root[data-theme="dark"] .town-paper :is(.rank-path[data-closer="true"], .hook-status [data-hook="recent"], .islet-mini > div:not(.locked)) {
+  color: var(--mint);
+  background: #25433e;
+}
+:root[data-theme="dark"] .town-paper :is(.hook-status [data-hook="old"]) { color: var(--danger); background: #472a39; }
+:root[data-theme="dark"] .town-paper :is(.credit-trial, .hook-status [data-hook="optional"], .milestone-icon) {
+  color: var(--gold);
+  background: #473923;
+}
+:root[data-theme="dark"] .town-paper .islet-steps { color: var(--gold); }
+:root[data-theme="dark"] .town-paper .islet-spots > span { background: var(--bg); border-color: var(--mint); }
+:root[data-theme="dark"] .town-paper .islet-spots [data-used="true"] { background: #51795d; }
+:root[data-theme="dark"] .town-paper :is(.rarity-rare, .aura-rare) { color: var(--sky); }
+:root[data-theme="dark"] .town-paper :is(.rarity-epic, .aura-epic) { color: var(--gold); }
+:root[data-theme="dark"] .town-paper :is(.rarity-legendary, .aura-legendary) { color: var(--violet); }
+:root[data-theme="dark"] .diorama-tools button[aria-pressed="true"] { background: var(--night-text); color: #253247; }

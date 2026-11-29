@@ -2,8 +2,10 @@ import { Component, StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { LangProvider, strings } from './i18n';
+import { ThemeProvider } from './theme';
 import './styles.css';
 import './town-paper.css';
+import './theme-dark.css';
 
 const RELOADED = 'tc_reloaded_after_deploy';
 
@@ -59,7 +61,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Crash>
       <LangProvider>
-        <App />
+        <ThemeProvider>
+          <App />
+        </ThemeProvider>
       </LangProvider>
     </Crash>
   </StrictMode>,

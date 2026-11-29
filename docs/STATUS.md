@@ -4,6 +4,8 @@ _Last update: 2026-11-29_
 
 ## Done
 
+- **Light and dark themes** share the top-bar switch. The light palette remains the default, and the browser remembers the selected palette for pages, island panels and dialogs.
+
 - **Clans that grow** (owner's yes to the whole clan plan, 2026-11-29): migration 45. Levels from the members' hours
   (`clans.minutes_total`, backfilled from `clan_weeks`; `RULES.clanLevelHours` 0/100/300/700/1500/3000): level 2 refunds
   the founding to `founder_agent`, levels 3-6 pay `clanLevelKi` + an item to members with perks. Perks and prizes need

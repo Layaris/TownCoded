@@ -163,7 +163,7 @@ body:has(.diorama-look) .island-chat-dock {
     overflow-x: auto;
   }
   .diorama-look .topnav:has(.island-nav-actions) .island-nav-actions { grid-column: 2; grid-row: 1; }
-  .diorama-look .topnav:has(.island-nav-actions) .nav-menu-btn { grid-column: 3; grid-row: 1; }
+  .diorama-look .topnav:has(.island-nav-actions) .nav-controls { grid-column: 3; grid-row: 1; }
   .island-chat-trigger { min-height: 44px; min-width: 44px; padding: 7px 10px; }
   .island-chat-label { display: none; }
   .diorama-look .world-canvas { top: 101px; }
