@@ -135,12 +135,12 @@
   transform: skewY(-25deg);
 }
 body:has(.diorama-look) .island-chat-dock {
-  top: 72px;
+  top: calc(72px + var(--sat));
   bottom: auto;
   left: auto;
   right: 16px;
   z-index: 45;
-  height: min(520px, calc(100dvh - 105px));
+  height: min(520px, calc(100dvh - 105px - var(--sat) - var(--sab)));
   background: #fcf8f0;
   border-color: #ded4ca;
   color: #23373c;
@@ -149,7 +149,7 @@ body:has(.diorama-look) .island-chat-dock {
   --line: #d9cdd1;
 }
 @media (min-width: 1061px) {
-  body:has(.diorama-look) .daily-fab { right: 351px; bottom: 88px; }
+  body:has(.diorama-look) .daily-fab { right: calc(351px + var(--sar)); bottom: calc(88px + var(--sab)); }
 }
 @media (max-width: 720px) {
   .diorama-look .topnav:has(.island-nav-actions) {
@@ -172,10 +172,10 @@ body:has(.diorama-look) .island-chat-dock {
   .diorama-look .diorama-heading { top: 115px; }
   .diorama-look .selected-card { top: 101px; }
   body:has(.diorama-look) .island-chat-dock {
-    top: 100px;
-    right: 9px;
-    width: calc(100vw - 18px);
-    height: min(540px, calc(100dvh - 114px));
+    top: calc(100px + var(--sat));
+    right: calc(9px + var(--sar));
+    width: calc(100vw - 18px - var(--sal) - var(--sar));
+    height: min(540px, calc(100dvh - 114px - var(--sat) - var(--sab)));
   }
 }
 .diorama-look[data-sky="night"] .world-canvas {

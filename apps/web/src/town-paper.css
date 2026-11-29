@@ -71,7 +71,7 @@
 .town-paper .page .btn { white-space: normal; min-height: 40px; }
 .town-paper .chapter-index {
   position: sticky;
-  top: 64px;
+  top: calc(64px + var(--sat));
   z-index: 3;
   padding: 12px;
   display: flex;

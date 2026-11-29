@@ -1,5 +1,5 @@
 import { useCompact } from '../useCompact';
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -105,9 +105,36 @@ export function placeAgents(world: WorldSnapshot): Placed[] {
   });
 }
 
+/** Fresh 3D views after a lost graphics context, at most this many per page. */
+const MAX_REVIVALS = 5;
+
 export function WorldScene(props: SceneProps) {
+  // iPhone drops the WebGL context of an installed app sent to the background or short on memory, and
+  // rarely gives it back: the island then shows only its empty backdrop. A new Canvas gets a new context.
+  const [generation, setGeneration] = useState(0);
+  const lost = useRef(false);
+  const revive = useCallback(() => {
+    if (!lost.current || document.visibilityState !== 'visible') return;
+    lost.current = false;
+    setGeneration((g) => (g < MAX_REVIVALS ? g + 1 : g));
+  }, []);
+  useEffect(() => {
+    document.addEventListener('visibilitychange', revive);
+    window.addEventListener('pageshow', revive);
+    return () => {
+      document.removeEventListener('visibilitychange', revive);
+      window.removeEventListener('pageshow', revive);
+    };
+  }, [revive]);
   return (
     <Canvas
+      key={generation}
+      onCreated={({ gl }) => {
+        gl.domElement.addEventListener('webglcontextlost', () => {
+          lost.current = true;
+          setTimeout(revive, 1200);
+        }, { once: true });
+      }}
       shadows
       dpr={[1, 1.75]}
       camera={{ fov: 38, position: props.mode === 'preview' ? [34, 20, 34] : [30, 24, 30], near: 0.5, far: 600 }}

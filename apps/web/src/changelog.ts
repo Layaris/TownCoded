@@ -15,6 +15,17 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-29-iphone-safe-areas', date: '2026-11-29',
+    en: { title: 'Better on iPhone', items: [
+      'In the app installed on iPhone the top bar no longer slips under the clock and the notch: the menu is reachable again, and the bottom buttons stay above the home bar.',
+      'If the phone takes the 3D view away while the app is in the background, the island comes back by itself instead of an empty sky.',
+    ] },
+    it: { title: 'Meglio su iPhone', items: [
+      'Nell’app installata su iPhone la barra in alto non finisce più sotto l’orologio e il notch: il menu si raggiunge di nuovo, e i tasti in basso restano sopra la barra Home.',
+      'Se il telefono toglie la vista 3D mentre l’app è in background, l’isola torna da sola invece di un cielo vuoto.',
+    ] },
+  },
+  {
     id: '2026-11-29-quick-turns', date: '2026-11-29',
     en: { title: 'Fairer anti-cheat', items: [
       'Quick back-and-forth with your AI (many short tasks in a row) no longer triggers the anti-cheat: those flags have been lifted and earnings are back to normal.',
