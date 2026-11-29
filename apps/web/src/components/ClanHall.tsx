@@ -271,7 +271,7 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
               ))}
           </div>
         )}
-        <Progress value={clan.fireworks.minutes} goal={clan.fireworks.goal} done={clan.fireworks.done} label={`🎆 ${h.fireworks(clan.fireworks.minutes, clan.fireworks.goal)}`} />
+        <Progress value={Math.floor(clan.fireworks.minutes / 60)} goal={clan.fireworks.goal / 60} done={clan.fireworks.done} label={`🎆 ${h.fireworks(clan.fireworks.minutes, clan.fireworks.goal)}`} />
         {clan.fishCup.active && <p style={{ margin: 0 }}>🎣 {h.fishCup(clan.fishCup.kg)}</p>}
         <ul className="faint" style={{ margin: 0, paddingLeft: 20, fontSize: 13 }}>
           {h.eventList.map((e, i) => (

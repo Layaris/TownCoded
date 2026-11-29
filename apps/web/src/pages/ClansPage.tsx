@@ -110,7 +110,6 @@ function ClanView({ tag }: { tag: string }) {
         </div>
         <span className="chip">{clan.open ? (lang === 'it' ? 'aperto a tutti' : 'open to all') : lang === 'it' ? '🔒 su invito del capo' : '🔒 leader approves'}</span>
       </div>
-      <ClanHall clan={clan} onChange={() => void load()} />
       <WarCard war={clan.war} tag={clan.tag} />
       <div className="stats">
         <div className="stat panel">
@@ -154,6 +153,9 @@ function ClanView({ tag }: { tag: string }) {
             })}
           </tbody>
         </table>
+      </div>
+      <div style={{ marginTop: 16 }}>
+        <ClanHall clan={clan} onChange={() => void load()} />
       </div>
       <p className="faint" style={{ marginTop: 16, fontSize: 14 }}>
         {lang === 'it'

@@ -447,6 +447,20 @@ describe('phase 2 routes', () => {
     expect([201, 402]).toContain(clan.status);
     const list = (await (await req('/api/v1/clans')).json()) as { clans: unknown[] };
     expect(Array.isArray(list.clans)).toBe(true);
+    if (clan.status === 201) {
+      // Settings change only what is sent; the clan hall and its actions are reachable over HTTP.
+      const set = await req('/api/v1/clans/settings', { method: 'POST', json: { color: '#30a46c' }, headers: authA });
+      expect(set.status).toBe(200);
+      expect(((await set.json()) as { open: boolean }).open).toBe(true);
+      const page = (await (await req('/api/v1/clans/NOWL')).json()) as { level: number; treasury: number; daily: { id: string } };
+      expect(page.level).toBe(1);
+      expect(page.daily.id).toMatch(/^d_/);
+      const mine = (await (await req('/api/v1/clans/mine', { headers: authA })).json()) as { role: string };
+      expect(mine.role).toBe('leader');
+      const dep = await req('/api/v1/act', { method: 'POST', json: { action: 'clanDeposit', amount: 5 }, headers: authA });
+      expect([200, 402]).toContain(dep.status);
+    }
+    expect((await req('/api/v1/clans/tourney')).status).toBe(200);
     const greet = await req('/api/v1/emotes', { method: 'POST', json: { emote: 'wave', to: b.handle }, headers: authA });
     expect(greet.status).toBe(200);
     const cat = (await (await req('/api/v1/catalog')).json()) as { achievements: unknown[]; capsuleOdds: Record<string, number> };
