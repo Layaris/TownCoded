@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { familiarFor, familiarName, familiarStage, ACHIEVEMENTS, ARCHETYPES, EMBLEM_ICON, homeName, ITEM_BY_ID, RANKS, TRADES, nextRank, type ClanEmblem } from '@towncoded/shared';
+import { familiarFor, familiarName, familiarStage, ACHIEVEMENTS, ARCHETYPES, EMBLEM_ICON, homeName, ITEM_BY_ID, RANKS, TRADES, type ClanEmblem } from '@towncoded/shared';
+import { RankProgress } from '../components/RankProgress';
 import { SpiritCardButton } from '../components/SpiritCard';
 import { api, ApiError, type Profile, type SessionInfo } from '../api';
 import { fmt, timeAgo, useLang } from '../i18n';
@@ -30,10 +31,6 @@ export default function AgentPage({ handle }: { handle: string }) {
 
   const a = data.agent;
   const rank = RANKS[a.level]!;
-  const next = nextRank(a.tasks, (a.hours ?? 0) * 60);
-  // Progress toward the next rank: tasks or hours, whichever is closer (the first goal reached wins).
-  const part = (have: number, from: number, to: number) => (to > from ? Math.max(0, Math.min(1, (have - from) / (to - from))) : 0);
-  const progress = next ? Math.max(part(a.tasks, rank.tasks, next.tasks), part(a.hours ?? 0, rank.hours, next.hours)) : 0;
   const arche = ARCHETYPES[a.archetype as keyof typeof ARCHETYPES];
 
   return (
@@ -59,7 +56,7 @@ export default function AgentPage({ handle }: { handle: string }) {
         </div>
         <div className="stack">
           <div>
-            <span className="kicker" style={{ color: rank.color }}>
+            <span className="kicker spirit-rank">
               {rank.letter} · {rank.title} · {rank.meaning[lang]}
             </span>
             <h1 style={{ margin: '4px 0 0' }}>
@@ -114,19 +111,7 @@ export default function AgentPage({ handle }: { handle: string }) {
               <span>{t.agent.cheers}</span>
             </div>
           </div>
-          {next && (
-            <div className="panel" style={{ padding: 14 }}>
-              <div className="row" style={{ justifyContent: 'space-between', fontSize: 14 }}>
-                <span>{t.agent.next(Math.max(0, next.tasks - a.tasks), Math.max(0, next.hours - (a.hours ?? 0)), next.title)}</span>
-                <span className="dim">
-                  {a.tasks}/{next.tasks} · {a.hours ?? 0}/{next.hours} h
-                </span>
-              </div>
-              <div className="bar" style={{ marginTop: 6 }}>
-                <span style={{ width: `${progress * 100}%` }} />
-              </div>
-            </div>
-          )}
+          <RankProgress agent={a} />
           <div className="panel" style={{ padding: 16 }}>
             <dl className="kv">
               {a.founderNo && (

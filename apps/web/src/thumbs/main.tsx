@@ -1,0 +1,124 @@
+// Development-only page (not part of the production build): renders one shop item on a transparent
+// background so `scripts/shop-thumbs.mjs` can save it as the static preview shown in the shop.
+import { StrictMode, Suspense, useEffect, useMemo, useRef } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Canvas, useLoader, useThree } from '@react-three/fiber';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as THREE from 'three';
+import { DEFAULT_LOOK, ITEM_BY_ID, type AgentView, type PlotView } from '@towncoded/shared';
+import { Character } from '../three/Character';
+import { Plot } from '../three/Island';
+import { PreviewLighting } from '../three/PreviewLighting';
+import { Vox } from '../three/Vox';
+import { accessoryParts, decorParts, petParts } from '../three/models';
+import { graphicAsset } from '../three/graphics';
+import { plotPlacement } from '../three/layout';
+
+const id = new URLSearchParams(location.search).get('item') ?? '';
+const def = ITEM_BY_ID.get(id);
+const center = new THREE.Vector3();
+
+declare global {
+  interface Window {
+    fitThumb?: () => void;
+  }
+}
+
+function spirit(): AgentView {
+  const slot = def?.slot;
+  return {
+    handle: 'preview', name: '', model: 'other', level: 1, tasks: 0, hours: 0, ki: 0, founderNo: null, archetype: 'saver', trade: null,
+    workshop: null, look: { ...DEFAULT_LOOK, hair: 'bob' }, outfit: slot === 'outfit' ? id : null, head: slot === 'head' ? id : null,
+    accessory: slot === 'accessory' ? id : null, status: 'home', since: 0, island: null, plot: null, ownerTag: null, emote: null, emoteUntil: 0,
+    glowUntil: 0, cheers: 0, clan: null, badges: 0, stars: 0, streak: 0, visit: null, ais: [],
+  };
+}
+
+function Model({ url }: { url: string }) {
+  const gltf = useLoader(GLTFLoader, url);
+  return <primitive object={gltf.scene} />;
+}
+
+function Item() {
+  const slot = def?.slot;
+  const agent = useMemo(spirit, []);
+  if (slot === 'decor') return <Vox model={`decor:${id}:sakura`} parts={() => decorParts(id, 'sakura')} />;
+  // A held accessory is tiny next to the spirit: show the object on its own.
+  if (slot === 'accessory') {
+    const url = graphicAsset(`accessori/${id}`);
+    return url ? <Model url={url} /> : <Vox model={`acc:${id}`} parts={() => accessoryParts(id)} />;
+  }
+  if (slot === 'pet') return <Vox model={`pet:${id}`} parts={() => petParts(id)} />;
+  if (slot === 'home') {
+    // The extra pagoda floor shows the pagoda it goes on.
+    const plot: PlotView = { slot: 0, ownerTag: 'preview', color: '#c2412d', home: def?.tier ?? 4, decor: [] };
+    const place = plotPlacement(0);
+    return (
+      <group rotation={[0, -place.ry, 0]}>
+        <group position={[-place.x, 0, -place.z]}>
+          <Plot plot={plot} season="sakura" night={0} showLabel={false} />
+        </group>
+      </group>
+    );
+  }
+  return <Character agent={agent} target={center} showLabel={false} now={0} preview />;
+}
+
+/** The home without the name sign standing in front of it: the meshes around the biggest one. */
+function homeBox(g: THREE.Object3D): THREE.Box3 {
+  const boxes: THREE.Box3[] = [];
+  g.updateWorldMatrix(true, true);
+  g.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) boxes.push(new THREE.Box3().setFromObject(o));
+  });
+  const volume = (b: THREE.Box3) => b.getSize(new THREE.Vector3()).toArray().reduce((a, v) => a * v, 1);
+  const main = boxes.reduce((a, b) => (volume(b) > volume(a) ? b : a), boxes[0] ?? new THREE.Box3());
+  const mid = main.getCenter(new THREE.Vector3());
+  const reach = main.getSize(new THREE.Vector3()).length() * 0.75;
+  const box = new THREE.Box3();
+  for (const b of boxes) if (b.getCenter(new THREE.Vector3()).distanceTo(mid) <= reach) box.union(b);
+  return box;
+}
+
+/** Frames the camera on whatever ended up in the scene, from a fixed three-quarter angle. */
+function Framing({ target }: { target: React.RefObject<THREE.Group | null> }) {
+  const { camera, invalidate } = useThree();
+  useEffect(() => {
+    window.fitThumb = () => {
+      const g = target.current;
+      if (!g) return;
+      const box = def?.slot === 'home' ? homeBox(g) : new THREE.Box3().setFromObject(g);
+      const size = box.getSize(new THREE.Vector3());
+      const mid = box.getCenter(new THREE.Vector3());
+      const radius = Math.max(size.x, size.y, size.z) * 0.62;
+      const dist = radius / Math.sin(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360);
+      const dir = new THREE.Vector3(0.55, 0.45, 1).normalize();
+      camera.position.copy(mid).addScaledVector(dir, dist);
+      camera.lookAt(mid);
+      camera.updateProjectionMatrix();
+      invalidate();
+    };
+  }, [camera, invalidate, target]);
+  return null;
+}
+
+function Thumb() {
+  const group = useRef<THREE.Group>(null);
+  return (
+    <Canvas gl={{ preserveDrawingBuffer: true, alpha: true }} dpr={1} camera={{ fov: 30, position: [3, 3, 6] }}>
+      <PreviewLighting />
+      <Suspense fallback={null}>
+        <group ref={group}>
+          <Item />
+        </group>
+      </Suspense>
+      <Framing target={group} />
+    </Canvas>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <Thumb />
+  </StrictMode>,
+);

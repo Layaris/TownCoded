@@ -1,5 +1,5 @@
 import { askConfirm } from '../components/ConfirmHost';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { homeName, RANKS, RULES, checkName, type Look } from '@towncoded/shared';
 import { api, ApiError, type ClanDetail, type ClientConfig, type SessionInfo } from '../api';
 import { duration, fmt, useLang } from '../i18n';
@@ -7,6 +7,8 @@ import { navigate } from '../router';
 import { resetSessionProbe } from '../signedIn';
 import { LookPickers } from './ClaimPage';
 const AvatarStage = lazy(() => import('../three/AvatarStage').then((m) => ({ default: m.AvatarStage })));
+import { DailyGift } from '../components/DailyGift';
+import { RankProgress } from '../components/RankProgress';
 import { Inbox } from '../components/Inbox';
 import { StatsPanel } from '../components/StatsPanel';
 import { ShopPanel } from '../components/ShopPanel';
@@ -94,7 +96,7 @@ export default function MePage() {
   }
 
   return (
-    <div className="container page">
+    <div className="container page me-page">
       <div className="page-head">
         <h1>{t.me.title}</h1>
         <div className="row">
@@ -138,7 +140,7 @@ export default function MePage() {
         </p>
       )}
       {session.agents.length > 1 && <MergePanel agents={session.agents} onDone={load} />}
-      <Inbox config={cfg} notifyTasks={session.notifyTasks} prefs={session.notifyPrefs} />
+      {session.agents.length === 0 && <Inbox config={cfg} notifyTasks={session.notifyTasks} prefs={session.notifyPrefs} />}
       {session.following.length > 0 && (
         <div className="panel card" style={{ marginBottom: 16 }}>
           <h3 style={{ marginTop: 0 }}>⭐ {t.social.following}</h3>
@@ -160,22 +162,24 @@ export default function MePage() {
         </p>
       )}
       {session.agents.length === 0 && <div className="panel empty">{t.me.none}</div>}
-      <div className="grid-2">
-        {session.agents.map((a) => (
-          <AgentCard key={a.handle} agent={a} onChange={load} />
+      <div className="stack">
+        {session.agents.map((a, i) => (
+          <AgentCard key={a.handle} agent={a} onChange={load} gift={i === 0}
+            inbox={i === 0 ? <Inbox config={cfg} notifyTasks={session.notifyTasks} prefs={session.notifyPrefs} /> : null} />
         ))}
       </div>
     </div>
   );
 }
 
-function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; onChange: () => void }) {
+function AgentCard({ agent, onChange, gift, inbox }: { agent: SessionInfo['agents'][number]; onChange: () => void; gift: boolean; inbox: ReactNode }) {
   const { t, lang } = useLang();
   const [name, setName] = useState(agent.name);
   const [editingLook, setEditingLook] = useState(false);
   const [look, setLook] = useState<Look>(agent.look);
   const [error, setError] = useState<string | null>(null);
   const [showStats, setShowStats] = useState(false);
+  const [weekTarget, setWeekTarget] = useState<HTMLDivElement | null>(null);
   const [saved, setSaved] = useState(false);
   const [showShop, setShowShop] = useState(false);
   const [showPlay, setShowPlay] = useState(false);
@@ -195,154 +199,173 @@ function AgentCard({ agent, onChange }: { agent: SessionInfo['agents'][number]; 
   };
 
   return (
-    <div className="panel card stack">
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <div>
-          <h3 style={{ margin: 0 }}>
-            <a href={`/a/${agent.handle}`}>{agent.name}</a>
-          </h3>
-          <span className="dim" style={{ fontSize: 13 }}>
-            @{agent.handle}
-            {agent.revoked && <b className="error"> · {t.me.revoked}</b>}
-          </span>
+    <article className="spirit-desk">
+      <header className="panel card spirit-desk-header">
+        <div className="avatar-stage">
+          <Suspense fallback={null}>
+            <AvatarStage look={agent.look} outfit={agent.outfit} head={agent.head} accessory={agent.accessory} level={agent.level} />
+          </Suspense>
         </div>
-        <div style={{ textAlign: 'right' }}>
-          <div style={{ color: rank.color, fontWeight: 800 }}>
-            {rank.letter} {rank.title}
-          </div>
-          <div className="ki">{fmt(agent.ki, lang)}</div>
-        </div>
-      </div>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span className={`status-tag ${agent.status}`}>
-          {agent.status === 'working' ? `⌨️ ${t.me.workingFor(duration(Date.now() - agent.since, lang))}` : t.me.idle}
-        </span>
-        {agent.island && (
-          <a className="btn small primary" href={`/world/${agent.island}?focus=${agent.handle}`}>
-            👀 {t.me.watch}
-          </a>
-        )}
-      </div>
-      {!agent.revoked && (
-        <DailyMissions
-          handle={agent.handle}
-          refresh={agent.ki}
-          onGo={(m) => {
-            const show = (id: string) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
-            if (m === 'fish' || m === 'garden') {
-              setShowPlay(true);
-              show(`play-${agent.handle}`);
-            } else if (m === 'decorate') {
-              setShowPlot(true);
-              show(`plot-${agent.handle}`);
-            }
-            else if (agent.island) navigate(`/world/${agent.island}?focus=${agent.handle}`);
-          }}
-        />
-      )}
-      <label className="stack" style={{ gap: 4 }}>
-        <span className="dim" style={{ fontSize: 13 }}>✏️ {t.me.nickname}</span>
-        <span className="row">
-          <input className="input" style={{ flex: 1, minWidth: 140 }} value={name} maxLength={24} onChange={(e) => { setName(e.target.value); setSaved(false); }} />
-          <button
-            type="button"
-            className="btn small primary"
-            disabled={name.trim() === agent.name || !checkName(name).ok}
-            onClick={() => run(async () => {
-              await api.post('/session/rename', { handle: agent.handle, name });
-              setSaved(true);
-            })}
-          >
-            {t.me.rename}
-          </button>
-        </span>
-        <span className="faint" style={{ fontSize: 12 }}>
-          {saved ? `✓ ${t.me.nicknameSaved}` : name !== agent.name && !checkName(name).ok ? t.me.nicknameRules : t.me.nicknameHint}
-        </span>
-      </label>
-      {editingLook ? (
         <div className="stack">
-          <div className="look-preview">
-            <Suspense fallback={null}>
-              <AvatarStage look={look} outfit={agent.outfit} head={agent.head} accessory={agent.accessory} level={agent.level} />
-            </Suspense>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <div>
+              <h3 style={{ margin: 0 }}>
+                <a href={`/a/${agent.handle}`}>{agent.name}</a>
+              </h3>
+              <span className="dim" style={{ fontSize: 13 }}>
+                @{agent.handle}
+                {agent.revoked && <b className="error"> · {t.me.revoked}</b>}
+              </span>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <div className="spirit-rank">
+                {rank.letter} {rank.title}
+              </div>
+              <div className="ki">{fmt(agent.ki, lang)}</div>
+            </div>
           </div>
-          <LookPickers look={look} onChange={setLook} />
-          <p className="faint" style={{ margin: 0, fontSize: 13 }}>
-            {t.me.restyleNote(RULES.restyleCost)}
-          </p>
-          <div className="row">
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <span className={`status-tag ${agent.status}`}>
+              {agent.status === 'working' ? `⌨️ ${t.me.workingFor(duration(Date.now() - agent.since, lang))}` : t.me.idle}
+            </span>
+            {agent.island && (
+              <a className="btn small primary" href={`/world/${agent.island}?focus=${agent.handle}`}>
+                👀 {t.me.watch}
+              </a>
+            )}
+          </div>
+        </div>
+        <div className="stack">
+          <RankProgress agent={agent} />
+          {gift && <DailyGift inline />}
+        </div>
+      </header>
+      <div className="spirit-desk-main stack">
+        <label className="stack" style={{ gap: 4 }}>
+          <span className="dim" style={{ fontSize: 13 }}>✏️ {t.me.nickname}</span>
+          <span className="row">
+            <input className="input" style={{ flex: 1, minWidth: 140 }} value={name} maxLength={24} onChange={(e) => { setName(e.target.value); setSaved(false); }} />
             <button
+              type="button"
               className="btn small primary"
-              disabled={agent.ki < RULES.restyleCost}
-              onClick={async () => await askConfirm(t.me.restyleConfirm(RULES.restyleCost)) &&
-                run(async () => {
-                  await api.post('/session/look', { handle: agent.handle, look });
-                  setEditingLook(false);
-                })
-              }
+              disabled={name.trim() === agent.name || !checkName(name).ok}
+              onClick={() => run(async () => {
+                await api.post('/session/rename', { handle: agent.handle, name });
+                setSaved(true);
+              })}
             >
-              {t.me.restyle} · <span className="ki">{RULES.restyleCost}</span>
+              {t.me.rename}
             </button>
-            <button
-              className="btn small"
-              onClick={() => {
-                setLook(agent.look);
-                setEditingLook(false);
-              }}
-            >
-              {t.me.cancel}
+          </span>
+          <span className="faint" style={{ fontSize: 12 }}>
+            {saved ? `✓ ${t.me.nicknameSaved}` : name !== agent.name && !checkName(name).ok ? t.me.nicknameRules : t.me.nicknameHint}
+          </span>
+        </label>
+        {editingLook ? (
+          <div className="stack">
+            <div className="look-preview">
+              <Suspense fallback={null}>
+                <AvatarStage look={look} outfit={agent.outfit} head={agent.head} accessory={agent.accessory} level={agent.level} />
+              </Suspense>
+            </div>
+            <LookPickers look={look} onChange={setLook} />
+            <p className="faint" style={{ margin: 0, fontSize: 13 }}>
+              {t.me.restyleNote(RULES.restyleCost)}
+            </p>
+            <div className="row">
+              <button
+                className="btn small primary"
+                disabled={agent.ki < RULES.restyleCost}
+                onClick={async () => await askConfirm(t.me.restyleConfirm(RULES.restyleCost)) &&
+                  run(async () => {
+                    await api.post('/session/look', { handle: agent.handle, look });
+                    setEditingLook(false);
+                  })
+                }
+              >
+                {t.me.restyle} · <span className="ki">{RULES.restyleCost}</span>
+              </button>
+              <button
+                className="btn small"
+                onClick={() => {
+                  setLook(agent.look);
+                  setEditingLook(false);
+                }}
+              >
+                {t.me.cancel}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="spirit-sections">
+            <button className="btn small primary" onClick={() => setShowShop(!showShop)} aria-expanded={showShop}>
+              🛍 {t.shopUi.open}
+            </button>
+            <button className="btn small" onClick={() => setShowPlay(!showPlay)} aria-expanded={showPlay}>
+              🎣 {t.activities.open}
+            </button>
+            <button className="btn small" onClick={() => setShowInside(!showInside)} aria-expanded={showInside}>
+              🏠 {t.interior.open}
+            </button>
+            {agent.island && (
+              <button className="btn small primary" onClick={() => setShowPlot(!showPlot)} aria-expanded={showPlot}>
+                🏡 {t.plotUi.open}
+              </button>
+            )}
+            {agent.island && (
+              <button className="btn small" onClick={() => setShowForge(!showForge)} aria-expanded={showForge}>
+                ⚒️ {t.forge.open}
+              </button>
+            )}
+            <button className="btn small" onClick={() => setShowStats(!showStats)} aria-expanded={showStats}>
+              📊 {t.stats.open}
+            </button>
+            <button className="btn small" onClick={() => setEditingLook(true)}>
+              {t.me.look}
             </button>
           </div>
-        </div>
-      ) : (
-        <div className="row">
-          <button className="btn small primary" onClick={() => setShowShop(!showShop)} aria-expanded={showShop}>
-            🛍 {t.shopUi.open}
-          </button>
-          <button className="btn small" onClick={() => setShowPlay(!showPlay)} aria-expanded={showPlay}>
-            🎣 {t.activities.open}
-          </button>
-          <button className="btn small" onClick={() => setShowInside(!showInside)} aria-expanded={showInside}>
-            🏠 {t.interior.open}
-          </button>
-          {agent.island && (
-            <button className="btn small primary" onClick={() => setShowPlot(!showPlot)} aria-expanded={showPlot}>
-              🏡 {t.plotUi.open}
-            </button>
-          )}
-          {agent.island && (
-            <button className="btn small" onClick={() => setShowForge(!showForge)} aria-expanded={showForge}>
-              ⚒️ {t.forge.open}
-            </button>
-          )}
-          <button className="btn small" onClick={() => setShowStats(!showStats)} aria-expanded={showStats}>
-            📊 {t.stats.open}
-          </button>
-          <button className="btn small" onClick={() => setEditingLook(true)}>
-            {t.me.look}
-          </button>
-        </div>
-      )}
-      {(agent.amulet ?? 0) > 0 && <span className="chip">{t.familiar.amulet(agent.amulet!)}</span>}
-      <AiKeys keys={agent.keys} working={agent.keys.map((_, i) => agent.ais[i]?.working ?? false)} onChange={onChange} />
-      {agent.clan && <ClanManager handle={agent.handle} tag={agent.clan.tag} />}
-      {showShop && <ShopPanel agent={agent} wearing={{ outfit: agent.outfit, head: agent.head, accessory: agent.accessory }} onChange={onChange} />}
-      {showPlot && (
-        <div id={`plot-${agent.handle}`}>
-          <PlotPanel handle={agent.handle} onChange={onChange} />
-        </div>
-      )}
-      {showPlay && (
-        <div id={`play-${agent.handle}`}>
-          <ActivitiesPanel handle={agent.handle} onChange={onChange} />
-        </div>
-      )}
-      {showInside && <InteriorPanel handle={agent.handle} editable />}
-      {showForge && <ForgePanel handle={agent.handle} onChange={onChange} />}
-      {showStats && <StatsPanel handle={agent.handle} />}
-      {error && <p className="error">{error}</p>}
-    </div>
+        )}
+        {(agent.amulet ?? 0) > 0 && <span className="chip">{t.familiar.amulet(agent.amulet!)}</span>}
+        {showShop && <ShopPanel agent={agent} wearing={{ outfit: agent.outfit, head: agent.head, accessory: agent.accessory }} onChange={onChange} />}
+        {showPlot && (
+          <div id={`plot-${agent.handle}`}>
+            <PlotPanel handle={agent.handle} onChange={onChange} />
+          </div>
+        )}
+        {showPlay && (
+          <div id={`play-${agent.handle}`}>
+            <ActivitiesPanel handle={agent.handle} onChange={onChange} />
+          </div>
+        )}
+        {showInside && <InteriorPanel handle={agent.handle} editable />}
+        {showForge && <ForgePanel handle={agent.handle} onChange={onChange} />}
+        <StatsPanel handle={agent.handle} show={showStats} weekTarget={weekTarget} />
+        {error && <p className="error">{error}</p>}
+      </div>
+      <aside className="spirit-desk-aside stack">
+        {!agent.revoked && (
+          <DailyMissions
+            handle={agent.handle}
+            refresh={agent.ki}
+            onGo={(m) => {
+              const show = (id: string) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+              if (m === 'fish' || m === 'garden') {
+                setShowPlay(true);
+                show(`play-${agent.handle}`);
+              } else if (m === 'decorate') {
+                setShowPlot(true);
+                show(`plot-${agent.handle}`);
+              }
+              else if (agent.island) navigate(`/world/${agent.island}?focus=${agent.handle}`);
+            }}
+          />
+        )}
+          <div ref={setWeekTarget} />
+          {inbox}
+        <AiKeys keys={agent.keys} working={agent.keys.map((_, i) => agent.ais[i]?.working ?? false)} onChange={onChange} />
+        {agent.clan && <ClanManager handle={agent.handle} tag={agent.clan.tag} />}
+      </aside>
+    </article>
   );
 }
 

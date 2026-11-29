@@ -69,7 +69,10 @@ export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: bo
                   · {modelName(key.model)} · …{key.hint} · {new Date(key.createdAt).toLocaleDateString(lang)}
                 </span>
                 {key.model === 'claude' && (
-                  <span className="faint" style={{ display: 'block', fontSize: 12 }}>
+                  <span className="hook-status">
+                    <b data-hook={(key.hook ?? 0) >= CLAUDE_HOOK_VERSION ? 'recent' : (key.hook ?? 0) >= CLAUDE_HOOK_REQUIRED ? 'optional' : 'old'}>
+                      {(key.hook ?? 0) >= CLAUDE_HOOK_VERSION ? t.finish.recent : (key.hook ?? 0) >= CLAUDE_HOOK_REQUIRED ? t.finish.optional : t.finish.old}
+                    </b>
                     {(key.hook ?? 0) >= CLAUDE_HOOK_VERSION ? k.hookOk : (key.hook ?? 0) >= CLAUDE_HOOK_REQUIRED ? k.hookCredits : k.hookOld}
                   </span>
                 )}

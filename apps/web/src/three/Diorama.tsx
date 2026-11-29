@@ -112,6 +112,7 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
 const terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
 const botanicalMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
 const leafPalette = ['#92ab93','#97af93','#92a991','#9bb093','#96ab91','#9bb394'];
+const soilPalette = ['#88755f', '#927d65', '#9c876a', '#7d6b58'];
 const cliffPalette = ['#556479','#617184','#6a7b8c','#47596f','#788494','#516376','#6a7280'];
 const waterMaterial = new THREE.MeshStandardMaterial({ color:'#8ed4d1', emissive:'#51a8ad', emissiveIntensity:.18, roughness:.30, metalness:.17, side:THREE.DoubleSide });
 
@@ -164,7 +165,7 @@ function makeLand(seed: string, radius: number, depth: number, season: SeasonThe
     }
     for (let k=0;k<rind.length-1;k++) {
       const a=rind[k]!, b=rind[k+1]!;
-      const palette=k===0 ? greens : cliffPalette;
+      const palette=k===0 ? greens : k===1 ? soilPalette : cliffPalette;
       tri(a[i]!,a[j]!,b[j]!,pick(palette), .96-k*.038);
       tri(a[i]!,b[j]!,b[i]!,pick(palette), .96-k*.038);
     }
@@ -233,6 +234,42 @@ export function makeDioramaPaths(plots: PlotView[], paved: boolean, seed: string
   }
   return combinedPaint(parts);
 }
+function Meadow({ seed, season }: { seed: string; season: SeasonTheme }) {
+  const geometry = useMemo(() => {
+    const rng = seeded(seed + '-meadow');
+    const palette = season === 'momiji' ? ['#9c9d62', '#aaa476'] : ['#779b70', '#8ea675', '#a2b784'];
+    const positions: number[] = [];
+    const colors: number[] = [];
+    const color = new THREE.Color();
+    for (let i = 0; i < 190; i++) {
+      const a = rng() * Math.PI * 2;
+      const d = 14 + rng() * 3.65;
+      const x = Math.cos(a) * d;
+      const z = Math.sin(a) * d;
+      // Keep the occupied lots, benches and the base of the falls clear.
+      if (Math.abs(a - .99) < .24 || Math.abs(a - 3.06) < .22) continue;
+      for (let blade = 0; blade < 3; blade++) {
+        const dx = (rng() - .5) * .12;
+        const dz = (rng() - .5) * .12;
+        const h = .075 + rng() * .09;
+        const tilt = rng() * Math.PI * 2;
+        const span = .027 + rng() * .012;
+        positions.push(x + dx - Math.cos(tilt) * span, .005, z + dz - Math.sin(tilt) * span,
+          x + dx + Math.cos(tilt) * span, .005, z + dz + Math.sin(tilt) * span,
+          x + dx + Math.sin(tilt) * .035, h, z + dz + Math.cos(tilt) * .03);
+        color.set(palette[Math.floor(rng() * palette.length)]!);
+        for (let vertex = 0; vertex < 3; vertex++) colors.push(color.r, color.g, color.b);
+      }
+    }
+    return colorGeometry(positions, colors);
+  }, [seed, season]);
+  return (
+    <mesh name="Diorama meadow" geometry={geometry} receiveShadow>
+      <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={1} />
+    </mesh>
+  );
+}
+
 export function DioramaLand({ plots, paved, season, seed, rings = 0 }: {plots: PlotView[]; paved: boolean; season: SeasonTheme; seed: string; rings?: number}) {
   // The little sky islets float beyond the rings of land.
   const out = islandReach(rings) / ISLAND_R;
@@ -242,6 +279,7 @@ export function DioramaLand({ plots, paved, season, seed, rings = 0 }: {plots: P
     <group name="Diorama Hanabira">
       <mesh name="Scogliera e prato" geometry={land} material={terrainMaterial} receiveShadow />
       <mesh name="Sentieri e pietre dei lotti" geometry={paths} material={botanicalMaterial} receiveShadow />
+      {season !== 'yuki' && <Meadow seed={seed} season={season} />}
       <Falls angle={.57} radius={ISLAND_R} seed={seed} />
       <Falls angle={3.98} radius={ISLAND_R} seed={seed+'-seconda'} small />
       <SkyIslet seed={seed+'-a'} position={[-27*out,-4,5*out]} season={season} />

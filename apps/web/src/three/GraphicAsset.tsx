@@ -1,8 +1,10 @@
-import { Component, Suspense, useEffect, useMemo, type ReactNode } from 'react';
+import { Component, Suspense, useEffect, useMemo, type ReactNode, type RefObject } from 'react';
 import { useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
 import { prepareAsset } from './Diorama';
+import { MachiyaWindows } from './MachiyaLight';
+import { PetMotion } from './PetMotion';
 import { paletteFor } from './graphics';
 
 class MeshFallback extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
@@ -24,18 +26,21 @@ export function GraphicAsset({ fallback, children }: { fallback: ReactNode; chil
 }
 
 /** Keep a replacement inside the space reserved by the existing voxel model. */
-export function FittedGraphic({ url, model, reference, castShadow, receiveShadow }: {
+export function FittedGraphic({ url, model, reference, castShadow, receiveShadow, night = 0, moving }: {
   url: string;
   model: string;
   reference: THREE.BufferGeometry;
   castShadow: boolean;
   receiveShadow: boolean;
+  night?: number;
+  moving?: RefObject<boolean>;
 }) {
-  const { scene } = useLoader(GLTFLoader, url);
+  const { scene, animations } = useLoader(GLTFLoader, url);
+  const idle = animations.find(clip => clip.name === 'Idle');
   const fitted = useMemo(() => {
     reference.computeBoundingBox();
     const target = reference.boundingBox!;
-    const root = prepareAsset(scene).clone(true);
+    const root = (idle ? scene : prepareAsset(scene)).clone(true);
     const source = new THREE.Box3().setFromObject(root);
     const oldSize = source.getSize(new THREE.Vector3());
     const newSize = target.getSize(new THREE.Vector3());
@@ -44,27 +49,42 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
     const center = source.getCenter(new THREE.Vector3());
     const anchor = target.getCenter(new THREE.Vector3());
     anchor.y = target.min.y;
-    root.scale.setScalar(factor);
-    root.position.copy(anchor).sub(new THREE.Vector3(center.x, source.min.y, center.z).multiplyScalar(factor));
+    // The home islet and its stones are authored in world units with the lawn at y=0.
+    if (model !== 'home-islet' && model !== 'home-islet-stone') {
+      root.scale.setScalar(factor);
+      root.position.copy(anchor).sub(new THREE.Vector3(center.x, source.min.y, center.z).multiplyScalar(factor));
+    }
     const palette = paletteFor(model);
     const materials: THREE.Material[] = [];
+    const windows: { material: THREE.MeshStandardMaterial; order: number }[] = [];
     root.traverse(child => {
       if (child instanceof THREE.Mesh) {
         child.castShadow = castShadow;
         child.receiveShadow = receiveShadow;
-        if (palette && child.material instanceof THREE.MeshStandardMaterial) {
-          const { name } = child.material;
-          if (palette.materials.includes(name)) {
-            const tinted = child.material.clone();
-            tinted.color.lerp(new THREE.Color(palette.color), 0.83);
-            child.material = tinted;
-            materials.push(tinted);
-          }
+        if (!(child.material instanceof THREE.MeshStandardMaterial)) return;
+        const { name } = child.material;
+        if (name.startsWith('machiya-window-')) {
+          const tinted = child.material.clone();
+          tinted.emissiveIntensity = .09;
+          child.material = tinted;
+          materials.push(tinted);
+          windows.push({ material: tinted, order: Number(name.slice('machiya-window-'.length)) });
+        } else if (palette?.materials.includes(name)) {
+          const tinted = child.material.clone();
+          tinted.color.lerp(new THREE.Color(palette.color), 0.83);
+          child.material = tinted;
+          materials.push(tinted);
         }
       }
     });
-    return { root, materials };
-  }, [scene, model, reference, castShadow, receiveShadow]);
+    return { root, materials, windows };
+  }, [scene, idle, model, reference, castShadow, receiveShadow]);
   useEffect(() => () => fitted.materials.forEach(material => material.dispose()), [fitted]);
-  return <primitive object={fitted.root} dispose={null} />;
+  return (
+    <>
+      <primitive object={fitted.root} dispose={null} />
+      {fitted.windows.length > 0 && <MachiyaWindows windows={fitted.windows} night={night} />}
+      {idle && <PetMotion root={fitted.root} clip={idle} moving={moving} />}
+    </>
+  );
 }

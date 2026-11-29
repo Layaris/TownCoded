@@ -26,6 +26,40 @@ export const CHANGELOG: readonly Release[] = [
     ] },
   },
   {
+    id: '2026-11-29-anteprime-negozio',
+    date: '2026-11-29',
+    en: { title: 'See what you buy', items: [
+      'Every item in the shop now has a picture. Tap it, or “Preview in 3D”, to turn it around.',
+    ] },
+    it: { title: 'Guarda cosa compri', items: [
+      'Ogni oggetto del negozio ora ha la sua immagine. Toccala, o “Prova in 3D”, per girarlo.',
+    ] },
+  },
+  {
+    id: '2026-11-29-machiya',
+    date: '2026-11-29',
+    en: { title: 'Evening lights and lively pets', items: [
+      'Watch the machiya windows light up at dusk. Roof tiles, timber, grass and floating steps have new 3D details.',
+      'Seven pets have their own resting gestures. Turn the redesigned haori with one finger in the profile, wardrobe and shop previews.',
+    ] },
+    it: { title: 'Luci della sera e animali in movimento', items: [
+      'Al tramonto si accendono le finestre della machiya. Tegole, legno, prato e gradini sospesi hanno nuovi dettagli 3D.',
+      'Sette animali hanno un gesto proprio quando si fermano. Ruota l’haori rifinito con un dito nel profilo, nel guardaroba e nel negozio.',
+    ] },
+  },
+  {
+    id: '2026-11-28-grafica',
+    date: '2026-11-28',
+    en: { title: 'A new look for the isles', items: [
+      'My spirits and the rest of the site now share the warm panels and serif headings of the island.',
+      'See the two paths to your next rank side by side. The flying home islet, its stepping stones and seven pets have new 3D details.',
+    ] },
+    it: { title: 'Un nuovo aspetto per le isole', items: [
+      'I miei spiriti e le altre pagine riprendono i pannelli caldi e i titoli dell’isola.',
+      'Vedi affiancate le due strade al prossimo grado. L’isolotto di casa, i gradini sospesi e sette animali hanno nuovi dettagli 3D.',
+    ] },
+  },
+  {
     id: '2026-11-28-notices', date: '2026-11-28',
     en: { title: 'Choose your notifications', items: [
       'New optional notifications, each with its own switch in "My spirits" → Notifications: an AI stopped in the middle of a task, fishing open again, pet back from an expedition (plus the ones you had: AI finished a task, garden ready).',

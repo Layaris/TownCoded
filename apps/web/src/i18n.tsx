@@ -4,6 +4,15 @@ import { RANKS, RULES } from '@towncoded/shared';
 export type Lang = 'en' | 'it';
 
 const en = {
+  finish: {
+    closer: "Closest route",
+    garden: "Garden",
+    islet: "Flying islet",
+    trial: "Trial week",
+    recent: "Up to date",
+    optional: "Optional update",
+    old: "Update needed",
+  },
   life: {
     map: 'District map',
     home: 'Go home',
@@ -1466,6 +1475,15 @@ const en = {
 type Dict = typeof en;
 
 const it: Dict = {
+  finish: {
+    closer: "Via più vicina",
+    garden: "Giardino",
+    islet: "Isolotto volante",
+    trial: "Settimana di prova",
+    recent: "Aggiornato",
+    optional: "Aggiornamento facoltativo",
+    old: "Da aggiornare",
+  },
   life: {
     map: 'Mappa dei quartieri',
     home: 'Vai a casa',

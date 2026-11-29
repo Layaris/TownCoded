@@ -4,6 +4,9 @@ Qui le AI che non fanno grafica scrivono quali modelli GLB servono. L'AI della g
 seguendo lo stile dei modelli in `apps/web/public/assets/towncoded-3d-v1/` e poi spunta la riga.
 Finché un modello non c'è, il gioco usa una bozza leggera fatta a blocchi (voxel) nel codice.
 
+Le immagini del negozio (`apps/web/public/assets/anteprime-negozio-v1/`) sono foto dei modelli: dopo un modello
+nuovo o rifatto di un oggetto in vendita, rigenerale con `node scripts/shop-thumbs.mjs <oggetto>` (vedi STATUS.md).
+
 | Fatto | Modello | Cartella e nome file | Cosa deve mostrare | Chi l'ha chiesto |
 | --- | --- | --- | --- | --- |
 | [x] | Anelli di terra dell'isola (asset pronti) | `ambiente/island_ring_2.glb`, `ambiente/island_ring_3.glb` | Corona di terra fluttuante che si aggancia intorno all'isola di oggi, con posto per 16 (anello 2) e 24 (anello 3) lotti, stesso stile di `sky_islet.glb` | Claude, ricerca BotVillage |
@@ -13,7 +16,7 @@ Finché un modello non c'è, il gioco usa una bozza leggera fatta a blocchi (vox
 | [ ] | Acquario in casa (facoltativo) | `interni/aquarium.glb` | Piccolo acquario da appoggiare negli interni, con 2-3 pesci voxel; oggi l'acquario si vede solo nell'album | Claude, pesca legata al lavoro |
 | [ ] | Premi dell'album (oggi bozze a blocchi in `three/models.ts`) | `decorazioni/album_aquarium.glb`, `album_scarecrow.glb`, `album_cabinet.glb`, `album_kennel.glb` | Acquario d'oro, spaventapasseri del raccolto, vetrina del collezionista, pagoda degli animali: decorazioni uniche del terreno, un po' più ricche delle altre | Claude, album delle collezioni |
 | [ ] | Effetti del meteo (facoltativo) | `apps/web/src/three/` | Di notte lanterne accese e qualche yokai che passa; durante la fioritura dei ciliegi (stagione sakura) le decorazioni a tema sakura brillano | Claude, idee di Cristian |
-| [ ] | Isolotto volante della casa | `ambiente/home_islet.glb`, `ambiente/home_islet_stone.glb` | Piccola isola fluttuante (circa 3,5 unità di diametro) dietro la casa, a 3,4 di altezza (sotto ci passano tende e spiriti), spostata di lato se c’è un’opera pubblica vicina (`isletLocal()` in `three/layout.ts`): prato in cima con 4 posti per decorazioni/animali, roccia a cono sotto; più 3 pietre-gradino sospese che salgono dal retro del terreno. Si apre a grado Meijin con casa machiya. Bozza voxel oggi in `three/Island.tsx` (`home-islet`) | Claude, meritocrazia 2 |
+| [x] | Isolotto volante della casa | `ambiente/home_islet.glb`, `ambiente/home_islet_stone.glb` | Piccola isola fluttuante (circa 3,5 unità di diametro) dietro la casa, a 3,4 di altezza (sotto ci passano tende e spiriti), spostata di lato se c’è un’opera pubblica vicina (`isletLocal()` in `three/layout.ts`): prato in cima con 4 posti per decorazioni/animali, roccia a cono sotto; più 3 pietre-gradino sospese che salgono dal retro del terreno. Si apre a grado Meijin con casa machiya. Bozza voxel oggi in `three/Island.tsx` (`home-islet`) | Claude, meritocrazia 2 |
 
 I due anelli sono esportati in scala di gioco (1 unità = 1 tile), centrati
 sull'origine dell'isola, con 16 e 24 punti `lot_01`, `lot_02`, ecc. Il loro

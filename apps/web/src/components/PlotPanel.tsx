@@ -194,9 +194,19 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
       )}
 
       {data.items.length === 0 && <p className="faint" style={{ margin: 0 }}>{p.empty}</p>}
-      <p className="faint" style={{ margin: 0, fontSize: 12 }}>
+      <div className="islet-layout">
+        <div className="islet-mini" aria-hidden="true">
+          <div>{t.finish.garden}<span>🏡</span></div>
+          <span className="islet-steps">⠂⠂⠂</span>
+          <div className={isletSpots.length ? '' : 'locked'}>{t.finish.islet}
+            <span className="islet-spots">{Array.from({ length: RULES.islet.spots }, (_, i) =>
+              <span key={i} data-used={used.has(RULES.islet.firstSpot + i)}>{i + 1}</span>)}</span>
+          </div>
+        </div>
+        <p className="dim">
         {isletSpots.length > 0 ? p.isletOpen(isletSpots.filter((x) => used.has(x)).length, isletSpots.length) : p.isletLocked(RANKS[RULES.islet.minLevel]!.title)}
-      </p>
+        </p>
+      </div>
       {placed.length > 0 && (
         <div className="stack" style={{ gap: 4 }}>
           <span className="dim" style={{ fontSize: 13 }}>

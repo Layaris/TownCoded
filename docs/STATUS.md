@@ -11,6 +11,13 @@ _Last update: 2026-11-29_
   reason `short_farming` (notice `unflagged`, no Ki moves) and resets everyone's suspicion. The workshop
   commission shows why its buttons are off (`life.needPiece`: you need 1 piece of your material). Tests in
   `test/engine/merit.test.ts`.
+- **Shop pictures**: every item sold in the shop shows a static picture
+  (`apps/web/public/assets/anteprime-negozio-v1/<item>.png`) next to the 3D
+  preview button; tapping the picture opens the 3D preview. The pictures are
+  drawn from the game's own models by `node scripts/shop-thumbs.mjs [item ...]`
+  (dev-only page `apps/web/thumbs.html`, not in the build). Run it after a new
+  item or a redrawn model; to redraw existing pictures bump the folder version
+  (assets are cached for a year). Missing picture → the old colour chip.
 
 - **Island graphics**: updated terrain, houses, props and customizable Ofuda
   spirits. The island has panorama and houses camera presets, an illustrated
@@ -627,3 +634,6 @@ messages, growth, legal pages, expansions.
 - 2026-11-26 — Ofuda graphics: added long curls and a copper-brown swatch, remodeled short curls, and paired the new ears with the original face.
 - 2026-11-27 — District map, shop previews on the real spirit and plot, visible deliveries, two-workshop lantern blueprint, home aquarium and Ofuda expressions. Schema migration 38 adds aquarium slots and workshop commissions.
 - 2026-11-27 — PR #22 checked: migration 38 upgrades a v37 database with data (test added), commission open/withdraw/join/craft and visitor aquarium tested over the real routes; clearer commission errors (`no_commission`, `no_blueprint`, `bad_step` first). No other open PR adds a migration: next free one is 39.
+- 2026-11-28 — Brought the diorama palette to the site pages, redesigned the spirit dashboard, added task/hour rails and merit status cards, and shipped both home islet GLBs and seven pet refinements.
+- 2026-11-29 — Ported the local art prototype: dusk lighting for machiya and lanterns, refined roofs and meadow, seven pet animations, layered haori, highlighted islet steps and shared touch-controlled previews.
+- 2026-11-29 — Machiya/pet refinements (branch `chatgpt/rifiniture-machiya-animali`, 136f78c) checked against main e085b56: tests, typecheck and build green, published through a PR. No schema change: next free migration is 41.
