@@ -4,6 +4,15 @@ _Last update: 2026-11-29_
 
 ## Done
 
+- **iPhone installed app (safe areas)**: the app runs with `viewport-fit=cover` and a black-translucent status bar,
+  so the top bar slipped under the clock/notch (menu button unreachable). `styles.css` now defines `--sat/--sab/--sal/--sar`
+  (`env(safe-area-inset-*)`). The world page gets borders of that size (absolute children sit in the padding box, so the
+  whole HUD moves clear without touching each rule); sticky top bars get a dark top border; floating buttons and the chat
+  use `translate` (adds up with their many media-query positions); modals, toasts and banners add the insets. Test by
+  overriding `--sat:59px; --sab:34px` on `:root` in an iPhone viewport. Empty "Panorama" on iPhone (only backdrop, no
+  island) is most likely the WebGL context dropped by iOS in background: `WorldScene` now remounts the Canvas after
+  `webglcontextlost` (on return to the page or after 1.2 s, max 5 times). Not reproducible in headless Chromium.
+
 - **Anti-cheat: quick chat turns are not farming** (live report: a player chatting with Claude got "many tasks of
   the minimum length" and half earnings). The `short_farming` check is gone (pay is by time and the task budget
   already caps tasks); `same_length` ignores runs of 2-3 minute tasks; suspicion now fades by 1 per ordinary task

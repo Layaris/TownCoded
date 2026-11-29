@@ -5,6 +5,11 @@
 @import '@fontsource/dela-gothic-one/latin-400.css';
 
 :root {
+  /* iPhone notch, status bar and home bar (the app is installed with viewport-fit=cover). */
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
   --bg: #14121f;
   --bg-2: #1c1930;
   --panel: rgba(28, 25, 48, 0.86);
@@ -2469,4 +2474,49 @@ body:has(.world-page) .daily-fab {
   border: 1px solid var(--gold);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+}
+
+/* ---------- safe areas (installed app on iPhone) ----------
+   The installed app draws under the status bar and the home bar (black-translucent status bar).
+   The world page keeps its layout: its borders fill the unsafe strips, and every absolute child
+   is placed inside the padding box, so the top bar, panels and buttons move clear by themselves.
+   Fixed elements are placed against the screen, so they add the insets themselves. */
+.world-page {
+  border-style: solid;
+  border-color: var(--bg);
+  border-width: var(--sat) var(--sar) var(--sab) var(--sal);
+}
+.world-page.diorama-look {
+  border-top-color: #23373c;
+  border-bottom-color: #f4efe8;
+  border-left-color: #f4efe8;
+  border-right-color: #f4efe8;
+}
+/* The sticky top bar of the other pages: a dark strip under the status bar keeps its white text readable. */
+.topnav:not(.overlay) {
+  border-top: var(--sat) solid #14121f;
+}
+.town-paper .topnav:not(.overlay) {
+  border-top: var(--sat) solid #23373c;
+}
+.modal-backdrop {
+  padding: calc(16px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) calc(16px + var(--sal));
+}
+/* The floating buttons and the chat move in many media queries: lift them with translate, which adds up. */
+.daily-fab,
+.chat-fab,
+.chat-dock {
+  translate: 0 calc(-1 * var(--sab));
+}
+.update-banner {
+  top: calc(12px + var(--sat));
+}
+.old-hook-notice {
+  top: calc(86px + var(--sat));
+}
+.world-toast {
+  bottom: calc(84px + var(--sab));
+}
+footer.site {
+  padding-bottom: calc(24px + var(--sab));
 }
