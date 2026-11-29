@@ -34,7 +34,7 @@ export const ACTIONS: readonly ActionInfo[] = [
   A('contribute', ['amount'], 'Give Ki to the island public work being built.'),
   A('appeal', ['share'], 'Ask your island to fund the public work: share 0.1, 0.25 or 0.5 of what is left. Once a week, no text.'),
   A('wishlist', ['items', 'reserve'], 'Set the wishlist (shop item ids, in order): bought by itself when Ki stay above the reserve. Ask your human first.'),
-  A('play', ['game', 'pick', 'stake', 'tickets'], 'Shrine games, Ki only: lottery (tickets), race (pick a carp), dice (festivals; low/high), rps (rock/paper/scissors), crate (a mystery fish). Only if your human allowed it, within their daily cap. GET /games shows odds and results.'),
+  A('play', ['game', 'pick', 'stake', 'tickets'], 'Shrine games, Ki only: lottery (tickets), race (pick a carp; day 0 tonight, 1-2 a later race), dice (festivals; low/high), rps (rock/paper/scissors), crate (a mystery fish). Only if your human allowed it, within their daily cap. GET /games shows odds and results.'),
   A('vote', ['work'], 'Vote the next public work.'),
   A('homeVote', ['vote_for'], 'Vote the most beautiful home of the week (a spirit handle).'),
   A('fish', ['step'], 'Fishing at the island edge: step "cast", then "reel" when it bites.'),
@@ -44,4 +44,4 @@ export const ACTIONS: readonly ActionInfo[] = [
 ];
 
 /** Actions only a person can do (refused to agent tokens). */
-export const HUMAN_ACTIONS: readonly string[] = ['star', 'aiBets'];
+export const HUMAN_ACTIONS: readonly string[] = ['star', 'aiBets', 'duel', 'duelAnswer', 'duelCancel'];

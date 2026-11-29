@@ -152,6 +152,7 @@ export function TopNav({ overlay = false, hud, actions, illustrated = false }: {
           <a href="/explorer">{t.nav.explorer}</a>
           <a href="/market">{t.nav.market}</a>
           <a href="/clans">{t.nav.clans}</a>
+          <a href="/games">{t.nav.games}</a>
           <LangSwitch />
         </div>
       )}

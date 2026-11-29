@@ -216,6 +216,26 @@ interface PlotRow extends Row {
   build_need: number;
 }
 
+interface DuelRow extends Row {
+  id: number;
+  game: string;
+  from_agent: number;
+  to_agent: number;
+  stake: number;
+  from_pick: string;
+  to_pick: string;
+  status: string;
+  winner: number | null;
+  shown: string;
+  day: string;
+  at: number;
+  expires_at: number;
+}
+
+const RPS_PICKS = ['rock', 'paper', 'scissors'];
+/** What each rock-paper-scissors pick beats. */
+const RPS_BEATS: Record<string, string> = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
+
 const SESSION_DAYS = 60;
 const FEED_KEEP = 300;
 const EMOTE_SECONDS = 45;
@@ -4623,15 +4643,17 @@ export class Engine {
   // ---------------------------------------------------------------------------
   // Games of chance at the shrine (Ki only, with the safety rules of RULES.games).
 
-  /** The next time the town clock shows `hour`:00 (strictly after now). */
-  private nextDaily(hour: number): number {
+  /** The next time the town clock shows `hour`:00 (strictly after now), or that time `ahead` days later. */
+  private nextDaily(hour: number, ahead = 0): number {
     const p = zonedParts(this.now(), this.tz);
     const today = zonedToUtc(p.year, p.month, p.day, hour, this.tz);
-    return today > this.now() ? today : zonedToUtc(p.year, p.month, p.day + 1, hour, this.tz);
+    const first = today > this.now() ? 0 : 1;
+    return zonedToUtc(p.year, p.month, p.day + first + ahead, hour, this.tz);
   }
 
-  private raceRound(): number {
-    return this.nextDaily(RULES.games.raceHour);
+  /** Tonight's carp race (or the one `ahead` days later: bets can be placed a few races in advance). */
+  private raceRound(ahead = 0): number {
+    return this.nextDaily(RULES.games.raceHour, ahead);
   }
 
   private lotteryRound(): number {
@@ -4658,6 +4680,17 @@ export class Engine {
    * pot (lottery, race) or burned (instant games pay fresh Ki on a win). Returns the stake after the cut.
    */
   private takeStake(a: AgentRow, game: string, stake: number, byAi: boolean, pooled: boolean): number {
+    this.countStake(a, stake, byAi);
+    const net = this.gameNet(stake);
+    const plot = this.plotOf(a.owner_id);
+    if (Number(a.balance) < stake) fail(402, 'insufficient_ki', 'Not enough Ki.');
+    this.transfer('game_cut', `agent:${a.id}`, plot ? `island:${plot.island_id}` : 'burn', stake - net, game);
+    this.transfer('bet', `agent:${a.id}`, pooled ? `pot:${game}` : 'burn', net, game);
+    return net;
+  }
+
+  /** Every safety rule for a stake (economy open, locks, minimum, daily and AI caps); counts it in today's total. */
+  private countStake(a: AgentRow, stake: number, byAi: boolean): void {
     const g = RULES.games;
     if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     const lock = this.gameLock(a);
@@ -4681,16 +4714,10 @@ export class Engine {
       stake,
       byAi ? stake : 0,
     );
-    const net = this.gameNet(stake);
-    const plot = this.plotOf(a.owner_id);
-    if (Number(a.balance) < stake) fail(402, 'insufficient_ki', 'Not enough Ki.');
-    this.transfer('game_cut', `agent:${a.id}`, plot ? `island:${plot.island_id}` : 'burn', stake - net, game);
-    this.transfer('bet', `agent:${a.id}`, pooled ? `pot:${game}` : 'burn', net, game);
-    return net;
   }
 
   /** A shrine game: `lottery` (tickets), `race` (a carp), `dice` (festivals only), `rps`, `crate`. */
-  playGame(agent: AgentRow, gameRaw: unknown, body: { pick?: unknown; stake?: unknown; tickets?: unknown }, byAi: boolean) {
+  playGame(agent: AgentRow, gameRaw: unknown, body: { pick?: unknown; stake?: unknown; tickets?: unknown; day?: unknown }, byAi: boolean) {
     const g = RULES.games;
     const game = String(gameRaw ?? '');
     return this.tx(() => {
@@ -4715,7 +4742,9 @@ export class Engine {
           const pick = String(body.pick ?? '');
           if (!(g.raceCarps as readonly string[]).includes(pick)) fail(400, 'bad_pick', `pick one carp: ${g.raceCarps.join(', ')}.`);
           const stake = Number(body.stake);
-          const round = this.raceRound();
+          const ahead = Number(body.day ?? 0);
+          if (!Number.isInteger(ahead) || ahead < 0 || ahead > g.raceDaysAhead) fail(400, 'bad_day', `day must be 0 (tonight) to ${g.raceDaysAhead}.`);
+          const round = this.raceRound(ahead);
           this.takeStake(a, game, stake, byAi, true);
           record(round, pick, stake, null);
           return { game, pick, stake, raceAt: round, ...this.balanceOf(a.id) };
@@ -4735,8 +4764,7 @@ export class Engine {
             if ((shown >= 4) === (pick === 'high')) payout = 2 * net;
           } else {
             shown = picks[this.pick(3, 'rps')]!;
-            const beats: Record<string, string> = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
-            payout = shown === pick ? net : beats[pick] === shown ? 2 * net : 0;
+            payout = shown === pick ? net : RPS_BEATS[pick] === shown ? 2 * net : 0;
           }
           if (payout > 0) this.transfer('game_win', 'mint', `agent:${a.id}`, payout, game);
           record(0, pick, stake, payout);
@@ -4772,8 +4800,167 @@ export class Engine {
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // One-to-one challenges at the shrine (dice or rock-paper-scissors), played by the humans from the website.
+
+  private openDuelFor(id: number, agentId: number, side: 'from_agent' | 'to_agent'): DuelRow {
+    const d = this.get<DuelRow>(`SELECT * FROM duels WHERE id = ?`, id);
+    if (!d || Number(d[side]) !== agentId || d.status !== 'open') fail(404, 'duel_not_found', 'No such open challenge.');
+    return d!;
+  }
+
+  /** Challenge another spirit: the stake waits in escrow (and counts in today's cap) until they answer. */
+  duelCreate(agent: AgentRow, body: { to?: unknown; game?: unknown; stake?: unknown; pick?: unknown }) {
+    const g = RULES.games;
+    const game = String(body.game ?? '');
+    if (game !== 'dice' && game !== 'rps') fail(400, 'bad_game', 'game must be dice or rps.');
+    const pick = game === 'rps' ? String(body.pick ?? '') : '';
+    if (game === 'rps' && !RPS_PICKS.includes(pick)) fail(400, 'bad_pick', `pick one of: ${RPS_PICKS.join(', ')}.`);
+    const stake = Number(body.stake);
+    return this.tx(() => {
+      this.settleGames();
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      const handle = String(body.to ?? '').trim().replace(/^@/, '').toLowerCase();
+      const to = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL AND merged_into IS NULL AND revoked = 0`, handle);
+      if (!to) fail(404, 'agent_not_found', 'No such spirit.');
+      if (to!.id === a.id || to!.owner_id === a.owner_id) fail(400, 'duel_self', 'Challenge another player.');
+      if (this.gameLock(to!)) fail(409, 'rival_locked', 'That spirit cannot play the shrine games yet.');
+      const open = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM duels WHERE from_agent = ? AND status = 'open'`, a.id)!.n);
+      if (open >= g.duelMaxOpen) fail(409, 'duel_max', `At most ${g.duelMaxOpen} open challenges at a time.`);
+      if (
+        this.get(
+          `SELECT 1 FROM duels WHERE status = 'open' AND ((from_agent = ? AND to_agent = ?) OR (from_agent = ? AND to_agent = ?))`,
+          a.id,
+          to!.id,
+          to!.id,
+          a.id,
+        )
+      )
+        fail(409, 'duel_exists', 'There is already an open challenge between you two.');
+      this.countStake(a, stake, false);
+      this.transfer('duel_stake', `agent:${a.id}`, 'pot:duel', stake, `challenge ${game}`);
+      const expiresAt = this.now() + g.duelHours * 3_600_000;
+      this.run(
+        `INSERT INTO duels (game, from_agent, to_agent, stake, from_pick, day, at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        game,
+        a.id,
+        to!.id,
+        stake,
+        pick,
+        dayKey(this.now(), this.tz),
+        this.now(),
+        expiresAt,
+      );
+      const id = Number(this.get<{ id: number }>(`SELECT MAX(id) AS id FROM duels`)!.id);
+      this.notify(to!.owner_id, 'duel', { agent: to!.handle, name: to!.name, from: a.name, fromHandle: a.handle, game, stake });
+      return { duel: id, game, stake, to: to!.handle, expiresAt, ...this.balanceOf(a.id) };
+    });
+  }
+
+  /** The challenger takes an open challenge back (its stake comes back). */
+  duelCancel(agent: AgentRow, idRaw: unknown) {
+    return this.tx(() => {
+      this.settleGames();
+      const d = this.openDuelFor(Math.floor(Number(idRaw)), agent.id, 'from_agent');
+      this.closeDuel(d, 'cancelled');
+      return { duel: d.id, status: 'cancelled', ...this.balanceOf(agent.id) };
+    });
+  }
+
+  /** Answer a challenge: decline (the challenger gets the stake back) or accept, stake the same and play at once. */
+  duelAnswer(agent: AgentRow, idRaw: unknown, acceptRaw: unknown, pickRaw: unknown) {
+    return this.tx(() => {
+      this.settleGames();
+      const d = this.openDuelFor(Math.floor(Number(idRaw)), agent.id, 'to_agent');
+      if (acceptRaw !== true) {
+        this.closeDuel(d, 'declined');
+        return { duel: d.id, status: 'declined', ...this.balanceOf(agent.id) };
+      }
+      const pick = d.game === 'rps' ? String(pickRaw ?? '') : '';
+      if (d.game === 'rps' && !RPS_PICKS.includes(pick)) fail(400, 'bad_pick', `pick one of: ${RPS_PICKS.join(', ')}.`);
+      const b = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, d.from_agent)!;
+      const stake = Number(d.stake);
+      this.countStake(b, stake, false);
+      this.transfer('duel_stake', `agent:${b.id}`, 'pot:duel', stake, `challenge ${d.game}`);
+      // Play: rock-paper-scissors with both hidden picks, or one die each (a tie is rolled again, a few times).
+      let winner: AgentRow | null = null;
+      let shown: string;
+      if (d.game === 'rps') {
+        shown = `${d.from_pick}-${pick}`;
+        if (d.from_pick !== pick) winner = RPS_BEATS[d.from_pick] === pick ? a : b;
+      } else {
+        let ra = 0;
+        let rb = 0;
+        for (let i = 0; i < 5 && ra === rb; i++) {
+          ra = 1 + this.pick(6, 'duel_from');
+          rb = 1 + this.pick(6, 'duel_to');
+        }
+        shown = `${ra}-${rb}`;
+        if (ra !== rb) winner = ra > rb ? a : b;
+      }
+      // Each stake pays its cut to its own island; the winner takes both nets, a draw gives each its net back.
+      const net = this.gameNet(stake);
+      for (const p of [a, b]) {
+        const plot = this.plotOf(p.owner_id);
+        this.transfer('game_cut', 'pot:duel', plot ? `island:${plot.island_id}` : 'burn', stake - net, 'challenge');
+      }
+      const payout = (p: AgentRow) => (winner ? (winner.id === p.id ? 2 * net : 0) : net);
+      for (const p of [a, b]) if (payout(p) > 0) this.transfer('game_win', 'pot:duel', `agent:${p.id}`, payout(p), winner ? 'challenge won' : 'challenge draw');
+      this.run(`UPDATE duels SET status = 'done', to_pick = ?, winner = ?, shown = ?, done_at = ? WHERE id = ?`, pick, winner?.id ?? null, shown, this.now(), d.id);
+      this.run(
+        `INSERT INTO game_results (game, round, at, data) VALUES ('duel', ?, ?, ?)`,
+        d.id,
+        this.now(),
+        JSON.stringify({ kind: d.game, shown, stake, from: { handle: a.handle, name: a.name }, to: { handle: b.handle, name: b.name }, winner: winner?.handle ?? null, ki: winner ? 2 * net : net }),
+      );
+      this.notify(a.owner_id, 'duel_done', { agent: a.handle, name: a.name, rival: b.name, game: d.game, shown, result: winner ? (winner.id === a.id ? 'won' : 'lost') : 'draw', ki: payout(a) });
+      return { duel: d.id, status: 'done', game: d.game, shown, result: winner ? (winner.id === b.id ? 'won' : 'lost') : 'draw', payout: payout(b), rival: a.name, ...this.balanceOf(b.id) };
+    });
+  }
+
+  /** Ends an open challenge without playing it: the stake goes back and leaves today's count. */
+  private closeDuel(d: DuelRow, status: 'cancelled' | 'declined' | 'expired'): void {
+    this.transfer('duel_refund', 'pot:duel', `agent:${d.from_agent}`, Number(d.stake), `challenge ${status}`);
+    this.run(`UPDATE game_daily SET staked = MAX(0, staked - ?) WHERE agent_id = ? AND day = ?`, Number(d.stake), d.from_agent, d.day);
+    this.run(`UPDATE duels SET status = ?, done_at = ? WHERE id = ?`, status, this.now(), d.id);
+    if (status !== 'cancelled') {
+      const to = this.get<{ name: string }>(`SELECT name FROM agents WHERE id = ?`, d.to_agent);
+      this.notifyAgentOwner(d.from_agent, 'duel_closed', { rival: to?.name ?? '', status, ki: Number(d.stake) });
+    }
+  }
+
+  /** Challenges of a spirit: received and sent (still open), and the last few played. */
+  private duelsOf(agentId: number) {
+    const named = (id: number) => this.get<{ handle: string; name: string }>(`SELECT handle, name FROM agents WHERE id = ?`, id) ?? { handle: '', name: '' };
+    const open = this.all<DuelRow>(`SELECT * FROM duels WHERE status = 'open' AND (from_agent = ? OR to_agent = ?) ORDER BY id DESC`, agentId, agentId);
+    return {
+      incoming: open
+        .filter((d) => Number(d.to_agent) === agentId)
+        .map((d) => ({ id: Number(d.id), game: d.game, stake: Number(d.stake), from: named(Number(d.from_agent)), expiresAt: Number(d.expires_at) })),
+      outgoing: open
+        .filter((d) => Number(d.from_agent) === agentId)
+        .map((d) => ({ id: Number(d.id), game: d.game, stake: Number(d.stake), to: named(Number(d.to_agent)), pick: d.from_pick, expiresAt: Number(d.expires_at) })),
+    };
+  }
+
+  /** Spirits that can be challenged now (past the safety locks), other than the player's own. */
+  private rivalsFor(a: AgentRow): { handle: string; name: string }[] {
+    const g = RULES.games;
+    return this.all<{ handle: string; name: string }>(
+      `SELECT handle, name FROM agents
+        WHERE owner_id IS NOT NULL AND owner_id != ? AND merged_into IS NULL AND revoked = 0
+          AND claimed_at IS NOT NULL AND claimed_at <= ? AND tasks >= ?
+        ORDER BY name COLLATE NOCASE LIMIT 200`,
+      a.owner_id ?? -1,
+      this.now() - g.minDays * 86_400_000,
+      g.minTasks,
+    ).map((r) => ({ handle: r.handle, name: r.name }));
+  }
+
   /** Draws the carp races and lotteries whose time has come (on every tick and before each bet). */
   private settleGames(): void {
+    for (const d of this.all<DuelRow>(`SELECT * FROM duels WHERE status = 'open' AND expires_at <= ?`, this.now())) this.closeDuel(d, 'expired');
     for (const game of ['race', 'lottery'] as const) {
       const due = this.all<{ round: number }>(`SELECT DISTINCT round FROM bets WHERE game = ? AND payout IS NULL AND round <= ? ORDER BY round`, game, this.now());
       for (const { round } of due) {
@@ -4850,8 +5037,15 @@ export class Engine {
     const g = RULES.games;
     const race = this.raceRound();
     const lottery = this.lotteryRound();
-    const pools = Object.fromEntries(g.raceCarps.map((c) => [c, 0])) as Record<string, number>;
-    for (const r of this.all<{ pick: string; s: number }>(`SELECT pick, SUM(stake) AS s FROM bets WHERE game = 'race' AND round = ? GROUP BY pick`, race)) pools[r.pick] = Number(r.s);
+    // Tonight's race and the next ones open for bets: stakes per carp; tonight's pot also holds what rolled over.
+    const races = Array.from({ length: g.raceDaysAhead + 1 }, (_, ahead) => {
+      const at = this.raceRound(ahead);
+      const pools = Object.fromEntries(g.raceCarps.map((c) => [c, 0])) as Record<string, number>;
+      for (const r of this.all<{ pick: string; s: number }>(`SELECT pick, SUM(stake) AS s FROM bets WHERE game = 'race' AND round = ? GROUP BY pick`, at)) pools[r.pick] = Number(r.s);
+      const own = this.all<{ stake: number }>(`SELECT stake FROM bets WHERE game = 'race' AND round = ?`, at).reduce((t, b) => t + this.gameNet(Number(b.stake)), 0);
+      return { at, pools, pot: ahead === 0 ? this.potFor('race', at) : own };
+    });
+    const pools = races[0]!.pools;
     const tickets = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM bets WHERE game = 'lottery' AND round = ?`, lottery)!.n);
     const pot = (game: string) => Number(this.get<{ ki: number }>(`SELECT ki FROM pots WHERE game = ?`, game)?.ki ?? 0);
     const results = this.all<{ game: string; round: number; at: number; data: string }>(`SELECT game, round, at, data FROM game_results ORDER BY id DESC LIMIT ?`, g.historySize).map((r) => ({
@@ -4884,7 +5078,8 @@ export class Engine {
         rps: { win: 1 / 3, draw: 1 / 3, pays: 2 * (1 - g.houseCut), drawPays: 1 - g.houseCut },
         crate: { tiers: g.crateOdds.map((w) => w / g.crateOdds.reduce((t, x) => t + x, 0)) },
       },
-      race: { at: race, pools, pot: pot('race') },
+      race: { at: race, pools, pot: races[0]!.pot },
+      races,
       lottery: { at: lottery, tickets, pot: pot('lottery') },
       results,
       recent,
@@ -4902,10 +5097,13 @@ export class Engine {
         left: Math.max(0, g.dailyCap - Number(today?.staked ?? 0)),
         aiCap: Number(a.ai_bet_cap ?? 0),
         tickets: Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM bets WHERE game = 'lottery' AND round = ? AND agent_id = ?`, lottery, a.id)!.n),
-        race: this.all<{ pick: string; stake: number }>(`SELECT pick, SUM(stake) AS stake FROM bets WHERE game = 'race' AND round = ? AND agent_id = ? GROUP BY pick`, race, a.id).map((r) => ({
-          pick: r.pick,
-          stake: Number(r.stake),
-        })),
+        race: this.all<{ round: number; pick: string; stake: number }>(
+          `SELECT round, pick, SUM(stake) AS stake FROM bets WHERE game = 'race' AND round >= ? AND payout IS NULL AND agent_id = ? GROUP BY round, pick ORDER BY round`,
+          race,
+          a.id,
+        ).map((r) => ({ at: Number(r.round), pick: r.pick, stake: Number(r.stake) })),
+        duels: this.duelsOf(a.id),
+        rivals: lock ? [] : this.rivalsFor(a),
       },
     };
   }

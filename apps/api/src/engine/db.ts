@@ -747,6 +747,29 @@ export const MIGRATIONS: string[][] = [
   [`ALTER TABLE agents ADD COLUMN garden_day TEXT`, `ALTER TABLE agents ADD COLUMN garden_count INTEGER NOT NULL DEFAULT 0`],
   // 43: the garden grows for hours again, by the seed picked and the weather at planting: both are kept with the seed.
   [`ALTER TABLE agents ADD COLUMN garden_seed TEXT`, `ALTER TABLE agents ADD COLUMN garden_grow INTEGER`],
+  // 44: one-to-one challenges at the shrine (dice or rock-paper-scissors). The stakes wait in the `duel` pot until the
+  // challenge is answered, cancelled or expires; the challenger's pick stays hidden until then.
+  [
+    `CREATE TABLE duels (
+      id INTEGER PRIMARY KEY,
+      game TEXT NOT NULL,
+      from_agent INTEGER NOT NULL,
+      to_agent INTEGER NOT NULL,
+      stake INTEGER NOT NULL,
+      from_pick TEXT NOT NULL DEFAULT '',
+      to_pick TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'open',
+      winner INTEGER,
+      shown TEXT NOT NULL DEFAULT '',
+      day TEXT NOT NULL,
+      at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      done_at INTEGER
+    )`,
+    `CREATE INDEX duels_open ON duels (status, expires_at)`,
+    `CREATE INDEX duels_from ON duels (from_agent, status)`,
+    `CREATE INDEX duels_to ON duels (to_agent, status)`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {
