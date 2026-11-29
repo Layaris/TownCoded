@@ -245,7 +245,8 @@ export const RULES = {
    */
   games: {
     minDays: 7,
-    minTasks: 50,
+    /** Raised from 50 to 100 by the owner (2026-11-29), together with the one-to-one challenges. */
+    minTasks: 100,
     dailyCap: 300,
     aiCapMax: 300,
     houseCut: 0.05,
@@ -259,6 +260,15 @@ export const RULES = {
     /** Carp race every evening: bet on one of the carps; the pot (bets after the cut) is split by the winners. */
     raceHour: 21,
     raceCarps: ['aka', 'ki', 'ao', 'shiro', 'kuro'],
+    /** Bets can be placed this many races ahead (0 = only tonight's race). */
+    raceDaysAhead: 2,
+    /**
+     * One-to-one challenges between two spirits (dice or rock-paper-scissors): both stakes wait in escrow, the winner
+     * takes both after the cut (a draw gives each their stake back after the cut). Same locks and daily cap as the other
+     * games. An unanswered challenge expires after `duelHours` and its stake goes back; at most `duelMaxOpen` open at once.
+     */
+    duelHours: 24,
+    duelMaxOpen: 3,
     /** Mystery fish crate: a fish for the album and aquarium, odds by tier. */
     crateKi: 30,
     crateOdds: [60, 30, 9, 1],

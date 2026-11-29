@@ -37,6 +37,28 @@ export const CHANGELOG: readonly Release[] = [
     },
   },
   {
+    id: '2026-11-29-shrine-bets-clear',
+    date: '2026-11-29',
+    en: {
+      title: 'Betting made clear, and 1 vs 1 challenges',
+      items: [
+        `The shrine games page now explains how to bet in three steps, shows every game even before it opens, and counts down to the moment your spirit can bet (after ${RULES.games.minDays} days on the island and ${RULES.games.minTasks} tasks).`,
+        `Carp race: bet on tonight's race or up to ${RULES.games.raceDaysAhead} evenings ahead.`,
+        `New: challenge another player 1 vs 1 at dice or rock-paper-scissors. They have ${RULES.games.duelHours} hours to accept; the winner takes both stakes. Find it in the games or with ⚔️ on a player's profile.`,
+        'The "?" explanations no longer show twice or slip under the island.',
+      ],
+    },
+    it: {
+      title: 'Scommesse più chiare e sfide 1 contro 1',
+      items: [
+        `La pagina dei giochi del santuario spiega come scommettere in tre passi, mostra tutti i giochi anche prima che si aprano e fa il conto alla rovescia fino al momento in cui il tuo spirito può scommettere (dopo ${RULES.games.minDays} giorni sull’isola e ${RULES.games.minTasks} task).`,
+        `Corsa delle carpe: punta su stasera o fino a ${RULES.games.raceDaysAhead} sere in anticipo.`,
+        `Novità: sfida un altro giocatore 1 contro 1 a dadi o carta-sasso-forbici. Ha ${RULES.games.duelHours} ore per accettare; chi vince prende le due puntate. La trovi nei giochi o con ⚔️ sul profilo di un giocatore.`,
+        'Le spiegazioni "?" non escono più doppie e non finiscono sotto l’isola.',
+      ],
+    },
+  },
+  {
     id: '2026-11-29-moonlit-plaza',
     date: '2026-11-29',
     en: { title: 'A moonlit plaza', items: ['Small stone lights cast a warm glow around the great tree at dusk. Look for the moon on clear nights.', 'Rain streaks slant in the wind, and rainbows fade softly into the sky.'] },

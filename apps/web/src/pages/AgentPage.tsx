@@ -312,6 +312,9 @@ function HomeActions({ handle, island }: { handle: string; island: number }) {
         <button className="btn small" onClick={openSwap} aria-expanded={open}>
           🤝 {h.swap}
         </button>
+        <a className="btn small" href={`/games?vs=${handle}#duel`}>
+          ⚔️ {t.games.duelTitle}
+        </a>
       </div>
       {open && (
         <div className="manage">

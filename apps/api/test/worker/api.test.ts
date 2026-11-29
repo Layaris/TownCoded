@@ -272,6 +272,12 @@ describe('agent flow', () => {
     const allow = await req('/api/v1/act', { method: 'POST', json: { action: 'aiBets', cap: 100 }, headers: auth });
     expect(allow.status).toBe(403);
     expect(await allow.json()).toMatchObject({ error: 'humans_only' });
+    // One-to-one challenges are for the humans only: an AI cannot stake Ki against another player.
+    for (const action of ['duel', 'duelAnswer', 'duelCancel']) {
+      const duel = await req('/api/v1/act', { method: 'POST', json: { action, to: 'someone', game: 'dice', stake: 20 }, headers: auth });
+      expect(duel.status).toBe(403);
+      expect(await duel.json()).toMatchObject({ error: 'humans_only' });
+    }
   });
 
   it('rejects missing or invalid tokens', async () => {

@@ -130,6 +130,11 @@ export function Inbox({ config, notifyTasks: notifyInit = false, prefs: prefsIni
               <time>{timeAgo(n.at, lang)}</time>
               {(n.type === 'islet' || n.type === 'rank_up') && <span aria-hidden="true" className="milestone-icon">{n.type === 'islet' ? '🏝' : '✦'}</span>}
               <span>{fn ? fn(enrich({ id: n.id, type: n.type, at: n.at, agent: null, name: null, data: n.data as Record<string, string | number | boolean | null> }, lang)) : n.type}</span>
+              {n.type === 'duel' && (
+                <a className="btn small" href="/games">
+                  ⛩ {t.games.open}
+                </a>
+              )}
             </li>
           );
         })}
