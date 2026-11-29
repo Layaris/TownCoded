@@ -104,6 +104,7 @@ export function WorkshopPanel({ w, act, reload }: { reload: () => Promise<unknow
           <button className="btn small" disabled={!w.order || (w.materials[w.trade] ?? 0) < RULES.commissionPieces} onClick={() => void run({ action:'commission', step:'open' })}>{t.life.open} · {mat(w.trade)}</button>
           {w.offers?.filter(o => o.trade !== w.trade).map(o => <button className="btn small" key={o.handle} disabled={(w.materials[w.trade] ?? 0) < RULES.commissionPieces}
             onClick={() => void run({ action:'commission', step:'join', partner:o.handle })}>{t.life.join} {o.name} · {mat(o.trade)}</button>)}
+          {(w.materials[w.trade] ?? 0) < RULES.commissionPieces && <small className="faint">{t.life.needPiece(mat(w.trade), w.materials[w.trade] ?? 0)}</small>}
         </>}
         {!w.commission?.finished && <button className="btn small" onClick={() => void reload()}>{t.life.reload}</button>}
       </section>

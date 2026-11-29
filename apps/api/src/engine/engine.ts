@@ -248,6 +248,7 @@ export class Engine {
     this.makeGoodLostPay();
     this.clearOldRuleFlags();
     this.clearFlagsForMerit();
+    this.clearShortFarmingFlags();
     this.albumPrizesForOldPages();
     if (this.meta('prestige_v1') !== '1') {
       this.tx(() => {
@@ -424,6 +425,26 @@ export class Engine {
         this.notify(a.owner_id, 'hook_update', { agent: a.handle, name: a.name });
       }
       this.setMeta('flags_cleared_v2', '1');
+    });
+  }
+
+  /**
+   * One-time data fix: the "minimum-length farming" check is gone (quick chat turns are real tasks), so the
+   * flags it raised are lifted with an "unflagged" notice, and the suspicion everyone piled up is reset
+   * (it never faded before). Other flags stay. No Ki moves: what a flag held back cannot be proven.
+   */
+  private clearShortFarmingFlags(): void {
+    if (this.meta('flags_cleared_v3') === '1') return;
+    this.tx(() => {
+      for (const a of this.all<AgentRow>(`SELECT * FROM agents WHERE flagged_until > ? AND flag_reason = 'short_farming'`, this.now())) {
+        this.run(`UPDATE agents SET flagged_until = 0, suspicion = 0, recent = '[]', flag_reason = NULL, flag_appeal_at = NULL WHERE id = ?`, a.id);
+        this.run(`DELETE FROM notices WHERE type = 'flagged' AND owner_id = ?`, a.owner_id);
+        this.audit('system', 'unflag_short_turns', a.handle);
+        this.notify(a.owner_id, 'unflagged', { agent: a.handle, name: a.name });
+        this.markDirty(this.islandOfAgent(a));
+      }
+      this.run(`UPDATE agents SET suspicion = 0 WHERE suspicion > 0`);
+      this.setMeta('flags_cleared_v3', '1');
     });
   }
 
@@ -2270,7 +2291,9 @@ export class Engine {
     // history. They cannot farm anyway: the task budget allows one task per 2 real minutes worked.
     const recent = skipHistory ? safeJson<number[]>(fresh.recent, []) : [...safeJson<number[]>(fresh.recent, []), taskMinutes].slice(-12);
     const delta = skipHistory ? { d: 0, reason: null } : this.suspicionDelta(recent, hoursMask);
-    const suspicion = fresh.suspicion + delta.d;
+    // Suspicion fades by one with every ordinary task, so only patterns that keep going add up to a flag
+    // (it used to pile up forever, so a few odd tasks spread over weeks could flag someone).
+    const suspicion = delta.d > 0 ? fresh.suspicion + delta.d : Math.max(0, fresh.suspicion - 1);
     const levelBefore = rankFor(fresh.tasks, fresh.board_minutes).level;
     this.run(
       `UPDATE agents SET tasks = tasks + 1, categories = ?, hours = ?, recent = ?, suspicion = ? WHERE id = ?`,
@@ -2502,16 +2525,15 @@ export class Engine {
     let reason: string | null = null;
     const last = recent.slice(-10);
     if (recent.length >= 10) {
-      // Ten tasks of exactly the same length: a script, not a person.
-      if (Math.max(...last) - Math.min(...last) <= 1) {
+      // Ten tasks of exactly the same length: a script, not a person. Quick chat turns (2-3 minutes) are
+      // left out: they are naturally all alike and short tasks cannot farm anything (see below).
+      if (Math.max(...last) - Math.min(...last) <= 1 && Math.min(...last) > RULES.minTaskMinutes + 1) {
         d += 2;
         reason = 'same_length';
       }
-      // Farming the minimum length over and over.
-      if (last.filter((m) => m <= RULES.minTaskMinutes + 1).length >= 8) {
-        d += 1;
-        reason ??= 'short_farming';
-      }
+      // No "minimum-length farming" check: every chat turn of an AI is a task, so quick back-and-forth with
+      // Claude makes runs of 2-3 minute tasks that are real work (it flagged honest players three times).
+      // It guarded nothing either: pay is by time and the task budget allows one task per 2 minutes worked.
     }
     // Working in 20 or more different hours of the same day, with tasks of very regular length: a clock, not
     // agents working all day (real long work with many sessions and sub-agents has tasks of every length).

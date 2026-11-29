@@ -4,6 +4,13 @@ _Last update: 2026-11-29_
 
 ## Done
 
+- **Anti-cheat: quick chat turns are not farming** (live report: a player chatting with Claude got "many tasks of
+  the minimum length" and half earnings). The `short_farming` check is gone (pay is by time and the task budget
+  already caps tasks); `same_length` ignores runs of 2-3 minute tasks; suspicion now fades by 1 per ordinary task
+  instead of piling up forever. One-time `clearShortFarmingFlags()` (meta `flags_cleared_v3`) lifts the flags with
+  reason `short_farming` (notice `unflagged`, no Ki moves) and resets everyone's suspicion. The workshop
+  commission shows why its buttons are off (`life.needPiece`: you need 1 piece of your material). Tests in
+  `test/engine/merit.test.ts`.
 - **Sky and sound polish**: lower cloud banks frame the diorama, the classic sky follows time and weather, and ambient music and activity cues are softer.
 
 - **Shop pictures**: every item sold in the shop shows a static picture

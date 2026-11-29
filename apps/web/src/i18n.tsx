@@ -33,6 +33,8 @@ const en = {
     finished: 'Your twin lantern is in your inventory.',
     craft: 'Use the blueprint to craft another lantern',
     reload: 'Refresh offers',
+    needPiece: (mat: string, have: number) =>
+      `To offer or join you need ${RULES.commissionPieces} piece of ${mat} (you have ${have}). Your workshop makes one every ${RULES.materialKi} Ki you earn by working.`,
   },
   nav: {
     guide: 'Guide',
@@ -1502,6 +1504,8 @@ const it: Dict = {
     finished: 'La lanterna delle due botteghe è nel tuo inventario.',
     craft: 'Usa il progetto per creare un’altra lanterna',
     reload: 'Aggiorna offerte',
+    needPiece: (mat: string, have: number) =>
+      `Per offrire o unirti serve ${RULES.commissionPieces} pezzo di ${mat} (ne hai ${have}). La tua bottega ne produce uno ogni ${RULES.materialKi} Ki guadagnati lavorando.`,
   },
   nav: {
     guide: 'Guida',
