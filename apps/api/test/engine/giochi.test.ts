@@ -119,7 +119,7 @@ describe('shrine games: the carp race', () => {
     ctx.engine.playGame(c.agent(), 'race', { pick: 'ao', stake: 40 }, false);
     const pot = net(20) + net(40) + net(40);
     expect(ctx.engine.gamesView(null).race).toMatchObject({ pot, pools: { aka: 60, ao: 40, ki: 0 } });
-    expect(ctx.engine.gamesView(a.agent()).me!.race).toEqual([{ pick: 'aka', stake: 20 }]);
+    expect(ctx.engine.gamesView(a.agent()).me!.race).toEqual([{ at: ctx.engine.gamesView(null).race.at, pick: 'aka', stake: 20 }]);
     ctx.clock.advance(11 * HOUR + 1);
     ctx.engine.tick();
     expect([won(ctx, a), won(ctx, b), won(ctx, c)]).toEqual([Math.floor((pot * 20) / 60), Math.floor((pot * 40) / 60), 0]);
@@ -167,6 +167,115 @@ describe('shrine games: the lottery', () => {
     expect(won(ctx, b)).toBe(0);
     expect(ctx.engine.gamesView(null).lottery.pot).toBe(0);
     expect(ctx.engine.notices(a.ownerId).notices.some((n) => n.type === 'game_won')).toBe(true);
+    healthy(ctx);
+  });
+});
+
+describe('shrine games: betting on a later carp race', () => {
+  it('a bet for the day after tomorrow waits for its own race; tonight only pays tonight', () => {
+    const ctx = setup({ race: 0 });
+    const a = spirit(ctx, 'Early Bettor');
+    const b = spirit(ctx, 'Tonight Bettor', 'gemini');
+    for (const s of [a, b]) grown(ctx, s);
+    expect(code(() => ctx.engine.playGame(a.agent(), 'race', { pick: 'aka', stake: 20, day: G.raceDaysAhead + 1 }, false))).toBe('bad_day');
+    ctx.engine.playGame(a.agent(), 'race', { pick: 'aka', stake: 30, day: 2 }, false);
+    ctx.engine.playGame(b.agent(), 'race', { pick: 'aka', stake: 20, day: 0 }, false);
+    const view = ctx.engine.gamesView(a.agent());
+    expect(view.races.length).toBe(G.raceDaysAhead + 1);
+    expect(view.races[0]).toMatchObject({ pot: net(20), pools: { aka: 20 } });
+    expect(view.races[2]).toMatchObject({ pot: net(30), pools: { aka: 30 } });
+    expect(view.races[2]!.at - view.races[0]!.at).toBe(2 * DAY);
+    expect(view.me!.race).toEqual([{ at: view.races[2]!.at, pick: 'aka', stake: 30 }]);
+    // Tonight: only b's bet is in the race, a's stake stays in the pot for its own evening.
+    ctx.clock.advance(11 * HOUR + 1);
+    ctx.engine.tick();
+    expect([won(ctx, a), won(ctx, b)]).toEqual([0, net(20)]);
+    ctx.clock.advance(2 * DAY);
+    ctx.engine.tick();
+    expect(won(ctx, a)).toBe(net(30));
+    healthy(ctx);
+  });
+});
+
+describe('shrine games: one-to-one challenges', () => {
+  const pending = (ctx: Ctx) => Number(ctx.storage.sql.exec<{ ki: number }>(`SELECT COALESCE(SUM(ki), 0) AS ki FROM pots WHERE game = 'duel'`).toArray()[0]!.ki);
+
+  it('rock-paper-scissors: the stake waits, the rival accepts and plays, the winner takes both stakes after the cut', () => {
+    const ctx = setup();
+    const a = spirit(ctx, 'Fox Challenger');
+    const b = spirit(ctx, 'Fox Rival', 'gemini');
+    const young = spirit(ctx, 'Too Young', 'chatgpt');
+    for (const s of [a, b]) grown(ctx, s);
+    fund(ctx, young, 500);
+    const a0 = a.agent().balance;
+    const b0 = b.agent().balance;
+    expect(code(() => ctx.engine.duelCreate(a.agent(), { to: young.handle, game: 'rps', stake: 50, pick: 'rock' }))).toBe('rival_locked');
+    expect(code(() => ctx.engine.duelCreate(a.agent(), { to: a.handle, game: 'rps', stake: 50, pick: 'rock' }))).toBe('duel_self');
+    expect(code(() => ctx.engine.duelCreate(a.agent(), { to: b.handle, game: 'rps', stake: 50, pick: 'lizard' }))).toBe('bad_pick');
+    expect(code(() => ctx.engine.duelCreate(young.agent(), { to: a.handle, game: 'rps', stake: 50, pick: 'rock' }))).toBe('games_locked');
+    const { duel } = ctx.engine.duelCreate(a.agent(), { to: b.handle, game: 'rps', stake: 50, pick: 'rock' });
+    expect(code(() => ctx.engine.duelCreate(b.agent(), { to: a.handle, game: 'dice', stake: 20 }))).toBe('duel_exists');
+    expect(a.agent().balance).toBe(a0 - 50);
+    expect(pending(ctx)).toBe(50);
+    expect(ctx.engine.notices(b.ownerId).notices.some((n) => n.type === 'duel')).toBe(true);
+    // The rival sees it; the challenger's pick stays hidden from them.
+    const incoming = ctx.engine.gamesView(b.agent()).me!.duels.incoming;
+    expect(incoming).toEqual([expect.objectContaining({ id: duel, game: 'rps', stake: 50, from: { handle: a.handle, name: 'Fox Challenger' } })]);
+    expect(JSON.stringify(incoming)).not.toContain('rock');
+    expect(ctx.engine.gamesView(a.agent()).me!.rivals.map((r) => r.handle)).toEqual([b.handle]);
+    // Only the rival can answer.
+    expect(code(() => ctx.engine.duelAnswer(a.agent(), duel, true, 'paper'))).toBe('duel_not_found');
+    const r = ctx.engine.duelAnswer(b.agent(), duel, true, 'scissors');
+    expect(r).toMatchObject({ status: 'done', shown: 'rock-scissors', result: 'lost', payout: 0 });
+    expect(a.agent().balance).toBe(a0 - 50 + 2 * net(50));
+    expect(b.agent().balance).toBe(b0 - 50);
+    expect(pending(ctx)).toBe(0);
+    expect(ctx.engine.notices(a.ownerId).notices.find((n) => n.type === 'duel_done')?.data).toMatchObject({ result: 'won', ki: 2 * net(50) });
+    expect(ctx.engine.gamesView(null).results[0]).toMatchObject({ game: 'duel', kind: 'rps', winner: a.handle });
+    expect(ctx.engine.gamesView(b.agent()).me).toMatchObject({ staked: 50 });
+    expect(code(() => ctx.engine.duelAnswer(b.agent(), duel, true, 'rock'))).toBe('duel_not_found');
+    healthy(ctx);
+  });
+
+  it('dice: one die each, a draw gives each their stake back after the cut', () => {
+    const ctx = setup({ duel_from: 4, duel_to: 4 });
+    const a = spirit(ctx, 'Dice Thrower');
+    const b = spirit(ctx, 'Dice Catcher', 'gemini');
+    for (const s of [a, b]) grown(ctx, s);
+    const { duel } = ctx.engine.duelCreate(a.agent(), { to: b.handle, game: 'dice', stake: 40 });
+    const a0 = a.agent().balance;
+    expect(ctx.engine.duelAnswer(b.agent(), duel, true, null)).toMatchObject({ shown: '5-5', result: 'draw', payout: net(40) });
+    expect(a.agent().balance).toBe(a0 + net(40));
+    ctx.picks.duel_to = 5;
+    const second = ctx.engine.duelCreate(b.agent(), { to: a.handle, game: 'dice', stake: 40 });
+    expect(ctx.engine.duelAnswer(a.agent(), second.duel, true, null)).toMatchObject({ shown: '5-6', result: 'won', payout: 2 * net(40) });
+    healthy(ctx);
+  });
+
+  it('declined, cancelled or unanswered: the stake comes back and leaves the daily count', () => {
+    const ctx = setup();
+    const a = spirit(ctx, 'Patient Player');
+    const b = spirit(ctx, 'Busy Player', 'gemini');
+    const c = spirit(ctx, 'Third Player', 'chatgpt');
+    const d = spirit(ctx, 'Fourth Player', 'copilot');
+    const e = spirit(ctx, 'Fifth Player', 'grok');
+    for (const s of [a, b, c, d, e]) grown(ctx, s);
+    const a0 = a.agent().balance;
+    const one = ctx.engine.duelCreate(a.agent(), { to: b.handle, game: 'dice', stake: 30 });
+    const two = ctx.engine.duelCreate(a.agent(), { to: c.handle, game: 'dice', stake: 30 });
+    ctx.engine.duelCreate(a.agent(), { to: d.handle, game: 'rps', stake: 30, pick: 'paper' });
+    expect(code(() => ctx.engine.duelCreate(a.agent(), { to: e.handle, game: 'dice', stake: 30 }))).toBe('duel_max');
+    expect(ctx.engine.gamesView(a.agent()).me).toMatchObject({ staked: 90 });
+    ctx.engine.duelAnswer(b.agent(), one.duel, false, null);
+    expect(ctx.engine.notices(a.ownerId).notices.find((n) => n.type === 'duel_closed')?.data).toMatchObject({ status: 'declined', rival: 'Busy Player' });
+    expect(code(() => ctx.engine.duelCancel(b.agent(), two.duel))).toBe('duel_not_found');
+    ctx.engine.duelCancel(a.agent(), two.duel);
+    expect(ctx.engine.gamesView(a.agent()).me!.duels.outgoing.length).toBe(1);
+    ctx.clock.advance(G.duelHours * HOUR + 1);
+    ctx.engine.tick();
+    expect(ctx.engine.gamesView(a.agent()).me!.duels.outgoing.length).toBe(0);
+    expect(a.agent().balance).toBe(a0);
+    expect(pending(ctx)).toBe(0);
     healthy(ctx);
   });
 });

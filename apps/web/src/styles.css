@@ -1600,31 +1600,24 @@ body:has(.world-page) .daily-fab {
   pointer-events: auto;
   vertical-align: middle;
 }
+/* Rendered in a portal on <body> (Hint.tsx places it), so no panel can clip it or paint the 3D canvas over it. */
 .hint-text {
-  display: none;
-  position: absolute;
-  z-index: 50;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: 240px;
+  position: fixed;
+  z-index: 10000;
+  box-sizing: border-box;
   padding: 8px 10px;
   border-radius: 10px;
   background: rgba(20, 18, 31, 0.96);
   border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
   color: #fff;
   font-size: 12px;
   font-weight: 500;
   line-height: 1.4;
   white-space: normal;
   text-align: left;
+  pointer-events: none;
 }
-.hint:hover .hint-text,
-.hint:focus .hint-text,
-.hint.open .hint-text {
-  display: block;
-}
-.side .hint-text { left: auto; right: -8px; transform: none; bottom: auto; top: calc(100% + 6px); }
 
 /* "Game tutorial" under the brand, top left: a real pill button, so it reads as clickable (it used to look like a caption). */
 .brand-wrap {

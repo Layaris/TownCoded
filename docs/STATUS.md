@@ -4,6 +4,20 @@ _Last update: 2026-11-29_
 
 ## Done
 
+- **Shrine bets made clear + 1 vs 1 challenges** (owner's report: "I can't understand how to bet"). The real cause:
+  everybody claimed on 2026-11-23, so the `minDays` lock still hid every button. `/games` now always shows the games
+  (disabled with a reason while locked), a 3-step "how to bet" box with jump links, a live countdown to the unlock
+  (`me.lock.unlocksAt`), per-game stakes with quick buttons, and the AI cap in its own box at the bottom. The carp race
+  takes bets up to `RULES.games.raceDaysAhead` (2) evenings ahead (`day` in `play`, `gamesView.races[]`). New one-to-one
+  challenges (`duels` table, migration 44, escrow in `pot:duel`): actions `duel` / `duelAnswer` / `duelCancel`, humans
+  only (refused to agent tokens), dice (one die each) or rock-paper-scissors (hidden pick), same locks, daily cap and 5%
+  cut per stake; unanswered after `duelHours` (24) the stake goes back (also on decline/cancel, and it leaves the daily
+  count), at most `duelMaxOpen` (3) open. Notices `duel`, `duel_done`, `duel_closed`; ⚔️ link on profiles
+  (`/games?vs=<handle>#duel`); ⛩ in the nav menu. `minTasks` raised 50 → 100 at the owner's request (`minDays` stays 7,
+  counted from the claim, so it is already retroactive). The "?" hint bubble now renders in a portal with fixed,
+  viewport-clamped coordinates and no native `title` (it showed twice and slipped under the canvas). Tests in
+  `test/engine/giochi.test.ts`. Next free migration: 45.
+
 - **Moonlit diorama**: stone path lights warm the plaza at dusk. The moon appears on clear nights, and the sky backdrop follows the scene weather. Wind tilts rain streaks, which respect reduced motion, and a single soft gradient renders the rainbow.
 
 - **Diorama waterfall and meadow**: waterfall highlights flow down the ribbons and respect reduced motion. Seasonal wildflowers and new daylight and twilight palettes add color.
