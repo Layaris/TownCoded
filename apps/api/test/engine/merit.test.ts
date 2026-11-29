@@ -226,3 +226,45 @@ describe('merit: one-time lift of every flag', () => {
     expect(restarted.verifyChain(true).ok).toBe(true);
   });
 });
+
+describe('anti-cheat: quick chat turns are not farming', () => {
+  it('does not flag a long run of 2-3 minute tasks (every chat turn is a task)', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Quick Chat');
+    for (let i = 0; i < 40; i++) {
+      sig(ctx, s, 'start', `t${i}`);
+      ctx.clock.advance((i % 2 ? 2 : 3) * MIN + 10_000);
+      sig(ctx, s, 'end', `t${i}`);
+      ctx.clock.advance(MIN);
+    }
+    expect(ctx.engine.stats(s.ownerId, s.handle).flaggedUntil).toBeNull();
+    expect(s.agent().suspicion).toBe(0);
+  });
+
+  it('lifts only the short-task flags once, resets suspicion, moves no Ki', () => {
+    const ctx = setup();
+    const a = spirit(ctx, 'Short Turns');
+    const b = spirit(ctx, 'Clock Like', 'gemini');
+    const c = spirit(ctx, 'Some Suspicion', 'chatgpt');
+    const eng = ctx.engine as unknown as { tx: (f: () => void) => void; flag: (x: unknown, i: number, r: string) => void };
+    eng.tx(() => eng.flag(a.agent(), 1, 'short_farming'));
+    eng.tx(() => eng.flag(b.agent(), 1, 'round_the_clock'));
+    ctx.storage.sql.exec(`UPDATE agents SET suspicion = 4 WHERE id = ?`, c.agent().id);
+    ctx.storage.sql.exec(`DELETE FROM meta WHERE key = 'flags_cleared_v3'`);
+    const before = [a, b, c].map((x) => x.agent().balance);
+    const restarted = new Engine(ctx.storage, { now: ctx.clock.now });
+    expect(restarted.agentByToken(a.token)!.flagged_until).toBe(0);
+    expect(restarted.agentByToken(a.token)!.flag_reason).toBeNull();
+    expect(restarted.agentByToken(b.token)!.flagged_until).toBeGreaterThan(ctx.clock.now());
+    expect(restarted.agentByToken(c.token)!.suspicion).toBe(0);
+    const types = restarted.notices(a.ownerId).notices.map((n) => n.type);
+    expect(types).toContain('unflagged');
+    expect(types).not.toContain('flagged');
+    expect(restarted.notices(b.ownerId).notices.map((n) => n.type)).toContain('flagged');
+    expect([a, b, c].map((x) => restarted.agentByToken(x.token)!.balance)).toEqual(before);
+    new Engine(ctx.storage, { now: ctx.clock.now });
+    expect(restarted.notices(a.ownerId).notices.filter((n) => n.type === 'unflagged')).toHaveLength(1);
+    expect(restarted.audit_supply().ok).toBe(true);
+    expect(restarted.verifyChain(true).ok).toBe(true);
+  });
+});

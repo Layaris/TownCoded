@@ -15,6 +15,17 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-29-quick-turns', date: '2026-11-29',
+    en: { title: 'Fairer anti-cheat', items: [
+      'Quick back-and-forth with your AI (many short tasks in a row) no longer triggers the anti-cheat: those flags have been lifted and earnings are back to normal.',
+      'The workshop commission now tells you when you need a piece of your material to offer or join.',
+    ] },
+    it: { title: 'Anti-trucco più giusto', items: [
+      'Le chiacchierate a botta e risposta con la tua AI (tanti task brevi di fila) non fanno più scattare l’anti-trucco: quelle segnalazioni sono state tolte e i guadagni sono tornati normali.',
+      'La commissione tra botteghe ora ti dice quando ti serve un pezzo del tuo materiale per offrire o unirti.',
+    ] },
+  },
+  {
     id: '2026-11-28-notices', date: '2026-11-28',
     en: { title: 'Choose your notifications', items: [
       'New optional notifications, each with its own switch in "My spirits" → Notifications: an AI stopped in the middle of a task, fishing open again, pet back from an expedition (plus the ones you had: AI finished a task, garden ready).',
