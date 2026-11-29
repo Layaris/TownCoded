@@ -745,6 +745,8 @@ export const MIGRATIONS: string[][] = [
   ],
   // 42: seeds planted per day (the garden now grows in 45 minutes, so it has a daily limit like fishing).
   [`ALTER TABLE agents ADD COLUMN garden_day TEXT`, `ALTER TABLE agents ADD COLUMN garden_count INTEGER NOT NULL DEFAULT 0`],
+  // 43: the garden grows for hours again, by the seed picked and the weather at planting: both are kept with the seed.
+  [`ALTER TABLE agents ADD COLUMN garden_seed TEXT`, `ALTER TABLE agents ADD COLUMN garden_grow INTEGER`],
 ];
 
 export function migrate(storage: Storage): void {

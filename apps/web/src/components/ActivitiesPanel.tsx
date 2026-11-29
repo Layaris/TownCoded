@@ -124,9 +124,9 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
     }
     setRod('idle');
   };
-  const gardenAct = async (step: 'plant' | 'water' | 'harvest') => {
+  const gardenAct = async (step: 'plant' | 'water' | 'harvest', seed?: string) => {
     try {
-      const r = await post({ action: 'garden', step });
+      const r = await post({ action: 'garden', step, ...(seed ? { seed } : {}) });
       if (step === 'plant') {
         setGardenOut({ icon: r.watered ? '🌧' : '🌰', title: r.watered ? a.plantedRain : a.planted });
         play('plant');
@@ -224,17 +224,18 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
         )}
         {growing && g.boostMs ? <p className="faint" style={{ margin: '0 0 6px', fontSize: 12 }}>{a.boosted(duration(g.boostMs, lang))}</p> : null}
         <ol className="garden-steps">
-          <li className={step === 0 ? 'on' : 'done'}>{a.step1(RULES.gardenSeedCost)}</li>
-          <li className={step === 1 ? 'on' : step > 1 ? 'done' : ''}>{a.step2(RULES.gardenLevelMinutes[g.level]!)}</li>
-          <li className={step === 2 ? 'on' : ''}>{a.step3(
-            Math.round((RULES.gardenHarvest[0] + RULES.gardenLevelKiBonus[g.level]!) * RULES.gardenKiMult[g.level]!),
-            Math.round((RULES.gardenHarvest[1] + RULES.gardenLevelKiBonus[g.level]!) * RULES.gardenKiMult[g.level]!),
-          )}</li>
+          <li className={step === 0 ? 'on' : 'done'}>{a.step1}</li>
+          <li className={step === 1 ? 'on' : step > 1 ? 'done' : ''}>{a.step2}</li>
+          <li className={step === 2 ? 'on' : ''}>{a.step3(harvestKi(g.level, g.seed ?? RULES.gardenDefaultSeed, 0), harvestKi(g.level, g.seed ?? RULES.gardenDefaultSeed, 1))}</li>
         </ol>
         {step === 0 ? (
-          <button className="btn small primary" onClick={() => gardenAct('plant')}>
-            {a.plant(RULES.gardenSeedCost)}
-          </button>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            {RULES.gardenSeedIds.map((id) => (
+              <button key={id} className={`btn small${id === RULES.gardenDefaultSeed ? ' primary' : ''}`} onClick={() => gardenAct('plant', id)}>
+                {a.seed[id]} · {RULES.gardenSeeds[id]!.hours} h · {RULES.gardenSeeds[id]!.cost} Ki
+              </button>
+            ))}
+          </div>
         ) : (
           <div className="stack" style={{ gap: 6 }}>
             <div className="bar">
@@ -357,4 +358,10 @@ function AlbumGrid({ title, entries, album, prize }: { title: string; entries: r
       </div>
     </div>
   );
+}
+
+/** What a harvest of this seed sells for at this garden level (low or high end), before rare crops and the golden one. */
+function harvestKi(level: number, seed: string, end: 0 | 1): number {
+  const mult = (RULES.gardenSeeds[seed] ?? RULES.gardenSeeds[RULES.gardenDefaultSeed]!).mult;
+  return Math.round((RULES.gardenHarvest[end] + RULES.gardenLevelKiBonus[level]!) * RULES.gardenKiMult[level]! * mult);
 }

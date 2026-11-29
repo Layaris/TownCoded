@@ -4,6 +4,12 @@ _Last update: 2026-11-29_
 
 ## Done
 
+- **Garden seeds and weather** (owner's correction of the 45-minute garden): `RULES.gardenSeeds` quick 4 h / classic
+  8 h / slow 12 h (cost 5/10/15, harvest ×1.5/3.2/4.8), picked at `plant` (`seed` in the body, default classic). The
+  weather at planting multiplies the time (`gardenWeather`: sun 0.9, fog 1.1, snow 1.3; rain waters). Migration 43 keeps
+  `agents.garden_seed/garden_grow` with the seed. Levels `gardenLevels` up to 1000 harvests (~1 year), `gardenLevelSpeed`
+  0.82 at the top, golden crop 150-330 Ki. Classic seed ≈ 88 Ki/day at level 1, ≈ 300 at the top. Next free migration: 44.
+
 - **Diorama clouds**: soft translucent banks drift at different speeds and respect reduced motion. Waterfall foam spreads and brightens at the base.
 
 - **Fishing and garden rebalanced** (owner's request, "generous" option): `fishPerDay` 10 every 45 min, garden
@@ -11,7 +17,7 @@ _Last update: 2026-11-29_
   `gardenLevelMinutes` (45 → 36, work/water boosts unchanged). Ten levels each (first five thresholds kept, so nobody
   loses a level); `rodKiMult`/`gardenKiMult`, rare crops pay `gardenRareKiMult`, `goldChance` 1% golden fish/crop
   (`goldFishKi`/`goldCropKi`, events `golden_catch`/`golden_harvest`). Expected with every turn: ≈136 Ki/day at
-  level 1, ≈455 at level 10 (more than 8 h of AI work, owner's choice). Tests in `test/engine/livelli.test.ts`. Next free migration: 43.
+  level 1, ≈455 at level 10 (more than 8 h of AI work, owner's choice). Tests in `test/engine/livelli.test.ts`.
 
 - **Plan limit notices removed** (owner's choice, same day as PR #30): no 5-hour or weekly-reset notices, no 🗓️ button.
   Migration 41 stays (already applied live); its `agent_keys.window_at/window_notified/week_next_at` columns are unused.

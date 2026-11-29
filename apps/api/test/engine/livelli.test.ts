@@ -80,17 +80,18 @@ describe('fishing and garden levels (10 a day, ten levels, golden jackpots)', ()
     expect(code(() => ctx.engine.fish(s.agent()))).toBe('fish_limit');
   });
 
-  it(`the garden grows in ${RULES.gardenLevelMinutes[0]} minutes, at most ${RULES.gardenPerDay} seeds a day`, () => {
+  it(`at most ${RULES.gardenPerDay} seeds a day`, () => {
     const ctx = setup();
     const s = spirit(ctx, 'Busy Gardener');
-    fund(ctx, s, RULES.gardenSeedCost * (RULES.gardenPerDay + 2));
-    for (let i = 0; i < RULES.gardenPerDay; i++) {
-      ctx.engine.garden(s.agent(), 'plant');
-      ctx.clock.advance(RULES.gardenLevelMinutes[levelOf(ctx, s)]! * MIN);
-      expect(code(() => ctx.engine.garden(s.agent(), 'harvest'))).toBe('ok');
-    }
+    fund(ctx, s, RULES.gardenSeeds.quick!.cost * (RULES.gardenPerDay + 2));
+    ctx.engine.garden(s.agent(), 'plant', 'quick');
+    ctx.clock.advance(RULES.gardenSeeds.quick!.hours * HOUR);
+    expect(code(() => ctx.engine.garden(s.agent(), 'harvest'))).toBe('ok');
+    expect(ctx.engine.activities(s.agent()).garden.left).toBe(RULES.gardenPerDay - 1);
+    // A day of heavy AI work could plant many; the rest of the day's seeds are used up here.
+    ctx.storage.sql.exec(`UPDATE agents SET garden_count = ? WHERE id = ?`, RULES.gardenPerDay, s.agent().id);
     expect(ctx.engine.activities(s.agent()).garden.left).toBe(0);
-    expect(code(() => ctx.engine.garden(s.agent(), 'plant'))).toBe('garden_limit');
+    expect(code(() => ctx.engine.garden(s.agent(), 'plant', 'quick'))).toBe('garden_limit');
     ctx.clock.advance(24 * HOUR);
     expect(code(() => ctx.engine.garden(s.agent(), 'plant'))).toBe('ok');
     healthy(ctx);
@@ -99,21 +100,47 @@ describe('fishing and garden levels (10 a day, ten levels, golden jackpots)', ()
   it('a golden crop pays the jackpot of the garden level', () => {
     const ctx = setup({ gold_crop: true });
     const s = spirit(ctx, 'Gold Gardener');
-    fund(ctx, s, 20);
+    fund(ctx, s, 50);
     ctx.storage.sql.exec(`UPDATE agents SET garden_total = ? WHERE id = ?`, RULES.gardenLevels[5]!, s.agent().id);
     ctx.engine.garden(s.agent(), 'plant');
-    ctx.clock.advance(RULES.gardenLevelMinutes[5]! * MIN);
+    ctx.clock.advance(RULES.gardenSeeds.classic!.hours * HOUR);
     expect(ctx.engine.garden(s.agent(), 'harvest')).toMatchObject({ gold: true, ki: RULES.goldCropKi[5], gardenLevel: 5 });
     healthy(ctx);
   });
 
+  it('seeds grow for hours by kind and weather, and longer seeds pay more', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Seed Picker');
+    fund(ctx, s, 100);
+    const set = (kind: string) => ctx.storage.sql.exec(`INSERT INTO meta (key, value) VALUES ('weather', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, JSON.stringify({ kind }));
+    set('clear');
+    const t0 = ctx.clock.now();
+    const p = ctx.engine.garden(s.agent(), 'plant', 'slow') as unknown as { readyAt: number; seed: string };
+    expect(p.seed).toBe('slow');
+    expect(p.readyAt - t0).toBe(Math.round(RULES.gardenSeeds.slow!.hours * HOUR * RULES.gardenWeather.clear!));
+    expect(code(() => ctx.engine.garden(s.agent(), 'harvest'))).toBe('garden_growing');
+    ctx.clock.advance(p.readyAt - t0);
+    const h = ctx.engine.garden(s.agent(), 'harvest') as unknown as { ki: number; gold: boolean };
+    expect(h.ki).toBeGreaterThanOrEqual(Math.round(RULES.gardenHarvest[0] * RULES.gardenSeeds.slow!.mult));
+    set('snow');
+    const t1 = ctx.clock.now();
+    const q = ctx.engine.garden(s.agent(), 'plant', 'quick') as unknown as { readyAt: number };
+    expect(q.readyAt - t1).toBe(Math.round(RULES.gardenSeeds.quick!.hours * HOUR * RULES.gardenWeather.snow!));
+    expect(code(() => ctx.engine.garden(s.agent(), 'plant', 'magic'))).toBe('garden_busy');
+    healthy(ctx);
+  });
+
+  it('an unknown seed is refused', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Bad Seed');
+    fund(ctx, s, 50);
+    expect(code(() => ctx.engine.garden(s.agent(), 'plant', 'magic'))).toBe('bad_seed');
+  });
+
   it('every level table has ten steps', () => {
     for (const t of [RULES.rodLevels, RULES.rodWeights, RULES.rodKiBonus, RULES.rodKiMult, RULES.goldFishKi]) expect(t).toHaveLength(10);
-    for (const t of [RULES.gardenLevels, RULES.gardenLevelMinutes, RULES.gardenLevelKiBonus, RULES.gardenKiMult, RULES.gardenRareBoost, RULES.goldCropKi])
+    for (const t of [RULES.gardenLevels, RULES.gardenLevelSpeed, RULES.gardenLevelKiBonus, RULES.gardenKiMult, RULES.gardenRareBoost, RULES.goldCropKi])
       expect(t).toHaveLength(10);
   });
 });
 
-function levelOf(ctx: Ctx, s: Spirit): number {
-  return ctx.engine.activities(s.agent()).garden.level;
-}

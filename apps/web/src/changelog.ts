@@ -15,6 +15,17 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-29-garden-seeds', date: '2026-11-29',
+    en: { title: 'Garden: three seeds and the weather', items: [
+      `The garden grows for hours again: pick quick radishes (${RULES.gardenSeeds.quick!.hours} h), vegetables (${RULES.gardenSeeds.classic!.hours} h) or a pumpkin for the night (${RULES.gardenSeeds.slow!.hours} h). Longer seeds pay more.`,
+      'Sun at planting makes it grow faster, fog and snow slower, rain waters it for you. Your AI working still speeds it up.',
+    ] },
+    it: { title: 'Orto: tre semi e il meteo', items: [
+      `L’orto torna a crescere in ore: scegli ravanelli rapidi (${RULES.gardenSeeds.quick!.hours} ore), ortaggi (${RULES.gardenSeeds.classic!.hours} ore) o una zucca per la notte (${RULES.gardenSeeds.slow!.hours} ore). I semi più lunghi rendono di più.`,
+      'Il sole alla semina lo fa crescere prima, nebbia e neve dopo, la pioggia lo annaffia da sola. La tua AI che lavora lo accelera ancora.',
+    ] },
+  },
+  {
     id: '2026-11-29-drifting-clouds',
     date: '2026-11-29',
     en: { title: 'Clouds on the breeze', items: ['Soft white clouds drift around the island, and waterfall foam spreads at the base of the cliffs.'] },
@@ -23,12 +34,12 @@ export const CHANGELOG: readonly Release[] = [
   {
     id: '2026-11-29-fishing-garden-levels', date: '2026-11-29',
     en: { title: 'Fishing and garden: more turns, ten levels, golden jackpots', items: [
-      `Fishing: ${RULES.fishPerDay} casts a day, one every ${RULES.fishCooldownMinutes} minutes. Garden: up to ${RULES.gardenPerDay} seeds a day, ready in ${RULES.gardenLevelMinutes[0]} minutes.`,
+      `Fishing: ${RULES.fishPerDay} casts a day, one every ${RULES.fishCooldownMinutes} minutes. Garden: up to ${RULES.gardenPerDay} seeds a day.`,
       `Rod and garden now have ${RULES.rodLevels.length} levels: every level pays a bit more, and the last ones take months.`,
       `${RULES.goldChance * 100}% chance on every cast and harvest of a golden fish or crop worth up to ${RULES.goldFishKi[RULES.goldFishKi.length - 1]} Ki. Rare crops now pay ${RULES.gardenRareKiMult}×.`,
     ] },
     it: { title: 'Pesca e orto: più turni, dieci livelli, colpi d’oro', items: [
-      `Pesca: ${RULES.fishPerDay} lanci al giorno, uno ogni ${RULES.fishCooldownMinutes} minuti. Orto: fino a ${RULES.gardenPerDay} semine al giorno, pronte in ${RULES.gardenLevelMinutes[0]} minuti.`,
+      `Pesca: ${RULES.fishPerDay} lanci al giorno, uno ogni ${RULES.fishCooldownMinutes} minuti. Orto: fino a ${RULES.gardenPerDay} semine al giorno.`,
       `Canna e orto ora hanno ${RULES.rodLevels.length} livelli: ogni livello rende un po’ di più, e gli ultimi richiedono mesi.`,
       `${RULES.goldChance * 100}% di probabilità a ogni lancio e raccolto di un pesce o ortaggio d’oro che vale fino a ${RULES.goldFishKi[RULES.goldFishKi.length - 1]} Ki. Gli ortaggi rari ora valgono ${RULES.gardenRareKiMult}×.`,
     ] },

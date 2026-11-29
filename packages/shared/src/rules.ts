@@ -425,21 +425,34 @@ export const RULES = {
   /** Golden fish: this chance on every cast, worth `goldFishKi` Ki by rod level instead of the normal catch. */
   goldChance: 0.01,
   goldFishKi: [100, 111, 122, 133, 144, 156, 167, 178, 189, 200],
-  gardenSeedCost: 5,
-  /** Seeds planted per day at most (the harvest of each one counts). */
+  /**
+   * Seeds, picked when planting: a quick one to check often, the classic one, a slow one for the night. Longer
+   * seeds cost more and pay a little more per hour, so the choice is about when you can come back. The garden grows
+   * day and night; AI work and watering shorten it (see gardenMaxBoost), the weather at planting changes it.
+   */
+  gardenSeeds: {
+    quick: { hours: 4, cost: 5, mult: 1.5 },
+    classic: { hours: 8, cost: 10, mult: 3.2 },
+    slow: { hours: 12, cost: 15, mult: 4.8 },
+  } as Record<string, { hours: number; cost: number; mult: number }>,
+  gardenSeedIds: ['quick', 'classic', 'slow'] as const,
+  gardenDefaultSeed: 'classic',
+  /** Growing time × this, by the weather at planting (rain and storms also water the seed by themselves). */
+  gardenWeather: { clear: 0.9, cloudy: 1, fog: 1.1, rain: 1, storm: 1, snow: 1.3 } as Record<string, number>,
+  /** Seeds planted per day at most (only reachable while the AI works a lot). */
   gardenPerDay: 10,
   gardenHarvest: [8, 14],
   /** The garden improves with harvests: faster growth, a bigger harvest, rare crops more often. */
-  gardenLevels: [0, 5, 15, 35, 70, 200, 450, 800, 1300, 2000],
-  /** Growing time (minutes) at each garden level; AI work and watering shorten it (see gardenMaxBoost). */
-  gardenLevelMinutes: [45, 44, 43, 42, 41, 40, 39, 38, 37, 36],
+  gardenLevels: [0, 5, 15, 35, 70, 150, 280, 450, 700, 1000],
+  /** Growing time × this at each garden level. */
+  gardenLevelSpeed: [1, 0.98, 0.96, 0.94, 0.92, 0.9, 0.88, 0.86, 0.84, 0.82],
   gardenLevelKiBonus: [0, 1, 2, 3, 4, 4, 4, 4, 4, 4],
   gardenKiMult: [1, 1.02, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.38, 1.45],
   /** Rare crops (the last two of the list) weigh this many times more at each level, and pay `gardenRareKiMult` times. */
   gardenRareBoost: [1, 1.5, 2, 2.5, 3, 3.25, 3.5, 3.75, 4, 4],
   gardenRareKiMult: 2,
   /** Golden crop: this chance on every harvest, worth `goldCropKi` Ki by garden level instead of the normal harvest. */
-  goldCropKi: [80, 88, 96, 103, 111, 119, 127, 134, 142, 150],
+  goldCropKi: [150, 170, 190, 210, 230, 250, 270, 290, 310, 330],
 
   // --- Daily missions (small things to do from the website, never about working more) and the album.
   dailyMissions: 3,

@@ -682,7 +682,7 @@ export class World extends DurableObject<Env> {
       case 'fish':
         return ok(e.fishStep(a, b.step));
       case 'garden':
-        return ok(e.garden(a, b.step));
+        return ok(e.garden(a, b.step, b.seed));
       case 'event':
         return ok(e.eventAct(a, b.event_id));
       case 'inside':
