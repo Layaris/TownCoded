@@ -71,18 +71,36 @@ export function ShootingStars({ active, onCatch }: { active: boolean; onCatch: (
 // ---------------------------------------------------------------------------
 // Rainbow: in daylight while it rains where the viewer is.
 
-const RAINBOW = ['#ff6b6b', '#ffa94d', '#ffe066', '#8ce99a', '#74c0fc', '#9775fa', '#e599f7'];
+const RAINBOW_VERTEX = `
+  varying vec2 arcPosition;
+  void main() {
+    arcPosition = position.xy;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const RAINBOW_FRAGMENT = `
+  varying vec2 arcPosition;
+  void main() {
+    float radius = length(arcPosition);
+    float band = clamp((radius - 41.0) / 7.0, 0.0, 1.0);
+    vec3 offset = (vec3(band) - vec3(0.84, 0.54, 0.23)) / vec3(0.23, 0.23, 0.24);
+    vec3 spectrum = exp(-offset * offset);
+    spectrum.r += 0.32 * exp(-20.0 * band * band);
+    float edges = smoothstep(0.0, 0.22, band) * (1.0 - smoothstep(0.78, 1.0, band));
+    float ends = smoothstep(0.10, 0.56, arcPosition.y / radius);
+    gl_FragColor = vec4(0.14 + 0.72 * spectrum, 0.32 * edges * ends);
+    #include <colorspace_fragment>
+  }
+`;
 
 export function Rainbow() {
   return (
-    <group position={[-45, -24, -45]} rotation={[0, Math.PI / 4, 0]}>
-      {RAINBOW.map((c, i) => (
-        <mesh key={c}>
-          <torusGeometry args={[52 - i * 1.4, 0.7, 6, 64, Math.PI]} />
-          <meshBasicMaterial color={c} transparent opacity={0.38} depthWrite={false} fog={false} toneMapped={false} />
-        </mesh>
-      ))}
-    </group>
+    <mesh name="Rain rainbow" position={[-35, -44, -55]} rotation={[0, .57, 0]} raycast={() => {}}>
+      <ringGeometry args={[41, 48, 96, 1, 0, Math.PI]} />
+      <shaderMaterial vertexShader={RAINBOW_VERTEX} fragmentShader={RAINBOW_FRAGMENT}
+        side={THREE.DoubleSide} transparent depthWrite={false} toneMapped={false} />
+    </mesh>
   );
 }
 

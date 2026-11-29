@@ -68,7 +68,7 @@ export function Island({ residents, ascension, rings = 0, plots, completed, work
   return (
     <group>
       {detailedGraphics
-        ? <DioramaLand season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} rings={rings} />
+        ? <DioramaLand season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} night={night} rings={rings} />
         : <Terrain season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} />}
       <RingLands rings={rings} season={season} />
       <GreatTree season={season} />

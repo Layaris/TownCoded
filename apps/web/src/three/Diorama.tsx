@@ -4,9 +4,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlotView, SeasonTheme } from '@towncoded/shared';
-import { ISLAND_R, PLAZA_R, PLOT_HALF, PLOT_RING_R, islandReach, onPath, plotPlacement, worldToPlotLocal } from './layout';
-import { seeded } from './voxel';
+import { ISLAND_R, PLAZA_R, PLOT_HALF, PLOT_RING_R, islandReach, onPath, plotPlacement, polar, worldToPlotLocal } from './layout';
+import { glowTexture, seeded } from './voxel';
 import { graphicAsset } from './graphics';
+import { LanternPool } from './MachiyaLight';
 
 type AssetName = 'minka' | 'tent' | 'sakura';
 type Triple = [number, number, number];
@@ -304,7 +305,44 @@ function Meadow({ seed, season }: { seed: string; season: SeasonTheme }) {
   );
 }
 
-export function DioramaLand({ plots, paved, season, seed, rings = 0 }: {plots: PlotView[]; paved: boolean; season: SeasonTheme; seed: string; rings?: number}) {
+const PLAZA_LIGHTS = Array.from({ length: 6 }, (_, i) => polar(i * 60, 5.5));
+
+function PlazaLights({ night }: { night: number }) {
+  const strength = THREE.MathUtils.smoothstep(night, .2, .82);
+  const { stone, glass } = useMemo(() => {
+    const stoneParts = PLAZA_LIGHTS.flatMap(({ x, z, ry }) => [
+      { geometry: new THREE.CylinderGeometry(.22, .29, .13, 6).rotateY(ry).translate(x, .065, z), color: '#8b968f' },
+      { geometry: new THREE.CylinderGeometry(.11, .15, .25, 6).rotateY(ry).translate(x, .25, z), color: '#657a74' },
+      { geometry: new THREE.CylinderGeometry(.14, .23, .13, 6).rotateY(ry).translate(x, .67, z), color: '#73827f' },
+    ]);
+    const glassParts = PLAZA_LIGHTS.map(({ x, z, ry }) => ({
+      geometry: new THREE.CylinderGeometry(.175, .15, .24, 6).rotateY(ry).translate(x, .49, z),
+      color: '#d4aa69',
+    }));
+    return { stone: combinedPaint(stoneParts), glass: combinedPaint(glassParts) };
+  }, []);
+  return (
+    <group name="Plaza path lights">
+      <mesh geometry={stone} material={botanicalMaterial} receiveShadow raycast={() => {}} />
+      <mesh geometry={glass} raycast={() => {}}>
+        <meshStandardMaterial vertexColors roughness={.65} emissive="#ffc47c" emissiveIntensity={strength * 1.8} />
+      </mesh>
+      {strength > 0 && PLAZA_LIGHTS.map(({ x, z }, i) => (
+        <group key={i}>
+          <LanternPool at={[x, .095, z]} night={night} width={2.65} strength={1.7} />
+          <sprite position={[x, .49, z]} scale={[1.46, 1.46, 1]} raycast={() => {}}>
+            <spriteMaterial color="#ffad5c" map={glowTexture()} transparent opacity={strength * .52}
+              depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+          </sprite>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+export function DioramaLand({ plots, paved, season, seed, night, rings = 0 }: {
+  plots: PlotView[]; paved: boolean; season: SeasonTheme; seed: string; night: number; rings?: number;
+}) {
   // The little sky islets float beyond the rings of land.
   const out = islandReach(rings) / ISLAND_R;
   const land = useMemo(() => makeLand(seed,ISLAND_R,9.7,season),[seed,season]);
@@ -313,6 +351,7 @@ export function DioramaLand({ plots, paved, season, seed, rings = 0 }: {plots: P
     <group name="Diorama Hanabira">
       <mesh name="Scogliera e prato" geometry={land} material={terrainMaterial} receiveShadow />
       <mesh name="Sentieri e pietre dei lotti" geometry={paths} material={botanicalMaterial} receiveShadow />
+      <PlazaLights night={night} />
       {season !== 'yuki' && <Meadow seed={seed} season={season} />}
       <Falls angle={.57} radius={ISLAND_R} seed={seed} />
       <Falls angle={3.98} radius={ISLAND_R} seed={seed+'-seconda'} small />

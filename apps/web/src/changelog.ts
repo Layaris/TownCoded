@@ -15,6 +15,12 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-29-moonlit-plaza',
+    date: '2026-11-29',
+    en: { title: 'A moonlit plaza', items: ['Small stone lights cast a warm glow around the great tree at dusk. Look for the moon on clear nights.', 'Rain streaks slant in the wind, and rainbows fade softly into the sky.'] },
+    it: { title: 'La piazza al chiaro di luna', items: ['Al crepuscolo, piccole lampade di pietra illuminano i sentieri attorno al grande albero. Nelle notti serene si vede la luna.', 'La pioggia si inclina con il vento e l’arcobaleno sfuma nel cielo.'] },
+  },
+  {
     id: '2026-11-29-water-and-wildflowers',
     date: '2026-11-29',
     en: { title: 'Water and wildflowers', items: ['Highlights run down the island’s waterfalls. Seasonal wildflowers brighten the meadow, and the sky has new daylight and twilight colors.'] },

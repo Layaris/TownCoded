@@ -24,7 +24,7 @@ import { play, sfxLabel, useSfx } from '../sfx';
 import { RankGrid } from '../components/Ranks';
 import { enrich, RARITY } from '../components/feed';
 import { nightAmount } from '../three/Atmosphere';
-import { previewHour, skyHour, useViewerSky } from '../viewerSky';
+import { previewHour, previewWeatherKind, skyHour, useViewerSky } from '../viewerSky';
 import { setSoundPref, soundPref, startAmbient, stopAmbient } from '../sound';
 
 const WorldScene = lazy(() => import('../three/WorldScene').then((m) => ({ default: m.WorldScene })));
@@ -141,7 +141,8 @@ export default function WorldPage({ island }: { island: number }) {
   }
 
   const agent = selected ? world.agents.find((a) => a.handle === selected) ?? null : null;
-  const overrideHour = previewHour(new URLSearchParams(location.search));
+  const preview = new URLSearchParams(location.search);
+  const overrideHour = previewHour(preview);
   const hour = overrideHour ?? skyHour(serverNow, sky.mode);
   const night = nightAmount(hour);
   const phase = night >= 1 ? t.world.night : night <= 0 ? t.world.day : hour < 12 ? t.world.dawn : t.world.dusk;
@@ -152,7 +153,7 @@ export default function WorldPage({ island }: { island: number }) {
   }).format(clockTime);
 
   return (
-    <div className={className} data-sky={night >= 0.85 ? 'night' : night > 0 ? 'twilight' : 'day'} data-weather={sky.weather?.kind}>
+    <div className={className} data-sky={night >= 0.85 ? 'night' : night > 0 ? 'twilight' : 'day'} data-weather={previewWeatherKind(preview) ?? sky.weather?.kind}>
       <div className="world-canvas">
         <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
           <WorldScene

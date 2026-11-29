@@ -216,16 +216,69 @@ function Particles({ count, color, size, area, fall, drift = 0, glow, opacity = 
   );
 }
 
+const WEATHER_AREA: [number, number, number] = [46, 26, 46];
+const FIREFLY_AREA: [number, number, number] = [40, 6, 40];
+
+function RainStreaks({ storm, windSpeed }: { storm: boolean; windSpeed: number }) {
+  const ref = useRef<THREE.LineSegments>(null);
+  const reducedMotion = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)'), []);
+  const count = storm ? 1050 : 720;
+  const fallSpeed = storm ? 26 : 19;
+  const drift = 2 + THREE.MathUtils.clamp(windSpeed / 5, 0, 10) + (storm ? 3 : 0);
+  const { positions, lengths } = useMemo(() => {
+    const positions = new Float32Array(count * 6);
+    const lengths = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      const offset = i * 6;
+      const x = (Math.random() - .5) * WEATHER_AREA[0];
+      const y = Math.random() * WEATHER_AREA[1];
+      const z = (Math.random() - .5) * WEATHER_AREA[2];
+      const length = (storm ? .48 : .35) + Math.random() * .35;
+      lengths[i] = length;
+      positions.set([x, y, z, x - length * drift / fallSpeed, y + length, z], offset);
+    }
+    return { positions, lengths };
+  }, [count, drift, fallSpeed, storm]);
+
+  useFrame((_, delta) => {
+    if (!ref.current || reducedMotion.matches) return;
+    const dt = Math.min(delta, .065);
+    const halfWidth = WEATHER_AREA[0] / 2;
+    for (let i = 0; i < count; i++) {
+      const offset = i * 6;
+      const length = lengths[i]!;
+      let x = positions[offset]! + drift * dt;
+      let y = positions[offset + 1]! - fallSpeed * dt * (.82 + length * .36);
+      if (x > halfWidth) x -= WEATHER_AREA[0];
+      if (y < -2) y += WEATHER_AREA[1] + 2;
+      positions[offset] = x;
+      positions[offset + 1] = y;
+      positions[offset + 3] = x - length * drift / fallSpeed;
+      positions[offset + 4] = y + length;
+    }
+    ref.current.geometry.attributes.position!.needsUpdate = true;
+  });
+
+  return (
+    <lineSegments ref={ref} name="Weather rain streaks" frustumCulled={false} raycast={() => {}}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} usage={THREE.DynamicDrawUsage} />
+      </bufferGeometry>
+      <lineBasicMaterial color="#c1e0ff" transparent opacity={storm ? .46 : .32} depthWrite={false} />
+    </lineSegments>
+  );
+}
+
 export function WeatherFx({ weather, season, night }: { weather: Weather | null; season: SeasonTheme; night: number }) {
   const kind = weather?.kind ?? 'clear';
-  const area: [number, number, number] = [46, 26, 46];
+  const wet = kind === 'rain' || kind === 'storm';
   return (
     <group>
-      {(kind === 'rain' || kind === 'storm') && <Particles count={kind === 'storm' ? 1600 : 1000} color="#a9c8ff" size={0.09} area={area} fall={18} opacity={0.6} />}
-      {(kind === 'snow' || (season === 'yuki' && kind !== 'rain' && kind !== 'storm')) && <Particles count={700} color="#ffffff" size={0.16} area={area} fall={1.4} drift={0.8} />}
-      {season === 'sakura' && kind !== 'rain' && kind !== 'storm' && <Particles count={260} color="#ffb7c5" size={0.16} area={area} fall={0.9} drift={1.4} />}
-      {season === 'momiji' && kind !== 'rain' && kind !== 'storm' && <Particles count={200} color="#ff7a3d" size={0.17} area={area} fall={1.1} drift={1.6} />}
-      {season === 'matsuri' && night > 0.5 && <Particles count={120} color="#fff08a" size={0.35} area={[40, 6, 40]} fall={0} drift={0.6} glow />}
+      {wet && <RainStreaks storm={kind === 'storm'} windSpeed={weather?.windSpeed ?? 0} />}
+      {(kind === 'snow' || (season === 'yuki' && !wet)) && <Particles count={700} color="#ffffff" size={0.16} area={WEATHER_AREA} fall={1.4} drift={0.8} />}
+      {season === 'sakura' && !wet && <Particles count={260} color="#ffb7c5" size={0.16} area={WEATHER_AREA} fall={0.9} drift={1.4} />}
+      {season === 'momiji' && !wet && <Particles count={200} color="#ff7a3d" size={0.17} area={WEATHER_AREA} fall={1.1} drift={1.6} />}
+      {season === 'matsuri' && night > 0.5 && <Particles count={120} color="#fff08a" size={0.35} area={FIREFLY_AREA} fall={0} drift={0.6} glow />}
     </group>
   );
 }

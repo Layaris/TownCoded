@@ -7,7 +7,7 @@ import type { AgentView, Weather, WorldSnapshot } from '@towncoded/shared';
 import { Character, penned } from './Character';
 import { DistantIsland, Island, type Resident } from './Island';
 import { Atmosphere, Clouds, FestivalFx, WeatherFx, Yokai, nightAmount } from './Atmosphere';
-import { previewHour, skyHour, type TimeMode } from '../viewerSky';
+import { previewHour, previewWeatherKind, skyHour, type TimeMode } from '../viewerSky';
 import { Fireworks } from './Celebrations';
 import { play } from '../sfx';
 import { Lanterns, Rainbow, ShootingStars, SkyFerry } from './SpecialNights';
@@ -162,9 +162,9 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
   const night = nightAmount(hour);
   const seasonParam = preview.get('season');
   const season = (['sakura', 'matsuri', 'momiji', 'yuki'] as const).find((x) => x === seasonParam) ?? world.season.theme;
-  const weatherParam = preview.get('weather');
-  const weather = (['clear', 'cloudy', 'fog', 'rain', 'snow', 'storm'] as const).find((x) => x === weatherParam)
-    ? { kind: weatherParam as 'rain', temperatureC: 12, windSpeed: 5, isDay: night < 0.5, fetchedAt: now }
+  const weatherParam = previewWeatherKind(preview);
+  const weather = weatherParam
+    ? { kind: weatherParam, temperatureC: 12, windSpeed: 5, isDay: night < 0.5, fetchedAt: now }
     : viewerWeather !== undefined
       ? viewerWeather
       : world.weather;

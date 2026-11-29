@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Weather } from '@towncoded/shared';
+import type { Weather, WeatherKind } from '@towncoded/shared';
 import { townHour } from './three/Atmosphere';
 
 /**
@@ -24,6 +24,11 @@ export function previewHour(query: URLSearchParams): number | undefined {
   if (value === null) return;
   const hour = Number(value);
   if (hour >= 0 && hour < 24) return hour;
+}
+
+export function previewWeatherKind(query: URLSearchParams): WeatherKind | undefined {
+  const value = query.get('weather');
+  return (['clear', 'cloudy', 'fog', 'rain', 'snow', 'storm'] as const).find((kind) => kind === value);
 }
 
 export function useViewerSky(townWeather: Weather | null | undefined) {

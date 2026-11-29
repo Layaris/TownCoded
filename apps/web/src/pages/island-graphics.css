@@ -177,7 +177,25 @@ body:has(.diorama-look) .island-chat-dock {
   }
 }
 .diorama-look[data-sky="night"] .world-canvas {
-  background: radial-gradient(ellipse at 25% 55%, #51435e, transparent 65%), linear-gradient(150deg, #171e3a, #444d69);
+  background:
+    radial-gradient(ellipse at 84% 13%, #5d6b9d65, transparent 44%),
+    radial-gradient(ellipse at 28% 73%, #665475, transparent 69%),
+    linear-gradient(159deg, #101932, #303e62 62%, #57647d);
+}
+.diorama-look[data-sky="night"]:is(:not([data-weather]), [data-weather="clear"]) .world-canvas::before {
+  content: "";
+  position: absolute;
+  top: 9%;
+  right: 11%;
+  width: clamp(30px, 5.2vw, 68px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 32% 64%, #8a99bd42 0%, transparent 38%),
+    radial-gradient(ellipse at 66% 30%, #aebad366 0%, transparent 30%),
+    linear-gradient(135deg, #ffefcf, #d8e2f9);
+  box-shadow: 0 0 20px 5px #dce7ff42, 0 0 68px 21px #aebcfa2d;
 }
 .diorama-look[data-sky="twilight"] .world-canvas {
   background:

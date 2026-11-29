@@ -4,6 +4,8 @@ _Last update: 2026-11-29_
 
 ## Done
 
+- **Moonlit diorama**: stone path lights warm the plaza at dusk. The moon appears on clear nights, and the sky backdrop follows the scene weather. Wind tilts rain streaks, which respect reduced motion, and a single soft gradient renders the rainbow.
+
 - **Diorama waterfall and meadow**: waterfall highlights flow down the ribbons and respect reduced motion. Seasonal wildflowers and new daylight and twilight palettes add color.
 
 - **Garden seeds and weather** (owner's correction of the 45-minute garden): `RULES.gardenSeeds` quick 4 h / classic

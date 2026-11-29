@@ -145,6 +145,7 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Lower cloud banks, layered classic sky, plucked ambient phrases and softer activity cues.
 - [x] Drifting translucent clouds and livelier waterfall foam.
 - [x] Flowing waterfall highlights, seasonal wildflowers and new daylight and twilight palettes in the diorama.
+- [x] Warm plaza path lights, a moon on clear nights and wind-driven rain streaks.
 
 ## Phase 3 — Operations
 
