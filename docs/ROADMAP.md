@@ -143,6 +143,7 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Machiya lighting and materials, seven pet gestures, refined haori and islet, and touch rotation in previews.
 
 - [x] Lower cloud banks, layered classic sky, plucked ambient phrases and softer activity cues.
+- [x] Drifting translucent clouds and livelier waterfall foam.
 
 ## Phase 3 — Operations
 

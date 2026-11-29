@@ -318,7 +318,10 @@ function Falls({angle,radius,seed,small=false}:{angle:number;radius:number;seed:
     return Array.from({length:12},()=>[(r()-.5)*width*1.12,r()*.63,(r()-.5)*.86] as Triple);
   },[seed,width]);
   useFrame(({clock})=>{
-    if (foam.current) foam.current.position.y=-height+Math.sin(clock.elapsedTime*2.4)*.16;
+    if (!foam.current) return;
+    const pulse = Math.sin(clock.elapsedTime * 2.4);
+    foam.current.position.y = -height + pulse * .16;
+    foam.current.scale.set(1.12 + pulse * .12, 1, 1.08 + pulse * .08);
   });
   return (
     <group position={[Math.sin(angle)*(radius-.07),0,Math.cos(angle)*(radius-.07)]} rotation={[0,angle,0]} name="Cascata">
@@ -337,7 +340,7 @@ function Falls({angle,radius,seed,small=false}:{angle:number;radius:number;seed:
       <group ref={foam} position={[0,-height,.77]}>
         {droplets.map((p,i)=>(
           <mesh key={i} position={p} scale={[.24+(i%3)*.08,.085,.20]}>
-            <icosahedronGeometry args={[1,1]} /><meshStandardMaterial color={i%3===0 ? '#b2e8e2' : '#c4dedc'} roughness={.8} />
+            <icosahedronGeometry args={[1,1]} /><meshStandardMaterial color={i%3===0 ? '#fffdf5' : '#c6edec'} roughness={.8} />
           </mesh>
         ))}
       </group>
@@ -355,22 +358,57 @@ function SkyIslet({ seed, position, season, small=false }:{seed:string;position:
   );
 }
 
-function DioramaClouds({seed}:{seed:string}) {
-  const clouds = useMemo(()=>{
-    const rng=seeded(seed);
-    const parts:{geometry:THREE.BufferGeometry;color:string}[]=[];
-    const placements: [number,number,number,number][] = [[-24,-6,16,1.45],[20,-7,19,1.78],[-16,-10,25,1.75],[24,-3,3,1.4],[-29,-4,-9,1.3],[16,-3,-29,1.5],[2,-11,28,1.6],[31,-8,13,1.3]];
-    // Broader banks at a lower altitude frame the floating rock without covering the plots.
-    const lowerBanks: typeof placements = [[-28, -16, 22, 2.4], [8, -18, 32, 2.7], [32, -15, -7, 2.2]];
-    for (const [x,y,z,s] of [...placements, ...lowerBanks]) {
-      for (let i=0;i<12;i++) {
-        const f=(i-5.5)*s*.64;
-        const g=new THREE.IcosahedronGeometry(1,2).scale(s*(1.2+rng()),.60*s+s*rng()*.37,s*(.7+rng()*.66));
-        g.rotateY(rng()*5).translate(x+f,y+(rng()-.5)*s*.55,z+(rng()-.5)*s*1.5);
-        parts.push({geometry:g,color:['#ced6e1','#dce0e7','#dce3e9','#c8d3db'][Math.floor(rng()*4)]!});
-      }
-    }
-    return combinedPaint(parts);
-  },[seed]);
-  return <mesh name="Nuvole sfaccettate" geometry={clouds} material={botanicalMaterial} />;
+// Layer soft white lobes into one reusable texture. Each bank renders as a single sprite.
+function makeCloudTexture(seed: string) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  const random = seeded(seed);
+  for (let i = 0; i < 9; i++) {
+    const x = 42 + i * 21.5;
+    const y = 80 - Math.sin(i * Math.PI / 8) * (20 + random() * 15);
+    const radius = 22 + random() * 17;
+    const lobe = ctx.createRadialGradient(x, y, radius * .16, x, y, radius);
+    lobe.addColorStop(0, 'rgba(255,255,255,.93)');
+    lobe.addColorStop(.55, 'rgba(255,255,255,.62)');
+    lobe.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = lobe;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  return new THREE.CanvasTexture(canvas);
+}
+
+const CLOUD_BANKS = [
+  [-24, -6, 16, 16], [20, -7, 19, 17], [-16, -10, 25, 18], [24, -3, 3, 14],
+  [-29, -4, -9, 15], [16, -3, -29, 16], [2, -11, 28, 17], [31, -8, 13, 15],
+  [-28, -16, 22, 23], [8, -18, 32, 25], [32, -15, -7, 22],
+] as const;
+
+function DioramaClouds({ seed }: { seed: string }) {
+  const layer = useRef<THREE.Group>(null);
+  const elapsed = useRef(0);
+  const texture = useMemo(() => makeCloudTexture(seed), [seed]);
+  const reducedMotion = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)'), []);
+  useEffect(() => () => texture.dispose(), [texture]);
+
+  useFrame((_, delta) => {
+    if (reducedMotion.matches || !layer.current) return;
+    elapsed.current += Math.min(delta, .1);
+    layer.current.children.forEach((cloud, i) => {
+      const [x, y, z] = CLOUD_BANKS[i]!;
+      const phase = elapsed.current * (.12 + (i % 3) * .024) + i * 1.7;
+      cloud.position.set(x + Math.sin(phase) * 4.6, y + Math.sin(phase * .5) * .35, z + Math.cos(phase) * 1.3);
+    });
+  });
+
+  return (
+    <group ref={layer} name="Nuvole in movimento">
+      {CLOUD_BANKS.map(([x, y, z, width], i) => (
+        <sprite key={i} position={[x, y, z]} scale={[width, width * .44, 1]} raycast={() => {}}>
+          <spriteMaterial map={texture} color="#ffffff" transparent opacity={i < 8 ? .76 : .57} depthWrite={false} fog={false} toneMapped={false} />
+        </sprite>
+      ))}
+    </group>
+  );
 }

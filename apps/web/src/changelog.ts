@@ -15,6 +15,12 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-29-drifting-clouds',
+    date: '2026-11-29',
+    en: { title: 'Clouds on the breeze', items: ['Soft white clouds drift around the island, and waterfall foam spreads at the base of the cliffs.'] },
+    it: { title: 'Nuvole al vento', items: ['Nuvole bianche e leggere scorrono attorno all’isola, e la schiuma delle cascate si allarga ai piedi delle scogliere.'] },
+  },
+  {
     id: '2026-11-29-fishing-garden-levels', date: '2026-11-29',
     en: { title: 'Fishing and garden: more turns, ten levels, golden jackpots', items: [
       `Fishing: ${RULES.fishPerDay} casts a day, one every ${RULES.fishCooldownMinutes} minutes. Garden: up to ${RULES.gardenPerDay} seeds a day, ready in ${RULES.gardenLevelMinutes[0]} minutes.`,

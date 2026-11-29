@@ -4,6 +4,8 @@ _Last update: 2026-11-29_
 
 ## Done
 
+- **Diorama clouds**: soft translucent banks drift at different speeds and respect reduced motion. Waterfall foam spreads and brightens at the base.
+
 - **Fishing and garden rebalanced** (owner's request, "generous" option): `fishPerDay` 10 every 45 min, garden
   `gardenPerDay` 10 seeds (migration 42: `agents.garden_day/garden_count`, checked at `plant`), grow time
   `gardenLevelMinutes` (45 → 36, work/water boosts unchanged). Ten levels each (first five thresholds kept, so nobody
