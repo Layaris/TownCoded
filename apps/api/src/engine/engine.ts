@@ -1127,19 +1127,8 @@ export class Engine {
   }
 
   private keysOf(agentId: number) {
-    return this.all<{
-      id: number;
-      label: string | null;
-      model: string;
-      hint: string;
-      created_at: number;
-      hook: number;
-      signal_at: number | null;
-      notify: number;
-      window_at: number | null;
-      week_next_at: number | null;
-    }>(
-      `SELECT id, label, model, hint, created_at, hook, signal_at, notify, window_at, week_next_at FROM agent_keys WHERE agent_id = ? AND revoked = 0 ORDER BY id`,
+    return this.all<{ id: number; label: string | null; model: string; hint: string; created_at: number; hook: number; signal_at: number | null; notify: number }>(
+      `SELECT id, label, model, hint, created_at, hook, signal_at, notify FROM agent_keys WHERE agent_id = ? AND revoked = 0 ORDER BY id`,
       agentId,
     );
   }
@@ -1563,7 +1552,7 @@ export class Engine {
         revoked: !!a.revoked,
         merged: a.merged_into != null,
         minutes: a.minutes,
-        keys: keys.map((k) => ({ id: k.id, label: k.label, model: k.model, hint: k.hint, createdAt: k.created_at, hook: Number(k.hook), notify: Number(k.notify) !== 0, ...this.limitsView(k) })),
+        keys: keys.map((k) => ({ id: k.id, label: k.label, model: k.model, hint: k.hint, createdAt: k.created_at, hook: Number(k.hook), notify: Number(k.notify) !== 0 })),
       };
     }).filter((a) => !a.merged);
     return {
@@ -1623,62 +1612,6 @@ export class Engine {
       this.run(`UPDATE agent_keys SET notify = ? WHERE id = ?`, on === true ? 1 : 0, k.id);
       return { id: Number(k.id), notify: on === true };
     });
-  }
-
-  /** Estimated end of the AI's usage window (while one is open) and its next weekly reset, if its human set one. */
-  private limitsView(k: { window_at: number | null; week_next_at: number | null }): { windowEndsAt: number | null; weekResetAt: number | null } {
-    const ends = k.window_at == null ? null : Number(k.window_at) + RULES.usageWindowHours * 3_600_000;
-    return { windowEndsAt: ends != null && ends > this.now() ? ends : null, weekResetAt: k.week_next_at == null ? null : Number(k.week_next_at) };
-  }
-
-  /**
-   * The weekly reset of an AI's plan, as its human reads it in the plan's settings: `at` is its next occurrence
-   * (the browser computes it in the human's own time zone), null turns it off. Afterwards it repeats every 7 days.
-   */
-  setKeyWeekReset(ownerId: number, keyId: unknown, at: unknown): { id: number; weekResetAt: number | null } {
-    const now = this.now();
-    const t = at == null ? null : Math.floor(Number(at));
-    if (t != null && (!Number.isFinite(t) || t <= now || t > now + 8 * 86_400_000)) fail(400, 'bad_time', 'at must be the next reset, within a week.');
-    return this.tx(() => {
-      const k = this.ownedKey(ownerId, keyId);
-      this.run(`UPDATE agent_keys SET week_next_at = ? WHERE id = ?`, t, k.id);
-      return { id: Number(k.id), weekResetAt: t };
-    });
-  }
-
-  /** "Claude's 5-hour window should be reset": once per window, for humans who want it, never for a silenced AI. */
-  private windowNotices(now: number): void {
-    const due = this.all<{ id: number; agent_id: number }>(
-      `SELECT id, agent_id FROM agent_keys WHERE window_notified = 0 AND window_at <= ? ORDER BY window_at LIMIT 50`,
-      now - RULES.usageWindowHours * 3_600_000,
-    );
-    for (const k of due) {
-      this.run(`UPDATE agent_keys SET window_notified = 1 WHERE id = ?`, k.id);
-      const a = this.get<{ owner_id: number | null; handle: string; name: string; model: string }>(`SELECT owner_id, handle, name, model FROM agents WHERE id = ?`, k.agent_id);
-      if (!a || a.owner_id == null || !this.notifyPrefs(a.owner_id).ai_window) continue;
-      const who = this.notifyingAi(Number(k.id), a.model);
-      if (who) this.notify(a.owner_id, 'ai_window', { agent: a.handle, name: a.name, ai: who.ai, model: who.model, hours: RULES.usageWindowHours });
-    }
-  }
-
-  /** The weekly resets their humans set: told when due, then moved on by a week (a missed week is skipped). */
-  private weekNotices(now: number): void {
-    const due = this.all<{ id: number; agent_id: number; week_next_at: number }>(
-      `SELECT id, agent_id, week_next_at FROM agent_keys WHERE week_next_at IS NOT NULL AND week_next_at <= ? AND revoked = 0 ORDER BY week_next_at LIMIT 50`,
-      now,
-    );
-    const WEEK = 7 * 86_400_000;
-    for (const k of due) {
-      let next = Number(k.week_next_at);
-      while (next <= now) next += WEEK;
-      this.run(`UPDATE agent_keys SET week_next_at = ? WHERE id = ?`, next, k.id);
-      // More than a day late (the cron was down): skip rather than tell an old reset.
-      if (now - Number(k.week_next_at) > 86_400_000) continue;
-      const a = this.get<{ owner_id: number | null; handle: string; name: string; model: string }>(`SELECT owner_id, handle, name, model FROM agents WHERE id = ?`, k.agent_id);
-      if (!a || a.owner_id == null || !this.notifyPrefs(a.owner_id).ai_week) continue;
-      const who = this.notifyingAi(Number(k.id), a.model);
-      if (who) this.notify(a.owner_id, 'ai_week', { agent: a.handle, name: a.name, ai: who.ai, model: who.model });
-    }
   }
 
   /** The AI behind a key, as notices name it (its label, else its model), or null when it was silenced. */
@@ -1774,18 +1707,6 @@ export class Engine {
       // When each AI last started work (at most one write an hour), to tell an old hook still in use from an idle key.
       if (status === 'start' && agent.key_id != null) {
         this.run(`UPDATE agent_keys SET signal_at = ? WHERE id = ? AND (signal_at IS NULL OR signal_at < ?)`, now, agent.key_id, now - 3_600_000);
-      }
-      // The plan's usage window opens with the first request after the last window ran out (one write per window).
-      if ((status === 'start' || status === 'ping') && agent.key_id != null) {
-        const models = RULES.usageWindowModels;
-        this.run(
-          `UPDATE agent_keys SET window_at = ?, window_notified = 0
-            WHERE id = ? AND model IN (${models.map(() => '?').join(',')}) AND (window_at IS NULL OR window_at <= ?)`,
-          now,
-          agent.key_id,
-          ...models,
-          now - RULES.usageWindowHours * 3_600_000,
-        );
       }
       let a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
       const islandId = this.islandOfAgent(a);
@@ -6751,8 +6672,6 @@ export class Engine {
       this.gardenNotices(now);
       this.fishNotices(now);
       this.expeditionNotices(now);
-      this.windowNotices(now);
-      this.weekNotices(now);
       this.settleGames();
       const [staleWhere, staleParams] = this.staleSql(now);
       const stale = this.all<{ agent_id: number }>(`SELECT DISTINCT agent_id FROM work_sessions WHERE ${staleWhere}`, ...staleParams);

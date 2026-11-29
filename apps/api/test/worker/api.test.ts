@@ -332,11 +332,6 @@ describe('human sessions', () => {
     expect(key.notify).toBe(true);
     const bell = await req('/api/v1/session/ai/notify', { method: 'POST', json: { id: key.id, on: false }, headers: h });
     expect(await bell.json()).toEqual({ id: key.id, notify: false });
-    const at = Date.now() + 3_600_000;
-    const week = await req('/api/v1/session/ai/week-reset', { method: 'POST', json: { id: key.id, at }, headers: h });
-    expect(await week.json()).toEqual({ id: key.id, weekResetAt: at });
-    const bad = await req('/api/v1/session/ai/week-reset', { method: 'POST', json: { id: key.id, at: 1 }, headers: h });
-    expect(bad.status).toBe(400);
     const evil = await req('/api/v1/session/notify-prefs', { method: 'POST', json: { prefs: { fish: false } }, headers: { cookie: session, origin: 'https://evil.example' } });
     expect(evil.status).toBe(403);
     const agent = await req('/api/v1/session/notify-prefs', { method: 'POST', json: { prefs: { fish: false } }, headers: { authorization: `Bearer ${token}`, origin: BASE } });

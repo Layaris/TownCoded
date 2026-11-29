@@ -388,12 +388,6 @@ export const RULES = {
 
   // --- Mini activities from the website (phone friendly).
   fishCooldownMinutes: 30,
-  /**
-   * Usage windows of the AI plans (Claude, ChatGPT/Codex): a window opens with the first request after the last one
-   * ended and lasts this long. TownCoded only sees its own signals, so the reset it announces is an estimate.
-   */
-  usageWindowHours: 5,
-  usageWindowModels: ['claude', 'chatgpt'] as readonly string[],
   fishPerDay: 6,
   /**
    * The cast is used up when the line goes in: a bite missed (too early, too late, page closed) costs it.
@@ -534,18 +528,9 @@ export function workWeight(pinged: number, legacy: number): number {
  * push on). `ai_done` is the older "an AI finished a task" switch (owners.notify_tasks), the rest live in
  * owners.notify_prefs. Defaults keep what players had before (garden on) and leave the chattier ones off.
  */
-export const NOTICE_PREFS = ['ai_done', 'ai_stop', 'ai_window', 'ai_week', 'fish', 'garden', 'expedition'] as const;
+export const NOTICE_PREFS = ['ai_done', 'ai_stop', 'fish', 'garden', 'expedition'] as const;
 export type NoticePref = (typeof NOTICE_PREFS)[number];
-export const NOTICE_DEFAULTS: Record<NoticePref, boolean> = {
-  ai_done: false,
-  ai_stop: false,
-  ai_window: false,
-  // Only fires for AIs whose human set a weekly reset time, which is already a choice.
-  ai_week: true,
-  fish: false,
-  garden: true,
-  expedition: true,
-};
+export const NOTICE_DEFAULTS: Record<NoticePref, boolean> = { ai_done: false, ai_stop: false, fish: false, garden: true, expedition: true };
 
 /**
  * Credits in a hook usage report: `{ opus: [input, cacheWrite, cacheRead, output], sonnet: [...], ... }`.

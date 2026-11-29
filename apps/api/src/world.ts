@@ -432,8 +432,6 @@ export class World extends DurableObject<Env> {
         return ok(e.setNotifyPrefs(this.owner(cx), b.prefs));
       case 'keyNotify':
         return ok(e.setKeyNotify(this.owner(cx), b.id, b.on));
-      case 'keyWeekReset':
-        return ok(e.setKeyWeekReset(this.owner(cx), b.id, b.at));
       case 'pushRemove':
         e.removePush(this.owner(cx), b.endpoint);
         return ok({ ok: true });
