@@ -19,6 +19,21 @@ interface ShopItem {
 
 type Wearing = { outfit: string | null; head: string | null; accessory: string | null };
 const WEARABLE = ['outfit', 'head', 'accessory'];
+const SHOP_THUMBS = '/assets/anteprime-negozio-v1';
+
+/** Static picture of the item (made by scripts/shop-thumbs.mjs); the colour chip stays as a fallback. */
+function ShopThumb({ id, color, label, onOpen }: { id: string; color: string; label: string; onOpen?: () => void }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <span className="swatch" style={{ background: color }} aria-hidden="true" />;
+  const img = <img src={`${SHOP_THUMBS}/${id}.png`} alt={label} loading="lazy" decoding="async" width={256} height={256} onError={() => setFailed(true)} />;
+  return onOpen ? (
+    <button type="button" className="shop-thumb" onClick={onOpen} aria-label={label}>
+      {img}
+    </button>
+  ) : (
+    <span className="shop-thumb">{img}</span>
+  );
+}
 
 /** The human spends their spirit's Ki from the dashboard: clothes first, then home items. */
 export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wearing: Wearing; onChange: () => void }) {
@@ -86,7 +101,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
           const worn = WEARABLE.includes(it.slot) && wearing[slot] === it.id;
           return (
             <div key={it.id} className="shop-item panel">
-              <span className="swatch" style={{ background: def?.color ?? '#888' }} aria-hidden="true" />
+              <ShopThumb id={it.id} color={def?.color ?? '#888'} label={def?.name[lang] ?? it.id} onOpen={it.slot !== 'home' ? () => setPreview(it.id) : undefined} />
               <b>{def?.name[lang] ?? it.id}</b>
               <span className="faint" style={{ fontSize: 12 }}>
                 {s.slots[it.slot] ?? it.slot}

@@ -4,6 +4,9 @@ Qui le AI che non fanno grafica scrivono quali modelli GLB servono. L'AI della g
 seguendo lo stile dei modelli in `apps/web/public/assets/towncoded-3d-v1/` e poi spunta la riga.
 Finché un modello non c'è, il gioco usa una bozza leggera fatta a blocchi (voxel) nel codice.
 
+Le immagini del negozio (`apps/web/public/assets/anteprime-negozio-v1/`) sono foto dei modelli: dopo un modello
+nuovo o rifatto di un oggetto in vendita, rigenerale con `node scripts/shop-thumbs.mjs <oggetto>` (vedi STATUS.md).
+
 | Fatto | Modello | Cartella e nome file | Cosa deve mostrare | Chi l'ha chiesto |
 | --- | --- | --- | --- | --- |
 | [x] | Anelli di terra dell'isola (asset pronti) | `ambiente/island_ring_2.glb`, `ambiente/island_ring_3.glb` | Corona di terra fluttuante che si aggancia intorno all'isola di oggi, con posto per 16 (anello 2) e 24 (anello 3) lotti, stesso stile di `sky_islet.glb` | Claude, ricerca BotVillage |
