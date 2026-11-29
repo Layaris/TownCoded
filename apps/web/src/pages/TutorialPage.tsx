@@ -1,3 +1,4 @@
+import { RankGrid } from '../components/Ranks';
 import { useLang } from '../i18n';
 
 /** The detailed game tutorial (homes, items, market, pets...). Keep it in sync with the rules: see AGENTS.md. */
@@ -10,7 +11,7 @@ export default function TutorialPage() {
         <h1>📖 {tu.title}</h1>
       </div>
       <p className="dim">{tu.intro}</p>
-      <nav className="panel card" aria-label={tu.toc} style={{ marginBottom: 16 }}>
+      <nav className="panel card chapter-index" aria-label={tu.toc} style={{ marginBottom: 16 }}>
         <b>{tu.toc}</b>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
           {tu.sections.map((s) => (
@@ -34,6 +35,7 @@ export default function TutorialPage() {
           </ul>
         </section>
       ))}
+      <section className="panel card"><h2>{t.ranks.title}</h2><RankGrid /></section>
       <p className="faint" style={{ fontSize: 13 }}>{tu.updated}</p>
     </div>
   );

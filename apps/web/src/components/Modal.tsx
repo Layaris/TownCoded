@@ -12,7 +12,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   // Rendered on <body> so it always sits above the floating buttons (chat, daily gift).
   return createPortal(
     <div className="modal-backdrop" onClick={onClose} role="presentation">
-      <div className="modal panel" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div className="modal panel town-paper" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h2>{title}</h2>
           <button className="btn small" onClick={onClose}>

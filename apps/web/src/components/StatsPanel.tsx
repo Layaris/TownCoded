@@ -1,37 +1,21 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
 import { CLAUDE_HOOK_VERSION, QUEST_BY_ID, RULES } from '@towncoded/shared';
 import { api, type Stats } from '../api';
 import { fmt, useLang } from '../i18n';
 
 /** This week (missions, consistency, streak) plus personal statistics for one spirit. */
-export function StatsPanel({ handle }: { handle: string }) {
+export function StatsPanel({ handle, show, weekTarget }: { handle: string; show: boolean; weekTarget: HTMLElement | null }) {
   const { t, lang } = useLang();
   const [stats, setStats] = useState<Stats | null>(null);
   const [table, setTable] = useState(false);
   useEffect(() => {
     api.get<Stats>(`/session/stats/${handle}`).then(setStats).catch(() => setStats(null));
   }, [handle]);
-  if (!stats) return <p className="faint">{t.common.loading}</p>;
+  if (!stats) return show ? <p className="faint">{t.common.loading}</p> : null;
   const w = stats.week;
-  return (
-    <div className="stack" style={{ gap: 10 }}>
-      {stats.flaggedUntil && (
-        <div className="stack" style={{ gap: 4 }}>
-          <p className="error" style={{ margin: 0 }}>{t.stats.flagged(new Date(stats.flaggedUntil).toLocaleDateString(lang))}</p>
-          {stats.flagReason && t.stats.flagReasons[stats.flagReason] && <p className="faint" style={{ margin: 0 }}>{t.stats.flagReasons[stats.flagReason]}</p>}
-          {stats.flagAppealed ? (
-            <p className="faint" style={{ margin: 0 }}>{t.stats.flagAppealed}</p>
-          ) : (
-            <button
-              className="btn small"
-              style={{ alignSelf: 'flex-start' }}
-              onClick={() => api.post(`/session/flag-appeal/${handle}`).then(() => setStats({ ...stats, flagAppealed: true })).catch(() => undefined)}
-            >
-              {t.stats.flagAppeal}
-            </button>
-          )}
-        </div>
-      )}
+  const weekPanel = weekTarget && createPortal(
+    <div className="panel card stack">
       <div>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <b>{t.week.title}</b>
@@ -70,6 +54,30 @@ export function StatsPanel({ handle }: { handle: string }) {
           );
         })}
       </div>
+    </div>,
+    weekTarget,
+  );
+  if (!show) return weekPanel;
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      {weekPanel}
+      {stats.flaggedUntil && (
+        <div className="stack" style={{ gap: 4 }}>
+          <p className="error" style={{ margin: 0 }}>{t.stats.flagged(new Date(stats.flaggedUntil).toLocaleDateString(lang))}</p>
+          {stats.flagReason && t.stats.flagReasons[stats.flagReason] && <p className="faint" style={{ margin: 0 }}>{t.stats.flagReasons[stats.flagReason]}</p>}
+          {stats.flagAppealed ? (
+            <p className="faint" style={{ margin: 0 }}>{t.stats.flagAppealed}</p>
+          ) : (
+            <button
+              className="btn small"
+              style={{ alignSelf: 'flex-start' }}
+              onClick={() => api.post(`/session/flag-appeal/${handle}`).then(() => setStats({ ...stats, flagAppealed: true })).catch(() => undefined)}
+            >
+              {t.stats.flagAppeal}
+            </button>
+          )}
+        </div>
+      )}
       <div>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <b>{t.stats.perDay}</b>
@@ -109,8 +117,10 @@ export function StatsPanel({ handle }: { handle: string }) {
         <HourBars hours={stats.hours} />
       </div>
       {stats.credits && (
-        <div>
-          <b>{t.stats.credits}</b>
+        <section className="credit-card stack">
+          <div className="row"><b>{t.stats.credits}</b>{stats.credits.trial && <span className="credit-trial">{t.finish.trial}</span>}</div>
+          <progress max={stats.credits.unlockKi} value={Math.min(stats.credits.timeKiToday, stats.credits.unlockKi)} aria-label={t.stats.credits} />
+          <small className="dim">{fmt(stats.credits.timeKiToday, lang)} / {fmt(stats.credits.unlockKi, lang)} Ki</small>
           <p style={{ margin: '4px 0 0', fontSize: 13 }}>{t.stats.creditsToday(fmt(stats.credits.today, lang), fmt(stats.credits.kiToday, lang))}</p>
           <p className="faint" style={{ margin: '2px 0 0', fontSize: 12 }}>
             {stats.credits.trial
@@ -127,7 +137,7 @@ export function StatsPanel({ handle }: { handle: string }) {
           <p className="faint" style={{ margin: '2px 0 0', fontSize: 12 }}>
             {t.stats.creditsInfo(stats.credits.unlockKi)}
           </p>
-        </div>
+        </section>
       )}
       <p className="dim" style={{ margin: 0, fontSize: 13 }}>
         {t.stats.total}: {fmt(stats.totals.minutes, lang)} {t.stats.minutes} · {fmt(stats.totals.tasks, lang)} {t.agent.tasks}

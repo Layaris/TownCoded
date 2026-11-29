@@ -35,9 +35,13 @@ export default function GuidePage() {
           {t.hero.guided} →
         </a>
       </div>
-      {g.sections.map((s) => (
-        <section key={s.h} className="panel card">
-          <h2 style={{ marginTop: 0, fontSize: 20 }}>{s.h}</h2>
+      <nav className="chapter-index" aria-label={t.tutorial.toc}>
+        {g.sections.map((s, i) => <a className="chip" key={s.h} href={`#guide-${i}`}>{s.h}</a>)}
+        <a className="chip" href="#guide-files">{g.filesTitle}</a>
+      </nav>
+      {g.sections.map((s, i) => (
+        <section id={`guide-${i}`} key={s.h} className="panel card">
+          <h2 style={{ marginTop: 0, fontSize: 20 }}><span aria-hidden="true">{['🌿', '🔗', '🪴', '🧭'][i % 4]}</span> {s.h}</h2>
           <ul className="guide-list">
             {s.items.map((i) => (
               <li key={i}>{i}</li>
@@ -45,7 +49,7 @@ export default function GuidePage() {
           </ul>
         </section>
       ))}
-      <section className="panel card">
+      <section className="panel card" id="guide-files">
         <h2 style={{ marginTop: 0, fontSize: 20 }}>{g.filesTitle}</h2>
         <div className="tbl-wrap">
           <table className="tbl">
