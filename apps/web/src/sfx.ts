@@ -102,8 +102,8 @@ export function play(name: Sfx): void {
       tone(a, 520, t + 0.38, 0.12, 0.12, 'sine', 260);
       break;
     case 'bite':
-      tone(a, 880, t, 0.08, 0.2, 'square');
-      tone(a, 1175, t + 0.1, 0.1, 0.2, 'square');
+      tone(a, N.g5, t, 0.13, 0.15, 'sine', N.a5);
+      tone(a, N.d6, t + 0.09, 0.17, 0.11);
       break;
     case 'catch':
       noise(a, t, 0.25, 0.3, 2500, 500);
@@ -138,8 +138,9 @@ export function play(name: Sfx): void {
       noise(a, t + 0.02, 0.6, 0.18, 4000, 800);
       break;
     case 'lantern':
-      noise(a, t, 0.8, 0.12, 300, 1200);
-      tone(a, N.g5, t + 0.3, 1.2, 0.08, 'sine');
+      noise(a, t, 0.8, 0.08, 300, 950);
+      tone(a, N.d5, t + 0.19, 0.85, 0.075, 'sine');
+      tone(a, N.a5, t + 0.36, 1.2, 0.055, 'sine');
       break;
   }
 }
