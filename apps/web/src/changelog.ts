@@ -15,6 +15,16 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-29-anteprime-negozio',
+    date: '2026-11-29',
+    en: { title: 'See what you buy', items: [
+      'Every item in the shop now has a picture. Tap it, or “Preview in 3D”, to turn it around.',
+    ] },
+    it: { title: 'Guarda cosa compri', items: [
+      'Ogni oggetto del negozio ora ha la sua immagine. Toccala, o “Prova in 3D”, per girarlo.',
+    ] },
+  },
+  {
     id: '2026-11-29-machiya',
     date: '2026-11-29',
     en: { title: 'Evening lights and lively pets', items: [

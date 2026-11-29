@@ -1,8 +1,16 @@
 # Status — where we are
 
-_Last update: 2026-11-28_
+_Last update: 2026-11-29_
 
 ## Done
+
+- **Shop pictures**: every item sold in the shop shows a static picture
+  (`apps/web/public/assets/anteprime-negozio-v1/<item>.png`) next to the 3D
+  preview button; tapping the picture opens the 3D preview. The pictures are
+  drawn from the game's own models by `node scripts/shop-thumbs.mjs [item ...]`
+  (dev-only page `apps/web/thumbs.html`, not in the build). Run it after a new
+  item or a redrawn model; to redraw existing pictures bump the folder version
+  (assets are cached for a year). Missing picture → the old colour chip.
 
 - **Island graphics**: updated terrain, houses, props and customizable Ofuda
   spirits. The island has panorama and houses camera presets, an illustrated
