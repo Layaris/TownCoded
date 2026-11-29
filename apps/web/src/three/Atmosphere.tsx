@@ -126,6 +126,10 @@ export function Atmosphere({ hour, weather, season, transparent = false }: Atmos
         />
       </mesh>}
       <hemisphereLight ref={hemi} args={[n > 0.5 ? '#8f9ee8' : '#dff3ff', season === 'yuki' ? '#cfd8e6' : n > 0.5 ? '#3d4a6b' : '#5f7d4a', 1.1]} />
+      {transparent && n > .35 && (
+        <directionalLight name="Moonlight fill" position={[29, 17, 36]} color="#c5dbff"
+          intensity={THREE.MathUtils.smoothstep(n, .35, .95) * .54} />
+      )}
       <directionalLight
         ref={sun}
         position={sunPos}

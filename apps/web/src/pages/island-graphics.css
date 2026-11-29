@@ -77,6 +77,17 @@
 .diorama-tools button[aria-pressed="true"] { background:#fbecd7; color:#2b4254; }
 .diorama-look .islands-bar { z-index:9; bottom:39px; left:37px; }
 .diorama-look .label3d .tag { background:#243f49eb; font-size:11px; }
+.diorama-look .spirit-label-compact .tag { gap:4px; padding-inline:6px; }
+.diorama-look .spirit-label-compact .spirit-label-name {
+  max-width: 9ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.diorama-look .spirit-label-selected .tag {
+  border-color: #ffcc9b;
+  background: #162b3c;
+  box-shadow: 0 0 0 2px #19293b, 0 4px 12px #161e33a6;
+}
 .diorama-look .side .scroll h3 { font-size:20px; }
 @media(max-width:1060px) {
   .diorama-look .world-canvas { right:258px; }

@@ -149,6 +149,7 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Flowing waterfall highlights, seasonal wildflowers and new daylight and twilight palettes in the diorama.
 - [x] Warm plaza path lights, a moon on clear nights and wind-driven rain streaks.
 - [x] Site-wide dark theme with a persistent switch in the top bar.
+- [x] Clearer spirit labels, house framing, portrait panorama, moonlight and central sakura.
 
 ## Phase 3 — Operations
 

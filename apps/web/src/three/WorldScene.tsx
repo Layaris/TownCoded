@@ -11,7 +11,7 @@ import { previewHour, previewWeatherKind, skyHour, type TimeMode } from '../view
 import { Fireworks } from './Celebrations';
 import { play } from '../sfx';
 import { Lanterns, Rainbow, ShootingStars, SkyFerry } from './SpecialNights';
-import { ISLAND_R, RINGS, ringSpot, WORK_PLACES, campSpot, islandReach, plotToWorld, workSpot } from './layout';
+import { ISLAND_R, RINGS, ringSpot, WORK_PLACES, campSpot, islandReach, plotPlacement, plotToWorld, workSpot } from './layout';
 import { homeParts } from './models';
 import { Vox } from './Vox';
 import { detailedGraphics } from './graphics';
@@ -44,7 +44,7 @@ export interface SceneProps {
 
 const CENTER = new THREE.Vector3(0, 0, 0);
 const PANORAMA_TARGET = new THREE.Vector3(0, -3.5, 0);
-const HOUSES_TARGET = new THREE.Vector3(5.6, 0.65, 10.2);
+const FRONT_LOT = new THREE.Vector3(5.6, 0, 10.2);
 
 /** Feed events that throw a party: over the spirit's home, or in the island centre for shared wins. */
 const PARTY_AT_HOME = new Set(['rank_up', 'home', 'legendary_catch', 'golden_catch', 'golden_harvest', 'best_home', 'familiar_legend', 'amulet_found']);
@@ -277,6 +277,24 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
   const compact = useCompact();
   const mine = new Set(highlight ?? []);
   const focusTag = selected ? world.agents.find((a) => a.handle === selected)?.ownerTag ?? null : null;
+  const houseSlot = useMemo(() => {
+    const selectedPlot = focusTag ? world.plots.find((p) => p.ownerTag === focusTag) : undefined;
+    if (selectedPlot) return selectedPlot.slot;
+    let closest = Infinity;
+    let slot = 2;
+    for (const plot of world.plots) {
+      const { x, z } = plotPlacement(plot.slot);
+      const distance = Math.hypot(x - FRONT_LOT.x, z - FRONT_LOT.z);
+      if (distance < closest) {
+        closest = distance;
+        slot = plot.slot;
+      }
+    }
+    return slot;
+  }, [focusTag, world.plots]);
+  const tallHouse = world.plots.some((p) => p.slot === houseSlot && p.home >= 4);
+  const houseView = detailedGraphics && full && framing?.view === 'houses';
+  const spiritFocus = selected ? placed.find((p) => p.agent.handle === selected)?.target ?? null : landmarkFocus;
   const others = world.islands.filter((i) => i.id !== world.island.id);
   const waitingCount = world.agents.filter((a) => a.status === 'waiting').length;
 
@@ -319,14 +337,21 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
           color={p.color}
           selected={selected === p.agent.handle}
           onSelect={onSelect ? (h) => onSelect(h) : undefined}
-          showLabel={
+          showLabel={detailedGraphics && full ? true :
             compact
               ? full && (selected === p.agent.handle || mine.has(p.agent.handle) || (p.agent.status === 'working' && workers.length <= 4))
               : full || placed.length < 12
           }
           // Under the great tree: names fan out at different heights, and only show on hover when it is crowded.
-          labelLift={p.agent.status === 'working' && workers.length > 3 ? (workers.indexOf(p.agent.handle) % 3) * 0.32 : 0}
-          labelOnHover={!compact && p.agent.status === 'working' && workers.length > 6}
+          labelLift={p.agent.status === 'working' && workers.length > 1
+            ? (workers.indexOf(p.agent.handle) % 3) * (detailedGraphics && full ? .78 : workers.length > 3 ? .32 : 0)
+            : 0}
+          compactLabel={detailedGraphics && full}
+          labelOnHover={detailedGraphics && full
+            ? !mine.has(p.agent.handle) && (compact
+              ? workers.indexOf(p.agent.handle) !== 0
+              : workers.indexOf(p.agent.handle) >= 2)
+            : !compact && p.agent.status === 'working' && workers.length > 6}
           now={now}
           inside={p.inside}
         />
@@ -357,12 +382,15 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
           />
         );
       })}
-      <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} focus={selected ? placed.find((p) => p.agent.handle === selected)?.target ?? null : landmarkFocus} />
+      <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} houseSlot={houseSlot} tallHouse={tallHouse}
+        focus={houseView && !landmarkFocus ? null : spiritFocus} />
     </>
   );
 }
 
-function CameraRig({ mode, framing, focus, rings }: { mode: 'full' | 'preview'; framing?: { view: IslandView }; focus: THREE.Vector3 | null; rings: number }) {
+function CameraRig({ mode, framing, focus, rings, houseSlot, tallHouse }: {
+  mode: 'full' | 'preview'; framing?: { view: IslandView }; focus: THREE.Vector3 | null; rings: number; houseSlot: number; tallHouse: boolean;
+}) {
   // A bigger island (rings of land) is framed from further away.
   const pull = islandReach(rings) / ISLAND_R;
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
@@ -370,22 +398,25 @@ function CameraRig({ mode, framing, focus, rings }: { mode: 'full' | 'preview'; 
   const interacted = useRef(false);
   const framed = detailedGraphics && mode === 'full';
   const houses = framing?.view === 'houses';
+  const portrait = size.width / size.height < .8;
+  const goal = useMemo(() => houses ? plotToWorld(houseSlot, 0, .1).setY(tallHouse ? 2.25 : 1.35) : PANORAMA_TARGET, [houseSlot, houses, tallHouse]);
 
   useEffect(() => {
     if (!framed || !(camera instanceof THREE.PerspectiveCamera) || !size.height) return;
-    camera.zoom = THREE.MathUtils.clamp(size.width / size.height / 1.05, houses ? 0.77 : 0.42, 1);
+    camera.zoom = THREE.MathUtils.clamp(size.width / size.height / (houses ? .96 : portrait ? 1.14 : 1.05), .32, 1);
     camera.updateProjectionMatrix();
-  }, [camera, framed, houses, size.width, size.height]);
+  }, [camera, framed, houses, portrait, size.width, size.height]);
 
   useEffect(() => {
     const orbit = controls.current;
     if (!orbit || !framed) return;
-    if (houses) camera.position.set(2, 7.5, 4.1);
+    if (houses) camera.position.copy(plotToWorld(houseSlot, tallHouse ? 9.7 : 8.4, tallHouse ? 10 : 8.7)).setY(tallHouse ? 7.2 : 6);
+    else if (portrait) camera.position.set(25 * pull, 29 * pull, 38 * pull);
     else camera.position.set(28 * pull, 20 * pull, 43 * pull);
     interacted.current = false;
-    orbit.target.copy(houses ? HOUSES_TARGET : PANORAMA_TARGET);
+    orbit.target.copy(goal);
     orbit.update();
-  }, [camera, framed, framing, houses, pull]);
+  }, [camera, framed, framing, goal, houseSlot, houses, portrait, pull, tallHouse]);
   useEffect(() => {
     if (framed) return;
     const base = mode === 'preview' ? Math.hypot(34, 20, 34) : Math.hypot(30, 24, 30);
@@ -394,13 +425,12 @@ function CameraRig({ mode, framing, focus, rings }: { mode: 'full' | 'preview'; 
   useFrame((_, dt) => {
     const c = controls.current;
     if (!c) return;
-    const goal = framed ? (houses ? HOUSES_TARGET : PANORAMA_TARGET) : CENTER;
     if (focus) {
       const amount = Math.min(1, dt * 2.5);
       c.target.x = THREE.MathUtils.lerp(c.target.x, focus.x, amount);
       c.target.y = THREE.MathUtils.lerp(c.target.y, 0.8, amount);
       c.target.z = THREE.MathUtils.lerp(c.target.z, focus.z, amount);
-    } else if (!framed || !interacted.current) c.target.lerp(goal, Math.min(1, dt * 2.5));
+    } else if (!framed || !interacted.current) c.target.lerp(framed ? goal : CENTER, Math.min(1, dt * 2.5));
     if (focus) {
       const d = camera.position.distanceTo(c.target);
       if (d > 22) camera.position.lerp(c.target.clone().add(camera.position.clone().sub(c.target).setLength(18)), Math.min(1, dt * 1.5));

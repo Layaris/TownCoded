@@ -22,6 +22,7 @@ const ivory = new THREE.Color('#f2dfac');
 const nearColor = (a: THREE.Color,b: THREE.Color) => Math.abs(a.r-b.r)+Math.abs(a.g-b.g)+Math.abs(a.b-b.b)<.018;
 
 const prepared = new WeakMap<THREE.Group, THREE.Group>();
+const plazaTrees = new WeakMap<THREE.Group, THREE.Group>();
 
 export function prepareAsset(scene: THREE.Group) {
   const existing = prepared.get(scene);
@@ -60,7 +61,29 @@ export function prepareAsset(scene: THREE.Group) {
   return asset;
 }
 
-export function DioramaModel({ name, size, position, ry = 0, accent, onClick, lit = false, seasonalTint }: {
+/** Open gaps between the original sakura's blossom clusters while preserving its footprint. */
+function preparePlazaTree(scene: THREE.Group) {
+  const existing = plazaTrees.get(scene);
+  if (existing) return existing;
+  const shaped = scene.clone(true);
+  shaped.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    if (node.name.startsWith('Chioma')) {
+      const lower = node.position.y < 2.42;
+      node.scale.multiplyScalar(lower ? .82 : .91);
+      node.position.x *= 1.08;
+      node.position.z *= 1.08;
+      node.position.y += lower ? .09 : .025;
+    } else if (node.name.startsWith('Ramo')) {
+      node.scale.multiplyScalar(1.16);
+    }
+  });
+  const preparedTree = prepareAsset(shaped);
+  plazaTrees.set(scene, preparedTree);
+  return preparedTree;
+}
+
+export function DioramaModel({ name, size, position, ry = 0, accent, onClick, lit = false, seasonalTint, plazaTree = false }: {
   name: AssetName;
   size: Triple;
   position?: THREE.Vector3 | Triple;
@@ -69,10 +92,11 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
   onClick?: (e: MeshEvent) => void;
   lit?: boolean;
   seasonalTint?: string;
+  plazaTree?: boolean;
 }) {
   const { scene } = useLoader(GLTFLoader,assetPath(name));
   const model = useMemo(() => {
-    const root = prepareAsset(scene).clone(true);
+    const root = (plazaTree ? preparePlazaTree(scene) : prepareAsset(scene)).clone(true);
     const bounds = new THREE.Box3().setFromObject(root);
     const dimensions = bounds.getSize(new THREE.Vector3());
     const center = bounds.getCenter(new THREE.Vector3());
@@ -99,7 +123,7 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
       tinted.push(colored);
     });
     return { object: scaled, tinted };
-  }, [scene, size[0], size[1], size[2], accent, lit, seasonalTint, name]);
+  }, [scene, size[0], size[1], size[2], accent, lit, seasonalTint, name, plazaTree]);
   useEffect(() => () => model.tinted.forEach(material => material.dispose()), [model]);
   return (
     <group position={position} rotation={[0,ry,0]} onClick={onClick}

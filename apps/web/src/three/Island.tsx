@@ -81,6 +81,7 @@ export function Island({ residents, ascension, rings = 0, plots, completed, work
           night={night}
           resident={residents?.get(p.ownerTag)}
           showLabel={showLabels && (!compact || p.ownerTag === focusTag)}
+          showName={!detailedGraphics || p.ownerTag === focusTag || Boolean(p.spotlight)}
           onHome={onHome}
           snowy={snowy}
           guests={guests.filter((g) => g.slot === p.slot)}
@@ -161,7 +162,7 @@ function GreatTree({ season }: { season: SeasonTheme }) {
   const fallback = <Vox original model={`great-tree:${season}`} parts={() => treeParts('sakura', season, 'giant')} position={[0, 0, 0]} />;
   if (!detailedGraphics) return fallback;
   const tint = season === 'yuki' ? '#e6eaf0' : season === 'momiji' ? '#d78b67' : season === 'matsuri' ? '#96bb84' : undefined;
-  return <GraphicAsset fallback={fallback}><DioramaModel name="sakura" size={[8.8, 7.4, 7.8]} seasonalTint={tint} /></GraphicAsset>;
+  return <GraphicAsset fallback={fallback}><DioramaModel name="sakura" size={[8.8, 7.4, 7.8]} seasonalTint={tint} plazaTree /></GraphicAsset>;
 }
 
 function Scenery({ season, seed }: { season: SeasonTheme; seed: string }) {
@@ -195,6 +196,7 @@ export function Plot({
   night,
   resident,
   showLabel,
+  showName = true,
   onHome,
   snowy,
   guests = [],
@@ -204,6 +206,7 @@ export function Plot({
   night: number;
   resident?: Resident;
   showLabel: boolean;
+  showName?: boolean;
   onHome?: (ownerTag: string) => void;
   snowy?: boolean;
   guests?: FamiliarGuest[];
@@ -261,7 +264,7 @@ export function Plot({
         </sprite>
       )}
       {resident?.working && <WorkSmoke at={home} />}
-      {plot.build && <HomeSite at={home} ry={place.ry} build={plot.build} showLabel={showLabel} />}
+      {plot.build && <HomeSite at={home} ry={place.ry} build={plot.build} showLabel={showLabel && showName} />}
       {(plot.sets?.length ?? 0) > 0 && <SetOrbs at={home} colors={plot.sets!.map((s) => COLLECTION_BY_ID.get(s)?.color ?? '#ffffff')} />}
       {plot.spotlight && <Spotlight at={home} />}
       {guests.length > 0 && <GuestFamiliars slot={plot.slot} ry={place.ry} guests={guests} showLabel={showLabel} />}
@@ -283,7 +286,7 @@ export function Plot({
       <group position={sign} rotation={[0, place.ry, 0]}>
         <Vox model={`sign:${plot.color}`} parts={() => signParts(plot.color)} />
       </group>
-      {showLabel && resident && (!resident.atHome || plot.spotlight) && (
+      {showLabel && showName && resident && (!resident.atHome || plot.spotlight) && (
         <Html position={[sign.x, 0.95, sign.z]} zIndexRange={[12, 0]} style={{ pointerEvents: 'none' }}>
           <div className="label3d plot-sign">
             <span className="tag">
@@ -813,7 +816,7 @@ function Construction({ work, lang, showLabel, rings }: { work: WorkView; lang: 
         <Html position={[0, (h + 4) * V, 0]} zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
           <div className="label3d">
             <span className="tag work-label">
-              🏗 {def?.name[lang] ?? work.id} · {pct}% · {work.funded}/{work.cost}
+              🏗 {def?.name[lang] ?? work.id} · {pct}%{!detailedGraphics && ` · ${work.funded}/${work.cost}`}
               <Hint text={hint} />
             </span>
           </div>

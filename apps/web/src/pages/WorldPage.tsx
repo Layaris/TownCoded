@@ -45,7 +45,7 @@ export default function WorldPage({ island }: { island: number }) {
   useEffect(() => setMapTarget(null), [island]);
   const { view } = camera;
   const chooseView = (next: IslandView) => {
-    setSelected(null);
+    if (next === 'panorama') setSelected(null);
     setMapTarget(null);
     setCamera({ view: next });
   };
@@ -187,7 +187,7 @@ export default function WorldPage({ island }: { island: number }) {
           </div>
           <div className="diorama-tools" role="group" aria-label={t.world.cameraViews}>
             <button type="button" aria-pressed={view === 'panorama' && !selected && !mapTarget} onClick={() => chooseView('panorama')}>{t.world.panorama}</button>
-            <button type="button" aria-pressed={view === 'houses' && !selected && !mapTarget} onClick={() => chooseView('houses')}>{t.world.houses}</button>
+            <button type="button" aria-pressed={view === 'houses' && !mapTarget} onClick={() => chooseView('houses')}>{t.world.houses}</button>
           </div>
         </>
       )}

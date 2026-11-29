@@ -41,6 +41,8 @@ export interface CharacterProps {
   labelLift?: number;
   /** In a crowd, the name shows only on hover or when selected. */
   labelOnHover?: boolean;
+  /** Keep status and name on one line until the player hovers or selects the spirit. */
+  compactLabel?: boolean;
   now: number;
   /** Static pose for avatar previews. */
   preview?: boolean;
@@ -50,7 +52,7 @@ export interface CharacterProps {
 
 const tmp = new THREE.Vector3();
 
-export function Character({ agent, delivery, onDelivered, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, now, preview, inside = false }: CharacterProps) {
+export function Character({ agent, delivery, onDelivered, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, compactLabel = false, now, preview, inside = false }: CharacterProps) {
   const [hovered, setHovered] = useState(false);
   const walking = useRef(false);
   const route = useRef({ trip: null as Delivery | null, elapsed: 0 });
@@ -76,6 +78,8 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
   const sleeping = agent.status === 'sleeping';
   const glowing = agent.glowUntil > now;
   const emote = agent.emote && agent.emoteUntil > now ? agent.emote : null;
+  const terseLabel = compactLabel && !hovered && !selected;
+  const statusIcon = emote ? EMOTE_ICON[emote] : sleeping ? '💤' : working ? aisWorking > 1 ? `🤖 ${aisWorking}` : '⌨️' : null;
 
   const targetKey = `${target.x.toFixed(2)},${target.z.toFixed(2)}`;
   useMemo(() => {
@@ -238,21 +242,24 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
       {!preview &&
         followers(agent).map((k, i) => <Familiar key={`${k.model}-${k.label ?? ''}-${i}`} model={k.model} minutes={k.minutes ?? 0} working={k.working} index={i} />)}
       {showLabel && !inside && (!labelOnHover || hovered || selected) && (
-        <Html position={[0, (sleeping ? 1.0 : 2.15) + labelLift, 0]} center={false} zIndexRange={[hovered || selected ? 30 : 20, 0]} style={{ pointerEvents: 'none' }}>
-          <div className="label3d">
-            {(emote || sleeping || working) && (
+        <Html position={[0, (sleeping ? 1.0 : 2.15) + labelLift, 0]} center={false} zIndexRange={selected ? [29, 28] : hovered ? [27, 24] : [20, 0]} style={{ pointerEvents: 'none' }}>
+          <div className={`label3d spirit-label${selected ? ' spirit-label-selected' : ''}${terseLabel ? ' spirit-label-compact' : ''}`}>
+            {statusIcon && !terseLabel && (
               <div>
                 {/* One bubble: ⌨️ for one AI at work, 🤖 N when several; hover lists them. */}
                 <span className="bubble" title={working ? workingNames : undefined} aria-label={working ? workingNames : undefined} style={working ? { pointerEvents: 'auto' } : undefined}>
-                  {emote ? EMOTE_ICON[emote] : sleeping ? '💤' : aisWorking > 1 ? `🤖 ${aisWorking}` : '⌨️'}
+                  {statusIcon}
                 </span>
               </div>
             )}
             <span className="tag">
               <i style={{ background: color }} />
-              {agent.clan && <b style={{ color: agent.clan.color }}>[{agent.clan.tag}]</b>}
-              {agent.name}
-              {agent.stars > 0 && <b style={{ color: '#fff3a3' }}>★{agent.stars}</b>}
+              {!terseLabel && agent.clan && (
+                <b style={{ color: compactLabel ? `color-mix(in srgb, ${agent.clan.color}, #fff4e2 55%)` : agent.clan.color }}>[{agent.clan.tag}]</b>
+              )}
+              <span className="spirit-label-name">{agent.name}</span>
+              {terseLabel && statusIcon && <span>{statusIcon}</span>}
+              {!terseLabel && agent.stars > 0 && <b style={{ color: '#fff3a3' }}>★{agent.stars}</b>}
             </span>
           </div>
         </Html>

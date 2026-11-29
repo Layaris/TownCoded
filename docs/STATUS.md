@@ -4,6 +4,8 @@ _Last update: 2026-11-29_
 
 ## Done
 
+- **Island visual polish** simplifies spirit and work labels, frames the selected lot in Houses, improves the portrait panorama and adds cool night fill and an open central sakura canopy.
+
 - **Light and dark themes** share the top-bar switch. The light palette remains the default, and the browser remembers the selected palette for pages, island panels and dialogs.
 
 - **Clans that grow** (owner's yes to the whole clan plan, 2026-11-29): migration 45. Levels from the members' hours

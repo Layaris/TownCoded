@@ -15,6 +15,12 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-29-island-visual-polish',
+    date: '2026-11-29',
+    en: { title: 'A clearer view of the island', items: ['Spirit labels take up less room, Houses frames the selected home, and the mobile panorama shows more of the village. Moonlight picks out the roofs and the great sakura has a more open canopy.'] },
+    it: { title: 'L’isola si vede meglio', items: ['Le etichette occupano meno spazio, la vista Case inquadra il lotto selezionato e la panoramica mobile mostra meglio il villaggio. La luce lunare fa risaltare i tetti e il grande sakura ha una chioma più aperta.'] },
+  },
+  {
     id: '2026-11-29-dark-theme',
     date: '2026-11-29',
     en: { title: 'Light and dark themes', items: ['Use the switch in the top bar to change the site’s appearance. Your browser remembers your choice.'] },
