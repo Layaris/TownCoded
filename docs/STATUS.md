@@ -4,6 +4,8 @@ _Last update: 2026-11-29_
 
 ## Done
 
+- **Diorama waterfall and meadow**: waterfall highlights flow down the ribbons and respect reduced motion. Seasonal wildflowers and new daylight and twilight palettes add color.
+
 - **Garden seeds and weather** (owner's correction of the 45-minute garden): `RULES.gardenSeeds` quick 4 h / classic
   8 h / slow 12 h (cost 5/10/15, harvest ×1.5/3.2/4.8), picked at `plant` (`seed` in the body, default classic). The
   weather at planting multiplies the time (`gardenWeather`: sun 0.9, fog 1.1, snow 1.3; rain waters). Migration 43 keeps

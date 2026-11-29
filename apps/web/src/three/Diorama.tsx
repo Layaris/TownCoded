@@ -261,6 +261,40 @@ function Meadow({ seed, season }: { seed: string; season: SeasonTheme }) {
         for (let vertex = 0; vertex < 3; vertex++) colors.push(color.r, color.g, color.b);
       }
     }
+
+    const blooms = seeded(seed + '-blooms');
+    const petals = {
+      sakura: ['#f4adc2', '#f7d7d9', '#e685a6'],
+      matsuri: ['#f8d383', '#fff2c2', '#c6a4e1'],
+      momiji: ['#e4a466', '#d57d61', '#f3cc81'],
+      yuki: [],
+    }[season];
+    const addTriangle = (a: Triple, b: Triple, c: Triple, tint: string) => {
+      positions.push(...a, ...b, ...c);
+      color.set(tint);
+      for (let vertex = 0; vertex < 3; vertex++) colors.push(color.r, color.g, color.b);
+    };
+    for (let i = 0; i < 28; i++) {
+      const angle = (i / 28) * Math.PI * 2 + (blooms() - .5) * .12;
+      if (Math.abs(angle - .99) < .25 || Math.abs(angle - 3.06) < .24) continue;
+      const distance = 13.6 + blooms() * 3.2;
+      const centerX = Math.cos(angle) * distance;
+      const centerZ = Math.sin(angle) * distance;
+      for (let j = 0; j < 3; j++) {
+        const x = centerX + (blooms() - .5) * .64;
+        const z = centerZ + (blooms() - .5) * .64;
+        const h = .12 + blooms() * .15;
+        const size = .085 + blooms() * .045;
+        const tint = petals[j] ?? '#f7e9df';
+        addTriangle([x - .025, .01, z], [x + .025, .01, z], [x, h, z], '#597958');
+        for (let petal = 0; petal < 5; petal++) {
+          const a = petal * Math.PI * 2 / 5;
+          const b = (petal + 1) * Math.PI * 2 / 5;
+          addTriangle([x, h + .045, z], [x + Math.cos(a) * size, h, z + Math.sin(a) * size],
+            [x + Math.cos(b) * size, h, z + Math.sin(b) * size], petal === 1 ? '#fff2c5' : tint);
+        }
+      }
+    }
     return colorGeometry(positions, colors);
   }, [seed, season]);
   return (
@@ -291,43 +325,82 @@ export function DioramaLand({ plots, paved, season, seed, rings = 0 }: {plots: P
 
 function Falls({angle,radius,seed,small=false}:{angle:number;radius:number;seed:string;small?:boolean}) {
   const foam = useRef<THREE.Group>(null);
+  const flowTime = useMemo(() => ({ value: 0 }), []);
+  const reducedMotion = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)'), []);
   const width = small ? .91 : 2.18;
   const height = small ? 5.5 : 7.25;
-  const water = useMemo(()=>{
-    const r=seeded(seed+'-ribbons');
-    const verts: number[]=[];
-    const colors:number[]=[];
-    const paint=new THREE.Color();
-    const ribbons=11;
-    for (let i=0;i<ribbons;i++) {
-      const x=width*(i/ribbons-.5);
-      const w=width/ribbons*.95;
-      const tr=(r()-.5)*.5;
-      const anchors: [number,number][]=[[-1.55,.033],[-.38,.034],[.05,.038],[.43,-.24],[.69,-1.15],[.74,-height+.59*tr]];
-      for (let j=0;j<anchors.length-1;j++) {
-        const [z0,y0]=anchors[j]!,[z1,y1]=anchors[j+1]!;
-        paint.set(['#76c6c3','#8ed3d3','#c1e6df','#8bcfca'][i%4]!);
-        const a=[x+j*tr*.06,y0,z0], b=[x+w+j*tr*.08,y0,z0], c=[x+w+(j+1)*tr*.08,y1,z1], d=[x+(j+1)*tr*.06,y1,z1];
-        for (const p of [a,b,c,a,c,d]) {verts.push(...p);colors.push(paint.r,paint.g,paint.b);}
+  const waterfallMaterial = useMemo(() => {
+    const material = new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: .38, metalness: .08, side: THREE.DoubleSide, emissive: '#63c7c4', emissiveIntensity: .18,
+    });
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.flowTime = flowTime;
+      shader.vertexShader = 'attribute vec2 flowUv; varying vec2 vFlowUv;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvFlowUv = flowUv;',
+      );
+      shader.fragmentShader = 'uniform float flowTime; varying vec2 vFlowUv;\n' + shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float across = vFlowUv.x * 18.0;
+        float lane = floor(across);
+        float offset = fract(sin(lane * 13.71) * 4375.12);
+        float along = fract(vFlowUv.y * 3.5 - flowTime * (0.8 + offset * 0.65) + offset);
+        float streak = smoothstep(0.12, 0.34, along) * (1.0 - smoothstep(0.4, 0.68, along));
+        float narrow = 1.0 - smoothstep(0.10, 0.38, abs(fract(across) - 0.5));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.99, 0.96), streak * narrow * 0.68);
+        `,
+      );
+    };
+    return material;
+  }, [flowTime]);
+  useEffect(() => () => waterfallMaterial.dispose(), [waterfallMaterial]);
+  const water = useMemo(() => {
+    const random = seeded(seed + '-ribbons');
+    const verts: number[] = [];
+    const colors: number[] = [];
+    const uv: number[] = [];
+    const paint = new THREE.Color();
+    const ribbons = 11;
+    const profile: [number, number][] = [[-1.55, .033], [-.38, .034], [.05, .038], [.43, -.24], [.69, -1.15], [.74, -height]];
+    // Adjacent ribbons use the same edge vertices so the sheet stays continuous.
+    const edges = Array.from({ length: ribbons + 1 }, (_, i) => {
+      const x = width * (i / ribbons - .5);
+      const sway = (random() - .5) * .12;
+      return profile.map(([z, y], step): Triple => [x + sway * step / (profile.length - 1), y, z]);
+    });
+    for (let i = 0; i < ribbons; i++) {
+      const left = edges[i]!;
+      const right = edges[i + 1]!;
+      paint.set(['#83c7c4', '#8ed3d3', '#a5d9d6', '#8bcfca'][i % 4]!);
+      for (let j = 0; j < profile.length - 1; j++) {
+        const a = left[j]!, b = right[j]!, c = right[j + 1]!, d = left[j + 1]!;
+        for (const p of [a, b, c, a, c, d]) {
+          verts.push(...p);
+          colors.push(paint.r, paint.g, paint.b);
+          uv.push(p[0] / width + .5, (-p[1] + p[2] * .22 + .34) / height);
+        }
       }
     }
-    return colorGeometry(verts,colors);
-  },[height,seed,width]);
+    const geometry = colorGeometry(verts, colors);
+    geometry.setAttribute('flowUv', new THREE.Float32BufferAttribute(uv, 2));
+    return geometry;
+  }, [height, seed, width]);
   const droplets=useMemo(()=>{
     const r=seeded(seed+'-foam');
     return Array.from({length:12},()=>[(r()-.5)*width*1.12,r()*.63,(r()-.5)*.86] as Triple);
   },[seed,width]);
-  useFrame(({clock})=>{
+  useFrame((_, delta)=>{
+    if (reducedMotion.matches) return;
+    flowTime.value += Math.min(delta, .1);
     if (!foam.current) return;
-    const pulse = Math.sin(clock.elapsedTime * 2.4);
+    const pulse = Math.sin(flowTime.value * 2.4);
     foam.current.position.y = -height + pulse * .16;
     foam.current.scale.set(1.12 + pulse * .12, 1, 1.08 + pulse * .08);
   });
   return (
     <group position={[Math.sin(angle)*(radius-.07),0,Math.cos(angle)*(radius-.07)]} rotation={[0,angle,0]} name="Cascata">
-      <mesh geometry={water}>
-        <meshStandardMaterial vertexColors roughness={.38} metalness={.08} side={THREE.DoubleSide} emissive="#63c7c4" emissiveIntensity={.18} />
-      </mesh>
+      <mesh geometry={water} material={waterfallMaterial} />
       <mesh position={[0,.034,-1.22]} scale={[width*.68,.064,.96]} material={waterMaterial}>
         <sphereGeometry args={[1,13,7]} />
       </mesh>

@@ -47,19 +47,9 @@
   border-radius: 22px;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 24% 60%,#c297a0 0%,transparent 56%),
-    radial-gradient(ellipse at 81% 18%,#65718d 1%,transparent 57%),
-    linear-gradient(143deg,#313d59 5%,#677084 53%,#a6adbb);
-}
-.diorama-look .world-canvas::before {
-  content:"";
-  position:absolute;
-  inset:0;
-  pointer-events:none;
-  background:radial-gradient(circle,#ffebcf95 1px,transparent 1.3px);
-  background-size:132px 91px;
-  background-position:15px 37px;
-  mask-image:linear-gradient(#0009,transparent 80%);
+    radial-gradient(ellipse at 5% 0%, #26486a 0%, transparent 51%),
+    radial-gradient(ellipse at 88% 61%, #c6dfe7 0%, transparent 61%),
+    linear-gradient(155deg, #436d9a 5%, #7faccd 48%, #bcc5de);
 }
 .diorama-look .side {
   top:79px;
@@ -69,6 +59,14 @@
   gap:10px;
 }
 .diorama-look .side .panel { background:#fcf8f0; border-color:#e5dcd0; padding:16px 13px; }
+.diorama-look .side .hint {
+  background: #e8e1d5;
+  color: #344a50;
+}
+.diorama-look .side .hint:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
 
 .diorama-look .topnav { background:#fcf8f0; border-bottom:1px solid #e4dad0; }
 .diorama-heading { position:absolute; z-index:8; top:106px; left:49px; color:#fff0dc; pointer-events:none; text-shadow:0 2px 20px #293653; }
@@ -182,7 +180,9 @@ body:has(.diorama-look) .island-chat-dock {
   background: radial-gradient(ellipse at 25% 55%, #51435e, transparent 65%), linear-gradient(150deg, #171e3a, #444d69);
 }
 .diorama-look[data-sky="twilight"] .world-canvas {
-  background: radial-gradient(ellipse at 18% 55%, #ac797f, transparent 67%), linear-gradient(145deg, #393953, #74748e);
+  background:
+    radial-gradient(ellipse at 76% 48%, #e5a095 0%, transparent 65%),
+    linear-gradient(150deg, #343953 6%, #886d8a 60%, #cbb1bc);
 }
 .diorama-look:is([data-weather="rain"], [data-weather="storm"], [data-weather="fog"]) .world-canvas {
   background: linear-gradient(145deg, #353d56, #656f81 61%, #9aa1ac);

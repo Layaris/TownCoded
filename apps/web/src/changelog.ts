@@ -15,6 +15,12 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-29-water-and-wildflowers',
+    date: '2026-11-29',
+    en: { title: 'Water and wildflowers', items: ['Highlights run down the island’s waterfalls. Seasonal wildflowers brighten the meadow, and the sky has new daylight and twilight colors.'] },
+    it: { title: 'Cascate e fiori di campo', items: ['I riflessi scorrono lungo le cascate dell’isola. I fiori cambiano con le stagioni e il cielo ha nuovi colori di giorno e al crepuscolo.'] },
+  },
+  {
     id: '2026-11-29-garden-seeds', date: '2026-11-29',
     en: { title: 'Garden: three seeds and the weather', items: [
       `The garden grows for hours again: pick quick radishes (${RULES.gardenSeeds.quick!.hours} h), vegetables (${RULES.gardenSeeds.classic!.hours} h) or a pumpkin for the night (${RULES.gardenSeeds.slow!.hours} h). Longer seeds pay more.`,
