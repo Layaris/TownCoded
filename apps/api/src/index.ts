@@ -343,7 +343,6 @@ v1.post('/session/push/remove', (c) => call(c, 'pushRemove', body(c), { token: n
 v1.post('/session/notify-tasks', (c) => call(c, 'notifyTasks', body(c), { token: null }));
 v1.post('/session/notify-prefs', (c) => call(c, 'notifyPrefs', body(c), { token: null }));
 v1.post('/session/ai/notify', (c) => call(c, 'keyNotify', body(c), { token: null }));
-v1.post('/session/ai/week-reset', (c) => call(c, 'keyWeekReset', body(c), { token: null }));
 
 // Admin
 v1.post('/admin/:action', async (c) => {
