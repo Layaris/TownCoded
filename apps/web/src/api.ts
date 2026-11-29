@@ -50,6 +50,11 @@ export interface ClanSummary {
   minutes: number;
   leader: string | null;
   open: boolean;
+  level?: number;
+  firstClan?: boolean;
+  /** Hours per active member this week (the clan board). */
+  score?: number;
+  active?: number;
 }
 
 export interface ClanBrief {
@@ -129,12 +134,71 @@ export interface Interior {
   items: { slot: number; item: string; serial: number | null; inventoryId: number }[];
 }
 
+export interface ClanMissionView {
+  id: string;
+  icon: string;
+  kind: string;
+  goal: number;
+  value: number;
+  done: boolean;
+}
+
 export interface ClanDetail extends Omit<ClanSummary, 'members'> {
   war?: ClanWar;
   createdAt: number;
   week: number;
   members: AgentView[];
   pending: number;
+  level: number;
+  hours: number;
+  nextLevelHours: number | null;
+  treasury: number;
+  buildings: string[];
+  slots: number;
+  vice: string | null;
+  treasurer: string | null;
+  founder: string | null;
+  firstClan: boolean;
+  ribbons: Record<string, number>;
+  renameFree: boolean;
+  renamedAt: number | null;
+  daily: ClanMissionView & { reward: number };
+  weekly: ClanMissionView[] | null;
+  chapters: number;
+  board: { hours: number; active: number; score: number };
+  yokai: { kind: string; endsAt: number; hp: number; damage: number; defeated: boolean }[];
+  merchant: { item: string; until: number; price: number } | null;
+  fireworks: { minutes: number; goal: number; done: boolean };
+  fishCup: { active: boolean; kg: number };
+  working: number;
+}
+
+export interface ClanSwapView {
+  id: number;
+  give: string;
+  want: string;
+  pieces: number;
+  created_at: number;
+  other: string;
+  other_name: string;
+}
+
+export interface ClanMine {
+  clan: string | null;
+  role?: 'leader' | 'vice' | 'treasurer' | 'member';
+  perks?: boolean;
+  perksAt?: number | null;
+  depositLeft?: number;
+  materials?: Record<string, number>;
+  swapsIn?: ClanSwapView[];
+  swapsOut?: ClanSwapView[];
+  boughtMerchant?: boolean;
+}
+
+export interface ClanTourneyView {
+  round: number;
+  endsAt: number;
+  matches: { round: number; a: ClanBrief | null; b: ClanBrief | null; aScore: number; bScore: number; winner: string | null }[];
 }
 
 export interface SessionInfo {

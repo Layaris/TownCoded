@@ -15,6 +15,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-29-clans-grow',
+    date: '2026-11-29',
+    en: {
+      title: 'Clans that grow',
+      items: [
+        `Clans now level up with the hours their members work. At level 2 the founder gets the ${RULES.clanCreateCost} Ki back; from level 3 every member gets Ki and an item at each level. Founders of the clans that already exist got their ${RULES.clanCreateCost} Ki back today.`,
+        `A clan hall with a treasury (up to ${RULES.clanDepositPerDay} Ki a day each) and buildings: dojo, onsen and pond. Clan missions every day and every week, a board per active member (small clans can win), a monthly tournament.`,
+        `Perks for members: ${Math.round(RULES.clanShopDiscount * 100)}% off in the shop, +${Math.round(RULES.clanTogetherBonus * 100)}% when three work together, material swaps. Events: surprise yokai, fireworks night, fishing cup, Sunday lottery, travelling merchant, birthday.`,
+        'The leader can now rename the clan and its tag (the first time free), name a vice and a treasurer; saving the settings no longer makes the clan private by mistake.',
+      ],
+    },
+    it: {
+      title: 'Clan che crescono',
+      items: [
+        `I clan ora salgono di livello con le ore di lavoro dei membri. Al livello 2 il fondatore riavrà i ${RULES.clanCreateCost} Ki; dal livello 3 ogni membro riceve Ki e un oggetto a ogni livello. Chi ha fondato i clan che esistono già ha riavuto oggi i suoi ${RULES.clanCreateCost} Ki.`,
+        `Una sala del clan con il tesoro (fino a ${RULES.clanDepositPerDay} Ki al giorno a testa) e gli edifici: dojo, onsen e stagno. Missioni di clan ogni giorno e ogni settimana, una classifica per membro attivo (anche i clan piccoli possono vincere), un torneo ogni mese.`,
+        `Vantaggi per i membri: ${Math.round(RULES.clanShopDiscount * 100)}% di sconto nel negozio, +${Math.round(RULES.clanTogetherBonus * 100)}% quando lavorano in tre insieme, scambio di materiali. Eventi: yokai a sorpresa, notte dei fuochi, gara di pesca, lotteria della domenica, mercante viaggiatore, compleanno.`,
+        'Il capo ora può cambiare nome e sigla del clan (la prima volta gratis) e nominare un vice e un tesoriere; salvare le impostazioni non rende più il clan privato per sbaglio.',
+      ],
+    },
+  },
+  {
     id: '2026-11-29-moonlit-plaza',
     date: '2026-11-29',
     en: { title: 'A moonlit plaza', items: ['Small stone lights cast a warm glow around the great tree at dusk. Look for the moon on clear nights.', 'Rain streaks slant in the wind, and rainbows fade softly into the sky.'] },

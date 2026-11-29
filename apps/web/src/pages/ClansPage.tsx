@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { EMBLEM_ICON, RANKS, RULES, type ClanEmblem } from '@towncoded/shared';
 import { api, ApiError, type ClanDetail, type ClanSummary } from '../api';
+import { ClanHall } from '../components/ClanHall';
 import { WarCard } from '../components/WarCard';
 import { fmt, useLang } from '../i18n';
 
@@ -45,6 +46,7 @@ function ClanList() {
                 <th>#</th>
                 <th>Clan</th>
                 <th className="num">{t.clans.members}</th>
+                <th className="num">{t.clanHall.board}</th>
                 <th className="num">
                   {t.clans.week} ({t.clans.minutes})
                 </th>
@@ -59,12 +61,17 @@ function ClanList() {
                       <Emblem emblem={c.emblem} color={c.color} />
                       <b>[{c.tag}]</b> {c.name}
                     </a>
+                    {c.level != null && <span className="chip" style={{ marginLeft: 6 }}>{t.clanHall.level(c.level)}</span>}
+                    {c.firstClan && <span title={t.clanHall.firstClan}> 🏯</span>}
                     <span className="chip" style={{ marginLeft: 6 }}>
                       {c.open ? (lang === 'it' ? 'aperto' : 'open') : lang === 'it' ? '🔒 privato' : '🔒 private'}
                     </span>
                   </td>
                   <td className="num">
                     {c.members}/{RULES.clanMaxMembers}
+                  </td>
+                  <td className="num">
+                    {t.clanHall.score(c.score ?? 0)} · {t.clanHall.active(c.active ?? 0)}
                   </td>
                   <td className="num">{fmt(c.minutes, lang)}</td>
                 </tr>
@@ -81,11 +88,14 @@ function ClanView({ tag }: { tag: string }) {
   const { t, lang } = useLang();
   const [clan, setClan] = useState<ClanDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
+  const load = () =>
     api
       .get<ClanDetail>(`/clans/${tag}`)
       .then(setClan)
       .catch((e) => setError(e instanceof ApiError && e.status === 404 ? t.clans.notFound : t.common.error));
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tag, t]);
   if (error) return <div className="container page empty">{error}</div>;
   if (!clan) return <div className="loading">{t.common.loading}</div>;
@@ -100,6 +110,7 @@ function ClanView({ tag }: { tag: string }) {
         </div>
         <span className="chip">{clan.open ? (lang === 'it' ? 'aperto a tutti' : 'open to all') : lang === 'it' ? '🔒 su invito del capo' : '🔒 leader approves'}</span>
       </div>
+      <ClanHall clan={clan} onChange={() => void load()} />
       <WarCard war={clan.war} tag={clan.tag} />
       <div className="stats">
         <div className="stat panel">
