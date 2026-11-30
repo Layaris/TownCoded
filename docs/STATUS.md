@@ -2,7 +2,7 @@
 
 _Last update: 2026-11-29_
 
-The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 29 findings with reproduction steps and acceptance checks, including work signals, cloud setup, game payouts, and calendar boundaries.
+The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 38 findings with reproduction steps and acceptance checks, including market transactions, clan identities, alerts, and work signals.
 
 ## Done
 

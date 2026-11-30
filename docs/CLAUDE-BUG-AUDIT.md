@@ -240,3 +240,75 @@ Audit del 30 novembre 2026 su `Layaris/TownCoded`, base `main` al commit `c62074
 **Codice.** [Stato della riproduzione](../apps/web/src/pages/WorldPage.tsx#L54), [pulsante](../apps/web/src/pages/WorldPage.tsx#L253) e [preferenza salvata](../apps/web/src/sound.ts#L89).
 
 **Verifica della correzione.** Icona, tooltip e stato accessibile devono concordare con la riproduzione effettiva. Prova attivazione, spegnimento, ricarica e rientro da un'altra pagina. Rispetta il consenso del giocatore e il requisito del browser di iniziare l'audio dopo un'interazione.
+
+## 30. Alta — una conferma del mercato può eseguire un acquisto o un’offerta diversa
+
+**Prova.** In SQLite in memoria ho pubblicato un bambù a 25 Ki, ritirato l'annuncio e pubblicato con un altro venditore una lanterna di pietra a 175 Ki. SQLite ha assegnato alla seconda inserzione lo stesso ID della prima. L'acquisto con l'ID del bambù ha trasferito la lanterna e ha addebitato 175 Ki nel registro. In Chromium, con la pagina del mercato ancora sulla prima inserzione, la conferma mostrava il bambù a 25 Ki e inviava solo l'ID. La UI ha mostrato acquisto riuscito anche con la risposta della vendita della lanterna. Ho riprodotto lo stesso difetto nelle offerte: dopo il rifiuto di un’offerta da 60 Ki, una nuova offerta da 24 Ki di un altro compratore ha ereditato l’ID. L’accettazione del vecchio ID ha venduto a 24 Ki.
+
+**Codice.** [Schema degli annunci](../apps/api/src/engine/db.ts#L131), [creazione e acquisto](../apps/api/src/engine/engine.ts#L6812), [schema delle offerte](../apps/api/src/engine/db.ts#L399), [accettazione delle offerte](../apps/api/src/engine/engine.ts#L6956) e [conferma sul sito](../apps/web/src/pages/ExplorerPage.tsx#L213).
+
+**Verifica della correzione.** Una conferma rimasta aperta deve acquistare solo l'oggetto al prezzo concordato oppure rifiutare l'operazione senza trasferimenti. Testa il ritiro del solo annuncio o di quello con ID più alto, il reinserimento da parte di un altro venditore e gli ID già mostrati ai client precedenti. Ripeti la prova anche per il rifiuto e la sostituzione di un’offerta sullo stesso annuncio. Verifica i due saldi, l'inventario e il registro.
+
+## 31. Alta — un clan appena fondato può ereditare gli incontri di un clan sciolto
+
+**Prova.** In SQLite in memoria ho fondato due clan, poi aperto il tabellone del torneo e la guerra settimanale. Dopo lo scioglimento del clan creato per ultimo, il nuovo clan ne ha riutilizzato l'ID. Lo stesso incontro del torneo e la guerra esistente hanno sostituito il tag del clan sciolto con quello del clan nuovo. Gli incontri mantengono i riferimenti numerici alle righe cancellate.
+
+**Codice.** [ID dei clan](../apps/api/src/engine/db.ts#L225), [scioglimento](../apps/api/src/engine/engine.ts#L6210), [guerra settimanale](../apps/api/src/engine/engine.ts#L3713) e [tabellone](../apps/api/src/engine/engine.ts#L6634).
+
+**Verifica della correzione.** Un gruppo nuovo deve avere un'identità distinta anche dopo lo scioglimento dell'ultimo clan creato. Copri lo scioglimento durante un turno, il risultato storico e il passaggio alla settimana successiva. Conserva la regola del tabellone per un avversario sciolto e verifica che premi o stendardi vadano al clan giusto. Coordina la correzione con i punti 8 e 9.
+
+## 32. Alta — una vendita può accreditare Ki a uno spirito già unito
+
+**Prova.** In SQLite in memoria ho lasciato un annuncio sul mercato per lo spirito secondario di un account storico. Dopo l'unione l'annuncio pubblico riportava ancora lo spirito secondario come venditore. Un altro giocatore ha comprato l'oggetto e il ricavo netto è finito sul saldo dello spirito disattivato, mentre il saldo principale è rimasto invariato. Il registro era formalmente valido.
+
+**Codice.** [Unione degli spiriti](../apps/api/src/engine/engine.ts#L1237), [annunci pubblici](../apps/api/src/engine/engine.ts#L6771) e [pagamento del venditore](../apps/api/src/engine/engine.ts#L6850).
+
+**Verifica della correzione.** All'unione, gestisci gli annunci aperti con una regola coerente per identità del venditore, offerte e incasso. Controlla sia acquisto diretto sia accettazione di un'offerta a seguito dell'unione. Verifica che il ricavo vada allo spirito attivo o che, se l'annuncio è invalidato, l'acquisto sia rifiutato senza addebito. Coordina il controllo dei saldi storici con il punto 17.
+
+## 33. Media — uno spirito unito resta tra i seguiti senza poterlo rimuovere
+
+**Prova.** In SQLite in memoria un giocatore seguiva lo spirito secondario di un'altra persona. Dopo l'unione, la lista restituita da `following()` conteneva ancora il profilo secondario. Il tentativo di smettere di seguirlo restituiva `agent_not_found`, perché il comando esclude gli spiriti uniti mentre la lettura della lista li include.
+
+**Codice.** [Aggiunta, rimozione e lettura dei seguiti](../apps/api/src/engine/engine.ts#L2902) e [lista visibile su /me](../apps/web/src/pages/MePage.tsx#L144).
+
+**Verifica della correzione.** Verifica la lista e il limite dei seguiti dopo un'unione. Se mantieni i seguiti trasferendoli allo spirito principale, gestisci chi seguiva già entrambi e consenti la rimozione normale. Copri i record storici rimasti sul profilo secondario.
+
+## 34. Bassa — un animale in spedizione continua a comparire dentro casa
+
+**Prova.** In SQLite in memoria ho messo un gatto in una stanza e l'ho mandato in spedizione nella foresta. Il pannello del proprietario lo riportava in viaggio con un orario di ritorno futuro, mentre `interior()` lo elencava ancora tra gli oggetti presenti nella stanza. Il pannello 3D usa proprio l'elenco degli oggetti restituito dagli interni.
+
+**Codice.** [Lettura degli interni](../apps/api/src/engine/engine.ts#L5569), [partenza per la spedizione](../apps/api/src/engine/engine.ts#L7093) e [rendering degli interni](../apps/web/src/components/InteriorPanel.tsx#L66).
+
+**Verifica della correzione.** Il visitatore vede l'animale prima della partenza e al ritorno previsto dalle regole. Durante il viaggio l'animale deve risultare assente. Conserva il posto assegnato secondo le regole del rientro e impedisci che lo stesso animale appaia contemporaneamente a casa e in viaggio.
+
+## 35. Bassa — un regalo può portare il deposito a 25 oggetti su 24
+
+**Prova.** In SQLite in memoria, un giocatore con 24 oggetti non poteva comprarne un altro e riceveva `storage_full`. Un regalo da un altro giocatore veniva invece accettato e portava gli oggetti a 25. Il pannello usa il rapporto fra il numero totale posseduto e la capienza pubblicata dal motore.
+
+**Codice.** [Regalo di oggetti](../apps/api/src/engine/engine.ts#L2839), [limite degli acquisti](../apps/api/src/engine/engine.ts#L3189) e [contatore del deposito](../apps/web/src/components/PlotPanel.tsx#L221).
+
+**Verifica della correzione.** Allinea il comportamento dei regali con la capienza dichiarata, oppure rendi esplicita l'eventuale eccezione. Se il regalo è respinto per capienza, oggetto, contatore giornaliero e saldi devono rimanere coerenti. Copri anche i depositi già oltre limite, preservando gli oggetti posseduti.
+
+## 36. Media — la bottega mostra un pagamento superiore a quello della consegna
+
+**Prova.** In SQLite in memoria ho letto un ordine che chiedeva ancora dieci pezzi dello stesso materiale. Un vicino ne ha consegnato uno nel frattempo. Il motore ha poi accettato nove pezzi dalla richiesta originaria e ha restituito 54 Ki come pagamento diretto. In Chromium, con il pannello aperto prima della consegna del vicino, il messaggio mostrava «Consegnato: +60 Ki». La UI usa il conteggio richiesto invece del pagamento restituito dal server.
+
+**Codice.** [Validazione e risposta dalla consegna](../apps/api/src/engine/engine.ts#L4503) e [messaggio nella bottega](../apps/web/src/components/WorkshopPanel.tsx#L75).
+
+**Verifica della correzione.** Il messaggio dopo una consegna deve usare il numero accettato e i Ki effettivamente restituiti dal server. Prova consegna completa, parziale e ordine esaurito mentre la pagina è aperta. Mantieni distinguibile l'eventuale bonus di completamento.
+
+## 37. Media — Escape chiude anche la finestra sotto una conferma
+
+**Prova.** In Chromium ho aperto Attività sulla mappa, premuto «Cambia» nella bottega e selezionato un'altra specializzazione. Con due finestre aperte, Escape ha chiuso sia la conferma a pagamento sia Attività. Ogni finestra registra il proprio ascoltatore di Escape sulla stessa finestra del browser.
+
+**Codice.** [Ascoltatore di Escape](../apps/web/src/components/Modal.tsx#L5), [conferma della bottega](../apps/web/src/components/WorkshopPanel.tsx#L27) e [finestra Attività](../apps/web/src/pages/WorldPage.tsx#L486).
+
+**Verifica della correzione.** Il primo Escape chiude solo la finestra in primo piano senza eseguire l'azione. Il secondo chiude la finestra sottostante se ancora aperta. Coordina il ripristino del focus con il punto 13.
+
+## 38. Media — le notifiche possono risultare attive dopo una registrazione fallita
+
+**Prova.** In Chromium ho simulato il permesso concesso, una sottoscrizione push locale riuscita e un errore 503 di `POST /api/v1/session/push`. Alla ricarica «Disattiva le notifiche» indicava che erano attive, senza un nuovo tentativo di registrazione al server. La UI iniziale usa solo la presenza della sottoscrizione nel browser.
+
+**Codice.** [Stato all'apertura e registrazione](../apps/web/src/components/Inbox.tsx#L30) e [endpoint di registrazione](../apps/api/src/index.ts#L343).
+
+**Verifica della correzione.** Un errore API deve lasciare uno stato coerente e recuperabile. Verifica la ricarica quando esiste solo la sottoscrizione locale, un successivo tentativo riuscito e una sottoscrizione che era già stata registrata. Mantieni l'attivazione come scelta esplicita del giocatore.
