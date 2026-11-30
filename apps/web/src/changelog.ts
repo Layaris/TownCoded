@@ -15,6 +15,18 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-30-clan-courtyard',
+    date: '2026-11-30',
+    en: {
+      title: 'Visit your clan courtyard',
+      items: ['Explore the hall with your clan banner and visit the dojo, hot spring and koi pond as your clan builds them.', 'Winning a fishing cup puts a golden carp trophy on display in the courtyard.'],
+    },
+    it: {
+      title: 'Visita il cortile del tuo clan',
+      items: ['Esplora la sala con lo stendardo del tuo clan. Quando il clan costruisce il dojo, l’onsen o lo stagno delle koi, puoi visitarli nel cortile.', 'Quando il clan vince una coppa di pesca, nel cortile compare il trofeo con la carpa dorata.'],
+    },
+  },
+  {
     id: '2026-11-30-washitsu',
     date: '2026-11-30',
     en: {

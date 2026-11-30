@@ -7,8 +7,6 @@ import { CLAN_BUILDINGS, CLAN_EMBLEMS, type ClanBuilding } from '@towncoded/shar
 import type { ClanDetail } from '../api';
 import { useLang } from '../i18n';
 import { useTheme } from '../theme';
-import { detailedGraphics } from './graphics';
-import { GraphicAsset } from './GraphicAsset';
 import { CourtyardLighting } from './CourtyardLighting';
 import { ClanCourtyardModel, PondSchool, BathSteam } from './ClanCourtyardModel';
 
@@ -108,31 +106,17 @@ const shadowF = `varying vec2 p;void main(){vec2 q=abs(p)-vec2(4.49,2.51);float 
 }`;
 type HallData = Pick<ClanDetail, 'tag' | 'color' | 'emblem' | 'buildings' | 'ribbons'>;
 
-export function ClanCourtyard({ clan }: { clan: HallData }) {
+export function ClanCourtyard({ clan, visible }: { clan: HallData; visible: boolean }) {
   const { theme } = useTheme();
   const { t } = useLang();
   const night = theme === 'dark';
   const [selected, choose] = useState<Focus>('court');
-  const [seen, setSeen] = useState(false),
-    [visible, setVisible] = useState(false);
   const [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    const obs = new IntersectionObserver((entries) => {
-      const on = entries[0]?.isIntersecting ?? false;
-      setVisible(on);
-      if (on) setSeen(true);
-    });
-    obs.observe(el);
     const mm = window.matchMedia('(prefers-reduced-motion: reduce)');
     const change = () => setReduced(mm.matches);
     mm.addEventListener('change', change);
-    return () => {
-      obs.disconnect();
-      mm.removeEventListener('change', change);
-    };
+    return () => mm.removeEventListener('change', change);
   }, []);
   const emblem = CLAN_EMBLEMS.find((e) => e === clan.emblem) ?? 'sakura';
   const built = CLAN_BUILDINGS.filter((b) => clan.buildings.includes(b));
@@ -147,9 +131,8 @@ export function ClanCourtyard({ clan }: { clan: HallData }) {
     pond: t.clanHall.building.pond!,
     trophy: t.clanHall.fishingTrophy,
   };
-  if (!detailedGraphics) return null;
   return (
-    <div ref={root} className="panel card stack" data-clan-courtyard="" style={{ gap: 10 }}>
+    <div className="panel card stack" style={{ gap: 10 }}>
       <div role="group" aria-label={labels.court} className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         {(['court', ...pieces] as Focus[]).map((piece) => (
           <button
@@ -172,43 +155,39 @@ export function ClanCourtyard({ clan }: { clan: HallData }) {
         }}
         aria-label={labels[focus]}
       >
-        {seen && (
-          <GraphicAsset fallback={null}>
-            <Canvas
-              orthographic
-              shadows
-              dpr={[1, 1.6]}
-              frameloop={visible && !reduced ? 'always' : 'demand'}
-              camera={{ near: 0.1, far: 80, position: [8, 10, 18] }}
-            >
-              <color attach="background" args={[night ? '#31444b' : '#e4e5d9']} />
-              <CourtyardLighting night={night} />
-              {night && <pointLight position={[-1.8, 1.28, -0.1]} color="#ffb66a" intensity={5.5} distance={4.5} />}
-              <mesh rotation-x={-Math.PI / 2} position={[-0.17, -0.31, -0.12]} raycast={() => {}}>
-                <planeGeometry args={[14, 10]} />
-                <shaderMaterial vertexShader={shadowV} fragmentShader={shadowF} transparent depthWrite={false} />
-              </mesh>
+        <Canvas
+          orthographic
+          shadows
+          dpr={[1, 1.6]}
+          frameloop={visible && !reduced ? 'always' : 'demand'}
+          camera={{ near: 0.1, far: 80, position: [8, 10, 18] }}
+        >
+          <color attach="background" args={[night ? '#31444b' : '#e4e5d9']} />
+          <CourtyardLighting night={night} />
+          {night && <pointLight position={[-1.8, 1.28, -0.1]} color="#ffb66a" intensity={5.5} distance={4.5} />}
+          <mesh rotation-x={-Math.PI / 2} position={[-0.17, -0.31, -0.12]} raycast={() => {}}>
+            <planeGeometry args={[14, 10]} />
+            <shaderMaterial vertexShader={shadowV} fragmentShader={shadowF} transparent depthWrite={false} />
+          </mesh>
+          <Suspense fallback={null}>
+            <ClanCourtyardModel piece="court" night={night} />
+          </Suspense>
+          {pieces.map((piece) => (
+            <group key={piece} position={plots[piece]}>
               <Suspense fallback={null}>
-                <ClanCourtyardModel piece="court" night={night} />
+                <ClanCourtyardModel
+                  piece={piece}
+                  banner={piece === 'hall' ? { color: clan.color, emblem } : undefined}
+                  night={night}
+                  onPick={() => choose(piece)}
+                />
+                {piece === 'pond' && <PondSchool motion={!reduced} />}
+                {piece === 'onsen' && <BathSteam motion={!reduced} />}
               </Suspense>
-              {pieces.map((piece) => (
-                <group key={piece} position={plots[piece]}>
-                  <Suspense fallback={null}>
-                    <ClanCourtyardModel
-                      piece={piece}
-                      banner={piece === 'hall' ? { color: clan.color, emblem } : undefined}
-                      night={night}
-                      onPick={() => choose(piece)}
-                    />
-                    {piece === 'pond' && <PondSchool motion={!reduced} />}
-                    {piece === 'onsen' && <BathSteam motion={!reduced} />}
-                  </Suspense>
-                </group>
-              ))}
-              <ViewCamera focus={focus} />
-            </Canvas>
-          </GraphicAsset>
-        )}
+            </group>
+          ))}
+          <ViewCamera focus={focus} />
+        </Canvas>
       </div>
     </div>
   );
