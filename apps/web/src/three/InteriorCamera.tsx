@@ -1,0 +1,61 @@
+import { useLayoutEffect, useRef } from 'react';
+import { useThree } from '@react-three/fiber';
+import { OrbitControls } from '@react-three/drei';
+import type { OrbitControls as OrbitImpl } from 'three-stdlib';
+import * as THREE from 'three';
+
+const target = new THREE.Vector3(0, 0.86, 0.18);
+const direction = new THREE.Vector3(4.6, 3.25, 7.8).normalize();
+const up = new THREE.Vector3(0, 1, 0);
+const right = new THREE.Vector3().crossVectors(up, direction).normalize();
+const cameraUp = new THREE.Vector3().crossVectors(direction, right).normalize();
+
+/** Frame all eight corners on first view; keep an owner's chosen orbit and zoom on resize. */
+export function InteriorCamera({ width, walk }: { width: number; walk: boolean }) {
+  const { camera, size } = useThree();
+  const orbit = useRef<OrbitImpl>(null);
+  const previous = useRef(0);
+  useLayoutEffect(() => {
+    if (!(camera instanceof THREE.PerspectiveCamera) || !size.width || !size.height) return;
+    const tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    const tanX = (tanY * size.width) / size.height;
+    let distance = 0;
+    for (const x of [-width / 2 - 0.1, width / 2 + 0.1])
+      for (const y of [-0.18, 2.29])
+        for (const z of [-1.62, 2.04]) {
+          const p = new THREE.Vector3(x, y, z).sub(target);
+          distance = Math.max(
+            distance,
+            p.dot(direction) + Math.max(Math.abs(p.dot(right)) / tanX, Math.abs(p.dot(cameraUp)) / tanY),
+          );
+        }
+    distance *= 1.075;
+    const offset = previous.current
+      ? camera.position
+          .clone()
+          .sub(target)
+          .multiplyScalar(distance / previous.current)
+      : direction.clone().multiplyScalar(distance);
+    camera.position.copy(target).add(offset);
+    camera.lookAt(target);
+    if (orbit.current) {
+      orbit.current.maxDistance = Math.max(13, distance * 1.5);
+      orbit.current.target.copy(target);
+      orbit.current.update();
+    }
+    previous.current = distance;
+  }, [width, camera, size.width, size.height, walk]);
+  return walk ? (
+    <OrbitControls
+      ref={orbit}
+      target={target}
+      enablePan={false}
+      minDistance={3}
+      minPolarAngle={0.25}
+      maxPolarAngle={1.35}
+      minAzimuthAngle={-0.15}
+      maxAzimuthAngle={1.45}
+      enableDamping
+    />
+  ) : null;
+}
