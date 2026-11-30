@@ -112,3 +112,131 @@ Audit del 30 novembre 2026 su `Layaris/TownCoded`, base `main` al commit `c62074
 **Codice.** [Componente Modal](../apps/web/src/components/Modal.tsx#L5).
 
 **Verifica della correzione.** All'apertura il focus entra nella finestra. Tab e Maiusc+Tab restano al suo interno, Escape chiude e il focus torna al controllo che l'ha aperta, se ancora presente. Prova almeno una finestra semplice e una con più controlli, come Attività.
+
+## 14. Alta — un `end` duplicato con etichetta inattesa chiude un'altra sessione
+
+**Prova.** In SQLite in memoria, la stessa IA ha aperto due sessioni con etichette distinte. Un primo `end` con un'etichetta sconosciuta ha chiuso la più vecchia, come previsto. Ripetendo lo stesso `end` la seconda sessione è stata chiusa e conteggiata. Il suo `end` autentico ha poi restituito `already_ended`. Il ripiego registra come conclusa l'etichetta della sessione trovata, mentre la deduplica cerca quella arrivata nella richiesta.
+
+**Codice.** [Controllo del duplicato e ripiego](../apps/api/src/engine/engine.ts#L1820), [salvataggio delle sessioni concluse](../apps/api/src/engine/engine.ts#L1856) e [test del primo ripiego](../apps/api/test/engine/engine.test.ts#L268).
+
+**Verifica della correzione.** Il primo `end` senza corrispondenza chiude la sessione più vecchia della stessa IA. La ripetizione dello stesso evento lascia intatta la seconda sessione, che deve potersi chiudere normalmente. Copri anche una nuova sessione iniziata con un'etichetta già usata, le chiavi distinte e i client precedenti.
+
+## 15. Media — la mappa perde i cambi di stato delle singole IA durante il lavoro parallelo
+
+**Prova.** Nel Worker di test ho aperto una WebSocket sulla mappa con due IA collegate allo stesso spirito. Il primo `start` ha trasmesso lo stato di lavoro. Il secondo `start` ha aggiornato subito il GET della mappa, senza trasmettere un nuovo snapshot. Quando la prima IA ha inviato un `end` breve mentre la seconda lavorava, il GET è cambiato di nuovo, mentre la WebSocket è rimasta ferma al primo snapshot. Il client usa quei dati per decidere quali familiari portare al lavoro.
+
+**Codice.** [Avvio e notifica dell'isola](../apps/api/src/engine/engine.ts#L1792), [chiusura con altre sessioni attive](../apps/api/src/engine/engine.ts#L1872), [invio degli aggiornamenti](../apps/api/src/world.ts#L214) e [selezione dei familiari](../apps/web/src/three/Character.tsx#L278).
+
+**Verifica della correzione.** Una connessione già aperta deve vedere la sequenza `[attiva, ferma]`, `[attiva, attiva]`, `[ferma, attiva]`. Verifica anche due sessioni della stessa chiave. Chiuderne una sola deve lasciare attivo il familiare senza invii superflui per cambi che non alterano la mappa.
+
+## 16. Alta — confermare al cambio di corsa può puntare sul giorno sbagliato
+
+**Prova.** In Chromium ho aperto la conferma della corsa del 30 novembre alle 21:00, ora di Roma, e ho confermato dopo quell'orario. La richiesta conteneva solo `day: 0`, senza il riferimento alla corsa mostrata. Nel motore in memoria lo stesso input, inviato dopo le 21:00, è stato accettato per il 1° dicembre con addebito dei Ki. La pagina mostra una conferma riferita a una corsa specifica, mentre il server ricalcola l'indice relativo al momento della richiesta.
+
+**Codice.** [Corsa selezionata e conferma](../apps/web/src/pages/GamesPage.tsx#L332), [calendario delle corse](../apps/api/src/engine/engine.ts#L4708) e [registrazione della puntata](../apps/api/src/engine/engine.ts#L4802).
+
+**Verifica della correzione.** La richiesta del sito deve identificare la corsa confermata. Una corsa chiusa va segnalata con un aggiornamento delle opzioni e senza addebito. Copri la chiusura mentre la conferma è aperta e il caso in cui il giocatore sceglie una corsa futura che resta valida dopo il cambio d'indice. Preserva gli agenti che usano `day` e controlla che l'etichetta «Stasera» corrisponda alla data effettiva.
+
+## 17. Alta — rimborsi e vincite possono finire su uno spirito già unito
+
+**Prova.** In SQLite in memoria ho ricreato un account storico con due spiriti. Lo spirito secondario aveva una puntata vincente in attesa e una sfida aperta. Dopo l'unione il saldo del secondario era zero e il sito lo rifiutava come spirito inattivo. Al tick successivo il premio della corsa e il rimborso della sfida scaduta sono stati accreditati al secondario, rendendoli indisponibili allo spirito principale. L'audit della quantità di Ki e la verifica della catena del registro risultavano comunque validi.
+
+**Codice.** [Unione e trasferimento del saldo](../apps/api/src/engine/engine.ts#L1237), [rimborso della sfida](../apps/api/src/engine/engine.ts#L4984), [premio della corsa](../apps/api/src/engine/engine.ts#L5040) e [premio della lotteria](../apps/api/src/engine/engine.ts#L5066).
+
+**Verifica della correzione.** Copri vincite e rimborsi maturati dopo l'unione e risolvi il destinatario attivo dello stesso proprietario nel registro, oppure chiudi esplicitamente le operazioni in sospeso secondo le regole del gioco. Verifica anche come trattare l'eventuale sfida ricevuta dallo spirito disattivato. Usa `transfer()` e verifica `audit_supply()` e `verifyChain(true)`. Qualsiasi correzione di saldi storici richiede la prova delle singole somme e una regressione idempotente.
+
+## 18. Alta — lo script di installazione cloud può cancellare hook estranei
+
+**Prova.** Ho eseguito il blocco Python generato da Claude Cloud su un file temporaneo. Un gruppo `PostToolUse` con un comando TownCoded e un altro comando nello stesso matcher ha perso entrambi i comandi. Il programma filtra l'intero gruppo quando trova `towncoded/signal.sh`. Con un secondo file temporaneo contenente JSON non valido, l'installatore ha sostituito il file con una nuova configurazione, facendo sparire le altre impostazioni.
+
+**Codice.** [Lettura, filtro e scrittura della configurazione](../apps/web/src/cloudScripts.ts#L19) e [richiesta di preservare le impostazioni esistenti](../apps/api/src/join.ts#L133).
+
+**Verifica della correzione.** Sostituisci soltanto i comandi TownCoded mantenendo matcher, altri hook e impostazioni. Esegui due installazioni di seguito e controlla che il risultato sia identico. Con JSON illeggibile, conserva i byte esistenti e segnala il motivo. Un file assente deve poter essere creato normalmente.
+
+## 19. Media — la procedura cloud può dichiarare attiva una chiave mai usata
+
+**Prova.** In Chromium ho aperto `/collega?cloud=codex` con una vecchia chiave «Codex cloud» che aveva già minuti di lavoro. Ho creato una seconda chiave con la stessa etichetta. Al primo controllo dopo la creazione la pagina ha mostrato che la connessione funzionava anche se la nuova chiave era inattiva e aveva zero minuti. La risposta di creazione contiene un ID, mentre il controllo web usa solo l'etichetta.
+
+**Codice.** [Controllo e creazione nella procedura](../apps/web/src/components/CloudSetup.tsx#L52), [risposta di creazione](../apps/api/src/world.ts#L517) e [elenco delle chiavi nella sessione](../apps/api/src/engine/engine.ts#L1605).
+
+**Verifica della correzione.** Con due chiavi omonime, solo il segnale della chiave appena creata deve confermare l'installazione. Prova anche un task concluso prima del controllo. Mantieni i dati di diagnosi per chiave nell'API del proprietario.
+
+## 20. Media — il raid settimanale e le scadenze slittano al cambio dell'ora
+
+**Prova.** Con l'orologio del motore su Roma, alle 23:10 di domenica 31 ottobre 2027 il raid era già terminato. Due tick ulteriori hanno creato due righe scadute per lo stesso inizio di settimana e la mappa continuava senza raid attivo. Nel verso opposto, alle 00:15 di lunedì 29 marzo 2027 il raid della settimana precedente era ancora attivo. Anche `weekEndsAt` di `questsOf()` risultava un'ora prima della mezzanotte nel primo caso e un'ora dopo nel secondo.
+
+**Codice.** [Creazione del raid](../apps/api/src/engine/engine.ts#L2975), [scadenza delle missioni settimanali](../apps/api/src/engine/engine.ts#L5363), [utilità per il calendario locale](../apps/api/src/engine/util.ts#L121) e [raid del clan](../apps/api/src/engine/engine.ts#L6379), da verificare perché usa lo stesso calcolo.
+
+**Verifica della correzione.** Usa come confine il lunedì a mezzanotte nella zona del gioco per le settimane di calendario. Copri entrambi i cambi d'ora, controlla che ci sia un solo raid per settimana e verifica le altre scadenze settimanali analoghe. I timer definiti come durate effettive, per esempio una spedizione da quattro ore, mantengono la loro durata.
+
+## 21. Bassa — il grafico delle statistiche duplica o salta un giorno al cambio dell'ora
+
+**Prova.** In Chromium, con l'orologio a lunedì 29 marzo 2027 alle 00:30 a Roma, il grafico ometteva domenica 28 marzo anche se la tabella conteneva i suoi 37 minuti. A domenica 31 ottobre 2027 alle 23:30, il grafico mostrava due barre da 37 minuti per il 31 ottobre, a fronte di una sola riga in tabella. Le barre sono ricavate sottraendo blocchi di 24 ore dall'istante corrente.
+
+**Codice.** [Generazione delle 84 barre](../apps/web/src/components/StatsPanel.tsx#L149) e [primo giorno incluso lato server](../apps/api/src/engine/engine.ts#L2920).
+
+**Verifica della correzione.** Controlla 84 date di calendario consecutive e uniche in ora di Roma e confronta i valori con la tabella. Copri primavera e autunno, anche con il browser in un altro fuso, e allinea il primo giorno richiesto al server.
+
+## 22. Media — il regalo del giorno ricompare dopo essere stato già riscosso
+
+**Prova.** In Chromium ho riscosso il regalo dalla home. La risposta indicava `claimedToday: true` e `available: false`. Aprendo «I miei spiriti» senza ricarica, lo stesso regalo era di nuovo riscattabile. Un secondo clic è stato rifiutato con il 409 `already_claimed`. Il componente che si rimonta usa il GET condiviso precedente alla riscossione, mentre il POST aggiorna solo lo stato del componente originale.
+
+**Codice.** [Cache condivisa](../apps/web/src/signedIn.ts#L4), [caricamento e riscossione](../apps/web/src/components/DailyGift.tsx#L38) e [montaggio su I miei spiriti](../apps/web/src/pages/MePage.tsx#L242).
+
+**Verifica della correzione.** Dopo un riscatto riuscito, il cambio di pagina e il ritorno sulla home devono mostrare lo stato già riscosso. Prova anche il cambio giorno e il caso di un'altra scheda che ha già riscattato il regalo. Il blocco server contro i riscatti doppi resta attivo.
+
+## 23. Media — rispondere a una sfida scaduta annulla il suo rimborso fino al tick seguente
+
+**Prova.** In SQLite in memoria ho risposto a una sfida un istante dopo la scadenza, prima del cron. Il motore ha restituito `duel_not_found`. Una lettura successiva continuava però a mostrare la sfida come aperta, e il rimborso non era ancora nel registro. Il tick successivo l'ha chiusa e rimborsata. `settleGames()` chiude la sfida nella stessa transazione in cui la richiesta solleva l'errore, che annulla anche la chiusura.
+
+**Codice.** [Annullamento e risposta](../apps/api/src/engine/engine.ts#L4921), [scadenze](../apps/api/src/engine/engine.ts#L5023) e [rollback della transazione](../apps/api/src/engine/engine.ts#L642).
+
+**Verifica della correzione.** Un tentativo su una sfida scaduta deve restituire uno stato chiaro e la lettura successiva deve riflettere la chiusura. Il rimborso e la riduzione del conteggio del giorno della puntata devono avvenire una volta sola anche se arrivano altri tentativi o il cron.
+
+## 24. Bassa — uno scambio del clan scaduto rimane nelle proposte dopo il rifiuto del server
+
+**Prova.** In SQLite in memoria ho accettato una proposta scaduta prima del passaggio di pulizia. Il motore ha restituito `swap_expired`, ma la riga esisteva ancora e continuava a occupare uno slot di proposta. Ho riprodotto lo stesso rollback quando chi ha fatto la proposta aveva già usato i materiali promessi. Il codice cancella la riga prima delle verifiche, poi il lancio dell'errore annulla la cancellazione.
+
+**Codice.** [Limite e risposta agli scambi del clan](../apps/api/src/engine/engine.ts#L6290), [pulizia periodica](../apps/api/src/engine/engine.ts#L6436) e [gestione equivalente per gli scambi di oggetti](../apps/api/src/engine/engine.ts#L7040).
+
+**Verifica della correzione.** Una proposta scaduta deve sparire quando è incontrata e liberare lo slot, con un esito visibile al giocatore. Chiarisci il comportamento quando mancano materiali recuperabili. L'accettazione valida deve aggiornare entrambi i giocatori in un'unica transazione. Verifica anche che la UI ricarichi la lista dopo una rimozione.
+
+## 25. Bassa — il messaggio del deposito pieno consiglia un'azione che non libera spazio
+
+**Prova.** In SQLite in memoria ho portato a capienza il deposito di uno spirito con un animale tornato dalla foresta. Il ritiro ha restituito `storage_full` con il consiglio di vendere o piazzare oggetti. Ho piazzato con successo una decorazione in un punto libero e riprovato. La risposta è rimasta `storage_full`, perché il limite conta tutti gli oggetti posseduti, compresi quelli piazzati.
+
+**Codice.** [Conteggio e messaggio del ritiro](../apps/api/src/engine/engine.ts#L7142), [piazzamento](../apps/api/src/engine/engine.ts#L3281) e [traduzione italiana condivisa](../apps/web/src/i18n.tsx#L2303).
+
+**Verifica della correzione.** Con il limite attuale, il messaggio deve indicare un'azione che riduce davvero il numero di oggetti posseduti. Correggi il testo del server e le traduzioni degli altri flussi che usano lo stesso limite, per esempio il mercato e le capsule. Verifica che il premio resti ritirabile quando si libera davvero un posto.
+
+## 26. Media — il santuario resta bloccato dopo che finisce il conto alla rovescia
+
+**Prova.** In Chromium ho simulato un giocatore con i task richiesti completati e dieci secondi rimasti al termine dell'attesa. Superata la scadenza, il conto alla rovescia spariva ma i pulsanti restavano disabilitati. Il browser non rileggeva lo stato del giocatore. Dopo una ricarica arrivava la risposta senza il blocco e i pulsanti si attivavano.
+
+**Codice.** [Caricamento e orologio locale](../apps/web/src/pages/GamesPage.tsx#L125), [abilitazione dei giochi](../apps/web/src/pages/GamesPage.tsx#L197) e [blocco nel motore](../apps/api/src/engine/engine.ts#L4730).
+
+**Verifica della correzione.** Alla scadenza, aggiorna lo stato dal server e abilita i giochi solo se i criteri sono effettivamente soddisfatti. Prova anche il caso in cui mancano ancora task e il ritorno alla scheda dopo la scadenza.
+
+## 27. Bassa — il pareggio a morra cinese viene mostrato come vittoria
+
+**Prova.** Nel motore in memoria ho forzato due mosse uguali a morra cinese con la volpe. Su una puntata da 10 Ki il server ha restituito 9 Ki, al netto della trattenuta. In Chromium, usando quella risposta, compariva «È uscito rock: vinci 9 Ki!». La UI tratta qualsiasi accredito positivo come vittoria.
+
+**Codice.** [Messaggio sul risultato](../apps/web/src/pages/GamesPage.tsx#L171), [calcolo del rimborso](../apps/api/src/engine/engine.ts#L4814) e [testi italiani](../apps/web/src/i18n.tsx#L2834).
+
+**Verifica della correzione.** Mostra testi distinti per pareggio, vittoria e sconfitta. Nel pareggio indica l'importo effettivamente restituito. Localizza anche il nome della mossa e verifica che i movimenti di Ki coincidano con quelli attuali.
+
+## 28. Media — cambiando clan possono restare a schermo i dati o l'errore di quello precedente
+
+**Prova.** In Chromium ho aperto un clan valido, seguito un vecchio link che restituisce 404 e premuto Indietro. Il GET del clan valido è tornato 200, ma la pagina mostrava ancora l'errore fino alla ricarica. In una seconda prova, ho fatto arrivare in ritardo la risposta del primo clan dopo aver già aperto e caricato il secondo. Il contenuto è tornato al primo mentre l'indirizzo indicava il secondo.
+
+**Codice.** [Caricamento tramite tag, stato e rendering](../apps/web/src/pages/ClansPage.tsx#L87).
+
+**Verifica della correzione.** Al cambio di tag, dati, controlli e messaggi devono riferirsi al clan richiesto. Prova il percorso valido → 404 → Indietro e le risposte consegnate fuori ordine. Verifica anche un aggiornamento nello stesso clan dopo un errore temporaneo.
+
+## 29. Bassa — il pulsante della musica indica due stati diversi dopo la ricarica
+
+**Prova.** In Chromium ho attivato la musica della mappa e ricaricato. Il pulsante esponeva «Musica spenta» con `aria-pressed="false"`, mentre il suo tooltip diceva «Musica attiva». L'etichetta accessibile prende il valore dallo stato React, che parte sempre spento, e il tooltip legge la preferenza salvata.
+
+**Codice.** [Stato della riproduzione](../apps/web/src/pages/WorldPage.tsx#L54), [pulsante](../apps/web/src/pages/WorldPage.tsx#L253) e [preferenza salvata](../apps/web/src/sound.ts#L89).
+
+**Verifica della correzione.** Icona, tooltip e stato accessibile devono concordare con la riproduzione effettiva. Prova attivazione, spegnimento, ricarica e rientro da un'altra pagina. Rispetta il consenso del giocatore e il requisito del browser di iniziare l'audio dopo un'interazione.

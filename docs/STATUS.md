@@ -2,7 +2,7 @@
 
 _Last update: 2026-11-29_
 
-The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 13 findings and their verification steps, including clan tournaments, island navigation, session recovery, and keyboard focus.
+The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 29 findings with reproduction steps and acceptance checks, including work signals, cloud setup, game payouts, and calendar boundaries.
 
 ## Done
 
