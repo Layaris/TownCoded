@@ -1305,6 +1305,8 @@ const en = {
     mergeConfirm: (from: string, into: string) => `Merge ${from} into ${into}? This cannot be undone.`,
     working: (list: string) => `Working with: ${list}`,
     with: 'AIs',
+    workingNow: 'Working now',
+    atWork: 'at work',
   },
   admin: {
     recoveryTitle: 'New recovery code for a player',
@@ -2986,6 +2988,8 @@ const it: Dict = {
     mergeConfirm: (from: string, into: string) => `Unire ${from} in ${into}? Non si può annullare.`,
     working: (list: string) => `Lavora con: ${list}`,
     with: 'AI',
+    workingNow: 'Al lavoro ora',
+    atWork: 'al lavoro',
   },
   admin: {
     recoveryTitle: 'Nuovo codice di recupero per un giocatore',

@@ -1,5 +1,5 @@
 import { DistrictMap, type MapTarget } from '../components/DistrictMap';
-import { modelName } from '../modelName';
+import { aiNames } from '../modelName';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ARCHETYPES, ITEM_BY_ID, PUBLIC_WORKS, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, type AgentView, type IslandEvent, type WorldSnapshot } from '@towncoded/shared';
 import { duration, fmt, timeAgo, useLang } from '../i18n';
@@ -552,10 +552,18 @@ function SelectedCard({ agent, hasHome, onEnter, onClose }: { agent: AgentView; 
         <dd className="ki">{fmt(agent.ki, lang)}</dd>
         <dt>{t.agent.tasks}</dt>
         <dd>{fmt(agent.tasks, lang)}</dd>
+        {agent.ais.some((k) => k.working) && (
+          <>
+            <dt>{t.ais.workingNow}</dt>
+            <dd>
+              <b>⌨️ {aiNames(agent.ais).filter((_, i) => agent.ais[i]!.working).join(', ')}</b>
+            </dd>
+          </>
+        )}
         {agent.ais.length > 0 && (
           <>
             <dt>{t.ais.with}</dt>
-            <dd>{agent.ais.map((k) => `${k.working ? '⌨️ ' : k.away ? '👀 ' : ''}${k.label ?? modelName(k.model)}`).join(', ')}</dd>
+            <dd>{aiNames(agent.ais).map((n, i) => `${agent.ais[i]!.working ? '⌨️ ' : agent.ais[i]!.away ? '👀 ' : '💤 '}${n}`).join(', ')}</dd>
           </>
         )}
         {(agent.amulet ?? 0) > 0 && (

@@ -1,5 +1,5 @@
 import type { Delivery } from './WorldScene';
-import { modelName } from '../modelName';
+import { aiNames, workingAiText } from '../modelName';
 import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
@@ -71,10 +71,11 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
   const rank = RANKS[agent.level] ?? RANKS[0]!;
   const working = agent.status === 'working';
   const aisWorking = (agent.ais ?? []).filter((k) => k.working).length;
-  const workingNames = (agent.ais ?? [])
-    .filter((k) => k.working)
-    .map((k) => k.label ?? modelName(k.model))
-    .join(' · ');
+  const allNames = aiNames(agent.ais ?? []);
+  const workingNames = allNames.filter((_, i) => agent.ais[i]!.working).join(' · ');
+  // The bubble names the AI at work (two names at most, then +N), not only an icon: with several AIs
+  // linked to one spirit the player must see which one is working without hovering.
+  const workingShort = working ? workingAiText(agent.ais ?? []) : '';
   const sleeping = agent.status === 'sleeping';
   const glowing = agent.glowUntil > now;
   const emote = agent.emote && agent.emoteUntil > now ? agent.emote : null;
@@ -246,9 +247,10 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
           <div className={`label3d spirit-label${selected ? ' spirit-label-selected' : ''}${terseLabel ? ' spirit-label-compact' : ''}`}>
             {statusIcon && !terseLabel && (
               <div>
-                {/* One bubble: ⌨️ for one AI at work, 🤖 N when several; hover lists them. */}
+                {/* One bubble: ⌨️ + the AI at work, 🤖 N + names when several; hover lists them all. */}
                 <span className="bubble" title={working ? workingNames : undefined} aria-label={working ? workingNames : undefined} style={working ? { pointerEvents: 'auto' } : undefined}>
                   {statusIcon}
+                  {working && !emote && workingShort && <span className="bubble-ai"> {workingShort}</span>}
                 </span>
               </div>
             )}

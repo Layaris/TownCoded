@@ -1787,6 +1787,8 @@ export class Engine {
 
       if (status === 'start') {
         if (parentHash != null) return this.startSubagent(a, sessionHash, parentHash, category, now);
+        // Whether this AI was already at work: the map shows each linked AI (and its familiar) as working or not.
+        const keyWasWorking = this.keyWorking(a.id, agent.key_id ?? null);
         this.run(
           `INSERT INTO work_sessions (agent_id, session_hash, category, started_at, key_id) VALUES (?, ?, ?, ?, ?)
            ON CONFLICT(agent_id, session_hash) DO NOTHING`,
@@ -1804,8 +1806,8 @@ export class Engine {
           now,
           a.id,
         );
-        // Viewers only need an update when the spirit actually starts working.
-        if (a.working_since == null) this.markDirty(islandId);
+        // Viewers need an update when the spirit starts working, or when one more of its AIs does.
+        if (a.working_since == null || !keyWasWorking) this.markDirty(islandId);
         return { ok: true, status: 'working', since: Number(a.working_since ?? now), claimed: a.owner_id != null };
       }
 
@@ -1846,6 +1848,9 @@ export class Engine {
         if (fallback) {
           matchHash = fallback.session_hash;
           session = fallback;
+          // Remember the label that arrived too: the same `end` repeated must answer already_ended
+          // instead of closing the next session of this AI.
+          this.run(`INSERT OR REPLACE INTO ended_sessions (agent_id, session_hash, ended_at) VALUES (?, ?, ?)`, a.id, sessionHash, now);
         }
       }
       if (!session) {
@@ -1865,6 +1870,8 @@ export class Engine {
       this.keepCredits(a.id, `(session_hash = ? OR parent_hash = ?)`, [matchHash, matchHash]);
       this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND (session_hash = ? OR parent_hash = ?)`, a.id, matchHash, matchHash);
       const remaining = this.openMains(a.id);
+      // Another AI of the spirit keeps working, but this one stopped: the map must show it (its familiar goes home).
+      if (remaining > 0 && !this.keyWorking(a.id, agent.key_id ?? null)) this.markDirty(islandId);
       const since = Number(a.working_since ?? session.started_at);
       // A stretch proven alive by hook pings is paid in full; without pings a task counts at most maxTaskMinutes.
       const capMinutes = a.stretch_pinged ? Infinity : RULES.maxTaskMinutes;
@@ -2010,6 +2017,11 @@ export class Engine {
   }
 
   /** Main sessions open for a spirit (sub-agents live inside them). */
+  /** Whether one AI (key) of the spirit has an open session. Old sessions without a key count for every key. */
+  private keyWorking(agentId: number, keyId: number | null): boolean {
+    return !!this.get(`SELECT 1 FROM work_sessions WHERE agent_id = ? AND (key_id IS ? OR key_id IS NULL) LIMIT 1`, agentId, keyId);
+  }
+
   private openMains(agentId: number): number {
     return Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ? AND parent_hash IS NULL`, agentId)!.n);
   }
