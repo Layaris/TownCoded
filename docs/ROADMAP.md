@@ -80,6 +80,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] **Surprise island events**: night market, petal rain with Ki to collect, a travelling spirit that buys items
 - [x] **Mini activities** with Ki from the phone: fishing at the island edge, gardening
 - [x] **Home interiors** to furnish with items; walk-in 3D rooms from the island (2026-11-24)
+- [x] Furnished washitsu interiors, moonlit theme and responsive framing for home visits (2026-11-30)
 - [x] **Clearer mini activities**: fishing timing game, garden steps and "ready" notice (2026-11-24)
 - [ ] **Fairer counting** (postponed by the owner 2026-11-24, keep current counting for now): activity heartbeats from the hook (counts only), trust levels, review queue in the admin console.
   **If it is ever built:** existing players must update their hook script. Ship a new `join.md` section, a changelog entry and an

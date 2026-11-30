@@ -3,7 +3,12 @@ import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { ITEM_BY_ID, type AgentView } from '@towncoded/shared';
+import { useTheme } from '../theme';
 import { Aquarium } from './Aquarium';
+import { GraphicAsset } from './GraphicAsset';
+import { detailedGraphics } from './graphics';
+import { InteriorCamera } from './InteriorCamera';
+import { Washitsu } from './Washitsu';
 import type { AquariumFish } from '../api';
 import { Character } from './Character';
 import { decorParts, petParts } from './models';
@@ -18,20 +23,23 @@ const LOOK = new THREE.Vector3(0, 0, 4);
  * With `walk`, it can be turned and zoomed by finger or mouse and the owner's spirit (with its familiars) lives in it.
  */
 export function InteriorStage({
-  fish = [], onFish,
+  fish = [],
+  onFish,
   items,
   slots,
   color = '#d9a066',
   agent = null,
   walk = false,
 }: {
-  fish?: AquariumFish[]; onFish?: (id:string) => void;
+  fish?: AquariumFish[];
+  onFish?: (id: string) => void;
   items: { slot: number; item: string }[];
   slots: number;
   color?: string;
   agent?: AgentView | null;
   walk?: boolean;
 }) {
+  const night = useTheme().theme === 'dark' && detailedGraphics;
   const cols = Math.max(2, Math.ceil(slots / 2));
   const spot = (slot: number): [number, number, number] => {
     const row = slot % 2;
@@ -47,28 +55,62 @@ export function InteriorStage({
   const w = cols * 11.2 + 8;
   // Small homes get a closer camera so the room fills the frame.
   const f = 0.55 + cols * 0.1;
+  const originalRoom = (
+    <Vox
+      model={`room:${cols}`}
+      parts={() => [
+        [-w / 2, -1, -12, w, 1, 28, color],
+        [-w / 2, 0, -12.6, w, 18, 0.6, '#f2e4c8'],
+        [-w / 2 - 0.6, 0, -12.6, 0.6, 18, 28.6, '#e8d6b4'],
+        [-4, 7, -12.2, 8, 6, 0.3, '#9ad0ec'],
+        [-4.4, 6.6, -12.3, 8.8, 0.5, 0.4, '#8a6a4a'],
+        [-w / 2 + 2, 0, -11.4, 6, 0.4, 4, '#c2185b'],
+        [-5, 0, 9, 10, 0.3, 5, '#b5523b'],
+      ]}
+    />
+  );
   return (
-    <Canvas shadows dpr={[1, 2]} camera={{ fov: 32, position: [5.5 * f, 5 * f, 8 * f] }} onCreated={({ camera }) => camera.lookAt(0, 0.4, 0.3)}>
+    <Canvas
+      shadows
+      dpr={[1, 2]}
+      camera={{ fov: 32, position: [5.5 * f, 5 * f, 8 * f] }}
+      onCreated={({ camera }) => camera.lookAt(0, 0.4, 0.3)}
+    >
       <Suspense fallback={null}>
-        <hemisphereLight args={['#fff4e0', '#5f4d7a', 1.1]} />
-        <directionalLight position={[3, 6, 4]} intensity={1.4} castShadow shadow-mapSize={[1024, 1024]} />
-        <pointLight position={[0, 2.2, 0]} intensity={6} distance={6} color="#ffcf7a" />
-        <Vox
-          model={`room:${cols}`}
-          parts={() => [
-            [-w / 2, -1, -12, w, 1, 28, color],
-            [-w / 2, 0, -12.6, w, 18, 0.6, '#f2e4c8'],
-            [-w / 2 - 0.6, 0, -12.6, 0.6, 18, 28.6, '#e8d6b4'],
-            [-4, 7, -12.2, 8, 6, 0.3, '#9ad0ec'],
-            [-4.4, 6.6, -12.3, 8.8, 0.5, 0.4, '#8a6a4a'],
-            [-w / 2 + 2, 0, -11.4, 6, 0.4, 4, '#c2185b'],
-            [-5, 0, 9, 10, 0.3, 5, '#b5523b'],
-          ]}
+        {detailedGraphics && <color attach="background" args={[night ? '#344450' : '#cdd2c5']} />}
+        <hemisphereLight
+          args={
+            night ? ['#c4d3f1', '#817b89', 0.9] : detailedGraphics ? ['#fff2dc', '#b2b9b1', 1.5] : ['#fff4e0', '#5f4d7a', 1.1]
+          }
         />
-        {fish.length > 0 && <Aquarium fish={fish} x={0} pick={id => onFish?.(id)} />}
+        <directionalLight
+          position={[3, 6, 4]}
+          color={night ? '#c1d4f7' : '#ffffff'}
+          intensity={night ? 0.86 : detailedGraphics ? 1.7 : 1.4}
+          shadow-normalBias={detailedGraphics ? 0.01 : 0}
+          castShadow
+          shadow-mapSize={[1024, 1024]}
+        />
+        <pointLight position={[0, 2.2, 0]} intensity={night ? 0.75 : detailedGraphics ? 1.8 : 6} distance={6} color="#ffcf7a" />
+        {detailedGraphics ? (
+          <GraphicAsset fallback={originalRoom}>
+            <Washitsu cols={cols} color={color} hasFish={fish.length > 0} night={night} />
+          </GraphicAsset>
+        ) : (
+          originalRoom
+        )}
+        {fish.length > 0 && <Aquarium fish={fish} x={detailedGraphics ? -w / 16 + 0.83 : 0} pick={(id) => onFish?.(id)} />}
         {items.map((it) => {
           const pet = ITEM_BY_ID.get(it.item)?.slot === 'pet';
-          return <Vox key={it.slot} model={`${pet ? 'pet' : 'decor'}:${it.item}:in`} parts={() => (pet ? petParts(it.item) : decorParts(it.item))} position={spot(it.slot)} scale={pet ? 0.9 : 0.75} />;
+          return (
+            <Vox
+              key={it.slot}
+              model={`${pet ? 'pet' : 'decor'}:${it.item}:in`}
+              parts={() => (pet ? petParts(it.item) : decorParts(it.item))}
+              position={spot(it.slot)}
+              scale={pet ? 0.9 : 0.75}
+            />
+          );
         })}
         {agent && (
           <group scale={0.8}>
@@ -82,18 +124,22 @@ export function InteriorStage({
             />
           </group>
         )}
-        {walk && (
-          <OrbitControls
-            target={[0, 0.5, 0.3]}
-            enablePan={false}
-            minDistance={3}
-            maxDistance={13}
-            minPolarAngle={0.25}
-            maxPolarAngle={1.35}
-            minAzimuthAngle={-0.15}
-            maxAzimuthAngle={1.45}
-            enableDamping
-          />
+        {detailedGraphics ? (
+          <InteriorCamera width={w / 8} walk={walk} />
+        ) : (
+          walk && (
+            <OrbitControls
+              target={[0, 0.5, 0.3]}
+              enablePan={false}
+              minDistance={3}
+              maxDistance={13}
+              minPolarAngle={0.25}
+              maxPolarAngle={1.35}
+              minAzimuthAngle={-0.15}
+              maxAzimuthAngle={1.45}
+              enableDamping
+            />
+          )
         )}
       </Suspense>
     </Canvas>

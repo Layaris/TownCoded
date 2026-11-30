@@ -734,3 +734,4 @@ messages, growth, legal pages, expansions.
 - 2026-11-29 — Machiya/pet refinements (branch `chatgpt/rifiniture-machiya-animali`, 136f78c) checked against main e085b56: tests, typecheck and build green, published through a PR. No schema change: next free migration is 41.
 
 - 2026-11-30 — Added the four 3D album prizes, the twin workshop lantern and three garden growth stages. All eight GLBs together weigh 890 kB.
+- 2026-11-30 — Furnished washitsu interiors now scale to the home, with a paper lantern, a night view and a camera that fits portrait screens.

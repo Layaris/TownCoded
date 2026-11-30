@@ -15,6 +15,18 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-30-washitsu',
+    date: '2026-11-30',
+    en: {
+      title: 'Inside your home',
+      items: ['Your home has woven tatami, a shoji window overlooking Mount Fuji, a crane scroll and a paper lantern by the entrance.', 'The camera frames the whole room on phones. Switch to the dark theme to see moonlight on the lake.'],
+    },
+    it: {
+      title: 'Dentro la tua casa',
+      items: ['In casa trovi tatami intrecciati, una finestra shōji sul Fuji, un dipinto con due gru e una lanterna di carta all’ingresso.', 'Sul telefono la stanza si vede per intero. Con il tema scuro, la luna si riflette sul lago.'],
+    },
+  },
+  {
     id: '2026-11-30-album-garden-art',
     date: '2026-11-30',
     en: {
