@@ -400,3 +400,29 @@ describe('1 · daily missions for a spirit on the waiting list', () => {
     expect(f.perDay).toBe(RULES.fishPerDay);
   });
 });
+
+describe('20 · weeks follow the calendar across clock changes', () => {
+  it('autumn: the raid still runs at 23:10 on Sunday, one raid per week; spring: it has ended at 00:15 on Monday', () => {
+    // Sunday 2027-10-31 23:10 Rome (CET, UTC+1) = 22:10 UTC.
+    const ctx = setup(Date.UTC(2027, 9, 31, 22, 10, 0));
+    ctx.engine.tick();
+    ctx.engine.tick();
+    ctx.engine.tick();
+    const rows = sql<{ starts_at: number; ends_at: number }>(ctx, `SELECT starts_at, ends_at FROM raids`);
+    expect(new Set(rows.map((r) => r.starts_at)).size).toBe(rows.length);
+    const live = rows.find((r) => r.starts_at <= ctx.clock.now() && r.ends_at > ctx.clock.now());
+    expect(live).toBeTruthy();
+    // Ends at Monday 00:00 CET = 23:00 UTC.
+    expect(live!.ends_at).toBe(Date.UTC(2027, 9, 31, 23, 0, 0));
+    const s = spirit(ctx, 'Calendar');
+    expect(ctx.engine.questsOf(s.agent()).weekEndsAt).toBe(Date.UTC(2027, 9, 31, 23, 0, 0));
+    // Monday 2027-03-29 00:15 Rome (CEST, UTC+2) = 2027-03-28 22:15 UTC: last week's raid has ended.
+    const spring = setup(Date.UTC(2027, 2, 28, 22, 15, 0));
+    spring.engine.tick();
+    const r2 = sql<{ starts_at: number; ends_at: number }>(spring, `SELECT starts_at, ends_at FROM raids`);
+    const now2 = spring.clock.now();
+    const live2 = r2.filter((r) => r.starts_at <= now2 && r.ends_at > now2);
+    expect(live2).toHaveLength(1);
+    expect(live2[0]!.starts_at).toBe(Date.UTC(2027, 2, 28, 22, 0, 0));
+  });
+});

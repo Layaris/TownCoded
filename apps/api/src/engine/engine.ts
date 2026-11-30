@@ -117,6 +117,7 @@ import {
   nextDayStart,
   weekNumber,
   weekStart,
+  weekStartAfter,
   zonedParts,
   zonedToUtc,
 } from './util.js';
@@ -3040,7 +3041,9 @@ export class Engine {
   /** Personal statistics, only for the spirit's own human. */
   stats(ownerId: number, handleRaw: unknown) {
     const a = this.ownedAgent(ownerId, handleRaw);
-    const since = dayKey(this.now() - 83 * 86_400_000, this.tz);
+    // 84 calendar days including today (the same days the chart draws), also across a clock change.
+    const [y, m, d] = dayKey(this.now(), this.tz).split('-').map(Number) as [number, number, number];
+    const since = new Date(Date.UTC(y, m - 1, d - 83)).toISOString().slice(0, 10);
     const days = this.all<{ day: string; minutes: number; tasks: number; earned: number; credits: number; credit_ki: number }>(
       `SELECT day, minutes, tasks, earned, credits, credit_ki FROM daily WHERE agent_id = ? AND day >= ? ORDER BY day`,
       a.id,
@@ -3097,7 +3100,9 @@ export class Engine {
     if (this.currentRaid()) return;
     const now = this.now();
     const start = weekStart(now, this.tz);
-    const end = start + 7 * 86_400_000;
+    // The calendar week (Monday 00:00 to Monday 00:00 in the town's zone), also across a clock change.
+    const end = weekStartAfter(now, 1, this.tz);
+    if (this.get(`SELECT 1 FROM raids WHERE starts_at = ?`, start)) return;
     const active = Number(
       this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents WHERE owner_id IS NOT NULL AND last_signal_at > ?`, now - 7 * 86_400_000)!.n,
     );
@@ -3791,7 +3796,7 @@ export class Engine {
   /** The 7 day keys of a week number (noon of each day, away from time-zone edges). */
   private daysOfWeek(week: number): string[] {
     const current = weekNumber(this.now(), this.tz);
-    const start = weekStart(this.now(), this.tz) - (current - week) * 7 * 86_400_000;
+    const start = weekStartAfter(this.now(), week - current, this.tz);
     return Array.from({ length: 7 }, (_, i) => dayKey(start + i * 86_400_000 + 12 * 3_600_000, this.tz));
   }
 
@@ -3847,7 +3852,7 @@ export class Engine {
       const theirs = them == null ? 0 : live ? this.clanScore(them, week) : Number(p.a_clan === clanId ? p.b_score : p.a_score);
       return { opponent: this.clanBrief(them), us, them: theirs, won: p.winner == null ? null : p.winner === clanId };
     };
-    return { week, endsAt: weekStart(this.now(), this.tz) + 7 * 86_400_000, now: view(pair, true), last: view(last ?? undefined, false) };
+    return { week, endsAt: weekStartAfter(this.now(), 1, this.tz), now: view(pair, true), last: view(last ?? undefined, false) };
   }
 
   /** Monday: settle last week's wars. Members of the winning clan who worked get Ki and a badge. */
@@ -4620,7 +4625,7 @@ export class Engine {
       mine: Number(mine?.pieces ?? 0),
       pieceKi: RULES.orderPieceKi,
       doneKi: RULES.orderDoneKi,
-      endsAt: weekStart(this.now(), this.tz) + 7 * 86_400_000,
+      endsAt: weekStartAfter(this.now(), 1, this.tz),
     };
   }
 
@@ -4731,7 +4736,7 @@ export class Engine {
     const mine = this.get<{ days: number; total: number }>(`SELECT days, total FROM challenges WHERE week = ? AND agent_id = ?`, week, agent.id);
     return {
       kind: this.challengeKind(week),
-      endsAt: weekStart(this.now(), this.tz) + 7 * 86_400_000,
+      endsAt: weekStartAfter(this.now(), 1, this.tz),
       prizes: RULES.challengePrizes,
       mine: { days: Number(mine?.days ?? 0), total: Number(mine?.total ?? 0) },
       top,
@@ -4798,7 +4803,7 @@ export class Engine {
       return;
     }
     const to = weekStart(this.now(), this.tz);
-    const raid = this.get<{ yokai: string }>(`SELECT yokai FROM raids WHERE defeated_at >= ? AND defeated_at < ? ORDER BY defeated_at DESC LIMIT 1`, to - 7 * 86_400_000, to);
+    const raid = this.get<{ yokai: string }>(`SELECT yokai FROM raids WHERE defeated_at >= ? AND defeated_at < ? ORDER BY defeated_at DESC LIMIT 1`, weekStartAfter(this.now(), -1, this.tz), to);
     for (const r of this.all<{ island_id: number; data: string }>(`SELECT island_id, data FROM island_diary WHERE week = ? AND closed = 0`, last)) {
       const d = safeJson<Record<string, unknown>>(r.data, {});
       if (raid) d.raid = raid.yokai;
@@ -4822,7 +4827,7 @@ export class Engine {
       `SELECT week, data, closed FROM island_diary WHERE island_id = ? ORDER BY week DESC LIMIT ?`,
       islandId,
       RULES.diaryWeeks,
-    ).map((r) => ({ week: Number(r.week), from: start - (week - Number(r.week)) * 7 * 86_400_000, closed: Number(r.closed) === 1, ...safeJson<Record<string, unknown>>(r.data, {}) }));
+    ).map((r) => ({ week: Number(r.week), from: weekStartAfter(this.now(), Number(r.week) - week, this.tz), closed: Number(r.closed) === 1, ...safeJson<Record<string, unknown>>(r.data, {}) }));
     return { island: islandId, name: island!.name, postcards };
   }
 
@@ -5531,7 +5536,7 @@ export class Engine {
     return {
       daily: this.dailyMissions(agent.id),
       week: this.questProgress(agent.id),
-      weekEndsAt: weekStart(this.now(), this.tz) + 7 * 86_400_000,
+      weekEndsAt: weekStartAfter(this.now(), 1, this.tz),
       challenge: this.challengeView(agent),
     };
   }
@@ -6550,7 +6555,7 @@ export class Engine {
     if (c.level >= 6) {
       const start = weekStart(this.now(), this.tz);
       if (!this.get(`SELECT 1 FROM clan_yokai WHERE clan_id = ? AND kind = 'raid' AND started_at = ?`, clanId, start)) {
-        this.run(`INSERT INTO clan_yokai (clan_id, kind, started_at, ends_at, hp) VALUES (?, 'raid', ?, ?, ?)`, clanId, start, start + 7 * 86_400_000, RULES.clanRaidHp);
+        this.run(`INSERT INTO clan_yokai (clan_id, kind, started_at, ends_at, hp) VALUES (?, 'raid', ?, ?, ?)`, clanId, start, weekStartAfter(this.now(), 1, this.tz), RULES.clanRaidHp);
       }
     }
     for (const y of this.all<{ id: number; kind: string; hp: number; dmg: number }>(
@@ -6814,7 +6819,7 @@ export class Engine {
     );
     return {
       round,
-      endsAt: weekStart(this.now(), this.tz) + (4 - round) * 7 * 86_400_000,
+      endsAt: weekStartAfter(this.now(), 4 - round, this.tz),
       matches: rows.map((r) => {
         const live = r.round === round && r.winner == null;
         return {
@@ -7882,7 +7887,7 @@ export class Engine {
     return {
       weekly,
       allTime,
-      weekEndsAt: weekStart(this.now(), this.tz) + 7 * 86_400_000,
+      weekEndsAt: weekStartAfter(this.now(), 1, this.tz),
       byTasks: rows.map((a) => ({ ...this.agentView(a), aura: (a.owner_id != null && aura.get(a.owner_id)) || null })),
       byKi: richest.map((a) => ({ handle: a.handle, name: a.name, ki: a.balance })),
       byPrestige: prestige.map((a) => ({ handle: a.handle, name: a.name, prestige: Number(a.prestige) })),

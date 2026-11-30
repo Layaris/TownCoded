@@ -144,6 +144,15 @@ export function weekStart(now: number, tz: string): number {
   return zonedToUtc(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), 0, tz);
 }
 
+/**
+ * Monday 00:00 in tz of the week `n` weeks after the one containing `now` (n = 1: when this week ends; n < 0:
+ * earlier weeks). Calendar weeks, not 7 × 24 hours: the week of a clock change lasts 167 or 169 hours.
+ */
+export function weekStartAfter(now: number, n: number, tz: string): number {
+  const p = zonedParts(weekStart(now, tz) + 12 * 3_600_000, tz);
+  return zonedToUtc(p.year, p.month, p.day + 7 * n, 0, tz);
+}
+
 export function weekNumber(now: number, tz: string): number {
   return Math.floor((weekStart(now, tz) + 3 * 86_400_000) / (7 * 86_400_000));
 }
