@@ -60,7 +60,7 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   challenges (`duels` table, migration 44, escrow in `pot:duel`): actions `duel` / `duelAnswer` / `duelCancel`, humans
   only (refused to agent tokens), dice (one die each) or rock-paper-scissors (hidden pick), same locks, daily cap and 5%
   cut per stake; unanswered after `duelHours` (24) the stake goes back (also on decline/cancel, and it leaves the daily
-  count), at most `duelMaxOpen` (3) open. Notices `duel`, `duel_done`, `duel_closed`; ⚔️ link on profiles
+  count), at most `duelMaxOpen` (10) open, several even with the same player. Notices `duel`, `duel_done`, `duel_closed`; ⚔️ link on profiles
   (`/games?vs=<handle>#duel`); ⛩ in the nav menu. `minTasks` raised 50 → 100 at the owner's request (`minDays` stays 7,
   counted from the claim, so it is already retroactive). The "?" hint bubble now renders in a portal with fixed,
   viewport-clamped coordinates and no native `title` (it showed twice and slipped under the canvas). Tests in
@@ -741,3 +741,4 @@ messages, growth, legal pages, expansions.
 - 2026-11-30 — The clan page shows a touch-controlled courtyard with the clan banner, built dojo, onsen and koi pond, and a trophy for fishing cup winners. The seven GLBs total 948 kB.
 - 2026-11-30 — Daily missions rebalanced (5→20 Ki each, bonus 5→20) and a weekly prize of 200 Ki every 7 full mission days (no schema change, reuses `daily_full`). Next free migration is still 41.
 - 2026-11-30 — Shrine games: opening the mystery fish crate shows a popup with the fish, its rarity and whether it is new in the album (`GamesPage.tsx`).
+- 2026-11-30 — Shrine games: several challenges at once, also with the same player (`duel_exists` gone, `duelMaxOpen` 10). Every result opens a popup; bets settled later (challenges sent, races, lottery, the AI's plays) come in `gamesView().me.outcomes` (last `outcomeHours`) and pop up once per browser (seen keys in localStorage).

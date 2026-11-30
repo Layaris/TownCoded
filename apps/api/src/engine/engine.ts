@@ -5054,16 +5054,6 @@ export class Engine {
       if (this.gameLock(to!)) fail(409, 'rival_locked', 'That spirit cannot play the shrine games yet.');
       const open = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM duels WHERE from_agent = ? AND status = 'open'`, a.id)!.n);
       if (open >= g.duelMaxOpen) fail(409, 'duel_max', `At most ${g.duelMaxOpen} open challenges at a time.`);
-      if (
-        this.get(
-          `SELECT 1 FROM duels WHERE status = 'open' AND ((from_agent = ? AND to_agent = ?) OR (from_agent = ? AND to_agent = ?))`,
-          a.id,
-          to!.id,
-          to!.id,
-          a.id,
-        )
-      )
-        fail(409, 'duel_exists', 'There is already an open challenge between you two.');
       this.countStake(a, stake, false);
       this.transfer('duel_stake', `agent:${a.id}`, 'pot:duel', stake, `challenge ${game}`);
       const expiresAt = this.now() + g.duelHours * 3_600_000;
@@ -5172,6 +5162,42 @@ export class Engine {
         .filter((d) => Number(d.from_agent) === agentId)
         .map((d) => ({ id: Number(d.id), game: d.game, stake: Number(d.stake), to: named(Number(d.to_agent)), pick: d.from_pick, expiresAt: Number(d.expires_at) })),
     };
+  }
+
+  /**
+   * Results of the player's bets that were settled away from their click: challenges they sent (answered, declined
+   * or expired), carp races and lotteries drawn in the evening, and what their AI played. The website shows each one
+   * once as a popup (it remembers the keys it showed), so the player always learns how a bet ended.
+   */
+  private gameOutcomes(agentId: number) {
+    const since = this.now() - RULES.games.outcomeHours * 3_600_000;
+    const out: { key: string; kind: string; at: number; game?: string; rival?: string; status?: string; result?: string; shown?: string; stake: number; ki: number; pick?: string; winner?: string; tickets?: number }[] = [];
+    for (const d of this.all<DuelRow>(`SELECT * FROM duels WHERE from_agent = ? AND status IN ('done', 'declined', 'expired') AND done_at >= ? ORDER BY done_at DESC LIMIT 20`, agentId, since)) {
+      const rival = this.get<{ name: string }>(`SELECT name FROM agents WHERE id = ?`, d.to_agent)?.name ?? '';
+      const stake = Number(d.stake);
+      const net = this.gameNet(stake);
+      const result = d.status !== 'done' ? undefined : d.winner == null ? 'draw' : Number(d.winner) === agentId ? 'won' : 'lost';
+      const ki = d.status !== 'done' ? stake : result === 'won' ? 2 * net : result === 'draw' ? net : 0;
+      out.push({ key: `duel:${d.id}`, kind: 'duel', at: Number(d.done_at), game: d.game, rival, status: d.status, result, shown: d.shown, stake, ki });
+    }
+    for (const r of this.all<{ game: string; round: number; stake: number; ki: number; n: number; pick: string }>(
+      `SELECT game, round, SUM(stake) AS stake, SUM(payout) AS ki, COUNT(*) AS n, MAX(pick) AS pick FROM bets
+        WHERE agent_id = ? AND game IN ('race', 'lottery') AND payout IS NOT NULL AND round >= ? AND round <= ? GROUP BY game, round`,
+      agentId,
+      since,
+      this.now(),
+    )) {
+      const res = this.get<{ data: string }>(`SELECT data FROM game_results WHERE game = ? AND round = ?`, r.game, r.round);
+      const winner = r.game === 'race' && res ? String((JSON.parse(res.data) as { winner?: string }).winner ?? '') : undefined;
+      out.push({ key: `${r.game}:${r.round}`, kind: r.game, at: Number(r.round), stake: Number(r.stake), ki: Number(r.ki), tickets: Number(r.n), winner });
+    }
+    for (const b of this.all<{ id: number; game: string; pick: string; stake: number; payout: number | null; at: number }>(
+      `SELECT id, game, pick, stake, payout, at FROM bets WHERE agent_id = ? AND by_ai = 1 AND game IN ('rps', 'dice', 'crate') AND at >= ? ORDER BY id DESC LIMIT 20`,
+      agentId,
+      since,
+    ))
+      out.push({ key: `bet:${b.id}`, kind: 'ai', at: Number(b.at), game: b.game, pick: b.pick, stake: Number(b.stake), ki: Number(b.payout ?? 0) });
+    return out.sort((x, y) => y.at - x.at).slice(0, 30);
   }
 
   /** Spirits that can be challenged now (past the safety locks), other than the player's own. */
@@ -5335,6 +5361,7 @@ export class Engine {
         ).map((r) => ({ at: Number(r.round), pick: r.pick, stake: Number(r.stake) })),
         duels: this.duelsOf(a.id),
         rivals: lock ? [] : this.rivalsFor(a),
+        outcomes: this.gameOutcomes(a.id),
       },
     };
   }

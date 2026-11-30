@@ -265,10 +265,12 @@ export const RULES = {
     /**
      * One-to-one challenges between two spirits (dice or rock-paper-scissors): both stakes wait in escrow, the winner
      * takes both after the cut (a draw gives each their stake back after the cut). Same locks and daily cap as the other
-     * games. An unanswered challenge expires after `duelHours` and its stake goes back; at most `duelMaxOpen` open at once.
+     * games. An unanswered challenge expires after `duelHours` and its stake goes back; at most `duelMaxOpen` open at once, several even with the same player.
      */
     duelHours: 24,
-    duelMaxOpen: 3,
+    duelMaxOpen: 10,
+    /** Results of one's bets settled later (challenges, races, lottery, the AI's plays) shown as a popup for this long. */
+    outcomeHours: 48,
     /** Mystery fish crate: a fish for the album and aquarium, odds by tier. */
     crateKi: 30,
     crateOdds: [60, 30, 9, 1],

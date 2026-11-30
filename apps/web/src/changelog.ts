@@ -17,8 +17,22 @@ export const CHANGELOG: readonly Release[] = [
   {
     id: '2026-11-30-crate-popup',
     date: '2026-11-30',
-    en: { title: 'See what the crate holds', items: ['Opening the mystery fish crate at the shrine games now shows the fish you found in a popup, with its rarity.'] },
-    it: { title: 'Guarda cosa c’è nella cassa', items: ['Aprendo la cassa misteriosa del pesce nei giochi del santuario, ora un popup ti mostra il pesce trovato e quanto è raro.'] },
+    en: {
+      title: 'Shrine games: always see the result',
+      items: [
+        'Opening the mystery fish crate shows the fish you found in a popup, with its rarity.',
+        'Every bet shows its result in a popup. Challenges, races and lotteries that end while you are away pop up on your next visit.',
+        `You can now send up to ${RULES.games.duelMaxOpen} challenges at once, even several to the same player.`,
+      ],
+    },
+    it: {
+      title: 'Giochi del santuario: vedi sempre com’è andata',
+      items: [
+        'Aprendo la cassa misteriosa del pesce, un popup ti mostra il pesce trovato e quanto è raro.',
+        'Ogni scommessa mostra il risultato in un popup. Sfide, corse e lotterie che finiscono mentre non ci sei compaiono alla tua prossima visita.',
+        `Ora puoi lanciare fino a ${RULES.games.duelMaxOpen} sfide insieme, anche più di una allo stesso giocatore.`,
+      ],
+    },
   },
   {
     id: '2026-11-30-missions-week',
