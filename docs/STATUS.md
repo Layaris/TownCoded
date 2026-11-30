@@ -740,3 +740,4 @@ messages, growth, legal pages, expansions.
 - 2026-11-30 — Furnished washitsu interiors now scale to the home, with a paper lantern, a night view and a camera that fits portrait screens.
 - 2026-11-30 — The clan page shows a touch-controlled courtyard with the clan banner, built dojo, onsen and koi pond, and a trophy for fishing cup winners. The seven GLBs total 948 kB.
 - 2026-11-30 — Daily missions rebalanced (5→20 Ki each, bonus 5→20) and a weekly prize of 200 Ki every 7 full mission days (no schema change, reuses `daily_full`). Next free migration is still 41.
+- 2026-11-30 — Shrine games: opening the mystery fish crate shows a popup with the fish, its rarity and whether it is new in the album (`GamesPage.tsx`).

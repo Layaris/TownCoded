@@ -15,6 +15,12 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-30-crate-popup',
+    date: '2026-11-30',
+    en: { title: 'See what the crate holds', items: ['Opening the mystery fish crate at the shrine games now shows the fish you found in a popup, with its rarity.'] },
+    it: { title: 'Guarda cosa c’è nella cassa', items: ['Aprendo la cassa misteriosa del pesce nei giochi del santuario, ora un popup ti mostra il pesce trovato e quanto è raro.'] },
+  },
+  {
     id: '2026-11-30-missions-week',
     date: '2026-11-30',
     en: {

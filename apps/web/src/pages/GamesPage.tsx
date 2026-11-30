@@ -3,6 +3,7 @@ import { ALBUM_BY_ID, RULES } from '@towncoded/shared';
 import { api, ApiError, type SessionInfo } from '../api';
 import { duration, fmt, useLang } from '../i18n';
 import { askConfirm } from '../components/ConfirmHost';
+import { Modal } from '../components/Modal';
 
 interface Named {
   handle: string;
@@ -114,6 +115,8 @@ export default function GamesPage() {
   const [handle, setHandle] = useState<string | null>(null);
   const [data, setData] = useState<Games | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  // The crate result also opens a popup: the status line sits at the top of the page, far from the crate button.
+  const [crateWon, setCrateWon] = useState<{ species: string; isNew: boolean } | null>(null);
   const [stakes, setStakes] = useState<Record<string, string>>({});
   const [carp, setCarp] = useState<string>(g.raceCarps[0]);
   const [raceDay, setRaceDay] = useState(0);
@@ -181,6 +184,7 @@ export default function GamesPage() {
       case 'race':
         return x.betPlacedFor(x.carps[String(r.pick)] ?? String(r.pick), raceLabel(Number(r.raceAt)));
       case 'crate': {
+        setCrateWon({ species: String(r.species), isNew: Boolean(r.isNew) });
         const f = ALBUM_BY_ID.get(String(r.species));
         return x.crateGot(f ? `${f.icon} ${f.name[lang]}` : String(r.species), Boolean(r.isNew));
       }
@@ -269,6 +273,25 @@ export default function GamesPage() {
           </div>
         )}
         {me && !me.lock && <span style={{ fontSize: 14 }}>🎯 {x.todayLeft(me.staked, g.dailyCap)}</span>}
+        {crateWon && (
+          <Modal title={`📦 ${x.crateOpened}`} onClose={() => setCrateWon(null)}>
+            {(() => {
+              const f = ALBUM_BY_ID.get(crateWon.species);
+              return (
+                <div className="stack" style={{ alignItems: 'center', textAlign: 'center', gap: 8, padding: '8px 0' }}>
+                  <span aria-hidden="true" style={{ fontSize: 64, lineHeight: 1 }}>{f?.icon ?? '🐟'}</span>
+                  <b style={{ fontSize: 20 }}>{f?.name[lang] ?? crateWon.species}</b>
+                  {f && <span className="faint">{x.crateTier[Math.min(f.tier, x.crateTier.length - 1)]}</span>}
+                  {crateWon.isNew && <span className="ki">✨ {x.crateNew}</span>}
+                  <span className="dim" style={{ fontSize: 13 }}>{x.crateWhere}</span>
+                  <button className="btn primary" onClick={() => setCrateWon(null)}>
+                    {x.crateOk}
+                  </button>
+                </div>
+              );
+            })()}
+          </Modal>
+        )}
         {msg && (
           <p className="panel" role="status" style={{ padding: 10, margin: 0 }}>
             {msg}
