@@ -259,3 +259,40 @@ describe('30 · 31 · ids that players act on are never reused', () => {
     expect(id('GRN')).toBeGreaterThan(blue);
   });
 });
+
+describe('39 · a task ending after midnight on Sunday keeps last week\'s podium', () => {
+  for (const order of ['pay-then-tick', 'tick-then-pay'] as const) {
+    it(`the 18-minute spirit wins, the 8-minute one is second (${order})`, () => {
+      // Sunday 2026-12-06 20:00 Rome.
+      const ctx = setup(Date.UTC(2026, 11, 6, 19, 0, 0));
+      const a = spirit(ctx, 'Long Worker');
+      const b = spirit(ctx, 'Short Worker');
+      const work = (s: Spirit, label: string, minutes: number) => {
+        ctx.engine.signal(s.agent(), { status: 'start' }, label);
+        ctx.clock.advance(minutes * MIN);
+        ctx.engine.signal(s.agent(), { status: 'end' }, label);
+      };
+      work(a, 'a1', 18);
+      work(b, 'b1', 8);
+      ctx.engine.tick();
+      // 23:57 Rome: a starts again and ends at 00:01 Monday.
+      ctx.clock.set(Date.UTC(2026, 11, 6, 22, 57, 0));
+      ctx.engine.signal(a.agent(), { status: 'start' }, 'a2');
+      ctx.clock.set(Date.UTC(2026, 11, 6, 23, 1, 0));
+      if (order === 'tick-then-pay') ctx.engine.tick();
+      ctx.engine.signal(a.agent(), { status: 'end' }, 'a2');
+      ctx.engine.tick();
+      ctx.engine.tick();
+      const badges = (s: Spirit) => sql<{ badge: string }>(ctx, `SELECT badge FROM badges WHERE agent_id = ?`, s.agent().id).map((r) => r.badge);
+      expect(badges(a)).toContain('weekly_champion');
+      expect(badges(b)).not.toContain('weekly_champion');
+      expect(badges(b)).toContain('weekly_podium');
+      const places = sql<{ data: string }>(ctx, `SELECT data FROM notices WHERE type = 'weekly_place'`).map((n) => JSON.parse(n.data) as { name: string; place: number });
+      expect(places).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'Long Worker', place: 1 }), expect.objectContaining({ name: 'Short Worker', place: 2 })]));
+      expect(places.length).toBe(2);
+      // The 4 minutes of the new week are there.
+      expect(Number(sql<{ m: number }>(ctx, `SELECT board_week_minutes AS m FROM agents WHERE id = ?`, a.agent().id)[0]!.m)).toBe(4);
+      healthy(ctx);
+    });
+  }
+});

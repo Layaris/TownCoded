@@ -2603,6 +2603,9 @@ export class Engine {
       }
     }
     const week = weekNumber(this.now(), this.tz);
+    // The first minutes of a new week would overwrite last week's count before Monday's tick reads the podium:
+    // award last week's prizes first (once, guarded by meta board_week).
+    if (Number(this.meta('board_week') ?? week) !== week) this.weeklyPrizes();
     this.run(
       `UPDATE agents SET board_minutes = board_minutes + ?,
          board_week_minutes = CASE WHEN board_week = ? THEN board_week_minutes + ? ELSE ? END, board_week = ? WHERE id = ?`,
