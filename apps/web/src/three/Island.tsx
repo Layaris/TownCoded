@@ -309,6 +309,7 @@ export function Plot({
         const mythic = d.item.startsWith('mythic_');
         if (item?.slot === 'pet') return <Pet key={`${d.item}-${d.spot}`} id={d.item} home={pos} age={d.age ?? 0} night={night} rare={rare} />;
         const stoneLantern = detailedGraphics && d.item === 'stone_lantern';
+        const twinLantern = detailedGraphics && d.item === 'paired_lantern';
         const glows = (!stoneLantern && d.item === 'stone_lantern') || d.item === 'golden_lantern' || d.item === 'arcade_cabinet';
         // Living decorations keep growing for two months.
         const living = d.item === 'sakura_tree' || d.item === 'bamboo' || d.item === 'bonsai';
@@ -328,8 +329,8 @@ export function Plot({
             ) : (
               <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} position={pos} rotation={[0, place.ry, 0]} scale={scale} night={night} />
             )}
-            {(stoneLantern || (detailedGraphics && d.item === 'golden_lantern')) && (
-              <LanternPool at={[pos.x, .024, pos.z]} night={night} width={stoneLantern ? 1.52 : 2.15} />
+            {(stoneLantern || twinLantern || (detailedGraphics && d.item === 'golden_lantern')) && (
+              <LanternPool at={[pos.x, .024, pos.z]} night={night} width={stoneLantern || twinLantern ? 1.52 : 2.15} />
             )}
             {rare && <Sparkles count={rare === 'legendary' ? 16 : 10} scale={[1.2, 1.4, 1.2]} position={[pos.x, 0.7, pos.z]} size={3} speed={0.4} color={item?.color ?? '#ffd166'} />}
             {shiny && <Sparkles count={mythic ? 20 : 12} scale={[1.1, 1.3, 1.1]} position={[pos.x, 0.7, pos.z]} size={mythic ? 4 : 3.5} speed={0.5} color={mythic ? '#c9a0ff' : '#ffd166'} />}

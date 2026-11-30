@@ -3,6 +3,14 @@ export const graphicsAssets = '/assets/towncoded-3d-v1';
 export const detailedGraphics = new URLSearchParams(globalThis.location?.search).get('graphics') !== 'classic';
 
 const names = new Set([
+  'decorazioni/paired_lantern',
+  'decorazioni/garden_stage_1',
+  'decorazioni/garden_stage_2',
+  'decorazioni/garden_stage_3',
+  'decorazioni/album_aquarium',
+  'decorazioni/album_scarecrow',
+  'decorazioni/album_cabinet',
+  'decorazioni/album_kennel',
   'catalogo/home_0',
   'catalogo/home_2',
   'catalogo/home_3',
@@ -182,6 +190,14 @@ export function graphicAsset(key: string): string | undefined {
 }
 
 const aliases: Readonly<Record<string, string | undefined>> = {
+  'decor:paired_lantern': 'decorazioni/paired_lantern',
+  'garden:1': 'decorazioni/garden_stage_1',
+  'garden:2': 'decorazioni/garden_stage_2',
+  'garden:3': 'decorazioni/garden_stage_3',
+  'decor:album_aquarium': 'decorazioni/album_aquarium',
+  'decor:album_scarecrow': 'decorazioni/album_scarecrow',
+  'decor:album_cabinet': 'decorazioni/album_cabinet',
+  'decor:album_kennel': 'decorazioni/album_kennel',
   'tree:pine:yuki': 'ambiente/snow_pine',
   'tree:round:momiji': 'ambiente/maple_autumn',
   'tree:pine': 'ambiente/pine',

@@ -66,13 +66,14 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
         child.receiveShadow = receiveShadow;
         if (!(child.material instanceof THREE.MeshStandardMaterial)) return;
         const { name } = child.material;
+        if (name === 'album-vetro') child.castShadow = false;
         if (name.startsWith('machiya-window-')) {
           const tinted = child.material.clone();
           tinted.emissiveIntensity = .09;
           child.material = tinted;
           materials.push(tinted);
           windows.push({ material: tinted, order: Number(name.slice('machiya-window-'.length)) });
-        } else if (name === 'stone-lantern-flame') {
+        } else if (name === 'stone-lantern-flame' || name === 'twin-lantern-paper') {
           const flame = child.material.clone();
           child.material = flame;
           materials.push(flame);
