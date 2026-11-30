@@ -6,7 +6,7 @@ Audit del 30 novembre 2026 su `Layaris/TownCoded`, base `main` al commit `c62074
 
 1. Leggi [le regole del repository](../AGENTS.md) e [la guida al lavoro in parallelo](LAVORARE-IN-PARALLELO.md). Aggiorna il ramo di lavoro da `origin/main` conservando questo file e le modifiche esistenti. Esegui `npm install` e `npm test` per la baseline.
 2. Riproduci i casi sulla revisione corrente. Per ciascun bug confermato, applica la modifica minima e aggiungi una regressione dove c'è già un'infrastruttura adatta. Per l'interfaccia, verifica anche il flusso nel browser. Se un punto risulta già risolto o cambia sulla revisione corrente, riporta la verifica svolta.
-3. Lavora nell'ordine indicato. Mantieni le regole di gioco, gli importi, i permessi API e i dati esistenti. Aggiorna italiano e inglese per eventuali testi a schermo. Segui le istruzioni del repository per stato, roadmap, tutorial e changelog quando applicabili.
+3. Parti dai punti ad alta priorità, poi passa agli altri. Mantieni le regole di gioco, gli importi, i permessi API e i dati esistenti. Aggiorna italiano e inglese per eventuali testi a schermo. Segui le istruzioni del repository per stato, roadmap, tutorial e changelog quando applicabili.
 4. Esegui `npm test`, `npm run typecheck` e `npm run build`. Riporta per ogni punto l'esito, i file toccati e le prove. Lascia il lavoro sul ramo di Claude per la revisione del proprietario. Il merge su `main` avvia il deploy automatico.
 
 ## 1. Alta — missione dell'orto assegnata a chi è in lista d'attesa
@@ -64,3 +64,51 @@ Audit del 30 novembre 2026 su `Layaris/TownCoded`, base `main` al commit `c62074
 **Codice.** [Catalogo](../packages/shared/src/actions.ts), [dispatcher](../apps/api/src/world.ts#L681) e [test del catalogo](../apps/api/test/worker/api.test.ts#L208).
 
 **Verifica della correzione.** Se i campi mancano ancora, allinea il catalogo e il relativo test Worker. `seed` è opzionale per `garden` con `step: "plant"`. I valori attuali sono `quick`, `classic`, `slow`, con `classic` di default. `day` è opzionale per `play` con `game: "race"`, da 0 a `RULES.games.raceDaysAhead` (attualmente 2). Lo 0 indica la prossima corsa in calendario, anche se il suo orario cade il giorno dopo. Lascia invariata l'esecuzione delle azioni. [Calcolo della prossima corsa](../apps/api/src/engine/engine.ts#L4708)
+
+## 8. Alta — il torneo dei clan può saltare se nessuno apre il tabellone
+
+**Prova.** Su SQLite in memoria, al primo lunedì di un blocco di quattro settimane, ho creato nove clan. Ho fatto avanzare l'orologio di una settimana ed eseguito `tick()` prima della prima chiamata a `clanTourney()`. Il tabellone era vuoto. Nel controllo con gli stessi dati, leggendo il tabellone nella prima settimana apparivano otto incontri iniziali e la settimana successiva partiva con quattro incontri. Il tutorial annuncia un torneo ogni quattro settimane. Nel motore, solo la lettura del tabellone lo inizializza e un ritardo di una settimana rende impossibile inserire quattro turni nel blocco.
+
+**Codice.** [Inizializzazione](../apps/api/src/engine/engine.ts#L6571), [lettura tabellone](../apps/api/src/engine/engine.ts#L6634), [lavoro settimanale](../apps/api/src/engine/engine.ts#L359) e [tutorial in italiano](../apps/web/src/i18n.tsx#L2407).
+
+**Verifica della correzione.** Con nove clan già iscritti al via e sola esecuzione del cron nella prima settimana, il primo turno deve essere presente e risolversi al confine settimanale. Ripeti la lettura o il tick e controlla che gli incontri e i premi siano registrati una sola volta. Conserva i tabelloni già attivi.
+
+## 9. Media — le prime due teste di serie del torneo possono incontrarsi prima della finale
+
+**Prova.** Su SQLite in memoria, con otto clan ordinati per `minutes_total`, il primo turno è partito con 1–8 e 2–7 in slot adiacenti. Al passaggio di settimana, con le teste di serie 1 e 2 entrambe vincitrici, il secondo turno le ha abbinate in semifinale. Il codice dichiara che il tabellone è disposto per far incontrare le migliori alla fine. Il test esistente crea due soli clan, perciò non copre l'abbinamento tra turni.
+
+**Codice.** [Posizione delle teste di serie](../apps/api/src/engine/engine.ts#L6571), [abbinamento dei vincitori](../apps/api/src/engine/engine.ts#L6604) e [test esistente](../apps/api/test/engine/clan-crescita.test.ts#L309).
+
+**Verifica della correzione.** Con 8 o 16 clan, le teste di serie 1 e 2 che vincono tutti gli incontri fino alla finale devono arrivare in finale da metà opposte del tabellone. Copri anche un numero di clan con turni di riposo. Applica l'ordinamento alla creazione di nuovi tabelloni e conserva gli incontri già giocati o assegnati.
+
+## 10. Alta — una risposta in ritardo può riportare in vista l'isola precedente
+
+**Prova.** In Chromium, ho simulato quattro connessioni WebSocket fallite per l'isola 1, fino all'avvio delle richieste HTTP periodiche. Ho tenuto in sospeso la risposta di uno di questi GET e aperto l'isola 2 con navigazione interna. Il WebSocket ha caricato correttamente la seconda isola. Rilasciata la vecchia risposta, è ricomparsa l'isola 1 con l'indirizzo ancora su `/world/2`. Il ramo di polling aggiorna lo stato dopo `await` anche se, nel frattempo, l'effetto è stato chiuso.
+
+**Codice.** [Risposte HTTP nel fallback](../apps/web/src/useWorld.ts#L34) e [pulizia al cambio isola](../apps/web/src/useWorld.ts#L112).
+
+**Verifica della correzione.** Ritarda una risposta riuscita e una fallita dell'isola precedente. Nessuna deve alterare mappa, orologio o stato di connessione della nuova isola. Ripeti sulla stessa isola quando il WebSocket riprende durante un GET ancora in corso. Conserva il recupero via HTTP quando il WebSocket resta indisponibile.
+
+## 11. Media — cambiare `?focus=` sulla stessa isola lascia selezionato lo spirito precedente
+
+**Prova.** In Chromium, ho aperto `/world/1?focus=<A>`, poi seguito un link interno a `/world/1?focus=<B>` con due spiriti presenti sulla stessa isola. L'indirizzo mostrava B, mentre la scheda dello spirito mostrava ancora A. `WorldPage` legge `location.search` al montaggio e quando cambia il numero dell'isola. Il router ha già un hook che si iscrive ai cambi di query.
+
+**Codice.** [Selezione iniziale](../apps/web/src/pages/WorldPage.tsx#L40), [sincronizzazione della selezione](../apps/web/src/pages/WorldPage.tsx#L75) e [hook `useQuery`](../apps/web/src/router.ts#L30).
+
+**Verifica della correzione.** Segui un link da A a B sulla stessa isola e usa Indietro e Avanti. Indirizzo, selezione, scheda e inquadratura devono concordare. Prova un link senza `focus` e uno diretto a un'altra isola. Mantieni la selezione manuale degli abitanti.
+
+## 12. Media — un errore transitorio blocca il controllo della sessione per chat e regalo
+
+**Prova.** In Chromium ho restituito HTTP 503 alla prima chiamata a `/api/v1/session/daily`, poi predisposto risposte valide. Ho navigato dalla home alla mappa nell'app. Il nuovo montaggio dei componenti non ha fatto un altro GET. Ricaricando la pagina, è arrivato il GET valido. Il codice converte il 503 in `signedIn: false` e conserva quel risultato nella promise condivisa.
+
+**Codice.** [Cache e invalidazione del controllo](../apps/web/src/signedIn.ts#L4), [chat](../apps/web/src/components/ChatDock.tsx#L50) e [regalo](../apps/web/src/components/DailyGift.tsx#L38).
+
+**Verifica della correzione.** Dopo un errore temporaneo, un nuovo tentativo deve ripristinare lo stato corretto al ritorno alla schermata o tramite il meccanismo di recupero adottato. Tieni una sola richiesta in corso per entrambi i componenti e preserva il comportamento di una risposta valida per un visitatore senza sessione. Evita richieste continue durante un disservizio.
+
+## 13. Media — la tastiera esce dalla finestra modale e raggiunge la pagina sotto
+
+**Prova.** In Chromium ho aperto la finestra di una casa, portato il focus su «Chiudi» e premuto Tab. Il focus ha raggiunto un controllo della pagina sottostante mentre la finestra era ancora aperta. Il contenitore comune dichiara `aria-modal="true"`, ma gestisce solo Escape e clic di chiusura.
+
+**Codice.** [Componente Modal](../apps/web/src/components/Modal.tsx#L5).
+
+**Verifica della correzione.** All'apertura il focus entra nella finestra. Tab e Maiusc+Tab restano al suo interno, Escape chiude e il focus torna al controllo che l'ha aperta, se ancora presente. Prova almeno una finestra semplice e una con più controlli, come Attività.
