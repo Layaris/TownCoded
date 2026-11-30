@@ -76,6 +76,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 
 - [x] **Clan wars**: weekly clan-vs-clan on minutes worked, banner on the winners' island
 - [x] **Clans that grow**: levels, treasury, hall buildings, roles, rename, missions, board per active member, monthly tournament, member perks, material swaps, clan events
+- [x] Interactive clan courtyard with the clan banner, constructed buildings and fishing cup trophy
 - [x] **Familiars**: each linked AI appears as a small companion that follows the spirit and grows with that AI's work
 - [x] **Surprise island events**: night market, petal rain with Ki to collect, a travelling spirit that buys items
 - [x] **Mini activities** with Ki from the phone: fishing at the island edge, gardening

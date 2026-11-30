@@ -285,6 +285,8 @@ const en = {
     kickConfirm: 'Remove this spirit from the clan? It must wait 24 hours before joining another clan.',
   },
   clanHall: {
+    courtyard: 'Courtyard',
+    fishingTrophy: 'Fishing trophy',
     title: 'Clan hall',
     level: (n: number) => `Level ${n}`,
     hours: (h: number) => `${h} h worked together`,
@@ -1991,6 +1993,8 @@ const it: Dict = {
     kickConfirm: 'Rimuovere questo spirito dal clan? Dovrà aspettare 24 ore prima di entrare in un altro clan.',
   },
   clanHall: {
+    courtyard: 'Cortile',
+    fishingTrophy: 'Trofeo di pesca',
     title: 'Sala del clan',
     level: (n: number) => `Livello ${n}`,
     hours: (h: number) => `${h} ore di lavoro insieme`,
