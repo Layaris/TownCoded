@@ -1,4 +1,4 @@
-import { Component, Suspense, useEffect, useMemo, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, type RefObject } from 'react';
 import { useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
@@ -8,23 +8,7 @@ import { PetMotion } from './PetMotion';
 import { PondRipples } from './PondRipples';
 import { paletteFor } from './graphics';
 
-class MeshFallback extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
-
-export function GraphicAsset({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
-  return (
-    <MeshFallback fallback={fallback}>
-      <Suspense fallback={fallback}>{children}</Suspense>
-    </MeshFallback>
-  );
-}
+export { GraphicAsset } from './GraphicAssetBoundary';
 
 /** Keep a replacement inside the space reserved by the existing voxel model. */
 export function FittedGraphic({ url, model, reference, castShadow, receiveShadow, night = 0, moving }: {

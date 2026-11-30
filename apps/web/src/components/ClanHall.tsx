@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CLAN_BUILDING_ICON, CLAN_BUILDINGS, CLAN_COLORS, CLAN_EMBLEMS, EMBLEM_ICON, ITEM_BY_ID, MATERIALS, RULES, type ClanEmblem } from '@towncoded/shared';
 import { api, ApiError, type ClanDetail, type ClanMine, type ClanMissionView, type ClanTourneyView, type SessionInfo } from '../api';
 import { duration, fmt, useLang } from '../i18n';
+import { ClanCourtyardSlot } from '../three/ClanCourtyardSlot';
 
 /** A progress bar with its numbers. */
 function Progress({ value, goal, label, done }: { value: number; goal: number; label: string; done?: boolean }) {
@@ -159,6 +160,8 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
           {h.treasuryNote}
         </p>
       </div>
+
+      <ClanCourtyardSlot clan={clan} />
 
       {/* Hall buildings */}
       <div className="panel card stack" style={{ gap: 8 }}>
