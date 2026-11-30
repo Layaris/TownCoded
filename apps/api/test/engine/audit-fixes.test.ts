@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RULES } from '@towncoded/shared';
-import { Engine, GameError } from '../../src/engine/engine.js';
+import { Engine, GameError, bracketOrder } from '../../src/engine/engine.js';
+import { weekNumber } from '../../src/engine/util.js';
 import { nodeStorage } from '../node-storage.js';
 
 // Fixes from docs/CLAUDE-BUG-AUDIT.md (2026-11-30). Each block names the audit point it covers.
@@ -295,4 +296,60 @@ describe('39 · a task ending after midnight on Sunday keeps last week\'s podium
       healthy(ctx);
     });
   }
+});
+
+describe('8 · 9 · the clan tournament', () => {
+  /** The first Monday 10:00 Rome of a 4-week block, from 2026-12-07 on. */
+  function blockStart(): number {
+    let t = MON;
+    while (weekNumber(t, 'Europe/Rome') % 4 !== 0) t += 7 * DAY;
+    return t;
+  }
+  function clans(ctx: Ctx, n: number) {
+    const tags: string[] = [];
+    for (let i = 0; i < n; i++) {
+      const s = spirit(ctx, `Leader ${String.fromCharCode(65 + i)}`);
+      fund(ctx, s, RULES.clanCreateCost);
+      const tag = `T${String.fromCharCode(65 + i)}`;
+      ctx.engine.createClan(s.agent(), { name: `Clan ${String.fromCharCode(65 + i)}`, tag, color: null, emblem: null });
+      // Seeds by the hours worked: clan 0 is seed 1.
+      ctx.storage.sql.exec(`UPDATE clans SET minutes_total = ? WHERE tag = ?`, (n - i) * 1000, tag);
+      tags.push(tag);
+    }
+    return tags;
+  }
+  const rows = (ctx: Ctx) => sql<{ round: number; slot: number; a_clan: number | null; b_clan: number | null; winner: number | null }>(ctx, `SELECT round, slot, a_clan, b_clan, winner FROM clan_tourney ORDER BY round, slot`);
+
+  it('bracket order puts seeds 1 and 2 in opposite halves', () => {
+    expect(bracketOrder(8)).toEqual([1, 8, 4, 5, 2, 7, 3, 6]);
+    expect(bracketOrder(16).indexOf(2)).toBeGreaterThanOrEqual(8);
+    expect(bracketOrder(16).indexOf(1)).toBe(0);
+  });
+
+  it('starts from the cron alone, and the round resolves once at the week boundary', () => {
+    const ctx = setup(blockStart());
+    clans(ctx, 9);
+    ctx.engine.tick();
+    // 9 clans: a bracket of 16 (4 rounds), 8 first-round matches, top seeds with a bye.
+    expect(rows(ctx).filter((r) => r.round === 0)).toHaveLength(8);
+    ctx.clock.advance(7 * DAY);
+    ctx.engine.tick();
+    ctx.engine.tick();
+    ctx.engine.clanTourney();
+    expect(rows(ctx).filter((r) => r.round === 0 && r.winner != null)).toHaveLength(8);
+    expect(rows(ctx).filter((r) => r.round === 1)).toHaveLength(4);
+    healthy(ctx);
+  });
+
+  it('with 8 clans, seeds 1 and 2 winning every match meet only in the final', () => {
+    const ctx = setup(blockStart());
+    const tags = clans(ctx, 8);
+    ctx.engine.tick();
+    const id = (tag: string) => sql<{ id: number }>(ctx, `SELECT id FROM clans WHERE tag = ?`, tag)[0]!.id;
+    const [s1, s2] = [id(tags[0]!), id(tags[1]!)];
+    const first = rows(ctx).filter((r) => r.round === 0);
+    const slotOf = (c: number) => first.find((r) => r.a_clan === c || r.b_clan === c)!.slot;
+    // Slots 0-1 and 2-3 make the two halves.
+    expect(Math.floor(slotOf(s1) / 2)).not.toBe(Math.floor(slotOf(s2) / 2));
+  });
 });

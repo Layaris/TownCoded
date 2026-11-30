@@ -277,6 +277,16 @@ const EMOTE_SECONDS = 45;
 /** Accounts in the ledger: `mint`, `burn`, `agent:<id>`, `island:<id>`, `work:<island>:<work>`. */
 type Account = string;
 
+/** Seed numbers (1-based) in bracket order for a knockout of `size` (a power of 2): [1, 8, 4, 5, 2, 7, 3, 6] for 8. */
+export function bracketOrder(size: number): number[] {
+  let order = [1];
+  while (order.length < size) {
+    const n = order.length * 2 + 1;
+    order = order.flatMap((s) => [s, n - s]);
+  }
+  return order;
+}
+
 export class Engine {
   readonly sql;
   private readonly now: () => number;
@@ -6703,9 +6713,13 @@ export class Engine {
     const rounds = Math.ceil(Math.log2(clans.length));
     if (round + rounds > 4) return;
     const size = 2 ** rounds;
-    const seeds: (number | null)[] = [...clans, ...Array<null>(size - clans.length).fill(null)];
+    // Standard bracket order (1-8, 4-5, 2-7, 3-6 for 8): seeds 1 and 2 sit in opposite halves and can only meet
+    // in the final; missing clans are byes for the top seeds. Winners of slots 2i and 2i+1 meet next round.
+    const order = bracketOrder(size);
     for (let i = 0; i < size / 2; i++) {
-      this.run(`INSERT INTO clan_tourney (block, round, slot, a_clan, b_clan) VALUES (?, ?, ?, ?, ?)`, block, round, i, seeds[i] ?? null, seeds[size - 1 - i] ?? null);
+      const a = clans[order[2 * i]! - 1] ?? null;
+      const b = clans[order[2 * i + 1]! - 1] ?? null;
+      this.run(`INSERT INTO clan_tourney (block, round, slot, a_clan, b_clan) VALUES (?, ?, ?, ?, ?)`, block, round, i, a, b);
     }
   }
 
@@ -7946,6 +7960,8 @@ export class Engine {
       const now = this.now();
       this.payingKey = null;
       this.weeklyPrizes();
+      // The month's tournament starts on time even if nobody opens the bracket (one cheap check when it exists).
+      this.ensureTourney(weekNumber(now, this.tz));
       this.rollEvents();
       this.familiarOutings(now);
       this.gardenNotices(now);
