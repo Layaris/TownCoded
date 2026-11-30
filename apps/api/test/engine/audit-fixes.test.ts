@@ -426,3 +426,45 @@ describe('20 · weeks follow the calendar across clock changes', () => {
     expect(live2[0]!.starts_at).toBe(Date.UTC(2027, 2, 28, 22, 0, 0));
   });
 });
+
+describe('23 · 24 · a refused late answer still closes what expired', () => {
+  it('a challenge answered just after it expired: clear error, refunded once, closed on the next read', () => {
+    const ctx = setup();
+    const grow = (s: Spirit) => {
+      ctx.storage.sql.exec(`UPDATE agents SET claimed_at = ?, tasks = ? WHERE id = ?`, ctx.clock.now() - (RULES.games.minDays + 1) * DAY, RULES.games.minTasks, s.agent().id);
+      fund(ctx, s, 500);
+    };
+    const a = spirit(ctx, 'Challenger');
+    const b = spirit(ctx, 'Rival');
+    grow(a);
+    grow(b);
+    const before = a.agent().balance;
+    const duel = (ctx.engine.duelCreate(a.agent(), { to: b.handle, game: 'dice', stake: 50 }) as { duel: number }).duel;
+    ctx.clock.advance(RULES.games.duelHours * 3_600_000 + 1000);
+    expect(errCode(() => ctx.engine.duelAnswer(b.agent(), duel, true, null))).toBe('duel_expired');
+    expect(a.agent().balance).toBe(before);
+    expect(sql<{ status: string }>(ctx, `SELECT status FROM duels WHERE id = ?`, duel)[0]!.status).toBe('expired');
+    ctx.engine.tick();
+    expect(errCode(() => ctx.engine.duelAnswer(b.agent(), duel, true, null))).toBe('duel_expired');
+    expect(a.agent().balance).toBe(before);
+    healthy(ctx);
+  });
+});
+
+describe('24 · an expired clan swap leaves when it is met', () => {
+  it('accepting it late removes it and frees the slot', () => {
+    const ctx = setup();
+    const a = spirit(ctx, 'Clan Founder');
+    const b = spirit(ctx, 'Clan Member');
+    fund(ctx, a, RULES.clanCreateCost);
+    ctx.engine.createClan(a.agent(), { name: 'Swap Clan', tag: 'SWP', color: null, emblem: null, open: true });
+    ctx.engine.joinClan(b.agent(), 'SWP');
+    ctx.storage.sql.exec(`UPDATE agents SET materials = '{"code":5}' WHERE id = ?`, a.agent().id);
+    ctx.storage.sql.exec(`UPDATE agents SET materials = '{"writing":4}' WHERE id = ?`, b.agent().id);
+    const s = ctx.engine.clanSwap(a.agent(), { to: b.handle, give: 'code', want: 'writing', pieces: 2 });
+    ctx.clock.advance(RULES.clanSwapHours * 3_600_000 + 1000);
+    expect(ctx.engine.clanSwapDecide(b.agent(), { swap_id: s.swapId, accept: true })).toMatchObject({ accepted: false, reason: 'swap_expired' });
+    expect(sql<{ n: number }>(ctx, `SELECT COUNT(*) AS n FROM clan_swaps`)[0]!.n).toBe(0);
+    expect(ctx.engine.clanMine(a.agent()).materials).toEqual({ code: 5 });
+  });
+});

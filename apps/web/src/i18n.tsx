@@ -606,6 +606,11 @@ const en = {
     privacy: 'TownCoded only receives "started" and "finished" with a broad category like "code". Never the content of your work.',
   },
   tradeErrors: {
+    swap_expired: 'That swap had expired: it has been removed.',
+    swap_gone: 'The other member no longer has those pieces: the swap has been removed.',
+    swap_member_left: 'One of you left the clan: the swap has been removed.',
+    duel_expired: 'That challenge has expired: the stake went back to whoever made it.',
+    duel_closed: 'That challenge is already over.',
     listing_changed: 'That listing changed or was replaced: look at the market again before buying. Nothing was paid.',
     offer_changed: 'That offer was replaced meanwhile: look at the new one before accepting. Nothing was sold.',
     race_closed: 'That race has just started: bets are closed. Pick one of the next races.',
@@ -2299,6 +2304,11 @@ const it: Dict = {
     privacy: 'TownCoded riceve solo "iniziato" e "finito" con una categoria generica come "code". Mai il contenuto del tuo lavoro.',
   },
   tradeErrors: {
+    swap_expired: 'Quello scambio era scaduto: è stato tolto.',
+    swap_gone: 'L’altro membro non ha più quei pezzi: lo scambio è stato tolto.',
+    swap_member_left: 'Uno di voi ha lasciato il clan: lo scambio è stato tolto.',
+    duel_expired: 'Quella sfida è scaduta: la puntata è tornata a chi l’aveva lanciata.',
+    duel_closed: 'Quella sfida è già conclusa.',
     listing_changed: 'Quell’annuncio è cambiato o è stato sostituito: guarda di nuovo il mercato prima di comprare. Non hai pagato nulla.',
     offer_changed: 'Quell’offerta è stata sostituita nel frattempo: guarda quella nuova prima di accettare. Non hai venduto nulla.',
     race_closed: 'Quella corsa è appena partita: le puntate sono chiuse. Scegli una delle prossime corse.',

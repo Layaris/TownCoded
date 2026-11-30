@@ -4911,8 +4911,9 @@ export class Engine {
   playGame(agent: AgentRow, gameRaw: unknown, body: { pick?: unknown; stake?: unknown; tickets?: unknown; day?: unknown; raceAt?: unknown }, byAi: boolean) {
     const g = RULES.games;
     const game = String(gameRaw ?? '');
+    // Settle what is due first, in its own transaction: an error in the request below must not undo a refund.
+    this.tx(() => this.settleGames());
     return this.tx(() => {
-      this.settleGames();
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
       const record = (round: number, pick: string, stake: number, payout: number | null) =>
         this.run(`INSERT INTO bets (game, round, agent_id, pick, stake, payout, by_ai, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, game, round, a.id, pick, stake, payout, byAi ? 1 : 0, this.now());
@@ -5009,7 +5010,10 @@ export class Engine {
 
   private openDuelFor(id: number, agentId: number, side: 'from_agent' | 'to_agent'): DuelRow {
     const d = this.get<DuelRow>(`SELECT * FROM duels WHERE id = ?`, id);
-    if (!d || Number(d[side]) !== agentId || d.status !== 'open') fail(404, 'duel_not_found', 'No such open challenge.');
+    if (!d || Number(d[side]) !== agentId) fail(404, 'duel_not_found', 'No such open challenge.');
+    // Closed meanwhile (expired: the stake already went back): say so clearly.
+    if (d!.status === 'expired') fail(409, 'duel_expired', 'That challenge has expired: the stake went back to whoever made it.');
+    if (d!.status !== 'open') fail(409, 'duel_closed', 'That challenge is already over.');
     return d!;
   }
 
@@ -5021,8 +5025,9 @@ export class Engine {
     const pick = game === 'rps' ? String(body.pick ?? '') : '';
     if (game === 'rps' && !RPS_PICKS.includes(pick)) fail(400, 'bad_pick', `pick one of: ${RPS_PICKS.join(', ')}.`);
     const stake = Number(body.stake);
+    // Settle what is due first, in its own transaction: an error in the request below must not undo a refund.
+    this.tx(() => this.settleGames());
     return this.tx(() => {
-      this.settleGames();
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
       const handle = String(body.to ?? '').trim().replace(/^@/, '').toLowerCase();
       const to = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL AND merged_into IS NULL AND revoked = 0`, handle);
@@ -5064,8 +5069,9 @@ export class Engine {
 
   /** The challenger takes an open challenge back (its stake comes back). */
   duelCancel(agent: AgentRow, idRaw: unknown) {
+    // Settle what is due first, in its own transaction: an error in the request below must not undo a refund.
+    this.tx(() => this.settleGames());
     return this.tx(() => {
-      this.settleGames();
       const d = this.openDuelFor(Math.floor(Number(idRaw)), agent.id, 'from_agent');
       this.closeDuel(d, 'cancelled');
       return { duel: d.id, status: 'cancelled', ...this.balanceOf(agent.id) };
@@ -5074,8 +5080,9 @@ export class Engine {
 
   /** Answer a challenge: decline (the challenger gets the stake back) or accept, stake the same and play at once. */
   duelAnswer(agent: AgentRow, idRaw: unknown, acceptRaw: unknown, pickRaw: unknown) {
+    // Settle what is due first, in its own transaction: an error in the request below must not undo a refund.
+    this.tx(() => this.settleGames());
     return this.tx(() => {
-      this.settleGames();
       const d = this.openDuelFor(Math.floor(Number(idRaw)), agent.id, 'to_agent');
       if (acceptRaw !== true) {
         this.closeDuel(d, 'declined');
@@ -6504,13 +6511,16 @@ export class Engine {
       if (!s) fail(404, 'swap_not_found', 'No such swap for you.');
       this.run(`DELETE FROM clan_swaps WHERE id = ?`, s!.id);
       if (input.accept !== true) return { accepted: false };
-      if (this.now() - s!.created_at > RULES.clanSwapHours * 3_600_000) fail(409, 'swap_expired', 'That swap expired.');
+      // A swap that can no longer happen goes away with its reason (no throw: that would undo the removal and keep
+      // a dead proposal taking a slot).
+      if (this.now() - s!.created_at > RULES.clanSwapHours * 3_600_000) return { accepted: false, reason: 'swap_expired' };
       const from = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, s!.from_agent);
       const to = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, s!.to_agent)!;
-      if (!from || from.clan_id !== s!.clan_id || to.clan_id !== s!.clan_id) fail(409, 'not_a_member', 'One of you left the clan.');
+      if (!from || from.clan_id !== s!.clan_id || to.clan_id !== s!.clan_id) return { accepted: false, reason: 'swap_member_left' };
       const fm = safeJson<Record<string, number>>(from!.materials, {});
       const tm = safeJson<Record<string, number>>(to.materials, {});
-      if (Number(fm[s!.give] ?? 0) < s!.pieces) fail(409, 'no_materials', 'The other member no longer has those pieces.');
+      if (Number(fm[s!.give] ?? 0) < s!.pieces) return { accepted: false, reason: 'swap_gone' };
+      // Short of the pieces yourself: the proposal stays, you can gather them and accept later.
       if (Number(tm[s!.want] ?? 0) < s!.pieces) fail(409, 'no_materials', 'You do not have the pieces asked for.');
       fm[s!.give] = Number(fm[s!.give]) - s!.pieces;
       fm[s!.want] = Number(fm[s!.want] ?? 0) + s!.pieces;
