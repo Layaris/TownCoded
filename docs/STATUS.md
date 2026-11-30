@@ -2,6 +2,8 @@
 
 _Last update: 2026-11-29_
 
+The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records seven findings and their verification steps for a separate fix branch.
+
 ## Done
 
 - **House and garden models** refine thatched eaves, separate the minka and machiya silhouettes, emphasize the pagoda eaves and finial, and highlight the koi and the stone lantern's flame. The shop uses the six revised thumbnails.
