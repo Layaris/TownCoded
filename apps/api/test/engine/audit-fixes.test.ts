@@ -468,3 +468,148 @@ describe('24 · an expired clan swap leaves when it is met', () => {
     expect(ctx.engine.clanMine(a.agent()).materials).toEqual({ code: 5 });
   });
 });
+
+const ownerItems = (ctx: Ctx, ownerId: number) => Number(sql<{ n: number }>(ctx, `SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, ownerId)[0]!.n);
+const cap = RULES.decorSpots * 3;
+/** Gifts need spirits older than RULES.giftMinAgeDays. */
+function oldEnough(ctx: Ctx, ...s: Spirit[]) {
+  for (const x of s) ctx.storage.sql.exec(`UPDATE agents SET claimed_at = ? WHERE handle = ?`, ctx.clock.now() - 30 * DAY, x.handle);
+}
+function fill(ctx: Ctx, ownerId: number, n: number) {
+  for (let i = 0; i < n; i++) giveItem(ctx, ownerId, tradable);
+}
+
+describe('25 · 35 · the storage cap', () => {
+  it('the storage-full message points to selling, gifting or swapping, since placed items count too', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Keeper');
+    fund(ctx, s, 5000);
+    fill(ctx, s.ownerId, cap);
+    try {
+      ctx.engine.capsule(s.agent());
+      throw new Error('expected storage_full');
+    } catch (e) {
+      expect((e as GameError).code).toBe('storage_full');
+      expect((e as GameError).message).toMatch(/placed items count too/);
+      expect((e as GameError).message).not.toMatch(/or place/);
+    }
+  });
+
+  it('a gift is refused when the receiver is full, with nothing moved; one free spot lets it in', () => {
+    const ctx = setup();
+    const from = spirit(ctx, 'Giver');
+    const to = spirit(ctx, 'Receiver');
+    oldEnough(ctx, from, to);
+    const inv = giveItem(ctx, from.ownerId, tradable);
+    fill(ctx, to.ownerId, cap);
+    expect(errCode(() => ctx.engine.gift(from.agent(), { to: to.handle, inventory_id: inv }))).toBe('receiver_full');
+    expect(ownerItems(ctx, to.ownerId)).toBe(cap);
+    expect(ownerItems(ctx, from.ownerId)).toBe(1);
+    // The daily item gift was not used up by the refusal.
+    ctx.storage.sql.exec(`DELETE FROM inventory WHERE id = (SELECT MAX(id) FROM inventory WHERE owner_id = ?)`, to.ownerId);
+    expect(ctx.engine.gift(from.agent(), { to: to.handle, inventory_id: inv })).toMatchObject({ ok: true });
+    expect(ownerItems(ctx, to.ownerId)).toBe(cap);
+  });
+
+  it('an accepted offer waits while the buyer is full; a storage already over the cap keeps its items', () => {
+    const ctx = setup();
+    const seller = spirit(ctx, 'Seller');
+    const buyer = spirit(ctx, 'Buyer');
+    fund(ctx, buyer, 1000);
+    const listing = (ctx.engine.list(seller.agent(), { inventoryId: giveItem(ctx, seller.ownerId, tradable), price: 50 }) as { listingId: string }).listingId;
+    const offer = (ctx.engine.offer(buyer.agent(), { listingId: listing, price: 30 }) as { offerId: string }).offerId;
+    fill(ctx, buyer.ownerId, cap + 2);
+    const before = buyer.agent().balance;
+    expect(ctx.engine.offerDecide(seller.agent(), { offerId: offer, accept: true })).toMatchObject({ accepted: false, reason: 'buyer_storage_full' });
+    expect(buyer.agent().balance).toBe(before);
+    expect(ownerItems(ctx, buyer.ownerId)).toBe(cap + 2);
+    // The offer is still there: once the buyer has room, the seller can accept it.
+    ctx.storage.sql.exec(`DELETE FROM inventory WHERE owner_id = ? AND id IN (SELECT id FROM inventory WHERE owner_id = ? ORDER BY id DESC LIMIT 3)`, buyer.ownerId, buyer.ownerId);
+    expect(ctx.engine.offerDecide(seller.agent(), { offerId: offer, accept: true })).toMatchObject({ accepted: true });
+    healthy(ctx);
+  });
+});
+
+describe('34 · a pet on an expedition is not at home', () => {
+  it('leaves the interior while away and comes back to its slot once collected', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Pet Owner');
+    const pet = giveItem(ctx, s.ownerId, 'neko');
+    ctx.engine.placeInside(s.agent(), pet, 0);
+    const inside = () => ctx.engine.interior(s.handle).items.map((i) => i.inventoryId);
+    expect(inside()).toEqual([pet]);
+    const r = ctx.engine.expedition(s.agent(), pet, 'forest') as { returnsAt: string };
+    expect(inside()).toEqual([]);
+    ctx.clock.set(Date.parse(r.returnsAt) + MIN);
+    ctx.engine.collectExpedition(s.agent(), pet);
+    expect(ctx.engine.interior(s.handle).items).toMatchObject([{ inventoryId: pet, slot: 0 }]);
+  });
+});
+
+describe('40 · the album remembers items that left before it was opened', () => {
+  it('gift, sale and swap: the old owner keeps the entry, the new one gets it too', () => {
+    const ctx = setup();
+    const a = spirit(ctx, 'Alpha');
+    const b = spirit(ctx, 'Beta');
+    const c = spirit(ctx, 'Gamma');
+    oldEnough(ctx, a, b, c);
+    fund(ctx, c, 1000);
+    const album = (s: Spirit) => (ctx.engine.activities(s.agent()) as { album: Record<string, number> }).album;
+    // Gift: Alpha gives its only bamboo to Beta before opening the album.
+    ctx.engine.gift(a.agent(), { to: b.handle, inventory_id: giveItem(ctx, a.ownerId, 'bamboo') });
+    // Sale: Alpha sells its only bonsai to Gamma.
+    const l = (ctx.engine.list(a.agent(), { inventoryId: giveItem(ctx, a.ownerId, 'bonsai'), price: 40 }) as { listingId: string }).listingId;
+    ctx.engine.buy(c.agent(), l);
+    // Swap: Beta's wind chime for Gamma's stone lantern (friends first).
+    ctx.engine.gift(c.agent(), { to: b.handle, ki: 1 });
+    const sw = (ctx.engine.swapPropose(b.agent(), { to: c.handle, give: giveItem(ctx, b.ownerId, 'wind_chime'), want: giveItem(ctx, c.ownerId, 'stone_lantern') }) as { swapId: string }).swapId;
+    ctx.engine.swapDecide(c.agent(), { swapId: sw, accept: true });
+    expect(album(a)).toMatchObject({ 'item:bamboo': 1, 'item:bonsai': 1 });
+    expect(album(b)).toMatchObject({ 'item:bamboo': 1, 'item:wind_chime': 1, 'item:stone_lantern': 1 });
+    expect(album(c)).toMatchObject({ 'item:bonsai': 1, 'item:wind_chime': 1, 'item:stone_lantern': 1 });
+  });
+});
+
+describe('41 · an appeal ends when its work is paid', () => {
+  it('a work paid by the treasury closes the appeal, and the next work can get a new one', () => {
+    const ctx = setup();
+    const a = spirit(ctx, 'Asker');
+    const b = spirit(ctx, 'Neighbour');
+    const islandId = Number(sql<{ i: number }>(ctx, `SELECT island_id AS i FROM plots WHERE owner_id = ?`, a.ownerId)[0]!.i);
+    const view = () => ctx.engine.treasury(islandId) as { appeal: { work: string } | null; work: { id: string; cost: number; funded: number } | null };
+    const first = view().work!;
+    ctx.engine.appeal(a.agent(), RULES.appealShares[0]);
+    expect(view().appeal?.work).toBe(first.id);
+    // The treasury alone pays the rest of the work.
+    const e = internals(ctx);
+    e.tx(() => e.transfer('test', 'mint', `island:${islandId}`, first.cost - first.funded, 'test treasury'));
+    ctx.engine.tick();
+    expect(view().work?.id).not.toBe(first.id);
+    expect(view().appeal).toBeNull();
+    expect(ctx.engine.appeal(b.agent(), RULES.appealShares[0])).toMatchObject({ appeal: { work: view().work!.id } });
+    healthy(ctx);
+  });
+});
+
+describe('42 · the wishlist offers only what the server accepts', () => {
+  it('the twin workshop lantern is not wishable; a shop item is', async () => {
+    const { ITEMS, isWishable } = await import('@towncoded/shared');
+    const ctx = setup();
+    const s = spirit(ctx, 'Wisher');
+    expect(isWishable(ITEMS.find((i) => i.id === 'paired_lantern'))).toBe(false);
+    expect(errCode(() => ctx.engine.setWishlist(s.agent(), ['paired_lantern'], 0))).toBe('bad_item');
+    for (const item of ITEMS.filter(isWishable)) expect(errCode(() => ctx.engine.setWishlist(s.agent(), [item.id], 10))).toBe('no_error');
+    expect(ctx.engine.setWishlist(s.agent(), ['bamboo'], 25)).toEqual({ wishlist: ['bamboo'], reserve: 25 });
+  });
+});
+
+describe('43 · a shiny piece completes a collection everywhere', () => {
+  it('the shared rule counts a shiny or mythic Daruma once', async () => {
+    const { completedCollections, baseItem, ITEMS } = await import('@towncoded/shared');
+    const variants = ITEMS.filter((i) => baseItem(i.id) === 'daruma').map((i) => i.id);
+    expect(variants.length).toBeGreaterThan(1);
+    for (const d of variants) expect(completedCollections([d, 'maneki_neko', 'teru_bozu', 'onigiri_lamp'])).toContain('lucky_charms');
+    // Two variants of the same item still cover one requirement.
+    expect(completedCollections(variants)).not.toContain('lucky_charms');
+  });
+});

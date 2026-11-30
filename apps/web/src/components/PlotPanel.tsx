@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { COLLECTIONS, EXPEDITION_DESTS, ITEM_BY_ID, RANKS, RULES } from '@towncoded/shared';
+import { COLLECTIONS, EXPEDITION_DESTS, ITEM_BY_ID, RANKS, RULES, baseItem } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { duration, fmt, useLang } from '../i18n';
 import { RARITY } from './feed';
@@ -54,7 +54,8 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
   const firstFree = Array.from({ length: data.decorSpots }, (_, i) => i).find((i) => !used.has(i));
   const isletSpots = data.isletSpots ?? [];
   const isletFree = isletSpots.find((i) => !used.has(i));
-  const owned = new Set(data.items.map((i) => i.item));
+  // As the shared collection rule: a shiny or mythic piece stands in for its plain item.
+  const owned = new Set(data.items.map((i) => baseItem(i.item)));
   const left = data.expeditions.perDay - data.expeditions.today;
   const placed = data.items.filter((i) => i.spot != null);
   const stored = data.items.filter((i) => i.spot == null);

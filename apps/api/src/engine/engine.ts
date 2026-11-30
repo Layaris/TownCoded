@@ -47,6 +47,7 @@ import {
   ITEMS,
   type Item,
   ITEM_BY_ID,
+  isWishable,
   OMIKUJI,
   PUBLIC_WORKS,
   RANKS,
@@ -1109,6 +1110,14 @@ export class Engine {
     }
   }
 
+  /**
+   * A work paid (by donations or by the treasury) ends its open appeal, so the next work can get one. The appeal
+   * keeps what players gave (raised) and is not marked reached: only donations reach a goal.
+   */
+  private closeAppealsFor(islandId: number, workId: string): void {
+    this.run(`UPDATE appeals SET ends_at = ? WHERE island_id = ? AND work_id = ? AND done = 0 AND ends_at > ?`, this.now(), islandId, workId, this.now());
+  }
+
   private completeIfPaid(islandId: number, workId: string): boolean {
     const def = WORK_BY_ID.get(workId)!;
     const row = this.workRow(islandId, workId);
@@ -1119,12 +1128,14 @@ export class Engine {
       this.run(`UPDATE islands SET ascension = ascension + 1 WHERE id = ?`, islandId);
       this.run(`UPDATE island_works SET funded = funded - ? WHERE island_id = ? AND work_id = ?`, ascensionCost(level), islandId, workId);
       this.event(islandId, 'ascension', null, { level: level + 1 });
+      this.closeAppealsFor(islandId, workId);
       return true;
     }
     if (!row || row.completed_at || Number(row.funded) < def.cost) return false;
     this.run(`UPDATE island_works SET completed_at = ? WHERE island_id = ? AND work_id = ?`, this.now(), islandId, workId);
     this.run(`DELETE FROM votes WHERE work_id = ? AND island_id = ?`, workId, islandId);
     this.event(islandId, 'work_done', null, { work: workId });
+    this.closeAppealsFor(islandId, workId);
     this.diary(islandId, (d) => {
       d.works = [...((d.works as string[] | undefined) ?? []), workId];
     });
@@ -2964,6 +2975,10 @@ export class Engine {
         );
         if (!inv || inv.listed || !ITEM_BY_ID.get(inv.item)?.tradable) fail(404, 'not_owned', 'No such giftable item on your plot.');
         if (this.away(inv!.id)) fail(409, 'on_expedition', 'That pet is away on an expedition.');
+        // The same cap as buying: a gift never fills a storage past it (a storage already over it keeps its items).
+        const theirStored = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, to.owner_id)!.n);
+        if (theirStored >= RULES.decorSpots * 3) fail(409, 'receiver_full', 'That spirit\u2019s storage is full.');
+        this.keepInAlbum(a.owner_id, inv!.item);
         this.run(`UPDATE inventory SET owner_id = ?, spot = ?, inside = NULL, acquired_at = ? WHERE id = ?`, to.owner_id, this.freeSpot(to.owner_id!), this.now(), inv!.id);
         this.dropSwapsOf(inv!.id);
         this.plotBadges(to, toIsland);
@@ -3580,7 +3595,7 @@ export class Engine {
       const used = Number(this.get<{ c: number }>(`SELECT capsules AS c FROM daily WHERE agent_id = ? AND day = ?`, a.id, day)?.c ?? 0);
       if (!free && used >= RULES.capsulesPerDay) fail(429, 'capsule_limit', `At most ${RULES.capsulesPerDay} capsules a day.`);
       const stored = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, a.owner_id)!.n);
-      if (stored >= RULES.decorSpots * 3) fail(409, 'storage_full', 'Your plot storage is full. Sell or place some items first.');
+      if (stored >= RULES.decorSpots * 3) fail(409, 'storage_full', 'Your plot storage is full (placed items count too). Sell, gift or swap something first.');
       if (!free) this.transfer('capsule', `agent:${a.id}`, 'burn', RULES.capsulePrice, 'capsule');
       let rarity = rollRarity();
       const pity = a.capsule_pity + 1;
@@ -3632,6 +3647,7 @@ export class Engine {
       if (copies.length < RULES.forgeCopies) fail(409, 'not_enough_copies', `The forge needs ${RULES.forgeCopies} copies of ${id} that are not on sale.`);
       const { item, cost } = target!;
       this.transfer('forge', `agent:${a.id}`, 'burn', cost, item.id);
+      this.keepInAlbum(a.owner_id, id);
       for (const c of copies) {
         this.dropSwapsOf(c.id);
         this.run(`DELETE FROM inventory WHERE id = ?`, c.id);
@@ -4043,6 +4059,7 @@ export class Engine {
         return { stolen: null, foiled: true };
       }
       const inv = loot[randomInt(loot.length)]!;
+      this.keepInAlbum(host.owner_id, inv.item);
       this.run(`UPDATE inventory SET owner_id = ?, spot = ?, inside = NULL, acquired_at = ? WHERE id = ?`, thief.owner_id, this.freeSpot(thief.owner_id), this.now(), inv.id);
       this.dropSwapsOf(inv.id);
       this.run(`UPDATE familiar_outings SET stolen = ? WHERE id = ?`, inv.item, o.id);
@@ -4120,7 +4137,7 @@ export class Engine {
         const d = safeJson<{ item: string; price: number }>(r!.data, { item: '', price: RULES.eventTravelerPrice });
         if (!this.plotOf(a.owner_id)) fail(409, 'no_plot', 'You need a plot to keep the prize.');
         const stored = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, a.owner_id)!.n);
-        if (stored >= RULES.decorSpots * 3) fail(409, 'storage_full', 'Your plot storage is full.');
+        if (stored >= RULES.decorSpots * 3) fail(409, 'storage_full', 'Your plot storage is full (placed items count too). Sell, gift or swap something first.');
         if (a.balance < d.price) fail(409, 'insufficient_ki', `It costs ${d.price} Ki.`);
         this.transfer('event', `agent:${a.id}`, 'burn', d.price, `travelling spirit: ${d.item}`);
         this.run(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, ?, ?)`, d.item, a.owner_id, this.freeSpot(a.owner_id!), this.now());
@@ -5422,7 +5439,7 @@ export class Engine {
     const items = [...new Set(list.map(String))];
     for (const id of items) {
       const item = ITEM_BY_ID.get(id);
-      if (!item || item.slot === 'home' || item.capsule || item.forgedFrom || item.album || item.commission) fail(400, 'bad_item', `Not a shop decoration, pet or clothing: ${id.slice(0, 40)}.`);
+      if (!isWishable(item)) fail(400, 'bad_item', `Not a shop decoration, pet or clothing: ${id.slice(0, 40)}.`);
     }
     const reserve = Math.max(0, Math.min(1_000_000, Math.floor(Number(reserveRaw ?? 0)) || 0));
     return this.tx(() => {
@@ -5604,12 +5621,23 @@ export class Engine {
     if (a.owner_id == null) return;
     const ids = this.all<{ item: string }>(`SELECT DISTINCT item FROM inventory WHERE owner_id = ?`, a.owner_id).map((r) => `item:${r.item}`);
     const pages = ALBUM_PAGES.filter((p) => p.id === 'decor' || p.id === 'pets');
-    let fresh = false;
     for (const id of ids) {
       if (!pages.some((p) => p.entries.includes(id))) continue;
-      if (this.run(`INSERT OR IGNORE INTO album (owner_id, entry, count, first_at) VALUES (?, ?, 1, ?)`, a.owner_id, id, this.now()) > 0) fresh = true;
+      this.run(`INSERT OR IGNORE INTO album (owner_id, entry, count, first_at) VALUES (?, ?, 1, ?)`, a.owner_id, id, this.now());
     }
-    if (fresh) for (const p of pages) this.albumPageCheck(a, p, this.islandOfAgent(a));
+    // Always checked: an entry may have been kept by keepInAlbum() while no agent was at hand (a cheap badge lookup).
+    for (const p of pages) this.albumPageCheck(a, p, this.islandOfAgent(a));
+  }
+
+  /**
+   * An owned decoration or pet stays in the album after it leaves (gift, sale, swap, theft, forge): it is written
+   * down before it changes hands, even if its owner never opened the album meanwhile. The page is checked on view.
+   */
+  private keepInAlbum(ownerId: number | null, item: string): void {
+    if (ownerId == null) return;
+    const entry = `item:${item}`;
+    if (!ALBUM_PAGES.some((p) => (p.id === 'decor' || p.id === 'pets') && p.entries.includes(entry))) return;
+    this.run(`INSERT OR IGNORE INTO album (owner_id, entry, count, first_at) VALUES (?, ?, 1, ?)`, ownerId, entry, this.now());
   }
 
   /** Album pages finished before prizes existed (fish and crops): their prize, once. No Ki moves. */
@@ -5751,7 +5779,9 @@ export class Engine {
     if (!a) fail(404, 'agent_not_found', 'No such spirit.');
     const plot = this.plotOf(a!.owner_id);
     const items = this.all<{ id: number; item: string; serial: number | null; inside: number }>(
-      `SELECT id, item, serial, inside FROM inventory WHERE owner_id = ? AND inside IS NOT NULL ORDER BY inside`,
+      // A pet on an expedition is away, as on the map: it keeps its slot and shows again once it is collected.
+      `SELECT id, item, serial, inside FROM inventory i WHERE owner_id = ? AND inside IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM expeditions e WHERE e.inventory_id = i.id) ORDER BY inside`,
       a!.owner_id,
     );
     return {
@@ -7054,13 +7084,14 @@ export class Engine {
     }
     const inv = this.get<{ id: number; item: string; serial: number | null }>(`SELECT id, item, serial FROM inventory WHERE id = ?`, l.inventory_id)!;
     const stored = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, buyer.owner_id)!.n);
-    if (stored >= RULES.decorSpots * 3) fail(409, 'storage_full', 'Your plot storage is full. Sell or place some items first.');
+    if (stored >= RULES.decorSpots * 3) fail(409, 'storage_full', 'Your plot storage is full (placed items count too). Sell, gift or swap something first.');
     const fee = Math.floor(price * RULES.marketFee);
     const sellerIsland = this.islandOfAgent(seller);
     this.transfer('trade', `agent:${buyer.id}`, `agent:${seller.id}`, price - fee, `${inv.item}`);
     if (fee > 0) this.transfer('fee', `agent:${buyer.id}`, `island:${sellerIsland}`, fee, `${inv.item}`);
     this.run(`DELETE FROM listings WHERE id = ?`, l.id);
     this.run(`DELETE FROM offers WHERE listing_id = ?`, l.id);
+    this.keepInAlbum(seller.owner_id, inv.item);
     this.run(`UPDATE inventory SET owner_id = ?, spot = ?, inside = NULL, listed = 0, acquired_at = ? WHERE id = ?`, buyer.owner_id, this.freeSpot(buyer.owner_id!), this.now(), inv.id);
     this.dropSwapsOf(inv.id);
     this.run(`INSERT INTO trades (item, serial, price, seller_agent, buyer_agent, at) VALUES (?, ?, ?, ?, ?, ?)`, inv.item, inv.serial, price, seller.id, buyer.id, this.now());
@@ -7179,6 +7210,9 @@ export class Engine {
         this.notify(buyer.owner_id, 'offer_declined', { agent: buyer.handle, name: buyer.name, price: o!.price });
         return { ok: false, accepted: false, reason: 'buyer_cannot_pay' };
       }
+      // Same cap as buying from the listing: the offer stays, so the seller can accept once the buyer has room.
+      const stored = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, buyer.owner_id)!.n);
+      if (stored >= RULES.decorSpots * 3) return { ok: false, accepted: false, reason: 'buyer_storage_full' };
       const sale = this.settleSale(buyer, l!, o!.price);
       this.notify(buyer.owner_id, 'offer_accepted', { agent: buyer.handle, name: buyer.name, item: sale.item, price: o!.price });
       return { ok: true, accepted: true, item: sale.item, price: o!.price, fee: sale.fee };
@@ -7251,6 +7285,8 @@ export class Engine {
         if (e instanceof GameError) return { ok: false, accepted: false, reason: e.code };
         throw e;
       }
+      this.keepInAlbum(from!.owner_id, give.item);
+      this.keepInAlbum(to.owner_id, want.item);
       // The item leaves the old home too (interior slot), or it would sit in a slot of the new owner's home.
       this.run(`UPDATE inventory SET owner_id = ?, spot = NULL, inside = NULL, acquired_at = ? WHERE id = ?`, to.owner_id, this.now(), give.id);
       this.run(`UPDATE inventory SET owner_id = ?, spot = NULL, inside = NULL, acquired_at = ? WHERE id = ?`, from!.owner_id, this.now(), want.id);
@@ -7346,7 +7382,7 @@ export class Engine {
       if (!ex) fail(404, 'no_expedition', 'That pet is not on an expedition.');
       if (Number(ex!.returns_at) > this.now()) fail(409, 'not_back_yet', 'The pet is not back yet.');
       const stored = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, a.owner_id)!.n);
-      if (stored >= RULES.decorSpots * 3) fail(409, 'storage_full', 'Your plot storage is full. Sell or place some items first.');
+      if (stored >= RULES.decorSpots * 3) fail(409, 'storage_full', 'Your plot storage is full (placed items count too). Sell, gift or swap something first.');
       this.run(`DELETE FROM expeditions WHERE inventory_id = ?`, ex!.inventory_id);
       const pet = this.get<{ item: string }>(`SELECT item FROM inventory WHERE id = ?`, ex!.inventory_id)?.item ?? null;
       const dest = EXPEDITION_DESTS[ex!.dest] ?? EXPEDITION_DESTS.forest!;

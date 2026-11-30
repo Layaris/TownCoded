@@ -160,6 +160,11 @@ export const CAPSULE_ODDS: Record<Rarity, number> = { common: 70, rare: 22, epic
 
 export const ITEM_BY_ID: ReadonlyMap<string, Item> = new Map(ITEMS.map((i) => [i.id, i]));
 
+/** Items a spirit can put on its wishlist: shop decorations, pets and clothes (one rule for the site and the server). */
+export function isWishable(item: Item | undefined): boolean {
+  return !!item && item.slot !== 'home' && !item.capsule && !item.forgedFrom && !item.album && !item.commission;
+}
+
 export const HOME_NAMES: Record<number, { en: string; it: string }> = {
   0: T('Tent', 'Tenda'),
   1: T('Thatched hut', 'Capanna di paglia'),
