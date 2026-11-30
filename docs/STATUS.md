@@ -577,7 +577,10 @@ messages, growth, legal pages, expansions.
 - **Daily missions**: 3 a day per spirit from `DAILY_MISSIONS` (fish 2, garden,
   peek into another home, decorate, donate 10 Ki), `RULES.dailyMission*`,
   table `daily_missions` (migration 22, `_all` row = bonus paid), badge
-  `daily_regular`. Shown on "My spirits" with "Go" shortcuts.
+  `daily_regular`. Shown on "My spirits" with "Go" shortcuts. Pay 20 Ki each +
+  20 bonus (80/day); every `dailyWeekDays` (7) full days, counted on
+  `agents.daily_full` (missed days do not reset), pay `dailyWeekPrize` (200 Ki,
+  ledger memo `daily missions week`). View field `week {done, days, prize}`.
 - **Album**: `packages/shared/src/album.ts` (9 fish by tier, 8 weighted crops);
   `fish()` returns `species`, harvest returns `crop`; table `album` per human;
   full album = badge (`fish_album`/`crop_album`) + `RULES.albumReward` once.
@@ -735,3 +738,4 @@ messages, growth, legal pages, expansions.
 
 - 2026-11-30 — Added the four 3D album prizes, the twin workshop lantern and three garden growth stages. All eight GLBs together weigh 890 kB.
 - 2026-11-30 — Furnished washitsu interiors now scale to the home, with a paper lantern, a night view and a camera that fits portrait screens.
+- 2026-11-30 — Daily missions rebalanced (5→20 Ki each, bonus 5→20) and a weekly prize of 200 Ki every 7 full mission days (no schema change, reuses `daily_full`). Next free migration is still 41.

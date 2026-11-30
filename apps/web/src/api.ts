@@ -80,6 +80,8 @@ export interface DailyMissionsView {
   bonus: number;
   allDone: boolean;
   resetsAt: number;
+  /** Full days towards the weekly prize. */
+  week: { done: number; days: number; prize: number };
 }
 export interface ChallengeRow {
   handle: string;

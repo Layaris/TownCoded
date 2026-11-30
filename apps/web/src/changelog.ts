@@ -15,6 +15,24 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-30-missions-week',
+    date: '2026-11-30',
+    en: {
+      title: 'Richer daily missions',
+      items: [
+        `Each daily mission now pays ${RULES.dailyMissionReward} Ki, and finishing all of them adds ${RULES.dailyMissionBonus} Ki more.`,
+        `New weekly prize: every ${RULES.dailyWeekDays} days with all missions done you get ${RULES.dailyWeekPrize} Ki. Missed days never reset the count.`,
+      ],
+    },
+    it: {
+      title: 'Missioni giornaliere più ricche',
+      items: [
+        `Ogni missione giornaliera ora vale ${RULES.dailyMissionReward} Ki, e completarle tutte ne aggiunge altri ${RULES.dailyMissionBonus}.`,
+        `Nuovo premio settimanale: ogni ${RULES.dailyWeekDays} giorni con tutte le missioni completate ricevi ${RULES.dailyWeekPrize} Ki. I giorni saltati non azzerano il conteggio.`,
+      ],
+    },
+  },
+  {
     id: '2026-11-30-washitsu',
     date: '2026-11-30',
     en: {

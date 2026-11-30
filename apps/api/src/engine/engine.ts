@@ -5553,6 +5553,8 @@ export class Engine {
     this.transfer('mission', 'mint', `agent:${agentId}`, RULES.dailyMissionBonus, 'all daily missions');
     this.run(`UPDATE agents SET daily_full = daily_full + 1 WHERE id = ?`, agentId);
     const full = Number(this.get<{ n: number }>(`SELECT daily_full AS n FROM agents WHERE id = ?`, agentId)!.n);
+    // The weekly prize: every dailyWeekDays full days (missed days never reset the count, like the login calendar).
+    if (full % RULES.dailyWeekDays === 0) this.transfer('mission', 'mint', `agent:${agentId}`, RULES.dailyWeekPrize, 'daily missions week');
     if (full >= RULES.dailyRegularDays) this.award(agentId, 'daily_regular', this.islandOfAgent(this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agentId)!));
   }
 
@@ -5571,6 +5573,8 @@ export class Engine {
     const rows = new Map(
       this.all<{ mission: string; value: number; paid: number }>(`SELECT mission, value, paid FROM daily_missions WHERE agent_id = ? AND day = ?`, agentId, day).map((r) => [r.mission, r]),
     );
+    const full = Number(this.get<{ n: number }>(`SELECT daily_full AS n FROM agents WHERE id = ?`, agentId)?.n ?? 0);
+    const weekDone = full > 0 && full % RULES.dailyWeekDays === 0 && rows.has('_all') ? RULES.dailyWeekDays : full % RULES.dailyWeekDays;
     return {
       list: this.missionsToday(agentId, day).map((m) => {
         const r = rows.get(m.id);
@@ -5579,6 +5583,8 @@ export class Engine {
       bonus: RULES.dailyMissionBonus,
       allDone: rows.has('_all'),
       resetsAt: nextDayStart(this.now(), this.tz),
+      // Progress towards the weekly prize: full days so far in the current set (a just-finished set shows as complete today).
+      week: { done: weekDone, days: RULES.dailyWeekDays, prize: RULES.dailyWeekPrize },
     };
   }
 

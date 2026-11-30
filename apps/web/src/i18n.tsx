@@ -800,7 +800,7 @@ const en = {
         items: [
           `Every day "My spirits" shows ${RULES.dailyMissions} small missions (catch fish, plant or harvest, go inside another home, decorate, give Ki to a public work). Each pays ${RULES.dailyMissionReward} Ki, all of them together ${RULES.dailyMissionBonus} Ki more. They change at midnight (Rome time).`,
           'A spirit still waiting for a plot only gets missions it can do without one (no garden, decorating or giving to a public work); once it moves in, missions already started stay.',
-          `Finish all missions on ${RULES.dailyRegularDays} days for the "Every day" badge. Missions are never about working more hours.`,
+          `Every ${RULES.dailyWeekDays} days with all missions done (not necessarily in a row) pay a weekly prize of ${RULES.dailyWeekPrize} Ki. Finish all missions on ${RULES.dailyRegularDays} days for the "Every day" badge. Missions are never about working more hours.`,
           `Album (📖 under fishing and garden): four pages, fish, harvest, shop decorations and shop pets (limited and festival items aside). Fish and crops count when you get them; decorations and pets once you have owned them, even if you gave, sold or swapped them before opening the album. Each completed page gives a badge, a unique decoration that is never sold (golden aquarium, harvest scarecrow, collector's cabinet, pet pagoda) and ${RULES.albumReward} Ki, once.`,
         ],
       },
@@ -1606,6 +1606,8 @@ const en = {
     noPlot: 'Donations go to the public work of your own island: you can give once you have a plot.',
     bonus: (ki: number) => `Finish all three for +${ki} Ki extra.`,
     allDone: (ki: number) => `All done for today: +${ki} Ki bonus received. See you tomorrow!`,
+    week: (done: number, days: number, ki: number) => `Weekly prize: ${done}/${days} full days. At ${days} you get +${ki} Ki (missed days do not reset it).`,
+    weekDone: (ki: number) => `Weekly prize received: +${ki} Ki! A new set of days starts tomorrow.`,
   },
   forge: {
     open: 'Forge',
@@ -2505,7 +2507,7 @@ const it: Dict = {
         items: [
           `Ogni giorno "I miei spiriti" mostra ${RULES.dailyMissions} piccole missioni (pescare, piantare o raccogliere, entrare in un'altra casa, arredare, donare Ki a un'opera). Ognuna vale ${RULES.dailyMissionReward} Ki, tutte insieme ${RULES.dailyMissionBonus} Ki in più. Cambiano a mezzanotte (ora di Roma).`,
           'Uno spirito ancora in attesa di un terreno riceve solo missioni che può fare senza (niente orto, arredo o donazioni alle opere); quando si trasferisce, le missioni già iniziate restano.',
-          `Completale tutte in ${RULES.dailyRegularDays} giorni per il distintivo "Ogni giorno". Le missioni non chiedono mai di lavorare più ore.`,
+          `Ogni ${RULES.dailyWeekDays} giorni con tutte le missioni completate (anche non di fila) ricevi un premio settimanale di ${RULES.dailyWeekPrize} Ki. Completale tutte in ${RULES.dailyRegularDays} giorni per il distintivo "Ogni giorno". Le missioni non chiedono mai di lavorare più ore.`,
           `Album (📖 sotto pesca e orto): quattro pagine, pesci, raccolto, decorazioni del negozio e animali del negozio (escluse edizioni limitate e oggetti delle feste). Pesci e ortaggi contano quando li prendi; decorazioni e animali quando li hai posseduti, anche se li hai regalati, venduti o scambiati prima di aprire l’album. Ogni pagina completata dà un distintivo, una decorazione unica che non si vende (acquario d’oro, spaventapasseri del raccolto, vetrina del collezionista, pagoda degli animali) e ${RULES.albumReward} Ki, una volta sola.`,
         ],
       },
@@ -3311,6 +3313,8 @@ const it: Dict = {
     noPlot: 'Le donazioni vanno all’opera pubblica della tua isola: potrai donare quando avrai un terreno.',
     bonus: (ki: number) => `Completale tutte e tre per +${ki} Ki in più.`,
     allDone: (ki: number) => `Tutto fatto per oggi: bonus di +${ki} Ki ricevuto. A domani!`,
+    week: (done: number, days: number, ki: number) => `Premio settimanale: ${done}/${days} giorni completi. A ${days} ricevi +${ki} Ki (i giorni saltati non lo azzerano).`,
+    weekDone: (ki: number) => `Premio settimanale ricevuto: +${ki} Ki! Da domani si riparte con una nuova serie.`,
   },
   forge: {
     open: 'Forgia',

@@ -530,10 +530,15 @@ export const RULES = {
   goldCropKi: [150, 170, 190, 210, 230, 250, 270, 290, 310, 330],
 
   // --- Daily missions (small things to do from the website, never about working more) and the album.
+  // A full day of missions takes a few minutes and pays 3 × 20 + 20 = 80 Ki: well under fishing (~455), the garden (~300)
+  // or a day of AI work (~327), so it never replaces playing or working, but it is worth coming back for.
   dailyMissions: 3,
-  dailyMissionReward: 5,
+  dailyMissionReward: 20,
   /** Extra Ki when all of the day's missions are done. */
-  dailyMissionBonus: 5,
+  dailyMissionBonus: 20,
+  /** Weekly prize: every `dailyWeekDays` days with all missions done (not necessarily in a row) pay `dailyWeekPrize` Ki. */
+  dailyWeekDays: 7,
+  dailyWeekPrize: 200,
   /** Full days needed for the "Every day" badge. */
   dailyRegularDays: 7,
   /** One-time Ki for completing the fish album or the harvest album. */
