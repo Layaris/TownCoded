@@ -2,7 +2,7 @@
 
 _Last update: 2026-11-29_
 
-The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 38 findings with reproduction steps and acceptance checks, including market transactions, clan identities, alerts, and work signals.
+The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings with reproduction steps and acceptance checks, including weekly rankings, album ownership, island appeals, market prices, and work signals.
 
 ## Done
 

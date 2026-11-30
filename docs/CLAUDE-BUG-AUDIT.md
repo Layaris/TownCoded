@@ -312,3 +312,51 @@ Audit del 30 novembre 2026 su `Layaris/TownCoded`, base `main` al commit `c62074
 **Codice.** [Stato all'apertura e registrazione](../apps/web/src/components/Inbox.tsx#L30) e [endpoint di registrazione](../apps/api/src/index.ts#L343).
 
 **Verifica della correzione.** Un errore API deve lasciare uno stato coerente e recuperabile. Verifica la ricarica quando esiste solo la sottoscrizione locale, un successivo tentativo riuscito e una sottoscrizione che era già stata registrata. Mantieni l'attivazione come scelta esplicita del giocatore.
+
+## 39. Alta — un task concluso dopo mezzanotte può togliere al vincitore il podio settimanale
+
+**Prova.** In SQLite con fuso Europe/Rome, domenica 6 dicembre due spiriti hanno accumulato rispettivamente 18 e 8 minuti validi. Il primo ha iniziato un altro task alle 23:57 e lo ha concluso lunedì alle 00:01, prima del tick. I suoi 4 minuti sono entrati nella nuova settimana. Al tick, lo spirito con 8 minuti ha ricevuto il primo posto e quello con 18 è rimasto senza premio. Il saldo complessivo dei Ki e la catena del registro sono risultati coerenti.
+
+**Codice.** Il pagamento conserva un solo contatore settimanale per spirito. Il primo accredito della nuova settimana sovrascrive il precedente, dal quale il tick legge ancora il podio. [Aggiornamento dei minuti](../apps/api/src/engine/engine.ts#L2504) e [assegnazione dei premi](../apps/api/src/engine/engine.ts#L359).
+
+**Verifica della correzione.** Prova entrambi gli ordini di esecuzione fra il primo accredito e il tick del lunedì. Il primo classificato deve ricevere il premio per i 18 minuti, il secondo per gli 8. I 4 minuti della nuova settimana devono restare validi. Ripeti il tick e verifica che distintivi e notifiche vengano assegnati una sola volta.
+
+## 40. Media — regalare un oggetto prima di aprire Attività può cancellarne la traccia nell’album
+
+**Prova.** Uno spirito ha comprato un bambù e lo ha regalato a un altro prima di aprire Attività. Al primo controllo, l’album del compratore era privo di `item:bamboo`, mentre quello del destinatario conteneva la voce. Il testo dell’album promette di ricordare ogni decorazione e animale del negozio che il giocatore ha posseduto.
+
+**Codice.** L’album ricostruisce queste pagine dagli oggetti presenti quando viene aperto il pannello. [Promessa al giocatore](../apps/web/src/i18n.tsx#L3127), [lettura delle attività](../apps/api/src/engine/engine.ts#L4311) e [sincronizzazione degli oggetti posseduti](../apps/api/src/engine/engine.ts#L5424).
+
+**Verifica della correzione.** Compra e cedi l’ultima copia prima di leggere l’album. Entrambi i proprietari devono conservarne traccia. Copri acquisto, vendita, regalo e scambio. Controlla che l’ultima voce completi la pagina e che la stessa pagina paghi una sola volta.
+
+## 41. Media — una raccolta fondi resta aperta dopo che il tesoro ha completato l’opera
+
+**Prova.** In SQLite ho aperto una raccolta da 50 Ki per i sentieri di pietra, opera da 200 Ki. Ho accreditato al tesoro dell’isola i 200 Ki mancanti come dato di prova e avviato il normale tick. I sentieri sono stati completati e l’isola è passata al progetto successivo. Il pannello del tesoro continuava a restituire la vecchia raccolta a 0/50. Un secondo residente che chiedeva di raccogliere per il nuovo progetto riceveva `appeal_open`.
+
+**Codice.** Il finanziamento automatico e le donazioni dirette seguono due percorsi. Solo la donazione diretta aggiorna la raccolta. [Spesa del tesoro](../apps/api/src/engine/engine.ts#L1064), [avanzamento della raccolta](../apps/api/src/engine/engine.ts#L5251) e [selezione della raccolta aperta](../apps/api/src/engine/engine.ts#L5196).
+
+**Verifica della correzione.** Completa l’opera con soli fondi del tesoro e poi con una combinazione di fondi e donazioni. Al completamento il progetto successivo deve poter ricevere una nuova raccolta. Mantieni distinguibili i Ki donati dai giocatori e quelli spesi dal tesoro.
+
+## 42. Bassa — la lista dei desideri propone una lanterna che il server rifiuta
+
+**Prova.** In Chromium, nella lista dei desideri del pannello Attività, compare «Lanterna delle due botteghe · 0 Ki». In SQLite, salvare `paired_lantern` tramite `setWishlist` restituisce `bad_item`. La lanterna è una ricompensa della collaborazione tra botteghe.
+
+**Codice.** [Filtro delle opzioni sul sito](../apps/web/src/components/WishlistPanel.tsx#L7), [definizione della lanterna](../packages/shared/src/catalog.ts#L100) e [validazione del motore](../apps/api/src/engine/engine.ts#L5273).
+
+**Verifica della correzione.** Ogni opzione offerta nel selettore deve superare il controllo di ammissibilità del server. Verifica la rimozione della lanterna dal selettore e il salvataggio di un comune articolo del negozio con la riserva scelta.
+
+## 43. Bassa — il pannello del terreno indica incompleta una collezione con un pezzo forgiato
+
+**Prova.** In SQLite ho preparato la collezione Portafortuna con tre pezzi normali e un Daruma brillante. La mappa restituiva la collezione completa. Sui medesimi oggetti restituiti da `tradeView`, il calcolo usato dal pannello del terreno riconosceva solo tre pezzi su quattro. La verifica ha confrontato i dati e il calcolo del componente.
+
+**Codice.** La regola condivisa riconduce varianti brillanti e mitiche all’oggetto base. Il pannello confronta gli identificatori letterali anche nella lista dei pezzi mancanti. [Regola delle collezioni](../packages/shared/src/collections.ts#L32), [collezioni della mappa](../apps/api/src/engine/engine.ts#L7522) e [pannello del terreno](../apps/web/src/components/PlotPanel.tsx#L258).
+
+**Verifica della correzione.** Apri il terreno con un Daruma normale, brillante e mitico in tre prove distinte. Il completamento e i segni di spunta devono coincidere con la mappa. Due varianti dello stesso oggetto devono continuare a coprire un solo requisito.
+
+## 44. Media — il grafico del mercato può mostrare i prezzi dell’articolo precedente
+
+**Prova.** In Chromium sul mercato locale ho trattenuto la risposta dello storico del bambù, quindi ho selezionato la lanterna di pietra. La lanterna ha mostrato la sua candela di prova da 77 Ki. All’arrivo della risposta precedente è comparsa la candela del bambù da 11 Ki, mentre il selettore e il prezzo di riferimento restavano quelli della lanterna.
+
+**Codice.** L’effetto che carica lo storico aggiorna lo stesso stato anche quando nel frattempo il giocatore ha selezionato un altro articolo. [Caricamento dello storico](../apps/web/src/pages/ExplorerPage.tsx#L172) e [riferimento e grafico dell’articolo](../apps/web/src/pages/ExplorerPage.tsx#L258).
+
+**Verifica della correzione.** Cambia articolo prima che arrivi la prima risposta. Fai terminare la vecchia richiesta per ultima, prima con dati e poi con un errore. In entrambi i casi il grafico, l’eventuale stato vuoto e il prezzo di riferimento devono appartenere all’articolo correntemente selezionato.
