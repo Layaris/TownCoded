@@ -163,7 +163,7 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
             <div key={o.offerId} className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
               <span>{p.offerFrom(o.from.name, o.price, name(o.item))}</span>
               <span className="row" style={{ gap: 4 }}>
-                <button className="btn small primary" onClick={() => act({ action: 'offerDecide', offer_id: o.offerId, accept: true })}>
+                <button className="btn small primary" onClick={() => act({ action: 'offerDecide', offer_id: o.offerId, accept: true, price: o.price })}>
                   {p.accept}
                 </button>
                 <button className="btn small" onClick={() => act({ action: 'offerDecide', offer_id: o.offerId, accept: false })}>

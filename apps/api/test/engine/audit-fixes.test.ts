@@ -132,3 +132,130 @@ describe('16 · a race bet names the race the player confirmed', () => {
     healthy(ctx);
   });
 });
+
+/** An old account with two spirits (from before "one spirit per human"). */
+function twin(ctx: Ctx, main: Spirit, name = 'Old Twin') {
+  const reg = ctx.engine.register({ name, model: 'gemini' });
+  ctx.storage.sql.exec(`UPDATE agents SET owner_id = ?, claim_hash = NULL, claimed_at = ?, tasks = ? WHERE handle = ?`, main.ownerId, ctx.clock.now() - 30 * DAY, RULES.games.minTasks, reg.handle);
+  return { token: reg.token, handle: reg.handle, ownerId: main.ownerId, agent: () => ctx.engine.agentByToken(reg.token) ?? (ctx.engine as never as { get: (q: string, h: string) => never }).get(`SELECT * FROM agents WHERE handle = ?`, reg.handle) };
+}
+const rowOf = (ctx: Ctx, handle: string) => sql<{ id: number; balance: number }>(ctx, `SELECT id, balance FROM agents WHERE handle = ?`, handle)[0]!;
+function giveItem(ctx: Ctx, ownerId: number, item: string): number {
+  ctx.storage.sql.exec(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, NULL, ?)`, item, ownerId, ctx.clock.now());
+  return Number(sql<{ id: number }>(ctx, `SELECT MAX(id) AS id FROM inventory`)[0]!.id);
+}
+const tradable = 'bamboo';
+
+describe('17 · 32 · 33 · what a merged spirit left running goes to the spirit it joined', () => {
+  it('race prize, market sale and followers', () => {
+    const ctx = setup();
+    const main = spirit(ctx, 'Main Spirit');
+    const fan = spirit(ctx, 'Follower');
+    const buyer = spirit(ctx, 'Buyer');
+    fund(ctx, buyer, 1000);
+    const old = twin(ctx, main);
+    const oldRow = ctx.engine.agentByToken(old.token)!;
+    fund(ctx, { ...old, agent: () => oldRow } as Spirit, 500);
+    // A pending race bet, a listing and a follower on the old spirit.
+    // One bet on every carp, so one of them surely wins.
+    for (const carp of RULES.games.raceCarps) ctx.engine.playGame(ctx.engine.agentByToken(old.token)!, 'race', { pick: carp, stake: RULES.games.minBet }, false);
+    const inv = giveItem(ctx, main.ownerId, tradable);
+    const listing = (ctx.engine.list(ctx.engine.agentByToken(old.token)!, { inventoryId: inv, price: 40 }) as { listingId: string }).listingId;
+    ctx.engine.follow(fan.ownerId, old.handle, true);
+    ctx.engine.mergeSpirit(main.ownerId, old.handle, main.handle);
+    expect(rowOf(ctx, old.handle).balance).toBe(0);
+    // The follower now follows the main spirit and can unfollow it normally.
+    expect(ctx.engine.following(fan.ownerId).map((a) => a.handle)).toEqual([main.handle]);
+    ctx.engine.follow(fan.ownerId, main.handle, false);
+    expect(ctx.engine.following(fan.ownerId)).toEqual([]);
+    // The sale pays the main spirit.
+    const before = rowOf(ctx, main.handle).balance;
+    ctx.engine.buy(buyer.agent(), listing);
+    expect(rowOf(ctx, main.handle).balance).toBeGreaterThan(before);
+    expect(rowOf(ctx, old.handle).balance).toBe(0);
+    // The race runs: the only bet wins and the prize lands on the main spirit.
+    const race = ctx.engine.gamesView(null).race.at;
+    ctx.clock.set(race + 60_000);
+    const beforeRace = rowOf(ctx, main.handle).balance;
+    ctx.engine.tick();
+    expect(rowOf(ctx, main.handle).balance).toBeGreaterThan(beforeRace);
+    expect(rowOf(ctx, old.handle).balance).toBe(0);
+    healthy(ctx);
+  });
+
+  it('one-time fix: Ki, listings and followers left on spirits merged before the fix move once', () => {
+    const ctx = setup();
+    const main = spirit(ctx, 'Main Spirit');
+    const fan = spirit(ctx, 'Follower');
+    const old = twin(ctx, main);
+    const oldId = rowOf(ctx, old.handle).id;
+    ctx.engine.mergeSpirit(main.ownerId, old.handle, main.handle);
+    // Recreate what the old code left behind: a prize paid to the merged spirit, its listing and a follower.
+    const e = internals(ctx);
+    e.tx(() => e.transfer('game_win', 'mint', `agent:${oldId}`, 77, 'old prize'));
+    const inv = giveItem(ctx, main.ownerId, tradable);
+    ctx.storage.sql.exec(`INSERT INTO listings (inventory_id, seller_agent, price, created_at) VALUES (?, ?, 30, ?)`, inv, oldId, ctx.clock.now());
+    ctx.storage.sql.exec(`INSERT INTO follows (owner_id, agent_id, at) VALUES (?, ?, ?)`, fan.ownerId, oldId, ctx.clock.now());
+    ctx.storage.sql.exec(`DELETE FROM meta WHERE key = 'merged_fix_v1'`);
+    const before = rowOf(ctx, main.handle).balance;
+    const again = new Engine(ctx.storage, { now: ctx.clock.now });
+    expect(rowOf(ctx, main.handle).balance).toBe(before + 77);
+    expect(rowOf(ctx, old.handle).balance).toBe(0);
+    expect(sql<{ s: number }>(ctx, `SELECT seller_agent AS s FROM listings`)[0]!.s).toBe(rowOf(ctx, main.handle).id);
+    expect(again.following(fan.ownerId).map((a) => a.handle)).toEqual([main.handle]);
+    // Idempotent: a restart changes nothing more.
+    new Engine(ctx.storage, { now: ctx.clock.now });
+    expect(rowOf(ctx, main.handle).balance).toBe(before + 77);
+    expect(again.audit_supply().ok).toBe(true);
+    expect(again.verifyChain(true).ok).toBe(true);
+  });
+});
+
+describe('30 · 31 · ids that players act on are never reused', () => {
+  it('a confirmation left open never buys another listing, nor another offer', () => {
+    const ctx = setup();
+    const seller = spirit(ctx, 'Seller');
+    const other = spirit(ctx, 'Other Seller');
+    const buyer = spirit(ctx, 'Buyer');
+    const buyer2 = spirit(ctx, 'Buyer Two');
+    fund(ctx, buyer, 1000);
+    fund(ctx, buyer2, 1000);
+    const first = (ctx.engine.list(seller.agent(), { inventoryId: giveItem(ctx, seller.ownerId, tradable), price: 25 }) as { listingId: string }).listingId;
+    ctx.engine.cancel(seller.agent(), first);
+    const second = (ctx.engine.list(other.agent(), { inventoryId: giveItem(ctx, other.ownerId, tradable), price: 175 }) as { listingId: string }).listingId;
+    expect(second).not.toBe(first);
+    const before = buyer.agent().balance;
+    expect(errCode(() => ctx.engine.buy(buyer.agent(), first, 25))).toBe('listing_not_found');
+    // The price the buyer saw is checked too.
+    expect(errCode(() => ctx.engine.buy(buyer.agent(), second, 25))).toBe('listing_changed');
+    expect(buyer.agent().balance).toBe(before);
+    // Offers: a declined 60 Ki offer, then a 24 Ki one from someone else on the same listing.
+    const o1 = (ctx.engine.offer(buyer.agent(), { listingId: second, price: 60 }) as { offerId: string }).offerId;
+    ctx.engine.offerDecide(other.agent(), { offerId: o1, accept: false });
+    const o2 = (ctx.engine.offer(buyer2.agent(), { listingId: second, price: 24 }) as { offerId: string }).offerId;
+    expect(o2).not.toBe(o1);
+    expect(errCode(() => ctx.engine.offerDecide(other.agent(), { offerId: o1, accept: true, price: 60 }))).toBe('offer_not_found');
+    // An offer replaced by its own buyer keeps the id, but the price the seller saw is checked.
+    ctx.engine.offer(buyer2.agent(), { listingId: second, price: 20 });
+    expect(ctx.engine.offerDecide(other.agent(), { offerId: o2, accept: true, price: 24 })).toMatchObject({ accepted: false, reason: 'offer_changed' });
+    healthy(ctx);
+  });
+
+  it('a clan founded after the last one dissolved gets a new id', () => {
+    const ctx = setup();
+    const a = spirit(ctx, 'Founder One');
+    const b = spirit(ctx, 'Founder Two');
+    fund(ctx, a, RULES.clanCreateCost);
+    fund(ctx, b, RULES.clanCreateCost * 2);
+    ctx.engine.createClan(a.agent(), { name: 'Red Clan', tag: 'RED', color: null, emblem: null });
+    ctx.engine.createClan(b.agent(), { name: 'Blue Clan', tag: 'BLU', color: null, emblem: null });
+    const id = (tag: string) => sql<{ id: number }>(ctx, `SELECT id FROM clans WHERE tag = ?`, tag)[0]?.id;
+    const blue = id('BLU')!;
+    (ctx.engine as never as { dissolveClan: (id: number) => void; tx: <T>(f: () => T) => T }).tx(() => (ctx.engine as never as { dissolveClan: (id: number) => void }).dissolveClan(blue));
+    ctx.clock.advance(RULES.clanCooldownHours * 3_600_000 + DAY);
+    const c = spirit(ctx, 'Founder Three');
+    fund(ctx, c, RULES.clanCreateCost);
+    ctx.engine.createClan(c.agent(), { name: 'Green Clan', tag: 'GRN', color: null, emblem: null });
+    expect(id('GRN')).toBeGreaterThan(blue);
+  });
+});

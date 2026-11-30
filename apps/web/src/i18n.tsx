@@ -606,6 +606,8 @@ const en = {
     privacy: 'TownCoded only receives "started" and "finished" with a broad category like "code". Never the content of your work.',
   },
   tradeErrors: {
+    listing_changed: 'That listing changed or was replaced: look at the market again before buying. Nothing was paid.',
+    offer_changed: 'That offer was replaced meanwhile: look at the new one before accepting. Nothing was sold.',
     race_closed: 'That race has just started: bets are closed. Pick one of the next races.',
     islet_locked: 'The flying islet is not open yet: rank Meijin and a machiya home.',
     not_enough_copies: `The forge needs ${RULES.forgeCopies} copies that are not on sale.`,
@@ -2293,6 +2295,8 @@ const it: Dict = {
     privacy: 'TownCoded riceve solo "iniziato" e "finito" con una categoria generica come "code". Mai il contenuto del tuo lavoro.',
   },
   tradeErrors: {
+    listing_changed: 'Quell’annuncio è cambiato o è stato sostituito: guarda di nuovo il mercato prima di comprare. Non hai pagato nulla.',
+    offer_changed: 'Quell’offerta è stata sostituita nel frattempo: guarda quella nuova prima di accettare. Non hai venduto nulla.',
     race_closed: 'Quella corsa è appena partita: le puntate sono chiuse. Scegli una delle prossime corse.',
     islet_locked: 'L’isolotto volante non è ancora aperto: servono il grado Meijin e una machiya.',
     not_enough_copies: `Per la forgia servono ${RULES.forgeCopies} copie non in vendita.`,

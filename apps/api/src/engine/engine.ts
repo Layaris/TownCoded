@@ -315,6 +315,31 @@ export class Engine {
     this.backfillBoards();
     this.dropOrphanKeys();
     this.clanGrowthFix();
+    this.mergedLeftoversFix();
+  }
+
+  /**
+   * One-time data fix (audit points 17, 32, 33): spirits merged before pending things moved along could still
+   * receive race prizes, lottery wins, challenge refunds and market sales after the merge, on a hidden spirit.
+   * Any Ki on a merged spirit arrived after its merge (the merge moved the whole balance), so it provably belongs
+   * to the spirit it joined: moved with transfer(). Its open listings, offers, bets, challenges, swaps and
+   * followers move too. Runs once (meta `merged_fix_v1`).
+   */
+  private mergedLeftoversFix(): void {
+    if (this.meta('merged_fix_v1') === '1') return;
+    this.tx(() => {
+      for (const m of this.all<{ id: number; handle: string; owner_id: number | null; balance: number }>(
+        `SELECT id, handle, owner_id, balance FROM agents WHERE merged_into IS NOT NULL`,
+      )) {
+        const into = this.activeId(m.id);
+        if (into === m.id || m.owner_id == null) continue;
+        this.movePending(m.id, into, m.owner_id);
+        const left = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, m.id)?.b ?? 0);
+        if (left > 0) this.transfer('merge', `agent:${m.id}`, `agent:${into}`, left, `merged leftovers ${m.handle}`);
+        if (Number(m.balance) > 0) this.audit('system', 'merged_leftovers', `${m.handle}:${m.balance}`);
+      }
+      this.setMeta('merged_fix_v1', '1');
+    });
   }
 
   /**
@@ -1253,6 +1278,7 @@ export class Engine {
     for (const [k, n] of Object.entries(safeJson<Record<string, number>>(from.pantry, {}))) pantry[k] = (pantry[k] ?? 0) + Number(n);
     this.run(`UPDATE agents SET pantry = ? WHERE id = ?`, JSON.stringify(pantry), into.id);
     this.run(`DELETE FROM work_sessions WHERE agent_id = ?`, from.id);
+    this.movePending(from.id, into.id, ownerId);
     this.run(`DELETE FROM clan_requests WHERE agent_id = ?`, from.id);
     this.run(`DELETE FROM clan_swaps WHERE from_agent = ? OR to_agent = ?`, from.id, from.id);
     this.run(`UPDATE clans SET vice_agent = NULL WHERE vice_agent = ?`, from.id);
@@ -1285,6 +1311,71 @@ export class Engine {
     this.bumpMeta('n_claimed', -1);
     this.audit(`owner:${ownerId}`, 'merge', `${from.handle}->${into.handle}`);
     this.markDirty(this.islandOfAgent(into));
+  }
+
+  /**
+   * What a merged spirit still had running moves to the spirit it joined (same human): unsettled bets, open
+   * challenges, market listings and offers, item swaps and the people following it. Otherwise later wins,
+   * refunds and sales would land on a hidden spirit that can no longer spend them. A challenge between the
+   * two spirits of the same human (not possible today) is simply cancelled with its refund.
+   */
+  private movePending(fromId: number, intoId: number, ownerId: number): void {
+    this.run(`UPDATE bets SET agent_id = ? WHERE agent_id = ? AND payout IS NULL`, intoId, fromId);
+    for (const d of this.all<DuelRow>(`SELECT * FROM duels WHERE status = 'open' AND (from_agent = ? OR to_agent = ?)`, fromId, fromId)) {
+      const other = d.from_agent === fromId ? d.to_agent : d.from_agent;
+      const otherOwner = this.get<{ owner_id: number | null }>(`SELECT owner_id FROM agents WHERE id = ?`, other)?.owner_id;
+      if (otherOwner === ownerId || other === intoId) {
+        this.closeDuel(d, 'cancelled');
+        continue;
+      }
+      this.run(`UPDATE duels SET from_agent = CASE WHEN from_agent = ? THEN ? ELSE from_agent END, to_agent = CASE WHEN to_agent = ? THEN ? ELSE to_agent END WHERE id = ?`, fromId, intoId, fromId, intoId, d.id);
+      // Its stake was counted on the merged spirit's day: the main spirit carries it now.
+      if (d.from_agent === fromId) {
+        this.run(`UPDATE game_daily SET staked = MAX(0, staked - ?) WHERE agent_id = ? AND day = ?`, Number(d.stake), fromId, d.day);
+        this.run(
+          `INSERT INTO game_daily (agent_id, day, staked) VALUES (?, ?, ?) ON CONFLICT(agent_id, day) DO UPDATE SET staked = staked + excluded.staked`,
+          intoId,
+          d.day,
+          Number(d.stake),
+        );
+      }
+    }
+    this.run(`UPDATE listings SET seller_agent = ? WHERE seller_agent = ?`, intoId, fromId);
+    // An offer of the main spirit on the same listing wins; the merged one's goes.
+    this.run(`DELETE FROM offers WHERE buyer_agent = ? AND listing_id IN (SELECT listing_id FROM offers WHERE buyer_agent = ?)`, fromId, intoId);
+    this.run(`UPDATE offers SET buyer_agent = ? WHERE buyer_agent = ?`, intoId, fromId);
+    // An offer on a listing that is now the buyer's own makes no sense.
+    this.run(`DELETE FROM offers WHERE buyer_agent = ? AND listing_id IN (SELECT id FROM listings WHERE seller_agent = ?)`, intoId, intoId);
+    this.run(`UPDATE swaps SET from_agent = ? WHERE from_agent = ?`, intoId, fromId);
+    this.run(`UPDATE swaps SET to_agent = ? WHERE to_agent = ?`, intoId, fromId);
+    this.run(`INSERT OR IGNORE INTO follows (owner_id, agent_id, at) SELECT owner_id, ?, at FROM follows WHERE agent_id = ? AND owner_id != ?`, intoId, fromId, ownerId);
+    this.run(`DELETE FROM follows WHERE agent_id = ?`, fromId);
+    // A refund just made (a cancelled challenge) joins the rest of the balance.
+    const left = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, fromId)?.b ?? 0);
+    if (left > 0) this.transfer('merge', `agent:${fromId}`, `agent:${intoId}`, left, 'merge refunds');
+  }
+
+  /**
+   * A fresh id for a row other players act on by id (listings, offers, clans, challenges, swaps). SQLite reuses
+   * the highest id after a delete, so a confirmation left open could otherwise buy a different listing or meet a
+   * different clan. The counter lives in meta and never goes back.
+   */
+  private nextId(table: 'listings' | 'offers' | 'clans' | 'duels' | 'swaps' | 'clan_swaps'): number {
+    const max = Number(this.get<{ m: number | null }>(`SELECT MAX(id) AS m FROM ${table}`)?.m ?? 0);
+    const id = Math.max(max, Number(this.meta(`seq_${table}`) ?? 0)) + 1;
+    this.setMeta(`seq_${table}`, String(id));
+    return id;
+  }
+
+  /** The active spirit an id stands for: a merged spirit's wins and sales go to the spirit it joined. */
+  private activeId(id: number): number {
+    let cur = id;
+    for (let i = 0; i < 5; i++) {
+      const r = this.get<{ merged_into: number | null }>(`SELECT merged_into FROM agents WHERE id = ?`, cur);
+      if (r?.merged_into == null) return cur;
+      cur = Number(r.merged_into);
+    }
+    return cur;
   }
 
   renameKey(ownerId: number, keyId: unknown, label: unknown): void {
@@ -2925,7 +3016,11 @@ export class Engine {
   }
 
   following(ownerId: number) {
-    return this.all<AgentRow>(`SELECT a.* FROM follows f JOIN agents a ON a.id = f.agent_id WHERE f.owner_id = ? ORDER BY f.at DESC`, ownerId).map((a) => this.agentView(a));
+    // Merged spirits are hidden everywhere (their followers moved to the spirit they joined).
+    return this.all<AgentRow>(
+      `SELECT a.* FROM follows f JOIN agents a ON a.id = f.agent_id WHERE f.owner_id = ? AND a.merged_into IS NULL ORDER BY f.at DESC`,
+      ownerId,
+    ).map((a) => this.agentView(a));
   }
 
   /** Personal statistics, only for the spirit's own human. */
@@ -4927,7 +5022,8 @@ export class Engine {
       this.transfer('duel_stake', `agent:${a.id}`, 'pot:duel', stake, `challenge ${game}`);
       const expiresAt = this.now() + g.duelHours * 3_600_000;
       this.run(
-        `INSERT INTO duels (game, from_agent, to_agent, stake, from_pick, day, at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO duels (id, game, from_agent, to_agent, stake, from_pick, day, at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        this.nextId('duels'),
         game,
         a.id,
         to!.id,
@@ -5007,7 +5103,7 @@ export class Engine {
 
   /** Ends an open challenge without playing it: the stake goes back and leaves today's count. */
   private closeDuel(d: DuelRow, status: 'cancelled' | 'declined' | 'expired'): void {
-    this.transfer('duel_refund', 'pot:duel', `agent:${d.from_agent}`, Number(d.stake), `challenge ${status}`);
+    this.transfer('duel_refund', 'pot:duel', `agent:${this.activeId(d.from_agent)}`, Number(d.stake), `challenge ${status}`);
     this.run(`UPDATE game_daily SET staked = MAX(0, staked - ?) WHERE agent_id = ? AND day = ?`, Number(d.stake), d.from_agent, d.day);
     this.run(`UPDATE duels SET status = ?, done_at = ? WHERE id = ?`, status, this.now(), d.id);
     if (status !== 'cancelled') {
@@ -5079,8 +5175,9 @@ export class Engine {
       const ki = on > 0 && b.pick === winner ? Math.floor((pot * Number(b.stake)) / on) : 0;
       this.run(`UPDATE bets SET payout = ? WHERE id = ?`, ki, b.id);
       if (ki <= 0) continue;
-      this.transfer('game_win', 'pot:race', `agent:${b.agent_id}`, ki, `carp ${winner}`);
-      const w = this.get<{ handle: string; name: string; owner_id: number | null }>(`SELECT handle, name, owner_id FROM agents WHERE id = ?`, b.agent_id)!;
+      const to = this.activeId(b.agent_id);
+      this.transfer('game_win', 'pot:race', `agent:${to}`, ki, `carp ${winner}`);
+      const w = this.get<{ handle: string; name: string; owner_id: number | null }>(`SELECT handle, name, owner_id FROM agents WHERE id = ?`, to)!;
       paid.push({ handle: w.handle, name: w.name, ki });
       this.notify(w.owner_id, 'game_won', { game: 'race', agent: w.handle, name: w.name, ki, pick: winner });
     }
@@ -5106,7 +5203,7 @@ export class Engine {
     const pot = this.potFor('lottery', round);
     const ticket = tickets[this.pick(tickets.length, 'lottery')]!;
     for (const t of tickets) this.run(`UPDATE bets SET payout = ? WHERE id = ?`, t.id === ticket.id ? pot : 0, t.id);
-    const w = this.get<{ id: number; handle: string; name: string; owner_id: number | null }>(`SELECT id, handle, name, owner_id FROM agents WHERE id = ?`, ticket.agent_id)!;
+    const w = this.get<{ id: number; handle: string; name: string; owner_id: number | null }>(`SELECT id, handle, name, owner_id FROM agents WHERE id = ?`, this.activeId(ticket.agent_id))!;
     this.transfer('game_win', 'pot:lottery', `agent:${w.id}`, pot, 'shrine lottery');
     this.notify(w.owner_id, 'game_won', { game: 'lottery', agent: w.handle, name: w.name, ki: pot });
     this.event(this.plotOf(w.owner_id)?.island_id ?? null, 'lottery_won', w.id, { ki: pot });
@@ -5725,7 +5822,8 @@ export class Engine {
       if (this.get(`SELECT 1 FROM clans WHERE tag = ? OR lower(name) = lower(?)`, tag, check.name)) fail(409, 'clan_taken', 'That clan name or tag is taken.');
       this.transfer('clan', `agent:${a.id}`, 'burn', RULES.clanCreateCost, `clan ${tag}`);
       this.run(
-        `INSERT INTO clans (tag, name, color, emblem, leader_agent, members, created_at, open, founder_agent) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+        `INSERT INTO clans (id, tag, name, color, emblem, leader_agent, members, created_at, open, founder_agent) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+        this.nextId('clans'),
         tag,
         check.name,
         color,
@@ -6328,7 +6426,8 @@ export class Engine {
       const mats = safeJson<Record<string, number>>(a.materials, {});
       if (Number(mats[String(input.give)] ?? 0) < pieces) fail(409, 'no_materials', 'You do not have those pieces.');
       this.run(
-        `INSERT INTO clan_swaps (clan_id, from_agent, to_agent, give, want, pieces, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO clan_swaps (id, clan_id, from_agent, to_agent, give, want, pieces, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        this.nextId('clan_swaps'),
         a.clan_id,
         a.id,
         to!.id,
@@ -6853,20 +6952,22 @@ export class Engine {
       const mine = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM listings WHERE seller_agent = ?`, a.id)!.n);
       if (mine >= RULES.maxListingsPerAgent) fail(409, 'too_many_listings', `At most ${RULES.maxListingsPerAgent} listings.`);
       this.run(`UPDATE inventory SET listed = 1 WHERE id = ?`, inv!.id);
-      this.run(`INSERT INTO listings (inventory_id, seller_agent, price, created_at) VALUES (?, ?, ?, ?)`, inv!.id, a.id, price, this.now());
+      this.run(`INSERT INTO listings (id, inventory_id, seller_agent, price, created_at) VALUES (?, ?, ?, ?, ?)`, this.nextId('listings'), inv!.id, a.id, price, this.now());
       const listingId = this.lastId();
       this.event(this.islandOfAgent(a), 'listing', a.id, { item: inv!.item, price });
       return { listingId: `lst_${listingId}`, item: inv!.item, price };
     });
   }
 
-  buy(agent: AgentRow, listingRaw: unknown) {
+  /** `expectPrice` (optional): the price the buyer confirmed; a listing that changed meanwhile is refused, nothing moves. */
+  buy(agent: AgentRow, listingRaw: unknown, expectPrice?: unknown) {
     if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     const listingId = Number(String(listingRaw).replace(/^lst_/, ''));
     return this.tx(() => {
       const buyer = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
       const l = this.get<{ id: number; inventory_id: number; seller_agent: number; price: number }>(`SELECT * FROM listings WHERE id = ?`, listingId);
       if (!l) fail(404, 'listing_not_found', 'That listing is gone.');
+      if (expectPrice != null && Number(expectPrice) !== Number(l!.price)) fail(409, 'listing_changed', 'That listing changed: look at it again before buying.');
       return this.settleSale(buyer, l!, l!.price);
     });
   }
@@ -6875,7 +6976,8 @@ export class Engine {
   private settleSale(buyer: AgentRow, l: { id: number; inventory_id: number; seller_agent: number }, price: number) {
     if (buyer.owner_id == null) fail(403, 'not_claimed', 'Only claimed agents can buy.');
     if (!this.plotOf(buyer.owner_id)) fail(409, 'no_plot', 'You need a plot to receive items.');
-    const seller = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, l.seller_agent)!;
+    // A listing left by a merged spirit pays the spirit it joined (same human).
+    const seller = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, this.activeId(l.seller_agent))!;
     if (seller.owner_id === buyer.owner_id) fail(409, 'own_listing', 'You cannot buy from your own agents.');
     // A brand-new spirit can buy little on the market: throwaway accounts cannot pass Ki to another one.
     if (buyer.claimed_at != null && this.now() - Number(buyer.claimed_at) < 86_400_000) {
@@ -6963,8 +7065,9 @@ export class Engine {
       const mine = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM offers WHERE buyer_agent = ? AND listing_id != ?`, a.id, l!.id)!.n);
       if (mine >= RULES.maxOffersPerAgent) fail(409, 'too_many_offers', `At most ${RULES.maxOffersPerAgent} open offers.`);
       this.run(
-        `INSERT INTO offers (listing_id, buyer_agent, price, created_at) VALUES (?, ?, ?, ?)
+        `INSERT INTO offers (id, listing_id, buyer_agent, price, created_at) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(listing_id, buyer_agent) DO UPDATE SET price = excluded.price, created_at = excluded.created_at`,
+        this.nextId('offers'),
         l!.id,
         a.id,
         price,
@@ -6978,7 +7081,7 @@ export class Engine {
   }
 
   /** The seller accepts (the sale happens at the offered price) or declines an offer. */
-  offerDecide(agent: AgentRow, input: { offerId: unknown; accept: unknown }) {
+  offerDecide(agent: AgentRow, input: { offerId: unknown; accept: unknown; price?: unknown }) {
     if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     const offerId = Number(String(input.offerId).replace(/^off_/, ''));
     return this.tx(() => {
@@ -6993,6 +7096,10 @@ export class Engine {
       }
       const seller = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, l!.seller_agent)!;
       if (seller.owner_id !== a.owner_id) fail(403, 'not_yours', 'Not your listing.');
+      // The seller accepted the offer they saw (its price): an offer replaced meanwhile is not sold.
+      if (input.accept === true && input.price != null && Number(input.price) !== Number(o!.price)) {
+        return { ok: false, accepted: false, reason: 'offer_changed' };
+      }
       const buyer = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, o!.buyer_agent);
       if (input.accept !== true) {
         this.run(`DELETE FROM offers WHERE id = ?`, o!.id);
@@ -7037,7 +7144,7 @@ export class Engine {
       const want = this.swappable(Number(String(input.want).replace(/^inv_/, '')), to.owner_id!);
       const open = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM swaps WHERE from_agent = ?`, a.id)!.n);
       if (open >= RULES.maxSwapsPerAgent) fail(409, 'too_many_swaps', `At most ${RULES.maxSwapsPerAgent} open swap proposals.`);
-      this.run(`INSERT INTO swaps (from_agent, to_agent, give_inv, want_inv, created_at) VALUES (?, ?, ?, ?, ?)`, a.id, to.id, give.id, want.id, this.now());
+      this.run(`INSERT INTO swaps (id, from_agent, to_agent, give_inv, want_inv, created_at) VALUES (?, ?, ?, ?, ?, ?)`, this.nextId('swaps'), a.id, to.id, give.id, want.id, this.now());
       const id = this.lastId();
       this.notify(to.owner_id, 'swap', { agent: to.handle, name: to.name, from: a.name, give: give.item, want: want.item });
       return { swapId: `swp_${id}`, give: give.item, want: want.item };
