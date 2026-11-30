@@ -1,6 +1,8 @@
 # TownCoded — audit da verificare e correggere con Claude Code
 
-Audit del 30 novembre 2026 su `Layaris/TownCoded`, base `main` al commit `c62074c`. Il ramo di consegna contiene il rapporto, con le correzioni da fare nel ramo di lavoro di Claude. Le verifiche che modificano lo stato del gioco vanno eseguite su SQLite di test o sul Worker locale.
+**Consegna attuale per Claude.** Parti dal [secondo audit](#secondo-audit-dopo-la-pr-36). I punti 1–44 documentano il primo giro, confluito in `main` con la [PR 36](https://github.com/Layaris/TownCoded/pull/36). Gli esiti di quel giro sono in [CLAUDE-BUG-AUDIT-ESITI.md](CLAUDE-BUG-AUDIT-ESITI.md).
+
+Il primo audit è del 30 novembre 2026 su `Layaris/TownCoded`, base `main` al commit `c62074c`. Il ramo di consegna contiene il rapporto, con le correzioni da fare nel ramo di lavoro di Claude. Le verifiche che modificano lo stato del gioco vanno eseguite su SQLite di test o sul Worker locale.
 
 ## Consegna
 
@@ -360,3 +362,212 @@ Audit del 30 novembre 2026 su `Layaris/TownCoded`, base `main` al commit `c62074
 **Codice.** L’effetto che carica lo storico aggiorna lo stesso stato anche quando nel frattempo il giocatore ha selezionato un altro articolo. [Caricamento dello storico](../apps/web/src/pages/ExplorerPage.tsx#L172) e [riferimento e grafico dell’articolo](../apps/web/src/pages/ExplorerPage.tsx#L258).
 
 **Verifica della correzione.** Cambia articolo prima che arrivi la prima risposta. Fai terminare la vecchia richiesta per ultima, prima con dati e poi con un errore. In entrambi i casi il grafico, l’eventuale stato vuoto e il prezzo di riferimento devono appartenere all’articolo correntemente selezionato.
+
+## Secondo audit dopo la PR 36
+
+Revisione iniziale `1e6cb62`. Durante l’audit è entrato in `main` anche il cortile dei clan. La revisione di riferimento per questa consegna è `542e1a9`. Le prove usano database SQLite in memoria, un Worker locale e Chromium. Le date di dicembre nei singoli casi sono date simulate nel fuso del gioco, Europe/Rome.
+
+**Come procedere.** Riproduci ogni caso sull’ultimo `main` prima di modificarlo. Le priorità alte riguardano addebiti diversi da quelli confermati, progressi, premi o segnali di lavoro persi. Usa i casi di controllo indicati per distinguere il difetto da un comportamento previsto. Per un intervento su dati esistenti verifica l’idempotenza e conserva il registro dei Ki. Per ogni punto annota l’esito, la revisione e il test eseguito nel rapporto degli esiti. Dal punto 45 al 75 ci sono 29 difetti riprodotti, un controllo automatico inefficace (66) e una misura di bilanciamento (65).
+
+### 45. Alta — dopo l’aggiornamento degli hook un turno Codex può iniziare due volte
+
+**Prova.** Ho eseguito in una directory temporanea il generatore cloud del commit `c62074c`, poi quello attuale. Il secondo ha installato `UserPromptSubmit` e `Stop`, ma ha lasciato in `AGENTS.md` la regola precedente. Simulando un turno, il destinatario locale ha registrato uno `start` nativo e uno manuale con etichette diverse. Ripassando i due eventi al motore, mi sono ritrovato con due sessioni aperte per lo stesso turno. Un’installazione pulita contiene il controllo di freschezza che manca nel file aggiornato. [Generatore cloud](../apps/web/src/cloudScripts.ts#L51)
+
+**Accettazione.** Installa sopra un vero file della revisione precedente, con istruzioni dell’utente prima e dopo il blocco. Ripeti l’installazione. Le istruzioni personali devono restare e un turno deve aprire e chiudere una sola sessione. Verifica anche una macchina che usa soltanto la regola manuale.
+
+### 46. Alta — l’attività degli hook di una chat può impedire la chiusura di un’altra
+
+**Prova.** Ho eseguito la regola manuale attuale e lo script nativo con un finto destinatario HTTP 200. La chat A apre una sessione manuale. Prima che finisca, la chat B invia in modo nativo inizio e fine sulla stessa macchina. All’uscita di A il destinatario aveva tre eventi, `A start`, `B start`, `B end`. Il file comune `hooks-on-codex`, aggiornato da B, aveva fatto saltare la fine di A. Ripassando i tre eventi al motore, restava una sessione aperta e il personaggio risultava al lavoro. Il caso riguarda chat che condividono quella directory. [Regola manuale](../apps/web/src/cloudScripts.ts#L30) · [Scrittura del segnale di freschezza](../packages/shared/src/hooks.ts#L90)
+
+**Accettazione.** Due chat sovrapposte, con hook nativi attivi solo nella seconda, devono produrre una coppia inizio/fine ciascuna. Prova anche l’ordine inverso e il caso in cui gli hook funzionino per entrambe. Si può verificare tutto con un destinatario locale e credenziali fittizie.
+
+### 47. Alta — la guerra settimanale tra clan può saltare senza spettatori
+
+**Prova.** Ho creato due clan lunedì e fatto lavorare un membro per 20 minuti. Ho eseguito il tick ogni giorno fino al lunedì seguente. Senza aprire il dettaglio di un clan il risultato della settimana era assente e il registro non conteneva il premio. Con gli stessi dati e una sola visita al clan nella prima settimana è risultata una vittoria e il membro ha ricevuto 30 Ki. Il punto 8 storico copriva il torneo a eliminazione. [Creazione delle coppie e chiusura delle guerre](../apps/api/src/engine/engine.ts#L3836)
+
+**Accettazione.** Il solo cron deve produrre lo stesso abbinamento, risultato e accredito del caso con spettatore. Ripetere il tick deve lasciare un solo premio. Copri anche una settimana con un solo clan.
+
+### 48. Alta — un vecchio database può ancora assegnare a un nuovo clan una guerra storica
+
+**Prova.** Ho creato il database col motore reale di `c62074c`. I clan AAA e BBB hanno ricevuto una guerra. Ho sciolto BBB, che aveva l’ID massimo 2. Dopo aver aperto lo stesso database con il motore attuale, ho fondato CCC. CCC ha ricevuto l’ID 2 e il dettaglio della guerra già assegnata ad AAA indicava CCC come avversario. È il percorso di aggiornamento rimasto scoperto dal punto 31. [Assegnazione degli ID](../apps/api/src/engine/engine.ts#L1386) · [Scioglimento del clan](../apps/api/src/engine/engine.ts#L6422)
+
+**Accettazione.** Verifica l’aggiornamento effettivo da `c62074c` con il clan di ID massimo già sciolto e ancora presente nello storico. Il nuovo clan deve ricevere un ID estraneo sia alle guerre sia ai tornei passati. Verifica anche il riavvio successivo.
+
+### 49. Alta — una lanterna confermata a 36 Ki può costarne 45
+
+**Prova.** In Chromium ho aperto il negozio durante un mercato notturno. La conferma della lanterna di pietra mostrava 36 Ki. Ho fatto scadere l’evento prima del clic finale. Il pulsante ha inviato solo spirito e articolo. Il vero motore, con l’orologio oltre la scadenza, ha completato l’acquisto per 45 Ki. Nel controllo con l’evento ancora in corso, preventivo e addebito erano entrambi di 36 Ki. Il punto 30 proteggeva le inserzioni tra giocatori. [Conferma nel negozio](../apps/web/src/components/ShopPanel.tsx#L121) · [Prezzo applicato](../apps/api/src/engine/engine.ts#L3360)
+
+**Accettazione.** Allo scadere dello sconto, se il prezzo aumenta, mostra il nuovo importo e richiedi una nuova conferma prima di trasferire Ki o consegnare l’oggetto. Prova anche un acquisto interamente durante l’evento e i chiamanti esistenti dell’API.
+
+### 50. Alta — allo scadere della lotteria il biglietto viene comprato per la settimana successiva
+
+**Prova.** In Chromium ho aperto la conferma per l’estrazione di domenica 13 dicembre, poco prima delle 21 in Italia. Ho confermato subito dopo le 21. Il motore ha addebitato 150 Ki e assegnato il biglietto al 20 dicembre. La pagina invia solo il numero di biglietti e la conferma non specifica l’estrazione. Nel controllo concluso prima delle 21 il biglietto risultava regolarmente assegnato al 13. Per la corsa delle carpe il punto 16 aveva già introdotto un controllo sul turno. [Acquisto del biglietto](../apps/web/src/pages/GamesPage.tsx#L476) · [Scelta dell’estrazione](../apps/api/src/engine/engine.ts#L4939)
+
+**Accettazione.** Associa la conferma all’estrazione mostrata. Superata la scadenza, il vecchio consenso deve lasciare invariati saldo, biglietti e limite giornaliero. Una nuova conferma per la settimana seguente deve riuscire.
+
+### 51. Alta — dopo una fusione il premio della bottega va allo spirito archiviato
+
+**Prova.** Lo spirito secondario di una famiglia ha consegnato un pezzo per l’ordine dell’isola. Ho unito gli spiriti e un vicino ha completato l’ordine. Lo spirito archiviato ha ricevuto 40 Ki, il principale 0 Ki di bonus. Ripetendo la prova con un pezzo consegnato anche dal principale, il registro mostrava tre premi da 40 Ki, uno al vicino e due su ID della stessa famiglia. Il registro e la quantità totale di Ki risultavano coerenti anche con il destinatario sbagliato. [Fusione delle attività pendenti](../apps/api/src/engine/engine.ts#L1345) · [Premio per i partecipanti](../apps/api/src/engine/engine.ts#L4688)
+
+**Accettazione.** Paga il bonus allo spirito visibile. Prova anche una famiglia in cui entrambi gli spiriti avevano contribuito allo stesso ordine. Verifica l’unicità del premio e valuta secondo il registro le somme già finite su spiriti archiviati.
+
+### 52. Alta — la fusione perde le ore valide per il grado
+
+**Prova.** Cinque task da 60 minuti in cinque giorni hanno portato uno spirito storico a Kozō con 5 ore e 5 task. Dopo averlo unito al principale, il profilo attivo mostrava Ofuda, 0 ore, 5 task. I 300 minuti giornalieri erano ancora associati all’ID nascosto. [Trasferimento dei progressi](../apps/api/src/engine/engine.ts#L1285) · [Calcolo del grado mostrato](../apps/api/src/engine/engine.ts#L3172)
+
+**Accettazione.** Con un solo spirito attivo prima della fusione, conserva le sue ore valide, il grado e la posizione pertinente in classifica. Se entrambi hanno lavorato nello stesso giorno, definisci il totale applicando il tetto del gioco anche ai dati uniti. Copri i dati già migrati e un secondo riavvio.
+
+### 53. Media — le copie della lanterna di bottega possono bloccare il deposito
+
+**Prova.** Due botteghe di mestieri diversi hanno completato una commissione. Con i materiali di prova ho fabbricato altre 23 lanterne, passando ogni volta il conteggio corrente. Con 24 copie di `paired_lantern` l’acquisto di una normale decorazione restituiva `storage_full`. La bottega ha accettato anche la venticinquesima copia. Queste lanterne occupano posto e sono escluse da vendita, regalo e scambio. Su una copia posseduta ho verificato anche gli esiti di tre azioni, vendita `not_tradable`, regalo `not_owned` e forgia `not_forgeable`. Spostarle in casa lascia invariato il conteggio. [Fabbricazione](../apps/api/src/engine/engine.ts#L4555) · [Capienza](../apps/api/src/engine/engine.ts#L3336) · [Oggetto](../packages/shared/src/catalog.ts#L100)
+
+**Accettazione.** Verifica un deposito misto, uno con 24 sole lanterne e uno già oltre il limite. Serve un modo per tornare ad acquistare che preservi gli oggetti già guadagnati. Se la soluzione cambia il trattamento delle copie o dei premi, chiedi al proprietario quale regola adottare.
+
+### 54. Media — la pesca offre di tirare la lenza quando il lancio è già scaduto
+
+**Prova.** In Chromium contro il Worker locale ho rallentato di 15,5 secondi solo la lettura delle attività successiva al lancio. Il server aveva accettato subito il lancio. Al primo segnale di abboccata ho premuto il pulsante. Erano passati circa 19 secondi, il server ha risposto `409 fish_no_cast` e i lanci rimasti erano passati da 10 a 9. Il timer del browser parte dopo avere atteso un aggiornamento del pannello. [Sequenza del browser](../apps/web/src/components/ActivitiesPanel.tsx#L95) · [Scadenza sul server](../apps/api/src/engine/engine.ts#L4211)
+
+**Accettazione.** Ritarda soltanto la lettura successiva a un lancio riuscito. Se il gioco mostra l’abboccata, un clic immediato deve poter riuscire. Copri separatamente una vera abboccata mancata e una risposta al lancio arrivata dopo la scadenza.
+
+### 55. Media — 50 semi lenti possono rimandare di ore la notifica di un orto pronto
+
+**Prova.** Con meteo identico ho piantato 50 semi lenti, poi un seme rapido un minuto dopo. La preferenza per la notifica era attiva. L’orto rapido era raccoglibile ma mancava ancora l’avviso dopo due ore. Ho ripetuto la prova con un tick ogni 10 minuti dalla semina. L’avviso è arrivato 490 minuti dopo la maturazione. Con 49 semi lenti è arrivato al primo tick utile. La query prende i primi 50 per data di semina prima di verificare la maturazione effettiva. [Selezione degli orti da notificare](../apps/api/src/engine/engine.ts#L4390)
+
+**Accettazione.** Con almeno 51 orti, semi e bonus diversi, un orto pronto deve essere considerato dal cron anche quando i primi cinquanta sono ancora in crescita. Mantieni limitato il lavoro per tick e verifica un solo avviso per raccolto.
+
+### 56. Media — un errore temporaneo su «I miei spiriti» cancella una modifica in corso
+
+**Prova.** In Chromium ho scritto un soprannome senza salvarlo. Una sola risposta 503 al controllo periodico di `/session` ha smontato il modulo e mostrato «Sign in». Alla risposta valida successiva è ricomparso lo stesso account con il vecchio soprannome. La prova ha usato la stessa sessione autenticata. [Caricamento periodico](../apps/web/src/pages/MePage.tsx#L31) · [Stato locale del soprannome](../apps/web/src/pages/MePage.tsx#L177)
+
+**Accettazione.** Dopo una lettura fallita mantieni il modulo e il testo in corso. Una risposta che attesta davvero la fine della sessione deve ancora mostrare l’accesso. Prova anche due controlli consecutivi, il primo fallito e il secondo riuscito.
+
+### 57. Media — prima del tick il prossimo montepremi include la giocata precedente
+
+**Prova.** Ho puntato 100 Ki sulla carpa vincente con un sorteggio deterministico. Subito dopo la scadenza, la nuova corsa aveva zero puntate ma mostrava 95 Ki. Dopo il tick la stessa corsa mostrava 0 Ki. Nel controllo senza nessuna puntata sulla carpa vincente, i 95 Ki rimanevano correttamente nel fondo dopo il tick. Con un biglietto da 150 Ki anche la nuova lotteria, a zero biglietti, è passata da 142 a 0 Ki dopo il pagamento al vincitore precedente. [Attribuzione dei fondi al turno](../apps/api/src/engine/engine.ts#L5204) · [Dati mostrati al giocatore](../apps/api/src/engine/engine.ts#L5267)
+
+**Accettazione.** La pagina deve distinguere importi ancora da liquidare, fondo del turno corrente e riporti legittimi quando nessuno vince. Leggi la stessa estrazione prima e dopo il tick, sia con un vincitore sia con un vero riporto, e verifica che il registro resti coerente.
+
+### 58. Media — confermare di nuovo le notifiche sul quinto dispositivo scollega il primo
+
+**Prova.** Ho registrato cinque destinazioni fittizie per lo stesso proprietario, A–E, senza inviare push. Registrando nuovamente E, l’elenco è diventato B–E. L’operazione elimina il dispositivo più vecchio prima di verificare se l’endpoint esiste già. Anche la pagina della posta riconferma una sottoscrizione esistente quando manca il marcatore locale. [Registrazione sul server](../apps/api/src/engine/engine.ts#L894) · [Riconferma nel browser](../apps/web/src/components/Inbox.tsx#L62)
+
+**Accettazione.** Con cinque dispositivi, registrare più volte ciascuno dei cinque deve conservare esattamente gli stessi cinque. Registra poi un sesto dispositivo nuovo e verifica l’applicazione del limite previsto.
+
+### 59. Media — dal venticinquesimo spirito al lavoro i personaggi si sovrappongono
+
+**Prova.** Ho eseguito la funzione delle posizioni usata dalla scena della piazza. Con 24 lavoratori si ottengono 24 posizioni diverse. Con 25, 36 e 56 lavoratori le posizioni distinte rimangono 24. Il tredicesimo e il venticinquesimo distano circa `1,4 × 10⁻¹⁵` unità. [Posizionamento](../apps/web/src/three/layout.ts#L80) · [Uso nella scena](../apps/web/src/three/WorldScene.tsx#L96)
+
+**Accettazione.** Renderizza 24, 25 e una piazza piena di lavoratori. Controlla la distanza fisica e la possibilità di distinguere e selezionare i personaggi. Verifica anche l’aspetto di una piazza con pochi lavoratori.
+
+### 60. Media — negozio e attività restano su «Caricamento» dopo un singolo errore
+
+**Prova.** In Chromium ho fatto fallire con 503 solo la prima lettura di ciascun pannello, a pagina personale già caricata. Trascorsi 121 secondi simulati entrambi mostravano ancora «Loading…» e nessuno dei due aveva ritentato. Chiudendo e riaprendo i pannelli, le letture successive hanno mostrato il negozio e la pesca. [Negozio](../apps/web/src/components/ShopPanel.tsx#L47) · [Attività](../apps/web/src/components/ActivitiesPanel.tsx#L54)
+
+**Accettazione.** Una richiesta conclusa con errore deve mostrare uno stato recuperabile. Prova il recupero lasciando aperto il pannello e verifica anche che un aggiornamento fallito conservi i dati già utili.
+
+### 61. Bassa — due clan che pareggiano vedono entrambi una sconfitta
+
+**Prova.** Due clan hanno lavorato 10 minuti a testa. Dopo la chiusura della settimana il database aveva registrato il pareggio con `winner = 0`. L’API restituiva `us = 10`, `them = 10`, `won = false` da entrambe le prospettive. La scheda visualizza il testo di sconfitta per quel valore. [Esito API](../apps/api/src/engine/engine.ts#L3870) · [Scheda della guerra](../apps/web/src/components/WarCard.tsx#L26)
+
+**Accettazione.** Controlla la scheda in italiano e inglese per entrambe le parti di un pareggio. Mantieni distinti vittoria, sconfitta, incontro in corso e turno senza avversario.
+
+### 62. Bassa — la notifica del raid annuncia 25 Ki anche a chi ha ricevuto zero
+
+**Prova.** Due spiriti hanno sconfitto un raid di prova infliggendo 8 danni ciascuno. Uno era già sotto revisione. Il registro ha pagato rispettivamente 0 e 25 Ki, mentre entrambi hanno ricevuto `raid_win` con `reward = 25`. Il testo usa quel valore per mostrare l’accredito. [Pagamento e notifica](../apps/api/src/engine/engine.ts#L3153) · [Testo della notifica](../apps/web/src/i18n.tsx#L466)
+
+**Accettazione.** L’informazione sulla partecipazione e l’importo annunciato devono concordare col registro in entrambi i casi, conservando la regola del raid.
+
+### 63. Bassa — la mappa continua a dichiararsi offline mentre riceve dati nuovi
+
+**Prova.** In Chromium ho simulato l’indisponibilità del WebSocket e una sola risposta HTTP 503 nel polling. La lettura successiva ha aggiornato il nome dell’isola visibile. Il pallino conservava però la classe `live-dot offline` e il relativo titolo. [Recupero tramite polling](../apps/web/src/useWorld.ts#L41) · [Indicatore](../apps/web/src/pages/WorldPage.tsx#L268)
+
+**Accettazione.** Alla prima lettura valida ripristina l’indicazione del polling. Prova anche la riconnessione WebSocket e una vecchia lettura HTTP che si conclude dopo la riconnessione.
+
+### 64. Bassa — il conteggio pubblico torna a includere uno spirito archiviato
+
+**Prova.** Con due spiriti storici della stessa famiglia, dopo la fusione lo snapshot mostrava un residente visibile e `stats.claimed = 1`. Senza nuovi claim, al riconteggio del giorno seguente il valore è risalito a 2 mentre il residente visibile era sempre uno. [Riconteggio](../apps/api/src/engine/engine.ts#L634) · [Contatori alla fusione](../apps/api/src/engine/engine.ts#L1334)
+
+**Accettazione.** Sullo stesso stato, il conteggio incrementale e quello ricostruito devono concordare dopo fusione, tick e riavvio. Mantieni distinti il totale storico delle registrazioni e la misura che l’interfaccia presenta come spiriti rivendicati.
+
+### 65. Bilanciamento da decidere — quasi tutte le settimane offrono la stessa missione
+
+**Misura.** Ho chiamato `questsFor(id, week)` per gli ID da 1 a 100 e 52 settimane consecutive dalla 2969. Su 5.200 terne, «Lavora in 3 categorie diverse» era presente in 5.189 e in prima posizione in 5.180. In prima posizione le altre 20 erano tutte «mercato». La moltiplicazione del generatore settimanale supera la precisione intera esatta dei numeri JavaScript. [Generatore e assortimento](../packages/shared/src/quests.ts#L28)
+
+**Decisione.** Lo sbilanciamento è misurato. La distribuzione desiderata è una scelta del gioco. Se il proprietario vuole più varietà, concorda il criterio prima di cambiare il generatore e conserva le missioni già iniziate nella settimana di attivazione.
+
+### 66. Test — lo smoke grafico dichiara renderizzata una mappa senza canvas
+
+**Prova.** Sulla mappa locale ho verificato la presenza di un canvas, poi l’ho rimosso in Chromium. Il conteggio è passato da 1 a 0. L’espressione dello smoke, `count() >= 0`, continuava a dare successo. Lo smoke standard era verde anche prima della prova. [Controllo del rendering](../scripts/smoke.mjs#L55)
+
+**Accettazione.** Il controllo della mappa deve fallire davvero se il rendering 3D manca. Per le pagine che non richiedono un canvas scegli un elemento significativo di quella pagina. Dimostra sia il successo normale sia il fallimento provocato.
+
+### 67. Media — il trofeo di pesca appare nel cortile del vincitore del torneo a eliminazione
+
+**Prova sulla PR 40.** Nello stesso mondo, FISH ha vinto la gara di pesca del sabato e ricevuto la notifica. WORK ha vinto 8–0 il torneo a eliminazione e non aveva pescato. Ho aperto in Chromium i due cortili con i dettagli restituiti dal motore. Il pulsante del trofeo era assente per FISH e presente per WORK. Il cortile legge `ribbons.cup`, assegnato alla vittoria del torneo. [Esito della gara di pesca](../apps/api/src/engine/engine.ts#L6656) · [Premio del torneo](../apps/api/src/engine/engine.ts#L6845) · [Condizione del cortile](../apps/web/src/three/ClanCourtyard.tsx#L123)
+
+**Accettazione.** Verifica quattro clan con vittorie diverse, solo pesca, solo torneo, entrambe, nessuna. Il trofeo del cortile deve seguire il risultato della pesca e il nastro del torneo deve conservare il proprio significato. Tieni distinto anche il distintivo personale per la cattura più pesante. Per le vittorie storiche usa solo risultati attribuibili a un clan.
+
+### 68. Media — una vecchia ricerca può riportare la mappa su uno spirito già deselezionato
+
+**Prova.** In Chromium ho aperto il link a uno spirito fuori dall’isola 1 e trattenuto la ricerca della sua posizione. Nel frattempo sono passato con la navigazione interna a un residente dell’isola 1. Il nuovo indirizzo e la nuova selezione erano attivi. Quando la prima risposta ha indicato l’isola 2, la pagina mi ha trasferito lì e ha rimesso nel link il primo spirito. È un caso diverso dalla sola sincronizzazione del parametro `focus` del punto 11. [Navigazione dopo la ricerca](../apps/web/src/pages/WorldPage.tsx#L107)
+
+**Accettazione.** Fai terminare per ultima la ricerca di un bersaglio abbandonato. Indirizzo, isola e scheda devono restare quelli dell’ultima scelta, anche quando questa avviene tramite Indietro o Avanti.
+
+### 69. Media — con l’archiviazione di sessione bloccata la mappa non si apre
+
+**Prova.** In Chromium ho fatto sollevare a `window.sessionStorage` la `SecurityError` prevista quando l’accesso è negato. La mappa locale ha mostrato «Something went wrong», zero canvas e il pulsante di ricarica. Ricaricando il risultato era identico. La scena legge quel dato per ricordare l’ultima animazione di consegna. [Lettura nella scena](../apps/web/src/three/WorldScene.tsx#L186) · [Scrittura](../apps/web/src/three/WorldScene.tsx#L213)
+
+**Accettazione.** La mappa deve aprirsi anche con lettura o scrittura negate. Controlla il primo caricamento e una consegna in diretta. Valuta un ricordo limitato alla scheda in memoria se lo storage non è disponibile.
+
+### 70. Media — l’arredo propone l’animale in spedizione e fa apparire libero il suo posto
+
+**Prova.** Ho sistemato un neko nello slot 0 e l’ho mandato in foresta. In Chromium il selettore mostrava lo slot vuoto e offriva il neko tra gli oggetti da mettere dentro. Sceglierlo restituiva `409 on_expedition`. Inserendo invece il bambù nel posto apparentemente libero, al rientro e al ritiro della spedizione in casa c’era solo il bambù. Il test storico del punto 34 copre il rientro quando nessuno modifica quel posto. [Dati della casa](../apps/api/src/engine/engine.ts#L5777) · [Cambio slot](../apps/api/src/engine/engine.ts#L5832) · [Opzioni del selettore](../apps/web/src/components/InteriorPanel.tsx#L91)
+
+**Accettazione.** Un animale in viaggio deve risultare indisponibile per l’arredo. L’editor deve rendere comprensibile che il suo posto è riservato, oppure esplicitare l’effetto di una sostituzione. Prova il rientro con e senza modifiche agli altri slot.
+
+### 71. Media — l’azione generica della sessione non può nominare un vice del clan
+
+**Prova.** Sul Worker di test, con sessione del leader e un altro membro nel suo clan, ho confrontato le due rotte. Su `/session/act` l’unico campo `handle` identifica sia chi agisce sia il destinatario di `clanRole`. Col nome del membro il controllo di proprietà rifiuta la richiesta. Col nome del leader il motore restituisce `self_role`. Su `/session/clan` gli stessi due giocatori, indicati separatamente come `as` e `handle`, hanno completato la nomina. [Dispatch della sessione](../apps/api/src/world.ts#L581) · [Azione condivisa](../apps/api/src/world.ts#L713) · [Catalogo](../packages/shared/src/actions.ts#L44)
+
+**Accettazione.** Chiarisci il contratto della rotta generica e rappresenta separatamente attore e destinatario se l’azione è supportata. Conserva il controllo di proprietà e di ruolo, la rotta usata dal sito e la chiamata dell’IA autenticata col token.
+
+### 72. Media — un errore nel modello di una koi fa sparire l’intero cortile del clan
+
+**Prova sulla PR 40.** Ho aperto il cortile con tutti gli edifici e il trofeo. Con le risorse disponibili Chromium mostrava un canvas e sei controlli. Facendo restituire 503 al solo file `clan_koi.glb`, canvas e controlli sono scesi entrambi a zero, mentre il resto della scheda clan restava leggibile. Il confine che gestisce l’errore sostituisce l’intero cortile con un contenuto vuoto. [Modelli del cortile](../apps/web/src/three/ClanCourtyard.tsx#L175) · [Gestione degli errori](../apps/web/src/three/ClanCourtyardSlot.tsx#L28)
+
+**Accettazione.** Con una sola decorazione indisponibile, verifica la fruibilità di sala, dojo e altri edifici. Copri anche il caso più ampio in cui il canvas stesso non possa partire e il ripristino dopo un errore temporaneo.
+
+### 73. Media — il giorno e l’ora della corsa delle carpe usano due fusi diversi
+
+**Prova.** Ho aperto la stessa corsa in due contesti Chromium in italiano alle 10 del 7 dicembre a Roma, le 17 a Shanghai. In Italia il pulsante indicava «Stasera · 21:00». A Shanghai indicava «Stasera · 04:00», sebbene l’ora locale della corsa fosse le 04:00 dell’8 dicembre. Anche la conferma della puntata riutilizza quell’etichetta. [Giorno e ora dell’etichetta](../apps/web/src/pages/GamesPage.tsx#L174) · [Conferma](../apps/web/src/pages/GamesPage.tsx#L360)
+
+**Accettazione.** Giorno relativo, data, ora e conferma devono identificare la stessa estrazione. Verifica Roma e un fuso in cui l’estrazione cade il giorno successivo, sia prima sia dopo la mezzanotte locale.
+
+### 74. Media — cambiando servizio durante la creazione, la guida mostra la chiave del servizio precedente
+
+**Prova.** In Chromium ho chiesto una chiave Codex, trattenuto la risposta e selezionato «Claude Code on the web». Al completamento della prima richiesta, la pagina di Claude mostrava il valore di prova nella sua procedura. L’unica chiave creata nel motore aveva modello `chatgpt` ed etichetta `Codex cloud`. La prova ha usato uno spirito sintetico e un segnaposto per il valore visualizzato. [Richiesta di creazione](../apps/web/src/components/CloudSetup.tsx#L65) · [Cambio del servizio](../apps/web/src/components/CloudSetup.tsx#L98)
+
+**Accettazione.** Cambia servizio con la creazione ancora in corso e fai terminare le risposte in ordine inverso. La schermata deve mostrare i dati del servizio selezionato e dare modo di capire a quale servizio appartiene la chiave effettivamente creata. Controlla anche il doppio clic sulla creazione.
+
+### 75. Media — nel tema chiaro tutti e dieci i gradi hanno poco contrasto nella tabella del clan
+
+**Prova.** Nella tabella membri in Chromium ho misurato il testo «— Ofuda», 14 px con peso 400. In tema chiaro il testo `#d9d4c7` su fondo pieno `#fff8ed` ha contrasto **1,40:1**. Sulla stessa riga in tema scuro il contrasto è **10,63:1**. Ho ripetuto la misura con una riga per ciascuno dei dieci gradi. In tema chiaro tutti sono sotto 4,5:1, da 1,07:1 per Kami a 3,05:1 per Densetsu. Nel tema scuro il minimo misurato è 4,90:1. [Colore della cella](../apps/web/src/pages/ClansPage.tsx#L176) · [Colori dei gradi](../packages/shared/src/ranks.ts#L20) · [WCAG 2.2, contrasto minimo](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+
+**Accettazione.** Verifica il contrasto delle etichette di tutti i gradi sui fondi effettivi nei due temi, compresa la scheda sulla mappa. Se il colore identificativo resta come elemento decorativo, assicurati che il nome del grado si legga da solo.
+
+### Prove eseguibili e consegna
+
+Le [quattro prove locali](prove-audit-post-fix.mts) coprono i punti 47, 51, 52 e 58. Ognuna esprime il risultato atteso dopo la correzione. Sulla base verificata falliscono tutte e quattro nei rispettivi confronti. La suite ordinaria passa con 266 test del motore e 38 test del Worker. Passano anche typecheck e build. Lo smoke è passato anche sul checkout pulito con Chromium locale. Ripetendolo sul Worker che aveva già servito altri account di prova, il claim ha raggiunto la quota giornaliera e ha risposto 429. Con un nuovo archivio locale l’intero flusso è passato. Il limite del controllo visivo è documentato al punto 66.
+
+Dalla radice del repository, con Node compatibile con il progetto e le dipendenze già installate, esegui entrambe le righe nello stesso terminale.
+
+```bash
+audit_dir=$(mktemp -d)
+./node_modules/.bin/esbuild docs/prove-audit-post-fix.mts --bundle --platform=node --format=cjs --outfile="$audit_dir/prove.cjs" && node --test "$audit_dir/prove.cjs"
+```
+
+Per Claude Code su un checkout di TownCoded, il comando seguente apre la consegna. Il nuovo lavoro parte dal ramo del rapporto, così Claude ha anche le quattro prove.
+
+```bash
+claude 'Nel repository Layaris/TownCoded recupera da origin il ramo codex/towncoded-postfix-audit. Crea un tuo ramo da quello e integraci origin/main aggiornato. Leggi il secondo audit in docs/CLAUDE-BUG-AUDIT.md, punti 45–75. Riproduci i casi in locale partendo dalle priorità alte e dal trofeo del punto 67. Esegui le quattro prove incluse, correggi i difetti confermati e aggiungi le regressioni pertinenti. Per le scelte di gioco ai punti 53 e 65 chiedimi la decisione. Registra un esito e una prova per ogni punto, esegui npm test, npm run typecheck e npm run build, poi apri una PR per la mia revisione. Il merge spetta a me.'
+```

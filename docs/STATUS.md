@@ -2,13 +2,12 @@
 
 _Last update: 2026-11-30_
 
-The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44 are fixed on branch
-`claude/towncoded-audit-fixes` (waiting for the owner's review, not merged): outcome, files and proof per point in
-[CLAUDE-BUG-AUDIT-ESITI.md](CLAUDE-BUG-AUDIT-ESITI.md).
+The first 44 [audit findings](CLAUDE-BUG-AUDIT.md) shipped in [PR 36](https://github.com/Layaris/TownCoded/pull/36).
+The original [verification results](CLAUDE-BUG-AUDIT-ESITI.md) remain available. The [follow-up audit](CLAUDE-BUG-AUDIT.md#secondo-audit-dopo-la-pr-36) records the new cases for review.
 
 ## Done
 
-- **Audit fixes (44 points) + native hooks for every CLI AI** (branch `claude/towncoded-audit-fixes`, PR for review).
+- **Audit fixes (44 points) + native hooks for every CLI AI** (merged in PR 36).
   No migration (next free: 46). Highlights for whoever continues:
   - Hooks: `packages/shared/src/hooks.ts` has one `signal.sh` for all tools (`TC_TOOL`, per-tool key file
     `~/.towncoded/<tool>-token`, `session_id`/`sessionId` → label, touches `~/.towncoded/hooks-on-<tool>` on a 2xx) and
