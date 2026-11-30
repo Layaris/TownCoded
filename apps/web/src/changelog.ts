@@ -15,6 +15,18 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-30-album-garden-art',
+    date: '2026-11-30',
+    en: {
+      title: 'New details on your plot',
+      items: ['The four album prizes now have detailed 3D models.', 'The twin workshop lantern lights up at dusk. In the garden, sprouts grow into flowers and ripe tomatoes.'],
+    },
+    it: {
+      title: 'Nuovi dettagli sul tuo terreno',
+      items: ['I quattro premi degli album hanno nuovi modelli 3D.', 'La lanterna delle due botteghe si accende al tramonto. Nell’orto i germogli diventano fiori e poi pomodori maturi.'],
+    },
+  },
+  {
     id: '2026-11-30-audit-fixes',
     date: '2026-11-30',
     en: {

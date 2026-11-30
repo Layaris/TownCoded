@@ -732,3 +732,5 @@ messages, growth, legal pages, expansions.
 - 2026-11-28 — Brought the diorama palette to the site pages, redesigned the spirit dashboard, added task/hour rails and merit status cards, and shipped both home islet GLBs and seven pet refinements.
 - 2026-11-29 — Ported the local art prototype: dusk lighting for machiya and lanterns, refined roofs and meadow, seven pet animations, layered haori, highlighted islet steps and shared touch-controlled previews.
 - 2026-11-29 — Machiya/pet refinements (branch `chatgpt/rifiniture-machiya-animali`, 136f78c) checked against main e085b56: tests, typecheck and build green, published through a PR. No schema change: next free migration is 41.
+
+- 2026-11-30 — Added the four 3D album prizes, the twin workshop lantern and three garden growth stages. All eight GLBs together weigh 890 kB.
