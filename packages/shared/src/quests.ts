@@ -47,11 +47,17 @@ export const DAILY_MISSIONS: readonly Quest[] = [
 
 export const DAILY_MISSION_BY_ID: ReadonlyMap<string, Quest> = new Map(DAILY_MISSIONS.map((q) => [q.id, q]));
 
-/** The same missions for a spirit all day (day is the town day key, e.g. "2026-11-24"). */
-export function dailyMissionsFor(agentId: number, day: string, count = 3): Quest[] {
+/** Daily missions that need a plot of one's own (a spirit on the waiting list cannot do them). */
+export const PLOT_MISSIONS: ReadonlySet<string> = new Set(['garden', 'decorate', 'donate']);
+
+/**
+ * The same missions for a spirit all day (day is the town day key, e.g. "2026-11-24"). `withPlot` false leaves
+ * out the missions that need a plot: fewer missions, all doable, and the all-done bonus counts those.
+ */
+export function dailyMissionsFor(agentId: number, day: string, count = 3, withPlot = true): Quest[] {
   let h = agentId >>> 0;
   for (let i = 0; i < day.length; i++) h = (Math.imul(h ^ day.charCodeAt(i), 2654435761) + 0x9e3779b9) >>> 0;
-  const pool = [...DAILY_MISSIONS];
+  const pool = DAILY_MISSIONS.filter((m) => withPlot || !PLOT_MISSIONS.has(m.id));
   const out: Quest[] = [];
   while (out.length < count && pool.length) {
     h = (Math.imul(h, 1103515245) + 12345) >>> 0;

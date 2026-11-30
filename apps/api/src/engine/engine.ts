@@ -3,6 +3,7 @@ import {
   QUEST_BY_ID,
   DAILY_MISSION_BY_ID,
   dailyMissionsFor,
+  type Quest,
   FISH,
   CROPS,
   ALBUM_PAGES,
@@ -4436,6 +4437,8 @@ export class Engine {
     return {
       fish: {
         left: Math.max(0, this.fishPerDay(a.id) - count),
+        // Today's casts in all, with the clan pond's extra one (the base RULES.fishPerDay without it).
+        perDay: this.fishPerDay(a.id),
         nextAt: Math.max(this.now(), Number(a.fish_last) + RULES.fishCooldownMinutes * 60_000),
         total: a.fish_total,
         rod: levelFor(Number(a.fish_total), RULES.rodLevels),
@@ -4449,6 +4452,8 @@ export class Engine {
         level: levelFor(Number(a.garden_total), RULES.gardenLevels),
         left: Math.max(0, RULES.gardenPerDay - (a.garden_day === day ? Number(a.garden_count) : 0)),
         seed: a.garden_at != null ? String(a.garden_seed ?? RULES.gardenDefaultSeed) : null,
+        // A spirit on the waiting list has no garden bed yet: planting needs a plot.
+        hasPlot: this.plotOf(a.owner_id) != null,
       },
       /** What the rod caught while the AI worked: the last fish and the day's count. */
       workFish: {
@@ -5467,11 +5472,37 @@ export class Engine {
   // Daily missions and the album
 
   /** Counts progress on today's mission (if it is one of today's) and pays it once, plus the all-done bonus. */
+  /**
+   * Today's missions of a spirit, the same list for what is shown and what is counted. A spirit on the waiting
+   * list (no plot) gets only missions it can do. When it gets a plot during the day the list becomes the normal
+   * one, but missions already started or paid today stay in it (they replace ones not started yet).
+   */
+  private missionsToday(agentId: number, day: string, ownerId?: number | null): Quest[] {
+    const owner = ownerId !== undefined ? ownerId : (this.get<{ owner_id: number | null }>(`SELECT owner_id FROM agents WHERE id = ?`, agentId)?.owner_id ?? null);
+    const withPlot = owner != null && this.plotOf(owner) != null;
+    const list = dailyMissionsFor(agentId, day, RULES.dailyMissions, withPlot);
+    if (!withPlot) return list;
+    const started = this.all<{ mission: string }>(
+      `SELECT mission FROM daily_missions WHERE agent_id = ? AND day = ? AND mission != '_all' AND value > 0 ORDER BY paid DESC, mission`,
+      agentId,
+      day,
+    ).map((r) => r.mission);
+    for (const id of started) {
+      if (list.some((m) => m.id === id)) continue;
+      const q = DAILY_MISSION_BY_ID.get(id);
+      const free = [...list.keys()].reverse().find((i) => !started.includes(list[i]!.id));
+      if (q && free !== undefined) list[free] = q;
+    }
+    return list;
+  }
+
   private missionBump(agentId: number, mission: string, by: number): void {
     const day = dayKey(this.now(), this.tz);
-    if (by <= 0 || !dailyMissionsFor(agentId, day, RULES.dailyMissions).some((m) => m.id === mission)) return;
+    if (by <= 0) return;
     const owner = this.get<{ owner_id: number | null }>(`SELECT owner_id FROM agents WHERE id = ?`, agentId);
     if (owner?.owner_id == null) return;
+    const today = this.missionsToday(agentId, day, owner.owner_id);
+    if (!today.some((m) => m.id === mission)) return;
     this.run(
       `INSERT INTO daily_missions (agent_id, day, mission, value) VALUES (?, ?, ?, ?)
        ON CONFLICT(agent_id, day, mission) DO UPDATE SET value = value + excluded.value`,
@@ -5485,8 +5516,9 @@ export class Engine {
     if (row.paid || row.value < m.goal) return;
     this.run(`UPDATE daily_missions SET paid = 1 WHERE agent_id = ? AND day = ? AND mission = ?`, agentId, day, mission);
     this.transfer('mission', 'mint', `agent:${agentId}`, m.reward, mission);
-    const paid = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM daily_missions WHERE agent_id = ? AND day = ? AND paid = 1 AND mission != '_all'`, agentId, day)!.n);
-    if (paid < RULES.dailyMissions) return;
+    // The bonus: every mission of today's list paid (two for a spirit still on the waiting list).
+    const paidIds = new Set(this.all<{ mission: string }>(`SELECT mission FROM daily_missions WHERE agent_id = ? AND day = ? AND paid = 1`, agentId, day).map((r) => r.mission));
+    if (!today.every((m) => paidIds.has(m.id))) return;
     if (this.run(`INSERT OR IGNORE INTO daily_missions (agent_id, day, mission, value, paid) VALUES (?, ?, '_all', 1, 1)`, agentId, day) === 0) return;
     this.transfer('mission', 'mint', `agent:${agentId}`, RULES.dailyMissionBonus, 'all daily missions');
     this.run(`UPDATE agents SET daily_full = daily_full + 1 WHERE id = ?`, agentId);
@@ -5510,7 +5542,7 @@ export class Engine {
       this.all<{ mission: string; value: number; paid: number }>(`SELECT mission, value, paid FROM daily_missions WHERE agent_id = ? AND day = ?`, agentId, day).map((r) => [r.mission, r]),
     );
     return {
-      list: dailyMissionsFor(agentId, day, RULES.dailyMissions).map((m) => {
+      list: this.missionsToday(agentId, day).map((m) => {
         const r = rows.get(m.id);
         return { id: m.id, goal: m.goal, reward: m.reward, value: Math.min(Number(r?.value ?? 0), m.goal), done: Boolean(r?.paid) };
       }),

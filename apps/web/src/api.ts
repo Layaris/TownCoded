@@ -98,8 +98,8 @@ export interface ChallengeView {
 }
 
 export interface Activities {
-  fish: { left: number; nextAt: number; total: number; rod: number };
-  garden: { plantedAt: number | null; readyAt: number | null; boostMs?: number; watered?: boolean; total: number; level: number; left: number; seed: string | null };
+  fish: { left: number; nextAt: number; total: number; rod: number; perDay?: number };
+  garden: { plantedAt: number | null; readyAt: number | null; boostMs?: number; watered?: boolean; total: number; level: number; left: number; seed: string | null; hasPlot?: boolean };
   /** Fish the rod caught while the AI worked. */
   workFish?: { last: { species: string; tier: number; at: number } | null; today: number; perDay: number };
   biting?: { theme: string; night: boolean; rain: boolean };

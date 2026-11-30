@@ -353,3 +353,50 @@ describe('8 · 9 · the clan tournament', () => {
     expect(Math.floor(slotOf(s1) / 2)).not.toBe(Math.floor(slotOf(s2) / 2));
   });
 });
+
+describe('1 · daily missions for a spirit on the waiting list', () => {
+  it('only missions it can do, and the all-done bonus is reachable; a plot mid-day keeps started missions', () => {
+    const ctx = setup();
+    // Find a spirit whose normal list today has a plot mission, then take its plot away (the waiting list).
+    let s: Spirit | null = null;
+    for (let i = 0; i < 30 && !s; i++) {
+      const c = spirit(ctx, `Waiting ${String.fromCharCode(65 + (i % 26))}${i}`);
+      const list = ctx.engine.activities(c.agent()).missions.list.map((m) => m.id);
+      if (list.includes('garden') && list.includes('fish')) s = c;
+    }
+    expect(s).not.toBeNull();
+    const w = s!;
+    const plot = sql<{ island_id: number; slot: number }>(ctx, `SELECT * FROM plots WHERE owner_id = ?`, w.ownerId)[0]!;
+    ctx.storage.sql.exec(`DELETE FROM plots WHERE owner_id = ?`, w.ownerId);
+    const list = ctx.engine.activities(w.agent()).missions.list.map((m) => m.id);
+    expect(list.every((id) => !['garden', 'decorate', 'donate'].includes(id))).toBe(true);
+    expect(ctx.engine.activities(w.agent()).garden.hasPlot).toBe(false);
+    // Fish twice and peek into a home: both missions paid, then the bonus.
+    const host = spirit(ctx, 'Host');
+    const bump = (m: string, by: number) => (ctx.engine as never as { tx: <T>(f: () => T) => T; missionBump: (a: number, m: string, b: number) => void }).tx(() => (ctx.engine as never as { missionBump: (a: number, m: string, b: number) => void }).missionBump(w.agent().id, m, by));
+    bump('fish', 1);
+    ctx.engine.peek(w.agent(), host.handle);
+    bump('fish', 1);
+    const after = ctx.engine.activities(w.agent()).missions;
+    expect(after.list.every((m) => m.done)).toBe(true);
+    expect(after.allDone).toBe(true);
+    // The plot arrives in the afternoon: the missions already done stay in today's list, the bonus stays once.
+    ctx.storage.sql.exec(`INSERT INTO plots (island_id, slot, owner_id, taken_at) VALUES (?, 99, ?, ?)`, plot.island_id, w.ownerId, ctx.clock.now());
+    const withPlot = ctx.engine.activities(w.agent()).missions;
+    expect(withPlot.list.map((m) => m.id)).toEqual(expect.arrayContaining(['fish', 'peek']));
+    bump('garden', 1);
+    expect(sql<{ n: number }>(ctx, `SELECT COUNT(*) AS n FROM daily_missions WHERE agent_id = ? AND mission = '_all'`, w.agent().id)[0]!.n).toBe(1);
+    // Next day: the normal list again.
+    ctx.clock.advance(DAY);
+    expect(ctx.engine.activities(w.agent()).missions.list).toHaveLength(RULES.dailyMissions);
+    healthy(ctx);
+  });
+
+  it('5 · the clan pond cast shows in the daily total', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Angler');
+    const f = ctx.engine.activities(s.agent()).fish;
+    expect(f.perDay).toBe(f.left);
+    expect(f.perDay).toBe(RULES.fishPerDay);
+  });
+});
