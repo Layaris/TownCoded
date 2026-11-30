@@ -613,3 +613,23 @@ describe('43 · a shiny piece completes a collection everywhere', () => {
     expect(completedCollections(variants)).not.toContain('lucky_charms');
   });
 });
+
+describe('19 · the cloud setup waits for the new key itself', () => {
+  it('two keys with the same name: only the new key reporting sets its signalAt', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Cloudy');
+    const old = ctx.engine.newKey(s.ownerId, s.handle, 'chatgpt', 'Codex cloud');
+    ctx.engine.signal(ctx.engine.agentByToken(old.token)!, { status: 'start' }, 'job1');
+    ctx.clock.advance(20 * MIN);
+    ctx.engine.signal(ctx.engine.agentByToken(old.token)!, { status: 'end' }, 'job1');
+    const fresh = ctx.engine.newKey(s.ownerId, s.handle, 'chatgpt', 'Codex cloud');
+    const keyOf = (id: number) => ctx.engine.sessionInfo(s.ownerId).agents.flatMap((a) => a.keys).find((k) => k.id === id)!;
+    expect(keyOf(old.id).signalAt).not.toBeNull();
+    expect(keyOf(fresh.id).signalAt).toBeNull();
+    // A task that already ended before the page looks still counts.
+    ctx.engine.signal(ctx.engine.agentByToken(fresh.token)!, { status: 'start' }, 'job2');
+    ctx.clock.advance(MIN);
+    ctx.engine.signal(ctx.engine.agentByToken(fresh.token)!, { status: 'end' }, 'job2');
+    expect(keyOf(fresh.id).signalAt).toBe(ctx.clock.now() - MIN);
+  });
+});

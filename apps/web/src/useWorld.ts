@@ -24,8 +24,14 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
     let gotSnapshot = false;
     let polling = false;
     let polls = 0;
+    let lastNow = 0;
+    let loops = 0;
 
+    // Only for this island while it is shown, and never older than what is already on screen
+    // (a slow HTTP answer must not undo a newer push, nor bring back the island we just left).
     const accept = (snap: WorldSnapshot) => {
+      if (closed || snap.now < lastNow) return;
+      lastNow = snap.now;
       gotSnapshot = true;
       setWorld(snap);
       setClockOffset(snap.now - Date.now());
@@ -36,18 +42,26 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       // One polling loop at most (a failed retry of the socket calls this again).
       if (polling) return;
       polling = true;
+      const gen = ++loops;
+      // A loop stops for good when the socket comes back; a later fallback starts a new one.
+      const stale = () => closed || !polling || gen !== loops;
       const tick = async () => {
-        if (closed || !polling) return;
+        if (stale()) return;
         // Polling costs a request every 15 s: try the live socket again every 2 minutes, so a short
         // outage does not leave the page polling until it is reloaded.
         if (++polls % 8 === 0 && ws?.readyState !== WebSocket.OPEN && ws?.readyState !== WebSocket.CONNECTING) connect();
         if (document.visibilityState === 'visible') {
           try {
-            accept(await api.get<WorldSnapshot>(`/world?island=${island}`));
+            const snap = await api.get<WorldSnapshot>(`/world?island=${island}`);
+            // The socket may have come back (or the island changed) while this request was out.
+            if (stale()) return;
+            accept(snap);
           } catch {
+            if (stale()) return;
             setStatus('offline');
           }
         }
+        if (stale()) return;
         poll = setTimeout(tick, 15_000);
       };
       void tick();
@@ -66,7 +80,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
         ping = setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send('ping'), 50_000);
       };
       ws.onmessage = (e) => {
-        if (e.data === 'pong') return;
+        if (closed || e.data === 'pong') return;
         try {
           const msg = JSON.parse(e.data as string) as { type: string; data: WorldSnapshot; online?: number };
           if (msg.type === 'snapshot') accept(msg.data);

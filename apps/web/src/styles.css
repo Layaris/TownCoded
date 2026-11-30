@@ -907,6 +907,9 @@ footer.site .container {
   overflow: auto;
   padding: 20px;
 }
+.modal:focus {
+  outline: none;
+}
 .modal-head {
   display: flex;
   justify-content: space-between;

@@ -39,6 +39,7 @@ export function CloudSetup({ initial }: { initial: Cloud | null }) {
   const [me, setMe] = useState<SessionInfo | null | undefined>(undefined);
   const [cloud, setCloud] = useState<Cloud | null>(initial);
   const [key, setKey] = useState<string | null>(null);
+  const [keyId, setKeyId] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [live, setLive] = useState(false);
   useEffect(() => {
@@ -49,24 +50,25 @@ export function CloudSetup({ initial }: { initial: Cloud | null }) {
   }, []);
   const spirit = me?.agents.find((a) => !a.revoked) ?? null;
 
-  // Once the key exists, look now and then for that AI working: then this environment is connected.
+  // Once the key exists, look now and then for a signal from that very key (not an older one with the same name).
   useEffect(() => {
-    if (!key || !cloud || live) return;
+    if (!key || keyId == null || !cloud || live) return;
     const started = Date.now();
     const id = setInterval(async () => {
       if (Date.now() - started > 30 * 60_000 || document.visibilityState !== 'visible') return;
       const s = await api.get<SessionInfo | { signedIn: false }>('/session').catch(() => null);
-      if (s && 'ownerTag' in s && s.agents.some((a) => a.ais.some((k) => k.label === LABEL[cloud] && (k.working || (k.minutes ?? 0) > 0)))) setLive(true);
+      if (s && 'ownerTag' in s && s.agents.some((a) => a.keys.some((k) => k.id === keyId && k.signalAt != null))) setLive(true);
     }, 20_000);
     return () => clearInterval(id);
-  }, [key, cloud, live]);
+  }, [key, keyId, cloud, live]);
 
   const makeKey = async () => {
     if (!spirit || !cloud) return;
     setErr(null);
     try {
-      const r = await api.post<{ token: string }>('/session/ai/new', { handle: spirit.handle, model: MODEL[cloud], label: LABEL[cloud] });
+      const r = await api.post<{ token: string; id: number }>('/session/ai/new', { handle: spirit.handle, model: MODEL[cloud], label: LABEL[cloud] });
       setKey(r.token);
+      setKeyId(r.id);
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : t.common.error);
     }
@@ -97,6 +99,7 @@ export function CloudSetup({ initial }: { initial: Cloud | null }) {
               onClick={() => {
                 setCloud(id);
                 setKey(null);
+                setKeyId(null);
                 setLive(false);
               }}
               aria-pressed={cloud === id}

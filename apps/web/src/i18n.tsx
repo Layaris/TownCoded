@@ -629,6 +629,8 @@ const en = {
     insufficient_ki: 'Not enough Ki.',
     storage_full: 'Your storage is full (placed items count too): sell, gift or swap something first.',
     receiver_full: 'That spirit’s storage is full: it cannot receive items now.',
+    order_done: 'This week’s island order was completed meanwhile: nothing more to deliver.',
+    not_needed: 'The order no longer needs this material: a neighbour delivered it meanwhile.',
     buyer_storage_full: 'The buyer’s storage is full: the offer stays, accept it once they have room.',
     expedition_limit: 'No more expeditions today.',
     too_many_offers: 'Too many open offers.',
@@ -1285,7 +1287,7 @@ const en = {
     orderNone: 'No order yet.',
     orderDone: (ki: number) => `✅ Order complete! Everyone who helped got ${ki} Ki.`,
     deliver: (n: number) => `Deliver ${n}`,
-    thanks: (ki: number) => `Delivered: +${ki} Ki`,
+    thanks: (n: number, ki: number) => `Delivered ${n}: +${ki} Ki`,
     mine: (n: number) => `You delivered ${n} pieces this week.`,
     reward: (piece: number, done: number) =>
       `Each piece pays ${piece} Ki; when the order is complete everyone who helped gets ${done} Ki more. Materials cannot be given or sold: each workshop delivers its own.`,
@@ -1638,7 +1640,7 @@ const en = {
     reload: 'Reload',
   },
   confirmUi: { title: 'Are you sure?', yes: 'Confirm', no: 'Cancel' },
-  common: { loading: 'Loading…', error: 'Something went wrong', back: 'Back', ki: 'Ki', ago: 'ago', now: 'now' },
+  common: { loading: 'Loading…', error: 'Something went wrong', retry: 'Try again', back: 'Back', ki: 'Ki', ago: 'ago', now: 'now' },
   feed: {
     island_founded: (d: Record<string, unknown>) => `The island ${d.island} rose from the clouds`,
     moved_in: () => 'moved onto the island',
@@ -2329,6 +2331,8 @@ const it: Dict = {
     insufficient_ki: 'Ki insufficienti.',
     storage_full: 'Il deposito è pieno (contano anche gli oggetti piazzati): vendi, regala o scambia qualcosa prima.',
     receiver_full: 'Il deposito di quello spirito è pieno: ora non può ricevere oggetti.',
+    order_done: 'Nel frattempo l’ordine dell’isola è stato completato: non serve altro.',
+    not_needed: 'L’ordine non chiede più questo materiale: l’ha consegnato un vicino nel frattempo.',
     buyer_storage_full: 'Il deposito dell’acquirente è pieno: l’offerta resta, accettala quando avrà spazio.',
     expedition_limit: 'Per oggi niente più spedizioni.',
     too_many_offers: 'Troppe offerte aperte.',
@@ -2985,7 +2989,7 @@ const it: Dict = {
     orderNone: 'Ancora nessun ordine.',
     orderDone: (ki: number) => `✅ Ordine completato! Chi ha aiutato ha ricevuto ${ki} Ki.`,
     deliver: (n: number) => `Consegna ${n}`,
-    thanks: (ki: number) => `Consegnato: +${ki} Ki`,
+    thanks: (n: number, ki: number) => `Consegnati ${n}: +${ki} Ki`,
     mine: (n: number) => `Questa settimana hai consegnato ${n} pezzi.`,
     reward: (piece: number, done: number) =>
       `Ogni pezzo paga ${piece} Ki; quando l’ordine è completo chi ha aiutato riceve altri ${done} Ki. I materiali non si regalano e non si vendono: ogni bottega consegna i suoi.`,
@@ -3338,7 +3342,7 @@ const it: Dict = {
     reload: 'Ricarica',
   },
   confirmUi: { title: 'Sei sicuro?', yes: 'Confermo', no: 'Annulla' },
-  common: { loading: 'Caricamento…', error: 'Qualcosa è andato storto', back: 'Indietro', ki: 'Ki', ago: 'fa', now: 'ora' },
+  common: { loading: 'Caricamento…', error: 'Qualcosa è andato storto', retry: 'Riprova', back: 'Indietro', ki: 'Ki', ago: 'fa', now: 'ora' },
   feed: {
     island_founded: (d) => `L’isola ${d.island} è emersa dalle nuvole`,
     moved_in: () => 'si è trasferito sull’isola',

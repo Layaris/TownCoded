@@ -1731,7 +1731,8 @@ export class Engine {
         revoked: !!a.revoked,
         merged: a.merged_into != null,
         minutes: a.minutes,
-        keys: keys.map((k) => ({ id: k.id, label: k.label, model: k.model, hint: k.hint, createdAt: k.created_at, hook: Number(k.hook), notify: Number(k.notify) !== 0 })),
+        // signalAt: when this key last reported (refreshed hourly), so a setup page can tell this very key works.
+        keys: keys.map((k) => ({ id: k.id, label: k.label, model: k.model, hint: k.hint, createdAt: k.created_at, hook: Number(k.hook), notify: Number(k.notify) !== 0, signalAt: k.signal_at == null ? null : Number(k.signal_at) })),
       };
     }).filter((a) => !a.merged);
     return {

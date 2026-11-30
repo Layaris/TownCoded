@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EMBLEM_ICON, RANKS, RULES, type ClanEmblem } from '@towncoded/shared';
 import { api, ApiError, type ClanDetail, type ClanSummary } from '../api';
 import { ClanHall } from '../components/ClanHall';
@@ -88,17 +88,49 @@ function ClanView({ tag }: { tag: string }) {
   const { t, lang } = useLang();
   const [clan, setClan] = useState<ClanDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const load = () =>
-    api
+  // Only the answer of the latest request for the clan in the address counts (Back, or answers out of order).
+  const loadNo = useRef(0);
+  const load = () => {
+    const no = ++loadNo.current;
+    return api
       .get<ClanDetail>(`/clans/${tag}`)
-      .then(setClan)
-      .catch((e) => setError(e instanceof ApiError && e.status === 404 ? t.clans.notFound : t.common.error));
+      .then((c) => {
+        if (no !== loadNo.current) return;
+        setError(null);
+        setClan(c);
+      })
+      .catch((e) => {
+        if (no !== loadNo.current) return;
+        // A refresh of the clan on screen that fails keeps it; a clan that cannot be opened shows the error.
+        if (e instanceof ApiError && e.status === 404) {
+          setClan(null);
+          setError(t.clans.notFound);
+        } else setError((prev) => prev ?? t.common.error);
+      });
+  };
   useEffect(() => {
+    setClan(null);
+    setError(null);
     void load();
+    return () => {
+      loadNo.current++;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tag, t]);
-  if (error) return <div className="container page empty">{error}</div>;
-  if (!clan) return <div className="loading">{t.common.loading}</div>;
+  }, [tag]);
+  if (!clan && error)
+    return (
+      <div className="container page empty">
+        {error}
+        {error !== t.clans.notFound && (
+          <p>
+            <button className="btn small" onClick={() => void load()}>
+              {t.common.retry}
+            </button>
+          </p>
+        )}
+      </div>
+    );
+  if (!clan || clan.tag.toUpperCase() !== tag.toUpperCase()) return <div className="loading">{t.common.loading}</div>;
   return (
     <div className="container page">
       <div className="page-head">
