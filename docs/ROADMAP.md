@@ -165,4 +165,6 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Economy audit: exploits, inflation, caps, ledger and supply invariants under load
 - [x] Privacy review against docs/PRIVACY.md (what is really stored)
 - [x] Dependency audit (`npm audit`, versions pinned)
+- [x] Bug audit for Claude Code (44 points, CLAUDE-BUG-AUDIT.md): fixed on `claude/towncoded-audit-fixes`, outcome in CLAUDE-BUG-AUDIT-ESITI.md (merge after the owner's review)
+- [x] Native work hooks for Codex, Gemini CLI and Copilot CLI (same `signal.sh`, merging installer)
 - [ ] Accessibility and performance pass on low-end phones

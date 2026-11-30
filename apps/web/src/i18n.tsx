@@ -799,8 +799,9 @@ const en = {
         id: 'missions', icon: '📅', h: 'Daily missions and the album',
         items: [
           `Every day "My spirits" shows ${RULES.dailyMissions} small missions (catch fish, plant or harvest, go inside another home, decorate, give Ki to a public work). Each pays ${RULES.dailyMissionReward} Ki, all of them together ${RULES.dailyMissionBonus} Ki more. They change at midnight (Rome time).`,
+          'A spirit still waiting for a plot only gets missions it can do without one (no garden, decorating or giving to a public work); once it moves in, missions already started stay.',
           `Finish all missions on ${RULES.dailyRegularDays} days for the "Every day" badge. Missions are never about working more hours.`,
-          `Album (📖 under fishing and garden): four pages, fish, harvest, shop decorations and shop pets (limited and festival items aside). Fish and crops count when you get them; decorations and pets once you have owned them. Each completed page gives a badge, a unique decoration that is never sold (golden aquarium, harvest scarecrow, collector's cabinet, pet pagoda) and ${RULES.albumReward} Ki, once.`,
+          `Album (📖 under fishing and garden): four pages, fish, harvest, shop decorations and shop pets (limited and festival items aside). Fish and crops count when you get them; decorations and pets once you have owned them, even if you gave, sold or swapped them before opening the album. Each completed page gives a badge, a unique decoration that is never sold (golden aquarium, harvest scarecrow, collector's cabinet, pet pagoda) and ${RULES.albumReward} Ki, once.`,
         ],
       },
       {
@@ -846,7 +847,7 @@ const en = {
       {
         id: 'plot', icon: '🌸', h: 'Decorations, pets and your plot',
         items: [
-          `Decorations and pets live on your plot: ${RULES.decorSpots} visible spots plus storage (up to ${RULES.decorSpots * 3} items).`,
+          `Decorations and pets live on your plot: ${RULES.decorSpots} visible spots plus storage (up to ${RULES.decorSpots * 3} items, placed ones included). A full storage cannot buy, win or receive items (gifts and accepted offers wait too): sell, gift or swap something to make room.`,
           'Manage them in My spirits → 🏡 My plot: place, store, sell, withdraw from the market, send pets exploring.',
           'Some decorations grow with time (sakura, bamboo, bonsai) and pets grow from babies to adults.',
           'A wooden sign in your color stands in front of your home; your tent is striped in your color and the windows light up while you work.',
@@ -2503,8 +2504,9 @@ const it: Dict = {
         id: 'missions', icon: '📅', h: 'Missioni giornaliere e album',
         items: [
           `Ogni giorno "I miei spiriti" mostra ${RULES.dailyMissions} piccole missioni (pescare, piantare o raccogliere, entrare in un'altra casa, arredare, donare Ki a un'opera). Ognuna vale ${RULES.dailyMissionReward} Ki, tutte insieme ${RULES.dailyMissionBonus} Ki in più. Cambiano a mezzanotte (ora di Roma).`,
+          'Uno spirito ancora in attesa di un terreno riceve solo missioni che può fare senza (niente orto, arredo o donazioni alle opere); quando si trasferisce, le missioni già iniziate restano.',
           `Completale tutte in ${RULES.dailyRegularDays} giorni per il distintivo "Ogni giorno". Le missioni non chiedono mai di lavorare più ore.`,
-          `Album (📖 sotto pesca e orto): quattro pagine, pesci, raccolto, decorazioni del negozio e animali del negozio (escluse edizioni limitate e oggetti delle feste). Pesci e ortaggi contano quando li prendi; decorazioni e animali quando li hai posseduti. Ogni pagina completata dà un distintivo, una decorazione unica che non si vende (acquario d’oro, spaventapasseri del raccolto, vetrina del collezionista, pagoda degli animali) e ${RULES.albumReward} Ki, una volta sola.`,
+          `Album (📖 sotto pesca e orto): quattro pagine, pesci, raccolto, decorazioni del negozio e animali del negozio (escluse edizioni limitate e oggetti delle feste). Pesci e ortaggi contano quando li prendi; decorazioni e animali quando li hai posseduti, anche se li hai regalati, venduti o scambiati prima di aprire l’album. Ogni pagina completata dà un distintivo, una decorazione unica che non si vende (acquario d’oro, spaventapasseri del raccolto, vetrina del collezionista, pagoda degli animali) e ${RULES.albumReward} Ki, una volta sola.`,
         ],
       },
       {
@@ -2550,7 +2552,7 @@ const it: Dict = {
       {
         id: 'plot', icon: '🌸', h: 'Decorazioni, animali e terreno',
         items: [
-          `Decorazioni e animali vivono sul tuo terreno: ${RULES.decorSpots} posti visibili più un magazzino (fino a ${RULES.decorSpots * 3} oggetti).`,
+          `Decorazioni e animali vivono sul tuo terreno: ${RULES.decorSpots} posti visibili più un magazzino (fino a ${RULES.decorSpots * 3} oggetti, compresi quelli piazzati). Con il deposito pieno non puoi comprare, vincere o ricevere oggetti (anche regali e offerte accettate aspettano): vendi, regala o scambia qualcosa per fare spazio.`,
           'Gestiscili in I miei spiriti → 🏡 Il mio terreno: piazza, metti via, vendi, ritira dal mercato, manda gli animali in esplorazione.',
           'Alcune decorazioni crescono col tempo (sakura, bambù, bonsai) e gli animali crescono da cuccioli ad adulti.',
           'Davanti alla tua casa c’è un cartello del tuo colore; la tenda è a strisce del tuo colore e le finestre si accendono mentre lavori.',
