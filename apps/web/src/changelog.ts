@@ -15,6 +15,12 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-29-houses-pond-lantern',
+    date: '2026-11-29',
+    en: { title: 'Roofs, koi and lantern light', items: ['Huts have layered straw, minka and machiya have distinct roofs, and pagodas have deeper eaves. Koi stand out in the pond, and stone lanterns glow through their openings at night.'] },
+    it: { title: 'Tetti, koi e luce di lanterna', items: ['La capanna ha fasci di paglia più visibili, minka e machiya si distinguono a colpo d’occhio e la pagoda ha gronde più profonde. Le koi risaltano nello stagno e di notte la luce filtra dalle finestrelle della lanterna.'] },
+  },
+  {
     id: '2026-11-29-island-visual-polish',
     date: '2026-11-29',
     en: { title: 'A clearer view of the island', items: ['Spirit labels take up less room, Houses frames the selected home, and the mobile panorama shows more of the village. Moonlight picks out the roofs and the great sakura has a more open canopy.'] },

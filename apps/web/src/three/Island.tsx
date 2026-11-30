@@ -247,7 +247,7 @@ export function Plot({
         <GraphicAsset fallback={fallback}>
           <DioramaModel
             name={plot.home === 0 ? 'tent' : 'minka'}
-            size={plot.home === 0 ? [1.75, 1.6, 1.75] : [3, 2.55, 2.5]}
+            size={plot.home === 0 ? [1.75, 1.6, 1.75] : [3.22, 2.34, 2.66]}
             position={home}
             ry={place.ry}
             accent={plot.color}
@@ -308,7 +308,8 @@ export function Plot({
         const shiny = !!item?.forgedFrom;
         const mythic = d.item.startsWith('mythic_');
         if (item?.slot === 'pet') return <Pet key={`${d.item}-${d.spot}`} id={d.item} home={pos} age={d.age ?? 0} night={night} rare={rare} />;
-        const glows = d.item === 'stone_lantern' || d.item === 'golden_lantern' || d.item === 'arcade_cabinet';
+        const stoneLantern = detailedGraphics && d.item === 'stone_lantern';
+        const glows = (!stoneLantern && d.item === 'stone_lantern') || d.item === 'golden_lantern' || d.item === 'arcade_cabinet';
         // Living decorations keep growing for two months.
         const living = d.item === 'sakura_tree' || d.item === 'bamboo' || d.item === 'bonsai';
         const grow = living ? 0.75 + Math.min(1, (d.age ?? 0) / 60) * 0.5 : 1;
@@ -325,10 +326,10 @@ export function Plot({
                 <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} />
               </Beckoning>
             ) : (
-              <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} position={pos} rotation={[0, place.ry, 0]} scale={scale} />
+              <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} position={pos} rotation={[0, place.ry, 0]} scale={scale} night={night} />
             )}
-            {detailedGraphics && (d.item === 'stone_lantern' || d.item === 'golden_lantern') && (
-              <LanternPool at={[pos.x, .024, pos.z]} night={night} width={2.15} />
+            {(stoneLantern || (detailedGraphics && d.item === 'golden_lantern')) && (
+              <LanternPool at={[pos.x, .024, pos.z]} night={night} width={stoneLantern ? 1.52 : 2.15} />
             )}
             {rare && <Sparkles count={rare === 'legendary' ? 16 : 10} scale={[1.2, 1.4, 1.2]} position={[pos.x, 0.7, pos.z]} size={3} speed={0.4} color={item?.color ?? '#ffd166'} />}
             {shiny && <Sparkles count={mythic ? 20 : 12} scale={[1.1, 1.3, 1.1]} position={[pos.x, 0.7, pos.z]} size={mythic ? 4 : 3.5} speed={0.5} color={mythic ? '#c9a0ff' : '#ffd166'} />}

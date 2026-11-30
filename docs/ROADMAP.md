@@ -150,6 +150,7 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Warm plaza path lights, a moon on clear nights and wind-driven rain streaks.
 - [x] Site-wide dark theme with a persistent switch in the top bar.
 - [x] Clearer spirit labels, house framing, portrait panorama, moonlight and central sakura.
+- [x] Refined hut, minka, machiya, pagoda, koi pond, and stone lantern models.
 
 ## Phase 3 — Operations
 

@@ -4,6 +4,8 @@ _Last update: 2026-11-29_
 
 ## Done
 
+- **House and garden models** refine thatched eaves, separate the minka and machiya silhouettes, emphasize the pagoda eaves and finial, and highlight the koi and the stone lantern's flame. The shop uses the six revised thumbnails.
+
 - **Island visual polish** simplifies spirit and work labels, frames the selected lot in Houses, improves the portrait panorama and adds cool night fill and an open central sakura canopy.
 
 - **Light and dark themes** share the top-bar switch. The light palette remains the default, and the browser remembers the selected palette for pages, island panels and dialogs.
@@ -86,7 +88,7 @@ _Last update: 2026-11-29_
   preview button; tapping the picture opens the 3D preview. The pictures are
   drawn from the game's own models by `node scripts/shop-thumbs.mjs [item ...]`
   (dev-only page `apps/web/thumbs.html`, not in the build). Run it after a new
-  item or a redrawn model; to redraw existing pictures bump the folder version
+  item or a redrawn model; to redraw existing pictures bump their version in `shopThumbs.ts`
   (assets are cached for a year). Missing picture → the old colour chip.
 
 - **Island graphics**: updated terrain, houses, props and customizable Ofuda

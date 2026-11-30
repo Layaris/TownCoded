@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ITEM_BY_ID, RANKS, RULES, homeName } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { fmt, useLang } from '../i18n';
+import { shopThumbPath } from '../shopThumbs';
 
 interface ShopItem {
   id: string;
@@ -19,13 +20,12 @@ interface ShopItem {
 
 type Wearing = { outfit: string | null; head: string | null; accessory: string | null };
 const WEARABLE = ['outfit', 'head', 'accessory'];
-const SHOP_THUMBS = '/assets/anteprime-negozio-v1';
 
 /** Static picture of the item (made by scripts/shop-thumbs.mjs); the colour chip stays as a fallback. */
 function ShopThumb({ id, color, label, onOpen }: { id: string; color: string; label: string; onOpen?: () => void }) {
   const [failed, setFailed] = useState(false);
   if (failed) return <span className="swatch" style={{ background: color }} aria-hidden="true" />;
-  const img = <img src={`${SHOP_THUMBS}/${id}.png`} alt={label} loading="lazy" decoding="async" width={256} height={256} onError={() => setFailed(true)} />;
+  const img = <img src={shopThumbPath(id)} alt={label} loading="lazy" decoding="async" width={256} height={256} onError={() => setFailed(true)} />;
   return onOpen ? (
     <button type="button" className="shop-thumb" onClick={onOpen} aria-label={label}>
       {img}

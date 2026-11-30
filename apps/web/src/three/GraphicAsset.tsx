@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { prepareAsset } from './Diorama';
 import { MachiyaWindows } from './MachiyaLight';
 import { PetMotion } from './PetMotion';
+import { PondRipples } from './PondRipples';
 import { paletteFor } from './graphics';
 
 class MeshFallback extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
@@ -57,6 +58,8 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
     const palette = paletteFor(model);
     const materials: THREE.Material[] = [];
     const windows: { material: THREE.MeshStandardMaterial; order: number }[] = [];
+    const lanterns: THREE.MeshStandardMaterial[] = [];
+    const water = new THREE.Box3();
     root.traverse(child => {
       if (child instanceof THREE.Mesh) {
         child.castShadow = castShadow;
@@ -69,6 +72,14 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
           child.material = tinted;
           materials.push(tinted);
           windows.push({ material: tinted, order: Number(name.slice('machiya-window-'.length)) });
+        } else if (name === 'stone-lantern-flame') {
+          const flame = child.material.clone();
+          child.material = flame;
+          materials.push(flame);
+          lanterns.push(flame);
+        } else if (name === 'koi-pond-water') {
+          child.updateWorldMatrix(true, false);
+          water.expandByObject(child);
         } else if (palette?.materials.includes(name)) {
           const tinted = child.material.clone();
           tinted.color.lerp(new THREE.Color(palette.color), 0.83);
@@ -77,14 +88,19 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
         }
       }
     });
-    return { root, materials, windows };
+    return { root, materials, windows, lanterns, water };
   }, [scene, idle, model, reference, castShadow, receiveShadow]);
   useEffect(() => () => fitted.materials.forEach(material => material.dispose()), [fitted]);
+  useEffect(() => {
+    const strength = THREE.MathUtils.smoothstep(night, .22, .78);
+    for (const flame of fitted.lanterns) flame.emissiveIntensity = .12 + strength * 1.15;
+  }, [fitted, night]);
   return (
     <>
       <primitive object={fitted.root} dispose={null} />
       {fitted.windows.length > 0 && <MachiyaWindows windows={fitted.windows} night={night} />}
       {idle && <PetMotion root={fitted.root} clip={idle} moving={moving} />}
+      {!fitted.water.isEmpty() && <PondRipples water={fitted.water} />}
     </>
   );
 }

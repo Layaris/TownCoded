@@ -22,15 +22,28 @@ export function thatchedHut(accent: string): Part[] {
     for (const dx of [-.57,.57]) parts.push(box(x+dx, 3.42, 5.60, .18, 2.12, .12, wood));
     parts.push(box(x, 4.45, 5.60, 2.58, .18, .12, wood));
   }
-  const straw = ['#a5784d','#b88e58','#bf975d'];
+  const straw = ['#916139', '#ad7947', '#bf8e54', '#c69c60', '#a16f43'];
+  // A shadowed eave and uneven bundled ends break up the regular stepped roof.
+  parts.push(box(0, 7.68, 0, 18.4, .43, 16.35, '#70452e'));
   for (let step = 0; step < 8; step++) {
     const layer = 16 - step * 1.74;
     const y = 7.91 + step * .87;
-    for (let i = 0; i < 8; i++) {
-      const x = (i-3.5)*2.20;
-      parts.push(box(x, y, 0, 2.22, .94, Math.max(2,layer), straw[(i + step*2)%3]!));
+    for (let i = 0; i < 12; i++) {
+      const x = (i - 5.5) * 1.49;
+      const variation = ((i * 7 + step * 3) % 9) / 9;
+      parts.push(box(x, y, (variation - .5) * .18, 1.51, .84 + variation * .18,
+        Math.max(2, layer + (variation - .5) * .52), straw[(i * 3 + step * 2) % straw.length]!));
     }
   }
-  parts.push(box(0, 14.7, 0, 17.9, .40, 1.65, wood));
+  for (const face of [-1, 1]) {
+    for (let i = 0; i < 24; i++) {
+      const variation = (i * 11 + (face + 1) * 3) % 8 / 8;
+      parts.push(box((i - 11.5) * .74, 7.35 + variation * .19,
+        face * (8.06 + variation * .16), .59 + variation * .12, .72 + variation * .24, .54,
+        straw[(i * 3 + (face + 1)) % straw.length]!));
+    }
+  }
+  parts.push(box(0, 14.63, 0, 18.25, .39, 1.88, '#92633d'));
+  for (const x of [-6.8, -3.4, 0, 3.4, 6.8]) parts.push(box(x, 14.64, 0, .20, .46, 1.96, '#654830'));
   return parts;
 }

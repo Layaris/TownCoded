@@ -157,7 +157,11 @@ const names = new Set([
 // Static assets are cached as immutable, so revised geometry gets a new URL.
 const revisedGraphics: Readonly<Record<string, string | undefined>> = {
   'abiti/haori': 'abiti/haori-v2',
-  'catalogo/home_3': 'catalogo/home_3-v2',
+  'catalogo/home_2': 'catalogo/home_2-v2',
+  'catalogo/home_3': 'catalogo/home_3-v3',
+  'catalogo/home_4': 'catalogo/home_4-v2',
+  'catalogo/koi_pond': 'catalogo/koi_pond-v2',
+  'catalogo/stone_lantern': 'catalogo/stone_lantern-v2',
   'ambiente/home_islet': 'ambiente/home_islet-v2',
   'ambiente/home_islet_stone': 'ambiente/home_islet_stone-v2',
   'catalogo/baby_dragon': 'catalogo/baby_dragon-animated',

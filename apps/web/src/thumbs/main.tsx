@@ -90,7 +90,10 @@ function Framing({ target }: { target: React.RefObject<THREE.Group | null> }) {
       const box = def?.slot === 'home' ? homeBox(g) : new THREE.Box3().setFromObject(g);
       const size = box.getSize(new THREE.Vector3());
       const mid = box.getCenter(new THREE.Vector3());
-      const radius = Math.max(size.x, size.y, size.z) * 0.62;
+      // Houses need room for the roof corners and the porch in the three-quarter view.
+      const home = def?.slot === 'home';
+      if (home) mid.y -= size.y * .04;
+      const radius = Math.max(size.x, size.y, size.z) * (home ? 0.8 : 0.62);
       const dist = radius / Math.sin(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360);
       const dir = new THREE.Vector3(0.55, 0.45, 1).normalize();
       camera.position.copy(mid).addScaledVector(dir, dist);
