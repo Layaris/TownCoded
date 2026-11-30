@@ -32,10 +32,15 @@ export default function DiaryPage({ island }: { island: number }) {
   useEffect(() => {
     setData(null);
     setError(null);
+    // An answer for the island we just left is dropped.
+    let current = true;
     api
       .get<Diary>(`/islands/${island}/diary`)
-      .then(setData)
-      .catch(() => setError(t.common.error));
+      .then((d) => current && setData(d))
+      .catch(() => current && setError(t.common.error));
+    return () => {
+      current = false;
+    };
   }, [island, t]);
 
   const share = async () => {

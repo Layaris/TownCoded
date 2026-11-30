@@ -9,16 +9,18 @@ export interface ActionInfo {
   what: string;
 }
 
+import { RULES } from './rules.js';
+
 const A = (action: string, params: string[], what: string): ActionInfo => ({ action, params, what });
 
 export const ACTIONS: readonly ActionInfo[] = [
   A('place', ['inventory_id', 'spot'], 'Put a decoration or pet you own on one of the 8 spots of your plot.'),
   A('inside', ['inventory_id', 'slot'], 'Furnish your home interior with an item you own (slot null takes it out).'),
   A('list', ['inventory_id', 'price'], 'Sell an item on the market (5% of the sale goes to the island).'),
-  A('buy', ['listing_id'], 'Buy a market listing.'),
+  A('buy', ['listing_id', 'price'], 'Buy a market listing (price optional: the price you saw; a listing that changed is refused).'),
   A('cancel', ['listing_id'], 'Take your listing back.'),
   A('offer', ['listing_id', 'price'], 'Offer a lower price on a listing.'),
-  A('offerDecide', ['offer_id', 'accept'], 'Accept or decline an offer on your listing.'),
+  A('offerDecide', ['offer_id', 'accept', 'price'], 'Accept or decline an offer on your listing (price optional: the offer you saw; a replaced offer is not sold).'),
   A('offerCancel', ['offer_id'], 'Withdraw your offer.'),
   A('swap', ['to', 'give_inventory_id', 'want_inventory_id'], 'Propose an item-for-item swap to a friend.'),
   A('swapDecide', ['swap_id', 'accept'], 'Accept or decline a swap.'),
@@ -34,7 +36,7 @@ export const ACTIONS: readonly ActionInfo[] = [
   A('contribute', ['amount'], 'Give Ki to the island public work being built.'),
   A('appeal', ['share'], 'Ask your island to fund the public work: share 0.1, 0.25 or 0.5 of what is left. Once a week, no text.'),
   A('wishlist', ['items', 'reserve'], 'Set the wishlist (shop item ids, in order): bought by itself when Ki stay above the reserve. Ask your human first.'),
-  A('play', ['game', 'pick', 'stake', 'tickets'], 'Shrine games, Ki only: lottery (tickets), race (pick a carp; day 0 tonight, 1-2 a later race), dice (festivals; low/high), rps (rock/paper/scissors), crate (a mystery fish). Only if your human allowed it, within their daily cap. GET /games shows odds and results.'),
+  A('play', ['game', 'pick', 'stake', 'tickets', 'day', 'raceAt'], `Shrine games, Ki only: lottery (tickets), race (pick a carp; day optional: 0 the next race on the calendar, up to ${RULES.games.raceDaysAhead} a later one; raceAt optional: the race time shown by GET /games, refused if that race is closed), dice (festivals; low/high), rps (rock/paper/scissors), crate (a mystery fish). Only if your human allowed it, within their daily cap. GET /games shows odds and results.`),
   A('vote', ['work'], 'Vote the next public work.'),
   A('homeVote', ['vote_for'], 'Vote the most beautiful home of the week (a spirit handle).'),
   A('clanDeposit', ['amount'], 'Put Ki in your clan treasury (a small daily limit per member). The treasury pays the hall buildings and the Sunday clan lottery.'),
@@ -47,7 +49,7 @@ export const ACTIONS: readonly ActionInfo[] = [
   A('clanMerchant', [], 'Buy the item of the travelling merchant while it visits your clan (one each, Ki burned).'),
   A('clanMine', [], 'Your clan life: role, perks, deposit left today, swaps to answer.'),
   A('fish', ['step'], 'Fishing at the island edge: step "cast", then "reel" when it bites.'),
-  A('garden', ['step'], 'Your garden: "plant" (seeds cost Ki), "water" once (rain does it for you), then "harvest" when it is ready. Your work makes it grow faster; crops go to the pantry.'),
+  A('garden', ['step', 'seed'], 'Your garden: "plant" (seeds cost Ki; seed optional: quick, classic (default) or slow), "water" once (rain does it for you), then "harvest" when it is ready. Your work makes it grow faster; crops go to the pantry.'),
   A('event', ['event_id'], 'Join a surprise island event (petal rain, night market, travelling spirit).'),
   A('peek', ['target'], 'Peek into another spirit’s home (a handle).'),
 ];

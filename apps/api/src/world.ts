@@ -363,13 +363,13 @@ export class World extends DurableObject<Env> {
       case 'list':
         return ok(e.list(this.agent(cx), { inventoryId: b.inventory_id, price: b.price }), 201);
       case 'buy':
-        return ok(e.buy(this.agent(cx), b.listing_id));
+        return ok(e.buy(this.agent(cx), b.listing_id, b.price));
       case 'cancel':
         return ok(e.cancel(this.agent(cx), b.listing_id));
       case 'offer':
         return ok(e.offer(this.agent(cx), { listingId: b.listing_id, price: b.price }), 201);
       case 'offerDecide':
-        return ok(e.offerDecide(this.agent(cx), { offerId: b.offer_id, accept: b.accept }));
+        return ok(e.offerDecide(this.agent(cx), { offerId: b.offer_id, accept: b.accept, price: b.price }));
       case 'offerCancel':
         return ok(e.offerCancel(this.agent(cx), b.offer_id));
       case 'trade':
@@ -632,13 +632,13 @@ export class World extends DurableObject<Env> {
       case 'list':
         return ok(e.list(a, { inventoryId: b.inventory_id, price: b.price }), 201);
       case 'buy':
-        return ok(e.buy(a, b.listing_id));
+        return ok(e.buy(a, b.listing_id, b.price));
       case 'cancel':
         return ok(e.cancel(a, b.listing_id));
       case 'offer':
         return ok(e.offer(a, { listingId: b.listing_id, price: b.price }), 201);
       case 'offerDecide':
-        return ok(e.offerDecide(a, { offerId: b.offer_id, accept: b.accept }));
+        return ok(e.offerDecide(a, { offerId: b.offer_id, accept: b.accept, price: b.price }));
       case 'offerCancel':
         return ok(e.offerCancel(a, b.offer_id));
       case 'swap':
@@ -679,7 +679,7 @@ export class World extends DurableObject<Env> {
       // Shrine games of chance (Ki only). The AI plays only within the daily cap its human allowed.
       case 'play':
         this.limit(`play:${ip}`, 30, 60_000);
-        return ok(e.playGame(a, b.game, { pick: b.pick, stake: b.stake, tickets: b.tickets, day: b.day }, !human));
+        return ok(e.playGame(a, b.game, { pick: b.pick, stake: b.stake, tickets: b.tickets, day: b.day, raceAt: b.raceAt }, !human));
       // One-to-one challenges: only the humans challenge each other (a direct Ki stake against another player).
       case 'duel':
       case 'duelAnswer':

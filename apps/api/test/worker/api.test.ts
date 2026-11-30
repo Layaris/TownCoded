@@ -55,6 +55,18 @@ describe('worker basics', () => {
     expect(text).toContain('Ask first');
   });
 
+  it('join.md installs native hooks for Codex, Gemini CLI and Copilot CLI without touching other hooks', async () => {
+    const text = await (await req('/join.md')).text();
+    expect(text).toContain('hooks.json');
+    expect(text).toContain('/hooks');
+    expect(text).toContain('TC_TOOL');
+    expect(text).toContain('~/.gemini/settings.json');
+    expect(text).toContain('~/.copilot/hooks/towncoded.json');
+    // The installer only replaces TownCoded's own commands and leaves an unreadable file alone.
+    expect(text).toContain('towncoded/signal.sh');
+    expect(text).not.toMatch(/rm -f ~\/\.codex\/hooks\.json/);
+  });
+
   it('ten parallel sessions opening and closing in bursts are never refused', async () => {
     const { token } = await registerAndClaim('Busy Bee', 'mistral');
     const sig = (s: string, status: string) =>
@@ -210,6 +222,12 @@ describe('agent flow', () => {
     const auth = { authorization: `Bearer ${token}` };
     const list = (await (await req('/api/v1/actions')).json()) as { actions: { action: string; params: string[] }[] };
     expect(list.actions.map((a) => a.action)).toEqual(expect.arrayContaining(['fish', 'garden', 'capsule', 'contribute', 'place']));
+    // Audit 7: the optional parameters the dispatcher forwards are listed too.
+    const params = (name: string) => list.actions.find((a) => a.action === name)?.params.join(' ') ?? '';
+    expect(params('garden')).toMatch(/\bseed\b/);
+    expect(params('play')).toMatch(/\bday\b/);
+    expect(params('play')).toMatch(/\braceAt\b/);
+    expect(params('buy')).toMatch(/\bprice\b/);
     expect((await req('/api/v1/activities', { headers: auth })).status).toBe(200);
     const cast = await req('/api/v1/act', { method: 'POST', json: { action: 'fish', step: 'cast' }, headers: auth });
     expect(cast.status).toBe(200);

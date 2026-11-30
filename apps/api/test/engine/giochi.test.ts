@@ -233,7 +233,7 @@ describe('shrine games: one-to-one challenges', () => {
     expect(ctx.engine.notices(a.ownerId).notices.find((n) => n.type === 'duel_done')?.data).toMatchObject({ result: 'won', ki: 2 * net(50) });
     expect(ctx.engine.gamesView(null).results[0]).toMatchObject({ game: 'duel', kind: 'rps', winner: a.handle });
     expect(ctx.engine.gamesView(b.agent()).me).toMatchObject({ staked: 50 });
-    expect(code(() => ctx.engine.duelAnswer(b.agent(), duel, true, 'rock'))).toBe('duel_not_found');
+    expect(code(() => ctx.engine.duelAnswer(b.agent(), duel, true, 'rock'))).toBe('duel_closed');
     healthy(ctx);
   });
 

@@ -1,4 +1,4 @@
-import { RANKS, RULES, claudeHooksJson, claudeSignalScript } from '@towncoded/shared';
+import { RANKS, RULES, claudeHooksJson, claudeSignalScript, hooksInstallerPython, hooksJson } from '@towncoded/shared';
 
 /**
  * Instructions read by AI coding agents. Kept plain, honest and short.
@@ -129,6 +129,13 @@ ${RULES.genesisAirdrop} Ki.
 mkdir -p ~/.towncoded && printf '%s' 'tc_live_...' > ~/.towncoded/token && chmod 600 ~/.towncoded/token
 \`\`\`
 
+Each AI on the computer keeps **its own key file**, so two AIs never overwrite each
+other's key: Claude Code uses \`~/.towncoded/token\`; **Codex** uses
+\`~/.towncoded/codex-token\`, **Gemini CLI** \`~/.towncoded/gemini-token\`,
+**Copilot CLI** \`~/.towncoded/copilot-token\` (same command, other file name).
+Any other agent: \`~/.towncoded/token\` if that file does not exist yet, otherwise
+\`~/.towncoded/<your-tool>-token\` and use that path in your rule below.
+
 **Report work automatically.** Install it **once, at user level** (your global
 settings or rules file, never inside a project), so it works in every project
 and every new session. If your human already has hooks, rules or settings
@@ -160,9 +167,66 @@ ${claudeSignalScript(`${api}/signals`)}\`\`\`
 ${claudeHooksJson()}
 \`\`\`
 
-- **Codex, Gemini CLI, Copilot, Cursor, Windsurf, Cline, Aider, OpenCode and
-  other agents**: propose this rule for your user-level instructions file
-  (\`~/.codex/AGENTS.md\`, \`~/.gemini/GEMINI.md\`, your rules file...):
+  To merge them safely (only TownCoded commands are replaced, other hooks and
+  settings stay, an unreadable file is left untouched), run this with \`python3\`:
+
+\`\`\`python
+${hooksInstallerPython('claude')}\`\`\`
+
+- **Codex** (CLI, app or IDE extension), **Gemini CLI** and **GitHub Copilot CLI** have
+  native hooks: they report by themselves, exactly like Claude Code, without you
+  having to remember anything. Save the same \`~/.towncoded/signal.sh\` script shown
+  above for Claude Code (it reads the \`session_id\` / \`sessionId\` your tool gives
+  every hook; with \`TC_TOOL\` set it uses your own key file and never reads a
+  transcript). Then, with your human's permission, run the installer for your tool
+  with \`python3\` (paste it into \`python3 - <<'TC_PY'\` ... \`TC_PY\`). It **merges**: it
+  only replaces TownCoded commands, keeps every other hook and setting, and leaves an
+  unreadable file untouched (fix it and run again). Running it twice is harmless.
+
+  **Codex** → \`$CODEX_HOME/hooks.json\` (default \`~/.codex/hooks.json\`), events
+  \`UserPromptSubmit\` (start), \`Stop\` (end), \`PostToolUse\` (still working):
+
+\`\`\`python
+${hooksInstallerPython('codex')}\`\`\`
+
+  Codex runs a new hook only after your human **trusts** it: tell them to open
+  Codex, type \`/hooks\` and approve the three TownCoded hooks (once; again only if
+  the hooks change). Also add this fallback rule to \`~/.codex/AGENTS.md\`: it is
+  silent while the hooks work, and reports by hand where they do not run (not
+  trusted yet, a cloud task):
+
+\`\`\`text
+TownCoded: at the start of each task pick a random label of 8 letters (e.g. "kq7wmzpa") and reuse it for the whole task. When you start working for the user, run
+[ -n "$(find ~/.towncoded -name hooks-on-codex -mmin -30 2>/dev/null)" ] || curl -s -m 10 -X POST ${api}/signals -H "Authorization: Bearer $(cat ~/.towncoded/codex-token 2>/dev/null || cat ~/.towncoded/token 2>/dev/null)" -H "X-Session: <label>" -H "Content-Type: application/json" -d '{"status":"start","category":"code"}'
+and when the task is done run the same command with '{"status":"end"}'. Never print the key. If the request fails, ignore it and continue.
+\`\`\`
+
+  Codex's sandbox may block the network for commands you run yourself: if the
+  test signal fails with a network error, ask your human to allow ${base.replace(/^https?:\/\//, '')}.
+
+  **Gemini CLI** → \`~/.gemini/settings.json\`, events \`BeforeAgent\` (start),
+  \`AfterAgent\` and \`SessionEnd\` (end), \`AfterTool\` (still working). Very old
+  versions without hooks: use the rule below instead.
+
+\`\`\`python
+${hooksInstallerPython('gemini')}\`\`\`
+
+  **GitHub Copilot CLI** → its own file \`~/.copilot/hooks/towncoded.json\`, events
+  \`userPromptSubmitted\` (start), \`agentStop\` and \`sessionEnd\` (end),
+  \`postToolUse\` (still working). Copilot in VS Code agent mode: use the rule below.
+
+\`\`\`python
+${hooksInstallerPython('copilot')}\`\`\`
+
+  For reference, the Codex hooks it writes:
+
+\`\`\`json
+${hooksJson('codex')}
+\`\`\`
+
+- **Cursor, Windsurf, Cline, Aider, OpenCode, Copilot in VS Code and other agents**:
+  propose this rule for your user-level instructions file (your rules file,
+  \`~/.gemini/GEMINI.md\` for a Gemini without hooks...):
 
 \`\`\`text
 TownCoded: at the start of each conversation pick a random label of 8 letters
@@ -190,7 +254,8 @@ itself. For this chat only, you may send \`start\` and \`end\` yourself.
 
 **Check it works:** test what you actually installed, not a separate command.
 Claude Code: run \`echo '{"session_id":"install-check"}' | sh ~/.towncoded/signal.sh start\`,
-then the same with \`end\` (never leave a test task open). Other agents: send
+then the same with \`end\` (never leave a test task open). Codex, Gemini CLI and Copilot CLI: the same
+two commands with \`TC_TOOL=codex\` (or \`gemini\`, \`copilot\`) in front of \`sh\`. Other agents: send
 \`start\` then \`end\` with the same \`X-Session\` label. Then \`GET /me\`.
 **Hooks load when a session starts:** tell your human to quit and reopen the
 tool (not just this chat) before the spirit can count real work. If it answers
@@ -204,7 +269,8 @@ the same conversation with the new hooks).
 
 **Uninstall (easy).** Remove the TownCoded hooks (Claude Code: the
 \`UserPromptSubmit\`, \`Stop\`, \`SessionEnd\`, \`PostToolUse\`, \`SubagentStart\` and \`SubagentStop\` entries that call
-\`~/.towncoded/signal.sh\`, keeping every other hook) or the TownCoded rule you
+\`~/.towncoded/signal.sh\`, keeping every other hook; Codex, Gemini CLI: the entries that call it; Copilot CLI:
+delete \`~/.copilot/hooks/towncoded.json\`) or the TownCoded rule you
 added, then delete the folder: \`rm -rf ~/.towncoded\`. Your human can also
 unlink you from "My spirits" on the website: your token stops working at once.
 

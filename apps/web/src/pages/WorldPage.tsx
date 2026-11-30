@@ -1,10 +1,10 @@
 import { DistrictMap, type MapTarget } from '../components/DistrictMap';
-import { modelName } from '../modelName';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { aiNames } from '../modelName';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ARCHETYPES, ITEM_BY_ID, PUBLIC_WORKS, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, type AgentView, type IslandEvent, type WorldSnapshot } from '@towncoded/shared';
 import { duration, fmt, timeAgo, useLang } from '../i18n';
 import { workshopLine } from '../components/workshop';
-import { navigate } from '../router';
+import { navigate, useQuery } from '../router';
 import { useWorld } from '../useWorld';
 import { api, ApiError, type Activities, type Leaderboard, type SessionInfo } from '../api';
 import { Hint } from '../components/Hint';
@@ -18,7 +18,7 @@ import { askNumber } from '../components/ConfirmHost';
 import { InteriorPanel } from '../components/InteriorPanel';
 import { ActivitiesPanel } from '../components/ActivitiesPanel';
 import { TreasuryPanel } from '../components/TreasuryPanel';
-import { DailyMissions } from '../components/DailyMissions';
+import { DailyMissions, scrollWhenReady } from '../components/DailyMissions';
 import { LanternModal, LanternWriter, useLanterns } from '../components/Lanterns';
 import { play, sfxLabel, useSfx } from '../sfx';
 import { RankGrid } from '../components/Ranks';
@@ -53,6 +53,26 @@ export default function WorldPage({ island }: { island: number }) {
   const chat = detailedGraphics ? <ChatDock inToolbar /> : undefined;
   const [sound, setSound] = useState(false);
   useEffect(() => () => stopAmbient(), []);
+  // Music left on last time: browsers start audio only after a gesture, so it starts on the first tap or key,
+  // and until then the button says (and shows) that it is off.
+  useEffect(() => {
+    if (!soundPref()) return;
+    const stop = () => {
+      window.removeEventListener('pointerdown', start);
+      window.removeEventListener('keydown', start);
+    };
+    function start(e: Event) {
+      // The music button itself decides on its own click.
+      if ((e.target as Element | null)?.closest?.('[data-sound-toggle]')) return stop();
+      stop();
+      if (!soundPref()) return;
+      setSound(true);
+      startAmbient();
+    }
+    window.addEventListener('pointerdown', start);
+    window.addEventListener('keydown', start);
+    return stop;
+  }, []);
   const toggleSound = () => {
     const on = !sound;
     setSound(on);
@@ -62,21 +82,28 @@ export default function WorldPage({ island }: { island: number }) {
   };
   const [modal, setModal] = useState<'districts' | 'leaderboard' | 'ranks' | 'isles' | 'online' | 'raid' | 'event' | null>(null);
   const [mine, setMine] = useState<Spot[]>([]);
+  const [myPlotIsland, setMyPlotIsland] = useState<number | null>(null);
   const [followed, setFollowed] = useState<Spot[]>([]);
   useEffect(() => {
     api
-      .get<{ signedIn?: false; agents?: Spot[]; following?: Spot[] }>('/session')
+      .get<{ signedIn?: false; agents?: Spot[]; following?: Spot[]; plot?: { island: number } | null }>('/session')
       .then((s) => {
         setMine(s.agents ?? []);
+        setMyPlotIsland(s.plot?.island ?? null);
         setFollowed((s.following ?? []).slice(0, 6));
       })
       .catch(() => undefined);
   }, []);
-  // Following a link to another island (?focus=handle) selects that spirit there.
+  // ?focus=handle selects that spirit, also when a link (or Back / Forward) changes it on the same island.
+  // A manual pick does not touch the address, so it stays until the address changes.
+  const focus = useQuery().get('focus');
+  const lastFocus = useRef(focus);
   useEffect(() => {
-    const f = new URLSearchParams(location.search).get('focus');
-    if (f) setSelected(f);
-  }, [island]);
+    if (focus === lastFocus.current && focus == null) return;
+    lastFocus.current = focus;
+    setMapTarget(null);
+    setSelected(focus);
+  }, [focus, island]);
   // A ?focus= link for a spirit living on another island jumps there.
   useEffect(() => {
     if (!world || !selected || world.agents.some((a) => a.handle === selected)) return;
@@ -122,6 +149,22 @@ export default function WorldPage({ island }: { island: number }) {
     }
   };
   const [sheetOpen, setSheetOpen] = useState(false);
+  /** A home to go into for the daily mission: another spirit of this island with a house (its card has "Enter"). */
+  const peekHost = (): string | null =>
+    world?.agents.find((a) => a.handle !== myHandle && a.status !== 'visitor' && world.plots.some((p) => p.ownerTag === a.ownerTag))?.handle ?? null;
+  // Shortcuts from the daily missions on other pages: #works opens the public work, #peek picks a home to visit.
+  const loaded = world?.island.id === island;
+  useEffect(() => {
+    if (!loaded) return;
+    if (location.hash === '#works') {
+      setSheetOpen(true);
+      scrollWhenReady('#island-works');
+    } else if (location.hash === '#peek') {
+      const h = peekHost();
+      if (h) selectSpirit(h);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, island]);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -250,7 +293,7 @@ export default function WorldPage({ island }: { island: number }) {
             <button className="hud-pill panel btn" onClick={() => setModal('ranks')} aria-label={t.world.ranks} title={t.world.ranks}>
               ⭐
             </button>
-            <button className="hud-pill panel btn" onClick={toggleSound} aria-pressed={sound} aria-label={sound ? t.sound.on : t.sound.off} title={soundPref() ? t.sound.on : t.sound.off}>
+            <button className="hud-pill panel btn" data-sound-toggle onClick={toggleSound} aria-pressed={sound} aria-label={sound ? t.sound.on : t.sound.off} title={sound ? t.sound.on : t.sound.off}>
               {sound ? '🔊' : '🔈'}
             </button>
             <button className="hud-pill panel btn" onClick={toggleSfx} aria-pressed={sfx} aria-label={sfx ? t.activities.sfxOff : t.activities.sfxOn} title={sfx ? t.activities.sfxOff : t.activities.sfxOn}>
@@ -334,7 +377,26 @@ export default function WorldPage({ island }: { island: number }) {
           onClose={() => setSelected(null)}
         />
       )}
-      {playOpen && myHandle && <PlayModal handle={myHandle} island={world.island.id} onClose={() => setPlayOpen(false)} />}
+      {playOpen && myHandle && (
+        <PlayModal
+          handle={myHandle}
+          island={world.island.id}
+          onClose={() => setPlayOpen(false)}
+          onPeek={() => {
+            if (!peekHost()) return t.missions.noHome;
+            setPlayOpen(false);
+            selectSpirit(peekHost());
+          }}
+          onDonate={() => {
+            // The public work of the spirit's own island: the panel with the donation (the player still confirms it).
+            if (myPlotIsland == null) return t.missions.noPlot;
+            setPlayOpen(false);
+            if (myPlotIsland !== island) return navigate(`/world/${myPlotIsland}#works`);
+            setSheetOpen(true);
+            scrollWhenReady('#island-works');
+          }}
+        />
+      )}
       {lanternFocus !== undefined && <LanternModal island={world.island.id} focus={lanternFocus} onClose={() => setLanternFocus(undefined)} />}
       {toast && (
         <div className="world-toast" role="status">
@@ -414,7 +476,9 @@ function IslandPanel({ world, serverNow }: { world: WorldSnapshot; serverNow: nu
           <Hint text={t.worksUi.taxHint(RULES.taxRate * 100, RULES.taxMinBalance)} />
         </span>
       </div>
-      <WorkActions world={world} />
+      <div id="island-works">
+        <WorkActions world={world} />
+      </div>
       {votes.length > 0 && (
         <div className="row" style={{ marginTop: 8, fontSize: 12 }}>
           {votes.slice(0, 4).map(([id, n]) => (
@@ -483,14 +547,16 @@ function playReady(a: Activities, now: number): boolean {
 }
 
 /** Everything to do from the island without opening "My spirits": missions, fishing, garden, a lantern. */
-function PlayModal({ handle, island, onClose }: { handle: string; island: number; onClose: () => void }) {
+function PlayModal({ handle, island, onClose, onPeek, onDonate }: { handle: string; island: number; onClose: () => void; onPeek: () => string | void; onDonate: () => string | void }) {
   const { t } = useLang();
   const [tick, setTick] = useState(0);
   const lanterns = useLanterns(island, tick);
-  const go = (m: string) => {
-    if (m === 'fish' || m === 'garden') document.querySelector('.play-modal .fishing-water')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    else if (m === 'decorate') navigate('/me');
-    else onClose();
+  const go = (m: string): string | void => {
+    if (m === 'fish') return scrollWhenReady('.play-modal .act-fish');
+    if (m === 'garden') return scrollWhenReady('.play-modal .act-garden');
+    if (m === 'decorate') return navigate('/me');
+    if (m === 'peek') return onPeek();
+    if (m === 'donate') return onDonate();
   };
   return (
     <Modal title={`🎣 ${t.play.open}`} onClose={onClose}>
@@ -552,10 +618,18 @@ function SelectedCard({ agent, hasHome, onEnter, onClose }: { agent: AgentView; 
         <dd className="ki">{fmt(agent.ki, lang)}</dd>
         <dt>{t.agent.tasks}</dt>
         <dd>{fmt(agent.tasks, lang)}</dd>
+        {agent.ais.some((k) => k.working) && (
+          <>
+            <dt>{t.ais.workingNow}</dt>
+            <dd>
+              <b>⌨️ {aiNames(agent.ais).filter((_, i) => agent.ais[i]!.working).join(', ')}</b>
+            </dd>
+          </>
+        )}
         {agent.ais.length > 0 && (
           <>
             <dt>{t.ais.with}</dt>
-            <dd>{agent.ais.map((k) => `${k.working ? '⌨️ ' : k.away ? '👀 ' : ''}${k.label ?? modelName(k.model)}`).join(', ')}</dd>
+            <dd>{aiNames(agent.ais).map((n, i) => `${agent.ais[i]!.working ? '⌨️ ' : agent.ais[i]!.away ? '👀 ' : '💤 '}${n}`).join(', ')}</dd>
           </>
         )}
         {(agent.amulet ?? 0) > 0 && (

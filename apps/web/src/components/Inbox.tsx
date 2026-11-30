@@ -5,6 +5,31 @@ import { enrich } from './feed';
 import { NOTICE_DEFAULTS, NOTICE_PREFS, type NoticePref } from '@towncoded/shared';
 import { canPromptInstall, isIos, isStandalone, onInstallChange, promptInstall, registerSw } from '../pwa';
 
+/** The endpoint the server last accepted: a browser subscription alone (the server call failed) is not "on". */
+const PUSH_OK_KEY = 'tc_push_registered';
+function pushRegistered(endpoint: string): boolean {
+  try {
+    return localStorage.getItem(PUSH_OK_KEY) === endpoint;
+  } catch {
+    // No storage (private window): trust the subscription, as before.
+    return true;
+  }
+}
+function pushRegisteredUnknown(): boolean {
+  try {
+    return localStorage.getItem(PUSH_OK_KEY) == null;
+  } catch {
+    return false;
+  }
+}
+function setPushRegistered(endpoint: string | null): void {
+  try {
+    localStorage.setItem(PUSH_OK_KEY, endpoint ?? '');
+  } catch {
+    // storage unavailable: the state is read again from the subscription next time
+  }
+}
+
 function urlB64ToUint8(b64: string): Uint8Array<ArrayBuffer> {
   const pad = '='.repeat((4 - (b64.length % 4)) % 4);
   const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
@@ -34,7 +59,19 @@ export function Inbox({ config, notifyTasks: notifyInit = false, prefs: prefsIni
   useEffect(() => {
     void load();
     navigator.serviceWorker?.getRegistration().then(async (reg) => {
-      if (reg && (await reg.pushManager.getSubscription())) setPush('on');
+      const sub = reg ? await reg.pushManager.getSubscription() : null;
+      if (!sub) return;
+      // Shown as on only once the server took it: otherwise "Enable" sends the same subscription again.
+      if (pushRegistered(sub.endpoint)) return setPush('on');
+      // Turned on before this check existed (nothing saved yet): confirm it with the server once.
+      if (pushRegisteredUnknown())
+        await api
+          .post('/session/push', { endpoint: sub.endpoint })
+          .then(() => {
+            setPushRegistered(sub.endpoint);
+            setPush('on');
+          })
+          .catch(() => setPushRegistered(''));
     });
   }, []);
 
@@ -52,6 +89,7 @@ export function Inbox({ config, notifyTasks: notifyInit = false, prefs: prefsIni
       const reg = (await registerSw(lang)) ?? (await navigator.serviceWorker.register('/sw.js'));
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(config.vapidPublicKey) });
       await api.post('/session/push', { endpoint: sub.endpoint });
+      setPushRegistered(sub.endpoint);
       setPush('on');
       // Turning notifications on is the moment to offer the most useful one.
       if (!notifyTasks) await toggleTasks(true);
@@ -77,6 +115,7 @@ export function Inbox({ config, notifyTasks: notifyInit = false, prefs: prefsIni
       await api.post('/session/push/remove', { endpoint: sub.endpoint }).catch(() => undefined);
       await sub.unsubscribe();
     }
+    setPushRegistered(null);
     setPush('off');
   };
 

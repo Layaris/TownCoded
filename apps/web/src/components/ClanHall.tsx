@@ -59,11 +59,14 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
     if (!me) return;
     setError(null);
     try {
-      await api.post('/session/act', { handle: me, ...body });
+      const r = await api.post<{ accepted?: boolean; reason?: string }>('/session/act', { handle: me, ...body });
+      // A swap that could no longer happen is removed by the server with its reason: say it, the list reloads below.
+      if (r && r.accepted === false && r.reason) setError(t.tradeErrors[r.reason] ?? r.reason);
       await loadMine(me);
       onChange();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t.common.error);
+      void loadMine(me);
     }
   };
   const lead = async (body: Record<string, unknown>) => {

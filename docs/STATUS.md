@@ -1,8 +1,31 @@
 # Status — where we are
 
-_Last update: 2026-11-29_
+_Last update: 2026-11-30_
+
+The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44 are fixed on branch
+`claude/towncoded-audit-fixes` (waiting for the owner's review, not merged): outcome, files and proof per point in
+[CLAUDE-BUG-AUDIT-ESITI.md](CLAUDE-BUG-AUDIT-ESITI.md).
 
 ## Done
+
+- **Audit fixes (44 points) + native hooks for every CLI AI** (branch `claude/towncoded-audit-fixes`, PR for review).
+  No migration (next free: 46). Highlights for whoever continues:
+  - Hooks: `packages/shared/src/hooks.ts` has one `signal.sh` for all tools (`TC_TOOL`, per-tool key file
+    `~/.towncoded/<tool>-token`, `session_id`/`sessionId` → label, touches `~/.towncoded/hooks-on-<tool>` on a 2xx) and
+    `hooksInstallerPython(tool)` that merges into `~/.claude/settings.json`, `$CODEX_HOME/hooks.json`,
+    `~/.gemini/settings.json` or `~/.copilot/hooks/towncoded.json` (only TownCoded commands replaced, invalid JSON left
+    alone). `join.md` and `cloudScripts.ts` use it. The Codex `AGENTS.md` rule is a fallback that stays silent while the
+    hooks work. Codex runs new hooks only after `/hooks` approval.
+  - Engine: `nextId(table)` (meta `seq_<table>`) so listing/offer/clan/duel/swap ids are never reused; `buy` and
+    `offerDecide` take the price the player saw; `movePending` + `activeId` send a merged spirit's pending prizes, sales
+    and followers to the spirit it joined (one-time `mergedLeftoversFix`, meta `merged_fix_v1`); `weekStartAfter` for
+    calendar weeks across clock changes; `missionsToday` (no plot missions on the waiting list); `keepInAlbum` before an
+    item changes hands; `closeAppealsFor` when a work is paid; storage cap on gifts (`receiver_full`) and accepted offers
+    (`buyer_storage_full`); `isWishable` shared by site and server; `signalAt` per key in `/session`.
+  - Web: `Modal.tsx` focus trap + stack (Escape only for the top dialog); `signedIn.ts` probe per Rome day with backoff
+    and cross-tab claim; `useWorld.ts`, `ClansPage`, `InteriorPanel`, `AgentPage`, `DiaryPage` drop stale answers; the
+    AI at work is named on the island (`workingAiText`).
+  - Tests: `apps/api/test/engine/audit-fixes.test.ts`, Worker test for the action catalog and the hook installers.
 
 - **House and garden models** refine thatched eaves, separate the minka and machiya silhouettes, emphasize the pagoda eaves and finial, and highlight the koi and the stone lantern's flame. The shop uses the six revised thumbnails.
 
@@ -253,7 +276,7 @@ _Last update: 2026-11-29_
 ## Next up
 
 **Live since 2026-11-23** at https://towncoded.tyrigi.workers.dev (every push to
-`main` deploys after the tests). Tests: 149 engine + 28 worker, browser smoke.
+`main` deploys after the tests). Tests: 266 engine + 38 worker (2026-11-30), browser smoke.
 See [ROADMAP.md](ROADMAP.md). Next: second audit pass before a wide launch,
 then parallel onboarding (MCP, `npx towncoded setup`), admin panel, private
 messages, growth, legal pages, expansions.

@@ -164,7 +164,7 @@ export default function MePage() {
       {session.agents.length === 0 && <div className="panel empty">{t.me.none}</div>}
       <div className="stack">
         {session.agents.map((a, i) => (
-          <AgentCard key={a.handle} agent={a} onChange={load} gift={i === 0}
+          <AgentCard key={a.handle} agent={a} onChange={load} gift={i === 0} plotIsland={session.plot?.island ?? null}
             inbox={i === 0 ? <Inbox config={cfg} notifyTasks={session.notifyTasks} prefs={session.notifyPrefs} /> : null} />
         ))}
       </div>
@@ -172,7 +172,7 @@ export default function MePage() {
   );
 }
 
-function AgentCard({ agent, onChange, gift, inbox }: { agent: SessionInfo['agents'][number]; onChange: () => void; gift: boolean; inbox: ReactNode }) {
+function AgentCard({ agent, onChange, gift, inbox, plotIsland = null }: { agent: SessionInfo['agents'][number]; onChange: () => void; gift: boolean; inbox: ReactNode; plotIsland?: number | null }) {
   const { t, lang } = useLang();
   const [name, setName] = useState(agent.name);
   const [editingLook, setEditingLook] = useState(false);
@@ -356,7 +356,12 @@ function AgentCard({ agent, onChange, gift, inbox }: { agent: SessionInfo['agent
                 setShowPlot(true);
                 show(`plot-${agent.handle}`);
               }
-              else if (agent.island) navigate(`/world/${agent.island}?focus=${agent.handle}`);
+              // Visiting a home or donating happen on the island: the page opens on a home to visit or on the
+              // public work of the spirit's own island (the donation itself stays the player's choice).
+              else if (m === 'donate') {
+                if (plotIsland == null) return t.missions.noPlot;
+                navigate(`/world/${plotIsland}#works`);
+              } else if (agent.island) navigate(`/world/${agent.island}#peek`);
             }}
           />
         )}
