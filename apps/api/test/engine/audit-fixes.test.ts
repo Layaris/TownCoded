@@ -39,7 +39,7 @@ function errCode(fn: () => unknown): string {
   return 'no_error';
 }
 function sql<T>(ctx: Ctx, q: string, ...p: unknown[]): T[] {
-  return ctx.storage.sql.exec<T & Record<string, unknown>>(q, ...(p as never[])).toArray() as T[];
+  return ctx.storage.sql.exec(q, ...(p as never[])).toArray() as unknown as T[];
 }
 function healthy(ctx: Ctx) {
   expect(ctx.engine.audit_supply().ok).toBe(true);
@@ -108,5 +108,27 @@ describe('15 · the map hears when each AI starts and stops', () => {
     ctx.clock.advance(10_000);
     ctx.engine.signal(s.agent(), { status: 'end' }, 'one');
     expect(ctx.engine.takeDirty()).toEqual([]);
+  });
+});
+
+describe('16 · a race bet names the race the player confirmed', () => {
+  it('a race that closed while the box was open is refused, with no Ki taken; a later race stays valid', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Carp Fan');
+    ctx.storage.sql.exec(`UPDATE agents SET claimed_at = ?, tasks = ? WHERE id = ?`, ctx.clock.now() - (RULES.games.minDays + 1) * DAY, RULES.games.minTasks, s.agent().id);
+    fund(ctx, s, 1000);
+    const races = ctx.engine.gamesView(null).races.map((r) => r.at);
+    const [tonight, tomorrow] = races as [number, number];
+    // The player opens the confirmation for tonight's race, and confirms just after it started.
+    ctx.clock.set(tonight + 1000);
+    const before = s.agent().balance;
+    expect(errCode(() => ctx.engine.playGame(s.agent(), 'race', { pick: RULES.games.raceCarps[0], stake: 20, day: 0, raceAt: tonight }, false))).toBe('race_closed');
+    expect(s.agent().balance).toBe(before);
+    // Tomorrow's race, chosen before tonight's one ran (its index moved from 1 to 0), is still the one booked.
+    const r = ctx.engine.playGame(s.agent(), 'race', { pick: RULES.games.raceCarps[0], stake: 20, day: 1, raceAt: tomorrow }, false) as { raceAt: number };
+    expect(r.raceAt).toBe(tomorrow);
+    // Agents that send only `day` keep working.
+    expect((ctx.engine.playGame(s.agent(), 'race', { pick: RULES.games.raceCarps[0], stake: 20, day: 0 }, false) as { raceAt: number }).raceAt).toBe(tomorrow);
+    healthy(ctx);
   });
 });

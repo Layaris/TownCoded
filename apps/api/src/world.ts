@@ -679,7 +679,7 @@ export class World extends DurableObject<Env> {
       // Shrine games of chance (Ki only). The AI plays only within the daily cap its human allowed.
       case 'play':
         this.limit(`play:${ip}`, 30, 60_000);
-        return ok(e.playGame(a, b.game, { pick: b.pick, stake: b.stake, tickets: b.tickets, day: b.day }, !human));
+        return ok(e.playGame(a, b.game, { pick: b.pick, stake: b.stake, tickets: b.tickets, day: b.day, raceAt: b.raceAt }, !human));
       // One-to-one challenges: only the humans challenge each other (a direct Ki stake against another player).
       case 'duel':
       case 'duelAnswer':

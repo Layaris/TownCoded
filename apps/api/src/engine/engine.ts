@@ -4790,7 +4790,7 @@ export class Engine {
   }
 
   /** A shrine game: `lottery` (tickets), `race` (a carp), `dice` (festivals only), `rps`, `crate`. */
-  playGame(agent: AgentRow, gameRaw: unknown, body: { pick?: unknown; stake?: unknown; tickets?: unknown; day?: unknown }, byAi: boolean) {
+  playGame(agent: AgentRow, gameRaw: unknown, body: { pick?: unknown; stake?: unknown; tickets?: unknown; day?: unknown; raceAt?: unknown }, byAi: boolean) {
     const g = RULES.games;
     const game = String(gameRaw ?? '');
     return this.tx(() => {
@@ -4815,9 +4815,22 @@ export class Engine {
           const pick = String(body.pick ?? '');
           if (!(g.raceCarps as readonly string[]).includes(pick)) fail(400, 'bad_pick', `pick one carp: ${g.raceCarps.join(', ')}.`);
           const stake = Number(body.stake);
-          const ahead = Number(body.day ?? 0);
-          if (!Number.isInteger(ahead) || ahead < 0 || ahead > g.raceDaysAhead) fail(400, 'bad_day', `day must be 0 (tonight) to ${g.raceDaysAhead}.`);
-          const round = this.raceRound(ahead);
+          let round: number;
+          if (body.raceAt != null) {
+            // The race the player confirmed (its time, as GET /games shows it): never a later one if it closed meanwhile.
+            const at = Number(body.raceAt);
+            const open = Array.from({ length: g.raceDaysAhead + 1 }, (_, i) => this.raceRound(i));
+            if (!Number.isFinite(at)) fail(400, 'bad_race', 'raceAt must be the time of a race from GET /games.');
+            if (!open.includes(at)) {
+              if (at <= this.now()) fail(409, 'race_closed', 'That race has started: bets are closed. Pick one of the next races.');
+              fail(400, 'bad_race', 'raceAt must be the time of a race open for bets (GET /games).');
+            }
+            round = at;
+          } else {
+            const ahead = Number(body.day ?? 0);
+            if (!Number.isInteger(ahead) || ahead < 0 || ahead > g.raceDaysAhead) fail(400, 'bad_day', `day must be 0 (tonight) to ${g.raceDaysAhead}.`);
+            round = this.raceRound(ahead);
+          }
           this.takeStake(a, game, stake, byAi, true);
           record(round, pick, stake, null);
           return { game, pick, stake, raceAt: round, ...this.balanceOf(a.id) };
