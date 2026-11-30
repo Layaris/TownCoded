@@ -52,6 +52,15 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
     timers.current = [];
   };
   const load = () => api.get<Activities>(`/session/activities/${handle}`).then(setData).catch(() => setData(null));
+  // A new day (the server's reset time) while the panel is open, or back from the background after it: reload once.
+  const reloadedAt = useRef(0);
+  const resetsAt = data?.missions.resetsAt ?? 0;
+  useEffect(() => {
+    if (!resetsAt || now < resetsAt + 1000 || reloadedAt.current === resetsAt) return;
+    reloadedAt.current = resetsAt;
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now, resetsAt]);
   useEffect(() => {
     void load();
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -171,10 +180,10 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
           {sfxLabel(sfx)} {a.sfx}
         </button>
       </div>
-      <div className="panel" style={{ padding: 12 }}>
+      <div className="panel act-fish" style={{ padding: 12 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <b>🎣 {a.fishing}</b>
-          <span className="faint" style={{ fontSize: 12 }}>{a.fishLeft(data.fish.left, RULES.fishPerDay)}</span>
+          <span className="faint" style={{ fontSize: 12 }}>{a.fishLeft(data.fish.left, data.fish.perDay ?? RULES.fishPerDay)}</span>
         </div>
         <Level icon={rodInfo.icon} name={rodInfo.name[lang]} level={data.fish.rod} max={RODS.length} next={rodNext} unit="🐟" hint={a.rodHint} />
         <button type="button" className={`fishing-water ${rod}`} disabled={!canFish && rod === 'idle'} onClick={tap} aria-label={rodLabel}>
@@ -208,7 +217,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
           </div>
         )}
       </div>
-      <div className="panel" style={{ padding: 12 }}>
+      <div className="panel act-garden" style={{ padding: 12 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <b>🌱 {a.garden}</b>
           <span className="faint" style={{ fontSize: 12 }}>{a.gardenLeft(g.left, RULES.gardenPerDay)}</span>
@@ -230,8 +239,19 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
         </ol>
         {step === 0 ? (
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            {/* Planting is not possible without a plot or when today's plantings are used up: say why. */}
+            {(g.hasPlot === false || g.left <= 0) && (
+              <p className="faint" role="status" style={{ margin: 0, fontSize: 13, flexBasis: '100%' }}>
+                {g.hasPlot === false ? a.gardenNoPlot : a.gardenNoneLeft(duration(Math.max(0, data.missions.resetsAt - now), lang))}
+              </p>
+            )}
             {RULES.gardenSeedIds.map((id) => (
-              <button key={id} className={`btn small${id === RULES.gardenDefaultSeed ? ' primary' : ''}`} onClick={() => gardenAct('plant', id)}>
+              <button
+                key={id}
+                className={`btn small${id === RULES.gardenDefaultSeed ? ' primary' : ''}`}
+                disabled={g.hasPlot === false || g.left <= 0}
+                onClick={() => gardenAct('plant', id)}
+              >
                 {a.seed[id]} · {RULES.gardenSeeds[id]!.hours} h · {RULES.gardenSeeds[id]!.cost} Ki
               </button>
             ))}

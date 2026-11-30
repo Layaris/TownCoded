@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { FISH, ITEM_BY_ID, type AgentView } from '@towncoded/shared';
 import { api, ApiError, type Interior } from '../api';
 import { useLang } from '../i18n';
@@ -24,17 +24,34 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
     return () => { active = false; };
   },[editable,handle]);
   const [data, setData] = useState<Interior | null>(null);
+  const [failed, setFailed] = useState(false);
   const [owned, setOwned] = useState<TradeItem[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
+  // Each load has a number: an answer for an older load (another spirit, or a retry since) is dropped.
+  const loadNo = useRef(0);
   const load = () => {
-    api.get<Interior>(`/interior/${handle}`).then(setData).catch(() => setData(null));
+    const no = ++loadNo.current;
+    setFailed(false);
+    api
+      .get<Interior>(`/interior/${handle}`)
+      .then((r) => no === loadNo.current && setData(r))
+      .catch(() => {
+        if (no === loadNo.current) setFailed(true);
+      });
     if (editable)
       api
         .get<{ items: TradeItem[] }>(`/session/trade/${handle}`)
-        .then((r) => setOwned((r.items ?? []).filter((i) => ['decor', 'pet'].includes(ITEM_BY_ID.get(i.item)?.slot ?? ''))))
-        .catch(() => setOwned([]));
+        .then((r) => no === loadNo.current && setOwned((r.items ?? []).filter((i) => ['decor', 'pet'].includes(ITEM_BY_ID.get(i.item)?.slot ?? ''))))
+        .catch(() => no === loadNo.current && setOwned([]));
   };
-  useEffect(load, [handle, editable]);
+  useEffect(() => {
+    // Another spirit: nothing of the previous home stays on screen while the new one loads.
+    setData(null);
+    load();
+    return () => {
+      loadNo.current++;
+    };
+  }, [handle, editable]);
 
   const put = async (inventoryId: number, slot: number | null) => {
     setMsg(null);
@@ -46,7 +63,17 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
     }
   };
 
-  if (!data) return null;
+  if (!data)
+    return failed ? (
+      <div className="stack" role="alert" style={{ gap: 6 }}>
+        <p className="error" style={{ margin: 0 }}>{t.common.error}</p>
+        <button className="btn small" onClick={load}>
+          {t.common.retry}
+        </button>
+      </div>
+    ) : (
+      <p className="faint" role="status" style={{ margin: 0 }}>{t.common.loading}</p>
+    );
   const fish = data.aquarium ?? [];
   const info = fish.find(f => f.entry === selected);
   const toggle = async (id: string) => {

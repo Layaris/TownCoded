@@ -907,6 +907,9 @@ footer.site .container {
   overflow: auto;
   padding: 20px;
 }
+.modal:focus {
+  outline: none;
+}
 .modal-head {
   display: flex;
   justify-content: space-between;
@@ -2512,4 +2515,19 @@ body:has(.world-page) .daily-fab {
 }
 footer.site {
   padding-bottom: calc(24px + var(--sab));
+}
+/* The AI at work, written next to the keyboard in the bubble over the spirit. */
+.label3d .bubble-ai {
+  font-weight: 700;
+  font-size: 12px;
+  max-width: 160px;
+  display: inline-block;
+  vertical-align: bottom;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chip.chip-working {
+  border-color: #7ee0ff;
+  box-shadow: 0 0 0 1px #7ee0ff inset;
 }

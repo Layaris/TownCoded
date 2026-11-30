@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ITEM_BY_ID } from '@towncoded/shared';
 import { api, ApiError } from '../api';
-import { sessionDaily } from '../signedIn';
+import { resetSessionProbe, sessionDaily, setSessionDaily } from '../signedIn';
 import { useLang } from '../i18n';
 import { Modal } from './Modal';
 
@@ -33,18 +33,20 @@ export function DailyGift({ inline = false }: { inline?: boolean }) {
   const [result, setResult] = useState<ClaimResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+  const romeToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
 
   useEffect(() => {
     const check = () => {
-    sessionDaily()
+      sessionDaily()
         .then((raw) => {
           const s = raw as unknown as DailyStatus;
           setStatus(s);
-          setHandle(s.spirits?.[0]?.handle ?? '');
+          // A new answer that is still claimable (new day, or another tab failed) clears an old result.
+          if (s.available) setResult(null);
+          setHandle((h) => (s.spirits?.some((x) => x.handle === h) ? h : (s.spirits?.[0]?.handle ?? '')));
           let dismissed = false;
           try {
-            dismissed = localStorage.getItem(DISMISS_KEY) === today;
+            dismissed = localStorage.getItem(DISMISS_KEY) === romeToday();
           } catch {
             // storage unavailable: show it
           }
@@ -61,7 +63,7 @@ export function DailyGift({ inline = false }: { inline?: boolean }) {
     setOpen(false);
     if (!result) {
       try {
-        localStorage.setItem(DISMISS_KEY, today);
+        localStorage.setItem(DISMISS_KEY, romeToday());
       } catch {
         // ignore
       }
@@ -74,15 +76,23 @@ export function DailyGift({ inline = false }: { inline?: boolean }) {
       const r = await api.post<ClaimResult>('/session/daily', { handle });
       setResult(r);
       setStatus(r);
+      // Share the answer: the gift on other pages (and other tabs) must not offer it again.
+      setSessionDaily(r as unknown as Record<string, unknown>);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t.common.error);
+      // Claimed elsewhere meanwhile (another tab, another device): show the real state.
+      if (e instanceof ApiError && e.code === 'already_claimed') resetSessionProbe();
     } finally {
       setBusy(false);
     }
   };
 
   if (!status?.rewards) return null;
-  const step = result ? result.day - 1 : (status.step ?? 0);
+  const steps = status.rewards.length;
+  const step = status.step ?? 0;
+  // Gifts already taken in this round of 7. After the 7th gift the server's step wraps to 0: on that
+  // same day the whole week is taken, not an empty one with day 1 offered again.
+  const taken = status.claimedToday ? (step === 0 ? steps : step) : step;
   return (
     <>
       {!open && status.available && (
@@ -95,8 +105,8 @@ export function DailyGift({ inline = false }: { inline?: boolean }) {
           <p className="dim" style={{ marginTop: 0 }}>{d.subtitle}</p>
           <div className="daily-grid">
             {status.rewards.map((r, i) => {
-              const done = i < step || (result != null && i === step);
-              const current = i === step && !result;
+              const done = i < taken;
+              const current = status.available && i === step;
               return (
                 <div key={r.day} className={`daily-tile panel${current ? ' current' : ''}${done ? ' done' : ''}`}>
                   <span className="faint" style={{ fontSize: 12 }}>{d.day(r.day)}</span>

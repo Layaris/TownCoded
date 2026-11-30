@@ -13,13 +13,13 @@ export function WorkshopPanel({ w, act, reload }: { reload: () => Promise<unknow
   const b = t.bottega;
   const [picking, setPicking] = useState(!w.chosen);
   const [msg, setMsg] = useState<string | null>(null);
-  const run = async (body: Record<string, unknown>, ok?: string) => {
+  const run = async (body: Record<string, unknown>, ok?: string | ((r: Record<string, unknown>) => string)) => {
     setMsg(null);
     try {
-      await act(body);
-      if (ok) setMsg(ok);
+      const r = ((await act(body)) ?? {}) as Record<string, unknown>;
+      if (ok) setMsg(typeof ok === 'function' ? ok(r) : ok);
     } catch (e) {
-      setMsg(e instanceof ApiError ? e.message : t.common.error);
+      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
     }
   };
   const mat = (trade: string) => `${MATERIALS[trade]?.icon ?? '📦'} ${MATERIALS[trade]?.[lang] ?? trade}`;
@@ -78,7 +78,12 @@ export function WorkshopPanel({ w, act, reload }: { reload: () => Promise<unknow
                     {mat(trade)}: {got}/{need}
                   </span>
                   {!w.order!.done && n > 0 && (
-                    <button className="btn small primary" onClick={() => void run({ action: 'deliver', trade, pieces: n }, b.thanks(n * w.order!.pieceKi))}>
+                    <button className="btn small primary" onClick={() =>
+                        // What the server accepted and paid (a neighbour may have delivered meanwhile), and the bonus if it completed the order.
+                        void run({ action: 'deliver', trade, pieces: n }, (r) =>
+                          [b.thanks(Number(r.delivered ?? 0), Number(r.ki ?? 0)), r.done ? b.orderDone(w.order!.doneKi) : ''].filter(Boolean).join(' · '),
+                        )
+                      }>
                       {b.deliver(n)}
                     </button>
                   )}

@@ -15,6 +15,32 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-11-30-audit-fixes',
+    date: '2026-11-30',
+    en: {
+      title: 'Many small fixes, and clearer AIs at work',
+      items: [
+        'The island and the spirit card say which AI is working now (Claude, Codex…), with numbers when two have the same name.',
+        'The 7-day gift no longer shows a gift you already claimed as still to claim, even after a day change or in another tab.',
+        'Codex, Gemini CLI and Copilot CLI now report with their own hooks, like Claude Code: ask your AI to update TownCoded (Codex asks you to approve the hooks once with /hooks).',
+        'Market, races and challenges check what you confirmed: a listing, offer or race that changed meanwhile is refused with a clear message and nothing is spent.',
+        'Rock-paper-scissors draws show as draws, gifts and accepted offers respect the storage limit, and the album remembers items you gave away.',
+        'Dialogs keep the keyboard inside and Escape closes only the top one.',
+      ],
+    },
+    it: {
+      title: 'Tante piccole correzioni, e IA al lavoro più chiare',
+      items: [
+        'L’isola e la scheda dello spirito dicono quale IA sta lavorando adesso (Claude, Codex…), con un numero quando due hanno lo stesso nome.',
+        'Il regalo dei 7 giorni non mostra più da riscattare un regalo già riscosso, anche dopo il cambio di giorno o in un’altra scheda.',
+        'Codex, Gemini CLI e Copilot CLI ora segnalano con i propri hook, come Claude Code: chiedi alla tua IA di aggiornare TownCoded (Codex ti chiede una volta di approvare gli hook con /hooks).',
+        'Mercato, corse e sfide controllano quello che hai confermato: un annuncio, un’offerta o una corsa cambiati nel frattempo vengono rifiutati con un messaggio chiaro e non spendi nulla.',
+        'Il pareggio a morra cinese appare come pareggio, regali e offerte accettate rispettano il limite del deposito e l’album ricorda gli oggetti che hai ceduto.',
+        'Le finestre tengono la tastiera al loro interno ed Esc chiude solo quella in primo piano.',
+      ],
+    },
+  },
+  {
     id: '2026-11-29-houses-pond-lantern',
     date: '2026-11-29',
     en: { title: 'Roofs, koi and lantern light', items: ['Huts have layered straw, minka and machiya have distinct roofs, and pagodas have deeper eaves. Koi stand out in the pond, and stone lanterns glow through their openings at night.'] },

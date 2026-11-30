@@ -150,8 +150,11 @@ export function StatsPanel({ handle, show, weekTarget }: { handle: string; show:
 function DayBars({ days }: { days: Stats['days'] }) {
   const byDay = new Map(days.map((d) => [d.day, d]));
   const list: { day: string; minutes: number }[] = [];
+  // 84 calendar days ending today in Rome (the server's day keys). Stepping on the calendar, not by 24 hours,
+  // so a clock change neither skips nor repeats a day, whatever zone the browser is in.
+  const [y, m, dd] = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' }).split('-').map(Number) as [number, number, number];
   for (let i = 83; i >= 0; i--) {
-    const d = new Date(Date.now() - i * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' }); // same day keys as the server
+    const d = new Date(Date.UTC(y, m - 1, dd - i)).toISOString().slice(0, 10);
     list.push({ day: d, minutes: byDay.get(d)?.minutes ?? 0 });
   }
   const max = Math.max(60, ...list.map((d) => d.minutes));

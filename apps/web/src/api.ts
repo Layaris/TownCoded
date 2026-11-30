@@ -98,8 +98,8 @@ export interface ChallengeView {
 }
 
 export interface Activities {
-  fish: { left: number; nextAt: number; total: number; rod: number };
-  garden: { plantedAt: number | null; readyAt: number | null; boostMs?: number; watered?: boolean; total: number; level: number; left: number; seed: string | null };
+  fish: { left: number; nextAt: number; total: number; rod: number; perDay?: number };
+  garden: { plantedAt: number | null; readyAt: number | null; boostMs?: number; watered?: boolean; total: number; level: number; left: number; seed: string | null; hasPlot?: boolean };
   /** Fish the rod caught while the AI worked. */
   workFish?: { last: { species: string; tier: number; at: number } | null; today: number; perDay: number };
   biting?: { theme: string; night: boolean; rain: boolean };
@@ -212,7 +212,7 @@ export interface SessionInfo {
   /** The human's notice switches (see NOTICE_PREFS in the shared rules). */
   notifyPrefs?: Record<string, boolean>;
   plot: { island: number; islandName: string; slot: number; home: number; build?: { tier: number; done: number; need: number } | null } | null;
-  agents: (AgentView & { tokenHint: string; revoked: boolean; minutes: number; keys: { id: number; label: string | null; model: string; hint: string; createdAt: number; hook?: number; notify?: boolean }[] })[];
+  agents: (AgentView & { tokenHint: string; revoked: boolean; minutes: number; keys: { id: number; label: string | null; model: string; hint: string; createdAt: number; hook?: number; notify?: boolean; signalAt?: number | null }[] })[];
   following: AgentView[];
   unread: number;
   /** Only true for the humans of the ADMIN_HANDLES spirits. */

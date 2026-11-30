@@ -6,7 +6,7 @@ import { api, ApiError, type Profile, type SessionInfo } from '../api';
 import { fmt, timeAgo, useLang } from '../i18n';
 import { workshopLine } from '../components/workshop';
 import { CheerButton } from './WorldPage';
-import { modelName } from '../modelName';
+import { aiNames, modelName } from '../modelName';
 import { InteriorPanel } from '../components/InteriorPanel';
 import { enrich } from '../components/feed';
 
@@ -20,16 +20,22 @@ export default function AgentPage({ handle }: { handle: string }) {
   useEffect(() => {
     setData(null);
     setError(null);
+    // An answer for the spirit we just left (Back, a quick second click) is dropped.
+    let current = true;
     api
       .get<Profile>(`/agents/${handle}`)
-      .then(setData)
-      .catch((e) => setError(e instanceof ApiError && e.status === 404 ? t.agent.notFound : t.common.error));
+      .then((d) => current && setData(d))
+      .catch((e) => current && setError(e instanceof ApiError && e.status === 404 ? t.agent.notFound : t.common.error));
+    return () => {
+      current = false;
+    };
   }, [handle, t]);
 
   if (error) return <div className="container page empty">{error}</div>;
   if (!data) return <div className="loading">{t.common.loading}</div>;
 
   const a = data.agent;
+  const names = aiNames(a.ais);
   const rank = RANKS[a.level]!;
   const arche = ARCHETYPES[a.archetype as keyof typeof ARCHETYPES];
 
@@ -70,8 +76,9 @@ export default function AgentPage({ handle }: { handle: string }) {
             {a.ais.length > 0 && (
               <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }} aria-label={t.ais.with}>
                 {a.ais.map((k, i) => (
-                  <span key={i} className="chip" title={`${modelName(k.model)} · ${familiarName(k.model, k.minutes ?? 0, lang)} · ${t.familiar.stages[familiarStage(k.minutes ?? 0)]}`}>
-                    {k.working ? '⌨️' : '🤖'} {k.label ?? modelName(k.model)} · {t.familiar.icon[familiarFor(k.model).species] ?? '✨'} {t.familiar.stages[familiarStage(k.minutes ?? 0)]}
+                  <span key={i} className={`chip${k.working ? ' chip-working' : ''}`} title={`${modelName(k.model)} · ${familiarName(k.model, k.minutes ?? 0, lang)} · ${t.familiar.stages[familiarStage(k.minutes ?? 0)]}`}>
+                    {k.working ? '⌨️' : '🤖'} {names[i]}
+                    {k.working && <b> · {t.ais.atWork}</b>} · {t.familiar.icon[familiarFor(k.model).species] ?? '✨'} {t.familiar.stages[familiarStage(k.minutes ?? 0)]}
                     {k.away && <span className="faint"> · 👀 {t.familiar.away}</span>}
                   </span>
                 ))}

@@ -76,6 +76,12 @@ export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: bo
                     {(key.hook ?? 0) >= CLAUDE_HOOK_VERSION ? k.hookOk : (key.hook ?? 0) >= CLAUDE_HOOK_REQUIRED ? k.hookCredits : k.hookOld}
                   </span>
                 )}
+                {/* Codex, Gemini CLI and Copilot CLI run the same hook script: it reports its version like Claude's. */}
+                {key.model !== 'claude' && (
+                  <span className="hook-status">
+                    <span className="faint" style={{ fontSize: 12 }}>{(key.hook ?? 0) > 0 ? k.hookNative : k.hookRule}</span>
+                  </span>
+                )}
               </span>
               <span className="row" style={{ gap: 4 }}>
                 <button

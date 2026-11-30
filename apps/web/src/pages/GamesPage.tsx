@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ALBUM_BY_ID, RULES } from '@towncoded/shared';
 import { api, ApiError, type SessionInfo } from '../api';
 import { duration, fmt, useLang } from '../i18n';
@@ -158,16 +158,22 @@ export default function GamesPage() {
       void load(handle);
     } catch (e) {
       setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      // A race closed or a lock changed meanwhile: show the current options.
+      if (e instanceof ApiError && (e.code === 'race_closed' || e.code === 'bad_race' || e.code === 'locked')) {
+        setRaceDay(0);
+        void load(handle);
+      }
     } finally {
       setBusy(false);
     }
   };
   const play = (body: Record<string, unknown>, confirm?: string) => act({ action: 'play', ...body }, outcome, confirm);
   const when = (at: number) => new Date(at).toLocaleString(lang, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-  const raceLabel = (at: number) => {
-    const ahead = (data?.races ?? [data?.race]).findIndex((r) => r?.at === at);
-    return x.raceDay(ahead < 0 ? 0 : ahead, new Date(at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }));
-  };
+  // "Tonight / Tomorrow / Day after" from the calendar day of the race in Rome, not from its place in the list:
+  // after tonight's race the first one open is tomorrow's.
+  const romeDay = (ms: number) => Date.parse(`${new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' })}T00:00:00Z`);
+  const raceAhead = (at: number) => Math.max(0, Math.round((romeDay(at) - romeDay(now)) / 86_400_000));
+  const raceLabel = (at: number) => x.raceDay(raceAhead(at), new Date(at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }));
   const outcome = (r: Record<string, unknown>): string => {
     switch (r.game) {
       case 'lottery':
@@ -178,8 +184,12 @@ export default function GamesPage() {
         const f = ALBUM_BY_ID.get(String(r.species));
         return x.crateGot(f ? `${f.icon} ${f.name[lang]}` : String(r.species), Boolean(r.isNew));
       }
-      default:
-        return Number(r.payout) > 0 ? x.youWin(String(r.shown), Number(r.payout)) : x.youLose(String(r.shown));
+      default: {
+        // A draw at rock-paper-scissors gives the stake back (less the cut): not a win.
+        const shown = r.game === 'rps' ? (x.rpsPick[String(r.shown) as keyof typeof x.rpsPick] ?? String(r.shown)) : String(r.shown);
+        if (r.game === 'rps' && r.shown === r.pick) return x.youDraw(shown, Number(r.payout));
+        return Number(r.payout) > 0 ? x.youWin(shown, Number(r.payout)) : x.youLose(shown);
+      }
     }
   };
   const setAi = async (cap: number) => {
@@ -195,6 +205,15 @@ export default function GamesPage() {
   };
 
   const me = data?.me ?? null;
+  // The time lock ended while the page was open (or in the background): ask the server, which also checks the tasks.
+  const unlocksAt = me?.lock?.unlocksAt ?? null;
+  const reloadedFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (unlocksAt == null || now < unlocksAt || reloadedFor.current === unlocksAt) return;
+    reloadedFor.current = unlocksAt;
+    void load(handle);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now, unlocksAt]);
   const canPlay = Boolean(handle && me && !me.lock);
   const off = !canPlay || busy;
   const why = !canPlay && <span className="faint" style={{ fontSize: 12 }}>{handle ? x.lockedShort : x.signInShort}</span>;
@@ -306,7 +325,7 @@ export default function GamesPage() {
                   <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                     {races.map((r, i) => (
                       <button key={r.at} className={`btn small${raceDay === i ? ' primary' : ''}`} onClick={() => setRaceDay(i)} aria-pressed={raceDay === i}>
-                        {x.raceDay(i, new Date(r.at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }))}
+                        {raceLabel(r.at)}
                       </button>
                     ))}
                   </div>
@@ -338,7 +357,9 @@ export default function GamesPage() {
                 disabled={off || n('race') < g.minBet}
                 onClick={() =>
                   void play(
-                    { game: 'race', pick: carp, stake: n('race'), day: raceDay },
+                    // The race the confirmation names (its time): if it closes while the box is open, the server refuses it
+                    // instead of moving the bet to the next evening.
+                    { game: 'race', pick: carp, stake: n('race'), day: raceDay, raceAt: shownRace?.at ?? data.race.at },
                     `${x.confirmBet(n('race'), x.carps[carp] ?? carp)} (${raceLabel(shownRace?.at ?? data.race.at)})`,
                   )
                 }

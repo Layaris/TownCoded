@@ -167,14 +167,21 @@ function Market() {
       await loadListings();
     } catch (e) {
       setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      // The listing changed or went: show the market as it is now.
+      void loadListings();
     }
   };
   useEffect(() => {
+    // An answer for the item picked before must not draw its prices under the new one.
+    let current = true;
     setCandles(null);
     api
       .get<{ candles: Candle[] }>(`/market/history/${item}`)
-      .then((r) => setCandles(r.candles))
-      .catch(() => setCandles([]));
+      .then((r) => current && setCandles(r.candles))
+      .catch(() => current && setCandles([]));
+    return () => {
+      current = false;
+    };
   }, [item]);
 
   const def = ITEM_BY_ID.get(item)!;
@@ -220,7 +227,7 @@ function Market() {
                           <span className="row" style={{ gap: 4, justifyContent: 'flex-end' }}>
                             <button
                               className="btn small primary"
-                              onClick={async () => await askConfirm(m.confirmBuy(ITEM_BY_ID.get(l.item)?.name[lang] ?? l.item, l.price)) && act({ action: 'buy', listing_id: l.listingId }, m.bought)}
+                              onClick={async () => await askConfirm(m.confirmBuy(ITEM_BY_ID.get(l.item)?.name[lang] ?? l.item, l.price)) && act({ action: 'buy', listing_id: l.listingId, price: l.price }, m.bought)}
                             >
                               {m.buy}
                             </button>

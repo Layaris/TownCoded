@@ -4,12 +4,40 @@ import { DAILY_MISSION_BY_ID } from '@towncoded/shared';
 import { api, type Activities } from '../api';
 import { duration, useLang } from '../i18n';
 
-/** Today's three small missions, with a shortcut to where each one is done. */
-export function DailyMissions({ handle, refresh, onGo }: { handle: string; refresh: unknown; onGo: (mission: string) => void }) {
+/** Scrolls to an element that may still be mounting (a panel opened by the same click): tries for a few seconds. */
+export function scrollWhenReady(selector: string, tries = 150): void {
+  const el = document.querySelector(selector);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  else if (tries > 0) requestAnimationFrame(() => scrollWhenReady(selector, tries - 1));
+}
+
+/**
+ * Today's small missions, with a shortcut to where each one is done. `onGo` may answer why a shortcut has no
+ * place to go (shown under the list); the shortcut never does the action itself (a donation stays the player's choice).
+ */
+export function DailyMissions({ handle, refresh, onGo }: { handle: string; refresh: unknown; onGo: (mission: string) => string | void }) {
   const { t, lang } = useLang();
   const d = t.missions;
   const [data, setData] = useState<Activities['missions'] | null>(null);
   const doneBefore = useRef<number | null>(null);
+  const [why, setWhy] = useState<string | null>(null);
+  // The missions change at the server's reset time: load again then (and when the tab comes back after it).
+  const [dayTick, setDayTick] = useState(0);
+  const resetsAt = data?.resetsAt ?? 0;
+  useEffect(() => {
+    if (!resetsAt) return;
+    const due = () => Date.now() >= resetsAt + 1000;
+    const wait = Math.min(Math.max(0, resetsAt + 1500 - Date.now()), 2 ** 31 - 1);
+    const id = setTimeout(() => setDayTick((n) => n + 1), wait);
+    const back = () => {
+      if (document.visibilityState === 'visible' && due()) setDayTick((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      clearTimeout(id);
+      document.removeEventListener('visibilitychange', back);
+    };
+  }, [resetsAt]);
   useEffect(() => {
     api
       .get<Activities>(`/session/activities/${handle}`)
@@ -21,7 +49,7 @@ export function DailyMissions({ handle, refresh, onGo }: { handle: string; refre
         setData(r.missions);
       })
       .catch(() => setData(null));
-  }, [handle, refresh]);
+  }, [handle, refresh, dayTick]);
   if (!data) return null;
   return (
     <div className="panel daily-missions" style={{ padding: 12 }}>
@@ -42,7 +70,7 @@ export function DailyMissions({ handle, refresh, onGo }: { handle: string; refre
               {m.done ? (
                 <span className="ki" style={{ fontSize: 13 }}>+{m.reward}</span>
               ) : (
-                <button className="btn small" onClick={() => onGo(m.id)}>
+                <button className="btn small" onClick={() => setWhy(onGo(m.id) || null)}>
                   {d.go}
                 </button>
               )}
@@ -50,6 +78,7 @@ export function DailyMissions({ handle, refresh, onGo }: { handle: string; refre
           );
         })}
       </ul>
+      {why && <p className="dim" role="status" style={{ margin: 0, fontSize: 13 }}>{why}</p>}
       <p className="faint" style={{ margin: 0, fontSize: 12 }}>{data.allDone ? d.allDone(data.bonus) : d.bonus(data.bonus)}</p>
     </div>
   );
