@@ -633,3 +633,22 @@ describe('19 · the cloud setup waits for the new key itself', () => {
     expect(keyOf(fresh.id).signalAt).toBe(ctx.clock.now() - MIN);
   });
 });
+
+describe('own audit · a join request from a spirit that joined another clan', () => {
+  it('is removed when the leader answers, with a clear reason', () => {
+    const ctx = setup();
+    const lead = spirit(ctx, 'Quiet Leader');
+    const open = spirit(ctx, 'Open Leader');
+    const fan = spirit(ctx, 'Wanderer');
+    fund(ctx, lead, RULES.clanCreateCost);
+    fund(ctx, open, RULES.clanCreateCost);
+    ctx.engine.createClan(lead.agent(), { name: 'Quiet Clan', tag: 'QC', color: null, emblem: null, open: false });
+    ctx.engine.createClan(open.agent(), { name: 'Open Clan', tag: 'OC', color: null, emblem: null });
+    expect(ctx.engine.joinClan(fan.agent(), 'QC')).toMatchObject({ requested: true });
+    // Joining the open clan may or may not drop the request itself; recreate it as the old code could leave it.
+    ctx.engine.joinClan(fan.agent(), 'OC');
+    ctx.storage.sql.exec(`INSERT OR IGNORE INTO clan_requests (clan_id, agent_id, at) SELECT id, ?, 0 FROM clans WHERE tag = 'QC'`, fan.agent().id);
+    expect(ctx.engine.clanDecide(lead.agent(), { handle: fan.handle, accept: true })).toEqual({ accepted: false, reason: 'already_in_clan' });
+    expect(ctx.engine.clanRequests(lead.agent()).requests).toEqual([]);
+  });
+});

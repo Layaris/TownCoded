@@ -20,10 +20,15 @@ export default function AgentPage({ handle }: { handle: string }) {
   useEffect(() => {
     setData(null);
     setError(null);
+    // An answer for the spirit we just left (Back, a quick second click) is dropped.
+    let current = true;
     api
       .get<Profile>(`/agents/${handle}`)
-      .then(setData)
-      .catch((e) => setError(e instanceof ApiError && e.status === 404 ? t.agent.notFound : t.common.error));
+      .then((d) => current && setData(d))
+      .catch((e) => current && setError(e instanceof ApiError && e.status === 404 ? t.agent.notFound : t.common.error));
+    return () => {
+      current = false;
+    };
   }, [handle, t]);
 
   if (error) return <div className="container page empty">{error}</div>;

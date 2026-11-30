@@ -6063,8 +6063,9 @@ export class Engine {
         return { accepted: false };
       }
       if (target!.clan_id != null) {
+        // Joined another clan meanwhile: its requests go away (a throw would undo the removal and keep it listed).
         this.run(`DELETE FROM clan_requests WHERE agent_id = ?`, target!.id);
-        fail(409, 'already_in_clan', 'That spirit already joined another clan.');
+        return { accepted: false, reason: 'already_in_clan' };
       }
       if (clan.members >= RULES.clanMaxMembers) fail(409, 'clan_full', `Clans have at most ${RULES.clanMaxMembers} members.`);
       this.addMember(clan.id, target!.id);
