@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { FISH, HOME_ROOMS, ITEM_BY_ID, RULES, type AgentView } from '@towncoded/shared';
 import { api, ApiError, type Interior } from '../api';
 import { useLang } from '../i18n';
+import { RoomIcon } from './GameIcon';
 
 const InteriorStage = lazy(() => import('../three/InteriorStage').then((m) => ({ default: m.InteriorStage })));
 
@@ -23,6 +24,8 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
     if (editable) api.get<{album:Record<string,number>}>(`/session/activities/${handle}`).then(r => { if (active) setAlbum(r.album); }).catch(() => {});
     return () => { active = false; };
   },[editable,handle]);
+  const [floorChoice, setFloor] = useState(0);
+  const [roomChoice, setRoom] = useState<string | null>(null);
   const [data, setData] = useState<Interior | null>(null);
   const [failed, setFailed] = useState(false);
   const [owned, setOwned] = useState<TradeItem[]>([]);
@@ -47,6 +50,8 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
   useEffect(() => {
     // Another spirit: nothing of the previous home stays on screen while the new one loads.
     setData(null);
+    setFloor(0);
+    setRoom(null);
     load();
     return () => {
       loadNo.current++;
@@ -88,22 +93,60 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
     finally { setSaving(false); }
   };
   const inside = new Map(data.items.map((i) => [i.slot, i]));
-  // Every place inside: the home's own, then each room's (numbered from its firstSlot, so they never move). The 3D
-  // room draws them one after another, so a bigger home is a longer room.
+  // Keep saved slot IDs for the editor and remap only the currently visible room for its stage.
   const places: { slot: number; room: string | null; n: number }[] = [
     ...Array.from({ length: data.slots }, (_, i) => ({ slot: i, room: null, n: i + 1 })),
     ...(data.rooms ?? []).flatMap((r) => Array.from({ length: r.slots }, (_, i) => ({ slot: r.firstSlot + i, room: r.id, n: i + 1 }))),
   ];
-  const order = new Map(places.map((p, i) => [p.slot, i]));
+  const floors = [0, ...new Set(data.floors ?? [])].sort((a, b) => a - b);
+  const floor = floors.includes(floorChoice) ? floorChoice : 0;
+  const rooms = (data.rooms ?? []).filter((room) => room.floor === floor);
+  const room = rooms.find((r) => r.id === roomChoice) ?? (floor === 0 ? null : rooms[0] ?? null);
+  const roomId = room?.id ?? null;
+  const visiblePlaces = places.filter((place) => place.room === roomId && (room || floor === 0));
+  const order = new Map(visiblePlaces.map((p, i) => [p.slot, i]));
+  const hasAquariumRoom = (data.rooms ?? []).some((r) => r.id === 'room_aquarium');
+  const visibleFish = roomId === 'room_aquarium' || (!hasAquariumRoom && floor === 0 && !room) ? fish : [];
   const stageItems = data.items.filter((i) => order.has(i.slot)).map((i) => ({ ...i, slot: order.get(i.slot)! }));
   const tankSize = data.aquariumSize ?? RULES.aquariumFish;
   const insideIds = new Set(data.items.map((i) => i.inventoryId));
   const free = owned.filter((o) => !insideIds.has(o.id));
   return (
     <div className="stack" style={{ gap: 8 }}>
+      {(floors.length > 1 || (data.rooms?.length ?? 0) > 0) && (
+        <div className="stack interior-nav">
+          <div className="row" role="group" aria-label={t.spend.tabRooms}>
+            {floors.map((level) => (
+              <button key={level} type="button" className={`btn small${floor === level ? ' primary' : ''}`}
+                aria-pressed={floor === level} onClick={() => { setFloor(level); setRoom(null); }}>
+                {t.spend.floorLabel(level)}
+              </button>
+            ))}
+          </div>
+          {(rooms.length > 0 || floor === 0) && (
+            <div className="row" role="group" aria-label={t.spend.roomsInside}>
+              {floor === 0 && (
+                <button type="button" className={`btn small${!room ? ' primary' : ''}`} aria-pressed={!room} onClick={() => setRoom(null)}>
+                  {t.spend.mainRoom}
+                </button>
+              )}
+              {rooms.map((r) => {
+                const def = HOME_ROOMS.find((candidate) => candidate.id === r.id);
+                return (
+                  <button key={r.id} type="button" className={`btn small${r.id === roomId ? ' primary' : ''}`}
+                    aria-pressed={r.id === roomId} onClick={() => setRoom(r.id)}>
+                    <RoomIcon id={r.id} fallback={def?.icon ?? ''} /> {def?.name[lang] ?? r.id}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
       <div className={`interior-stage${walk ? ' walk' : ''}`}>
         <Suspense fallback={<p className="faint" style={{ margin: 0, padding: 16 }}>{t.common.loading}</p>}>
-          <InteriorStage fish={fish} onFish={setSelected} items={stageItems} slots={places.length} agent={agent} walk={walk} />
+          <InteriorStage key={roomId ?? floor} fish={visibleFish} onFish={setSelected} items={stageItems}
+            slots={visiblePlaces.length} room={roomId} agent={agent} walk={walk} />
         </Suspense>
       </div>
       <p className="faint" style={{ margin: 0, fontSize: 12 }}>
@@ -128,7 +171,7 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
             const def = room ? HOME_ROOMS.find((r) => r.id === room) : null;
             return (
               <label key={slot} className="row" style={{ gap: 6 }}>
-                <span className="dim" style={{ minWidth: 64, fontSize: 13 }}>{def ? `${def.icon} ${def.name[lang]} · ${n}` : h.slot(n)}</span>
+                <span className="dim" style={{ minWidth: 64, fontSize: 13 }}>{def ? <><RoomIcon id={def.id} fallback={def.icon} /> {def.name[lang]} · {n}</> : h.slot(n)}</span>
                 <select
                   className="input"
                   style={{ flex: 1, minWidth: 0 }}

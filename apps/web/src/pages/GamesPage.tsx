@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ALBUM_BY_ID, RULES, cardLabel, cardRed } from '@towncoded/shared';
+import { ALBUM_BY_ID, RULES } from '@towncoded/shared';
 import { api, ApiError, type SessionInfo } from '../api';
 import { duration, fmt, useLang, type Lang } from '../i18n';
 import { askConfirm } from '../components/ConfirmHost';
+import { GameIcon, type GameIconName } from '../components/GameIcon';
 import { Modal } from '../components/Modal';
 import { CARP_ICON, RPS_ICON, markSeen, showMoves, type Outcome } from '../components/gameOutcomes';
 
@@ -72,23 +73,24 @@ interface BjTable {
   ki: number | null;
 }
 
-/** A hand of cards, face up, and its total; hidden cards as backs. */
+const shrineIcons: Record<string, GameIconName> = {
+  race: 'carps', duel: 'duel', rps: 'fox', dice: 'dice', lottery: 'lotto', crate: 'crate', ai: 'robot',
+};
+
+/** Render the deck's shared card IDs directly, with a localized label for readers. */
 function Hand({ cards, hidden = 0, total, label }: { cards: number[]; hidden?: number; total: number; label: string }) {
+  const { t } = useLang();
   return (
-    <div className="stack" style={{ gap: 4 }}>
-      <span className="faint" style={{ fontSize: 12 }}>{label}</span>
-      <div className="row" style={{ gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+    <div className="bj-hand">
+      <b className="bj-hand-label">{label}</b>
+      <div className="bj-cards">
         {cards.map((c) => (
-          <span key={c} className="bj-card" style={{ color: cardRed(c) ? '#c0392b' : '#1f2328' }}>
-            {cardLabel(c)}
-          </span>
+          <img key={c} className="bj-card" width={68} height={96} src={`/assets/carte/${c}.svg`} alt={t.spend.cardName(c)} />
         ))}
         {Array.from({ length: hidden }, (_, i) => (
-          <span key={`h${i}`} className="bj-card back" aria-label="?">
-            🂠
-          </span>
+          <img key={`back-${i}`} className="bj-card" width={68} height={96} src="/assets/carte/dorso.svg" alt={t.spend.cardBack} />
         ))}
-        {cards.length > 0 && <b style={{ fontSize: 13, marginLeft: 4 }}>{total}</b>}
+        {cards.length > 0 && <b className="bj-total" aria-label={t.spend.bjTotal(total)}>{total}</b>}
       </div>
     </div>
   );
@@ -397,7 +399,8 @@ export default function GamesPage() {
           <nav className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }} aria-label={x.title}>
             {Object.entries(x.jump).map(([id, label]) => (
               <a key={id} className="btn small" href={`#${id}`}>
-                {label}
+                {shrineIcons[id] && <GameIcon name={shrineIcons[id]} />}
+                {shrineIcons[id] ? label.slice(label.indexOf(' ') + 1) : label}
               </a>
             ))}
           </nav>
@@ -618,7 +621,7 @@ export default function GamesPage() {
               )}
             </Section>
 
-            <Section id="bj" title={`🃏 ${sp.bjTitle}`}>
+            <Section id="bj" title={<><GameIcon name="blackjack" /> {sp.bjTitle}</>}>
               <span className="faint" style={{ fontSize: 13 }}>{sp.bjIntro(pct(g.houseCut), g.bjTurnMinutes, g.bjHours)}</span>
               <label className="row" style={{ gap: 6, alignItems: 'center', fontSize: 13, flexWrap: 'wrap' }}>
                 {sp.bjInvite}
@@ -654,7 +657,7 @@ export default function GamesPage() {
                           {!invitedMe && <b>{tb.yourTurn ? sp.bjWaitingYou : (sp.bjStatus[tb.status] ?? tb.status)}</b>}
                           {tb.status === 'open' && !invitedMe && ` · ${duration(tb.expiresAt - now, lang)}`}
                         </span>
-                        <div className="row" style={{ gap: 16, flexWrap: 'wrap' }}>
+                        <div className="bj-felt">
                           <Hand cards={tb.dealer.cards} hidden={tb.dealer.hidden} total={tb.dealer.total} label={tb.you === 'dealer' ? sp.bjYou : sp.bjDealer(tb.from?.name ?? '')} />
                           {(tb.player.cards.length > 0 || tb.you === 'player') && (
                             <Hand cards={tb.player.cards} total={tb.player.total} label={tb.you === 'player' ? sp.bjYou : (tb.to?.name ?? '')} />
@@ -666,10 +669,10 @@ export default function GamesPage() {
                         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                           {tb.yourTurn && (
                             <>
-                              <button className="btn small primary" disabled={busy} onClick={() => void act({ action: 'bj', step: 'hit', table_id: tb.id }, bjText)}>
+                              <button className="btn primary bj-action" disabled={busy} onClick={() => void act({ action: 'bj', step: 'hit', table_id: tb.id }, bjText)}>
                                 {sp.bjHit}
                               </button>
-                              <button className="btn small" disabled={busy} onClick={() => void act({ action: 'bj', step: 'stand', table_id: tb.id }, bjText)}>
+                              <button className="btn bj-action" disabled={busy} onClick={() => void act({ action: 'bj', step: 'stand', table_id: tb.id }, bjText)}>
                                 {sp.bjStand}
                               </button>
                             </>
@@ -704,7 +707,7 @@ export default function GamesPage() {
                 {bj.open.length === 0 && <span className="faint" style={{ fontSize: 13 }}>{sp.bjNoOpen}</span>}
                 {bj.open.map((tb) => (
                   <div key={tb.id} className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <Hand cards={tb.dealer.cards} hidden={tb.dealer.hidden} total={tb.dealer.total} label={sp.bjDealer(tb.from?.name ?? '')} />
+                    <div className="bj-felt"><Hand cards={tb.dealer.cards} hidden={tb.dealer.hidden} total={tb.dealer.total} label={sp.bjDealer(tb.from?.name ?? '')} /></div>
                     <button
                       className="btn small primary"
                       disabled={off}

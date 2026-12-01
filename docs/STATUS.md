@@ -777,4 +777,4 @@ messages, growth, legal pages, expansions.
 - 2026-12-01 — Donor ranks `RULES.donorTiers` (100/500/2,000/10,000 Ki given → badges `donor`, `benefactor`, `patron`, `island_pillar` and +20/100/400/2,000 Ki once, ledger kind `donor_reward`, memo = badge).
 - 2026-12-01 — Weekly missions rebalanced: `RULES.questRewards` (60-100 Ki each), week prizes `questWeekTiers` (+40 at 2 done, +120 at 3) and month prizes `questMonthTiers` (+250 at 2 full weeks, +500 at 4), ledger kind `quest_tier` (memos `week:<n>:<done>`, `month:<YYYY-MM>:<weeks>`); full weeks of a month are counted from the `week:%:3` rows. Shown under the weekly missions (`StatsPanel`).
 - 2026-12-01 — Shooting star removed (owner's choice): no `star` action, no `RULES.shootingStarKi`, no `ShootingStars` in the scene. The `agents.star_day` column stays unused (append-only schema).
-
+- 2026-12-01 · Shipped art for the Ki features: 53 blackjack card SVGs, 12 seasonal pieces, six rooms and two floor models, 30 shop previews, ten spirit effects, new UI and app icons, and seven missing fish album illustrations.

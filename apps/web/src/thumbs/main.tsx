@@ -29,7 +29,7 @@ function spirit(): AgentView {
   return {
     handle: 'preview', name: '', model: 'other', level: 1, tasks: 0, hours: 0, ki: 0, founderNo: null, archetype: 'saver', trade: null,
     workshop: null, look: { ...DEFAULT_LOOK, hair: 'bob' }, outfit: slot === 'outfit' ? id : null, head: slot === 'head' ? id : null,
-    accessory: slot === 'accessory' ? id : null, status: 'home', since: 0, island: null, plot: null, ownerTag: null, emote: null, emoteUntil: 0,
+    accessory: slot === 'accessory' ? id : null, aura: slot === 'aura' ? id : null, trail: slot === 'trail' ? id : null, status: 'home', since: 0, island: null, plot: null, ownerTag: null, emote: null, emoteUntil: 0,
     glowUntil: 0, cheers: 0, clan: null, badges: 0, stars: 0, streak: 0, visit: null, ais: [],
   };
 }
@@ -42,6 +42,10 @@ function Model({ url }: { url: string }) {
 function Item() {
   const slot = def?.slot;
   const agent = useMemo(spirit, []);
+  if (id.startsWith('room_') || /^floor_[12]$/.test(id)) {
+    const url = graphicAsset(id.startsWith('room_') ? `interni/${id}` : `catalogo/${id}`);
+    return url ? <Model url={url} /> : null;
+  }
   if (slot === 'decor') return <Vox model={`decor:${id}:sakura`} parts={() => decorParts(id, 'sakura')} />;
   // A held accessory is tiny next to the spirit: show the object on its own.
   if (slot === 'accessory') {

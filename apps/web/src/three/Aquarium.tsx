@@ -45,14 +45,16 @@ function specimen(id: string): Part[] {
     [-0.52, 0.61, 0.72, 1.04, 0.21, 0.22, '#27343e'],
   ];
 }
-function Swimmer({ id, slot, pick }: { id: string; slot: number; pick: () => void }) {
+function Swimmer({ id, slot, pick, wide }: { id: string; slot: number; pick: () => void; wide: boolean }) {
   const ref = useRef<Group>(null);
   useFrame(({ clock }) => {
     const g = ref.current;
     if (!g) return;
     const a = clock.elapsedTime * 0.68 + slot * 2.1;
-    g.position.set(Math.sin(a) * 0.43, 0.31 + slot * 0.105 + Math.sin(2 * a) * 0.035, Math.cos(a) * 0.14);
-    g.rotation.y = Math.atan2(0.43 * Math.cos(a), -0.14 * Math.sin(a));
+    const width = wide ? .79 : .43;
+    const height = wide ? .18 + (slot % 3) * .19 : .31 + slot * .105;
+    g.position.set(Math.sin(a) * width, height + Math.sin(2 * a) * .035, Math.cos(a) * .14);
+    g.rotation.y = Math.atan2(width * Math.cos(a), -0.14 * Math.sin(a));
   });
   return (
     <group
@@ -66,10 +68,10 @@ function Swimmer({ id, slot, pick }: { id: string; slot: number; pick: () => voi
     </group>
   );
 }
-export function Aquarium({ fish, pick, x }: { fish: AquariumFish[]; pick: (id: string) => void; x: number }) {
+export function Aquarium({ fish, pick, x, builtIn = false }: { fish: AquariumFish[]; pick: (id: string) => void; x: number; builtIn?: boolean }) {
   return (
-    <group position={[x, 1.08, -1.14]}>
-      <Vox
+    <group position={[x, builtIn ? .55 : 1.08, -1.14]}>
+      {!builtIn && <Vox
         model="tank-frame"
         parts={() => [
           [-5.6, 0, -2.1, 11.2, 1.4, 4.2, '#815b42'],
@@ -79,13 +81,13 @@ export function Aquarium({ fish, pick, x }: { fish: AquariumFish[]; pick: (id: s
           [-4, 1.9, -0.5, 0.4, 2, 0.4, '#639d80'],
           [-3.6, 1.9, -0.7, 0.4, 1.2, 0.5, '#82b391'],
         ]}
-      />
-      <mesh position={[0, 0.5, 0.005]} renderOrder={2}>
+      />}
+      {!builtIn && <mesh position={[0, 0.5, 0.005]} renderOrder={2}>
         <boxGeometry args={[1.34, 0.55, 0.49]} />
         <meshStandardMaterial color="#9bdfe1" transparent opacity={0.18} depthWrite={false} roughness={0.15} />
-      </mesh>
+      </mesh>}
       {fish.map((f, i) => (
-        <Swimmer key={f.entry} id={f.entry} slot={i} pick={() => pick(f.entry)} />
+        <Swimmer key={f.entry} id={f.entry} slot={i} wide={builtIn} pick={() => pick(f.entry)} />
       ))}
     </group>
   );

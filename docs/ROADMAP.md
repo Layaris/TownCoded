@@ -146,6 +146,8 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 
 ## District life
 
+- [x] Rice-paper blackjack deck, seasonal shop models, six distinct rooms, interior floors, five auras, five trails, and refreshed shrine and dashboard icons.
+
 - [x] District map, shop previews, visible deliveries, two-workshop lantern blueprint, home aquarium and expressive Ofuda.
 
 - [x] Site-wide diorama theme and spirit dashboard, home islet and stepping-stone GLBs, seven pet refinements.

@@ -15,6 +15,12 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-01-spend-ki-graphics',
+    date: '2026-12-01',
+    en: { title: 'New art for the shrine and your home', items: ['Blackjack has a rice-paper deck. The shop shows the seasonal collection and previews of auras and trails. Explore each floor and room from your home interior.'] },
+    it: { title: 'Nuova grafica per il santuario e la casa', items: ['Il blackjack ha un mazzo in carta di riso. Il negozio mostra le edizioni stagionali e le anteprime di aure e scie. Negli interni puoi visitare ogni piano e stanza.'] },
+  },
+  {
     id: '2026-12-01-bet-invite-switch',
     date: '2026-12-01',
     en: { title: 'Choose your shrine notices', items: ['In the notice settings there is a new switch for when another player bets against you (a challenge or a blackjack table for you), apart from the results of your bets. Turn each on or off.'] },

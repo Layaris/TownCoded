@@ -1,3 +1,4 @@
+import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
 import { COLLECTIONS, EXPEDITION_DESTS, ITEM_BY_ID, RANKS, RULES, baseItem } from '@towncoded/shared';
 import { api, ApiError } from '../api';
@@ -95,7 +96,7 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
                         void act({ action: 'boost', kind: 'expedition', inventory_id: i.id, price: ki }, t.spend.boostDone(ki));
                     }}
                   >
-                    {t.spend.boostExpedition(ki)}
+                    <GameIcon name="boost-expedition" /> {t.spend.boostExpedition(ki).slice(2).trimStart()}
                   </button>
                 );
               })()
