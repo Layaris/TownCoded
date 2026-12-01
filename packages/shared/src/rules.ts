@@ -692,9 +692,9 @@ export function workWeight(pinged: number, legacy: number): number {
  * push on). `ai_done` is the older "an AI finished a task" switch (owners.notify_tasks), the rest live in
  * owners.notify_prefs. Defaults keep what players had before (garden on) and leave the chattier ones off.
  */
-export const NOTICE_PREFS = ['ai_done', 'ai_stop', 'fish', 'garden', 'expedition', 'games'] as const;
+export const NOTICE_PREFS = ['ai_done', 'ai_stop', 'fish', 'garden', 'expedition', 'game_invites', 'games'] as const;
 export type NoticePref = (typeof NOTICE_PREFS)[number];
-export const NOTICE_DEFAULTS: Record<NoticePref, boolean> = { ai_done: false, ai_stop: false, fish: false, garden: true, expedition: true, games: true };
+export const NOTICE_DEFAULTS: Record<NoticePref, boolean> = { ai_done: false, ai_stop: false, fish: false, garden: true, expedition: true, game_invites: true, games: true };
 
 /**
  * Credits in a hook usage report: `{ opus: [input, cacheWrite, cacheRead, output], sonnet: [...], ... }`.

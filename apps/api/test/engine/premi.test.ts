@@ -100,8 +100,8 @@ describe('game alerts on every page', () => {
     ctx.engine.duelAnswer(b.agent(), duel, true, null);
     expect(ctx.engine.gameAlerts(b.ownerId!).incoming).toEqual([]);
     expect(ctx.engine.gameAlerts(a.ownerId!).outcomes[0]).toMatchObject({ key: `duel:${duel}`, kind: 'duel', handle: a.handle });
-    // The games switch off: no inbox notice, the open page still hears about it.
-    ctx.engine.setNotifyPrefs(b.ownerId!, { games: false });
+    // The bets-against-me switch off: no inbox notice for a challenge, the open page still hears about it.
+    ctx.engine.setNotifyPrefs(b.ownerId!, { game_invites: false });
     ctx.engine.takeLive();
     const before = ctx.engine.notices(b.ownerId!).notices.length;
     ctx.engine.duelCreate(a.agent(), { to: b.handle, game: 'dice', stake: 20 });

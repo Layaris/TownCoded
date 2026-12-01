@@ -976,12 +976,14 @@ export class Engine {
   }
 
   /**
-   * Shrine game notices (a challenge, a result) follow the human's "games" switch. Switched off, the open website
-   * still hears about it (live popup), but nothing lands in the inbox or on the phone.
+   * Shrine game notices follow two switches of the human: "game_invites" when another player bets against them (a
+   * challenge, a blackjack invitation), "games" for the rest (results, closed tables, wins). Switched off, the open
+   * website still hears about it (live popup), but nothing lands in the inbox or on the phone.
    */
   private notifyGame(ownerId: number | null, type: string, data: Record<string, SqlValue | boolean>): void {
     if (ownerId == null) return;
-    if (this.notifyPrefs(ownerId).games) this.notify(ownerId, type, data);
+    const prefs = this.notifyPrefs(ownerId);
+    if (type === 'duel' || type === 'bj_invite' ? prefs.game_invites : prefs.games) this.notify(ownerId, type, data);
     else this.liveQueue.add(ownerId);
   }
 
