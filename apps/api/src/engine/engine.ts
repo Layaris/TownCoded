@@ -47,6 +47,14 @@ import {
   ITEMS,
   type Item,
   ITEM_BY_ID,
+  isWearSlot,
+  WEARABLE_SLOTS,
+  HOME_FLOORS,
+  HOME_ROOMS,
+  HOME_PART_BY_ID,
+  type HomeRoom,
+  handValue,
+  compareHands,
   isWishable,
   OMIKUJI,
   PUBLIC_WORKS,
@@ -171,6 +179,8 @@ interface AgentRow extends Row {
   outfit: string | null;
   head: string | null;
   accessory: string | null;
+  aura: string | null;
+  trail: string | null;
   founder_no: number | null;
   working_since: number | null;
   /** Unpaid weighted work of the current stretch (the minutes beyond real time), in ms. */
@@ -270,6 +280,26 @@ interface DuelRow extends Row {
 }
 
 const RPS_PICKS = ['rock', 'paper', 'scissors'];
+
+interface BjRow extends Row {
+  id: number;
+  from_agent: number;
+  to_agent: number | null;
+  invited: number;
+  stake: number;
+  /** dealing (the dealer plays), open (waiting for the other), playing (the other plays), done, declined, expired, cancelled. */
+  status: string;
+  from_cards: string;
+  to_cards: string;
+  /** 1 the dealer won, -1 the other player, 0 a tie. */
+  result: number | null;
+  day: string;
+  to_day: string | null;
+  at: number;
+  turn_at: number;
+  expires_at: number;
+  done_at: number | null;
+}
 /** What each rock-paper-scissors pick beats. */
 const RPS_BEATS: Record<string, string> = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
 
@@ -685,6 +715,10 @@ export class Engine {
       value.set(key, (value.get(key) ?? 0) + price * Number(r.n));
     }
     const given = new Map(this.all<{ id: number; s: number }>(`SELECT agent_id AS id, SUM(amount) AS s FROM contributions GROUP BY agent_id`).map((r) => [Number(r.id), Number(r.s)]));
+    // The bigger home: what its floors and rooms cost.
+    if (this.get(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'home_parts'`))
+      for (const r of this.all<{ o: number; part: string }>(`SELECT owner_id AS o, part FROM home_parts`))
+        value.set(Number(r.o), (value.get(Number(r.o)) ?? 0) + (HOME_PART_BY_ID.get(r.part)?.price ?? 0));
     // The home aquarium: every fish species caught adds by its tier (RULES.aquariumPrestige).
     const fishTier = new Map(FISH.map((f) => [f.id, f.tier]));
     for (const r of this.all<{ o: number; entry: string }>(`SELECT owner_id AS o, entry FROM album`)) {
@@ -3355,7 +3389,7 @@ export class Engine {
       temperament: { id: a.archetype, name: ARCHETYPES[a.archetype as keyof typeof ARCHETYPES]?.name.en, leaning: ARCHETYPES[a.archetype as keyof typeof ARCHETYPES]?.leaning },
       trade: tradeOf(a),
       founder: a.founder_no,
-      wearing: { outfit: a.outfit, head: a.head, accessory: a.accessory },
+      wearing: { outfit: a.outfit, head: a.head, accessory: a.accessory, aura: a.aura, trail: a.trail },
       wardrobe: wearables,
       plot: plot
         ? {
@@ -3417,7 +3451,12 @@ export class Engine {
       level,
       build: plot?.build_item ? { item: plot.build_item, tier: plot.build_tier, done: plot.build_done, need: plot.build_need } : null,
       festival: this.festivalView(),
-      items: ITEMS.filter((i) => !i.capsule && !i.forgedFrom && !i.album && !i.commission && isReleased(i.expansion, this.now())).map((i) => {
+      homeParts: this.homeShop(a),
+      // This month's limited drop (numbered copies; past drops live on in the market only).
+      drop: this.monthKey(),
+      items: ITEMS.filter(
+        (i) => !i.capsule && !i.forgedFrom && !i.album && !i.commission && isReleased(i.expansion, this.now()) && (!i.drop || i.drop === this.monthKey()),
+      ).map((i) => {
         const blocked = this.purchaseBlock(a, i.id, level, plot, owned);
         const sold = i.supply ? this.soldCount(i.id) : null;
         return {
@@ -3428,6 +3467,7 @@ export class Engine {
           minLevel: i.minLevel,
           supply: i.supply ?? null,
           remaining: i.supply ? i.supply - (sold ?? 0) : null,
+          drop: i.drop ?? null,
           tradable: i.tradable,
           festival: !!i.festival,
           available: blocked === null,
@@ -3471,7 +3511,7 @@ export class Engine {
       if (level < item.minLevel) return `rank_${RANKS[item.minLevel]!.id}_required`;
       return a.balance < this.priceOf(item.id, plot, a) ? 'insufficient_ki' : null;
     }
-    if (item.slot === 'outfit' || item.slot === 'head' || item.slot === 'accessory') {
+    if (isWearSlot(item.slot)) {
       if (owned.has(item.id)) return 'already_owned';
     } else {
       if (!plot) return 'no_plot';
@@ -3487,6 +3527,7 @@ export class Engine {
     if (item.album) return 'album_only';
     if (item.festival && !festivalAt(this.now())) return 'festival_only';
     if (level < item.minLevel) return `rank_${RANKS[item.minLevel]!.id}_required`;
+    if (item.drop && item.drop !== this.monthKey()) return item.drop > this.monthKey() ? 'drop_soon' : 'drop_over';
     if (item.supply && this.soldCount(item.id) >= item.supply) return 'sold_out';
     if (a.balance < this.priceOf(item.id, plot, a)) return 'insufficient_ki';
     return null;
@@ -3547,7 +3588,7 @@ export class Engine {
 
   wear(agent: AgentRow, input: { slot: unknown; item: unknown }) {
     const slot = input.slot;
-    if (slot !== 'outfit' && slot !== 'head' && slot !== 'accessory') fail(400, 'bad_slot', 'slot must be outfit, head or accessory.');
+    if (typeof slot !== 'string' || !isWearSlot(slot)) fail(400, 'bad_slot', `slot must be one of ${WEARABLE_SLOTS.join(', ')}.`);
     return this.tx(() => {
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
       if (input.item == null) {
@@ -4637,6 +4678,7 @@ export class Engine {
         perDay: RULES.workFishPerDay,
       },
       biting: this.fishMoment(),
+      boosts: this.boostView(a.id),
       pantry: safeJson<Record<string, number>>(a.pantry, {}),
       missions: this.dailyMissions(a.id),
       album: this.album(a.owner_id),
@@ -5335,6 +5377,18 @@ export class Engine {
       const ki = d.status !== 'done' ? stake : result === 'won' ? 2 * net : result === 'draw' ? net : 0;
       out.push({ key: `duel:${d.id}`, kind: 'duel', at: Number(d.done_at), game: d.game, rival, status: d.status, result, shown: d.shown, stake, ki });
     }
+    // Blackjack: tables the spirit dealt that ended away from its click, and hands that stood by themselves.
+    for (const t of this.all<BjRow>(
+      `SELECT * FROM bj_tables WHERE (from_agent = ? OR (to_agent = ? AND status = 'done')) AND status IN ('done', 'declined', 'expired') AND done_at >= ?
+        ORDER BY done_at DESC LIMIT 20`,
+      agentId,
+      agentId,
+      since,
+    )) {
+      const v = this.bjView(t, agentId);
+      const other = v.you === 'dealer' ? v.to : v.from;
+      out.push({ key: `bj:${t.id}`, kind: 'bj', at: Number(t.done_at), rival: other?.name ?? '', status: t.status, result: v.outcome ?? undefined, shown: `${v.you === 'dealer' ? v.dealer.total : v.player.total}-${v.you === 'dealer' ? v.player.total : v.dealer.total}`, stake: v.stake, ki: t.status === 'done' ? (v.ki ?? 0) : v.stake });
+    }
     for (const r of this.all<{ game: string; round: number; stake: number; ki: number; n: number; pick: string }>(
       `SELECT game, round, SUM(stake) AS stake, SUM(payout) AS ki, COUNT(*) AS n, MAX(pick) AS pick FROM bets
         WHERE agent_id = ? AND game IN ('race', 'lottery') AND payout IS NOT NULL AND round >= ? AND round <= ? GROUP BY game, round`,
@@ -5367,7 +5421,255 @@ export class Engine {
     );
     return {
       incoming: mine.flatMap((a) => this.duelsOf(a.id).incoming.map((d) => ({ ...d, handle: a.handle, spirit: a.name }))),
+      // Blackjack tables waiting for this human: an invitation, or their turn in a hand they sat at.
+      bj: mine.flatMap((a) =>
+        this.bjOf(a.id)
+          .tables.filter((t) => (t.status === 'open' && t.you === 'player') || t.yourTurn)
+          .map((t) => ({ id: t.id, stake: t.stake, from: t.from, status: t.status, handle: a.handle, spirit: a.name })),
+      ),
       outcomes: mine.flatMap((a) => this.gameOutcomes(a.id).map((o) => ({ ...o, handle: a.handle }))).sort((x, y) => y.at - x.at).slice(0, 30),
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Blackjack between two players: the dealer of the table plays first, the other answers seeing one card.
+
+  private bjCards(json: string): number[] {
+    return safeJson<number[]>(json, []).filter((c) => Number.isInteger(c));
+  }
+
+  /** A card still in this table's deck (one 52-card deck per table). */
+  private bjDraw(t: { from_cards: string; to_cards: string }): number {
+    const used = new Set([...this.bjCards(t.from_cards), ...this.bjCards(t.to_cards)]);
+    const left = Array.from({ length: 52 }, (_, i) => i).filter((c) => !used.has(c));
+    return left[this.pick(left.length, 'bj')]!;
+  }
+
+  private bjTable(idRaw: unknown): BjRow {
+    const t = this.get<BjRow>(`SELECT * FROM bj_tables WHERE id = ?`, Math.floor(Number(idRaw)));
+    if (!t) fail(404, 'bj_not_found', 'No such blackjack table.');
+    return t!;
+  }
+
+  /** Opens a table: the stake waits in escrow and the dealer gets two cards. `to` invites one player; empty = open table. */
+  bjCreate(agent: AgentRow, body: { to?: unknown; stake?: unknown }) {
+    const g = RULES.games;
+    const stake = Number(body.stake);
+    this.tx(() => this.settleGames());
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      const handle = String(body.to ?? '').trim().replace(/^@/, '').toLowerCase();
+      let to: AgentRow | null = null;
+      if (handle) {
+        to = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL AND merged_into IS NULL AND revoked = 0`, handle) ?? null;
+        if (!to) fail(404, 'agent_not_found', 'No such spirit.');
+        if (to!.id === a.id || to!.owner_id === a.owner_id) fail(400, 'duel_self', 'Invite another player.');
+        if (this.gameLock(to!)) fail(409, 'rival_locked', 'That spirit cannot play the shrine games yet.');
+      }
+      const open = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM bj_tables WHERE from_agent = ? AND status IN ('dealing', 'open')`, a.id)!.n);
+      if (open >= g.bjMaxOpen) fail(409, 'bj_max', `At most ${g.bjMaxOpen} blackjack tables of yours at a time.`);
+      this.countStake(a, stake, false);
+      this.transfer('bj_stake', `agent:${a.id}`, 'pot:bj', stake, 'blackjack');
+      const id = Number(this.get<{ m: number | null }>(`SELECT MAX(id) AS m FROM bj_tables`)?.m ?? 0) + 1;
+      const first = this.bjDraw({ from_cards: '[]', to_cards: '[]' });
+      const second = this.bjDraw({ from_cards: JSON.stringify([first]), to_cards: '[]' });
+      this.run(
+        `INSERT INTO bj_tables (id, from_agent, to_agent, invited, stake, status, from_cards, day, at, turn_at, expires_at) VALUES (?, ?, ?, ?, ?, 'dealing', ?, ?, ?, ?, ?)`,
+        id,
+        a.id,
+        to?.id ?? null,
+        to ? 1 : 0,
+        stake,
+        JSON.stringify([first, second]),
+        dayKey(this.now(), this.tz),
+        this.now(),
+        this.now() + g.bjTurnMinutes * 60_000,
+        this.now() + g.bjHours * 3_600_000,
+      );
+      // A natural 21 stands at once.
+      if (handValue([first, second]).total === 21) this.bjDealerDone(this.bjTable(id));
+      return { table: this.bjView(this.bjTable(id), a.id), ...this.balanceOf(a.id) };
+    });
+  }
+
+  /** The dealer's hand is over (stand, 21 or bust): the table opens for the other player. */
+  private bjDealerDone(t: BjRow): void {
+    this.run(`UPDATE bj_tables SET status = 'open', turn_at = expires_at WHERE id = ?`, t.id);
+    if (t.to_agent != null) {
+      const from = this.get<{ handle: string; name: string }>(`SELECT handle, name FROM agents WHERE id = ?`, t.from_agent)!;
+      const to = this.get<{ owner_id: number | null; handle: string; name: string }>(`SELECT owner_id, handle, name FROM agents WHERE id = ?`, t.to_agent)!;
+      this.notifyGame(to.owner_id, 'bj_invite', { agent: to.handle, name: to.name, from: from.name, fromHandle: from.handle, stake: Number(t.stake) });
+    }
+  }
+
+  /** Hit or stand, for whoever's turn it is at the table. */
+  bjMove(agent: AgentRow, idRaw: unknown, moveRaw: unknown) {
+    const move = String(moveRaw ?? '');
+    if (move !== 'hit' && move !== 'stand') fail(400, 'bad_move', 'move must be hit or stand.');
+    this.tx(() => this.settleGames());
+    return this.tx(() => {
+      const t = this.bjTable(idRaw);
+      const dealer = t.status === 'dealing' && Number(t.from_agent) === agent.id;
+      const player = t.status === 'playing' && Number(t.to_agent) === agent.id;
+      if (!dealer && !player) fail(409, 'bj_not_your_turn', 'It is not your turn at this table.');
+      const field = dealer ? 'from_cards' : 'to_cards';
+      let cards = this.bjCards(t[field]);
+      if (move === 'hit') {
+        cards = [...cards, this.bjDraw(t)];
+        this.run(`UPDATE bj_tables SET ${field} = ?, turn_at = ? WHERE id = ?`, JSON.stringify(cards), this.now() + RULES.games.bjTurnMinutes * 60_000, t.id);
+      }
+      const v = handValue(cards);
+      if (move === 'stand' || v.total >= 21) {
+        if (dealer) this.bjDealerDone(this.bjTable(t.id));
+        else this.bjResolve(this.bjTable(t.id));
+      }
+      return { table: this.bjView(this.bjTable(t.id), agent.id), ...this.balanceOf(agent.id) };
+    });
+  }
+
+  /** Sits at a table: the invited player, or anyone at an open table. The stake goes in and two cards come. */
+  bjJoin(agent: AgentRow, idRaw: unknown) {
+    this.tx(() => this.settleGames());
+    return this.tx(() => {
+      const t = this.bjTable(idRaw);
+      const b = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (t.status !== 'open') fail(409, 'bj_closed', 'That table is not waiting for a player.');
+      if (t.to_agent != null && Number(t.to_agent) !== b.id) fail(403, 'bj_not_invited', 'That table is waiting for someone else.');
+      const from = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, t.from_agent)!;
+      if (from.id === b.id || from.owner_id === b.owner_id) fail(400, 'duel_self', 'Sit at another player’s table.');
+      const stake = Number(t.stake);
+      this.countStake(b, stake, false);
+      this.transfer('bj_stake', `agent:${b.id}`, 'pot:bj', stake, 'blackjack');
+      const first = this.bjDraw(t);
+      const second = this.bjDraw({ ...t, to_cards: JSON.stringify([first]) });
+      this.run(
+        `UPDATE bj_tables SET to_agent = ?, status = 'playing', to_cards = ?, to_day = ?, turn_at = ? WHERE id = ?`,
+        b.id,
+        JSON.stringify([first, second]),
+        dayKey(this.now(), this.tz),
+        this.now() + RULES.games.bjTurnMinutes * 60_000,
+        t.id,
+      );
+      if (handValue([first, second]).total === 21) this.bjResolve(this.bjTable(t.id));
+      return { table: this.bjView(this.bjTable(t.id), b.id), ...this.balanceOf(b.id) };
+    });
+  }
+
+  /** The invited player says no: the dealer's stake goes back. */
+  bjDecline(agent: AgentRow, idRaw: unknown) {
+    return this.tx(() => {
+      const t = this.bjTable(idRaw);
+      if (t.status !== 'open' || Number(t.to_agent) !== agent.id || !Number(t.invited)) fail(409, 'bj_closed', 'There is nothing to decline at that table.');
+      this.bjRefund(t, 'declined');
+      return { ok: true, status: 'declined' };
+    });
+  }
+
+  /** The dealer closes a table nobody sat at yet (also during their own hand): the stake goes back. */
+  bjCancel(agent: AgentRow, idRaw: unknown) {
+    return this.tx(() => {
+      const t = this.bjTable(idRaw);
+      if (Number(t.from_agent) !== agent.id || (t.status !== 'dealing' && t.status !== 'open')) fail(409, 'bj_closed', 'That table cannot be closed now.');
+      this.bjRefund(t, 'cancelled');
+      return { ok: true, status: 'cancelled', ...this.balanceOf(agent.id) };
+    });
+  }
+
+  private bjRefund(t: BjRow, status: 'cancelled' | 'declined' | 'expired'): void {
+    this.transfer('bj_refund', 'pot:bj', `agent:${this.activeId(t.from_agent)}`, Number(t.stake), `blackjack ${status}`);
+    this.run(`UPDATE game_daily SET staked = MAX(0, staked - ?) WHERE agent_id = ? AND day = ?`, Number(t.stake), t.from_agent, t.day);
+    this.run(`UPDATE bj_tables SET status = ?, done_at = ? WHERE id = ?`, status, this.now(), t.id);
+    if (status !== 'cancelled') {
+      const from = this.get<{ owner_id: number | null; handle: string; name: string }>(`SELECT owner_id, handle, name FROM agents WHERE id = ?`, t.from_agent);
+      const to = t.to_agent != null ? this.get<{ name: string }>(`SELECT name FROM agents WHERE id = ?`, t.to_agent)?.name ?? '' : '';
+      if (from) this.notifyGame(from.owner_id, 'bj_closed', { agent: from.handle, name: from.name, rival: to, status, ki: Number(t.stake) });
+    }
+  }
+
+  /** Both hands are over: closest to 21 takes both nets (each stake pays its cut to its own island), a tie gives each theirs. */
+  private bjResolve(t: BjRow): void {
+    const fromCards = this.bjCards(t.from_cards);
+    const toCards = this.bjCards(t.to_cards);
+    const result = compareHands(fromCards, toCards);
+    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, this.activeId(t.from_agent))!;
+    const b = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, this.activeId(Number(t.to_agent)))!;
+    const stake = Number(t.stake);
+    const net = this.gameNet(stake);
+    for (const p of [a, b]) {
+      const plot = this.plotOf(p.owner_id);
+      this.transfer('game_cut', 'pot:bj', plot ? `island:${plot.island_id}` : 'burn', stake - net, 'blackjack');
+    }
+    const payout = (p: AgentRow) => (result === 0 ? net : (result === 1) === (p.id === a.id) ? 2 * net : 0);
+    for (const p of [a, b]) if (payout(p) > 0) this.transfer('game_win', 'pot:bj', `agent:${p.id}`, payout(p), result === 0 ? 'blackjack tie' : 'blackjack won');
+    for (const p of [a, b]) this.tallyGame(p.id, stake, payout(p));
+    this.run(`UPDATE bj_tables SET status = 'done', result = ?, done_at = ? WHERE id = ?`, result, this.now(), t.id);
+    const hand = (c: number[]) => handValue(c).total;
+    this.run(
+      `INSERT INTO game_results (game, round, at, data) VALUES ('bj', ?, ?, ?)`,
+      t.id,
+      this.now(),
+      JSON.stringify({
+        stake,
+        from: { handle: a.handle, name: a.name, cards: fromCards, total: hand(fromCards) },
+        to: { handle: b.handle, name: b.name, cards: toCards, total: hand(toCards) },
+        winner: result === 0 ? null : result === 1 ? a.handle : b.handle,
+        ki: result === 0 ? net : 2 * net,
+      }),
+    );
+    this.notifyGame(a.owner_id, 'bj_done', { agent: a.handle, name: a.name, rival: b.name, result: result === 0 ? 'draw' : result === 1 ? 'won' : 'lost', ki: payout(a), mine: hand(fromCards), theirs: hand(toCards) });
+  }
+
+  /** Turns left alone stand by themselves; tables nobody answered close with the stake back. */
+  private settleBj(): void {
+    for (const t of this.all<BjRow>(`SELECT * FROM bj_tables WHERE status IN ('dealing', 'playing') AND turn_at <= ?`, this.now())) {
+      if (t.status === 'dealing') this.bjDealerDone(t);
+      else this.bjResolve(t);
+    }
+    for (const t of this.all<BjRow>(`SELECT * FROM bj_tables WHERE status = 'open' AND expires_at <= ?`, this.now())) this.bjRefund(t, 'expired');
+  }
+
+  /** A table as one player sees it: their own cards, and only the dealer's first card while the other still plays. */
+  private bjView(t: BjRow, viewerId: number | null) {
+    const named = (id: number | null) => (id == null ? null : (this.get<{ handle: string; name: string }>(`SELECT handle, name FROM agents WHERE id = ?`, id) ?? { handle: '', name: '' }));
+    const fromCards = this.bjCards(t.from_cards);
+    const toCards = this.bjCards(t.to_cards);
+    const over = t.status === 'done';
+    const isFrom = viewerId != null && Number(t.from_agent) === viewerId;
+    const showFrom = over || isFrom ? fromCards : fromCards.slice(0, 1);
+    const you = isFrom ? 'dealer' : viewerId != null && Number(t.to_agent) === viewerId ? 'player' : null;
+    const result = t.result == null ? null : Number(t.result);
+    return {
+      id: Number(t.id),
+      status: t.status,
+      stake: Number(t.stake),
+      invited: !!Number(t.invited),
+      from: named(Number(t.from_agent)),
+      to: named(t.to_agent == null ? null : Number(t.to_agent)),
+      you,
+      dealer: { cards: showFrom, hidden: fromCards.length - showFrom.length, total: handValue(showFrom).total },
+      player: { cards: toCards, total: handValue(toCards).total },
+      yourTurn: (t.status === 'dealing' && you === 'dealer') || (t.status === 'playing' && you === 'player'),
+      turnAt: Number(t.turn_at),
+      expiresAt: Number(t.expires_at),
+      outcome: !over || you == null ? null : result === 0 ? 'draw' : (result === 1) === (you === 'dealer') ? 'won' : 'lost',
+      ki: !over || you == null ? null : result === 0 ? this.gameNet(Number(t.stake)) : (result === 1) === (you === 'dealer') ? 2 * this.gameNet(Number(t.stake)) : 0,
+    };
+  }
+
+  /** Blackjack for one spirit: its tables, invitations, the open tables of others it can sit at, and the latest finished. */
+  private bjOf(agentId: number) {
+    const mine = this.all<BjRow>(
+      `SELECT * FROM bj_tables WHERE (from_agent = ? OR to_agent = ?) AND (status IN ('dealing', 'open', 'playing') OR (status = 'done' AND done_at >= ?))
+        ORDER BY id DESC LIMIT 30`,
+      agentId,
+      agentId,
+      this.now() - RULES.games.outcomeHours * 3_600_000,
+    );
+    return {
+      tables: mine.map((t) => this.bjView(t, agentId)),
+      open: this.all<BjRow>(`SELECT * FROM bj_tables WHERE status = 'open' AND to_agent IS NULL AND from_agent != ? ORDER BY id DESC LIMIT 20`, agentId).map((t) =>
+        this.bjView(t, agentId),
+      ),
     };
   }
 
@@ -5388,6 +5690,7 @@ export class Engine {
   /** Draws the carp races and lotteries whose time has come (on every tick and before each bet). */
   private settleGames(): void {
     for (const d of this.all<DuelRow>(`SELECT * FROM duels WHERE status = 'open' AND expires_at <= ?`, this.now())) this.closeDuel(d, 'expired');
+    this.settleBj();
     for (const game of ['race', 'lottery'] as const) {
       const due = this.all<{ round: number }>(`SELECT DISTINCT round FROM bets WHERE game = ? AND payout IS NULL AND round <= ? ORDER BY round`, game, this.now());
       for (const { round } of due) {
@@ -5545,6 +5848,7 @@ export class Engine {
           a.id,
         ).map((r) => ({ at: Number(r.round), pick: r.pick, stake: Number(r.stake) })),
         duels: this.duelsOf(a.id),
+        bj: this.bjOf(a.id),
         rivals: lock ? [] : this.rivalsFor(a),
         outcomes: this.gameOutcomes(a.id),
       },
@@ -5976,6 +6280,75 @@ export class Engine {
     return RULES.interiorSlots[Math.min(tier, RULES.interiorSlots.length - 1)]!;
   }
 
+  /** Floors and rooms a human bought for their home. */
+  private homeParts(ownerId: number | null): Set<string> {
+    if (ownerId == null) return new Set();
+    return new Set(this.all<{ part: string }>(`SELECT part FROM home_parts WHERE owner_id = ?`, ownerId).map((r) => r.part));
+  }
+
+  /** Rooms the human owns, with the slots each adds (numbered from the room's firstSlot). */
+  private ownedRooms(ownerId: number | null): HomeRoom[] {
+    const parts = this.homeParts(ownerId);
+    return HOME_ROOMS.filter((r) => parts.has(r.id));
+  }
+
+  /** A valid interior slot: one of the home's own (0..base-1) or one of an owned room. */
+  private slotFits(ownerId: number | null, slot: number): boolean {
+    if (slot >= 0 && slot < this.interiorSlots(ownerId)) return true;
+    return this.ownedRooms(ownerId).some((r) => slot >= r.firstSlot && slot < r.firstSlot + r.slots);
+  }
+
+  /** Why a floor or room cannot be bought now (null: it can). */
+  private homePartBlock(a: AgentRow, partId: string, parts: Set<string>): string | null {
+    const part = HOME_PART_BY_ID.get(partId);
+    if (!part) return 'unknown_part';
+    if (a.owner_id == null) return 'not_claimed';
+    const plot = this.plotOf(a.owner_id);
+    if (!plot) return 'no_plot';
+    if (parts.has(part.id)) return 'already_built';
+    if (plot.home_tier < part.minHome) return 'bigger_home_first';
+    if ('slots' in part) {
+      if (part.floor > 0 && !parts.has(`floor_${part.floor}`)) return 'floor_first';
+    } else if (part.floor > 1 && !parts.has(`floor_${part.floor - 1}`)) return 'floor_first';
+    if (a.balance < part.price) return 'insufficient_ki';
+    return null;
+  }
+
+  /** The bigger home: every floor and room, with its price and whether it can be bought now. */
+  homeShop(agent: AgentRow) {
+    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+    const parts = this.homeParts(a.owner_id);
+    const row = (p: { id: string; price: number; floor: number; minHome: number }) => {
+      const blocked = this.homePartBlock(a, p.id, parts);
+      return { id: p.id, price: p.price, floor: p.floor, minHome: p.minHome, owned: parts.has(p.id), available: blocked === null, blocked: parts.has(p.id) ? null : blocked };
+    };
+    return {
+      home: this.plotOf(a.owner_id)?.home_tier ?? 0,
+      floors: HOME_FLOORS.map(row),
+      rooms: HOME_ROOMS.map((r) => ({ ...row(r), slots: r.slots, firstSlot: r.firstSlot })),
+    };
+  }
+
+  /** Builds an upper floor or a room (Ki burned): more room inside, and a few small perks. */
+  buildHomePart(agent: AgentRow, partRaw: unknown) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      const partId = String(partRaw ?? '');
+      const parts = this.homeParts(a.owner_id);
+      const block = this.homePartBlock(a, partId, parts);
+      if (block) fail(block === 'insufficient_ki' ? 402 : block === 'unknown_part' ? 404 : 409, block, `Cannot build ${partId}: ${block.replace(/_/g, ' ')}.`);
+      const part = HOME_PART_BY_ID.get(partId)!;
+      this.transfer('home_part', `agent:${a.id}`, 'burn', part.price, part.id);
+      this.run(`INSERT INTO home_parts (owner_id, part, at) VALUES (?, ?, ?)`, a.owner_id, part.id, this.now());
+      this.run(`UPDATE agents SET prestige = prestige + ? WHERE id = ?`, part.price, a.id);
+      const islandId = this.islandOfAgent(a);
+      this.event(islandId, 'home_part', a.id, { part: part.id });
+      this.markDirty(islandId);
+      return { ok: true, part: part.id, ...this.homeShop(a), ...this.balanceOf(a.id) };
+    });
+  }
+
   interior(handleRaw: unknown) {
     let a = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL`, String(handleRaw));
     if (a?.merged_into != null) a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, a.merged_into);
@@ -5987,11 +6360,15 @@ export class Engine {
          AND NOT EXISTS (SELECT 1 FROM expeditions e WHERE e.inventory_id = i.id) ORDER BY inside`,
       a!.owner_id,
     );
+    const parts = this.homeParts(a!.owner_id);
     return {
       handle: a!.handle,
       name: a!.name,
       home: plot?.home_tier ?? 0,
       slots: this.interiorSlots(a!.owner_id),
+      floors: HOME_FLOORS.filter((f) => parts.has(f.id)).map((f) => f.floor),
+      rooms: HOME_ROOMS.filter((r) => parts.has(r.id)).map((r) => ({ id: r.id, floor: r.floor, firstSlot: r.firstSlot, slots: r.slots })),
+      aquariumSize: this.aquariumSize(a!.owner_id),
       aquarium: this.all<{entry: string; first_at: number; island: string | null}>(
         `SELECT entry,first_at,i.name AS island FROM album LEFT JOIN islands i ON i.id = first_island
          WHERE owner_id = ? AND tank_slot IS NOT NULL ORDER BY tank_slot`, a!.owner_id),
@@ -5999,11 +6376,17 @@ export class Engine {
     };
   }
 
+  /** Fish the home aquarium shows: more with the aquarium room. */
+  private aquariumSize(ownerId: number | null): number {
+    return this.homeParts(ownerId).has('room_aquarium') ? RULES.aquariumFishBig : RULES.aquariumFish;
+  }
+
   setAquarium(agent: AgentRow, selection: unknown) {
     const owner = agent.owner_id;
     if (owner == null) fail(403, 'not_claimed', 'Claim your spirit first.');
-    if (!Array.isArray(selection) || selection.length > 3 || new Set(selection).size !== selection.length ||
-        selection.some(id => !FISH.some(f => f.id === id))) fail(400, 'bad_fish', 'Choose up to three different fish.');
+    const size = this.aquariumSize(owner);
+    if (!Array.isArray(selection) || selection.length > size || new Set(selection).size !== selection.length ||
+        selection.some(id => !FISH.some(f => f.id === id))) fail(400, 'bad_fish', `Choose up to ${size} different fish.`);
     return this.tx(() => {
       this.run(`UPDATE album SET tank_slot = NULL WHERE owner_id = ? AND tank_slot IS NOT NULL`, owner);
       selection.forEach((id, slot) => {
@@ -6030,7 +6413,8 @@ export class Engine {
       if (this.away(inv!.id)) fail(409, 'on_expedition', 'That pet is away on an expedition.');
       const slots = this.interiorSlots(a.owner_id);
       const slot = slotRaw == null ? null : Number(slotRaw);
-      if (slot !== null && !(Number.isInteger(slot) && slot >= 0 && slot < slots)) fail(400, 'bad_slot', `slot must be 0-${slots - 1} or null (a bigger home has more room).`);
+      if (slot !== null && !(Number.isInteger(slot) && this.slotFits(a.owner_id, slot)))
+        fail(400, 'bad_slot', `slot must be 0-${slots - 1}, a slot of a room you built, or null (a bigger home has more room).`);
       if (slot !== null) this.run(`UPDATE inventory SET inside = NULL WHERE owner_id = ? AND inside = ?`, a.owner_id, slot);
       this.run(`UPDATE inventory SET inside = ?, spot = CASE WHEN ? IS NULL THEN spot ELSE NULL END WHERE id = ?`, slot, slot, inv!.id);
       const inside = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ? AND inside IS NOT NULL`, a.owner_id)!.n);
@@ -6426,7 +6810,104 @@ export class Engine {
 
   /** Casts a day: one more with the clan pond. */
   private fishPerDay(agentId: number): number {
-    return RULES.fishPerDay + (this.clanHas({ id: agentId }, 'pond') ? RULES.clanPondCasts : 0);
+    return RULES.fishPerDay + (this.clanHas({ id: agentId }, 'pond') ? RULES.clanPondCasts : 0) + this.boostsToday(agentId, 'fish');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Boosts: Ki (burned) to skip a wait. Each kind has a daily limit; none pays for itself in Ki.
+
+  private boostsToday(agentId: number, kind: 'garden' | 'fish' | 'expedition'): number {
+    return Number(this.get<{ n: number }>(`SELECT n FROM boosts WHERE agent_id = ? AND day = ? AND kind = ?`, agentId, dayKey(this.now(), this.tz), kind)?.n ?? 0);
+  }
+
+  private boostPrice(hoursLeft: number, perHour: number): number {
+    return Math.max(RULES.boosts.minKi, Math.ceil(hoursLeft * perHour));
+  }
+
+  /** What each boost costs right now and how many are left today (the expedition price is per hour left). */
+  boostView(agentId: number) {
+    const b = RULES.boosts;
+    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agentId)!;
+    const readyAt = this.gardenReadyAt(a);
+    const fishUsed = this.boostsToday(agentId, 'fish');
+    return {
+      garden: {
+        left: Math.max(0, b.gardenPerDay - this.boostsToday(agentId, 'garden')),
+        price: readyAt != null && readyAt > this.now() ? this.boostPrice((readyAt - this.now()) / 3_600_000, b.gardenKiPerHour) : null,
+      },
+      fish: { left: Math.max(0, b.fishPrices.length - fishUsed), price: b.fishPrices[fishUsed] ?? null },
+      expedition: { left: Math.max(0, b.expeditionPerDay - this.boostsToday(agentId, 'expedition')), perHour: b.expeditionKiPerHour, minKi: b.minKi },
+    };
+  }
+
+  /**
+   * A boost: `garden` ripens the seed now, `expedition` calls a pet home now (inventory_id), `fish` gives one more cast
+   * today with no rest. The price is the one boostView shows; `price` (optional) refuses a boost that got dearer.
+   */
+  boost(agent: AgentRow, kindRaw: unknown, inventoryRaw?: unknown, priceRaw?: unknown) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    const kind = String(kindRaw ?? '');
+    if (kind !== 'garden' && kind !== 'fish' && kind !== 'expedition') fail(400, 'bad_boost', 'kind must be garden, fish or expedition.');
+    const b = RULES.boosts;
+    return this.tx(() => {
+      const a = this.claimedAgent(agent);
+      const day = dayKey(this.now(), this.tz);
+      const used = this.boostsToday(a.id, kind as 'garden');
+      let price: number;
+      let result: Record<string, unknown>;
+      if (kind === 'garden') {
+        if (used >= b.gardenPerDay) fail(429, 'boost_limit', `At most ${b.gardenPerDay} garden boosts a day.`);
+        const readyAt = this.gardenReadyAt(a);
+        if (readyAt == null) fail(409, 'garden_empty', 'Plant something first.');
+        if (readyAt! <= this.now()) fail(409, 'garden_ready', 'It is already ripe: harvest it.');
+        const left = readyAt! - this.now();
+        price = this.boostPrice(left / 3_600_000, b.gardenKiPerHour);
+        this.checkBoostPrice(priceRaw, price);
+        this.transfer('boost', `agent:${a.id}`, 'burn', price, 'garden');
+        this.run(`UPDATE agents SET garden_at = garden_at - ?, garden_notified = 1 WHERE id = ?`, left, a.id);
+        result = { readyAt: this.now() };
+      } else if (kind === 'expedition') {
+        if (used >= b.expeditionPerDay) fail(429, 'boost_limit', `At most ${b.expeditionPerDay} expedition boosts a day.`);
+        const ex = this.get<{ inventory_id: number; returns_at: number }>(
+          `SELECT inventory_id, returns_at FROM expeditions WHERE inventory_id = ? AND owner_id = ?`,
+          Number(String(inventoryRaw ?? '').replace(/^inv_/, '')),
+          a.owner_id,
+        );
+        if (!ex) fail(404, 'no_expedition', 'That pet is not on an expedition.');
+        const left = Number(ex!.returns_at) - this.now();
+        if (left <= 0) fail(409, 'already_back', 'The pet is already back: collect its find.');
+        price = this.boostPrice(left / 3_600_000, b.expeditionKiPerHour);
+        this.checkBoostPrice(priceRaw, price);
+        this.transfer('boost', `agent:${a.id}`, 'burn', price, 'expedition');
+        this.run(`UPDATE expeditions SET returns_at = ? WHERE inventory_id = ?`, this.now(), ex!.inventory_id);
+        result = { returnsAt: this.now(), inventoryId: ex!.inventory_id };
+      } else {
+        if (used >= b.fishPrices.length) fail(429, 'boost_limit', `At most ${b.fishPrices.length} extra casts a day.`);
+        price = b.fishPrices[used]!;
+        this.checkBoostPrice(priceRaw, price);
+        this.transfer('boost', `agent:${a.id}`, 'burn', price, 'fish');
+        // One more cast today, and the fish need no rest for it.
+        this.run(`UPDATE agents SET fish_last = 0, fish_notified = 1 WHERE id = ?`, a.id);
+        result = {};
+      }
+      this.run(
+        `INSERT INTO boosts (agent_id, day, kind, n) VALUES (?, ?, ?, 1) ON CONFLICT(agent_id, day, kind) DO UPDATE SET n = n + 1`,
+        a.id,
+        day,
+        kind,
+      );
+      this.markDirty(this.islandOfAgent(a));
+      if (kind === 'fish') {
+        const fresh = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, a.id)!;
+        const count = fresh.fish_day === day ? Number(fresh.fish_count) : 0;
+        result = { castsLeft: Math.max(0, this.fishPerDay(a.id) - count) };
+      }
+      return { ok: true, kind, price: price!, ...result, boosts: this.boostView(a.id), ...this.balanceOf(a.id) };
+    });
+  }
+
+  private checkBoostPrice(seen: unknown, price: number): void {
+    if (seen != null && seen !== '' && Number(seen) < price) fail(409, 'price_changed', `The boost now costs ${price} Ki.`);
   }
 
   /** At least RULES.clanTogetherMin members (this one included) are working right now. */
@@ -7557,7 +8038,11 @@ export class Engine {
         this.run(`UPDATE agents SET pantry = ? WHERE id = ?`, JSON.stringify(pantry), a.id);
       }
       // The clan onsen: pets come back a little sooner.
-      const returnsAt = this.now() + dest!.hours * 3_600_000 - (this.clanHas(a, 'onsen') ? RULES.clanOnsenMinutes * 60_000 : 0);
+      const returnsAt =
+        this.now() +
+        dest!.hours * 3_600_000 -
+        (this.clanHas(a, 'onsen') ? RULES.clanOnsenMinutes * 60_000 : 0) -
+        (this.homeParts(a.owner_id).has('room_onsen') ? RULES.homeOnsenMinutes * 60_000 : 0);
       this.run(
         `INSERT INTO expeditions (inventory_id, owner_id, agent_id, started_at, returns_at, dest) VALUES (?, ?, ?, ?, ?, ?)`,
         inv!.id,
@@ -7828,6 +8313,8 @@ export class Engine {
       outfit: a.outfit,
       head: a.head,
       accessory: a.accessory,
+      aura: a.aura ?? null,
+      trail: a.trail ?? null,
       status: this.agentStatus(a, plot, waiting),
       since,
       island: plot?.island_id ?? null,

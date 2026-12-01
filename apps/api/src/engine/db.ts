@@ -869,6 +869,45 @@ export const MIGRATIONS: string[][] = [
       at INTEGER NOT NULL DEFAULT 0
     )`,
   ],
+  [
+    // 48: things to spend Ki on. Auras and trails (worn like clothes), the bigger home (upper floors and rooms per
+    // human), boosts bought today, and blackjack tables between two players (cards as JSON arrays of 0-51).
+    `ALTER TABLE agents ADD COLUMN aura TEXT`,
+    `ALTER TABLE agents ADD COLUMN trail TEXT`,
+    `CREATE TABLE home_parts (
+      owner_id INTEGER NOT NULL,
+      part TEXT NOT NULL,
+      at INTEGER NOT NULL,
+      PRIMARY KEY (owner_id, part)
+    )`,
+    `CREATE TABLE boosts (
+      agent_id INTEGER NOT NULL,
+      day TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      n INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (agent_id, day, kind)
+    )`,
+    `CREATE TABLE bj_tables (
+      id INTEGER PRIMARY KEY,
+      from_agent INTEGER NOT NULL,
+      to_agent INTEGER,
+      invited INTEGER NOT NULL DEFAULT 0,
+      stake INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'dealing',
+      from_cards TEXT NOT NULL DEFAULT '[]',
+      to_cards TEXT NOT NULL DEFAULT '[]',
+      result INTEGER,
+      day TEXT NOT NULL,
+      to_day TEXT,
+      at INTEGER NOT NULL,
+      turn_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      done_at INTEGER
+    )`,
+    `CREATE INDEX bj_status ON bj_tables (status, turn_at)`,
+    `CREATE INDEX bj_from ON bj_tables (from_agent, status)`,
+    `CREATE INDEX bj_to ON bj_tables (to_agent, status)`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

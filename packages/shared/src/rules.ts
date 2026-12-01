@@ -273,6 +273,15 @@ export const RULES = {
     outcomeHours: 48,
     /** Rows of the public gamblers' board (lifetime totals of every player, sorted by balance). */
     boardSize: 100,
+    /**
+     * Blackjack between two players (one 52-card deck per table). The dealer of the table plays their hand first, then
+     * waits (an invited player or, at an open table, anyone) for `bjHours`; the other sees only the dealer's first card.
+     * Closest to 21 wins both stakes after the cut, a natural (21 with two cards) beats any other 21, a tie or two busts
+     * give each their net stake back. A hand left alone for `bjTurnMinutes` stands by itself. Same locks and daily cap.
+     */
+    bjHours: 24,
+    bjTurnMinutes: 30,
+    bjMaxOpen: 5,
     /** Mystery fish crate: a fish for the album and aquarium, odds by tier. */
     crateKi: 30,
     crateOdds: [60, 30, 9, 1],
@@ -581,8 +590,28 @@ export const RULES = {
   /** Reports from different humans that hide a lantern. */
   lanternReportHide: 3,
 
+  /**
+   * Boosts: Ki to skip waiting, burned. They never pay for themselves in Ki (a garden hour costs more than it grows, an
+   * extra cast more than an average catch): they buy time, album and level progress. Each has a daily limit.
+   * - garden: ripen the seed now, `gardenKiPerHour` per hour left (at least `minKi`);
+   * - expedition: call the pet home now, `expeditionKiPerHour` per hour left;
+   * - fish: one more cast today with no rest, at the price of that day's `fishPrices` step.
+   */
+  boosts: {
+    minKi: 5,
+    gardenKiPerHour: 9,
+    gardenPerDay: 3,
+    expeditionKiPerHour: 12,
+    expeditionPerDay: 2,
+    fishPrices: [15, 25, 40],
+  },
+
   // --- Home interiors: items placed inside, slots by home tier (tent, hut, minka, machiya, pagoda).
   interiorSlots: [2, 4, 6, 8, 10],
+  /** Fish shown in the home aquarium: more with the aquarium room. Minutes the indoor onsen room takes off expeditions. */
+  aquariumFish: 3,
+  aquariumFishBig: 6,
+  homeOnsenMinutes: 30,
 } as const;
 
 export interface ExpeditionDest {

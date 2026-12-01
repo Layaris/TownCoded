@@ -4,7 +4,12 @@
  */
 import { RULES } from './rules.js';
 
-export type Slot = 'outfit' | 'head' | 'accessory' | 'home' | 'decor' | 'pet';
+export type Slot = 'outfit' | 'head' | 'accessory' | 'aura' | 'trail' | 'home' | 'decor' | 'pet';
+
+/** What the spirit wears (bought once, never traded): clothes, a hand item, a glow around it and a trail behind it. */
+export const WEARABLE_SLOTS = ['outfit', 'head', 'accessory', 'aura', 'trail'] as const;
+export type WearSlot = (typeof WEARABLE_SLOTS)[number];
+export const isWearSlot = (slot: string): slot is WearSlot => (WEARABLE_SLOTS as readonly string[]).includes(slot);
 
 export interface Item {
   id: string;
@@ -17,6 +22,8 @@ export interface Item {
   tier?: number;
   /** Limited edition: total supply; each copy gets a serial number. */
   supply?: number;
+  /** Monthly limited drop ("YYYY-MM", Rome time): sold in the shop only in that month, then only on the market. */
+  drop?: string;
   /** Can be resold on the market (only plot items). */
   tradable: boolean;
   /** Primary color used by the renderer. */
@@ -64,6 +71,18 @@ const BASE_ITEMS: readonly Item[] = [
   { id: 'bokken', slot: 'accessory', price: 200, minLevel: 3, name: T('Wooden bokken', 'Bokken di legno'), tradable: false, color: '#a0703c' },
   { id: 'spirit_orb', slot: 'accessory', price: 900, minLevel: 6, name: T('Spirit orb', 'Sfera spirituale'), tradable: false, color: '#7ee0ff' },
 
+  // Auras: a glow around the spirit on the island. Trails: what it leaves behind as it walks. Bought once, kept forever.
+  { id: 'aura_petals', slot: 'aura', price: 250, minLevel: 0, name: T('Sakura petal aura', 'Aura di petali di sakura'), tradable: false, color: '#ffb7c5' },
+  { id: 'aura_fireflies', slot: 'aura', price: 600, minLevel: 2, name: T('Firefly aura', 'Aura di lucciole'), tradable: false, color: '#d4ff6b' },
+  { id: 'aura_kitsunebi', slot: 'aura', price: 1500, minLevel: 4, name: T('Fox-fire aura', 'Aura di fuochi fatui'), tradable: false, color: '#6be3ff' },
+  { id: 'aura_golden', slot: 'aura', price: 4000, minLevel: 6, name: T('Golden aura', 'Aura dorata'), tradable: false, color: '#ffd166' },
+  { id: 'aura_thunder', slot: 'aura', price: 8000, minLevel: 8, name: T('Raijin thunder aura', 'Aura del tuono di Raijin'), tradable: false, color: '#9b8cff' },
+  { id: 'trail_leaves', slot: 'trail', price: 200, minLevel: 0, name: T('Autumn leaf trail', 'Scia di foglie d’autunno'), tradable: false, color: '#e76f51' },
+  { id: 'trail_sparkles', slot: 'trail', price: 500, minLevel: 1, name: T('Sparkle trail', 'Scia di scintille'), tradable: false, color: '#fff3b0' },
+  { id: 'trail_ink', slot: 'trail', price: 1200, minLevel: 3, name: T('Sumi ink trail', 'Scia d’inchiostro sumi'), tradable: false, color: '#2b2d42' },
+  { id: 'trail_stardust', slot: 'trail', price: 3000, minLevel: 5, name: T('Stardust trail', 'Scia di polvere di stelle'), tradable: false, color: '#a5b4fc' },
+  { id: 'trail_dragon', slot: 'trail', price: 7000, minLevel: 8, name: T('Sky dragon trail', 'Scia del drago del cielo'), tradable: false, color: '#4cc9f0' },
+
   // Homes, bought in order on the owner's plot.
   { id: 'home_hut', slot: 'home', tier: 1, price: 150, minLevel: 0, name: T('Thatched hut', 'Capanna di paglia'), tradable: false, color: '#c9a66b' },
   { id: 'home_minka', slot: 'home', tier: 2, price: 800, minLevel: 2, name: T('Minka farmhouse', 'Casa minka'), tradable: false, color: '#8d6e4a' },
@@ -96,6 +115,20 @@ const BASE_ITEMS: readonly Item[] = [
   { id: 'festival_mask', expansion: 'matsuri', slot: 'head', price: 80, minLevel: 0, festival: true, name: T('Hyottoko festival mask', 'Maschera hyottoko'), tradable: false, color: '#ffe8a3' },
   { id: 'goldfish_bag', expansion: 'matsuri', slot: 'accessory', price: 45, minLevel: 0, festival: true, name: T('Goldfish in a bag', 'Pesciolino nel sacchetto'), tradable: false, color: '#ff7b54' },
   { id: 'firework_stand', expansion: 'matsuri', slot: 'decor', price: 220, minLevel: 0, festival: true, name: T('Firework stand', 'Bancarella dei fuochi'), tradable: true, color: '#f72585' },
+
+  // Monthly limited drops: numbered copies, in the shop only during their month, then traded on the market forever.
+  { id: 'ltd_snow_lantern', drop: '2026-12', supply: 12, slot: 'decor', price: 600, minLevel: 1, name: T('Snow lantern (limited)', 'Lanterna di neve (limitata)'), tradable: true, color: '#e0f2ff' },
+  { id: 'ltd_winter_camellia', drop: '2026-12', supply: 6, slot: 'decor', price: 1400, minLevel: 2, name: T('Winter camellia (limited)', 'Camelia d’inverno (limitata)'), tradable: true, color: '#d62839' },
+  { id: 'ltd_snow_fox', drop: '2026-12', supply: 3, slot: 'pet', price: 2800, minLevel: 3, name: T('Snow fox (limited)', 'Volpe delle nevi (limitata)'), tradable: true, color: '#f8f9fa' },
+  { id: 'ltd_kadomatsu', drop: '2027-01', supply: 12, slot: 'decor', price: 600, minLevel: 1, name: T('Kadomatsu (limited)', 'Kadomatsu (limitato)'), tradable: true, color: '#52b788' },
+  { id: 'ltd_dragon_kite', drop: '2027-01', supply: 6, slot: 'decor', price: 1400, minLevel: 2, name: T('Golden dragon kite (limited)', 'Aquilone del drago d’oro (limitato)'), tradable: true, color: '#ffb703' },
+  { id: 'ltd_lucky_crane', drop: '2027-01', supply: 3, slot: 'pet', price: 2800, minLevel: 3, name: T('Lucky crane (limited)', 'Gru della fortuna (limitata)'), tradable: true, color: '#ffffff' },
+  { id: 'ltd_plum_tree', drop: '2027-02', supply: 12, slot: 'decor', price: 650, minLevel: 1, name: T('Plum blossom tree (limited)', 'Pruno in fiore (limitato)'), tradable: true, color: '#f4acb7' },
+  { id: 'ltd_setsubun_altar', drop: '2027-02', supply: 6, slot: 'decor', price: 1500, minLevel: 2, name: T('Setsubun oni altar (limited)', 'Altare oni del Setsubun (limitato)'), tradable: true, color: '#c1121f' },
+  { id: 'ltd_silver_tanuki', drop: '2027-02', supply: 3, slot: 'pet', price: 3000, minLevel: 3, name: T('Silver tanuki (limited)', 'Tanuki d’argento (limitato)'), tradable: true, color: '#c0c0c0' },
+  { id: 'ltd_hina_dolls', drop: '2027-03', supply: 12, slot: 'decor', price: 650, minLevel: 1, name: T('Hina doll stand (limited)', 'Bambole hina (limitate)'), tradable: true, color: '#ff8fab' },
+  { id: 'ltd_sakura_gate', drop: '2027-03', supply: 6, slot: 'decor', price: 1500, minLevel: 2, name: T('Sakura moon gate (limited)', 'Portale di sakura (limitato)'), tradable: true, color: '#ffc8dd' },
+  { id: 'ltd_sakura_rabbit', drop: '2027-03', supply: 3, slot: 'pet', price: 3000, minLevel: 3, name: T('Sakura rabbit (limited)', 'Coniglio di sakura (limitato)'), tradable: true, color: '#ffe5ec' },
 
   { id: 'paired_lantern', commission: true, slot: 'decor', price: 0, minLevel: 0, name: T('Twin workshop lantern', 'Lanterna delle due botteghe'), tradable: false, color: '#edaa64' },
 
@@ -164,6 +197,52 @@ export const ITEM_BY_ID: ReadonlyMap<string, Item> = new Map(ITEMS.map((i) => [i
 export function isWishable(item: Item | undefined): boolean {
   return !!item && item.slot !== 'home' && !item.capsule && !item.forgedFrom && !item.album && !item.commission;
 }
+
+/**
+ * A bigger home: upper floors (bought in order) and rooms on them. Every room adds its own interior slots, numbered
+ * from `firstSlot` so they never move when another room is added; a few have a small perk. Ki burned, counted in the
+ * prestige. `minHome` is the home tier needed (hut 1, minka 2, machiya 3, pagoda 4).
+ */
+export interface HomeFloor {
+  id: string;
+  floor: number;
+  price: number;
+  minHome: number;
+  name: { en: string; it: string };
+}
+export interface HomeRoom {
+  id: string;
+  floor: number;
+  price: number;
+  minHome: number;
+  slots: number;
+  firstSlot: number;
+  icon: string;
+  name: { en: string; it: string };
+  perk?: { en: string; it: string };
+}
+export const HOME_FLOORS: readonly HomeFloor[] = [
+  { id: 'floor_1', floor: 1, price: 1500, minHome: 2, name: T('Upper floor', 'Primo piano') },
+  { id: 'floor_2', floor: 2, price: 4000, minHome: 3, name: T('Top floor', 'Secondo piano') },
+];
+export const HOME_ROOMS: readonly HomeRoom[] = [
+  { id: 'room_engawa', floor: 0, price: 300, minHome: 1, slots: 2, firstSlot: 100, icon: '🌿', name: T('Engawa veranda', 'Veranda engawa') },
+  { id: 'room_tea', floor: 0, price: 900, minHome: 2, slots: 3, firstSlot: 110, icon: '🍵', name: T('Tea room', 'Stanza del tè') },
+  { id: 'room_study', floor: 1, price: 1200, minHome: 2, slots: 3, firstSlot: 120, icon: '📜', name: T('Shoin study', 'Studio shoin') },
+  {
+    id: 'room_aquarium', floor: 1, price: 1600, minHome: 2, slots: 2, firstSlot: 130, icon: '🐠', name: T('Aquarium room', 'Stanza dell’acquario'),
+    perk: T('The home aquarium shows 6 fish instead of 3.', 'L’acquario di casa mostra 6 pesci invece di 3.'),
+  },
+  {
+    id: 'room_onsen', floor: 2, price: 3000, minHome: 3, slots: 4, firstSlot: 140, icon: '♨️', name: T('Indoor onsen', 'Onsen interno'),
+    perk: T('Pets rest at home: expeditions come back 30 minutes sooner.', 'Gli animali si riposano a casa: le spedizioni tornano 30 minuti prima.'),
+  },
+  {
+    id: 'room_sky', floor: 2, price: 3500, minHome: 3, slots: 4, firstSlot: 150, icon: '🌙', name: T('Moon-viewing room', 'Stanza della luna'),
+    perk: T('A lantern shines from the top window of your home at night.', 'Di notte una lanterna brilla dalla finestra più alta della casa.'),
+  },
+];
+export const HOME_PART_BY_ID: ReadonlyMap<string, HomeFloor | HomeRoom> = new Map([...HOME_FLOORS, ...HOME_ROOMS].map((p) => [p.id, p]));
 
 export const HOME_NAMES: Record<number, { en: string; it: string }> = {
   0: T('Tent', 'Tenda'),

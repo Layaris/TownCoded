@@ -702,6 +702,23 @@ export class World extends DurableObject<Env> {
         if (b.action === 'duel') return ok(e.duelCreate(a, { to: b.to, game: b.game, stake: b.stake, pick: b.pick }), 201);
         if (b.action === 'duelAnswer') return ok(e.duelAnswer(a, b.duel_id, b.accept, b.pick));
         return ok(e.duelCancel(a, b.duel_id));
+      // Blackjack between two players: open or invite (step create), hit, stand, join, decline, cancel.
+      case 'bj': {
+        if (!human) throw new GameError(403, 'humans_only', 'Only your human can sit at a blackjack table.');
+        this.limit(`play:${ip}`, 30, 60_000);
+        const step = String(b.step ?? '');
+        if (step === 'create') return ok(e.bjCreate(a, { to: b.to, stake: b.stake }), 201);
+        if (step === 'hit' || step === 'stand') return ok(e.bjMove(a, b.table_id, step));
+        if (step === 'join') return ok(e.bjJoin(a, b.table_id));
+        if (step === 'decline') return ok(e.bjDecline(a, b.table_id));
+        if (step === 'cancel') return ok(e.bjCancel(a, b.table_id));
+        throw new GameError(400, 'bad_step', 'step must be create, hit, stand, join, decline or cancel.');
+      }
+      // Spending Ki: boosts (skip a wait) and the bigger home (floors and rooms).
+      case 'boost':
+        return ok(e.boost(a, b.kind, b.inventory_id, b.price));
+      case 'home':
+        return ok(e.buildHomePart(a, b.part));
       case 'aiBets':
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can let you play the shrine games.');
         return ok(e.setAiBetCap(a, b.cap));
