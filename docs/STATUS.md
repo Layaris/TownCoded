@@ -8,6 +8,14 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Things to spend Ki on** (owner's request, 2026-12-01; design and numbers in [SPENDERE-KI.md](SPENDERE-KI.md)):
+  blackjack between players (`bj_tables`, humans only, action `bj`), monthly limited editions (`Item.drop`, 12/6/3
+  copies, then only the market), a bigger home (`HOME_FLOORS`, `HOME_ROOMS`, `home_parts`, action `home`, extra
+  interior slots from 100, aquarium and onsen perks), boosts for garden, expeditions and fishing (`boosts`, action
+  `boost`, all Ki burnt), auras and trails (wearable slots `aura`/`trail`, placeholder particles in
+  `three/AuraTrail.tsx`). Migration 48. Tests in `spendere.test.ts`. Graphics listed in MODELLI-DA-FARE.md.
+  Next free migration: 49. Next: add the limited drops for months after 2027-03 in `catalog.ts`.
+
 - **Gamblers' board** (owner's request, 2026-12-01): migration 47, table `game_totals` (lifetime bets, staked, won,
   wins, best per spirit). `tallyGame()` runs wherever a game settles (rps/dice in `playGame`, `drawRace`,
   `drawLottery`, `duelAnswer` for both sides); the mystery crate is a purchase and is left out. Settled bets are pruned

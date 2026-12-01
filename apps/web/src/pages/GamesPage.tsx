@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ALBUM_BY_ID, RULES } from '@towncoded/shared';
+import { ALBUM_BY_ID, RULES, cardLabel, cardRed } from '@towncoded/shared';
 import { api, ApiError, type SessionInfo } from '../api';
 import { duration, fmt, useLang, type Lang } from '../i18n';
 import { askConfirm } from '../components/ConfirmHost';
 import { Modal } from '../components/Modal';
-import { CARP_ICON, RPS_ICON, showMoves, type Outcome } from '../components/gameOutcomes';
+import { CARP_ICON, RPS_ICON, markSeen, showMoves, type Outcome } from '../components/gameOutcomes';
 
 interface Named {
   handle: string;
@@ -31,8 +31,8 @@ interface Games {
     winners?: { handle: string; name: string; ki: number }[];
     kind?: string;
     shown?: string;
-    from?: Named;
-    to?: Named;
+    from?: Named & { total?: number };
+    to?: Named & { total?: number };
     ki?: number;
   }[];
   recent: { game: string; handle: string; name: string; stake: number; payout: number; pick: string; at: number }[];
@@ -50,8 +50,48 @@ interface Games {
       outgoing: { id: number; game: string; stake: number; to: Named; pick: string; expiresAt: number }[];
     };
     rivals?: Named[];
+    bj?: { tables: BjTable[]; open: BjTable[] };
     outcomes?: Outcome[];
   } | null;
+}
+
+interface BjTable {
+  id: number;
+  status: string;
+  stake: number;
+  invited: boolean;
+  from: Named | null;
+  to: Named | null;
+  you: 'dealer' | 'player' | null;
+  dealer: { cards: number[]; hidden: number; total: number };
+  player: { cards: number[]; total: number };
+  yourTurn: boolean;
+  turnAt: number;
+  expiresAt: number;
+  outcome: 'won' | 'lost' | 'draw' | null;
+  ki: number | null;
+}
+
+/** A hand of cards, face up, and its total; hidden cards as backs. */
+function Hand({ cards, hidden = 0, total, label }: { cards: number[]; hidden?: number; total: number; label: string }) {
+  return (
+    <div className="stack" style={{ gap: 4 }}>
+      <span className="faint" style={{ fontSize: 12 }}>{label}</span>
+      <div className="row" style={{ gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+        {cards.map((c) => (
+          <span key={c} className="bj-card" style={{ color: cardRed(c) ? '#c0392b' : '#1f2328' }}>
+            {cardLabel(c)}
+          </span>
+        ))}
+        {Array.from({ length: hidden }, (_, i) => (
+          <span key={`h${i}`} className="bj-card back" aria-label="?">
+            🂠
+          </span>
+        ))}
+        {cards.length > 0 && <b style={{ fontSize: 13, marginLeft: 4 }}>{total}</b>}
+      </div>
+    </div>
+  );
 }
 
 interface BoardRow {
@@ -199,6 +239,7 @@ export default function GamesPage() {
   const [rival, setRival] = useState(() => new URLSearchParams(location.search).get('vs') ?? '');
   const [duelGame, setDuelGame] = useState<'dice' | 'rps'>('dice');
   const [duelPick, setDuelPick] = useState<string>('rock');
+  const [bjTo, setBjTo] = useState('');
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now());
   const load = (h: string | null) =>
@@ -321,6 +362,18 @@ export default function GamesPage() {
   const rivals = me?.rivals ?? [];
   const rivalName = rivals.find((r) => r.handle === rival)?.name ?? rival;
   const duels = me?.duels ?? { incoming: [], outgoing: [] };
+  const bj = me?.bj ?? { tables: [], open: [] };
+  const sp = t.spend;
+  /** What a blackjack step says: the result when the hand ended, else the table's state. */
+  const bjText = (r: Record<string, unknown>) => {
+    const tb = r.table as BjTable | undefined;
+    if (!tb) return '✓';
+    if (tb.status === 'done' && tb.outcome) {
+      markSeen([`bj:${tb.id}`]);
+      return tb.outcome === 'won' ? sp.bjWon(tb.ki ?? 0) : tb.outcome === 'draw' ? sp.bjDraw(tb.ki ?? 0) : sp.bjLost;
+    }
+    return `🃏 ${tb.you === 'dealer' ? sp.bjTotal(tb.dealer.total) : sp.bjTotal(tb.player.total)} · ${tb.yourTurn ? sp.bjWaitingYou : (sp.bjStatus[tb.status] ?? tb.status)}`;
+  };
 
   return (
     <div className="container page">
@@ -565,6 +618,105 @@ export default function GamesPage() {
               )}
             </Section>
 
+            <Section id="bj" title={`🃏 ${sp.bjTitle}`}>
+              <span className="faint" style={{ fontSize: 13 }}>{sp.bjIntro(pct(g.houseCut), g.bjTurnMinutes, g.bjHours)}</span>
+              <label className="row" style={{ gap: 6, alignItems: 'center', fontSize: 13, flexWrap: 'wrap' }}>
+                {sp.bjInvite}
+                <select className="input" style={{ width: 'auto', minWidth: 180 }} value={bjTo} disabled={!canPlay} onChange={(e) => setBjTo(e.target.value)}>
+                  <option value="">{sp.bjAnyone}</option>
+                  {rivals.map((r) => (
+                    <option key={r.handle} value={r.handle}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Stake value={stakeOf('bj')} onChange={setStake('bj')} label={x.stake} disabled={!canPlay} />
+              <button
+                className="btn primary"
+                style={{ alignSelf: 'flex-start' }}
+                disabled={off || n('bj') < g.minBet}
+                onClick={() => void act({ action: 'bj', step: 'create', to: bjTo || undefined, stake: n('bj') }, bjText)}
+              >
+                {sp.bjOpen(n('bj'))}
+              </button>
+              {why}
+              {bj.tables.length > 0 && (
+                <div className="stack" style={{ gap: 8 }}>
+                  <b style={{ fontSize: 13 }}>{sp.bjYourTables}</b>
+                  {bj.tables.map((tb) => {
+                    const other = tb.you === 'dealer' ? tb.to : tb.from;
+                    const invitedMe = tb.status === 'open' && tb.you === 'player';
+                    return (
+                      <div key={tb.id} className="panel stack" style={{ padding: 10, gap: 6, ...(tb.yourTurn || invitedMe ? { outline: '2px solid var(--accent, #e0a100)' } : {}) }}>
+                        <span style={{ fontSize: 13 }}>
+                          {invitedMe ? sp.bjInvitedBy(tb.from?.name ?? '', tb.stake) : `${other?.name ?? sp.bjAnyone} · ${fmt(tb.stake, lang)} Ki · `}
+                          {!invitedMe && <b>{tb.yourTurn ? sp.bjWaitingYou : (sp.bjStatus[tb.status] ?? tb.status)}</b>}
+                          {tb.status === 'open' && !invitedMe && ` · ${duration(tb.expiresAt - now, lang)}`}
+                        </span>
+                        <div className="row" style={{ gap: 16, flexWrap: 'wrap' }}>
+                          <Hand cards={tb.dealer.cards} hidden={tb.dealer.hidden} total={tb.dealer.total} label={tb.you === 'dealer' ? sp.bjYou : sp.bjDealer(tb.from?.name ?? '')} />
+                          {(tb.player.cards.length > 0 || tb.you === 'player') && (
+                            <Hand cards={tb.player.cards} total={tb.player.total} label={tb.you === 'player' ? sp.bjYou : (tb.to?.name ?? '')} />
+                          )}
+                        </div>
+                        {tb.status === 'done' && tb.outcome && (
+                          <b>{tb.outcome === 'won' ? sp.bjWon(tb.ki ?? 0) : tb.outcome === 'draw' ? sp.bjDraw(tb.ki ?? 0) : sp.bjLost}</b>
+                        )}
+                        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                          {tb.yourTurn && (
+                            <>
+                              <button className="btn small primary" disabled={busy} onClick={() => void act({ action: 'bj', step: 'hit', table_id: tb.id }, bjText)}>
+                                {sp.bjHit}
+                              </button>
+                              <button className="btn small" disabled={busy} onClick={() => void act({ action: 'bj', step: 'stand', table_id: tb.id }, bjText)}>
+                                {sp.bjStand}
+                              </button>
+                            </>
+                          )}
+                          {invitedMe && (
+                            <>
+                              <button
+                                className="btn small primary"
+                                disabled={off}
+                                onClick={() => void act({ action: 'bj', step: 'join', table_id: tb.id }, bjText, x.duelConfirm(tb.from?.name ?? '', sp.bjTitle, tb.stake))}
+                              >
+                                {sp.bjJoin(tb.stake)}
+                              </button>
+                              <button className="btn small" disabled={busy} onClick={() => void act({ action: 'bj', step: 'decline', table_id: tb.id }, () => x.duelDeclined)}>
+                                {sp.bjDecline}
+                              </button>
+                            </>
+                          )}
+                          {tb.you === 'dealer' && (tb.status === 'dealing' || tb.status === 'open') && (
+                            <button className="btn small" disabled={busy} onClick={() => void act({ action: 'bj', step: 'cancel', table_id: tb.id }, () => x.duelCancelled)}>
+                              {sp.bjCancel}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="stack" style={{ gap: 6 }}>
+                <b style={{ fontSize: 13 }}>{sp.bjOpenTables}</b>
+                {bj.open.length === 0 && <span className="faint" style={{ fontSize: 13 }}>{sp.bjNoOpen}</span>}
+                {bj.open.map((tb) => (
+                  <div key={tb.id} className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <Hand cards={tb.dealer.cards} hidden={tb.dealer.hidden} total={tb.dealer.total} label={sp.bjDealer(tb.from?.name ?? '')} />
+                    <button
+                      className="btn small primary"
+                      disabled={off}
+                      onClick={() => void act({ action: 'bj', step: 'join', table_id: tb.id }, bjText, x.duelConfirm(tb.from?.name ?? '', sp.bjTitle, tb.stake))}
+                    >
+                      {sp.bjJoin(tb.stake)}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </Section>
+
             <Section id="rps" title={`🦊 ${x.rps}`}>
               <span className="faint" style={{ fontSize: 13 }}>
                 {x.rpsAbout(pct(data.odds.rps.win), pct(data.odds.rps.draw), data.odds.rps.pays.toFixed(2), data.odds.rps.drawPays.toFixed(2))}
@@ -660,6 +812,15 @@ export default function GamesPage() {
                         r.winner ? (r.winner === r.from?.handle ? r.from?.name : r.to?.name) ?? null : null,
                         r.ki ?? 0,
                       )
+                    : r.game === 'bj'
+                      ? sp.bjResultLine(
+                          r.from?.name ?? '',
+                          r.from?.total ?? 0,
+                          r.to?.name ?? '',
+                          r.to?.total ?? 0,
+                          r.winner ? (r.winner === r.from?.handle ? r.from?.name : r.to?.name) ?? null : null,
+                          r.ki ?? 0,
+                        )
                     : r.game === 'race'
                       ? x.raceResult(x.carps[r.winner ?? ''] ?? r.winner ?? '', r.winners?.map((w) => w.name).join(', ') || x.nobody, fmt(r.pot ?? 0, lang))
                       : x.lotteryResult(r.winners?.[0]?.name ?? x.nobody, fmt(r.pot ?? 0, lang), r.tickets ?? 0)}

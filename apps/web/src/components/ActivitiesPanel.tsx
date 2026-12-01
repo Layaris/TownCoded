@@ -1,6 +1,7 @@
 import { detailedGraphics, graphicsAssets } from '../three/graphics';
 import { useEffect, useRef, useState } from 'react';
 import { ALBUM_BY_ID, ALBUM_PAGES, CROPS, FISH, GARDENS, ITEM_BY_ID, RODS, RULES, type AlbumEntry } from '@towncoded/shared';
+import { askConfirm } from './ConfirmHost';
 import { api, ApiError, type Activities } from '../api';
 import { duration, useLang } from '../i18n';
 import { WorkshopPanel } from './WorkshopPanel';
@@ -133,6 +134,17 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
     }
     setRod('idle');
   };
+  /** A boost (Ki burned to skip a wait), confirmed first; the result shows where the wait was. */
+  const boost = async (kind: 'garden' | 'fish', price: number, what: string, show: (r: Result) => void) => {
+    if (!(await askConfirm(t.spend.boostConfirm(what, price)))) return;
+    try {
+      await post({ action: 'boost', kind, price });
+      show({ icon: '⚡', title: t.spend.boostDone(price) });
+      play('levelup');
+    } catch (e) {
+      show(fail(e));
+    }
+  };
   const gardenAct = async (step: 'plant' | 'water' | 'harvest', seed?: string) => {
     try {
       const r = await post({ action: 'garden', step, ...(seed ? { seed } : {}) });
@@ -196,6 +208,18 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
             </>
           )}
         </button>
+        {rod === 'idle' && !canFish && data.boosts && (
+          <span className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            {data.boosts.fish.left > 0 && data.boosts.fish.price != null ? (
+              <button className="btn small" onClick={() => void boost('fish', data.boosts!.fish.price!, t.spend.boostFishWhat, setFishOut)}>
+                {t.spend.boostFish(data.boosts.fish.price)}
+              </button>
+            ) : (
+              <span className="faint" style={{ fontSize: 12 }}>{t.spend.boostNone}</span>
+            )}
+            {data.boosts.fish.left > 0 && <span className="faint" style={{ fontSize: 12 }}>{t.spend.boostLeft(data.boosts.fish.left)}</span>}
+          </span>
+        )}
         <button className={`btn small ${rod === 'bite' ? 'primary pull' : rod === 'waiting' ? '' : 'primary'}`} disabled={(!canFish && rod === 'idle') || rod === 'reeling'} onClick={tap}>
           {rodLabel}
         </button>
@@ -269,6 +293,18 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
             <button className="btn small primary" disabled={growing} onClick={() => gardenAct('harvest')}>
               {growing ? a.growing(duration(g.readyAt! - now, lang)) : `🥕 ${a.harvest}`}
             </button>
+            {growing && data.boosts && (
+              <span className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                {data.boosts.garden.left > 0 && data.boosts.garden.price != null ? (
+                  <button className="btn small" onClick={() => void boost('garden', data.boosts!.garden.price!, t.spend.boostGardenWhat, setGardenOut)}>
+                    {t.spend.boostGarden(data.boosts.garden.price)}
+                  </button>
+                ) : (
+                  <span className="faint" style={{ fontSize: 12 }}>{t.spend.boostNone}</span>
+                )}
+                {data.boosts.garden.left > 0 && <span className="faint" style={{ fontSize: 12 }}>{t.spend.boostLeft(data.boosts.garden.left)}</span>}
+              </span>
+            )}
           </div>
         )}
       </div>

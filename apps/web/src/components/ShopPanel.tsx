@@ -2,7 +2,7 @@ import { ShopPreview } from './ShopPreview';
 import type { AgentView } from '@towncoded/shared';
 import { askConfirm } from './ConfirmHost';
 import { useEffect, useState } from 'react';
-import { ITEM_BY_ID, RANKS, RULES, homeName } from '@towncoded/shared';
+import { HOME_FLOORS, HOME_ROOMS, ITEM_BY_ID, RANKS, RULES, homeName } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { fmt, useLang } from '../i18n';
 import { shopThumbPath } from '../shopThumbs';
@@ -13,13 +13,33 @@ interface ShopItem {
   price: number;
   minLevel: number;
   remaining: number | null;
+  supply?: number | null;
+  drop?: string | null;
   available: boolean;
   blocked: string | null;
   owned: boolean;
 }
 
-type Wearing = { outfit: string | null; head: string | null; accessory: string | null };
-const WEARABLE = ['outfit', 'head', 'accessory'];
+type Wearing = { outfit: string | null; head: string | null; accessory: string | null; aura?: string | null; trail?: string | null };
+const WEARABLE = ['outfit', 'head', 'accessory', 'aura', 'trail'];
+const CLOTHES = ['outfit', 'head', 'accessory'];
+const GLOW = ['aura', 'trail'];
+type Tab = 'look' | 'glow' | 'home' | 'limited' | 'rooms';
+interface PartRow {
+  id: string;
+  price: number;
+  floor: number;
+  minHome: number;
+  owned: boolean;
+  available: boolean;
+  blocked: string | null;
+  slots?: number;
+}
+/** Last day of a "YYYY-MM" month, in the reader's language. */
+const monthEnd = (ym: string, lang: string) => {
+  const [y, m] = ym.split('-').map(Number);
+  return new Date(Date.UTC(y!, m!, 0, 12)).toLocaleDateString(lang, { day: 'numeric', month: 'long' });
+};
 
 /** Static picture of the item (made by scripts/shop-thumbs.mjs); the colour chip stays as a fallback. */
 function ShopThumb({ id, color, label, onOpen }: { id: string; color: string; label: string; onOpen?: () => void }) {
@@ -41,8 +61,15 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
   const handle = agent.handle;
   const [preview,setPreview] = useState<string | null>(null);
   const s = t.shopUi;
-  const [data, setData] = useState<{ balance: number; items: ShopItem[]; build?: { item: string; tier: number; done: number; need: number } | null } | null>(null);
-  const [tab, setTab] = useState<'look' | 'home'>('look');
+  const sp = t.spend;
+  const [data, setData] = useState<{
+    balance: number;
+    items: ShopItem[];
+    build?: { item: string; tier: number; done: number; need: number } | null;
+    drop?: string;
+    homeParts?: { home: number; floors: PartRow[]; rooms: PartRow[] };
+  } | null>(null);
+  const [tab, setTab] = useState<Tab>('look');
   const [msg, setMsg] = useState<string | null>(null);
   const load = () => api.get<NonNullable<typeof data>>(`/session/shop/${handle}`).then(setData).catch(() => setData(null));
   useEffect(() => {
@@ -64,26 +91,98 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
   const why = (it: ShopItem) => {
     const b = it.blocked ?? '';
     if (b.startsWith('rank_')) return s.needRank(RANKS[it.minLevel]?.title ?? '');
-    return s.blocked[b] ?? b;
+    return s.blocked[b] ?? sp.blocked[b] ?? b;
   };
+  const partWhy = (p: PartRow) =>
+    p.blocked === 'bigger_home_first' ? sp.needHome(homeName(p.minHome)[lang]) : (s.blocked[p.blocked ?? ''] ?? sp.blocked[p.blocked ?? ''] ?? p.blocked ?? '');
 
   if (!data) return <p className="faint">{t.common.loading}</p>;
-  const items = data.items.filter((i) => (tab === 'look' ? WEARABLE.includes(i.slot) : !WEARABLE.includes(i.slot)));
+  const items = data.items.filter((i) =>
+    tab === 'look' ? CLOTHES.includes(i.slot) : tab === 'glow' ? GLOW.includes(i.slot) : tab === 'limited' ? !!i.drop : tab === 'home' ? !WEARABLE.includes(i.slot) && !i.drop : false,
+  );
+  const tabs: [Tab, string][] = [
+    ['look', `👘 ${s.look}`],
+    ['glow', `✨ ${sp.tabGlow}`],
+    ['home', `🏡 ${s.home}`],
+    ['limited', `🎟 ${sp.tabLimited}`],
+    ['rooms', `🏯 ${sp.tabRooms}`],
+  ];
+  const limited = data.items.filter((i) => i.drop);
   return (
     <div className="stack" style={{ gap: 8 }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span className="row" style={{ gap: 6 }}>
-          <button className={`btn small${tab === 'look' ? ' primary' : ''}`} onClick={() => setTab('look')} aria-pressed={tab === 'look'}>
-            👘 {s.look}
-          </button>
-          <button className={`btn small${tab === 'home' ? ' primary' : ''}`} onClick={() => setTab('home')} aria-pressed={tab === 'home'}>
-            🏡 {s.home}
-          </button>
+        <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          {tabs.map(([k, label]) => (
+            <button key={k} className={`btn small${tab === k ? ' primary' : ''}`} onClick={() => setTab(k)} aria-pressed={tab === k}>
+              {label}
+            </button>
+          ))}
         </span>
         <span className="ki">{fmt(data.balance, lang)}</span>
       </div>
       <p className="faint" style={{ margin: 0, fontSize: 12 }}>{s.note}</p>
       {tab === 'home' && <p className="faint" style={{ margin: 0, fontSize: 12 }}>{s.buildNote}</p>}
+      {tab === 'glow' && <p className="faint" style={{ margin: 0, fontSize: 12 }}>{sp.glowNote}</p>}
+      {tab === 'limited' && (
+        <p className="faint" style={{ margin: 0, fontSize: 12 }}>
+          {sp.limitedNote(limited.map((i) => i.supply).filter(Boolean).join(' / '))} {data.drop && sp.limitedEnds(monthEnd(data.drop, lang))}
+        </p>
+      )}
+      {tab === 'rooms' && data.homeParts && (
+        <div className="stack" style={{ gap: 10 }}>
+          <p className="faint" style={{ margin: 0, fontSize: 12 }}>{sp.roomsNote}</p>
+          {[0, 1, 2].map((floor) => {
+            const f = data.homeParts!.floors.find((x) => x.floor === floor);
+            const rooms = data.homeParts!.rooms.filter((r) => r.floor === floor);
+            const buy = (p: PartRow, name: string) => async () => {
+              if (await askConfirm(sp.buildConfirmPart(name, p.price))) void act('/session/act', { action: 'home', part: p.id }, sp.partBuilt(name));
+            };
+            return (
+              <div key={floor} className="panel stack" style={{ padding: 10, gap: 8 }}>
+                <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+                  <b>{sp.floorLabel(floor)}</b>
+                  {f &&
+                    (f.owned ? (
+                      <span className="faint">{sp.built}</span>
+                    ) : f.available ? (
+                      <button className="btn small primary" onClick={buy(f, HOME_FLOORS.find((x) => x.id === f.id)!.name[lang])}>
+                        {sp.build} · <span className="ki">{fmt(f.price, lang)}</span>
+                      </button>
+                    ) : (
+                      <span className="faint" style={{ fontSize: 12 }}>
+                        {fmt(f.price, lang)} Ki · {partWhy(f)}
+                      </span>
+                    ))}
+                </div>
+                <div className="shop-grid">
+                  {rooms.map((r) => {
+                    const def = HOME_ROOMS.find((x) => x.id === r.id)!;
+                    return (
+                      <div key={r.id} className="shop-item panel">
+                        <span aria-hidden="true" style={{ fontSize: 34, lineHeight: 1 }}>{def.icon}</span>
+                        <b>{def.name[lang]}</b>
+                        <span className="faint" style={{ fontSize: 12 }}>{sp.roomSlots(def.slots)}</span>
+                        {def.perk && <span style={{ fontSize: 12 }}>✨ {def.perk[lang]}</span>}
+                        {r.owned ? (
+                          <span className="faint">{sp.built}</span>
+                        ) : r.available ? (
+                          <button className="btn small primary" onClick={buy(r, def.name[lang])}>
+                            {sp.build} · <span className="ki">{fmt(r.price, lang)}</span>
+                          </button>
+                        ) : (
+                          <span className="faint" style={{ fontSize: 12 }}>
+                            {fmt(r.price, lang)} Ki · {partWhy(r)}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
       {tab === 'home' && data.build && (
         <div className="manage">
           <b>{s.building(homeName(data.build.tier)[lang], data.build.done, data.build.need)}</b>
@@ -101,13 +200,14 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
           const worn = WEARABLE.includes(it.slot) && wearing[slot] === it.id;
           return (
             <div key={it.id} className="shop-item panel">
-              <ShopThumb id={it.id} color={def?.color ?? '#888'} label={def?.name[lang] ?? it.id} onOpen={it.slot !== 'home' ? () => setPreview(it.id) : undefined} />
+              <ShopThumb id={it.id} color={def?.color ?? '#888'} label={def?.name[lang] ?? it.id} onOpen={it.slot !== 'home' && !GLOW.includes(it.slot) ? () => setPreview(it.id) : undefined} />
               <b>{def?.name[lang] ?? it.id}</b>
               <span className="faint" style={{ fontSize: 12 }}>
-                {s.slots[it.slot] ?? it.slot}
-                {it.remaining != null && ` · ${s.left(it.remaining)}`}
+                {s.slots[it.slot] ?? sp.slots[it.slot] ?? it.slot}
+                {it.remaining != null &&
+                  ` · ${it.supply ? (it.remaining > 0 ? sp.limitedLeft(it.remaining, it.supply) : sp.limitedSoldOut(it.supply)) : s.left(it.remaining)}`}
               </span>
-              {it.slot !== 'home' && <button className="btn small" onClick={() => setPreview(it.id)}>{t.life.preview}</button>}
+              {it.slot !== 'home' && !GLOW.includes(it.slot) && <button className="btn small" onClick={() => setPreview(it.id)}>{t.life.preview}</button>}
               {it.owned && WEARABLE.includes(it.slot) ? (
                 <button className="btn small" onClick={() => act('/session/wear', { slot: it.slot, item: worn ? null : it.id }, worn ? s.removed : s.worn)}>
                   {worn ? s.takeOff : s.wear}

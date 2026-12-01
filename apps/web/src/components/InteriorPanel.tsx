@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { FISH, ITEM_BY_ID, type AgentView } from '@towncoded/shared';
+import { FISH, HOME_ROOMS, ITEM_BY_ID, RULES, type AgentView } from '@towncoded/shared';
 import { api, ApiError, type Interior } from '../api';
 import { useLang } from '../i18n';
 
@@ -88,24 +88,34 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
     finally { setSaving(false); }
   };
   const inside = new Map(data.items.map((i) => [i.slot, i]));
+  // Every place inside: the home's own, then each room's (numbered from its firstSlot, so they never move). The 3D
+  // room draws them one after another, so a bigger home is a longer room.
+  const places: { slot: number; room: string | null; n: number }[] = [
+    ...Array.from({ length: data.slots }, (_, i) => ({ slot: i, room: null, n: i + 1 })),
+    ...(data.rooms ?? []).flatMap((r) => Array.from({ length: r.slots }, (_, i) => ({ slot: r.firstSlot + i, room: r.id, n: i + 1 }))),
+  ];
+  const order = new Map(places.map((p, i) => [p.slot, i]));
+  const stageItems = data.items.filter((i) => order.has(i.slot)).map((i) => ({ ...i, slot: order.get(i.slot)! }));
+  const tankSize = data.aquariumSize ?? RULES.aquariumFish;
   const insideIds = new Set(data.items.map((i) => i.inventoryId));
   const free = owned.filter((o) => !insideIds.has(o.id));
   return (
     <div className="stack" style={{ gap: 8 }}>
       <div className={`interior-stage${walk ? ' walk' : ''}`}>
         <Suspense fallback={<p className="faint" style={{ margin: 0, padding: 16 }}>{t.common.loading}</p>}>
-          <InteriorStage fish={fish} onFish={setSelected} items={data.items} slots={data.slots} agent={agent} walk={walk} />
+          <InteriorStage fish={fish} onFish={setSelected} items={stageItems} slots={places.length} agent={agent} walk={walk} />
         </Suspense>
       </div>
       <p className="faint" style={{ margin: 0, fontSize: 12 }}>
-        {h.slots(data.items.length, data.slots)}
+        {h.slots(data.items.length, places.length)}
+        {(data.rooms?.length ?? 0) > 0 && ` · ${t.spend.roomsInside}: ${data.rooms!.map((r) => HOME_ROOMS.find((x) => x.id === r.id)?.icon ?? '').join(' ')}`}
         {walk ? ` · ${h.turn}` : ''}
       </p>
       {(editable || fish.length > 0) && <section className="stack"><b>{t.life.tank}</b>
         {editable && <><small>{t.life.fish}</small><div className="row" style={{flexWrap:'wrap'}}>
           {FISH.filter(f => album[f.id]).map(f => {
             const checked = fish.some(s => s.entry === f.id);
-            return <label key={f.id}><input type="checkbox" checked={checked} disabled={saving || (!checked && fish.length >= 3)} onChange={() => void toggle(f.id)} />{f.icon} {f.name[lang]}</label>;
+            return <label key={f.id}><input type="checkbox" checked={checked} disabled={saving || (!checked && fish.length >= tankSize)} onChange={() => void toggle(f.id)} />{f.icon} {f.name[lang]}</label>;
           })}
         </div></>}
         <div className="row">{fish.map(s => <button key={s.entry} className="btn small" onClick={() => setSelected(s.entry)}>{FISH.find(f => f.id === s.entry)?.name[lang]}</button>)}</div>
@@ -113,11 +123,12 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
       </section>}
       {editable && (
         <div className="stack" style={{ gap: 6 }}>
-          {Array.from({ length: data.slots }, (_, slot) => {
+          {places.map(({ slot, room, n }) => {
             const cur = inside.get(slot);
+            const def = room ? HOME_ROOMS.find((r) => r.id === room) : null;
             return (
               <label key={slot} className="row" style={{ gap: 6 }}>
-                <span className="dim" style={{ minWidth: 64, fontSize: 13 }}>{h.slot(slot + 1)}</span>
+                <span className="dim" style={{ minWidth: 64, fontSize: 13 }}>{def ? `${def.icon} ${def.name[lang]} · ${n}` : h.slot(n)}</span>
                 <select
                   className="input"
                   style={{ flex: 1, minWidth: 0 }}

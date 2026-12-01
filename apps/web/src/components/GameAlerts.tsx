@@ -15,6 +15,16 @@ interface Incoming {
   expiresAt: number;
 }
 
+/** A blackjack table waiting for this human: an invitation, or their turn in a hand. */
+interface BjWaiting {
+  id: number;
+  stake: number;
+  from: { handle: string; name: string } | null;
+  status: string;
+  handle: string;
+  spirit: string;
+}
+
 /**
  * On every page for signed-in humans: a floating button that bobs while challenges wait for an answer (open it,
  * accept or decline right there), and a popup with how bets ended (challenges, races, lottery, the AI's plays),
@@ -24,6 +34,7 @@ export function GameAlerts() {
   const { t, lang } = useLang();
   const x = t.games;
   const [incoming, setIncoming] = useState<Incoming[]>([]);
+  const [bj, setBj] = useState<BjWaiting[]>([]);
   const [outcomes, setOutcomes] = useState<Outcome[]>([]);
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<string | null>(null);
@@ -32,10 +43,11 @@ export function GameAlerts() {
   // The shared sign-in probe first (cached for the page): visitors who are not signed in never ask for alerts.
   const load = () =>
     sessionDaily()
-      .then((s) => (s.signedIn === false ? null : api.get<{ incoming: Incoming[]; outcomes: Outcome[] }>('/session/game-alerts')))
+      .then((s) => (s.signedIn === false ? null : api.get<{ incoming: Incoming[]; bj?: BjWaiting[]; outcomes: Outcome[] }>('/session/game-alerts')))
       .then((r) => {
         if (!r) return;
         setIncoming(r.incoming);
+        setBj(r.bj ?? []);
         const seen = new Set(seenOutcomes());
         setOutcomes(r.outcomes.filter((o) => !seen.has(o.key)));
       })
@@ -79,9 +91,9 @@ export function GameAlerts() {
 
   return (
     <>
-      {incoming.length > 0 && !open && (
+      {incoming.length + bj.length > 0 && !open && (
         <button className="btn primary duel-fab" onClick={() => setOpen(true)}>
-          {x.alertButton(incoming.length)}
+          {x.alertButton(incoming.length + bj.length)}
         </button>
       )}
       {open && (
@@ -99,10 +111,21 @@ export function GameAlerts() {
                 {incoming.length > 0 ? x.alertTitle : t.world.close}
               </button>
             </div>
-          ) : incoming.length === 0 ? (
+          ) : incoming.length + bj.length === 0 ? (
             <p className="faint">{x.noHistory}</p>
           ) : (
             <div className="stack" style={{ gap: 12 }}>
+              {bj.map((b) => (
+                <div key={`bj${b.id}`} className="stack" style={{ gap: 6 }}>
+                  <span>
+                    {b.status === 'open' ? t.spend.bjInvitedBy(b.from?.name ?? '', b.stake) : t.spend.bjAlert(b.spirit)}{' '}
+                    <span className="faint">({x.alertFor(b.spirit)})</span>
+                  </span>
+                  <a className="btn small primary" href="/games#bj" onClick={() => setOpen(false)} style={{ alignSelf: 'flex-start' }}>
+                    {t.spend.bjGo}
+                  </a>
+                </div>
+              ))}
               {incoming.map((d) => (
                 <div key={d.id} className="stack" style={{ gap: 6 }}>
                   <span>
@@ -135,7 +158,7 @@ export function GameAlerts() {
         <Modal title={`⛩ ${x.outTitle}`} onClose={closeOutcomes}>
           <ul className="stack" style={{ gap: 8, margin: 0, paddingLeft: 18 }}>
             {outcomes.slice(0, 10).map((o) => (
-              <li key={o.key}>{outcomeText(o, x, lang)}</li>
+              <li key={o.key}>{outcomeText(o, x, lang, t.spend)}</li>
             ))}
           </ul>
           {outcomes.length > 10 && <p className="faint">{x.outMore(outcomes.length - 10)}</p>}

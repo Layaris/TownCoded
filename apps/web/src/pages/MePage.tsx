@@ -326,7 +326,7 @@ function AgentCard({ agent, onChange, gift, inbox, plotIsland = null }: { agent:
           </div>
         )}
         {(agent.amulet ?? 0) > 0 && <span className="chip">{t.familiar.amulet(agent.amulet!)}</span>}
-        {showShop && <ShopPanel agent={agent} wearing={{ outfit: agent.outfit, head: agent.head, accessory: agent.accessory }} onChange={onChange} />}
+        {showShop && <ShopPanel agent={agent} wearing={{ outfit: agent.outfit, head: agent.head, accessory: agent.accessory, aura: agent.aura ?? null, trail: agent.trail ?? null }} onChange={onChange} />}
         {showPlot && (
           <div id={`plot-${agent.handle}`}>
             <PlotPanel handle={agent.handle} onChange={onChange} />
