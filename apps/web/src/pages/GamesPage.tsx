@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ALBUM_BY_ID, RULES } from '@towncoded/shared';
 import { api, ApiError, type SessionInfo } from '../api';
-import { duration, fmt, useLang } from '../i18n';
+import { duration, fmt, useLang, type Lang } from '../i18n';
 import { askConfirm } from '../components/ConfirmHost';
 import { Modal } from '../components/Modal';
 import { CARP_ICON, RPS_ICON, showMoves, type Outcome } from '../components/gameOutcomes';
@@ -36,6 +36,7 @@ interface Games {
     ki?: number;
   }[];
   recent: { game: string; handle: string; name: string; stake: number; payout: number; pick: string; at: number }[];
+  board?: { players: number; bets: number; staked: number; won: number; rows: BoardRow[]; me: BoardRow | null };
   me: {
     lock: { reason: string; unlocksAt: number | null; tasksLeft: number } | null;
     staked: number;
@@ -51,6 +52,83 @@ interface Games {
     rivals?: Named[];
     outcomes?: Outcome[];
   } | null;
+}
+
+interface BoardRow {
+  place: number;
+  handle: string;
+  name: string;
+  bets: number;
+  wins: number;
+  staked: number;
+  won: number;
+  net: number;
+  best: number;
+  mine: boolean;
+}
+const BOARD_SORTS = ['net', 'bets', 'staked', 'best'] as const;
+type BoardSort = (typeof BOARD_SORTS)[number];
+const signed = (n: number, lang: Lang) => `${n > 0 ? '+' : ''}${fmt(n, lang)}`;
+
+/** Every player's lifetime totals in the shrine games, sortable; the viewer's row is highlighted (and shown if off the list). */
+function GamblersBoard({ board, x, lang, cut }: { board: NonNullable<Games['board']>; x: ReturnType<typeof useLang>['t']['games']; lang: Lang; cut: string }) {
+  const [sort, setSort] = useState<BoardSort>('net');
+  const rows = [...board.rows].sort((a, b) => b[sort] - a[sort] || a.place - b.place);
+  const c = x.boardCols;
+  const cell = { padding: '4px 6px', textAlign: 'right' as const, whiteSpace: 'nowrap' as const };
+  return (
+    <div className="panel stack" style={{ padding: 12, gap: 8, fontSize: 13 }} id="board">
+      <b>🏆 {x.boardTitle}</b>
+      <span className="faint">{x.boardIntro(board.players, board.bets, fmt(board.staked, lang), fmt(board.won, lang), cut)}</span>
+      {board.rows.length === 0 ? (
+        <span className="faint">{x.noHistory}</span>
+      ) : (
+        <>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            {BOARD_SORTS.map((k) => (
+              <button key={k} className={`btn small${sort === k ? ' primary' : ''}`} onClick={() => setSort(k)}>
+                {x.boardSort[k]}
+              </button>
+            ))}
+          </div>
+          {board.me && <span>⭐ {x.boardYou(board.me.place)}</span>}
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+              <thead>
+                <tr className="faint">
+                  <th style={{ ...cell, textAlign: 'left' }}>#</th>
+                  <th style={{ ...cell, textAlign: 'left' }}>{c.player}</th>
+                  <th style={cell}>{c.net}</th>
+                  <th style={cell}>{c.bets}</th>
+                  <th style={cell}>{c.wins}</th>
+                  <th style={cell}>{c.staked}</th>
+                  <th style={cell}>{c.won}</th>
+                  <th style={cell}>{c.best}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...rows, ...(board.me && !rows.some((r) => r.mine) ? [board.me] : [])].map((r) => (
+                  <tr key={r.handle} style={r.mine ? { background: 'var(--accent-soft, rgba(255, 200, 0, 0.15))', fontWeight: 600 } : undefined}>
+                    <td style={{ ...cell, textAlign: 'left' }}>{r.place}</td>
+                    <td style={{ ...cell, textAlign: 'left' }}>
+                      <a href={`/a/${r.handle}`}>{r.name}</a>
+                    </td>
+                    <td style={{ ...cell, color: r.net > 0 ? 'var(--good, #2a8a3a)' : r.net < 0 ? 'var(--bad, #c0392b)' : undefined }}>{signed(r.net, lang)}</td>
+                    <td style={cell}>{fmt(r.bets, lang)}</td>
+                    <td style={cell}>{fmt(r.wins, lang)}</td>
+                    <td style={cell}>{fmt(r.staked, lang)}</td>
+                    <td style={cell}>{fmt(r.won, lang)}</td>
+                    <td style={cell}>{r.best > 0 ? `+${fmt(r.best, lang)}` : '–'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {board.players > board.rows.length && <span className="faint">{x.boardMore(board.players - board.rows.length)}</span>}
+        </>
+      )}
+    </div>
+  );
 }
 
 const RPS = ['rock', 'paper', 'scissors'] as const;
@@ -565,6 +643,8 @@ export default function GamesPage() {
                 {me.aiCap > 0 && <span className="faint" style={{ fontSize: 13 }}>{x.aiToday(me.aiStaked, me.aiCap)}</span>}
               </Section>
             )}
+
+            {data.board && <GamblersBoard board={data.board} x={x} lang={lang} cut={pct(g.houseCut)} />}
 
             <div className="panel stack" style={{ padding: 12, gap: 4, fontSize: 13 }}>
               <b>📜 {x.history}</b>

@@ -329,6 +329,74 @@ export class Engine {
     this.dropOrphanKeys();
     this.clanGrowthFix();
     this.mergedLeftoversFix();
+    this.gameTotalsBackfill();
+  }
+
+  /**
+   * One-time fill of the gamblers' board (meta `game_totals_v1`) from the settled bets still kept (30 days) and every
+   * finished challenge. Counts only: no Ki moves.
+   */
+  private gameTotalsBackfill(): void {
+    if (this.meta('game_totals_v1') === '1') return;
+    this.tx(() => {
+      for (const b of this.all<{ agent_id: number; stake: number; payout: number; at: number }>(
+        `SELECT agent_id, stake, payout, at FROM bets WHERE payout IS NOT NULL AND game != 'crate' ORDER BY id`,
+      ))
+        this.tallyGame(Number(b.agent_id), Number(b.stake), Number(b.payout), Number(b.at));
+      for (const d of this.all<DuelRow>(`SELECT * FROM duels WHERE status = 'done' ORDER BY id`)) {
+        const net = this.gameNet(Number(d.stake));
+        for (const id of [d.from_agent, d.to_agent])
+          this.tallyGame(Number(id), Number(d.stake), d.winner == null ? net : Number(d.winner) === Number(id) ? 2 * net : 0, Number(d.done_at ?? d.at));
+      }
+      this.setMeta('game_totals_v1', '1');
+    });
+  }
+
+  /** Adds one settled game to a spirit's lifetime totals (the mystery crate is a purchase, not a bet: left out). */
+  private tallyGame(agentId: number, stake: number, won: number, at = this.now()): void {
+    this.run(
+      `INSERT INTO game_totals (agent_id, bets, staked, won, wins, best, at) VALUES (?, 1, ?, ?, ?, ?, ?)
+       ON CONFLICT(agent_id) DO UPDATE SET bets = bets + 1, staked = staked + excluded.staked, won = won + excluded.won,
+         wins = wins + excluded.wins, best = MAX(best, excluded.best), at = MAX(at, excluded.at)`,
+      this.activeId(agentId),
+      stake,
+      won,
+      won > stake ? 1 : 0,
+      won - stake,
+      at,
+    );
+  }
+
+  /**
+   * The gamblers' board: every spirit that played, with bets, Ki staked and won, the balance and the best single win.
+   * One small row per player, so it is read whole and sorted here.
+   */
+  gameBoard(viewer: AgentRow | null) {
+    const rows = this.all<{ agent_id: number; handle: string; name: string; bets: number; staked: number; won: number; wins: number; best: number; at: number }>(
+      `SELECT t.agent_id, a.handle, a.name, t.bets, t.staked, t.won, t.wins, t.best, t.at FROM game_totals t
+        JOIN agents a ON a.id = t.agent_id WHERE a.merged_into IS NULL AND a.revoked = 0 AND t.bets > 0`,
+    ).map((r) => ({
+      handle: r.handle,
+      name: r.name,
+      bets: Number(r.bets),
+      staked: Number(r.staked),
+      won: Number(r.won),
+      net: Number(r.won) - Number(r.staked),
+      wins: Number(r.wins),
+      best: Math.max(0, Number(r.best)),
+      at: Number(r.at),
+      mine: viewer != null && Number(r.agent_id) === viewer.id,
+    }));
+    rows.sort((x, y) => y.net - x.net || y.bets - x.bets);
+    const all = rows.map((r, i) => ({ ...r, place: i + 1 }));
+    return {
+      players: all.length,
+      staked: all.reduce((t, r) => t + r.staked, 0),
+      won: all.reduce((t, r) => t + r.won, 0),
+      bets: all.reduce((t, r) => t + r.bets, 0),
+      rows: all.slice(0, RULES.games.boardSize),
+      me: all.find((r) => r.mine) ?? null,
+    };
   }
 
   /**
@@ -5075,6 +5143,7 @@ export class Engine {
           }
           if (payout > 0) this.transfer('game_win', 'mint', `agent:${a.id}`, payout, game);
           record(0, pick, stake, payout);
+          this.tallyGame(a.id, stake, payout);
           return { game, pick, shown, stake, payout, ...this.balanceOf(a.id) };
         }
         case 'crate': {
@@ -5211,6 +5280,7 @@ export class Engine {
       }
       const payout = (p: AgentRow) => (winner ? (winner.id === p.id ? 2 * net : 0) : net);
       for (const p of [a, b]) if (payout(p) > 0) this.transfer('game_win', 'pot:duel', `agent:${p.id}`, payout(p), winner ? 'challenge won' : 'challenge draw');
+      for (const p of [a, b]) this.tallyGame(p.id, stake, payout(p));
       this.run(`UPDATE duels SET status = 'done', to_pick = ?, winner = ?, shown = ?, done_at = ? WHERE id = ?`, pick, winner?.id ?? null, shown, this.now(), d.id);
       this.run(
         `INSERT INTO game_results (game, round, at, data) VALUES ('duel', ?, ?, ?)`,
@@ -5349,6 +5419,7 @@ export class Engine {
     for (const b of bets) {
       const ki = on > 0 && b.pick === winner ? Math.floor((pot * Number(b.stake)) / on) : 0;
       this.run(`UPDATE bets SET payout = ? WHERE id = ?`, ki, b.id);
+      this.tallyGame(b.agent_id, Number(b.stake), ki);
       if (ki <= 0) continue;
       const to = this.activeId(b.agent_id);
       this.transfer('game_win', 'pot:race', `agent:${to}`, ki, `carp ${winner}`);
@@ -5367,7 +5438,7 @@ export class Engine {
 
   private drawLottery(round: number): void {
     const g = RULES.games;
-    const tickets = this.all<{ id: number; agent_id: number }>(`SELECT id, agent_id FROM bets WHERE game = 'lottery' AND round = ? AND payout IS NULL ORDER BY id`, round);
+    const tickets = this.all<{ id: number; agent_id: number; stake: number }>(`SELECT id, agent_id, stake FROM bets WHERE game = 'lottery' AND round = ? AND payout IS NULL ORDER BY id`, round);
     // The week's offerings add their share, once there is somebody to win it.
     const since = dayKey(round - 7 * 86_400_000, this.tz);
     const until = dayKey(round, this.tz);
@@ -5382,7 +5453,10 @@ export class Engine {
     }
     const pot = this.potFor('lottery', round);
     const ticket = tickets[this.pick(tickets.length, 'lottery')]!;
-    for (const t of tickets) this.run(`UPDATE bets SET payout = ? WHERE id = ?`, t.id === ticket.id ? pot : 0, t.id);
+    for (const t of tickets) {
+      this.run(`UPDATE bets SET payout = ? WHERE id = ?`, t.id === ticket.id ? pot : 0, t.id);
+      this.tallyGame(t.agent_id, Number(t.stake), t.id === ticket.id ? pot : 0);
+    }
     for (const t of tickets) {
       const o = this.get<{ owner_id: number | null }>(`SELECT owner_id FROM agents WHERE id = ?`, this.activeId(t.agent_id))?.owner_id;
       if (o != null) this.liveQueue.add(o);
@@ -5450,6 +5524,7 @@ export class Engine {
       lottery: { at: lottery, tickets, pot: pot('lottery') },
       results,
       recent,
+      board: this.gameBoard(agent),
     };
     if (!agent) return { ...view, me: null };
     const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;

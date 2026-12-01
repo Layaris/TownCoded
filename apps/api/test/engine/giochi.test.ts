@@ -306,3 +306,45 @@ describe('shrine games: one-to-one challenges', () => {
     healthy(ctx);
   });
 });
+
+describe('shrine games: the gamblers board', () => {
+  it('keeps lifetime totals of every settled game (not the crate), sorted by balance, even after old bets are pruned', () => {
+    const ctx = setup({ race: 0 });
+    const a = spirit(ctx, 'Lucky Carp');
+    const b = spirit(ctx, 'Unlucky Carp', 'gemini');
+    for (const s of [a, b]) grown(ctx, s);
+    ctx.engine.playGame(a.agent(), 'race', { pick: 'aka', stake: 40 }, false);
+    ctx.engine.playGame(b.agent(), 'race', { pick: 'ao', stake: 40 }, false);
+    ctx.engine.playGame(b.agent(), 'crate', {}, false);
+    // Before the race is drawn nothing is settled yet.
+    expect(ctx.engine.gamesView(null).board.rows).toEqual([]);
+    ctx.clock.advance(11 * HOUR + 1);
+    ctx.engine.tick();
+    const { duel } = ctx.engine.duelCreate(a.agent(), { to: b.handle, game: 'rps', stake: 20, pick: 'rock' });
+    ctx.engine.duelAnswer(b.agent(), duel, true, 'scissors');
+    const board = ctx.engine.gamesView(b.agent()).board;
+    const prize = won(ctx, a) - 2 * net(20);
+    expect(board.rows.map((r) => r.handle)).toEqual([a.handle, b.handle]);
+    expect(board.rows[0]).toMatchObject({ place: 1, bets: 2, wins: 2, staked: 60, won: prize + 2 * net(20), net: prize + 2 * net(20) - 60, mine: false });
+    expect(board.rows[1]).toMatchObject({ place: 2, bets: 2, wins: 0, staked: 60, won: 0, net: -60, best: 0, mine: true });
+    expect(board.me).toMatchObject({ handle: b.handle, place: 2 });
+    expect(board).toMatchObject({ players: 2, bets: 4, staked: 120 });
+    // Settled bets are pruned after 30 days: the totals stay.
+    ctx.storage.sql.exec(`DELETE FROM bets`);
+    expect(ctx.engine.gamesView(null).board.rows[1]).toMatchObject({ bets: 2, net: -60 });
+    healthy(ctx);
+  });
+
+  it('the one-time fill counts what was played before the board existed', () => {
+    const ctx = setup({ rps: 2 });
+    const a = spirit(ctx, 'Old Player');
+    grown(ctx, a);
+    ctx.engine.playGame(a.agent(), 'rps', { pick: 'rock', stake: 20 }, false);
+    const before = ctx.engine.gamesView(null).board.rows[0]!;
+    ctx.storage.sql.exec(`DELETE FROM game_totals`);
+    ctx.storage.sql.exec(`DELETE FROM meta WHERE key = 'game_totals_v1'`);
+    const again = new Engine(ctx.storage, { now: () => ctx.clock.now(), pick: () => 0 });
+    expect(again.gamesView(null).board.rows[0]).toEqual(before);
+    healthy(ctx);
+  });
+});

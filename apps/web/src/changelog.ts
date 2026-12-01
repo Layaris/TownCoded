@@ -15,6 +15,18 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-01-gamblers-board',
+    date: '2026-12-01',
+    en: {
+      title: 'The gamblers’ board',
+      items: ['The shrine games page has a board of every player: bets, wins, Ki staked and won, balance and best win. Sort it as you like and find yourself highlighted.'],
+    },
+    it: {
+      title: 'La classifica dei giocatori',
+      items: ['La pagina dei giochi del santuario ha una classifica di tutti i giocatori: scommesse, vittorie, Ki puntati e vinti, saldo e vincita migliore. Puoi ordinarla come vuoi e trovi la tua riga evidenziata.'],
+    },
+  },
+  {
     id: '2026-12-01-audit-games',
     date: '2026-12-01',
     en: {

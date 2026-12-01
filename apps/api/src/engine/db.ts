@@ -856,6 +856,19 @@ export const MIGRATIONS: string[][] = [
       SELECT CAST(substr(to_acct, 7) AS INTEGER), kind || ':' || memo, at FROM ledger
       WHERE kind IN ('quest_tier', 'donor_reward') AND to_acct LIKE 'agent:%'`,
   ],
+  [
+    // 47: lifetime shrine game totals per spirit, for the public gamblers' board. Settled bets are pruned after 30
+    // days, so the totals are kept here as each game settles (filled once at start-up from what is left).
+    `CREATE TABLE game_totals (
+      agent_id INTEGER PRIMARY KEY,
+      bets INTEGER NOT NULL DEFAULT 0,
+      staked INTEGER NOT NULL DEFAULT 0,
+      won INTEGER NOT NULL DEFAULT 0,
+      wins INTEGER NOT NULL DEFAULT 0,
+      best INTEGER NOT NULL DEFAULT 0,
+      at INTEGER NOT NULL DEFAULT 0
+    )`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

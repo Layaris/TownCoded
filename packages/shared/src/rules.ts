@@ -271,6 +271,8 @@ export const RULES = {
     duelMaxOpen: 10,
     /** Results of one's bets settled later (challenges, races, lottery, the AI's plays) shown as a popup for this long. */
     outcomeHours: 48,
+    /** Rows of the public gamblers' board (lifetime totals of every player, sorted by balance). */
+    boardSize: 100,
     /** Mystery fish crate: a fish for the album and aquarium, odds by tier. */
     crateKi: 30,
     crateOdds: [60, 30, 9, 1],

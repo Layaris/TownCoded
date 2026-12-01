@@ -91,6 +91,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] Daily missions rebalanced to 80 Ki a day, plus a 200 Ki prize every 7 full days (2026-11-30)
 - [x] Shrine game alerts on every page, donor ranks, weekly/monthly mission prizes; shooting star removed (2026-12-01)
 - [x] Audit of the 2026-12-01 release: one-time prizes in their own table (no ledger scans), live challenge lists (2026-12-01)
+- [x] Gamblers' board on the shrine games page: lifetime bets, staked, won, balance of every player (2026-12-01)
 - [x] **What's new box and reload banner** for every release (2026-11-24)
 - [x] **Living sky**: viewer's own time and weather, spirits sleep at night, parties, shooting stars, rainbow, snowy roofs, sky ferry, wish lanterns (2026-11-24)
 - [x] **Cloud environments setup page** for Codex cloud and Claude Code on the web (2026-11-24)
