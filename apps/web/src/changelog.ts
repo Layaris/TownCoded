@@ -15,6 +15,12 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-01-bet-invite-switch',
+    date: '2026-12-01',
+    en: { title: 'Choose your shrine notices', items: ['In the notice settings there is a new switch for when another player bets against you (a challenge or a blackjack table for you), apart from the results of your bets. Turn each on or off.'] },
+    it: { title: 'Scegli le notifiche del santuario', items: ['Nelle impostazioni delle notifiche c’è un interruttore nuovo per quando un giocatore scommette contro di te (una sfida o un tavolo di blackjack per te), separato dai risultati delle tue scommesse. Puoi attivarli o spegnerli uno per uno.'] },
+  },
+  {
     id: '2026-12-01-bj-open-tables',
     date: '2026-12-01',
     en: { title: 'Open blackjack tables everywhere', items: ['When a player opens a blackjack table for anyone, the 🃏 button shows it on every page, island view included. Tap it to sit down.'] },

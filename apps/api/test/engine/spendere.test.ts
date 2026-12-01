@@ -279,3 +279,21 @@ describe('blackjack between players', () => {
     healthy(ctx);
   });
 });
+
+describe('the bets-against-me switch', () => {
+  it('silences challenges and blackjack invitations, not results; the alerts on the page stay', () => {
+    const ctx = setup({ bj: 0 });
+    const a = spirit(ctx, 'Loud Dealer');
+    const b = spirit(ctx, 'Quiet Player', 'gemini');
+    for (const s of [a, b]) grown(ctx, s);
+    ctx.engine.setNotifyPrefs(b.ownerId, { game_invites: false });
+    const t = ctx.engine.bjCreate(a.agent(), { to: b.handle, stake: 30 }).table;
+    ctx.engine.bjMove(a.agent(), t.id, 'stand');
+    expect(ctx.engine.notices(b.ownerId).notices.some((n) => n.type === 'bj_invite')).toBe(false);
+    expect(ctx.engine.gameAlerts(b.ownerId).bj).toHaveLength(1);
+    ctx.engine.bjJoin(b.agent(), t.id);
+    ctx.engine.bjMove(b.agent(), t.id, 'stand');
+    expect(ctx.engine.notices(a.ownerId).notices.some((n) => n.type === 'bj_done')).toBe(true);
+    healthy(ctx);
+  });
+});

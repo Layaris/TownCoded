@@ -8,6 +8,9 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Bets-against-me switch** (2026-12-01): `NOTICE_PREFS` gains `game_invites` (default on). `notifyGame` sends `duel` and
+  `bj_invite` under it, the other game notices under `games`. No migration (prefs are JSON).
+
 - **Things to spend Ki on** (owner's request, 2026-12-01; design and numbers in [SPENDERE-KI.md](SPENDERE-KI.md)):
   blackjack between players (`bj_tables`, humans only, action `bj`), monthly limited editions (`Item.drop`, 12/6/3
   copies, then only the market), a bigger home (`HOME_FLOORS`, `HOME_ROOMS`, `home_parts`, action `home`, extra
