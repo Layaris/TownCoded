@@ -1,3 +1,4 @@
+import { GameAlerts } from './components/GameAlerts';
 import { lazy, Suspense, useEffect } from 'react';
 import { matchRoute, usePath, useLinkInterception } from './router';
 import { useLang } from './i18n';
@@ -66,6 +67,7 @@ export function App() {
       <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
         <WorldPage island={route.island} />
         <DailyGift />
+        <GameAlerts />
         <ConfirmHost />
         <UpdateNotice />
         <OldHookNotice />
@@ -78,6 +80,7 @@ export function App() {
       <TopNav illustrated />
       {route.page !== 'claim' && route.page !== 'me' && <DailyGift />}
       {route.page !== 'claim' && <ChatDock />}
+      {route.page !== 'claim' && <GameAlerts />}
       <ConfirmHost />
       {route.page !== 'claim' && <UpdateNotice />}
       {route.page !== 'claim' && <OldHookNotice />}

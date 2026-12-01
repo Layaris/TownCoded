@@ -234,7 +234,13 @@ export interface Stats {
   days: { day: string; minutes: number; tasks: number; earned: number; credits?: number; creditKi?: number }[];
   hours: number[];
   categories: Record<string, number>;
-  week: { activeDays: number; streak: number; quests: QuestProgress[] };
+  week: {
+    activeDays: number;
+    streak: number;
+    quests: QuestProgress[];
+    /** Prizes of the week (2 and 3 missions) and of the month (full weeks). */
+    tiers?: { done: number; week: { done: number; ki: number; reached: boolean }[]; monthWeeks: number; month: { weeks: number; ki: number }[] };
+  };
   totals: { tasks: number; minutes: number; ki: number };
   /** Credits (hook v3): today's, the Ki they paid, and the trial or the cap per minute. */
   credits?: { trial: boolean; trialEnds: number | null; cap: number | null; unlockKi: number; today: number; kiToday: number; timeKiToday: number; hook: number | null };

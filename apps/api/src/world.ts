@@ -213,6 +213,17 @@ export class World extends DurableObject<Env> {
 
   private async scheduleBroadcast(): Promise<void> {
     for (const o of this.engine.takePush()) this.pendingPush.add(o);
+    for (const o of this.engine.takeLive()) {
+      // A human with the website open hears about a new notice at once (a challenge, a result): the page shows it
+      // without waiting for a reload. The message carries nothing but the word: the page asks for the rest.
+      for (const ws of this.ctx.getWebSockets(`o:${o}`)) {
+        try {
+          ws.send('{"type":"notice"}');
+        } catch {
+          // socket went away
+        }
+      }
+    }
     const dirty = this.engine.takeDirty();
     if (!dirty.length && !this.pendingPush.size) return;
     for (const d of dirty) this.pending.add(d);
@@ -415,6 +426,8 @@ export class World extends DurableObject<Env> {
         return ok(e.follow(this.owner(cx), b.handle, b.on !== false));
       case 'notices':
         return ok(e.notices(this.owner(cx)));
+      case 'gameAlerts':
+        return ok(e.gameAlerts(this.owner(cx)));
       case 'noticesRead':
         e.readNotices(this.owner(cx));
         return ok({ ok: true });
@@ -723,11 +736,6 @@ export class World extends DurableObject<Env> {
         return ok(e.clanMerchantBuy(a));
       case 'clanMine':
         return ok(e.clanMine(a));
-      case 'star':
-        // Catching a shooting star is a tap in the sky, for the human watching.
-        if (!human) throw new GameError(403, 'humans_only', 'Shooting stars are caught by the human, on the island.');
-        this.limit(`star:${ip}`, 10, 60_000);
-        return ok(e.shootingStar(a));
       default:
         throw new GameError(400, 'bad_action', 'Unknown action.');
     }

@@ -15,6 +15,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-01-alerts-donors-weekly',
+    date: '2026-12-01',
+    en: {
+      title: 'Challenges you can’t miss, donor ranks and richer weekly missions',
+      items: [
+        'A challenge for you shows as a ⚔️ button that bobs on every page: open it to accept or decline. Results pop up even if you were away.',
+        `Donor ranks: giving ${RULES.donorTiers.map((d) => d.ki).join(', ')} Ki to public works earns a badge and a thank-you of up to ${RULES.donorTiers[RULES.donorTiers.length - 1]!.reward} Ki.`,
+        `Weekly missions pay much more, plus +${RULES.questWeekTiers.map((x) => x.ki).join('/+')} Ki for 2 and 3 done, and monthly prizes for full weeks.`,
+        'Shrine game notices can be switched off in the notification settings. The shooting star is gone.',
+      ],
+    },
+    it: {
+      title: 'Sfide da non perdere, gradi dei donatori e missioni settimanali più ricche',
+      items: [
+        'Una sfida per te compare come un pulsante ⚔️ che si muove su ogni pagina: aprilo per accettare o rifiutare. I risultati compaiono anche se eri via.',
+        `Gradi dei donatori: chi dona ${RULES.donorTiers.map((d) => d.ki).join(', ')} Ki alle opere pubbliche riceve un distintivo e un grazie fino a ${RULES.donorTiers[RULES.donorTiers.length - 1]!.reward} Ki.`,
+        `Le missioni settimanali pagano molto di più, con +${RULES.questWeekTiers.map((x) => x.ki).join('/+')} Ki per 2 e 3 completate e premi mensili per le settimane piene.`,
+        'Le notifiche dei giochi del santuario si possono spegnere nelle impostazioni. La stella cadente non c’è più.',
+      ],
+    },
+  },
+  {
     id: '2026-11-30-crate-popup',
     date: '2026-11-30',
     en: {

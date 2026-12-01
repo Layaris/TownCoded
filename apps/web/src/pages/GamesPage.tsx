@@ -4,6 +4,7 @@ import { api, ApiError, type SessionInfo } from '../api';
 import { duration, fmt, useLang } from '../i18n';
 import { askConfirm } from '../components/ConfirmHost';
 import { Modal } from '../components/Modal';
+import { CARP_ICON, RPS_ICON, showMoves, type Outcome } from '../components/gameOutcomes';
 
 interface Named {
   handle: string;
@@ -52,41 +53,6 @@ interface Games {
   } | null;
 }
 
-/** A bet settled away from the player's click (see the engine's gameOutcomes): shown once as a popup. */
-interface Outcome {
-  key: string;
-  kind: string;
-  at: number;
-  game?: string;
-  rival?: string;
-  status?: string;
-  result?: string;
-  shown?: string;
-  stake: number;
-  ki: number;
-  pick?: string;
-  winner?: string;
-  tickets?: number;
-}
-const SEEN_KEY = 'tc-game-outcomes-seen';
-const seenOutcomes = (): string[] => {
-  try {
-    const v = JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]') as unknown;
-    return Array.isArray(v) ? v.map(String) : [];
-  } catch {
-    return [];
-  }
-};
-const markSeen = (keys: string[]) => {
-  try {
-    localStorage.setItem(SEEN_KEY, JSON.stringify([...new Set([...keys, ...seenOutcomes()])].slice(0, 300)));
-  } catch {
-    // Private mode: the popup may come back on the next visit, which is harmless.
-  }
-};
-
-const CARP_ICON: Record<string, string> = { aka: '🔴', ki: '🟡', ao: '🔵', shiro: '⚪', kuro: '⚫' };
-const RPS_ICON: Record<string, string> = { rock: '✊', paper: '✋', scissors: '✌️' };
 const RPS = ['rock', 'paper', 'scissors'] as const;
 const QUICK = [10, 20, 50, 100];
 const pct = (p: number) => `${Math.round(p * 1000) / 10}%`;
@@ -99,10 +65,6 @@ const countdown = (ms: number) => {
   return d > 0 ? `${d}d ${hms}` : hms;
 };
 /** "rock-scissors" → "✊ – ✌️", "5-3" → "🎲 5 – 3". */
-const showMoves = (game: string, shown: string) => {
-  const [x, y] = shown.split('-');
-  return game === 'rps' ? `${RPS_ICON[x ?? ''] ?? x} – ${RPS_ICON[y ?? ''] ?? y}` : `🎲 ${x} – ${y}`;
-};
 
 /** One stake per game: quick buttons and a number field (the minimum is the rules' minimum bet). */
 function Stake({ value, onChange, label, disabled }: { value: string; onChange: (v: string) => void; label: string; disabled?: boolean }) {
@@ -153,7 +115,6 @@ export default function GamesPage() {
   const [crateWon, setCrateWon] = useState<{ species: string; isNew: boolean } | null>(null);
   // Every result opens a popup, so the player always learns how a bet ended wherever they are on the page.
   const [popup, setPopup] = useState<string | null>(null);
-  const [outcomes, setOutcomes] = useState<Outcome[]>([]);
   const [stakes, setStakes] = useState<Record<string, string>>({});
   const [carp, setCarp] = useState<string>(g.raceCarps[0]);
   const [raceDay, setRaceDay] = useState(0);
@@ -167,8 +128,6 @@ export default function GamesPage() {
       .get<Games>(h ? `/session/games/${h}` : '/games')
       .then((d) => {
         setData(d);
-        const seen = new Set(seenOutcomes());
-        setOutcomes((d.me?.outcomes ?? []).filter((o) => !seen.has(o.key)));
         // Arrived from a profile's "challenge" link: jump to the challenge box once it is drawn.
         if (location.hash === '#duel') requestAnimationFrame(() => document.getElementById('duel')?.scrollIntoView({ block: 'start' }));
       })
@@ -185,36 +144,7 @@ export default function GamesPage() {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
-  // Coming back to the tab loads again: a challenge answered or a race drawn meanwhile shows its popup.
-  useEffect(() => {
-    const again = () => {
-      if (document.visibilityState === 'visible' && handle) void load(handle);
-    };
-    document.addEventListener('visibilitychange', again);
-    return () => document.removeEventListener('visibilitychange', again);
-  }, [handle]);
-  const outcomeLine = (o: Outcome): string => {
-    const game = x.duelGames[o.game ?? ''] ?? o.game ?? '';
-    switch (o.kind) {
-      case 'duel':
-        if (o.status === 'declined') return x.outDuelDeclined(o.rival ?? '', game, o.ki);
-        if (o.status === 'expired') return x.outDuelExpired(o.rival ?? '', game, o.ki);
-        return `⚔️ ${x.duelResult(o.result ?? '', showMoves(o.game ?? '', o.shown ?? ''), o.ki, o.rival ?? '')}`;
-      case 'race': {
-        const carp = `${CARP_ICON[o.winner ?? ''] ?? ''} ${x.carps[o.winner ?? ''] ?? o.winner ?? ''}`;
-        return o.ki > 0 ? x.outRaceWon(carp, o.ki) : x.outRaceLost(carp, o.stake);
-      }
-      case 'lottery':
-        return o.ki > 0 ? x.outLotteryWon(o.ki) : x.outLotteryLost(o.tickets ?? 1);
-      default: {
-        if (o.game === 'crate') {
-          const f = ALBUM_BY_ID.get(o.pick ?? '');
-          return x.outAiCrate(f ? `${f.icon} ${f.name[lang]}` : (o.pick ?? ''));
-        }
-        return x.outAi(x.gameNames[o.game ?? ''] ?? game, o.stake, o.ki);
-      }
-    }
-  };
+
 
   const stakeOf = (game: string) => stakes[game] ?? String(g.minBet);
   const setStake = (game: string) => (v: string) => setStakes((s) => ({ ...s, [game]: v }));
@@ -354,32 +284,6 @@ export default function GamesPage() {
                 {t.world.close}
               </button>
             </div>
-          </Modal>
-        )}
-        {!popup && !crateWon && outcomes.length > 0 && (
-          <Modal
-            title={`⛩ ${x.outTitle}`}
-            onClose={() => {
-              markSeen(outcomes.map((o) => o.key));
-              setOutcomes([]);
-            }}
-          >
-            <ul className="stack" style={{ gap: 8, margin: 0, paddingLeft: 18 }}>
-              {outcomes.slice(0, 10).map((o) => (
-                <li key={o.key}>{outcomeLine(o)}</li>
-              ))}
-            </ul>
-            {outcomes.length > 10 && <p className="faint">{x.outMore(outcomes.length - 10)}</p>}
-            <button
-              className="btn primary"
-              style={{ alignSelf: 'center', marginTop: 8 }}
-              onClick={() => {
-                markSeen(outcomes.map((o) => o.key));
-                setOutcomes([]);
-              }}
-            >
-              {x.crateOk}
-            </button>
           </Modal>
         )}
         {crateWon && (

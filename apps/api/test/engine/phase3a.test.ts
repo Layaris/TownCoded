@@ -335,18 +335,6 @@ describe('rod and garden levels', () => {
 });
 
 describe('special nights and wish lanterns', () => {
-  it('a shooting star pays once per human per day', () => {
-    const ctx = setup();
-    const s = spirit(ctx, 'Stargazer');
-    const before = s.agent().balance;
-    expect(ctx.engine.shootingStar(s.agent()).ki).toBe(RULES.shootingStarKi);
-    expect(code(() => ctx.engine.shootingStar(s.agent()))).toBe('star_taken');
-    ctx.clock.advance(DAY);
-    ctx.engine.shootingStar(s.agent());
-    expect(s.agent().balance).toBe(before + 2 * RULES.shootingStarKi);
-    expect(ctx.engine.audit_supply().ok).toBe(true);
-  });
-
   it('lanterns: once a day, wishes never in the public snapshot, hidden by reports or by the owner', () => {
     const ctx = setup();
     const a = spirit(ctx, 'Wisher');

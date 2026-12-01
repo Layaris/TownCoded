@@ -381,6 +381,20 @@ export const RULES = {
   consistencyRewards: [20, 30],
   /** Weekly missions: how many each spirit gets. */
   questsPerWeek: 3,
+  /**
+   * Weekly missions are the important ones: each pays `questRewards[id]` Ki, and the week pays more as more of them are
+   * done (`questWeekTiers`: Ki added when the count reaches `done`). Every week with all of them done counts for the
+   * month: `questMonthTiers` pay when the calendar month reaches that many full weeks.
+   */
+  questRewards: { categories: 100, contribute: 80, greet: 60, raid: 100, market: 80, visit: 60, capsule: 60, long_task: 80 } as Record<string, number>,
+  questWeekTiers: [
+    { done: 2, ki: 40 },
+    { done: 3, ki: 120 },
+  ],
+  questMonthTiers: [
+    { weeks: 2, ki: 250 },
+    { weeks: 4, ki: 500 },
+  ],
 
   /** Social. */
   giftMinAgeDays: 7,
@@ -538,6 +552,16 @@ export const RULES = {
   dailyMissionReward: 20,
   /** Extra Ki when all of the day's missions are done. */
   dailyMissionBonus: 20,
+  /**
+   * Donor ranks: total Ki a spirit gave to public works. Each rank gives its badge and, once, `reward` Ki as a thank
+   * you (about a fifth of the step), so generous players get something back without donations becoming a profit.
+   */
+  donorTiers: [
+    { ki: 100, badge: 'donor', reward: 20 },
+    { ki: 500, badge: 'benefactor', reward: 100 },
+    { ki: 2000, badge: 'patron', reward: 400 },
+    { ki: 10000, badge: 'island_pillar', reward: 2000 },
+  ],
   /** Weekly prize: every `dailyWeekDays` days with all missions done (not necessarily in a row) pay `dailyWeekPrize` Ki. */
   dailyWeekDays: 7,
   dailyWeekPrize: 200,
@@ -547,8 +571,6 @@ export const RULES = {
   albumReward: 50,
 
   // --- Special nights and wish lanterns (visual, with a tiny gift).
-  /** Ki for catching a shooting star (once per human per town day). */
-  shootingStarKi: 3,
   lanternsPerDay: 1,
   /** How long a lantern floats over the island. */
   lanternHours: 24,
@@ -639,9 +661,9 @@ export function workWeight(pinged: number, legacy: number): number {
  * push on). `ai_done` is the older "an AI finished a task" switch (owners.notify_tasks), the rest live in
  * owners.notify_prefs. Defaults keep what players had before (garden on) and leave the chattier ones off.
  */
-export const NOTICE_PREFS = ['ai_done', 'ai_stop', 'fish', 'garden', 'expedition'] as const;
+export const NOTICE_PREFS = ['ai_done', 'ai_stop', 'fish', 'garden', 'expedition', 'games'] as const;
 export type NoticePref = (typeof NOTICE_PREFS)[number];
-export const NOTICE_DEFAULTS: Record<NoticePref, boolean> = { ai_done: false, ai_stop: false, fish: false, garden: true, expedition: true };
+export const NOTICE_DEFAULTS: Record<NoticePref, boolean> = { ai_done: false, ai_stop: false, fish: false, garden: true, expedition: true, games: true };
 
 /**
  * Credits in a hook usage report: `{ opus: [input, cacheWrite, cacheRead, output], sonnet: [...], ... }`.

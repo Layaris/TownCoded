@@ -53,6 +53,20 @@ export function StatsPanel({ handle, show, weekTarget }: { handle: string; show:
             </div>
           );
         })}
+        {w.tiers && (
+          <div className="stack" style={{ gap: 2, marginTop: 8, fontSize: 12 }}>
+            {w.tiers.week.map((tier) => (
+              <span key={tier.done} className={tier.reached ? '' : 'faint'}>
+                {tier.reached ? '✅' : '🎁'} {t.week.tierWeek(tier.done, tier.ki)}
+              </span>
+            ))}
+            {w.tiers.month.map((tier) => (
+              <span key={tier.weeks} className={w.tiers!.monthWeeks >= tier.weeks ? '' : 'faint'}>
+                {w.tiers!.monthWeeks >= tier.weeks ? '✅' : '🗓️'} {t.week.tierMonth(Math.min(w.tiers!.monthWeeks, tier.weeks), tier.weeks, tier.ki)}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </div>,
     weekTarget,

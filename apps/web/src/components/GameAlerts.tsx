@@ -1,0 +1,143 @@
+import { useEffect, useState } from 'react';
+import { api, ApiError } from '../api';
+import { duration, useLang } from '../i18n';
+import { Modal } from './Modal';
+import { markSeen, outcomeText, RPS_ICON, seenOutcomes, showMoves, type Outcome } from './gameOutcomes';
+
+interface Incoming {
+  id: number;
+  handle: string;
+  spirit: string;
+  game: string;
+  stake: number;
+  from: { handle: string; name: string };
+  expiresAt: number;
+}
+
+/**
+ * On every page for signed-in humans: a floating button that bobs while challenges wait for an answer (open it,
+ * accept or decline right there), and a popup with how bets ended (challenges, races, lottery, the AI's plays),
+ * each shown once. It loads on page load, when the tab comes back, and when the live socket says a notice arrived.
+ */
+export function GameAlerts() {
+  const { t, lang } = useLang();
+  const x = t.games;
+  const [incoming, setIncoming] = useState<Incoming[]>([]);
+  const [outcomes, setOutcomes] = useState<Outcome[]>([]);
+  const [open, setOpen] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = () =>
+    api
+      .get<{ incoming: Incoming[]; outcomes: Outcome[] }>('/session/game-alerts')
+      .then((r) => {
+        setIncoming(r.incoming);
+        const seen = new Set(seenOutcomes());
+        setOutcomes(r.outcomes.filter((o) => !seen.has(o.key)));
+      })
+      .catch(() => undefined); // signed out or offline: nothing to show
+
+  useEffect(() => {
+    void load();
+    const again = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    window.addEventListener('tc-session', again);
+    window.addEventListener('tc-notice', again);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      window.removeEventListener('tc-session', again);
+      window.removeEventListener('tc-notice', again);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, []);
+
+  const answer = async (d: Incoming, accept: boolean, pick: string | null) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const r = await api.post<Record<string, unknown>>('/session/act', { handle: d.handle, action: 'duelAnswer', duel_id: d.id, accept, pick });
+      setResult(accept ? `⚔️ ${x.duelResult(String(r.result), showMoves(d.game, String(r.shown)), Number(r.payout), d.from.name)}` : x.duelDeclined);
+    } catch (e) {
+      setResult(e instanceof ApiError ? (t.tradeErrors[e.code] ?? e.message) : t.common.error);
+    } finally {
+      setBusy(false);
+      void load();
+    }
+  };
+  const closeOutcomes = () => {
+    markSeen(outcomes.map((o) => o.key));
+    setOutcomes([]);
+  };
+
+  return (
+    <>
+      {incoming.length > 0 && !open && (
+        <button className="btn primary duel-fab" onClick={() => setOpen(true)}>
+          {x.alertButton(incoming.length)}
+        </button>
+      )}
+      {open && (
+        <Modal
+          title={`⚔️ ${result ? x.alertResult : x.alertTitle}`}
+          onClose={() => {
+            setOpen(false);
+            setResult(null);
+          }}
+        >
+          {result ? (
+            <div className="stack" style={{ alignItems: 'center', textAlign: 'center', gap: 12 }}>
+              <p style={{ margin: 0, fontSize: 17 }}>{result}</p>
+              <button className="btn primary" onClick={() => setResult(null)}>
+                {incoming.length > 0 ? x.alertTitle : t.world.close}
+              </button>
+            </div>
+          ) : incoming.length === 0 ? (
+            <p className="faint">{x.noHistory}</p>
+          ) : (
+            <div className="stack" style={{ gap: 12 }}>
+              {incoming.map((d) => (
+                <div key={d.id} className="stack" style={{ gap: 6 }}>
+                  <span>
+                    {x.duelIncoming(d.from.name, x.duelGames[d.game] ?? d.game, d.stake, duration(d.expiresAt - Date.now(), lang))}{' '}
+                    <span className="faint">({x.alertFor(d.spirit)})</span>
+                  </span>
+                  <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                    {d.game === 'rps' ? (
+                      (['rock', 'paper', 'scissors'] as const).map((p) => (
+                        <button key={p} className="btn small primary" disabled={busy} onClick={() => void answer(d, true, p)}>
+                          {x.rpsPick[p] ?? RPS_ICON[p]}
+                        </button>
+                      ))
+                    ) : (
+                      <button className="btn small primary" disabled={busy} onClick={() => void answer(d, true, null)}>
+                        {x.duelAcceptDice(d.stake)}
+                      </button>
+                    )}
+                    <button className="btn small" disabled={busy} onClick={() => void answer(d, false, null)}>
+                      {x.duelDecline}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Modal>
+      )}
+      {!open && outcomes.length > 0 && (
+        <Modal title={`⛩ ${x.outTitle}`} onClose={closeOutcomes}>
+          <ul className="stack" style={{ gap: 8, margin: 0, paddingLeft: 18 }}>
+            {outcomes.slice(0, 10).map((o) => (
+              <li key={o.key}>{outcomeText(o, x, lang)}</li>
+            ))}
+          </ul>
+          {outcomes.length > 10 && <p className="faint">{x.outMore(outcomes.length - 10)}</p>}
+          <button className="btn primary" style={{ alignSelf: 'center', marginTop: 8 }} onClick={closeOutcomes}>
+            {x.crateOk}
+          </button>
+        </Modal>
+      )}
+    </>
+  );
+}
