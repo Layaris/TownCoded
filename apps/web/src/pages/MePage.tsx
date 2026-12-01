@@ -1,3 +1,4 @@
+import { GameIcon } from '../components/GameIcon';
 import { askConfirm } from '../components/ConfirmHost';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { homeName, RANKS, RULES, checkName, type Look } from '@towncoded/shared';
@@ -299,26 +300,26 @@ function AgentCard({ agent, onChange, gift, inbox, plotIsland = null }: { agent:
         ) : (
           <div className="spirit-sections">
             <button className="btn small primary" onClick={() => setShowShop(!showShop)} aria-expanded={showShop}>
-              🛍 {t.shopUi.open}
+              <GameIcon name="market" /> {t.shopUi.open}
             </button>
             <button className="btn small" onClick={() => setShowPlay(!showPlay)} aria-expanded={showPlay}>
-              🎣 {t.activities.open}
+              <GameIcon name="boost-fish" /> {t.activities.open}
             </button>
             <button className="btn small" onClick={() => setShowInside(!showInside)} aria-expanded={showInside}>
-              🏠 {t.interior.open}
+              <GameIcon name="rooms" /> {t.interior.open}
             </button>
             {agent.island && (
               <button className="btn small primary" onClick={() => setShowPlot(!showPlot)} aria-expanded={showPlot}>
-                🏡 {t.plotUi.open}
+                <GameIcon name="home" /> {t.plotUi.open}
               </button>
             )}
             {agent.island && (
               <button className="btn small" onClick={() => setShowForge(!showForge)} aria-expanded={showForge}>
-                ⚒️ {t.forge.open}
+                <GameIcon name="forge" /> {t.forge.open}
               </button>
             )}
             <button className="btn small" onClick={() => setShowStats(!showStats)} aria-expanded={showStats}>
-              📊 {t.stats.open}
+              <GameIcon name="chart" /> {t.stats.open}
             </button>
             <button className="btn small" onClick={() => setEditingLook(true)}>
               {t.me.look}

@@ -379,6 +379,7 @@ function Level({ icon, name, level, max, next, unit, hint }: { icon: string; nam
 
 const ALBUM_ILLUSTRATIONS = new Set<string>([
   'cabbage', 'carp', 'corn', 'cucumber', 'daikon', 'dragon_koi', 'ebi', 'eggplant', 'kame', 'koi',
+  'amago', 'ayu', 'hotaru_ika', 'iwana', 'kajika', 'sakura_masu', 'wakasagi',
   'medaka', 'namazu', 'sawagani', 'strawberry', 'sweet_potato', 'tomato', 'yamame',
 ]);
 

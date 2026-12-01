@@ -1,3 +1,4 @@
+import { GameIcon } from './GameIcon';
 import { createPortal } from 'react-dom';
 import { askConfirm } from './ConfirmHost';
 import { useEffect, useRef, useState } from 'react';
@@ -219,7 +220,7 @@ export function ChatDock({ inToolbar = false }: { inToolbar?: boolean }) {
       aria-label={open ? c.close : unread ? c.unread(unread) : c.open}
       title={open ? c.close : c.open}
     >
-      {inToolbar ? <span className="island-chat-icon" aria-hidden="true" /> : '💬'}
+      {inToolbar ? <span className="island-chat-icon" aria-hidden="true" /> : <GameIcon name="chat" />}
       <span className={inToolbar ? 'island-chat-label' : 'chat-fab-text'}>{c.label}</span>
       {unread > 0 && <span className="unread-badge">{unread > 99 ? '99+' : unread}</span>}
     </button>

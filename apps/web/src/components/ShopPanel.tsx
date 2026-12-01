@@ -102,9 +102,9 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
     tab === 'look' ? CLOTHES.includes(i.slot) : tab === 'glow' ? GLOW.includes(i.slot) : tab === 'limited' ? !!i.drop : tab === 'home' ? !WEARABLE.includes(i.slot) && !i.drop : false,
   );
   const tabs: [Tab, string, GameIconName?][] = [
-    ['look', `👘 ${s.look}`],
+    ['look', s.look, 'kimono'],
     ['glow', sp.tabGlow, 'glow'],
-    ['home', `🏡 ${s.home}`],
+    ['home', s.home, 'home'],
     ['limited', sp.tabLimited, 'limited'],
     ['rooms', sp.tabRooms, 'rooms'],
   ];

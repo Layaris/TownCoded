@@ -1,3 +1,4 @@
+import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
 import { ITEM_BY_ID } from '@towncoded/shared';
 import { api, ApiError } from '../api';
@@ -97,7 +98,7 @@ export function DailyGift({ inline = false }: { inline?: boolean }) {
     <>
       {!open && status.available && (
         <button className={inline ? "btn primary" : "btn primary daily-fab"} onClick={() => setOpen(true)}>
-          🎁 <span className="daily-fab-text">{d.fab(status.rewards[status.step ?? 0]?.ki ?? 0)}</span>
+          <GameIcon name="gift" /> <span className="daily-fab-text">{d.fab(status.rewards[status.step ?? 0]?.ki ?? 0)}</span>
         </button>
       )}
       {open && (

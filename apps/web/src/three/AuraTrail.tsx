@@ -15,7 +15,7 @@ const effects: Record<string, { kind: number; count: number; size: number }> = {
   trail_stardust: { kind: 8, count: 17, size: .14 },
 };
 const vertexShader = `
-  uniform float time, kind, size, viewport;
+  uniform float time, kind, size, viewport, preview;
   varying float seed, strength;
   void main() {
     seed = position.x;
@@ -27,14 +27,16 @@ const vertexShader = `
       p = vec3(cos(a) * r, .22 + position.y * 1.37 + sin(a * 1.6) * .18, sin(a) * r);
       if (kind == 3.) p.y = .17 + position.y * .40 + max(0., sin(a)) * .16;
       strength = .59 + .41 * sin(a * 3. + position.z * 42.);
+      p.x *= 1. + preview * .37;
     } else {
       float t = fract(position.y + time * .75);
       p = vec3(sin(a) * (.20 + t * .30), .08 + position.z * .36 * (1. - t * .46), -.31 - 1.49 * t);
       strength = (1. - t) * (.80 + .20 * sin(a * 3.));
+      p += preview * vec3(.63 + t * .24, .08, .19);
     }
     vec4 mv = modelViewMatrix * vec4(p, 1.);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = clamp(size * viewport / max(1., -mv.z * 1.75), 2., 52.);
+    gl_PointSize = clamp(size * (1. + .44 * preview) * viewport / max(1., -mv.z * 1.75), 2., 52.);
   }
 `;
 const fragmentShader = `
@@ -86,7 +88,7 @@ const fragmentShader = `
   }
 `;
 
-function Motif({ id, still }: { id: string; still: boolean }) {
+function Motif({ id, still, preview }: { id: string; still: boolean; preview: boolean }) {
   const { geometry, material } = useMemo(() => {
     const effect = effects[id]!;
     const geometry = new BufferGeometry();
@@ -97,12 +99,12 @@ function Motif({ id, still }: { id: string; still: boolean }) {
     const material = new ShaderMaterial({
       uniforms: {
         time: { value: 1.16 }, viewport: { value: 500 }, kind: { value: effect.kind },
-        size: { value: effect.size }, tint: { value: new Color(ITEM_BY_ID.get(id)?.color ?? '#ffffff') },
+        size: { value: effect.size }, preview: { value: preview ? 1 : 0 }, tint: { value: new Color(ITEM_BY_ID.get(id)?.color ?? '#ffffff') },
       },
       vertexShader, fragmentShader, transparent: true, depthWrite: false,
     });
     return { geometry, material };
-  }, [id]);
+  }, [id, preview]);
   useEffect(() => () => { geometry.dispose(); material.dispose(); }, [geometry, material]);
   useFrame(({ clock, size, gl }) => {
     if (!still) material.uniforms.time!.value = clock.elapsedTime;
@@ -111,14 +113,18 @@ function Motif({ id, still }: { id: string; still: boolean }) {
   return <points name={id} geometry={geometry} material={material} frustumCulled={false} />;
 }
 
-function SkyDragon({ still }: { still: boolean }) {
+function SkyDragon({ still, preview }: { still: boolean; preview: boolean }) {
   const body = useRef<Group>(null);
   const targets = useMemo(() => Array.from({ length: 9 }, () => new Vector3()), []);
   useFrame(({ clock }) => {
     const t = still ? .9 : clock.elapsedTime * 3.0;
     body.current?.children.forEach((part, i) => {
       const behind = .45 + i * .128;
-      part.position.copy(targets[i]!.set(Math.sin(t - i * .48) * .21, .35 + Math.cos(t - i * .57) * .11, -behind));
+      part.position.copy(targets[i]!.set(
+        Math.sin(t - i * .48) * .21 + (preview ? .69 + i * .028 : 0),
+        .35 + Math.cos(t - i * .57) * .11 + (preview ? .12 : 0),
+        -behind,
+      ));
       part.rotation.y = Math.cos(t - i * .48) * .45;
     });
   });
@@ -169,7 +175,7 @@ export function AuraTrail({ aura, trail, walking, preview = false }: {
   });
   return (
     <>
-      {aura && effects[aura] && <Motif id={aura} still={still} />}
+      {aura && effects[aura] && <Motif id={aura} still={still} preview={preview} />}
       {aura === 'aura_golden' && (
         <mesh position={[0, .045, 0]} rotation-x={-Math.PI / 2}>
           <ringGeometry args={[.61, .635, 44]} />
@@ -178,7 +184,7 @@ export function AuraTrail({ aura, trail, walking, preview = false }: {
       )}
       {trail && (effects[trail] || trail === 'trail_dragon') && (
         <group name={trail} ref={trailGroup} visible={preview}>
-          {trail === 'trail_dragon' ? <SkyDragon still={still} /> : <Motif id={trail} still={still} />}
+          {trail === 'trail_dragon' ? <SkyDragon still={still} preview={preview} /> : <Motif id={trail} still={still} preview={preview} />}
         </group>
       )}
     </>

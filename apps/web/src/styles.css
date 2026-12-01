@@ -2666,3 +2666,5 @@ body:has(.world-page) .duel-fab {
 .shop-section-cells span.owned { background: #7f9f6452; border: 1px solid #638064; }
 .shop-section-cells img { display: block; object-fit: contain; width: 40px; height: 40px; }
 .shop-section-cells span:not(.owned) img { filter: grayscale(.95); opacity: .62; }
+.shop-item .btn.primary .ki,
+.shop-floor .btn.primary .ki { color: #fff2cd; }
