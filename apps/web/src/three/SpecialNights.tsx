@@ -6,69 +6,6 @@ import { type Part, glowTexture, seeded } from './voxel';
 import { Vox } from './Vox';
 
 // ---------------------------------------------------------------------------
-// Shooting stars: one at a time, every 25-45 s while it is deep night for the viewer. Tap one to make a wish.
-
-export function ShootingStars({ active, onCatch }: { active: boolean; onCatch: () => void }) {
-  const group = useRef<THREE.Group>(null);
-  const trail = useRef<THREE.Mesh>(null);
-  const st = useRef({ next: 8, start: -1, from: new THREE.Vector3(), dir: new THREE.Vector3(), caught: false });
-  const [, force] = useState(0);
-  useFrame((state) => {
-    const g = group.current;
-    if (!g) return;
-    const t = state.clock.elapsedTime;
-    const s = st.current;
-    if (s.start < 0) {
-      g.visible = false;
-      if (active && t > s.next) {
-        // Across the sky behind the island, as seen from the default camera.
-        s.from.set(-70 + Math.random() * 50, 42 + Math.random() * 14, -30 - Math.random() * 40);
-        s.dir.set(40 + Math.random() * 20, -14 - Math.random() * 8, 20 + Math.random() * 15);
-        s.start = t;
-        s.caught = false;
-        force((n) => n + 1);
-      }
-      return;
-    }
-    const k = (t - s.start) / 3.2;
-    if (k >= 1 || s.caught) {
-      s.start = -1;
-      s.next = t + 25 + Math.random() * 20;
-      return;
-    }
-    g.visible = true;
-    g.position.copy(s.from).addScaledVector(s.dir, k);
-    g.lookAt(g.position.clone().add(s.dir));
-    if (trail.current) (trail.current.material as THREE.MeshBasicMaterial).opacity = Math.sin(k * Math.PI) * 0.9;
-  });
-  return (
-    <group ref={group} visible={false}>
-      <mesh ref={trail} position={[0, 0, -3]}>
-        <boxGeometry args={[0.25, 0.25, 6]} />
-        <meshBasicMaterial color="#fff8d6" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
-      </mesh>
-      <sprite scale={[3, 3, 1]}>
-        <spriteMaterial map={glowTexture()} color="#fff3b0" transparent depthWrite={false} blending={THREE.AdditiveBlending} />
-      </sprite>
-      {/* A generous invisible target, so a finger can catch it on a phone. */}
-      <mesh
-        onClick={(e) => {
-          e.stopPropagation();
-          if (st.current.caught) return;
-          st.current.caught = true;
-          onCatch();
-        }}
-        onPointerOver={() => (document.body.style.cursor = 'pointer')}
-        onPointerOut={() => (document.body.style.cursor = '')}
-      >
-        <sphereGeometry args={[6, 8, 8]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
-    </group>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Rainbow: in daylight while it rains where the viewer is.
 
 const RAINBOW_VERTEX = `

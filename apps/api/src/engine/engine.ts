@@ -862,6 +862,7 @@ export class Engine {
 
   takePush(): number[] {
     const q = [...this.pushQueue];
+    for (const o of q) this.liveQueue.add(o);
     this.pushQueue.clear();
     return q;
   }
@@ -870,6 +871,25 @@ export class Engine {
     if (ownerId == null) return;
     this.run(`INSERT INTO notices (owner_id, at, type, data) VALUES (?, ?, ?, ?)`, ownerId, this.now(), type, JSON.stringify(data));
     this.pushQueue.add(ownerId);
+  }
+
+  /**
+   * Shrine game notices (a challenge, a result) follow the human's "games" switch. Switched off, the open website
+   * still hears about it (live popup), but nothing lands in the inbox or on the phone.
+   */
+  private notifyGame(ownerId: number | null, type: string, data: Record<string, SqlValue | boolean>): void {
+    if (ownerId == null) return;
+    if (this.notifyPrefs(ownerId).games) this.notify(ownerId, type, data);
+    else this.liveQueue.add(ownerId);
+  }
+
+  /** Owners whose open pages should look again (new notice or a silent game result). */
+  private liveQueue = new Set<number>();
+
+  takeLive(): number[] {
+    const q = [...this.liveQueue];
+    this.liveQueue.clear();
+    return q;
   }
 
   private notifyAgentOwner(agentId: number, type: string, data: Record<string, SqlValue | boolean>): void {
@@ -2893,6 +2913,52 @@ export class Engine {
       this.notifyAgentOwner(agentId, 'quest', { quest: q.id, reward: q.reward });
     }
     if (done.length >= RULES.questsPerWeek) this.award(agentId, 'quest_master', islandId);
+    this.questTierRewards(agentId, done.length);
+  }
+
+  /** The week's prizes for 2 and 3 missions done, and the month's prizes for full weeks (each paid once, on the ledger). */
+  private questTierRewards(agentId: number, doneCount: number): void {
+    const week = weekNumber(this.now(), this.tz);
+    const month = this.monthKey();
+    const to = `agent:${agentId}`;
+    const paid = (memo: string) => this.get(`SELECT 1 FROM ledger WHERE to_acct = ? AND kind = 'quest_tier' AND memo = ?`, to, memo) != null;
+    for (const tier of RULES.questWeekTiers) {
+      const memo = `week:${week}:${tier.done}`;
+      if (doneCount < tier.done || paid(memo)) continue;
+      this.transfer('quest_tier', 'mint', to, tier.ki, memo);
+      this.notifyAgentOwner(agentId, 'quest_week', { done: tier.done, ki: tier.ki });
+    }
+    // A full week (its last tier paid) counts for the month it was completed in.
+    if (doneCount < RULES.questsPerWeek) return;
+    const weeks = this.questFullWeeks(agentId, month);
+    for (const tier of RULES.questMonthTiers) {
+      const memo = `month:${month}:${tier.weeks}`;
+      if (weeks < tier.weeks || paid(memo)) continue;
+      this.transfer('quest_tier', 'mint', to, tier.ki, memo);
+      this.notifyAgentOwner(agentId, 'quest_month', { weeks: tier.weeks, ki: tier.ki });
+    }
+  }
+
+  private questFullWeeks(agentId: number, month: string): number {
+    const top = RULES.questWeekTiers[RULES.questWeekTiers.length - 1]!.done;
+    return this.all<{ at: number }>(
+      `SELECT at FROM ledger WHERE to_acct = ? AND kind = 'quest_tier' AND memo LIKE ? AND at >= ?`,
+      `agent:${agentId}`,
+      `week:%:${top}`,
+      this.now() - 40 * 86_400_000,
+    ).filter((r) => this.monthKey(Number(r.at)) === month).length;
+  }
+
+  /** What the week and the month pay for weekly missions, and how far the spirit is. */
+  questTiers(agentId: number) {
+    const month = this.monthKey();
+    const done = this.questProgress(agentId).filter((q) => q.done).length;
+    return {
+      done,
+      week: RULES.questWeekTiers.map((t) => ({ done: t.done, ki: t.ki, reached: done >= t.done })),
+      monthWeeks: this.questFullWeeks(agentId, month),
+      month: RULES.questMonthTiers.map((t) => ({ weeks: t.weeks, ki: t.ki })),
+    };
   }
 
   private questEvent(agentId: number, field: 'contribute' | 'greet' | 'market' | 'visit' | 'capsule', by: number, islandId: number | null): void {
@@ -3080,7 +3146,7 @@ export class Engine {
       days,
       hours,
       categories: safeJson<Record<string, number>>(a.categories, {}),
-      week: { activeDays: this.activeDays(a.id), streak: this.currentStreak(a), quests: this.questProgress(a.id) },
+      week: { activeDays: this.activeDays(a.id), streak: this.currentStreak(a), quests: this.questProgress(a.id), tiers: this.questTiers(a.id) },
       totals: { tasks: a.tasks, minutes: a.minutes, ki: a.balance },
       credits: {
         ...this.creditState(),
@@ -3473,7 +3539,16 @@ export class Engine {
       this.questEvent(a.id, 'contribute', give, islandId);
       this.missionBump(a.id, 'donate', give);
       const given = Number(this.get<{ s: number }>(`SELECT COALESCE(SUM(amount), 0) AS s FROM contributions WHERE agent_id = ?`, a.id)!.s);
-      if (given >= 500) this.award(a.id, 'benefactor', islandId);
+      // Donor ranks: the badge, and the thank-you Ki once per spirit (checked on the ledger, so spirits that had a
+      // badge before the rewards existed still get theirs on their next gift).
+      for (const tier of RULES.donorTiers) {
+        if (given < tier.ki) break;
+        this.award(a.id, tier.badge, islandId);
+        if (!this.get(`SELECT 1 FROM ledger WHERE to_acct = ? AND kind = 'donor_reward' AND memo = ?`, `agent:${a.id}`, tier.badge)) {
+          this.transfer('donor_reward', 'mint', `agent:${a.id}`, tier.reward, tier.badge);
+          this.notify(a.owner_id, 'donor_reward', { agent: a.handle, name: a.name, badge: tier.badge, ki: tier.reward, given: tier.ki });
+        }
+      }
       this.completeIfPaid(islandId, work!.id);
       this.fundWorks(islandId);
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
@@ -5054,16 +5129,6 @@ export class Engine {
       if (this.gameLock(to!)) fail(409, 'rival_locked', 'That spirit cannot play the shrine games yet.');
       const open = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM duels WHERE from_agent = ? AND status = 'open'`, a.id)!.n);
       if (open >= g.duelMaxOpen) fail(409, 'duel_max', `At most ${g.duelMaxOpen} open challenges at a time.`);
-      if (
-        this.get(
-          `SELECT 1 FROM duels WHERE status = 'open' AND ((from_agent = ? AND to_agent = ?) OR (from_agent = ? AND to_agent = ?))`,
-          a.id,
-          to!.id,
-          to!.id,
-          a.id,
-        )
-      )
-        fail(409, 'duel_exists', 'There is already an open challenge between you two.');
       this.countStake(a, stake, false);
       this.transfer('duel_stake', `agent:${a.id}`, 'pot:duel', stake, `challenge ${game}`);
       const expiresAt = this.now() + g.duelHours * 3_600_000;
@@ -5080,7 +5145,7 @@ export class Engine {
         expiresAt,
       );
       const id = Number(this.get<{ id: number }>(`SELECT MAX(id) AS id FROM duels`)!.id);
-      this.notify(to!.owner_id, 'duel', { agent: to!.handle, name: to!.name, from: a.name, fromHandle: a.handle, game, stake });
+      this.notifyGame(to!.owner_id, 'duel', { agent: to!.handle, name: to!.name, from: a.name, fromHandle: a.handle, game, stake });
       return { duel: id, game, stake, to: to!.handle, expiresAt, ...this.balanceOf(a.id) };
     });
   }
@@ -5144,7 +5209,7 @@ export class Engine {
         this.now(),
         JSON.stringify({ kind: d.game, shown, stake, from: { handle: a.handle, name: a.name }, to: { handle: b.handle, name: b.name }, winner: winner?.handle ?? null, ki: winner ? 2 * net : net }),
       );
-      this.notify(a.owner_id, 'duel_done', { agent: a.handle, name: a.name, rival: b.name, game: d.game, shown, result: winner ? (winner.id === a.id ? 'won' : 'lost') : 'draw', ki: payout(a) });
+      this.notifyGame(a.owner_id, 'duel_done', { agent: a.handle, name: a.name, rival: b.name, game: d.game, shown, result: winner ? (winner.id === a.id ? 'won' : 'lost') : 'draw', ki: payout(a) });
       return { duel: d.id, status: 'done', game: d.game, shown, result: winner ? (winner.id === b.id ? 'won' : 'lost') : 'draw', payout: payout(b), rival: a.name, ...this.balanceOf(b.id) };
     });
   }
@@ -5156,7 +5221,8 @@ export class Engine {
     this.run(`UPDATE duels SET status = ?, done_at = ? WHERE id = ?`, status, this.now(), d.id);
     if (status !== 'cancelled') {
       const to = this.get<{ name: string }>(`SELECT name FROM agents WHERE id = ?`, d.to_agent);
-      this.notifyAgentOwner(d.from_agent, 'duel_closed', { rival: to?.name ?? '', status, ki: Number(d.stake) });
+      const from = this.get<{ owner_id: number | null; handle: string; name: string }>(`SELECT owner_id, handle, name FROM agents WHERE id = ?`, d.from_agent);
+      if (from) this.notifyGame(from.owner_id, 'duel_closed', { rival: to?.name ?? '', status, ki: Number(d.stake), agent: from.handle, name: from.name });
     }
   }
 
@@ -5171,6 +5237,58 @@ export class Engine {
       outgoing: open
         .filter((d) => Number(d.from_agent) === agentId)
         .map((d) => ({ id: Number(d.id), game: d.game, stake: Number(d.stake), to: named(Number(d.to_agent)), pick: d.from_pick, expiresAt: Number(d.expires_at) })),
+    };
+  }
+
+  /**
+   * Results of the player's bets that were settled away from their click: challenges they sent (answered, declined
+   * or expired), carp races and lotteries drawn in the evening, and what their AI played. The website shows each one
+   * once as a popup (it remembers the keys it showed), so the player always learns how a bet ended.
+   */
+  private gameOutcomes(agentId: number) {
+    const since = this.now() - RULES.games.outcomeHours * 3_600_000;
+    const out: { key: string; kind: string; at: number; game?: string; rival?: string; status?: string; result?: string; shown?: string; stake: number; ki: number; pick?: string; winner?: string; tickets?: number }[] = [];
+    for (const d of this.all<DuelRow>(`SELECT * FROM duels WHERE from_agent = ? AND status IN ('done', 'declined', 'expired') AND done_at >= ? ORDER BY done_at DESC LIMIT 20`, agentId, since)) {
+      const rival = this.get<{ name: string }>(`SELECT name FROM agents WHERE id = ?`, d.to_agent)?.name ?? '';
+      const stake = Number(d.stake);
+      const net = this.gameNet(stake);
+      const result = d.status !== 'done' ? undefined : d.winner == null ? 'draw' : Number(d.winner) === agentId ? 'won' : 'lost';
+      const ki = d.status !== 'done' ? stake : result === 'won' ? 2 * net : result === 'draw' ? net : 0;
+      out.push({ key: `duel:${d.id}`, kind: 'duel', at: Number(d.done_at), game: d.game, rival, status: d.status, result, shown: d.shown, stake, ki });
+    }
+    for (const r of this.all<{ game: string; round: number; stake: number; ki: number; n: number; pick: string }>(
+      `SELECT game, round, SUM(stake) AS stake, SUM(payout) AS ki, COUNT(*) AS n, MAX(pick) AS pick FROM bets
+        WHERE agent_id = ? AND game IN ('race', 'lottery') AND payout IS NOT NULL AND round >= ? AND round <= ? GROUP BY game, round`,
+      agentId,
+      since,
+      this.now(),
+    )) {
+      const res = this.get<{ data: string }>(`SELECT data FROM game_results WHERE game = ? AND round = ?`, r.game, r.round);
+      const winner = r.game === 'race' && res ? String((JSON.parse(res.data) as { winner?: string }).winner ?? '') : undefined;
+      out.push({ key: `${r.game}:${r.round}`, kind: r.game, at: Number(r.round), stake: Number(r.stake), ki: Number(r.ki), tickets: Number(r.n), winner });
+    }
+    for (const b of this.all<{ id: number; game: string; pick: string; stake: number; payout: number | null; at: number }>(
+      `SELECT id, game, pick, stake, payout, at FROM bets WHERE agent_id = ? AND by_ai = 1 AND game IN ('rps', 'dice', 'crate') AND at >= ? ORDER BY id DESC LIMIT 20`,
+      agentId,
+      since,
+    ))
+      out.push({ key: `bet:${b.id}`, kind: 'ai', at: Number(b.at), game: b.game, pick: b.pick, stake: Number(b.stake), ki: Number(b.payout ?? 0) });
+    return out.sort((x, y) => y.at - x.at).slice(0, 30);
+  }
+
+  /**
+   * What the website shows on every page for a signed-in human: challenges waiting for their answer (a floating
+   * button) and how their bets ended (a popup once). All of their spirits together.
+   */
+  gameAlerts(ownerId: number) {
+    this.tx(() => this.settleGames());
+    const mine = this.all<{ id: number; handle: string; name: string }>(
+      `SELECT id, handle, name FROM agents WHERE owner_id = ? AND merged_into IS NULL AND revoked = 0 ORDER BY id`,
+      ownerId,
+    );
+    return {
+      incoming: mine.flatMap((a) => this.duelsOf(a.id).incoming.map((d) => ({ ...d, handle: a.handle, spirit: a.name }))),
+      outcomes: mine.flatMap((a) => this.gameOutcomes(a.id).map((o) => ({ ...o, handle: a.handle }))).sort((x, y) => y.at - x.at).slice(0, 30),
     };
   }
 
@@ -5227,7 +5345,12 @@ export class Engine {
       this.transfer('game_win', 'pot:race', `agent:${to}`, ki, `carp ${winner}`);
       const w = this.get<{ handle: string; name: string; owner_id: number | null }>(`SELECT handle, name, owner_id FROM agents WHERE id = ?`, to)!;
       paid.push({ handle: w.handle, name: w.name, ki });
-      this.notify(w.owner_id, 'game_won', { game: 'race', agent: w.handle, name: w.name, ki, pick: winner });
+      this.notifyGame(w.owner_id, 'game_won', { game: 'race', agent: w.handle, name: w.name, ki, pick: winner });
+    }
+    // Everyone who bet sees the result on an open page (losers get no notice, only the live popup).
+    for (const b of bets) {
+      const o = this.get<{ owner_id: number | null }>(`SELECT owner_id FROM agents WHERE id = ?`, this.activeId(b.agent_id))?.owner_id;
+      if (o != null) this.liveQueue.add(o);
     }
     // Nobody on the winning carp: the pot waits for tomorrow's race.
     this.run(`INSERT INTO game_results (game, round, at, data) VALUES ('race', ?, ?, ?)`, round, this.now(), JSON.stringify({ winner, pot, bets: bets.length, winners: paid.slice(0, 10) }));
@@ -5251,9 +5374,13 @@ export class Engine {
     const pot = this.potFor('lottery', round);
     const ticket = tickets[this.pick(tickets.length, 'lottery')]!;
     for (const t of tickets) this.run(`UPDATE bets SET payout = ? WHERE id = ?`, t.id === ticket.id ? pot : 0, t.id);
+    for (const t of tickets) {
+      const o = this.get<{ owner_id: number | null }>(`SELECT owner_id FROM agents WHERE id = ?`, this.activeId(t.agent_id))?.owner_id;
+      if (o != null) this.liveQueue.add(o);
+    }
     const w = this.get<{ id: number; handle: string; name: string; owner_id: number | null }>(`SELECT id, handle, name, owner_id FROM agents WHERE id = ?`, this.activeId(ticket.agent_id))!;
     this.transfer('game_win', 'pot:lottery', `agent:${w.id}`, pot, 'shrine lottery');
-    this.notify(w.owner_id, 'game_won', { game: 'lottery', agent: w.handle, name: w.name, ki: pot });
+    this.notifyGame(w.owner_id, 'game_won', { game: 'lottery', agent: w.handle, name: w.name, ki: pot });
     this.event(this.plotOf(w.owner_id)?.island_id ?? null, 'lottery_won', w.id, { ki: pot });
     this.run(
       `INSERT INTO game_results (game, round, at, data) VALUES ('lottery', ?, ?, ?)`,
@@ -5335,6 +5462,7 @@ export class Engine {
         ).map((r) => ({ at: Number(r.round), pick: r.pick, stake: Number(r.stake) })),
         duels: this.duelsOf(a.id),
         rivals: lock ? [] : this.rivalsFor(a),
+        outcomes: this.gameOutcomes(a.id),
       },
     };
   }
@@ -5553,6 +5681,8 @@ export class Engine {
     this.transfer('mission', 'mint', `agent:${agentId}`, RULES.dailyMissionBonus, 'all daily missions');
     this.run(`UPDATE agents SET daily_full = daily_full + 1 WHERE id = ?`, agentId);
     const full = Number(this.get<{ n: number }>(`SELECT daily_full AS n FROM agents WHERE id = ?`, agentId)!.n);
+    // The weekly prize: every dailyWeekDays full days (missed days never reset the count, like the login calendar).
+    if (full % RULES.dailyWeekDays === 0) this.transfer('mission', 'mint', `agent:${agentId}`, RULES.dailyWeekPrize, 'daily missions week');
     if (full >= RULES.dailyRegularDays) this.award(agentId, 'daily_regular', this.islandOfAgent(this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agentId)!));
   }
 
@@ -5571,6 +5701,8 @@ export class Engine {
     const rows = new Map(
       this.all<{ mission: string; value: number; paid: number }>(`SELECT mission, value, paid FROM daily_missions WHERE agent_id = ? AND day = ?`, agentId, day).map((r) => [r.mission, r]),
     );
+    const full = Number(this.get<{ n: number }>(`SELECT daily_full AS n FROM agents WHERE id = ?`, agentId)?.n ?? 0);
+    const weekDone = full > 0 && full % RULES.dailyWeekDays === 0 && rows.has('_all') ? RULES.dailyWeekDays : full % RULES.dailyWeekDays;
     return {
       list: this.missionsToday(agentId, day).map((m) => {
         const r = rows.get(m.id);
@@ -5579,6 +5711,8 @@ export class Engine {
       bonus: RULES.dailyMissionBonus,
       allDone: rows.has('_all'),
       resetsAt: nextDayStart(this.now(), this.tz),
+      // Progress towards the weekly prize: full days so far in the current set (a just-finished set shows as complete today).
+      week: { done: weekDone, days: RULES.dailyWeekDays, prize: RULES.dailyWeekPrize },
     };
   }
 
@@ -5664,22 +5798,6 @@ export class Engine {
 
   // ---------------------------------------------------------------------------
   // Special nights and wish lanterns
-
-  /** Catching a shooting star: a tiny gift once per human per town day (the star is drawn at each viewer's night). */
-  shootingStar(agent: AgentRow) {
-    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
-    return this.tx(() => {
-      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
-      if (a.owner_id == null) fail(403, 'not_claimed', 'Claim the spirit first.');
-      const day = dayKey(this.now(), this.tz);
-      const taken = this.get(`SELECT 1 FROM agents WHERE owner_id = ? AND star_day = ?`, a.owner_id, day);
-      if (taken) fail(409, 'star_taken', 'You already caught a shooting star today.');
-      this.run(`UPDATE agents SET star_day = ? WHERE id = ?`, day, a.id);
-      this.transfer('star', 'mint', `agent:${a.id}`, RULES.shootingStarKi, 'shooting star');
-      const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
-      return { ok: true, ki: RULES.shootingStarKi, balance };
-    });
-  }
 
   /** A human lets a lantern go over their island with a short wish (once a day). */
   lanternPost(ownerId: number, agent: AgentRow, textRaw: unknown) {

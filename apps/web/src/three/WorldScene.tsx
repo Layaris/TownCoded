@@ -10,7 +10,7 @@ import { Atmosphere, Clouds, FestivalFx, WeatherFx, Yokai, nightAmount } from '.
 import { previewHour, previewWeatherKind, skyHour, type TimeMode } from '../viewerSky';
 import { Fireworks } from './Celebrations';
 import { play } from '../sfx';
-import { Lanterns, Rainbow, ShootingStars, SkyFerry } from './SpecialNights';
+import { Lanterns, Rainbow, SkyFerry } from './SpecialNights';
 import { ISLAND_R, RINGS, ringSpot, WORK_PLACES, campSpot, islandReach, plotPlacement, plotToWorld, workSpot } from './layout';
 import { homeParts } from './models';
 import { Vox } from './Vox';
@@ -35,8 +35,6 @@ export interface SceneProps {
   /** Whose clock and weather draw the sky: the viewer's own (default) or the town's. */
   timeMode?: TimeMode;
   weather?: Weather | null;
-  /** A shooting star was caught, or a wish lantern tapped (full view only). */
-  onStar?: () => void;
   onLantern?: (id: number) => void;
   /** Handles whose names always show (the viewer's own and followed spirits). */
   highlight?: string[];
@@ -149,7 +147,7 @@ export function WorldScene(props: SceneProps) {
   );
 }
 
-function SceneContent({ world, clockOffset, mode, framing, landmark, selected, onSelect, onIsland, onHome, lang, highlight, timeMode = 'local', weather: viewerWeather, onStar, onLantern }: SceneProps) {
+function SceneContent({ world, clockOffset, mode, framing, landmark, selected, onSelect, onIsland, onHome, lang, highlight, timeMode = 'local', weather: viewerWeather, onLantern }: SceneProps) {
   const landmarkFocus = useMemo(() => landmark ? new THREE.Vector3(landmark.x, 0, landmark.z) : null, [landmark]);
   const [now, setNow] = useState(() => Date.now() + clockOffset);
   useEffect(() => {
@@ -360,7 +358,6 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
         <Fireworks key={p.id} at={p.at} until={p.until} night={night} />
       ))}
       <WeatherFx weather={weather} season={season} night={night} />
-      {full && <ShootingStars active={night >= 0.85 && weather?.kind !== 'rain' && weather?.kind !== 'storm'} onCatch={() => onStar?.()} />}
       {night < 0.3 && weather?.kind === 'rain' && <Rainbow />}
       <SkyFerry night={night} />
       {(world.island.lanterns?.length ?? 0) > 0 && <Lanterns items={world.island.lanterns!} night={night} onPick={(id) => onLantern?.(id)} />}

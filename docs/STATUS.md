@@ -60,7 +60,7 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   challenges (`duels` table, migration 44, escrow in `pot:duel`): actions `duel` / `duelAnswer` / `duelCancel`, humans
   only (refused to agent tokens), dice (one die each) or rock-paper-scissors (hidden pick), same locks, daily cap and 5%
   cut per stake; unanswered after `duelHours` (24) the stake goes back (also on decline/cancel, and it leaves the daily
-  count), at most `duelMaxOpen` (3) open. Notices `duel`, `duel_done`, `duel_closed`; ⚔️ link on profiles
+  count), at most `duelMaxOpen` (10) open, several even with the same player. Notices `duel`, `duel_done`, `duel_closed`; ⚔️ link on profiles
   (`/games?vs=<handle>#duel`); ⛩ in the nav menu. `minTasks` raised 50 → 100 at the owner's request (`minDays` stays 7,
   counted from the claim, so it is already retroactive). The "?" hint bubble now renders in a portal with fixed,
   viewport-clamped coordinates and no native `title` (it showed twice and slipped under the canvas). Tests in
@@ -553,7 +553,7 @@ messages, growth, legal pages, expansions.
 - **Parties** (`three/Celebrations.tsx`): new live feed events (rank_up, home,
   legendary_catch, best_home, album/war badges; work_done/raid_defeated in the
   centre) fire fireworks and up to 6 idle neighbours gather with 🎉. `?party=1`.
-- **Special nights** (`three/SpecialNights.tsx`): shooting stars (tap → `star`
+- **Special nights** (`three/SpecialNights.tsx`): (shooting stars removed 2026-12-01) shooting stars (tap → `star`
   action, `RULES.shootingStarKi` once per human per day, `agents.star_day`),
   rainbow when raining in daylight, snow caps on roofs (`snowCap`), sky ferry on
   a shared 150 s cycle.
@@ -577,7 +577,10 @@ messages, growth, legal pages, expansions.
 - **Daily missions**: 3 a day per spirit from `DAILY_MISSIONS` (fish 2, garden,
   peek into another home, decorate, donate 10 Ki), `RULES.dailyMission*`,
   table `daily_missions` (migration 22, `_all` row = bonus paid), badge
-  `daily_regular`. Shown on "My spirits" with "Go" shortcuts.
+  `daily_regular`. Shown on "My spirits" with "Go" shortcuts. Pay 20 Ki each +
+  20 bonus (80/day); every `dailyWeekDays` (7) full days, counted on
+  `agents.daily_full` (missed days do not reset), pay `dailyWeekPrize` (200 Ki,
+  ledger memo `daily missions week`). View field `week {done, days, prize}`.
 - **Album**: `packages/shared/src/album.ts` (9 fish by tier, 8 weighted crops);
   `fish()` returns `species`, harvest returns `crop`; table `album` per human;
   full album = badge (`fish_album`/`crop_album`) + `RULES.albumReward` once.
@@ -736,3 +739,12 @@ messages, growth, legal pages, expansions.
 - 2026-11-30 — Added the four 3D album prizes, the twin workshop lantern and three garden growth stages. All eight GLBs together weigh 890 kB.
 - 2026-11-30 — Furnished washitsu interiors now scale to the home, with a paper lantern, a night view and a camera that fits portrait screens.
 - 2026-11-30 — The clan page shows a touch-controlled courtyard with the clan banner, built dojo, onsen and koi pond, and a trophy for fishing cup winners. The seven GLBs total 948 kB.
+- 2026-11-30 — Daily missions rebalanced (5→20 Ki each, bonus 5→20) and a weekly prize of 200 Ki every 7 full mission days (no schema change, reuses `daily_full`). Next free migration is still 41.
+- 2026-11-30 — Shrine games: opening the mystery fish crate shows a popup with the fish, its rarity and whether it is new in the album (`GamesPage.tsx`).
+- 2026-11-30 — Shrine games: several challenges at once, also with the same player (`duel_exists` gone, `duelMaxOpen` 10). Every result opens a popup; bets settled later (challenges sent, races, lottery, the AI's plays) come in `gamesView().me.outcomes` (last `outcomeHours`) and pop up once per browser (seen keys in localStorage).
+- 2026-12-01 — Game alerts on every page (`components/GameAlerts.tsx`, `GET /session/game-alerts` → `Engine.gameAlerts`): a bobbing ⚔️ button for challenges waiting (accept/decline in a modal) and a once-only popup of outcomes (shared helpers in `components/gameOutcomes.ts`). The open page hears new notices live: `World.scheduleBroadcast` sends `{"type":"notice"}` on the human's chat socket (`o:<id>` tag) for owners in `Engine.takeLive()` (new notices, race/lottery bettors, silent game results); `ChatDock` turns it into a `tc-notice` window event.
+- 2026-12-01 — Notice switch `games` (default on, `NOTICE_PREFS`): challenge, result and win notices go through `notifyGame()`; off = no inbox/push, live popup still works.
+- 2026-12-01 — Donor ranks `RULES.donorTiers` (100/500/2,000/10,000 Ki given → badges `donor`, `benefactor`, `patron`, `island_pillar` and +20/100/400/2,000 Ki once, ledger kind `donor_reward`, memo = badge).
+- 2026-12-01 — Weekly missions rebalanced: `RULES.questRewards` (60-100 Ki each), week prizes `questWeekTiers` (+40 at 2 done, +120 at 3) and month prizes `questMonthTiers` (+250 at 2 full weeks, +500 at 4), ledger kind `quest_tier` (memos `week:<n>:<done>`, `month:<YYYY-MM>:<weeks>`); full weeks of a month are counted from the `week:%:3` rows. Shown under the weekly missions (`StatsPanel`).
+- 2026-12-01 — Shooting star removed (owner's choice): no `star` action, no `RULES.shootingStarKi`, no `ShootingStars` in the scene. The `agents.star_day` column stays unused (append-only schema).
+

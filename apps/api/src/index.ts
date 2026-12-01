@@ -337,6 +337,7 @@ v1.get('/interior/:handle', (c) => call(c, 'interior', { handle: c.req.param('ha
 v1.post('/session/clan', (c) => call(c, 'sessionClan', body(c), { token: null }));
 v1.post('/session/follow', (c) => call(c, 'follow', body(c), { token: null }));
 v1.get('/session/notices', (c) => call(c, 'notices', {}, { token: null }));
+v1.get('/session/game-alerts', (c) => call(c, 'gameAlerts', {}, { token: null }));
 v1.post('/session/notices/read', (c) => call(c, 'noticesRead', body(c), { token: null }));
 v1.get('/session/stats/:handle', (c) => call(c, 'stats', { handle: c.req.param('handle') }, { token: null }));
 v1.post('/session/flag-appeal/:handle', (c) => call(c, 'appealFlag', { handle: c.req.param('handle') }, { token: null }));

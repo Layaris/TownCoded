@@ -122,6 +122,7 @@ export function ChatDock({ inToolbar = false }: { inToolbar?: boolean }) {
           setMsgs(m.messages ?? []);
           setYou(m.you ?? '');
         } else if (m.type === 'chat' && m.message) addMessage(m.message);
+        else if (m.type === 'notice') window.dispatchEvent(new Event('tc-notice'));
         else if (m.type === 'chat_remove') setMsgs((x) => x.filter((y) => y.id !== m.id));
       };
       sock.onclose = (ev) => {

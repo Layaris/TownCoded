@@ -3,6 +3,8 @@ import { ALBUM_BY_ID, RULES } from '@towncoded/shared';
 import { api, ApiError, type SessionInfo } from '../api';
 import { duration, fmt, useLang } from '../i18n';
 import { askConfirm } from '../components/ConfirmHost';
+import { Modal } from '../components/Modal';
+import { CARP_ICON, RPS_ICON, showMoves, type Outcome } from '../components/gameOutcomes';
 
 interface Named {
   handle: string;
@@ -47,11 +49,10 @@ interface Games {
       outgoing: { id: number; game: string; stake: number; to: Named; pick: string; expiresAt: number }[];
     };
     rivals?: Named[];
+    outcomes?: Outcome[];
   } | null;
 }
 
-const CARP_ICON: Record<string, string> = { aka: '🔴', ki: '🟡', ao: '🔵', shiro: '⚪', kuro: '⚫' };
-const RPS_ICON: Record<string, string> = { rock: '✊', paper: '✋', scissors: '✌️' };
 const RPS = ['rock', 'paper', 'scissors'] as const;
 const QUICK = [10, 20, 50, 100];
 const pct = (p: number) => `${Math.round(p * 1000) / 10}%`;
@@ -64,10 +65,6 @@ const countdown = (ms: number) => {
   return d > 0 ? `${d}d ${hms}` : hms;
 };
 /** "rock-scissors" → "✊ – ✌️", "5-3" → "🎲 5 – 3". */
-const showMoves = (game: string, shown: string) => {
-  const [x, y] = shown.split('-');
-  return game === 'rps' ? `${RPS_ICON[x ?? ''] ?? x} – ${RPS_ICON[y ?? ''] ?? y}` : `🎲 ${x} – ${y}`;
-};
 
 /** One stake per game: quick buttons and a number field (the minimum is the rules' minimum bet). */
 function Stake({ value, onChange, label, disabled }: { value: string; onChange: (v: string) => void; label: string; disabled?: boolean }) {
@@ -114,6 +111,10 @@ export default function GamesPage() {
   const [handle, setHandle] = useState<string | null>(null);
   const [data, setData] = useState<Games | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  // The crate result also opens a popup: the status line sits at the top of the page, far from the crate button.
+  const [crateWon, setCrateWon] = useState<{ species: string; isNew: boolean } | null>(null);
+  // Every result opens a popup, so the player always learns how a bet ended wherever they are on the page.
+  const [popup, setPopup] = useState<string | null>(null);
   const [stakes, setStakes] = useState<Record<string, string>>({});
   const [carp, setCarp] = useState<string>(g.raceCarps[0]);
   const [raceDay, setRaceDay] = useState(0);
@@ -144,6 +145,7 @@ export default function GamesPage() {
     return () => clearInterval(id);
   }, []);
 
+
   const stakeOf = (game: string) => stakes[game] ?? String(g.minBet);
   const setStake = (game: string) => (v: string) => setStakes((s) => ({ ...s, [game]: v }));
   const n = (game: string) => Number(stakeOf(game)) || 0;
@@ -154,10 +156,14 @@ export default function GamesPage() {
     setBusy(true);
     try {
       const r = await api.post<Record<string, unknown>>('/session/act', { handle, ...body });
-      setMsg(done(r));
+      const text = done(r);
+      setMsg(text);
+      if (r.game !== 'crate') setPopup(text);
       void load(handle);
     } catch (e) {
-      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      const text = e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error;
+      setMsg(text);
+      setPopup(text);
       // A race closed or a lock changed meanwhile: show the current options.
       if (e instanceof ApiError && (e.code === 'race_closed' || e.code === 'bad_race' || e.code === 'locked')) {
         setRaceDay(0);
@@ -181,6 +187,7 @@ export default function GamesPage() {
       case 'race':
         return x.betPlacedFor(x.carps[String(r.pick)] ?? String(r.pick), raceLabel(Number(r.raceAt)));
       case 'crate': {
+        setCrateWon({ species: String(r.species), isNew: Boolean(r.isNew) });
         const f = ALBUM_BY_ID.get(String(r.species));
         return x.crateGot(f ? `${f.icon} ${f.name[lang]}` : String(r.species), Boolean(r.isNew));
       }
@@ -269,6 +276,35 @@ export default function GamesPage() {
           </div>
         )}
         {me && !me.lock && <span style={{ fontSize: 14 }}>🎯 {x.todayLeft(me.staked, g.dailyCap)}</span>}
+        {popup && !crateWon && (
+          <Modal title={`⛩ ${x.resultTitle}`} onClose={() => setPopup(null)}>
+            <div className="stack" style={{ alignItems: 'center', textAlign: 'center', gap: 12, padding: '8px 0' }}>
+              <p style={{ margin: 0, fontSize: 17 }}>{popup}</p>
+              <button className="btn primary" onClick={() => setPopup(null)}>
+                {t.world.close}
+              </button>
+            </div>
+          </Modal>
+        )}
+        {crateWon && (
+          <Modal title={`📦 ${x.crateOpened}`} onClose={() => setCrateWon(null)}>
+            {(() => {
+              const f = ALBUM_BY_ID.get(crateWon.species);
+              return (
+                <div className="stack" style={{ alignItems: 'center', textAlign: 'center', gap: 8, padding: '8px 0' }}>
+                  <span aria-hidden="true" style={{ fontSize: 64, lineHeight: 1 }}>{f?.icon ?? '🐟'}</span>
+                  <b style={{ fontSize: 20 }}>{f?.name[lang] ?? crateWon.species}</b>
+                  {f && <span className="faint">{x.crateTier[Math.min(f.tier, x.crateTier.length - 1)]}</span>}
+                  {crateWon.isNew && <span className="ki">✨ {x.crateNew}</span>}
+                  <span className="dim" style={{ fontSize: 13 }}>{x.crateWhere}</span>
+                  <button className="btn primary" onClick={() => setCrateWon(null)}>
+                    {x.crateOk}
+                  </button>
+                </div>
+              );
+            })()}
+          </Modal>
+        )}
         {msg && (
           <p className="panel" role="status" style={{ padding: 10, margin: 0 }}>
             {msg}

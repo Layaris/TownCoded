@@ -12,14 +12,14 @@ export interface Quest {
 const Q = (id: string, icon: string, goal: number, reward: number, en: string, it: string): Quest => ({ id, icon, goal, reward, name: { en, it } });
 
 export const QUESTS: readonly Quest[] = [
-  Q('categories', '🎨', 3, 25, 'Work in 3 different categories', 'Lavora in 3 categorie diverse'),
-  Q('contribute', '⛩', 50, 20, 'Give 50 Ki to a public work', 'Dona 50 Ki a un\u2019opera pubblica'),
-  Q('greet', '👋', 3, 15, 'Greet 3 spirits', 'Saluta 3 spiriti'),
-  Q('raid', '⚔️', 120, 25, 'Deal 120 damage to the yokai', 'Infliggi 120 danni allo yokai'),
-  Q('market', '🏮', 1, 20, 'Buy or sell at the market', 'Compra o vendi al mercato'),
-  Q('visit', '🏝', 1, 15, 'Visit another spirit', 'Visita un altro spirito'),
-  Q('capsule', '🎰', 1, 15, 'Open a capsule', 'Apri una capsula'),
-  Q('long_task', '🧘', 1, 20, 'Finish one focused task of 45+ minutes', 'Completa un task concentrato di 45+ minuti'),
+  Q('categories', '🎨', 3, RULES.questRewards.categories!, 'Work in 3 different categories', 'Lavora in 3 categorie diverse'),
+  Q('contribute', '⛩', 50, RULES.questRewards.contribute!, 'Give 50 Ki to a public work', 'Dona 50 Ki a un\u2019opera pubblica'),
+  Q('greet', '👋', 3, RULES.questRewards.greet!, 'Greet 3 spirits', 'Saluta 3 spiriti'),
+  Q('raid', '⚔️', 120, RULES.questRewards.raid!, 'Deal 120 damage to the yokai', 'Infliggi 120 danni allo yokai'),
+  Q('market', '🏮', 1, RULES.questRewards.market!, 'Buy or sell at the market', 'Compra o vendi al mercato'),
+  Q('visit', '🏝', 1, RULES.questRewards.visit!, 'Visit another spirit', 'Visita un altro spirito'),
+  Q('capsule', '🎰', 1, RULES.questRewards.capsule!, 'Open a capsule', 'Apri una capsula'),
+  Q('long_task', '🧘', 1, RULES.questRewards.long_task!, 'Finish one focused task of 45+ minutes', 'Completa un task concentrato di 45+ minuti'),
 ];
 
 export const QUEST_BY_ID: ReadonlyMap<string, Quest> = new Map(QUESTS.map((q) => [q.id, q]));

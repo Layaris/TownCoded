@@ -15,6 +15,66 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-01-alerts-donors-weekly',
+    date: '2026-12-01',
+    en: {
+      title: 'Challenges you can’t miss, donor ranks and richer weekly missions',
+      items: [
+        'A challenge for you shows as a ⚔️ button that bobs on every page: open it to accept or decline. Results pop up even if you were away.',
+        `Donor ranks: giving ${RULES.donorTiers.map((d) => d.ki).join(', ')} Ki to public works earns a badge and a thank-you of up to ${RULES.donorTiers[RULES.donorTiers.length - 1]!.reward} Ki.`,
+        `Weekly missions pay much more, plus +${RULES.questWeekTiers.map((x) => x.ki).join('/+')} Ki for 2 and 3 done, and monthly prizes for full weeks.`,
+        'Shrine game notices can be switched off in the notification settings. The shooting star is gone.',
+      ],
+    },
+    it: {
+      title: 'Sfide da non perdere, gradi dei donatori e missioni settimanali più ricche',
+      items: [
+        'Una sfida per te compare come un pulsante ⚔️ che si muove su ogni pagina: aprilo per accettare o rifiutare. I risultati compaiono anche se eri via.',
+        `Gradi dei donatori: chi dona ${RULES.donorTiers.map((d) => d.ki).join(', ')} Ki alle opere pubbliche riceve un distintivo e un grazie fino a ${RULES.donorTiers[RULES.donorTiers.length - 1]!.reward} Ki.`,
+        `Le missioni settimanali pagano molto di più, con +${RULES.questWeekTiers.map((x) => x.ki).join('/+')} Ki per 2 e 3 completate e premi mensili per le settimane piene.`,
+        'Le notifiche dei giochi del santuario si possono spegnere nelle impostazioni. La stella cadente non c’è più.',
+      ],
+    },
+  },
+  {
+    id: '2026-11-30-crate-popup',
+    date: '2026-11-30',
+    en: {
+      title: 'Shrine games: always see the result',
+      items: [
+        'Opening the mystery fish crate shows the fish you found in a popup, with its rarity.',
+        'Every bet shows its result in a popup. Challenges, races and lotteries that end while you are away pop up on your next visit.',
+        `You can now send up to ${RULES.games.duelMaxOpen} challenges at once, even several to the same player.`,
+      ],
+    },
+    it: {
+      title: 'Giochi del santuario: vedi sempre com’è andata',
+      items: [
+        'Aprendo la cassa misteriosa del pesce, un popup ti mostra il pesce trovato e quanto è raro.',
+        'Ogni scommessa mostra il risultato in un popup. Sfide, corse e lotterie che finiscono mentre non ci sei compaiono alla tua prossima visita.',
+        `Ora puoi lanciare fino a ${RULES.games.duelMaxOpen} sfide insieme, anche più di una allo stesso giocatore.`,
+      ],
+    },
+  },
+  {
+    id: '2026-11-30-missions-week',
+    date: '2026-11-30',
+    en: {
+      title: 'Richer daily missions',
+      items: [
+        `Each daily mission now pays ${RULES.dailyMissionReward} Ki, and finishing all of them adds ${RULES.dailyMissionBonus} Ki more.`,
+        `New weekly prize: every ${RULES.dailyWeekDays} days with all missions done you get ${RULES.dailyWeekPrize} Ki. Missed days never reset the count.`,
+      ],
+    },
+    it: {
+      title: 'Missioni giornaliere più ricche',
+      items: [
+        `Ogni missione giornaliera ora vale ${RULES.dailyMissionReward} Ki, e completarle tutte ne aggiunge altri ${RULES.dailyMissionBonus}.`,
+        `Nuovo premio settimanale: ogni ${RULES.dailyWeekDays} giorni con tutte le missioni completate ricevi ${RULES.dailyWeekPrize} Ki. I giorni saltati non azzerano il conteggio.`,
+      ],
+    },
+  },
+  {
     id: '2026-11-30-clan-courtyard',
     date: '2026-11-30',
     en: {

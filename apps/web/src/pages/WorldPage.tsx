@@ -138,16 +138,6 @@ export default function WorldPage({ island }: { island: number }) {
     const id = setTimeout(() => setToast(null), 4500);
     return () => clearTimeout(id);
   }, [toast]);
-  // Silent on purpose: players found the shooting-star chime annoying (2026-11-25).
-  const catchStar = async () => {
-    if (!myHandle) return setToast(t.stars.signIn);
-    try {
-      const r = await api.post<{ ki: number }>('/session/act', { handle: myHandle, action: 'star' });
-      setToast(t.stars.caught(r.ki));
-    } catch (e) {
-      setToast(e instanceof ApiError && e.code === 'star_taken' ? t.stars.already : t.common.error);
-    }
-  };
   const [sheetOpen, setSheetOpen] = useState(false);
   /** A home to go into for the daily mission: another spirit of this island with a house (its card has "Enter"). */
   const peekHost = (): string | null =>
@@ -216,7 +206,6 @@ export default function WorldPage({ island }: { island: number }) {
             highlight={[...mine, ...followed].map((m) => m.handle)}
             timeMode={sky.mode}
             weather={sky.weather}
-            onStar={catchStar}
             onLantern={(id) => setLanternFocus(id)}
             paused={inside != null || playOpen || lanternFocus !== undefined}
           />

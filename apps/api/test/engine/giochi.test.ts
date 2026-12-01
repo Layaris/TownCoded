@@ -71,6 +71,8 @@ describe('shrine games: the safety rules', () => {
     const before = treasury();
     ctx.engine.playGame(s.agent(), 'rps', { pick: 'rock', stake: 40 }, true);
     expect(treasury() - before).toBe(Math.ceil(40 * G.houseCut));
+    // What the AI played reaches its human as an outcome; the human's own plays do not (they see them at once).
+    expect(ctx.engine.gamesView(s.agent()).me!.outcomes).toEqual([expect.objectContaining({ kind: 'ai', game: 'rps', pick: 'rock', stake: 40 })]);
     expect(code(() => ctx.engine.playGame(s.agent(), 'rps', { pick: 'rock', stake: 20 }, true))).toBe('ai_bet_cap');
     // The human's own plays count in the same daily cap.
     ctx.engine.playGame(s.agent(), 'rps', { pick: 'rock', stake: G.dailyCap - 40 }, false);
@@ -126,6 +128,9 @@ describe('shrine games: the carp race', () => {
     expect(ctx.engine.notices(b.ownerId).notices.some((n) => n.type === 'game_won')).toBe(true);
     const result = ctx.engine.gamesView(null).results[0]!;
     expect(result).toMatchObject({ game: 'race', winner: 'aka', pot, bets: 3 });
+    // Each bettor gets the evening's result as an outcome (the website pops it up once).
+    expect(ctx.engine.gamesView(c.agent()).me!.outcomes).toEqual([expect.objectContaining({ kind: 'race', winner: 'aka', stake: 40, ki: 0 })]);
+    expect(ctx.engine.gamesView(a.agent()).me!.outcomes[0]).toMatchObject({ kind: 'race', ki: won(ctx, a) });
     // The rounding dust stays for tomorrow; nobody bets on the winner tomorrow: everything rolls over.
     const dust = pot - won(ctx, a) - won(ctx, b);
     ctx.engine.playGame(c.agent(), 'race', { pick: 'ki', stake: 20 }, false);
@@ -214,7 +219,6 @@ describe('shrine games: one-to-one challenges', () => {
     expect(code(() => ctx.engine.duelCreate(a.agent(), { to: b.handle, game: 'rps', stake: 50, pick: 'lizard' }))).toBe('bad_pick');
     expect(code(() => ctx.engine.duelCreate(young.agent(), { to: a.handle, game: 'rps', stake: 50, pick: 'rock' }))).toBe('games_locked');
     const { duel } = ctx.engine.duelCreate(a.agent(), { to: b.handle, game: 'rps', stake: 50, pick: 'rock' });
-    expect(code(() => ctx.engine.duelCreate(b.agent(), { to: a.handle, game: 'dice', stake: 20 }))).toBe('duel_exists');
     expect(a.agent().balance).toBe(a0 - 50);
     expect(pending(ctx)).toBe(50);
     expect(ctx.engine.notices(b.ownerId).notices.some((n) => n.type === 'duel')).toBe(true);
@@ -234,6 +238,27 @@ describe('shrine games: one-to-one challenges', () => {
     expect(ctx.engine.gamesView(null).results[0]).toMatchObject({ game: 'duel', kind: 'rps', winner: a.handle });
     expect(ctx.engine.gamesView(b.agent()).me).toMatchObject({ staked: 50 });
     expect(code(() => ctx.engine.duelAnswer(b.agent(), duel, true, 'rock'))).toBe('duel_closed');
+    healthy(ctx);
+  });
+
+  it('several challenges at once with the same player, and the challenger sees every result', () => {
+    const ctx = setup({ duel_from: 5, duel_to: 0 });
+    const a = spirit(ctx, 'Many Bets');
+    const b = spirit(ctx, 'Same Rival', 'gemini');
+    for (const s of [a, b]) grown(ctx, s);
+    const one = ctx.engine.duelCreate(a.agent(), { to: b.handle, game: 'dice', stake: 20 });
+    const two = ctx.engine.duelCreate(a.agent(), { to: b.handle, game: 'rps', stake: 20, pick: 'rock' });
+    const back = ctx.engine.duelCreate(b.agent(), { to: a.handle, game: 'dice', stake: 20 });
+    expect(ctx.engine.gamesView(b.agent()).me!.duels.incoming.map((d) => d.id).sort()).toEqual([one.duel, two.duel].sort());
+    ctx.engine.duelAnswer(b.agent(), one.duel, true, null);
+    ctx.engine.duelAnswer(b.agent(), two.duel, true, 'paper');
+    ctx.engine.duelAnswer(a.agent(), back.duel, false, null);
+    const outcomes = ctx.engine.gamesView(a.agent()).me!.outcomes;
+    expect(outcomes.find((o) => o.key === `duel:${one.duel}`)).toMatchObject({ kind: 'duel', result: 'won', ki: 2 * net(20), rival: 'Same Rival' });
+    expect(outcomes.find((o) => o.key === `duel:${two.duel}`)).toMatchObject({ kind: 'duel', result: 'lost', ki: 0 });
+    expect(ctx.engine.gamesView(b.agent()).me!.outcomes.find((o) => o.key === `duel:${back.duel}`)).toMatchObject({ status: 'declined', ki: 20 });
+    ctx.clock.advance((G.outcomeHours + 1) * HOUR);
+    expect(ctx.engine.gamesView(a.agent()).me!.outcomes.some((o) => o.kind === 'duel')).toBe(false);
     healthy(ctx);
   });
 
@@ -264,7 +289,9 @@ describe('shrine games: one-to-one challenges', () => {
     const one = ctx.engine.duelCreate(a.agent(), { to: b.handle, game: 'dice', stake: 30 });
     const two = ctx.engine.duelCreate(a.agent(), { to: c.handle, game: 'dice', stake: 30 });
     ctx.engine.duelCreate(a.agent(), { to: d.handle, game: 'rps', stake: 30, pick: 'paper' });
+    for (let i = 3; i < G.duelMaxOpen; i++) ctx.engine.duelCreate(a.agent(), { to: d.handle, game: 'dice', stake: 10 });
     expect(code(() => ctx.engine.duelCreate(a.agent(), { to: e.handle, game: 'dice', stake: 30 }))).toBe('duel_max');
+    for (let i = 3; i < G.duelMaxOpen; i++) ctx.engine.duelCancel(a.agent(), ctx.engine.gamesView(a.agent()).me!.duels.outgoing[0]!.id);
     expect(ctx.engine.gamesView(a.agent()).me).toMatchObject({ staked: 90 });
     ctx.engine.duelAnswer(b.agent(), one.duel, false, null);
     expect(ctx.engine.notices(a.ownerId).notices.find((n) => n.type === 'duel_closed')?.data).toMatchObject({ status: 'declined', rival: 'Busy Player' });

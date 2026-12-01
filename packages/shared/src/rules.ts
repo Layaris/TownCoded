@@ -265,10 +265,12 @@ export const RULES = {
     /**
      * One-to-one challenges between two spirits (dice or rock-paper-scissors): both stakes wait in escrow, the winner
      * takes both after the cut (a draw gives each their stake back after the cut). Same locks and daily cap as the other
-     * games. An unanswered challenge expires after `duelHours` and its stake goes back; at most `duelMaxOpen` open at once.
+     * games. An unanswered challenge expires after `duelHours` and its stake goes back; at most `duelMaxOpen` open at once, several even with the same player.
      */
     duelHours: 24,
-    duelMaxOpen: 3,
+    duelMaxOpen: 10,
+    /** Results of one's bets settled later (challenges, races, lottery, the AI's plays) shown as a popup for this long. */
+    outcomeHours: 48,
     /** Mystery fish crate: a fish for the album and aquarium, odds by tier. */
     crateKi: 30,
     crateOdds: [60, 30, 9, 1],
@@ -379,6 +381,20 @@ export const RULES = {
   consistencyRewards: [20, 30],
   /** Weekly missions: how many each spirit gets. */
   questsPerWeek: 3,
+  /**
+   * Weekly missions are the important ones: each pays `questRewards[id]` Ki, and the week pays more as more of them are
+   * done (`questWeekTiers`: Ki added when the count reaches `done`). Every week with all of them done counts for the
+   * month: `questMonthTiers` pay when the calendar month reaches that many full weeks.
+   */
+  questRewards: { categories: 100, contribute: 80, greet: 60, raid: 100, market: 80, visit: 60, capsule: 60, long_task: 80 } as Record<string, number>,
+  questWeekTiers: [
+    { done: 2, ki: 40 },
+    { done: 3, ki: 120 },
+  ],
+  questMonthTiers: [
+    { weeks: 2, ki: 250 },
+    { weeks: 4, ki: 500 },
+  ],
 
   /** Social. */
   giftMinAgeDays: 7,
@@ -530,18 +546,31 @@ export const RULES = {
   goldCropKi: [150, 170, 190, 210, 230, 250, 270, 290, 310, 330],
 
   // --- Daily missions (small things to do from the website, never about working more) and the album.
+  // A full day of missions takes a few minutes and pays 3 × 20 + 20 = 80 Ki: well under fishing (~455), the garden (~300)
+  // or a day of AI work (~327), so it never replaces playing or working, but it is worth coming back for.
   dailyMissions: 3,
-  dailyMissionReward: 5,
+  dailyMissionReward: 20,
   /** Extra Ki when all of the day's missions are done. */
-  dailyMissionBonus: 5,
+  dailyMissionBonus: 20,
+  /**
+   * Donor ranks: total Ki a spirit gave to public works. Each rank gives its badge and, once, `reward` Ki as a thank
+   * you (about a fifth of the step), so generous players get something back without donations becoming a profit.
+   */
+  donorTiers: [
+    { ki: 100, badge: 'donor', reward: 20 },
+    { ki: 500, badge: 'benefactor', reward: 100 },
+    { ki: 2000, badge: 'patron', reward: 400 },
+    { ki: 10000, badge: 'island_pillar', reward: 2000 },
+  ],
+  /** Weekly prize: every `dailyWeekDays` days with all missions done (not necessarily in a row) pay `dailyWeekPrize` Ki. */
+  dailyWeekDays: 7,
+  dailyWeekPrize: 200,
   /** Full days needed for the "Every day" badge. */
   dailyRegularDays: 7,
   /** One-time Ki for completing the fish album or the harvest album. */
   albumReward: 50,
 
   // --- Special nights and wish lanterns (visual, with a tiny gift).
-  /** Ki for catching a shooting star (once per human per town day). */
-  shootingStarKi: 3,
   lanternsPerDay: 1,
   /** How long a lantern floats over the island. */
   lanternHours: 24,
@@ -632,9 +661,9 @@ export function workWeight(pinged: number, legacy: number): number {
  * push on). `ai_done` is the older "an AI finished a task" switch (owners.notify_tasks), the rest live in
  * owners.notify_prefs. Defaults keep what players had before (garden on) and leave the chattier ones off.
  */
-export const NOTICE_PREFS = ['ai_done', 'ai_stop', 'fish', 'garden', 'expedition'] as const;
+export const NOTICE_PREFS = ['ai_done', 'ai_stop', 'fish', 'garden', 'expedition', 'games'] as const;
 export type NoticePref = (typeof NOTICE_PREFS)[number];
-export const NOTICE_DEFAULTS: Record<NoticePref, boolean> = { ai_done: false, ai_stop: false, fish: false, garden: true, expedition: true };
+export const NOTICE_DEFAULTS: Record<NoticePref, boolean> = { ai_done: false, ai_stop: false, fish: false, garden: true, expedition: true, games: true };
 
 /**
  * Credits in a hook usage report: `{ opus: [input, cacheWrite, cacheRead, output], sonnet: [...], ... }`.

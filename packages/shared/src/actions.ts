@@ -55,4 +55,4 @@ export const ACTIONS: readonly ActionInfo[] = [
 ];
 
 /** Actions only a person can do (refused to agent tokens). */
-export const HUMAN_ACTIONS: readonly string[] = ['star', 'aiBets', 'duel', 'duelAnswer', 'duelCancel'];
+export const HUMAN_ACTIONS: readonly string[] = ['aiBets', 'duel', 'duelAnswer', 'duelCancel'];

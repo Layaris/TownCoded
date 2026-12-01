@@ -265,6 +265,34 @@ describe('daily missions and the album', () => {
     expect(ctx.engine.verifyChain(true).ok).toBe(true);
   });
 
+  it('pays the weekly prize every few full days, without resetting on a missed day', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Weekly');
+    const eng = ctx.engine as unknown as { tx: (f: () => void) => void; missionBump: (id: number, m: string, by: number) => void };
+    const ledger = (memo: string) =>
+      Number(
+        ctx.storage.sql.exec<{ s: number }>(`SELECT COALESCE(SUM(amount), 0) AS s FROM ledger WHERE kind = 'mission' AND memo = ?`, memo).toArray()[0]!.s,
+      );
+    const finishToday = () => {
+      for (const m of ctx.engine.dailyMissions(s.agent().id).list) eng.tx(() => eng.missionBump(s.agent().id, m.id, m.goal));
+    };
+    for (let d = 1; d < RULES.dailyWeekDays; d++) {
+      finishToday();
+      expect(ctx.engine.dailyMissions(s.agent().id).week.done).toBe(d);
+      ctx.clock.advance(DAY * (d === 3 ? 2 : 1)); // a missed day in the middle keeps the count
+    }
+    expect(ledger('daily missions week')).toBe(0);
+    finishToday();
+    expect(ledger('daily missions week')).toBe(RULES.dailyWeekPrize);
+    expect(ctx.engine.dailyMissions(s.agent().id).week.done).toBe(RULES.dailyWeekDays);
+    ctx.clock.advance(DAY);
+    expect(ctx.engine.dailyMissions(s.agent().id).week.done).toBe(0);
+    finishToday();
+    expect(ledger('daily missions week')).toBe(RULES.dailyWeekPrize);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+    expect(ctx.engine.verifyChain(true).ok).toBe(true);
+  });
+
   it('records catches in the album and pays the full album once', () => {
     const ctx = setup();
     const s = spirit(ctx, 'Collector');
@@ -307,18 +335,6 @@ describe('rod and garden levels', () => {
 });
 
 describe('special nights and wish lanterns', () => {
-  it('a shooting star pays once per human per day', () => {
-    const ctx = setup();
-    const s = spirit(ctx, 'Stargazer');
-    const before = s.agent().balance;
-    expect(ctx.engine.shootingStar(s.agent()).ki).toBe(RULES.shootingStarKi);
-    expect(code(() => ctx.engine.shootingStar(s.agent()))).toBe('star_taken');
-    ctx.clock.advance(DAY);
-    ctx.engine.shootingStar(s.agent());
-    expect(s.agent().balance).toBe(before + 2 * RULES.shootingStarKi);
-    expect(ctx.engine.audit_supply().ok).toBe(true);
-  });
-
   it('lanterns: once a day, wishes never in the public snapshot, hidden by reports or by the owner', () => {
     const ctx = setup();
     const a = spirit(ctx, 'Wisher');

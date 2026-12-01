@@ -231,7 +231,7 @@ describe('agent flow', () => {
     expect((await req('/api/v1/activities', { headers: auth })).status).toBe(200);
     const cast = await req('/api/v1/act', { method: 'POST', json: { action: 'fish', step: 'cast' }, headers: auth });
     expect(cast.status).toBe(200);
-    const star = await req('/api/v1/act', { method: 'POST', json: { action: 'star' }, headers: auth });
+    const star = await req('/api/v1/act', { method: 'POST', json: { action: 'aiBets', cap: 10 }, headers: auth });
     expect(star.status).toBe(403);
     expect(((await star.json()) as { error: string }).error).toBe('humans_only');
     expect((await req('/api/v1/act', { method: 'POST', json: { action: 'nope' }, headers: auth })).status).toBe(400);

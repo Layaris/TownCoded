@@ -80,6 +80,11 @@ export function DailyMissions({ handle, refresh, onGo }: { handle: string; refre
       </ul>
       {why && <p className="dim" role="status" style={{ margin: 0, fontSize: 13 }}>{why}</p>}
       <p className="faint" style={{ margin: 0, fontSize: 12 }}>{data.allDone ? d.allDone(data.bonus) : d.bonus(data.bonus)}</p>
+      {data.week && (
+        <p className="faint" style={{ margin: 0, fontSize: 12 }}>
+          🗓️ {data.week.done >= data.week.days && data.allDone ? d.weekDone(data.week.prize) : d.week(data.week.done, data.week.days, data.week.prize)}
+        </p>
+      )}
     </div>
   );
 }
