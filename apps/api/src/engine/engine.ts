@@ -976,12 +976,14 @@ export class Engine {
   }
 
   /**
-   * Shrine game notices (a challenge, a result) follow the human's "games" switch. Switched off, the open website
-   * still hears about it (live popup), but nothing lands in the inbox or on the phone.
+   * Shrine game notices follow two switches of the human: "game_invites" when another player bets against them (a
+   * challenge, a blackjack invitation), "games" for the rest (results, closed tables, wins). Switched off, the open
+   * website still hears about it (live popup), but nothing lands in the inbox or on the phone.
    */
   private notifyGame(ownerId: number | null, type: string, data: Record<string, SqlValue | boolean>): void {
     if (ownerId == null) return;
-    if (this.notifyPrefs(ownerId).games) this.notify(ownerId, type, data);
+    const prefs = this.notifyPrefs(ownerId);
+    if (type === 'duel' || type === 'bj_invite' ? prefs.game_invites : prefs.games) this.notify(ownerId, type, data);
     else this.liveQueue.add(ownerId);
   }
 
@@ -5428,7 +5430,23 @@ export class Engine {
           .map((t) => ({ id: t.id, stake: t.stake, from: t.from, status: t.status, handle: a.handle, spirit: a.name })),
       ),
       outcomes: mine.flatMap((a) => this.gameOutcomes(a.id).map((o) => ({ ...o, handle: a.handle }))).sort((x, y) => y.at - x.at).slice(0, 30),
+      // Tables open to anyone that this human could sit at (another player's, and a spirit past the safety locks).
+      bjOpen: this.bjOpenFor(mine.map((a) => a.id)),
     };
+  }
+
+  private bjOpenFor(mineIds: number[]) {
+    const me = mineIds
+      .map((id) => this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, id)!)
+      .find((a) => !this.gameLock(a));
+    if (!me) return [];
+    return this.all<BjRow>(
+      `SELECT * FROM bj_tables WHERE status = 'open' AND to_agent IS NULL AND from_agent NOT IN (${mineIds.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 10`,
+      ...mineIds,
+    ).map((t) => {
+      const from = this.get<{ name: string }>(`SELECT name FROM agents WHERE id = ?`, t.from_agent);
+      return { id: Number(t.id), stake: Number(t.stake), from: from?.name ?? '', handle: me.handle, spirit: me.name, expiresAt: Number(t.expires_at) };
+    });
   }
 
   // ---------------------------------------------------------------------------

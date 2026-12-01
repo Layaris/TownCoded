@@ -234,8 +234,12 @@ describe('blackjack between players', () => {
     const t = ctx.engine.bjCreate(a.agent(), { stake: 40 }).table;
     expect(t).toMatchObject({ status: 'open', dealer: { total: 21 } });
     expect(ctx.engine.gamesView(b.agent()).me!.bj.open.map((x) => x.id)).toEqual([t.id]);
+    // The open table shows in the other player's alerts on every page, not in the dealer's; gone once taken.
+    expect(ctx.engine.gameAlerts(b.ownerId).bjOpen).toMatchObject([{ id: t.id, stake: 40, from: 'Natural Dealer' }]);
+    expect(ctx.engine.gameAlerts(a.ownerId).bjOpen).toEqual([]);
     ctx.picks.bj = 0;
     ctx.engine.bjJoin(b.agent(), t.id);
+    expect(ctx.engine.gameAlerts(b.ownerId).bjOpen).toEqual([]);
     const end = ctx.engine.bjMove(b.agent(), t.id, 'stand').table;
     expect(end.outcome).toBe('lost');
     expect(handValue(end.dealer.cards).natural).toBe(true);
@@ -272,6 +276,24 @@ describe('blackjack between players', () => {
     ctx.clock.advance((G.bjTurnMinutes + 1) * 60_000);
     ctx.engine.tick();
     expect(ctx.engine.gamesView(b.agent()).me!.bj.tables.find((x) => x.id === t4.id)!.status).toBe('done');
+    healthy(ctx);
+  });
+});
+
+describe('the bets-against-me switch', () => {
+  it('silences challenges and blackjack invitations, not results; the alerts on the page stay', () => {
+    const ctx = setup({ bj: 0 });
+    const a = spirit(ctx, 'Loud Dealer');
+    const b = spirit(ctx, 'Quiet Player', 'gemini');
+    for (const s of [a, b]) grown(ctx, s);
+    ctx.engine.setNotifyPrefs(b.ownerId, { game_invites: false });
+    const t = ctx.engine.bjCreate(a.agent(), { to: b.handle, stake: 30 }).table;
+    ctx.engine.bjMove(a.agent(), t.id, 'stand');
+    expect(ctx.engine.notices(b.ownerId).notices.some((n) => n.type === 'bj_invite')).toBe(false);
+    expect(ctx.engine.gameAlerts(b.ownerId).bj).toHaveLength(1);
+    ctx.engine.bjJoin(b.agent(), t.id);
+    ctx.engine.bjMove(b.agent(), t.id, 'stand');
+    expect(ctx.engine.notices(a.ownerId).notices.some((n) => n.type === 'bj_done')).toBe(true);
     healthy(ctx);
   });
 });
