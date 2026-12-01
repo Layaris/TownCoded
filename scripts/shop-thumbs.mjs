@@ -16,17 +16,17 @@ mkdirSync(out, { recursive: true });
 
 const server = await createServer({ root, logLevel: 'error', server: { port: 5199 } });
 await server.listen();
-const { ITEMS } = await server.ssrLoadModule('@towncoded/shared');
+const { ITEMS, HOME_FLOORS, HOME_ROOMS } = await server.ssrLoadModule('@towncoded/shared');
 const { shopThumbPath } = await server.ssrLoadModule('/src/shopThumbs.ts');
 const wanted = process.argv.slice(2);
-const items = ITEMS.filter((i) => (wanted.length ? wanted.includes(i.id) : i.price > 0));
+const ids = wanted.length ? [...ITEMS, ...HOME_FLOORS, ...HOME_ROOMS].filter((i) => wanted.includes(i.id)) : ITEMS.filter((i) => i.price > 0);
 
 const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
 const page = await browser.newPage({ viewport: { width: 256, height: 256 } });
-for (const it of items) {
+for (const it of ids) {
   await page.goto(`http://localhost:5199/thumbs.html?item=${it.id}`, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => typeof window.fitThumb === 'function');
   await page.waitForTimeout(800);

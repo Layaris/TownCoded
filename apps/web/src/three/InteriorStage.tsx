@@ -6,7 +6,8 @@ import { ITEM_BY_ID, type AgentView } from '@towncoded/shared';
 import { useTheme } from '../theme';
 import { Aquarium } from './Aquarium';
 import { GraphicAsset } from './GraphicAsset';
-import { detailedGraphics } from './graphics';
+import { ExtensionRoom } from './ExtensionRoom';
+import { detailedGraphics, graphicAsset } from './graphics';
 import { InteriorCamera } from './InteriorCamera';
 import { Washitsu } from './Washitsu';
 import type { AquariumFish } from '../api';
@@ -30,6 +31,7 @@ export function InteriorStage({
   color = '#d9a066',
   agent = null,
   walk = false,
+  room = null,
 }: {
   fish?: AquariumFish[];
   onFish?: (id: string) => void;
@@ -38,12 +40,16 @@ export function InteriorStage({
   color?: string;
   agent?: AgentView | null;
   walk?: boolean;
+  room?: string | null;
 }) {
   const night = useTheme().theme === 'dark' && detailedGraphics;
+  const extension = detailedGraphics && room !== null && graphicAsset(`interni/${room}`) !== undefined;
+  const motion = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const cols = Math.max(2, Math.ceil(slots / 2));
   const spot = (slot: number): [number, number, number] => {
     const row = slot % 2;
     const col = Math.floor(slot / 2);
+    if (extension) return [(col - (cols - 1) / 2) * 1.45, 0.035, row === 0 ? .13 : .94];
     return [(col - (cols - 1) / 2) * 1.4, 0, row === 0 ? -0.8 : 0.4];
   };
   const [now, setNow] = useState(Date.now());
@@ -94,12 +100,14 @@ export function InteriorStage({
         <pointLight position={[0, 2.2, 0]} intensity={night ? 0.75 : detailedGraphics ? 1.8 : 6} distance={6} color="#ffcf7a" />
         {detailedGraphics ? (
           <GraphicAsset fallback={originalRoom}>
-            <Washitsu cols={cols} color={color} hasFish={fish.length > 0} night={night} />
+            {extension && room ? <ExtensionRoom id={room} motion={motion} /> : (
+              <Washitsu cols={cols} color={color} hasFish={fish.length > 0} night={night} />
+            )}
           </GraphicAsset>
         ) : (
           originalRoom
         )}
-        {fish.length > 0 && <Aquarium fish={fish} x={detailedGraphics ? -w / 16 + 0.83 : 0} pick={(id) => onFish?.(id)} />}
+        {fish.length > 0 && <Aquarium fish={fish} x={extension ? -.48 : detailedGraphics ? -w / 16 + 0.83 : 0} builtIn={extension && room === 'room_aquarium'} pick={(id) => onFish?.(id)} />}
         {items.map((it) => {
           const pet = ITEM_BY_ID.get(it.item)?.slot === 'pet';
           return (
@@ -108,7 +116,7 @@ export function InteriorStage({
               model={`${pet ? 'pet' : 'decor'}:${it.item}:in`}
               parts={() => (pet ? petParts(it.item) : decorParts(it.item))}
               position={spot(it.slot)}
-              scale={pet ? 0.9 : 0.75}
+              scale={extension ? (pet ? .75 : .61) : pet ? .9 : .75}
             />
           );
         })}

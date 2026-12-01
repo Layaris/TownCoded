@@ -1,0 +1,15 @@
+const names = [
+  'boost-garden', 'boost-fish', 'boost-expedition', 'blackjack', 'limited', 'glow', 'rooms',
+  'room_engawa', 'room_tea', 'room_study', 'room_aquarium', 'room_onsen', 'room_sky',
+  'carps', 'duel', 'fox', 'dice', 'lotto', 'crate', 'robot',
+] as const;
+
+export type GameIconName = (typeof names)[number];
+
+export function GameIcon({ name }: { name: GameIconName }) {
+  return <img className="game-icon" src={`/assets/icone-v2/${name}.svg`} alt="" width={24} height={24} />;
+}
+
+export function RoomIcon({ id, fallback }: { id: string; fallback: string }) {
+  return names.some((name) => name === id) ? <GameIcon name={id as GameIconName} /> : <span aria-hidden="true">{fallback}</span>;
+}

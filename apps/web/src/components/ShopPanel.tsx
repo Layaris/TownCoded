@@ -1,3 +1,4 @@
+import { GameIcon, type GameIconName } from './GameIcon';
 import { ShopPreview } from './ShopPreview';
 import type { AgentView } from '@towncoded/shared';
 import { askConfirm } from './ConfirmHost';
@@ -100,21 +101,21 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
   const items = data.items.filter((i) =>
     tab === 'look' ? CLOTHES.includes(i.slot) : tab === 'glow' ? GLOW.includes(i.slot) : tab === 'limited' ? !!i.drop : tab === 'home' ? !WEARABLE.includes(i.slot) && !i.drop : false,
   );
-  const tabs: [Tab, string][] = [
+  const tabs: [Tab, string, GameIconName?][] = [
     ['look', `👘 ${s.look}`],
-    ['glow', `✨ ${sp.tabGlow}`],
+    ['glow', sp.tabGlow, 'glow'],
     ['home', `🏡 ${s.home}`],
-    ['limited', `🎟 ${sp.tabLimited}`],
-    ['rooms', `🏯 ${sp.tabRooms}`],
+    ['limited', sp.tabLimited, 'limited'],
+    ['rooms', sp.tabRooms, 'rooms'],
   ];
   const limited = data.items.filter((i) => i.drop);
   return (
     <div className="stack" style={{ gap: 8 }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          {tabs.map(([k, label]) => (
+          {tabs.map(([k, label, icon]) => (
             <button key={k} className={`btn small${tab === k ? ' primary' : ''}`} onClick={() => setTab(k)} aria-pressed={tab === k}>
-              {label}
+              {icon && <GameIcon name={icon} />} {label}
             </button>
           ))}
         </span>
@@ -131,6 +132,26 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
       {tab === 'rooms' && data.homeParts && (
         <div className="stack" style={{ gap: 10 }}>
           <p className="faint" style={{ margin: 0, fontSize: 12 }}>{sp.roomsNote}</p>
+          <div className="shop-section-house" role="img" aria-label={sp.houseSection(
+            data.homeParts.rooms.filter((r) => r.owned).length, data.homeParts.rooms.length,
+          )}>
+            {[2, 1, 0].map((floor) => {
+              const level = data.homeParts!.floors.find((part) => part.floor === floor);
+              const parts = data.homeParts!.rooms.filter((part) => part.floor === floor);
+              return (
+                <div className={`shop-section-level${!level || level.owned ? ' owned' : ''}`} key={floor}>
+                  <span>{sp.floorLabel(floor)}</span>
+                  <div className="shop-section-cells">
+                    {parts.map((part) => (
+                      <span key={part.id} className={part.owned ? 'owned' : ''}>
+                        <img src={shopThumbPath(part.id)} alt="" loading="lazy" width={42} height={42} />
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
           {[0, 1, 2].map((floor) => {
             const f = data.homeParts!.floors.find((x) => x.floor === floor);
             const rooms = data.homeParts!.rooms.filter((r) => r.floor === floor);
@@ -138,9 +159,12 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
               if (await askConfirm(sp.buildConfirmPart(name, p.price))) void act('/session/act', { action: 'home', part: p.id }, sp.partBuilt(name));
             };
             return (
-              <div key={floor} className="panel stack" style={{ padding: 10, gap: 8 }}>
+              <div key={floor} className={`panel stack shop-floor${!f || f.owned ? " owned" : ""}`}>
                 <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
-                  <b>{sp.floorLabel(floor)}</b>
+                  <span className="row shop-floor-title">
+                    {f ? <img src={shopThumbPath(f.id)} width={44} height={44} alt="" loading="lazy" /> : <GameIcon name="rooms" />}
+                    <b>{sp.floorLabel(floor)}</b>
+                  </span>
                   {f &&
                     (f.owned ? (
                       <span className="faint">{sp.built}</span>
@@ -158,11 +182,11 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
                   {rooms.map((r) => {
                     const def = HOME_ROOMS.find((x) => x.id === r.id)!;
                     return (
-                      <div key={r.id} className="shop-item panel">
-                        <span aria-hidden="true" style={{ fontSize: 34, lineHeight: 1 }}>{def.icon}</span>
+                      <div key={r.id} className={`shop-item panel shop-room${r.owned ? " owned" : ""}`}>
+                        <ShopThumb id={r.id} color="#78a08d" label={def.name[lang]} />
                         <b>{def.name[lang]}</b>
                         <span className="faint" style={{ fontSize: 12 }}>{sp.roomSlots(def.slots)}</span>
-                        {def.perk && <span style={{ fontSize: 12 }}>✨ {def.perk[lang]}</span>}
+                        {def.perk && <span style={{ fontSize: 12 }}><GameIcon name="glow" /> {def.perk[lang]}</span>}
                         {r.owned ? (
                           <span className="faint">{sp.built}</span>
                         ) : r.available ? (
@@ -199,14 +223,17 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
           const slot = it.slot as keyof Wearing;
           const worn = WEARABLE.includes(it.slot) && wearing[slot] === it.id;
           return (
-            <div key={it.id} className="shop-item panel">
+            <div key={it.id} className={`shop-item panel${it.drop ? " shop-limited" : ""}`}>
               <ShopThumb id={it.id} color={def?.color ?? '#888'} label={def?.name[lang] ?? it.id} onOpen={it.slot !== 'home' && !GLOW.includes(it.slot) ? () => setPreview(it.id) : undefined} />
               <b>{def?.name[lang] ?? it.id}</b>
               <span className="faint" style={{ fontSize: 12 }}>
                 {s.slots[it.slot] ?? sp.slots[it.slot] ?? it.slot}
-                {it.remaining != null &&
-                  ` · ${it.supply ? (it.remaining > 0 ? sp.limitedLeft(it.remaining, it.supply) : sp.limitedSoldOut(it.supply)) : s.left(it.remaining)}`}
+                {!it.supply && it.remaining != null && ` · ${s.left(it.remaining)}`}
               </span>
+              {it.supply && it.remaining != null && (
+                <strong className="shop-stock">{it.remaining > 0 ? sp.limitedLeft(it.remaining, it.supply) : sp.limitedSoldOut(it.supply)}</strong>
+              )}
+              {it.drop && <span className="shop-date">{sp.limitedEnds(monthEnd(it.drop, lang))}</span>}
               {it.slot !== 'home' && !GLOW.includes(it.slot) && <button className="btn small" onClick={() => setPreview(it.id)}>{t.life.preview}</button>}
               {it.owned && WEARABLE.includes(it.slot) ? (
                 <button className="btn small" onClick={() => act('/session/wear', { slot: it.slot, item: worn ? null : it.id }, worn ? s.removed : s.worn)}>

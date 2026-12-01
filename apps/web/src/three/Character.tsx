@@ -231,7 +231,7 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
           <ringGeometry args={[0.55, 0.75 + Math.min(agent.stars, 10) * 0.06, 24]} />
         </mesh>
       )}
-      <AuraTrail aura={agent.aura} trail={agent.trail} walking={walking} />
+      <AuraTrail aura={agent.aura} trail={agent.trail} walking={walking} preview={preview} />
       {agent.stars > 0 && <Sparkles count={6 + Math.min(agent.stars, 10) * 2} scale={[1.4, 2.2, 1.4]} position={[0, 1.1, 0]} size={3} speed={0.3} color="#fff3a3" />}
       {selected && (
         <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glowMaterial('#ff8fb1', 0.9)}>

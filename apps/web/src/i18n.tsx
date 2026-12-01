@@ -3,6 +3,8 @@ import { RANKS, RULES } from '@towncoded/shared';
 
 export type Lang = 'en' | 'it';
 
+const cardRanks = ['Ace', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Jack', 'Queen', 'King'];
+const cardRanksIt = ['Asso', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Fante', 'Donna', 'Re'];
 const en = {
   finish: {
     closer: "Closest route",
@@ -1120,6 +1122,10 @@ const en = {
     // Bigger home inside
     roomsInside: 'Rooms',
     // Blackjack
+    cardBack: 'Face-down card',
+    cardName: (card: number) => `${cardRanks[card % 13]} of ${['spades', 'hearts', 'diamonds', 'clubs'][Math.floor(card / 13)]}`,
+    mainRoom: 'Main room',
+    houseSection: (owned: number, total: number) => `House section showing ${owned} of ${total} rooms built`,
     bjTitle: 'Blackjack',
     bjIntro: (cut: string, minutes: number, hours: number) =>
       `Two players, one deck. You deal yourself two cards and play your hand (hit or stand) first, then invite someone or leave the table open for anyone. The other sees only your first card and plays theirs. Closest to 21 wins both stakes (${cut} to the island); a two-card 21 beats any other 21; a tie or two busts give each their stake back after the cut. A hand left alone stands by itself after ${minutes} minutes; a table nobody answers closes in ${hours} hours with your stake back.`,
@@ -2965,6 +2971,10 @@ const it: Dict = {
     bjTitle: 'Blackjack',
     bjIntro: (cut: string, minutes: number, hours: number) =>
       `Due giocatori, un mazzo. Ti dai due carte e giochi per primo la tua mano (carta o stai), poi inviti qualcuno o lasci il tavolo aperto a tutti. L’altro vede solo la tua prima carta e gioca la sua. Vince chi va più vicino a 21 e prende le due puntate (il ${cut} va all’isola); un 21 con due carte batte ogni altro 21; pareggio o entrambi sballati restituiscono a ognuno la sua puntata meno la quota. Una mano lasciata a metà si ferma da sola dopo ${minutes} minuti; un tavolo senza risposta si chiude in ${hours} ore e ti ridà la puntata.`,
+    cardBack: 'Carta coperta',
+    cardName: (card: number) => `${cardRanksIt[card % 13]} di ${['picche', 'cuori', 'quadri', 'fiori'][Math.floor(card / 13)]}`,
+    mainRoom: 'Stanza principale',
+    houseSection: (owned: number, total: number) => `Sezione della casa con ${owned} stanze costruite su ${total}`,
     bjInvite: 'Invita (facoltativo)',
     bjAnyone: 'Tavolo aperto: chiunque può sedersi',
     bjOpen: (stake: number) => `Distribuisci · ${stake} Ki`,

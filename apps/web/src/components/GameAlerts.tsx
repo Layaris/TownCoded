@@ -1,3 +1,4 @@
+import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api';
 import { duration, useLang } from '../i18n';
@@ -93,7 +94,7 @@ export function GameAlerts() {
     <>
       {incoming.length + bj.length > 0 && !open && (
         <button className="btn primary duel-fab" onClick={() => setOpen(true)}>
-          {x.alertButton(incoming.length + bj.length)}
+          <GameIcon name={bj.length > 0 ? 'blackjack' : 'duel'} /> {x.alertButton(incoming.length + bj.length).replace(/^\S+\s+/, '')}
         </button>
       )}
       {open && (

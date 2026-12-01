@@ -220,6 +220,10 @@ export function accessoryParts(id: string | null): Part[] {
 // Pets (origin at feet)
 
 export function petParts(id: string): Part[] {
+  const seasonal: Record<string, string> = {
+    ltd_snow_fox: 'kitsune', ltd_lucky_crane: 'kitsune', ltd_silver_tanuki: 'tanuki', ltd_sakura_rabbit: 'moon_rabbit',
+  };
+  id = seasonal[id] ?? id;
   switch (id) {
     case 'neko':
       return [
@@ -432,6 +436,12 @@ export function homeParts(tier: number, accent: string): Part[] {
 // Decorations (origin at ground center)
 
 export function decorParts(id: string, season = 'sakura'): Part[] {
+  const seasonal: Record<string, string> = {
+    ltd_snow_lantern: 'stone_lantern', ltd_winter_camellia: 'bonsai', ltd_kadomatsu: 'bamboo',
+    ltd_dragon_kite: 'koinobori', ltd_plum_tree: 'sakura_tree', ltd_setsubun_altar: 'bonsai',
+    ltd_hina_dolls: 'bonsai', ltd_sakura_gate: 'torii',
+  };
+  id = seasonal[id] ?? id;
   // Forged items: shiny ones are gilded on a golden plinth, mythic ones turn starry violet-gold
   // on a plinth with a crystal (they also float, see Island).
   if (id.startsWith('shiny_') || id.startsWith('mythic_')) {

@@ -1,3 +1,4 @@
+import { GameIcon } from './GameIcon';
 import { detailedGraphics, graphicsAssets } from '../three/graphics';
 import { useEffect, useRef, useState } from 'react';
 import { ALBUM_BY_ID, ALBUM_PAGES, CROPS, FISH, GARDENS, ITEM_BY_ID, RODS, RULES, type AlbumEntry } from '@towncoded/shared';
@@ -212,7 +213,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
           <span className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             {data.boosts.fish.left > 0 && data.boosts.fish.price != null ? (
               <button className="btn small" onClick={() => void boost('fish', data.boosts!.fish.price!, t.spend.boostFishWhat, setFishOut)}>
-                {t.spend.boostFish(data.boosts.fish.price)}
+                <GameIcon name="boost-fish" /> {t.spend.boostFish(data.boosts.fish.price).slice(2).trimStart()}
               </button>
             ) : (
               <span className="faint" style={{ fontSize: 12 }}>{t.spend.boostNone}</span>
@@ -297,7 +298,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
               <span className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                 {data.boosts.garden.left > 0 && data.boosts.garden.price != null ? (
                   <button className="btn small" onClick={() => void boost('garden', data.boosts!.garden.price!, t.spend.boostGardenWhat, setGardenOut)}>
-                    {t.spend.boostGarden(data.boosts.garden.price)}
+                    <GameIcon name="boost-garden" /> {t.spend.boostGarden(data.boosts.garden.price).slice(2).trimStart()}
                   </button>
                 ) : (
                   <span className="faint" style={{ fontSize: 12 }}>{t.spend.boostNone}</span>
