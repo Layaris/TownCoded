@@ -14,6 +14,7 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   interior slots from 100, aquarium and onsen perks), boosts for garden, expeditions and fishing (`boosts`, action
   `boost`, all Ki burnt), auras and trails (wearable slots `aura`/`trail`, placeholder particles in
   `three/AuraTrail.tsx`). Migration 48. Tests in `spendere.test.ts`. Graphics listed in MODELLI-DA-FARE.md.
+  Open blackjack tables show in the floating 🃏 button on every page (`gameAlerts().bjOpen`, socket message `games`).
   Next free migration: 49. Next: add the limited drops for months after 2027-03 in `catalog.ts`.
 
 - **Gamblers' board** (owner's request, 2026-12-01): migration 47, table `game_totals` (lifetime bets, staked, won,

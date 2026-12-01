@@ -234,8 +234,12 @@ describe('blackjack between players', () => {
     const t = ctx.engine.bjCreate(a.agent(), { stake: 40 }).table;
     expect(t).toMatchObject({ status: 'open', dealer: { total: 21 } });
     expect(ctx.engine.gamesView(b.agent()).me!.bj.open.map((x) => x.id)).toEqual([t.id]);
+    // The open table shows in the other player's alerts on every page, not in the dealer's; gone once taken.
+    expect(ctx.engine.gameAlerts(b.ownerId).bjOpen).toMatchObject([{ id: t.id, stake: 40, from: 'Natural Dealer' }]);
+    expect(ctx.engine.gameAlerts(a.ownerId).bjOpen).toEqual([]);
     ctx.picks.bj = 0;
     ctx.engine.bjJoin(b.agent(), t.id);
+    expect(ctx.engine.gameAlerts(b.ownerId).bjOpen).toEqual([]);
     const end = ctx.engine.bjMove(b.agent(), t.id, 'stand').table;
     expect(end.outcome).toBe('lost');
     expect(handValue(end.dealer.cards).natural).toBe(true);

@@ -1153,6 +1153,9 @@ const en = {
       `🃏 ${a} ${at} – ${bt} ${b} · ${who ? `${who} wins ${ki} Ki` : 'a tie'}`,
     bjAlert: (name: string) => `🃏 ${name}: a blackjack table waits for you`,
     bjGo: 'Go to the table',
+    bjOpenButton: (n: number) => `🃏 ${n} blackjack ${n === 1 ? 'table' : 'tables'} open`,
+    bjOpenLine: (name: string, stake: number, left: string) => `🃏 ${name} opened a blackjack table for ${stake} Ki (closes in ${left})`,
+    bjSit: 'Sit at the table',
     outBj: (rival: string, result: string, shown: string, ki: number) =>
       result === 'won' ? `🃏 Blackjack against ${rival} (${shown}): you won ${ki} Ki!` : result === 'draw' ? `🃏 Blackjack against ${rival} (${shown}): a tie, ${ki} Ki back.` : `🃏 Blackjack against ${rival} (${shown}): you lost.`,
     outBjClosed: (rival: string, ki: number) => `🃏 Nobody played your blackjack table${rival ? ` (${rival})` : ''}: ${ki} Ki are back.`,
@@ -2995,6 +2998,9 @@ const it: Dict = {
       `🃏 ${a} ${at} – ${bt} ${b} · ${who ? `${who} vince ${ki} Ki` : 'pareggio'}`,
     bjAlert: (name: string) => `🃏 ${name}: un tavolo di blackjack ti aspetta`,
     bjGo: 'Vai al tavolo',
+    bjOpenButton: (n: number) => `🃏 ${n} ${n === 1 ? 'tavolo' : 'tavoli'} di blackjack ${n === 1 ? 'aperto' : 'aperti'}`,
+    bjOpenLine: (name: string, stake: number, left: string) => `🃏 ${name} ha aperto un tavolo di blackjack da ${stake} Ki (si chiude tra ${left})`,
+    bjSit: 'Siediti al tavolo',
     outBj: (rival: string, result: string, shown: string, ki: number) =>
       result === 'won' ? `🃏 Blackjack contro ${rival} (${shown}): hai vinto ${ki} Ki!` : result === 'draw' ? `🃏 Blackjack contro ${rival} (${shown}): pareggio, tornano ${ki} Ki.` : `🃏 Blackjack contro ${rival} (${shown}): hai perso.`,
     outBjClosed: (rival: string, ki: number) => `🃏 Nessuno ha giocato al tuo tavolo di blackjack${rival ? ` (${rival})` : ''}: tornano ${ki} Ki.`,
