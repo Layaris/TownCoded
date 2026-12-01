@@ -144,7 +144,19 @@ export default function GamesPage() {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
-
+  // A challenge arrived or was answered elsewhere (the floating ⚔️ button, another tab): show the current lists, so a
+  // stale challenge never stays on the page and answers with "already over".
+  useEffect(() => {
+    if (!handle) return;
+    const again = () => void load(handle);
+    window.addEventListener('tc-notice', again);
+    window.addEventListener('tc-games', again);
+    return () => {
+      window.removeEventListener('tc-notice', again);
+      window.removeEventListener('tc-games', again);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handle]);
 
   const stakeOf = (game: string) => stakes[game] ?? String(g.minBet);
   const setStake = (game: string) => (v: string) => setStakes((s) => ({ ...s, [game]: v }));
@@ -159,7 +171,8 @@ export default function GamesPage() {
       const text = done(r);
       setMsg(text);
       if (r.game !== 'crate') setPopup(text);
-      void load(handle);
+      // Reloads this page and the floating challenge button (an answered challenge must leave it at once).
+      window.dispatchEvent(new Event('tc-games'));
     } catch (e) {
       const text = e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error;
       setMsg(text);

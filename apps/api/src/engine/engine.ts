@@ -2921,10 +2921,9 @@ export class Engine {
     const week = weekNumber(this.now(), this.tz);
     const month = this.monthKey();
     const to = `agent:${agentId}`;
-    const paid = (memo: string) => this.get(`SELECT 1 FROM ledger WHERE to_acct = ? AND kind = 'quest_tier' AND memo = ?`, to, memo) != null;
     for (const tier of RULES.questWeekTiers) {
       const memo = `week:${week}:${tier.done}`;
-      if (doneCount < tier.done || paid(memo)) continue;
+      if (doneCount < tier.done || !this.claimPrize(agentId, `quest_tier:${memo}`)) continue;
       this.transfer('quest_tier', 'mint', to, tier.ki, memo);
       this.notifyAgentOwner(agentId, 'quest_week', { done: tier.done, ki: tier.ki });
     }
@@ -2933,7 +2932,7 @@ export class Engine {
     const weeks = this.questFullWeeks(agentId, month);
     for (const tier of RULES.questMonthTiers) {
       const memo = `month:${month}:${tier.weeks}`;
-      if (weeks < tier.weeks || paid(memo)) continue;
+      if (weeks < tier.weeks || !this.claimPrize(agentId, `quest_tier:${memo}`)) continue;
       this.transfer('quest_tier', 'mint', to, tier.ki, memo);
       this.notifyAgentOwner(agentId, 'quest_month', { weeks: tier.weeks, ki: tier.ki });
     }
@@ -2942,11 +2941,21 @@ export class Engine {
   private questFullWeeks(agentId: number, month: string): number {
     const top = RULES.questWeekTiers[RULES.questWeekTiers.length - 1]!.done;
     return this.all<{ at: number }>(
-      `SELECT at FROM ledger WHERE to_acct = ? AND kind = 'quest_tier' AND memo LIKE ? AND at >= ?`,
-      `agent:${agentId}`,
-      `week:%:${top}`,
+      `SELECT at FROM prizes WHERE agent_id = ? AND key LIKE ? AND at >= ?`,
+      agentId,
+      `quest_tier:week:%:${top}`,
       this.now() - 40 * 86_400_000,
     ).filter((r) => this.monthKey(Number(r.at)) === month).length;
+  }
+
+  /**
+   * Marks a one-time prize as paid; false when it already was. A tiny keyed table instead of a ledger lookup: the
+   * ledger has no index by account, so checking it would scan every block on each gift or stats view.
+   */
+  private claimPrize(agentId: number, key: string): boolean {
+    if (this.get(`SELECT 1 FROM prizes WHERE agent_id = ? AND key = ?`, agentId, key)) return false;
+    this.run(`INSERT INTO prizes (agent_id, key, at) VALUES (?, ?, ?)`, agentId, key, this.now());
+    return true;
   }
 
   /** What the week and the month pay for weekly missions, and how far the spirit is. */
@@ -3544,7 +3553,7 @@ export class Engine {
       for (const tier of RULES.donorTiers) {
         if (given < tier.ki) break;
         this.award(a.id, tier.badge, islandId);
-        if (!this.get(`SELECT 1 FROM ledger WHERE to_acct = ? AND kind = 'donor_reward' AND memo = ?`, `agent:${a.id}`, tier.badge)) {
+        if (this.claimPrize(a.id, `donor_reward:${tier.badge}`)) {
           this.transfer('donor_reward', 'mint', `agent:${a.id}`, tier.reward, tier.badge);
           this.notify(a.owner_id, 'donor_reward', { agent: a.handle, name: a.name, badge: tier.badge, ki: tier.reward, given: tier.ki });
         }

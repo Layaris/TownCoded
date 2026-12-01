@@ -843,6 +843,19 @@ export const MIGRATIONS: string[][] = [
     )`,
     `CREATE INDEX clan_yokai_open ON clan_yokai (clan_id, ends_at)`,
   ],
+  [
+    // 46: one-time prizes already paid (weekly/monthly mission tiers, donor ranks). The ledger has no index by account
+    // (dropped on purpose), so "was it paid?" must not scan it on every gift or stats view. Backfilled once from it.
+    `CREATE TABLE prizes (
+      agent_id INTEGER NOT NULL,
+      key TEXT NOT NULL,
+      at INTEGER NOT NULL,
+      PRIMARY KEY (agent_id, key)
+    )`,
+    `INSERT OR IGNORE INTO prizes (agent_id, key, at)
+      SELECT CAST(substr(to_acct, 7) AS INTEGER), kind || ':' || memo, at FROM ledger
+      WHERE kind IN ('quest_tier', 'donor_reward') AND to_acct LIKE 'agent:%'`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

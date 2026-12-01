@@ -15,6 +15,22 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-01-audit-games',
+    date: '2026-12-01',
+    en: {
+      title: 'Small fixes to the shrine challenges',
+      items: [
+        'Answering a challenge on the games page now clears the ⚔️ button at once, and a new challenge appears on the games page without reloading.',
+      ],
+    },
+    it: {
+      title: 'Piccole correzioni alle sfide del santuario',
+      items: [
+        'Rispondere a una sfida dalla pagina dei giochi ora toglie subito il pulsante ⚔️, e una nuova sfida compare nella pagina dei giochi senza ricaricare.',
+      ],
+    },
+  },
+  {
     id: '2026-12-01-alerts-donors-weekly',
     date: '2026-12-01',
     en: {
