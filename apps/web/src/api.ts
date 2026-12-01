@@ -113,6 +113,12 @@ export interface Activities {
   workshop?: WorkshopState;
   wishlist?: { wishlist: string[]; reserve: number };
   challenge?: ChallengeView;
+  /** Boosts: price now and how many are left today (the expedition is priced per hour left). */
+  boosts?: {
+    garden: { left: number; price: number | null };
+    fish: { left: number; price: number | null };
+    expedition: { left: number; perHour: number; minKi: number };
+  };
 }
 export interface WorkshopState {
   trade: string;
@@ -133,6 +139,11 @@ export interface Interior {
   name: string;
   home: number;
   slots: number;
+  /** Upper floors built (1, 2) and rooms, each with its own slots numbered from firstSlot. */
+  floors?: number[];
+  rooms?: { id: string; floor: number; firstSlot: number; slots: number }[];
+  /** Fish the aquarium can show (more with the aquarium room). */
+  aquariumSize?: number;
   items: { slot: number; item: string; serial: number | null; inventoryId: number }[];
 }
 

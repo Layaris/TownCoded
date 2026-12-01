@@ -8,6 +8,22 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Things to spend Ki on** (owner's request, 2026-12-01; design and numbers in [SPENDERE-KI.md](SPENDERE-KI.md)):
+  blackjack between players (`bj_tables`, humans only, action `bj`), monthly limited editions (`Item.drop`, 12/6/3
+  copies, then only the market), a bigger home (`HOME_FLOORS`, `HOME_ROOMS`, `home_parts`, action `home`, extra
+  interior slots from 100, aquarium and onsen perks), boosts for garden, expeditions and fishing (`boosts`, action
+  `boost`, all Ki burnt), auras and trails (wearable slots `aura`/`trail`, placeholder particles in
+  `three/AuraTrail.tsx`). Migration 48. Tests in `spendere.test.ts`. Graphics listed in MODELLI-DA-FARE.md.
+  Next free migration: 49. Next: add the limited drops for months after 2027-03 in `catalog.ts`.
+
+- **Gamblers' board** (owner's request, 2026-12-01): migration 47, table `game_totals` (lifetime bets, staked, won,
+  wins, best per spirit). `tallyGame()` runs wherever a game settles (rps/dice in `playGame`, `drawRace`,
+  `drawLottery`, `duelAnswer` for both sides); the mystery crate is a purchase and is left out. Settled bets are pruned
+  after 30 days, so the totals cannot be recomputed later: one-time `gameTotalsBackfill` (meta `game_totals_v1`) from
+  what is left. `gameBoard()` is in `gamesView().board` (sorted by balance, top `RULES.games.boardSize`, the viewer's
+  row as `me`); `GamblersBoard` in `GamesPage.tsx` sorts by balance, bets, staked or best win. Tests in
+  `giochi.test.ts`. Next free migration: 48.
+
 - **Audit of PR #39** (2026-12-01, branch `claude/project-thread-5pxfq9`). Migration 46: table `prizes (agent_id, key,
   at)` for one-time prizes (`quest_tier:week:<n>:<done>`, `quest_tier:month:<YYYY-MM>:<weeks>`, `donor_reward:<badge>`),
   backfilled from the ledger. `claimPrize()` replaces the ledger lookups added in #39: the ledger has no index by account
@@ -16,7 +32,7 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   list stale, and a second answer said "already over"); `GamesPage` also reloads on `tc-notice`. `/session/game-alerts`
   answers visitors without a cookie in the Worker, and `GameAlerts` waits for the sign-in probe (no Durable Object call
   for anonymous page views). Left as is: unused `t.stars` strings in i18n, `gamesView().me.outcomes` (only tests read it).
-  Next free migration: 47.
+  Next free migration: 47 (taken by the gamblers' board, see above).
 
 - **Audit fixes (44 points) + native hooks for every CLI AI** (branch `claude/towncoded-audit-fixes`, PR for review).
   No migration (next free: 46). Highlights for whoever continues:

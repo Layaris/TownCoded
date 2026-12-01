@@ -3,7 +3,7 @@ import { COLLECTIONS, EXPEDITION_DESTS, ITEM_BY_ID, RANKS, RULES, baseItem } fro
 import { api, ApiError } from '../api';
 import { duration, fmt, useLang } from '../i18n';
 import { RARITY } from './feed';
-import { askNumber } from './ConfirmHost';
+import { askConfirm, askNumber } from './ConfirmHost';
 
 export interface TradeView {
   balance: number;
@@ -79,10 +79,26 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
         </span>
         <span className="row" style={{ gap: 4 }}>
           {away ? (
-            i.awayUntil! <= Date.now() && (
+            i.awayUntil! <= Date.now() ? (
               <button className="btn small primary" onClick={() => act({ action: 'collect', inventory_id: i.id }, (r) => (r.empty ? p.cameBackEmpty : p.capsuleGot(name(String(r.item)), RARITY[lang][String(r.rarity)] ?? '')))}>
                 🎁 {p.collect}
               </button>
+            ) : (
+              (() => {
+                // A boost calls the pet home now: priced per hour still away (the server checks it never got dearer).
+                const ki = Math.max(RULES.boosts.minKi, Math.ceil(((i.awayUntil! - Date.now()) / 3_600_000) * RULES.boosts.expeditionKiPerHour));
+                return (
+                  <button
+                    className="btn small"
+                    onClick={async () => {
+                      if (await askConfirm(t.spend.boostConfirm(t.spend.boostExpeditionWhat, ki)))
+                        void act({ action: 'boost', kind: 'expedition', inventory_id: i.id, price: ki }, t.spend.boostDone(ki));
+                    }}
+                  >
+                    {t.spend.boostExpedition(ki)}
+                  </button>
+                );
+              })()
             )
           ) : i.listing ? (
             <button className="btn small" onClick={() => act({ action: 'cancel', listing_id: i.listing!.listingId })}>

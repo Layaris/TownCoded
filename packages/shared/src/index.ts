@@ -15,3 +15,4 @@ export * from './album.js';
 export * from './workshop.js';
 export * from './actions.js';
 export * from './hooks.js';
+export * from './blackjack.js';

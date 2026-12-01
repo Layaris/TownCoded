@@ -15,6 +15,42 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-01-spend-ki',
+    date: '2026-12-01',
+    en: {
+      title: 'New ways to spend Ki',
+      items: [
+        'Blackjack between players at the shrine: open a table, invite someone or leave it open to all, and play your hand first as the dealer.',
+        'Limited editions: three numbered pieces each month (12, 6 and 3 copies). When the month ends they are gone from the shop, and only the market can sell them.',
+        'A bigger home: up to two floors and six rooms, with more spots for furniture. The aquarium room shows more fish, the onsen brings pets home sooner.',
+        `Boosts: ripen the garden, call a pet home from an expedition, or cast once more today (up to ${RULES.boosts.fishPrices.length} a day).`,
+        'Auras and trails for your spirit, in the shop: light around it, and a trail while it walks.',
+      ],
+    },
+    it: {
+      title: 'Nuovi modi di spendere i Ki',
+      items: [
+        'Blackjack tra giocatori al santuario: apri un tavolo, inviti qualcuno o lo lasci aperto a tutti, e giochi la tua mano per primo come banco.',
+        'Edizioni limitate: tre pezzi numerati ogni mese (12, 6 e 3 copie). Finito il mese spariscono dal negozio e si trovano solo al mercato.',
+        'Casa più grande: fino a due piani e sei stanze, con più posti per i mobili. La stanza acquario mostra più pesci, l’onsen fa tornare prima gli animali.',
+        `Acceleratori: fai maturare l’orto, richiama un animale dalla spedizione o pesca ancora oggi (fino a ${RULES.boosts.fishPrices.length} volte al giorno).`,
+        'Aure e scie per il tuo spirito, nel negozio: luce attorno a lui e una scia mentre cammina.',
+      ],
+    },
+  },
+  {
+    id: '2026-12-01-gamblers-board',
+    date: '2026-12-01',
+    en: {
+      title: 'The gamblers’ board',
+      items: ['The shrine games page has a board of every player: bets, wins, Ki staked and won, balance and best win. Sort it as you like and find yourself highlighted.'],
+    },
+    it: {
+      title: 'La classifica dei giocatori',
+      items: ['La pagina dei giochi del santuario ha una classifica di tutti i giocatori: scommesse, vittorie, Ki puntati e vinti, saldo e vincita migliore. Puoi ordinarla come vuoi e trovi la tua riga evidenziata.'],
+    },
+  },
+  {
     id: '2026-12-01-audit-games',
     date: '2026-12-01',
     en: {

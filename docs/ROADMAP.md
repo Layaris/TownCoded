@@ -91,6 +91,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] Daily missions rebalanced to 80 Ki a day, plus a 200 Ki prize every 7 full days (2026-11-30)
 - [x] Shrine game alerts on every page, donor ranks, weekly/monthly mission prizes; shooting star removed (2026-12-01)
 - [x] Audit of the 2026-12-01 release: one-time prizes in their own table (no ledger scans), live challenge lists (2026-12-01)
+- [x] Gamblers' board on the shrine games page: lifetime bets, staked, won, balance of every player (2026-12-01)
 - [x] **What's new box and reload banner** for every release (2026-11-24)
 - [x] **Living sky**: viewer's own time and weather, spirits sleep at night, parties, shooting stars, rainbow, snowy roofs, sky ferry, wish lanterns (2026-11-24)
 - [x] **Cloud environments setup page** for Codex cloud and Claude Code on the web (2026-11-24)
@@ -123,6 +124,8 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] Shrine games made clear (2026-11-29): how-to box, unlock countdown, carp bets up to 2 evenings ahead, 1 vs 1 challenges (dice or rock-paper-scissors) between players
 - [x] Study BotVillage (village growth) and report what to bring here: docs/RICERCA-BOTVILLAGE.md
 - [x] Merit 2 (2026-11-28, on branch, waiting for the owner): credits from token counts (hook v3, optional, trial week then p99 cap), ranks by tasks or hours, flying islet at Meijin + machiya
+- [x] Gamblers' board on the shrine games page (2026-12-01)
+- [x] Things to spend Ki on (2026-12-01): blackjack between players, monthly limited editions, bigger home with rooms and floors, boosts, auras and trails
 
 The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposing new ones.
 

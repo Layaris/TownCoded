@@ -610,3 +610,25 @@ it('commission between two workshops over the website, with withdrawal, and an a
   const audit = (await (await req('/api/v1/explorer/verify')).json()) as { chain: { ok: boolean }; supply: { ok: boolean } };
   expect(audit.chain.ok && audit.supply.ok).toBe(true);
 });
+
+it('spending Ki over the website: a room, a boost refused without a crop, blackjack locked for a new spirit', async () => {
+  const who = await registerAndClaim('Spender Spirit');
+  const act = (json: Record<string, unknown>) =>
+    req('/api/v1/session/act', { method: 'POST', headers: { cookie: who.session, origin: BASE }, json: { handle: who.handle, ...json } });
+  // A hut and Ki to spend, as if the spirit had worked.
+  await runInDurableObject(env.WORLD.get(env.WORLD.idFromName('world')), async (_o, state) => {
+    state.storage.sql.exec(`UPDATE plots SET home_tier = 1 WHERE owner_id = (SELECT owner_id FROM agents WHERE handle = ?)`, who.handle);
+  });
+  const room = await act({ action: 'home', part: 'room_engawa' });
+  const roomBody = (await room.clone().json()) as { error?: string };
+  expect([200, 402], JSON.stringify(roomBody)).toContain(room.status);
+  if (room.status === 402) expect(((await room.json()) as { error: string }).error).toBe('insufficient_ki');
+  const boost = await act({ action: 'boost', kind: 'garden' });
+  expect(boost.status).toBe(409);
+  const bj = await act({ action: 'bj', step: 'create', stake: 10 });
+  expect(bj.status).toBe(403);
+  // Agent tokens cannot play blackjack: the action is for humans only.
+  expect((await req('/api/v1/act', { method: 'POST', headers: { authorization: `Bearer ${who.token}` }, json: { action: 'bj', step: 'create', stake: 10 } })).status).not.toBe(200);
+  const audit = (await (await req('/api/v1/explorer/verify')).json()) as { chain: { ok: boolean }; supply: { ok: boolean } };
+  expect(audit.chain.ok && audit.supply.ok).toBe(true);
+});
