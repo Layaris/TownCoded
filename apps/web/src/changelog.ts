@@ -15,6 +15,12 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-01-bj-open-tables',
+    date: '2026-12-01',
+    en: { title: 'Open blackjack tables everywhere', items: ['When a player opens a blackjack table for anyone, the 🃏 button shows it on every page, island view included. Tap it to sit down.'] },
+    it: { title: 'Tavoli di blackjack aperti ovunque', items: ['Quando un giocatore apre un tavolo di blackjack per tutti, il bottone 🃏 lo mostra su ogni pagina, anche nella vista dell’isola. Toccalo per sederti.'] },
+  },
+  {
     id: '2026-12-01-spend-ki',
     date: '2026-12-01',
     en: {

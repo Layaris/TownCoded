@@ -41,6 +41,12 @@ Ki a use without draining a player in a day.
 Deck: cards 0-51 (`shared/blackjack.ts`), drawn without replacement from what is still in the two hands, through
 `pick(n, 'bj')` so tests can fix the cards.
 
+## Open tables on every page
+
+`gameAlerts().bjOpen` lists tables open to anyone (not the human's own, and only when one of their spirits is past the
+game locks). `GameAlerts` shows them in the floating button on every page, island view included. Each create, move,
+join or cancel sends `{"type":"games"}` to the signed-in sockets, and the page reloads its alerts (`tc-games`).
+
 ## Graphics still to do
 
 See `MODELLI-DA-FARE.md` (limited items, auras, trails, rooms and floors, playing cards). The prompt for ChatGPT is in
