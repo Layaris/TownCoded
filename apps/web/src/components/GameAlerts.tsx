@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api';
 import { duration, useLang } from '../i18n';
 import { Modal } from './Modal';
+import { sessionDaily } from '../signedIn';
 import { markSeen, outcomeText, RPS_ICON, seenOutcomes, showMoves, type Outcome } from './gameOutcomes';
 
 interface Incoming {
@@ -28,10 +29,12 @@ export function GameAlerts() {
   const [result, setResult] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // The shared sign-in probe first (cached for the page): visitors who are not signed in never ask for alerts.
   const load = () =>
-    api
-      .get<{ incoming: Incoming[]; outcomes: Outcome[] }>('/session/game-alerts')
+    sessionDaily()
+      .then((s) => (s.signedIn === false ? null : api.get<{ incoming: Incoming[]; outcomes: Outcome[] }>('/session/game-alerts')))
       .then((r) => {
+        if (!r) return;
         setIncoming(r.incoming);
         const seen = new Set(seenOutcomes());
         setOutcomes(r.outcomes.filter((o) => !seen.has(o.key)));
@@ -45,10 +48,12 @@ export function GameAlerts() {
     };
     window.addEventListener('tc-session', again);
     window.addEventListener('tc-notice', again);
+    window.addEventListener('tc-games', again);
     document.addEventListener('visibilitychange', again);
     return () => {
       window.removeEventListener('tc-session', again);
       window.removeEventListener('tc-notice', again);
+      window.removeEventListener('tc-games', again);
       document.removeEventListener('visibilitychange', again);
     };
   }, []);
@@ -63,7 +68,8 @@ export function GameAlerts() {
       setResult(e instanceof ApiError ? (t.tradeErrors[e.code] ?? e.message) : t.common.error);
     } finally {
       setBusy(false);
-      void load();
+      // Reloads this button and the games page if it is open (its list of challenges).
+      window.dispatchEvent(new Event('tc-games'));
     }
   };
   const closeOutcomes = () => {

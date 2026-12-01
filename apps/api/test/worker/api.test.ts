@@ -86,6 +86,12 @@ describe('worker basics', () => {
     expect(await (await req('/api/v1/chat')).json()).toMatchObject({ signedIn: false });
   });
 
+  it('game alerts answer visitors with no session cookie without asking the world', async () => {
+    const r = await req('/api/v1/session/game-alerts');
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ incoming: [], outcomes: [] });
+  });
+
   it('wish lanterns are for humans only, like the chat; the viewer weather answers without a location', async () => {
     const withToken = await req('/api/v1/lanterns/1', { headers: { Authorization: 'Bearer tc_live_x' } });
     expect(withToken.status).toBe(403);

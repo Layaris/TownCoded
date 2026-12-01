@@ -1,12 +1,22 @@
 # Status — where we are
 
-_Last update: 2026-11-30_
+_Last update: 2026-12-01_
 
 The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44 are fixed on branch
 `claude/towncoded-audit-fixes` (waiting for the owner's review, not merged): outcome, files and proof per point in
 [CLAUDE-BUG-AUDIT-ESITI.md](CLAUDE-BUG-AUDIT-ESITI.md).
 
 ## Done
+
+- **Audit of PR #39** (2026-12-01, branch `claude/project-thread-5pxfq9`). Migration 46: table `prizes (agent_id, key,
+  at)` for one-time prizes (`quest_tier:week:<n>:<done>`, `quest_tier:month:<YYYY-MM>:<weeks>`, `donor_reward:<badge>`),
+  backfilled from the ledger. `claimPrize()` replaces the ledger lookups added in #39: the ledger has no index by account
+  (dropped on purpose), so those queries scanned every block on each gift and each stats view (`questTiers`). Web:
+  `GamesPage` and `GameAlerts` reload on a shared `tc-games` event (an answered challenge left the ⚔️ button and the games
+  list stale, and a second answer said "already over"); `GamesPage` also reloads on `tc-notice`. `/session/game-alerts`
+  answers visitors without a cookie in the Worker, and `GameAlerts` waits for the sign-in probe (no Durable Object call
+  for anonymous page views). Left as is: unused `t.stars` strings in i18n, `gamesView().me.outcomes` (only tests read it).
+  Next free migration: 47.
 
 - **Audit fixes (44 points) + native hooks for every CLI AI** (branch `claude/towncoded-audit-fixes`, PR for review).
   No migration (next free: 46). Highlights for whoever continues:

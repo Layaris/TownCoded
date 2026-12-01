@@ -110,3 +110,23 @@ describe('game alerts on every page', () => {
     healthy(ctx);
   });
 });
+
+describe('one-time prizes are kept in their own table', () => {
+  it('the migration backfills prizes paid before it, so nobody is paid twice', async () => {
+    const { MIGRATIONS } = await import('../../src/engine/db.js');
+    const ctx = setup();
+    const s = spirit(ctx, 'Early Donor');
+    const id = s.agent().id;
+    fund(ctx, id, 5000);
+    let total = 0;
+    while (total < 120) total += ctx.engine.contribute(s.agent(), 120 - total).given;
+    expect(paid(ctx, 'donor_reward', id)).toBe(RULES.donorTiers[0]!.reward);
+    // The state before migration 46: the reward is only in the ledger.
+    ctx.storage.sql.exec(`DELETE FROM prizes`);
+    for (const q of MIGRATIONS[45]!.slice(1)) ctx.storage.sql.exec(q);
+    expect(ctx.storage.sql.exec(`SELECT key FROM prizes WHERE agent_id = ?`, id).toArray()).toEqual([{ key: 'donor_reward:donor' }]);
+    ctx.engine.contribute(s.agent(), 10);
+    expect(paid(ctx, 'donor_reward', id)).toBe(RULES.donorTiers[0]!.reward);
+    healthy(ctx);
+  });
+});
