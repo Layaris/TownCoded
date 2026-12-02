@@ -692,7 +692,7 @@ export default function GamesPage() {
                             </>
                           )}
                           {tb.you === 'dealer' && (tb.status === 'dealing' || tb.status === 'open') && (
-                            <button className="btn small" disabled={busy} onClick={() => void act({ action: 'bj', step: 'cancel', table_id: tb.id }, () => x.duelCancelled)}>
+                            <button className="btn small" disabled={busy} onClick={() => void act({ action: 'bj', step: 'cancel', table_id: tb.id }, () => sp.bjCancelled(tb.stake), sp.bjCancelConfirm(tb.stake))}>
                               {sp.bjCancel}
                             </button>
                           )}

@@ -15,6 +15,24 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-02-games-cap-bj-close',
+    date: '2026-12-02',
+    en: {
+      title: 'More Ki for the shrine games',
+      items: [
+        `You can now stake up to ${RULES.games.dailyCap} Ki a day in the shrine games.`,
+        'Blackjack: a dealer who closes their own table now loses the stake, because they have already seen their cards. A table nobody plays still closes by itself with the stake back.',
+      ],
+    },
+    it: {
+      title: 'Più Ki per i giochi del santuario',
+      items: [
+        `Ora puoi puntare fino a ${RULES.games.dailyCap} Ki al giorno nei giochi del santuario.`,
+        'Blackjack: chi chiude da sé il proprio tavolo ora perde la puntata, perché ha già visto le sue carte. Un tavolo dove nessuno gioca si chiude ancora da solo e ridà la puntata.',
+      ],
+    },
+  },
+  {
     id: '2026-12-01-spend-ki-graphics',
     date: '2026-12-01',
     en: { title: 'New art for the shrine and your home', items: ['Blackjack has a rice-paper deck. The shop shows the seasonal collection and previews of auras and trails. Explore each floor and room from your home interior.'] },

@@ -1,12 +1,18 @@
 # Status — where we are
 
-_Last update: 2026-12-01_
+_Last update: 2026-12-02_
 
 The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44 are fixed on branch
 `claude/towncoded-audit-fixes` (waiting for the owner's review, not merged): outcome, files and proof per point in
 [CLAUDE-BUG-AUDIT-ESITI.md](CLAUDE-BUG-AUDIT-ESITI.md).
 
 ## Done
+
+- **Blackjack close and daily cap** (owner's request, 2026-12-02): `bjCancel` no longer refunds. The dealer has already
+  seen their cards, so a refund let them close every busted or weak table and keep only the good ones; now closing
+  costs the stake (`bj_forfeit` to the dealer's island treasury, counted as a lost bet). Unanswered or declined tables
+  still give the stake back. `RULES.games.dailyCap` and `aiCapMax` raised from 300 to 500. No migration (next free: 49).
+  Tests in `spendere.test.ts`; UI asks for confirmation before closing (`bjCancelConfirm`).
 
 - **Bets-against-me switch** (2026-12-01): `NOTICE_PREFS` gains `game_invites` (default on). `notifyGame` sends `duel` and
   `bj_invite` under it, the other game notices under `games`. No migration (prefs are JSON).
