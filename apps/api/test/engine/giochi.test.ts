@@ -150,6 +150,8 @@ describe('shrine games: the lottery', () => {
     const b = spirit(ctx, 'Second Ticket', 'gemini');
     for (const s of [a, b]) grown(ctx, s);
     ctx.engine.playGame(a.agent(), 'lottery', { tickets: 2 }, false);
+    // Other games filled the rest of the day: one more ticket goes over the daily cap.
+    ctx.storage.sql.exec(`UPDATE game_daily SET staked = ? WHERE agent_id = ?`, G.dailyCap - G.lotteryTicket + 1, a.agent().id);
     expect(code(() => ctx.engine.playGame(a.agent(), 'lottery', { tickets: 1 }, false))).toBe('game_daily_cap');
     ctx.clock.advance(DAY);
     ctx.engine.playGame(a.agent(), 'lottery', { tickets: 1 }, false);

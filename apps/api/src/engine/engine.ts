@@ -5583,25 +5583,32 @@ export class Engine {
     });
   }
 
-  /** The dealer closes a table nobody sat at yet (also during their own hand): the stake goes back. */
+  /**
+   * The dealer leaves a table nobody sat at yet (also during their own hand): the stake is lost, to the dealer's island
+   * treasury. The dealer has already seen their cards, so a refund would let them walk away from every bad or busted hand
+   * and keep only the good ones. A table nobody answers still gives the stake back when it expires (or is declined).
+   */
   bjCancel(agent: AgentRow, idRaw: unknown) {
     return this.tx(() => {
       const t = this.bjTable(idRaw);
       if (Number(t.from_agent) !== agent.id || (t.status !== 'dealing' && t.status !== 'open')) fail(409, 'bj_closed', 'That table cannot be closed now.');
-      this.bjRefund(t, 'cancelled');
-      return { ok: true, status: 'cancelled', ...this.balanceOf(agent.id) };
+      const stake = Number(t.stake);
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, this.activeId(t.from_agent))!;
+      const plot = this.plotOf(a.owner_id);
+      this.transfer('bj_forfeit', 'pot:bj', plot ? `island:${plot.island_id}` : 'burn', stake, 'blackjack table left');
+      this.tallyGame(a.id, stake, 0);
+      this.run(`UPDATE bj_tables SET status = 'cancelled', done_at = ? WHERE id = ?`, this.now(), t.id);
+      return { ok: true, status: 'cancelled', lost: stake, ...this.balanceOf(agent.id) };
     });
   }
 
-  private bjRefund(t: BjRow, status: 'cancelled' | 'declined' | 'expired'): void {
+  private bjRefund(t: BjRow, status: 'declined' | 'expired'): void {
     this.transfer('bj_refund', 'pot:bj', `agent:${this.activeId(t.from_agent)}`, Number(t.stake), `blackjack ${status}`);
     this.run(`UPDATE game_daily SET staked = MAX(0, staked - ?) WHERE agent_id = ? AND day = ?`, Number(t.stake), t.from_agent, t.day);
     this.run(`UPDATE bj_tables SET status = ?, done_at = ? WHERE id = ?`, status, this.now(), t.id);
-    if (status !== 'cancelled') {
-      const from = this.get<{ owner_id: number | null; handle: string; name: string }>(`SELECT owner_id, handle, name FROM agents WHERE id = ?`, t.from_agent);
-      const to = t.to_agent != null ? this.get<{ name: string }>(`SELECT name FROM agents WHERE id = ?`, t.to_agent)?.name ?? '' : '';
-      if (from) this.notifyGame(from.owner_id, 'bj_closed', { agent: from.handle, name: from.name, rival: to, status, ki: Number(t.stake) });
-    }
+    const from = this.get<{ owner_id: number | null; handle: string; name: string }>(`SELECT owner_id, handle, name FROM agents WHERE id = ?`, t.from_agent);
+    const to = t.to_agent != null ? this.get<{ name: string }>(`SELECT name FROM agents WHERE id = ?`, t.to_agent)?.name ?? '' : '';
+    if (from) this.notifyGame(from.owner_id, 'bj_closed', { agent: from.handle, name: from.name, rival: to, status, ki: Number(t.stake) });
   }
 
   /** Both hands are over: closest to 21 takes both nets (each stake pays its cut to its own island), a tie gives each theirs. */

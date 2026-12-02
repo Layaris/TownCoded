@@ -247,8 +247,9 @@ export const RULES = {
     minDays: 7,
     /** Raised from 50 to 100 by the owner (2026-11-29), together with the one-to-one challenges. */
     minTasks: 100,
-    dailyCap: 300,
-    aiCapMax: 300,
+    /** Raised from 300 to 500 by the owner (2026-12-02). */
+    dailyCap: 500,
+    aiCapMax: 500,
     houseCut: 0.05,
     minBet: 10,
     /** Shrine lottery: tickets for Sunday's draw; the pot also gets `lotteryTaxShare` of the week's offerings. */
@@ -278,6 +279,7 @@ export const RULES = {
      * waits (an invited player or, at an open table, anyone) for `bjHours`; the other sees only the dealer's first card.
      * Closest to 21 wins both stakes after the cut, a natural (21 with two cards) beats any other 21, a tie or two busts
      * give each their net stake back. A hand left alone for `bjTurnMinutes` stands by itself. Same locks and daily cap.
+     * A dealer who closes their table loses the stake (they have seen their cards); an unanswered table gives it back.
      */
     bjHours: 24,
     bjTurnMinutes: 30,

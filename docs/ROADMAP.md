@@ -126,6 +126,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] Merit 2 (2026-11-28, on branch, waiting for the owner): credits from token counts (hook v3, optional, trial week then p99 cap), ranks by tasks or hours, flying islet at Meijin + machiya
 - [x] Gamblers' board on the shrine games page (2026-12-01)
 - [x] Things to spend Ki on (2026-12-01): blackjack between players, monthly limited editions, bigger home with rooms and floors, boosts, auras and trails
+- [x] Blackjack: closing your own table loses the stake (no free walk-away from a bust); shrine games daily cap 500 Ki (2026-12-02)
 
 The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposing new ones.
 

@@ -247,7 +247,7 @@ describe('blackjack between players', () => {
     healthy(ctx);
   });
 
-  it('turns left alone stand by themselves; unanswered tables, declines and cancels give the stake back', () => {
+  it('turns left alone stand by themselves; unanswered tables and declines give the stake back', () => {
     const ctx = setup({ bj: 0 });
     const a = spirit(ctx, 'Slow Dealer');
     const b = spirit(ctx, 'Busy Player', 'gemini');
@@ -261,12 +261,10 @@ describe('blackjack between players', () => {
     ctx.engine.tick();
     expect(balance(a)).toBe(start);
     expect(ctx.engine.notices(a.ownerId).notices.some((n) => n.type === 'bj_closed')).toBe(true);
-    // Declined and cancelled: the stake back and out of the day's count.
+    // Declined: the stake back and out of the day's count.
     const t2 = ctx.engine.bjCreate(a.agent(), { to: b.handle, stake: 30 }).table;
     ctx.engine.bjMove(a.agent(), t2.id, 'stand');
     ctx.engine.bjDecline(b.agent(), t2.id);
-    const t3 = ctx.engine.bjCreate(a.agent(), { stake: 30 }).table;
-    ctx.engine.bjCancel(a.agent(), t3.id);
     expect(balance(a)).toBe(start);
     expect(ctx.engine.gamesView(a.agent()).me!.staked).toBe(0);
     // A player who walks away mid-hand stands where they are.
@@ -276,6 +274,44 @@ describe('blackjack between players', () => {
     ctx.clock.advance((G.bjTurnMinutes + 1) * 60_000);
     ctx.engine.tick();
     expect(ctx.engine.gamesView(b.agent()).me!.bj.tables.find((x) => x.id === t4.id)!.status).toBe('done');
+    healthy(ctx);
+  });
+});
+
+describe('closing your own blackjack table', () => {
+  it('costs the stake once the dealer has seen their cards: a busted hand cannot be taken back', () => {
+    // Every draw takes the highest card left: K♣ Q♣ for the deal, then J♣ on a hit: 30, bust.
+    const ctx = setup({ bj: 51 });
+    const a = spirit(ctx, 'Bust Dealer');
+    grown(ctx, a);
+    const start = balance(a);
+    const t = ctx.engine.bjCreate(a.agent(), { stake: 40 }).table;
+    ctx.engine.bjMove(a.agent(), t.id, 'hit');
+    const seen = ctx.engine.gamesView(a.agent()).me!.bj.tables.find((x) => x.id === t.id)!;
+    expect(seen.dealer.total).toBeGreaterThan(21);
+    const r = ctx.engine.bjCancel(a.agent(), t.id);
+    expect(r).toMatchObject({ status: 'cancelled', lost: 40 });
+    expect(balance(a)).toBe(start - 40);
+    // The stake stays in the day's count and on the gamblers' board as a lost bet.
+    expect(ctx.engine.gamesView(a.agent()).me!.staked).toBe(40);
+    expect(ctx.engine.gamesView(null).board.rows.find((x) => x.handle === a.handle)).toMatchObject({ bets: 1, wins: 0 });
+    // A good hand left open costs the same, and an open table can be closed only once.
+    const t2 = ctx.engine.bjCreate(a.agent(), { stake: 30 }).table;
+    ctx.engine.bjCancel(a.agent(), t2.id);
+    expect(code(() => ctx.engine.bjCancel(a.agent(), t2.id))).toBe('bj_closed');
+    expect(balance(a)).toBe(start - 70);
+    healthy(ctx);
+  });
+
+  it('lets a spirit stake up to the raised daily cap of 500 Ki', () => {
+    expect(G.dailyCap).toBe(500);
+    const ctx = setup({ bj: 0 });
+    const a = spirit(ctx, 'Big Stake');
+    grown(ctx, a, 2000);
+    ctx.engine.bjCreate(a.agent(), { stake: 400 });
+    expect(code(() => ctx.engine.bjCreate(a.agent(), { stake: 101 }))).toBe('game_daily_cap');
+    ctx.engine.bjCreate(a.agent(), { stake: 100 });
+    expect(ctx.engine.gamesView(a.agent()).me!.staked).toBe(500);
     healthy(ctx);
   });
 });

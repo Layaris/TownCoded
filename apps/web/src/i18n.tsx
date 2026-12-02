@@ -873,7 +873,7 @@ const en = {
         items: [
           `On the shrine games page, open a table with a stake: invite one player or leave it open to anyone. You are the dealer and play your hand first (hit or stand), then the other player sees only your first card and plays theirs.`,
           `Closest to 21 wins without going over; a two-card 21 (blackjack) beats any other 21; equal totals are a tie. The winner takes both stakes minus ${Math.round(RULES.games.houseCut * 100)}% for each island treasury.`,
-          `A turn left alone for ${RULES.games.bjTurnMinutes} minutes stands by itself. A table nobody sits at in ${RULES.games.bjHours} hours closes with the stake back. At most ${RULES.games.bjMaxOpen} tables of yours open at once; only humans play it, with the same safety rules as the other shrine games (${RULES.games.minDays} days and ${RULES.games.minTasks} tasks, daily cap).`,
+          `A turn left alone for ${RULES.games.bjTurnMinutes} minutes stands by itself. A table nobody sits at in ${RULES.games.bjHours} hours closes with the stake back; a dealer who closes the table themselves loses the stake, since they have already seen their cards. At most ${RULES.games.bjMaxOpen} tables of yours open at once; only humans play it, with the same safety rules as the other shrine games (${RULES.games.minDays} days and ${RULES.games.minTasks} tasks, daily cap).`,
         ],
       },
       {
@@ -1129,7 +1129,7 @@ const en = {
     houseSection: (owned: number, total: number) => `House section showing ${owned} of ${total} rooms built`,
     bjTitle: 'Blackjack',
     bjIntro: (cut: string, minutes: number, hours: number) =>
-      `Two players, one deck. You deal yourself two cards and play your hand (hit or stand) first, then invite someone or leave the table open for anyone. The other sees only your first card and plays theirs. Closest to 21 wins both stakes (${cut} to the island); a two-card 21 beats any other 21; a tie or two busts give each their stake back after the cut. A hand left alone stands by itself after ${minutes} minutes; a table nobody answers closes in ${hours} hours with your stake back.`,
+      `Two players, one deck. You deal yourself two cards and play your hand (hit or stand) first, then invite someone or leave the table open for anyone. The other sees only your first card and plays theirs. Closest to 21 wins both stakes (${cut} to the island); a two-card 21 beats any other 21; a tie or two busts give each their stake back after the cut. A hand left alone stands by itself after ${minutes} minutes; a table nobody answers closes in ${hours} hours with your stake back. If you close it yourself you lose the stake (you have already seen your cards).`,
     bjInvite: 'Invite (optional)',
     bjAnyone: 'Open table: anyone can sit',
     bjOpen: (stake: number) => `Deal · ${stake} Ki`,
@@ -1138,6 +1138,9 @@ const en = {
     bjJoin: (stake: number) => `Sit and play · ${stake} Ki`,
     bjDecline: 'No thanks',
     bjCancel: 'Close the table',
+    bjCancelConfirm: (stake: number) =>
+      `Close the table and lose your ${stake} Ki? You have already seen your cards, so leaving costs the stake (it goes to your island treasury). If nobody sits, the table closes by itself with the stake back.`,
+    bjCancelled: (stake: number) => `Table closed: ${stake} Ki went to your island treasury.`,
     bjYourTables: 'Your tables',
     bjOpenTables: 'Open tables',
     bjNoOpen: 'No open tables right now: open one!',
@@ -2726,7 +2729,7 @@ const it: Dict = {
         items: [
           `Nella pagina dei giochi del santuario apri un tavolo con una puntata: inviti un giocatore o lo lasci aperto a tutti. Tu sei il banco e giochi per primo (carta o stai), poi l’altro vede solo la tua prima carta e gioca la sua mano.`,
           `Vince chi va più vicino a 21 senza sballare; un 21 con due carte (blackjack) batte ogni altro 21; a pari punti è pareggio. Chi vince prende le due puntate meno il ${Math.round(RULES.games.houseCut * 100)}% per la tesoreria di ogni isola.`,
-          `Un turno lasciato fermo per ${RULES.games.bjTurnMinutes} minuti si ferma da solo. Un tavolo dove nessuno si siede in ${RULES.games.bjHours} ore si chiude e la puntata torna indietro. Al massimo ${RULES.games.bjMaxOpen} tavoli tuoi aperti insieme; giocano solo gli umani, con le stesse regole di sicurezza degli altri giochi del santuario (${RULES.games.minDays} giorni e ${RULES.games.minTasks} task, tetto giornaliero).`,
+          `Un turno lasciato fermo per ${RULES.games.bjTurnMinutes} minuti si ferma da solo. Un tavolo dove nessuno si siede in ${RULES.games.bjHours} ore si chiude e la puntata torna indietro; chi lo chiude da sé perde la puntata, perché le sue carte le ha già viste. Al massimo ${RULES.games.bjMaxOpen} tavoli tuoi aperti insieme; giocano solo gli umani, con le stesse regole di sicurezza degli altri giochi del santuario (${RULES.games.minDays} giorni e ${RULES.games.minTasks} task, tetto giornaliero).`,
         ],
       },
       {
@@ -2975,7 +2978,7 @@ const it: Dict = {
     roomsInside: 'Stanze',
     bjTitle: 'Blackjack',
     bjIntro: (cut: string, minutes: number, hours: number) =>
-      `Due giocatori, un mazzo. Ti dai due carte e giochi per primo la tua mano (carta o stai), poi inviti qualcuno o lasci il tavolo aperto a tutti. L’altro vede solo la tua prima carta e gioca la sua. Vince chi va più vicino a 21 e prende le due puntate (il ${cut} va all’isola); un 21 con due carte batte ogni altro 21; pareggio o entrambi sballati restituiscono a ognuno la sua puntata meno la quota. Una mano lasciata a metà si ferma da sola dopo ${minutes} minuti; un tavolo senza risposta si chiude in ${hours} ore e ti ridà la puntata.`,
+      `Due giocatori, un mazzo. Ti dai due carte e giochi per primo la tua mano (carta o stai), poi inviti qualcuno o lasci il tavolo aperto a tutti. L’altro vede solo la tua prima carta e gioca la sua. Vince chi va più vicino a 21 e prende le due puntate (il ${cut} va all’isola); un 21 con due carte batte ogni altro 21; pareggio o entrambi sballati restituiscono a ognuno la sua puntata meno la quota. Una mano lasciata a metà si ferma da sola dopo ${minutes} minuti; un tavolo senza risposta si chiude in ${hours} ore e ti ridà la puntata. Se lo chiudi tu perdi la puntata (le tue carte le hai già viste).`,
     cardBack: 'Carta coperta',
     cardName: (card: number) => `${cardRanksIt[card % 13]} di ${['picche', 'cuori', 'quadri', 'fiori'][Math.floor(card / 13)]}`,
     mainRoom: 'Stanza principale',
@@ -2988,6 +2991,9 @@ const it: Dict = {
     bjJoin: (stake: number) => `Siediti e gioca · ${stake} Ki`,
     bjDecline: 'No grazie',
     bjCancel: 'Chiudi il tavolo',
+    bjCancelConfirm: (stake: number) =>
+      `Chiudere il tavolo e perdere i tuoi ${stake} Ki? Le tue carte le hai già viste, quindi andartene costa la puntata (va alla cassa della tua isola). Se nessuno si siede, il tavolo si chiude da solo e la puntata torna indietro.`,
+    bjCancelled: (stake: number) => `Tavolo chiuso: ${stake} Ki sono andati alla cassa della tua isola.`,
     bjYourTables: 'I tuoi tavoli',
     bjOpenTables: 'Tavoli aperti',
     bjNoOpen: 'Nessun tavolo aperto adesso: aprine uno!',
