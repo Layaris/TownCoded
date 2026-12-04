@@ -163,6 +163,11 @@ export const RULES = {
   },
   decorSpots: 8,
   /**
+   * Decorations and pets kept in storage, besides the `decorSpots` on the plot (one pool: a new item lands on a free
+   * spot first). Items inside the home or on the flying islet do not count: every room or islet is real extra room.
+   */
+  storageSlots: 16,
+  /**
    * The flying islet: a small island floating by the home, joined by a little bridge. It opens for a spirit of
    * rank `minLevel` (Meijin) whose home is at least `minHomeTier` (machiya), and holds `spots` more decorations
    * or pets, at spot numbers from `firstSpot`. The pagoda stays the goal after it.

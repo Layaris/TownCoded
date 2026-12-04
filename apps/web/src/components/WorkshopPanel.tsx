@@ -102,6 +102,10 @@ export function WorkshopPanel({ w, act, reload }: { reload: () => Promise<unknow
           <small>{t.life.finished}</small>
           <button className="btn small" disabled={(w.materials[w.trade] ?? 0) < RULES.commissionPieces}
             onClick={() => void run({action:'commission',step:'craft',copies:w.commission!.copies})}>{t.life.craft} · {mat(w.trade)} × {RULES.commissionPieces}</button>
+          {w.commission.copies > 0 && <>
+            <small className="faint">{t.life.copies(w.commission.copies)}</small>
+            <button className="btn small" onClick={() => void run({ action:'commission', step:'dismantle' })}>{t.life.dismantle}</button>
+          </>}
         </> : w.commission ? <>
           <small>{t.life.waiting} {mat(w.commission.trade)}</small>
           <button className="btn small" onClick={() => void run({ action:'commission', step:'cancel' })}>{t.life.cancel}</button>

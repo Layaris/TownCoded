@@ -3156,8 +3156,7 @@ export class Engine {
         if (!inv || inv.listed || !ITEM_BY_ID.get(inv.item)?.tradable) fail(404, 'not_owned', 'No such giftable item on your plot.');
         if (this.away(inv!.id)) fail(409, 'on_expedition', 'That pet is away on an expedition.');
         // The same cap as buying: a gift never fills a storage past it (a storage already over it keeps its items).
-        const theirStored = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, to.owner_id)!.n);
-        if (theirStored >= RULES.decorSpots * 3) fail(409, 'receiver_full', 'That spirit\u2019s storage is full.');
+        if (this.storageFull(to.owner_id!)) fail(409, 'receiver_full', 'That spirit\u2019s storage is full.');
         this.keepInAlbum(a.owner_id, inv!.item);
         this.run(`UPDATE inventory SET owner_id = ?, spot = ?, inside = NULL, acquired_at = ? WHERE id = ?`, to.owner_id, this.freeSpot(to.owner_id!), this.now(), inv!.id);
         this.dropSwapsOf(inv!.id);
@@ -3519,8 +3518,7 @@ export class Engine {
       if (!plot) return 'no_plot';
       if (item.slot === 'home' && item.tier !== plot.home_tier + 1) return item.tier! <= plot.home_tier ? 'already_built' : 'previous_home_first';
       if (item.slot === 'decor' || item.slot === 'pet') {
-        const n = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, a.owner_id)!.n);
-        if (n >= RULES.decorSpots * 3) return 'storage_full';
+        if (this.storageFull(a.owner_id)) return 'storage_full';
       }
     }
     if (item.capsule) return 'capsule_only';
@@ -3578,6 +3576,22 @@ export class Engine {
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
       return { ...result, balance };
     });
+  }
+
+  /**
+   * The plot spots and the storage box are one pool of `decorSpots + storageSlots` (a new item lands on a free spot
+   * first, then in storage). Items inside the home or on the flying islet never count: rooms and the islet are
+   * bought as real extra room, so they must not eat the storage.
+   */
+  private storageFull(ownerId: number): boolean {
+    const pool = Number(
+      this.get<{ n: number }>(
+        `SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ? AND inside IS NULL AND (spot IS NULL OR spot < ?)`,
+        ownerId,
+        RULES.decorSpots,
+      )!.n,
+    );
+    return pool >= RULES.decorSpots + RULES.storageSlots;
   }
 
   private freeSpot(ownerId: number): number | null {
@@ -3790,8 +3804,7 @@ export class Engine {
       const day = dayKey(this.now(), this.tz);
       const used = Number(this.get<{ c: number }>(`SELECT capsules AS c FROM daily WHERE agent_id = ? AND day = ?`, a.id, day)?.c ?? 0);
       if (!free && used >= RULES.capsulesPerDay) fail(429, 'capsule_limit', `At most ${RULES.capsulesPerDay} capsules a day.`);
-      const stored = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, a.owner_id)!.n);
-      if (stored >= RULES.decorSpots * 3) fail(409, 'storage_full', 'Your plot storage is full (placed items count too). Sell, gift or swap something first.');
+      if (this.storageFull(a.owner_id!)) fail(409, 'storage_full', 'Your storage is full: place something on your plot, islet or inside your home, or sell, gift or swap something first.');
       if (!free) this.transfer('capsule', `agent:${a.id}`, 'burn', RULES.capsulePrice, 'capsule');
       let rarity = rollRarity();
       const pity = a.capsule_pity + 1;
@@ -4332,8 +4345,7 @@ export class Engine {
       } else {
         const d = safeJson<{ item: string; price: number }>(r!.data, { item: '', price: RULES.eventTravelerPrice });
         if (!this.plotOf(a.owner_id)) fail(409, 'no_plot', 'You need a plot to keep the prize.');
-        const stored = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, a.owner_id)!.n);
-        if (stored >= RULES.decorSpots * 3) fail(409, 'storage_full', 'Your plot storage is full (placed items count too). Sell, gift or swap something first.');
+        if (this.storageFull(a.owner_id!)) fail(409, 'storage_full', 'Your storage is full: place something on your plot, islet or inside your home, or sell, gift or swap something first.');
         if (a.balance < d.price) fail(409, 'insufficient_ki', `It costs ${d.price} Ki.`);
         this.transfer('event', `agent:${a.id}`, 'burn', d.price, `travelling spirit: ${d.item}`);
         this.run(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, ?, ?)`, d.item, a.owner_id, this.freeSpot(a.owner_id!), this.now());
@@ -4754,13 +4766,34 @@ export class Engine {
         if (copies !== count) fail(409, 'stale_stock', 'Refresh your workshop before crafting.');
         const craftTrade = tradeOf(a);
         if (!craftTrade || (stock[craftTrade] ?? 0) < RULES.commissionPieces) fail(409, 'no_materials', 'A workshop piece is required.');
+        // The lantern cannot be sold or gifted, so it must never fill a storage that could not be emptied again.
+        if (this.storageFull(owner!)) fail(409, 'storage_full', 'Your storage is full: place something or take a twin lantern apart first.');
         stock[craftTrade] = stock[craftTrade]! - RULES.commissionPieces;
         this.run(`UPDATE agents SET materials = ? WHERE id = ?`, JSON.stringify(stock), a.id);
-        this.run(`INSERT INTO inventory (owner_id,item,acquired_at) VALUES (?,'paired_lantern',?)`, owner, this.now());
+        this.run(`INSERT INTO inventory (owner_id,item,spot,acquired_at) VALUES (?,'paired_lantern',?,?)`, owner, this.freeSpot(owner!), this.now());
         return { copies:count+1 };
       }
+      if (step === 'dismantle') {
+        // Twin lanterns are not tradable: taking one apart is the way to make room, and gives the workshop piece back.
+        const copy = this.get<{ id: number }>(
+          `SELECT id FROM inventory i WHERE owner_id = ? AND item = 'paired_lantern' AND listed = 0
+             AND NOT EXISTS (SELECT 1 FROM expeditions e WHERE e.inventory_id = i.id)
+           ORDER BY (spot IS NOT NULL), (inside IS NOT NULL), id DESC LIMIT 1`,
+          owner,
+        );
+        if (!copy) fail(404, 'no_lantern', 'You have no twin lantern to take apart.');
+        this.run(`DELETE FROM inventory WHERE id = ?`, copy!.id);
+        const back = tradeOf(a);
+        if (back) {
+          stock[back] = (stock[back] ?? 0) + RULES.commissionPieces;
+          this.run(`UPDATE agents SET materials = ? WHERE id = ?`, JSON.stringify(stock), a.id);
+        }
+        this.markDirty(this.islandOfAgent(a));
+        const left = Number(this.get<{n:number}>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ? AND item = 'paired_lantern'`, owner)!.n);
+        return { copies: left, dismantled: true };
+      }
       // Validate the step before anything else, so a typo never reads as "no materials".
-      if (step !== 'open' && step !== 'join') fail(400, 'bad_step', 'Choose open, join, cancel or craft.');
+      if (step !== 'open' && step !== 'join') fail(400, 'bad_step', 'Choose open, join, cancel, craft or dismantle.');
       if (current) fail(409, 'commission_exists', 'You already have a commission.');
       const plot = this.plotOf(owner);
       const trade = tradeOf(a);
@@ -7289,6 +7322,7 @@ export class Engine {
       if (!c) fail(409, 'not_in_clan', 'You are not in a clan.');
       if (!c!.merchant_item || Number(c!.merchant_until ?? 0) <= this.now()) fail(409, 'no_merchant', 'The travelling merchant is not here now.');
       if (!this.plotOf(a.owner_id)) fail(409, 'no_plot', 'You need a plot to keep the item.');
+      if (this.storageFull(a.owner_id!)) fail(409, 'storage_full', 'Your storage is full: place something on your plot, islet or inside your home, or sell, gift or swap something first.');
       const period = `merchant:${c!.merchant_until}`;
       if (this.get(`SELECT 1 FROM clan_help WHERE clan_id = ? AND period = ? AND agent_id = ?`, c!.id, period, a.id)) fail(409, 'already_bought', 'One item each.');
       this.transfer('clan_merchant', `agent:${a.id}`, 'burn', RULES.clanMerchantPrice, c!.merchant_item!);
@@ -7793,8 +7827,7 @@ export class Engine {
       }
     }
     const inv = this.get<{ id: number; item: string; serial: number | null }>(`SELECT id, item, serial FROM inventory WHERE id = ?`, l.inventory_id)!;
-    const stored = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, buyer.owner_id)!.n);
-    if (stored >= RULES.decorSpots * 3) fail(409, 'storage_full', 'Your plot storage is full (placed items count too). Sell, gift or swap something first.');
+    if (this.storageFull(buyer.owner_id!)) fail(409, 'storage_full', 'Your storage is full: place something on your plot, islet or inside your home, or sell, gift or swap something first.');
     const fee = Math.floor(price * RULES.marketFee);
     const sellerIsland = this.islandOfAgent(seller);
     this.transfer('trade', `agent:${buyer.id}`, `agent:${seller.id}`, price - fee, `${inv.item}`);
@@ -7921,8 +7954,7 @@ export class Engine {
         return { ok: false, accepted: false, reason: 'buyer_cannot_pay' };
       }
       // Same cap as buying from the listing: the offer stays, so the seller can accept once the buyer has room.
-      const stored = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, buyer.owner_id)!.n);
-      if (stored >= RULES.decorSpots * 3) return { ok: false, accepted: false, reason: 'buyer_storage_full' };
+      if (this.storageFull(buyer.owner_id!)) return { ok: false, accepted: false, reason: 'buyer_storage_full' };
       const sale = this.settleSale(buyer, l!, o!.price);
       this.notify(buyer.owner_id, 'offer_accepted', { agent: buyer.handle, name: buyer.name, item: sale.item, price: o!.price });
       return { ok: true, accepted: true, item: sale.item, price: o!.price, fee: sale.fee };
@@ -8095,8 +8127,7 @@ export class Engine {
       );
       if (!ex) fail(404, 'no_expedition', 'That pet is not on an expedition.');
       if (Number(ex!.returns_at) > this.now()) fail(409, 'not_back_yet', 'The pet is not back yet.');
-      const stored = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, a.owner_id)!.n);
-      if (stored >= RULES.decorSpots * 3) fail(409, 'storage_full', 'Your plot storage is full (placed items count too). Sell, gift or swap something first.');
+      if (this.storageFull(a.owner_id!)) fail(409, 'storage_full', 'Your storage is full: place something on your plot, islet or inside your home, or sell, gift or swap something first.');
       this.run(`DELETE FROM expeditions WHERE inventory_id = ?`, ex!.inventory_id);
       const pet = this.get<{ item: string }>(`SELECT item FROM inventory WHERE id = ?`, ex!.inventory_id)?.item ?? null;
       const dest = EXPEDITION_DESTS[ex!.dest] ?? EXPEDITION_DESTS.forest!;
@@ -8192,8 +8223,8 @@ export class Engine {
   /** Everything a spirit can trade right now: its plot items, offers and swaps both ways, pets away. */
   tradeView(agent: AgentRow) {
     const a = this.claimedAgent(agent);
-    const items = this.all<{ id: number; item: string; spot: number | null; serial: number | null; listed: number }>(
-      `SELECT id, item, spot, serial, listed FROM inventory WHERE owner_id = ? ORDER BY id`,
+    const items = this.all<{ id: number; item: string; spot: number | null; inside: number | null; serial: number | null; listed: number }>(
+      `SELECT id, item, spot, inside, serial, listed FROM inventory WHERE owner_id = ? ORDER BY id`,
       a.owner_id,
     );
     const listings = this.all<{ id: number; inventory_id: number; price: number }>(
@@ -8236,12 +8267,13 @@ export class Engine {
         id: i.id,
         item: i.item,
         spot: i.spot,
+        inside: i.inside,
         serial: i.serial,
         listing: listingOf.has(i.id) ? { listingId: `lst_${listingOf.get(i.id)!.id}`, price: listingOf.get(i.id)!.price } : null,
         awayUntil: awayOf.get(i.id) ?? null,
       })),
       decorSpots: RULES.decorSpots,
-      storage: RULES.decorSpots * 3,
+      storage: RULES.storageSlots,
       // Spot numbers on the flying islet, once it is open (empty before).
       isletSpots: this.isletOpen(a) ? Array.from({ length: RULES.islet.spots }, (_, i) => RULES.islet.firstSpot + i) : [],
       offersIn: offersIn.map((o) => ({ offerId: `off_${o.id}`, listingId: `lst_${o.listing_id}`, price: o.price, item: o.item, from: { handle: o.handle, name: o.name } })),

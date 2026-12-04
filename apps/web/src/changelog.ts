@@ -15,6 +15,24 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-04-storage-room',
+    date: '2026-12-04',
+    en: {
+      title: 'More room in your storage',
+      items: [
+        'Decorations and pets placed inside your home or on the flying islet no longer fill your storage: every room you build is real extra space.',
+        'Twin workshop lanterns cannot be sold or gifted, so the workshop now lets you take one apart to free room (you get the piece back).',
+      ],
+    },
+    it: {
+      title: 'Più spazio in magazzino',
+      items: [
+        'Decorazioni e animali piazzati dentro casa o sull’isolotto volante non occupano più il magazzino: ogni stanza che costruisci è spazio vero in più.',
+        'Le lanterne delle due botteghe non si vendono né si regalano: ora nella bottega puoi smontarne una per liberare posto (ti torna il pezzo).',
+      ],
+    },
+  },
+  {
     id: '2026-12-02-games-cap-bj-close',
     date: '2026-12-02',
     en: {
