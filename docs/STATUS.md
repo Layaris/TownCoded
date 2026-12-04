@@ -1,12 +1,21 @@
 # Status — where we are
 
-_Last update: 2026-12-02_
+_Last update: 2026-12-04_
 
 The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44 are fixed on branch
 `claude/towncoded-audit-fixes` (waiting for the owner's review, not merged): outcome, files and proof per point in
 [CLAUDE-BUG-AUDIT-ESITI.md](CLAUDE-BUG-AUDIT-ESITI.md).
 
 ## Done
+
+- **Storage full in the shop** (owner's report, 2026-12-04): the cap was `decorSpots * 3` = 24 items counting
+  everything, also items inside the home (rooms bought with Ki) and on the flying islet, and twin workshop lanterns
+  (`paired_lantern`: not tradable, craftable without limit, crafted with no storage check) could fill it for good. Now
+  `RULES.storageSlots` (16) + `decorSpots` is one pool for plot spots and storage; items `inside` the home or on islet
+  spots do not count (`Engine.storageFull()`, used by every check). Crafting checks the storage; new commission step
+  `dismantle` deletes one lantern and gives the workshop piece back (button in `WorkshopPanel`). The clan merchant now
+  checks storage too. Plot panel shows "Inside the home" apart, and the storage counter counts only stored items.
+  No migration (next free: 49). Tests in `magazzino.test.ts`.
 
 - **Blackjack close and daily cap** (owner's request, 2026-12-02): `bjCancel` no longer refunds. The dealer has already
   seen their cards, so a refund let them close every busted or weak table and keep only the good ones; now closing

@@ -470,7 +470,7 @@ describe('24 · an expired clan swap leaves when it is met', () => {
 });
 
 const ownerItems = (ctx: Ctx, ownerId: number) => Number(sql<{ n: number }>(ctx, `SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ?`, ownerId)[0]!.n);
-const cap = RULES.decorSpots * 3;
+const cap = RULES.decorSpots + RULES.storageSlots;
 /** Gifts need spirits older than RULES.giftMinAgeDays. */
 function oldEnough(ctx: Ctx, ...s: Spirit[]) {
   for (const x of s) ctx.storage.sql.exec(`UPDATE agents SET claimed_at = ? WHERE handle = ?`, ctx.clock.now() - 30 * DAY, x.handle);
@@ -480,7 +480,7 @@ function fill(ctx: Ctx, ownerId: number, n: number) {
 }
 
 describe('25 · 35 · the storage cap', () => {
-  it('the storage-full message points to selling, gifting or swapping, since placed items count too', () => {
+  it('the storage-full message points to placing, selling, gifting or swapping', () => {
     const ctx = setup();
     const s = spirit(ctx, 'Keeper');
     fund(ctx, s, 5000);
@@ -490,8 +490,8 @@ describe('25 · 35 · the storage cap', () => {
       throw new Error('expected storage_full');
     } catch (e) {
       expect((e as GameError).code).toBe('storage_full');
-      expect((e as GameError).message).toMatch(/placed items count too/);
-      expect((e as GameError).message).not.toMatch(/or place/);
+      expect((e as GameError).message).toMatch(/place something/);
+      expect((e as GameError).message).toMatch(/sell, gift or swap/);
     }
   });
 

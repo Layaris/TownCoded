@@ -8,7 +8,7 @@ import { askConfirm, askNumber } from './ConfirmHost';
 
 export interface TradeView {
   balance: number;
-  items: { id: number; item: string; spot: number | null; serial: number | null; listing: { listingId: string; price: number } | null; awayUntil: number | null }[];
+  items: { id: number; item: string; spot: number | null; inside?: number | null; serial: number | null; listing: { listingId: string; price: number } | null; awayUntil: number | null }[];
   decorSpots: number;
   storage: number;
   /** Spot numbers on the flying islet (empty until it opens). */
@@ -59,7 +59,9 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
   const owned = new Set(data.items.map((i) => baseItem(i.item)));
   const left = data.expeditions.perDay - data.expeditions.today;
   const placed = data.items.filter((i) => i.spot != null);
-  const stored = data.items.filter((i) => i.spot == null);
+  // Items inside the home have their own room: only the ones placed nowhere fill the storage.
+  const indoors = data.items.filter((i) => i.spot == null && i.inside != null);
+  const stored = data.items.filter((i) => i.spot == null && i.inside == null);
 
   const row = (i: TradeView['items'][number]) => {
     const def = ITEM_BY_ID.get(i.item);
@@ -233,10 +235,16 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
           {placed.map(row)}
         </div>
       )}
+      {indoors.length > 0 && (
+        <div className="stack" style={{ gap: 4 }}>
+          <span className="dim" style={{ fontSize: 13 }}>{p.indoors} · {indoors.length}</span>
+          {indoors.map(row)}
+        </div>
+      )}
       {stored.length > 0 && (
         <div className="stack" style={{ gap: 4 }}>
           <span className="dim" style={{ fontSize: 13 }}>
-            {p.stored} · {data.items.length}/{data.storage}
+            {p.stored} · {stored.length}/{data.storage}
           </span>
           {stored.map(row)}
         </div>
