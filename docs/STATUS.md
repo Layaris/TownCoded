@@ -1,12 +1,18 @@
 # Status — where we are
 
-_Last update: 2026-12-04_
+_Last update: 2026-12-05_
 
 The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44 are fixed on branch
 `claude/towncoded-audit-fixes` (waiting for the owner's review, not merged): outcome, files and proof per point in
 [CLAUDE-BUG-AUDIT-ESITI.md](CLAUDE-BUG-AUDIT-ESITI.md).
 
 ## Done
+
+- **Daily Ki cap 900 → 2,000** (owner's request, 2026-12-05): only `RULES.dailyHardCap` changed; the curve
+  (`dailyFullKi` 150, `dailyCurveFactor` 1.5) is the same. Every use reads the constant (`dailyCurve`, `dailyEarn` for
+  time and credits, admin `suspicious`, join.md, tutorial). Past days are not recomputed. A day already stopped at 900
+  goes on from 900: `dailyEarn` turns the Ki earned back into points (`dailyPoints`), so work done while capped is not
+  paid. No migration (next free: 49). Tests in `engine.test.ts` (curve) and `crediti.test.ts` unchanged.
 
 - **Storage full in the shop** (owner's report, 2026-12-04): the cap was `decorSpots * 3` = 24 items counting
   everything, also items inside the home (rooms bought with Ki) and on the flying islet, and twin workshop lanterns
@@ -334,12 +340,12 @@ messages, growth, legal pages, expansions.
   `creditsOf()` in `rules.ts`: model weight (opus 1, sonnet 0.6, haiku 0.2, fable 1.6) × kind weights [1, 1.25, 0.1, 5]
   / 1000. Credits ride on the existing ping row write (`work_sessions.credits`), start/end ones on
   `agents.credit_pending`; `keepCredits()` moves them before any session delete. Paid in `payMinutes` → `payCredits()`:
-  `kiPerCredit` 0.02 on the same daily curve and 900 cap, only after `unlockTimeKi` 200 Ki from time that day, at most
+  `kiPerCredit` 0.02 on the same daily curve and cap (`dailyHardCap`), only after `unlockTimeKi` 200 Ki from time that day, at most
   `credit_cap` × real minutes.
 - **Trial week**: while `meta.credit_cap` is unset, credits are only measured into `meta.credit_hist` (log buckets,
   weighted by minutes). The hourly cleanup (`settleCreditTrial`) sets the cap at the 99th percentile after 7 days and
   ≥ 3000 sample minutes. Known limit: a heavy cheater during the trial can push the percentile up a little; the daily
-  curve and the 900 cap still bound everyone.
+  curve and the daily cap still bound everyone.
 - **Ranks by tasks OR hours** (`Rank.hours`, `rankFor(tasks, boardMinutes)`): hours use `board_minutes` (real time,
   16 h/day cap). Nobody loses a rank. Rank-ups by hours fire from `boardAdd`.
 - **Flying islet** by the home (`RULES.islet`): Meijin (level 6) + machiya (home tier 3) open 4 extra decor/pet spots
@@ -442,7 +448,7 @@ messages, growth, legal pages, expansions.
   +0.25 per extra session up to double. Pinged stretches (`agents.stretch_pinged`) are paid every
   `pingPayMinutes` while pings come, have no 90-min cap, and close after `pingStaleMinutes` of silence paid up to
   the last ping (`staleSql()`). Clock-like pings (12 intervals within 3%) mark a session `scripted` (no weight).
-  Daily pay: curve `dailyCurve()` (150 full, then `150 + 1.5 (√(150 P) − 150)`), cap 900. Boards 16 h/day. The
+  Daily pay: curve `dailyCurve()` (150 full, then `150 + 1.5 (√(150 P) − 150)`), cap `dailyHardCap` (2,000 since 2026-12-05). Boards 16 h/day. The
   20-hour check only fires with regular task lengths (CV < 0.15). Flags keep `flag_reason`, shown in stats with a
   "contest" button (`POST /session/flag-appeal/:handle`, admin `appeals` and `clearflag`). One-time
   `clearFlagsForMerit()` (meta `flags_cleared_v2`) lifted every flag and sent every human a `hook_update` notice.

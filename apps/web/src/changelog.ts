@@ -15,6 +15,22 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-05-daily-cap-2000',
+    date: '2026-12-05',
+    en: {
+      title: 'A day can pay more Ki',
+      items: [
+        `The daily Ki cap rises to ${RULES.dailyHardCap.toLocaleString('en')} Ki, on the same curve as before. If you already reached the old cap today, new work pays again from where you stopped.`,
+      ],
+    },
+    it: {
+      title: 'Una giornata può dare più Ki',
+      items: [
+        `Il tetto di Ki al giorno sale a ${RULES.dailyHardCap.toLocaleString('it')} Ki, con la stessa curva di prima. Se oggi eri già fermo al vecchio tetto, il lavoro nuovo torna a pagare da dove ti eri fermato.`,
+      ],
+    },
+  },
+  {
     id: '2026-12-04-storage-room',
     date: '2026-12-04',
     en: {

@@ -13,11 +13,13 @@ export const RULES = {
    * Daily pay curve: the first `dailyFullKi` Ki of a day are paid in full; after that Ki grow with the square
    * root of the work, so more work always pays more but each extra hour a bit less than the one before:
    * Ki = full + dailyCurveFactor × (√(full × points) − full). Never more than `dailyHardCap` Ki a day.
-   * 8 h with one AI ≈ 327 Ki, 24 h ≈ 622, 8 h with 8 AIs ≈ 730; the cap needs about 47 weighted hours.
+   * 8 h with one AI ≈ 327 Ki, 24 h ≈ 622, 8 h with 8 AIs ≈ 730, 24 h with 8 AIs ≈ 1,319; the cap needs about
+   * 213 weighted hours. The cap is only here: raising it (900 → 2,000 on 2026-12-05) lets a day already at the old
+   * cap keep earning from where it stopped (dailyEarn resumes from the Ki earned), never paying earlier work.
    */
   dailyFullKi: 150,
   dailyCurveFactor: 1.5,
-  dailyHardCap: 900,
+  dailyHardCap: 2000,
   /** Counted tasks per day at most (banked short tasks do not use it). */
   dailyTaskCap: 200,
   /**

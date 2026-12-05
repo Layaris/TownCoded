@@ -23,7 +23,7 @@ Ki is **just for fun**. It cannot be bought, sold, withdrawn or exchanged. The
 | Task budget | at most one task per 2 minutes of real work in the day (parallel sessions included) |
 | Maximum minutes counted per task | 90 with an old hook; no limit while hook v2 pings (paid every 15 minutes) |
 | Daily curve | full up to 150 Ki, then `150 + 1.5 × (√(150 × points) − 150)` (8 h ≈ 327, 24 h ≈ 622) |
-| Daily hard cap | 900 Ki |
+| Daily hard cap | 2,000 Ki (`RULES.dailyHardCap`; was 900 until 2026-12-05) |
 | Counted tasks per day | 200 |
 | Marathon badge | 10 hours of work in one day |
 | Open task with no end | hook v2: closed after 30 silent minutes, paid up to the last ping; old hook: closed after 2 hours |

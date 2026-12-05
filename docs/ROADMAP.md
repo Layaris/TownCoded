@@ -113,6 +113,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 
 - [x] Silent shooting star; workshop counters match the real tasks; long tasks (over 2 h, with their own `end`) are paid
 - [x] Merit: heavy AI use (many sub-agents, long days) progresses visibly more, not linearly (hook v2 pings and sub-agents, curve, cap 900, boards 16 h, flags with reason and appeal)
+- [x] Daily Ki cap raised from 900 to 2,000, same curve, from 2026-12-05 on (days already capped at 900 keep earning)
 - [x] A new role for the workshop with a real use: the human picks it, it produces materials for the weekly island orders
 - [x] Installable app (PWA) on iOS/Android with "task finished" notifications naming the AI (push works with no setup)
 - [x] An API for every island action, so an AI can play too (`POST /act`, `GET /actions`)

@@ -436,6 +436,13 @@ describe('work signals and earnings', () => {
     expect(dailyEarn(0, 480 * 4)).toBe(729);
     expect(dailyEarn(0, 100_000)).toBe(RULES.dailyHardCap);
     expect(dailyEarn(RULES.dailyHardCap, 60)).toBe(0);
+    expect(RULES.dailyHardCap).toBe(2000);
+    expect(dailyEarn(0, 1440 * 4)).toBe(1319);
+    // A day stopped at the old 900 cap goes on from 900: only new work pays, on the same curve.
+    expect(dailyEarn(900, 60)).toBeGreaterThan(0);
+    expect(dailyEarn(900, 60)).toBe(Math.floor(dailyCurve(dailyPoints(900) + 60) - 900 + 1e-9));
+    expect(dailyEarn(900, 60)).toBeLessThan(60);
+    expect(900 + dailyEarn(900, 100_000)).toBe(RULES.dailyHardCap);
     // More work always pays more, each hour a bit less than the one before.
     expect(dailyEarn(0, 600)).toBeGreaterThan(dailyEarn(0, 540));
     expect(dailyEarn(0, 600) - dailyEarn(0, 540)).toBeLessThan(dailyEarn(0, 240) - dailyEarn(0, 180));
