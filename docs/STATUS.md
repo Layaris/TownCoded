@@ -8,12 +8,34 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Energy auras, useful limited editions and rooms, rooms built with tasks, the attack, game popups** (owner's
+  requests, 2026-12-08, branch `claude/project-thread-5yuxwh`). **Migration 50** (next free: 51): `home_parts.done/need`
+  and table `attacks`. (1) Auras and trails have a 3D preview in the shop (`ShopPreview` → `AvatarStage` with
+  `aura`/`trail`; previews now animate, only reduced motion keeps them still). `three/EnergyAura.tsx`: camera-facing
+  flame tongues in a ring (fading in front of the spirit), halo, rising sparks, lightning lines for thunder/sovereign;
+  `aura_golden` and `aura_thunder` now use it, plus three new auras `aura_crimson` (2,500 Ki, lv 5), `aura_azure`
+  (6,000, lv 7), `aura_sovereign` (12,000, lv 9). Original designs, no names from any series. Shop thumbnails redone
+  (`-v2` for golden/thunder). (2) `RULES.perks` + `sumPerks()` (capped by `perkCaps`): each limited edition (while the
+  human owns a copy) and each built room gives fishCasts, gardenSeeds, gardenSpeed (applied at planting),
+  workshopSpeed, expeditionMinutes or luck (omamori). Engine `perksOf(owner)`, used in `fishPerDay`, `gardenPerDay`,
+  planting, `produce`, `expedition`, `amuletRoll`. The onsen's old fixed 30 min is now its perk. (3) Floors and rooms
+  are construction sites: `RULES.homePartTasks` tasks (5-60), one at a time (`site_busy`), advanced by
+  `advancePartBuild` on every finished task; rooms bought before stay built (`need` defaults to 0). Notice
+  `home_part_built`, feed `home_part_site`/`home_part`. (4) Attack (`/session/act` action `attack`, humans only,
+  `RULES.games.attack`): aimed 500 Ki, 1.5% to take 5,000 (or all); random 300 Ki, 2.1% to take up to 1,000 from a
+  random player with Ki; each 2 a Rome week; cost goes through `countStake` (locks, daily cap), house cut to the island,
+  the rest to `pot:lottery`; targets must be past the game locks; notice `attacked` to the target, feed `attack_hit`.
+  Section on the games page with the rules. (5) `gameAlerts().lottery`: `GameAlerts` shows a lottery invitation once a
+  Rome day (waits for other dialogs to close), and on the island page (`<GameAlerts island />`) blackjack invitations,
+  open tables and challenges float around the screen (`.float-invite`) until closed (closed keys in localStorage).
+  Tests: `stanze-attacco.test.ts`; `spendere.test.ts` finishes sites by hand.
+
 - **20-minute bug hunt after PR #49** (2026-12-08): every public page loads with no console errors in both themes
   (Playwright against `wrangler dev`); new `gioco-casuale.test.ts` plays 600 random moves (blackjack, challenges,
   shrine games, shop, garden, fishing, boosts, home parts, clock jumps) with three seeds and checks only GameErrors are
   thrown, no balance goes negative, `audit_supply()` and `verifyChain(true)` hold and no table keeps a stake. One real
   bug: the CSP blocked `blob:` in `connect-src`, so GLTFLoader could not load embedded textures on the spirit profile
-  page (`/a/<handle>`); `_headers` now allows `connect-src 'self' wss: blob:`. The AI bet-cap menu on the games page gains a 500 step (the cap is now 1,000). No migration (next free: 50).
+  page (`/a/<handle>`); `_headers` now allows `connect-src 'self' wss: blob:`. The AI bet-cap menu on the games page gains a 500 step (the cap is now 1,000). No migration (migration 50 was taken by the auras/attack release).
 
 - **Audit of the spend-Ki releases** (PR 42-48, 2026-12-08, branch `claude/project-thread-h0x7ed`). No migration (next
   free: 49). Fixed: `bj_tables` and `boosts` had no cleanup (hourly cleanup now drops finished tables after 30 days like

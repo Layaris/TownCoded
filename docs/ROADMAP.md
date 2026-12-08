@@ -94,6 +94,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] Gamblers' board on the shrine games page: lifetime bets, staked, won, balance of every player (2026-12-01)
 - [x] Audit of the spend-Ki releases (PR 42-48): blackjack/boost cleanup, table ids, storage counter, translated errors, dead code (2026-12-08)
 - [x] Blackjack invitations: 3 days to answer, 10% fee for declining or not answering; lanterns give back their own workshop piece; old challenges cleaned (2026-12-08)
+- [x] Energy auras with 3D shop preview, useful perks for limited editions and rooms, rooms built with tasks, the attack game, daily lottery invitation and floating game invitations on the island (2026-12-08)
 - [x] **What's new box and reload banner** for every release (2026-11-24)
 - [x] **Living sky**: viewer's own time and weather, spirits sleep at night, parties, shooting stars, rainbow, snowy roofs, sky ferry, wish lanterns (2026-11-24)
 - [x] **Cloud environments setup page** for Codex cloud and Claude Code on the web (2026-11-24)

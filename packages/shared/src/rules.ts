@@ -306,6 +306,17 @@ export const RULES = {
      * starts again. Declining always costs it.
      */
     bjSnubUnansweredMax: 3,
+    /**
+     * Attack (owner, 2026-12-08), humans only, from the games page. `aimed`: pick a player, pay `cost`, and with
+     * `chance` take `max` Ki from them (all they have if less). `random`: a random player past the game locks, cheaper,
+     * a better chance, a smaller loot. Each kind `perWeek` times a week (Rome week). The cost counts in the daily cap;
+     * the house cut goes to the attacker's island and the rest feeds the weekly lottery pot. Players still inside the
+     * game locks can neither attack nor be attacked.
+     */
+    attack: {
+      aimed: { cost: 500, chance: 0.015, max: 5000, perWeek: 2 },
+      random: { cost: 300, chance: 0.021, max: 1000, perWeek: 2 },
+    },
     /** Mystery fish crate: a fish for the album and aquarium, odds by tier. */
     crateKi: 30,
     crateOdds: [60, 30, 9, 1],
@@ -636,7 +647,66 @@ export const RULES = {
   aquariumFish: 3,
   aquariumFishBig: 6,
   homeOnsenMinutes: 30,
+  /**
+   * Floors and rooms are built like homes (owner, 2026-12-08): after paying, finished tasks of the spirit complete
+   * the site (one room or floor at a time). Rooms bought before that were finished at once.
+   */
+  homePartTasks: {
+    floor_1: 25, floor_2: 60,
+    room_engawa: 5, room_tea: 15, room_study: 20, room_aquarium: 25, room_onsen: 40, room_sky: 45,
+  } as Record<string, number>,
+  /**
+   * Useful perks (owner, 2026-12-08). Limited editions give theirs while the human owns at least one copy (placed,
+   * inside, in storage or on an expedition; not after selling it); rooms once built. Several copies of one item
+   * count once; different items add up, up to `perkCaps`.
+   * - fishCasts: casts more a day; gardenSeeds: seeds more a day;
+   * - gardenSpeed: the garden grows this share faster; workshopSpeed: the workshop makes pieces this share faster;
+   * - expeditionMinutes: pet expeditions come back this many minutes sooner;
+   * - luck: the omamori (amulet) is this share more likely when working, fishing and harvesting.
+   */
+  perks: {
+    ltd_snow_lantern: { fishCasts: 1 },
+    ltd_winter_camellia: { gardenSpeed: 0.05 },
+    ltd_snow_fox: { expeditionMinutes: 30 },
+    ltd_kadomatsu: { gardenSeeds: 1 },
+    ltd_dragon_kite: { fishCasts: 1 },
+    ltd_lucky_crane: { luck: 0.5 },
+    ltd_plum_tree: { gardenSpeed: 0.05 },
+    ltd_setsubun_altar: { workshopSpeed: 0.05 },
+    ltd_silver_tanuki: { expeditionMinutes: 30 },
+    ltd_hina_dolls: { gardenSeeds: 1 },
+    ltd_sakura_gate: { fishCasts: 1 },
+    ltd_sakura_rabbit: { luck: 0.5 },
+    room_engawa: { gardenSpeed: 0.05 },
+    room_tea: { gardenSeeds: 1 },
+    room_study: { workshopSpeed: 0.05 },
+    room_onsen: { expeditionMinutes: 30 },
+    room_sky: { luck: 0.25 },
+  } as Record<string, Perk>,
+  perkCaps: { fishCasts: 3, gardenSeeds: 3, gardenSpeed: 0.15, workshopSpeed: 0.1, expeditionMinutes: 90, luck: 1 } as Required<Perk>,
 } as const;
+
+/** What a limited edition or a room does for its owner (see RULES.perks). */
+export interface Perk {
+  fishCasts?: number;
+  gardenSeeds?: number;
+  gardenSpeed?: number;
+  workshopSpeed?: number;
+  expeditionMinutes?: number;
+  luck?: number;
+}
+export const PERK_KINDS = ['fishCasts', 'gardenSeeds', 'gardenSpeed', 'workshopSpeed', 'expeditionMinutes', 'luck'] as const;
+
+/** Adds up the perks of these item and room ids (each id once), capped by RULES.perkCaps. */
+export function sumPerks(ids: Iterable<string>): Required<Perk> {
+  const out: Required<Perk> = { fishCasts: 0, gardenSeeds: 0, gardenSpeed: 0, workshopSpeed: 0, expeditionMinutes: 0, luck: 0 };
+  for (const id of new Set(ids)) {
+    const p = RULES.perks[id];
+    if (p) for (const k of PERK_KINDS) out[k] += p[k] ?? 0;
+  }
+  for (const k of PERK_KINDS) out[k] = Math.min(out[k], RULES.perkCaps[k]);
+  return out;
+}
 
 export interface ExpeditionDest {
   hours: number;

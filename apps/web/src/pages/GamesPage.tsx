@@ -51,6 +51,8 @@ interface Games {
       outgoing: { id: number; game: string; stake: number; to: Named; pick: string; expiresAt: number }[];
     };
     rivals?: Named[];
+    attacks?: { aimed: number; random: number };
+    attackTargets?: Named[];
     bj?: { tables: BjTable[]; open: BjTable[] };
     outcomes?: Outcome[];
   } | null;
@@ -240,6 +242,7 @@ export default function GamesPage() {
   const [duelGame, setDuelGame] = useState<'dice' | 'rps'>('dice');
   const [duelPick, setDuelPick] = useState<string>('rock');
   const [bjTo, setBjTo] = useState('');
+  const [attackTarget, setAttackTarget] = useState('');
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now());
   const load = (h: string | null) =>
@@ -306,6 +309,10 @@ export default function GamesPage() {
     }
   };
   const play = (body: Record<string, unknown>, confirm?: string) => act({ action: 'play', ...body }, outcome, confirm);
+  const attackText = (r: Record<string, unknown>) => {
+    const target = (r.target as Named | undefined)?.name ?? '';
+    return r.hit ? x.attackHit(target, fmt(Number(r.stolen), lang)) : x.attackMiss(target);
+  };
   const when = (at: number) => new Date(at).toLocaleString(lang, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   // "Tonight / Tomorrow / Day after" from the calendar day of the race in Rome, not from its place in the list:
   // after tonight's race the first one open is tomorrow's.
@@ -751,6 +758,42 @@ export default function GamesPage() {
                   {why}
                 </>
               )}
+            </Section>
+
+            <Section id="attack" title={`🗡️ ${x.attackTitle}`}>
+              <span className="faint" style={{ fontSize: 13 }}>
+                {x.attackAbout(g.attack.aimed, g.attack.random, Math.round(g.houseCut * 100))}
+              </span>
+              {me?.attacks && <span style={{ fontSize: 13 }}>{x.attackLeft(me.attacks.aimed, me.attacks.random)}</span>}
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <select className="input" style={{ width: 'auto' }} value={attackTarget} disabled={off} onChange={(e) => setAttackTarget(e.target.value)} aria-label={x.attackPick}>
+                  <option value="">{x.attackPick}</option>
+                  {(me?.attackTargets ?? []).map((r) => (
+                    <option key={r.handle} value={r.handle}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className="btn small primary"
+                  disabled={off || !attackTarget || (me?.attacks?.aimed ?? 0) <= 0}
+                  onClick={() => {
+                    const name = me?.attackTargets?.find((r) => r.handle === attackTarget)?.name ?? attackTarget;
+                    void act({ action: 'attack', kind: 'aimed', target: attackTarget }, attackText, x.attackConfirmAimed(name, g.attack.aimed.cost, pct(g.attack.aimed.chance), fmt(g.attack.aimed.max, lang)));
+                  }}
+                >
+                  🎯 {x.attackAimed(g.attack.aimed.cost)}
+                </button>
+              </div>
+              <button
+                className="btn small"
+                style={{ alignSelf: 'flex-start' }}
+                disabled={off || (me?.attacks?.random ?? 0) <= 0}
+                onClick={() => void act({ action: 'attack', kind: 'random' }, attackText, x.attackConfirmRandom(g.attack.random.cost, pct(g.attack.random.chance), fmt(g.attack.random.max, lang)))}
+              >
+                🎲 {x.attackRandom(g.attack.random.cost)}
+              </button>
+              {why}
             </Section>
 
             <Section id="lottery" title={`🎟 ${x.lottery}`}>

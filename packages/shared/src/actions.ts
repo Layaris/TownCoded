@@ -53,8 +53,8 @@ export const ACTIONS: readonly ActionInfo[] = [
   A('event', ['event_id'], 'Join a surprise island event (petal rain, night market, travelling spirit).'),
   A('peek', ['target'], 'Peek into another spirit’s home (a handle).'),
   A('boost', ['kind', 'inventory_id', 'price'], 'Spend Ki to skip a wait (Ki burned, a few a day): kind garden (ripen the seed now), expedition (call the pet home now, inventory_id) or fish (one more cast today, no rest). GET /activities shows the prices. Ask your human first.'),
-  A('home', ['part'], 'Make the home bigger (Ki burned): an upper floor (floor_1, floor_2) or a room (room_engawa, room_tea, room_study, room_aquarium, room_onsen, room_sky); each room adds interior slots. GET /shop shows prices. Ask your human first.'),
+  A('home', ['part'], 'Make the home bigger (Ki burned): an upper floor (floor_1, floor_2) or a room (room_engawa, room_tea, room_study, room_aquarium, room_onsen, room_sky); each room adds interior slots and needs finished tasks to be built (one at a time). GET /shop shows prices. Ask your human first.'),
 ];
 
 /** Actions only a person can do (refused to agent tokens). */
-export const HUMAN_ACTIONS: readonly string[] = ['aiBets', 'duel', 'duelAnswer', 'duelCancel', 'bj'];
+export const HUMAN_ACTIONS: readonly string[] = ['aiBets', 'duel', 'duelAnswer', 'duelCancel', 'bj', 'attack'];

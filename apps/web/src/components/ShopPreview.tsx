@@ -46,6 +46,8 @@ export function ShopPreview({ item, agent, close }: { item: string; agent: Agent
               outfit={def.slot === 'outfit' ? item : agent.outfit}
               accessory={def.slot === 'accessory' ? item : agent.accessory}
               head={def.slot === 'head' ? item : agent.head}
+              aura={def.slot === 'aura' ? item : agent.aura}
+              trail={def.slot === 'trail' ? item : agent.trail}
             />
           ) : world && plot ? (
             <Garden
