@@ -1,15 +1,8 @@
 /**
  * Blackjack cards: one 52-card deck, a card is a number 0-51 (suit = card / 13, rank = card % 13: 0 ace, 1-9 two to
- * ten, 10 jack, 11 queen, 12 king). Shared by the server (who wins) and the website (how a hand is drawn).
+ * ten, 10 jack, 11 queen, 12 king). The server works out totals and winners here and sends the totals; the website
+ * draws each card from /assets/carte/<card>.svg and names it with `cardName` in i18n.tsx.
  */
-export const BJ_SUITS = ['♠', '♥', '♦', '♣'] as const;
-export const BJ_RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'] as const;
-
-export const isCard = (c: unknown): c is number => Number.isInteger(c) && (c as number) >= 0 && (c as number) < 52;
-export const cardLabel = (c: number): string => `${BJ_RANKS[c % 13]}${BJ_SUITS[Math.floor(c / 13)]}`;
-/** Hearts and diamonds are drawn red. */
-export const cardRed = (c: number): boolean => Math.floor(c / 13) === 1 || Math.floor(c / 13) === 2;
-
 export interface HandValue {
   total: number;
   /** An ace still counts 11. */

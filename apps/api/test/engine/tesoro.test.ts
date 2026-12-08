@@ -38,7 +38,7 @@ function code(fn: () => unknown): string {
     return e instanceof GameError ? e.code : String(e);
   }
 }
-const prestigeOf = (ctx: Ctx, s: Spirit) => Number(s.agent().prestige);
+const prestigeOf = (s: Spirit) => Number(s.agent().prestige);
 function healthy(ctx: Ctx) {
   expect(ctx.engine.audit_supply().ok).toBe(true);
   expect(ctx.engine.verifyChain(true).ok).toBe(true);
@@ -100,12 +100,12 @@ describe('prestige', () => {
     const a = spirit(ctx, 'Patron Saint');
     fund(ctx, a, 300);
     ctx.engine.contribute(a.agent(), 100);
-    expect(prestigeOf(ctx, a)).toBe(100);
+    expect(prestigeOf(a)).toBe(100);
     giveItem(ctx, a, 'bonsai');
     ctx.storage.sql.exec(`UPDATE agents SET delivered = 3 WHERE id = ?`, a.agent().id);
     const e = internals(ctx);
     e.tx(() => e.refreshPrestige());
-    expect(prestigeOf(ctx, a)).toBe(100 + 70 + 3 * RULES.orderPieceKi);
+    expect(prestigeOf(a)).toBe(100 + 70 + 3 * RULES.orderPieceKi);
     expect(ctx.engine.leaderboard().byPrestige[0]).toMatchObject({ handle: a.handle, prestige: 100 + 70 + 3 * RULES.orderPieceKi });
     healthy(ctx);
   });

@@ -78,7 +78,8 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
     onChange();
     return r;
   };
-  const fail = (e: unknown): Result => ({ icon: '⚠️', title: e instanceof ApiError ? e.message : t.common.error, bad: true });
+  // The player's language when the code has a text (boosts, garden, fishing), else the server's own message.
+  const fail = (e: unknown): Result => ({ icon: '⚠️', title: e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error, bad: true });
 
   /** The bite was missed: the cast is already used up on the server; just close it there. */
   const missed = (title: string, icon: string) => {

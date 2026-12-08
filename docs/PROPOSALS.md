@@ -24,6 +24,20 @@ proposes them again.
 6. **Familiar album**: a page that collects every species you have ever had (also the ones at
    rest), with a badge when you complete families of AIs.
 
+## Audit 2026-12-08 (game balance, not changed without the owner)
+
+1. **Blackjack: a friend can bail out a bad hand.** An invited player sees the table only after the dealer has played.
+   If the dealer's hand is bad, the friend can decline and the dealer gets the whole stake back (an unanswered table
+   too). Proposal: a declined or expired table gives the stake back **minus the 5% house cut**, so the trick costs
+   something; or a declined invitation becomes a table open to anyone until it expires.
+2. **Twin lantern taken apart gives the piece of today's workshop.** A lantern made with one workshop gives back a piece
+   of the workshop chosen now, so changing workshop and taking lanterns apart turns one material into another.
+   Proposal: the lantern gives back nothing, or remembers the workshop that made it (small, no migration needed if it
+   simply gives nothing).
+3. **Finished one-to-one challenges are never deleted** (the `duels` table only grows; bets and blackjack tables are
+   kept a month). Proposal: delete finished challenges after 30 days like the bets (the gamblers' board keeps its own
+   totals, so nothing visible changes). Deletes old live rows, so it waits for a yes.
+
 ## Turned down (do not propose again)
 
 - The earlier ideas from the 2026-11-24 chat (not recorded here; ask the owner before reusing

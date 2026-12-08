@@ -1,12 +1,25 @@
 # Status — where we are
 
-_Last update: 2026-12-05_
+_Last update: 2026-12-08_
 
 The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44 are fixed on branch
 `claude/towncoded-audit-fixes` (waiting for the owner's review, not merged): outcome, files and proof per point in
 [CLAUDE-BUG-AUDIT-ESITI.md](CLAUDE-BUG-AUDIT-ESITI.md).
 
 ## Done
+
+- **Audit of the spend-Ki releases** (PR 42-48, 2026-12-08, branch `claude/project-thread-h0x7ed`). No migration (next
+  free: 49). Fixed: `bj_tables` and `boosts` had no cleanup (hourly cleanup now drops finished tables after 30 days like
+  `bets`, boost days after 7 like `game_daily`); blackjack table ids came from `MAX(id)+1` and now use `nextId`, so a
+  pruned id is never given again; `checkBoostPrice` let a non-number price through (`NaN < price` is false); a crafted
+  twin lantern that lands on a plot spot marks the island dirty; the `games` socket word goes out only when the list of
+  tables open to anyone changes (not on every hit or stand); the storage counter in `PlotPanel` shows the real room
+  (`storageSlots` + free plot spots, one pool on the server); `GamesPage` reloaded on a `locked` code that never exists
+  (`games_locked`); boost and blackjack errors have English and Italian texts, and `ActivitiesPanel` uses them. Cleanup:
+  unused blackjack card helpers (cards are SVGs in `/assets/carte`), dead `sqlite_master` check in `refreshPrestige`,
+  unused imports and variables (`tsc --noUnusedLocals --noUnusedParameters` is clean in every workspace). The worker
+  test now checks every `HUMAN_ACTIONS` entry is refused to agent tokens. Tests in `audit-dicembre.test.ts`.
+  Proposals left to the owner (game balance, not changed): see [PROPOSALS.md](PROPOSALS.md), "Audit 2026-12-08".
 
 - **Daily Ki cap 900 → 2,000** (owner's request, 2026-12-05): only `RULES.dailyHardCap` changed; the curve
   (`dailyFullKi` 150, `dailyCurveFactor` 1.5) is the same. Every use reads the constant (`dailyCurve`, `dailyEarn` for

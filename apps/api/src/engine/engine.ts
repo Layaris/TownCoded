@@ -1,5 +1,4 @@
 import {
-  QUESTS,
   QUEST_BY_ID,
   DAILY_MISSION_BY_ID,
   dailyMissionsFor,
@@ -715,10 +714,9 @@ export class Engine {
       value.set(key, (value.get(key) ?? 0) + price * Number(r.n));
     }
     const given = new Map(this.all<{ id: number; s: number }>(`SELECT agent_id AS id, SUM(amount) AS s FROM contributions GROUP BY agent_id`).map((r) => [Number(r.id), Number(r.s)]));
-    // The bigger home: what its floors and rooms cost.
-    if (this.get(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'home_parts'`))
-      for (const r of this.all<{ o: number; part: string }>(`SELECT owner_id AS o, part FROM home_parts`))
-        value.set(Number(r.o), (value.get(Number(r.o)) ?? 0) + (HOME_PART_BY_ID.get(r.part)?.price ?? 0));
+    // The bigger home: what its floors and rooms cost (the migrations always run before this).
+    for (const r of this.all<{ o: number; part: string }>(`SELECT owner_id AS o, part FROM home_parts`))
+      value.set(Number(r.o), (value.get(Number(r.o)) ?? 0) + (HOME_PART_BY_ID.get(r.part)?.price ?? 0));
     // The home aquarium: every fish species caught adds by its tier (RULES.aquariumPrestige).
     const fishTier = new Map(FISH.map((f) => [f.id, f.tier]));
     for (const r of this.all<{ o: number; entry: string }>(`SELECT owner_id AS o, entry FROM album`)) {
@@ -1507,7 +1505,7 @@ export class Engine {
    * the highest id after a delete, so a confirmation left open could otherwise buy a different listing or meet a
    * different clan. The counter lives in meta and never goes back.
    */
-  private nextId(table: 'listings' | 'offers' | 'clans' | 'duels' | 'swaps' | 'clan_swaps'): number {
+  private nextId(table: 'listings' | 'offers' | 'clans' | 'duels' | 'swaps' | 'clan_swaps' | 'bj_tables'): number {
     const max = Number(this.get<{ m: number | null }>(`SELECT MAX(id) AS m FROM ${table}`)?.m ?? 0);
     const id = Math.max(max, Number(this.meta(`seq_${table}`) ?? 0)) + 1;
     this.setMeta(`seq_${table}`, String(id));
@@ -4770,7 +4768,10 @@ export class Engine {
         if (this.storageFull(owner!)) fail(409, 'storage_full', 'Your storage is full: place something or take a twin lantern apart first.');
         stock[craftTrade] = stock[craftTrade]! - RULES.commissionPieces;
         this.run(`UPDATE agents SET materials = ? WHERE id = ?`, JSON.stringify(stock), a.id);
-        this.run(`INSERT INTO inventory (owner_id,item,spot,acquired_at) VALUES (?,'paired_lantern',?,?)`, owner, this.freeSpot(owner!), this.now());
+        const spot = this.freeSpot(owner!);
+        this.run(`INSERT INTO inventory (owner_id,item,spot,acquired_at) VALUES (?,'paired_lantern',?,?)`, owner, spot, this.now());
+        // A lantern that lands on a free plot spot shows on the island at once.
+        if (spot != null) this.markDirty(this.islandOfAgent(a));
         return { copies:count+1 };
       }
       if (step === 'dismantle') {
@@ -5069,7 +5070,6 @@ export class Engine {
     const island = this.get<{ id: number; name: string }>(`SELECT id, name FROM islands WHERE id = ?`, islandId);
     if (!island) fail(404, 'island_not_found', 'No such island.');
     const week = weekNumber(this.now(), this.tz);
-    const start = weekStart(this.now(), this.tz);
     const postcards = this.all<{ week: number; data: string; closed: number }>(
       `SELECT week, data, closed FROM island_diary WHERE island_id = ? ORDER BY week DESC LIMIT ?`,
       islandId,
@@ -5521,7 +5521,7 @@ export class Engine {
       if (open >= g.bjMaxOpen) fail(409, 'bj_max', `At most ${g.bjMaxOpen} blackjack tables of yours at a time.`);
       this.countStake(a, stake, false);
       this.transfer('bj_stake', `agent:${a.id}`, 'pot:bj', stake, 'blackjack');
-      const id = Number(this.get<{ m: number | null }>(`SELECT MAX(id) AS m FROM bj_tables`)?.m ?? 0) + 1;
+      const id = this.nextId('bj_tables');
       const first = this.bjDraw({ from_cards: '[]', to_cards: '[]' });
       const second = this.bjDraw({ from_cards: JSON.stringify([first]), to_cards: '[]' });
       this.run(
@@ -6965,7 +6965,9 @@ export class Engine {
   }
 
   private checkBoostPrice(seen: unknown, price: number): void {
-    if (seen != null && seen !== '' && Number(seen) < price) fail(409, 'price_changed', `The boost now costs ${price} Ki.`);
+    if (seen == null || seen === '') return;
+    // A price that is not a number would compare false and pass: refuse it like a dearer boost.
+    if (!(Number(seen) >= price)) fail(409, 'price_changed', `The boost now costs ${price} Ki.`);
   }
 
   /** At least RULES.clanTogetherMin members (this one included) are working right now. */
@@ -8832,6 +8834,10 @@ export class Engine {
         // Settled shrine bets are kept a month (the public history shows only the latest), plus old daily stakes.
         this.run(`DELETE FROM bets WHERE payout IS NOT NULL AND at < ?`, now - 30 * 86_400_000);
         this.run(`DELETE FROM game_daily WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));
+        // Finished blackjack tables are kept a month like the bets (results and totals live on in game_results and
+        // game_totals), and the boosts' daily counters a week like game_daily: neither table grew a cleanup before.
+        this.run(`DELETE FROM bj_tables WHERE status IN ('done', 'declined', 'expired', 'cancelled') AND done_at < ?`, now - 30 * 86_400_000);
+        this.run(`DELETE FROM boosts WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));
         // Self-heal: a spirit marked "working" with no open session at all (left over by older bugs).
         const healed = this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0, effort_at = NULL, stretch_pinged = 0
                   WHERE working_since IS NOT NULL AND id NOT IN (SELECT agent_id FROM work_sessions)`);

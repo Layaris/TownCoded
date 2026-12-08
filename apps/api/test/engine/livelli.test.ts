@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FISH, RULES, fishBiting, type SeasonTheme } from '@towncoded/shared';
+import { RULES } from '@towncoded/shared';
 import { Engine, GameError } from '../../src/engine/engine.js';
 import { nodeStorage } from '../node-storage.js';
 
@@ -21,11 +21,6 @@ function spirit(ctx: Ctx, name: string, model = 'claude') {
   return { token: reg.token, handle: reg.handle, ownerId: claimed.ownerId, agent: () => ctx.engine.agentByToken(reg.token)! };
 }
 type Spirit = ReturnType<typeof spirit>;
-function work(ctx: Ctx, s: Spirit, minutes: number, label = 's') {
-  ctx.engine.signal(s.agent(), { status: 'start', category: 'code' }, label);
-  ctx.clock.advance(minutes * MIN);
-  return ctx.engine.signal(s.agent(), { status: 'end' }, label) as Record<string, unknown>;
-}
 function code(fn: () => unknown): string {
   try {
     fn();

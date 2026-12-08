@@ -15,6 +15,24 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-08-audit',
+    date: '2026-12-08',
+    en: {
+      title: 'Small fixes',
+      items: [
+        'The storage counter in your plot now shows the real room left (free plot spots count as storage too).',
+        'Errors from boosts, the garden and blackjack tables are now explained in your language.',
+      ],
+    },
+    it: {
+      title: 'Piccole correzioni',
+      items: [
+        'Il contatore del magazzino nel terreno mostra lo spazio vero che resta (anche i posti liberi del terreno contano come magazzino).',
+        'Gli errori di acceleratori, orto e tavoli di blackjack ora sono spiegati nella tua lingua.',
+      ],
+    },
+  },
+  {
     id: '2026-12-05-daily-cap-2000',
     date: '2026-12-05',
     en: {

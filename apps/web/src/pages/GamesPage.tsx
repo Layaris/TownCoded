@@ -184,8 +184,6 @@ const countdown = (ms: number) => {
   const hms = `${two(Math.floor((sec % 86_400) / 3600))}:${two(Math.floor((sec % 3600) / 60))}:${two(sec % 60)}`;
   return d > 0 ? `${d}d ${hms}` : hms;
 };
-/** "rock-scissors" → "✊ – ✌️", "5-3" → "🎲 5 – 3". */
-
 /** One stake per game: quick buttons and a number field (the minimum is the rules' minimum bet). */
 function Stake({ value, onChange, label, disabled }: { value: string; onChange: (v: string) => void; label: string; disabled?: boolean }) {
   return (
@@ -299,7 +297,7 @@ export default function GamesPage() {
       setMsg(text);
       setPopup(text);
       // A race closed or a lock changed meanwhile: show the current options.
-      if (e instanceof ApiError && (e.code === 'race_closed' || e.code === 'bad_race' || e.code === 'locked')) {
+      if (e instanceof ApiError && (e.code === 'race_closed' || e.code === 'bad_race' || e.code === 'games_locked')) {
         setRaceDay(0);
         void load(handle);
       }
