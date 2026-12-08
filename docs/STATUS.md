@@ -29,7 +29,10 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   Same day, also asked by the owner: `RULES.games.dailyCap` and `aiCapMax` 500 → 1,000; one-time `bjLongerInvites`
   (meta `bj_72h_v1`) gives tables already running the 72 h deadline (no Ki moves; the fee applies to them as they
   close, since it is charged in `bjRefund`). Against invitation spam: an unanswered invitation costs the fee only the
-  first `bjSnubUnansweredMax` (3) times in `bjSnubWindowHours` (24 h) per invited spirit; a decline always pays.
+  first `bjSnubUnansweredMax` (3) times per dealer, counted since the invited player last accepted one of that
+  dealer's invitations (owner, 2026-12-08); a decline always pays. Dark theme: the island page menu
+  (`island-graphics.css`, `.diorama-look .topnav.with-hud .nav-menu a`) beat the dark rules and stayed dark on dark;
+  `theme-dark.css` now has matching rules for it.
 
 - **Daily Ki cap 900 → 2,000** (owner's request, 2026-12-05): only `RULES.dailyHardCap` changed; the curve
   (`dailyFullKi` 150, `dailyCurveFactor` 1.5) is the same. Every use reads the constant (`dailyCurve`, `dailyEarn` for

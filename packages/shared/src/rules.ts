@@ -301,11 +301,11 @@ export const RULES = {
     bjSnubFee: 0.1,
     bjSnubDealerShare: 0.5,
     /**
-     * Against invitation spam (owner, 2026-12-08): an invitation left unanswered costs the fee only the first
-     * `bjSnubUnansweredMax` times in `bjSnubWindowHours`; declining always costs it.
+     * Against invitation spam (owner, 2026-12-08): invitations from one dealer left unanswered cost the fee only the
+     * first `bjSnubUnansweredMax` times; once the invited player accepts one of that dealer's invitations, the count
+     * starts again. Declining always costs it.
      */
     bjSnubUnansweredMax: 3,
-    bjSnubWindowHours: 24,
     /** Mystery fish crate: a fish for the album and aquarium, odds by tier. */
     crateKi: 30,
     crateOdds: [60, 30, 9, 1],

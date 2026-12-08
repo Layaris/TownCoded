@@ -5671,16 +5671,20 @@ export class Engine {
     let fee = 0;
     let toDealer = 0;
     const invitee = Number(t.invited) && t.to_agent != null ? this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, this.activeId(Number(t.to_agent))) : undefined;
-    // An unanswered invitation is charged only the first few times in a window, so nobody can drain a player by
-    // flooding them with invitations; a decline is the player's own click and always pays.
+    // Unanswered invitations from the same dealer are charged only the first few times since the invited player last
+    // accepted one of theirs (ids only grow, so "since" is "a higher id"), so nobody can drain a player by flooding
+    // them with invitations; a decline is the player's own click and always pays.
     const unanswered =
       status === 'expired' && invitee
         ? Number(
             this.get<{ n: number }>(
-              `SELECT COUNT(*) AS n FROM bj_tables WHERE to_agent = ? AND invited = 1 AND status = 'expired' AND id != ? AND done_at > ?`,
+              `SELECT COUNT(*) AS n FROM bj_tables WHERE from_agent = ? AND to_agent = ? AND invited = 1 AND status = 'expired' AND id != ?
+                 AND id > COALESCE((SELECT MAX(id) FROM bj_tables WHERE from_agent = ? AND to_agent = ? AND invited = 1 AND status IN ('playing', 'done')), 0)`,
+              Number(t.from_agent),
               Number(t.to_agent),
               t.id,
-              this.now() - g.bjSnubWindowHours * 3_600_000,
+              Number(t.from_agent),
+              Number(t.to_agent),
             )!.n,
           )
         : 0;

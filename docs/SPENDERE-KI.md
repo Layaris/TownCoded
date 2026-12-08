@@ -39,7 +39,8 @@ Ki a use without draining a player in a day.
 5. `decline` / no one joins in `bjHours` (72 h since 2026-12-08): `bjRefund` gives the whole stake back and removes
    it from the daily count. At an invitation the invited player pays `bjSnubFee` (10%, at most their balance): half to
    the dealer, who kept the Ki waiting, half to their own island treasury (owner's choice, 2026-12-08). Not answering
-   costs it only the first `bjSnubUnansweredMax` (3) times in `bjSnubWindowHours` (24 h), declining always.
+   costs it only the first `bjSnubUnansweredMax` (3) times per dealer since the invited player last accepted one of
+   that dealer's invitations; declining always.
 6. `cancel` (the dealer closes their own `dealing`/`open` table): the stake is **lost** (`bj_forfeit` to the dealer's
    island treasury, or burnt without a plot), stays in the daily count and is tallied as a lost bet. Changed on
    2026-12-02: a refund let the dealer look at their hand and walk away from every bust or weak total, keeping only

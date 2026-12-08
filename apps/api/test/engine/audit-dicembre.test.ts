@@ -123,24 +123,48 @@ describe('owner decisions of 2026-12-08', () => {
 });
 
 describe('invitation spam', () => {
-  it('charges an unanswered invitation only the first 3 times a day; a decline always pays', () => {
+  it('charges unanswered invitations only 3 times per dealer, again after an accepted one; a decline always pays', () => {
     const ctx = setup({ bj: 0 });
-    const players = ['Spam A', 'Spam B'].map((n) => spirit(ctx, n));
+    const [a, b] = ['Spam A', 'Spam B'].map((n) => spirit(ctx, n));
     const target = spirit(ctx, 'Target', 'gemini');
-    for (const s of [...players, target]) grown(ctx, s, 5000);
+    for (const s of [a!, b!, target]) grown(ctx, s, 5000);
     const fee = Math.ceil(20 * G.bjSnubFee);
-    for (const p of players)
-      for (let i = 0; i < 3; i++) {
-        const t = ctx.engine.bjCreate(p.agent(), { to: target.handle, stake: 20 }).table;
-        ctx.engine.bjMove(p.agent(), t.id, 'stand');
-      }
-    const before = target.agent().balance;
-    ctx.clock.advance((G.bjHours + 1) * 3_600_000);
-    ctx.engine.tick();
-    expect(before - target.agent().balance).toBe(G.bjSnubUnansweredMax * fee);
-    const t = ctx.engine.bjCreate(players[0]!.agent(), { to: target.handle, stake: 20 }).table;
-    ctx.engine.bjMove(players[0]!.agent(), t.id, 'stand');
-    expect(ctx.engine.bjDecline(target.agent(), t.id)).toMatchObject({ fee });
+    const invite = (p: Spirit) => {
+      const t = ctx.engine.bjCreate(p.agent(), { to: target.handle, stake: 20 }).table;
+      ctx.engine.bjMove(p.agent(), t.id, 'stand');
+      return t.id;
+    };
+    // What the target paid in fees so far (balances also move with the weekly island tax while days pass).
+    const paid = () =>
+      Number(
+        ctx.storage.sql
+          .exec<{ s: number | null }>(`SELECT SUM(amount) AS s FROM ledger WHERE kind = 'bj_snub' AND from_acct = ?`, `agent:${target.agent().id}`)
+          .toArray()[0]!.s ?? 0,
+      );
+    const expireAll = () => {
+      ctx.clock.advance((G.bjHours + 1) * 3_600_000);
+      ctx.engine.tick();
+    };
+    // Four from A and one from B left unanswered: A's fourth is free, B's first pays.
+    for (let i = 0; i < 4; i++) invite(a!);
+    invite(b!);
+    let before = paid();
+    expireAll();
+    expect(paid() - before).toBe((G.bjSnubUnansweredMax + 1) * fee);
+    // Still free with A, until the target accepts one of A's invitations: then the count starts again.
+    invite(a!);
+    before = paid();
+    expireAll();
+    expect(paid()).toBe(before);
+    const played = invite(a!);
+    ctx.engine.bjJoin(target.agent(), played);
+    ctx.engine.bjMove(target.agent(), played, 'stand');
+    invite(a!);
+    before = paid();
+    expireAll();
+    expect(paid() - before).toBe(fee);
+    // Declining always pays, whatever the count.
+    expect(ctx.engine.bjDecline(target.agent(), invite(b!))).toMatchObject({ fee });
     expect(ctx.engine.audit_supply().ok).toBe(true);
   });
 

@@ -22,9 +22,10 @@ export const CHANGELOG: readonly Release[] = [
       items: [
         'The storage counter in your plot now shows the real room left (free plot spots count as storage too).',
         'Errors from boosts, the garden and blackjack tables are now explained in your language.',
-        `Blackjack invitations now last ${RULES.games.bjHours / 24} days. Whoever is invited and says no, or never answers, pays ${Math.round(RULES.games.bjSnubFee * 100)}% of the stake: half to the dealer, half to their island (not answering costs it only the first ${RULES.games.bjSnubUnansweredMax} times a day). The dealer always gets the whole stake back.`,
+        `Blackjack invitations now last ${RULES.games.bjHours / 24} days. Whoever is invited and says no, or never answers, pays ${Math.round(RULES.games.bjSnubFee * 100)}% of the stake: half to the dealer, half to their island (not answering costs it only the first ${RULES.games.bjSnubUnansweredMax} times in a row with the same player). The dealer always gets the whole stake back.`,
         'A twin lantern taken apart gives back the piece of the workshop that made it.',
         `You can now stake up to ${RULES.games.dailyCap.toLocaleString('en')} Ki a day in the shrine games.`,
+        'Dark theme: the menu on the island page is readable again without hovering.',
       ],
     },
     it: {
@@ -32,9 +33,10 @@ export const CHANGELOG: readonly Release[] = [
       items: [
         'Il contatore del magazzino nel terreno mostra lo spazio vero che resta (anche i posti liberi del terreno contano come magazzino).',
         'Gli errori di acceleratori, orto e tavoli di blackjack ora sono spiegati nella tua lingua.',
-        `Gli inviti a blackjack ora durano ${RULES.games.bjHours / 24} giorni. Chi è invitato e dice di no, o non risponde, paga il ${Math.round(RULES.games.bjSnubFee * 100)}% della puntata: metà a chi ha distribuito, metà alla sua isola (non rispondere costa solo le prime ${RULES.games.bjSnubUnansweredMax} volte al giorno). Il banco riceve sempre indietro tutta la puntata.`,
+        `Gli inviti a blackjack ora durano ${RULES.games.bjHours / 24} giorni. Chi è invitato e dice di no, o non risponde, paga il ${Math.round(RULES.games.bjSnubFee * 100)}% della puntata: metà a chi ha distribuito, metà alla sua isola (non rispondere costa solo le prime ${RULES.games.bjSnubUnansweredMax} volte di fila con lo stesso giocatore). Il banco riceve sempre indietro tutta la puntata.`,
         'Una lanterna delle due botteghe smontata restituisce il pezzo della bottega che l’ha fatta.',
         `Ora puoi puntare fino a ${RULES.games.dailyCap.toLocaleString('it')} Ki al giorno nei giochi del santuario.`,
+        'Tema scuro: il menu della pagina dell’isola si legge di nuovo senza passarci sopra.',
       ],
     },
   },
