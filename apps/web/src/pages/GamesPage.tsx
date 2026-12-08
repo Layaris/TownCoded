@@ -76,7 +76,7 @@ interface BjTable {
 }
 
 const shrineIcons: Record<string, GameIconName> = {
-  race: 'carps', duel: 'duel', rps: 'fox', dice: 'dice', lottery: 'lotto', crate: 'crate', ai: 'robot',
+  attack: 'attack', race: 'carps', duel: 'duel', rps: 'fox', dice: 'dice', lottery: 'lotto', crate: 'crate', ai: 'robot',
 };
 
 /** Render the deck's shared card IDs directly, with a localized label for readers. */
@@ -210,10 +210,13 @@ function Stake({ value, onChange, label, disabled }: { value: string; onChange: 
   );
 }
 
-function Section({ id, title, children }: { id: string; title: ReactNode; children: ReactNode }) {
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section id={id} className="panel stack" style={{ padding: 12, gap: 8, scrollMarginTop: 80 }}>
-      <b>{title}</b>
+    <section id={id} className="panel stack shrine-game">
+      <h2 className="shrine-section-heading">
+        {(id === 'bj' || shrineIcons[id]) && <GameIcon name={id === 'bj' ? 'blackjack' : shrineIcons[id]!} />}
+        {title}
+      </h2>
       {children}
     </section>
   );
@@ -386,7 +389,7 @@ export default function GamesPage() {
     <div className="container page">
       <div className="page-head">
         <div>
-          <h1>⛩ {x.title}</h1>
+          <h1 className="shrine-title"><GameIcon name="shrine" /> {x.title}</h1>
           <p className="dim" style={{ margin: '6px 0 0', maxWidth: 720 }}>
             {x.intro}
           </p>
@@ -394,14 +397,14 @@ export default function GamesPage() {
       </div>
 
       <div className="stack" style={{ gap: 12, maxWidth: 720 }}>
-        <div className="panel stack" style={{ padding: 12, gap: 4, fontSize: 14 }}>
-          <b>👉 {x.howTitle}</b>
+        <div className="panel stack shrine-rules">
+          <b><GameIcon name="rules" /> {x.howTitle}</b>
           <ol style={{ margin: '2px 0 0', paddingLeft: 20 }}>
             {x.how().map((s) => (
               <li key={s}>{s}</li>
             ))}
           </ol>
-          <nav className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }} aria-label={x.title}>
+          <nav className="shrine-shortcuts" aria-label={x.title}>
             {Object.entries(x.jump).map(([id, label]) => (
               <a key={id} className="btn small" href={`#${id}`}>
                 {shrineIcons[id] && <GameIcon name={shrineIcons[id]} />}
@@ -439,7 +442,7 @@ export default function GamesPage() {
           </Modal>
         )}
         {crateWon && (
-          <Modal title={`📦 ${x.crateOpened}`} onClose={() => setCrateWon(null)}>
+          <Modal title={x.crateOpened} onClose={() => setCrateWon(null)}>
             {(() => {
               const f = ALBUM_BY_ID.get(crateWon.species);
               return (
@@ -503,7 +506,7 @@ export default function GamesPage() {
 
         {data && (
           <>
-            <Section id="race" title={`🎏 ${x.race}`}>
+            <Section id="race" title={x.race}>
               <span className="faint" style={{ fontSize: 13 }}>
                 {x.raceAbout(g.raceHour, duration(data.race.at - now, lang), fmt(data.race.pot, lang))}
               </span>
@@ -557,7 +560,7 @@ export default function GamesPage() {
               {why}
             </Section>
 
-            <Section id="duel" title={`⚔️ ${x.duelTitle}`}>
+            <Section id="duel" title={x.duelTitle}>
               <span className="faint" style={{ fontSize: 13 }}>
                 {x.duelAbout(g.duelHours, g.houseCut * 100)}
               </span>
@@ -626,7 +629,7 @@ export default function GamesPage() {
               )}
             </Section>
 
-            <Section id="bj" title={<><GameIcon name="blackjack" /> {sp.bjTitle}</>}>
+            <Section id="bj" title={sp.bjTitle}>
               <span className="faint" style={{ fontSize: 13 }}>{sp.bjIntro(pct(g.houseCut), g.bjTurnMinutes, g.bjHours)}</span>
               <label className="row" style={{ gap: 6, alignItems: 'center', fontSize: 13, flexWrap: 'wrap' }}>
                 {sp.bjInvite}
@@ -725,7 +728,7 @@ export default function GamesPage() {
               </div>
             </Section>
 
-            <Section id="rps" title={`🦊 ${x.rps}`}>
+            <Section id="rps" title={x.rps}>
               <span className="faint" style={{ fontSize: 13 }}>
                 {x.rpsAbout(pct(data.odds.rps.win), pct(data.odds.rps.draw), data.odds.rps.pays.toFixed(2), data.odds.rps.drawPays.toFixed(2))}
               </span>
@@ -740,7 +743,7 @@ export default function GamesPage() {
               {why}
             </Section>
 
-            <Section id="dice" title={`🎲 ${x.dice}`}>
+            <Section id="dice" title={x.dice}>
               <span className="faint" style={{ fontSize: 13 }}>
                 {data.odds.dice.open ? x.diceAbout(pct(data.odds.dice.win), data.odds.dice.pays.toFixed(2)) : x.diceClosed}
               </span>
@@ -760,13 +763,13 @@ export default function GamesPage() {
               )}
             </Section>
 
-            <Section id="attack" title={`🗡️ ${x.attackTitle}`}>
+            <Section id="attack" title={x.attackTitle}>
               <span className="faint" style={{ fontSize: 13 }}>
                 {x.attackAbout(g.attack.aimed, g.attack.random, Math.round(g.houseCut * 100))}
               </span>
               {me?.attacks && <span style={{ fontSize: 13 }}>{x.attackLeft(me.attacks.aimed, me.attacks.random)}</span>}
-              <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                <select className="input" style={{ width: 'auto' }} value={attackTarget} disabled={off} onChange={(e) => setAttackTarget(e.target.value)} aria-label={x.attackPick}>
+              <div className="shrine-attack-actions">
+                <select className="input" value={attackTarget} disabled={off} onChange={(e) => setAttackTarget(e.target.value)} aria-label={x.attackPick}>
                   <option value="">{x.attackPick}</option>
                   {(me?.attackTargets ?? []).map((r) => (
                     <option key={r.handle} value={r.handle}>
@@ -782,7 +785,7 @@ export default function GamesPage() {
                     void act({ action: 'attack', kind: 'aimed', target: attackTarget }, attackText, x.attackConfirmAimed(name, g.attack.aimed.cost, pct(g.attack.aimed.chance), fmt(g.attack.aimed.max, lang)));
                   }}
                 >
-                  🎯 {x.attackAimed(g.attack.aimed.cost)}
+                  <GameIcon name="target" /> {x.attackAimed(g.attack.aimed.cost)}
                 </button>
               </div>
               <button
@@ -791,12 +794,12 @@ export default function GamesPage() {
                 disabled={off || (me?.attacks?.random ?? 0) <= 0}
                 onClick={() => void act({ action: 'attack', kind: 'random' }, attackText, x.attackConfirmRandom(g.attack.random.cost, pct(g.attack.random.chance), fmt(g.attack.random.max, lang)))}
               >
-                🎲 {x.attackRandom(g.attack.random.cost)}
+                <GameIcon name="dice" /> {x.attackRandom(g.attack.random.cost)}
               </button>
               {why}
             </Section>
 
-            <Section id="lottery" title={`🎟 ${x.lottery}`}>
+            <Section id="lottery" title={x.lottery}>
               <span className="faint" style={{ fontSize: 13 }}>
                 {x.lotteryAbout(g.lotteryTicket, duration(data.lottery.at - now, lang), g.lotteryTaxShare * 100, g.lotteryMaxTickets)}
               </span>
@@ -813,7 +816,7 @@ export default function GamesPage() {
               {why}
             </Section>
 
-            <Section id="crate" title={`📦 ${x.crate}`}>
+            <Section id="crate" title={x.crate}>
               <span className="faint" style={{ fontSize: 13 }}>
                 {x.crateAbout(g.crateKi, data.odds.crate.tiers.map(pct).join(' / '))}
               </span>
@@ -824,7 +827,7 @@ export default function GamesPage() {
             </Section>
 
             {handle && me && (
-              <Section id="ai" title={`🤖 ${x.aiTitle}`}>
+              <Section id="ai" title={x.aiTitle}>
                 <span className="faint" style={{ fontSize: 13 }}>{x.aiAbout}</span>
                 <label className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
                   {x.aiLabel}

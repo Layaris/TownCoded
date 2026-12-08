@@ -75,6 +75,12 @@
 .diorama-tools { position:absolute; z-index:9; right:355px; bottom:41px; display:flex; align-items:center; gap:4px; padding:4px; background:#2e3f56e6; color:#ffedd8; border:1px solid #fbedc84d; border-radius:15px; font-size:11px; }
 .diorama-tools button { color:#fff0dc; background:transparent; padding:7px 10px; border:0; border-radius:9px; font:inherit; font-weight:750; cursor:pointer; }
 .diorama-tools button[aria-pressed="true"] { background:#fbecd7; color:#2b4254; }
+.diorama-tools button:focus-visible { outline:2px solid #ffe0a6; outline-offset:1px; }
+.diorama-look .topnav .hud-pill .game-icon { width:22px; height:22px; }
+.diorama-look .topnav button.hud-pill:focus-visible {
+  outline:2px solid #784938;
+  outline-offset:-2px;
+}
 .diorama-look .islands-bar { z-index:9; bottom:39px; left:37px; }
 .diorama-look .label3d .tag { background:#243f49eb; font-size:11px; }
 .diorama-look .spirit-label-compact .tag { gap:4px; padding-inline:6px; }
@@ -235,4 +241,6 @@ body:has(.diorama-look) .island-chat-dock.chat-dock-guest { height: auto; }
 @media (max-width: 720px) {
   .diorama-look .topnav:has(.island-nav-actions) .navlinks { display: none; }
   .diorama-look .topnav:has(.island-nav-actions) .nav-menu-btn { min-width: 44px; min-height: 44px; }
+  .diorama-look .topnav button.hud-pill { min-width: 40px; min-height: 36px; }
+  .diorama-tools button { min-height: 37px; }
 }

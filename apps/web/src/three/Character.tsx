@@ -58,6 +58,7 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
   const walking = useRef(false);
   const route = useRef({ trip: null as Delivery | null, elapsed: 0 });
   const parcel = useRef<THREE.Group>(null);
+  const terminal = useRef<THREE.Group>(null);
   const group = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const legL = useRef<THREE.Group>(null);
@@ -135,13 +136,23 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
     g.position.set(s.pos.x, 0, s.pos.z);
     walking.current = moving;
     g.visible = carrying || !(inside && dist < 0.25);
+    if (terminal.current && detailedGraphics) terminal.current.visible = !moving;
 
     const b = body.current;
     if (!b || !legL.current || !legR.current || !armL.current || !armR.current) return;
     const swing = moving ? Math.sin(t * 11) * 0.7 : 0;
     legL.current!.rotation.x = swing;
     legR.current!.rotation.x = -swing;
-    if (sleeping && !moving) {
+    armL.current.rotation.z = carrying ? .13 : 0;
+    armR.current.rotation.z = carrying ? -.13 : 0;
+    if (carrying) {
+      const bob = Math.abs(Math.sin(t * 11)) * .035;
+      b.rotation.set(0, 0, 0);
+      b.position.set(0, bob, 0);
+      armL.current.rotation.x = -1.16;
+      armR.current.rotation.x = -1.16;
+      if (parcel.current) parcel.current.position.y = .72 + bob;
+    } else if (sleeping && !moving) {
       b.rotation.x = -Math.PI / 2;
       b.position.set(0, 0.35, -0.6);
       armL.current!.rotation.x = 0;
@@ -217,21 +228,30 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
         ) : legacyRig}
       </group>
 
-      {delivery && <group name="delivery-parcel" ref={parcel} position={[0,.72,.5]}>
+      {delivery && <group name="delivery-parcel" ref={parcel} position={[0,.72,.42]}>
         <Vox model="delivery-box" parts={() => [[-2.1,-1.4,-1.4,4.2,2.8,2.8,'#af7950'],[-.45,-1.45,-1.45,.9,2.9,2.9,'#f3ce8d']]} />
       </group>}
       {working && !preview && !delivery && (
-        <mesh position={[0, 0.75, 0.55]} rotation={[-0.5, 0, 0]} material={glowMaterial('#7ee0ff', 0.75)}>
-          <planeGeometry args={[0.7, 0.42]} />
-        </mesh>
+        <group ref={terminal} name="spirit-work-terminal">
+          {detailedGraphics ? (
+            <Vox model="work-terminal" position={[0, .65, .44]} parts={() => [
+              [-2.85, 0, -1.55, 5.7, .35, 3.1, '#536b70'],
+              [-2.7, .35, 1.09, 5.4, 2.85, .36, '#87c5c1'],
+            ]} />
+          ) : (
+            <mesh position={[0, 0.75, 0.55]} rotation={[-0.5, 0, 0]} material={glowMaterial('#7ee0ff', 0.75)}>
+              <planeGeometry args={[0.7, 0.42]} />
+            </mesh>
+          )}
+        </group>
       )}
 
       {agent.level >= 6 && (
-        <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glowMaterial(rank.color, 0.55)}>
-          <ringGeometry args={[0.55, 0.75 + Math.min(agent.stars, 10) * 0.06, 24]} />
+        <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glowMaterial(rank.color, agent.aura ? .28 : .55)}>
+          <ringGeometry args={agent.aura ? [.51, .575, 32] : [.55, .75 + Math.min(agent.stars, 10) * .06, 24]} />
         </mesh>
       )}
-      <AuraTrail aura={agent.aura} trail={agent.trail} walking={walking} preview={preview} />
+      {(agent.aura || agent.trail) && <AuraTrail aura={agent.aura} trail={agent.trail} walking={walking} preview={preview} />}
       {agent.stars > 0 && <Sparkles count={6 + Math.min(agent.stars, 10) * 2} scale={[1.4, 2.2, 1.4]} position={[0, 1.1, 0]} size={3} speed={0.3} color="#fff3a3" />}
       {selected && (
         <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glowMaterial('#ff8fb1', 0.9)}>

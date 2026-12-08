@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { ITEM_BY_ID, type AgentView, type WorldSnapshot } from '@towncoded/shared';
 import { api } from '../api';
 import { useLang } from '../i18n';
+import { useTheme } from '../theme';
 import { Modal } from './Modal';
 import { DECOR_SPOTS } from '../three/models';
 
@@ -11,6 +12,9 @@ const Garden = lazy(() => import('../three/GardenPreview').then((m) => ({ defaul
 export function ShopPreview({ item, agent, close }: { item: string; agent: AgentView; close: () => void }) {
   const { t, lang } = useLang();
   const def = ITEM_BY_ID.get(item)!;
+  const { theme } = useTheme();
+  const effect = def.slot === 'aura' || def.slot === 'trail';
+  const [night, setNight] = useState(theme === 'dark');
   const garden = def.slot === 'decor' || def.slot === 'pet';
   const [world, setWorld] = useState<WorldSnapshot | null>(null);
   const [failed, setFailed] = useState(false);
@@ -38,7 +42,17 @@ export function ShopPreview({ item, agent, close }: { item: string; agent: Agent
   return (
     <Modal title={def.name[lang]} onClose={close}>
       <Suspense fallback={<p>{t.common.loading}</p>}>
-        <div style={{ height: 'min(42vh,340px)' }}>
+        <div className={effect ? 'effect-preview' : 'shop-preview-stage'} data-light={effect && night ? 'night' : 'day'}>
+          {effect && (
+            <div className="effect-light" role="group" aria-label={t.spend.previewLight}>
+              <button className={`btn small${!night ? ' primary' : ''}`} type="button" aria-pressed={!night} onClick={() => setNight(false)}>
+                {t.spend.previewDay}
+              </button>
+              <button className={`btn small${night ? ' primary' : ''}`} type="button" aria-pressed={night} onClick={() => setNight(true)}>
+                {t.spend.previewNight}
+              </button>
+            </div>
+          )}
           {!garden ? (
             <Avatar
               look={agent.look}
@@ -46,8 +60,10 @@ export function ShopPreview({ item, agent, close }: { item: string; agent: Agent
               outfit={def.slot === 'outfit' ? item : agent.outfit}
               accessory={def.slot === 'accessory' ? item : agent.accessory}
               head={def.slot === 'head' ? item : agent.head}
-              aura={def.slot === 'aura' ? item : agent.aura}
-              trail={def.slot === 'trail' ? item : agent.trail}
+              aura={def.slot === 'aura' ? item : effect ? null : agent.aura}
+              trail={def.slot === 'trail' ? item : effect ? null : agent.trail}
+              effectStudio={effect}
+              night={effect && night}
             />
           ) : world && plot ? (
             <Garden

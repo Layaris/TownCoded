@@ -17,6 +17,7 @@ const BITE_MS = 1300;
 interface Result {
   icon: string;
   title: string;
+  art?: string;
   ki?: number;
   isNew?: boolean;
   up?: string;
@@ -125,6 +126,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
       const rodUp = r.rodUp ? RODS[Number(r.rod)] : null;
       setFishOut({
         icon: kind?.icon ?? '🐟',
+        art: kind?.id,
         title: r.gold ? a.goldFish(kind?.name[lang] ?? '') : r.legendary ? a.legendaryTitle : (kind?.name[lang] ?? ''),
         ki: Number(r.ki),
         isNew: Boolean(r.newSpecies),
@@ -161,6 +163,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
         const up = r.gardenUp ? GARDENS[Number(r.gardenLevel)] : null;
         setGardenOut({
           icon: crop?.icon ?? '🥕',
+          art: crop?.id,
           title: r.gold ? a.goldCrop(crop?.name[lang] ?? '') : (crop?.name[lang] ?? ''),
           ki: Number(r.ki),
           isNew: Boolean(r.newCrop),
@@ -178,7 +181,9 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
   const canFish = data.fish.left > 0 && waitFish === 0;
   const g = data.garden;
   const growing = g.readyAt != null && g.readyAt > now;
-  const pct = g.plantedAt != null && g.readyAt != null ? Math.min(100, ((now - g.plantedAt) / (g.readyAt - g.plantedAt)) * 100) : 0;
+  const pct = g.plantedAt != null && g.readyAt != null
+    ? Math.max(0, Math.min(100, ((now - g.plantedAt) / Math.max(1, g.readyAt - g.plantedAt)) * 100))
+    : 0;
   const step = g.plantedAt == null ? 0 : growing ? 1 : 2;
   const plant = g.plantedAt == null ? '🟫' : !growing ? '🥕' : pct < 40 ? '🌰' : '🌱';
   const rodInfo = RODS[data.fish.rod]!;
@@ -196,13 +201,26 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
       </div>
       <div className="panel act-fish" style={{ padding: 12 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          <b>🎣 {a.fishing}</b>
+          <b className="activity-title"><GameIcon name="boost-fish" /> {a.fishing}</b>
           <span className="faint" style={{ fontSize: 12 }}>{a.fishLeft(data.fish.left, data.fish.perDay ?? RULES.fishPerDay)}</span>
         </div>
         <Level icon={rodInfo.icon} name={rodInfo.name[lang]} level={data.fish.rod} max={RODS.length} next={rodNext} unit="🐟" hint={a.rodHint} />
-        <button type="button" className={`fishing-water ${rod}`} disabled={!canFish && rod === 'idle'} onClick={tap} aria-label={rodLabel}>
+        <button
+          type="button"
+          className={`fishing-water ${rod}${detailedGraphics ? ' fishing-diorama' : ''}`}
+          data-light={data.biting?.night ? 'night' : 'day'}
+          disabled={(!canFish && rod === 'idle') || rod === 'reeling'}
+          onClick={tap}
+          aria-label={rodLabel}
+        >
           {fishOut && rod === 'idle' ? (
             <ResultCard r={fishOut} />
+          ) : detailedGraphics ? (
+            <span className="fishing-marker" aria-hidden="true">
+              {rod === 'bite' && <span className="ripple" />}
+              <span className="fishing-bobber"><i /></span>
+              {rod === 'bite' && <span className="fishing-bite-sign">!</span>}
+            </span>
           ) : (
             <>
               <span className="float">{rod === 'bite' ? '❗' : '🎐'}</span>
@@ -210,6 +228,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
             </>
           )}
         </button>
+        <span className="sr-only" aria-live="assertive">{rod === 'bite' ? a.pull : ''}</span>
         {rod === 'idle' && !canFish && data.boosts && (
           <span className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             {data.boosts.fish.left > 0 && data.boosts.fish.price != null ? (
@@ -222,7 +241,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
             {data.boosts.fish.left > 0 && <span className="faint" style={{ fontSize: 12 }}>{t.spend.boostLeft(data.boosts.fish.left)}</span>}
           </span>
         )}
-        <button className={`btn small ${rod === 'bite' ? 'primary pull' : rod === 'waiting' ? '' : 'primary'}`} disabled={(!canFish && rod === 'idle') || rod === 'reeling'} onClick={tap}>
+        <button className={`btn small fishing-action ${rod === 'bite' ? 'primary pull' : rod === 'waiting' ? '' : 'primary'}`} disabled={(!canFish && rod === 'idle') || rod === 'reeling'} onClick={tap}>
           {rodLabel}
         </button>
         {rod === 'idle' && !fishOut && <p className="faint" style={{ margin: '8px 0 0', fontSize: 13 }}>{a.fishHow}</p>}
@@ -245,13 +264,14 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
       </div>
       <div className="panel act-garden" style={{ padding: 12 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          <b>🌱 {a.garden}</b>
+          <b className="activity-title"><GameIcon name="boost-garden" /> {a.garden}</b>
           <span className="faint" style={{ fontSize: 12 }}>{a.gardenLeft(g.left, RULES.gardenPerDay)}</span>
-          <span style={{ fontSize: 28, lineHeight: 1 }} aria-hidden="true">
-            {plant}
-          </span>
+          {!detailedGraphics && <span className="garden-plant" aria-hidden="true">{plant}</span>}
         </div>
         <Level icon={gardenInfo.icon} name={gardenInfo.name[lang]} level={g.level} max={GARDENS.length} next={gardenNext} unit="🧺" hint={a.gardenHint} />
+        {detailedGraphics && (
+          <img className="garden-illustration" src={`${graphicsAssets}/attivita/orto-${step + 1}-v1.webp`} alt="" width={990} height={350} loading="lazy" decoding="async" />
+        )}
         {gardenOut && (
           <div className="result-box">
             <ResultCard r={gardenOut} />
@@ -284,9 +304,12 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
           </div>
         ) : (
           <div className="stack" style={{ gap: 6 }}>
-            <div className="bar">
-              <span style={{ width: `${pct}%` }} />
-            </div>
+            <progress
+              className="garden-progress"
+              max={100}
+              value={pct}
+              aria-label={growing ? a.growing(duration(g.readyAt! - now, lang)) : a.harvest}
+            />
             {growing && !g.watered && (
               <button className="btn small" onClick={() => gardenAct('water')}>
                 💧 {a.water(RULES.gardenWaterBoost * 100)}
@@ -322,7 +345,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
         📖 {a.album(ALBUM_PAGES.reduce((n, p) => n + p.entries.filter((e) => data.album[e]).length, 0), ALBUM_PAGES.reduce((n, p) => n + p.entries.length, 0))}
       </button>
       {showAlbum && (
-        <div className="panel" style={{ padding: 12 }}>
+        <div className="panel activity-album">
           <p className="faint" style={{ margin: '0 0 8px', fontSize: 13 }}>{a.albumHint(RULES.albumReward)}</p>
           {ALBUM_PAGES.map((page) => (
             <AlbumGrid
@@ -346,7 +369,11 @@ function ResultCard({ r }: { r: Result }) {
   const { t } = useLang();
   return (
     <span className={`result-card${r.bad ? ' bad' : ''}`} role="status">
-      <span className="result-icon">{r.icon}</span>
+      <span className="result-icon" aria-hidden="true">
+        {detailedGraphics && r.art && ALBUM_ILLUSTRATIONS.has(r.art) ? (
+          <img src={`${graphicsAssets}/immagini-album/${r.art}.png`} alt="" />
+        ) : r.icon}
+      </span>
       <span className="result-text">
         <b>{r.title}</b>
         {r.ki != null && <span className="ki"> +{r.ki} Ki</span>}
