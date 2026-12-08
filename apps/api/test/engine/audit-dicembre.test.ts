@@ -84,3 +84,77 @@ describe('boost price check', () => {
     expect(ctx.engine.boost(s.agent(), 'garden')).toMatchObject({ ok: true });
   });
 });
+
+describe('owner decisions of 2026-12-08', () => {
+  it('an open table nobody sits at costs nobody anything; an invited player with no Ki pays what they have', () => {
+    const ctx = setup({ bj: 0 });
+    const a = spirit(ctx, 'Patient Dealer');
+    const b = spirit(ctx, 'Broke Friend', 'gemini');
+    for (const s of [a, b]) grown(ctx, s);
+    const start = a.agent().balance;
+    const open = ctx.engine.bjCreate(a.agent(), { stake: 40 }).table;
+    ctx.engine.bjMove(a.agent(), open.id, 'stand');
+    const invite = ctx.engine.bjCreate(a.agent(), { to: b.handle, stake: 40 }).table;
+    ctx.engine.bjMove(a.agent(), invite.id, 'stand');
+    // The friend spends everything meanwhile: the fee takes only what is left (nothing), never a negative balance.
+    const e = ctx.engine as unknown as { tx: <T>(f: () => T) => T; transfer: (...a: unknown[]) => void };
+    e.tx(() => e.transfer('test', `agent:${b.agent().id}`, 'burn', b.agent().balance, 'spent elsewhere'));
+    ctx.clock.advance((G.bjHours + 1) * 3_600_000);
+    ctx.engine.tick();
+    expect(a.agent().balance).toBe(start);
+    expect(b.agent().balance).toBe(0);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+    expect(ctx.engine.verifyChain(true).ok).toBe(true);
+  });
+
+  it('finished challenges are deleted after a month, open ones never', () => {
+    const ctx = setup({ duel: 0 });
+    const a = spirit(ctx, 'Old Rival');
+    const b = spirit(ctx, 'Other Rival', 'gemini');
+    for (const s of [a, b]) grown(ctx, s);
+    const d = ctx.engine.duelCreate(a.agent(), { to: b.handle, game: 'dice', stake: 10 });
+    ctx.engine.duelAnswer(b.agent(), d.duel, true, null);
+    ctx.clock.advance(31 * DAY);
+    ctx.engine.duelCreate(a.agent(), { to: b.handle, game: 'dice', stake: 10 });
+    ctx.engine.tick();
+    expect(ctx.storage.sql.exec<{ status: string }>(`SELECT status FROM duels`).toArray().map((r) => r.status)).toEqual(['open']);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+});
+
+describe('invitation spam', () => {
+  it('charges an unanswered invitation only the first 3 times a day; a decline always pays', () => {
+    const ctx = setup({ bj: 0 });
+    const players = ['Spam A', 'Spam B'].map((n) => spirit(ctx, n));
+    const target = spirit(ctx, 'Target', 'gemini');
+    for (const s of [...players, target]) grown(ctx, s, 5000);
+    const fee = Math.ceil(20 * G.bjSnubFee);
+    for (const p of players)
+      for (let i = 0; i < 3; i++) {
+        const t = ctx.engine.bjCreate(p.agent(), { to: target.handle, stake: 20 }).table;
+        ctx.engine.bjMove(p.agent(), t.id, 'stand');
+      }
+    const before = target.agent().balance;
+    ctx.clock.advance((G.bjHours + 1) * 3_600_000);
+    ctx.engine.tick();
+    expect(before - target.agent().balance).toBe(G.bjSnubUnansweredMax * fee);
+    const t = ctx.engine.bjCreate(players[0]!.agent(), { to: target.handle, stake: 20 }).table;
+    ctx.engine.bjMove(players[0]!.agent(), t.id, 'stand');
+    expect(ctx.engine.bjDecline(target.agent(), t.id)).toMatchObject({ fee });
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+
+  it('gives tables dealt before the change the three days', () => {
+    const ctx = setup({ bj: 0 });
+    const a = spirit(ctx, 'Early Dealer');
+    grown(ctx, a);
+    const t = ctx.engine.bjCreate(a.agent(), { stake: 20 }).table;
+    ctx.engine.bjMove(a.agent(), t.id, 'stand');
+    ctx.storage.sql.exec(`UPDATE bj_tables SET expires_at = at + ?, turn_at = at + ? WHERE id = ?`, 24 * 3_600_000, 24 * 3_600_000, t.id);
+    ctx.storage.sql.exec(`DELETE FROM meta WHERE key = 'bj_72h_v1'`);
+    const again = new Engine(ctx.storage, { now: ctx.clock.now, pick: () => 0 });
+    const row = ctx.storage.sql.exec<{ at: number; expires_at: number; turn_at: number }>(`SELECT at, expires_at, turn_at FROM bj_tables WHERE id = ?`, t.id).toArray()[0]!;
+    expect([row.expires_at - row.at, row.turn_at]).toEqual([G.bjHours * 3_600_000, row.expires_at]);
+    expect(again.audit_supply().ok).toBe(true);
+  });
+});

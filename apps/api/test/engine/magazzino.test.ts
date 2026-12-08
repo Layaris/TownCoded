@@ -73,9 +73,16 @@ describe('the storage cap', () => {
     fill(ctx, s.ownerId, cap, 'paired_lantern');
     expect(code(() => ctx.engine.commission(s.agent(), 'craft', null, cap))).toBe('storage_full');
     expect(ctx.engine.workshopView(s.agent()).materials.ops).toBe(3);
+    // A lantern made before its workshop was recorded gives the piece of the commission it came from ('code').
     expect(ctx.engine.commission(s.agent(), 'dismantle', null)).toEqual({ copies: cap - 1, dismantled: true });
-    expect(ctx.engine.workshopView(s.agent()).materials.ops).toBe(4);
+    expect(ctx.engine.workshopView(s.agent()).materials).toMatchObject({ ops: 3, code: 1 });
     expect(ctx.engine.commission(s.agent(), 'craft', null, cap - 1)).toEqual({ copies: cap });
+    // A lantern crafted now remembers its workshop: after a change of workshop it still gives an 'ops' piece back.
+    ctx.storage.sql.exec(`DELETE FROM inventory WHERE owner_id = ? AND item = 'paired_lantern' AND made_with IS NULL`, s.ownerId);
+    ctx.storage.sql.exec(`UPDATE agents SET workshop_trade = 'design' WHERE id = ?`, s.agent().id);
+    const before = ctx.engine.workshopView(s.agent()).materials;
+    ctx.engine.commission(s.agent(), 'dismantle', null);
+    expect(ctx.engine.workshopView(s.agent()).materials).toEqual({ ...before, ops: (before.ops ?? 0) + 1 });
     expect(ctx.engine.audit_supply().ok).toBe(true);
   });
 

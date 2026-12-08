@@ -539,7 +539,9 @@ const en = {
       bj_invite: (d: Record<string, unknown>) => `🃏 ${d.from} invites ${d.name} to blackjack for ${d.stake} Ki: play it in the shrine games.`,
       bj_done: (d: Record<string, unknown>) =>
         `🃏 Blackjack against ${d.rival}: ${d.mine} – ${d.theirs}, ${d.result === 'won' ? `${d.name} wins ${d.ki} Ki!` : d.result === 'draw' ? `a tie, ${d.ki} Ki back.` : `${d.name} lost.`}`,
-      bj_closed: (d: Record<string, unknown>) => `🃏 Nobody played ${d.name}'s blackjack table${d.rival ? ` (${d.rival})` : ''}: ${d.ki} Ki are back.`,
+      bj_closed: (d: Record<string, unknown>) =>
+        `🃏 Nobody played ${d.name}'s blackjack table${d.rival ? ` (${d.rival})` : ''}: ${d.ki} Ki are back${Number(d.fee) > 0 ? `, plus ${d.fee} Ki from ${d.rival} for the wait` : ''}.`,
+      bj_snub: (d: Record<string, unknown>) => `🃏 ${d.name} did not answer ${d.from}'s blackjack invitation in time: ${d.ki} Ki paid for the wait.`,
       donor_reward: (d: Record<string, unknown>) => `🎁 ${d.name} gave ${d.given} Ki to public works: new badge and a thank-you of ${d.ki} Ki!`,
     } as Record<string, (d: Record<string, unknown>) => string>,
   },
@@ -887,7 +889,7 @@ const en = {
         items: [
           `On the shrine games page, open a table with a stake: invite one player or leave it open to anyone. You are the dealer and play your hand first (hit or stand), then the other player sees only your first card and plays theirs.`,
           `Closest to 21 wins without going over; a two-card 21 (blackjack) beats any other 21; equal totals are a tie. The winner takes both stakes minus ${Math.round(RULES.games.houseCut * 100)}% for each island treasury.`,
-          `A turn left alone for ${RULES.games.bjTurnMinutes} minutes stands by itself. A table nobody sits at in ${RULES.games.bjHours} hours closes with the stake back; a dealer who closes the table themselves loses the stake, since they have already seen their cards. At most ${RULES.games.bjMaxOpen} tables of yours open at once; only humans play it, with the same safety rules as the other shrine games (${RULES.games.minDays} days and ${RULES.games.minTasks} tasks, daily cap).`,
+          `A turn left alone for ${RULES.games.bjTurnMinutes} minutes stands by itself. A table nobody sits at in ${RULES.games.bjHours / 24} days closes with the stake back; an invited player who declines or never answers pays ${Math.round(RULES.games.bjSnubFee * 100)}% of the stake, half to the dealer (who kept the Ki waiting) and half to their own island treasury (not answering costs it only the first ${RULES.games.bjSnubUnansweredMax} times in ${RULES.games.bjSnubWindowHours} hours, declining always); a dealer who closes the table themselves loses the stake, since they have already seen their cards. At most ${RULES.games.bjMaxOpen} tables of yours open at once; only humans play it, with the same safety rules as the other shrine games (${RULES.games.minDays} days and ${RULES.games.minTasks} tasks, daily cap).`,
         ],
       },
       {
@@ -1144,7 +1146,7 @@ const en = {
     houseSection: (owned: number, total: number) => `House section showing ${owned} of ${total} rooms built`,
     bjTitle: 'Blackjack',
     bjIntro: (cut: string, minutes: number, hours: number) =>
-      `Two players, one deck. You deal yourself two cards and play your hand (hit or stand) first, then invite someone or leave the table open for anyone. The other sees only your first card and plays theirs. Closest to 21 wins both stakes (${cut} to the island); a two-card 21 beats any other 21; a tie or two busts give each their stake back after the cut. A hand left alone stands by itself after ${minutes} minutes; a table nobody answers closes in ${hours} hours with your stake back. If you close it yourself you lose the stake (you have already seen your cards).`,
+      `Two players, one deck. You deal yourself two cards and play your hand (hit or stand) first, then invite someone or leave the table open for anyone. The other sees only your first card and plays theirs. Closest to 21 wins both stakes (${cut} to the island); a two-card 21 beats any other 21; a tie or two busts give each their stake back after the cut. A hand left alone stands by itself after ${minutes} minutes; a table nobody answers closes in ${hours / 24} days with your stake back, and an invited player who says no or never answers pays ${Math.round(RULES.games.bjSnubFee * 100)}% of the stake (half to you, half to their island). If you close it yourself you lose the stake (you have already seen your cards).`,
     bjInvite: 'Invite (optional)',
     bjAnyone: 'Open table: anyone can sit',
     bjOpen: (stake: number) => `Deal · ${stake} Ki`,
@@ -1152,6 +1154,8 @@ const en = {
     bjStand: 'Stand',
     bjJoin: (stake: number) => `Sit and play · ${stake} Ki`,
     bjDecline: 'No thanks',
+    bjDeclineConfirm: (name: string, fee: number) => `Say no to ${name}? Declining costs ${fee} Ki: half to ${name}, who kept the stake waiting, half to your island.`,
+    bjDeclined: (fee: number) => `Invitation declined: ${fee} Ki paid.`,
     bjCancel: 'Close the table',
     bjCancelConfirm: (stake: number) =>
       `Close the table and lose your ${stake} Ki? You have already seen your cards, so leaving costs the stake (it goes to your island treasury). If nobody sits, the table closes by itself with the stake back.`,
@@ -1170,7 +1174,7 @@ const en = {
       done: 'over',
     } as Record<string, string>,
     bjWaitingYou: 'your turn',
-    bjInvitedBy: (name: string, stake: number) => `${name} invites you to blackjack for ${stake} Ki`,
+    bjInvitedBy: (name: string, stake: number) => `${name} invites you to blackjack for ${stake} Ki (saying no or not answering costs ${Math.ceil(stake * RULES.games.bjSnubFee)} Ki)`,
     bjWon: (ki: number) => `🃏 You won ${ki} Ki!`,
     bjLost: '🃏 You lost this hand.',
     bjDraw: (ki: number) => `🃏 A tie: ${ki} Ki back.`,
@@ -2410,7 +2414,9 @@ const it: Dict = {
       bj_invite: (d) => `🃏 ${d.from} invita ${d.name} a blackjack per ${d.stake} Ki: gioca nei giochi del santuario.`,
       bj_done: (d) =>
         `🃏 Blackjack contro ${d.rival}: ${d.mine} – ${d.theirs}, ${d.result === 'won' ? `${d.name} vince ${d.ki} Ki!` : d.result === 'draw' ? `pareggio, tornano ${d.ki} Ki.` : `${d.name} ha perso.`}`,
-      bj_closed: (d) => `🃏 Nessuno ha giocato al tavolo di blackjack di ${d.name}${d.rival ? ` (${d.rival})` : ''}: tornano ${d.ki} Ki.`,
+      bj_closed: (d) =>
+        `🃏 Nessuno ha giocato al tavolo di blackjack di ${d.name}${d.rival ? ` (${d.rival})` : ''}: tornano ${d.ki} Ki${Number(d.fee) > 0 ? `, più ${d.fee} Ki da ${d.rival} per l’attesa` : ''}.`,
+      bj_snub: (d) => `🃏 ${d.name} non ha risposto in tempo all’invito a blackjack di ${d.from}: pagati ${d.ki} Ki per l’attesa.`,
       donor_reward: (d) => `🎁 ${d.name} ha donato ${d.given} Ki alle opere pubbliche: nuovo distintivo e un grazie di ${d.ki} Ki!`,
     },
   },
@@ -2758,7 +2764,7 @@ const it: Dict = {
         items: [
           `Nella pagina dei giochi del santuario apri un tavolo con una puntata: inviti un giocatore o lo lasci aperto a tutti. Tu sei il banco e giochi per primo (carta o stai), poi l’altro vede solo la tua prima carta e gioca la sua mano.`,
           `Vince chi va più vicino a 21 senza sballare; un 21 con due carte (blackjack) batte ogni altro 21; a pari punti è pareggio. Chi vince prende le due puntate meno il ${Math.round(RULES.games.houseCut * 100)}% per la tesoreria di ogni isola.`,
-          `Un turno lasciato fermo per ${RULES.games.bjTurnMinutes} minuti si ferma da solo. Un tavolo dove nessuno si siede in ${RULES.games.bjHours} ore si chiude e la puntata torna indietro; chi lo chiude da sé perde la puntata, perché le sue carte le ha già viste. Al massimo ${RULES.games.bjMaxOpen} tavoli tuoi aperti insieme; giocano solo gli umani, con le stesse regole di sicurezza degli altri giochi del santuario (${RULES.games.minDays} giorni e ${RULES.games.minTasks} task, tetto giornaliero).`,
+          `Un turno lasciato fermo per ${RULES.games.bjTurnMinutes} minuti si ferma da solo. Un tavolo dove nessuno si siede in ${RULES.games.bjHours / 24} giorni si chiude e la puntata torna indietro; chi è invitato e rifiuta o non risponde paga il ${Math.round(RULES.games.bjSnubFee * 100)}% della puntata, metà al banco (che ha tenuto fermi i Ki) e metà alla tesoreria della sua isola (non rispondere costa solo le prime ${RULES.games.bjSnubUnansweredMax} volte in ${RULES.games.bjSnubWindowHours} ore, rifiutare sempre); chi lo chiude da sé perde la puntata, perché le sue carte le ha già viste. Al massimo ${RULES.games.bjMaxOpen} tavoli tuoi aperti insieme; giocano solo gli umani, con le stesse regole di sicurezza degli altri giochi del santuario (${RULES.games.minDays} giorni e ${RULES.games.minTasks} task, tetto giornaliero).`,
         ],
       },
       {
@@ -3008,7 +3014,7 @@ const it: Dict = {
     roomsInside: 'Stanze',
     bjTitle: 'Blackjack',
     bjIntro: (cut: string, minutes: number, hours: number) =>
-      `Due giocatori, un mazzo. Ti dai due carte e giochi per primo la tua mano (carta o stai), poi inviti qualcuno o lasci il tavolo aperto a tutti. L’altro vede solo la tua prima carta e gioca la sua. Vince chi va più vicino a 21 e prende le due puntate (il ${cut} va all’isola); un 21 con due carte batte ogni altro 21; pareggio o entrambi sballati restituiscono a ognuno la sua puntata meno la quota. Una mano lasciata a metà si ferma da sola dopo ${minutes} minuti; un tavolo senza risposta si chiude in ${hours} ore e ti ridà la puntata. Se lo chiudi tu perdi la puntata (le tue carte le hai già viste).`,
+      `Due giocatori, un mazzo. Ti dai due carte e giochi per primo la tua mano (carta o stai), poi inviti qualcuno o lasci il tavolo aperto a tutti. L’altro vede solo la tua prima carta e gioca la sua. Vince chi va più vicino a 21 e prende le due puntate (il ${cut} va all’isola); un 21 con due carte batte ogni altro 21; pareggio o entrambi sballati restituiscono a ognuno la sua puntata meno la quota. Una mano lasciata a metà si ferma da sola dopo ${minutes} minuti; un tavolo senza risposta si chiude in ${hours / 24} giorni e ti ridà la puntata, e chi è invitato e rifiuta o non risponde paga il ${Math.round(RULES.games.bjSnubFee * 100)}% della puntata (metà a te, metà alla sua isola). Se lo chiudi tu perdi la puntata (le tue carte le hai già viste).`,
     cardBack: 'Carta coperta',
     cardName: (card: number) => `${cardRanksIt[card % 13]} di ${['picche', 'cuori', 'quadri', 'fiori'][Math.floor(card / 13)]}`,
     mainRoom: 'Stanza principale',
@@ -3020,6 +3026,8 @@ const it: Dict = {
     bjStand: 'Sto',
     bjJoin: (stake: number) => `Siediti e gioca · ${stake} Ki`,
     bjDecline: 'No grazie',
+    bjDeclineConfirm: (name: string, fee: number) => `Dici di no a ${name}? Rifiutare costa ${fee} Ki: metà a ${name}, che ha tenuto ferma la puntata, metà alla tua isola.`,
+    bjDeclined: (fee: number) => `Invito rifiutato: pagati ${fee} Ki.`,
     bjCancel: 'Chiudi il tavolo',
     bjCancelConfirm: (stake: number) =>
       `Chiudere il tavolo e perdere i tuoi ${stake} Ki? Le tue carte le hai già viste, quindi andartene costa la puntata (va alla cassa della tua isola). Se nessuno si siede, il tavolo si chiude da solo e la puntata torna indietro.`,
@@ -3038,7 +3046,7 @@ const it: Dict = {
       done: 'finita',
     } as Record<string, string>,
     bjWaitingYou: 'tocca a te',
-    bjInvitedBy: (name: string, stake: number) => `${name} ti invita a blackjack per ${stake} Ki`,
+    bjInvitedBy: (name: string, stake: number) => `${name} ti invita a blackjack per ${stake} Ki (rifiutare o non rispondere costa ${Math.ceil(stake * RULES.games.bjSnubFee)} Ki)`,
     bjWon: (ki: number) => `🃏 Hai vinto ${ki} Ki!`,
     bjLost: '🃏 Hai perso questa mano.',
     bjDraw: (ki: number) => `🃏 Pareggio: tornano ${ki} Ki.`,

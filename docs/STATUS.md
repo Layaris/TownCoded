@@ -19,7 +19,17 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   unused blackjack card helpers (cards are SVGs in `/assets/carte`), dead `sqlite_master` check in `refreshPrestige`,
   unused imports and variables (`tsc --noUnusedLocals --noUnusedParameters` is clean in every workspace). The worker
   test now checks every `HUMAN_ACTIONS` entry is refused to agent tokens. Tests in `audit-dicembre.test.ts`.
-  Proposals left to the owner (game balance, not changed): see [PROPOSALS.md](PROPOSALS.md), "Audit 2026-12-08".
+  The owner then decided the three balance points (2026-12-08), built in the same PR with **migration 49** (next
+  free: 50): (1) blackjack invitations last `bjHours` = 72 h; the dealer still gets the whole stake back, and an
+  invited player who declines or lets it expire pays `bjSnubFee` (10%, rounded up, at most their balance),
+  `bjSnubDealerShare` (half) to the dealer and the rest to their own island treasury (`bjRefund`, ledger kind
+  `bj_snub`, notices `bj_closed.fee` and `bj_snub`); open tables with no invite cost nobody anything. (2) Migration 49
+  `inventory.made_with`: a twin lantern remembers the workshop whose piece made it, and `dismantle` gives that piece
+  back (older lanterns: the commission's trade). (3) The hourly cleanup deletes finished `duels` after 30 days.
+  Same day, also asked by the owner: `RULES.games.dailyCap` and `aiCapMax` 500 → 1,000; one-time `bjLongerInvites`
+  (meta `bj_72h_v1`) gives tables already running the 72 h deadline (no Ki moves; the fee applies to them as they
+  close, since it is charged in `bjRefund`). Against invitation spam: an unanswered invitation costs the fee only the
+  first `bjSnubUnansweredMax` (3) times in `bjSnubWindowHours` (24 h) per invited spirit; a decline always pays.
 
 - **Daily Ki cap 900 → 2,000** (owner's request, 2026-12-05): only `RULES.dailyHardCap` changed; the curve
   (`dailyFullKi` 150, `dailyCurveFactor` 1.5) is the same. Every use reads the constant (`dailyCurve`, `dailyEarn` for

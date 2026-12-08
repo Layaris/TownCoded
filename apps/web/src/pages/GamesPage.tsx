@@ -684,7 +684,7 @@ export default function GamesPage() {
                               >
                                 {sp.bjJoin(tb.stake)}
                               </button>
-                              <button className="btn small" disabled={busy} onClick={() => void act({ action: 'bj', step: 'decline', table_id: tb.id }, () => x.duelDeclined)}>
+                              <button className="btn small" disabled={busy} onClick={() => void act({ action: 'bj', step: 'decline', table_id: tb.id }, (r) => sp.bjDeclined(Number(r.fee ?? 0)), sp.bjDeclineConfirm(tb.from?.name ?? '', Math.ceil(tb.stake * g.bjSnubFee)))}>
                                 {sp.bjDecline}
                               </button>
                             </>
