@@ -55,6 +55,17 @@ Deck: cards 0-51 (`shared/blackjack.ts`), drawn without replacement from what is
 game locks). `GameAlerts` shows them in the floating button on every page, island view included. Each create, move,
 join or cancel sends `{"type":"games"}` to the signed-in sockets, and the page reloads its alerts (`tc-games`).
 
+## Perks, construction and the attack (2026-12-08)
+
+- **Perks** (`RULES.perks`, `sumPerks`): every limited edition gives one while the human owns a copy (any copy, any
+  place), every room once built. Kinds: extra fishing casts or garden seeds a day, garden or workshop speed, shorter
+  expeditions, omamori luck. Different items add up to `perkCaps`; copies of one item count once. When adding a new
+  month's drop, give each piece a perk in `RULES.perks`.
+- **Rooms and floors are built** like homes: after paying, `RULES.homePartTasks[id]` finished tasks, one site at a time.
+- **Attack** (`RULES.games.attack`): aimed 500 Ki / 1.5% / 5,000; random 300 Ki / 2.1% / up to 1,000; 2 a week each.
+  Expected return is far below the cost on purpose (owner's numbers): it is a Ki sink that feeds the lottery pot.
+- **Energy auras** (`three/EnergyAura.tsx`): golden, crimson, azure, thunder, sovereign.
+
 ## Graphics still to do
 
 See `MODELLI-DA-FARE.md` (limited items, auras, trails, rooms and floors, playing cards). The prompt for ChatGPT is in

@@ -67,7 +67,7 @@ export function App() {
       <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
         <WorldPage island={route.island} />
         <DailyGift />
-        <GameAlerts />
+        <GameAlerts island />
         <ConfirmHost />
         <UpdateNotice />
         <OldHookNotice />

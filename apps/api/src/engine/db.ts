@@ -913,6 +913,24 @@ export const MIGRATIONS: string[][] = [
     // workshop chosen later, which turned one material into another). NULL for lanterns made before.
     `ALTER TABLE inventory ADD COLUMN made_with TEXT`,
   ],
+  [
+    // 50: floors and rooms are built with finished tasks like homes (done/need; rooms bought before stay finished),
+    // and the attack game (one row per attack, counted per Rome week and kind).
+    `ALTER TABLE home_parts ADD COLUMN done INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE home_parts ADD COLUMN need INTEGER NOT NULL DEFAULT 0`,
+    `CREATE TABLE attacks (
+      id INTEGER PRIMARY KEY,
+      attacker INTEGER NOT NULL,
+      target INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      cost INTEGER NOT NULL,
+      stolen INTEGER NOT NULL,
+      week INTEGER NOT NULL,
+      at INTEGER NOT NULL
+    )`,
+    `CREATE INDEX attacks_by ON attacks (attacker, week, kind)`,
+    `CREATE INDEX attacks_on ON attacks (target, at)`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

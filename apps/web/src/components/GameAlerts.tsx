@@ -1,7 +1,7 @@
 import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api';
-import { duration, useLang } from '../i18n';
+import { duration, fmt, useLang } from '../i18n';
 import { Modal } from './Modal';
 import { sessionDaily } from '../signedIn';
 import { markSeen, outcomeText, RPS_ICON, seenOutcomes, showMoves, type Outcome } from './gameOutcomes';
@@ -36,12 +36,34 @@ interface BjWaiting {
   spirit: string;
 }
 
+/** This week's lottery for the daily invitation. */
+interface LotteryNudge {
+  handle: string;
+  at: number;
+  pot: number;
+  tickets: number;
+  max: number;
+  ticket: number;
+}
+
+const romeToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+const NUDGE_KEY = 'tc-lottery-nudge';
+const CLOSED_KEY = 'tc-float-closed';
+function closedFloats(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLOSED_KEY) ?? '[]') as unknown;
+    return Array.isArray(v) ? v.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
  * On every page for signed-in humans: a floating button that bobs while challenges wait for an answer (open it,
  * accept or decline right there), and a popup with how bets ended (challenges, races, lottery, the AI's plays),
  * each shown once. It loads on page load, when the tab comes back, and when the live socket says a notice arrived.
  */
-export function GameAlerts() {
+export function GameAlerts({ island = false }: { island?: boolean }) {
   const { t, lang } = useLang();
   const x = t.games;
   const [incoming, setIncoming] = useState<Incoming[]>([]);
@@ -51,16 +73,25 @@ export function GameAlerts() {
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [lottery, setLottery] = useState<LotteryNudge | null>(null);
+  const [nudge, setNudge] = useState(false);
+  const [nudgeDone, setNudgeDone] = useState<string | null>(null);
+  const [closed, setClosed] = useState<string[]>(closedFloats);
 
   // The shared sign-in probe first (cached for the page): visitors who are not signed in never ask for alerts.
   const load = () =>
     sessionDaily()
-      .then((s) => (s.signedIn === false ? null : api.get<{ incoming: Incoming[]; bj?: BjWaiting[]; bjOpen?: BjOpen[]; outcomes: Outcome[] }>('/session/game-alerts')))
+      .then((s) =>
+        s.signedIn === false
+          ? null
+          : api.get<{ incoming: Incoming[]; bj?: BjWaiting[]; bjOpen?: BjOpen[]; outcomes: Outcome[]; lottery?: LotteryNudge | null }>('/session/game-alerts'),
+      )
       .then((r) => {
         if (!r) return;
         setIncoming(r.incoming);
         setBj(r.bj ?? []);
         setBjOpen(r.bjOpen ?? []);
+        setLottery(r.lottery ?? null);
         const seen = new Set(seenOutcomes());
         setOutcomes(r.outcomes.filter((o) => !seen.has(o.key)));
       })
@@ -97,6 +128,47 @@ export function GameAlerts() {
       window.dispatchEvent(new Event('tc-games'));
     }
   };
+  // Once a day (Rome), invite the player to the lottery: a few seconds after the page opens, and only when no other
+  // dialog is on screen (the daily gift comes first).
+  useEffect(() => {
+    if (!lottery || lottery.tickets >= lottery.max || localStorage.getItem(NUDGE_KEY) === romeToday()) return;
+    let tries = 0;
+    const id = setInterval(() => {
+      if (document.querySelector('.modal-backdrop') && tries++ < 24) return;
+      clearInterval(id);
+      if (localStorage.getItem(NUDGE_KEY) === romeToday()) return;
+      localStorage.setItem(NUDGE_KEY, romeToday());
+      setNudge(true);
+    }, 5000);
+    return () => clearInterval(id);
+  }, [lottery]);
+  const buyTicket = async () => {
+    if (!lottery || busy) return;
+    setBusy(true);
+    try {
+      const r = await api.post<{ tickets: number }>('/session/act', { handle: lottery.handle, action: 'play', game: 'lottery', tickets: 1 });
+      setNudgeDone(x.lotteryNudgeDone(Number(r.tickets)));
+      window.dispatchEvent(new Event('tc-games'));
+    } catch (e) {
+      setNudgeDone(e instanceof ApiError ? (t.tradeErrors[e.code] ?? e.message) : t.common.error);
+    } finally {
+      setBusy(false);
+    }
+  };
+  // Invitations float around the island page until the player closes them (remembered on this browser).
+  const closeFloat = (key: string) => {
+    const next = [...closed, key].slice(-200);
+    setClosed(next);
+    localStorage.setItem(CLOSED_KEY, JSON.stringify(next));
+  };
+  const floats = island
+    ? [
+        ...bj.filter((b) => b.status === 'open').map((b) => ({ key: `bj:${b.id}`, text: x.floatBj(b.from?.name ?? '', b.stake), href: '/games#bj' })),
+        ...bjOpen.map((b) => ({ key: `bjo:${b.id}`, text: x.floatBjOpen(b.from, b.stake), href: '/games#bj' })),
+        ...incoming.map((d) => ({ key: `duel:${d.id}`, text: x.floatDuel(d.from.name, d.stake), href: null as string | null })),
+      ].filter((f) => !closed.includes(f.key)).slice(0, 4)
+    : [];
+
   const closeOutcomes = () => {
     markSeen(outcomes.map((o) => o.key));
     setOutcomes([]);
@@ -104,6 +176,54 @@ export function GameAlerts() {
 
   return (
     <>
+      {floats.map((f, i) => (
+        <div key={f.key} className={`float-invite float-invite-${i}`} role="status">
+          <span>{f.text}</span>
+          <span className="row" style={{ gap: 6 }}>
+            {f.href ? (
+              <a className="btn small primary" href={f.href}>
+                {x.floatOpen}
+              </a>
+            ) : (
+              <button className="btn small primary" onClick={() => setOpen(true)}>
+                {x.floatOpen}
+              </button>
+            )}
+            <button className="btn small" onClick={() => closeFloat(f.key)} aria-label={x.floatClose}>
+              ✕
+            </button>
+          </span>
+        </div>
+      ))}
+      {nudge && lottery && !open && outcomes.length === 0 && (
+        <Modal
+          title={`🎟 ${x.lotteryNudgeTitle}`}
+          onClose={() => {
+            setNudge(false);
+            setNudgeDone(null);
+          }}
+        >
+          <div className="stack" style={{ gap: 10, alignItems: 'center', textAlign: 'center' }}>
+            <GameIcon name="lotto" />
+            {nudgeDone ? (
+              <p style={{ margin: 0, fontSize: 17 }}>{nudgeDone}</p>
+            ) : (
+              <>
+                <p style={{ margin: 0, fontSize: 16 }}>{x.lotteryNudge(fmt(lottery.pot, lang), duration(lottery.at - Date.now(), lang), lottery.ticket)}</p>
+                <p className="faint" style={{ margin: 0 }}>{x.lotteryNudgeMine(lottery.tickets, lottery.max)}</p>
+                <div className="row" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+                  <button className="btn primary" disabled={busy} onClick={() => void buyTicket()}>
+                    {x.lotteryNudgeBuy(lottery.ticket)}
+                  </button>
+                  <button className="btn" onClick={() => setNudge(false)}>
+                    {x.lotteryNudgeLater}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </Modal>
+      )}
       {incoming.length + bj.length + bjOpen.length > 0 && !open && (
         <button className="btn primary duel-fab" onClick={() => setOpen(true)}>
           <GameIcon name={bj.length + bjOpen.length > 0 ? 'blackjack' : 'duel'} />

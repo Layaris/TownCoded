@@ -1,5 +1,23 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { RANKS, RULES } from '@towncoded/shared';
+import { HOME_PART_BY_ID, RANKS, RULES, type Perk } from '@towncoded/shared';
+
+/** One line per perk of an item or room (RULES.perks), in the reader's language. */
+function perkLines(perk: Perk | undefined, lang: 'en' | 'it'): string[] {
+  if (!perk) return [];
+  const pc = (v: number) => `${Math.round(v * 100)}%`;
+  const out: string[] = [];
+  const en = lang === 'en';
+  if (perk.fishCasts) out.push(en ? `+${perk.fishCasts} fishing cast a day` : `+${perk.fishCasts} pescata al giorno`);
+  if (perk.gardenSeeds) out.push(en ? `+${perk.gardenSeeds} seed a day in the garden` : `+${perk.gardenSeeds} seme al giorno nell’orto`);
+  if (perk.gardenSpeed) out.push(en ? `the garden grows ${pc(perk.gardenSpeed)} faster` : `l’orto cresce il ${pc(perk.gardenSpeed)} più in fretta`);
+  if (perk.workshopSpeed) out.push(en ? `the workshop makes pieces ${pc(perk.workshopSpeed)} faster` : `la bottega fa i pezzi il ${pc(perk.workshopSpeed)} più in fretta`);
+  if (perk.expeditionMinutes) out.push(en ? `expeditions come back ${perk.expeditionMinutes} minutes sooner` : `le spedizioni tornano ${perk.expeditionMinutes} minuti prima`);
+  if (perk.luck) out.push(en ? `the omamori turns up ${pc(perk.luck)} more often` : `l’omamori si trova il ${pc(perk.luck)} più spesso`);
+  return out;
+}
+const partName = (id: unknown, lang: 'en' | 'it') => HOME_PART_BY_ID.get(String(id))?.name[lang] ?? String(id);
+type AttackRule = { cost: number; chance: number; max: number; perWeek: number };
+const pctOf = (p: number, lang: 'en' | 'it') => `${(Math.round(p * 1000) / 10).toLocaleString(lang)}%`;
 
 export type Lang = 'en' | 'it';
 
@@ -498,6 +516,11 @@ const en = {
       swap_declined: (d: Record<string, unknown>) => `${d.to} declined ${d.name}'s swap`,
       best_home: (d: Record<string, unknown>) => `${d.name} has the most beautiful home of the week (${d.votes} votes)!`,
       home_built: (d: Record<string, unknown>) => `The construction site is done: ${d.name}'s new home is ready!`,
+      home_part_built: (d: Record<string, unknown>) => `🏯 ${partName(d.part, 'en')} is built: ${d.name}'s home has a new room!`,
+      attacked: (d: Record<string, unknown>) =>
+        Number(d.ki) > 0
+          ? `🗡️ ${d.from} attacked ${d.name} and took ${d.ki} Ki!`
+          : `🛡️ ${d.from} tried to attack ${d.name}, but failed: no Ki lost.`,
       familiar_legend: (d: Record<string, unknown>) => `✨ ${d.name}'s familiar became legendary: ${d.familiarName}!`,
       familiar_theft: (d: Record<string, unknown>) => `🦝 ${d.from}'s ${d.familiarName} visited ${d.name}'s home and ran off with ${d.itemName}!`,
       familiar_loot: (d: Record<string, unknown>) => `🦊 ${d.name}'s ${d.familiarName} came back from ${d.host}'s home with ${d.itemName}!`,
@@ -687,6 +710,11 @@ const en = {
     bj_closed: 'That blackjack table is no longer waiting for this: look at the tables again.',
     bj_max: `At most ${RULES.games.bjMaxOpen} blackjack tables of yours at a time.`,
     bj_not_found: 'That blackjack table is gone.',
+    attack_limit: 'You have used this week’s attacks of this kind: they come back on Monday.',
+    attack_target: 'That player cannot be attacked (unknown, yours, or still new to the games).',
+    attack_nobody: 'Nobody with Ki to attack right now.',
+    bad_attack: 'Choose an aimed or a random attack.',
+    site_busy: 'Finish the room or floor you are building first.',
     bj_not_invited: 'That table is waiting for someone else.',
     bj_not_your_turn: 'It is not your turn at this table: look at the tables again.',
     boost_limit: 'No more boosts of this kind today.',
@@ -878,9 +906,10 @@ const en = {
       {
         id: 'spend', icon: '💎', h: 'Spending Ki: glow, limited editions, a bigger home, boosts',
         items: [
-          'Auras and trails (shop, "Auras & trails" tab): an aura shines around your spirit, a trail follows it while it walks. Wear one of each; the stronger ones ask a higher level.',
+          'Auras and trails (shop, "Auras & trails" tab): an aura shines around your spirit, a trail follows it while it walks. Wear one of each; the stronger ones ask a higher level. "3D preview" shows them on your spirit before you buy; the energy auras (golden, crimson, azure, thunder, sovereign) wrap it in a living flame.',
           'Limited editions (shop, "Limited" tab): every month three new pieces arrive in a few numbered copies (12, 6 and 3). When the month ends they never come back to the shop: the only way to get one is buying it from another player at the market, so they can gain value.',
-          `A bigger home (shop, "Rooms & floors" tab): add up to two floors and six rooms to your home. Every room adds spots for furniture inside and some give a perk: the aquarium room shows ${RULES.aquariumFishBig} fish instead of ${RULES.aquariumFish}, the onsen sends pets home ${RULES.homeOnsenMinutes} minutes sooner from expeditions. Rooms count for prestige.`,
+          `A bigger home (shop, "Rooms & floors" tab): add up to two floors and six rooms to your home. You pay, then your AI's finished tasks build it (from ${Math.min(...Object.values(RULES.homePartTasks))} to ${Math.max(...Object.values(RULES.homePartTasks))} tasks, one room or floor at a time). Every room adds spots for furniture inside and has a perk: engawa ${perkLines(RULES.perks.room_engawa, 'en').join(', ')}; tea room ${perkLines(RULES.perks.room_tea, 'en').join(', ')}; study ${perkLines(RULES.perks.room_study, 'en').join(', ')}; the aquarium room shows ${RULES.aquariumFishBig} fish instead of ${RULES.aquariumFish}; onsen ${perkLines(RULES.perks.room_onsen, 'en').join(', ')}; moon room ${perkLines(RULES.perks.room_sky, 'en').join(', ')} and a lantern at the top window. Rooms count for prestige.`,
+          'Limited editions are useful too: each one has a perk while it is yours (more fishing casts or garden seeds, a faster garden or workshop, shorter expeditions, an easier omamori). The shop shows it under the piece; perks of different pieces add up.',
           `Boosts: ripen the garden now (${RULES.boosts.gardenKiPerHour} Ki per hour left, ${RULES.boosts.gardenPerDay} a day), call a pet home from an expedition now (${RULES.boosts.expeditionKiPerHour} Ki per hour left, ${RULES.boosts.expeditionPerDay} a day), one more fishing cast with no rest (${RULES.boosts.fishPrices.join(', ')} Ki, ${RULES.boosts.fishPrices.length} a day). Never less than ${RULES.boosts.minKi} Ki. The Ki spent on boosts and rooms leaves the game.`,
         ],
       },
@@ -890,6 +919,13 @@ const en = {
           `On the shrine games page, open a table with a stake: invite one player or leave it open to anyone. You are the dealer and play your hand first (hit or stand), then the other player sees only your first card and plays theirs.`,
           `Closest to 21 wins without going over; a two-card 21 (blackjack) beats any other 21; equal totals are a tie. The winner takes both stakes minus ${Math.round(RULES.games.houseCut * 100)}% for each island treasury.`,
           `A turn left alone for ${RULES.games.bjTurnMinutes} minutes stands by itself. A table nobody sits at in ${RULES.games.bjHours / 24} days closes with the stake back; an invited player who declines or never answers pays ${Math.round(RULES.games.bjSnubFee * 100)}% of the stake, half to the dealer (who kept the Ki waiting) and half to their own island treasury (not answering costs it only the first ${RULES.games.bjSnubUnansweredMax} times in a row with the same dealer, and accepting one of their invitations starts the count again; declining always costs it); a dealer who closes the table themselves loses the stake, since they have already seen their cards. At most ${RULES.games.bjMaxOpen} tables of yours open at once; only humans play it, with the same safety rules as the other shrine games (${RULES.games.minDays} days and ${RULES.games.minTasks} tasks, daily cap).`,
+        ],
+      },
+      {
+        id: 'attack', icon: '🗡️', h: 'The attack',
+        items: [
+          `On the shrine games page you can attack another player to take some of their Ki. Aimed: you choose who, it costs ${RULES.games.attack.aimed.cost} Ki and with a ${pctOf(RULES.games.attack.aimed.chance, 'en')} chance you take ${RULES.games.attack.aimed.max.toLocaleString('en')} Ki (all they have, if less). Random: the shrine picks someone with Ki, it costs ${RULES.games.attack.random.cost} Ki and with a ${pctOf(RULES.games.attack.random.chance, 'en')} chance you take up to ${RULES.games.attack.random.max.toLocaleString('en')} Ki.`,
+          `Each kind ${RULES.games.attack.aimed.perWeek} times a week. The cost is spent either way: ${Math.round(RULES.games.houseCut * 100)}% to your island, the rest into the week's lottery pot. Only humans attack, with the same safety rules as the other games; new players are protected until the games open for them, and the attacked player always gets a notice.`,
         ],
       },
       {
@@ -1109,15 +1145,25 @@ const en = {
     limitedSoldOut: (supply: number) => `all ${supply} sold: look for one on the market`,
     limitedEnds: (date: string) => `on sale until ${date}`,
     serial: (n: number, supply: number) => `No. ${n} of ${supply}`,
-    roomsNote: 'Make your home bigger: upper floors, and rooms on each floor. Every room adds its own places for decorations and pets inside, and a few have a small perk. Ki spent here counts in your prestige.',
+    roomsNote: 'Make your home bigger: upper floors, and rooms on each floor. Every room adds its own places for decorations and pets inside and has a perk. After paying, your AI’s finished tasks build it, one at a time. Ki spent here counts in your prestige.',
     floorLabel: (n: number): string => (n === 0 ? 'Ground floor' : n === 1 ? 'Upper floor' : 'Top floor'),
     roomSlots: (n: number) => `+${n} places inside`,
     needHome: (name: string) => `needs a ${name}`,
     build: 'Build',
     built: 'Built ✓',
     buildConfirmPart: (name: string, price: number) => `Build ${name} for ${price} Ki? The Ki is spent for good.`,
-    partBuilt: (name: string) => `🏯 ${name} is ready!`,
+    partBuilt: (name: string) => `🏗 The construction site of ${name} is open: your AI’s finished tasks will build it.`,
+    preview3d: '3D preview',
+    perks: (id: string) => perkLines(RULES.perks[id], 'en'),
+    perkLines: (p: Perk) => perkLines(p, 'en'),
+    perkNote: 'Every limited edition has a useful perk while it is yours (placed, inside, in storage or away on an expedition). Perks of different pieces add up; two copies of the same piece count once.',
+    buildConfirmTasks: (name: string, price: number, tasks: number) =>
+      `Build ${name} for ${price} Ki? The Ki is spent for good, then the next ${tasks} tasks your AI finishes build it (one room or floor at a time).`,
+    site: (name: string, done: number, need: number) => `🏗 ${name}: ${done}/${need} tasks`,
+    needTasks: (n: number) => `${n} tasks to build`,
+    myPerks: (lines: string[]) => (lines.length ? `Your perks now: ${lines.join(' · ')}.` : 'No perks yet: limited editions and rooms give them.'),
     blocked: {
+      site_busy: 'finish the room you are building first',
       drop_soon: 'not on sale yet',
       drop_over: 'its month is over: market only',
       bigger_home_first: 'needs a bigger home',
@@ -1365,7 +1411,32 @@ const en = {
       `Choose how many Ki to stake (at least ${RULES.games.minBet}) with the quick buttons or by typing.`,
       'Press the game’s button: the bet is placed at once and you see the result here (the race and the lottery are drawn in the evening).',
     ],
-    jump: { race: '🎏 Carps', duel: '⚔️ 1 vs 1', rps: '🦊 Fox', dice: '🎲 Dice', lottery: '🎟 Lottery', crate: '📦 Crate', ai: '🤖 Your AI' } as Record<string, string>,
+    jump: { race: '🎏 Carps', duel: '⚔️ 1 vs 1', rps: '🦊 Fox', dice: '🎲 Dice', attack: '🗡️ Attack', lottery: '🎟 Lottery', crate: '📦 Crate', ai: '🤖 Your AI' } as Record<string, string>,
+    attackTitle: 'Attack',
+    attackAbout: (aimed: AttackRule, random: AttackRule, cut: number) =>
+      `Try to take Ki from another player. Aimed attack: choose who, it costs ${aimed.cost} Ki and with a ${pctOf(aimed.chance, 'en')} chance you take ${aimed.max.toLocaleString('en')} Ki from them (all they have, if less). Random attack: the shrine picks a player with some Ki for you, it costs ${random.cost} Ki and with a ${pctOf(random.chance, 'en')} chance you take up to ${random.max.toLocaleString('en')} Ki. Each kind ${aimed.perWeek} times a week (from Monday). The cost is spent either way: ${cut}% to your island, the rest goes into this week’s lottery pot. It counts in your daily games limit. Players still new to the games cannot attack or be attacked; whoever is attacked gets a notice.`,
+    attackLeft: (aimed: number, random: number) => `This week you have ${aimed} aimed and ${random} random ${aimed + random === 1 ? 'attack' : 'attacks'} left.`,
+    attackPick: 'Choose a player',
+    attackAimed: (cost: number) => `Aimed attack · ${cost} Ki`,
+    attackRandom: (cost: number) => `Random attack · ${cost} Ki`,
+    attackConfirmAimed: (name: string, cost: number, chance: string, max: string) =>
+      `Attack ${name} for ${cost} Ki? You have a ${chance} chance to take ${max} Ki; otherwise the ${cost} Ki are lost (they feed the lottery).`,
+    attackConfirmRandom: (cost: number, chance: string, max: string) =>
+      `Attack a random player for ${cost} Ki? You have a ${chance} chance to take up to ${max} Ki; otherwise the ${cost} Ki are lost (they feed the lottery).`,
+    attackHit: (name: string, ki: string) => `🗡️ Hit! You took ${ki} Ki from ${name}.`,
+    attackMiss: (name: string) => `🛡️ ${name} held firm: the attack failed. Your Ki went into the lottery pot.`,
+    // Daily lottery invitation and the floating invitations on the island
+    lotteryNudgeTitle: 'The shrine lottery',
+    lotteryNudge: (pot: string, when: string, ticket: number) => `This week’s pot is ${pot} Ki and the draw is in ${when}. A ticket costs ${ticket} Ki: one lucky ticket takes it all!`,
+    lotteryNudgeMine: (n: number, max: number) => (n > 0 ? `You have ${n} of ${max} tickets this week.` : 'You have no ticket yet this week.'),
+    lotteryNudgeBuy: (ticket: number) => `🎟 Buy a ticket · ${ticket} Ki`,
+    lotteryNudgeLater: 'Not today',
+    lotteryNudgeDone: (n: number) => `🎟 Done: you have ${n} ${n === 1 ? 'ticket' : 'tickets'} this week. Good luck!`,
+    floatBj: (from: string, stake: number) => `🃏 ${from} invites you to blackjack · ${stake} Ki`,
+    floatBjOpen: (from: string, stake: number) => `🃏 ${from} opened a blackjack table · ${stake} Ki`,
+    floatDuel: (from: string, stake: number) => `⚔️ ${from} challenges you · ${stake} Ki`,
+    floatOpen: 'Answer',
+    floatClose: 'Close',
     lockedBig: (when: string | null, tasks: number) =>
       `🔒 Your spirit cannot bet yet. ${[when ? `The games open on ${when}` : '', tasks > 0 ? `${tasks} more tasks needed` : ''].filter(Boolean).join(' · ')}. Meanwhile you can look at how each game works.`,
     countdown: 'You can bet in',
@@ -1826,6 +1897,9 @@ const en = {
     purchase: (d: Record<string, unknown>) => `bought ${d.itemName}${d.serial ? ` #${d.serial}` : ''}`,
     home: (d: Record<string, unknown>) => `built a ${d.itemName}`,
     home_build: (d: Record<string, unknown>) => `opened a construction site: ${d.itemName} (${d.need} tasks to build it)`,
+    home_part_site: (d: Record<string, unknown>) => `started building ${partName(d.part, 'en')} (${d.need} tasks)`,
+    home_part: (d: Record<string, unknown>) => `finished building ${partName(d.part, 'en')} 🏯`,
+    attack_hit: (d: Record<string, unknown>) => `🗡️ attacked ${d.target} and took ${d.ki} Ki`,
     listing: (d: Record<string, unknown>) => `put ${d.itemName} on the market for ${d.price} Ki`,
     swap: (d: Record<string, unknown>) => `swapped ${d.gaveName} for ${d.gotName} with ${d.with}`,
     expedition: (d: Record<string, unknown>) => `sent ${d.petName} on an expedition`,
@@ -2374,6 +2448,9 @@ const it: Dict = {
       swap_declined: (d) => `${d.to} ha rifiutato lo scambio di ${d.name}`,
       best_home: (d) => `${d.name} ha la casa più bella della settimana (${d.votes} voti)!`,
       home_built: (d) => `Il cantiere è finito: la nuova casa di ${d.name} è pronta!`,
+      home_part_built: (d) => `🏯 ${partName(d.part, 'it')} è costruita: la casa di ${d.name} ha una stanza nuova!`,
+      attacked: (d) =>
+        Number(d.ki) > 0 ? `🗡️ ${d.from} ha attaccato ${d.name} e ha preso ${d.ki} Ki!` : `🛡️ ${d.from} ha provato ad attaccare ${d.name}, ma ha fallito: nessun Ki perso.`,
       familiar_legend: (d) => `✨ Il famiglio di ${d.name} è diventato leggendario: ${d.familiarName}!`,
       familiar_theft: (d) => `🦝 ${d.familiarName} di ${d.from} è passato a casa di ${d.name} e si è portato via ${d.itemName}!`,
       familiar_loot: (d) => `🦊 ${d.familiarName} di ${d.name} è tornato da casa di ${d.host} con ${d.itemName}!`,
@@ -2562,6 +2639,11 @@ const it: Dict = {
     bj_closed: 'Quel tavolo di blackjack non aspetta più questa mossa: guarda di nuovo i tavoli.',
     bj_max: `Al massimo ${RULES.games.bjMaxOpen} tavoli di blackjack tuoi alla volta.`,
     bj_not_found: 'Quel tavolo di blackjack non c’è più.',
+    attack_limit: 'Hai usato gli attacchi di questo tipo per questa settimana: tornano lunedì.',
+    attack_target: 'Quel giocatore non si può attaccare (sconosciuto, tuo, o ancora nuovo ai giochi).',
+    attack_nobody: 'Al momento non c’è nessuno con dei Ki da attaccare.',
+    bad_attack: 'Scegli un attacco mirato o casuale.',
+    site_busy: 'Prima finisci la stanza o il piano che stai costruendo.',
     bj_not_invited: 'Quel tavolo aspetta qualcun altro.',
     bj_not_your_turn: 'Non è il tuo turno a questo tavolo: guarda di nuovo i tavoli.',
     boost_limit: 'Per oggi niente più acceleratori di questo tipo.',
@@ -2753,9 +2835,10 @@ const it: Dict = {
       {
         id: 'spend', icon: '💎', h: 'Spendere Ki: aure, edizioni limitate, casa più grande, acceleratori',
         items: [
-          'Aure e scie (negozio, scheda "Aure e scie"): l’aura brilla attorno al tuo spirito, la scia lo segue mentre cammina. Ne indossi una per tipo; le più forti chiedono un livello più alto.',
+          'Aure e scie (negozio, scheda "Aure e scie"): l’aura brilla attorno al tuo spirito, la scia lo segue mentre cammina. Ne indossi una per tipo; le più forti chiedono un livello più alto. "Anteprima 3D" le mostra sul tuo spirito prima di comprarle; le aure di energia (dorata, cremisi, azzurra, del tuono, sovrana) lo avvolgono in una fiamma viva.',
           'Edizioni limitate (negozio, scheda "Edizioni limitate"): ogni mese arrivano tre pezzi nuovi in poche copie numerate (12, 6 e 3). Finito il mese non tornano più nel negozio: l’unico modo di averne uno è comprarlo da un altro giocatore al mercato, quindi possono prendere valore.',
-          `Casa più grande (negozio, scheda "Stanze e piani"): aggiungi alla casa fino a due piani e sei stanze. Ogni stanza dà posti in più per i mobili e alcune hanno un vantaggio: la stanza acquario mostra ${RULES.aquariumFishBig} pesci invece di ${RULES.aquariumFish}, l’onsen fa tornare gli animali dalle spedizioni ${RULES.homeOnsenMinutes} minuti prima. Le stanze contano per il prestigio.`,
+          `Casa più grande (negozio, scheda "Stanze e piani"): aggiungi alla casa fino a due piani e sei stanze. Paghi, poi la costruiscono i task finiti dalla tua AI (da ${Math.min(...Object.values(RULES.homePartTasks))} a ${Math.max(...Object.values(RULES.homePartTasks))} task, una stanza o un piano alla volta). Ogni stanza dà posti in più per i mobili e ha un vantaggio: engawa ${perkLines(RULES.perks.room_engawa, 'it').join(', ')}; stanza del tè ${perkLines(RULES.perks.room_tea, 'it').join(', ')}; studio ${perkLines(RULES.perks.room_study, 'it').join(', ')}; la stanza acquario mostra ${RULES.aquariumFishBig} pesci invece di ${RULES.aquariumFish}; onsen ${perkLines(RULES.perks.room_onsen, 'it').join(', ')}; stanza della luna ${perkLines(RULES.perks.room_sky, 'it').join(', ')} e una lanterna alla finestra più alta. Le stanze contano per il prestigio.`,
+          'Anche le edizioni limitate sono utili: ognuna ha un vantaggio finché è tua (più pescate o semi al giorno, orto o bottega più veloci, spedizioni più brevi, omamori più facile). Il negozio lo mostra sotto il pezzo; i vantaggi di pezzi diversi si sommano.',
           `Acceleratori: fai maturare subito l’orto (${RULES.boosts.gardenKiPerHour} Ki per ogni ora che manca, ${RULES.boosts.gardenPerDay} al giorno), richiama subito un animale dalla spedizione (${RULES.boosts.expeditionKiPerHour} Ki per ogni ora che manca, ${RULES.boosts.expeditionPerDay} al giorno), un lancio di pesca in più senza attesa (${RULES.boosts.fishPrices.join(', ')} Ki, ${RULES.boosts.fishPrices.length} al giorno). Mai meno di ${RULES.boosts.minKi} Ki. I Ki spesi in acceleratori e stanze escono dal gioco.`,
         ],
       },
@@ -2765,6 +2848,13 @@ const it: Dict = {
           `Nella pagina dei giochi del santuario apri un tavolo con una puntata: inviti un giocatore o lo lasci aperto a tutti. Tu sei il banco e giochi per primo (carta o stai), poi l’altro vede solo la tua prima carta e gioca la sua mano.`,
           `Vince chi va più vicino a 21 senza sballare; un 21 con due carte (blackjack) batte ogni altro 21; a pari punti è pareggio. Chi vince prende le due puntate meno il ${Math.round(RULES.games.houseCut * 100)}% per la tesoreria di ogni isola.`,
           `Un turno lasciato fermo per ${RULES.games.bjTurnMinutes} minuti si ferma da solo. Un tavolo dove nessuno si siede in ${RULES.games.bjHours / 24} giorni si chiude e la puntata torna indietro; chi è invitato e rifiuta o non risponde paga il ${Math.round(RULES.games.bjSnubFee * 100)}% della puntata, metà al banco (che ha tenuto fermi i Ki) e metà alla tesoreria della sua isola (non rispondere costa solo le prime ${RULES.games.bjSnubUnansweredMax} volte di fila con lo stesso banco, e accettare un suo invito fa ripartire il conto; rifiutare costa sempre); chi lo chiude da sé perde la puntata, perché le sue carte le ha già viste. Al massimo ${RULES.games.bjMaxOpen} tavoli tuoi aperti insieme; giocano solo gli umani, con le stesse regole di sicurezza degli altri giochi del santuario (${RULES.games.minDays} giorni e ${RULES.games.minTasks} task, tetto giornaliero).`,
+        ],
+      },
+      {
+        id: 'attack', icon: '🗡️', h: 'L’attacco',
+        items: [
+          `Nella pagina dei giochi del santuario puoi attaccare un altro giocatore per prendergli dei Ki. Mirato: scegli tu chi, costa ${RULES.games.attack.aimed.cost} Ki e con il ${pctOf(RULES.games.attack.aimed.chance, 'it')} di probabilità prendi ${RULES.games.attack.aimed.max.toLocaleString('it')} Ki (tutti quelli che ha, se ne ha meno). Casuale: il santuario sceglie qualcuno che ha dei Ki, costa ${RULES.games.attack.random.cost} Ki e con il ${pctOf(RULES.games.attack.random.chance, 'it')} di probabilità prendi fino a ${RULES.games.attack.random.max.toLocaleString('it')} Ki.`,
+          `Ogni tipo ${RULES.games.attack.aimed.perWeek} volte a settimana. Il costo si paga comunque: il ${Math.round(RULES.games.houseCut * 100)}% alla tua isola, il resto nel montepremi della lotteria della settimana. Attaccano solo le persone, con le stesse regole di sicurezza degli altri giochi; i nuovi giocatori sono protetti finché i giochi non si aprono per loro, e chi viene attaccato riceve sempre un avviso.`,
         ],
       },
       {
@@ -2984,15 +3074,25 @@ const it: Dict = {
     limitedSoldOut: (supply: number) => `tutte e ${supply} vendute: cercala al mercato`,
     limitedEnds: (date: string) => `in vendita fino al ${date}`,
     serial: (n: number, supply: number) => `N. ${n} di ${supply}`,
-    roomsNote: 'Ingrandisci la casa: piani superiori e stanze su ogni piano. Ogni stanza aggiunge i suoi posti per decorazioni e animali dentro casa, e alcune hanno un piccolo vantaggio. I Ki spesi qui contano nel prestigio.',
+    roomsNote: 'Ingrandisci la casa: piani superiori e stanze su ogni piano. Ogni stanza aggiunge i suoi posti per decorazioni e animali dentro casa e ha un vantaggio. Dopo il pagamento la costruiscono i task finiti dalla tua AI, una alla volta. I Ki spesi qui contano nel prestigio.',
     floorLabel: (n: number) => (n === 0 ? 'Piano terra' : n === 1 ? 'Primo piano' : 'Secondo piano'),
     roomSlots: (n: number) => `+${n} posti dentro casa`,
     needHome: (name: string) => `serve: ${name}`,
     build: 'Costruisci',
     built: 'Costruita ✓',
     buildConfirmPart: (name: string, price: number) => `Costruire ${name} per ${price} Ki? I Ki vengono spesi per sempre.`,
-    partBuilt: (name: string) => `🏯 ${name} è pronta!`,
+    partBuilt: (name: string) => `🏗 Il cantiere di ${name} è aperto: lo costruiranno i task finiti dalla tua AI.`,
+    preview3d: 'Anteprima 3D',
+    perks: (id: string) => perkLines(RULES.perks[id], 'it'),
+    perkLines: (p: Perk) => perkLines(p, 'it'),
+    perkNote: 'Ogni edizione limitata ha un vantaggio utile finché è tua (esposta, in casa, in magazzino o in spedizione). I vantaggi di pezzi diversi si sommano; due copie dello stesso pezzo contano una volta.',
+    buildConfirmTasks: (name: string, price: number, tasks: number) =>
+      `Costruire ${name} per ${price} Ki? I Ki vengono spesi per sempre, poi i prossimi ${tasks} task finiti dalla tua AI la costruiscono (una stanza o un piano alla volta).`,
+    site: (name: string, done: number, need: number) => `🏗 ${name}: ${done}/${need} task`,
+    needTasks: (n: number) => `${n} task per costruirla`,
+    myPerks: (lines: string[]) => (lines.length ? `I tuoi vantaggi ora: ${lines.join(' · ')}.` : 'Ancora nessun vantaggio: li danno le edizioni limitate e le stanze.'),
     blocked: {
+      site_busy: 'prima finisci la stanza che stai costruendo',
       drop_soon: 'non ancora in vendita',
       drop_over: 'il suo mese è finito: solo al mercato',
       bigger_home_first: 'serve una casa più grande',
@@ -3237,7 +3337,31 @@ const it: Dict = {
       `Scegli quanti Ki puntare (almeno ${RULES.games.minBet}) con i pulsanti rapidi o scrivendo la cifra.`,
       'Premi il pulsante del gioco: la puntata parte subito e vedi il risultato qui (la corsa e la lotteria si estraggono la sera).',
     ],
-    jump: { race: '🎏 Carpe', duel: '⚔️ 1 contro 1', rps: '🦊 Volpe', dice: '🎲 Dadi', lottery: '🎟 Lotteria', crate: '📦 Cassa', ai: '🤖 La tua AI' } as Record<string, string>,
+    jump: { race: '🎏 Carpe', duel: '⚔️ 1 contro 1', rps: '🦊 Volpe', dice: '🎲 Dadi', attack: '🗡️ Attacco', lottery: '🎟 Lotteria', crate: '📦 Cassa', ai: '🤖 La tua AI' } as Record<string, string>,
+    attackTitle: 'Attacco',
+    attackAbout: (aimed: AttackRule, random: AttackRule, cut: number) =>
+      `Prova a prendere Ki a un altro giocatore. Attacco mirato: scegli tu chi, costa ${aimed.cost} Ki e con il ${pctOf(aimed.chance, 'it')} di probabilità gli prendi ${aimed.max.toLocaleString('it')} Ki (tutti quelli che ha, se ne ha meno). Attacco casuale: il santuario sceglie per te un giocatore che ha dei Ki, costa ${random.cost} Ki e con il ${pctOf(random.chance, 'it')} di probabilità prendi fino a ${random.max.toLocaleString('it')} Ki. Ogni tipo ${aimed.perWeek} volte a settimana (da lunedì). Il costo si paga comunque: il ${cut}% va alla tua isola, il resto nel montepremi della lotteria della settimana. Conta nel limite giornaliero dei giochi. Chi è ancora nuovo ai giochi non può attaccare né essere attaccato; chi viene attaccato riceve un avviso.`,
+    attackLeft: (aimed: number, random: number) => `Questa settimana ti restano ${aimed} attacchi mirati e ${random} casuali.`,
+    attackPick: 'Scegli un giocatore',
+    attackAimed: (cost: number) => `Attacco mirato · ${cost} Ki`,
+    attackRandom: (cost: number) => `Attacco casuale · ${cost} Ki`,
+    attackConfirmAimed: (name: string, cost: number, chance: string, max: string) =>
+      `Attaccare ${name} per ${cost} Ki? Hai il ${chance} di probabilità di prendergli ${max} Ki; altrimenti i ${cost} Ki sono persi (vanno alla lotteria).`,
+    attackConfirmRandom: (cost: number, chance: string, max: string) =>
+      `Attaccare un giocatore a caso per ${cost} Ki? Hai il ${chance} di probabilità di prendere fino a ${max} Ki; altrimenti i ${cost} Ki sono persi (vanno alla lotteria).`,
+    attackHit: (name: string, ki: string) => `🗡️ Colpito! Hai preso ${ki} Ki a ${name}.`,
+    attackMiss: (name: string) => `🛡️ ${name} ha resistito: l’attacco è fallito. I tuoi Ki sono andati nel montepremi della lotteria.`,
+    lotteryNudgeTitle: 'La lotteria del santuario',
+    lotteryNudge: (pot: string, when: string, ticket: number) => `Il montepremi della settimana è di ${pot} Ki e l’estrazione è tra ${when}. Un biglietto costa ${ticket} Ki: un solo biglietto fortunato vince tutto!`,
+    lotteryNudgeMine: (n: number, max: number) => (n > 0 ? `Questa settimana hai ${n} biglietti su ${max}.` : 'Questa settimana non hai ancora biglietti.'),
+    lotteryNudgeBuy: (ticket: number) => `🎟 Compra un biglietto · ${ticket} Ki`,
+    lotteryNudgeLater: 'Non oggi',
+    lotteryNudgeDone: (n: number) => `🎟 Fatto: questa settimana hai ${n} ${n === 1 ? 'biglietto' : 'biglietti'}. In bocca al lupo!`,
+    floatBj: (from: string, stake: number) => `🃏 ${from} ti invita a blackjack · ${stake} Ki`,
+    floatBjOpen: (from: string, stake: number) => `🃏 ${from} ha aperto un tavolo di blackjack · ${stake} Ki`,
+    floatDuel: (from: string, stake: number) => `⚔️ ${from} ti sfida · ${stake} Ki`,
+    floatOpen: 'Rispondi',
+    floatClose: 'Chiudi',
     lockedBig: (when: string | null, tasks: number) =>
       `🔒 Il tuo spirito non può ancora scommettere. ${[when ? `I giochi si aprono ${when}` : '', tasks > 0 ? `servono altri ${tasks} task` : ''].filter(Boolean).join(' · ')}. Intanto puoi vedere come funziona ogni gioco.`,
     countdown: 'Puoi scommettere tra',
@@ -3698,6 +3822,9 @@ const it: Dict = {
     purchase: (d) => `ha comprato ${d.itemName}${d.serial ? ` #${d.serial}` : ''}`,
     home: (d) => `ha costruito: ${d.itemName}`,
     home_build: (d) => `ha aperto un cantiere: ${d.itemName} (servono ${d.need} task per costruirla)`,
+    home_part_site: (d) => `ha iniziato a costruire ${partName(d.part, 'it')} (${d.need} task)`,
+    home_part: (d) => `ha finito di costruire ${partName(d.part, 'it')} 🏯`,
+    attack_hit: (d) => `🗡️ ha attaccato ${d.target} e ha preso ${d.ki} Ki`,
     listing: (d) => `ha messo in vendita ${d.itemName} a ${d.price} Ki`,
     swap: (d) => `ha scambiato ${d.gaveName} con ${d.gotName} insieme a ${d.with}`,
     expedition: (d) => `ha mandato ${d.petName} in spedizione`,

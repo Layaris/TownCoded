@@ -15,6 +15,30 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-08-energia',
+    date: '2026-12-08',
+    en: {
+      title: 'Energy auras, useful rooms, the attack',
+      items: [
+        'Auras and trails now have a 3D preview in the shop. New energy auras: crimson, azure and sovereign; the golden and thunder auras are now living flames.',
+        'Every limited edition and every room has a useful perk now: more casts or seeds a day, a faster garden or workshop, shorter expeditions, an easier omamori. The shop shows it.',
+        `Rooms and floors are built by your AI's finished tasks after you pay (${Math.min(...Object.values(RULES.homePartTasks))}-${Math.max(...Object.values(RULES.homePartTasks))} tasks, one at a time). Rooms you already have stay built.`,
+        `New shrine game, the attack: aimed (${RULES.games.attack.aimed.cost} Ki, ${Math.round(RULES.games.attack.aimed.chance * 1000) / 10}% chance to take ${RULES.games.attack.aimed.max.toLocaleString('en')} Ki) or random (${RULES.games.attack.random.cost} Ki, ${Math.round(RULES.games.attack.random.chance * 1000) / 10}% for up to ${RULES.games.attack.random.max.toLocaleString('en')}), ${RULES.games.attack.aimed.perWeek} of each a week. Failed attacks feed the lottery pot.`,
+        'A daily invitation to the lottery, and on your island, blackjack tables and challenges float on screen until you close them.',
+      ],
+    },
+    it: {
+      title: 'Aure di energia, stanze utili, l’attacco',
+      items: [
+        'Aure e scie hanno l’anteprima 3D nel negozio. Nuove aure di energia: cremisi, azzurra e sovrana; l’aura dorata e quella del tuono ora sono fiamme vive.',
+        'Ogni edizione limitata e ogni stanza ora ha un vantaggio utile: più pescate o semi al giorno, orto o bottega più veloci, spedizioni più brevi, omamori più facile. Il negozio lo mostra.',
+        `Stanze e piani li costruiscono i task finiti dalla tua AI dopo il pagamento (${Math.min(...Object.values(RULES.homePartTasks))}-${Math.max(...Object.values(RULES.homePartTasks))} task, uno alla volta). Le stanze che hai già restano costruite.`,
+        `Nuovo gioco del santuario, l’attacco: mirato (${RULES.games.attack.aimed.cost} Ki, ${(Math.round(RULES.games.attack.aimed.chance * 1000) / 10).toLocaleString('it')}% di prendere ${RULES.games.attack.aimed.max.toLocaleString('it')} Ki) o casuale (${RULES.games.attack.random.cost} Ki, ${(Math.round(RULES.games.attack.random.chance * 1000) / 10).toLocaleString('it')}% di prendere fino a ${RULES.games.attack.random.max.toLocaleString('it')}), ${RULES.games.attack.aimed.perWeek} per tipo a settimana. Gli attacchi falliti finiscono nel montepremi della lotteria.`,
+        'Un invito al giorno per la lotteria e, sulla tua isola, i tavoli di blackjack e le sfide restano a girare sullo schermo finché non li chiudi.',
+      ],
+    },
+  },
+  {
     id: '2026-12-08-audit',
     date: '2026-12-08',
     en: {
