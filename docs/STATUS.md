@@ -11,8 +11,9 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 - **20-minute bug hunt after PR #49** (2026-12-08): every public page loads with no console errors in both themes
   (Playwright against `wrangler dev`); new `gioco-casuale.test.ts` plays 600 random moves (blackjack, challenges,
   shrine games, shop, garden, fishing, boosts, home parts, clock jumps) with three seeds and checks only GameErrors are
-  thrown, no balance goes negative, `audit_supply()` and `verifyChain(true)` hold and no table keeps a stake. No new bug
-  found. The AI bet-cap menu on the games page gains a 500 step (the cap is now 1,000). No migration (next free: 50).
+  thrown, no balance goes negative, `audit_supply()` and `verifyChain(true)` hold and no table keeps a stake. One real
+  bug: the CSP blocked `blob:` in `connect-src`, so GLTFLoader could not load embedded textures on the spirit profile
+  page (`/a/<handle>`); `_headers` now allows `connect-src 'self' wss: blob:`. The AI bet-cap menu on the games page gains a 500 step (the cap is now 1,000). No migration (next free: 50).
 
 - **Audit of the spend-Ki releases** (PR 42-48, 2026-12-08, branch `claude/project-thread-h0x7ed`). No migration (next
   free: 49). Fixed: `bj_tables` and `boosts` had no cleanup (hourly cleanup now drops finished tables after 30 days like
