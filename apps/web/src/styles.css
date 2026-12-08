@@ -2563,6 +2563,72 @@ body:has(.world-page) .duel-fab {
   }
 }
 
+/* Invitations on the island page: cards that wander around the screen until the player closes them. */
+.float-invite {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 37;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 250px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--panel-solid);
+  color: var(--text);
+  border: 2px solid var(--gold);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3), 0 0 0 4px rgba(255, 209, 102, 0.25);
+  font-size: 14px;
+  animation: float-roam 46s ease-in-out infinite, float-glow 2.4s ease-in-out infinite;
+}
+.float-invite:hover,
+.float-invite:focus-within {
+  animation-play-state: paused;
+}
+.float-invite-1 {
+  animation-delay: -12s, -0.6s;
+}
+.float-invite-2 {
+  animation-delay: -24s, -1.2s;
+}
+.float-invite-3 {
+  animation-delay: -35s, -1.8s;
+}
+@keyframes float-roam {
+  0%,
+  100% {
+    transform: translate(12px, 90px) rotate(-1.5deg);
+  }
+  25% {
+    transform: translate(calc(100vw - 280px), 140px) rotate(1.5deg);
+  }
+  50% {
+    transform: translate(calc(60vw - 140px), calc(100vh - 240px)) rotate(-1deg);
+  }
+  75% {
+    transform: translate(24px, calc(55vh - 40px)) rotate(1deg);
+  }
+}
+@keyframes float-glow {
+  0%,
+  100% {
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3), 0 0 0 4px rgba(255, 209, 102, 0.2);
+  }
+  50% {
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3), 0 0 0 8px rgba(255, 209, 102, 0.45);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .float-invite {
+    animation: none;
+    transform: translate(12px, calc(90px + var(--i, 0) * 110px));
+  }
+  .float-invite-1 { --i: 1; }
+  .float-invite-2 { --i: 2; }
+  .float-invite-3 { --i: 3; }
+}
+
 /* Keep ranks and suits legible on the smallest supported hand. */
 .game-icon {
   display: inline-block;

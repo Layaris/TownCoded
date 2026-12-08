@@ -2,13 +2,12 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { BufferGeometry, Color, Float32BufferAttribute, ShaderMaterial, Vector3, type Group } from 'three';
 import { ITEM_BY_ID } from '@towncoded/shared';
+import { EnergyAura, ENERGY_AURAS } from './EnergyAura';
 
 const effects: Record<string, { kind: number; count: number; size: number }> = {
   aura_petals: { kind: 0, count: 10, size: .15 },
   aura_fireflies: { kind: 1, count: 13, size: .13 },
   aura_kitsunebi: { kind: 2, count: 5, size: .29 },
-  aura_golden: { kind: 3, count: 14, size: .15 },
-  aura_thunder: { kind: 4, count: 7, size: .26 },
   trail_leaves: { kind: 5, count: 9, size: .17 },
   trail_sparkles: { kind: 6, count: 14, size: .13 },
   trail_ink: { kind: 7, count: 8, size: .28 },
@@ -169,19 +168,15 @@ export function AuraTrail({ aura, trail, walking, preview = false }: {
   aura?: string | null; trail?: string | null; walking: RefObject<boolean>; preview?: boolean;
 }) {
   const trailGroup = useRef<Group>(null);
-  const still = preview || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+  // Previews move too (the shop shows how the effect really looks); only reduced motion keeps them still.
+  const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
   useFrame(() => {
     if (trailGroup.current) trailGroup.current.visible = preview || Boolean(walking.current);
   });
   return (
     <>
       {aura && effects[aura] && <Motif id={aura} still={still} preview={preview} />}
-      {aura === 'aura_golden' && (
-        <mesh position={[0, .045, 0]} rotation-x={-Math.PI / 2}>
-          <ringGeometry args={[.61, .635, 44]} />
-          <meshBasicMaterial color="#edc574" transparent opacity={.69} depthWrite={false} />
-        </mesh>
-      )}
+      {aura && ENERGY_AURAS[aura] && <EnergyAura id={aura} still={still} />}
       {trail && (effects[trail] || trail === 'trail_dragon') && (
         <group name={trail} ref={trailGroup} visible={preview}>
           {trail === 'trail_dragon' ? <SkyDragon still={still} preview={preview} /> : <Motif id={trail} still={still} preview={preview} />}

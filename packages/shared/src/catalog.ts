@@ -77,6 +77,10 @@ const BASE_ITEMS: readonly Item[] = [
   { id: 'aura_kitsunebi', slot: 'aura', price: 1500, minLevel: 4, name: T('Fox-fire aura', 'Aura di fuochi fatui'), tradable: false, color: '#6be3ff' },
   { id: 'aura_golden', slot: 'aura', price: 4000, minLevel: 6, name: T('Golden aura', 'Aura dorata'), tradable: false, color: '#ffd166' },
   { id: 'aura_thunder', slot: 'aura', price: 8000, minLevel: 8, name: T('Raijin thunder aura', 'Aura del tuono di Raijin'), tradable: false, color: '#9b8cff' },
+  // Energy auras (2026-12-08): a flame of ki around the spirit, each with its own pulse; original designs.
+  { id: 'aura_crimson', slot: 'aura', price: 2500, minLevel: 5, name: T('Crimson surge aura', 'Aura cremisi del risveglio'), tradable: false, color: '#ff3b3b' },
+  { id: 'aura_azure', slot: 'aura', price: 6000, minLevel: 7, name: T('Azure spirit aura', 'Aura dello spirito azzurro'), tradable: false, color: '#3fb8ff' },
+  { id: 'aura_sovereign', slot: 'aura', price: 12000, minLevel: 9, name: T('Sovereign will aura', 'Aura della volontà sovrana'), tradable: false, color: '#b5179e' },
   { id: 'trail_leaves', slot: 'trail', price: 200, minLevel: 0, name: T('Autumn leaf trail', 'Scia di foglie d’autunno'), tradable: false, color: '#e76f51' },
   { id: 'trail_sparkles', slot: 'trail', price: 500, minLevel: 1, name: T('Sparkle trail', 'Scia di scintille'), tradable: false, color: '#fff3b0' },
   { id: 'trail_ink', slot: 'trail', price: 1200, minLevel: 3, name: T('Sumi ink trail', 'Scia d’inchiostro sumi'), tradable: false, color: '#2b2d42' },
@@ -235,7 +239,6 @@ export const HOME_ROOMS: readonly HomeRoom[] = [
   },
   {
     id: 'room_onsen', floor: 2, price: 3000, minHome: 3, slots: 4, firstSlot: 140, icon: '♨️', name: T('Indoor onsen', 'Onsen interno'),
-    perk: T('Pets rest at home: expeditions come back 30 minutes sooner.', 'Gli animali si riposano a casa: le spedizioni tornano 30 minuti prima.'),
   },
   {
     id: 'room_sky', floor: 2, price: 3500, minHome: 3, slots: 4, firstSlot: 150, icon: '🌙', name: T('Moon-viewing room', 'Stanza della luna'),

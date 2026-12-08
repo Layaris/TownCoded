@@ -79,14 +79,19 @@ describe('a bigger home', () => {
     home(ctx, s, 2);
     expect(code(() => ctx.engine.buildHomePart(s.agent(), 'room_study'))).toBe('floor_first');
     expect(code(() => ctx.engine.buildHomePart(s.agent(), 'floor_2'))).toBe('bigger_home_first');
-    ctx.engine.buildHomePart(s.agent(), 'room_tea');
-    ctx.engine.buildHomePart(s.agent(), 'floor_1');
-    ctx.engine.buildHomePart(s.agent(), 'room_aquarium');
+    // Every floor and room is a construction site now: finish it (tasks) before the next one (see stanze.test.ts).
+    const build = (part: string) => {
+      ctx.engine.buildHomePart(s.agent(), part);
+      ctx.storage.sql.exec(`UPDATE home_parts SET done = need WHERE owner_id = ?`, s.ownerId);
+    };
+    build('room_tea');
+    build('floor_1');
+    build('room_aquarium');
     expect(code(() => ctx.engine.buildHomePart(s.agent(), 'room_tea'))).toBe('already_built');
     home(ctx, s, 3);
     expect(code(() => ctx.engine.buildHomePart(s.agent(), 'room_onsen'))).toBe('floor_first');
-    ctx.engine.buildHomePart(s.agent(), 'floor_2');
-    ctx.engine.buildHomePart(s.agent(), 'room_onsen');
+    build('floor_2');
+    build('room_onsen');
     const inside = ctx.engine.interior(s.handle);
     expect(inside.floors).toEqual([1, 2]);
     expect(inside.rooms.map((r) => r.id)).toEqual(['room_tea', 'room_aquarium', 'room_onsen']);

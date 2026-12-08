@@ -11,7 +11,7 @@ import { Vox } from './Vox';
 const portraitCenter = new THREE.Vector3();
 
 /** Shared portrait for the spirit, appearance editor and clothing previews. */
-export function AvatarStage({ look, outfit = null, head = null, accessory = null, level = 1, name }: { look: Look; outfit?: string | null; head?: string | null; accessory?: string | null; level?: number; name?: string }) {
+export function AvatarStage({ look, outfit = null, head = null, accessory = null, aura = null, trail = null, level = 1, name }: { look: Look; outfit?: string | null; head?: string | null; accessory?: string | null; aura?: string | null; trail?: string | null; level?: number; name?: string }) {
   const agent = useMemo<AgentView>(
     () => ({
       handle: 'preview',
@@ -29,6 +29,8 @@ export function AvatarStage({ look, outfit = null, head = null, accessory = null
       outfit,
       head,
       accessory,
+      aura,
+      trail,
       status: 'home',
       since: 0,
       island: null,
@@ -45,7 +47,7 @@ export function AvatarStage({ look, outfit = null, head = null, accessory = null
       visit: null,
       ais: [],
     }),
-    [look, outfit, head, accessory, level, name],
+    [look, outfit, head, accessory, aura, trail, level, name],
   );
   return (
     <Canvas shadows dpr={[1, 1.5]} gl={{ preserveDrawingBuffer: true }} camera={{ fov: 26, position: detailedGraphics ? [2.16, 1.62, 7.65] : [0, 1.5, 8.2] }} onCreated={({ camera }) => camera.lookAt(0, 0.35, 0)}>

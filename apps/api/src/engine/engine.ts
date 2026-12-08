@@ -1,4 +1,6 @@
 import {
+  sumPerks,
+  type Perk,
   QUEST_BY_ID,
   DAILY_MISSION_BY_ID,
   dailyMissionsFor,
@@ -2642,6 +2644,7 @@ export class Engine {
       this.isletNotice(a.id, islandId, levelBefore, this.plotOf(a.owner_id)?.home_tier ?? 0);
     }
     this.advanceBuild(a, islandId);
+    this.advancePartBuild(a, islandId);
     // The trade workshop grows with every task the spirit does.
     if (shopAfter && shopAfter.level > 0 && shopAfter.level > (shopBefore?.level ?? 0)) {
       this.event(islandId, 'workshop', a.id, { trade: shopAfter.trade, level: shopAfter.level });
@@ -4305,7 +4308,7 @@ export class Engine {
   private amuletRoll(a: AgentRow, kind: 'work' | 'fish' | 'garden', islandId: number): boolean {
     if (a.owner_id == null || a.merged_into != null || a.revoked) return false;
     const lucky = this.luckyMoment(islandId);
-    const p = RULES.amuletChance[kind] * (lucky ? RULES.amuletLuckyBoost : 1);
+    const p = RULES.amuletChance[kind] * (lucky ? RULES.amuletLuckyBoost : 1) * (1 + this.perksOf(a.owner_id).luck);
     if (!this.chance(p, `amulet_${kind}`)) return false;
     this.run(`UPDATE agents SET amulet = ? WHERE id = ?`, RULES.amuletCharges, a.id);
     this.notify(a.owner_id, 'amulet_found', { agent: a.handle, name: a.name, kind, lucky, charges: RULES.amuletCharges });
@@ -4541,7 +4544,8 @@ export class Engine {
         if (a.garden_at != null) fail(409, 'garden_busy', 'Something is already growing.');
         const day = dayKey(this.now(), this.tz);
         const planted = a.garden_day === day ? Number(a.garden_count) : 0;
-        if (planted >= RULES.gardenPerDay) fail(429, 'garden_limit', `At most ${RULES.gardenPerDay} seeds a day. Come back tomorrow.`);
+        const perDay = this.gardenPerDay(a.owner_id);
+        if (planted >= perDay) fail(429, 'garden_limit', `At most ${perDay} seeds a day. Come back tomorrow.`);
         const seedId = seedRaw == null || seedRaw === '' ? RULES.gardenDefaultSeed : String(seedRaw);
         const seed = RULES.gardenSeeds[seedId];
         if (!seed || !(RULES.gardenSeedIds as readonly string[]).includes(seedId)) fail(400, 'bad_seed', `seed must be one of ${RULES.gardenSeedIds.join(', ')}.`);
@@ -4550,7 +4554,8 @@ export class Engine {
         this.transfer('garden', `agent:${a.id}`, 'burn', seed!.cost, `seeds ${seedId}`);
         // The weather at planting: sun speeds it up, fog and snow slow it down, rain waters the new seed by itself.
         const weather = safeJson<Weather | null>(this.meta('weather') ?? 'null', null)?.kind ?? 'cloudy';
-        const grow = this.growMs(Number(a.garden_total), seedId, weather);
+        // Perks (a limited plant, the engawa) make it grow a little faster.
+        const grow = Math.round(this.growMs(Number(a.garden_total), seedId, weather) * (1 - this.perksOf(a.owner_id).gardenSpeed));
         const rain = this.fishMoment().rain;
         const water = rain ? Math.floor(grow * RULES.gardenWaterBoost) : 0;
         this.run(
@@ -4694,7 +4699,8 @@ export class Engine {
         watered: Number(a.garden_watered) === 1,
         total: a.garden_total,
         level: levelFor(Number(a.garden_total), RULES.gardenLevels),
-        left: Math.max(0, RULES.gardenPerDay - (a.garden_day === day ? Number(a.garden_count) : 0)),
+        left: Math.max(0, this.gardenPerDay(a.owner_id) - (a.garden_day === day ? Number(a.garden_count) : 0)),
+        perDay: this.gardenPerDay(a.owner_id),
         seed: a.garden_at != null ? String(a.garden_seed ?? RULES.gardenDefaultSeed) : null,
         // A spirit on the waiting list has no garden bed yet: planting needs a plot.
         hasPlot: this.plotOf(a.owner_id) != null,
@@ -4728,7 +4734,8 @@ export class Engine {
     // Before its first task a spirit has no trade yet: the Ki wait and become pieces once it has one.
     const trade = tradeOf(fresh);
     // The clan dojo: the workshop works a little faster.
-    const total = Number(fresh.material_ki) + (this.clanHas(a, 'dojo') ? earned * (1 + RULES.clanDojoSpeed) : earned);
+    const speed = (this.clanHas(a, 'dojo') ? RULES.clanDojoSpeed : 0) + this.perksOf(a.owner_id).workshopSpeed;
+    const total = Number(fresh.material_ki) + earned * (1 + speed);
     const pieces = trade == null ? 0 : Math.floor(total / RULES.materialKi);
     const mats = safeJson<Record<string, number>>(fresh.materials, {});
     if (pieces > 0 && trade != null) mats[trade] = (mats[trade] ?? 0) + pieces;
@@ -5486,6 +5493,24 @@ export class Engine {
       outcomes: mine.flatMap((a) => this.gameOutcomes(a.id).map((o) => ({ ...o, handle: a.handle }))).sort((x, y) => y.at - x.at).slice(0, 30),
       // Tables open to anyone that this human could sit at (another player's, and a spirit past the safety locks).
       bjOpen: this.bjOpenFor(mine.map((a) => a.id)),
+      // The daily lottery invitation (the page shows it once a day): this week's pot and the human's tickets.
+      lottery: this.lotteryNudge(mine.map((a) => a.id)),
+    };
+  }
+
+  /** The week's lottery for the first of these spirits that can play (null when none is past the game locks). */
+  private lotteryNudge(mineIds: number[]) {
+    const g = RULES.games;
+    const me = mineIds.map((id) => this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, id)!).find((a) => !this.gameLock(a));
+    if (!me) return null;
+    const round = this.lotteryRound();
+    return {
+      handle: me.handle,
+      at: round,
+      pot: Number(this.get<{ ki: number }>(`SELECT ki FROM pots WHERE game = 'lottery'`)?.ki ?? 0),
+      tickets: Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM bets WHERE game = 'lottery' AND round = ? AND agent_id = ?`, round, me.id)!.n),
+      max: g.lotteryMaxTickets,
+      ticket: g.lotteryTicket,
     };
   }
 
@@ -5894,6 +5919,94 @@ export class Engine {
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // The attack (owner, 2026-12-08): pay to try to take Ki from another player. RULES.games.attack.
+
+  /** Players this spirit may attack: another human's spirit, past the game locks (new players are protected). */
+  private attackTargets(a: AgentRow): { id: number; handle: string; name: string; owner_id: number; balance: number }[] {
+    const g = RULES.games;
+    return this.all<{ id: number; handle: string; name: string; owner_id: number; balance: number }>(
+      `SELECT id, handle, name, owner_id, balance FROM agents
+        WHERE owner_id IS NOT NULL AND owner_id != ? AND merged_into IS NULL AND revoked = 0
+          AND claimed_at IS NOT NULL AND claimed_at <= ? AND tasks >= ?
+        ORDER BY name COLLATE NOCASE LIMIT 200`,
+      a.owner_id ?? -1,
+      this.now() - g.minDays * 86_400_000,
+      g.minTasks,
+    ).map((r) => ({ id: Number(r.id), handle: r.handle, name: r.name, owner_id: Number(r.owner_id), balance: Number(r.balance) }));
+  }
+
+  /** Attacks of each kind this spirit has left this week. */
+  private attacksLeft(agentId: number): { aimed: number; random: number } {
+    const week = weekNumber(this.now(), this.tz);
+    const used = (kind: string) =>
+      Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM attacks WHERE attacker = ? AND week = ? AND kind = ?`, agentId, week, kind)!.n);
+    const at = RULES.games.attack;
+    return { aimed: Math.max(0, at.aimed.perWeek - used('aimed')), random: Math.max(0, at.random.perWeek - used('random')) };
+  }
+
+  /**
+   * Humans only. `aimed`: at the player `target` (a handle); `random`: at a random player with some Ki. The cost is
+   * spent either way (house cut to the island, the rest to the lottery pot); with the kind's chance the attacker
+   * takes up to its `max` from the target's Ki.
+   */
+  attack(agent: AgentRow, kindRaw: unknown, targetRaw: unknown) {
+    const kind = String(kindRaw ?? '');
+    if (kind !== 'aimed' && kind !== 'random') fail(400, 'bad_attack', 'kind must be aimed or random.');
+    const r = RULES.games.attack[kind as 'aimed' | 'random'];
+    this.tx(() => this.settleGames());
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (a.merged_into != null || a.revoked) fail(403, 'not_allowed', 'This spirit cannot play.');
+      const left = this.attacksLeft(a.id)[kind as 'aimed' | 'random'];
+      if (left <= 0) fail(429, 'attack_limit', `At most ${r.perWeek} attacks of this kind a week.`);
+      const targets = this.attackTargets(a);
+      let target: (typeof targets)[number] | undefined;
+      if (kind === 'aimed') {
+        const handle = String(targetRaw ?? '');
+        target = targets.find((t) => t.handle === handle);
+        if (!target) fail(404, 'attack_target', 'That player cannot be attacked: unknown, yours, or still inside the game locks.');
+      } else {
+        const pool = targets.filter((t) => t.balance > 0);
+        if (pool.length === 0) fail(409, 'attack_nobody', 'Nobody to attack right now.');
+        target = pool[this.pick(pool.length, 'attack_target')]!;
+      }
+      if (Number(a.balance) < r.cost) fail(402, 'insufficient_ki', 'Not enough Ki.');
+      // Locks, the daily cap and the frozen economy: the same rules as every shrine game.
+      this.countStake(a, r.cost, false);
+      const net = this.gameNet(r.cost);
+      const plot = this.plotOf(a.owner_id);
+      this.transfer('game_cut', `agent:${a.id}`, plot ? `island:${plot.island_id}` : 'burn', r.cost - net, 'attack');
+      this.transfer('attack', `agent:${a.id}`, 'pot:lottery', net, `attack ${kind}`);
+      const hit = this.chance(r.chance, `attack_${kind}`);
+      const theirs = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, target!.id)!.b);
+      const stolen = hit ? Math.min(r.max, Math.max(0, theirs)) : 0;
+      if (stolen > 0) this.transfer('attack_steal', `agent:${target!.id}`, `agent:${a.id}`, stolen, `attack ${kind}`);
+      this.run(
+        `INSERT INTO attacks (attacker, target, kind, cost, stolen, week, at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        a.id,
+        target!.id,
+        kind,
+        r.cost,
+        stolen,
+        weekNumber(this.now(), this.tz),
+        this.now(),
+      );
+      this.tallyGame(a.id, r.cost, stolen);
+      this.notifyGame(target!.owner_id, 'attacked', { agent: target!.handle, name: target!.name, from: a.name, kind, ki: stolen });
+      if (stolen > 0) this.event(plot?.island_id ?? null, 'attack_hit', a.id, { target: target!.name, ki: stolen });
+      return {
+        kind,
+        hit: stolen > 0,
+        stolen,
+        cost: r.cost,
+        target: { handle: target!.handle, name: target!.name },
+        left: left - 1,
+        ...this.balanceOf(a.id),
+      };
+    });
+  }
+
   /** The shrine games: public odds, pots and results; with a spirit, its locks, caps and open bets. */
   gamesView(agent: AgentRow | null) {
     const g = RULES.games;
@@ -5932,6 +6045,7 @@ export class Engine {
         lotteryMaxTickets: g.lotteryMaxTickets,
         lotteryTaxShare: g.lotteryTaxShare,
         crateKi: g.crateKi,
+        attack: g.attack,
       },
       /** Chances and what a win pays (on the stake after the cut). */
       odds: {
@@ -5968,6 +6082,8 @@ export class Engine {
         duels: this.duelsOf(a.id),
         bj: this.bjOf(a.id),
         rivals: lock ? [] : this.rivalsFor(a),
+        attacks: this.attacksLeft(a.id),
+        attackTargets: lock ? [] : this.attackTargets(a).map((t) => ({ handle: t.handle, name: t.name })),
         outcomes: this.gameOutcomes(a.id),
       },
     };
@@ -6398,10 +6514,47 @@ export class Engine {
     return RULES.interiorSlots[Math.min(tier, RULES.interiorSlots.length - 1)]!;
   }
 
-  /** Floors and rooms a human bought for their home. */
+  /** Floors and rooms a human finished building (a site still waiting for tasks is not there yet). */
   private homeParts(ownerId: number | null): Set<string> {
     if (ownerId == null) return new Set();
-    return new Set(this.all<{ part: string }>(`SELECT part FROM home_parts WHERE owner_id = ?`, ownerId).map((r) => r.part));
+    return new Set(this.all<{ part: string }>(`SELECT part FROM home_parts WHERE owner_id = ? AND done >= need`, ownerId).map((r) => r.part));
+  }
+
+  /** The floor or room being built, if any (one at a time). */
+  private homeSite(ownerId: number | null): { part: string; done: number; need: number } | null {
+    if (ownerId == null) return null;
+    const r = this.get<{ part: string; done: number; need: number }>(`SELECT part, done, need FROM home_parts WHERE owner_id = ? AND done < need LIMIT 1`, ownerId);
+    return r ? { part: r.part, done: Number(r.done), need: Number(r.need) } : null;
+  }
+
+  /** One finished task adds a piece to the floor or room being built; the last piece opens it. */
+  private advancePartBuild(a: AgentRow, islandId: number): void {
+    if (a.owner_id == null) return;
+    const site = this.homeSite(a.owner_id);
+    if (!site) return;
+    this.run(`UPDATE home_parts SET done = done + 1 WHERE owner_id = ? AND part = ?`, a.owner_id, site.part);
+    if (site.done + 1 < site.need) return;
+    const home = this.plotOf(a.owner_id)?.island_id ?? islandId;
+    this.event(home, 'home_part', a.id, { part: site.part });
+    this.notify(a.owner_id, 'home_part_built', { agent: a.handle, name: a.name, part: site.part });
+    this.markDirty(home);
+  }
+
+  /** What the human's limited editions and finished rooms do for them (RULES.perks). */
+  private perksOf(ownerId: number | null | undefined): Required<Perk> {
+    if (ownerId == null) return sumPerks([]);
+    const ids = Object.keys(RULES.perks).filter((id) => ITEM_BY_ID.has(id));
+    const owned = this.all<{ item: string }>(
+      `SELECT DISTINCT item FROM inventory WHERE owner_id = ? AND item IN (${ids.map(() => '?').join(',')})`,
+      ownerId,
+      ...ids,
+    ).map((r) => r.item);
+    return sumPerks([...owned, ...this.homeParts(ownerId)]);
+  }
+
+  /** Seeds a day: the base, plus perks. */
+  private gardenPerDay(ownerId: number | null): number {
+    return RULES.gardenPerDay + this.perksOf(ownerId).gardenSeeds;
   }
 
   /** Rooms the human owns, with the slots each adds (numbered from the room's firstSlot). */
@@ -6424,6 +6577,8 @@ export class Engine {
     const plot = this.plotOf(a.owner_id);
     if (!plot) return 'no_plot';
     if (parts.has(part.id)) return 'already_built';
+    const site = this.homeSite(a.owner_id);
+    if (site) return site.part === part.id ? 'already_built' : 'site_busy';
     if (plot.home_tier < part.minHome) return 'bigger_home_first';
     if ('slots' in part) {
       if (part.floor > 0 && !parts.has(`floor_${part.floor}`)) return 'floor_first';
@@ -6436,12 +6591,19 @@ export class Engine {
   homeShop(agent: AgentRow) {
     const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
     const parts = this.homeParts(a.owner_id);
+    const site = this.homeSite(a.owner_id);
     const row = (p: { id: string; price: number; floor: number; minHome: number }) => {
       const blocked = this.homePartBlock(a, p.id, parts);
-      return { id: p.id, price: p.price, floor: p.floor, minHome: p.minHome, owned: parts.has(p.id), available: blocked === null, blocked: parts.has(p.id) ? null : blocked };
+      const building = site?.part === p.id ? { done: site.done, need: site.need } : null;
+      return {
+        id: p.id, price: p.price, floor: p.floor, minHome: p.minHome, tasks: RULES.homePartTasks[p.id] ?? 10, owned: parts.has(p.id),
+        building, available: blocked === null, blocked: parts.has(p.id) || building ? null : blocked,
+      };
     };
     return {
       home: this.plotOf(a.owner_id)?.home_tier ?? 0,
+      site,
+      perks: this.perksOf(a.owner_id),
       floors: HOME_FLOORS.map(row),
       rooms: HOME_ROOMS.map((r) => ({ ...row(r), slots: r.slots, firstSlot: r.firstSlot })),
     };
@@ -6458,10 +6620,12 @@ export class Engine {
       if (block) fail(block === 'insufficient_ki' ? 402 : block === 'unknown_part' ? 404 : 409, block, `Cannot build ${partId}: ${block.replace(/_/g, ' ')}.`);
       const part = HOME_PART_BY_ID.get(partId)!;
       this.transfer('home_part', `agent:${a.id}`, 'burn', part.price, part.id);
-      this.run(`INSERT INTO home_parts (owner_id, part, at) VALUES (?, ?, ?)`, a.owner_id, part.id, this.now());
+      // A construction site: the spirit's next finished tasks build it (RULES.homePartTasks).
+      const need = RULES.homePartTasks[part.id] ?? 10;
+      this.run(`INSERT INTO home_parts (owner_id, part, at, done, need) VALUES (?, ?, ?, 0, ?)`, a.owner_id, part.id, this.now(), need);
       this.run(`UPDATE agents SET prestige = prestige + ? WHERE id = ?`, part.price, a.id);
       const islandId = this.islandOfAgent(a);
-      this.event(islandId, 'home_part', a.id, { part: part.id });
+      this.event(islandId, 'home_part_site', a.id, { part: part.id, need });
       this.markDirty(islandId);
       return { ok: true, part: part.id, ...this.homeShop(a), ...this.balanceOf(a.id) };
     });
@@ -6928,7 +7092,8 @@ export class Engine {
 
   /** Casts a day: one more with the clan pond. */
   private fishPerDay(agentId: number): number {
-    return RULES.fishPerDay + (this.clanHas({ id: agentId }, 'pond') ? RULES.clanPondCasts : 0) + this.boostsToday(agentId, 'fish');
+    const owner = this.get<{ o: number | null }>(`SELECT owner_id AS o FROM agents WHERE id = ?`, agentId)?.o ?? null;
+    return RULES.fishPerDay + (this.clanHas({ id: agentId }, 'pond') ? RULES.clanPondCasts : 0) + this.boostsToday(agentId, 'fish') + this.perksOf(owner).fishCasts;
   }
 
   // ---------------------------------------------------------------------------
@@ -8161,7 +8326,7 @@ export class Engine {
         this.now() +
         dest!.hours * 3_600_000 -
         (this.clanHas(a, 'onsen') ? RULES.clanOnsenMinutes * 60_000 : 0) -
-        (this.homeParts(a.owner_id).has('room_onsen') ? RULES.homeOnsenMinutes * 60_000 : 0);
+        this.perksOf(a.owner_id).expeditionMinutes * 60_000;
       this.run(
         `INSERT INTO expeditions (inventory_id, owner_id, agent_id, started_at, returns_at, dest) VALUES (?, ?, ?, ?, ?, ?)`,
         inv!.id,

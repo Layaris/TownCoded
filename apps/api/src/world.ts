@@ -719,6 +719,11 @@ export class World extends DurableObject<Env> {
         if (step === 'cancel') return ok(changed(e.bjCancel(a, b.table_id)));
         throw new GameError(400, 'bad_step', 'step must be create, hit, stand, join, decline or cancel.');
       }
+      // The attack game: aimed at a player (target = handle) or random. Humans only, like every stake between players.
+      case 'attack':
+        if (!human) throw new GameError(403, 'humans_only', 'Only your human can attack another player.');
+        this.limit(`play:${ip}`, 30, 60_000);
+        return ok(e.attack(a, b.kind, b.target));
       // Spending Ki: boosts (skip a wait) and the bigger home (floors and rooms).
       case 'boost':
         return ok(e.boost(a, b.kind, b.inventory_id, b.price));
