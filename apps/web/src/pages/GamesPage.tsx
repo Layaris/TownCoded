@@ -829,7 +829,7 @@ export default function GamesPage() {
                 <label className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
                   {x.aiLabel}
                   <select className="input" style={{ width: 'auto' }} value={me.aiCap} onChange={(e) => void setAi(Number(e.target.value))}>
-                    {[0, 50, 100, 200, g.aiCapMax].map((c) => (
+                    {[...new Set([0, 50, 100, 200, 500, g.aiCapMax])].map((c) => (
                       <option key={c} value={c}>
                         {c === 0 ? x.aiNever : x.aiUpTo(c)}
                       </option>
