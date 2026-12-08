@@ -1858,6 +1858,105 @@ body:has(.world-page) .daily-fab {
   border-radius: 50%;
   animation: ripple 0.6s ease-out infinite;
 }
+.activity-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.activity-title .game-icon {
+  font-size: 1.45em;
+}
+.fishing-water.fishing-diorama {
+  height: clamp(155px, 42vw, 248px);
+  border: 1px solid #3e645e;
+  border-radius: 13px;
+  background: #356577 url('/assets/towncoded-3d-v1/attivita/riva-giorno-v1.webp') center 22% / cover no-repeat;
+  box-shadow: inset 0 0 0 1px #e2d6a239;
+}
+.fishing-water.fishing-diorama[data-light='night'] {
+  background-image: url('/assets/towncoded-3d-v1/attivita/riva-notte-v1.webp');
+}
+.fishing-water.fishing-diorama:disabled {
+  opacity: 1;
+}
+.fishing-diorama:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.fishing-marker {
+  position: absolute;
+  left: 49%;
+  top: 56%;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 34px;
+  transform: translate(-50%, -50%);
+}
+.fishing-marker::before {
+  content: '';
+  grid-area: 1 / 1;
+  align-self: end;
+  width: 36px;
+  height: 9px;
+  border: 1.5px solid #ffecccaa;
+  border-radius: 50%;
+  box-shadow: 0 0 7px #122a4077;
+}
+.fishing-bobber {
+  grid-area: 1 / 1;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  width: 15px;
+  height: 19px;
+  border: 1px solid #502e2c;
+  border-radius: 52% 48% 43% 45%;
+  background: linear-gradient(to bottom, #fff2cf 45%, #4d382d 47% 54%, #e34732 56%);
+  box-shadow: inset -3px 0 3px #4327225c, 0 2px 3px #102d42aa;
+}
+.fishing-bobber i {
+  width: 4px;
+  height: 10px;
+  border: 1px solid #684126;
+  border-radius: 4px;
+  background: #eac67b;
+  transform: translateY(-8px);
+}
+.fishing-diorama.waiting .fishing-bobber {
+  animation: fishing-bob 1s ease-in-out infinite alternate;
+}
+.fishing-diorama.bite .fishing-bobber {
+  animation: fishing-tug 0.22s ease-in-out infinite alternate;
+}
+.fishing-marker .ripple {
+  top: auto;
+  bottom: -1px;
+  border-color: #fff0cc;
+}
+.fishing-bite-sign {
+  position: absolute;
+  top: -42px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  aspect-ratio: 1;
+  border: 2px solid #983b37;
+  border-radius: 50%;
+  background: #fff3d0;
+  color: #8a2a26;
+  font-size: 28px;
+  font-weight: 850;
+  box-shadow: 0 3px 8px #142d405e;
+}
+@keyframes fishing-bob {
+  to { transform: translateY(3px) rotate(5deg); }
+}
+@keyframes fishing-tug {
+  to { transform: translateY(6px) rotate(19deg); }
+}
 @keyframes bob {
   to {
     transform: translate(-50%, 8px);
@@ -1885,6 +1984,8 @@ body:has(.world-page) .daily-fab {
 @media (prefers-reduced-motion: reduce) {
   .fishing-water .float,
   .fishing-water .ripple,
+  .fishing-diorama.waiting .fishing-bobber,
+  .fishing-diorama.bite .fishing-bobber,
   .btn.pull {
     animation: none;
   }
@@ -2093,6 +2194,45 @@ body:has(.world-page) .daily-fab {
   font-size: 34px;
   line-height: 1;
 }
+.result-icon img {
+  display: block;
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+}
+.activity-album {
+  min-width: 0;
+  padding: 12px;
+}
+.garden-plant {
+  font-size: 28px;
+  line-height: 1;
+}
+.garden-illustration {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 94px;
+  max-height: 196px;
+  object-fit: cover;
+  border: 1px solid #68765c;
+  background: #9da78d;
+  border-radius: 13px;
+  margin-top: 8px;
+}
+.garden-progress {
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  color: var(--mint);
+  background: var(--line);
+}
+.garden-progress::-webkit-progress-bar { background: var(--line); }
+.garden-progress::-webkit-progress-value { background: var(--mint); border-radius: inherit; }
+.garden-progress::-moz-progress-bar { background: var(--mint); border-radius: inherit; }
 .result-text {
   display: flex;
   flex-direction: column;
@@ -2119,6 +2259,36 @@ body:has(.world-page) .daily-fab {
 .fishing-water:has(.result-card) {
   height: auto;
   min-height: 64px;
+}
+.fishing-diorama:has(.result-card) {
+  display: grid;
+  height: clamp(155px, 42vw, 248px);
+  align-items: end;
+}
+.fishing-diorama .result-card {
+  height: auto;
+  max-height: 100%;
+  min-height: 76px;
+  overflow: auto;
+  background: #17272ef2;
+  color: #fff5de;
+  border-top: 1px solid #e2d6a27a;
+}
+.fishing-diorama .result-card.bad {
+  opacity: 1;
+}
+.fishing-diorama .result-card .ki,
+.fishing-diorama .result-new {
+  color: #ffd980;
+}
+.fishing-diorama .result-up {
+  color: #aaf5c8;
+}
+@media (max-width: 600px) {
+  .act-fish button.fishing-action,
+  .act-garden .btn {
+    min-height: 44px;
+  }
 }
 @keyframes result-pop {
   from {
@@ -2734,3 +2904,169 @@ body:has(.world-page) .duel-fab {
 .shop-section-cells span:not(.owned) img { filter: grayscale(.95); opacity: .62; }
 .shop-item .btn.primary .ki,
 .shop-floor .btn.primary .ki { color: #fff2cd; }
+
+.shop-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  justify-content: space-between;
+  align-items: center;
+}
+.shop-tabs { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.shop-tabs .btn, .shop-preview-button.btn { min-height: 44px; }
+.shop-tabs .game-icon, .shop-preview-button .game-icon { width: 20px; height: 20px; }
+.shop-balance {
+  margin-inline-start: auto;
+  white-space: nowrap;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.effect-thumb {
+  background: radial-gradient(ellipse at 49% 48%, #faf4e3, #eee7d4 58%, #c7d0bc);
+  border-color: #a3af9c;
+  transition: border-color .15s;
+}
+.effect-thumb:hover { border-color: #9b6543; }
+.effect-card.panel { gap: 6px; }
+.effect-card-worn.panel { border-color: color-mix(in srgb, var(--mint), var(--line) 45%); }
+.effect-card .shop-preview-button { margin-top: auto; }
+.shop-preview-stage { height: min(42vh, 340px); }
+.effect-preview {
+  height: min(53dvh, 415px);
+  min-height: 233px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 13px;
+  background: radial-gradient(ellipse at 50% 46%, #f5edd6 0%, #d9dfce 66%, #b5c8b7 100%);
+  border: 1px solid #92a99b;
+  isolation: isolate;
+}
+.effect-preview[data-light='night'] {
+  background: radial-gradient(ellipse at 52% 47%, #53617a 0%, #35465b 53%, #233248 100%);
+  border-color: #63778a;
+}
+.effect-light {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid #8e9c8d;
+  background: #f9f3e8ee;
+}
+.effect-light .btn.small {
+  min-height: 39px;
+  min-width: 55px;
+  border: 0;
+  color: #344943;
+  background: transparent;
+}
+.effect-light .btn.primary { color: #fff8e9; background: #375952; }
+.effect-preview[data-light='night'] .effect-light { background: #27354bf0; border-color: #798ba0; }
+.effect-preview[data-light='night'] .effect-light .btn.small { color: #f0e9e2; }
+.effect-preview[data-light='night'] .effect-light .btn.primary { background: #687e91; color: #111e2d; }
+.effect-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 146px), 1fr)); }
+.shop-build {
+  display: grid;
+  gap: 6px;
+  padding: 7px 9px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--gold), var(--line) 53%);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--gold), transparent 89%);
+}
+.shop-build progress { width: 100%; height: 7px; accent-color: #7b9975; }
+.shop-section-cells span.building { background: #d8b36841; border: 1px solid #aa7c3b; }
+.shop-section-cells span.building img { filter: sepia(.24); opacity: .86; }
+:root[data-theme='dark'] .effect-thumb {
+  border-color: #586e76;
+  background: radial-gradient(ellipse at 49% 45%, #53617a, #35465b 61%, #26374b);
+}
+@media (max-width: 560px) {
+  .effect-light .btn.small { min-height: 44px; }
+  .shop-toolbar { align-items: flex-start; }
+}
+
+.shrine-title, .shrine-section-heading { display: flex; align-items: center; gap: 8px; }
+.shrine-title .game-icon { width: 39px; height: 39px; }
+.shrine-game { min-width: 0; padding: 13px; gap: 9px; scroll-margin-top: calc(80px + var(--sat)); }
+.shrine-section-heading {
+  margin: 0 0 1px;
+  padding-bottom: 7px;
+  font-size: clamp(16px, 2.6vw, 20px);
+  border-bottom: 1px solid var(--line);
+}
+.shrine-rules {
+  padding: 13px;
+  gap: 7px;
+  font-size: 14px;
+  background: linear-gradient(120deg, #969b7425, transparent 70%), var(--panel);
+}
+.shrine-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.shrine-shortcuts .btn, .shrine-attack-actions .btn { min-height: 42px; }
+.shrine-shortcuts .game-icon { width: 21px; height: 21px; }
+.shrine-attack-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.shrine-attack-actions .input { width: auto; min-width: min(100%, 162px); max-width: 100%; }
+#attack.shrine-game { border-inline-start: 3px solid color-mix(in srgb, var(--sakura), var(--line) 28%); }
+.game-alert-card, .shrine-outcomes li {
+  padding: 9px 11px;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--gold), var(--panel) 94%);
+}
+.game-alert-card { overflow-wrap: anywhere; }
+.shrine-outcomes { gap: 7px; margin: 0; padding: 0; list-style: none; }
+.lottery-nudge { align-items: center; text-align: center; gap: 10px; }
+.lottery-nudge > .game-icon { width: 50px; height: 50px; }
+.float-invites { display: contents; }
+.duel-fab { max-width: calc(100vw - 24px); bottom: calc(16px + var(--sab)); }
+body:has(.world-page) .duel-fab { bottom: calc(72px + var(--sab)); }
+@media (max-width: 720px) {
+  body:has(.diorama-look) .duel-fab {
+    left: calc(17px + var(--sal));
+    bottom: calc(91px + var(--sab));
+    max-width: calc(50vw - 17px);
+    min-height: 44px;
+    padding: 7px 9px;
+    font-size: 12px;
+    white-space: normal;
+    animation: none;
+    transform: none;
+  }
+}
+@media (max-width: 650px), (max-height: 540px) {
+  .float-invites {
+    display: grid;
+    gap: 7px;
+    position: fixed;
+    z-index: 37;
+    inset: calc(74px + var(--sat)) calc(9px + var(--sar)) auto auto;
+    width: min(295px, calc(100vw - 24px - var(--sal) - var(--sar)));
+    max-height: 37dvh;
+    overflow: auto;
+    padding: 2px;
+  }
+  .float-invite {
+    position: static;
+    animation: none;
+    transform: none;
+    max-width: none;
+    box-shadow: 0 2px 9px #253d4140;
+    overflow-wrap: anywhere;
+  }
+  .float-invite .btn { min-height: 44px; }
+  .shrine-shortcuts .btn, .shrine-attack-actions .btn { min-height: 44px; }
+}
+@media (max-width: 650px) and (min-height: 541px) {
+  body:has(.diorama-look) .float-invites {
+    top: calc(172px + var(--sat));
+    max-height: 30dvh;
+  }
+}

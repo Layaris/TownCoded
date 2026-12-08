@@ -47,10 +47,12 @@ const monthEnd = (ym: string, lang: string) => {
 /** Static picture of the item (made by scripts/shop-thumbs.mjs); the colour chip stays as a fallback. */
 function ShopThumb({ id, color, label, onOpen }: { id: string; color: string; label: string; onOpen?: () => void }) {
   const [failed, setFailed] = useState(false);
-  if (failed) return <span className="swatch" style={{ background: color }} aria-hidden="true" />;
+  if (failed) return onOpen ? (
+    <button type="button" className="shop-thumb shop-thumb-fallback" style={{ backgroundColor: color }} onClick={onOpen} aria-label={label} />
+  ) : <span className="swatch" style={{ background: color }} aria-hidden="true" />;
   const img = <img src={shopThumbPath(id)} alt={label} loading="lazy" decoding="async" width={256} height={256} onError={() => setFailed(true)} />;
   return onOpen ? (
-    <button type="button" className="shop-thumb" onClick={onOpen} aria-label={label}>
+    <button type="button" className={`shop-thumb${id.startsWith("aura_") || id.startsWith("trail_") ? " effect-thumb" : ""}`} onClick={onOpen} aria-label={label}>
       {img}
     </button>
   ) : (
@@ -110,18 +112,27 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
     ['limited', sp.tabLimited, 'limited'],
     ['rooms', sp.tabRooms, 'rooms'],
   ];
+  const buildStatus = (id: string, { done, need }: { done: number; need: number }) => {
+    const label = sp.site(HOME_PART_BY_ID.get(id)?.name[lang] ?? id, done, need);
+    return (
+      <div className="shop-build">
+        <span><GameIcon name="construction" /> {label}</span>
+        <progress value={Math.min(done, need)} max={Math.max(need, 1)} aria-label={label} />
+      </div>
+    );
+  };
   const limited = data.items.filter((i) => i.drop);
   return (
     <div className="stack" style={{ gap: 8 }}>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+      <div className="shop-toolbar">
+        <div className="shop-tabs" role="group" aria-label={s.open}>
           {tabs.map(([k, label, icon]) => (
             <button key={k} className={`btn small${tab === k ? ' primary' : ''}`} onClick={() => setTab(k)} aria-pressed={tab === k}>
               {icon && <GameIcon name={icon} />} {label}
             </button>
           ))}
-        </span>
-        <span className="ki">{fmt(data.balance, lang)}</span>
+        </div>
+        <span className="ki shop-balance">{fmt(data.balance, lang)}</span>
       </div>
       <p className="faint" style={{ margin: 0, fontSize: 12 }}>{s.note}</p>
       {tab === 'home' && <p className="faint" style={{ margin: 0, fontSize: 12 }}>{s.buildNote}</p>}
@@ -134,14 +145,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
       {tab === 'rooms' && data.homeParts && (
         <div className="stack" style={{ gap: 10 }}>
           <p className="faint" style={{ margin: 0, fontSize: 12 }}>{sp.roomsNote}</p>
-          {data.homeParts.site && (
-            <div className="manage">
-              <b>{sp.site(HOME_PART_BY_ID.get(data.homeParts.site.part)?.name[lang] ?? data.homeParts.site.part, data.homeParts.site.done, data.homeParts.site.need)}</b>
-              <div className="bar" style={{ marginTop: 6 }}>
-                <span style={{ width: `${Math.min(100, (data.homeParts.site.done / Math.max(1, data.homeParts.site.need)) * 100)}%` }} />
-              </div>
-            </div>
-          )}
+          {data.homeParts.site && buildStatus(data.homeParts.site.part, data.homeParts.site)}
           {data.homeParts.perks && <p style={{ margin: 0, fontSize: 12 }}>✨ {sp.myPerks(sp.perkLines(data.homeParts.perks))}</p>}
           <div className="shop-section-house" role="img" aria-label={sp.houseSection(
             data.homeParts.rooms.filter((r) => r.owned).length, data.homeParts.rooms.length,
@@ -154,7 +158,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
                   <span>{sp.floorLabel(floor)}</span>
                   <div className="shop-section-cells">
                     {parts.map((part) => (
-                      <span key={part.id} className={part.owned ? 'owned' : ''}>
+                      <span key={part.id} className={part.owned ? 'owned' : part.building ? 'building' : ''}>
                         <img src={shopThumbPath(part.id)} alt="" loading="lazy" width={42} height={42} />
                       </span>
                     ))}
@@ -181,7 +185,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
                     (f.owned ? (
                       <span className="faint">{sp.built}</span>
                     ) : f.building ? (
-                      <span className="faint" style={{ fontSize: 12 }}>{sp.site(HOME_FLOORS.find((x) => x.id === f.id)!.name[lang], f.building.done, f.building.need)}</span>
+                      buildStatus(f.id, f.building)
                     ) : f.available ? (
                       <button className="btn small primary" onClick={buy(f, HOME_FLOORS.find((x) => x.id === f.id)!.name[lang])}>
                         {sp.build} · <span className="ki">{fmt(f.price, lang)}</span>
@@ -204,11 +208,11 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
                         {sp.perks(r.id).map((line) => (
                           <span key={line} style={{ fontSize: 12 }}><GameIcon name="glow" /> {line}</span>
                         ))}
-                        {!r.owned && !r.building && <span className="faint" style={{ fontSize: 12 }}>🏗 {sp.needTasks(r.tasks ?? RULES.homePartTasks[r.id] ?? 10)}</span>}
+                        {!r.owned && !r.building && <span className="faint" style={{ fontSize: 12 }}><GameIcon name="construction" /> {sp.needTasks(r.tasks ?? RULES.homePartTasks[r.id] ?? 10)}</span>}
                         {r.owned ? (
                           <span className="faint">{sp.built}</span>
                         ) : r.building ? (
-                          <span style={{ fontSize: 12 }}>{sp.site(def.name[lang], r.building.done, r.building.need)}</span>
+                          buildStatus(r.id, r.building)
                         ) : r.available ? (
                           <button className="btn small primary" onClick={buy(r, def.name[lang])}>
                             {sp.build} · <span className="ki">{fmt(r.price, lang)}</span>
@@ -237,13 +241,13 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
       )}
       {msg && <p className="dim" style={{ margin: 0 }}>{msg}</p>}
       {preview && <ShopPreview key={preview} agent={agent} item={preview} close={() => setPreview(null)} />}
-      <div className="shop-grid">
+      <div className={`shop-grid${tab === "glow" ? " effect-grid" : ""}`}>
         {items.map((it) => {
           const def = ITEM_BY_ID.get(it.id);
           const slot = it.slot as keyof Wearing;
           const worn = WEARABLE.includes(it.slot) && wearing[slot] === it.id;
           return (
-            <div key={it.id} className={`shop-item panel${it.drop ? " shop-limited" : ""}`}>
+            <div key={it.id} className={`shop-item panel${it.drop ? " shop-limited" : ""}${GLOW.includes(it.slot) ? " effect-card" : ""}${worn ? " effect-card-worn" : ""}`}>
               <ShopThumb id={it.id} color={def?.color ?? '#888'} label={def?.name[lang] ?? it.id} onOpen={it.slot !== 'home' ? () => setPreview(it.id) : undefined} />
               <b>{def?.name[lang] ?? it.id}</b>
               <span className="faint" style={{ fontSize: 12 }}>
@@ -257,7 +261,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
               {sp.perks(it.id).map((line) => (
                 <span key={line} style={{ fontSize: 12 }}><GameIcon name="glow" /> {line}</span>
               ))}
-              {it.slot !== 'home' && <button className="btn small" onClick={() => setPreview(it.id)}>{GLOW.includes(it.slot) ? sp.preview3d : t.life.preview}</button>}
+              {it.slot !== 'home' && <button className="btn small shop-preview-button" onClick={() => setPreview(it.id)}>{GLOW.includes(it.slot) && <GameIcon name="preview" />} {GLOW.includes(it.slot) ? sp.preview3d : t.life.preview}</button>}
               {it.owned && WEARABLE.includes(it.slot) ? (
                 <button className="btn small" onClick={() => act('/session/wear', { slot: it.slot, item: worn ? null : it.id }, worn ? s.removed : s.worn)}>
                   {worn ? s.takeOff : s.wear}

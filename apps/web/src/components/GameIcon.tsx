@@ -2,6 +2,8 @@ const names = [
   'boost-garden', 'boost-fish', 'boost-expedition', 'blackjack', 'limited', 'glow', 'rooms',
   'room_engawa', 'room_tea', 'room_study', 'room_aquarium', 'room_onsen', 'room_sky',
   'gift', 'chat', 'kimono', 'market', 'home', 'chart', 'forge',
+  'construction', 'preview', 'shrine', 'attack', 'target', 'rules',
+  'map', 'islands', 'trophy', 'rank',
   'carps', 'duel', 'fox', 'dice', 'lotto', 'crate', 'robot',
 ] as const;
 

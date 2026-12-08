@@ -176,25 +176,29 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
 
   return (
     <>
-      {floats.map((f, i) => (
-        <div key={f.key} className={`float-invite float-invite-${i}`} role="status">
-          <span>{f.text}</span>
-          <span className="row" style={{ gap: 6 }}>
-            {f.href ? (
-              <a className="btn small primary" href={f.href}>
-                {x.floatOpen}
-              </a>
-            ) : (
-              <button className="btn small primary" onClick={() => setOpen(true)}>
-                {x.floatOpen}
-              </button>
-            )}
-            <button className="btn small" onClick={() => closeFloat(f.key)} aria-label={x.floatClose}>
-              ✕
-            </button>
-          </span>
+      {floats.length > 0 && (
+        <div className="float-invites">
+          {floats.map((f, i) => (
+            <div key={f.key} className={`float-invite float-invite-${i}`} role="status">
+              <span>{f.text}</span>
+              <span className="row" style={{ gap: 6 }}>
+                {f.href ? (
+                  <a className="btn small primary" href={f.href}>
+                    {x.floatOpen}
+                  </a>
+                ) : (
+                  <button className="btn small primary" onClick={() => setOpen(true)}>
+                    {x.floatOpen}
+                  </button>
+                )}
+                <button className="btn small" onClick={() => closeFloat(f.key)} aria-label={x.floatClose}>
+                  ✕
+                </button>
+              </span>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
       {nudge && lottery && !open && outcomes.length === 0 && (
         <Modal
           title={`🎟 ${x.lotteryNudgeTitle}`}
@@ -203,7 +207,7 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
             setNudgeDone(null);
           }}
         >
-          <div className="stack" style={{ gap: 10, alignItems: 'center', textAlign: 'center' }}>
+          <div className="stack lottery-nudge">
             <GameIcon name="lotto" />
             {nudgeDone ? (
               <p style={{ margin: 0, fontSize: 17 }}>{nudgeDone}</p>
@@ -251,7 +255,7 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
           ) : (
             <div className="stack" style={{ gap: 12 }}>
               {bj.map((b) => (
-                <div key={`bj${b.id}`} className="stack" style={{ gap: 6 }}>
+                <div key={`bj${b.id}`} className="stack game-alert-card">
                   <span>
                     {b.status === 'open' ? t.spend.bjInvitedBy(b.from?.name ?? '', b.stake) : t.spend.bjAlert(b.spirit)}{' '}
                     <span className="faint">({x.alertFor(b.spirit)})</span>
@@ -262,7 +266,7 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
                 </div>
               ))}
               {bjOpen.map((b) => (
-                <div key={`bjo${b.id}`} className="stack" style={{ gap: 6 }}>
+                <div key={`bjo${b.id}`} className="stack game-alert-card">
                   <span>
                     {t.spend.bjOpenLine(b.from, b.stake, duration(b.expiresAt - Date.now(), lang))}{' '}
                     <span className="faint">({x.alertFor(b.spirit)})</span>
@@ -273,7 +277,7 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
                 </div>
               ))}
               {incoming.map((d) => (
-                <div key={d.id} className="stack" style={{ gap: 6 }}>
+                <div key={d.id} className="stack game-alert-card">
                   <span>
                     {x.duelIncoming(d.from.name, x.duelGames[d.game] ?? d.game, d.stake, duration(d.expiresAt - Date.now(), lang))}{' '}
                     <span className="faint">({x.alertFor(d.spirit)})</span>
@@ -302,7 +306,7 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
       )}
       {!open && outcomes.length > 0 && (
         <Modal title={`⛩ ${x.outTitle}`} onClose={closeOutcomes}>
-          <ul className="stack" style={{ gap: 8, margin: 0, paddingLeft: 18 }}>
+          <ul className="stack shrine-outcomes">
             {outcomes.slice(0, 10).map((o) => (
               <li key={o.key}>{outcomeText(o, x, lang, t.spend)}</li>
             ))}

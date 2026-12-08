@@ -15,6 +15,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-08-aure-tridimensionali',
+    date: '2026-12-08',
+    en: {
+      title: 'New shapes for auras and trails',
+      items: [
+        'All eight auras and five trails have new 3D shapes, from gilded lotus petals to the porcelain sky dragon. Spin the spirit in the shop and try the same effect by day and by night.',
+        'The home aquarium has a lacquered frame, moving water and recognizable fish. A new pond view shows the fishing float, and the garden changes as it grows.',
+        'The island, shrine and shop have clearer icons and controls on phones. You can see how many tasks remain before a room or floor is ready.',
+      ],
+    },
+    it: {
+      title: 'Nuove forme per aure e scie',
+      items: [
+        'Le otto aure e le cinque scie hanno nuove forme in 3D, dai petali di loto dorati al drago del cielo in porcellana. Gira lo spirito nel negozio e prova lo stesso effetto di giorno e di notte.',
+        'L’acquario di casa ha una cornice laccata, acqua in movimento e pesci riconoscibili. Il galleggiante si vede sul nuovo fondale della pesca e l’orto cambia man mano che cresce.',
+        'Isola, santuario e negozio hanno icone e comandi più leggibili sul telefono. Puoi vedere quanti task mancano prima che una stanza o un piano siano pronti.',
+      ],
+    },
+  },
+  {
     id: '2026-12-08-energia',
     date: '2026-12-08',
     en: {

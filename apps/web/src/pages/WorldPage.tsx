@@ -9,6 +9,7 @@ import { useWorld } from '../useWorld';
 import { api, ApiError, type Activities, type Leaderboard, type SessionInfo } from '../api';
 import { Hint } from '../components/Hint';
 import { ChatDock } from '../components/ChatDock';
+import { GameIcon } from '../components/GameIcon';
 import { detailedGraphics } from '../three/graphics';
 import type { IslandView } from '../three/WorldScene';
 import './island-graphics.css';
@@ -242,7 +243,7 @@ export default function WorldPage({ island }: { island: number }) {
             </button>
             {myHandle && (
               <button className="hud-pill panel btn play-pill" onClick={() => setPlayOpen(true)} aria-label={t.play.open} title={t.play.open}>
-                🎣🌱
+                <GameIcon name="boost-fish" />
                 {acts && playReady(acts, serverNow) && <span className="dot" aria-label={t.play.ready} />}
               </button>
             )}
@@ -267,9 +268,11 @@ export default function WorldPage({ island }: { island: number }) {
                 👹 <span className="lbl">{raidPct(world)}%</span>
               </button>
             )}
-            <button className="hud-pill panel btn" onClick={() => setModal('districts')} aria-label={t.life.map} title={t.life.map}>🗺️</button>
+            <button className="hud-pill panel btn" onClick={() => setModal('districts')} aria-label={t.life.map} title={t.life.map}>
+              <GameIcon name="map" />
+            </button>
             <button className="hud-pill panel btn only-compact" onClick={() => setModal('isles')} aria-label={t.world.islands} title={t.world.islands}>
-              🗺
+              <GameIcon name="islands" />
             </button>
             {mine[0] && (
               <button className="hud-pill panel btn only-compact" onClick={() => goTo(mine[0]!.handle, mine[0]!.island)} aria-label={t.world.mine} title={mine[0].name}>
@@ -277,10 +280,10 @@ export default function WorldPage({ island }: { island: number }) {
               </button>
             )}
             <button className="hud-pill panel btn" onClick={() => setModal('leaderboard')} aria-label={t.world.leaderboard} title={t.world.leaderboard}>
-              🏆
+              <GameIcon name="trophy" />
             </button>
             <button className="hud-pill panel btn" onClick={() => setModal('ranks')} aria-label={t.world.ranks} title={t.world.ranks}>
-              ⭐
+              <GameIcon name="rank" />
             </button>
             <button className="hud-pill panel btn" data-sound-toggle onClick={toggleSound} aria-pressed={sound} aria-label={sound ? t.sound.on : t.sound.off} title={sound ? t.sound.on : t.sound.off}>
               {sound ? '🔊' : '🔈'}
@@ -335,7 +338,7 @@ export default function WorldPage({ island }: { island: number }) {
 
       <nav className="islands-bar panel" aria-label={t.world.islands}>
         <button className="btn small" onClick={() => setModal('isles')}>
-          🗺 {t.world.islandsBtn(world.islands.length)} · 🔍
+          <GameIcon name="islands" /> {t.world.islandsBtn(world.islands.length)}
         </button>
         {mine.map((m) => (
           <button key={m.handle} className="btn small" onClick={() => goTo(m.handle, m.island)} title={t.world.mine}>

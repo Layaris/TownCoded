@@ -204,7 +204,7 @@ function AgentCard({ agent, onChange, gift, inbox, plotIsland = null }: { agent:
       <header className="panel card spirit-desk-header">
         <div className="avatar-stage">
           <Suspense fallback={null}>
-            <AvatarStage look={agent.look} outfit={agent.outfit} head={agent.head} accessory={agent.accessory} level={agent.level} />
+            <AvatarStage look={agent.look} outfit={agent.outfit} head={agent.head} accessory={agent.accessory} aura={agent.aura} level={agent.level} />
           </Suspense>
         </div>
         <div className="stack">
@@ -266,7 +266,7 @@ function AgentCard({ agent, onChange, gift, inbox, plotIsland = null }: { agent:
           <div className="stack">
             <div className="look-preview">
               <Suspense fallback={null}>
-                <AvatarStage look={look} outfit={agent.outfit} head={agent.head} accessory={agent.accessory} level={agent.level} />
+                <AvatarStage look={look} outfit={agent.outfit} head={agent.head} accessory={agent.accessory} aura={agent.aura} level={agent.level} />
               </Suspense>
             </div>
             <LookPickers look={look} onChange={setLook} />
