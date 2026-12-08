@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ITEMS, RULES } from '@towncoded/shared';
+import { ITEMS } from '@towncoded/shared';
 import { Engine, GameError } from '../../src/engine/engine.js';
 import { nodeStorage } from '../node-storage.js';
 
