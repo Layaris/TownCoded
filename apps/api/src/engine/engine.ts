@@ -1,5 +1,4 @@
 import {
-  QUESTS,
   QUEST_BY_ID,
   DAILY_MISSION_BY_ID,
   dailyMissionsFor,
@@ -360,6 +359,22 @@ export class Engine {
     this.clanGrowthFix();
     this.mergedLeftoversFix();
     this.gameTotalsBackfill();
+    this.bjLongerInvites();
+  }
+
+  /**
+   * One-time (meta `bj_72h_v1`): tables dealt before invitations went from 24 to `bjHours` (72) hours get the new
+   * time too, as the owner asked (2026-12-08). Only the deadline moves: no Ki. A table already waiting for the other
+   * player (`open`) waits until its new expiry, like a new one.
+   */
+  private bjLongerInvites(): void {
+    if (this.meta('bj_72h_v1') === '1') return;
+    this.tx(() => {
+      const hours = RULES.games.bjHours * 3_600_000;
+      this.run(`UPDATE bj_tables SET expires_at = at + ? WHERE status IN ('dealing', 'open', 'playing') AND expires_at < at + ?`, hours, hours);
+      this.run(`UPDATE bj_tables SET turn_at = expires_at WHERE status = 'open'`);
+      this.setMeta('bj_72h_v1', '1');
+    });
   }
 
   /**
@@ -715,10 +730,9 @@ export class Engine {
       value.set(key, (value.get(key) ?? 0) + price * Number(r.n));
     }
     const given = new Map(this.all<{ id: number; s: number }>(`SELECT agent_id AS id, SUM(amount) AS s FROM contributions GROUP BY agent_id`).map((r) => [Number(r.id), Number(r.s)]));
-    // The bigger home: what its floors and rooms cost.
-    if (this.get(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'home_parts'`))
-      for (const r of this.all<{ o: number; part: string }>(`SELECT owner_id AS o, part FROM home_parts`))
-        value.set(Number(r.o), (value.get(Number(r.o)) ?? 0) + (HOME_PART_BY_ID.get(r.part)?.price ?? 0));
+    // The bigger home: what its floors and rooms cost (the migrations always run before this).
+    for (const r of this.all<{ o: number; part: string }>(`SELECT owner_id AS o, part FROM home_parts`))
+      value.set(Number(r.o), (value.get(Number(r.o)) ?? 0) + (HOME_PART_BY_ID.get(r.part)?.price ?? 0));
     // The home aquarium: every fish species caught adds by its tier (RULES.aquariumPrestige).
     const fishTier = new Map(FISH.map((f) => [f.id, f.tier]));
     for (const r of this.all<{ o: number; entry: string }>(`SELECT owner_id AS o, entry FROM album`)) {
@@ -1507,7 +1521,7 @@ export class Engine {
    * the highest id after a delete, so a confirmation left open could otherwise buy a different listing or meet a
    * different clan. The counter lives in meta and never goes back.
    */
-  private nextId(table: 'listings' | 'offers' | 'clans' | 'duels' | 'swaps' | 'clan_swaps'): number {
+  private nextId(table: 'listings' | 'offers' | 'clans' | 'duels' | 'swaps' | 'clan_swaps' | 'bj_tables'): number {
     const max = Number(this.get<{ m: number | null }>(`SELECT MAX(id) AS m FROM ${table}`)?.m ?? 0);
     const id = Math.max(max, Number(this.meta(`seq_${table}`) ?? 0)) + 1;
     this.setMeta(`seq_${table}`, String(id));
@@ -4770,20 +4784,25 @@ export class Engine {
         if (this.storageFull(owner!)) fail(409, 'storage_full', 'Your storage is full: place something or take a twin lantern apart first.');
         stock[craftTrade] = stock[craftTrade]! - RULES.commissionPieces;
         this.run(`UPDATE agents SET materials = ? WHERE id = ?`, JSON.stringify(stock), a.id);
-        this.run(`INSERT INTO inventory (owner_id,item,spot,acquired_at) VALUES (?,'paired_lantern',?,?)`, owner, this.freeSpot(owner!), this.now());
+        const spot = this.freeSpot(owner!);
+        this.run(`INSERT INTO inventory (owner_id,item,spot,made_with,acquired_at) VALUES (?,'paired_lantern',?,?,?)`, owner, spot, craftTrade, this.now());
+        // A lantern that lands on a free plot spot shows on the island at once.
+        if (spot != null) this.markDirty(this.islandOfAgent(a));
         return { copies:count+1 };
       }
       if (step === 'dismantle') {
         // Twin lanterns are not tradable: taking one apart is the way to make room, and gives the workshop piece back.
-        const copy = this.get<{ id: number }>(
-          `SELECT id FROM inventory i WHERE owner_id = ? AND item = 'paired_lantern' AND listed = 0
+        const copy = this.get<{ id: number; made_with: string | null }>(
+          `SELECT id, made_with FROM inventory i WHERE owner_id = ? AND item = 'paired_lantern' AND listed = 0
              AND NOT EXISTS (SELECT 1 FROM expeditions e WHERE e.inventory_id = i.id)
            ORDER BY (spot IS NOT NULL), (inside IS NOT NULL), id DESC LIMIT 1`,
           owner,
         );
         if (!copy) fail(404, 'no_lantern', 'You have no twin lantern to take apart.');
         this.run(`DELETE FROM inventory WHERE id = ?`, copy!.id);
-        const back = tradeOf(a);
+        // The piece of the workshop that made it (owner's choice, 2026-12-08): a workshop chosen later must not turn
+        // one material into another. Lanterns made before migration 49 give the piece of the commission they came from.
+        const back = copy!.made_with ?? current?.trade ?? tradeOf(a);
         if (back) {
           stock[back] = (stock[back] ?? 0) + RULES.commissionPieces;
           this.run(`UPDATE agents SET materials = ? WHERE id = ?`, JSON.stringify(stock), a.id);
@@ -4806,7 +4825,10 @@ export class Engine {
           String(partner), plot.island_id);
         if (!offer || offer.owner_id === owner || offer.trade === trade) fail(409, 'bad_partner', 'Choose an open offer from a different trade.');
         this.run(`UPDATE workshop_commissions SET finished = 1 WHERE owner_id = ?`, offer.owner_id);
-        for (const id of [owner, offer.owner_id]) this.givePrize(id, 'paired_lantern');
+        for (const [id, made] of [[owner, trade], [offer.owner_id, offer.trade]] as const) {
+          this.givePrize(id, 'paired_lantern');
+          this.run(`UPDATE inventory SET made_with = ? WHERE owner_id = ? AND item = 'paired_lantern' AND made_with IS NULL`, made, id);
+        }
       }
       this.run(`INSERT INTO workshop_commissions(owner_id,island_id,trade,finished) VALUES(?,?,?,?)`, owner, plot.island_id, trade, step === 'join' ? 1 : 0);
       stock[trade] = stock[trade]! - RULES.commissionPieces;
@@ -5069,7 +5091,6 @@ export class Engine {
     const island = this.get<{ id: number; name: string }>(`SELECT id, name FROM islands WHERE id = ?`, islandId);
     if (!island) fail(404, 'island_not_found', 'No such island.');
     const week = weekNumber(this.now(), this.tz);
-    const start = weekStart(this.now(), this.tz);
     const postcards = this.all<{ week: number; data: string; closed: number }>(
       `SELECT week, data, closed FROM island_diary WHERE island_id = ? ORDER BY week DESC LIMIT ?`,
       islandId,
@@ -5521,7 +5542,7 @@ export class Engine {
       if (open >= g.bjMaxOpen) fail(409, 'bj_max', `At most ${g.bjMaxOpen} blackjack tables of yours at a time.`);
       this.countStake(a, stake, false);
       this.transfer('bj_stake', `agent:${a.id}`, 'pot:bj', stake, 'blackjack');
-      const id = Number(this.get<{ m: number | null }>(`SELECT MAX(id) AS m FROM bj_tables`)?.m ?? 0) + 1;
+      const id = this.nextId('bj_tables');
       const first = this.bjDraw({ from_cards: '[]', to_cards: '[]' });
       const second = this.bjDraw({ from_cards: JSON.stringify([first]), to_cards: '[]' });
       this.run(
@@ -5606,13 +5627,13 @@ export class Engine {
     });
   }
 
-  /** The invited player says no: the dealer's stake goes back. */
+  /** The invited player says no: the dealer's stake goes back, and the invited player pays the snub fee (bjSnubFee). */
   bjDecline(agent: AgentRow, idRaw: unknown) {
     return this.tx(() => {
       const t = this.bjTable(idRaw);
       if (t.status !== 'open' || Number(t.to_agent) !== agent.id || !Number(t.invited)) fail(409, 'bj_closed', 'There is nothing to decline at that table.');
-      this.bjRefund(t, 'declined');
-      return { ok: true, status: 'declined' };
+      const fee = this.bjRefund(t, 'declined');
+      return { ok: true, status: 'declined', fee, ...this.balanceOf(agent.id) };
     });
   }
 
@@ -5635,13 +5656,52 @@ export class Engine {
     });
   }
 
-  private bjRefund(t: BjRow, status: 'declined' | 'expired'): void {
-    this.transfer('bj_refund', 'pot:bj', `agent:${this.activeId(t.from_agent)}`, Number(t.stake), `blackjack ${status}`);
-    this.run(`UPDATE game_daily SET staked = MAX(0, staked - ?) WHERE agent_id = ? AND day = ?`, Number(t.stake), t.from_agent, t.day);
+  /**
+   * A table nobody played: the dealer's whole stake goes back. At an invitation the invited player, who declined or
+   * never answered, pays `bjSnubFee` of the stake (at most their balance): `bjSnubDealerShare` to the dealer, the rest
+   * to the invited player's island treasury. Returns the fee paid.
+   */
+  private bjRefund(t: BjRow, status: 'declined' | 'expired'): number {
+    const g = RULES.games;
+    const stake = Number(t.stake);
+    const dealerId = this.activeId(t.from_agent);
+    this.transfer('bj_refund', 'pot:bj', `agent:${dealerId}`, stake, `blackjack ${status}`);
+    this.run(`UPDATE game_daily SET staked = MAX(0, staked - ?) WHERE agent_id = ? AND day = ?`, stake, t.from_agent, t.day);
     this.run(`UPDATE bj_tables SET status = ?, done_at = ? WHERE id = ?`, status, this.now(), t.id);
-    const from = this.get<{ owner_id: number | null; handle: string; name: string }>(`SELECT owner_id, handle, name FROM agents WHERE id = ?`, t.from_agent);
+    let fee = 0;
+    let toDealer = 0;
+    const invitee = Number(t.invited) && t.to_agent != null ? this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, this.activeId(Number(t.to_agent))) : undefined;
+    // Unanswered invitations from the same dealer are charged only the first few times since the invited player last
+    // accepted one of theirs (ids only grow, so "since" is "a higher id"), so nobody can drain a player by flooding
+    // them with invitations; a decline is the player's own click and always pays.
+    const unanswered =
+      status === 'expired' && invitee
+        ? Number(
+            this.get<{ n: number }>(
+              `SELECT COUNT(*) AS n FROM bj_tables WHERE from_agent = ? AND to_agent = ? AND invited = 1 AND status = 'expired' AND id != ?
+                 AND id > COALESCE((SELECT MAX(id) FROM bj_tables WHERE from_agent = ? AND to_agent = ? AND invited = 1 AND status IN ('playing', 'done')), 0)`,
+              Number(t.from_agent),
+              Number(t.to_agent),
+              t.id,
+              Number(t.from_agent),
+              Number(t.to_agent),
+            )!.n,
+          )
+        : 0;
+    if (invitee && unanswered < g.bjSnubUnansweredMax) {
+      fee = Math.min(Math.ceil(stake * g.bjSnubFee), Math.max(0, Number(invitee.balance)));
+      toDealer = Math.floor(fee * g.bjSnubDealerShare);
+      const plot = this.plotOf(invitee.owner_id);
+      if (toDealer > 0) this.transfer('bj_snub', `agent:${invitee.id}`, `agent:${dealerId}`, toDealer, `blackjack ${status}`);
+      if (fee - toDealer > 0) this.transfer('bj_snub', `agent:${invitee.id}`, plot ? `island:${plot.island_id}` : 'burn', fee - toDealer, `blackjack ${status}`);
+    }
+    const from = this.get<{ owner_id: number | null; handle: string; name: string }>(`SELECT owner_id, handle, name FROM agents WHERE id = ?`, dealerId);
     const to = t.to_agent != null ? this.get<{ name: string }>(`SELECT name FROM agents WHERE id = ?`, t.to_agent)?.name ?? '' : '';
-    if (from) this.notifyGame(from.owner_id, 'bj_closed', { agent: from.handle, name: from.name, rival: to, status, ki: Number(t.stake) });
+    if (from) this.notifyGame(from.owner_id, 'bj_closed', { agent: from.handle, name: from.name, rival: to, status, ki: stake, fee: toDealer });
+    // Declining is the invited player's own click; a table left unanswered tells them what it cost.
+    if (invitee && status === 'expired' && fee > 0)
+      this.notifyGame(invitee.owner_id, 'bj_snub', { agent: invitee.handle, name: invitee.name, from: from?.name ?? '', ki: fee });
+    return fee;
   }
 
   /** Both hands are over: closest to 21 takes both nets (each stake pays its cut to its own island), a tie gives each theirs. */
@@ -6965,7 +7025,9 @@ export class Engine {
   }
 
   private checkBoostPrice(seen: unknown, price: number): void {
-    if (seen != null && seen !== '' && Number(seen) < price) fail(409, 'price_changed', `The boost now costs ${price} Ki.`);
+    if (seen == null || seen === '') return;
+    // A price that is not a number would compare false and pass: refuse it like a dearer boost.
+    if (!(Number(seen) >= price)) fail(409, 'price_changed', `The boost now costs ${price} Ki.`);
   }
 
   /** At least RULES.clanTogetherMin members (this one included) are working right now. */
@@ -8832,6 +8894,13 @@ export class Engine {
         // Settled shrine bets are kept a month (the public history shows only the latest), plus old daily stakes.
         this.run(`DELETE FROM bets WHERE payout IS NOT NULL AND at < ?`, now - 30 * 86_400_000);
         this.run(`DELETE FROM game_daily WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));
+        // Finished blackjack tables are kept a month like the bets (results and totals live on in game_results and
+        // game_totals), and the boosts' daily counters a week like game_daily: neither table grew a cleanup before.
+        this.run(`DELETE FROM bj_tables WHERE status IN ('done', 'declined', 'expired', 'cancelled') AND done_at < ?`, now - 30 * 86_400_000);
+        this.run(`DELETE FROM boosts WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));
+        // Finished one-to-one challenges go after a month too (owner's yes, 2026-12-08): the gamblers' board keeps its
+        // own totals, and a challenge id is never given again (nextId).
+        this.run(`DELETE FROM duels WHERE status != 'open' AND done_at < ?`, now - 30 * 86_400_000);
         // Self-heal: a spirit marked "working" with no open session at all (left over by older bugs).
         const healed = this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0, effort_at = NULL, stretch_pinged = 0
                   WHERE working_since IS NOT NULL AND id NOT IN (SELECT agent_id FROM work_sessions)`);

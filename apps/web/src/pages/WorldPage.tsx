@@ -20,7 +20,7 @@ import { ActivitiesPanel } from '../components/ActivitiesPanel';
 import { TreasuryPanel } from '../components/TreasuryPanel';
 import { DailyMissions, scrollWhenReady } from '../components/DailyMissions';
 import { LanternModal, LanternWriter, useLanterns } from '../components/Lanterns';
-import { play, sfxLabel, useSfx } from '../sfx';
+import { sfxLabel, useSfx } from '../sfx';
 import { RankGrid } from '../components/Ranks';
 import { enrich, RARITY } from '../components/feed';
 import { nightAmount } from '../three/Atmosphere';

@@ -1,12 +1,38 @@
 # Status — where we are
 
-_Last update: 2026-12-05_
+_Last update: 2026-12-08_
 
 The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44 are fixed on branch
 `claude/towncoded-audit-fixes` (waiting for the owner's review, not merged): outcome, files and proof per point in
 [CLAUDE-BUG-AUDIT-ESITI.md](CLAUDE-BUG-AUDIT-ESITI.md).
 
 ## Done
+
+- **Audit of the spend-Ki releases** (PR 42-48, 2026-12-08, branch `claude/project-thread-h0x7ed`). No migration (next
+  free: 49). Fixed: `bj_tables` and `boosts` had no cleanup (hourly cleanup now drops finished tables after 30 days like
+  `bets`, boost days after 7 like `game_daily`); blackjack table ids came from `MAX(id)+1` and now use `nextId`, so a
+  pruned id is never given again; `checkBoostPrice` let a non-number price through (`NaN < price` is false); a crafted
+  twin lantern that lands on a plot spot marks the island dirty; the `games` socket word goes out only when the list of
+  tables open to anyone changes (not on every hit or stand); the storage counter in `PlotPanel` shows the real room
+  (`storageSlots` + free plot spots, one pool on the server); `GamesPage` reloaded on a `locked` code that never exists
+  (`games_locked`); boost and blackjack errors have English and Italian texts, and `ActivitiesPanel` uses them. Cleanup:
+  unused blackjack card helpers (cards are SVGs in `/assets/carte`), dead `sqlite_master` check in `refreshPrestige`,
+  unused imports and variables (`tsc --noUnusedLocals --noUnusedParameters` is clean in every workspace). The worker
+  test now checks every `HUMAN_ACTIONS` entry is refused to agent tokens. Tests in `audit-dicembre.test.ts`.
+  The owner then decided the three balance points (2026-12-08), built in the same PR with **migration 49** (next
+  free: 50): (1) blackjack invitations last `bjHours` = 72 h; the dealer still gets the whole stake back, and an
+  invited player who declines or lets it expire pays `bjSnubFee` (10%, rounded up, at most their balance),
+  `bjSnubDealerShare` (half) to the dealer and the rest to their own island treasury (`bjRefund`, ledger kind
+  `bj_snub`, notices `bj_closed.fee` and `bj_snub`); open tables with no invite cost nobody anything. (2) Migration 49
+  `inventory.made_with`: a twin lantern remembers the workshop whose piece made it, and `dismantle` gives that piece
+  back (older lanterns: the commission's trade). (3) The hourly cleanup deletes finished `duels` after 30 days.
+  Same day, also asked by the owner: `RULES.games.dailyCap` and `aiCapMax` 500 → 1,000; one-time `bjLongerInvites`
+  (meta `bj_72h_v1`) gives tables already running the 72 h deadline (no Ki moves; the fee applies to them as they
+  close, since it is charged in `bjRefund`). Against invitation spam: an unanswered invitation costs the fee only the
+  first `bjSnubUnansweredMax` (3) times per dealer, counted since the invited player last accepted one of that
+  dealer's invitations (owner, 2026-12-08); a decline always pays. Dark theme: the island page menu
+  (`island-graphics.css`, `.diorama-look .topnav.with-hud .nav-menu a`) beat the dark rules and stayed dark on dark;
+  `theme-dark.css` now has matching rules for it.
 
 - **Daily Ki cap 900 → 2,000** (owner's request, 2026-12-05): only `RULES.dailyHardCap` changed; the curve
   (`dailyFullKi` 150, `dailyCurveFactor` 1.5) is the same. Every use reads the constant (`dailyCurve`, `dailyEarn` for

@@ -247,7 +247,7 @@ describe('blackjack between players', () => {
     healthy(ctx);
   });
 
-  it('turns left alone stand by themselves; unanswered tables and declines give the stake back', () => {
+  it('turns left alone stand by themselves; unanswered tables and declines give the stake back, the invited pays the wait', () => {
     const ctx = setup({ bj: 0 });
     const a = spirit(ctx, 'Slow Dealer');
     const b = spirit(ctx, 'Busy Player', 'gemini');
@@ -257,15 +257,27 @@ describe('blackjack between players', () => {
     ctx.clock.advance((G.bjTurnMinutes + 1) * 60_000);
     ctx.engine.tick();
     expect(ctx.engine.gamesView(a.agent()).me!.bj.tables.find((x) => x.id === t1.id)!.status).toBe('open');
-    ctx.clock.advance(G.bjHours * HOUR);
+    // Three days to answer (owner, 2026-12-08): still open a moment before.
+    expect(G.bjHours).toBe(72);
+    ctx.clock.advance(G.bjHours * HOUR - 2 * 60_000 - G.bjTurnMinutes * 60_000);
     ctx.engine.tick();
-    expect(balance(a)).toBe(start);
-    expect(ctx.engine.notices(a.ownerId).notices.some((n) => n.type === 'bj_closed')).toBe(true);
-    // Declined: the stake back and out of the day's count.
+    expect(ctx.engine.gamesView(a.agent()).me!.bj.tables.find((x) => x.id === t1.id)!.status).toBe('open');
+    ctx.clock.advance(G.bjTurnMinutes * 60_000 + 2 * 60_000);
+    // Not answered: the whole stake back, and the invited player pays 10% of it (3 Ki: 1 to the dealer, 2 to their island).
+    const playerStart = balance(b);
+    const fee = Math.ceil(30 * G.bjSnubFee);
+    const toDealer = Math.floor(fee * G.bjSnubDealerShare);
+    ctx.engine.tick();
+    expect(balance(a)).toBe(start + toDealer);
+    expect(balance(b)).toBe(playerStart - fee);
+    expect(ctx.engine.notices(a.ownerId).notices.find((n) => n.type === 'bj_closed')?.data).toMatchObject({ ki: 30, fee: toDealer });
+    expect(ctx.engine.notices(b.ownerId).notices.find((n) => n.type === 'bj_snub')?.data).toMatchObject({ ki: fee });
+    // Declined: the stake back and out of the day's count, the same fee.
     const t2 = ctx.engine.bjCreate(a.agent(), { to: b.handle, stake: 30 }).table;
     ctx.engine.bjMove(a.agent(), t2.id, 'stand');
-    ctx.engine.bjDecline(b.agent(), t2.id);
-    expect(balance(a)).toBe(start);
+    expect(ctx.engine.bjDecline(b.agent(), t2.id)).toMatchObject({ status: 'declined', fee });
+    expect(balance(a)).toBe(start + 2 * toDealer);
+    expect(balance(b)).toBe(playerStart - 2 * fee);
     expect(ctx.engine.gamesView(a.agent()).me!.staked).toBe(0);
     // A player who walks away mid-hand stands where they are.
     const t4 = ctx.engine.bjCreate(a.agent(), { stake: 30 }).table;
@@ -303,15 +315,15 @@ describe('closing your own blackjack table', () => {
     healthy(ctx);
   });
 
-  it('lets a spirit stake up to the raised daily cap of 500 Ki', () => {
-    expect(G.dailyCap).toBe(500);
+  it('lets a spirit stake up to the raised daily cap of 1,000 Ki', () => {
+    expect(G.dailyCap).toBe(1000);
     const ctx = setup({ bj: 0 });
     const a = spirit(ctx, 'Big Stake');
     grown(ctx, a, 2000);
-    ctx.engine.bjCreate(a.agent(), { stake: 400 });
+    ctx.engine.bjCreate(a.agent(), { stake: 900 });
     expect(code(() => ctx.engine.bjCreate(a.agent(), { stake: 101 }))).toBe('game_daily_cap');
     ctx.engine.bjCreate(a.agent(), { stake: 100 });
-    expect(ctx.engine.gamesView(a.agent()).me!.staked).toBe(500);
+    expect(ctx.engine.gamesView(a.agent()).me!.staked).toBe(1000);
     healthy(ctx);
   });
 });

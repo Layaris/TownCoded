@@ -254,9 +254,9 @@ export const RULES = {
     minDays: 7,
     /** Raised from 50 to 100 by the owner (2026-11-29), together with the one-to-one challenges. */
     minTasks: 100,
-    /** Raised from 300 to 500 by the owner (2026-12-02). */
-    dailyCap: 500,
-    aiCapMax: 500,
+    /** Raised from 300 to 500 by the owner (2026-12-02), then to 1,000 (2026-12-08). */
+    dailyCap: 1000,
+    aiCapMax: 1000,
     houseCut: 0.05,
     minBet: 10,
     /** Shrine lottery: tickets for Sunday's draw; the pot also gets `lotteryTaxShare` of the week's offerings. */
@@ -288,9 +288,24 @@ export const RULES = {
      * give each their net stake back. A hand left alone for `bjTurnMinutes` stands by itself. Same locks and daily cap.
      * A dealer who closes their table loses the stake (they have seen their cards); an unanswered table gives it back.
      */
-    bjHours: 24,
+    /** Raised from 24 to 72 by the owner (2026-12-08): an invited player has three days to answer. */
+    bjHours: 72,
     bjTurnMinutes: 30,
     bjMaxOpen: 5,
+    /**
+     * An invited player who declines or never answers pays `bjSnubFee` of the stake (rounded up, at most their balance):
+     * `bjSnubDealerShare` of it to the dealer, who kept the stake waiting, the rest to the invited player's island
+     * treasury. The dealer still gets the whole stake back. Chosen by the owner (2026-12-08): before, a friend could
+     * decline to hand a bad hand its stake back for free.
+     */
+    bjSnubFee: 0.1,
+    bjSnubDealerShare: 0.5,
+    /**
+     * Against invitation spam (owner, 2026-12-08): invitations from one dealer left unanswered cost the fee only the
+     * first `bjSnubUnansweredMax` times; once the invited player accepts one of that dealer's invitations, the count
+     * starts again. Declining always costs it.
+     */
+    bjSnubUnansweredMax: 3,
     /** Mystery fish crate: a fish for the album and aquarium, odds by tier. */
     crateKi: 30,
     crateOdds: [60, 30, 9, 1],

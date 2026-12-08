@@ -106,6 +106,12 @@
 :root[data-theme="dark"] .town-paper .btn.danger { color: var(--danger); border-color: var(--danger); }
 :root[data-theme="dark"] .town-paper :is(.btn, a, .input):focus-visible { outline-color: var(--sakura); }
 :root[data-theme="dark"] :is(.town-paper, .diorama-look) :is(.navlinks a, .nav-menu a) { color: var(--dim); }
+/* The island page's own menu colours (island-graphics.css, .topnav.with-hud) are more specific than the rules above:
+   without these the menu links stayed dark on the dark panel until hovered. */
+:root[data-theme="dark"] .diorama-look .topnav.with-hud .nav-menu { background: var(--panel-solid); }
+:root[data-theme="dark"] .diorama-look .topnav.with-hud .nav-menu a { color: var(--dim); }
+:root[data-theme="dark"] .diorama-look .topnav.with-hud .nav-menu a:is(:hover, :focus-visible) { background: var(--night-hover); color: var(--text); }
+:root[data-theme="dark"] .diorama-look .topnav.with-hud .nav-menu-btn { background: var(--bg-2); border-color: var(--line); color: var(--text); }
 :root[data-theme="dark"] :is(.town-paper, .diorama-look) .tutorial-link {
   background: var(--bg-2);
   border-color: var(--line);

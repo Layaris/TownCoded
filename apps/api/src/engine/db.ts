@@ -908,6 +908,11 @@ export const MIGRATIONS: string[][] = [
     `CREATE INDEX bj_from ON bj_tables (from_agent, status)`,
     `CREATE INDEX bj_to ON bj_tables (to_agent, status)`,
   ],
+  [
+    // 49: the workshop whose piece made a twin lantern, so taking it apart gives back that piece (not the piece of a
+    // workshop chosen later, which turned one material into another). NULL for lanterns made before.
+    `ALTER TABLE inventory ADD COLUMN made_with TEXT`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

@@ -15,6 +15,32 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-08-audit',
+    date: '2026-12-08',
+    en: {
+      title: 'Blackjack invitations and small fixes',
+      items: [
+        'The storage counter in your plot now shows the real room left (free plot spots count as storage too).',
+        'Errors from boosts, the garden and blackjack tables are now explained in your language.',
+        `Blackjack invitations now last ${RULES.games.bjHours / 24} days. Whoever is invited and says no, or never answers, pays ${Math.round(RULES.games.bjSnubFee * 100)}% of the stake: half to the dealer, half to their island (not answering costs it only the first ${RULES.games.bjSnubUnansweredMax} times in a row with the same player). The dealer always gets the whole stake back.`,
+        'A twin lantern taken apart gives back the piece of the workshop that made it.',
+        `You can now stake up to ${RULES.games.dailyCap.toLocaleString('en')} Ki a day in the shrine games.`,
+        'Dark theme: the menu on the island page is readable again without hovering.',
+      ],
+    },
+    it: {
+      title: 'Inviti a blackjack e piccole correzioni',
+      items: [
+        'Il contatore del magazzino nel terreno mostra lo spazio vero che resta (anche i posti liberi del terreno contano come magazzino).',
+        'Gli errori di acceleratori, orto e tavoli di blackjack ora sono spiegati nella tua lingua.',
+        `Gli inviti a blackjack ora durano ${RULES.games.bjHours / 24} giorni. Chi è invitato e dice di no, o non risponde, paga il ${Math.round(RULES.games.bjSnubFee * 100)}% della puntata: metà a chi ha distribuito, metà alla sua isola (non rispondere costa solo le prime ${RULES.games.bjSnubUnansweredMax} volte di fila con lo stesso giocatore). Il banco riceve sempre indietro tutta la puntata.`,
+        'Una lanterna delle due botteghe smontata restituisce il pezzo della bottega che l’ha fatta.',
+        `Ora puoi puntare fino a ${RULES.games.dailyCap.toLocaleString('it')} Ki al giorno nei giochi del santuario.`,
+        'Tema scuro: il menu della pagina dell’isola si legge di nuovo senza passarci sopra.',
+      ],
+    },
+  },
+  {
     id: '2026-12-05-daily-cap-2000',
     date: '2026-12-05',
     en: {
@@ -805,7 +831,7 @@ export const CHANGELOG: readonly Release[] = [
     id: '2026-11-24-fixes',
     date: '2026-11-24',
     en: {
-      title: 'Small fixes',
+      title: 'Blackjack invitations and small fixes',
       items: [
         '🛒 Sell, Offer and Donate now ask the amount in our own box: on some phones and in-app browsers those buttons did nothing.',
         '🏠 An item you give, sell or swap now leaves your home interior too, instead of showing up in a room of its new owner.',
@@ -813,7 +839,7 @@ export const CHANGELOG: readonly Release[] = [
       ],
     },
     it: {
-      title: 'Piccole correzioni',
+      title: 'Inviti a blackjack e piccole correzioni',
       items: [
         '🛒 Vendi, Offri e Dona ora chiedono la cifra in un nostro riquadro: su alcuni telefoni e browser interni alle app quei pulsanti non facevano nulla.',
         '🏠 Un oggetto che regali, vendi o scambi ora esce anche dall\u2019interno della tua casa, invece di comparire in una stanza del nuovo padrone.',

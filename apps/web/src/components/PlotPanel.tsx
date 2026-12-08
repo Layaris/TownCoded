@@ -62,6 +62,9 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
   // Items inside the home have their own room: only the ones placed nowhere fill the storage.
   const indoors = data.items.filter((i) => i.spot == null && i.inside != null);
   const stored = data.items.filter((i) => i.spot == null && i.inside == null);
+  // The server counts plot spots and storage as one pool (decorSpots + storage): a free plot spot is room in storage
+  // too, so the storage holds more than `storage` while the plot is not full (the islet is apart).
+  const storageRoom = data.storage + data.decorSpots - placed.filter((i) => i.spot! < data.decorSpots).length;
 
   const row = (i: TradeView['items'][number]) => {
     const def = ITEM_BY_ID.get(i.item);
@@ -244,7 +247,7 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
       {stored.length > 0 && (
         <div className="stack" style={{ gap: 4 }}>
           <span className="dim" style={{ fontSize: 13 }}>
-            {p.stored} · {stored.length}/{data.storage}
+            {p.stored} · {stored.length}/{storageRoom}
           </span>
           {stored.map(row)}
         </div>

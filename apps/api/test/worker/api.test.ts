@@ -1,6 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
+import { HUMAN_ACTIONS } from '@towncoded/shared';
 
 const BASE = 'https://towncoded.test';
 
@@ -240,6 +241,11 @@ describe('agent flow', () => {
     const star = await req('/api/v1/act', { method: 'POST', json: { action: 'aiBets', cap: 10 }, headers: auth });
     expect(star.status).toBe(403);
     expect(((await star.json()) as { error: string }).error).toBe('humans_only');
+    // Every action of the shared human-only list is refused to an agent token, before any game rule is checked.
+    for (const action of HUMAN_ACTIONS) {
+      const r = await req('/api/v1/act', { method: 'POST', json: { action, step: 'create', stake: 10 }, headers: auth });
+      expect([action, r.status, ((await r.json()) as { error: string }).error]).toEqual([action, 403, 'humans_only']);
+    }
     expect((await req('/api/v1/act', { method: 'POST', json: { action: 'nope' }, headers: auth })).status).toBe(400);
     expect((await req('/api/v1/act', { method: 'POST', json: { action: 'fish', step: 'cast' } })).status).toBe(401);
   });

@@ -707,10 +707,13 @@ export class World extends DurableObject<Env> {
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can sit at a blackjack table.');
         this.limit(`play:${ip}`, 30, 60_000);
         const step = String(b.step ?? '');
-        // Tables open to anyone show on every signed-in page: tell the open pages to look again (the word only).
+        // Tables open to anyone show on every signed-in page: tell the open pages to look again (the word only), but
+        // only when that list changes (a table just opened to anyone, someone sat down, a table closed). A hit or a
+        // stand inside a hand concerns the two players alone, and every page would reload its alerts for nothing.
         const changed = <T,>(r: T): T => (this.chatBroadcast({ type: 'games' }), r);
-        if (step === 'create') return ok(changed(e.bjCreate(a, { to: b.to, stake: b.stake })), 201);
-        if (step === 'hit' || step === 'stand') return ok(changed(e.bjMove(a, b.table_id, step)));
+        const opened = <T extends { table: { status: string; invited: boolean } }>(r: T): T => (r.table.status === 'open' && !r.table.invited ? changed(r) : r);
+        if (step === 'create') return ok(opened(e.bjCreate(a, { to: b.to, stake: b.stake })), 201);
+        if (step === 'hit' || step === 'stand') return ok(opened(e.bjMove(a, b.table_id, step)));
         if (step === 'join') return ok(changed(e.bjJoin(a, b.table_id)));
         if (step === 'decline') return ok(e.bjDecline(a, b.table_id));
         if (step === 'cancel') return ok(changed(e.bjCancel(a, b.table_id)));
