@@ -6,14 +6,16 @@ import { modelName } from '../modelName';
 const CHECK_MS = 10 * 60_000;
 
 /**
- * A lasting notice for humans whose Claude Code worked lately with an old TownCoded hook: it cannot be closed and
- * goes away by itself once the new hook sends its first signal (checked again every few minutes).
+ * A lasting notice for humans whose Claude Code worked lately with an old TownCoded hook. The X hides it for now
+ * only: the choice is never saved, so it comes back every time the page is opened, until the new hook sends its
+ * first signal (checked again every few minutes) and it goes away by itself.
  */
 export function OldHookNotice() {
   const { t } = useLang();
   const x = t.oldHook;
   const [old, setOld] = useState<NonNullable<SessionInfo['oldHooks']>>([]);
   const [copied, setCopied] = useState(false);
+  const [closed, setClosed] = useState(false);
   useEffect(() => {
     let stop = false;
     const check = () =>
@@ -28,7 +30,7 @@ export function OldHookNotice() {
       clearInterval(id);
     };
   }, []);
-  if (old.length === 0) return null;
+  if (closed || old.length === 0) return null;
   const names = [...new Set(old.map((o) => o.label ?? modelName(o.model)))].join(', ');
   const copy = async () => {
     try {
@@ -50,6 +52,9 @@ export function OldHookNotice() {
         <a className="btn small" href="/me">
           {x.details}
         </a>
+        <button className="btn small old-hook-close" onClick={() => setClosed(true)} aria-label={x.close} title={x.close}>
+          ✕
+        </button>
       </span>
     </div>
   );

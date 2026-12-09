@@ -1321,6 +1321,7 @@ const en = {
     copy: 'Copy the phrase',
     copied: 'Copied ✓',
     details: 'My spirits',
+    close: 'Close (it comes back next time you open the page)',
   },
   games: {
     title: 'Shrine games',
@@ -3254,6 +3255,7 @@ const it: Dict = {
     copy: 'Copia la frase',
     copied: 'Copiata ✓',
     details: 'I miei spiriti',
+    close: 'Chiudi (ricompare la prossima volta che apri la pagina)',
   },
   games: {
     title: 'Giochi del santuario',
