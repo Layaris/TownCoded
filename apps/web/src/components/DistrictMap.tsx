@@ -1,134 +1,133 @@
-import { useState } from 'react';
-import type { WorldSnapshot } from '@towncoded/shared';
+import { useId, useMemo, useState } from 'react';
+import type { SeasonTheme, WorldSnapshot } from '@towncoded/shared';
 import { useLang } from '../i18n';
-import { islandReach, plotPlacement, RINGS, ringSpot, WORK_PLACES } from '../three/layout';
+import { ISLAND_R, islandReach, plotPlacement, RINGS, ringSpot, shoreline, WORK_PLACES } from '../three/layout';
+import { seeded } from '../three/voxel';
+import { GameIcon } from './GameIcon';
 import { Modal } from './Modal';
+import './district-map.css';
 
 export type MapTarget = { x: number; z: number };
-export function DistrictMap({
-  world,
-  mine,
-  followed,
-  onGo,
-  onClose,
-}: {
-  world: WorldSnapshot;
-  mine: string | null;
-  followed: string[];
-  onGo: (at: MapTarget) => void;
-  onClose: () => void;
+
+const terrain: Record<SeasonTheme, [string, string, string]> = {
+  sakura: ['#acbc9d', '#8caa8e', '#e7aab5'],
+  matsuri: ['#a1bd96', '#7da18a', '#648c72'],
+  momiji: ['#d9c185', '#a99768', '#ce946c'],
+  yuki: ['#e1ebe5', '#baccc4', '#c8dbd3'],
+};
+const siteIcons = ['market', 'rules', 'shrine'] as const;
+
+function DistrictTerrain({ id, radius, rings, season, homes }: {
+  id: number; radius: number; rings: number; season: SeasonTheme; homes: MapTarget[];
+}) {
+  const idSeed = useId();
+  const [high, low, crown] = terrain[season];
+  const coast = useMemo(() => shoreline(ISLAND_R, seeded('isle-' + id)), [id]);
+  const lands = RINGS.slice(0, rings);
+  const contour = (scale: number) => coast.map(p => `${Math.cos(p.a) * p.d * scale},${Math.sin(p.a) * p.d * scale}`).join(' ');
+  return (
+    <svg className="district-terrain" viewBox={`-${radius} -${radius} ${radius * 2} ${radius * 2}`} aria-hidden="true">
+      <defs>
+        <linearGradient id={idSeed} x1="8%" y1="0%" x2="80%" y2="100%">
+          <stop stopColor={high} />
+          <stop stopColor={low} offset="1" />
+        </linearGradient>
+        <pattern id={idSeed + '-water'} patternUnits="userSpaceOnUse" width="4" height="4">
+          <path d="M.3 2.8c.6-.34 1.15-.34 1.75 0s1.22.34 1.65 0" fill="none" stroke="#a7c9c4" strokeWidth=".08" opacity=".66" />
+        </pattern>
+      </defs>
+      <rect x={-radius} y={-radius} width={radius * 2} height={radius * 2} fill={`url(#${idSeed}-water)`} />
+      {[...lands].reverse().map((ring) => (
+        <g key={ring.radius}>
+          <circle r={ring.outer + .35} cy=".51" fill="#466c6a" opacity=".72" />
+          <circle r={ring.outer} fill={`url(#${idSeed})`} stroke="#739588" strokeWidth=".3" />
+          <circle r={ring.outer - .69} fill="none" stroke="#ebdec1" strokeWidth=".24" opacity=".78" />
+          <circle r={ring.inner + (ring.radius - ring.inner) * .4} fill="none" stroke="#f4e5c4" strokeWidth=".33" strokeDasharray=".15 .43" />
+        </g>
+      ))}
+      <polygon points={contour(1.01)} transform="translate(0 .62)" fill="#3c6669" opacity=".83" />
+      <polygon points={contour(1)} fill={`url(#${idSeed})`} stroke="#789788" strokeWidth=".25" />
+      <polygon points={contour(.934)} fill="none" stroke="#edf0cb" strokeWidth=".28" opacity=".52" />
+      <polygon points={contour(.872)} fill="none" stroke="#e9ebc7" strokeWidth=".19" opacity=".39" />
+      {homes.map((h) => (
+        <path key={`${h.x},${h.z}`} d={`M${h.x * .36} ${h.z * .36} Q${h.x * .71 - h.z * .025} ${h.z * .71 + h.x * .025} ${h.x} ${h.z}`}
+          fill="none" stroke="#f7e9c8" strokeWidth=".31" strokeDasharray=".64 .22" opacity=".81" />
+      ))}
+      <circle r="4.06" fill="#f1e3be" stroke="#819b83" strokeWidth=".16" />
+      <circle r="3.35" fill={high} />
+      <path d="M.05 1.8c.35-.39.34-.91.13-1.48L1-.6-.11-.73-.68.03l.72 1.75z" fill="#856652" />
+      <path d="M-2.12-.08c-.24-.94.35-1.67 1.24-1.69 .30-.75 1.65-.98 2.11-.13 .95-.12 1.76.37 1.72 1.33l-.42.92-1.38.21-.53.42-.95-.34-1.12.32z"
+        fill={crown} stroke="#e8d2bc" strokeWidth=".2" />
+      <path d="M-1.72-.2q.72-.63 1.72-.35 .67-.74 1.9-.35" fill="none" stroke="#fff1dd" strokeWidth=".13" opacity=".69" />
+    </svg>
+  );
+}
+
+export function DistrictMap({ world, mine, followed, onGo, onClose }: {
+  world: WorldSnapshot; mine: string | null; followed: string[];
+  onGo: (at: MapTarget) => void; onClose: () => void;
 }) {
   const { t } = useLang();
   const [query, setQuery] = useState('');
-  const radius = islandReach(world.island.rings ?? 0) + 2;
+  const rings = world.island.rings ?? 0;
+  const radius = islandReach(rings) + 2;
   const homes = world.plots.map((plot) => {
-    const resident =
-      world.agents.find((a) => a.ownerTag === plot.ownerTag && a.handle === mine) ??
-      world.agents.find((a) => a.ownerTag === plot.ownerTag);
+    const residents = world.agents.filter((a) => a.ownerTag === plot.ownerTag);
+    const resident = residents.find((a) => a.handle === mine) ?? residents[0];
     return {
       name: resident?.name ?? String(plot.slot + 1),
       handle: resident?.handle,
       at: plotPlacement(plot.slot),
       number: plot.slot + 1,
+      own: Boolean(mine && resident?.handle === mine),
+      followed: Boolean(resident && followed.includes(resident.handle)),
     };
   });
-  const own = homes.find((h) => h.handle === mine);
-  const sites =
-    (world.island.rings ?? 0) > 0
-      ? RINGS[0].buildings.map((spot, i) => ({ name: t.life.sites[i]!, at: ringSpot(0, spot) }))
-      : world.island.completed.includes('notice_board')
-        ? [{ name: t.life.sites[1]!, at: WORK_PLACES.notice_board! }]
-        : [];
+  const sites = rings > 0
+    ? RINGS[0].buildings.map((spot, i) => ({ name: t.life.sites[i]!, icon: siteIcons[i]!, at: ringSpot(0, spot) }))
+    : world.island.completed.includes('notice_board')
+      ? [{ name: t.life.sites[1]!, icon: siteIcons[1], at: WORK_PLACES.notice_board! }]
+      : [];
+  const own = homes.find(h => h.own);
+  const find = query.trim().toLocaleLowerCase();
+  const visible = homes.filter(h => `${h.number} ${h.name} ${h.handle ?? ''}`.toLocaleLowerCase().includes(find));
+  const shown = new Set(visible.map(h => h.number));
+  const coordinates = ({ x, z }: MapTarget) => ({ left: `${50 + x / radius * 50}%`, top: `${50 + z / radius * 50}%` });
   return (
     <Modal title={t.life.map} onClose={onClose}>
-      <div className="stack">
-        <div
-          className="district-map"
-          style={{
-            position: 'relative',
-            width: 'min(64vw, 32vh)',
-            aspectRatio: '1',
-            margin: '0 auto',
-            borderRadius: '50%',
-            background: 'radial-gradient(ellipse at 42% 32%,#91b47f 0%,#638c77 65%,#436b62 100%)',
-          }}
-        >
-          <svg viewBox={`-${radius} -${radius} ${radius * 2} ${radius * 2}`} width="100%" height="100%" aria-hidden="true">
-            {[11, ...RINGS.slice(0, world.island.rings ?? 0).map((r) => r.radius)].map((r) => (
-              <circle key={r} r={r * 0.96} fill="none" stroke="#eddfb4" strokeWidth=".55" strokeDasharray=".65 .4" />
-            ))}
-            {homes.map((h) => (
-              <line key={h.number} x1="0" y1="0" x2={h.at.x * 0.96} y2={h.at.z * 0.96} stroke="#e2d4a4" strokeWidth=".44" />
-            ))}
-            <circle r="3.7" fill="#3b7260" />
-            <circle r="2.4" cx="-.55" cy="-.4" fill="#eeb9bf" />
-            <circle r="1.7" cx="1" cy=".5" fill="#df9eaa" />
-          </svg>
-          {homes.map((h) => (
-            <button
-              key={h.number}
-              title={h.name}
-              aria-label={h.name}
-              onClick={() => onGo(h.at)}
-              style={{
-                position: 'absolute',
-                left: 50 + (h.at.x / radius) * 48 + '%',
-                top: 50 + (h.at.z / radius) * 48 + '%',
-                transform: 'translate(-50%,-50%)',
-                borderRadius: 12,
-                padding: '2px 5px',
-                minWidth: 19,
-                fontWeight: 700,
-                color: '#213f3e',
-                background: h.handle === mine ? '#ffcf85' : '#fff1d9',
-                border: '1px solid #577b67',
-                cursor: 'pointer',
-              }}
-            >
+      <div className="district-atlas">
+        <div className="district-map" data-rings={rings}>
+          <DistrictTerrain id={world.island.id} radius={radius} rings={rings} season={world.season.theme} homes={homes.map(h => h.at)} />
+          {homes.map(h => (
+            <button type="button" key={h.number} title={h.name} aria-label={h.name} style={coordinates(h.at)}
+              className="district-pin" data-own={h.own} data-followed={h.followed} hidden={!shown.has(h.number)} onClick={() => onGo(h.at)}>
               {h.number}
             </button>
           ))}
-          {sites.map((s, i) => (
-            <button
-              key={s.name}
-              aria-label={s.name}
-              onClick={() => onGo(s.at)}
-              style={{
-                position: 'absolute',
-                left: 50 + (s.at.x / radius) * 48 + '%',
-                top: 50 + (s.at.z / radius) * 48 + '%',
-                transform: 'translate(-50%,-50%)',
-                borderRadius: 8,
-              }}
-            >
-              {['🏮', '📜', '⛩️'][sites.length === 1 ? 1 : i]}
-            </button>
+          {sites.map(site => (
+            <button type="button" key={site.name} title={site.name} aria-label={site.name} style={coordinates(site.at)}
+              className="district-pin district-landmark" onClick={() => onGo(site.at)}><GameIcon name={site.icon} /></button>
           ))}
         </div>
-        {own && (
-          <button className="btn primary" onClick={() => onGo(own.at)}>
-            {t.life.home}
-          </button>
-        )}
-        <input
-          className="input"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-label={t.life.find}
-          placeholder={t.life.find}
-        />
-        <div className="row" style={{ flexWrap: 'wrap' }}>
-          {homes
-            .filter((h) => (h.name + ' ' + h.handle).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
-            .map((h) => (
-              <button className="btn small" key={h.number} onClick={() => onGo(h.at)}>
-                {h.handle && followed.includes(h.handle) ? '★ ' : ''}
-                {h.number} · {h.name}
-              </button>
-            ))}
-          {sites.map((site) => (
-            <button className="btn small" key={site.name} onClick={() => onGo(site.at)}>
-              {site.name}
+        <div className="district-search">
+          <input className="input" type="search" value={query} onChange={e => setQuery(e.target.value)}
+            aria-label={t.life.find} placeholder={t.life.find} />
+          {own && <button type="button" className="btn primary" onClick={() => onGo(own.at)}>
+            <GameIcon name="home" /> {t.life.home}
+          </button>}
+        </div>
+        {visible.length === 0 && find && <p className="dim district-empty" role="status">{t.life.mapNoResults}</p>}
+        <div className="district-directory">
+          {visible.map(h => (
+            <button type="button" className="btn district-resident" key={h.number} onClick={() => onGo(h.at)}>
+              <span className="district-number" data-own={h.own} aria-hidden="true">{h.number}</span>
+              <span>{h.name}</span>
+              {h.followed && <GameIcon name="rank" />}
+            </button>
+          ))}
+          {sites.map(site => (
+            <button type="button" className="btn district-resident" key={site.name} onClick={() => onGo(site.at)}>
+              <GameIcon name={site.icon} /> {site.name}
             </button>
           ))}
         </div>

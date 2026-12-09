@@ -6,6 +6,8 @@ import { TOWN_TIMEZONE, YOKAI, type RaidView, type SeasonTheme, type Weather } f
 import { cloudParts, yokaiParts } from './models';
 import { glowTexture } from './voxel';
 import { Vox } from './Vox';
+import { detailedGraphics } from './graphics';
+import { DioramaRain } from './DioramaRain';
 
 /** Hour of day (fractional) in the town's time zone. */
 export function townHour(now: number): number {
@@ -273,12 +275,14 @@ function RainStreaks({ storm, windSpeed }: { storm: boolean; windSpeed: number }
   );
 }
 
-export function WeatherFx({ weather, season, night }: { weather: Weather | null; season: SeasonTheme; night: number }) {
+export function WeatherFx({ weather, season, night, reach }: { weather: Weather | null; season: SeasonTheme; night: number; reach: number }) {
   const kind = weather?.kind ?? 'clear';
   const wet = kind === 'rain' || kind === 'storm';
   return (
     <group>
-      {wet && <RainStreaks storm={kind === 'storm'} windSpeed={weather?.windSpeed ?? 0} />}
+      {wet && (detailedGraphics
+        ? <DioramaRain storm={kind === 'storm'} windSpeed={weather?.windSpeed ?? 0} reach={reach} night={night} />
+        : <RainStreaks storm={kind === 'storm'} windSpeed={weather?.windSpeed ?? 0} />)}
       {(kind === 'snow' || (season === 'yuki' && !wet)) && <Particles count={700} color="#ffffff" size={0.16} area={WEATHER_AREA} fall={1.4} drift={0.8} />}
       {season === 'sakura' && !wet && <Particles count={260} color="#ffb7c5" size={0.16} area={WEATHER_AREA} fall={0.9} drift={1.4} />}
       {season === 'momiji' && !wet && <Particles count={200} color="#ff7a3d" size={0.17} area={WEATHER_AREA} fall={1.1} drift={1.6} />}

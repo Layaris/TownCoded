@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { Billboard, Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, familiarFor, familiarStage, type FamiliarGuest, type IslandEvent, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
-import { DECOR_SPOTS, bannerParts, decorParts, eventParts, familiarParts, gardenParts, homeParts, penParts, petParts, snowCap, treeParts, workParts, workshopParts } from './models';
+import { DECOR_SPOTS, bannerParts, decorParts, eventParts, familiarParts, gardenParts, homeParts, penParts, petParts, snowCap, treeParts, workParts } from './models';
 import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, islandReach, isletLocal, plotPlacement, plotToWorld, polar, workPlace } from './layout';
 import { Terrain } from './Terrain';
 import { DioramaLand, DioramaModel } from './Diorama';
@@ -14,6 +14,8 @@ import { RingLands } from './Rings';
 import { thatchedHut } from './thatchedHut';
 import { V, glowMaterial, glowTexture, seeded, type Part } from './voxel';
 import { Vox } from './Vox';
+import { Workshop } from './Workshop';
+import { PlazaTree } from './PlazaTree';
 import { Hint } from '../components/Hint';
 import { strings } from '../i18n';
 
@@ -68,10 +70,10 @@ export function Island({ residents, ascension, rings = 0, plots, completed, work
   return (
     <group>
       {detailedGraphics
-        ? <DioramaLand season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} night={night} rings={rings} />
+        ? <DioramaLand season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} night={night} rings={rings} winter={snowy} />
         : <Terrain season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} />}
-      <RingLands rings={rings} season={season} />
-      <GreatTree season={season} />
+      <RingLands rings={rings} season={snowy ? 'yuki' : season} />
+      <GreatTree season={snowy ? 'yuki' : season} night={night} />
       <Scenery season={season} seed={seed} />
       {plots.map((p) => (
         <Plot
@@ -158,11 +160,10 @@ function Ascension({ level, reach }: { level: number; reach: number }) {
   );
 }
 
-function GreatTree({ season }: { season: SeasonTheme }) {
+function GreatTree({ season, night }: { season: SeasonTheme; night: number }) {
   const fallback = <Vox original model={`great-tree:${season}`} parts={() => treeParts('sakura', season, 'giant')} position={[0, 0, 0]} />;
   if (!detailedGraphics) return fallback;
-  const tint = season === 'yuki' ? '#e6eaf0' : season === 'momiji' ? '#d78b67' : season === 'matsuri' ? '#96bb84' : undefined;
-  return <GraphicAsset fallback={fallback}><DioramaModel name="sakura" size={[8.8, 7.4, 7.8]} seasonalTint={tint} plazaTree /></GraphicAsset>;
+  return <GraphicAsset fallback={fallback}><PlazaTree season={season} night={night} /></GraphicAsset>;
 }
 
 function Scenery({ season, seed }: { season: SeasonTheme; seed: string }) {
@@ -226,8 +227,8 @@ export function Plot({
     const original = detailedGraphics && plot.home === 1 ? thatchedHut(plot.color) : homeParts(plot.home, plot.color);
     return snowy ? snowCap(original) : original;
   };
-  const machiya = detailedGraphics && plot.home === 3 && !snowy;
-  const styledHome = detailedGraphics && !snowy && (plot.home === 0 || plot.home === 2);
+  const machiya = detailedGraphics && plot.home === 3;
+  const styledHome = detailedGraphics && (plot.home === 0 || plot.home === 2);
   const fallback = (
     <Vox
       original={styledHome}
@@ -252,6 +253,7 @@ export function Plot({
             ry={place.ry}
             accent={plot.color}
             lit={lit > 0}
+            snowy={snowy}
             onClick={enter}
           />
         </GraphicAsset>
@@ -278,9 +280,8 @@ export function Plot({
         </group>
       )}
       {resident?.workshop && resident.workshop.level > 0 && (
-        <group position={plotToWorld(plot.slot, -1.5, 1.6)} rotation={[0, place.ry, 0]}>
-          <Vox model={`workshop:${resident.workshop.trade}:${resident.workshop.level}`} parts={() => workshopParts(resident.workshop!.trade, resident.workshop!.level)} />
-        </group>
+        <Workshop trade={resident.workshop.trade} level={resident.workshop.level} at={plotToWorld(plot.slot, -1.5, 1.6)}
+          rotation={place.ry} night={night} working={resident.working} snowy={snowy === true} />
       )}
       {/* Name sign in front of the home: always says whose plot it is. */}
       <group position={sign} rotation={[0, place.ry, 0]}>

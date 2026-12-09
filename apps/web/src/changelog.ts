@@ -15,6 +15,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-09-paesaggio',
+    date: '2026-12-09',
+    en: {
+      title: 'Workshops and a new look for the island',
+      items: [
+        'All seven trades have their own 3D workshop, from the forge to the observatory. Lanterns glow, and snow covers workshops and the detailed roofs of homes.',
+        'The great cherry tree has new branches and seasonal foliage. The waterfalls start in pools and disappear into spray. Rain leaves ripples on the island.',
+        'The district map follows the island’s coastline. The homepage shows an island postcard and lets you start or pause the 3D preview.',
+      ],
+    },
+    it: {
+      title: 'Nuove botteghe e un’isola rinnovata',
+      items: [
+        'Tutti e sette i mestieri hanno una bottega 3D distinta, dalla fucina all’osservatorio. Le lanterne si accendono e la neve si posa sulle botteghe e sui tetti dettagliati delle case.',
+        'Il grande ciliegio ha nuovi rami e cambia con le stagioni. Le cascate partono da sorgenti e si sciolgono nella nebbiolina. La pioggia increspa le pozzanghere.',
+        'La mappa dei quartieri segue il profilo dell’isola. Dalla home puoi vedere la cartolina e attivare o fermare l’anteprima 3D.',
+      ],
+    },
+  },
+  {
     id: '2026-12-08-aure-tridimensionali',
     date: '2026-12-08',
     en: {

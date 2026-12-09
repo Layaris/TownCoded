@@ -1,0 +1,114 @@
+.landing-hero {
+  background:
+    radial-gradient(ellipse at 78% 6%, color-mix(in srgb, var(--mint), transparent 88%), transparent 47%),
+    var(--bg);
+  padding-block: clamp(24px, 5vw, 70px) 22px;
+}
+.landing-hero .btn { transition-property: transform; }
+.landing-overview {
+  display: grid;
+  grid-template-columns: minmax(0, .94fr) minmax(0, 1.16fr);
+  align-items: center;
+  gap: clamp(19px, 4vw, 60px);
+}
+.landing-intro { display: grid; gap: clamp(11px, 1.5vw, 19px); }
+.landing-intro h1 {
+  margin: 0;
+  max-width: 14ch;
+  font-family: var(--display);
+  font-size: clamp(39px, 5.5vw, 79px);
+  line-height: .99;
+  text-wrap: balance;
+  letter-spacing: -.036em;
+  color: var(--text);
+}
+.landing-intro .lead {
+  max-width: 53ch;
+  margin: 0;
+  color: var(--dim);
+  line-height: 1.55;
+  font-size: clamp(15px, 1.55vw, 19px);
+}
+.landing-actions, .landing-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.landing-actions .btn { min-height: 45px; }
+.town-paper .landing-hero .landing-actions .btn.primary {
+  color: #fff7e6;
+  background: #365e52;
+  border-color: #365e52;
+  box-shadow: 0 2px 0 #27483f;
+}
+.town-paper .landing-hero .landing-actions .btn.primary:hover { background: #294f44; }
+.landing-actions .game-icon { width: 22px; height: 22px; }
+.landing-meta .chip { flex-wrap: wrap; background: var(--surface); }
+.landing-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--ok), transparent 48%);
+  flex: none;
+}
+.landing-visual { min-width: 0; padding: 6px; position: relative; }
+.landing-window {
+  min-width: 0;
+  position: relative;
+  aspect-ratio: 1000 / 760;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 35% 22%, #c6dedd, transparent 56%), linear-gradient(158deg, #a4c7ce, #8196b4);
+}
+.landing-poster, .landing-live-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.landing-poster { object-fit: contain; }
+.landing-live-scene { cursor: grab; }
+.landing-live-scene:active { cursor: grabbing; }
+.landing-live-scene canvas { touch-action: pan-y !important; }
+.landing-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 4px 0 8px;
+}
+.landing-caption > b { color: var(--dim); font-family: var(--display); font-size: 16px; }
+.landing-caption button { min-height: 44px; }
+.landing-caption .game-icon { width: 20px; height: 20px; }
+.landing-onboarding { margin-top: clamp(16px, 3vw, 36px); padding-top: 3px; }
+.landing-onboarding .prompt-box { width: 100%; min-width: 0; padding: clamp(11px, 2vw, 20px); }
+.landing-onboarding .steps li {
+  min-width: 0;
+  background: color-mix(in srgb, var(--line), transparent 66%);
+  color: var(--dim);
+}
+.landing-onboarding .steps li::before {
+  color: var(--panel-solid);
+  background: var(--sakura);
+}
+.landing-onboarding .prompt-row button, .landing-help a.btn { min-height: 44px; }
+.landing-help {
+  display: grid;
+  align-items: center;
+  justify-items: start;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 9px 16px;
+}
+.landing-help p, .landing-compatibility { margin: 0; font-size: 13px; }
+.landing-help .btn { max-width: 100%; white-space: normal; text-align: start; }
+.landing-compatibility { margin-top: 12px; text-wrap: pretty; }
+@media (max-width: 820px) {
+  .landing-overview { grid-template-columns: minmax(0, 1fr); }
+  .landing-intro h1 { font-size: clamp(40px, 9vw, 63px); }
+  .landing-window { aspect-ratio: 1.59; }
+}
+@media (max-width: 560px) {
+  .landing-intro .lead { font-size: 15px; }
+  .landing-intro h1 { text-wrap: initial; }
+  .landing-window { aspect-ratio: 1.38; }
+  .landing-help { grid-template-columns: minmax(0,1fr); }
+}
