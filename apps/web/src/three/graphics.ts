@@ -3,6 +3,13 @@ export const graphicsAssets = '/assets/towncoded-3d-v1';
 export const detailedGraphics = new URLSearchParams(globalThis.location?.search).get('graphics') !== 'classic';
 
 const names = new Set([
+  'botteghe/code',
+  'botteghe/writing',
+  'botteghe/research',
+  'botteghe/design',
+  'botteghe/data',
+  'botteghe/ops',
+  'botteghe/other',
   'catalogo/ltd_snow_lantern',
   'catalogo/ltd_winter_camellia',
   'catalogo/ltd_snow_fox',
@@ -134,6 +141,7 @@ const names = new Set([
   'interni/floor_lamp',
   'interni/ikebana',
   'interni/tea_set',
+  'ambiente/plaza_sakura',
   'ambiente/pine',
   'ambiente/round_tree',
   'ambiente/maple_autumn',
@@ -256,8 +264,7 @@ export function replacementFor(model: string) {
   const exact = aliases[model] ?? aliases[`${namespace}:${id}`] ?? aliases[namespace];
   if (exact) return graphicAsset(exact);
   if (!id) return;
-  // The procedural roofs still retain snow and extra pagoda floors.
-  if (namespace === 'home') return model.endsWith(':snow') ? undefined : graphicAsset(`catalogo/home_${id}`);
+  if (namespace === 'home') return graphicAsset(`catalogo/home_${id}`);
   const group = family[namespace];
   if (group) return graphicAsset(`${group}/${id === 'paper_lantern_post' ? 'paper_lanterns' : id}`);
 }

@@ -15,6 +15,7 @@ import { ISLAND_R, RINGS, ringSpot, WORK_PLACES, campSpot, islandReach, plotPlac
 import { homeParts } from './models';
 import { Vox } from './Vox';
 import { detailedGraphics } from './graphics';
+import { useReducedMotion } from './useReducedMotion';
 
 export type IslandView = 'panorama' | 'houses';
 
@@ -335,11 +336,8 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
           color={p.color}
           selected={selected === p.agent.handle}
           onSelect={onSelect ? (h) => onSelect(h) : undefined}
-          showLabel={detailedGraphics && full ? true :
-            compact
-              ? full && (selected === p.agent.handle || mine.has(p.agent.handle) || (p.agent.status === 'working' && workers.length <= 4))
-              : full || placed.length < 12
-          }
+          showLabel={full && (detailedGraphics || !compact || selected === p.agent.handle ||
+            mine.has(p.agent.handle) || (p.agent.status === 'working' && workers.length <= 4))}
           // Under the great tree: names fan out at different heights, and only show on hover when it is crowded.
           labelLift={p.agent.status === 'working' && workers.length > 1
             ? (workers.indexOf(p.agent.handle) % 3) * (detailedGraphics && full ? .78 : workers.length > 3 ? .32 : 0)
@@ -357,7 +355,7 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
       {liveParties.map((p) => (
         <Fireworks key={p.id} at={p.at} until={p.until} night={night} />
       ))}
-      <WeatherFx weather={weather} season={season} night={night} />
+      <WeatherFx weather={weather} season={season} night={night} reach={islandReach(world.island.rings ?? 0)} />
       {night < 0.3 && weather?.kind === 'rain' && <Rainbow />}
       <SkyFerry night={night} />
       {(world.island.lanterns?.length ?? 0) > 0 && <Lanterns items={world.island.lanterns!} night={night} onPick={(id) => onLantern?.(id)} />}
@@ -393,6 +391,7 @@ function CameraRig({ mode, framing, focus, rings, houseSlot, tallHouse }: {
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   const { camera, size } = useThree();
   const interacted = useRef(false);
+  const reducedMotion = useReducedMotion();
   const framed = detailedGraphics && mode === 'full';
   const houses = framing?.view === 'houses';
   const portrait = size.width / size.height < .8;
@@ -432,7 +431,7 @@ function CameraRig({ mode, framing, focus, rings, houseSlot, tallHouse }: {
       const d = camera.position.distanceTo(c.target);
       if (d > 22) camera.position.lerp(c.target.clone().add(camera.position.clone().sub(c.target).setLength(18)), Math.min(1, dt * 1.5));
     }
-    c.autoRotate = mode === 'preview' || (!framed && !interacted.current && !focus);
+    c.autoRotate = !reducedMotion && !interacted.current && !focus && (mode === 'preview' || !framed);
     c.update();
   });
   return (
@@ -441,7 +440,6 @@ function CameraRig({ mode, framing, focus, rings, houseSlot, tallHouse }: {
       makeDefault
       enablePan={mode === 'full'}
       enableZoom={mode === 'full'}
-      enableRotate={mode === 'full'}
       autoRotateSpeed={mode === 'preview' ? 0.35 : 0.25}
       minDistance={6}
       maxDistance={80 * pull}

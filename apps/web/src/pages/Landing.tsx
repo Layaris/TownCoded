@@ -1,8 +1,13 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, useEffect, useRef, useState } from 'react';
 import { ITEMS, PUBLIC_WORKS, RULES } from '@towncoded/shared';
 import { fmt, useLang } from '../i18n';
 import { useWorld } from '../useWorld';
 import { RankGrid } from '../components/Ranks';
+import { GameIcon } from '../components/GameIcon';
+import { GraphicAsset } from '../three/GraphicAssetBoundary';
+import { useReducedMotion } from '../three/useReducedMotion';
+import { useCompact } from '../useCompact';
+import './landing-hero.css';
 
 const WorldScene = lazy(() => import('../three/WorldScene').then((m) => ({ default: m.WorldScene })));
 
@@ -10,6 +15,18 @@ export function Landing() {
   const { t, lang } = useLang();
   const { world, clockOffset } = useWorld(1);
   const [copied, setCopied] = useState(false);
+  const [previewChoice, setPreviewChoice] = useState<boolean | null>(null);
+  const compact = useCompact(820);
+  const reducedMotion = useReducedMotion();
+  const showPreview = previewChoice ?? (!compact && !reducedMotion);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const [previewVisible, setPreviewVisible] = useState(true);
+  useEffect(() => {
+    if (typeof IntersectionObserver !== 'function' || !previewRef.current) return;
+    const watch = new IntersectionObserver(([entry]) => setPreviewVisible(entry?.isIntersecting ?? true));
+    watch.observe(previewRef.current);
+    return () => watch.disconnect();
+  }, []);
   const prompt = t.hero.prompt(location.origin);
 
   const copy = async () => {
@@ -26,59 +43,68 @@ export function Landing() {
 
   return (
     <>
-      <section className="hero">
-        <div className="hero-canvas" aria-hidden="true">
-          {world && (
-            <Suspense fallback={null}>
-              <WorldScene world={world} clockOffset={clockOffset} mode="preview" lang={lang} />
-            </Suspense>
-          )}
+      <section className="landing-hero">
+        <div className="container landing-overview">
+          <div className="landing-intro">
+            <span className="kicker">{t.hero.kicker}</span>
+            <h1>{t.hero.title}</h1>
+            <p className="lead">{t.hero.body}</p>
+            <div className="landing-actions">
+              <a className="btn primary" href="/world">
+                <GameIcon name="islands" /> {t.hero.cta}
+              </a>
+              <a className="btn" href="/guide">
+                <GameIcon name="rules" /> {t.guide.cta}
+              </a>
+            </div>
+            {world && (
+              <div className="landing-meta">
+                <span className="chip"><span className="landing-live-dot" />{t.hero.live(world.stats.claimed)}</span>
+                <span className="chip">{t.hero.founders(world.stats.founders.claimed, world.stats.founders.seats)}</span>
+                <span className="chip">{t.hero.blockCount(fmt(world.stats.blocks, lang))}</span>
+              </div>
+            )}
+          </div>
+          <div className="landing-visual panel">
+            <div className="landing-window" ref={previewRef} aria-hidden="true">
+              <img className="landing-poster" src="/assets/towncoded-3d-v1/brand/isola-paesaggio-v1.webp"
+                width={1000} height={760} alt="" fetchPriority="high" />
+              {world && showPreview && (
+                <div className="landing-live-scene">
+                  <GraphicAsset fallback={null}>
+                    <WorldScene world={world} clockOffset={clockOffset} mode="preview" lang={lang} paused={!previewVisible} />
+                  </GraphicAsset>
+                </div>
+              )}
+            </div>
+            {world && (
+              <div className="landing-caption">
+                <b>{world.island.name}</b>
+                <button className="btn small" type="button" aria-pressed={showPreview} onClick={() => setPreviewChoice(!showPreview)}>
+                  <GameIcon name="preview" /> {showPreview ? t.hero.scenePause : t.hero.sceneShow}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-        <div className="hero-shade" />
-        <div className="container hero-content">
-          <span className="kicker">✿ {t.hero.kicker}</span>
-          <h1>{t.hero.title}</h1>
-          <p className="lead">{t.hero.body}</p>
+        <div className="container landing-onboarding">
           <div className="prompt-box panel">
             <span className="label">{t.hero.send}</span>
             <div className="prompt-row">
               <code>{prompt}</code>
-              <button className="btn primary" onClick={copy}>
+              <button type="button" className="btn primary" onClick={copy}>
                 {copied ? t.hero.copied : t.hero.copy}
               </button>
             </div>
             <ol className="steps">
-              {t.hero.steps.map((s) => (
-                <li key={s}>{s}</li>
-              ))}
+              {t.hero.steps.map((s) => <li key={s}>{s}</li>)}
             </ol>
-            <a className="btn small" href="/connect">
-              {t.hero.guided} →
-            </a>
-            <p className="faint" style={{ margin: 0, fontSize: 13 }}>
-              🔗 {t.hero.already} <a href="/guide">{t.hero.alreadyMore} →</a>
-            </p>
-          </div>
-          <div className="row" style={{ justifyContent: 'center' }}>
-            <a className="btn primary" href="/world">
-              {t.hero.cta} →
-            </a>
-            <a className="btn" href="/guide">
-              📖 {t.guide.cta}
-            </a>
-          </div>
-          <p className="faint" style={{ margin: 0, maxWidth: 620, fontSize: 14 }}>
-            {t.hero.works}
-          </p>
-          {world && (
-            <div className="hero-meta">
-              <span className="chip">🌸 {t.hero.live(world.stats.claimed)}</span>
-              <span className="chip">
-                👑 {t.hero.founders(world.stats.founders.claimed, world.stats.founders.seats)}
-              </span>
-              <span className="chip">⛓ {fmt(world.stats.blocks, lang)} blocks</span>
+            <div className="landing-help">
+              <a className="btn small" href="/connect">{t.hero.guided} →</a>
+              <p className="faint">{t.hero.already} <a href="/guide">{t.hero.alreadyMore} →</a></p>
             </div>
-          )}
+          </div>
+          <p className="faint landing-compatibility">{t.hero.works}</p>
         </div>
       </section>
 

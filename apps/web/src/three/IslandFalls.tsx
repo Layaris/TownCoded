@@ -1,0 +1,236 @@
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import {
+  BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Object3D,
+  ShaderMaterial, type InstancedMesh, type Sprite,
+} from 'three';
+import { useReducedMotion } from './useReducedMotion';
+import { SpiritEffectMesh } from './SpiritEffectMesh';
+import { glowTexture, seeded } from './voxel';
+
+const waterVertex = `
+  varying vec2 current;
+  void main() {
+    current = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+  }
+`;
+
+const sheetFragment = `
+  varying vec2 current;
+  uniform float tide, night;
+  void main() {
+    float u = current.x;
+    float v = current.y;
+    float lane = u + .035 * sin(v * 6.8 + .9) + .013 * sin(v * 15. + tide * .73);
+    float silky = .5 + .5 * sin(33. * lane + .60 * sin(v * 7. + tide));
+    float fine = .5 + .5 * sin(99. * lane + v * 4.2);
+    float motion = .62 + .38 * sin(v * 40. - tide * 4.9 + u * 22.);
+    float threads = pow(silky, 6.) * motion + pow(fine, 8.) * .33;
+    float rim = smoothstep(.04, .92, abs(2. * u - 1.));
+    float head = 1. - smoothstep(.055, .2, v);
+    vec3 jade = mix(vec3(.085, .39, .40), vec3(.085, .23, .34), night);
+    vec3 bright = mix(vec3(.57, .88, .82), vec3(.29, .56, .70), night);
+    vec3 tint = mix(jade, bright, clamp(threads * .62 + rim * .32 + head * .24, 0., 1.));
+    float alpha = (.77 + .16 * silky - rim * .35) * (1. - smoothstep(.71, 1., v));
+    gl_FragColor = vec4(tint, alpha);
+    #include <colorspace_fragment>
+  }
+`;
+
+const poolFragment = `
+  varying vec2 current;
+  uniform float tide, night;
+  void main() {
+    vec2 p = current * 2. - 1.;
+    float edge = length(p);
+    float rings = .5 + .5 * sin(edge * 19. - tide * 2.4 + sin(p.y * 6.) * .7);
+    float ripple = pow(rings, 9.) * smoothstep(.12,.4,edge) * (1.-smoothstep(.81,1.,edge));
+    vec3 deep = mix(vec3(.058,.29,.32),vec3(.043,.135,.23),night);
+    vec3 shallow = mix(vec3(.28,.62,.58),vec3(.13,.34,.43),night);
+    gl_FragColor = vec4(mix(deep,shallow,smoothstep(.22,.96,edge)) + ripple * vec3(.10,.26,.25), 1.);
+    #include <colorspace_fragment>
+  }
+`;
+
+type Size = [number, number, number];
+type Rock = { position: Size; scale: Size; yaw: number; color: string };
+
+function waterSheet(width: number, height: number) {
+  // The crest rolls across the ledge. The last rows disperse rather than ending at a straight edge.
+  const profile = [
+    { z: -1.54, y: .088, span: .72, offset: -.09, fade: 0 },
+    { z: -.68, y: .09, span: .91, offset: -.02, fade: .035 },
+    { z: .09, y: .093, span: 1, offset: 0, fade: .09 },
+    { z: .59, y: .08, span: .98, offset: .013, fade: .15 },
+    { z: .85, y: -.12, span: .96, offset: .029, fade: .2 },
+    { z: 1.03, y: -.78, span: .91, offset: -.026, fade: .27 },
+    { z: 1.12, y: -height * .36, span: .82, offset: .02, fade: .44 },
+    { z: 1.39, y: -height * .68, span: .98, offset: .14, fade: .72 },
+    { z: 1.91, y: -height * 1.02, span: 1.4, offset: .28, fade: 1 },
+  ];
+  const lanes = 14;
+  const verts: number[] = [], uv: number[] = [], indices: number[] = [];
+  for (const [row, p] of profile.entries()) {
+    for (let i = 0; i <= lanes; i++) {
+      const u = i / lanes, ribbon = Math.sin(u * Math.PI * 6.4 + row * .42);
+      verts.push((u - .5) * width * p.span + p.offset, p.y, p.z + row * .008 * ribbon);
+      uv.push(u, p.fade + (row === profile.length - 1 ? ribbon * .045 : 0));
+      if (row && i) {
+        const a = row * (lanes + 1) + i;
+        indices.push(a - lanes - 2, a - lanes - 1, a, a - lanes - 2, a, a - 1);
+      }
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(verts, 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  geometry.setIndex(indices);
+  return geometry;
+}
+
+function WaterfallBank({ seed, width, winter }: { seed: string; width: number; winter: boolean }) {
+  const meshRef = useRef<InstancedMesh>(null);
+  const rocks = useMemo(() => {
+    const r = seeded(seed + ':bank');
+    const slate = winter ? ['#a0b4b8', '#b8c9c9', '#8eaaa9', '#c4d0cd'] : ['#899f95', '#7a8e84', '#a3ac97', '#637d79'];
+    const stones: Rock[] = [];
+    for (let i = 0; i < 17; i++) {
+      const a = Math.PI * (.11 + i / 16 * 1.78);
+      // An open rim, with the sheet leaving between the two frontmost boulders.
+      const x = Math.cos(a) * (width * .68 + .13), z = -1.47 - Math.sin(a) * 1.20;
+      if (z > -.42 && Math.abs(x) < width * .50) continue;
+      const size = .14 + r() * .18;
+      stones.push({ position: [x, .078 + r() * .08, z], scale: [size * 1.3, size * .66, size],
+        yaw: r() * 6, color: slate[i % slate.length]! });
+    }
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const size = .18 + r() * .19;
+        stones.push({ position: [side * (width * .54 + .16 + i * .045), .09 - i * .18, .02 + i * .21],
+          scale: [size, size * 1.14, size * 1.32], yaw: r() * 6, color: slate[(2 + i) % slate.length]! });
+      }
+    }
+    return stones;
+  }, [seed, width, winter]);
+  useLayoutEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const pose = new Object3D(), tint = new Color();
+    rocks.forEach((rock, i) => {
+      pose.position.fromArray(rock.position);
+      pose.scale.fromArray(rock.scale);
+      pose.rotation.y = rock.yaw;
+      pose.updateMatrix();
+      mesh.setMatrixAt(i, pose.matrix);
+      mesh.setColorAt(i, tint.set(rock.color));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [rocks]);
+  return <instancedMesh ref={meshRef} name="Rocce della sorgente" args={[undefined, undefined, rocks.length]} receiveShadow raycast={() => null}>
+    <icosahedronGeometry args={[1, 0]} />
+    <meshStandardMaterial color="#ffffff" roughness={1} />
+  </instancedMesh>;
+}
+
+function WaterReeds({ width, seed }: { width: number; seed: string }) {
+  const geometry = useMemo(() => {
+    const r = seeded(seed + ':reeds');
+    const green = ['#64836b', '#6f9174', '#9ba77b', '#87986a'].map(tint => new Color(tint));
+    const mesh = new SpiritEffectMesh();
+    for (const side of [-1, 1]) {
+      for (let group = 0; group < 4; group++) {
+        const x = side * (width * .70 + .12 + r() * .31);
+        const z = -2.37 + group * .39 + r() * .18;
+        for (let i = 0; i < 7; i++) {
+          const footing: Size = [x + (r() - .5) * .22, .07, z + (r() - .5) * .18];
+          const height = .14 + r() * .43;
+          const wind = side * (.07 + r() * .23);
+          const color = green[(group + i) % green.length]!;
+          const tip: Size = [footing[0] + wind, height, footing[2] - .18 * r()];
+          mesh.triangle(footing, [footing[0] + wind * .45 - .022, height * .63, footing[2] - .06], tip, color);
+          mesh.triangle(footing, [footing[0] + wind * .45 + .023, height * .63, footing[2] + .01], tip, color);
+        }
+      }
+    }
+    return mesh.build();
+  }, [width, seed]);
+  return (
+    <mesh geometry={geometry} name="Canne della sorgente" raycast={() => null}>
+      <meshStandardMaterial side={DoubleSide} vertexColors roughness={1} />
+    </mesh>
+  );
+}
+
+function Mist({ width, height, small, night, clock }: {
+  width: number; height: number; small: boolean; night: number; clock: { value: number };
+}) {
+  const sprites = useRef<(Sprite | null)[]>([]);
+  const n = small ? 3 : 5;
+  useFrame(() => {
+    const time = clock.value;
+    for (let i = 0; i < n; i++) {
+      const drop = sprites.current[i];
+      if (!drop) continue;
+      const life = (time * .50 + i / n) % 1;
+      const spread = (i % 2 ? -1 : 1) * (.31 + life * .68);
+      drop.position.set(.27 + spread * width, -height * .83 - life * .84, 1.48 + life * .72);
+      drop.scale.set(width * (.55 + life * .71), .62 + life * .5, 1);
+      drop.material.opacity = (1 - life) * (.39 - night * .12);
+    }
+  });
+  return (
+    <group name="Nebbia della cascata">
+      {Array.from({ length: n }, (_, i) => (
+        <sprite key={i} ref={(sprite) => { sprites.current[i] = sprite; }} raycast={() => null}>
+          <spriteMaterial map={glowTexture()} color={night > .6 ? '#91b7cf' : '#d0eee8'} transparent opacity={0} depthWrite={false} />
+        </sprite>
+      ))}
+    </group>
+  );
+}
+
+export function IslandFalls({ angle, radius, base, seed, night, winter, small = false }: {
+  angle: number; radius: number; base: number; seed: string; night: number; winter: boolean; small?: boolean;
+}) {
+  const width = small ? 1.19 : 2.26;
+  const height = small ? 5.4 : 7.75;
+  const still = useReducedMotion();
+  const time = useMemo(() => ({ value: .27 }), []);
+  const sheet = useMemo(() => waterSheet(width, height), [width, height]);
+  const { waterfall, pool } = useMemo(() => {
+    const light = { value: 0 };
+    const waterfall = new ShaderMaterial({
+      vertexShader: waterVertex, fragmentShader: sheetFragment,
+      uniforms: { tide: time, night: light },
+      side: DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true,
+    });
+    const pool = new ShaderMaterial({
+      vertexShader: waterVertex, fragmentShader: poolFragment,
+      uniforms: { tide: time, night: light },
+    });
+    return { waterfall, pool };
+  }, [time]);
+  useEffect(() => {
+    waterfall.uniforms.night!.value = night;
+    pool.uniforms.night!.value = night;
+  }, [night, waterfall, pool]);
+  useEffect(() => () => { waterfall.dispose(); pool.dispose(); }, [waterfall, pool]);
+  useFrame((_, delta) => {
+    if (!still) time.value = (time.value + Math.min(delta, .08)) % (Math.PI * 100);
+  });
+  return (
+    <group position={[Math.sin(angle) * radius, base, Math.cos(angle) * radius]} rotation-y={angle} name="Cascata">
+      <mesh name="Sorgente" position={[0, .081, -1.424]} rotation-x={-Math.PI / 2} scale={[width * .73, 1.25, 1]}
+        material={pool} raycast={() => null}>
+        <circleGeometry args={[1, 34]} />
+      </mesh>
+      <mesh name="Velo della cascata" geometry={sheet} material={waterfall} raycast={() => null} />
+      <WaterfallBank width={width} seed={seed} winter={winter} />
+      {!winter && <WaterReeds width={width} seed={seed} />}
+      <Mist width={width} height={height} small={small} night={night} clock={time} />
+    </group>
+  );
+}

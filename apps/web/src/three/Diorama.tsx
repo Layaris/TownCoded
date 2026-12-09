@@ -4,10 +4,12 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlotView, SeasonTheme } from '@towncoded/shared';
-import { ISLAND_R, PLAZA_R, PLOT_HALF, PLOT_RING_R, islandReach, onPath, plotPlacement, polar, worldToPlotLocal } from './layout';
+import { ISLAND_R, PLAZA_R, PLOT_HALF, PLOT_RING_R, RINGS, islandReach, onPath, plotPlacement, polar, shoreline, worldToPlotLocal } from './layout';
 import { glowTexture, seeded } from './voxel';
 import { graphicAsset } from './graphics';
 import { LanternPool } from './MachiyaLight';
+import { IslandFalls } from './IslandFalls';
+import { applyRoofSnow, roofMaterials } from './RoofSnow';
 
 type AssetName = 'minka' | 'tent' | 'sakura';
 type Triple = [number, number, number];
@@ -22,7 +24,6 @@ const ivory = new THREE.Color('#f2dfac');
 const nearColor = (a: THREE.Color,b: THREE.Color) => Math.abs(a.r-b.r)+Math.abs(a.g-b.g)+Math.abs(a.b-b.b)<.018;
 
 const prepared = new WeakMap<THREE.Group, THREE.Group>();
-const plazaTrees = new WeakMap<THREE.Group, THREE.Group>();
 
 export function prepareAsset(scene: THREE.Group) {
   const existing = prepared.get(scene);
@@ -61,29 +62,7 @@ export function prepareAsset(scene: THREE.Group) {
   return asset;
 }
 
-/** Open gaps between the original sakura's blossom clusters while preserving its footprint. */
-function preparePlazaTree(scene: THREE.Group) {
-  const existing = plazaTrees.get(scene);
-  if (existing) return existing;
-  const shaped = scene.clone(true);
-  shaped.traverse((node) => {
-    if (!(node instanceof THREE.Mesh)) return;
-    if (node.name.startsWith('Chioma')) {
-      const lower = node.position.y < 2.42;
-      node.scale.multiplyScalar(lower ? .82 : .91);
-      node.position.x *= 1.08;
-      node.position.z *= 1.08;
-      node.position.y += lower ? .09 : .025;
-    } else if (node.name.startsWith('Ramo')) {
-      node.scale.multiplyScalar(1.16);
-    }
-  });
-  const preparedTree = prepareAsset(shaped);
-  plazaTrees.set(scene, preparedTree);
-  return preparedTree;
-}
-
-export function DioramaModel({ name, size, position, ry = 0, accent, onClick, lit = false, seasonalTint, plazaTree = false }: {
+export function DioramaModel({ name, size, position, ry = 0, accent, onClick, lit = false, seasonalTint, snowy = false }: {
   name: AssetName;
   size: Triple;
   position?: THREE.Vector3 | Triple;
@@ -92,11 +71,11 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
   onClick?: (e: MeshEvent) => void;
   lit?: boolean;
   seasonalTint?: string;
-  plazaTree?: boolean;
+  snowy?: boolean;
 }) {
   const { scene } = useLoader(GLTFLoader,assetPath(name));
   const model = useMemo(() => {
-    const root = (plazaTree ? preparePlazaTree(scene) : prepareAsset(scene)).clone(true);
+    const root = prepareAsset(scene).clone(true);
     const bounds = new THREE.Box3().setFromObject(root);
     const dimensions = bounds.getSize(new THREE.Vector3());
     const center = bounds.getCenter(new THREE.Vector3());
@@ -107,23 +86,26 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
     const newAccent = accent ? new THREE.Color(accent).lerp(ivory, .26) : null;
     const newEdge = newAccent?.clone().multiplyScalar(.64);
     const tinted: THREE.Material[] = [];
+    const roof = snowy ? roofMaterials(scene) : undefined;
     root.traverse((child) => {
       if (!(child instanceof THREE.Mesh)) return;
       child.castShadow = true;
       child.receiveShadow = true;
       const mat = child.material as THREE.MeshStandardMaterial;
-      const edit = newAccent || seasonalTint || (lit && mat.emissiveIntensity > 0);
+      const snow = roof?.has(mat);
+      const edit = newAccent || seasonalTint || (lit && mat.emissiveIntensity > 0) || snow;
       if (!edit) return;
       const colored = mat.clone();
       if (newAccent && (nearColor(mat.color,sourceAccent) || (name === 'minka' && curtain.some(c => nearColor(mat.color,c))))) colored.color.copy(newAccent);
       if (newEdge && nearColor(mat.color,sourceEdge)) colored.color.copy(newEdge);
       if (seasonalTint && mat.color.r > .5) colored.color.lerp(new THREE.Color(seasonalTint), .73);
       if (lit && mat.emissiveIntensity > 0) colored.emissiveIntensity *= 1.8;
+      if (snow) applyRoofSnow(colored);
       child.material = colored;
       tinted.push(colored);
     });
     return { object: scaled, tinted };
-  }, [scene, size[0], size[1], size[2], accent, lit, seasonalTint, name, plazaTree]);
+  }, [scene, size[0], size[1], size[2], accent, lit, seasonalTint, name, snowy]);
   useEffect(() => () => model.tinted.forEach(material => material.dispose()), [model]);
   return (
     <group position={position} rotation={[0,ry,0]} onClick={onClick}
@@ -139,7 +121,6 @@ const botanicalMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, r
 const leafPalette = ['#92ab93','#97af93','#92a991','#9bb093','#96ab91','#9bb394'];
 const soilPalette = ['#88755f', '#927d65', '#9c876a', '#7d6b58'];
 const cliffPalette = ['#556479','#617184','#6a7b8c','#47596f','#788494','#516376','#6a7280'];
-const waterMaterial = new THREE.MeshStandardMaterial({ color:'#8ed4d1', emissive:'#51a8ad', emissiveIntensity:.18, roughness:.30, metalness:.17, side:THREE.DoubleSide });
 
 function colorGeometry(verts: number[], colors: number[]): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
@@ -149,28 +130,36 @@ function colorGeometry(verts: number[], colors: number[]): THREE.BufferGeometry 
   return geo;
 }
 
+function fallsRadius(angle: number, coast: ReturnType<typeof shoreline>) {
+  const bearing = (Math.PI * 2.5 - angle) % (Math.PI * 2);
+  const i = bearing / (Math.PI * 2) * coast.length;
+  const step = Math.floor(i);
+  return THREE.MathUtils.lerp(coast[step]!.d, coast[(step + 1) % coast.length]!.d, i - step) - .4;
+}
+
 function makeLand(seed: string, radius: number, depth: number, season: SeasonTheme) {
   const r = seeded(seed);
-  const points = 48;
-  const coast = Array.from({length:points},(_,i) => {
-    const a = (Math.PI * 2 * i) / points;
-    const bump = Math.cos(3*a+.4)*.039 + Math.cos(7*a+1.1)*.022;
-    return { a, d: radius*(1+bump+(r()-.5)*.052) };
-  });
+  const coast = shoreline(radius, r);
+  const points = coast.length;
   const ring = (fraction: number, y: number, shift: number, jitter = 0): THREE.Vector3[] =>
     coast.map(({a,d}) => new THREE.Vector3(Math.cos(a)*d*fraction+shift, y + (r()-.5)*jitter, Math.sin(a)*d*fraction+shift*.12));
-  const rind = [
-    ring(1, 0, 0),
-    ring(1.002, -depth*.055, 0, depth*.046),
-    ring(.98, -depth*.30, depth*.018, depth*.12),
-    ring(.72, -depth*.64, depth*.07, depth*.18),
-    ring(.46, -depth*.89, depth*.12, depth*.14),
-    ring(.084, -depth, depth*.17, depth*.086),
+  const greens = season === 'yuki' ? ['#d4dee4', '#d9e2e6', '#d6e7ea'] :
+    season === 'momiji' ? ['#b7ae89', '#bab383', '#c1b28a'] : leafPalette;
+  const ledges = [
+    { points: ring(1, 0, 0), colors: greens },
+    { points: ring(1.002, -depth * .053, 0, depth * .046), colors: ['#7e8e82', '#7f8673', '#85947c'] },
+    { points: ring(.992, -depth * .119, depth * .012, depth * .073), colors: soilPalette },
+    { points: ring(.977, -depth * .228, depth * .018, depth * .116), colors: ['#7d756b', '#8a806f', '#9b8971', '#6d7169'] },
+    { points: ring(.974, -depth * .276, depth * .035, depth * .112), colors: cliffPalette },
+    { points: ring(.902, -depth * .456, depth * .062, depth * .181), colors: ['#647482', '#707b81', '#697579', '#5b6b7b'] },
+    { points: ring(.758, -depth * .628, depth * .077, depth * .187), colors: cliffPalette },
+    { points: ring(.661, -depth * .704, depth * .099, depth * .155), colors: ['#77848a', '#817e7e', '#6e737e', '#849092'] },
+    { points: ring(.447, -depth * .875, depth * .128, depth * .134), colors: cliffPalette },
+    { points: ring(.084, -depth, depth * .17, depth * .086), colors: cliffPalette },
   ];
-  const top = [ring(.24,0,0),ring(.47,0,0),ring(.69,0,0),ring(.86,0,0),rind[0]!];
+  const top = [ring(.24, 0, 0), ring(.47, 0, 0), ring(.69, 0, 0), ring(.86, 0, 0), ledges[0]!.points];
   const vertices: number[] = [];
   const colors: number[] = [];
-  const greens = season === 'yuki' ? ['#d4dee4','#d9e2e6','#d6e7ea'] : season === 'momiji' ? ['#b7ae89','#bab383','#c1b28a'] : leafPalette;
   const color = new THREE.Color();
   const tri = (a: THREE.Vector3,b: THREE.Vector3,c: THREE.Vector3,col: string,shade = 1) => {
     color.set(col).multiplyScalar(shade);
@@ -188,13 +177,15 @@ function makeLand(seed: string, radius: number, depth: number, season: SeasonThe
       tri(a[i]!,b[j]!,b[i]!,pick(greens));
       tri(a[i]!,a[j]!,b[j]!,pick(greens));
     }
-    for (let k=0;k<rind.length-1;k++) {
-      const a=rind[k]!, b=rind[k+1]!;
-      const palette=k===0 ? greens : k===1 ? soilPalette : cliffPalette;
-      tri(a[i]!,a[j]!,b[j]!,pick(palette), .96-k*.038);
-      tri(a[i]!,b[j]!,b[i]!,pick(palette), .96-k*.038);
+    for (let k = 0; k < ledges.length - 1; k++) {
+      const { points: a, colors: palette } = ledges[k]!;
+      const b = ledges[k + 1]!.points;
+      const tone = .98 - k * .025;
+      tri(a[i]!, a[j]!, b[j]!, pick(palette), tone);
+      tri(a[i]!, b[j]!, b[i]!, pick(palette), tone);
     }
-    tri(rind.at(-1)![i]!,rind.at(-1)![j]!,new THREE.Vector3(depth*.2,-depth*1.02,0),pick(cliffPalette),.73);
+    const underside = ledges.at(-1)!.points;
+    tri(underside[i]!, underside[j]!, new THREE.Vector3(depth * .2, -depth * 1.02, 0), pick(cliffPalette), .73);
   }
   return colorGeometry(vertices,colors);
 }
@@ -364,122 +355,29 @@ function PlazaLights({ night }: { night: number }) {
   );
 }
 
-export function DioramaLand({ plots, paved, season, seed, night, rings = 0 }: {
-  plots: PlotView[]; paved: boolean; season: SeasonTheme; seed: string; night: number; rings?: number;
+export function DioramaLand({ plots, paved, season, seed, night, rings = 0, winter = false }: {
+  plots: PlotView[]; paved: boolean; season: SeasonTheme; seed: string; night: number; rings?: number; winter?: boolean;
 }) {
   // The little sky islets float beyond the rings of land.
   const out = islandReach(rings) / ISLAND_R;
-  const land = useMemo(() => makeLand(seed,ISLAND_R,9.7,season),[seed,season]);
+  const bank = useMemo(() => shoreline(ISLAND_R, seeded(seed)), [seed]);
+  const outerRing = RINGS[Math.min(RINGS.length, rings) - 1];
+  const surface = winter ? 'yuki' : season;
+  const land = useMemo(() => makeLand(seed, ISLAND_R, 9.7, surface), [seed, surface]);
   const paths = useMemo(() => makeDioramaPaths(plots, paved, seed),[seed,paved,plots]);
   return (
     <group name="Diorama Hanabira">
       <mesh name="Scogliera e prato" geometry={land} material={terrainMaterial} receiveShadow />
       <mesh name="Sentieri e pietre dei lotti" geometry={paths} material={botanicalMaterial} receiveShadow />
       <PlazaLights night={night} />
-      {season !== 'yuki' && <Meadow seed={seed} season={season} />}
-      <Falls angle={.57} radius={ISLAND_R} seed={seed} />
-      <Falls angle={3.98} radius={ISLAND_R} seed={seed+'-seconda'} small />
-      <SkyIslet seed={seed+'-a'} position={[-27*out,-4,5*out]} season={season} />
-      <SkyIslet seed={seed+'-b'} position={[7*out,2,-24*out]} season={season} small />
+      {surface !== 'yuki' && <Meadow seed={seed} season={surface} />}
+      <IslandFalls angle={.57} radius={outerRing ? outerRing.outer - .4 : fallsRadius(.57, bank)}
+        base={outerRing?.y ?? 0} seed={seed} night={night} winter={surface === 'yuki'} />
+      <IslandFalls angle={3.98} radius={outerRing ? outerRing.outer - .4 : fallsRadius(3.98, bank)}
+        base={outerRing?.y ?? 0} seed={seed + '-seconda'} night={night} winter={surface === 'yuki'} small />
+      <SkyIslet seed={seed+'-a'} position={[-27*out,-4,5*out]} season={surface} />
+      <SkyIslet seed={seed+'-b'} position={[7*out,2,-24*out]} season={surface} small />
       <DioramaClouds seed={seed+'-clouds'} />
-    </group>
-  );
-}
-
-function Falls({angle,radius,seed,small=false}:{angle:number;radius:number;seed:string;small?:boolean}) {
-  const foam = useRef<THREE.Group>(null);
-  const flowTime = useMemo(() => ({ value: 0 }), []);
-  const reducedMotion = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)'), []);
-  const width = small ? .91 : 2.18;
-  const height = small ? 5.5 : 7.25;
-  const waterfallMaterial = useMemo(() => {
-    const material = new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness: .38, metalness: .08, side: THREE.DoubleSide, emissive: '#63c7c4', emissiveIntensity: .18,
-    });
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.flowTime = flowTime;
-      shader.vertexShader = 'attribute vec2 flowUv; varying vec2 vFlowUv;\n' + shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nvFlowUv = flowUv;',
-      );
-      shader.fragmentShader = 'uniform float flowTime; varying vec2 vFlowUv;\n' + shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-        float across = vFlowUv.x * 18.0;
-        float lane = floor(across);
-        float offset = fract(sin(lane * 13.71) * 4375.12);
-        float along = fract(vFlowUv.y * 3.5 - flowTime * (0.8 + offset * 0.65) + offset);
-        float streak = smoothstep(0.12, 0.34, along) * (1.0 - smoothstep(0.4, 0.68, along));
-        float narrow = 1.0 - smoothstep(0.10, 0.38, abs(fract(across) - 0.5));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.99, 0.96), streak * narrow * 0.68);
-        `,
-      );
-    };
-    return material;
-  }, [flowTime]);
-  useEffect(() => () => waterfallMaterial.dispose(), [waterfallMaterial]);
-  const water = useMemo(() => {
-    const random = seeded(seed + '-ribbons');
-    const verts: number[] = [];
-    const colors: number[] = [];
-    const uv: number[] = [];
-    const paint = new THREE.Color();
-    const ribbons = 11;
-    const profile: [number, number][] = [[-1.55, .033], [-.38, .034], [.05, .038], [.43, -.24], [.69, -1.15], [.74, -height]];
-    // Adjacent ribbons use the same edge vertices so the sheet stays continuous.
-    const edges = Array.from({ length: ribbons + 1 }, (_, i) => {
-      const x = width * (i / ribbons - .5);
-      const sway = (random() - .5) * .12;
-      return profile.map(([z, y], step): Triple => [x + sway * step / (profile.length - 1), y, z]);
-    });
-    for (let i = 0; i < ribbons; i++) {
-      const left = edges[i]!;
-      const right = edges[i + 1]!;
-      paint.set(['#83c7c4', '#8ed3d3', '#a5d9d6', '#8bcfca'][i % 4]!);
-      for (let j = 0; j < profile.length - 1; j++) {
-        const a = left[j]!, b = right[j]!, c = right[j + 1]!, d = left[j + 1]!;
-        for (const p of [a, b, c, a, c, d]) {
-          verts.push(...p);
-          colors.push(paint.r, paint.g, paint.b);
-          uv.push(p[0] / width + .5, (-p[1] + p[2] * .22 + .34) / height);
-        }
-      }
-    }
-    const geometry = colorGeometry(verts, colors);
-    geometry.setAttribute('flowUv', new THREE.Float32BufferAttribute(uv, 2));
-    return geometry;
-  }, [height, seed, width]);
-  const droplets=useMemo(()=>{
-    const r=seeded(seed+'-foam');
-    return Array.from({length:12},()=>[(r()-.5)*width*1.12,r()*.63,(r()-.5)*.86] as Triple);
-  },[seed,width]);
-  useFrame((_, delta)=>{
-    if (reducedMotion.matches) return;
-    flowTime.value += Math.min(delta, .1);
-    if (!foam.current) return;
-    const pulse = Math.sin(flowTime.value * 2.4);
-    foam.current.position.y = -height + pulse * .16;
-    foam.current.scale.set(1.12 + pulse * .12, 1, 1.08 + pulse * .08);
-  });
-  return (
-    <group position={[Math.sin(angle)*(radius-.07),0,Math.cos(angle)*(radius-.07)]} rotation={[0,angle,0]} name="Cascata">
-      <mesh geometry={water} material={waterfallMaterial} />
-      <mesh position={[0,.034,-1.22]} scale={[width*.68,.064,.96]} material={waterMaterial}>
-        <sphereGeometry args={[1,13,7]} />
-      </mesh>
-      {Array.from({length:11},(_,i) => {
-        const a = Math.PI*.17+i*Math.PI*1.68/10;
-        return <mesh key={i} position={[Math.cos(a)*width*.68,.065,-1.22-Math.sin(a)*1.03]} scale={[.22,.115,.18]}>
-          <icosahedronGeometry args={[1,0]}/><meshStandardMaterial color={i%2 ? '#9fae9e' : '#879c8b'} />
-        </mesh>;
-      })}
-      <group ref={foam} position={[0,-height,.77]}>
-        {droplets.map((p,i)=>(
-          <mesh key={i} position={p} scale={[.24+(i%3)*.08,.085,.20]}>
-            <icosahedronGeometry args={[1,1]} /><meshStandardMaterial color={i%3===0 ? '#fffdf5' : '#c6edec'} roughness={.8} />
-          </mesh>
-        ))}
-      </group>
     </group>
   );
 }

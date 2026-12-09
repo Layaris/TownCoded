@@ -25,6 +25,9 @@ nuovo o rifatto di un oggetto in vendita, rigenerale con `node scripts/shop-thum
 | [x] | Carte da gioco del blackjack | `apps/web/public/assets/carte/` (SVG o PNG) | 52 carte e un dorso, stile hanafuda/carta di riso; con semi e valori vettoriali leggibili a 34 px | Claude, spendere Ki |
 | [x] | Pacco da consegna | `ambiente/delivery_parcel.glb` | Pacco legato con nastro, etichetta e sigillo. È proporzionato alle mani dello spirito durante il tragitto alla bacheca degli ordini. | Rifinitura del 2026-12-08 |
 | [x] | Terminale dello spirito al lavoro | `ambiente/work_terminal.glb` | Portatile in miniatura con tastiera e schermata accesa. Compare davanti allo spirito quando lavora da fermo. | Rifinitura del 2026-12-08 |
+| [x] | Botteghe dei mestieri | `botteghe/*.glb` | Fucina, scriptorium, biblioteca, atelier, osservatorio, torre di guardia e carretto. Insegne, lanterne, stendardi e fregi mostrano la crescita della bottega. | Rifinitura del 2026-12-09 |
+| [x] | Grande ciliegio della piazza | `ambiente/plaza_sakura.glb` | Rami scolpiti, radici, corda di paglia e fiori. La chioma diventa verde in estate e ramata in autunno. In inverno la neve si posa sui rami spogli. | Rifinitura del 2026-12-09 |
+| [x] | Sorgenti, cascate, scogliera e neve sulle case | `IslandFalls.tsx`, `DioramaRain.tsx`, `RoofSnow.ts` | Le cascate scorrono dal bordo esterno, con rocce e nebbiolina. La pioggia forma pozzanghere. La neve colora i tetti dettagliati e gli anelli di terra. | Rifinitura del 2026-12-09 |
 
 I due anelli sono esportati in scala di gioco (1 unità = 1 tile), centrati
 sull'origine dell'isola, con 16 e 24 punti `lot_01`, `lot_02`, ecc. Il loro

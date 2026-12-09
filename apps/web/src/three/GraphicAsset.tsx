@@ -7,6 +7,7 @@ import { MachiyaWindows } from './MachiyaLight';
 import { PetMotion } from './PetMotion';
 import { PondRipples } from './PondRipples';
 import { paletteFor } from './graphics';
+import { applyRoofSnow, roofMaterials } from './RoofSnow';
 
 export { GraphicAsset } from './GraphicAssetBoundary';
 
@@ -39,7 +40,9 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
       root.scale.setScalar(factor);
       root.position.copy(anchor).sub(new THREE.Vector3(center.x, source.min.y, center.z).multiplyScalar(factor));
     }
-    const palette = paletteFor(model);
+    const snowy = model.startsWith('home:') && model.endsWith(':snow');
+    const palette = paletteFor(snowy ? model.slice(0, -5) : model);
+    const roof = snowy ? roofMaterials(scene) : undefined;
     const materials: THREE.Material[] = [];
     const windows: { material: THREE.MeshStandardMaterial; order: number }[] = [];
     const lanterns: THREE.MeshStandardMaterial[] = [];
@@ -65,6 +68,11 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
         } else if (name === 'koi-pond-water') {
           child.updateWorldMatrix(true, false);
           water.expandByObject(child);
+        } else if (roof?.has(child.material)) {
+          const frost = child.material.clone();
+          applyRoofSnow(frost);
+          child.material = frost;
+          materials.push(frost);
         } else if (palette?.materials.includes(name)) {
           const tinted = child.material.clone();
           tinted.color.lerp(new THREE.Color(palette.color), 0.83);

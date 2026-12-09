@@ -1,0 +1,120 @@
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useFrame, useLoader } from '@react-three/fiber';
+import { Color, DoubleSide, Mesh, MeshStandardMaterial, Object3D, type InstancedMesh } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { SeasonTheme } from '@towncoded/shared';
+import { prepareAsset } from './Diorama';
+import { graphicAsset } from './graphics';
+import { SpiritEffectMesh } from './SpiritEffectMesh';
+import { useReducedMotion } from './useReducedMotion';
+import { seeded } from './voxel';
+
+const sceneUrl = graphicAsset('ambiente/plaza_sakura')!;
+const foliage: Record<'matsuri' | 'momiji', [Color, Color]> = {
+  matsuri: [new Color('#476e60'), new Color('#aec88a')],
+  momiji: [new Color('#a24e44'), new Color('#e9a75f')],
+};
+
+export function PlazaTree({ season, night }: { season: SeasonTheme; night: number }) {
+  const { scene } = useLoader(GLTFLoader, sceneUrl);
+  const model = useMemo(() => {
+    const root = prepareAsset(scene).clone(true);
+    const painted: MeshStandardMaterial[] = [];
+    root.name = 'Sakura della piazza';
+    root.traverse(part => {
+      if (!(part instanceof Mesh) || !(part.material instanceof MeshStandardMaterial)) return;
+      const material = part.material;
+      const crown = material.name === 'plaza-crown';
+      const blossoms = material.name === 'plaza-blossom';
+      const frost = material.name === 'plaza-frost';
+      part.visible = (!frost || season === 'yuki') && (!crown || season !== 'yuki') && (!blossoms || season === 'sakura');
+      part.castShadow = !blossoms;
+      part.receiveShadow = true;
+      if (crown && (season === 'matsuri' || season === 'momiji')) {
+        const [shade, highlight] = foliage[season];
+        const colored = material.clone();
+        colored.onBeforeCompile = (shader) => {
+          shader.uniforms.canopyShade = { value: shade };
+          shader.uniforms.canopyHighlight = { value: highlight };
+          shader.fragmentShader = 'uniform vec3 canopyShade, canopyHighlight;\n' + shader.fragmentShader.replace(
+            '#include <color_fragment>', `#include <color_fragment>
+            float lightness = smoothstep(.15,.78,dot(diffuseColor.rgb,vec3(.37,.49,.14)));
+            diffuseColor.rgb = mix(canopyShade,canopyHighlight,lightness);`,
+          );
+        };
+        part.material = colored;
+        painted.push(colored);
+      }
+    });
+    return { root, painted };
+  }, [scene, season]);
+  useEffect(() => () => model.painted.forEach(material => material.dispose()), [model]);
+  return (
+    <>
+      <primitive object={model.root} dispose={null} />
+      {(season === 'sakura' || season === 'momiji') && <CanopyDrift key={season} auburn={season === 'momiji'} night={night} />}
+    </>
+  );
+}
+
+const count = 28;
+function CanopyDrift({ auburn, night }: { auburn: boolean; night: number }) {
+  const mesh = useRef<InstancedMesh>(null);
+  const motion = useReducedMotion();
+  const clock = useRef(0);
+  const stillFrame = useRef(false);
+  const model = useMemo(() => {
+    const leaf = new SpiritEffectMesh(), pigment = new Color('white');
+    const root: [number, number, number] = [-.14, -.018, 0];
+    const tip: [number, number, number] = [.14, .018, 0];
+    const vein: [number, number, number] = [.012, .02, 0];
+    const width = auburn ? .10 : .077;
+    leaf.triangle(root, [0, -.007, width], vein, pigment);
+    leaf.triangle(vein, [0, -.007, width], tip, pigment);
+    leaf.triangle(root, vein, [.02, 0, -width], pigment);
+    leaf.triangle(vein, tip, [.02, 0, -width], pigment);
+    return leaf.build();
+  }, [auburn]);
+  const winds = useMemo(() => {
+    const random = seeded('canopy-petals');
+    return Array.from({ length: count }, (_, i) => ({
+      azimuth: random() * Math.PI * 2, drift: .65 + random() * .4, phase: (i + random() * .82) / count,
+      scale: .62 + random() * .78, center: 1.3 + random() * 2.8,
+    }));
+  }, []);
+  const brush = useMemo(() => new Object3D(), []);
+  useLayoutEffect(() => {
+    const instances = mesh.current;
+    if (!instances) return;
+    const color = new Color();
+    const blooms = auburn ? ['#b47b47', '#e9a86b', '#daa058'] : ['#e9a3b8', '#f5c3c9', '#f1d4c8'];
+    for (let i = 0; i < count; i++) instances.setColorAt(i, color.set(blooms[i % blooms.length]!));
+    if (instances.instanceColor) instances.instanceColor.needsUpdate = true;
+  }, [auburn]);
+  useFrame((_, delta) => {
+    const instances = mesh.current;
+    if (!instances || (motion && stillFrame.current)) return;
+    stillFrame.current = motion;
+    if (!motion) clock.current += Math.min(delta, .08);
+    const t = clock.current;
+    for (let i = 0; i < count; i++) {
+      const asset = winds[i]!;
+      const phase = (asset.phase + .095 * t * asset.drift) % 1;
+      const bearing = asset.azimuth + .87 * phase;
+      const radius = asset.center + phase * .67;
+      brush.position.set(
+        radius * Math.cos(bearing) + .23 * Math.sin(i + phase * 11.1),
+        5.91 - phase * 5.73,
+        radius * Math.sin(bearing) + .36 * Math.sin(i / 2 + phase * 9.1),
+      );
+      brush.rotation.set(i + 6 * phase, 13 * phase, i / 4 + Math.sin(phase * 17) * .60);
+      brush.scale.setScalar(asset.scale * Math.max(.01, Math.min(1, phase * 14, (1 - phase) * 17)));
+      brush.updateMatrix();
+      instances.setMatrixAt(i, brush.matrix);
+    }
+    instances.instanceMatrix.needsUpdate = true;
+  });
+  return <instancedMesh ref={mesh} name="Petali della chioma" args={[model, undefined, count]} frustumCulled={false} raycast={() => null}>
+    <meshStandardMaterial side={DoubleSide} roughness={1} emissive={auburn ? '#e89a5a' : '#f6b2be'} emissiveIntensity={.08 + night * .19} />
+  </instancedMesh>;
+}

@@ -7,6 +7,15 @@ export const PLAZA_R = 6.2;
 export const PLOT_RING_R = 11;
 export const PLOT_HALF = 2.6;
 
+/** The jagged edge shared by the island mesh and the district map. */
+export function shoreline(radius: number, random: () => number) {
+  return Array.from({ length: 48 }, (_, i) => {
+    const a = (Math.PI * 2 * i) / 48;
+    const bump = Math.cos(3 * a + .4) * .039 + Math.cos(7 * a + 1.1) * .022;
+    return { a, d: radius * (1 + bump + (random() - .5) * .052) };
+  });
+}
+
 export interface Placement {
   x: number;
   z: number;
