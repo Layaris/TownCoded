@@ -28,8 +28,8 @@ export interface Placement {
  * sit at these radii, every `step` degrees from 15°; on ring 2 three anchors hold the ring's public buildings.
  */
 export const RINGS = [
-  { radius: 25, step: 22.5, spots: 16, inner: 17.13, outer: 30.42, y: -0.045, buildings: [2, 7, 12] },
-  { radius: 37.45, step: 15, spots: 24, inner: 29.35, outer: 43.3, y: -0.09, buildings: [] as number[] },
+  { radius: 25, lane: 20.8, step: 22.5, spots: 16, inner: 17.13, outer: 30.42, y: -0.045, buildings: [2, 7, 12] },
+  { radius: 37.45, lane: 33.2, step: 15, spots: 24, inner: 29.35, outer: 43.3, y: -0.09, buildings: [] as number[] },
 ] as const;
 
 /** The ring buildings, in the order of `RINGS[0].buildings`. */

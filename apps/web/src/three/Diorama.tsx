@@ -137,7 +137,7 @@ function fallsRadius(angle: number, coast: ReturnType<typeof shoreline>) {
   return THREE.MathUtils.lerp(coast[step]!.d, coast[(step + 1) % coast.length]!.d, i - step) - .4;
 }
 
-function makeLand(seed: string, radius: number, depth: number, season: SeasonTheme) {
+export function makeLand(seed: string, radius: number, depth: number, season: SeasonTheme) {
   const r = seeded(seed);
   const coast = shoreline(radius, r);
   const points = coast.length;
@@ -190,7 +190,7 @@ function makeLand(seed: string, radius: number, depth: number, season: SeasonThe
   return colorGeometry(vertices,colors);
 }
 
-function combinedPaint(parts: {geometry: THREE.BufferGeometry; color: string}[]) {
+export function combinedPaint(parts: {geometry: THREE.BufferGeometry; color: string}[]) {
   const colors = new THREE.Color();
   const geometries = parts.map(({geometry,color}) => {
     const nonIndexed = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -313,6 +313,7 @@ function Meadow({ seed, season }: { seed: string; season: SeasonTheme }) {
     }
     return colorGeometry(positions, colors);
   }, [seed, season]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
   return (
     <mesh name="Diorama meadow" geometry={geometry} receiveShadow>
       <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={1} />
@@ -336,6 +337,7 @@ function PlazaLights({ night }: { night: number }) {
     }));
     return { stone: combinedPaint(stoneParts), glass: combinedPaint(glassParts) };
   }, []);
+  useEffect(() => () => { stone.dispose(); glass.dispose(); }, [stone, glass]);
   return (
     <group name="Plaza path lights">
       <mesh geometry={stone} material={botanicalMaterial} receiveShadow raycast={() => {}} />
@@ -365,6 +367,8 @@ export function DioramaLand({ plots, paved, season, seed, night, rings = 0, wint
   const surface = winter ? 'yuki' : season;
   const land = useMemo(() => makeLand(seed, ISLAND_R, 9.7, surface), [seed, surface]);
   const paths = useMemo(() => makeDioramaPaths(plots, paved, seed),[seed,paved,plots]);
+  useEffect(() => () => land.dispose(), [land]);
+  useEffect(() => () => paths.dispose(), [paths]);
   return (
     <group name="Diorama Hanabira">
       <mesh name="Scogliera e prato" geometry={land} material={terrainMaterial} receiveShadow />
@@ -384,6 +388,7 @@ export function DioramaLand({ plots, paved, season, seed, night, rings = 0, wint
 
 function SkyIslet({ seed, position, season, small=false }:{seed:string;position:Triple;season:SeasonTheme;small?:boolean}) {
   const rock = useMemo(()=>makeLand(seed,small?3.4:4.65,small?3.8:5,season),[seed,season,small]);
+  useEffect(() => () => rock.dispose(), [rock]);
   return (
     <group position={position} name="Isolotto di sfondo">
       <mesh geometry={rock} material={terrainMaterial} receiveShadow />

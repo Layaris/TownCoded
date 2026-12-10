@@ -75,6 +75,7 @@ function CanopyDrift({ auburn, night }: { auburn: boolean; night: number }) {
     leaf.triangle(vein, tip, [.02, 0, -width], pigment);
     return leaf.build();
   }, [auburn]);
+  useEffect(() => () => model.dispose(), [model]);
   const winds = useMemo(() => {
     const random = seeded('canopy-petals');
     return Array.from({ length: count }, (_, i) => ({

@@ -170,6 +170,8 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Rebuilt eight aura meshes and five trails, added day and night previews, and polished the aquarium, fishing, garden and mobile island controls.
 - [x] Detailed workshops, a seasonal plaza tree, new falls and cliff layers, wet and snowy scenery, a coastline-based district map and a lighter mobile homepage.
 
+- [x] Rebuilt the public landmarks, ring courtyards, sky ferry and event props, plus the three April 2027 edition models. Added seasonal weather across the rings, clearer camera arrivals, a 2D view for devices without WebGL, and cheaper mobile spirit rendering.
+
 ## Phase 3 — Operations
 
 - [x] Anomaly detection for signals (24/7 patterns, identical durations)

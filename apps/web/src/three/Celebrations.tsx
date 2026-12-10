@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { glowTexture } from './voxel';
@@ -34,6 +34,7 @@ function Burst({ index, at, until, night }: { index: number; at: THREE.Vector3; 
     () => new THREE.PointsMaterial({ size: 0.55, map: glowTexture(), transparent: true, depthWrite: false, opacity: 0, color: COLORS[index % COLORS.length] }),
     [index],
   );
+  useEffect(() => () => { geometry.dispose(); material.dispose(); }, [geometry, material]);
   material.blending = night > 0.5 ? THREE.AdditiveBlending : THREE.NormalBlending;
   material.size = night > 0.5 ? 0.6 : 1.1;
 

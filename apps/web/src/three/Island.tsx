@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Billboard, Html, Sparkles } from '@react-three/drei';
+import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, familiarFor, familiarStage, type FamiliarGuest, type IslandEvent, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
 import { DECOR_SPOTS, bannerParts, decorParts, eventParts, familiarParts, gardenParts, homeParts, penParts, petParts, snowCap, treeParts, workParts } from './models';
@@ -11,11 +11,16 @@ import { detailedGraphics } from './graphics';
 import { LanternPool } from './MachiyaLight';
 import { GraphicAsset } from './GraphicAsset';
 import { RingLands } from './Rings';
+import { RingGardens } from './RingGardens';
 import { thatchedHut } from './thatchedHut';
 import { V, glowMaterial, glowTexture, seeded, type Part } from './voxel';
 import { Vox } from './Vox';
 import { Workshop } from './Workshop';
 import { PlazaTree } from './PlazaTree';
+import { Landmark } from './Landmarks';
+import { useReducedMotion } from './useReducedMotion';
+import { HorizonVillage } from './HorizonVillage';
+import { ConstructionMarker } from './ConstructionMarker';
 import { Hint } from '../components/Hint';
 import { strings } from '../i18n';
 
@@ -63,6 +68,7 @@ interface IslandProps {
 
 export function Island({ residents, ascension, rings = 0, plots, completed, work, season, night, lang, seed, showLabels, compact = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
   const done = useMemo(() => new Set(completed), [completed]);
+  const surface = snowy ? 'yuki' : season;
   const plotKey = plots.map((p) => `${p.slot}:${p.color}`).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const stablePlots = useMemo(() => plots, [plotKey]);
@@ -72,8 +78,9 @@ export function Island({ residents, ascension, rings = 0, plots, completed, work
       {detailedGraphics
         ? <DioramaLand season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} night={night} rings={rings} winter={snowy} />
         : <Terrain season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} />}
-      <RingLands rings={rings} season={snowy ? 'yuki' : season} />
-      <GreatTree season={snowy ? 'yuki' : season} night={night} />
+      <RingLands rings={rings} season={surface} night={night} />
+      {detailedGraphics && rings > 0 && <RingGardens rings={rings} season={surface} seed={seed} paved={done.has('stone_paths')} />}
+      <GreatTree season={surface} night={night} />
       <Scenery season={season} seed={seed} />
       {plots.map((p) => (
         <Plot
@@ -89,23 +96,25 @@ export function Island({ residents, ascension, rings = 0, plots, completed, work
           guests={guests.filter((g) => g.slot === p.slot)}
         />
       ))}
-      <Works done={done} night={night} rings={rings} />
-      {work && <Construction work={work} lang={lang} showLabel={showLabels && !compact} rings={rings} />}
+      <Works done={done} night={night} rings={rings} snowy={snowy} />
+      {work && <Construction work={work} lang={lang} showLabel={showLabels && !compact} rings={rings} night={night} snowy={snowy} />}
       {ascension > 0 && <Ascension level={ascension} reach={islandReach(rings)} />}
       {banners.map((b, i) => {
         const at = polar(45 + (i - 1) * 25, 7.9); // in front of the default camera, between the lanterns
         return <Vox key={b.tag} model={`banner:${b.color}`} parts={() => bannerParts(b.color)} position={[at.x, 0, at.z]} rotation={[0, at.ry, 0]} scale={1.6} />;
       })}
-      {event && <EventScene event={event} />}
+      {event && <EventScene event={event} night={night} snowy={snowy} />}
     </group>
   );
 }
 
 /** Surprise events: petals fall over the whole island, or a stall / the travelling spirit appears in the plaza. */
-function EventScene({ event }: { event: IslandEvent }) {
+function EventScene({ event, night, snowy }: { event: IslandEvent; night: number; snowy: boolean }) {
+  const reducedMotion = useReducedMotion();
   const stall = polar(70, 4.6);
   const traveler = polar(200, 4.8);
   if (event.kind === 'petals') {
+    if (reducedMotion) return null;
     return (
       <>
         <Sparkles count={320} scale={[ISLAND_R * 1.6, 12, ISLAND_R * 1.6]} position={[0, 6, 0]} size={16} speed={0.35} color="#ff9fbf" />
@@ -113,11 +122,15 @@ function EventScene({ event }: { event: IslandEvent }) {
       </>
     );
   }
-  const at = event.kind === 'night_market' ? stall : traveler;
+  const kind = event.kind;
+  const at = kind === 'night_market' ? stall : traveler;
   return (
     <group position={[at.x, 0, at.z]} rotation={[0, at.ry, 0]}>
-      <Vox model={`event:${event.kind}`} parts={() => eventParts(event.kind as 'night_market' | 'traveler')} />
-      <Sparkles count={18} scale={[2.4, 2.4, 2.4]} position={[0, 1.4, 0]} size={4} speed={0.5} color={event.kind === 'night_market' ? '#ffd166' : '#b9a7ff'} />
+      <Landmark id={kind} night={night} snowy={snowy}
+        fallback={<Vox original model={`event:${kind}`} parts={() => eventParts(kind)} />} />
+      {detailedGraphics && <LanternPool at={[0, .028, .81]} night={night} width={kind === 'night_market' ? 2.5 : 1.6} />}
+      {!reducedMotion && <Sparkles count={kind === 'night_market' ? 12 : 8} scale={[2.4, 2, 2.05]}
+        position={[0, 1.5, 0]} size={3.25} speed={.38} color={kind === 'night_market' ? '#ffd58c' : '#cbbbdc'} />}
     </group>
   );
 }
@@ -199,7 +212,7 @@ export function Plot({
   showLabel,
   showName = true,
   onHome,
-  snowy,
+  snowy = false,
   guests = [],
 }: {
   plot: PlotView;
@@ -266,7 +279,7 @@ export function Plot({
         </sprite>
       )}
       {resident?.working && <WorkSmoke at={home} />}
-      {plot.build && <HomeSite at={home} ry={place.ry} build={plot.build} showLabel={showLabel && showName} />}
+      {plot.build && <HomeSite at={home} ry={place.ry} build={plot.build} showLabel={showLabel && showName} night={night} snowy={snowy} />}
       {(plot.sets?.length ?? 0) > 0 && <SetOrbs at={home} colors={plot.sets!.map((s) => COLLECTION_BY_ID.get(s)?.color ?? '#ffffff')} />}
       {plot.spotlight && <Spotlight at={home} />}
       {guests.length > 0 && <GuestFamiliars slot={plot.slot} ry={place.ry} guests={guests} showLabel={showLabel} />}
@@ -299,7 +312,7 @@ export function Plot({
           </div>
         </Html>
       )}
-      {plot.islet && <FlyingIslet slot={plot.slot} ry={place.ry} season={season} night={night} decor={plot.decor.filter((d) => d.spot >= RULES.islet.firstSpot)} />}
+      {plot.islet && <FlyingIslet slot={plot.slot} ry={place.ry} season={snowy ? 'yuki' : season} night={night} decor={plot.decor.filter((d) => d.spot >= RULES.islet.firstSpot)} />}
       {plot.decor.filter((d) => d.spot < RULES.islet.firstSpot).map((d) => {
         const spot = DECOR_SPOTS[d.spot] ?? DECOR_SPOTS[0]!;
         const pos = plotToWorld(plot.slot, spot[0], spot[1]);
@@ -328,7 +341,8 @@ export function Plot({
                 <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} />
               </Beckoning>
             ) : (
-              <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} position={pos} rotation={[0, place.ry, 0]} scale={scale} night={night} />
+              <Vox model={`decor:${d.item}:${snowy ? 'yuki' : season}`} parts={() => decorParts(d.item, snowy ? 'yuki' : season)}
+                position={pos} rotation={[0, place.ry, 0]} scale={scale} night={night} />
             )}
             {(stoneLantern || twinLantern || (detailedGraphics && d.item === 'golden_lantern')) && (
               <LanternPool at={[pos.x, .024, pos.z]} night={night} width={stoneLantern || twinLantern ? 1.52 : 2.15} />
@@ -355,27 +369,32 @@ export function Plot({
 }
 
 /** A home under construction: scaffolding that rises with every finished task, and its progress. */
-function HomeSite({ at, ry, build, showLabel }: { at: THREE.Vector3; ry: number; build: { tier: number; done: number; need: number }; showLabel: boolean }) {
+function HomeSite({ at, ry, build, showLabel, night, snowy }: {
+  at: THREE.Vector3; ry: number; build: { tier: number; done: number; need: number }; showLabel: boolean; night: number; snowy: boolean;
+}) {
   const pct = Math.min(1, build.done / Math.max(1, build.need));
-  // Height in voxels grows in steps, so the scaffold model is shared between plots.
   const h = 6 + Math.round(pct * 10) * 2;
+  const scale = h * V / 1.75;
   return (
     <group position={[at.x, 0, at.z]} rotation={[0, ry, 0]}>
-      <Vox
-        model={`home-scaffold:${h}`}
-        parts={() => {
-          const parts: [number, number, number, number, number, number, string][] = [];
-          for (const x of [-9, 9]) for (const z of [-8, 8]) parts.push([x - 0.4, 0, z - 0.4, 0.8, h, 0.8, '#c49a50']);
-          for (let y = 4; y < h; y += 4) {
-            parts.push([-9, y, -8.4, 18, 0.5, 0.8, '#a0703c']);
-            parts.push([-9, y, 7.6, 18, 0.5, 0.8, '#a0703c']);
-          }
-          parts.push([7, 0, 9, 3, 1.5, 2, '#d8b46a'], [7.4, 1.5, 9.3, 2.2, 1, 1.4, '#c49a50']);
-          return parts;
-        }}
-      />
-      {/* The symbol floats well above the label, so both stay visible. */}
-      <BuildProgress y={(h + 2) * V + 1.5} pct={pct} />
+      <group scale-y={scale}>
+        <Landmark id="home_scaffold" night={night} snowy={snowy} fallback={
+          <Vox original scale-y={1 / scale}
+            model={`home-scaffold:${h}`}
+            parts={() => {
+              const parts: [number, number, number, number, number, number, string][] = [];
+              for (const x of [-9, 9]) for (const z of [-8, 8]) parts.push([x - 0.4, 0, z - 0.4, 0.8, h, 0.8, '#c49a50']);
+              for (let y = 4; y < h; y += 4) {
+                parts.push([-9, y, -8.4, 18, 0.5, 0.8, '#a0703c']);
+                parts.push([-9, y, 7.6, 18, 0.5, 0.8, '#a0703c']);
+              }
+              parts.push([7, 0, 9, 3, 1.5, 2, '#d8b46a'], [7.4, 1.5, 9.3, 2.2, 1, 1.4, '#c49a50']);
+              return parts;
+            }}
+          />
+        } />
+      </group>
+      <ConstructionMarker y={(h + 2) * V + (showLabel ? .62 : .34)} ratio={pct} />
       {showLabel && (
         <Html position={[0, (h + 2) * V, 0]} zIndexRange={[14, 0]} style={{ pointerEvents: 'none' }}>
           <div className="label3d">
@@ -385,63 +404,6 @@ function HomeSite({ at, ry, build, showLabel }: { at: THREE.Vector3; ry: number;
           </div>
         </Html>
       )}
-    </group>
-  );
-}
-
-/**
- * Always-visible construction symbol over a home being built: a progress bar that faces the camera,
- * a little crane hook that swings, and a blinking work light.
- */
-function BuildProgress({ y, pct }: { y: number; pct: number }) {
-  const hook = useRef<THREE.Group>(null);
-  const light = useRef<THREE.SpriteMaterial>(null);
-  useFrame(() => {
-    const t = performance.now() / 1000;
-    if (hook.current) hook.current.rotation.z = Math.sin(t * 1.6) * 0.25;
-    if (light.current) light.current.opacity = 0.35 + (Math.sin(t * 5) > 0 ? 0.5 : 0);
-  });
-  const w = 2.2;
-  return (
-    <group position={[0, y, 0]} scale={1.25}>
-      <Billboard>
-        <mesh position={[0, 0, -0.01]}>
-          <planeGeometry args={[w + 0.12, 0.34]} />
-          <meshBasicMaterial color="#2b2000" transparent opacity={0.8} depthWrite={false} />
-        </mesh>
-        <mesh position={[(-w / 2) * (1 - pct), 0, 0]}>
-          <planeGeometry args={[Math.max(0.02, w * pct), 0.22]} />
-          <meshBasicMaterial color="#ffd166" depthWrite={false} />
-        </mesh>
-        {[0.25, 0.5, 0.75].map((k) => (
-          <mesh key={k} position={[-w / 2 + w * k, 0, 0.01]}>
-            <planeGeometry args={[0.03, 0.22]} />
-            <meshBasicMaterial color="#2b2000" transparent opacity={0.6} depthWrite={false} />
-          </mesh>
-        ))}
-      </Billboard>
-      {/* Crane arm with a swinging hook above the bar. */}
-      <mesh position={[0.2, 0.75, 0]}>
-        <boxGeometry args={[1.8, 0.08, 0.08]} />
-        <meshStandardMaterial color="#f2a900" />
-      </mesh>
-      <mesh position={[-0.7, 0.45, 0]}>
-        <boxGeometry args={[0.08, 0.7, 0.08]} />
-        <meshStandardMaterial color="#f2a900" />
-      </mesh>
-      <group ref={hook} position={[0.9, 0.75, 0]}>
-        <mesh position={[0, -0.22, 0]}>
-          <boxGeometry args={[0.02, 0.44, 0.02]} />
-          <meshStandardMaterial color="#444" />
-        </mesh>
-        <mesh position={[0, -0.48, 0]}>
-          <boxGeometry args={[0.16, 0.12, 0.16]} />
-          <meshStandardMaterial color="#c49a50" />
-        </mesh>
-      </group>
-      <sprite position={[-0.7, 0.85, 0]} scale={[0.5, 0.5, 1]}>
-        <spriteMaterial ref={light} map={glowTexture()} color="#ff9f1c" transparent depthWrite={false} blending={THREE.AdditiveBlending} />
-      </sprite>
     </group>
   );
 }
@@ -743,48 +705,61 @@ function Pet({ id, home, age, night = 0, rare = null }: { id: string; home: THRE
   );
 }
 
-function Works({ done, night, rings }: { done: Set<string>; night: number; rings: number }) {
+const publicWorks = ['well', 'notice_board', 'shrine', 'ramen_alley', 'onsen', 'arcade_hall', 'great_torii', 'sky_pagoda', 'sky_bridge'] as const;
+
+function Works({ done, night, rings, snowy }: { done: Set<string>; night: number; rings: number; snowy: boolean }) {
   return (
     <group>
       {done.has('paper_lanterns') &&
         LANTERN_POSTS.map((p, i) => (
           <group key={i} position={[p.x, 0, p.z]} rotation={[0, p.ry, 0]}>
-            <Vox model="work:paper_lantern_post" parts={() => workParts('paper_lantern_post')} />
-            {detailedGraphics && <LanternPool at={[.28, .026, 0]} night={night} />}
-            {night > 0.25 && (
-              <sprite position={[2.2 * V, 8 * V, 0]} scale={[2.4, 2.4, 1]}>
-                <spriteMaterial map={glowTexture()} color="#ff9a5b" transparent opacity={0.7 * night} depthWrite={false} blending={THREE.AdditiveBlending} />
+            <Landmark id="lantern_post" night={night} snowy={snowy}
+              fallback={<Vox original model="work:paper_lantern_post" parts={() => workParts('paper_lantern_post')} />} />
+            {detailedGraphics && <LanternPool at={[.271, .026, 0]} night={night} />}
+            {night > .25 && (
+              <sprite position={[.271, .90, 0]} scale={[2.1, 2.1, 1]}>
+                <spriteMaterial map={glowTexture()} color="#ffad70" transparent opacity={.56 * night} depthWrite={false} blending={THREE.AdditiveBlending} />
               </sprite>
             )}
           </group>
         ))}
-      {['well', 'notice_board', 'shrine', 'ramen_alley', 'onsen', 'arcade_hall', 'great_torii', 'sky_pagoda', 'sky_bridge'].map((id) => {
+      {publicWorks.map(id => {
         if (!done.has(id)) return null;
-        const p = id === 'sky_bridge' ? workPlace(id, rings) : WORK_PLACES[id]!;
-        return <Vox key={id} model={`work:${id}`} parts={() => workParts(id)} position={[p.x, p.y ?? 0, p.z]} rotation={[0, p.ry, 0]} />;
+        const p = workPlace(id, rings);
+        return (
+          <group key={id} position={[p.x, p.y ?? 0, p.z]} rotation={[0, p.ry, 0]}>
+            <Landmark id={id} night={night} snowy={snowy}
+              fallback={<Vox original model={`work:${id}`} parts={() => workParts(id)} />} />
+            {detailedGraphics && id === 'shrine' && <LanternPool at={[0, .03, 1.36]} night={night} width={2.6} strength={.77} />}
+            {detailedGraphics && id === 'ramen_alley' && <>
+              <LanternPool at={[.13, .03, .83]} night={night} width={1.68} strength={.67} />
+              <LanternPool at={[1.82, .03, .83]} night={night} width={1.68} strength={.67} />
+            </>}
+            {id === 'onsen' && <Steam />}
+          </group>
+        );
       })}
-      {done.has('onsen') && <Steam at={WORK_PLACES.onsen!} />}
     </group>
   );
 }
 
-function Steam({ at }: { at: { x: number; z: number } }) {
+function Steam() {
   const ref = useRef<THREE.Group>(null);
-  useFrame(() => {
-    const t = performance.now() / 1000;
-    ref.current?.children.forEach((c, i) => {
-      const k = (t * 0.25 + i / 6) % 1;
-      c.position.set(Math.sin(i * 2.1) * 0.8, 0.3 + k * 2.2, Math.cos(i * 1.7) * 0.6);
-      const m = (c as THREE.Sprite).material as THREE.SpriteMaterial;
-      m.opacity = 0.35 * (1 - k);
-      c.scale.setScalar(0.8 + k * 1.6);
+  const reducedMotion = useReducedMotion();
+  useFrame(({ clock }) => {
+    const t = reducedMotion ? 1.4 : clock.elapsedTime;
+    ref.current?.children.forEach((cloud, i) => {
+      const phase = (t * .17 + i / 5) % 1;
+      cloud.position.set(Math.sin(i * 2.1) * .69 + phase * .4, .32 + phase * 1.49, Math.cos(i * 1.7) * .39);
+      (cloud as THREE.Sprite).material.opacity = Math.sin(phase * Math.PI) * .19;
+      cloud.scale.setScalar(.49 + phase * 1.23);
     });
   });
   return (
-    <group ref={ref} position={[at.x, 0, at.z]}>
-      {Array.from({ length: 6 }, (_, i) => (
-        <sprite key={i}>
-          <spriteMaterial map={glowTexture()} color="#ffffff" transparent depthWrite={false} />
+    <group ref={ref}>
+      {Array.from({ length: 5 }, (_, i) => (
+        <sprite key={i} raycast={() => {}}>
+          <spriteMaterial map={glowTexture()} color="#dfe8eb" transparent opacity={0} depthWrite={false} />
         </sprite>
       ))}
     </group>
@@ -792,28 +767,32 @@ function Steam({ at }: { at: { x: number; z: number } }) {
 }
 
 /** Scaffolding where the island's current public work is being built. */
-function Construction({ work, lang, showLabel, rings }: { work: WorkView; lang: 'en' | 'it'; showLabel: boolean; rings: number }) {
+function Construction({ work, lang, showLabel, rings, night, snowy }: {
+  work: WorkView; lang: 'en' | 'it'; showLabel: boolean; rings: number; night: number; snowy: boolean;
+}) {
   const hint = strings(lang).worksUi.workHint(work.cost);
   const p = workPlace(work.id, rings);
   const pct = Math.min(100, Math.floor((work.funded / work.cost) * 100));
   const def = WORK_BY_ID.get(work.id);
   const h = 4 + Math.floor((pct / 100) * 10);
+  const scaffoldHeight = .50 + h / 21;
   return (
     <group position={[p.x, p.y ?? 0, p.z]} rotation={[0, p.ry, 0]}>
       {work.id !== 'stone_paths' && work.id !== 'paper_lanterns' && (
-        <Vox
-          model={`scaffold:${h}`}
-          parts={() => {
-            const parts: [number, number, number, number, number, number, string][] = [];
-            for (const x of [-6, 6]) for (const z of [-5, 5]) parts.push([x - 0.4, 0, z - 0.4, 0.8, h, 0.8, '#c49a50']);
-            for (let y = 3; y < h; y += 3) {
-              parts.push([-6, y, -5.4, 12, 0.5, 0.8, '#a0703c']);
-              parts.push([-6, y, 4.6, 12, 0.5, 0.8, '#a0703c']);
-            }
-            parts.push([-4, 0, -3, 8, 1.2, 6, '#9a9a92']);
-            return parts;
-          }}
-        />
+        <group scale-y={scaffoldHeight}>
+          <Landmark id="scaffold" night={night} snowy={snowy} fallback={
+            <Vox original scale-y={1 / scaffoldHeight} model={`public-scaffold:${h}`} parts={() => {
+              const parts: Part[] = [];
+              for (const x of [-6, 6]) for (const z of [-5, 5]) parts.push([x - .4, 0, z - .4, .8, h, .8, '#c49a50']);
+              for (let y = 3; y < h; y += 3) {
+                parts.push([-6, y, -5.4, 12, .5, .8, '#a0703c']);
+                parts.push([-6, y, 4.6, 12, .5, .8, '#a0703c']);
+              }
+              parts.push([-4, 0, -3, 8, 1.2, 6, '#9a9a92']);
+              return parts;
+            }} />
+          } />
+        </group>
       )}
       {showLabel && (
         <Html position={[0, (h + 4) * V, 0]} zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
@@ -830,15 +809,18 @@ function Construction({ work, lang, showLabel, rings }: { work: WorkView; lang: 
 }
 
 /** Small decorative copies of the other islands, floating far away. */
-export function DistantIsland({ position, name, population, active, onClick, season }: { position: [number, number, number]; name: string; population: number; active: boolean; onClick: () => void; season: SeasonTheme }) {
+export function DistantIsland({ id, position, name, population, onClick, season, night }: {
+  id: number; position: [number, number, number]; name: string; population: number; onClick: () => void; season: SeasonTheme; night: number;
+}) {
   const ref = useRef<THREE.Group>(null);
-  useFrame(() => {
-    if (ref.current) ref.current.position.y = position[1] + Math.sin(performance.now() / 1600 + position[0]) * 0.6;
+  const reducedMotion = useReducedMotion();
+  useFrame(({ clock }) => {
+    if (ref.current) ref.current.position.y = position[1] + (reducedMotion ? 0 : Math.sin(clock.elapsedTime * .63 + id) * .45);
   });
   const top = season === 'yuki' ? '#eef3fa' : '#7ccf6a';
   return (
     <group ref={ref} position={position} onClick={(e) => (e.stopPropagation(), onClick())}>
-      <Vox
+      {detailedGraphics ? <HorizonVillage id={id} population={population} season={season} night={night} /> : <Vox
         model={`mini-island:${season}`}
         parts={() => {
           const p: [number, number, number, number, number, number, string][] = [];
@@ -852,9 +834,9 @@ export function DistantIsland({ position, name, population, active, onClick, sea
         }}
         scale={2}
         castShadow={false}
-      />
-      <Html position={[0, 9, 0]} center zIndexRange={[10, 0]}>
-        <button className={`chip`} style={{ cursor: 'pointer', borderColor: active ? '#ff8fb1' : undefined }} onClick={onClick}>
+      />}
+      <Html position={[0, detailedGraphics ? 4 : 9, 0]} center zIndexRange={[10, 0]}>
+        <button className="chip" style={{ cursor: 'pointer' }} onClick={onClick}>
           {name} · {population}
         </button>
       </Html>

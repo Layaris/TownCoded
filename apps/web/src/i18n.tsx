@@ -140,6 +140,8 @@ const en = {
   world: {
     residents: 'Residents',
     cameraViews: 'Island views',
+    illustratedIsland: 'Illustrated island view',
+    openIslandHouse: (name: string) => `Visit the home of ${name}`,
     panorama: 'Panorama',
     houses: 'Houses',
     news: 'Island news',
@@ -2081,6 +2083,8 @@ const it: Dict = {
   world: {
     residents: 'Residenti',
     cameraViews: 'Inquadrature dell’isola',
+    illustratedIsland: 'Vista illustrata dell’isola',
+    openIslandHouse: (name: string) => `Visita la casa di ${name}`,
     panorama: 'Panorama',
     houses: 'Case',
     news: 'Notizie dell’isola',

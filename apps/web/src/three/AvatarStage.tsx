@@ -10,6 +10,8 @@ import { AuraPreviewPedestal } from './AuraPreviewPedestal';
 import { PreviewLighting } from './PreviewLighting';
 import { useReducedMotion } from './useReducedMotion';
 import { Vox } from './Vox';
+import { GraphicAsset } from './GraphicAssetBoundary';
+import { PortraitFallback } from './PreviewFallback';
 
 const portraitCenter = new THREE.Vector3();
 
@@ -56,52 +58,54 @@ export function AvatarStage({ look, outfit = null, head = null, accessory = null
     [look, outfit, head, accessory, aura, trail, level, name],
   );
   return (
-    <Canvas shadows dpr={[1, 1.5]} gl={{ preserveDrawingBuffer: true }} camera={{ fov: 26, position: framedEffect ? [2.4, 1.76, 8.4] : detailedGraphics ? [2.16, 1.62, 7.65] : [0, 1.5, 8.2] }} onCreated={({ camera }) => camera.lookAt(0, 0.35, 0)}>
-      {framedEffect && <EffectFit />}
-      <Suspense fallback={null}>
-        {detailedGraphics ? (
-          <>
-            <PreviewLighting shadows night={framedEffect && night} />
-            <group position={[0, -.75, 0]}>
-              <Character agent={agent} target={portraitCenter} showLabel={false} now={0} preview />
-              {effectStudio ? (
-                <AuraPreviewPedestal night={night} />
-              ) : (
-                <>
-                  <mesh position={[0, -.065, 0]} receiveShadow>
-                    <cylinderGeometry args={[1.04, 1.07, .13, 40]} />
-                    <meshStandardMaterial color="#9ab680" roughness={.9} />
-                  </mesh>
-                  <mesh position={[0, -.223, 0]}>
-                    <cylinderGeometry args={[1.07, 1.12, .19, 40]} />
-                    <meshStandardMaterial color="#a88d76" roughness={.91} />
-                  </mesh>
-                </>
-              )}
-            </group>
-            <OrbitControls target={[0, .23, 0]} enablePan={false} enableZoom={false}
-              minPolarAngle={.75} maxPolarAngle={Math.PI / 2} rotateSpeed={.7} />
-          </>
-        ) : (
-          <>
-            <hemisphereLight args={['#e8f3ff', '#5f4d7a', 1.1]} />
-            <directionalLight position={[3, 6, 4]} intensity={1.6} castShadow
-              shadow-mapSize={[1024, 1024]} shadow-normalBias={.018} shadow-bias={-.0002} />
-            <Turntable>
-              <Character agent={agent} target={portraitCenter} showLabel={false} now={0} preview />
-              <Vox
-                model="pedestal"
-                parts={() => [
-                  [-10, -3, -10, 20, 3, 20, '#7ccf6a'],
-                  [-9, -7, -9, 18, 4, 18, '#8a6a4a'],
-                  [-6, -10, -6, 12, 3, 12, '#6e6a7a'],
-                ]}
-              />
-            </Turntable>
-          </>
-        )}
-      </Suspense>
-    </Canvas>
+    <GraphicAsset fallback={<PortraitFallback look={look} name={name} />}>
+      <Canvas shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} gl={{ preserveDrawingBuffer: true }} camera={{ fov: 26, position: framedEffect ? [2.4, 1.76, 8.4] : detailedGraphics ? [2.16, 1.62, 7.65] : [0, 1.5, 8.2] }} onCreated={({ camera }) => camera.lookAt(0, 0.35, 0)}>
+        {framedEffect && <EffectFit />}
+        <Suspense fallback={null}>
+          {detailedGraphics ? (
+            <>
+              <PreviewLighting shadows night={framedEffect && night} />
+              <group position={[0, -.75, 0]}>
+                <Character agent={agent} target={portraitCenter} showLabel={false} now={0} preview />
+                {effectStudio ? (
+                  <AuraPreviewPedestal night={night} />
+                ) : (
+                  <>
+                    <mesh position={[0, -.065, 0]} receiveShadow>
+                      <cylinderGeometry args={[1.04, 1.07, .13, 40]} />
+                      <meshStandardMaterial color="#9ab680" roughness={.9} />
+                    </mesh>
+                    <mesh position={[0, -.223, 0]}>
+                      <cylinderGeometry args={[1.07, 1.12, .19, 40]} />
+                      <meshStandardMaterial color="#a88d76" roughness={.91} />
+                    </mesh>
+                  </>
+                )}
+              </group>
+              <OrbitControls target={[0, .23, 0]} enablePan={false} enableZoom={false}
+                minPolarAngle={.75} maxPolarAngle={Math.PI / 2} rotateSpeed={.7} />
+            </>
+          ) : (
+            <>
+              <hemisphereLight args={['#e8f3ff', '#5f4d7a', 1.1]} />
+              <directionalLight position={[3, 6, 4]} intensity={1.6} castShadow
+                shadow-mapSize={[1024, 1024]} shadow-normalBias={.018} shadow-bias={-.0002} />
+              <Turntable>
+                <Character agent={agent} target={portraitCenter} showLabel={false} now={0} preview />
+                <Vox
+                  model="pedestal"
+                  parts={() => [
+                    [-10, -3, -10, 20, 3, 20, '#7ccf6a'],
+                    [-9, -7, -9, 18, 4, 18, '#8a6a4a'],
+                    [-6, -10, -6, 12, 3, 12, '#6e6a7a'],
+                  ]}
+                />
+              </Turntable>
+            </>
+          )}
+        </Suspense>
+      </Canvas>
+    </GraphicAsset>
   );
 }
 

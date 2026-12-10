@@ -16,6 +16,10 @@ import { homeParts } from './models';
 import { Vox } from './Vox';
 import { detailedGraphics } from './graphics';
 import { useReducedMotion } from './useReducedMotion';
+import { MapFocus } from './MapFocus';
+import { EveningSpirits } from './EveningSpirits';
+import { IslandFallback } from './IslandFallback';
+import { GraphicAsset } from './GraphicAssetBoundary';
 
 export type IslandView = 'panorama' | 'houses';
 
@@ -111,11 +115,12 @@ export function WorldScene(props: SceneProps) {
   // iPhone drops the WebGL context of an installed app sent to the background or short on memory, and
   // rarely gives it back: the island then shows only its empty backdrop. A new Canvas gets a new context.
   const [generation, setGeneration] = useState(0);
+  const lightweight = useCompact(860);
   const lost = useRef(false);
   const revive = useCallback(() => {
     if (!lost.current || document.visibilityState !== 'visible') return;
     lost.current = false;
-    setGeneration((g) => (g < MAX_REVIVALS ? g + 1 : g));
+    setGeneration((g) => Math.min(g + 1, MAX_REVIVALS + 1));
   }, []);
   useEffect(() => {
     document.addEventListener('visibilitychange', revive);
@@ -125,31 +130,39 @@ export function WorldScene(props: SceneProps) {
       window.removeEventListener('pageshow', revive);
     };
   }, [revive]);
+  const fallback = <IslandFallback world={props.world} lang={props.lang} landmark={props.landmark}
+    selected={props.selected} onSelect={props.onSelect} onHome={props.onHome} />;
+  if (generation > MAX_REVIVALS) return fallback;
   return (
-    <Canvas
-      key={generation}
-      onCreated={({ gl }) => {
-        gl.domElement.addEventListener('webglcontextlost', () => {
-          lost.current = true;
-          setTimeout(revive, 1200);
-        }, { once: true });
-      }}
-      shadows
-      dpr={[1, 1.75]}
-      camera={{ fov: 38, position: props.mode === 'preview' ? [34, 20, 34] : [30, 24, 30], near: 0.5, far: 600 }}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
-      frameloop={props.paused ? 'never' : 'always'}
-      onPointerMissed={() => props.onSelect?.(null)}
-    >
-      <Suspense fallback={null}>
-        <SceneContent {...props} />
-      </Suspense>
-    </Canvas>
+    <GraphicAsset key={generation} fallback={fallback}>
+      <Canvas
+        onCreated={({ gl }) => {
+          gl.domElement.addEventListener('webglcontextlost', () => {
+            lost.current = true;
+            setTimeout(revive, 1200);
+          }, { once: true });
+        }}
+        shadows={{ type: THREE.PCFShadowMap }}
+        dpr={[1, lightweight ? 1.40 : 1.75]}
+        camera={{ fov: 38, position: props.mode === 'preview' ? [34, 20, 34] : [30, 24, 30], near: 0.5, far: 600 }}
+        gl={{ antialias: true, powerPreference: 'high-performance' }}
+        frameloop={props.paused ? 'never' : 'always'}
+        onPointerMissed={() => props.onSelect?.(null)}
+      >
+        <Suspense fallback={null}>
+          <SceneContent {...props} lightweight={lightweight} />
+        </Suspense>
+      </Canvas>
+    </GraphicAsset>
   );
 }
 
-function SceneContent({ world, clockOffset, mode, framing, landmark, selected, onSelect, onIsland, onHome, lang, highlight, timeMode = 'local', weather: viewerWeather, onLantern }: SceneProps) {
+function SceneContent({ world, clockOffset, mode, framing, landmark, selected, onSelect, onIsland, onHome, lang, highlight, timeMode = 'local', weather: viewerWeather, onLantern, lightweight }: SceneProps & { lightweight: boolean }) {
   const landmarkFocus = useMemo(() => landmark ? new THREE.Vector3(landmark.x, 0, landmark.z) : null, [landmark]);
+  const mapPlot = useMemo(() => landmark && world.plots.find((plot) => {
+    const location = plotPlacement(plot.slot);
+    return Math.hypot(location.x - landmark.x, location.z - landmark.z) < .1;
+  }), [landmark, world.plots]);
   const [now, setNow] = useState(() => Date.now() + clockOffset);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now() + clockOffset), 5000);
@@ -159,6 +172,7 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
   const preview = useMemo(() => new URLSearchParams(location.search), []);
   const hour = previewHour(preview) ?? skyHour(now, timeMode);
   const night = nightAmount(hour);
+  const reach = islandReach(world.island.rings ?? 0);
   const seasonParam = preview.get('season');
   const season = (['sakura', 'matsuri', 'momiji', 'yuki'] as const).find((x) => x === seasonParam) ?? world.season.theme;
   const weatherParam = previewWeatherKind(preview);
@@ -167,6 +181,7 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
     : viewerWeather !== undefined
       ? viewerWeather
       : world.weather;
+  const snowy = season === 'yuki' || weather?.kind === 'snow';
   const placed = useMemo(() => placeAgents(world), [world]);
   // Deep night where the viewer is: spirits that are not working go inside their home (their light goes out).
   const asleep = night >= 0.85;
@@ -317,7 +332,7 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
         event={world.island.event ?? null}
         banners={world.island.banners ?? []}
         onHome={full ? onHome : undefined}
-        snowy={season === 'yuki' || weather?.kind === 'snow'}
+        snowy={snowy}
         guests={world.island.familiarGuests ?? []}
       />
       {Array.from({ length: Math.ceil(waitingCount / 2) }, (_, i) => {
@@ -343,6 +358,7 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
             ? (workers.indexOf(p.agent.handle) % 3) * (detailedGraphics && full ? .78 : workers.length > 3 ? .32 : 0)
             : 0}
           compactLabel={detailedGraphics && full}
+          contactShadow={detailedGraphics && lightweight}
           labelOnHover={detailedGraphics && full
             ? !mine.has(p.agent.handle) && (compact
               ? workers.indexOf(p.agent.handle) !== 0
@@ -355,42 +371,59 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
       {liveParties.map((p) => (
         <Fireworks key={p.id} at={p.at} until={p.until} night={night} />
       ))}
-      <WeatherFx weather={weather} season={season} night={night} reach={islandReach(world.island.rings ?? 0)} />
+      <WeatherFx weather={weather} season={season} night={night} reach={reach} compact={lightweight} />
+      {detailedGraphics && full && night > .46 && !world.raid && weather?.kind !== 'storm' &&
+        <EveningSpirits reach={reach} night={night} seed={`isle-${world.island.id}`} />}
       {night < 0.3 && weather?.kind === 'rain' && <Rainbow />}
-      <SkyFerry night={night} />
+      <SkyFerry night={night} reach={reach} snowy={snowy} />
       {(world.island.lanterns?.length ?? 0) > 0 && <Lanterns items={world.island.lanterns!} night={night} onPick={(id) => onLantern?.(id)} />}
       {(world.festival || preview.get('festival') === '1') && <FestivalFx night={night} />}
       {!detailedGraphics && <Clouds seed={`clouds-${world.island.id}`} />}
       {world.raid && <Yokai raid={world.raid} lang={lang} showLabel={full && !compact} />}
       {others.slice(0, 12).map((isl, i) => {
-        const far = 90 + Math.max(0, islandReach(world.island.rings ?? 0) - ISLAND_R) * 1.4;
+        const far = 90 + Math.max(0, reach - ISLAND_R) * 1.4;
         const a = (i / Math.max(others.length, 6)) * Math.PI * 2 + 0.6;
         return (
           <DistantIsland
             key={isl.id}
+            id={isl.id}
             position={[Math.cos(a) * far, -8 + (i % 3) * 7, Math.sin(a) * far]}
             name={isl.name}
             population={isl.population}
-            active={false}
-            season={season}
+            night={night}
+            season={snowy ? 'yuki' : season}
             onClick={() => onIsland?.(isl.id)}
           />
         );
       })}
+      {detailedGraphics && full && landmarkFocus && <MapFocus key={`${landmarkFocus.x}:${landmarkFocus.z}`}
+        at={landmarkFocus} height={mapPlot ? [1.48, 1.95, 2.30, 3.21, 4.60][mapPlot.home] ?? 2.02 : 3.0}
+        radius={mapPlot ? 2.39 : 1.38} night={night} />}
       <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} houseSlot={houseSlot} tallHouse={tallHouse}
-        focus={houseView && !landmarkFocus ? null : spiritFocus} />
+        focus={houseView && !landmarkFocus ? null : spiritFocus} focusId={selected} mapFocus={landmarkFocus} />
     </>
   );
 }
 
-function CameraRig({ mode, framing, focus, rings, houseSlot, tallHouse }: {
-  mode: 'full' | 'preview'; framing?: { view: IslandView }; focus: THREE.Vector3 | null; rings: number; houseSlot: number; tallHouse: boolean;
+interface CameraMove {
+  beganAt: number;
+  duration: number;
+  origin: THREE.Vector3;
+  target: THREE.Vector3;
+  start: THREE.Vector3;
+  end: THREE.Vector3;
+}
+
+function CameraRig({ mode, framing, focus, focusId, mapFocus, rings, houseSlot, tallHouse }: {
+  mode: 'full' | 'preview'; framing?: { view: IslandView }; focus: THREE.Vector3 | null;
+  focusId?: string | null; mapFocus: THREE.Vector3 | null; rings: number; houseSlot: number; tallHouse: boolean;
 }) {
   // A bigger island (rings of land) is framed from further away.
   const pull = islandReach(rings) / ISLAND_R;
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   const { camera, size } = useThree();
   const interacted = useRef(false);
+  const move = useRef<CameraMove | null>(null);
   const reducedMotion = useReducedMotion();
   const framed = detailedGraphics && mode === 'full';
   const houses = framing?.view === 'houses';
@@ -418,21 +451,38 @@ function CameraRig({ mode, framing, focus, rings, houseSlot, tallHouse }: {
     const base = mode === 'preview' ? Math.hypot(34, 20, 34) : Math.hypot(30, 24, 30);
     camera.position.setLength(base * pull);
   }, [camera, framed, mode, pull]);
-  useFrame((_, dt) => {
-    const c = controls.current;
-    if (!c) return;
-    if (focus) {
-      const amount = Math.min(1, dt * 2.5);
-      c.target.x = THREE.MathUtils.lerp(c.target.x, focus.x, amount);
-      c.target.y = THREE.MathUtils.lerp(c.target.y, 0.8, amount);
-      c.target.z = THREE.MathUtils.lerp(c.target.z, focus.z, amount);
-    } else if (!framed || !interacted.current) c.target.lerp(framed ? goal : CENTER, Math.min(1, dt * 2.5));
-    if (focus) {
-      const d = camera.position.distanceTo(c.target);
-      if (d > 22) camera.position.lerp(c.target.clone().add(camera.position.clone().sub(c.target).setLength(18)), Math.min(1, dt * 1.5));
+  const focusX = focus?.x, focusZ = focus?.z;
+  useEffect(() => {
+    const orbit = controls.current;
+    if (!orbit || focusX === undefined || focusZ === undefined) {
+      move.current = null;
+      return;
     }
-    c.autoRotate = !reducedMotion && !interacted.current && !focus && (mode === 'preview' || !framed);
-    c.update();
+    const start = orbit.target.clone();
+    const end = new THREE.Vector3(focusX, .8, focusZ);
+    const offset = camera.position.clone().sub(start);
+    offset.setLength(Math.min(offset.length(), 18));
+    move.current = {
+      start, end, origin: camera.position.clone(), target: end.clone().add(offset),
+      beganAt: performance.now(), duration: THREE.MathUtils.clamp(start.distanceTo(end) * .018 + .49, .49, 1.15),
+    };
+  }, [camera, focusX, focusZ, focusId, mapFocus, houses, portrait, pull]);
+
+  useFrame((_, dt) => {
+    const orbit = controls.current;
+    if (!orbit) return;
+    const motion = move.current;
+    if (motion) {
+      const elapsed = (performance.now() - motion.beganAt) / 1000;
+      const phase = reducedMotion ? 1 : THREE.MathUtils.smoothstep(elapsed, 0, motion.duration);
+      orbit.target.lerpVectors(motion.start, motion.end, phase);
+      camera.position.lerpVectors(motion.origin, motion.target, phase);
+      if (phase === 1) move.current = null;
+    } else if (!focus && (!framed || !interacted.current)) {
+      orbit.target.lerp(framed ? goal : CENTER, Math.min(1, dt * 2.5));
+    }
+    orbit.autoRotate = !reducedMotion && !interacted.current && !focus && (mode === 'preview' || !framed);
+    orbit.update();
   });
   return (
     <OrbitControls
@@ -447,6 +497,7 @@ function CameraRig({ mode, framing, focus, rings, houseSlot, tallHouse }: {
       enableDamping
       dampingFactor={0.08}
       onStart={() => {
+        move.current = null;
         interacted.current = true;
       }}
     />

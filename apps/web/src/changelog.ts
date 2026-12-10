@@ -15,6 +15,34 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-10-luoghi-pubblici',
+    date: '2026-12-10',
+    en: {
+      title: 'Village landmarks and the sky ferry',
+      items: [
+        'The shrine, hot springs, ramen alley, arcade and other public landmarks have new 3D models. Paper lanterns and windows light up at dusk.',
+        'Garden beds and stone paths link the island rings and their buildings. Snow settles on the roofs and along the paths.',
+        'The sky ferry moors at a new pier at the edge of the island. The night market, traveling merchant and wish lanterns have new details.',
+        'Petals, falling leaves and snow follow the weather across the whole island. At dusk, watch for foxfires near the shore.',
+        'The district map marks your destination in 3D. You can move the view freely as soon as you arrive. An illustrated view keeps the island accessible when WebGL is unavailable.',
+        'The island switcher stays compact on phones held sideways, leaving room to tap spirits and rotate the view.',
+        'The April shop previews now show the detailed seed chest, brocade loom and animated bush warbler.',
+      ],
+    },
+    it: {
+      title: 'Nuovi luoghi del villaggio e traghetto celeste',
+      items: [
+        'Santuario, onsen, vicolo del ramen, sala giochi e altre opere pubbliche hanno nuovi modelli 3D. Lanterne e finestre si accendono al tramonto.',
+        'Aiuole e sentieri in pietra collegano gli anelli dell’isola e i loro edifici. La neve si posa sui tetti e lungo i sentieri.',
+        'Il traghetto celeste attracca a un nuovo molo sul bordo dell’isola. Mercato notturno, mercante viandante e lanterne dei desideri hanno nuovi dettagli.',
+        'Petali, foglie e fiocchi seguono il meteo su tutta l’isola. Al crepuscolo, vicino alla riva, si scorgono i fuochi fatui.',
+        'La mappa dei quartieri indica la destinazione nella scena 3D. Una volta arrivato puoi muovere liberamente l’inquadratura. Se WebGL non è disponibile, puoi esplorare una vista illustrata.',
+        'In orizzontale la barra delle isole resta compatta, lasciando spazio per toccare gli spiriti e ruotare l’inquadratura.',
+        'Le anteprime di aprile mostrano i modelli dettagliati della cassetta, del telaio con broccato e dell’uguisu animato.',
+      ],
+    },
+  },
+  {
     id: '2026-12-10-april-editions',
     date: '2026-12-10',
     en: {

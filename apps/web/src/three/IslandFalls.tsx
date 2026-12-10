@@ -157,6 +157,7 @@ function WaterReeds({ width, seed }: { width: number; seed: string }) {
     }
     return mesh.build();
   }, [width, seed]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
   return (
     <mesh geometry={geometry} name="Canne della sorgente" raycast={() => null}>
       <meshStandardMaterial side={DoubleSide} vertexColors roughness={1} />
@@ -218,6 +219,7 @@ export function IslandFalls({ angle, radius, base, seed, night, winter, small = 
     pool.uniforms.night!.value = night;
   }, [night, waterfall, pool]);
   useEffect(() => () => { waterfall.dispose(); pool.dispose(); }, [waterfall, pool]);
+  useEffect(() => () => sheet.dispose(), [sheet]);
   useFrame((_, delta) => {
     if (!still) time.value = (time.value + Math.min(delta, .08)) % (Math.PI * 100);
   });

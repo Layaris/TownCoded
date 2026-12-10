@@ -1,10 +1,12 @@
 import { useEffect, useMemo, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { AnimationMixer, type AnimationClip, type Group } from 'three';
+import { useReducedMotion } from './useReducedMotion';
 
 /** The same rig is used at home and in previews. Moving pets keep their walking and hopping motion. */
 export function PetMotion({ root, clip, moving }: { root: Group; clip: AnimationClip; moving?: RefObject<boolean> }) {
   const mixer = useMemo(() => new AnimationMixer(root), [root]);
+  const reduced = useReducedMotion();
   useEffect(() => {
     mixer.clipAction(clip).play();
     return () => {
@@ -13,7 +15,7 @@ export function PetMotion({ root, clip, moving }: { root: Group; clip: Animation
     };
   }, [mixer, clip, root]);
   useFrame((_, delta) => {
-    if (!moving?.current) mixer.update(Math.min(delta, .1));
+    if (!reduced && !moving?.current) mixer.update(Math.min(delta, .1));
     else if (mixer.time !== 0) mixer.setTime(0);
   });
   return null;

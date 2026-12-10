@@ -6,6 +6,7 @@ import { ITEM_BY_ID, type AgentView } from '@towncoded/shared';
 import { useTheme } from '../theme';
 import { Aquarium } from './Aquarium';
 import { GraphicAsset } from './GraphicAsset';
+import { RoomFallback } from './PreviewFallback';
 import { ExtensionRoom } from './ExtensionRoom';
 import { detailedGraphics, graphicAsset } from './graphics';
 import { InteriorCamera } from './InteriorCamera';
@@ -76,80 +77,82 @@ export function InteriorStage({
     />
   );
   return (
-    <Canvas
-      shadows
-      dpr={[1, 2]}
-      camera={{ fov: 32, position: [5.5 * f, 5 * f, 8 * f] }}
-      onCreated={({ camera }) => camera.lookAt(0, 0.4, 0.3)}
-    >
-      <Suspense fallback={null}>
-        {detailedGraphics && <color attach="background" args={[night ? '#344450' : '#cdd2c5']} />}
-        <hemisphereLight
-          args={
-            night ? ['#c4d3f1', '#817b89', 0.9] : detailedGraphics ? ['#fff2dc', '#b2b9b1', 1.5] : ['#fff4e0', '#5f4d7a', 1.1]
-          }
-        />
-        <directionalLight
-          position={[3, 6, 4]}
-          color={night ? '#c1d4f7' : '#ffffff'}
-          intensity={night ? 0.86 : detailedGraphics ? 1.7 : 1.4}
-          shadow-normalBias={detailedGraphics ? 0.01 : 0}
-          castShadow
-          shadow-mapSize={[1024, 1024]}
-        />
-        <pointLight position={[0, 2.2, 0]} intensity={night ? 0.75 : detailedGraphics ? 1.8 : 6} distance={6} color="#ffcf7a" />
-        {detailedGraphics ? (
-          <GraphicAsset fallback={originalRoom}>
-            {extension && room ? <ExtensionRoom id={room} motion={motion} /> : (
-              <Washitsu cols={cols} color={color} hasFish={fish.length > 0} night={night} />
-            )}
-          </GraphicAsset>
-        ) : (
-          originalRoom
-        )}
-        {fish.length > 0 && <Aquarium fish={fish} x={extension ? -.48 : detailedGraphics ? -w / 16 + 0.83 : 0} builtIn={extension && room === 'room_aquarium'} pick={(id) => onFish?.(id)} />}
-        {items.map((it) => {
-          const pet = ITEM_BY_ID.get(it.item)?.slot === 'pet';
-          return (
-            <Vox
-              key={it.slot}
-              model={`${pet ? 'pet' : 'decor'}:${it.item}:in`}
-              parts={() => (pet ? petParts(it.item) : decorParts(it.item))}
-              position={spot(it.slot)}
-              scale={extension ? (pet ? .75 : .61) : pet ? .9 : .75}
-            />
-          );
-        })}
-        {agent && (
-          <group scale={0.8}>
-            <Character
-              agent={{ ...agent, status: agent.status === 'working' || agent.status === 'sleeping' ? agent.status : 'home' }}
-              target={HOME_SPOT}
-              lookAt={LOOK}
-              wander={{ center: HOME_SPOT, radius: 0.6 }}
-              showLabel={false}
-              now={now}
-            />
-          </group>
-        )}
-        {detailedGraphics ? (
-          <InteriorCamera width={w / 8} walk={walk} />
-        ) : (
-          walk && (
-            <OrbitControls
-              target={[0, 0.5, 0.3]}
-              enablePan={false}
-              minDistance={3}
-              maxDistance={13}
-              minPolarAngle={0.25}
-              maxPolarAngle={1.35}
-              minAzimuthAngle={-0.15}
-              maxAzimuthAngle={1.45}
-              enableDamping
-            />
-          )
-        )}
-      </Suspense>
-    </Canvas>
+    <GraphicAsset fallback={<RoomFallback fish={fish} onFish={onFish} items={items} />}>
+      <Canvas
+        shadows={{ type: THREE.PCFShadowMap }}
+        dpr={[1, 2]}
+        camera={{ fov: 32, position: [5.5 * f, 5 * f, 8 * f] }}
+        onCreated={({ camera }) => camera.lookAt(0, 0.4, 0.3)}
+      >
+        <Suspense fallback={null}>
+          {detailedGraphics && <color attach="background" args={[night ? '#344450' : '#cdd2c5']} />}
+          <hemisphereLight
+            args={
+              night ? ['#c4d3f1', '#817b89', 0.9] : detailedGraphics ? ['#fff2dc', '#b2b9b1', 1.5] : ['#fff4e0', '#5f4d7a', 1.1]
+            }
+          />
+          <directionalLight
+            position={[3, 6, 4]}
+            color={night ? '#c1d4f7' : '#ffffff'}
+            intensity={night ? 0.86 : detailedGraphics ? 1.7 : 1.4}
+            shadow-normalBias={detailedGraphics ? 0.01 : 0}
+            castShadow
+            shadow-mapSize={[1024, 1024]}
+          />
+          <pointLight position={[0, 2.2, 0]} intensity={night ? 0.75 : detailedGraphics ? 1.8 : 6} distance={6} color="#ffcf7a" />
+          {detailedGraphics ? (
+            <GraphicAsset fallback={originalRoom}>
+              {extension && room ? <ExtensionRoom id={room} motion={motion} /> : (
+                <Washitsu cols={cols} color={color} hasFish={fish.length > 0} night={night} />
+              )}
+            </GraphicAsset>
+          ) : (
+            originalRoom
+          )}
+          {fish.length > 0 && <Aquarium fish={fish} x={extension ? -.48 : detailedGraphics ? -w / 16 + 0.83 : 0} builtIn={extension && room === 'room_aquarium'} pick={(id) => onFish?.(id)} />}
+          {items.map((it) => {
+            const pet = ITEM_BY_ID.get(it.item)?.slot === 'pet';
+            return (
+              <Vox
+                key={it.slot}
+                model={`${pet ? 'pet' : 'decor'}:${it.item}:in`}
+                parts={() => (pet ? petParts(it.item) : decorParts(it.item))}
+                position={spot(it.slot)}
+                scale={extension ? (pet ? .75 : .61) : pet ? .9 : .75}
+              />
+            );
+          })}
+          {agent && (
+            <group scale={0.8}>
+              <Character
+                agent={{ ...agent, status: agent.status === 'working' || agent.status === 'sleeping' ? agent.status : 'home' }}
+                target={HOME_SPOT}
+                lookAt={LOOK}
+                wander={{ center: HOME_SPOT, radius: 0.6 }}
+                showLabel={false}
+                now={now}
+              />
+            </group>
+          )}
+          {detailedGraphics ? (
+            <InteriorCamera width={w / 8} walk={walk} />
+          ) : (
+            walk && (
+              <OrbitControls
+                target={[0, 0.5, 0.3]}
+                enablePan={false}
+                minDistance={3}
+                maxDistance={13}
+                minPolarAngle={0.25}
+                maxPolarAngle={1.35}
+                minAzimuthAngle={-0.15}
+                maxAzimuthAngle={1.45}
+                enableDamping
+              />
+            )
+          )}
+        </Suspense>
+      </Canvas>
+    </GraphicAsset>
   );
 }

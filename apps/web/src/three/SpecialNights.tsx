@@ -4,6 +4,10 @@ import * as THREE from 'three';
 import { ISLAND_R } from './layout';
 import { type Part, glowTexture, seeded } from './voxel';
 import { Vox } from './Vox';
+import { Landmark } from './Landmarks';
+import { LanternPool } from './MachiyaLight';
+import { detailedGraphics } from './graphics';
+import { useReducedMotion } from './useReducedMotion';
 
 // ---------------------------------------------------------------------------
 // Rainbow: in daylight while it rains where the viewer is.
@@ -63,6 +67,7 @@ export function Lanterns({ items, night, onPick }: { items: { id: number; at: nu
 
 function FloatingLantern({ id, at, night, onPick }: { id: number; at: number; night: number; onPick: (id: number) => void }) {
   const ref = useRef<THREE.Group>(null);
+  const reducedMotion = useReducedMotion();
   const seed = useMemo(() => {
     const r = seeded(`lantern-${id}`);
     return { a: r() * Math.PI * 2, r: 4 + r() * 11, phase: r() * 10, speed: 0.04 + r() * 0.05 };
@@ -70,7 +75,7 @@ function FloatingLantern({ id, at, night, onPick }: { id: number; at: number; ni
   useFrame((state) => {
     const g = ref.current;
     if (!g) return;
-    const t = state.clock.elapsedTime;
+    const t = reducedMotion ? 0 : state.clock.elapsedTime;
     const ageH = Math.max(0, (Date.now() - at) / 3_600_000);
     // Rises from just above the roofs to high over the island in its first hours, then drifts.
     const y = 5 + Math.min(ageH, 6) * 1.6 + Math.sin(t * 0.6 + seed.phase) * 0.4;
@@ -79,10 +84,13 @@ function FloatingLantern({ id, at, night, onPick }: { id: number; at: number; ni
     g.rotation.y = t * 0.3 + seed.phase;
   });
   return (
-    <group ref={ref}>
-      <Vox model="lantern-wish" parts={lanternParts} castShadow={false} scale={2.2} />
-      <sprite position={[0, 0.45, 0]} scale={[2.6, 2.6, 1]}>
-        <spriteMaterial map={glowTexture()} color="#ffb35c" transparent opacity={0.25 + night * 0.55} depthWrite={false} blending={THREE.AdditiveBlending} />
+    <group ref={ref} name={`wish-lantern:${id}`}>
+      <group scale={2.2}>
+        <Landmark id="wish_lantern" night={night}
+          fallback={<Vox original model="lantern-wish" parts={lanternParts} castShadow={false} />} />
+      </group>
+      <sprite position={[0, .50, 0]} scale={[2.3, 2.3, 1]} raycast={() => {}}>
+        <spriteMaterial map={glowTexture()} color="#ffc08c" transparent opacity={.18 + night * .50} depthWrite={false} blending={THREE.AdditiveBlending} />
       </sprite>
       <mesh
         position={[0, 0.45, 0]}
@@ -122,48 +130,77 @@ const ferryParts = (): Part[] => [
   [6, 7, -1.2, 2.2, 1, 2.4, '#2a2238'],
 ];
 
-const DOCK = (() => {
-  const a = (205 * Math.PI) / 180;
-  return new THREE.Vector3(Math.cos(a) * (ISLAND_R + 4), 0.5, Math.sin(a) * (ISLAND_R + 4));
-})();
-const FROM = new THREE.Vector3(95, 22, -35);
-const TO = new THREE.Vector3(-30, 26, 95);
-const tmp = new THREE.Vector3();
-const ease = (k: number) => 1 - (1 - k) * (1 - k);
+const dockAngle = 196 * Math.PI / 180;
+const dockX = Math.cos(dockAngle);
+const dockZ = Math.sin(dockAngle);
+const from = new THREE.Vector3(95, 22, -35);
+const to = new THREE.Vector3(-30, 26, 95);
+const classicDock = new THREE.Vector3(Math.cos(205 * Math.PI / 180) * (ISLAND_R + 4), .5, Math.sin(205 * Math.PI / 180) * (ISLAND_R + 4));
 
-export function SkyFerry({ night }: { night: number }) {
+export function SkyFerry({ night, reach, snowy }: { night: number; reach: number; snowy: boolean }) {
   const ref = useRef<THREE.Group>(null);
-  useFrame((state) => {
-    const g = ref.current;
-    if (!g) return;
-    const c = (Date.now() / 1000) % FERRY_CYCLE;
-    const bob = Math.sin(state.clock.elapsedTime * 1.3) * 0.25;
-    if (c < 35) {
-      tmp.lerpVectors(FROM, DOCK, ease(c / 35));
-      g.lookAt(DOCK.x, g.position.y, DOCK.z);
-    } else if (c < 65) {
-      tmp.copy(DOCK);
-    } else if (c < 100) {
-      const k = (c - 65) / 35;
-      tmp.lerpVectors(DOCK, TO, k * k);
-      g.lookAt(TO.x, g.position.y, TO.z);
+  const reducedMotion = useReducedMotion();
+  const { dock, approach, exit, moored, pos } = useMemo(() => {
+    const r = reach + 5.2;
+    const dock = detailedGraphics ? new THREE.Vector3(r * dockX, -.83, r * dockZ) : classicDock;
+    return {
+      dock, pos: new THREE.Vector3(),
+      approach: Math.atan2(dock.x - from.x, dock.z - from.z),
+      exit: Math.atan2(to.x - dock.x, to.z - dock.z),
+      moored: detailedGraphics ? Math.atan2(dockX, dockZ) - Math.PI / 2 + .10 : Math.atan2(dock.x - from.x, dock.z - from.z),
+    };
+  }, [reach]);
+
+  useFrame(({ clock }) => {
+    const boat = ref.current;
+    if (!boat) return;
+    const phase = (Date.now() / 1000) % FERRY_CYCLE;
+    boat.visible = phase < 100 && (!reducedMotion || (phase >= 35 && phase < 65));
+    if (!boat.visible) return;
+    let heading = moored;
+    let sway = 0;
+    if (phase < 35) {
+      const k = phase / 35;
+      pos.lerpVectors(from, dock, 1 - (1 - k) ** 2);
+      heading = angleBetween(approach, moored, THREE.MathUtils.smoothstep(k, .76, 1));
+      sway = 1 - k;
+    } else if (phase < 65) {
+      pos.copy(dock);
     } else {
-      g.visible = false;
-      return;
+      const k = (phase - 65) / 35;
+      pos.lerpVectors(dock, to, k ** 2);
+      heading = angleBetween(moored, exit, THREE.MathUtils.smoothstep(k, 0, .30));
+      sway = k;
     }
-    g.visible = true;
-    g.position.set(tmp.x, tmp.y + bob, tmp.z);
+    const t = clock.elapsedTime;
+    boat.position.set(pos.x, pos.y + (reducedMotion ? 0 : Math.sin(t * 1.29) * .12), pos.z);
+    boat.rotation.set(reducedMotion ? 0 : Math.sin(t * 1.06) * (.015 + sway * .047), heading, 0);
   });
+
   return (
-    <group ref={ref} visible={false}>
-      {/* The model's bow points along +x; lookAt aims +z, so turn it. */}
-      <group rotation={[0, -Math.PI / 2, 0]} scale={2}>
-        <Vox model="sky-ferry" parts={ferryParts} />
-        <sprite position={[-1.6, 0.8, 0]} scale={[3, 3, 1]}>
-          <spriteMaterial map={glowTexture()} color="#ffcf7a" transparent opacity={0.2 + night * 0.6} depthWrite={false} blending={THREE.AdditiveBlending} />
-        </sprite>
+    <>
+      {detailedGraphics && (
+        <group position={[(reach - .71) * dockX, -.055, (reach - .71) * dockZ]}
+          rotation-y={Math.atan2(dockX, dockZ)}>
+          <Landmark id="ferry_pier" fallback={null} night={night} snowy={snowy} />
+          <LanternPool at={[0, .151, .35]} night={night} width={1.69} strength={.62} />
+        </group>
+      )}
+      <group ref={ref} name="Sky ferry" visible={false}>
+        {/* The bow points along local +X. The flight heading aims +Z. */}
+        <group rotation-y={-Math.PI / 2} scale={2}>
+          <Landmark id="ferry" night={night} snowy={snowy}
+            fallback={<Vox original model="sky-ferry" parts={ferryParts} />} />
+          <sprite position={[-1.432, .91, 0]} scale={[1.75, 1.75, 1]} raycast={() => {}}>
+            <spriteMaterial map={glowTexture()} color="#ffd59e" transparent opacity={.07 + night * .51} depthWrite={false} blending={THREE.AdditiveBlending} />
+          </sprite>
+        </group>
       </group>
-    </group>
+    </>
   );
 }
 
+function angleBetween(from: number, to: number, weight: number) {
+  const difference = to - from;
+  return from + Math.atan2(Math.sin(difference), Math.cos(difference)) * weight;
+}

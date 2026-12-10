@@ -1,6 +1,7 @@
 import { useEffect, useMemo, type RefObject } from 'react';
 import { useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { enableMeshopt } from './gltf';
 import * as THREE from 'three';
 import { prepareAsset } from './Diorama';
 import { MachiyaWindows } from './MachiyaLight';
@@ -10,6 +11,8 @@ import { paletteFor } from './graphics';
 import { applyRoofSnow, roofMaterials } from './RoofSnow';
 
 export { GraphicAsset } from './GraphicAssetBoundary';
+
+const bark = new Set(['#694355', '#784559', '#774656']);
 
 /** Keep a replacement inside the space reserved by the existing voxel model. */
 export function FittedGraphic({ url, model, reference, castShadow, receiveShadow, night = 0, moving }: {
@@ -21,7 +24,7 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
   night?: number;
   moving?: RefObject<boolean>;
 }) {
-  const { scene, animations } = useLoader(GLTFLoader, url);
+  const { scene, animations } = useLoader(GLTFLoader, url, enableMeshopt);
   const idle = animations.find(clip => clip.name === 'Idle');
   const fitted = useMemo(() => {
     reference.computeBoundingBox();
@@ -47,6 +50,7 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
     const windows: { material: THREE.MeshStandardMaterial; order: number }[] = [];
     const lanterns: THREE.MeshStandardMaterial[] = [];
     const water = new THREE.Box3();
+    const blossoms: THREE.MeshStandardMaterial[] = [];
     root.traverse(child => {
       if (child instanceof THREE.Mesh) {
         child.castShadow = castShadow;
@@ -65,6 +69,12 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
           child.material = flame;
           materials.push(flame);
           lanterns.push(flame);
+        } else if ((model === 'decor:sakura_tree:sakura' && !bark.has(name)) || (model === 'decor:ltd_sakura_gate:sakura' && name === 'leaf')) {
+          const blossom = child.material.clone();
+          blossom.emissive.copy(blossom.vertexColors ? new THREE.Color('#f7a8bf') : blossom.color);
+          child.material = blossom;
+          materials.push(blossom);
+          blossoms.push(blossom);
         } else if (name === 'koi-pond-water') {
           child.updateWorldMatrix(true, false);
           water.expandByObject(child);
@@ -81,12 +91,13 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
         }
       }
     });
-    return { root, materials, windows, lanterns, water };
+    return { root, materials, windows, lanterns, blossoms, water };
   }, [scene, idle, model, reference, castShadow, receiveShadow]);
   useEffect(() => () => fitted.materials.forEach(material => material.dispose()), [fitted]);
   useEffect(() => {
     const strength = THREE.MathUtils.smoothstep(night, .22, .78);
     for (const flame of fitted.lanterns) flame.emissiveIntensity = .12 + strength * 1.15;
+    for (const blossom of fitted.blossoms) blossom.emissiveIntensity = .03 + strength * .32;
   }, [fitted, night]);
   return (
     <>
