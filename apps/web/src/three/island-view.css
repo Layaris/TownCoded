@@ -11,7 +11,15 @@
   width: 100%;
   height: 100%;
   max-width: 880px;
-  overflow: visible;
+  overflow: hidden;
+}
+.world-plan-fallback[data-close-up]::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: clamp(80px, 25%, 145px);
+  background: linear-gradient(#294653bd, transparent);
+  pointer-events: none;
 }
 .world-plan-caption {
   position: absolute;

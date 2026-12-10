@@ -130,7 +130,7 @@ export function WorldScene(props: SceneProps) {
       window.removeEventListener('pageshow', revive);
     };
   }, [revive]);
-  const fallback = <IslandFallback world={props.world} lang={props.lang} landmark={props.landmark}
+  const fallback = <IslandFallback world={props.world} lang={props.lang} landmark={props.landmark} view={props.framing?.view}
     selected={props.selected} onSelect={props.onSelect} onHome={props.onHome} />;
   if (generation > MAX_REVIVALS) return fallback;
   return (

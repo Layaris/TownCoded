@@ -15,6 +15,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-10-mappa-in-dettaglio',
+    date: '2026-12-10',
+    en: {
+      title: 'A closer look at the illustrated island',
+      items: [
+        'The illustrated map zooms in when you choose a district destination. The Panorama and Homes buttons also work in this view.',
+        'The mobile island summary shows the total number of lots after an expansion.',
+        'Detailed 3D models use fewer rendering resources when the island updates.',
+      ],
+    },
+    it: {
+      title: 'L’isola illustrata da vicino',
+      items: [
+        'La mappa illustrata si avvicina quando scegli una destinazione. Anche i pulsanti Panorama e Case funzionano in questa vista.',
+        'Il riepilogo mobile mostra il totale corretto dei lotti dopo un’espansione.',
+        'I modelli 3D dettagliati usano meno risorse grafiche quando l’isola si aggiorna.',
+      ],
+    },
+  },
+  {
     id: '2026-12-10-luoghi-pubblici',
     date: '2026-12-10',
     en: {
