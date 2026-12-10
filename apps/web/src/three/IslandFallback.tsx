@@ -3,6 +3,7 @@ import { WORK_BY_ID, type SeasonTheme, type WorldSnapshot } from '@towncoded/sha
 import { strings } from '../i18n';
 import { ISLAND_R, RINGS, WORK_PLACES, islandReach, plotPlacement, ringSpot, shoreline, workPlace } from './layout';
 import { seeded } from './voxel';
+import type { IslandView } from './WorldScene';
 import './island-view.css';
 
 type Point = { x: number; z: number };
@@ -41,8 +42,9 @@ function House({ tier, accent }: { tier: number; accent: string }) {
 }
 
 /** A playable view of the current island when its device cannot create a WebGL context. */
-export function IslandFallback({ world, lang, selected, landmark, onSelect, onHome }: {
+export function IslandFallback({ world, lang, selected, landmark, view, onSelect, onHome }: {
   world: WorldSnapshot; lang: 'en' | 'it'; selected?: string | null; landmark?: Point | null;
+  view?: IslandView;
   onSelect?: (handle: string | null) => void; onHome?: OwnerAction;
 }) {
   const t = strings(lang);
@@ -50,13 +52,20 @@ export function IslandFallback({ world, lang, selected, landmark, onSelect, onHo
   const rings = world.island.rings ?? 0;
   const reach = islandReach(rings);
   const span = reach + 5.55;
+  const owner = world.agents.find(agent => agent.handle === selected)?.ownerTag;
+  const house = view === 'houses' ? world.plots.find(plot => plot.ownerTag === owner) ?? world.plots[0] : undefined;
+  const focus = landmark ?? (house ? plotPlacement(house.slot) : null);
+  const zoom = focus ? 8.5 : span;
+  const shift = (value: number) => Math.min(span - zoom, Math.max(zoom - span, value));
+  const left = shift(focus?.x ?? 0) - zoom;
+  const top = shift(focus?.z ?? 0) - zoom;
   const id = useId();
   const edge = useMemo(() => shoreline(ISLAND_R, seeded('isle-' + world.island.id))
     .map(p => `${Math.cos(p.a) * p.d},${Math.sin(p.a) * p.d}`).join(' '), [world.island.id]);
   const works = world.island.completed.filter(work => WORK_BY_ID.has(work) && WORK_PLACES[work]);
   return (
-    <div className="world-plan-fallback">
-      <svg className="world-plan-svg" viewBox={`${-span} ${-span} ${span * 2} ${span * 2}`}
+    <div className="world-plan-fallback" data-close-up={focus ? '' : undefined}>
+      <svg className="world-plan-svg" viewBox={`${left} ${top} ${zoom * 2} ${zoom * 2}`}
         role="group" aria-label={t.world.illustratedIsland}>
         <defs>
           <pattern id={id} patternUnits="userSpaceOnUse" width="6" height="5">
@@ -101,6 +110,7 @@ export function IslandFallback({ world, lang, selected, landmark, onSelect, onHo
         <circle r="4.5" fill={land} stroke="#e5d0aa" strokeWidth=".51" strokeDasharray=".59 .14" />
         {world.plots.map(plot => {
           const place = plotPlacement(plot.slot), distance = Math.hypot(place.x, place.z);
+          const inFrame = place.x >= left && place.x <= left + 2 * zoom && place.z >= top && place.z <= top + 2 * zoom;
           const pathStart = distance > 30 ? RINGS[1].lane : distance > 20 ? RINGS[0].lane : 4.78;
           const people = world.agents.filter(agent => agent.ownerTag === plot.ownerTag && agent.status !== 'visitor');
           const who = people.find(agent => agent.handle === selected) ?? people[0];
@@ -111,11 +121,11 @@ export function IslandFallback({ world, lang, selected, landmark, onSelect, onHo
               <g transform={`translate(${place.x} ${place.z})`}>
                 <rect x="-2.11" y="-1.91" width="4.22" height="3.92" rx=".67" fill="#e5dfbb" opacity=".74" />
                 <Target label={t.world.openIslandHouse(who?.name ?? String(plot.slot + 1))}
-                  activate={onHome && who ? () => onHome(plot.ownerTag) : undefined}>
+                  activate={inFrame && onHome && who ? () => onHome(plot.ownerTag) : undefined}>
                   <rect className="island-plan-focus" x="-1.63" y="-1.79" width="3.26" height="2.97" rx=".36" />
                   <House tier={plot.home} accent={plot.color} />
                 </Target>
-                {who && <Target label={who.name} activate={onSelect ? () => onSelect(who.handle) : undefined}>
+                {who && <Target label={who.name} activate={inFrame && onSelect ? () => onSelect(who.handle) : undefined}>
                   <circle className="island-plan-focus" r=".80" cy="1.44" />
                   <circle cy="1.44" r={who.handle === selected ? .65 : .47} fill={who.handle === selected ? '#a65e67' : '#568070'}
                     stroke="#faf0da" strokeWidth=".15" />
@@ -153,7 +163,15 @@ export function IslandFallback({ world, lang, selected, landmark, onSelect, onHo
         {[-1.01, 0, 1.04].map((x, i) => (
           <ellipse key={x} cx={x} cy={-.31 - (i % 2) * .72} rx="1.52" ry=".94" fill={crown} stroke="#b09696" strokeWidth=".19" />
         ))}
-        {landmark && <circle cx={landmark.x} cy={landmark.z} r="2.42" fill="none" stroke="#9e5960" strokeWidth=".27" pointerEvents="none" />}
+        {landmark && (
+          <g data-destination="" aria-hidden="true" pointerEvents="none" transform={`translate(${landmark.x} ${landmark.z})`}>
+            <circle r="2.2" fill="none" stroke="#fae8be" strokeWidth=".51" />
+            <circle r="2.2" fill="none" stroke="#794a53" strokeWidth=".22" />
+            <path d="M0-2.16C-.25-2.65-1.05-3.18-1.05-3.84a1.05 1.05 0 1 1 2.1 0C1.05-3.18.25-2.65 0-2.16Z"
+              fill="#794a53" stroke="#fae8be" strokeWidth=".16" />
+            <circle cy="-3.86" r=".33" fill="#fae8be" />
+          </g>
+        )}
       </svg>
       <span className="world-plan-caption">{t.world.illustratedIsland}</span>
     </div>

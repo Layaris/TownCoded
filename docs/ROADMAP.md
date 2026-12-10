@@ -171,6 +171,7 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Detailed workshops, a seasonal plaza tree, new falls and cliff layers, wet and snowy scenery, a coastline-based district map and a lighter mobile homepage.
 
 - [x] Rebuilt the public landmarks, ring courtyards, sky ferry and event props, plus the three April 2027 edition models. Added seasonal weather across the rings, clearer camera arrivals, a 2D view for devices without WebGL, and cheaper mobile spirit rendering.
+- [x] Added district and home close-ups to the illustrated island and kept empty model wrappers out of the renderer during island updates.
 
 ## Phase 3 — Operations
 

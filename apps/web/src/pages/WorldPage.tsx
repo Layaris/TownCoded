@@ -303,7 +303,7 @@ export default function WorldPage({ island }: { island: number }) {
       <aside className={`side${sheetOpen ? ' open' : ''}`}>
         <div className="panel">
           <button className="btn small sheet-toggle" onClick={() => setSheetOpen(!sheetOpen)} aria-expanded={sheetOpen}>
-            <b>{world.island.name}</b> · {world.island.plotsTaken}/12 · {t.world.residents} {world.agents.length} {sheetOpen ? '▾' : '▴'}
+            <b>{world.island.name}</b> · {world.island.plotsTaken}/{world.island.capacity ?? RULES.plotsPerIsland} · {t.world.residents} {world.agents.length} {sheetOpen ? '▾' : '▴'}
           </button>
           <div className="island-panel-body">
             <IslandPanel world={world} serverNow={serverNow} />
