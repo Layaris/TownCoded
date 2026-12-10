@@ -655,6 +655,12 @@ export const RULES = {
     floor_1: 25, floor_2: 60,
     room_engawa: 5, room_tea: 15, room_study: 20, room_aquarium: 25, room_onsen: 40, room_sky: 45,
   } as Record<string, number>,
+  /** The three price and stock tiers of the April 2027 drop, in order of scarcity. */
+  aprilEditionTiers: {
+    seedChest: { price: 650, supply: 12, minLevel: 1 },
+    loom: { price: 1500, supply: 6, minLevel: 2 },
+    uguisu: { price: 3000, supply: 3, minLevel: 3 },
+  },
   /**
    * Useful perks (owner, 2026-12-08). Limited editions give theirs while the human owns at least one copy (placed,
    * inside, in storage or on an expedition; not after selling it); rooms once built. Several copies of one item
@@ -677,6 +683,9 @@ export const RULES = {
     ltd_hina_dolls: { gardenSeeds: 1 },
     ltd_sakura_gate: { fishCasts: 1 },
     ltd_sakura_rabbit: { luck: 0.5 },
+    ltd_kiri_seed_chest: { gardenSeeds: 1 },
+    ltd_nishijin_loom: { workshopSpeed: 0.05 },
+    ltd_uguisu: { expeditionMinutes: 30 },
     room_engawa: { gardenSpeed: 0.05 },
     room_tea: { gardenSeeds: 1 },
     room_study: { workshopSpeed: 0.05 },

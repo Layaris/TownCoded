@@ -15,6 +15,18 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-10-april-editions',
+    date: '2026-12-10',
+    en: {
+      title: 'Coming in April 2027',
+      items: ['April’s numbered editions are a paulownia seed chest for the garden, a Nishijin loom for the workshop, and a bush warbler that guides pets home from expeditions.'],
+    },
+    it: {
+      title: 'In arrivo ad aprile 2027',
+      items: ['Le edizioni numerate di aprile sono la cassetta portasemi di paulonia per l’orto, il telaio di Nishijin per la bottega e l’uguisu che guida a casa gli animali in spedizione.'],
+    },
+  },
+  {
     id: '2026-12-09-paesaggio',
     date: '2026-12-09',
     en: {

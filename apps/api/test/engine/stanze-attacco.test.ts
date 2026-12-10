@@ -130,6 +130,78 @@ describe('perks of limited editions and rooms', () => {
   });
 });
 
+describe('April 2027 limited editions', () => {
+  const aprilNoon = Date.UTC(2027, 3, 12, 10);
+  const chest = 'ltd_kiri_seed_chest';
+  const loom = 'ltd_nishijin_loom';
+  const bird = 'ltd_uguisu';
+
+  it('opens the three ranks at Rome midnight and preserves the serial and perk on a resale after April', () => {
+    const ctx = setup(Date.UTC(2027, 2, 31, 21, 59));
+    const seller = spirit(ctx, 'Spring Seller');
+    const buyer = spirit(ctx, 'Spring Buyer');
+    grown(ctx, seller, 20_000);
+    grown(ctx, buyer, 20_000);
+    expect(ctx.engine.shop(seller.agent()).items.some((i) => i.id === chest)).toBe(false);
+    expect(code(() => ctx.engine.purchase(seller.agent(), chest))).toBe('drop_soon');
+    ctx.clock.advance(MIN);
+    const editions = ctx.engine.shop(seller.agent()).items.filter((i) => i.drop === '2027-04');
+    expect(editions.map((i) => [i.id, i.remaining, i.price, i.minLevel])).toEqual([
+      [chest, 12, 650, 1], [loom, 6, 1500, 2], [bird, 3, 3000, 3],
+    ]);
+    const first = ctx.engine.purchase(seller.agent(), chest);
+    expect(first.serial).toBe(1);
+    expect(ctx.engine.activities(seller.agent()).garden.perDay).toBe(RULES.gardenPerDay + 1);
+    ctx.clock.advance(30 * DAY);
+    expect(code(() => ctx.engine.purchase(seller.agent(), chest))).toBe('drop_over');
+    const listing = ctx.engine.list(seller.agent(), { inventoryId: first.inventoryId, price: 700 });
+    ctx.engine.buy(buyer.agent(), listing.listingId, 700);
+    const restart = new Engine(ctx.storage, { now: ctx.clock.now });
+    const row = ctx.storage.sql.exec('SELECT owner_id, serial FROM inventory WHERE id = ?', first.inventoryId!).one();
+    expect(row).toMatchObject({ owner_id: buyer.ownerId, serial: 1 });
+    expect(restart.activities(seller.agent()).garden.perDay).toBe(RULES.gardenPerDay);
+    expect(restart.activities(buyer.agent()).garden.perDay).toBe(RULES.gardenPerDay + 1);
+    healthy(ctx);
+  });
+
+  it('the seed chest permits an extra planting, even in storage, and two copies still count once', () => {
+    const ctx = setup(aprilNoon);
+    const s = spirit(ctx, 'Seed Keeper');
+    grown(ctx, s, 5000);
+    // Start on the ordinary daily quota with an empty bed.
+    ctx.storage.sql.exec('UPDATE agents SET garden_day = ?, garden_count = ? WHERE id = ?', '2027-04-12', RULES.gardenPerDay, s.agent().id);
+    expect(code(() => ctx.engine.garden(s.agent(), 'plant', 'quick'))).toBe('garden_limit');
+    for (let i = 0; i < 2; i++) {
+      const copy = ctx.engine.purchase(s.agent(), chest);
+      ctx.engine.place(s.agent(), { inventoryId: copy.inventoryId, spot: null });
+    }
+    expect(ctx.engine.activities(s.agent()).garden.left).toBe(1);
+    expect(ctx.engine.garden(s.agent(), 'plant', 'quick')).toMatchObject({ planted: true });
+    expect(ctx.engine.activities(s.agent()).garden.left).toBe(0);
+    healthy(ctx);
+  });
+
+  it('the loom increases material production from paid work and the bird shortens a pet expedition', () => {
+    const ctx = setup(aprilNoon);
+    const s = spirit(ctx, 'Spring Weaver');
+    grown(ctx, s, 10_000);
+    ctx.engine.chooseWorkshop(s.agent(), 'code');
+    ctx.engine.purchase(s.agent(), loom);
+    const birdCopy = ctx.engine.purchase(s.agent(), bird);
+    const ordinaryPet = ctx.engine.purchase(s.agent(), 'neko');
+    const sent = ctx.engine.expedition(s.agent(), ordinaryPet.inventoryId, 'forest');
+    expect(Date.parse(sent.returnsAt)).toBe(ctx.clock.now() + RULES.expeditionDestinations.forest.hours * HOUR - 30 * MIN);
+    const withBird = ctx.engine.expedition(s.agent(), birdCopy.inventoryId, 'forest');
+    expect(withBird.returnsAt).toBe(sent.returnsAt);
+    work(ctx, s, 48);
+    const earned = ctx.storage.sql.exec<{ ki: number }>('SELECT earned AS ki FROM daily WHERE agent_id = ?', s.agent().id).one().ki;
+    const progress = ctx.engine.workshopView(s.agent());
+    expect(earned).toBeGreaterThan(0);
+    expect((progress.materials.code ?? 0) * progress.perPieceKi + progress.progressKi).toBeCloseTo(earned * 1.05);
+    healthy(ctx);
+  });
+});
+
 describe('the attack', () => {
   function pair() {
     const ctx = setup();

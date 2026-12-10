@@ -84,7 +84,14 @@ function homeBox(g: THREE.Object3D): THREE.Box3 {
   return box;
 }
 
-/** Frames the camera on whatever ended up in the scene, from a fixed three-quarter angle. */
+/** Wide furniture needs room for its front corners. A side view shows the uguisu’s long tail. */
+const itemFraming: Readonly<Record<string, { radius: number; direction?: [number, number, number] }>> = {
+  ltd_kiri_seed_chest: { radius: 0.73 },
+  ltd_nishijin_loom: { radius: 0.73 },
+  ltd_uguisu: { radius: 0.55, direction: [1.4, 0.55, 0.75] },
+};
+
+/** Frames the camera on whatever ended up in the scene. */
 function Framing({ target }: { target: React.RefObject<THREE.Group | null> }) {
   const { camera, invalidate } = useThree();
   useEffect(() => {
@@ -97,9 +104,10 @@ function Framing({ target }: { target: React.RefObject<THREE.Group | null> }) {
       // Houses need room for the roof corners and the porch in the three-quarter view.
       const home = def?.slot === 'home';
       if (home) mid.y -= size.y * .04;
-      const radius = Math.max(size.x, size.y, size.z) * (home ? 0.8 : 0.62);
+      const framing = itemFraming[id];
+      const radius = Math.max(size.x, size.y, size.z) * (framing?.radius ?? (home ? 0.8 : 0.62));
       const dist = radius / Math.sin(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360);
-      const dir = new THREE.Vector3(0.55, 0.45, 1).normalize();
+      const dir = new THREE.Vector3(...(framing?.direction ?? [0.55, 0.45, 1])).normalize();
       camera.position.copy(mid).addScaledVector(dir, dist);
       camera.lookAt(mid);
       camera.updateProjectionMatrix();
