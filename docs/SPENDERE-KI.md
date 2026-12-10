@@ -16,7 +16,7 @@ Ki a use without draining a player in a day.
 - **Limited editions are scarce on purpose**: three pieces a month with 12, 6 and 3 copies (`Item.drop = 'YYYY-MM'`,
   `supply`). The shop shows only the current month's drop (`shop().drop`); after the month the item is `drop_over` and
   only the market sells it. Copies keep the serial number of the existing limited-item code. Add next months'
-  drops to `catalog.ts` before each month starts (the list runs to 2027-03).
+  drops to `catalog.ts` before each month starts (the list runs to 2027-04).
 - **Rooms and floors** burn Ki and add their price to prestige. Floors need a home tier (`minHome`, the index of
   `HOMES`), each room needs its floor. Rooms add interior slots (`firstSlot` + `slots`, ids from 100 up so the home's
   own slots never collide); `slotFits()` checks a slot belongs to the home or an owned room. Perks: `room_aquarium`

@@ -133,6 +133,9 @@ const BASE_ITEMS: readonly Item[] = [
   { id: 'ltd_hina_dolls', drop: '2027-03', supply: 12, slot: 'decor', price: 650, minLevel: 1, name: T('Hina doll stand (limited)', 'Bambole hina (limitate)'), tradable: true, color: '#ff8fab' },
   { id: 'ltd_sakura_gate', drop: '2027-03', supply: 6, slot: 'decor', price: 1500, minLevel: 2, name: T('Sakura moon gate (limited)', 'Portale di sakura (limitato)'), tradable: true, color: '#ffc8dd' },
   { id: 'ltd_sakura_rabbit', drop: '2027-03', supply: 3, slot: 'pet', price: 3000, minLevel: 3, name: T('Sakura rabbit (limited)', 'Coniglio di sakura (limitato)'), tradable: true, color: '#ffe5ec' },
+  { id: 'ltd_kiri_seed_chest', drop: '2027-04', ...RULES.aprilEditionTiers.seedChest, slot: 'decor', name: T('Paulownia seed chest (limited)', 'Cassetta portasemi di paulonia (limitata)'), tradable: true, color: '#ceaa78' },
+  { id: 'ltd_nishijin_loom', drop: '2027-04', ...RULES.aprilEditionTiers.loom, slot: 'decor', name: T('Nishijin loom (limited)', 'Telaio di Nishijin (limitato)'), tradable: true, color: '#53649a' },
+  { id: 'ltd_uguisu', drop: '2027-04', ...RULES.aprilEditionTiers.uguisu, slot: 'pet', name: T('Spring bush warbler (limited)', 'Uguisu di primavera (limitato)'), tradable: true, color: '#898b51' },
 
   { id: 'paired_lantern', commission: true, slot: 'decor', price: 0, minLevel: 0, name: T('Twin workshop lantern', 'Lanterna delle due botteghe'), tradable: false, color: '#edaa64' },
 

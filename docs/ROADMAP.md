@@ -131,6 +131,7 @@ Tick items as they land. Keep the order unless the human changes priorities.
 - [x] Gamblers' board on the shrine games page (2026-12-01)
 - [x] Things to spend Ki on (2026-12-01): blackjack between players, monthly limited editions, bigger home with rooms and floors, boosts, auras and trails
 - [x] Blackjack: closing your own table loses the stake (no free walk-away from a bust); shrine games daily cap 500 Ki (2026-12-02)
+- [x] Extend the numbered limited editions through April 2027 with garden, workshop and expedition perks (2026-12-10).
 
 The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposing new ones.
 
