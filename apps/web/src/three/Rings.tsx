@@ -10,6 +10,8 @@ import { applyRoofSnow } from './RoofSnow';
 import { RINGS, RING_BUILDINGS, ringSpot } from './layout';
 import type { Part } from './voxel';
 import { Vox } from './Vox';
+import { Landmark } from './Landmarks';
+import { LanternPool } from './MachiyaLight';
 
 const GRASS: Record<SeasonTheme, string> = { sakura: '#8fcf7a', matsuri: '#7cc46a', momiji: '#b7b46a', yuki: '#e8eef2' };
 
@@ -25,6 +27,7 @@ function RingFallback({ ring, season }: { ring: number; season: SeasonTheme }) {
     under.rotateX(Math.PI / 2).scale(0.97, 1, 0.97).translate(0, r.y - 0.5, 0);
     return [grass, under];
   }, [r]);
+  useEffect(() => () => { top.dispose(); rock.dispose(); }, [top, rock]);
   return (
     <group>
       <mesh geometry={top} receiveShadow>
@@ -91,8 +94,14 @@ const BUILDING_PARTS: Record<(typeof RING_BUILDINGS)[number], () => readonly Par
   ],
 };
 
+const courtyards = [
+  { model: 'market_courtyard', x: 3.04, z: .16, yaw: -.14 },
+  { model: 'resting_courtyard', x: -2.68, z: .07, yaw: .16 },
+  { model: 'shrine_courtyard', x: 2.72, z: .19, yaw: -.25 },
+] as const;
+
 /** The rings of land an island has grown, and the three public buildings of the second ring. */
-export function RingLands({ rings, season }: { rings: number; season: SeasonTheme }) {
+export function RingLands({ rings, season, night }: { rings: number; season: SeasonTheme; night: number }) {
   if (rings <= 0) return null;
   return (
     <group name="Anelli di terra">
@@ -110,7 +119,19 @@ export function RingLands({ rings, season }: { rings: number; season: SeasonThem
       {RINGS[0].buildings.map((spot, i) => {
         const id = RING_BUILDINGS[i]!;
         const p = ringSpot(0, spot);
-        return <Vox key={id} model={`ring:${id}`} parts={BUILDING_PARTS[id]} position={[p.x, p.y, p.z]} rotation={[0, p.ry, 0]} />;
+        const courtyard = courtyards[i]!;
+        return (
+          <group key={id} position={[p.x, p.y, p.z]} rotation={[0, p.ry, 0]}>
+            <Landmark id={id === 'shrine' ? 'wayside_shrine' : id} night={night} snowy={season === 'yuki'}
+              fallback={<Vox original model={`ring:${id}`} parts={BUILDING_PARTS[id]} />} />
+            {detailedGraphics && <>
+              <LanternPool at={[0, .031, 1.2]} night={night} width={2.8} strength={.68} />
+              <group position={[courtyard.x, 0, courtyard.z]} rotation-y={courtyard.yaw}>
+                <Landmark id={courtyard.model} night={night} snowy={season === 'yuki'} fallback={null} />
+              </group>
+            </>}
+          </group>
+        );
       })}
     </group>
   );

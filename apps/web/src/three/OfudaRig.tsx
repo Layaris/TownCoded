@@ -1,9 +1,10 @@
-import { useEffect, useMemo, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, type RefObject } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
 import type { AgentView } from '@towncoded/shared';
-import { prepareAsset } from './Diorama';
+import { batchOfuda } from './OfudaBatches';
+import { useReducedMotion } from './useReducedMotion';
 import { hash01 } from './layout';
 import { graphicAsset } from './graphics';
 
@@ -110,9 +111,10 @@ function build(agent: AgentView, matches: { kind: Kind; scene: THREE.Group }[]) 
       groups[slot].add(piece);
     });
   }
-  const result = Object.fromEntries(slots.map(slot => [slot, prepareAsset(groups[slot])])) as Record<Slot, THREE.Group>;
+  const paint: THREE.MeshStandardMaterial[] = [];
+  const result = Object.fromEntries(slots.map(slot => [slot, batchOfuda(groups[slot], paint)])) as Record<Slot, THREE.Group>;
   for (const part of Object.values(result)) part.traverse(node => {
-    if (node instanceof THREE.Mesh) { node.castShadow = true; node.receiveShadow = true; }
+    if (node instanceof THREE.Mesh) node.receiveShadow = true;
   });
   // Scale around the middle of the existing eyes when blinking.
   const eyeCenter = new THREE.Box3().setFromObject(result.eyes).getCenter(new THREE.Vector3());
@@ -126,28 +128,65 @@ function build(agent: AgentView, matches: { kind: Kind; scene: THREE.Group }[]) 
         if (node instanceof THREE.Mesh) node.geometry.dispose();
       });
       for (const material of tintCache.values()) material.dispose();
+      for (const material of paint) material.dispose();
     },
   };
 }
 
-export function OfudaRig({ walking, agent, armL, armR, legL, legR }: { walking: RefObject<boolean>; agent: AgentView; armL: Joint; armR: Joint; legL: Joint; legR: Joint }) {
+type Portrait = ReturnType<typeof build> & { mounted: number };
+const portraits = new Map<string, WeakRef<Portrait>>();
+
+function portrait(key: string, agent: AgentView, parts: { kind: Kind; scene: THREE.Group }[]) {
+  const existing = portraits.get(key)?.deref();
+  if (existing) return existing;
+  for (const [cached, reference] of portraits) if (!reference.deref()) portraits.delete(cached);
+  const model = { ...build(agent, parts), mounted: 0 };
+  portraits.set(key, new WeakRef(model));
+  return model;
+}
+
+export function OfudaRig({ walking, agent, armL, armR, legL, legR, castShadow }: {
+  walking: RefObject<boolean>; agent: AgentView; armL: Joint; armR: Joint; legL: Joint; legR: Joint; castShadow: boolean;
+}) {
   const parts = assembly(agent);
   const recipe = parts.map(part => part.url).join('|');
   const models = useLoader(GLTFLoader, parts.map(part => part.url));
-  const assembled = useMemo(() => build(agent, models.map((model, i) => ({ scene: model.scene, kind: parts[i]!.kind }))),
-    [models, recipe, agent.look.skin, agent.look.eyes, agent.look.hairColor]);
+  const key = [recipe, agent.look.skin, agent.look.eyes, agent.look.hairColor, agent.look.hair].join(';');
+  const assembled = useMemo(() => {
+    const shared = portrait(key, agent, models.map((model, i) => ({ scene: model.scene, kind: parts[i]!.kind })));
+    const result = Object.fromEntries(slots.map(slot => [slot, shared.result[slot].clone(true)])) as Record<Slot, THREE.Group>;
+    return { result, shared };
+  }, [models, key]);
   const phase = hash01(agent.handle)*5;
+  const reducedMotion = useReducedMotion();
   useFrame(({clock}, dt) => {
     const time = clock.elapsedTime + phase;
-    const blink = Math.max(0,1-Math.abs((time % (4.5+phase))-.13)/.12);
+    const blink = reducedMotion ? 0 : Math.max(0,1-Math.abs((time % (4.5+phase))-.13)/.12);
     const eyes = assembled.result.eyes;
     eyes.scale.y = 1-.94*blink;
-    eyes.position.x = assembled.eyeCenter.x + Math.sin(time*.67)*.007;
+    eyes.position.x = assembled.shared.eyeCenter.x + (reducedMotion ? 0 : Math.sin(time * .67) * .007);
     const hair = assembled.result.curls;
-    hair.rotation.z = THREE.MathUtils.damp(hair.rotation.z, walking.current ? Math.sin(time*10)*.033 : 0, 12, dt);
+    hair.rotation.z = THREE.MathUtils.damp(hair.rotation.z, !reducedMotion && walking.current ? Math.sin(time * 10) * .033 : 0, 12, dt);
   });
   const joints = { leftArm: armL, rightArm: armR, leftLeg: legL, rightLeg: legR };
-  useEffect(() => () => assembled.dispose(), [assembled]);
+  useLayoutEffect(() => {
+    const shared = assembled.shared;
+    shared.mounted++;
+    return () => {
+      shared.mounted--;
+      // React may reattach the same subtree in the same effect cycle.
+      queueMicrotask(() => {
+        if (shared.mounted !== 0 || portraits.get(key)?.deref() !== shared) return;
+        shared.dispose();
+        portraits.delete(key);
+      });
+    };
+  }, [assembled, key]);
+  useEffect(() => {
+    for (const part of Object.values(assembled.result)) part.traverse(node => {
+      if (node instanceof THREE.Mesh) node.castShadow = castShadow;
+    });
+  }, [assembled, castShadow]);
 
   return (
     <group name={'ofuda:' + agent.handle} scale={scale}>

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { PlotView, SeasonTheme } from '@towncoded/shared';
 import { ISLAND_R, PLAZA_R, PLOT_HALF, onPath, plotPlacement, worldToPlotLocal } from './layout';
@@ -52,6 +52,7 @@ export function Terrain({ season, plots, paved, seed = 'hanabira' }: Props) {
   const count = useMemo(() => columns.reduce((s, c) => s + c.depth, 0), [columns]);
   const material = useMemo(() => new THREE.MeshToonMaterial({ gradientMap: toonGradient() }), []);
   const geometry = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
+  useEffect(() => () => { geometry.dispose(); material.dispose(); }, [geometry, material]);
 
   useLayoutEffect(() => {
     const m = mesh.current;

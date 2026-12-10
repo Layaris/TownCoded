@@ -8,6 +8,8 @@ import { glowTexture } from './voxel';
 import { Vox } from './Vox';
 import { detailedGraphics } from './graphics';
 import { DioramaRain } from './DioramaRain';
+import { SeasonalDrift } from './SeasonalDrift';
+import { useReducedMotion } from './useReducedMotion';
 
 /** Hour of day (fractional) in the town's time zone. */
 export function townHour(now: number): number {
@@ -168,6 +170,7 @@ interface ParticleProps {
 
 function Particles({ count, color, size, area, fall, drift = 0, glow, opacity = 0.9 }: ParticleProps) {
   const ref = useRef<THREE.Points>(null);
+  const reduced = useReducedMotion();
   const { positions, seeds } = useMemo(() => {
     const positions = new Float32Array(count * 3);
     const seeds = new Float32Array(count);
@@ -182,7 +185,7 @@ function Particles({ count, color, size, area, fall, drift = 0, glow, opacity = 
 
   useFrame((_, dtRaw) => {
     const p = ref.current;
-    if (!p) return;
+    if (!p || reduced) return;
     const dt = Math.min(dtRaw, 0.1);
     const arr = p.geometry.attributes.position!.array as Float32Array;
     const t = performance.now() / 1000;
@@ -275,18 +278,26 @@ function RainStreaks({ storm, windSpeed }: { storm: boolean; windSpeed: number }
   );
 }
 
-export function WeatherFx({ weather, season, night, reach }: { weather: Weather | null; season: SeasonTheme; night: number; reach: number }) {
+export function WeatherFx({ weather, season, night, reach, compact }: {
+  weather: Weather | null; season: SeasonTheme; night: number; reach: number; compact: boolean;
+}) {
   const kind = weather?.kind ?? 'clear';
   const wet = kind === 'rain' || kind === 'storm';
+  const snow = kind === 'snow' || (season === 'yuki' && !wet);
+  const wind = weather?.windSpeed ?? 0;
+  const seasonal = snow ? 'snow' : wet ? null : season === 'sakura' ? 'petals' : season === 'momiji' ? 'leaves'
+    : season === 'matsuri' && night > .5 ? 'fireflies' : null;
   return (
     <group>
       {wet && (detailedGraphics
-        ? <DioramaRain storm={kind === 'storm'} windSpeed={weather?.windSpeed ?? 0} reach={reach} night={night} />
-        : <RainStreaks storm={kind === 'storm'} windSpeed={weather?.windSpeed ?? 0} />)}
-      {(kind === 'snow' || (season === 'yuki' && !wet)) && <Particles count={700} color="#ffffff" size={0.16} area={WEATHER_AREA} fall={1.4} drift={0.8} />}
-      {season === 'sakura' && !wet && <Particles count={260} color="#ffb7c5" size={0.16} area={WEATHER_AREA} fall={0.9} drift={1.4} />}
-      {season === 'momiji' && !wet && <Particles count={200} color="#ff7a3d" size={0.17} area={WEATHER_AREA} fall={1.1} drift={1.6} />}
-      {season === 'matsuri' && night > 0.5 && <Particles count={120} color="#fff08a" size={0.35} area={FIREFLY_AREA} fall={0} drift={0.6} glow />}
+        ? <DioramaRain storm={kind === 'storm'} windSpeed={wind} reach={reach} night={night} />
+        : <RainStreaks storm={kind === 'storm'} windSpeed={wind} />)}
+      {detailedGraphics ? seasonal && <SeasonalDrift kind={seasonal} reach={reach} compact={compact} night={night} wind={wind} /> : <>
+        {seasonal === 'snow' && <Particles count={700} color="#fff" size={.16} area={WEATHER_AREA} fall={1.4} drift={.8} />}
+        {seasonal === 'petals' && <Particles count={260} color="#ffb7c5" size={.16} area={WEATHER_AREA} fall={.9} drift={1.4} />}
+        {seasonal === 'leaves' && <Particles count={200} color="#ff7a3d" size={.17} area={WEATHER_AREA} fall={1.1} drift={1.6} />}
+        {seasonal === 'fireflies' && <Particles count={120} color="#fff08a" size={.35} area={FIREFLY_AREA} fall={0} drift={.6} glow />}
+      </>}
     </group>
   );
 }

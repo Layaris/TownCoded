@@ -1,0 +1,133 @@
+import { useEffect, useMemo, type ReactNode } from 'react';
+import { useFrame, useLoader } from '@react-three/fiber';
+import { Box3, MathUtils, Mesh, MeshStandardMaterial } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { enableMeshopt } from './gltf';
+import { GraphicAsset } from './GraphicAssetBoundary';
+import { detailedGraphics, graphicsAssets } from './graphics';
+import { PondRipples } from './PondRipples';
+import { applyRoofSnow } from './RoofSnow';
+import { useReducedMotion } from './useReducedMotion';
+
+const models = {
+  well: 'well-v2',
+  notice_board: 'notice-board-v2',
+  shrine: 'island-shrine-v2',
+  ramen_alley: 'ramen-alley-v2',
+  onsen: 'onsen-v2',
+  arcade_hall: 'arcade-v2',
+  great_torii: 'greater-torii-v2',
+  sky_pagoda: 'sky-pagoda-v2',
+  sky_bridge: 'sky-bridge-v2',
+  lantern_post: 'lantern-post-v2',
+  covered_market: 'covered-market-v2',
+  order_board: 'orders-v2',
+  wayside_shrine: 'wayside-shrine-v2',
+  scaffold: 'scaffold-v2',
+  home_scaffold: 'home-scaffold-v2',
+  ferry: 'sky-ferry-v2',
+  ferry_pier: 'ferry-pier-v2',
+  wish_lantern: 'wish-lantern-v2',
+  night_market: 'night-market-v2',
+  traveler: 'traveler-v2',
+  market_courtyard: 'market-courtyard-v2',
+  resting_courtyard: 'resting-courtyard-v2',
+  shrine_courtyard: 'shrine-courtyard-v2',
+} as const;
+
+type LandmarkId = keyof typeof models;
+
+const skipRaycast = () => {};
+
+function waterSheen(material: MeshStandardMaterial, tide: { value: number }) {
+  material.roughness = .24;
+  material.metalness = .04;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.landmarkTide = tide;
+    shader.vertexShader = 'varying vec2 bank;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\nbank = transformed.xz;',
+    );
+    shader.fragmentShader = 'uniform float landmarkTide; varying vec2 bank;\n' + shader.fragmentShader.replace(
+      '#include <color_fragment>', `#include <color_fragment>
+      float crossWave = sin(bank.y * 12.3 - bank.x * 3.9 - landmarkTide * 0.78);
+      float shimmer = sin(bank.x * 24.0 + bank.y * 12.0 + landmarkTide * 1.15 + 1.7 * crossWave);
+      float threads = pow(max(0.0, shimmer), 9.0) * (0.61 + 0.24 * crossWave);
+      diffuseColor.rgb = diffuseColor.rgb * (0.94 + 0.10 * crossWave) + threads * vec3(0.046, 0.092, 0.088);
+      `,
+    );
+  };
+}
+
+function LandmarkWater({ water, tide }: { water: Box3; tide: { value: number } }) {
+  const reduced = useReducedMotion();
+  useFrame((_, delta) => { if (!reduced) tide.value += Math.min(delta, .08); });
+  return <PondRipples water={water} />;
+}
+
+function LandmarkModel({ id, url, night, snowy }: {
+  id: LandmarkId; url: string; night: number; snowy: boolean;
+}) {
+  const { scene } = useLoader(GLTFLoader, url, enableMeshopt);
+  const model = useMemo(() => {
+    // The source already batches geometry by material. Share its meshes and clone
+    // only the materials whose snow or lighting can differ between islands.
+    const object = scene.clone(true);
+    object.name = `landmark:${id}`;
+    object.updateMatrixWorld(true);
+    const changed = new Map<MeshStandardMaterial, MeshStandardMaterial>();
+    const lamps = new Set<MeshStandardMaterial>();
+    const water = new Box3();
+    const tide = { value: 0 };
+    object.traverse(node => {
+      if (!(node instanceof Mesh) || !(node.material instanceof MeshStandardMaterial)) return;
+      const original = node.material;
+      const warm = original.name === 'public-lamp';
+      const cool = original.name === 'public-cool-light';
+      const liquid = original.name === 'public-water';
+      const frost = snowy && ['public-roof', 'public-evergreen'].includes(original.name);
+      node.raycast = skipRaycast;
+      node.castShadow = !warm && !cool && !liquid;
+      node.receiveShadow = !warm && !cool;
+      if (liquid) water.expandByObject(node, true);
+      if (!warm && !cool && !liquid && !frost) return;
+      let material = changed.get(original);
+      if (!material) {
+        material = original.clone();
+        changed.set(original, material);
+        if (frost) applyRoofSnow(material);
+        if (liquid) waterSheen(material, tide);
+        if (warm || cool) {
+          material.emissive.set(warm ? '#ffad68' : '#b38cfa');
+          lamps.add(material);
+        }
+      }
+      node.material = material;
+    });
+    return { object, changed, lamps, water, tide };
+  }, [scene, id, snowy]);
+
+  useEffect(() => () => model.changed.forEach(material => material.dispose()), [model]);
+  useEffect(() => {
+    const dusk = MathUtils.smoothstep(night, .19, .84);
+    model.lamps.forEach(material => { material.emissiveIntensity = .05 + dusk * .83; });
+  }, [model, night]);
+
+  return (
+    <>
+      <primitive object={model.object} dispose={null} />
+      {!model.water.isEmpty() && <LandmarkWater water={model.water} tide={model.tide} />}
+    </>
+  );
+}
+
+export function Landmark({ id, fallback, night, snowy = false }: {
+  id: LandmarkId; fallback: ReactNode; night: number; snowy?: boolean;
+}) {
+  if (!detailedGraphics) return fallback;
+  const url = `${graphicsAssets}/luoghi/${models[id]}.glb`;
+  return (
+    <GraphicAsset key={url} fallback={fallback}>
+      <LandmarkModel id={id} url={url} night={night} snowy={snowy} />
+    </GraphicAsset>
+  );
+}

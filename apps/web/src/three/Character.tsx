@@ -6,7 +6,7 @@ import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { RANKS, familiarFor, familiarStage, type AgentView } from '@towncoded/shared';
 import { accessoryParts, characterArm, characterBody, characterLeg, familiarParts } from './models';
-import { V, glowMaterial } from './voxel';
+import { V, glowMaterial, glowTexture } from './voxel';
 import { Vox } from './Vox';
 import { detailedGraphics } from './graphics';
 import { OfudaRig } from './OfudaRig';
@@ -49,11 +49,24 @@ export interface CharacterProps {
   preview?: boolean;
   /** Night at home: walk to the door, then disappear inside until morning. */
   inside?: boolean;
+  /** Compact island views use a small contact shadow instead of another avatar shadow pass. */
+  contactShadow?: boolean;
 }
 
 const tmp = new THREE.Vector3();
+let contactMaterial: THREE.MeshBasicMaterial | undefined;
+const contactGeometry = new THREE.PlaneGeometry(1.36, 1.50);
+const tapGeometry = new THREE.CapsuleGeometry(.61, .78, 4, 9);
+const tapMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 
-export function Character({ agent, delivery, onDelivered, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, compactLabel = false, now, preview, inside = false }: CharacterProps) {
+function groundShadowMaterial() {
+  return contactMaterial ??= new THREE.MeshBasicMaterial({
+    color: '#273a39', opacity: .39, transparent: true, map: glowTexture(),
+    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, toneMapped: false,
+  });
+}
+
+export function Character({ agent, delivery, onDelivered, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, compactLabel = false, now, preview, inside = false, contactShadow = false }: CharacterProps) {
   const [hovered, setHovered] = useState(false);
   const walking = useRef(false);
   const route = useRef({ trip: null as Delivery | null, elapsed: 0 });
@@ -153,12 +166,12 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
       armR.current.rotation.x = -1.16;
       if (parcel.current) parcel.current.position.y = .72 + bob;
     } else if (sleeping && !moving) {
-      b.rotation.x = -Math.PI / 2;
+      b.rotation.set(-Math.PI / 2, 0, 0);
       b.position.set(0, 0.35, -0.6);
       armL.current!.rotation.x = 0;
       armR.current!.rotation.x = 0;
     } else if (working && !moving) {
-      b.rotation.x = 0;
+      b.rotation.set(0, 0, 0);
       b.position.set(0, Math.abs(Math.sin(t * 6)) * 0.05, 0);
       armL.current!.rotation.x = -1.1 + Math.sin(t * 14) * 0.25;
       armR.current!.rotation.x = -1.1 + Math.cos(t * 14) * 0.25;
@@ -203,27 +216,32 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
   );
 
   return (
-    <group
-      ref={group}
-      name={'spirit:' + agent.handle}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect?.(agent.handle);
-      }}
-      onPointerOver={(e) => {
-        e.stopPropagation();
-        setHovered(true);
-        document.body.style.cursor = onSelect ? 'pointer' : '';
-      }}
-      onPointerOut={() => {
-        setHovered(false);
-        document.body.style.cursor = '';
-      }}
-    >
+    <group ref={group} name={'spirit:' + agent.handle}>
+      {contactShadow && <mesh name="Spirit contact shadow" position={[0, .009, sleeping ? -.39 : 0]}
+        rotation={[-Math.PI / 2, 0, 0]} geometry={contactGeometry} material={groundShadowMaterial()}
+        raycast={() => {}} dispose={null} />}
+      {onSelect && <mesh name="Spirit tap target" visible={false} geometry={tapGeometry} material={tapMaterial} dispose={null}
+        position={[0, sleeping ? .56 : 1.03, sleeping ? -.34 : 0]} scale={sleeping ? [1.05, .53, 1.37] : [1, 1, 1]}
+        raycast={function (this: THREE.Mesh, raycaster, hits) {
+          if (this.parent?.visible) THREE.Mesh.prototype.raycast.call(this, raycaster, hits);
+        }}
+        onClick={(event) => {
+          event.stopPropagation();
+          onSelect(agent.handle);
+        }}
+        onPointerOver={(event) => {
+          event.stopPropagation();
+          setHovered(true);
+          document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={() => {
+          setHovered(false);
+          document.body.style.cursor = '';
+        }} />}
       <group ref={body}>
         {detailedGraphics ? (
           <GraphicAsset key={lookKey + '|' + agent.accessory} fallback={legacyRig}>
-            <OfudaRig walking={walking} agent={agent} armL={armL} armR={armR} legL={legL} legR={legR} />
+            <OfudaRig walking={walking} agent={agent} armL={armL} armR={armR} legL={legL} legR={legR} castShadow={!contactShadow} />
           </GraphicAsset>
         ) : legacyRig}
       </group>

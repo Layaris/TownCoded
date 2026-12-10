@@ -1,0 +1,171 @@
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Color, Object3D, type InstancedMesh } from 'three';
+import type { SeasonTheme } from '@towncoded/shared';
+import { ISLAND_R, PLOT_HALF, RINGS, ringSpot } from './layout';
+import { seeded } from './voxel';
+
+type Shape = [number, number, number];
+type Detail = { at: Shape; scale: Shape; yaw: number; color: string };
+type Garden = { stones: Detail[]; leaves: Detail[]; flowers: Detail[]; stems: Detail[] };
+
+const sandstone = ['#b9ad92', '#d4c3a3', '#beb89e', '#cbbaa1', '#a3a188'];
+const winterStone = ['#a2b0b2', '#c9cbbe', '#acb7ae', '#d7d5c3'];
+const plants: Record<SeasonTheme, { leaves: string[]; flowers: string[] }> = {
+  sakura: { leaves: ['#547d61', '#64886b', '#7f946e'], flowers: ['#d69eae', '#e2adbb', '#f4ccbd', '#f2dbca'] },
+  matsuri: { leaves: ['#517a60', '#668c69', '#84996a'], flowers: ['#e2be74', '#d8a776', '#b9a4d0', '#e9d899'] },
+  momiji: { leaves: ['#6d785a', '#7d885d', '#87966c'], flowers: ['#cc825f', '#e6ad67', '#c88468', '#cfad75'] },
+  yuki: { leaves: ['#819998', '#a0ad9e', '#7a918d'], flowers: ['#e7e7db', '#e3e8e5', '#d8e4e6', '#f0eae2'] },
+};
+const tau = Math.PI * 2;
+const angleGap = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+function plantRings(rings: number, seed: string, season: SeasonTheme, paved: boolean): Garden {
+  const stones: Detail[] = [], leaves: Detail[] = [], flowers: Detail[] = [], stems: Detail[] = [];
+  const palette = plants[season], snow = season === 'yuki';
+  const rock = snow ? winterStone : sandstone;
+
+  RINGS.slice(0, rings).forEach((ring, index) => {
+    const random = seeded(`${seed}:gardens:${index}`);
+    const tint = (colors: readonly string[]) => colors[Math.floor(random() * colors.length)]!;
+    function paving(x: number, z: number, width: number, depth: number, yaw: number, height = .085) {
+      stones.push({
+        at: [x, ring.y + height * .45 + .022, z], scale: [width, height * 8, depth],
+        yaw: yaw + (random() - .5) * .23, color: tint(rock),
+      });
+    }
+    const loop = Math.round(ring.lane * tau / .82);
+    for (let i = 0; i < loop; i++) {
+      if (!paved && i % 3 === 0) continue;
+      const a = i * tau / loop;
+      const distance = ring.lane + (i % 2 ? 1 : -1) * (.52 + random() * .082);
+      paving(Math.cos(a) * distance, Math.sin(a) * distance, .20 + random() * .06, .26 + random() * .11, -a, .071);
+      if (paved && i % 3 === 0) {
+        const d = ring.lane + (i % 2 ? -.51 : .51);
+        paving(Math.cos(a) * d, Math.sin(a) * d, .17 + random() * .08, .21 + random() * .1, -a, .056);
+      }
+    }
+
+    // Connect the main terrain and each inner ring by following the existing gaps
+    // between their lots. The stones straddle the seam and touch the existing loop.
+    for (const angle of [38.4, 128.4, 218.4, 308.4]) {
+      const a = angle * Math.PI / 180;
+      const radialX = Math.cos(a), radialZ = Math.sin(a);
+      const from = index === 0 ? ISLAND_R - 1.1 : RINGS[index - 1]!.outer - 1.22;
+      for (let d = from; d < ring.lane - .23; d += .57) {
+        const offset = (random() - .5) * .14;
+        paving(radialX * d - radialZ * offset, radialZ * d + radialX * offset,
+          .48 + random() * .17, .314 + random() * .101, -a + Math.PI / 2, .125);
+        if (paved) {
+          paving(radialX * d - radialZ * .56, radialZ * d + radialX * .56, .19, .26, -a, .092);
+          paving(radialX * d + radialZ * .56, radialZ * d - radialX * .56, .19, .26, -a, .092);
+        }
+      }
+    }
+
+    // Public buildings face inward. Lay their terraces on that side only, keeping
+    // the door openings and the four corners of every residential lot clear.
+    for (const [i, spot] of ring.buildings.entries()) {
+      const p = ringSpot(index, spot), c = Math.cos(p.ry), s = Math.sin(p.ry);
+      const half = i === 0 ? 1.74 : 1.15;
+      const nearest = i === 2 ? 1.59 : 1.37;
+      for (let z = nearest; z < ring.radius - ring.lane - .32; z += .47) {
+        for (let x = -half; x <= half + .05; x += .49) {
+          if (z > nearest + .99 && Math.abs(x) > half * .59) continue;
+          paving(p.x + c * x + s * z, p.z - s * x + c * z, .235 + .058 * random(), .223 + .029 * random(), p.ry, .088);
+        }
+      }
+    }
+
+    for (let i = 0; i < ring.spots * 2; i++) {
+      const a = .262 + (i + .54) * tau / (ring.spots * 2) + (random() - .5) * .041;
+      // Protect the shores of both falls, the ferry pier, and the bridgehead.
+      if ([0, .57, 3.98, 3.421].some(gap => angleGap(a, gap) < .13)) continue;
+      if ([38.4, 128.4, 218.4, 308.4].some(deg => angleGap(a, deg * Math.PI / 180) < .062) && i % 2 === 0) continue;
+      const innerBed = i % 2 === 0;
+      const r = innerBed ? ring.lane - 1.24 - random() * .66 : ring.outer - 1.10 - random() * .46;
+      if (Math.abs(r - ring.radius) < PLOT_HALF + .66) continue;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const spread = innerBed ? 1.08 : .86;
+      const y = ring.y;
+      stones.push({
+        at: [x, y + .151, z],
+        scale: [.29 + random() * .13, 1.9 + random() * 1.4, .32 + random() * .17],
+        yaw: a, color: tint(rock),
+      });
+      for (let j = 0; j < (innerBed ? 6 : 4); j++) {
+        const t = a + j * 2.4;
+        const distance = .33 + random() * spread * .64;
+        const xx = x + Math.cos(t) * distance, zz = z + Math.sin(t) * distance;
+        const bough = .18 + random() * .24;
+        leaves.push({
+          at: [xx, y + bough * .48, zz],
+          scale: [bough * 1.37, bough * .78, bough], yaw: t, color: tint(palette.leaves),
+        });
+        if (random() < .77) for (let blossom = 0; blossom < (snow ? 2 : 4); blossom++) {
+          const size = (snow ? .064 : .087) + random() * .055;
+          const ox = (random() - .5) * bough * 1.37, oz = (random() - .5) * bough * 1.28;
+          const h = bough * (1.06 + random() * .38);
+          flowers.push({
+            at: [xx + ox, y + h, zz + oz], scale: [size * 1.33, size * (snow ? .53 : .75), size],
+            yaw: random() * tau, color: tint(palette.flowers),
+          });
+        }
+        if (!snow && j % 2 === 0) {
+          const h = .22 + random() * .25;
+          stems.push({
+            at: [xx - .22 * Math.sin(t), y + h * .5, zz - .22 * Math.cos(t)],
+            scale: [.12, h, .11], yaw: t, color: tint(palette.leaves),
+          });
+        }
+      }
+    }
+  });
+  return { stones, leaves, flowers, stems };
+}
+
+function GardenBatch({ name, shapes, children }: { name: string; shapes: Detail[]; children: ReactNode }) {
+  const ref = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const pose = new Object3D(), tint = new Color();
+    for (const [i, { at, scale, yaw, color }] of shapes.entries()) {
+      pose.position.fromArray(at);
+      pose.rotation.y = yaw;
+      pose.scale.fromArray(scale);
+      pose.updateMatrix();
+      mesh.setMatrixAt(i, pose.matrix);
+      mesh.setColorAt(i, tint.set(color));
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [shapes]);
+  if (!shapes.length) return null;
+  return (
+    <instancedMesh ref={ref} name={name} args={[undefined, undefined, shapes.length]} raycast={() => {}} receiveShadow>
+      {children}
+      <meshStandardMaterial color="#ffffff" roughness={.91} />
+    </instancedMesh>
+  );
+}
+
+export function RingGardens({ rings, season, seed, paved }: { rings: number; season: SeasonTheme; seed: string; paved: boolean }) {
+  const { stones, leaves, flowers, stems } = useMemo(() => plantRings(rings, seed, season, paved), [rings, seed, season, paved]);
+  return (
+    <group name="Giardini degli anelli">
+      <GardenBatch name="Sentieri dei quartieri" shapes={stones}>
+        <cylinderGeometry args={[.98, .91, .12, 6, 1]} />
+      </GardenBatch>
+      <GardenBatch name="Cespugli dei quartieri" shapes={leaves}>
+        <icosahedronGeometry args={[1, 1]} />
+      </GardenBatch>
+      <GardenBatch name="Fiori dei quartieri" shapes={flowers}>
+        <icosahedronGeometry args={[1, 0]} />
+      </GardenBatch>
+      <GardenBatch name="Erbe lungo i sentieri" shapes={stems}>
+        <coneGeometry args={[1, 1, 5]} />
+      </GardenBatch>
+    </group>
+  );
+}
