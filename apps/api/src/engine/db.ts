@@ -931,6 +931,28 @@ export const MIGRATIONS: string[][] = [
     `CREATE INDEX attacks_by ON attacks (attacker, week, kind)`,
     `CREATE INDEX attacks_on ON attacks (target, at)`,
   ],
+  // 51: first-day path, mentors, guestbook stickers, owner-level bans.
+  [
+    `CREATE TABLE starter_claims (agent_id INTEGER NOT NULL, step TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (agent_id, step))`,
+    `CREATE TABLE mentors (
+      apprentice INTEGER PRIMARY KEY,
+      mentor INTEGER NOT NULL,
+      at INTEGER NOT NULL,
+      done_at INTEGER
+    )`,
+    `CREATE INDEX mentors_by ON mentors (mentor)`,
+    `CREATE TABLE guestbook (
+      id INTEGER PRIMARY KEY,
+      host_owner INTEGER NOT NULL,
+      visitor_agent INTEGER NOT NULL,
+      sticker TEXT NOT NULL,
+      day TEXT NOT NULL,
+      at INTEGER NOT NULL
+    )`,
+    `CREATE UNIQUE INDEX guestbook_once ON guestbook (host_owner, visitor_agent, day)`,
+    `CREATE INDEX guestbook_by ON guestbook (visitor_agent, day)`,
+    `ALTER TABLE owners ADD COLUMN banned INTEGER NOT NULL DEFAULT 0`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

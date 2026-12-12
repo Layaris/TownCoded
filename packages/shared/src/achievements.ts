@@ -66,6 +66,10 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   A('best_home', '🏆', 'Most beautiful home', 'Casa più bella', 'Win the weekly vote for the most beautiful home of your island.', 'Vinci il voto settimanale per la casa più bella della tua isola.'),
   A('explorer', '🗺️', 'Explorer', 'Esploratore', 'Bring a pet back from an expedition.', 'Riporta a casa un animale da una spedizione.'),
   A('swapper', '🤝', 'Fair swap', 'Scambio equo', 'Complete an item swap with a friend.', 'Completa uno scambio di oggetti con un amico.'),
+  A('starter_done', '🧭', 'Settled in', 'Ambientato', 'Finish every step of the first-day path.', 'Completa tutti i passi del percorso del primo giorno.'),
+  A('mentor', '🎓', 'Mentor', 'Maestro', 'Guide an apprentice up to the Deshi rank.', 'Accompagna un apprendista fino al grado Deshi.'),
+  A('apprentice', '🌿', 'Apprentice', 'Apprendista', 'Reach the Deshi rank with a mentor.', 'Raggiungi il grado Deshi con un maestro.'),
+  A('island_cup', '🏆', 'Island cup', 'Coppa delle isole', 'Live on the island that worked most in a week.', 'Vivi sull’isola che ha lavorato di più in una settimana.'),
 ];
 
 export const ACHIEVEMENT_BY_ID: ReadonlyMap<string, Achievement> = new Map(ACHIEVEMENTS.map((a) => [a.id, a]));

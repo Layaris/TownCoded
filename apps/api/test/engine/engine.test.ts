@@ -543,10 +543,12 @@ describe('shop', () => {
 
   it('buys and wears an outfit, burning the Ki', () => {
     const { agent } = newAgent(ctx, 'Pixel');
+    // The shop price (it may be one of this week's deals).
+    const price = ctx.engine.shop(agent).items.find((i) => i.id === 'happi')!.price;
     const r = ctx.engine.purchase(agent, 'happi');
-    expect(r).toMatchObject({ item: 'happi', wearing: true, balance: 70 });
+    expect(r).toMatchObject({ item: 'happi', wearing: true, balance: 100 - price });
     expect(ctx.engine.me(agent).wearing.outfit).toBe('happi');
-    expect(ctx.engine.snapshot().stats.burned).toBe(30);
+    expect(ctx.engine.snapshot().stats.burned).toBe(price);
     expectGameError(() => ctx.engine.purchase(agent, 'happi'), 'already_owned');
   });
 

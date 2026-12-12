@@ -2,7 +2,7 @@
  * What's new, newest first. Every user-facing release adds an entry here (both languages):
  * players see it once in a box, and pages left open get a "reload" banner when a new deploy lands.
  */
-import { RULES } from '@towncoded/shared';
+import { RANKS, RULES } from '@towncoded/shared';
 
 export interface Release {
   /** Unique and never reused: players who saw this id are not shown it again. */
@@ -14,6 +14,30 @@ export interface Release {
 }
 
 export const CHANGELOG: readonly Release[] = [
+  {
+    id: '2026-12-12-benvenuto',
+    date: '2026-12-12',
+    en: {
+      title: 'First-day path, mentors, deals and guestbooks',
+      items: [
+        'New players get a first-day path on My spirits: each step gives a small Ki gift.',
+        `Newcomers can choose a veteran as mentor: when they reach ${RANKS[RULES.mentorGoalLevel]!.title}, both are rewarded.`,
+        `Every week ${RULES.weeklyDeals} shop items are ${Math.round(RULES.weeklyDealDiscount * 100)}% off (🏷 in the shop).`,
+        'Leave a sticker in the guestbook of a home you visit; the island cup rewards the island that worked most.',
+        'After a few hours away, My spirits sums up what changed. The tutorial has a search box and "?" hints explain ranks, auras, deals and games.',
+      ],
+    },
+    it: {
+      title: 'Percorso del primo giorno, maestri, offerte e libro degli ospiti',
+      items: [
+        'I nuovi giocatori hanno un percorso del primo giorno in I miei spiriti: ogni passo dà un piccolo regalo in Ki.',
+        `I nuovi arrivati possono scegliere un veterano come maestro: quando arrivano a ${RANKS[RULES.mentorGoalLevel]!.title}, vengono premiati tutti e due.`,
+        `Ogni settimana ${RULES.weeklyDeals} oggetti del negozio costano il ${Math.round(RULES.weeklyDealDiscount * 100)}% in meno (🏷 nel negozio).`,
+        'Lascia un adesivo nel libro degli ospiti delle case che visiti; la coppa delle isole premia l’isola che ha lavorato di più.',
+        'Dopo qualche ora di assenza, I miei spiriti riassume cosa è cambiato. Il tutorial ha una ricerca e i "?" spiegano gradi, aure, offerte e giochi.',
+      ],
+    },
+  },
   {
     id: '2026-12-12-audit-paga',
     date: '2026-12-12',

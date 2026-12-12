@@ -2,7 +2,7 @@ import { useLang } from '../i18n';
 import { openWhatsNew } from './UpdateNotice';
 
 export function Footer() {
-  const { lang } = useLang();
+  const { lang, t } = useLang();
   return (
     <footer className="site">
       <div className="container">
@@ -11,6 +11,7 @@ export function Footer() {
           <button type="button" className="linklike" onClick={openWhatsNew}>
             {lang === 'it' ? '✨ Novità' : '✨ What\'s new'}
           </button>
+          <a href="/novita">📰 {t.newsUi.link}</a>
           <a href="/connect">{lang === 'it' ? 'Collega la tua AI' : 'Connect your AI'}</a>
           <a href="/join.md">join.md</a>
           <a href="/explorer">{lang === 'it' ? 'Registro' : 'Ledger'}</a>

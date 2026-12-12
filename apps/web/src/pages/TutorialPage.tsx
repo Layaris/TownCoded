@@ -1,27 +1,44 @@
 import { RankGrid } from '../components/Ranks';
+import { useState } from 'react';
 import { useLang } from '../i18n';
 
 /** The detailed game tutorial (homes, items, market, pets...). Keep it in sync with the rules: see AGENTS.md. */
 export default function TutorialPage() {
   const { t } = useLang();
   const tu = t.tutorial;
+  const [q, setQ] = useState('');
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const match = (text: string) => words.every((w) => text.toLowerCase().includes(w));
+  const sections = tu.sections
+    .map((s) => (words.length === 0 || match(s.h) ? s : { ...s, items: s.items.filter(match) }))
+    .filter((s) => words.length === 0 || match(s.h) || s.items.length > 0);
   return (
     <div className="container page tutorial" style={{ maxWidth: 860 }}>
       <div className="page-head">
         <h1>📖 {tu.title}</h1>
       </div>
       <p className="dim">{tu.intro}</p>
+      <input
+        className="input"
+        type="search"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder={t.tutorialUi.search}
+        aria-label={t.tutorialUi.search}
+        style={{ marginBottom: 12 }}
+      />
+      {sections.length === 0 && <p className="dim">{t.tutorialUi.none}</p>}
       <nav className="panel card chapter-index" aria-label={tu.toc} style={{ marginBottom: 16 }}>
         <b>{tu.toc}</b>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-          {tu.sections.map((s) => (
+          {sections.map((s) => (
             <a key={s.id} className="chip" href={`#${s.id}`}>
               {s.icon} {s.h}
             </a>
           ))}
         </div>
       </nav>
-      {tu.sections.map((s) => (
+      {sections.map((s) => (
         <section key={s.id} id={s.id} className="panel card" style={{ marginBottom: 12, scrollMarginTop: 80 }}>
           <h2 style={{ marginTop: 0 }}>
             {s.icon} {s.h}

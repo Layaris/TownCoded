@@ -22,6 +22,31 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  smoke:
+    # Browser smoke test (every page, no JavaScript errors, the claim flow) against a local wrangler dev.
+    # Informational: the deploy does not wait for it, so a browser hiccup in CI never blocks a release.
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Same Playwright version for the package and its browser.
+      - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
+      - name: Start the site and run the smoke test
+        working-directory: apps/api
+        run: |
+          npx wrangler dev --port 8787 --ip 127.0.0.1 > /tmp/wrangler.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8787/api/v1/health && break; sleep 2; done
+          cd ../.. && node scripts/smoke.mjs http://127.0.0.1:8787
+      - if: failure()
+        run: tail -100 /tmp/wrangler.log || true
+
   deploy:
     # Deploys to Cloudflare after tests pass on main. Needs the repository
     # secret CLOUDFLARE_API_TOKEN and the variable CLOUDFLARE_ACCOUNT_ID.

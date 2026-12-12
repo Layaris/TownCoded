@@ -2,6 +2,7 @@ import { GameIcon, type GameIconName } from './GameIcon';
 import { ShopPreview } from './ShopPreview';
 import type { AgentView } from '@towncoded/shared';
 import { askConfirm } from './ConfirmHost';
+import { Hint } from './Hint';
 import { useEffect, useState } from 'react';
 import { HOME_FLOORS, HOME_PART_BY_ID, HOME_ROOMS, ITEM_BY_ID, RANKS, RULES, homeName, type Perk } from '@towncoded/shared';
 import { api, ApiError } from '../api';
@@ -71,6 +72,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
     balance: number;
     items: ShopItem[];
     build?: { item: string; tier: number; done: number; need: number } | null;
+    deals?: { items: string[]; discount: number };
     drop?: string;
     homeParts?: { home: number; floors: PartRow[]; rooms: PartRow[]; site?: { part: string; done: number; need: number } | null; perks?: Required<Perk> };
   } | null>(null);
@@ -233,7 +235,10 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
       )}
       {tab === 'home' && data.build && (
         <div className="manage">
-          <b>{s.building(homeName(data.build.tier)[lang], data.build.done, data.build.need)}</b>
+          <b>
+            {s.building(homeName(data.build.tier)[lang], data.build.done, data.build.need)}
+            <Hint text={t.hintsUi.build} />
+          </b>
           <div className="bar" style={{ marginTop: 6 }}>
             <span style={{ width: `${Math.min(100, (data.build.done / Math.max(1, data.build.need)) * 100)}%` }} />
           </div>
@@ -258,6 +263,13 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
                 <strong className="shop-stock">{it.remaining > 0 ? sp.limitedLeft(it.remaining, it.supply) : sp.limitedSoldOut(it.supply)}</strong>
               )}
               {it.drop && <span className="shop-date">{sp.limitedEnds(monthEnd(it.drop, lang))}</span>}
+              {data.deals?.items.includes(it.id) && (
+                <span className="chip deal-chip" style={{ alignSelf: 'flex-start' }}>
+                  🏷 {t.dealsUi.badge(Math.round(data.deals.discount * 100))}
+                  {def && def.price > it.price && <s className="faint" style={{ marginLeft: 6 }}>{fmt(def.price, lang)}</s>}
+                  <Hint text={t.dealsUi.hint(Math.round(data.deals.discount * 100))} />
+                </span>
+              )}
               {sp.perks(it.id).map((line) => (
                 <span key={line} style={{ fontSize: 12 }}><GameIcon name="glow" /> {line}</span>
               ))}

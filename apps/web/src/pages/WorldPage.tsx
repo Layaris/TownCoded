@@ -1,7 +1,7 @@
 import { DistrictMap, type MapTarget } from '../components/DistrictMap';
 import { aiNames } from '../modelName';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { ARCHETYPES, ITEM_BY_ID, PUBLIC_WORKS, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, type AgentView, type IslandEvent, type WorldSnapshot } from '@towncoded/shared';
+import { ARCHETYPES, ITEM_BY_ID, PUBLIC_WORKS, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, islandName, type AgentView, type IslandEvent, type WorldSnapshot } from '@towncoded/shared';
 import { duration, fmt, timeAgo, useLang } from '../i18n';
 import { workshopLine } from '../components/workshop';
 import { navigate, useQuery } from '../router';
@@ -442,6 +442,7 @@ function IslandPanel({ world, serverNow }: { world: WorldSnapshot; serverNow: nu
         <span className="row" style={{ gap: 6 }}>
           {isl.ascension > 0 && <span className="chip">✨ {lang === 'it' ? 'Ascensione' : 'Ascension'} {isl.ascension}</span>}
           <span className="chip">{t.world.plots(isl.plotsTaken, isl.capacity ?? RULES.plotsPerIsland)}</span>
+          <CupChip />
         </span>
       </div>
       <div style={{ marginTop: 10 }}>
@@ -732,6 +733,7 @@ function LeaderboardModal({ onClose }: { onClose: () => void }) {
                         {a.name}
                       </a>
                       {a.aura && <span aria-hidden="true"> {a.aura === 'legendary' ? '🌟' : a.aura === 'epic' ? '✨' : '·'}</span>}
+                      {a.aura && i === data?.byTasks.findIndex((x) => x.aura) && <Hint text={t.hintsUi.aura} />}
                     </td>
                     <td style={{ color: r.color }}>
                       {r.letter} {r.title}
@@ -979,5 +981,24 @@ function EventModal({ event, spirit, onClose }: { event: IslandEvent; spirit: st
         ))}
       {msg && <p className="dim">{msg}</p>}
     </Modal>
+  );
+}
+
+/** Last week's island cup winner (shown only once there is one: it needs two islands with residents). */
+function CupChip() {
+  const { t } = useLang();
+  const [cup, setCup] = useState<{ cup: { winner: number } | null; prize: number } | null>(null);
+  useEffect(() => {
+    api
+      .get<{ cup: { winner: number } | null; prize: number }>('/islands/cup')
+      .then(setCup)
+      .catch(() => setCup(null));
+  }, []);
+  if (!cup?.cup) return null;
+  return (
+    <span className="chip">
+      {t.cupUi.chip(islandName(cup.cup.winner))}
+      <Hint text={t.hintsUi.cup(cup.prize)} />
+    </span>
   );
 }

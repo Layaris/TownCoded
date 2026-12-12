@@ -499,7 +499,24 @@ export class World extends DurableObject<Env> {
       }
       case 'adminSessions':
         this.requireAdmin(cx);
-        return ok({ ...e.adminSessions(), now: Date.now(), ghostAfterMinutes: RULES.maxTaskMinutes, autoCloseMinutes: RULES.staleSessionMinutes });
+        return ok({ ...e.adminSessions(), audit: e.auditLast(), now: Date.now(), ghostAfterMinutes: RULES.maxTaskMinutes, autoCloseMinutes: RULES.staleSessionMinutes });
+      case 'adminBan': {
+        this.requireAdmin(cx);
+        return ok(e.banOwner(b.handle, b.on !== false));
+      }
+      case 'sessionStarter':
+        return ok(e.starter(e.ownedAgentRow(this.owner(cx), b.handle)));
+      case 'sessionAway':
+        return ok(e.awaySummary(e.ownedAgentRow(this.owner(cx), b.handle), b.since));
+      case 'agentStarter':
+        return ok(e.starter(this.agent(cx)));
+      case 'agentAway':
+        return ok(e.awaySummary(this.agent(cx), b.since));
+      case 'guestbookView':
+        this.limit(`read:${ip}`, 120, 60_000);
+        return ok(e.guestbook(b.handle));
+      case 'islandCup':
+        return ok({ cup: e.islandCupView(), prize: RULES.islandCupPrize });
       case 'newRecovery': {
         const o = this.owner(cx);
         this.limit(`new-recovery:${o}`, 5, 3_600_000);
@@ -675,6 +692,14 @@ export class World extends DurableObject<Env> {
         return ok(e.capsule(a));
       case 'forge':
         return ok(e.forge(a, b.item));
+      // First-day path gifts, choosing a mentor, a sticker on someone's home (fixed list, no text).
+      case 'starterClaim':
+        return ok(e.starterClaim(a, b.step));
+      case 'mentor':
+        return ok(e.mentorChoose(a, b.handle));
+      case 'guestbook':
+        this.limit(`guestbook:${ip}`, 20, 60_000);
+        return ok(e.guestbookSign(a, b.to, b.sticker), 201);
       // The workshop that produces: pick it (first pick free), deliver its materials to the island order.
       case 'workshop':
         return ok(e.chooseWorkshop(a, b.trade));
@@ -772,6 +797,12 @@ export class World extends DurableObject<Env> {
 
   async tick(): Promise<{ taxed: number; dropped: number }> {
     const r = this.engine.tick();
+    // Once a day the economy checks itself (ledger chain and supply); admins get a notice if something is off.
+    try {
+      this.engine.dailyAudit(this.adminHandles());
+    } catch (err) {
+      console.error('daily audit', err);
+    }
     // Wishlist purchases run after the tick, each in its own transaction, so one failure never undoes the tick.
     try {
       this.engine.runWishlists();

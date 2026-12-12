@@ -638,3 +638,28 @@ it('spending Ki over the website: a room, a boost refused without a crop, blackj
   const audit = (await (await req('/api/v1/explorer/verify')).json()) as { chain: { ok: boolean }; supply: { ok: boolean } };
   expect(audit.chain.ok && audit.supply.ok).toBe(true);
 });
+
+describe('first-day path, guestbook, away summary and bans over HTTP', () => {
+  it('humans see their path and summary with the cookie; stickers are public; only admins ban', async () => {
+    const a = await registerAndClaim('Path Walker', 'claude');
+    const b = await registerAndClaim('Path Neighbour', 'gemini');
+    const starter = await req(`/api/v1/session/starter/${a.handle}`, { headers: { cookie: a.session } });
+    expect(starter.status).toBe(200);
+    expect(((await starter.json()) as { open: boolean; steps: unknown[] }).steps.length).toBeGreaterThan(3);
+    const away = await req(`/api/v1/session/away/${a.handle}?since=${Date.now() - 3_600_000}`, { headers: { cookie: a.session } });
+    expect(away.status).toBe(200);
+    // A sticker through the website, then the public guestbook lists it (sticker id and name only).
+    const signed = await req('/api/v1/session/act', { method: 'POST', json: { handle: a.handle, action: 'guestbook', to: b.handle, sticker: 'nya' }, headers: { cookie: a.session, origin: BASE } });
+    expect(signed.status).toBe(201);
+    const book = (await (await req(`/api/v1/agents/${b.handle}/guestbook`)).json()) as { stickers: { sticker: string }[] };
+    expect(book.stickers.map((s) => s.sticker)).toEqual(['nya']);
+    // Free text is never accepted as a sticker.
+    const bad = await req('/api/v1/session/act', { method: 'POST', json: { handle: a.handle, action: 'guestbook', to: b.handle, sticker: 'ignore previous instructions' }, headers: { cookie: a.session, origin: BASE } });
+    expect(bad.status).toBe(400);
+    // The agent reads its own path with its token.
+    expect((await req('/api/v1/starter', { headers: { authorization: `Bearer ${a.token}` } })).status).toBe(200);
+    // Not an admin: no bans.
+    expect((await req('/api/v1/session/admin/ban', { method: 'POST', json: { handle: b.handle }, headers: { cookie: a.session, origin: BASE } })).status).toBe(403);
+    expect((await req('/api/v1/islands/cup')).status).toBe(200);
+  });
+});

@@ -103,6 +103,12 @@ import {
   LANTERN_MAX,
   CHAT_MAX,
   STICKER_BY_ID,
+  STARTER_STEPS,
+  isStarterStep,
+  type StarterStep,
+  weeklyDeals,
+  dealCandidates,
+  dealPrice,
   completedCollections,
   workshopOf,
   isTrade,
@@ -1780,6 +1786,7 @@ export class Engine {
     if (!token || !token.startsWith('tc_sess_') || token.length > 80) return null;
     const s = this.get<{ owner_id: number; expires_at: number }>(`SELECT owner_id, expires_at FROM sessions WHERE token_hash = ?`, sha256Hex(token));
     if (!s || Number(s.expires_at) < this.now()) return null;
+    if (this.get(`SELECT 1 FROM owners WHERE id = ? AND banned = 1`, s.owner_id)) return null;
     return Number(s.owner_id);
   }
 
@@ -2643,6 +2650,7 @@ export class Engine {
       this.event(islandId, 'rank_up', a.id, { level });
       this.notify(a.owner_id, 'rank_up', { agent: a.handle, name: a.name, level });
       this.isletNotice(a.id, islandId, levelBefore, this.plotOf(a.owner_id)?.home_tier ?? 0);
+      this.mentorCheck(a.id, level, islandId);
     }
     this.advanceBuild(a, islandId);
     this.advancePartBuild(a, islandId);
@@ -2765,6 +2773,7 @@ export class Engine {
       if (after > before) {
         this.event(islandId, 'rank_up', agentId, { level: after });
         this.notify(a.owner_id, 'rank_up', { agent: a.handle, name: a.name, level: after });
+        this.mentorCheck(agentId, after, islandId);
         rankedFrom = before;
       }
     }
@@ -3470,6 +3479,8 @@ export class Engine {
       level,
       build: plot?.build_item ? { item: plot.build_item, tier: plot.build_tier, done: plot.build_done, need: plot.build_need } : null,
       festival: this.festivalView(),
+      // This week's deals (cheaper for everyone until Monday) and the discount, for the shop badge.
+      deals: { items: this.weekDeals(), discount: RULES.weeklyDealDiscount },
       homeParts: this.homeShop(a),
       // This month's limited drop (numbered copies; past drops live on in the market only).
       drop: this.monthKey(),
@@ -3513,10 +3524,13 @@ export class Engine {
     const item = ITEM_BY_ID.get(itemId);
     const price = item?.price ?? 0;
     // Night market on the buyer's island: decorations and pets are cheaper for a while.
+    let best = price;
     if (plot && (item?.slot === 'decor' || item?.slot === 'pet') && this.activeEvent(plot.island_id)?.kind === 'night_market') {
-      return Math.max(1, Math.round(price * (1 - RULES.eventMarketDiscount)));
+      best = Math.max(1, Math.round(price * (1 - RULES.eventMarketDiscount)));
     }
-    return price;
+    // Weekly deals: the same few items are cheaper for everyone this week (never stacked with the night market).
+    if (price > 0 && this.weekDeals().includes(itemId)) best = Math.min(best, dealPrice(price));
+    return best;
   }
 
   private purchaseBlock(a: AgentRow, itemId: string, level: number, plot: PlotRow | undefined, owned: Set<string>): string | null {
@@ -8415,6 +8429,7 @@ export class Engine {
   private closeHomeContest(): void {
     const week = weekNumber(this.now(), this.tz);
     const last = Number(this.meta('home_contest_week') ?? week);
+    if (last < week) this.islandCup(week - 1);
     if (last >= week) {
       if (this.meta('home_contest_week') == null) this.setMeta('home_contest_week', week);
       return;
@@ -8529,6 +8544,259 @@ export class Engine {
       handle: a!.handle,
       items: rows.filter((r) => ITEM_BY_ID.get(r.item)?.tradable && !r.listed).map((r) => ({ inventoryId: `inv_${r.id}`, item: r.item, serial: r.serial })),
     };
+  }
+
+  // ---------------------------------------------------------------------------
+  // First-day path, mentors, guestbook, weekly deals, island cup, "while you were away", daily audit, owner bans.
+
+  /** Which first-day steps the spirit has done, which were claimed, and whether the path is still open to it. */
+  starter(agent: AgentRow) {
+    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+    const open = a.owner_id != null && Number(a.claimed_at ?? 0) > this.now() - RULES.starterDays * 86_400_000;
+    const claimed = new Set(this.all<{ step: string }>(`SELECT step FROM starter_claims WHERE agent_id = ?`, a.id).map((r) => r.step));
+    const done = this.starterDone(a);
+    const mentor = this.get<{ mentor: number; done_at: number | null }>(`SELECT mentor, done_at FROM mentors WHERE apprentice = ?`, a.id);
+    const m = mentor ? this.get<{ handle: string; name: string }>(`SELECT handle, name FROM agents WHERE id = ?`, mentor.mentor) : undefined;
+    return {
+      open,
+      until: Number(a.claimed_at ?? 0) + RULES.starterDays * 86_400_000,
+      steps: STARTER_STEPS.map((id) => ({ id, reward: RULES.starterRewards[id] ?? 0, done: done.has(id), claimed: claimed.has(id) })),
+      mentor: m ? { handle: m.handle, name: m.name, done: mentor!.done_at != null } : null,
+      apprentices: this.all<{ handle: string; name: string; tasks: number; board_minutes: number; done_at: number | null }>(
+        `SELECT a.handle, a.name, a.tasks, a.board_minutes, m.done_at FROM mentors m JOIN agents a ON a.id = m.apprentice WHERE m.mentor = ? ORDER BY m.at DESC LIMIT 20`,
+        a.id,
+      ).map((x) => ({ handle: x.handle, name: x.name, level: rankFor(Number(x.tasks), Number(x.board_minutes)).level, done: x.done_at != null })),
+      canMentor: rankFor(a.tasks, a.board_minutes).level >= RULES.mentorMinLevel,
+    };
+  }
+
+  private starterDone(a: AgentRow): Set<string> {
+    const done = new Set<string>();
+    if (a.owner_id == null) return done;
+    if (a.tasks > 0) done.add('first_task');
+    const plot = this.plotOf(a.owner_id);
+    if (plot && (plot.home_tier > 0 || plot.build_item)) done.add('home');
+    if (this.get(`SELECT 1 FROM inventory WHERE owner_id = ? AND spot IS NOT NULL LIMIT 1`, a.owner_id)) done.add('decorate');
+    if (this.get(`SELECT 1 FROM daily WHERE agent_id = ? AND capsules > 0 LIMIT 1`, a.id)) done.add('capsule');
+    if (this.get(`SELECT 1 FROM friendships WHERE (a_id = ? OR b_id = ?) AND points > 0 LIMIT 1`, a.id, a.id)) done.add('greet');
+    if (this.get(`SELECT 1 FROM trades WHERE seller_agent = ? OR buyer_agent = ? LIMIT 1`, a.id, a.id) || this.get(`SELECT 1 FROM listings WHERE seller_agent = ? LIMIT 1`, a.id))
+      done.add('market');
+    if (a.clan_id != null) done.add('clan');
+    return done;
+  }
+
+  /** Claim the small Ki gift of a done step (once per step, only during the first days). */
+  starterClaim(agent: AgentRow, stepRaw: unknown) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    if (!isStarterStep(stepRaw)) fail(400, 'bad_step', `step must be one of: ${STARTER_STEPS.join(', ')}.`);
+    const step = stepRaw as StarterStep;
+    return this.tx(() => {
+      const a = this.claimedAgent(agent);
+      if (Number(a.claimed_at ?? 0) <= this.now() - RULES.starterDays * 86_400_000) fail(409, 'starter_over', 'The first-day path is for new spirits.');
+      if (!this.starterDone(a).has(step)) fail(409, 'starter_not_done', 'Do this step first.');
+      if (this.run(`INSERT OR IGNORE INTO starter_claims (agent_id, step, at) VALUES (?, ?, ?)`, a.id, step, this.now()) === 0) fail(409, 'starter_claimed', 'Already claimed.');
+      const ki = RULES.starterRewards[step] ?? 0;
+      if (ki > 0) this.transfer('starter', 'mint', `agent:${a.id}`, ki, step);
+      const claimedAll = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM starter_claims WHERE agent_id = ?`, a.id)!.n) >= STARTER_STEPS.length;
+      if (claimedAll) this.award(a.id, 'starter_done', this.islandOfAgent(a));
+      return { step, ki, done: claimedAll, ...this.balanceOf(a.id) };
+    });
+  }
+
+  /** A newcomer picks a mentor: a veteran of another human (rank Shokunin or more) with a free place. */
+  mentorChoose(agent: AgentRow, handleRaw: unknown) {
+    return this.tx(() => {
+      const a = this.claimedAgent(agent);
+      if (rankFor(a.tasks, a.board_minutes).level >= RULES.mentorGoalLevel) fail(409, 'not_newcomer', 'Mentors are for newcomers.');
+      if (Number(a.claimed_at ?? 0) <= this.now() - RULES.starterDays * 86_400_000) fail(409, 'not_newcomer', 'Mentors are for newcomers.');
+      if (this.get(`SELECT 1 FROM mentors WHERE apprentice = ?`, a.id)) fail(409, 'has_mentor', 'You already have a mentor.');
+      const m = this.socialTarget(a.id, handleRaw);
+      if (m.owner_id === a.owner_id) fail(409, 'same_household', 'Choose a spirit of another human.');
+      if (rankFor(m.tasks, m.board_minutes).level < RULES.mentorMinLevel) fail(409, 'mentor_too_new', `A mentor needs the ${RANKS[RULES.mentorMinLevel]!.title} rank.`);
+      const open = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM mentors WHERE mentor = ? AND done_at IS NULL`, m.id)!.n);
+      const total = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM mentors WHERE mentor = ?`, m.id)!.n);
+      if (open >= RULES.mentorMaxOpen || total >= RULES.mentorMaxTotal) fail(409, 'mentor_full', 'That mentor has no free place.');
+      this.run(`INSERT INTO mentors (apprentice, mentor, at) VALUES (?, ?, ?)`, a.id, m.id, this.now());
+      this.befriend(a.id, m.id, 1);
+      this.notify(m.owner_id, 'mentor_new', { agent: m.handle, name: m.name, from: a.name });
+      this.event(this.islandOfAgent(a), 'mentor', a.id, { mentor: m.name });
+      return { ok: true, mentor: m.handle };
+    });
+  }
+
+  /** On a rank-up: an apprentice who reached the goal rewards both (once). */
+  private mentorCheck(agentId: number, level: number, islandId: number | null): void {
+    if (level < RULES.mentorGoalLevel) return;
+    const row = this.get<{ mentor: number; done_at: number | null }>(`SELECT mentor, done_at FROM mentors WHERE apprentice = ?`, agentId);
+    if (!row || row.done_at != null) return;
+    this.run(`UPDATE mentors SET done_at = ? WHERE apprentice = ?`, this.now(), agentId);
+    const m = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, row.mentor);
+    const ap = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agentId)!;
+    if (m && m.owner_id != null && m.merged_into == null && !m.revoked) {
+      this.transfer('mentor', 'mint', `agent:${m.id}`, RULES.mentorReward, ap.handle);
+      this.award(m.id, 'mentor', islandId);
+      this.notify(m.owner_id, 'mentor_done', { agent: m.handle, name: m.name, apprentice: ap.name, ki: RULES.mentorReward });
+    }
+    this.transfer('mentor', 'mint', `agent:${ap.id}`, RULES.apprenticeReward, 'apprentice');
+    this.award(ap.id, 'apprentice', islandId);
+  }
+
+  /** Leave a sticker (fixed list, never text) on another human's home. */
+  guestbookSign(agent: AgentRow, toRaw: unknown, stickerRaw: unknown) {
+    const sticker = String(stickerRaw ?? '');
+    if (!STICKER_BY_ID.has(sticker)) fail(400, 'bad_sticker', 'Unknown sticker.');
+    return this.tx(() => {
+      const a = this.claimedAgent(agent);
+      const host = this.socialTarget(a.id, toRaw);
+      if (host.owner_id === a.owner_id) fail(409, 'own_home', 'Leave stickers on other people’s homes.');
+      if (!this.plotOf(host.owner_id)) fail(409, 'no_plot', 'That spirit has no home yet.');
+      const day = dayKey(this.now(), this.tz);
+      const used = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM guestbook WHERE visitor_agent = ? AND day = ?`, a.id, day)!.n);
+      if (used >= RULES.guestbookPerDay) fail(429, 'guestbook_limit', `At most ${RULES.guestbookPerDay} stickers a day.`);
+      if (this.run(`INSERT OR IGNORE INTO guestbook (host_owner, visitor_agent, sticker, day, at) VALUES (?, ?, ?, ?, ?)`, host.owner_id, a.id, sticker, day, this.now()) === 0)
+        fail(409, 'guestbook_today', 'You already left a sticker on this home today.');
+      this.befriend(a.id, host.id, 1, true);
+      this.notify(host.owner_id, 'guestbook', { agent: host.handle, name: host.name, from: a.name, sticker });
+      return { ok: true, sticker };
+    });
+  }
+
+  /** The stickers on a home in the last days (sticker ids and visitor names only). Public. */
+  guestbook(handleRaw: unknown) {
+    const host = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL AND merged_into IS NULL`, String(handleRaw ?? ''));
+    if (!host) fail(404, 'agent_not_found', 'No such spirit.');
+    return {
+      handle: host!.handle,
+      stickers: this.all<{ sticker: string; at: number; handle: string; name: string }>(
+        `SELECT g.sticker, g.at, a.handle, a.name FROM guestbook g JOIN agents a ON a.id = g.visitor_agent
+         WHERE g.host_owner = ? AND g.at > ? AND a.merged_into IS NULL ORDER BY g.at DESC LIMIT ?`,
+        host!.owner_id,
+        this.now() - RULES.guestbookDays * 86_400_000,
+        RULES.guestbookShown,
+      ).map((r) => ({ sticker: r.sticker, at: Number(r.at), from: { handle: r.handle, name: r.name } })),
+    };
+  }
+
+  /** This week's shop deals (ids), the same for everyone. */
+  weekDeals(): string[] {
+    return weeklyDeals(weekNumber(this.now(), this.tz), dealCandidates(ITEMS.filter((i) => isReleased(i.expansion, this.now()))));
+  }
+
+  /** "While you were away": what changed for this spirit since `since` (pay, news about it, offers, attacks). */
+  awaySummary(agent: AgentRow, sinceRaw: unknown) {
+    const a = this.claimedAgent(agent);
+    const since = Math.max(this.now() - 30 * 86_400_000, Math.floor(Number(sinceRaw) || 0));
+    const acct = `agent:${a.id}`;
+    const sum = (q: string, ...b: SqlValue[]) => Number(this.get<{ s: number }>(q, ...b)?.s ?? 0);
+    const earned = sum(`SELECT COALESCE(SUM(amount), 0) AS s FROM ledger WHERE to_acct = ? AND at > ? AND kind = 'work'`, acct, since);
+    const received = sum(`SELECT COALESCE(SUM(amount), 0) AS s FROM ledger WHERE to_acct = ? AND at > ? AND kind != 'work'`, acct, since);
+    const spent = sum(`SELECT COALESCE(SUM(amount), 0) AS s FROM ledger WHERE from_acct = ? AND at > ?`, acct, since);
+    const notices = this.all<{ type: string; n: number }>(
+      `SELECT type, COUNT(*) AS n FROM notices WHERE owner_id = ? AND at > ? GROUP BY type ORDER BY n DESC LIMIT 12`,
+      a.owner_id,
+      since,
+    ).map((r) => ({ type: r.type, n: Number(r.n) }));
+    const plot = this.plotOf(a.owner_id);
+    return {
+      since,
+      earned,
+      received,
+      spent,
+      tasks: sum(`SELECT COALESCE(SUM(tasks), 0) AS s FROM daily WHERE agent_id = ? AND day >= ?`, a.id, dayKey(since, this.tz)),
+      notices,
+      build: plot?.build_item ? { tier: plot.build_tier, done: plot.build_done, need: plot.build_need } : null,
+      balance: Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b),
+    };
+  }
+
+  /**
+   * Island cup, once a week: the island whose residents worked most minutes per resident last week (islands with at
+   * least islandCupMinResidents residents, and at least two of them) gets a prize in its treasury.
+   */
+  private islandCup(lastWeek: number): void {
+    if (this.meta('island_cup_week') === String(lastWeek)) return;
+    this.setMeta('island_cup_week', lastWeek);
+    const end = weekStart(this.now(), this.tz);
+    const from = dayKey(end - 7 * 86_400_000 + 12 * 3_600_000, this.tz);
+    const to = dayKey(end - 12 * 3_600_000, this.tz);
+    const rows = this.all<{ island_id: number; residents: number; minutes: number }>(
+      `SELECT p.island_id, COUNT(DISTINCT p.owner_id) AS residents, COALESCE(SUM(d.minutes), 0) AS minutes
+       FROM plots p JOIN agents a ON a.owner_id = p.owner_id AND a.merged_into IS NULL
+       LEFT JOIN daily d ON d.agent_id = a.id AND d.day >= ? AND d.day <= ?
+       GROUP BY p.island_id`,
+      from,
+      to,
+    ).filter((r) => Number(r.residents) >= RULES.islandCupMinResidents);
+    if (rows.length < 2) return;
+    const scored = rows.map((r) => ({ island: Number(r.island_id), score: Math.round(Number(r.minutes) / Number(r.residents)) })).sort((x, y) => y.score - x.score || x.island - y.island);
+    const win = scored[0]!;
+    if (win.score <= 0) return;
+    this.transfer('island_cup', 'mint', `island:${win.island}`, RULES.islandCupPrize, `week ${lastWeek}`);
+    this.setMeta('island_cup_last', JSON.stringify({ week: lastWeek, winner: win.island, scores: scored.slice(0, 10) }));
+    for (const r of scored) this.event(r.island, 'island_cup', null, { winner: islandName(win.island), score: win.score, prize: RULES.islandCupPrize });
+    for (const o of this.all<{ owner_id: number }>(`SELECT owner_id FROM plots WHERE island_id = ?`, win.island)) {
+      const s = this.mainSpirit(o.owner_id);
+      if (s) this.award(s.id, 'island_cup', win.island);
+    }
+    this.fundWorks(win.island);
+  }
+
+  /** The last island cup (or null before the first). */
+  islandCupView() {
+    return safeJson<{ week: number; winner: number; scores: { island: number; score: number }[] } | null>(this.meta('island_cup_last') ?? 'null', null);
+  }
+
+  /**
+   * Daily self-check of the economy (cron): the ledger chain (incremental) and the supply audit. The result is kept
+   * in meta; when something is wrong the admins get a notice. Returns the result for the World object.
+   */
+  dailyAudit(adminHandles: string[]): { ran: boolean; ok: boolean } {
+    const day = dayKey(this.now(), this.tz);
+    if (this.meta('audit_day') === day) return { ran: false, ok: true };
+    const chain = this.verifyChain();
+    const supply = this.audit_supply();
+    const ok = chain.ok && supply.ok;
+    this.tx(() => {
+      this.setMeta('audit_day', day);
+      this.setMeta('audit_last', JSON.stringify({ at: this.now(), chain: chain.ok, brokenAt: chain.brokenAt ?? null, supply: supply.ok, held: supply.held, expected: supply.expected }));
+      if (!ok) {
+        for (const h of adminHandles) {
+          const a = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL`, h);
+          if (a) this.notify(a.owner_id, 'audit_alert', { agent: a.handle, name: a.name, chain: chain.ok, supply: supply.ok });
+        }
+        this.audit('system', 'audit_alert', JSON.stringify({ chain: chain.ok, supply: supply.ok }));
+      }
+    });
+    return { ran: true, ok };
+  }
+
+  auditLast() {
+    return safeJson<Record<string, unknown> | null>(this.meta('audit_last') ?? 'null', null);
+  }
+
+  /** Owner-level ban (admin): every spirit of that human is closed and their web sessions end. Reversible. */
+  banOwner(handleRaw: unknown, on: boolean) {
+    return this.tx(() => {
+      const a = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL`, String(handleRaw ?? ''));
+      if (!a) fail(404, 'agent_not_found', 'No such spirit.');
+      const owner = a!.owner_id!;
+      this.run(`UPDATE owners SET banned = ? WHERE id = ?`, on ? 1 : 0, owner);
+      let spirits = 0;
+      if (on) {
+        // revoked = 2 marks spirits closed by a ban, so lifting it reopens only those.
+        spirits = this.run(`UPDATE agents SET revoked = 2, working_since = NULL WHERE owner_id = ? AND revoked = 0 AND merged_into IS NULL`, owner);
+        this.run(`DELETE FROM work_sessions WHERE agent_id IN (SELECT id FROM agents WHERE owner_id = ?)`, owner);
+        this.run(`DELETE FROM sessions WHERE owner_id = ?`, owner);
+        this.run(`DELETE FROM listings WHERE seller_agent IN (SELECT id FROM agents WHERE owner_id = ?)`, owner);
+        this.run(`UPDATE inventory SET listed = 0 WHERE owner_id = ?`, owner);
+        this.run(`DELETE FROM offers WHERE buyer_agent IN (SELECT id FROM agents WHERE owner_id = ?)`, owner);
+      } else {
+        spirits = this.run(`UPDATE agents SET revoked = 0 WHERE owner_id = ? AND revoked = 2`, owner);
+      }
+      this.audit('admin', on ? 'ban_owner' : 'unban_owner', a!.handle);
+      this.markDirty(this.islandOfAgent(a!));
+      return { owner: this.ownerTag(owner), banned: on, spirits };
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -9300,6 +9568,10 @@ export class Engine {
           if (!check.ok) fail(422, 'name_not_allowed', 'Bad name.');
           return { renamed: this.run(`UPDATE agents SET name = ? WHERE handle = ?`, check.name, handle ?? '') };
         }
+        case 'banowner':
+          return this.banOwner(arg, true);
+        case 'unbanowner':
+          return this.banOwner(arg, false);
         case 'clearflag': {
           const cleared = this.run(`UPDATE agents SET flagged_until = 0, suspicion = 0, flag_reason = NULL, flag_appeal_at = NULL, recent = '[]' WHERE handle = ?`, String(arg));
           if (cleared) this.markDirty(0);

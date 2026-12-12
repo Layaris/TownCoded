@@ -755,9 +755,9 @@ messages, growth, legal pages, expansions.
   (re-read `join.md`, now with `SessionEnd`) and reopen sessions.
 - Subagents inside one Claude Code conversation are one task (hooks only see
   the conversation's prompt and Stop).
-- Web Push needs the `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` secrets (not set
-  yet); in-app notices work without them.
-- Owner-level bans are not implemented (see ROADMAP).
+- Web Push works without secrets: the World object makes a VAPID key pair once
+  and keeps it in `meta` (checked live 2026-12-12).
+- Owner-level bans: admin console (🚫) or `POST /admin/banowner` (reversible, `revoked = 2`).
 - Live data fixes already applied: `one_spirit_v1`, `make_good_v2` (v1 flat
   60 Ki reversed; only provable held-back time paid).
 
@@ -865,3 +865,10 @@ messages, growth, legal pages, expansions.
   New broad random-play test (market, offers, swaps, gifts, clans, attacks,
   signals, weeks) next to the games one: no internal errors, supply and chain
   hold. Production audit: chain and supply OK.
+- 2026-12-12 — Phase 3d (migration 51): first-day path, mentors, weekly
+  deals, guestbook stickers, island cup, "while you were away", daily
+  economy self-check with admin alert, owner bans, tutorial search, news page,
+  more "?" hints, browser smoke job in CI (not gating the deploy). The 3D
+  light mode is asked of the graphics AI. `engine.ts` (about 9,900 lines) is
+  not split yet: a careful refactor of its own, best done when no other
+  engine work is open.

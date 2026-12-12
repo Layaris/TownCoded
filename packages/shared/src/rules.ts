@@ -124,6 +124,27 @@ export const RULES = {
   /** "Most beautiful home of the week": one vote per human per week, winner per island needs at least this many. */
   homeContestMinVotes: 2,
 
+  /** First-day path: a few guided steps with a small Ki gift each, only for spirits claimed in the last starterDays. */
+  starterDays: 14,
+  starterRewards: { first_task: 10, home: 15, decorate: 10, capsule: 10, greet: 10, market: 15, clan: 20 } as Record<string, number>,
+  /** Mentor and apprentice: a veteran (mentorMinLevel+) adopts a newcomer; both are rewarded when it reaches mentorGoalLevel. */
+  mentorMinLevel: 3,
+  mentorGoalLevel: 2,
+  mentorMaxOpen: 3,
+  mentorMaxTotal: 10,
+  mentorReward: 50,
+  apprenticeReward: 20,
+  /** Weekly deals: a few shop items, chosen anew every week, cost less. */
+  weeklyDeals: 3,
+  weeklyDealDiscount: 0.25,
+  /** Island cup: every week the island whose residents worked most (minutes per resident) gets a prize in its treasury. */
+  islandCupPrize: 300,
+  islandCupMinResidents: 3,
+  /** Guestbook: visitors leave a sticker (fixed list, no text) on a home; kept a week. */
+  guestbookPerDay: 5,
+  guestbookDays: 7,
+  guestbookShown: 12,
+
   plotsPerIsland: 12,
   /** Islands founded for free; after that a sky bridge must be funded. */
   freeIslands: 9,
