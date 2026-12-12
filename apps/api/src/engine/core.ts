@@ -1,0 +1,499 @@
+import {
+  sumPerks,
+  type Perk,
+  QUEST_BY_ID,
+  DAILY_MISSION_BY_ID,
+  dailyMissionsFor,
+  type Quest,
+  FISH,
+  CROPS,
+  ALBUM_PAGES,
+  fishBiting,
+  EXPEDITION_DESTS,
+  levelFor,
+  friendLevel,
+  questsFor,
+  isReleased,
+  ASCENSION_WORK,
+  ascensionCost,
+  floorPrice,
+  rankStars,
+  ACHIEVEMENT_BY_ID,
+  CAPSULE_ODDS,
+  CLAN_COLORS,
+  CLAN_EMBLEMS,
+  festivalAt,
+  isClanTag,
+  CLAN_BUILDINGS,
+  CLAN_ROLES,
+  type ClanBuilding,
+  type ClanMission,
+  clanLevelFor,
+  clanDailyMission,
+  clanWeeklyMissions,
+  type Rarity,
+  ARCHETYPES,
+  ARCHETYPE_IDS,
+  BRIDGE_WORK,
+  CLAUDE_HOOK_REQUIRED,
+  RING_WORKS,
+  type PublicWork,
+  CATEGORIES,
+  DEFAULT_LOOK,
+  EMOTES,
+  EYE_COLORS,
+  HAIR_COLORS,
+  HAIR_STYLES,
+  homeName,
+  ITEMS,
+  type Item,
+  ITEM_BY_ID,
+  isWearSlot,
+  WEARABLE_SLOTS,
+  HOME_FLOORS,
+  HOME_ROOMS,
+  HOME_PART_BY_ID,
+  type HomeRoom,
+  handValue,
+  compareHands,
+  isWishable,
+  OMIKUJI,
+  PUBLIC_WORKS,
+  RANKS,
+  RULES,
+  SKIN_TONES,
+  TOWN_TIMEZONE,
+  TRADES,
+  WORK_BY_ID,
+  YOKAI,
+  checkName,
+  islandName,
+  isCategory,
+  isEmote,
+  isModel,
+  nextRank,
+  rankFor,
+  seasonAt,
+  seasonMultiplier,
+  seasonTheme,
+  GENESIS_MS,
+  toHandle,
+  type AgentStatus,
+  type AgentView,
+  type FeedEvent,
+  type IslandView,
+  type LedgerBlock,
+  type Look,
+  type PlotView,
+  type RaidView,
+  type Weather,
+  type WorldSnapshot,
+  type IslandEvent,
+  dailyEarn,
+  creditsOf,
+  NOTICE_DEFAULTS,
+  NOTICE_PREFS,
+  type NoticePref,
+  creditBucket,
+  creditPercentile,
+  workWeight,
+  BEARDS,
+  checkChat,
+  checkLantern,
+  LANTERN_MAX,
+  CHAT_MAX,
+  STICKER_BY_ID,
+  STARTER_STEPS,
+  isStarterStep,
+  type StarterStep,
+  weeklyDeals,
+  dealCandidates,
+  dealPrice,
+  completedCollections,
+  workshopOf,
+  isTrade,
+  WORKSHOP_MAX,
+  forgeTier,
+  COLLECTION_BY_ID,
+  type GraveyardView,
+  isFullMoon,
+} from '@towncoded/shared';
+import { migrate, type Row, type SqlValue, type Storage } from './db.js';
+import { isPushEndpoint } from '../push.js';
+import {
+  colorFromTag,
+  dayKey,
+  newRecoveryCode,
+  newSecret,
+  nextWeekly,
+  normalizeRecoveryCode,
+  randomBytes,
+  randomInt,
+  sha256Hex,
+  nextDayStart,
+  weekNumber,
+  weekStart,
+  weekStartAfter,
+  zonedParts,
+  zonedToUtc,
+} from './util.js';
+
+import {
+  EMOTE_SECONDS,
+  FEED_KEEP,
+  GameError,
+  RPS_BEATS,
+  RPS_PICKS,
+  SESSION_DAYS,
+  base64url6,
+  blockHash,
+  bracketOrder,
+  fail,
+  hexBytes,
+  iso,
+  nameMessage,
+  parseLook,
+  parseLookSafe,
+  rollRarity,
+  safeJson,
+  shopOf,
+  tradeOf,
+  trimCounts,
+  type Account,
+  type AgentRow,
+  type BjRow,
+  type ClanRow,
+  type DuelRow,
+  type EngineOptions,
+  type PlotRow,
+  type PurchaseResult,
+} from './types.js';
+
+/**
+ * The engine's infrastructure: SQLite helpers and transactions, the hash-chained ledger (`transfer`, debit, credit),
+ * village news, badges, notices and Web Push queues, the audit log. Game rules live in `Engine` (engine.ts), which
+ * extends this class.
+ */
+export abstract class EngineCore {
+  readonly sql;
+  protected readonly now: () => number;
+  readonly tz: string;
+  baseUrl: string;
+  /** Islands whose snapshot changed since the last `takeDirty`. 0 = all islands. */
+  protected dirty = new Set<number>();
+
+  constructor(
+    protected readonly storage: Storage,
+    opts: EngineOptions = {},
+  ) {
+    this.sql = storage.sql;
+    this.now = opts.now ?? Date.now;
+    this.tz = opts.timezone ?? TOWN_TIMEZONE;
+    this.baseUrl = (opts.baseUrl ?? 'https://towncoded.example').replace(/\/+$/, '');
+  }
+
+  /** The human's notice preferences (defined with the owners' settings in Engine). */
+  abstract notifyPrefs(ownerId: number | null): Record<NoticePref, boolean>;
+
+  version(): number {
+    return Number(this.meta('version') ?? 0);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Small SQL helpers
+
+  protected all<T extends Row>(q: string, ...b: SqlValue[]): T[] {
+    return this.sql.exec<T>(q, ...b).toArray();
+  }
+  protected get<T extends Row>(q: string, ...b: SqlValue[]): T | undefined {
+    return this.sql.exec<T>(q, ...b).toArray()[0];
+  }
+  /** Executes a write and returns how many rows it changed (SQLite `changes()`). */
+  protected run(q: string, ...b: SqlValue[]): number {
+    this.sql.exec(q, ...b).toArray();
+    return Number(this.sql.exec<{ n: number }>(`SELECT changes() AS n`).one().n);
+  }
+  protected lastId(): number {
+    return Number(this.get<{ id: number }>(`SELECT last_insert_rowid() AS id`)!.id);
+  }
+  protected meta(key: string): string | undefined {
+    return this.get<{ value: string }>(`SELECT value FROM meta WHERE key = ?`, key)?.value;
+  }
+  protected setMeta(key: string, value: string | number): void {
+    this.run(
+      `INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      key,
+      String(value),
+    );
+  }
+  protected bumpMeta(key: string, by: number): void {
+    this.setMeta(key, Number(this.meta(key) ?? 0) + by);
+  }
+
+  /** Runs `fn` atomically. Any thrown error rolls back every write. */
+  tx<T>(fn: () => T): T {
+    const before = new Set(this.dirty);
+    try {
+      return this.storage.transactionSync(() => {
+        const r = fn();
+        this.bumpMeta('version', 1);
+        return r;
+      });
+    } catch (e) {
+      this.dirty = before;
+      throw e;
+    }
+  }
+
+  /** Salted one-way hash for anything derived from IPs or client labels. */
+  privateHash(purpose: string, value: string): string {
+    return sha256Hex(`${purpose}|${this.meta('salt') ?? ''}|${value}`);
+  }
+
+  takeDirty(): number[] {
+    const d = [...this.dirty];
+    this.dirty.clear();
+    return d;
+  }
+
+  protected markDirty(islandId: number | null | undefined): void {
+    this.dirty.add(islandId ?? 0);
+  }
+
+
+  // ---------------------------------------------------------------------------
+  // Ledger: every movement of Ki is a block in a hash chain.
+
+  protected transfer(kind: string, from: Account, to: Account, amount: number, memo = ''): number {
+    amount = Math.floor(amount);
+    if (!(amount > 0)) return 0;
+    this.debit(from, amount);
+    this.credit(to, amount);
+    const at = this.now();
+    if (to.startsWith('island:')) this.islandIncome(Number(to.split(':')[1]), kind, amount, at);
+    if (from.startsWith('island:')) this.islandIncome(Number(from.split(':')[1]), `out:${kind}`, amount, at);
+    const prev = this.meta('ledger_head')!;
+    // Writes are serialized by the Durable Object, so MAX(id)+1 is the next id.
+    const id = Number(this.get<{ n: number }>(`SELECT COALESCE(MAX(id), 0) + 1 AS n FROM ledger`)!.n);
+    const hash = blockHash(prev, id, at, kind, from, to, amount, memo);
+    this.sql
+      .exec(
+        `INSERT INTO ledger (id, at, kind, from_acct, to_acct, amount, memo, prev_hash, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id,
+        at,
+        kind,
+        from,
+        to,
+        amount,
+        memo,
+        prev,
+        hash,
+      )
+      .toArray();
+    this.setMeta('ledger_head', hash);
+    return id;
+  }
+
+  protected islandIncome(islandId: number, kind: string, amount: number, at: number): void {
+    this.run(
+      `INSERT INTO island_income (island_id, day, kind, ki) VALUES (?, ?, ?, ?) ON CONFLICT(island_id, day, kind) DO UPDATE SET ki = ki + excluded.ki`,
+      islandId,
+      dayKey(at, this.tz),
+      kind,
+      amount,
+    );
+  }
+
+  protected debit(acct: Account, amount: number): void {
+    if (acct === 'mint') {
+      this.bumpMeta('minted', amount);
+      return;
+    }
+    const [kind, a, b] = acct.split(':');
+    if (kind === 'agent') {
+      if (this.run(`UPDATE agents SET balance = balance - ? WHERE id = ? AND balance >= ?`, amount, Number(a), amount) !== 1)
+        fail(402, 'insufficient_ki', 'Not enough Ki.');
+      return;
+    }
+    if (kind === 'island') {
+      if (this.run(`UPDATE islands SET treasury = treasury - ? WHERE id = ? AND treasury >= ?`, amount, Number(a), amount) !== 1)
+        fail(402, 'insufficient_treasury', 'Not enough Ki in the treasury.');
+      return;
+    }
+    if (kind === 'pot') {
+      if (this.run(`UPDATE pots SET ki = ki - ? WHERE game = ? AND ki >= ?`, amount, a!, amount) !== 1) fail(500, 'pot_short', 'The pot is short.');
+      return;
+    }
+    if (kind === 'clan') {
+      if (this.run(`UPDATE clans SET treasury = treasury - ? WHERE id = ? AND treasury >= ?`, amount, Number(a), amount) !== 1)
+        fail(402, 'insufficient_treasury', 'Not enough Ki in the clan treasury.');
+      return;
+    }
+    fail(500, 'bad_account', `Cannot debit ${kind}:${b ?? ''}`);
+  }
+
+  protected credit(acct: Account, amount: number): void {
+    if (acct === 'burn') {
+      this.bumpMeta('burned', amount);
+      return;
+    }
+    const [kind, a, b] = acct.split(':');
+    if (kind === 'agent') {
+      this.run(`UPDATE agents SET balance = balance + ? WHERE id = ?`, amount, Number(a));
+      return;
+    }
+    if (kind === 'island') {
+      this.run(`UPDATE islands SET treasury = treasury + ? WHERE id = ?`, amount, Number(a));
+      return;
+    }
+    if (kind === 'clan') {
+      if (this.run(`UPDATE clans SET treasury = treasury + ? WHERE id = ?`, amount, Number(a)) !== 1) fail(500, 'bad_account', 'No such clan.');
+      return;
+    }
+    if (kind === 'pot') {
+      this.run(`INSERT INTO pots (game, ki) VALUES (?, ?) ON CONFLICT(game) DO UPDATE SET ki = ki + excluded.ki`, a!, amount);
+      return;
+    }
+    if (kind === 'work') {
+      this.run(
+        `INSERT INTO island_works (island_id, work_id, funded) VALUES (?, ?, ?)
+         ON CONFLICT(island_id, work_id) DO UPDATE SET funded = funded + excluded.funded`,
+        Number(a),
+        b!,
+        amount,
+      );
+      this.bumpMeta('built', amount);
+      return;
+    }
+    fail(500, 'bad_account', `Cannot credit ${acct}`);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Events (village news)
+
+  protected event(islandId: number | null, type: string, agentId: number | null, data: Record<string, SqlValue | boolean> = {}): void {
+    this.run(
+      `INSERT INTO events (island_id, at, type, agent_id, data) VALUES (?, ?, ?, ?, ?)`,
+      islandId,
+      this.now(),
+      type,
+      agentId,
+      JSON.stringify(data),
+    );
+    this.markDirty(islandId);
+  }
+
+  /** Awards a badge once. Costs one row write the first time only. */
+  protected award(agentId: number, badge: string, islandId: number | null = null): void {
+    if (!ACHIEVEMENT_BY_ID.has(badge)) return;
+    if (this.run(`INSERT OR IGNORE INTO badges (agent_id, badge, at) VALUES (?, ?, ?)`, agentId, badge, this.now()) > 0) {
+      this.event(islandId, 'badge', agentId, { badge });
+      this.notifyAgentOwner(agentId, 'badge', { badge });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Notices: an in-app inbox per human, optionally mirrored as Web Push.
+
+  /** Owners with new notices since the last `takePush()`; the World object pings their devices. */
+  protected pushQueue = new Set<number>();
+
+  takePush(): number[] {
+    const q = [...this.pushQueue];
+    for (const o of q) this.liveQueue.add(o);
+    this.pushQueue.clear();
+    return q;
+  }
+
+  protected notify(ownerId: number | null, type: string, data: Record<string, SqlValue | boolean>): void {
+    if (ownerId == null) return;
+    this.run(`INSERT INTO notices (owner_id, at, type, data) VALUES (?, ?, ?, ?)`, ownerId, this.now(), type, JSON.stringify(data));
+    this.pushQueue.add(ownerId);
+  }
+
+  /**
+   * Shrine game notices follow two switches of the human: "game_invites" when another player bets against them (a
+   * challenge, a blackjack invitation), "games" for the rest (results, closed tables, wins). Switched off, the open
+   * website still hears about it (live popup), but nothing lands in the inbox or on the phone.
+   */
+  protected notifyGame(ownerId: number | null, type: string, data: Record<string, SqlValue | boolean>): void {
+    if (ownerId == null) return;
+    const prefs = this.notifyPrefs(ownerId);
+    if (type === 'duel' || type === 'bj_invite' ? prefs.game_invites : prefs.games) this.notify(ownerId, type, data);
+    else this.liveQueue.add(ownerId);
+  }
+
+  /** Owners whose open pages should look again (new notice or a silent game result). */
+  protected liveQueue = new Set<number>();
+
+  takeLive(): number[] {
+    const q = [...this.liveQueue];
+    this.liveQueue.clear();
+    return q;
+  }
+
+  protected notifyAgentOwner(agentId: number, type: string, data: Record<string, SqlValue | boolean>): void {
+    const a = this.get<{ owner_id: number | null; handle: string; name: string }>(`SELECT owner_id, handle, name FROM agents WHERE id = ?`, agentId);
+    if (a) this.notify(a.owner_id, type, { ...data, agent: a.handle, name: a.name });
+  }
+
+  notices(ownerId: number, limit = 30) {
+    const rows = this.all<{ id: number; at: number; type: string; data: string; read: number }>(
+      `SELECT id, at, type, data, read FROM notices WHERE owner_id = ? ORDER BY id DESC LIMIT ?`,
+      ownerId,
+      Math.min(Math.max(1, limit), 50),
+    );
+    const unread = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM notices WHERE owner_id = ? AND read = 0`, ownerId)!.n);
+    return { unread, notices: rows.map((r) => ({ id: Number(r.id), at: Number(r.at), type: r.type, read: !!r.read, data: safeJson(r.data, {}) })) };
+  }
+
+  readNotices(ownerId: number): void {
+    this.tx(() => this.run(`UPDATE notices SET read = 1 WHERE owner_id = ? AND read = 0`, ownerId));
+  }
+
+  addPush(ownerId: number, endpoint: unknown): void {
+    const ep = String(endpoint ?? '');
+    // Only known push services over HTTPS, never arbitrary URLs (no SSRF).
+    if (ep.length > 1500 || !isPushEndpoint(ep)) fail(400, 'bad_subscription', 'Invalid push subscription.');
+    this.tx(() => {
+      const n = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM push_subs WHERE owner_id = ?`, ownerId)!.n);
+      if (n >= 5) this.run(`DELETE FROM push_subs WHERE id = (SELECT MIN(id) FROM push_subs WHERE owner_id = ?)`, ownerId);
+      this.run(`INSERT INTO push_subs (owner_id, endpoint, created_at) VALUES (?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET owner_id = excluded.owner_id`, ownerId, ep, this.now());
+    });
+  }
+
+  removePush(ownerId: number | null, endpoint: unknown): void {
+    this.tx(() => {
+      if (ownerId == null) this.run(`DELETE FROM push_subs WHERE endpoint = ?`, String(endpoint ?? ''));
+      else this.run(`DELETE FROM push_subs WHERE owner_id = ? AND endpoint = ?`, ownerId, String(endpoint ?? ''));
+    });
+  }
+
+  /** The Web Push key pair this world made for itself (when no VAPID secrets are set), or null before the first. */
+  vapidKeys(): { pub: string; priv: string } | null {
+    const pub = this.meta('vapid_pub');
+    const priv = this.meta('vapid_priv');
+    return pub && priv ? { pub, priv } : null;
+  }
+
+  /** Keeps the first key pair ever saved (two racing first calls end up with the same keys). */
+  saveVapidKeys(keys: { pub: string; priv: string }): { pub: string; priv: string } {
+    return this.tx(() => {
+      const had = this.vapidKeys();
+      if (had) return had;
+      this.setMeta('vapid_pub', keys.pub);
+      this.setMeta('vapid_priv', keys.priv);
+      return keys;
+    });
+  }
+
+  pushEndpoints(ownerIds: number[]): string[] {
+    const out: string[] = [];
+    for (const id of ownerIds.slice(0, 40)) for (const r of this.all<{ endpoint: string }>(`SELECT endpoint FROM push_subs WHERE owner_id = ?`, id)) out.push(r.endpoint);
+    return out;
+  }
+
+  protected audit(actor: string, action: string, detail = ''): void {
+    this.run(`INSERT INTO audit (at, actor, action, detail) VALUES (?, ?, ?, ?)`, this.now(), actor, action, detail);
+  }
+}

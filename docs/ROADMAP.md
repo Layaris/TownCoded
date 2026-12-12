@@ -143,7 +143,8 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Daily economy self-check in the cron with admin alert; owner-level bans from the admin console
 - [x] Browser smoke test in CI (informational, does not gate the deploy)
 - [ ] Lighter 3D map on phones (graphics AI: request in MODELLI-DA-FARE.md)
-- [ ] Split `engine.ts` into modules (planned refactor, see STATUS)
+- [x] Split `engine.ts`: `types.ts`, `core.ts` (EngineCore), `game.ts` (EngineGame), `engine.ts` (fixes, admin, dev tools)
+- [x] Weekly backup to KV (previous deleted after the new one), economy health and server errors in the admin console, badge progress, site search `/cerca`, accessibility pass (axe: no WCAG A/AA violations on the main pages)
 
 ## Later (decided, not now)
 

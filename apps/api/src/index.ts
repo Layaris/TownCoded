@@ -356,6 +356,19 @@ v1.post('/session/notify-prefs', (c) => call(c, 'notifyPrefs', body(c), { token:
 v1.post('/session/ai/notify', (c) => call(c, 'keyNotify', body(c), { token: null }));
 
 // Admin
+// The latest weekly backup (gzip JSON of every table), admin token only. Kept in the optional BACKUPS KV namespace.
+v1.get('/admin/backup', async (c) => {
+  const token = bearer(c);
+  if (!c.env.ADMIN_TOKEN || !token || !constantTimeEqual(token, c.env.ADMIN_TOKEN)) return c.json({ error: 'forbidden', message: 'Forbidden.' }, 403);
+  const kv = c.env.BACKUPS;
+  if (!kv) return c.json({ error: 'no_backups', message: 'No BACKUPS KV namespace is bound: see docs/DEPLOY.md.' }, 404);
+  const last = (await kv.list({ prefix: 'backup-' })).keys.map((k) => k.name).sort().at(-1);
+  const body = last ? await kv.get(last, 'arrayBuffer') : null;
+  if (!last || !body) return c.json({ error: 'no_backups', message: 'No backup yet: the first one is made by the weekly cron.' }, 404);
+  return new Response(body, {
+    headers: { 'content-type': 'application/gzip', 'content-disposition': `attachment; filename="${last}"`, 'cache-control': 'no-store' },
+  });
+});
 v1.post('/admin/:action', async (c) => {
   const token = bearer(c);
   if (!c.env.ADMIN_TOKEN || !token || !constantTimeEqual(token, c.env.ADMIN_TOKEN)) return c.json({ error: 'forbidden', message: 'Forbidden.' }, 403);

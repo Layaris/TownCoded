@@ -245,6 +245,12 @@ export class World extends DurableObject<Env> {
       await this.scheduleBroadcast();
       if (e instanceof GameError) return { status: e.status, body: { error: e.code, message: e.message } };
       console.error('world call failed', op, e);
+      // Count server errors (operation name only, never the request), for the admin console.
+      try {
+        this.engine.recordError(op);
+      } catch {
+        // never let the counter hide the answer
+      }
       return { status: 500, body: { error: 'internal', message: 'Something went wrong in the spirit world.' } };
     }
   }
@@ -499,7 +505,7 @@ export class World extends DurableObject<Env> {
       }
       case 'adminSessions':
         this.requireAdmin(cx);
-        return ok({ ...e.adminSessions(), audit: e.auditLast(), now: Date.now(), ghostAfterMinutes: RULES.maxTaskMinutes, autoCloseMinutes: RULES.staleSessionMinutes });
+        return ok({ ...e.adminSessions(), audit: e.auditLast(), backup: e.backupLast(), errors: e.errorsView(), economy: e.economyHealth(), now: Date.now(), ghostAfterMinutes: RULES.maxTaskMinutes, autoCloseMinutes: RULES.staleSessionMinutes });
       case 'adminBan': {
         this.requireAdmin(cx);
         return ok(e.banOwner(b.handle, b.on !== false));
@@ -797,6 +803,9 @@ export class World extends DurableObject<Env> {
 
   async tick(): Promise<{ taxed: number; dropped: number }> {
     const r = this.engine.tick();
+    // Once a week: a backup of every table to KV (the previous one is deleted after the new one is saved) and a
+    // point-in-time bookmark of this Durable Object (Cloudflare keeps restore points for 30 days).
+    if (this.engine.backupDue()) await this.weeklyBackup();
     // Once a day the economy checks itself (ledger chain and supply); admins get a notice if something is off.
     try {
       this.engine.dailyAudit(this.adminHandles());
@@ -811,6 +820,36 @@ export class World extends DurableObject<Env> {
     }
     await this.scheduleBroadcast();
     return r;
+  }
+
+  private async weeklyBackup(): Promise<void> {
+    let bookmark: string | null = null;
+    let key: string | null = null;
+    let bytes = 0;
+    let error: string | undefined;
+    try {
+      bookmark = await this.ctx.storage.getCurrentBookmark();
+    } catch (err) {
+      error = `bookmark: ${String(err).slice(0, 120)}`;
+    }
+    const kv = this.env.BACKUPS;
+    if (kv) {
+      try {
+        const json = JSON.stringify(this.engine.backupTables());
+        const gz = await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+        bytes = gz.byteLength;
+        key = `backup-${new Date().toISOString().slice(0, 10)}.json.gz`;
+        await kv.put(key, gz, { metadata: { bytes, tables: true } });
+        // Only after the new copy is saved: delete the older ones.
+        const old = await kv.list({ prefix: 'backup-' });
+        for (const k of old.keys) if (k.name !== key) await kv.delete(k.name);
+      } catch (err) {
+        key = null;
+        error = `kv: ${String(err).slice(0, 120)}`;
+        console.error('weekly backup', err);
+      }
+    }
+    this.engine.recordBackup({ key, bytes, bookmark, ...(error ? { error } : {}) });
   }
 
   async setWeather(w: Weather): Promise<void> {

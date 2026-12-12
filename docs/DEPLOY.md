@@ -101,3 +101,21 @@ Without them the "Enable notifications" button explains that push is off.
 - Freeze the economy in an emergency: `POST /api/v1/admin/freeze` with `{"arg": true}`.
 - Durable Object SQLite storage supports point-in-time recovery (see the
   Cloudflare docs for `ctx.storage.getBookmarkForTime`).
+
+## Weekly backup (KV)
+
+Every week the cron saves a gzip JSON of every table to the `BACKUPS` KV namespace and then deletes the
+previous copy, so there is always exactly one. Without the namespace only a weekly point-in-time bookmark is
+recorded (Cloudflare keeps Durable Object restore points for 30 days).
+
+To turn the full copy on (once):
+
+1. Cloudflare dashboard → Storage & Databases → KV → Create namespace, name `towncoded-backups`.
+2. Copy its ID and add to `apps/api/wrangler.jsonc`:
+   `"kv_namespaces": [{ "binding": "BACKUPS", "id": "<the id>" }]`
+3. Push to `main`. The next cron run within the week makes the first copy; the admin console shows it.
+
+Download the latest copy with the admin token:
+`curl -H "Authorization: Bearer $ADMIN_TOKEN" https://towncoded.tyrigi.workers.dev/api/v1/admin/backup -o backup.json.gz`
+
+The copy holds hashes of tokens and recovery codes and the human chat: keep it private.

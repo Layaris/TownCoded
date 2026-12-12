@@ -515,7 +515,7 @@ function Resident({ agent, world, selected, onClick }: { agent: AgentView; world
         <div className="name">
           {agent.clan && <b style={{ color: agent.clan.color }}>[{agent.clan.tag}] </b>}
           {agent.name} {agent.founderNo ? <span title="Founder">👑</span> : null}
-          {agent.stars > 0 && <span style={{ color: '#fff3a3' }}> ★{agent.stars}</span>}
+          {agent.stars > 0 && <span className="kami-stars"> ★{agent.stars}</span>}
         </div>
         <div className="meta">
           <span style={{ color: rank.color }}>

@@ -663,3 +663,24 @@ describe('first-day path, guestbook, away summary and bans over HTTP', () => {
     expect((await req('/api/v1/islands/cup')).status).toBe(200);
   });
 });
+
+describe('weekly backup', () => {
+  it('saves every table to KV once a week, deletes the older copy after, and only the admin token downloads it', async () => {
+    const kv = (env as unknown as { BACKUPS: KVNamespace }).BACKUPS;
+    await kv.put('backup-2000-01-01.json.gz', 'old');
+    const admin = { authorization: 'Bearer test-admin-token' };
+    expect((await req('/api/v1/admin/backup')).status).toBe(403);
+    // The cron's tick makes this week's backup (once).
+    expect((await req('/api/v1/admin/tick/now', { method: 'POST', json: {}, headers: admin })).status).toBe(200);
+    const keys = (await kv.list({ prefix: 'backup-' })).keys.map((k) => k.name);
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).not.toBe('backup-2000-01-01.json.gz');
+    const res = await req('/api/v1/admin/backup', { headers: admin });
+    expect(res.status).toBe(200);
+    const json = JSON.parse(await new Response(res.body!.pipeThrough(new DecompressionStream('gzip'))).text()) as { tables: Record<string, unknown[]> };
+    expect(Object.keys(json.tables)).toEqual(expect.arrayContaining(['agents', 'ledger', 'meta']));
+    // A second tick in the same week does not make another copy.
+    await req('/api/v1/admin/tick/now', { method: 'POST', json: {}, headers: admin });
+    expect((await kv.list({ prefix: 'backup-' })).keys.map((k) => k.name)).toEqual(keys);
+  });
+});
