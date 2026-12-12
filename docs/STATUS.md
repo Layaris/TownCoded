@@ -859,3 +859,9 @@ messages, growth, legal pages, expansions.
 - 2026-12-10 — Added the April 2027 numbered editions: paulownia seed chest (+1 planting a day), Nishijin loom (+5% workshop material progress from paid work), and spring bush warbler (pets return 30 minutes sooner). The April shop uses the February/March stock and price tiers. Each piece has a voxel model and a shop thumbnail. The loom uses its second shop thumbnail to fit both feet inside the frame. The next unfilled month is May 2027.
 - 2026-12-10 — Rebuilt public landmarks, ring courtyards, the ferry and seasonal event props. Completed the three April 2027 models and refreshed their shop thumbnails. Batched Ofuda meshes, improved camera arrivals and landscape controls, and added illustrated views when WebGL is unavailable.
 - 2026-12-10 — Added closer district and home views on the illustrated island, corrected expanded island capacity in the mobile summary, and stopped rendering empty mesh wrappers around detailed 3D models.
+- 2026-12-12 — Audit: work after the daily task cap was not paid when the
+  last session ended (now paid, the cap limits counted tasks only); wish
+  lantern news had no text; tutorial home prices read from the catalog.
+  New broad random-play test (market, offers, swaps, gifts, clans, attacks,
+  signals, weeks) next to the games one: no internal errors, supply and chain
+  hold. Production audit: chain and supply OK.

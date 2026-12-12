@@ -2553,7 +2553,7 @@ export class Engine {
       tasks: 0,
       hours: 0,
     };
-    if (Number(daily.tasks) >= RULES.dailyTaskCap) return { counted: false, reason: 'daily_task_cap', minutes, earned: 0, balance: a.balance };
+    // The daily task cap limits counted tasks, never the pay: the time worked after it is still paid below.
 
     // Part of this task may already have been paid while other sessions ended (priorMs).
     const taskMinutes = Math.min(minutes, capMinutes);
@@ -2562,8 +2562,9 @@ export class Engine {
     const bonus = Math.max(0, bonusMs / 60_000);
     const { earned } = this.payMinutes(a, counted, bonus, islandId);
     const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
-    if (!this.taskBudgetLeft(a.id, day)) {
-      return { counted: false, reason: 'task_budget', minutes: counted, parallelBonusMinutes: Math.floor(bonus), earned, balance, today: { earned: Number(daily.earned) + earned, tasks: Number(daily.tasks) } };
+    const refused = this.taskBudgetReason(a.id, day);
+    if (refused) {
+      return { counted: false, reason: refused, minutes: counted, parallelBonusMinutes: Math.floor(bonus), earned, balance, today: { earned: Number(daily.earned) + earned, tasks: Number(daily.tasks) } };
     }
     const task = this.countTask(a, taskMinutes, counted, category, islandId, daily);
     const fish = this.workCatch(a, taskMinutes, islandId, day);

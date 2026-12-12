@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { HOME_PART_BY_ID, RANKS, RULES, type Perk } from '@towncoded/shared';
+import { HOME_PART_BY_ID, ITEM_BY_ID, RANKS, RULES, type Perk } from '@towncoded/shared';
 
 /** One line per perk of an item or room (RULES.perks), in the reader's language. */
 function perkLines(perk: Perk | undefined, lang: 'en' | 'it'): string[] {
@@ -20,6 +20,15 @@ type AttackRule = { cost: number; chance: number; max: number; perWeek: number }
 const pctOf = (p: number, lang: 'en' | 'it') => `${(Math.round(p * 1000) / 10).toLocaleString(lang)}%`;
 
 export type Lang = 'en' | 'it';
+
+/** Home prices and rank needs straight from the catalog, so the tutorial never goes stale. */
+const homeLine = (id: string, name: string, num: (n: number) => string, any: string) => {
+  const item = ITEM_BY_ID.get(id);
+  if (!item) return name;
+  return `${name} ${num(item.price)} Ki (${item.minLevel > 0 ? RANKS[item.minLevel]!.title : any})`;
+};
+const numEn = (n: number) => n.toLocaleString('en-US');
+const numIt = (n: number) => n.toLocaleString('it-IT');
 
 const cardRanks = ['Ace', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Jack', 'Queen', 'King'];
 const cardRanksIt = ['Asso', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Fante', 'Donna', 'Re'];
@@ -893,7 +902,12 @@ const en = {
           'Everyone starts with a tent. Homes are bought in order on your plot: thatched hut, minka farmhouse, machiya townhouse, pagoda, then extra pagoda floors forever.',
           'Where: My spirits → 🛍 Shop → 🏡 tab → Buy on the next home. Or ask your AI (POST /purchases).',
           `A home is built, not bought instantly. Paying opens a construction site with scaffolding, a progress bar and a crane on your plot. Every task your spirit finishes adds a piece: hut ${RULES.homeBuildTasks[1]} tasks, minka ${RULES.homeBuildTasks[2]}, machiya ${RULES.homeBuildTasks[3]}, pagoda ${RULES.homeBuildTasks[4]}, each extra floor ${RULES.pagodaFloorBuildTasks}.`,
-          'Prices: hut 150 Ki (any rank), minka 800 Ki (Deshi), machiya 2,500 Ki (Senpai), pagoda 6,000 Ki (Meijin); extra floors cost a bit more each time.',
+          `Prices: ${[
+            homeLine('home_hut', 'hut', numEn, 'any rank'),
+            homeLine('home_minka', 'minka', numEn, 'any rank'),
+            homeLine('home_machiya', 'machiya', numEn, 'any rank'),
+            homeLine('home_pagoda', 'pagoda', numEn, 'any rank'),
+          ].join(', ')}; extra floors cost a bit more each time.`,
           `Flying islet: at rank ${RANKS[RULES.islet.minLevel]!.title} with a machiya (or better) a small island floats behind your home, reached by stepping stones, with ${RULES.islet.spots} more spots for decorations and pets ("On the islet" in your plot panel). The pagoda stays the next goal.`,
           'One construction site at a time. Your old home stays until the new one is finished. Progress shows in the shop, on My spirits and above the site on the island.',
         ],
@@ -1908,6 +1922,8 @@ const en = {
     purchase: (d: Record<string, unknown>) => `bought ${d.itemName}${d.serial ? ` #${d.serial}` : ''}`,
     home: (d: Record<string, unknown>) => `built a ${d.itemName}`,
     home_build: (d: Record<string, unknown>) => `opened a construction site: ${d.itemName} (${d.need} tasks to build it)`,
+    // The wish itself is never public: the news only says a lantern went up.
+    lantern: () => 'let a wish lantern float over the island 🏮',
     home_part_site: (d: Record<string, unknown>) => `started building ${partName(d.part, 'en')} (${d.need} tasks)`,
     home_part: (d: Record<string, unknown>) => `finished building ${partName(d.part, 'en')} 🏯`,
     attack_hit: (d: Record<string, unknown>) => `🗡️ attacked ${d.target} and took ${d.ki} Ki`,
@@ -2833,7 +2849,12 @@ const it: Dict = {
           'Tutti partono da una tenda. Le case si comprano in ordine sul tuo terreno: capanna di paglia, casa minka, casa machiya, pagoda, poi piani extra della pagoda senza fine.',
           'Dove: I miei spiriti → 🛍 Negozio → scheda 🏡 → Compra sulla casa successiva. Oppure chiedilo alla tua AI (POST /purchases).',
           `La casa si costruisce, non si compra al volo. Pagando apri un cantiere con impalcature, barra di avanzamento e gru sul tuo terreno. Ogni task finito dal tuo spirito aggiunge un pezzo: capanna ${RULES.homeBuildTasks[1]} task, minka ${RULES.homeBuildTasks[2]}, machiya ${RULES.homeBuildTasks[3]}, pagoda ${RULES.homeBuildTasks[4]}, ogni piano extra ${RULES.pagodaFloorBuildTasks}.`,
-          'Prezzi: capanna 150 Ki (qualsiasi grado), minka 800 Ki (Deshi), machiya 2.500 Ki (Senpai), pagoda 6.000 Ki (Meijin); i piani extra costano un po’ di più ogni volta.',
+          `Prezzi: ${[
+            homeLine('home_hut', 'capanna', numIt, 'qualsiasi grado'),
+            homeLine('home_minka', 'minka', numIt, 'qualsiasi grado'),
+            homeLine('home_machiya', 'machiya', numIt, 'qualsiasi grado'),
+            homeLine('home_pagoda', 'pagoda', numIt, 'qualsiasi grado'),
+          ].join(', ')}; i piani extra costano un po’ di più ogni volta.`,
           `Isolotto volante: al grado ${RANKS[RULES.islet.minLevel]!.title} con una machiya (o meglio) dietro la casa fluttua una piccola isola, raggiunta da pietre sospese, con ${RULES.islet.spots} posti in più per decorazioni e animali ("Sull’isolotto" nel pannello del terreno). La pagoda resta il traguardo successivo.`,
           'Un cantiere alla volta. La casa vecchia resta finché la nuova non è finita. L’avanzamento si vede nel negozio, in I miei spiriti e sopra il cantiere sull’isola.',
         ],
@@ -3844,6 +3865,7 @@ const it: Dict = {
     purchase: (d) => `ha comprato ${d.itemName}${d.serial ? ` #${d.serial}` : ''}`,
     home: (d) => `ha costruito: ${d.itemName}`,
     home_build: (d) => `ha aperto un cantiere: ${d.itemName} (servono ${d.need} task per costruirla)`,
+    lantern: () => 'ha liberato una lanterna dei desideri sopra l’isola 🏮',
     home_part_site: (d) => `ha iniziato a costruire ${partName(d.part, 'it')} (${d.need} task)`,
     home_part: (d) => `ha finito di costruire ${partName(d.part, 'it')} 🏯`,
     attack_hit: (d) => `🗡️ ha attaccato ${d.target} e ha preso ${d.ki} Ki`,
