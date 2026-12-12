@@ -15,6 +15,24 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-12-audit-paga',
+    date: '2026-12-12',
+    en: {
+      title: 'Long days are paid in full',
+      items: [
+        `After ${RULES.dailyTaskCap} tasks in a day, the time you keep working is paid again (only the task count stops).`,
+        'Island news now shows when someone lets a wish lantern float (the wish stays private).',
+      ],
+    },
+    it: {
+      title: 'Le giornate lunghe pagate per intero',
+      items: [
+        `Dopo ${RULES.dailyTaskCap} task in un giorno, il tempo che continui a lavorare viene di nuovo pagato (si ferma solo il conteggio dei task).`,
+        'Le notizie dell’isola ora mostrano quando qualcuno libera una lanterna dei desideri (il desiderio resta privato).',
+      ],
+    },
+  },
+  {
     id: '2026-12-10-mappa-in-dettaglio',
     date: '2026-12-10',
     en: {
