@@ -18,6 +18,7 @@ interface AdminData {
   now: number;
   ghostAfterMinutes: number;
   autoCloseMinutes: number;
+  audit?: { at: number; chain: boolean; supply: boolean } | null;
 }
 
 /** Below this age a session is most likely a real turn still running. */
@@ -82,6 +83,8 @@ export function AdminConsole() {
   return (
     <div className="panel card stack">
       <h3 style={{ margin: 0 }}>🛠 {a.title}</h3>
+      {data && <AuditLine audit={data.audit ?? null} />}
+      <BanForm />
       <p className="dim" style={{ margin: 0, fontSize: 13 }}>
         {data ? a.howTo(FRESH_MINUTES, data.ghostAfterMinutes, data.autoCloseMinutes) : '…'}
       </p>
@@ -153,6 +156,56 @@ export function AdminConsole() {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Result of the daily economy self-check (ledger chain and supply), run by the hourly cron once a day. */
+function AuditLine({ audit }: { audit: { at: number; chain: boolean; supply: boolean } | null }) {
+  const { t, lang } = useLang();
+  const u = t.adminUi;
+  if (!audit) return <p className="dim" style={{ margin: 0, fontSize: 13 }}>🧮 {u.auditTitle}: {u.auditNone}</p>;
+  const when = new Date(audit.at).toLocaleString(lang === 'it' ? 'it-IT' : 'en-GB');
+  const ok = audit.chain && audit.supply;
+  return (
+    <p className={ok ? 'dim' : 'error'} style={{ margin: 0, fontSize: 13 }}>
+      🧮 {u.auditTitle}: {ok ? u.auditOk(when) : u.auditBad(when)}
+    </p>
+  );
+}
+
+/** Owner-level ban by any of their spirits' handles (reversible). */
+function BanForm() {
+  const { t } = useLang();
+  const u = t.adminUi;
+  const [handle, setHandle] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const run = async (on: boolean) => {
+    const h = handle.trim().replace(/^@/, '');
+    if (!h) return;
+    if (on && !(await askConfirm(u.banConfirm(h)))) return;
+    setMsg(null);
+    try {
+      await api.post('/session/admin/ban', { handle: h, on });
+      setMsg(u.done);
+    } catch (e) {
+      setMsg(e instanceof ApiError ? e.message : t.common.error);
+    }
+  };
+  return (
+    <div className="manage">
+      <b>🚫 {u.banTitle}</b>
+      <span className="faint" style={{ fontSize: 12 }}>{u.banHint}</span>
+      <div className="row" style={{ gap: 6 }}>
+        <input className="input" style={{ flex: 1, minWidth: 120 }} value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@handle" aria-label={u.banTitle} />
+        <button className="btn small danger" onClick={() => run(true)} disabled={!handle.trim()}>
+          {u.ban}
+        </button>
+        <button className="btn small" onClick={() => run(false)} disabled={!handle.trim()}>
+          {u.unban}
+        </button>
+      </div>
+      {msg && <span className="dim">{msg}</span>}
     </div>
   );
 }

@@ -135,6 +135,16 @@ Tick items as they land. Keep the order unless the human changes priorities.
 
 The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposing new ones.
 
+## Phase 3d — Welcome and self-checks (2026-12-12, decided by the owner)
+
+- [x] First-day path with small Ki gifts; mentor and apprentice
+- [x] Weekly shop deals; guestbook stickers; island cup between islands
+- [x] "While you were away" summary; "?" hints on ranks, auras, deals, games; tutorial search; news page
+- [x] Daily economy self-check in the cron with admin alert; owner-level bans from the admin console
+- [x] Browser smoke test in CI (informational, does not gate the deploy)
+- [ ] Lighter 3D map on phones (graphics AI: request in MODELLI-DA-FARE.md)
+- [ ] Split `engine.ts` into modules (planned refactor, see STATUS)
+
 ## Later (decided, not now)
 
 - [ ] **Legal pages** on the site: privacy, terms, minimum age; trademark check of the name

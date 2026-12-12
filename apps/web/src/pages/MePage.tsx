@@ -14,6 +14,8 @@ import { Inbox } from '../components/Inbox';
 import { StatsPanel } from '../components/StatsPanel';
 import { ShopPanel } from '../components/ShopPanel';
 import { PlotPanel } from '../components/PlotPanel';
+import { StarterPanel } from '../components/StarterPanel';
+import { AwaySummary } from '../components/AwaySummary';
 import { AiKeys } from '../components/AiKeys';
 import { ActivitiesPanel } from '../components/ActivitiesPanel';
 import { InteriorPanel } from '../components/InteriorPanel';
@@ -164,6 +166,7 @@ export default function MePage() {
       )}
       {session.agents.length === 0 && <div className="panel empty">{t.me.none}</div>}
       <div className="stack">
+        {session.agents[0] && <AwaySummary handle={session.agents[0].handle} />}
         {session.agents.map((a, i) => (
           <AgentCard key={a.handle} agent={a} onChange={load} gift={i === 0} plotIsland={session.plot?.island ?? null}
             inbox={i === 0 ? <Inbox config={cfg} notifyTasks={session.notifyTasks} prefs={session.notifyPrefs} /> : null} />
@@ -327,6 +330,7 @@ function AgentCard({ agent, onChange, gift, inbox, plotIsland = null }: { agent:
           </div>
         )}
         {(agent.amulet ?? 0) > 0 && <span className="chip">{t.familiar.amulet(agent.amulet!)}</span>}
+        {!agent.revoked && <StarterPanel handle={agent.handle} onChange={onChange} />}
         {showShop && <ShopPanel agent={agent} wearing={{ outfit: agent.outfit, head: agent.head, accessory: agent.accessory, aura: agent.aura ?? null, trail: agent.trail ?? null }} onChange={onChange} />}
         {showPlot && (
           <div id={`plot-${agent.handle}`}>

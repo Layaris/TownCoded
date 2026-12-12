@@ -9,6 +9,7 @@ import { CheerButton } from './WorldPage';
 import { aiNames, modelName } from '../modelName';
 import { InteriorPanel } from '../components/InteriorPanel';
 import { enrich } from '../components/feed';
+import { Guestbook } from '../components/Guestbook';
 
 const AvatarStage = lazy(() => import('../three/AvatarStage').then((m) => ({ default: m.AvatarStage })));
 
@@ -59,6 +60,7 @@ export default function AgentPage({ handle }: { handle: string }) {
             )}
           </div>
           {data.home && <HomeActions handle={a.handle} island={data.home.island} />}
+          {data.home && <Guestbook handle={a.handle} level={a.level} />}
         </div>
         <div className="stack">
           <div>

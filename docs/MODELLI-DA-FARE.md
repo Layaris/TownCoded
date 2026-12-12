@@ -39,3 +39,5 @@ layout. La superficie di ogni anello è indicata nel metadato `surfaceY`
 (`-0.045` e `-0.090`) per evitare superfici sovrapposte. I tre edifici hanno
 la base a Y = 0 e la facciata verso +Z. Caricamento e posizionamento in gioco
 dipendono dall'integrazione degli anelli.
+| [ ] | Modalità leggera della mappa su telefono (non un modello) | `apps/web/src/three/` | Su telefoni lenti: meno luci e ombre, meno particelle, modelli semplici più vicini, opzione "grafica leggera" accanto a quella dettagliata. La parte 3D pesa circa 1,2 MB: valutare anche il caricamento a pezzi. | Claude, audit del 2026-12-12 |
+| [ ] | Adesivi sulla casa (facoltativo) | `apps/web/src/three/` | Gli adesivi del libro degli ospiti (`GET /agents/:handle/guestbook`, id degli adesivi della chat) potrebbero comparire come piccoli cartellini colorati sul cartello o sulla porta della casa. Oggi si vedono solo nel profilo. | Claude, libro degli ospiti |

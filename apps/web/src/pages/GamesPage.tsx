@@ -5,6 +5,7 @@ import { duration, fmt, useLang, type Lang } from '../i18n';
 import { askConfirm } from '../components/ConfirmHost';
 import { GameIcon, type GameIconName } from '../components/GameIcon';
 import { Modal } from '../components/Modal';
+import { Hint } from '../components/Hint';
 import { CARP_ICON, RPS_ICON, markSeen, showMoves, type Outcome } from '../components/gameOutcomes';
 
 interface Named {
@@ -430,7 +431,12 @@ export default function GamesPage() {
             <span>{x.lockedBig(me.lock.unlocksAt ? when(me.lock.unlocksAt) : null, me.lock.tasksLeft)}</span>
           </div>
         )}
-        {me && !me.lock && <span style={{ fontSize: 14 }}>🎯 {x.todayLeft(me.staked, g.dailyCap)}</span>}
+        {me && !me.lock && (
+          <span style={{ fontSize: 14 }}>
+            🎯 {x.todayLeft(me.staked, g.dailyCap)}
+            <Hint text={t.hintsUi.games} />
+          </span>
+        )}
         {popup && !crateWon && (
           <Modal title={`⛩ ${x.resultTitle}`} onClose={() => setPopup(null)}>
             <div className="stack" style={{ alignItems: 'center', textAlign: 'center', gap: 12, padding: '8px 0' }}>

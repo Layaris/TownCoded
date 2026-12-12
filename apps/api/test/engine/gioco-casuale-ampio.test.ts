@@ -85,6 +85,15 @@ describe('random play beyond the games keeps the economy sound', () => {
         runWish: () => engine.runWishlists(),
         merge: (a, b) => engine.mergeSpirit(a.owner, b.handle, a.handle),
         trade: (a) => engine.tradeView(a.agent()),
+        starter: (a) => engine.starterClaim(a.agent(), pickOne(['first_task', 'home', 'decorate', 'capsule', 'greet', 'market', 'clan'])),
+        mentor: (a, b) => engine.mentorChoose(a.agent(), b.handle),
+        sticker: (a, b) => engine.guestbookSign(a.agent(), b.handle, pickOne(['nya', 'yay', 'love', 'bad'])),
+        away: (a) => engine.awaySummary(a.agent(), t - Math.floor(r() * 3 * DAY)),
+        // A ban and its lifting in one move (a banned spirit has no token any more for the rest of the run).
+        ban: (a) => {
+          engine.banOwner(a.handle, true);
+          return engine.banOwner(a.handle, false);
+        },
         me: (a) => engine.me(a.agent()),
         snapshot: () => engine.snapshot(1),
         leaderboard: () => engine.leaderboard(),

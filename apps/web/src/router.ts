@@ -48,6 +48,7 @@ export type Route =
   | { page: 'clans' }
   | { page: 'clan'; tag: string }
   | { page: 'guide' }
+  | { page: 'news' }
   | { page: 'tutorial' }
   | { page: 'connect' }
   | { page: 'graveyard' }
@@ -63,6 +64,7 @@ export function matchRoute(path: string): Route {
   if ((m = /^\/claim\/([A-Za-z0-9_-]{8,64})\/?$/.exec(path))) return { page: 'claim', code: m[1]! };
   if (/^\/me\/?$/.test(path)) return { page: 'me' };
   if (/^\/(guide|guida)\/?$/.test(path)) return { page: 'guide' };
+  if (/^\/(news|novita)\/?$/.test(path)) return { page: 'news' };
   if (/^\/(tutorial|tutorial-gioco)\/?$/.test(path)) return { page: 'tutorial' };
   if (/^\/(connect|collega)\/?$/.test(path)) return { page: 'connect' };
   if (/^\/(graveyard|cimitero)\/?$/.test(path)) return { page: 'graveyard' };

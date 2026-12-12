@@ -1,5 +1,6 @@
 import { nextRank, RANKS, type AgentView } from '@towncoded/shared';
 import { fmt, useLang } from '../i18n';
+import { Hint } from './Hint';
 
 export function RankProgress({ agent }: { agent: AgentView }) {
   const { t, lang } = useLang();
@@ -16,7 +17,10 @@ export function RankProgress({ agent }: { agent: AgentView }) {
   ];
   return (
     <section className="rank-progress stack">
-      <b>{t.agent.next(Math.max(0, next.tasks - agent.tasks), Math.max(0, next.hours - hours), next.title)}</b>
+      <b>
+        {t.agent.next(Math.max(0, next.tasks - agent.tasks), Math.max(0, next.hours - hours), next.title)}
+        <Hint text={t.hintsUi.rank} />
+      </b>
       {paths.map(({ label, have, goal, progress }, i) => (
         <div className="rank-path" key={i} data-closer={progress > paths[1-i]!.progress}>
           <div className="row">
