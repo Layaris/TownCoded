@@ -8677,20 +8677,40 @@ export class Engine {
     };
   }
 
-  /** This week's shop deals (ids), the same for everyone. */
+  /** This week's shop deals (ids), the same for everyone (computed once a week, read for every shop item). */
+  private dealsCache: { week: number; ids: string[] } | null = null;
   weekDeals(): string[] {
-    return weeklyDeals(weekNumber(this.now(), this.tz), dealCandidates(ITEMS.filter((i) => isReleased(i.expansion, this.now()))));
+    const week = weekNumber(this.now(), this.tz);
+    if (this.dealsCache?.week !== week) {
+      this.dealsCache = { week, ids: weeklyDeals(week, dealCandidates(ITEMS.filter((i) => isReleased(i.expansion, this.now())))) };
+    }
+    return this.dealsCache.ids;
   }
 
   /** "While you were away": what changed for this spirit since `since` (pay, news about it, offers, attacks). */
   awaySummary(agent: AgentRow, sinceRaw: unknown) {
     const a = this.claimedAgent(agent);
-    const since = Math.max(this.now() - 30 * 86_400_000, Math.floor(Number(sinceRaw) || 0));
+    const since = Math.max(this.now() - RULES.awayMaxDays * 86_400_000, Math.floor(Number(sinceRaw) || 0));
     const acct = `agent:${a.id}`;
     const sum = (q: string, ...b: SqlValue[]) => Number(this.get<{ s: number }>(q, ...b)?.s ?? 0);
-    const earned = sum(`SELECT COALESCE(SUM(amount), 0) AS s FROM ledger WHERE to_acct = ? AND at > ? AND kind = 'work'`, acct, since);
-    const received = sum(`SELECT COALESCE(SUM(amount), 0) AS s FROM ledger WHERE to_acct = ? AND at > ? AND kind != 'work'`, acct, since);
-    const spent = sum(`SELECT COALESCE(SUM(amount), 0) AS s FROM ledger WHERE from_acct = ? AND at > ?`, acct, since);
+    // The ledger has no index by account (it would cost writes on every block): read only the blocks since `since`,
+    // found by id (ids and times grow together), in one pass.
+    const fromId = this.firstBlockAfter(since);
+    const row = this.get<{ earned: number; received: number; spent: number }>(
+      `SELECT COALESCE(SUM(CASE WHEN to_acct = ? AND kind = 'work' THEN amount END), 0) AS earned,
+              COALESCE(SUM(CASE WHEN to_acct = ? AND kind != 'work' THEN amount END), 0) AS received,
+              COALESCE(SUM(CASE WHEN from_acct = ? THEN amount END), 0) AS spent
+       FROM ledger WHERE id >= ? AND (to_acct = ? OR from_acct = ?)`,
+      acct,
+      acct,
+      acct,
+      fromId,
+      acct,
+      acct,
+    );
+    const earned = Number(row?.earned ?? 0);
+    const received = Number(row?.received ?? 0);
+    const spent = Number(row?.spent ?? 0);
     const notices = this.all<{ type: string; n: number }>(
       `SELECT type, COUNT(*) AS n FROM notices WHERE owner_id = ? AND at > ? GROUP BY type ORDER BY n DESC LIMIT 12`,
       a.owner_id,
@@ -8707,6 +8727,19 @@ export class Engine {
       build: plot?.build_item ? { tier: plot.build_tier, done: plot.build_done, need: plot.build_need } : null,
       balance: Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b),
     };
+  }
+
+  /** The first ledger block at or after `ts` (binary search on the primary key: times grow with ids). */
+  private firstBlockAfter(ts: number): number {
+    let lo = 1;
+    let hi = Number(this.get<{ n: number }>(`SELECT COALESCE(MAX(id), 0) AS n FROM ledger`)!.n) + 1;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      const at = Number(this.get<{ at: number }>(`SELECT at FROM ledger WHERE id = ?`, mid)?.at ?? 0);
+      if (at > ts) hi = mid;
+      else lo = mid + 1;
+    }
+    return lo;
   }
 
   /**
@@ -9322,6 +9355,7 @@ export class Engine {
         this.run(`DELETE FROM swaps WHERE created_at < ?`, now - RULES.swapHours * 3_600_000);
         this.run(`DELETE FROM familiar_outings WHERE done = 1 AND ends_at < ?`, now - 7 * 86_400_000);
         this.closeHomeContest();
+        this.run(`DELETE FROM guestbook WHERE at < ?`, now - RULES.guestbookDays * 86_400_000);
         this.closeChallenges();
         this.closeDiaries();
         this.clanHourly(now);

@@ -146,6 +146,13 @@ describe('while you were away', () => {
     const r = ctx.engine.awaySummary(s.agent(), since);
     expect(r.earned).toBe(10);
     expect(r.tasks).toBe(1);
+    // Spending and income since the visit, but not before it.
+    fund(ctx, s, 40);
+    ctx.engine.purchase(s.agent(), 'bamboo');
+    const later = ctx.engine.awaySummary(s.agent(), since);
+    expect(later.received).toBe(40);
+    expect(later.spent).toBeGreaterThan(0);
+    expect(ctx.engine.awaySummary(s.agent(), ctx.clock.now() + 1)).toMatchObject({ earned: 0, received: 0, spent: 0 });
   });
 });
 
@@ -185,7 +192,8 @@ describe('daily audit and owner bans', () => {
     expect(ctx.engine.ownerBySession(s.session)).toBe(s.ownerId);
     ctx.engine.banOwner(s.handle, true);
     expect(ctx.engine.ownerBySession(s.session)).toBeNull();
-    expect(ctx.engine.agentByToken(s.token)?.revoked ?? 2).toBeTruthy();
+    // Its AIs are refused too.
+    expect(ctx.engine.agentByToken(s.token)).toBeNull();
     ctx.engine.banOwner(s.handle, false);
     expect(ctx.storage.sql.exec<{ r: number }>(`SELECT revoked AS r FROM agents WHERE handle = ?`, s.handle).toArray()[0]!.r).toBe(0);
   });

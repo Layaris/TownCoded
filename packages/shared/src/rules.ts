@@ -144,6 +144,8 @@ export const RULES = {
   guestbookPerDay: 5,
   guestbookDays: 7,
   guestbookShown: 12,
+  /** "While you were away" looks back at most this many days. */
+  awayMaxDays: 7,
 
   plotsPerIsland: 12,
   /** Islands founded for free; after that a sky bridge must be funded. */

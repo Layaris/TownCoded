@@ -872,3 +872,8 @@ messages, growth, legal pages, expansions.
   light mode is asked of the graphics AI. `engine.ts` (about 9,900 lines) is
   not split yet: a careful refactor of its own, best done when no other
   engine work is open.
+- 2026-12-12 — Second audit: "while you were away" read the whole ledger three
+  times (no account index by design): now one pass over the blocks since the
+  visit, found by binary search on ids, at most RULES.awayMaxDays back. Weekly
+  deals cached per week; old guestbook stickers cleaned hourly. Random-play
+  tests cover the new moves; 24 extra seeds of both random tests clean.
