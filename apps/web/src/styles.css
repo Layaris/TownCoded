@@ -20,6 +20,8 @@
   --dim: #b9b0d6;
   --faint: #8a82a8;
   --sakura: #ff8fb1;
+  /* Text on a sakura background: dark on the pink of the night theme, white on the deep rose of the paper themes. */
+  --on-sakura: #2a0f1d;
   --sakura-2: #ffb7c5;
   --gold: #ffd166;
   --mint: #7ee0c3;
@@ -415,7 +417,7 @@ label.field small {
   height: 18px;
   border-radius: 6px;
   background: var(--sakura);
-  color: #2a0f1d;
+  color: var(--on-sakura);
   font-weight: 800;
   font-size: 12px;
   display: grid;
@@ -756,7 +758,7 @@ footer.site .container {
 }
 .islands-bar a.active {
   background: var(--sakura);
-  color: #2a0f1d;
+  color: var(--on-sakura);
   border-color: transparent;
 }
 
@@ -1007,7 +1009,7 @@ table.tbl {
 }
 .tabs a.active {
   background: var(--sakura);
-  color: #2a0f1d;
+  color: var(--on-sakura);
   text-decoration: none;
 }
 
@@ -2393,7 +2395,7 @@ body:has(.world-page) .daily-fab {
 }
 .tabs button.tab.on {
   background: var(--sakura);
-  color: #2a0f1d;
+  color: var(--on-sakura);
 }
 .script-box {
   display: flex;
@@ -3070,3 +3072,17 @@ body:has(.world-page) .duel-fab { bottom: calc(72px + var(--sab)); }
     max-height: 30dvh;
   }
 }
+
+/* Site search results and badge progress. */
+.search-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.badge .badge-progress { opacity: 0.85; font-size: 11px; white-space: nowrap; }
+
+/* Links inside running text are underlined, not told apart by color alone (WCAG 1.4.1). */
+.faint a,
+p a {
+  text-decoration: underline;
+}
+
+/* Stars beyond Kami: pale gold at night, deep gold on the paper themes (readable on both). */
+.kami-stars { color: #fff3a3; }
+:root:not([data-theme='dark']) .kami-stars { color: var(--gold); }

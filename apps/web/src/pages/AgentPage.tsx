@@ -183,10 +183,19 @@ export default function AgentPage({ handle }: { handle: string }) {
             <div className="badges">
               {ACHIEVEMENTS.map((ach) => {
                 const got = data.badges.some((b) => b.badge === ach.id);
+                const prog = got ? undefined : data.badgeProgress?.[ach.id];
                 return (
                   <div key={ach.id} className={`badge${got ? '' : ' locked'}`} title={ach.how[lang]}>
                     <span className="icon">{ach.icon}</span>
-                    <span>{ach.name[lang]}</span>
+                    <span>
+                      {ach.name[lang]}
+                      {prog && (
+                        <small className="badge-progress" aria-label={`${prog[0]}/${prog[1]}`}>
+                          {' '}
+                          {fmt(prog[0], lang)}/{fmt(prog[1], lang)}
+                        </small>
+                      )}
+                    </span>
                   </div>
                 );
               })}

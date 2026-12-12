@@ -36,6 +36,8 @@ export interface Profile {
   household: { handle: string; name: string; model: string }[];
   recent: { id: number; type: string; at: number; data: Record<string, unknown> }[];
   badges: { badge: string; at: number }[];
+  /** Countable badges not earned yet: [have, goal]. */
+  badgeProgress?: Record<string, [number, number]>;
   friends: Friend[];
   /** Familiars of this spirit resting in the graveyard. */
   graves?: number;

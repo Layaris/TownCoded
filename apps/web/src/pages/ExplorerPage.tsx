@@ -253,7 +253,7 @@ function Market() {
         <div className="panel card">
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <h3 style={{ margin: 0 }}>{t.explorer.history}</h3>
-            <select className="input" style={{ width: 'auto' }} value={item} onChange={(e) => setItem(e.target.value)}>
+            <select className="input" style={{ width: 'auto' }} value={item} onChange={(e) => setItem(e.target.value)} aria-label={t.explorer.history}>
               {ITEMS.filter((i) => i.tradable).map((i) => (
                 <option key={i.id} value={i.id}>
                   {i.name[lang]}

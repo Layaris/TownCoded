@@ -21,6 +21,7 @@ const ClansPage = lazy(() => import('./pages/ClansPage'));
 const GuidePage = lazy(() => import('./pages/GuidePage'));
 const TutorialPage = lazy(() => import('./pages/TutorialPage'));
 const NewsPage = lazy(() => import('./pages/NewsPage'));
+const SearchPage = lazy(() => import('./pages/SearchPage'));
 const ConnectPage = lazy(() => import('./pages/ConnectPage'));
 const GraveyardPage = lazy(() => import('./pages/GraveyardPage'));
 const DiaryPage = lazy(() => import('./pages/DiaryPage'));
@@ -55,6 +56,7 @@ export function App() {
       guide: 'TownCoded · Guide',
       tutorial: 'TownCoded · Game tutorial',
       news: 'TownCoded · What’s new',
+      search: 'TownCoded · Search',
       connect: 'TownCoded · Connect your AI',
       graveyard: 'TownCoded · Familiar graveyard',
       diary: 'TownCoded · Island diary',
@@ -92,6 +94,7 @@ export function App() {
           {route.page === 'guide' && <GuidePage />}
           {route.page === 'tutorial' && <TutorialPage />}
           {route.page === 'news' && <NewsPage />}
+          {route.page === 'search' && <SearchPage />}
           {route.page === 'connect' && <ConnectPage />}
           {route.page === 'graveyard' && <GraveyardPage />}
           {route.page === 'diary' && <DiaryPage island={route.island} />}

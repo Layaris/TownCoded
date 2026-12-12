@@ -27,4 +27,9 @@ export interface Env {
   ADMIN_HANDLES?: string;
   /** "1" enables development tools (admin/seed). Never set in production. */
   DEV_TOOLS?: string;
+  /**
+   * Optional KV namespace for the weekly backup (a gzip JSON of every table; the previous one is deleted after the new
+   * one is saved). Without it only the weekly point-in-time bookmark of the Durable Object is kept.
+   */
+  BACKUPS?: KVNamespace;
 }

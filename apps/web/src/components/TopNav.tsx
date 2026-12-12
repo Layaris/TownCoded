@@ -134,6 +134,9 @@ export function TopNav({ overlay = false, hud, actions, illustrated = false }: {
         <a href="/clans" className={`hide-sm ${cls('/clans') ?? ''}`}>
           {t.nav.clans}
         </a>
+        <a href="/cerca" className={`keep-sm ${cls('/cerca') ?? ''}`} aria-label={t.searchUi.title} title={t.searchUi.title}>
+          🔍
+        </a>
         <a href="/me" className={`keep-sm me-link ${cls('/me') ?? ''}`}>
           {t.nav.mine}
         </a>

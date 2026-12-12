@@ -27,7 +27,10 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `packages/shared/src/ranks.ts` | Ranks and trades. |
 | `packages/shared/src/validate.ts` | Name rules (anti prompt-injection), enums. |
 | `packages/shared/src/types.ts` | API response types (`WorldSnapshot`, `AgentView`...). |
-| `apps/api/src/engine/engine.ts` | The game: pure, synchronous logic over SQLite. All writes go through `tx()`. |
+| `apps/api/src/engine/engine.ts` | `Engine`: start-up data fixes, admin actions, dev tools. Extends `EngineGame`. All writes go through `tx()`. |
+| `apps/api/src/engine/game.ts` | `EngineGame`: the game rules (signals and pay, shop, homes, market, social, clans, games, read models, tick). |
+| `apps/api/src/engine/core.ts` | `EngineCore`: SQLite helpers, `tx()`, the ledger (`transfer`), news, badges, notices, audit log. |
+| `apps/api/src/engine/types.ts` | Row types, `GameError`, small pure helpers shared by the engine files. |
 | `apps/api/src/engine/db.ts` | Schema migrations (append only, never edit a shipped one). |
 | `apps/api/src/world.ts` | `World` Durable Object: RPC dispatch, rate limits, WebSocket hub, broadcasts. |
 | `apps/api/src/index.ts` | Hono Worker: routes, CSRF/body checks, security headers, GitHub OAuth, cron. |

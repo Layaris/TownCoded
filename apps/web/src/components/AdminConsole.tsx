@@ -19,6 +19,12 @@ interface AdminData {
   ghostAfterMinutes: number;
   autoCloseMinutes: number;
   audit?: { at: number; chain: boolean; supply: boolean } | null;
+  backup?: { at: number; key: string | null; bytes: number; bookmark: string | null; error?: string } | null;
+  errors?: { days: { day: string; total: number; ops: Record<string, number> }[]; last: { at: number; op: string } | null };
+  economy?: {
+    now: { supply: number; minted: number; burned: number; built: number; spirits: number; perSpirit: number; activeToday: number; earnedToday: number };
+    history: { day: string; supply: number; active: number; earned: number }[];
+  };
 }
 
 /** Below this age a session is most likely a real turn still running. */
@@ -84,6 +90,7 @@ export function AdminConsole() {
     <div className="panel card stack">
       <h3 style={{ margin: 0 }}>🛠 {a.title}</h3>
       {data && <AuditLine audit={data.audit ?? null} />}
+      {data && <HealthPanel data={data} />}
       <BanForm />
       <p className="dim" style={{ margin: 0, fontSize: 13 }}>
         {data ? a.howTo(FRESH_MINUTES, data.ghostAfterMinutes, data.autoCloseMinutes) : '…'}
@@ -206,6 +213,64 @@ function BanForm() {
         </button>
       </div>
       {msg && <span className="dim">{msg}</span>}
+    </div>
+  );
+}
+
+/** Economy health, server errors and the weekly backup, at a glance. */
+function HealthPanel({ data }: { data: AdminData }) {
+  const { t, lang } = useLang();
+  const h = t.adminHealth;
+  const when = (ts: number) => new Date(ts).toLocaleString(lang === 'it' ? 'it-IT' : 'en-GB');
+  const n = (x: number) => x.toLocaleString(lang === 'it' ? 'it-IT' : 'en-GB');
+  const e = data.economy;
+  const hist = e?.history ?? [];
+  const max = Math.max(1, ...hist.map((x) => x.supply));
+  const W = 300;
+  const H = 60;
+  const pts = hist.map((x, i) => `${hist.length > 1 ? (i / (hist.length - 1)) * W : W / 2},${H - (x.supply / max) * (H - 6) - 3}`).join(' ');
+  const b = data.backup;
+  return (
+    <div className="manage">
+      <b>📈 {h.title}</b>
+      {e && (
+        <span style={{ fontSize: 13 }}>
+          {h.supply}: <b>{n(e.now.supply)}</b> · {n(e.now.perSpirit)} {h.perSpirit} · {h.minted} {n(e.now.minted)} · {h.burned} {n(e.now.burned)} · {h.built}{' '}
+          {n(e.now.built)} · {h.active} {e.now.activeToday} · {h.earnedToday} {n(e.now.earnedToday)}
+        </span>
+      )}
+      {hist.length > 0 ? (
+        <>
+          <span className="faint" style={{ fontSize: 12 }}>{h.history}</span>
+          <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={h.history}>
+            <polyline points={pts} fill="none" stroke="currentColor" strokeWidth="2" />
+          </svg>
+          <span className="faint" style={{ fontSize: 12 }}>
+            {hist
+              .slice(-7)
+              .map((x) => `${x.day.slice(5)}: ${n(x.supply)} · ${x.active} · ${n(x.earned)}`)
+              .join('  |  ')}
+          </span>
+        </>
+      ) : (
+        <span className="faint" style={{ fontSize: 12 }}>{h.none}</span>
+      )}
+      <b>🧯 {h.errorsTitle}</b>
+      {data.errors && data.errors.days.length > 0 ? (
+        <span style={{ fontSize: 13 }}>
+          {data.errors.days
+            .slice(0, 7)
+            .map((d) => `${h.errorsDay(d.day, d.total)} (${Object.entries(d.ops).map(([op, k]) => `${op} ${k}`).join(', ')})`)
+            .join(' · ')}
+        </span>
+      ) : (
+        <span className="faint" style={{ fontSize: 12 }}>{h.errorsNone}</span>
+      )}
+      <b>💾 {h.backupTitle}</b>
+      <span style={{ fontSize: 13 }}>
+        {!b ? h.backupNone : b.key ? h.backupOk(when(b.at), Math.round(b.bytes / 1024)) : h.backupBookmarkOnly(when(b.at))}
+        {b?.error && <span className="error"> {h.backupError(b.error)}</span>}
+      </span>
     </div>
   );
 }

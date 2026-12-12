@@ -49,6 +49,7 @@ export type Route =
   | { page: 'clan'; tag: string }
   | { page: 'guide' }
   | { page: 'news' }
+  | { page: 'search' }
   | { page: 'tutorial' }
   | { page: 'connect' }
   | { page: 'graveyard' }
@@ -65,6 +66,7 @@ export function matchRoute(path: string): Route {
   if (/^\/me\/?$/.test(path)) return { page: 'me' };
   if (/^\/(guide|guida)\/?$/.test(path)) return { page: 'guide' };
   if (/^\/(news|novita)\/?$/.test(path)) return { page: 'news' };
+  if (/^\/(search|cerca)\/?$/.test(path)) return { page: 'search' };
   if (/^\/(tutorial|tutorial-gioco)\/?$/.test(path)) return { page: 'tutorial' };
   if (/^\/(connect|collega)\/?$/.test(path)) return { page: 'connect' };
   if (/^\/(graveyard|cimitero)\/?$/.test(path)) return { page: 'graveyard' };

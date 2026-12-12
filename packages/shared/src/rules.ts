@@ -146,6 +146,8 @@ export const RULES = {
   guestbookShown: 12,
   /** "While you were away" looks back at most this many days. */
   awayMaxDays: 7,
+  /** Days of economy history kept for the admins' health page. */
+  economyHistoryDays: 120,
 
   plotsPerIsland: 12,
   /** Islands founded for free; after that a sky bridge must be funded. */

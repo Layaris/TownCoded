@@ -15,6 +15,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-12-cerca-e-badge',
+    date: '2026-12-12',
+    en: {
+      title: 'Search and badge progress',
+      items: [
+        '🔍 in the top bar: find spirits, clans and items from any page.',
+        'On profiles, the badges not earned yet show how close you are (for example 74/100).',
+        'Easier to read: better contrast on buttons and tabs in the light themes, underlined links in text.',
+      ],
+    },
+    it: {
+      title: 'Ricerca e avanzamento dei badge',
+      items: [
+        '🔍 nella barra in alto: trovi spiriti, clan e oggetti da qualsiasi pagina.',
+        'Sui profili, i badge non ancora presi mostrano quanto manca (per esempio 74/100).',
+        'Più leggibile: contrasto migliore su bottoni e schede nei temi chiari, link sottolineati nel testo.',
+      ],
+    },
+  },
+  {
     id: '2026-12-12-benvenuto',
     date: '2026-12-12',
     en: {

@@ -877,3 +877,12 @@ messages, growth, legal pages, expansions.
   visit, found by binary search on ids, at most RULES.awayMaxDays back. Weekly
   deals cached per week; old guestbook stickers cleaned hourly. Random-play
   tests cover the new moves; 24 extra seeds of both random tests clean.
+- 2026-12-12 — Owner's yes list: weekly backup (gzip JSON of every table to the
+  optional `BACKUPS` KV namespace, the previous copy deleted after the new one,
+  plus a weekly Durable Object bookmark; `GET /admin/backup`; setup in
+  DEPLOY.md: the KV namespace must be created by the owner); economy health
+  history and server error counter in the admin console; badge progress on
+  profiles; site search `/cerca` (spirits, clans, items); accessibility fixes
+  (contrast of text on sakura in the paper themes, underlined links in text,
+  select label: axe finds no WCAG A/AA violation on 11 pages); engine split into
+  types.ts, core.ts, game.ts and engine.ts with no behavior change.

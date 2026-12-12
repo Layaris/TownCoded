@@ -15,6 +15,8 @@ export default defineConfig({
       wrangler: { configPath: './wrangler.jsonc' },
       miniflare: {
         bindings: { ADMIN_TOKEN: 'test-admin-token', PUBLIC_URL: 'https://towncoded.test', ADMIN_HANDLES: 'capitano' },
+        // The weekly backup goes to this KV namespace (optional in production, bound here to test it).
+        kvNamespaces: ['BACKUPS'],
       },
     }),
   ],
