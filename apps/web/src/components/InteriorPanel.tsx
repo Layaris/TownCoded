@@ -1,3 +1,4 @@
+import { HomePhotos, HomeStudio } from './HomeStudio';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { FISH, HOME_ROOMS, ITEM_BY_ID, RULES, type AgentView } from '@towncoded/shared';
 import { api, ApiError, type Interior } from '../api';
@@ -13,9 +14,12 @@ interface TradeItem {
 }
 
 /** The home seen from inside. Owners (editable) choose what goes in each slot; visitors just look. */
-export function InteriorPanel({ handle, editable = false, agent = null, walk = false }: { handle: string; editable?: boolean; agent?: AgentView | null; walk?: boolean }) {
+export function InteriorPanel({ handle, editable = false, agent = null, walk = false, onPurchase }: { onPurchase?: () => void; handle: string; editable?: boolean; agent?: AgentView | null; walk?: boolean }) {
   const { t, lang } = useLang();
   const h = t.interior;
+  const shutter = useRef<(() => string) | null>(null);
+  const [plan, setPlan] = useState(false);
+  const [picked, setPicked] = useState<number | null>(null);
   const [album,setAlbum] = useState<Record<string,number>>({});
   const [selected,setSelected] = useState<string | null>(null);
   const [saving,setSaving] = useState(false);
@@ -143,17 +147,33 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
           )}
         </div>
       )}
+      {editable && data.studio && <HomeStudio key={handle} handle={handle} data={data.studio} load={load} onPurchase={onPurchase}/>}
+      <div className="row" style={{ flexWrap:'wrap', gap:6 }}>
+        <button className="btn small" aria-pressed={plan} onClick={() => setPlan(!plan)}><RoomIcon id="map" fallback="" /> {plan ? t.studio.orbit : t.studio.plan}</button>
+        {data.studio?.trophy && <span><RoomIcon id="trophy" fallback=""/> {t.clanHall.fishingTrophy} · {new Date(data.studio.trophy).toLocaleDateString(lang)}</span>}
+      </div>
       <div className={`interior-stage${walk ? ' walk' : ''}`}>
         <Suspense fallback={<p className="faint" style={{ margin: 0, padding: 16 }}>{t.common.loading}</p>}>
           <InteriorStage key={roomId ?? floor} fish={visibleFish} onFish={setSelected} items={stageItems}
-            slots={visiblePlaces.length} room={roomId} agent={agent} walk={walk} />
+            slots={visiblePlaces.length} room={roomId} agent={agent} walk={walk} plan={plan}
+            lamp={data.studio?.style.lamp} trophy={!!data.studio?.trophy && !room && floor === 0} shutter={shutter}
+            onSlot={local => {
+              const slot = visiblePlaces[local]?.slot;
+              if (slot == null) return;
+              setPicked(slot);
+              if (editable && plan) document.getElementById(`slot-${handle}-${slot}`)?.focus();
+            }} />
         </Suspense>
       </div>
       <p className="faint" style={{ margin: 0, fontSize: 12 }}>
         {h.slots(data.items.length, places.length)}
         {(data.rooms?.length ?? 0) > 0 && ` · ${t.spend.roomsInside}: ${data.rooms!.map((r) => HOME_ROOMS.find((x) => x.id === r.id)?.icon ?? '').join(' ')}`}
-        {walk ? ` · ${h.turn}` : ''}
+        {walk && !plan ? ` · ${h.turn}` : ''}
       </p>
+      {picked != null && order.has(picked) && <p role="status" style={{margin:0}}>
+        {h.slot(order.get(picked)! + 1)} · {ITEM_BY_ID.get(inside.get(picked)?.item ?? '')?.name[lang] ?? h.empty}
+      </p>}
+      <HomePhotos key={handle} handle={handle} shutter={shutter}/>
       {(editable || fish.length > 0) && <section className="stack"><b>{t.life.tank}</b>
         {editable && <><small>{t.life.fish}</small><div className="row" style={{flexWrap:'wrap'}}>
           {FISH.filter(f => album[f.id]).map(f => {
@@ -175,6 +195,7 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
                 <select
                   className="input"
                   style={{ flex: 1, minWidth: 0 }}
+                  id={`slot-${handle}-${slot}`}
                   value={cur ? String(cur.inventoryId) : ''}
                   onChange={(e) => (e.target.value ? put(Number(e.target.value), slot) : cur && put(cur.inventoryId, null))}
                 >

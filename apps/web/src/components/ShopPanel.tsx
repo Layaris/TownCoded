@@ -1,3 +1,4 @@
+import { RewardReveal } from './RewardReveal';
 import { GameIcon, type GameIconName } from './GameIcon';
 import { ShopPreview } from './ShopPreview';
 import type { AgentView } from '@towncoded/shared';
@@ -77,6 +78,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
     homeParts?: { home: number; floors: PartRow[]; rooms: PartRow[]; site?: { part: string; done: number; need: number } | null; perks?: Required<Perk> };
   } | null>(null);
   const [tab, setTab] = useState<Tab>('look');
+  const [reward, setReward] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const load = async () => {
@@ -97,8 +99,10 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
 
   const act = async (path: string, body: Record<string, unknown>, ok: string) => {
     setMsg(null);
+    setReward('');
     try {
       await api.post(path, { handle, ...body });
+      if (path === '/session/purchase' && typeof body.item === 'string') setReward(body.item);
       setMsg(ok);
       await load();
       onChange();
@@ -262,10 +266,15 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
       <div className={`shop-grid${tab === "glow" ? " effect-grid" : ""}`}>
         {items.map((it) => {
           const def = ITEM_BY_ID.get(it.id);
+          const alternative = it.drop && it.remaining === 0
+            ? data.items.filter(i => !i.drop && i.slot === it.slot && i.available && i.price <= data.balance)
+              .sort((a,b) => Math.abs(a.price-it.price) - Math.abs(b.price-it.price))[0]
+            : undefined;
           const slot = it.slot as keyof Wearing;
           const worn = WEARABLE.includes(it.slot) && wearing[slot] === it.id;
           return (
             <div key={it.id} className={`shop-item panel${it.drop ? " shop-limited" : ""}${GLOW.includes(it.slot) ? " effect-card" : ""}${worn ? " effect-card-worn" : ""}`}>
+              {reward === it.id && msg && <RewardReveal id={reward} message={msg} />}
               <ShopThumb id={it.id} color={def?.color ?? '#888'} label={def?.name[lang] ?? it.id} onOpen={() => setPreview(it.id)} />
               <b>{def?.name[lang] ?? it.id}</b>
               <span className="faint" style={{ fontSize: 12 }}>
@@ -275,6 +284,13 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
               {it.supply && it.remaining != null && (
                 <strong className="shop-stock">{it.remaining > 0 ? sp.limitedLeft(it.remaining, it.supply) : sp.limitedSoldOut(it.supply)}</strong>
               )}
+              {alternative && <>
+                <button className="btn small" onClick={() => {
+                  setTab(CLOTHES.includes(it.slot) ? 'look' : GLOW.includes(it.slot) ? 'glow' : 'home');
+                  setPreview(alternative.id);
+                }}>{t.finds.alternative} · {ITEM_BY_ID.get(alternative.id)?.name[lang]} · {fmt(alternative.price, lang)} Ki</button>
+                <small>{t.finds.alternativeNote}</small>
+              </>}
               {it.drop && <span className="shop-date">{sp.limitedEnds(monthEnd(it.drop, lang))}</span>}
               {data.deals?.items.includes(it.id) && (
                 <span className="chip deal-chip" style={{ alignSelf: 'flex-start' }}>

@@ -11,7 +11,7 @@ const right = new THREE.Vector3().crossVectors(up, direction).normalize();
 const cameraUp = new THREE.Vector3().crossVectors(direction, right).normalize();
 
 /** Frame all eight corners on first view; keep an owner's chosen orbit and zoom on resize. */
-export function InteriorCamera({ width, walk }: { width: number; walk: boolean }) {
+export function InteriorCamera({ width, walk, plan }: { width: number; walk: boolean; plan: boolean }) {
   const { camera, size } = useThree();
   const orbit = useRef<OrbitImpl>(null);
   const previous = useRef(0);
@@ -19,6 +19,12 @@ export function InteriorCamera({ width, walk }: { width: number; walk: boolean }
     if (!(camera instanceof THREE.PerspectiveCamera) || !size.width || !size.height) return;
     const tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
     const tanX = (tanY * size.width) / size.height;
+    if (plan) {
+      camera.position.set(0, 2.35 + 1.09 * Math.max((width/2+.12)/tanX, 2/tanY), .22);
+      camera.lookAt(0,0,.21);
+      previous.current = 0;
+      return;
+    }
     let distance = 0;
     for (const x of [-width / 2 - 0.1, width / 2 + 0.1])
       for (const y of [-0.18, 2.29])
@@ -44,8 +50,8 @@ export function InteriorCamera({ width, walk }: { width: number; walk: boolean }
       orbit.current.update();
     }
     previous.current = distance;
-  }, [width, camera, size.width, size.height, walk]);
-  return walk ? (
+  }, [width, camera, size.width, size.height, walk, plan]);
+  return walk && !plan ? (
     <OrbitControls
       ref={orbit}
       target={target}

@@ -691,3 +691,25 @@ describe('weekly backup', () => {
     expect((await kv.list({ prefix: 'backup-' })).keys.map((k) => k.name)).toEqual(keys);
   });
 });
+
+it('exposes the larder to the owner and validates the greenhouse via the session', async () => {
+  const owner = await registerAndClaim('Seaside');
+  const headers = { cookie: owner.session, origin: BASE };
+  const view = await req('/api/v1/session/activities/' + owner.handle, { headers });
+  expect(await view.json()).toMatchObject({ coast: { portions: 0, growing: null }, fish: { ready: 1 } });
+  const res = await req('/api/v1/session/act', { headers, method: 'POST', json: { handle: owner.handle, action: 'coast', step: 'pick' } });
+  expect(res.status).toBe(409);
+  expect(await res.json()).toMatchObject({ error: 'not_ripe' });
+});
+
+it('saves the owner’s house style and refuses forged journeys and non-owned pets', async () => {
+  const who = await registerAndClaim('Tsubaki');
+  const headers = { cookie: who.session, origin: BASE };
+  const act = (body: Record<string,unknown>) => req('/api/v1/session/act', {
+    method:'POST', headers, json:{ handle:who.handle, ...body },
+  });
+  expect((await act({ action:'studio', step:'style', option:'lamp', value:'lantern' })).status).toBe(200);
+  expect(await (await req('/api/v1/interior/' + who.handle)).json()).toMatchObject({ studio:{ style:{ lamp:'lantern' } } });
+  expect((await act({ action:'voyage', realm:'sea', seed:-1, path:[24] })).status).toBe(409);
+  expect((await act({ action:'petCare', inventory_id:99999 })).status).toBe(404);
+});

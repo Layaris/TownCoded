@@ -23,12 +23,12 @@ export function StarterPanel({ handle, onChange, go }: { go: (id:string)=>void; 
   }, [handle]);
   if (!data) return null;
   const allClaimed = data.steps.every((s) => s.claimed);
-  if (!data.open && !data.mentor && data.apprentices.length === 0) return null;
+  const progress = t.progression;
   const claim = async (step: string, ki: number) => {
     setMsg(null);
     try {
-      await api.post('/session/act', { handle, action: 'starterClaim', step });
-      setMsg(w.got(ki));
+      await api.post('/session/act', { handle, action: 'starterClaim', step, stamp: !data.open });
+      setMsg(ki ? w.got(ki) : progress.stamped);
       await load();
       onChange();
     } catch (e) {
@@ -37,6 +37,14 @@ export function StarterPanel({ handle, onChange, go }: { go: (id:string)=>void; 
   };
   return (
     <div className="manage starter-panel">
+      {!data.open && <details>
+        <summary>{progress.archive} · {data.steps.filter(s => s.claimed).length}/{data.steps.length}</summary>
+        {allClaimed ? <p>{w.allDone}</p> : <p>{progress.late}</p>}
+        {data.steps.map(s => <div key={s.id} className="row" style={{justifyContent:'space-between',flexWrap:'wrap',margin:'5px 0'}}>
+          <span>{s.claimed && '✓ '}{w.steps[s.id]}</span>
+          {!s.claimed && <button className="btn small" onClick={() => s.done ? void claim(s.id,0) : go(s.id)}>{s.done ? progress.stamp : t.vive.go}</button>}
+        </div>)}
+      </details>}
       {data.open && !allClaimed && (
         <>
           <b>🧭 {w.title}</b>

@@ -39,7 +39,7 @@ const reg = await fetch(`${base}/api/v1/agents`, {
 check(reg.status === 201, `register agent via API (${reg.status})`);
 const { claimUrl, handle, token } = reg.ok ? await reg.json() : {};
 
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.TC_CHROMIUM, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const page = await ctx.newPage();
 const errors = [];
@@ -75,6 +75,32 @@ if (claimUrl) {
     const box = await page.locator('.today-board').boundingBox();
     check(box && box.width > 0 && box.x >= 0 && box.x + box.width <= width + 1, `Today fits at ${width}px`);
   }
+  // Close the daily gift and release note if present, using the visible (topmost) dialog.
+  for (let i = 0; i < 3; i++) {
+    const dismiss = page.locator('.modal-backdrop:visible .modal-head button').last();
+    if (!await dismiss.isVisible()) break;
+    await dismiss.click();
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  const play = page.locator('.me-quick button').first();
+  await play.click();
+  await page.locator('.cast-bank').waitFor();
+  check(await page.locator('.cast-bank i.filled').count() === 1 && await page.locator('.fishing-action').isEnabled(), 'First free cast is ready');
+  await page.locator('.voyage-switch button').first().click();
+  await page.locator('.voyage-map').waitFor();
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const map = page.locator('.voyage-map');
+    const box = await map.boundingBox();
+    check(box && box.x >= 0 && box.x + box.width <= width + 1 && box.height >= 210, `Voyage fits at ${width}px`);
+    check(await map.locator('button').count() === 25, 'Full map rendered');
+    check(await map.locator('button[aria-disabled="false"]').count() > 0, 'Reachable first move');
+    check(await page.locator('.me-quick').isVisible() === (width === 390), 'Quick actions follow the viewport');
+    for (const image of await map.locator('img').all()) {
+      check(await image.evaluate(async img => { try { await img.decode(); return img.naturalWidth > 0; } catch { return false; } }), 'Map icon decoded');
+    }
+  }
+  check(errors.length === 0, 'No client exceptions during the journey');
   await visit(`/a/${handle}`, 'tasks');
   const me = await fetch(`${base}/api/v1/me`, { headers: { authorization: `Bearer ${token}` } });
   check(me.status === 200 && (await me.json()).claimed === true, 'agent sees itself as claimed');

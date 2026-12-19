@@ -106,3 +106,27 @@
 .atlas-note {width:100%;box-sizing:border-box;background:#174547;color:#fff6df;padding:12px 15px;border-radius:16px;line-height:1.65;font-size:14px}
 .atlas-note b {color:#ffe2a2}
 .atlas-note .btn {min-height:38px}
+.island-history {
+  margin: 18px 0 6px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 18px;
+  align-items: center;
+}
+.island-history h2 { margin: 5px 0; }
+.island-history input { width: 100%; margin: 4px 0; accent-color: #cc8557; min-height: 40px; }
+.island-history .district-pin { padding: 2px; border-radius: 50%; }
+.island-history .district-pin[aria-pressed=true] { z-index: 1; background: #ffdb83; outline: 2px solid #8d5031; }
+.island-history .district-pin img { width: 21px; height: 21px; }
+.island-history p { margin: 14px 0 0; font-size: .93rem; }
+.district-lesson { display: grid; gap: 9px; padding: 14px; }
+.district-lesson p { margin: 0; }
+.district-lesson .btn { justify-self: start; }
+.district-pin.district-tree { background: transparent; border: 0; box-shadow: none; border-radius: 50%; }
+.district-map .district-pin[data-guide=true] {
+  outline: 3px solid #ffdc78;
+  box-shadow: 0 0 0 6px #684630;
+  z-index: 3;
+  min-width: 36px;
+  min-height: 36px;
+}

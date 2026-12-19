@@ -1,6 +1,7 @@
+import { RewardReveal } from './RewardReveal';
 import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
-import { COLLECTIONS, EXPEDITION_DESTS, ITEM_BY_ID, RANKS, RULES, baseItem } from '@towncoded/shared';
+import { PET_CHARMS, charmLevel, type PetStory, COLLECTIONS, EXPEDITION_DESTS, ITEM_BY_ID, RANKS, RULES, baseItem } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { duration, fmt, useLang } from '../i18n';
 import { RARITY } from './feed';
@@ -8,7 +9,8 @@ import { askConfirm, askNumber } from './ConfirmHost';
 
 export interface TradeView {
   balance: number;
-  items: { id: number; item: string; spot: number | null; inside?: number | null; serial: number | null; listing: { listingId: string; price: number } | null; awayUntil: number | null }[];
+  portions?: number;
+  items: { id: number; pet?: PetStory; item: string; spot: number | null; inside?: number | null; serial: number | null; listing: { listingId: string; price: number } | null; awayUntil: number | null }[];
   decorSpots: number;
   storage: number;
   /** Spot numbers on the flying islet (empty until it opens). */
@@ -29,6 +31,8 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
   const [byName, setByName] = useState(false);
   const p = t.plotUi;
   const [data, setData] = useState<TradeView | null>(null);
+  const [reward, setReward] = useState('');
+  const [drawing, setDrawing] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const name = (id: string) => ITEM_BY_ID.get(id)?.name[lang] ?? id;
   const [failed, setFailed] = useState(false);
@@ -51,13 +55,18 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
 
   const act = async (body: Record<string, unknown>, ok: string | ((r: Record<string, unknown>) => string) = p.done) => {
     setMsg(null);
+    setReward('');
+    if (body.action === 'capsule') setDrawing(true);
     try {
       const r = await api.post<Record<string, unknown>>('/session/act', { handle, ...body });
+      if (body.action === 'capsule' && typeof r.item === 'string' && r.ok !== false) setReward(r.item);
       setMsg(r && r.ok === false ? t.tradeErrors[String(r.reason)] ?? String(r.reason ?? t.common.error) : typeof ok === 'function' ? ok(r) : ok);
       await load();
       onChange();
     } catch (e) {
       setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+    } finally {
+      if (body.action === 'capsule') setDrawing(false);
     }
   };
 
@@ -157,7 +166,7 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
                   <option value="">🧭 {p.expedition}</option>
                   {Object.entries(EXPEDITION_DESTS).map(([id, d]) => (
                     <option key={id} value={id}>
-                      {p.dests[id]?.(d.hours) ?? id}
+                      {id === 'mountain' && data.portions ? `${t.companions.trip} ${t.companions.mountain} · ${d.hours} h · ${t.companions.rations} ×${data.portions}` : p.dests[id]?.(d.hours) ?? id}
                     </option>
                   ))}
                 </select>
@@ -176,6 +185,8 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
             </>
           )}
         </span>
+        {i.pet && <PetDiary story={i.pet} disabled={away || !!i.listing}
+          save={charm => act({ action: 'petCare', inventory_id: i.id, charm })} />}
       </div>
     );
   };
@@ -188,12 +199,12 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
       </div>
       <button
         className="btn small"
-        disabled={data.balance < RULES.capsulePrice}
+        disabled={drawing || data.balance < RULES.capsulePrice}
         onClick={() => act({ action: 'capsule' }, (r) => p.capsuleGot(name(String(r.item)), RARITY[lang][String(r.rarity)] ?? ''))}
       >
-        🎰 {p.capsule(RULES.capsulePrice)}
+        <GameIcon name="crate"/> {p.capsule(RULES.capsulePrice)}
       </button>
-      {msg && <p className="dim" style={{ margin: 0 }}>{msg}</p>}
+      {msg && (reward ? <RewardReveal capsule id={reward} message={msg}/> : <p role="status" className="dim" style={{ margin: 0 }}>{msg}</p>)}
 
       {data.offersIn.length > 0 && (
         <div className="manage">
@@ -324,4 +335,32 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
       </div>
     </div>
   );
+}
+
+function PetDiary({ story, disabled, save }: { story: PetStory; disabled: boolean; save: (charm?: string) => Promise<void> }) {
+  const { t, lang } = useLang();
+  const p = t.companions;
+  const [pending, setPending] = useState(false);
+  const change = async (charm?: string) => {
+    setPending(true);
+    try { await save(charm); } finally { setPending(false); }
+  };
+  return <details className="pet-diary" style={{ flexBasis: '100%', fontSize: 13, background: 'var(--bg-2)', borderRadius: 10, padding: '8px 12px' }}>
+    <summary style={{ cursor: 'pointer', color: 'var(--mint)' }}>{p.title} · {p[story.trait]} · {p.bond} {story.bond}</summary>
+    <p>{story.age < RULES.petYoungDays ? p.baby : story.age < RULES.petAdultDays ? p.young : p.adult} · {story.age} {p.days} · {p.trips} ×{story.trips}</p>
+    <p style={{ color: 'var(--dim)' }}>{p.note}</p>
+    <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+      <button className="btn small primary" disabled={disabled || pending || story.cared} onClick={() => void change()}>{story.cared ? p.cared : p.play}</button>
+      <select className="input" aria-label={p.charms} style={{ width: 'auto', maxWidth: '100%' }} disabled={disabled || pending}
+        value={story.charm} onChange={event => void change(event.target.value)}>
+        {PET_CHARMS.map(id => <option key={id} value={id} disabled={story.bond < charmLevel(id)}>
+          {p[id]}{id !== 'none' && ` · ${p.bond} ${charmLevel(id)}`}
+        </option>)}
+      </select>
+    </div>
+    {story.journal.map((entry, n) => <p key={n}>
+      <time style={{ color: 'var(--gold)' }}>{new Date(entry.at).toLocaleDateString(lang, { day: 'numeric', month: 'short' })}</time>
+      {' · '}{entry.kind === 'care' ? p.care : `${p.trip} ${p[entry.destination as 'forest' | 'mountain' | 'cave']} · ${entry.find ? ITEM_BY_ID.get(entry.find)?.name[lang] ?? entry.find : p.noFind}`}
+    </p>)}
+  </details>;
 }

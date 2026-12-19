@@ -17,3 +17,7 @@ export * from './actions.js';
 export * from './hooks.js';
 export * from './blackjack.js';
 export * from './starter.js';
+export * from './coast.js';
+export * from './petLife.js';
+export * from './voyages.js';
+export * from './studio.js';

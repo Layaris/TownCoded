@@ -195,9 +195,10 @@ function AgentCard({ session, agent, onChange, gift, inbox, plotIsland = null }:
   function go(step: string) {
     const route = ({market:'/market',clan:'/clans',first_task:'/connect',greet:'/world/'+(plotIsland ?? 1)} as Record<string,string>)[step];
     if (route) return navigate(route);
-    const id = step === 'home' ? 'shop' : step === 'play' ? 'play' : 'plot';
+    const id = step === 'home' ? 'shop' : step === 'play' || step === 'inside' ? step : 'plot';
     if (id === 'shop') setShowShop(true);
     else if (id === 'play') setShowPlay(true);
+    else if (id === 'inside') setShowInside(true);
     else setShowPlot(true);
     requestAnimationFrame(()=>document.getElementById(id+'-'+agent.handle)?.scrollIntoView({block:'start'}));
   }
@@ -214,6 +215,12 @@ function AgentCard({ session, agent, onChange, gift, inbox, plotIsland = null }:
 
   return (
     <article className="spirit-desk">
+      {gift && !agent.revoked && <nav className="me-quick" aria-label={t.studio.nav}>
+        <a href={`/world/${plotIsland ?? 1}?focus=${agent.handle}`}><GameIcon name="islands" />{t.studio.island}</a>
+        <button onClick={() => go('play')}><GameIcon name="boost-fish" />{t.studio.play}</button>
+        <button onClick={() => go('plot')}><GameIcon name="construction" />{t.studio.plot}</button>
+        <button onClick={() => go('inside')}><GameIcon name="home" />{t.studio.house}</button>
+      </nav>}
       {gift && !agent.revoked && <Today session={session} agent={agent} go={go} />}
       <header className="panel card spirit-desk-header">
         <div className="avatar-stage">
@@ -353,7 +360,7 @@ function AgentCard({ session, agent, onChange, gift, inbox, plotIsland = null }:
             <ActivitiesPanel handle={agent.handle} onChange={onChange} />
           </div>
         )}
-        {showInside && <InteriorPanel handle={agent.handle} editable />}
+        {showInside && <div id={`inside-${agent.handle}`}><InteriorPanel handle={agent.handle} editable onPurchase={onChange} /></div>}
         {showForge && <ForgePanel handle={agent.handle} onChange={onChange} />}
         <StatsPanel handle={agent.handle} show={showStats} weekTarget={weekTarget} />
         {error && <p className="error">{error}</p>}

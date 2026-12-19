@@ -1,3 +1,8 @@
+import { PAINTS } from '@towncoded/shared';
+import { ZenGarden } from './ZenGarden';
+import { useContext, useState } from 'react';
+import { HomeSpirits, YoungPet, PetCharmMesh, PawTrail } from './PetDetails';
+import { STICKER_BY_ID, type PetLook } from '@towncoded/shared';
 import { useLayoutEffect } from 'react';
 import { treeGrowth } from './treeGrowth';
 import { useMemo, useRef } from 'react';
@@ -56,6 +61,7 @@ interface IslandProps {
   showLabels: boolean;
   /** Phones: plot signs and site labels only for the selected spirit's plot; the island work label is in the panel. */
   compact?: boolean;
+  lightweight?: boolean;
   focusTag?: string | null;
   /** Surprise event happening now, and banners of last week's winning clans living here. */
   event?: IslandEvent | null;
@@ -68,7 +74,7 @@ interface IslandProps {
   guests?: FamiliarGuest[];
 }
 
-export function Island({ residents, ascension, rings = 0, plots, completed, work, season, night, lang, seed, showLabels, compact = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
+export function Island({ residents, ascension, rings = 0, plots, completed, work, season, night, lang, seed, showLabels, compact = false, lightweight = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
   const done = useMemo(() => new Set(completed), [completed]);
   const surface = snowy ? 'yuki' : season;
   const spirit = treeGrowth(completed, residents?.values() ?? []);
@@ -92,6 +98,7 @@ export function Island({ residents, ascension, rings = 0, plots, completed, work
         <Plot
           key={p.slot}
           plot={p}
+          economize={lightweight && p.ownerTag !== focusTag}
           season={season}
           night={night}
           resident={residents?.get(p.ownerTag)}
@@ -229,8 +236,29 @@ function Scenery({ season, seed }: { season: SeasonTheme; seed: string }) {
   );
 }
 
+// Delay the fine detail of distant furniture on light devices. The two distance thresholds
+// prevent flickering when zoom stops at the boundary. Houses keep their full silhouettes.
+function useSimpleDecor(slot: number, enabled: boolean, center: THREE.Vector3) {
+  const [simple, setSimple] = useState(enabled);
+  const checkAt = useRef(0);
+  useFrame(({ camera, clock }) => {
+    if (!enabled || clock.elapsedTime < checkAt.current) return;
+    const dist = camera.position.distanceToSquared(center);
+    checkAt.current = clock.elapsedTime + .44;
+    const next = dist > (simple ? 58 : 65) ** 2;
+    if (simple !== next) setSimple(next);
+  });
+  useLayoutEffect(() => {
+    checkAt.current = 0;
+    if (!enabled) setSimple(false);
+    else checkAt.current = (slot % 6) * .07;
+  }, [enabled,slot]);
+  return enabled && simple;
+}
+
 export function Plot({
   plot,
+  economize = false,
   season,
   night,
   resident,
@@ -241,6 +269,7 @@ export function Plot({
   guests = [],
 }: {
   plot: PlotView;
+  economize?: boolean;
   season: SeasonTheme;
   night: number;
   resident?: Resident;
@@ -252,7 +281,14 @@ export function Plot({
 }) {
   const place = plotPlacement(plot.slot);
   const home = plotToWorld(plot.slot, 0, -1.1);
+  const simple = useSimpleDecor(plot.slot, economize && detailedGraphics, home);
   const sign = plotToWorld(plot.slot, 1.9, 2.1);
+  const petSpots = plot.decor.filter(d => d.spot < RULES.islet.firstSpot && ITEM_BY_ID.get(d.item)?.slot === 'pet');
+  const pond = plot.decor.find(d => d.item === 'koi_pond' && d.spot < RULES.islet.firstSpot);
+  const atSpot = (spot?: number) => {
+    const xy = spot == null ? undefined : DECOR_SPOTS[spot];
+    return xy && plotToWorld(plot.slot, xy[0], xy[1]);
+  };
   const hasWorkshop = (resident?.workshop?.level ?? 0) > 0;
   // Windows light up while the spirit works; at dusk and dawn the household is awake with the light on,
   // in deep night the spirits sleep inside and the light goes out.
@@ -261,8 +297,9 @@ export function Plot({
     event.stopPropagation();
     onHome(plot.ownerTag);
   } : undefined;
+  const paint = PAINTS[plot.paint as keyof typeof PAINTS] || plot.color;
   const parts = () => {
-    const original = detailedGraphics && plot.home === 1 ? thatchedHut(plot.color) : homeParts(plot.home, plot.color);
+    const original = detailedGraphics && plot.home === 1 ? thatchedHut(paint) : homeParts(plot.home, paint);
     return snowy ? snowCap(original) : original;
   };
   const machiya = detailedGraphics && plot.home === 3;
@@ -270,7 +307,7 @@ export function Plot({
   const fallback = (
     <Vox
       original={styledHome}
-      model={`home:${plot.home}:${plot.color}${snowy ? ':snow' : ''}`}
+      model={`home:${plot.home}:${paint}${snowy ? ':snow' : ''}`}
       parts={parts}
       position={home}
       night={night}
@@ -289,7 +326,7 @@ export function Plot({
             size={plot.home === 0 ? [1.75, 1.6, 1.75] : [3.22, 2.34, 2.66]}
             position={home}
             ry={place.ry}
-            accent={plot.color}
+            accent={paint}
             lit={lit > 0}
             snowy={snowy}
             onClick={enter}
@@ -298,6 +335,9 @@ export function Plot({
       ) : fallback}
       {machiya && <LanternPool at={[home.x, .025, home.z]} night={night} width={3.1} />}
       {machiya && <LanternPool at={plotToWorld(plot.slot, 0, .42).setY(.029)} night={night} width={2.45} strength={.82} />}
+      {plot.zen && plot.zen !== 'off' && <group position={plotToWorld(plot.slot, 0, 1.22)} rotation={[0,place.ry,0]}>
+        <ZenGarden pattern={plot.zen} />
+      </group>}
       {lit > 0 && !machiya && (
         <sprite position={[home.x, 0.9, home.z]} scale={[3, 3, 1]}>
           <spriteMaterial map={glowTexture()} color="#ffcf7a" transparent opacity={Math.min(0.6, 0.35 * lit + (resident?.working ? 0.2 : 0))} depthWrite={false} blending={THREE.AdditiveBlending} />
@@ -323,6 +363,11 @@ export function Plot({
       )}
       {/* Name sign in front of the home: always says whose plot it is. */}
       <group position={sign} rotation={[0, place.ry, 0]}>
+        {plot.paint === 'gold' && <group position={[0,.97,0]}>
+          <mesh><octahedronGeometry args={[.14,0]}/><meshStandardMaterial color="#ffca52" emissive="#ffa31f" emissiveIntensity={.48} metalness={.38} roughness={.28} /></mesh>
+          <mesh rotation={[0,0,Math.PI/4]}><torusGeometry args={[.17,.022,5,8]}/><meshStandardMaterial color="#ffde85" emissive="#ffb21d" emissiveIntensity={.29} /></mesh>
+        </group>}
+        {plot.stickers?.map((sticker, i) => <GuestSeal key={i} sticker={sticker} index={i} />)}
         <Vox model={`sign:${plot.color}`} parts={() => signParts(plot.color)} />
       </group>
       {showLabel && showName && resident && (!resident.atHome || plot.spotlight) && (
@@ -346,7 +391,11 @@ export function Plot({
         // Forged items always sparkle: gold for shiny, violet for mythic (which also float).
         const shiny = !!item?.forgedFrom;
         const mythic = d.item.startsWith('mythic_');
-        if (item?.slot === 'pet') return <Pet key={`${d.item}-${d.spot}`} id={d.item} home={pos} age={d.age ?? 0} night={night} rare={rare} />;
+        if (item?.slot === 'pet') {
+          const idx = petSpots.indexOf(d);
+          return <Pet light={economize} key={`${d.item}-${d.spot}`} id={d.item} home={pos} age={d.age ?? 0} night={night} rare={rare}
+            owner={resident?.handle} life={d.pet} peer={atSpot(petSpots[idx ^ 1]?.spot)} pond={atSpot(pond?.spot)} snowy={snowy} />;
+        }
         const stoneLantern = detailedGraphics && d.item === 'stone_lantern';
         const twinLantern = detailedGraphics && d.item === 'paired_lantern';
         const glows = (!stoneLantern && d.item === 'stone_lantern') || d.item === 'golden_lantern' || d.item === 'arcade_cabinet';
@@ -355,6 +404,8 @@ export function Plot({
         const grow = living ? 0.75 + Math.min(1, (d.age ?? 0) / 60) * 0.5 : 1;
         // Rare capsule prizes are drawn bigger, with their own little effect (looks only).
         const scale = grow * (rare === 'legendary' ? 1.7 : rare === 'epic' ? 1.5 : 1);
+        if (simple) return <Vox original key={`${d.item}-${d.spot}`} model={`decor:${d.item}:${snowy ? 'yuki' : season}`}
+          parts={() => decorParts(d.item, snowy ? 'yuki' : season)} position={pos} rotation={[0, place.ry, 0]} scale={scale} castShadow={false}/>;
         return (
           <group key={`${d.item}-${d.spot}`}>
             {mythic ? (
@@ -687,7 +738,15 @@ function GuestFamiliars({ slot, ry, guests, showLabel }: { slot: number; ry: num
 }
 
 /** Pets grow: small as babies, full size as adults. Rare ones shine (the moon rabbit glows at night). */
-function Pet({ id, home, age, night = 0, rare = null }: { id: string; home: THREE.Vector3; age: number; night?: number; rare?: string | null }) {
+function Pet({ id, home, age, night = 0, rare = null, life, owner, peer, pond, snowy, light }: {
+  light: boolean;
+  id: string; home: THREE.Vector3; age: number; night?: number; rare?: string | null;
+  life?: PetLook; owner?: string; peer?: THREE.Vector3; pond?: THREE.Vector3; snowy: boolean;
+}) {
+  const spirits = useContext(HomeSpirits);
+  const trait = life?.trait ?? 'keen';
+  const bond = life?.bond ?? 0;
+  const youth = 1 - Math.min(1, Math.max(0, age) / RULES.petAdultDays);
   const growth = .6 + .2 * Math.min(1, age / RULES.petYoungDays)
     + .2 * THREE.MathUtils.clamp((age - RULES.petYoungDays) / (RULES.petAdultDays - RULES.petYoungDays), 0, 1);
   const reduced = useReducedMotion();
@@ -695,26 +754,43 @@ function Pet({ id, home, age, night = 0, rare = null }: { id: string; home: THRE
   const rabbit = id.includes('rabbit');
   const cat = id === 'neko' || id === 'red_panda';
   const lively = id === 'shiba' || rabbit;
-  const personality = Math.abs(Math.sin(home.x * 23 + home.z * 17));
+  const personality = { shy: .24, dreamy: 0, playful: 1, keen: .65 }[trait];
   const speed = (lively ? 1.45 : cat ? .76 : 1) * (.8 + personality*.4);
   const ref = useRef<THREE.Group>(null);
   const st = useRef({ goal: home.clone(), pos: home.clone(), next: 0, phase: Math.random() * 10 });
   const movingRef = useRef(false);
-  const flying = id === 'baby_dragon' && !detailedGraphics;
+  const flying = id === 'baby_dragon' || id === 'ltd_lucky_crane' || id === 'ltd_uguisu';
+  const fox = id === 'kitsune' || id === 'ltd_snow_fox';
+  const splash = useRef<THREE.Mesh>(null);
+  const drink = useRef(false);
   useFrame((_, dt) => {
     const g = ref.current;
     if (!g) return;
     const s = st.current;
     const t = performance.now() / 1000;
     const joy = Math.max(0,affection.current-t);
+    const friend = owner && spirits?.get(owner);
+    const cycle = (t + Math.abs(home.x)) % (trait === 'playful' ? 14 : 19);
+    const greeting = !!friend && cycle < (bond > 0 ? 5 : 2) && friend.position.distanceToSquared(home) < 16;
+    const meet = peer && peer.distanceToSquared(home) < 10 && t % 22 < 6 && trait !== 'shy';
     const resting = reduced || (night > .68 && !joy && !id.includes('moon') && !id.includes('kitsune'));
     if (resting) {
       s.goal.copy(home);
       s.next = 0;
       if (reduced) s.pos.copy(home);
+    } else if (friend && greeting) {
+      s.goal.copy(friend.position).lerp(home, trait === 'shy' ? .54 : .28);
+      s.next = t;
+    } else if (meet && peer) {
+      s.goal.copy(home).lerp(peer, .34);
+      s.next = t;
+    } else if (pond && pond.distanceToSquared(home) < 10 && cycle > 10 && cycle < 14) {
+      s.goal.copy(pond).lerp(home,.35);
+      s.next = t;
     } else if (t > s.next) {
       const a = Math.random() * Math.PI * 2;
-      s.goal.set(home.x + Math.cos(a) * 1.4, 0, home.z + Math.sin(a) * 1.4);
+      const radius = trait === 'shy' ? .62 : trait === 'dreamy' ? .94 : 1.4;
+      s.goal.set(home.x + Math.cos(a) * radius, 0, home.z + Math.sin(a) * radius);
       s.next = t + (3 + Math.random() * 5) / speed;
     }
     const dx = s.goal.x - s.pos.x;
@@ -728,19 +804,42 @@ function Pet({ id, home, age, night = 0, rare = null }: { id: string; home: THRE
       s.pos.z += (dz / d) * step;
       g.rotation.y = Math.atan2(dx, dz);
     }
-    const hop = joy ? .32*Math.abs(Math.sin(joy*8)) : moving ? Math.abs(Math.sin((t+s.phase)*speed*7))*(rabbit?.25:cat?.035:.085) : 0;
+    if (!moving && !resting) {
+      const face = greeting && friend ? friend.position : meet ? peer : undefined;
+      if (face) g.rotation.y = Math.atan2(face.x - s.pos.x, face.z - s.pos.z);
+    }
+    drink.current = !!pond && !resting && !moving && s.pos.distanceToSquared(pond) < 1.4;
+    if (splash.current) {
+      splash.current.visible = drink.current;
+      splash.current.scale.setScalar(.14 + (t % 1.2)*.23);
+    }
+    const bounce = (t + s.phase) * speed * (fox ? 5 : rabbit ? 6 : 7);
+    const hop = joy ? .32*Math.abs(Math.sin(joy*8)) : moving ? Math.abs(Math.sin(bounce))*(rabbit ? .25 : cat ? .035 : fox ? .14 : .085) : 0;
+    g.rotation.x = drink.current ? .22 + Math.sin(t*4)*.09 : moving && rabbit ? Math.sin(bounce*2)*.17 : 0;
     const sleep = resting && !moving && !reduced;
     g.scale.y = THREE.MathUtils.damp(g.scale.y,sleep ? .76 + Math.sin(t*2+s.phase)*.025 : 1,5,dt);
-    g.rotation.z = joy ? Math.sin(joy*16)*.12 : 0;
+    g.rotation.z = joy ? Math.sin(joy*16)*.12 : moving && id.includes('tanuki') ? Math.sin(bounce)*.14
+      : !resting && !moving && (greeting || meet) ? Math.sin(t * 3)*.105 : 0;
     g.position.set(s.pos.x, (flying && !resting ? 0.9 + Math.sin(t * 2 + s.phase) * 0.15 : 0) + hop, s.pos.z);
   });
   return (
+    <>
+    {!light && !reduced && !flying && detailedGraphics && <PawTrail pet={ref} snowy={snowy} />}
+    {pond && !reduced && <mesh ref={splash} position={[pond.x, .21, pond.z]} rotation={[-Math.PI/2,0,0]} visible={false}>
+      <ringGeometry args={[.9,1,18]}/><meshBasicMaterial color="#e0ffff" transparent opacity={.8} depthWrite={false}/>
+    </mesh>}
     <group ref={ref} onClick={e=>{
       if (e.delta > 5 || reduced) return;
       e.stopPropagation();
       affection.current = performance.now()/1000 + Math.PI/4;
     }}>
-      <Vox model={`pet:${id}`} parts={() => petParts(id)} moving={movingRef} scale={growth} />
+      <YoungPet.Provider value={youth}>
+        <Vox model={`pet:${id}`} parts={() => petParts(id)} moving={movingRef} scale={growth} />
+      </YoungPet.Provider>
+      {life && life.charm !== 'none' && <PetCharmMesh charm={life.charm} height={growth * (rabbit ? 1.16 : .92) + .15} />}
+      {bond >= RULES.petCharms[2] && <sprite position={[0,.16,0]} scale={[1.3,.46,1]}>
+        <spriteMaterial map={glowTexture()} color={bond >= RULES.petCharms[3] ? '#ffd264' : '#a4e7fc'} transparent opacity={.68} blending={THREE.AdditiveBlending} depthWrite={false}/>
+      </sprite>}
       {rare && <Sparkles count={8} scale={[0.9, 0.9, 0.9]} position={[0, 0.4, 0]} size={2.5} speed={0.4} color={rare === 'legendary' ? '#e9ecff' : '#ffd166'} />}
       {id === 'moon_rabbit' && night > 0.2 && (
         <sprite position={[0, 0.4, 0]} scale={[1.6, 1.6, 1]}>
@@ -748,6 +847,7 @@ function Pet({ id, home, age, night = 0, rare = null }: { id: string; home: THRE
         </sprite>
       )}
     </group>
+    </>
   );
 }
 
@@ -888,4 +988,36 @@ export function DistantIsland({ id, position, name, population, onClick, season,
       </Html>
     </group>
   );
+}
+
+/** Shared enamel pins. Only the ten guestbook designs can allocate a texture. */
+const sealMaps = new Map<string, THREE.CanvasTexture>();
+function sealTexture(id: string) {
+  const existing = sealMaps.get(id);
+  if (existing) return existing;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#fff1ce';
+  ctx.beginPath(); ctx.roundRect(4, 4, 248, 120, 46); ctx.fill();
+  ctx.lineWidth = 9;
+  ctx.strokeStyle = id === 'sakura' || id === 'love' ? '#ff779d' : id === 'nya' ? '#edab4c' : '#4fa79c';
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#512743';
+  ctx.font = 'bold 48px sans-serif';
+  ctx.fillText(STICKER_BY_ID.get(id)!, 128, 69, 215);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  sealMaps.set(id, texture);
+  return texture;
+}
+function GuestSeal({ sticker, index }: { sticker: string; index: number }) {
+  if (!STICKER_BY_ID.has(sticker)) return null;
+  return <mesh position={[(index - 1) * .225, .69, .085]} rotation={[0,0,(index-1)*.12]}>
+    <planeGeometry args={[.246,.127]} />
+    <meshBasicMaterial map={sealTexture(sticker)} alphaTest={.34} side={THREE.DoubleSide}/>
+  </mesh>;
 }

@@ -1,6 +1,9 @@
+import { VoyagePanel } from './VoyagePanel';
+import { CoastPanel, measures } from './CoastPanel';
+import { chargedCasts, type Specimen } from '@towncoded/shared';
 import { GameIcon } from './GameIcon';
 import { detailedGraphics, graphicsAssets } from '../three/graphics';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ALBUM_BY_ID, ALBUM_PAGES, CROPS, FISH, GARDENS, ITEM_BY_ID, RODS, RULES, type AlbumEntry } from '@towncoded/shared';
 import { askConfirm } from './ConfirmHost';
 import { api, ApiError, type Activities } from '../api';
@@ -9,6 +12,8 @@ import { WorkshopPanel } from './WorkshopPanel';
 import { WishlistPanel } from './WishlistPanel';
 import { ChallengeCard } from './ChallengeCard';
 import { play, sfxLabel, useSfx } from '../sfx';
+
+const FishingPool = lazy(() => import('../three/FishingPool').then(m => ({ default: m.FishingPool })));
 
 type Rod = 'idle' | 'waiting' | 'bite' | 'reeling';
 /** How long the "❗ Pull!" window stays open. */
@@ -96,10 +101,10 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
   /** The bite was missed: the cast is already used up on the server; just close it there. */
   const missed = (title: string, icon: string) => {
     clear();
-    setRod('idle');
     setFishOut({ icon, title, bad: true });
     play('escape');
-    void post({ action: 'fish', step: 'miss' }).catch(() => undefined);
+    setRod('reeling');
+    void post({ action: 'fish', step: 'miss' }).catch(() => void load()).finally(() => setRod('idle'));
   };
   const cast = async () => {
     clear();
@@ -108,11 +113,12 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
     try {
       // Uses up the cast now: missing the bite later costs it.
       // Do not spend the server's reel window waiting for a second round trip.
-      const cast = await api.post<{ left: number; nextAt: number }>('/session/act', { handle, action: 'fish', step: 'cast' });
-      setData(prev => prev && ({ ...prev, fish: { ...prev.fish, left: cast.left, nextAt: cast.nextAt } }));
+      const cast = await api.post<{ left: number; nextAt: number; cursor?: number; ready?: number }>('/session/act', { handle, action: 'fish', step: 'cast' });
+      setData(prev => prev && ({ ...prev, fish: { ...prev.fish, left: cast.left, nextAt: cast.nextAt, cursor: cast.cursor, ready: cast.ready } }));
     } catch (e) {
       setRod('idle');
       setFishOut(fail(e));
+      void load();
       return;
     }
     setRod('waiting');
@@ -136,6 +142,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
     try {
       const r = await post({ action: 'fish', step: 'reel' });
       const kind = ALBUM_BY_ID.get(String(r.species));
+      const sample = r.specimen as (Specimen & { record: boolean; personal: boolean }) | undefined;
       const rodUp = r.rodUp ? RODS[Number(r.rod)] : null;
       setFishOut({
         icon: kind?.icon ?? '🐟',
@@ -143,7 +150,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
         title: r.gold ? a.goldFish(kind?.name[lang] ?? '') : r.legendary ? a.legendaryTitle : (kind?.name[lang] ?? ''),
         ki: Number(r.ki),
         isNew: Boolean(r.newSpecies),
-        up: [rodUp ? a.rodUp(`${rodUp.icon} ${rodUp.name[lang]}`) : '', r.amulet ? a.amuletFound : ''].filter(Boolean).join(' · ') || undefined,
+        up: [sample && measures(sample.grams, sample.mm, lang), sample?.record ? t.coast.record : sample?.personal ? t.coast.personal : '', rodUp ? a.rodUp(`${rodUp.icon} ${rodUp.name[lang]}`) : '', r.amulet ? a.amuletFound : ''].filter(Boolean).join(' · ') || undefined,
       });
       play(rodUp || r.amulet || r.gold ? 'levelup' : Number(r.tier) >= 2 ? 'rare' : 'catch');
     } catch (e) {
@@ -191,8 +198,11 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
 
   if (failed) return <div role="alert">{t.common.error} <button className="btn small" onClick={load}>{t.vive.retry}</button></div>;
   if (!data) return <p className="faint">{t.common.loading}</p>;
-  const waitFish = Math.max(0, data.fish.nextAt - now);
-  const canFish = data.fish.left > 0 && waitFish === 0;
+  // The API may be a tick ahead of the UI. Use the same count for the reserve, action and paid boost.
+  const accrued = data.fish.cursor == null ? Number(data.fish.nextAt <= now) : chargedCasts(data.fish.cursor, now);
+  const ready = Math.min(data.fish.left, Math.max(data.fish.ready ?? 0, accrued));
+  const canFish = ready > 0;
+  const waitFish = canFish || !data.fish.left ? 0 : Math.ceil(Math.max(1, data.fish.nextAt - now) / 60_000) * 60_000;
   const g = data.garden;
   const growing = g.readyAt != null && g.readyAt > now;
   const pct = g.plantedAt != null && g.readyAt != null
@@ -218,6 +228,10 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
           <b className="activity-title"><GameIcon name="boost-fish" /> {a.fishing}</b>
           <span className="faint" style={{ fontSize: 12 }}>{a.fishLeft(data.fish.left, data.fish.perDay ?? RULES.fishPerDay)}</span>
         </div>
+        <div className="cast-bank">
+          {t.coast.ready} · {ready}
+          {Array.from({ length: RULES.fishReserve }, (_, i) => <i key={i} className={i < ready ? 'filled' : ''} aria-hidden="true" />)}
+        </div>
         <Level icon={rodInfo.icon} name={rodInfo.name[lang]} level={data.fish.rod} max={RODS.length} next={rodNext} unit="🐟" hint={a.rodHint} />
         <button
           type="button"
@@ -230,11 +244,14 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
           {fishOut && rod === 'idle' ? (
             <ResultCard r={fishOut} />
           ) : detailedGraphics ? (
+            <>
+            {(canFish || rod !== 'idle') && <Suspense fallback={null}><FishingPool phase={rod} /></Suspense>}
             <span className="fishing-marker" aria-hidden="true">
               {rod === 'bite' && <span className="ripple" />}
               <span className="fishing-bobber"><i /></span>
               {rod === 'bite' && <span className="fishing-bite-sign">!</span>}
             </span>
+            </>
           ) : (
             <>
               <span className="float">{rod === 'bite' ? '❗' : '🎐'}</span>
@@ -347,6 +364,8 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
           </div>
         )}
       </div>
+      {data.coast?.voyages && <VoyagePanel voyages={data.coast.voyages} now={now} post={post} />}
+      {data.coast && <CoastPanel coast={data.coast} now={now} pantry={data.pantry ?? {}} post={post} refresh={load} />}
       {data.pantry && Object.keys(data.pantry).length > 0 && (
         <p className="faint" style={{ margin: 0, fontSize: 13 }}>
           🧺 {a.pantry}:{' '}

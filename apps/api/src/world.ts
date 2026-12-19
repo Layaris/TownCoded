@@ -700,7 +700,7 @@ export class World extends DurableObject<Env> {
         return ok(e.forge(a, b.item));
       // First-day path gifts, choosing a mentor, a sticker on someone's home (fixed list, no text).
       case 'starterClaim':
-        return ok(e.starterClaim(a, b.step));
+        return ok(e.starterClaim(a, b.step, human && b.stamp === true));
       case 'mentor':
         return ok(e.mentorChoose(a, b.handle));
       case 'guestbook':
@@ -765,6 +765,18 @@ export class World extends DurableObject<Env> {
         return ok(e.setAiBetCap(a, b.cap));
       // Mini activities, island events and the home interior.
       // Fishing in two steps so a missed bite costs the cast: 'cast' uses it up, 'reel' claims the catch.
+      case 'studio':
+        if (!human) throw new GameError(403, 'humans_only', 'Only your human can restore a home.');
+        return ok(e.studioAction(a, b.step, b.index, b.option, b.value, b.price));
+      case 'voyage':
+        if (!human) throw new GameError(403, 'humans_only', 'Only your human can explore the islands.');
+        return ok(e.voyage(a, b.realm, b.seed, b.path));
+      case 'petCare':
+        if (!human) throw new GameError(403, 'humans_only', 'Only your human can care for your pets.');
+        return ok(e.petCare(a, b.inventory_id, b.charm));
+      case 'coast':
+        if (!human) throw new GameError(403, 'humans_only', 'Only your human can use the kitchen and greenhouse.');
+        return ok(e.coastAction(a, b.step, b.first, b.second));
       case 'fish':
         return ok(e.fishStep(a, b.step));
       case 'garden':

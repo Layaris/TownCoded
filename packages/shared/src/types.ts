@@ -83,6 +83,7 @@ export interface FamiliarGuest {
 }
 
 export interface PlotItemView {
+  pet?: import('./petLife.js').PetLook;
   item: string;
   serial: number | null;
   spot: number;
@@ -91,6 +92,9 @@ export interface PlotItemView {
 }
 
 export interface PlotView {
+  stickers?: string[];
+  paint?: string;
+  zen?: string;
   slot: number;
   ownerTag: string;
   color: string;

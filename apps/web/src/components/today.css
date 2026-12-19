@@ -15,3 +15,7 @@
 .today-actions{margin-top:10px}
 .today-actions .btn{flex:auto;background:#fdf1d8;color:#113638;border:0;min-height:42px}
 @media(max-width:680px){.today-board{grid-template-columns:minmax(0,1fr)}.today-intro{min-height:125px;padding:18px}.today-body{padding:16px}.today-actions{gap:5px}.today-actions .btn{font-size:12px;padding:6px}}
+.week-income{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.week-income div{display:flex;align-items:center;flex-direction:column;justify-content:flex-end;font-size:11px}
+.week-income i{display:block;width:60%;background:#8cd9bb;border-radius:4px;margin:4px 0}
+.week-income div:last-child i{background:#ffe19b}

@@ -126,6 +126,13 @@ export const RULES = {
 
   /** First-day path: a few guided steps with a small Ki gift each, only for spirits claimed in the last starterDays. */
   starterDays: 14,
+  // One building point per finished task, plus up to two for sustained sessions.
+  constructionMinutes: 30,
+  constructionExtra: 2,
+  // Whole missed calendar days since the last gift. Never a bonus on first login.
+  returnDays: 3,
+  returnRations: 2,
+  goldFacade: 1200,
   starterRewards: { first_task: 10, home: 15, decorate: 10, capsule: 10, greet: 10, market: 15, clan: 20 } as Record<string, number>,
   /** Mentor and apprentice: a veteran (mentorMinLevel+) adopts a newcomer; both are rewarded when it reaches mentorGoalLevel. */
   mentorMinLevel: 3,
@@ -501,6 +508,8 @@ export const RULES = {
   festivalBonus: 1.25,
 
   /** Pets grow: young after this many days, adult after this many. */
+  petJournalSize: 8,
+  petCharms: [0, 1, 4, 10],
   petYoungDays: 7,
   petAdultDays: 30,
 
@@ -552,6 +561,15 @@ export const RULES = {
   // Fishing and the garden: 10 a day each, one every 45 minutes. Ten levels each, the last ones a long way off
   // (about 10 months of daily fishing, 7 of daily harvests) so veterans keep a goal; every level pays a bit more.
   fishCooldownMinutes: 45,
+  fishReserve: 3,
+  islandNet: { fish: 6, owners: 2 },
+  greenhouseHours: 4,
+  // Each ration replaces the crop for one mountain trip. Recipes never mint Ki.
+  recipes: {
+    bento: { fish: 1, crops: 1, hybrid: 0, portions: 2 },
+    tempura: { fish: 2, crops: 0, hybrid: 1, portions: 3 },
+    matsuri: { fish: 2, crops: 0, hybrid: 0, portions: 2 },
+  },
   fishPerDay: 10,
   /**
    * The cast is used up when the line goes in: a bite missed (too early, too late, page closed) costs it.
@@ -569,7 +587,7 @@ export const RULES = {
    * The fishing rod improves with catches (total fish caught to reach each level). Each level shifts the catch
    * weights toward rarer fish (same tiers as fishTable), adds `rodKiBonus` and multiplies the catch by `rodKiMult`.
    */
-  rodLevels: [0, 10, 30, 70, 150, 400, 800, 1400, 2200, 3000],
+  rodLevels: [0, 10, 30, 70, 150, 300, 520, 820, 1180, 1600],
   rodWeights: [
     [60, 30, 9, 1],
     [54, 33, 11, 2],

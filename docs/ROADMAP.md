@@ -207,3 +207,8 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [ ] Continue the approved expansion list, including exploration, museum, recipes, collective events and island history.
 - [x] Treasure hunt, local two-player challenge, calendar and seasonal fish silhouettes.
 - [ ] Extend the diary gallery into a permanent museum with donations and historical exhibits.
+- [x] Weekly sea and cave routes, daily dream, relic stories and island donations, fishing records, greenhouse and cooking.
+- [x] Pet diaries and charms, two room layouts, lighting, zen patterns, home album, photo filters and poses.
+- [ ] Expand museum history beyond donated relics and fish, and test larger concurrent island populations.
+- [x] Interactive district map lesson, illustrated relics, historical map of documented public works and expansions.
+- [ ] Reconstruct historical homes only if a reliable source of past layouts becomes available.
