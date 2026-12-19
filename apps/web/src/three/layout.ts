@@ -4,6 +4,7 @@ import { RULES } from '@towncoded/shared';
 /** Island radius in tiles. 1 tile = 1 world unit. */
 export const ISLAND_R = 19;
 export const PLAZA_R = 6.2;
+export const FAIR_Z = 6.38;
 export const PLOT_RING_R = 11;
 export const PLOT_HALF = 2.6;
 
@@ -107,6 +108,8 @@ export const polar = (deg: number, r: number, ry?: number): Placement => {
   const z = Math.sin(a) * r;
   return { x, z, ry: ry ?? Math.atan2(-x, -z) };
 };
+
+export const MEMORY_STONE = polar(-112,5.43);
 
 /** Fixed spots of public works. */
 export const WORK_PLACES: Record<string, Placement & { y?: number }> = {

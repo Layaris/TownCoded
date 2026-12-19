@@ -18,14 +18,22 @@ export function roofMaterials(scene: Group) {
 }
 
 export function applyRoofSnow(material: MeshStandardMaterial) {
+  // A short settling pass, kept local to the roof. Only visible roofs need a time update.
+  const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const depth={value:still?1:.26};
+  const start=performance.now();
+  if(!still) material.onBeforeRender=()=>{
+    depth.value=Math.min(1,.26+(performance.now()-start)/32000);
+  };
   material.onBeforeCompile = (shader) => {
-    shader.vertexShader = 'varying vec3 snowPoint; varying float snowSlope;\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\nsnowPoint = transformed; snowSlope = normalize(objectNormal).y;',
+    shader.uniforms.snowDepth=depth;
+    shader.vertexShader = 'uniform float snowDepth; varying vec3 snowPoint; varying float snowSlope;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\nsnowPoint = transformed; snowSlope = normalize(objectNormal).y; transformed += objectNormal * (.016 * snowDepth * smoothstep(.35,.92,snowSlope) * (.78 + .22*sin(snowPoint.x*13.+snowPoint.z*6.)));',
     );
-    shader.fragmentShader = 'varying vec3 snowPoint; varying float snowSlope;\n' + shader.fragmentShader.replace(
+    shader.fragmentShader = 'uniform float snowDepth; varying vec3 snowPoint; varying float snowSlope;\n' + shader.fragmentShader.replace(
       '#include <color_fragment>', `#include <color_fragment>
       float drift = sin(snowPoint.x * 11. + snowPoint.z * 4.7) * sin(snowPoint.z * 14. - snowPoint.y * 3.9);
-      float powder = .88 * smoothstep(.25 + .19 * drift, .58 + .23 * drift, snowSlope);
+      float powder = .88 * snowDepth * smoothstep(.25 + .19 * drift, .58 + .23 * drift, snowSlope);
       vec3 snow = mix(vec3(.67, .78, .83), vec3(.88, .91, .90), .5 + .5 * drift);
       diffuseColor.rgb = mix(diffuseColor.rgb, snow, powder);
       `,

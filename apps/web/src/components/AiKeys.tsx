@@ -1,3 +1,4 @@
+import { GameIcon } from './GameIcon';
 import { askConfirm } from './ConfirmHost';
 import { useState } from 'react';
 import { CLAUDE_HOOK_REQUIRED, CLAUDE_HOOK_VERSION, checkName } from '@towncoded/shared';
@@ -41,7 +42,7 @@ export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: bo
 
   return (
     <div className="stack" style={{ gap: 6 }}>
-      <b style={{ fontSize: 14 }}>🤖 {k.title(keys.length)}</b>
+      <b style={{ fontSize: 14 }}><GameIcon name="robot"/> {k.title(keys.length)}</b>
       {keys.map((key, i) => (
         <div key={key.id} className="row ai-row">
           {editing === key.id ? (

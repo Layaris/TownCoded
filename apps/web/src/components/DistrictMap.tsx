@@ -1,12 +1,30 @@
 import { AtlasGames, useHunt } from './AtlasGames';
-import { useId, useMemo, useState } from 'react';
+import { ferryRoute } from '../three/ferry';
+import { useEffect, useId, useMemo, useState } from 'react';
 import type { SeasonTheme, WorldSnapshot } from '@towncoded/shared';
 import { useLang } from '../i18n';
-import { ISLAND_R, islandReach, plotPlacement, RINGS, ringSpot, shoreline, WORK_PLACES } from '../three/layout';
+import { MEMORY_STONE, FAIR_Z, ISLAND_R, islandReach, plotPlacement, RINGS, ringSpot, shoreline, WORK_PLACES } from '../three/layout';
 import { seeded } from '../three/voxel';
 import { GameIcon } from './GameIcon';
 import { Modal } from './Modal';
 import './district-map.css';
+
+function Departures({world}:{world:WorldSnapshot}) {
+  const {t}=useLang();
+  const [now,set]=useState(Date.now);
+  useEffect(()=>{
+    const id=setInterval(()=>set(Date.now()),1000);
+    return ()=>clearInterval(id);
+  },[]);
+  const ferry=ferryRoute(world.islands,world.island.id,now);
+  if (!ferry) return null;
+  return <div className="atlas-note row" style={{flexWrap:'wrap'}}>
+    <GameIcon name="islands"/>
+    <b>{t.crossing.title} · {ferry.destination.name}</b>
+    <span>{ferry.docked?t.crossing.leaves:t.crossing.arrives} {ferry.seconds} s</span>
+    {ferry.docked && <a className="btn small primary" href={`/world/${ferry.destination.id}`}>{t.crossing.visit}</a>}
+  </div>;
+}
 
 export type MapTarget = { x: number; z: number };
 
@@ -115,9 +133,13 @@ export function DistrictMap({ world, mine, followed, onGo, onClose }: {
     <Modal title={t.life.map} onClose={onClose}>
       <div className="district-atlas">
         {step == null ? <>
+          {!hunt.match && <Departures world={world}/>}
           <AtlasGames world={world} homes={homes} hunt={hunt}/>
           {!hunt.match && <div className="row" style={{ flexWrap: 'wrap' }}>
             <button className="btn small" onClick={() => { setStep(0); setMiss(false); setQuery(''); }}>{guide.tour}</button>
+            {world.island.fair && <button className="btn small" onClick={()=>onGo({x:0,z:FAIR_Z})}>{t.fair.tab} · {t.fair[world.island.fair.host]}</button>}
+            {world.island.fair && world.island.completed.length>0 && <button className="btn small"
+              onClick={()=>onGo({x:MEMORY_STONE.x,z:MEMORY_STONE.z})}>{t.memoryStone} · {world.island.completed.length}</button>}
             <a className="btn small" href={`/diary/${world.island.id}`}>{guide.history}</a>
           </div>}
         </> : <section className="atlas-note district-lesson" aria-live="polite">

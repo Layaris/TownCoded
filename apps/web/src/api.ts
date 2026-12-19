@@ -102,6 +102,7 @@ export interface ChallengeView {
 }
 
 export interface Activities {
+  passport?: import('@towncoded/shared').Passport;
   currentDay?: string;
   income?: { day: string; earned: number; minutes: number; tasks: number }[];
   coast?: import('@towncoded/shared').CoastView;
@@ -185,7 +186,8 @@ export interface ClanDetail extends Omit<ClanSummary, 'members'> {
   weekly: ClanMissionView[] | null;
   chapters: number;
   board: { hours: number; active: number; score: number };
-  yokai: { kind: string; endsAt: number; hp: number; damage: number; defeated: boolean }[];
+  print?: import('@towncoded/shared').Print;
+  yokai: { id?: number; kind: string; endsAt: number; hp: number; damage: number; defeated: boolean }[];
   merchant: { item: string; until: number; price: number } | null;
   fireworks: { minutes: number; goal: number; done: boolean };
   fishCup: { active: boolean; kg: number };
@@ -203,6 +205,8 @@ export interface ClanSwapView {
 }
 
 export interface ClanMine {
+  supplies?: string[];
+  rations?: number;
   clan: string | null;
   role?: 'leader' | 'vice' | 'treasurer' | 'member';
   perks?: boolean;

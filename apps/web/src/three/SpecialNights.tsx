@@ -111,7 +111,7 @@ function FloatingLantern({ id, at, night, onPick }: { id: number; at: number; ni
 // ---------------------------------------------------------------------------
 // Sky ferry: a small flying boat that comes in, rests at the island edge, and leaves again (same rhythm for everyone).
 
-const FERRY_CYCLE = 150;
+import { FERRY_CYCLE } from './ferry';
 const ferryParts = (): Part[] => [
   [-10, 0, -3, 20, 2, 6, '#6b3f22'],
   [-12, 2, -4, 24, 3, 8, '#8a5a3a'],

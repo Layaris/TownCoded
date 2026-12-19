@@ -86,6 +86,18 @@ if (claimUrl) {
   await play.click();
   await page.locator('.cast-bank').waitFor();
   check(await page.locator('.cast-bank i.filled').count() === 1 && await page.locator('.fishing-action').isEnabled(), 'First free cast is ready');
+  const fair = page.locator('.fair').first();
+  await fair.locator('summary').click();
+  check(await fair.locator('.fair-book svg').count() === 4, 'All four visitor seals are rendered');
+  for (const width of [390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const tab of await fair.locator('.fair-nav').first().locator('button').all()) {
+      await tab.click();
+      check(await fair.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `Festival fits at ${width}px`);
+    }
+  }
+  await fair.locator('summary').click();
+  await page.setViewportSize({width:390,height:844});
   await page.locator('.voyage-switch button').first().click();
   await page.locator('.voyage-map').waitFor();
   for (const width of [390, 1280]) {

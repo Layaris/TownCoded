@@ -1,5 +1,5 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
-import type { ClanEmblem } from '@towncoded/shared';
+import type { ClanEmblem, Print } from '@towncoded/shared';
 
 // Single-ink textile crests. Paths occupy a 100 × 100 square and scale with the banner.
 const silhouettes: Partial<Record<ClanEmblem, string>> = {
@@ -15,7 +15,7 @@ const silhouettes: Partial<Record<ClanEmblem, string>> = {
   dragon:
     'M11 63Q21 75 35 66Q45 58 37 55Q26 54 25 43Q25 29 43 23L40 12L51 20L58 10L59 22L75 24L90 36L85 43L72 43L77 54L65 48L57 52L59 43L70 36L58 31Q40 28 38 40Q37 46 49 48Q66 55 55 69Q37 88 11 69Z',
 };
-export function clanBannerPrint(color: string, emblem: ClanEmblem) {
+export function clanBannerPrint(color: string, emblem: ClanEmblem, print: Print = 'waves') {
   const canvas = document.createElement('canvas');
   canvas.width = 192;
   canvas.height = 256;
@@ -34,6 +34,23 @@ export function clanBannerPrint(color: string, emblem: ClanEmblem) {
   g.strokeStyle = ink;
   g.lineWidth = 3;
   g.strokeRect(8, 8, 176, 237);
+  const border: Record<Print,string> = {
+    waves: 'M0 12Q10 0 20 12T40 12M0 19Q10 7 20 19T40 19',
+    peaks: 'M0 22L14 4L28 22M20 12L28 2L40 22',
+    petals: 'M20 13Q6 5 20 1Q34 5 20 13Q7 24 20 25Q33 24 20 13Q2 25 5 13Q2 1 20 13Q38 25 35 13Q38 1 20 13Z',
+    stars: 'M20 0L24 9L34 13L24 16L20 26L16 16L6 13L16 9Z',
+  };
+  const motif = new Path2D(border[print] ?? border.waves);
+  for (const y of [13, 204, 218]) {
+    g.save();
+    g.translate(16,y);
+    if (y === 218) g.globalAlpha = .45;
+    for (let i = 0; i < 4; i++) {
+      g.stroke(motif);
+      g.translate(40,0);
+    }
+    g.restore();
+  }
   g.translate(20, 40);
   g.scale(1.52, 1.52);
   g.strokeStyle = ink;

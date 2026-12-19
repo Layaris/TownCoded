@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { WORK_BY_ID } from '@towncoded/shared';
 import { useLang } from '../i18n';
-import { islandReach, workPlace } from '../three/layout';
+import { islandReach, plotPlacement, workPlace } from '../three/layout';
 import { DistrictTerrain } from './DistrictMap';
 import { GameIcon, type GameIconName } from './GameIcon';
 
-export type HistoryData = { founded: number; works: { id: string; at: number }[] };
+export type HistoryData = { founded: number; homes?: {slot:number; tier:number; at:number}[]; works: { id: string; at: number }[] };
 
 const icons: Record<string, GameIconName> = {
   stone_paths: 'map', paper_lanterns: 'glow', well: 'boost-garden', notice_board: 'rules',
@@ -16,13 +16,20 @@ const icons: Record<string, GameIconName> = {
 export default function IslandHistory({ island, history }: { island: number; history: HistoryData }) {
   const { t, lang } = useLang();
   const h = t.memorial;
-  const [step, go] = useState(history.works.length);
-  const works = history.works.slice(0, step);
-  const selected = works[step - 1];
+  const records = history.homes ?? [];
+  const dates = [...new Set([...history.works, ...records].map(row => row.at))].sort((a,b) => a-b);
+  const [cursor, go] = useState<number | null>(null);
+  const step = Math.min(cursor ?? dates.length,dates.length);
+  const atDate = dates[step-1] ?? -Infinity;
+  const works = history.works.filter(row => row.at <= atDate);
+  const homes = [...new Map(records.filter(row => row.at <= atDate).map(row => [row.slot,row])).values()];
   const rings = works.some(w => w.id === 'island_ring_3') ? 2 : works.some(w => w.id === 'island_ring_2') ? 1 : 0;
   const radius = islandReach(rings) + 6;
   // Map symbols have a minimum touch area. Nudge colliding labels without moving game coordinates.
-  const pins: { x: number; y: number }[] = [];
+  const pins = homes.map(({slot}) => {
+    const p = plotPlacement(slot);
+    return {x: 50+p.x*50/radius, y: 50+p.z*50/radius};
+  });
   const places = works.map(({ id }) => {
     if (!icons[id]) return null;
     const spot = workPlace(id, rings);
@@ -42,33 +49,43 @@ export default function IslandHistory({ island, history }: { island: number; his
   });
   const date = (at: number) => new Date(at).toLocaleDateString(lang, { dateStyle: 'medium' });
   const title = (id: string) => WORK_BY_ID.get(id)?.name[lang] ?? id;
+  const caption = step === 0 ? h.founded : [
+    ...works.filter(row => row.at === atDate).map(row => title(row.id)),
+    ...homes.filter(row => row.at === atDate).map(row => `#${row.slot + 1} · ${t.recordHomes.level} ${row.tier}`),
+  ].join(' · ');
   return <div className="island-history">
     <div className="district-map">
-      <DistrictTerrain id={island} radius={radius} rings={rings} season="sakura" homes={[]} />
+      <DistrictTerrain id={island} radius={radius} rings={rings} season="sakura" homes={homes.map(row => plotPlacement(row.slot))} />
+      {homes.map(({slot,tier,at},i) => <svg key={slot} viewBox="0 0 20 20" aria-label={`#${slot+1} · ${t.recordHomes.level} ${tier}`}
+        style={{position:'absolute',left:pins[i]!.x+'%',top:pins[i]!.y+'%',width:'5%',transform:'translate(-50%,-50%)'}}>
+        <path d="M3 9h14v9H3z" fill="#fff4cd" stroke="#49354a"/>
+        <path d="M1 10L10 2l9 8z" fill={at===atDate?'#ff9158':tier>1?'#9a494b':'#436480'} stroke="#443943"/>
+        <path d="M8 18v-6h4v6" fill="#744634"/>
+      </svg>)}
       {works.map(({ id, at }, index) => {
         const pin = places[index];
         if (!icons[id] || !pin) return null;
         const label = title(id) + ' · ' + date(at);
-        return <button key={id} className="district-pin" aria-label={label} title={label} aria-pressed={index === step-1}
-          onClick={() => go(index + 1)} style={{ left: pin.x + '%', top: pin.y + '%' }}>
+        return <button key={id} className="district-pin" aria-label={label} title={label} aria-pressed={at === atDate}
+          onClick={() => go(dates.indexOf(at) + 1)} style={{ left: pin.x + '%', top: pin.y + '%' }}>
           <GameIcon name={icons[id]!} />
         </button>;
       })}
     </div>
     <div>
       <div aria-live="polite">
-        <small>{date(selected?.at ?? history.founded)} · {step}/{history.works.length}</small>
-        <h2>{selected ? title(selected.id) : h.founded}</h2>
+        <small>{date(step ? atDate : history.founded)} · {step}/{dates.length}</small>
+        <h2>{caption}</h2>
       </div>
-      {history.works.length > 0 && <>
-        <input type="range" min={0} max={history.works.length} value={step} aria-label={h.title}
-          aria-valuetext={selected ? title(selected.id) : h.founded} onChange={e => go(Number(e.target.value))}/>
+      {dates.length > 0 && <>
+        <input type="range" min={0} max={dates.length} value={step} aria-label={h.title}
+          aria-valuetext={caption} onChange={e => go(Number(e.target.value))}/>
         <div className="row">
           <button className="btn small" disabled={!step} onClick={() => go(step - 1)}>← {h.previous}</button>
-          <button className="btn small" disabled={step === history.works.length} onClick={() => go(step + 1)}>{h.next} →</button>
+          <button className="btn small" disabled={step === dates.length} onClick={() => go(step + 1)}>{h.next} →</button>
         </div>
       </>}
-      <p>{h.note}</p>
+      <p>{records.length ? t.recordHomes.lots + " · " + homes.length + " — " + t.recordHomes.note : h.note}</p>
     </div>
   </div>;
 }

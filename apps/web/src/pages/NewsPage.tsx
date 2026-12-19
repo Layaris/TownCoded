@@ -1,3 +1,4 @@
+import { GameIcon } from '../components/GameIcon';
 import { CHANGELOG } from '../changelog';
 import { useLang } from '../i18n';
 
@@ -7,7 +8,7 @@ export default function NewsPage() {
   return (
     <div className="container page" style={{ maxWidth: 860 }}>
       <div className="page-head">
-        <h1>📰 {t.newsUi.title}</h1>
+        <h1><GameIcon name="diary"/> {t.newsUi.title}</h1>
       </div>
       <p className="dim">{t.newsUi.intro}</p>
       {CHANGELOG.map((r) => (

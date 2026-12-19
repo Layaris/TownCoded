@@ -1,3 +1,4 @@
+import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
 import { LANTERN_MAX } from '@towncoded/shared';
 import { api, ApiError } from '../api';
@@ -66,7 +67,7 @@ export function LanternWriter({ handle, onDone }: { handle: string; onDone: () =
           {text.length}/{LANTERN_MAX} · {l.rules}
         </span>
         <button className="btn small primary" disabled={busy || !text.trim()} onClick={send}>
-          🏮 {l.send}
+          <GameIcon name="paper-lamp"/> {l.send}
         </button>
       </div>
       {msg && <p className="dim" style={{ margin: 0 }}>{msg}</p>}

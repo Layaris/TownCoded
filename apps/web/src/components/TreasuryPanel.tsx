@@ -1,3 +1,4 @@
+import { GameIcon } from './GameIcon';
 import { useState } from 'react';
 import { RULES, WORK_BY_ID } from '@towncoded/shared';
 import { api, ApiError } from '../api';
@@ -49,13 +50,13 @@ export function TreasuryPanel({ island, me }: { island: number; me: string | nul
     <div className="stack" style={{ gap: 6, marginTop: 8 }}>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <button className="btn small" onClick={toggle} aria-expanded={open}>
-          📜 {x.open}
+          <GameIcon name="rules"/> {x.open}
         </button>
         <a className="btn small" href={`/diary/${island}`}>
           📮 {t.diary.open}
         </a>
         <a className="btn small" href="/games">
-          ⛩ {t.games.open}
+          <GameIcon name="shrine"/> {t.games.open}
         </a>
       </div>
       {open && !data && <p className="dim" style={{ margin: 0 }}>{t.common.loading}</p>}

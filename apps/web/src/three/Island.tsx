@@ -1,7 +1,8 @@
+import { onStage } from './onStage';
 import { PAINTS } from '@towncoded/shared';
 import { ZenGarden } from './ZenGarden';
 import { useContext, useState } from 'react';
-import { HomeSpirits, YoungPet, PetCharmMesh, PawTrail } from './PetDetails';
+import { HomeSpirits, PetCoat, YoungPet, PetCharmMesh, PawTrail } from './PetDetails';
 import { STICKER_BY_ID, type PetLook } from '@towncoded/shared';
 import { useLayoutEffect } from 'react';
 import { treeGrowth } from './treeGrowth';
@@ -46,7 +47,9 @@ export interface Resident {
   workshop?: { trade: string; level: number } | null;
 }
 
+import { VillageFair } from './VillageFair';
 interface IslandProps {
+  fair?: import('@towncoded/shared').FairView;
   residents?: Map<string, Resident>;
   ascension: number;
   /** Rings of land grown around the island (0 to 2). */
@@ -74,7 +77,7 @@ interface IslandProps {
   guests?: FamiliarGuest[];
 }
 
-export function Island({ residents, ascension, rings = 0, plots, completed, work, season, night, lang, seed, showLabels, compact = false, lightweight = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
+export function Island({ fair, residents, ascension, rings = 0, plots, completed, work, season, night, lang, seed, showLabels, compact = false, lightweight = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
   const done = useMemo(() => new Set(completed), [completed]);
   const surface = snowy ? 'yuki' : season;
   const spirit = treeGrowth(completed, residents?.values() ?? []);
@@ -93,6 +96,7 @@ export function Island({ residents, ascension, rings = 0, plots, completed, work
         <GreatTree season={surface} night={night} />
         {spirit.level > 0 && <TreeLights count={spirit.level} color={spirit.color} night={night}/>}
       </group>
+      {fair && <VillageFair trade={spirit.trade} fair={fair} works={done.size} night={night} accent={spirit.color}/>}
       <Scenery season={season} seed={seed} />
       {plots.map((p) => (
         <Plot
@@ -236,22 +240,25 @@ function Scenery({ season, seed }: { season: SeasonTheme; seed: string }) {
   );
 }
 
-// Delay the fine detail of distant furniture on light devices. The two distance thresholds
-// prevent flickering when zoom stops at the boundary. Houses keep their full silhouettes.
-function useSimpleDecor(slot: number, enabled: boolean, center: THREE.Vector3) {
+// Stagger homes and furniture, with hysteresis at both the distance and viewport boundaries.
+function useSimpleDecor(slot: number, enabled: boolean, center: THREE.Vector3, lite:boolean) {
+  const projected=useMemo(()=>new THREE.Vector3(),[]);
   const [simple, setSimple] = useState(enabled);
   const checkAt = useRef(0);
   useFrame(({ camera, clock }) => {
     if (!enabled || clock.elapsedTime < checkAt.current) return;
     const dist = camera.position.distanceToSquared(center);
     checkAt.current = clock.elapsedTime + .44;
-    const next = dist > (simple ? 58 : 65) ** 2;
+    projected.copy(center).project(camera);
+    const margin=simple?1.62:1.94;
+    const offscreen=Math.abs(projected.x)>margin || Math.abs(projected.y)>margin || Math.abs(projected.z)>1;
+    const next = offscreen || dist > (lite ? simple ? 58 : 65 : simple ? 92 : 104) ** 2;
     if (simple !== next) setSimple(next);
   });
   useLayoutEffect(() => {
     checkAt.current = 0;
     if (!enabled) setSimple(false);
-    else checkAt.current = (slot % 6) * .07;
+    else checkAt.current = (slot % 6) * .085;
   }, [enabled,slot]);
   return enabled && simple;
 }
@@ -281,7 +288,7 @@ export function Plot({
 }) {
   const place = plotPlacement(plot.slot);
   const home = plotToWorld(plot.slot, 0, -1.1);
-  const simple = useSimpleDecor(plot.slot, economize && detailedGraphics, home);
+  const simple = useSimpleDecor(plot.slot, detailedGraphics, home, economize);
   const sign = plotToWorld(plot.slot, 1.9, 2.1);
   const petSpots = plot.decor.filter(d => d.spot < RULES.islet.firstSpot && ITEM_BY_ID.get(d.item)?.slot === 'pet');
   const pond = plot.decor.find(d => d.item === 'koi_pond' && d.spot < RULES.islet.firstSpot);
@@ -306,7 +313,7 @@ export function Plot({
   const styledHome = detailedGraphics && (plot.home === 0 || plot.home === 2);
   const fallback = (
     <Vox
-      original={styledHome}
+      original={styledHome || simple}
       model={`home:${plot.home}:${paint}${snowy ? ':snow' : ''}`}
       parts={parts}
       position={home}
@@ -319,7 +326,7 @@ export function Plot({
   );
   return (
     <group>
-      {styledHome ? (
+      {styledHome && !simple ? (
         <GraphicAsset fallback={fallback}>
           <DioramaModel
             name={plot.home === 0 ? 'tent' : 'minka'}
@@ -327,6 +334,7 @@ export function Plot({
             position={home}
             ry={place.ry}
             accent={paint}
+            night={night}
             lit={lit > 0}
             snowy={snowy}
             onClick={enter}
@@ -763,9 +771,9 @@ function Pet({ id, home, age, night = 0, rare = null, life, owner, peer, pond, s
   const fox = id === 'kitsune' || id === 'ltd_snow_fox';
   const splash = useRef<THREE.Mesh>(null);
   const drink = useRef(false);
-  useFrame((_, dt) => {
+  useFrame((frame, dt) => {
     const g = ref.current;
-    if (!g) return;
+    if (!g || !onStage(frame,g,4)) return;
     const s = st.current;
     const t = performance.now() / 1000;
     const joy = Math.max(0,affection.current-t);
@@ -833,9 +841,11 @@ function Pet({ id, home, age, night = 0, rare = null, life, owner, peer, pond, s
       e.stopPropagation();
       affection.current = performance.now()/1000 + Math.PI/4;
     }}>
+      <PetCoat.Provider value={bond>=RULES.petCharms[3]?2:bond>=RULES.petCharms[2]?1:0}>
       <YoungPet.Provider value={youth}>
         <Vox model={`pet:${id}`} parts={() => petParts(id)} moving={movingRef} scale={growth} />
       </YoungPet.Provider>
+      </PetCoat.Provider>
       {life && life.charm !== 'none' && <PetCharmMesh charm={life.charm} height={growth * (rabbit ? 1.16 : .92) + .15} />}
       {bond >= RULES.petCharms[2] && <sprite position={[0,.16,0]} scale={[1.3,.46,1]}>
         <spriteMaterial map={glowTexture()} color={bond >= RULES.petCharms[3] ? '#ffd264' : '#a4e7fc'} transparent opacity={.68} blending={THREE.AdditiveBlending} depthWrite={false}/>

@@ -1,4 +1,8 @@
 import { PhotoCapture, type Pose, type WorldShutter } from './PhotoCapture';
+import { recordFrame } from '../renderStats';
+import { QuarterGardens } from './QuarterGardens';
+import { WaterWeather } from './IslandFalls';
+import { seats } from './VillageFair';
 import { HomeSpirits } from './PetDetails';
 import { CoastalFlock } from './CoastalFlock';
 import { useCompact } from '../useCompact';
@@ -14,7 +18,7 @@ import { previewHour, previewWeatherKind, skyHour, type TimeMode } from '../view
 import { Ceremony, Fireworks } from './Celebrations';
 import { play } from '../sfx';
 import { Lanterns, Rainbow, SkyFerry } from './SpecialNights';
-import { ISLAND_R, RINGS, ringSpot, WORK_PLACES, campSpot, islandReach, plotPlacement, plotToWorld, workSpot } from './layout';
+import { FAIR_Z, MEMORY_STONE, ISLAND_R, RINGS, ringSpot, WORK_PLACES, campSpot, islandReach, plotPlacement, plotToWorld, workSpot } from './layout';
 import { homeParts } from './models';
 import { Vox } from './Vox';
 import { detailedGraphics } from './graphics';
@@ -166,7 +170,7 @@ export function WorldScene(props: SceneProps) {
         onPointerMissed={() => props.onSelect?.(null)}
       >
         <Suspense fallback={null}>
-          {!hidden && !props.paused && !lite && props.quality !== 'high' && <FrameMeter onSlow={setSlow}/>}
+          {!hidden && !props.paused && props.mode==='full' && <FrameMeter lite={lite} onSlow={lite || props.quality==='high'?undefined:setSlow}/>}
           <SceneContent {...props} lightweight={lightweight} />
         </Suspense>
       </Canvas>
@@ -271,6 +275,15 @@ function SceneContent({ world, shutter, pose, clockOffset, mode, framing, landma
         stop.applyAxisAngle(new THREE.Vector3(0,1,0), ((slot%7)-3)*.09);
         return { ...p, target:stop, wander:null, lookAt:face, inside:false };
       }
+      if (!goesIn && !calm && mode === 'full' && world.island.fair && p.agent.status === 'home' &&
+          slot !== undefined && (slot + outing) % 7 === 1) {
+        const i = Math.floor((slot + outing)/7);
+        const bench = seats[i%2]!;
+        const face = i%3 === 0 ? new THREE.Vector3(0,0,FAIR_Z) : new THREE.Vector3(bench.x,0,bench.z);
+        const target = face.clone().normalize().multiplyScalar(5.39);
+        target.applyAxisAngle(new THREE.Vector3(0,1,0), (i%5-2)*.1);
+        return {...p,target,lookAt:face,wander:null,inside:false};
+      }
       return goesIn ? { ...p, target: plotToWorld(slot!, 0, -0.35), wander: null as Placed['wander'], inside: true } : { ...p, inside: false };
     });
     // The nearest idle spirits (even sleepy ones: fireworks wake the neighbours) gather around and cheer.
@@ -346,7 +359,11 @@ function SceneContent({ world, shutter, pose, clockOffset, mode, framing, landma
     <HomeSpirits.Provider value={homeSpirits}>
       {shutter && <PhotoCapture shutter={shutter} night={night}/>}
       <Atmosphere hour={hour} weather={weather} season={season} transparent={detailedGraphics && full} />
+      {full && <QuarterGardens plots={world.plots} season={snowy?'yuki':season} night={night} lite={lightweight}
+        island={world.island.id} works={world.island.completed} cloudy={weather?.kind==='cloudy'}/>}
+      <WaterWeather.Provider value={{rain:weather?.kind==='rain'||weather?.kind==='storm', fireworks:!calm && liveParties.length>0}}>
       <Island
+        fair={world.island.fair}
         residents={residents}
         ascension={world.island.ascension ?? 0}
         rings={world.island.rings ?? 0}
@@ -367,6 +384,7 @@ function SceneContent({ world, shutter, pose, clockOffset, mode, framing, landma
         snowy={snowy}
         guests={world.island.familiarGuests ?? []}
       />
+      </WaterWeather.Provider>
       {Array.from({ length: Math.ceil(waitingCount / 2) }, (_, i) => {
         const p = campSpot(i * 2);
         return <Vox key={i} model={`home:0:#9ad0ec`} parts={() => homeParts(0, '#9ad0ec')} position={[p.x * 1.06, 0, p.z * 1.06]} rotation={[0, Math.atan2(-p.x, -p.z), 0]} scale={0.7} />;
@@ -499,7 +517,13 @@ function CameraRig({ mode, framing, focus, focusId, mapFocus, rings, houseSlot, 
     const start = orbit.target.clone();
     const end = new THREE.Vector3(focusX, .8, focusZ);
     const offset = camera.position.clone().sub(start);
-    offset.setLength(Math.min(offset.length(), 18));
+    if (mapFocus && focusX===0 && focusZ===FAIR_Z) {
+      offset.set(1.32,1.62,6.14);
+      end.y=1.04;
+    } else if(mapFocus && focusX===MEMORY_STONE.x && focusZ===MEMORY_STONE.z) {
+      offset.set(1,1.95,-6.1);
+      end.y=.92;
+    } else offset.setLength(Math.min(offset.length(), 18));
     move.current = {
       start, end, origin: camera.position.clone(), target: end.clone().add(offset),
       beganAt: performance.now(), duration: THREE.MathUtils.clamp(start.distanceTo(end) * .018 + .49, .49, 1.15),
@@ -543,18 +567,23 @@ function CameraRig({ mode, framing, focus, focusId, mapFocus, rings, houseSlot, 
 }
 
 // Ignore warm-up, tab switches and isolated long frames. Downshift once per visit.
-function FrameMeter({onSlow}: {onSlow:(value:boolean)=>void}) {
+function FrameMeter({onSlow,lite}: {onSlow?:(value:boolean)=>void;lite:boolean}) {
   const meter = useRef({elapsed:0, frames:0, slow:0, warm:true});
-  useFrame((_,dt) => {
+  useFrame(({gl},dt) => {
     const m = meter.current;
     if (dt > 1) return;
     m.elapsed += dt;
     m.frames++;
     if (m.elapsed < 3) return;
     m.slow = !m.warm && m.frames / m.elapsed < 24 ? m.slow+1 : 0;
+    if(!m.warm) {
+      const {calls,triangles}=gl.info.render;
+      const {geometries,textures}=gl.info.memory;
+      recordFrame({at:Date.now(),fps:Math.round(m.frames/m.elapsed),calls,triangles,geometries,textures,lite});
+    }
     m.warm = false;
     m.elapsed = m.frames = 0;
-    if (m.slow >= 2) onSlow(true);
+    if (m.slow >= 2) onSlow?.(true);
   });
   return null;
 }

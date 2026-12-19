@@ -235,6 +235,7 @@ export interface AgentRow extends Row {
 }
 
 export interface ClanRow extends Row {
+  banner_print: import('@towncoded/shared').Print;
   id: number;
   tag: string;
   name: string;

@@ -22,6 +22,10 @@ function paint(piece: Mesh, material: MeshStandardMaterial) {
   const normal = source.getAttribute('normal');
   const vertexColor = material.vertexColors ? source.getAttribute('color') : undefined;
   const count = position.count;
+  const name=String(piece.userData.name ?? piece.name);
+  const face=name.startsWith('Testa Ofuda');
+  const cloth=/^(Busto della veste|Manica|Gamba)/.test(name);
+  const aura=piece.userData.reflectedAura as import('three').Color | undefined;
   const painted = new Float32Array(count * 4);
   const positions = new Float32Array(count * 3);
   const normals = new Float32Array(count * 3);
@@ -37,12 +41,35 @@ function paint(piece: Mesh, material: MeshStandardMaterial) {
     painted[c + 1] = vertexColor ? g * vertexColor.getY(i) : g;
     painted[c + 2] = vertexColor ? b * vertexColor.getZ(i) : b;
     painted[c + 3] = vertexColor?.itemSize === 4 ? vertexColor.getW(i) : 1;
+    if(face){
+      // Gentle cheek relief feathered below the eyes. Preserve the freckle and eyelid contacts.
+      const dx=(Math.abs(positions[v]!)-.302)/.116, dy=(positions[v+1]!-1.599)/.057;
+      const cheek=Math.exp(-dx*dx-dy*dy)*Math.max(0,normals[v+2]!);
+      positions[v+2]!+=.005*cheek;
+      painted[c]!+=.09*cheek;
+      painted[c+1]!*=1-.17*cheek;
+    }
+    if(cloth){
+      const fold=Math.sin(positions[v+1]!*34+positions[v]!*8+positions[v+2]!*4);
+      const depth=Math.min(.006, .005/piece.scale.length()) * fold;
+      for(let axis=0;axis<3;axis++){
+        positions[v+axis]!+=depth*normals[v+axis]!;
+        painted[c+axis]!*=1+.044*fold;
+      }
+    }
+    if(aura){
+      const rim=.15*Math.abs(normals[v]!)**3 + .065*Math.max(0,-normals[v+1]!);
+      painted[c]!+=rim*aura.r;
+      painted[c+1]!+=rim*aura.g;
+      painted[c+2]!+=rim*aura.b;
+    }
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
   geometry.setAttribute('color', new Float32BufferAttribute(painted, 4));
   geometry.setIndex(source.index?.clone() ?? Array.from({ length: count }, (_, i) => i));
+  if (face || cloth) geometry.computeVertexNormals();
   geometry.applyMatrix4(piece.matrixWorld);
   return geometry;
 }

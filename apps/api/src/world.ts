@@ -35,6 +35,8 @@ const MAX_CHAT_SOCKETS_PER_OWNER = 6;
  */
 export class World extends DurableObject<Env> {
   private readonly engine: Engine;
+  // Aggregate counts only, lifetime of this Durable Object instance. Never persisted or sent to players.
+  private readonly workload = { since:Date.now(), calls:0, hits:0, builds:0 };
   private readonly limits = new RateLimiter();
   private pending = new Set<number>();
   private pendingPush = new Set<number>();
@@ -58,7 +60,11 @@ export class World extends DurableObject<Env> {
     const version = this.engine.version();
     const now = Date.now();
     const hit = this.snapshots.get(island);
-    if (hit && hit.version === version && now - hit.at < SNAPSHOT_TTL_MS) return hit;
+    if (hit && hit.version === version && now - hit.at < SNAPSHOT_TTL_MS) {
+      this.workload.hits++;
+      return hit;
+    }
+    this.workload.builds++;
     const data = this.engine.snapshot(island);
     const entry = { version, at: now, data, json: JSON.stringify({ type: 'snapshot', data }) };
     // Unknown islands fall back to island 1: cache under both keys, or every such request would recompute.
@@ -234,6 +240,7 @@ export class World extends DurableObject<Env> {
   // RPC entry point used by the Worker.
 
   async call(op: string, cx: CallContext, body: Record<string, unknown> = {}): Promise<CallResult> {
+    this.workload.calls++;
     if (cx.origin && !this.env.PUBLIC_URL) this.engine.baseUrl = cx.origin;
     // The only async read: the public push key, made once on first use when no VAPID secrets are set.
     if (op === 'vapidKey') return { status: 200, body: { key: (await this.vapid()).pub } };
@@ -505,7 +512,9 @@ export class World extends DurableObject<Env> {
       }
       case 'adminSessions':
         this.requireAdmin(cx);
-        return ok({ ...e.adminSessions(), audit: e.auditLast(), backup: e.backupLast(), errors: e.errorsView(), economy: e.economyHealth(), now: Date.now(), ghostAfterMinutes: RULES.maxTaskMinutes, autoCloseMinutes: RULES.staleSessionMinutes });
+        return ok({ ...e.adminSessions(),
+          resources:{...this.workload, databaseBytes:this.ctx.storage.sql.databaseSize, sockets:this.ctx.getWebSockets().length},
+          audit: e.auditLast(), backup: e.backupLast(), errors: e.errorsView(), economy: e.economyHealth(), now: Date.now(), ghostAfterMinutes: RULES.maxTaskMinutes, autoCloseMinutes: RULES.staleSessionMinutes });
       case 'adminBan': {
         this.requireAdmin(cx);
         return ok(e.banOwner(b.handle, b.on !== false));
@@ -765,6 +774,16 @@ export class World extends DurableObject<Env> {
         return ok(e.setAiBetCap(a, b.cap));
       // Mini activities, island events and the home interior.
       // Fishing in two steps so a missed bite costs the cast: 'cast' uses it up, 'reel' claims the catch.
+      case 'fair':
+      case 'fairTable':
+      case 'raidSupply':
+      case 'clanPrint': {
+        if (!human) throw new GameError(403, 'humans_only', 'Only your human can take part in the village fair.');
+        if (b.action === 'fair') return ok(e.fairAction(a, b));
+        if (b.action === 'fairTable') return ok(e.fairTable(a, b.previous === true));
+        if (b.action === 'raidSupply') return ok(e.raidSupply(a, b.id, b.phase));
+        return ok(e.setClanPrint(a, b.value));
+      }
       case 'studio':
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can restore a home.');
         return ok(e.studioAction(a, b.step, b.index, b.option, b.value, b.price));

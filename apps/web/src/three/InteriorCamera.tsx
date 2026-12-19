@@ -4,14 +4,16 @@ import { OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
 import * as THREE from 'three';
 
-const target = new THREE.Vector3(0, 0.86, 0.18);
+const normalView = new THREE.Vector3(0, 0.86, 0.18);
 const direction = new THREE.Vector3(4.6, 3.25, 7.8).normalize();
 const up = new THREE.Vector3(0, 1, 0);
 const right = new THREE.Vector3().crossVectors(up, direction).normalize();
 const cameraUp = new THREE.Vector3().crossVectors(direction, right).normalize();
 
 /** Frame all eight corners on first view; keep an owner's chosen orbit and zoom on resize. */
-export function InteriorCamera({ width, walk, plan }: { width: number; walk: boolean; plan: boolean }) {
+const closeView = new THREE.Vector3(0,.89,1.45);
+export function InteriorCamera({ width, walk, plan, inspecting }: { width: number; walk: boolean; plan: boolean; inspecting?:boolean }) {
+  const target=inspecting?closeView:normalView;
   const { camera, size } = useThree();
   const orbit = useRef<OrbitImpl>(null);
   const previous = useRef(0);
@@ -35,7 +37,7 @@ export function InteriorCamera({ width, walk, plan }: { width: number; walk: boo
             p.dot(direction) + Math.max(Math.abs(p.dot(right)) / tanX, Math.abs(p.dot(cameraUp)) / tanY),
           );
         }
-    distance *= 1.075;
+    distance = inspecting ? Math.max(3.9,1.1/tanX) : distance*1.075;
     const offset = previous.current
       ? camera.position
           .clone()
@@ -50,7 +52,7 @@ export function InteriorCamera({ width, walk, plan }: { width: number; walk: boo
       orbit.current.update();
     }
     previous.current = distance;
-  }, [width, camera, size.width, size.height, walk, plan]);
+  }, [width, camera, size.width, size.height, walk, plan, inspecting, target]);
   return walk && !plan ? (
     <OrbitControls
       ref={orbit}

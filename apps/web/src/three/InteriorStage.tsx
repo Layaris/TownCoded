@@ -1,8 +1,8 @@
 import { ClanCourtyardModel } from './ClanCourtyardModel';
-import type { HouseStyle } from '@towncoded/shared';
+import type { FurniturePose, HouseStyle } from '@towncoded/shared';
 import type { Shutter } from '../components/HomeStudio';
-import { Suspense, useEffect, useState } from 'react';
-import { Canvas, useThree } from '@react-three/fiber';
+import { Suspense, useEffect, useState, useRef } from 'react';
+import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { ITEM_BY_ID, type AgentView } from '@towncoded/shared';
@@ -19,6 +19,17 @@ import { Character } from './Character';
 import { decorParts, petParts } from './models';
 import { Vox } from './Vox';
 
+// Limit the footprint in both orientations. Share measurements across the plan and visits.
+const radii = new Map<string,number>();
+function interiorScale(id:string, parts:()=>ReturnType<typeof decorParts>, side:boolean, pet:boolean) {
+  let radius=radii.get(id);
+  if (!radius) {
+    radius=Math.max(1,...parts().flatMap(([x,,z,w,,d])=>[Math.abs(x),Math.abs(z),Math.abs(x+w),Math.abs(z+d)]))/8;
+    radii.set(id,radius);
+  }
+  return Math.min((side?.39:.49)/radius,side?(pet?.75:.61):pet?.9:.75);
+}
+
 /** Where the spirit strolls: the free strip in front of the furniture rows. */
 const HOME_SPOT = new THREE.Vector3(0, 0, 1.45);
 const LOOK = new THREE.Vector3(0, 0, 4);
@@ -28,7 +39,7 @@ const LOOK = new THREE.Vector3(0, 0, 4);
  * With `walk`, it can be turned and zoomed by finger or mouse and the owner's spirit (with its familiars) lives in it.
  */
 export function InteriorStage({
-  fish = [],
+  poses = [], inspect, active, onMove, trigger=0, interact, fish = [],
   onFish,
   items,
   slots,
@@ -38,6 +49,12 @@ export function InteriorStage({
   room = null,
   plan = false, lamp = 'auto', trophy = false, onSlot, shutter,
 }: {
+  poses?: (FurniturePose | undefined)[];
+  inspect?: number;
+  trigger?: number;
+  interact?:()=>void;
+  active?: number;
+  onMove?: (x:number,z:number)=>void;
   fish?: AquariumFish[];
   onFish?: (id: string) => void;
   items: { slot: number; item: string }[];
@@ -60,8 +77,10 @@ export function InteriorStage({
   const spot = (slot: number): [number, number, number] => {
     const row = slot % 2;
     const col = Math.floor(slot / 2);
-    if (extension) return [(col - (cols - 1) / 2) * 1.45, 0.035, row === 0 ? .13 : .94];
-    return [(col - (cols - 1) / 2) * 1.4, 0, row === 0 ? -0.8 : 0.4];
+    const x = (poses[slot]?.x ?? 0)/10;
+    const z = (poses[slot]?.z ?? 0)/10;
+    if (extension) return [(col - (cols - 1) / 2) * 1.45 + x, 0.035, (row === 0 ? .13 : .94) + z];
+    return [(col - (cols - 1) / 2) * 1.4 + x, 0, (row === 0 ? -0.8 : 0.4) + z];
   };
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -124,27 +143,46 @@ export function InteriorStage({
           {trophy && <group position={[w/16 - .47, .04, 1.28]} scale={.56}>
             <GraphicAsset fallback={null}><ClanCourtyardModel piece="trophy" night={night} /></GraphicAsset>
           </group>}
+          {plan && active!=null && onMove && <mesh position={[0,extension?.052:.029,0]} rotation-x={-Math.PI/2}
+            onClick={e=>{
+              if(e.delta>5)return;
+              e.stopPropagation();
+              const [x,,z]=spot(active);
+              const pose=poses[active];
+              onMove(Math.round((e.point.x-x)*10)+(pose?.x??0), Math.round((e.point.z-z)*10)+(pose?.z??0));
+            }}>
+            <planeGeometry args={[w/8,3.6]}/><meshBasicMaterial transparent opacity={0} depthWrite={false}/>
+          </mesh>}
           {plan && Array.from({ length: slots }, (_,n) => {
             const [x,y,z] = spot(n);
             return <mesh key={n} position={[x,y+.045,z]} rotation={[-Math.PI/2,0,0]} onClick={e => { e.stopPropagation(); onSlot?.(n); }}>
               <circleGeometry args={[.52,28]} />
-              <meshBasicMaterial color="#46dec5" transparent opacity={.4} depthWrite={false}/>
+              <meshBasicMaterial color={active===n?"#ffad38":"#46dec5"} transparent opacity={active===n?.75:.36} depthWrite={false}/>
             </mesh>;
           })}
+          {inspect!=null && <group position={[0,.38,1.45]}>
+            <mesh position-y={-.16}><cylinderGeometry args={[.61,.7,.44,28]}/><meshStandardMaterial color="#426a66"/></mesh>
+            <mesh position-y={.09}><cylinderGeometry args={[.65,.65,.10,28]}/><meshStandardMaterial color="#d6a456"/></mesh>
+            <mesh position-y={.15}><cylinderGeometry args={[.61,.61,.04,28]}/><meshStandardMaterial color="#ffe4aa"/></mesh>
+          </group>}
           {items.map((it) => {
             const pet = ITEM_BY_ID.get(it.item)?.slot === 'pet';
-            return (
+            const parts=() => pet ? petParts(it.item) : decorParts(it.item);
+            const viewing=inspect===it.slot;
+            const item = (
               <Vox
                 key={it.slot}
                 model={`${pet ? 'pet' : 'decor'}:${it.item}:in`}
-                parts={() => (pet ? petParts(it.item) : decorParts(it.item))}
-                onClick={e => { if (e.delta <= 5) { e.stopPropagation(); onSlot?.(it.slot); } }}
-                position={spot(it.slot)}
-                scale={extension ? (pet ? .75 : .61) : pet ? .9 : .75}
+                parts={parts}
+                onClick={e => { if (e.delta <= 5) { e.stopPropagation(); if(viewing)interact?.();else onSlot?.(it.slot); } }}
+                rotation={[0, (poses[it.slot]?.turn ?? 0)*Math.PI/2,0]}
+                position={viewing ? [0,0,0] : spot(it.slot)}
+                scale={inspect===it.slot ? 1.15 : interiorScale(it.item,parts,room!==null,pet)}
               />
             );
+            return viewing?<Showpiece key={it.slot} id={it.item} pet={pet} trigger={trigger}>{item}</Showpiece>:item;
           })}
-          {agent && (
+          {agent && inspect==null && (
             <group scale={0.8}>
               <Character
                 agent={{ ...agent, status: agent.status === 'working' || agent.status === 'sleeping' ? agent.status : 'home' }}
@@ -157,7 +195,7 @@ export function InteriorStage({
             </group>
           )}
           {detailedGraphics || plan ? (
-            <InteriorCamera width={w / 8} walk={walk} plan={plan} />
+            <InteriorCamera key={inspect==null?"room":"close"} inspecting={inspect!=null} width={w / 8} walk={walk || inspect!=null} plan={plan} />
           ) : (
             walk && (
               <OrbitControls
@@ -199,4 +237,29 @@ function RoomShutter({ shutter }: { shutter: Shutter }) {
     return () => { shutter.current = null; };
   }, [gl,scene,camera,shutter]);
   return null;
+}
+
+
+function Showpiece({id,pet,trigger,children}:{id:string;pet:boolean;trigger:number;children:React.ReactNode}){
+  const ref=useRef<THREE.Group>(null);
+  const elapsed=useRef(2);
+  const lamp=/lantern|arcade/.test(id);
+  const calm=useRef(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'));
+  const old=useRef(trigger);
+  useEffect(()=>{
+    if(old.current!==trigger){elapsed.current=0;old.current=trigger;}
+  },[trigger]);
+  useFrame((_,dt)=>{
+    const obj=ref.current;
+    if(!obj || elapsed.current>=1)return;
+    const t=elapsed.current=Math.min(1,elapsed.current+Math.min(.08,dt)*.9);
+    const bounce=calm.current?.matches?0:Math.sin(t*Math.PI);
+    obj.position.y=.55+(pet?.19*bounce:0);
+    obj.rotation.z=pet?.09*bounce*Math.sin(t*12):id==='wind_chime'?.22*bounce*Math.sin(t*20):0;
+    obj.rotation.y=pet||lamp||id==='wind_chime'||calm.current?.matches?0:Math.PI*2*t*t*(3-2*t);
+  });
+  return <group position={[0,.55,1.45]} ref={ref}>
+    {children}
+    {lamp && trigger%2===1 && <pointLight color="#ffbf72" intensity={2.4} distance={3} position={[0,.84,.42]}/>}
+  </group>;
 }

@@ -1,3 +1,4 @@
+import { GameIcon } from '../components/GameIcon';
 import { useEffect, useRef, useState } from 'react';
 import { EMBLEM_ICON, RANKS, RULES, type ClanEmblem } from '@towncoded/shared';
 import { api, ApiError, type ClanDetail, type ClanSummary } from '../api';
@@ -30,7 +31,7 @@ function ClanList() {
     <div className="container page">
       <div className="page-head">
         <div>
-          <h1>🎌 {t.clans.title}</h1>
+          <h1><GameIcon name="crest"/> {t.clans.title}</h1>
           <p className="dim" style={{ margin: '6px 0 0', maxWidth: 640 }}>
             {t.clans.sub}
           </p>
@@ -171,7 +172,7 @@ function ClanView({ tag }: { tag: string }) {
               return (
                 <tr key={m.handle}>
                   <td>
-                    <a href={`/a/${m.handle}`}>{m.name}</a> {m.handle === clan.leader && <span className="chip">👑 {t.clans.leader}</span>}
+                    <a href={`/a/${m.handle}`}>{m.name}</a> {m.handle === clan.leader && <span className="chip"><GameIcon name="rank"/> {t.clans.leader}</span>}
                   </td>
                   <td style={{ color: r.color }}>
                     {r.letter} {r.title}

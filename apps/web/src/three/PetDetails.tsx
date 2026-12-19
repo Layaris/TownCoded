@@ -1,3 +1,4 @@
+import { onStage } from './onStage';
 import { createContext, useMemo, useRef, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -5,6 +6,7 @@ import type { PetCharm } from '@towncoded/shared';
 import { useReducedMotion } from './useReducedMotion';
 
 export const HomeSpirits = createContext<Map<string, THREE.Group> | null>(null);
+export const PetCoat = createContext(0);
 export const YoungPet = createContext(0);
 
 function petShape(charm: PetCharm) {
@@ -32,9 +34,10 @@ const charmColors = { flower: '#ff99b7', star: '#8bdeff', crown: '#ffc253' };
 export function PetCharmMesh({ charm, height }: { charm: Exclude<PetCharm,'none'>; height: number }) {
   const ref = useRef<THREE.Group>(null);
   const reduced = useReducedMotion();
-  useFrame(({ camera, clock }) => {
-    const g = ref.current;
-    if (!g) return;
+  useFrame(frame => {
+    const {camera,clock}=frame;
+    const g=ref.current;
+    if(!g || !onStage(frame,g,1))return;
     g.lookAt(camera.position);
     g.position.y = height + (reduced ? 0 : Math.sin(clock.elapsedTime * 2.7) * .045);
   });
@@ -66,11 +69,12 @@ export function PawTrail({ pet, snowy }: { pet: RefObject<THREE.Group | null>; s
     last: new THREE.Vector3(), next: 0, init: false, tmp: new THREE.Object3D(),
     steps: Array.from({ length: PAWS }, () => ({ at: -99, x: 0, z: 0, yaw: 0 })),
   }), []);
-  useFrame(({ camera, clock }) => {
+  useFrame(frame => {
+    const {camera,clock}=frame;
     const g = pet.current, mesh = ref.current;
     if (!g || !mesh) return;
     const p = g.position;
-    mesh.visible = camera.position.distanceToSquared(p) < 24 ** 2;
+    mesh.visible = camera.position.distanceToSquared(p) < 24 ** 2 && onStage(frame,g,3);
     if (!mesh.visible) { s.init = false; return; }
     const t = clock.elapsedTime;
     if (!s.init) { s.last.copy(p); s.init = true; }

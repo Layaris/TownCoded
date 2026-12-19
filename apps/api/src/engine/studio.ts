@@ -1,4 +1,4 @@
-import { RULES, BASIC_STYLE, LAMPS, PAINTS, ZEN, type HouseStyle, type StudioView } from '@towncoded/shared';
+import { RULES, fitsPlan, HOME_ROOMS, type FurniturePose, BASIC_STYLE, LAMPS, PAINTS, ZEN, type HouseStyle, type StudioView } from '@towncoded/shared';
 import { EnginePetLife } from './petLife.js';
 import { fail, type AgentRow } from './types.js';
 
@@ -7,11 +7,12 @@ type Layout = { style: HouseStyle; pieces: Pick<Piece,'id' | 'item' | 'inside' |
 type Studio = { gold?: boolean; style: HouseStyle; layouts: Record<string, Layout> };
 
 export abstract class EngineStudio extends EnginePetLife {
+  protected abstract interiorSlots(owner: number | null): number;
   protected abstract slotFits(owner: number | null, slot: number): boolean;
 
   private studio(owner: number): Studio {
     const row = this.get<{ studio: string | null }>('SELECT studio FROM owners WHERE id = ?', owner);
-    return row?.studio ? JSON.parse(row.studio) as Studio : { style: BASIC_STYLE, layouts: {} };
+    return row?.studio ? JSON.parse(row.studio) as Studio : { style: { ...BASIC_STYLE }, layouts: {} };
   }
 
   protected studioView(owner: number): StudioView {
@@ -26,7 +27,16 @@ export abstract class EngineStudio extends EnginePetLife {
       const a = this.claimedAgent(agent);
       const owner = a.owner_id!;
       const data = this.studio(owner);
-      if (step === 'style') {
+      if (step === 'place') {
+        if (typeof index !== 'number' || !Number.isSafeInteger(index) || !this.slotFits(owner,index))
+          fail(400,'bad_layout','Choose a room slot.');
+        const room = HOME_ROOMS.find(r => index >= r.firstSlot && index < r.firstSlot + r.slots);
+        const p = value as FurniturePose;
+        const poses = data.style.poses ?? {};
+        if (!fitsPlan(poses,room?.firstSlot ?? 0,room?.slots ?? this.interiorSlots(owner),index,p))
+          fail(409,'furniture_collision','Keep the aisle and other places clear.');
+        data.style.poses = { ...poses, [index]: {x:p.x,z:p.z,turn:p.turn} };
+      } else if (step === 'style') {
         if (typeof value !== 'string') fail(400, 'bad_style', 'Choose a home style.');
         if (option === 'paint' && value === 'gold' && !data.gold) {
           if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
@@ -59,7 +69,7 @@ export abstract class EngineStudio extends EnginePetLife {
           if (!valid || pieces.some(p => p.inside != null && (p.away || p.listed))) fail(409, 'layout_unavailable', 'A piece is missing, on sale or away.');
           this.run('UPDATE inventory SET inside = NULL WHERE owner_id = ? AND inside IS NOT NULL', owner);
           for (const p of layout.pieces) this.run('UPDATE inventory SET inside = ?, spot = NULL WHERE id = ? AND owner_id = ?', p.inside, p.id, owner);
-          data.style = layout.style;
+          data.style = { ...layout.style };
         } else fail(400, 'bad_step', 'Choose style, save or restore.');
       }
       this.run('UPDATE owners SET studio = ? WHERE id = ?', JSON.stringify(data), owner);

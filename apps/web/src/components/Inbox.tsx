@@ -1,3 +1,4 @@
+import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
 import { api, type ClientConfig, type Notice } from '../api';
 import { timeAgo, useLang } from '../i18n';
@@ -183,7 +184,7 @@ export function Inbox({ config, notifyTasks: notifyInit = false, prefs: prefsIni
               <span>{fn ? fn(enrich({ id: n.id, type: n.type, at: n.at, agent: null, name: null, data: n.data as Record<string, string | number | boolean | null> }, lang)) : n.type}</span>
               {n.type === 'duel' && (
                 <a className="btn small" href="/games">
-                  ⛩ {t.games.open}
+                  <GameIcon name="shrine"/> {t.games.open}
                 </a>
               )}
             </li>

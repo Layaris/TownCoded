@@ -3121,3 +3121,7 @@ body:has(.modal-backdrop) {overflow:hidden}
 .home-studio .row {margin:6px 0}
 .home-studio .input {width:100%;min-width:0}
 .home-studio p {color:var(--dim);font-size:13px}
+
+.inventory-piece .shop-thumb {flex:none;width:48px;height:48px;margin:0;border-radius:10px}
+.inventory-piece .shop-thumb img {width:100%;height:100%;object-fit:contain}
+.inventory-piece > span {overflow-wrap:anywhere}

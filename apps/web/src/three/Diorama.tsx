@@ -7,7 +7,7 @@ import type { PlotView, SeasonTheme } from '@towncoded/shared';
 import { ISLAND_R, PLAZA_R, PLOT_HALF, PLOT_RING_R, RINGS, islandReach, onPath, plotPlacement, polar, shoreline, worldToPlotLocal } from './layout';
 import { glowTexture, seeded } from './voxel';
 import { graphicAsset } from './graphics';
-import { LanternPool } from './MachiyaLight';
+import { LanternPool, MachiyaWindows, lightShoji } from './MachiyaLight';
 import { IslandFalls } from './IslandFalls';
 import { applyRoofSnow, roofMaterials } from './RoofSnow';
 
@@ -29,12 +29,17 @@ export function prepareAsset(scene: THREE.Group) {
   const existing = prepared.get(scene);
   if (existing) return existing;
   const groups = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  let paneNumber=0;
   scene.updateMatrixWorld(true);
   scene.traverse((node) => {
     if (!(node instanceof THREE.Mesh)) return;
     if (Array.isArray(node.material)) return;
     const model = node.geometry.index ? node.geometry.toNonIndexed() : node.geometry.clone();
     model.applyMatrix4(node.matrixWorld);
+    if(/^Carta (shoji|laterale)/.test(String(node.userData.name??node.name).replaceAll('_',' '))) {
+      const count=model.getAttribute('position').count;
+      model.setAttribute('shojiOrder',new THREE.BufferAttribute(new Float32Array(count).fill(paneNumber++),1));
+    }
     const geometries = groups.get(node.material) ?? [];
     geometries.push(model);
     groups.set(node.material, geometries);
@@ -62,7 +67,7 @@ export function prepareAsset(scene: THREE.Group) {
   return asset;
 }
 
-export function DioramaModel({ name, size, position, ry = 0, accent, onClick, lit = false, seasonalTint, snowy = false }: {
+export function DioramaModel({ name, size, position, ry = 0, accent, onClick, lit = false, seasonalTint, snowy = false, night=0 }: {
   name: AssetName;
   size: Triple;
   position?: THREE.Vector3 | Triple;
@@ -70,6 +75,7 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
   accent?: string;
   onClick?: (e: MeshEvent) => void;
   lit?: boolean;
+  night?: number;
   seasonalTint?: string;
   snowy?: boolean;
 }) {
@@ -86,6 +92,7 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
     const newAccent = accent ? new THREE.Color(accent).lerp(ivory, .26) : null;
     const newEdge = newAccent?.clone().multiplyScalar(.64);
     const tinted: THREE.Material[] = [];
+    const windows:{material:THREE.MeshStandardMaterial;order:number}[]=[];
     const roof = snowy ? roofMaterials(scene) : undefined;
     root.traverse((child) => {
       if (!(child instanceof THREE.Mesh)) return;
@@ -93,18 +100,23 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
       child.receiveShadow = true;
       const mat = child.material as THREE.MeshStandardMaterial;
       const snow = roof?.has(mat);
-      const edit = newAccent || seasonalTint || (lit && mat.emissiveIntensity > 0) || snow;
+      const pane = name==='minka' && mat.name.startsWith('#f5ba78');
+      const trim = newAccent && (nearColor(mat.color,sourceAccent) || nearColor(mat.color,sourceEdge) ||
+        (name==='minka' && curtain.some(c=>nearColor(mat.color,c))));
+      const edit = pane || trim || (seasonalTint && mat.color.r>.5) || (lit && mat.emissive.getHex()!==0) || snow;
       if (!edit) return;
       const colored = mat.clone();
       if (newAccent && (nearColor(mat.color,sourceAccent) || (name === 'minka' && curtain.some(c => nearColor(mat.color,c))))) colored.color.copy(newAccent);
       if (newEdge && nearColor(mat.color,sourceEdge)) colored.color.copy(newEdge);
       if (seasonalTint && mat.color.r > .5) colored.color.lerp(new THREE.Color(seasonalTint), .73);
       if (lit && mat.emissiveIntensity > 0) colored.emissiveIntensity *= 1.8;
+      if(pane && child.geometry.hasAttribute('shojiOrder')) lightShoji(colored);
+      if(pane)windows.push({material:colored,order:windows.length*3});
       if (snow) applyRoofSnow(colored);
       child.material = colored;
       tinted.push(colored);
     });
-    return { object: scaled, tinted };
+    return { object: scaled, tinted, windows };
   }, [scene, size[0], size[1], size[2], accent, lit, seasonalTint, name, snowy]);
   useEffect(() => () => model.tinted.forEach(material => material.dispose()), [model]);
   return (
@@ -112,6 +124,7 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
       onPointerOver={onClick ? () => { document.body.style.cursor = 'pointer'; } : undefined}
       onPointerOut={onClick ? () => { document.body.style.cursor = ''; } : undefined}>
       <primitive object={model.object} dispose={null} />
+      {model.windows.length>0 && <MachiyaWindows windows={model.windows} night={lit?Math.max(.6,night):night}/>}
     </group>
   );
 }

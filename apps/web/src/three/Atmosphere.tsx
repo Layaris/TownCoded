@@ -81,6 +81,7 @@ export function Atmosphere({ hour, weather, season, transparent = false }: Atmos
   const { scene } = useThree();
   const sun = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
+  const still=useReducedMotion();
   const flash = useRef(0);
   const n = nightAmount(hour);
   const sky = useMemo(() => skyColor(hour, weather), [hour, weather]);
@@ -97,6 +98,10 @@ export function Atmosphere({ hour, weather, season, transparent = false }: Atmos
     }
     return { horizon: { value: horizon }, zenith: { value: zenith }, cloudSea: { value: cloudSea } };
   }, [n, sky, weather?.kind]);
+  const shownSky = useRef<null | typeof palette>(null);
+  const current = shownSky.current ??= {
+    horizon:{value:palette.horizon.value.clone()},zenith:{value:palette.zenith.value.clone()},cloudSea:{value:palette.cloudSea.value.clone()},
+  };
   const fogDensity = weather?.kind === 'fog' ? 0.022 : weather?.kind === 'rain' || weather?.kind === 'storm' ? 0.012 : 0.006;
 
   useMemo(() => {
@@ -105,8 +110,12 @@ export function Atmosphere({ hour, weather, season, transparent = false }: Atmos
   }, [scene, sky, palette, fogDensity, transparent]);
 
   useFrame((_, dt) => {
+    const blend=still?1:1-Math.exp(-3*dt);
+    for(const k of ['horizon','zenith','cloudSea'] as const)
+      current[k].value.lerp(palette[k].value,blend);
+    if(scene.fog instanceof THREE.FogExp2 && !transparent) scene.fog.color.copy(current.horizon.value);
     // Lightning during storms.
-    if (weather?.kind === 'storm') {
+    if (!still && weather?.kind === 'storm') {
       if (Math.random() < dt * 0.15) flash.current = 1;
       flash.current = Math.max(0, flash.current - dt * 3);
     } else flash.current = 0;
@@ -116,14 +125,15 @@ export function Atmosphere({ hour, weather, season, transparent = false }: Atmos
   // Sun (or moon) direction: rises in the east, sets in the west.
   const sunAngle = ((hour - 6) / 12) * Math.PI;
   const sunPos: [number, number, number] = n < 0.95 ? [Math.cos(sunAngle) * 40, Math.max(8, Math.sin(sunAngle) * 45), 18] : [-20, 35, -25];
-  const sunColor = n > 0.95 ? '#9fb4ff' : n > 0 ? '#ffc29a' : '#fff6e5';
+  const sunColor = new THREE.Color('#fff6e5').lerp(new THREE.Color('#ffc29a'),Math.sin(n*Math.PI))
+    .lerp(new THREE.Color('#9fb4ff'),THREE.MathUtils.smoothstep(n,.55,1));
 
   return (
     <>
       {!transparent && <mesh renderOrder={-100} raycast={() => {}}>
         <sphereGeometry args={[250, 24, 16]} />
         <shaderMaterial
-          uniforms={palette}
+          uniforms={current}
           vertexShader={SKY_VERTEX}
           fragmentShader={SKY_FRAGMENT}
           side={THREE.BackSide}
