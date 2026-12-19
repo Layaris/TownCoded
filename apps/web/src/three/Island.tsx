@@ -1,3 +1,4 @@
+import { Noren } from './Embroidery';
 import { onStage } from './onStage';
 import { PAINTS } from '@towncoded/shared';
 import { ZenGarden } from './ZenGarden';
@@ -341,6 +342,7 @@ export function Plot({
           />
         </GraphicAsset>
       ) : fallback}
+      {plot.stitch?.curtain && <group position={home} rotation={[0,place.ry,0]}><group position={[0,0,plot.home===0?1.03:1.48]}><Noren pattern={plot.stitch}/></group></group>}
       {machiya && <LanternPool at={[home.x, .025, home.z]} night={night} width={3.1} />}
       {machiya && <LanternPool at={plotToWorld(plot.slot, 0, .42).setY(.029)} night={night} width={2.45} strength={.82} />}
       {plot.zen && plot.zen !== 'off' && <group position={plotToWorld(plot.slot, 0, 1.22)} rotation={[0,place.ry,0]}>

@@ -225,7 +225,7 @@ function AgentCard({ session, agent, onChange, gift, inbox, plotIsland = null }:
       <header className="panel card spirit-desk-header">
         <div className="avatar-stage">
           <Suspense fallback={null}>
-            <AvatarStage look={agent.look} outfit={agent.outfit} head={agent.head} accessory={agent.accessory} aura={agent.aura} level={agent.level} />
+            <AvatarStage stitch={agent.stitch} look={agent.look} outfit={agent.outfit} head={agent.head} accessory={agent.accessory} aura={agent.aura} level={agent.level} />
           </Suspense>
         </div>
         <div className="stack">
@@ -287,7 +287,7 @@ function AgentCard({ session, agent, onChange, gift, inbox, plotIsland = null }:
           <div className="stack">
             <div className="look-preview">
               <Suspense fallback={null}>
-                <AvatarStage look={look} outfit={agent.outfit} head={agent.head} accessory={agent.accessory} aura={agent.aura} level={agent.level} />
+                <AvatarStage stitch={agent.stitch} look={look} outfit={agent.outfit} head={agent.head} accessory={agent.accessory} aura={agent.aura} level={agent.level} />
               </Suspense>
             </div>
             <LookPickers look={look} onChange={setLook} />
@@ -360,7 +360,7 @@ function AgentCard({ session, agent, onChange, gift, inbox, plotIsland = null }:
             <ActivitiesPanel handle={agent.handle} onChange={onChange} />
           </div>
         )}
-        {showInside && <div id={`inside-${agent.handle}`}><InteriorPanel handle={agent.handle} editable onPurchase={onChange} /></div>}
+        {showInside && <div id={`inside-${agent.handle}`}><InteriorPanel handle={agent.handle} agent={agent} editable onPurchase={onChange} /></div>}
         {showForge && <ForgePanel handle={agent.handle} onChange={onChange} />}
         <StatsPanel handle={agent.handle} show={showStats} weekTarget={weekTarget} />
         {error && <p className="error">{error}</p>}

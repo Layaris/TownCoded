@@ -22,3 +22,4 @@ export * from './petLife.js';
 export * from './voyages.js';
 export * from './studio.js';
 export * from './village.js';
+export * from './bamboo.js';

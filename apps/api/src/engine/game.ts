@@ -3922,11 +3922,7 @@ export class EngineGame extends EngineVillage {
     return hours * 3_600_000 * Math.min(...RULES.gardenLevelSpeed) * Math.min(...Object.values(RULES.gardenWeather));
   }
 
-  protected gardenStage(ownerId: number): number {
-    const r = this.get<{ garden_at: number | null; garden_total: number; garden_boost: number; garden_grow: number | null }>(
-      `SELECT garden_at, garden_total, garden_boost, garden_grow FROM agents WHERE owner_id = ? AND revoked = 0 AND merged_into IS NULL ORDER BY id LIMIT 1`,
-      ownerId,
-    );
+  protected gardenStage(r: AgentRow | undefined): number {
     if (r?.garden_at == null) return 0;
     const f = (this.now() - Number(r.garden_at)) / Math.max(1, this.gardenReadyAt(r)! - Number(r.garden_at));
     return f >= 1 ? 3 : f >= 0.5 ? 2 : 1;
@@ -8237,8 +8233,11 @@ export class EngineGame extends EngineVillage {
     return t ?? null;
   }
 
-  agentView(a: AgentRow): AgentView {
-    const plot = this.plotOf(a.owner_id);
+  agentView(a: AgentRow, known?: { plot: PlotRow; tag: string; thread: string | null }): AgentView {
+    const plot = known?.plot ?? this.plotOf(a.owner_id);
+    const stitch = a.outfit === 'haori' && a.owner_id
+      ? (known ? (known.thread ? JSON.parse(known.thread) : undefined) : this.studio(a.owner_id).stitch)
+      : undefined;
     const waiting = a.owner_id != null && !plot;
     const since = Number(a.working_since ?? a.last_signal_at ?? a.claimed_at ?? a.created_at);
     return {
@@ -8254,6 +8253,7 @@ export class EngineGame extends EngineVillage {
       trade: tradeOf(a),
       workshop: shopOf(a),
       look: parseLookSafe(a.look),
+      stitch,
       outfit: a.outfit,
       head: a.head,
       accessory: a.accessory,
@@ -8263,7 +8263,7 @@ export class EngineGame extends EngineVillage {
       since,
       island: plot?.island_id ?? null,
       plot: plot?.slot ?? null,
-      ownerTag: this.ownerTag(a.owner_id),
+      ownerTag: known?.tag ?? this.ownerTag(a.owner_id),
       emote: a.emote_until > this.now() ? (a.emote as AgentView['emote']) : null,
       emoteUntil: a.emote_until,
       glowUntil: a.glow_until,
@@ -8359,8 +8359,8 @@ export class EngineGame extends EngineVillage {
       `SELECT * FROM islands WHERE id = ?`,
       islandId,
     )!;
-    const plots = this.all<PlotRow & { tag: string; paint: string | null; zen: string | null }>(
-      `SELECT p.*, o.tag, json_extract(o.studio, '$.style.paint') AS paint, json_extract(o.studio, '$.style.zen') AS zen
+    const plots = this.all<PlotRow & { tag: string; thread: string | null; paint: string | null; zen: string | null }>(
+      `SELECT p.*, o.tag, json_extract(o.studio, '$.stitch') AS thread, json_extract(o.studio, '$.style.paint') AS paint, json_extract(o.studio, '$.style.zen') AS zen
        FROM plots p JOIN owners o ON o.id = p.owner_id WHERE p.island_id = ? ORDER BY p.slot`,
       islandId,
     );
@@ -8387,6 +8387,13 @@ export class EngineGame extends EngineVillage {
       if (ids.length < 3) ids.push(r.sticker);
       stickers.set(r.owner, ids);
     }
+    const residents = this.all<AgentRow>(
+      `SELECT a.* FROM agents a JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = ? AND a.merged_into IS NULL ORDER BY a.id`,
+      islandId,
+    );
+    // Same first non-revoked spirit as the former per-plot garden query (ordered by id).
+    const gardeners = new Map<number, AgentRow>();
+    for (const a of residents) if (!a.revoked && !gardeners.has(a.owner_id!)) gardeners.set(a.owner_id!, a);
     const plotViews: PlotView[] = plots.map((p) => {
       // One read per plot: placed items are drawn, every owned item counts toward collections.
       const owned = this.all<{ id: number; item: string; serial: number | null; spot: number | null; acquired_at: number; story: string | null; away: number }>(
@@ -8399,6 +8406,7 @@ export class EngineGame extends EngineVillage {
         ownerTag: p.tag,
         stickers: stickers.get(p.owner_id),
         paint: p.paint ?? undefined,
+        stitch: p.thread ? JSON.parse(p.thread) : undefined,
         zen: p.zen ?? undefined,
         color: colorFromTag(p.tag),
         home: p.home_tier,
@@ -8412,13 +8420,15 @@ export class EngineGame extends EngineVillage {
         spotlight: winners.has(Number(p.owner_id)),
         homeVotes: homeVotes.get(Number(p.owner_id)) ?? 0,
         build: p.build_item ? { tier: Number(p.build_tier), done: Number(p.build_done), need: Number(p.build_need) } : null,
-        garden: this.gardenStage(Number(p.owner_id)),
+        garden: this.gardenStage(gardeners.get(p.owner_id)),
       };
     });
-    const agents = this.all<AgentRow>(
-      `SELECT a.* FROM agents a JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = ? AND a.merged_into IS NULL ORDER BY a.id`,
-      islandId,
-    ).map((a) => this.agentView(a));
+    // Reuse the plots already read above instead of reloading each plot and owner by id.
+    const byOwner = new Map(plots.map(plot => [plot.owner_id, plot]));
+    const agents = residents.map(a => {
+      const plot = byOwner.get(a.owner_id!)!;
+      return this.agentView(a, { plot, tag: plot.tag, thread: plot.thread });
+    });
     // The flying islet floats by homes of a machiya or better whose spirit is Meijin (tasks or hours).
     const levelAt = new Map(agents.filter((a) => a.plot != null).map((a) => [a.plot!, a.level]));
     for (const pv of plotViews) pv.islet = pv.home >= RULES.islet.minHomeTier && (levelAt.get(pv.slot) ?? 0) >= RULES.islet.minLevel;

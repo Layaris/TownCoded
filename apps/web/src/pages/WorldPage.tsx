@@ -636,7 +636,7 @@ function HomeModal({ handle, agent, mine, visitor, onClose }: { handle: string; 
   }, [handle, visitor, mine]);
   return (
     <Modal title={t.interior.homeOf(agent?.name ?? handle)} onClose={onClose}>
-      <InteriorPanel handle={handle} agent={agent} walk editable={mine && furnish} />
+      <InteriorPanel handle={handle} agent={agent} walk owner={mine} visitor={visitor} editable={mine && furnish} />
       {mine && !furnish && (
         <button className="btn small primary" style={{ marginTop: 10 }} onClick={() => setFurnish(true)}>
           {t.interior.furnish}

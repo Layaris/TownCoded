@@ -195,6 +195,11 @@ export abstract class EngineCore {
   /** The human's notice preferences (defined with the owners' settings in Engine). */
   abstract notifyPrefs(ownerId: number | null): Record<NoticePref, boolean>;
 
+  // Only compared inside the same Durable Object lifetime. A restart also drops
+  // the snapshot map. A rollback can invalidate a hit, never serve stale data.
+  private revision = 0;
+  get snapshotRevision() { return this.revision; }
+
   version(): number {
     return Number(this.meta('version') ?? 0);
   }
@@ -220,6 +225,7 @@ export abstract class EngineCore {
     return this.get<{ value: string }>(`SELECT value FROM meta WHERE key = ?`, key)?.value;
   }
   protected setMeta(key: string, value: string | number): void {
+    if (key === 'version') this.revision++;
     this.run(
       `INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
       key,
