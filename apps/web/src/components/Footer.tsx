@@ -14,6 +14,7 @@ export function Footer() {
           </button>
           <a href="/novita"><GameIcon name="diary"/> {t.newsUi.link}</a>
           <a href="/connect">{lang === 'it' ? 'Collega la tua AI' : 'Connect your AI'}</a>
+          <a href="/assets/icone-v2/symbols-LICENSE.txt">{lang === 'it' ? 'Icone Twemoji' : 'Twemoji icons'}</a>
           <a href="/join.md">join.md</a>
           <a href="/explorer">{lang === 'it' ? 'Registro' : 'Ledger'}</a>
           <a href="/market">{lang === 'it' ? 'Mercato' : 'Market'}</a>

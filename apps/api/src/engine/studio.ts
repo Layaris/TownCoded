@@ -1,4 +1,4 @@
-import { RULES, fitsPlan, HOME_ROOMS, type FurniturePose, BASIC_STYLE, LAMPS, PAINTS, ZEN, type HouseStyle, type StudioView } from '@towncoded/shared';
+import { RULES, arrangeRoom, fitsPlan, HOME_ROOMS, type FurniturePose, BASIC_STYLE, LAMPS, PAINTS, ZEN, type HouseStyle, type StudioView } from '@towncoded/shared';
 import { EnginePetLife } from './petLife.js';
 import { fail, type AgentRow } from './types.js';
 
@@ -27,15 +27,29 @@ export abstract class EngineStudio extends EnginePetLife {
       const a = this.claimedAgent(agent);
       const owner = a.owner_id!;
       const data = this.studio(owner);
-      if (step === 'place') {
+      if (step === 'place' || step === 'arrange') {
         if (typeof index !== 'number' || !Number.isSafeInteger(index) || !this.slotFits(owner,index))
           fail(400,'bad_layout','Choose a room slot.');
         const room = HOME_ROOMS.find(r => index >= r.firstSlot && index < r.firstSlot + r.slots);
         const p = value as FurniturePose;
         const poses = data.style.poses ?? {};
-        if (!fitsPlan(poses,room?.firstSlot ?? 0,room?.slots ?? this.interiorSlots(owner),index,p))
-          fail(409,'furniture_collision','Keep the aisle and other places clear.');
-        data.style.poses = { ...poses, [index]: {x:p.x,z:p.z,turn:p.turn} };
+        const first = room?.firstSlot ?? 0;
+        const count = room?.slots ?? this.interiorSlots(owner);
+        if (step === 'arrange') {
+          // Includes pets that will be visible again when they return from an expedition.
+          const occupied = new Set(this.all<{ inside: number }>(
+            'SELECT inside FROM inventory WHERE owner_id=? AND inside IS NOT NULL', owner,
+          ).map(row => row.inside));
+          const next = arrangeRoom(poses, first, count, index, p, occupied);
+          if (!next) fail(409, 'furniture_collision', 'Keep the aisle and other pieces clear.');
+          data.style.poses = next;
+        } else {
+          // Old clients still send the grid command. Check against displaced anchors too.
+          if (!fitsPlan(poses,first,count,index,p) ||
+              !arrangeRoom(poses,first,count,index,p,new Set(Array.from({length: Math.max(count,4)},(_,i)=>first+i))))
+            fail(409,'furniture_collision','Keep the aisle and other places clear.');
+          data.style.poses = { ...poses, [index]: {x:p.x,z:p.z,turn:p.turn} };
+        }
       } else if (step === 'style') {
         if (typeof value !== 'string') fail(400, 'bad_style', 'Choose a home style.');
         if (option === 'paint' && value === 'gold' && !data.gold) {

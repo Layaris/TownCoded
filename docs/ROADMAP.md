@@ -211,7 +211,7 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Pet diaries and charms, two room layouts, lighting, zen patterns, home album, photo filters and poses.
 - [ ] Expand museum history beyond donated relics and fish, and test larger concurrent island populations.
 - [x] Interactive district map lesson, illustrated relics, historical map of documented public works and expansions.
-- [ ] Reconstruct historical homes only if a reliable source of past layouts becomes available.
+- [x] Recover earlier home tiers from dated plot assignments, events, notices and badges. Unrecorded interiors remain unknown.
 - [x] Seasonal fair, public lantern palette, team standings, clan courtyard, raid supplies and a rotating stall.
 - [x] Dated home tiers starting with the migration census, furniture positioning on a protected grid, interactive exhibits and render diagnostics.
-- [ ] Extend placement beyond reserved slots and finish replacing text symbols in native selectors and generated lists.
+- [x] Move furnishings across the room and use local color symbols in menus and generated lists.

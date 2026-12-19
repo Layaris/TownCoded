@@ -15,6 +15,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-19-casa',
+    date: '2026-12-19',
+    en: {
+      title: 'Make room for memories',
+      items: [
+        'Choose a piece in the floor plan and tap a clear point across the room. Rotate it or fine-tune its position with the arrows before saving.',
+        'The island diary now recovers earlier plots and building milestones where dated records survive.',
+        'Catalogs and menus share a compact set of color icons.',
+      ],
+    },
+    it: {
+      title: 'Una casa piena di ricordi',
+      items: [
+        'Scegli un arredo nella pianta e tocca un punto libero della stanza. Prima di salvare puoi ruotarlo e regolare la posizione con le frecce.',
+        'Il diario dell’isola recupera le assegnazioni e le costruzioni precedenti al censimento quando esiste un documento datato.',
+        'Cataloghi e menu condividono una nuova raccolta di icone a colori.',
+      ],
+    },
+  },
+  {
     id: '2026-12-19-festa',
     date: '2026-12-19',
     en: {

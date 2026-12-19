@@ -1,7 +1,7 @@
 import { play } from '../sfx';
 import { HomePhotos, HomeStudio } from './HomeStudio';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { fitsPlan, HOME_POSE, type FurniturePose, FISH, HOME_ROOMS, ITEM_BY_ID, RULES, type AgentView } from '@towncoded/shared';
+import { arrangeRoom, HOME_POSE, type FurniturePose, FISH, HOME_ROOMS, ITEM_BY_ID, RULES, type AgentView } from '@towncoded/shared';
 import { api, ApiError, type Interior } from '../api';
 import { useLang } from '../i18n';
 import { RoomIcon } from './GameIcon';
@@ -121,13 +121,22 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
   const poses=data.studio?.style.poses ?? {};
   const chosen=picked!=null && order.has(picked) ? picked : null;
   const pose=chosen!==null ? (draft?.slot===chosen ? draft.pose : poses[chosen]) ?? HOME_POSE : HOME_POSE;
-  const fits=(p:FurniturePose)=>chosen!==null && fitsPlan(poses,room?.firstSlot ?? 0,visiblePlaces.length,chosen,p);
+  const occupied = new Set(inside.keys());
+  const layout = (p: FurniturePose) => chosen === null ? null :
+    arrangeRoom(poses,room?.firstSlot ?? 0,visiblePlaces.length,chosen,p,occupied);
+  const fits = (p: FurniturePose) => layout(p) !== null;
+  const preview = plan && draft?.slot === chosen ? layout(pose) ?? poses : poses;
+  const tryMove = (next: FurniturePose) => {
+    if (chosen === null || saving) return;
+    if (fits(next)) { move({slot:chosen,pose:next}); setMsg(null); }
+    else setMsg(t.arrange.blocked);
+  };
   const place=async()=>{
     if(chosen===null || !fits(pose) || saving)return;
     setSaving(true);setMsg(null);
     try{
-      await api.post('/session/act',{handle,action:'studio',step:'place',index:chosen,value:pose});
-      setData({...data,studio:data.studio && {...data.studio,style:{...data.studio.style,poses:{...poses,[chosen]:pose}}}});
+      await api.post('/session/act',{handle,action:'studio',step:'arrange',index:chosen,value:pose});
+      setData({...data,studio:data.studio && {...data.studio,style:{...data.studio.style,poses:preview}}});
       move(undefined);
       load();
     }catch{setMsg(t.arrange.blocked);load();}
@@ -186,17 +195,23 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
             slots={visiblePlaces.length} room={roomId} agent={agent} walk={walk} plan={plan}
             trigger={trigger} interact={interact}
             active={editable && chosen!=null ? order.get(chosen) : undefined}
-            onMove={editable && chosen!=null ? (x,z)=>{
-              const next={x,z,turn:pose.turn};
-              if(fits(next)){move({slot:chosen,pose:next});setMsg(null);}
-              else setMsg(t.arrange.blocked);
-            }:undefined}
-            poses={visiblePlaces.map(p=>p.slot===chosen && plan ? pose : poses[p.slot])}
+            onMove={editable && chosen!=null ? (x,z)=>tryMove({x,z,turn:pose.turn}) : undefined}
+            poses={visiblePlaces.map(p=>preview[p.slot])}
             inspect={!plan && chosen!=null && inspect===chosen && inside.has(chosen) ? order.get(chosen) : undefined}
             lamp={light ?? data.studio?.style.lamp} trophy={!!data.studio?.trophy && !room && floor === 0} shutter={shutter}
             onSlot={local => {
               const slot = visiblePlaces[local]?.slot;
               if (slot == null) return;
+              if (editable && plan && chosen !== null && chosen !== slot && !inside.has(slot)) {
+                const source = order.get(chosen)!;
+                const dest = preview[slot] ?? HOME_POSE;
+                tryMove({
+                  x: dest.x + (Math.floor(local / 2) - Math.floor(source / 2)) * (room ? 14.5 : 14),
+                  z: dest.z + (local % 2 - source % 2) * (room ? 8 : 12),
+                  turn: pose.turn,
+                });
+                return;
+              }
               move(undefined); inspectItem(undefined); setPicked(slot);
               if (editable && plan) document.getElementById(`slot-${handle}-${slot}`)?.focus();
             }} />
@@ -212,7 +227,7 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
       </p>}
       {editable && plan && <section className="stack">
         <b>{t.arrange.title}</b>
-        <small>{t.arrange.hint} {t.tapFloor}</small>
+        <small>{t.freeRoom}</small>
         {msg===t.arrange.blocked && <small role="alert">{msg}</small>}
         <div className="row" style={{flexWrap:'wrap'}}>
           {visiblePlaces.map((p,i)=><button key={p.slot} className="btn small" aria-pressed={chosen===p.slot}
@@ -224,7 +239,7 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
             return <button key={label} className="btn small" aria-label={i<4?t.arrange.move+' '+label:label}
               disabled={saving||!fits(next)} onClick={()=>{setMsg(null);move({slot:chosen,pose:next});}}>{label}</button>;
           })}
-          <output>X {pose.x} · Z {pose.z} · {pose.turn*90}°</output>
+          <output>X {Number(pose.x.toFixed(2))} · Z {Number(pose.z.toFixed(2))} · {pose.turn*90}°</output>
           <button className="btn small primary" disabled={saving||draft?.slot!==chosen||!fits(pose)} onClick={place}>{t.arrange.apply}</button>
         </div>}
       </section>}

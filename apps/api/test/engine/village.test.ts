@@ -264,3 +264,55 @@ it('detaches dissolved clans without losing personal contributions', () => {
   expect(visit(ctx, a).view().days).toBe(1);
   healthy(ctx);
 });
+
+it('moves across the entire floor, keeps occupied anchors clear and restores the exact plan', () => {
+  const ctx = setup();
+  const a = spirit(ctx, 'Nara');
+  const e = ctx.engine;
+  const sql = ctx.storage.sql;
+  sql.exec('UPDATE plots SET home_tier=2 WHERE owner_id=?', a.ownerId);
+  for (const slot of [0, 1]) {
+    sql.exec('INSERT INTO inventory (owner_id,item,inside,acquired_at) VALUES (?,?,?,?)', a.ownerId, 'bonsai', slot, MON);
+  }
+  const set = (value: unknown) => e.studioAction(a.agent(), 'arrange', 0, null, value);
+  const pos = { x: 28.125, z: 0.25, turn: 2 };
+  set(pos);
+  const placed = () => e.interior(a.handle).studio.style.poses!;
+  expect(placed()[0]).toEqual(pos);
+  expect(placed()[4]).toEqual({ x: -28, z: 0, turn: 0 });
+  for (const invalid of [null, { ...pos, x: Infinity }, { ...pos, x: '1' }, { ...pos, turn: 1.5 },
+    { ...pos, z: 14 }, { ...pos, x: 0, z: 12 }, { ...pos, x: 33 }]) {
+    expect(code(() => set(invalid))).toBe('furniture_collision');
+  }
+  expect(placed()[0]).toEqual(pos);
+  e.studioAction(a.agent(), 'save', 1, null, null);
+  set({ x: 0, z: 0, turn: 0 });
+  e.studioAction(a.agent(), 'restore', 1, null, null);
+  expect(placed()[0]).toEqual(pos);
+  expect(placed()[4]?.x).toBe(-28);
+  healthy(ctx);
+});
+
+it('recovers only dated, matching plot records and retains earlier dates on a second pass', async () => {
+  const { MIGRATIONS } = await import('../../src/engine/db.js');
+  const ctx = setup();
+  const a = spirit(ctx, 'Kiri');
+  const sql = ctx.storage.sql;
+  const slot = ctx.engine.snapshot(1).plots[0]!.slot;
+  sql.exec('UPDATE plots SET home_tier=4 WHERE owner_id=?', a.ownerId);
+  sql.exec('DELETE FROM village_homes');
+  sql.exec('INSERT INTO village_homes VALUES(1,?,4,?)', slot, MON+1000);
+  sql.exec("INSERT INTO badges VALUES(?, 'first_home', ?)", a.agent().id, MON+10);
+  for (const [island, at, tier] of [[2, MON+20, 3], [1, MON-1, 3], [1, MON+30, 2]]) {
+    sql.exec("INSERT INTO events(island_id,agent_id,type,at,data) VALUES(?,?,'home',?,?)", island!, a.agent().id, at!, JSON.stringify({tier}));
+  }
+  for (const data of ['{', '{"tier":9}', '{"tier":4}']) {
+    sql.exec("INSERT INTO notices(owner_id,at,type,data) VALUES(?,?,'home_built',?)", a.ownerId, MON+50, data);
+  }
+  for (let i=0; i<2; i++) {
+    for (const statement of MIGRATIONS[53]!) sql.exec(statement);
+    expect(ctx.engine.diaryOf(1).history.homes).toEqual([
+      {slot,tier:0,at:MON}, {slot,tier:1,at:MON+10}, {slot,tier:2,at:MON+30}, {slot,tier:4,at:MON+50},
+    ]);
+  }
+});

@@ -79,7 +79,7 @@ export function InteriorStage({
     const col = Math.floor(slot / 2);
     const x = (poses[slot]?.x ?? 0)/10;
     const z = (poses[slot]?.z ?? 0)/10;
-    if (extension) return [(col - (cols - 1) / 2) * 1.45 + x, 0.035, (row === 0 ? .13 : .94) + z];
+    if (room !== null) return [(col - (cols - 1) / 2) * 1.45 + x, 0.035, (row === 0 ? .13 : .94) + z];
     return [(col - (cols - 1) / 2) * 1.4 + x, 0, (row === 0 ? -0.8 : 0.4) + z];
   };
   const [now, setNow] = useState(Date.now());
@@ -149,7 +149,7 @@ export function InteriorStage({
               e.stopPropagation();
               const [x,,z]=spot(active);
               const pose=poses[active];
-              onMove(Math.round((e.point.x-x)*10)+(pose?.x??0), Math.round((e.point.z-z)*10)+(pose?.z??0));
+              onMove((e.point.x-x)*10+(pose?.x??0), (e.point.z-z)*10+(pose?.z??0));
             }}>
             <planeGeometry args={[w/8,3.6]}/><meshBasicMaterial transparent opacity={0} depthWrite={false}/>
           </mesh>}

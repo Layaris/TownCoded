@@ -27,3 +27,61 @@ export function fitsPlan(poses:Record<number,FurniturePose>,first:number,count:n
   }
   return true;
 }
+
+/** Move a piece anywhere on the floor. Slot numbers identify inventory, not grid cells.
+ * Reassign vacant anchors so placing an item later cannot cover an existing one.
+ * Even a tent has a two-column floor. Reserve its future anchors before it grows. */
+export function arrangeRoom(
+  poses: Record<number, FurniturePose>, first: number, count: number,
+  slot: number, pose: FurniturePose, occupied: ReadonlySet<number>,
+): Record<number, FurniturePose> | null {
+  if (!pose || !Number.isSafeInteger(slot) || slot < first || slot >= first + count ||
+      !Number.isFinite(pose.x) || !Number.isFinite(pose.z) ||
+      !Number.isInteger(pose.turn) || pose.turn < 0 || pose.turn > 3) return null;
+  const depth = first ? 8 : 12;
+  const spacing = first ? 14.5 : 14;
+  const size = first ? count : Math.max(4, count);
+  const left = -5, right = (Math.max(2, Math.ceil(size / 2)) - 1) * spacing + 4;
+  const origin = (id: number) => ({
+    x: Math.floor((id - first) / 2) * spacing,
+    z: ((id - first) % 2) * depth,
+  });
+  const position = (id: number, p = poses[id] ?? HOME_POSE) => ({
+    x: origin(id).x + p.x, z: origin(id).z + p.z,
+  });
+  const target = position(slot, pose);
+  if (target.x < left || target.x > right || target.z < -3 || target.z > depth + 1) return null;
+  const result = { ...poses, [slot]: { x: pose.x, z: pose.z, turn: pose.turn } };
+  const fixed = [target];
+  const free = (p: typeof target) => fixed.every(q =>
+    Math.abs(p.x - q.x) >= 10 || Math.abs(p.z - q.z) >= Math.min(depth, 10));
+  const empty: number[] = [];
+  for (let id = first; id < first + size; id++) {
+    if (id === slot) continue;
+    if (!occupied.has(id)) { empty.push(id); continue; }
+    const p = position(id);
+    if (!free(p)) return null;
+    fixed.push(p);
+  }
+  const displaced = empty.filter(id => {
+    const p = position(id);
+    if (!free(p)) return true;
+    fixed.push(p);
+    return false;
+  });
+  for (const id of displaced) {
+    let replacement = position(slot);
+    if (!free(replacement)) {
+      let found = false;
+      for (let x = left; x <= right && !found; x++) {
+        for (const z of [-3, depth + 1]) {
+          if (free({ x, z })) { replacement = { x, z }; found = true; break; }
+        }
+      }
+      if (!found) return null;
+    }
+    fixed.push(replacement);
+    result[id] = { x: replacement.x - origin(id).x, z: replacement.z - origin(id).z, turn: 0 };
+  }
+  return result;
+}
