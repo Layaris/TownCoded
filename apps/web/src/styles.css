@@ -4,6 +4,15 @@
 @import '@fontsource/m-plus-rounded-1c/latin-800.css';
 @import '@fontsource/dela-gothic-one/latin-400.css';
 
+/* Local color icons for catalog strings, select options and inline labels.
+   Twemoji adaptation and attribution in assets/icone-v2/symbols-LICENSE.txt. */
+@font-face {
+  font-family: 'TownCoded Symbols';
+  src: url('/assets/icone-v2/symbols.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
   /* iPhone notch, status bar and home bar (the app is installed with viewport-fit=cover). */
   --sat: env(safe-area-inset-top, 0px);
@@ -31,8 +40,8 @@
   --ok: #7ee0a1;
   --radius: 14px;
   --shadow: 0 10px 30px rgba(5, 3, 15, 0.45);
-  --font: 'M PLUS Rounded 1c', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --display: 'Dela Gothic One', 'M PLUS Rounded 1c', system-ui, sans-serif;
+  --font: 'TownCoded Symbols', 'M PLUS Rounded 1c', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display: 'TownCoded Symbols', 'Dela Gothic One', 'M PLUS Rounded 1c', system-ui, sans-serif;
   color-scheme: dark;
 }
 

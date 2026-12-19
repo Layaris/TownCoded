@@ -56,6 +56,10 @@ async function visit(path, expectText, wait = 4000) {
 }
 
 await visit('/', 'TownCoded', 6000);
+check(await page.evaluate(async () => {
+  const fonts = await document.fonts.load('20px "TownCoded Symbols"', '🐟🏯🎁');
+  return fonts.length > 0 && fonts.every(font => font.status === 'loaded');
+}), 'Shared catalog symbols decoded');
 await visit('/world', 'Residents', 9000);
 await visit('/explorer', 'Ki ledger');
 await visit('/market', 'Listings');

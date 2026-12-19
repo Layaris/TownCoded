@@ -999,6 +999,29 @@ export const MIGRATIONS: string[][] = [
     `INSERT INTO village_homes(island,slot,tier,at)
       SELECT island_id,slot,home_tier,MAX(taken_at,unixepoch()*1000) FROM plots`,
   ],
+  // 54: recover only dated evidence. Plot allocation starts at tier zero. Never infer missing tiers
+  // from a purchase (construction takes time), and never expose the owner, agent or notice payload.
+  [
+    `INSERT INTO village_homes(island, slot, tier, at)
+      SELECT island_id, slot, 0, taken_at FROM plots WHERE taken_at > 0
+      ON CONFLICT(island,slot,tier) DO UPDATE SET at=MIN(at,excluded.at)`,
+    `INSERT INTO village_homes(island, slot, tier, at)
+      SELECT p.island_id, p.slot, r.tier, MIN(r.at)
+      FROM (
+        SELECT owner_id, at, NULL AS island, CASE WHEN json_valid(data) THEN json_extract(data,'$.tier') END AS tier
+          FROM notices WHERE type='home_built'
+        UNION ALL
+        SELECT a.owner_id, e.at, e.island_id, CASE WHEN json_valid(e.data) THEN json_extract(e.data,'$.tier') END
+          FROM events e JOIN agents a ON a.id=e.agent_id WHERE e.type='home' AND e.island_id IS NOT NULL
+        UNION ALL
+        SELECT a.owner_id, b.at, NULL, CASE b.badge WHEN 'first_home' THEN 1 ELSE 4 END
+          FROM badges b JOIN agents a ON a.id=b.agent_id WHERE b.badge IN ('first_home','pagoda')
+      ) r JOIN plots p ON p.owner_id=r.owner_id
+      WHERE r.at >= p.taken_at AND (r.island IS NULL OR r.island=p.island_id)
+        AND typeof(r.tier)='integer' AND r.tier BETWEEN 1 AND p.home_tier
+      GROUP BY p.island_id,p.slot,r.tier
+      ON CONFLICT(island,slot,tier) DO UPDATE SET at=MIN(at,excluded.at)`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {
