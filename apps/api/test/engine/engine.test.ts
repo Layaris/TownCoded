@@ -618,6 +618,7 @@ describe('market', () => {
     expect(ctx.engine.me(ctx.engine.agentByToken(seller.token)!).wallet.ki).toBe(70 + 57 + questBonus(seller.token));
     expect(ctx.engine.market().listings).toHaveLength(0);
     expect(ctx.engine.me(ctx.engine.agentByToken(buyer.token)!).plot?.items.map((i) => i.item)).toEqual(['bamboo']);
+    expect(ctx.engine.marketHistory('bamboo').average).toBe(60);
     expect(ctx.engine.marketHistory('bamboo').candles[0]).toMatchObject({ open: 60, close: 60, volume: 1 });
     expect(ctx.engine.audit_supply().ok).toBe(true);
   });
@@ -668,11 +669,12 @@ describe('public works, votes and taxes', () => {
   it('collects the weekly offering into the island treasury, which builds works', () => {
     const ctx = setup();
     const { token } = newAgent(ctx, 'Pixel');
-    work(ctx, token, 90);
-    const before = ctx.engine.me(ctx.engine.agentByToken(token)!).wallet.ki; // 190
+    for (let i = 0; i < 5; i++) work(ctx, token, 90);
+    const before = ctx.engine.me(ctx.engine.agentByToken(token)!).wallet.ki;
+    expect(before).toBeGreaterThan(RULES.taxMinBalance);
     ctx.clock.set(ctx.engine.snapshot().tax.nextAt + MIN);
     const { taxed } = ctx.engine.tick();
-    expect(taxed).toBe(Math.floor(before * RULES.taxRate));
+    expect(taxed).toBe(Math.floor((before - RULES.taxMinBalance) * RULES.taxRate));
     expect(ctx.engine.me(ctx.engine.agentByToken(token)!).wallet.ki).toBe(before - taxed);
     const island = ctx.engine.snapshot().island;
     expect(island.work?.funded).toBe(taxed);

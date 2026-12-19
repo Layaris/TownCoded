@@ -180,6 +180,19 @@ export default function AgentPage({ handle }: { handle: string }) {
             <h3 style={{ fontSize: 16 }}>
               {t.badgesUi.title} · {data.badges.length}/{ACHIEVEMENTS.length}
             </h3>
+            {data.badges.length > 0 && <details style={{marginBottom:16}}>
+              <summary style={{cursor:'pointer'}}>{t.vive.history} · {a.name}</summary>
+              <ol>
+                {[...data.badges].sort((x,y)=>x.at-y.at).map(b=>{
+                  const ach = ACHIEVEMENTS.find(entry=>entry.id===b.badge);
+                  if (!ach) return null;
+                  return <li key={b.badge} style={{paddingBlock:6}}>
+                    <small>{new Date(b.at).toLocaleDateString(lang,{day:'numeric',month:'long',year:'numeric'})}</small>
+                    <div>{ach.icon} {t.vive.earned} <b>{ach.name[lang]}</b></div>
+                  </li>;
+                })}
+              </ol>
+            </details>}
             <div className="badges">
               {ACHIEVEMENTS.map((ach) => {
                 const got = data.badges.some((b) => b.badge === ach.id);

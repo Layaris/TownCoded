@@ -50,6 +50,10 @@ export default function WorldPage({ island }: { island: number }) {
     setMapTarget(null);
     setCamera({ view: next });
   };
+  const [quiet, setQuiet] = useState(false);
+  const [quality, setQuality] = useState(() => {
+    try { return localStorage.getItem('tc_quality') || 'auto'; } catch { return 'auto'; }
+  });
   const className = detailedGraphics ? 'world-page diorama-look' : 'world-page';
   const chat = detailedGraphics ? <ChatDock inToolbar /> : undefined;
   const [sound, setSound] = useState(false);
@@ -187,7 +191,7 @@ export default function WorldPage({ island }: { island: number }) {
   }).format(clockTime);
 
   return (
-    <div className={className} data-sky={night >= 0.85 ? 'night' : night > 0 ? 'twilight' : 'day'} data-weather={previewWeatherKind(preview) ?? sky.weather?.kind}>
+    <div className={className} data-quiet={quiet} data-sky={night >= 0.85 ? 'night' : night > 0 ? 'twilight' : 'day'} data-weather={previewWeatherKind(preview) ?? sky.weather?.kind}>
       <div className="world-canvas">
         <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
           <WorldScene
@@ -208,6 +212,7 @@ export default function WorldPage({ island }: { island: number }) {
             timeMode={sky.mode}
             weather={sky.weather}
             onLantern={(id) => setLanternFocus(id)}
+            quality={quality}
             paused={inside != null || playOpen || lanternFocus !== undefined}
           />
         </Suspense>
@@ -221,7 +226,9 @@ export default function WorldPage({ island }: { island: number }) {
           <div className="diorama-tools" role="group" aria-label={t.world.cameraViews}>
             <button type="button" aria-pressed={view === 'panorama' && !selected && !mapTarget} onClick={() => chooseView('panorama')}>{t.world.panorama}</button>
             <button type="button" aria-pressed={view === 'houses' && !mapTarget} onClick={() => chooseView('houses')}>{t.world.houses}</button>
+            <button onClick={()=>setQuiet(true)}>{t.vive.photo}</button>
           </div>
+          {quiet && <button className="btn exit-quiet" onClick={()=>setQuiet(false)}>{t.vive.exit} ×</button>}
         </>
       )}
       {!detailedGraphics && <ChatDock />}
@@ -255,6 +262,12 @@ export default function WorldPage({ island }: { island: number }) {
             <span className="hud-pill panel" title={t.world.season}>
               {SEASON_ICON[world.season.theme]} <span className="lbl">{world.season.number} · ×{world.season.multiplier}</span>
             </span>
+            <select className="hud-pill panel quality-select" aria-label={t.vive.graphics} value={quality}
+              onChange={e=>{setQuality(e.target.value); try {localStorage.setItem('tc_quality',e.target.value);} catch { /* private browsing */ }}}>
+              <option value="auto">3D · Auto</option>
+              <option value="lite">3D · {t.vive.lite}</option>
+              <option value="high">3D · {t.vive.high}</option>
+            </select>
             <button className="hud-pill panel btn" onClick={() => setModal('online')} title={t.world[status]} aria-label={t.online.title}>
               <span className={`live-dot ${status}`} /> {online ?? '·'} <span className="lbl">{t.online.short}</span>
             </button>
@@ -987,17 +1000,17 @@ function EventModal({ event, spirit, onClose }: { event: IslandEvent; spirit: st
 /** Last week's island cup winner (shown only once there is one: it needs two islands with residents). */
 function CupChip() {
   const { t } = useLang();
-  const [cup, setCup] = useState<{ cup: { winner: number } | null; prize: number } | null>(null);
+  const [cup, setCup] = useState<{ cup: { winner: number; winners?: number[] } | null; prize: number } | null>(null);
   useEffect(() => {
     api
-      .get<{ cup: { winner: number } | null; prize: number }>('/islands/cup')
+      .get<{ cup: { winner: number; winners?: number[] } | null; prize: number }>('/islands/cup')
       .then(setCup)
       .catch(() => setCup(null));
   }, []);
   if (!cup?.cup) return null;
   return (
     <span className="chip">
-      {t.cupUi.chip(islandName(cup.cup.winner))}
+      {t.cupUi.chip((cup.cup.winners ?? [cup.cup.winner]).map(id => islandName(id)).join(" · "))}
       <Hint text={t.hintsUi.cup(cup.prize)} />
     </span>
   );

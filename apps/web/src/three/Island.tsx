@@ -663,7 +663,15 @@ function GuestFamiliars({ slot, ry, guests, showLabel }: { slot: number; ry: num
 
 /** Pets grow: small as babies, full size as adults. Rare ones shine (the moon rabbit glows at night). */
 function Pet({ id, home, age, night = 0, rare = null }: { id: string; home: THREE.Vector3; age: number; night?: number; rare?: string | null }) {
-  const growth = age < RULES.petYoungDays ? 0.6 : age < RULES.petAdultDays ? 0.8 : 1;
+  const growth = .6 + .2 * Math.min(1, age / RULES.petYoungDays)
+    + .2 * THREE.MathUtils.clamp((age - RULES.petYoungDays) / (RULES.petAdultDays - RULES.petYoungDays), 0, 1);
+  const reduced = useReducedMotion();
+  const affection = useRef(0);
+  const rabbit = id.includes('rabbit');
+  const cat = id === 'neko' || id === 'red_panda';
+  const lively = id === 'shiba' || rabbit;
+  const personality = Math.abs(Math.sin(home.x * 23 + home.z * 17));
+  const speed = (lively ? 1.45 : cat ? .76 : 1) * (.8 + personality*.4);
   const ref = useRef<THREE.Group>(null);
   const st = useRef({ goal: home.clone(), pos: home.clone(), next: 0, phase: Math.random() * 10 });
   const movingRef = useRef(false);
@@ -673,10 +681,16 @@ function Pet({ id, home, age, night = 0, rare = null }: { id: string; home: THRE
     if (!g) return;
     const s = st.current;
     const t = performance.now() / 1000;
-    if (t > s.next) {
+    const joy = Math.max(0,affection.current-t);
+    const resting = reduced || (night > .68 && !joy && !id.includes('moon') && !id.includes('kitsune'));
+    if (resting) {
+      s.goal.copy(home);
+      s.next = 0;
+      if (reduced) s.pos.copy(home);
+    } else if (t > s.next) {
       const a = Math.random() * Math.PI * 2;
       s.goal.set(home.x + Math.cos(a) * 1.4, 0, home.z + Math.sin(a) * 1.4);
-      s.next = t + 3 + Math.random() * 5;
+      s.next = t + (3 + Math.random() * 5) / speed;
     }
     const dx = s.goal.x - s.pos.x;
     const dz = s.goal.z - s.pos.z;
@@ -684,16 +698,23 @@ function Pet({ id, home, age, night = 0, rare = null }: { id: string; home: THRE
     const moving = d > 0.05;
     movingRef.current = moving;
     if (moving) {
-      const step = Math.min(d, 1.1 * Math.min(dt, 0.1));
+      const step = Math.min(d, speed * Math.min(dt, 0.1));
       s.pos.x += (dx / d) * step;
       s.pos.z += (dz / d) * step;
       g.rotation.y = Math.atan2(dx, dz);
     }
-    const hop = moving ? Math.abs(Math.sin((t + s.phase) * 9)) * 0.12 : 0;
-    g.position.set(s.pos.x, (flying ? 0.9 + Math.sin(t * 2 + s.phase) * 0.15 : 0) + hop, s.pos.z);
+    const hop = joy ? .32*Math.abs(Math.sin(joy*8)) : moving ? Math.abs(Math.sin((t+s.phase)*speed*7))*(rabbit?.25:cat?.035:.085) : 0;
+    const sleep = resting && !moving && !reduced;
+    g.scale.y = THREE.MathUtils.damp(g.scale.y,sleep ? .76 + Math.sin(t*2+s.phase)*.025 : 1,5,dt);
+    g.rotation.z = joy ? Math.sin(joy*16)*.12 : 0;
+    g.position.set(s.pos.x, (flying && !resting ? 0.9 + Math.sin(t * 2 + s.phase) * 0.15 : 0) + hop, s.pos.z);
   });
   return (
-    <group ref={ref}>
+    <group ref={ref} onClick={e=>{
+      if (e.delta > 5 || reduced) return;
+      e.stopPropagation();
+      affection.current = performance.now()/1000 + Math.PI/4;
+    }}>
       <Vox model={`pet:${id}`} parts={() => petParts(id)} moving={movingRef} scale={growth} />
       {rare && <Sparkles count={8} scale={[0.9, 0.9, 0.9]} position={[0, 0.4, 0]} size={2.5} speed={0.4} color={rare === 'legendary' ? '#e9ecff' : '#ffd166'} />}
       {id === 'moon_rabbit' && night > 0.2 && (

@@ -630,7 +630,8 @@ describe('19 · the cloud setup waits for the new key itself', () => {
     ctx.engine.signal(ctx.engine.agentByToken(fresh.token)!, { status: 'start' }, 'job2');
     ctx.clock.advance(MIN);
     ctx.engine.signal(ctx.engine.agentByToken(fresh.token)!, { status: 'end' }, 'job2');
-    expect(keyOf(fresh.id).signalAt).toBe(ctx.clock.now() - MIN);
+    expect(keyOf(fresh.id).signalAt).toBe(ctx.clock.now());
+    expect(keyOf(old.id).signalAt).toBe(ctx.clock.now() - MIN);
   });
 });
 

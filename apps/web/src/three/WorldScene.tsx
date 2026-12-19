@@ -1,3 +1,4 @@
+import { CoastalFlock } from './CoastalFlock';
 import { useCompact } from '../useCompact';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
@@ -37,6 +38,7 @@ export interface SceneProps {
   lang: 'en' | 'it';
   /** Stop drawing the island (a home is open on top): saves the phone's GPU for the room. */
   paused?: boolean;
+  quality?: string;
   /** Whose clock and weather draw the sky: the viewer's own (default) or the town's. */
   timeMode?: TimeMode;
   weather?: Weather | null;
@@ -115,7 +117,16 @@ export function WorldScene(props: SceneProps) {
   // iPhone drops the WebGL context of an installed app sent to the background or short on memory, and
   // rarely gives it back: the island then shows only its empty backdrop. A new Canvas gets a new context.
   const [generation, setGeneration] = useState(0);
-  const lightweight = useCompact(860);
+  const compact = useCompact(860);
+  const [hidden, setHidden] = useState(document.hidden);
+  const [slow, setSlow] = useState(false);
+  const lite = props.quality === 'lite' || (props.quality !== 'high' && slow);
+  const lightweight = lite || (props.quality !== 'high' && compact);
+  useEffect(() => {
+    const update = () => setHidden(document.hidden);
+    document.addEventListener('visibilitychange', update);
+    return () => document.removeEventListener('visibilitychange', update);
+  }, []);
   const lost = useRef(false);
   const revive = useCallback(() => {
     if (!lost.current || document.visibilityState !== 'visible') return;
@@ -142,14 +153,15 @@ export function WorldScene(props: SceneProps) {
             setTimeout(revive, 1200);
           }, { once: true });
         }}
-        shadows={{ type: THREE.PCFShadowMap }}
-        dpr={[1, lightweight ? 1.40 : 1.75]}
+        shadows={lite ? false : { type: THREE.PCFShadowMap }}
+        dpr={lite ? 1 : [1, lightweight ? 1.40 : 1.75]}
         camera={{ fov: 38, position: props.mode === 'preview' ? [34, 20, 34] : [30, 24, 30], near: 0.5, far: 600 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
-        frameloop={props.paused ? 'never' : 'always'}
+        frameloop={props.paused || hidden ? 'never' : 'always'}
         onPointerMissed={() => props.onSelect?.(null)}
       >
         <Suspense fallback={null}>
+          {!hidden && !props.paused && !lite && props.quality !== 'high' && <FrameMeter onSlow={setSlow}/>}
           <SceneContent {...props} lightweight={lightweight} />
         </Suspense>
       </Canvas>
@@ -238,10 +250,22 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
   }, [world.feed]);
   const liveParties = parties.filter((p) => p.until > now - clockOffset);
 
+  // Stagger short outings by home. These visual routines never send a work signal.
+  const outing = Math.floor(now / 90000);
+  const destination = hour < 11 ? 'well' : hour < 15 ? 'ramen_alley' : hour < 18 ? 'notice_board' : 'onsen';
+  const calm = useReducedMotion();
   const shown = useMemo(() => {
     const out = placed.map((p) => {
       const slot = p.agent.ownerTag ? slotByTag.get(p.agent.ownerTag) : undefined;
       const goesIn = asleep && slot !== undefined && (p.agent.status === 'home' || p.agent.status === 'sleeping');
+      if (!goesIn && !calm && mode === 'full' && p.agent.status === 'home' && slot !== undefined &&
+          (slot + outing) % 5 === 0 && world.island.completed.includes(destination)) {
+        const place = WORK_PLACES[destination]!;
+        const face = new THREE.Vector3(place.x,0,place.z);
+        const stop = face.clone().normalize().multiplyScalar(Math.max(2, face.length()-2.3));
+        stop.applyAxisAngle(new THREE.Vector3(0,1,0), ((slot%7)-3)*.09);
+        return { ...p, target:stop, wander:null, lookAt:face, inside:false };
+      }
       return goesIn ? { ...p, target: plotToWorld(slot!, 0, -0.35), wander: null as Placed['wander'], inside: true } : { ...p, inside: false };
     });
     // The nearest idle spirits (even sleepy ones: fireworks wake the neighbours) gather around and cheer.
@@ -261,7 +285,7 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [placed, slotByTag, asleep, liveParties.map((p) => p.id).join(',')]);
+  }, [placed, slotByTag, asleep, outing, destination, calm, mode, liveParties.map((p) => p.id).join(',')]);
   // The first spirit of each human names its plot; windows light up while any of them works.
   // Visual preview: ?workshops=1 shows every trade and level on the plots (looks only, nothing is saved).
   const previewShops = preview.get('workshops') === '1';
@@ -308,7 +332,7 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
   }, [focusTag, world.plots]);
   const tallHouse = world.plots.some((p) => p.slot === houseSlot && p.home >= 4);
   const houseView = detailedGraphics && full && framing?.view === 'houses';
-  const spiritFocus = selected ? placed.find((p) => p.agent.handle === selected)?.target ?? null : landmarkFocus;
+  const spiritFocus = selected ? shown.find((p) => p.agent.handle === selected)?.target ?? null : landmarkFocus;
   const others = world.islands.filter((i) => i.id !== world.island.id);
   const waitingCount = world.agents.filter((a) => a.status === 'waiting').length;
 
@@ -371,6 +395,7 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
       {liveParties.map((p) => (
         <Fireworks key={p.id} at={p.at} until={p.until} night={night} />
       ))}
+      {full && !lightweight && night < .3 && weather?.kind !== 'storm' && <CoastalFlock reach={reach} />}
       <WeatherFx weather={weather} season={season} night={night} reach={reach} compact={lightweight} />
       {detailedGraphics && full && night > .46 && !world.raid && weather?.kind !== 'storm' &&
         <EveningSpirits reach={reach} night={night} seed={`isle-${world.island.id}`} />}
@@ -502,4 +527,21 @@ function CameraRig({ mode, framing, focus, focusId, mapFocus, rings, houseSlot, 
       }}
     />
   );
+}
+
+// Ignore warm-up, tab switches and isolated long frames. Downshift once per visit.
+function FrameMeter({onSlow}: {onSlow:(value:boolean)=>void}) {
+  const meter = useRef({elapsed:0, frames:0, slow:0, warm:true});
+  useFrame((_,dt) => {
+    const m = meter.current;
+    if (dt > 1) return;
+    m.elapsed += dt;
+    m.frames++;
+    if (m.elapsed < 3) return;
+    m.slow = !m.warm && m.frames / m.elapsed < 24 ? m.slow+1 : 0;
+    m.warm = false;
+    m.elapsed = m.frames = 0;
+    if (m.slow >= 2) onSlow(true);
+  });
+  return null;
 }

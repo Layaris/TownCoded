@@ -15,13 +15,13 @@ export function GardenPreview({
   resident,
 }: {
   plot: PlotView;
-  item: string;
+  item: string | null;
   spot: number;
   season: SeasonTheme;
   resident?: Resident;
 }) {
   const place = plotPlacement(plot.slot);
-  const preview = { ...plot, decor: [...plot.decor.filter((d) => d.spot !== spot), { item, spot, age: 0, serial: null }] };
+  const preview = item == null ? plot : { ...plot, decor: [...plot.decor.filter((d) => d.spot !== spot), { item, spot, age: 0, serial: null }] };
   return (
     <Canvas dpr={[1, 1.5]} camera={{ position: [5, 5, 8], fov: 40 }}>
       {detailedGraphics ? <PreviewLighting /> : (

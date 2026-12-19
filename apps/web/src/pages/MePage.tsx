@@ -1,3 +1,4 @@
+import { Today } from '../components/Today';
 import { GameIcon } from '../components/GameIcon';
 import { askConfirm } from '../components/ConfirmHost';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
@@ -168,7 +169,7 @@ export default function MePage() {
       <div className="stack">
         {session.agents[0] && <AwaySummary handle={session.agents[0].handle} />}
         {session.agents.map((a, i) => (
-          <AgentCard key={a.handle} agent={a} onChange={load} gift={i === 0} plotIsland={session.plot?.island ?? null}
+          <AgentCard session={session} key={a.handle} agent={a} onChange={load} gift={i === 0} plotIsland={session.plot?.island ?? null}
             inbox={i === 0 ? <Inbox config={cfg} notifyTasks={session.notifyTasks} prefs={session.notifyPrefs} /> : null} />
         ))}
       </div>
@@ -176,7 +177,7 @@ export default function MePage() {
   );
 }
 
-function AgentCard({ agent, onChange, gift, inbox, plotIsland = null }: { agent: SessionInfo['agents'][number]; onChange: () => void; gift: boolean; inbox: ReactNode; plotIsland?: number | null }) {
+function AgentCard({ session, agent, onChange, gift, inbox, plotIsland = null }: { session: SessionInfo; agent: SessionInfo['agents'][number]; onChange: () => void; gift: boolean; inbox: ReactNode; plotIsland?: number | null }) {
   const { t, lang } = useLang();
   const [name, setName] = useState(agent.name);
   const [editingLook, setEditingLook] = useState(false);
@@ -191,6 +192,15 @@ function AgentCard({ agent, onChange, gift, inbox, plotIsland = null }: { agent:
   const [showForge, setShowForge] = useState(false);
   const [showPlot, setShowPlot] = useState(false);
   const rank = RANKS[agent.level]!;
+  function go(step: string) {
+    const route = ({market:'/market',clan:'/clans',first_task:'/connect',greet:'/world/'+(plotIsland ?? 1)} as Record<string,string>)[step];
+    if (route) return navigate(route);
+    const id = step === 'home' ? 'shop' : step === 'play' ? 'play' : 'plot';
+    if (id === 'shop') setShowShop(true);
+    else if (id === 'play') setShowPlay(true);
+    else setShowPlot(true);
+    requestAnimationFrame(()=>document.getElementById(id+'-'+agent.handle)?.scrollIntoView({block:'start'}));
+  }
 
   const run = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -204,6 +214,7 @@ function AgentCard({ agent, onChange, gift, inbox, plotIsland = null }: { agent:
 
   return (
     <article className="spirit-desk">
+      {gift && !agent.revoked && <Today session={session} agent={agent} go={go} />}
       <header className="panel card spirit-desk-header">
         <div className="avatar-stage">
           <Suspense fallback={null}>
@@ -330,8 +341,8 @@ function AgentCard({ agent, onChange, gift, inbox, plotIsland = null }: { agent:
           </div>
         )}
         {(agent.amulet ?? 0) > 0 && <span className="chip">{t.familiar.amulet(agent.amulet!)}</span>}
-        {!agent.revoked && <StarterPanel handle={agent.handle} onChange={onChange} />}
-        {showShop && <ShopPanel agent={agent} wearing={{ outfit: agent.outfit, head: agent.head, accessory: agent.accessory, aura: agent.aura ?? null, trail: agent.trail ?? null }} onChange={onChange} />}
+        {!agent.revoked && <StarterPanel go={go} handle={agent.handle} onChange={onChange} />}
+        {showShop && <div id={`shop-${agent.handle}`}><ShopPanel agent={agent} wearing={{ outfit: agent.outfit, head: agent.head, accessory: agent.accessory, aura: agent.aura ?? null, trail: agent.trail ?? null }} onChange={onChange} /></div>}
         {showPlot && (
           <div id={`plot-${agent.handle}`}>
             <PlotPanel handle={agent.handle} onChange={onChange} />

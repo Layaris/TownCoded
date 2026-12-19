@@ -245,3 +245,7 @@ body:has(.diorama-look) .island-chat-dock.chat-dock-guest { height: auto; }
   .diorama-look .topnav button.hud-pill { min-width: 40px; min-height: 36px; }
   .diorama-tools button { min-height: 37px; }
 }
+.world-page .quality-select {flex:none;cursor:pointer;font-size:12px;min-height:34px}
+.quality-select option {color:#203743;background:#fffaee}
+.world-page[data-quiet=true] > :not(.world-canvas,.exit-quiet,.modal-backdrop,[role=dialog]) {display:none!important}
+.world-page .exit-quiet {position:absolute;top:calc(12px + env(safe-area-inset-top));right:14px;z-index:30;opacity:.8}

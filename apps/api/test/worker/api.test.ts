@@ -446,21 +446,28 @@ describe('explorer and world', () => {
   });
 
   it('pushes snapshots to WebSocket viewers when something changes', async () => {
-    const res = await req('/api/v1/live?island=1', { headers: { upgrade: 'websocket' } });
+    // A new resident may land on any island. Subscribe to theirs and observe a real status change.
+    const { token, handle } = await registerAndClaim('Broadcast', 'copilot');
+    const headers = { authorization: `Bearer ${token}` };
+    const me = await (await req('/api/v1/me', { headers })).json() as { plot: { island: number } };
+    const res = await req(`/api/v1/live?island=${me.plot.island}`, { headers: { upgrade: 'websocket' } });
     expect(res.status).toBe(101);
     const ws = res.webSocket!;
-    const messages: { type: string; data: { version: number } }[] = [];
+    const messages: { type: string; data: { version: number; agents: { handle: string; status: string }[] } }[] = [];
     ws.accept();
-    ws.addEventListener('message', (e) => messages.push(JSON.parse(e.data as string)));
-    await new Promise((r) => setTimeout(r, 50));
-    expect(messages[0]?.type).toBe('snapshot');
-    const v0 = messages[0]!.data.version;
-    await registerAndClaim('Broadcast', 'copilot');
-    await runDurableObjectAlarm(env.WORLD.get(env.WORLD.idFromName('world')));
-    await new Promise((r) => setTimeout(r, 50));
-    expect(messages.length).toBeGreaterThan(1);
-    expect(messages.at(-1)!.data.version).toBeGreaterThan(v0);
-    ws.close();
+    try {
+      ws.addEventListener('message', (e) => messages.push(JSON.parse(e.data as string)));
+      await expect.poll(() => messages[0]?.type).toBe('snapshot');
+      const v0 = messages[0]!.data.version;
+      const started = await req('/api/v1/signals', { method:'POST', headers, json:{status:'start'} });
+      expect(started.status).toBe(200);
+      await runDurableObjectAlarm(env.WORLD.get(env.WORLD.idFromName('world')));
+      await expect.poll(() => messages.some(m => m.type === 'snapshot' && m.data.version > v0 &&
+        m.data.agents.some(a => a.handle === handle && a.status === 'working'))).toBe(true);
+    } finally {
+      ws.close();
+      await req('/api/v1/signals', { method:'POST', headers, json:{status:'end'} });
+    }
   });
 
   it('cheers are limited per viewer', async () => {

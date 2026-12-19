@@ -15,7 +15,9 @@ export function ShopPreview({ item, agent, close }: { item: string; agent: Agent
   const { theme } = useTheme();
   const effect = def.slot === 'aura' || def.slot === 'trail';
   const [night, setNight] = useState(theme === 'dark');
-  const garden = def.slot === 'decor' || def.slot === 'pet';
+  const [compare, setCompare] = useState(false);
+  const home = def.slot === 'home';
+  const garden = home || def.slot === 'decor' || def.slot === 'pet';
   const [world, setWorld] = useState<WorldSnapshot | null>(null);
   const [failed, setFailed] = useState(false);
   const [spot, setSpot] = useState(0);
@@ -41,6 +43,9 @@ export function ShopPreview({ item, agent, close }: { item: string; agent: Agent
   const plot = world?.plots.find((p) => p.ownerTag === agent.ownerTag);
   return (
     <Modal title={def.name[lang]} onClose={close}>
+      <button className="btn small" aria-pressed={compare} onClick={()=>setCompare(!compare)}>
+        {compare ? def.name[lang] : t.vive.compare}
+      </button>
       <Suspense fallback={<p>{t.common.loading}</p>}>
         <div className={effect ? 'effect-preview' : 'shop-preview-stage'} data-light={effect && night ? 'night' : 'day'}>
           {effect && (
@@ -57,18 +62,18 @@ export function ShopPreview({ item, agent, close }: { item: string; agent: Agent
             <Avatar
               look={agent.look}
               level={agent.level}
-              outfit={def.slot === 'outfit' ? item : agent.outfit}
-              accessory={def.slot === 'accessory' ? item : agent.accessory}
-              head={def.slot === 'head' ? item : agent.head}
-              aura={def.slot === 'aura' ? item : effect ? null : agent.aura}
-              trail={def.slot === 'trail' ? item : effect ? null : agent.trail}
+              outfit={compare ? agent.outfit : def.slot === 'outfit' ? item : agent.outfit}
+              accessory={compare ? agent.accessory : def.slot === 'accessory' ? item : agent.accessory}
+              head={compare ? agent.head : def.slot === 'head' ? item : agent.head}
+              aura={compare ? agent.aura : def.slot === 'aura' ? item : effect ? null : agent.aura}
+              trail={compare ? agent.trail : def.slot === 'trail' ? item : effect ? null : agent.trail}
               effectStudio={effect}
               night={effect && night}
             />
           ) : world && plot ? (
             <Garden
-              plot={plot}
-              item={item}
+              plot={home && !compare ? { ...plot, home: def.tier ?? Math.max(5,plot.home+1), build:null } : plot}
+              item={home || compare ? null : item}
               spot={spot}
               season={world.season.theme}
               resident={{ name: agent.name, handle: agent.handle, working: false, atHome: true, workshop: agent.workshop }}
@@ -77,7 +82,7 @@ export function ShopPreview({ item, agent, close }: { item: string; agent: Agent
             <p>{failed ? t.common.error : world || agent.island == null ? t.life.noPlot : t.common.loading}</p>
           )}
         </div>
-        {garden && plot && (
+        {garden && !home && !compare && plot && (
           <label>
             {t.life.spot}{' '}
             <select value={spot} onChange={(e) => setSpot(Number(e.target.value))}>
