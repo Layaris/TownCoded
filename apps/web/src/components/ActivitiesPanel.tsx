@@ -443,14 +443,17 @@ function AlbumGrid({ title, entries, album, prize }: { title: string; entries: r
       <div className="album-grid">
         {entries.map((e) => {
           const n = album[e.id] ?? 0;
+          const mystery = !n && FISH.some(f=>f.id===e.id);
+          const clue = [e.when?.theme && t.activities.seasons[e.when.theme],e.when?.night && t.activities.night,
+            e.when?.rain && t.activities.rain].filter(Boolean).join(' · ') || t.atlas.any;
           return (
-            <div key={e.id} className={`album-cell${n ? '' : ' missing'}`} title={n ? e.name[lang] : '???'}>
+            <div key={e.id} className={`album-cell${n ? '' : ' missing'}`} title={n ? e.name[lang] : mystery ? clue : '???'}>
               <span className="album-icon">
-                {n && detailedGraphics && ALBUM_ILLUSTRATIONS.has(e.id) ? (
-                  <img className="album-illustration" src={`${graphicsAssets}/immagini-album/${e.id}.png`} alt="" loading="lazy" />
+                {(n || mystery) && detailedGraphics && ALBUM_ILLUSTRATIONS.has(e.id) ? (
+                  <img className="album-illustration" style={mystery ? {filter:"brightness(0) opacity(.65)"}:undefined} src={`${graphicsAssets}/immagini-album/${e.id}.png`} alt="" loading="lazy" />
                 ) : n ? e.icon : '❔'}
               </span>
-              <span className="album-name">{n ? e.name[lang] : '???'}</span>
+              <span className="album-name">{n ? e.name[lang] : mystery ? clue : '???'}</span>
               {n > 0 && <span className="faint">×{n}</span>}
             </div>
           );

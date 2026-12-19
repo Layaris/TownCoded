@@ -15,6 +15,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-12-atlas',
+    date: '2026-12-12',
+    en: {
+      title: 'A treasure hunt on your island',
+      items: [
+        'Open the district map to chase three clues alone or with a friend on the same device. Every miss adds three seconds. No Ki required.',
+        'See local event times and the spirit tree in Calendar. The tree grows with public works and shines in the colour of the leading trade.',
+        'Find seasonal clues in your fish album and see the best catches in the island diary.',
+      ],
+    },
+    it: {
+      title: 'Caccia al tesoro sull’isola',
+      items: [
+        'Apri la mappa dei quartieri e segui gli indizi da solo o in due sullo stesso dispositivo. Ogni errore aggiunge tre secondi. Nessuna puntata in Ki.',
+        'Nel calendario trovi gli orari locali e l’albero spirituale. Cresce con le opere pubbliche e brilla del colore del mestiere dominante.',
+        'Gli indizi sono nell’album dei pesci e le migliori catture nella galleria del diario dell’isola.',
+      ],
+    },
+  },
+  {
     id: '2026-12-12-vive',
     date: '2026-12-12',
     en: {
