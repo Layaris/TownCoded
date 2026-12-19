@@ -8,6 +8,7 @@ import { ISLAND_R, PLAZA_R, PLOT_HALF, PLOT_RING_R, RINGS, islandReach, onPath, 
 import { glowTexture, seeded } from './voxel';
 import { graphicAsset } from './graphics';
 import { LanternPool, MachiyaWindows, lightShoji } from './MachiyaLight';
+import { fieldPaint, mapLawn } from './FieldPaint';
 import { IslandFalls } from './IslandFalls';
 import { applyRoofSnow, roofMaterials } from './RoofSnow';
 
@@ -131,7 +132,7 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
 
 const terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
 const botanicalMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
-const leafPalette = ['#92ab93','#97af93','#92a991','#9bb093','#96ab91','#9bb394'];
+const leafPalette = ['#96bd83','#99bf87','#99bd86','#a3c58e','#99bf85','#9cc58b'];
 const soilPalette = ['#88755f', '#927d65', '#9c876a', '#7d6b58'];
 const cliffPalette = ['#556479','#617184','#6a7b8c','#47596f','#788494','#516376','#6a7280'];
 
@@ -157,7 +158,8 @@ export function makeLand(seed: string, radius: number, depth: number, season: Se
   const ring = (fraction: number, y: number, shift: number, jitter = 0): THREE.Vector3[] =>
     coast.map(({a,d}) => new THREE.Vector3(Math.cos(a)*d*fraction+shift, y + (r()-.5)*jitter, Math.sin(a)*d*fraction+shift*.12));
   const greens = season === 'yuki' ? ['#d4dee4', '#d9e2e6', '#d6e7ea'] :
-    season === 'momiji' ? ['#b7ae89', '#bab383', '#c1b28a'] : leafPalette;
+    season === 'momiji' ? ['#cabe81', '#c9c77c', '#d3bd82'] :
+    season === 'matsuri' ? ['#89b67c','#83b685','#88b677','#90bc7d'] : leafPalette;
   const ledges = [
     { points: ring(1, 0, 0), colors: greens },
     { points: ring(1.002, -depth * .053, 0, depth * .046), colors: ['#7e8e82', '#7f8673', '#85947c'] },
@@ -370,21 +372,29 @@ function PlazaLights({ night }: { night: number }) {
   );
 }
 
-export function DioramaLand({ plots, paved, season, seed, night, rings = 0, winter = false }: {
-  plots: PlotView[]; paved: boolean; season: SeasonTheme; seed: string; night: number; rings?: number; winter?: boolean;
+export function DioramaLand({ plots, paved, season, seed, night, rings = 0, winter = false, lite = false }: {
+  plots: PlotView[]; paved: boolean; season: SeasonTheme; seed: string; night: number; rings?: number; winter?: boolean; lite?: boolean;
 }) {
   // The little sky islets float beyond the rings of land.
   const out = islandReach(rings) / ISLAND_R;
   const bank = useMemo(() => shoreline(ISLAND_R, seeded(seed)), [seed]);
   const outerRing = RINGS[Math.min(RINGS.length, rings) - 1];
   const surface = winter ? 'yuki' : season;
-  const land = useMemo(() => makeLand(seed, ISLAND_R, 9.7, surface), [seed, surface]);
+  const land = useMemo(() => {
+    const geometry = makeLand(seed, ISLAND_R, 9.7, surface);
+    mapLawn(geometry);
+    return geometry;
+  }, [seed, surface]);
+  const paint = useMemo(() => fieldPaint(seed, surface, plots, paved, lite), [seed, surface, plots, paved, lite]);
+  useEffect(() => () => paint.dispose(), [paint]);
   const paths = useMemo(() => makeDioramaPaths(plots, paved, seed),[seed,paved,plots]);
   useEffect(() => () => land.dispose(), [land]);
   useEffect(() => () => paths.dispose(), [paths]);
   return (
     <group name="Diorama Hanabira">
-      <mesh name="Scogliera e prato" geometry={land} material={terrainMaterial} receiveShadow />
+      <mesh name="Scogliera e prato" geometry={land} receiveShadow>
+        <meshStandardMaterial map={paint} vertexColors roughness={.94}/>
+      </mesh>
       <mesh name="Sentieri e pietre dei lotti" geometry={paths} material={botanicalMaterial} receiveShadow />
       <PlazaLights night={night} />
       {surface !== 'yuki' && <Meadow seed={seed} season={surface} />}

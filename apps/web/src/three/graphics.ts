@@ -43,6 +43,7 @@ const names = new Set([
   'decorazioni/album_cabinet',
   'decorazioni/album_kennel',
   'catalogo/home_0',
+  'catalogo/home_1',
   'catalogo/home_2',
   'catalogo/home_3',
   'catalogo/home_4',
@@ -149,6 +150,7 @@ const names = new Set([
   'ambiente/round_tree',
   'ambiente/maple_autumn',
   'ambiente/snow_pine',
+  'ambiente/snow_rowan',
   'ambiente/sky_islet',
   'ambiente/island_ring_2',
   'ambiente/island_ring_3',
@@ -199,6 +201,10 @@ const names = new Set([
 // Static assets are cached as immutable, so revised geometry gets a new URL.
 const revisedGraphics: Readonly<Record<string, string | undefined>> = {
   'abiti/haori': 'abiti/haori-v2',
+  'ambiente/pine': 'ambiente/pine-v2',
+  'ambiente/round_tree': 'ambiente/round_tree-v2',
+  'ambiente/snow_pine': 'ambiente/snow_pine-v2',
+  'ambiente/maple_autumn': 'ambiente/maple_autumn-v2',
   'catalogo/home_2': 'catalogo/home_2-v2',
   'catalogo/home_3': 'catalogo/home_3-v3',
   'catalogo/home_4': 'catalogo/home_4-v2',
@@ -233,6 +239,7 @@ const aliases: Readonly<Record<string, string | undefined>> = {
   'decor:album_cabinet': 'decorazioni/album_cabinet',
   'decor:album_kennel': 'decorazioni/album_kennel',
   'tree:pine:yuki': 'ambiente/snow_pine',
+  'tree:round:yuki': 'ambiente/snow_rowan',
   'tree:round:momiji': 'ambiente/maple_autumn',
   'tree:pine': 'ambiente/pine',
   'tree:round': 'ambiente/round_tree',
@@ -276,6 +283,7 @@ export function replacementFor(model: string) {
 const accentMaterials: Readonly<Record<string, readonly string[] | undefined>> = {
   banner: ['#8e829c'],
   sign: ['#cb8a8a'],
+  'home:1': ['kaya-dye'],
   'home:3': ['#a7675c', '#ba5948', '#aa6658'],
   'home:4': ['#ba5948'],
   'familiar:cat': ['#e6d8c1', '#8b909b'],

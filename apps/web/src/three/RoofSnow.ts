@@ -11,7 +11,7 @@ export function roofMaterials(scene: Group) {
   scene.traverse(part => {
     if (!(part instanceof Mesh) || !(part.material instanceof MeshStandardMaterial)) return;
     const name = part.name.replaceAll('_', ' ');
-    if (roofPart.test(name)) roof.add(part.material);
+    if (roofPart.test(name) || part.material.name === 'kaya-straw') roof.add(part.material);
   });
   knownRoofs.set(scene, roof);
   return roof;

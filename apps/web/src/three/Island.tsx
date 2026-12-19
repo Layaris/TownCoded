@@ -82,14 +82,14 @@ export function Island({ fair, residents, ascension, rings = 0, plots, completed
   const done = useMemo(() => new Set(completed), [completed]);
   const surface = snowy ? 'yuki' : season;
   const spirit = treeGrowth(completed, residents?.values() ?? []);
-  const plotKey = plots.map((p) => `${p.slot}:${p.color}`).join('|');
+  const plotKey = plots.map((p) => `${p.slot}:${p.color}:${p.home}`).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const stablePlots = useMemo(() => plots, [plotKey]);
 
   return (
     <group>
       {detailedGraphics
-        ? <DioramaLand season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} night={night} rings={rings} winter={snowy} />
+        ? <DioramaLand lite={lightweight} season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} night={night} rings={rings} winter={snowy} />
         : <Terrain season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} />}
       <RingLands rings={rings} season={surface} night={night} />
       {detailedGraphics && rings > 0 && <RingGardens rings={rings} season={surface} seed={seed} paved={done.has('stone_paths')} />}
@@ -98,9 +98,10 @@ export function Island({ fair, residents, ascension, rings = 0, plots, completed
         {spirit.level > 0 && <TreeLights count={spirit.level} color={spirit.color} night={night}/>}
       </group>
       {fair && <VillageFair trade={spirit.trade} fair={fair} works={done.size} night={night} accent={spirit.color}/>}
-      <Scenery season={season} seed={seed} />
+      <Scenery season={surface} seed={seed} />
       {plots.map((p) => (
         <Plot
+          inWorld
           key={p.slot}
           plot={p}
           economize={lightweight && p.ownerTag !== focusTag}
@@ -265,6 +266,7 @@ function useSimpleDecor(slot: number, enabled: boolean, center: THREE.Vector3, l
 }
 
 export function Plot({
+  inWorld = false,
   plot,
   economize = false,
   season,
@@ -276,6 +278,7 @@ export function Plot({
   snowy = false,
   guests = [],
 }: {
+  inWorld?: boolean;
   plot: PlotView;
   economize?: boolean;
   season: SeasonTheme;
@@ -289,7 +292,9 @@ export function Plot({
 }) {
   const place = plotPlacement(plot.slot);
   const home = plotToWorld(plot.slot, 0, -1.1);
-  const simple = useSimpleDecor(plot.slot, detailedGraphics, home, economize);
+  // Shop and garden previews recenter the plot. Its original world position
+  // is off camera there, even when the house fills the frame.
+  const simple = useSimpleDecor(plot.slot, detailedGraphics && inWorld, home, economize);
   const sign = plotToWorld(plot.slot, 1.9, 2.1);
   const petSpots = plot.decor.filter(d => d.spot < RULES.islet.firstSpot && ITEM_BY_ID.get(d.item)?.slot === 'pet');
   const pond = plot.decor.find(d => d.item === 'koi_pond' && d.spot < RULES.islet.firstSpot);
@@ -994,7 +999,7 @@ export function DistantIsland({ id, position, name, population, onClick, season,
         castShadow={false}
       />}
       <Html position={[0, detailedGraphics ? 4 : 9, 0]} center zIndexRange={[10, 0]}>
-        <button className="chip" style={{ cursor: 'pointer' }} onClick={onClick}>
+        <button className="chip" style={{ cursor: 'pointer', color: '#fff6df', background: '#203c4cee', borderColor: '#ebc782', boxShadow: '0 2px 6px #1b1b3238' }} onClick={onClick}>
           {name} · {population}
         </button>
       </Html>

@@ -1,0 +1,32 @@
+/* Let the pieces carry their own light. Retain the solid tile symbols on the flat fallback. */
+.bamboo-grid:has(.bamboo-scene canvas) {
+  box-shadow:
+    0 0 0 2px #d6a15d,
+    0 0 0 6px #512b23,
+    0 5px 0 6px #301c1c,
+    0 14px 17px -8px #2f161768;
+  margin-block: 10px 16px;
+}
+.bamboo-grid:has(.bamboo-scene canvas) button {
+  place-items: end;
+}
+.bamboo-grid:has(.bamboo-scene canvas) button span:not(:empty) {
+  margin: 0 6% 6% 0;
+  box-shadow:
+    0 0 0 1.5px #ffecb4,
+    0 2px 4px 1px #53251380;
+  font-size: clamp(14px, 3.3vw, 16px);
+}
+.bamboo-grid:has(.bamboo-scene canvas) button[data-seen='true'] {
+  background: radial-gradient(ellipse, transparent 36%, #ffb62b60 84%);
+  box-shadow:
+    inset 0 0 0 3px #be4411,
+    inset 0 0 0 5px #fff29a;
+}
+.bamboo-grid:has(.bamboo-scene canvas) button[data-seen='true'] span:not(:empty) {
+  background: #87291b;
+}
+.bamboo-grid:has(.bamboo-scene canvas) button:focus-visible {
+  outline: 3px solid #115680;
+  outline-offset: -6px;
+}

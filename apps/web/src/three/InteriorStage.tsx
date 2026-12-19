@@ -1,3 +1,5 @@
+import { LacquerPlinth } from './LacquerPlinth';
+import { RoomSky } from './RoomSky';
 import { ClanCourtyardModel } from './ClanCourtyardModel';
 import type { FurniturePose, HouseStyle } from '@towncoded/shared';
 import type { Shutter } from '../components/HomeStudio';
@@ -115,10 +117,10 @@ export function InteriorStage({
       >
         <Suspense fallback={null}>
           {shutter && <RoomShutter shutter={shutter} />}
-          {detailedGraphics && <color attach="background" args={[night ? '#344450' : '#cdd2c5']} />}
+          {detailedGraphics && (plan ? <color attach="background" args={[night ? '#344450' : '#cdd2c5']} /> : <RoomSky night={night}/>)}
           <hemisphereLight
             args={
-              night ? ['#c4d3f1', '#817b89', 0.9] : detailedGraphics ? ['#fff2dc', '#b2b9b1', 1.5] : ['#fff4e0', '#5f4d7a', 1.1]
+              night ? ['#c4d3f1', '#948b90', 1.14] : detailedGraphics ? ['#fff2dc', '#b2b9b1', 1.5] : ['#fff4e0', '#5f4d7a', 1.1]
             }
           />
           <directionalLight
@@ -161,9 +163,7 @@ export function InteriorStage({
             </mesh>;
           })}
           {inspect!=null && <group position={[0,.38,1.45]}>
-            <mesh position-y={-.16}><cylinderGeometry args={[.61,.7,.44,28]}/><meshStandardMaterial color="#426a66"/></mesh>
-            <mesh position-y={.09}><cylinderGeometry args={[.65,.65,.10,28]}/><meshStandardMaterial color="#d6a456"/></mesh>
-            <mesh position-y={.15}><cylinderGeometry args={[.61,.61,.04,28]}/><meshStandardMaterial color="#ffe4aa"/></mesh>
+            <group position-y={.17} scale={[.628,1.72,.628]}><LacquerPlinth/></group>
           </group>}
           {items.map((it) => {
             const pet = ITEM_BY_ID.get(it.item)?.slot === 'pet';
