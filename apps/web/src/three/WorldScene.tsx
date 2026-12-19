@@ -1,3 +1,5 @@
+import { PhotoCapture, type Pose, type WorldShutter } from './PhotoCapture';
+import { HomeSpirits } from './PetDetails';
 import { CoastalFlock } from './CoastalFlock';
 import { useCompact } from '../useCompact';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -9,7 +11,7 @@ import { Character, penned } from './Character';
 import { DistantIsland, Island, type Resident } from './Island';
 import { Atmosphere, Clouds, FestivalFx, WeatherFx, Yokai, nightAmount } from './Atmosphere';
 import { previewHour, previewWeatherKind, skyHour, type TimeMode } from '../viewerSky';
-import { Fireworks } from './Celebrations';
+import { Ceremony, Fireworks } from './Celebrations';
 import { play } from '../sfx';
 import { Lanterns, Rainbow, SkyFerry } from './SpecialNights';
 import { ISLAND_R, RINGS, ringSpot, WORK_PLACES, campSpot, islandReach, plotPlacement, plotToWorld, workSpot } from './layout';
@@ -38,6 +40,8 @@ export interface SceneProps {
   lang: 'en' | 'it';
   /** Stop drawing the island (a home is open on top): saves the phone's GPU for the room. */
   paused?: boolean;
+  shutter?: WorldShutter;
+  pose?: Pose;
   quality?: string;
   /** Whose clock and weather draw the sky: the viewer's own (default) or the town's. */
   timeMode?: TimeMode;
@@ -66,6 +70,7 @@ export interface Delivery {
 }
 
 interface Party {
+  kind: string;
   id: number;
   at: THREE.Vector3;
   until: number;
@@ -169,7 +174,7 @@ export function WorldScene(props: SceneProps) {
   );
 }
 
-function SceneContent({ world, clockOffset, mode, framing, landmark, selected, onSelect, onIsland, onHome, lang, highlight, timeMode = 'local', weather: viewerWeather, onLantern, lightweight }: SceneProps & { lightweight: boolean }) {
+function SceneContent({ world, shutter, pose, clockOffset, mode, framing, landmark, selected, onSelect, onIsland, onHome, lang, highlight, timeMode = 'local', weather: viewerWeather, onLantern, lightweight }: SceneProps & { lightweight: boolean }) {
   const landmarkFocus = useMemo(() => landmark ? new THREE.Vector3(landmark.x, 0, landmark.z) : null, [landmark]);
   const mapPlot = useMemo(() => landmark && world.plots.find((plot) => {
     const location = plotPlacement(plot.slot);
@@ -234,14 +239,14 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
       if (!atHome && !PARTY_AT_CENTER.has(e.type)) continue;
       const host = atHome ? world.agents.find((a) => a.handle === e.agent) : undefined;
       const slot = host?.ownerTag ? slotByTag.get(host.ownerTag) : undefined;
-      fresh.push({ id: e.id, at: slot !== undefined ? plotToWorld(slot, 0, -1.1) : new THREE.Vector3(0, 2, 0), until: Date.now() + PARTY_MS, host: host?.handle ?? null });
+      fresh.push({ kind: e.type, id: e.id, at: slot !== undefined ? plotToWorld(slot, 0, -1.1) : new THREE.Vector3(0, 2, 0), until: Date.now() + PARTY_MS, host: host?.handle ?? null });
     }
     if (newestDelivery > lastDelivery) sessionStorage.setItem(deliveryKey, String(newestDelivery));
     if (trips.length) setDeliveries(previous => [...previous.filter(d => !trips.some(newTrip => newTrip.handle === d.handle)), ...trips]);
     // ?party=1 (client-side preview): a party at the first resident's home.
     if (first && preview.get('party') === '1') {
       const host = world.agents.find((a) => a.ownerTag && slotByTag.has(a.ownerTag));
-      if (host) fresh.push({ id: -1, at: plotToWorld(slotByTag.get(host.ownerTag!)!, 0, -1.1), until: Date.now() + 10 * PARTY_MS, host: host.handle });
+      if (host) fresh.push({ kind: preview.get('ceremony') === 'rank' ? 'rank_up' : 'home', id: -1, at: plotToWorld(slotByTag.get(host.ownerTag!)!, 0, -1.1), until: Date.now() + 10 * PARTY_MS, host: host.handle });
     }
     if (fresh.length) {
       setParties((cur) => [...cur.filter((p) => p.until > Date.now()), ...fresh].slice(-3));
@@ -334,10 +339,12 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
   const houseView = detailedGraphics && full && framing?.view === 'houses';
   const spiritFocus = selected ? shown.find((p) => p.agent.handle === selected)?.target ?? null : landmarkFocus;
   const others = world.islands.filter((i) => i.id !== world.island.id);
+  const homeSpirits = useMemo(() => new Map<string, THREE.Group>(), []);
   const waitingCount = world.agents.filter((a) => a.status === 'waiting').length;
 
   return (
-    <>
+    <HomeSpirits.Provider value={homeSpirits}>
+      {shutter && <PhotoCapture shutter={shutter} night={night}/>}
       <Atmosphere hour={hour} weather={weather} season={season} transparent={detailedGraphics && full} />
       <Island
         residents={residents}
@@ -352,6 +359,7 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
         seed={`isle-${world.island.id}`}
         showLabels={full}
         compact={compact}
+        lightweight={lightweight}
         focusTag={focusTag}
         event={world.island.event ?? null}
         banners={world.island.banners ?? []}
@@ -369,10 +377,12 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
           delivery={deliveries.find(d => d.handle === p.agent.handle)}
           onDelivered={trip => setDeliveries(all => all.filter(d => d !== trip))}
           agent={p.agent}
+          rising={!calm && full && liveParties.some(event => event.kind === 'rank_up' && event.host === p.agent.handle)}
           target={p.target}
           wander={p.wander}
           lookAt={p.lookAt}
           color={p.color}
+          pose={selected === p.agent.handle ? pose : undefined}
           selected={selected === p.agent.handle}
           onSelect={onSelect ? (h) => onSelect(h) : undefined}
           showLabel={full && (detailedGraphics || !compact || selected === p.agent.handle ||
@@ -392,7 +402,10 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
           inside={p.inside}
         />
       ))}
-      {liveParties.map((p) => (
+      {full && !calm && liveParties.filter(p => p.kind === 'home' || p.kind === 'work_done').map(p => (
+        <group position={p.at} key={'roof-' + p.id}><Ceremony kind="roof" color="#ffd067" /></group>
+      ))}
+      {!calm && liveParties.map((p) => (
         <Fireworks key={p.id} at={p.at} until={p.until} night={night} />
       ))}
       {full && !lightweight && night < .3 && weather?.kind !== 'storm' && <CoastalFlock reach={reach} />}
@@ -404,7 +417,7 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
       {(world.island.lanterns?.length ?? 0) > 0 && <Lanterns items={world.island.lanterns!} night={night} onPick={(id) => onLantern?.(id)} />}
       {(world.festival || preview.get('festival') === '1') && <FestivalFx night={night} />}
       {!detailedGraphics && <Clouds seed={`clouds-${world.island.id}`} />}
-      {world.raid && <Yokai raid={world.raid} lang={lang} showLabel={full && !compact} />}
+      {world.raid && <Yokai key={world.raid.id} raid={world.raid} lang={lang} showLabel={full && !compact} />}
       {others.slice(0, 12).map((isl, i) => {
         const far = 90 + Math.max(0, reach - ISLAND_R) * 1.4;
         const a = (i / Math.max(others.length, 6)) * Math.PI * 2 + 0.6;
@@ -426,7 +439,7 @@ function SceneContent({ world, clockOffset, mode, framing, landmark, selected, o
         radius={mapPlot ? 2.39 : 1.38} night={night} />}
       <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} houseSlot={houseSlot} tallHouse={tallHouse}
         focus={houseView && !landmarkFocus ? null : spiritFocus} focusId={selected} mapFocus={landmarkFocus} />
-    </>
+    </HomeSpirits.Provider>
   );
 }
 

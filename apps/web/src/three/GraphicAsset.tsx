@@ -1,4 +1,5 @@
-import { useEffect, useMemo, type RefObject } from 'react';
+import { YoungPet } from './PetDetails';
+import { useContext, useEffect, useMemo, type RefObject } from 'react';
 import { useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { enableMeshopt } from './gltf';
@@ -25,11 +26,20 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
   moving?: RefObject<boolean>;
 }) {
   const { scene, animations } = useLoader(GLTFLoader, url, enableMeshopt);
+  const youth = useContext(YoungPet);
   const idle = animations.find(clip => clip.name === 'Idle');
   const fitted = useMemo(() => {
     reference.computeBoundingBox();
     const target = reference.boundingBox!;
     const root = (idle ? scene : prepareAsset(scene)).clone(true);
+    // Scale children, not the animated node: its clip writes the head scale every frame.
+    if (youth && model.startsWith('pet:')) {
+      const head = root.getObjectByName('pet-head');
+      head?.children.forEach(child => {
+        child.scale.multiplyScalar(1 + youth * .16);
+        child.position.multiplyScalar(1 + youth * .16);
+      });
+    }
     const source = new THREE.Box3().setFromObject(root);
     const oldSize = source.getSize(new THREE.Vector3());
     const newSize = target.getSize(new THREE.Vector3());
@@ -92,7 +102,7 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
       }
     });
     return { root, materials, windows, lanterns, blossoms, water };
-  }, [scene, idle, model, reference, castShadow, receiveShadow]);
+  }, [scene, idle, model, reference, castShadow, receiveShadow, youth]);
   useEffect(() => () => fitted.materials.forEach(material => material.dispose()), [fitted]);
   useEffect(() => {
     const strength = THREE.MathUtils.smoothstep(night, .22, .78);

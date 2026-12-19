@@ -1,6 +1,8 @@
+import { Ceremony } from './Celebrations';
+import { HomeSpirits } from './PetDetails';
 import type { Delivery } from './WorldScene';
 import { aiNames, workingAiText } from '../modelName';
-import { useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
@@ -25,6 +27,7 @@ const EMOTE_ICON: Record<string, string> = {
 };
 
 export interface CharacterProps {
+  rising?: boolean;
   delivery?: Delivery;
   onDelivered?: (trip: Delivery) => void;
   agent: AgentView;
@@ -47,6 +50,7 @@ export interface CharacterProps {
   now: number;
   /** Static pose for avatar previews. */
   preview?: boolean;
+  pose?: import('./PhotoCapture').Pose;
   /** Night at home: walk to the door, then disappear inside until morning. */
   inside?: boolean;
   /** Compact island views use a small contact shadow instead of another avatar shadow pass. */
@@ -66,13 +70,21 @@ function groundShadowMaterial() {
   });
 }
 
-export function Character({ agent, delivery, onDelivered, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, compactLabel = false, now, preview, inside = false, contactShadow = false }: CharacterProps) {
+export function Character({ agent, rising, pose, delivery, onDelivered, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, compactLabel = false, now, preview, inside = false, contactShadow = false }: CharacterProps) {
   const [hovered, setHovered] = useState(false);
   const walking = useRef(false);
   const route = useRef({ trip: null as Delivery | null, elapsed: 0 });
   const parcel = useRef<THREE.Group>(null);
   const terminal = useRef<THREE.Group>(null);
   const group = useRef<THREE.Group>(null);
+  const spirits = useContext(HomeSpirits);
+  useEffect(() => {
+    const tag = agent.ownerTag;
+    const root = group.current;
+    if (!spirits || !root || !tag || preview || inside || agent.status !== 'home') return;
+    spirits.set(agent.handle, root);
+    return () => { if (spirits.get(agent.handle) === root) spirits.delete(agent.handle); };
+  }, [agent.handle, agent.ownerTag, agent.status, spirits, preview, inside]);
   const body = useRef<THREE.Group>(null);
   const legL = useRef<THREE.Group>(null);
   const legR = useRef<THREE.Group>(null);
@@ -104,7 +116,7 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetKey]);
 
-  useFrame((_, dtRaw) => {
+  useFrame(({ camera }, dtRaw) => {
     const g = group.current;
     if (!g) return;
     const dt = Math.min(dtRaw, 0.1);
@@ -160,7 +172,19 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
     legR.current!.rotation.x = -swing;
     armL.current.rotation.z = carrying ? .13 : 0;
     armR.current.rotation.z = carrying ? -.13 : 0;
-    if (carrying) {
+    if (pose && pose !== 'idle') {
+      g.visible = true;
+      g.rotation.y = Math.atan2(camera.position.x - g.position.x, camera.position.z - g.position.z);
+      b.rotation.set(pose === 'bow' ? .56 : 0,0,pose === 'wave' ? .09 : 0);
+      b.position.set(0,0,0);
+      legL.current.rotation.x = legR.current.rotation.x = 0;
+      armR.current.rotation.x = pose === 'bow' ? -.23 : -2.55;
+      armL.current.rotation.x = pose === 'cheer' ? -2.55 : -.23;
+      armR.current.rotation.z = -.4;
+      armL.current.rotation.z = pose === 'cheer' ? .4 : 0;
+      if (terminal.current) terminal.current.visible = false;
+      if (parcel.current) parcel.current.visible = false;
+    } else if (carrying) {
       const bob = Math.abs(Math.sin(s.stride)) * .035;
       b.rotation.set(0, 0, 0);
       b.position.set(0, bob, 0);
@@ -190,10 +214,22 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
       if (emote === 'wave' || emote === 'cheer') armR.current!.rotation.x = -2.6 + Math.sin(t * 10) * 0.3;
       if (emote === 'cheer') armL.current!.rotation.x = -2.6 + Math.cos(t * 10) * 0.3;
       if (emote === 'bow') b.rotation.x = 0.5;
+      if (!moving && emote === 'think') {
+        b.rotation.x = .09;
+        armR.current.rotation.x = -1.86;
+        armR.current.rotation.z = .46;
+      } else if (!moving && emote === 'heart') {
+        armL.current.rotation.x = armR.current.rotation.x = -1.33;
+        armL.current.rotation.z = -.55;
+        armR.current.rotation.z = .55;
+      } else if (!moving && emote === 'sweat') {
+        armR.current.rotation.x = -2.4;
+        b.rotation.x = .17;
+      }
       if (emote === 'dance') {
         b.rotation.z = Math.sin(t * 6) * 0.2;
         b.position.y = Math.abs(Math.sin(t * 6)) * 0.15;
-      } else b.rotation.z = 0;
+      } else b.rotation.z = !moving && emote === 'think' ? -.105 : 0;
     }
   });
 
@@ -247,7 +283,7 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
       <group ref={body}>
         {detailedGraphics ? (
           <GraphicAsset key={lookKey + '|' + agent.accessory} fallback={legacyRig}>
-            <OfudaRig walking={walking} agent={agent} armL={armL} armR={armR} legL={legL} legR={legR} castShadow={!contactShadow} />
+            <OfudaRig expression={pose && pose !== 'idle' ? pose : sleeping ? 'sleep' : emote} walking={walking} agent={agent} armL={armL} armR={armR} legL={legL} legR={legR} castShadow={!contactShadow} />
           </GraphicAsset>
         ) : legacyRig}
       </group>
@@ -275,6 +311,7 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
           <ringGeometry args={agent.aura ? [.51, .575, 32] : [.55, .75 + Math.min(agent.stars, 10) * .06, 24]} />
         </mesh>
       )}
+      {rising && <Ceremony kind="rank" color={rank.color} />}
       {(agent.aura || agent.trail) && <AuraTrail aura={agent.aura} trail={agent.trail} walking={walking} preview={preview} />}
       {agent.stars > 0 && <Sparkles count={6 + Math.min(agent.stars, 10) * 2} scale={[1.4, 2.2, 1.4]} position={[0, 1.1, 0]} size={3} speed={0.3} color="#fff3a3" />}
       {selected && (

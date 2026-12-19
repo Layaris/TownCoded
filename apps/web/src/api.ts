@@ -102,7 +102,10 @@ export interface ChallengeView {
 }
 
 export interface Activities {
-  fish: { left: number; nextAt: number; total: number; rod: number; perDay?: number };
+  currentDay?: string;
+  income?: { day: string; earned: number; minutes: number; tasks: number }[];
+  coast?: import('@towncoded/shared').CoastView;
+  fish: { cursor?: number; ready?: number; left: number; nextAt: number; total: number; rod: number; perDay?: number };
   garden: { plantedAt: number | null; readyAt: number | null; boostMs?: number; watered?: boolean; total: number; level: number; left: number; seed: string | null; hasPlot?: boolean };
   /** Fish the rod caught while the AI worked. */
   workFish?: { last: { species: string; tier: number; at: number } | null; today: number; perDay: number };
@@ -136,6 +139,7 @@ export interface WorkshopState {
 }
 export interface AquariumFish { entry: string; first_at: number; island: string | null }
 export interface Interior {
+  studio?: import('@towncoded/shared').StudioView;
   aquarium?: AquariumFish[];
   handle: string;
   name: string;

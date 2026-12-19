@@ -168,14 +168,15 @@ import {
   type PlotRow,
   type PurchaseResult,
 } from './types.js';
-import { EngineCore } from './core.js';
+import { EngineStudio } from './studio.js';
+import { chargedCasts } from '@towncoded/shared';
 
 /**
  * The game rules: work signals and pay, tasks and ranks, shop, homes, plots, market, social life, clans, games,
  * activities, read models and the cron tick. Built on EngineCore (database, ledger, news, notices); Engine (engine.ts)
  * adds the start-up data fixes, the admin actions and the development tools on top.
  */
-export class EngineGame extends EngineCore {
+export class EngineGame extends EngineStudio {
   constructor(storage: Storage, opts: EngineOptions = {}) {
     super(storage, opts);
     this.chance = opts.chance ?? ((p) => randomInt(1_000_000) < p * 1_000_000);
@@ -1882,8 +1883,10 @@ export class EngineGame extends EngineCore {
       this.isletNotice(a.id, islandId, levelBefore, this.plotOf(a.owner_id)?.home_tier ?? 0);
       this.mentorCheck(a.id, level, islandId);
     }
-    this.advanceBuild(a, islandId);
-    this.advancePartBuild(a, islandId);
+    // Only counted tasks contribute. Neither credit nor parallel pay multipliers add building progress.
+    const pieces = 1 + Math.min(RULES.constructionExtra, Math.floor(taskMinutes / RULES.constructionMinutes));
+    this.advanceBuild(a, islandId, pieces);
+    this.advancePartBuild(a, islandId, pieces);
     // The trade workshop grows with every task the spirit does.
     if (shopAfter && shopAfter.level > 0 && shopAfter.level > (shopBefore?.level ?? 0)) {
       this.event(islandId, 'workshop', a.id, { trade: shopAfter.trade, level: shopAfter.level });
@@ -2827,6 +2830,7 @@ export class EngineGame extends EngineCore {
           this.now(),
         );
         result = { ...result, inventoryId: this.lastId(), spot, serial };
+        if (spot != null) this.claimPrize(a.id, 'starter:decorate');
         this.event(islandId, 'purchase', a.id, { item: item!.id, serial });
         this.plotBadges(a, islandId);
       } else {
@@ -3025,9 +3029,9 @@ export class EngineGame extends EngineCore {
   }
 
   /** One finished task adds a piece to the home under construction; the last piece completes it. */
-  protected advanceBuild(a: AgentRow, islandId: number): void {
+  protected advanceBuild(a: AgentRow, islandId: number, pieces: number): void {
     if (a.owner_id == null) return;
-    if (this.run(`UPDATE plots SET build_done = build_done + 1 WHERE owner_id = ? AND build_item IS NOT NULL`, a.owner_id) === 0) return;
+    if (this.run(`UPDATE plots SET build_done = build_done + ? WHERE owner_id = ? AND build_item IS NOT NULL`, pieces, a.owner_id) === 0) return;
     const plot = this.plotOf(a.owner_id)!;
     if (plot.build_done < plot.build_need) {
       // Viewers see the scaffolding grow (a cheap, debounced broadcast).
@@ -3089,6 +3093,7 @@ export class EngineGame extends EngineCore {
       const islandId = this.islandOfAgent(a);
       if (rarity !== 'common') this.event(islandId, 'capsule', a.id, { item: prize.id, rarity });
       if (lucky) this.award(a.id, 'lucky_capsule', islandId);
+      this.claimPrize(a.id, 'starter:capsule');
       this.questEvent(a.id, 'capsule', 1, islandId);
       this.plotBadges(a, islandId);
       if (spot !== null) this.markDirty(islandId);
@@ -3651,19 +3656,19 @@ export class EngineGame extends EngineCore {
       const day = dayKey(this.now(), this.tz);
       const count = a.fish_day === day ? Number(a.fish_count) : 0;
       if (count >= this.fishPerDay(a.id)) fail(429, 'fish_limit', `At most ${this.fishPerDay(a.id)} catches a day. Come back tomorrow.`);
-      const nextAt = Number(a.fish_last) + RULES.fishCooldownMinutes * 60_000;
-      if (this.now() < nextAt) fail(429, 'fish_wait', `The fish need a rest: try again at ${iso(nextAt)}.`);
-      // While casts are left today, the cron tells the human (if they want) when the fish are rested again.
+      const now = this.now();
+      const last = Number(a.fish_last);
+      const period = RULES.fishCooldownMinutes * 60_000;
+      if (!chargedCasts(last, now)) fail(429, 'fish_wait', `The fish need a rest: try again at ${iso(last + period)}.`);
+      if (a.fish_cast && now - Number(a.fish_cast) <= RULES.fishReelSeconds * 1000) fail(409, 'fish_open', 'Finish the open cast first.');
+      const cursor = last ? Math.max(now - (RULES.fishReserve - 1) * period, last + period) : now;
+      const left = this.fishPerDay(a.id) - count - 1;
+      const ready = Math.min(left, chargedCasts(cursor, now));
       this.run(
         `UPDATE agents SET fish_day = ?, fish_count = ?, fish_last = ?, fish_cast = ?, fish_notified = ? WHERE id = ?`,
-        day,
-        count + 1,
-        this.now(),
-        this.now(),
-        count + 1 < this.fishPerDay(a.id) ? 0 : 1,
-        a.id,
+        day, count + 1, cursor, now, left && !ready ? 0 : 1, a.id,
       );
-      return { ok: true, left: this.fishPerDay(a.id) - count - 1, nextAt: this.now() + RULES.fishCooldownMinutes * 60_000 };
+      return { ok: true, left, ready, nextAt: cursor + period, cursor };
     });
   }
 
@@ -3711,6 +3716,7 @@ export class EngineGame extends EngineCore {
       const newSpecies = this.albumAdd(a, species, islandId);
       this.missionBump(a.id, 'fish', 1);
       this.clanFish(a, tier);
+      const specimen = this.landed(a, islandId, species);
       this.challengeBump(a, 'angler');
       this.diaryFish(islandId, a, tier, species);
       const legendary = tier === RULES.fishTable.length - 1;
@@ -3723,7 +3729,7 @@ export class EngineGame extends EngineCore {
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
       const rodNow = levelFor(Number(a.fish_total) + 1, RULES.rodLevels);
       const nextAt = Number(a.fish_last) + RULES.fishCooldownMinutes * 60_000;
-      return { ok: true, ki, tier, species, newSpecies, legendary, gold, rod: rodNow, rodUp: rodNow > rod, left: Math.max(0, this.fishPerDay(a.id) - count), nextAt, balance, amulet };
+      return { ok: true, specimen, ki, tier, species, newSpecies, legendary, gold, rod: rodNow, rodUp: rodNow > rod, left: Math.max(0, this.fishPerDay(a.id) - count), nextAt, balance, amulet };
     });
   }
 
@@ -3930,7 +3936,15 @@ export class EngineGame extends EngineCore {
     const day = dayKey(this.now(), this.tz);
     const count = a.fish_day === day ? Number(a.fish_count) : 0;
     return {
+      coast: a.owner_id == null ? undefined : this.coastView(a),
+      // The primary key covers this bounded range. No ledger scan on the activity screen.
+      income: this.all<{ day: string; earned: number; minutes: number; tasks: number }>(
+        'SELECT day, earned, minutes, tasks FROM daily WHERE agent_id = ? AND day BETWEEN ? AND ? ORDER BY day',
+        a.id, new Date(Date.parse(day) - 13 * 86_400_000).toISOString().slice(0,10), day),
+      currentDay: day,
       fish: {
+        cursor: Number(a.fish_last),
+        ready: Math.min(Math.max(0, this.fishPerDay(a.id) - count), chargedCasts(Number(a.fish_last), this.now())),
         left: Math.max(0, this.fishPerDay(a.id) - count),
         // Today's casts in all, with the clan pond's extra one (the base RULES.fishPerDay without it).
         perDay: this.fishPerDay(a.id),
@@ -4341,7 +4355,7 @@ export class EngineGame extends EngineCore {
   /** An island's last postcards (public: names and game facts only). */
   diaryOf(islandRaw: unknown) {
     const islandId = Math.floor(Number(islandRaw));
-    const island = this.get<{ id: number; name: string }>(`SELECT id, name FROM islands WHERE id = ?`, islandId);
+    const island = this.get<{ id: number; name: string; founded_at: number }>(`SELECT id, name, founded_at FROM islands WHERE id = ?`, islandId);
     if (!island) fail(404, 'island_not_found', 'No such island.');
     const week = weekNumber(this.now(), this.tz);
     const postcards = this.all<{ week: number; data: string; closed: number }>(
@@ -4349,7 +4363,11 @@ export class EngineGame extends EngineCore {
       islandId,
       RULES.diaryWeeks,
     ).map((r) => ({ week: Number(r.week), from: weekStartAfter(this.now(), Number(r.week) - week, this.tz), closed: Number(r.closed) === 1, ...safeJson<Record<string, unknown>>(r.data, {}) }));
-    return { island: islandId, name: island!.name, postcards };
+    // Permanent landmarks outlive the rolling window of weekly postcards. Do not infer historical occupants.
+    const works = this.all<{ id: string; at: number }>(
+      `SELECT work_id AS id, completed_at AS at FROM island_works
+       WHERE island_id = ? AND completed_at IS NOT NULL ORDER BY completed_at, work_id`, islandId);
+    return { island: islandId, name: island!.name, postcards, history: { founded: island!.founded_at, works } };
   }
 
   // ---------------------------------------------------------------------------
@@ -5758,12 +5776,12 @@ export class EngineGame extends EngineCore {
   }
 
   /** One finished task adds a piece to the floor or room being built; the last piece opens it. */
-  protected advancePartBuild(a: AgentRow, islandId: number): void {
+  protected advancePartBuild(a: AgentRow, islandId: number, pieces: number): void {
     if (a.owner_id == null) return;
     const site = this.homeSite(a.owner_id);
     if (!site) return;
-    this.run(`UPDATE home_parts SET done = done + 1 WHERE owner_id = ? AND part = ?`, a.owner_id, site.part);
-    if (site.done + 1 < site.need) return;
+    this.run(`UPDATE home_parts SET done = MIN(need, done + ?) WHERE owner_id = ? AND part = ?`, pieces, a.owner_id, site.part);
+    if (site.done + pieces < site.need) return;
     const home = this.plotOf(a.owner_id)?.island_id ?? islandId;
     this.event(home, 'home_part', a.id, { part: site.part });
     this.notify(a.owner_id, 'home_part_built', { agent: a.handle, name: a.name, part: site.part });
@@ -5876,6 +5894,7 @@ export class EngineGame extends EngineCore {
     return {
       handle: a!.handle,
       name: a!.name,
+      studio: this.studioView(a.owner_id!),
       home: plot?.home_tier ?? 0,
       slots: this.interiorSlots(a!.owner_id),
       floors: HOME_FLOORS.filter((f) => parts.has(f.id)).map((f) => f.floor),
@@ -5933,6 +5952,7 @@ export class EngineGame extends EngineCore {
       const islandId = this.islandOfAgent(a);
       if (inside >= 4) this.award(a.id, 'cozy_home', islandId);
       this.missionBump(a.id, 'decorate', 1);
+      if (slot != null) this.claimPrize(a.id, 'starter:decorate');
       this.markDirty(islandId);
       return { ok: true, slot, inside, slots };
     });
@@ -5971,7 +5991,14 @@ export class EngineGame extends EngineCore {
       const ki = RULES.dailyRewards[step]!;
       this.transfer('daily', 'mint', `agent:${a!.id}`, ki, `day ${step + 1}`);
       this.run(`UPDATE owners SET daily_day = ?, daily_step = ? WHERE id = ?`, today, (step + 1) % RULES.dailyRewards.length, ownerId);
-      return { a: a!, step, ki, capsuleDay: step + 1 === RULES.dailyRewardCapsuleDay };
+      const missed = o.daily_day ? (Date.parse(today) - Date.parse(o.daily_day)) / 86_400_000 - 1 : 0;
+      const rations = missed >= RULES.returnDays ? RULES.returnRations : 0;
+      if (rations) {
+        const pantry = this.larder(ownerId);
+        pantry.portions += rations;
+        this.saveLarder(ownerId, pantry);
+      }
+      return { a: a!, step, ki, rations, capsuleDay: step + 1 === RULES.dailyRewardCapsuleDay };
     });
     // The capsule is a separate step: if the plot is missing or full, the Ki are still paid.
     let capsule: { item: string; rarity: string } | null = null;
@@ -5986,7 +6013,7 @@ export class EngineGame extends EngineCore {
         if (capsuleError !== 'economy_frozen') this.tx(() => this.transfer('daily', 'mint', `agent:${result.a.id}`, RULES.capsulePrice, 'day 7 capsule'));
       }
     }
-    return { ok: true, day: result.step + 1, ki: result.ki, spirit: result.a.handle, capsule, capsuleError, ...this.dailyStatus(ownerId) };
+    return { ok: true, day: result.step + 1, ki: result.ki, rations: result.rations, spirit: result.a.handle, capsule, capsuleError, ...this.dailyStatus(ownerId) };
   }
 
   // ---------------------------------------------------------------------------
@@ -6398,6 +6425,9 @@ export class EngineGame extends EngineCore {
         result = { returnsAt: this.now(), inventoryId: ex!.inventory_id };
       } else {
         if (used >= b.fishPrices.length) fail(429, 'boost_limit', `At most ${b.fishPrices.length} extra casts a day.`);
+        if (a.fish_cast && this.now() - Number(a.fish_cast) <= RULES.fishReelSeconds * 1000) fail(409, 'fish_open', 'Finish your cast first.');
+        const count = a.fish_day === day ? Number(a.fish_count) : 0;
+        if (chargedCasts(Number(a.fish_last), this.now()) && count < this.fishPerDay(a.id)) fail(409, 'fish_charged', 'Use your available cast first.');
         price = b.fishPrices[used]!;
         this.checkBoostPrice(priceRaw, price);
         this.transfer('boost', `agent:${a.id}`, 'burn', price, 'fish');
@@ -7514,7 +7544,9 @@ export class EngineGame extends EngineCore {
       const used = Number(this.get<{ n: number }>(`SELECT expeditions AS n FROM daily WHERE agent_id = ? AND day = ?`, a.id, day)?.n ?? 0);
       if (used >= RULES.expeditionsPerDay) fail(429, 'expedition_limit', `At most ${RULES.expeditionsPerDay} expeditions a day.`);
       let fed: string | null = null;
-      if (dest!.food > 0) {
+      if (dest!.food === 1 && this.useRation(a.owner_id!)) {
+        fed = 'ration';
+      } else if (dest!.food > 0) {
         // Feed the pet the most plentiful crop of the pantry.
         const pantry = safeJson<Record<string, number>>(this.get<{ p: string }>(`SELECT pantry AS p FROM agents WHERE id = ?`, a.id)!.p, {});
         const best = Object.entries(pantry).filter(([, n]) => n >= dest!.food).sort((x, y) => y[1] - x[1])[0];
@@ -7563,6 +7595,7 @@ export class EngineGame extends EngineCore {
       const dest = EXPEDITION_DESTS[ex!.dest] ?? EXPEDITION_DESTS.forest!;
       const islandId = this.islandOfAgent(a);
       if (dest.empty > 0 && randomInt(100) < dest.empty) {
+        this.returnedPet(a.owner_id!, ex!.inventory_id, ex!.dest, null);
         // The yokai cave: the pet came back with nothing this time.
         this.award(a.id, 'explorer', islandId);
         this.event(islandId, 'expedition_back', a.id, { pet, item: null, dest: ex!.dest });
@@ -7576,6 +7609,7 @@ export class EngineGame extends EngineCore {
       const inventoryId = this.lastId();
       this.award(a.id, 'explorer', islandId);
       if (rarity === 'epic' || rarity === 'legendary') this.award(a.id, 'lucky_capsule', islandId);
+      this.returnedPet(a.owner_id!, ex!.inventory_id, ex!.dest, prize.id);
       this.event(islandId, 'expedition_back', a.id, { pet, item: prize.id, rarity, dest: ex!.dest });
       this.plotBadges(a, islandId);
       return { pet, destination: ex!.dest, item: prize.id, rarity, inventoryId, spot, empty: false };
@@ -7654,8 +7688,8 @@ export class EngineGame extends EngineCore {
   /** Everything a spirit can trade right now: its plot items, offers and swaps both ways, pets away. */
   tradeView(agent: AgentRow) {
     const a = this.claimedAgent(agent);
-    const items = this.all<{ id: number; item: string; spot: number | null; inside: number | null; serial: number | null; listed: number }>(
-      `SELECT id, item, spot, inside, serial, listed FROM inventory WHERE owner_id = ? ORDER BY id`,
+    const items = this.all<{ id: number; item: string; spot: number | null; inside: number | null; serial: number | null; listed: number; story: string | null; acquired_at: number }>(
+      `SELECT id, item, spot, inside, serial, listed, story, acquired_at FROM inventory WHERE owner_id = ? ORDER BY id`,
       a.owner_id,
     );
     const listings = this.all<{ id: number; inventory_id: number; price: number }>(
@@ -7694,6 +7728,7 @@ export class EngineGame extends EngineCore {
     const awayOf = new Map(away.map((x) => [Number(x.inventory_id), Number(x.returns_at)]));
     return {
       balance: a.balance,
+      portions: this.larder(a.owner_id!).portions,
       items: items.map((i) => ({
         id: i.id,
         item: i.item,
@@ -7702,6 +7737,7 @@ export class EngineGame extends EngineCore {
         serial: i.serial,
         listing: listingOf.has(i.id) ? { listingId: `lst_${listingOf.get(i.id)!.id}`, price: listingOf.get(i.id)!.price } : null,
         awayUntil: awayOf.get(i.id) ?? null,
+        ...(ITEM_BY_ID.get(i.item)?.slot === 'pet' ? { pet: this.petStory(i, a.owner_id!, day) } : {}),
       })),
       decorSpots: RULES.decorSpots,
       storage: RULES.storageSlots,
@@ -7748,7 +7784,7 @@ export class EngineGame extends EngineCore {
     return {
       open,
       until: Number(a.claimed_at ?? 0) + RULES.starterDays * 86_400_000,
-      steps: STARTER_STEPS.map((id) => ({ id, reward: RULES.starterRewards[id] ?? 0, done: done.has(id), claimed: claimed.has(id) })),
+      steps: STARTER_STEPS.map((id) => ({ id, reward: open ? RULES.starterRewards[id] ?? 0 : 0, done: claimed.has(id) || done.has(id), claimed: claimed.has(id) })),
       mentor: m ? { handle: m.handle, name: m.name, done: mentor!.done_at != null } : null,
       apprentices: this.all<{ handle: string; name: string; tasks: number; board_minutes: number; done_at: number | null }>(
         `SELECT a.handle, a.name, a.tasks, a.board_minutes, m.done_at FROM mentors m JOIN agents a ON a.id = m.apprentice WHERE m.mentor = ? ORDER BY m.at DESC LIMIT 20`,
@@ -7776,16 +7812,18 @@ export class EngineGame extends EngineCore {
   }
 
   /** Claim the small Ki gift of a done step (once per step, only during the first days). */
-  starterClaim(agent: AgentRow, stepRaw: unknown) {
+  starterClaim(agent: AgentRow, stepRaw: unknown, stampOnly = false) {
     if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     if (!isStarterStep(stepRaw)) fail(400, 'bad_step', `step must be one of: ${STARTER_STEPS.join(', ')}.`);
     const step = stepRaw as StarterStep;
     return this.tx(() => {
       const a = this.claimedAgent(agent);
-      if (Number(a.claimed_at ?? 0) <= this.now() - RULES.starterDays * 86_400_000) fail(409, 'starter_over', 'The first-day path is for new spirits.');
+      const expired = Number(a.claimed_at ?? 0) <= this.now() - RULES.starterDays * 86_400_000;
+      if (!expired && stampOnly) fail(409, 'starter_active', 'Claim your gift while the path is open.');
+      if (expired && !stampOnly) fail(409, 'starter_over', 'The first-day path is for new spirits.');
       if (!this.starterDone(a).has(step)) fail(409, 'starter_not_done', 'Do this step first.');
       if (this.run(`INSERT OR IGNORE INTO starter_claims (agent_id, step, at) VALUES (?, ?, ?)`, a.id, step, this.now()) === 0) fail(409, 'starter_claimed', 'Already claimed.');
-      const ki = RULES.starterRewards[step] ?? 0;
+      const ki = expired ? 0 : RULES.starterRewards[step] ?? 0;
       if (ki > 0) this.transfer('starter', 'mint', `agent:${a.id}`, ki, step);
       const claimedAll = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM starter_claims WHERE agent_id = ?`, a.id)!.n) >= STARTER_STEPS.length;
       if (claimedAll) this.award(a.id, 'starter_done', this.islandOfAgent(a));
@@ -7846,6 +7884,7 @@ export class EngineGame extends EngineCore {
       if (this.run(`INSERT OR IGNORE INTO guestbook (host_owner, visitor_agent, sticker, day, at) VALUES (?, ?, ?, ?, ?)`, host.owner_id, a.id, sticker, day, this.now()) === 0)
         fail(409, 'guestbook_today', 'You already left a sticker on this home today.');
       this.befriend(a.id, host.id, 1, true);
+      this.markDirty(this.islandOfAgent(host));
       this.notify(host.owner_id, 'guestbook', { agent: host.handle, name: host.name, from: a.name, sticker });
       return { ok: true, sticker };
     });
@@ -8311,8 +8350,9 @@ export class EngineGame extends EngineCore {
       `SELECT * FROM islands WHERE id = ?`,
       islandId,
     )!;
-    const plots = this.all<PlotRow & { tag: string }>(
-      `SELECT p.*, o.tag FROM plots p JOIN owners o ON o.id = p.owner_id WHERE p.island_id = ? ORDER BY p.slot`,
+    const plots = this.all<PlotRow & { tag: string; paint: string | null; zen: string | null }>(
+      `SELECT p.*, o.tag, json_extract(o.studio, '$.style.paint') AS paint, json_extract(o.studio, '$.style.zen') AS zen
+       FROM plots p JOIN owners o ON o.id = p.owner_id WHERE p.island_id = ? ORDER BY p.slot`,
       islandId,
     );
     const week = weekNumber(this.now(), this.tz);
@@ -8329,21 +8369,36 @@ export class EngineGame extends EngineCore {
         Number(v.n),
       ]),
     );
+    const stickers = new Map<number, string[]>();
+    for (const r of this.all<{ owner: number; sticker: string }>(
+      `SELECT g.host_owner AS owner, g.sticker FROM plots p JOIN guestbook g ON g.host_owner = p.owner_id
+       JOIN agents a ON a.id = g.visitor_agent WHERE p.island_id = ? AND g.at > ? AND a.merged_into IS NULL
+       ORDER BY g.at DESC, g.id DESC`, islandId, this.now() - RULES.guestbookDays * 86_400_000)) {
+      const ids = stickers.get(r.owner) ?? [];
+      if (ids.length < 3) ids.push(r.sticker);
+      stickers.set(r.owner, ids);
+    }
     const plotViews: PlotView[] = plots.map((p) => {
       // One read per plot: placed items are drawn, every owned item counts toward collections.
-      const owned = this.all<{ id: number; item: string; serial: number | null; spot: number | null; acquired_at: number; away: number }>(
-        `SELECT i.id, i.item, i.serial, i.spot, i.acquired_at, (e.inventory_id IS NOT NULL) AS away FROM inventory i
+      const owned = this.all<{ id: number; item: string; serial: number | null; spot: number | null; acquired_at: number; story: string | null; away: number }>(
+        `SELECT i.id, i.item, i.serial, i.spot, i.acquired_at, i.story, (e.inventory_id IS NOT NULL) AS away FROM inventory i
          LEFT JOIN expeditions e ON e.inventory_id = i.id WHERE i.owner_id = ? ORDER BY i.spot`,
         p.owner_id,
       );
       return {
         slot: p.slot,
         ownerTag: p.tag,
+        stickers: stickers.get(p.owner_id),
+        paint: p.paint ?? undefined,
+        zen: p.zen ?? undefined,
         color: colorFromTag(p.tag),
         home: p.home_tier,
         decor: owned
           .filter((d) => d.spot != null && !Number(d.away))
-          .map((d) => ({ item: d.item, serial: d.serial, spot: Number(d.spot), age: Math.floor((this.now() - Number(d.acquired_at)) / 86_400_000) })),
+          .map((d) => ({
+            item: d.item, serial: d.serial, spot: Number(d.spot), age: Math.floor((this.now() - Number(d.acquired_at)) / 86_400_000),
+            ...(ITEM_BY_ID.get(d.item)?.slot === 'pet' ? { pet: this.petLook(d, p.owner_id) } : {}),
+          })),
         sets: completedCollections(owned.map((d) => d.item)),
         spotlight: winners.has(Number(p.owner_id)),
         homeVotes: homeVotes.get(Number(p.owner_id)) ?? 0,

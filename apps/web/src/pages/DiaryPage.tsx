@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { ALBUM_BY_ID, WORK_BY_ID, YOKAI } from '@towncoded/shared';
 import { api } from '../api';
 import { useLang, type Lang } from '../i18n';
+
+const IslandHistory = lazy(() => import('../components/IslandHistory'));
 
 interface Postcard {
   week: number;
@@ -18,6 +20,7 @@ interface Diary {
   island: number;
   name: string;
   postcards: Postcard[];
+  history?: import('../components/IslandHistory').HistoryData;
 }
 
 const dateText = (ms: number, lang: Lang) => new Date(ms).toLocaleDateString(lang === 'it' ? 'it-IT' : 'en-US', { day: 'numeric', month: 'long' });
@@ -26,6 +29,7 @@ const dateText = (ms: number, lang: Lang) => new Date(ms).toLocaleDateString(lan
 export default function DiaryPage({ island }: { island: number }) {
   const { t, lang } = useLang();
   const x = t.diary;
+  const [memory, open] = useState(false);
   const [data, setData] = useState<Diary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -91,6 +95,12 @@ export default function DiaryPage({ island }: { island: number }) {
       {msg && <p className="faint" role="status">{msg}</p>}
       {error && <p className="dim">{error}</p>}
       {!data && !error && <p className="dim">{t.common.loading}</p>}
+      {data?.history && <section className="panel card" style={{ marginBottom: 18 }}>
+        <button className="btn" aria-expanded={memory} onClick={() => open(!memory)}>{t.memorial.title}</button>
+        {memory && <Suspense fallback={<p>{t.common.loading}</p>}>
+          <IslandHistory key={data.island} island={data.island} history={data.history} />
+        </Suspense>}
+      </section>}
       {data?.postcards.some(p=>p.fish || p.home) && <section className="panel card" style={{marginBottom:18}}>
         <h2 style={{margin:0}}>{t.atlas.museum}</h2>
         <p>{t.atlas.museumHint}</p>

@@ -1,3 +1,4 @@
+import type { Pose, WorldShutter } from '../three/PhotoCapture';
 import { DistrictMap, type MapTarget } from '../components/DistrictMap';
 import { aiNames } from '../modelName';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -51,6 +52,18 @@ export default function WorldPage({ island }: { island: number }) {
     setCamera({ view: next });
   };
   const [quiet, setQuiet] = useState(false);
+  const filters = { plain: 'none', sunset: 'sepia(.31) saturate(1.32) contrast(1.06)', ink: 'grayscale(1) contrast(1.22)', bloom: 'hue-rotate(-12deg) brightness(1.1) saturate(1.24)' };
+  const [filter, setFilter] = useState<keyof typeof filters>('plain');
+  const [pose, setPose] = useState<Pose>('idle');
+  const [photoError, setPhotoError] = useState(false);
+  const shutter: WorldShutter = useRef(null);
+  const exitPhoto = () => { setQuiet(false); setPose('idle'); setFilter('plain'); setPhotoError(false); };
+  useEffect(() => {
+    if (!quiet) return;
+    const exit = (e: KeyboardEvent) => { if (e.key === 'Escape') exitPhoto(); };
+    window.addEventListener('keydown',exit);
+    return () => window.removeEventListener('keydown',exit);
+  }, [quiet]);
   const [quality, setQuality] = useState(() => {
     try { return localStorage.getItem('tc_quality') || 'auto'; } catch { return 'auto'; }
   });
@@ -192,7 +205,7 @@ export default function WorldPage({ island }: { island: number }) {
 
   return (
     <div className={className} data-quiet={quiet} data-sky={night >= 0.85 ? 'night' : night > 0 ? 'twilight' : 'day'} data-weather={previewWeatherKind(preview) ?? sky.weather?.kind}>
-      <div className="world-canvas">
+      <div className="world-canvas" style={quiet ? { filter:filters[filter] } : undefined}>
         <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
           <WorldScene
             world={world}
@@ -202,8 +215,8 @@ export default function WorldPage({ island }: { island: number }) {
             selected={selected}
             landmark={mapTarget}
             onSelect={selectSpirit}
-            onIsland={(id) => navigate(`/world/${id}`)}
-            onHome={(tag) => {
+            onIsland={quiet ? undefined : (id) => navigate(`/world/${id}`)}
+            onHome={quiet ? undefined : (tag) => {
               const who = world.agents.find((a) => a.ownerTag === tag && a.status !== 'visitor');
               if (who) setInside(who.handle);
             }}
@@ -212,6 +225,8 @@ export default function WorldPage({ island }: { island: number }) {
             timeMode={sky.mode}
             weather={sky.weather}
             onLantern={(id) => setLanternFocus(id)}
+            shutter={quiet ? shutter : undefined}
+            pose={quiet ? pose : undefined}
             quality={quality}
             paused={inside != null || playOpen || lanternFocus !== undefined}
           />
@@ -228,7 +243,33 @@ export default function WorldPage({ island }: { island: number }) {
             <button type="button" aria-pressed={view === 'houses' && !mapTarget} onClick={() => chooseView('houses')}>{t.world.houses}</button>
             <button onClick={()=>setQuiet(true)}>{t.vive.photo}</button>
           </div>
-          {quiet && <button className="btn exit-quiet" onClick={()=>setQuiet(false)}>{t.vive.exit} ×</button>}
+          {quiet && <>
+            <button className="btn exit-quiet" onClick={exitPhoto}>{t.vive.exit} ×</button>
+            <div className="photo-tools">
+              <select aria-label={t.camera.subject} value={selected ?? ''} onChange={e => { chooseView('panorama'); selectSpirit(e.target.value || null); }}>
+                <option value="">{t.camera.panorama}</option>
+                {world.agents.map(a => <option key={a.handle} value={a.handle}>{a.name}</option>)}
+              </select>
+              <select aria-label={t.camera.pose} disabled={!selected} value={pose} onChange={e => setPose(e.target.value as Pose)}>
+                {(['idle','wave','cheer','bow'] as const).map(id => <option key={id} value={id}>{t.camera.pose} · {t.camera[id]}</option>)}
+              </select>
+              <select aria-label={t.camera.filter} value={filter} onChange={e => setFilter(e.target.value as keyof typeof filters)}>
+                {(Object.keys(filters) as (keyof typeof filters)[]).map(id => <option key={id} value={id}>{t.camera.filter} · {t.camera[id]}</option>)}
+              </select>
+              <button onClick={() => {
+                try {
+                  const data = shutter.current?.(filters[filter]);
+                  if (!data?.startsWith('data:image/')) return setPhotoError(true);
+                  const link = document.createElement('a');
+                  link.href = data;
+                  link.download = `TownCoded-${world.island.id}-${Date.now()}.jpg`;
+                  link.click();
+                  setPhotoError(false);
+                } catch { setPhotoError(true); }
+              }}>{t.camera.save}</button>
+              {photoError && <span role="alert">{t.studio.unavailable}</span>}
+            </div>
+          </>}
         </>
       )}
       {!detailedGraphics && <ChatDock />}

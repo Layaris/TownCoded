@@ -1,3 +1,4 @@
+import { Ceremony } from './Celebrations';
 import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Html, Stars } from '@react-three/drei';
@@ -336,11 +337,14 @@ export function Clouds({ count = 9, seed = 'sky' }: { count?: number; seed?: str
 
 export function Yokai({ raid, lang, showLabel }: { raid: RaidView; lang: 'en' | 'it'; showLabel: boolean }) {
   const ref = useRef<THREE.Group>(null);
+  const calm = useReducedMotion();
+  const arrival = useRef(0);
   const def = YOKAI.find((y) => y.id === raid.yokai) ?? YOKAI[0];
-  useFrame(() => {
+  useFrame((_, dt) => {
     const t = performance.now() / 1000;
-    if (ref.current) {
-      ref.current.position.y = 13 + Math.sin(t * 0.7) * 1.2;
+    if (ref.current && !calm) {
+      const descent = Math.max(0, 1 - (arrival.current += Math.min(.12, dt)) / 2);
+      ref.current.position.y = 13 + Math.sin(t * 0.7) * 1.2 + 9 * descent ** 3;
       ref.current.rotation.y = Math.sin(t * 0.3) * 0.35;
     }
   });
@@ -348,6 +352,7 @@ export function Yokai({ raid, lang, showLabel }: { raid: RaidView; lang: 'en' | 
   const pct = Math.max(0, 100 - Math.floor((raid.damage / raid.hp) * 100));
   return (
     <group ref={ref} position={[-6, 13, -30]}>
+      {!calm && <Ceremony kind="portal" color={def.color} />}
       <Vox model={`yokai:${def.id}`} parts={() => yokaiParts(def.id, def.color)} scale={2.2} castShadow={false} />
       {showLabel && (
         <Html position={[0, 6.5, 0]} center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>

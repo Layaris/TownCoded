@@ -15,6 +15,7 @@ interface DailyStatus {
   spirits?: { handle: string; name: string }[];
 }
 interface ClaimResult extends DailyStatus {
+  rations?: number;
   day: number;
   ki: number;
   spirit: string;
@@ -121,6 +122,7 @@ export function DailyGift({ inline = false }: { inline?: boolean }) {
           {result ? (
             <div className="stack" style={{ gap: 6, marginTop: 12 }}>
               <p style={{ margin: 0 }}>
+                {!!result.rations && <b>{t.progression.welcome} · {t.companions.rations} ×{result.rations} </b>}
                 ✨ {d.got(result.ki, status.spirits?.find((s) => s.handle === result.spirit)?.name ?? result.spirit)}
               </p>
               {result.capsule && <p style={{ margin: 0 }}>🎰 {d.gotCapsule(ITEM_BY_ID.get(result.capsule.item)?.name[lang] ?? result.capsule.item)}</p>}

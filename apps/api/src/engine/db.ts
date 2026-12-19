@@ -953,6 +953,27 @@ export const MIGRATIONS: string[][] = [
     `CREATE INDEX guestbook_by ON guestbook (visitor_agent, day)`,
     `ALTER TABLE owners ADD COLUMN banned INTEGER NOT NULL DEFAULT 0`,
   ],
+  // 52: one larder per owner, one museum case per island/species, no per-catch log.
+  [
+    `ALTER TABLE inventory ADD COLUMN story TEXT`,
+    `ALTER TABLE owners ADD COLUMN studio TEXT`,
+    `CREATE INDEX guestbook_home ON guestbook (host_owner, at DESC)`,
+    `CREATE TABLE coast (owner_id INTEGER PRIMARY KEY, state TEXT NOT NULL)`,
+    `CREATE TABLE marine_cases (
+      island INTEGER NOT NULL, species TEXT NOT NULL, first_agent INTEGER NOT NULL,
+      discovered INTEGER NOT NULL, best_agent INTEGER NOT NULL, grams INTEGER NOT NULL,
+      mm INTEGER NOT NULL, caught INTEGER NOT NULL, PRIMARY KEY (island, species)
+    )`,
+    `CREATE TABLE relic_cases (
+      island INTEGER NOT NULL, relic TEXT NOT NULL, donor INTEGER NOT NULL, at INTEGER NOT NULL,
+      PRIMARY KEY (island, relic)
+    )`,
+    `CREATE TABLE island_net (
+      island INTEGER NOT NULL, owner_id INTEGER NOT NULL, day TEXT NOT NULL, fish INTEGER NOT NULL,
+      PRIMARY KEY (island, owner_id)
+    )`,
+    `CREATE INDEX net_by_day ON island_net (island, day)`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

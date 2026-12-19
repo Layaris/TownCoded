@@ -18,7 +18,7 @@ const terrain: Record<SeasonTheme, [string, string, string]> = {
 };
 const siteIcons = ['market', 'rules', 'shrine'] as const;
 
-function DistrictTerrain({ id, radius, rings, season, homes }: {
+export function DistrictTerrain({ id, radius, rings, season, homes }: {
   id: number; radius: number; rings: number; season: SeasonTheme; homes: MapTarget[];
 }) {
   const idSeed = useId();
@@ -70,6 +70,9 @@ export function DistrictMap({ world, mine, followed, onGo, onClose }: {
 }) {
   const { t } = useLang();
   const hunt = useHunt();
+  const guide = t.memorial;
+  const [step, setStep] = useState<number | null>(null);
+  const [miss, setMiss] = useState(false);
   const [query, setQuery] = useState('');
   const rings = world.island.rings ?? 0;
   const radius = islandReach(rings) + 2;
@@ -91,6 +94,19 @@ export function DistrictMap({ world, mine, followed, onGo, onClose }: {
       ? [{ name: t.life.sites[1]!, icon: siteIcons[1], at: WORK_PLACES.notice_board! }]
       : [];
   const own = homes.find(h => h.own);
+  const sample = own ?? homes[0];
+  const lessons = [
+    { id: 'tree', name: guide.plaza, tip: guide.tree, at: { x: 0, z: 0 } },
+    ...(sample ? [{ id: String(sample.number), name: sample.number + ' · ' + sample.name, tip: guide.lot, at: sample.at }] : []),
+    ...(sites[0] ? [{ id: sites[0].name, name: sites[0].name, tip: guide.site, at: sites[0].at }] : []),
+  ];
+  const target = step == null ? undefined : lessons[step];
+  function visit(id: string, at: MapTarget) {
+    if (step === null) return onGo(at);
+    if (!target) return;
+    setMiss(id !== target.id);
+    if (id === target.id) setStep(step + 1);
+  }
   const find = query.trim().toLocaleLowerCase();
   const visible = homes.filter(h => `${h.number} ${h.name} ${h.handle ?? ''}`.toLocaleLowerCase().includes(find));
   const shown = new Set(visible.map(h => h.number));
@@ -98,21 +114,39 @@ export function DistrictMap({ world, mine, followed, onGo, onClose }: {
   return (
     <Modal title={t.life.map} onClose={onClose}>
       <div className="district-atlas">
-        <AtlasGames world={world} homes={homes} hunt={hunt}/>
+        {step == null ? <>
+          <AtlasGames world={world} homes={homes} hunt={hunt}/>
+          {!hunt.match && <div className="row" style={{ flexWrap: 'wrap' }}>
+            <button className="btn small" onClick={() => { setStep(0); setMiss(false); setQuery(''); }}>{guide.tour}</button>
+            <a className="btn small" href={`/diary/${world.island.id}`}>{guide.history}</a>
+          </div>}
+        </> : <section className="atlas-note district-lesson" aria-live="polite">
+          {target ? <>
+            <b>{step + 1}/{lessons.length} · {target.name}</b>
+            <p>{target.tip}</p>
+            <strong>{miss ? guide.again : guide.find}</strong>
+          </> : <>
+            <b>{guide.finish}</b>
+            <button className="btn small primary" onClick={() => onGo(lessons[lessons.length - 1]!.at)}>{guide.visit}</button>
+          </>}
+          <button className="btn small" onClick={() => setStep(null)}>{guide.exit}</button>
+        </section>}
         <div className="district-map" data-rings={rings}>
           <DistrictTerrain id={world.island.id} radius={radius} rings={rings} season={world.season.theme} homes={homes.map(h => h.at)} />
+          {step !== null && <button className="district-pin district-tree" title={guide.plaza} aria-label={guide.plaza}
+            style={coordinates(lessons[0]!.at)} data-guide={target?.id === 'tree'} onClick={() => visit('tree', lessons[0]!.at)} />}
           {(hunt.match?.homes ?? homes).map(h => (
             <button type="button" key={h.number} title={h.name} aria-label={h.name} style={coordinates(h.at)}
-              className="district-pin" data-own={h.own} data-followed={h.followed} hidden={!hunt.match && !shown.has(h.number)} onClick={() => hunt.match ? hunt.guess(h.number) : onGo(h.at)}>
+              className="district-pin" data-guide={target?.id === String(h.number)} data-own={h.own} data-followed={h.followed} hidden={!hunt.match && !shown.has(h.number)} onClick={() => hunt.match ? hunt.guess(h.number) : visit(String(h.number), h.at)}>
               {h.number}
             </button>
           ))}
           {!hunt.match && sites.map(site => (
             <button type="button" key={site.name} title={site.name} aria-label={site.name} style={coordinates(site.at)}
-              className="district-pin district-landmark" onClick={() => onGo(site.at)}><GameIcon name={site.icon} /></button>
+              className="district-pin district-landmark" data-guide={target?.id === site.name} onClick={() => visit(site.name, site.at)}><GameIcon name={site.icon} /></button>
           ))}
         </div>
-        {!hunt.match && <>
+        {!hunt.match && step === null && <>
         <div className="district-search">
           <input className="input" type="search" value={query} onChange={e => setQuery(e.target.value)}
             aria-label={t.life.find} placeholder={t.life.find} />

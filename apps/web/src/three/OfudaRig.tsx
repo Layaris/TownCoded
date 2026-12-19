@@ -10,7 +10,7 @@ import { graphicAsset } from './graphics';
 
 const scale = .76;
 const skinReference = new THREE.Color('#ebae8c');
-const slots = ['core', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg', 'eyes', 'curls'] as const;
+const slots = ['core', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg', 'eyes', 'curls', 'smile'] as const;
 type Slot = typeof slots[number];
 type Joint = RefObject<THREE.Group | null>;
 type Kind = 'base' | 'clothes' | 'hair' | 'beard' | 'hat' | 'accessory' | 'charm';
@@ -18,6 +18,7 @@ type Kind = 'base' | 'clothes' | 'hair' | 'beard' | 'hat' | 'accessory' | 'charm
 const pivots: Record<Slot, THREE.Vector3> = {
   core: new THREE.Vector3(),
   eyes: new THREE.Vector3(),
+  smile: new THREE.Vector3(),
   curls: new THREE.Vector3(0, 1.81, -.03),
   leftArm: new THREE.Vector3(-.365, 1.17, -.015),
   rightArm: new THREE.Vector3(.365, 1.17, -.015),
@@ -73,8 +74,8 @@ function build(agent: AgentView, matches: { kind: Kind; scene: THREE.Group }[]) 
       const name = String(node.userData.name ?? node.name);
       if (kind === 'charm' && !/Ofuda/.test(name.replace('Testa Ofuda', ''))) return;
       const eye = kind === 'base' && /^(Contorno dell|Iride|Pupilla|Riflesso|Ciglia)/.test(name);
-      const curls = kind === 'hair' && ['curly','curly_long'].includes(agent.look.hair);
-      const slot = eye ? 'eyes' : curls ? 'curls' : joint(kind, node, name);
+      const curls = kind === 'hair' && ['curly','curly_long','long','twintails','bob'].includes(agent.look.hair);
+      const slot = kind === 'base' && name.startsWith('Sorriso') ? 'smile' : eye ? 'eyes' : curls ? 'curls' : joint(kind, node, name);
       const piece = node.clone(false);
       const original = node.material;
       let mode = '';
@@ -120,6 +121,9 @@ function build(agent: AgentView, matches: { kind: Kind; scene: THREE.Group }[]) 
   const eyeCenter = new THREE.Box3().setFromObject(result.eyes).getCenter(new THREE.Vector3());
   for (const child of result.eyes.children) child.position.sub(eyeCenter);
   result.eyes.position.copy(eyeCenter);
+  const mouth = new THREE.Box3().setFromObject(result.smile).getCenter(new THREE.Vector3());
+  for (const child of result.smile.children) child.position.sub(mouth);
+  result.smile.position.copy(mouth);
   result.curls.position.copy(pivots.curls);
   return {
     result, eyeCenter,
@@ -145,8 +149,8 @@ function portrait(key: string, agent: AgentView, parts: { kind: Kind; scene: THR
   return model;
 }
 
-export function OfudaRig({ walking, agent, armL, armR, legL, legR, castShadow }: {
-  walking: RefObject<boolean>; agent: AgentView; armL: Joint; armR: Joint; legL: Joint; legR: Joint; castShadow: boolean;
+export function OfudaRig({ expression, walking, agent, armL, armR, legL, legR, castShadow }: {
+  expression?: string | null; walking: RefObject<boolean>; agent: AgentView; armL: Joint; armR: Joint; legL: Joint; legR: Joint; castShadow: boolean;
 }) {
   const parts = assembly(agent);
   const recipe = parts.map(part => part.url).join('|');
@@ -163,10 +167,20 @@ export function OfudaRig({ walking, agent, armL, armR, legL, legR, castShadow }:
     const time = clock.elapsedTime + phase;
     const blink = reducedMotion ? 0 : Math.max(0,1-Math.abs((time % (4.5+phase))-.13)/.12);
     const eyes = assembled.result.eyes;
-    eyes.scale.y = 1-.94*blink;
+    const joy = expression === 'heart' || expression === 'cheer' || expression === 'dance';
+    const rest = expression === 'sleep' || expression === 'bow';
+    const tense = expression === 'think' || expression === 'sweat';
+    const smile = assembled.result.smile;
+    const speed = reducedMotion ? 1 : 1 - Math.exp(-12 * dt);
+    smile.scale.x += ((joy ? 1.24 : tense ? .78 : 1) - smile.scale.x) * speed;
+    smile.scale.y += ((joy ? 1.35 : tense ? .38 : 1) - smile.scale.y) * speed;
+    eyes.scale.y = rest ? .07 : (1-.94*blink) * (joy ? .86 : 1);
     eyes.position.x = assembled.shared.eyeCenter.x + (reducedMotion ? 0 : Math.sin(time * .67) * .007);
     const hair = assembled.result.curls;
-    hair.rotation.z = THREE.MathUtils.damp(hair.rotation.z, !reducedMotion && walking.current ? Math.sin(time * 10) * .033 : 0, 12, dt);
+    const flowing = ['long','curly_long','twintails'].includes(agent.look.hair);
+    const sway = reducedMotion ? 0 : walking.current ? Math.sin(time * 10) : joy ? Math.sin(time * 5) * .4 : 0;
+    hair.rotation.z = THREE.MathUtils.damp(hair.rotation.z, sway * (flowing ? .042 : .026), 12, dt);
+    hair.rotation.x = THREE.MathUtils.damp(hair.rotation.x, flowing ? Math.abs(sway) * .028 : 0, 9, dt);
   });
   const joints = { leftArm: armL, rightArm: armR, leftLeg: legL, rightLeg: legR };
   useLayoutEffect(() => {
@@ -191,6 +205,7 @@ export function OfudaRig({ walking, agent, armL, armR, legL, legR, castShadow }:
   return (
     <group name={'ofuda:' + agent.handle} scale={scale}>
       <primitive object={assembled.result.core} dispose={null} />
+      <primitive name="ofuda-smile" object={assembled.result.smile} dispose={null} />
       <primitive name="ofuda-eyes" object={assembled.result.eyes} dispose={null} />
       <primitive name="ofuda-curls" object={assembled.result.curls} dispose={null} />
       {(Object.keys(joints) as (keyof typeof joints)[]).map(slot => (

@@ -15,6 +15,30 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-19-mare',
+    date: '2026-12-19',
+    en: {
+      title: 'Beyond the harbour',
+      items: [
+        'Collect three lights in each maze. Explore the archipelago and caves every week, and step into a new dream every day. Donate relics to the island museum and keep a copy in your journal.',
+        'Save up to three casts, compare fish weights and catch fish together. Grow hybrids in your greenhouse and cook provisions for the mountains.',
+        'Read your pet’s diary and unlock accessories through care. Try new lighting, save two room layouts and photograph your home or island.',
+        'Try the district map lesson and follow the growth of your island in the diary, from its founding to the latest public work.',
+        'See earnings and connection details in Today. On phones, jump between activities, your plot and your home from the bottom bar.',
+      ],
+    },
+    it: {
+      title: 'Oltre il porto',
+      items: [
+        'Raccogli tre luci in ogni labirinto. Esplora l’arcipelago e le grotte ogni settimana ed entra in un sogno diverso ogni giorno. Dona le reliquie al museo e conservane una copia nel diario.',
+        'Accumula fino a tre lanci, confronta il peso delle catture e pesca insieme agli altri. Coltiva ibridi nella serra e prepara provviste per la montagna.',
+        'Leggi il diario del tuo animale e sblocca accessori prendendotene cura. Prova le luci, salva due disposizioni dei mobili e fotografa la casa o l’isola.',
+        'Prova la guida nella mappa dei quartieri e ripercorri nel diario la storia dell’isola, dalla fondazione all’ultima opera pubblica.',
+        'Controlla entrate e connessione in Oggi. Sul telefono trovi attività, lotto e casa nella barra in basso.',
+      ],
+    },
+  },
+  {
     id: '2026-12-12-atlas',
     date: '2026-12-12',
     en: {

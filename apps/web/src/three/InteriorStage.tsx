@@ -1,5 +1,8 @@
+import { ClanCourtyardModel } from './ClanCourtyardModel';
+import type { HouseStyle } from '@towncoded/shared';
+import type { Shutter } from '../components/HomeStudio';
 import { Suspense, useEffect, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { ITEM_BY_ID, type AgentView } from '@towncoded/shared';
@@ -33,6 +36,7 @@ export function InteriorStage({
   agent = null,
   walk = false,
   room = null,
+  plan = false, lamp = 'auto', trophy = false, onSlot, shutter,
 }: {
   fish?: AquariumFish[];
   onFish?: (id: string) => void;
@@ -42,8 +46,14 @@ export function InteriorStage({
   agent?: AgentView | null;
   walk?: boolean;
   room?: string | null;
+  plan?: boolean;
+  lamp?: HouseStyle['lamp'];
+  trophy?: boolean;
+  onSlot?: (slot: number) => void;
+  shutter?: Shutter;
 }) {
-  const night = useTheme().theme === 'dark' && detailedGraphics;
+  const theme = useTheme().theme;
+  const night = lamp === 'auto' ? theme === 'dark' && detailedGraphics : lamp === 'moon' || lamp === 'lantern';
   const extension = detailedGraphics && room !== null && graphicAsset(`interni/${room}`) !== undefined;
   const motion = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const cols = Math.max(2, Math.ceil(slots / 2));
@@ -85,6 +95,7 @@ export function InteriorStage({
         onCreated={({ camera }) => camera.lookAt(0, 0.4, 0.3)}
       >
         <Suspense fallback={null}>
+          {shutter && <RoomShutter shutter={shutter} />}
           {detailedGraphics && <color attach="background" args={[night ? '#344450' : '#cdd2c5']} />}
           <hemisphereLight
             args={
@@ -93,13 +104,13 @@ export function InteriorStage({
           />
           <directionalLight
             position={[3, 6, 4]}
-            color={night ? '#c1d4f7' : '#ffffff'}
+            color={lamp === 'lantern' ? '#ffca93' : night ? '#c1d4f7' : '#ffffff'}
             intensity={night ? 0.86 : detailedGraphics ? 1.7 : 1.4}
             shadow-normalBias={detailedGraphics ? 0.01 : 0}
             castShadow
             shadow-mapSize={[1024, 1024]}
           />
-          <pointLight position={[0, 2.2, 0]} intensity={night ? 0.75 : detailedGraphics ? 1.8 : 6} distance={6} color="#ffcf7a" />
+          <pointLight position={[0, 2.2, 0]} intensity={lamp === 'lantern' ? 4.5 : night ? .75 : detailedGraphics ? 1.8 : 6} distance={6} color={lamp === 'moon' ? '#9abfff' : '#ffcf7a'} />
           {detailedGraphics ? (
             <GraphicAsset fallback={originalRoom}>
               {extension && room ? <ExtensionRoom id={room} motion={motion} /> : (
@@ -110,6 +121,16 @@ export function InteriorStage({
             originalRoom
           )}
           {fish.length > 0 && <Aquarium fish={fish} x={extension ? -.48 : detailedGraphics ? -w / 16 + 0.83 : 0} builtIn={extension && room === 'room_aquarium'} pick={(id) => onFish?.(id)} />}
+          {trophy && <group position={[w/16 - .47, .04, 1.28]} scale={.56}>
+            <GraphicAsset fallback={null}><ClanCourtyardModel piece="trophy" night={night} /></GraphicAsset>
+          </group>}
+          {plan && Array.from({ length: slots }, (_,n) => {
+            const [x,y,z] = spot(n);
+            return <mesh key={n} position={[x,y+.045,z]} rotation={[-Math.PI/2,0,0]} onClick={e => { e.stopPropagation(); onSlot?.(n); }}>
+              <circleGeometry args={[.52,28]} />
+              <meshBasicMaterial color="#46dec5" transparent opacity={.4} depthWrite={false}/>
+            </mesh>;
+          })}
           {items.map((it) => {
             const pet = ITEM_BY_ID.get(it.item)?.slot === 'pet';
             return (
@@ -117,6 +138,7 @@ export function InteriorStage({
                 key={it.slot}
                 model={`${pet ? 'pet' : 'decor'}:${it.item}:in`}
                 parts={() => (pet ? petParts(it.item) : decorParts(it.item))}
+                onClick={e => { if (e.delta <= 5) { e.stopPropagation(); onSlot?.(it.slot); } }}
                 position={spot(it.slot)}
                 scale={extension ? (pet ? .75 : .61) : pet ? .9 : .75}
               />
@@ -134,8 +156,8 @@ export function InteriorStage({
               />
             </group>
           )}
-          {detailedGraphics ? (
-            <InteriorCamera width={w / 8} walk={walk} />
+          {detailedGraphics || plan ? (
+            <InteriorCamera width={w / 8} walk={walk} plan={plan} />
           ) : (
             walk && (
               <OrbitControls
@@ -155,4 +177,26 @@ export function InteriorStage({
       </Canvas>
     </GraphicAsset>
   );
+}
+
+/** Render on request so normal frames do not need preserveDrawingBuffer. */
+function RoomShutter({ shutter }: { shutter: Shutter }) {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    shutter.current = () => {
+      gl.render(scene, camera);
+      const source = gl.domElement;
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 960 / Math.max(source.width, source.height));
+      canvas.width = Math.round(source.width * scale);
+      canvas.height = Math.round(source.height * scale);
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#242139';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(source,0,0,canvas.width,canvas.height);
+      return canvas.toDataURL('image/jpeg', .85);
+    };
+    return () => { shutter.current = null; };
+  }, [gl,scene,camera,shutter]);
+  return null;
 }
