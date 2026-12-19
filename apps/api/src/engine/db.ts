@@ -974,6 +974,31 @@ export const MIGRATIONS: string[][] = [
     )`,
     `CREATE INDEX net_by_day ON island_net (island, day)`,
   ],
+  // 53: village fair, seasonal teams and anonymous building milestones.
+  [
+    `CREATE TABLE fair_ballots (
+      owner_id INTEGER PRIMARY KEY, island INTEGER NOT NULL, week INTEGER NOT NULL, choice TEXT NOT NULL
+    )`,
+    `CREATE INDEX fair_vote_totals ON fair_ballots (island,week,choice)`,
+    `CREATE TABLE fair_entries (
+      season INTEGER NOT NULL, owner_id INTEGER NOT NULL, island INTEGER NOT NULL, clan_id INTEGER,
+      band INTEGER NOT NULL, days INTEGER NOT NULL, last_day TEXT NOT NULL, marks INTEGER NOT NULL,
+      PRIMARY KEY (season, owner_id)
+    )`,
+    `CREATE INDEX fair_island ON fair_entries (island,season)`,
+    `CREATE INDEX fair_scores ON fair_entries (season,band,days DESC)`,
+    `CREATE TABLE raid_supplies (
+      owner_id INTEGER PRIMARY KEY, week INTEGER NOT NULL, phases INTEGER NOT NULL
+    )`,
+    `ALTER TABLE clans ADD COLUMN banner_print TEXT NOT NULL DEFAULT 'waves'`,
+    `CREATE TABLE village_homes (
+      island INTEGER NOT NULL, slot INTEGER NOT NULL, tier INTEGER NOT NULL, at INTEGER NOT NULL,
+      PRIMARY KEY (island,slot,tier)
+    )`,
+    `CREATE INDEX village_history ON village_homes(island,at)`,
+    `INSERT INTO village_homes(island,slot,tier,at)
+      SELECT island_id,slot,home_tier,MAX(taken_at,unixepoch()*1000) FROM plots`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

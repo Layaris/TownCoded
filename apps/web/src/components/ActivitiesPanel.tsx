@@ -1,3 +1,4 @@
+import { FairPanel } from './FairPanel';
 import { VoyagePanel } from './VoyagePanel';
 import { CoastPanel, measures } from './CoastPanel';
 import { chargedCasts, type Specimen } from '@towncoded/shared';
@@ -283,7 +284,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
         )}
         {data.workFish && (
           <div className="manage" style={{ marginTop: 8, fontSize: 13 }}>
-            <b>🎏 {a.workRod}</b>
+            <b><GameIcon name="carps"/> {a.workRod}</b>
             <p className="faint" style={{ margin: '2px 0 0' }}>{a.workRodHow(data.workFish.today, data.workFish.perDay)}</p>
             {data.workFish.last && (
               <p style={{ margin: '2px 0 0' }}>
@@ -364,18 +365,19 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
           </div>
         )}
       </div>
+      {data.passport && data.coast && <FairPanel handle={handle} pass={data.passport} fish={data.coast.fish} pantry={data.pantry ?? {}} post={post} refresh={load}/>}
       {data.coast?.voyages && <VoyagePanel voyages={data.coast.voyages} now={now} post={post} />}
       {data.coast && <CoastPanel coast={data.coast} now={now} pantry={data.pantry ?? {}} post={post} refresh={load} />}
       {data.pantry && Object.keys(data.pantry).length > 0 && (
         <p className="faint" style={{ margin: 0, fontSize: 13 }}>
-          🧺 {a.pantry}:{' '}
+          <GameIcon name="crate"/> {a.pantry}:{' '}
           {Object.entries(data.pantry)
             .map(([id, n]) => `${ALBUM_BY_ID.get(id)?.icon ?? '🥕'} ${ALBUM_BY_ID.get(id)?.name[lang] ?? id} ×${n}`)
             .join(' · ')}
         </p>
       )}
       <button className="btn small" onClick={() => setShowAlbum((v) => !v)}>
-        📖 {a.album(ALBUM_PAGES.reduce((n, p) => n + p.entries.filter((e) => data.album[e]).length, 0), ALBUM_PAGES.reduce((n, p) => n + p.entries.length, 0))}
+        <GameIcon name="diary"/> {a.album(ALBUM_PAGES.reduce((n, p) => n + p.entries.filter((e) => data.album[e]).length, 0), ALBUM_PAGES.reduce((n, p) => n + p.entries.length, 0))}
       </button>
       {showAlbum && (
         <div className="panel activity-album">

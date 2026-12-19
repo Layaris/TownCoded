@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, type RefObject } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
-import type { AgentView } from '@towncoded/shared';
+import { RANKS, type AgentView } from '@towncoded/shared';
+import { spiritAura } from './SpiritAuraDesigns';
 import { batchOfuda } from './OfudaBatches';
 import { useReducedMotion } from './useReducedMotion';
 import { hash01 } from './layout';
@@ -10,13 +11,14 @@ import { graphicAsset } from './graphics';
 
 const scale = .76;
 const skinReference = new THREE.Color('#ebae8c');
-const slots = ['core', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg', 'eyes', 'curls', 'smile'] as const;
+const slots = ['core', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg', 'eyes', 'curls', 'smile', 'prop'] as const;
 type Slot = typeof slots[number];
 type Joint = RefObject<THREE.Group | null>;
 type Kind = 'base' | 'clothes' | 'hair' | 'beard' | 'hat' | 'accessory' | 'charm';
 
 const pivots: Record<Slot, THREE.Vector3> = {
   core: new THREE.Vector3(),
+  prop: new THREE.Vector3(.59,.57,.04),
   eyes: new THREE.Vector3(),
   smile: new THREE.Vector3(),
   curls: new THREE.Vector3(0, 1.81, -.03),
@@ -49,7 +51,7 @@ function assembly(agent: AgentView): { kind: Kind; url: string }[] {
 }
 
 function joint(kind: Kind, node: THREE.Mesh, name: string): Slot {
-  if (kind === 'accessory') return 'rightArm';
+  if (kind === 'accessory') return 'prop';
   if (kind !== 'base' && kind !== 'clothes') return 'core';
   const arm = /^(Palmo|Pollice|Manica|Orlo del polso)/.test(name);
   const leg = /^(Sandalo|Gamba|Piega degli hakama)/.test(name);
@@ -63,6 +65,8 @@ function build(agent: AgentView, matches: { kind: Kind; scene: THREE.Group }[]) 
   const groups = Object.fromEntries(slots.map(slot => [slot, new THREE.Group()])) as Record<Slot, THREE.Group>;
   const tintCache = new Map<string, THREE.MeshStandardMaterial>();
   const { skin, hairColor, eyes } = agent.look;
+  const aura = agent.aura ? spiritAura(agent.aura) : null;
+  const reflection = aura && new THREE.Color(aura.palette.silk);
   const skinTone = new THREE.Color(skin);
   const skinFactor = new THREE.Color(skinTone.r / skinReference.r, skinTone.g / skinReference.g, skinTone.b / skinReference.b);
   const hairTone = new THREE.Color(hairColor);
@@ -109,11 +113,36 @@ function build(agent: AgentView, matches: { kind: Kind; scene: THREE.Group }[]) 
       const offset = (anchors[kind]?.clone() ?? new THREE.Vector3()).sub(pivots[slot]);
       piece.matrix.copy(node.matrixWorld).premultiply(new THREE.Matrix4().makeTranslation(offset.x, offset.y, offset.z));
       piece.matrix.decompose(piece.position, piece.quaternion, piece.scale);
+      if(name.startsWith('Naso arrotondato')) piece.scale.z *= 1.14;
+      if(reflection && (kind==='clothes'||kind==='hair'||kind==='hat')) piece.userData.reflectedAura=reflection;
       groups[slot].add(piece);
     });
   }
   const paint: THREE.MeshStandardMaterial[] = [];
+  // An embroidered obi seal gains one petal per rank. Fit it to the actual knot of each robe.
+  const knot=groups.core.children.find(o=>String(o.userData.name??o.name).replaceAll('_',' ').startsWith('Nodo frontale'));
+  const ornament:THREE.BufferGeometry[]=[];
+  if(knot && agent.level>0 && RANKS[agent.level]){
+    const box=new THREE.Box3().setFromObject(knot);
+    const center=box.getCenter(new THREE.Vector3());
+    const radius=Math.min(.065,Math.max(.038,(box.max.x-box.min.x)*.48));
+    const enamel=new THREE.MeshStandardMaterial({color:RANKS[agent.level]!.color,roughness:.51,metalness:.18});
+    const brass=new THREE.MeshStandardMaterial({color:'#ffda8c',roughness:.51,metalness:.18});
+    paint.push(enamel,brass);
+    const petal=new THREE.SphereGeometry(1,7,4);
+    ornament.push(petal);
+    for(let i=0;i<=agent.level;i++){
+      const angle=i*2*Math.PI/agent.level;
+      const offset=i===0?0:radius*.73;
+      const jewel=new THREE.Mesh(petal,i===0?brass:enamel);
+      jewel.position.set(center.x-Math.sin(angle)*offset,center.y+Math.cos(angle)*offset,box.max.z+.005);
+      jewel.scale.set(i===0?.39:.23,.43,.22).multiplyScalar(radius);
+      jewel.rotation.z=angle;
+      groups.core.add(jewel);
+    }
+  }
   const result = Object.fromEntries(slots.map(slot => [slot, batchOfuda(groups[slot], paint)])) as Record<Slot, THREE.Group>;
+  ornament.forEach(g=>g.dispose());
   for (const part of Object.values(result)) part.traverse(node => {
     if (node instanceof THREE.Mesh) node.receiveShadow = true;
   });
@@ -124,6 +153,7 @@ function build(agent: AgentView, matches: { kind: Kind; scene: THREE.Group }[]) 
   const mouth = new THREE.Box3().setFromObject(result.smile).getCenter(new THREE.Vector3());
   for (const child of result.smile.children) child.position.sub(mouth);
   result.smile.position.copy(mouth);
+  result.prop.position.copy(pivots.prop).sub(pivots.rightArm);
   result.curls.position.copy(pivots.curls);
   return {
     result, eyeCenter,
@@ -155,7 +185,7 @@ export function OfudaRig({ expression, walking, agent, armL, armR, legL, legR, c
   const parts = assembly(agent);
   const recipe = parts.map(part => part.url).join('|');
   const models = useLoader(GLTFLoader, parts.map(part => part.url));
-  const key = [recipe, agent.look.skin, agent.look.eyes, agent.look.hairColor, agent.look.hair].join(';');
+  const key = [recipe, agent.level, agent.aura, agent.look.skin, agent.look.eyes, agent.look.hairColor, agent.look.hair].join(';');
   const assembled = useMemo(() => {
     const shared = portrait(key, agent, models.map((model, i) => ({ scene: model.scene, kind: parts[i]!.kind })));
     const result = Object.fromEntries(slots.map(slot => [slot, shared.result[slot].clone(true)])) as Record<Slot, THREE.Group>;
@@ -163,7 +193,10 @@ export function OfudaRig({ expression, walking, agent, armL, armR, legL, legR, c
   }, [models, key]);
   const phase = hash01(agent.handle)*5;
   const reducedMotion = useReducedMotion();
-  useFrame(({clock}, dt) => {
+  const projected = useMemo(()=>new THREE.Vector3(),[]);
+  useFrame(({clock,camera}, dt) => {
+    projected.setFromMatrixPosition(assembled.result.eyes.matrixWorld).project(camera);
+    if(Math.abs(projected.x)>1.35 || Math.abs(projected.y)>1.35 || Math.abs(projected.z)>1) return;
     const time = clock.elapsedTime + phase;
     const blink = reducedMotion ? 0 : Math.max(0,1-Math.abs((time % (4.5+phase))-.13)/.12);
     const eyes = assembled.result.eyes;
@@ -179,6 +212,9 @@ export function OfudaRig({ expression, walking, agent, armL, armR, legL, legR, c
     const hair = assembled.result.curls;
     const flowing = ['long','curly_long','twintails'].includes(agent.look.hair);
     const sway = reducedMotion ? 0 : walking.current ? Math.sin(time * 10) : joy ? Math.sin(time * 5) * .4 : 0;
+    const prop = assembled.result.prop;
+    prop.rotation.z=THREE.MathUtils.damp(prop.rotation.z,sway*.108,8,dt);
+    prop.rotation.x=THREE.MathUtils.damp(prop.rotation.x,sway*.06,6,dt);
     hair.rotation.z = THREE.MathUtils.damp(hair.rotation.z, sway * (flowing ? .042 : .026), 12, dt);
     hair.rotation.x = THREE.MathUtils.damp(hair.rotation.x, flowing ? Math.abs(sway) * .028 : 0, 9, dt);
   });
@@ -211,6 +247,7 @@ export function OfudaRig({ expression, walking, agent, armL, armR, legL, legR, c
       {(Object.keys(joints) as (keyof typeof joints)[]).map(slot => (
         <group key={slot} name={slot} position={pivots[slot]} ref={joints[slot]}>
           <primitive object={assembled.result[slot]} dispose={null} />
+          {slot==='rightArm' && <primitive object={assembled.result.prop} dispose={null} />}
         </group>
       ))}
     </group>

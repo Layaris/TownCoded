@@ -1,5 +1,6 @@
+import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
-import { CLAN_BUILDING_ICON, CLAN_BUILDINGS, CLAN_COLORS, CLAN_EMBLEMS, EMBLEM_ICON, ITEM_BY_ID, MATERIALS, RULES, type ClanEmblem } from '@towncoded/shared';
+import { PRINTS, raidPhase, raidHelp, CLAN_BUILDING_ICON, CLAN_BUILDINGS, CLAN_COLORS, CLAN_EMBLEMS, EMBLEM_ICON, ITEM_BY_ID, MATERIALS, RULES, type ClanEmblem } from '@towncoded/shared';
 import { api, ApiError, type ClanDetail, type ClanMine, type ClanMissionView, type ClanTourneyView, type SessionInfo } from '../api';
 import { duration, fmt, useLang } from '../i18n';
 import { ClanCourtyardSlot } from '../three/ClanCourtyardSlot';
@@ -56,8 +57,10 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clan.tag]);
 
+  const [busy, setBusy] = useState(false);
   const act = async (body: Record<string, unknown>) => {
-    if (!me) return;
+    if (!me || busy) return;
+    setBusy(true);
     setError(null);
     try {
       const r = await api.post<{ accepted?: boolean; reason?: string }>('/session/act', { handle: me, ...body });
@@ -66,8 +69,11 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
       await loadMine(me);
       onChange();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t.common.error);
-      void loadMine(me);
+      setError(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      void loadMine(me).catch(() => undefined);
+      onChange();
+    } finally {
+      setBusy(false);
     }
   };
   const lead = async (body: Record<string, unknown>) => {
@@ -108,11 +114,11 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
       <div className="panel card stack" style={{ gap: 10 }}>
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <h3 style={{ margin: 0 }}>
-            🏯 {h.title} · {h.level(clan.level)}
+            <GameIcon name="castle"/> {h.title} · {h.level(clan.level)}
           </h3>
           <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            {clan.firstClan && <span className="chip">🏯 {h.firstClan}</span>}
-            {clan.working > 0 && <span className="chip">💻 {h.working(clan.working)}</span>}
+            {clan.firstClan && <span className="chip"><GameIcon name="castle"/> {h.firstClan}</span>}
+            {clan.working > 0 && <span className="chip"><GameIcon name="robot"/> {h.working(clan.working)}</span>}
             {ribbons.map(([k, n]) => (
               <span key={k} className="chip" title={h.ribbons}>
                 {ribbonIcon[k] ?? '🎗️'} ×{n}
@@ -136,7 +142,7 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
         </ol>
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <b>
-            💰 {h.treasury}: {fmt(clan.treasury, lang)} Ki
+            <GameIcon name="coins"/> {h.treasury}: {fmt(clan.treasury, lang)} Ki
           </b>
           {mine?.clan && (
             <span className="row" style={{ gap: 6 }}>
@@ -162,10 +168,15 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
       </div>
 
       <ClanCourtyardSlot clan={clan} />
+      {role === 'leader' && <label className="row"><GameIcon name="crest"/> {t.fair.flag}
+        <select value={clan.print ?? 'waves'} disabled={busy} onChange={e => act({action:'clanPrint',value:e.target.value})}>
+          {PRINTS.map(p => <option key={p} value={p}>{t.fair[p]}</option>)}
+        </select>
+      </label>}
 
       {/* Hall buildings */}
       <div className="panel card stack" style={{ gap: 8 }}>
-        <h3 style={{ margin: 0 }}>🏗️ {h.buildings}</h3>
+        <h3 style={{ margin: 0 }}><GameIcon name="construction"/> {h.buildings}</h3>
         <p className="faint" style={{ margin: 0, fontSize: 13 }}>{clan.slots ? h.slots(clan.buildings.length, clan.slots) : h.noSlots}</p>
         {CLAN_BUILDINGS.map((b) => {
           const built = clan.buildings.includes(b);
@@ -194,7 +205,7 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
 
       {/* Missions */}
       <div className="panel card stack" style={{ gap: 10 }}>
-        <h3 style={{ margin: 0 }}>📜 {h.missions}</h3>
+        <h3 style={{ margin: 0 }}><GameIcon name="rules"/> {h.missions}</h3>
         <b style={{ fontSize: 14 }}>{h.today}</b>
         {mission(clan.daily)}
         <p className="faint" style={{ margin: 0, fontSize: 13 }}>{h.dailyPrize}</p>
@@ -203,7 +214,7 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
           <>
             {clan.weekly.map(mission)}
             <p className="faint" style={{ margin: 0, fontSize: 13 }}>{h.weeklyPrize}</p>
-            <p className="faint" style={{ margin: 0, fontSize: 13 }}>📖 {h.chapters(clan.chapters)}</p>
+            <p className="faint" style={{ margin: 0, fontSize: 13 }}><GameIcon name="diary"/> {h.chapters(clan.chapters)}</p>
           </>
         ) : (
           <p className="faint" style={{ margin: 0 }}>{h.weekLocked}</p>
@@ -212,14 +223,14 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
 
       {/* Weekly board and tournament */}
       <div className="panel card stack" style={{ gap: 8 }}>
-        <h3 style={{ margin: 0 }}>🎗️ {h.board}</h3>
+        <h3 style={{ margin: 0 }}><GameIcon name="trophy"/> {h.board}</h3>
         <p style={{ margin: 0 }}>
           <b>{h.score(clan.board.score)}</b> · {h.active(clan.board.active)}
         </p>
         <p className="faint" style={{ margin: 0, fontSize: 13 }}>{h.boardNote}</p>
       </div>
       <div className="panel card stack" style={{ gap: 8 }}>
-        <h3 style={{ margin: 0 }}>🏆 {h.tourney}</h3>
+        <h3 style={{ margin: 0 }}><GameIcon name="trophy"/> {h.tourney}</h3>
         {!tourney || tourney.matches.length === 0 ? (
           <p className="faint" style={{ margin: 0 }}>{h.tourneyNone}</p>
         ) : (
@@ -251,7 +262,7 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
 
       {/* Events */}
       <div className="panel card stack" style={{ gap: 8 }}>
-        <h3 style={{ margin: 0 }}>🎆 {h.events}</h3>
+        <h3 style={{ margin: 0 }}><GameIcon name="firework"/> {h.events}</h3>
         {clan.yokai.map((y, i) => (
           <Progress
             key={i}
@@ -261,10 +272,23 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
             label={`👹 ${h.yokai(y.kind)}${y.defeated ? ` · ${h.yokaiBeaten}` : ` · ${duration(y.endsAt - Date.now(), lang)}`}`}
           />
         ))}
+        {clan.yokai.filter(y => y.kind === 'raid' && !y.defeated && y.endsAt > Date.now()).map(y => {
+          const phase = raidPhase(y.damage,y.hp);
+          const used = mine?.supplies?.includes(phase);
+          const power = Math.min(raidHelp(phase), y.hp - y.damage - 1);
+          return <div className="stack" key={y.id}>
+            <strong>{t.fair.raid} · {t.fair[phase]}</strong>
+            <small>{power > 0 ? t.fair.raidTip : t.fair.finish}</small>
+            {mine?.clan && power > 0 && <button className="btn small" disabled={busy || used || !mine.rations}
+              onClick={() => act({action:'raidSupply',id:y.id,phase})}>
+              {used ? t.fair.supplied : !mine.rations ? t.tradeErrors.raid_food : `${t.fair.use} · +${power} ${t.fair.hp} (${mine.rations})`}
+            </button>}
+          </div>;
+        })}
         {clan.merchant && (
           <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
             <span>
-              🧳 {h.merchant(clan.merchant.price)}: <b>{ITEM_BY_ID.get(clan.merchant.item)?.name[lang] ?? clan.merchant.item}</b> ·{' '}
+              <GameIcon name="market"/> {h.merchant(clan.merchant.price)}: <b>{ITEM_BY_ID.get(clan.merchant.item)?.name[lang] ?? clan.merchant.item}</b> ·{' '}
               {duration(clan.merchant.until - Date.now(), lang)}
             </span>
             {mine?.clan &&
@@ -278,7 +302,7 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
           </div>
         )}
         <Progress value={Math.floor(clan.fireworks.minutes / 60)} goal={clan.fireworks.goal / 60} done={clan.fireworks.done} label={`🎆 ${h.fireworks(clan.fireworks.minutes, clan.fireworks.goal)}`} />
-        {clan.fishCup.active && <p style={{ margin: 0 }}>🎣 {h.fishCup(clan.fishCup.kg)}</p>}
+        {clan.fishCup.active && <p style={{ margin: 0 }}><GameIcon name="boost-fish"/> {h.fishCup(clan.fishCup.kg)}</p>}
         <ul className="faint" style={{ margin: 0, paddingLeft: 20, fontSize: 13 }}>
           {h.eventList.map((e, i) => (
             <li key={i}>{e}</li>
@@ -288,7 +312,7 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
 
       {/* Perks */}
       <div className="panel card stack" style={{ gap: 6 }}>
-        <h3 style={{ margin: 0 }}>🎁 {h.perks}</h3>
+        <h3 style={{ margin: 0 }}><GameIcon name="gift"/> {h.perks}</h3>
         <ul style={{ margin: 0, paddingLeft: 20 }}>
           {h.perkList.map((p, i) => (
             <li key={i}>{p}</li>
@@ -300,7 +324,7 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
       {/* Material swaps between members */}
       {mine?.clan && (
         <div className="panel card stack" style={{ gap: 8 }}>
-          <h3 style={{ margin: 0 }}>🔁 {h.swaps}</h3>
+          <h3 style={{ margin: 0 }}><GameIcon name="market"/> {h.swaps}</h3>
           {!mine.swapsIn?.length && !mine.swapsOut?.length && <p className="faint" style={{ margin: 0 }}>{h.noSwaps}</p>}
           {mine.swapsIn?.map((s) => (
             <div key={s.id} className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
@@ -375,7 +399,7 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
       {/* Leader: roles, name and banner */}
       {role === 'leader' && (
         <div className="panel card stack" style={{ gap: 8 }}>
-          <h3 style={{ margin: 0 }}>👑 {h.roles}</h3>
+          <h3 style={{ margin: 0 }}><GameIcon name="rank"/> {h.roles}</h3>
           {members.map((m) => {
             const r = m.handle === clan.vice ? 'vice' : m.handle === clan.treasurer ? 'treasurer' : null;
             return (
@@ -403,7 +427,7 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
               </div>
             );
           })}
-          <h3 style={{ margin: '8px 0 0' }}>🎌 {h.settings}</h3>
+          <h3 style={{ margin: '8px 0 0' }}><GameIcon name="crest"/> {h.settings}</h3>
           <p className="faint" style={{ margin: 0, fontSize: 13 }}>{h.renameNote(clan.renameFree)}</p>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'end' }}>
             <label className="stack" style={{ gap: 2 }}>

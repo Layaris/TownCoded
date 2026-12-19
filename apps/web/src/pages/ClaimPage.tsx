@@ -1,3 +1,4 @@
+import { GameIcon } from '../components/GameIcon';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ARCHETYPES, BEARDS, DEFAULT_LOOK, EYE_COLORS, HAIR_COLORS, HAIR_STYLES, SKIN_TONES, checkName, type Look } from '@towncoded/shared';
 import { api, ApiError, type ClientConfig, type SessionInfo } from '../api';
@@ -88,8 +89,8 @@ export default function ClaimPage({ code }: { code: string }) {
               <AvatarStage look={look} level={0} />
             </Suspense>
           </div>
-          {result.founderNo && <p className="ok">👑 {t.claim.founder(result.founderNo)}</p>}
-          {result.waiting && <p className="dim">⛺ {t.claim.waiting}</p>}
+          {result.founderNo && <p className="ok"><GameIcon name="rank"/> {t.claim.founder(result.founderNo)}</p>}
+          {result.waiting && <p className="dim"><GameIcon name="home"/> {t.claim.waiting}</p>}
           {result.recoveryCode && (
             <div className="stack">
               <h3 style={{ margin: 0 }}>{t.claim.recovery}</h3>
@@ -197,7 +198,7 @@ export default function ClaimPage({ code }: { code: string }) {
           </dl>
           {session ? (
             <p className="ok" style={{ margin: 0, fontSize: 14 }}>
-              🏡 {t.claim.household(session.agents.length)}
+              <GameIcon name="home"/> {t.claim.household(session.agents.length)}
             </p>
           ) : (
             <p className="dim" style={{ margin: 0, fontSize: 14 }}>

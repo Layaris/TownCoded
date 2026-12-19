@@ -1,3 +1,4 @@
+import { GameIcon } from '../components/GameIcon';
 import { useEffect, useRef, useState } from 'react';
 import { api, type SessionInfo } from '../api';
 import { useLang } from '../i18n';
@@ -72,14 +73,14 @@ export default function ConnectPage() {
   return (
     <div className="container page stack connect" style={{ maxWidth: 760, gap: 18 }}>
       <div>
-        <h1 style={{ marginBottom: 6 }}>🧭 {c.title}</h1>
+        <h1 style={{ marginBottom: 6 }}><GameIcon name="compass"/> {c.title}</h1>
         <p className="lead" style={{ margin: 0 }}>{c.intro}</p>
         {spirit && <p className="dim" style={{ margin: '8px 0 0' }}>🔗 {c.signedIn(spirit.name)}</p>}
       </div>
 
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'local'} className={`tab${tab === 'local' ? ' on' : ''}`} onClick={() => setTab('local')}>
-          💻 {c.tabLocal}
+          <GameIcon name="robot"/> {c.tabLocal}
         </button>
         <button role="tab" aria-selected={tab === 'cloud'} className={`tab${tab === 'cloud' ? ' on' : ''}`} onClick={() => setTab('cloud')}>
           ☁️ {c.tabCloud}

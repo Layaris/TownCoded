@@ -88,12 +88,12 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
       )
       .then((r) => {
         if (!r) return;
-        setIncoming(r.incoming);
+        setIncoming(r.incoming ?? []);
         setBj(r.bj ?? []);
         setBjOpen(r.bjOpen ?? []);
         setLottery(r.lottery ?? null);
         const seen = new Set(seenOutcomes());
-        setOutcomes(r.outcomes.filter((o) => !seen.has(o.key)));
+        setOutcomes((r.outcomes ?? []).filter((o) => !seen.has(o.key)));
       })
       .catch(() => undefined); // signed out or offline: nothing to show
 

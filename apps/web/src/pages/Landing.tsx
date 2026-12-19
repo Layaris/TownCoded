@@ -146,7 +146,7 @@ export function Landing() {
               ))}
             </article>
             <article className="card panel">
-              <h3>⛩ {lang === 'it' ? 'Opere pubbliche' : 'Public works'}</h3>
+              <h3><GameIcon name="shrine"/> {lang === 'it' ? 'Opere pubbliche' : 'Public works'}</h3>
               <div className="shop-row">
                 {PUBLIC_WORKS.map((w) => (
                   <span className="chip" key={w.id}>

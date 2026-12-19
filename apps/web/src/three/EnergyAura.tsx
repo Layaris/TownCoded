@@ -1,3 +1,4 @@
+import { onStage } from './onStage';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Color, DoubleSide, ShaderMaterial, type Group } from 'three';
@@ -101,7 +102,9 @@ function AuraModel({ id, aura, still }: { id: string; aura: Aura; still: boolean
     return { inlay, stream, jewels, halo };
   }, [palette]);
   useEffect(() => () => Object.values(materials).forEach((material) => material.dispose()), [materials]);
-  useFrame(({ clock }) => {
+  useFrame(state => {
+    if(current.current && !onStage(state,current.current,2.7))return;
+    const {clock}=state;
     const t = still ? 1.5 : clock.elapsedTime;
     const breath = (1 + Math.sin(t * 1.59)) * .5;
     if (current.current) {

@@ -1,6 +1,7 @@
+import { play } from '../sfx';
 import { HomePhotos, HomeStudio } from './HomeStudio';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { FISH, HOME_ROOMS, ITEM_BY_ID, RULES, type AgentView } from '@towncoded/shared';
+import { fitsPlan, HOME_POSE, type FurniturePose, FISH, HOME_ROOMS, ITEM_BY_ID, RULES, type AgentView } from '@towncoded/shared';
 import { api, ApiError, type Interior } from '../api';
 import { useLang } from '../i18n';
 import { RoomIcon } from './GameIcon';
@@ -19,6 +20,10 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
   const h = t.interior;
   const shutter = useRef<(() => string) | null>(null);
   const [plan, setPlan] = useState(false);
+  const [draft,move]=useState<{slot:number;pose:FurniturePose}>();
+  const [trigger,activate]=useState(0);
+  const [inspect,inspectItem]=useState<number>();
+  const [light,setLight]=useState<'lantern'|'moon'|'daylight'>();
   const [picked, setPicked] = useState<number | null>(null);
   const [album,setAlbum] = useState<Record<string,number>>({});
   const [selected,setSelected] = useState<string | null>(null);
@@ -54,6 +59,7 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
   useEffect(() => {
     // Another spirit: nothing of the previous home stays on screen while the new one loads.
     setData(null);
+    setPicked(null); move(undefined); inspectItem(undefined); setLight(undefined);
     setFloor(0);
     setRoom(null);
     load();
@@ -112,6 +118,28 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
   const hasAquariumRoom = (data.rooms ?? []).some((r) => r.id === 'room_aquarium');
   const visibleFish = roomId === 'room_aquarium' || (!hasAquariumRoom && floor === 0 && !room) ? fish : [];
   const stageItems = data.items.filter((i) => order.has(i.slot)).map((i) => ({ ...i, slot: order.get(i.slot)! }));
+  const poses=data.studio?.style.poses ?? {};
+  const chosen=picked!=null && order.has(picked) ? picked : null;
+  const pose=chosen!==null ? (draft?.slot===chosen ? draft.pose : poses[chosen]) ?? HOME_POSE : HOME_POSE;
+  const fits=(p:FurniturePose)=>chosen!==null && fitsPlan(poses,room?.firstSlot ?? 0,visiblePlaces.length,chosen,p);
+  const place=async()=>{
+    if(chosen===null || !fits(pose) || saving)return;
+    setSaving(true);setMsg(null);
+    try{
+      await api.post('/session/act',{handle,action:'studio',step:'place',index:chosen,value:pose});
+      setData({...data,studio:data.studio && {...data.studio,style:{...data.studio.style,poses:{...poses,[chosen]:pose}}}});
+      move(undefined);
+      load();
+    }catch{setMsg(t.arrange.blocked);load();}
+    finally{setSaving(false);}
+  };
+  const displayed=chosen!=null && inspect===chosen ? inside.get(chosen)?.item : undefined;
+  const action=displayed && ITEM_BY_ID.get(displayed)?.slot==='pet'?'pet':displayed==='wind_chime'?'chime':
+    /lantern|arcade/.test(displayed??'')?'light':'rotate';
+  const interact=()=>{
+    activate(n=>n+1);
+    if(action!=='rotate')play(action==='pet'?'plant':'lantern');
+  };
   const tankSize = data.aquariumSize ?? RULES.aquariumFish;
   const insideIds = new Set(data.items.map((i) => i.inventoryId));
   const free = owned.filter((o) => !insideIds.has(o.id));
@@ -149,18 +177,27 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
       )}
       {editable && data.studio && <HomeStudio key={handle} handle={handle} data={data.studio} load={load} onPurchase={onPurchase}/>}
       <div className="row" style={{ flexWrap:'wrap', gap:6 }}>
-        <button className="btn small" aria-pressed={plan} onClick={() => setPlan(!plan)}><RoomIcon id="map" fallback="" /> {plan ? t.studio.orbit : t.studio.plan}</button>
+        <button className="btn small" aria-pressed={plan} onClick={() => {move(undefined); inspectItem(undefined); setPlan(!plan);}}><RoomIcon id="map" fallback="" /> {plan ? t.studio.orbit : t.studio.plan}</button>
         {data.studio?.trophy && <span><RoomIcon id="trophy" fallback=""/> {t.clanHall.fishingTrophy} · {new Date(data.studio.trophy).toLocaleDateString(lang)}</span>}
       </div>
       <div className={`interior-stage${walk ? ' walk' : ''}`}>
         <Suspense fallback={<p className="faint" style={{ margin: 0, padding: 16 }}>{t.common.loading}</p>}>
           <InteriorStage key={roomId ?? floor} fish={visibleFish} onFish={setSelected} items={stageItems}
             slots={visiblePlaces.length} room={roomId} agent={agent} walk={walk} plan={plan}
-            lamp={data.studio?.style.lamp} trophy={!!data.studio?.trophy && !room && floor === 0} shutter={shutter}
+            trigger={trigger} interact={interact}
+            active={editable && chosen!=null ? order.get(chosen) : undefined}
+            onMove={editable && chosen!=null ? (x,z)=>{
+              const next={x,z,turn:pose.turn};
+              if(fits(next)){move({slot:chosen,pose:next});setMsg(null);}
+              else setMsg(t.arrange.blocked);
+            }:undefined}
+            poses={visiblePlaces.map(p=>p.slot===chosen && plan ? pose : poses[p.slot])}
+            inspect={!plan && chosen!=null && inspect===chosen && inside.has(chosen) ? order.get(chosen) : undefined}
+            lamp={light ?? data.studio?.style.lamp} trophy={!!data.studio?.trophy && !room && floor === 0} shutter={shutter}
             onSlot={local => {
               const slot = visiblePlaces[local]?.slot;
               if (slot == null) return;
-              setPicked(slot);
+              move(undefined); inspectItem(undefined); setPicked(slot);
               if (editable && plan) document.getElementById(`slot-${handle}-${slot}`)?.focus();
             }} />
         </Suspense>
@@ -173,6 +210,32 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
       {picked != null && order.has(picked) && <p role="status" style={{margin:0}}>
         {h.slot(order.get(picked)! + 1)} · {ITEM_BY_ID.get(inside.get(picked)?.item ?? '')?.name[lang] ?? h.empty}
       </p>}
+      {editable && plan && <section className="stack">
+        <b>{t.arrange.title}</b>
+        <small>{t.arrange.hint} {t.tapFloor}</small>
+        {msg===t.arrange.blocked && <small role="alert">{msg}</small>}
+        <div className="row" style={{flexWrap:'wrap'}}>
+          {visiblePlaces.map((p,i)=><button key={p.slot} className="btn small" aria-pressed={chosen===p.slot}
+            onClick={()=>{setPicked(p.slot);move(undefined);}}>{h.slot(i+1)}</button>)}
+        </div>
+        {chosen!==null && <div className="row" style={{flexWrap:'wrap',gap:6}}>
+          {([[-1,0,'←'],[0,-1,'↑'],[0,1,'↓'],[1,0,'→'],[0,0,t.arrange.turn],[0,0,t.arrange.reset]] as const).map(([x,z,label],i)=>{
+            const next=i===5?HOME_POSE:{x:pose.x+x,z:pose.z+z,turn:(pose.turn+Number(i===4))%4};
+            return <button key={label} className="btn small" aria-label={i<4?t.arrange.move+' '+label:label}
+              disabled={saving||!fits(next)} onClick={()=>{setMsg(null);move({slot:chosen,pose:next});}}>{label}</button>;
+          })}
+          <output>X {pose.x} · Z {pose.z} · {pose.turn*90}°</output>
+          <button className="btn small primary" disabled={saving||draft?.slot!==chosen||!fits(pose)} onClick={place}>{t.arrange.apply}</button>
+        </div>}
+      </section>}
+      {!plan && <div className="row" style={{flexWrap:'wrap'}}>
+        <button className="btn small" aria-pressed={light!=null}
+          onClick={()=>setLight(!light?'lantern':light==='lantern'?'moon':light==='moon'?'daylight':undefined)}>{t.arrange.preview}</button>
+        {chosen!==null && inside.has(chosen) && <button className="btn small" onClick={()=>{activate(0);inspectItem(inspect===chosen?undefined:chosen);}}>
+          {inspect===chosen?t.arrange.normal:t.arrange.inspect}
+        </button>}
+        {displayed && <button className="btn small primary" onClick={interact}>{t.tryPiece[action]}</button>}
+      </div>}
       <HomePhotos key={handle} handle={handle} shutter={shutter}/>
       {(editable || fish.length > 0) && <section className="stack"><b>{t.life.tank}</b>
         {editable && <><small>{t.life.fish}</small><div className="row" style={{flexWrap:'wrap'}}>
@@ -214,7 +277,7 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
           {owned.length === 0 && <p className="faint" style={{ margin: 0, fontSize: 13 }}>{h.nothing}</p>}
         </div>
       )}
-      {msg && <p className="dim" style={{ margin: 0 }}>{msg}</p>}
+      {msg && (!plan || msg!==t.arrange.blocked) && <p className="dim" style={{ margin: 0 }}>{msg}</p>}
     </div>
   );
 }

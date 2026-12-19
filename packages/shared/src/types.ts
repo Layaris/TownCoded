@@ -121,6 +121,7 @@ export interface WorkView {
 }
 
 export interface IslandView {
+  fair?: import('./village.js').FairView;
   id: number;
   name: string;
   treasury: number;

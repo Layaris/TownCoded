@@ -1,3 +1,4 @@
+import { onStage } from './onStage';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { DoubleSide, MeshStandardMaterial, Object3D, ShaderMaterial, type Group, type InstancedMesh } from 'three';
@@ -17,8 +18,10 @@ function TrailMotif({ id, still, preview, walking }: {
   const instances = useRef<InstancedMesh>(null);
   const pose = useMemo(() => new Object3D(), []);
   const count = trailCounts[id];
-  useFrame(({ clock }) => {
+  useFrame(state => {
+    const {clock}=state;
     const mesh = instances.current;
+    if(mesh && !preview && !onStage(state,mesh,3.5)) return;
     if (!mesh || (!preview && !walking.current)) return;
     const time = still ? 1.4 : clock.elapsedTime;
     for (let i = 0; i < count; i++) {
@@ -79,7 +82,9 @@ function SkyDragon({ preview, still, walking }: { preview: boolean; still: boole
     toneMapped: false,
   }), []);
   useEffect(() => () => material.dispose(), [material]);
-  useFrame(({ clock }) => {
+  useFrame(state => {
+    const {clock}=state;
+    if(dragon.current && !preview && !onStage(state,dragon.current,3.5))return;
     if (!dragon.current || (!preview && !walking.current)) return;
     const time = still ? 1.4 : clock.elapsedTime * 3.1;
     material.uniforms.time!.value = time;

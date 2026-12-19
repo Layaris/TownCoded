@@ -1,3 +1,4 @@
+import { onStage } from './onStage';
 import { Ceremony } from './Celebrations';
 import { HomeSpirits } from './PetDetails';
 import type { Delivery } from './WorldScene';
@@ -72,6 +73,7 @@ function groundShadowMaterial() {
 
 export function Character({ agent, rising, pose, delivery, onDelivered, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, compactLabel = false, now, preview, inside = false, contactShadow = false }: CharacterProps) {
   const [hovered, setHovered] = useState(false);
+  const ascent=useRef(0);
   const walking = useRef(false);
   const route = useRef({ trip: null as Delivery | null, elapsed: 0 });
   const parcel = useRef<THREE.Group>(null);
@@ -116,7 +118,8 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetKey]);
 
-  useFrame(({ camera }, dtRaw) => {
+  useFrame((frame, dtRaw) => {
+    const {camera}=frame;
     const g = group.current;
     if (!g) return;
     const dt = Math.min(dtRaw, 0.1);
@@ -165,8 +168,12 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     g.visible = carrying || !(inside && dist < 0.25);
     if (terminal.current && detailedGraphics) terminal.current.visible = !moving;
 
+    if(!preview && !carrying && !rising && !pose && !onStage(frame,g,3)) return;
     const b = body.current;
     if (!b || !legL.current || !legR.current || !armL.current || !armR.current) return;
+    ascent.current=rising ? Math.min(1,ascent.current+dt*.72) : 0;
+    const lift=Math.sin(Math.PI*ascent.current);
+    b.scale.set(1+lift*.055,1+lift*.12,1+lift*.055);
     const swing = moving ? Math.sin(s.stride) * 0.7 : 0;
     legL.current!.rotation.x = swing;
     legR.current!.rotation.x = -swing;
@@ -389,10 +396,10 @@ export function Familiar({ model, minutes, working, index }: { model: string; mi
   const flying = FLYING.has(f.species);
   const [x, z] = FAMILIAR_SPOTS[index] ?? FAMILIAR_SPOTS[0]!;
   const phase = index * 1.7;
-  useFrame(({ clock }) => {
+  useFrame(frame => {
     const g = ref.current;
-    if (!g) return;
-    const t = clock.elapsedTime + phase;
+    if (!g || !onStage(frame,g,1.8)) return;
+    const t = frame.clock.elapsedTime + phase;
     // Flyers bob in the air; walkers hop while their AI is working.
     g.position.y = flying ? 1.15 + Math.sin(t * 2) * 0.08 : working ? Math.abs(Math.sin(t * 7)) * 0.12 : 0;
   });

@@ -342,6 +342,7 @@ it('keeps the dated works after postcards expire, excluding unfinished and other
   ctx.clock.advance((RULES.diaryWeeks + 2) * 7 * DAY);
   expect(ctx.engine.diaryOf(island).history).toEqual({
     founded: MON,
+    homes: [{ slot: ctx.engine.snapshot(island).plots[0]!.slot, tier: 0, at: MON }],
     works: [{ id: 'stone_paths', at: MON }, { id: 'well', at: MON + DAY }],
   });
 });

@@ -1,3 +1,5 @@
+import { GameIcon } from './GameIcon';
+import { lastFrame } from '../renderStats';
 import { askConfirm } from './ConfirmHost';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api';
@@ -13,6 +15,7 @@ interface OpenSession {
 }
 
 interface AdminData {
+  resources?:{since:number; calls:number; hits:number; builds:number; databaseBytes:number; sockets:number};
   sessions: OpenSession[];
   stuck: { handle: string; name: string; workingSince: number }[];
   now: number;
@@ -35,6 +38,21 @@ const FRESH_MINUTES = 30;
  * cannot prove a session is a ghost: each one gets a verdict from its age (a task never pays more than
  * ghostAfterMinutes, and real turns rarely last that long).
  */
+function ClientStats() {
+  const {t,lang}=useLang();
+  const frame=lastFrame();
+  const perf=t.renderStats;
+  return <details>
+    <summary>{perf.title}</summary>
+    <p>{perf.note}</p>
+    {frame ? <div className="stack">
+      <b>{new Date(frame.at).toLocaleString(lang)} · {frame.fps} FPS · {frame.lite?perf.lite:perf.full}</b>
+      <span>{perf.calls} {frame.calls} · {perf.faces} {frame.triangles.toLocaleString(lang)}</span>
+      <span>{perf.geometry} {frame.geometries} · Texture {frame.textures}</span>
+    </div> : <p>{perf.empty}</p>}
+  </details>;
+}
+
 export function AdminConsole() {
   const { t, lang } = useLang();
   const a = t.admin;
@@ -88,7 +106,18 @@ export function AdminConsole() {
 
   return (
     <div className="panel card stack">
-      <h3 style={{ margin: 0 }}>🛠 {a.title}</h3>
+      <h3 style={{ margin: 0 }}><GameIcon name="forge"/> {a.title}</h3>
+      {data?.resources && <details>
+        <summary>{t.serverLoad.title}</summary>
+        <p>{t.serverLoad.note} {new Date(data.resources.since).toLocaleString(lang)}</p>
+        <div className="stack">
+          <b>SQLite · {(data.resources.databaseBytes/1048576).toLocaleString(lang,{maximumFractionDigits:2})} MiB</b>
+          <span>WebSocket · {data.resources.sockets} · RPC · {data.resources.calls.toLocaleString(lang)}</span>
+          <span>{t.serverLoad.built} · {data.resources.builds.toLocaleString(lang)}</span>
+          <span>{t.serverLoad.reused} · {data.resources.hits.toLocaleString(lang)}</span>
+        </div>
+      </details>}
+      <ClientStats/>
       {data && <AuditLine audit={data.audit ?? null} />}
       {data && <HealthPanel data={data} />}
       <BanForm />
@@ -148,7 +177,7 @@ export function AdminConsole() {
       {msg && <p style={{ margin: 0 }}>✓ {msg}</p>}
       {error && <p className="error" style={{ margin: 0 }}>{error}</p>}
       <div className="stack" style={{ gap: 6, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
-        <b>🔑 {a.recoveryTitle}</b>
+        <b><GameIcon name="key"/> {a.recoveryTitle}</b>
         <p className="faint" style={{ margin: 0, fontSize: 12 }}>{a.recoveryHint}</p>
         <div className="row" style={{ gap: 6 }}>
           <input className="input" style={{ flex: 1, minWidth: 0 }} placeholder="@handle" value={handle} onChange={(e) => setHandle(e.target.value)} />
@@ -232,7 +261,7 @@ function HealthPanel({ data }: { data: AdminData }) {
   const b = data.backup;
   return (
     <div className="manage">
-      <b>📈 {h.title}</b>
+      <b><GameIcon name="chart"/> {h.title}</b>
       {e && (
         <span style={{ fontSize: 13 }}>
           {h.supply}: <b>{n(e.now.supply)}</b> · {n(e.now.perSpirit)} {h.perSpirit} · {h.minted} {n(e.now.minted)} · {h.burned} {n(e.now.burned)} · {h.built}{' '}

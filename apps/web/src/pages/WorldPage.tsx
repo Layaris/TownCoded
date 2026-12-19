@@ -31,8 +31,10 @@ import { setSoundPref, soundPref, startAmbient, stopAmbient } from '../sound';
 
 const WorldScene = lazy(() => import('../three/WorldScene').then((m) => ({ default: m.WorldScene })));
 
-const WEATHER_ICON: Record<string, string> = { clear: '☀️', cloudy: '☁️', fog: '🌫', rain: '🌧', snow: '❄️', storm: '⛈' };
-const SEASON_ICON: Record<string, string> = { sakura: '🌸', matsuri: '🏮', momiji: '🍁', yuki: '❄️' };
+const WEATHER_ICON = { clear: 'sun', cloudy: 'cloudy', fog: 'fog', rain: 'rain', snow: 'snow', storm: 'storm' } as const;
+const WEATHER_IT = { clear: 'Sereno', cloudy: 'Nuvoloso', fog: 'Nebbia', rain: 'Pioggia', snow: 'Neve', storm: 'Temporale' };
+const SEASON_ICON = { sakura: 'sakura', matsuri: 'paper-lamp', momiji: 'momiji', yuki: 'snow' } as const;
+
 
 type Spot = { handle: string; name: string; island: number | null; status: string };
 
@@ -285,7 +287,7 @@ export default function WorldPage({ island }: { island: number }) {
               title={sky.mode === 'local' ? t.world.timeLocal : t.world.timeTown}
               aria-label={sky.mode === 'local' ? t.world.timeLocal : t.world.timeTown}
             >
-              {sky.mode === 'town' && <span aria-hidden="true">🏯</span>}
+              {sky.mode === 'town' && <GameIcon name="castle"/>}
               <span className="clock">{clock}</span>
               <span className="dim lbl">{phase}</span>
             </button>
@@ -297,11 +299,11 @@ export default function WorldPage({ island }: { island: number }) {
             )}
             {sky.weather && (
               <span className="hud-pill panel">
-                {WEATHER_ICON[sky.weather.kind]} {sky.weather.temperatureC}°
+                <span role="img" aria-label={lang === 'it' ? WEATHER_IT[sky.weather.kind] : sky.weather.kind}><GameIcon name={WEATHER_ICON[sky.weather.kind]} /></span> {sky.weather.temperatureC}°
               </span>
             )}
             <span className="hud-pill panel" title={t.world.season}>
-              {SEASON_ICON[world.season.theme]} <span className="lbl">{world.season.number} · ×{world.season.multiplier}</span>
+              <GameIcon name={SEASON_ICON[world.season.theme]} /> <span className="lbl">{world.season.number} · ×{world.season.multiplier}</span>
             </span>
             <select className="hud-pill panel quality-select" aria-label={t.vive.graphics} value={quality}
               onChange={e=>{setQuality(e.target.value); try {localStorage.setItem('tc_quality',e.target.value);} catch { /* private browsing */ }}}>
@@ -319,7 +321,7 @@ export default function WorldPage({ island }: { island: number }) {
             )}
             {world.raid && (
               <button className="hud-pill panel btn raid-pill" onClick={() => setModal('raid')} aria-label={t.online.raid}>
-                👹 <span className="lbl">{raidPct(world)}%</span>
+                <GameIcon name="oni"/> <span className="lbl">{raidPct(world)}%</span>
               </button>
             )}
             <button className="hud-pill panel btn" onClick={() => setModal('districts')} aria-label={t.life.map} title={t.life.map}>
@@ -340,7 +342,7 @@ export default function WorldPage({ island }: { island: number }) {
               <GameIcon name="rank" />
             </button>
             <button className="hud-pill panel btn" data-sound-toggle onClick={toggleSound} aria-pressed={sound} aria-label={sound ? t.sound.on : t.sound.off} title={sound ? t.sound.on : t.sound.off}>
-              {sound ? '🔊' : '🔈'}
+              <GameIcon name={sound ? 'sound' : 'mute'} />
             </button>
             <button className="hud-pill panel btn" onClick={toggleSfx} aria-pressed={sfx} aria-label={sfx ? t.activities.sfxOff : t.activities.sfxOn} title={sfx ? t.activities.sfxOff : t.activities.sfxOn}>
               {sfxLabel(sfx)}
@@ -412,7 +414,7 @@ export default function WorldPage({ island }: { island: number }) {
               {i.name} · {i.population}
             </a>
           ))}
-        {world.waiting > 0 && <span className="chip">⛺ {t.world.waiting(world.waiting)}</span>}
+        {world.waiting > 0 && <span className="chip"><GameIcon name="home"/> {t.world.waiting(world.waiting)}</span>}
       </nav>
 
       {agent && (
@@ -494,7 +496,7 @@ function IslandPanel({ world, serverNow }: { world: WorldSnapshot; serverNow: nu
       <div className="island-head">
         <h2>{isl.name}</h2>
         <span className="row" style={{ gap: 6 }}>
-          {isl.ascension > 0 && <span className="chip">✨ {lang === 'it' ? 'Ascensione' : 'Ascension'} {isl.ascension}</span>}
+          {isl.ascension > 0 && <span className="chip"><GameIcon name="glow"/> {lang === 'it' ? 'Ascensione' : 'Ascension'} {isl.ascension}</span>}
           <span className="chip">{t.world.plots(isl.plotsTaken, isl.capacity ?? RULES.plotsPerIsland)}</span>
           <CupChip />
         </span>
@@ -519,7 +521,7 @@ function IslandPanel({ world, serverNow }: { world: WorldSnapshot; serverNow: nu
           <Hint text={t.worksUi.treasuryHint} />
         </span>
         <span className="chip">
-          ⛩ {t.world.tax} {RULES.taxRate * 100}% · {t.world.in} {duration(world.tax.nextAt - serverNow, lang)}
+          <GameIcon name="shrine"/> {t.world.tax} {RULES.taxRate * 100}% · {t.world.in} {duration(world.tax.nextAt - serverNow, lang)}
           <Hint text={t.worksUi.taxHint(RULES.taxRate * 100, RULES.taxMinBalance)} />
         </span>
       </div>
@@ -530,7 +532,7 @@ function IslandPanel({ world, serverNow }: { world: WorldSnapshot; serverNow: nu
         <div className="row" style={{ marginTop: 8, fontSize: 12 }}>
           {votes.slice(0, 4).map(([id, n]) => (
             <span className="chip" key={id}>
-              🗳 {WORK_BY_ID.get(id)?.name[lang] ?? id} · {n}
+              <GameIcon name="ballot"/> {WORK_BY_ID.get(id)?.name[lang] ?? id} · {n}
             </span>
           ))}
         </div>
@@ -548,7 +550,7 @@ function RaidBar({ world, serverNow }: { world: WorldSnapshot; serverNow: number
   return (
     <div className="raid-card">
       <div className="title">
-        <span>👹 {def?.name[lang] ?? raid.yokai}</span>
+        <span><GameIcon name="oni"/> {def?.name[lang] ?? raid.yokai}</span>
         <span className="dim">{raid.defeatedAt ? t.world.defeated : `${t.world.hp} ${fmt(left, lang)}/${fmt(raid.hp, lang)} · ${duration(raid.endsAt - serverNow, lang)}`}</span>
       </div>
       <div className="bar danger" style={{ marginTop: 6 }}>
@@ -611,7 +613,7 @@ function PlayModal({ handle, island, onClose, onPeek, onDonate }: { handle: stri
         <DailyMissions handle={handle} refresh={tick} onGo={go} />
         <ActivitiesPanel handle={handle} onChange={() => setTick((n) => n + 1)} />
         <div className="panel" style={{ padding: 12 }}>
-          <b>🏮 {t.lanterns.write}</b>
+          <b><GameIcon name="paper-lamp"/> {t.lanterns.write}</b>
           <p className="faint" style={{ margin: '4px 0 8px', fontSize: 13 }}>{t.lanterns.tap}</p>
           {lanterns == null ? null : lanterns.canPost ? (
             <LanternWriter handle={handle} onDone={() => setTick((n) => n + 1)} />
@@ -699,7 +701,7 @@ function SelectedCard({ agent, hasHome, onEnter, onClose }: { agent: AgentView; 
         )}
         {agent.workshop && (
           <>
-            <dt>🛠️ {t.agent.workshop}</dt>
+            <dt><GameIcon name="forge"/> {t.agent.workshop}</dt>
             <dd>{workshopLine(agent.workshop, t, lang)}</dd>
           </>
         )}
@@ -975,7 +977,7 @@ function WorkActions({ world }: { world: WorldSnapshot }) {
               if (amount != null) void run({ action: 'contribute', amount }, (r) => w.donated(Number(r.given ?? amount)));
             }}
           >
-            🎁 {w.donate}
+            <GameIcon name="gift"/> {w.donate}
           </button>
         )}
         {options.length > 0 && (
@@ -986,7 +988,7 @@ function WorkActions({ world }: { world: WorldSnapshot }) {
             aria-label={w.vote}
             onChange={(e) => e.target.value && void run({ action: 'vote', work: e.target.value }, () => w.voted)}
           >
-            <option value="">🗳 {w.vote}</option>
+            <option value="">{w.vote}</option>
             {options.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name[lang]} · {p.cost} Ki

@@ -123,7 +123,7 @@ function GamblersBoard({ board, x, lang, cut }: { board: NonNullable<Games['boar
   const cell = { padding: '4px 6px', textAlign: 'right' as const, whiteSpace: 'nowrap' as const };
   return (
     <div className="panel stack" style={{ padding: 12, gap: 8, fontSize: 13 }} id="board">
-      <b>🏆 {x.boardTitle}</b>
+      <b><GameIcon name="trophy"/> {x.boardTitle}</b>
       <span className="faint">{x.boardIntro(board.players, board.bets, fmt(board.staked, lang), fmt(board.won, lang), cut)}</span>
       {board.rows.length === 0 ? (
         <span className="faint">{x.noHistory}</span>
@@ -433,7 +433,7 @@ export default function GamesPage() {
         )}
         {me && !me.lock && (
           <span style={{ fontSize: 14 }}>
-            🎯 {x.todayLeft(me.staked, g.dailyCap)}
+            <GameIcon name="target"/> {x.todayLeft(me.staked, g.dailyCap)}
             <Hint text={t.hintsUi.games} />
           </span>
         )}
@@ -456,7 +456,7 @@ export default function GamesPage() {
                   <span aria-hidden="true" style={{ fontSize: 64, lineHeight: 1 }}>{f?.icon ?? '🐟'}</span>
                   <b style={{ fontSize: 20 }}>{f?.name[lang] ?? crateWon.species}</b>
                   {f && <span className="faint">{x.crateTier[Math.min(f.tier, x.crateTier.length - 1)]}</span>}
-                  {crateWon.isNew && <span className="ki">✨ {x.crateNew}</span>}
+                  {crateWon.isNew && <span className="ki"><GameIcon name="glow"/> {x.crateNew}</span>}
                   <span className="dim" style={{ fontSize: 13 }}>{x.crateWhere}</span>
                   <button className="btn primary" onClick={() => setCrateWon(null)}>
                     {x.crateOk}
@@ -852,7 +852,7 @@ export default function GamesPage() {
             {data.board && <GamblersBoard board={data.board} x={x} lang={lang} cut={pct(g.houseCut)} />}
 
             <div className="panel stack" style={{ padding: 12, gap: 4, fontSize: 13 }}>
-              <b>📜 {x.history}</b>
+              <b><GameIcon name="rules"/> {x.history}</b>
               {data.results.length === 0 && data.recent.length === 0 && <span className="faint">{x.noHistory}</span>}
               {data.results.map((r, i) => (
                 <span key={`r${i}`}>

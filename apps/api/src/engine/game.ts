@@ -168,7 +168,7 @@ import {
   type PlotRow,
   type PurchaseResult,
 } from './types.js';
-import { EngineStudio } from './studio.js';
+import { EngineVillage } from './village.js';
 import { chargedCasts } from '@towncoded/shared';
 
 /**
@@ -176,7 +176,7 @@ import { chargedCasts } from '@towncoded/shared';
  * activities, read models and the cron tick. Built on EngineCore (database, ledger, news, notices); Engine (engine.ts)
  * adds the start-up data fixes, the admin actions and the development tools on top.
  */
-export class EngineGame extends EngineStudio {
+export class EngineGame extends EngineVillage {
   constructor(storage: Storage, opts: EngineOptions = {}) {
     super(storage, opts);
     this.chance = opts.chance ?? ((p) => randomInt(1_000_000) < p * 1_000_000);
@@ -389,6 +389,7 @@ export class EngineGame extends EngineStudio {
 
   protected takePlot(islandId: number, slot: number, ownerId: number): PlotRow {
     this.run(`INSERT INTO plots (island_id, slot, owner_id, home_tier, taken_at) VALUES (?, ?, ?, 0, ?)`, islandId, slot, ownerId, this.now());
+    this.run('INSERT OR IGNORE INTO village_homes(island,slot,tier,at) VALUES (?,?,0,?)',islandId,slot,this.now());
     this.run(`UPDATE owners SET waiting_since = NULL WHERE id = ?`, ownerId);
     this.markDirty(islandId);
     return this.get<PlotRow>(`SELECT * FROM plots WHERE owner_id = ?`, ownerId)!;
@@ -3042,6 +3043,7 @@ export class EngineGame extends EngineStudio {
     const tier = plot.build_tier;
     this.run(`UPDATE plots SET home_tier = ?, build_item = NULL, build_tier = 0, build_done = 0, build_need = 0 WHERE owner_id = ?`, tier, a.owner_id);
     const home = plot.island_id ?? islandId;
+    this.run('INSERT OR IGNORE INTO village_homes(island,slot,tier,at) VALUES (?,?,?,?)',home,plot.slot,tier,this.now());
     const fresh = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, a.id);
     if (fresh) this.isletNotice(a.id, home, rankFor(fresh.tasks, fresh.board_minutes).level, plot.home_tier);
     this.event(home, 'home', a.id, item === 'pagoda_floor' ? { item, tier, floors: tier - 1 } : { item, tier });
@@ -3936,6 +3938,7 @@ export class EngineGame extends EngineStudio {
     const day = dayKey(this.now(), this.tz);
     const count = a.fish_day === day ? Number(a.fish_count) : 0;
     return {
+      passport: a.owner_id == null ? undefined : this.passport(a),
       coast: a.owner_id == null ? undefined : this.coastView(a),
       // The primary key covers this bounded range. No ledger scan on the activity screen.
       income: this.all<{ day: string; earned: number; minutes: number; tasks: number }>(
@@ -4367,7 +4370,9 @@ export class EngineGame extends EngineStudio {
     const works = this.all<{ id: string; at: number }>(
       `SELECT work_id AS id, completed_at AS at FROM island_works
        WHERE island_id = ? AND completed_at IS NOT NULL ORDER BY completed_at, work_id`, islandId);
-    return { island: islandId, name: island!.name, postcards, history: { founded: island!.founded_at, works } };
+    const homes = this.all<{ slot: number; tier: number; at: number }>(
+      'SELECT slot,tier,at FROM village_homes WHERE island=? ORDER BY at,slot,tier',islandId);
+    return { island: islandId, name: island!.name, postcards, history: { founded: island!.founded_at, works, homes } };
   }
 
   // ---------------------------------------------------------------------------
@@ -6307,7 +6312,7 @@ export class EngineGame extends EngineStudio {
 
   clan(tagRaw: unknown) {
     const tag = String(tagRaw).toUpperCase();
-    const c = this.get<{ id: number; tag: string; name: string; color: string; emblem: string; members: number; leader_agent: number; created_at: number; open: number }>(
+    const c = this.get<ClanRow>(
       `SELECT * FROM clans WHERE tag = ?`,
       tag,
     );
@@ -6318,7 +6323,7 @@ export class EngineGame extends EngineStudio {
     const leader = this.get<{ handle: string }>(`SELECT handle FROM agents WHERE id = ?`, c!.leader_agent)?.handle ?? null;
     const pending = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM clan_requests WHERE clan_id = ?`, c!.id)!.n);
     const hall = this.clanHall(this.clanRow(c!.id)!);
-    return { tag: c!.tag, name: c!.name, color: c!.color, emblem: c!.emblem, open: !!c!.open, createdAt: c!.created_at, leader, week, minutes, members, pending, war: this.clanWar(c!.id), ...hall };
+    return { print: c!.banner_print, tag: c!.tag, name: c!.name, color: c!.color, emblem: c!.emblem, open: !!c!.open, createdAt: c!.created_at, leader, week, minutes, members, pending, war: this.clanWar(c!.id), ...hall };
   }
 
   // ---------------------------------------------------------------------------
@@ -6655,6 +6660,8 @@ export class EngineGame extends EngineStudio {
     for (const table of ['clan_weeks', 'clan_requests', 'clan_progress', 'clan_help', 'clan_swaps', 'clan_yokai']) {
       this.run(`DELETE FROM ${table} WHERE clan_id = ?`, clanId);
     }
+    // Keep personal contributions without a dangling reference to the dissolved team.
+    this.run('UPDATE fair_entries SET clan_id = NULL WHERE clan_id = ?',clanId);
     this.run(`DELETE FROM clans WHERE id = ?`, clanId);
     this.clanCache.delete(clanId);
   }
@@ -7130,7 +7137,7 @@ export class EngineGame extends EngineStudio {
       c.id,
       this.now(),
       this.now(),
-    ).map((y) => ({ kind: y.kind, endsAt: y.ends_at, hp: Number(y.hp), damage: Math.min(Number(y.hp), Number(y.dmg)), defeated: y.defeated_at != null }));
+    ).map((y) => ({ id: y.id, kind: y.kind, endsAt: y.ends_at, hp: Number(y.hp), damage: Math.min(Number(y.hp), Number(y.dmg)), defeated: y.defeated_at != null }));
     const board = this.clanBoardScore(c.id, week);
     const evening = prog(`f:${day}`, 'evening');
     const cup = this.fishCup();
@@ -7177,6 +7184,8 @@ export class EngineGame extends EngineStudio {
     const perkAt = Number(a.clan_joined_at) + RULES.clanPerkDays * 86_400_000;
     return {
       clan: c.tag,
+      supplies: this.supplied(a.owner_id!),
+      rations: this.larder(a.owner_id!).portions,
       role,
       perks: !!this.clanPerk(a),
       perksAt: perkAt > this.now() ? perkAt : null,
@@ -8446,6 +8455,7 @@ export class EngineGame extends EngineStudio {
       founder,
       votes: this.voteCounts(islandId),
       ascension: this.ascensionLevel(islandId),
+      fair: this.fairView(islandId),
       event: this.activeEvent(islandId),
       banners: this.warBanners(islandId),
       lanterns: this.lanternIds(islandId),
@@ -8751,6 +8761,7 @@ export class EngineGame extends EngineStudio {
         this.run(`DELETE FROM cheers WHERE at < ?`, now - RULES.cheerCooldownMinutes * 60_000);
         this.run(`DELETE FROM ip_claims WHERE day < ?`, dayKey(now - 86_400_000, this.tz));
         this.run(`DELETE FROM notices WHERE at < ?`, now - 60 * 86_400_000);
+        this.run('DELETE FROM fair_entries WHERE season < ?',seasonAt(now) - 1);
         this.run(`DELETE FROM daily_missions WHERE day < ?`, dayKey(now - 3 * 86_400_000, this.tz));
         this.run(`DELETE FROM lantern_reports WHERE lantern_id IN (SELECT id FROM lanterns WHERE at < ?)`, now - 3 * 86_400_000);
         this.run(`DELETE FROM lanterns WHERE at < ?`, now - 3 * 86_400_000);

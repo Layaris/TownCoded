@@ -1,3 +1,4 @@
+import { ShopThumb } from './ShopThumb';
 import { RewardReveal } from './RewardReveal';
 import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
@@ -97,8 +98,8 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
     const away = i.awayUntil != null;
     return (
       <div key={i.id} className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
-        <span className="row" style={{ gap: 6 }}>
-          <span className="swatch" style={{ background: def?.color ?? '#888', width: 14, height: 14 }} aria-hidden="true" />
+        <span className="row inventory-piece" style={{ gap: 6,flexWrap:'wrap',minWidth:0 }}>
+          <ShopThumb id={i.item} color={def?.color ?? '#888'} label="" />
           <span className={rarity ? `rarity-${rarity}` : undefined}>
             {name(i.item)}
             {i.serial ? ` #${i.serial}` : ''}
@@ -112,7 +113,7 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
           {away ? (
             i.awayUntil! <= Date.now() ? (
               <button className="btn small primary" onClick={() => act({ action: 'collect', inventory_id: i.id }, (r) => (r.empty ? p.cameBackEmpty : p.capsuleGot(name(String(r.item)), RARITY[lang][String(r.rarity)] ?? '')))}>
-                🎁 {p.collect}
+                <GameIcon name="gift"/> {p.collect}
               </button>
             ) : (
               (() => {
@@ -150,7 +151,7 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
                   )}
                   {isletFree != null && (
                     <button className="btn small" onClick={() => act({ action: 'place', inventory_id: i.id, spot: isletFree })}>
-                      🏝️ {p.toIslet}
+                      <GameIcon name="islands"/> {p.toIslet}
                     </button>
                   )}
                 </>
@@ -163,7 +164,7 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
                   aria-label={p.expedition}
                   onChange={(e) => e.target.value && void act({ action: 'expedition', inventory_id: i.id, destination: e.target.value })}
                 >
-                  <option value="">🧭 {p.expedition}</option>
+                  <option value="">{p.expedition}</option>
                   {Object.entries(EXPEDITION_DESTS).map(([id, d]) => (
                     <option key={id} value={id}>
                       {id === 'mountain' && data.portions ? `${t.companions.trip} ${t.companions.mountain} · ${d.hours} h · ${t.companions.rations} ×${data.portions}` : p.dests[id]?.(d.hours) ?? id}
@@ -194,7 +195,7 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
   return (
     <div className="stack" style={{ gap: 10 }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <b>🏡 {p.title}</b>
+        <b><GameIcon name="home"/> {p.title}</b>
         <span className="ki">{fmt(data.balance, lang)}</span>
       </div>
       <button
@@ -291,7 +292,7 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
       )}
       {data.items.some((i) => ITEM_BY_ID.get(i.item)?.slot === 'pet') && (
         <p className="faint" style={{ margin: 0, fontSize: 12 }}>
-          🧭 {p.expeditionNote(data.expeditions.hours, Math.max(0, left))}
+          <GameIcon name="compass"/> {p.expeditionNote(data.expeditions.hours, Math.max(0, left))}
         </p>
       )}
 
@@ -319,7 +320,7 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
       )}
 
       <div className="stack" style={{ gap: 4 }}>
-        <span className="dim" style={{ fontSize: 13 }}>✨ {p.sets}</span>
+        <span className="dim" style={{ fontSize: 13 }}><GameIcon name="glow"/> {p.sets}</span>
         {COLLECTIONS.map((c) => {
           const have = c.items.filter((i) => owned.has(i)).length;
           const done = have === c.items.length;

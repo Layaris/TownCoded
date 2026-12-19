@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { familiarFor, familiarName, familiarStage, ACHIEVEMENTS, ARCHETYPES, EMBLEM_ICON, homeName, ITEM_BY_ID, RANKS, TRADES, type ClanEmblem } from '@towncoded/shared';
+import { GameIcon } from '../components/GameIcon';
 import { RankProgress } from '../components/RankProgress';
 import { SpiritCardButton } from '../components/SpiritCard';
 import { api, ApiError, type Profile, type SessionInfo } from '../api';
@@ -55,10 +56,11 @@ export default function AgentPage({ handle }: { handle: string }) {
             <SpiritCardButton agent={a} badges={data.badges.map((b) => b.badge)} island={data.home?.islandName ?? null} stage={() => document.querySelector('.avatar-stage canvas')} />
             {data.home && (
               <a className="btn small" href={`/world/${data.home.island}`}>
-                🏝 {data.home.islandName}
+                <GameIcon name="islands"/> {data.home.islandName}
               </a>
             )}
           </div>
+          <SpiritMemory key={a.handle} data={data}/>
           {data.home && <HomeActions handle={a.handle} island={data.home.island} />}
           {data.home && <Guestbook handle={a.handle} level={a.level} />}
         </div>
@@ -143,7 +145,7 @@ export default function AgentPage({ handle }: { handle: string }) {
               )}
               {a.workshop && (
                 <>
-                  <dt>🛠️ {t.agent.workshop}</dt>
+                  <dt><GameIcon name="forge"/> {t.agent.workshop}</dt>
                   <dd>{workshopLine(a.workshop, t, lang)}</dd>
                 </>
               )}
@@ -228,7 +230,7 @@ export default function AgentPage({ handle }: { handle: string }) {
             </div>
           </div>
           <div className="panel" style={{ padding: 16 }}>
-            <h3 style={{ fontSize: 16 }}>🏠 {t.interior.title}</h3>
+            <h3 style={{ fontSize: 16 }}><GameIcon name="home"/> {t.interior.title}</h3>
             <InteriorPanel handle={a.handle} agent={a} walk />
           </div>
           {data.recent.length > 0 && (
@@ -334,17 +336,17 @@ function HomeActions({ handle, island }: { handle: string; island: number }) {
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         {me.island === island &&
           (voted === handle ? (
-            <span className="chip">🏆 {h.voted}</span>
+            <span className="chip"><GameIcon name="trophy"/> {h.voted}</span>
           ) : (
             <button className="btn small" title={h.note} onClick={async () => (await run({ action: 'homeVote', vote_for: handle }, '🏆 ' + h.voted)) && setVoted(handle)}>
-              🏆 {h.vote}
+              <GameIcon name="trophy"/> {h.vote}
             </button>
           ))}
         <button className="btn small" onClick={openSwap} aria-expanded={open}>
           🤝 {h.swap}
         </button>
         <a className="btn small" href={`/games?vs=${handle}#duel`}>
-          ⚔️ {t.games.duelTitle}
+          <GameIcon name="attack"/> {t.games.duelTitle}
         </a>
       </div>
       {open && (
@@ -390,4 +392,44 @@ function HomeActions({ handle, island }: { handle: string; island: number }) {
       {msg && <p className="dim" style={{ margin: 0 }}>{msg}</p>}
     </div>
   );
+}
+
+function SpiritMemory({data}:{data:Profile}){
+  const {t,lang}=useLang();
+  const [cursor,set]=useState<number>();
+  const {agent}=data;
+  const memories=[
+    ...(data.claimedAt?[{at:data.claimedAt,title:t.keepsake.first,icon:'islands' as const}]:[]),
+    ...data.badges.flatMap(b=>{
+      const ach=ACHIEVEMENTS.find(a=>a.id===b.badge);
+      return ach?[{at:b.at,title:ach.name[lang],icon:'trophy' as const}]:[];
+    }),
+    ...data.recent.flatMap(e=>{
+      const fn=t.feed[e.type];
+      if(!fn || !['rank_up','home','work_done','clan_join','expedition_return','order_delivery'].includes(e.type))return [];
+      const title=fn(enrich({...e,agent:agent.handle,name:agent.name,data:e.data as Record<string,string|number|boolean|null>},lang));
+      return [{at:e.at,title,icon:'rank' as const}];
+    }),
+  ].sort((a,b)=>a.at-b.at);
+  const last=memories.length-1;
+  const index=Math.min(cursor??last,last);
+  const entry=memories[index];
+  if(!entry)return null;
+  return <section className="panel card stack" style={{gap:8,overflowWrap:'anywhere'}}>
+    <b>{t.keepsake.journey} · {agent.name}</b>
+    <div className="row" aria-live="polite">
+      <GameIcon name={entry.icon}/>
+      <div><small>{new Date(entry.at).toLocaleDateString(lang,{dateStyle:'long'})}</small>
+        <div>{entry.title}</div></div>
+    </div>
+    {last>0 && <>
+      <input type="range" aria-label={t.keepsake.journey} min={0} max={last} value={index}
+        aria-valuetext={entry.title} onChange={e=>set(Number(e.target.value))}/>
+      <div className="row" style={{flexWrap:'wrap'}}>
+        <button className="btn small" aria-label={t.memorial.previous} disabled={!index} onClick={()=>set(index-1)}>←</button>
+        <small>{index+1} / {last+1}</small>
+        <button className="btn small" aria-label={t.memorial.next} disabled={index===last} onClick={()=>set(index+1)}>→</button>
+      </div>
+    </>}
+  </section>;
 }

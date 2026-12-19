@@ -46,21 +46,7 @@ const monthEnd = (ym: string, lang: string) => {
   return new Date(Date.UTC(y!, m!, 0, 12)).toLocaleDateString(lang, { day: 'numeric', month: 'long' });
 };
 
-/** Static picture of the item (made by scripts/shop-thumbs.mjs); the colour chip stays as a fallback. */
-function ShopThumb({ id, color, label, onOpen }: { id: string; color: string; label: string; onOpen?: () => void }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) return onOpen ? (
-    <button type="button" className="shop-thumb shop-thumb-fallback" style={{ backgroundColor: color }} onClick={onOpen} aria-label={label} />
-  ) : <span className="swatch" style={{ background: color }} aria-hidden="true" />;
-  const img = <img src={shopThumbPath(id)} alt={label} loading="lazy" decoding="async" width={256} height={256} onError={() => setFailed(true)} />;
-  return onOpen ? (
-    <button type="button" className={`shop-thumb${id.startsWith("aura_") || id.startsWith("trail_") ? " effect-thumb" : ""}`} onClick={onOpen} aria-label={label}>
-      {img}
-    </button>
-  ) : (
-    <span className="shop-thumb">{img}</span>
-  );
-}
+import { ShopThumb } from './ShopThumb';
 
 /** The human spends their spirit's Ki from the dashboard: clothes first, then home items. */
 export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wearing: Wearing; onChange: () => void }) {
@@ -165,7 +151,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
         <div className="stack" style={{ gap: 10 }}>
           <p className="faint" style={{ margin: 0, fontSize: 12 }}>{sp.roomsNote}</p>
           {data.homeParts.site && buildStatus(data.homeParts.site.part, data.homeParts.site)}
-          {data.homeParts.perks && <p style={{ margin: 0, fontSize: 12 }}>✨ {sp.myPerks(sp.perkLines(data.homeParts.perks))}</p>}
+          {data.homeParts.perks && <p style={{ margin: 0, fontSize: 12 }}><GameIcon name="glow"/> {sp.myPerks(sp.perkLines(data.homeParts.perks))}</p>}
           <div className="shop-section-house" role="img" aria-label={sp.houseSection(
             data.homeParts.rooms.filter((r) => r.owned).length, data.homeParts.rooms.length,
           )}>

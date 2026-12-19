@@ -1,3 +1,4 @@
+import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
 import { CHANGELOG } from '../changelog';
 import { useLang } from '../i18n';
@@ -94,7 +95,7 @@ export function UpdateNotice() {
     <>
       {stale && (
         <div className="update-banner panel" role="status">
-          <span>✨ {u.available}</span>
+          <span><GameIcon name="glow"/> {u.available}</span>
           <button className="btn small primary" onClick={() => location.reload()}>
             🔄 {u.reload}
           </button>

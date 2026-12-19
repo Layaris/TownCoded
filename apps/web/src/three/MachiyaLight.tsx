@@ -27,3 +27,17 @@ export function LanternPool({ at, night, width = 2.2, strength = 1 }: {
     </mesh>
   );
 }
+
+/** Each paper panel has its own dusk threshold, even when all panes share one draw call. */
+export function lightShoji(material: MeshStandardMaterial) {
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = 'attribute float shojiOrder; varying float paneThreshold;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\npaneThreshold = .16 + .11 * shojiOrder;'
+    );
+    shader.fragmentShader = 'varying float paneThreshold;\n' + shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float lamp = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g,totalEmissiveRadiance.b));
+        totalEmissiveRadiance *= mix(.12, 1.1 - .24*paneThreshold, smoothstep(.1*paneThreshold,.48*paneThreshold,lamp));`
+    );
+  };
+}

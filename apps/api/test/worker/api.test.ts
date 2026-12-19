@@ -535,7 +535,11 @@ describe('web admin console', () => {
     const list = (await (await req('/api/v1/session/admin/sessions', { headers: { cookie: boss.session } })).json()) as {
       sessions: { handle: string; ai: string }[];
       ghostAfterMinutes: number;
+      resources:{databaseBytes:number; sockets:number; calls:number};
     };
+    expect(list.resources.databaseBytes).toBeGreaterThan(0);
+    expect(list.resources.sockets).toBeGreaterThanOrEqual(0);
+    expect(list.resources.calls).toBeGreaterThan(0);
     expect(list.sessions.filter((s) => s.handle === player.handle)).toHaveLength(3);
     expect(list.ghostAfterMinutes).toBeGreaterThan(0);
     const close = await req('/api/v1/session/admin/close-sessions', { method: 'POST', json: {}, headers: { cookie: boss.session, origin: BASE } });
@@ -712,4 +716,18 @@ it('saves the owner’s house style and refuses forged journeys and non-owned pe
   expect(await (await req('/api/v1/interior/' + who.handle)).json()).toMatchObject({ studio:{ style:{ lamp:'lantern' } } });
   expect((await act({ action:'voyage', realm:'sea', seed:-1, path:[24] })).status).toBe(409);
   expect((await act({ action:'petCare', inventory_id:99999 })).status).toBe(404);
+});
+
+it('allows the resident to vote and keeps the ballot private in the public snapshot', async () => {
+  const who = await registerAndClaim('Matsuri');
+  const headers = { cookie: who.session, origin: BASE };
+  const data = await (await req('/api/v1/session/activities/' + who.handle, { headers })).json() as { passport: { day: string; island: number } };
+  const { day, island } = data.passport;
+  const res = await req('/api/v1/session/act', { method:'POST', headers, json:{
+    handle:who.handle, action:'fair', step:'vote', value:'iris', day, island,
+  }});
+  expect(res.status).toBe(200);
+  const world = await (await req('/api/v1/world?island=' + island)).json() as { island: { fair: object } };
+  expect(world.island.fair).toHaveProperty('votes');
+  expect(world.island.fair).not.toHaveProperty('choice');
 });

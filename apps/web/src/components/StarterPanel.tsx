@@ -1,3 +1,4 @@
+import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
 import { RANKS, RULES } from '@towncoded/shared';
 import { api, ApiError } from '../api';
@@ -47,7 +48,7 @@ export function StarterPanel({ handle, onChange, go }: { go: (id:string)=>void; 
       </details>}
       {data.open && !allClaimed && (
         <>
-          <b>🧭 {w.title}</b>
+          <b><GameIcon name="compass"/> {w.title}</b>
           <span className="faint" style={{ fontSize: 12 }}>{w.intro(RULES.starterDays)}</span>
           {data.steps.map((s) => (
             <div key={s.id} className="row" style={{ justifyContent: 'space-between', gap: 6 }}>
@@ -67,7 +68,7 @@ export function StarterPanel({ handle, onChange, go }: { go: (id:string)=>void; 
           ))}
         </>
       )}
-      {data.open && allClaimed && <b>🧭 {w.allDone}</b>}
+      {data.open && allClaimed && <b><GameIcon name="compass"/> {w.allDone}</b>}
       {(data.open || data.mentor) && (
         <div className="stack" style={{ gap: 2 }}>
           <b>🎓 {w.mentorTitle}</b>

@@ -16,7 +16,7 @@ export function ClanCourtyardModel({
 }: {
   piece: CourtPiece;
   night?: boolean;
-  banner?: { color: string; emblem: ClanEmblem };
+  banner?: { color: string; emblem: ClanEmblem; print?: import("@towncoded/shared").Print };
   onPick?: () => void;
 }) {
   const category = piece === 'trophy' ? 'decorazioni' : 'ambiente';
@@ -24,7 +24,7 @@ export function ClanCourtyardModel({
   const materialSet = useMemo(() => {
     const root = scene.clone(true),
       owned: THREE.Material[] = [];
-    const cloth = banner && piece === 'hall' ? clanBannerPrint(banner.color, banner.emblem) : null;
+    const cloth = banner && piece === 'hall' ? clanBannerPrint(banner.color, banner.emblem, banner.print) : null;
     root.traverse((node) => {
       if (!(node instanceof THREE.Mesh) || !(node.material instanceof THREE.MeshStandardMaterial)) return;
       const src = node.material;
@@ -51,7 +51,7 @@ export function ClanCourtyardModel({
       }
     });
     return { root, owned, cloth };
-  }, [scene, night, banner?.color, banner?.emblem, piece]);
+  }, [scene, night, banner?.color, banner?.emblem, banner?.print, piece]);
   useEffect(
     () => () => {
       materialSet.owned.forEach((m) => m.dispose());

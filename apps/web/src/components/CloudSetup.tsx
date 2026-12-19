@@ -1,3 +1,4 @@
+import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
 import { api, ApiError, type SessionInfo } from '../api';
 import { useLang } from '../i18n';
@@ -125,7 +126,7 @@ export function CloudSetup({ initial }: { initial: Cloud | null }) {
               </>
             ) : (
               <button className="btn primary" onClick={makeKey}>
-                🔑 {c.keyMake}
+                <GameIcon name="key"/> {c.keyMake}
               </button>
             )}
             {err && <p className="error">{err}</p>}

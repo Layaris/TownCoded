@@ -564,6 +564,10 @@ export const RULES = {
   fishReserve: 3,
   islandNet: { fish: 6, owners: 2 },
   greenhouseHours: 4,
+  // The seasonal fair has no Ki rewards. A contribution uses one crop or one manual catch.
+  fairRation: 1,
+  fairRankBands: [0, 3, 6],
+  raidSupplies: { mist: 5, thunder: 8, ember: 12 },
   // Each ration replaces the crop for one mountain trip. Recipes never mint Ki.
   recipes: {
     bento: { fish: 1, crops: 1, hybrid: 0, portions: 2 },

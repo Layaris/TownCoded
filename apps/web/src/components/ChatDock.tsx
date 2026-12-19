@@ -235,7 +235,7 @@ export function ChatDock({ inToolbar = false }: { inToolbar?: boolean }) {
         {open && panel(
           <section id="towncoded-chat" className={`${dockClass} chat-dock-guest`} aria-label={c.title}>
             <header className="row" style={{ justifyContent: 'space-between' }}>
-              <b>💬 {c.title}</b>
+              <b><GameIcon name="chat"/> {c.title}</b>
               <button className="btn small" onClick={() => setOpen(false)}>
                 {c.close}
               </button>
@@ -258,7 +258,7 @@ export function ChatDock({ inToolbar = false }: { inToolbar?: boolean }) {
         <section id="towncoded-chat" className={dockClass} aria-label={c.title}>
           <header className="row" style={{ justifyContent: 'space-between' }}>
             <b>
-              💬 {c.title} <span className={`dot${online ? ' on' : ''}`} aria-label={online ? c.online : c.offline} />
+              <GameIcon name="chat"/> {c.title} <span className={`dot${online ? ' on' : ''}`} aria-label={online ? c.online : c.offline} />
             </b>
             <button className="btn small" onClick={() => setOpen(false)}>
               {c.close}

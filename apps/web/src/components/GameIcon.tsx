@@ -1,4 +1,6 @@
 const names = [
+  'sun', 'cloudy', 'rain', 'storm', 'fog', 'snow', 'sakura', 'momiji', 'sound', 'mute', 'oni',
+  'paper-lamp', 'compass', 'diary', 'key', 'crest', 'castle', 'coins', 'firework', 'ballot',
   'boost-garden', 'boost-fish', 'boost-expedition', 'blackjack', 'limited', 'glow', 'rooms',
   'room_engawa', 'room_tea', 'room_study', 'room_aquarium', 'room_onsen', 'room_sky',
   'gift', 'chat', 'kimono', 'market', 'home', 'chart', 'forge',

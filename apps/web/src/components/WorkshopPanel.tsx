@@ -1,3 +1,4 @@
+import { GameIcon } from './GameIcon';
 import { useState } from 'react';
 import { MATERIALS, RULES, TRADES, WORKSHOP_NAMES } from '@towncoded/shared';
 import { ApiError, type WorkshopState } from '../api';
@@ -33,7 +34,7 @@ export function WorkshopPanel({ w, act, reload }: { reload: () => Promise<unknow
     <div className="panel stack" style={{ padding: 12, gap: 8 }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <b>
-          🛠️ {WORKSHOP_NAMES[w.trade]?.[lang] ?? w.trade}
+          <GameIcon name="forge"/> {WORKSHOP_NAMES[w.trade]?.[lang] ?? w.trade}
         </b>
         <button className="btn small" onClick={() => setPicking(!picking)} aria-expanded={picking}>
           {b.change}

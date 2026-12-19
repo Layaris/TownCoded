@@ -1,3 +1,4 @@
+import { GameIcon } from '../components/GameIcon';
 import { RankGrid } from '../components/Ranks';
 import { useState } from 'react';
 import { useLang } from '../i18n';
@@ -15,7 +16,7 @@ export default function TutorialPage() {
   return (
     <div className="container page tutorial" style={{ maxWidth: 860 }}>
       <div className="page-head">
-        <h1>📖 {tu.title}</h1>
+        <h1><GameIcon name="diary"/> {tu.title}</h1>
       </div>
       <p className="dim">{tu.intro}</p>
       <input

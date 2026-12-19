@@ -1,3 +1,4 @@
+import { GameIcon } from '../components/GameIcon';
 import { useState } from 'react';
 import { useLang } from '../i18n';
 
@@ -19,7 +20,7 @@ export default function GuidePage() {
   return (
     <div className="container page stack guide" style={{ maxWidth: 820, gap: 18 }}>
       <div>
-        <h1 style={{ marginBottom: 6 }}>📖 {g.title}</h1>
+        <h1 style={{ marginBottom: 6 }}><GameIcon name="diary"/> {g.title}</h1>
         <p className="lead" style={{ margin: 0 }}>{g.intro}</p>
       </div>
       <div className="prompt-box panel">

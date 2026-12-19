@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
@@ -10,9 +10,43 @@ import { useTheme } from '../theme';
 import { CourtyardLighting } from './CourtyardLighting';
 import { ClanCourtyardModel, PondSchool, BathSteam } from './ClanCourtyardModel';
 
-type Focus = 'court' | 'hall' | ClanBuilding | 'trophy';
+import { Craft } from './Craft';
+
+function BellTower({color,onPick}:{color:string;onPick:()=>void}){
+  const geometry=useMemo(()=>{
+    const tower=new Craft();
+    const tiled='#333a55', gilt='#ffce68', frame='#94392c';
+    tower.beam('#96a0a3',0,.07,0,.94,.14,.78);
+    for(const i of [-1,1])for(const j of [-1,1]){
+      tower.post(frame,i*.32,.66,j*.25,.045,1.13);
+      tower.post(tiled,i*.32,.21,j*.25,.073,.19);
+      tower.post(gilt,i*.32,.33,j*.25,.056,.05);
+    }
+    tower.beam(color,0,1.15,0,.94,.135,.78);
+    tower.beam(gilt,0,1.228,0,1.08,.036,.88);
+    for(const s of [-1,1]){
+      tower.beam(tiled,s*.255,1.35,0,.63,.066,.92,0,-s*.39);
+      for(let r=-3;r<=3;r++) tower.beam('#505879',s*.255,1.398,r*.14,.64,.043,.041,0,-s*.39);
+    }
+    tower.beam(tiled,0,1.53,0,.13,.13,1.12);
+    tower.post(gilt,0,1,0,.031,.28);
+    tower.bead('#7ca78d',0,.88,0,.18,.15,.18);
+    tower.post('#547b70',0,.72,0,.174,.3,.221);
+    for(const y of [.565,.626,.814])tower.post(gilt,0,y,0,y>.7?.185:.23,.027);
+    tower.bead(gilt,0,.524,0,.063);
+    return tower.finish();
+  },[color]);
+  useEffect(()=>()=>geometry.dispose(),[geometry]);
+  return <mesh castShadow receiveShadow onClick={e=>{e.stopPropagation();onPick();}}>
+    <primitive object={geometry} attach="geometry"/>
+    <meshStandardMaterial vertexColors roughness={.64} metalness={.16}/>
+  </mesh>;
+}
+
+type Focus = 'bell' | 'court' | 'hall' | ClanBuilding | 'trophy';
 type V3 = [number, number, number];
 const plots: Record<Exclude<Focus, 'court'>, V3> = {
+  bell: [.46,0,2.37],
   hall: [-1.18, 0, -1.49],
   dojo: [3.1, 0, -1.42],
   onsen: [-3.41, 0, 1.18],
@@ -20,6 +54,7 @@ const plots: Record<Exclude<Focus, 'court'>, V3> = {
   trophy: [-0.99, 0.008, 2.05],
 };
 const views: Record<Focus, { center: V3; size: V3; direction: V3 }> = {
+  bell: {center:[.46,.8,2.37],size:[1.36,1.84,1.2],direction:[2.6,1.96,6]},
   court: { center: [0, 0.82, 0], size: [10.65, 3.36, 6.7], direction: [4.3, 5.6, 9.9] },
   hall: { center: [-1.18, 1.42, -1.41], size: [4.1, 3.05, 2.84], direction: [3.3, 2.85, 7.3] },
   dojo: { center: [3.1, 1.0, -1.42], size: [3.02, 2.18, 2.28], direction: [1.4, 2.1, 6.7] },
@@ -104,7 +139,7 @@ const shadowV = `varying vec2 p; void main(){p=position.xy;gl_Position=projectio
 const shadowF = `varying vec2 p;void main(){vec2 q=abs(p)-vec2(4.49,2.51);float d=max(length(max(q,0.)) + min(max(q.x,q.y),0.)-.74,0.);gl_FragColor=vec4(.13,.17,.16,.28*exp(-d*d*7.));
 #include <colorspace_fragment>
 }`;
-type HallData = Pick<ClanDetail, 'tag' | 'color' | 'emblem' | 'buildings' | 'ribbons'>;
+type HallData = Pick<ClanDetail, 'tag' | 'color' | 'emblem' | 'buildings' | 'ribbons' | 'print'>;
 
 export function ClanCourtyard({ clan, visible }: { clan: HallData; visible: boolean }) {
   const { theme } = useTheme();
@@ -121,9 +156,10 @@ export function ClanCourtyard({ clan, visible }: { clan: HallData; visible: bool
   const emblem = CLAN_EMBLEMS.find((e) => e === clan.emblem) ?? 'sakura';
   const built = CLAN_BUILDINGS.filter((b) => clan.buildings.includes(b));
   const cup = (clan.ribbons.cup ?? 0) > 0;
-  const pieces: Exclude<Focus, 'court'>[] = ['hall', ...built, ...(cup ? ['trophy' as const] : [])];
+  const pieces: Exclude<Focus, 'court'>[] = ['hall', ...built, ...(built.length===CLAN_BUILDINGS.length?['bell' as const]:[]), ...(cup ? ['trophy' as const] : [])];
   const focus = selected === 'court' || pieces.includes(selected) ? selected : 'court';
   const labels: Record<Focus, string> = {
+    bell:t.keepsake.bell,
     court: t.clanHall.courtyard,
     hall: t.clanHall.title,
     dojo: t.clanHall.building.dojo!,
@@ -146,6 +182,7 @@ export function ClanCourtyard({ clan, visible }: { clan: HallData; visible: bool
           </button>
         ))}
       </div>
+      <small>{built.length===CLAN_BUILDINGS.length ? t.keepsake.bell : t.keepsake.unlock} · {built.length}/{CLAN_BUILDINGS.length}</small>
       <div
         style={{
           height: 'clamp(245px,40vw,460px)',
@@ -175,12 +212,12 @@ export function ClanCourtyard({ clan, visible }: { clan: HallData; visible: bool
           {pieces.map((piece) => (
             <group key={piece} position={plots[piece]}>
               <Suspense fallback={null}>
-                <ClanCourtyardModel
+                {piece==='bell' ? <BellTower color={clan.color} onPick={()=>choose(piece)}/> : <ClanCourtyardModel
                   piece={piece}
-                  banner={piece === 'hall' ? { color: clan.color, emblem } : undefined}
+                  banner={piece === 'hall' ? { color: clan.color, emblem, print: clan.print } : undefined}
                   night={night}
                   onPick={() => choose(piece)}
-                />
+                />}
                 {piece === 'pond' && <PondSchool motion={!reduced} />}
                 {piece === 'onsen' && <BathSteam motion={!reduced} />}
               </Suspense>

@@ -1,3 +1,4 @@
+import { GameIcon } from './GameIcon';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLang } from '../i18n';
 import { usePath } from '../router';
@@ -158,7 +159,7 @@ export function TopNav({ overlay = false, hud, actions, illustrated = false }: {
         <div className="nav-menu panel" role="menu">
           <a href="/world">{t.nav.world}</a>
           <a href="/tutorial" className="nav-menu-tutorial">
-            📖 {t.tutorial.link}
+            <GameIcon name="diary"/> {t.tutorial.link}
           </a>
           <a href="/guide">{t.nav.guide}</a>
           <a href="/me">{t.nav.mine}</a>

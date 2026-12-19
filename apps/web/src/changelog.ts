@@ -15,6 +15,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-19-festa',
+    date: '2026-12-19',
+    en: {
+      title: 'The lantern festival',
+      items: [
+        'Meet the four stall keepers in Activities. Bring one ingredient each day to collect stamps, earn a ration and decorate your square.',
+        'Vote for the lantern colours, join the seasonal standings and support your clan in three raid phases.',
+        'Choose a place on the floor plan to move and turn furniture. Guests can try the lights and take a closer look at an object.',
+        'Follow home changes from the first census, catch a sky ferry on the map and discover new gardens, outfits and pet details.',
+      ],
+    },
+    it: {
+      title: 'La festa delle lanterne',
+      items: [
+        'Incontra i quattro ospiti nelle Attività. Porta un ingrediente al giorno per raccogliere timbri, ottenere una razione e decorare la piazza.',
+        'Vota i colori delle lanterne, partecipa alla coppa stagionale e aiuta il clan nelle tre fasi della difesa.',
+        'Scegli un posto sulla pianta per spostare e ruotare gli arredi. Gli ospiti possono provare le luci e osservare gli oggetti da vicino.',
+        'Segui le case dal primo censimento, sali sul traghetto dalla mappa e scopri nuovi giardini, abiti e dettagli degli animali.',
+      ],
+    },
+  },
+  {
     id: '2026-12-19-mare',
     date: '2026-12-19',
     en: {

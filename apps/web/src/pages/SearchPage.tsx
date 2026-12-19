@@ -1,3 +1,4 @@
+import { GameIcon } from '../components/GameIcon';
 import { useEffect, useState } from 'react';
 import { ITEMS } from '@towncoded/shared';
 import { api } from '../api';
@@ -32,7 +33,7 @@ export default function SearchPage() {
   return (
     <div className="container page" style={{ maxWidth: 760 }}>
       <div className="page-head">
-        <h1>🔍 {s.title}</h1>
+        <h1><GameIcon name="preview"/> {s.title}</h1>
       </div>
       <input className="input" type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={s.placeholder} aria-label={s.placeholder} />
       {query.length > 0 && query.length < 2 && <p className="faint">{s.tooShort}</p>}

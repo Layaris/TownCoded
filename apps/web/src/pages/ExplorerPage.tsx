@@ -1,3 +1,5 @@
+import { ShopThumb } from '../components/ShopThumb';
+import { GameIcon } from '../components/GameIcon';
 import { askConfirm, askNumber } from '../components/ConfirmHost';
 import { useEffect, useState } from 'react';
 import { ITEMS, ITEM_BY_ID, type LedgerBlock, type WorldSnapshot } from '@towncoded/shared';
@@ -13,7 +15,7 @@ export default function ExplorerPage({ tab }: { tab: 'ledger' | 'market' }) {
           ⛓ {t.explorer.title}
         </a>
         <a href="/market" className={tab === 'market' ? 'active' : undefined}>
-          🏮 {t.explorer.market}
+          <GameIcon name="paper-lamp"/> {t.explorer.market}
         </a>
       </div>
       {tab === 'ledger' ? <Ledger /> : <Market />}
@@ -53,7 +55,7 @@ function Ledger() {
           </p>
         </div>
         <button className="btn primary" onClick={() => api.get<typeof verify>('/explorer/verify').then(setVerify).catch(() => undefined)}>
-          🔍 {t.explorer.verify}
+          <GameIcon name="preview"/> {t.explorer.verify}
         </button>
       </div>
       {verify && <p className={verify.chain.ok ? 'ok' : 'error'}>{verify.chain.ok ? `✅ ${t.explorer.verified(verify.chain.blocks)}` : `⚠️ ${t.explorer.broken(verify.chain.brokenAt ?? 0)}`}</p>}
@@ -216,6 +218,9 @@ function Market() {
                 {listings.map((l) => (
                   <tr key={l.listingId} onClick={() => setItem(l.item)} style={{ cursor: 'pointer' }}>
                     <td>
+                      <span className="inventory-piece">
+                        <ShopThumb id={l.item} label="" color={ITEM_BY_ID.get(l.item)?.color ?? '#888'}/>
+                      </span>{' '}
                       {ITEM_BY_ID.get(l.item)?.name[lang] ?? l.item}
                       {l.serial ? ` #${l.serial}` : ''}
                     </td>
