@@ -1,3 +1,4 @@
+import { AtlasGames, useHunt } from './AtlasGames';
 import { useId, useMemo, useState } from 'react';
 import type { SeasonTheme, WorldSnapshot } from '@towncoded/shared';
 import { useLang } from '../i18n';
@@ -68,6 +69,7 @@ export function DistrictMap({ world, mine, followed, onGo, onClose }: {
   onGo: (at: MapTarget) => void; onClose: () => void;
 }) {
   const { t } = useLang();
+  const hunt = useHunt();
   const [query, setQuery] = useState('');
   const rings = world.island.rings ?? 0;
   const radius = islandReach(rings) + 2;
@@ -96,19 +98,21 @@ export function DistrictMap({ world, mine, followed, onGo, onClose }: {
   return (
     <Modal title={t.life.map} onClose={onClose}>
       <div className="district-atlas">
+        <AtlasGames world={world} homes={homes} hunt={hunt}/>
         <div className="district-map" data-rings={rings}>
           <DistrictTerrain id={world.island.id} radius={radius} rings={rings} season={world.season.theme} homes={homes.map(h => h.at)} />
-          {homes.map(h => (
+          {(hunt.match?.homes ?? homes).map(h => (
             <button type="button" key={h.number} title={h.name} aria-label={h.name} style={coordinates(h.at)}
-              className="district-pin" data-own={h.own} data-followed={h.followed} hidden={!shown.has(h.number)} onClick={() => onGo(h.at)}>
+              className="district-pin" data-own={h.own} data-followed={h.followed} hidden={!hunt.match && !shown.has(h.number)} onClick={() => hunt.match ? hunt.guess(h.number) : onGo(h.at)}>
               {h.number}
             </button>
           ))}
-          {sites.map(site => (
+          {!hunt.match && sites.map(site => (
             <button type="button" key={site.name} title={site.name} aria-label={site.name} style={coordinates(site.at)}
               className="district-pin district-landmark" onClick={() => onGo(site.at)}><GameIcon name={site.icon} /></button>
           ))}
         </div>
+        {!hunt.match && <>
         <div className="district-search">
           <input className="input" type="search" value={query} onChange={e => setQuery(e.target.value)}
             aria-label={t.life.find} placeholder={t.life.find} />
@@ -131,6 +135,7 @@ export function DistrictMap({ world, mine, followed, onGo, onClose }: {
             </button>
           ))}
         </div>
+        </>}
       </div>
     </Modal>
   );

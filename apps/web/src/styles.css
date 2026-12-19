@@ -3086,3 +3086,5 @@ p a {
 /* Stars beyond Kami: pale gold at night, deep gold on the paper themes (readable on both). */
 .kami-stars { color: #fff3a3; }
 :root:not([data-theme='dark']) .kami-stars { color: var(--gold); }
+.activity-album .album-cell.missing:has(img){opacity:1;background:#bda17618}
+.activity-album .album-cell.missing:has(img) .album-name{font-weight:600;overflow-wrap:anywhere}

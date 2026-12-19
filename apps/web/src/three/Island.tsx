@@ -1,3 +1,5 @@
+import { useLayoutEffect } from 'react';
+import { treeGrowth } from './treeGrowth';
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
@@ -69,6 +71,7 @@ interface IslandProps {
 export function Island({ residents, ascension, rings = 0, plots, completed, work, season, night, lang, seed, showLabels, compact = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
   const done = useMemo(() => new Set(completed), [completed]);
   const surface = snowy ? 'yuki' : season;
+  const spirit = treeGrowth(completed, residents?.values() ?? []);
   const plotKey = plots.map((p) => `${p.slot}:${p.color}`).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const stablePlots = useMemo(() => plots, [plotKey]);
@@ -80,7 +83,10 @@ export function Island({ residents, ascension, rings = 0, plots, completed, work
         : <Terrain season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} />}
       <RingLands rings={rings} season={surface} night={night} />
       {detailedGraphics && rings > 0 && <RingGardens rings={rings} season={surface} seed={seed} paved={done.has('stone_paths')} />}
-      <GreatTree season={surface} night={night} />
+      <group scale={.94+.014*spirit.level}>
+        <GreatTree season={surface} night={night} />
+        {spirit.level > 0 && <TreeLights count={spirit.level} color={spirit.color} night={night}/>}
+      </group>
       <Scenery season={season} seed={seed} />
       {plots.map((p) => (
         <Plot
@@ -171,6 +177,25 @@ function Ascension({ level, reach }: { level: number; reach: number }) {
       </mesh>
     </group>
   );
+}
+
+function TreeLights({count,color,night}:{count:number;color:string;night:number}) {
+  const lights = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(()=>{
+    const part = new THREE.Object3D();
+    for(let i=0;i<count;i++){
+      const angle = i * Math.PI * 2 / count;
+      part.position.set(Math.cos(angle)*2.1, 2 + .32*Math.cos(3*angle), Math.sin(angle)*2.1);
+      part.scale.set(.13,.22,.13);
+      part.updateMatrix();
+      lights.current!.setMatrixAt(i,part.matrix);
+    }
+    lights.current!.instanceMatrix.needsUpdate=true;
+    lights.current!.computeBoundingSphere();
+  },[count]);
+  return <instancedMesh args={[undefined,undefined,count]} ref={lights} raycast={()=>{}}>
+    <octahedronGeometry/><meshStandardMaterial color={color} emissive={color} emissiveIntensity={.4+night*1.2}/>
+  </instancedMesh>;
 }
 
 function GreatTree({ season, night }: { season: SeasonTheme; night: number }) {

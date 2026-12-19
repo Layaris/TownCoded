@@ -101,3 +101,8 @@
   .district-map { grid-row: 1 / span 3; width: min(100%, 53dvh); }
   .district-search, .district-empty, .district-directory { grid-column: 2; }
 }
+.atlas-start {display:flex;gap:6px;flex-wrap:wrap}
+.atlas-start .btn {flex:auto;min-height:40px}
+.atlas-note {width:100%;box-sizing:border-box;background:#174547;color:#fff6df;padding:12px 15px;border-radius:16px;line-height:1.65;font-size:14px}
+.atlas-note b {color:#ffe2a2}
+.atlas-note .btn {min-height:38px}

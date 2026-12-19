@@ -91,6 +91,25 @@ export default function DiaryPage({ island }: { island: number }) {
       {msg && <p className="faint" role="status">{msg}</p>}
       {error && <p className="dim">{error}</p>}
       {!data && !error && <p className="dim">{t.common.loading}</p>}
+      {data?.postcards.some(p=>p.fish || p.home) && <section className="panel card" style={{marginBottom:18}}>
+        <h2 style={{margin:0}}>{t.atlas.museum}</h2>
+        <p>{t.atlas.museumHint}</p>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,165px),1fr))',gap:12}}>
+          {data.postcards.map(p=>{
+            const species = p.fish && ALBUM_BY_ID.get(p.fish.species);
+            if (!species && !p.home) return null;
+            return <article key={p.week} style={{borderRadius:16,background:'#174547',color:'#fff6df',padding:14}}>
+              <b style={{color:'#ffdc99'}}>{dateText(p.from,lang)}</b>
+              {p.fish && species && <>
+                <img loading="lazy" style={{display:'block',objectFit:'contain',width:'100%'}} height="104" alt="" src={'/assets/towncoded-3d-v1/immagini-album/'+species.id+'.png'}/>
+                <div>{species.name[lang]}</div>
+                <a style={{color:'#ffdc99'}} href={'/a/'+p.fish.handle}>{p.fish.name}</a>
+              </>}
+              {p.home && <p>{x.home(p.home.name,p.home.votes)}</p>}
+            </article>;
+          })}
+        </div>
+      </section>}
       {data && data.postcards.length === 0 && <p className="dim">{x.empty}</p>}
       {data && (
         <div className="stack" style={{ gap: 12, maxWidth: 680 }}>

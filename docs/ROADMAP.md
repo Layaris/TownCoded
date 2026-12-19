@@ -205,3 +205,5 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Adaptive resolution, light and high presets, and a clear view for photos.
 - [x] Today, per-key signal times, plot previews and inventory filters.
 - [ ] Continue the approved expansion list, including exploration, museum, recipes, collective events and island history.
+- [x] Treasure hunt, local two-player challenge, calendar and seasonal fish silhouettes.
+- [ ] Extend the diary gallery into a permanent museum with donations and historical exhibits.

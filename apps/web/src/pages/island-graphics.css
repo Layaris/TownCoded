@@ -251,4 +251,4 @@ body:has(.diorama-look) .island-chat-dock.chat-dock-guest { height: auto; }
 .world-page .exit-quiet {position:absolute;top:calc(12px + env(safe-area-inset-top));right:14px;z-index:30;opacity:.8}
 .world-page.diorama-look[data-quiet=true] .world-canvas {inset:0;border-radius:0}
 .world-page[data-quiet=true] :is(.label3d,.world-plan-caption) {display:none}
-.world-page[data-quiet=true] .exit-quiet {right:max(14px,env(safe-area-inset-right));min-height:44px}
+.world-page[data-quiet=true] .exit-quiet {right:max(14px,env(safe-area-inset-right));min-height:44px;background:#fff4de;color:#143e40;opacity:1;box-shadow:0 2px 10px #10223435}

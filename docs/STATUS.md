@@ -887,3 +887,4 @@ messages, growth, legal pages, expansions.
   select label: axe finds no WCAG A/AA violation on 11 pages); engine split into
   types.ts, core.ts, game.ts and engine.ts with no behavior change.
 - 2026-12-12 — Island life, first release. Today, per-key signals, home comparisons, shop retries, inventory filters, notice groups, market summary, profile milestones, pet interactions, village outings, 3D quality and photo mode. Weekly offering protects 300 Ki. Island cup uses capped days and splits ties. GLB budget and browser checks added.
+- 2026-12-12 — District treasure hunt on actual occupied lots, single player and pass-and-play with no Ki. Event times in the local zone, a tree lit by workshop trade and public works, illustrated diary gallery and clues for undiscovered fish.
