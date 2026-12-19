@@ -24,15 +24,26 @@ export interface TradeView {
 /** The human decorates, sells, sends pets exploring and answers offers and swaps, through their own spirit. */
 export function PlotPanel({ handle, onChange }: { handle: string; onChange: () => void }) {
   const { t, lang } = useLang();
+  const [query, setQuery] = useState('');
+  const [rarityFilter, setRarity] = useState('');
+  const [byName, setByName] = useState(false);
   const p = t.plotUi;
   const [data, setData] = useState<TradeView | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const name = (id: string) => ITEM_BY_ID.get(id)?.name[lang] ?? id;
-  const load = () =>
-    api
-      .get<TradeView>(`/session/trade/${handle}`)
-      .then(setData)
-      .catch(() => setData(null));
+  const [failed, setFailed] = useState(false);
+  const load = async () => {
+    setFailed(false);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        setData(await api.get<TradeView>(`/session/trade/${handle}`));
+        return;
+      } catch {
+        if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 750));
+      }
+    }
+    setFailed(true);
+  };
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -50,6 +61,7 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
     }
   };
 
+  if (failed) return <div role="alert">{t.common.error} <button className="btn small" onClick={load}>{t.vive.retry}</button></div>;
   if (!data) return <p className="faint">{t.common.loading}</p>;
   const used = new Set(data.items.filter((i) => i.spot != null).map((i) => i.spot!));
   const firstFree = Array.from({ length: data.decorSpots }, (_, i) => i).find((i) => !used.has(i));
@@ -58,6 +70,10 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
   // As the shared collection rule: a shiny or mythic piece stands in for its plain item.
   const owned = new Set(data.items.map((i) => baseItem(i.item)));
   const left = data.expeditions.perDay - data.expeditions.today;
+  const visible = (items: TradeView['items']) => items.filter(i =>
+    name(i.item).toLowerCase().includes(query.trim().toLowerCase()) &&
+    (!rarityFilter || ITEM_BY_ID.get(i.item)?.capsule === rarityFilter)
+  ).sort((a,b) => byName ? name(a.item).localeCompare(name(b.item), lang) : 0);
   const placed = data.items.filter((i) => i.spot != null);
   // Items inside the home have their own room: only the ones placed nowhere fill the storage.
   const indoors = data.items.filter((i) => i.spot == null && i.inside != null);
@@ -230,18 +246,28 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
         {isletSpots.length > 0 ? p.isletOpen(isletSpots.filter((x) => used.has(x)).length, isletSpots.length) : p.isletLocked(RANKS[RULES.islet.minLevel]!.title)}
         </p>
       </div>
+      <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <input type="search" className="input" style={{maxWidth:'100%', flex:'1 1 140px'}} value={query} onChange={e=>setQuery(e.target.value)}
+          aria-label={t.vive.search} placeholder={t.vive.search} />
+        <select className="input" style={{width:'auto'}} aria-label={t.vive.rarity} value={rarityFilter} onChange={e=>setRarity(e.target.value)}>
+          <option value="">{t.vive.allRarities}</option>
+          {Object.entries(RARITY[lang]).map(([key,value])=><option key={key} value={key}>{value}</option>)}
+        </select>
+        <button className={'btn small'+(byName?' primary':'')} aria-pressed={byName} onClick={()=>setByName(!byName)}>A–Z</button>
+        <output>{visible(data.items).length} / {data.items.length}</output>
+      </div>
       {placed.length > 0 && (
         <div className="stack" style={{ gap: 4 }}>
           <span className="dim" style={{ fontSize: 13 }}>
             {p.placed} · {placed.length}/{data.decorSpots + isletSpots.length}
           </span>
-          {placed.map(row)}
+          {visible(placed).map(row)}
         </div>
       )}
       {indoors.length > 0 && (
         <div className="stack" style={{ gap: 4 }}>
           <span className="dim" style={{ fontSize: 13 }}>{p.indoors} · {indoors.length}</span>
-          {indoors.map(row)}
+          {visible(indoors).map(row)}
         </div>
       )}
       {stored.length > 0 && (
@@ -249,7 +275,7 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
           <span className="dim" style={{ fontSize: 13 }}>
             {p.stored} · {stored.length}/{storageRoom}
           </span>
-          {stored.map(row)}
+          {visible(stored).map(row)}
         </div>
       )}
       {data.items.some((i) => ITEM_BY_ID.get(i.item)?.slot === 'pet') && (

@@ -52,7 +52,7 @@ async function visit(path, expectText, wait = 4000) {
   const body = await page.textContent('body');
   check(errors.length === 0, `${path}: no JavaScript errors${errors.length ? ` (${errors[0]})` : ''}`);
   if (expectText) check(body.includes(expectText), `${path}: shows "${expectText}"`);
-  check((await page.locator('canvas').count()) >= 0, `${path}: rendered`);
+  if (path === '/world') check(await page.locator('.world-canvas canvas,.world-plan-svg').count() > 0, 'world view rendered');
 }
 
 await visit('/', 'TownCoded', 6000);
@@ -70,6 +70,11 @@ if (claimUrl) {
   await page.waitForTimeout(2500);
   check((await page.textContent('body')).includes('recovery code'), 'claim shows the recovery code');
   await visit('/me', 'My spirits');
+  for (const width of [390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const box = await page.locator('.today-board').boundingBox();
+    check(box && box.width > 0 && box.x >= 0 && box.x + box.width <= width + 1, `Today fits at ${width}px`);
+  }
   await visit(`/a/${handle}`, 'tasks');
   const me = await fetch(`${base}/api/v1/me`, { headers: { authorization: `Bearer ${token}` } });
   check(me.status === 200 && (await me.json()).claimed === true, 'agent sees itself as claimed');

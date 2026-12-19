@@ -42,6 +42,11 @@ function urlB64ToUint8(b64: string): Uint8Array<ArrayBuffer> {
  */
 export function Inbox({ config, notifyTasks: notifyInit = false, prefs: prefsInit }: { config: ClientConfig | null; notifyTasks?: boolean; prefs?: Record<string, boolean> }) {
   const { t, lang } = useLang();
+  const [group,setGroup] = useState('all');
+  const groups = t.vive.groups;
+  const category = (type:string) => /^(ai_|task_|workshop)/.test(type) ? '1' :
+    /^(fish|garden|expedition|work_catch|quest|rank|badge)/.test(type) ? '2' :
+    /^(game|race|lottery|duel|bj_|blackjack)/.test(type) ? '3' : '4';
   const [notifyTasks, setNotifyTasks] = useState(notifyInit);
   const [prefs, setPrefs] = useState<Record<NoticePref, boolean>>({ ...NOTICE_DEFAULTS, ...prefsInit, ai_done: notifyInit });
   useEffect(() => setPrefs({ ...NOTICE_DEFAULTS, ...prefsInit, ai_done: notifyInit }), [prefsInit, notifyInit]);
@@ -161,8 +166,15 @@ export function Inbox({ config, notifyTasks: notifyInit = false, prefs: prefsIni
       )}
       {msg && <p className="faint" style={{ margin: 0 }}>{msg}</p>}
       {data && data.notices.length === 0 && <p className="faint" style={{ margin: 0 }}>{t.inbox.empty}</p>}
+      {data && data.notices.length > 0 && <div className="row" style={{gap:5,flexWrap:'wrap'}}>
+        {groups.map((label,i)=>{
+          const id = i===0 ? 'all': String(i);
+          const count = data.notices.filter(n=>i===0||category(n.type)===id).length;
+          return <button key={id} aria-pressed={group===id} className={'btn small'+(group===id?' primary':'')} onClick={()=>setGroup(id)}>{label} · {count}</button>;
+        })}
+      </div>}
       <ul className="feed">
-        {data?.notices.slice(0, 12).map((n) => {
+        {data?.notices.filter(n=>group==='all'||category(n.type)===group).slice(0, 12).map((n) => {
           const fn = t.inbox.types[n.type];
           return (
             <li key={n.id} style={{ opacity: n.read ? 0.6 : 1 }}>

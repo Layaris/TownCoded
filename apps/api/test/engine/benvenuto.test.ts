@@ -157,6 +157,29 @@ describe('while you were away', () => {
 });
 
 describe('island cup', () => {
+  it('shares a tie without multiplying the budget', () => {
+    const ctx = setup();
+    const all = Array.from({length: RULES.plotsPerIsland + 3}, (_, i) =>
+      spirit(ctx, 'Tie Player ' + String.fromCharCode(65+i), ['claude','gemini','grok'][i%3]!));
+    for (const s of all) work(ctx, s, 5);
+    ctx.engine.tick();
+    ctx.clock.advance(7 * DAY);
+    ctx.engine.tick();
+    expect(ctx.engine.islandCupView()).toMatchObject({winners: [1,2]});
+    healthy(ctx);
+  });
+
+  it('keeps small balances intact and reports the end signal immediately', () => {
+    const ctx = setup();
+    const s = spirit(ctx, 'Momo');
+    work(ctx, s, 10);
+    const key = ctx.engine.sessionInfo(s.ownerId).agents[0]!.keys[0]!;
+    expect(key).toMatchObject({activeSince:null, signalAt:ctx.clock.now()});
+    ctx.clock.set(ctx.engine.snapshot().tax.nextAt + MIN);
+    expect(ctx.engine.tick().taxed).toBe(0);
+    healthy(ctx);
+  });
+
   it('the island whose residents worked most per resident last week gets the prize in its treasury', () => {
     const ctx = setup();
     // Two islands with three residents each: island 1 fills its plots first.

@@ -11,7 +11,7 @@ interface StarterView {
 }
 
 /** First-day path (steps with a small Ki gift), the spirit's mentor and, for veterans, their apprentices. */
-export function StarterPanel({ handle, onChange }: { handle: string; onChange: () => void }) {
+export function StarterPanel({ handle, onChange, go }: { go: (id:string)=>void; handle: string; onChange: () => void }) {
   const { t } = useLang();
   const w = t.welcomeUi;
   const [data, setData] = useState<StarterView | null>(null);
@@ -53,7 +53,7 @@ export function StarterPanel({ handle, onChange }: { handle: string; onChange: (
                   {w.claim(s.reward)}
                 </button>
               ) : (
-                <span className="faint" style={{ fontSize: 12 }}>{w.todo} · {s.reward} Ki</span>
+                <button className="btn small" onClick={()=>go(s.id)}>{t.vive.go} · {s.reward} Ki →</button>
               )}
             </div>
           ))}

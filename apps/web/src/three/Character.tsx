@@ -78,7 +78,7 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
   const legR = useRef<THREE.Group>(null);
   const armL = useRef<THREE.Group>(null);
   const armR = useRef<THREE.Group>(null);
-  const state = useRef({ pos: target.clone(), goal: target.clone(), nextWander: 0, phase: Math.random() * 10, init: false });
+  const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, nextWander: 0, phase: Math.random() * 10, init: false });
 
   const look = agent.look;
   const paper = agent.level === 0;
@@ -133,12 +133,14 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
     const carrying = !!delivery && progress < 1;
     if (parcel.current) parcel.current.visible = carrying;
     if (carrying) {
+      s.stride = Math.max(0,progress)*delivery.start.distanceTo(delivery.end)*6.4;
       s.pos.lerpVectors(delivery.start, delivery.end, Math.max(0,progress));
       g.rotation.y = Math.atan2(delivery.end.x-delivery.start.x,delivery.end.z-delivery.start.z);
       moving = true;
     } else if (moving) {
       const step = Math.min(dist, 1.7 * dt);
       tmp.normalize();
+      s.stride += step*6.4;
       s.pos.addScaledVector(tmp, step);
       const yaw = Math.atan2(tmp.x, tmp.z);
       g.rotation.y = lerpAngle(g.rotation.y, yaw, Math.min(1, dt * 10));
@@ -153,13 +155,13 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
 
     const b = body.current;
     if (!b || !legL.current || !legR.current || !armL.current || !armR.current) return;
-    const swing = moving ? Math.sin(t * 11) * 0.7 : 0;
+    const swing = moving ? Math.sin(s.stride) * 0.7 : 0;
     legL.current!.rotation.x = swing;
     legR.current!.rotation.x = -swing;
     armL.current.rotation.z = carrying ? .13 : 0;
     armR.current.rotation.z = carrying ? -.13 : 0;
     if (carrying) {
-      const bob = Math.abs(Math.sin(t * 11)) * .035;
+      const bob = Math.abs(Math.sin(s.stride)) * .035;
       b.rotation.set(0, 0, 0);
       b.position.set(0, bob, 0);
       armL.current.rotation.x = -1.16;
@@ -172,12 +174,16 @@ export function Character({ agent, delivery, onDelivered, target, lookAt, wander
       armR.current!.rotation.x = 0;
     } else if (working && !moving) {
       b.rotation.set(0, 0, 0);
-      b.position.set(0, Math.abs(Math.sin(t * 6)) * 0.05, 0);
-      armL.current!.rotation.x = -1.1 + Math.sin(t * 14) * 0.25;
-      armR.current!.rotation.x = -1.1 + Math.cos(t * 14) * 0.25;
+      const typing = .55 + .45*Math.sin(t*1.8);
+      b.rotation.x = .035 + typing*.025;
+      b.position.set(0, Math.sin(t*3)*.012, 0);
+      armL.current.rotation.z = .08;
+      armR.current.rotation.z = -.08;
+      armL.current!.rotation.x = -1.1 + Math.sin(t * 14) * .16 * typing;
+      armR.current!.rotation.x = -1.1 + Math.cos(t * 13) * .16 * typing;
     } else {
       b.rotation.x = 0;
-      const bob = moving ? Math.abs(Math.sin(t * 11)) * 0.06 : Math.sin(t * 2) * 0.02;
+      const bob = moving ? Math.abs(Math.sin(s.stride)) * 0.06 : Math.sin(t * 2) * 0.02;
       b.position.set(0, bob, 0);
       armL.current!.rotation.x = -swing * 0.8;
       armR.current!.rotation.x = swing * 0.8;

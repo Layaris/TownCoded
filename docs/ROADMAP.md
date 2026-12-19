@@ -200,3 +200,8 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Bug audit for Claude Code (44 points, CLAUDE-BUG-AUDIT.md): fixed on `claude/towncoded-audit-fixes`, outcome in CLAUDE-BUG-AUDIT-ESITI.md (merge after the owner's review)
 - [x] Native work hooks for Codex, Gemini CLI and Copilot CLI (same `signal.sh`, merging installer)
 - [ ] Accessibility and performance pass on low-end phones
+
+### Island life · December 2026
+- [x] Adaptive resolution, light and high presets, and a clear view for photos.
+- [x] Today, per-key signal times, plot previews and inventory filters.
+- [ ] Continue the approved expansion list, including exploration, museum, recipes, collective events and island history.

@@ -78,7 +78,19 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
   } | null>(null);
   const [tab, setTab] = useState<Tab>('look');
   const [msg, setMsg] = useState<string | null>(null);
-  const load = () => api.get<NonNullable<typeof data>>(`/session/shop/${handle}`).then(setData).catch(() => setData(null));
+  const [failed, setFailed] = useState(false);
+  const load = async () => {
+    setFailed(false);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        setData(await api.get<NonNullable<typeof data>>(`/session/shop/${handle}`));
+        return;
+      } catch {
+        if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 750));
+      }
+    }
+    setFailed(true);
+  };
   useEffect(() => {
     void load();
   }, [handle]);
@@ -103,6 +115,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
   const partWhy = (p: PartRow) =>
     p.blocked === 'bigger_home_first' ? sp.needHome(homeName(p.minHome)[lang]) : (s.blocked[p.blocked ?? ''] ?? sp.blocked[p.blocked ?? ''] ?? p.blocked ?? '');
 
+  if (failed) return <div role="alert">{t.common.error} <button className="btn small" onClick={load}>{t.vive.retry}</button></div>;
   if (!data) return <p className="faint">{t.common.loading}</p>;
   const items = data.items.filter((i) =>
     tab === 'look' ? CLOTHES.includes(i.slot) : tab === 'glow' ? GLOW.includes(i.slot) : tab === 'limited' ? !!i.drop : tab === 'home' ? !WEARABLE.includes(i.slot) && !i.drop : false,
@@ -253,7 +266,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
           const worn = WEARABLE.includes(it.slot) && wearing[slot] === it.id;
           return (
             <div key={it.id} className={`shop-item panel${it.drop ? " shop-limited" : ""}${GLOW.includes(it.slot) ? " effect-card" : ""}${worn ? " effect-card-worn" : ""}`}>
-              <ShopThumb id={it.id} color={def?.color ?? '#888'} label={def?.name[lang] ?? it.id} onOpen={it.slot !== 'home' ? () => setPreview(it.id) : undefined} />
+              <ShopThumb id={it.id} color={def?.color ?? '#888'} label={def?.name[lang] ?? it.id} onOpen={() => setPreview(it.id)} />
               <b>{def?.name[lang] ?? it.id}</b>
               <span className="faint" style={{ fontSize: 12 }}>
                 {s.slots[it.slot] ?? sp.slots[it.slot] ?? it.slot}
@@ -266,14 +279,14 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
               {data.deals?.items.includes(it.id) && (
                 <span className="chip deal-chip" style={{ alignSelf: 'flex-start' }}>
                   🏷 {t.dealsUi.badge(Math.round(data.deals.discount * 100))}
-                  {def && def.price > it.price && <s className="faint" style={{ marginLeft: 6 }}>{fmt(def.price, lang)}</s>}
+                  {def && it.id !== 'pagoda_floor' && def.price > it.price && <s className="faint" style={{ marginLeft: 6 }}>{fmt(def.price, lang)}</s>}
                   <Hint text={t.dealsUi.hint(Math.round(data.deals.discount * 100))} />
                 </span>
               )}
               {sp.perks(it.id).map((line) => (
                 <span key={line} style={{ fontSize: 12 }}><GameIcon name="glow" /> {line}</span>
               ))}
-              {it.slot !== 'home' && <button className="btn small shop-preview-button" onClick={() => setPreview(it.id)}>{GLOW.includes(it.slot) && <GameIcon name="preview" />} {GLOW.includes(it.slot) ? sp.preview3d : t.life.preview}</button>}
+              {<button className="btn small shop-preview-button" onClick={() => setPreview(it.id)}>{GLOW.includes(it.slot) && <GameIcon name="preview" />} {GLOW.includes(it.slot) ? sp.preview3d : t.life.preview}</button>}
               {it.owned && WEARABLE.includes(it.slot) ? (
                 <button className="btn small" onClick={() => act('/session/wear', { slot: it.slot, item: worn ? null : it.id }, worn ? s.removed : s.worn)}>
                   {worn ? s.takeOff : s.wear}

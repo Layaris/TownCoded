@@ -92,8 +92,8 @@ const BASE_ITEMS: readonly Item[] = [
   { id: 'home_minka', slot: 'home', tier: 2, price: 800, minLevel: 2, name: T('Minka farmhouse', 'Casa minka'), tradable: false, color: '#8d6e4a' },
   { id: 'home_machiya', slot: 'home', tier: 3, price: 2500, minLevel: 4, name: T('Machiya townhouse', 'Casa machiya'), tradable: false, color: '#6b4f3a' },
   { id: 'home_pagoda', slot: 'home', tier: 4, price: 6000, minLevel: 6, name: T('Pagoda', 'Pagoda'), tradable: false, color: '#c2412d' },
-  // Endless: every extra floor costs 30% more than the last (see floorPrice).
-  { id: 'pagoda_floor', expansion: 'matsuri', slot: 'home', price: 4000, minLevel: 6, name: T('Extra pagoda floor', 'Piano extra della pagoda'), tradable: false, color: '#c2412d' },
+  // Endless: extra floors use the shared growth curve (see floorPrice).
+  { id: 'pagoda_floor', expansion: 'matsuri', slot: 'home', price: RULES.pagodaFloorBase, minLevel: 6, name: T('Extra pagoda floor', 'Piano extra della pagoda'), tradable: false, color: '#c2412d' },
 
   // Decorations placed on the plot (8 spots). Tradable on the market.
   { id: 'bamboo', slot: 'decor', price: 30, minLevel: 0, name: T('Bamboo grove', 'Bambù'), tradable: true, color: '#5bb450' },

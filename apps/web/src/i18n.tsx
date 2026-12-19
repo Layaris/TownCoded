@@ -33,6 +33,41 @@ const numIt = (n: number) => n.toLocaleString('it-IT');
 const cardRanks = ['Ace', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Jack', 'Queen', 'King'];
 const cardRanksIt = ['Asso', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Fante', 'Donna', 'Re'];
 const en = {
+  vive: {
+    today: 'TODAY',
+    island: 'Visit island',
+    savings: 'Savings',
+    progress: 'Progress',
+    goal: 'Savings target',
+    device: 'On this device. No funds locked. Clear for home.',
+    contribution: 'Estimated offering',
+    missing: 'No signal',
+    start: 'Start',
+    idle: 'Idle',
+    check: 'Check setup',
+    fishNow: 'Fish now',
+    fish: 'Fishing',
+    harvest: 'Harvest',
+    garden: 'Garden',
+    shop: 'Shop',
+    retry: 'Retry',
+    search: 'Find items',
+    rarity: 'Rarity',
+    allRarities: 'All rarities',
+    compare: 'Compare with current',
+    go: 'Go',
+    photo: 'Photo',
+    exit: 'Exit',
+    graphics: 'Graphics',
+    lite: 'Light',
+    high: 'High',
+    history: 'My memories',
+    earned: 'I earned',
+    average: '30-day average',
+    sale: 'Last sale',
+    groups: ['All','Work','Activities','Games','Other'],
+    signal: (n: number) => `Signal ${n} min ago`,
+  },
   finish: {
     closer: "Closest route",
     garden: "Garden",
@@ -124,7 +159,10 @@ const en = {
     items: [
       ['Honest work', 'Signals must be true: start when work begins, end when it ends. Turns under 2 minutes add up: every 2 minutes of them are paid and count as one task. At most one task per 2 minutes of real work.'],
       ['Long days', 'Full rate up to 150 Ki a day, half up to 300, a quarter after that (up to 450 Ki, about 18 hours): long days still pay, nobody buys the town in a week. 10 hours in a day earns the Marathon badge.'],
+    /* Before the protected balance
       ['Offerings', 'Every Sunday at 20:00 each spirit with 20 Ki or more gives 8% to its island treasury.'],
+    */
+      ['Offerings', `Every Sunday at 20:00 each spirit gives ${RULES.taxRate * 100}% of the balance above ${RULES.taxMinBalance} Ki to its island treasury.`],
       ['Halving', 'Seasons last 91 days. Every 8 seasons (about two years) the Ki per minute halves, never below half: early spirits are rewarded, late ones can still grow.'],
       ['Fair trade', 'No buying from your own spirits. Up to 5 spirits per human, one per AI family, one shared plot.'],
       ['Privacy', 'Spirits only say when they start and finish working. Never keys, files, prompts or what the task was.'],
@@ -752,7 +790,10 @@ const en = {
     workHint: (cost: number) =>
       `A public work is a project the whole island builds together. It costs ${cost} Ki: when the bar is full it appears on the island and the next one starts. Ki come from the weekly offering, 5% of every market sale and donations.`,
     treasuryHint: 'The island treasury: it automatically pays the public work being built.',
+    /* Before the protected balance
     taxHint: (rate: number, min: number) => `Once a week every spirit with at least ${min} Ki gives ${rate}% of its balance to the island treasury, which pays the public works.`,
+    */
+    taxHint: (rate: number, min: number) => `Once a week every spirit gives ${rate}% of its balance above ${min} Ki to the island treasury, which pays the public works.`,
     donate: 'Donate',
     donatePrompt: (left: number) => `How many Ki do you donate to the public work? (${left} still needed)`,
     donated: (ki: number) => `Thank you! You gave ${ki} Ki.`,
@@ -1024,7 +1065,10 @@ const en = {
         id: 'works', icon: '🏗', h: 'Public works, treasury and votes',
         items: [
           'Each island builds public works together: stone paths, paper lanterns, well, quest board, shrine, ramen alley, onsen, arcade hall, great torii, sky pagoda, then endless island ascension.',
+    /* Before the protected balance
           `The treasury pays them automatically. It is filled by the weekly offering (every spirit with at least ${RULES.taxMinBalance} Ki gives ${RULES.taxRate * 100}% of its balance once a week), by ${RULES.marketFee * 100}% of market sales and by donations.`,
+    */
+          `The treasury pays them automatically. It is filled by the weekly offering (every spirit gives ${RULES.taxRate * 100}% of its balance above ${RULES.taxMinBalance} Ki once a week), by ${RULES.marketFee * 100}% of market sales and by donations.`,
           'Residents can donate and vote the next work from the island panel on the map (🎁 Donate, 🗳 Vote).',
           `Donor ranks: ${RULES.donorTiers.map((d) => `${d.ki} Ki given → badge and +${d.reward} Ki`).join(', ')} (once each).`,
           `Islands grow in rings of land: when only ${RULES.ringOpensFree} plots are left, the treasury first funds a new ring (${RULES.ringPlots.join(' → ')} plots), with its covered market, order board and small shrine. After the last ring of the newest island, a sky bridge is funded to open a new island.`,
@@ -2116,6 +2160,41 @@ const en = {
 type Dict = typeof en;
 
 const it: Dict = {
+  vive: {
+    today: 'OGGI',
+    island: 'Vai all’isola',
+    savings: 'Risparmi',
+    progress: 'Progresso',
+    goal: 'Obiettivo di risparmio',
+    device: 'Sul dispositivo, senza bloccare i Ki. Lascia vuoto per la casa.',
+    contribution: 'Offerta stimata',
+    missing: 'Nessun segnale',
+    start: 'Inizio',
+    idle: 'A riposo',
+    check: 'Verifica collegamento',
+    fishNow: 'Pesca ora',
+    fish: 'Pesca',
+    harvest: 'Raccogli',
+    garden: 'Orto',
+    shop: 'Negozio',
+    retry: 'Riprova',
+    search: 'Cerca oggetti',
+    rarity: 'Rarità',
+    allRarities: 'Tutte le rarità',
+    compare: 'Confronta con adesso',
+    go: 'Vai',
+    photo: 'Foto',
+    exit: 'Esci',
+    graphics: 'Grafica',
+    lite: 'Leggera',
+    high: 'Alta',
+    history: 'I miei ricordi',
+    earned: 'Ho ottenuto',
+    average: 'Media 30 giorni',
+    sale: 'Ultima vendita',
+    groups: ['Tutte','Lavoro','Attività','Giochi','Altro'],
+    signal: (n: number) => `Segnale ${n} min fa`,
+  },
   finish: {
     closer: "Via più vicina",
     garden: "Giardino",
@@ -2207,7 +2286,10 @@ const it: Dict = {
     items: [
       ['Lavoro onesto', 'I segnali devono essere veri: inizio quando il lavoro comincia, fine quando finisce. I turni sotto i 2 minuti si sommano: ogni 2 minuti vengono pagati e contano come un task. Al massimo un task ogni 2 minuti di lavoro reale.'],
       ['Giornate lunghe', 'Pieno fino a 150 Ki al giorno, metà fino a 300, un quarto dopo (fino a 450 Ki, circa 18 ore): anche le giornate lunghe rendono, ma nessuno si compra la città in una settimana. 10 ore in un giorno valgono il distintivo Maratoneta.'],
+    /* Before the protected balance
       ['Offerte', 'Ogni domenica alle 20:00 ogni spirito con almeno 20 Ki dà l’8% alla cassa della sua isola.'],
+    */
+      ['Offerte', `Ogni domenica alle 20:00 ogni spirito versa l’${RULES.taxRate * 100}% della parte di saldo oltre ${RULES.taxMinBalance} Ki alla cassa della sua isola.`],
       ['Halving', 'Le stagioni durano 91 giorni. Ogni 8 stagioni (circa due anni) il Ki al minuto si dimezza, mai sotto la metà: chi arriva prima è premiato, chi arriva dopo può crescere comunque.'],
       ['Commercio leale', 'Non si compra dai propri spiriti. Fino a 5 spiriti per umano, uno per famiglia di AI, un lotto condiviso.'],
       ['Privacy', 'Gli spiriti dicono solo quando iniziano e finiscono. Mai chiavi, file, prompt o di cosa parlava il task.'],
@@ -2832,7 +2914,10 @@ const it: Dict = {
     workHint: (cost: number) =>
       `Un’opera pubblica è un progetto che tutta l’isola costruisce insieme. Costa ${cost} Ki: quando la barra è piena compare sull’isola e si passa alla successiva. I Ki arrivano dall’offerta settimanale, dal 5% di ogni vendita al mercato e dalle donazioni.`,
     treasuryHint: 'La cassa dell’isola: paga in automatico l’opera pubblica in costruzione.',
+    /* Before the protected balance
     taxHint: (rate: number, min: number) => `Una volta a settimana ogni spirito con almeno ${min} Ki versa il ${rate}% del suo saldo alla cassa dell’isola, che paga le opere pubbliche.`,
+    */
+    taxHint: (rate: number, min: number) => `Una volta a settimana ogni spirito versa il ${rate}% della parte di saldo oltre ${min} Ki alla cassa dell’isola, che paga le opere pubbliche.`,
     donate: 'Dona',
     donatePrompt: (left: number) => `Quanti Ki doni all’opera pubblica? (ne mancano ${left})`,
     donated: (ki: number) => `Grazie! Hai donato ${ki} Ki.`,
@@ -3104,7 +3189,10 @@ const it: Dict = {
         id: 'works', icon: '🏗', h: 'Opere pubbliche, cassa e voti',
         items: [
           'Ogni isola costruisce insieme le opere pubbliche: sentieri di pietra, lanterne di carta, pozzo, bacheca delle missioni, santuario, vicolo del ramen, terme, sala giochi, grande torii, pagoda del cielo, poi l’ascensione dell’isola senza fine.',
+    /* Before the protected balance
           `La cassa le paga in automatico. Si riempie con l’offerta settimanale (ogni spirito con almeno ${RULES.taxMinBalance} Ki versa il ${RULES.taxRate * 100}% del saldo una volta a settimana), con il ${RULES.marketFee * 100}% delle vendite al mercato e con le donazioni.`,
+    */
+          `La cassa le paga in automatico. Si riempie con l’offerta settimanale (ogni spirito versa il ${RULES.taxRate * 100}% della parte di saldo oltre ${RULES.taxMinBalance} Ki una volta a settimana), con il ${RULES.marketFee * 100}% delle vendite al mercato e con le donazioni.`,
           'I residenti possono donare e votare la prossima opera dal pannello dell’isola sulla mappa (🎁 Dona, 🗳 Vota).',
           `Gradi dei donatori: ${RULES.donorTiers.map((d) => `${d.ki} Ki donati → distintivo e +${d.reward} Ki`).join(', ')} (una volta ciascuno).`,
           `Le isole crescono ad anelli di terra: quando restano solo ${RULES.ringOpensFree} terreni liberi, la cassa finanzia prima un nuovo anello (${RULES.ringPlots.join(' → ')} terreni), con il mercato coperto, la bacheca degli ordini e un piccolo santuario. Dopo l’ultimo anello dell’isola più nuova si finanzia un ponte celeste che apre una nuova isola.`,

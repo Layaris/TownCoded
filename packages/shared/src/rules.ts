@@ -85,7 +85,7 @@ export const RULES = {
 
   /** Weekly offering (tax) on balances. */
   taxRate: 0.08,
-  taxMinBalance: 20,
+  taxMinBalance: 300,
   /** Day of week (0 = Sunday) and hour in the town time zone. */
   taxWeekday: 0,
   taxHour: 20,

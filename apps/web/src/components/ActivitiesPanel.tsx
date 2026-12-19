@@ -54,8 +54,19 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
     timers.current.forEach(clearTimeout);
     timers.current = [];
   };
-  const load = () => api.get<Activities>(`/session/activities/${handle}`).then(setData).catch(() => setData(null));
-  // A new day (the server's reset time) while the panel is open, or back from the background after it: reload once.
+  const [failed, setFailed] = useState(false);
+  const load = async () => {
+    setFailed(false);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        setData(await api.get<Activities>(`/session/activities/${handle}`));
+        return;
+      } catch {
+        if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 750));
+      }
+    }
+    setFailed(true);
+  };
   const reloadedAt = useRef(0);
   const resetsAt = data?.missions.resetsAt ?? 0;
   useEffect(() => {
@@ -96,7 +107,9 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
     setRod('reeling');
     try {
       // Uses up the cast now: missing the bite later costs it.
-      await post({ action: 'fish', step: 'cast' });
+      // Do not spend the server's reel window waiting for a second round trip.
+      const cast = await api.post<{ left: number; nextAt: number }>('/session/act', { handle, action: 'fish', step: 'cast' });
+      setData(prev => prev && ({ ...prev, fish: { ...prev.fish, left: cast.left, nextAt: cast.nextAt } }));
     } catch (e) {
       setRod('idle');
       setFishOut(fail(e));
@@ -176,6 +189,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
     }
   };
 
+  if (failed) return <div role="alert">{t.common.error} <button className="btn small" onClick={load}>{t.vive.retry}</button></div>;
   if (!data) return <p className="faint">{t.common.loading}</p>;
   const waitFish = Math.max(0, data.fish.nextAt - now);
   const canFish = data.fish.left > 0 && waitFish === 0;

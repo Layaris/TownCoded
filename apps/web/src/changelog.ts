@@ -15,6 +15,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-12-vive',
+    date: '2026-12-12',
+    en: {
+      title: 'Today on your island',
+      items: [
+        'See your savings goal, harvests and last AI signals in My spirits. Filter your inventory and preview homes on your own plot.',
+        'The first 300 Ki are protected from weekly offerings. Tied islands share the cup prize, with the daily leaderboard cap.',
+        'Switch between automatic, light and high 3D quality, or hide controls for photos.',
+      ],
+    },
+    it: {
+      title: 'Oggi sulla tua isola',
+      items: [
+        'Nei tuoi spiriti trovi obiettivo di risparmio, raccolti e ultimi segnali AI. Filtra gli oggetti e prova le case sul tuo lotto.',
+        'I primi 300 Ki sono esenti dall’offerta settimanale. Le isole a pari merito dividono il premio della Coppa, con il limite giornaliero della classifica.',
+        'Scegli la grafica 3D automatica, leggera o alta e nascondi i comandi per le foto.',
+      ],
+    },
+  },
+  {
     id: '2026-12-12-cerca-e-badge',
     date: '2026-12-12',
     en: {

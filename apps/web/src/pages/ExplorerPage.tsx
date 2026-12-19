@@ -138,6 +138,7 @@ function Market() {
   const m = t.marketUi;
   const [listings, setListings] = useState<Listing[] | null>(null);
   const [item, setItem] = useState(ITEMS.find((i) => i.tradable)!.id);
+  const [average, setAverage] = useState<number | null>(null);
   const [candles, setCandles] = useState<Candle[] | null>(null);
   // The signed-in human's first active spirit buys and makes offers (one spirit per human).
   const [me, setMe] = useState<{ handle: string; tag: string } | null>(null);
@@ -175,9 +176,14 @@ function Market() {
     // An answer for the item picked before must not draw its prices under the new one.
     let current = true;
     setCandles(null);
+    setAverage(null);
     api
-      .get<{ candles: Candle[] }>(`/market/history/${item}`)
-      .then((r) => current && setCandles(r.candles))
+      .get<{ candles: Candle[]; average?: number }>(`/market/history/${item}`)
+      .then(r => {
+        if (!current) return;
+        setAverage(r.average ?? null);
+        setCandles(r.candles);
+      })
       .catch(() => current && setCandles([]));
     return () => {
       current = false;
@@ -264,6 +270,12 @@ function Market() {
           <p className="dim" style={{ fontSize: 13 }}>
             {t.explorer.shopPrice}: <span className="ki">{fmt(def.price, lang)}</span>
           </p>
+          {candles?.length && average != null ? (
+            <div className="row" style={{flexWrap:'wrap',gap:8}}>
+              <span className="chip">{t.vive.average} · {fmt(average,lang)} Ki</span>
+              <span className="chip">{t.vive.sale} · {fmt(candles[candles.length-1]!.close,lang)} Ki</span>
+            </div>
+          ) : null}
           {candles && candles.length === 0 && <p className="dim">{t.explorer.noTrades}</p>}
           {candles && candles.length > 0 && <CandleChart candles={candles} reference={def.price} />}
         </div>

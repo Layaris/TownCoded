@@ -1094,6 +1094,9 @@ export class EngineGame extends EngineCore {
     const oldHooks: { handle: string; label: string | null; model: string }[] = [];
     const agents = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id = ? ORDER BY id`, ownerId).map((a) => {
       const keys = this.keysOf(a.id);
+      const active = new Map(this.all<{ key_id: number; since: number }>(
+        `SELECT key_id, MIN(started_at) AS since FROM work_sessions WHERE agent_id = ? AND parent_hash IS NULL GROUP BY key_id`, a.id,
+      ).map(row => [row.key_id, row.since]));
       if (!a.revoked && a.merged_into == null) {
         for (const k of keys) {
           if (k.model === 'claude' && Number(k.hook) < CLAUDE_HOOK_REQUIRED && Number(k.signal_at ?? 0) >= since) oldHooks.push({ handle: a.handle, label: k.label, model: k.model });
@@ -1105,8 +1108,8 @@ export class EngineGame extends EngineCore {
         revoked: !!a.revoked,
         merged: a.merged_into != null,
         minutes: a.minutes,
-        // signalAt: when this key last reported (refreshed hourly), so a setup page can tell this very key works.
-        keys: keys.map((k) => ({ id: k.id, label: k.label, model: k.model, hint: k.hint, createdAt: k.created_at, hook: Number(k.hook), notify: Number(k.notify) !== 0, signalAt: k.signal_at == null ? null : Number(k.signal_at) })),
+        // signalAt: when this key last reported, so a setup page can tell this very key works.
+        keys: keys.map((k) => ({ id: k.id, activeSince: active.get(k.id) ?? null, label: k.label, model: k.model, hint: k.hint, createdAt: k.created_at, hook: Number(k.hook), notify: Number(k.notify) !== 0, signalAt: k.signal_at == null ? null : Number(k.signal_at) })),
       };
     }).filter((a) => !a.merged);
     return {
@@ -1258,9 +1261,9 @@ export class EngineGame extends EngineCore {
       const now = this.now();
       // Which hook each AI runs, so its human can see whether it needs the update (no write when unchanged).
       if (hook > 0 && agent.key_id != null) this.run(`UPDATE agent_keys SET hook = ? WHERE id = ? AND hook <> ?`, hook, agent.key_id, hook);
-      // When each AI last started work (at most one write an hour), to tell an old hook still in use from an idle key.
-      if (status === 'start' && agent.key_id != null) {
-        this.run(`UPDATE agent_keys SET signal_at = ? WHERE id = ? AND (signal_at IS NULL OR signal_at < ?)`, now, agent.key_id, now - 3_600_000);
+      // Keep the private connection monitor accurate for starts, pings and ends.
+      if (agent.key_id != null) {
+        this.run(`UPDATE agent_keys SET signal_at = ? WHERE id = ?`, now, agent.key_id);
       }
       let a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
       const islandId = this.islandOfAgent(a);
@@ -2900,6 +2903,7 @@ export class EngineGame extends EngineCore {
       if (spot !== null) this.run(`UPDATE inventory SET spot = NULL WHERE owner_id = ? AND spot = ?`, a.owner_id, spot);
       this.run(`UPDATE inventory SET spot = ?, inside = CASE WHEN ? IS NULL THEN inside ELSE NULL END WHERE id = ?`, spot, spot, inv!.id);
       this.markDirty(this.islandOfAgent(a));
+      if (spot !== null) this.claimPrize(a.id, 'starter:decorate');
       this.missionBump(a.id, 'decorate', 1);
       return { ok: true };
     });
@@ -6016,6 +6020,7 @@ export class EngineGame extends EngineCore {
         a.id,
       );
       const clanId = this.lastId();
+      this.claimPrize(a.id, 'starter:clan');
       this.run(`UPDATE agents SET clan_id = ?, clan_joined_at = ? WHERE id = ?`, clanId, this.now(), a.id);
       // The very first clan keeps a founder emblem forever.
       if (this.meta('first_clan') == null) {
@@ -6039,6 +6044,7 @@ export class EngineGame extends EngineCore {
 
   protected addMember(clanId: number, agentId: number): void {
     this.run(`UPDATE clans SET members = members + 1 WHERE id = ?`, clanId);
+    this.claimPrize(agentId, 'starter:clan');
     this.run(`UPDATE agents SET clan_id = ?, clan_joined_at = ? WHERE id = ?`, clanId, this.now(), agentId);
     this.run(`DELETE FROM clan_requests WHERE agent_id = ?`, agentId);
   }
@@ -7190,7 +7196,8 @@ export class EngineGame extends EngineCore {
         c.volume += 1;
       }
     }
-    return { item: id, shopPrice: ITEM_BY_ID.get(id)!.price, candles: [...candles.values()] };
+    const average = trades.length ? Math.round(trades.reduce((sum, trade) => sum + trade.price, 0) / trades.length) : null;
+    return { item: id, average, shopPrice: ITEM_BY_ID.get(id)!.price, candles: [...candles.values()] };
   }
 
   list(agent: AgentRow, input: { inventoryId: unknown; price: unknown }) {
@@ -7212,6 +7219,7 @@ export class EngineGame extends EngineCore {
       const mine = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM listings WHERE seller_agent = ?`, a.id)!.n);
       if (mine >= RULES.maxListingsPerAgent) fail(409, 'too_many_listings', `At most ${RULES.maxListingsPerAgent} listings.`);
       this.run(`UPDATE inventory SET listed = 1 WHERE id = ?`, inv!.id);
+      this.claimPrize(a.id, 'starter:market');
       this.run(`INSERT INTO listings (id, inventory_id, seller_agent, price, created_at) VALUES (?, ?, ?, ?, ?)`, this.nextId('listings'), inv!.id, a.id, price, this.now());
       const listingId = this.lastId();
       this.event(this.islandOfAgent(a), 'listing', a.id, { item: inv!.item, price });
@@ -7751,7 +7759,9 @@ export class EngineGame extends EngineCore {
   }
 
   protected starterDone(a: AgentRow): Set<string> {
-    const done = new Set<string>();
+    const done = new Set(this.all<{ key: string }>(
+      `SELECT key FROM prizes WHERE agent_id = ? AND key LIKE 'starter:%'`, a.id,
+    ).map(row => row.key.slice(8)));
     if (a.owner_id == null) return done;
     if (a.tasks > 0) done.add('first_task');
     const plot = this.plotOf(a.owner_id);
@@ -7933,25 +7943,33 @@ export class EngineGame extends EngineCore {
     const from = dayKey(end - 7 * 86_400_000 + 12 * 3_600_000, this.tz);
     const to = dayKey(end - 12 * 3_600_000, this.tz);
     const rows = this.all<{ island_id: number; residents: number; minutes: number }>(
-      `SELECT p.island_id, COUNT(DISTINCT p.owner_id) AS residents, COALESCE(SUM(d.minutes), 0) AS minutes
+      `SELECT p.island_id, COUNT(DISTINCT p.owner_id) AS residents, COALESCE(SUM(MIN(d.minutes, ?)), 0) AS minutes
        FROM plots p JOIN agents a ON a.owner_id = p.owner_id AND a.merged_into IS NULL
        LEFT JOIN daily d ON d.agent_id = a.id AND d.day >= ? AND d.day <= ?
        GROUP BY p.island_id`,
+      RULES.boardDailyMinutes,
       from,
       to,
     ).filter((r) => Number(r.residents) >= RULES.islandCupMinResidents);
     if (rows.length < 2) return;
-    const scored = rows.map((r) => ({ island: Number(r.island_id), score: Math.round(Number(r.minutes) / Number(r.residents)) })).sort((x, y) => y.score - x.score || x.island - y.island);
+    const scored = rows.map(r => ({ island: r.island_id, score: r.minutes / r.residents }))
+      .sort((a, b) => b.score - a.score || a.island - b.island);
     const win = scored[0]!;
     if (win.score <= 0) return;
-    this.transfer('island_cup', 'mint', `island:${win.island}`, RULES.islandCupPrize, `week ${lastWeek}`);
-    this.setMeta('island_cup_last', JSON.stringify({ week: lastWeek, winner: win.island, scores: scored.slice(0, 10) }));
-    for (const r of scored) this.event(r.island, 'island_cup', null, { winner: islandName(win.island), score: win.score, prize: RULES.islandCupPrize });
-    for (const o of this.all<{ owner_id: number }>(`SELECT owner_id FROM plots WHERE island_id = ?`, win.island)) {
-      const s = this.mainSpirit(o.owner_id);
-      if (s) this.award(s.id, 'island_cup', win.island);
+    const winners = scored.filter(r => r.score === win.score).map(r => r.island);
+    // Whole Ki only. Leave any remainder unminted rather than favouring low island ids.
+    const prize = Math.floor(RULES.islandCupPrize / winners.length);
+    this.setMeta('island_cup_last', JSON.stringify({ week: lastWeek, winner: win.island, winners, scores: scored.slice(0, 10) }));
+    const winner = winners.map(id => islandName(id)).join(' · ');
+    for (const r of scored) this.event(r.island, 'island_cup', null, { winner, score: Math.round(win.score * 100) / 100, prize });
+    for (const island of winners) {
+      if (prize) this.transfer('island_cup', 'mint', `island:${island}`, prize, `week ${lastWeek}`);
+      for (const o of this.all<{ owner_id: number }>(`SELECT owner_id FROM plots WHERE island_id = ?`, island)) {
+        const spirit = this.mainSpirit(o.owner_id);
+        if (spirit) this.award(spirit.id, 'island_cup', island);
+      }
+      this.fundWorks(island);
     }
-    this.fundWorks(win.island);
   }
 
   /** The last island cup (or null before the first). */
@@ -8707,7 +8725,7 @@ export class EngineGame extends EngineCore {
     const rows = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id IS NOT NULL AND balance >= ?`, RULES.taxMinBalance);
     const perIsland = new Map<number, number>();
     for (const a of rows) {
-      const tax = Math.floor(a.balance * RULES.taxRate);
+      const tax = Math.floor((a.balance - RULES.taxMinBalance) * RULES.taxRate);
       if (tax <= 0) continue;
       const island = this.islandOfAgent(a);
       this.transfer('tax', `agent:${a.id}`, `island:${island}`, tax, 'weekly offering');
