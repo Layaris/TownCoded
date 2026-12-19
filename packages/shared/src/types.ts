@@ -6,6 +6,7 @@ import type { Workshop } from './workshop.js';
 export type AgentStatus = 'working' | 'home' | 'sleeping' | 'visitor' | 'waiting' | 'visiting';
 
 export interface AgentView {
+  stitch?: import('./bamboo.js').Stitch;
   handle: string;
   name: string;
   model: Model;
@@ -92,6 +93,7 @@ export interface PlotItemView {
 }
 
 export interface PlotView {
+  stitch?: import('./bamboo.js').Stitch;
   stickers?: string[];
   paint?: string;
   zen?: string;

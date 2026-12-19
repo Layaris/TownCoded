@@ -16,7 +16,7 @@ import { PortraitFallback } from './PreviewFallback';
 const portraitCenter = new THREE.Vector3();
 
 /** Shared portrait for the spirit, appearance editor and clothing previews. */
-export function AvatarStage({ look, outfit = null, head = null, accessory = null, aura = null, trail = null, level = 1, name, effectStudio = false, night: lighting }: { look: Look; outfit?: string | null; head?: string | null; accessory?: string | null; aura?: string | null; trail?: string | null; level?: number; name?: string; effectStudio?: boolean; night?: boolean }) {
+export function AvatarStage({ tailor, stitch, look, outfit = null, head = null, accessory = null, aura = null, trail = null, level = 1, name, effectStudio = false, night: lighting }: { tailor?: boolean; stitch?: AgentView['stitch']; look: Look; outfit?: string | null; head?: string | null; accessory?: string | null; aura?: string | null; trail?: string | null; level?: number; name?: string; effectStudio?: boolean; night?: boolean }) {
   const { theme } = useTheme();
   const night = lighting ?? theme === 'dark';
   const framedEffect = Boolean(aura || trail || effectStudio);
@@ -33,7 +33,7 @@ export function AvatarStage({ look, outfit = null, head = null, accessory = null
       archetype: 'saver',
       trade: null,
       workshop: null,
-      look,
+      stitch, look,
       outfit,
       head,
       accessory,
@@ -55,11 +55,11 @@ export function AvatarStage({ look, outfit = null, head = null, accessory = null
       visit: null,
       ais: [],
     }),
-    [look, outfit, head, accessory, aura, trail, level, name],
+    [stitch, look, outfit, head, accessory, aura, trail, level, name],
   );
   return (
     <GraphicAsset fallback={<PortraitFallback look={look} name={name} />}>
-      <Canvas shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} gl={{ preserveDrawingBuffer: true }} camera={{ fov: 26, position: framedEffect ? [2.4, 1.76, 8.4] : detailedGraphics ? [2.16, 1.62, 7.65] : [0, 1.5, 8.2] }} onCreated={({ camera }) => camera.lookAt(0, 0.35, 0)}>
+      <Canvas shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} gl={{ preserveDrawingBuffer: true }} camera={{ fov: 26, position: tailor && detailedGraphics ? [.34,.16,3.32] : framedEffect ? [2.4, 1.76, 8.4] : detailedGraphics ? [2.16, 1.62, 7.65] : [0, 1.5, 8.2] }} onCreated={({ camera }) => camera.lookAt(0, 0.35, 0)}>
         {framedEffect && <EffectFit />}
         <Suspense fallback={null}>
           {detailedGraphics ? (
@@ -82,7 +82,7 @@ export function AvatarStage({ look, outfit = null, head = null, accessory = null
                   </>
                 )}
               </group>
-              <OrbitControls target={[0, .23, 0]} enablePan={false} enableZoom={false}
+              <OrbitControls target={[0, tailor ? .015 : .23, 0]} enablePan={false} enableZoom={false}
                 minPolarAngle={.75} maxPolarAngle={Math.PI / 2} rotateSpeed={.7} />
             </>
           ) : (

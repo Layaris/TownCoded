@@ -1,3 +1,4 @@
+import { embroidery } from './Embroidery';
 import { useEffect, useLayoutEffect, useMemo, type RefObject } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -122,6 +123,22 @@ function build(agent: AgentView, matches: { kind: Kind; scene: THREE.Group }[]) 
   // An embroidered obi seal gains one petal per rank. Fit it to the actual knot of each robe.
   const knot=groups.core.children.find(o=>String(o.userData.name??o.name).replaceAll('_',' ').startsWith('Nodo frontale'));
   const ornament:THREE.BufferGeometry[]=[];
+  if(agent.outfit==='haori' && agent.stitch){
+    const slot=agent.stitch.placement==='sleeve'?'rightArm':'core';
+    const geometry=embroidery(agent.stitch);
+    const thread=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.68});
+    paint.push(thread);
+    ornament.push(geometry);
+    const strip=new THREE.Mesh(geometry,thread);
+    strip.position.sub(pivots[slot]);
+    groups[slot].add(strip);
+    if(slot==='rightArm' && agent.stitch.pair){
+      const other=strip.clone();
+      other.scale.x=-1;
+      other.position.x*=-1;
+      groups.leftArm.add(other);
+    }
+  }
   if(knot && agent.level>0 && RANKS[agent.level]){
     const box=new THREE.Box3().setFromObject(knot);
     const center=box.getCenter(new THREE.Vector3());
@@ -185,7 +202,7 @@ export function OfudaRig({ expression, walking, agent, armL, armR, legL, legR, c
   const parts = assembly(agent);
   const recipe = parts.map(part => part.url).join('|');
   const models = useLoader(GLTFLoader, parts.map(part => part.url));
-  const key = [recipe, agent.level, agent.aura, agent.look.skin, agent.look.eyes, agent.look.hairColor, agent.look.hair].join(';');
+  const key = [recipe, agent.outfit, JSON.stringify(agent.stitch), agent.level, agent.aura, agent.look.skin, agent.look.eyes, agent.look.hairColor, agent.look.hair].join(';');
   const assembled = useMemo(() => {
     const shared = portrait(key, agent, models.map((model, i) => ({ scene: model.scene, kind: parts[i]!.kind })));
     const result = Object.fromEntries(slots.map(slot => [slot, shared.result[slot].clone(true)])) as Record<Slot, THREE.Group>;

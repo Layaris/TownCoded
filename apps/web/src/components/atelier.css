@@ -1,0 +1,115 @@
+.atelier-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+.atelier-row .btn {
+  min-height: 38px;
+  white-space: normal;
+}
+.atelier-row .btn[aria-pressed='true'] {
+  background: #205d59;
+  color: #fff6de;
+  border-color: #123d40;
+}
+.atelier {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.atelier .stack {
+  padding: 10px;
+  min-width: 0;
+}
+.bamboo-grid {
+  width: min(100%, 360px);
+  aspect-ratio: 1;
+  position: relative;
+  align-self: center;
+  margin: 6px auto;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+  box-shadow:
+    0 0 0 5px #693f32,
+    0 6px 0 4px #3c302d;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #ecc177;
+}
+.bamboo-scene {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.bamboo-grid button {
+  position: relative;
+  padding: 0;
+  display: grid;
+  place-items: end center;
+  border: 1px solid #70453544;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.bamboo-grid button span:not(:empty) {
+  display: grid;
+  place-items: center;
+  min-width: 1.42em;
+  height: 1.42em;
+  font-size: clamp(14px, 3vw, 19px);
+  line-height: 1;
+  font-weight: 800;
+  border-radius: 16px;
+  background: #163e3c;
+  color: #fff7dd;
+  margin-bottom: 5px;
+}
+.bamboo-grid button[data-seen='true'] {
+  background: #fff8a37a;
+  box-shadow: inset 0 0 0 3px #dc7026;
+}
+.bamboo-grid button[data-spark='true']::after {
+  content: '';
+  position: absolute;
+  top: 33%;
+  left: 38%;
+  width: 24%;
+  aspect-ratio: 1;
+  background: #ffffe1;
+  box-shadow:
+    0 0 7px 3px #fff477,
+    0 0 17px 8px #ef7620;
+  border-radius: 50%;
+}
+.bamboo-grid button:focus-visible {
+  outline: 3px solid #226396;
+  outline-offset: -4px;
+}
+.bamboo-grid button:disabled {
+  opacity: 1;
+}
+.bamboo .atelier-row {
+  justify-content: center;
+}
+.bamboo small {
+  line-height: 1.55;
+}
+.bamboo [role='status'] {
+  text-align: center;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .interior-stage.home-fade {
+    animation: house-fade 0.4s ease-out;
+  }
+  @keyframes house-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}

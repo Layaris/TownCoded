@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef } from 'react';
+import { BookHouse } from './BookHouse';
+import { useState, useLayoutEffect, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
@@ -12,7 +13,9 @@ const cameraUp = new THREE.Vector3().crossVectors(direction, right).normalize();
 
 /** Frame all eight corners on first view; keep an owner's chosen orbit and zoom on resize. */
 const closeView = new THREE.Vector3(0,.89,1.45);
-export function InteriorCamera({ width, walk, plan, inspecting }: { width: number; walk: boolean; plan: boolean; inspecting?:boolean }) {
+export function InteriorCamera({ book, width, walk, plan, inspecting }: { book:number; width: number; walk: boolean; plan: boolean; inspecting?:boolean }) {
+  const [done,complete]=useState(0);
+  const opening=book>done && !inspecting && !plan;
   const target=inspecting?closeView:normalView;
   const { camera, size } = useThree();
   const orbit = useRef<OrbitImpl>(null);
@@ -53,9 +56,11 @@ export function InteriorCamera({ width, walk, plan, inspecting }: { width: numbe
     }
     previous.current = distance;
   }, [width, camera, size.width, size.height, walk, plan, inspecting, target]);
-  return walk && !plan ? (
+  return <>
+    {opening && <BookHouse key={book} width={width} target={target} finish={()=>complete(book)}/>}
+    {walk && !plan && (
     <OrbitControls
-      ref={orbit}
+      ref={orbit} enabled={!opening}
       target={target}
       enablePan={false}
       minDistance={3}
@@ -65,5 +70,5 @@ export function InteriorCamera({ width, walk, plan, inspecting }: { width: numbe
       maxAzimuthAngle={1.45}
       enableDamping
     />
-  ) : null;
+  )}</>;
 }

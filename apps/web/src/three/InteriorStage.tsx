@@ -45,7 +45,7 @@ export function InteriorStage({
   slots,
   color = '#d9a066',
   agent = null,
-  walk = false,
+  book = 0, walk = false,
   room = null,
   plan = false, lamp = 'auto', trophy = false, onSlot, shutter,
 }: {
@@ -61,7 +61,7 @@ export function InteriorStage({
   slots: number;
   color?: string;
   agent?: AgentView | null;
-  walk?: boolean;
+  book?: number; walk?: boolean;
   room?: string | null;
   plan?: boolean;
   lamp?: HouseStyle['lamp'];
@@ -195,7 +195,7 @@ export function InteriorStage({
             </group>
           )}
           {detailedGraphics || plan ? (
-            <InteriorCamera key={inspect==null?"room":"close"} inspecting={inspect!=null} width={w / 8} walk={walk || inspect!=null} plan={plan} />
+            <InteriorCamera book={book} key={inspect==null?"room":"close"} inspecting={inspect!=null} width={w / 8} walk={walk || inspect!=null} plan={plan} />
           ) : (
             walk && (
               <OrbitControls

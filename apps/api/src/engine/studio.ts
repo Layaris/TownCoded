@@ -1,25 +1,71 @@
+import { bendsOf, traceSpark, trackOf, stitchOf, type Bends, type Exhibit, type Stitch } from '@towncoded/shared';
 import { RULES, arrangeRoom, fitsPlan, HOME_ROOMS, type FurniturePose, BASIC_STYLE, LAMPS, PAINTS, ZEN, type HouseStyle, type StudioView } from '@towncoded/shared';
 import { EnginePetLife } from './petLife.js';
 import { fail, type AgentRow } from './types.js';
 
 type Piece = { id: number; item: string; acquired_at: number; inside: number | null; away: number; listed: number };
 type Layout = { style: HouseStyle; pieces: Pick<Piece,'id' | 'item' | 'inside' | 'acquired_at'>[] };
-type Studio = { gold?: boolean; style: HouseStyle; layouts: Record<string, Layout> };
+type Studio = {
+  stitch?: Stitch;
+  circuit?: { board: Exhibit; original: Bends; reply?: Bends };
+  gold?: boolean; style: HouseStyle; layouts: Record<string, Layout> };
 
 export abstract class EngineStudio extends EnginePetLife {
   protected abstract interiorSlots(owner: number | null): number;
   protected abstract slotFits(owner: number | null, slot: number): boolean;
 
-  private studio(owner: number): Studio {
+  protected studio(owner: number): Studio {
     const row = this.get<{ studio: string | null }>('SELECT studio FROM owners WHERE id = ?', owner);
     return row?.studio ? JSON.parse(row.studio) as Studio : { style: { ...BASIC_STYLE }, layouts: {} };
   }
 
   protected studioView(owner: number): StudioView {
-    const { style, layouts, gold } = this.studio(owner);
+    const { style, layouts, gold, circuit, stitch } = this.studio(owner);
     const win = this.get<{ at: number | null }>(`SELECT MIN(b.at) AS at FROM agents a JOIN badges b ON b.agent_id = a.id
       WHERE a.owner_id = ? AND b.badge = 'clan_trophy'`, owner);
-    return { style, gold: !!gold, saved: Object.keys(layouts).map(Number), trophy: win?.at ?? null };
+    return { style, stitch, exhibit: circuit?.board, gold: !!gold, saved: Object.keys(layouts).map(Number), trophy: win?.at ?? null };
+  }
+
+  /** Room-only data. No island broadcast or version write. Never store a visitor's identity.
+   * A single record replaces the previous best. Reject stale challenges, even after a repost. */
+  circuitAction(agent: AgentRow, step: 'publish' | 'takeDown' | 'challenge' | 'replay', target: unknown, raw: unknown) {
+    return this.storage.transactionSync(() => {
+      const actor = this.claimedAgent(agent).owner_id!;
+      const owner = step === 'challenge' ? this.get<{owner_id: number}>(
+        'SELECT owner_id FROM agents WHERE handle=? AND merged_into IS NULL', String(target),
+      )?.owner_id : actor;
+      if (!owner || (step === 'challenge' && owner === actor)) fail(403, 'bad_visit', 'Visit another home.');
+      const data = this.studio(owner);
+      const v = raw as { id?: unknown; track?: unknown; bends?: unknown } | null;
+      const previous = data.circuit;
+      if (step === 'replay') return { reply: previous?.reply ?? previous?.original ?? null, board: previous?.board };
+      if ((v?.id ?? null) !== (previous?.board.id ?? null)) fail(409, 'changed_track', 'The exhibit has changed.');
+      if (step === 'takeDown') {
+        if (!previous) return { board: null };
+        delete data.circuit;
+      } else {
+        const track = trackOf(step === 'publish' ? v?.track : previous?.board);
+        const bends = track && bendsOf(track, v?.bends);
+        if (!track || !bends) fail(400, 'bad_track', 'Check the board.');
+        const result = traceSpark(track, bends);
+        if (!result.won) fail(409, 'unlit', 'Ring all bells in order.');
+        const path: Bends = {};
+        for (const cell of result.path) if (bends[cell]) path[cell] = bends[cell]!;
+        const score = Object.keys(path).length;
+        if (step === 'publish') {
+          data.circuit = { board: { ...track, id: crypto.randomUUID(), best: score }, original: path };
+        } else {
+          if (!previous) fail(409, 'changed_track', 'Missing board.');
+          if (score > previous.board.best || (score === previous.board.best &&
+              (previous.reply || JSON.stringify(path) === JSON.stringify(previous.original))))
+            return { board: previous.board, saved: false };
+          previous.board.best = score;
+          previous.reply = path;
+        }
+      }
+      this.run('UPDATE owners SET studio = ? WHERE id = ?', JSON.stringify(data), owner);
+      return { board: data.circuit?.board ?? null, saved: true };
+    });
   }
 
   studioAction(agent: AgentRow, step: unknown, index: unknown, option: unknown, value: unknown, price?: unknown) {
@@ -27,7 +73,12 @@ export abstract class EngineStudio extends EnginePetLife {
       const a = this.claimedAgent(agent);
       const owner = a.owner_id!;
       const data = this.studio(owner);
-      if (step === 'place' || step === 'arrange') {
+      if (step === 'stitch') {
+        const pattern = stitchOf(value);
+        if (value === null) delete data.stitch;
+        else if (pattern) data.stitch = pattern;
+        else fail(400, 'bad_style', 'Choose a thread and a stitch.');
+      } else if (step === 'place' || step === 'arrange') {
         if (typeof index !== 'number' || !Number.isSafeInteger(index) || !this.slotFits(owner,index))
           fail(400,'bad_layout','Choose a room slot.');
         const room = HOME_ROOMS.find(r => index >= r.firstSlot && index < r.firstSlot + r.slots);

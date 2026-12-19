@@ -731,3 +731,21 @@ it('allows the resident to vote and keeps the ballot private in the public snaps
   expect(world.island.fair).toHaveProperty('votes');
   expect(world.island.fair).not.toHaveProperty('choice');
 });
+
+it('publishes a solved bamboo puzzle and lets the host replay a shorter visit', async () => {
+  const host=await registerAndClaim('Kumiko');
+  const guest=await registerAndClaim('Mizuki');
+  const act=(who:typeof host, step:string, value:unknown)=>req('/api/v1/session/act',{
+    method:'POST',headers:{cookie:who.session,origin:BASE},
+    json:{action:'studio',handle:who.handle,target:host.handle,step,value},
+  });
+  const created=await act(host,'publish',{track:{bells:[5],rocks:[]},bends:{11:-1,7:-1,4:1,0:1}});
+  expect(created.status).toBe(200);
+  const {board}=await created.json() as {board:{id:string}};
+  const bends={9:-1,1:1};
+  expect(await (await act(guest,'challenge',{id:board.id,bends})).json()).toMatchObject({saved:true,board:{best:2}});
+  expect(await (await act(host,'replay',{})).json()).toMatchObject({reply:bends});
+  const stitch={placement:'sleeve',pair:true,color:0,motif:'rice',curtain:true};
+  expect((await act(host,'stitch',stitch)).status).toBe(200);
+  expect(await (await req('/api/v1/interior/'+host.handle)).json()).toMatchObject({studio:{stitch,exhibit:{best:2}}});
+});

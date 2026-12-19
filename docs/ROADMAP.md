@@ -215,3 +215,4 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Seasonal fair, public lantern palette, team standings, clan courtyard, raid supplies and a rotating stall.
 - [x] Dated home tiers starting with the migration census, furniture positioning on a protected grid, interactive exhibits and render diagnostics.
 - [x] Move furnishings across the room and use local color symbols in menus and generated lists.
+- [x] Bamboo lessons and neighbour challenges, opening home facades, matching haori and doorway embroidery, and fewer island reads.

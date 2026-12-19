@@ -15,6 +15,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-19-bambu',
+    date: '2026-12-19',
+    en: {
+      title: 'A spark in the bamboo',
+      items: [
+        'Open a home like a pop-up book. Try three free bamboo puzzles and ring every bell in order.',
+        'Solve your own track, display it at home and replay the best route left by a visitor.',
+        'Embroider your haori with sashiko stitches and match the doorway curtain.',
+      ],
+    },
+    it: {
+      title: 'Una scintilla nel bambù',
+      items: [
+        'Apri la casa come un libro. Prova tre piste gratuite e fai suonare le campane in ordine.',
+        'Risolvi la tua pista, esponila in casa e rivedi il percorso migliore lasciato da chi ti visita.',
+        'Ricama il tuo haori con il sashiko e abbina la tenda della porta.',
+      ],
+    },
+  },
+  {
     id: '2026-12-19-casa',
     date: '2026-12-19',
     en: {

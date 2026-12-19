@@ -1,3 +1,5 @@
+import { useReducedMotion } from '../three/useReducedMotion';
+import { detailedGraphics } from '../three/graphics';
 import { play } from '../sfx';
 import { HomePhotos, HomeStudio } from './HomeStudio';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -6,6 +8,9 @@ import { api, ApiError, type Interior } from '../api';
 import { useLang } from '../i18n';
 import { RoomIcon } from './GameIcon';
 
+import './atelier.css';
+const Bamboo = lazy(() => import('./Bamboo'));
+const Sashiko = lazy(() => import('./Sashiko'));
 const InteriorStage = lazy(() => import('../three/InteriorStage').then((m) => ({ default: m.InteriorStage })));
 
 interface TradeItem {
@@ -15,8 +20,14 @@ interface TradeItem {
 }
 
 /** The home seen from inside. Owners (editable) choose what goes in each slot; visitors just look. */
-export function InteriorPanel({ handle, editable = false, agent = null, walk = false, onPurchase }: { onPurchase?: () => void; handle: string; editable?: boolean; agent?: AgentView | null; walk?: boolean }) {
+export function InteriorPanel({ owner, visitor, handle, editable = false, agent = null, walk = false, onPurchase }: { owner?: boolean; visitor?: string | null; onPurchase?: () => void; handle: string; editable?: boolean; agent?: AgentView | null; walk?: boolean }) {
   const { t, lang } = useLang();
+  const [tool, open] = useState<'bamboo'|'thread'>();
+  const reduced=useReducedMotion();
+  const [lite]=useState(()=>{try{return localStorage.getItem('tc_quality')==='lite';}catch{return false;}});
+  const animate=detailedGraphics && !reduced && !lite;
+  const [book, unfold] = useState(walk ? 1 : 0);
+  const it = lang === 'it';
   const h = t.interior;
   const shutter = useRef<(() => string) | null>(null);
   const [plan, setPlan] = useState(false);
@@ -58,7 +69,7 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
   };
   useEffect(() => {
     // Another spirit: nothing of the previous home stays on screen while the new one loads.
-    setData(null);
+    setData(null); open(undefined);
     setPicked(null); move(undefined); inspectItem(undefined); setLight(undefined);
     setFloor(0);
     setRoom(null);
@@ -189,9 +200,21 @@ export function InteriorPanel({ handle, editable = false, agent = null, walk = f
         <button className="btn small" aria-pressed={plan} onClick={() => {move(undefined); inspectItem(undefined); setPlan(!plan);}}><RoomIcon id="map" fallback="" /> {plan ? t.studio.orbit : t.studio.plan}</button>
         {data.studio?.trophy && <span><RoomIcon id="trophy" fallback=""/> {t.clanHall.fishingTrophy} · {new Date(data.studio.trophy).toLocaleDateString(lang)}</span>}
       </div>
-      <div className={`interior-stage${walk ? ' walk' : ''}`}>
+      <div className="atelier-row">
+        {animate && !room && floor===0 && !plan && <button className="btn small" onClick={()=>{inspectItem(undefined);unfold(n=>n+1);}}>{it?'Casa a libro':'Paper house'}</button>}
+        <button className="btn small" aria-pressed={tool==='bamboo'} onClick={()=>open(tool==='bamboo'?undefined:'bamboo')}>
+          {data.studio?.exhibit ? (it?'Sfida della casa':'Home challenge') : (it?'Circuito di bambù':'Bamboo circuit')}
+        </button>
+        {(editable || owner) && agent && <button className="btn small" aria-pressed={tool==='thread'} onClick={()=>open(tool==='thread'?undefined:'thread')}>{it?'Ricamo sashiko':'Sashiko embroidery'}</button>}
+      </div>
+      {tool && <div className="atelier"><Suspense fallback={t.common.loading}>
+        {tool==='bamboo' ? <Bamboo handle={handle} visitor={visitor} mine={!!owner || editable} exhibit={data.studio?.exhibit}
+          grove={data.items.some(i=>i.item==='bamboo') || owned.some(i=>i.item==='bamboo')} onChange={load}/> :
+          agent && <Sashiko agent={agent} initial={data.studio?.stitch} onChange={()=>{load();onPurchase?.();}}/>}
+      </Suspense></div>}
+      <div className={`interior-stage${walk ? ' walk' : ''}${walk && lite ? ' home-fade' : ''}`}>
         <Suspense fallback={<p className="faint" style={{ margin: 0, padding: 16 }}>{t.common.loading}</p>}>
-          <InteriorStage key={roomId ?? floor} fish={visibleFish} onFish={setSelected} items={stageItems}
+          <InteriorStage book={animate && !room && floor===0 ? book : 0} key={roomId ?? floor} fish={visibleFish} onFish={setSelected} items={stageItems}
             slots={visiblePlaces.length} room={roomId} agent={agent} walk={walk} plan={plan}
             trigger={trigger} interact={interact}
             active={editable && chosen!=null ? order.get(chosen) : undefined}

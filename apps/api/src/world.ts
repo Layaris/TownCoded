@@ -57,7 +57,7 @@ export class World extends DurableObject<Env> {
    */
   private snapshot(islandRaw: unknown): { json: string; data: WorldSnapshot } {
     const island = Math.max(1, Math.floor(Number(islandRaw) || 1));
-    const version = this.engine.version();
+    const version = this.engine.snapshotRevision;
     const now = Date.now();
     const hit = this.snapshots.get(island);
     if (hit && hit.version === version && now - hit.at < SNAPSHOT_TTL_MS) {
@@ -81,14 +81,15 @@ export class World extends DurableObject<Env> {
     const url = new URL(request.url);
     if (url.pathname.endsWith('/chat/live')) return this.openChat(request);
     // Tag the socket with the island it really shows (unknown ids fall back to 1), so it gets that island's updates.
-    const island = this.snapshot(url.searchParams.get('island')).data.island.id;
+    const first = this.snapshot(url.searchParams.get('island'));
+    const island = first.data.island.id;
     const ipTag = `ip:${this.engine.privateHash('ws', request.headers.get('cf-connecting-ip') ?? 'local').slice(0, 16)}`;
     if (this.ctx.getWebSockets(ipTag).length >= MAX_SOCKETS_PER_IP) return new Response('Too many connections', { status: 429 });
     if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return new Response('World is full of viewers, try later', { status: 503 });
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server, [`i:${island}`, ipTag]);
-    server.send(this.snapshot(island).json);
+    server.send(first.json);
     server.send(JSON.stringify({ type: 'presence', online: this.onlineOwners().length }));
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -786,6 +787,8 @@ export class World extends DurableObject<Env> {
       }
       case 'studio':
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can restore a home.');
+        if (b.step === 'publish' || b.step === 'takeDown' || b.step === 'challenge' || b.step === 'replay')
+          return ok(e.circuitAction(a, b.step, b.target, b.value));
         return ok(e.studioAction(a, b.step, b.index, b.option, b.value, b.price));
       case 'voyage':
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can explore the islands.');

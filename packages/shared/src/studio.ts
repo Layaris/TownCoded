@@ -3,7 +3,10 @@ export const LAMPS = ['auto','daylight','lantern','moon'] as const;
 export const ZEN = ['off','waves','circles','stream'] as const;
 export type HouseStyle = { poses?: Record<number,FurniturePose>; paint: keyof typeof PAINTS; lamp: (typeof LAMPS)[number]; zen: (typeof ZEN)[number] };
 export const BASIC_STYLE: HouseStyle = { paint: 'original', lamp: 'auto', zen: 'off' };
-export type StudioView = { gold: boolean; style: HouseStyle; saved: number[]; trophy: number | null };
+export type StudioView = {
+  exhibit?: import('./bamboo.js').Exhibit;
+  stitch?: import('./bamboo.js').Stitch;
+  gold: boolean; style: HouseStyle; saved: number[]; trophy: number | null };
 
 /** Adjustments belong to a place, so replacements cannot silently occupy a neighbour's position.
  * Units are tenths of a tile. Reserve empty slots too (including pets away on expeditions). */
