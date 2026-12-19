@@ -7,6 +7,8 @@ import { useTheme } from '../theme';
 import { Character } from './Character';
 import { detailedGraphics } from './graphics';
 import { AuraPreviewPedestal } from './AuraPreviewPedestal';
+import { LacquerPlinth } from './LacquerPlinth';
+import { AtelierCloth } from './AtelierCloth';
 import { PreviewLighting } from './PreviewLighting';
 import { useReducedMotion } from './useReducedMotion';
 import { Vox } from './Vox';
@@ -59,30 +61,18 @@ export function AvatarStage({ tailor, stitch, look, outfit = null, head = null, 
   );
   return (
     <GraphicAsset fallback={<PortraitFallback look={look} name={name} />}>
-      <Canvas shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} gl={{ preserveDrawingBuffer: true }} camera={{ fov: 26, position: tailor && detailedGraphics ? [.34,.16,3.32] : framedEffect ? [2.4, 1.76, 8.4] : detailedGraphics ? [2.16, 1.62, 7.65] : [0, 1.5, 8.2] }} onCreated={({ camera }) => camera.lookAt(0, 0.35, 0)}>
+      <Canvas style={tailor ? { borderRadius: 12 } : undefined} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} gl={{ preserveDrawingBuffer: true }} camera={{ fov: 26, position: tailor && detailedGraphics ? [.48,.42,4.63] : framedEffect ? [2.4, 1.76, 8.4] : detailedGraphics ? [2.16, 1.62, 7.65] : [0, 1.5, 8.2] }} onCreated={({ camera }) => camera.lookAt(0, 0.35, 0)}>
         {framedEffect && <EffectFit />}
         <Suspense fallback={null}>
           {detailedGraphics ? (
             <>
+              {tailor && <AtelierCloth night={night} stitch={stitch}/>}
               <PreviewLighting shadows night={framedEffect && night} />
               <group position={[0, -.75, 0]}>
                 <Character agent={agent} target={portraitCenter} showLabel={false} now={0} preview />
-                {effectStudio ? (
-                  <AuraPreviewPedestal night={night} />
-                ) : (
-                  <>
-                    <mesh position={[0, -.065, 0]} receiveShadow>
-                      <cylinderGeometry args={[1.04, 1.07, .13, 40]} />
-                      <meshStandardMaterial color="#9ab680" roughness={.9} />
-                    </mesh>
-                    <mesh position={[0, -.223, 0]}>
-                      <cylinderGeometry args={[1.07, 1.12, .19, 40]} />
-                      <meshStandardMaterial color="#a88d76" roughness={.91} />
-                    </mesh>
-                  </>
-                )}
+                {effectStudio ? <AuraPreviewPedestal night={night} /> : <LacquerPlinth />}
               </group>
-              <OrbitControls target={[0, tailor ? .015 : .23, 0]} enablePan={false} enableZoom={false}
+              <OrbitControls target={[0, .23, 0]} enablePan={false} enableZoom={false}
                 minPolarAngle={.75} maxPolarAngle={Math.PI / 2} rotateSpeed={.7} />
             </>
           ) : (

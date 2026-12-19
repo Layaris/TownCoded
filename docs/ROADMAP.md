@@ -216,3 +216,4 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Dated home tiers starting with the migration census, furniture positioning on a protected grid, interactive exhibits and render diagnostics.
 - [x] Move furnishings across the room and use local color symbols in menus and generated lists.
 - [x] Bamboo lessons and neighbour challenges, opening home facades, matching haori and doorway embroidery, and fewer island reads.
+- [x] Refine the thatched hut, seasonal trees, island paths, room backdrop, bamboo board and sashiko previews.

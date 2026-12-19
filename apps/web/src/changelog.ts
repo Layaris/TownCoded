@@ -15,6 +15,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-19-lacca',
+    date: '2026-12-19',
+    en: {
+      title: 'Thatch, lacquer and gold',
+      items: [
+        'See the lanterns on the thatched hut, seasonal tree canopies and soft shadows along the paths.',
+        'Open a tiled façade to find a mountain skyline behind your room.',
+        'Follow the curved bamboo channels and inspect the stitches on your haori from collar to hem.',
+      ],
+    },
+    it: {
+      title: 'Paglia, lacca e oro',
+      items: [
+        'Scopri le lanterne della capanna, le chiome di stagione e le ombre morbide lungo i sentieri.',
+        'Apri la facciata con il tetto di tegole e guarda le montagne dietro la tua stanza.',
+        'Segui le curve dei canali di bambù e osserva i ricami sul tuo haori dal collo fino all’orlo.',
+      ],
+    },
+  },
+  {
     id: '2026-12-19-bambu',
     date: '2026-12-19',
     en: {
