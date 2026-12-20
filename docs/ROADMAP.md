@@ -217,3 +217,4 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Move furnishings across the room and use local color symbols in menus and generated lists.
 - [x] Bamboo lessons and neighbour challenges, opening home facades, matching haori and doorway embroidery, and fewer island reads.
 - [x] Refine the thatched hut, seasonal trees, island paths, room backdrop, bamboo board and sashiko previews.
+- [x] Sky games on the island with three lunar prints and a local kite time trial.
