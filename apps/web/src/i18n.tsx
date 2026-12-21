@@ -83,6 +83,13 @@ const en = {
     confirm: `Unlock gold leaf for this home for ${RULES.goldFacade} Ki? One purchase, cosmetic only.`,
   },
   finds: { alternative: 'Available instead', owned: 'Added to your collection', stock: 'Available now', alternativeNote: 'Standard item. Limited bonuses do not carry over.' },
+  skyPlay: {
+    open: 'Sky', moon: 'The impossible angle', kite: 'Cliff kites', back: 'Sky games',
+    aim: 'Drag or use the arrows to fit the moon inside the gold ring.', tree: 'The great tree', roof: 'On the rooftop', falls: 'Above the falls',
+    win: 'Perfect alignment', next: 'Next view', save: 'Save print', again: 'Play again',
+    fly: 'Hold to climb, release to glide. Cross the golden rings in 30 seconds.', start: 'Take off', pull: 'Hold or press Space', pause: 'Pause', resume: 'Resume',
+    best: 'Best', score: 'Score', finish: 'Flight complete', record: 'New record', ghost: 'Pale kite = best flight', local: 'Record saved on this device', unavailable: 'Device storage unavailable', noWebGL: 'These games need 3D graphics.', loading:'Preparing the island…',
+  },
   dusk: {
     title: "Night archipelago",
     tabs: ["Dragon","Ruins","Forge","Stars","Journeys","Market"],
@@ -1091,6 +1098,7 @@ const en = {
           `After your first cast, save up to ${RULES.fishReserve} casts during breaks. The daily cap stays the same. Land ${RULES.islandNet.fish} fish with at least ${RULES.islandNet.owners} different owners for festival sushi. Manual catches enter the marine museum. Cross two different crops in the greenhouse, wait ${RULES.greenhouseHours} h, then harvest. Cook fish and vegetables into mountain rations.`,
           `Open the pet diary on your plot. Play once each day and collect trips to grow your bond and unlock charms at ${RULES.petCharms.slice(1).join(', ')} points. A new owner starts a fresh diary. Up to three recent guestbook stickers hang by the house.`,
           `Beyond the harbour in Activities, collect three lights and reach the shrine. The islands and cave change weekly, the dream every day. Finish and save each route to keep a relic and its story. You can retry for a shorter route without spending Ki.`,
+          `In the 3D island toolbar, choose Sky. Drag the moon into the ring for three souvenir prints. Hold to lift your kite, release to glide through rings. Your record and replay stay on this device.`,
           `In Activities open Night archipelago to explore ruins, fuse auras, discover stars, send familiars on trips and bargain with merchants. The dragon grows with hours worked by residents.`,
           `In your home studio, pick a facade colour, lighting and a sand garden. Save two furnishing layouts. Restore only when every piece is still yours, at home and off the market. Switch to overhead view to arrange items. Home photos stay on this device. The fishing cup winner’s trophy appears on the ground floor.`,
           `Starter steps stay available for the badge after the ${RULES.starterDays}-day reward period. Each task adds one point to a construction site, plus one per ${RULES.constructionMinutes} minutes (up to ${RULES.constructionExtra} extra). Skip ${RULES.returnDays} full gift days and your next daily gift includes ${RULES.returnRations} mountain rations. Today shows work earnings, excluding transfers and purchases.`,
@@ -2421,6 +2429,13 @@ const it: Dict = {
     confirm: `Vuoi sbloccare la foglia d’oro per questa casa a ${RULES.goldFacade} Ki? Si paga una volta e ha solo un effetto estetico.`,
   },
   finds: { alternative: 'Alternativa disponibile', owned: 'Aggiunto alla collezione', stock: 'Disponibile ora', alternativeNote: 'Articolo standard. Non eredita i bonus dell’edizione limitata.' },
+  skyPlay: {
+    open: 'Cielo', moon: 'Il punto impossibile', kite: 'Aquiloni sulla scogliera', back: 'Giochi del cielo',
+    aim: 'Trascina o usa le frecce per centrare la luna nel cerchio dorato.', tree: 'Il grande albero', roof: 'Sopra il tetto', falls: 'Sulla cascata',
+    win: 'Allineamento perfetto', next: 'Prossima vista', save: 'Salva stampa', again: 'Rigioca',
+    fly: 'Tieni premuto per salire, rilascia per planare. Attraversa i cerchi dorati in 30 secondi.', start: 'Decolla', pull: 'Tieni premuto o usa Spazio', pause: 'Pausa', resume: 'Riprendi',
+    best: 'Record', score: 'Punti', finish: 'Volo concluso', record: 'Nuovo record', ghost: 'Aquilone chiaro = volo migliore', local: 'Record salvato sul dispositivo', unavailable: 'Salvataggio locale non disponibile', noWebGL: 'Questi giochi richiedono la grafica 3D.', loading:'Preparazione dell’isola…',
+  },
   dusk: {
     title: "Arcipelago notturno",
     tabs: ["Drago","Rovine","Fucina","Stelle","Spedizioni","Mercato"],
@@ -3426,6 +3441,7 @@ const it: Dict = {
           `Dopo il primo lancio puoi accumularne fino a ${RULES.fishReserve} durante le pause. Il limite giornaliero resta uguale. Pescate ${RULES.islandNet.fish} pesci con almeno ${RULES.islandNet.owners} proprietari diversi per il sushi della festa. Le catture manuali entrano nel museo del mare. Incrocia due ortaggi diversi in serra e raccogli dopo ${RULES.greenhouseHours} ore. Cucina pesce e verdure per preparare razioni da montagna.`,
           `Apri il diario dell’animale nel lotto. Gioca una volta al giorno e raccogli i risultati dei viaggi per aumentare il legame e sbloccare gli accessori a ${RULES.petCharms.slice(1).join(', ')} punti. Ogni nuovo proprietario inizia un diario suo. Accanto alla casa compaiono fino a tre adesivi recenti.`,
           `In Attività, apri Oltre il porto. Raccogli tre luci e raggiungi il santuario. Le isole e la grotta cambiano ogni settimana, il sogno ogni giorno. Salva il percorso per conservare una reliquia e la sua storia. Puoi riprovare senza spendere Ki per migliorare il tuo record.`,
+          `Sulla barra dell’isola 3D scegli Cielo. Centra la luna nel cerchio per ottenere tre stampe. Tieni premuto per alzare l’aquilone e rilascia per planare tra i cerchi. Record e volo migliore restano sul dispositivo.`,
           `In Attività apri Arcipelago notturno per esplorare le rovine, fondere aure, consultare le stelle, mandare i familiari in viaggio e trattare con i mercanti. Il drago cresce con le ore dei residenti.`,
           `Nell’atelier di casa scegli il colore della facciata, l’illuminazione e un giardino di sabbia. Salva due configurazioni. Per ripristinarle ogni oggetto deve essere ancora tuo, disponibile e fuori dal mercato. Arreda dall’alto e conserva le foto su questo dispositivo. Il trofeo del vincitore della Coppa di pesca appare al piano terra.`,
           `Dopo i ${RULES.starterDays} giorni di premi puoi ancora completare i primi passi per il distintivo. Ogni attività conclusa fa avanzare il cantiere di un punto, più uno ogni ${RULES.constructionMinutes} minuti (massimo ${RULES.constructionExtra} extra). Dopo ${RULES.returnDays} giorni interi senza ritirare regali, il prossimo include ${RULES.returnRations} razioni da montagna. Oggi mostra i guadagni da lavoro, esclusi trasferimenti e acquisti.`,

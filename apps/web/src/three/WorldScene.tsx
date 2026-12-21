@@ -1,4 +1,5 @@
 import { IslandDragon } from './IslandDragon';
+import { SkyRig, type SkyRef } from './SkyRig';
 import { PhotoCapture, type Pose, type WorldShutter } from './PhotoCapture';
 import { recordFrame } from '../renderStats';
 import { QuarterGardens } from './QuarterGardens';
@@ -44,6 +45,8 @@ export interface SceneProps {
   onHome?: (ownerTag: string) => void;
   lang: 'en' | 'it';
   /** Stop drawing the island (a home is open on top): saves the phone's GPU for the room. */
+  skyView?: SkyRef;
+  flying?: boolean;
   paused?: boolean;
   shutter?: WorldShutter;
   pose?: Pose;
@@ -131,7 +134,10 @@ export function WorldScene(props: SceneProps) {
   const [hidden, setHidden] = useState(document.hidden);
   const [slow, setSlow] = useState(false);
   const lite = props.quality === 'lite' || (props.quality !== 'high' && slow);
+  const reducedMotion = useReducedMotion();
   const lightweight = lite || (props.quality !== 'high' && compact);
+  // Keep the last panorama while the lightweight HUD flies at its own cadence.
+  const stillFlight = props.flying && props.skyView?.current.mode === 'kite' && (reducedMotion || lightweight);
   useEffect(() => {
     const update = () => setHidden(document.hidden);
     document.addEventListener('visibilitychange', update);
@@ -167,7 +173,7 @@ export function WorldScene(props: SceneProps) {
         dpr={lite ? 1 : [1, lightweight ? 1.40 : 1.75]}
         camera={{ fov: 38, position: props.mode === 'preview' ? [34, 20, 34] : [30, 24, 30], near: 0.5, far: 600 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
-        frameloop={props.paused || hidden ? 'never' : 'always'}
+        frameloop={props.paused || hidden || stillFlight ? 'never' : 'always'}
         onPointerMissed={() => props.onSelect?.(null)}
       >
         <Suspense fallback={null}>
@@ -179,7 +185,7 @@ export function WorldScene(props: SceneProps) {
   );
 }
 
-function SceneContent({ world, shutter, pose, clockOffset, mode, framing, landmark, selected, onSelect, onIsland, onHome, lang, highlight, timeMode = 'local', weather: viewerWeather, onLantern, lightweight }: SceneProps & { lightweight: boolean }) {
+function SceneContent({ world, skyView, shutter, pose, clockOffset, mode, framing, landmark, selected, onSelect, onIsland, onHome, lang, highlight, timeMode = 'local', weather: viewerWeather, onLantern, lightweight }: SceneProps & { lightweight: boolean }) {
   const landmarkFocus = useMemo(() => landmark ? new THREE.Vector3(landmark.x, 0, landmark.z) : null, [landmark]);
   const mapPlot = useMemo(() => landmark && world.plots.find((plot) => {
     const location = plotPlacement(plot.slot);
@@ -192,7 +198,7 @@ function SceneContent({ world, shutter, pose, clockOffset, mode, framing, landma
   }, [clockOffset]);
   // Preview overrides for testing visuals: ?hour=22&weather=rain&season=yuki (client-side only).
   const preview = useMemo(() => new URLSearchParams(location.search), []);
-  const hour = previewHour(preview) ?? skyHour(now, timeMode);
+  const hour = skyView?.current.mode === 'moon' ? 22 : previewHour(preview) ?? skyHour(now, timeMode);
   const night = nightAmount(hour);
   const reach = islandReach(world.island.rings ?? 0);
   const seasonParam = preview.get('season');
@@ -329,7 +335,7 @@ function SceneContent({ world, shutter, pose, clockOffset, mode, framing, landma
     return m;
   }, [world, previewShops]);
   const workers = placed.filter((p) => p.agent.status === 'working').map((p) => p.agent.handle);
-  const full = mode === 'full';
+  const full = mode === 'full' && !skyView;
   // Phones: only the labels that matter (yours, the selected one, a few workers); tap a spirit to see the rest.
   const compact = useCompact();
   const mine = new Set(highlight ?? []);
@@ -359,7 +365,7 @@ function SceneContent({ world, shutter, pose, clockOffset, mode, framing, landma
   return (
     <HomeSpirits.Provider value={homeSpirits}>
       {shutter && <PhotoCapture shutter={shutter} night={night}/>}
-      <Atmosphere hour={hour} weather={weather} season={season} transparent={detailedGraphics && full} />
+      <Atmosphere hour={hour} weather={weather} season={season} transparent={detailedGraphics && mode === 'full'} />
       {full && <QuarterGardens plots={world.plots} season={snowy?'yuki':season} night={night} lite={lightweight}
         island={world.island.id} works={world.island.completed} cloudy={weather?.kind==='cloudy'}/>}
       <WaterWeather.Provider value={{rain:weather?.kind==='rain'||weather?.kind==='storm', fireworks:!calm && liveParties.length>0}}>
@@ -438,7 +444,7 @@ function SceneContent({ world, shutter, pose, clockOffset, mode, framing, landma
       {(world.festival || preview.get('festival') === '1') && <FestivalFx night={night} />}
       {!detailedGraphics && <Clouds seed={`clouds-${world.island.id}`} />}
       {world.raid && <Yokai key={world.raid.id} raid={world.raid} lang={lang} showLabel={full && !compact} />}
-      {others.slice(0, 12).map((isl, i) => {
+      {!skyView && others.slice(0, 12).map((isl, i) => {
         const far = 90 + Math.max(0, reach - ISLAND_R) * 1.4;
         const a = (i / Math.max(others.length, 6)) * Math.PI * 2 + 0.6;
         return (
@@ -457,8 +463,8 @@ function SceneContent({ world, shutter, pose, clockOffset, mode, framing, landma
       {detailedGraphics && full && landmarkFocus && <MapFocus key={`${landmarkFocus.x}:${landmarkFocus.z}`}
         at={landmarkFocus} height={mapPlot ? [1.48, 1.95, 2.30, 3.21, 4.60][mapPlot.home] ?? 2.02 : 3.0}
         radius={mapPlot ? 2.39 : 1.38} night={night} />}
-      <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} houseSlot={houseSlot} tallHouse={tallHouse}
-        focus={houseView && !landmarkFocus ? null : spiritFocus} focusId={selected} mapFocus={landmarkFocus} />
+      {skyView ? <SkyRig view={skyView} world={world} lightweight={lightweight} /> : <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} houseSlot={houseSlot} tallHouse={tallHouse}
+        focus={houseView && !landmarkFocus ? null : spiritFocus} focusId={selected} mapFocus={landmarkFocus} />}
     </HomeSpirits.Provider>
   );
 }

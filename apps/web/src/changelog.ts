@@ -35,6 +35,24 @@ export const CHANGELOG: readonly Release[] = [
     },
   },
   {
+    id: '2026-12-20-sky-games',
+    date: '2026-12-20',
+    en: {
+      title: 'Two games in the sky',
+      items: [
+        'Choose Sky next to Photo on the 3D island. Line up the moon in three views and download your prints.',
+        'Fly a kite through twelve rings and race your best flight. The record stays on this device.',
+      ],
+    },
+    it: {
+      title: 'Due giochi nel cielo',
+      items: [
+        'Scegli Cielo accanto a Foto sull’isola 3D. Allinea la luna in tre vedute e scarica le tue stampe.',
+        'Guida un aquilone tra dodici cerchi e sfida il tuo volo migliore. Il record resta su questo dispositivo.',
+      ],
+    },
+  },
+  {
     id: '2026-12-19-lacca',
     date: '2026-12-19',
     en: {

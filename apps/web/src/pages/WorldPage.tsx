@@ -1,3 +1,4 @@
+import { newSky, type SkyMode } from '../three/skyPlay';
 import type { Pose, WorldShutter } from '../three/PhotoCapture';
 import { DistrictMap, type MapTarget } from '../components/DistrictMap';
 import { aiNames } from '../modelName';
@@ -29,6 +30,7 @@ import { nightAmount } from '../three/Atmosphere';
 import { previewHour, previewWeatherKind, skyHour, useViewerSky } from '../viewerSky';
 import { setSoundPref, soundPref, startAmbient, stopAmbient } from '../sound';
 
+const SkyGames = lazy(() => import('../three/SkyGames'));
 const WorldScene = lazy(() => import('../three/WorldScene').then((m) => ({ default: m.WorldScene })));
 
 const WEATHER_ICON = { clear: 'sun', cloudy: 'cloudy', fog: 'fog', rain: 'rain', snow: 'snow', storm: 'storm' } as const;
@@ -53,6 +55,14 @@ export default function WorldPage({ island }: { island: number }) {
     setMapTarget(null);
     setCamera({ view: next });
   };
+  const [game, setGame] = useState<SkyMode | null>(null);
+  const skyView = useRef(newSky());
+  const [flying, setFlying] = useState(false);
+  const changeGame = (mode: SkyMode | null) => {
+    skyView.current = { ...newSky(), mode: mode ?? 'menu' };
+    setGame(mode);
+  };
+  useEffect(() => setGame(null), [island]);
   const [quiet, setQuiet] = useState(false);
   const filters = { plain: 'none', sunset: 'sepia(.31) saturate(1.32) contrast(1.06)', ink: 'grayscale(1) contrast(1.22)', bloom: 'hue-rotate(-12deg) brightness(1.1) saturate(1.24)' };
   const [filter, setFilter] = useState<keyof typeof filters>('plain');
@@ -206,7 +216,7 @@ export default function WorldPage({ island }: { island: number }) {
   }).format(clockTime);
 
   return (
-    <div className={className} data-quiet={quiet} data-sky={night >= 0.85 ? 'night' : night > 0 ? 'twilight' : 'day'} data-weather={previewWeatherKind(preview) ?? sky.weather?.kind}>
+    <div className={className} data-quiet={quiet || !!game} data-sky={game === 'moon' ? 'night' : night >= 0.85 ? 'night' : night > 0 ? 'twilight' : 'day'} data-weather={game === 'moon' ? 'moon' : previewWeatherKind(preview) ?? sky.weather?.kind}>
       <div className="world-canvas" style={quiet ? { filter:filters[filter] } : undefined}>
         <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
           <WorldScene
@@ -227,7 +237,9 @@ export default function WorldPage({ island }: { island: number }) {
             timeMode={sky.mode}
             weather={sky.weather}
             onLantern={(id) => setLanternFocus(id)}
-            shutter={quiet ? shutter : undefined}
+            skyView={game ? skyView : undefined}
+            flying={flying}
+            shutter={quiet || game ? shutter : undefined}
             pose={quiet ? pose : undefined}
             quality={quality}
             paused={inside != null || playOpen || lanternFocus !== undefined}
@@ -244,7 +256,11 @@ export default function WorldPage({ island }: { island: number }) {
             <button type="button" aria-pressed={view === 'panorama' && !selected && !mapTarget} onClick={() => chooseView('panorama')}>{t.world.panorama}</button>
             <button type="button" aria-pressed={view === 'houses' && !mapTarget} onClick={() => chooseView('houses')}>{t.world.houses}</button>
             <button onClick={()=>setQuiet(true)}>{t.vive.photo}</button>
+            <button onClick={() => changeGame('menu')}>{t.skyPlay.open}</button>
           </div>
+          {game && <Suspense fallback={<button className="exit-quiet" onClick={() => changeGame(null)}>{t.vive.exit}</button>}>
+            <SkyGames onFlying={setFlying} mode={game} change={changeGame} view={skyView} shutter={shutter} island={world.island.id} houses={world.plots.length > 0}/>
+          </Suspense>}
           {quiet && <>
             <button className="btn exit-quiet" onClick={exitPhoto}>{t.vive.exit} ×</button>
             <div className="photo-tools">
