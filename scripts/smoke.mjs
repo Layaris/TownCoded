@@ -116,6 +116,22 @@ if (claimUrl) {
       check(await image.evaluate(async img => { try { await img.decode(); return img.naturalWidth > 0; } catch { return false; } }), 'Map icon decoded');
     }
   }
+  await page.locator('.night-toggle').click();
+  const night = page.locator('.night-arch');
+  await night.locator('fieldset').waitFor();
+  const tabs = night.locator('nav button');
+  check(await tabs.count() === 6, 'All six archipelago activities are available');
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const tab of await tabs.all()) {
+      await tab.click();
+      check(await night.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `Archipelago fits at ${width}px`);
+    }
+  }
+  await tabs.nth(1).click();
+  for (const cell of [1,4,7]) await night.locator('.ruin-grid button').nth(cell).click();
+  await night.locator('fieldset > button').last().click();
+  await night.locator('.relic').waitFor();
   check(errors.length === 0, 'No client exceptions during the journey');
   await visit(`/a/${handle}`, 'tasks');
   const me = await fetch(`${base}/api/v1/me`, { headers: { authorization: `Bearer ${token}` } });

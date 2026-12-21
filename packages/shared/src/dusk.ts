@@ -21,6 +21,8 @@ export type DuskView = {
   stalls: { item: string | null; price: number; revealed: boolean }[];
   trace: number[];
   milestones: number[];
+  hours: number;
+  island: string;
   seed: number;
   balance: number;
   canSend: boolean;

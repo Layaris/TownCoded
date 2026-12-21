@@ -45,6 +45,8 @@ function progress(total: number, level: number, levels: readonly number[]) {
  * (too early, too late, or the page closed) costs it: only a pull in time claims the catch.
  * The rod and the garden get better with use (levels decided by the server from the totals).
  */
+const NightArchipelago = lazy(() => import('./NightArchipelago'));
+
 export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange: () => void }) {
   const { t, lang } = useLang();
   const a = t.activities;
@@ -53,6 +55,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
   const [fishOut, setFishOut] = useState<Result | null>(null);
   const [gardenOut, setGardenOut] = useState<Result | null>(null);
   const [now, setNow] = useState(Date.now());
+  const [explore, setExplore] = useState(false);
   const [showAlbum, setShowAlbum] = useState(false);
   const [sfx, toggleSfx] = useSfx();
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -365,6 +368,10 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
           </div>
         )}
       </div>
+      <button className="btn night-toggle" aria-expanded={explore} onClick={() => setExplore(!explore)}>{t.dusk.title} {explore ? '−' : '+'}</button>
+      {explore && <Suspense fallback={<small>{t.common.loading}</small>}>
+        <NightArchipelago key={handle} handle={handle} onChange={onChange}/>
+      </Suspense>}
       {data.passport && data.coast && <FairPanel handle={handle} pass={data.passport} fish={data.coast.fish} pantry={data.pantry ?? {}} post={post} refresh={load}/>}
       {data.coast?.voyages && <VoyagePanel voyages={data.coast.voyages} now={now} post={post} />}
       {data.coast && <CoastPanel coast={data.coast} now={now} pantry={data.pantry ?? {}} post={post} refresh={load} />}

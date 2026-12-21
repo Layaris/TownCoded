@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { collectiveHours, dragonStage, dragonSteps, ITEM_BY_ID, RULES, ruinBlock, type DuskView, type WorldSnapshot } from '@towncoded/shared';
+import { dragonStage, dragonSteps, ITEM_BY_ID, RULES, WORKSHOP_NAMES, ruinBlock, type DuskView } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
 import './night-archipelago.css';
@@ -27,7 +27,7 @@ function SkyChart({ handle, goals }: { handle: string; goals: number[] }) {
   </>;
 }
 
-export default function NightArchipelago({handle,world}:{handle:string;world:WorldSnapshot}) {
+export default function NightArchipelago({handle,onChange}:{handle:string;onChange:()=>void}) {
   const {lang,t} = useLang(), s = t.dusk;
   const [tab, select] = useState(0);
   const [data, set] = useState<DuskView>();
@@ -48,6 +48,7 @@ export default function NightArchipelago({handle,world}:{handle:string;world:Wor
     try {
       const result = await api.post<DuskView>('/session/act', { action:'dusk', handle, step, ...args });
       set(result);
+      if (['return','buy','fuse','split','send'].includes(step)) onChange();
       sync(result.now - Date.now());
       tick(Date.now());
       if (step === 'view' || step === 'explore') walk([]);
@@ -65,7 +66,7 @@ export default function NightArchipelago({handle,world}:{handle:string;world:Wor
     const timer = setInterval(() => tick(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [trip,tab]);
-  const hours = collectiveHours(world), stage = dragonStage(hours);
+  const hours = data?.hours ?? 0, stage = dragonStage(hours);
   const item = (id:string) => ITEM_BY_ID.get(id)?.name[lang] ?? id;
   const state = data?.state, story = state?.story;
   const free = data?.pets.filter(k=>!k.busy) ?? [];
@@ -89,7 +90,7 @@ export default function NightArchipelago({handle,world}:{handle:string;world:Wor
             <circle cx="104" cy="-16" r="4" fill="#183140"/>
           </g>
         </svg>
-        <b>{world.island.name} · {s.stage} {stage}/5</b>
+        <b>{data.island} · {s.stage} {stage}/5</b>
         <p>{s.dragon}</p><p>{s.hours} · {hours}</p>
         {stage<5 && <><progress max={dragonSteps[stage]} value={hours}/><small>{s.next} · {dragonSteps[stage]} h</small></>}
       </>}
@@ -109,7 +110,13 @@ export default function NightArchipelago({handle,world}:{handle:string;world:Wor
             const row = Math.floor(id/3), col = id%3, blocked = ruinBlock(data.seed,row)===col;
             return <button key={id} aria-label={blocked?s.lost:String(id+1)} aria-pressed={path[row]===col}
               disabled={blocked || row!==path.length || (row>0 && Math.abs(col-path[row-1]!)>1)}
-              onClick={()=>walk([...path,col])}>{blocked?'▲':path[row]===col?'◆':id+1}</button>;
+              onClick={()=>walk([...path,col])}><svg aria-hidden="true" viewBox="0 0 80 44">
+                <path d="M2 22L40 8L78 22V29L40 43L2 29Z" fill="#74564c"/>
+                <path d="M2 22L40 8L78 22L40 36Z" fill={path[row]===col?'#ffc56e':'#8fa775'}/>
+                {blocked ? <path d="M14 26L26 12L31 20L41 4L54 19L60 14L69 25L42 32Z" fill="#555675" stroke="#c1bfc1"/> :
+                  path[row]===col ? <path d="M40 4L49 15L40 26L31 15Z" fill="#b44133" stroke="#fff1b5"/> :
+                  <path d="M25 22V12H35V18H44V9H54V22Z M20 8L32 2H53L60 8H37L31 5L29 8Z" fill="#ffdf9a"/>}
+              </svg>{blocked?'▲':path[row]===col?'◆':id+1}</button>;
           })}</div>
           <button onClick={()=>walk([])}>{s.reset}</button>
           <button disabled={path.length!==3} onClick={()=>act('explore',{day:data.day,path})}>{s.dig}</button>
@@ -138,7 +145,7 @@ export default function NightArchipelago({handle,world}:{handle:string;world:Wor
           <div>{s.routes.map((label,i)=><button key={i} aria-pressed={route===i} onClick={()=>travel(i)}>{label} · {RULES.dusk.tripMinutes[i]} min</button>)}</div>
           <button onClick={()=>act('send',{pet:chosen.id,index:route})}>{s.send}</button>
         </>}
-        {story && <p>{s.routes[story.route]} · {story.model} {s.stories[story.tale]} +{RULES.dusk.tripPieces} {story.material}</p>}
+        {story && <p>{s.routes[story.route]} · {story.model} {s.stories[story.tale]} +{RULES.dusk.tripPieces} {WORKSHOP_NAMES[story.material]?.[lang] ?? story.material}</p>}
       </>}
       {tab===5 && <>
         <p>{s.night}</p><strong>{data.balance} Ki</strong>

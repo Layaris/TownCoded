@@ -29,7 +29,6 @@ import { nightAmount } from '../three/Atmosphere';
 import { previewHour, previewWeatherKind, skyHour, useViewerSky } from '../viewerSky';
 import { setSoundPref, soundPref, startAmbient, stopAmbient } from '../sound';
 
-const NightArchipelago = lazy(() => import('../components/NightArchipelago'));
 const WorldScene = lazy(() => import('../three/WorldScene').then((m) => ({ default: m.WorldScene })));
 
 const WEATHER_ICON = { clear: 'sun', cloudy: 'cloudy', fog: 'fog', rain: 'rain', snow: 'snow', storm: 'storm' } as const;
@@ -428,7 +427,6 @@ export default function WorldPage({ island }: { island: number }) {
       )}
       {playOpen && myHandle && (
         <PlayModal
-          snapshot={world}
           handle={myHandle}
           island={world.island.id}
           onClose={() => setPlayOpen(false)}
@@ -598,11 +596,10 @@ function playReady(a: Activities, now: number): boolean {
 }
 
 /** Everything to do from the island without opening "My spirits": missions, fishing, garden, a lantern. */
-function PlayModal({ handle, island, onClose, onPeek, onDonate, snapshot }: { snapshot: import('@towncoded/shared').WorldSnapshot; handle: string; island: number; onClose: () => void; onPeek: () => string | void; onDonate: () => string | void }) {
+function PlayModal({ handle, island, onClose, onPeek, onDonate }: { handle: string; island: number; onClose: () => void; onPeek: () => string | void; onDonate: () => string | void }) {
   const { t } = useLang();
   const [tick, setTick] = useState(0);
   const lanterns = useLanterns(island, tick);
-  const [explore, setExplore] = useState(false);
   const go = (m: string): string | void => {
     if (m === 'fish') return scrollWhenReady('.play-modal .act-fish');
     if (m === 'garden') return scrollWhenReady('.play-modal .act-garden');
@@ -613,10 +610,6 @@ function PlayModal({ handle, island, onClose, onPeek, onDonate, snapshot }: { sn
   return (
     <Modal title={`🎣 ${t.play.open}`} onClose={onClose}>
       <div className="stack play-modal" style={{ gap: 12 }}>
-        <button className="btn" aria-expanded={explore} onClick={() => setExplore(!explore)}>{t.dusk.title} {explore ? '−' : '+'}</button>
-        {explore && <Suspense fallback={<small>{t.common.loading}</small>}>
-          <NightArchipelago key={handle} handle={handle} world={snapshot} />
-        </Suspense>}
         <DailyMissions handle={handle} refresh={tick} onGo={go} />
         <ActivitiesPanel handle={handle} onChange={() => setTick((n) => n + 1)} />
         <div className="panel" style={{ padding: 12 }}>

@@ -43,3 +43,6 @@
 @media (max-width: 430px) {
   .night-arch nav { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
+.night-arch .ruin-grid button { padding: 3px; background: #1a3944; color: #fff2c2 }
+.night-arch .ruin-grid button[aria-pressed=true] { background: #805239; outline: 2px solid #ffdf97 }
+.night-arch .ruin-grid button svg { margin: 0; background: transparent; max-height: 68px }

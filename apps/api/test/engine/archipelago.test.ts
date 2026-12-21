@@ -46,6 +46,18 @@ describe('Night archipelago', () => {
     expect(() => act('explore',{day,path:[1,1,1]})).toThrow();
   });
 
+  it('uses abandoned silhouettes without modifying a neighbour', () => {
+    const ctx = island(), neighbour = spirit(ctx, 'Kaori');
+    const snapshot = () => ctx.storage.sql.exec('SELECT * FROM plots WHERE owner_id=?', neighbour.ownerId).toArray();
+    const before = snapshot();
+    expect(ctx.act('view').trace).toHaveLength(0);
+    ctx.clock.advance((RULES.dusk.absenceDays + 1) * DAY);
+    const view = ctx.act('view');
+    expect(view.trace).toHaveLength(1);
+    ctx.act('explore', {day:view.day,path:[1,1,1]});
+    expect(snapshot()).toEqual(before);
+  });
+
   it('rejects duplicate or unowned auras and restores normal wear', () => {
     const {a,act,storage,engine} = island();
     const pair = {first:'aura_petals',second:'aura_fireflies'};
@@ -81,6 +93,7 @@ describe('Night archipelago', () => {
     fund(ctx,a.agent().id,500);
     const {night} = act('view').state;
     const bid = {index:0,night,discount:10};
+    expect(() => act('haggle',{...bid,discount:99})).toThrow();
     const offer = act('haggle',bid).stalls[0]!;
     expect(() => act('haggle',bid)).toThrow();
     const before = a.agent().balance;

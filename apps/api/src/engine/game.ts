@@ -4035,7 +4035,17 @@ export class EngineGame extends EngineVillage {
        FROM agent_keys k WHERE k.agent_id=? AND k.revoked=0 ORDER BY k.id`, agent.id);
     const auras = () => this.all<{item:string}>('SELECT item FROM inventory WHERE agent_id=?', agent.id)
       .filter(r => ITEM_BY_ID.get(r.item)?.slot === 'aura').map(r => r.item);
-    const seed = Number(day.replace(/-/g, '')) + agent.id * 31;
+    // Bounded sample of deserted houses. Only their heights influence the replica.
+    const homeId = this.islandOfAgent(agent);
+    const cutoff = now - rules.absenceDays * 86400000;
+    const trace = this.all<{tier:number}>(
+      `SELECT p.home_tier AS tier FROM (
+        SELECT owner_id,taken_at,home_tier FROM plots WHERE island_id BETWEEN ? AND ? LIMIT 120
+      ) p JOIN owners o ON o.id=p.owner_id
+      WHERE o.id != ? AND MAX(p.taken_at,COALESCE(o.last_seen,0)) < ?
+        AND NOT EXISTS (SELECT 1 FROM agents s WHERE s.owner_id=o.id AND (s.last_signal_at>=? OR s.working_since IS NOT NULL))
+      ORDER BY p.taken_at,p.owner_id LIMIT 3`, homeId-1, homeId+1, agent.owner_id, cutoff, cutoff).map(r=>Math.min(4,r.tier));
+    const seed = trace.reduce((v,h)=>v*7+h+1, Number(day.replace(/-/g, '')) + agent.id * 31);
     const stock = ['bamboo', 'stone_lantern', 'wind_chime'];
     const offset = (Number(night.replace(/-/g, '')) + agent.id) % stock.length;
     const stalls = (state: DuskState) => stock.map((_, i) => {
@@ -4088,7 +4098,7 @@ export class EngineGame extends EngineVillage {
             if (state.explored === day || b.day !== day || !Array.isArray(b.path) || !validRuinPath(seed, b.path))
               fail(409, 'bad_path', 'A new route opens every day.');
             state.explored = day;
-            state.finds = Array.from(new Set([...(state.finds ?? []), (seed + Number(b.path[2])) % 9]));
+            state.finds = Array.from(new Set([...(state.finds ?? []), (seed + Number(b.path[0])*3 + Number(b.path[2])) % 9]));
             break;
           }
           case 'haggle':
@@ -4117,13 +4127,14 @@ export class EngineGame extends EngineVillage {
       });
     }
     const a = read(), state = journal(a);
-    return { now, day, open, state, active: a.aura, balance: a.balance, auras: auras(), pets: pets(),
+    const residents = this.get<{ name: string; hours: number }>(
+      `SELECT i.name, COALESCE(SUM(CAST(s.board_minutes / 60 AS INTEGER)),0) AS hours FROM islands i
+       LEFT JOIN plots p ON p.island_id=i.id LEFT JOIN agents s ON s.owner_id=p.owner_id AND s.merged_into IS NULL
+       WHERE i.id=? GROUP BY i.id`, homeId);
+    return { now, day, open, state, active: a.aura, island: residents?.name ?? '', hours: residents?.hours ?? 0, balance: a.balance, auras: auras(), pets: pets(),
       stalls: open ? stalls(state) : [], canSend: state.sent !== day && !state.trip, seed,
       milestones: [a.tasks, a.board_minutes, Number(a.cheers), rankFor(a.tasks,a.board_minutes).level, Number(a.delivered)],
-      trace: this.all<{tier:number}>(`SELECT p.home_tier AS tier FROM (SELECT owner_id, taken_at, home_tier FROM plots WHERE island_id=? LIMIT 60) p
-        JOIN owners o ON o.id=p.owner_id WHERE o.id != ? AND MAX(p.taken_at,COALESCE(o.last_seen,0)) < ?
-        AND NOT EXISTS (SELECT 1 FROM agents s WHERE s.owner_id=o.id AND (s.last_signal_at>=? OR s.working_since IS NOT NULL)) ORDER BY p.taken_at LIMIT 3`,
-        this.islandOfAgent(a), a.owner_id, now-rules.absenceDays*86400000, now-rules.absenceDays*86400000).map(r=>r.tier) };
+      trace };
   }
 
   workshopView(agent: AgentRow) {
