@@ -893,3 +893,4 @@ messages, growth, legal pages, expansions.
 - 2026-12-19 — Home and history (migration 54). Free floor coordinates with collision checks and safe vacant places, dated pre-census milestones and a local color icon font. The diary shows the last documented tier, without guessing lost layouts.
 - 2026-12-19 — Bamboo workshop (schema 54 unchanged). Three local puzzles, one validated challenge per house and private replay in owner studio, opening room facade, sashiko haori and optional noren. Snapshot cache hits use a Durable Object lifetime revision. Residents reuse plot, tag and garden data. Monitor snapshot hits and SQLite row reads under real traffic.
 - 2026-12-19 · Refined six GLBs, island shading, room scenery, bamboo pieces and haori previews. Next, review gameplay ideas with the owner.
+- 2026-12-20 · Sky games reuse the island camera. Three moon alignments and a 30-second kite course with device-only replay. Next, review the remaining proposals with the owner.

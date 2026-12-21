@@ -1,0 +1,220 @@
+.sky-play {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  isolation: isolate;
+  color: #fff5d9;
+  outline: none;
+  font-size: clamp(13px, 2vw, 16px);
+  user-select: none;
+  -webkit-user-select: none;
+  background: linear-gradient(180deg, #11264355, transparent 20%, transparent 70%, #0c233955);
+}
+.sky-play header {
+  position: absolute;
+  z-index: 3;
+  top: max(10px, env(safe-area-inset-top));
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.sky-play button,
+.sky-status,
+.sky-card {
+  color: #fff6d8;
+  background: #102f3ff5;
+  border: 1px solid #ffda9975;
+  border-radius: 18px;
+  padding: 9px 14px;
+  font: inherit;
+  box-shadow: 0 5px 16px #121b3030;
+}
+.sky-play button {
+  min-width: 44px;
+  min-height: 44px;
+  pointer-events: auto;
+  cursor: pointer;
+  font-weight: 700;
+  touch-action: none;
+}
+.sky-play button:focus-visible {
+  outline: 3px solid #ffe282;
+  outline-offset: 3px;
+}
+.sky-card,
+.sky-status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+.sky-card {
+  display: grid;
+  gap: 14px;
+  width: min(92%, 390px);
+  padding: 19px;
+  line-height: 1.35;
+  max-height: 68dvh;
+  overflow: auto;
+}
+.sky-card > div {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.sky-card strong {
+  font-size: 1.2em;
+}
+.sky-card small {
+  font-size: 0.92em;
+}
+.sky-card button {
+  background: #146462;
+}
+.sky-card button:last-child,
+.sky-bottom > div > button:first-child {
+  background: #ffdb93;
+  color: #173541;
+}
+.sky-menu button {
+  text-align: left;
+  padding: 14px;
+}
+.sky-menu span,
+.sky-menu svg {
+  float: left;
+  width: 20%;
+  line-height: 1.2;
+  font-size: 40px;
+  margin-right: 10px;
+}
+.sky-menu strong,
+.sky-menu small {
+  display: block;
+  margin-left: 24%;
+}
+.sky-menu small {
+  font-weight: 500;
+  margin-top: 5px;
+}
+.sky-status {
+  top: max(84px, calc(env(safe-area-inset-top) + 80px));
+  white-space: nowrap;
+  pointer-events: none;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+.sky-bottom {
+  top: auto;
+  bottom: max(9px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  padding: 10px;
+  gap: 8px;
+}
+.sky-bottom strong {
+  font-size: 1em;
+}
+.sky-bottom button {
+  padding: 7px 10px;
+}
+.sky-field {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+  overflow: hidden;
+}
+.sky-field:active {
+  cursor: grabbing;
+}
+.lunar-target,
+.wind-gate {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border: 3px solid #ffdc83;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #69302a,
+    0 0 17px #ffd665bb,
+    inset 0 0 12px #ff951c99;
+}
+.lunar-target {
+  width: min(21dvh, 30.45vw);
+  aspect-ratio: 1;
+  outline: 1px dashed #fff2b0;
+  outline-offset: 6px;
+}
+.wind-gate {
+  height: 18%;
+  width: min(12vw, 8dvh);
+  background: #ffd98324;
+}
+.wind-gate:after {
+  content: '✦';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: #fff3ba;
+  text-shadow: 0 1px 3px #8a3d22;
+}
+.wind-kite {
+  position: absolute;
+  left: 24%;
+  width: clamp(42px, 10vmin, 86px);
+  filter: drop-shadow(0 3px 4px #42103050);
+  transform-origin: 50% 32%;
+}
+.wind-kite.ghost {
+  left: 19%;
+  transform: translate(-50%, -32%);
+  filter: brightness(2) grayscale(1);
+  opacity: 0.55;
+}
+@media (max-height: 550px) {
+  .sky-status {
+    top: 32px;
+    font-size: 12px;
+    padding: 5px;
+  }
+  .sky-bottom {
+    display: flex;
+    align-items: center;
+    width: min(70%, 570px);
+    justify-content: center;
+    padding: 5px;
+  }
+  .sky-card:not(.sky-bottom) {
+    max-height: 60dvh;
+  }
+  .sky-menu {
+    display: flex;
+    width: min(94%, 760px);
+  }
+  .sky-menu button {
+    flex: 1;
+  }
+  .sky-play header button {
+    padding: 6px;
+  }
+}
+@media (max-width: 370px) {
+  .diorama-tools button {
+    padding-inline: 6px;
+  }
+}
+.wind-result {
+  position: absolute;
+  left: 31%;
+  transform: translateY(-50%);
+  color: #ffedbc;
+  background: #173e48;
+  font-weight: 800;
+  border-radius: 16px;
+  padding: 4px 10px;
+}
