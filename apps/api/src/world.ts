@@ -785,6 +785,10 @@ export class World extends DurableObject<Env> {
         if (b.action === 'raidSupply') return ok(e.raidSupply(a, b.id, b.phase));
         return ok(e.setClanPrint(a, b.value));
       }
+      case 'dusk':
+        if (!human) throw new GameError(403, 'humans_only', 'Only your human can choose a journey.');
+        this.limit(`dusk:${a.id}`, 35, 60_000);
+        return ok(e.duskAction(a, b));
       case 'studio':
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can restore a home.');
         if (b.step === 'publish' || b.step === 'takeDown' || b.step === 'challenge' || b.step === 'replay')

@@ -15,6 +15,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-21-arcipelago',
+    date: '2026-12-21',
+    en: {
+      title: 'Night archipelago',
+      items: [
+        'Watch the island dragon grow and discover the stars of your spirit in Activities.',
+        'Explore forgotten terraces, combine two owned auras and send a familiar on a journey.',
+        'Visit the night stalls between 20:00 and 05:00 Rome time. Bargain before spending Ki.',
+      ],
+    },
+    it: {
+      title: 'Arcipelago notturno',
+      items: [
+        'Guarda crescere il drago dell’isola e scopri le stelle del tuo spirito in Attività.',
+        'Esplora le terrazze dimenticate, combina due aure e manda un familiare in spedizione.',
+        'Visita le bancarelle dalle 20 alle 5, ora di Roma. Puoi trattare prima di spendere Ki.',
+      ],
+    },
+  },
+  {
     id: '2026-12-20-sky-games',
     date: '2026-12-20',
     en: {

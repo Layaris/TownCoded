@@ -1022,6 +1022,8 @@ export const MIGRATIONS: string[][] = [
       GROUP BY p.island_id,p.slot,r.tier
       ON CONFLICT(island,slot,tier) DO UPDATE SET at=MIN(at,excluded.at)`,
   ],
+  // 55: bounded journal, one active familiar trip and one optional secondary aura.
+  [`ALTER TABLE agents ADD COLUMN dusk TEXT`],
 ];
 
 export function migrate(storage: Storage): void {

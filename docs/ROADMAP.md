@@ -218,3 +218,4 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Bamboo lessons and neighbour challenges, opening home facades, matching haori and doorway embroidery, and fewer island reads.
 - [x] Refine the thatched hut, seasonal trees, island paths, room backdrop, bamboo board and sashiko previews.
 - [x] Sky games on the island with three lunar prints and a local kite time trial.
+- [x] Night archipelago with island dragon, ruin routes, reversible aura pairs, personal constellations, familiar trips and night stalls.
