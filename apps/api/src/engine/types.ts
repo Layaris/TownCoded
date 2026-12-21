@@ -188,6 +188,7 @@ export interface AgentRow extends Row {
   outfit: string | null;
   head: string | null;
   accessory: string | null;
+  dusk: string | null;
   aura: string | null;
   trail: string | null;
   founder_no: number | null;

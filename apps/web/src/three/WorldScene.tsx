@@ -1,3 +1,4 @@
+import { IslandDragon } from './IslandDragon';
 import { PhotoCapture, type Pose, type WorldShutter } from './PhotoCapture';
 import { recordFrame } from '../renderStats';
 import { QuarterGardens } from './QuarterGardens';
@@ -362,6 +363,7 @@ function SceneContent({ world, shutter, pose, clockOffset, mode, framing, landma
       {full && <QuarterGardens plots={world.plots} season={snowy?'yuki':season} night={night} lite={lightweight}
         island={world.island.id} works={world.island.completed} cloudy={weather?.kind==='cloudy'}/>}
       <WaterWeather.Provider value={{rain:weather?.kind==='rain'||weather?.kind==='storm', fireworks:!calm && liveParties.length>0}}>
+      {full && detailedGraphics && <IslandDragon world={world} />}
       <Island
         fair={world.island.fair}
         residents={residents}

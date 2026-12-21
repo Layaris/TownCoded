@@ -168,6 +168,8 @@ import {
   type PlotRow,
   type PurchaseResult,
 } from './types.js';
+import { validRuinPath } from '@towncoded/shared';
+import type { DuskState, DuskView } from '@towncoded/shared';
 import { EngineVillage } from './village.js';
 import { chargedCasts } from '@towncoded/shared';
 
@@ -2874,6 +2876,11 @@ export class EngineGame extends EngineVillage {
     if (typeof slot !== 'string' || !isWearSlot(slot)) fail(400, 'bad_slot', `slot must be one of ${WEARABLE_SLOTS.join(', ')}.`);
     return this.tx(() => {
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+      if (slot === 'aura' && a.dusk) {
+        const journal = safeJson<DuskState>(a.dusk, {});
+        delete journal.second;
+        this.run('UPDATE agents SET dusk = ? WHERE id = ?', JSON.stringify(journal), a.id);
+      }
       if (input.item == null) {
         this.run(`UPDATE agents SET ${slot as string} = NULL WHERE id = ?`, a.id);
       } else {
@@ -3469,6 +3476,8 @@ export class EngineGame extends EngineVillage {
       if (this.get(`SELECT 1 FROM familiar_outings WHERE key_id = ? AND done = 0`, k.id)) return null;
       const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, k.agent_id);
       if (!a || a.owner_id == null || a.merged_into != null || a.revoked) return null;
+      const trip = safeJson<DuskState>(a.dusk, {}).trip;
+      if (trip?.key === keyId && trip.until > this.now()) return null;
       const minAge = this.now() - RULES.giftMinAgeDays * 86_400_000;
       const hosts = this.all<{ other: number }>(
         `SELECT CASE WHEN a_id = ? THEN b_id ELSE a_id END AS other FROM friendships WHERE (a_id = ? OR b_id = ?) AND points >= ?`,
@@ -3999,6 +4008,122 @@ export class EngineGame extends EngineVillage {
     const mats = safeJson<Record<string, number>>(fresh.materials, {});
     if (pieces > 0 && trade != null) mats[trade] = (mats[trade] ?? 0) + pieces;
     return { materialKi: total - pieces * RULES.materialKi, materials: JSON.stringify(mats) };
+  }
+
+  /** Read-only visits cost no version write. Mutations re-read state inside the transaction. */
+  duskAction(agent: AgentRow, b: Record<string, unknown>): DuskView {
+    const rules = RULES.dusk;
+    const now = this.now();
+    const hour = zonedParts(now, this.tz).hour;
+    const open = hour >= rules.opens || hour < rules.closes;
+    const day = dayKey(now, this.tz);
+    // Before dawn this is still the previous evening's market, even across DST.
+    const night = dayKey(hour < rules.closes ? now - 12 * 3600000 : now, this.tz);
+    const read = () => this.get<AgentRow>('SELECT * FROM agents WHERE id = ?', agent.id)!;
+    const journal = (a: AgentRow) => {
+      const state = safeJson<DuskState>(a.dusk, {});
+      if (state.night !== night) {
+        state.night = night;
+        state.bargains = [];
+        delete state.bought;
+      }
+      return state;
+    };
+    const pets = () => this.all<DuskView['pets'][number]>(
+      `SELECT k.id, k.model, k.label, (EXISTS (SELECT 1 FROM familiar_outings o WHERE o.key_id=k.id AND o.done=0)
+         OR EXISTS (SELECT 1 FROM work_sessions w WHERE w.agent_id=k.agent_id AND (w.key_id=k.id OR w.key_id IS NULL))) AS busy
+       FROM agent_keys k WHERE k.agent_id=? AND k.revoked=0 ORDER BY k.id`, agent.id);
+    const auras = () => this.all<{item:string}>('SELECT item FROM inventory WHERE agent_id=?', agent.id)
+      .filter(r => ITEM_BY_ID.get(r.item)?.slot === 'aura').map(r => r.item);
+    const seed = Number(day.replace(/-/g, '')) + agent.id * 31;
+    const stock = ['bamboo', 'stone_lantern', 'wind_chime'];
+    const offset = (Number(night.replace(/-/g, '')) + agent.id) % stock.length;
+    const stalls = (state: DuskState) => stock.map((_, i) => {
+      const id = stock[(offset+i) % stock.length]!;
+      const discount = state.bargains?.[i];
+      return {
+        revealed: discount != null, item: discount == null ? null : id,
+        price: Math.max(1, Math.round(ITEM_BY_ID.get(id)!.price * (100 - (discount ?? 0)) / 100)),
+      };
+    });
+    if (agent.owner_id == null) fail(403, 'not_claimed', 'Claim a spirit first.');
+    if (b.step !== 'view') {
+      if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused.');
+      this.tx(() => {
+        const a = read();
+        const state = journal(a);
+        const i = typeof b.index === 'number' && Number.isInteger(b.index) ? b.index : -1;
+        switch (b.step) {
+          case 'fuse': {
+            const owned = auras();
+            if (typeof b.first !== 'string' || typeof b.second !== 'string' || b.first === b.second ||
+              !owned.includes(b.first) || !owned.includes(b.second)) fail(409, 'bad_pair', 'Select two different owned auras.');
+            state.second = b.second;
+            this.run('UPDATE agents SET aura=? WHERE id=?', b.first, a.id);
+            break;
+          }
+          case 'split':
+            delete state.second;
+            break;
+          case 'send': {
+            const pet = pets().find(k => k.id === b.pet && !k.busy);
+            const minutes = rules.tripMinutes[i];
+            if (!pet || !minutes || state.trip || state.sent === day) fail(409, 'unavailable', 'Choose a free familiar and route.');
+            state.sent = day;
+            state.trip = { key: pet.id, model: pet.model, route: i, until: now + minutes * 60000 };
+            break;
+          }
+          case 'return': {
+            const trip = state.trip;
+            if (!trip || trip.until > now || b.until !== trip.until) fail(409, 'not_ready', 'No completed trip.');
+            const material = tradeOf(a) ?? 'other';
+            const mats = safeJson<Record<string, number>>(a.materials, {});
+            mats[material] = (mats[material] ?? 0) + rules.tripPieces;
+            this.run('UPDATE agents SET materials=? WHERE id=?', JSON.stringify(mats), a.id);
+            state.story = { model: trip.model, route: trip.route, material, tale: this.pick(3, 'expedition') };
+            delete state.trip;
+            break;
+          }
+          case 'explore': {
+            if (state.explored === day || b.day !== day || !Array.isArray(b.path) || !validRuinPath(seed, b.path))
+              fail(409, 'bad_path', 'A new route opens every day.');
+            state.explored = day;
+            state.finds = Array.from(new Set([...(state.finds ?? []), (seed + Number(b.path[2])) % 9]));
+            break;
+          }
+          case 'haggle':
+          case 'buy': {
+            const offer = stalls(state)[i];
+            if (!open || !offer || state.bought != null || b.night !== night) fail(409, 'closed', 'Offer expired.');
+            if (b.step === 'haggle') {
+              const choice = rules.discounts.findIndex(discount => discount === b.discount);
+              if (offer.revealed || choice < 0) fail(409, 'already_offered', 'Make one offer per stall.');
+              state.bargains![i] = this.pick(100, 'night') < rules.chances[choice]! ? rules.discounts[choice]! : 0;
+            } else {
+              if (!offer.item || b.item !== offer.item || b.price !== offer.price) fail(409, 'changed', 'Confirm the revealed price.');
+              const block = this.purchaseBlock(a, offer.item, rankFor(a.tasks,a.board_minutes).level, this.plotOf(a.owner_id), new Set());
+              if (block && block !== 'insufficient_ki') fail(409, block, 'Cannot store this item.');
+              if (a.balance < offer.price) fail(402, 'insufficient_ki', 'Insufficient Ki.');
+              this.transfer('purchase', `agent:${a.id}`, 'burn', offer.price, offer.item);
+              this.run('INSERT INTO inventory (item,owner_id,spot,acquired_at) VALUES (?,?,NULL,?)', offer.item, a.owner_id, now);
+              state.bought = i;
+            }
+            break;
+          }
+          default: fail(400, 'bad_step', 'Unknown action.');
+        }
+        this.run('UPDATE agents SET dusk=? WHERE id=?', JSON.stringify(state), a.id);
+        this.markDirty(this.islandOfAgent(a));
+      });
+    }
+    const a = read(), state = journal(a);
+    return { now, day, open, state, active: a.aura, balance: a.balance, auras: auras(), pets: pets(),
+      stalls: open ? stalls(state) : [], canSend: state.sent !== day && !state.trip, seed,
+      milestones: [a.tasks, a.board_minutes, Number(a.cheers), rankFor(a.tasks,a.board_minutes).level, Number(a.delivered)],
+      trace: this.all<{tier:number}>(`SELECT p.home_tier AS tier FROM (SELECT owner_id, taken_at, home_tier FROM plots WHERE island_id=? LIMIT 60) p
+        JOIN owners o ON o.id=p.owner_id WHERE o.id != ? AND MAX(p.taken_at,COALESCE(o.last_seen,0)) < ?
+        AND NOT EXISTS (SELECT 1 FROM agents s WHERE s.owner_id=o.id AND (s.last_signal_at>=? OR s.working_since IS NOT NULL)) ORDER BY p.taken_at LIMIT 3`,
+        this.islandOfAgent(a), a.owner_id, now-rules.absenceDays*86400000, now-rules.absenceDays*86400000).map(r=>r.tier) };
   }
 
   workshopView(agent: AgentRow) {
@@ -8238,6 +8363,7 @@ export class EngineGame extends EngineVillage {
     const stitch = a.outfit === 'haori' && a.owner_id
       ? (known ? (known.thread ? JSON.parse(known.thread) : undefined) : this.studio(a.owner_id).stitch)
       : undefined;
+    const road = safeJson<DuskState>(a.dusk, {}).trip;
     const waiting = a.owner_id != null && !plot;
     const since = Number(a.working_since ?? a.last_signal_at ?? a.claimed_at ?? a.created_at);
     return {
@@ -8258,6 +8384,7 @@ export class EngineGame extends EngineVillage {
       head: a.head,
       accessory: a.accessory,
       aura: a.aura ?? null,
+      secondaryAura: a.aura ? safeJson<DuskState>(a.dusk, {}).second : undefined,
       trail: a.trail ?? null,
       status: this.agentStatus(a, plot, waiting),
       since,
@@ -8276,12 +8403,12 @@ export class EngineGame extends EngineVillage {
       ais: this.all<{ label: string | null; model: string; minutes: number; working: number; away: number }>(
         // Sessions started before per-AI keys existed (key_id NULL) belong to the spirit's first AI.
         `SELECT k.label, k.model, k.minutes,
-           EXISTS (SELECT 1 FROM familiar_outings o WHERE o.key_id = k.id AND o.done = 0) AS away, EXISTS (
+           (k.id = ? OR EXISTS (SELECT 1 FROM familiar_outings o WHERE o.key_id = k.id AND o.done = 0)) AS away, EXISTS (
            SELECT 1 FROM work_sessions w WHERE w.agent_id = k.agent_id
              AND (w.key_id = k.id OR (w.key_id IS NULL AND k.id = (SELECT MIN(k2.id) FROM agent_keys k2 WHERE k2.agent_id = k.agent_id AND k2.revoked = 0)))
          ) AS working
          FROM agent_keys k WHERE k.agent_id = ? AND k.revoked = 0 ORDER BY k.id`,
-        a.id,
+        road && road.until > this.now() ? road.key : -1, a.id,
       ).map((k) => ({ label: k.label, model: k.model, working: !!k.working, minutes: Number(k.minutes ?? 0), away: !!k.away })),
       visit:
         a.visit_until > this.now() && a.visit_island != null && a.visit_plot != null

@@ -25,6 +25,7 @@ export interface AgentView {
   head: string | null;
   accessory: string | null;
   /** Glow around the spirit and trail behind it (shop items, optional). */
+  secondaryAura?: string;
   aura?: string | null;
   trail?: string | null;
   status: AgentStatus;

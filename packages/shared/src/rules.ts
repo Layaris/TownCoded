@@ -3,6 +3,10 @@
  * (display only). Changing a value here changes the game for everyone.
  */
 export const RULES = {
+  dusk: {
+    absenceDays: 14, tripMinutes: [30, 90, 180], tripPieces: 1,
+    opens: 20, closes: 5, discounts: [10, 25, 40], chances: [100, 65, 35],
+  },
   /** Ki earned per counted minute of work, before the season multiplier. */
   kiPerMinute: 1,
   /** A task shorter than this is not paid on its own: its time is banked and paid once the day's short tasks add up to this. */

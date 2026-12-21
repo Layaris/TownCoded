@@ -319,6 +319,11 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         </mesh>
       )}
       {rising && <Ceremony kind="rank" color={rank.color} />}
+      {agent.aura && agent.secondaryAura && (
+        <group rotation-y={Math.PI / 3} scale={[1.28, .76, 1.28]}>
+          <AuraTrail aura={agent.secondaryAura} walking={walking} preview={preview} />
+        </group>
+      )}
       {(agent.aura || agent.trail) && <AuraTrail aura={agent.aura} trail={agent.trail} walking={walking} preview={preview} />}
       {agent.stars > 0 && <Sparkles count={6 + Math.min(agent.stars, 10) * 2} scale={[1.4, 2.2, 1.4]} position={[0, 1.1, 0]} size={3} speed={0.3} color="#fff3a3" />}
       {selected && (

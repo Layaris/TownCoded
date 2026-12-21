@@ -70,7 +70,7 @@ const dragonFragment = `
   }
 `;
 
-function SkyDragon({ preview, still, walking }: { preview: boolean; still: boolean; walking: RefObject<boolean> }) {
+export function SkyDragon({ preview, still, walking }: { preview: boolean; still: boolean; walking: RefObject<boolean> }) {
   const dragon = useRef<Group>(null);
   const head = useRef<Group>(null);
   const models = trailDragon();

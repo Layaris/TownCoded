@@ -1,0 +1,45 @@
+.night-arch {
+  padding: clamp(10px, 3vw, 18px);
+  color: #fff3d6;
+  background: radial-gradient(ellipse at top right, #28565d, transparent 62%), #14243a;
+  border: 1px solid #bd975d;
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.night-arch nav, .night-arch .ruin-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 5px;
+}
+.night-arch fieldset { margin: 0; padding: 0; border: 0; min-width: 0 }
+.night-arch button {
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 8px;
+  min-height: 44px;
+  border: 1px solid #8dafac;
+  border-radius: 12px;
+  background: #1b4951;
+  color: #fffae8;
+  cursor: pointer;
+  margin: 2px;
+  max-width: 100%;
+}
+.night-arch button[aria-pressed=true] { color: #122938; background: #ffda95; opacity: 1 }
+.night-arch button:focus-visible { outline: 3px solid #ffda95; outline-offset: 1px }
+.night-arch button:disabled { cursor: default; opacity: .65 }
+.night-arch .night-head { display: flex; justify-content: space-between; align-items: center; margin-block: 10px; gap: 6px }
+.night-arch strong, .night-arch b { color: #ffda95 }
+.night-arch p { margin: 9px 0; color: #e6f3ed }
+.night-arch [role=alert] { color: #ffb9ac }
+.night-arch svg, .night-arch progress { display: block; width: 100%; accent-color: #ffcd7d }
+.night-arch svg { border-radius: 14px; background: linear-gradient(#192c4f,#37606c); margin-bottom: 12px }
+.night-arch .stall { padding: 12px; margin-top: 10px; border-radius: 10px; background: #ffffff0e; border-top: 4px solid #ce7064 }
+.night-arch .stall b { display: block; margin-bottom: 5px }
+.night-arch .relic { display: inline-block; padding: 5px 9px; border: 1px solid #b28965; border-radius: 14px; margin: 3px }
+@media (max-width: 430px) {
+  .night-arch nav { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
