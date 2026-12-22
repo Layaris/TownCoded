@@ -29,11 +29,10 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   `auraSfx.ts` (all synthesised; the hum lasts as long as the aura), poses in `fightPose.ts`, keys E/U and F/I, wheel button, RB and RT on the pad, two touch
   buttons. (3) `Sparring` uses all of it by level (`shoot`). Same strength for all. The key help is shown once more (`tc_fight_keys2`). Tuned with simulated
   duels only, never tried by two real people. Tests: `pvp.test.ts`, `allenamento.test.ts`.
-- **Light of the AIs, music that changes, champion of the month** (2026-12-22, owner's request, last group of "isola viva"). **Migration 72** (next free: 73): tables
-  `isle_months` (points of the games by month) and `statues` (winner of each month with the look of that day). (1) Light: `three/workLight.ts` (where the lights are, who
-  feels them: tested in Node) and `WorkLight.tsx` (one draw call for pools, sparks and the lanterns in the great tree). Numbers in `RULES.light`; off in runs, duels, games,
-  the sky course and on flying mounts. (2) Music: `score.ts` writes the notes (pure), `sound.ts` plays them; `setMood()` from the world page, `setPace()` from the walk.
-  Checked on spectrograms, never heard by a person. (3) Statue: `isleMonth()` in `engine/isle.ts` runs once a month in the tick, `StatueView` in the snapshot,
+- **Music that changes, champion of the month** (2026-12-22, owner's request, last group of "isola viva"). **Migration 72** (next free: 73): tables
+  `isle_months` (points of the games by month) and `statues` (winner of each month with the look of that day). The light of the AIs at work (circles, sparks, extra speed,
+  lamps in the great tree) was removed the same day: the owner found that it hid auras and clothes. Do not draw effects around spirits that they did not buy. (1) Music: `score.ts` writes the notes (pure), `sound.ts` plays them; `setMood()` from the world page, `setPace()` from the walk.
+  Checked on spectrograms, never heard by a person. (2) Statue: `isleMonth()` in `engine/isle.ts` runs once a month in the tick, `StatueView` in the snapshot,
   `Statue.tsx` + `statueShapes.ts` + `useStone()` in `OfudaRig.tsx` (the spirit merged into one mesh of stone; cubes from far away). A month without games keeps the last
   champion. Before the first one (1 January 2027) the crown waits on a cushion. Its place is `STATUE` in `ground.ts` and a circle of `ISLAND_SOLIDS`. Never tried on a real phone.
 - **Numbered catalogue of the graphics** (2026-12-22, owner's request). No migration, nothing changes in the game. `node scripts/catalogue/run.mjs <folder> <folder of the

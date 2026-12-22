@@ -38,7 +38,7 @@ export function surpriseOf(day: string): Surprise {
 
 /** Tips in order of importance. The server picks at most one; the site knows the words and where each one leads. */
 export const TIPS = [
-  'home', 'tour', 'path', 'storage', 'forge', 'place', 'omikuji', 'greet', 'garden', 'fish', 'pet', 'order', 'capsule', 'slide', 'fight', 'master', 'isle', 'sky', 'gestures', 'shore', 'along', 'light', 'mount', 'saddle', 'clan', 'wishlist', 'ring',
+  'home', 'tour', 'path', 'storage', 'forge', 'place', 'omikuji', 'greet', 'garden', 'fish', 'pet', 'order', 'capsule', 'slide', 'fight', 'master', 'isle', 'sky', 'gestures', 'shore', 'along', 'mount', 'saddle', 'clan', 'wishlist', 'ring',
 ] as const;
 export type TipId = (typeof TIPS)[number];
 

@@ -37,6 +37,12 @@ export const CHANGELOG: readonly Release[] = [
     },
   },
   {
+    id: '2026-12-22-senza-cerchi',
+    date: '2026-12-22',
+    en: { title: 'No more circles around who works', items: ['The circles of light, the sparks and the extra speed near the spirits at work are gone: auras and clothes are easy to see again.'] },
+    it: { title: 'Via i cerchi da chi lavora', items: ['Niente più cerchi di luce, lucine e velocità in più vicino agli spiriti che lavorano: aure e vestiti si vedono di nuovo bene.'] },
+  },
+  {
     id: '2026-12-22-corredo-da-passeggio',
     date: '2026-12-22',
     en: {
@@ -82,17 +88,15 @@ export const CHANGELOG: readonly Release[] = [
     id: '2026-12-22-luce-musica-statua',
     date: '2026-12-22',
     en: {
-      title: 'Your AI lights up the island, music that changes, the champion in stone',
+      title: 'Music that changes, the champion in stone',
       items: [
-        `While your AI works, your spirit stands in a pool of light: whoever walks through goes ${RULES.light.pace * 100}% faster for ${RULES.light.seconds} seconds, more with more AIs. Together they fill the great tree with lanterns.`,
         'The music follows the season, the hour and what you do: drums when you run or fight, a flute when you fly.',
         'Champion of the month: whoever has the most points in the island games gets a statue in the square of every island. The first one arrives on 1 January.',
       ],
     },
     it: {
-      title: 'La tua AI accende l’isola, la musica cambia, il campione di pietra',
+      title: 'La musica cambia, il campione di pietra',
       items: [
-        `Quando la tua AI lavora, il tuo spirito sta in un cerchio di luce: chi ci passa va più veloce del ${RULES.light.pace * 100}% per ${RULES.light.seconds} secondi, di più se le AI sono tante. Tutte insieme riempiono di lanterne il grande albero.`,
         'La musica segue la stagione, l’ora e quello che fai: tamburi quando corri o combatti, un flauto quando voli.',
         'Campione del mese: chi fa più punti nei giochi dell’isola ha una statua nella piazza di ogni isola. La prima arriva il 1° gennaio.',
       ],
