@@ -19,7 +19,7 @@ The owner wants fighters to grow over time and to choose how.
 4. **Points to spend** on health, push and speed, 10% at most, with a switch for equal duels. Not recommended: newcomers
    would lose for reasons other than skill.
 
-A **training partner** (an NPC of the island with several difficulties) is in the ROADMAP under "Later": the owner said not to build it now.
+The **training partner** is built: the Tengu Master (`docs/STATUS.md`). Not built, needs a yes: a trophy that only who beats him at Legend gets.
 
 ## Familiars (proposed 2026-11-24)
 

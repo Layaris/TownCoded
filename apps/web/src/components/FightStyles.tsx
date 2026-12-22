@@ -13,7 +13,8 @@ const ICONS: Record<FightStyle, ReactNode> = {
 };
 export const StyleIcon = ({ of }: { of: FightStyle }) => <svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[of]}</svg>;
 
-export const wearStyle = async (handle: string, style: FightStyle) => (await api.post<{ mine: FightGrowth }>('/session/act', { action: 'fight', handle, step: 'style', style })).mine;
+export const fightAct = <T,>(handle: string, body: Record<string, unknown>) => api.post<T>('/session/act', { action: 'fight', handle, ...body });
+export const wearStyle = async (handle: string, style: FightStyle) => (await fightAct<{ mine: FightGrowth }>(handle, { step: 'style', style })).mine;
 
 /** Level and how far the next one is. */
 export function Growth({ xp }: { xp: number }) {

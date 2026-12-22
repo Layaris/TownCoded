@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { seeded, type Shape } from '@towncoded/shared';
+import { tenguModel } from './masterShapes';
 import { pathDecor, pathHats } from './pathShapes';
 import { shoreDecor } from './shoreShapes';
 
@@ -598,6 +599,8 @@ export const clawModel = () => keep('claw', clawBits);
 export const oniModel = () => keep('oni', oniMask);
 export const crownModel = () => keep('crown', crownBits);
 export const hatModel = (id: string | null | undefined) => {
+  // Not an item: the face of the master of the duels.
+  if (id === 'master_tengu') return tenguModel();
   const bits = id ? hats[id] ?? pathHats[id] : null;
   return bits ? keep(id!, bits) : null;
 };

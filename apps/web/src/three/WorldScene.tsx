@@ -43,6 +43,8 @@ import { IslandFallback } from './IslandFallback';
 import { FarDetail } from './FarDetail';
 import { FramePace } from './FramePace';
 import { GraphicAsset } from './GraphicAssetBoundary';
+import { Master } from './Master';
+import { hasMaster } from './walkGround';
 
 export type IslandView = 'panorama' | 'houses';
 
@@ -489,6 +491,7 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
       {detailedGraphics && full && landmarkFocus && <MapFocus key={`${landmarkFocus.x}:${landmarkFocus.z}`}
         at={landmarkFocus} height={mapPlot ? [1.48, 1.95, 2.30, 3.21, 4.60][mapPlot.home] ?? 2.02 : 3.0}
         radius={mapPlot ? 2.39 : 1.38} night={night} />}
+      {full && hasMaster(world) && <Master now={now} walking={!!walk} contactShadow={detailedGraphics && lightweight} />}
       {full && <FightFx />}
       {full && <PlaygroundFx rings={world.island.rings ?? 0} toss={tossOf(season, snowy)} snowy={snowy} night={night} />}
       {full && <Prints night={night} snowy={snowy} land={shoreOf} themes={world.island.ringThemes} />}

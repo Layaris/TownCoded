@@ -32,6 +32,7 @@ export * from './ringThemes.js';
 export * from './styles.js';
 export * from './combat.js';
 export * from './fight.js';
+export * from './sparring.js';
 export * from './playground.js';
 export * from './skyway.js';
 export * from './together.js';

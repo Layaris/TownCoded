@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { ACTIONS, RULES, isDig, readHome, readStep, type FightGain, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
+import { ACTIONS, RULES, isDig, practiceLevel, readHome, readStep, type FightGain, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import type { Env } from './env.js';
 import { FightHall } from './fights.js';
@@ -57,6 +57,14 @@ export class World extends DurableObject<Env> {
       });
     },
     walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some(outside),
+    master: (i, handle, at) => this.send(`i:${i}`, JSON.stringify({ type: 'walk', handle, at })),
+    practiced: (o, level, won) => {
+      const before = this.engine.growthOf(o).xp;
+      const tokens = this.engine.practiceDone(o, level, won);
+      const now = this.engine.growthOf(o);
+      const news: FightGain = { type: 'fight_xp', ...now, gain: now.xp - before, practice: { level, won, tokens } };
+      this.send(`o:${o}`, JSON.stringify(news));
+    },
   });
   private readonly ground = new Playground({
     now: () => Date.now(),
@@ -1151,8 +1159,17 @@ export class World extends DurableObject<Env> {
           this.runFights();
           return ok(r);
         }
+        if (b.step === 'practice') {
+          const level = practiceLevel(b.level);
+          if (!level) throw new GameError(400, 'bad_level', 'level must be easy, medium, hard or legend.');
+          if (e.practiceView(me.ownerId).today) throw new GameError(409, 'practice_done', 'The master fights once a day. Come back tomorrow.');
+          if (this.ground.playing(me.ownerId)) throw new GameError(409, 'fight_busy', 'Finish your game first.');
+          this.fights.practice(me, level, this.together.spotOf(me.ownerId));
+          this.runFights();
+          return ok({ level }, 201);
+        }
         if (b.step === 'style') return ok({ mine: e.wearStyle(me.ownerId, b.style) });
-        throw new GameError(400, 'bad_step', 'step must be view, ask, yes, no or style.');
+        throw new GameError(400, 'bad_step', 'step must be view, ask, yes, no, practice or style.');
       }
       // Games on foot (tag, hide and seek, king of the hill, the ghost), tokens and the token shop.
       case 'isle': {

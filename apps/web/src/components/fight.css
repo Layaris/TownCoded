@@ -95,6 +95,19 @@
 .walk-hud .fight-close { position:absolute; top:8px; right:8px; padding:0; border-radius:50%; font-size:20px; }
 .walk-hud .fight-reload { min-height:38px; padding:5px 14px; font-size:13px; }
 
+.walk-hud .master-levels { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; padding:0; list-style:none; }
+.walk-hud .master-levels button { position:relative; display:grid; justify-items:start; gap:5px; width:100%; min-height:74px; padding:10px 12px; text-align:left; line-height:1.2; border-radius:14px; box-shadow:none; }
+.walk-hud .master-levels button:not(:disabled):hover { background:#ffdb93; color:#173541; }
+.walk-hud .master-levels button:disabled { opacity:.5; }
+.walk-hud .master-levels button[data-today] { opacity:1; border-color:#ffdb93; }
+.master-levels span { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 7px; width:auto; }
+.master-levels b { font-size:15.5px; }
+.master-levels i:not(.isle-coin) { font-size:10px; font-style:normal; letter-spacing:-2px; }
+.master-levels em { font-style:normal; font-weight:800; }
+.master-levels small { margin-left:4px; font-weight:600; opacity:.85; }
+.master-levels u { position:absolute; top:7px; right:10px; color:#8fe08a; font-weight:900; text-decoration:none; }
+.fight-panel .master-done { color:#ffdb93; font-weight:700; }
+
 .fight-call { position:fixed; z-index:70; top:max(74px,calc(env(safe-area-inset-top) + 66px)); left:50%; width:min(400px,calc(100vw - 24px)); padding:16px 18px; color:#fff6d8; text-align:center; background:#7a2230f5; border:2px solid #ffda99; border-radius:20px; box-shadow:0 12px 40px #0c233990; transform:translateX(-50%); animation:fight-call .5s cubic-bezier(.2,1.5,.4,1) both; }
 @keyframes fight-call { from { opacity:0; transform:translate(-50%,-40px) scale(.9); } }
 .fight-call b { font-size:18px; }
