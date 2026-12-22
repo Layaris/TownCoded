@@ -454,7 +454,7 @@ export function isleSound(kind: 'toss' | 'splat' | 'tag' | 'found' | 'wrong' | '
 }
 
 /** Over the island: mushrooms, winds, steps that give way, lanterns that light up and the bell on top. */
-export function skySound(kind: 'boing' | 'wind' | 'crack' | 'lantern' | 'fall' | 'bell' | 'roof' | 'start' | 'ring' | 'goal' | 'put' | 'take', near = 1): void {
+export function skySound(kind: 'boing' | 'wind' | 'crack' | 'lantern' | 'fall' | 'bell' | 'roof' | 'start' | 'ring' | 'goal' | 'put' | 'take' | 'light', near = 1): void {
   if (near < 0.05 || !sfxOn()) return;
   const a = audio();
   if (!a) return;
@@ -493,6 +493,9 @@ export function skySound(kind: 'boing' | 'wind' | 'crack' | 'lantern' | 'fall' |
       return tone(a, 660 * v, t + 0.05, 0.16, 0.07 * near, 'sine');
     case 'take':
       return tone(a, 420 * v, t, 0.16, 0.1 * near, 'triangle', 160);
+    case 'light':
+      noise(a, t, 0.5, 0.04 * near, 2400, 6500);
+      return [N.a5, N.d6, 1567.98].forEach((f, i) => tone(a, f, t + i * 0.07, 0.6, 0.05 * near, 'sine'));
     case 'start':
       return [N.d5, N.a5].forEach((f, i) => tone(a, f, t + i * 0.1, 0.35, 0.1 * near));
     case 'bell':

@@ -20,7 +20,9 @@ import { aimPiece, comeBack, course, followCourse, useCourses, type CourseEvent 
 import { kept, leaveCompany, load } from './company';
 import { lines } from './shore';
 import { carrierOf, onTogether } from './together';
+import { lit, warm } from './workLight';
 import { reached, reaching } from '../reach';
+import { setPace } from '../sound';
 
 export interface WalkSetup {
   handle: string;
@@ -122,6 +124,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     putWalker(handle, b);
     return () => {
       dropWalker(handle);
+      setPace('still', true);
       leaveCompany();
       camera.position.copy(before.position);
       camera.quaternion.copy(before.quaternion);
@@ -254,6 +257,15 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     if (standing.current?.from !== solids || standing.current.rock !== skies.rock) standing.current = { from: solids, rock: skies.rock, all: [...solids, skies.rock] };
     const stones = aloft.away ? solids : standing.current.all;
     b.slow = duel || hill ? legs() : (game?.g.kind === 'tag' || game?.g.kind === 'bomb') && game.g.it === game.me ? RULES.isle[game.g.kind].pace : b.cloud && steed ? 1 : load(handle);
+    // The light of who works makes the feet lighter; where everyone is equal it is as if it were not there.
+    if (aloft.away || climbing) lit.left = 0;
+    else {
+      if (warm(b.x, b.y, b.z, dt)) skySound('light');
+      if (lit.left > 0 && !flies) {
+        b.slow *= 1 + lit.more;
+        if (b.speed > 2 && b.grounded && Math.random() < dt * 9) flakes('twinkle', 1, b.x, b.y + 0.15, b.z, 0.3, 0.5);
+      }
+    }
     b.crouch = s.crouch && (!b.cloud || !!flies);
     b.lift = s.lift && !still;
     if (duel || game || run || played) s.sit = null;
@@ -314,6 +326,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       if (run && time >= run.start) race(run, b, time);
     }
     s.jump = false;
+    setPace(run || duel || game || racing ? 'run' : b.wind || b.glide || b.y > 2.6 ? 'fly' : b.speed > 2 ? 'walk' : 'still');
     // Hands up: the eyes stay on the other one.
     if (foeAt && b.y > -0.3 && !(b.hurt && b.hurt > 0) && !b.slide && act && act.m !== 'win') b.yaw = turn(b.yaw, Math.atan2(foeAt.x - b.x, foeAt.z - b.z), Math.min(1, dt * 22));
 

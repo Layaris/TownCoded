@@ -35,7 +35,7 @@ import { RankGrid } from '../components/Ranks';
 import { enrich, RARITY } from '../components/feed';
 import { nightAmount } from '../three/Atmosphere';
 import { previewHour, previewWeatherKind, skyHour, useViewerSky } from '../viewerSky';
-import { setSoundPref, soundPref, startAmbient, stopAmbient } from '../sound';
+import { setMood, setSoundPref, soundPref, startAmbient, stopAmbient } from '../sound';
 
 const SkyGames = lazy(() => import('../three/SkyGames'));
 const WalkHud = lazy(() => import('../components/WalkHud'));
@@ -305,6 +305,7 @@ export default function WorldPage({ island }: { island: number }) {
   const overrideHour = previewHour(preview);
   const hour = overrideHour ?? skyHour(serverNow, sky.mode);
   const night = nightAmount(hour);
+  setMood({ season: world.season.theme, hour });
   const phase = night >= 1 ? t.world.night : night <= 0 ? t.world.day : hour < 12 ? t.world.dawn : t.world.dusk;
   const clockTime = overrideHour === undefined ? serverNow : Math.round(overrideHour * 60) * 60_000;
   const clock = new Intl.DateTimeFormat(lang, {

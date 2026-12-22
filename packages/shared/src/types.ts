@@ -157,12 +157,21 @@ export interface IslandView {
   ascension: number;
   /** A surprise event happening on this island right now. */
   event?: IslandEvent | null;
+  statue?: StatueView;
   /** Clans that won last week's clan war and have members living here: their banners fly on the island. */
   banners?: { tag: string; color: string; emblem: string }[];
   /** Wish lanterns floating now (ids only: the wishes are served to signed-in humans, never in this snapshot). */
   lanterns?: { id: number; at: number }[];
   /** Familiars visiting homes on this island right now. */
   familiarGuests?: FamiliarGuest[];
+}
+
+/** The stone champion in the square: who won the games of a month, as they looked that day. */
+export interface StatueView {
+  /** The month played now, `YYYY-MM`, and who leads it. */
+  month: string;
+  lead: { handle: string; name: string; points: number } | null;
+  champion: { month: string; handle: string; name: string; points: number; look: Look; outfit: string | null; head: string | null } | null;
 }
 
 export interface IslandEvent {

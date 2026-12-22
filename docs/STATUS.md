@@ -15,6 +15,13 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   things, rim of the sky. (4) `Grass.tsx`: instanced grass in the wind that bends under who walks; `grassMask.ts` says where it grows. (5) Rings without a
   theme take the lawn of the season. Draw calls as before (788 at noon, budget 1200; phone 486, budget 600), triangles within a few percent.
   Tests: `apps/web/test/skyLight.test.ts`. Never tried on a real phone. Not built yet: glow around the lights, only for high quality.
+- **Light of the AIs, music that changes, champion of the month** (2026-12-22, owner's request, last group of "isola viva"). **Migration 72** (next free: 73): tables
+  `isle_months` (points of the games by month) and `statues` (winner of each month with the look of that day). (1) Light: `three/workLight.ts` (where the lights are, who
+  feels them: tested in Node) and `WorkLight.tsx` (one draw call for pools, sparks and the lanterns in the great tree). Numbers in `RULES.light`; off in runs, duels, games,
+  the sky course and on flying mounts. (2) Music: `score.ts` writes the notes (pure), `sound.ts` plays them; `setMood()` from the world page, `setPace()` from the walk.
+  Checked on spectrograms, never heard by a person. (3) Statue: `isleMonth()` in `engine/isle.ts` runs once a month in the tick, `StatueView` in the snapshot,
+  `Statue.tsx` + `statueShapes.ts` + `useStone()` in `OfudaRig.tsx` (the spirit merged into one mesh of stone; cubes from far away). A month without games keeps the last
+  champion. Before the first one (1 January 2027) the crown waits on a cushion. Its place is `STATUE` in `ground.ts` and a circle of `ISLAND_SOLIDS`. Never tried on a real phone.
 - **Numbered catalogue of the graphics** (2026-12-22, owner's request). No migration, nothing changes in the game. `node scripts/catalogue/run.mjs <folder> <folder of the
   scenes> [--draft]` photographs every model, page and hour of the day and lays out a PDF with a number on each thing, plus `elenco.json` (number → name and source).
   (1) `list.mjs` is the list: items, homes, pets, familiars and mounts come from the catalog by themselves; new shapes drawn in code, places and sounds are added there by hand

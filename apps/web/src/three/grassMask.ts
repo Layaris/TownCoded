@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { PlotView, RingTheme } from '@towncoded/shared';
+import { STATUE, type PlotView, type RingTheme } from '@towncoded/shared';
 import { ISLAND_R, PLOT_HALF, PLOT_RING_R, RINGS, WORK_PLACES, islandReach, plotPlacement, ringSpot, shoreline } from './layout';
 import { DECOR_SPOTS } from './models';
 import { seeded } from './voxel';
@@ -81,6 +81,7 @@ export function grassMask(seed: string, plots: readonly PlotView[], works: reado
     ctx.restore();
   }
   for (const id of works) { const at = WORK_PLACES[id]; if (at && !at.y) disc(at.x, at.z, id === 'well' || id === 'notice_board' ? 1.05 : 2.3); }
+  disc(STATUE.x, STATUE.z, 1);
   // The springs of the two waterfalls.
   const edge = rings ? RINGS[Math.min(rings, RINGS.length) - 1]!.outer : ISLAND_R;
   for (const [angle, r] of [[.57, 2.5], [3.98, 1.7]] as const) disc(Math.sin(angle) * (edge - 1.4), Math.cos(angle) * (edge - 1.4), r);

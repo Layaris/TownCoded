@@ -1,0 +1,117 @@
+import type { SeasonTheme } from '@towncoded/shared';
+
+/**
+ * What the music of the island plays: pure numbers, no sound. The season gives the scale and the melody, the hour of the
+ * sky says how many notes and how bright, and who walks, runs or flies adds a layer on top (see sound.ts).
+ */
+export type Pace = 'still' | 'walk' | 'run' | 'fly';
+export type Hour = 'dawn' | 'day' | 'dusk' | 'night';
+export interface Mood {
+  season: SeasonTheme;
+  /** Hour of the sky of who listens, 0 to 24. */
+  hour: number;
+}
+export interface Note {
+  /** Step of the bar, 0 to 15. */
+  at: number;
+  freq: number;
+  gain: number;
+  pan: number;
+}
+
+export const STEPS = 16;
+/** Seconds of a step: a bar is the 4.6 seconds the island has always breathed with. */
+export const STEP_S = 0.29;
+/** Semitones over D. Never the notes that would clash with the drone (D and A). */
+export const SCALES: Record<SeasonTheme, readonly number[]> = {
+  sakura: [0, 2, 5, 7, 9],
+  matsuri: [0, 2, 4, 7, 9],
+  momiji: [0, 1, 5, 7, 8],
+  yuki: [0, 3, 5, 7, 10],
+};
+/** Four phrases for each season: [step, degree of the scale] with 5 for the octave above. */
+const PHRASES: Record<SeasonTheme, readonly (readonly (readonly [number, number])[])[]> = {
+  sakura: [
+    [[0, 0], [2, 2], [4, 3], [7, 4], [10, 3]],
+    [[0, 5], [3, 4], [5, 3], [8, 2], [11, 3]],
+    [[0, 2], [2, 3], [4, 4], [6, 5], [10, 6]],
+    [[0, 4], [3, 3], [6, 1], [9, 0]],
+  ],
+  matsuri: [
+    [[0, 0], [2, 1], [3, 2], [6, 3], [8, 4], [11, 3]],
+    [[0, 5], [2, 4], [4, 3], [6, 4], [8, 2], [12, 1]],
+    [[0, 3], [1, 4], [3, 5], [6, 6], [8, 5], [11, 4]],
+    [[0, 4], [2, 3], [4, 2], [7, 1], [10, 0]],
+  ],
+  momiji: [
+    [[0, 0], [2, 3], [4, 2], [7, 0]],
+    [[0, 2], [2, 4], [4, 3], [7, 2]],
+    [[0, 3], [2, 5], [4, 4], [7, 3]],
+    [[0, 4], [2, 2], [4, 1], [7, 0]],
+  ],
+  yuki: [
+    [[0, 0], [5, 3], [9, 4]],
+    [[0, 5], [6, 4], [10, 2]],
+    [[0, 3], [4, 4], [10, 6]],
+    [[0, 2], [6, 1], [11, 0]],
+  ],
+};
+/** Long notes of the flute heard in flight, over the phrases above. */
+const FLUTE: readonly (readonly [number, number, number][])[] = [
+  [[0, 5, 7], [8, 7, 6]],
+  [[2, 8, 9]],
+  [[0, 7, 5], [6, 6, 8]],
+  [[1, 5, 10]],
+];
+
+export function hourOf(hour: number): Hour {
+  if (hour >= 5 && hour < 9) return 'dawn';
+  if (hour >= 9 && hour < 17.5) return 'day';
+  return hour >= 17.5 && hour < 21.5 ? 'dusk' : 'night';
+}
+const D4 = 293.665;
+/** The note of a degree of the scale; degrees past the last go up an octave. */
+export const pitch = (season: SeasonTheme, degree: number, octave = 0) => {
+  const scale = SCALES[season], turns = Math.floor(degree / scale.length);
+  return D4 * 2 ** ((scale[degree - turns * scale.length]! + 12 * (turns + octave)) / 12);
+};
+
+/** The melody of one bar. */
+export function melody(bar: number, { season, hour }: Mood): Note[] {
+  const phrase = PHRASES[season][bar % 4]!, time = hourOf(hour);
+  const out: Note[] = [];
+  phrase.forEach(([at, degree], i) => {
+    // At night only the notes that count are left, and every other bar rests its tail.
+    if (time === 'night' && i % 2) return;
+    const pan = i % 2 ? 0.24 : -0.24;
+    out.push({ at, freq: pitch(season, degree, time === 'dusk' && season !== 'yuki' ? -1 : 0), gain: (i ? 0.075 : 0.1) * (time === 'night' ? 0.8 : 1), pan });
+    // A drop an octave above, as an echo from the other side.
+    if (i === 2) out.push({ at: at + 1, freq: pitch(season, degree, 1), gain: 0.018, pan: -0.4 });
+  });
+  // The first light goes up the scale, softly; the evening answers from below.
+  if (time === 'dawn') for (let i = 0; i < 5; i++) out.push({ at: 11 + i, freq: pitch(season, i + (bar % 2), 1), gain: 0.012 + i * 0.003, pan: -0.5 + i * 0.25 });
+  if (time === 'dusk') for (const at of [0, 8]) out.push({ at, freq: pitch(season, at ? 3 : 0, -2), gain: 0.09, pan: 0 });
+  return out;
+}
+
+export type Drum = 'big' | 'small' | 'wood' | 'shake';
+/** The drums under the steps: a hint of them on a walk, all of them in a race, a duel or a game. */
+export function drums(bar: number, pace: Pace): { at: number; hit: Drum; gain: number }[] {
+  if (pace === 'still' || pace === 'fly') return [];
+  const out: { at: number; hit: Drum; gain: number }[] = [];
+  if (pace === 'walk') {
+    for (const at of [2, 6, 10, 14]) out.push({ at, hit: 'shake', gain: at % 4 ? 0.5 : 0.8 });
+    for (const at of bar % 2 ? [0, 7] : [0, 8]) out.push({ at, hit: 'big', gain: 0.45 });
+    return out;
+  }
+  for (const at of [0, 3, 6, 8, 11, 14]) out.push({ at, hit: 'big', gain: at % 8 ? 0.7 : 1 });
+  for (const at of [2, 5, 10, 13]) out.push({ at, hit: 'small', gain: 0.6 });
+  for (let at = 0; at < STEPS; at++) out.push({ at, hit: 'shake', gain: at % 2 ? 0.45 : 0.7 });
+  // The last bar of four rolls into the next one.
+  if (bar % 4 === 3) for (const at of [12, 12.5, 13, 13.5, 14, 14.5, 15, 15.5]) out.push({ at, hit: 'wood', gain: 0.25 + (at - 12) * 0.14 });
+  else out.push({ at: 4, hit: 'wood', gain: 0.5 }, { at: 12, hit: 'wood', gain: 0.6 });
+  return out;
+}
+
+export const flute = (bar: number, season: SeasonTheme): { at: number; steps: number; freq: number }[] =>
+  FLUTE[bar % 4]!.map(([at, degree, steps]) => ({ at, steps, freq: pitch(season, degree) }));
