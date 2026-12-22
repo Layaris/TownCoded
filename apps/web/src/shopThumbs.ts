@@ -7,6 +7,6 @@ const revised = new Set(['home_hut', 'home_minka', 'home_machiya', 'home_pagoda'
 export function shopThumbPath(id: string): string {
   if (id === 'home_hut') return '/assets/anteprime-negozio-v1/home_hut-v3.png';
   if (id === 'ltd_nishijin_loom') return '/assets/anteprime-negozio-v1/ltd_nishijin_loom-v3.png';
-  const version = id.startsWith('aura_') || id.startsWith('trail_') ? '-v4' : id.startsWith('lion_snow') ? '-v3' : revised.has(id) ? '-v2' : '';
+  const version = id.startsWith('aura_') || id.startsWith('trail_') ? '-v5' : id.startsWith('lion_snow') ? '-v3' : revised.has(id) ? '-v2' : '';
   return `/assets/anteprime-negozio-v1/${id}${version}.png`;
 }
