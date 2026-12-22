@@ -3,7 +3,6 @@ import { DOJO, FALLS, GRAVITY, RULES, anglingSpot, baitStall, landOf, polar, rin
 import { FAIR_Z, MEMORY_STONE, RINGS, WORK_PLACES, plotToWorld, ringSpot, stableLocal, treeSpots, workPlace } from './layout';
 import type { Walk } from './walkers';
 import { restDoors, usableDoors, type Seat } from './places';
-import { reel, type Rope } from './grapple';
 
 // ---------------------------------------------------------------------------
 // The ground
@@ -70,7 +69,7 @@ export const landUnder = (world: WorldSnapshot) => landOf(world.island.id, world
 /** Places that open something when the spirit stands near them. */
 export interface Door {
   id: string;
-  kind: 'home' | 'games' | 'fish' | 'omikuji' | 'garden' | 'stable' | 'master' | 'sit' | 'use' | 'cast';
+  kind: 'home' | 'games' | 'fish' | 'omikuji' | 'garden' | 'stable' | 'master' | 'sit' | 'use' | 'cast' | 'course';
   /** Whose home it is. */
   handle?: string;
   x: number;
@@ -135,9 +134,8 @@ export interface Steering {
   /** Throw something ahead: a snowball, petals. */
   toss: boolean;
   onToss?: () => void;
-  /** Throw the grappling hook at the hold in sight; told when there is one. */
-  hook?: boolean;
-  onHold?: (there: boolean) => void;
+  /** Back to the last firm place of a player's course. */
+  back?: boolean;
   /** The jump key is held: an umbrella opens on the way down. */
   lift: boolean;
   /** The human called the flying cloud. */
@@ -215,11 +213,6 @@ export interface Body extends Walk {
   on?: Floor | null;
   /** The wind that carries it, and how far along (0 to 1). */
   wind?: { way: Wind; k: number } | null;
-  /** The rope that pulls it, and the seconds before the next throw. */
-  hook?: Rope | null;
-  calmHook?: number;
-  /** Seconds of flight after a throw of the hook, when the air holds back less. */
-  fling?: number;
   /** Seconds before a wind can take it again. */
   calm?: number;
   /** Seconds left to jump after walking off an edge, and seconds a jump pressed too early still counts. */
@@ -250,7 +243,7 @@ export interface Sky {
   floors: Floor[];
   winds: Wind[];
 }
-export type StepEvent = 'jump' | 'land' | 'lost' | 'spring' | 'wind' | 'roof' | 'fling' | null;
+export type StepEvent = 'jump' | 'land' | 'lost' | 'spring' | 'wind' | 'roof' | null;
 /** How far past the edge a foot still holds. */
 const EDGE = 0.14;
 const over = (f: Floor, b: { x: number; z: number }) => !f.gone && Math.hypot(b.x - f.x, b.z - f.z) < f.r + EDGE;
@@ -291,17 +284,13 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
   if (!sky) {
     // A run or a duel begins: whatever held it up is not there any more.
     if (b.on) b.grounded = false;
-    b.wind = b.on = b.hook = null;
-  } else if (b.hook && !(b.hurt! > 0)) return reel(b, jump, dt);
-  else if (b.wind) return drift(b, b.wind, jump, dt);
+    b.wind = b.on = null;
+  } else if (b.wind) return drift(b, b.wind, jump, dt);
   if (!b.grounded) b.on = null;
-  b.hook = null;
-  b.calmHook = Math.max(0, (b.calmHook ?? 0) - dt);
-  b.fling = b.grounded ? 0 : Math.max(0, (b.fling ?? 0) - dt);
   const hurt = (b.hurt ?? 0) > 0;
   b.hurt = Math.max(0, (b.hurt ?? 0) - dt);
   if (hurt) [wish, jump] = [STILL, false];
-  const grip = Math.min(1, dt * (hurt ? RULES.fight.drag : b.grounded ? 14 : b.fling ? 1.1 : 5));
+  const grip = Math.min(1, dt * (hurt ? RULES.fight.drag : b.grounded ? 14 : 5));
   const pace = RULES.stroll.speed * gear.speed * (b.crouch ? RULES.stroll.crouch : 1) * (b.slow ?? 1);
   const from = { x: b.x, z: b.z };
   b.rest = Math.max(0, (b.rest ?? 0) - dt);

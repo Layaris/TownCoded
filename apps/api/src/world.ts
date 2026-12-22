@@ -1133,6 +1133,24 @@ export class World extends DurableObject<Env> {
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can climb over the island.');
         this.limit(`climb:${a.id}`, 30, 60_000);
         return ok(b.step === 'finish' ? e.climbFinish(a, b.week, b.ms, b.trace) : e.climbView(a));
+      // Courses built by the players of the island.
+      case 'course':
+        if (!human) throw new GameError(403, 'humans_only', 'Only your human can build and run on the island.');
+        this.limit(`course:${a.id}`, 40, 60_000);
+        switch (b.step) {
+          case 'list':
+            return ok(e.courseList(a));
+          case 'get':
+            return ok(e.courseView(a, b.course));
+          case 'save':
+            this.limit(`course-save:${a.id}`, 12, 3_600_000);
+            return ok(e.courseSave(a, b.pieces, b.ms, b.trace), 201);
+          case 'finish':
+            return ok(e.courseFinish(a, b.course, b.version, b.ms, b.trace));
+          case 'remove':
+            return ok(e.courseRemove(a));
+        }
+        throw new GameError(400, 'bad_step', 'Unknown step.');
       // Duels on foot: challenge someone of the same island, answer, and the ranking of the week.
       case 'fight': {
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can fight on the island.');
