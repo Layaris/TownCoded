@@ -15,6 +15,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-iphone-schermo-notifiche',
+    date: '2026-12-22',
+    en: {
+      title: 'iPhone: full screen and notifications',
+      items: [
+        'The app on the Home Screen has no more empty strips above the bar and below the island. Walking, photos and sky games now fill the whole screen.',
+        'Up close, the dragon no longer flies in front of the island.',
+        'Notifications that had stopped turn on again by themselves when you open the app. In “My spirits”, the Notifications panel has a “Send a test” button.',
+      ],
+    },
+    it: {
+      title: 'iPhone: schermo pieno e notifiche',
+      items: [
+        'L’app sulla schermata Home non ha più fasce vuote sopra la barra e sotto l’isola. Cammina, foto e giochi del cielo ora riempiono tutto lo schermo.',
+        'Da vicino il drago non passa più davanti all’isola.',
+        'Le notifiche che si erano fermate si riattivano da sole quando apri l’app. In “I miei spiriti”, nel riquadro Notifiche, c’è il tasto “Manda una prova”.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-cavalcature',
     date: '2026-12-22',
     en: {

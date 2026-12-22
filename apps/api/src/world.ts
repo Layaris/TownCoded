@@ -470,6 +470,7 @@ export class World extends DurableObject<Env> {
     // The only async read: the public push key, made once on first use when no VAPID secrets are set.
     if (op === 'vapidKey') return { status: 200, body: { key: (await this.vapid()).pub } };
     try {
+      if (op === 'pushTest') return { status: 200, body: await this.pushTest(cx) };
       const result = this.dispatch(op, cx, body);
       await this.scheduleBroadcast();
       return result;
@@ -485,6 +486,26 @@ export class World extends DurableObject<Env> {
       }
       return { status: 500, body: { error: 'internal', message: 'Something went wrong in the spirit world.' } };
     }
+  }
+
+  /** Humans who just asked for a test: the notice their phone comes to read says so. */
+  private pushTests = new Map<number, number>();
+
+  /** A real ping to every device of this human. The answer counts the ones the push services took. */
+  private async pushTest(cx: CallContext): Promise<{ sent: number; failed: number }> {
+    const owner = this.owner(cx);
+    this.limit(`push-test:${owner}`, 5, 600_000);
+    const keys = await this.vapid();
+    this.pushTests.set(owner, Date.now());
+    let sent = 0;
+    let failed = 0;
+    for (const endpoint of this.engine.pushEndpoints([owner])) {
+      const status = await sendPing(endpoint, keys, this.env).catch(() => 0);
+      if (status >= 200 && status < 300) sent++;
+      else failed++;
+      if (status === 404 || status === 410) this.engine.removePush(null, endpoint);
+    }
+    return { sent, failed };
   }
 
   private vapidKeys: VapidKeys | null = null;
@@ -663,7 +684,7 @@ export class World extends DurableObject<Env> {
       case 'follow':
         return ok(e.follow(this.owner(cx), b.handle, b.on !== false));
       case 'notices':
-        return ok(e.notices(this.owner(cx)));
+        return ok({ ...e.notices(this.owner(cx)), ...(Date.now() - (this.pushTests.get(this.owner(cx)) ?? 0) < 60_000 && { test: true }) });
       case 'gameAlerts':
         return ok(e.gameAlerts(this.owner(cx)));
       case 'noticesRead':

@@ -5,38 +5,8 @@ import { timeAgo, useLang } from '../i18n';
 import { enrich } from './feed';
 import type { GuideTools } from './Guide';
 import { NOTICE_DEFAULTS, NOTICE_PREFS, type NoticePref } from '@towncoded/shared';
-import { canPromptInstall, isIos, isStandalone, onInstallChange, promptInstall, registerSw } from '../pwa';
-
-/** The endpoint the server last accepted: a browser subscription alone (the server call failed) is not "on". */
-const PUSH_OK_KEY = 'tc_push_registered';
-function pushRegistered(endpoint: string): boolean {
-  try {
-    return localStorage.getItem(PUSH_OK_KEY) === endpoint;
-  } catch {
-    // No storage (private window): trust the subscription, as before.
-    return true;
-  }
-}
-function pushRegisteredUnknown(): boolean {
-  try {
-    return localStorage.getItem(PUSH_OK_KEY) == null;
-  } catch {
-    return false;
-  }
-}
-function setPushRegistered(endpoint: string | null): void {
-  try {
-    localStorage.setItem(PUSH_OK_KEY, endpoint ?? '');
-  } catch {
-    // storage unavailable: the state is read again from the subscription next time
-  }
-}
-
-function urlB64ToUint8(b64: string): Uint8Array<ArrayBuffer> {
-  const pad = '='.repeat((4 - (b64.length % 4)) % 4);
-  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
-  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
-}
+import { canPromptInstall, isIos, isStandalone, onInstallChange, promptInstall } from '../pwa';
+import { healPush, pushSupported, subscribePush, unsubscribePush } from '../push';
 
 /**
  * In-app notifications, plus optional browser push (opt-in, off by default), the "an AI finished a task"
@@ -65,27 +35,17 @@ export function Inbox({ tools, config, notifyTasks: notifyInit = false, prefs: p
 
   useEffect(() => {
     void load();
-    navigator.serviceWorker?.getRegistration().then(async (reg) => {
-      const sub = reg ? await reg.pushManager.getSubscription() : null;
-      if (!sub) return;
-      // Shown as on only once the server took it: otherwise "Enable" sends the same subscription again.
-      if (pushRegistered(sub.endpoint)) return setPush('on');
-      // Turned on before this check existed (nothing saved yet): confirm it with the server once.
-      if (pushRegisteredUnknown())
-        await api
-          .post('/session/push', { endpoint: sub.endpoint })
-          .then(() => {
-            setPushRegistered(sub.endpoint);
-            setPush('on');
-          })
-          .catch(() => setPushRegistered(''));
-    });
   }, []);
+  // Shown as on only once this device's subscription is in place and the server has it.
+  useEffect(() => {
+    if (!config) return;
+    void healPush(lang, config, true).then((on) => on && setPush('on'));
+  }, [config, lang]);
 
   const enablePush = async () => {
     setMsg(null);
     if (iosNeedsHome) return setMsg(t.inbox.iosHome);
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return setMsg(t.inbox.pushUnsupported);
+    if (!pushSupported()) return setMsg(t.inbox.pushUnsupported);
     if (!config?.vapidPublicKey) return setMsg(t.inbox.pushNotConfigured);
     setPush('busy');
     try {
@@ -93,10 +53,7 @@ export function Inbox({ tools, config, notifyTasks: notifyInit = false, prefs: p
         setPush('off');
         return setMsg(t.inbox.pushDenied);
       }
-      const reg = (await registerSw(lang)) ?? (await navigator.serviceWorker.register('/sw.js'));
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(config.vapidPublicKey) });
-      await api.post('/session/push', { endpoint: sub.endpoint });
-      setPushRegistered(sub.endpoint);
+      await subscribePush(lang, config.vapidPublicKey);
       setPush('on');
       // Turning notifications on is the moment to offer the most useful one.
       if (!notifyTasks) await toggleTasks(true);
@@ -115,14 +72,20 @@ export function Inbox({ tools, config, notifyTasks: notifyInit = false, prefs: p
       setMsg(t.common.error);
     }
   };
-  const disablePush = async () => {
-    const reg = await navigator.serviceWorker?.getRegistration();
-    const sub = await reg?.pushManager.getSubscription();
-    if (sub) {
-      await api.post('/session/push/remove', { endpoint: sub.endpoint }).catch(() => undefined);
-      await sub.unsubscribe();
+  /** A real ping through Apple, Google or Mozilla: the answer says whether it left, the phone shows whether it arrived. */
+  const testPush = async () => {
+    setMsg(t.inbox.testing);
+    try {
+      await healPush(lang, config, true);
+      const r = await api.post<{ sent: number; failed: number }>('/session/push/test');
+      setMsg(r.sent ? t.inbox.testSent : t.inbox.testFailed);
+    } catch {
+      setMsg(t.common.error);
     }
-    setPushRegistered(null);
+  };
+  const disablePush = async () => {
+    await unsubscribePush().catch(() => undefined);
+    setMsg(null);
     setPush('off');
   };
 
@@ -138,6 +101,7 @@ export function Inbox({ tools, config, notifyTasks: notifyInit = false, prefs: p
               {t.inbox.markRead}
             </button>
           )}
+          {push === 'on' && <button className="btn small" onClick={() => void testPush()}>{t.inbox.test}</button>}
           <button className="btn small" disabled={push === 'busy'} onClick={push === 'on' ? disablePush : enablePush}>
             {push === 'on' ? t.inbox.pushOff : t.inbox.pushOn}
           </button>

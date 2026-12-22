@@ -2736,6 +2736,32 @@ body:has(.world-page) .daily-fab {
   border-left-color: #f4efe8;
   border-right-color: #f4efe8;
 }
+/* On foot, in photos and in the sky games the island fills the whole screen: those screens keep clear of the notch by themselves. */
+.world-page[data-quiet='true'] {
+  border-width: 0;
+}
+body:has(.world-page[data-quiet='true']) .daily-fab {
+  display: none;
+}
+/* The installed iPhone app opens with a viewport shorter than the screen by the status bar, and iOS paints the rest with the
+   page's own color: a dark strip at the bottom. A page as tall as the screen makes the viewport grow; until it does, the strip has
+   the color of what is above it. Without an inset at the top (a browser tab, a computer) this is plain 100%. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    html {
+      min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px)));
+    }
+  }
+}
+html:has(.world-page.diorama-look:not([data-quiet='true'])) {
+  background: #f4efe8;
+}
+html:has(body.town-paper) {
+  background: #fff8ef;
+}
+html[data-theme='dark']:has(:is(.world-page.diorama-look:not([data-quiet='true']), body.town-paper)) {
+  background: var(--night-bg);
+}
 /* The sticky top bar of the other pages: a dark strip under the status bar keeps its white text readable. */
 .topnav:not(.overlay) {
   border-top: var(--sat) solid #14121f;

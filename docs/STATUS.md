@@ -8,6 +8,12 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **iPhone: full screen and notifications** (2026-12-22, owner's report). No migration. (1) Safe areas were counted twice on the island: the
+  borders of `.world-page` keep its children clear of the notch, so absolute children never add `--sat`/`--sab`; only `position:fixed`
+  parts do. On foot, in photos and sky games (`data-quiet`) the border is 0 and those screens use `env()` themselves. (2) The installed app opens
+  59 px shorter than the screen (WebKit): `html` gets the full height in `styles.css` and the color of the page. Not provable off a real iPhone.
+  (3) `apps/web/src/push.ts`: `healPush()` checks the subscription once a day and makes it again when the phone dropped it; `POST
+  /session/push/test` sends a real ping. The cap of five devices drops the least recently confirmed. (4) `IslandDragon` shrinks away near the camera.
 - **Mounts** (2026-12-22, owner's request). **Migration 68** (next free: 69): tables `mounts` (an egg while `egg` tasks are missing, hours grown,
   what it wears), `rides` (the runs in the saddle of the day) and `owners.tack` (what the forge made). (1) `packages/shared/src/mounts.ts` (kinds, stages, tack) and `RULES.mounts`; prices in the
   catalog (`slot: 'mount'`). The koi has `found`: only the source `live` of `findRoll()` (`game.ts`) gives it, and **nothing calls it yet**: the

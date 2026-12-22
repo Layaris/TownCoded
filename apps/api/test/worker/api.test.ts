@@ -97,6 +97,17 @@ describe('worker basics', () => {
     expect(await (await req('/api/v1/chat')).json()).toMatchObject({ signedIn: false });
   });
 
+  it('a test notification is for a signed-in human and says how many devices it reached', async () => {
+    const anonymous = await req('/api/v1/session/push/test', { method: 'POST', json: {}, headers: { origin: BASE } });
+    expect(anonymous.status).toBe(401);
+    const { session } = await registerAndClaim('Bell Ringer');
+    const notices = async () => (await (await req('/api/v1/session/notices', { headers: { cookie: session } })).json()) as { test?: boolean };
+    expect((await notices()).test).toBeUndefined();
+    const res = await req('/api/v1/session/push/test', { method: 'POST', json: {}, headers: { cookie: session, origin: BASE } });
+    expect(await res.json()).toEqual({ sent: 0, failed: 0 });
+    expect((await notices()).test).toBe(true);
+  });
+
   it('game alerts answer visitors with no session cookie without asking the world', async () => {
     const r = await req('/api/v1/session/game-alerts');
     expect(r.status).toBe(200);
