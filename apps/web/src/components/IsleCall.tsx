@@ -16,6 +16,9 @@ export const useWhy = () => {
 
 type Call = { type: 'game_call'; g: GameView; from: string | null; me: string };
 
+/** The hunt is open until the ghost is caught: its card stays longer than the count to the start. */
+const CALL_MS = 45_000;
+
 /** Somebody on the island opens a game, or a ghost has been seen: a card on any page, until the game begins. */
 export function IsleCall() {
   const { t } = useLang();
@@ -29,7 +32,7 @@ export function IsleCall() {
   useEffect(() => {
     const hear = (e: Event) => {
       const m = (e as CustomEvent<Call>).detail;
-      setCall({ ...m, until: performance.now() + Math.min(m.g.left, 90_000) });
+      setCall({ ...m, until: performance.now() + (m.g.kind === 'ghost' ? CALL_MS : m.g.left) });
       setError('');
       sound('mission');
     };

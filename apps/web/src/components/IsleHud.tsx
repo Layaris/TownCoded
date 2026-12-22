@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import {
   ISLE_GAMES, ITEM_BY_ID, OPEN_GAMES, RULES,
   type GamePlayer, type GameView, type IsleBoardView, type IsleGameKind, type IsleRow,
@@ -6,7 +6,9 @@ import {
 import { duration, useLang } from '../i18n';
 import { fightSound, play as sound } from '../sfx';
 import { sayWord, useFights } from '../three/fights';
-import { myGame, onPlay, useGame, type Play } from '../three/playground';
+import { ghost, myGame, onPlay, useGame, type Play } from '../three/playground';
+import type { Steering } from '../three/walkGround';
+import { walkers } from '../three/walkers';
 import { ICON, isleAct, useWhy } from './IsleCall';
 import { ShopThumb } from './ShopThumb';
 import './fight.css';
@@ -23,6 +25,28 @@ function useLeft(play: Play | null): number {
   return play ? Math.max(0, Math.ceil((play.until - performance.now()) / 1000)) : 0;
 }
 
+/** Which way the hill or the ghost is, and how far: they are often behind the great tree or out of the view. */
+function Compass({ handle, steering, to }: { handle: string; steering: MutableRefObject<Steering>; to: () => { x: number; z: number } | null | undefined }) {
+  const arrow = useRef<HTMLElement>(null);
+  const steps = useRef<HTMLSpanElement>(null);
+  const where = useRef(to);
+  where.current = to;
+  useEffect(() => {
+    const id = setInterval(() => {
+      const me = walkers.get(handle);
+      const at = where.current();
+      if (!me || !at || !arrow.current || !steps.current) return;
+      const x = at.x - me.x, z = at.z - me.z;
+      // Up is where the view looks.
+      const turn = Math.atan2(-x, -z) - steering.current.yaw;
+      arrow.current.style.transform = `rotate(${-turn}rad)`;
+      steps.current.textContent = `${Math.round(Math.hypot(x, z))} m`;
+    }, 90);
+    return () => clearInterval(id);
+  }, [handle, steering]);
+  return <span className="isle-compass" aria-hidden="true"><i ref={arrow}><svg viewBox="0 0 24 24"><path d="M12 2.5 19.5 20 12 15.8 4.5 20Z" /></svg></i><span ref={steps} /></span>;
+}
+
 /** Best first: in tag the one who had it least, elsewhere the most points. Whoever left is last. */
 function placed(g: GameView): { p: GamePlayer; i: number }[] {
   const all = g.who.map((p, i) => ({ p, i }));
@@ -37,7 +61,7 @@ type Shout = { id: number; text: string; sub?: string; tone?: string; ms: number
  * Everything written on the screen about the games on foot: who is coming, the time and the points, whose turn it is,
  * the one button that game needs, and the result. Nothing at all while nobody plays.
  */
-export function IsleHud({ handle, onAgain, onError }: { handle: string; onAgain: (kind: IsleGameKind) => void; onError: (text: string) => void }) {
+export function IsleHud({ handle, steering, onAgain, onError }: { handle: string; steering: MutableRefObject<Steering>; onAgain: (kind: IsleGameKind) => void; onError: (text: string) => void }) {
   const { t } = useLang();
   const w = t.isle;
   const why = useWhy();
@@ -133,7 +157,7 @@ export function IsleHud({ handle, onAgain, onError }: { handle: string; onAgain:
         </div>
       )}
       <section className="isle-bar" data-kind={g.kind} aria-label={w.names[g.kind]}>
-        <div className="isle-clock" data-last={g.phase === 'go' && left <= 10}><span aria-hidden="true">{ICON[g.kind]}</span>{g.phase === 'ready' ? '–' : left}</div>
+        <div className="isle-clock" data-last={g.phase === 'go' && left <= 10}><span aria-hidden="true">{ICON[g.kind]}</span>{g.phase === 'ready' ? '–' : left}{inside && (g.kind === 'ghost' || g.kind === 'hill') && <Compass handle={handle} steering={steering} to={() => (g.kind === 'hill' ? g.hill : ghost)} />}</div>
         {g.kind === 'ghost' && g.ghost
           ? <p className="isle-veils" aria-label={w.veilsLeft(g.ghost.veils)}>{Array.from({ length: g.ghost.of }, (_, i) => <i key={i} data-on={i < g.ghost!.veils} />)}</p>
           : g.kind === 'hide' && <p>{w.stillHidden(hidden)}</p>}

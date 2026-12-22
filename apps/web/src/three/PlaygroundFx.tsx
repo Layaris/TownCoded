@@ -378,7 +378,7 @@ function Flight({ m: { at, to, ms, from }, born, toss }: { m: TossMessage; born:
       const a = i * 2.4, r = solid ? 0.12 + p * 0.12 : 0.12 + 0.2 * ((i * 0.37) % 1) + p * 0.14;
       pose.position.set(Math.sin(a) * r, Math.cos(a * 1.7) * r, Math.cos(a) * r);
       pose.rotation.set(a + p * 12, a * 2, p * 9);
-      pose.scale.setScalar(solid ? 0.09 : 1.15);
+      pose.scale.setScalar(solid ? 0.12 : 1.3);
       pose.updateMatrix();
       flock.current.setMatrixAt(i, pose.matrix);
     }
@@ -386,7 +386,7 @@ function Flight({ m: { at, to, ms, from }, born, toss }: { m: TossMessage; born:
   });
   return (
     <group ref={root}>
-      {solid && <mesh geometry={dot} material={m.ball} scale={toss === 'snow' ? 0.36 : [0.36, 0.42, 0.36]} castShadow raycast={none} />}
+      {solid && <mesh geometry={dot} material={m.ball} scale={toss === 'snow' ? 0.5 : [0.46, 0.54, 0.46]} castShadow raycast={none} />}
       <instancedMesh ref={flock} args={[SPLASH[toss].bit, m.bits, FLOCK]} frustumCulled={false} raycast={none} />
     </group>
   );

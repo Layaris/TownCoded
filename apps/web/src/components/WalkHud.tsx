@@ -555,8 +555,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
             )}
             {!touring && phase === 'free' && (
               <>
-                <button aria-pressed={panel === 'isle'} onClick={() => setPanel((v) => (v === 'isle' ? null : 'isle'))}>🎮 {t.isle.short}</button>
-                <button aria-pressed={panel === 'duel'} onClick={() => setPanel((v) => (v === 'duel' ? null : 'duel'))}>⚔️ {t.fight.short}</button>
+                <button aria-pressed={panel === 'isle'} onClick={() => setPanel((v) => (v === 'isle' ? null : 'isle'))}>🎮 <i className="walk-long">{t.isle.short}</i><i className="walk-short">{t.isle.short}</i></button>
+                <button aria-pressed={panel === 'duel'} onClick={() => setPanel((v) => (v === 'duel' ? null : 'duel'))}>⚔️ <i className="walk-long">{t.fight.short}</i><i className="walk-short">{t.fight.short}</i></button>
               </>
             )}
           </span>
@@ -593,7 +593,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         </section>
       )}
       <FightHud help={hint} onHelp={setHint} onAgain={(to) => void challenge.ask(to)} />
-      {phase === 'free' && !dueling && !touring && !panel && <IsleHud handle={handle} onAgain={(kind) => void startGame(kind)} onError={setIsleNote} />}
+      {phase === 'free' && !dueling && !touring && !panel && <IsleHud handle={handle} steering={steering} onAgain={(kind) => void startGame(kind)} onError={setIsleNote} />}
       {onTop && game && <FightHands ki={game.g.ki[game.me] ?? 0} aura={game.g.who[game.me]!.aura} help={hint} />}
       {isleNote && <p className="walk-hint" role="alert">{isleNote}</p>}
       {free && panel === 'isle' && <IslePanel handle={handle} onStart={(kind) => void startGame(kind)} onClose={() => {

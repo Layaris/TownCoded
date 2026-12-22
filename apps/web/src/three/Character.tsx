@@ -68,7 +68,7 @@ export interface CharacterProps {
   contactShadow?: boolean;
 }
 
-/** Tall hats push the crown up. */
+/** Tall hats push the crown and the name up. */
 const HAT_LIFT: Readonly<Record<string, number>> = { kasa: 0.2, halo: 0.18, cat_ears: 0.08, oni_horns: 0.12, isle_frog: 0.12, isle_daruma: 0.5, isle_lantern: 0.52, isle_kabuto: 0.24 };
 const tmp = new THREE.Vector3();
 let contactMaterial: THREE.MeshBasicMaterial | undefined;
@@ -390,8 +390,10 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         <Disguise shape={disguise} mine={!!walkers.get(agent.handle)?.local} handle={agent.handle} />
       </group>
     );
-  const crowned = !!agent.champion && !paper;
-  const sign = role ? 'oni' : crowned ? 'crown' : null;
+  const sign = role ? 'oni' : agent.champion ? 'crown' : null;
+  const tall = HAT_LIFT[agent.head ?? ''] ?? 0;
+  /** The name stands above the hat and the sign. */
+  const nameAt = (sleeping ? 1.0 : 2.15 + tall + (sign === 'oni' ? 0.72 : sign ? 0.32 : 0)) + labelLift;
   return (
     <group ref={group} name={'spirit:' + agent.handle}>
       {contactShadow && <mesh name="Spirit contact shadow" position={[0, .009, sleeping ? -.39 : 0]}
@@ -421,7 +423,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
             <OfudaRig expression={pose && pose !== 'idle' ? pose : sleeping ? 'sleep' : emote} walking={walking} agent={agent} armL={armL} armR={armR} legL={legL} legR={legR} castShadow={!contactShadow} />
           </GraphicAsset>
         ) : legacyRig}
-        {sign && !sleeping && <HeadSign key={sign} kind={sign} y={(sign === 'oni' ? 2.32 : 1.93) + (HAT_LIFT[agent.head ?? ''] ?? 0)} />}
+        {sign && !sleeping && <HeadSign key={sign} kind={sign} y={(sign === 'oni' ? 2.32 : 1.93) + tall} />}
         <Gadget id={agent.gadget} open={umbrella} closed={furled} preview={preview} />
       </group>
 
@@ -469,7 +471,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       {!preview &&
         followers(agent).map((k, i) => <Familiar key={`${k.model}-${k.label ?? ''}-${i}`} model={k.model} minutes={k.minutes ?? 0} working={k.working} index={i} />)}
       {showLabel && !inside && (!labelOnHover || hovered || selected) && (
-        <Html position={[0, (sleeping ? 1.0 : 2.15 + (sign ? (sign === 'oni' ? 0.72 : 0.32) + (HAT_LIFT[agent.head ?? ''] ?? 0) : 0)) + labelLift, 0]} center={false} zIndexRange={selected ? [29, 28] : hovered ? [27, 24] : [20, 0]} style={{ pointerEvents: 'none' }}>
+        <Html position={[0, nameAt, 0]} center={false} zIndexRange={selected ? [29, 28] : hovered ? [27, 24] : [20, 0]} style={{ pointerEvents: 'none' }}>
           <div className={`label3d spirit-label${selected ? ' spirit-label-selected' : ''}${terseLabel ? ' spirit-label-compact' : ''}`}>
             {statusIcon && !terseLabel && (
               <div>
@@ -494,7 +496,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
           </div>
         </Html>
       )}
-      {showLabel && !inside && <SpeechBubble handle={agent.handle} height={(sleeping ? 1.0 : 2.15) + labelLift} />}
+      {showLabel && !inside && <SpeechBubble handle={agent.handle} height={nameAt} />}
     </group>
   );
 }
