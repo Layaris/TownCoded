@@ -119,6 +119,7 @@ import {
   isFullMoon,
   surpriseOf,
   type Surprise,
+  type BestRow,
 } from '@towncoded/shared';
 import { migrate, type Row, type SqlValue, type Storage } from './db.js';
 import { isPushEndpoint } from '../push.js';
@@ -265,6 +266,29 @@ export abstract class EngineCore {
       key,
       String(value),
     );
+  }
+  /** Small things of one human (table `extras`): one row read by its key, so asking costs next to nothing. */
+  protected extra<T>(ownerId: number, kind: string, empty: T): T {
+    return safeJson<T>(this.get<{ data: string }>(`SELECT data FROM extras WHERE owner_id = ? AND kind = ?`, ownerId, kind)?.data, empty);
+  }
+  protected setExtra(ownerId: number, kind: string, data: unknown): void {
+    this.run(`INSERT INTO extras (owner_id, kind, data) VALUES (?, ?, ?) ON CONFLICT (owner_id, kind) DO UPDATE SET data = excluded.data`, ownerId, kind, JSON.stringify(data));
+  }
+  /** Keeps the best score of the week in a game (table `bests`). True when it is a new one. */
+  protected keepBest(game: string, week: number, agentId: number, score: number): boolean {
+    const old = this.get<{ score: number }>(`SELECT score FROM bests WHERE game = ? AND week = ? AND agent_id = ?`, game, week, agentId);
+    if (old && Number(old.score) >= score) return false;
+    this.run(`INSERT OR REPLACE INTO bests (game, week, agent_id, score, at) VALUES (?, ?, ?, ?, ?)`, game, week, agentId, score, this.now());
+    if (!old) this.run(`DELETE FROM bests WHERE game = ? AND week < ?`, game, week - RULES.bestsKeepWeeks);
+    return true;
+  }
+  /** The board of a week: reads only the rows of that game and week. */
+  protected bests(game: string, week: number, limit: number): BestRow[] {
+    return this.all<{ handle: string; name: string; score: number }>(
+      `SELECT a.handle, a.name, b.score FROM bests b JOIN agents a ON a.id = b.agent_id
+        WHERE b.game = ? AND b.week = ? AND a.merged_into IS NULL AND a.revoked = 0 ORDER BY b.score DESC, b.at LIMIT ?`,
+      game, week, limit,
+    ).map(({ handle, name, score }) => ({ handle, name, score: Number(score) }));
   }
   protected bumpMeta(key: string, by: number): void {
     this.setMeta(key, Number(this.meta(key) ?? 0) + by);

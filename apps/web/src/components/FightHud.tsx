@@ -4,7 +4,7 @@ import { useLang } from '../i18n';
 import { ready } from '../audio/mixer';
 import { fightSound } from '../sfx';
 import { fightOf, hands, liveFights, myFight, onFight, power, press, useFights, type Live } from '../three/fights';
-import { specialOf } from '../three/fightStyles';
+import { specialFor, specialOf } from '../three/fightStyles';
 import { fightAct, Growth, StyleIcon, wearStyle } from './FightStyles';
 import { ClassBadge, ClassPick, SkillButton, SkillMeter, cast } from './ClassPick';
 import { myClass } from '../three/skills';
@@ -70,7 +70,7 @@ export function FightVoice({ id }: { id: number }) {
     if (e.k === 'hit' && e.how === 'parry') say(e.shot ? w.back : w.parry, 800, undefined, 'gold');
     if (e.k === 'hit' && e.how === 'dodge') say(w.dodge, 700, undefined, 'sky');
     if (e.k === 'move' && e.m === 'special') {
-      const s = specialOf(l.f.who[e.who as Side].aura);
+      const s = specialFor(l.f.who[e.who as Side]);
       setCut({ id: ++serial.current, name: s.name[lang], who: l.f.who[e.who as Side].name, color: s.color, dark: s.dark, left: e.who === (l.me ?? 0) });
     }
     if (e.k === 'end' && e.how !== 'left') say(e.how === 'fall' ? w.fall : e.how === 'hp' ? 'KO!' : w.time, 3400, e.winner == null ? w.evenRound : w.roundTo(l.f.who[e.winner].name), 'red');
@@ -290,7 +290,7 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
     <>
       <FightBars live={live} />
       <FightVoice id={live.f.id} />
-      <FightHands ki={live.f.ki[me]} aura={live.f.who[me].aura} help={help} ranged />
+      <FightHands ki={live.f.ki[me]} aura={live.f.who[me].aura} move={live.f.who[me].move} help={help} ranged />
     </>
   );
 }
@@ -299,10 +299,10 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
 const PAD = ['X', 'X', 'LB', 'B', 'Y', 'RT', 'RB', 'RB', 'LT', 'LT'];
 
 /** The three buttons of the hands, and what the keys do when asked. The same in a duel and on the hill. */
-export function FightHands({ ki, aura, help, ranged }: { ki: number; aura: string | null; help: boolean; ranged?: boolean }) {
+export function FightHands({ ki, aura, move, help, ranged }: { ki: number; aura: string | null; move?: string; help: boolean; ranged?: boolean }) {
   const { t, lang } = useLang();
   const w = t.fight;
-  const mine = specialOf(aura);
+  const mine = specialOf(aura), special = specialFor({ aura, move });
   const ready = ki >= RULES.fight.ki;
   const cls = ranged ? myClass() : null, k = w.classes;
   const skills = cls ? CLASS_SKILLS[cls].map((s, i) => [i ? k.hold : k.tap, `${i ? k.touchHold : k.touchTap} ${k.button}`, k.skills[s][0]]) : [];
@@ -329,7 +329,7 @@ export function FightHands({ ki, aura, help, ranged }: { ki: number; aura: strin
           press('guard');
         }}
         onLostPointerCapture={() => press('drop')}><Sign of="guard" /><small>{w.guard}</small></button>
-      <button className="fight-button fight-special" aria-label={mine.name[lang]} title={mine.name[lang]} data-ready={ready} style={{ ['--ki' as string]: mine.color, ['--full' as string]: `${ki}%` }}
+      <button className="fight-button fight-special" aria-label={special.name[lang]} title={special.name[lang]} data-ready={ready} style={{ ['--ki' as string]: special.color, ['--full' as string]: `${ki}%` }}
         onPointerDown={(e) => {
           e.preventDefault();
           press('special');

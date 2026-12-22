@@ -1,4 +1,4 @@
-import { FIGHT_CLASSES, Fight, RULES, Sparring, masterOf, readMove, readPick, type FightAsk, type FightBetNews, type FightClass, type FightClassNews, type FightMessage, type FightView, type PracticeLevel, type Side, type StrollStep } from '@towncoded/shared';
+import { FIGHT_CLASSES, Fight, RULES, Sparring, classOf, masterOf, readMove, readPick, type FightAsk, type FightBetNews, type FightClass, type FightClassNews, type FightMessage, type FightView, type Rival, type Side, type StrollStep } from '@towncoded/shared';
 import type { Contender } from './engine/fights.js';
 import { GameError } from './engine/types.js';
 
@@ -19,7 +19,7 @@ interface Live {
   pool?: number;
   /** Bets of who watches: what is on each side and who put what. Only when somebody was there to bet. */
   crowd?: { on: [number, number]; bets: Map<number, { side: Side; stake: number }> };
-  practice?: { level: PracticeLevel; master: Sparring; free: boolean };
+  practice?: { level: Rival; master: Sparring; free: boolean };
 }
 const NOBODY = -1;
 /** The master stays this long on the field after the last bell, then walks away. */
@@ -50,7 +50,7 @@ export interface HallDoors {
   /** Where the master of a practice duel is now; null when he goes. */
   master(island: number, handle: string, at: StrollStep | null): void;
   /** A practice duel is over: its challenge of the day is spent, unless it was `free`. */
-  practiced(ownerId: number, level: PracticeLevel, won: boolean, free: boolean): void;
+  practiced(ownerId: number, level: Rival, won: boolean, free: boolean): void;
 }
 
 /**
@@ -161,7 +161,7 @@ export class FightHall {
   }
 
   /** A duel with the master, who comes to where the player is. `free`: the prize of today has been played for, this one is only to train. */
-  practice(me: Contender, level: PracticeLevel, spot: { x: number; z: number } | null, free = false): void {
+  practice(me: Contender, level: Rival, spot: { x: number; z: number } | null, free = false): void {
     if (this.fighting(me.ownerId)) throw new GameError(409, 'fight_busy', 'You are already fighting.');
     const now = this.doors.now();
     for (const a of [...this.asks.values()]) if (a.from.ownerId === me.ownerId || a.to.ownerId === me.ownerId) this.close(a, 'gone');
@@ -170,8 +170,8 @@ export class FightHall {
       if (e) live.practice!.master.hear(e, this.doors.now());
       this.doors.toIsland(me.island, { type: 'fight', f, ...(e ? { e } : {}) });
     }, this.doors.homes(me.island), this.whisper(id, [me.ownerId, NOBODY]));
-    // The master has a secret class too, a different one every time.
-    fight.pick(1, FIGHT_CLASSES[Math.floor(Math.random() * FIGHT_CLASSES.length)]!, now);
+    // The tengu has a secret class too, a different one every time. The five masters have their own, known to all.
+    fight.pick(1, classOf(level) ?? FIGHT_CLASSES[Math.floor(Math.random() * FIGHT_CLASSES.length)]!, now);
     if (spot) for (const p of fight.who) Object.assign(p, spot);
     const live: Live = { fight, owners: [me.ownerId, NOBODY], stake: 0, practice: { level, master: new Sparring(fight, 1, level, now), free } };
     this.live.set(id, live);

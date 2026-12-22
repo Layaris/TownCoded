@@ -9,7 +9,7 @@ import { duration, useLang } from '../i18n';
 import { shopThumbPath } from '../shopThumbs';
 import { heroSpot, joinGate, onPit, useCalls, useParty, usePit, type Descent, type FoeSeen } from '../three/abyss';
 import { onFight, sayWord } from '../three/fights';
-import { specialOf } from '../three/fightStyles';
+import { specialFor, specialOf } from '../three/fightStyles';
 import { CLASS_COLORS } from '../three/skills';
 import { ClassBadge, SkillMeter, lastClass, rememberClass } from './ClassPick';
 import { FightHands } from './FightHud';
@@ -264,7 +264,7 @@ function Voice({ p }: { p: Descent }) {
     if (!pit) return;
     if (e.k === 'hit' && e.who === me && e.how === 'parry') say(t.fight.parry, 'gold', 700);
     if (e.k === 'move' && e.m === 'special' && e.who < RULES.abyss.party) {
-      const s = specialOf(p.v.who[e.who]?.aura ?? null);
+      const s = specialFor(p.v.who[e.who]);
       if (e.who === me) setCut({ id: ++serial.current, name: s.name[lang], who: p.v.who[e.who]!.name, color: s.color, dark: s.dark });
     }
   }), [p, lang]);

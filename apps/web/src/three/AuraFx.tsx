@@ -6,6 +6,8 @@ import { acts, clock, energyOf, onFight, seats, shake, steered } from './fights'
 import { SPECIALS, type Special } from './fightStyles';
 import { PaperSpirit } from './ClassFx';
 import { inAnySmoke } from './skills';
+import { change, forget } from './changed';
+import { crackTexture } from './SpecialFx';
 import { TAU, dot, ease, flatRing, paint, shard, square, thinRing, useOwn, type Vec } from './fightShapes';
 import { auraVoice, energySound, type AuraVoice } from '../auraSfx';
 import { aside, hearing } from './walkers';
@@ -136,13 +138,18 @@ export function Aura({ handle, style, calm }: { handle: string; style: Special; 
   const stones = useRef<THREE.InstancedMesh>(null);
   const bolts = useRef<THREE.InstancedMesh>(null);
   const orb = useRef<THREE.Group>(null);
+  const cracks = useRef<THREE.Group>(null);
   const s = useRef({ k: 0, since: 0, on: false, full: false, voice: null as AuraVoice | null });
   const m = useOwn(() => ({
     back: flameMaterial(style.color, style.light, 0), face: flameMaterial(style.color, style.light, 1), halo: paint(style.color, 0, glowTexture()),
     ring: paint(style.light, 0), wide: paint(style.color, 0), bits: paint(style.light), stones: paint('#a98f6d'), bolts: paint(style.light),
     orb: orbMaterial(style.color, style.light), glow: paint(style.color, 0.9, glowTexture()), pull: paint(style.light, 0.8),
+    crack: paint('#241a16', 0, crackTexture()), heat: paint(style.color, 0, crackTexture()), burst: paint(style.light, 0),
   }));
-  useEffect(() => () => s.current.voice?.stop(), []);
+  useEffect(() => () => {
+    s.current.voice?.stop();
+    forget(handle);
+  }, []);
   useFrame(({ camera }, dt) => {
     const seat = seats.get(handle), live = energyOf(handle);
     if (!root.current || !seat || !live) return;
@@ -159,6 +166,29 @@ export function Aura({ handle, style, calm }: { handle: string; style: Special; 
       me.voice = null;
     }
     me.on = lit;
+    // Full of energy it changes: the hair (SpiritRig), and the ground that breaks where it stands.
+    const { c, began } = change(handle, ki, going, style.color, clock.t, dt);
+    if (cracks.current) {
+      const g = cracks.current, old = clock.t - c.since;
+      if (began) {
+        g.position.set(seat.x, Math.max(0, seat.y) + 0.05, seat.z);
+        g.rotation.y = rnd(Math.floor(clock.t * 10)) * TAU;
+        if (seat.y < 0.6) energySound('burst', loud(handle), aside(seat.x, seat.z));
+        if (!calm && handle === steered()) shake.power = Math.max(shake.power, 0.09);
+      }
+      // It stays on the ground, and closes a moment after it is over or after eight seconds.
+      const open = ease(old / 0.18) * Math.max(0, 1 - Math.max(0, old - 7) / 1.4);
+      g.visible = old < 8.4 && open > 0.01;
+      if (g.visible) {
+        const [dark, hot, ring] = g.children as THREE.Mesh[];
+        dark!.scale.setScalar(4.2 * open);
+        hot!.scale.setScalar(4.0 * open);
+        ring!.scale.setScalar(0.4 + ease(old / 0.55) * 4);
+        m.crack.opacity = 0.75 * open;
+        m.heat.opacity = open * (c.k * (0.55 + 0.25 * Math.sin(clock.t * 9)));
+        m.burst.opacity = Math.max(0, 0.95 - old / 0.55);
+      }
+    }
     if (lit && ki >= 1 && !me.full) {
       me.full = true;
       me.voice?.full();
@@ -272,6 +302,12 @@ export function Aura({ handle, style, calm }: { handle: string; style: Special; 
     }
   });
   return (
+    <>
+    <group ref={cracks} visible={false}>
+      <mesh geometry={square} material={m.crack} rotation-x={-Math.PI / 2} raycast={none} />
+      <mesh geometry={square} material={m.heat} rotation-x={-Math.PI / 2} position-y={0.012} raycast={none} />
+      <mesh geometry={flatRing} material={m.burst} position-y={0.03} raycast={none} />
+    </group>
     <group ref={root}>
       <mesh ref={halo} geometry={square} material={m.halo} visible={false} renderOrder={1} raycast={none} />
       <mesh ref={back} geometry={square} material={m.back} visible={false} renderOrder={2} raycast={none} />
@@ -290,6 +326,7 @@ export function Aura({ handle, style, calm }: { handle: string; style: Special; 
         <instancedMesh args={[shard, m.pull, 14]} frustumCulled={false} raycast={none} />
       </group>
     </group>
+    </>
   );
 }
 

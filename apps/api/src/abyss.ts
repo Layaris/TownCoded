@@ -181,7 +181,7 @@ export class AbyssHall {
     const left = Math.max(0, p.until - this.doors.now());
     const v: AbyssView = {
       id: p.id, week: this.doors.week(), hard: p.hard, phase: 'gather', left, floor: 0, foes: 0, gone: [], fires: [], lamp: null, ms: 0,
-      who: p.who.map(({ ownerId, handle, name, aura, style }) => ({ handle, name, aura, style, cls: p.cls.get(ownerId), hp: RULES.fight.hp, max: RULES.fight.hp, ki: 0, state: 'up' as const, lifts: R.down.lifts, charm: false, ofuda: [], picked: false })),
+      who: p.who.map(({ ownerId, handle, name, aura, style, move }) => ({ handle, name, aura, style, ...(move ? { move } : {}), cls: p.cls.get(ownerId), hp: RULES.fight.hp, max: RULES.fight.hp, ki: 0, state: 'up' as const, lifts: R.down.lifts, charm: false, ofuda: [], picked: false })),
     };
     p.who.forEach((c, me) => this.doors.toWalker(c.ownerId, { type: 'abyss', me, v }));
     this.doors.toIsland(p.island, this.call(p));

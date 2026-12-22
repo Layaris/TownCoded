@@ -32,6 +32,8 @@ export interface AgentView {
   secondaryAura?: string;
   aura?: string | null;
   trail?: string | null;
+  /** Colour given to the clothes at the dye works (dyes.ts). */
+  dye?: string | null;
   shoes?: string | null;
   charm?: string | null;
   gadget?: string | null;
@@ -259,4 +261,11 @@ export interface LedgerBlock {
 export interface ApiError {
   error: string;
   message: string;
+}
+
+/** A line of a board that keeps only the best score of the week. */
+export interface BestRow {
+  handle: string;
+  name: string;
+  score: number;
 }

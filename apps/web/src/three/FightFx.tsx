@@ -4,7 +4,7 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { HEROES, RULES, heavy, type FightStyle } from '@towncoded/shared';
 import { acts, clock, energyOf, inPit, liveFights, onFight, onHill, runClock, seats, setCalm, useFights } from './fights';
-import { SPECIALS, type Special } from './fightStyles';
+import { SPECIALS, specialFor, type Special } from './fightStyles';
 import { SpecialFx } from './SpecialFx';
 import { Aura, BOOM, Boom, DASH, Dash, Shots } from './AuraFx';
 import { DODGE, SKID, SLAM, Skid, Slam, Slip, ghostMaterial, windMaterial } from './DodgeFx';
@@ -102,8 +102,8 @@ export function FightFx({ pit = false }: { pit?: boolean }) {
         const lands = e.n ?? RULES.fight.special.windup / 1000;
         const far = (h: string) => Math.hypot((seats.get(h)?.x ?? 99) - seat.x, (seats.get(h)?.z ?? 99) - seat.z);
         const to = all.filter((o, i) => (pit ? i < HEROES !== e.who < HEROES && seats.has(o.handle) : o !== who)).sort((a, b) => far(a.handle) - far(b.handle))[0];
-        if (to) add({ kind: 'special', from: who.handle, to: to.handle, style, lands });
-        specialSound(style.kind, near, side, lands);
+        if (to) add({ kind: 'special', from: who.handle, to: to.handle, style: specialFor(who), lands });
+        specialSound(specialFor(who), near, side, lands);
       } else if (e.m === 'charge') fightSound('charge', near, 'fists', side);
       else if (e.m === 'bolt' || e.m === 'gather' || e.m === 'blast') energySound(e.m, near, side);
       else if (e.m === 'dodge') add({ kind: 'slip', handle: who.handle, style });
@@ -112,7 +112,7 @@ export function FightFx({ pit = false }: { pit?: boolean }) {
     if (e.k === 'miss') return;
     const by = all[e.by];
     const chest = { x: seat.x, y: seat.y + 1.05, z: seat.z };
-    const hers = SPECIALS[by?.aura ?? ''] ?? SPECIALS.none!;
+    const hers = e.blow === 'special' ? specialFor(by) : SPECIALS[by?.aura ?? ''] ?? SPECIALS.none!;
     if (e.how === 'hit') {
       add({ kind: 'spark', at: chest, size: { fast: 0.75, third: 1.25, strike: 1.7, special: 2.3, bolt: 0.85, blast: 1.7, paper: 0.8, slash: 1.5, mirror: 1.8, seal: 1.1, quake: 1.6, bell: 1.2 }[e.blow], style: hers, words: loud ? `-${Math.round(e.damage)}` : undefined });
       if (Math.hypot(e.push[0], e.push[1]) > 6) add({ kind: 'skid', handle: who.handle });

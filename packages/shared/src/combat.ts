@@ -53,6 +53,8 @@ export interface FighterInfo {
   aura: string | null;
   /** What the moves look and sound like. */
   style: FightStyle;
+  /** The special made by the player (`moves.ts`); without it the aura decides. Looks and sounds only. */
+  move?: string;
   /** Only once it is no longer a secret. */
   cls?: FightClass;
 }
@@ -140,7 +142,7 @@ export interface Fighter extends FighterInfo, Foot {
   dodged: number;
   shove: { at: number; x: number; z: number; dx: number; dz: number; far: number; best: number } | null;
 }
-export const fighter = (i: FighterInfo, now: number): Fighter => ({ handle: i.handle, name: i.name, aura: i.aura, style: i.style, x: 0, y: 0, z: 0, seen: now, ki: 0, own: null, shown: false, ...rested() });
+export const fighter = (i: FighterInfo, now: number): Fighter => ({ handle: i.handle, name: i.name, aura: i.aura, style: i.style, ...(i.move ? { move: i.move } : {}), x: 0, y: 0, z: 0, seen: now, ki: 0, own: null, shown: !!i.cls, ...rested() });
 /** Fresh for a new round: everything but the energy, that stays. */
 export const rested = () => ({ hp: RULES.fight.hp as number, busy: 0, cover: 0, stunned: 0, guard: null, guardRest: 0, charge: null, lit: null, litAt: 0, litX: 0, litZ: 0, told: 0, gather: null, chain: 0, chainAt: 0, dodged: -1e9, swift: 0, shove: null, rests: [0, 0] as [number, number], mirror: 0, stone: 0, ambush: 0, led: null });
 

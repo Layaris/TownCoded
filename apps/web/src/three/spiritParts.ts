@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { RANKS, type AgentView } from '@towncoded/shared';
+import { DYE_BY_ID, RANKS, type AgentView } from '@towncoded/shared';
 import { flatEmbroidery } from './Embroidery';
 import { graphicAsset, graphicsAssets } from './graphics';
 import { canPaint } from './painted';
@@ -92,6 +92,7 @@ export function spiritShape(agent: AgentView, files: readonly { role: Role; scen
       if (role === 'outfit') cloth.push(piece);
     });
   }
+  if (agent.dye) dyed(cloth, agent.dye);
   // What was drawn in code for this body: hats, masks, things in the hand.
   for (const { geometry, color, roughness = 1, metalness = 0, glow = '#000000', shine = 1, bone = 'head', glass } of wornParts(agent)) {
     if (glass) {
@@ -157,6 +158,40 @@ function geometryOf(a: ReturnType<typeof blank>, index: ArrayLike<number>) {
   for (const k of ['paint', 'mark', 'flow', 'skinIndex', 'skinWeight'] as const) g.setAttribute(k, new THREE.BufferAttribute(a[k], 4));
   g.setIndex(new THREE.BufferAttribute(Uint32Array.from(index), 1));
   return g;
+}
+
+/**
+ * The colour of the dye works on the clothes: the cloth there is most of takes it, with its own light and shade, and so do the
+ * shades of the same colour. Sash, trims and drawings keep theirs, so an outfit is still that outfit.
+ */
+function dyed(cloth: readonly THREE.BufferGeometry[], id: string) {
+  const dye = DYE_BY_ID.get(id);
+  if (!dye) return;
+  const to = new THREE.Color(dye.color), hsl = { h: 0, s: 0, l: 0 };
+  /** The hue of a vertex in one of 12, or 12 for greys, whites and blacks. */
+  const hue = (c: THREE.BufferAttribute, i: number) => {
+    tone.setRGB(c.getX(i), c.getY(i), c.getZ(i)).getHSL(hsl, THREE.SRGBColorSpace);
+    return hsl.s < 0.16 || hsl.l < 0.09 || hsl.l > 0.93 ? 12 : Math.floor(hsl.h * 12) % 12;
+  };
+  const sum = new Float64Array(13), light = new Float64Array(13);
+  const each = (what: (c: THREE.BufferAttribute, i: number, kind: number) => void) => cloth.forEach((g) => {
+    const c = g.attributes.paint as THREE.BufferAttribute, m = g.attributes.mark!;
+    for (let i = 0; i < c.count; i++) if (m.getX(i) === KIND.cloth) what(c, i, hue(c, i));
+  });
+  const shine = (c: THREE.BufferAttribute, i: number) => c.getX(i) * 0.3 + c.getY(i) * 0.59 + c.getZ(i) * 0.11;
+  each((c, i, k) => {
+    sum[k]!++;
+    light[k]! += shine(c, i);
+  });
+  let main = 0;
+  for (let k = 1; k < 13; k++) if (sum[k]! > sum[main]!) main = k;
+  const near = (k: number) => k === main || (main < 12 && k < 12 && Math.min((k - main + 12) % 12, (main - k + 12) % 12) === 1);
+  const mean = light[main]! / sum[main]!;
+  each((c, i, k) => {
+    if (!near(k)) return;
+    const f = Math.min(1.7, Math.max(0.5, shine(c, i) / mean));
+    c.setXYZ(i, Math.min(1, to.r * f), Math.min(1, to.g * f), Math.min(1, to.b * f));
+  });
 }
 
 /** A piece sculpted for this skeleton. */

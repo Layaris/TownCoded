@@ -1,5 +1,5 @@
 import { RULES } from './rules.js';
-import { type PracticeLevel } from './sparring.js';
+import { type Rival } from './sparring.js';
 
 /**
  * Fighting styles: other ways to do the same moves, unlocked with the experience of the duels. Looks and sounds only:
@@ -18,11 +18,13 @@ export const fightLevel = (xp: number) => RULES.fight.growth.levels.filter((need
 export interface FightGrowth {
   xp: number;
   style: FightStyle;
+  /** The special made by the player, if any (`moves.ts`). */
+  move?: string;
 }
 /** Said to each of the two when a duel is over. */
 export interface FightGain extends FightGrowth {
   type: 'fight_xp';
   gain: number;
   /** It was the practice with the master. */
-  practice?: { level: PracticeLevel; won: boolean; tokens: number; /** Only to train: today's prize had already been played for. */ free?: true };
+  practice?: { level: Rival; won: boolean; tokens: number; /** Only to train: today's prize had already been played for. */ free?: true };
 }

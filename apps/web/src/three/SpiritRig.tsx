@@ -3,6 +3,8 @@ import { createPortal, useFrame, useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
 import { bodies } from './DodgeFx';
+import { changedOf } from './changed';
+import { clock } from './fights';
 import type { AgentView, FightStyle } from '@towncoded/shared';
 import { enableMeshopt } from './gltf';
 import { hash01 } from './layout';
@@ -79,7 +81,7 @@ export function SpiritRig({ expression, soul, agent, armL, armR, legL, legR, sty
 }) {
   const files = spiritFiles(agent);
   const models = useLoader(GLTFLoader, files.map((f) => f.url), enableMeshopt);
-  const key = [files.map((f) => f.url).join('|'), agent.level, agent.head, agent.accessory, agent.outfit, agent.look.skin, agent.look.hairColor, JSON.stringify(agent.stitch ?? null)].join(';');
+  const key = [files.map((f) => f.url).join('|'), agent.level, agent.head, agent.accessory, agent.outfit, agent.dye, agent.look.skin, agent.look.hairColor, JSON.stringify(agent.stitch ?? null)].join(';');
   const made = useMemo(() => {
     let shape = shapes.get(key);
     if (!shape) {
@@ -143,6 +145,11 @@ export function SpiritRig({ expression, soul, agent, armL, armR, legL, legR, sty
     mesh.geometry = now ? shape.lighter[now - 1]! : shape.geometry;
     const o = soul.current;
     o.still = reduced;
+    const c = preview ? undefined : changedOf(agent.handle);
+    o.blaze = c?.k ?? 0;
+    if (c) made.face.blaze.value.set(c.color.r, c.color.g, c.color.b, c.k);
+    else made.face.blaze.value.w = 0;
+    made.face.time.value.set(clock.t % 100, agent.head && agent.head !== 'master_tengu' ? 0 : 1);
     mind.step(g, o, expression ?? null, Math.min(delta, 0.1), far < 14 ? frame.camera.position : null);
     // Hands: around the weapon, around what they carry, or fists.
     if (level.current < 2) {

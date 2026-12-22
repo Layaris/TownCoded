@@ -283,3 +283,15 @@ Not chosen: replay of the best move.
 - [x] Night archipelago with island dragon, ruin routes, reversible aura pairs, personal constellations, familiar trips and night stalls.
 - [x] Easier to understand: tips one at a time, surprise of the day, tour with Kon the fox, tidier island bars, better touch controls.
 - [x] Final pass on the graphics: square, great cherry, lawn, clouds, lighter island from afar.
+
+### Ten ideas of 2026-12-22 (approved by the owner)
+- [x] Five masters after the tengu, one for each class.
+- [x] A special move made by the player: shape, colour, sound.
+- [x] The change of a full energy: hair, eyes and broken ground.
+- [ ] Endless pagoda with a weekly board.
+- [ ] The familiar helps once in each descent.
+- [ ] Archery in the saddle on a course with targets.
+- [ ] The crane's parcel when the AI finishes a task while its human walks.
+- [ ] Dye works for clothes and saddles.
+- [ ] The kitten hidden at home.
+- [ ] Taiko in time with the music.

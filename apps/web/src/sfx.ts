@@ -64,7 +64,8 @@ export function fightSound(kind: FightNote, near = 1, arm: FightStyle = 'fists',
 
 export type SpecialVoice = 'ofuda' | 'petals' | 'fireflies' | 'foxfire' | 'sun' | 'thunder' | 'rift' | 'dragon' | 'will' | 'abyss';
 /** The special move, a voice for every aura: it gathers, then it lands `lands` seconds later. */
-export function specialSound(voice: SpecialVoice, near = 1, pan = 0, lands = 0.7): void {
+export function specialSound(s: { kind: string; voice?: SpecialVoice }, near = 1, pan = 0, lands = 0.7): void {
+  const voice = s.voice ?? (s.kind as SpecialVoice);
   strike(`special/${voice}.rise`, near, { vary: 0, pan });
   strike(`special/${voice}.land`, near, { vary: 0, after: lands, pan: pan / 2, echo: 0.16 });
 }

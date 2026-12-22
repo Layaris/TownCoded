@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { DEFAULT_LOOK, DOJO, isMaster, type AgentView } from '@towncoded/shared';
+import { DEFAULT_LOOK, DOJO, HAIR_COLORS, SKIN_TONES, isMaster, masterClass, type AgentView, type FightClass } from '@towncoded/shared';
 import { useLang } from '../i18n';
 import { Character } from './Character';
 import { fightOf, useFights } from './fights';
@@ -16,6 +16,18 @@ const tengu = (handle: string, name: string, level: number): AgentView => ({
   outfit: 'hakama', head: 'master_tengu', accessory: null, status: 'home', since: level, island: null, plot: null, ownerTag: null, emote: null, emoteUntil: 0,
   glowUntil: 0, cheers: 0, clan: null, badges: 0, stars: 0, streak: 0, visit: null, ais: [],
 });
+/** The five masters: hair, clothes and hat of their class. */
+const FIVE: Record<FightClass, { look: Partial<AgentView['look']>; outfit: string; dye: string; head: string | null; color: string }> = {
+  samurai: { look: { hair: 'bun', hairColor: HAIR_COLORS[0], beard: 'goatee' }, outfit: 'haori', dye: 'ai', head: 'isle_kabuto', color: '#3f74d6' },
+  miko: { look: { hair: 'long', hairColor: HAIR_COLORS[0], skin: SKIN_TONES[0] }, outfit: 'kimono', dye: 'beni', head: null, color: '#ff8fb8' },
+  oni: { look: { hair: 'messy', hairColor: HAIR_COLORS[3], skin: '#d8452f' as never, eyes: '#f2a900' }, outfit: 'happi', dye: 'sumi', head: 'oni_horns', color: '#f0202c' },
+  onmyoji: { look: { hair: 'long', hairColor: HAIR_COLORS[3], eyes: '#7b2cbf' }, outfit: 'starlight_robe', dye: 'shiro', head: 'kasa', color: '#1f9be8' },
+  ninja: { look: { hair: 'spiky', hairColor: HAIR_COLORS[0], eyes: '#c2185b' }, outfit: 'yukata', dye: 'sumi', head: 'kitsune_mask', color: '#8a5bff' },
+};
+const five = (handle: string, name: string, cls: FightClass): AgentView => {
+  const { look, outfit, dye, head } = FIVE[cls];
+  return { ...tengu(handle, name, 1), look: { ...DEFAULT_LOOK, ...look }, outfit, dye, head };
+};
 const HOME = new THREE.Vector3(DOJO.x, 0, DOJO.z);
 const CENTRE = new THREE.Vector3();
 
@@ -36,12 +48,13 @@ export function Master({ now, walking, contactShadow }: { now: number; walking: 
     <>
       <mesh name="Dojo" position={[DOJO.x, 0, DOJO.z]} rotation-y={DOJO.ry} geometry={dojoModel()} material={paintMaterial()} castShadow receiveShadow dispose={null} raycast={() => null} />
       {!away && <Character agent={resident} target={HOME} lookAt={CENTRE} color="#e2402f" now={now} contactShadow={contactShadow} compactLabel labelOnHover={!walking} />}
-      {busy.map((handle) => <Fighting key={handle} handle={handle} name={name} aura={fightOf(handle)?.f.who[1].aura ?? null} now={now} contactShadow={contactShadow} />)}
+      {busy.map((handle) => <Fighting key={handle} handle={handle} name={fightOf(handle)?.f.who[1].name ?? name} aura={fightOf(handle)?.f.who[1].aura ?? null} now={now} contactShadow={contactShadow} />)}
     </>
   );
 }
 
 function Fighting({ handle, name, aura, now, contactShadow }: { handle: string; name: string; aura: string | null; now: number; contactShadow: boolean }) {
-  const agent = useMemo(() => ({ ...tengu(handle, name, 1), aura }), [handle, name, aura]);
-  return <Character agent={agent} target={HOME} color="#e2402f" now={now} contactShadow={contactShadow} compactLabel />;
+  const cls = masterClass(handle);
+  const agent = useMemo(() => ({ ...(cls ? five(handle, name, cls) : tengu(handle, name, 1)), aura }), [handle, name, aura, cls]);
+  return <Character agent={agent} target={HOME} color={cls ? FIVE[cls].color : '#e2402f'} now={now} contactShadow={contactShadow} compactLabel />;
 }
