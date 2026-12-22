@@ -12,7 +12,7 @@ import {
   type TipId,
   type TourStep,
 } from '@towncoded/shared';
-import { EngineGame } from './game.js';
+import { EnginePath } from './path.js';
 import { GameError, fail, safeJson, tradeOf, type AgentRow } from './types.js';
 import { dayKey } from './util.js';
 
@@ -29,7 +29,7 @@ type Tip = NonNullable<GuideView['tip']>;
 const DAY = 86_400_000;
 
 /** Tips shown one at a time, and the island tour with the fox. Both are for the human only. */
-export abstract class EngineGuide extends EngineGame {
+export abstract class EngineGuide extends EnginePath {
   private guideState(ownerId: number): GuideState {
     return safeJson<GuideState>(this.get<{ g: string }>(`SELECT guide AS g FROM owners WHERE id = ?`, ownerId)?.g, {});
   }
@@ -181,6 +181,10 @@ export abstract class EngineGuide extends EngineGame {
       }
       case 'tour':
         return toured ? null : {};
+      case 'path': {
+        const n = this.pathView(owner).steps.filter((s) => s.state === 'ready').length;
+        return n ? { n } : null;
+      }
       case 'storage': {
         const room = this.storageRoom(owner);
         return room.used >= room.cap - g.storageLeft ? { n: room.used, of: room.cap } : null;

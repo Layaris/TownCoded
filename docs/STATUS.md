@@ -8,6 +8,16 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Season path** (2026-12-22, the owner's yes: a prize every so many active days, only by playing). One migration, **65**
+  (next free: 66): `path_days` (days with a daily mission done; `daily_missions` keeps three days only) filled from what is left
+  and from the ledger, and `path_steps` (steps collected, one bit each). (1) `RULES.path`: twelve steps, one every 5 active days
+  of 91; 180 Ki, 80 tokens (outside the cap of the day), 3 capsules, 3 items of the season. An active day has work of the AI
+  (`daily`) or a mission done; it is counted when read, once per human. (2) `engine/path.ts` (`EnginePath`, between `EngineGame`
+  and `EngineGuide`): `act path` (humans only), and `pathClose`, which after the end of a season gives what was ready and not
+  collected, a few humans at each tick, with a notice. A full storage never loses an item. (3) Items: `path: 'sakura'` in
+  `catalog.ts`, twelve in all, back every year; who has one already gets `RULES.path.again` tokens. Models in
+  `three/pathShapes.ts`, pictures from `node scripts/shop-thumbs.mjs path_sakura_hat ...`. (4) `SeasonPath.tsx`: card in `Today` and
+  in "To do", data inside `/session/activities`, tip `path`. Tests: `percorso.test.ts`, worker `api.test.ts`.
 - **Fighting styles and new sounds** (2026-12-22, the owner's choice among PROPOSALS.md). **Migration 64** (next free: 65):
   `fight_xp` and `fight_style` on `owners`, filled from the duels already kept in `fights`. (1) `packages/shared/src/styles.ts`: five
   styles (`fists`, `bokken`, `fan`, `spear`, `beads`), one per level; experience and levels in `RULES.fight.growth`. **Looks and

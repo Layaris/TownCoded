@@ -70,7 +70,7 @@ export interface CharacterProps {
 }
 
 /** Tall hats push the crown and the name up. */
-const HAT_LIFT: Readonly<Record<string, number>> = { kasa: 0.2, halo: 0.18, cat_ears: 0.08, oni_horns: 0.12, isle_frog: 0.12, isle_daruma: 0.5, isle_lantern: 0.52, isle_kabuto: 0.24 };
+const HAT_LIFT: Readonly<Record<string, number>> = { kasa: 0.2, halo: 0.18, cat_ears: 0.08, oni_horns: 0.12, isle_frog: 0.12, isle_daruma: 0.5, isle_lantern: 0.52, isle_kabuto: 0.24, path_sakura_hat: 0.16, path_matsuri_mask: 0.1, path_momiji_mushroom: 0.42, path_yuki_rabbit: 0.5 };
 const tmp = new THREE.Vector3();
 let contactMaterial: THREE.MeshBasicMaterial | undefined;
 const contactGeometry = new THREE.PlaneGeometry(1.36, 1.50);
