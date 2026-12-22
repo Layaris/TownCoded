@@ -143,9 +143,6 @@
 :root[data-theme="dark"] :is(.town-paper, .island-chat-dock) .chat-msg { background: var(--bg-2); color: var(--text); }
 :root[data-theme="dark"] :is(.town-paper, .island-chat-dock) .chat-msg.mine { background: #25433e; color: var(--text); }
 :root[data-theme="dark"] .island-chat-dock .chat-meta a { color: var(--sakura); }
-:root[data-theme="dark"] .town-paper .spirit-rank { color: var(--sakura); }
-:root[data-theme="dark"] .town-paper .spirit-sections .btn { background: var(--bg-2); color: var(--text); }
-:root[data-theme="dark"] .town-paper .spirit-sections .btn[aria-expanded="true"] { background: #513447; color: var(--text); border-color: #a46b87; }
 :root[data-theme="dark"] .town-paper :is(.rank-path[data-closer="true"], .hook-status [data-hook="recent"], .islet-mini > div:not(.locked)) {
   color: var(--mint);
   background: #25433e;

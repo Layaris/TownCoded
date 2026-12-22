@@ -15,6 +15,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-miei-spiriti',
+    date: '2026-12-22',
+    en: {
+      title: 'My spirits, in five entries',
+      items: [
+        'No more long page: Spirit, Home, Shop, To do and AI. You open one and see only that.',
+        'Each entry tells you how things are: what is ready, which AI is at work, how much Ki you can spend.',
+        'On the phone the entries are at the bottom, under your thumb, next to the chat.',
+      ],
+    },
+    it: {
+      title: 'I miei spiriti, in cinque ingressi',
+      items: [
+        'Basta pagina lunga: Spirito, Casa, Negozio, Attività e AI. Ne apri uno e vedi solo quello.',
+        'Ogni ingresso ti dice come va: cosa è pronto, quale AI sta lavorando, quanti Ki puoi spendere.',
+        'Sul telefono gli ingressi sono in basso, sotto il pollice, accanto alla chat.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-percorso',
     date: '2026-12-22',
     en: {

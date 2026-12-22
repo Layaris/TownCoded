@@ -15,7 +15,13 @@ export function scrollWhenReady(selector: string, tries = 150): void {
  * Today's small missions, with a shortcut to where each one is done. `onGo` may answer why a shortcut has no
  * place to go (shown under the list); the shortcut never does the action itself (a donation stays the player's choice).
  */
-export function DailyMissions({ handle, refresh, onGo }: { handle: string; refresh: unknown; onGo: (mission: string) => string | void }) {
+export function DailyMissions({ handle, refresh, onGo, onData }: {
+  handle: string;
+  refresh: unknown;
+  onGo: (mission: string) => string | void;
+  /** The answer just loaded, so the page around can say what is waiting without asking again. */
+  onData?: (data: Activities) => void;
+}) {
   const { t, lang } = useLang();
   const d = t.missions;
   const [data, setData] = useState<Activities['missions'] | null>(null);
@@ -47,6 +53,7 @@ export function DailyMissions({ handle, refresh, onGo }: { handle: string; refre
         if (doneBefore.current != null && done > doneBefore.current) play('mission');
         doneBefore.current = done;
         setData(r.missions);
+        onData?.(r);
       })
       .catch(() => setData(null));
   }, [handle, refresh, dayTick]);

@@ -1,0 +1,244 @@
+/* My spirits: a small header, five entries and one section at a time. */
+.town-paper .me-page { width: min(1240px, 100% - 156px); padding-top: 22px; }
+.me-page [hidden] { display: none !important; }
+.me-page h3 { margin: 0; }
+.me-page .stack > *, .me-page .row > * { min-width: 0; max-width: 100%; }
+.me-page .stack { grid-template-columns: minmax(0, 1fr); }
+.me-page .card > .stack > p, .me-page .card.stack > p { margin: 0; }
+.me-page .card { margin: 0 !important; }
+.me-spirits { gap: 6px; margin-bottom: 12px; }
+
+/* Header: who it is, what it is worth, where to see it. */
+.me-head {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 22px;
+  padding: 12px 20px 12px 12px;
+}
+.me-page .me-head .avatar-stage { width: 116px; height: 116px; border-radius: 16px; }
+.me-who { display: grid; gap: 3px; justify-items: start; }
+.me-page .me-who h1 { margin: 0; font-size: clamp(1.6rem, 2.6vw, 2.2rem); line-height: 1.1; overflow-wrap: anywhere; }
+.me-who h1 a { color: inherit; text-decoration: none; }
+.me-who h1 a:hover { text-decoration: underline; }
+.me-handle { font-size: 13px; }
+.me-who .status-tag { margin-top: 4px; }
+.me-worth { display: grid; gap: 2px; justify-items: end; }
+.me-rank { color: #754654; font-weight: 800; }
+:root[data-theme='dark'] .me-rank { color: var(--sakura); }
+.me-worth .ki { font-size: 1.6rem; line-height: 1.15; font-weight: 800; }
+.me-act { display: grid; gap: 8px; justify-items: stretch; }
+.me-act .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.me-act .slim { display: none; }
+
+/* The five entries. */
+.me-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 14px 0 18px; }
+.me-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 78px;
+  padding: 12px 14px;
+  font: inherit;
+  text-align: start;
+  color: var(--text);
+  cursor: pointer;
+  background: var(--panel-solid);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 3px 0 var(--line);
+  transition: transform .14s, box-shadow .14s, background-color .14s;
+}
+.me-tabs .tab-icon { position: relative; flex: none; display: grid; }
+.me-tabs .game-icon { width: 42px; height: 42px; }
+.me-tabs .tab-text { display: grid; gap: 1px; min-width: 0; }
+.me-tabs b { font-size: 17px; line-height: 1.2; }
+.me-tabs small { font-size: 12.5px; line-height: 1.3; color: var(--dim); overflow-wrap: break-word; }
+.me-tabs button[aria-selected='true'] {
+  color: #fff8e3;
+  background: linear-gradient(140deg, #143e40 30%, #2f6a66);
+  border-color: #143e40;
+  box-shadow: 0 1px 0 #0d2b2c;
+  transform: translateY(2px);
+}
+.me-tabs button[aria-selected='true'] small { color: #ffe19b; }
+:root[data-theme='dark'] .me-tabs button[aria-selected='true'] { background: linear-gradient(140deg, #1b5252 30%, #37807a); border-color: #4f9b92; }
+@media (hover: hover) { .me-tabs button[aria-selected='false']:hover { transform: translateY(-2px); box-shadow: 0 5px 0 var(--line); } }
+.me-page [role='tab']:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+.tab-badge {
+  position: absolute;
+  top: -7px;
+  right: -9px;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: #c8323a;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 21px;
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) { .me-tabs button { transition: none; } }
+
+/* Smaller choices inside a section. */
+.me-sub { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; }
+.me-parts { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.me-parts button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 4px 16px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--text);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 10px;
+}
+.me-parts .tab-icon { display: grid; }
+.me-parts button[aria-selected='true'] { background: #143e40; color: #fff8e3; }
+:root[data-theme='dark'] .me-parts button[aria-selected='true'] { background: #1f5f5d; }
+.me-place { font-size: 14px; }
+
+/* Section contents. */
+.me-body { scroll-margin-top: calc(76px + var(--sat)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.me-body > * { min-width: 0; }
+.me-body > .panel:not([role]) { margin-bottom: 16px !important; }
+.me-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.me-cols > .stack { gap: 16px; }
+.me-today { grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); }
+.me-cols > .stack > div:empty { display: none; }
+.me-nick { gap: 5px; font-size: 13px; }
+.me-nick .input { flex: 1; min-width: 130px; }
+.me-chips { gap: 6px; flex-wrap: wrap; }
+.me-look { display: inline-flex; align-items: center; gap: 8px; justify-self: start; }
+.me-page .me-clan .manage { border: 0; padding: 0; background: none; }
+.me-page .starter-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.me-amulet { justify-self: start; }
+.me-page .ai-row { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.me-page .starter-panel > .row { flex-wrap: nowrap; }
+.me-page .starter-panel > .row .btn { flex: none; white-space: nowrap; }
+/* A milestone in the notices has an icon between the time and the text. */
+.me-page .feed li:has(.milestone-icon) { grid-template-columns: auto auto minmax(0, 1fr); }
+#me-panel-ai > .panel:not(:last-child) { margin-bottom: 16px !important; }
+.me-stats { display: grid; gap: 12px; }
+.me-page .admin-console { margin-top: 16px !important; }
+/* The header already says name, Ki and island: here only the little landscape stays. */
+.me-page .today-board { margin: 0; grid-template-columns: 190px minmax(0, 1fr); }
+.me-page .today-intro { padding: 18px; }
+.me-page .today-intro :is(h2, .today-flex) { display: none; }
+
+@media (min-width: 721px) {
+  /* Fishing and the garden side by side, the sound switch on the line of the tabs. */
+  .me-play { position: relative; }
+  .me-play > div > .stack { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .me-play > div > .stack > :not(.act-fish, .act-garden) { grid-column: 1 / -1; }
+  .me-play > div > .stack > .row:first-child { position: absolute; top: -60px; right: 0; }
+}
+@media (min-width: 721px) and (max-width: 1080px) {
+  .me-tabs { gap: 8px; }
+  .me-tabs button { flex-direction: column; justify-content: center; gap: 5px; padding: 10px 6px; text-align: center; }
+  .me-tabs b { font-size: 15px; }
+  .me-tabs small { font-size: 12px; }
+  .me-head { grid-template-columns: 96px minmax(0, 1fr) auto; gap: 14px; }
+  .me-page .me-head .avatar-stage { width: 96px; height: 96px; }
+  .me-act { grid-column: 1 / -1; grid-auto-flow: column; }
+  .me-page .me-act .btn { font-size: 14px; white-space: nowrap; }
+  .me-page .today-intro { padding: 12px; }
+  .me-page .today-intro > span { margin: 0; letter-spacing: 1px; }
+  .me-cols { grid-template-columns: minmax(0, 1fr); }
+  .me-page .today-board { grid-template-columns: 130px minmax(0, 1fr); }
+}
+
+/* Phone: the five entries and the chat are one bar under the thumb. The page scrolls above it, never behind. */
+@media (max-width: 720px) {
+  .town-paper .me-page { width: calc(100% - 20px); padding-top: 10px; }
+  #root:has(.me-tabs) { height: calc(100dvh - 66px - var(--sab)); overflow: auto; scroll-padding: 78px 0 12px; }
+  body:has(.modal-backdrop) #root:has(.me-tabs) { overflow: hidden; }
+  .me-tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 34;
+    gap: 0;
+    margin: 0;
+    height: calc(66px + var(--sab));
+    padding: 0 calc(16.66% + var(--sar)) var(--sab) var(--sal);
+    border-top: 1px solid var(--line);
+    background: var(--panel-solid);
+  }
+  .me-tabs button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-height: 0;
+    margin: 5px 2px;
+    padding: 3px 0;
+    text-align: center;
+    background: none;
+    border: 0;
+    border-radius: 12px;
+    box-shadow: none;
+  }
+  .me-tabs button[aria-selected='true'] { transform: none; box-shadow: none; }
+  .me-tabs .game-icon { width: 28px; height: 28px; }
+  .me-tabs b { font-size: 12px; }
+  .me-tabs small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tab-badge { top: -4px; right: -11px; min-width: 18px; height: 18px; font-size: 11px; line-height: 18px; }
+  /* The bar is the last one on the page: the chat leaves the top bar for the sixth place here. */
+  body:has(.me-tabs) .topnav .btn.chat-fab {
+    position: fixed;
+    inset: auto var(--sar) 0 auto;
+    translate: 0 calc(-1 * var(--sab));
+    z-index: 35;
+    width: 16.66%;
+    height: 66px;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 3px 0;
+    border: 0;
+    border-radius: 0;
+    background: none !important;
+    box-shadow: none;
+    color: var(--text);
+  }
+  body:has(.me-tabs) .chat-fab .game-icon { width: 28px; height: 28px; }
+  body:has(.me-tabs) .topnav:not(.with-hud) .chat-fab .chat-fab-text { display: block; margin: 0; font-size: 12px; line-height: 1.2; }
+  body:has(.me-tabs) .chat-fab .unread-badge { top: 4px; right: 12%; }
+  body:has(.me-tabs) .topnav .chat-dock { position: fixed; inset: auto 8px 70px auto; translate: 0 calc(-1 * var(--sab)); max-height: calc(100dvh - 94px - var(--sab) - var(--sat)); }
+
+  .me-head { grid-template-columns: 84px minmax(0, 1fr) auto; gap: 8px 12px; padding: 10px 12px 10px 10px; align-items: start; margin-bottom: 12px; }
+  .me-page .me-head .avatar-stage { width: 84px; height: 84px; }
+  .me-page .me-who h1 { font-size: 1.4rem; }
+  .me-who .status-tag { width: max-content; font-size: 11px; white-space: nowrap; }
+  .me-worth .ki { font-size: 1.25rem; }
+  .me-act { grid-column: 1 / -1; display: flex; }
+  .me-page .me-act .btn { flex: auto; min-height: 44px; padding: 6px 9px; gap: 5px; font-size: 12.5px; white-space: nowrap; }
+  .me-act .wide { display: none; }
+  .me-act .slim { display: inline; }
+  .me-sub { margin-bottom: 10px; }
+  .me-parts { width: 100%; }
+  .me-parts button { flex: auto; min-height: 44px; padding: 4px; gap: 5px; font-size: 13.5px; white-space: nowrap; }
+  .me-parts .game-icon { width: 21px; height: 21px; }
+  .me-cols { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .me-cols > .stack { gap: 12px; }
+  .me-page .card { padding: 14px; }
+  .me-page .ai-row { flex-wrap: wrap; }
+  .me-page .ai-row > span:first-child { flex-basis: 100% !important; }
+  .me-page { padding-bottom: 24px; }
+  .me-page .today-board { grid-template-columns: minmax(0, 1fr); }
+  .me-page .today-intro { min-height: 0; padding: 10px 16px; }
+}
+/* An open chat comes first: the tip waits below it. */
+body:has(.me-tabs):has(.chat-dock) .tip-card { display: none; }

@@ -13,16 +13,27 @@ interface StarterView {
 }
 
 /** First-day path (steps with a small Ki gift), the spirit's mentor and, for veterans, their apprentices. */
-export function StarterPanel({ handle, onChange, go }: { go: (id:string)=>void; handle: string; onChange: () => void }) {
+export function StarterPanel({ handle, onChange, go, onReady, refresh }: {
+  go: (id: string) => void;
+  handle: string;
+  onChange: () => void;
+  /** How many steps are done and wait for their gift. */
+  onReady?: (gifts: number) => void;
+  /** Loads again when it changes. */
+  refresh?: unknown;
+}) {
   const { t } = useLang();
   const w = t.welcomeUi;
   const [data, setData] = useState<StarterView | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const load = () => api.get<StarterView>(`/session/starter/${handle}`).then(setData).catch(() => setData(null));
+  const load = () => api.get<StarterView>(`/session/starter/${handle}`).then((d) => {
+    setData(d);
+    onReady?.(d.open ? d.steps.filter((s) => s.done && !s.claimed).length : 0);
+  }).catch(() => setData(null));
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [handle]);
+  }, [handle, refresh]);
   if (!data) return null;
   const allClaimed = data.steps.every((s) => s.claimed);
   const progress = t.progression;

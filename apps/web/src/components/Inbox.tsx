@@ -42,7 +42,7 @@ function urlB64ToUint8(b64: string): Uint8Array<ArrayBuffer> {
  * In-app notifications, plus optional browser push (opt-in, off by default), the "an AI finished a task"
  * setting and how to install the site as an app on phones.
  */
-export function Inbox({ tools, config, notifyTasks: notifyInit = false, prefs: prefsInit }: { tools: GuideTools; config: ClientConfig | null; notifyTasks?: boolean; prefs?: Record<string, boolean> }) {
+export function Inbox({ tools, config, notifyTasks: notifyInit = false, prefs: prefsInit, onRead }: { onRead?: () => void; tools: GuideTools; config: ClientConfig | null; notifyTasks?: boolean; prefs?: Record<string, boolean> }) {
   const { t, lang } = useLang();
   const [group,setGroup] = useState('all');
   const groups = t.vive.groups;
@@ -134,7 +134,7 @@ export function Inbox({ tools, config, notifyTasks: notifyInit = false, prefs: p
         </h3>
         <span className="row" style={{ gap: 6 }}>
           {data && data.unread > 0 && (
-            <button className="btn small" onClick={() => api.post('/session/notices/read').then(load)}>
+            <button className="btn small" onClick={() => api.post('/session/notices/read').then(load).then(onRead)}>
               {t.inbox.markRead}
             </button>
           )}

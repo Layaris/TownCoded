@@ -86,20 +86,7 @@
 }
 .town-paper :is(.guide, .tutorial) section { scroll-margin-top: 190px !important; }
 .town-paper .guide-list li { margin-block: .55rem; }
-.town-paper .me-page { width: min(1400px, 100% - 48px); }
-.spirit-desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 18px; align-items: start; }
-.spirit-desk-header { grid-column: 1 / -1; display: grid; grid-template-columns: 180px minmax(0, 1fr) minmax(240px, 1.1fr); gap: 24px; align-items: center; }
-.town-paper .spirit-desk-header .avatar-stage { height: 176px; aspect-ratio: auto; }
-.spirit-desk-header h3 { font-size: clamp(1.75rem, 3vw, 2.8rem); overflow-wrap: anywhere; }
-.spirit-rank { color: #754654; font-weight: 800; }
-.spirit-desk-main > :is(label, div, section), .spirit-desk-main .row > * { min-width: 0; max-width: 100%; }
-.spirit-desk-main .stack { grid-template-columns: minmax(0, 1fr); }
 .town-paper .page select { min-width: 0; max-width: 100%; }
-.spirit-desk-main > label, .spirit-desk-main > div:not(.spirit-sections) { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
-.spirit-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
-.spirit-sections .btn { justify-content: flex-start; padding: 10px 12px; min-height: 48px; border-radius: 10px; }
-.town-paper .spirit-sections .btn:not([aria-expanded="true"]) { background: #fff8ee; color: #4f3f3b; border-color: var(--line); box-shadow: none; }
-.town-paper .spirit-sections .btn[aria-expanded="true"] { background: #e8d1c3; color: #5e3341; border-color: #be8f82; box-shadow: none; }
 .rank-progress { padding: 14px; gap: 7px; background: var(--panel); border: 1px solid var(--line); border-radius: 13px; }
 .rank-path { padding: 5px 8px; border-radius: 8px; font-size: .84rem; }
 .rank-path[data-closer="true"] { background: #e3eee4; color: #23483c; }
@@ -124,22 +111,12 @@
 .islet-spots > span { display: grid; place-items: center; width: 20px; height: 20px; border: 1px dashed #637d59; border-radius: 50%; background: #eef2e7; }
 .islet-spots [data-used="true"] { border-style: solid; background: #51795d; color: white; }
 .milestone-icon { display: grid; place-items: center; flex: none; min-width: 26px; height: 26px; border-radius: 8px; background: #e8d3ae; color: #69452c; }
-@media (max-width: 900px) {
-  .spirit-desk { grid-template-columns: minmax(0, 1fr) minmax(215px, .7fr); }
-  .spirit-desk-header { grid-template-columns: 130px 1fr; }
-  .spirit-desk-header > :last-child { grid-column: 1 / -1; }
-}
 @media (max-width: 640px) {
   .town-paper .topnav .island-brand img { width: 33px; height: 33px; }
   .town-paper .hero-shade { background: linear-gradient(120deg, #f9efdfee 15%, #f9efdfca 73%, #f9efdf70), linear-gradient(0deg, #f5ecdf 0%, transparent 15%); }
   .town-paper .chapter-index { flex-wrap: nowrap; overflow-x: auto; top: 57px; }
   .town-paper .chapter-index .row { flex-wrap: nowrap !important; }
   .town-paper .chapter-index .chip { white-space: nowrap; }
-  .town-paper .me-page { width: calc(100% - 24px); }
-  .spirit-desk { grid-template-columns: minmax(0, 1fr); }
-  .spirit-desk-header { grid-template-columns: minmax(90px, 32%) minmax(0, 1fr); gap: 12px; }
-  .town-paper .spirit-desk-header .avatar-stage { height: 150px; }
-  .spirit-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .town-paper .page .btn { min-height: 44px; }
 }
 
