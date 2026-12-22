@@ -181,7 +181,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     if (!hint) return;
     const id = setTimeout(() => setHint(false), 8000);
     return () => clearTimeout(id);
-  }, [hint]);
+  }, [hint, dueling]);
 
   useEffect(() => {
     if (!tip) return;
@@ -270,7 +270,6 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     setCloud(false);
     setLow(false);
     setPanel(false);
-    setHint(false);
     root.current?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dueling]);
