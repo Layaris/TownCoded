@@ -51,6 +51,7 @@ const SOUNDS = [
   ['Duelli', 'sfx.ts · weaponSound', 'Spada di bambù', 'bokken'], ['Duelli', 'sfx.ts · weaponSound', 'Ventagli', 'fan'], ['Duelli', 'sfx.ts · weaponSound', 'Lancia', 'spear'], ['Duelli', 'sfx.ts · weaponSound', 'Rosario', 'beads'],
 ];
 const MORE_SOUNDS = [
+  ['Duelli', 'classSfx.ts · classSound', 'Abilità delle classi', 'le dieci abilità, la scelta e la scoperta della classe'],
   ['Duelli', 'auraSfx.ts · auraVoice', 'Aura che si carica', 'ruggito che sale finché resta accesa, accordo a energia piena'], ['Duelli', 'auraSfx.ts · energySound', 'Sfere: lancio, carica, sfera grande', 'bolt, gather, blast'],
   ['Duelli', 'auraSfx.ts · energySound', 'Sfere: scoppio, scontro, respinta', 'burst, boom, clash, back'], ['Duelli', 'auraSfx.ts · energySound', 'Scatto verso l’avversario', 'rush'],
   ['Giochi sull’isola', 'sfx.ts · isleSound', 'Lancio e impatto di neve e petali', 'toss, splat'], ['Giochi sull’isola', 'sfx.ts · isleSound', 'Preso, trovato, sbagliato', 'tag, found, wrong'], ['Giochi sull’isola', 'sfx.ts · isleSound', 'Fantasma: spavento e velo perso', 'spook, veil'], ['Giochi sull’isola', 'sfx.ts · isleSound', 'Nascondino: indizio e collina che si sposta', 'hint, move'], ['Giochi sull’isola', 'sfx.ts · isleSound', 'Bomba di fuochi: accesa, miccia, scoppio', 'lit, fuse, boom'],
@@ -143,6 +144,10 @@ export function buildList(game, root) {
   section('Effetti: mosse speciali dei duelli', 'Una per ogni aura: a sinistra il lancio, a destra il colpo.', [
     special(1, 'none', 'senza-aura-tempesta-sigilli'), special(2, 'aura_petals', 'petali-vortice'), special(3, 'aura_fireflies', 'lucciole-sciame-stelle'), special(4, 'aura_kitsunebi', 'volpe-nove-fuochi'), special(5, 'aura_golden', 'dorata-colonna-sole'),
     special(6, 'aura_thunder', 'tuono-giudizio-raijin'), special(7, 'aura_crimson', 'cremisi-squarcio'), special(8, 'aura_azure', 'azzurra-drago-abissi'), special(9, 'aura_sovereign', 'sovrana-volonta'),
+  ]);
+  section('Classi segrete dei duelli', 'La scelta prima del duello e le abilità di ogni classe.', [
+    { ...scenes('Scelta della classe', 'duelli', 'classi-scelta'), wide: true, from: ['apps/web/src/components/ClassPick.tsx'] },
+    ...[['Ninja', 'ninja'], ['Samurai', 'samurai'], ['Onmyoji', 'onmyoji'], ['Oni', 'oni'], ['Miko', 'miko']].map(([it, c]) => ({ ...scenes(it, 'le due abilità', `classi-${c}-1`, `classi-${c}-2`), wide: true, from: ['apps/web/src/three/ClassFx.tsx'] })),
   ]);
   section('Effetti: colpi e movimento', '', [
     ...[['Colpo rapido', 'pvp-mossa-colpo-rapido'], ['Terzo colpo', 'pvp-mossa-terzo-colpo'], ['Colpo caricato', 'pvp-mossa-colpo-caricato'], ['Parata', 'pvp-mossa-parata'], ['Schivata', 'pvp-mossa-schivata'], ['KO', 'pvp-ko']].map(([it, f]) => ({ ...scenes(it, 'duelli', f), from: fightFx })),

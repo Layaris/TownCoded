@@ -293,7 +293,15 @@ describe('worker basics', () => {
     await wait();
     expect(chatA.got.some((m) => m.type === 'fight_answer' && m.how === 'yes')).toBe(true);
     const seen = () => viewer.got.filter((m) => m.type === 'fight');
-    expect(seen().at(-1).f).toMatchObject({ phase: 'ready', round: 1, hp: [100, 100] });
+    // Each one chooses a class: the island hears that they did, never what.
+    expect(seen().at(-1).f).toMatchObject({ phase: 'pick', picked: [false, false] });
+    walkB.ws.send('{"c":"oni"}');
+    walkA.ws.send('{"c":"miko"}');
+    await wait();
+    expect(seen().at(-1).f).toMatchObject({ phase: 'ready', round: 1, hp: [100, 100], picked: [true, true] });
+    expect(chatA.got.filter((m) => m.type === 'fight_class')).toMatchObject([{ cls: 'miko' }]);
+    expect(chatB.got.filter((m) => m.type === 'fight_class')).toMatchObject([{ cls: 'oni' }]);
+    expect(JSON.stringify(viewer.got)).not.toMatch(/"(oni|miko)"/);
     walkB.ws.send('{"f":"leave"}');
     await wait();
     expect(seen().at(-1).f).toMatchObject({ phase: 'over', end: { winner: 0, how: 'left' } });
@@ -326,6 +334,8 @@ describe('worker basics', () => {
     expect((await act({ step: 'practice', level: 'god' })).status).toBe(400);
     expect((await act({ step: 'practice', level: 'hard' })).status).toBe(201);
     expect((await act({ step: 'practice', level: 'hard' })).status).toBe(409);
+    await wait();
+    walk.ws.send('{"c":"ninja"}');
     await wait(300);
     const fight = viewer.got.filter((m) => m.type === 'fight').at(-1).f;
     expect(fight).toMatchObject({ phase: 'ready', who: [{ handle: a.handle }, { name: 'Tengu' }] });
