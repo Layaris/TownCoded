@@ -7,7 +7,10 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
-import { walkers } from './walkers';
+import { useSpeech } from './speech';
+import { footfall } from '../sfx';
+import { onPath } from './layout';
+import { hearing, walkers } from './walkers';
 import { RANKS, familiarFor, familiarStage, type AgentView } from '@towncoded/shared';
 import { accessoryParts, characterArm, characterBody, characterLeg, familiarParts } from './models';
 import { V, glowMaterial, glowTexture } from './voxel';
@@ -93,7 +96,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
   const legR = useRef<THREE.Group>(null);
   const armL = useRef<THREE.Group>(null);
   const armR = useRef<THREE.Group>(null);
-  const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, nextWander: 0, phase: Math.random() * 10, init: false });
+  const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, air: false, nextWander: 0, phase: Math.random() * 10, init: false });
 
   const look = agent.look;
   const paper = agent.level === 0;
@@ -145,7 +148,13 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       const k = walk.local || far > 7 ? 1 : 1 - Math.exp(-dt * 9);
       s.pos.set(THREE.MathUtils.lerp(s.pos.x, walk.x, k), THREE.MathUtils.lerp(s.pos.y, walk.y, k), THREE.MathUtils.lerp(s.pos.z, walk.z, k));
       height = s.pos.y;
+      const foot = Math.floor(s.stride / Math.PI);
       s.stride += Math.min(walk.local ? walk.speed * dt : far * k, 1) * 3.6;
+      // The sound follows the legs: one step for each half stride, and one for leaving or touching the ground.
+      const air = height > 0.12;
+      const step = air !== s.air ? (air ? 'jump' : height > -0.5 ? 'land' : null) : !air && height > -0.05 && Math.floor(s.stride / Math.PI) !== foot ? 'step' : null;
+      s.air = air;
+      if (step) footfall(step, onPath(s.pos.x, s.pos.z), walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6);
       g.rotation.y = lerpAngle(g.rotation.y, walk.yaw, k);
     } else s.pos.y = 0;
     tmp.subVectors(s.goal, s.pos);
@@ -381,7 +390,19 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
           </div>
         </Html>
       )}
+      {showLabel && !inside && <SpeechBubble handle={agent.handle} height={(sleeping ? 1.0 : 2.15) + labelLift} />}
     </group>
+  );
+}
+
+/** What this spirit's human has just written in the chat. The chat itself reads it out: here it is only drawn. */
+function SpeechBubble({ handle, height }: { handle: string; height: number }) {
+  const speech = useSpeech(handle);
+  if (!speech) return null;
+  return (
+    <Html position={[0, height, 0]} center={false} zIndexRange={[36, 30]} style={{ pointerEvents: 'none' }}>
+      <div className="label3d speech" key={speech.id} aria-hidden="true"><p>{speech.text}</p></div>
+    </Html>
   );
 }
 

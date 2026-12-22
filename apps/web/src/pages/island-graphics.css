@@ -239,6 +239,7 @@ body:has(.diorama-look) .island-chat-dock.chat-dock-guest { height: auto; }
   .diorama-look .side { bottom: 20px; top: auto; }
   .diorama-tools { right: 32px; bottom: 86px; }
   .diorama-look .islands-bar { bottom: 86px; }
+  .diorama-tools:has(.walk-start) { bottom: 134px; }
 }
 @media (max-width: 720px) {
   .diorama-look .topnav:has(.island-nav-actions) .navlinks { display: none; }

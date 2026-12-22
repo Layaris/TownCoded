@@ -145,6 +145,31 @@ export function play(name: Sfx): void {
   }
 }
 
+/**
+ * Feet of a walking spirit: soft grass or a wooden sandal on stone. Every step is a little different, and `near`
+ * (0 to 1) makes the spirits far away quieter.
+ */
+export function footfall(kind: 'step' | 'jump' | 'land', stone: boolean, near = 1): void {
+  if (near < 0.05 || !sfxOn()) return;
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.005;
+  const vary = 0.88 + Math.random() * 0.24;
+  if (kind === 'jump') {
+    noise(a, t, 0.16, 0.1 * near, 500, 1700);
+    tone(a, 250 * vary, t, 0.17, 0.08 * near, 'sine', 520);
+  } else if (kind === 'land') {
+    tone(a, (stone ? 190 : 120) * vary, t, 0.13, 0.2 * near, 'sine', stone ? 95 : 55);
+    noise(a, t, 0.14, 0.15 * near, stone ? 1900 : 900, 260);
+  } else if (stone) {
+    tone(a, 410 * vary, t, 0.05, 0.05 * near, 'triangle', 260);
+    noise(a, t, 0.045, 0.08 * near, 2300 * vary, 1200);
+  } else {
+    noise(a, t, 0.085, 0.09 * near, 1150 * vary, 420);
+    tone(a, 105 * vary, t, 0.06, 0.05 * near, 'sine', 62);
+  }
+}
+
 /** A small toggle button for the effects (not the music). */
 export function sfxLabel(on: boolean): string {
   return on ? '🔔' : '🔕';

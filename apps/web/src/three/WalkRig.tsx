@@ -33,7 +33,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   const land = useMemo(() => landUnder(world), [world.island.id, world.island.rings]);
   const doors = useMemo(() => doorsOf(world), [world]);
   const slot = world.agents.find((a) => a.handle === handle)?.plot;
-  const home = useMemo(() => (slot != null ? plotToWorld(slot, 0, 2.5) : new THREE.Vector3(3, 0, 3)), [slot]);
+  const home = useMemo(() => (slot != null ? plotToWorld(slot, 0, 4) : new THREE.Vector3(3, 0, 3)), [slot]);
   const body = useRef<Body | null>(null);
   const door = useRef<string | null>(null);
   const callbacks = useRef(walk);
@@ -95,7 +95,10 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     const flat = Math.cos(s.pitch) * s.distance;
     aim.set(b.x, Math.max(b.y, -3) * 0.7 + 1.25, b.z);
     eye.set(b.x + Math.sin(s.yaw) * flat, aim.y + Math.sin(s.pitch) * s.distance, b.z + Math.cos(s.yaw) * flat);
-    eye.lerpVectors(aim, eye, clearView(solids, aim, eye));
+    const clear = clearView(solids, aim, eye);
+    eye.lerpVectors(aim, eye, clear);
+    // With a wall right behind, look down from above instead of into the back of the head.
+    eye.y += (1 - clear) * 3.4;
     const near = camera.position.distanceTo(eye) < 14;
     // Glide in from the panorama, then stay close.
     camera.position.lerp(eye, calm ? 1 : 1 - Math.exp(-dt * (near ? 14 : 4)));

@@ -815,6 +815,15 @@ footer.site .container {
   font-size: 13px;
   font-weight: 800;
 }
+.label3d.speech { padding-bottom:26px; }
+.speech p {
+  position:relative; margin:0; width:max-content; max-width:min(230px,56vw); padding:7px 12px; border-radius:15px; background:#fffaf0; color:#233f48;
+  font-size:14px; font-weight:650; line-height:1.3; text-align:center; white-space:pre-wrap; overflow-wrap:anywhere;
+  box-shadow:0 4px 14px #12263340; animation:speech-in .22s ease-out both;
+}
+.speech p::after { content:""; position:absolute; left:50%; bottom:-6px; width:13px; height:13px; background:inherit; transform:translateX(-50%) rotate(45deg); }
+@keyframes speech-in { from { opacity:0; transform:translateY(8px) scale(.86); } }
+@media (prefers-reduced-motion:reduce) { .speech p { animation:none; } }
 .label3d .work-label {
   background: rgba(255, 209, 102, 0.95);
   color: #2b2000;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject, type PointerEvent a
 import { RULES, lapCourse, type LapView, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
-import { play } from '../sfx';
+import { play, sfxLabel, useSfx } from '../sfx';
 import { solidsOf, startOf, type Door, type Steering } from '../three/walkGround';
 import { walkers } from '../three/walkers';
 import './walk.css';
@@ -74,6 +74,7 @@ export interface WalkHudProps {
 export default function WalkHud({ handle, world, steering, door, taken, finished, covered, onRound, onDoor, onExit }: WalkHudProps) {
   const { t } = useLang();
   const w = t.walk;
+  const [sfx, toggleSfx] = useSfx();
   useBroadcast(handle);
   const [board, setBoard] = useState<LapView | null>(null);
   const [phase, setPhase] = useState<'free' | 'loading' | 'run' | 'saving' | 'done'>('free');
@@ -226,7 +227,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const run = steering.current.run;
   const elapsed = run ? performance.now() - run.start : 0;
   return (
-    <div className="walk" ref={root} role="dialog" aria-label={w.title} tabIndex={-1} hidden={covered}>
+    <div className="walk-hud" ref={root} role="dialog" aria-label={w.title} tabIndex={-1} hidden={covered}>
       <div
         className="walk-look"
         onPointerDown={(e) => {
@@ -249,7 +250,10 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         ) : (
           <button className="walk-gold" disabled={phase === 'loading' || phase === 'saving'} onClick={() => void begin()}>🏮 {w.race}</button>
         )}
-        <button onClick={onExit}>{t.vive.exit} ×</button>
+        <span>
+          <button aria-pressed={sfx} aria-label={w.sounds} title={w.sounds} onClick={toggleSfx}>{sfxLabel(sfx)}</button>
+          <button onClick={onExit}>{t.vive.exit} ×</button>
+        </span>
       </header>
       {phase === 'run' && run && (
         <div className="walk-time">

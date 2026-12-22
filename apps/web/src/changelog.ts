@@ -15,6 +15,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-parla',
+    date: '2026-12-22',
+    en: {
+      title: 'Talk while you walk',
+      items: [
+        'The chat stays on the island while you walk. On a computer press Enter, write, press Enter again.',
+        'What you write floats over your spirit’s head for a few seconds: signed-in players on the island see it as you move.',
+        'You can hear steps on grass and stone, jumps and landings, also those of spirits walking near you.',
+        'Fixed: after a walk, the view of a home could slip out of its window.',
+      ],
+    },
+    it: {
+      title: 'Parla mentre cammini',
+      items: [
+        'La chat resta sull’isola mentre cammini. Sul computer premi Invio, scrivi e premi di nuovo Invio.',
+        'Quello che scrivi appare per qualche secondo sulla testa del tuo spirito: chi è entrato con il suo account e guarda l’isola lo vede mentre ti muovi.',
+        'Si sentono i passi sull’erba e sulla pietra, i salti e gli atterraggi, anche degli spiriti che camminano vicino a te.',
+        'Corretto: dopo una camminata la vista della casa poteva uscire dalla sua finestra.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-cammina',
     date: '2026-12-22',
     en: {

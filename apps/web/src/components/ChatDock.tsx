@@ -6,6 +6,7 @@ import { CHAT_MAX, STICKERS, STICKER_BY_ID } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { timeAgo, useLang } from '../i18n';
 import { sessionDaily } from '../signedIn';
+import { hush, say } from '../three/speech';
 
 interface ChatMessage {
   id: number;
@@ -33,11 +34,16 @@ const readBlocked = (): string[] => {
  * Global chat for signed-in humans. Closed by default; a hibernating live socket counts unread messages,
  * (one request per page load). Blocking is kept in this browser only.
  */
-export function ChatDock({ inToolbar = false }: { inToolbar?: boolean }) {
+export function ChatDock({ inToolbar = false, walking = false }: {
+  inToolbar?: boolean;
+  /** The human is steering their spirit: a small chat stays on the island, Enter goes in and out of it. */
+  walking?: boolean;
+}) {
   const { t, lang } = useLang();
   const c = t.chat;
   const [signedIn, setSignedIn] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [opened, setOpen] = useState(false);
+  const open = opened || walking;
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [you, setYou] = useState('');
   const [text, setText] = useState('');
@@ -46,6 +52,9 @@ export function ChatDock({ inToolbar = false }: { inToolbar?: boolean }) {
   const [blocked, setBlocked] = useState<string[]>(readBlocked);
   const [online, setOnline] = useState(false);
   const list = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const muted = useRef(blocked);
+  muted.current = blocked;
 
   useEffect(() => {
     const check = () => sessionDaily().then((s) => setSignedIn(s.signedIn !== false && Array.isArray(s.rewards)));
@@ -71,6 +80,12 @@ export function ChatDock({ inToolbar = false }: { inToolbar?: boolean }) {
     }
   };
 
+  /** New messages also float over the spirit that wrote them (not the history: those were said before). */
+  const hear = (m: ChatMessage) => {
+    addMessage(m);
+    const words = m.sticker ? STICKER_BY_ID.get(m.sticker) : m.text;
+    if (words && !muted.current.includes(m.tag)) say(m.handle, { id: m.id, text: words });
+  };
   const addMessage = (m: ChatMessage) => setMsgs((x) => [...x.filter((y) => y.id !== m.id), m].sort((a, b) => a.id - b.id).slice(-120));
   // Reconnects the live socket on demand (opening the chat), e.g. after another tab took its place.
   const reconnect = useRef<() => void>(() => undefined);
@@ -122,10 +137,13 @@ export function ChatDock({ inToolbar = false }: { inToolbar?: boolean }) {
         if (m.type === 'chat_history') {
           setMsgs(m.messages ?? []);
           setYou(m.you ?? '');
-        } else if (m.type === 'chat' && m.message) addMessage(m.message);
+        } else if (m.type === 'chat' && m.message) hear(m.message);
         else if (m.type === 'notice') window.dispatchEvent(new Event('tc-notice'));
         else if (m.type === 'games') window.dispatchEvent(new Event('tc-games'));
-        else if (m.type === 'chat_remove') setMsgs((x) => x.filter((y) => y.id !== m.id));
+        else if (m.type === 'chat_remove') {
+          hush((s) => s.id === m.id);
+          setMsgs((x) => x.filter((y) => y.id !== m.id));
+        }
       };
       sock.onclose = (ev) => {
         clearInterval(ping);
@@ -178,12 +196,30 @@ export function ChatDock({ inToolbar = false }: { inToolbar?: boolean }) {
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [msgs, open]);
 
+  // Enter opens the line to write, wherever the spirit is.
+  useEffect(() => {
+    if (!walking) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target as Element).closest?.('input,select,textarea,button,a,[role=dialog]:not(.walk-hud)')) return;
+      e.preventDefault();
+      input.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [walking]);
+  /** The keys go back to the spirit. */
+  const backToWalk = () => {
+    input.current?.blur();
+    document.querySelector<HTMLElement>('.walk-hud')?.focus({ preventScroll: true });
+  };
+
   const send = async (body: Record<string, unknown>) => {
     setError(null);
     try {
       // Shown at once from the answer: the live socket echo is only a bonus (same id, no duplicate).
       const m = await api.post<ChatMessage>('/chat', body);
-      addMessage(m);
+      hear(m);
       setYou((y) => y || m.tag);
       setText('');
       setStickers(false);
@@ -195,6 +231,7 @@ export function ChatDock({ inToolbar = false }: { inToolbar?: boolean }) {
     if (!await askConfirm(c.blockConfirm)) return;
     const next = [...new Set([...blocked, tag])];
     setBlocked(next);
+    hush((s) => msgs.some((m) => m.id === s.id && m.tag === tag));
     try {
       localStorage.setItem(BLOCK_KEY, JSON.stringify(next));
     } catch {
@@ -226,13 +263,13 @@ export function ChatDock({ inToolbar = false }: { inToolbar?: boolean }) {
     </button>
   );
   const panel = (content: React.ReactNode) => inToolbar ? createPortal(content, document.body) : content;
-  const dockClass = `chat-dock panel${inToolbar ? ' island-chat-dock' : ''}`;
+  const dockClass = `chat-dock panel${walking ? ' walk-chat' : inToolbar ? ' island-chat-dock' : ''}`;
   // Signed out the button stays: hiding it made players think the chat was gone. It explains how to join instead.
   if (!signedIn)
     return (
       <>
         {fab}
-        {open && panel(
+        {opened && !walking && panel(
           <section id="towncoded-chat" className={`${dockClass} chat-dock-guest`} aria-label={c.title}>
             <header className="row" style={{ justifyContent: 'space-between' }}>
               <b><GameIcon name="chat"/> {c.title}</b>
@@ -256,20 +293,20 @@ export function ChatDock({ inToolbar = false }: { inToolbar?: boolean }) {
       {fab}
       {open && panel(
         <section id="towncoded-chat" className={dockClass} aria-label={c.title}>
-          <header className="row" style={{ justifyContent: 'space-between' }}>
+          {!walking && <header className="row" style={{ justifyContent: 'space-between' }}>
             <b>
               <GameIcon name="chat"/> {c.title} <span className={`dot${online ? ' on' : ''}`} aria-label={online ? c.online : c.offline} />
             </b>
             <button className="btn small" onClick={() => setOpen(false)}>
               {c.close}
             </button>
-          </header>
+          </header>}
           <div className="chat-list" ref={list}>
             {visible.length === 0 && <p className="faint">{c.empty}</p>}
             {visible.map((m) => (
               <div key={m.id} className={`chat-msg${m.tag === you ? ' mine' : ''}`}>
                 <div className="row chat-meta">
-                  <a href={`/a/${m.handle}`}>{m.name}</a>
+                  {walking ? <b>{m.name}</b> : <a href={`/a/${m.handle}`}>{m.name}</a>}
                   <time className="faint">{timeAgo(m.at, lang)}</time>
                   <span className="chat-actions">
                     {m.tag === you ? (
@@ -307,17 +344,30 @@ export function ChatDock({ inToolbar = false }: { inToolbar?: boolean }) {
             onSubmit={(e) => {
               e.preventDefault();
               if (text.trim()) void send({ text });
+              if (walking) backToWalk();
             }}
           >
             <button type="button" className="btn small" onClick={() => setStickers(!stickers)} aria-pressed={stickers} aria-label={c.stickers}>
               (◕‿◕)
             </button>
-            <input className="input" value={text} maxLength={CHAT_MAX} placeholder={c.placeholder} onChange={(e) => setText(e.target.value)} />
+            <input
+              className="input"
+              ref={input}
+              value={text}
+              maxLength={CHAT_MAX}
+              placeholder={walking && !matchMedia('(any-pointer: coarse)').matches ? c.enter : c.placeholder}
+              enterKeyHint="send"
+              autoComplete="off"
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (walking && e.key === 'Escape' && !e.nativeEvent.isComposing) backToWalk();
+              }}
+            />
             <button className="btn small primary" type="submit" disabled={!text.trim()}>
               {c.send}
             </button>
           </form>
-          <p className="faint chat-note">{c.note}</p>
+          {!walking && <p className="faint chat-note">{c.note}</p>}
         </section>
       )}
     </>

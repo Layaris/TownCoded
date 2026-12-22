@@ -99,7 +99,6 @@ export default function WorldPage({ island }: { island: number }) {
     try { return localStorage.getItem('tc_quality') || 'auto'; } catch { return 'auto'; }
   });
   const className = detailedGraphics ? 'world-page diorama-look' : 'world-page';
-  const chat = detailedGraphics ? <ChatDock inToolbar /> : undefined;
   const [sound, setSound] = useState(false);
   useEffect(() => () => stopAmbient(), []);
   // Music left on last time: browsers start audio only after a gesture, so it starts on the first tap or key,
@@ -215,7 +214,7 @@ export default function WorldPage({ island }: { island: number }) {
   if (!world) {
     return (
       <div className={className}>
-        <TopNav overlay illustrated={detailedGraphics} actions={chat} />
+        <TopNav overlay illustrated={detailedGraphics} actions={detailedGraphics ? <ChatDock inToolbar /> : undefined} />
         {!detailedGraphics && <ChatDock />}
         <div className="loading">{t.common.loading}</div>
       </div>
@@ -225,6 +224,7 @@ export default function WorldPage({ island }: { island: number }) {
   const covered = inside != null || playOpen || lanternFocus !== undefined;
   const canWalk = !!myHandle && world.agents.some((a) => a.handle === myHandle && (a.status !== 'visiting' || a.visit?.island === world.island.id));
   const onFoot = walking && canWalk;
+  const chat = detailedGraphics ? <ChatDock inToolbar walking={onFoot && !covered} /> : undefined;
   const agent = selected ? world.agents.find((a) => a.handle === selected) ?? null : null;
   const preview = new URLSearchParams(location.search);
   const overrideHour = previewHour(preview);
