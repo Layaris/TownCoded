@@ -22,6 +22,8 @@ export const town = {
   /** Where the clouds are now, and how dark their shadow is. */
   townDrift: { value: new THREE.Vector2() },
   townClouds: { value: 0 },
+  /** Rain: what looks up is dark and shiny, 0 to 1. */
+  townWet: { value: 0 },
   townRim: { value: new THREE.Color('#ffffff') },
   /** What shiny things see around them: the top of the sky, its edge, and the island below. */
   townZenith: { value: new THREE.Color('#3f8fe0') },
@@ -64,8 +66,19 @@ export function noiseTexture(): THREE.DataTexture {
 }
 
 const HEAD = `
-  uniform float townOn, townReach, townDusk, townClouds; uniform sampler2D townLamps, townNoise;
+  uniform float townOn, townReach, townDusk, townClouds, townWet; uniform sampler2D townLamps, townNoise;
   uniform vec2 townDrift; uniform vec3 townRim, townZenith, townHorizon, townBelow;
+`;
+/** Before the light: what the rain falls on gets darker and smoother. Roofs, stones and planks, hardly what stands upright. */
+const WET = `
+  float townSoaked = 0., townPuddle = 0.;
+  if (townOn > .5 && townWet > .01) {
+    vec3 townStands = cameraPosition - vViewPosition * mat3(viewMatrix);
+    townSoaked = townWet * smoothstep(.30, .95, dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz));
+    townPuddle = townSoaked * smoothstep(.50, .66, texture2D(townNoise, townStands.xz * .085).g);
+    diffuseColor.rgb *= 1. - .20 * townSoaked - .14 * townPuddle;
+    roughnessFactor = mix(roughnessFactor, min(roughnessFactor, .30), .75 * townSoaked);
+  }
 `;
 const BODY = `
   if (townOn > .5) {
@@ -96,6 +109,11 @@ const BODY = `
       vec3 townGloss = material.specularColorBlended + (max(vec3(townPolish), material.specularColorBlended) - material.specularColorBlended) * pow(1. - townFace, 5.);
       reflectedLight.indirectSpecular += townSeen * townGloss * mix(townPolish * townPolish, 1., metalnessFactor) * mix(.7, 1., townFoot);
     #endif
+    #ifdef TOWN_GROUND
+      // Thin water on the ground: the sky lies in it when it is seen from low down.
+      float townGraze = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 4.);
+      reflectedLight.indirectSpecular += townHorizon * (townSoaked * (.01 + .10 * townGraze) + townPuddle * (.015 + .26 * townGraze));
+    #endif
     if (townDusk > .01) {
       vec2 townSpot = townAt.xz / townReach * .5 + .5;
       vec3 lamp = texture2D(townLamps, vec2(townSpot.x, 1. - townSpot.y)).rgb;
@@ -115,6 +133,7 @@ export function townLight(shader: THREE.WebGLProgramParametersWithUniforms, grou
   town.townNoise.value ??= noiseTexture();
   Object.assign(shader.uniforms, town);
   shader.fragmentShader = (ground ? '#define TOWN_GROUND\n' : '') + HEAD + shader.fragmentShader
+    .replace('#include <lights_physical_fragment>', `${WET}\n#include <lights_physical_fragment>`)
     .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${BODY}`);
 }
 

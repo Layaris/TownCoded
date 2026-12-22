@@ -25,7 +25,7 @@ export function PlazaTree({ season, night }: { season: SeasonTheme; night: numbe
     const root = painted(scene, { key: 'plaza' }).clone(true);
     root.name = 'Sakura della piazza';
     // In summer and autumn the leaves take their colours here: one file for both.
-    const paint = makePaint({ leafy: true, cloud: .9, dye: season === 'matsuri' || season === 'momiji' ? foliage[season] : undefined });
+    const paint = makePaint({ leafy: true, bark: season === 'momiji' ? 'dry' : 'green', cloud: .9, dye: season === 'matsuri' || season === 'momiji' ? foliage[season] : undefined });
     root.traverse((part) => {
       if (!(part instanceof Mesh)) return;
       part.castShadow = part.receiveShadow = true;

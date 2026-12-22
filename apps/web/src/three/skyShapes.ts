@@ -1,11 +1,15 @@
-import { sculpted, type Sculpted } from './sculpted';
+import type { SeasonTheme } from '@towncoded/shared';
+import { AUTUMN, sculpted, type Sculpted } from './sculpted';
 
 /**
  * The things of the sky course and of the players' courses, sculpted by scripts/places/sky.mjs. Steps are one tile in
  * radius with their top at y = 0, so the scene only has to place and scale them.
  */
+/** What lies on the steps: the grass of the season or snow. */
+export type Cover = 'grass' | 'autumn' | 'snow';
+export const coverOf = (season: SeasonTheme): Cover => (season === 'yuki' ? 'snow' : season === 'momiji' ? 'autumn' : 'grass');
 /** `again`: the end of the name of who was sculpted a second time (browsers keep a file for a year). */
-const dressed = (name: string, again = '') => (snowy: boolean): Sculpted => sculpted(`percorsi/${name}${snowy ? '-snow' : ''}${again}`);
+const dressed = (name: string, again = '') => (cover: Cover): Sculpted => sculpted(`percorsi/${name}${cover === 'snow' ? '-snow' : ''}${again}${cover === 'autumn' ? AUTUMN : ''}`);
 
 export const stoneStep = dressed('stone', '-v2');
 /** Paved, with a stone lantern on its far edge: a fall comes back here. */

@@ -61,6 +61,7 @@ export function TownLights({ world, night, hour, weather, working }: {
     const light = skyLight(hour, kind && { kind });
     return {
       dusk: THREE.MathUtils.smoothstep(night, .12, .8) * 2.6,
+      wet: kind === 'rain' ? .8 : kind === 'storm' ? 1 : 0,
       clouds: (1 - night) * (1 - light.cover) * .34,
       zenith: light.zenith, horizon: light.horizon, below: light.below,
       rim: light.high.clone().lerp(light.key, .35).multiplyScalar(.42 + night * .1),
@@ -81,6 +82,7 @@ export function TownLights({ world, night, hour, weather, working }: {
       town.townDusk.value = picture ? look.dusk : 0;
       town.townDrift.value.copy(drift);
       town.townClouds.value = look.clouds;
+      town.townWet.value = look.wet;
       town.townRim.value.copy(look.rim);
       town.townZenith.value.copy(look.zenith);
       town.townHorizon.value.copy(look.horizon);

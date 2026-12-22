@@ -9,7 +9,7 @@ import { beam, flatRing, paint, pillarMaterial, thinRing, useOwn } from './fight
 import { isleMaterial } from './isleShapes';
 import { mapMarks } from './mapMarks';
 import { live, sunk } from './sky';
-import { CAP, cloudStep, flagModel, mushroom, plankStep, stoneStep } from './skyShapes';
+import { CAP, cloudStep, flagModel, mushroom, plankStep, stoneStep, type Cover } from './skyShapes';
 import { glowTexture } from './voxel';
 
 const none = () => null;
@@ -20,12 +20,12 @@ const lampGeometry = new THREE.SphereGeometry(0.22, 14, 10);
 const NEXT = '#ffc65c', THEN = '#ffe3ad', LATER = '#7fb6e8', GOAL = '#ff7fa8', TAKEN = '#7be0a8';
 
 /** Starts of the courses on the grass, and everything of the one being built or run. */
-export function CourseFx({ snowy, lite }: { snowy: boolean; lite: boolean }) {
+export function CourseFx({ cover, lite }: { cover: Cover; lite: boolean }) {
   const play = useCourse();
   return (
     <group name="Courses of the players">
       <Flags hidden={!!play} lite={lite} />
-      {play && <Pieces play={play} snowy={snowy} lite={lite} />}
+      {play && <Pieces play={play} cover={cover} lite={lite} />}
     </group>
   );
 }
@@ -49,7 +49,7 @@ function Flags({ hidden, lite }: { hidden: boolean; lite: boolean }) {
   );
 }
 
-function Pieces({ play, snowy, lite }: { play: CoursePlay; snowy: boolean; lite: boolean }) {
+function Pieces({ play, cover, lite }: { play: CoursePlay; cover: Cover; lite: boolean }) {
   const { world } = play;
   const { sky, pieces, rings } = world;
   const start = pieces[0];
@@ -114,9 +114,9 @@ function Pieces({ play, snowy, lite }: { play: CoursePlay; snowy: boolean; lite:
     <group name={building ? 'Course being built' : 'Course being run'}>
       {start && <mesh geometry={flagModel().near} material={isleMaterial()} position={[start.x, 0, start.z]} rotation-y={rings[0] ? Math.atan2(rings[0].x - start.x, rings[0].z - start.z) : 0} castShadow receiveShadow raycast={none} dispose={null} />}
       {rings.length > 0 && <instancedMesh key={`r${rings.length}`} ref={hoops} args={[hoop, m.hoop, rings.length]} frustumCulled={false} renderOrder={5} raycast={none} dispose={null} />}
-      <Steps sky={sky} ids={ids.stone} model={stoneStep(snowy)} lite={lite} />
+      <Steps sky={sky} ids={ids.stone} model={stoneStep(cover)} lite={lite} />
       <Steps sky={sky} ids={ids.swing} model={cloudStep()} lite={lite} />
-      <Steps sky={sky} ids={ids.spring} model={mushroom(snowy)} lite={lite} move={(o, i) => {
+      <Steps sky={sky} ids={ids.spring} model={mushroom(cover)} lite={lite} move={(o, i) => {
         const since = performance.now() - (sky.bounced[i] ?? -9999);
         const k = since > 900 ? 0 : Math.exp(-since / 190) * Math.cos(since / 42) * 0.5;
         const { r } = sky.course[i]!;
@@ -135,17 +135,17 @@ function Pieces({ play, snowy, lite }: { play: CoursePlay; snowy: boolean; lite:
       }} />
       {(building || play.run.phase === 'ready') && rings.length > 0 && <primitive object={dashes} />}
       <group ref={sign} visible={false}><mesh geometry={beam} scale={[0.5, 6, 0.5]} material={m.beam} renderOrder={4} raycast={none} dispose={null} /></group>
-      {building && <InHand play={play} snowy={snowy} />}
+      {building && <InHand play={play} cover={cover} />}
       {play.ghost && play.run.phase === 'go' && <Ghost play={play} />}
     </group>
   );
 }
 
-const shape = (kind: PieceKind, snowy: boolean) =>
-  kind === 'ring' ? hoop : (kind === 'start' ? flagModel() : kind === 'swing' ? cloudStep() : kind === 'crumble' ? plankStep() : kind === 'spring' ? mushroom(snowy) : stoneStep(snowy)).near;
+const shape = (kind: PieceKind, cover: Cover) =>
+  kind === 'ring' ? hoop : (kind === 'start' ? flagModel() : kind === 'swing' ? cloudStep() : kind === 'crumble' ? plankStep() : kind === 'spring' ? mushroom(cover) : stoneStep(cover)).near;
 
 /** The piece that would go down now, breathing, with a line to the grass under it; and a mark on the one that would go away. */
-function InHand({ play, snowy }: { play: CoursePlay; snowy: boolean }) {
+function InHand({ play, cover }: { play: CoursePlay; cover: Cover }) {
   const piece = useRef<THREE.Mesh>(null);
   const under = useRef<THREE.Mesh>(null);
   const gone = useRef<THREE.Mesh>(null);
@@ -177,7 +177,7 @@ function InHand({ play, snowy }: { play: CoursePlay; snowy: boolean }) {
   });
   return (
     <>
-      <mesh ref={piece} geometry={shape(play.kind, snowy)} material={play.kind === 'ring' ? m.hoop : isleMaterial()} raycast={none} dispose={null} />
+      <mesh ref={piece} geometry={shape(play.kind, cover)} material={play.kind === 'ring' ? m.hoop : isleMaterial()} raycast={none} dispose={null} />
       <mesh ref={under} geometry={flatRing} material={m.under} renderOrder={4} raycast={none} dispose={null} />
       <mesh ref={drop} geometry={beam} material={m.drop} raycast={none} dispose={null} />
       <mesh ref={gone} geometry={thinRing} material={m.gone} renderOrder={7} raycast={none} dispose={null} />

@@ -170,10 +170,52 @@ export interface PaintLook {
   cloud?: number;
   /** Leaves only: from the shade to the light, whatever their paint. */
   dye?: readonly [THREE.Color, THREE.Color];
+  /** The great tree: furrows of bark and edges of moss, finer than its triangles. */
+  bark?: 'green' | 'dry';
 }
 
+/**
+ * Bark of a tree that stands on its own origin. The furrows run from the trunk outwards, so they climb the trunk and
+ * follow roots and boughs. Only the pieces with the roughness of the bark are touched (trees.py); what is wood and what is moss is read from the paint (red against green).
+ */
+const BARK = `varying vec3 vBark;
+  float barkDot(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+  float barkNoise(vec3 p) {
+    vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+    return mix(mix(mix(barkDot(i), barkDot(i + vec3(1, 0, 0)), f.x), mix(barkDot(i + vec3(0, 1, 0)), barkDot(i + vec3(1, 1, 0)), f.x), f.y),
+      mix(mix(barkDot(i + vec3(0, 0, 1)), barkDot(i + vec3(1, 0, 1)), f.x), mix(barkDot(i + vec3(0, 1, 1)), barkDot(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }
+  float barkDeep = 0., barkIs = 0.;
+  vec3 barkLean(vec3 eye, vec3 n, float h) {
+    vec3 x = dFdx(eye), y = dFdy(eye), a = cross(y, n), b = cross(n, x);
+    float d = dot(x, a) * (gl_FrontFacing ? 1. : -1.);
+    return normalize(abs(d) * n - sign(d) * (dFdx(h) * a + dFdy(h) * b));
+  }\n`;
+const BARK_COLOR = `if (vBark.y > -50. && abs(vPaint.a - .77) < .012) {
+    float ratio = vPaint.r / max(vPaint.g, .001), away = length(vBark.xz);
+    float woody = smoothstep(.85, 1.75, ratio);
+    vec3 q = vec3(vBark.xz / max(away, .12) * 7., (vBark.y - away) * 1.5);
+    float wide = barkNoise(q), fine = barkNoise(q * vec3(2.6, 2.6, 2.2) + 9.), crumb = barkNoise(vBark * 34.);
+    float near = 1. - smoothstep(.25, .9, length(fwidth(q)) * 2.);
+    float plate = smoothstep(.06, .42, abs(wide - .5) * 1.5 + (fine - .5) * .35);
+    barkIs = near;
+    // Moss ends in tufts, never in the triangles of the trunk.
+    float edge = 4. * woody * (1. - woody), sharp = smoothstep(.36, .64, woody + (fine - .5) * .5 + (crumb - .5) * .5);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.13, .20, .045), vec3(.24, .125, .075), sharp), edge * .85);
+    barkDeep = mix(crumb * .4 + fine * .5, plate * .8 + fine * .35 + crumb * .12, woody);
+    diffuseColor.rgb *= mix(1., mix(.62 + .6 * crumb, .48 + .56 * plate + .22 * fine, woody), barkIs);
+  } else if (vBark.y > -50. && abs(vPaint.a - .82) < .012) {
+    // The ground inside the kerb: the same tufts, dry in autumn (never the snow).
+    float tuft = barkNoise(vBark * 30.) * .6 + barkNoise(vBark * 71.) * .4, wide = barkNoise(vBark * 2.3);
+    barkIs = 1. - smoothstep(.02, .07, length(fwidth(vBark)));
+    float grassy = smoothstep(1.05, 1.3, vPaint.g / max(vPaint.b, .001));
+    barkDeep = tuft * grassy * .3;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .33, .13) * (.7 + .6 * wide), grassy * barkDry * .9);
+    diffuseColor.rgb *= mix(1., (.55 + .75 * tuft) * (.85 + .3 * wide), barkIs * grassy);
+  }`;
+
 /** The material that reads the painted vertices. */
-export function makePaint({ side = THREE.FrontSide, shine, dusk, accent, snow, grain, leafy, cloud = .3, dye }: PaintLook = {}): Std {
+export function makePaint({ side = THREE.FrontSide, shine, dusk, accent, snow, grain, leafy, cloud = .3, dye, bark }: PaintLook = {}): Std {
   const material = new THREE.MeshStandardMaterial({ side, roughness: 1, metalness: 0 });
   if (leafy) cutOut(material);
   if (snow) applyRoofSnow(material);
@@ -212,6 +254,10 @@ export function makePaint({ side = THREE.FrontSide, shine, dusk, accent, snow, g
       head += 'uniform vec3 leafDye[2]; varying float vDyed;\n';
       color += 'diffuseColor.rgb = mix(diffuseColor.rgb, mix(leafDye[0], leafDye[1], smoothstep(.12, .80, dot(vPaint.rgb, vec3(.37, .49, .14)))), vDyed);';
     }
+    if (bark) {
+      head += BARK + `const float barkDry = ${bark === 'dry' ? '1.' : '0.'};\n`;
+      color += BARK_COLOR;
+    }
     let rough = 'roughnessFactor = vPaint.a;';
     if (grain) {
       shader.uniforms.matter = matter;
@@ -219,19 +265,19 @@ export function makePaint({ side = THREE.FrontSide, shine, dusk, accent, snow, g
       color = `matterHere = texture(matter, vGrain).rgb; ${color} diffuseColor.rgb *= 2. * matterHere.r;`;
       rough = 'roughnessFactor = clamp(vPaint.a + (.5 - matterHere.r) * .5, .06, 1.);';
     }
-    shader.vertexShader = (grain ? GRAIN_VERTEX : '') + VERTEX + (dusk ? 'attribute vec2 pane; varying vec2 vPane;\n' : '') + (dye ? 'varying float vDyed;\n' : '') + shader.vertexShader.replace(
-      '#include <begin_vertex>', `vPaint = paint; vGlow = glow; ${dusk ? 'vPane = pane;' : ''} ${dye ? `vDyed = ${IS_LEAF};` : ''} ${grain ? 'vGrain = vec3(grain.xy * .001, grain.z);' : ''}\n#include <begin_vertex>`,
+    shader.vertexShader = (grain ? GRAIN_VERTEX : '') + VERTEX + (dusk ? 'attribute vec2 pane; varying vec2 vPane;\n' : '') + (dye ? 'varying float vDyed;\n' : '') + (bark ? 'varying vec3 vBark;\n' : '') + shader.vertexShader.replace(
+      '#include <begin_vertex>', `vPaint = paint; vGlow = glow; ${dusk ? 'vPane = pane;' : ''} ${dye ? `vDyed = ${IS_LEAF};` : ''} ${bark ? `vBark = position - vec3(.05, ${IS_LEAF} * 200., 0.);` : ''} ${grain ? 'vGrain = vec3(grain.xy * .001, grain.z);' : ''}\n#include <begin_vertex>`,
     );
     shader.fragmentShader = head + shader.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>\n${color}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${rough}`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vGlow.a;')
-      .replace('#include <normal_fragment_maps>', grain ? '#include <normal_fragment_maps>\nnormal = leanMatter(-vViewPosition, normal, (matterHere.gb - .5) * 2.);' : '#include <normal_fragment_maps>')
+      .replace('#include <normal_fragment_maps>', grain ? '#include <normal_fragment_maps>\nnormal = leanMatter(-vViewPosition, normal, (matterHere.gb - .5) * 2.);' : bark ? '#include <normal_fragment_maps>\nif (barkIs > .01) normal = barkLean(-vViewPosition, normal, barkDeep * barkIs * .045);' : '#include <normal_fragment_maps>')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${emission}`);
     if (leafy) wearLeaves(shader, cloud);
     townLight(shader);
   };
-  const variant = `painted:${shine ? 's' : ''}${dusk ? 'd' : ''}${accent ? 'a' : ''}${snow ? 'w' : ''}${grain ? 'g' : ''}${leafy ? 'l' : ''}${dye ? 'y' : ''}`;
+  const variant = `painted:${shine ? 's' : ''}${dusk ? 'd' : ''}${accent ? 'a' : ''}${snow ? 'w' : ''}${grain ? 'g' : ''}${leafy ? 'l' : ''}${dye ? 'y' : ''}${bark ? `b${bark}` : ''}`;
   material.customProgramCacheKey = () => variant;
   return material;
 }
