@@ -104,7 +104,7 @@ export function auraVoice(near = 1): AuraVoice | null {
   };
 }
 
-export type EnergyNote = 'bolt' | 'gather' | 'blast' | 'burst' | 'boom' | 'clash' | 'back' | 'rush' | 'empty';
+export type EnergyNote = 'bolt' | 'gather' | 'blast' | 'burst' | 'boom' | 'clash' | 'back' | 'rush';
 /** Everything else the energy does. */
 export function energySound(kind: EnergyNote, near = 1): void {
   const a = stageFor(near);
@@ -148,8 +148,5 @@ export function energySound(kind: EnergyNote, near = 1): void {
     case 'rush':
       noise(a, t, 0.2, 0.26 * near, 420, 3600);
       return tone(a, 130, t, 0.18, 0.12 * near, 'sine', 340);
-    case 'empty':
-      tone(a, 210, t, 0.1, 0.08 * near, 'triangle', 150);
-      return noise(a, t, 0.09, 0.06 * near, 900, 400);
   }
 }
