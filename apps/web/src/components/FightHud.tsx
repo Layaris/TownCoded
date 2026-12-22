@@ -10,7 +10,8 @@ import { ClassBadge, ClassPick, SkillButton, SkillMeter, cast } from './ClassPic
 import { myClass } from '../three/skills';
 import { classSound } from '../classSfx';
 import { PracticePrize } from './Practice';
-import { KiOutcome, useFightKi } from './Stakes';
+import { CrowdBets, MyBet } from './CrowdBets';
+import { KiOutcome, paidBet, useBets, useFightKi } from './Stakes';
 import './fight.css';
 
 /** Names, health, energy, rounds won and the clock. The same for who fights and who watches. */
@@ -363,17 +364,24 @@ export function FightWatch({ me, onFoot, watching, onWatch }: { me: string | nul
   const { t } = useLang();
   useFights();
   const live = liveFights().find((l) => l.f.phase !== 'wait' && l.f.phase !== 'pick' && !isMaster(l.f.who[1].handle) && !l.f.who.some((w) => w.handle === me));
+  useBets();
   const playing = onFoot && me != null && !!fightOf(me);
   useEffect(() => {
     if (!live && watching) onWatch(null);
   }, [!live, watching]);
-  if (!live || playing) return null;
+  if (playing) return null;
+  // How our bet went takes the place of the bars of a duel that is over.
+  if (!live || (me && !watching && live.f.phase === 'over' && paidBet())) return me ? <CrowdBets me={me} /> : null;
   return (
+    <>
+    {me && <CrowdBets me={me} />}
     <div className="fight-watch" data-walk={onFoot} data-watching={watching}>
       <FightBars live={live} small={!watching}>
+        <MyBet id={live.f.id} names={[live.f.who[0].name, live.f.who[1].name]} />
         {!onFoot && <button className="fight-seat" aria-pressed={watching} onClick={() => onWatch(watching ? null : [live.f.who[0].handle, live.f.who[1].handle])}>{watching ? t.fight.stopWatch : t.fight.watch}</button>}
       </FightBars>
       {watching && <FightVoice id={live.f.id} />}
     </div>
+    </>
   );
 }

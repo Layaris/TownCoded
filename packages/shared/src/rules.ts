@@ -183,6 +183,12 @@ export const RULES = {
      * this much a day between the same two players, so that losing on purpose is no way to hand over Ki. `steps`: the sums offered.
      */
     stake: { pair: 300, steps: [20, 50, 100, 200, 300] },
+    /**
+     * Who watches can bet on one of the two, once, until the first round starts; with somebody to bet, the choice of the class
+     * lasts `openMs`. Whoever guessed shares the Ki of who did not (less `games.houseCut`), in proportion; with nobody on the
+     * other side everything goes back. At most the last of `steps` on a duel, inside the daily cap of the games.
+     */
+    crowd: { openMs: 15_000, steps: [10, 20, 50, 100] },
     /** Experience of a counted duel (whoever leaves takes none), and what each level needs. A level brings a style. */
     growth: { win: 30, lose: 15, levels: [0, 40, 160, 400, 800] },
     /**

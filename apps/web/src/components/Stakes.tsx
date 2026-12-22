@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { RULES, fightPrize, type FightKiNews, type FightPurse } from '@towncoded/shared';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { RULES, fightPrize, type FightBetNews, type FightKiNews, type FightPurse } from '@towncoded/shared';
 import { duration, useLang } from '../i18n';
 
 /** Ki to put on a duel: a few sums, only those this player can afford today. */
@@ -26,7 +26,7 @@ export function useFightKi(id: number | undefined): FightKiNews | null {
   useEffect(() => {
     const hear = (e: Event) => {
       const m = (e as CustomEvent<{ type: string }>).detail;
-      if (m.type === 'fight_ki') setNews(m as FightKiNews);
+      if (m.type === 'fight_ki' && !(m as FightKiNews).crowd) setNews(m as FightKiNews);
     };
     window.addEventListener('tc-fight', hear);
     return () => window.removeEventListener('tc-fight', hear);
@@ -39,3 +39,37 @@ export function KiOutcome({ news }: { news: FightKiNews }) {
   const gain = news.payout - news.stake;
   return <p className="fight-won-ki" data-lost={gain < 0}>{news.back ? w.back(news.stake) : gain > 0 ? w.won(gain) : w.lost(-gain)}</p>;
 }
+
+// ---------------------------------------------------------------------------
+// Bets of who watches.
+
+/** Our bets on the duels going on, told by the server; heard from the first moment, before any card is on the screen. */
+export const bets = new Map<number, FightBetNews>();
+let paid: FightKiNews | null = null;
+/** How our last bet went, until it has been shown. */
+export const paidBet = () => paid;
+export const seenPaid = (news: FightKiNews) => {
+  if (paid === news) paid = null;
+  bets.delete(news.id);
+  changed();
+};
+const ears = new Set<() => void>();
+let turn = 0;
+const changed = () => {
+  turn++;
+  for (const f of ears) f();
+};
+if (typeof window !== 'undefined')
+  window.addEventListener('tc-fight', (e) => {
+    const m = (e as CustomEvent<{ type: string }>).detail;
+    if (m.type === 'fight_bet') bets.set((m as FightBetNews).id, m as FightBetNews);
+    else if (m.type === 'fight_ki' && (m as FightKiNews).crowd) paid = m as FightKiNews;
+    else return;
+    changed();
+  });
+const listen = (f: () => void) => {
+  ears.add(f);
+  return () => void ears.delete(f);
+};
+/** Draws again when a bet of ours is taken or paid. */
+export const useBets = () => useSyncExternalStore(listen, () => turn);

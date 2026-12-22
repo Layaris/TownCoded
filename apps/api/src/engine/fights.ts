@@ -124,6 +124,27 @@ export abstract class EngineFights extends EngineStroll {
     }
     return pool;
   }
+  /** A number for the Ki on a duel that has none of its own fighters'. */
+  newPool(): number {
+    return this.tx(() => {
+      const pool = Number(this.meta('seq_fight_pool') ?? 0) + 1;
+      this.setMeta('seq_fight_pool', String(pool));
+      return pool;
+    });
+  }
+  /** Who watches bets on one side, once. */
+  betFight(ownerId: number, pool: number, side: Side, stake: number): void {
+    if (stake > RULES.fight.crowd.steps.at(-1)!) throw new GameError(400, 'bet_max', `At most ${RULES.fight.crowd.steps.at(-1)} Ki on a duel.`);
+    this.tx(() => {
+      const a = this.payStake(ownerId, stake, pool, side, true);
+      if (this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM fight_stakes WHERE pool = ? AND agent_id = ?`, pool, a.id)!.n > 1) throw new GameError(409, 'already_bet', 'You have already bet on this duel.');
+    });
+  }
+  /** Old enough for the games: somebody who could bet. */
+  mayStake(ownerId: number): boolean {
+    const a = this.mainSpirit(ownerId);
+    return !!a && !this.gameLock(a);
+  }
   /** The duel is over: pays every Ki on it, once. Without a winner everybody gets their own back. */
   settleFight(pool: number, winner: Side | null): FightKi[] {
     return this.tx(() => {

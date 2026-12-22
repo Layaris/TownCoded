@@ -160,7 +160,7 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Duels: aura to charge, shots from afar, run-up and chained blows
 - [x] Duels more fluid: super move that hits as far as it is seen, new dodge, moves that melt together, physics of pushes and walls
 - [x] Duels: Ki at stake between the two
-- [ ] Duels: bets of who watches
+- [x] Duels: bets of who watches
 - [ ] Duels, later: maybe tournaments, teams
 
 Approved by the owner on 2026-12-22, to build next in a separate piece of work (graphics by us first, GPT may redo them):

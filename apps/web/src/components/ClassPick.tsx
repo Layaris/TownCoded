@@ -119,7 +119,7 @@ export function ClassPick({ live }: { live: Live }) {
         ))}
       </ul>
       <div className="class-foot">
-        <span role="status">{done ? w.ready(w.names[shown]) + ' ' : ''}{live.f.picked[other(me)] ? w.chosen(rival) : done ? w.choosing(rival) : ''}</span>
+        <span role="status">{done && live.f.picked[other(me)] && live.f.crowd ? `${t.fight.crowd.wait} ` : done ? w.ready(w.names[shown]) + ' ' : ''}{live.f.picked[other(me)] ? w.chosen(rival) : done ? w.choosing(rival) : ''}</span>
         <button className="walk-gold" disabled={done} onClick={go}>{w.confirm}</button>
       </div>
     </section>
