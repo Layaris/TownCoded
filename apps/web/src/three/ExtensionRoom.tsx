@@ -1,27 +1,13 @@
-import { useMemo } from 'react';
-import { useLoader } from '@react-three/fiber';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { Mesh } from 'three';
 import { BathSteam } from './ClanCourtyardModel';
 import { graphicAsset } from './graphics';
+import { HomeModel } from './HomeModel';
 
-export function ExtensionRoom({ id, motion }: { id: string; motion: boolean }) {
-  const { scene } = useLoader(GLTFLoader, graphicAsset(`interni/${id}`)!);
-  const room = useMemo(() => {
-    const model = scene.clone(true);
-    model.traverse((part) => {
-      if (part instanceof Mesh) {
-        part.castShadow = part.material.name !== 'glass';
-        part.receiveShadow = true;
-      }
-    });
-    return model;
-  }, [scene]);
+export function ExtensionRoom({ id, motion, night = false }: { id: string; motion: boolean; night?: boolean }) {
   return (
     <>
-      <primitive object={room} name={id} dispose={null} />
+      <HomeModel url={graphicAsset(`interni/${id}`)!} name={id} night={night} />
       {id === 'room_onsen' && (
-        <group position={[-.21, -.23, -.87]}>
+        <group position={[-.3, -.2, -.9]}>
           <BathSteam motion={motion} />
         </group>
       )}
