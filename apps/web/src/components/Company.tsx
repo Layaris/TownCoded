@@ -31,7 +31,7 @@ export function Company({ handle, world, steering, near, keys, open, onOpen }: {
   useTogether();
   const [note, setNote] = useState('');
   const [ask, setAsk] = useState<{ handle: string; name: string; until: number } | null>(null);
-  const [left, setLeft] = useState(0);
+  const [left, setLeft] = useState(RULES.together.carryAskMs / 1000);
   const hand = useRaised(handle, world);
   const under = carrierOf(handle);
   const rider = carriedBy(handle);

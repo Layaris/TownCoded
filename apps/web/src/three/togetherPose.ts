@@ -6,9 +6,9 @@ import type { Held } from './together';
 const HIP = 0.59;
 const BENCH = 0.5;
 /** How far above the feet of who carries the rider's own feet would be. */
-export const SHOULDERS = 0.62;
+export const SHOULDERS = 0.82;
 
-/** The body while it does something with others: joints set over what walking has done. Arms: 0 hangs, -1.6 ahead, -3 up. */
+/** The body while it does something with others: joints set over what walking has done. Arms: 0 hangs, -1.6 ahead, -3 up; z opens the right one when positive. */
 export function togetherPose({ b, armL, armR, legL, legR }: Rig, held: Held, t: number, wave: number): void {
   // Everything flows in during the first moments.
   const k = Math.min(1, t / 0.22);
@@ -19,7 +19,7 @@ export function togetherPose({ b, armL, armR, legL, legR }: Rig, held: Held, t: 
   switch (held.pose) {
     case 'wave': {
       const up = through(t, [0, 0], [0.2, 1], [2, 1], [2.4, 0]);
-      armR.rotation.set(-2.75 * up, 0, (-0.35 + Math.sin(t * 11) * 0.42) * up);
+      armR.rotation.set(-2.7 * up, 0, (0.62 + Math.sin(t * 11) * 0.36) * up);
       b.rotation.z = 0.08 * up;
       b.rotation.y = -0.12 * up;
       return;
@@ -43,22 +43,22 @@ export function togetherPose({ b, armL, armR, legL, legR }: Rig, held: Held, t: 
       b.rotation.y = bar * (0.5 * Math.sin((beat * Math.PI) / 2)) * inn;
       b.rotation.z = Math.sin(beat * Math.PI) * 0.09 * inn;
       b.position.set(Math.sin((beat * Math.PI) / 2) * 0.12 * inn, hop * 0.09 * inn, 0);
-      armR.rotation.set((bar > 0 ? -2.7 : -1.35) * inn, 0, -(0.3 + open * 0.5) * inn);
-      armL.rotation.set((bar > 0 ? -1.35 : -2.7) * inn, 0, (0.3 + open * 0.5) * inn);
+      armR.rotation.set((bar > 0 ? -2.7 : -1.35) * inn, 0, (0.2 + open * 0.5) * inn);
+      armL.rotation.set((bar > 0 ? -1.35 : -2.7) * inn, 0, -(0.2 + open * 0.5) * inn);
       legL.rotation.x = Math.sin(beat * Math.PI) * 0.32 * inn;
       legR.rotation.x = -legL.rotation.x;
       return;
     }
     case 'five': {
       const up = inn * through(t, [0, 1], [7.6, 1], [8, 0]);
-      armR.rotation.set((-2.62 + Math.sin(wave * 5) * 0.07) * up, 0, -0.12 * up);
+      armR.rotation.set((-2.45 + Math.sin(wave * 5) * 0.07) * up, 0, 0.42 * up);
       b.rotation.x = -0.05 * up;
       b.position.y = Math.abs(Math.sin(wave * 2.5)) * 0.03;
       return;
     }
     case 'clap': {
       const hit = through(t, [0, 0], [0.16, -0.35], [0.3, 1], [0.6, 1], [0.95, 0]);
-      armR.rotation.set(-2.2 * Math.max(0, hit) + 0.4 * Math.min(0, hit), 0, 0.05);
+      armR.rotation.set(-2.2 * Math.max(0, hit) + 0.4 * Math.min(0, hit), 0, 0.3 * Math.max(0, hit));
       b.position.set(0, 0.26 * Math.max(0, Math.sin(Math.min(1, t / 0.6) * Math.PI)), 0.2 * Math.max(0, hit));
       b.rotation.x = 0.14 * Math.max(0, hit);
       b.rotation.y = 0.3 * Math.max(0, hit);
@@ -84,7 +84,7 @@ export function togetherPose({ b, armL, armR, legL, legR }: Rig, held: Held, t: 
     }
     case 'feed': {
       const out = through(t, [0, 0], [0.18, -0.7], [0.4, 1], [0.7, 0.8], [0.9, 0]);
-      armR.rotation.set(-1.25 * Math.abs(out), 0, -0.7 * out);
+      armR.rotation.set(-1.25 * Math.abs(out), 0, 0.5 * out);
       b.rotation.y = -0.45 * out;
       b.rotation.x = 0.16 * Math.abs(out);
       return;
@@ -140,11 +140,12 @@ export function togetherPose({ b, armL, armR, legL, legR }: Rig, held: Held, t: 
 /** On somebody's shoulders: legs down over their chest, one hand on their head and one in the air when it goes fast. */
 export function ridePose({ b, armL, armR, legL, legR }: Rig, wave: number, fast: boolean): void {
   b.rotation.set(fast ? 0.12 : 0, 0, Math.sin(wave * (fast ? 7 : 1.8)) * 0.04);
-  b.position.set(0, fast ? Math.abs(Math.sin(wave * 9)) * 0.05 : 0, 0);
-  legL.rotation.set(-1.05, -0.24, 0);
-  legR.rotation.set(-1.05, 0.24, 0);
+  // A little behind the big head of whoever carries.
+  b.position.set(0, fast ? Math.abs(Math.sin(wave * 9)) * 0.05 : 0, -0.08);
+  legL.rotation.set(-1.1, 0, -0.3);
+  legR.rotation.set(-1.1, 0, 0.3);
   armL.rotation.set(-1.05, 0, 0.1);
-  armR.rotation.set(fast ? -2.8 + Math.sin(wave * 9) * 0.2 : -1.05, 0, fast ? -0.3 : -0.1);
+  armR.rotation.set(fast ? -2.8 + Math.sin(wave * 9) * 0.2 : -1.05, 0, fast ? 0.35 : -0.1);
 }
 /** Whoever carries holds the ankles. */
 export function carryPose({ armL, armR }: Rig): void {

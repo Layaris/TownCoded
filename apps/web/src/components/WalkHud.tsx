@@ -7,7 +7,7 @@ import { solidsOf, startOf, zoomView, type Door, type Steering } from '../three/
 import { isFighting, myFight, press, sayWord, steerFighter, useFights } from '../three/fights';
 import { isPlaying, myGame, useGame } from '../three/playground';
 import { freeSeat } from '../three/places';
-import { heldPose, strike, touch } from '../three/together';
+import { carrierOf, heldPose, strike, touch, useTogether } from '../three/together';
 import { walkers } from '../three/walkers';
 import { togetherSound } from '../sfx';
 import { ArcadeGame } from './ArcadeGame';
@@ -110,7 +110,7 @@ export interface WalkHudProps {
 }
 
 /** Tells the server, once per browser, what the human has tried on foot: the tips stop suggesting it. */
-function tried(what: 'walk' | 'slide', act: GuideTools['act']) {
+function tried(what: 'walk' | 'slide' | 'gest', act: GuideTools['act']) {
   const key = `tc_tried_${what}`;
   try {
     if (localStorage.getItem(key)) return;
@@ -146,6 +146,7 @@ const Sign = ({ of }: { of: keyof typeof PATHS }) => <svg viewBox="0 0 24 24" ar
 export default function WalkHud({ handle, world, steering, door, taken, finished, covered: hidden, onRound, onDoor, onExit, tools, touring, onTour, onPlace }: WalkHudProps) {
   const { t } = useLang();
   const w = t.walk;
+  useTogether();
   useBroadcast(handle);
   /** The arcade cabinet being played: the spirit stands still like under a dialog. */
   const [arcade, setArcade] = useState<{ slot: number; spot: number } | null>(null);
@@ -345,7 +346,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   };
   const free = phase === 'free' && !dueling && !gaming && !touring;
   const toss = () => void (steering.current.toss = true);
-  const rival = free && !challenge.sent && !panel && !duel ? near : null;
+  const rival = free && !challenge.sent && !panel && !duel && !heldPose(handle) && !carrierOf(handle) ? near : null;
 
   /** A place on foot: sit there, touch it, or open what it opens. */
   const enter = (d: Door) => {
@@ -358,6 +359,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       if (firstSeat) setIsleNote(t.company.standUp);
       firstSeat = false;
     } else if (d.kind === 'use' && d.use) {
+      if (me) me.yaw = Math.atan2(d.x - me.x, d.z - me.z);
       touch(d.use.slot, d.use.spot);
       if (d.use.what === 'arcade_cabinet') setArcade(d.use);
     } else onDoor(d);
@@ -669,7 +671,10 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           <kbd>E</kbd>
         </button>
       )}
-      {phase === 'free' && !dueling && !gaming && !panel && <Company handle={handle} world={world} steering={steering} near={near} keys={company} open={wheel} onOpen={setWheel} />}
+      {phase === 'free' && !dueling && !gaming && !panel && <Company handle={handle} world={world} steering={steering} near={near} keys={company} open={wheel} onOpen={(o) => {
+        if (o) tried('gest', tools.act);
+        setWheel(o);
+      }} />}
       {arcade && <ArcadeGame handle={handle} {...arcade} onClose={() => {
         setArcade(null);
         strike(null);

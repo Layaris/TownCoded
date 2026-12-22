@@ -8,6 +8,16 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **The island in company** (2026-12-22, owner's request, first group of "isola viva"). No migration. (1) `packages/shared/src/together.ts`:
+  poses, short words on the walking socket (`{"p":"bow"}`, `{"u":[slot,spot]}`, `{"c":"ask","to":"…"}`), numbers in `RULES.together`.
+  (2) Server: `apps/api/src/together.ts` (hall in memory: who is on whose shoulders, raised hands, who hears that a friend walks) and
+  `engine/company.ts` (high five = greeting once a day, friends of an island, arcade record of the day in `meta`). Notice `friend_here`
+  is **off by default**. (3) Web: `three/together.ts` (state), `togetherPose.ts` (joints), `places.ts` (seats and usable decorations as
+  doors of the walk), `company.ts` (body held while seated or carried), `TogetherFx.tsx` (effects), `components/Company.tsx`
+  (wheel on G, ride on T), `FriendHere.tsx` (in the first bundle: never import three there), `ArcadeGame.tsx`. A new usable
+  decoration goes in `USABLES`, with a move in `TOUCH`, an effect in `TogetherFx` and a label in `company.use`. Tests:
+  `compagnia.test.ts`, worker `api.test.ts`, `walk.test.ts`. Never tried yet by two real people.
+
 - **Lighter island, first part** (2026-12-22, owner's request). Same picture, compared pixel by pixel at noon, dusk, night and with snow.
   `three/painted.ts` moves color, roughness, metalness and glow of the plain materials into the vertices, so a model is one mesh with
   one shared material (a townhouse had 70). Full island, one frame: 3,654 → 871 draw calls on a computer, 1,755 → 507 on a phone.
