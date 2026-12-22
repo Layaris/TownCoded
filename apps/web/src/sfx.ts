@@ -63,12 +63,10 @@ export function fightSound(kind: FightNote, near = 1, arm: FightStyle = 'fists',
 }
 
 export type SpecialVoice = 'ofuda' | 'petals' | 'fireflies' | 'foxfire' | 'sun' | 'thunder' | 'rift' | 'dragon' | 'will';
-/** Seconds between the start of a special move and its blow: RULES.fight.special.windup. */
-const GATHER = 0.7;
-/** The special move, a voice for every aura: it gathers, then it lands. */
-export function specialSound(voice: SpecialVoice, near = 1, pan = 0): void {
+/** The special move, a voice for every aura: it gathers, then it lands `lands` seconds later. */
+export function specialSound(voice: SpecialVoice, near = 1, pan = 0, lands = 0.7): void {
   strike(`special/${voice}.rise`, near, { vary: 0, pan });
-  strike(`special/${voice}.land`, near, { vary: 0, after: GATHER, pan: pan / 2, echo: 0.16 });
+  strike(`special/${voice}.land`, near, { vary: 0, after: lands, pan: pan / 2, echo: 0.16 });
 }
 
 /** The sounds of the games on foot. */

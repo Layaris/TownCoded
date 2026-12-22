@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DOJO, FALLS, GRAVITY, JUMP, RULES, anglingSpot, baitStall, landOf, polar, ringSolids, STATUE, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
+import { DOJO, FALLS, GRAVITY, JUMP, RULES, gripAfter, rebound, skidOf, anglingSpot, baitStall, landOf, polar, ringSolids, STATUE, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
 import { FAIR_Z, MEMORY_STONE, RINGS, WORK_PLACES, plotPlacement, plotToWorld, ringSpot, stableLocal, treeSpots, workPlace } from './layout';
 import type { Walk } from './walkers';
 import { restDoors, usableDoors, type Seat } from './places';
@@ -213,6 +213,10 @@ export interface Body extends Walk {
   lift?: boolean;
   /** Seconds left of being thrown by a blow: no steering, and the push fades slowly. */
   hurt?: number;
+  /** Milliseconds the feet still slide after a push. */
+  skid?: number;
+  /** Thrown against something solid this hard, since it was last looked at. */
+  slam?: number;
   /** Share of the walking speed (hands busy in a duel). */
   slow?: number;
   /** The second jump is spent until it touches the ground. */
@@ -295,9 +299,9 @@ const EASY = 12;
 
 /**
  * Out of everything solid, sliding along it. A few times, so between two things it comes to rest instead of trembling from
- * one to the other.
+ * one to the other. `onWall`: told which way a hard thing pushes.
  */
-export function standClear(b: Body, solids: readonly Solid[], dt: number, over: (s: Solid) => boolean) {
+export function standClear(b: Body, solids: readonly Solid[], dt: number, over: (s: Solid) => boolean, onWall?: (x: number, z: number) => void) {
   for (let again = 0; again < 3; again++) {
     let hit = false;
     for (const s of solids) {
@@ -308,6 +312,7 @@ export function standClear(b: Body, solids: readonly Solid[], dt: number, over: 
       const by = s.soft ? Math.min(out.deep, EASY * dt) : out.deep;
       b.x += out.x * by;
       b.z += out.z * by;
+      if (!s.soft) onWall?.(out.x, out.z);
       hit ||= !s.soft && by > 1e-5;
     }
     if (!hit) break;
@@ -326,7 +331,8 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
   const hurt = (b.hurt ?? 0) > 0;
   b.hurt = Math.max(0, (b.hurt ?? 0) - dt);
   if (hurt) [wish, jump] = [STILL, false];
-  const grip = hurt ? Math.min(1, dt * RULES.fight.drag) : reaching(b.grounded ? 14 : 5, dt);
+  b.skid = hurt ? skidOf(b) : Math.max(0, (b.skid ?? 0) - dt * 1000);
+  const grip = hurt ? Math.min(1, dt * RULES.fight.drag) : reaching(gripAfter(b.skid, b.grounded ? 14 : 5), dt);
   const pace = RULES.stroll.speed * gear.speed * (b.crouch ? RULES.stroll.crouch : 1) * (b.slow ?? 1);
   const from = { x: b.x, z: b.z };
   b.rest = Math.max(0, (b.rest ?? 0) - dt);
@@ -344,7 +350,7 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
   b.x += b.vx * dt + (b.on?.dx ?? 0);
   b.z += b.vz * dt + (b.on?.dz ?? 0);
   const [px, pz] = [b.x, b.z];
-  if (b.y > -0.5) standClear(b, solids, dt, (s) => !!sky && b.y >= (s.h ?? LOW));
+  if (b.y > -0.5) standClear(b, solids, dt, (s) => !!sky && b.y >= (s.h ?? LOW), hurt ? (x, z) => void (b.slam = Math.max(b.slam ?? 0, rebound(b, x, z))) : undefined);
   // What is left of the step after the walls: legs, body and heading follow this, not what the human asks for.
   const [wx, wz] = [b.vx + (b.x - px) / dt, b.vz + (b.z - pz) / dt];
   // Crouched (or at the end of the cloud's range), the spirit holds on to the edge: it slides along it or stops, but never steps off.
@@ -488,9 +494,10 @@ export function clearView(solids: Solid[], from: THREE.Vector3, to: THREE.Vector
 const CROWN = { y: 5.8, r: 4.9, h: 2.4 };
 
 /** How far back the camera can stand before the leaves of the great tree cover the spirit. */
-export function clearCrown(from: THREE.Vector3, to: THREE.Vector3): number {
-  const d = [(to.x - from.x) / CROWN.r, (to.y - from.y) / CROWN.h, (to.z - from.z) / CROWN.r];
-  const o = [from.x / CROWN.r, (from.y - CROWN.y) / CROWN.h, from.z / CROWN.r];
+export function clearCrown(from: THREE.Vector3, to: THREE.Vector3, margin = 0): number {
+  const r = CROWN.r + margin, h = CROWN.h + margin;
+  const d = [(to.x - from.x) / r, (to.y - from.y) / h, (to.z - from.z) / r];
+  const o = [from.x / r, (from.y - CROWN.y) / h, from.z / r];
   const dot = (p: number[], q: number[]) => p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
   const a = dot(d, d), b = dot(o, d), c = dot(o, o) - 1;
   const q = b * b - a * c;
@@ -498,6 +505,18 @@ export function clearCrown(from: THREE.Vector3, to: THREE.Vector3): number {
   const hit = (-b - Math.sqrt(q)) / a;
   return hit > 0 && hit < 1 ? Math.max(hit * 0.94, 0.25) : 1;
 }
+
+/** Two fighters by the great tree: the view comes down until it sees them all (and what it looks at) under the leaves, and only then nearer. */
+export function underCrown(from: THREE.Vector3, to: THREE.Vector3, ...who: { x: number; y: number; z: number }[]) {
+  const low = from.y + 0.4, high = to.y;
+  const open = () => who.reduce((k, p) => Math.min(k, clearCrown(head.set(p.x, p.y + 1.2, p.z), to, 0.9)), clearCrown(from, to, 0.9));
+  for (let k = 16; k >= 0; k--) {
+    to.y = low + ((high - low) * k) / 16;
+    if (open() === 1) return;
+  }
+  to.lerpVectors(from, to, open());
+}
+const head = new THREE.Vector3();
 
 export function turn(a: number, b: number, k: number) {
   return a + THREE.MathUtils.euclideanModulo(b - a + Math.PI, Math.PI * 2) * k - Math.PI * k;

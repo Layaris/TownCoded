@@ -1,67 +1,27 @@
-"""The trees of the island: ambiente/pine, round_tree, maple_autumn, snow_pine, snow_rowan, the sakura and the great tree of the square."""
+"""
+The trees of the island: ambiente/pine, round_tree, maple_autumn, snow_pine, snow_rowan, the sakura and the great tree of the square.
+Trunks are one skin with bark that runs along the boughs (`timber`), crowns are sprays of leaves on soft clouds (`sprays`).
+"""
 from kit import *
 
-BARK, BARK_DARK = '#b98667', '#7d5444'
 
-
-def bark(c=BARK, dark=BARK_DARK, seed=0):
-    """Long furrows along the trunk."""
-    c, dark = tone(c), tone(dark)
-    def paint(P, N):
-        a = np.arctan2(N[:, 0], N[:, 2])
-        size = np.ptp(P[:, 1]) + 1e-9
-        g = noise(np.stack([np.cos(a) * 2.2, P[:, 1] / size * 2.2, np.sin(a) * 2.2], 1) + seed, 2.1)
-        h = smooth(0, .8, (P[:, 1] - P[:, 1].min()) / size)
-        return mix(np.broadcast_to(dark, P.shape), np.broadcast_to(c, P.shape), np.clip(g * .85 + h * .28, 0, 1))
-    return paint
-
-
-def furrowed(shape, seed=0, deep=.10):
-    """Presses the furrows in, stronger near the ground."""
-    V, T = shape
-    _, _, N, _ = facing(V, T, 180)
-    from kit import weld as w
-    V, T = w(V, T)
-    c = np.zeros_like(V)
-    f = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
-    for i in range(3):
-        np.add.at(c, T[:, i], f)
-    n = unit(c)
-    a = np.arctan2(n[:, 0], n[:, 2])
-    size = np.ptp(V, 0).max()
-    g = noise(np.stack([np.cos(a) * 2.2, V[:, 1] / size * 2.2, np.sin(a) * 2.2], 1) + seed, 2.1) - .5
-    return V + n * (g * deep)[:, None], T
-
-
-def roots(model, radius, count, seed, paint, reach=1.9, thick=.42, material='wood'):
-    rng = np.random.default_rng(seed)
-    for i in range(count):
-        a = TAU * (i + rng.uniform(-.25, .25)) / count
-        d = np.array([np.sin(a), 0, np.cos(a)])
-        bend = np.array([np.cos(a), 0, -np.sin(a)]) * rng.uniform(-.35, .35)
-        l = radius * reach * rng.uniform(.8, 1.15)
-        model.put(tube([d * radius * .25 + [0, radius * 1.25, 0], d * radius * .85 + [0, radius * .42, 0], d * l * .8 + bend * l * .4 + [0, radius * .10, 0], d * l * 1.15 + bend * l + [0, -radius * .12, 0]],
-                       [radius * thick, radius * thick * .95, radius * thick * .6, radius * .06], 6, 7), paint, material, crease=180, ao=.6)
-
-
-def leafy(name, dark, mid, light, shape='leaf', spots=None, count=1800, size=.155, seed=3, berries=None, snow=False, trunk=BARK, trunk_dark=BARK_DARK, core_glow=None, droop=.25):
-    """A broad crown in clouds on a bent trunk with three arms."""
-    m = Model(name, fold=(.50, .52, .46), reach=.26)
-    b = bark(trunk, trunk_dark, seed)
-    m.put(furrowed(tube([[0, -.03, 0], [.02, .22, 0], [-.05, .52, .02], [.02, .86, .0], [.06, 1.2, -.02]], [.20, .135, .112, .10, .06], 10, 13), seed, .035), b, 'wood', crease=180, ao=.6)
-    roots(m, .15, 5, seed, b)
-    for p, r in [(([-.04, .55, .02], [-.26, .80, .10], [-.40, 1.02, .12]), (.07, .052, .03)), (([.02, .78, 0], [.27, .95, -.05], [.42, 1.12, -.10]), (.065, .05, .03)), (([.0, .70, .02], [.10, .92, .26], [.12, 1.08, .36]), (.055, .04, .025)), (([.02, .85, 0], [-.06, 1.10, -.22], [-.10, 1.25, -.30]), (.05, .04, .025))]:
-        m.put(tube(p, r, 6, 7), b, 'wood', crease=180)
-    puffs = [((.04, 1.60, .0), (.50, .36, .47)), ((-.42, 1.17, .14), (.37, .27, .36)), ((.44, 1.24, -.10), (.38, .29, .37)), ((.12, 1.16, .40), (.38, .26, .33)), ((-.08, 1.30, -.40), (.40, .29, .33)), ((-.30, 1.52, -.10), (.34, .27, .33)), ((.32, 1.55, .20), (.31, .24, .31))]
+def leafy(name, dark, mid, light, tile='leaf', count=330, size=.42, seed=3, berries=None, snow=False, spots=None, bark=('#a87d63', '#5d4036', '#d6ad8b')):
+    """A broad crown in clouds on a bent trunk with its arms."""
+    m = Model(name, fold=(.46, .46, .40), reach=.26)
+    puffs = [((.05, 1.62, .0), (.52, .38, .49)), ((-.44, 1.20, .14), (.38, .28, .37)), ((.46, 1.27, -.10), (.39, .29, .38)), ((.12, 1.17, .42), (.38, .26, .33)), ((-.08, 1.32, -.42), (.40, .29, .33)), ((-.31, 1.54, -.10), (.34, .28, .34)), ((.34, 1.57, .20), (.31, .25, .32))]
+    timber(m, [([[0, -.06, 0], [.02, .22, 0], [-.06, .55, .02], [.02, .90, .0], [.06, 1.35, -.02]], [.150, .118, .100, .082, .04]),
+               ([[-.05, .58, .02], [-.24, .84, .09], [-.42, 1.15, .13]], [.062, .046, .024]), ([[.0, .78, 0], [.24, .98, -.05], [.44, 1.22, -.10]], [.060, .044, .022]),
+               ([[-.02, .72, .02], [.08, .94, .24], [.12, 1.14, .38]], [.052, .038, .020]), ([[.02, .88, 0], [-.05, 1.10, -.22], [-.09, 1.28, -.36]], [.048, .034, .018])],
+           root_limbs(.15, 6, seed), *bark, voxel=.0135, triangles=2100, seed=seed, k=.05, width=.030, long=.26, deep=.018)
     c, r = zip(*puffs)
-    foliage(m, c, r, count, size, dark, mid, light, seed, spots=spots, shape=shape, droop=droop, core_detail=1)
+    sprays(m, c, r, count, size, tile, dark, mid, light, seed, spots=spots)
     rng = np.random.default_rng(seed)
     if berries:
-        for i in range(26):
-            k = rng.integers(len(c)); d = unit(rng.normal(size=3) * [1, .6, 1] + [0, -.15, 0])
-            p = np.array(c[k]) + d * r[k] * 1.03
+        for i in range(24):
+            k = rng.integers(len(c)); d = unit(rng.normal(size=3) * [1, .5, 1] + [0, -.25, 0])
+            p = np.array(c[k]) + d * r[k] * 1.12
             for j in range(3):
-                m.put(ball(.028, 0), fade(berries, '#8e1f22'), 'glaze', crease=180, at=p + rng.normal(size=3) * .028, ao=.4)
+                m.put(ball(.032, 0), fade(berries, '#8e1f22'), 'glaze', crease=180, at=p + rng.normal(size=3) * .030, ao=.4)
     if snow:
         blanket(m, c, r, seed)
     return m
@@ -81,77 +41,58 @@ def blanket(m, centers, radii, seed, amount=.62, thick=.045, detail=2):
 
 
 def conifer(name, tiers, snow=False, seed=5):
-    """A fir: skirts of needles one above the other, each with its hanging tips."""
-    m = Model(name, fold=(.52, .50, .42), reach=.24)
-    b = bark('#ad7c60', '#74503f', seed)
-    m.put(furrowed(tube([[0, -.02, 0], [0, .25, 0], [0, .7, 0]], [.16, .115, .09], 9, 7), seed, .03), b, 'wood', crease=180, ao=.6)
-    roots(m, .13, 5, seed, b, reach=1.8)
+    """A fir: rings of boughs one above the other, each bough a spray of needles that falls outwards."""
+    m = Model(name, fold=(.46, .44, .38), reach=.24)
+    top = tiers[-1][0] + tiers[-1][2]
+    timber(m, [([[0, -.05, 0], [.01, .25, 0], [0, .8, 0], [0, top * .80, 0]], [.125, .088, .065, .018])], root_limbs(.125, 6, seed), '#a0765c', '#573b31', '#cda283', voxel=.0135, triangles=1500, seed=seed, k=.04, width=.028, long=.24, deep=.016)
     rng = np.random.default_rng(seed)
-    dark, mid, light = tone('#1d4a42'), tone('#34755a'), tone('#86b274')
+    dark, mid, light = tone('#1b4740'), tone('#3a8064'), tone('#a3cf86')
     n = len(tiers)
     for i, (y, rad, tall) in enumerate(tiers):
-        arms = max(7, int(round(9 + rad * 9)))
-        k = 4  # points across one bough
-        turn = rng.uniform(0, TAU)
-        # A bough is a leaf-shaped fan that falls outwards; together they close the skirt.
-        lines = []
-        cols = arms * 2
-        a = turn + np.arange(cols) * TAU / cols
-        tip = np.arange(cols) % 2 == 0
-        long = np.where(tip, rng.uniform(.93, 1.10, cols), .74)
-        drop = np.where(tip, rng.uniform(.9, 1.12, cols), .72)
-        t = np.array([0, .16, .42, .70, 1.0])
-        R = rad * long[:, None] * (t[None] ** .92) + .012
-        # Steep at the trunk, almost level at the tips.
-        Y = y + tall * (1 - t[None]) ** 1.55 - drop[:, None] * tall * .10 * t[None] ** 3
-        # The middle of a bough is higher than its sides.
-        Y += np.where(tip, .045, -.035)[:, None] * rad * np.sin(t * PI * .85)[None]
-        V = np.stack([np.sin(a)[:, None] * R, Y, np.cos(a)[:, None] * R], -1).reshape(-1, 3)
-        T = grid_faces(cols, len(t), True)
-        f = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
-        if f[:, 1].sum() < 0:
-            T = T[:, ::-1]
         level = i / (n - 1)
-        out = np.tile(t, cols)
-        lift = np.repeat(tip, len(t)) * 1.0
-        def green(P, N, out=out, lift=lift, level=level):
-            # Points were not joined: the order is the one of the grid.
-            q = np.clip(out ** 1.6 * .66 + lift * .20 + level * .10 - .08, 0, 1)
-            C = mix(mix(np.broadcast_to(dark, (len(q), 3)), np.broadcast_to(mid, (len(q), 3)), smooth(0, .55, q)), np.broadcast_to(light, (len(q), 3)), smooth(.55, 1.05, q))
-            return C
-        raw(m, V, T, green(V, None), 'leaf', ao=.75)
-        # Below, a dark lining closes it.
-        W = V * [.93, 1, .93] - [0, .05 * tall + .012, 0]
-        raw(m, W, T[:, ::-1], np.broadcast_to(dark * .72, W.shape), 'leaf', ao=.3)
-        # Loose tufts on the edge and on the back of the boughs.
-        tufts = int(24 + rad * 90)
-        j = rng.integers(cols, size=tufts); s = rng.uniform(.75 if snow else .30, 1.0, tufts) ** .7
-        ang = a[j] + rng.uniform(-.5, .5, tufts) * TAU / cols
-        rr = rad * s * np.where(tip[j], 1.0, .84)
-        yy = y + tall * (1 - s) ** 1.55 - tall * .08 * s ** 3 + .010
-        base = np.stack([np.sin(ang) * rr, yy, np.cos(ang) * rr], 1)
-        d = unit(np.stack([np.sin(ang), np.full(tufts, -.75) + s * .45, np.cos(ang)], 1) + rng.normal(size=(tufts, 3)) * .16)
-        side = unit(np.cross(d, [0, 1, 0])); up = unit(np.cross(side, d))
-        L = rng.uniform(.08, .14, (tufts, 1)) * (.7 + rad * .5)
-        V2 = np.stack([base - side * L * .34 + up * .004, base + d * L + up * L * .10, base + side * L * .34 + up * .004, base - d * L * .4 + up * L * .16], 1).reshape(-1, 3)
-        T2 = (np.array([[3, 0, 1], [3, 1, 2]])[None] + (np.arange(tufts) * 4)[:, None, None]).reshape(-1, 3)
-        f = np.cross(V2[T2[:, 1]] - V2[T2[:, 0]], V2[T2[:, 2]] - V2[T2[:, 0]])
-        if f[:, 1].sum() < 0:
-            T2 = T2[:, ::-1]
-        q = np.clip(s ** 3 * .62 + level * .12 + rng.uniform(-.2, .16, tufts), 0, 1)
-        C2 = np.repeat(mix(np.broadcast_to(mid, (tufts, 3)), np.broadcast_to(light, (tufts, 3)), q), 4, 0) * np.tile([.9, 1.14, .9, .86], tufts)[:, None]
-        N2 = np.repeat(unit(np.stack([np.sin(ang), np.full(tufts, 1.1), np.cos(ang)], 1)), 4, 0)
-        m.bits.append(dict(V=V2, T=T2, N=N2, C=C2, material='leaf', glow=None, ao=.4))
-        if snow:
-            tips = np.repeat(tip, len(t))
-            keep = (out[T] <= .71).all(1) | (tips[T].sum(1) >= 1) & (out[T].min(1) >= .4)
-            # A soft quilt over the boughs: it stops before the tips and hangs a little over them.
-            to = np.where(tips, np.minimum(out, .90), np.minimum(out, .74))
-            S = np.stack([V[:, 0] * to / np.maximum(out, 1e-6), np.interp(to, t, np.zeros(5)) + V[:, 1], V[:, 2] * to / np.maximum(out, 1e-6)], 1)
-            S[:, 1] += np.where(out > .95, .012, .052 * (.7 + rad * .5)) + np.where(tips, 0, .03) * (out > .1)
-            raw(m, S, T[keep], mix(np.broadcast_to(tone('#fafdff'), S.shape), np.broadcast_to(tone('#bcd0e6'), S.shape), smooth(.55, 1.0, out)), 'cloth', ao=.6)
-    if not snow:
-        m.put(tube([[0, tiers[-1][0] + tiers[-1][2] * .7, 0], [.01, tiers[-1][0] + tiers[-1][2] * 1.18, 0]], [.03, .006], 5), light, 'leaf')
+        # A dark skirt behind the needles closes the tree.
+        V, T = lathe([[rad * .10, y + tall * .10], [rad * .60, y + tall * .14], [rad * .46, y + tall * .32], [rad * .20, y + tall * .70], [.0, y + tall * .98]], 14)
+        m.put((V, T), fade(mix(dark, mid, .30), dark * .85), 'fronds', crease=180, ao=.6, edge=0)
+        for row, (length, lift, many) in enumerate(((1.0, 0, 1.0), (.78, .20, .8))):
+            count = max(5, int(round((7.5 + rad * 10) * many)))
+            a = rng.uniform(0, TAU) + (np.arange(count) + rng.uniform(-.22, .22, count)) * TAU / count
+            L = rad * length * rng.uniform(.90, 1.12, count)
+            wide = np.maximum(TAU * rad * length / count * 1.15, .17) * rng.uniform(.9, 1.1, count)
+            t = np.array([0, .5, 1.0])
+            # Three rows of three corners: steep at the trunk, level at the tip, folded along the twig like a roof.
+            reach = t[None] * L[:, None] + .02
+            drop = y + tall * (lift + .58 * (1 - t[None]) ** 1.5) + .05 * tall * t[None] ** 3 + rng.uniform(-.03, .03, (count, 1))
+            s = np.array([-.5, 0, .5])
+            d, e = np.stack([np.sin(a), 0 * a, np.cos(a)], 1), np.stack([np.cos(a), 0 * a, -np.sin(a)], 1)
+            P = (d[:, None, None] * reach[:, :, None, None] + e[:, None, None] * (s[None, None, :, None] * wide[:, None, None, None])
+                 + np.array([0, 1, 0]) * (drop[:, :, None, None] - np.abs(s)[None, None, :, None] * wide[:, None, None, None] * .42))
+            V = P.reshape(-1, 3)
+            f = np.array([[0, 3, 1], [1, 3, 4], [1, 4, 2], [2, 4, 5]])
+            T = (np.concatenate([f, f + 3])[None] + (np.arange(count) * 9)[:, None, None]).reshape(-1, 3)
+            q = V[T]
+            if np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])[:, 1].sum() < 0:
+                T = T[:, ::-1]
+            uv = corner('fir', np.tile(s + .5, count * 3), np.tile(np.repeat(1 - t, 3), count))
+            k = np.clip(np.tile(np.repeat(t, 3), count) * .62 + level * .16 + row * .06 + np.repeat(rng.uniform(-.10, .14, count), 9), 0, 1)
+            C = mix(mix(np.broadcast_to(dark, V.shape), np.broadcast_to(mid, V.shape), smooth(0, .50, k)), np.broadcast_to(light, V.shape), smooth(.46, 1.0, k))
+            N = unit(np.repeat(d, 9, 0) * .8 + [0, .75, 0])
+            m.bits.append(dict(V=V, T=T, N=N, C=C, UV=uv, material='fronds', glow=None, ao=.5))
+            if snow:
+                # The same boughs once more, white, a little higher and shorter: the green tips look out.
+                to = .80 if row == 0 else .86
+                P2 = (d[:, None, None] * (reach * to)[:, :, None, None] + e[:, None, None] * (s[None, None, :, None] * wide[:, None, None, None] * .92)
+                      + np.array([0, 1, 0]) * (np.stack([np.interp(t * to, t, r) for r in drop])[:, :, None, None] + .030 - np.abs(s)[None, None, :, None] * wide[:, None, None, None] * .36))
+                q = np.repeat(np.tile([.75, 1.0, .9], count), 3)
+                m.bits.append(dict(V=P2.reshape(-1, 3), T=T, N=unit(N + [0, .5, 0]), C=np.clip(mix(np.broadcast_to(tone('#c4d8ea'), V.shape), np.broadcast_to(tone('#ffffff'), V.shape), q) * 1.08, 0, 1), UV=uv, material='fronds', glow=None, ao=.35))
+    # The last tuft, that points at the sky.
+    for j in range(3):
+        a = j * PI / 3 + .3
+        e = np.array([np.cos(a), 0, -np.sin(a)]) * .11
+        y0, y1 = tiers[-1][0] + tiers[-1][2] * .35, top * 1.07
+        V = np.array([[0, y0, 0] - e, [0, y0, 0] + e, [0, y1, 0] - e, [0, y1, 0] + e])
+        m.bits.append(dict(V=V, T=np.array([[0, 1, 2], [1, 3, 2]]), N=np.repeat(unit(np.array([[np.sin(a), .8, np.cos(a)]])), 4, 0), C=np.tile(mix(mid, light, .75), (4, 1)), UV=corner('fir', [0, 1, 0, 1], [1, 1, 0, 0]), material='fronds', glow=None, ao=.2))
+    if snow:
+        m.put(place(ball((.075, .10, .075), 2), at=(0, top * .93, 0)), fade('#fdfeff', '#c3d6ea', b=.6), 'cloth', crease=180, ao=.3, edge=0)
     return m
 
 
@@ -168,48 +109,46 @@ FIR = [(.30, .78, .52), (.63, .67, .50), (.95, .56, .48), (1.25, .45, .46), (1.5
 
 
 def sakura(name, seed=11):
-    """The cherry of the plots and of the woods: `leaf` lights up at dusk, `bark` never does."""
-    m = Model(name, fold=(.30, .46, .34), reach=.24)
+    """The cherry of the plots and of the woods: `fronds` light up at dusk, `bark` never does."""
+    m = Model(name, fold=(.26, .38, .28), reach=.24)
     m.materials['bark'] = dict(rough=.8, metal=0)
-    b = bark('#a87682', '#6f4a5c', seed)
-    m.put(furrowed(tube([[0, -.03, 0], [-.05, .28, .02], [.05, .62, 0], [.0, .98, -.02], [-.04, 1.3, 0]], [.21, .145, .12, .095, .05], 10, 13), seed, .035), b, 'bark', crease=180, ao=.6)
-    roots(m, .155, 5, seed, b, material='bark')
-    for p, r in [(([.03, .58, 0], [-.30, .88, .08], [-.62, 1.06, .10]), (.085, .06, .03)), (([.04, .66, 0], [.36, .90, -.06], [.70, 1.10, -.08]), (.085, .06, .03)), (([.02, .75, .02], [.12, 1.0, .34], [.16, 1.15, .52]), (.065, .045, .025)), (([.0, .85, 0], [-.12, 1.12, -.30], [-.16, 1.28, -.48]), (.06, .045, .025))]:
-        m.put(tube(p, r, 7, 8), b, 'bark', crease=180)
-    puffs = [((-.02, 1.60, 0), (.56, .34, .50)), ((-.62, 1.22, .10), (.42, .27, .39)), ((.68, 1.27, -.08), (.44, .28, .40)), ((.16, 1.24, .52), (.44, .26, .36)), ((-.18, 1.36, -.48), (.46, .28, .36)), ((-.40, 1.50, .12), (.36, .25, .36)), ((.40, 1.54, .16), (.36, .25, .34)), ((-.34, 1.12, .44), (.28, .18, .25)), ((.50, 1.18, -.44), (.29, .19, .26))]
+    timber(m, [([[0, -.06, 0], [-.05, .28, .02], [.05, .62, 0], [.0, .98, -.02], [-.04, 1.42, 0]], [.155, .122, .102, .078, .03]),
+               ([[.03, .56, 0], [-.28, .88, .08], [-.64, 1.18, .11]], [.078, .054, .024]), ([[.04, .66, 0], [.34, .92, -.06], [.72, 1.22, -.08]], [.074, .052, .024]),
+               ([[.02, .74, .02], [.11, 1.0, .32], [.16, 1.18, .54]], [.058, .042, .020]), ([[.0, .84, 0], [-.11, 1.12, -.30], [-.17, 1.32, -.50]], [.056, .040, .020])],
+           root_limbs(.155, 6, seed), '#8f5f6b', '#4b2c3a', '#c39a9d', voxel=.0135, triangles=2600, seed=seed, k=.055, width=.030, long=.26, deep=.018, material='bark')
+    puffs = [((-.02, 1.62, 0), (.58, .36, .52)), ((-.64, 1.25, .10), (.43, .28, .40)), ((.70, 1.30, -.08), (.45, .29, .41)), ((.16, 1.26, .54), (.45, .27, .37)), ((-.18, 1.38, -.50), (.47, .29, .37)), ((-.42, 1.53, .12), (.37, .26, .37)), ((.42, 1.57, .16), (.37, .26, .35)), ((-.35, 1.14, .46), (.29, .19, .26)), ((.51, 1.20, -.46), (.30, .20, .27))]
     c, r = zip(*puffs)
-    foliage(m, c, r, 2100, .105, '#b4567c', '#f09cb7', '#ffe6e8', seed, spots=[('#fff4f0', .14), ('#e67ba0', .10)], tilt=.8, droop=.1)
-    V, T, N, d = leaves(c, r, 190, .13, seed + 5, shape='flower', shell=(1.0, 1.07), tilt=.5)
-    C = np.where(d['middle'][:, None], tone('#d9567f'), mix(np.broadcast_to(tone('#ffc4d2'), V.shape), np.broadcast_to(tone('#fff4f2'), V.shape), d['chance']))
-    m.bits.append(dict(V=V, T=T, N=N, C=C, material='leaf', glow=None, ao=.3))
+    sprays(m, c, r, 360, .40, 'blossom', '#c2648c', '#f6a9c1', '#ffecef', seed)
+    sprays(m, c, r, 70, .34, 'cherry', '#e07fa4', '#fbc0d1', '#fff6f4', seed + 5, core=.2, core_detail=0, shell=(.97, 1.05))
     return m
 
 
 def plaza(name, seed=21, season='spring'):
     """The great tree of the square, one file for each crown (spring flowers, leaves that the game dyes, snow): see PlazaTree.tsx."""
-    m = Model(name, fold=(.42, .52, .44), reach=.20)
-    for k in ('plaza-crown', 'plaza-blossom', 'plaza-frost'):
-        m.materials[k] = dict(rough=.9, metal=0)
+    m = Model(name, fold=(.40, .44, .36), reach=.20)
     rng = np.random.default_rng(seed)
-    b = bark('#bd8a72', '#7a5349', seed)
-    trunk = [[.05, -.1, 0], [-.10, .7, .05], [.16, 1.6, .0], [.02, 2.5, -.12], [.18, 3.4, -.05], [.1, 4.4, 0]]
-    m.put(furrowed(dense(tube(trunk, [1.02, .66, .56, .50, .36, .20], 22, 34), .5), seed, .24), b, 'wood', crease=180)
-    for i in range(9):
-        a = TAU * (i + rng.uniform(-.25, .25)) / 9
+    trunk = ([[.05, -.35, 0], [-.10, .7, .05], [.16, 1.6, .0], [.02, 2.5, -.12], [.18, 3.4, -.05], [.12, 4.6, 0], [.10, 6.0, 0]], [.80, .60, .52, .46, .34, .20, .08])
+    roots = []
+    for i in range(10):
+        a = TAU * (i + rng.uniform(-.25, .25)) / 10
         d, e = np.array([np.sin(a), 0, np.cos(a)]), np.array([np.cos(a), 0, -np.sin(a)]) * rng.uniform(-.5, .5)
-        l = rng.uniform(1.35, 2.0)
-        m.put(tube([d * .30 + [0, .95, 0], d * .72 + [0, .46, 0], d * (l * .72) + e * .5 + [0, .16, 0], d * l + e * 1.1 + [0, -.10, 0]], [.30, .27, .17, .04], 8, 11), b, 'wood', crease=180)
-    arms = [([-.0, 1.7, 0], [-1.1, 2.5, .3], [-2.3, 2.95, .5], [-3.3, 3.5, .5]), ([.1, 1.9, 0], [1.3, 2.7, -.1], [2.5, 3.2, -.3], [3.6, 3.75, -.2]), ([.1, 2.3, .1], [.5, 3.0, 1.1], [.9, 3.5, 2.1], [1.0, 3.9, 2.8]),
-            ([0, 2.5, -.1], [-.5, 3.2, -1.1], [-.9, 3.8, -2.0], [-1.1, 4.2, -2.8]), ([.1, 3.0, 0], [-.8, 3.9, .5], [-1.6, 4.7, .9], [-1.9, 5.3, 1.1]), ([.1, 3.2, 0], [1.0, 4.1, -.5], [1.7, 4.9, -1.0], [2.0, 5.5, -1.2]), ([.1, 4.0, 0], [.15, 4.9, .1], [.1, 5.9, 0])]
+        l, t = rng.uniform(1.30, 1.85), rng.uniform(.8, 1.15)
+        roots.append(([d * .30 + [0, .95, 0], d * .70 + [0, .42, 0], d * (l * .74) + e * .5 + [0, .12, 0], d * l + e * 1.1 + [0, -.16, 0]], [.22 * t, .20 * t, .15 * t, .06]))
+    arms = [([-.0, 1.7, 0], [-1.1, 2.5, .3], [-2.3, 3.0, .5], [-3.4, 3.8, .5]), ([.1, 1.9, 0], [1.3, 2.7, -.1], [2.5, 3.25, -.3], [3.7, 4.05, -.2]), ([.1, 2.3, .1], [.5, 3.0, 1.1], [.9, 3.55, 2.1], [1.0, 4.15, 2.8]),
+            ([0, 2.5, -.1], [-.5, 3.2, -1.1], [-.9, 3.85, -2.0], [-1.1, 4.45, -2.8]), ([.1, 3.0, 0], [-.8, 3.9, .5], [-1.6, 4.7, .9], [-1.9, 5.5, 1.1]), ([.1, 3.2, 0], [1.0, 4.1, -.5], [1.7, 4.9, -1.0], [2.0, 5.7, -1.2])]
+    limbs = [trunk]
     for k, p in enumerate(arms):
-        m.put(furrowed(tube(p, np.linspace(.36 if k < 4 else .26, .08, len(p)), 12, 18), seed + k, .13), b, 'wood', crease=180)
+        big = .31 if k < 4 else .22
+        limbs.append((p, [big, big * .72, big * .46, .06]))
         q = np.array(p)
-        for s in (-1, 1):  # smaller boughs
-            i = len(p) // 2
-            d = unit(q[i] - q[i - 1]); side = unit(np.cross(d, [0, 1, 0])) * s
-            m.put(tube([q[i], q[i] + d * .45 + side * .5 + [0, .3, 0], q[i] + d * .8 + side * 1.0 + [0, .75, 0]], [.13, .09, .04], 6, 7), b, 'wood', crease=180)
+        for i, l in ((1, .9), (2, 1.0)):  # smaller boughs, on alternate sides
+            for s in (-1, 1):
+                d = unit(q[i + 1] - q[i - 1]); side = unit(np.cross(d, [0, 1, 0])) * s
+                o = q[i] + (q[i + 1] - q[i]) * (.15 if s > 0 else .45)
+                limbs.append(([o, o + d * .45 * l + side * .42 * l + [0, .24, 0], o + d * .85 * l + side * .85 * l + [0, .52, 0]], [big * .34, big * .24, .035]))
+    timber(m, limbs, roots, '#a4765f', '#54362d', '#d3a586', voxel=.034, triangles=20000, seed=seed, k=.16, width=.105, long=1.0, deep=.085, moss=.34, floor=-.12)
     # The kerb of old stones, the moss inside it, and the sacred rope with its paper.
-    m.put(place(lathe([[2.02, -.12], [1.9, .04], [1.2, .09], [0, .10]], 34, 9)), stone('#7f9a55', seed=4, vary=.22), 'leaf', crease=180)
+    m.put(place(lathe([[2.02, -.12], [1.9, .04], [1.2, .09], [0, .10]], 34, 9)), stone('#7f9a55' if season != 'winter' else '#e4edf1', seed=4, vary=.22 if season != 'winter' else .06), 'leaf', crease=180)
     for i in range(24):
         a = TAU * i / 24 + rng.uniform(-.03, .03); s = rng.uniform(.9, 1.12)
         m.put(rock((.30 * s, .17 * s, .22), seed + i, 1, cuts=6), stone('#c2beb0', moss=.30, seed=i), 'stone', at=(np.sin(a) * 2.12, .03, np.cos(a) * 2.12), turn=(0, np.degrees(a), 0))
@@ -226,34 +165,28 @@ def plaza(name, seed=21, season='spring'):
     puffs = [((-3.35, 3.75, .5), (1.45, .80, 1.25)), ((3.65, 4.0, -.2), (1.45, .82, 1.25)), ((1.0, 4.15, 2.75), (1.55, .82, 1.15)), ((-1.1, 4.45, -2.85), (1.6, .85, 1.2)), ((-2.0, 5.5, 1.1), (1.55, .92, 1.35)), ((2.1, 5.7, -1.2), (1.6, .95, 1.4)),
              ((.1, 6.55, .0), (1.9, 1.15, 1.75)), ((-1.0, 4.9, 2.2), (1.15, .68, 1.0)), ((2.3, 4.75, 1.6), (1.25, .72, 1.05)), ((-2.7, 4.65, -1.3), (1.3, .75, 1.1)), ((1.4, 4.7, -2.7), (1.3, .72, 1.05)), ((-4.0, 3.2, 1.3), (.75, .42, .65)), ((4.35, 3.4, .7), (.72, .42, .65))]
     c, r = zip(*puffs)
-    # Leaves of summer and autumn: painted in pink, the game dyes them.
+    # Leaves of summer and autumn: painted light and dark, the game dyes them.
     if season == 'leaves':
-        foliage(m, c, r, 6000, .33, '#b75f83', '#ee9fb8', '#ffe4e6', seed, material='plaza-crown', shape='oval', core_detail=2, spots=[('#fff3ee', .15)], tilt=.65, skip_below=-.97)
-    # Spring: a cloud of small flowers, and in front of it those that one can count.
+        sprays(m, c, r, 1250, 1.16, 'leaf', '#b75f83', '#ee9fb8', '#ffe4e6', seed, inside='#6a5c2b')
+    # Spring: clouds of small flowers, and here and there those that one can count.
     if season == 'spring':
-        foliage(m, c, r, 5000, .30, '#c9688e', '#f4a3bd', '#ffe3e8', seed + 3, material='plaza-blossom', shape='petal5', core_detail=2, spots=[('#fff6f3', .2), ('#e8799f', .1)], tilt=.8, skip_below=-.97)
-        V, T, N, d = leaves(c, r, 1050, .33, seed + 5, shape='cherry', shell=(1.01, 1.10), tilt=.6, skip_below=-.9)
-        heart = d['middle'][:, None]
-        C = np.where(heart, tone('#d2466f'), mix(np.broadcast_to(tone('#ffc3d2'), V.shape), np.broadcast_to(tone('#fffaf7'), V.shape), d['chance']))
-        m.bits.append(dict(V=V, T=T, N=N, C=C, material='plaza-blossom', glow=None, ao=.3))
-    # Winter: silver leaves under the snow.
+        sprays(m, c, r, 1150, 1.10, 'blossom', '#d0638f', '#ff9fbc', '#ffe6ec', seed + 3)
+        sprays(m, c, r, 200, .86, 'cherry', '#e285a8', '#fbc3d2', '#fff6f4', seed + 5, core=.2, core_detail=0, shell=(.96, 1.04), lean=.55)
+    # Winter: leaves white with frost under the snow.
     if season == 'winter':
-        foliage(m, c, r, 3200, .34, '#5d7d84', '#8fb0b2', '#dfeef2', seed + 8, material='plaza-frost', shape='oval', core_detail=2, tilt=.6, skip_below=-.97)
-        since = m.count
+        sprays(m, c, r, 700, 1.10, 'leaf', '#7d93a6', '#b3c8d4', '#eef5f8', seed + 8)
         blanket(m, c, r, seed, thick=.16, detail=3)
-        for bit in m.bits[since:]:
-            bit['material'] = 'plaza-frost'
     return m
 
 
 MODELS = {
-    'ambiente/pine-v3': lambda n: conifer(n, FIR),
-    'ambiente/snow_pine-v3': lambda n: conifer(n, FIR, snow=True),
-    'ambiente/round_tree-v3': lambda n: leafy(n, '#2f6234', '#639a3f', '#bcd769', seed=3),
-    'ambiente/maple_autumn-v3': lambda n: leafy(n, '#9c2c1c', '#e0661f', '#ffc04d', shape='maple', spots=[('#f7a531', .22), ('#c23a22', .18)], count=640, size=.26, seed=3),
-    'ambiente/snow_rowan-v2': lambda n: leafy(n, '#1f4a40', '#3d7a5e', '#8dbb92', seed=3, count=900, berries='#e0403a', snow=True),
-    'catalogo/sakura_tree-v2': sakura,
-    'ambiente/plaza_sakura-v3': plaza,
-    'ambiente/plaza_leaves': lambda n: plaza(n, season='leaves'),
-    'ambiente/plaza_winter': lambda n: plaza(n, season='winter'),
+    'ambiente/pine-v4': lambda n: conifer(n, FIR),
+    'ambiente/snow_pine-v4': lambda n: conifer(n, FIR, snow=True),
+    'ambiente/round_tree-v4': lambda n: leafy(n, '#2c6638', '#68a944', '#cfe67c', seed=3),
+    'ambiente/maple_autumn-v4': lambda n: leafy(n, '#a83220', '#ec6f26', '#ffcb5c', tile='maple', spots=[('#f9b23c', .20), ('#cf4226', .18)], count=330, size=.44, seed=3),
+    'ambiente/snow_rowan-v3': lambda n: leafy(n, '#1f4a40', '#3f8063', '#9cc9a0', seed=3, count=260, berries='#e0403a', snow=True),
+    'catalogo/sakura_tree-v3': sakura,
+    'ambiente/plaza_sakura-v4': plaza,
+    'ambiente/plaza_leaves-v2': lambda n: plaza(n, season='leaves'),
+    'ambiente/plaza_winter-v2': lambda n: plaza(n, season='winter'),
 }

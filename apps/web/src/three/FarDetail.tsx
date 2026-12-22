@@ -46,6 +46,43 @@ function grain(geometry: THREE.BufferGeometry): number {
   return edges[edges.length >> 1] ?? 0;
 }
 
+/** Sprays of leaves are squares: they stay whole, a part of them goes away and the others grow to fill the crown. */
+const NOWHERE = 0xffffffff;
+const LEAF_SHARE = .5;
+function thinSprays(geometry: THREE.BufferGeometry, cell: number) {
+  const { uv, position } = geometry.attributes as Record<string, Plain>, index = geometry.index;
+  // Only the places on the picture of the leaves (painted.ts) are kept this way: any other `uv` is not foliage.
+  if (!uv?.normalized || !index) return null;
+  const leaf = (v: number) => !(uv.getX(v) > .755 && uv.getY(v) > .51);
+  // The corners of one square, found through the triangles they share.
+  const chief = Uint32Array.from({ length: position!.count }, (_, v) => v);
+  const find = (v: number) => { while (chief[v] !== v) v = chief[v] = chief[chief[v]!]!; return v; };
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i);
+    if (!leaf(a)) continue;
+    chief[find(index.getX(i + 1))] = find(a);
+    chief[find(index.getX(i + 2))] = find(a);
+  }
+  const middle = new Map<number, number[]>();
+  for (let v = 0; v < position!.count; v++) {
+    if (!leaf(v)) continue;
+    const c = find(v), m = middle.get(c) ?? [0, 0, 0, 0];
+    if (!m[3]) middle.set(c, m);
+    m[0]! += position!.getX(v); m[1]! += position!.getY(v); m[2]! += position!.getZ(v); m[3]! += 1;
+  }
+  /** Where a corner goes, or null when its square is one of those that leave. */
+  return (v: number): [number, number, number] | null | undefined => {
+    if (!leaf(v)) return undefined;
+    const c = find(v), m = middle.get(c)!;
+    const at = [position!.getX(v), position!.getY(v), position!.getZ(v)] as const, mid = [m[0]! / m[3]!, m[1]! / m[3]!, m[2]! / m[3]!] as const;
+    if (Math.hypot(at[0] - mid[0], at[1] - mid[1], at[2] - mid[2]) > cell * 5) return [...at];
+    // A chance that depends on the place, so that the tree keeps its shape.
+    const luck = Math.abs(Math.sin(mid[0] * 127.1 + mid[1] * 311.7 + mid[2] * 74.7) * 43758.5453) % 1;
+    if (luck > LEAF_SHARE) return null;
+    return [0, 1, 2].map((k) => mid[k]! + (at[k]! - mid[k]!) * 1.36) as [number, number, number];
+  };
+}
+
 /**
  * Join the vertices that share a small cube, a facing and a color. Null when it would not help.
  * `kin` says it otherwise: vertices with a different number (0 to 511) never join, whatever their color.
@@ -63,7 +100,17 @@ export function coarsen(geometry: THREE.BufferGeometry, cell: number, kin?: (ver
   const first: number[] = [];
   const sums: number[] = [];
   const owner = new Uint32Array(position.count);
+  const sprays = thinSprays(geometry, cell);
   for (let v = 0; v < position.count; v++) {
+    const spray = sprays?.(v);
+    if (spray !== undefined) {
+      owner[v] = spray ? first.length : NOWHERE;
+      if (spray) {
+        first.push(v);
+        sums.push(...spray, normal.getX(v), normal.getY(v), normal.getZ(v), 1);
+      }
+      continue;
+    }
     const x = position.getX(v), y = position.getY(v), z = position.getZ(v);
     const nx = normal.getX(v), ny = normal.getY(v), nz = normal.getZ(v);
     let key = Math.floor((x - min.x) / cell) * 4194304 + Math.floor((y - min.y) / cell) * 2048 + Math.floor((z - min.z) / cell);
@@ -87,7 +134,7 @@ export function coarsen(geometry: THREE.BufferGeometry, cell: number, kin?: (ver
   const kept: number[] = [];
   for (let i = 0; i < corners; i += 3) {
     const a = owner[index ? index.getX(i) : i]!, b = owner[index ? index.getX(i + 1) : i + 1]!, c = owner[index ? index.getX(i + 2) : i + 2]!;
-    if (a !== b && b !== c && a !== c) kept.push(a, b, c);
+    if (a !== NOWHERE && a !== b && b !== c && a !== c) kept.push(a, b, c);
   }
   if (!kept.length || kept.length > corners * .6) return null;
   const n = first.length;

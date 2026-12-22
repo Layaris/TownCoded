@@ -70,7 +70,7 @@ export function FittedModel({ scene, animations, model, reference, castShadow, r
         const { name } = material;
         if (name === 'album-vetro' || name === 'koi-pond-water' || flames.has(name)) return null;
         if (lit(name)) return 'window';
-        if ((blossomTree && !bark.has(name)) || (blossomGate && name === 'leaf')) return 'blossom';
+        if ((blossomTree && !bark.has(name)) || (blossomGate && name === 'fronds')) return 'blossom';
         if (roof?.has(material) || (islet && snowy)) return 'roof';
         if (home && palette?.materials.includes(name)) return 'accent';
         return 'paint';
@@ -79,7 +79,7 @@ export function FittedModel({ scene, animations, model, reference, castShadow, r
       tint: (material: THREE.MeshStandardMaterial) => {
         const { name } = material;
         if (lit(name)) return withGlow(material, material.emissive, 1);
-        if (blossomTree || blossomGate) return bark.has(name) || (blossomGate && name !== 'leaf') ? material
+        if (blossomTree || blossomGate) return bark.has(name) || (blossomGate && name !== 'fronds') ? material
           : withGlow(material, material.vertexColors ? new THREE.Color('#f7a8bf') : material.color, 1);
         if (!home && palette?.materials.includes(name)) {
           const tinted = material.clone();
@@ -119,7 +119,7 @@ export function FittedModel({ scene, animations, model, reference, castShadow, r
       const layer = child.userData.layer as Layer | undefined;
       const grain = child.geometry.hasAttribute('grain');
       if (layer === 'window') { child.material = makePaint({ grain, side, dusk }); windows = true; }
-      else if (layer === 'blossom') child.material = makePaint({ side, shine: bloom });
+      else if (layer === 'blossom') child.material = makePaint({ side, shine: bloom, leafy: child.geometry.hasAttribute('uv') });
       else if (layer === 'roof') child.material = makePaint({ grain, side, snow: true });
       else if (layer === 'accent') child.material = makePaint({ grain, side, accent: new THREE.Color(palette!.color) });
       else if (layer) return;

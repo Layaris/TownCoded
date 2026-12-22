@@ -178,12 +178,18 @@ describe('Practice with the tengu master', () => {
     // The same day nothing more.
     expect(engine.practiceDone(owner, 'legend', true)).toBe(0);
     expect(purse().tokens).toBe(P.levels.medium.tokens);
+    // More of them are free: nothing is given and nothing is spent, only the hardest level won is remembered.
+    expect(engine.practiceDone(owner, 'hard', true, true)).toBe(0);
+    expect(purse()).toEqual({ tokens: P.levels.medium.tokens, today: 0, xp: P.levels.medium.xp });
+    expect(engine.practiceView(owner)).toMatchObject({ today: { level: 'medium', won: true }, best: 'legend' });
     now += 24 * 3_600_000;
+    // One that began free yesterday and ends today is still free.
+    expect(engine.practiceDone(owner, 'hard', true, true)).toBe(0);
     expect(engine.practiceView(owner).today).toBeNull();
     expect(engine.practiceDone(owner, 'legend', false)).toBe(0);
     expect(purse()).toEqual({ tokens: P.levels.medium.tokens, today: 0, xp: P.levels.medium.xp + P.lose });
     now += 24 * 3_600_000;
     engine.practiceDone(owner, 'easy', true);
-    expect(engine.practiceView(owner)).toMatchObject({ today: { level: 'easy', won: true }, best: 'medium' });
+    expect(engine.practiceView(owner)).toMatchObject({ today: { level: 'easy', won: true }, best: 'legend' });
   });
 });

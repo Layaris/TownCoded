@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { CLASS_SKILLS, RULES, bodyOf, type FightClass, type FightClassNews, type FightEvent, type SkillId, type ZoneKind } from '@towncoded/shared';
 import { type Bout, inPit, myFight, seats, steered } from './fights';
+import { dropTail } from './duelMotion';
 import { walkers } from './walkers';
 
 /**
@@ -110,6 +111,7 @@ export function hearSkill(live: Bout, e: FightEvent) {
   else if (e.k === 'leap') {
     const who = live.who[e.who]!.handle;
     if (!e.ms) leapt.set(who, now);
+    dropTail(who);
     const w = walkers.get(who);
     if (w && !w.local) Object.assign(w, { x: e.x, z: e.z, y: 0 });
   } else if (e.k === 'zone') {

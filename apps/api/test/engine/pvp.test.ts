@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Combat, FIGHT_STYLES, Fight, RULES, fightLevel, fightSpots, landOf, fighter, polar, pushReach, readMove, type BlowEvent, type FightEvent, type FightView, type Side } from '@towncoded/shared';
+import { Combat, FIGHT_STYLES, Fight, RULES, fightLevel, fightSpots, landOf, fighter, polar, pushReach, readMove, rebound, specialMs, type BlowEvent, type FightEvent, type FightView, type Side } from '@towncoded/shared';
 import { MIGRATIONS, migrate } from '../../src/engine/db.js';
 import { Engine } from '../../src/engine/engine.js';
 import { FightHall } from '../../src/fights.js';
@@ -141,6 +141,61 @@ describe('Duels on the island', () => {
     const { ki } = d.fight.view(d.now());
     expect(ki[0]).toBe(0);
     expect(ki[1]).toBe(Math.floor(F.aura.start + F.special.damage * F.kiTake));
+  });
+
+  it('the special move reaches as far as it is seen, later from afar, and can always be slid past', () => {
+    // From the other side of a wide field.
+    const far = duel(12);
+    const at = far.fight.who[0], v = far.fight.who[1];
+    const gap = Math.hypot(at.x - v.x, at.z - v.z);
+    expect(gap).toBeGreaterThan(F.special.near + 1);
+    at.ki = F.ki;
+    far.act(0, 'special');
+    const ms = specialMs(gap);
+    expect(ms).toBeGreaterThan(F.special.windup + 100);
+    expect(far.moves(0).at(-1)).toMatchObject({ m: 'special', n: ms / 1000 });
+    far.pass(F.special.windup + 50);
+    expect(far.hits()).toHaveLength(0);
+    far.pass(ms - F.special.windup + 50);
+    expect(far.hits()[0]).toMatchObject({ blow: 'special', how: 'hit', damage: F.special.damage });
+
+    const slid = duel(12);
+    slid.fight.who[0].ki = F.ki;
+    slid.act(0, 'special');
+    slid.pass(ms - 200);
+    slid.act(1, 'dodge');
+    slid.pass(300);
+    expect(slid.hits()[0]).toMatchObject({ how: 'dodge', damage: 0 });
+    expect(specialMs(F.special.reach)).toBe(specialMs(99));
+  });
+
+  it('the guard goes up as soon as a quick blow is gone, but a heavy one must be finished', () => {
+    const d = duel(4.8);
+    d.act(0, 'fast');
+    d.pass(50);
+    d.act(0, 'guard');
+    expect(d.fight.who[0].guard).toBeNull();
+    d.pass(100);
+    d.act(0, 'guard');
+    expect(d.fight.who[0].guard).not.toBeNull();
+    d.act(0, 'drop');
+    d.stand(1000);
+    d.act(0, 'charge');
+    d.pass(F.strike.holdMs + 50);
+    d.act(0, 'strike');
+    d.pass(200);
+    d.act(0, 'guard');
+    expect(d.fight.who[0].guard).toBeNull();
+  });
+
+  it('who is thrown against something solid bounces off it, a graze does nothing', () => {
+    const v = { vx: 10, vz: 2 };
+    expect(rebound(v, -1, 0)).toBe(10);
+    expect(v.vx).toBeCloseTo(-10 * F.bounce);
+    expect(v.vz).toBeCloseTo(1.6);
+    const slow = { vx: 2, vz: 0 };
+    expect(rebound(slow, -1, 0)).toBe(0);
+    expect(slow.vx).toBe(2);
   });
 
   it('falling off the island loses the round at once, and two rounds win the duel', () => {

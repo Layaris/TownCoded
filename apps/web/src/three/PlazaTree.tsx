@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
-import { Color, DoubleSide, Mesh, MeshStandardMaterial, Object3D, type InstancedMesh } from 'three';
+import { Color, DoubleSide, Mesh, Object3D, type InstancedMesh } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { SeasonTheme } from '@towncoded/shared';
-import { painted } from './painted';
+import { makePaint, painted } from './painted';
 import { enableMeshopt } from './gltf';
 import { graphicAsset } from './graphics';
 import { SpiritEffectMesh } from './SpiritEffectMesh';
@@ -22,34 +22,18 @@ const foliage: Record<'matsuri' | 'momiji', [Color, Color]> = {
 export function PlazaTree({ season, night }: { season: SeasonTheme; night: number }) {
   const { scene } = useLoader(GLTFLoader, crowns[season], enableMeshopt);
   const model = useMemo(() => {
-    const root = painted(scene, { key: 'plaza', layer: ({ name }) => ['plaza-crown', 'plaza-blossom', 'plaza-frost'].includes(name) ? null : 'paint' }).clone(true);
-    const tinted: MeshStandardMaterial[] = [];
+    const root = painted(scene, { key: 'plaza' }).clone(true);
     root.name = 'Sakura della piazza';
-    root.traverse(part => {
-      if (!(part instanceof Mesh) || !(part.material instanceof MeshStandardMaterial)) return;
-      const material = part.material;
-      const crown = material.name === 'plaza-crown';
-      part.castShadow = true;
-      part.receiveShadow = true;
-      if (crown && (season === 'matsuri' || season === 'momiji')) {
-        const [shade, highlight] = foliage[season];
-        const colored = material.clone();
-        colored.onBeforeCompile = (shader) => {
-          shader.uniforms.canopyShade = { value: shade };
-          shader.uniforms.canopyHighlight = { value: highlight };
-          shader.fragmentShader = 'uniform vec3 canopyShade, canopyHighlight;\n' + shader.fragmentShader.replace(
-            '#include <color_fragment>', `#include <color_fragment>
-            float lightness = smoothstep(.15,.78,dot(diffuseColor.rgb,vec3(.37,.49,.14)));
-            diffuseColor.rgb = mix(canopyShade,canopyHighlight,lightness);`,
-          );
-        };
-        part.material = colored;
-        tinted.push(colored);
-      }
+    // In summer and autumn the leaves take their colours here: one file for both.
+    const paint = makePaint({ leafy: true, cloud: .9, dye: season === 'matsuri' || season === 'momiji' ? foliage[season] : undefined });
+    root.traverse((part) => {
+      if (!(part instanceof Mesh)) return;
+      part.castShadow = part.receiveShadow = true;
+      part.material = paint;
     });
-    return { root, tinted };
+    return { root, paint };
   }, [scene, season]);
-  useEffect(() => () => model.tinted.forEach(material => material.dispose()), [model]);
+  useEffect(() => () => model.paint.dispose(), [model]);
   return (
     <>
       <primitive object={model.root} dispose={null} />
@@ -94,7 +78,7 @@ function CanopyDrift({ auburn, night }: { auburn: boolean; night: number }) {
     for (let i = 0; i < count; i++) instances.setColorAt(i, color.set(blooms[i % blooms.length]!));
     if (instances.instanceColor) instances.instanceColor.needsUpdate = true;
   }, [auburn]);
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     const instances = mesh.current;
     if (!instances || (motion && stillFrame.current)) return;
     stillFrame.current = motion;
@@ -111,7 +95,9 @@ function CanopyDrift({ auburn, night }: { auburn: boolean; night: number }) {
         radius * Math.sin(bearing) + .36 * Math.sin(i / 2 + phase * 9.1),
       );
       brush.rotation.set(i + 6 * phase, 13 * phase, i / 4 + Math.sin(phase * 17) * .60);
-      brush.scale.setScalar(asset.scale * Math.max(.01, Math.min(1, phase * 14, (1 - phase) * 17)));
+      // Never a sail in front of the eyes.
+      const near = Math.min(1, Math.max(0, brush.position.distanceTo(camera.position) / 3.2 - .3));
+      brush.scale.setScalar(asset.scale * Math.max(.01, Math.min(near, phase * 14, (1 - phase) * 17)));
       brush.updateMatrix();
       instances.setMatrixAt(i, brush.matrix);
     }

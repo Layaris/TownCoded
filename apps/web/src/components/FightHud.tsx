@@ -5,7 +5,7 @@ import { ready } from '../audio/mixer';
 import { fightSound } from '../sfx';
 import { fightOf, hands, liveFights, myFight, onFight, power, press, useFights, type Live } from '../three/fights';
 import { specialOf } from '../three/fightStyles';
-import { Growth, StyleIcon, wearStyle } from './FightStyles';
+import { fightAct, Growth, StyleIcon, wearStyle } from './FightStyles';
 import { ClassBadge, ClassPick, SkillButton, SkillMeter, cast } from './ClassPick';
 import { myClass } from '../three/skills';
 import { classSound } from '../classSfx';
@@ -255,7 +255,7 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
             <p className="fight-gain">{w.styles.gain(gain.gain)}</p>
             <Growth xp={gain.xp} />
           </>
-        ) : !(over.f.end?.how === 'left' && won !== over.me) && <p><small>{w.styles.enough}</small></p>)}
+        ) : !practice && !(over.f.end?.how === 'left' && won !== over.me) && <p><small>{w.styles.enough}</small></p>)}
         {fresh && (
           <p className="fight-fresh"><StyleIcon of={fresh} /><b>{w.styles.unlocked(w.styles.names[fresh])}</b>{gain?.style !== fresh && <button onClick={() => void wearStyle(mine.handle, fresh).then((g) => setGain((v) => v && { ...v, ...g }), () => undefined)}>{w.styles.wear}</button>}</p>
         )}
@@ -264,7 +264,11 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
             setOver(null);
             onAgain(rival.handle);
           }}>{w.again}</button>}
-          <button className={practice ? 'walk-gold' : undefined} onClick={() => setOver(null)}>{t.walk.stroll}</button>
+          {gain?.practice && <button className="walk-gold" onClick={() => {
+            setOver(null);
+            void fightAct(mine.handle, { step: 'practice', level: gain.practice!.level }).catch(() => undefined);
+          }}>{w.practice.again}</button>}
+          <button className={practice && !gain?.practice ? 'walk-gold' : undefined} onClick={() => setOver(null)}>{t.walk.stroll}</button>
         </div>
       </section>
     );
