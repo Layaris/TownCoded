@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { climbCourse } from '@towncoded/shared';
+import { RULES, SHAPES, climbCourse } from '@towncoded/shared';
 import { describe, expect, it } from 'vitest';
+import { HILL, hillRise } from '../src/three/isleShapes';
 import { CAP } from '../src/three/skyShapes';
 
 /** Size and triangles of a model, read from the head of its file: near first, then the coarse copy. */
@@ -38,5 +39,37 @@ describe('things of the courses (scripts/places/sky.mjs)', () => {
       expect(course[0]).toMatchObject({ y: 0.92, r: 1.35 });
       expect(course.at(-1)!.r).toBe(2.5);
     }
+  });
+});
+
+describe('things of the games on the island (scripts/places/play.mjs)', () => {
+  const all = [...SHAPES, 'hill', 'hill-snow', 'bomb', 'oni', 'crown'];
+  it('are one mesh each, with a light copy for who looks from afar', () => {
+    for (const name of all) {
+      const [near, far] = measure(`giochi/${name}`);
+      expect(near!.parts, name).toBe(1);
+      expect(near!.triangles, name).toBeLessThan(15000);
+      expect(far!.triangles, name).toBeLessThan(2500);
+    }
+  });
+  it('the hill is as wide as its curve, with the flag above and the feet of the spirits on its grass', () => {
+    const { r } = RULES.isle.hill;
+    expect(hillRise(0, r)).toBe(HILL);
+    for (const name of ['hill', 'hill-snow'])
+      for (const { min, max } of measure(`giochi/${name}`)) {
+        for (const axis of [0, 2]) expect(max[axis]! - min[axis]!, name).toBeGreaterThan(r * 2 * 1.2);
+        for (const axis of [0, 2]) expect(max[axis]! - min[axis]!, name).toBeLessThan(r * 2 * 1.4);
+        expect(max[1], name).toBeGreaterThan(HILL + 2);
+      }
+  });
+  it('who hides as a thing covers its spirit, and the fuse ends where it sparks', () => {
+    for (const name of SHAPES) {
+      const [{ min, max }] = measure(`giochi/${name}`) as [ReturnType<typeof measure>[number]];
+      expect(max[1], name).toBeGreaterThan(0.75);
+      // The foot of a stone may go under the grass, not the thing itself.
+      expect(min[1], name).toBeGreaterThan(-0.2);
+      expect(Math.max(max[0]!, -min[0]!, max[2]!, -min[2]!), name).toBeLessThan(0.95);
+    }
+    expect(Math.abs(measure('giochi/bomb')[0]!.max[1]! - 0.63)).toBeLessThan(0.05);
   });
 });

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { RULES, hideProps, type GameView, type Shape, type TossMessage } from '@towncoded/shared';
+import { RULES, SHAPES, hideProps, type GameView, type Shape, type TossMessage } from '@towncoded/shared';
 import { isleSound } from '../sfx';
 import { SPECIALS } from './fightStyles';
 import { Around } from './FightFx';
@@ -35,6 +35,13 @@ export function PlaygroundFx({ rings, toss, snowy, night }: { rings: number; tos
   const play = useGame();
   const g = play?.g;
   const [list, setList] = useState<Fx[]>([]);
+  // Asked for while the players gather: who hides must never be an empty place on somebody's page.
+  const kind = g?.kind;
+  useEffect(() => {
+    if (kind === 'hide') SHAPES.forEach(shapeModel);
+    if (kind === 'hill') hillMesh(snowy);
+    if (kind === 'bomb') bombModel();
+  }, [kind, snowy]);
   useEffect(() => {
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const later = (f: () => void, ms: number) => {
@@ -374,7 +381,7 @@ function Hills({ snowy, g }: { snowy: boolean; g: GameView | null }) {
   return (
     <group>
       <group ref={root}>
-        {mounds.map((h) => <mesh key={h.born} geometry={hillMesh(r, snowy)} material={isleMaterial()} position={[h.x, 0, h.z]} scale={[1, 0.001, 1]} castShadow receiveShadow dispose={null} raycast={none} />)}
+        {mounds.map((h) => <mesh key={h.born} geometry={hillMesh(snowy)} material={isleMaterial()} position={[h.x, 0, h.z]} scale={[1, 0.001, 1]} castShadow receiveShadow dispose={null} raycast={none} />)}
       </group>
       {g?.hill && <mesh ref={crown} geometry={flatRing} material={taken ? m.ring : m.idle} position={[g.hill.x, 0.62, g.hill.z]} raycast={none} />}
     </group>
