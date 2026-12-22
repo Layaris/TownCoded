@@ -12,7 +12,7 @@
 .walk-hud .shore-pips i[data-on=true] { background:#ffcf5a; box-shadow:0 0 9px #ffcf5a; }
 @property --left { syntax:'<number>'; inherits:false; initial-value:1; }
 .walk-hud .shore-pull { position:relative; width:112px; height:112px; padding:0; border-radius:50%; display:grid; place-content:center; justify-items:center; gap:2px; border:0; opacity:.72; background:#102f3fe0; touch-action:none; }
-.shore-pull b { font:400 25px/1 var(--display); }
+.shore-pull b { font:400 25px/1 var(--shout); }
 .shore-pull kbd { padding:1px 8px; border:1px solid currentColor; border-radius:6px; font-size:12px; opacity:.8; }
 .walk-hud .shore-pull[data-now=true] { opacity:1; color:#4a1410; background:radial-gradient(circle,#ffe08a 0 60%,transparent 61%),conic-gradient(#ff5a3c calc(var(--left) * 360deg),#0c233999 0); animation:shore-left var(--ms) linear both,shore-beat .22s ease-out; box-shadow:0 0 26px #ffcf5a99; }
 @keyframes shore-left { from { --left:1; } to { --left:0; } }

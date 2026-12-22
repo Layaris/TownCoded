@@ -13,7 +13,7 @@
 .today-body summary i{display:inline-block;width:9px;height:9px;background:#b2bfbe;border-radius:50%;margin-right:7px}
 .today-body i.active{background:#77edb2}.today-body i.quiet{background:#ffb663}
 .today-actions{margin-top:10px}
-.today-actions .btn{flex:auto;background:#fdf1d8;color:#113638;border:0;min-height:42px}
+.today-actions .btn{flex:auto;--face-hi:#fffaee;--face:#f8e6c3;--rim:#e2c48c;--lip:#0a2526;--shine:#fff !important;color:#113638;min-height:42px}
 @media(max-width:680px){.today-board{grid-template-columns:minmax(0,1fr)}.today-intro{min-height:125px;padding:18px}.today-body{padding:16px}.today-actions{gap:5px}.today-actions .btn{font-size:12px;padding:6px}}
 .week-income{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
 .week-income div{display:flex;align-items:center;flex-direction:column;justify-content:flex-end;font-size:11px}

@@ -8,6 +8,12 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Buttons, windows and titles** (2026-12-22, owner's request: the site part of the general graphics). No migration. (1) `apps/web/src/ui.css`, imported first in
+  `styles.css`: the four levels of `.btn` (paper, `.primary` red lacquer, `.ghost` quiet, `.danger`), plus green for what is chosen
+  (`aria-pressed`, `aria-selected`: always set it on a choice). Colors are variables, so a corner with its own paper changes `--face`, `--rim`,
+  `--lip`, `--ink`, not the shape. 44 px with a finger. (2) `pressed.ts` puts `aria-busy` on any button that disables itself while its POST is open: pages do nothing.
+  (3) Titles: `--display` is Zen Antique Soft (16 KB, one weight: never bold); `--shout` (Dela Gothic One) is only for K.O., clocks and blows in the games.
+  (4) Round buttons of the walk: drawings and the ring of the wait in `components/WalkSign.tsx` (`WalkSign`, `WalkRest`), looks in `walk.css`; those of the duels keep their own.
 - **Island column on a computer** (2026-12-22, owner's screenshot). No migration. `.side` scrolls whole (its second panel had its own scroll and squeezed the
   first one out of the page), 330px wide from 1280px on; under 420px of width the ring vote shows one theme per line (`ring-vote.css`). Checked at 1440, 1000 and
   390 px, light and dark.

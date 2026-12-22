@@ -51,7 +51,7 @@ export function WishlistPanel({ w, act }: { w: { wishlist: string[]; reserve: nu
                   <button className="btn small" onClick={() => move(i, -1)} disabled={i === 0} aria-label={x.up}>
                     ↑
                   </button>
-                  <button className="btn small" onClick={() => void save(w.wishlist.filter((x2) => x2 !== id))} aria-label={x.remove}>
+                  <button className="btn small ghost" onClick={() => void save(w.wishlist.filter((x2) => x2 !== id))} aria-label={x.remove}>
                     ✕
                   </button>
                 </span>

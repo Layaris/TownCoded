@@ -4,7 +4,6 @@
     var(--bg);
   padding-block: clamp(24px, 5vw, 70px) 22px;
 }
-.landing-hero .btn { transition-property: transform; }
 .landing-overview {
   display: grid;
   grid-template-columns: minmax(0, .94fr) minmax(0, 1.16fr);
@@ -19,7 +18,7 @@
   font-size: clamp(39px, 5.5vw, 79px);
   line-height: .99;
   text-wrap: balance;
-  letter-spacing: -.036em;
+  letter-spacing: -.015em;
   color: var(--text);
 }
 .landing-intro .lead {
@@ -31,13 +30,6 @@
 }
 .landing-actions, .landing-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .landing-actions .btn { min-height: 45px; }
-.town-paper .landing-hero .landing-actions .btn.primary {
-  color: #fff7e6;
-  background: #365e52;
-  border-color: #365e52;
-  box-shadow: 0 2px 0 #27483f;
-}
-.town-paper .landing-hero .landing-actions .btn.primary:hover { background: #294f44; }
 .landing-actions .game-icon { width: 22px; height: 22px; }
 .landing-meta .chip { flex-wrap: wrap; background: var(--surface); }
 .landing-live-dot {

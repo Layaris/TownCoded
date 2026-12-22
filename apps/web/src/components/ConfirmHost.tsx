@@ -75,7 +75,7 @@ export function ConfirmHost() {
           />
         )}
         <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
-          <button type="button" className="btn" onClick={() => done(false)}>
+          <button type="button" className="btn ghost" onClick={() => done(false)}>
             {t.confirmUi.no}
           </button>
           <button type="submit" className="btn primary" autoFocus={pending.kind === 'confirm'} disabled={!valid}>
