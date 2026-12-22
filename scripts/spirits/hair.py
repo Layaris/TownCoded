@@ -53,7 +53,7 @@ class Hair:
 
     def lock(self, pts, w, high=.55, root=.55, full=.38, point=1.9, rows=18, sides=10, tone=1.0, out=None, lean=0.0, tip=.03, twist=0.0):
         """One lock, a closed body: `root` how wide it is born, `full` where it is widest, `point` high = a rounder end."""
-        p = curve([np.asarray(q, float) for q in pts], 60)
+        p = curve([np.asarray(q, float) for q in pts], 60 if rows <= 20 else rows * 4)
         high = high * self.r.uniform(.86, 1.16)  # never two the same: where they meet the line stays clean
         d = np.linalg.norm(np.diff(p, axis=0), axis=1)
         s = np.concatenate([[0], np.cumsum(d)]) / d.sum()
@@ -299,7 +299,7 @@ def hair_bun():
     return h.finish(HEAD)
 
 
-def snail(h, c, n, r, w, phase=0.0, hand=1, turns=1.45, tone=1.0, rise=.5):
+def snail(h, c, n, r, w, phase=0.0, hand=1, turns=1.45, tone=1.0, rise=.5, sides=9):
     """A curl: a lock that winds around itself, its middle standing out of the head."""
     n = unit(np.asarray(n, float))
     e = unit(np.cross(n, [.13, 1, .21])); f = np.cross(n, e)
@@ -307,10 +307,10 @@ def snail(h, c, n, r, w, phase=0.0, hand=1, turns=1.45, tone=1.0, rise=.5):
     a = phase + hand * t * turns * 2 * np.pi
     k = r * (1 - .80 * t ** .9)
     pts = np.asarray(c) + (np.cos(a) * k)[:, None] * e + (np.sin(a) * k)[:, None] * f + (r * rise * t ** 1.3)[:, None] * n
-    h.lock(list(pts), w, root=.35, full=.45, point=3.4, high=.85, rows=26, sides=9, out=n, tone=tone)
+    h.lock(list(pts), w, root=.35, full=.45, point=3.4, high=.85, rows=26, sides=sides, out=n, tone=tone)
 
 
-def curls(h, line, r, count, lift, spread=1.62):
+def curls(h, line, r, count, lift, spread=1.62, sides=9):
     """Curls all over the scalp, above line(|phi|)."""
     k = np.arange(count) + .5
     th = np.degrees(np.arcsin(1 - spread * k / count))
@@ -319,7 +319,7 @@ def curls(h, line, r, count, lift, spread=1.62):
         if t < line(abs(p)):
             continue
         s = r * h.r.uniform(.90, 1.15)
-        snail(h, at(p, t, lift + h.r.uniform(-.008, .012)), way(p, t + 10), s, s * .56, h.r.uniform(0, 6.28), 1 if i % 2 else -1, tone=h.r.uniform(.94, 1.06))
+        snail(h, at(p, t, lift + h.r.uniform(-.008, .012)), way(p, t + 10), s, s * .56, h.r.uniform(0, 6.28), 1 if i % 2 else -1, tone=h.r.uniform(.94, 1.06), sides=sides)
 
 
 FOREHEAD = ((-.390, 1.900, .092), (-.255, 1.965, .112), (-.300, 1.862, .066), (-.085, 1.940, .120), (.030, 2.010, .100), (.105, 1.915, .092), (.235, 1.972, .116), (.300, 1.880, .074), (.395, 1.905, .092))
@@ -336,22 +336,22 @@ def hair_curly():
 
 def ringlet(h, start, end, r, w, turns, tone=1.0, phase=0.0, sway=(0, 0, 0)):
     """A lock wound like a spring."""
-    n = int(turns * 7) + 4
+    n = int(turns * 12) + 4
     t = np.linspace(0, 1, n)
     a, b = np.asarray(start, float), np.asarray(end, float)
     mid = a + (b - a) * t[:, None] + np.sin(np.pi * t)[:, None] * np.asarray(sway, float)
     k = r * smooth(0, .12, t) * (1 - .35 * smooth(.6, 1, t))
     an = t * turns * 2 * np.pi + phase
     pts = mid + np.stack([np.cos(an) * k, 0 * k, np.sin(an) * k], 1)
-    m = int(turns * 11) + 8
+    m = int(turns * 14.5) + 6
     out = np.stack([np.interp(np.linspace(0, 1, m), t, v) for v in (np.cos(an), .25 + 0 * an, np.sin(an))], 1)
-    h.lock(list(pts), w, root=.7, full=.4, point=3.2, high=.8, rows=m, sides=9, out=out, tone=tone)
+    h.lock(list(pts), w, root=.7, full=.4, point=3.2, high=.8, rows=m, sides=8, out=out, tone=tone)
 
 
 def hair_curly_long():
     h = Hair('curly_long', 19)
     h.cap(lambda f: np.minimum(NATURAL(f), 27), .060, tone=.78)
-    curls(h, lambda f: float(np.interp(f, [0, 30, 50, 70, 180], [36, 33, 26, 12, 4])), .136, 64, .068)
+    curls(h, lambda f: float(np.interp(f, [0, 30, 50, 70, 180], [36, 33, 26, 12, 4])), .136, 64, .068, sides=8)
     # A darker curtain under the curls, so nothing shows through.
     for phi in np.linspace(112, 248, 8):
         p = phi if phi < 180 else phi - 360

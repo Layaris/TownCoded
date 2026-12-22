@@ -8,3 +8,4 @@ Only looks: no rules, no migration. Draw calls of the test island as before (567
 - **Homes** (`WindowLight.tsx`): light and dust from the window of the main room and of the tea room. If `rooms.py` moves a window, change its numbers there too.
 - **Places**: arcade with neon (cool lamps of `Landmarks.tsx` now shine with their own colour), crags under the great torii, giant mushrooms, workshops whose beams came out between the tiles, no grass through the pier of the ferry.
 - Never tried on a real phone.
+- Curly hair (`hair-curly-4`, `hair-curly_long-4`): smoother curls; the shine of hair dies away on the sides of a lock (`spiritPaint.ts`). `AGAIN` in `spiritParts.ts` holds the number of a hairstyle sculpted again. No grass under the scaffold of the current public work.

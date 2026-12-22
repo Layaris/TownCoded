@@ -24,6 +24,8 @@ export const BONE_NAMES = Object.keys(BONES) as BoneName[];
 
 type Role = 'base' | 'outfit' | 'hair' | 'beard' | 'charm';
 const OUTFITS = new Set(['haori', 'happi', 'hakama', 'kimono', 'yukata', 'kitsune_robe', 'starlight_robe']);
+/** Hair sculpted again after the others: its own number in the name. */
+const AGAIN: Readonly<Record<string, number>> = { curly: 4, curly_long: 4 };
 const part = (name: string) => `${graphicsAssets}/spiriti/${name}.glb`;
 
 /** The files a spirit is made of. Hats and what it holds are drawn in code (`wornShapes.ts`). */
@@ -33,7 +35,7 @@ export function spiritFiles(agent: AgentView): { role: Role; url: string }[] {
     { role: 'base', url: part('base-3') },
     { role: 'outfit', url: part(`outfit-${OUTFITS.has(agent.outfit ?? '') ? agent.outfit : 'haori'}-3`) },
   ];
-  if (hair !== 'bald') files.push({ role: 'hair', url: part(`hair-${hair}-3`) });
+  if (hair !== 'bald') files.push({ role: 'hair', url: part(`hair-${hair}-${AGAIN[hair] ?? 3}`) });
   if (beard !== 'none') files.push({ role: 'beard', url: part(`beard-${beard}-3`) });
   const charm = agent.level === 0 ? graphicAsset('extra/ofuda') : null;
   if (charm) files.push({ role: 'charm', url: charm });
