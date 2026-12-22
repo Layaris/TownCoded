@@ -13,7 +13,7 @@ const HOME_WIDTH = [1.9, 2.8, 3.4, 3.4, 3.5];
  * decoration). No grass on paths, under homes and public works, or in the water.
  */
 export function grassMask(seed: string, plots: readonly PlotView[], works: readonly string[], rings: number, themes?: readonly (RingTheme | null)[]) {
-  const reach = islandReach(rings) + .5;
+  const reach = islandReach(rings) + 2.2;
   const size = rings ? 768 : 512;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;

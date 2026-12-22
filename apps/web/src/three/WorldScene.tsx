@@ -393,7 +393,7 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
   return (
     <HomeSpirits.Provider value={homeSpirits}>
       {shutter && <PhotoCapture shutter={shutter}/>}
-      <Atmosphere hour={hour} weather={weather} season={season} follow={mode === 'full'} moonless={skyView?.current.mode === 'moon'} />
+      <Atmosphere hour={hour} weather={weather} season={season} follow={mode === 'full'} reach={reach} moonless={skyView?.current.mode === 'moon'} />
       <TownLights world={world} night={night} hour={hour} weather={weather} working={residents} />
       {full && <QuarterGardens plots={world.plots} season={snowy?'yuki':season} night={night} lite={lightweight}
         island={world.island.id} works={world.island.completed} cloudy={weather?.kind==='cloudy'}/>}

@@ -81,9 +81,9 @@ const BODY = `
       vec3 lamp = texture2D(townLamps, vec2(townSpot.x, 1. - townSpot.y)).rgb;
       // What is upright catches less than the ground: it is lit from one side only.
       #ifdef TOWN_GROUND
-        lamp *= townDusk * .5 * (1. - .35 * smoothstep(.1, .6, townAt.y));
+        lamp *= townDusk * .43 * (1. - .35 * smoothstep(.1, .6, townAt.y));
       #else
-        lamp *= townDusk * .50 * exp(-max(0., townAt.y - .7) * .6) * step(-.4, townAt.y);
+        lamp *= townDusk * .43 * exp(-max(0., townAt.y - .7) * .6) * step(-.4, townAt.y);
       #endif
       reflectedLight.indirectDiffuse += lamp * (diffuseColor.rgb * .82 + vec3(.05, .032, .022));
     }

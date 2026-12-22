@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { SeasonTheme } from '@towncoded/shared';
+import { makePaint } from './painted';
 import { noiseTexture, townLight } from './townLight';
 
 /** The many greens of a lawn. The grass asks the same question, so blades and ground agree. */
@@ -29,5 +31,26 @@ export function landMaterial(map: THREE.Texture, snowy: boolean) {
         diffuseColor.rgb *= vLand.y > -.01 ? lawn : vec3((.80 + .42 * layers) * (.92 + .16 * grain));`);
   };
   material.customProgramCacheKey = () => `land-${snowy}`;
+  return material;
+}
+
+const RING_GREEN: Record<SeasonTheme, string> = { sakura: '#8fb877', matsuri: '#84b272', momiji: '#c9c07f', yuki: '#d6e0e6' };
+
+/** The ring of land without a theme: the greens of its model become the lawn of the season, paths and rock stay as they are. */
+export function ringLawnMaterial(season: SeasonTheme, side: THREE.Side) {
+  const material = makePaint({ side });
+  const before = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    shader.uniforms.ringGreen = { value: new THREE.Color(RING_GREEN[season]) };
+    shader.vertexShader = 'varying vec3 vLand;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', `varying vec3 vLand; uniform vec3 ringGreen;\n${LAWN_TINT}\nvoid main() {`)
+      .replace('diffuseColor.rgb *= vPaint.rgb;', `
+        float meadow = step(-.3, vLand.y) * smoothstep(.02, .07, vPaint.g - max(vPaint.r, vPaint.b));
+        vec3 lawn = ringGreen * (vPaint.g / .42) * lawnTint(vLand.xz) * (.86 + .28 * texture2D(townNoise, vLand.xz * .47).b);
+        diffuseColor.rgb *= mix(vPaint.rgb, lawn, meadow);`);
+  };
+  material.customProgramCacheKey = () => 'ring-lawn';
   return material;
 }

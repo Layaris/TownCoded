@@ -206,6 +206,17 @@ body:has(.diorama-look) .island-chat-dock {
     radial-gradient(ellipse at 28% 73%, #665475, transparent 69%),
     linear-gradient(159deg, #101932, #303e62 62%, #57647d);
 }
+/* The name of the island and the hour stay readable on a bright sky. */
+.diorama-look:not([data-quiet="true"]) .world-canvas::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: min(100%, 520px);
+  height: 190px;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 0 0, #12305c80 0%, #12305c4d 38%, transparent 72%);
+}
 .diorama-look[data-sky="twilight"] .world-canvas {
   background:
     radial-gradient(ellipse at 76% 48%, #e5a095 0%, transparent 65%),

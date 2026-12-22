@@ -13,6 +13,7 @@ import { SeasonalDrift } from './SeasonalDrift';
 import { useReducedMotion } from './useReducedMotion';
 import { SkyDome } from './SkyDome';
 import { skyLight } from './skyLight';
+import { ISLAND_R } from './layout';
 
 /** Hour of day (fractional) in the town's time zone. */
 export function townHour(now: number): number {
@@ -37,6 +38,8 @@ interface AtmosphereProps {
   follow?: boolean;
   /** Something else draws the moon (the shadow game of the sky). */
   moonless?: boolean;
+  /** How far the land goes from the middle. */
+  reach?: number;
   season: SeasonTheme;
 }
 
@@ -47,7 +50,7 @@ const across = new THREE.Vector3();
 const along = new THREE.Vector3();
 
 /** Sky, fog and lights following the town clock and weather. The numbers are in skyLight.ts. */
-export function Atmosphere({ hour, weather, season, follow = false, moonless = false }: AtmosphereProps) {
+export function Atmosphere({ hour, weather, season, follow = false, moonless = false, reach = ISLAND_R }: AtmosphereProps) {
   const { scene } = useThree();
   const sun = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
@@ -65,7 +68,8 @@ export function Atmosphere({ hour, weather, season, follow = false, moonless = f
     if (season === 'yuki' || kind === 'snow') now.below.lerp(new THREE.Color('#c9d6ee').multiplyScalar(1 - n * .55), .7);
     return now;
   }, [hour, kind, season, n]);
-  const fogDensity = kind === 'fog' ? 0.022 : kind === 'rain' || kind === 'storm' ? 0.012 : 0.0052;
+  // A bigger island is seen from further away: the air must not hide it.
+  const fogDensity = (kind === 'fog' ? 0.022 : kind === 'rain' || kind === 'storm' ? 0.012 : 0.0052) * Math.min(1, ISLAND_R / reach);
 
   useMemo(() => {
     scene.background = null;
@@ -98,7 +102,7 @@ export function Atmosphere({ hour, weather, season, follow = false, moonless = f
 
     // The picture of the shadows covers what the camera looks at: close up it is small, so the edges are clean.
     facing.setFromMatrixColumn(camera.matrixWorld, 2).negate();
-    let half = 26;
+    let half = Math.max(26, reach + 3);
     middle.set(0, 0, 0);
     if (follow) {
       const away = facing.y < -.05 ? Math.min(60, camera.position.y / -facing.y) : 60;
@@ -109,9 +113,9 @@ export function Atmosphere({ hour, weather, season, follow = false, moonless = f
       }
     }
     // Moves in steps of one texel, or the edges of the shadows would swim.
-    const reach = light.keyAt.length();
+    const length = light.keyAt.length();
     const texel = (half * 2) / key.shadow.mapSize.x;
-    along.copy(light.keyAt).divideScalar(reach);
+    along.copy(light.keyAt).divideScalar(length);
     across.set(along.z, 0, -along.x).normalize();
     facing.crossVectors(along, across);
     const u = Math.round(middle.dot(across) / texel) * texel, v = Math.round(middle.dot(facing) / texel) * texel;

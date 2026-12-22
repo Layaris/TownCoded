@@ -195,8 +195,9 @@ function banks(seed: string, spread: number, many: number) {
     const away = near ? 22 + random() * 15 : 52 + random() * 90;
     const wide = near ? 13 + random() * 11 : 30 + random() * 34;
     const y = near ? -5 - random() * 13 : ring < .8 ? -26 - random() * 16 : -9 + random() * 21;
+    const size = near ? 1 : Math.max(1, spread * .8);
     list.push({
-      place: [Math.cos(turn) * away * (near ? spread : Math.max(1, spread * .8)), y, Math.sin(turn) * away * (near ? spread : Math.max(1, spread * .8)), wide],
+      place: [Math.cos(turn) * away * (near ? spread : Math.max(1, spread * .8)), y * size, Math.sin(turn) * away * (near ? spread : Math.max(1, spread * .8)), wide * size],
       manner: [Math.floor(random() * 4), random() < .5 ? -1 : 1, .035 + random() * .05, near ? .86 : .92], near: away,
     });
   }
