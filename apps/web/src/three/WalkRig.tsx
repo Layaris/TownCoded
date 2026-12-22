@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { RULES, isMountKind, strollGear, type WorldSnapshot } from '@towncoded/shared';
-import { islandReach, plotPlacement, plotToWorld } from './layout';
+import { islandReach, isletLocal, plotPlacement, plotToWorld } from './layout';
 import { play, skySound } from '../sfx';
 import { useReducedMotion } from './useReducedMotion';
 import { VIEW, advance, bedOf, clearCrown, clearView, doorsOf, landUnder, shove, solidsOf, startSlide, turn, type Body, type Door, type Run, type Solid, type Steering } from './walkGround';
@@ -18,6 +18,7 @@ import { thrown } from './SkyCourse';
 import { flakes } from './Prints';
 import { anchorsOf, grapple, pickAnchor, throwHook } from './grapple';
 import { kept, leaveCompany, load } from './company';
+import { lines } from './shore';
 import { carrierOf, onTogether } from './together';
 import { reached, reaching } from '../reach';
 
@@ -47,11 +48,31 @@ const aim = new THREE.Vector3();
 const aimed = new THREE.Vector3();
 
 /** Third-person walk: moves the human's spirit, follows it with the camera, and keeps the lantern run. */
+/** Where to look from at who fishes: across the water, where the face shows, or the first side with nothing in the way. */
+function openSide(screens: Solid[], b: { x: number; z: number }, at: { x: number; z: number }, back: number, hand: number) {
+  aim.set(THREE.MathUtils.lerp(b.x, at.x, 0.42), 0.9, THREE.MathUtils.lerp(b.z, at.z, 0.42));
+  let [best, by] = [-1, 0];
+  for (const a of [2.2, -2.2, 1.6, -1.6, 0.95, -0.95, 0.45, -0.45, 0]) {
+    const yaw = back + a * hand;
+    eye.set(aim.x + Math.sin(yaw) * 6.6, 2.7, aim.z + Math.cos(yaw) * 6.6);
+    const free = Math.min(clearView(screens, aim, eye), clearCrown(aim, eye));
+    if (free > best + 0.12) [best, by] = [free, a * hand];
+  }
+  return by;
+}
+
 export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const { handle, steering } = walk;
   const calm = useReducedMotion();
   const solids = useMemo(() => solidsOf(world), [world]);
+  // The islets float over the grass: no wall to walk into, but they hide who fishes behind them.
+  const screens = useMemo(() => [...solids, ...world.plots.flatMap((plot): Solid[] => {
+    if (!plot.islet) return [];
+    const [x, z] = isletLocal(plot.slot);
+    const at = plotToWorld(plot.slot, x, z);
+    return [{ x: at.x, z: at.z, r: 2.1, h: 5 }];
+  })], [solids, world]);
   const land = useMemo(() => landUnder(world), [world.island.id, world.island.rings]);
   const anchors = useMemo(() => anchorsOf(world, solids), [world, solids]);
   const doors = useMemo(() => doorsOf(world, handle), [world, handle]);
@@ -74,6 +95,10 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   const door = useRef<string | null>(null);
   /** How far the view has come down with a crouched spirit (or up, on the cloud). */
   const low = useRef(0);
+  /** From 0 to 1: how much the view is that of who fishes, and where the float is. */
+  const fishing = useRef(0);
+  const spot = useRef(new THREE.Vector3());
+  const sideways = useRef({ cast: 0, by: 0, lift: 0 });
   const framed = useRef<Steering['lead']>(null);
   /** On a mount that flies. */
   const aloftOn = useRef(false);
@@ -311,9 +336,25 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       s.yaw = turn(s.yaw, want, 1 - Math.exp(-dt * 4));
       if (time - s.looked < 200 || Math.abs(s.yaw - before) < 0.002) framed.current = place;
     }
-    const flat = Math.cos(s.pitch) * s.distance;
+    // Fishing: from the side, close enough to see the spirit and the float together.
+    const line = lines.get(handle);
+    fishing.current += ((line ? 1 : 0) - fishing.current) * (calm ? 1 : 1 - Math.exp(-dt * 3.5));
+    const seen = fishing.current > 0.01 ? fishing.current : 0;
+    if (line) spot.current.set(line.at.x, 0, line.at.z);
+    if (line && time - s.looked > 1200) {
+      const back = Math.atan2(b.x - line.at.x, b.z - line.at.z);
+      if (sideways.current.cast !== line.born) sideways.current = { ...sideways.current, cast: line.born, by: openSide(screens, b, line.at, back, Math.sin(s.yaw - back) < 0 ? -1 : 1) };
+      s.yaw = turn(s.yaw, back + sideways.current.by, 1 - Math.exp(-dt * 2.6));
+    }
+    const distance = THREE.MathUtils.lerp(s.distance, Math.min(s.distance, camera.aspect < 0.8 ? 9.5 : 7), seen);
+    const pitch = THREE.MathUtils.lerp(s.pitch, Math.min(s.pitch, 0.26), seen);
+    const flat = Math.cos(pitch) * distance;
     aim.set(b.x, lookAt(b.y) + 1.25 - low.current + rise(b.x, b.z), b.z);
-    eye.set(b.x + Math.sin(s.yaw) * flat, aim.y + Math.sin(s.pitch) * s.distance, b.z + Math.cos(s.yaw) * flat);
+    // Down to the float, then up to the fish held over the head.
+    const lift = camera.aspect < 0.8 ? (line?.state === 'up' ? -0.6 : -0.9) : line?.state === 'up' ? 0.75 : -0.35;
+    sideways.current.lift += (lift - sideways.current.lift) * (calm ? 1 : 1 - Math.exp(-dt * 4));
+    if (seen) aim.set(THREE.MathUtils.lerp(aim.x, spot.current.x, seen * 0.42), aim.y + sideways.current.lift * seen, THREE.MathUtils.lerp(aim.z, spot.current.z, seen * 0.42));
+    eye.set(aim.x + Math.sin(s.yaw) * flat, aim.y + Math.sin(pitch) * distance, aim.z + Math.cos(s.yaw) * flat);
     const clear = clearView(solids, aim, eye);
     eye.lerpVectors(aim, eye, Math.min(clear, clearCrown(aim, eye)));
     // With a wall right behind, look down from above instead of into the back of the head.

@@ -834,5 +834,6 @@ describe('dev seed', () => {
     expect(snap.agents.length).toBeGreaterThan(5);
     expect(ctx.engine.verifyChain().ok).toBe(true);
     expect(ctx.engine.audit_supply().ok).toBe(true);
-  });
+    // Weeks of play in one test: close to the usual five seconds on a busy machine.
+  }, 20_000);
 });

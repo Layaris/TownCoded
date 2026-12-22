@@ -49,6 +49,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   A('clan_yokai', '👹', 'Hall guardian', 'Guardiano della sala', 'Help your clan beat a yokai over its hall.', 'Aiuta il tuo clan a battere uno yokai sopra la sala.'),
   A('angler', '🎣', 'Angler', 'Pescatore', 'Catch 20 fish at the edge of the island.', 'Pesca 20 pesci dal bordo dell’isola.'),
   A('lucky_catch', '🐉', 'Legendary catch', 'Pesca leggendaria', 'Reel in the legendary fish.', 'Tira su il pesce leggendario.'),
+  A('sky_angler', '🐋', 'Fisher of the clouds', 'Pescatore di nuvole', 'Catch every fish of the live fishing by the waterfall.', 'Pesca tutti i pesci della pesca dal vivo alla cascata.'),
   A('green_thumb', '🥕', 'Harvester', 'Ortolano', 'Harvest your garden 10 times.', 'Raccogli dal tuo orto 10 volte.'),
   A('cozy_home', '🛋️', 'Cozy home', 'Casa accogliente', 'Place 4 items inside your home.', 'Metti 4 oggetti dentro casa.'),
   A('daily_regular', '📅', 'Every day', 'Ogni giorno', 'Finish all daily missions on 7 days.', 'Completa tutte le missioni del giorno in 7 giorni.'),

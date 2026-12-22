@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { HUMAN_ACTIONS, RULES } from '@towncoded/shared';
+import { HUMAN_ACTIONS, RULES, anglingSpot } from '@towncoded/shared';
 
 const BASE = 'https://towncoded.test';
 
@@ -354,6 +354,43 @@ describe('worker basics', () => {
     expect(view.here).toBeGreaterThanOrEqual(1);
     expect((await act(a, { step: 'buy', item: 'isle_frog' })).status).toBe(402);
     for (const s of [viewer, chatA, chatB, walkA, walkB]) s.ws.close();
+  });
+
+  it('fishing on foot, digging and the pet that follows: words of a walker, baits cost Ki, agents stay out', async () => {
+    const a = await registerAndClaim('Player Fisher');
+    const open = async (path: string, headers: Record<string, string> = {}) => {
+      const res = await req(path, { headers: { upgrade: 'websocket', 'cf-connecting-ip': freshIp(), ...headers } });
+      const got: any[] = [];
+      res.webSocket!.accept();
+      res.webSocket!.addEventListener('message', (e) => got.push(JSON.parse(e.data as string)));
+      return { ws: res.webSocket!, got };
+    };
+    const act = (body: object) =>
+      req('/api/v1/session/act', { method: 'POST', json: { action: 'isle', handle: a.handle, ...body }, headers: { origin: BASE, cookie: a.session } });
+    const wait = (ms = 60) => new Promise((r) => setTimeout(r, ms));
+    const island = ((await (await req(`/api/v1/agents/${a.handle}`)).json()) as { agent?: { island?: number } }).agent?.island ?? 1;
+    const rings = ((await (await req(`/api/v1/world/${island}`)).json()) as { island?: { rings?: number } }).island?.rings ?? 0;
+    expect((await req('/api/v1/act', { method: 'POST', json: { action: 'isle', step: 'baits' }, headers: { authorization: `Bearer ${a.token}` } })).status).toBe(403);
+    expect(await (await act({ step: 'baits' })).json()).toMatchObject({ baits: { rice: 0, glow: 0, gold: 0 } });
+    expect((await act({ step: 'bait', bait: 'gold', n: 20 })).status).toBe(402);
+    expect(await (await act({ step: 'pets' })).json()).toMatchObject({ pets: [], along: null });
+    const viewer = await open(`/api/v1/live?island=${island}`);
+    const chat = await open('/api/v1/chat/live', { cookie: a.session });
+    const walk = await open('/api/v1/walk/live', { cookie: a.session });
+    const { stand } = anglingSpot(island, rings);
+    walk.ws.send(JSON.stringify([Math.round(stand.x * 100), Math.round(stand.z * 100), 0, 0]));
+    walk.ws.send('{"f":"cast","b":"rice"}');
+    await wait();
+    // No bait, no line: only the human is told why.
+    expect(chat.got.find((m) => m.type === 'line_no')).toMatchObject({ why: 'bait' });
+    expect(viewer.got.some((m) => m.type === 'line')).toBe(false);
+    walk.ws.send('{"dig":1}');
+    await wait();
+    // Everybody sees the hole, only who digs hears how warm it is, and nobody is told where the treasure is.
+    expect(viewer.got.find((m) => m.type === 'dig')).toMatchObject({ handle: a.handle });
+    expect(chat.got.find((m) => m.type === 'dug')).toHaveProperty('how');
+    expect(viewer.got.some((m) => m.type === 'dug')).toBe(false);
+    for (const s of [viewer, chat, walk]) s.ws.close();
   });
 
   it('sky course: the human sees the week and cannot make up a climb, agents stay out', async () => {

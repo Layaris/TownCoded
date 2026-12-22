@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ISLAND_R, RINGS, RULES, WORK_PLACES, islandReach, polar, springsOf, treeSpots, windsOf, type Placement } from '@towncoded/shared';
+import { ISLAND_R, RINGS, RULES, WORK_PLACES, islandReach, polar, quietBank, springsOf, treeSpots, windsOf, type Placement } from '@towncoded/shared';
 
 // The ground itself is shared with the server.
 export { ISLAND_R, RINGS, WORK_PLACES, islandReach, polar, shoreline, treeSpots, type Placement } from '@towncoded/shared';
@@ -119,7 +119,7 @@ export function stableLocal(slot: number, seed: string): [number, number] {
   const trees = treeSpots(seed), places = Object.values(WORK_PLACES).filter((w) => !w.y);
   // Whoever goes to the stable must not be thrown up by a mushroom or taken away by a wind.
   const island = Number(seed.replace('isle-', ''));
-  const ways = [...springsOf(island), ...windsOf(island).flatMap((w) => [polar(w.from, w.r), polar(w.from + w.turn, w.r)])];
+  const ways = [...springsOf(island), ...windsOf(island).flatMap((w) => [polar(w.from, w.r), polar(w.from + w.turn, w.r)]), ...quietBank(island)];
   let most = -Infinity;
   for (const lx of [2.4, -2.4, 1.9, -1.9, 2.9, -2.9, 1.2, -1.2, 0]) {
     const at = plotToWorld(slot, lx, STABLE_Z);

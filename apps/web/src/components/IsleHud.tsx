@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import {
   ISLE_GAMES, ITEM_BY_ID, OPEN_GAMES, RULES,
   type GamePlayer, type GameView, type IsleBoardView, type IsleGameKind, type IsleRow,
-} from '@towncoded/shared';
+  type WorldSnapshot } from '@towncoded/shared';
 import { duration, useLang } from '../i18n';
 import { fightSound, play as sound } from '../sfx';
 import { sayWord, useFights } from '../three/fights';
@@ -10,6 +10,7 @@ import { ghost, myGame, onPlay, useGame, type Play } from '../three/playground';
 import type { Steering } from '../three/walkGround';
 import { walkers } from '../three/walkers';
 import { ICON, isleAct, useWhy } from './IsleCall';
+import { Explore } from './Shore';
 import { ShopThumb } from './ShopThumb';
 import './fight.css';
 import './isle.css';
@@ -229,14 +230,14 @@ function Result({ g, handle, onAgain, onClose }: { g: GameView; handle: string; 
 }
 
 /** Start a game, see the ranking of the week and spend the tokens. */
-export function IslePanel({ handle, onStart, onClose }: { handle: string; onStart: (kind: IsleGameKind) => void; onClose: () => void }) {
+export function IslePanel({ handle, world, onStart, onBasket, onClose }: { handle: string; world: WorldSnapshot; onBasket: () => void; onStart: (kind: IsleGameKind) => void; onClose: () => void }) {
   const { t, lang } = useLang();
   const w = t.isle;
   const why = useWhy();
   const play = useGame();
   const on = !!play && play.g.phase !== 'over';
   const [view, setView] = useState<IsleBoardView | null>(null);
-  const [tab, setTab] = useState<'play' | 'week' | 'shop'>('play');
+  const [tab, setTab] = useState<'play' | 'explore' | 'week' | 'shop'>('play');
   const [kind, setKind] = useState<IsleGameKind | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -264,7 +265,7 @@ export function IslePanel({ handle, onStart, onClose }: { handle: string; onStar
       {view && <p className="isle-purse"><i className="isle-coin" /> <b>{view.tokens.have}</b> {w.tokens} <small>{w.today(view.tokens.today, view.tokens.cap)}</small></p>}
       {view?.nightUntil && view.nightUntil > Date.now() && <p className="isle-night">{w.nightOn(duration(view.nightUntil - Date.now(), lang))}</p>}
       <div className="isle-tabs" role="tablist">
-        {(['play', 'week', 'shop'] as const).map((x) => <button key={x} role="tab" aria-selected={tab === x} onClick={() => {
+        {(['play', 'explore', 'week', 'shop'] as const).map((x) => <button key={x} role="tab" aria-selected={tab === x} onClick={() => {
           setTab(x);
           setNote('');
           setAsking(null);
@@ -286,6 +287,7 @@ export function IslePanel({ handle, onStart, onClose }: { handle: string; onStar
           <p><small>{w.surprises}</small></p>
         </>
       )}
+      {tab === 'explore' && view && <Explore handle={handle} world={world} treasure={view.treasure} onBasket={onBasket} />}
       {tab === 'week' && view && (
         <>
           <p className="isle-champion">👑 {view.champion ? w.champion(view.champion.name) : w.noChampion}</p>

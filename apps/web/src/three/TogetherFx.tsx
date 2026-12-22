@@ -125,7 +125,7 @@ function Seen({ fx }: { fx: Fx }) {
 
 /** A word or a sign painted on a card that always faces the camera. */
 const signs = new Map<string, THREE.CanvasTexture>();
-function sign(text: string): THREE.CanvasTexture {
+export function sign(text: string): THREE.CanvasTexture {
   let map = signs.get(text);
   if (!map) {
     const c = document.createElement('canvas');
@@ -147,7 +147,7 @@ function sign(text: string): THREE.CanvasTexture {
   return map;
 }
 /** Sprites rising from a place, one after the other. */
-function Rising({ text, at, colors, born, n, lasts, size = 0.42 }: { text: string[]; at: Vec; colors: string[]; born: number; n: number; lasts: number; size?: number }) {
+export function Rising({ text, at, colors, born, n, lasts, size = 0.42 }: { text: string[]; at: Vec; colors: string[]; born: number; n: number; lasts: number; size?: number }) {
   const group = useRef<THREE.Group>(null);
   const [mats] = useState(() => Array.from({ length: n }, (_, i) => new THREE.SpriteMaterial({ map: sign(text[i % text.length]!), color: colors[i % colors.length], transparent: true, opacity: 0, depthWrite: false, toneMapped: false })));
   useEffect(() => () => mats.forEach((m) => m.dispose()), [mats]);

@@ -11,12 +11,12 @@ import './company.css';
 export interface CompanyKeys {
   key(code: string): boolean;
 }
-type Wheel = (typeof GESTURES)[number] | 'carry';
+type Wheel = (typeof GESTURES)[number] | 'carry' | 'dig';
 const WHEEL: readonly Wheel[] = [...GESTURES, 'carry'];
-const ICONS: Record<Wheel, string> = { wave: '👋', five: '🙌', dance: '💃', ground: '🧘', bow: '🙇', carry: '🐒' };
+const ICONS: Record<Wheel, string> = { wave: '👋', five: '🙌', dance: '💃', ground: '🧘', bow: '🙇', carry: '🐒', dig: '⛏️' };
 
 /** Gestures, high fives and rides on the shoulders, for whoever walks. */
-export function Company({ handle, world, steering, near, rides = true, keys, open, onOpen }: {
+export function Company({ handle, world, steering, near, rides = true, onDig, keys, open, onOpen }: {
   handle: string;
   world: WorldSnapshot;
   steering: MutableRefObject<Steering>;
@@ -24,6 +24,8 @@ export function Company({ handle, world, steering, near, rides = true, keys, ope
   near: { handle: string; name: string } | null;
   /** False where nobody climbs on anybody: inside the homes. */
   rides?: boolean;
+  /** Digging for the treasure, where there is ground to dig. */
+  onDig?: () => void;
   keys: MutableRefObject<CompanyKeys | null>;
   open: boolean;
   onOpen: (open: boolean) => void;
@@ -35,7 +37,7 @@ export function Company({ handle, world, steering, near, rides = true, keys, ope
   const [ask, setAsk] = useState<{ handle: string; name: string; until: number } | null>(null);
   const [left, setLeft] = useState(RULES.together.carryAskMs / 1000);
   const hand = useRaised(handle, world);
-  const wheel = rides ? WHEEL : GESTURES;
+  const wheel: readonly Wheel[] = [...(rides ? WHEEL : GESTURES), ...(onDig ? (['dig'] as const) : [])];
   const under = carrierOf(handle);
   const rider = carriedBy(handle);
   const nameOf = (h: string) => world.agents.find((a) => a.handle === h)?.name ?? '';
@@ -79,6 +81,7 @@ export function Company({ handle, world, steering, near, rides = true, keys, ope
     if (!what) return;
     onOpen(false);
     if (what === 'carry') return climb();
+    if (what === 'dig') return onDig?.();
     steering.current.sit = null;
     strike(what);
     if (what === 'five' && !hand) setNote(near ? w.fiveWait(near.name) : w.fiveAlone);
@@ -93,7 +96,7 @@ export function Company({ handle, world, steering, near, rides = true, keys, ope
         else if (!under) onOpen(!open);
         return true;
       }
-      const n = /^(?:Digit|Numpad)([1-6])$/.exec(code)?.[1];
+      const n = /^(?:Digit|Numpad)([1-7])$/.exec(code)?.[1];
       if (!open || !n) return false;
       pick(wheel[Number(n) - 1]);
       return true;

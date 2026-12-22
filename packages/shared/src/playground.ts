@@ -1,6 +1,7 @@
 import { Combat, believable, fighter, readMove, rested, rocksOf, type BlowEvent, type Fighter, type FighterInfo } from './combat.js';
 import { islandReach, landOf, seeded } from './ground.js';
 import { RULES } from './rules.js';
+import type { TreasureView } from './treasure.js';
 import { STROLL_MOVE, type StrollStep } from './stroll.js';
 
 /**
@@ -651,4 +652,5 @@ export interface IsleBoardView {
   /** Double tokens until then, while the game night is on. */
   nightUntil: number | null;
   here: number;
+  treasure: TreasureView;
 }

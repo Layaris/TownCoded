@@ -3,6 +3,7 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { seeded, type Shape } from '@towncoded/shared';
 import { pathDecor, pathHats } from './pathShapes';
+import { shoreDecor } from './shoreShapes';
 
 /**
  * Everything the games on foot need, modelled in code: the things to hide as, the hill, the ghost, the oni mask, the
@@ -603,7 +604,7 @@ export const hatModel = (id: string | null | undefined) => {
 /** A trophy of the token shop or a prize of the season path, for a model key of the gardens such as `decor:isle_cup:yuki`. */
 export const trophyModel = (key: string) => {
   const id = key.startsWith('decor:') ? key.split(':')[1]! : '';
-  const bits = decor[id] ?? pathDecor[id];
+  const bits = decor[id] ?? pathDecor[id] ?? shoreDecor[id];
   return bits ? keep(id, bits) : null;
 };
 

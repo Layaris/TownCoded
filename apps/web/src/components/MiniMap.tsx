@@ -18,7 +18,7 @@ const saved = (): Size => {
 };
 /** Tiles from the spirit to the rim of the small map. */
 const NEAR = 13;
-const ICON = { fish: '🎣', omikuji: '⛩️', games: '🎲' } as const;
+const ICON = { fish: '🎣', cast: '🌊', omikuji: '⛩️', games: '🎲' } as const;
 
 /** Homes, friends, who is walking and the lanterns of the run, in a corner of the walk. Up is where the view looks. */
 export function MiniMap({ handle, world, steering, friends }: { handle: string; world: WorldSnapshot; steering: MutableRefObject<Steering>; friends: string[] }) {
