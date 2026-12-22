@@ -1,0 +1,365 @@
+import { useEffect, useRef, useState, type MutableRefObject, type PointerEvent as Pointer } from 'react';
+import { RULES, lapCourse, type LapView, type WorldSnapshot } from '@towncoded/shared';
+import { api, ApiError } from '../api';
+import { useLang } from '../i18n';
+import { play } from '../sfx';
+import { solidsOf, startOf, type Door, type Steering } from '../three/walkGround';
+import { walkers } from '../three/walkers';
+import './walk.css';
+
+const COUNTDOWN_MS = 3000;
+/** Positions go out while moving, and now and then while standing so late viewers find the spirit. */
+const SEND_MS = 160;
+const STAND_MS = 9000;
+
+const clock = (ms: number) => `${Math.floor(ms / 60_000) ? Math.floor(ms / 60_000) + ':' : ''}${((ms % 60_000) / 1000).toFixed(2).padStart(ms >= 60_000 ? 5 : 4, '0')}`;
+
+/** Keeps the walking socket open and tells the island where the spirit is. */
+function useBroadcast(handle: string) {
+  useEffect(() => {
+    let ws: WebSocket | null = null;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let closed = false;
+    let fails = 0;
+    let last = '';
+    let sent = 0;
+    const connect = () => {
+      ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/walk/live`);
+      ws.onopen = () => {
+        fails = 0;
+        last = '';
+      };
+      ws.onclose = (e) => {
+        // 4000: walking from another tab or device. That one drives now.
+        if (closed || e.code === 4000 || ++fails > 5) return;
+        retry = setTimeout(connect, 1000 * 2 ** fails);
+      };
+    };
+    connect();
+    const timer = setInterval(() => {
+      const w = walkers.get(handle);
+      if (!w || ws?.readyState !== WebSocket.OPEN) return;
+      const now = Date.now();
+      const text = JSON.stringify([w.x, w.z, Math.max(w.y, -20), w.yaw].map((n) => Math.round(n * 100)));
+      if (text === last && now - sent < STAND_MS) return;
+      last = text;
+      sent = now;
+      ws.send(text);
+    }, SEND_MS);
+    return () => {
+      closed = true;
+      clearInterval(timer);
+      clearTimeout(retry);
+      ws?.close();
+    };
+  }, [handle]);
+}
+
+export interface WalkHudProps {
+  handle: string;
+  world: WorldSnapshot;
+  steering: MutableRefObject<Steering>;
+  door: Door | null;
+  /** Gates taken so far in the run. */
+  taken: number;
+  /** Set by the scene when the last gate is taken. */
+  finished: { ms: number; trace: number[] } | null;
+  /** A dialog covers the island. */
+  covered: boolean;
+  onRound: () => void;
+  onDoor: (door: Door) => void;
+  onExit: () => void;
+}
+
+export default function WalkHud({ handle, world, steering, door, taken, finished, covered, onRound, onDoor, onExit }: WalkHudProps) {
+  const { t } = useLang();
+  const w = t.walk;
+  useBroadcast(handle);
+  const [board, setBoard] = useState<LapView | null>(null);
+  const [phase, setPhase] = useState<'free' | 'loading' | 'run' | 'saving' | 'done'>('free');
+  const [result, setResult] = useState<{ ms: number; best: boolean } | null>(null);
+  const [error, setError] = useState('');
+  const [, tick] = useState(0);
+  const [hint, setHint] = useState(true);
+  const root = useRef<HTMLDivElement>(null);
+  const keys = useRef(new Set<string>());
+  const day = useRef('');
+  const live = useRef(true);
+
+  useEffect(() => {
+    live.current = true;
+    root.current?.focus({ preventScroll: true });
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    steering.current.held = covered;
+    if (!covered) return;
+    keys.current.clear();
+    steering.current.x = steering.current.y = 0;
+  }, [covered, steering]);
+  useEffect(() => {
+    const id = setTimeout(() => setHint(false), 9000);
+    return () => clearTimeout(id);
+  }, []);
+
+  const begin = async () => {
+    setPhase('loading');
+    setError('');
+    setResult(null);
+    try {
+      const view = await api.post<LapView>('/session/act', { action: 'lap', handle, step: 'view' });
+      if (!live.current) return;
+      setBoard(view);
+      day.current = view.day;
+      const gates = lapCourse(view.day, view.island);
+      const s = steering.current;
+      s.warp = startOf(gates, solidsOf(world));
+      s.run = { gates, ghosts: view.ghosts, start: performance.now() + COUNTDOWN_MS, next: 0, trace: [] };
+      onRound();
+      setPhase('run');
+      root.current?.focus({ preventScroll: true });
+    } catch {
+      if (!live.current) return;
+      setError(w.error);
+      setPhase('free');
+    }
+  };
+  const stop = () => {
+    steering.current.run = null;
+    onRound();
+    setPhase('free');
+    setResult(null);
+  };
+  useEffect(() => {
+    if (!finished) return;
+    setPhase('saving');
+    api
+      .post<LapView & { best: boolean }>('/session/act', { action: 'lap', handle, step: 'finish', day: day.current, ms: finished.ms, trace: finished.trace })
+      .then((r) => {
+        if (!live.current) return;
+        setBoard(r);
+        setResult({ ms: finished.ms, best: r.best });
+      })
+      .catch((e: unknown) => {
+        if (!live.current) return;
+        setResult({ ms: finished.ms, best: false });
+        setError(e instanceof ApiError && e.code === 'lap_day' ? w.newDay : w.error);
+      })
+      .finally(() => {
+        if (!live.current) return;
+        steering.current.run = null;
+        onRound();
+        setPhase('done');
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished]);
+  useEffect(() => {
+    if (phase !== 'run') return;
+    const id = setInterval(() => {
+      const run = steering.current.run;
+      // Nobody needs three minutes: the run was left alone.
+      if (run && performance.now() - run.start > RULES.stroll.maxMs) stop();
+      else tick((n) => n + 1);
+    }, 60);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
+  const latest = useRef({ door, covered, onDoor, onExit });
+  latest.current = { door, covered, onDoor, onExit };
+  useEffect(() => {
+    const held = keys.current;
+    const read = () => {
+      const on = (...codes: string[]) => (codes.some((c) => held.has(c)) ? 1 : 0);
+      steering.current.x = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
+      steering.current.y = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown');
+    };
+    const down = (e: KeyboardEvent) => {
+      const now = latest.current;
+      if (now.covered || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest?.('input,select,textarea')) return;
+      if (e.code === 'Escape') return now.onExit();
+      if (e.code === 'KeyE' && now.door && !e.repeat) return now.onDoor(now.door);
+      if (e.code === 'Space') {
+        // On a focused button the space bar still presses it.
+        if ((e.target as Element).closest?.('button')) return;
+        e.preventDefault();
+        if (!e.repeat) steering.current.jump = true;
+      } else if (/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)) {
+        e.preventDefault();
+        held.add(e.code);
+        setHint(false);
+        read();
+      }
+    };
+    const up = (e: KeyboardEvent) => {
+      if (held.delete(e.code)) read();
+    };
+    const leave = () => {
+      held.clear();
+      read();
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', leave);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', leave);
+      leave();
+    };
+  }, [steering]);
+
+  const look = useRef<{ id: number; x: number; y: number } | null>(null);
+  const onLook = (e: Pointer) => {
+    const l = look.current;
+    if (!l || l.id !== e.pointerId) return;
+    const s = steering.current;
+    s.yaw -= (e.clientX - l.x) * 0.0065;
+    s.pitch = Math.max(-0.05, Math.min(1.25, s.pitch + (e.clientY - l.y) * 0.005));
+    s.looked = performance.now();
+    l.x = e.clientX;
+    l.y = e.clientY;
+  };
+
+  const run = steering.current.run;
+  const elapsed = run ? performance.now() - run.start : 0;
+  return (
+    <div className="walk" ref={root} role="dialog" aria-label={w.title} tabIndex={-1} hidden={covered}>
+      <div
+        className="walk-look"
+        onPointerDown={(e) => {
+          if (look.current) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          look.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+          (document.activeElement as HTMLElement | null)?.blur?.();
+        }}
+        onPointerMove={onLook}
+        onLostPointerCapture={(e) => {
+          if (look.current?.id === e.pointerId) look.current = null;
+        }}
+        onWheel={(e) => {
+          steering.current.distance = Math.max(4, Math.min(16, steering.current.distance * (1 + Math.sign(e.deltaY) * 0.09)));
+        }}
+      />
+      <header>
+        {phase === 'run' ? (
+          <button onClick={stop}>{w.stop}</button>
+        ) : (
+          <button className="walk-gold" disabled={phase === 'loading' || phase === 'saving'} onClick={() => void begin()}>🏮 {w.race}</button>
+        )}
+        <button onClick={onExit}>{t.vive.exit} ×</button>
+      </header>
+      {phase === 'run' && run && (
+        <div className="walk-time">
+          <b>{elapsed < 0 ? clock(0) : clock(elapsed)}</b>
+          <span>{taken}/{run.gates.length}</span>
+          {run.gates[taken]?.high && <small>{w.high}</small>}
+        </div>
+      )}
+      {phase === 'run' && elapsed < 0 && <Count n={Math.ceil(-elapsed / 1000)} />}
+      {(phase === 'done' || phase === 'saving') && (
+        <section className="walk-card" aria-live="polite">
+          <h2>{result ? clock(result.ms) : '…'}</h2>
+          {result && !error && <p>{board?.board[0]?.handle === handle && result.best ? w.first : result.best ? w.best : w.again}</p>}
+          {error && <p role="alert">{error}</p>}
+          <Board view={board} handle={handle} />
+          {phase === 'done' && (
+            <div className="row">
+              <button className="walk-gold" onClick={() => void begin()}>{w.retry}</button>
+              <button onClick={stop}>{w.stroll}</button>
+            </div>
+          )}
+        </section>
+      )}
+      {phase === 'free' && error && <p className="walk-hint" role="alert">{error}</p>}
+      {phase === 'free' && !error && hint && !door && (
+        <p className="walk-hint">
+          <span className="walk-keys">{w.keys}</span>
+          <span className="walk-touch">{w.touch}</span>
+        </p>
+      )}
+      {phase === 'free' && door && (
+        <button className="walk-door walk-gold" onClick={() => onDoor(door)}>
+          {door.kind === 'home'
+            ? door.handle === handle ? w.home : w.visit(world.agents.find((a) => a.handle === door.handle)?.name ?? '')
+            : door.kind === 'fish' ? w.fish : w.games}
+          <kbd>E</kbd>
+        </button>
+      )}
+      <Stick steering={steering} />
+      <button
+        className="walk-jump"
+        aria-label={w.jump}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          steering.current.jump = true;
+        }}
+        onClick={(e) => {
+          // Keyboard and screen readers: a click with no pointer before it.
+          if (e.detail === 0) steering.current.jump = true;
+        }}
+      >
+        ⤒
+      </button>
+    </div>
+  );
+}
+
+function Count({ n }: { n: number }) {
+  useEffect(() => play('plant'), [n]);
+  return <div className="walk-count" key={n}>{n}</div>;
+}
+
+function Board({ view, handle }: { view: LapView | null; handle: string }) {
+  if (!view?.board.length) return null;
+  const mine = view.me && !view.board.some((r) => r.handle === handle) ? view.me : null;
+  return (
+    <ol>
+      {view.board.slice(0, 5).map((r) => (
+        <li key={r.handle} className={r.handle === handle ? 'mine' : undefined}><span>{r.name}</span><b>{clock(r.ms)}</b></li>
+      ))}
+      {mine && <li className="mine" value={view.board.length + 1}><span>{mine.name}</span><b>{clock(mine.ms)}</b></li>}
+    </ol>
+  );
+}
+
+/** A thumb stick for touch screens: it appears under the thumb's corner and pushes in any direction. */
+function Stick({ steering }: { steering: MutableRefObject<Steering> }) {
+  const base = useRef<HTMLDivElement>(null);
+  const knob = useRef<HTMLElement>(null);
+  const finger = useRef<number | null>(null);
+  const push = (x: number, y: number) => {
+    steering.current.x = x;
+    steering.current.y = -y;
+    if (knob.current) knob.current.style.transform = `translate(${x * 34}px, ${y * 34}px)`;
+  };
+  const follow = (e: Pointer) => {
+    if (finger.current !== e.pointerId || !base.current) return;
+    const box = base.current.getBoundingClientRect();
+    const x = (e.clientX - box.left - box.width / 2) / 44;
+    const y = (e.clientY - box.top - box.height / 2) / 44;
+    const long = Math.max(1, Math.hypot(x, y));
+    push(x / long, y / long);
+  };
+  return (
+    <div
+      className="walk-stick"
+      ref={base}
+      aria-hidden="true"
+      onPointerDown={(e) => {
+        finger.current = e.pointerId;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        follow(e);
+      }}
+      onPointerMove={follow}
+      onLostPointerCapture={() => {
+        finger.current = null;
+        push(0, 0);
+      }}
+    >
+      <i ref={knob} />
+    </div>
+  );
+}

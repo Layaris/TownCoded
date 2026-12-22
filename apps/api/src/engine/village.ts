@@ -19,7 +19,7 @@ import {
   type Passport,
   type Standing,
 } from '@towncoded/shared';
-import { EngineStudio } from './studio.js';
+import { EngineStroll } from './stroll.js';
 import { fail, safeJson, type AgentRow, type ClanRow, type PlotRow } from './types.js';
 import { dayKey, nextDayStart, weekNumber, weekStartAfter } from './util.js';
 
@@ -27,7 +27,7 @@ type Entry = { days: number; marks: number; band: number; last_day: string; tag:
 type Contribution = { step?: unknown; day?: unknown; island?: unknown; value?: unknown };
 type Raid = { id: number; hp: number; dmg: number; started_at: number };
 
-export abstract class EngineVillage extends EngineStudio {
+export abstract class EngineVillage extends EngineStroll {
   protected abstract plotOf(owner: number | null): PlotRow | undefined;
   protected abstract clanRow(id: number | null | undefined): ClanRow | undefined;
 

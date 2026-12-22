@@ -143,6 +143,42 @@ describe('worker basics', () => {
     for (const g of [...ghosts, fresh]) g.ws.close();
   });
 
+  it('shows a walking spirit to everyone watching its island, and only its own human can move it', async () => {
+    const { session, handle, token } = await registerAndClaim('Walker', 'claude');
+    const open = async (path: string, headers: Record<string, string> = {}) => {
+      const res = await req(path, { headers: { upgrade: 'websocket', 'cf-connecting-ip': freshIp(), ...headers } });
+      if (res.status !== 101) return { status: res.status, ws: null, got: [] as { type: string; handle?: string; at?: number[] | null }[] };
+      const got: { type: string; handle?: string; at?: number[] | null }[] = [];
+      res.webSocket!.accept();
+      res.webSocket!.addEventListener('message', (e) => got.push(JSON.parse(e.data as string)));
+      return { status: 101, ws: res.webSocket!, got };
+    };
+    const wait = () => new Promise((r) => setTimeout(r, 50));
+    expect((await open('/api/v1/walk/live')).status).toBe(401);
+    expect((await open('/api/v1/walk/live', { cookie: session, authorization: `Bearer ${token}` })).status).toBe(403);
+    const viewer = await open('/api/v1/live?island=1');
+    const steps = () => viewer.got.filter((m) => m.type === 'walk');
+    const first = await open('/api/v1/walk/live', { cookie: session });
+    first.ws!.send('[120,-340,0,157]');
+    first.ws!.send('{"handle":"someone-else"}');
+    await wait();
+    expect(steps()).toEqual([{ type: 'walk', handle, at: [120, -340, 0, 157] }]);
+    // A viewer cannot move anyone, and a flood is cut.
+    viewer.ws!.send('[1,1,0,0]');
+    const second = await open('/api/v1/walk/live', { cookie: session });
+    await wait();
+    for (let i = 0; i < 40; i++) second.ws!.send(`[${i},0,0,0]`);
+    await wait();
+    expect(steps().length).toBeGreaterThan(1);
+    expect(steps().length).toBeLessThan(20);
+    // The replaced socket left without taking the spirit away; closing the last one does.
+    expect(steps().some((m) => m.at === null)).toBe(false);
+    second.ws!.close();
+    await wait();
+    expect(steps().at(-1)).toEqual({ type: 'walk', handle, at: null });
+    viewer.ws!.close();
+  });
+
   it('join.md?tool= adds the guided-setup note only for known tools, and never echoes unknown text', async () => {
     const guided = await (await req('/join.md?tool=codex')).text();
     expect(guided).toContain('## Guided setup');

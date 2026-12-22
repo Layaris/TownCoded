@@ -1,0 +1,90 @@
+// npm test -w @towncoded/web
+import { expect, it } from 'vitest';
+import { RULES, lapCourse, validLap, type WorldSnapshot } from '@towncoded/shared';
+import { RADIUS, advance, landUnder, solidsOf, startOf, type Body, type Solid } from '../src/three/walkGround';
+
+// A full first ring with every public work: the most crowded an island gets.
+const world = (id: number) =>
+  ({
+    island: { id, rings: 0, fair: {}, work: null, completed: ['well', 'notice_board', 'shrine', 'ramen_alley', 'onsen', 'arcade_hall', 'sky_pagoda'] },
+    plots: Array.from({ length: RULES.plotsPerIsland }, (_, slot) => ({ slot, home: 4, ownerTag: String(slot) })),
+    agents: [],
+  }) as unknown as WorldSnapshot;
+
+const CELL = 0.25, HALF = 72, SIDE = HALF * 2 + 1;
+const cell = (n: number) => Math.round(n / CELL) + HALF;
+const freeCells = (solids: Solid[]) =>
+  Uint8Array.from({ length: SIDE * SIDE }, (_, k) => {
+    const x = (Math.floor(k / SIDE) - HALF) * CELL, z = ((k % SIDE) - HALF) * CELL;
+    return Number(Math.hypot(x, z) < 16.4 && solids.every((s) => Math.hypot(s.x - x, s.z - z) > s.r + RADIUS + 0.03));
+  });
+
+/** The way to a gate around everything solid, on a fine grid: from any point, where to head next. */
+function wayTo(gate: { x: number; z: number }, free: Uint8Array) {
+  const steps = new Int32Array(SIDE * SIDE).fill(-1);
+  const near = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
+  const queue = [[cell(gate.x), cell(gate.z)]];
+  steps[queue[0]![0]! * SIDE + queue[0]![1]!] = 0;
+  for (const [i, j] of queue)
+    for (const [di, dj] of near) {
+      const k = (i! + di) * SIDE + j! + dj;
+      if (steps[k] !== -1 || !free[k]) continue;
+      steps[k] = steps[i! * SIDE + j!]! + 1;
+      queue.push([i! + di, j! + dj]);
+    }
+  return (x: number, z: number) => {
+    let i = cell(x), j = cell(z);
+    for (let ahead = 0; ahead < 3; ahead++) {
+      let best = [i, j, Infinity];
+      for (const [di, dj] of near) {
+        const n = steps[(i + di) * SIDE + j + dj]!;
+        if (n >= 0 && n < best[2]!) best = [i + di, j + dj, n];
+      }
+      if (best[2] === Infinity) break;
+      [i, j] = best as [number, number];
+      if (!best[2]) break;
+    }
+    return { x: (i - HALF) * CELL, z: (j - HALF) * CELL };
+  };
+}
+
+it('the course of any day can be finished, and the server accepts the run', () => {
+  const islands = [1, 2, 3, 4].map((id) => {
+    const w = world(id), solids = solidsOf(w);
+    return { id, solids, land: landUnder(w), free: freeCells(solids) };
+  });
+  for (let d = 0; d < 120; d++) {
+    const { id, solids, land, free } = islands[d % 4]!;
+    const gates = lapCourse(new Date(Date.UTC(2026, 11, 22) + d * 86_400_000).toISOString().slice(0, 10), id);
+    const ways = gates.map((g) => wayTo(g, free));
+    const from = startOf(gates, solids);
+    const b: Body = { ...from, y: 0, speed: 0, vx: 0, vy: 0, vz: 0, grounded: true, local: true, seen: 0 };
+    const trace: number[] = [];
+    let ms = 0, next = 0;
+    while (next < gates.length && ms < 90_000) {
+      const g = gates[next]!;
+      const far = Math.hypot(g.x - b.x, g.z - b.z);
+      const to = far < 1 ? g : ways[next]!(b.x, b.z);
+      const a = Math.atan2(to.x - b.x, to.z - b.z);
+      const push = far < 1.4 && b.grounded && g.high ? 0.5 : 1;
+      if (trace.length / 2 <= ms / RULES.stroll.sampleMs) trace.push(Math.round(b.x * 10), Math.round(b.z * 10));
+      const event = advance(b, { x: Math.sin(a) * push, z: Math.cos(a) * push }, g.high && far < 1.7, solids, land, 1 / 90);
+      expect(event).not.toBe('lost');
+      ms += 1000 / 90;
+      if (far <= RULES.stroll.gateReach && (g.high ? b.y >= 0.45 : b.y <= 1.4)) next++;
+    }
+    expect([d, next]).toEqual([d, gates.length]);
+    expect([d, validLap(gates, Math.round(ms), trace)]).toEqual([d, true]);
+  }
+}, 30_000);
+
+it('stepping off the shore falls, standing on the grass does not', () => {
+  const w = world(1);
+  const land = landUnder(w);
+  expect(land(10, 10)).toBe(true);
+  expect(land(21, 0)).toBe(false);
+  const b: Body = { x: 21, z: 0, y: 0, yaw: 0, speed: 0, vx: 0, vy: 0, vz: 0, grounded: true, local: true, seen: 0 };
+  let event = null;
+  for (let i = 0; i < 400 && event !== 'lost'; i++) event = advance(b, { x: 0, z: 0 }, false, [], land, 1 / 90);
+  expect(event).toBe('lost');
+});

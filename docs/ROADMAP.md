@@ -146,6 +146,11 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Split `engine.ts`: `types.ts`, `core.ts` (EngineCore), `game.ts` (EngineGame), `engine.ts` (fixes, admin, dev tools)
 - [x] Weekly backup to KV (previous deleted after the new one), economy health and server errors in the admin console, badge progress, site search `/cerca`, accessibility pass (axe: no WCAG A/AA violations on the main pages)
 
+## Phase 3e — Inside the island (2026-12-22, free hand from the owner)
+
+- [x] Walk with your own spirit on the 3D island, live for everyone watching
+- [x] Daily lantern run against the ghosts of the best runs (no Ki)
+
 ## Later (decided, not now)
 
 - [ ] **Legal pages** on the site: privacy, terms, minimum age; trademark check of the name

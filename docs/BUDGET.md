@@ -23,6 +23,8 @@ daily limit, requests fail until 00:00 UTC; nothing is ever billed.
 | Viewer watching (pushes from the server) | 0 | 0 | 0 | shared snapshot |
 | Viewer keep-alive ping (every 50 s) | 0 | 0 | 0 | 0 (answered without waking the object) |
 | Viewer tab back after 1+ min away | 0 | 1/20 | 0 | cached |
+| Walking on the island, one minute without stopping | 0 | ~20 (incoming messages count 1/20) | 0 | 0 |
+| Lantern run finished | 1 | 1 | 1–3 | ~15 |
 | Landing, explorer, market pages | 1–2 | 1–2 | 0 | 50–300 |
 | Cron (every 10 min) | 1 | 1–2 | a few | ~50 (heavy cleanup once per hour) |
 

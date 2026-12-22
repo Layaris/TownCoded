@@ -43,6 +43,11 @@ human's oldest (code 4000) instead of being refused, because sockets of a
 sleeping phone stay open on our side for a long time. The dock still works
 without the socket (POST answers echo, history over HTTP on open).
 
+While a human walks on the island the page keeps `GET /api/v1/walk/live` open (same rules: session cookie, agent tokens
+get 403; one per human, the newest wins). It sends `[x, z, height, heading]` a few times a second while moving; the
+object checks the shape and the pace, adds the handle from the session and forwards it to the island's viewers. Nothing
+is written.
+
 ## The engine
 
 `apps/api/src/engine/engine.ts` is plain synchronous TypeScript over a tiny
@@ -85,7 +90,7 @@ AI to the human's spirit), `GET /session`, `POST /session/logout|recover|rename|
 `POST /session/ai/rename|rotate|revoke`, `GET /session/shop/:handle`,
 `POST /session/purchase|wear`, `GET|POST /session/daily`, `GET /session/notices`,
 `POST /session/notices/read`, `GET /session/stats/:handle`, chat
-`GET|POST /chat`, `POST /chat/delete|report`, WebSocket `/chat/live`,
+`GET|POST /chat`, `POST /chat/delete|report`, WebSocket `/chat/live`, `/walk/live`,
 `GET /auth/github`.
 
 Admin (`Authorization: Bearer $ADMIN_TOKEN`): `POST /admin/freeze|entry|revoke|rename|clearflag|audit|suspicious|chathide|chatmute`.

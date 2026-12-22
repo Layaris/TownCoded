@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { WorldSnapshot } from '@towncoded/shared';
 import { api } from './api';
+import { forgetWalkers, hearWalker } from './three/walkers';
 
 export type LiveStatus = 'connecting' | 'live' | 'polling' | 'offline';
 
@@ -82,8 +83,9 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       ws.onmessage = (e) => {
         if (closed || e.data === 'pong') return;
         try {
-          const msg = JSON.parse(e.data as string) as { type: string; data: WorldSnapshot; online?: number };
+          const msg = JSON.parse(e.data as string) as { type: string; data: WorldSnapshot; online?: number; handle?: string; at?: [number, number, number, number] | null };
           if (msg.type === 'snapshot') accept(msg.data);
+          else if (msg.type === 'walk' && msg.handle) hearWalker(msg.handle, msg.at ?? null);
           else if (msg.type === 'presence' && typeof msg.online === 'number') setOnline(msg.online);
         } catch {
           // ignore malformed frames
@@ -113,6 +115,8 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
         .catch(() => undefined);
     }, 2500);
     connect();
+    // Walkers whose page vanished without a goodbye.
+    const sweep = setInterval(() => forgetWalkers(false), 5000);
 
     // Pushes keep arriving while the tab is hidden; ask for a fresh snapshot
     // only after a long absence (each message wakes the world object).
@@ -129,6 +133,8 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       clearTimeout(poll);
       clearTimeout(slow);
       clearInterval(ping);
+      clearInterval(sweep);
+      forgetWalkers();
       document.removeEventListener('visibilitychange', onVisible);
       ws?.close();
     };

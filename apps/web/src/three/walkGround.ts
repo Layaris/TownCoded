@@ -1,0 +1,207 @@
+import * as THREE from 'three';
+import { RULES, type LapGhost, type Gate, type WorldSnapshot } from '@towncoded/shared';
+import { FAIR_Z, ISLAND_R, MEMORY_STONE, RINGS, WORK_PLACES, islandReach, plotToWorld, ringSpot, shoreline, treeSpots, workPlace } from './layout';
+import { seeded } from './voxel';
+import type { Walk } from './walkers';
+
+// ---------------------------------------------------------------------------
+// The ground
+
+export interface Solid {
+  x: number;
+  z: number;
+  r: number;
+  /** Height, for the camera: it never ends up inside a roof. Low things leave it out. */
+  h?: number;
+}
+
+const WORK_R: Record<string, number> = { well: 0.9, notice_board: 0.7, shrine: 1.8, ramen_alley: 1.9, onsen: 2.3, arcade_hall: 1.9, sky_pagoda: 1.9 };
+const HOME_R = [0.95, 1.35, 1.5, 1.5, 1.6];
+const HOME_H = [1.7, 2.4, 2.6, 3.4, 9];
+
+export function solidsOf(world: WorldSnapshot): Solid[] {
+  const { island } = world;
+  const out: Solid[] = [{ x: 0, z: 0, r: 1.05, h: 7 }, { ...MEMORY_STONE, r: 0.6 }];
+  if (island.fair) out.push({ x: 0, z: FAIR_Z, r: 1.15, h: 2.5 });
+  for (const p of world.plots) {
+    const at = plotToWorld(p.slot, 0, -1.1);
+    out.push({ x: at.x, z: at.z, r: HOME_R[Math.min(p.home, 4)]!, h: HOME_H[Math.min(p.home, 4)]! });
+  }
+  for (const id of island.completed) {
+    const r = WORK_R[id];
+    if (r) out.push({ x: WORK_PLACES[id]!.x, z: WORK_PLACES[id]!.z, r, h: r > 1 ? 3.6 : undefined });
+  }
+  if (island.work && WORK_R[island.work.id]) {
+    const at = workPlace(island.work.id, island.rings);
+    out.push({ x: at.x, z: at.z, r: 1.2 });
+  }
+  if (island.rings) for (const spot of RINGS[0].buildings) out.push({ ...ringSpot(0, spot), r: 2.2 });
+  for (const t of treeSpots(`isle-${island.id}`)) out.push({ x: t.x, z: t.z, r: 0.32 });
+  return out;
+}
+
+/** Is there land under this point? The first ring has the same jagged shore that is drawn. */
+export function landUnder(world: WorldSnapshot): (x: number, z: number) => boolean {
+  const rings = world.island.rings ?? 0;
+  if (rings) {
+    const reach = islandReach(rings) - 0.6;
+    return (x, z) => Math.hypot(x, z) < reach;
+  }
+  const coast = shoreline(ISLAND_R, seeded(`isle-${world.island.id}`));
+  return (x, z) => {
+    const i = (((Math.atan2(z, x) / (Math.PI * 2)) % 1) + 1) % 1 * coast.length;
+    const a = coast[Math.floor(i) % coast.length]!.d;
+    const b = coast[(Math.floor(i) + 1) % coast.length]!.d;
+    return Math.hypot(x, z) < a + (b - a) * (i % 1);
+  };
+}
+
+/** Places that open something when the spirit stands near them. */
+export interface Door {
+  id: string;
+  kind: 'home' | 'games' | 'fish';
+  /** Whose home it is. */
+  handle?: string;
+  x: number;
+  z: number;
+  r: number;
+}
+
+/** The bank next to the great waterfall. */
+const SHORE = { x: Math.sin(0.57) * 16.4 - 1.6, z: Math.cos(0.57) * 16.4 + 0.9 };
+
+export function doorsOf(world: WorldSnapshot): Door[] {
+  const doors: Door[] = [{ id: 'fish', kind: 'fish', ...SHORE, r: 1.7 }];
+  for (const p of world.plots) {
+    const who = world.agents.find((a) => a.ownerTag === p.ownerTag && a.status !== 'visitor');
+    const at = plotToWorld(p.slot, 0, 0.9);
+    if (who) doors.push({ id: `home-${p.slot}`, kind: 'home', handle: who.handle, x: at.x, z: at.z, r: 1.5 });
+  }
+  for (const id of ['shrine', 'arcade_hall'])
+    if (world.island.completed.includes(id)) doors.push({ id, kind: 'games', x: WORK_PLACES[id]!.x, z: WORK_PLACES[id]!.z, r: 3.1 });
+  return doors;
+}
+
+// ---------------------------------------------------------------------------
+// What the hands on the screen and the 3D scene tell each other, frame by frame
+
+export interface Run {
+  gates: Gate[];
+  ghosts: LapGhost[];
+  /** performance.now() of the start: in the future while counting down. */
+  start: number;
+  next: number;
+  trace: number[];
+}
+
+export interface Steering {
+  /** Right and forward, -1 to 1. */
+  x: number;
+  y: number;
+  jump: boolean;
+  yaw: number;
+  pitch: number;
+  distance: number;
+  /** Last time the human turned the view by hand: the camera does not drift for a while. */
+  looked: number;
+  /** Set to stand somewhere at once (the start of a run). */
+  warp: { x: number; z: number; yaw: number } | null;
+  /** A dialog is open: stand still. */
+  held: boolean;
+  run: Run | null;
+}
+export const newSteering = (): Steering => ({ x: 0, y: 0, jump: false, yaw: 0, pitch: 0.36, distance: 8, looked: 0, warp: null, held: false, run: null });
+
+/** Where a run starts: a few steps before the first gate, coming from the centre side, off anything solid. */
+export function startOf(gates: Gate[], solids: Solid[]): { x: number; z: number; yaw: number } {
+  const g = gates[0]!;
+  let best = { x: g.x, z: g.z, yaw: 0 };
+  let room = -Infinity;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const x = g.x + Math.sin(a) * 3.4, z = g.z + Math.cos(a) * 3.4;
+    if (Math.hypot(x, z) > 15.6) continue;
+    const free = Math.min(2.5, ...solids.map((s) => Math.hypot(s.x - x, s.z - z) - s.r));
+    if (free > room) [best, room] = [{ x, z, yaw: a + Math.PI }, free];
+  }
+  return best;
+}
+
+export const RADIUS = 0.34;
+const GRAVITY = 17;
+const JUMP = 6.6;
+/** Where a fall ends: the spirit comes back on the island. */
+const ABYSS = -16;
+
+export interface Body extends Walk {
+  vx: number;
+  vz: number;
+  vy: number;
+  grounded: boolean;
+}
+
+/** One step of walking. Pure but for the body: the scene calls it with short, even slices of time. */
+export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, solids: Solid[], land: (x: number, z: number) => boolean, dt: number): 'jump' | 'land' | 'lost' | null {
+  let event: 'jump' | 'land' | 'lost' | null = null;
+  const grip = Math.min(1, dt * (b.grounded ? 14 : 5));
+  b.vx += (wish.x * RULES.stroll.speed - b.vx) * grip;
+  b.vz += (wish.z * RULES.stroll.speed - b.vz) * grip;
+  b.x += b.vx * dt;
+  b.z += b.vz * dt;
+  if (b.y > -0.5)
+    for (const s of solids) {
+      const dx = b.x - s.x, dz = b.z - s.z;
+      const d = Math.hypot(dx, dz), gap = s.r + RADIUS;
+      if (d >= gap) continue;
+      // Slide along it instead of stopping.
+      const k = d > 0.001 ? gap / d : 0;
+      b.x = k ? s.x + dx * k : s.x + gap;
+      b.z = k ? s.z + dz * k : s.z;
+    }
+  if (jump && b.grounded) {
+    b.vy = JUMP;
+    b.grounded = false;
+    event = 'jump';
+  }
+  const ground = land(b.x, b.z);
+  if (b.grounded && !ground) b.grounded = false;
+  if (!b.grounded) {
+    const before = b.y;
+    b.vy -= GRAVITY * dt;
+    b.y += b.vy * dt;
+    if (ground && before >= -0.05 && b.y <= 0) {
+      b.y = 0;
+      b.vy = 0;
+      b.grounded = true;
+      event = 'land';
+    } else if (b.y < ABYSS) event = 'lost';
+  }
+  b.speed = Math.hypot(b.vx, b.vz);
+  if (b.speed > 0.4) b.yaw = turn(b.yaw, Math.atan2(b.vx, b.vz), Math.min(1, dt * 12));
+  return event;
+}
+
+/** How far back the camera can stand before a house or a stall gets between it and the spirit. */
+export function clearView(solids: Solid[], from: THREE.Vector3, to: THREE.Vector3): number {
+  let k = 1;
+  const dx = to.x - from.x, dz = to.z - from.z;
+  const long = dx * dx + dz * dz;
+  if (long < 0.01) return 1;
+  for (const s of solids) {
+    if (!s.h) continue;
+    // First crossing of the circle (a little wider than the walls) by the line of sight.
+    const ox = from.x - s.x, oz = from.z - s.z;
+    const r = s.r + 0.25;
+    const b = ox * dx + oz * dz;
+    const c = ox * ox + oz * oz - r * r;
+    const q = b * b - long * c;
+    if (c <= 0 || q < 0) continue;
+    const hit = (-b - Math.sqrt(q)) / long;
+    if (hit > 0 && hit < k && from.y + (to.y - from.y) * hit < s.h) k = hit;
+  }
+  return Math.max(k, 0.3);
+}
+
+export function turn(a: number, b: number, k: number) {
+  return a + THREE.MathUtils.euclideanModulo(b - a + Math.PI, Math.PI * 2) * k - Math.PI * k;
+}

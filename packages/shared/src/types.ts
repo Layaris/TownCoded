@@ -24,6 +24,8 @@ export interface AgentView {
   outfit: string | null;
   head: string | null;
   accessory: string | null;
+  /** Holds today's best lantern run on its island. */
+  fastest?: boolean;
   /** Glow around the spirit and trail behind it (shop items, optional). */
   secondaryAura?: string;
   aura?: string | null;

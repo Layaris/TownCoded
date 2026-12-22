@@ -8397,6 +8397,7 @@ export class EngineGame extends EngineVillage {
       aura: a.aura ?? null,
       secondaryAura: a.aura ? safeJson<DuskState>(a.dusk, {}).second : undefined,
       trail: a.trail ?? null,
+      fastest: (plot && this.fastestLap(plot.island_id) === a.id) || undefined,
       status: this.agentStatus(a, plot, waiting),
       since,
       island: plot?.island_id ?? null,
@@ -8898,6 +8899,7 @@ export class EngineGame extends EngineVillage {
         // Finished blackjack tables are kept a month like the bets (results and totals live on in game_results and
         // game_totals), and the boosts' daily counters a week like game_daily: neither table grew a cleanup before.
         this.run(`DELETE FROM bj_tables WHERE status IN ('done', 'declined', 'expired', 'cancelled') AND done_at < ?`, now - 30 * 86_400_000);
+        this.run(`DELETE FROM laps WHERE day < ?`, dayKey(now - RULES.stroll.keepDays * 86_400_000, this.tz));
         this.run(`DELETE FROM boosts WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));
         // Finished one-to-one challenges go after a month too (owner's yes, 2026-12-08): the gamblers' board keeps its
         // own totals, and a challenge id is never given again (nextId).

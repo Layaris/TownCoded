@@ -76,6 +76,7 @@
 .diorama-tools { position:absolute; z-index:9; right:355px; bottom:41px; display:flex; align-items:center; gap:4px; padding:4px; background:#2e3f56e6; color:#ffedd8; border:1px solid #fbedc84d; border-radius:15px; font-size:11px; }
 .diorama-tools button { color:#fff0dc; background:transparent; padding:7px 10px; border:0; border-radius:9px; font:inherit; font-weight:750; cursor:pointer; }
 .diorama-tools button[aria-pressed="true"] { background:#fbecd7; color:#2b4254; }
+.diorama-tools .walk-start { background:#ffdb93; color:#173541; }
 .diorama-tools button:focus-visible { outline:2px solid #ffe0a6; outline-offset:1px; }
 .diorama-look .topnav .hud-pill .game-icon { width:22px; height:22px; }
 .diorama-look .topnav button.hud-pill:focus-visible {
@@ -244,13 +245,15 @@ body:has(.diorama-look) .island-chat-dock.chat-dock-guest { height: auto; }
   .diorama-look .topnav:has(.island-nav-actions) .nav-menu-btn { min-width: 44px; min-height: 44px; }
   .diorama-look .topnav button.hud-pill { min-width: 40px; min-height: 36px; }
   .diorama-tools button { min-height: 37px; }
+  /* One more button for those who can walk: above the daily gift, not under it. */
+  .diorama-tools:has(.walk-start) { bottom: 134px; }
 }
 .world-page .quality-select {flex:none;cursor:pointer;font-size:12px;min-height:34px}
 .quality-select option {color:#203743;background:#fffaee}
 .world-page[data-quiet=true] > :not(.world-canvas,.exit-quiet,.photo-tools,.modal-backdrop,[role=dialog]) {display:none!important}
 .world-page .exit-quiet {position:absolute;top:calc(12px + env(safe-area-inset-top));right:14px;z-index:30;opacity:.8}
 .world-page.diorama-look[data-quiet=true] .world-canvas {inset:0;border-radius:0}
-.world-page[data-quiet=true] :is(.label3d,.world-plan-caption) {display:none}
+.world-page[data-quiet=true]:not([data-walk=true]) :is(.label3d,.world-plan-caption) {display:none}
 .world-page[data-quiet=true] .exit-quiet {right:max(14px,env(safe-area-inset-right));min-height:44px;background:#fff4de;color:#143e40;opacity:1;box-shadow:0 2px 10px #10223435}
 .world-page .photo-tools {
   position:absolute;bottom:calc(14px + var(--sab));left:50%;transform:translateX(-50%);

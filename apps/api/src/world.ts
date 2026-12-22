@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { ACTIONS, RULES, type Weather, type WorldSnapshot } from '@towncoded/shared';
+import { ACTIONS, RULES, readStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import type { Env } from './env.js';
 import { RateLimiter } from './ratelimit.js';
@@ -80,6 +80,7 @@ export class World extends DurableObject<Env> {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
     const url = new URL(request.url);
     if (url.pathname.endsWith('/chat/live')) return this.openChat(request);
+    if (url.pathname.endsWith('/walk/live')) return this.openWalk(request);
     // Tag the socket with the island it really shows (unknown ids fall back to 1), so it gets that island's updates.
     const first = this.snapshot(url.searchParams.get('island'));
     const island = first.data.island.id;
@@ -128,6 +129,53 @@ export class World extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  /**
+   * Walking sockets: a signed-in human steering their spirit. The socket only sends positions; everyone looking at
+   * that island hears them on the socket they already have. One per human: the newest wins. Positions are never
+   * stored, and the handle and island come from the session, never from the message.
+   */
+  private openWalk(request: Request): Response {
+    const ownerId = this.engine.ownerBySession(request.headers.get('x-tc-session'));
+    const who = ownerId == null ? null : this.engine.walker(ownerId);
+    if (!who) return new Response('Sign in to walk', { status: 401 });
+    if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return new Response('World is full of viewers, try later', { status: 503 });
+    const tag = `walk:${ownerId}`;
+    for (const old of this.ctx.getWebSockets(tag)) {
+      // Marked first: its close must not take away the spirit the new socket is moving.
+      old.serializeAttachment(null);
+      try {
+        old.close(4000, 'replaced by a newer connection');
+      } catch {
+        // already gone
+      }
+    }
+    const pair = new WebSocketPair();
+    this.ctx.acceptWebSocket(pair[1], ['walk', tag]);
+    pair[1].serializeAttachment(who);
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+
+  private readonly steps = new WeakMap<WebSocket, { from: number; n: number }>();
+
+  private walked(ws: WebSocket, step: [number, number, number, number] | null): void {
+    const who = ws.deserializeAttachment() as { handle: string; island: number } | null;
+    if (!who) return;
+    if (step) {
+      const now = Date.now();
+      let count = this.steps.get(ws);
+      if (!count || now - count.from >= 1000) this.steps.set(ws, (count = { from: now, n: 0 }));
+      if (++count.n > RULES.stroll.stepsPerSecond) return;
+    }
+    const msg = JSON.stringify({ type: 'walk', handle: who.handle, at: step });
+    for (const viewer of this.ctx.getWebSockets(`i:${who.island}`)) {
+      try {
+        viewer.send(msg);
+      } catch {
+        // socket went away
+      }
+    }
+  }
+
   /** Signed-in humans with the website open (their chat socket), optionally ignoring one closing socket. */
   private onlineOwners(except?: WebSocket): number[] {
     const ids = new Set<number>();
@@ -168,6 +216,11 @@ export class World extends DurableObject<Env> {
   }
 
   override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (this.ctx.getTags(ws).includes('walk')) {
+      const step = readStep(message);
+      if (step) this.walked(ws, step);
+      return;
+    }
     // Viewers only listen. A "snapshot" request re-sends the current state.
     if (message === 'snapshot') {
       const tag = this.ctx.getTags(ws).find((t) => t.startsWith('i:'));
@@ -176,7 +229,9 @@ export class World extends DurableObject<Env> {
   }
 
   override async webSocketClose(ws: WebSocket, code: number): Promise<void> {
-    if (this.ctx.getTags(ws).includes('chat')) this.presenceBroadcast(ws);
+    const tags = this.ctx.getTags(ws);
+    if (tags.includes('chat')) this.presenceBroadcast(ws);
+    if (tags.includes('walk')) this.walked(ws, null);
     try {
       ws.close(code === 1005 ? 1000 : code, 'bye');
     } catch {
@@ -789,6 +844,10 @@ export class World extends DurableObject<Env> {
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can choose a journey.');
         this.limit(`dusk:${a.id}`, 35, 60_000);
         return ok(e.duskAction(a, b));
+      case 'lap':
+        if (!human) throw new GameError(403, 'humans_only', 'Only your human can run on the island.');
+        this.limit(`lap:${a.id}`, 30, 60_000);
+        return ok(b.step === 'finish' ? e.lapFinish(a, b.day, b.ms, b.trace) : e.lapView(a));
       case 'studio':
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can restore a home.');
         if (b.step === 'publish' || b.step === 'takeDown' || b.step === 'challenge' || b.step === 'replay')
