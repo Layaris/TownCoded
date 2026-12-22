@@ -17,8 +17,9 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   without bones fails there: add it to `BUILDS`). Never tried on a real phone.
 - **The snow lion, sculpted again** (2026-12-22, owner's request: as close as possible to three pictures). No migration (next free: 71).
   `scripts/mounts/lion.py`: cards of fur with every hair drawn in the lock's own measures (`hairs()`), a mask with horns laid on the skin (`WIRES`, `PLATE`),
-  wide bands of gold on the plates (`band()`), and the fur along the blanket as a mesh of its own, `fringe`, seen only with a saddle. Files keep their
-  names, so `Mount.tsx` asks for them with `?v=2` (`REVISED`) and the thumbs end in `-v2`: **bump both when a published mount is made again**.
+  wide bands of gold on the plates (`band()`), and the fur along the blanket as a mesh of its own, `fringe`, seen only with a saddle. `REAR` says how
+  long the back is. Files keep their
+  names, so `Mount.tsx` asks for them with `?v=3` (`REVISED`) and the thumbs end in `-v3`: **bump both when a published mount is made again**.
 - **Practice against the Tengu Master** (2026-12-22, owner's request). **Migration 70** (next free: 71): table `practice` (one row per human: day
   and level of the last challenge, won or not, hardest level won). (1) `packages/shared/src/sparring.ts`: `Sparring`, the mind of the master: it hears the
   events of the duel and gives back steps like a page does, so `FightHall` treats it as any fighter (same strength, same rules). The levels
