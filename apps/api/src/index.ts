@@ -353,6 +353,7 @@ v1.post('/session/notices/read', (c) => call(c, 'noticesRead', body(c), { token:
 v1.get('/session/stats/:handle', (c) => call(c, 'stats', { handle: c.req.param('handle') }, { token: null }));
 v1.post('/session/flag-appeal/:handle', (c) => call(c, 'appealFlag', { handle: c.req.param('handle') }, { token: null }));
 v1.post('/session/push', (c) => call(c, 'pushAdd', body(c), { token: null }));
+v1.post('/session/push/test', (c) => call(c, 'pushTest', {}, { token: null }));
 v1.post('/session/push/remove', (c) => call(c, 'pushRemove', body(c), { token: null }));
 v1.post('/session/notify-tasks', (c) => call(c, 'notifyTasks', body(c), { token: null }));
 v1.post('/session/notify-prefs', (c) => call(c, 'notifyPrefs', body(c), { token: null }));

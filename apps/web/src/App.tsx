@@ -14,6 +14,7 @@ import { UpdateNotice } from './components/UpdateNotice';
 import { OldHookNotice } from './components/OldHookNotice';
 import { Landing } from './pages/Landing';
 import { registerSw } from './pwa';
+import { healPush } from './push';
 
 const WorldPage = lazy(() => import('./pages/WorldPage'));
 const AgentPage = lazy(() => import('./pages/AgentPage'));
@@ -45,6 +46,9 @@ export function App() {
   // The service worker makes the site installable as an app; it follows the language for notification texts.
   useEffect(() => {
     void registerSw(lang);
+    // Later, so it never slows the opening: notifications that stopped by themselves start again.
+    const id = setTimeout(() => void healPush(lang), 6_000);
+    return () => clearTimeout(id);
   }, [lang]);
 
   useEffect(() => {

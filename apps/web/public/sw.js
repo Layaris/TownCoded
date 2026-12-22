@@ -16,6 +16,7 @@ const TEXT = {
     expedition_ready: (d) => ['🧭 Back from the expedition', `${d.name}'s pet is home with a find.`],
     game_night: (d) => ['🎉 Game night soon', `In ${d.minutes} minutes a surprise game on the island, with double tokens.`],
     isle_champion: (d) => ['👑 Champion of the week', `${d.name} wears the crown of the island games.`],
+    test: ['🔔 Notifications work', 'This is the test you asked for.'],
     generic: 'Something happened on the isles.',
   },
   it: {
@@ -27,6 +28,7 @@ const TEXT = {
     expedition_ready: (d) => ['🧭 Tornato dalla spedizione', `L'animale di ${d.name} è a casa con una sorpresa.`],
     game_night: (d) => ['🎉 Tra poco serata giochi', `Tra ${d.minutes} minuti un gioco a sorpresa sull'isola, con gettoni doppi.`],
     isle_champion: (d) => ['👑 Campione della settimana', `${d.name} porta la corona dei giochi dell'isola.`],
+    test: ['🔔 Le notifiche funzionano', 'Questa è la prova che hai chiesto.'],
     generic: 'È successo qualcosa sulle isole.',
   },
 };
@@ -42,11 +44,15 @@ self.addEventListener('push', (event) => {
       let body = t.generic;
       let tag = 'towncoded';
       try {
-        const res = await fetch('/api/v1/session/notices', { credentials: 'include' });
+        // iPhone turns notifications off for good after a few pushes that showed nothing: never wait long for the text.
+        const res = await fetch('/api/v1/session/notices', { credentials: 'include', signal: AbortSignal.timeout(6000) });
         if (res.ok) {
           const data = await res.json();
           const n = (data.notices || []).find((x) => !x.read);
-          if (n) {
+          if (data.test) {
+            [title, body] = t.test;
+            tag = 'towncoded-test';
+          } else if (n) {
             const d = n.data || {};
             if (t[n.type]) [title, body] = t[n.type](d);
             else body = d.name ? `${d.name}: ${n.type.replace(/_/g, ' ')}` : n.type.replace(/_/g, ' ');

@@ -8,6 +8,12 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **iPhone: full screen and notifications** (2026-12-22, owner's report). No migration. (1) Safe areas were counted twice on the island: the
+  borders of `.world-page` keep its children clear of the notch, so absolute children never add `--sat`/`--sab`; only `position:fixed`
+  parts do. On foot, in photos and sky games (`data-quiet`) the border is 0 and those screens use `env()` themselves. (2) The installed app opens
+  59 px shorter than the screen (WebKit): `html` gets the full height in `styles.css` and the color of the page. Not provable off a real iPhone.
+  (3) `apps/web/src/push.ts`: `healPush()` checks the subscription once a day and makes it again when the phone dropped it; `POST
+  /session/push/test` sends a real ping. The cap of five devices drops the least recently confirmed. (4) `IslandDragon` shrinks away near the camera.
 - **Rings of land with a character** (2026-12-22, owner's request). **Migration 67** (next free: 68): `islands.ring_themes` (JSON, `null` for
   rings born before: they keep their look) and `ring_votes` (one row per human, removed when the ring is born). Residents vote bamboo, snow,
   volcano or sea for the next ring with `act ringTheme`, the AI too; most votes win, a tie goes to who got there first, no votes: fixed by island

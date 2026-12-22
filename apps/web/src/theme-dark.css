@@ -76,7 +76,7 @@
 :root[data-theme="dark"] body.town-paper {
   background: radial-gradient(ellipse at 86% 4%, #2b243b, transparent 36rem), var(--bg);
 }
-:root[data-theme="dark"] .world-page.diorama-look { background: var(--bg); color: var(--text); }
+:root[data-theme="dark"] .world-page.diorama-look { background: var(--bg); color: var(--text); border-color: #23373c var(--bg) var(--bg); }
 :root[data-theme="dark"] :is(.town-paper, .diorama-look) :is(.topnav, .nav-menu, .side .panel, .islands-bar, .chapter-index, .prompt-box, footer.site),
 :root[data-theme="dark"] body:has(.diorama-look) .island-chat-dock {
   background: var(--panel-solid);

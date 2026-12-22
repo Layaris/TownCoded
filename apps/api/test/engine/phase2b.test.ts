@@ -187,6 +187,21 @@ describe('social', () => {
     expect(code(() => ctx.engine.addPush(a.ownerId, 'https://fcm.googleapis.com/fcm/send/abcdefgh123'))).toBe('ok');
     expect(ctx.engine.pushEndpoints([a.ownerId])).toHaveLength(1);
   });
+
+  it('confirming a known device never throws another out; a sixth one replaces the least recently confirmed', () => {
+    const ctx = setup();
+    const a = spirit(ctx, 'Devices');
+    const ep = (n: number) => `https://web.push.apple.com/device-${n}`;
+    for (let n = 1; n <= 5; n++) {
+      ctx.engine.addPush(a.ownerId, ep(n));
+      ctx.clock.advance(1000);
+    }
+    ctx.engine.addPush(a.ownerId, ep(1));
+    expect(ctx.engine.pushEndpoints([a.ownerId])).toHaveLength(5);
+    ctx.clock.advance(1000);
+    ctx.engine.addPush(a.ownerId, ep(6));
+    expect(ctx.engine.pushEndpoints([a.ownerId]).sort()).toEqual([1, 3, 4, 5, 6].map(ep));
+  });
 });
 
 describe('look changes and new styles', () => {

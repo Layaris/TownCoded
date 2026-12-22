@@ -1,7 +1,9 @@
-/* The island's top bar, its name with what is happening now, and the bar at the bottom left. One line each. */
+/* The island's top bar, its name with what is happening now, and the bar at the bottom left. One line each.
+   Safe areas: the borders of `.world-page` (styles.css) already keep everything placed inside it clear of the notch and the home
+   bar. Adding --sat or --sab again to an absolute child leaves an empty strip on iPhone: only `position:fixed` parts need them. */
 .diorama-look { --bar:54px; }
 .diorama-look .topnav.with-hud {
-  display:flex; flex-wrap:nowrap; gap:14px; height:calc(var(--bar) + var(--sat)); padding:var(--sat) max(18px,var(--sar)) 0 max(22px,var(--sal));
+  display:flex; flex-wrap:nowrap; gap:14px; height:var(--bar); padding:0 18px 0 22px;
 }
 .diorama-look .topnav.with-hud .island-brand img { height:32px; }
 .diorama-look .topnav.with-hud .hud-scroller { grid-column:auto; grid-row:auto; flex:1; }
@@ -33,8 +35,8 @@
 .diorama-look .nav-menu .langswitch { grid-column:1/-1; justify-self:start; margin:4px 8px; }
 .diorama-look .nav-menu .langswitch button { min-height:34px; }
 
-.diorama-look .world-canvas, .diorama-look .side { top:calc(var(--bar) + var(--sat)); }
-.diorama-heading { top:calc(var(--bar) + 18px + var(--sat)); left:44px; }
+.diorama-look .world-canvas, .diorama-look .side { top:var(--bar); }
+.diorama-heading { top:calc(var(--bar) + 18px); left:44px; }
 .diorama-heading h1 { font-size:clamp(28px,3vw,42px); letter-spacing:-.03em; }
 .island-now { display:flex; flex-wrap:wrap; align-items:center; gap:2px 14px; margin-top:4px; font-size:13px; color:#fdecd6; }
 .island-now > * { display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:0; color:inherit; background:none; border:0; font:inherit; text-shadow:0 1px 6px #1d2a45; }
@@ -76,18 +78,23 @@
 @media (max-width:760px) { .diorama-heading { left:24px; } }
 @media (max-width:720px) {
   .diorama-look { --bar:56px; }
-  .diorama-look .topnav.with-hud { gap:6px; padding-inline:max(10px,var(--sal)) max(8px,var(--sar)); }
+  .diorama-look .topnav.with-hud { gap:6px; padding-inline:10px 8px; }
   .diorama-look .topnav.with-hud .hud-pill { min-height:44px; padding:0 8px; gap:6px; }
   .diorama-look .topnav.with-hud .hud-pill .lbl { display:none; }
   .hud-pill .dot { top:9px; left:23px; }
   .diorama-look .topnav.with-hud :is(.island-chat-trigger,.nav-menu-btn) { width:44px; height:44px; min-height:44px; padding:0; justify-content:center; }
-  .diorama-look .diorama-heading { top:calc(var(--bar) + 14px + var(--sat)); right:20px; }
+  .diorama-look .diorama-heading { top:calc(var(--bar) + 14px); right:20px; }
   .diorama-look .side:not(.open) .panel:first-child { padding:8px; }
   .diorama-look .topnav.with-hud .hud-shop { display:none; }
   .diorama-heading h1 { font-size:28px; }
   .island-now { font-size:12.5px; gap:0 12px; }
   .island-now > * { min-height:34px; }
   .island-now .season { display:none; }
-  .diorama-look .selected-card { top:calc(var(--bar) + 6px + var(--sat)); }
+  .diorama-look .selected-card { top:calc(var(--bar) + 6px); }
   body:has(.diorama-look) .island-chat-dock { top:calc(62px + var(--sat)); height:min(540px,calc(100dvh - 76px - var(--sat) - var(--sab))); }
+  /* The views in one centred row, lined up with the island panel; right above it unless the gift is waiting there. */
+  .diorama-look .side { left:14px; right:14px; }
+  .diorama-tools, .diorama-tools:has(.walk-start) { left:14px; right:14px; bottom:84px; justify-content:space-between; }
+  .diorama-tools button { flex:1 1 auto; padding-inline:6px; font-size:12px; }
+  body:has(.daily-fab) .diorama-tools { bottom:134px; }
 }

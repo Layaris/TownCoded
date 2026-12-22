@@ -469,9 +469,10 @@ export abstract class EngineCore {
     // Only known push services over HTTPS, never arbitrary URLs (no SSRF).
     if (ep.length > 1500 || !isPushEndpoint(ep)) fail(400, 'bad_subscription', 'Invalid push subscription.');
     this.tx(() => {
-      const n = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM push_subs WHERE owner_id = ?`, ownerId)!.n);
-      if (n >= 5) this.run(`DELETE FROM push_subs WHERE id = (SELECT MIN(id) FROM push_subs WHERE owner_id = ?)`, ownerId);
-      this.run(`INSERT INTO push_subs (owner_id, endpoint, created_at) VALUES (?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET owner_id = excluded.owner_id`, ownerId, ep, this.now());
+      // Five devices each: the one not heard from for longest leaves (pages confirm theirs once a day), never for a device already known.
+      const n = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM push_subs WHERE owner_id = ? AND endpoint <> ?`, ownerId, ep)!.n);
+      if (n >= 5) this.run(`DELETE FROM push_subs WHERE id = (SELECT id FROM push_subs WHERE owner_id = ? AND endpoint <> ? ORDER BY created_at, id LIMIT 1)`, ownerId, ep);
+      this.run(`INSERT INTO push_subs (owner_id, endpoint, created_at) VALUES (?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET owner_id = excluded.owner_id, created_at = excluded.created_at`, ownerId, ep, this.now());
     });
   }
 
