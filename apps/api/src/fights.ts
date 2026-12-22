@@ -1,4 +1,4 @@
-import { Fight, RULES, readMove, type FightAsk, type FightMessage, type Side, type StrollStep } from '@towncoded/shared';
+import { Fight, RULES, Sparring, masterOf, readMove, type FightAsk, type FightMessage, type PracticeLevel, type Side, type StrollStep } from '@towncoded/shared';
 import type { Contender } from './engine/fights.js';
 import { GameError } from './engine/types.js';
 
@@ -10,8 +10,13 @@ interface Ask {
 }
 interface Live {
   fight: Fight;
+  /** In a practice duel the second one is the master, who is nobody. */
   owners: [number, number];
+  practice?: { level: PracticeLevel; master: Sparring };
 }
+const NOBODY = -1;
+/** The master stays this long on the field after the last bell, then walks away. */
+const LINGER_MS = 5000;
 export interface HallDoors {
   now(): number;
   /** To every page of one human. */
@@ -22,6 +27,10 @@ export interface HallDoors {
   won(winnerOwner: number, loserOwner: number, left: boolean): void;
   /** Already on their feet on the island. */
   walking(ownerId: number): boolean;
+  /** Where the master of a practice duel is now; null when he goes. */
+  master(island: number, handle: string, at: StrollStep | null): void;
+  /** A practice duel is over: its challenge of the day is spent. */
+  practiced(ownerId: number, level: PracticeLevel, won: boolean): void;
 }
 
 /**
@@ -33,12 +42,13 @@ export class FightHall {
   private live = new Map<number, Live>();
   private refused = new Map<string, number>();
   private last = 0;
+  private leaving: { at: number; island: number; handle: string }[] = [];
 
   constructor(private readonly doors: HallDoors) {}
 
   /** Time must pass by itself only while something is going on (a timer keeps the world awake). */
   get busy(): boolean {
-    return this.live.size > 0 || this.asks.size > 0;
+    return this.live.size > 0 || this.asks.size > 0 || this.leaving.length > 0;
   }
   private of(ownerId: number): { live: Live; side: Side } | null {
     for (const live of this.live.values()) {
@@ -98,6 +108,23 @@ export class FightHall {
     return { ask: this.view(a) };
   }
 
+  /** A duel with the master, who comes to where the player is. The caller checks that today's challenge is not spent. */
+  practice(me: Contender, level: PracticeLevel, spot: { x: number; z: number } | null): void {
+    if (this.fighting(me.ownerId)) throw new GameError(409, 'fight_busy', 'You are already fighting.');
+    const now = this.doors.now();
+    for (const a of [...this.asks.values()]) if (a.from.ownerId === me.ownerId || a.to.ownerId === me.ownerId) this.close(a, 'gone');
+    const id = ++this.last;
+    const fight = new Fight(id, me.island, me.rings, me, masterOf(level, id), now, (f, e) => {
+      if (e) live.practice!.master.hear(e, this.doors.now());
+      this.doors.toIsland(me.island, { type: 'fight', f, ...(e ? { e } : {}) });
+    });
+    if (spot) for (const p of fight.who) Object.assign(p, spot);
+    const live: Live = { fight, owners: [me.ownerId, NOBODY], practice: { level, master: new Sparring(fight, 1, level, now) } };
+    this.live.set(id, live);
+    fight.arrive(1, now);
+    if (this.doors.walking(me.ownerId)) fight.arrive(0, now);
+  }
+
   /** A walking socket opened: is this human expected somewhere? */
   arrive(ownerId: number): void {
     const at = this.of(ownerId);
@@ -131,12 +158,24 @@ export class FightHall {
   tick(): void {
     const now = this.doors.now();
     for (const a of [...this.asks.values()]) if (now - a.at > RULES.fight.askMs) this.close(a, 'gone');
-    for (const l of [...this.live.values()]) this.pass(l, now);
+    for (const l of [...this.live.values()]) {
+      const at = l.practice?.master.tick(now);
+      if (at) this.doors.master(l.fight.island, l.fight.who[1].handle, at);
+      this.pass(l, now);
+    }
+    for (const m of this.leaving.filter((x) => x.at <= now)) this.doors.master(m.island, m.handle, null);
+    this.leaving = this.leaving.filter((x) => x.at > now);
   }
   private pass(l: Live, now: number) {
     l.fight.tick(now);
     if (l.fight.phase !== 'over' || !this.live.delete(l.fight.id)) return;
     const w = l.fight.end?.winner;
+    if (l.practice) {
+      this.leaving.push({ at: now + LINGER_MS, island: l.fight.island, handle: l.fight.who[1].handle });
+      // Never begun, because the page went away before the first round: today's challenge is still there.
+      if (l.fight.end?.how !== 'left' || w != null) this.doors.practiced(l.owners[0], l.practice.level, w === 0);
+      return;
+    }
     if (w != null) this.doors.won(l.owners[w], l.owners[w ? 0 : 1], l.fight.end?.how === 'left');
   }
 

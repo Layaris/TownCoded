@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { FIGHT_STYLES, RULES, fightLevel, other, type FightGain, type FightView, type Side } from '@towncoded/shared';
+import { FIGHT_STYLES, RULES, fightLevel, isMaster, other, type FightGain, type FightView, type Side } from '@towncoded/shared';
 import { useLang } from '../i18n';
 import { fightSound } from '../sfx';
 import { fightOf, hands, liveFights, myFight, onFight, press, useFights, type Live } from '../three/fights';
 import { specialOf } from '../three/fightStyles';
 import { Growth, StyleIcon, wearStyle } from './FightStyles';
+import { PracticePrize } from './Practice';
 import './fight.css';
 
 /** Names, health, energy, rounds won and the clock. The same for who fights and who watches. */
@@ -187,6 +188,7 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
   }, [opening]);
   if (over && !starting) {
     const rival = over.f.who[other(over.me)];
+    const practice = isMaster(rival.handle);
     const won = over.f.end?.winner;
     const mine = over.f.who[over.me];
     const fresh = gain && fightLevel(gain.xp) > fightLevel(gain.xp - gain.gain) ? FIGHT_STYLES[fightLevel(gain.xp) - 1] ?? null : null;
@@ -194,6 +196,7 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
       <section className="walk-card fight-card" aria-live="polite">
         <h2>{won == null ? (over.f.end?.how === 'left' ? w.off : w.draw) : won === over.me ? w.won : w.lost}</h2>
         <p>{over.f.end?.how === 'left' ? (won === over.me ? w.leftBy(rival.name) : won == null ? w.nobody : w.youLeft) : `${over.f.wins[over.me]} – ${over.f.wins[other(over.me)]} · ${rival.name}`}</p>
+        {gain?.practice && <PracticePrize gain={gain} />}
         {gain && (gain.gain > 0 ? (
           <>
             <p className="fight-gain">{w.styles.gain(gain.gain)}</p>
@@ -204,11 +207,11 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
           <p className="fight-fresh"><StyleIcon of={fresh} /><b>{w.styles.unlocked(w.styles.names[fresh])}</b>{gain?.style !== fresh && <button onClick={() => void wearStyle(mine.handle, fresh).then((g) => setGain((v) => v && { ...v, ...g }), () => undefined)}>{w.styles.wear}</button>}</p>
         )}
         <div className="row">
-          <button className="walk-gold" onClick={() => {
+          {!practice && <button className="walk-gold" onClick={() => {
             setOver(null);
             onAgain(rival.handle);
-          }}>{w.again}</button>
-          <button onClick={() => setOver(null)}>{t.walk.stroll}</button>
+          }}>{w.again}</button>}
+          <button className={practice ? 'walk-gold' : undefined} onClick={() => setOver(null)}>{t.walk.stroll}</button>
         </div>
       </section>
     );
@@ -266,11 +269,11 @@ export function FightHands({ ki, aura, help }: { ki: number; aura: string | null
   );
 }
 
-/** For everybody else on the island: who is fighting, how it goes, and a seat in the front row. */
+/** For everybody else on the island (practice is seen on the lawn, without a card): who is fighting, how it goes, and a seat in the front row. */
 export function FightWatch({ me, onFoot, watching, onWatch }: { me: string | null; onFoot: boolean; watching: boolean; onWatch: (who: [string, string] | null) => void }) {
   const { t } = useLang();
   useFights();
-  const live = liveFights().find((l) => l.f.phase !== 'wait' && !l.f.who.some((w) => w.handle === me));
+  const live = liveFights().find((l) => l.f.phase !== 'wait' && !isMaster(l.f.who[1].handle) && !l.f.who.some((w) => w.handle === me));
   const playing = onFoot && me != null && !!fightOf(me);
   useEffect(() => {
     if (!live && watching) onWatch(null);

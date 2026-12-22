@@ -24,6 +24,7 @@ import { isleAct } from './IsleCall';
 import { IsleHud, IslePanel } from './IsleHud';
 import { SkyHud, useClimb } from './SkyHud';
 import { MiniMap } from './MiniMap';
+import { MasterPanel } from './Practice';
 import { Shore, type ShoreKeys } from './Shore';
 import './walk.css';
 
@@ -183,7 +184,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   /** Hands up: in a duel, or pushing on the hill. */
   const combat = dueling || onTop;
   const challenge = useChallenge(handle);
-  const [panel, setPanel] = useState<'duel' | 'isle' | 'basket' | null>(null);
+  const [panel, setPanel] = useState<'duel' | 'isle' | 'basket' | 'master' | null>(null);
   const shore = useRef<ShoreKeys | null>(null);
   /** The rod is out: the buttons of the walk make room. */
   const [rod, setRod] = useState(false);
@@ -403,7 +404,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       if (me) me.yaw = Math.atan2(d.x - me.x, d.z - me.z);
       touch(d.use.slot, d.use.spot);
       if (d.use.what === 'arcade_cabinet') setArcade(d.use);
-    } else if (d.kind === 'cast' && !demo) shore.current?.cast();
+    } else if (d.kind === 'master') setPanel('master');
+    else if (d.kind === 'cast' && !demo) shore.current?.cast();
     else onDoor(d.kind === 'cast' ? { ...d, kind: 'fish' } : d);
     root.current?.focus({ preventScroll: true });
   };
@@ -719,7 +721,11 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       {free && panel === 'duel' && !challenge.sent && <FightPanel handle={handle} onAsk={(to) => {
         setPanel(null);
         void challenge.ask(to);
-      }} onClose={() => {
+      }} onStart={() => setPanel(null)} onClose={() => {
+        setPanel(null);
+        root.current?.focus({ preventScroll: true });
+      }} />}
+      {free && panel === 'master' && <MasterPanel handle={handle} onStart={() => setPanel(null)} onClose={() => {
         setPanel(null);
         root.current?.focus({ preventScroll: true });
       }} />}
@@ -742,11 +748,11 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         <IslandTour handle={handle} world={world} tools={tools} steering={steering} covered={covered} action={tourKey} onPlace={onPlace}
           onEnter={() => onDoor({ id: 'mine', kind: 'home', handle, x: 0, z: 0, r: 0 })} onEnd={() => onTour(false)} />
       )}
-      {free && door && panel !== 'basket' && (
+      {free && door && panel !== 'basket' && !(door.kind === 'master' && panel) && (
         <button className="walk-door walk-gold" onClick={() => enter(door)}>
           {door.kind === 'home'
             ? door.handle === handle ? w.home : w.visit(world.agents.find((a) => a.handle === door.handle)?.name ?? '')
-            : door.kind === 'cast' ? (demo ? w.fish : t.shore.cast) : door.kind === 'fish' ? w.fish : door.kind === 'garden' ? w.garden : door.kind === 'stable' ? t.stable.door : door.kind === 'omikuji' ? t.helper.omikuji : door.kind === 'sit' ? t.company.sit[door.seats?.[0]?.pose ?? 'seat'] : door.use ? t.company.use[door.use.what] : w.games}
+            : door.kind === 'cast' ? (demo ? w.fish : t.shore.cast) : door.kind === 'fish' ? w.fish : door.kind === 'garden' ? w.garden : door.kind === 'stable' ? t.stable.door : door.kind === 'master' ? t.fight.practice.door : door.kind === 'omikuji' ? t.helper.omikuji : door.kind === 'sit' ? t.company.sit[door.seats?.[0]?.pose ?? 'seat'] : door.use ? t.company.use[door.use.what] : w.games}
           <kbd>E</kbd>
         </button>
       )}

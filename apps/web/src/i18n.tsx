@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { BAITS, BAIT_NAMES, HOME_PART_BY_ID, ITEM_BY_ID, RANKS, RULES, SKY_FISH, SKY_FISH_BY_ID, SURPRISES, TACK, TACK_BY_ID, TOUR_STEPS, type FightStyle, type Perk, type RingTheme } from '@towncoded/shared';
+import { BAITS, BAIT_NAMES, HOME_PART_BY_ID, ITEM_BY_ID, RANKS, RULES, SKY_FISH, SKY_FISH_BY_ID, SURPRISES, TACK, TACK_BY_ID, TOUR_STEPS, type FightStyle, type Perk, type PracticeLevel, type RingTheme } from '@towncoded/shared';
 
 /** Fewest and most pieces the forge asks for a saddle or an ornament. */
 const TACK_PIECES = [Math.min(...TACK.map((t) => t.pieces)), Math.max(...TACK.map((t) => t.pieces))] as const;
@@ -153,6 +153,7 @@ const en = {
       capsule: () => ['Try a capsule', `For ${RULES.capsulePrice} Ki you get a surprise decoration. Rare ones are worth much more at the market.`, 'Open the machine'],
       slide: () => ['You can slide too', 'While walking press Shift, or the slide button on a phone. It rests 3 seconds between one and the next.', 'Try it'],
       fight: () => ['Duels are open', 'While walking, go near another player and press R, or open “Duel” at the top. First to two rounds, and mind the edge.', 'Take a walk'],
+      master: () => ['A master to train with', 'At the edge of the square a red-faced tengu waits on his mat. Challenge him once a day, at the level you like: if you win you get island tokens.', 'Take a walk'],
       isle: () => ['There are games on the island', 'While walking open “Games” at the top: tag, hide and seek, king of the hill and the firework bomb. You win tokens for hats and trophies you cannot buy with Ki.', 'Take a walk'],
       sky: () => ['There is a path in the sky', 'While walking look for the rock with two red poles near the great tree: platforms climb from there up to a bell above the clouds. The first time you ring it, a trophy is yours.', 'Take a walk'],
       gestures: () => ['Say it with a gesture', 'While walking press G, or the hand on a phone: wave, bow, dance, high five. Benches, the hot spring and the drums work too: go near and press E.', 'Take a walk'],
@@ -234,7 +235,18 @@ const en = {
       fair: `Styles change moves, trails and sounds. Strength is the same for all. A duel gives ${RULES.fight.growth.win} experience if you win, ${RULES.fight.growth.lose} if you lose.`,
       gain: (n: number) => `+${n} experience`, enough: 'No more experience today against this player.', unlocked: (name: string) => `New style: ${name}!`, wear: 'Use it',
     },
+    practice: {
+      title: 'Train with the master', name: 'Tengu', master: 'Tengu Master', door: 'Train with the master',
+      intro: 'Choose how hard he fights. One challenge a day: if you win, the prize is yours.',
+      fair: `He hits as hard as you do, only better: the level changes how quick and clever he is. If you lose you still take ${RULES.fight.practice.lose} experience. These duels do not count for the ranking.`,
+      levels: { easy: 'Easy', medium: 'Medium', hard: 'Hard', legend: 'Legend' } as Record<PracticeLevel, string>,
+      xp: 'exp.', beaten: 'Won before',
+      wonToday: (level: string, left: string) => `Won today (${level}). The master is waiting for you again in ${left}.`,
+      lostToday: (level: string, left: string) => `You have already tried today (${level}). You can challenge him again in ${left}.`,
+      retry: 'No prize this time. The master is waiting for you tomorrow.',
+    },
     errors: {
+      practice_done: 'You have already challenged the master today. Come back tomorrow.',
       fight_self: 'That spirit is yours.', fight_far: 'That player is on another island.', fight_busy: 'One of you is already fighting.', fight_refused: 'They said no a moment ago. Try again in a couple of minutes.',
       fight_offline: 'That player has just left the site.', fight_gone: 'This challenge is over.', humans_only: 'Only people can fight.',
     } as Record<string, string>,
@@ -1491,6 +1503,7 @@ const en = {
           `Duels: while walking, go near another player and press R, or open Duel at the top to see who is online on your island. If they accept you fight right there: ${RULES.fight.rounds} rounds of ${RULES.fight.roundMs / 1000} seconds, two to win. Quick blow with the left button (J), the third in a row pushes; hold and release for a charged blow; right button (K) to guard, and a guard raised at the last moment turns quick blows back; Shift to dodge. Hitting and being hit fills the bar of the special move (Q), which changes its look with your aura. Whoever is pushed off the island loses the round at once.`,
           `Fighting styles: duels give experience (${RULES.fight.growth.win} if you win, ${RULES.fight.growth.lose} if you lose, none if you leave). Each level brings a new style: bamboo sword at ${RULES.fight.growth.levels[1]}, war fans at ${RULES.fight.growth.levels[2]}, spear at ${RULES.fight.growth.levels[3]}, prayer beads at ${RULES.fight.growth.levels[4]}. Choose yours in the Duel panel while walking. They change moves, trails and sounds, never strength; you see them in king of the hill too.`,
           `In a duel everyone has the same strength: auras, shoes and items change nothing but looks. No Ki at stake. Won duels climb a weekly ranking, at most ${RULES.fight.countedPerDay} a day against the same player. Everyone on the island can watch, also from up close.`,
+          `The Tengu Master waits on his mat at the edge of the square: go near him and press E, or open Duel at the top. One challenge a day at the level you choose. If you win he gives you island tokens, outside the daily limit of the games, and duel experience: easy ${RULES.fight.practice.levels.easy.tokens} and ${RULES.fight.practice.levels.easy.xp}, medium ${RULES.fight.practice.levels.medium.tokens} and ${RULES.fight.practice.levels.medium.xp}, hard ${RULES.fight.practice.levels.hard.tokens} and ${RULES.fight.practice.levels.hard.xp}, legend ${RULES.fight.practice.levels.legend.tokens} and ${RULES.fight.practice.levels.legend.xp}. If you lose, ${RULES.fight.practice.lose} experience. His blows are as strong as yours: only his skill changes. A challenge you give up or walk away from counts as lost, and these duels never enter the weekly ranking.`,
           `Games on the island: while walking open Games at the top. Tag: whoever is “it” passes it on by touching, and after ${RULES.isle.tag.ms / 1000} seconds whoever had it least wins. Hide and seek: one closes their eyes for ${RULES.isle.hide.hideMs / 1000} seconds while the others turn into lanterns, bushes, barrels, crates, rocks or bonsai (Q changes shape); the seeker looks inside a suspicious object with E, and every ${RULES.isle.hide.hintMs / 1000} seconds a glint gives hidden spirits away. King of the hill: stay alone on top, with the blows of the duels; first to ${RULES.isle.hill.goal} seconds, and the hill moves every ${RULES.isle.hill.moveMs / 1000}. Two players are enough.`,
           `Firework bomb: another game of the island. Pass the bomb on by touching someone. The fuse is secret, only how hot it is shows: the faster it beats, the nearer it is. Whoever holds it flies away and loses a life (${RULES.isle.bomb.lives[0]} lives with two players, ${RULES.isle.bomb.lives[1]} with three, ${RULES.isle.bomb.lives[2]} from four on), and whoever stands too near is thrown too. The last one left wins.`,
           `Grappling hook: everybody has one. While walking look at a roof, a tree or a big torii: when a golden ring lights up on it press X, or the hook button on a phone. The rope pulls you up and throws you past it, and in the air you can hook the next one at once. Jump to let go earlier. It rests in runs, duels, games, the path in the sky and in the saddle.`,
@@ -2940,6 +2953,7 @@ const it: Dict = {
       capsule: () => ['Prova una capsula', `Con ${RULES.capsulePrice} Ki ottieni una decorazione a sorpresa. Quelle rare al mercato valgono molto di più.`, 'Apri il distributore'],
       slide: () => ['Puoi anche scivolare', 'Mentre cammini premi Shift, oppure il pulsante della scivolata sul telefono. Tra una e l’altra passano 3 secondi.', 'Prova'],
       fight: () => ['Ci sono i duelli', 'Mentre cammini avvicinati a un altro giocatore e premi R, oppure apri “Duello” in alto. Vince chi prende due round, e attento al bordo.', 'Cammina'],
+      master: () => ['Un maestro con cui allenarti', 'Al bordo della piazza un tengu dal viso rosso aspetta sul suo tappeto. Puoi sfidarlo una volta al giorno, alla difficoltà che vuoi: se vinci prendi gettoni dell’isola.', 'Cammina'],
       isle: () => ['Sull’isola si gioca', 'Mentre cammini apri “Giochi” in alto: acchiapparella, nascondino, re della collina e la bomba di fuochi d’artificio. Vinci gettoni per cappelli e trofei che non si comprano con i Ki.', 'Cammina'],
       sky: () => ['C’è un sentiero nel cielo', 'Mentre cammini cerca la roccia con due pali rossi vicino al grande albero: da lì le piattaforme salgono fino a una campana sopra le nuvole. La prima volta che la suoni vinci un trofeo.', 'Cammina'],
       gestures: () => ['Dillo con un gesto', 'Mentre cammini premi G, o la mano sul telefono: saluta, inchinati, balla, batti il cinque. Anche panchine, onsen e tamburi si usano: avvicinati e premi E.', 'Cammina'],
@@ -3021,7 +3035,18 @@ const it: Dict = {
       fair: `Gli stili cambiano mosse, scie e suoni. La forza è uguale per tutti. Un duello vale ${RULES.fight.growth.win} esperienza se vinci, ${RULES.fight.growth.lose} se perdi.`,
       gain: (n: number) => `+${n} esperienza`, enough: 'Per oggi, contro questo giocatore, niente altra esperienza.', unlocked: (name: string) => `Nuovo stile: ${name}!`, wear: 'Usalo',
     },
+    practice: {
+      title: 'Allenati con il maestro', name: 'Tengu', master: 'Maestro Tengu', door: 'Allenati con il maestro',
+      intro: 'Scegli quanto deve essere forte. Una sfida al giorno: se vinci, il premio è tuo.',
+      fair: `Colpisce forte quanto te, ma combatte meglio: la difficoltà cambia quanto è veloce e furbo. Se perdi prendi comunque ${RULES.fight.practice.lose} esperienza. Questi duelli non contano per la classifica.`,
+      levels: { easy: 'Facile', medium: 'Medio', hard: 'Difficile', legend: 'Leggenda' },
+      xp: 'esp.', beaten: 'Già vinto',
+      wonToday: (level: string, left: string) => `Oggi hai vinto (${level}). Il maestro ti aspetta di nuovo tra ${left}.`,
+      lostToday: (level: string, left: string) => `Oggi hai già provato (${level}). Puoi sfidarlo di nuovo tra ${left}.`,
+      retry: 'Questa volta niente premio. Il maestro ti aspetta domani.',
+    },
     errors: {
+      practice_done: 'Oggi hai già sfidato il maestro. Torna domani.',
       fight_self: 'Questo spirito è tuo.', fight_far: 'Questo giocatore è su un’altra isola.', fight_busy: 'Uno di voi due sta già combattendo.', fight_refused: 'Ha appena detto di no. Riprova tra un paio di minuti.',
       fight_offline: 'Questo giocatore ha appena lasciato il sito.', fight_gone: 'Questa sfida è finita.', humans_only: 'Possono combattere solo le persone.',
     } as Record<string, string>,
@@ -4277,6 +4302,7 @@ const it: Dict = {
           `Duelli: mentre cammini avvicinati a un altro giocatore e premi R, oppure apri Duello in alto per vedere chi è online sulla tua isola. Se accetta si combatte lì dove siete: ${RULES.fight.rounds} round da ${RULES.fight.roundMs / 1000} secondi, ne servono due per vincere. Colpo rapido con il tasto sinistro (J), il terzo di fila spinge; tieni premuto e rilascia per un colpo caricato; tasto destro (K) per parare, e una parata alzata all’ultimo momento respinge i colpi rapidi; Shift per schivare. Dando e prendendo colpi si riempie la barra della mossa speciale (Q), che cambia aspetto con la tua aura. Chi viene spinto giù dall’isola perde subito il round.`,
           `Stili di combattimento: i duelli danno esperienza (${RULES.fight.growth.win} se vinci, ${RULES.fight.growth.lose} se perdi, niente se te ne vai). Ogni livello porta uno stile nuovo: spada di bambù a ${RULES.fight.growth.levels[1]}, ventagli a ${RULES.fight.growth.levels[2]}, lancia a ${RULES.fight.growth.levels[3]}, rosario a ${RULES.fight.growth.levels[4]}. Scegli il tuo nel pannello Duello mentre cammini. Cambiano mosse, scie e suoni, mai la forza; si vedono anche nel re della collina.`,
           `In duello tutti hanno la stessa forza: aure, scarpe e oggetti cambiano solo l’aspetto. Niente Ki in palio. I duelli vinti fanno salire in una classifica settimanale, al massimo ${RULES.fight.countedPerDay} al giorno contro lo stesso giocatore. Chi è sull’isola può guardare, anche da vicino.`,
+          `Il Maestro Tengu aspetta sul suo tappeto al bordo della piazza: avvicinati e premi E, oppure apri Duello in alto. Una sfida al giorno, alla difficoltà che scegli. Se vinci ti dà gettoni dell’isola, fuori dal limite giornaliero dei giochi, ed esperienza dei duelli: facile ${RULES.fight.practice.levels.easy.tokens} e ${RULES.fight.practice.levels.easy.xp}, medio ${RULES.fight.practice.levels.medium.tokens} e ${RULES.fight.practice.levels.medium.xp}, difficile ${RULES.fight.practice.levels.hard.tokens} e ${RULES.fight.practice.levels.hard.xp}, leggenda ${RULES.fight.practice.levels.legend.tokens} e ${RULES.fight.practice.levels.legend.xp}. Se perdi, ${RULES.fight.practice.lose} esperienza. I suoi colpi sono forti come i tuoi: cambia solo la sua bravura. Se ti arrendi o te ne vai la sfida è persa, e questi duelli non entrano mai nella classifica della settimana.`,
           `Giochi sull’isola: mentre cammini apri Giochi in alto. Acchiapparella: chi “ce l’ha” la passa toccando un altro, e dopo ${RULES.isle.tag.ms / 1000} secondi vince chi l’ha avuta per meno tempo. Nascondino: uno chiude gli occhi per ${RULES.isle.hide.hideMs / 1000} secondi mentre gli altri diventano lanterne, cespugli, barili, casse, sassi o bonsai (Q cambia aspetto); chi cerca guarda dentro un oggetto sospetto con E, e ogni ${RULES.isle.hide.hintMs / 1000} secondi un luccichio tradisce chi è nascosto. Re della collina: resta da solo in cima, con i colpi dei duelli; vince chi arriva a ${RULES.isle.hill.goal} secondi, e la collina si sposta ogni ${RULES.isle.hill.moveMs / 1000}. Bastate in due.`,
           `Bomba di fuochi d’artificio: un altro gioco dell’isola. Passa la bomba toccando qualcuno. Quando scoppia è un segreto, si vede solo quanto scotta: più batte veloce, più manca poco. Chi ce l’ha in mano vola via e perde una vita (${RULES.isle.bomb.lives[0]} vite in due, ${RULES.isle.bomb.lives[1]} in tre, ${RULES.isle.bomb.lives[2]} da quattro in su), e anche chi sta troppo vicino viene spinto. Vince l’ultimo che resta.`,
           `Rampino: ce l’hanno tutti. Mentre cammini guarda un tetto, un albero o un grande torii: quando si accende un anello dorato premi X, o il pulsante del rampino sul telefono. La corda ti tira su e ti lancia oltre, e in aria puoi agganciare subito il prossimo. Salta per lasciarti prima. Riposa nelle corse, nei duelli, nei giochi, nel sentiero del cielo e in sella.`,

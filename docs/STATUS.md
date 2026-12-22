@@ -8,6 +8,14 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Practice against the Tengu Master** (2026-12-22, owner's request). **Migration 70** (next free: 71): table `practice` (one row per human: day
+  and level of the last challenge, won or not, hardest level won). (1) `packages/shared/src/sparring.ts`: `Sparring`, the mind of the master: it hears the
+  events of the duel and gives back steps like a page does, so `FightHall` treats it as any fighter (same strength, same rules). The levels
+  (`RULES.fight.practice.levels`) change only reaction, rest, guard, dodge, answers and pace. (2) `POST act fight` step `practice` with `level`; one a
+  day, spent only once the duel begins; giving up spends it. Prize: tokens outside the daily cap and duel experience, `lose` experience if lost. Out of the weekly
+  ranking. (3) `three/Master.tsx`, `masterShapes.ts` (tengu and mat in code), `components/Practice.tsx`; the master has a handle `~tengu-…` (`isMaster()`), never a
+  row in the database. Not on the trial island, which has no server. (4) Tests: `allenamento.test.ts`, worker `api.test.ts`. Levels tuned with
+  simulated duels only (a player who mashes keys always beats Easy, a good one wins about one in four against Legend) and never tried by real people.
 - **Grappling hook and firework bomb** (2026-12-22, owner's request). No migration. (1) Hook: `apps/web/src/three/grapple.ts` (what can be hooked:
   `anchorsOf()` takes every solid with a roof, the trees, the boughs of the great tree and the great torii; `reel()` is the pull, called by `advance()`),
   `GrappleFx.tsx` (ring on the hold, ropes, claw), key X, `.walk-hook` on touch screens, Y on the controller. Numbers in `RULES.hook`. It only

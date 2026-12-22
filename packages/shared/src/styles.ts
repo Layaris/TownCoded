@@ -1,4 +1,5 @@
 import { RULES } from './rules.js';
+import { type PracticeLevel } from './sparring.js';
 
 /**
  * Fighting styles: other ways to do the same moves, unlocked with the experience of the duels. Looks and sounds only:
@@ -22,4 +23,6 @@ export interface FightGrowth {
 export interface FightGain extends FightGrowth {
   type: 'fight_xp';
   gain: number;
+  /** It was the practice with the master. */
+  practice?: { level: PracticeLevel; won: boolean; tokens: number };
 }

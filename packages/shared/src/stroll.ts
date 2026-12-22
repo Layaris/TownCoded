@@ -62,6 +62,7 @@ export const ISLAND_SOLIDS: { x: number; z: number; r: number }[] = [
   { ...at(-112, 5.43), r: 0.9 }, // memory stone
   ...Array.from({ length: RULES.plotsPerIsland }, (_, i) => ({ ...at((i * 360) / RULES.plotsPerIsland + 15, 11.4), r: 2.3 })),
   ...[-90, 150, 210, -30, -140].map((deg) => ({ ...at(deg, 16.2), r: 2.4 })),
+  { ...at(180, 7.6), r: 1 }, // the mat of the tengu master (DOJO in sparring.ts)
 ];
 
 /** How far from the centre a gate may stand: the trees of the shore, that only the page knows, begin at 14.2. */
@@ -137,3 +138,6 @@ export function readStep(message: unknown): StrollStep | null {
     return null;
   }
 }
+
+/** How fast a spirit falls, in tiles a second each second. */
+export const GRAVITY = 17;

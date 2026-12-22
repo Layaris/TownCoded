@@ -1113,6 +1113,8 @@ export const MIGRATIONS: string[][] = [
       PRIMARY KEY (owner_id, species)
     ) WITHOUT ROWID`,
   ],
+  // 70: practice with the tengu master: the last challenge of each human (one a day) and the hardest level won.
+  [`CREATE TABLE practice (owner_id INTEGER PRIMARY KEY, day TEXT NOT NULL, level TEXT NOT NULL, won INTEGER NOT NULL, best TEXT)`],
 ];
 
 export function migrate(storage: Storage): void {

@@ -306,6 +306,39 @@ describe('worker basics', () => {
     for (const s of [viewer, chatA, chatB, walkA, walkB]) s.ws.close();
   });
 
+  it('practice with the master: one a day, only for humans, the island watches', async () => {
+    const a = await registerAndClaim('Player Dojo');
+    const open = async (path: string, headers: Record<string, string> = {}) => {
+      const res = await req(path, { headers: { upgrade: 'websocket', 'cf-connecting-ip': freshIp(), ...headers } });
+      const got: any[] = [];
+      res.webSocket!.accept();
+      res.webSocket!.addEventListener('message', (e) => got.push(JSON.parse(e.data as string)));
+      return { ws: res.webSocket!, got };
+    };
+    const act = (body: object) =>
+      req('/api/v1/session/act', { method: 'POST', json: { action: 'fight', handle: a.handle, ...body }, headers: { origin: BASE, cookie: a.session } });
+    const wait = (ms = 60) => new Promise((r) => setTimeout(r, ms));
+    const island = ((await (await req(`/api/v1/agents/${a.handle}`)).json()) as { agent?: { island?: number } }).agent?.island ?? 1;
+    const viewer = await open(`/api/v1/live?island=${island}`);
+    const chat = await open('/api/v1/chat/live', { cookie: a.session });
+    const walk = await open('/api/v1/walk/live', { cookie: a.session });
+    expect((await req('/api/v1/act', { method: 'POST', json: { action: 'fight', step: 'practice', level: 'easy' }, headers: { authorization: `Bearer ${a.token}` } })).ok).toBe(false);
+    expect((await act({ step: 'practice', level: 'god' })).status).toBe(400);
+    expect((await act({ step: 'practice', level: 'hard' })).status).toBe(201);
+    expect((await act({ step: 'practice', level: 'hard' })).status).toBe(409);
+    await wait(300);
+    const fight = viewer.got.filter((m) => m.type === 'fight').at(-1).f;
+    expect(fight).toMatchObject({ phase: 'ready', who: [{ handle: a.handle }, { name: 'Tengu' }] });
+    expect(viewer.got.some((m) => m.type === 'walk' && m.handle === fight.who[1].handle && m.at)).toBe(true);
+    walk.ws.send('{"f":"leave"}');
+    await wait();
+    expect(chat.got.find((m) => m.type === 'fight_xp')).toMatchObject({ gain: 5, practice: { level: 'hard', won: false, tokens: 0 } });
+    expect(((await (await act({ step: 'view' })).json()) as { practice: unknown }).practice).toMatchObject({ today: { level: 'hard', won: false }, best: null });
+    const again = await act({ step: 'practice', level: 'easy' });
+    expect(again.status).toBe(409);
+    for (const s of [viewer, chat, walk]) s.ws.close();
+  });
+
   it('island games: a call to who is online, two walkers, the island watches, agents stay out', async () => {
     const a = await registerAndClaim('Player Tag');
     const b = await registerAndClaim('Player Hide');
