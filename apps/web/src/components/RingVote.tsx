@@ -42,7 +42,7 @@ export function RingVote({ vote, work, me, mine: saved }: { vote: Vote; work: Is
           <button key={id} type="button" className="ring-choice" data-theme-id={id} aria-pressed={mine === id} disabled={!me} aria-busy={busy} onClick={() => void choose(id)}>
             <span className="ring-choice-art">
               <RingArt theme={id} />
-              {mine === id && <span className="ring-choice-mine">✓ {r.mine}</span>}
+              {mine === id && <span className="ring-choice-mine">✓<span> {r.mine}</span></span>}
             </span>
             <b>{r.names[id]}</b>
             <small>{r.looks[id]}</small>
