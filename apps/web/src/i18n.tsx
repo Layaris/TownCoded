@@ -258,7 +258,7 @@ const en = {
     asks: (name: string) => `${name} wants you on their shoulders`,
     asked: (name: string) => `Asked ${name}: they have ${RULES.together.carryAskMs / 1000} seconds to answer.`,
     saidNo: (name: string) => `${name} would rather not, for now.`, nobody: 'Go near someone first.',
-    climb: 'Yes, get on', getDown: 'Get down', heave: (name: string) => `Throw ${name}`, putDown: 'Put down', full: 'Too many people here right now.', standUp: 'Move to stand up',
+    climb: 'Yes, get on', getDown: 'Get down', heave: (name: string) => `Throw ${name}`, putDown: 'Put down', full: 'Every seat here is taken.', standUp: 'Move to stand up.',
     sit: { seat: 'Sit down', edge: 'Sit on the edge', soak: 'Into the hot spring' } as Record<string, string>,
     use: { taiko_drum: 'Beat the drum', arcade_cabinet: 'Play the arcade', koi_pond: 'Feed the koi', wind_chime: 'Ring the chime' } as Record<string, string>,
     arcade: {
@@ -1007,7 +1007,7 @@ const en = {
         d.game === 'lottery' ? `🎟 ${d.name} won the shrine lottery: ${d.ki} Ki!` : `🎏 ${d.name}'s carp won the race: ${d.ki} Ki!`,
       duel: (d: Record<string, unknown>) => `⚔️ ${d.from} challenges ${d.name} at ${d.game === 'rps' ? 'rock-paper-scissors' : 'dice'} for ${d.stake} Ki: answer in ⛩ Shrine games.`,
       game_night: (d: Record<string, unknown>) => `🎉 Game night in ${d.minutes} minutes: walk on the island, a surprise game with double tokens is coming.`,
-      friend_here: (d: Record<string, unknown>) => `👋 ${d.from} is walking on your island right now.`,
+      friend_here: (d: Record<string, unknown>) => `👋 ${d.name} is walking on your island right now.`,
       isle_champion: (d: Record<string, unknown>) => `👑 ${d.name} is the champion of the week in the island games and wears the crown!`,
       duel_done: (d: Record<string, unknown>) =>
         d.result === 'won' ? `⚔️ ${d.name} beat ${d.rival} and wins ${d.ki} Ki!` : d.result === 'draw' ? `⚔️ ${d.name} and ${d.rival} drew: ${d.ki} Ki back.` : `⚔️ ${d.rival} beat ${d.name} in the challenge.`,
@@ -2859,7 +2859,7 @@ const it: Dict = {
     asks: (name) => `${name} vuole salirti in spalla`,
     asked: (name) => `Chiesto a ${name}: ha ${RULES.together.carryAskMs / 1000} secondi per rispondere.`,
     saidNo: (name) => `${name} per ora preferisce di no.`, nobody: 'Prima avvicinati a qualcuno.',
-    climb: 'Sì, sali', getDown: 'Scendi', heave: (name) => `Lancia ${name}`, putDown: 'Metti giù', full: 'Adesso c’è troppa gente qui.', standUp: 'Muoviti per alzarti',
+    climb: 'Sì, sali', getDown: 'Scendi', heave: (name) => `Lancia ${name}`, putDown: 'Metti giù', full: 'Qui i posti sono tutti occupati.', standUp: 'Muoviti per alzarti.',
     sit: { seat: 'Siediti', edge: 'Siediti sul bordo', soak: 'Entra nell’onsen' } as Record<string, string>,
     use: { taiko_drum: 'Suona il tamburo', arcade_cabinet: 'Gioca al cabinato', koi_pond: 'Dai da mangiare alle koi', wind_chime: 'Fai suonare la campanella' } as Record<string, string>,
     arcade: {
@@ -3605,7 +3605,7 @@ const it: Dict = {
       game_won: (d) => (d.game === 'lottery' ? `🎟 ${d.name} ha vinto la lotteria del santuario: ${d.ki} Ki!` : `🎏 La carpa di ${d.name} ha vinto la corsa: ${d.ki} Ki!`),
       duel: (d) => `⚔️ ${d.from} sfida ${d.name} a ${d.game === 'rps' ? 'carta-sasso-forbici' : 'dadi'} per ${d.stake} Ki: rispondi in ⛩ Giochi del santuario.`,
       game_night: (d) => `🎉 Serata giochi tra ${d.minutes} minuti: cammina sull’isola, arriva un gioco a sorpresa con gettoni doppi.`,
-      friend_here: (d) => `👋 ${d.from} sta camminando sulla tua isola in questo momento.`,
+      friend_here: (d) => `👋 ${d.name} sta camminando sulla tua isola in questo momento.`,
       isle_champion: (d) => `👑 ${d.name} è campione della settimana nei giochi dell’isola e porta la corona!`,
       duel_done: (d) =>
         d.result === 'won' ? `⚔️ ${d.name} ha battuto ${d.rival} e vince ${d.ki} Ki!` : d.result === 'draw' ? `⚔️ ${d.name} e ${d.rival} hanno pareggiato: tornano ${d.ki} Ki.` : `⚔️ ${d.rival} ha battuto ${d.name} nella sfida.`,

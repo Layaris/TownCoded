@@ -275,6 +275,61 @@ describe('worker basics', () => {
     for (const s of [viewer, chatA, chatB, walkA, walkB]) s.ws.close();
   });
 
+  it('company on foot: gestures, high fives, a ride on the shoulders, a friend who hears about it', async () => {
+    const a = await registerAndClaim('Walker One');
+    const b = await registerAndClaim('Walker Two');
+    const open = async (path: string, headers: Record<string, string> = {}) => {
+      const res = await req(path, { headers: { upgrade: 'websocket', 'cf-connecting-ip': freshIp(), ...headers } });
+      const got: any[] = [];
+      res.webSocket!.accept();
+      res.webSocket!.addEventListener('message', (e) => got.push(JSON.parse(e.data as string)));
+      return { ws: res.webSocket!, got };
+    };
+    const act = (who: typeof a, body: object) => req('/api/v1/session/act', { method: 'POST', json: { handle: who.handle, ...body }, headers: { origin: BASE, cookie: who.session } });
+    const wait = (ms = 60) => new Promise((r) => setTimeout(r, ms));
+    const island = ((await (await req(`/api/v1/agents/${a.handle}`)).json()) as { agent?: { island?: number } }).agent?.island ?? 1;
+    expect((await req('/api/v1/session/follow', { method: 'POST', json: { handle: a.handle }, headers: { origin: BASE, cookie: b.session } })).ok).toBe(true);
+    const viewer = await open(`/api/v1/live?island=${island}`);
+    const chatA = await open('/api/v1/chat/live', { cookie: a.session });
+    const chatB = await open('/api/v1/chat/live', { cookie: b.session });
+    const walkA = await open('/api/v1/walk/live', { cookie: a.session });
+    walkA.ws.send('[0,800,0,0]');
+    await wait();
+    expect(chatB.got.find((m) => m.type === 'friend_here')).toMatchObject({ handle: a.handle, name: 'Walker One', island });
+    expect(chatA.got.some((m) => m.type === 'friend_here')).toBe(false);
+    const walkB = await open('/api/v1/walk/live', { cookie: b.session });
+    walkB.ws.send('[150,800,0,0]');
+    walkA.ws.send('{"p":"dance"}');
+    walkA.ws.send('{"p":"fly"}');
+    walkA.ws.send('{"u":[3,1]}');
+    walkA.ws.send('{"p":"five"}');
+    await wait();
+    walkB.ws.send('{"p":"five"}');
+    await wait();
+    const seen = (type: string) => viewer.got.filter((m) => m.type === type);
+    expect(seen('pose').map((m) => m.pose)).toEqual(['dance', 'five']);
+    expect(seen('use')).toEqual([{ type: 'use', handle: a.handle, at: [3, 1] }]);
+    expect(seen('five')).toEqual([{ type: 'five', who: [a.handle, b.handle] }]);
+    walkA.ws.send(`{"c":"ask","to":"${b.handle}"}`);
+    await wait();
+    expect(chatB.got.find((m) => m.type === 'carry_ask')).toMatchObject({ from: { handle: a.handle, name: 'Walker One' } });
+    walkB.ws.send('{"c":"yes"}');
+    await wait();
+    expect(seen('carry').at(-1)).toEqual({ type: 'carry', by: b.handle, who: a.handle, how: 'up' });
+    // Whoever opens the page now knows it too.
+    const late = await open(`/api/v1/live?island=${island}`);
+    await wait();
+    expect(late.got.find((m) => m.type === 'carry')).toMatchObject({ how: 'up', who: a.handle });
+    walkA.ws.send('{"c":"throw","a":0}');
+    await wait();
+    expect(seen('carry')).toHaveLength(1);
+    walkB.ws.send('{"c":"throw","a":157}');
+    await wait();
+    expect(seen('carry').at(-1)).toMatchObject({ how: 'throw', who: a.handle });
+    expect((await act(a, { action: 'isle', step: 'arcade', slot: 0, spot: 0 })).status).toBe(404);
+    for (const s of [viewer, late, chatA, chatB, walkA, walkB]) s.ws.close();
+  });
+
   it('join.md?tool= adds the guided-setup note only for known tools, and never echoes unknown text', async () => {
     const guided = await (await req('/join.md?tool=codex')).text();
     expect(guided).toContain('## Guided setup');
