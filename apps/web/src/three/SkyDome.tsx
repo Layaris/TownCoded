@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { SkyLight } from './skyLight';
+import { noiseTexture } from './townLight';
 import { seeded } from './voxel';
 
 const vertexShader = `
@@ -90,7 +91,24 @@ function place(out: THREE.Vector3, turn: number, height: number, down: number, c
 // Clouds with a body: four of them sculpted once in a picture, light from two sides, placed as one instanced mesh.
 
 const W = 192, H = 112;
-/** Red: lit from the left. Green: lit from the right. Blue: how thick. Alpha: where the cloud is. */
+/** Twice the mean of the neighbours, along and across. */
+function blurred(from: Float32Array, reach: number): Float32Array {
+  let a = from;
+  for (const [step, many, lines, jump] of [[1, W, H, W], [W, H, W, 1], [1, W, H, W], [W, H, W, 1]] as const) {
+    const b = new Float32Array(a.length);
+    for (let line = 0; line < lines; line++) for (let i = 0; i < many; i++) {
+      let sum = 0;
+      for (let k = -reach; k <= reach; k++) sum += a[line * jump + Math.min(many - 1, Math.max(0, i + k)) * step]!;
+      b[line * jump + i * step] = sum / (reach * 2 + 1);
+    }
+    a = b;
+  }
+  return a;
+}
+/**
+ * Red: lit from the left. Green: lit from the right. Blue: how thick. Alpha: how far inside the cloud we are, a slope so gentle that
+ * no step shows when one point of the picture covers forty pixels of a night sky: the shader finds the edge and tears it into wisps.
+ */
 function cloudAtlas(): THREE.DataTexture {
   const data = new Uint8Array(W * 2 * H * 2 * 4);
   for (let variant = 0; variant < 4; variant++) {
@@ -120,7 +138,8 @@ function cloudAtlas(): THREE.DataTexture {
       }
       height[py * W + px] = h;
     }
-    const at = (x: number, y: number) => height[THREE.MathUtils.clamp(y, 0, H - 1) * W + THREE.MathUtils.clamp(x, 0, W - 1)]!;
+    const soft = blurred(height, 3), round = blurred(height, 1);
+    const at = (x: number, y: number) => round[THREE.MathUtils.clamp(y, 0, H - 1) * W + THREE.MathUtils.clamp(x, 0, W - 1)]!;
     const ox = (variant % 2) * W, oy = (variant >> 1) * H;
     for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
       const h = at(px, py);
@@ -133,7 +152,7 @@ function cloudAtlas(): THREE.DataTexture {
       data[k] = 255 * lit(-1);
       data[k + 1] = 255 * lit(1);
       data[k + 2] = 255 * Math.min(1, h * 2.2);
-      data[k + 3] = 255 * THREE.MathUtils.smoothstep(h, .015, .17 + .14 * (1 - base)) * border;
+      data[k + 3] = 255 * Math.min(1, soft[py * W + px]! * (1.5 + 1.3 * base)) * border;
     }
   }
   const atlas = new THREE.DataTexture(data, W * 2, H * 2);
@@ -168,18 +187,23 @@ const cloudVertex = `
   }
 `;
 const cloudFragment = `
-  uniform sampler2D shapes; uniform vec3 lit, shade, haze, sun; uniform float side, back;
+  uniform sampler2D shapes, grain; uniform vec3 lit, shade, haze, sun; uniform float side, back, clock;
   varying vec2 at; varying vec3 vCloud; varying float vMirror, vSolid, vDeep;
   void main() {
-    vec4 form = texture2D(shapes, at);
-    if (form.a < .01) discard;
+    // Between two points of the picture the value turns gently, without the corners of plain blending.
+    vec2 size = vec2(${W * 2}., ${H * 2}.), p = at * size + .5, i = floor(p), f = p - i;
+    vec4 form = mix(texture2D(shapes, at), texture2D(shapes, (i + f * f * (3. - 2. * f) - .5) / size), .5);
+    vec2 q = at * vec2(3.4, 2.) + vCloud.xz * .013;
+    float wisp = texture2D(grain, q * .8 + clock * .0011).r * .5 + texture2D(grain, q * 1.9 - clock * .0017).g * .32 + texture2D(grain, q * 5.3).g * .18;
+    float body = smoothstep(.10, .62, form.a + (wisp - .5) * .72 * (1. - form.a) * smoothstep(0., .16, form.a));
+    if (body < .004) discard;
     float across = side * vMirror;
     float light = mix(form.r, form.g, across * .5 + .5);
-    vec3 color = mix(shade, lit, smoothstep(.12, .86, light));
+    vec3 color = mix(shade, lit, smoothstep(.12, .86, light + (wisp - .5) * .22));
     // Against the light the thin edges glow.
     color += sun * back * (1. - form.b) * .55;
     color = mix(color, haze, 1. - exp(-vDeep * .0042));
-    gl_FragColor = vec4(color, form.a * vSolid);
+    gl_FragColor = vec4(color, body * vSolid);
     #include <colorspace_fragment>
   }
 `;
@@ -225,7 +249,7 @@ export function CloudBanks({ seed, light, night, spread = 1, lite = false, still
     const material = new THREE.ShaderMaterial({
       vertexShader: cloudVertex, fragmentShader: cloudFragment, transparent: true, depthWrite: false,
       uniforms: {
-        shapes: { value: atlas }, clock: { value: 0 }, side: { value: 0 }, back: { value: 0 },
+        shapes: { value: atlas }, grain: { value: noiseTexture() }, clock: { value: 0 }, side: { value: 0 }, back: { value: 0 },
         lit: { value: light.cloud.clone() }, shade: { value: light.cloudShade.clone() }, haze: { value: light.horizon.clone() }, sun: { value: light.key.clone() },
       },
     });
