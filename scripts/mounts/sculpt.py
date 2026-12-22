@@ -469,7 +469,7 @@ def _grouped(parts):
     """Eyes, lids, teeth: one mesh for each material, to draw less. What is worn stays apart: the game shows it or not."""
     out, by = [], {}
     for p in parts:
-        if p['name'] in ('saddle', 'bells', 'banner', 'flag'):
+        if p['name'] in ('saddle', 'bells', 'banner', 'flag', 'fringe'):
             out.append(p)
         else:
             by.setdefault(p['material'], []).append(p)
