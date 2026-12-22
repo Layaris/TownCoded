@@ -30,11 +30,11 @@ const part = (name: string) => `${graphicsAssets}/spiriti/${name}.glb`;
 export function spiritFiles(agent: AgentView): { role: Role; url: string }[] {
   const { hair, beard } = agent.look;
   const files: { role: Role; url: string }[] = [
-    { role: 'base', url: part('base') },
-    { role: 'outfit', url: part(`outfit-${OUTFITS.has(agent.outfit ?? '') ? agent.outfit : 'haori'}`) },
+    { role: 'base', url: part('base-2') },
+    { role: 'outfit', url: part(`outfit-${OUTFITS.has(agent.outfit ?? '') ? agent.outfit : 'haori'}-2`) },
   ];
-  if (hair !== 'bald') files.push({ role: 'hair', url: part(`hair-${hair}`) });
-  if (beard !== 'none') files.push({ role: 'beard', url: part(`beard-${beard}`) });
+  if (hair !== 'bald') files.push({ role: 'hair', url: part(`hair-${hair}-2`) });
+  if (beard !== 'none') files.push({ role: 'beard', url: part(`beard-${beard}-2`) });
   const charm = agent.level === 0 ? graphicAsset('extra/ofuda') : null;
   if (charm) files.push({ role: 'charm', url: charm });
   return files;
@@ -42,6 +42,8 @@ export function spiritFiles(agent: AgentView): { role: Role; url: string }[] {
 
 export interface SpiritShape {
   geometry: THREE.BufferGeometry;
+  /** The same vertices with fewer triangles: for who is far, and for who is very far. */
+  lighter: [THREE.BufferGeometry, THREE.BufferGeometry];
   /** Textured or see-through pieces, each on its bone. */
   kept: { geometry: THREE.BufferGeometry; material: THREE.Material; bone: BoneName }[];
 }
@@ -63,8 +65,17 @@ export function spiritShape(agent: AgentView, files: readonly { role: Role; scen
   const kept: SpiritShape['kept'] = [];
   for (const { role, scene } of files) {
     scene.updateMatrixWorld(true);
+    // The lighter copies of a file (scripts/spirits/pack.mjs) are other triangles on the same vertices.
+    const lights = new Map<unknown, THREE.BufferAttribute[]>();
     scene.traverse((node) => {
-      if (!(node instanceof THREE.Mesh) || Array.isArray(node.material)) return;
+      const far = node instanceof THREE.Mesh && Number(node.userData.far);
+      if (!far) return;
+      const { position } = (node as THREE.Mesh).geometry.attributes, list = lights.get(position) ?? [];
+      list[far - 1] = (node as THREE.Mesh).geometry.index!;
+      lights.set(position, list);
+    });
+    scene.traverse((node) => {
+      if (!(node instanceof THREE.Mesh) || Array.isArray(node.material) || node.userData.far) return;
       if (role === 'charm') {
         const name = String(node.userData.name ?? node.name);
         if (!/Ofuda/.test(name.replace('Testa Ofuda', ''))) return;
@@ -74,6 +85,7 @@ export function spiritShape(agent: AgentView, files: readonly { role: Role; scen
         return;
       }
       const piece = sculpted(node.geometry, (node.material as THREE.Material).name, press);
+      piece.userData.far = lights.get(node.geometry.attributes.position)?.map((i) => i.array);
       pieces.push(piece);
       if (role === 'outfit') cloth.push(piece);
     });
@@ -91,10 +103,45 @@ export function spiritShape(agent: AgentView, files: readonly { role: Role; scen
   const seal = rankSeal(agent);
   if (seal) pieces.push(...seal);
   const geometry = mergeGeometries(pieces)!;
+  const far = ([0, 1] as const).map((k) => pieces.map((p) => (p.userData.far as ArrayLike<number>[] | undefined)?.[k] ?? melted(p, GRAIN[k])));
+  const starts: number[] = [];
+  pieces.reduce((n, p) => (starts.push(n), n + p.attributes.position!.count), 0);
   for (const piece of pieces) piece.dispose();
   // Arms, hair and skirts leave the shape they were sculpted in: one generous ball.
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 2.1);
-  return { geometry, kept };
+  const lighter = far.map((lists) => {
+    const g = new THREE.BufferGeometry(), index = new Uint32Array(lists.reduce((n, l) => n + l.length, 0));
+    let at = 0;
+    lists.forEach((list, i) => { for (let k = 0; k < list.length; k++) index[at++] = list[k]! + starts[i]!; });
+    for (const [name, a] of Object.entries(geometry.attributes)) g.setAttribute(name, a);
+    g.setIndex(new THREE.BufferAttribute(index, 1));
+    g.boundingSphere = geometry.boundingSphere;
+    return g;
+  }) as SpiritShape['lighter'];
+  return { geometry, lighter, kept };
+}
+
+/** What melts together in the pieces that bring no lighter copy: clothes, hats, things in the hand. */
+const GRAIN = [0.055, 0.11] as const;
+function melted(g: THREE.BufferGeometry, cell: number): ArrayLike<number> {
+  const p = g.attributes.position!, n = g.attributes.normal!, c = g.attributes.paint!, index = g.index!;
+  if (index.count < 900) return index.array;
+  const tint = (v: number) => Math.min(3, Math.floor(Math.sqrt(Math.max(0, v)) * 4));
+  const first = new Map<number, number>(), owner = new Uint32Array(p.count);
+  for (let v = 0; v < p.count; v++) {
+    let key = ((Math.floor(p.getX(v) / cell) + 128) * 256 + Math.floor(p.getY(v) / cell) + 128) * 256 + Math.floor(p.getZ(v) / cell) + 128;
+    // Not two sides of a cloth, nor two colours.
+    key = key * 512 + (n.getX(v) > 0 ? 1 : 0) + (n.getY(v) > 0 ? 2 : 0) + (n.getZ(v) > 0 ? 4 : 0) + (tint(c.getX(v)) + tint(c.getY(v)) * 4 + tint(c.getZ(v)) * 16) * 8;
+    const own = first.get(key);
+    if (own === undefined) first.set(key, v);
+    owner[v] = own ?? v;
+  }
+  const kept: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const a = owner[index.getX(i)]!, b = owner[index.getX(i + 1)]!, d = owner[index.getX(i + 2)]!;
+    if (a !== b && b !== d && a !== d) kept.push(a, b, d);
+  }
+  return kept.length ? kept : index.array;
 }
 
 const TAILS = new Set([BONE_NAMES.indexOf('tailL'), BONE_NAMES.indexOf('tailR')]);
@@ -126,8 +173,15 @@ function sculpted(source: THREE.BufferGeometry, kindName: string, press: ReturnT
     a.normal.set([n.getX(i), n.getY(i), n.getZ(i)], i * 3);
     // Tones of hair and skin are stored halved, so they can go above one.
     const k = mul ? 2 : 1;
-    a.paint.set([c.getX(i) * k * (mul?.r ?? 1), c.getY(i) * k * (mul?.g ?? 1), c.getZ(i) * k * (mul?.b ?? 1), 0.8], i * 4);
-    a.mark.set([kind, c.getW(i), 0, 0], i * 4);
+    if (hair) {
+      // Tone, how far along the lock and across it: the single hairs are drawn from these (spiritPaint.ts).
+      const t = c.getX(i) * 2;
+      a.paint.set([t * hairTone.r, t * hairTone.g, t * hairTone.b, 0.8], i * 4);
+      a.mark.set([kind, c.getW(i), c.getZ(i) * 2, c.getY(i) * 2], i * 4);
+    } else {
+      a.paint.set([c.getX(i) * k * (mul?.r ?? 1), c.getY(i) * k * (mul?.g ?? 1), c.getZ(i) * k * (mul?.b ?? 1), 0.8], i * 4);
+      a.mark.set([kind, c.getW(i), 0, 0], i * 4);
+    }
     a.flow.set([f.getX(i) / 512, f.getY(i) / 512, f.getZ(i) / 512, f.getW(i) / 512], i * 4);
     a.skinIndex.set([j.getX(i), j.getY(i), j.getZ(i), j.getW(i)], i * 4);
     a.skinWeight.set([w.getX(i), w.getY(i), w.getZ(i), w.getW(i)], i * 4);
