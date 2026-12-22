@@ -4,6 +4,7 @@ import { StrictMode, Suspense, useEffect, useMemo, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { enableMeshopt } from '../three/gltf';
 import * as THREE from 'three';
 import { DEFAULT_LOOK, ITEM_BY_ID, type AgentView, type MountKind, type MountStage, type PlotView, type Shape } from '@towncoded/shared';
 import { Mount, isMount, type MountHandle } from '../three/Mount';
@@ -46,7 +47,7 @@ function spirit(): AgentView {
 }
 
 function Model({ url }: { url: string }) {
-  const gltf = useLoader(GLTFLoader, url);
+  const gltf = useLoader(GLTFLoader, url, enableMeshopt);
   return <primitive object={gltf.scene} />;
 }
 

@@ -203,6 +203,13 @@ function keepMeshes(pieces: { geometry: THREE.BufferGeometry; matrix: THREE.Matr
   const groups = new Map<THREE.Material, Map<string, THREE.BufferGeometry[]>>();
   for (const { geometry, matrix, material } of pieces) {
     const model = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+    // Compressed positions are small numbers between -1 and 1: moved in place they would be cut off.
+    const at = model.attributes.position!;
+    if (at.normalized) {
+      const free = new Float32Array(at.count * 3);
+      for (let i = 0; i < at.count; i++) point.fromBufferAttribute(at, i).toArray(free, i * 3);
+      model.setAttribute('position', new THREE.BufferAttribute(free, 3));
+    }
     model.applyMatrix4(matrix);
     const kinds = groups.get(material) ?? new Map<string, THREE.BufferGeometry[]>();
     groups.set(material, kinds);

@@ -31,7 +31,7 @@ const PLACES = {
 };
 /** Pieces of the land and small things around, each with the file it comes from. */
 const LAND = {
-  'ambiente/plaza_sakura': 'Grande ciliegio della piazza', 'ambiente/snow_pine-v2': 'Pino innevato', 'ambiente/snow_rowan': 'Albero tondo d’inverno', 'ambiente/maple_autumn-v2': 'Acero d’autunno', 'ambiente/home_islet-v2': 'Isolotto volante della casa',
+  'ambiente/plaza_sakura-v2': 'Grande ciliegio della piazza', 'ambiente/snow_pine-v3': 'Pino innevato', 'ambiente/snow_rowan-v2': 'Albero tondo d’inverno', 'ambiente/maple_autumn-v3': 'Acero d’autunno', 'ambiente/home_islet-v2': 'Isolotto volante della casa',
   'ambiente/home_islet_stone-v2': 'Pietra sospesa dell’isolotto', 'ambiente/sky_islet': 'Isola lontana nel cielo', 'ambiente/island_ring_2': 'Secondo anello di terra', 'ambiente/island_ring_3': 'Terzo anello di terra', 'ambiente/ascension_crystal': 'Cristallo dell’ascensione',
   'ambiente/plot_fence': 'Recinto del terreno', 'ambiente/plot_sign': 'Cartello con il nome', 'ambiente/clan_banner': 'Stendardo del clan', 'ambiente/delivery_parcel': 'Pacco da consegnare', 'ambiente/work_terminal': 'Terminale dello spirito al lavoro',
   'ambiente/stone_stairs': 'Scale di pietra', 'ambiente/wood_bench': 'Panchina', 'extra/ofuda': 'Spirito di carta, primo grado',

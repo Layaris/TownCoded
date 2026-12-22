@@ -16,7 +16,7 @@ import { roofMaterials } from './RoofSnow';
 
 export { GraphicAsset } from './GraphicAssetBoundary';
 
-const bark = new Set(['#694355', '#784559', '#774656']);
+const bark = new Set(['bark']);
 
 const flames = new Set(['stone-lantern-flame', 'twin-lantern-paper']);
 

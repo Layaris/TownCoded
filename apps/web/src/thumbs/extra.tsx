@@ -28,6 +28,8 @@ const center = new THREE.Vector3();
 
 function Glb({ path }: { path: string }) {
   const { scene } = useLoader(GLTFLoader, `${graphicsAssets}/${path}.glb`, enableMeshopt);
+  // The great tree wears its winter only in winter.
+  useMemo(() => scene.traverse((o) => { if (o.name.startsWith('plaza-frost')) o.visible = false; }), [scene]);
   return <primitive object={scene} />;
 }
 

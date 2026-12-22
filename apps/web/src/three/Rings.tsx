@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { enableMeshopt } from './gltf';
 import * as THREE from 'three';
 import { RING_TINT, type RingTheme, type SeasonTheme } from '@towncoded/shared';
 import { makePaint, painted } from './painted';
@@ -44,7 +45,7 @@ function RingFallback({ ring, season }: { ring: number; season: SeasonTheme | Ri
 }
 
 function RingModel({ url, winter, theme, ring }: { url: string; winter: boolean; theme: RingTheme | null; ring: number }) {
-  const { scene } = useLoader(GLTFLoader, url);
+  const { scene } = useLoader(GLTFLoader, url, enableMeshopt);
   const model = useMemo(() => {
     const object = painted(scene, { key: `ring|${winter}`, layer: () => winter ? 'roof' : 'paint' }).clone(true);
     const snowy: THREE.Material[] = [];
