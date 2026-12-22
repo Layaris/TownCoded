@@ -10,6 +10,7 @@ import { Angling } from './angling.js';
 import { AbyssHall } from './abyss.js';
 import { sha256Hex } from './engine/util.js';
 import { open, safeKey, seal } from './keySafe.js';
+import { RESTING, dayLimit } from './limits.js';
 import { RateLimiter } from './ratelimit.js';
 import { envVapid, makeVapidKeys, sendPing, type VapidKeys } from './push.js';
 
@@ -593,8 +594,11 @@ export class World extends DurableObject<Env> {
       await this.scheduleBroadcast();
       return result;
     } catch (e) {
-      await this.scheduleBroadcast();
+      // Without it a failed save of the news would hide the real answer.
+      await this.scheduleBroadcast().catch(() => undefined);
       if (e instanceof GameError) return { status: e.status, body: { error: e.code, message: e.message } };
+      const limit = dayLimit(e);
+      if (limit) return { status: 503, body: { ...RESTING, limit } };
       console.error('world call failed', op, e);
       // Count server errors (operation name only, never the request), for the admin console.
       try {

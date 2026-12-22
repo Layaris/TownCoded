@@ -1,3 +1,4 @@
+import { RESTING, dayLimit, faultOf, toMidnight } from './limits.js';
 import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import type { Weather } from '@towncoded/shared';
@@ -445,8 +446,13 @@ app.get('/auth/github/callback', async (c) => {
 app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
 
 app.onError((err, c) => {
+  const limit = dayLimit(err);
+  if (limit) {
+    c.header('Retry-After', String(toMidnight(Date.now())));
+    return c.json({ ...RESTING, limit }, 503);
+  }
   console.error('unhandled', err);
-  return c.json({ error: 'internal', message: 'Something went wrong.' }, 500);
+  return c.json({ error: 'internal', message: 'Something went wrong.', fault: faultOf(err) }, 500);
 });
 
 async function verifyTurnstile(secret: string, token: string, ip: string): Promise<boolean> {
