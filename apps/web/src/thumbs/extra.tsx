@@ -16,6 +16,7 @@ import * as models from '../three/models';
 import * as master from '../three/masterShapes';
 import { Mount, mountWear, type MountHandle } from '../three/Mount';
 import { stillRide } from '../three/mountMotion';
+import { takeAfar } from '../three/painted';
 import * as ring from '../three/ringShapes';
 import * as shore from '../three/shoreShapes';
 import * as sky from '../three/skyShapes';
@@ -29,6 +30,7 @@ const center = new THREE.Vector3();
 
 function Glb({ path }: { path: string }) {
   const { scene } = useLoader(GLTFLoader, `${graphicsAssets}/${path}.glb`, enableMeshopt);
+  takeAfar(scene);
   // The great tree wears its winter only in winter.
   useMemo(() => scene.traverse((o) => { if (o.name.startsWith('plaza-frost')) o.visible = false; }), [scene]);
   return <primitive object={scene} />;

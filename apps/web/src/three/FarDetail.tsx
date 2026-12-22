@@ -109,7 +109,10 @@ export function coarsen(geometry: THREE.BufferGeometry, cell: number, kin?: (ver
 const details = new WeakMap<THREE.BufferGeometry, Detail>();
 function detailOf(full: THREE.BufferGeometry): Detail {
   const cell = grain(full) * 2;
-  const far = coarsen(full, cell);
+  return pairDetail(full, coarsen(full, cell), cell);
+}
+/** A model that brings its own coarse copy (scripts/places). `cell`: the size of the details that the copy has lost. */
+export function pairDetail(full: THREE.BufferGeometry, far: THREE.BufferGeometry | null, cell: number): Detail {
   const detail: Detail = { full, far, cell };
   details.set(full, detail);
   if (far) {
