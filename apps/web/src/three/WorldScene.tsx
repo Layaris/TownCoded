@@ -32,6 +32,8 @@ import { useReducedMotion } from './useReducedMotion';
 import { MapFocus } from './MapFocus';
 import { EveningSpirits } from './EveningSpirits';
 import { IslandFallback } from './IslandFallback';
+import { FarDetail } from './FarDetail';
+import { FramePace } from './FramePace';
 import { GraphicAsset } from './GraphicAssetBoundary';
 
 export type IslandView = 'panorama' | 'houses';
@@ -181,9 +183,12 @@ export function WorldScene(props: SceneProps) {
         dpr={lite ? 1 : [1, lightweight ? 1.40 : 1.75]}
         camera={{ fov: 38, position: props.mode === 'preview' ? [34, 20, 34] : [30, 24, 30], near: 0.5, far: 600 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
-        frameloop={props.paused || hidden || stillFlight ? 'never' : 'always'}
+        frameloop="never"
         onPointerMissed={() => props.onSelect?.(null)}
       >
+        <FramePace paused={!!props.paused || hidden || !!stillFlight} smooth={props.quality === 'high'} lightweight={lightweight} shadows={!lite}
+          busy={!!(props.walk || props.watch || props.skyView)} stir={`${props.selected}|${props.framing?.view}|${props.landmark?.x}:${props.landmark?.z}`} />
+        <FarDetail />
         <Suspense fallback={null}>
           {!hidden && !props.paused && props.mode==='full' && <FrameMeter lite={lite} onSlow={lite || props.quality==='high'?undefined:setSlow}/>}
           <SceneContent {...props} lightweight={lightweight} />

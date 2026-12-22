@@ -28,6 +28,17 @@ Si misura con `node scripts/island-weight.mjs` (server locale acceso e isola rie
    (è il motivo per cui la pioggia era ferma).
 9. Non chiamare mai `dispose()` su `paintMaterial()` o sulle geometrie di `painted()`: sono condivise.
 
+## Cosa succede da solo
+
+- **Modelli lontani** (`FarDetail.tsx`): ogni mesh pesante riceve una copia con meno triangoli, usata solo quando i dettagli tolti
+  sarebbero più piccoli di circa un pixel. Non serve fare niente, basta una `Mesh` normale con `position` e `normal` (niente `InstancedMesh`).
+- **Ritmo dei fotogrammi** (`FramePace.tsx`): il Canvas dell'isola usa `frameloop="never"` ed è `FramePace` a disegnare. Piena fluidità mentre
+  si tocca, si cammina o si guarda qualcuno; a riposo 60 al secondo, 30 sul telefono. Una cosa nuova che muove la telecamera da sola va
+  aggiunta a `busy` o a `stir` in `WorldScene.tsx`. Le ombre si aggiornano 30 volte al secondo (20 sul telefono), non a ogni fotogramma.
+- **Caricamento** (`GraphicAppear.tsx`): dentro la scena usa `SoftGraphic` e non `GraphicAsset`. Il posto resta vuoto, poi il modello cresce dal
+  terreno; i cubi compaiono solo se il modello è rotto o ci mette più di 5 secondi.
+- **Sul telefono** chi si muove (spiriti, animali) usa `ContactShadow` al posto dell'ombra vera.
+
 ## Riempire un'isola in locale
 
 ```bash

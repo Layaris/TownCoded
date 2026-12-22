@@ -15,6 +15,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-leggera',
+    date: '2026-12-22',
+    en: {
+      title: 'A lighter island',
+      items: [
+        'The island looks the same and asks much less of your phone or computer: fewer stutters, and less battery while you just watch it.',
+        'No more cubes while it loads: homes, trees and spirits grow out of the ground when they are ready.',
+        'New crystals around the grown islands, and a soft light under them. The familiar graveyard is now lit by a full moon.',
+        'Tidier pages: profile, games, clans and market, and the chat button no longer covers what you are reading.',
+      ],
+    },
+    it: {
+      title: 'Un’isola più leggera',
+      items: [
+        'L’isola è bella come prima ma chiede molto meno al telefono e al computer: meno scatti, e meno batteria quando la guardi soltanto.',
+        'Niente più cubi mentre si carica: case, alberi e spiriti crescono dal terreno quando sono pronti.',
+        'Cristalli nuovi attorno alle isole cresciute, con una luce morbida sotto. Il cimitero dei famigli ora è illuminato dalla luna piena.',
+        'Pagine più ordinate: profilo, giochi, clan e mercato, e il pulsante della chat non copre più quello che leggi.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-pioggia',
     date: '2026-12-22',
     en: { title: 'The rain falls again', items: ['Rain and storms were frozen in the air: now the drops fall and the puddles ripple. With “reduce motion” on, rain, snow and petals fall slowly instead of standing still.'] },

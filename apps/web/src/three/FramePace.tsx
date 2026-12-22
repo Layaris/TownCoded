@@ -1,0 +1,68 @@
+import { useEffect, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+
+/** After this long without a touch the island is only being watched. */
+const REST_MS = 4000;
+
+/**
+ * Draws the island at the pace it needs, because every frame costs battery. While someone moves it, it is as smooth as
+ * the screen allows (60 a second on phones); left alone it goes on at 60, or 30 on phones. `smooth` never slows down.
+ * The Canvas must use frameloop="never".
+ */
+export function FramePace({ paused, smooth, lightweight, busy, shadows, stir }: {
+  paused: boolean; smooth: boolean; lightweight: boolean;
+  /** Walking, watching or flying: always at full pace. */
+  busy: boolean;
+  shadows: boolean;
+  /** Changes whenever the camera starts to move on its own. */
+  stir: string;
+}) {
+  const advance = useThree((s) => s.advance);
+  const clock = useThree((s) => s.clock);
+  const gl = useThree((s) => s.gl);
+  const touched = useRef(0);
+  useEffect(() => { touched.current = performance.now(); }, [stir, busy]);
+  useEffect(() => {
+    const touch = () => { touched.current = performance.now(); };
+    const kinds = ['pointerdown', 'pointermove', 'wheel', 'touchmove', 'keydown'];
+    const options = { passive: true, capture: true };
+    kinds.forEach((kind) => window.addEventListener(kind, touch, options));
+    return () => kinds.forEach((kind) => window.removeEventListener(kind, touch, options));
+  }, []);
+  useEffect(() => {
+    if (paused) return;
+    let frame = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      const resting = !busy && now - touched.current > REST_MS;
+      const gap = smooth ? 0 : lightweight ? 1000 / (resting ? 30 : 60) : resting ? 1000 / 60 : 0;
+      // Screens tick at their own rate: a frame slightly early is better than a skipped one.
+      if (now - last < gap * .65) return;
+      const dt = last ? Math.min(.25, (now - last) / 1000) : 1 / 60;
+      last = now;
+      advance(clock.elapsedTime + dt);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [paused, smooth, lightweight, busy, advance, clock]);
+
+  // Shadows are up to half of the drawing: thirty times a second is enough for them, and twenty on phones, where
+  // spirits and pets have a contact shadow instead.
+  const since = useRef(1);
+  useEffect(() => {
+    if (!shadows || smooth) return;
+    const map = gl.shadowMap;
+    map.autoUpdate = false;
+    map.needsUpdate = true;
+    return () => { map.autoUpdate = true; };
+  }, [gl, shadows, smooth]);
+  useFrame((_, dt) => {
+    if (gl.shadowMap.autoUpdate) return;
+    since.current += dt;
+    if (since.current < (lightweight ? .045 : .028)) return;
+    since.current = 0;
+    gl.shadowMap.needsUpdate = true;
+  });
+  return null;
+}

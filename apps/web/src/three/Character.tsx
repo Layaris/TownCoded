@@ -24,7 +24,8 @@ import { V, glowMaterial, glowTexture } from './voxel';
 import { Vox } from './Vox';
 import { detailedGraphics } from './graphics';
 import { OfudaRig } from './OfudaRig';
-import { GraphicAsset } from './GraphicAsset';
+import { ContactShadow } from './ContactShadow';
+import { SoftGraphic } from './GraphicAppear';
 import { AuraTrail } from './AuraTrail';
 
 const EMOTE_ICON: Record<string, string> = {
@@ -72,17 +73,8 @@ export interface CharacterProps {
 /** Tall hats push the crown and the name up. */
 const HAT_LIFT: Readonly<Record<string, number>> = { kasa: 0.2, halo: 0.18, cat_ears: 0.08, oni_horns: 0.12, isle_frog: 0.12, isle_daruma: 0.5, isle_lantern: 0.52, isle_kabuto: 0.24 };
 const tmp = new THREE.Vector3();
-let contactMaterial: THREE.MeshBasicMaterial | undefined;
-const contactGeometry = new THREE.PlaneGeometry(1.36, 1.50);
 const tapGeometry = new THREE.CapsuleGeometry(.61, .78, 4, 9);
 const tapMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-
-function groundShadowMaterial() {
-  return contactMaterial ??= new THREE.MeshBasicMaterial({
-    color: '#273a39', opacity: .39, transparent: true, map: glowTexture(),
-    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, toneMapped: false,
-  });
-}
 
 export function Character({ agent, rising, pose, delivery, onDelivered, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, compactLabel = false, now, preview, inside = false, contactShadow = false }: CharacterProps) {
   const [hovered, setHovered] = useState(false);
@@ -404,9 +396,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
   const nameAt = (sleeping ? 1.0 : 2.15 + tall + (sign === 'oni' ? 0.72 : sign ? 0.32 : 0)) + labelLift;
   return (
     <group ref={group} name={'spirit:' + agent.handle}>
-      {contactShadow && <mesh name="Spirit contact shadow" position={[0, .009, sleeping ? -.39 : 0]}
-        rotation={[-Math.PI / 2, 0, 0]} geometry={contactGeometry} material={groundShadowMaterial()}
-        raycast={() => {}} dispose={null} />}
+      {contactShadow && <ContactShadow width={1.36} depth={1.5} z={sleeping ? -.39 : 0} />}
       {onSelect && <mesh name="Spirit tap target" visible={false} geometry={tapGeometry} material={tapMaterial} dispose={null}
         position={[0, sleeping ? .56 : 1.03, sleeping ? -.34 : 0]} scale={sleeping ? [1.05, .53, 1.37] : [1, 1, 1]}
         raycast={function (this: THREE.Mesh, raycaster, hits) {
@@ -427,9 +417,9 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         }} />}
       <group ref={body}>
         {detailedGraphics ? (
-          <GraphicAsset key={lookKey + '|' + agent.accessory} fallback={legacyRig}>
+          <SoftGraphic key={lookKey + '|' + agent.accessory} fallback={legacyRig}>
             <OfudaRig expression={pose && pose !== 'idle' ? pose : sleeping ? 'sleep' : emote} walking={walking} agent={agent} armL={armL} armR={armR} legL={legL} legR={legR} style={style} holdL={holdL} holdR={holdR} castShadow={!contactShadow} />
-          </GraphicAsset>
+          </SoftGraphic>
         ) : legacyRig}
         {sign && !sleeping && <HeadSign key={sign} kind={sign} y={(sign === 'oni' ? 2.32 : 1.93) + tall} />}
         {!isArmed && <Gadget id={agent.gadget} open={umbrella} closed={furled} preview={preview} />}
