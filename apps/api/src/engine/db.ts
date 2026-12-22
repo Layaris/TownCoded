@@ -1083,6 +1083,19 @@ export const MIGRATIONS: string[][] = [
     ) WITHOUT ROWID`,
     `CREATE INDEX climbs_board ON climbs (week, island, ms)`,
   ],
+  // 67: mounts (an egg while `egg` tasks are missing), what they wear, what was made at the forge, and the runs in the saddle.
+  [
+    `CREATE TABLE mounts (
+      agent_id INTEGER NOT NULL, kind TEXT NOT NULL, egg INTEGER NOT NULL, minutes INTEGER NOT NULL DEFAULT 0,
+      saddle TEXT, bells INTEGER NOT NULL DEFAULT 0, banner INTEGER NOT NULL DEFAULT 0, got_at INTEGER NOT NULL, hatched_at INTEGER,
+      PRIMARY KEY (agent_id, kind)
+    ) WITHOUT ROWID`,
+    `ALTER TABLE owners ADD COLUMN tack TEXT NOT NULL DEFAULT '[]'`,
+    `CREATE TABLE rides (
+      day TEXT NOT NULL, island INTEGER NOT NULL, agent_id INTEGER NOT NULL, ms INTEGER NOT NULL, trace TEXT NOT NULL, at INTEGER NOT NULL,
+      PRIMARY KEY (day, island, agent_id)
+    ) WITHOUT ROWID`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

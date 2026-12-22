@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RULES, landOf, polar, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
-import { FAIR_Z, MEMORY_STONE, RINGS, WORK_PLACES, plotToWorld, ringSpot, treeSpots, workPlace } from './layout';
+import { FAIR_Z, MEMORY_STONE, RINGS, WORK_PLACES, plotToWorld, ringSpot, stableLocal, treeSpots, workPlace } from './layout';
 import type { Walk } from './walkers';
 import { restDoors, usableDoors, type Seat } from './places';
 
@@ -27,6 +27,7 @@ export function solidsOf(world: WorldSnapshot): Solid[] {
     const at = plotToWorld(p.slot, 0, -1.1);
     out.push({ x: at.x, z: at.z, r: HOME_R[Math.min(p.home, 4)]!, h: HOME_H[Math.min(p.home, 4)]! });
   }
+  for (const { at } of stablesOf(world)) out.push({ x: at.x, z: at.z, r: 1.25, h: 2.3 });
   for (const id of island.completed) {
     const r = WORK_R[id];
     if (r) out.push({ x: WORK_PLACES[id]!.x, z: WORK_PLACES[id]!.z, r, h: r > 1 ? 3.6 : undefined });
@@ -40,13 +41,24 @@ export function solidsOf(world: WorldSnapshot): Solid[] {
   return out;
 }
 
+/** The stables on the island: behind the homes of who has a mount or an egg. */
+export function stablesOf(world: WorldSnapshot) {
+  const seed = `isle-${world.island.id}`;
+  return world.plots.flatMap((p) => {
+    const who = world.agents.find((a) => a.ownerTag === p.ownerTag && a.status !== 'visitor' && (a.steed || a.egg));
+    if (!who) return [];
+    const [lx, lz] = stableLocal(p.slot, seed);
+    return [{ who, slot: p.slot, at: plotToWorld(p.slot, lx, lz), front: plotToWorld(p.slot, lx, lz + 1.7) }];
+  });
+}
+
 /** Is there land under this point? The first ring has the same jagged shore that is drawn. */
 export const landUnder = (world: WorldSnapshot) => landOf(world.island.id, world.island.rings ?? 0);
 
 /** Places that open something when the spirit stands near them. */
 export interface Door {
   id: string;
-  kind: 'home' | 'games' | 'fish' | 'omikuji' | 'garden' | 'sit' | 'use';
+  kind: 'home' | 'games' | 'fish' | 'omikuji' | 'garden' | 'stable' | 'sit' | 'use';
   /** Whose home it is. */
   handle?: string;
   x: number;
@@ -76,6 +88,8 @@ export function doorsOf(world: WorldSnapshot, me?: string): Door[] {
       doors.push({ id: 'garden', kind: 'garden', x: bed.x, z: bed.z, r: 1.6 });
     }
   }
+  const mine = stablesOf(world).find((s) => s.who.handle === me);
+  if (mine) doors.push({ id: 'stable', kind: 'stable', x: mine.front.x, z: mine.front.z, r: 1.5 });
   for (const id of ['shrine', 'arcade_hall'])
     if (world.island.completed.includes(id)) doors.push({ id, kind: 'games', x: WORK_PLACES[id]!.x, z: WORK_PLACES[id]!.z, r: 3.1 });
   doors.push(...restDoors(world), ...usableDoors(world));
@@ -92,6 +106,8 @@ export interface Run {
   start: number;
   next: number;
   trace: number[];
+  /** The run in the saddle. */
+  ride?: boolean;
 }
 
 export interface Steering {
@@ -159,6 +175,12 @@ const JUMP = 6.6;
 const ABYSS = -16;
 
 export interface Body extends Walk {
+  /** In the saddle of something that runs on the ground: like walking, not like the cloud. */
+  paws?: boolean;
+  /** Slides left before the wait counts (the fox dashes twice). */
+  again?: number;
+  /** Seconds of ice left past the shore (the snow lion). */
+  ice?: number;
   vx: number;
   vz: number;
   vy: number;
@@ -221,9 +243,14 @@ const LOW = 1.6;
 /** A jump a little too late or too early still counts, over the platforms (seconds). */
 const GRACE = 0.11;
 
+/** On the flying cloud, which holds on to the edge and picks up who falls. */
+const hovers = (b: Body) => !!b.cloud && !b.paws;
+
 /** Starts a slide where the human pushes, or straight ahead. False while in the air or still resting from the last one. */
-export function startSlide(b: Body, wish: { x: number; z: number }): boolean {
-  if (!b.grounded || b.cloud || (b.rest ?? 0) > 0) return false;
+export function startSlide(b: Body, wish: { x: number; z: number }, dashes = 1): boolean {
+  const waiting = (b.rest ?? 0) > 0;
+  if (!b.grounded || hovers(b) || (waiting && !b.again)) return false;
+  b.again = waiting ? b.again! - 1 : dashes - 1;
   if (Math.hypot(wish.x, wish.z) > 0.1) b.yaw = Math.atan2(wish.x, wish.z);
   b.slide = RULES.stroll.slide.seconds;
   b.rest = RULES.stroll.slide.cooldown;
@@ -279,7 +306,7 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
   // Crouched (or at the end of the cloud's range), the spirit holds on to the edge: it slides along it or stops, but never steps off.
   const { on } = b;
   const holds = on ? (x: number, z: number) => over(on, { x, z }) : land;
-  if ((b.crouch || b.cloud) && !hurt && b.grounded && !holds(b.x, b.z) && holds(from.x, from.z)) {
+  if ((b.crouch || hovers(b)) && !hurt && b.grounded && !holds(b.x, b.z) && holds(from.x, from.z)) {
     if (holds(b.x, from.z)) [b.z, b.vz] = [from.z, 0];
     else if (holds(from.x, b.z)) [b.x, b.vx] = [from.x, 0];
     else [b.x, b.z, b.vx, b.vz] = [from.x, from.z, 0, 0];
@@ -309,7 +336,7 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
     b.grounded = false;
     if (sky) b.late = GRACE;
   }
-  if (b.cloud && b.y < -0.05) {
+  if (hovers(b) && b.y < -0.05) {
     // Called during a fall: the cloud picks the spirit up.
     b.vy = 0;
     b.y = Math.min(0, b.y + CLIMB * dt);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { PerspectiveCamera } from 'three';
-import { strollGear } from '@towncoded/shared';
+import { isMountKind, strollGear } from '@towncoded/shared';
 import { advance, type Body } from './walkGround';
 import type { Walk } from './walkers';
 
@@ -40,6 +40,7 @@ export function FittingDrive({ drive, fitting, worn }: { drive: RefObject<Walk |
     const riding = !!worn.mount;
     const gear = strollGear(worn, riding);
     b.cloud = riding && fitting.walk;
+    b.paws = isMountKind(worn.mount);
     b.lift = true;
     if (fitting.walk && !riding && (wait.current -= dt) <= 0) {
       wait.current = EVERY;
@@ -61,11 +62,12 @@ export function FittingDrive({ drive, fitting, worn }: { drive: RefObject<Walk |
     drive.current = fitting.walk || !b.grounded || b.speed > 0.05 ? b : null;
     // Room above the head for the jumps.
     if (camera instanceof PerspectiveCamera) {
-      const zoom = fitting.walk || drive.current ? 0.74 : 1;
+      // A whole mount does not fit where a spirit does.
+      const zoom = worn.mount === 'dragon_sky' ? 0.58 : isMountKind(worn.mount) ? 0.66 : fitting.walk || drive.current ? 0.74 : 1;
       if (Math.abs(camera.zoom - zoom) > 0.002) {
         camera.zoom += (zoom - camera.zoom) * Math.min(1, dt * 5);
         // The floor goes down with it: what flies up stays in the picture.
-        camera.setViewOffset(size.width, size.height, 0, -size.height * 0.17 * ((1 - camera.zoom) / 0.26), size.width, size.height);
+        camera.setViewOffset(size.width, size.height, 0, -size.height * (b.paws ? 0.08 : 0.17 * ((1 - camera.zoom) / 0.26)), size.width, size.height);
         camera.updateProjectionMatrix();
       }
     }

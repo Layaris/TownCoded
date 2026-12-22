@@ -45,6 +45,9 @@ export function useSfx(): [boolean, () => void] {
   ];
 }
 
+/** Where a sound made elsewhere plays: null when sounds are off, or too far to be heard. */
+export const stageFor = (near = 1) => (near < 0.05 || !sfxOn() ? null : audio());
+
 function audio(): AudioContext | null {
   try {
     ctx ??= new AudioContext();
@@ -55,7 +58,7 @@ function audio(): AudioContext | null {
   }
 }
 
-function tone(a: AudioContext, freq: number, at: number, dur: number, gain: number, type: OscillatorType = 'triangle', slideTo?: number) {
+export function tone(a: BaseAudioContext, freq: number, at: number, dur: number, gain: number, type: OscillatorType = 'triangle', slideTo?: number) {
   const o = a.createOscillator();
   const g = a.createGain();
   o.type = type;
@@ -69,7 +72,7 @@ function tone(a: AudioContext, freq: number, at: number, dur: number, gain: numb
   o.stop(at + dur + 0.05);
 }
 
-function noise(a: AudioContext, at: number, dur: number, gain: number, from: number, to: number) {
+export function noise(a: BaseAudioContext, at: number, dur: number, gain: number, from: number, to: number) {
   if (!noiseBuf) {
     noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate);
     const d = noiseBuf.getChannelData(0);
