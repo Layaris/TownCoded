@@ -372,10 +372,10 @@ if (kind < .5) {
   float side_ = abs(vMark.z * 2.0 - 1.0);
   // Each ends where it likes, those at the sides sooner; near its end it gets thin and lets see what is behind.
   float ends_ = 1.02 - .24 * hash1(one + 3.0) * hash1(one + 3.0) - .16 * side_ * side_ * hash1(one + 7.0);
-  float thin = mix(.62, .16, smoothstep(ends_ - .42, ends_, v)) - .10 * side_ * smoothstep(.1, .5, v);
+  float thin = mix(.62, .16, smoothstep(ends_ - .28, ends_, v)) - .10 * side_ * smoothstep(.1, .5, v);
   float alone = abs(fract(n) - .5);
   float there = clamp((thin - alone) / max(px, .02) + .5, 0.0, 1.0) * step(v, ends_) * step(hash1(one + 11.0) * .16 * step(.001, v), v);
-  diffuseColor.a = mix(1.0 - smoothstep(.95, 1.0, v), there, fine * max(smoothstep(.45, .72, v), step(v, .14)));
+  diffuseColor.a = mix(1.0 - smoothstep(.95, 1.0, v), there, fine * max(smoothstep(.58, .78, v), step(v, .14)));
   if (diffuseColor.a < .12) discard;
   // Tones: broad bands, single hairs, a few lighter ones.
   float broad = hairNoise(vec2(n * .22, v * 1.3)) - .5, near_ = hash1(one) - .5;

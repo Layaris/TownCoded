@@ -42,6 +42,12 @@ def volume(P, crown=.075, side=.055, back=.03):
     return crown * np.clip(d[:, 1], 0, 1) ** 1.8 + side * np.abs(d[:, 0]) ** 2 * smooth(-.75, .1, d[:, 1]) + back * np.clip(-d[:, 2], 0, 1) ** 2 * smooth(-.8, -.1, d[:, 1])
 
 
+def there_and_back(n, times):
+    """Hairs counted across a wide sheet: the file holds only -64 to 64, so they are counted up and down."""
+    k = np.arange(n) / (n - 1) * times
+    return 120 * np.abs((k + 1) % 2 - 1) - 60
+
+
 class Hair:
     def __init__(self, name, seed=3, kind='hair-'):
         self.part = Part(kind + name + '-2')
@@ -109,8 +115,12 @@ class Hair:
         return out, unit(nor)
 
     def clear(self, P, N, x=.39, top=1.90, wide=9):
-        """Without the locks that would cross the face."""
-        bad = ((np.abs(P[:, :, 0]) < x) & (P[:, :, 2] > .15) & (P[:, :, 1] < top)).any(1) | (np.abs(P[:, :, 0]).max(1) > wide)
+        """Without the locks that would cross the face; from `wide` on they are pressed towards the head, still in their order."""
+        bad = ((np.abs(P[:, :, 0]) < x) & (P[:, :, 2] > .15) & (P[:, :, 1] < top)).any(1)
+        x = np.abs(P[:, :, 0])
+        over = np.maximum(x - wide, 0)
+        P = P.copy()
+        P[:, :, 0] = np.sign(P[:, :, 0]) * (x - over * .4 - np.maximum(over - .06, 0) * .45)
         return P[~bad], N[~bad]
 
     def whorl(self, n, near=(5, 26), skip=50, jitter=.4):
@@ -214,7 +224,7 @@ class Hair:
         for i in range(len(P)):
             self.lock(P[i], w[i] * self.r.uniform(.72, 1.28), out=N[i], tone=tone[i], n=n, waves=waves(i) if waves else None, **k)
 
-    def scalp(self, line, lift=.010, tone=.55, comb=None, rows=18, n=60, soft=8, room=None):
+    def scalp(self, line, lift=.010, tone=.55, comb=None, rows=18, n=61, soft=8, room=None):
         """The hair right on the skull, under the locks: at the hairline it thins out hair by hair."""
         phi = np.linspace(-180, 180, n)
         lo = line(np.abs(phi)) - soft
@@ -235,7 +245,7 @@ class Hair:
         full = np.repeat((90 - lo)[None], rows, 0).reshape(-1)
         along = np.clip(1 - (full - span) / 26, .30, 1)
         ring = np.repeat(np.sin(np.radians(90 - (90 + (lo.mean() - 90) * S)))[:, None], n, 1).reshape(-1)
-        x = np.tile(np.linspace(-60, 60, n), rows)  # the file holds -64 to 64
+        x = np.tile(there_and_back(n, 3), rows)
         self._add(V, sheet(G, False)[:, ::-1], N, np.full(len(V), tone), along, np.full(len(V), .5), F, x, [self._skip(rows, n, k, s, False)[:, ::-1] for k, s in ((9, 2), (6, 4))])
 
     def finish(self, skin):
@@ -392,7 +402,7 @@ def hair_messy():
             return unit(c + np.cross(unit(P - CENTER), c) * bend + np.array([0, -.35, 0]) + r * .10)
         P, N = h.trace(phi, th, np.full(count, 1.35), comb, lift=lift * h.r.uniform(.8, 1.3, count), weight=.25, inertia=3.2, hold=1.2)
         P, N = h.cut(P, N, end)
-        ok = (np.abs(P[:, -1, 0]) > .36) | (P[:, -1, 2] < .15)
+        ok = (np.abs(P[:, -1, 0]) > .40) | (P[:, -1, 2] < .15)
         P, N, r2 = P[ok], N[ok], r2[ok]
         count = len(P)
         P = h.clump(P, 3.0, .72, 1.5)
@@ -401,7 +411,7 @@ def hair_messy():
         o = unit((P - CENTER) * [1, .25, 1])
         P = P + smooth(.62, 1.05, s) * (o * .080 * out * h.r.uniform(.3, 1.3, (count, 1, 1)) + np.array([0, .030 * out, 0]) + r2[:, None] * .012)
         h.locks(P, N, w, tone=tone, n=13, root=.35, fat=.46, sharp=1.25, high=.26, lean=.50, even=1.0)
-    fringe(h, row(h, lambda x: 1.885 - .22 * np.clip(-x + .05, 0, 1) ** 1.2 - .30 * np.clip(x - .15, 0, 1) + .02 * np.sin(x * 25), (13, 11), .39, .028), root=(24, 70), spread=20, w=.052, lift=.056, puff=.045, swoop=.16, clump=.70, fat=.42, sharp=1.25, high=.28)
+    fringe(h, row(h, lambda x: 1.885 - .22 * np.clip(-x + .05, 0, 1) ** 1.2 - .30 * np.clip(x - .15, 0, 1) + .02 * np.sin(x * 25), (14, 12), .44, .028), root=(24, 70), spread=20, w=.052, lift=.056, puff=.045, swoop=.16, clump=.70, fat=.42, sharp=1.25, high=.28)
     sideburns(h, 1.66, .13, .028)
     return h.finish(HEAD)
 
@@ -436,7 +446,7 @@ def hair_bob():
         r = h.r.normal(0, 1, (count, 3))
         end = np.interp(np.abs(((a + 180) % 360) - 180), [42, 90, 180], [1.385, 1.40, 1.42]) + h.r.normal(0, .010, count)
         P, N = h.trace(phi, th, np.full(count, 1.75), lambda P, s: unit(comb(P, s) + r * .03), lift=lift * h.r.uniform(.85, 1.15, count), weight=.6, inertia=4.0, hold=.42, hang=hang, rise=.08)
-        P, N = h.clear(*h.cut(P, N, end), wide=.572)
+        P, N = h.clear(*h.cut(P, N, end), x=.42, wide=.53)
         h.locks(h.clump(P, 3.2, .35, 2.4), N, .062, tone=tone, n=16, **{**STRAIGHT, 'fat': .78, 'sharp': 2.6, 'tip': .10})
     fringe(h, row(h, lambda x: 1.850 - .55 * max(abs(x) - .27, 0), (17, 14), .435, .010), root=(0, 74), spread=40, w=.054, lift=.044, puff=.014, clump=.40, high=.20)
     return h.finish(HEAD)
@@ -648,7 +658,7 @@ def jaw(h, lift, tone=.72, edge=EDGE, wide=84, low=-76, rows=9, n=45):
     G = np.array([on_skull(way(phi, top + (end - top) * k), .002 + lift * min(1, k * 5) * (1 - k ** 4)) for k in S])
     F = unit(np.gradient(G, axis=0)).reshape(-1, 3)
     V = G.reshape(-1, 3)
-    h._add(V, sheet(G, False)[:, ::-1], slope(V, SKULL.Q), np.full(len(V), tone), np.repeat(np.interp(S, [0, .12, .3, 1], [1, .78, .45, .45]), n), np.full(len(V), .5), F, np.tile(np.linspace(-60, 60, n), rows))
+    h._add(V, sheet(G, False)[:, ::-1], slope(V, SKULL.Q), np.full(len(V), tone), np.repeat(np.interp(S, [0, .12, .3, 1], [1, .78, .45, .45]), n), np.full(len(V), .5), F, np.tile(there_and_back(n, 2), rows))
 
 
 def beard(h, count, long, w, lift, edge=EDGE, wide=84, low=-66, n=8, clump=.5, inn=.35):
