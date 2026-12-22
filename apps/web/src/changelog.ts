@@ -15,6 +15,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-comodita',
+    date: '2026-12-22',
+    en: {
+      title: 'Controller, map and trying things on',
+      items: [
+        'You can walk, play and fight with a controller, on a computer and on a phone. Connect it and press Menu to see the controls.',
+        'While you walk there is a small map in the corner: your home, your friends, who is on foot and the lanterns of the run. Tap it or press M to make it bigger, or hide it.',
+        'In the shop “Try it on” shows each item on your spirit while it walks and jumps: the umbrella glides, the fan jumps twice, the shoes run.',
+      ],
+    },
+    it: {
+      title: 'Controller, mappa e prova addosso',
+      items: [
+        'Puoi camminare, giocare e combattere con un controller, su computer e su telefono. Collegalo e premi Menu per vedere i comandi.',
+        'Mentre cammini c’è una piccola mappa nell’angolo: casa tua, i tuoi amici, chi è a piedi e le lanterne della corsa. Toccala o premi M per ingrandirla, oppure nascondila.',
+        'Nel negozio “Prova addosso” ti fa vedere ogni oggetto sul tuo spirito mentre cammina e salta: l’ombrello plana, il ventaglio salta due volte, le scarpe corrono.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-stili',
     date: '2026-12-22',
     en: {

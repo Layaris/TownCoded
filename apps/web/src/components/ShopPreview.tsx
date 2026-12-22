@@ -5,17 +5,25 @@ import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import { Modal } from './Modal';
 import { DECOR_SPOTS } from '../three/models';
+import { useReducedMotion } from '../three/useReducedMotion';
+import './fitting.css';
 
 const Avatar = lazy(() => import('../three/AvatarStage').then((m) => ({ default: m.AvatarStage })));
 const Garden = lazy(() => import('../three/GardenPreview').then((m) => ({ default: m.GardenPreview })));
 
-export function ShopPreview({ item, agent, close }: { item: string; agent: AgentView; close: () => void }) {
+/** `list`: the items of the shelf it was opened from, to try one after the other. */
+export function ShopPreview({ item, agent, close, list = [], onPick }: { item: string; agent: AgentView; close: () => void; list?: string[]; onPick?: (id: string) => void }) {
   const { t, lang } = useLang();
   const def = ITEM_BY_ID.get(item)!;
   const { theme } = useTheme();
   const effect = def.slot === 'aura' || def.slot === 'trail';
   const [night, setNight] = useState(theme === 'dark');
   const [compare, setCompare] = useState(false);
+  const calm = useReducedMotion();
+  const [walk, setWalk] = useState(!calm);
+  const [jump, setJump] = useState(0);
+  const at = list.indexOf(item);
+  const step = (by: number) => onPick?.(list[(at + by + list.length) % list.length]!);
   const home = def.slot === 'home';
   const garden = home || def.slot === 'decor' || def.slot === 'pet';
   const [world, setWorld] = useState<WorldSnapshot | null>(null);
@@ -43,9 +51,24 @@ export function ShopPreview({ item, agent, close }: { item: string; agent: Agent
   const plot = world?.plots.find((p) => p.ownerTag === agent.ownerTag);
   return (
     <Modal title={def.name[lang]} onClose={close}>
-      <button className="btn small" aria-pressed={compare} onClick={()=>setCompare(!compare)}>
-        {compare ? def.name[lang] : t.vive.compare}
-      </button>
+      <div className="fitting-bar">
+        {list.length > 1 && onPick && (
+          <span>
+            <button className="btn small" aria-label={t.fitting.back} title={t.fitting.back} onClick={() => step(-1)}>‹</button>
+            <small>{at + 1}/{list.length}</small>
+            <button className="btn small" aria-label={t.fitting.next} title={t.fitting.next} onClick={() => step(1)}>›</button>
+          </span>
+        )}
+        <button className="btn small" aria-pressed={compare} onClick={()=>setCompare(!compare)}>
+          {compare ? def.name[lang] : t.vive.compare}
+        </button>
+        {!garden && (
+          <span>
+            <button className="btn small" aria-pressed={walk} onClick={() => setWalk(!walk)}>{walk ? t.fitting.stand : t.fitting.walk}</button>
+            <button className="btn small primary" onClick={() => setJump(jump + 1)}>{t.walk.jump}</button>
+          </span>
+        )}
+      </div>
       <Suspense fallback={<p>{t.common.loading}</p>}>
         <div className={effect ? 'effect-preview' : 'shop-preview-stage'} data-light={effect && night ? 'night' : 'day'}>
           {effect && (
@@ -73,6 +96,7 @@ export function ShopPreview({ item, agent, close }: { item: string; agent: Agent
               mount={!compare && def.slot === 'mount' ? item : null}
               effectStudio={effect}
               night={effect && night}
+              fitting={{ walk, jump }}
             />
           ) : world && plot ? (
             <Garden

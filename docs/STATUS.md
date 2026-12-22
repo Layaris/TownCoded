@@ -8,6 +8,13 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Controller, small map, trying on** (2026-12-22, ideas 15-17 approved by the owner). No migration, web only. (1) `components/gamepad.ts`
+  (`usePad`): the sticks write in `Steering`, each button sends the key it stands for (`FREE`, `HANDS`), so a new walking key only
+  needs a line there and one in `walk.pad`. The cross lights the buttons on screen, A presses. `html[data-pad]` hides the thumb
+  buttons until a finger, the mouse or a key is used. (2) `components/MiniMap.tsx`: canvas drawn 15 times a second from `walkers`,
+  `doorsOf`, the plots; no requests. Up is where the view looks. It tells nothing during hide and seek and is hidden in duels. Features that
+  want to be on it add to `mapMarks` (`three/mapMarks.ts`) and take themselves off. (3) `three/FittingDrive.tsx`: the shop preview
+  walks and jumps with the real `advance()` and `strollGear()`; `Character` takes `drive`. Tests: `walk.test.ts`.
 - **Fighting styles and new sounds** (2026-12-22, the owner's choice among PROPOSALS.md). **Migration 64** (next free: 65):
   `fight_xp` and `fight_style` on `owners`, filled from the duels already kept in `fights`. (1) `packages/shared/src/styles.ts`: five
   styles (`fists`, `bokken`, `fan`, `spear`, `beads`), one per level; experience and levels in `RULES.fight.growth`. **Looks and

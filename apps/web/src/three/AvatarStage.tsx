@@ -11,15 +11,18 @@ import { LacquerPlinth } from './LacquerPlinth';
 import { AtelierCloth } from './AtelierCloth';
 import { PreviewLighting } from './PreviewLighting';
 import { useReducedMotion } from './useReducedMotion';
+import { FittingDrive, type Fitting } from './FittingDrive';
 import { Vox } from './Vox';
+import type { Walk } from './walkers';
 import { GraphicAsset } from './GraphicAssetBoundary';
 import { PortraitFallback } from './PreviewFallback';
 
 const portraitCenter = new THREE.Vector3();
 
 /** Shared portrait for the spirit, appearance editor and clothing previews. */
-export function AvatarStage({ tailor, stitch, look, outfit = null, head = null, accessory = null, aura = null, trail = null, shoes = null, charm = null, gadget = null, mount = null, level = 1, name, effectStudio = false, night: lighting }: { tailor?: boolean; stitch?: AgentView['stitch']; look: Look; outfit?: string | null; head?: string | null; accessory?: string | null; aura?: string | null; trail?: string | null; shoes?: string | null; charm?: string | null; gadget?: string | null; mount?: string | null; level?: number; name?: string; effectStudio?: boolean; night?: boolean }) {
+export function AvatarStage({ tailor, stitch, look, outfit = null, head = null, accessory = null, aura = null, trail = null, shoes = null, charm = null, gadget = null, mount = null, level = 1, name, effectStudio = false, night: lighting, fitting }: { tailor?: boolean; stitch?: AgentView['stitch']; look: Look; outfit?: string | null; head?: string | null; accessory?: string | null; aura?: string | null; trail?: string | null; shoes?: string | null; charm?: string | null; gadget?: string | null; mount?: string | null; level?: number; name?: string; effectStudio?: boolean; night?: boolean; /** The spirit walks and jumps with what it wears. */ fitting?: Fitting }) {
   const { theme } = useTheme();
+  const drive = useRef<Walk | null>(null);
   const night = lighting ?? theme === 'dark';
   const framedEffect = Boolean(aura || trail || effectStudio);
   const agent = useMemo<AgentView>(
@@ -66,14 +69,15 @@ export function AvatarStage({ tailor, stitch, look, outfit = null, head = null, 
   return (
     <GraphicAsset fallback={<PortraitFallback look={look} name={name} />}>
       <Canvas style={tailor ? { borderRadius: 12, contain: 'inline-size' } : undefined} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} gl={{ preserveDrawingBuffer: true }} camera={{ fov: 26, position: tailor && detailedGraphics ? [.48,.42,4.63] : framedEffect ? [2.4, 1.76, 8.4] : detailedGraphics ? [2.16, 1.62, 7.65] : [0, 1.5, 8.2] }} onCreated={({ camera }) => camera.lookAt(0, 0.35, 0)}>
-        {framedEffect && <EffectFit />}
+        {framedEffect && !fitting && <EffectFit />}
+        {fitting && <FittingDrive drive={drive} fitting={fitting} worn={agent} />}
         <Suspense fallback={null}>
           {detailedGraphics ? (
             <>
               {tailor && <AtelierCloth night={night} stitch={stitch}/>}
               <PreviewLighting shadows night={framedEffect && night} />
               <group position={[0, -.75, 0]}>
-                <Character agent={agent} target={portraitCenter} showLabel={false} now={0} preview />
+                <Character agent={agent} target={portraitCenter} showLabel={false} now={0} preview drive={fitting && drive} />
                 {effectStudio ? <AuraPreviewPedestal night={night} /> : <LacquerPlinth />}
               </group>
               <OrbitControls target={[0, .23, 0]} enablePan={false} enableZoom={false}
@@ -85,7 +89,7 @@ export function AvatarStage({ tailor, stitch, look, outfit = null, head = null, 
               <directionalLight position={[3, 6, 4]} intensity={1.6} castShadow
                 shadow-mapSize={[1024, 1024]} shadow-normalBias={.018} shadow-bias={-.0002} />
               <Turntable>
-                <Character agent={agent} target={portraitCenter} showLabel={false} now={0} preview />
+                <Character agent={agent} target={portraitCenter} showLabel={false} now={0} preview drive={fitting && drive} />
                 <Vox
                   model="pedestal"
                   parts={() => [
