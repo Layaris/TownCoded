@@ -93,6 +93,16 @@ function tried(what: 'walk' | 'slide', act: GuideTools['act']) {
   void act('tried', what).catch(() => undefined);
 }
 
+const firstWalk = () => {
+  try {
+    return !localStorage.getItem('tc_tried_walk');
+  } catch {
+    return false;
+  }
+};
+/** The Ctrl warning is said once per visit. */
+let ctrlSaid = false;
+
 const PATHS = {
   jump: 'M12 19V6M6 11.5 12 5.5l6 6M6 21.5h12',
   slide: 'M4 6l6 6-6 6M12 6l6 6-6 6',
@@ -110,7 +120,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const [result, setResult] = useState<{ ms: number; best: boolean } | null>(null);
   const [error, setError] = useState('');
   const [, tick] = useState(0);
-  const [hint, setHint] = useState(true);
+  /** The keys: shown by themselves only on the first walk ever, then behind the "?". */
+  const [hint, setHint] = useState(firstWalk);
   /** The crouch button of touch screens stays down until pressed again; C works while held. */
   const [low, setLow] = useState(false);
   /** Counts the slides: each one restarts the wait drawn on the button. */
@@ -144,13 +155,14 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     steering.current.lift = false;
   }, [covered, steering]);
   useEffect(() => {
-    const id = setTimeout(() => setHint(false), 9000);
+    if (!hint) return;
+    const id = setTimeout(() => setHint(false), 8000);
     return () => clearTimeout(id);
-  }, []);
+  }, [hint]);
 
   useEffect(() => {
     if (!tip) return;
-    const id = setTimeout(() => setTip(false), 7000);
+    const id = setTimeout(() => setTip(false), 5000);
     return () => clearTimeout(id);
   }, [tip]);
   // Leaving the walk leaves the full screen it asked for.
@@ -251,7 +263,10 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       // System keys and shortcuts can swallow the release of the other keys (a menu opens, Cmd on a Mac):
       // the spirit would walk on by itself. Stop, and let the key repeat start it again.
       if (e.metaKey || e.altKey || (e.ctrlKey && !free) || /^(Control|Meta|Alt|AltGraph|ContextMenu|PrintScreen|F\d+)$/.test(e.key)) {
-        if (e.key === 'Control' && !e.repeat) setTip(true);
+        if (e.key === 'Control' && !e.repeat && !ctrlSaid) {
+          ctrlSaid = true;
+          setTip(true);
+        }
         // Never the "save page" or "add bookmark" windows while walking.
         if ((e.ctrlKey || e.metaKey) && /^Key[SDE]$/.test(e.code)) e.preventDefault();
         return leave();
@@ -261,6 +276,10 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       if (e.code === 'Escape') return now.onExit();
       if (e.code === 'KeyE' && !e.repeat && tourKey.current) return tourKey.current();
       if (e.code === 'KeyE' && now.door && !e.repeat) return now.onDoor(now.door);
+      if (e.code === 'KeyH' || e.key === '?') {
+        if (!e.repeat) setHint((v) => !v);
+        return;
+      }
       if (e.code === 'KeyF') {
         if (!e.repeat) setCloud((v) => !v);
         return;
@@ -355,7 +374,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const run = steering.current.run;
   const elapsed = run ? performance.now() - run.start : 0;
   return (
-    <div className="walk-hud" ref={root} role="dialog" aria-label={w.title} tabIndex={-1} hidden={covered}>
+    <div className="walk-hud" ref={root} role="dialog" aria-label={w.title} tabIndex={-1} hidden={covered} data-help={hint || undefined}>
       <div
         className="walk-look"
         onContextMenu={(e) => e.preventDefault()}
@@ -390,6 +409,10 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           </span>
         )}
         <span>
+          <button className="walk-help" aria-pressed={hint} aria-label={w.help} title={`${w.help} (H)`} onClick={() => {
+            setHint((v) => !v);
+            root.current?.focus({ preventScroll: true });
+          }}>?</button>
           {canFill() && <button className="walk-full" aria-pressed={full} aria-label={w.full} title={w.full} onClick={fill}>⛶</button>}
           <button onClick={onExit}>{t.vive.exit} ×</button>
         </span>
@@ -418,11 +441,13 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       )}
       {phase === 'free' && error && <p className="walk-hint" role="alert">{error}</p>}
       {phase === 'free' && !error && tip && !door && <p className="walk-hint" role="status">{canFill() && 'keyboard' in navigator ? w.ctrlFull : w.ctrl}</p>}
-      {phase === 'free' && !error && hint && !tip && !door && !touring && (
-        <p className="walk-hint">
-          <span className="walk-keys">{w.keys}</span>
+      {hint && (
+        <section className="walk-sheet" role="status">
+          <dl className="walk-keys">
+            {[...w.keys, ...(mount ? [w.keyCloud] : [])].map(([key, what]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{what}</dd></div>)}
+          </dl>
           <span className="walk-touch">{w.touch}</span>
-        </p>
+        </section>
       )}
       {touring && phase === 'free' && (
         <IslandTour handle={handle} world={world} tools={tools} steering={steering} covered={covered} action={tourKey} onPlace={onPlace}
@@ -443,7 +468,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           root.current?.focus({ preventScroll: true });
         }}>
           <Sign of="cloud" />
-          <small>{w.labels.cloud}</small><kbd>F</kbd>
+          <small>{w.labels.cloud}</small>
         </button>
       )}
       {phase !== 'run' && (
@@ -461,14 +486,14 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         >
           {slides > 0 && <i key={slides} style={{ animationDuration: `${RULES.stroll.slide.cooldown}s` }} />}
           <Sign of="slide" />
-          <small>{w.labels.slide}</small><kbd>Shift</kbd>
+          <small>{w.labels.slide}</small>
         </button>
       )}
       <button className="walk-low" aria-label={w.crouch} aria-pressed={low || keyLow} title={w.crouch} onClick={() => {
         setLow((v) => !v);
         // Space must jump, not press this button again.
         root.current?.focus({ preventScroll: true });
-      }}><Sign of="low" /><small>{w.labels.low}</small><kbd>C</kbd></button>
+      }}><Sign of="low" /><small>{w.labels.low}</small></button>
       <button
         className="walk-jump"
         aria-label={w.jump}
