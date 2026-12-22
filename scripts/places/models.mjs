@@ -22,16 +22,17 @@ const SMOOTH = new Set(['mushroom', 'cloud', 'bell', 'flag', 'crown', 'bomb', 'c
 const AGAIN = new Set(['piazza/lamp', 'piazza/stall', 'piazza/wish', 'piazza/host-suzu', 'piazza/host-ren', 'piazza/host-nami', 'piazza/host-kumo', 'anelli/stoneLamp', 'anelli/seaPine', 'anelli/snowLamp',
   'percorsi/lantern', 'percorsi/lantern-snow', 'percorsi/top', 'percorsi/top-snow', 'percorsi/bell', 'percorsi/stone', 'percorsi/stone-snow', 'percorsi/start', 'percorsi/start-snow', 'percorsi/mushroom', 'percorsi/mushroom-snow', 'giochi/rock', 'giochi/lantern', 'giochi/bush', 'giochi/bonsai']);
 const THIRD = new Set(['piazza/wish', 'percorsi/lantern', 'percorsi/lantern-snow', 'percorsi/top', 'percorsi/top-snow']);
-const second = (file) => (THIRD.has(file) ? `${file}-v3` : AGAIN.has(file) ? `${file}-v2` : file);
+const FOURTH = new Set(['percorsi/top', 'percorsi/top-snow']);
+const second = (file) => (FOURTH.has(file) ? `${file}-v4` : THIRD.has(file) ? `${file}-v3` : AGAIN.has(file) ? `${file}-v2` : file);
 const LEAFY = new Set(['grove', 'grove-b', 'firs', 'firs-b', 'maple', 'palms', 'palms-b', 'seaPine']);
 const all = (list, file, options) => Object.fromEntries(Object.entries(list).map(([name, make]) => [file(name), { make, ...options, ...(BIG[name] ?? {}) }]));
 /** How many times each place has been sculpted; the others three. */
-const PLACE = { traveler: 4, 'notice-board': 4, orders: 4, 'island-shrine': 5, 'greater-torii': 4, 'market-courtyard': 5, 'resting-courtyard': 4, 'shrine-courtyard': 5, 'wayside-shrine': 4 };
+const PLACE = { 'sky-pagoda': 4, traveler: 4, 'notice-board': 5, orders: 5, 'island-shrine': 6, 'greater-torii': 4, 'market-courtyard': 5, 'resting-courtyard': 4, 'shrine-courtyard': 5, 'wayside-shrine': 5, 'sky-ferry': 4, arcade: 4, 'ferry-pier': 4, 'lantern-post': 4, 'covered-market': 4, 'ramen-alley': 4, onsen: 4, well: 4 };
 /** File in the assets → how it is made, and what the game calls its materials. */
 export const MODELS = {
   ...all(landmarks, (name) => `luoghi/${name}-v${PLACE[name] ?? 3}`, { names: PUBLIC }),
   // Small and many: one beside every home.
-  ...all(workshops, (name) => `botteghe/${name}-v2`, { names: SHOP, error: 0.005, far: 0.045 }),
+  ...all(workshops, (name) => `botteghe/${name}-v3`, { names: SHOP, error: 0.005, far: 0.045 }),
   ...Object.fromEntries(Object.entries(rings).map(([name, make]) => [second(`anelli/${name}`), { make, mats: { ...LAND }, twice: true, sloppy: !LEAFY.has(name), bury: true, error: 0.006, far: LEAFY.has(name) ? 0.012 : 0.03 }])),
   // Steps of the courses in the sky: read as lists of numbers too (three/sculpted.ts).
   ...Object.fromEntries(Object.entries(sky).map(([name, make]) => [second(`percorsi/${name}`), { make, mats: ONE, twice: true, sloppy: false, ground: -9, error: SMOOTH.has(name.replace('-snow', '')) ? 0.0016 : 0.0035, far: 0.014 }])),
@@ -42,5 +43,5 @@ export const MODELS = {
   // The great square: many pieces joined in one mesh and dyed by three/poured.ts.
   ...Object.fromEntries(Object.entries(square).map(([name, make]) => [second(`piazza/${name}`), { make, mats: ONE, twice: true, ground: 0, error: /bench|lamp/.test(name) ? 0.0015 : 0.0028, far: 0.013 }])),
   // Only on the page of the clan, always near.
-  ...all(clan, (name) => `${name === 'trophy' ? 'decorazioni' : 'ambiente'}/clan_${name}-v${name === 'court' ? 3 : 2}`, { names: CLAN, far: 0, error: 0.005 }),
+  ...all(clan, (name) => `${name === 'trophy' ? 'decorazioni' : 'ambiente'}/clan_${name}-v${{ court: 4, hall: 3, bell: 3, dojo: 3 }[name] ?? 2}`, { names: CLAN, far: 0, error: 0.005 }),
 };

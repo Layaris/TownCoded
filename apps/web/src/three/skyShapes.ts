@@ -24,7 +24,7 @@ export const CAP = 0.588;
 /** The boulder where the climb starts: 1.35 wide, 0.92 tall, standing on the grass. */
 export const startRock = dressed('start', '-v2');
 /** The islet over the clouds, 2.5 wide. The last step is on the side of +z: a torii stands there, the bell in front of it. */
-export const summit = dressed('top', '-v3');
+export const summit = dressed('top', '-v4');
 /** What swings when it rings, around the point where it hangs: BELL over the lawn of the islet. */
 export const summitBell = () => sculpted('percorsi/bell-v2');
 export const BELL = { y: 1.68, z: -0.85 };

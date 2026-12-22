@@ -23,11 +23,11 @@ const RING = {
 const HIDE = { lantern: 'lanterna', bush: 'cespuglio', barrel: 'barile', crate: 'cassa', rock: 'roccia', bonsai: 'bonsai' };
 const ROOM = { bookshelf: 'Libreria', floor_lamp: 'Lampada da terra', futon: 'Futon', ikebana: 'Ikebana', kamidana: 'Altarino kamidana', low_table: 'Tavolino basso', shoji_screen: 'Paravento shoji', tansu: 'Cassettiera tansu', tea_set: 'Servizio da tè', tokonoma: 'Nicchia tokonoma', zabuton: 'Cuscino zabuton', aquarium: 'Acquario di casa' };
 const PLACES = {
-  'luoghi/well-v3': 'Pozzo del villaggio', 'luoghi/notice-board-v4': 'Bacheca delle missioni', 'luoghi/island-shrine-v5': 'Santuario dell’isola', 'luoghi/ramen-alley-v3': 'Vicolo del ramen', 'luoghi/onsen-v3': 'Onsen',
-  'luoghi/arcade-v3': 'Sala giochi', 'luoghi/greater-torii-v4': 'Grande torii', 'luoghi/sky-pagoda-v3': 'Pagoda del cielo', 'luoghi/sky-bridge-v3': 'Ponte celeste', 'luoghi/lantern-post-v3': 'Lampione di carta',
-  'luoghi/covered-market-v3': 'Mercato coperto', 'luoghi/orders-v4': 'Bacheca degli ordini', 'luoghi/wayside-shrine-v4': 'Santuario dell’anello', 'luoghi/market-courtyard-v5': 'Cortile del mercato',
+  'luoghi/well-v4': 'Pozzo del villaggio', 'luoghi/notice-board-v5': 'Bacheca delle missioni', 'luoghi/island-shrine-v6': 'Santuario dell’isola', 'luoghi/ramen-alley-v4': 'Vicolo del ramen', 'luoghi/onsen-v4': 'Onsen',
+  'luoghi/arcade-v4': 'Sala giochi', 'luoghi/greater-torii-v4': 'Grande torii', 'luoghi/sky-pagoda-v4': 'Pagoda del cielo', 'luoghi/sky-bridge-v3': 'Ponte celeste', 'luoghi/lantern-post-v4': 'Lampione di carta',
+  'luoghi/covered-market-v4': 'Mercato coperto', 'luoghi/orders-v5': 'Bacheca degli ordini', 'luoghi/wayside-shrine-v5': 'Santuario dell’anello', 'luoghi/market-courtyard-v5': 'Cortile del mercato',
   'luoghi/resting-courtyard-v4': 'Cortile per riposare', 'luoghi/shrine-courtyard-v5': 'Cortile del santuario', 'luoghi/scaffold-v3': 'Cantiere pubblico', 'luoghi/home-scaffold-v3': 'Cantiere di una casa',
-  'luoghi/sky-ferry-v3': 'Traghetto del cielo', 'luoghi/ferry-pier-v3': 'Molo del traghetto', 'luoghi/night-market-v3': 'Bancarella notturna', 'luoghi/traveler-v4': 'Mercante viandante', 'luoghi/wish-lantern-v3': 'Lanterna dei desideri',
+  'luoghi/sky-ferry-v4': 'Traghetto del cielo', 'luoghi/ferry-pier-v4': 'Molo del traghetto', 'luoghi/night-market-v3': 'Bancarella notturna', 'luoghi/traveler-v4': 'Mercante viandante', 'luoghi/wish-lantern-v3': 'Lanterna dei desideri',
 };
 /** Pieces of the land and small things around, each with the file it comes from. */
 const LAND = {
@@ -108,7 +108,7 @@ export function buildList(game, root) {
     ...[1, 2, 3].map((n) => ({ it: `Orto, crescita ${n}`, pics: [`glb:decorazioni/garden_stage_${n}-v2`] })),
   ]);
   section('Luoghi ed edifici dell’isola', '', glb(PLACES));
-  section('Botteghe dei mestieri', '', Object.keys(TRADES).map((t) => ({ it: WORKSHOP_NAMES[t].it, pics: [`glb:botteghe/${t}-v2`] })));
+  section('Botteghe dei mestieri', '', Object.keys(TRADES).map((t) => ({ it: WORKSHOP_NAMES[t].it, pics: [`glb:botteghe/${t}-v3`] })));
   section('Edifici del clan', '', Object.entries({ hall: 'Sala del clan', dojo: 'Dojo', onsen: 'Onsen del clan', pond: 'Stagno', koi: 'Koi dello stagno', court: 'Cortile', bell: 'Campana del clan', trophy: 'Trofeo del torneo' }).map(([p, it]) => ({ it, pics: [`clan:${p}`] })));
   section('Eventi e cimitero', '', [...glb(EVENTS, 'eventi/'), { it: 'Lapide del cimitero', pics: ['vox:tomb:#9fb4c7'] }, { it: 'Recinto dei famigli', pics: ['vox:familiar-pen'] }]);
   for (const [theme, [title, pieces]] of Object.entries(RING)) {

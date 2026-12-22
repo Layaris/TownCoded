@@ -7,6 +7,8 @@ import { enableMeshopt } from './gltf';
 import { graphicsAssets } from './graphics';
 import { clanBannerPrint } from './ClanBannerPrint';
 
+/** Sculpted more than twice: the number in the name of the file. */
+const AGAIN: Partial<Record<CourtPiece, number>> = { court: 4, hall: 3, bell: 3, dojo: 3 };
 export type CourtPiece = 'court' | 'hall' | 'dojo' | 'onsen' | 'pond' | 'trophy' | 'koi' | 'bell';
 
 export function ClanCourtyardModel({
@@ -24,7 +26,7 @@ export function ClanCourtyardModel({
   onPick?: () => void;
 }) {
   const category = piece === 'trophy' ? 'decorazioni' : 'ambiente';
-  const { scene } = useLoader(GLTFLoader, `${graphicsAssets}/${category}/clan_${piece}-v${piece === 'court' ? 3 : 2}.glb`, enableMeshopt);
+  const { scene } = useLoader(GLTFLoader, `${graphicsAssets}/${category}/clan_${piece}-v${AGAIN[piece] ?? 2}.glb`, enableMeshopt);
   const materialSet = useMemo(() => {
     const root = scene.clone(true),
       owned: THREE.Material[] = [];

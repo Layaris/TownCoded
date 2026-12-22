@@ -7,7 +7,7 @@ export function lighten(piece, error, { paint = 1.1, facing = 0.5, sloppy = fals
   const n = piece.at.length / 3, size = piece.w ? 7 : 6, extra = new Float32Array(n * size), at = Float32Array.from(piece.at);
   for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) [extra[i * size + k], extra[i * size + 3 + k]] = [piece.n[i * 3 + k], Math.sqrt(piece.c[i * 3 + k])];
   if (piece.w) piece.w.forEach((w, i) => { extra[i * size + 6] = w; });
-  const [index] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(piece.index), at, 3, extra, size, [facing, facing, facing, paint, paint, paint, ...(piece.w ? [0.5] : [])], null, 0, error, sloppy ? ['ErrorAbsolute', 'Prune'] : ['ErrorAbsolute']);
+  const [index] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(piece.index), at, 3, extra, size, [facing, facing, facing, paint, paint, paint, ...(piece.w ? [0.5] : [])], sloppy ? null : piece.lock ?? null, 0, error, sloppy ? ['ErrorAbsolute', 'Prune'] : ['ErrorAbsolute']);
   return { ...piece, index: [...index] };
 }
 /** Cloth and leaves get a back of their own, so that they stay in the one mesh of the model: no second draw call. */

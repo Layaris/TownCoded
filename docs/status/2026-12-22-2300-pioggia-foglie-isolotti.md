@@ -5,3 +5,5 @@
 - **Islets** (home islet, its stones, ascension islets): lawn and rock of the island (`ringLawnMaterial`), dry grass in autumn. The steps of the sky course dry too: `coverOf(season)`, `AUTUMN` in `sculpted.ts` recolours the same file.
 - **Great tree** seen from near: furrows of bark and tufts of moss drawn in the shader (`bark` in `makePaint`, only this tree), rope of three strands, folded paper and tassels laid on the real trunk (`plaza()` in `trees.py`, files `plaza_sakura-v5`, `plaza_leaves-v3`, `plaza_winter-v3`).
 - No migration, no rules.
+
+Time: closed at about minute 260 of the pass, which began at 16:20 UTC.

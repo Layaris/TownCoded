@@ -55,11 +55,20 @@ function tiles(m, place, wide, { cols, rows, color, hip = () => 0, lip = 0.013, 
   if (!ends) return;
   for (let c = 0; c < cols; c++) {
     const x = -wide + (c + 0.5) * pitch, p = V(...place(x, 1)), out = p.clone().sub(V(...place(x, 0.94))).normalize(), up1 = V(0, 1, 0);
-    const disc = new THREE.CylinderGeometry(r * 1.12, r * 1.12, r * 0.5, 8).rotateX(Math.PI / 2), eye = new THREE.CylinderGeometry(r * 0.5, r * 0.7, r * 0.22, 6, 1).rotateX(Math.PI / 2).translate(0, 0, r * 0.3);
     const turn = new THREE.Matrix4().lookAt(out, V(), up1).setPosition(p.clone().addScaledVector(up1, r * 0.12 + lip));
-    m.put(disc.applyMatrix4(turn), c1.copy(base).multiplyScalar(0.8), { mat, dirt: 0 });
-    m.put(eye.applyMatrix4(turn), c1.copy(base).multiplyScalar(1.45), { mat, dirt: 0 });
+    m.put(eaveFace(r).applyMatrix4(turn), color, { mat, dirt: 0, keep: true });
   }
+}
+/** The round face at the end of a row of tiles: a rim, a hollow, a boss in the middle. No back: it is against the tile. */
+function eaveFace(r) {
+  const position = [], paint = [], index = [], n = 8;
+  for (const [k, z, shade] of [[1.1, -0.25, 0.62], [1.14, 0.25, 1.1], [0.62, 0.16, 0.62], [0, 0.42, 1.65]]) for (let i = 0; i < (k ? n : 1); i++) {
+    const a = (i + 0.5) / n * Math.PI * 2;
+    position.push(Math.cos(a) * r * k, Math.sin(a) * r * k, z * r); paint.push(shade, shade, shade);
+  }
+  for (let j = 0; j < 2; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; index.push(a, b, b + n, a, b + n, a + n); }
+  for (let i = 0; i < n; i++) index.push(n * 2 + i, n * 2 + (i + 1) % n, n * 3);
+  return geometry(position, null, index, paint);
 }
 /** The wood under a slope, and its rafters. */
 function under(m, place, wide, { hip = () => 0, thick = 0.035, rafters, color = C.dark, size = 0.032, from = 0.35, cols = 8 }) {
