@@ -109,8 +109,8 @@ export function buildList(game, root) {
     const place = { bamboo: ['giorno', 'notte-a-piedi'], snow: ['giorno', 'notte'], volcano: ['giorno', 'notte'], sea: ['giorno', 'notte'] }[theme];
     const file = { bamboo: 'bambu', snow: 'neve', volcano: 'vulcano', sea: 'mare' }[theme];
     section(title, 'Terra nuova con il tema votato dai residenti.', [
-      { ...scenes(`${title} intero`, 'giorno e notte', ...place.map((p) => `anello-${file}-${p}`)), wide: true, from: ['apps/web/src/three/ringShapes.ts', 'apps/web/src/three/RingThemes.tsx'] },
-      ...Object.entries(pieces).map(([k, it]) => shape(it, `ring:ringShape:["${k}",0,false,false]`)),
+      { ...scenes(`${title} intero`, 'giorno e notte', ...place.map((p) => `anello-${file}-${p}`)), wide: true, from: ['scripts/places/rings.mjs', 'apps/web/src/three/ringShapes.ts', 'apps/web/src/three/RingThemes.tsx'] },
+      ...Object.entries(pieces).map(([k, it]) => ({ it, pics: [`ring:${k}`], from: ['scripts/places/rings.mjs'] })),
     ]);
   }
   section('Percorso nel cielo e percorsi dei giocatori', '', [
