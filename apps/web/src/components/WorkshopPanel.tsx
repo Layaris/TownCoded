@@ -80,12 +80,16 @@ export function WorkshopPanel({ w, act, reload }: { reload: () => Promise<unknow
                 .filter(([k]) => k !== trade)
                 .map(([k, m]) => ({ k, m: m - Math.max(0, (w.order!.need[k] ?? 0) - (w.order!.got[k] ?? 0)) }))
                 .sort((x, y) => y.m - x.m)[0];
+              const missing = need - got;
+              // No button: say who makes it, or how far the next piece is.
+              const why = w.order!.done || n > 0 ? '' : missing <= 0 ? b.rowDone : trade === w.trade ? b.rowMine(Math.max(1, Math.ceil(w.perPieceKi - w.progressKi))) : b.rowOther(WORKSHOP_NAMES[trade]?.[lang] ?? trade);
               const cover = helpOpen && n <= 0 && spare ? Math.min(need - got, Math.floor(spare.m / RULES.orderHelpPieces)) : 0;
               return (
                 <div key={trade} className="row" style={{ justifyContent: 'space-between', gap: 6 }}>
                   <span>
                     {mat(trade)}: {got}/{need}
                   </span>
+                  {why && cover <= 0 && <span className="faint" style={{ fontSize: 13, textAlign: 'right' }}>{why}</span>}
                   {!w.order!.done && n > 0 && (
                     <button className="btn small primary" onClick={() =>
                         // What the server accepted and paid (a neighbour may have delivered meanwhile), and the bonus if it completed the order.
@@ -109,6 +113,7 @@ export function WorkshopPanel({ w, act, reload }: { reload: () => Promise<unknow
               );
             })}
             {w.order.done ? <p style={{ margin: 0 }}>{b.orderDone(w.order.doneKi)}</p> : null}
+            {!w.order.done && !(w.trade in w.order.need) && !helpOpen && <p style={{ margin: 0, fontSize: 13 }}>{b.notAsked(mat(w.trade), when(w.order.helpFrom))}</p>}
             {!w.order.done && <p className="faint" style={{ margin: 0, fontSize: 13 }}>{helpOpen ? b.helpNow : b.helpLater(when(w.order.helpFrom))}</p>}
             {w.order.mine > 0 && <p className="faint" style={{ margin: 0, fontSize: 13 }}>{b.mine(w.order.mine)}</p>}
             <p className="faint" style={{ margin: 0, fontSize: 12 }}>{b.reward(w.order.pieceKi, w.order.doneKi)}</p>

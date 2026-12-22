@@ -7,10 +7,22 @@ import { plotToWorld } from '../three/layout';
 import { doorsOf, type Steering } from '../three/walkGround';
 import { drawOmikuji, itemName, type GuideTools, type Place } from './Guide';
 
+/** The steps left behind, so a tour closed halfway goes on from there. */
+const saved = (handle: string) => `tc_tour_${handle}`;
+function recall(handle: string): TourStep[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(saved(handle)) ?? '[]') as unknown;
+    return Array.isArray(list) ? (list as TourStep[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Where Kon waits for each step, a spot the spirit can stand on. */
-function spots(world: WorldSnapshot, handle: string, neighbour: string | null): Partial<Record<TourStep, { x: number; z: number }>> {
+function spots(world: WorldSnapshot, handle: string, neighbour: string | null): Partial<Record<TourStep, { x: number; z: number; wait?: { x: number; z: number } }>> {
   const slot = world.agents.find((a) => a.handle === handle)?.plot;
-  const doors = doorsOf(world);
+  const doors = doorsOf(world, handle);
+  const bed = doors.find((d) => d.kind === 'garden');
   const door = (who: string | null) => doors.find((d) => d.kind === 'home' && d.handle === who);
   const home = slot != null ? plotToWorld(slot, 0, 4) : { x: 3, z: 3 };
   const far = Math.hypot(home.x, home.z) || 1;
@@ -18,7 +30,8 @@ function spots(world: WorldSnapshot, handle: string, neighbour: string | null): 
   return {
     moves: towards(Math.max(3.6, far - 3)),
     home: door(handle),
-    garden: slot != null ? plotToWorld(slot, 1.3, 2.1) : undefined,
+    // Off the bed, or the fox would hide what there is to tap.
+    garden: bed && { x: bed.x, z: bed.z, wait: plotToWorld(slot!, -1.4, 2.2) },
     fish: doors.find((d) => d.kind === 'fish'),
     greet: door(neighbour),
     omikuji: towards(2.3),
@@ -49,8 +62,22 @@ export function IslandTour({ handle, world, tools, steering, covered, action, on
   const places = useMemo(() => spots(world, handle, neighbour), [world.island.id, handle, neighbour]);
   const steps = (guide?.tour.steps ?? []).filter((s) => s.open && places[s.id]);
   // Steps already paid are not repeated, unless the whole tour is taken again.
-  const [passed, setPassed] = useState<TourStep[]>(() => (guide?.tour.done || steps.every((s) => s.paid) ? [] : steps.filter((s) => s.paid).map((s) => s.id)));
+  const [passed, setPassed] = useState<TourStep[]>(() => {
+    const paid = guide?.tour.done || steps.every((s) => s.paid) ? [] : steps.filter((s) => s.paid).map((s) => s.id);
+    const both = [...new Set([...recall(handle), ...paid])];
+    return steps.some((s) => !both.includes(s.id)) ? both : paid;
+  });
   const step = steps.find((s) => !passed.includes(s.id));
+  useEffect(() => {
+    try {
+      if (step) localStorage.setItem(saved(handle), JSON.stringify(passed));
+      else localStorage.removeItem(saved(handle));
+    } catch {
+      // Private window: the tour starts from the first step not done yet.
+    }
+  }, [passed, !step, handle]);
+  /** The server refused what the step asks: nobody is kept here by an error. */
+  const [refused, setRefused] = useState(false);
   const [near, setNear] = useState(false);
   const [moves, setMoves] = useState({ jump: false, slide: false });
   const [msg, setMsg] = useState('');
@@ -65,6 +92,7 @@ export function IslandTour({ handle, world, tools, steering, covered, action, on
     s.onLead = setNear;
     setNear(false);
     setMsg('');
+    setRefused(false);
     setGift(0);
     return () => {
       s.lead = null;
@@ -79,9 +107,9 @@ export function IslandTour({ handle, world, tools, steering, covered, action, on
       s.onMove = undefined;
     };
   }, [id, steering]);
-  const reached = (id === 'moves' && moves.jump && moves.slide) || (id === 'home' && near);
+  const reached = id === 'moves' && moves.jump && moves.slide;
   useEffect(() => {
-    if (reached && !step?.ready) void act('reached', id).catch(() => undefined);
+    if (reached && !step?.ready) void act('reached', id).catch(() => setRefused(true));
   }, [reached, id]);
   // Back from a window: ask what was done there.
   useEffect(() => {
@@ -112,16 +140,23 @@ export function IslandTour({ handle, world, tools, steering, covered, action, on
       setMsg(await fn());
     } catch (e) {
       setMsg(e instanceof ApiError ? t.helper.errors[e.code] ?? t.common.error : t.common.error);
+      setRefused(true);
     }
     busy.current = false;
     void reload();
   };
+  const enter = () => {
+    void act('reached', 'home').catch(() => setRefused(true));
+    onEnter();
+  };
+  const why = step?.blocked && !step.ready ? w.blocked[step.blocked]!(step.at ? new Date(step.at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }) : '') : '';
   const name = world.agents.find((a) => a.handle === neighbour)?.name ?? '';
   const main: { text: string; go: () => void } | null =
     !step ? { text: w.bye, go: onEnd }
-    : ready && id !== 'home' ? { text: w.next, go: next }
+    : ready ? { text: w.next, go: next }
     : !near ? null
-    : id === 'home' ? { text: w.next, go: next }
+    : step.blocked ? { text: w.later, go: next }
+    : id === 'home' ? { text: w.home[2]!, go: enter }
     : id === 'garden' || id === 'fish' ? { text: w[id][2]!, go: () => onPlace(id) }
     : id === 'greet' ? { text: `${w.greet[2]} ${name}`, go: () => void run(async () => (await api.post('/session/act', { handle, action: 'emote', emote: 'wave', to: neighbour }), t.helper.greeted(name))) }
     : id === 'omikuji' ? { text: w.omikuji[2]!, go: () => void run(() => drawOmikuji(handle, lang, t.helper.noKi)) }
@@ -149,18 +184,17 @@ export function IslandTour({ handle, world, tools, steering, covered, action, on
                 <p>{w.hello} {words[1]} <span className="walk-keys">{words[2]}</span><span className="walk-touch">{words[3]}</span></p>
                 <p className="tour-moves"><span data-done={moves.jump || step.ready}>{w.jumped}</span><span data-done={moves.slide || step.ready}>{w.slid}</span></p>
               </>
-            ) : <p>{near ? msg || words[1] : w.follow}</p>}
+            ) : <p>{!near ? w.follow[id!] : msg || why || (step.ready ? w.doneHere[id!] ?? words[1] : words[1])}</p>}
           </>
         ) : (
           <>
             <b>{w.end}</b>
-            <p>{prize?.item ? w.endText(itemName(prize.item, lang)) : prize?.ki ? w.endKi(prize.ki) : w.endPlain}</p>
+            <p>{steps.some((s) => !s.paid) ? w.endLeft(steps.filter((s) => !s.paid).map((s) => w[s.id][0]!)) : prize?.item ? w.endText(itemName(prize.item, lang)) : prize?.ki ? w.endKi(prize.ki) : w.endPlain}</p>
           </>
         )}
         <div className="tour-actions">
           {main && <button className="walk-gold" onClick={main.go}>{main.text}<kbd>E</kbd></button>}
-          {id === 'home' && near && <button onClick={onEnter}>{w.home[2]}</button>}
-          {step && !ready && !(id === 'home' && near) && <button className="tour-skip" onClick={next}>{w.skip}</button>}
+          {step && !ready && refused && <button className="tour-skip" onClick={next}>{w.skip}</button>}
           {gift > 0 && <em key={id}>{w.got(gift)}</em>}
         </div>
       </div>

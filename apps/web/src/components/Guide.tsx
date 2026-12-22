@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ITEM_BY_ID, OMIKUJI, RULES, type GuideView, type Surprise } from '@towncoded/shared';
+import { ITEM_BY_ID, OMIKUJI, RULES, WORKSHOP_NAMES, type GuideView, type Surprise, type SurpriseNow } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
 import { sessionDaily } from '../signedIn';
@@ -59,11 +59,21 @@ const WAIT_MS = 6000;
  * One tip at a time, a few seconds after the page opens and never over a dialog. Showing it counts as seen: closing it
  * needs no request, and it does not come back at the next page.
  */
-export function TipCard({ tools, blocked = false, onGo }: { tools: GuideTools; blocked?: boolean; onGo: (place: Place) => void }) {
+export function TipCard({ tools, blocked = false, call = 0, onGo }: {
+  tools: GuideTools;
+  blocked?: boolean;
+  /** Grows each time the player taps Kon in the bar: the card comes back. */
+  call?: number;
+  onGo: (place: Place) => void;
+}) {
   const { t } = useLang();
   const h = t.helper;
   const [shown, setShown] = useState<NonNullable<GuideView['tip']> | null>(null);
   const [off, setOff] = useState(false);
+  /** The last card closed in this visit: Kon keeps it in the bar. */
+  const kept = useRef<NonNullable<GuideView['tip']> | null>(null);
+  const [called, setCalled] = useState(false);
+  const card = useRef<HTMLElement>(null);
   const tip = tools.guide?.tip ?? null;
   const state = useRef({ blocked, act: tools.act });
   state.current = { blocked, act: tools.act };
@@ -78,16 +88,46 @@ export function TipCard({ tools, blocked = false, onGo }: { tools: GuideTools; b
     return () => clearInterval(id);
   }, [tip?.id]);
   useEffect(() => {
+    if (!call) return;
+    setOff(false);
+    setCalled(true);
+    setShown((now) => now ?? kept.current ?? { id: 'tour' });
+  }, [call]);
+  const close = () => {
+    kept.current = shown;
+    const gone = () => {
+      setShown(null);
+      setCalled(false);
+    };
+    const kon = document.querySelector<HTMLElement>('.hud-kon');
+    const from = card.current?.getBoundingClientRect();
+    const to = kon?.getBoundingClientRect();
+    if (!from || !to?.width || matchMedia('(prefers-reduced-motion: reduce)').matches) return gone();
+    const x = to.left + to.width / 2 - (from.left + from.width / 2), y = to.top + to.height / 2 - (from.top + from.height / 2);
+    const fly = card.current!.animate(
+      [{ transform: 'translate(-50%,0)' }, { transform: `translate(calc(-50% + ${x}px),${y}px) scale(.08)`, opacity: 0.3 }],
+      { duration: 480, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' },
+    );
+    fly.onfinish = () => {
+      gone();
+      kon!.animate([{ transform: 'none' }, { transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 320 });
+    };
+  };
+  useEffect(() => {
     if (!off) return;
     const id = setTimeout(() => setOff(false), 7000);
     return () => clearTimeout(id);
   }, [off]);
   if (blocked) return null;
   if (off) return <aside className="tip-card" role="status"><p>{h.tipOffDone}</p></aside>;
-  const words = shown && h.tips[shown.id]?.(shown.n ?? 0, shown.of ?? 0);
+  const tour = tools.guide?.tour;
+  const paid = tour?.steps.filter((s) => s.paid).length ?? 0;
+  const words = shown && (shown.id === 'tour' && tour?.done ? h.konAgain
+    : shown.id === 'tour' && paid ? h.konBack(paid, tour!.steps.filter((s) => s.open).length)
+    : h.tips[shown.id]?.(shown.n ?? 0, shown.of ?? 0));
   if (!shown || !words) return null;
   return (
-    <aside className="tip-card" role="status" aria-label={h.tipTitle}>
+    <aside className="tip-card" role="status" aria-label={h.tipTitle} ref={card}>
       <img src="/assets/icone-v2/fox.svg" alt="" width={38} height={38} />
       <div>
         <b>{words[0]}</b>
@@ -95,23 +135,33 @@ export function TipCard({ tools, blocked = false, onGo }: { tools: GuideTools; b
         <div className="tip-actions">
           <button className="tip-go" onClick={() => {
             setShown(null);
+            setCalled(false);
+            kept.current = null;
             onGo(TIP_PLACE[shown.id]!);
           }}>{words[2]}</button>
-          <button className="tip-off" onClick={() => {
+          {called && shown.id !== 'tour' && <button className="tip-off" onClick={() => {
+            setShown(null);
+            setCalled(false);
+            onGo('tour');
+          }}>{h.tour.start}</button>}
+          {!called && <button className="tip-off" onClick={() => {
             setShown(null);
             setOff(true);
             void tools.act('off').catch(() => setOff(false));
-          }}>{h.tipOff}</button>
+          }}>{h.tipOff}</button>}
         </div>
       </div>
-      <button className="tip-close" aria-label={h.tipClose} title={h.tipClose} onClick={() => setShown(null)}>✕</button>
+      <button className="tip-close" aria-label={h.tipClose} title={h.tipClose} onClick={close}>✕</button>
     </aside>
   );
 }
 
 /** What pays double today, and the way there. */
-export function SurpriseBanner({ surprise, onGo }: { surprise: Surprise; onGo: (place: Place) => void }) {
-  const { t } = useLang();
+export function SurpriseBanner({ surprise, now, onGo }: { surprise: Surprise; now: SurpriseNow; onGo: (place: Place) => void }) {
+  const { t, lang } = useLang();
+  const at = now.at ? new Date(now.at).toLocaleDateString(lang, { weekday: 'long' }) : '';
+  const trades = (now.trades ?? []).map((id) => WORKSHOP_NAMES[id]?.[lang] ?? id).join(', ');
+  const can = now.ok ? (surprise === 'order' && now.n ? t.helper.canDeliver(now.n) : '') : t.helper.cannot[now.why ?? 'used']!(now.n ?? 0, at, trades);
   const [name, text] = t.helper.surprise[surprise]!;
   return (
     <section className="surprise">
@@ -119,8 +169,27 @@ export function SurpriseBanner({ surprise, onGo }: { surprise: Surprise; onGo: (
       <div>
         <b>{t.helper.surpriseTitle}: {name} ×{RULES.surpriseTimes}</b>
         <p>{text}</p>
+        {can && <p className="surprise-now">{can}</p>}
       </div>
-      <button className="btn small primary" onClick={() => onGo(SURPRISE_PLACE[surprise])}>{t.helper.go}</button>
+      {now.ok && <button className="btn small primary" onClick={() => onGo(SURPRISE_PLACE[surprise])}>{t.helper.go}</button>}
+    </section>
+  );
+}
+
+/** Kon over the garden or the pond during the tour: what to press, and the way back when it is done. */
+export function TourLesson({ id, tools, onBack }: { id: 'fish' | 'garden'; tools: GuideTools; onBack: () => void }) {
+  const { t } = useLang();
+  const w = t.helper.tour;
+  const step = tools.guide?.tour.steps.find((s) => s.id === id);
+  const done = !!step?.ready;
+  return (
+    <section className="surprise tour-lesson" role="status" data-done={done}>
+      <GameIcon name="fox" />
+      <div>
+        <b>{done ? w.lessonDone : w.lessonTitle}</b>
+        <p>{done ? w.doneHere[id] : w.lesson[id]}</p>
+      </div>
+      {done && <button className="btn small primary" onClick={onBack}>{w.back}</button>}
     </section>
   );
 }

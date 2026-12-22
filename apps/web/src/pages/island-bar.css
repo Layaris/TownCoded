@@ -59,6 +59,8 @@
 .at-work { width:7px; height:7px; border-radius:50%; background:#8fe0b6; }
 :root[data-theme=dark] .diorama-look .islands-bar { color:#ffedd8; background:#2e3f56e6; border-color:#fbedc84d; }
 
+@media (max-width:1320px) { .diorama-look .topnav.with-hud .hud-kon .lbl { display:none; } }
+@media (max-width:1090px) { .diorama-look .topnav.with-hud .hud-today .lbl { display:none; } }
 @media (max-width:1180px) { .diorama-look .topnav.with-hud .hud-pill.wide { display:none; } }
 @media (max-width:900px) { .diorama-look .topnav.with-hud .hud-pill.lbl { display:none; } .diorama-look .side { top:auto; } }
 /* A narrow window: the island panel folds like on a phone, and its title is already on the button. */
