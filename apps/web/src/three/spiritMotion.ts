@@ -16,13 +16,15 @@ export interface Soul {
   mood: 'fierce' | 'hurt' | 'cheer' | null;
   /** Limbs that must stay as they are told: a duel, a line in the water. */
   stiff: boolean;
+  /** Fists, 0 to 1. */
+  fists: number;
   moving: boolean;
   speed: number;
   /** Where the head would like to look, from where the body looks. Null: around, as it likes. */
   look: { yaw: number; pitch: number } | null;
   still: boolean;
 }
-export const soul = (): Soul => ({ knees: null, elbows: null, hips: { yaw: 0, roll: 0, x: 0 }, chest: { yaw: 0, pitch: 0, roll: 0 }, mood: null, stiff: false, moving: false, speed: 0, look: null, still: false });
+export const soul = (): Soul => ({ knees: null, elbows: null, hips: { yaw: 0, roll: 0, x: 0 }, chest: { yaw: 0, pitch: 0, roll: 0 }, mood: null, stiff: false, fists: 0, moving: false, speed: 0, look: null, still: false });
 
 type Bones = Record<BoneName, THREE.Bone>;
 const { clamp, smoothstep, damp, lerp } = THREE.MathUtils;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GRIP, PALM } from './handShapes';
 import { ball, blend, cord, rope, sheet, type Part, type V3 } from './gearShapes';
 import type { Worn } from './masterShapes';
 import { fan } from './Weapons';
@@ -6,8 +7,6 @@ import { blossom, gold, mix, moved, pad, paint, place, tassel } from './wornShap
 
 /** What a spirit holds in the right hand, drawn in code around the palm: x outwards, y up, z ahead. Melted in the spirit like the hats. */
 const TAU = Math.PI * 2, PI = Math.PI;
-/** The palm (`PALM` in spiritParts.ts, that imports this file). */
-const PALM: V3 = [0.59, 0.57, 0.04];
 const see = (opacity: number, glow: number) => new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity, roughness: 0.06, metalness: 0, emissive: '#5fd0ff', emissiveIntensity: glow, depthWrite: false });
 let clear: THREE.MeshStandardMaterial | undefined, sky: THREE.MeshStandardMaterial | undefined;
 /** The bag of the goldfish and the ball of the spirits: made once, only if somebody holds them. */
@@ -72,16 +71,16 @@ function woodenSword(): Part[] {
   parts.push(paint(sheet([0, 0.004, ...Array.from({ length: 44 }, (_, i) => 0.01 + (i / 43) * 0.965), 0.988, 1], 18, (u, k, row) => {
     curve.getPointAt(Math.min(1, u), p); curve.getTangentAt(Math.min(1, u), t);
     // An egg-shaped blade: a back that is round and a side that is thin; the tip is cut at a slant.
-    const b = k * TAU, end = row === 0 || row === 47 ? 0 : row === 1 ? 0.8 : u > 0.94 ? Math.sqrt(Math.max(0, 1 - ((u - 0.94) / 0.062) ** 2)) : 1, wide = (0.040 - 0.010 * u) * end, thick = (0.026 - 0.007 * u) * end;
+    const b = k * TAU, end = row === 0 || row === 47 ? 0 : row === 1 ? 0.8 : u > 0.94 ? Math.sqrt(Math.max(0, 1 - ((u - 0.94) / 0.062) ** 2)) : 1, slim = u < 0.31 ? 0.62 : 1, wide = (0.040 - 0.010 * u) * end * slim, thick = (0.026 - 0.007 * u) * end * slim;
     const c = Math.cos(b), q = c * wide * (c > 0 ? 1.12 : 0.9) + (u > 0.94 ? (1 - end) * -0.016 : 0);
     return [Math.sin(b) * thick * (1 - 0.35 * Math.max(0, c)), p.y - t.z * q, p.z + t.y * q];
   }, (u, k) => oak(0.5 + 0.5 * Math.sin(k * TAU * 2 + Math.sin(u * 9) * 1.6 + u * 21)).multiplyScalar(0.92 + 0.12 * Math.sin(u * 70 + Math.cos(k * TAU) * 4))), '#ffffff', 0.28, '#6a3414', 0.10));
   // Guard and grip.
   parts.push(paint(turned([[0.02, 0.135], [0.078, 0.135], [0.088, 0.141], [0.088, 0.151], [0.078, 0.157], [0.02, 0.157]], 36), '#3a221c', 0.4), gold(new THREE.TorusGeometry(0.088, 0.0045, 6, 36).rotateX(PI / 2).translate(0, 0.146, 0)));
-  parts.push(paint(sheet(2, 16, (u, k) => [Math.sin(k * TAU) * 0.030, -0.165 + u * 0.295, Math.cos(k * TAU) * 0.042], undefined, true), '#f1e7d2', 0.8));
+  parts.push(paint(sheet(2, 16, (u, k) => [Math.sin(k * TAU) * 0.022, -0.165 + u * 0.295, Math.cos(k * TAU) * 0.029], undefined, true), '#f1e7d2', 0.8));
   for (let i = 0; i < 10; i++) for (const s of [-1, 1]) {
     const y = -0.160 + i * 0.0285;
-    parts.push(paint(cord([0, 0.25, 0.5, 0.75, 1].map((q): V3 => { const a = s * q * PI + (i % 2 ? 0 : PI); return [Math.sin(a) * 0.031, y + q * 0.0285, Math.cos(a) * 0.043]; }), 0.0068, 8, 5), '#1f4a5c', 0.65));
+    parts.push(paint(cord([0, 0.25, 0.5, 0.75, 1].map((q): V3 => { const a = s * q * PI + (i % 2 ? 0 : PI); return [Math.sin(a) * 0.023, y + q * 0.0285, Math.cos(a) * 0.030]; }), 0.0068, 8, 5), '#1f4a5c', 0.65));
   }
   parts.push(...tassel([0.0, -0.235, 0], 0.13, '#c9262f', '#ff7a5a'));
   return moved(parts, [0, 0, 0.015], [0.62, 0.0, -0.36], 1.02);
@@ -141,8 +140,16 @@ function fishBag(): Worn[] {
   return parts;
 }
 
+/** Which way the handle of each thing goes through the closed hand; what is not here lies on the open one. */
+const HANDLES: Record<string, V3> = { fan: [0, -0.3, 1], lantern: [0, 0, 1], scroll: [0, 0, 1], bokken: [0, 0.8, 0.6], goldfish_bag: [0, 0, 1] };
+export function gripOf(id: string | null | undefined): THREE.Quaternion | null {
+  const way = HANDLES[id ?? ''];
+  return way ? new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...way).normalize()) : null;
+}
+
 /** Everything the right hand can hold, in the space of the body. */
 export function heldParts(id: string | null | undefined): Worn[] | null {
   const make = { fan: paperFan, lantern, scroll, bokken: woodenSword, spirit_orb: spiritOrb, goldfish_bag: fishBag }[id ?? ''] as (() => Worn[]) | undefined;
-  return make ? make().map((p) => ({ ...p, bone: 'foreR' as const, geometry: p.geometry.translate(...PALM) })) : null;
+  const at = HANDLES[id ?? ''] ? GRIP : PALM.toArray();
+  return make ? make().map((p) => ({ ...p, bone: 'foreR' as const, geometry: p.geometry.translate(...at) })) : null;
 }

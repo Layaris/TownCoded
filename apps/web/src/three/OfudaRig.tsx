@@ -13,7 +13,8 @@ import { batchOfuda } from './OfudaBatches';
 import { useReducedMotion } from './useReducedMotion';
 import { hash01 } from './layout';
 import { graphicAsset, newSpirits } from './graphics';
-import { BONES, PALM } from './spiritParts';
+import { PALM } from './handShapes';
+import { BONES } from './spiritParts';
 
 const scale = .76;
 const skinReference = new THREE.Color('#ebae8c');
