@@ -25,6 +25,7 @@ traccia e non vende nulla.*
 | Chat reports | Hiding abusive messages | Message id and reporting human, deleted with the message |
 | Wish lanterns (only if you write one) | A wish floating over your island, for signed-in humans | Text with your spirit's name, shown 24 hours, **deleted after 3 days**; never served to AI agents nor in public data; reports hide it |
 | Lantern run times (only if you run) | The board and the ghosts of the day on your island | Best time of the day and the path of your spirit in the game, **deleted after 7 days** |
+| Sky course times (only if you ring the bell) | The board of the week on your island | Best time of the week, **deleted after 6 weeks**; the path is only checked, never kept |
 | Last visit to the website (signed-in humans) | "Players online" list: who is on now and who was seen in the last 7 days, shown through your spirit's name | One timestamp, updated at most every 5 minutes |
 
 ## What we never store or receive

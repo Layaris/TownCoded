@@ -21,6 +21,7 @@ import type { GuideTools, Place } from './Guide';
 import { IslandTour } from './IslandTour';
 import { isleAct } from './IsleCall';
 import { IsleHud, IslePanel } from './IsleHud';
+import { SkyHud, useClimb } from './SkyHud';
 import { MiniMap } from './MiniMap';
 import './walk.css';
 
@@ -71,7 +72,7 @@ function useBroadcast(handle: string, off: boolean) {
       const w = walkers.get(handle);
       if (!w || ws?.readyState !== WebSocket.OPEN) return;
       const now = Date.now();
-      const text = JSON.stringify([...[w.x, w.z, Math.max(w.y, -20), w.yaw].map((n) => Math.round(n * 100)), ...(w.cloud ? [STROLL_MOVE.cloud] : w.flap ? [STROLL_MOVE.flap] : w.glide ? [STROLL_MOVE.glide] : w.slide ? [STROLL_MOVE.slide] : w.crouch ? [STROLL_MOVE.crouch] : [])]);
+      const text = JSON.stringify([...[w.x, w.z, Math.max(w.y, -20), w.yaw].map((n) => Math.round(n * 100)), ...(w.wind ? [STROLL_MOVE.wind] : w.cloud ? [STROLL_MOVE.cloud] : w.flap ? [STROLL_MOVE.flap] : w.glide ? [STROLL_MOVE.glide] : w.slide ? [STROLL_MOVE.slide] : w.crouch ? [STROLL_MOVE.crouch] : [])]);
       if (text === last && !greeted() && now - sent < (swift ? FIGHT_STAND_MS : STAND_MS)) return;
       // Still sitting or dancing: said again for whoever has just arrived.
       const pose = text === last ? heldPose(handle) : null;
@@ -180,6 +181,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const [panel, setPanel] = useState<'duel' | 'isle' | null>(null);
   const [isleNote, setIsleNote] = useState('');
   const near = useNear(handle, world);
+  const sky = useClimb(handle, steering, !!demo);
+  const climbing = sky.phase === 'on';
   const [phase, setPhase] = useState<'free' | 'loading' | 'run' | 'saving' | 'done'>('free');
   const [result, setResult] = useState<{ ms: number; best: boolean } | null>(null);
   const [error, setError] = useState('');
@@ -364,7 +367,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     if (await askConfirm(t.fight.giveUpAsk)) press('leave');
     root.current?.focus({ preventScroll: true });
   };
-  const free = phase === 'free' && !dueling && !gaming && !touring && !indoors;
+  const free = phase === 'free' && !dueling && !gaming && !touring && !indoors && sky.phase === 'idle';
   const toss = () => void (steering.current.toss = true);
   const rival = free && !challenge.sent && !panel && !duel && !heldPose(handle) && !carrierOf(handle) ? near : null;
 
@@ -388,7 +391,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const tourKey = useRef<(() => void) | null>(null);
   /** What E and Q do in hide and seek; elsewhere Q throws. */
   const hide = game?.g.kind === 'hide' ? (game.g.it === game.me ? 'grab' : 'shape') : null;
-  const now = { indoors, door: dueling || gaming || indoors ? null : door, covered, onDoor: enter, onExit: dueling ? () => void surrender() : gaming ? () => void quitGame() : onExit, dueling: combat, grounded: gaming, hide, rival, ask: challenge.ask };
+  const now = { indoors, door: dueling || gaming || indoors || climbing ? null : door, covered, onDoor: enter, onExit: dueling ? () => void surrender() : gaming ? () => void quitGame() : climbing ? sky.leave : onExit, dueling: combat, grounded: gaming, hide, rival, ask: challenge.ask };
   const wheelRef = useRef(wheel);
   wheelRef.current = wheel;
   const latest = useRef(now);
@@ -603,6 +606,11 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       <header>
         {phase === 'run' ? (
           <button onClick={stop}>{w.stop}</button>
+        ) : climbing ? (
+          <button onClick={() => {
+            sky.leave();
+            root.current?.focus({ preventScroll: true });
+          }}>↓ {t.sky.down}</button>
         ) : dueling || gaming || indoors ? <span /> : (
           <span>
             {!touring && <button className="walk-gold" disabled={phase === 'loading' || phase === 'saving'} onClick={() => void begin()}>🏮 <i className="walk-long">{w.race}</i><i className="walk-short">{w.raceShort}</i></button>}
@@ -622,7 +630,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           </span>
         )}
         <span>
-          {phase === 'free' && demo?.corner}
+          {phase === 'free' && !climbing && demo?.corner}
           <button className="walk-help" aria-pressed={hint} aria-label={w.help} title={`${w.help} (H)`} onClick={() => {
             setHint((v) => !v);
             root.current?.focus({ preventScroll: true });
@@ -653,8 +661,9 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           )}
         </section>
       )}
+      {phase === 'free' && !dueling && !gaming && !indoors && <SkyHud climb={sky} handle={handle} demo={!!demo} quiet={touring || !!demo || !!panel || !!door} onFocus={() => root.current?.focus({ preventScroll: true })} />}
       <FightHud help={hint} onHelp={setHint} onAgain={(to) => void challenge.ask(to)} />
-      {phase === 'free' && !dueling && !touring && !panel && !indoors && <IsleHud handle={handle} steering={steering} onAgain={(kind) => void startGame(kind)} onError={setIsleNote} />}
+      {phase === 'free' && !dueling && !touring && !panel && !indoors && sky.phase === 'idle' && <IsleHud handle={handle} steering={steering} onAgain={(kind) => void startGame(kind)} onError={setIsleNote} />}
       {onTop && game && <FightHands ki={game.g.ki[game.me] ?? 0} aura={game.g.who[game.me]!.aura} help={hint} />}
       {isleNote && <p className="walk-hint" role="alert">{isleNote}</p>}
       {free && panel === 'isle' && <IslePanel handle={handle} onStart={(kind) => void startGame(kind)} onClose={() => {
@@ -704,7 +713,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         root.current?.focus({ preventScroll: true });
       }} />}
       {!combat && !indoors && phase !== 'done' && phase !== 'saving' && <MiniMap handle={handle} world={world} steering={steering} friends={friends} />}
-      {phase === 'free' && demo?.card(() => void begin())}
+      {phase === 'free' && sky.phase === 'idle' && demo?.card(() => void begin())}
       <Stick steering={steering} />
       {phase === 'free' && !combat && !gaming && (
         <button className="walk-gest" aria-label={t.company.title} title={t.company.title} aria-pressed={wheel} onClick={() => setWheel((v) => !v)}>

@@ -345,6 +345,21 @@ describe('worker basics', () => {
     for (const s of [viewer, chatA, chatB, walkA, walkB]) s.ws.close();
   });
 
+  it('sky course: the human sees the week and cannot make up a climb, agents stay out', async () => {
+    const a = await registerAndClaim('Player Sky');
+    const act = (body: object, origin = BASE) =>
+      req('/api/v1/session/act', { method: 'POST', json: { action: 'climb', handle: a.handle, ...body }, headers: { origin, cookie: a.session } });
+    const agent = await req('/api/v1/act', { method: 'POST', json: { action: 'climb', step: 'view' }, headers: { authorization: `Bearer ${a.token}` } });
+    expect([agent.status, ((await agent.json()) as { error: string }).error]).toEqual([403, 'humans_only']);
+    expect((await act({ step: 'view' }, 'https://evil.example')).status).toBe(403);
+    const view = (await (await act({ step: 'view' })).json()) as { week: number };
+    expect(view).toMatchObject({ board: [], me: null, ever: false, tokens: { paid: 0 } });
+    const made = await act({ step: 'finish', week: view.week, ms: 20_000, trace: '00'.repeat(150) });
+    expect([made.status, ((await made.json()) as { error: string }).error]).toEqual([400, 'bad_climb']);
+    const old = await act({ step: 'finish', week: view.week - 1, ms: 20_000, trace: '' });
+    expect([old.status, ((await old.json()) as { error: string }).error]).toEqual([409, 'climb_week']);
+  });
+
   it('company on foot: gestures, high fives, a ride on the shoulders, a friend who hears about it', async () => {
     const [a, b] = await registerNeighbours('Walker One', 'Walker Two');
     const open = async (path: string, headers: Record<string, string> = {}) => {

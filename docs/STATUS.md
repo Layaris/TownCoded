@@ -8,6 +8,20 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **The path in the sky, mushrooms, winds, footprints** (2026-12-22, owner's request). **Migration 66** (next free: 67): table
+  `climbs` (best time of the week per spirit and tokens already paid, kept `RULES.sky.keepWeeks` weeks). (1)
+  `packages/shared/src/skyway.ts`: pure places from the island and the week: `springsOf`, `windsOf`, `climbCourse` (20 platforms, 4
+  lanterns, a summit), `stepAt` (the clouds that swing are the same for everybody), `validClimb`. Numbers in `RULES.sky`.
+  (2) `walkGround.ts` `advance(..., gear, sky?)`: floors held from above and crossed from below, springs, winds, roofs that bounce.
+  **Without `sky` nothing changes**: the run, duels and games never pass it, so there everyone is on the same ground. Coming from the sky a
+  solid stops you only below its `h`. (3) `three/sky.ts` (store: floors of this moment, the climb of this page, `underfoot()` for who is
+  "in the air"), `SkyCourse.tsx`, `skyShapes.ts` (models in code), `components/SkyHud.tsx`. The course is drawn only while
+  somebody walks on the page or a walker is up there. (4) `engine/climb.ts`, `act climb` (humans only) `view` and `finish`: medals
+  pay island tokens once a week inside the daily cap (what does not fit is paid by the next climb of the week); the first bell
+  ever gives `sky_bell` (`deed` in `catalog.ts`: never sold, traded or wished for). (5) `Prints.tsx`: everything a walk leaves behind in one
+  draw call; `leavePrint(kind, x, y, z, yaw)` also has `fox`, `tiger` and `lion` paws, not used yet. Tests: `cielo.test.ts`, worker
+  `api.test.ts`, `apps/web/test/sky.test.ts` (a bot climbs 60 weeks with plain shoes). Never tried yet by real people: medal times
+  (`silverMs`, `goldMs`) are a guess from the bot, which takes 14 seconds.
 - **Homes on foot** (2026-12-22, owner's request). No migration. E at a door leads inside: `packages/shared/src/indoors.ts` (word
   `{"h":"<handle>"|null}` on the walking socket, message `indoors`), `apps/api/src/indoors.ts` (the home is kept in the socket attachment only),
   web `three/homePlan.ts` (rooms side by side on a corridor, stairs, collisions: pure and tested), `three/HomeWalk.tsx` (scene and camera, own lazy

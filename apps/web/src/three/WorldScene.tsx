@@ -4,6 +4,8 @@ import { PhotoCapture, type Pose, type WorldShutter } from './PhotoCapture';
 import { WalkRig, WatchRig, type WalkSetup } from './WalkRig';
 import { FightFx } from './FightFx';
 import { PlaygroundFx, type TossKind } from './PlaygroundFx';
+import { Prints } from './Prints';
+import { SkyCourse } from './SkyCourse';
 import { TogetherFx } from './TogetherFx';
 import { useWalkers } from './walkers';
 import { useIndoors } from './indoors';
@@ -482,6 +484,8 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
         radius={mapPlot ? 2.39 : 1.38} night={night} />}
       {full && <FightFx />}
       {full && <PlaygroundFx rings={world.island.rings ?? 0} toss={tossOf(season, snowy)} snowy={snowy} night={night} />}
+      {full && <Prints night={night} snowy={snowy} />}
+      {full && <SkyCourse island={world.island.id} walking={!!walk} snowy={snowy} night={night} lite={lightweight} />}
       {full && <TogetherFx plots={world.plots} />}
       {skyView ? <SkyRig view={skyView} world={world} lightweight={lightweight} /> : walk ? <WalkRig world={world} walk={walk} /> : watch ? <WatchRig world={world} handles={watch} /> : <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} houseSlot={houseSlot} tallHouse={tallHouse}
         focus={houseView && !landmarkFocus ? null : spiritFocus} focusId={selected} mapFocus={landmarkFocus} />}

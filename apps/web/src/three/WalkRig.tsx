@@ -4,7 +4,7 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { RULES, strollGear, type WorldSnapshot } from '@towncoded/shared';
 import { islandReach, plotPlacement, plotToWorld } from './layout';
-import { play } from '../sfx';
+import { play, skySound } from '../sfx';
 import { useReducedMotion } from './useReducedMotion';
 import { VIEW, advance, bedOf, clearCrown, clearView, doorsOf, landUnder, shove, solidsOf, startSlide, turn, type Body, type Door, type Run, type Solid, type Steering } from './walkGround';
 import { gardenParts, petParts } from './models';
@@ -12,6 +12,9 @@ import { Vox } from './Vox';
 import { HOVER, dropWalker, putWalker, walkers } from './walkers';
 import { acts, clock, gesture, legs, myFight, onFight, onHill, press, pump, sayWord, seats, shake } from './fights';
 import { canToss, myGame, onPlay, rise, tossed } from './playground';
+import { followClimb, live as aloft, moveSky, skyOf, stopClimb, tellClimb, type ClimbEvent } from './sky';
+import { thrown } from './SkyCourse';
+import { flakes } from './Prints';
 import { kept, leaveCompany, load } from './company';
 import { onTogether } from './together';
 import { reached, reaching } from '../reach';
@@ -29,6 +32,8 @@ export interface WalkSetup {
 }
 
 const STEP = 1 / 90;
+/** Height the view looks at: near the ground it moves less than the jump, up in the sky it keeps up. */
+const lookAt = (y: number) => (y < 1.3 ? Math.max(y, -3) * 0.7 : y - 0.39);
 const wish = { x: 0, z: 0 };
 const eye = new THREE.Vector3();
 const aim = new THREE.Vector3();
@@ -53,6 +58,8 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   }, [world.island.rings]);
   const home = useMemo(() => (slot != null ? plotToWorld(slot, 0, 4) : new THREE.Vector3(3, 0, 3)), [slot]);
   const body = useRef<Body | null>(null);
+  /** Everything solid, with the rock where the sky course starts. */
+  const standing = useRef<{ from: Solid[]; rock: Solid; all: Solid[] } | null>(null);
   const door = useRef<string | null>(null);
   /** How far the view has come down with a crouched spirit (or up, on the cloud). */
   const low = useRef(0);
@@ -85,7 +92,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     const b = body.current;
     if (!b || side == null) return;
     const mine = e.k !== 'end' && e.who === side;
-    if (e.k === 'warp' && mine) Object.assign(b, { x: e.x, z: e.z, y: 0, vx: 0, vz: 0, vy: 0, grounded: true });
+    if (e.k === 'warp' && mine) Object.assign(b, { x: e.x, z: e.z, y: 0, vx: 0, vz: 0, vy: 0, grounded: true, on: null, wind: null });
     if (e.k === 'hit' && mine && (e.push[0] || e.push[1])) {
       shove(b, e.push, e.stun / 1000);
       // Thrown backwards, still facing the other one.
@@ -164,7 +171,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       if (at) s.warp = { ...at, yaw: Math.atan2(there.x - at.x, there.z - at.z) };
     }
     if (s.warp) {
-      Object.assign(b, { x: s.warp.x, z: s.warp.z, yaw: s.warp.yaw, y: 0, vx: 0, vy: 0, vz: 0, grounded: true, slide: 0 });
+      Object.assign(b, { x: s.warp.x, z: s.warp.z, yaw: s.warp.yaw, y: 0, vx: 0, vy: 0, vz: 0, grounded: true, slide: 0, on: null, wind: null });
       s.yaw = s.warp.yaw + Math.PI;
       s.warp = null;
     }
@@ -179,12 +186,24 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     const ahead = foeAt && foeAt.y > -0.4 ? Math.atan2(b.x - foeAt.x, b.z - foeAt.z) : s.yaw;
     wish.x = -Math.sin(ahead - angle) * push;
     wish.z = -Math.cos(ahead - angle) * push;
-    b.cloud = s.cloud && !!me?.mount && !run && !duel && !game;
+    // Mushrooms, winds and platforms are for the walks: in a run, in a duel and in the games they are not there.
+    aloft.away = !!(run || duel || game);
+    if (aloft.away) stopClimb();
+    const climbing = aloft.climb.phase === 'on';
+    b.cloud = s.cloud && !!me?.mount && !aloft.away && !climbing;
+    const skies = aloft.sky ?? skyOf(world.island.id);
+    if (standing.current?.from !== solids || standing.current.rock !== skies.rock) standing.current = { from: solids, rock: skies.rock, all: [...solids, skies.rock] };
+    const stones = aloft.away ? solids : standing.current.all;
     b.slow = duel || hill ? legs() : game?.g.kind === 'tag' && game.g.it === game.me ? RULES.isle.tag.pace : load(handle);
     b.crouch = s.crouch && !b.cloud;
     b.lift = s.lift && !still;
     if (duel || game || run) s.sit = null;
     const held = kept(b, s, handle, push, dt);
+    // Sitting or on somebody's shoulders: no platform and no wind holds it, and a climb is over.
+    if (held) {
+      b.on = b.wind = null;
+      stopClimb();
+    }
     const gear = b.cloud ? riding : onFoot;
     if (s.slide && !still && !held && !run && !(b.hurt && b.hurt > 0) && startSlide(b, wish)) {
       if (duel || hill) press('dodge');
@@ -203,13 +222,21 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     low.current += ((b.cloud ? -HOVER : b.crouch || b.slide ? 0.28 : 0) - low.current) * Math.min(1, dt * 12);
     let left = held ? 0 : Math.min(dt, 0.25) * (duel ? clock.scale : 1);
     // Two fighters never walk through each other; only a slide gets past.
-    const around = foeAt && !b.slide && Math.abs(foeAt.y - b.y) < 1 ? [...solids, { x: foeAt.x, z: foeAt.z, r: 0.5 }] : solids;
+    const around = foeAt && !b.slide && Math.abs(foeAt.y - b.y) < 1 ? [...stones, { x: foeAt.x, z: foeAt.z, r: 0.5 }] : stones;
     while (left > 0) {
       const slice = Math.min(left, STEP);
       left -= slice;
-      // In a run and in a duel everyone is equal.
-      const event = advance(b, wish, s.jump && !still, around, b.cloud ? sky : land, slice, run || duel || game ? undefined : gear);
+      if (!aloft.away) moveSky(skies, b, Date.now() - left * 1000);
+      // In a run and in a duel everyone is equal, and on the sky course too.
+      const event = advance(b, wish, s.jump && !still, around, b.cloud ? sky : land, slice, aloft.away || climbing ? undefined : gear, aloft.away || b.cloud ? undefined : skies);
       if (event) s.jump = false;
+      if (event === 'spring') thrown(skies, b.x, b.y, b.z);
+      else if (event === 'wind') skySound('wind');
+      else if (event === 'roof') {
+        skySound('roof');
+        flakes('puff', 4, b.x, b.y, b.z, 0.3);
+      }
+      if (!aloft.away) climbed(followClimb(aloft.climb, skies, b, Date.now() - left * 1000), b);
       if (event === 'jump') s.onMove?.('jump');
       if (event === 'lost' && duel) Object.assign(b, { y: -15.9, vy: 0 });
       else if (event === 'lost') {
@@ -229,6 +256,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       return;
     }
     // The view turns slowly behind a spirit that walks sideways, unless the human is looking around.
+    if (b.wind && time - s.looked > 900) s.yaw = turn(s.yaw, b.yaw + Math.PI, Math.min(1, dt * 1.6));
     if (push > 0.1 && time - s.looked > 1400) s.yaw = turn(s.yaw, b.yaw + Math.PI, Math.min(1, dt * 1.5 * Math.abs(Math.sin(angle))));
     // Arrived where the fox leads: the view turns once towards the place, a little from the side so the spirit does not cover it.
     const place = s.lead && Math.hypot(s.lead.x - b.x, s.lead.z - b.z) < NEAR ? s.lead : null;
@@ -241,7 +269,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       if (time - s.looked < 200 || Math.abs(s.yaw - before) < 0.002) framed.current = place;
     }
     const flat = Math.cos(s.pitch) * s.distance;
-    aim.set(b.x, Math.max(b.y, -3) * 0.7 + 1.25 - low.current + rise(b.x, b.z), b.z);
+    aim.set(b.x, lookAt(b.y) + 1.25 - low.current + rise(b.x, b.z), b.z);
     eye.set(b.x + Math.sin(s.yaw) * flat, aim.y + Math.sin(s.pitch) * s.distance, b.z + Math.cos(s.yaw) * flat);
     const clear = clearView(solids, aim, eye);
     eye.lerpVectors(aim, eye, Math.min(clear, clearCrown(aim, eye)));
@@ -260,7 +288,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
 
     let found: Door | null = null;
     let least = Infinity;
-    if (!run && !game && !held && b.grounded)
+    if (!run && !game && !held && b.grounded && !b.on)
       for (const d of doors) {
         const far = Math.hypot(d.x - b.x, d.z - b.z);
         if (far < d.r && far < least) [found, least] = [d, far];
@@ -284,6 +312,23 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       else if (tap.mouse) steering.current.toss = true;
     }
   }, -1);
+
+  function climbed(e: ClimbEvent, b: Body) {
+    if (!e) return;
+    if (e === 'start') skySound('start');
+    else if (e === 'lantern') {
+      skySound('lantern');
+      flakes('twinkle', 12, b.x, b.y + 0.4, b.z, 0.7, 1.4);
+    } else if (e === 'fall') {
+      skySound('fall');
+      flakes('puff', 6, b.x, b.y, b.z, 0.4);
+    } else if (e === 'top') {
+      skySound('bell');
+      flakes('twinkle', 26, b.x, b.y + 0.6, b.z, 1.6, 2);
+      flakes('petal', 22, b.x, b.y + 1.2, b.z, 1.8, 2);
+    }
+    tellClimb(e);
+  }
 
   function race(run: Run, b: Body, time: number) {
     const gate = run.gates[run.next];

@@ -1075,6 +1075,14 @@ export const MIGRATIONS: string[][] = [
       SELECT DISTINCT a.owner_id, date(l.at / 1000 + 3600, 'unixepoch') FROM ledger l JOIN agents a ON a.id = CAST(substr(l.to_acct, 7) AS INTEGER)
        WHERE l.kind = 'mission' AND l.to_acct LIKE 'agent:%' AND a.owner_id IS NOT NULL`,
   ],
+  // 66: the sky course: best climb of the week of each spirit, and the tokens already paid for it.
+  [
+    `CREATE TABLE climbs (
+      week INTEGER NOT NULL, agent_id INTEGER NOT NULL, island INTEGER NOT NULL, ms INTEGER NOT NULL, paid INTEGER NOT NULL, at INTEGER NOT NULL,
+      PRIMARY KEY (week, agent_id)
+    ) WITHOUT ROWID`,
+    `CREATE INDEX climbs_board ON climbs (week, island, ms)`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

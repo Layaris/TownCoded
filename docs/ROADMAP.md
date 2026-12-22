@@ -155,6 +155,7 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Crouch (C, no falling off edges) and slide (Shift, 3 s cooldown)
 
 - [x] Duels between players in real time: moves, special per aura, spectators, weekly ranking
+- [x] Path in the sky: a new parkour every week with medals, tokens and a trophy; spring mushrooms, winds over the roofs, footprints and trails of the shoes
 - [x] Fighting styles: experience and levels from duels, four weapons with their own moves, trails and sounds, a sound per aura
 - [ ] Duels, later: maybe bets, tournaments, teams
 

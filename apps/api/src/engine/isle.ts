@@ -47,19 +47,24 @@ export abstract class EngineIsle extends EngineFights {
     return { have: Number(r?.tokens ?? 0), today: r?.d === today ? Number(r.n) : 0, cap: this.isleNight() ? RULES.isle.nightCap : RULES.isle.dayCap };
   }
 
+  /** Up to the cap of the day. Returns how many it really gave. */
+  protected giveTokens(ownerId: number, tokens: number): number {
+    const t = this.tokensOf(ownerId);
+    const got = Math.max(0, Math.min(tokens, t.cap - t.today));
+    if (got) this.run(`UPDATE owners SET tokens = tokens + ?, tokens_day = ?, tokens_today = ? WHERE id = ?`, got, dayKey(this.now(), this.tz), t.today + got, ownerId);
+    return got;
+  }
+
   /** Writes down a finished game. Returns the tokens each player really got, after the cap of the day. */
   isleDone(kind: IsleGameKind, players: (GameResult & { ownerId: number })[]): Map<string, number> {
     const out = new Map<string, number>();
     const now = this.now();
-    const week = weekNumber(now, this.tz), day = dayKey(now, this.tz);
+    const week = weekNumber(now, this.tz);
     this.tx(() => {
       for (const p of players) {
         const a = this.mainSpirit(p.ownerId);
         if (!a) continue;
-        const t = this.tokensOf(p.ownerId);
-        const got = Math.max(0, Math.min(p.tokens, t.cap - t.today));
-        out.set(p.handle, got);
-        if (got) this.run(`UPDATE owners SET tokens = tokens + ?, tokens_day = ?, tokens_today = ? WHERE id = ?`, got, day, t.today + got, p.ownerId);
+        out.set(p.handle, this.giveTokens(p.ownerId, p.tokens));
         this.run(
           `INSERT INTO isle_scores (week, agent_id, game, played, wins, points, at) VALUES (?, ?, ?, 1, ?, ?, ?)
            ON CONFLICT (week, agent_id, game) DO UPDATE SET played = played + 1, wins = wins + excluded.wins, points = points + excluded.points, at = excluded.at`,

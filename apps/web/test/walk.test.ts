@@ -1,18 +1,11 @@
 // npm test -w @towncoded/web
 import { expect, it } from 'vitest';
-import { ITEMS, RULES, lapCourse, validLap, type WorldSnapshot } from '@towncoded/shared';
+import { ITEMS, RULES, lapCourse, validLap } from '@towncoded/shared';
+import { world } from './island';
 import { SPECIALS } from '../src/three/fightStyles';
 import { restDoors, usableDoors } from '../src/three/places';
 import { stick } from '../src/components/gamepad';
 import { RADIUS, VIEW, advance, landUnder, newSteering, solidsOf, startOf, shove, startSlide, type Body, type Solid, zoomView } from '../src/three/walkGround';
-
-// A full first ring with every public work: the most crowded an island gets.
-const world = (id: number) =>
-  ({
-    island: { id, rings: 0, fair: {}, work: null, completed: ['well', 'notice_board', 'shrine', 'ramen_alley', 'onsen', 'arcade_hall', 'sky_pagoda'] },
-    plots: Array.from({ length: RULES.plotsPerIsland }, (_, slot) => ({ slot, home: 4, ownerTag: String(slot) })),
-    agents: [],
-  }) as unknown as WorldSnapshot;
 
 const CELL = 0.25, HALF = 72, SIDE = HALF * 2 + 1;
 const cell = (n: number) => Math.round(n / CELL) + HALF;

@@ -70,13 +70,13 @@ export const ball = (r: number, wide = 22, high = 16) => new THREE.SphereGeometr
 export const rod = (top: number, low: number, h: number, sides = 12) => new THREE.CylinderGeometry(top, low, h, sides);
 export const ring = (r: number, thick: number, arc = TAU, sides = 30) => new THREE.TorusGeometry(r, thick, 8, sides, arc);
 /** A turned shape: pairs of radius and height, from the bottom. */
-export const turned = (points: readonly (readonly [number, number])[], sides = 26, smooth = true, from = 0, arc = TAU) => {
-  const line = smooth ? new THREE.SplineCurve(points.map((p) => new THREE.Vector2(...p))).getPoints(points.length * 5) : points.map((p) => new THREE.Vector2(...p));
+export const turned = (points: readonly (readonly [number, number])[], sides = 26, smooth = true, from = 0, arc = TAU, rows = points.length * 5) => {
+  const line = smooth ? new THREE.SplineCurve(points.map((p) => new THREE.Vector2(...p))).getPoints(rows) : points.map((p) => new THREE.Vector2(...p));
   return new THREE.LatheGeometry(line.map((p) => new THREE.Vector2(Math.max(0, p.x), p.y)), sides, from, arc);
 };
-export const pipe = (points: readonly V3[], r: number, sides = 7) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), points.length * 5, r, sides);
+export const pipe = (points: readonly V3[], r: number, sides = 7, rows = points.length * 5) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), rows, r, sides);
 /** Flat faces, for cut stone. */
-const facets = (g: THREE.BufferGeometry) => {
+export const facets = (g: THREE.BufferGeometry) => {
   const flat = g.index ? g.toNonIndexed() : g;
   flat.computeVertexNormals();
   return flat;
@@ -87,10 +87,10 @@ export const plate = (draw: (s: THREE.Shape) => void, depth = 0.04, bevel = 0.01
   return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 14 }).translate(0, 0, -depth / 2);
 };
 /** A lump of earth or stone: a ball with a wavy skin. */
-export function lump(r: number, seed: string, rough = 0.16, detail = 3) {
+export function lump(r: number, seed: string, rough = 0.16, detail = 3, smooth = detail > 2) {
   let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(r, detail);
   // Few faces: cut stone. Many: a smooth skin.
-  if (detail > 2) {
+  if (smooth) {
     g.deleteAttribute('uv');
     g.deleteAttribute('normal');
     g = mergeVertices(g, 1e-4);
@@ -436,7 +436,51 @@ const hats: Record<string, () => Bit[]> = {
 // ---------------------------------------------------------------------------
 // Trophies for the garden
 
+/** A temple bell hanging from its frame, as wide as a small step. `swings`: only what moves, around the point where it hangs. */
+export const bellPivot = 1.5;
+export function bellBits(part: 'frame' | 'bell' | 'all' = 'all'): Bit[] {
+  const wood = '#d2503f', dark = '#8f2f30', bronze = '#d9b25a', old = '#6f8f6d';
+  const y = part === 'bell' ? -bellPivot : 0;
+  const bell: Bit[] = [
+    { g: turned([[0.31, 0.62], [0.32, 0.68], [0.275, 0.78], [0.262, 1.0], [0.24, 1.18], [0.15, 1.31], [0, 1.35]], 32), c: bronze, low: old, glow: 0.06, at: [0, y, 0] },
+    { g: turned([[0.29, 0.64], [0.2, 0.9], [0, 1.0]], 24), c: '#3d4a3c', at: [0, y, 0] },
+    ...[0.7, 0.93, 1.16].map((h, i): Bit => ({ g: ring([0.306, 0.268, 0.246][i]!, 0.014, TAU, 34), c: '#f0d283', at: [0, y + h, 0], turn: [PI / 2, 0, 0] })),
+    ...Array.from({ length: 12 }, (_, i): Bit => ({ g: ball(0.021, 8, 6), c: '#f0d283', at: [Math.sin((i * TAU) / 12) * 0.262, y + 1.05, Math.cos((i * TAU) / 12) * 0.262] })),
+    { g: rod(0.07, 0.07, 0.03, 18), c: '#ffe9a8', glow: 0.15, at: [0, y + 0.82, 0.276], turn: [PI / 2 - 0.1, 0, 0] },
+    { g: ring(0.055, 0.02, TAU, 14), c: '#f0d283', at: [0, y + 1.39, 0] },
+  ];
+  if (part === 'bell') return bell;
+  return [
+    { g: box(1.3, 0.1, 0.8, 0.03), c: '#c3bfb4', low: '#8e8b84', at: [0, 0.05, 0] },
+    ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([x, z]): Bit[] => [
+      { g: rod(0.045, 0.055, 1.52, 12), c: wood, low: dark, at: [x! * 0.5, 0.83, z! * 0.27], turn: [-z! * 0.07, 0, x! * 0.06] },
+      { g: rod(0.075, 0.085, 0.1, 12), c: '#3b3440', at: [x! * 0.54, 0.13, z! * 0.32] },
+    ]),
+    ...[-0.24, 0.24].map((z): Bit => ({ g: box(1.16, 0.075, 0.07, 0.02), c: wood, low: dark, at: [0, 1.5, z] })),
+    { g: box(0.08, 0.09, 0.62, 0.02), c: dark, at: [0, 1.52, 0] },
+    // The roof: two slopes with turned-up corners.
+    ...[-1, 1].map((s): Bit => ({ g: plate((p) => {
+      p.moveTo(-0.86, -0.02);
+      p.quadraticCurveTo(0, 0.09, 0.86, -0.02);
+      p.lineTo(0.66, 0.52);
+      p.lineTo(-0.66, 0.52);
+      p.closePath();
+    }, 0.05, 0.014), c: '#5b7f8f', low: '#3f5f70', at: [0, 1.6, s * 0.46], turn: [-s * 1.02, s < 0 ? PI : 0, 0] })),
+    { g: box(1.4, 0.09, 0.1, 0.035), c: '#7fa5b3', low: '#4d7182', at: [0, 1.9, 0] },
+    ...[-1, 1].map((s): Bit => ({ g: ball(0.06, 10, 8), c: gold, glow: 0.12, at: [s * 0.7, 1.92, 0] })),
+    // The log that strikes it.
+    { g: rod(0.05, 0.05, 0.4, 12), c: '#b98352', low: '#8d5f3b', at: [0.48, 0.82, 0], turn: [0, 0, PI / 2] },
+    ...[0.38, 0.6].map((x): Bit => ({ g: rod(0.009, 0.009, 0.66, 5), c: '#ead9ae', at: [x, 1.16, 0] })),
+    ...(part === 'all' ? bell : []),
+  ];
+}
+
 const decor: Record<string, () => Bit[]> = {
+  // The prize of the sky course: the bell on a small cloud.
+  sky_bell: () => [
+    ...([[0, 0.17, 0, 0.36], [-0.4, 0.15, 0.1, 0.27], [0.42, 0.14, 0.06, 0.26], [0.16, 0.14, 0.3, 0.26], [-0.18, 0.13, -0.28, 0.26], [0.24, 0.14, -0.26, 0.24], [-0.2, 0.13, 0.32, 0.22]] as const).map(([x, h, z, r], i): Bit => ({ g: lump(r, `bell-cloud-${i}`, 0.1), c: '#ffffff', low: '#bcd6f2', glow: 0.1, at: [x, h, z], size: [1.15, 0.62, 1.1] })),
+    ...bellBits().map((b) => shrink(b, 0.86, [0, 0.27, 0])),
+  ],
   isle_snowman: () => [
     { g: lump(0.46, 'snow-low', 0.05), c: '#ffffff', low: '#c8dcf0', at: [0, 0.38, 0], size: [1, 0.86, 1] },
     { g: ball(0.33, 26, 18), c: '#ffffff', low: '#d8e8f6', at: [0, 0.94, 0], size: [1, 0.94, 1] },
@@ -508,7 +552,7 @@ function star5() {
   }, 0.045, 0.016);
 }
 /** The same piece in a smaller model. */
-function shrink(bit: Bit, k: number, [x, y, z]: V3): Bit {
+export function shrink(bit: Bit, k: number, [x, y, z]: V3): Bit {
   const [px, py, pz] = bit.at ?? [0, 0, 0];
   const size = bit.size ?? 1;
   return { ...bit, at: [px * k + x, py * k + y, pz * k + z], size: typeof size === 'number' ? size * k : [size[0] * k, size[1] * k, size[2] * k] };
@@ -517,11 +561,12 @@ function shrink(bit: Bit, k: number, [x, y, z]: V3): Bit {
 // ---------------------------------------------------------------------------
 
 const made = new Map<string, THREE.BufferGeometry>();
-const keep = (key: string, bits: () => Bit[]) => {
+export const keep = (key: string, bits: () => Bit[]) => {
   let g = made.get(key);
   if (!g) made.set(key, (g = model(bits())));
   return g;
 };
+export const shapeBits = (shape: Shape) => shapes[shape]();
 export const shapeModel = (shape: Shape) => keep(`shape:${shape}`, shapes[shape]);
 export const hillMesh = (r: number, snowy: boolean) => keep(`hill:${r}:${snowy}`, () => hillModel(r, snowy));
 export const ghostModel = () => keep('ghost', ghostBits);
@@ -533,7 +578,7 @@ export const hatModel = (id: string | null | undefined) => {
 };
 /** A trophy of the token shop or a prize of the season path, for a model key of the gardens such as `decor:isle_cup:yuki`. */
 export const trophyModel = (key: string) => {
-  const id = key.startsWith('decor:isle_') || key.startsWith('decor:path_') ? key.split(':')[1]! : '';
+  const id = key.startsWith('decor:') ? key.split(':')[1]! : '';
   const bits = decor[id] ?? pathDecor[id];
   return bits ? keep(id, bits) : null;
 };
