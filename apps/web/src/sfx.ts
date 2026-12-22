@@ -176,6 +176,59 @@ export function footfall(kind: 'step' | 'jump' | 'land' | 'slide' | 'flap', ston
   }
 }
 
+/** The sounds of a duel, made on the spot like all the others. */
+export function fightSound(kind: 'swing' | 'kick' | 'hit' | 'smash' | 'block' | 'parry' | 'break' | 'charge' | 'strike' | 'special' | 'fall' | 'ko' | 'gong', near = 1): void {
+  if (near < 0.05 || !sfxOn()) return;
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.005;
+  const v = 0.92 + Math.random() * 0.16;
+  switch (kind) {
+    case 'swing':
+      return noise(a, t, 0.13, 0.16 * near, 900 * v, 3200);
+    case 'kick':
+      noise(a, t, 0.24, 0.2 * near, 600, 2600 * v);
+      return tone(a, 210 * v, t, 0.2, 0.06 * near, 'sine', 420);
+    case 'hit':
+      tone(a, 170 * v, t, 0.11, 0.26 * near, 'triangle', 70);
+      return noise(a, t, 0.08, 0.26 * near, 2400 * v, 700);
+    case 'smash':
+      tone(a, 120 * v, t, 0.34, 0.34 * near, 'sine', 38);
+      noise(a, t, 0.3, 0.32 * near, 2600, 180);
+      return tone(a, 880 * v, t, 0.08, 0.07 * near, 'square', 220);
+    case 'block':
+      tone(a, 640 * v, t, 0.12, 0.13 * near, 'triangle', 480);
+      return noise(a, t, 0.07, 0.16 * near, 1500, 900);
+    case 'parry':
+      tone(a, 1568, t, 0.5, 0.16 * near, 'sine');
+      tone(a, 2349, t + 0.03, 0.6, 0.1 * near, 'sine');
+      return noise(a, t, 0.12, 0.2 * near, 5200, 2600);
+    case 'break':
+      noise(a, t, 0.4, 0.3 * near, 3800, 420);
+      return tone(a, 300, t, 0.3, 0.16 * near, 'sawtooth', 70);
+    case 'charge':
+      return tone(a, 130, t, 0.95, 0.09 * near, 'triangle', 520);
+    case 'strike':
+      noise(a, t, 0.34, 0.3 * near, 400, 2400);
+      return tone(a, 90, t + 0.1, 0.36, 0.26 * near, 'sine', 42);
+    case 'special':
+      tone(a, 98, t, 0.72, 0.15 * near, 'sawtooth', 392);
+      tone(a, 587, t, 0.62, 0.08 * near, 'sine', 1175);
+      noise(a, t + 0.1, 0.6, 0.16 * near, 300, 4200);
+      tone(a, 74, t + 0.7, 0.95, 0.4 * near, 'sine', 30);
+      return noise(a, t + 0.7, 0.8, 0.36 * near, 3000, 120);
+    case 'fall':
+      tone(a, 880, t, 1.25, 0.12 * near, 'sine', 110);
+      tone(a, 60, t + 0.12, 1, 0.34 * near, 'sine', 28);
+      return noise(a, t + 0.12, 1, 0.26 * near, 2200, 160);
+    case 'ko':
+    case 'gong':
+      tone(a, 147, t, 1.9, 0.2 * near, 'sine', 139);
+      tone(a, 221, t, 1.4, 0.09 * near, 'triangle', 208);
+      return noise(a, t, 0.18, 0.12 * near, 1800, 400);
+  }
+}
+
 /** A small toggle button for the effects (not the music). */
 export function sfxLabel(on: boolean): string {
   return on ? '🔔' : '🔕';

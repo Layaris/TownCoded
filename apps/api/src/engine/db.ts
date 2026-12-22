@@ -1041,6 +1041,11 @@ export const MIGRATIONS: string[][] = [
   [`ALTER TABLE agents ADD COLUMN gadget TEXT`, `ALTER TABLE agents ADD COLUMN mount TEXT`],
   // 61: tips already shown and turned off, and what the human tried on foot, per human.
   [`ALTER TABLE owners ADD COLUMN guide TEXT NOT NULL DEFAULT '{}'`],
+  // 62: duels won on the island, for the weekly ranking (draws and duels over the daily limit are not kept).
+  [
+    `CREATE TABLE fights (id INTEGER PRIMARY KEY, week INTEGER NOT NULL, day TEXT NOT NULL, winner INTEGER NOT NULL, loser INTEGER NOT NULL, at INTEGER NOT NULL)`,
+    `CREATE INDEX fights_week ON fights(week)`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

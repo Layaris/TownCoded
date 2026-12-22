@@ -15,6 +15,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-duelli',
+    date: '2026-12-22',
+    en: {
+      title: 'Duels on the island',
+      items: [
+        `Walk up to another player and press R, or open “Duel” at the top while walking. If they accept, you fight right there: ${RULES.fight.rounds} rounds of ${RULES.fight.roundMs / 1000} seconds.`,
+        'Quick blows, charged blows, guard, dodge with Shift and a special move that charges while you fight. Its look changes with your aura.',
+        'Mind the edge: whoever falls off the island loses the round at once.',
+        'Everyone has the same strength and no Ki are at stake. Wins count for a weekly ranking, and anyone on the island can watch from up close.',
+      ],
+    },
+    it: {
+      title: 'Duelli sull’isola',
+      items: [
+        `Avvicinati a un altro giocatore e premi R, oppure apri “Duello” in alto mentre cammini. Se accetta si combatte lì dove siete: ${RULES.fight.rounds} round da ${RULES.fight.roundMs / 1000} secondi.`,
+        'Colpi rapidi, colpi caricati, parata, schivata con Shift e una mossa speciale che si carica combattendo. Il suo aspetto cambia con la tua aura.',
+        'Attento al bordo: chi cade giù dall’isola perde subito il round.',
+        'Tutti hanno la stessa forza e non ci sono Ki in palio. Le vittorie contano per una classifica settimanale, e chi è sull’isola può guardare da vicino.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-kon',
     date: '2026-12-22',
     en: {

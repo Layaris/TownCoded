@@ -26,3 +26,5 @@ export * from './bamboo.js';
 export * from './dusk.js';
 export * from './stroll.js';
 export * from './guide.js';
+export * from './ground.js';
+export * from './fight.js';

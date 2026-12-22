@@ -4,7 +4,11 @@ import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
 import { play } from '../sfx';
 import { solidsOf, startOf, zoomView, type Door, type Steering } from '../three/walkGround';
+import { isFighting, myFight, press, steerFighter, useFights } from '../three/fights';
 import { walkers } from '../three/walkers';
+import { askConfirm } from './ConfirmHost';
+import { FightPanel, useChallenge } from './FightCall';
+import { FightHud, attack, fightKey } from './FightHud';
 import type { GuideTools, Place } from './Guide';
 import { IslandTour } from './IslandTour';
 import './walk.css';
@@ -13,6 +17,10 @@ const COUNTDOWN_MS = 3000;
 /** Positions go out while moving, and now and then while standing so late viewers find the spirit. */
 const SEND_MS = 160;
 const STAND_MS = 9000;
+/** Tiles from another player at which the duel is offered. */
+const NEAR = 3.6;
+/** In a duel the other side must hear often that this spirit is still there. */
+const FIGHT_STAND_MS = 1800;
 
 const clock = (ms: number) => `${Math.floor(ms / 60_000) ? Math.floor(ms / 60_000) + ':' : ''}${((ms % 60_000) / 1000).toFixed(2).padStart(ms >= 60_000 ? 5 : 4, '0')}`;
 
@@ -30,27 +38,35 @@ function useBroadcast(handle: string) {
       ws.onopen = () => {
         fails = 0;
         last = '';
+        steerFighter(handle, (text) => ws?.readyState === WebSocket.OPEN && ws.send(text));
       };
       ws.onclose = (e) => {
+        const dueling = !!myFight();
+        if (!closed) steerFighter(handle, null);
         // 4000: walking from another tab or device. That one drives now.
         if (closed || e.code === 4000 || ++fails > 5) return;
-        retry = setTimeout(connect, 1000 * 2 ** fails);
+        retry = setTimeout(connect, dueling || isFighting(handle) ? 300 * fails : 1000 * 2 ** fails);
       };
     };
     connect();
-    const timer = setInterval(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const beat = () => {
+      const dueling = !!myFight();
+      timer = setTimeout(beat, dueling ? RULES.fight.sendMs : SEND_MS);
       const w = walkers.get(handle);
       if (!w || ws?.readyState !== WebSocket.OPEN) return;
       const now = Date.now();
       const text = JSON.stringify([...[w.x, w.z, Math.max(w.y, -20), w.yaw].map((n) => Math.round(n * 100)), ...(w.cloud ? [STROLL_MOVE.cloud] : w.flap ? [STROLL_MOVE.flap] : w.glide ? [STROLL_MOVE.glide] : w.slide ? [STROLL_MOVE.slide] : w.crouch ? [STROLL_MOVE.crouch] : [])]);
-      if (text === last && now - sent < STAND_MS) return;
+      if (text === last && now - sent < (dueling ? FIGHT_STAND_MS : STAND_MS)) return;
       last = text;
       sent = now;
       ws.send(text);
-    }, SEND_MS);
+    };
+    beat();
     return () => {
       closed = true;
-      clearInterval(timer);
+      steerFighter(handle, null);
+      clearTimeout(timer);
       clearTimeout(retry);
       ws?.close();
     };
@@ -106,6 +122,13 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const w = t.walk;
   useBroadcast(handle);
   const [board, setBoard] = useState<LapView | null>(null);
+  useFights();
+  const duel = myFight();
+  /** From the moment both said yes to the last bell. */
+  const dueling = !!duel && duel.f.phase !== 'over';
+  const challenge = useChallenge(handle);
+  const [panel, setPanel] = useState(false);
+  const near = useNear(handle, world);
   const [phase, setPhase] = useState<'free' | 'loading' | 'run' | 'saving' | 'done'>('free');
   const [result, setResult] = useState<{ ms: number; best: boolean } | null>(null);
   const [error, setError] = useState('');
@@ -227,9 +250,29 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
+  // A duel begins: the run, the tour and the cloud can wait.
+  useEffect(() => {
+    if (!dueling) return attack.drop();
+    if (steering.current.run) stop();
+    onTour(false);
+    setCloud(false);
+    setLow(false);
+    setPanel(false);
+    setHint(false);
+    root.current?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dueling]);
+  const surrender = async () => {
+    if (await askConfirm(t.fight.giveUpAsk)) press('leave');
+    root.current?.focus({ preventScroll: true });
+  };
+  const free = phase === 'free' && !dueling && !touring;
+  const rival = free && !challenge.sent && !panel && !duel ? near : null;
+
   const tourKey = useRef<(() => void) | null>(null);
-  const latest = useRef({ door, covered, onDoor, onExit });
-  latest.current = { door, covered, onDoor, onExit };
+  const now = { door: dueling ? null : door, covered, onDoor, onExit: dueling ? () => void surrender() : onExit, dueling, rival, ask: challenge.ask };
+  const latest = useRef(now);
+  latest.current = now;
   useEffect(() => {
     const held = keys.current;
     const read = () => {
@@ -259,10 +302,12 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       // Crouched with Ctrl: no browser shortcut may go off by mistake.
       if (e.ctrlKey) e.preventDefault();
       if (e.code === 'Escape') return now.onExit();
+      if (now.dueling && fightKey(e.code, true, e.repeat)) return e.preventDefault();
+      if (e.code === 'KeyR' && now.rival && !e.repeat) return void now.ask(now.rival.handle);
       if (e.code === 'KeyE' && !e.repeat && tourKey.current) return tourKey.current();
       if (e.code === 'KeyE' && now.door && !e.repeat) return now.onDoor(now.door);
       if (e.code === 'KeyF') {
-        if (!e.repeat) setCloud((v) => !v);
+        if (!e.repeat && !now.dueling) setCloud((v) => !v);
         return;
       }
       if (e.key === 'Shift') {
@@ -282,11 +327,13 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       }
     };
     const up = (e: KeyboardEvent) => {
+      if (latest.current.dueling && fightKey(e.code, false, false)) return;
       if (e.code === 'Space') steering.current.lift = false;
       if (e.key === 'Meta' || e.key === 'Alt') leave();
       else if (held.delete(e.code)) read();
     };
     const leave = () => {
+      attack.drop();
       held.clear();
       steering.current.lift = false;
       read();
@@ -355,11 +402,16 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const run = steering.current.run;
   const elapsed = run ? performance.now() - run.start : 0;
   return (
-    <div className="walk-hud" ref={root} role="dialog" aria-label={w.title} tabIndex={-1} hidden={covered}>
+    <div className="walk-hud" ref={root} role="dialog" aria-label={w.title} tabIndex={-1} hidden={covered} data-fight={dueling}>
       <div
         className="walk-look"
-        onContextMenu={(e) => e.preventDefault()}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          // In a duel the right button is the guard: the walking keys stay as they are.
+          if (dueling) e.stopPropagation();
+        }}
         onPointerDown={(e) => {
+          if (dueling && e.pointerType === 'mouse') return;
           if (look.current && pinch.current) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           (look.current ? pinch : look).current = { id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -377,7 +429,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       <header>
         {phase === 'run' ? (
           <button onClick={stop}>{w.stop}</button>
-        ) : (
+        ) : dueling ? <span /> : (
           <span>
             {!touring && <button className="walk-gold" disabled={phase === 'loading' || phase === 'saving'} onClick={() => void begin()}>🏮 <i className="walk-long">{w.race}</i><i className="walk-short">{w.raceShort}</i></button>}
             {tools.guide && phase === 'free' && (
@@ -387,11 +439,12 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
                 root.current?.focus({ preventScroll: true });
               }}>🦊 <i className="walk-long">{touring ? t.helper.tour.stop : t.helper.tour.start}</i><i className="walk-short">{touring ? t.helper.tour.stop : w.tourShort}</i></button>
             )}
+            {!touring && phase === 'free' && <button aria-pressed={panel} onClick={() => setPanel((v) => !v)}>⚔️ {t.fight.short}</button>}
           </span>
         )}
         <span>
           {canFill() && <button className="walk-full" aria-pressed={full} aria-label={w.full} title={w.full} onClick={fill}>⛶</button>}
-          <button onClick={onExit}>{t.vive.exit} ×</button>
+          {dueling ? <button onClick={() => void surrender()}>🏳️ {t.fight.giveUp}</button> : <button onClick={onExit}>{t.vive.exit} ×</button>}
         </span>
       </header>
       {phase === 'run' && run && (
@@ -416,9 +469,20 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           )}
         </section>
       )}
+      <FightHud onAgain={(to) => void challenge.ask(to)} />
+      {free && panel && !challenge.sent && <FightPanel handle={handle} onAsk={(to) => {
+        setPanel(false);
+        void challenge.ask(to);
+      }} onClose={() => {
+        setPanel(false);
+        root.current?.focus({ preventScroll: true });
+      }} />}
+      {free && challenge.sent && <p className="walk-hint fight-sent" role="status">{t.fight.sent(challenge.sent.name)} <button onClick={challenge.cancel}>{t.fight.cancel}</button></p>}
+      {free && !challenge.sent && challenge.note && <p className="walk-hint" role="status">{challenge.note}</p>}
+      {rival && <button className="fight-near" onClick={() => void challenge.ask(rival.handle)}>⚔️ {t.fight.ask(rival.name)}<kbd>R</kbd></button>}
       {phase === 'free' && error && <p className="walk-hint" role="alert">{error}</p>}
-      {phase === 'free' && !error && tip && !door && <p className="walk-hint" role="status">{canFill() && 'keyboard' in navigator ? w.ctrlFull : w.ctrl}</p>}
-      {phase === 'free' && !error && hint && !tip && !door && !touring && (
+      {phase === 'free' && !error && tip && !door && !dueling && <p className="walk-hint" role="status">{canFill() && 'keyboard' in navigator ? w.ctrlFull : w.ctrl}</p>}
+      {phase === 'free' && !error && hint && !tip && !door && !touring && !dueling && !panel && !challenge.sent && !challenge.note && (
         <p className="walk-hint">
           <span className="walk-keys">{w.keys}</span>
           <span className="walk-touch">{w.touch}</span>
@@ -428,7 +492,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         <IslandTour handle={handle} world={world} tools={tools} steering={steering} covered={covered} action={tourKey} onPlace={onPlace}
           onEnter={() => onDoor({ id: 'mine', kind: 'home', handle, x: 0, z: 0, r: 0 })} onEnd={() => onTour(false)} />
       )}
-      {phase === 'free' && !touring && door && (
+      {free && door && (
         <button className="walk-door walk-gold" onClick={() => onDoor(door)}>
           {door.kind === 'home'
             ? door.handle === handle ? w.home : w.visit(world.agents.find((a) => a.handle === door.handle)?.name ?? '')
@@ -490,6 +554,32 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       </button>
     </div>
   );
+}
+
+/** The closest player on foot within a few steps, if a duel can be offered. */
+function useNear(handle: string, world: WorldSnapshot) {
+  const [near, setNear] = useState<{ handle: string; name: string } | null>(null);
+  const agents = useRef(world.agents);
+  agents.current = world.agents;
+  useEffect(() => {
+    const id = setInterval(() => {
+      const me = walkers.get(handle);
+      const tag = agents.current.find((a) => a.handle === handle)?.ownerTag;
+      let best: { handle: string; name: string } | null = null;
+      let far = NEAR;
+      if (me)
+        for (const [h, o] of walkers) {
+          const d = Math.hypot(o.x - me.x, o.z - me.z);
+          const a = h !== handle && d < far ? agents.current.find((x) => x.handle === h) : undefined;
+          if (!a || a.ownerTag === tag || isFighting(h)) continue;
+          far = d;
+          best = { handle: h, name: a.name };
+        }
+      setNear((old) => (old?.handle === best?.handle ? old : best));
+    }, 300);
+    return () => clearInterval(id);
+  }, [handle]);
+  return near;
 }
 
 function Count({ n }: { n: number }) {

@@ -1,38 +1,13 @@
 import * as THREE from 'three';
-import { RULES } from '@towncoded/shared';
-import { seeded } from './voxel';
+import { ISLAND_R, RINGS, RULES, WORK_PLACES, islandReach, polar, type Placement } from '@towncoded/shared';
 
-/** Island radius in tiles. 1 tile = 1 world unit. */
-export const ISLAND_R = 19;
+// The ground itself is shared with the server.
+export { ISLAND_R, RINGS, WORK_PLACES, islandReach, polar, shoreline, treeSpots, type Placement } from '@towncoded/shared';
+
 export const PLAZA_R = 6.2;
 export const FAIR_Z = 6.38;
 export const PLOT_RING_R = 11;
 export const PLOT_HALF = 2.6;
-
-/** The jagged edge shared by the island mesh and the district map. */
-export function shoreline(radius: number, random: () => number) {
-  return Array.from({ length: 48 }, (_, i) => {
-    const a = (Math.PI * 2 * i) / 48;
-    const bump = Math.cos(3 * a + .4) * .039 + Math.cos(7 * a + 1.1) * .022;
-    return { a, d: radius * (1 + bump + (random() - .5) * .052) };
-  });
-}
-
-export interface Placement {
-  x: number;
-  z: number;
-  /** Rotation around Y so that local +z faces the island center. */
-  ry: number;
-}
-
-/**
- * The rings of land around the island (models by the graphics AI: `ambiente/island_ring_2|3`). Their lot anchors
- * sit at these radii, every `step` degrees from 15°; on ring 2 three anchors hold the ring's public buildings.
- */
-export const RINGS = [
-  { radius: 25, lane: 20.8, step: 22.5, spots: 16, inner: 17.13, outer: 30.42, y: -0.045, buildings: [2, 7, 12] },
-  { radius: 37.45, lane: 33.2, step: 15, spots: 24, inner: 29.35, outer: 43.3, y: -0.09, buildings: [] as number[] },
-] as const;
 
 /** The ring buildings, in the order of `RINGS[0].buildings`. */
 export const RING_BUILDINGS = ['covered_market', 'order_board', 'shrine'] as const;
@@ -49,11 +24,6 @@ export function ringSpot(ring: number, spot: number): Placement & { y: number } 
   const x = Math.cos(a) * r.radius;
   const z = Math.sin(a) * r.radius;
   return { x, z, y: r.y, ry: Math.atan2(-x, -z) };
-}
-
-/** How far out things around the island (ascension islets, distant isles) go with this many rings. */
-export function islandReach(rings: number): number {
-  return rings > 0 ? RINGS[Math.min(rings, RINGS.length) - 1]!.outer : ISLAND_R;
 }
 
 export function plotPlacement(slot: number): Placement {
@@ -103,27 +73,7 @@ export function campSpot(index: number): THREE.Vector3 {
   return new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
 }
 
-export const polar = (deg: number, r: number, ry?: number): Placement => {
-  const a = (deg * Math.PI) / 180;
-  const x = Math.cos(a) * r;
-  const z = Math.sin(a) * r;
-  return { x, z, ry: ry ?? Math.atan2(-x, -z) };
-};
-
 export const MEMORY_STONE = polar(-112,5.43);
-
-/** Fixed spots of public works. */
-export const WORK_PLACES: Record<string, Placement & { y?: number }> = {
-  well: { x: 4.8, z: -2.4, ry: -Math.PI / 2 },
-  notice_board: { x: -4.6, z: 2.6, ry: Math.PI / 2 + 0.4 },
-  shrine: polar(-90, 16.2),
-  ramen_alley: polar(150, 16, Math.PI / 2 - (150 * Math.PI) / 180 + Math.PI),
-  onsen: polar(210, 15.8),
-  arcade_hall: polar(-30, 16.2),
-  great_torii: { ...polar(90, 21.5), y: 2.5 },
-  sky_pagoda: polar(-140, 16.4),
-  sky_bridge: { x: ISLAND_R - 1.5, z: 0, ry: Math.PI / 2 },
-};
 
 export const LANTERN_POSTS: Placement[] = Array.from({ length: 8 }, (_, i) => polar(i * 45 + 22.5, 6.8));
 
@@ -170,21 +120,4 @@ export function hash01(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return ((h >>> 0) % 10000) / 10000;
-}
-
-/** The trees near the shore: drawn by the scenery, solid for a walking spirit. */
-export function treeSpots(seed: string) {
-  const r = seeded(`${seed}-trees`);
-  const out: { x: number; z: number; kind: 'pine' | 'round' | 'sakura'; s: number }[] = [];
-  const avoid = Object.values(WORK_PLACES).map((w) => [w.x, w.z] as const);
-  for (let i = 0; i < 60 && out.length < 22; i++) {
-    const a = r() * Math.PI * 2;
-    const d = 14.2 + r() * (ISLAND_R - 15.5);
-    const x = Math.cos(a) * d;
-    const z = Math.sin(a) * d;
-    if (avoid.some(([ax, az]) => Math.hypot(ax - x, az - z) < 4.5)) continue;
-    if (out.some((t) => Math.hypot(t.x - x, t.z - z) < 2.2)) continue;
-    out.push({ x, z, kind: r() > 0.55 ? 'pine' : r() > 0.4 ? 'round' : 'sakura', s: 0.8 + r() * 0.5 });
-  }
-  return out;
 }

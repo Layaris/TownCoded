@@ -54,7 +54,7 @@ export function strollGear(worn: { shoes?: string | null; charm?: string | null;
 const at = (deg: number, r: number) => ({ x: Math.cos((deg * Math.PI) / 180) * r, z: Math.sin((deg * Math.PI) / 180) * r });
 
 /** Everything that stands (or may be built later) on the first ring, as circles: gates never touch them. */
-const SOLIDS: { x: number; z: number; r: number }[] = [
+export const ISLAND_SOLIDS: { x: number; z: number; r: number }[] = [
   { x: 0, z: 0, r: 1.6 }, // the great tree
   { x: 0, z: 6.38, r: 1.9 }, // the fair table
   { x: 4.8, z: -2.4, r: 1.1 }, // well
@@ -86,7 +86,7 @@ export function lapCourse(day: string, island: number): Gate[] {
       const angle = deg + turn * (28 + random() * 44 + tries * 3);
       const spot = at(angle, LANES[next]!);
       const last = gates.at(-1);
-      const clear = SOLIDS.every((s) => Math.hypot(s.x - spot.x, s.z - spot.z) > s.r + 0.5);
+      const clear = ISLAND_SOLIDS.every((s) => Math.hypot(s.x - spot.x, s.z - spot.z) > s.r + 0.5);
       const fresh = gates.every((g) => Math.hypot(g.x - spot.x, g.z - spot.z) > (g === last ? 4 : 2.6));
       if (clear && fresh && next !== lane) {
         gates.push({ x: Math.round(spot.x * 10) / 10, z: Math.round(spot.z * 10) / 10, high: gates.length % 3 === 2 });

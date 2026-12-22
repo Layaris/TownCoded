@@ -6,10 +6,11 @@ import { RULES, strollGear, type WorldSnapshot } from '@towncoded/shared';
 import { islandReach, plotToWorld } from './layout';
 import { play } from '../sfx';
 import { useReducedMotion } from './useReducedMotion';
-import { VIEW, advance, clearView, doorsOf, landUnder, solidsOf, startSlide, turn, type Body, type Door, type Run, type Solid, type Steering } from './walkGround';
+import { VIEW, advance, clearView, doorsOf, landUnder, shove, solidsOf, startSlide, turn, type Body, type Door, type Run, type Solid, type Steering } from './walkGround';
 import { petParts } from './models';
 import { Vox } from './Vox';
-import { HOVER, dropWalker, putWalker } from './walkers';
+import { HOVER, dropWalker, putWalker, walkers } from './walkers';
+import { acts, clock, legs, myFight, onFight, press, pump, seats, shake } from './fights';
 
 export interface WalkSetup {
   handle: string;
@@ -49,6 +50,9 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   const door = useRef<string | null>(null);
   /** How far the view has come down with a crouched spirit (or up, on the cloud). */
   const low = useRef(0);
+  /** The other one in a duel, as the camera follows it. */
+  const foe = useRef<THREE.Vector3 | null>(null);
+  const stage = useRef('');
   const callbacks = useRef(walk);
   callbacks.current = walk;
 
@@ -69,11 +73,56 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [camera, handle]);
 
+  useEffect(() => onFight(({ live, e }) => {
+    const b = body.current;
+    if (!b || live.me == null) return;
+    const mine = e.k !== 'end' && e.who === live.me;
+    if (e.k === 'warp' && mine) Object.assign(b, { x: e.x, z: e.z, y: 0, vx: 0, vz: 0, vy: 0, grounded: true });
+    if (e.k === 'hit' && mine && (e.push[0] || e.push[1])) {
+      shove(b, e.push, e.stun / 1000);
+      // Thrown backwards, still facing the other one.
+      b.yaw = Math.atan2(-e.push[0], -e.push[1]);
+    }
+    // A small step into the blow.
+    if (e.k === 'move' && mine && (e.m === 'fast' || (e.m === 'strike' && e.n)) && b.grounded) {
+      const far = foe.current ? Math.hypot(foe.current.x - b.x, foe.current.z - b.z) : 9;
+      const dash = far > 1.15 ? (e.m === 'fast' ? 5.5 : 9) : 0;
+      b.vx += Math.sin(b.yaw) * dash;
+      b.vz += Math.cos(b.yaw) * dash;
+    }
+  }), []);
+
   // Before the characters (negative priority), so they and the camera move together.
   useFrame((_, dt) => {
     const b = body.current;
     const s = steering.current;
     if (!b) return;
+    const live = myFight();
+    const duel = live && live.f.phase !== 'wait' && live.f.phase !== 'over' ? live : null;
+    if (duel) {
+      const other = duel.f.who[duel.me ? 0 : 1].handle;
+      const seat = seats.get(other);
+      const heard = walkers.get(other);
+      const key = `${duel.f.id}:${duel.f.round}`;
+      if (duel.f.phase === 'ready' && stage.current !== key) {
+        // Everyone at their place, face to face.
+        stage.current = key;
+        const [x, z] = duel.f.spots[duel.me!];
+        const [ox, oz] = duel.f.spots[duel.me ? 0 : 1];
+        s.warp = { x, z, yaw: Math.atan2(ox - x, oz - z) };
+        s.run = null;
+        foe.current = new THREE.Vector3(ox, 0, oz);
+      }
+      if (heard && seat && duel.f.phase !== 'ready') (foe.current ??= new THREE.Vector3()).lerp(eye.set(seat.x, seat.y, seat.z), 1 - Math.exp(-dt * 14));
+      pump();
+    } else if (foe.current) {
+      foe.current = null;
+      stage.current = '';
+      b.slow = 1;
+      // Thrown off with the last blow: the walk goes on from home.
+      s.pitch = 0.42;
+    }
+    const foeAt = duel && foe.current;
     if (s.warp) {
       Object.assign(b, { x: s.warp.x, z: s.warp.z, yaw: s.warp.yaw, y: 0, vx: 0, vy: 0, vz: 0, grounded: true, slide: 0 });
       s.yaw = s.warp.yaw + Math.PI;
@@ -81,30 +130,39 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     }
     const time = performance.now();
     const run = s.run;
-    const still = s.held || (run && time < run.start);
+    // Before the bell and after the last blow nobody moves.
+    const still = s.held || (run && time < run.start) || (duel && duel.f.phase !== 'go');
+    const act = acts.get(handle);
     const push = still ? 0 : Math.min(1, Math.hypot(s.x, s.y));
     const angle = Math.atan2(s.x, s.y);
-    // Forward is away from the camera.
-    wish.x = -Math.sin(s.yaw - angle) * push;
-    wish.z = -Math.cos(s.yaw - angle) * push;
-    b.cloud = s.cloud && !!me?.mount && !run;
+    // Forward is away from the camera; in a duel it is towards the other one, and sideways goes around.
+    const ahead = foeAt && foeAt.y > -0.4 ? Math.atan2(b.x - foeAt.x, b.z - foeAt.z) : s.yaw;
+    wish.x = -Math.sin(ahead - angle) * push;
+    wish.z = -Math.cos(ahead - angle) * push;
+    b.cloud = s.cloud && !!me?.mount && !run && !duel;
+    b.slow = duel ? legs() : 1;
     b.crouch = s.crouch && !b.cloud;
     b.lift = s.lift && !still;
     const gear = b.cloud ? riding : onFoot;
-    if (s.slide && !still && !run && startSlide(b, wish)) {
+    if (s.slide && !still && !run && !(b.hurt && b.hurt > 0) && startSlide(b, wish)) {
+      if (duel) press('dodge');
       s.onSlide?.();
       s.onMove?.('slide');
     }
     s.slide = false;
     low.current += ((b.cloud ? -HOVER : b.crouch || b.slide ? 0.28 : 0) - low.current) * Math.min(1, dt * 12);
-    let left = Math.min(dt, 0.25);
+    let left = Math.min(dt, 0.25) * (duel ? clock.scale : 1);
+    // Two fighters never walk through each other; only a slide gets past.
+    const around = foeAt && !b.slide && Math.abs(foeAt.y - b.y) < 1 ? [...solids, { x: foeAt.x, z: foeAt.z, r: 0.5 }] : solids;
     while (left > 0) {
       const slice = Math.min(left, STEP);
       left -= slice;
-      const event = advance(b, wish, s.jump && !still, solids, b.cloud ? sky : land, slice, run ? undefined : gear);
+      // In a run and in a duel everyone is equal.
+      const event = advance(b, wish, s.jump && !still, around, b.cloud ? sky : land, slice, run || duel ? undefined : gear);
       if (event) s.jump = false;
       if (event === 'jump') s.onMove?.('jump');
-      if (event === 'lost') {
+      if (event === 'lost' && duel) Object.assign(b, { y: -15.9, vy: 0 });
+      else if (event === 'lost') {
         // Back from the clouds: on the last gate taken, or in front of home.
         const gate = run?.gates[run.next - 1];
         Object.assign(b, { x: gate?.x ?? home.x, z: gate?.z ?? home.z, y: gate ? 0.6 : 5, vx: 0, vy: 0, vz: 0, grounded: false });
@@ -113,7 +171,13 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       if (run && time >= run.start) race(run, b, time);
     }
     s.jump = false;
+    // Hands up: the eyes stay on the other one.
+    if (foeAt && b.y > -0.3 && !(b.hurt && b.hurt > 0) && !b.slide && act && act.m !== 'win') b.yaw = turn(b.yaw, Math.atan2(foeAt.x - b.x, foeAt.z - b.z), Math.min(1, dt * 22));
 
+    if (foeAt) {
+      frameTwo(camera, solids, b, foeAt, s, dt, calm, duel!.f.phase);
+      return;
+    }
     // The view turns slowly behind a spirit that walks sideways, unless the human is looking around.
     if (push > 0.1 && time - s.looked > 1400) s.yaw = turn(s.yaw, b.yaw + Math.PI, Math.min(1, dt * 1.5 * Math.abs(Math.sin(angle))));
     const flat = Math.cos(s.pitch) * s.distance;
@@ -167,6 +231,95 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       {walk.tour && <GuideFox steering={steering} player={body} solids={solids} land={land} />}
     </>
   );
+}
+
+const mid = new THREE.Vector3();
+
+/** Both fighters in the picture: from behind the player's shoulder, further back as they part. */
+function frameTwo(camera: THREE.PerspectiveCamera, solids: Solid[], b: { x: number; y: number; z: number }, foe: THREE.Vector3, s: Steering, dt: number, calm: boolean, phase: string) {
+  const apart = Math.hypot(foe.x - b.x, foe.z - b.z);
+  // Whoever falls is followed down for a while.
+  const drop = Math.max(-7, Math.min(b.y, foe.y, 0));
+  if (apart > 0.6 && b.y > -2 && foe.y > -2) s.yaw = turn(s.yaw, Math.atan2(b.x - foe.x, b.z - foe.z) + THREE.MathUtils.clamp(1.25 - apart * 0.17, 0.42, 1.05), 1 - Math.exp(-dt * (phase === 'ready' ? 7 : 3.4)));
+  const portrait = THREE.MathUtils.clamp(1.25 / camera.aspect, 1, 1.75);
+  const far = THREE.MathUtils.clamp(5.4 + apart * 0.62, 6, 15) * portrait;
+  const pitch = 0.36 + Math.min(0.2, apart * 0.012);
+  mid.set(THREE.MathUtils.lerp(b.x, foe.x, 0.45), 1.05 + drop * 0.75, THREE.MathUtils.lerp(b.z, foe.z, 0.45));
+  // The other one went over the edge: seen from beside the island, brink and void in the same picture.
+  const over = foe.y < -0.4 && b.y > -1;
+  if (over) mid.set(foe.x, Math.max(-10, foe.y * 1.1), foe.z);
+  const settle = calm ? 1 : 1 - Math.exp(-dt * 7);
+  aim.lerp(mid, aim.distanceTo(mid) > 12 ? 1 : settle);
+  eye.set(aim.x + Math.sin(s.yaw) * Math.cos(pitch) * far, aim.y + Math.sin(pitch) * far, aim.z + Math.cos(s.yaw) * Math.cos(pitch) * far);
+  if (over) {
+    const out = Math.max(0.1, Math.hypot(foe.x, foe.z));
+    const [ox, oz] = [foe.x / out, foe.z / out];
+    // On the side where the camera already is.
+    const hand = Math.sign(oz * (camera.position.x - foe.x) - ox * (camera.position.z - foe.z)) || 1;
+    eye.set(foe.x + (oz * hand * 9 + ox * 3) * portrait, 2.4 + foe.y * 0.25, foe.z + (-ox * hand * 9 + oz * 3) * portrait);
+  } else {
+    const clear = clearView(solids, aim, eye);
+    // A roof in between: over it, not up against the two.
+    eye.lerpVectors(aim, eye, Math.max(clear, 0.62));
+    eye.y += (1 - clear) * 5.5;
+  }
+  camera.position.lerp(eye, calm ? 1 : 1 - Math.exp(-dt * (over ? 5 : 9)));
+  camera.lookAt(aim);
+  tremble(camera);
+  if (camera.zoom !== 1) {
+    camera.zoom = 1;
+    camera.updateProjectionMatrix();
+  }
+}
+
+function tremble(camera: THREE.Camera) {
+  if (!shake.power) return;
+  const t = performance.now() / 1000;
+  camera.position.x += Math.sin(t * 71) * shake.power * 0.45;
+  camera.position.y += Math.sin(t * 93 + 1) * shake.power * 0.45;
+  camera.rotation.z += Math.sin(t * 63 + 2) * shake.power * 0.05;
+}
+
+/** Someone else's duel, seen from the side: the camera circles slowly around the two. */
+export function WatchRig({ world, handles }: { world: WorldSnapshot; handles: [string, string] }) {
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const solids = useMemo(() => solidsOf(world), [world]);
+  const calm = useReducedMotion();
+  const spin = useRef(0);
+  useEffect(() => {
+    const before = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), zoom: camera.zoom };
+    aim.set(0, 1, 0);
+    return () => {
+      camera.position.copy(before.position);
+      camera.quaternion.copy(before.quaternion);
+      camera.zoom = before.zoom;
+      camera.updateProjectionMatrix();
+    };
+  }, [camera]);
+  useFrame((_, dt) => {
+    const [a, b] = handles.map((h) => seats.get(h));
+    if (!a || !b) return;
+    const apart = Math.hypot(a.x - b.x, a.z - b.z);
+    mid.set((a.x + b.x) / 2, 1 + Math.max(-6, Math.min(a.y, b.y, 0)) * 0.7, (a.z + b.z) / 2);
+    aim.lerp(mid, 1 - Math.exp(-dt * 5));
+    // Side on, on the half of the circle nearer to where the camera already is.
+    let side = Math.atan2(a.x - b.x, a.z - b.z) + Math.PI / 2;
+    if (Math.cos(side - spin.current) < 0) side += Math.PI;
+    spin.current = turn(spin.current, side, 1 - Math.exp(-dt * 1.2));
+    const far = THREE.MathUtils.clamp(6 + apart * 0.7, 7, 15) * THREE.MathUtils.clamp(1.25 / camera.aspect, 1, 1.8);
+    eye.set(aim.x + Math.sin(spin.current) * far * 0.93, aim.y + far * 0.4, aim.z + Math.cos(spin.current) * far * 0.93);
+    const clear = clearView(solids, aim, eye);
+    eye.lerpVectors(aim, eye, clear);
+    eye.y += (1 - clear) * 6;
+    camera.position.lerp(eye, calm ? 1 : 1 - Math.exp(-dt * 5));
+    camera.lookAt(aim);
+    tremble(camera);
+    if (camera.zoom !== 1) {
+      camera.zoom = 1;
+      camera.updateProjectionMatrix();
+    }
+  }, -1);
+  return null;
 }
 
 const ringGeometry = new THREE.TorusGeometry(0.95, 0.075, 8, 40);

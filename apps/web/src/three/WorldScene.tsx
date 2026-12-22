@@ -1,7 +1,8 @@
 import { IslandDragon } from './IslandDragon';
 import { SkyRig, type SkyRef } from './SkyRig';
 import { PhotoCapture, type Pose, type WorldShutter } from './PhotoCapture';
-import { WalkRig, type WalkSetup } from './WalkRig';
+import { WalkRig, WatchRig, type WalkSetup } from './WalkRig';
+import { FightFx } from './FightFx';
 import { useWalkers } from './walkers';
 import { recordFrame } from '../renderStats';
 import { QuarterGardens } from './QuarterGardens';
@@ -50,6 +51,8 @@ export interface SceneProps {
   skyView?: SkyRef;
   /** The human is walking on the island with this spirit. */
   walk?: WalkSetup;
+  /** Somebody else's duel to follow: the two handles. */
+  watch?: [string, string] | null;
   flying?: boolean;
   paused?: boolean;
   shutter?: WorldShutter;
@@ -189,7 +192,7 @@ export function WorldScene(props: SceneProps) {
   );
 }
 
-function SceneContent({ world, walk, skyView, shutter, pose, clockOffset, mode, framing, landmark, selected, onSelect, onIsland, onHome, lang, highlight, timeMode = 'local', weather: viewerWeather, onLantern, lightweight }: SceneProps & { lightweight: boolean }) {
+function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset, mode, framing, landmark, selected, onSelect, onIsland, onHome, lang, highlight, timeMode = 'local', weather: viewerWeather, onLantern, lightweight }: SceneProps & { lightweight: boolean }) {
   const landmarkFocus = useMemo(() => landmark ? new THREE.Vector3(landmark.x, 0, landmark.z) : null, [landmark]);
   const mapPlot = useMemo(() => landmark && world.plots.find((plot) => {
     const location = plotPlacement(plot.slot);
@@ -468,7 +471,8 @@ function SceneContent({ world, walk, skyView, shutter, pose, clockOffset, mode, 
       {detailedGraphics && full && landmarkFocus && <MapFocus key={`${landmarkFocus.x}:${landmarkFocus.z}`}
         at={landmarkFocus} height={mapPlot ? [1.48, 1.95, 2.30, 3.21, 4.60][mapPlot.home] ?? 2.02 : 3.0}
         radius={mapPlot ? 2.39 : 1.38} night={night} />}
-      {skyView ? <SkyRig view={skyView} world={world} lightweight={lightweight} /> : walk ? <WalkRig world={world} walk={walk} /> : <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} houseSlot={houseSlot} tallHouse={tallHouse}
+      {full && <FightFx />}
+      {skyView ? <SkyRig view={skyView} world={world} lightweight={lightweight} /> : walk ? <WalkRig world={world} walk={walk} /> : watch ? <WatchRig world={world} handles={watch} /> : <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} houseSlot={houseSlot} tallHouse={tallHouse}
         focus={houseView && !landmarkFocus ? null : spiritFocus} focusId={selected} mapFocus={landmarkFocus} />}
     </HomeSpirits.Provider>
   );

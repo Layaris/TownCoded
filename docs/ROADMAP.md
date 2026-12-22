@@ -154,6 +154,9 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Tengu fan (second jump), paper umbrella (glide), flying cloud (only found)
 - [x] Crouch (C, no falling off edges) and slide (Shift, 3 s cooldown)
 
+- [x] Duels between players in real time: moves, special per aura, spectators, weekly ranking
+- [ ] Duels, later: skill upgrades over time (the owner chooses among PROPOSALS.md), then maybe bets, tournaments, teams
+
 Approved by the owner on 2026-12-22, to build next in a separate piece of work (graphics by us first, GPT may redo them):
 
 - [ ] **Tag**: touch another walking player and run away, weekly ranking (training for PVP)

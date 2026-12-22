@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { RULES, type LapGhost, type Gate, type StrollGear, type WorldSnapshot } from '@towncoded/shared';
-import { FAIR_Z, ISLAND_R, MEMORY_STONE, RINGS, WORK_PLACES, islandReach, plotToWorld, ringSpot, shoreline, treeSpots, workPlace } from './layout';
-import { seeded } from './voxel';
+import { RULES, landOf, type LapGhost, type Gate, type StrollGear, type WorldSnapshot } from '@towncoded/shared';
+import { FAIR_Z, MEMORY_STONE, RINGS, WORK_PLACES, plotToWorld, ringSpot, treeSpots, workPlace } from './layout';
 import type { Walk } from './walkers';
 
 // ---------------------------------------------------------------------------
@@ -41,20 +40,7 @@ export function solidsOf(world: WorldSnapshot): Solid[] {
 }
 
 /** Is there land under this point? The first ring has the same jagged shore that is drawn. */
-export function landUnder(world: WorldSnapshot): (x: number, z: number) => boolean {
-  const rings = world.island.rings ?? 0;
-  if (rings) {
-    const reach = islandReach(rings) - 0.6;
-    return (x, z) => Math.hypot(x, z) < reach;
-  }
-  const coast = shoreline(ISLAND_R, seeded(`isle-${world.island.id}`));
-  return (x, z) => {
-    const i = (((Math.atan2(z, x) / (Math.PI * 2)) % 1) + 1) % 1 * coast.length;
-    const a = coast[Math.floor(i) % coast.length]!.d;
-    const b = coast[(Math.floor(i) + 1) % coast.length]!.d;
-    return Math.hypot(x, z) < a + (b - a) * (i % 1);
-  };
-}
+export const landUnder = (world: WorldSnapshot) => landOf(world.island.id, world.island.rings ?? 0);
 
 /** Places that open something when the spirit stands near them. */
 export interface Door {
@@ -158,10 +144,15 @@ export interface Body extends Walk {
   /** Seconds before it can slide again. */
   rest?: number;
   lift?: boolean;
+  /** Seconds left of being thrown by a blow: no steering, and the push fades slowly. */
+  hurt?: number;
+  /** Share of the walking speed (hands busy in a duel). */
+  slow?: number;
   /** The second jump is spent until it touches the ground. */
   spent?: boolean;
 }
 
+const STILL = { x: 0, z: 0 };
 const PLAIN: StrollGear = { speed: 1, jump: 1, air: 0, glide: 0 };
 /** How long the twirl of a second jump lasts, and how fast the cloud climbs back when called during a fall. */
 const FLAP = 0.4;
@@ -176,14 +167,23 @@ export function startSlide(b: Body, wish: { x: number; z: number }): boolean {
   return true;
 }
 
+/** Thrown by a blow: tiles a second along x, z and up. */
+export function shove(b: Body, [x, z, up]: readonly [number, number, number], seconds: number) {
+  Object.assign(b, { vx: x, vz: z, hurt: seconds, slide: 0 });
+  if (up && b.y > -0.5) Object.assign(b, { vy: up, grounded: false });
+}
+
 /** One step of walking. Pure but for the body: the scene calls it with short, even slices of time. */
 export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, solids: Solid[], land: (x: number, z: number) => boolean, dt: number, gear = PLAIN): 'jump' | 'land' | 'lost' | null {
   let event: 'jump' | 'land' | 'lost' | null = null;
-  const grip = Math.min(1, dt * (b.grounded ? 14 : 5));
-  const pace = RULES.stroll.speed * gear.speed * (b.crouch ? RULES.stroll.crouch : 1);
+  const hurt = (b.hurt ?? 0) > 0;
+  b.hurt = Math.max(0, (b.hurt ?? 0) - dt);
+  if (hurt) [wish, jump] = [STILL, false];
+  const grip = Math.min(1, dt * (hurt ? RULES.fight.drag : b.grounded ? 14 : 5));
+  const pace = RULES.stroll.speed * gear.speed * (b.crouch ? RULES.stroll.crouch : 1) * (b.slow ?? 1);
   const from = { x: b.x, z: b.z };
   b.rest = Math.max(0, (b.rest ?? 0) - dt);
-  if (b.slide && b.grounded && !jump) {
+  if (b.slide && b.grounded && !jump && !hurt) {
     const { speed, seconds } = RULES.stroll.slide;
     const dash = RULES.stroll.speed * gear.speed * (1 + (speed - 1) * (b.slide / seconds));
     b.vx = Math.sin(b.yaw) * dash;
@@ -207,7 +207,7 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
       b.z = k ? s.z + dz * k : s.z;
     }
   // Crouched (or at the end of the cloud's range), the spirit holds on to the edge: it slides along it or stops, but never steps off.
-  if ((b.crouch || b.cloud) && b.grounded && !land(b.x, b.z) && land(from.x, from.z)) {
+  if ((b.crouch || b.cloud) && !hurt && b.grounded && !land(b.x, b.z) && land(from.x, from.z)) {
     if (land(b.x, from.z)) [b.z, b.vz] = [from.z, 0];
     else if (land(from.x, b.z)) [b.x, b.vx] = [from.x, 0];
     else [b.x, b.z, b.vx, b.vz] = [from.x, from.z, 0, 0];
@@ -246,7 +246,7 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
   }
   if (b.grounded) b.spent = false;
   b.speed = Math.hypot(b.vx, b.vz);
-  if (b.speed > 0.4) b.yaw = turn(b.yaw, Math.atan2(b.vx, b.vz), Math.min(1, dt * 12));
+  if (b.speed > 0.4 && !hurt) b.yaw = turn(b.yaw, Math.atan2(b.vx, b.vz), Math.min(1, dt * 12));
   return event;
 }
 

@@ -179,6 +179,47 @@ describe('worker basics', () => {
     viewer.ws!.close();
   });
 
+  it('duels: a challenge, a yes, two walkers, and everyone on the island sees the blows', async () => {
+    const a = await registerAndClaim('Duelist One');
+    const b = await registerAndClaim('Duelist Two');
+    const open = async (path: string, headers: Record<string, string> = {}) => {
+      const res = await req(path, { headers: { upgrade: 'websocket', 'cf-connecting-ip': freshIp(), ...headers } });
+      const got: any[] = [];
+      res.webSocket!.accept();
+      res.webSocket!.addEventListener('message', (e) => got.push(JSON.parse(e.data as string)));
+      return { ws: res.webSocket!, got };
+    };
+    const act = (who: typeof a, body: object) =>
+      req('/api/v1/session/act', { method: 'POST', json: { action: 'fight', handle: who.handle, ...body }, headers: { origin: BASE, cookie: who.session } });
+    const wait = (ms = 60) => new Promise((r) => setTimeout(r, ms));
+    const island = ((await (await req(`/api/v1/agents/${a.handle}`)).json()) as { agent?: { island?: number } }).agent?.island ?? 1;
+    const viewer = await open(`/api/v1/live?island=${island}`);
+    expect((await act(a, { step: 'ask', to: b.handle })).status).toBe(404);
+    const chatA = await open('/api/v1/chat/live', { cookie: a.session });
+    const chatB = await open('/api/v1/chat/live', { cookie: b.session });
+    const walkA = await open('/api/v1/walk/live', { cookie: a.session });
+    const board = (await (await act(a, { step: 'view' })).json()) as { here: { handle: string }[]; board: unknown[] };
+    expect(board.here.map((h) => h.handle)).toEqual([b.handle]);
+    expect((await act(a, { step: 'ask', to: b.handle })).ok).toBe(true);
+    await wait();
+    const ask = chatB.got.find((m) => m.type === 'fight_ask').ask;
+    expect(ask.from.handle).toBe(a.handle);
+    // Agents never fight, and only the one who was asked can accept.
+    expect((await req('/api/v1/act', { method: 'POST', json: { action: 'fight', step: 'yes', ask_id: ask.id }, headers: { authorization: `Bearer ${b.token}` } })).ok).toBe(false);
+    expect((await act(a, { step: 'yes', ask_id: ask.id })).status).toBe(404);
+    expect((await act(b, { step: 'yes', ask_id: ask.id })).ok).toBe(true);
+    const walkB = await open('/api/v1/walk/live', { cookie: b.session });
+    await wait();
+    expect(chatA.got.some((m) => m.type === 'fight_answer' && m.how === 'yes')).toBe(true);
+    const seen = () => viewer.got.filter((m) => m.type === 'fight');
+    expect(seen().at(-1).f).toMatchObject({ phase: 'ready', round: 1, hp: [100, 100] });
+    walkB.ws.send('{"f":"leave"}');
+    await wait();
+    expect(seen().at(-1).f).toMatchObject({ phase: 'over', end: { winner: 0, how: 'left' } });
+    expect(((await (await act(a, { step: 'view' })).json()) as { me: unknown }).me).toMatchObject({ wins: 1, losses: 0 });
+    for (const s of [viewer, chatA, chatB, walkA, walkB]) s.ws.close();
+  });
+
   it('join.md?tool= adds the guided-setup note only for known tools, and never echoes unknown text', async () => {
     const guided = await (await req('/join.md?tool=codex')).text();
     expect(guided).toContain('## Guided setup');

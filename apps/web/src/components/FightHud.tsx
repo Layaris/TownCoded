@@ -1,0 +1,251 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { RULES, other, type FightView, type Side } from '@towncoded/shared';
+import { useLang } from '../i18n';
+import { fightSound } from '../sfx';
+import { fightOf, hands, liveFights, myFight, onFight, press, useFights, type Live } from '../three/fights';
+import { specialOf } from '../three/fightStyles';
+import './fight.css';
+
+/** Names, health, energy, rounds won and the clock. The same for who fights and who watches. */
+export function FightBars({ live, small, children }: { live: Live; small?: boolean; children?: ReactNode }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => tick((n) => n + 1), 200);
+    return () => clearInterval(id);
+  }, []);
+  const { f } = live;
+  // Whoever plays reads their own bar on the left.
+  const left: Side = live.me ?? 0;
+  const seconds = f.phase === 'go' ? Math.max(0, Math.ceil((live.until - performance.now()) / 1000)) : f.phase === 'ready' ? RULES.fight.roundMs / 1000 : 0;
+  const half = (s: Side) => (
+    <div className="fight-half" data-side={s === left ? 'left' : 'right'}>
+      <b>{f.who[s].name}<span className="fight-wins" aria-label={`${f.wins[s]}`}>{[0, 1].map((i) => <i key={i} data-on={f.wins[s] > i} />)}</span></b>
+      <div className="fight-hp" data-low={f.hp[s] <= 25}><i style={{ width: `${f.hp[s]}%` }} /><em style={{ width: `${f.hp[s]}%` }} /></div>
+      <div className="fight-ki" data-full={f.ki[s] >= RULES.fight.ki} style={{ ['--ki' as string]: specialOf(f.who[s].aura).color }}><i style={{ width: `${f.ki[s]}%` }} /></div>
+    </div>
+  );
+  return (
+    <section className="fight-bars" data-small={small} aria-label={`${f.who[left].name} ${f.hp[left]}, ${f.who[other(left)].name} ${f.hp[other(left)]}`}>
+      {half(left)}
+      <div className="fight-clock" data-last={f.phase === 'go' && seconds <= 10}>{seconds || '–'}</div>
+      {half(other(left))}
+      {children}
+    </section>
+  );
+}
+
+type Shout = { id: number; text: string; sub?: string; tone?: string; ms: number };
+/** The big words in the middle of the screen, and the band with the name of a special move. */
+export function FightVoice({ id }: { id: number }) {
+  const { t, lang } = useLang();
+  const w = t.fight;
+  useFights();
+  const live = liveFights().find((l) => l.f.id === id);
+  const [shout, setShout] = useState<Shout | null>(null);
+  const [cut, setCut] = useState<{ id: number; name: string; who: string; color: string; dark: string; left: boolean } | null>(null);
+  const [count, setCount] = useState(0);
+  const serial = useRef(0);
+  const say = (text: string, ms = 1100, sub?: string, tone?: string) => setShout({ id: ++serial.current, text, sub, tone, ms });
+  useEffect(() => onFight(({ live: l, e }) => {
+    if (l.f.id !== id) return;
+    if (e.k === 'hit' && e.how === 'parry') say(w.parry, 800, undefined, 'gold');
+    if (e.k === 'hit' && e.how === 'dodge') say(w.dodge, 700, undefined, 'sky');
+    if (e.k === 'move' && e.m === 'special') {
+      const s = specialOf(l.f.who[e.who].aura);
+      setCut({ id: ++serial.current, name: s.name[lang], who: l.f.who[e.who].name, color: s.color, dark: s.dark, left: e.who === (l.me ?? 0) });
+    }
+    if (e.k === 'end' && e.how !== 'left') say(e.how === 'fall' ? w.fall : e.how === 'hp' ? 'KO!' : w.time, 3400, e.winner == null ? w.evenRound : w.roundTo(l.f.who[e.winner].name), 'red');
+  }), [id, lang]);
+  useEffect(() => {
+    if (!shout) return;
+    const timer = setTimeout(() => setShout((s) => (s === shout ? null : s)), shout.ms);
+    return () => clearTimeout(timer);
+  }, [shout]);
+  useEffect(() => {
+    if (!cut) return;
+    const timer = setTimeout(() => setCut((c) => (c === cut ? null : c)), 1150);
+    return () => clearTimeout(timer);
+  }, [cut]);
+  const phase = live?.f.phase;
+  const round = live?.f.round;
+  useEffect(() => {
+    if (phase === 'go') {
+      say(w.go, 800, undefined, 'gold');
+      fightSound('gong');
+    }
+    if (phase !== 'ready') return setCount(0);
+    const timer = setInterval(() => {
+      const l = liveFights().find((x) => x.f.id === id);
+      setCount(l ? Math.min(3, Math.max(1, Math.ceil((l.until - performance.now()) / 1000))) : 0);
+    }, 80);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, round]);
+  if (!live) return null;
+  return (
+    <div className="fight-voice" aria-live="polite">
+      {phase === 'ready' && count > 0 && <div className="fight-shout" key={`${round}-${count}`} data-tone="gold"><small>{round === RULES.fight.rounds ? w.last : w.round(round!)}</small><b>{count}</b></div>}
+      {phase !== 'ready' && shout && <div className="fight-shout" key={shout.id} data-tone={shout.tone} data-long={shout.ms > 2000}><b>{shout.text}</b>{shout.sub && <small>{shout.sub}</small>}</div>}
+      {cut && (
+        <div className="fight-cut" key={cut.id} data-left={cut.left} style={{ ['--c' as string]: cut.color, ['--d' as string]: cut.dark }}>
+          <p><small>{cut.who}</small><b>{cut.name}</b></p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const PATHS = {
+  hit: 'M6 13.5V8.6a1.6 1.6 0 0 1 3.2 0V6.9a1.6 1.6 0 0 1 3.2 0v.5a1.6 1.6 0 0 1 3.2 0v1a1.6 1.6 0 0 1 3.1.4v5.4c0 3.6-2.4 6-6 6h-1.6C8 20.2 6 17.6 6 13.5Zm3.2-3.6v2.6m3.2-3.4v3.4m3.2-2.9v2.9',
+  guard: 'M12 3.5 19 6v5.4c0 4.3-2.8 7.4-7 9.1-4.2-1.7-7-4.8-7-9.1V6Z',
+  special: 'm12 2.8 2.5 6.1 6.6.5-5 4.3 1.6 6.4-5.7-3.5-5.7 3.5 1.6-6.4-5-4.3 6.6-.5Z',
+};
+const Sign = ({ of }: { of: keyof typeof PATHS }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[of]} /></svg>;
+
+/** A short press is a quick blow, a long one charges: the same for the mouse, the J key and the big button. */
+const HOLD_MS = 170;
+let holding: ReturnType<typeof setTimeout> | undefined;
+export const attack = {
+  down() {
+    clearTimeout(holding);
+    holding = setTimeout(() => {
+      holding = undefined;
+      press('charge');
+    }, HOLD_MS);
+  },
+  up() {
+    if (holding !== undefined) {
+      clearTimeout(holding);
+      holding = undefined;
+      press('fast');
+    } else if (hands.charge) press('strike');
+  },
+  /** Focus lost, a menu opened: nothing stays pressed. */
+  drop() {
+    clearTimeout(holding);
+    holding = undefined;
+    if (hands.charge) press('strike');
+    press('drop');
+  },
+};
+/** The keys of a duel. True when the key was one of them. */
+export function fightKey(code: string, down: boolean, repeat: boolean): boolean {
+  if (!/^Key[JKLQ]$/.test(code)) return false;
+  if (repeat) return true;
+  if (code === 'KeyJ') (down ? attack.down : attack.up)();
+  else if (code === 'KeyK') press(down ? 'guard' : 'drop');
+  else if (down) press('special');
+  return true;
+}
+
+/** Bars, words and the three buttons, for the spirit steered from this page. */
+export function FightHud({ onAgain }: { onAgain: (handle: string) => void }) {
+  const { t, lang } = useLang();
+  const w = t.fight;
+  useFights();
+  const live = myFight();
+  const [over, setOver] = useState<{ f: FightView; me: Side } | null>(null);
+  const ended = live?.f.phase === 'over' ? live : null;
+  useEffect(() => {
+    if (ended) setOver({ f: ended.f, me: ended.me! });
+  }, [ended?.f.id]);
+  const starting = live && live.f.phase !== 'over' ? live.f.id : null;
+  useEffect(() => {
+    if (starting) setOver(null);
+  }, [starting]);
+  useEffect(() => () => attack.drop(), []);
+  // The keys are shown before the first duel only; the "?" brings them back.
+  const [help, setHelp] = useState(false);
+  const opening = live?.f.phase === 'ready' && live.f.round === 1;
+  useEffect(() => {
+    if (!starting) return;
+    try {
+      if (localStorage.getItem('tc_fight_keys')) return;
+      localStorage.setItem('tc_fight_keys', '1');
+    } catch {
+      // private window: shown every time
+    }
+    setHelp(true);
+  }, [starting]);
+  useEffect(() => {
+    if (!opening) setHelp(false);
+  }, [opening]);
+  if (over && !starting) {
+    const rival = over.f.who[other(over.me)];
+    const won = over.f.end?.winner;
+    return (
+      <section className="walk-card fight-card" aria-live="polite">
+        <h2>{won == null ? (over.f.end?.how === 'left' ? w.off : w.draw) : won === over.me ? w.won : w.lost}</h2>
+        <p>{over.f.end?.how === 'left' ? (won === over.me ? w.leftBy(rival.name) : won == null ? w.nobody : w.youLeft) : `${over.f.wins[over.me]} – ${over.f.wins[other(over.me)]} · ${rival.name}`}</p>
+        <div className="row">
+          <button className="walk-gold" onClick={() => {
+            setOver(null);
+            onAgain(rival.handle);
+          }}>{w.again}</button>
+          <button onClick={() => setOver(null)}>{t.walk.stroll}</button>
+        </div>
+      </section>
+    );
+  }
+  if (!live || live.me == null || live.f.phase === 'over') return null;
+  const me = live.me;
+  if (live.f.phase === 'wait') return <p className="walk-hint fight-wait" role="status">{w.waiting(live.f.who[other(me)].name)}</p>;
+  const mine = specialOf(live.f.who[me].aura);
+  const ready = live.f.ki[me] >= RULES.fight.ki;
+  return (
+    <>
+      <FightBars live={live} />
+      <FightVoice id={live.f.id} />
+      <button className="fight-help" aria-label={w.keys} title={w.keys} aria-expanded={help} onClick={(e) => {
+        setHelp((v) => !v);
+        e.currentTarget.blur();
+      }}>?</button>
+      {help && (
+        <ul className="fight-legend">
+          {w.legend.map(([key, touch, text]) => <li key={text}><kbd className="fight-mouse">{key}</kbd><kbd className="fight-touch">{touch}</kbd>{text}</li>)}
+        </ul>
+      )}
+      <button className="fight-button fight-hit" aria-label={w.hit} title={w.hitHelp}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          attack.down();
+        }}
+        onLostPointerCapture={() => attack.up()}
+        onClick={(e) => e.detail === 0 && press('fast')}><Sign of="hit" /><small>{w.hit}</small></button>
+      <button className="fight-button fight-guard" aria-label={w.guard} title={w.guardHelp}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          press('guard');
+        }}
+        onLostPointerCapture={() => press('drop')}><Sign of="guard" /><small>{w.guard}</small></button>
+      <button className="fight-button fight-special" aria-label={mine.name[lang]} title={mine.name[lang]} data-ready={ready} style={{ ['--ki' as string]: mine.color, ['--full' as string]: `${live.f.ki[me]}%` }}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          press('special');
+        }}
+        onClick={(e) => e.detail === 0 && press('special')}><Sign of="special" /><small>{w.special}</small></button>
+    </>
+  );
+}
+
+/** For everybody else on the island: who is fighting, how it goes, and a seat in the front row. */
+export function FightWatch({ me, onFoot, watching, onWatch }: { me: string | null; onFoot: boolean; watching: boolean; onWatch: (who: [string, string] | null) => void }) {
+  const { t } = useLang();
+  useFights();
+  const live = liveFights().find((l) => l.f.phase !== 'wait' && !l.f.who.some((w) => w.handle === me));
+  const playing = onFoot && me != null && !!fightOf(me);
+  useEffect(() => {
+    if (!live && watching) onWatch(null);
+  }, [!live, watching]);
+  if (!live || playing) return null;
+  return (
+    <div className="fight-watch" data-walk={onFoot} data-watching={watching}>
+      <FightBars live={live} small={!watching}>
+        {!onFoot && <button className="fight-seat" aria-pressed={watching} onClick={() => onWatch(watching ? null : [live.f.who[0].handle, live.f.who[1].handle])}>{watching ? t.fight.stopWatch : t.fight.watch}</button>}
+      </FightBars>
+      {watching && <FightVoice id={live.f.id} />}
+    </div>
+  );
+}
