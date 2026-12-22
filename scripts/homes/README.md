@@ -7,6 +7,7 @@ Sculpted in Python, everything from numbers: run a script again and the same mod
 - `kit.py` has the tools: boards with soft edges, turned and bent things, stones, leaves, cloth; at the end `shade()` bakes the shade of the corners in the colours.
 - `furniture.py` the twelve pieces of furniture, `rooms.py` the six added rooms and the main room (`washitsu-2` ... `-5` by width, `f` with the shelf of the fish tank). Rooms use the furniture too.
 - `homes.py` the five homes seen from the island and the pictures of the added floors. `fit()` stretches each into the box the game knows.
+- `tower_*` in `homes.py`: base, floor and top of the pagodas of four floors and more, piled up by `Tower.tsx` for any height (`towerPlan.ts`).
 - `pack.mjs` compresses and puts the files in place.
 
 ```bash
