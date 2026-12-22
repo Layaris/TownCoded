@@ -12,7 +12,8 @@ import { spiritAura } from './SpiritAuraDesigns';
 import { batchOfuda } from './OfudaBatches';
 import { useReducedMotion } from './useReducedMotion';
 import { hash01 } from './layout';
-import { graphicAsset } from './graphics';
+import { graphicAsset, newSpirits } from './graphics';
+import { BONES, PALM } from './spiritParts';
 
 const scale = .76;
 const skinReference = new THREE.Color('#ebae8c');
@@ -34,7 +35,7 @@ const pivots: Record<Slot, THREE.Vector3> = {
 };
 /** The palm, from the shoulder. */
 /** The right hand, from the shoulder: things held go here. */
-export const HAND = pivots.prop.clone().sub(pivots.rightArm);
+export const HAND = newSpirits ? new THREE.Vector3(PALM.x - BONES.rightArm[1], PALM.y - BONES.rightArm[2], PALM.z - BONES.rightArm[3]) : pivots.prop.clone().sub(pivots.rightArm);
 const anchors: Partial<Record<Kind, THREE.Vector3>> = {
   hair: new THREE.Vector3(0, 1.81, -.03),
   beard: new THREE.Vector3(0, 1.81, -.03),
@@ -210,10 +211,10 @@ export function IsleHat({ id }: { id: string | null }) {
 }
 
 /** The colour of cut stone, light where the spirit was light: hair, face and folds of the clothes can still be told apart. */
-const stone = (r: number, g: number, b: number) => 0.3 + 0.42 * Math.min(1, 0.2126 * r + 0.7152 * g + 0.0722 * b) ** 0.5;
+export const stone = (r: number, g: number, b: number) => 0.3 + 0.42 * Math.min(1, 0.2126 * r + 0.7152 * g + 0.0722 * b) ** 0.5;
 
 /** The spirit carved in stone, one arm up to the sky: one geometry with painted vertices for `isleMaterial()`. */
-export function useStone(agent: AgentView): THREE.BufferGeometry {
+export function useFirstStone(agent: AgentView): THREE.BufferGeometry {
   const parts = assembly(agent);
   const models = useLoader(GLTFLoader, parts.map((part) => part.url));
   const key = JSON.stringify([parts.map((p) => p.url), agent.look, agent.head]);

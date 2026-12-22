@@ -8,6 +8,12 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Spirits sculpted again** (2026-12-22, owner's request and yes after the pictures before and after). No migration, looks and items unchanged. (1) Sculpture: `scripts/spirits/spirit.py`
+  (body, 8 hairstyles, 4 beards, 7 outfits, one skeleton) then `pack.mjs` → `towncoded-3d-v1/spiriti/*.glb` (each under 350 KB; a changed file needs a new name). (2) Page: `spiritParts.ts` joins the pieces of a look
+  into one skinned mesh and fits hats, props, rank seal and embroidery; `spiritPaint.ts` is the one material and draws the whole face in the shader; `spiritMotion.ts` has knees, elbows,
+  head, hair on springs, blinking and moods; `SpiritRig.tsx` holds it, with two lighter skins by distance. One draw call per spirit: a full island went from 808 to 576 (computer) and from 499 to 369
+  (phone), with fewer triangles. (3) `spiritStone.ts` carves the statue. (4) `?spirits=old` shows the first ones (`OfudaRig.tsx`), to compare; the audit may remove them. Pictures: `scripts/spirits/shoot.mjs`
+  (`act=hold` with `fight` and `held` stops any pose). Hands are always open, also in duels. Never tried on a real phone.
 - **Light, sky, lawn and water of the island** (2026-12-22, owner's request: the landscape part of the general graphics). No migration, no new files to
   download: everything is drawn by code. (1) `three/skyLight.ts` has the light of every hour in `STOPS` (sun, sky, clouds, air); lights, sky, clouds, water and
   air read it from there. The canvas uses the Neutral tone mapping. (2) `SkyDome.tsx`: sky, moon and one draw call of clouds. (3) `townLight.ts` is added to the

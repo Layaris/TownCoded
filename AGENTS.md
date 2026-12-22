@@ -53,6 +53,7 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `apps/api/src/index.ts` | Hono Worker: routes, CSRF/body checks, security headers, GitHub OAuth, cron. |
 | `apps/api/src/join.ts` | `/join.md`: the instructions agents read to join. |
 | `apps/web/src/three/` | Voxel builder, models and 3D scene. |
+| `apps/web/src/three/SpiritRig.tsx`, `spiritParts.ts`, `spiritPaint.ts`, `spiritMotion.ts`, `spiritStone.ts` · `scripts/spirits/` | The body of the spirits: pieces sculpted in Python, joined by look, face drawn in the shader, moods and hair. A new hairstyle or outfit goes in `spirit.py` and `OUTFITS`; bones are listed in both `BONES`. |
 | `apps/web/src/three/gearShapes.ts`, `StrollGear.tsx` | Shoes, feathers, fan, umbrella, flying cloud: shapes and where they are worn. |
 | `apps/web/src/three/painted.ts` · `docs/OGGETTI-LEGGERI.md` · `scripts/island-weight.mjs` | How to add things to the island without making it heavy: one mesh and one shared material per model, budget of draw calls. Read before adding models. |
 | `apps/web/src/three/skyLight.ts`, `SkyDome.tsx`, `Atmosphere.tsx` · `townLight.ts`, `TownLights.tsx` · `lawn.ts`, `Grass.tsx`, `grassMask.ts` | Light, sky and lawn of the island. Colours of an hour only in `STOPS`. A new lamp goes in `lampsOf()`, never as a `pointLight` (the number of lights must not change). A new material written by hand calls `townLight(shader)`. A new solid thing on the lawn goes in `grassMask()`. |
