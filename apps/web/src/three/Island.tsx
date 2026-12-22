@@ -408,7 +408,7 @@ export function Plot({
         if (simple) return <Vox original key={`${d.item}-${d.spot}`} model={`decor:${d.item}:${snowy ? 'yuki' : season}`}
           parts={() => decorParts(d.item, snowy ? 'yuki' : season)} position={pos} rotation={[0, place.ry, 0]} scale={scale} castShadow={false}/>;
         return (
-          <group key={`${d.item}-${d.spot}`}>
+          <group key={`${d.item}-${d.spot}`} name={`decor:${plot.slot}:${d.spot}`}>
             {mythic ? (
               <Floating position={pos} ry={place.ry} scale={scale}>
                 <Vox model={`decor:${d.item}:${season}`} parts={() => decorParts(d.item, season)} />

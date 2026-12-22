@@ -12,6 +12,9 @@ import { Vox } from './Vox';
 import { HOVER, dropWalker, putWalker, walkers } from './walkers';
 import { acts, clock, gesture, legs, myFight, onFight, onHill, press, pump, sayWord, seats, shake } from './fights';
 import { canToss, myGame, onPlay, rise, tossed } from './playground';
+import { kept, leaveCompany, load } from './company';
+import { onTogether } from './together';
+import { reached, reaching } from '../reach';
 
 export interface WalkSetup {
   handle: string;
@@ -68,6 +71,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     putWalker(handle, b);
     return () => {
       dropWalker(handle);
+      leaveCompany();
       camera.position.copy(before.position);
       camera.quaternion.copy(before.quaternion);
       camera.zoom = before.zoom;
@@ -111,6 +115,11 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     b.yaw = Math.atan2(-n.m.push[0], -n.m.push[1]);
   }), [handle]);
 
+  // Thrown by whoever carried us.
+  useEffect(() => onTogether((m) => {
+    if (body.current && m.type === 'carry' && m.how === 'throw' && m.who === handle && m.push) shove(body.current, m.push, 0.75);
+  }), [handle]);
+
   // Before the characters (negative priority), so they and the camera move together.
   useFrame((_, dt) => {
     const b = body.current;
@@ -147,6 +156,13 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     const hill = game?.g.kind === 'hill';
     const counting = !!game && game.g.it === game.me && (game.g.phase === 'hide' || (game.g.kind === 'tag' && game.g.phase === 'ready'));
     if (hill) pump();
+    const friend = !duel && !game && !s.run && reaching();
+    const there = friend ? walkers.get(friend) : null;
+    if (there && Math.abs(there.y) < 1.5) {
+      reached();
+      const at = beside(there, 1.7, land, solids);
+      if (at) s.warp = { ...at, yaw: Math.atan2(there.x - at.x, there.z - at.z) };
+    }
     if (s.warp) {
       Object.assign(b, { x: s.warp.x, z: s.warp.z, yaw: s.warp.yaw, y: 0, vx: 0, vy: 0, vz: 0, grounded: true, slide: 0 });
       s.yaw = s.warp.yaw + Math.PI;
@@ -164,17 +180,19 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     wish.x = -Math.sin(ahead - angle) * push;
     wish.z = -Math.cos(ahead - angle) * push;
     b.cloud = s.cloud && !!me?.mount && !run && !duel && !game;
-    b.slow = duel || hill ? legs() : game?.g.kind === 'tag' && game.g.it === game.me ? RULES.isle.tag.pace : 1;
+    b.slow = duel || hill ? legs() : game?.g.kind === 'tag' && game.g.it === game.me ? RULES.isle.tag.pace : load(handle);
     b.crouch = s.crouch && !b.cloud;
     b.lift = s.lift && !still;
+    if (duel || game || run) s.sit = null;
+    const held = kept(b, s, handle, push, dt);
     const gear = b.cloud ? riding : onFoot;
-    if (s.slide && !still && !run && !(b.hurt && b.hurt > 0) && startSlide(b, wish)) {
+    if (s.slide && !still && !held && !run && !(b.hurt && b.hurt > 0) && startSlide(b, wish)) {
       if (duel || hill) press('dodge');
       s.onSlide?.();
       s.onMove?.('slide');
     }
     s.slide = false;
-    if (s.toss && !still && !run && !(b.hurt && b.hurt > 0) && canToss()) {
+    if (s.toss && !still && !held && !run && !(b.hurt && b.hurt > 0) && canToss()) {
       tossed();
       b.yaw = s.yaw + Math.PI;
       gesture(handle, 'fast', 0, 380);
@@ -183,7 +201,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     }
     s.toss = false;
     low.current += ((b.cloud ? -HOVER : b.crouch || b.slide ? 0.28 : 0) - low.current) * Math.min(1, dt * 12);
-    let left = Math.min(dt, 0.25) * (duel ? clock.scale : 1);
+    let left = held ? 0 : Math.min(dt, 0.25) * (duel ? clock.scale : 1);
     // Two fighters never walk through each other; only a slide gets past.
     const around = foeAt && !b.slide && Math.abs(foeAt.y - b.y) < 1 ? [...solids, { x: foeAt.x, z: foeAt.z, r: 0.5 }] : solids;
     while (left > 0) {
@@ -242,7 +260,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
 
     let found: Door | null = null;
     let least = Infinity;
-    if (!run && !game && b.grounded)
+    if (!run && !game && !held && b.grounded)
       for (const d of doors) {
         const far = Math.hypot(d.x - b.x, d.z - b.z);
         if (far < d.r && far < least) [found, least] = [d, far];
@@ -306,11 +324,12 @@ function nearest(from: { x: number; z: number }, handles: string[]) {
   return best;
 }
 /** Pushed off the island in king of the hill: back in the game a few steps from the hill, not at home. */
-function besideHill(hill: { x: number; z: number }, land: (x: number, z: number) => boolean, solids: Solid[]) {
-  const inward = Math.atan2(-hill.x, -hill.z);
+const besideHill = (hill: { x: number; z: number }, land: (x: number, z: number) => boolean, solids: Solid[]) => beside(hill, 5.4, land, solids);
+function beside(at: { x: number; z: number }, far: number, land: (x: number, z: number) => boolean, solids: Solid[]) {
+  const inward = Math.atan2(-at.x, -at.z);
   for (let i = 0; i < 24; i++) {
     const a = inward + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.26;
-    const x = hill.x + Math.sin(a) * 5.4, z = hill.z + Math.cos(a) * 5.4;
+    const x = at.x + Math.sin(a) * far, z = at.z + Math.cos(a) * far;
     if (land(x, z) && solids.every((s) => Math.hypot(s.x - x, s.z - z) > s.r + 0.5)) return { x, z };
   }
   return null;

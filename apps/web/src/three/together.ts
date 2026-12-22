@@ -1,0 +1,114 @@
+import { useSyncExternalStore } from 'react';
+import { POSE_SECONDS, type SpiritPose, type TogetherMessage, type Usable } from '@towncoded/shared';
+import { sayWord, steered } from './fights';
+
+/**
+ * Gestures, seats, decorations played and rides on the shoulders, as this page knows them. Outside React like the
+ * walkers: the characters read it while drawing, the effects and the screen listen for what happens.
+ */
+export type BodyPose = SpiritPose | 'clap' | 'drum' | 'ring' | 'feed' | 'play';
+/** `at` in seconds of performance.now(). `n` counts repetitions, so two hands can take turns. */
+export interface Held {
+  pose: BodyPose;
+  at: number;
+  until: number;
+  n: number;
+}
+const poses = new Map<string, Held>();
+/** Who sits on whose shoulders: rider to carrier. */
+const rides = new Map<string, string>();
+/** Where those who carry are drawn: the rider is drawn from there. */
+const drawn = new Map<string, { x: number; y: number; z: number; yaw: number }>();
+
+let version = 0;
+const watchers = new Set<() => void>();
+const hearers = new Set<(m: TogetherMessage) => void>();
+const changed = () => {
+  version++;
+  watchers.forEach((f) => f());
+};
+export function onTogether(f: (m: TogetherMessage) => void) {
+  hearers.add(f);
+  return () => void hearers.delete(f);
+}
+export const useTogether = () => useSyncExternalStore((f) => (watchers.add(f), () => void watchers.delete(f)), () => version);
+
+const seconds = () => performance.now() / 1000;
+/** Seconds of the moves that only the page knows. */
+const SHORT: Partial<Record<BodyPose, number>> = { ...POSE_SECONDS, clap: 0.95, drum: 0.42, ring: 1, feed: 0.9 };
+
+export function setPose(handle: string, pose: BodyPose | null) {
+  const old = poses.get(handle);
+  if (!pose) {
+    if (poses.delete(handle)) changed();
+    return;
+  }
+  // Said again by whoever is still sitting: nothing starts over.
+  if (old?.pose === pose && old.until === Infinity) return;
+  const now = seconds();
+  poses.set(handle, { pose, at: now, until: now + (SHORT[pose] ?? Infinity), n: (old?.n ?? 0) + 1 });
+  changed();
+}
+/** What this spirit's body is doing now, besides walking. */
+export function poseOf(handle: string): Held | null {
+  const p = poses.get(handle);
+  if (!p) return null;
+  if (p.until > seconds()) return p;
+  poses.delete(handle);
+  return null;
+}
+/** The pose that others must hear again now and then, because it does not end by itself. */
+export const heldPose = (handle: string): SpiritPose | null => {
+  const p = poseOf(handle);
+  return p && p.until === Infinity && p.pose !== 'play' ? (p.pose as SpiritPose) : null;
+};
+
+export const carrierOf = (handle: string) => rides.get(handle) ?? null;
+export function carriedBy(handle: string): string | null {
+  for (const [who, by] of rides) if (by === handle) return who;
+  return null;
+}
+export const noteDrawn = (handle: string, x: number, y: number, z: number, yaw: number) => void drawn.set(handle, { x, y, z, yaw });
+export const drawnAt = (handle: string) => drawn.get(handle) ?? null;
+
+/** The move of the body for each decoration. */
+export const TOUCH: Record<Usable, BodyPose> = { taiko_drum: 'drum', wind_chime: 'ring', koi_pond: 'feed', arcade_cabinet: 'play' };
+
+export function hearTogether(m: TogetherMessage) {
+  const me = steered();
+  // Our own moves were shown when the key was pressed.
+  if (m.type === 'pose') {
+    if (m.handle !== me) setPose(m.handle, m.pose);
+  } else if (m.type === 'five') m.who.forEach((h) => setPose(h, 'clap'));
+  else if (m.type === 'carry') {
+    if (m.how === 'up') {
+      rides.set(m.who, m.by);
+      poses.delete(m.who);
+    } else rides.delete(m.who);
+    if (!carriedBy(m.by)) drawn.delete(m.by);
+    changed();
+  }
+  if (m.type !== 'use' || m.handle !== me) hearers.forEach((f) => f(m));
+}
+export function forgetTogether() {
+  poses.clear();
+  rides.clear();
+  drawn.clear();
+  changed();
+}
+
+// ---------------------------------------------------------------------------
+// This page's own spirit
+
+export function strike(pose: SpiritPose | null) {
+  const me = steered();
+  if (!me || (!pose && !poses.has(me))) return;
+  setPose(me, pose);
+  sayWord(`{"p":"${pose ?? 'stop'}"}`);
+}
+export function touch(slot: number, spot: number) {
+  const me = steered();
+  if (!me) return;
+  sayWord(`{"u":[${slot},${spot}]}`);
+  hearers.forEach((f) => f({ type: 'use', handle: me, at: [slot, spot] }));
+}

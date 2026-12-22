@@ -77,6 +77,9 @@ export const MEMORY_STONE = polar(-112,5.43);
 
 export const LANTERN_POSTS: Placement[] = Array.from({ length: 8 }, (_, i) => polar(i * 45 + 22.5, 6.8));
 
+/** The two benches of the fair, facing the great tree. */
+export const BENCHES = [polar(-60, 6.35), polar(31, 6.35)];
+
 /** The scaffold of the work being funded is shown here. */
 export function workPlace(id: string, rings = 0): Placement & { y?: number } {
   if (id === 'paper_lanterns') return polar(22.5, 6.8);

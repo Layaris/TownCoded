@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as T from 'three';
 import { Craft } from './Craft';
 import { fairLevel, LANTERN_PALETTES, type FairView, type Host } from '@towncoded/shared';
-import { MEMORY_STONE, FAIR_Z, polar } from './layout';
+import { BENCHES, MEMORY_STONE, FAIR_Z } from './layout';
 import { useReducedMotion } from './useReducedMotion';
 
 // One indexed batch per material, even with a full square. All dimensions in island tiles.
@@ -12,7 +12,7 @@ const wood = '#824637',
   gold = '#ffbb51',
   cream = '#fff2ce';
 const fur: Record<Host, string> = { suzu: '#ffeadb', ren: '#ef8048', nami: '#928cae', kumo: '#a0614c' };
-export const seats = [polar(-60, 6.35), polar(31, 6.35)];
+export const seats = BENCHES;
 function buildFair(host: Host, palette: FairView['palette'], level: number, monuments: number, accent: string, trade:string, island:number) {
   const shop = new Craft(),
     light = new Craft();

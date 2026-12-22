@@ -1,0 +1,153 @@
+import type { Rig } from './fightPose';
+import { through } from './stylePose';
+import type { Held } from './together';
+
+/** Height of the hips of a standing spirit, and of the seat of a bench, in tiles. */
+const HIP = 0.59;
+const BENCH = 0.5;
+/** How far above the feet of who carries the rider's own feet would be. */
+export const SHOULDERS = 0.62;
+
+/** The body while it does something with others: joints set over what walking has done. Arms: 0 hangs, -1.6 ahead, -3 up. */
+export function togetherPose({ b, armL, armR, legL, legR }: Rig, held: Held, t: number, wave: number): void {
+  // Everything flows in during the first moments.
+  const k = Math.min(1, t / 0.22);
+  const inn = k * k * (3 - 2 * k);
+  const down = (hip: number) => b.position.set(0, (hip - HIP) * inn, 0);
+  const sway = Math.sin(wave * 1.6);
+  b.rotation.set(0, 0, 0);
+  switch (held.pose) {
+    case 'wave': {
+      const up = through(t, [0, 0], [0.2, 1], [2, 1], [2.4, 0]);
+      armR.rotation.set(-2.75 * up, 0, (-0.35 + Math.sin(t * 11) * 0.42) * up);
+      b.rotation.z = 0.08 * up;
+      b.rotation.y = -0.12 * up;
+      return;
+    }
+    case 'bow': {
+      const low = through(t, [0, 0], [0.5, 1], [1.2, 1], [1.9, 0]);
+      b.rotation.x = 0.82 * low;
+      b.position.z = -0.1 * low;
+      legL.rotation.x = legR.rotation.x = -0.82 * low;
+      armL.rotation.set(-0.35 * low, 0, 0);
+      armR.rotation.set(-0.35 * low, 0, 0);
+      return;
+    }
+    case 'dance': {
+      // Bon odori: two claps to one side, two to the other, a small turn.
+      const beat = t * 2.1;
+      const bar = Math.floor(beat / 4) % 2 ? -1 : 1;
+      const hop = Math.abs(Math.sin(beat * Math.PI));
+      const phase = beat % 4;
+      const open = phase < 2 ? 1 : Math.abs(Math.cos(phase * Math.PI));
+      b.rotation.y = bar * (0.5 * Math.sin((beat * Math.PI) / 2)) * inn;
+      b.rotation.z = Math.sin(beat * Math.PI) * 0.09 * inn;
+      b.position.set(Math.sin((beat * Math.PI) / 2) * 0.12 * inn, hop * 0.09 * inn, 0);
+      armR.rotation.set((bar > 0 ? -2.7 : -1.35) * inn, 0, -(0.3 + open * 0.5) * inn);
+      armL.rotation.set((bar > 0 ? -1.35 : -2.7) * inn, 0, (0.3 + open * 0.5) * inn);
+      legL.rotation.x = Math.sin(beat * Math.PI) * 0.32 * inn;
+      legR.rotation.x = -legL.rotation.x;
+      return;
+    }
+    case 'five': {
+      const up = inn * through(t, [0, 1], [7.6, 1], [8, 0]);
+      armR.rotation.set((-2.62 + Math.sin(wave * 5) * 0.07) * up, 0, -0.12 * up);
+      b.rotation.x = -0.05 * up;
+      b.position.y = Math.abs(Math.sin(wave * 2.5)) * 0.03;
+      return;
+    }
+    case 'clap': {
+      const hit = through(t, [0, 0], [0.16, -0.35], [0.3, 1], [0.6, 1], [0.95, 0]);
+      armR.rotation.set(-2.2 * Math.max(0, hit) + 0.4 * Math.min(0, hit), 0, 0.05);
+      b.position.set(0, 0.26 * Math.max(0, Math.sin(Math.min(1, t / 0.6) * Math.PI)), 0.2 * Math.max(0, hit));
+      b.rotation.x = 0.14 * Math.max(0, hit);
+      b.rotation.y = 0.3 * Math.max(0, hit);
+      return;
+    }
+    case 'drum': {
+      const hit = through(t, [0, -2.5], [0.09, -0.85], [0.2, -1.15], [0.42, -1.6]);
+      const other = -1.9;
+      const right = held.n % 2 === 0;
+      armR.rotation.set(right ? hit : other, 0, 0.12);
+      armL.rotation.set(right ? other : hit, 0, -0.12);
+      b.rotation.x = through(t, [0, -0.08], [0.09, 0.2], [0.42, 0.06]);
+      b.rotation.y = (right ? 1 : -1) * through(t, [0, -0.2], [0.09, 0.22], [0.42, 0]);
+      legL.rotation.x = -0.28;
+      legR.rotation.x = 0.28;
+      b.position.y = -0.05;
+      return;
+    }
+    case 'ring': {
+      const up = through(t, [0, 0], [0.18, 1], [0.7, 1], [1, 0]);
+      armR.rotation.set((-2.7 + Math.sin(t * 16) * 0.16) * up, 0, 0.1 * up);
+      return;
+    }
+    case 'feed': {
+      const out = through(t, [0, 0], [0.18, -0.7], [0.4, 1], [0.7, 0.8], [0.9, 0]);
+      armR.rotation.set(-1.25 * Math.abs(out), 0, -0.7 * out);
+      b.rotation.y = -0.45 * out;
+      b.rotation.x = 0.16 * Math.abs(out);
+      return;
+    }
+    case 'play': {
+      armR.rotation.set((-1.35 + Math.sin(wave * 17) * 0.1) * inn, 0, 0.12);
+      armL.rotation.set((-1.35 + Math.cos(wave * 13) * 0.08) * inn, 0, -0.12);
+      b.rotation.x = 0.1 * inn;
+      b.rotation.z = Math.sin(wave * 3.1) * 0.05 * inn;
+      return;
+    }
+    case 'ground': {
+      // Cross-legged on the grass: the knees go out, the hands rest on them.
+      down(0.2);
+      b.rotation.x = 0.03 * sway;
+      legL.rotation.set(-1.42 * inn, 0.75 * inn, 0);
+      legR.rotation.set(-1.42 * inn, -0.75 * inn, 0);
+      armL.rotation.set(-0.62 * inn, 0, -0.18 * inn);
+      armR.rotation.set(-0.62 * inn, 0, 0.18 * inn);
+      return;
+    }
+    case 'seat': {
+      down(BENCH + 0.1);
+      b.rotation.x = -0.05 + 0.02 * sway;
+      legL.rotation.set((-1.38 + Math.sin(wave * 2.3) * 0.09) * inn, 0.06, 0);
+      legR.rotation.set((-1.38 - Math.sin(wave * 2.3) * 0.09) * inn, -0.06, 0);
+      armL.rotation.set(-0.7 * inn, 0, 0.08 * inn);
+      armR.rotation.set(-0.7 * inn, 0, -0.08 * inn);
+      return;
+    }
+    case 'edge': {
+      // Over the void: the legs dangle one after the other, the hands behind.
+      down(0.16);
+      b.rotation.x = -0.1 + 0.03 * sway;
+      legL.rotation.set((-0.78 + Math.sin(wave * 2.6) * 0.3) * inn, 0.1, 0);
+      legR.rotation.set((-0.78 - Math.sin(wave * 2.6) * 0.3) * inn, -0.1, 0);
+      armL.rotation.set(0.62 * inn, 0, -0.32 * inn);
+      armR.rotation.set(0.62 * inn, 0, 0.32 * inn);
+      return;
+    }
+    case 'soak': {
+      down(0.08);
+      b.position.y += 0.025 * sway;
+      b.rotation.x = -0.16;
+      legL.rotation.set(-1.4 * inn, 0.12, 0);
+      legR.rotation.set(-1.4 * inn, -0.12, 0);
+      armL.rotation.set(-0.35 * inn, 0, -1.15 * inn);
+      armR.rotation.set(-0.35 * inn, 0, 1.15 * inn);
+    }
+  }
+}
+
+/** On somebody's shoulders: legs down over their chest, one hand on their head and one in the air when it goes fast. */
+export function ridePose({ b, armL, armR, legL, legR }: Rig, wave: number, fast: boolean): void {
+  b.rotation.set(fast ? 0.12 : 0, 0, Math.sin(wave * (fast ? 7 : 1.8)) * 0.04);
+  b.position.set(0, fast ? Math.abs(Math.sin(wave * 9)) * 0.05 : 0, 0);
+  legL.rotation.set(-1.05, -0.24, 0);
+  legR.rotation.set(-1.05, 0.24, 0);
+  armL.rotation.set(-1.05, 0, 0.1);
+  armR.rotation.set(fast ? -2.8 + Math.sin(wave * 9) * 0.2 : -1.05, 0, fast ? -0.3 : -0.1);
+}
+/** Whoever carries holds the ankles. */
+export function carryPose({ armL, armR }: Rig): void {
+  armL.rotation.set(-1.75, 0, 0.28);
+  armR.rotation.set(-1.75, 0, -0.28);
+}

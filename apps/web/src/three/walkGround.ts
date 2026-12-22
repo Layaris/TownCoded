@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { RULES, landOf, type LapGhost, type Gate, type StrollGear, type WorldSnapshot } from '@towncoded/shared';
+import { RULES, landOf, type LapGhost, type Gate, type StrollGear, type Usable, type WorldSnapshot } from '@towncoded/shared';
 import { FAIR_Z, MEMORY_STONE, RINGS, WORK_PLACES, plotToWorld, ringSpot, treeSpots, workPlace } from './layout';
 import type { Walk } from './walkers';
+import { restDoors, usableDoors, type Seat } from './places';
 
 // ---------------------------------------------------------------------------
 // The ground
@@ -45,12 +46,16 @@ export const landUnder = (world: WorldSnapshot) => landOf(world.island.id, world
 /** Places that open something when the spirit stands near them. */
 export interface Door {
   id: string;
-  kind: 'home' | 'games' | 'fish' | 'omikuji' | 'garden';
+  kind: 'home' | 'games' | 'fish' | 'omikuji' | 'garden' | 'sit' | 'use';
   /** Whose home it is. */
   handle?: string;
   x: number;
   z: number;
   r: number;
+  /** `sit`: where a spirit can sit here. */
+  seats?: Seat[];
+  /** `use`: the decoration, and its place in the garden. */
+  use?: { what: Usable; slot: number; spot: number };
 }
 
 /** The bank next to the great waterfall. */
@@ -73,6 +78,7 @@ export function doorsOf(world: WorldSnapshot, me?: string): Door[] {
   }
   for (const id of ['shrine', 'arcade_hall'])
     if (world.island.completed.includes(id)) doors.push({ id, kind: 'games', x: WORK_PLACES[id]!.x, z: WORK_PLACES[id]!.z, r: 3.1 });
+  doors.push(...restDoors(world), ...usableDoors(world));
   return doors;
 }
 
@@ -119,6 +125,8 @@ export interface Steering {
   looked: number;
   /** Set to stand somewhere at once (the start of a run). */
   warp: { x: number; z: number; yaw: number } | null;
+  /** Sitting here until the human moves. */
+  sit?: Seat | null;
   /** A dialog is open: stand still. */
   held: boolean;
   run: Run | null;

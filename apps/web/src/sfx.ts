@@ -436,6 +436,46 @@ export function isleSound(kind: 'toss' | 'splat' | 'tag' | 'found' | 'wrong' | '
   }
 }
 
+/** Company on foot: the decorations played, a high five, a friend who arrives. */
+export function togetherSound(kind: 'taiko' | 'chime' | 'feed' | 'splash' | 'coin' | 'miss' | 'clap' | 'friend' | 'throw' | 'sit', near = 1, n = 0): void {
+  if (near < 0.05 || !sfxOn()) return;
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.005;
+  const v = 0.94 + Math.random() * 0.12;
+  switch (kind) {
+    case 'taiko':
+      // The skin, the belly of the drum, the stick. One hand is a little higher than the other.
+      tone(a, (n % 2 ? 104 : 92) * v, t, 0.62, 0.5 * near, 'sine', n % 2 ? 58 : 48);
+      tone(a, 186 * v, t, 0.16, 0.2 * near, 'triangle', 96);
+      return noise(a, t, 0.06, 0.3 * near, 1700, 500);
+    case 'chime':
+      // A glass bell that swings: two or three light strokes from a falling scale.
+      return [1760, 2349, 1976, 2637].slice(0, 2 + (n % 3)).forEach((f, i) => bell(a, f * v, t + i * (0.13 + Math.random() * 0.09), 1.7 - i * 0.25, 0.085 * near));
+    case 'feed':
+      return [0, 0.05, 0.09, 0.15].forEach((d) => tone(a, 900 + Math.random() * 500, t + 0.34 + d, 0.05, 0.05 * near, 'sine', 500));
+    case 'splash':
+      noise(a, t, 0.24, 0.17 * near, 1500 * v, 480);
+      return tone(a, 420 * v, t + 0.03, 0.16, 0.07 * near, 'sine', 900);
+    case 'coin':
+      tone(a, 988 * (1 + (n % 5) * 0.06), t, 0.07, 0.07 * near, 'square');
+      return tone(a, 1319 * (1 + (n % 5) * 0.06), t + 0.06, 0.13, 0.06 * near, 'square');
+    case 'miss':
+      return tone(a, 220, t, 0.26, 0.09 * near, 'square', 98);
+    case 'clap':
+      noise(a, t, 0.05, 0.42 * near, 2400, 1100);
+      noise(a, t + 0.012, 0.09, 0.26 * near, 1200, 700);
+      return [N.d6, N.a5 * 2].forEach((f, i) => tone(a, f, t + 0.05 + i * 0.07, 0.4, 0.08 * near, 'sine'));
+    case 'friend':
+      return [N.d5, N.a5, N.d6].forEach((f, i) => tone(a, f, t + i * 0.11, 0.5, 0.1 * near, 'sine'));
+    case 'throw':
+      noise(a, t, 0.3, 0.2 * near, 500, 2600);
+      return tone(a, 240, t, 0.34, 0.12 * near, 'triangle', 720);
+    case 'sit':
+      return noise(a, t, 0.16, 0.08 * near, 700, 260);
+  }
+}
+
 /** A small toggle button for the effects (not the music). */
 export function sfxLabel(on: boolean): string {
   return on ? '🔔' : '🔕';
