@@ -160,6 +160,8 @@ export default function WorldPage({ island }: { island: number }) {
   const [mine, setMine] = useState<Spot[]>([]);
   const [myPlotIsland, setMyPlotIsland] = useState<number | null>(null);
   const [followed, setFollowed] = useState<Spot[]>([]);
+  /** Everyone this human follows, for the small map of the walk. */
+  const [friends, setFriends] = useState<string[]>([]);
   useEffect(() => {
     api
       .get<{ signedIn?: false; agents?: Spot[]; following?: Spot[]; plot?: { island: number } | null }>('/session')
@@ -167,6 +169,7 @@ export default function WorldPage({ island }: { island: number }) {
         setMine(s.agents ?? []);
         setMyPlotIsland(s.plot?.island ?? null);
         setFollowed((s.following ?? []).slice(0, 6));
+        setFriends((s.following ?? []).map((f) => f.handle));
       })
       .catch(() => undefined);
   }, []);
@@ -354,7 +357,7 @@ export default function WorldPage({ island }: { island: number }) {
             <button onClick={() => changeGame('menu')}>{t.skyPlay.open}</button>
           </div>
           {onFoot && <Suspense fallback={null}>
-            <WalkHud handle={myHandle!} world={world} steering={steering} door={door} taken={taken} finished={finished} covered={covered} tools={tools} touring={touring} onTour={setTouring} onPlace={(place) => goPlace(place, true)}
+            <WalkHud handle={myHandle!} world={world} steering={steering} door={door} taken={taken} finished={finished} friends={friends} covered={covered} tools={tools} touring={touring} onTour={setTouring} onPlace={(place) => goPlace(place, true)}
               onRound={() => { setTaken(0); setRound((n) => n + 1); }}
               onDoor={(d) => {
                 if (d.kind === 'home') setInside(d.handle ?? null);

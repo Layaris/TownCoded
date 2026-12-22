@@ -3,7 +3,7 @@ import { Ceremony } from './Celebrations';
 import { HomeSpirits } from './PetDetails';
 import type { Delivery } from './WorldScene';
 import { aiNames, workingAiText } from '../modelName';
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
@@ -11,7 +11,7 @@ import { useSpeech } from './speech';
 import { Charm, Cloud, Gadget, Shoe } from './StrollGear';
 import { footfall } from '../sfx';
 import { onPath } from './layout';
-import { HOVER, hearing, walkers } from './walkers';
+import { HOVER, hearing, walkers, type Walk } from './walkers';
 import { acts, clock as fightClock, inTheWay, seats, useStyle } from './fights';
 import { fightPose, holdReady, memory } from './fightPose';
 import { Weapon } from './Weapons';
@@ -62,6 +62,8 @@ export interface CharacterProps {
   now: number;
   /** Static pose for avatar previews. */
   preview?: boolean;
+  /** In a preview: the steps and jumps to show, as if its human were steering it. */
+  drive?: RefObject<Walk | null>;
   pose?: import('./PhotoCapture').Pose;
   /** Night at home: walk to the door, then disappear inside until morning. */
   inside?: boolean;
@@ -84,7 +86,7 @@ function groundShadowMaterial() {
   });
 }
 
-export function Character({ agent, rising, pose, delivery, onDelivered, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, compactLabel = false, now, preview, inside = false, contactShadow = false }: CharacterProps) {
+export function Character({ agent, rising, pose, delivery, onDelivered, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, compactLabel = false, now, preview, drive, inside = false, contactShadow = false }: CharacterProps) {
   const [hovered, setHovered] = useState(false);
   /** In a game of the island: who has it, or what the spirit looks like while it hides. */
   const role = useRole(agent.handle);
@@ -160,7 +162,10 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       s.nextWander = t - s.phase + 5 + Math.random() * 8;
     }
     // Steered by its human: exactly here from this page, gliding between the positions heard for the others.
-    const walk = preview ? undefined : walkers.get(agent.handle);
+    const walk = preview ? drive?.current ?? undefined : walkers.get(agent.handle);
+    /** A preview that only stands there. */
+    const still = !!preview && !walk;
+    const loud = !walk || drive ? 0 : walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6;
     let height = 0;
     if (walk) {
       const far = Math.hypot(walk.x - s.pos.x, walk.z - s.pos.z);
@@ -175,10 +180,10 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       const step = air !== s.air ? (air ? 'jump' : height > -0.5 ? 'land' : null) : !air && height > -0.05 && Math.floor(s.stride / Math.PI) !== foot ? 'step' : null;
       s.air = air;
       // Crouched steps are silent.
-      if (step && !(step === 'step' && (walk.crouch || walk.slide || walk.cloud))) footfall(step, onPath(s.pos.x, s.pos.z), walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6);
-      if (walk.slide && !s.sliding) footfall('slide', onPath(s.pos.x, s.pos.z), walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6);
+      if (step && !(step === 'step' && (walk.crouch || walk.slide || walk.cloud))) footfall(step, onPath(s.pos.x, s.pos.z), loud);
+      if (walk.slide && !s.sliding) footfall('slide', onPath(s.pos.x, s.pos.z), loud);
       s.sliding = !!walk.slide;
-      if ((walk.flap && !s.flapping) || (walk.glide && !s.gliding)) footfall('flap', false, walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6);
+      if ((walk.flap && !s.flapping) || (walk.glide && !s.gliding)) footfall('flap', false, loud);
       if (walk.flap && !s.flapping) s.spin = 1;
       s.flapping = !!walk.flap;
       s.gliding = !!walk.glide;
@@ -211,18 +216,18 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       const yaw = Math.atan2(lookAt.x - s.pos.x, lookAt.z - s.pos.z);
       g.rotation.y = lerpAngle(g.rotation.y, yaw, Math.min(1, dt * 4));
     }
-    const riding = !!agent.mount && (preview || !!walk?.cloud);
-    s.hover += ((riding ? 1 : 0) - s.hover) * Math.min(1, preview ? 1 : dt * 9);
+    const riding = !!agent.mount && (still || !!walk?.cloud);
+    s.hover += ((riding ? 1 : 0) - s.hover) * Math.min(1, still ? 1 : dt * 9);
     if (cloud.current) {
       cloud.current.visible = s.hover > 0.03;
       cloud.current.scale.setScalar(Math.max(0.01, s.hover));
       cloud.current.position.y = -0.26 + Math.sin(t * 2.1) * 0.03;
     }
-    if (umbrella.current) umbrella.current.visible = !!preview || !!walk?.glide;
+    if (umbrella.current) umbrella.current.visible = still || !!walk?.glide;
     if (furled.current) furled.current.visible = !walk?.glide;
     // The hill of a game lifts whoever is on it; what falls off the island does not come back up.
     const ground = preview || height < -0.3 ? 0 : rise(s.pos.x, s.pos.z);
-    g.position.set(s.pos.x, height + ground + s.hover * (preview ? 0.5 : HOVER), s.pos.z);
+    g.position.set(s.pos.x, height + ground + s.hover * (still ? 0.5 : HOVER), s.pos.z);
     const seat = walk && seats.get(agent.handle);
     if (seat) Object.assign(seat, { x: s.pos.x, y: height + ground, z: s.pos.z, yaw: g.rotation.y });
     walking.current = moving;
@@ -320,7 +325,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         b.rotation.z = Math.sin(t * 6) * 0.2;
         b.position.y = Math.abs(Math.sin(t * 6)) * 0.15;
       } else b.rotation.z = !moving && emote === 'think' ? -.105 : 0;
-      if (riding && !preview) {
+      if (riding && !still) {
         // Riding: leaning into the wind, arms a little open.
         b.rotation.x = moving ? .2 : .04;
         b.rotation.z = Math.sin(t * 1.7) * .035;
@@ -432,7 +437,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
           </GraphicAsset>
         ) : legacyRig}
         {sign && !sleeping && <HeadSign key={sign} kind={sign} y={(sign === 'oni' ? 2.32 : 1.93) + tall} />}
-        {!isArmed && <Gadget id={agent.gadget} open={umbrella} closed={furled} preview={preview} />}
+        {!isArmed && <Gadget id={agent.gadget} open={umbrella} closed={furled} preview={preview && !drive} />}
       </group>
 
       <Cloud id={agent.mount} group={cloud} />
@@ -465,7 +470,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
           <AuraTrail aura={agent.secondaryAura} walking={walking} preview={preview} />
         </group>
       )}
-      {(agent.aura || agent.trail) && <AuraTrail aura={agent.aura} trail={agent.trail} walking={walking} preview={preview} />}
+      {(agent.aura || agent.trail) && <AuraTrail aura={agent.aura} trail={agent.trail} walking={walking} preview={preview && !drive} />}
       {agent.stars > 0 && <Sparkles count={6 + Math.min(agent.stars, 10) * 2} scale={[1.4, 2.2, 1.4]} position={[0, 1.1, 0]} size={3} speed={0.3} color="#fff3a3" />}
       {selected && (
         <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glowMaterial('#ff8fb1', 0.9)}>
