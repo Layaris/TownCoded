@@ -8,7 +8,7 @@ import type { Ride } from './mountMotion';
  * Gestures, seats, decorations played and rides on the shoulders, as this page knows them. Outside React like the
  * walkers: the characters read it while drawing, the effects and the screen listen for what happens.
  */
-export type BodyPose = SpiritPose | 'clap' | 'drum' | 'ring' | 'feed' | 'play';
+export type BodyPose = SpiritPose | 'clap' | 'drum' | 'ring' | 'feed' | 'play' | 'cast' | 'rod' | 'pull' | 'show' | 'dig';
 /** `at` in seconds of performance.now(). `n` counts repetitions, so two hands can take turns. */
 export interface Held {
   pose: BodyPose;
@@ -17,6 +17,8 @@ export interface Held {
   n: number;
 }
 const poses = new Map<string, Held>();
+/** What the body goes back to when a short move ends: the rod in the hands. */
+const resting = new Map<string, BodyPose>();
 /** Who sits on whose shoulders: rider to carrier. */
 const rides = new Map<string, string>();
 /** The place behind on a mount: where the feet of the second rider would be, how the saddle leans, how far the first one has got on. */
@@ -46,7 +48,7 @@ export const useTogether = () => useSyncExternalStore((f) => (watchers.add(f), (
 
 const seconds = () => performance.now() / 1000;
 /** Seconds of the moves that only the page knows. */
-const SHORT: Partial<Record<BodyPose, number>> = { ...POSE_SECONDS, clap: 0.95, drum: 0.42, ring: 1, feed: 0.9 };
+const SHORT: Partial<Record<BodyPose, number>> = { ...POSE_SECONDS, clap: 0.95, drum: 0.42, ring: 1, feed: 0.9, cast: 0.95, pull: 0.5, show: 3.6, dig: 1.45 };
 
 export function setPose(handle: string, pose: BodyPose | null) {
   const old = poses.get(handle);
@@ -66,12 +68,17 @@ export function poseOf(handle: string): Held | null {
   if (!p) return null;
   if (p.until > seconds()) return p;
   poses.delete(handle);
-  return null;
+  const rest = resting.get(handle);
+  if (!rest) return null;
+  const back = { pose: rest, at: p.until, until: Infinity, n: 0 };
+  poses.set(handle, back);
+  return back;
 }
+export const setRest = (handle: string, pose: BodyPose | null) => void (pose ? resting.set(handle, pose) : resting.delete(handle));
 /** The pose that others must hear again now and then, because it does not end by itself. */
 export const heldPose = (handle: string): SpiritPose | null => {
   const p = poseOf(handle);
-  return p && p.until === Infinity && p.pose !== 'play' ? (p.pose as SpiritPose) : null;
+  return p && p.until === Infinity && p.pose !== 'play' && p.pose !== 'rod' ? (p.pose as SpiritPose) : null;
 };
 
 export const carrierOf = (handle: string) => rides.get(handle) ?? null;
@@ -103,6 +110,7 @@ export function hearTogether(m: TogetherMessage) {
 }
 export function forgetTogether() {
   poses.clear();
+  resting.clear();
   rides.clear();
   drawn.clear();
   changed();

@@ -3,6 +3,8 @@ import { onStage } from './onStage';
 import { PAINTS } from '@towncoded/shared';
 import { ZenGarden } from './ZenGarden';
 import { useContext, useState } from 'react';
+import { nextCall, petVoice } from '../petVoice';
+import { useWalkers, walkers, hearing } from './walkers';
 import { HomeSpirits, PetCoat, YoungPet, PetCharmMesh, PawTrail } from './PetDetails';
 import { STICKER_BY_ID, type PetLook } from '@towncoded/shared';
 import { useLayoutEffect } from 'react';
@@ -254,6 +256,8 @@ export function Plot({
   // is off camera there, even when the house fills the frame.
   const simple = useSimpleDecor(plot.slot, detailedGraphics && inWorld, home, economize);
   const sign = plotToWorld(plot.slot, 1.9, 2.1);
+  useWalkers();
+  const { along } = plot;
   const petSpots = plot.decor.filter(d => d.spot < RULES.islet.firstSpot && ITEM_BY_ID.get(d.item)?.slot === 'pet');
   const pond = plot.decor.find(d => d.item === 'koi_pond' && d.spot < RULES.islet.firstSpot);
   const atSpot = (spot?: number) => {
@@ -368,6 +372,8 @@ export function Plot({
         const shiny = !!item?.forgedFrom;
         const mythic = d.item.startsWith('mythic_');
         if (item?.slot === 'pet') {
+          // Out for a walk with its human.
+          if (along?.spot === d.spot && resident && walkers.has(resident.handle)) return null;
           const idx = petSpots.indexOf(d);
           return <Pet light={economize} key={`${d.item}-${d.spot}`} id={d.item} home={pos} age={d.age ?? 0} night={night} rare={rare}
             owner={resident?.handle} life={d.pet} peer={atSpot(petSpots[idx ^ 1]?.spot)} pond={atSpot(pond?.spot)} snowy={snowy} />;
@@ -727,6 +733,7 @@ function Pet({ id, home, age, night = 0, rare = null, life, owner, peer, pond, s
     + .2 * THREE.MathUtils.clamp((age - RULES.petYoungDays) / (RULES.petAdultDays - RULES.petYoungDays), 0, 1);
   const reduced = useReducedMotion();
   const affection = useRef(0);
+  const talk = useRef(performance.now() / 1000 + 3 + Math.random() * 20);
   const rabbit = id.includes('rabbit');
   const cat = id === 'neko' || id === 'red_panda';
   const lively = id === 'shiba' || rabbit;
@@ -745,6 +752,11 @@ function Pet({ id, home, age, night = 0, rare = null, life, owner, peer, pond, s
     const s = st.current;
     const t = performance.now() / 1000;
     const joy = Math.max(0,affection.current-t);
+    // Whoever walks past hears it now and then; asleep it is quiet.
+    if (t > talk.current) {
+      talk.current = t + nextCall();
+      if (night < .68) petVoice(id, hearing(s.pos.x, s.pos.z) * .8, youth > .5);
+    }
     const friend = owner && spirits?.get(owner);
     const cycle = (t + Math.abs(home.x)) % (trait === 'playful' ? 14 : 19);
     const greeting = !!friend && cycle < (bond > 0 ? 5 : 2) && friend.position.distanceToSquared(home) < 16;
@@ -808,6 +820,7 @@ function Pet({ id, home, age, night = 0, rare = null, life, owner, peer, pond, s
       if (e.delta > 5 || reduced) return;
       e.stopPropagation();
       affection.current = performance.now()/1000 + Math.PI/4;
+      petVoice(id, 1, youth > .5);
     }}>
       <PetCoat.Provider value={bond>=RULES.petCharms[3]?2:bond>=RULES.petCharms[2]?1:0}>
       <YoungPet.Provider value={youth}>

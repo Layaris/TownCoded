@@ -1,11 +1,12 @@
 import { DurableObject } from 'cloudflare:workers';
-import { ACTIONS, RULES, readHome, readStep, type FightGain, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
+import { ACTIONS, RULES, isDig, readHome, readStep, type FightGain, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import type { Env } from './env.js';
 import { FightHall } from './fights.js';
 import { indoors, isHome, outside, walkerOf, type Walker } from './indoors.js';
 import { Playground } from './playground.js';
 import { Together } from './together.js';
+import { Angling } from './angling.js';
 import { RateLimiter } from './ratelimit.js';
 import { envVapid, makeVapidKeys, sendPing, type VapidKeys } from './push.js';
 
@@ -73,6 +74,23 @@ export class World extends DurableObject<Env> {
     busy: (o) => this.fights.fighting(o) || this.ground.playing(o),
     clapped: (a, b) => void (this.engine.highFive(a, b) && this.ctx.waitUntil(this.scheduleBroadcast())),
   });
+  private readonly angling = new Angling({
+    now: () => Date.now(),
+    random: () => Math.random(),
+    toOwner: (o, m) => this.send(`o:${o}`, JSON.stringify(m)),
+    toIsland: (i, m) => this.send(`i:${i}`, JSON.stringify(m)),
+    busy: (o) => this.fights.fighting(o) || this.ground.playing(o),
+    rings: (i) => this.snapshot(i).data.island.rings ?? 0,
+    has: (o, bait) => this.engine.baitsOf(o)[bait] > 0,
+    bite: (o, bait) => this.engine.bite(o, bait),
+    land: (o, fish, size) => {
+      const news = this.engine.landLive(o, fish, size);
+      this.ctx.waitUntil(this.scheduleBroadcast());
+      return news;
+    },
+  });
+  /** When a pet last smelled the air for its human. */
+  private readonly smelled = new Map<number, number>();
   /** When the secret times of the games are looked at next. Unknown after a restart. */
   private isleNext: number | null | undefined;
   private fightTimer: ReturnType<typeof setInterval> | null = null;
@@ -127,11 +145,12 @@ export class World extends DurableObject<Env> {
    * playing, or while something is in the air, then stops, so the world can sleep again.
    */
   private runFights(): void {
-    if (this.fightTimer != null || !(this.fights.busy || this.ground.busy)) return;
+    if (this.fightTimer != null || !(this.fights.busy || this.ground.busy || this.angling.busy)) return;
     this.fightTimer = setInterval(() => {
       this.fights.tick();
       this.ground.tick();
-      if (this.fights.busy || this.ground.busy || this.fightTimer == null) return;
+      this.angling.tick();
+      if (this.fights.busy || this.ground.busy || this.angling.busy || this.fightTimer == null) return;
       clearInterval(this.fightTimer);
       this.fightTimer = null;
     }, 50);
@@ -199,7 +218,7 @@ export class World extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server, [`i:${island}`, ipTag]);
     server.send(first.json);
     server.send(JSON.stringify({ type: 'presence', online: this.onlineOwners().length }));
-    for (const f of [...this.fights.current(island), ...this.ground.current(island), ...this.together.current(island)]) server.send(JSON.stringify(f));
+    for (const f of [...this.fights.current(island), ...this.ground.current(island), ...this.together.current(island), ...this.angling.current(island)]) server.send(JSON.stringify(f));
     for (const ws of this.ctx.getWebSockets('walk')) {
       const who = walkerOf(ws);
       if (who?.home && who.island === island) server.send(indoors(who));
@@ -302,7 +321,11 @@ export class World extends DurableObject<Env> {
     ws.serializeAttachment(now);
     this.send(`i:${who.island}`, indoors(now));
     // Out of the games of the island while inside; whoever comes out may be expected in a duel.
-    if (home != null) this.ground.away(who.owner);
+    if (home != null) {
+      this.ground.away(who.owner);
+      this.angling.away(who.owner);
+      this.feet.delete(who.owner);
+    }
     else this.arrived(who.owner);
   }
 
@@ -320,12 +343,39 @@ export class World extends DurableObject<Env> {
       }
       if (!this.fights.step(who.owner, step) || !this.ground.step(who.owner, step, () => this.engine.contender(who.owner))) return;
       this.together.step(who, step);
+      this.angling.step(who, step);
+      this.smell(who, step);
     } else {
       this.together.away(who.owner);
+      this.angling.away(who.owner);
+      this.smelled.delete(who.owner);
+      this.feet.delete(who.owner);
       this.fights.away(who.owner);
       this.ground.away(who.owner);
     }
     this.send(`i:${who.island}`, JSON.stringify({ type: 'walk', handle: who.handle, at: step }));
+  }
+
+  /** Where each walking spirit is, for the spade. */
+  private readonly feet = new Map<number, StrollStep>();
+  /** Now and then a pet that follows points at the treasure, if it is near. */
+  private smell(who: Walker, step: StrollStep): void {
+    this.feet.set(who.owner, step);
+    const now = Date.now();
+    if (now - (this.smelled.get(who.owner) ?? 0) < RULES.treasure.smellMs) return;
+    this.smelled.set(who.owner, now);
+    const way = this.engine.sniff(who.owner, who.island, step[0] / 100, step[1] / 100);
+    if (way) this.send(`o:${who.owner}`, JSON.stringify({ type: 'sniff', ...way }));
+  }
+  private dig(who: Walker): void {
+    const at = this.feet.get(who.owner);
+    if (!at || at[2] > 20 || this.fights.fighting(who.owner) || this.ground.playing(who.owner) || this.angling.fishing(who.owner)) return;
+    if (!this.limits.allow(`dig:${who.owner}`, 1, RULES.treasure.restMs)) return;
+    const done = this.engine.dig(who.owner, at[0] / 100, at[1] / 100);
+    if (!done) return;
+    this.send(`i:${who.island}`, JSON.stringify({ type: 'dig', handle: who.handle, at: done.at ?? [at[0] / 100, at[1] / 100], ...(done.at ? { chest: true } : {}) }));
+    this.send(`o:${who.owner}`, JSON.stringify(done.news));
+    if (done.at) this.ctx.waitUntil(this.scheduleBroadcast());
   }
 
   /** Signed-in humans with the website open (their chat socket), optionally ignoring one closing socket. */
@@ -378,6 +428,8 @@ export class World extends DurableObject<Env> {
         if (who && this.limits.allow(`fight:${who.owner}`, 24, 1000)) {
           if (home !== undefined) this.entered(ws, who, home);
           else if (this.together.hear(who, message)) return;
+          else if (isDig(message)) return this.dig(who);
+          else if (this.angling.hear(who, message)) return this.runFights();
           else if (this.fights.fighting(who.owner)) this.fights.hear(who.owner, message);
           else this.ground.hear(who.owner, message);
           this.runFights();
@@ -1114,7 +1166,7 @@ export class World extends DurableObject<Env> {
         };
         switch (b.step) {
           case 'view':
-            return ok({ ...e.isleView(a), here: this.contenders().filter((c) => c.island === me.island && c.ownerId !== me.ownerId).length });
+            return ok({ ...e.isleView(a), treasure: e.treasureView(a), here: this.contenders().filter((c) => c.island === me.island && c.ownerId !== me.ownerId).length });
           case 'start':
             return run(this.ground.start(me, b.game), 201);
           case 'join':
@@ -1131,8 +1183,16 @@ export class World extends DurableObject<Env> {
             return ok(e.tokenBuy(a, b.item));
           case 'arcade':
             return ok(e.arcade(a, b.slot, b.spot, b.score));
+          case 'baits':
+            return ok(e.anglingView(a));
+          case 'bait':
+            return ok(e.baitBuy(a, b.bait, b.n));
+          case 'pets':
+            return ok(e.petChoices(a));
+          case 'follow':
+            return ok(e.petFollow(a, b.inventory));
           default:
-            throw new GameError(400, 'bad_step', 'step must be view, start, join, begin, leave, no, buy or arcade.');
+            throw new GameError(400, 'bad_step', 'step must be view, start, join, begin, leave, no, buy, arcade, baits, bait, pets or follow.');
         }
       }
       case 'studio':

@@ -1,4 +1,4 @@
-import { RULES, landOf, usableOf, type SpiritPose, type WorldSnapshot } from '@towncoded/shared';
+import { FALLS, RULES, landOf, usableOf, type SpiritPose, type WorldSnapshot } from '@towncoded/shared';
 import { BENCHES, WORK_PLACES, plotToWorld } from './layout';
 import { DECOR_SPOTS } from './models';
 import type { Door } from './walkGround';
@@ -12,8 +12,6 @@ export interface Seat {
   yaw: number;
 }
 
-/** Where the great waterfall leaves the island: the angle used to draw it. */
-const FALLS = 0.57;
 /** Beside the water, on both sides: tiles from its middle. */
 const BANKS = [-3.1, -2.1, 2.1, 3.1];
 

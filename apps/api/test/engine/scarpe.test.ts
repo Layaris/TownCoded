@@ -87,7 +87,7 @@ describe('shoes and charms for walking', () => {
     expect(c.engine.profile(c.handle).agent).toMatchObject({ gadget: 'fan_tengu', mount: 'cloud_nimbus' });
     expect(c.agent().charm).toBeNull();
     expect(c.engine.notices(c.ownerId).notices.map((n: { type: string }) => n.type)).toContain('cloud_found');
-    for (const kind of ['work', 'fish', 'garden'] as const) expect(RULES.stroll.findChance.cloud_nimbus[kind]).toBeLessThan(RULES.stroll.findChance.charm_tengu[kind]);
+    for (const kind of ['work', 'fish', 'garden'] as const) expect(RULES.stroll.findChance.cloud_nimbus![kind]).toBeLessThan(RULES.stroll.findChance.charm_tengu![kind]!);
   });
 
   it('every piece does something, and only its own thing', () => {

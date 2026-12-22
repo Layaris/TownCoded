@@ -32,7 +32,8 @@ const pivots: Record<Slot, THREE.Vector3> = {
   rightLeg: new THREE.Vector3(.222, .774, 0),
 };
 /** The palm, from the shoulder. */
-const HAND = pivots.prop.clone().sub(pivots.rightArm);
+/** The right hand, from the shoulder: things held go here. */
+export const HAND = pivots.prop.clone().sub(pivots.rightArm);
 const anchors: Partial<Record<Kind, THREE.Vector3>> = {
   hair: new THREE.Vector3(0, 1.81, -.03),
   beard: new THREE.Vector3(0, 1.81, -.03),

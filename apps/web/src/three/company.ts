@@ -3,6 +3,7 @@ import { shove, turn, type Body, type Steering } from './walkGround';
 import { carriedBy, carrierOf, drawnAt, poseOf, strike } from './together';
 import { sayWord } from './fights';
 import { SHOULDERS } from './togetherPose';
+import { angling, lines, reelIn } from './shore';
 import { walkers } from './walkers';
 import type { Seat } from './places';
 
@@ -32,6 +33,16 @@ export function kept(b: Body, s: Steering, handle: string, push: number, dt: num
     if (!(b.hurt && b.hurt > 0)) shove(b, [-Math.sin(b.yaw) * 2.2, -Math.cos(b.yaw) * 2.2, 2.4], 0.3);
   }
   if (seated && s.sit !== seated) up(b);
+  if (angling(handle)) {
+    // Rod in hand it stands still: walking off takes the line out, a jump belongs to whoever pulls.
+    if (push < 0.4 && !s.slide) {
+      const { at } = lines.get(handle)!;
+      s.jump = false;
+      Object.assign(b, { vx: 0, vz: 0, speed: 0, yaw: turn(b.yaw, Math.atan2(at.x - b.x, at.z - b.z), 1 - Math.exp(-dt * 10)) });
+      return true;
+    }
+    reelIn();
+  }
   if (!s.sit) {
     // A gesture ends with the first step.
     if ((push > 0.1 || s.jump || s.slide) && poseOf(handle)) strike(null);

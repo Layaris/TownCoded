@@ -22,7 +22,7 @@ export const RULES = {
     cloudReach: 7,
     /** The lantern run in the saddle: every mount runs at the same pace. */
     ridePace: 1.45,
-    /** Never sold, like the amulet: per long session, cast and harvest (luckier moments and perks count). */
+    /** Never sold, like the amulet: per long session, cast, harvest and fish of the live fishing (luckier moments and perks count). */
     findChance: {
       charm_tengu: { work: 0.001, fish: 0.002, garden: 0.003, live: 0 },
       cloud_nimbus: { work: 0.0003, fish: 0.0006, garden: 0.0009, live: 0 },
@@ -150,6 +150,31 @@ export const RULES = {
     /** The arcade cabinet of a garden: how long a game lasts, and the highest score that can be true. */
     arcadeMs: 30_000, arcadeMax: 400,
   },
+  /**
+   * Fishing on foot at the pool of the great waterfall: a live cast that everybody sees, with baits bought in Ki (burned).
+   * Times in milliseconds. The bait is gone only when something bites. `tugs`, `tugMs`, `tokens` by tier of the fish;
+   * `slack`: pulls missed or given at the wrong moment before the line breaks. `late`: allowance for a slow connection.
+   */
+  angling: {
+    baits: {
+      rice: { price: 6, weights: [70, 26, 4, 0] },
+      glow: { price: 18, weights: [36, 44, 18, 2] },
+      gold: { price: 60, weights: [6, 40, 40, 14] },
+    } as Record<string, { price: number; weights: readonly number[] }>,
+    maxBaits: 99, buyAtOnce: 20,
+    /** Where the fishing spot is, inland from the middle of the pool, and how far from it a spirit can stand and drift. */
+    stand: 2.7, reach: 2.3, drift: 1.3,
+    waitMs: [3500, 9500], biteMs: 1500, restMs: [750, 1900], tugs: [1, 2, 3, 4], tugMs: [1400, 1250, 1100, 950], slack: 2, late: 300, calmMs: 350,
+    tokens: [1, 2, 4, 8],
+    /** Tokens more for a species never caught before. */
+    fresh: 2,
+  },
+  /**
+   * The hidden treasure of the day: one secret place on each island, known only to the server, found once by each human.
+   * Distances in tiles from it: `found` it is here, `hot` and `warm` are said. A pet that follows smells it within `smell`
+   * and digs a little wider (`pet`).
+   */
+  treasure: { found: 1.25, pet: 1.8, hot: 3.4, warm: 7, smell: 7.5, smellMs: 2600, restMs: 1500, tokens: 5, first: 8, bait: 'glow' as const, firstBait: 'gold' as const },
   /**
    * The season path: a prize every `every` active days (days with work of the AI or a daily mission done), twelve steps
    * in a season of 91 days, so a third of the days can be missed. `item`: the next item of that season (catalog `path`).

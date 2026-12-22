@@ -1,3 +1,4 @@
+import { baitStall } from './angling.js';
 import { RINGS, WORK_PLACES, polar, seeded } from './ground.js';
 
 /**
@@ -92,6 +93,7 @@ interface Disc {
 function takenOn(ring: number): Disc[] {
   const at = RINGS[ring]!;
   const out: Disc[] = [[57.3, 3.8], [222, 1.9], [196, 1.9], [0, 2.2]].map(([deg, r]) => ({ ...polar(deg!, at.outer - 0.4), r: r! }));
+  out.push({ ...baitStall(1, ring + 1), r: 1 });
   // Little trees that are part of the land itself.
   for (let i = 0; i < (ring ? 12 : 8); i++) out.push({ ...polar(ring ? 20.2 + i * 30 : 22.9 + i * 45, ring ? 42 : 29.3), r: 0.5 });
   if (ring === 0) {

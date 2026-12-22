@@ -2,7 +2,7 @@
  * What's new, newest first. Every user-facing release adds an entry here (both languages):
  * players see it once in a box, and pages left open get a "reload" banner when a new deploy lands.
  */
-import { RANKS, RULES } from '@towncoded/shared';
+import { RANKS, RULES, SKY_FISH } from '@towncoded/shared';
 
 export interface Release {
   /** Unique and never reused: players who saw this id are not shown it again. */
@@ -14,6 +14,28 @@ export interface Release {
 }
 
 export const CHANGELOG: readonly Release[] = [
+  {
+    id: '2026-12-22-pesca-e-tesoro',
+    date: '2026-12-22',
+    en: {
+      title: 'Fishing on foot, a hidden treasure, pets that follow you',
+      items: [
+        `At the pool above the great waterfall you fish on foot: buy baits in the shop, cast, and pull at the right moment. ${SKY_FISH.length} new fish live only there, and everybody sees what you catch.`,
+        'Every day a treasure is hidden on the island. The clue is in Games, Explore: go there and dig with B.',
+        'Choose a pet that follows you while you walk: it smells the treasure and digs with you.',
+        'All pets have their own voice: touch them, or walk past.',
+      ],
+    },
+    it: {
+      title: 'Pesca a piedi, un tesoro nascosto, animali che ti seguono',
+      items: [
+        `Alla pozza sopra la grande cascata si pesca a piedi: compra le esche nel negozio, lancia e tira al momento giusto. ${SKY_FISH.length} pesci nuovi vivono solo lì, e tutti vedono cosa peschi.`,
+        'Ogni giorno sull’isola c’è un tesoro nascosto. L’indizio è in Giochi, Esplora: vai lì e scava con B.',
+        'Scegli un animale che ti segue mentre cammini: fiuta il tesoro e scava con te.',
+        'Ogni animale ha il suo verso: toccalo, o passagli vicino.',
+      ],
+    },
+  },
   {
     id: '2026-12-22-iphone-schermo-notifiche',
     date: '2026-12-22',

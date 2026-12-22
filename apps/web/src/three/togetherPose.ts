@@ -96,6 +96,61 @@ export function togetherPose({ b, armL, armR, legL, legR }: Rig, held: Held, t: 
       b.rotation.z = Math.sin(wave * 3.1) * 0.05 * inn;
       return;
     }
+    case 'cast': {
+      // Back over the shoulder, then the whole body follows the line.
+      const swing = through(t, [0, -1.2], [0.3, -3.05], [0.42, -3.05], [0.58, -0.95], [0.95, -1.12]);
+      armR.rotation.set(swing, 0, -0.12);
+      armL.rotation.set(through(t, [0, -0.4], [0.35, -2.5], [0.6, -0.9], [0.95, -1]), 0, 0.3);
+      b.rotation.x = through(t, [0, 0], [0.35, -0.22], [0.58, 0.24], [0.95, 0.04]);
+      b.rotation.y = through(t, [0, 0], [0.35, -0.35], [0.6, 0.12], [0.95, 0]);
+      legL.rotation.x = -0.3;
+      legR.rotation.x = 0.26;
+      return;
+    }
+    case 'rod': {
+      armR.rotation.set(-1.12 + 0.03 * sway, 0, -0.12);
+      armL.rotation.set(-1 + 0.03 * sway, 0, 0.3);
+      b.rotation.x = 0.04 + 0.015 * sway;
+      legL.rotation.x = -0.3;
+      legR.rotation.x = 0.26;
+      return;
+    }
+    case 'pull': {
+      const back = through(t, [0, 0], [0.12, 1], [0.28, 0.85], [0.5, 0]);
+      armR.rotation.set(-1.12 - 0.95 * back, 0, -0.12);
+      armL.rotation.set(-1 - 0.95 * back, 0, 0.3);
+      b.rotation.x = 0.04 - 0.42 * back;
+      b.position.set(0, -0.06 * back, -0.12 * back);
+      legL.rotation.x = -0.3 - 0.35 * back;
+      legR.rotation.x = 0.26 + 0.1 * back;
+      return;
+    }
+    case 'show': {
+      // The catch lands in two hands held high.
+      const up = through(t, [0, 0.3], [0.45, 0.6], [0.72, 1], [3.2, 1], [3.6, 0]);
+      const joy = t > 0.75 && t < 2 ? Math.abs(Math.sin((t - 0.75) * 7.5)) : 0;
+      armR.rotation.set(-2.85 * up, 0, -0.16 * up);
+      armL.rotation.set(-2.85 * up, 0, 0.16 * up);
+      b.position.set(0, joy * 0.16, 0);
+      b.rotation.z = Math.sin(wave * 3) * 0.04;
+      legL.rotation.x = -0.3 * joy;
+      legR.rotation.x = 0.3 * joy;
+      return;
+    }
+    case 'dig': {
+      // Twice into the ground, and the earth over the shoulder.
+      const k2 = (t % 0.7) / 0.7;
+      const low = through(k2, [0, 0], [0.4, 1], [0.6, 1], [0.85, -0.25], [1, 0]);
+      const on = through(t, [0, 0], [0.12, 1], [1.3, 1], [1.45, 0]);
+      b.rotation.x = (0.3 + 0.38 * low) * on;
+      b.rotation.y = Math.min(0, low) * 1.6 * on;
+      b.position.set(0, (-0.06 - 0.05 * low) * on, 0);
+      armR.rotation.set((-1.25 + 0.25 * low) * on, 0, -0.18 * on);
+      armL.rotation.set((-0.9 + 0.3 * low) * on, 0, 0.3 * on);
+      legL.rotation.x = -0.55 * on;
+      legR.rotation.x = 0.1 * on;
+      return;
+    }
     case 'ground': {
       // Cross-legged on the grass: the knees go out, the hands rest on them.
       down(0.2);

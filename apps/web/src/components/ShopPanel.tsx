@@ -1,6 +1,7 @@
 import { RankNeed } from './RankNeed';
 import { RewardReveal } from './RewardReveal';
 import { GameIcon, type GameIconName } from './GameIcon';
+import { BaitShelf } from './Baits';
 import { ShopPreview } from './ShopPreview';
 import type { AgentView } from '@towncoded/shared';
 import { askConfirm } from './ConfirmHost';
@@ -30,7 +31,7 @@ const WEARABLE = ['outfit', 'head', 'accessory', 'aura', 'trail', 'shoes', 'char
 const CLOTHES = ['outfit', 'head', 'accessory'];
 const GLOW = ['aura', 'trail'];
 const STROLL = ['shoes', 'charm', 'gadget', 'mount'];
-type Tab = 'look' | 'glow' | 'stroll' | 'home' | 'limited' | 'rooms';
+type Tab = 'look' | 'glow' | 'stroll' | 'home' | 'limited' | 'rooms' | 'baits';
 interface PartRow {
   id: string;
   price: number;
@@ -126,6 +127,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
     ['home', s.home, 'home'],
     ['limited', sp.tabLimited, 'limited'],
     ['rooms', sp.tabRooms, 'rooms'],
+    ['baits', t.shore.tabs.baits, 'boost-fish'],
   ];
   const buildStatus = (id: string, { done, need }: { done: number; need: number }) => {
     const label = sp.site(HOME_PART_BY_ID.get(id)?.name[lang] ?? id, done, need);
@@ -158,6 +160,10 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
           {sp.limitedNote(limited.map((i) => i.supply).filter(Boolean).join(' / '))} {data.drop && sp.limitedEnds(monthEnd(data.drop, lang))} {sp.perkNote}
         </p>
       )}
+      {tab === 'baits' && <BaitShelf handle={handle} onChange={() => {
+        void load();
+        onChange();
+      }} />}
       {tab === 'rooms' && data.homeParts && (
         <div className="stack" style={{ gap: 10 }}>
           <p className="faint" style={{ margin: 0, fontSize: 12 }}>{sp.roomsNote}</p>

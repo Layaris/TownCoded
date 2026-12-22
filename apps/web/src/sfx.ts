@@ -48,7 +48,7 @@ export function useSfx(): [boolean, () => void] {
 /** Where a sound made elsewhere plays: null when sounds are off, or too far to be heard. */
 export const stageFor = (near = 1) => (near < 0.05 || !sfxOn() ? null : audio());
 
-function audio(): AudioContext | null {
+export function audio(): AudioContext | null {
   try {
     ctx ??= new AudioContext();
     if (ctx.state === 'suspended') void ctx.resume();
@@ -514,6 +514,53 @@ export function togetherSound(kind: 'taiko' | 'chime' | 'feed' | 'splash' | 'coi
       return tone(a, 240, t, 0.34, 0.12 * near, 'triangle', 720);
     case 'sit':
       return noise(a, t, 0.16, 0.08 * near, 700, 260);
+  }
+}
+
+/** Live fishing and digging. `n`: how rare the catch is, or which tug this is. */
+export function shoreSound(kind: 'cast' | 'plop' | 'bite' | 'tug' | 'ok' | 'slip' | 'catch' | 'lost' | 'dig' | 'chest', near = 1, n = 0): void {
+  if (near < 0.05 || !sfxOn()) return;
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.005;
+  const v = 0.95 + Math.random() * 0.1;
+  switch (kind) {
+    case 'cast':
+      noise(a, t, 0.24, 0.16 * near, 900, 4200);
+      return tone(a, 900, t, 0.4, 0.03 * near, 'triangle', 2100);
+    case 'plop':
+      tone(a, 300 * v, t, 0.13, 0.16 * near, 'sine', 760);
+      return noise(a, t + 0.02, 0.18, 0.1 * near, 1600, 500);
+    case 'bite':
+      // Two knocks of water and a small bell: look at the float.
+      [0, 0.12].forEach((d) => tone(a, 340, t + d, 0.09, 0.16 * near, 'sine', 820));
+      return [N.a5, N.d6].forEach((f, i) => bell(a, f, t + 0.06 + i * 0.09, 0.5, 0.1 * near));
+    case 'tug':
+      noise(a, t, 0.32, 0.18 * near, 1300, 420);
+      tone(a, 130 + n * 14, t, 0.34, 0.12 * near, 'sawtooth', 210 + n * 22);
+      return tone(a, N.d6, t + 0.02, 0.12, 0.09 * near, 'square');
+    case 'ok':
+      noise(a, t, 0.1, 0.12 * near, 2600, 900);
+      return [0, 0.045, 0.09].forEach((d, i) => tone(a, 620 + i * 130, t + d, 0.07, 0.07 * near, 'triangle'));
+    case 'slip':
+      return tone(a, 260, t, 0.24, 0.1 * near, 'triangle', 120);
+    case 'catch': {
+      noise(a, t, 0.4, 0.2 * near, 1800, 500);
+      const run = [N.d5, N.g5, N.a5, N.d6, N.g5 * 2, N.a5 * 2].slice(0, 3 + n);
+      run.forEach((f, i) => tone(a, f, t + 0.35 + i * 0.1, 0.42, 0.11 * near, 'triangle'));
+      if (n > 1) [N.d5, N.a5, N.d6].forEach((f) => bell(a, f, t + 0.4 + run.length * 0.1, 1.9, 0.09 * near));
+      return;
+    }
+    case 'lost':
+      noise(a, t, 0.22, 0.12 * near, 1400, 400);
+      return [N.a4, N.g4, N.d4].forEach((f, i) => tone(a, f, t + 0.1 + i * 0.13, 0.26, 0.08 * near, 'triangle'));
+    case 'dig':
+      noise(a, t, 0.17, 0.26 * near, 2100 * v, 340);
+      return noise(a, t + 0.3, 0.14, 0.1 * near, 900, 300);
+    case 'chest':
+      tone(a, 190, t, 0.32, 0.07 * near, 'sawtooth', 330);
+      [N.g5, N.a5, N.d6, N.g5 * 2, N.a5 * 2].forEach((f, i) => tone(a, f, t + 0.32 + i * 0.075, 0.4, 0.1 * near, 'sine'));
+      return [0, 0.08, 0.17, 0.24, 0.35].forEach((d) => tone(a, 2400 + Math.random() * 1300, t + 0.45 + d, 0.09, 0.04 * near, 'square'));
   }
 }
 

@@ -1102,6 +1102,17 @@ export const MIGRATIONS: string[][] = [
       PRIMARY KEY (day, island, agent_id)
     ) WITHOUT ROWID`,
   ],
+  // 69: live fishing on foot: baits bought ({ bait: n }) and the catches by species with the largest; the pet that follows
+  // (a place in the inventory); the last day the hidden treasure was found. All per human.
+  [
+    `ALTER TABLE owners ADD COLUMN baits TEXT NOT NULL DEFAULT '{}'`,
+    `ALTER TABLE owners ADD COLUMN follow_pet INTEGER`,
+    `ALTER TABLE owners ADD COLUMN treasure_day TEXT`,
+    `CREATE TABLE live_catches (
+      owner_id INTEGER NOT NULL, species TEXT NOT NULL, n INTEGER NOT NULL, best INTEGER NOT NULL, at INTEGER NOT NULL,
+      PRIMARY KEY (owner_id, species)
+    ) WITHOUT ROWID`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {
