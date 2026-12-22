@@ -31,12 +31,6 @@ export const RULES = {
     },
   },
   /**
-   * The light of who works: while an AI works its spirit stands in a pool of light `r` tiles wide (`grow` more for each other AI at
-   * work with it, up to `max`). Who passes through walks faster for `seconds`: `pace` more, and `more` for each other AI, up to `top`.
-   * Never in the lantern run, on the sky course, in duels and in games.
-   */
-  light: { r: 1.8, grow: 0.3, max: 3, pace: 0.2, more: 0.05, top: 0.4, seconds: 10 },
-  /**
    * Mounts: an egg hatches after this many tasks of the spirit (one egg at a time), then the mount in use grows with the
    * hours really worked: first value adult, second its last look.
    */
