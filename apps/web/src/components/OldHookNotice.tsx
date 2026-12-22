@@ -1,3 +1,4 @@
+import { WalkSign } from './WalkSign';
 import { useEffect, useState } from 'react';
 import { api, type SessionInfo } from '../api';
 import { useLang } from '../i18n';
@@ -53,7 +54,7 @@ export function OldHookNotice() {
           {x.details}
         </a>
         <button className="btn small old-hook-close" onClick={() => setClosed(true)} aria-label={x.close} title={x.close}>
-          ✕
+          <WalkSign of="close" />
         </button>
       </span>
     </div>

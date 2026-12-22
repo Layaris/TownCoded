@@ -95,7 +95,7 @@ export function MiniMap({ handle, world, steering, friends }: { handle: string; 
       c.restore();
       const unit = big ? 1.25 : 1;
       const icon = (text: string, x: number, y: number, s: number) => {
-        c.font = `${s * unit}px serif`;
+        c.font = `${s * unit}px 'TownCoded Symbols', serif`;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillStyle = '#fff';

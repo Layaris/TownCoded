@@ -1,3 +1,4 @@
+import { WalkSign } from './WalkSign';
 import { GameIcon } from './GameIcon';
 import { askConfirm } from './ConfirmHost';
 import { useState } from 'react';
@@ -140,7 +141,7 @@ export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: bo
                   🔑
                 </button>
                 <button className="btn small danger" title={k.unlink} aria-label={k.unlink} onClick={async () => await askConfirm(k.unlinkConfirm) && run(() => api.post('/session/ai/revoke', { id: key.id }))}>
-                  ✕
+                  <WalkSign of="close" />
                 </button>
               </span>
             </>

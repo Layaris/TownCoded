@@ -174,7 +174,7 @@ export function IslandTour({ handle, world, tools, steering, covered, action, on
   const words = id && w[id];
   return (
     <section className="tour-card" aria-live="polite">
-      <img src="/assets/icone-v2/fox.svg" alt="" width={36} height={36} />
+      <img src="/assets/icone-v3/fox.svg" alt="" width={36} height={36} />
       <div>
         {step && words ? (
           <>

@@ -1,3 +1,4 @@
+import { WalkSign } from './WalkSign';
 import { useEffect, useRef, useState } from 'react';
 import { type FightAsk, type FightBoard, type FightGain } from '@towncoded/shared';
 import { ApiError } from '../api';
@@ -124,7 +125,7 @@ export function FightPanel({ handle, onAsk, onStart, onClose }: { handle: string
   );
   return (
     <section className="walk-card fight-panel" aria-label={w.title}>
-      <button className="fight-close" aria-label={w.close} onClick={onClose}>×</button>
+      <button className="fight-close" aria-label={w.close} onClick={onClose}><WalkSign of="close" /></button>
       <h2>⚔️ {w.title}</h2>
       <p>{w.intro}</p>
       <h3>{w.here}</h3>

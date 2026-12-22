@@ -12,7 +12,7 @@ const names = [
 export type GameIconName = (typeof names)[number];
 
 export function GameIcon({ name }: { name: GameIconName }) {
-  return <img className="game-icon" src={`/assets/icone-v2/${name}.svg`} alt="" width={24} height={24} />;
+  return <img className="game-icon" src={`/assets/icone-v3/${name}.svg`} alt="" width={24} height={24} />;
 }
 
 export function RoomIcon({ id, fallback }: { id: string; fallback: string }) {

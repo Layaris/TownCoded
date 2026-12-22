@@ -1,3 +1,4 @@
+import { WalkSign } from '../components/WalkSign';
 import { newSky, type SkyMode } from '../three/skyPlay';
 import { newSteering, type Door } from '../three/walkGround';
 import type { Pose, WorldShutter } from '../three/PhotoCapture';
@@ -819,7 +820,7 @@ function SelectedCard({ agent, hasHome, mine, onEnter, onClose }: { agent: Agent
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h3 style={{ margin: 0 }}>{agent.name}</h3>
         <button className="btn small ghost" onClick={onClose} aria-label={t.world.close}>
-          ✕
+          <WalkSign of="close" />
         </button>
       </div>
       <dl className="kv" style={{ marginTop: 8 }}>

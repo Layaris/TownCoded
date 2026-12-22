@@ -1,3 +1,4 @@
+import { WalkSign } from './WalkSign';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import {
   ISLE_GAMES, ITEM_BY_ID, OPEN_GAMES, RULES,
@@ -265,7 +266,7 @@ export function IslePanel({ handle, world, steering, onStart, onBasket, onClose 
   );
   return (
     <section className="walk-card fight-panel isle-panel" aria-label={w.title}>
-      <button className="fight-close" aria-label={w.close} onClick={onClose}>×</button>
+      <button className="fight-close" aria-label={w.close} onClick={onClose}><WalkSign of="close" /></button>
       <h2>{w.title}</h2>
       {view && <p className="isle-purse"><i className="isle-coin" /> <b>{view.tokens.have}</b> {w.tokens} <small>{w.today(view.tokens.today, view.tokens.cap)}</small></p>}
       {view?.nightUntil && view.nightUntil > Date.now() && <p className="isle-night">{w.nightOn(duration(view.nightUntil - Date.now(), lang))}</p>}

@@ -6,7 +6,7 @@ import { RULES, isMountKind, strollGear, type WorldSnapshot } from '@towncoded/s
 import { islandReach, isletLocal, plotPlacement, plotToWorld } from './layout';
 import { play, skySound } from '../sfx';
 import { useReducedMotion } from './useReducedMotion';
-import { VIEW, advance, bedOf, clearCrown, clearView, doorsOf, landUnder, shove, solidsOf, startSlide, turn, type Body, type Door, type Run, type Solid, type Steering } from './walkGround';
+import { SLICE, VIEW, advance, bedOf, clearCrown, clearView, doorsOf, landUnder, shove, solidsOf, startSlide, thingsOf, turn, type Body, type Door, type Run, type Solid, type Steering } from './walkGround';
 import { gardenParts, petParts } from './models';
 import { Vox } from './Vox';
 import { Kon, type KonHandle } from './Kon';
@@ -38,7 +38,7 @@ export interface WalkSetup {
   onLap: (ms: number, trace: number[]) => void;
 }
 
-const STEP = 1 / 90;
+const STEP = SLICE;
 /** Height the view looks at: near the ground it moves less than the jump, up in the sky it keeps up. */
 const lookAt = (y: number) => (y < 1.3 ? Math.max(y, -3) * 0.7 : y - 0.39);
 const wish = { x: 0, z: 0 };
@@ -74,6 +74,8 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   const { handle, steering } = walk;
   const calm = useReducedMotion();
   const solids = useMemo(() => solidsOf(world), [world]);
+  /** Decorations, benches, lamp posts: solid for the walks only. */
+  const things = useMemo(() => thingsOf(world), [world]);
   // The islets float over the grass: no wall to walk into, but they hide who fishes behind them.
   const screens = useMemo(() => [...solids, ...world.plots.flatMap((plot): Solid[] => {
     if (!plot.islet) return [];
@@ -116,6 +118,8 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   /** The other one in a duel, as the camera follows it. */
   const foe = useRef<THREE.Vector3 | null>(null);
   const stage = useRef('');
+  /** How much of the way to the camera is free, as the view shows it. */
+  const free = useRef(1);
   const callbacks = useRef(walk);
   callbacks.current = walk;
 
@@ -281,7 +285,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     if (aloftOn.current && !flies && b.y > 0.05) b.grounded = false;
     aloftOn.current = !!flies;
     const skies = aloft.sky ?? skyOf(world.island.id);
-    if (standing.current?.from !== solids || standing.current.rock !== skies.rock) standing.current = { from: solids, rock: skies.rock, all: [...solids, skies.rock] };
+    if (standing.current?.from !== things || standing.current.rock !== skies.rock) standing.current = { from: things, rock: skies.rock, all: [...solids, ...things, skies.rock] };
     const stones = aloft.away ? solids : standing.current.all;
     b.slow = duel ? legs() * RULES.fight.pace : hill ? legs() : (game?.g.kind === 'tag' || game?.g.kind === 'bomb') && game.g.it === game.me ? RULES.isle[game.g.kind].pace : b.cloud && steed ? 1 : load(handle);
     b.crouch = s.crouch && (!b.cloud || !!flies);
@@ -392,7 +396,10 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     if (seen) aim.set(THREE.MathUtils.lerp(aim.x, spot.current.x, seen * 0.42), aim.y + sideways.current.lift * seen, THREE.MathUtils.lerp(aim.z, spot.current.z, seen * 0.42));
     eye.set(aim.x + Math.sin(s.yaw) * flat, aim.y + Math.sin(pitch) * distance, aim.z + Math.cos(s.yaw) * flat);
     const clear = clearView(solids, aim, eye);
-    eye.lerpVectors(aim, eye, Math.min(clear, clearCrown(aim, eye)));
+    // In at once, so a wall never slips in between; out again gently.
+    const open = Math.min(clear, clearCrown(aim, eye));
+    free.current = calm || open < free.current ? open : free.current + (open - free.current) * (1 - Math.exp(-dt * 4.5));
+    eye.lerpVectors(aim, eye, free.current);
     // With a wall right behind, look down from above instead of into the back of the head.
     eye.y += (1 - clear) * 3.4;
     const near = camera.position.distanceTo(eye) < VIEW.max;
