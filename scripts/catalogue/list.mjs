@@ -31,10 +31,10 @@ const PLACES = {
 };
 /** Pieces of the land and small things around, each with the file it comes from. */
 const LAND = {
-  'ambiente/plaza_sakura': 'Grande ciliegio della piazza', 'ambiente/snow_pine-v2': 'Pino innevato', 'ambiente/snow_rowan': 'Albero tondo d’inverno', 'ambiente/maple_autumn-v2': 'Acero d’autunno', 'ambiente/home_islet-v2': 'Isolotto volante della casa',
-  'ambiente/home_islet_stone-v2': 'Pietra sospesa dell’isolotto', 'ambiente/sky_islet': 'Isola lontana nel cielo', 'ambiente/island_ring_2': 'Secondo anello di terra', 'ambiente/island_ring_3': 'Terzo anello di terra', 'ambiente/ascension_crystal': 'Cristallo dell’ascensione',
-  'ambiente/plot_fence': 'Recinto del terreno', 'ambiente/plot_sign': 'Cartello con il nome', 'ambiente/clan_banner': 'Stendardo del clan', 'ambiente/delivery_parcel': 'Pacco da consegnare', 'ambiente/work_terminal': 'Terminale dello spirito al lavoro',
-  'ambiente/stone_stairs': 'Scale di pietra', 'ambiente/wood_bench': 'Panchina', 'extra/ofuda': 'Spirito di carta, primo grado',
+  'ambiente/plaza_sakura-v2': 'Grande ciliegio della piazza', 'ambiente/snow_pine-v3': 'Pino innevato', 'ambiente/snow_rowan-v2': 'Albero tondo d’inverno', 'ambiente/maple_autumn-v3': 'Acero d’autunno', 'ambiente/home_islet-v3': 'Isolotto volante della casa',
+  'ambiente/home_islet_stone-v3': 'Pietra sospesa dell’isolotto', 'ambiente/sky_islet-v2': 'Isola lontana nel cielo', 'ambiente/island_ring_2-v2': 'Secondo anello di terra', 'ambiente/island_ring_3-v2': 'Terzo anello di terra', 'ambiente/ascension_crystal-v2': 'Cristallo dell’ascensione',
+  'ambiente/plot_fence-v2': 'Recinto del terreno', 'ambiente/plot_sign-v2': 'Cartello con il nome', 'ambiente/clan_banner-v2': 'Stendardo del clan', 'ambiente/delivery_parcel-v2': 'Pacco da consegnare', 'ambiente/work_terminal-v2': 'Terminale dello spirito al lavoro',
+  'ambiente/stone_stairs-v2': 'Scale di pietra', 'ambiente/wood_bench-v2': 'Panchina', 'extra/ofuda': 'Spirito di carta, primo grado',
 };
 const EVENTS = { capsule_kiosk: 'Chiosco delle capsule', festival_garland: 'Festone della festa', wish_rack: 'Rastrelliera dei desideri', rain_cloud: 'Nuvola di pioggia', shooting_star: 'Stella cadente', sky_rainbow: 'Arcobaleno' };
 const GEAR = { fishing_rod: 'Canna da pesca', tackle_box: 'Cassetta da pesca', fishing_bucket: 'Secchio dei pesci' };
@@ -98,7 +98,7 @@ export function buildList(game, root) {
   section('Varianti forgiate', 'Lo stesso oggetto delle capsule in versione più preziosa.', [forged('shiny_', 'Versione brillante'), forged('mythic_', 'Versione mitica')]);
   section('Natura e terra dell’isola', '', [
     ...Object.entries(TREES).map(([k, it]) => ({ it, pics: [`vox:tree:${k}:sakura`] })), ...glb(LAND),
-    ...[1, 2, 3].map((n) => ({ it: `Orto, crescita ${n}`, pics: [`glb:decorazioni/garden_stage_${n}`] })),
+    ...[1, 2, 3].map((n) => ({ it: `Orto, crescita ${n}`, pics: [`glb:decorazioni/garden_stage_${n}-v2`] })),
   ]);
   section('Luoghi ed edifici dell’isola', '', glb(PLACES));
   section('Botteghe dei mestieri', '', Object.keys(TRADES).map((t) => ({ it: WORKSHOP_NAMES[t].it, pics: [`glb:botteghe/${t}`] })));

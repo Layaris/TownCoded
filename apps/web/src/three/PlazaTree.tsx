@@ -4,6 +4,7 @@ import { Color, DoubleSide, Mesh, MeshStandardMaterial, Object3D, type Instanced
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { SeasonTheme } from '@towncoded/shared';
 import { painted } from './painted';
+import { enableMeshopt } from './gltf';
 import { graphicAsset } from './graphics';
 import { SpiritEffectMesh } from './SpiritEffectMesh';
 import { useReducedMotion } from './useReducedMotion';
@@ -11,12 +12,12 @@ import { seeded } from './voxel';
 
 const sceneUrl = graphicAsset('ambiente/plaza_sakura')!;
 const foliage: Record<'matsuri' | 'momiji', [Color, Color]> = {
-  matsuri: [new Color('#476e60'), new Color('#aec88a')],
-  momiji: [new Color('#a24e44'), new Color('#e9a75f')],
+  matsuri: [new Color('#2f6b4a'), new Color('#bfe07c')],
+  momiji: [new Color('#b23a22'), new Color('#ffb84d')],
 };
 
 export function PlazaTree({ season, night }: { season: SeasonTheme; night: number }) {
-  const { scene } = useLoader(GLTFLoader, sceneUrl);
+  const { scene } = useLoader(GLTFLoader, sceneUrl, enableMeshopt);
   const model = useMemo(() => {
     const root = painted(scene, { key: 'plaza', layer: ({ name }) => ['plaza-crown', 'plaza-blossom', 'plaza-frost'].includes(name) ? null : 'paint' }).clone(true);
     const tinted: MeshStandardMaterial[] = [];
