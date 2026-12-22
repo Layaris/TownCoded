@@ -314,7 +314,7 @@ describe('worker basics', () => {
     for (const s of [viewer, chatA, chatB, walkA, walkB]) s.ws.close();
   });
 
-  it('practice with the master: one a day, only for humans, the island watches', async () => {
+  it('practice with the master: one prize a day, then free, only for humans, the island watches', async () => {
     const a = await registerAndClaim('Player Dojo');
     const open = async (path: string, headers: Record<string, string> = {}) => {
       const res = await req(path, { headers: { upgrade: 'websocket', 'cf-connecting-ip': freshIp(), ...headers } });
@@ -344,8 +344,16 @@ describe('worker basics', () => {
     await wait();
     expect(chat.got.find((m) => m.type === 'fight_xp')).toMatchObject({ gain: 5, practice: { level: 'hard', won: false, tokens: 0 } });
     expect(((await (await act({ step: 'view' })).json()) as { practice: unknown }).practice).toMatchObject({ today: { level: 'hard', won: false }, best: null });
+    // As many more as they like, without a prize.
     const again = await act({ step: 'practice', level: 'easy' });
-    expect(again.status).toBe(409);
+    expect(again.status).toBe(201);
+    expect(await again.json()).toMatchObject({ free: true });
+    await wait();
+    walk.ws.send('{"c":"oni"}');
+    await wait(300);
+    walk.ws.send('{"f":"leave"}');
+    await wait();
+    expect(chat.got.filter((m) => m.type === 'fight_xp').at(-1)).toMatchObject({ gain: 0, xp: 5, practice: { level: 'easy', won: false, tokens: 0, free: true } });
     for (const s of [viewer, chat, walk]) s.ws.close();
   });
 

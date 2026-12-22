@@ -9,7 +9,7 @@ import './fight.css';
 
 const P = RULES.fight.practice;
 
-/** The four levels of the tengu master: a tap starts today's challenge. */
+/** The four levels of the tengu master: a tap starts a challenge. Above them, whether this one has a prize. */
 export function PracticeLevels({ handle, view, onStart }: { handle: string; view: PracticeView; onStart: () => void }) {
   const { t, lang } = useLang();
   const w = t.fight.practice;
@@ -27,20 +27,25 @@ export function PracticeLevels({ handle, view, onStart }: { handle: string; view
     }
   };
   const top = view.best ? PRACTICE_LEVELS.indexOf(view.best) : -1;
+  const free = !!view.today;
   return (
     <>
+      <p className="master-prize" data-free={free || undefined}>
+        <b>{free ? w.free : w.prize}</b>
+        <span>{view.today ? (view.today.won ? w.wonToday : w.lostToday)(w.levels[view.today.level], duration(view.nextAt - Date.now(), lang)) : w.prizeHow}</span>
+      </p>
       <ul className="master-levels">
         {PRACTICE_LEVELS.map((level, i) => (
           <li key={level}>
-            <button disabled={busy || !!view.today} data-today={view.today?.level === level || undefined} onClick={() => void start(level)}>
+            <button disabled={busy} onClick={() => void start(level)}>
               <span><b>{w.levels[level]}</b><i aria-hidden="true">{'🔥'.repeat(i + 1)}</i></span>
-              <em><i className="isle-coin" /> {P.levels[level].tokens} <small>+{P.levels[level].xp} {w.xp}</small></em>
+              {free ? <em><small>{w.noPrize}</small></em> : <em><i className="isle-coin" /> {P.levels[level].tokens} <small>+{P.levels[level].xp} {w.xp}</small></em>}
               {i <= top && <u title={w.beaten} aria-label={w.beaten}>✓</u>}
             </button>
           </li>
         ))}
       </ul>
-      {error ? <p role="alert">{error}</p> : view.today && <p className="master-done">{(view.today.won ? w.wonToday : w.lostToday)(w.levels[view.today.level], duration(view.nextAt - Date.now(), lang))}</p>}
+      {error && <p role="alert">{error}</p>}
     </>
   );
 }
@@ -63,10 +68,11 @@ export function MasterPanel({ handle, onStart, onClose }: { handle: string; onSt
   );
 }
 
-/** What the challenge of today brought, on the card at the end. */
+/** What a challenge brought, on the card at the end. */
 export function PracticePrize({ gain }: { gain: FightGain }) {
   const { t } = useLang();
   const w = t.fight.practice;
-  const { level, won, tokens } = gain.practice!;
+  const { level, won, tokens, free } = gain.practice!;
+  if (free) return <p>{w.trained(w.levels[level])}</p>;
   return won ? <p className="isle-got"><i className="isle-coin" /> +{tokens} {t.isle.tokens} <small>{w.levels[level]}</small></p> : <p>{w.retry}</p>;
 }

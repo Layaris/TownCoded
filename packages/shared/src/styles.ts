@@ -24,5 +24,5 @@ export interface FightGain extends FightGrowth {
   type: 'fight_xp';
   gain: number;
   /** It was the practice with the master. */
-  practice?: { level: PracticeLevel; won: boolean; tokens: number };
+  practice?: { level: PracticeLevel; won: boolean; tokens: number; /** Only to train: today's prize had already been played for. */ free?: true };
 }

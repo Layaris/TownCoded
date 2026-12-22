@@ -212,8 +212,8 @@ Not chosen: replay of the best move.
 - [x] **Grappling hook** (owner, 2026-12-22): built and removed the same day: the owner tried it and did not like it. Do not bring it back
 - [x] **Firework bomb** (owner, 2026-12-22; done the same day): an island game, pass it on by touching the others; whoever holds
   it when it goes off flies into the air. Can reuse the rules of tag
-- [x] **PVP practice against an NPC of the island** (the owner's own idea, 2026-12-22): the Tengu Master, four levels, one challenge
-  a day, tokens and experience by level
+- [x] **PVP practice against an NPC of the island** (the owner's own idea, 2026-12-22): the Tengu Master, four levels, tokens
+  and experience by level for the first challenge of the day, as many more as they like without prizes
 - [ ] **Dungeon "The Upside-down Pagoda"** (the owner's own idea, 2026-12-22; idea written, **waiting for the owner's yes before any code**):
   very hard, alone or up to four friends together, reached from a portal at the edge of the island. Six floors going down over the
   void (lanterns, crumbling bridges, twin Oni, darkness, parade of yokai, boss of the week among the six yokai of `YOKAI`), about

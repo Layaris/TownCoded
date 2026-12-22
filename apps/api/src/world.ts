@@ -61,11 +61,11 @@ export class World extends DurableObject<Env> {
     homes: (i) => this.engine.homesOn(i),
     walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some(outside),
     master: (i, handle, at) => this.send(`i:${i}`, JSON.stringify({ type: 'walk', handle, at })),
-    practiced: (o, level, won) => {
+    practiced: (o, level, won, free) => {
       const before = this.engine.growthOf(o).xp;
-      const tokens = this.engine.practiceDone(o, level, won);
+      const tokens = this.engine.practiceDone(o, level, won, free);
       const now = this.engine.growthOf(o);
-      const news: FightGain = { type: 'fight_xp', ...now, gain: now.xp - before, practice: { level, won, tokens } };
+      const news: FightGain = { type: 'fight_xp', ...now, gain: now.xp - before, practice: { level, won, tokens, ...(free ? { free } : {}) } };
       this.send(`o:${o}`, JSON.stringify(news));
     },
   });
@@ -1219,11 +1219,12 @@ export class World extends DurableObject<Env> {
         if (b.step === 'practice') {
           const level = practiceLevel(b.level);
           if (!level) throw new GameError(400, 'bad_level', 'level must be easy, medium, hard or legend.');
-          if (e.practiceView(me.ownerId).today) throw new GameError(409, 'practice_done', 'The master fights once a day. Come back tomorrow.');
           if (this.ground.playing(me.ownerId)) throw new GameError(409, 'fight_busy', 'Finish your game first.');
-          this.fights.practice(me, level, this.together.spotOf(me.ownerId));
+          // Decided now, not at the end: what the page said before the first blow holds past midnight too.
+          const free = !!e.practiceView(me.ownerId).today;
+          this.fights.practice(me, level, this.together.spotOf(me.ownerId), free);
           this.runFights();
-          return ok({ level }, 201);
+          return ok({ level, free }, 201);
         }
         if (b.step === 'style') return ok({ mine: e.wearStyle(me.ownerId, b.style) });
         throw new GameError(400, 'bad_step', 'step must be view, ask, yes, no, practice or style.');
