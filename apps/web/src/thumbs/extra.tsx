@@ -11,7 +11,7 @@ import { Character } from '../three/Character';
 import { ClanCourtyardModel } from '../three/ClanCourtyardModel';
 import { CreatureBody, creatureFor } from '../three/creature';
 import { enableMeshopt } from '../three/gltf';
-import { graphicsAssets } from '../three/graphics';
+import { graphicAsset, graphicsAssets } from '../three/graphics';
 import * as isle from '../three/isleShapes';
 import * as models from '../three/models';
 import * as master from '../three/masterShapes';
@@ -25,6 +25,7 @@ import * as shore from '../three/shoreShapes';
 import * as sky from '../three/skyShapes';
 import { paintMaterial } from '../three/painted';
 import { Vox } from '../three/Vox';
+import { HomeModel } from '../three/HomeModel';
 import { Washitsu } from '../three/Washitsu';
 import { weaponModel } from '../three/Weapons';
 
@@ -129,7 +130,7 @@ export function extraItem(id: string): ReactNode {
   const kind = cut < 0 ? id : id.slice(0, cut), what = id.slice(cut + 1);
   switch (kind) {
     case 'life': return <Alive what={what} />;
-    case 'glb': return <Glb path={what} />;
+    case 'glb': return /^(interni|catalogo\/(home|floor)_)/.test(what) ? <HomeModel url={graphicAsset(what) ?? `${graphicsAssets}/${what}.glb`} /> : <Glb path={what} />;
     case 'shape': return <Shape what={what} />;
     case 'vox': return <Vox model={what} parts={() => voxParts(what)} />;
     case 'hair': return <Person look={{ ...DEFAULT_LOOK, hair: what as 'bob' }} />;
