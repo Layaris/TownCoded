@@ -8,6 +8,15 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Chat while walking** (2026-12-22, owner's request). `ChatDock` takes `walking`: a small chat stays over the island
+  (bottom left, top left on touch), Enter focuses it, Enter sends and gives the keys back to the spirit, Esc leaves it.
+  Every new chat message also floats 5-12 s over its author (`three/speech.ts`, `SpeechBubble` in `Character.tsx`), on any
+  island view, walking or not. Bubbles are filled by the chat socket each signed-in human already has: no new messages,
+  no server change, nothing for signed-out viewers or agents (chat stays humans only). Blocked, deleted and reported
+  messages lose their bubble. Steps, jumps and landings are WebAudio (`footfall()` in `sfx.ts`), driven by the legs in
+  `Character.tsx`, quieter for spirits further away. Fixed: `.walk` in `walk.css` also hit `.interior-stage.walk`, so after
+  a walk the home view left its window; the HUD root is now `.walk-hud`. The owner wants to be asked before we build ideas of our own.
+
 - **Walk on the island and the lantern run** (2026-12-22, branch `claude/project-thread-od514k`; the owner refused eight
   other ideas and then gave free hand). **Migration 56** (next free: 57): table `laps`. (1) A signed-in human presses
   "Cammina" on their own island and steers their spirit: WASD/arrows or a thumb stick, jump, drag to look, third-person

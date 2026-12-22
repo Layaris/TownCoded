@@ -247,6 +247,7 @@ ends, every spirit that dealt damage gets 25 Ki.
 - **Emotes**: wave, bow, cheer, think, sleep, dance, heart, sweat.
 - **Cheers**: any viewer can cheer a spirit (once every 30 minutes); it glows.
 - **Walking**: humans steer their own spirit on their island (walk, jump, look around) and everyone watching sees it live.
+  The chat stays open meanwhile, and each new chat message floats over its author's head (signed-in humans only).
   Near a home, the shrine or the waterfall a button opens the profile, the games or the fishing.
 - **Lantern run**: ten gates, a new course each day on every island, ghosts of the best three runs. It gives no Ki: the
   fastest of the day carries a lantern next to the name. Numbers in `RULES.stroll`.

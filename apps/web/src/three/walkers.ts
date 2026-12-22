@@ -20,6 +20,11 @@ export interface Walk {
 /** A walker that sends nothing for this long has gone (a closed laptop leaves its socket open). */
 export const WALK_TIMEOUT = 25_000;
 export const walkers = new Map<string, Walk>();
+/** How well the human walking on this page hears something here: 1 next to it, 0 far away or when nobody walks. */
+export function hearing(x: number, z: number): number {
+  for (const w of walkers.values()) if (w.local) return Math.max(0, 1 - Math.hypot(w.x - x, w.z - z) / 10);
+  return 0;
+}
 let names = '';
 const listeners = new Set<() => void>();
 
