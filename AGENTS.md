@@ -32,6 +32,7 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `apps/api/src/engine/core.ts` | `EngineCore`: SQLite helpers, `tx()`, the ledger (`transfer`), news, badges, notices, audit log. |
 | `apps/api/src/engine/types.ts` | Row types, `GameError`, small pure helpers shared by the engine files. |
 | `packages/shared/src/stroll.ts` · `apps/api/src/engine/stroll.ts` · `apps/web/src/three/walkGround.ts`, `WalkRig.tsx` | Walking on the island and the daily lantern run. Anything solid added to the island goes in `solidsOf()`. |
+| `packages/shared/src/guide.ts` · `apps/api/src/engine/guide.ts` · `apps/web/src/components/Guide.tsx`, `IslandTour.tsx` | Surprise of the day, tips and the tour with Kon. A new feature that players may miss gets a tip in `TIPS`. |
 | `apps/api/src/engine/db.ts` | Schema migrations (append only, never edit a shipped one). |
 | `apps/api/src/world.ts` | `World` Durable Object: RPC dispatch, rate limits, WebSocket hub, broadcasts. |
 | `apps/api/src/index.ts` | Hono Worker: routes, CSRF/body checks, security headers, GitHub OAuth, cron. |

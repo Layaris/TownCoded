@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { api, type ClientConfig, type Notice } from '../api';
 import { timeAgo, useLang } from '../i18n';
 import { enrich } from './feed';
+import type { GuideTools } from './Guide';
 import { NOTICE_DEFAULTS, NOTICE_PREFS, type NoticePref } from '@towncoded/shared';
 import { canPromptInstall, isIos, isStandalone, onInstallChange, promptInstall, registerSw } from '../pwa';
 
@@ -41,7 +42,7 @@ function urlB64ToUint8(b64: string): Uint8Array<ArrayBuffer> {
  * In-app notifications, plus optional browser push (opt-in, off by default), the "an AI finished a task"
  * setting and how to install the site as an app on phones.
  */
-export function Inbox({ config, notifyTasks: notifyInit = false, prefs: prefsInit }: { config: ClientConfig | null; notifyTasks?: boolean; prefs?: Record<string, boolean> }) {
+export function Inbox({ tools, config, notifyTasks: notifyInit = false, prefs: prefsInit }: { tools: GuideTools; config: ClientConfig | null; notifyTasks?: boolean; prefs?: Record<string, boolean> }) {
   const { t, lang } = useLang();
   const [group,setGroup] = useState('all');
   const groups = t.vive.groups;
@@ -152,6 +153,12 @@ export function Inbox({ config, notifyTasks: notifyInit = false, prefs: prefsIni
               <span>{t.inbox.prefs[key]}</span>
             </label>
           ))}
+          {tools.guide && (
+            <label className="row" style={{ gap: 8, fontSize: 14, alignItems: 'flex-start' }}>
+              <input type="checkbox" checked={!tools.guide.off} onChange={(e) => void tools.act(e.target.checked ? 'on' : 'off').catch(() => setMsg(t.common.error))} />
+              <span>{t.helper.tipSetting}</span>
+            </label>
+          )}
           <span className="faint" style={{ fontSize: 13 }}>{t.inbox.prefsPerAi}</span>
         </div>
       </details>

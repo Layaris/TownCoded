@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type MutableRefObject, type PointerEvent a
 import { RULES, STROLL_MOVE, lapCourse, type LapView, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
-import { play, sfxLabel, useSfx } from '../sfx';
-import { solidsOf, startOf, type Door, type Steering } from '../three/walkGround';
+import { play } from '../sfx';
+import { solidsOf, startOf, zoomView, type Door, type Steering } from '../three/walkGround';
 import { walkers } from '../three/walkers';
+import type { GuideTools, Place } from './Guide';
+import { IslandTour } from './IslandTour';
 import './walk.css';
 
 const COUNTDOWN_MS = 3000;
@@ -73,12 +75,35 @@ export interface WalkHudProps {
   onRound: () => void;
   onDoor: (door: Door) => void;
   onExit: () => void;
+  tools: GuideTools;
+  touring: boolean;
+  onTour: (on: boolean) => void;
+  onPlace: (place: Place) => void;
 }
 
-export default function WalkHud({ handle, world, steering, door, taken, finished, covered, onRound, onDoor, onExit }: WalkHudProps) {
+/** Tells the server, once per browser, what the human has tried on foot: the tips stop suggesting it. */
+function tried(what: 'walk' | 'slide', act: GuideTools['act']) {
+  const key = `tc_tried_${what}`;
+  try {
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, '1');
+  } catch {
+    return;
+  }
+  void act('tried', what).catch(() => undefined);
+}
+
+const PATHS = {
+  jump: 'M12 19V6M6 11.5 12 5.5l6 6M6 21.5h12',
+  slide: 'M4 6l6 6-6 6M12 6l6 6-6 6',
+  low: 'M12 4v11M6.5 10 12 15.5 17.5 10M6 20h12',
+  cloud: 'M7 18.5h10a3.8 3.8 0 0 0 .6-7.5A5.6 5.6 0 0 0 7 9.7a4.4 4.4 0 0 0 0 8.8Z',
+};
+const Sign = ({ of }: { of: keyof typeof PATHS }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[of]} /></svg>;
+
+export default function WalkHud({ handle, world, steering, door, taken, finished, covered, onRound, onDoor, onExit, tools, touring, onTour, onPlace }: WalkHudProps) {
   const { t } = useLang();
   const w = t.walk;
-  const [sfx, toggleSfx] = useSfx();
   useBroadcast(handle);
   const [board, setBoard] = useState<LapView | null>(null);
   const [phase, setPhase] = useState<'free' | 'loading' | 'run' | 'saving' | 'done'>('free');
@@ -105,6 +130,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
 
   useEffect(() => {
     live.current = true;
+    tried('walk', tools.act);
     root.current?.focus({ preventScroll: true });
     return () => {
       live.current = false;
@@ -201,6 +227,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
+  const tourKey = useRef<(() => void) | null>(null);
   const latest = useRef({ door, covered, onDoor, onExit });
   latest.current = { door, covered, onDoor, onExit };
   useEffect(() => {
@@ -232,6 +259,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       // Crouched with Ctrl: no browser shortcut may go off by mistake.
       if (e.ctrlKey) e.preventDefault();
       if (e.code === 'Escape') return now.onExit();
+      if (e.code === 'KeyE' && !e.repeat && tourKey.current) return tourKey.current();
       if (e.code === 'KeyE' && now.door && !e.repeat) return now.onDoor(now.door);
       if (e.code === 'KeyF') {
         if (!e.repeat) setCloud((v) => !v);
@@ -292,7 +320,10 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
 
   useEffect(() => {
     steering.current.crouch = low;
-    steering.current.onSlide = () => setSlides((n) => n + 1);
+    steering.current.onSlide = () => {
+      setSlides((n) => n + 1);
+      tried('slide', tools.act);
+    };
   }, [low, steering]);
 
   useEffect(() => {
@@ -300,8 +331,18 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   }, [cloud, mount, steering]);
 
   const look = useRef<{ id: number; x: number; y: number } | null>(null);
+  /** A second finger on the view: the two together bring it closer or push it away. */
+  const pinch = useRef<{ id: number; x: number; y: number } | null>(null);
   const onLook = (e: Pointer) => {
     const l = look.current;
+    const two = pinch.current;
+    if (l && two && (e.pointerId === l.id || e.pointerId === two.id)) {
+      const before = Math.hypot(l.x - two.x, l.y - two.y);
+      Object.assign(e.pointerId === l.id ? l : two, { x: e.clientX, y: e.clientY });
+      const after = Math.hypot(l.x - two.x, l.y - two.y);
+      if (before > 20 && after > 20) zoomView(steering.current, before / after);
+      return;
+    }
     if (!l || l.id !== e.pointerId) return;
     const s = steering.current;
     s.yaw -= (e.clientX - l.x) * 0.0065;
@@ -319,28 +360,37 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         className="walk-look"
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
-          if (look.current) return;
+          if (look.current && pinch.current) return;
           e.currentTarget.setPointerCapture(e.pointerId);
-          look.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+          (look.current ? pinch : look).current = { id: e.pointerId, x: e.clientX, y: e.clientY };
           (document.activeElement as HTMLElement | null)?.blur?.();
         }}
         onPointerMove={onLook}
         onLostPointerCapture={(e) => {
-          if (look.current?.id === e.pointerId) look.current = null;
+          if (look.current?.id === e.pointerId) [look.current, pinch.current] = [pinch.current, null];
+          else if (pinch.current?.id === e.pointerId) pinch.current = null;
         }}
         onWheel={(e) => {
-          steering.current.distance = Math.max(4, Math.min(16, steering.current.distance * (1 + Math.sign(e.deltaY) * 0.09)));
+          zoomView(steering.current, 1 + Math.sign(e.deltaY) * 0.09);
         }}
       />
       <header>
         {phase === 'run' ? (
           <button onClick={stop}>{w.stop}</button>
         ) : (
-          <button className="walk-gold" disabled={phase === 'loading' || phase === 'saving'} onClick={() => void begin()}>🏮 {w.race}</button>
+          <span>
+            {!touring && <button className="walk-gold" disabled={phase === 'loading' || phase === 'saving'} onClick={() => void begin()}>🏮 <i className="walk-long">{w.race}</i><i className="walk-short">{w.raceShort}</i></button>}
+            {tools.guide && phase === 'free' && (
+              <button aria-pressed={touring} onClick={() => {
+                setHint(false);
+                onTour(!touring);
+                root.current?.focus({ preventScroll: true });
+              }}>🦊 <i className="walk-long">{touring ? t.helper.tour.stop : t.helper.tour.start}</i><i className="walk-short">{touring ? t.helper.tour.stop : w.tourShort}</i></button>
+            )}
+          </span>
         )}
         <span>
           {canFill() && <button className="walk-full" aria-pressed={full} aria-label={w.full} title={w.full} onClick={fill}>⛶</button>}
-          <button aria-pressed={sfx} aria-label={w.sounds} title={w.sounds} onClick={toggleSfx}>{sfxLabel(sfx)}</button>
           <button onClick={onExit}>{t.vive.exit} ×</button>
         </span>
       </header>
@@ -368,17 +418,21 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       )}
       {phase === 'free' && error && <p className="walk-hint" role="alert">{error}</p>}
       {phase === 'free' && !error && tip && !door && <p className="walk-hint" role="status">{canFill() && 'keyboard' in navigator ? w.ctrlFull : w.ctrl}</p>}
-      {phase === 'free' && !error && hint && !tip && !door && (
+      {phase === 'free' && !error && hint && !tip && !door && !touring && (
         <p className="walk-hint">
           <span className="walk-keys">{w.keys}</span>
           <span className="walk-touch">{w.touch}</span>
         </p>
       )}
-      {phase === 'free' && door && (
+      {touring && phase === 'free' && (
+        <IslandTour handle={handle} world={world} tools={tools} steering={steering} covered={covered} action={tourKey} onPlace={onPlace}
+          onEnter={() => onDoor({ id: 'mine', kind: 'home', handle, x: 0, z: 0, r: 0 })} onEnd={() => onTour(false)} />
+      )}
+      {phase === 'free' && !touring && door && (
         <button className="walk-door walk-gold" onClick={() => onDoor(door)}>
           {door.kind === 'home'
             ? door.handle === handle ? w.home : w.visit(world.agents.find((a) => a.handle === door.handle)?.name ?? '')
-            : door.kind === 'fish' ? w.fish : w.games}
+            : door.kind === 'fish' ? w.fish : door.kind === 'omikuji' ? t.helper.omikuji : w.games}
           <kbd>E</kbd>
         </button>
       )}
@@ -388,8 +442,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           setCloud((v) => !v);
           root.current?.focus({ preventScroll: true });
         }}>
-          <span aria-hidden="true">☁</span>
-          <kbd>F</kbd>
+          <Sign of="cloud" />
+          <small>{w.labels.cloud}</small><kbd>F</kbd>
         </button>
       )}
       {phase !== 'run' && (
@@ -406,15 +460,15 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           }}
         >
           {slides > 0 && <i key={slides} style={{ animationDuration: `${RULES.stroll.slide.cooldown}s` }} />}
-          <span aria-hidden="true">»</span>
-          <kbd>Shift</kbd>
+          <Sign of="slide" />
+          <small>{w.labels.slide}</small><kbd>Shift</kbd>
         </button>
       )}
       <button className="walk-low" aria-label={w.crouch} aria-pressed={low || keyLow} title={w.crouch} onClick={() => {
         setLow((v) => !v);
         // Space must jump, not press this button again.
         root.current?.focus({ preventScroll: true });
-      }}><span aria-hidden="true">⤓</span><kbd>C</kbd></button>
+      }}><Sign of="low" /><small>{w.labels.low}</small><kbd>C</kbd></button>
       <button
         className="walk-jump"
         aria-label={w.jump}
@@ -431,7 +485,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           if (e.detail === 0) steering.current.jump = true;
         }}
       >
-        ⤒
+        <Sign of="jump" />
+        <small>{w.labels.jump}</small>
       </button>
     </div>
   );
@@ -455,7 +510,7 @@ function Board({ view, handle }: { view: LapView | null; handle: string }) {
   );
 }
 
-/** A thumb stick for touch screens: it appears under the thumb's corner and pushes in any direction. */
+/** A thumb stick for touch screens: the whole left corner listens, and the stick jumps under the thumb wherever it lands. */
 function Stick({ steering }: { steering: MutableRefObject<Steering> }) {
   const base = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLElement>(null);
@@ -464,6 +519,9 @@ function Stick({ steering }: { steering: MutableRefObject<Steering> }) {
     steering.current.x = x;
     steering.current.y = -y;
     if (knob.current) knob.current.style.transform = `translate(${x * 34}px, ${y * 34}px)`;
+  };
+  const move = (x = 0, y = 0) => {
+    if (base.current) base.current.style.transform = x || y ? `translate(${x}px, ${y}px)` : '';
   };
   const follow = (e: Pointer) => {
     if (finger.current !== e.pointerId || !base.current) return;
@@ -475,21 +533,26 @@ function Stick({ steering }: { steering: MutableRefObject<Steering> }) {
   };
   return (
     <div
-      className="walk-stick"
-      ref={base}
+      className="walk-thumb"
       aria-hidden="true"
       onPointerDown={(e) => {
+        if (finger.current != null || !base.current) return;
         finger.current = e.pointerId;
         e.currentTarget.setPointerCapture(e.pointerId);
+        const box = base.current.getBoundingClientRect();
+        const x = e.clientX - box.left - box.width / 2, y = e.clientY - box.top - box.height / 2;
+        // A touch on the drawn stick pushes it as before; anywhere else it comes under the thumb.
+        if (Math.hypot(x, y) > box.width / 2) move(x, y);
         follow(e);
       }}
       onPointerMove={follow}
       onLostPointerCapture={() => {
         finger.current = null;
         push(0, 0);
+        move();
       }}
     >
-      <i ref={knob} />
+      <div className="walk-stick" ref={base}><i ref={knob} /></div>
     </div>
   );
 }

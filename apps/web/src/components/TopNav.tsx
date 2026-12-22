@@ -95,7 +95,15 @@ function HudScroller({ children }: { children: ReactNode }) {
  * `hud` (world page only) sits right after the brand. On the island the site links move into the ☰ Menu
  * at every width, so the island buttons get the whole top bar instead of being squeezed next to six links.
  */
-export function TopNav({ overlay = false, hud, actions, illustrated = false }: { overlay?: boolean; hud?: ReactNode; actions?: ReactNode; illustrated?: boolean }) {
+export function TopNav({ overlay = false, hud, menu: places, settings, actions, illustrated = false }: {
+  overlay?: boolean;
+  hud?: ReactNode;
+  /** More entries for the ☰ Menu of the island: places, and switches that stay open. */
+  menu?: ReactNode;
+  settings?: ReactNode;
+  actions?: ReactNode;
+  illustrated?: boolean;
+}) {
   const { t } = useLang();
   const { theme, toggle } = useTheme();
   const dark = theme === 'dark';
@@ -103,6 +111,18 @@ export function TopNav({ overlay = false, hud, actions, illustrated = false }: {
   const cls = (p: string) => (path.startsWith(p) ? 'active' : undefined);
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [path]);
+  useEffect(() => {
+    if (!menu) return;
+    const out = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !(e.target as Element).closest?.('.nav-menu,.nav-menu-btn')) setMenu(false);
+    };
+    window.addEventListener('pointerdown', out);
+    window.addEventListener('keydown', out);
+    return () => {
+      window.removeEventListener('pointerdown', out);
+      window.removeEventListener('keydown', out);
+    };
+  }, [menu]);
   return (
     <header className={`topnav${overlay ? ' overlay' : ''}${hud ? ' with-hud' : ''}`}>
       <div className="brand-wrap">
@@ -114,9 +134,9 @@ export function TopNav({ overlay = false, hud, actions, illustrated = false }: {
             </picture>
           ) : <><BrandMark />Town<b>Coded</b></>}
         </a>
-        <a className={`tutorial-link ${cls('/tutorial') ?? ''}`} href="/tutorial" title={t.tutorial.link}>
+        {!hud && <a className={`tutorial-link ${cls('/tutorial') ?? ''}`} href="/tutorial" title={t.tutorial.link}>
           <span aria-hidden="true">📖</span> <span className="tutorial-text">{t.tutorial.link}</span>
-        </a>
+        </a>}
       </div>
       {hud && <HudScroller>{hud}</HudScroller>}
       <nav className="navlinks">
@@ -145,28 +165,33 @@ export function TopNav({ overlay = false, hud, actions, illustrated = false }: {
       </nav>
       {actions && <div className="island-nav-actions">{actions}</div>}
       <div className="nav-controls">
-        <button type="button" className="theme-switch" role="switch" aria-label={t.nav.darkTheme} aria-checked={dark}
+        {!hud && <button type="button" className="theme-switch" role="switch" aria-label={t.nav.darkTheme} aria-checked={dark}
           title={dark ? t.nav.useLight : t.nav.useDark} onClick={toggle}>
           <span className="theme-switch-icon" aria-hidden="true">{dark ? '☾' : '☀'}</span>
           <span className="theme-switch-label" aria-hidden="true">{dark ? t.nav.dark : t.nav.light}</span>
-        </button>
+        </button>}
         {/* Phones and the island put site links and language in this menu. */}
         <button type="button" className="nav-menu-btn" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label={t.nav.menu}>
           ☰<span className="nav-menu-label"> {t.nav.menu}</span>
         </button>
       </div>
       {menu && (
-        <div className="nav-menu panel" role="menu">
-          <a href="/world">{t.nav.world}</a>
-          <a href="/tutorial" className="nav-menu-tutorial">
-            <GameIcon name="diary"/> {t.tutorial.link}
-          </a>
-          <a href="/guide">{t.nav.guide}</a>
-          <a href="/me">{t.nav.mine}</a>
-          <a href="/explorer">{t.nav.explorer}</a>
-          <a href="/market">{t.nav.market}</a>
-          <a href="/clans">{t.nav.clans}</a>
-          <a href="/games">{t.nav.games}</a>
+        <div className="nav-menu panel">
+          {hud && places && <div className="nav-menu-places" onClick={() => setMenu(false)}>{places}</div>}
+          {!hud && <a href="/world"><GameIcon name="islands" /> {t.nav.world}</a>}
+          <a href="/tutorial" className="nav-menu-tutorial"><GameIcon name="diary" /> {t.tutorial.link}</a>
+          <a href="/guide"><GameIcon name="compass" /> {t.nav.guide}</a>
+          <a href="/me"><GameIcon name="kimono" /> {t.nav.mine}</a>
+          <a href="/market"><GameIcon name="coins" /> {t.nav.market}</a>
+          <a href="/clans"><GameIcon name="crest" /> {t.nav.clans}</a>
+          <a href="/games"><GameIcon name="shrine" /> {t.nav.games.replace(/^⛩ /, '')}</a>
+          <a href="/explorer"><GameIcon name="chart" /> {t.nav.explorer}</a>
+          {hud && (
+            <div className="nav-menu-settings" role="group" aria-label={t.helper.settings}>
+              {settings}
+              <button role="switch" aria-checked={dark} onClick={toggle}><span aria-hidden="true" className="nav-menu-moon">{dark ? '☾' : '☀'}</span> {t.helper.theme}</button>
+            </div>
+          )}
           <LangSwitch />
         </div>
       )}

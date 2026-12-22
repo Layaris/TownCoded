@@ -6,12 +6,16 @@ import { RULES, strollGear, type WorldSnapshot } from '@towncoded/shared';
 import { islandReach, plotToWorld } from './layout';
 import { play } from '../sfx';
 import { useReducedMotion } from './useReducedMotion';
-import { advance, clearView, doorsOf, landUnder, solidsOf, startSlide, turn, type Body, type Door, type Run, type Steering } from './walkGround';
+import { VIEW, advance, clearView, doorsOf, landUnder, solidsOf, startSlide, turn, type Body, type Door, type Run, type Solid, type Steering } from './walkGround';
+import { petParts } from './models';
+import { Vox } from './Vox';
 import { HOVER, dropWalker, putWalker } from './walkers';
 
 export interface WalkSetup {
   handle: string;
   steering: MutableRefObject<Steering>;
+  /** The fox shows the way. */
+  tour: boolean;
   /** Changes when a run starts or stops, so the gates are drawn again. */
   round: number;
   onDoor: (door: Door | null) => void;
@@ -87,7 +91,10 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     b.crouch = s.crouch && !b.cloud;
     b.lift = s.lift && !still;
     const gear = b.cloud ? riding : onFoot;
-    if (s.slide && !still && !run && startSlide(b, wish)) s.onSlide?.();
+    if (s.slide && !still && !run && startSlide(b, wish)) {
+      s.onSlide?.();
+      s.onMove?.('slide');
+    }
     s.slide = false;
     low.current += ((b.cloud ? -HOVER : b.crouch || b.slide ? 0.28 : 0) - low.current) * Math.min(1, dt * 12);
     let left = Math.min(dt, 0.25);
@@ -96,6 +103,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       left -= slice;
       const event = advance(b, wish, s.jump && !still, solids, b.cloud ? sky : land, slice, run ? undefined : gear);
       if (event) s.jump = false;
+      if (event === 'jump') s.onMove?.('jump');
       if (event === 'lost') {
         // Back from the clouds: on the last gate taken, or in front of home.
         const gate = run?.gates[run.next - 1];
@@ -115,7 +123,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     eye.lerpVectors(aim, eye, clear);
     // With a wall right behind, look down from above instead of into the back of the head.
     eye.y += (1 - clear) * 3.4;
-    const near = camera.position.distanceTo(eye) < 14;
+    const near = camera.position.distanceTo(eye) < VIEW.max;
     // Glide in from the panorama, then stay close.
     camera.position.lerp(eye, calm ? 1 : 1 - Math.exp(-dt * (near ? 14 : 4)));
     camera.lookAt(aim);
@@ -153,7 +161,12 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     }
   }
 
-  return walk.round > 0 && steering.current.run ? <Gates key={walk.round} run={steering.current.run} /> : null;
+  return (
+    <>
+      {walk.round > 0 && steering.current.run && <Gates key={walk.round} run={steering.current.run} />}
+      {walk.tour && <GuideFox steering={steering} player={body} solids={solids} land={land} />}
+    </>
+  );
 }
 
 const ringGeometry = new THREE.TorusGeometry(0.95, 0.075, 8, 40);
@@ -216,5 +229,105 @@ function Gates({ run }: { run: Run }) {
         </group>
       ))}
     </group>
+  );
+}
+
+const flameGeometry = new THREE.SphereGeometry(0.09, 10, 8);
+const caseGeometry = new THREE.CylinderGeometry(0.12, 0.12, 0.2, 8, 1, true);
+const poleGeometry = new THREE.CylinderGeometry(0.018, 0.018, 0.62, 6);
+/** Tiles between the fox and the spirit before it stops to wait. */
+const LEASH = 6.5;
+const NEAR = 2.6;
+
+/** Kon the fox, with its lantern: it runs ahead to the next place of the tour and waits for the spirit. */
+function GuideFox({ steering, player, solids, land }: { steering: MutableRefObject<Steering>; player: MutableRefObject<Body | null>; solids: Solid[]; land: (x: number, z: number) => boolean }) {
+  const group = useRef<THREE.Group>(null);
+  const beam = useRef<THREE.Mesh>(null);
+  const body = useRef<Body | null>(null);
+  const moving = useRef(false);
+  const stuck = useRef(0);
+  const near = useRef<boolean | null>(null);
+  const calm = useReducedMotion();
+  const [materials] = useState(() => ({ beam: glow('#ffdf9a', 0.26), flame: new THREE.MeshBasicMaterial({ color: '#ffd98a', toneMapped: false }), paper: glow('#ff9d5c', 0.55), wood: new THREE.MeshBasicMaterial({ color: '#5b3a2a' }) }));
+  useEffect(() => () => Object.values(materials).forEach((m) => m.dispose()), [materials]);
+  useFrame(({ clock }, dt) => {
+    const p = player.current;
+    const g = group.current;
+    if (!p || !g) return;
+    const f = (body.current ??= { x: p.x + Math.cos(p.yaw) * 1.4, z: p.z - Math.sin(p.yaw) * 1.4, y: 0, yaw: p.yaw, speed: 0, vx: 0, vy: 0, vz: 0, grounded: true, local: true, seen: 0 });
+    const to = steering.current.lead;
+    const gap = Math.hypot(p.x - f.x, p.z - f.z);
+    // With nowhere to go it stays by the spirit.
+    const goal = to && gap < LEASH ? to : gap > 2.2 ? p : null;
+    const push = { x: 0, z: 0 };
+    if (goal) {
+      const dx = goal.x - f.x, dz = goal.z - f.z;
+      const d = Math.hypot(dx, dz);
+      // It waits a little beside the place, so the spirit can stand there.
+      if (d > (goal === to ? 0.9 : 2.2)) {
+        push.x = dx / d;
+        push.z = dz / d;
+        // Around whatever stands in the way, on the shorter side.
+        for (const s of solids) {
+          const sx = s.x - f.x, sz = s.z - f.z;
+          const ahead = sx * push.x + sz * push.z;
+          const aside = sx * push.z - sz * push.x;
+          const wide = s.r + 0.75;
+          if (ahead < 0 || ahead > Math.min(d, wide + 1.6) || Math.abs(aside) > wide) continue;
+          const side = aside > 0 ? -1 : 1;
+          push.x += push.z * side * 1.5;
+          push.z -= push.x * side * 1.5;
+          const long = Math.hypot(push.x, push.z);
+          push.x /= long;
+          push.z /= long;
+          break;
+        }
+      }
+    }
+    const going = push.x !== 0 || push.z !== 0;
+    stuck.current = going && f.speed < 1 ? stuck.current + dt : 0;
+    let left = Math.min(dt, 0.25);
+    while (left > 0) {
+      const slice = Math.min(left, STEP);
+      left -= slice;
+      // Caught between two things for a second: it slips through.
+      advance(f, push, false, stuck.current > 1 ? [] : solids, land, slice, { speed: gap < 2.5 ? 1.35 : 1.1, jump: 1, air: 0, glide: 0 });
+    }
+    // Left far behind, or off the edge: it comes back next to the spirit.
+    if (gap > 16 || f.y < -2) Object.assign(f, { x: p.x + 1.2, z: p.z + 1.2, y: Math.max(0, p.y), vx: 0, vy: 0, vz: 0, grounded: true });
+    if (!going) f.yaw = turn(f.yaw, Math.atan2(p.x - f.x, p.z - f.z), Math.min(1, dt * 6));
+    moving.current = f.speed > 0.6;
+    g.position.set(f.x, f.y + (moving.current && !calm ? Math.abs(Math.sin(clock.elapsedTime * 11)) * 0.12 : 0), f.z);
+    g.rotation.y = f.yaw;
+    const there = !!to && Math.hypot(p.x - to.x, p.z - to.z) < NEAR;
+    if (beam.current) {
+      beam.current.visible = !!to && !there;
+      if (to) beam.current.position.set(to.x, 0, to.z);
+    }
+    if (there !== near.current) {
+      near.current = there;
+      steering.current.onLead?.(there);
+    }
+  });
+  // A new place: say again whether the spirit is there.
+  const lead = steering.current.lead;
+  useEffect(() => {
+    near.current = null;
+  }, [lead]);
+  return (
+    <>
+      <mesh ref={beam} geometry={beamGeometry} material={materials.beam} visible={false} />
+      <group ref={group} name="Kon">
+        <Vox model="pet:kitsune" parts={() => petParts('kitsune')} moving={moving} scale={1.35} />
+        <group position={[0.36, 0, 0.3]} rotation={[0.35, 0, 0]}>
+          <mesh geometry={poleGeometry} material={materials.wood} position={[0, 0.62, 0]} />
+          <mesh geometry={caseGeometry} material={materials.paper} position={[0, 0.98, 0]} />
+          <mesh geometry={flameGeometry} material={materials.flame} position={[0, 0.98, 0]} />
+        </group>
+        <Html position={[0, 1.45, 0]} center style={{ pointerEvents: 'none' }}>
+          <span className="walk-kon">Kon</span>
+        </Html>
+      </group>
+    </>
   );
 }

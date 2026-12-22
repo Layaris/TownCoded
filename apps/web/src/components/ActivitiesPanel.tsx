@@ -374,7 +374,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
       </Suspense>}
       {data.passport && data.coast && <FairPanel handle={handle} pass={data.passport} fish={data.coast.fish} pantry={data.pantry ?? {}} post={post} refresh={load}/>}
       {data.coast?.voyages && <VoyagePanel voyages={data.coast.voyages} now={now} post={post} />}
-      {data.coast && <CoastPanel coast={data.coast} now={now} pantry={data.pantry ?? {}} post={post} refresh={load} />}
+      {data.coast && <div className="act-coast"><CoastPanel coast={data.coast} now={now} pantry={data.pantry ?? {}} post={post} refresh={load} /></div>}
       {data.pantry && Object.keys(data.pantry).length > 0 && (
         <p className="faint" style={{ margin: 0, fontSize: 13 }}>
           <GameIcon name="crate"/> {a.pantry}:{' '}
@@ -401,8 +401,8 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
         </div>
       )}
       {data.challenge && <ChallengeCard c={data.challenge} me={handle} />}
-      {data.workshop && <WorkshopPanel w={data.workshop} act={post} reload={load} />}
-      {data.wishlist && <WishlistPanel w={data.wishlist} act={post} />}
+      {data.workshop && <div className="act-order"><WorkshopPanel w={data.workshop} act={post} reload={load} /></div>}
+      {data.wishlist && <div className="act-wishlist"><WishlistPanel w={data.wishlist} act={post} /></div>}
     </div>
   );
 }

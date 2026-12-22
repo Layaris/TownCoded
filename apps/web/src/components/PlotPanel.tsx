@@ -58,6 +58,8 @@ export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handle]);
 
+  /** The second find of the surprise of the day. */
+  const second = (r: Record<string, unknown>) => (r.extra ? ` ${t.helper.extra(name(String((r.extra as { item: string }).item)))}` : '');
   const act = async (body: Record<string, unknown>, ok: string | ((r: Record<string, unknown>) => string) = p.done) => {
     setMsg(null);
     setReward('');
@@ -117,7 +119,7 @@ export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () 
         <span className="row" style={{ gap: 4 }}>
           {away ? (
             i.awayUntil! <= Date.now() ? (
-              <button className="btn small primary" onClick={() => act({ action: 'collect', inventory_id: i.id }, (r) => (r.empty ? p.cameBackEmpty : p.capsuleGot(name(String(r.item)), RARITY[lang][String(r.rarity)] ?? '')))}>
+              <button className="btn small primary" onClick={() => act({ action: 'collect', inventory_id: i.id }, (r) => (r.empty ? p.cameBackEmpty : p.capsuleGot(name(String(r.item)), RARITY[lang][String(r.rarity)] ?? '') + second(r)))}>
                 <GameIcon name="gift"/> {p.collect}
               </button>
             ) : (
@@ -217,7 +219,7 @@ export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () 
       <button
         className="btn small"
         disabled={drawing || data.balance < RULES.capsulePrice}
-        onClick={() => act({ action: 'capsule' }, (r) => p.capsuleGot(name(String(r.item)), RARITY[lang][String(r.rarity)] ?? ''))}
+        onClick={() => act({ action: 'capsule' }, (r) => p.capsuleGot(name(String(r.item)), RARITY[lang][String(r.rarity)] ?? '') + second(r))}
       >
         <GameIcon name="crate"/> {p.capsule(RULES.capsulePrice)}
       </button>

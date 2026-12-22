@@ -16,7 +16,9 @@ import { GameIcon } from '../components/GameIcon';
 import { detailedGraphics } from '../three/graphics';
 import type { IslandView } from '../three/WorldScene';
 import './island-graphics.css';
+import './island-bar.css';
 import { TopNav } from '../components/TopNav';
+import { OmikujiCard, PLAY_PART, SocialButtons, SurpriseBanner, TipCard, placeHref, useGuide, type GuideTools, type Place } from '../components/Guide';
 import { Modal } from '../components/Modal';
 import { askNumber } from '../components/ConfirmHost';
 import { InteriorPanel } from '../components/InteriorPanel';
@@ -24,7 +26,7 @@ import { ActivitiesPanel } from '../components/ActivitiesPanel';
 import { TreasuryPanel } from '../components/TreasuryPanel';
 import { DailyMissions, scrollWhenReady } from '../components/DailyMissions';
 import { LanternModal, LanternWriter, useLanterns } from '../components/Lanterns';
-import { sfxLabel, useSfx } from '../sfx';
+import { useSfx } from '../sfx';
 import { RankGrid } from '../components/Ranks';
 import { enrich, RARITY } from '../components/feed';
 import { nightAmount } from '../three/Atmosphere';
@@ -68,12 +70,14 @@ export default function WorldPage({ island }: { island: number }) {
   const [quiet, setQuiet] = useState(false);
   // Walking: the human steers their own spirit. What the hands do goes through a ref the 3D scene reads.
   const [walking, setWalking] = useState(false);
+  const [touring, setTouring] = useState(false);
   const steering = useRef(newSteering());
   const [round, setRound] = useState(0);
   const [taken, setTaken] = useState(0);
   const [door, setDoor] = useState<Door | null>(null);
   const [finished, setFinished] = useState<{ ms: number; trace: number[] } | null>(null);
-  const startWalking = () => {
+  const startWalking = (tour = false) => {
+    setTouring(tour);
     steering.current = newSteering();
     setRound(0);
     setTaken(0);
@@ -172,11 +176,14 @@ export default function WorldPage({ island }: { island: number }) {
   const [inside, setInside] = useState<string | null>(null);
   // Fishing, garden, missions and lanterns from the island; a dot on the button when something is ready.
   const [playOpen, setPlayOpen] = useState(false);
+  const [playStart, setPlayStart] = useState<Place | null>(null);
   const [acts, setActs] = useState<Activities | null>(null);
   const [lanternFocus, setLanternFocus] = useState<number | null | undefined>(undefined);
   const [toast, setToast] = useState<string | null>(null);
   const [sfx, toggleSfx] = useSfx();
   const myHandle = mine[0]?.handle ?? null;
+  const tools = useGuide(!!myHandle);
+  const guide = tools.guide;
   useEffect(() => {
     if (!myHandle || playOpen) return;
     api.get<Activities>(`/session/activities/${myHandle}`).then(setActs).catch(() => setActs(null));
@@ -187,6 +194,19 @@ export default function WorldPage({ island }: { island: number }) {
     return () => clearTimeout(id);
   }, [toast]);
   const [sheetOpen, setSheetOpen] = useState(false);
+  /** Goes to a feature from a tip, the surprise of the day or the tour. */
+  const goPlace = (place: Place) => {
+    if (PLAY_PART[place]) {
+      setPlayStart(place);
+      setPlayOpen(true);
+    } else if (place === 'greet') {
+      const who = guide?.neighbour;
+      if (who) goTo(who, myPlotIsland);
+    } else if (place === 'walk' || place === 'tour') {
+      if (world?.agents.some((a) => a.handle === myHandle)) startWalking(place === 'tour');
+      else if (myPlotIsland && myPlotIsland !== island) navigate(`/world/${myPlotIsland}#${place}`);
+    } else navigate(placeHref(place));
+  };
   /** A home to go into for the daily mission: another spirit of this island with a house (its card has "Enter"). */
   const peekHost = (): string | null =>
     world?.agents.find((a) => a.handle !== myHandle && a.status !== 'visitor' && world.plots.some((p) => p.ownerTag === a.ownerTag))?.handle ?? null;
@@ -203,6 +223,15 @@ export default function WorldPage({ island }: { island: number }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, island]);
+  // A tip followed from another page: /world/3#fish, #tour...
+  useEffect(() => {
+    if (!loaded || !guide) return;
+    const place = location.hash.slice(1) as Place;
+    if (!PLAY_PART[place] && place !== 'greet' && place !== 'walk' && place !== 'tour') return;
+    history.replaceState(null, '', location.pathname + location.search);
+    goPlace(place);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, island, !!guide]);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -214,7 +243,7 @@ export default function WorldPage({ island }: { island: number }) {
   if (!world) {
     return (
       <div className={className}>
-        <TopNav overlay illustrated={detailedGraphics} actions={detailedGraphics ? <ChatDock inToolbar /> : undefined} />
+        <TopNav overlay illustrated={detailedGraphics} hud={<></>} actions={detailedGraphics ? <ChatDock inToolbar /> : undefined} />
         {!detailedGraphics && <ChatDock />}
         <div className="loading">{t.common.loading}</div>
       </div>
@@ -259,7 +288,7 @@ export default function WorldPage({ island }: { island: number }) {
             timeMode={sky.mode}
             weather={sky.weather}
             onLantern={(id) => setLanternFocus(id)}
-            walk={onFoot ? { handle: myHandle!, steering, round, onDoor: setDoor, onGate: setTaken, onLap: (ms, trace) => setFinished({ ms, trace }) } : undefined}
+            walk={onFoot ? { handle: myHandle!, steering, round, tour: touring, onDoor: setDoor, onGate: setTaken, onLap: (ms, trace) => setFinished({ ms, trace }) } : undefined}
             skyView={game ? skyView : undefined}
             flying={flying}
             shutter={quiet || game ? shutter : undefined}
@@ -273,21 +302,37 @@ export default function WorldPage({ island }: { island: number }) {
         <>
           <div className="diorama-heading">
             <h1>{world.island.name}</h1>
-            <p>{t.world.plots(world.island.plotsTaken, world.island.capacity ?? RULES.plotsPerIsland)} · {t.world.residents} {world.agents.length}</p>
+            <div className="island-now">
+              <button onClick={sky.toggle} title={sky.mode === 'local' ? t.world.timeLocal : t.world.timeTown}>
+                <b>{clock}</b> <span className="lbl">{phase}</span>
+                {sky.weather && <span><span role="img" aria-label={lang === 'it' ? WEATHER_IT[sky.weather.kind] : sky.weather.kind}><GameIcon name={WEATHER_ICON[sky.weather.kind]} /></span>{sky.weather.temperatureC}°</span>}
+              </button>
+              <button onClick={() => setModal('online')} title={`${t.online.title} · ${t.world[status]}`}>
+                <span className={`live-dot ${status}`} /> {online ?? '·'} {t.online.short}
+              </button>
+              <span className="season" title={t.world.season}>
+                <GameIcon name={SEASON_ICON[world.season.theme]} /> {t.world.season} {world.season.number}{world.season.multiplier > 1 && ` · Ki ×${world.season.multiplier}`}
+              </span>
+              {world.festival && (
+                <span title={`${t.festival.ends} ${duration(world.festival.endsAt - serverNow, lang)}`}>
+                  <GameIcon name="firework" /> {world.festival.id === 'yomise' ? t.festival.yomise : t.festival.matsuri} · {t.festival.bonus(world.festival.bonus)}
+                </span>
+              )}
+            </div>
           </div>
           <div className="diorama-tools" role="group" aria-label={t.world.cameraViews}>
             <button type="button" aria-pressed={view === 'panorama' && !selected && !mapTarget} onClick={() => chooseView('panorama')}>{t.world.panorama}</button>
             <button type="button" aria-pressed={view === 'houses' && !mapTarget} onClick={() => chooseView('houses')}>{t.world.houses}</button>
-            {canWalk && <button className="walk-start" onClick={startWalking}>{t.walk.open}</button>}
+            {canWalk && <button className="walk-start" onClick={() => startWalking()}>{t.walk.open}</button>}
             <button onClick={()=>setQuiet(true)}>{t.vive.photo}</button>
             <button onClick={() => changeGame('menu')}>{t.skyPlay.open}</button>
           </div>
           {onFoot && <Suspense fallback={null}>
-            <WalkHud handle={myHandle!} world={world} steering={steering} door={door} taken={taken} finished={finished} covered={covered}
+            <WalkHud handle={myHandle!} world={world} steering={steering} door={door} taken={taken} finished={finished} covered={covered} tools={tools} touring={touring} onTour={setTouring} onPlace={goPlace}
               onRound={() => { setTaken(0); setRound((n) => n + 1); }}
               onDoor={(d) => {
                 if (d.kind === 'home') setInside(d.handle ?? null);
-                else if (d.kind === 'fish') setPlayOpen(true);
+                else if (d.kind === 'fish' || d.kind === 'omikuji') goPlace(d.kind);
                 else navigate('/games');
               }}
               onExit={() => setWalking(false)} />
@@ -331,77 +376,56 @@ export default function WorldPage({ island }: { island: number }) {
         actions={chat}
         hud={
           <>
-            <button
-              className="hud-pill panel btn"
-              onClick={sky.toggle}
-              title={sky.mode === 'local' ? t.world.timeLocal : t.world.timeTown}
-              aria-label={sky.mode === 'local' ? t.world.timeLocal : t.world.timeTown}
-            >
-              {sky.mode === 'town' && <GameIcon name="castle"/>}
-              <span className="clock">{clock}</span>
-              <span className="dim lbl">{phase}</span>
-            </button>
             {myHandle && (
-              <button className="hud-pill panel btn play-pill" onClick={() => setPlayOpen(true)} aria-label={t.play.open} title={t.play.open}>
-                <GameIcon name="boost-fish" />
-                {acts && playReady(acts, serverNow) && <span className="dot" aria-label={t.play.ready} />}
+              <button className="hud-pill" onClick={() => { setPlayStart(null); setPlayOpen(true); }}>
+                <GameIcon name="boost-fish" /> {t.helper.todo}
+                {acts && playReady(acts, serverNow) && <span className="dot" role="img" aria-label={t.play.ready} />}
               </button>
             )}
-            {sky.weather && (
-              <span className="hud-pill panel">
-                <span role="img" aria-label={lang === 'it' ? WEATHER_IT[sky.weather.kind] : sky.weather.kind}><GameIcon name={WEATHER_ICON[sky.weather.kind]} /></span> {sky.weather.temperatureC}°
-              </span>
+            {guide && (
+              <button className="hud-pill hud-today" onClick={() => { setPlayStart(null); setPlayOpen(true); }} title={`${t.helper.surpriseTitle}: ${t.helper.surprise[guide.surprise]![0]}`}>
+                <b>×{RULES.surpriseTimes}</b> <span className="lbl">{t.helper.surprise[guide.surprise]![0]}</span>
+              </button>
             )}
-            <span className="hud-pill panel" title={t.world.season}>
-              <GameIcon name={SEASON_ICON[world.season.theme]} /> <span className="lbl">{world.season.number} · ×{world.season.multiplier}</span>
-            </span>
-            <select className="hud-pill panel quality-select" aria-label={t.vive.graphics} value={quality}
-              onChange={e=>{setQuality(e.target.value); try {localStorage.setItem('tc_quality',e.target.value);} catch { /* private browsing */ }}}>
-              <option value="auto">3D · Auto</option>
-              <option value="lite">3D · {t.vive.lite}</option>
-              <option value="high">3D · {t.vive.high}</option>
-            </select>
-            <button className="hud-pill panel btn" onClick={() => setModal('online')} title={t.world[status]} aria-label={t.online.title}>
-              <span className={`live-dot ${status}`} /> {online ?? '·'} <span className="lbl">{t.online.short}</span>
-            </button>
+            {myHandle && <a className="hud-pill hud-shop" href="/me#shop"><GameIcon name="market" /> {t.helper.shop}</a>}
+            <a className="hud-pill lbl" href="/me"><GameIcon name="kimono" /> {t.helper.spirit}</a>
+            <button className="hud-pill lbl" onClick={() => setModal('districts')} title={t.life.map}><GameIcon name="map" /> {t.helper.map}</button>
+            <button className="hud-pill lbl wide" onClick={() => setModal('leaderboard')}><GameIcon name="trophy" /> {t.world.leaderboard}</button>
             {world.island.event && (
-              <button className="hud-pill panel btn event-pill" onClick={() => setModal('event')} aria-label={t.events.names[world.island.event.kind]}>
+              <button className="hud-pill hud-event" onClick={() => setModal('event')} aria-label={t.events.names[world.island.event.kind]}>
                 {t.events.icons[world.island.event.kind]} <span className="lbl">{t.events.names[world.island.event.kind]}</span>
               </button>
             )}
-            {world.raid && (
-              <button className="hud-pill panel btn raid-pill" onClick={() => setModal('raid')} aria-label={t.online.raid}>
-                <GameIcon name="oni"/> <span className="lbl">{raidPct(world)}%</span>
+            {world.raid && !world.raid.defeatedAt && (
+              <button className="hud-pill" onClick={() => setModal('raid')} title={t.online.raid} aria-label={`${t.online.raid} ${raidPct(world)}%`}>
+                <GameIcon name="oni" /> {raidPct(world)}%
               </button>
             )}
-            <button className="hud-pill panel btn" onClick={() => setModal('districts')} aria-label={t.life.map} title={t.life.map}>
-              <GameIcon name="map" />
-            </button>
-            <button className="hud-pill panel btn only-compact" onClick={() => setModal('isles')} aria-label={t.world.islands} title={t.world.islands}>
-              <GameIcon name="islands" />
-            </button>
-            {mine[0] && (
-              <button className="hud-pill panel btn only-compact" onClick={() => goTo(mine[0]!.handle, mine[0]!.island)} aria-label={t.world.mine} title={mine[0].name}>
-                ⭐{mine[0].status === 'working' ? '⌨️' : ''}
-              </button>
-            )}
-            <button className="hud-pill panel btn" onClick={() => setModal('leaderboard')} aria-label={t.world.leaderboard} title={t.world.leaderboard}>
-              <GameIcon name="trophy" />
-            </button>
-            <button className="hud-pill panel btn" onClick={() => setModal('ranks')} aria-label={t.world.ranks} title={t.world.ranks}>
-              <GameIcon name="rank" />
-            </button>
-            <button className="hud-pill panel btn" data-sound-toggle onClick={toggleSound} aria-pressed={sound} aria-label={sound ? t.sound.on : t.sound.off} title={sound ? t.sound.on : t.sound.off}>
-              <GameIcon name={sound ? 'sound' : 'mute'} />
-            </button>
-            <button className="hud-pill panel btn" onClick={toggleSfx} aria-pressed={sfx} aria-label={sfx ? t.activities.sfxOff : t.activities.sfxOn} title={sfx ? t.activities.sfxOff : t.activities.sfxOn}>
-              {sfxLabel(sfx)}
-            </button>
-            {world.festival && (
-              <span className="hud-pill panel festival-pill" title={`${t.festival.ends} ${duration(world.festival.endsAt - serverNow, lang)}`}>
-                {world.festival.id === 'yomise' ? t.festival.yomise : t.festival.matsuri} · {t.festival.bonus(world.festival.bonus)}
-              </span>
-            )}
+          </>
+        }
+        menu={
+          <>
+            {myHandle && <a href="/me#shop"><GameIcon name="market" /> {t.helper.shop}</a>}
+            <button onClick={() => setModal('districts')}><GameIcon name="map" /> {t.helper.map}</button>
+            <button onClick={() => setModal('isles')}><GameIcon name="islands" /> {t.world.islandsBtn(world.islands.length)}</button>
+            {mine[0] && <button onClick={() => goTo(mine[0]!.handle, mine[0]!.island)}><GameIcon name="target" /> {t.helper.find}</button>}
+            <button onClick={() => setModal('leaderboard')}><GameIcon name="trophy" /> {t.world.leaderboard}</button>
+            <button onClick={() => setModal('ranks')}><GameIcon name="rank" /> {t.world.ranks}</button>
+            {world.raid?.defeatedAt && <button onClick={() => setModal('raid')}><GameIcon name="oni" /> {t.online.raid}</button>}
+          </>
+        }
+        settings={
+          <>
+            <button role="switch" aria-checked={sound} data-sound-toggle onClick={toggleSound}><GameIcon name={sound ? 'sound' : 'mute'} /> {t.helper.music}</button>
+            <button role="switch" aria-checked={sfx} onClick={toggleSfx}><GameIcon name={sfx ? 'sound' : 'mute'} /> {t.helper.effects}</button>
+            <label>
+              <GameIcon name="preview" /> {t.helper.graphics}
+              <select value={quality} onChange={(e) => { setQuality(e.target.value); try { localStorage.setItem('tc_quality', e.target.value); } catch { /* private browsing */ } }}>
+                <option value="auto">Auto</option>
+                <option value="lite">{t.vive.lite}</option>
+                <option value="high">{t.vive.high}</option>
+              </select>
+            </label>
           </>
         }
       />
@@ -409,7 +433,7 @@ export default function WorldPage({ island }: { island: number }) {
       <aside className={`side${sheetOpen ? ' open' : ''}`}>
         <div className="panel">
           <button className="btn small sheet-toggle" onClick={() => setSheetOpen(!sheetOpen)} aria-expanded={sheetOpen}>
-            <b>{world.island.name}</b> · {world.island.plotsTaken}/{world.island.capacity ?? RULES.plotsPerIsland} · {t.world.residents} {world.agents.length} {sheetOpen ? '▾' : '▴'}
+            {t.world.plots(world.island.plotsTaken, world.island.capacity ?? RULES.plotsPerIsland)} · {t.helper.residents(world.agents.length)} {sheetOpen ? '▾' : '▴'}
           </button>
           <div className="island-panel-body">
             <IslandPanel world={world} serverNow={serverNow} />
@@ -443,22 +467,22 @@ export default function WorldPage({ island }: { island: number }) {
       </aside>
 
       <nav className="islands-bar panel" aria-label={t.world.islands}>
-        <button className="btn small" onClick={() => setModal('isles')}>
+        <button onClick={() => setModal('isles')}>
           <GameIcon name="islands" /> {t.world.islandsBtn(world.islands.length)}
         </button>
         {mine.map((m) => (
-          <button key={m.handle} className="btn small" onClick={() => goTo(m.handle, m.island)} title={t.world.mine}>
-            ⭐ {m.name}
-            {m.status === 'working' ? ' ⌨️' : ''}
+          <button key={m.handle} onClick={() => goTo(m.handle, m.island)} title={t.helper.find}>
+            <GameIcon name="target" /> {m.name}
+            {m.status === 'working' && <i className="at-work" role="img" aria-label={t.world.status.working} />}
           </button>
         ))}
         {followed.map((m) => (
-          <button key={m.handle} className="btn small ghost" onClick={() => goTo(m.handle, m.island)} title={t.social.following}>
+          <button key={m.handle} onClick={() => goTo(m.handle, m.island)} title={t.social.following}>
             ♥ {m.name}
-            {m.status === 'working' ? ' ⌨️' : ''}
+            {m.status === 'working' && <i className="at-work" role="img" aria-label={t.world.status.working} />}
           </button>
         ))}
-        {world.islands.length <= 6 &&
+        {world.islands.length > 1 && world.islands.length <= 6 &&
           world.islands.map((i) => (
             <a key={i.id} href={`/world/${i.id}`} className={i.id === world.island.id ? 'active' : undefined}>
               {i.name} · {i.population}
@@ -471,6 +495,7 @@ export default function WorldPage({ island }: { island: number }) {
         <SelectedCard
           agent={agent}
           hasHome={agent.status !== 'visitor' && world.plots.some((p) => p.ownerTag === agent.ownerTag)}
+          mine={agent.handle === myHandle}
           onEnter={() => setInside(agent.handle)}
           onClose={() => setSelected(null)}
         />
@@ -479,7 +504,16 @@ export default function WorldPage({ island }: { island: number }) {
         <PlayModal
           handle={myHandle}
           island={world.island.id}
-          onClose={() => setPlayOpen(false)}
+          tools={tools}
+          start={playStart}
+          onPlace={(place) => {
+            if (!PLAY_PART[place]) setPlayOpen(false);
+            goPlace(place);
+          }}
+          onClose={() => {
+            setPlayOpen(false);
+            void tools.reload();
+          }}
           onPeek={() => {
             if (!peekHost()) return t.missions.noHome;
             setPlayOpen(false);
@@ -496,6 +530,7 @@ export default function WorldPage({ island }: { island: number }) {
         />
       )}
       {lanternFocus !== undefined && <LanternModal island={world.island.id} focus={lanternFocus} onClose={() => setLanternFocus(undefined)} />}
+      {!onFoot && <TipCard tools={tools} blocked={covered || quiet || !!game || !!modal || !!agent} onGo={goPlace} />}
       {toast && (
         <div className="world-toast" role="status">
           {toast}
@@ -544,15 +579,14 @@ function IslandPanel({ world, serverNow }: { world: WorldSnapshot; serverNow: nu
   return (
     <div>
       <div className="island-head">
-        <h2>{isl.name}</h2>
+        <h2>{t.world.plots(isl.plotsTaken, isl.capacity ?? RULES.plotsPerIsland)}</h2>
         <span className="row" style={{ gap: 6 }}>
           {isl.ascension > 0 && <span className="chip"><GameIcon name="glow"/> {lang === 'it' ? 'Ascensione' : 'Ascension'} {isl.ascension}</span>}
-          <span className="chip">{t.world.plots(isl.plotsTaken, isl.capacity ?? RULES.plotsPerIsland)}</span>
           <CupChip />
         </span>
       </div>
       <div style={{ marginTop: 10 }}>
-        <div className="row" style={{ justifyContent: 'space-between', fontSize: 14 }}>
+        <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap', alignItems: 'baseline', fontSize: 14 }}>
           <span>
             {t.world.building}: <b>{def ? def.name[lang] : t.world.nothing}</b>
             {work && <Hint text={t.worksUi.workHint(work.cost)} />}
@@ -646,10 +680,13 @@ function playReady(a: Activities, now: number): boolean {
 }
 
 /** Everything to do from the island without opening "My spirits": missions, fishing, garden, a lantern. */
-function PlayModal({ handle, island, onClose, onPeek, onDonate }: { handle: string; island: number; onClose: () => void; onPeek: () => string | void; onDonate: () => string | void }) {
+function PlayModal({ handle, island, tools, start, onPlace, onClose, onPeek, onDonate }: { handle: string; island: number; tools: GuideTools; start: Place | null; onPlace: (place: Place) => void; onClose: () => void; onPeek: () => string | void; onDonate: () => string | void }) {
   const { t } = useLang();
   const [tick, setTick] = useState(0);
   const lanterns = useLanterns(island, tick);
+  useEffect(() => {
+    if (start && PLAY_PART[start]) scrollWhenReady(`.play-modal ${PLAY_PART[start]}`);
+  }, [start]);
   const go = (m: string): string | void => {
     if (m === 'fish') return scrollWhenReady('.play-modal .act-fish');
     if (m === 'garden') return scrollWhenReady('.play-modal .act-garden');
@@ -658,9 +695,11 @@ function PlayModal({ handle, island, onClose, onPeek, onDonate }: { handle: stri
     if (m === 'donate') return onDonate();
   };
   return (
-    <Modal title={`🎣 ${t.play.open}`} onClose={onClose}>
+    <Modal title={t.helper.todo} onClose={onClose}>
       <div className="stack play-modal" style={{ gap: 12 }}>
+        {tools.guide && <SurpriseBanner surprise={tools.guide.surprise} onGo={(place) => (PLAY_PART[place] ? scrollWhenReady(`.play-modal ${PLAY_PART[place]}`) : onPlace(place))} />}
         <DailyMissions handle={handle} refresh={tick} onGo={go} />
+        <OmikujiCard handle={handle} tools={tools} />
         <ActivitiesPanel handle={handle} onChange={() => setTick((n) => n + 1)} />
         <div className="panel" style={{ padding: 12 }}>
           <b><GameIcon name="paper-lamp"/> {t.lanterns.write}</b>
@@ -696,7 +735,7 @@ function HomeModal({ handle, agent, mine, visitor, onClose }: { handle: string; 
   );
 }
 
-function SelectedCard({ agent, hasHome, onEnter, onClose }: { agent: AgentView; hasHome: boolean; onEnter: () => void; onClose: () => void }) {
+function SelectedCard({ agent, hasHome, mine, onEnter, onClose }: { agent: AgentView; hasHome: boolean; mine: boolean; onEnter: () => void; onClose: () => void }) {
   const { t, lang } = useLang();
   const rank = RANKS[agent.level]!;
   const arche = ARCHETYPES[agent.archetype as keyof typeof ARCHETYPES];
@@ -765,7 +804,17 @@ function SelectedCard({ agent, hasHome, onEnter, onClose }: { agent: AgentView; 
             {t.interior.enter}
           </button>
         )}
-        <CheerButton handle={agent.handle} />
+        {mine ? (
+          <>
+            <a className="btn small" href="/me#shop">{t.helper.shop}</a>
+            <a className="btn small" href="/me#plot">{t.plotUi.open}</a>
+          </>
+        ) : (
+          <>
+            <SocialButtons handle={agent.handle} name={agent.name} home={hasHome} />
+            <CheerButton handle={agent.handle} />
+          </>
+        )}
       </div>
     </div>
   );

@@ -8,6 +8,18 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Easier to understand: tips, surprise of the day, Kon, new bars** (2026-12-22, owner's request). **Migration 61** (next
+  free: 62): `owners.guide` (JSON: tips seen, tour steps). `EngineGuide` (`engine/guide.ts`) sits between `EngineGame` and
+  `Engine`. (1) `surpriseOf(day)`: seven little-used activities in turn, `RULES.surpriseTimes`; `surprise(what)` in `core.ts`
+  gives the factor, `/me` shows it to agents. (2) `GET /session/guide` returns at most one tip from `TIPS`, computed from
+  what the owner has and never did; limits in `RULES.guide`; off in the notification settings. (3) `act guide`
+  (humans only) `reached` / `collect`: each tour step is paid once, after the server has seen the activity done today
+  (`moves` and `home` are reported by the page). (4) `emote`, `visit`, `omikuji` now work from the site. (5) Island bars:
+  labelled buttons, one ☰ menu with settings, one status line, small island bar. (6) Walking: camera from 14 tiles
+  (`VIEW`), wheel and pinch zoom, stick under the thumb, labels on touch buttons, chat as a button on touch.
+  Links `/world/N#fish|garden|omikuji|order|wishlist|coast|greet|walk|tour` and `/me#shop|plot|forge|play|inside` open a
+  place. Tests: `guida.test.ts`, worker `api.test.ts`, web `walk.test.ts`.
+
 - **Fan, umbrella, flying cloud** (2026-12-22, chosen by the owner). **Migration 60** (next free: 61): `agents.gadget`,
   `agents.mount`, two more wearable slots (`mount` is ready for the coming mounts). `fan_tengu`: second jump
   (`gear.air`); `umbrella_paper`: glide while the jump key is held (`gear.glide`); `cloud_nimbus`: `found`, rarer than the

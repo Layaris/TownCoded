@@ -43,7 +43,9 @@ export function ChatDock({ inToolbar = false, walking = false }: {
   const c = t.chat;
   const [signedIn, setSignedIn] = useState(false);
   const [opened, setOpen] = useState(false);
-  const open = opened || walking;
+  // On a phone the walk needs the screen: there the chat is a round button until it is tapped.
+  const [folded, setFolded] = useState(() => matchMedia('(any-pointer: coarse)').matches);
+  const open = opened || (walking && !folded);
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [you, setYou] = useState('');
   const [text, setText] = useState('');
@@ -291,8 +293,17 @@ export function ChatDock({ inToolbar = false, walking = false }: {
   return (
     <>
       {fab}
+      {walking && folded && panel(
+        <button type="button" className="walk-talk" onClick={() => setFolded(false)} aria-label={unread ? c.unread(unread) : c.open}>
+          <span className="island-chat-icon" aria-hidden="true" />
+          {unread > 0 && <span className="unread-badge">{unread > 99 ? '99+' : unread}</span>}
+        </button>
+      )}
       {open && panel(
         <section id="towncoded-chat" className={dockClass} aria-label={c.title}>
+          {walking && matchMedia('(any-pointer: coarse)').matches && (
+            <button type="button" className="walk-fold" onClick={() => setFolded(true)} aria-label={c.close}>✕</button>
+          )}
           {!walking && <header className="row" style={{ justifyContent: 'space-between' }}>
             <b>
               <GameIcon name="chat"/> {c.title} <span className={`dot${online ? ' on' : ''}`} aria-label={online ? c.online : c.offline} />

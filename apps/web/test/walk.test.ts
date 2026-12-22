@@ -1,7 +1,7 @@
 // npm test -w @towncoded/web
 import { expect, it } from 'vitest';
 import { RULES, lapCourse, validLap, type WorldSnapshot } from '@towncoded/shared';
-import { RADIUS, advance, landUnder, solidsOf, startOf, startSlide, type Body, type Solid } from '../src/three/walkGround';
+import { RADIUS, VIEW, advance, landUnder, newSteering, solidsOf, startOf, startSlide, type Body, type Solid, zoomView } from '../src/three/walkGround';
 
 // A full first ring with every public work: the most crowded an island gets.
 const world = (id: number) =>
@@ -160,4 +160,14 @@ it('the cloud stops at the end of its range and picks up a falling spirit', () =
   for (let i = 0; i < 180; i++) advance(b, still, false, [], sky, 1 / 90);
   expect(b.y).toBe(0);
   expect(b.grounded).toBe(true);
+});
+
+it('the walk starts far from the spirit and the zoom stays in its limits', () => {
+  const s = newSteering();
+  expect(s.distance).toBe(VIEW.start);
+  expect(VIEW.start).toBeGreaterThan((VIEW.min + VIEW.max) / 3);
+  for (let i = 0; i < 40; i++) zoomView(s, 0.8);
+  expect(s.distance).toBe(VIEW.min);
+  for (let i = 0; i < 40; i++) zoomView(s, 1.25);
+  expect(s.distance).toBe(VIEW.max);
 });

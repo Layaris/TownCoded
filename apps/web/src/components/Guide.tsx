@@ -1,0 +1,197 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ITEM_BY_ID, OMIKUJI, RULES, type GuideView, type Surprise } from '@towncoded/shared';
+import { api, ApiError } from '../api';
+import { useLang } from '../i18n';
+import { sessionDaily } from '../signedIn';
+import { GameIcon, type GameIconName } from './GameIcon';
+import './guide.css';
+
+/** Where a tip, the surprise of the day or a shortcut leads: a part of the "To do" window, a panel of My spirits, or the island. */
+export type Place = 'fish' | 'garden' | 'omikuji' | 'order' | 'wishlist' | 'coast' | 'shop' | 'plot' | 'forge' | 'greet' | 'tour' | 'walk' | 'clans';
+const TIP_PLACE: Record<string, Place> = {
+  home: 'shop', tour: 'tour', storage: 'plot', forge: 'forge', place: 'plot', omikuji: 'omikuji', greet: 'greet', garden: 'garden', fish: 'fish',
+  pet: 'plot', order: 'order', capsule: 'plot', slide: 'walk', clan: 'clans', wishlist: 'wishlist',
+};
+const SURPRISE_PLACE: Record<Surprise, Place> = {
+  omikuji: 'omikuji', expedition: 'plot', order: 'order', capsule: 'plot', social: 'greet', cook: 'coast', pets: 'plot',
+};
+const ICONS: Record<Surprise, GameIconName> = {
+  omikuji: 'lotto', expedition: 'boost-expedition', order: 'crate', capsule: 'gift', social: 'chat', cook: 'paper-lamp', pets: 'fox',
+};
+/** Selector inside the "To do" window, for the places that live there. */
+export const PLAY_PART: Partial<Record<Place, string>> = {
+  fish: '.act-fish', garden: '.act-garden', omikuji: '.act-omikuji', order: '.act-order', wishlist: '.act-wishlist', coast: '.act-coast',
+};
+/** The address of a place seen from any page. */
+export function placeHref(place: Place, island: number | null = null): string {
+  if (place === 'clans') return '/clans';
+  if (place === 'shop' || place === 'plot' || place === 'forge') return `/me#${place}`;
+  return `/world/${island ?? 1}#${place}`;
+}
+
+/** What helps this player: the tip to show, the surprise of the day and the island tour. Null when signed out. */
+export function useGuide(signedIn: boolean) {
+  const [guide, setGuide] = useState<GuideView | null>(null);
+  const reload = useCallback(() => api.get<GuideView | null>('/session/guide').then(setGuide).catch(() => undefined), []);
+  useEffect(() => {
+    if (!signedIn) return setGuide(null);
+    void reload();
+    // A page left open: a new tip after the pause, and the new surprise after midnight.
+    const id = setInterval(() => document.visibilityState === 'visible' && void reload(), (RULES.guide.gapMinutes + 1) * 60_000);
+    return () => clearInterval(id);
+  }, [signedIn, reload]);
+  const handle = guide?.handle;
+  const act = useCallback(
+    async (step: string, value?: string) => {
+      const r = await api.post<{ guide: GuideView | null; ki?: number; capsule?: { item: string } | null }>('/session/act', { handle, action: 'guide', step, value });
+      setGuide(r.guide);
+      return r;
+    },
+    [handle],
+  );
+  return { guide, act, reload };
+}
+export type GuideTools = ReturnType<typeof useGuide>;
+
+const WAIT_MS = 6000;
+
+/**
+ * One tip at a time, a few seconds after the page opens and never over a dialog. Showing it counts as seen: closing it
+ * needs no request, and it does not come back at the next page.
+ */
+export function TipCard({ tools, blocked = false, onGo }: { tools: GuideTools; blocked?: boolean; onGo: (place: Place) => void }) {
+  const { t } = useLang();
+  const h = t.helper;
+  const [shown, setShown] = useState<NonNullable<GuideView['tip']> | null>(null);
+  const [off, setOff] = useState(false);
+  const tip = tools.guide?.tip ?? null;
+  const state = useRef({ blocked, act: tools.act });
+  state.current = { blocked, act: tools.act };
+  useEffect(() => {
+    if (!tip || shown) return;
+    const id = setInterval(() => {
+      if (state.current.blocked || document.visibilityState !== 'visible' || document.querySelector('.modal-backdrop,[aria-modal=true]')) return;
+      clearInterval(id);
+      setShown(tip);
+      void state.current.act('seen', tip.id).catch(() => undefined);
+    }, WAIT_MS);
+    return () => clearInterval(id);
+  }, [tip?.id]);
+  useEffect(() => {
+    if (!off) return;
+    const id = setTimeout(() => setOff(false), 7000);
+    return () => clearTimeout(id);
+  }, [off]);
+  if (blocked) return null;
+  if (off) return <aside className="tip-card" role="status"><p>{h.tipOffDone}</p></aside>;
+  const words = shown && h.tips[shown.id]?.(shown.n ?? 0, shown.of ?? 0);
+  if (!shown || !words) return null;
+  return (
+    <aside className="tip-card" role="status" aria-label={h.tipTitle}>
+      <img src="/assets/icone-v2/fox.svg" alt="" width={38} height={38} />
+      <div>
+        <b>{words[0]}</b>
+        <p>{words[1]}</p>
+        <div className="tip-actions">
+          <button className="tip-go" onClick={() => {
+            setShown(null);
+            onGo(TIP_PLACE[shown.id]!);
+          }}>{words[2]}</button>
+          <button className="tip-off" onClick={() => {
+            setShown(null);
+            setOff(true);
+            void tools.act('off').catch(() => setOff(false));
+          }}>{h.tipOff}</button>
+        </div>
+      </div>
+      <button className="tip-close" aria-label={h.tipClose} title={h.tipClose} onClick={() => setShown(null)}>✕</button>
+    </aside>
+  );
+}
+
+/** What pays double today, and the way there. */
+export function SurpriseBanner({ surprise, onGo }: { surprise: Surprise; onGo: (place: Place) => void }) {
+  const { t } = useLang();
+  const [name, text] = t.helper.surprise[surprise]!;
+  return (
+    <section className="surprise">
+      <GameIcon name={ICONS[surprise]} />
+      <div>
+        <b>{t.helper.surpriseTitle}: {name} ×{RULES.surpriseTimes}</b>
+        <p>{text}</p>
+      </div>
+      <button className="btn small primary" onClick={() => onGo(SURPRISE_PLACE[surprise])}>{t.helper.go}</button>
+    </section>
+  );
+}
+
+const reason = (e: unknown, words: Record<string, string>, fallback: string) => (e instanceof ApiError ? words[e.code] ?? fallback : fallback);
+
+/** The daily fortune, drawn from the page. */
+export function OmikujiCard({ handle, tools }: { handle: string; tools: GuideTools }) {
+  const { t, lang } = useLang();
+  const h = t.helper;
+  const [result, setResult] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!tools.guide) return null;
+  const draw = async () => {
+    setBusy(true);
+    try {
+      setResult(await drawOmikuji(handle, lang, h.noKi));
+      void tools.reload();
+    } catch (e) {
+      setResult(reason(e, h.errors, t.common.error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="panel act-omikuji" style={{ padding: 12 }}>
+      <b><GameIcon name="lotto" /> {h.omikuji}</b>
+      <p className="faint" style={{ margin: '4px 0 8px', fontSize: 13 }}>{result ? h.drawn : tools.guide.omikuji ? h.omikujiHow : h.drawn}</p>
+      {result ? <b role="status">{result}</b> : tools.guide.omikuji && <button className="btn small primary" disabled={busy} onClick={() => void draw()}>{h.draw}</button>}
+    </div>
+  );
+}
+
+/** Draws today's fortune and says what came out. */
+export async function drawOmikuji(handle: string, lang: 'en' | 'it', noKi: string): Promise<string> {
+  const r = await api.post<{ fortune: string; bonus: number }>('/session/act', { handle, action: 'omikuji' });
+  const name = OMIKUJI.find((o) => o.id === r.fortune)?.name[lang] ?? r.fortune;
+  return `${name} · ${r.bonus ? `+${r.bonus} Ki` : noKi}`;
+}
+
+/** Greet and visit another spirit: until now only its AI could. */
+export function SocialButtons({ handle, name, home = true }: { handle: string; name: string; home?: boolean }) {
+  const { t } = useLang();
+  const h = t.helper;
+  const [me, setMe] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [greeted, setGreeted] = useState(false);
+  useEffect(() => {
+    void sessionDaily().then((s) => setMe((s as { spirits?: { handle: string }[] }).spirits?.[0]?.handle ?? null));
+  }, []);
+  useEffect(() => {
+    setMsg(null);
+    setGreeted(false);
+  }, [handle]);
+  if (!me || me === handle) return null;
+  const run = async (body: Record<string, unknown>, done: string) => {
+    try {
+      await api.post('/session/act', { handle: me, to: handle, ...body });
+      setMsg(done);
+      if (body.action === 'emote') setGreeted(true);
+    } catch (e) {
+      setMsg(reason(e, h.errors, t.common.error));
+    }
+  };
+  return (
+    <>
+      <button className="btn small" disabled={greeted} onClick={() => void run({ action: 'emote', emote: 'wave' }, h.greeted(name))}>👋 {h.greet}</button>
+      {home && <button className="btn small" onClick={() => void run({ action: 'visit' }, h.visiting(name, RULES.visitMinutes))}>{h.visit}</button>}
+      {msg && <span className="dim" role="status" style={{ fontSize: 13, flexBasis: '100%' }}>{msg}</span>}
+    </>
+  );
+}
+
+export const itemName = (id: string, lang: 'en' | 'it') => ITEM_BY_ID.get(id)?.name[lang] ?? id;

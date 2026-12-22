@@ -7,6 +7,7 @@ import { api, ApiError, type Profile, type SessionInfo } from '../api';
 import { fmt, timeAgo, useLang } from '../i18n';
 import { workshopLine } from '../components/workshop';
 import { CheerButton } from './WorldPage';
+import { SocialButtons } from '../components/Guide';
 import { aiNames, modelName } from '../modelName';
 import { InteriorPanel } from '../components/InteriorPanel';
 import { enrich } from '../components/feed';
@@ -52,6 +53,7 @@ export default function AgentPage({ handle }: { handle: string }) {
           </div>
           <div className="row">
             <CheerButton handle={a.handle} />
+            <SocialButtons handle={a.handle} name={a.name} home={!!data.home} />
             <FollowButton handle={a.handle} />
             <SpiritCardButton agent={a} badges={data.badges.map((b) => b.badge)} island={data.home?.islandName ?? null} stage={() => document.querySelector('.avatar-stage canvas')} />
             {data.home && (
