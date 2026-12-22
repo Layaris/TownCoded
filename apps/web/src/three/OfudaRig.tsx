@@ -11,7 +11,8 @@ import { spiritAura } from './SpiritAuraDesigns';
 import { batchOfuda } from './OfudaBatches';
 import { useReducedMotion } from './useReducedMotion';
 import { hash01 } from './layout';
-import { graphicAsset } from './graphics';
+import { graphicAsset, newSpirits } from './graphics';
+import { BONES, PALM } from './spiritParts';
 
 const scale = .76;
 const skinReference = new THREE.Color('#ebae8c');
@@ -33,7 +34,7 @@ const pivots: Record<Slot, THREE.Vector3> = {
 };
 /** The palm, from the shoulder. */
 /** The right hand, from the shoulder: things held go here. */
-export const HAND = pivots.prop.clone().sub(pivots.rightArm);
+export const HAND = newSpirits ? new THREE.Vector3(PALM.x - BONES.rightArm[1], PALM.y - BONES.rightArm[2], PALM.z - BONES.rightArm[3]) : pivots.prop.clone().sub(pivots.rightArm);
 const anchors: Partial<Record<Kind, THREE.Vector3>> = {
   hair: new THREE.Vector3(0, 1.81, -.03),
   beard: new THREE.Vector3(0, 1.81, -.03),

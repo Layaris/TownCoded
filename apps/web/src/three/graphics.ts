@@ -2,6 +2,9 @@
 export const graphicsAssets = '/assets/towncoded-3d-v1';
 export const detailedGraphics = new URLSearchParams(globalThis.location?.search).get('graphics') !== 'classic';
 
+/** The spirits sculpted again (scripts/spirits). Not in the game yet: the owner compares them first. Seen only with `?spirits=new`. */
+export const newSpirits = new URLSearchParams(globalThis.location?.search).get('spirits') === 'new';
+
 const names = new Set([
   'botteghe/code',
   'botteghe/writing',
