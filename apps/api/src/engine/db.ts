@@ -1115,6 +1115,17 @@ export const MIGRATIONS: string[][] = [
   ],
   // 70: practice with the tengu master: the last challenge of each human (one a day) and the hardest level won.
   [`CREATE TABLE practice (owner_id INTEGER PRIMARY KEY, day TEXT NOT NULL, level TEXT NOT NULL, won INTEGER NOT NULL, best TEXT)`],
+  // 71: courses built by the players, one a human: pieces (see courses.ts), version (its times count only for it), when the
+  // island was last told. The best run of each human; `paid`: tokens already given (bits), kept when the course changes;
+  // `trace`: only of the record, for the ghost.
+  [
+    `CREATE TABLE courses (owner_id INTEGER PRIMARY KEY, version INTEGER NOT NULL, pieces TEXT NOT NULL, at INTEGER NOT NULL, told INTEGER NOT NULL)`,
+    `CREATE TABLE course_runs (
+      course INTEGER NOT NULL, owner_id INTEGER NOT NULL, version INTEGER NOT NULL, ms INTEGER NOT NULL, trace TEXT, paid INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL,
+      PRIMARY KEY (course, owner_id)
+    ) WITHOUT ROWID`,
+    `CREATE INDEX course_runs_board ON course_runs (course, version, ms)`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

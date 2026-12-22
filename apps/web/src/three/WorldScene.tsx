@@ -6,7 +6,7 @@ import { FightFx } from './FightFx';
 import { PlaygroundFx, type TossKind } from './PlaygroundFx';
 import { Prints } from './Prints';
 import { SkyCourse } from './SkyCourse';
-import { GrappleFx } from './GrappleFx';
+import { CourseFx } from './CourseFx';
 import { TogetherFx } from './TogetherFx';
 import { ShoreFx } from './ShoreFx';
 import { PetsAlong } from './PetsAlong';
@@ -500,7 +500,7 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
       {full && <PlaygroundFx rings={world.island.rings ?? 0} toss={tossOf(season, snowy)} snowy={snowy} night={night} />}
       {full && <Prints night={night} snowy={snowy} land={shoreOf} themes={world.island.ringThemes} />}
       {full && <SkyCourse island={world.island.id} walking={!!walk} snowy={snowy} night={night} lite={lightweight} />}
-      {full && <GrappleFx world={world} />}
+      {full && walk && <CourseFx snowy={snowy} lite={lightweight} />}
       {full && <TogetherFx plots={world.plots} />}
       {full && <ShoreFx world={world} light={lightweight} />}
       {full && <PetsAlong world={world} lightweight={lightweight} me={walk?.handle} />}

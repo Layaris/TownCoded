@@ -13,6 +13,7 @@ import { ICON, isleAct, useWhy } from './IsleCall';
 import { Explore } from './Shore';
 import { ShopThumb } from './ShopThumb';
 import './fight.css';
+import { CourseTab } from './Courses';
 import './isle.css';
 
 /** Seconds left in the phase, read again a few times a second. */
@@ -230,14 +231,14 @@ function Result({ g, handle, onAgain, onClose }: { g: GameView; handle: string; 
 }
 
 /** Start a game, see the ranking of the week and spend the tokens. */
-export function IslePanel({ handle, world, onStart, onBasket, onClose }: { handle: string; world: WorldSnapshot; onBasket: () => void; onStart: (kind: IsleGameKind) => void; onClose: () => void }) {
+export function IslePanel({ handle, world, steering, onStart, onBasket, onClose }: { handle: string; world: WorldSnapshot; steering: MutableRefObject<Steering>; onBasket: () => void; onStart: (kind: IsleGameKind) => void; onClose: () => void }) {
   const { t, lang } = useLang();
   const w = t.isle;
   const why = useWhy();
   const play = useGame();
   const on = !!play && play.g.phase !== 'over';
   const [view, setView] = useState<IsleBoardView | null>(null);
-  const [tab, setTab] = useState<'play' | 'explore' | 'week' | 'shop'>('play');
+  const [tab, setTab] = useState<'play' | 'courses' | 'explore' | 'week' | 'shop'>('play');
   const [kind, setKind] = useState<IsleGameKind | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -265,7 +266,7 @@ export function IslePanel({ handle, world, onStart, onBasket, onClose }: { handl
       {view && <p className="isle-purse"><i className="isle-coin" /> <b>{view.tokens.have}</b> {w.tokens} <small>{w.today(view.tokens.today, view.tokens.cap)}</small></p>}
       {view?.nightUntil && view.nightUntil > Date.now() && <p className="isle-night">{w.nightOn(duration(view.nightUntil - Date.now(), lang))}</p>}
       <div className="isle-tabs" role="tablist">
-        {(['play', 'explore', 'week', 'shop'] as const).map((x) => <button key={x} role="tab" aria-selected={tab === x} onClick={() => {
+        {(['play', 'courses', 'explore', 'week', 'shop'] as const).map((x) => <button key={x} role="tab" aria-selected={tab === x} onClick={() => {
           setTab(x);
           setNote('');
           setAsking(null);
@@ -287,6 +288,7 @@ export function IslePanel({ handle, world, onStart, onBasket, onClose }: { handl
           <p><small>{w.surprises}</small></p>
         </>
       )}
+      {tab === 'courses' && <CourseTab handle={handle} world={world} steering={steering} onClose={onClose} />}
       {tab === 'explore' && view && <Explore handle={handle} world={world} treasure={view.treasure} onBasket={onBasket} />}
       {tab === 'week' && view && (
         <>

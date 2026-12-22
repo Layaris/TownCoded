@@ -15,6 +15,12 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-leone-sempre',
+    date: '2026-12-22',
+    en: { title: 'The snow lion, all year', items: ['The snow lion is now always in the shop, not only in winter.', 'It also has a longer back and stronger hind legs.'] },
+    it: { title: 'Il leone delle nevi, tutto l’anno', items: ['Il leone delle nevi ora è sempre in vendita nel negozio, non solo d’inverno.', 'Ha anche la schiena più lunga e le zampe di dietro più forti.'] },
+  },
+  {
     id: '2026-12-22-voto-anello-pc',
     date: '2026-12-22',
     en: {
@@ -24,6 +30,26 @@ export const CHANGELOG: readonly Release[] = [
     it: {
       title: 'Il voto dell’anello, leggibile anche da computer',
       items: ['La colonna accanto all’isola è più larga e scorre tutta: i quattro temi stanno uno sotto l’altro e nessuno viene più tagliato.'],
+    },
+  },
+  {
+    id: '2026-12-22-percorsi',
+    date: '2026-12-22',
+    en: {
+      title: 'Build your own course',
+      items: [
+        'In Games there is a new tab, Courses: fly over the island and place rings, stones, clouds, planks and mushrooms. Finish it yourself and it is there for everybody.',
+        'The others try to beat your time even when you are away, and whoever holds the record leaves a ghost to chase. Look for the red flags on the lawn.',
+        'The grappling hook is gone from the walk: it was not fun enough.',
+      ],
+    },
+    it: {
+      title: 'Crea il tuo percorso',
+      items: [
+        'In Giochi c’è una scheda nuova, Percorsi: vola sull’isola e metti anelli, pietre, nuvole, assi e funghi. Finiscilo tu e sarà lì per tutti.',
+        'Gli altri provano a battere il tuo tempo anche quando non ci sei, e chi ha il record lascia un fantasma da inseguire. Cerca le bandiere rosse sul prato.',
+        'Il rampino non c’è più: non era abbastanza divertente.',
+      ],
     },
   },
   {
@@ -82,16 +108,14 @@ export const CHANGELOG: readonly Release[] = [
     id: '2026-12-22-rampino-e-bomba',
     date: '2026-12-22',
     en: {
-      title: 'A grappling hook, and a bomb to get rid of',
+      title: 'A bomb to get rid of',
       items: [
-        'Grappling hook, for everybody: look at a roof, a tree or a big torii and press X (or the hook button). It pulls you up and throws you past it, from one roof to the next.',
         'Firework bomb, a new game on the island: pass it on by touching the others. Nobody knows when it goes off, and whoever holds it flies away with the fireworks.',
       ],
     },
     it: {
-      title: 'Un rampino, e una bomba di cui liberarsi',
+      title: 'Una bomba di cui liberarsi',
       items: [
-        'Rampino, per tutti: guarda un tetto, un albero o un grande torii e premi X (o il pulsante del rampino). Ti tira su e ti lancia oltre, da un tetto all’altro.',
         'Bomba di fuochi d’artificio, un gioco nuovo sull’isola: passala toccando gli altri. Nessuno sa quando scoppia, e chi ce l’ha in mano vola via con i fuochi.',
       ],
     },

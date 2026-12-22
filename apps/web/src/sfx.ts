@@ -454,7 +454,7 @@ export function isleSound(kind: 'toss' | 'splat' | 'tag' | 'found' | 'wrong' | '
 }
 
 /** Over the island: mushrooms, winds, steps that give way, lanterns that light up and the bell on top. */
-export function skySound(kind: 'boing' | 'wind' | 'crack' | 'lantern' | 'fall' | 'bell' | 'roof' | 'start' | 'hook' | 'fling', near = 1): void {
+export function skySound(kind: 'boing' | 'wind' | 'crack' | 'lantern' | 'fall' | 'bell' | 'roof' | 'start' | 'ring' | 'goal' | 'put' | 'take', near = 1): void {
   if (near < 0.05 || !sfxOn()) return;
   const a = audio();
   if (!a) return;
@@ -482,15 +482,17 @@ export function skySound(kind: 'boing' | 'wind' | 'crack' | 'lantern' | 'fall' |
     case 'roof':
       tone(a, 230 * v, t, 0.14, 0.16 * near, 'sine', 120);
       return noise(a, t, 0.16, 0.13 * near, 2200, 700);
-    case 'hook':
-      // The claw whistles off, the rope runs out, the iron bites.
-      noise(a, t, 0.16, 0.16 * near, 900 * v, 3600);
-      tone(a, 1900 * v, t + 0.13, 0.09, 0.1 * near, 'triangle', 1200);
-      tone(a, 2850 * v, t + 0.13, 0.16, 0.05 * near, 'sine');
-      return noise(a, t + 0.14, 0.34, 0.07 * near, 500, 2200);
-    case 'fling':
-      tone(a, 260 * v, t, 0.26, 0.11 * near, 'sine', 560);
-      return noise(a, t, 0.42, 0.17 * near, 2400, 600);
+    case 'ring':
+      noise(a, t, 0.18, 0.08 * near, 1200, 4200);
+      return [N.d5, N.a5, N.d6].forEach((f, i) => tone(a, f, t + i * 0.055, 0.42, 0.11 * near));
+    case 'goal':
+      noise(a, t, 0.5, 0.1 * near, 900, 5200);
+      return [N.d5, N.g5, N.a5, N.d6].forEach((f, i) => tone(a, f, t + i * 0.09, i === 3 ? 1.4 : 0.5, 0.13 * near, 'triangle'));
+    case 'put':
+      tone(a, 330 * v, t, 0.1, 0.12 * near, 'triangle', 220);
+      return tone(a, 660 * v, t + 0.05, 0.16, 0.07 * near, 'sine');
+    case 'take':
+      return tone(a, 420 * v, t, 0.16, 0.1 * near, 'triangle', 160);
     case 'start':
       return [N.d5, N.a5].forEach((f, i) => tone(a, f, t + i * 0.1, 0.35, 0.1 * near));
     case 'bell':

@@ -37,8 +37,6 @@ export const RULES = {
   mounts: {
     eggTasks: { fox_celestial: 20, lion_snow: 25, tiger_royal: 30, dragon_sky: 50, koi_sky: 20 } as Record<string, number>,
     growHours: [12, 80],
-    /** Months of the calendar in which the snow lion is sold. The town's own seasons are far from the real ones: its winter would come in September. */
-    winterMonths: [12, 1, 2] as readonly number[],
     /**
      * What each can do. dashes: slides in a row before waiting; leap: height of the jump, as a share added; ice: seconds it
      * can run past the shore on its own ice; reach and high: how far past the shore and how high it flies; rise: tiles a
@@ -77,10 +75,17 @@ export const RULES = {
     tokens: { finish: 3, silver: 3, gold: 4 },
   },
   /**
-   * The grappling hook: how far a hold can be (and how near, on the ground), how much in front of the view (radians), the
-   * flight of the claw (seconds), the pull (tiles a second), how high over the hold it brings, the throw (ahead, up).
+   * Courses built by the players: how many pieces besides the start, how many rings (least, most), how high one can build
+   * and how far past the shore, the size of a ring and of the start. Tokens (inside the daily cap): to who finishes one for
+   * the first time, to who beats the time of the builder, to the builder for each new spirit that finishes it.
    */
-  hook: { reach: 12, near: 2, aim: 0.62, claw: 0.13, speed: 14, over: 1, throw: [9, 8.4], restMs: 180 },
+  courses: {
+    pieces: 40, rings: [3, 15] as readonly number[], high: 14, over: 6, ring: 1.3, pad: 1.3,
+    sampleMs: 250, minMs: 1000, maxMs: 240_000, board: 5, traces: 1,
+    tokens: { finish: 1, beat: 1, builder: 1 },
+    /** News on the island for a course built again: once in this time. */
+    newsMs: 86_400_000,
+  },
   /**
    * Duels between two walking spirits (no Ki, no gear: everyone fights with the same numbers). Times in milliseconds,
    * distances in tiles, `push` and `lift` in tiles a second. Falling off the island loses the round at once.
