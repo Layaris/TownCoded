@@ -101,7 +101,7 @@ const BASE_ITEMS: readonly Item[] = [
   { id: 'cloud_nimbus', slot: 'mount', price: 0, minLevel: 0, found: true, name: T('Flying cloud', 'Nuvola volante'), tradable: false, color: '#fff1c9' },
   // Mounts come as an egg (RULES.mounts): prices of the first four chosen by the owner; the koi only from fishing on foot.
   { id: 'fox_celestial', slot: 'mount', price: 15000, minLevel: 0, name: T('Giant celestial fox', 'Volpe celeste gigante'), tradable: false, color: '#f08a35' },
-  { id: 'lion_snow', slot: 'mount', price: 20000, minLevel: 0, season: 'yuki', name: T('Snow lion', 'Leone delle nevi'), tradable: false, color: '#3fb4c4' },
+  { id: 'lion_snow', slot: 'mount', price: 20000, minLevel: 0, season: 'yuki', name: T('Snow lion', 'Leone delle nevi'), tradable: false, color: '#b9c1d0' },
   { id: 'tiger_royal', slot: 'mount', price: 25000, minLevel: 0, name: T('Majestic tiger', 'Tigre maestosa'), tradable: false, color: '#f0962e' },
   { id: 'dragon_sky', slot: 'mount', price: 50000, minLevel: 0, name: T('Sky dragon', 'Drago del cielo'), tradable: false, color: '#2a9d9a' },
   { id: 'koi_sky', slot: 'mount', price: 0, minLevel: 0, found: true, name: T('Flying koi', 'Koi volante'), tradable: false, color: '#e8482f' },
