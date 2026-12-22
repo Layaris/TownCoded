@@ -56,6 +56,7 @@ export class World extends DurableObject<Env> {
         this.send(`o:${o}`, JSON.stringify(news));
       });
     },
+    homes: (i) => this.engine.homesOn(i),
     walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some(outside),
     master: (i, handle, at) => this.send(`i:${i}`, JSON.stringify({ type: 'walk', handle, at })),
     practiced: (o, level, won) => {

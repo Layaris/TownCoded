@@ -8,6 +8,15 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Duels: aura, shots, quicker pace** (2026-12-22, owner's request). No migration (next free: take it from main). (1) Rules in `combat.ts`, numbers in
+  `RULES.fight` (`aura`, `bolt`, `blast`, `lunge`, `flowMs`, `backSpeed`, `pace`): moves `aura`/`relax` (energy fills while held, a blow puts it out),
+  `bolt`, `gather`/`blast`. Shots live in `Combat.fly()`: they bend a little towards the other one (`bend()`, the same sum on the page), hit, are blocked,
+  sent back by a perfect guard, slid past, jumped over (`top`), burst on each other and stop at trees and at homes really built (`wallsOf()`, plots from
+  `homesOn()`). Only where `CombatDoors.ranged` is set: duels yes, king of the hill no. A quick blow from a little too far runs up (`rush`), a blow that lands frees
+  the hands. Each fighter starts with `aura.start` energy. (2) Page: `three/AuraFx.tsx` (flame on a sheet that faces the camera, ball in the hands, shots, burst, run-up),
+  `auraSfx.ts` (all synthesised; the hum lasts as long as the aura), poses in `fightPose.ts`, keys E/U and F/I, wheel button, RB and RT on the pad, two touch
+  buttons. (3) `Sparring` uses all of it by level (`shoot`). Same strength for all. The key help is shown once more (`tc_fight_keys2`). Tuned with simulated
+  duels only, never tried by two real people. Tests: `pvp.test.ts`, `allenamento.test.ts`.
 - **Light of the AIs, music that changes, champion of the month** (2026-12-22, owner's request, last group of "isola viva"). **Migration 72** (next free: 73): tables
   `isle_months` (points of the games by month) and `statues` (winner of each month with the look of that day). (1) Light: `three/workLight.ts` (where the lights are, who
   feels them: tested in Node) and `WorkLight.tsx` (one draw call for pools, sparks and the lanterns in the great tree). Numbers in `RULES.light`; off in runs, duels, games,

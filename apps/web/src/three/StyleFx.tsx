@@ -291,7 +291,7 @@ export function BeadHalo({ handle }: { handle: string }) {
     root.current.rotation.y = seat.yaw;
     const act = acts.get(handle)?.m;
     const s = seen.current;
-    const awake = act === 'charge' || act === 'guard' || act === 'special';
+    const awake = act === 'charge' || act === 'guard' || act === 'special' || act === 'aura' || act === 'gather';
     s.k += ((awake ? 1 : 0) - s.k) * Math.min(1, dt * 12);
     s.guard += ((act === 'guard' ? 1 : 0) - s.guard) * Math.min(1, dt * 14);
     root.current.visible = s.k > 0.02;
@@ -302,7 +302,7 @@ export function BeadHalo({ handle }: { handle: string }) {
         const act = acts.get(handle);
         const { k, guard } = seen.current;
         const t = clock.t;
-        const full = act?.m === 'charge' ? Math.min(1, (t - act.at) / 1.15) : 0;
+        const full = act?.m === 'charge' || act?.m === 'aura' ? Math.min(1, (t - act.at) / 1.15) : 0;
         const a = (i / 16) * TAU + t * (2.4 + full * 9);
         const r = 1.05 - full * 0.25;
         // Around the waist, or upright in front as a shield.

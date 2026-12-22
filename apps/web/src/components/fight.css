@@ -61,6 +61,11 @@
 .walk-hud .fight-hit { right:16px; bottom:calc(max(34px,env(safe-area-inset-bottom)) + 74px); color:#173541; background:#ffdb93; }
 .walk-hud .fight-guard { right:88px; bottom:calc(max(34px,env(safe-area-inset-bottom)) + 74px); }
 .walk-hud .fight-special { right:88px; bottom:max(34px,env(safe-area-inset-bottom)); background:linear-gradient(0deg,var(--ki) var(--full),#102f3fee var(--full)); }
+.walk-hud .fight-aura { right:160px; bottom:max(34px,env(safe-area-inset-bottom)); }
+.walk-hud .fight-shot { right:160px; bottom:calc(max(34px,env(safe-area-inset-bottom)) + 74px); }
+.walk-hud .fight-aura:active { color:#fff; background:var(--ki); box-shadow:0 0 0 3px #fff6d8,0 0 24px 6px var(--ki); }
+.fight-shot[data-big=true] { box-shadow:0 0 0 2px var(--ki),0 0 14px var(--ki); }
+.fight-shot[data-empty=true] { opacity:.45; }
 .fight-special[data-ready=true] { animation:fight-ready .6s ease-in-out infinite alternate; }
 @keyframes fight-ready { from { box-shadow:0 0 0 3px #fff6d8,0 0 8px var(--ki); } to { box-shadow:0 0 0 5px #fff6d8,0 0 28px 6px var(--ki); } }
 .walk-hud[data-fight=true] :is(.walk-low,.walk-cloud,.walk-door,.walk-full) { display:none; }
@@ -120,9 +125,12 @@
   /* Quiet like the buttons of the walk: see-through, names only with the help. */
   .walk-hud[data-help] .fight-button small { display:block; }
   .walk-hud .fight-hit { background:#ffdb93b8; box-shadow:none; }
-  .walk-hud .fight-guard { background:#102f3f73; border-color:#ffda9959; box-shadow:none; }
+  .walk-hud :is(.fight-guard,.fight-aura,.fight-shot) { background:#102f3f73; border-color:#ffda9959; box-shadow:none; }
   .walk-hud .fight-special { background:linear-gradient(0deg,var(--ki) var(--full),#102f3f73 var(--full)); }
   .walk-hud :is(.fight-hit,.fight-guard):active { background:#ffdb93; color:#173541; }
+  .walk-hud .fight-shot[data-big=true] { box-shadow:0 0 0 2px var(--ki),0 0 14px var(--ki); }
+  .walk-hud .fight-aura:active { background:var(--ki); box-shadow:0 0 0 3px #fff6d8,0 0 24px 6px var(--ki); }
+  .walk-hud .fight-shot:active { background:#ffdb93; color:#173541; }
   .fight-near kbd, .fight-legend .fight-mouse { display:none; }
   .fight-legend .fight-touch { display:inline; }
   .fight-legend { bottom:auto; top:31%; max-width:calc(100vw - 24px); font-size:13px; }
@@ -134,6 +142,8 @@
   .walk-hud[data-fight=true] .walk-jump svg { width:22px; height:22px; }
   .walk-hud .fight-guard { right:calc(var(--r) + 78px); bottom:calc(var(--b) + 72px); width:62px; height:62px; }
   .walk-hud .fight-special { right:calc(var(--r) + 6px); bottom:calc(var(--b) + 97px); width:62px; height:62px; }
+  .walk-hud .fight-aura { right:calc(var(--r) + 147px); bottom:calc(var(--b) + 70px); width:60px; height:60px; }
+  .walk-hud .fight-shot { right:calc(var(--r) + 80px); bottom:calc(var(--b) + 142px); width:60px; height:60px; }
 }
 @media (max-width:760px) {
   .walk-hud .fight-bars { top:calc(max(12px,env(safe-area-inset-top)) + 54px); width:calc(100vw - 20px); gap:4px 8px; }

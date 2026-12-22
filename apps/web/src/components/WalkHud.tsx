@@ -373,8 +373,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     if (!onTop) return;
     let seen = false;
     try {
-      seen = !!localStorage.getItem('tc_fight_keys');
-      localStorage.setItem('tc_fight_keys', '1');
+      seen = !!localStorage.getItem('tc_fight_keys2');
+      localStorage.setItem('tc_fight_keys2', '1');
     } catch {
       // private window: shown every time
     }
@@ -634,6 +634,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         onMouseDown={(e) => {
           // A finger also sends these, after it has gone.
           if (!byMouse.current) return;
+          // The wheel shoots here: no scrolling by itself.
+          if (combat && e.button === 1) e.preventDefault();
           if (combat) fightClick(e.button, true);
         }}
         onPointerDown={(e) => {
