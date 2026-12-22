@@ -1,4 +1,4 @@
-import { Fight, RULES, Sparring, masterOf, readMove, type FightAsk, type FightMessage, type PracticeLevel, type Side, type StrollStep } from '@towncoded/shared';
+import { FIGHT_CLASSES, Fight, RULES, Sparring, masterOf, readMove, readPick, type FightAsk, type FightClass, type FightClassNews, type FightMessage, type PracticeLevel, type Side, type StrollStep } from '@towncoded/shared';
 import type { Contender } from './engine/fights.js';
 import { GameError } from './engine/types.js';
 
@@ -100,7 +100,7 @@ export class FightHall {
     const owners: [number, number] = [a.from.ownerId, a.to.ownerId];
     const live: Live = {
       owners,
-      fight: new Fight(a.id, a.from.island, a.from.rings, a.from, a.to, now, (f, e) => this.doors.toIsland(a.from.island, { type: 'fight', f, ...(e ? { e } : {}) }), this.doors.homes(a.from.island)),
+      fight: new Fight(a.id, a.from.island, a.from.rings, a.from, a.to, now, (f, e) => this.doors.toIsland(a.from.island, { type: 'fight', f, ...(e ? { e } : {}) }), this.doors.homes(a.from.island), this.whisper(a.id, owners)),
     };
     this.live.set(a.id, live);
     this.close(a, 'yes');
@@ -119,13 +119,20 @@ export class FightHall {
     const fight = new Fight(id, me.island, me.rings, me, masterOf(level, id), now, (f, e) => {
       if (e) live.practice!.master.hear(e, this.doors.now());
       this.doors.toIsland(me.island, { type: 'fight', f, ...(e ? { e } : {}) });
-    }, this.doors.homes(me.island));
+    }, this.doors.homes(me.island), this.whisper(id, [me.ownerId, NOBODY]));
+    // The master has a secret class too, a different one every time.
+    fight.pick(1, FIGHT_CLASSES[Math.floor(Math.random() * FIGHT_CLASSES.length)]!, now);
     if (spot) for (const p of fight.who) Object.assign(p, spot);
     const live: Live = { fight, owners: [me.ownerId, NOBODY], practice: { level, master: new Sparring(fight, 1, level, now) } };
     this.live.set(id, live);
     fight.arrive(1, now);
     if (this.doors.walking(me.ownerId)) fight.arrive(0, now);
   }
+
+  /** The class of each one is told to its own human only; everybody else learns it from the duel, when it is used. */
+  private whisper = (id: number, owners: [number, number]) => (side: Side, cls: FightClass) => {
+    if (owners[side] !== NOBODY) this.doors.toOwner(owners[side], { type: 'fight_class', id, cls } satisfies FightClassNews);
+  };
 
   /** A walking socket opened: is this human expected somewhere? */
   arrive(ownerId: number): void {
@@ -147,7 +154,12 @@ export class FightHall {
   }
   /** True when the message was a command for a duel. */
   hear(ownerId: number, message: unknown): boolean {
-    const move = readMove(message);
+    const move = readMove(message), cls = move ? null : readPick(message);
+    if (cls) {
+      const at = this.of(ownerId);
+      at?.live.fight.pick(at.side, cls, this.doors.now());
+      return true;
+    }
     if (!move) return false;
     const at = this.of(ownerId);
     if (at) {

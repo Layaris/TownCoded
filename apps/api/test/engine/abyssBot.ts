@@ -53,7 +53,7 @@ export function descend(week: number, party: number, skill: Skill, seed: number,
     for (const e of inbox) {
       if (keep) events.push(e);
       if (e.k === 'foe') kinds.set(e.slot, e.kind);
-      if (e.k === 'zone' && e.by >= HEROES)
+      if (e.k === 'danger' && e.by >= HEROES)
         for (const b of bots) {
           const low = e.shape.s === 'wave' || e.shape.s === 'sweep';
           const way = random() < skill.miss ? 'blind' : low ? 'jump' : random() < skill.parry && !e.stay ? 'parry' : 'flee';
@@ -61,7 +61,7 @@ export function descend(week: number, party: number, skill: Skill, seed: number,
         }
       if (e.k === 'shot' && e.who >= HEROES) for (const b of bots) b.shots.push({ ...e, at: now, way: random() < skill.miss * 1.5 ? 'blind' : random() < 0.35 + skill.parry ? 'guard' : 'slide' });
       if (e.k === 'gone' || e.k === 'shot') for (const b of bots) b.shots = b.shots.filter((o) => o.id !== e.id || (e.k === 'shot' && e.who >= HEROES));
-      if (e.k === 'unzone') for (const b of bots) b.zones = b.zones.filter((z) => z.id !== e.id);
+      if (e.k === 'safe') for (const b of bots) b.zones = b.zones.filter((z) => z.id !== e.id);
       if (e.k === 'hit' && e.who < HEROES) {
         const b = bots[e.who]!;
         if (e.how === 'hit' || e.how === 'block') Object.assign(b, { vx: e.push[0], vz: e.push[1], vy: e.push[2] || b.vy, hurt: e.stun / 1000 });

@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { HEROES, RULES, bend, type Shot } from '@towncoded/shared';
 import { acts, clock, energyOf, onFight, seats, shake, steered } from './fights';
 import { SPECIALS, type Special } from './fightStyles';
+import { PaperSpirit } from './ClassFx';
+import { inAnySmoke } from './skills';
 import { TAU, dot, ease, flatRing, paint, shard, square, thinRing, useOwn, type Vec } from './fightShapes';
 import { auraVoice, energySound, type AuraVoice } from '../auraSfx';
 import { aside, hearing } from './walkers';
@@ -347,10 +349,26 @@ export function Shots({ calm, pit = false }: { calm: boolean; pit?: boolean }) {
   }), []);
   // The one that nobody told the end of.
   useFrame(() => {
-    const old = (s: InAir) => clock.t - s.born > 2.4;
+    const old = (s: InAir) => clock.t - s.born > (s.blow === 'paper' ? 3.4 : 2.4);
     if (here.current.some(old)) setList((l) => l.filter((s) => !old(s)));
   });
-  return <>{list.map((s) => <Flying key={s.key} shot={s} calm={calm} />)}</>;
+  return <>{list.map((s) => s.blow === 'paper' ? <Paper key={s.key} shot={s} /> : <Flying key={s.key} shot={s} calm={calm} />)}</>;
+}
+
+/** Moves a shot by `step` seconds. Whoever is in the smoke is not followed. */
+function fly(s: { x: number; z: number; dx: number; dz: number }, shot: InAir, step: number) {
+  const to = shot.to ? seats.get(shot.to) : null;
+  if (to && !inAnySmoke(to)) [s.dx, s.dz] = bend(s, to, RULES.fight[shot.blow].turn * step);
+  s.x += s.dx * shot.speed * step;
+  s.z += s.dz * shot.speed * step;
+}
+function Paper({ shot }: { shot: InAir }) {
+  const at = useRef({ x: shot.x, z: shot.z, dx: shot.dx, dz: shot.dz, t: 0 });
+  useFrame((_, dt) => {
+    fly(at.current, shot, Math.min(dt, 0.1) * clock.scale);
+    at.current.t = clock.t - shot.born;
+  }, -1);
+  return <PaperSpirit at={() => at.current} />;
 }
 
 const SPRAY = 12;
@@ -372,10 +390,7 @@ function Flying({ shot, calm }: { shot: InAir; calm: boolean }) {
   useFrame(({ camera }, dt) => {
     const s = at.current, t = clock.t - shot.born;
     const step = Math.min(dt, 0.1) * clock.scale;
-    const to = shot.to ? seats.get(shot.to) : null;
-    if (to) [s.dx, s.dz] = bend(s, to, RULES.fight[shot.blow].turn * step);
-    s.x += s.dx * shot.speed * step;
-    s.z += s.dz * shot.speed * step;
+    fly(s, shot, step);
     if (!root.current || !turn.current) return;
     root.current.position.set(s.x, s.y, s.z);
     turn.current.rotation.y = Math.atan2(s.dx, s.dz);

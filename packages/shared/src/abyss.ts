@@ -187,8 +187,8 @@ export type ZoneLook = 'fire' | 'slam' | 'slash' | 'water' | 'web' | 'wind' | 's
 export type AbyssEvent =
   | BlowEvent
   /** Danger: it lands in `ms`, and stays `stay` more. The same id again: it is over. */
-  | { k: 'zone'; id: number; by: number; shape: ZoneShape; look: ZoneLook; ms: number; stay: number }
-  | { k: 'unzone'; id: number }
+  | { k: 'danger'; id: number; by: number; shape: ZoneShape; look: ZoneLook; ms: number; stay: number }
+  | { k: 'safe'; id: number }
   | { k: 'foe'; slot: number; kind: FoeKind; x: number; z: number; hp: number; max: number; /** Copies the look of this player (the bakeneko). */ like?: number; /** The real one among the copies. */ real?: true }
   | { k: 'dead'; slot: number; /** It burst, it fell. */ how: 'hit' | 'burst' | 'fall' | 'gone' }
   | { k: 'hp'; slot: number; hp: number }

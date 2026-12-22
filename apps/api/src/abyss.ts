@@ -1,6 +1,6 @@
 import {
-  AbyssRun, HEROES, RULES, readAbyss, readMove,
-  type AbyssCall, type AbyssEvent, type AbyssMessage, type AbyssPrize, type AbyssView, type StrollStep,
+  AbyssRun, HEROES, RULES, readAbyss, readMove, readPick,
+  type AbyssCall, type AbyssEvent, type AbyssMessage, type AbyssPrize, type AbyssView, type FightClass, type StrollStep,
 } from '@towncoded/shared';
 import type { Contender } from './engine/fights.js';
 import { GameError } from './engine/types.js';
@@ -28,6 +28,7 @@ export interface AbyssDoors {
 /** Players waiting at the gate. The first one decides when to go. */
 interface Party {
   id: number;
+  cls: Map<number, FightClass>;
   island: number;
   hard: boolean;
   who: Contender[];
@@ -92,7 +93,14 @@ export class AbyssHall {
       this.flush(at.d);
       return true;
     }
-    if (!said) return false;
+    if (!said) {
+      // At the gate, the class of the duels is chosen too: here everybody of the group sees it.
+      const cls = readPick(message), p = cls && this.partyOf(ownerId);
+      if (!p) return false;
+      p.cls.set(ownerId, cls);
+      this.tellParty(p);
+      return true;
+    }
     try {
       if (said.word === 'open' || said.word === 'open-hard') this.open(ownerId, said.word === 'open-hard');
       else if (said.word === 'join') this.join(ownerId, said.id ?? 0);
@@ -134,7 +142,7 @@ export class AbyssHall {
   private open(ownerId: number, hard: boolean) {
     this.quit(ownerId);
     const c = this.ready(ownerId, hard);
-    const p: Party = { id: ++this.serial, island: c.island, hard, who: [c], until: this.doors.now() + R.gatherMs };
+    const p: Party = { id: ++this.serial, cls: new Map(), island: c.island, hard, who: [c], until: this.doors.now() + R.gatherMs };
     this.parties.set(p.id, p);
     this.tellParty(p);
   }
@@ -169,7 +177,7 @@ export class AbyssHall {
     const left = Math.max(0, p.until - this.doors.now());
     const v: AbyssView = {
       id: p.id, week: this.doors.week(), hard: p.hard, phase: 'gather', left, floor: 0, foes: 0, gone: [], fires: [], lamp: null, ms: 0,
-      who: p.who.map(({ handle, name, aura, style }) => ({ handle, name, aura, style, hp: RULES.fight.hp, max: RULES.fight.hp, ki: 0, state: 'up' as const, lifts: R.down.lifts, charm: false, ofuda: [], picked: false })),
+      who: p.who.map(({ ownerId, handle, name, aura, style }) => ({ handle, name, aura, style, cls: p.cls.get(ownerId), hp: RULES.fight.hp, max: RULES.fight.hp, ki: 0, state: 'up' as const, lifts: R.down.lifts, charm: false, ofuda: [], picked: false })),
     };
     p.who.forEach((c, me) => this.doors.toWalker(c.ownerId, { type: 'abyss', me, v }));
     this.doors.toIsland(p.island, this.call(p));
@@ -194,7 +202,7 @@ export class AbyssHall {
     this.close(p);
     const now = this.doors.now(), week = this.doors.week(), owners = p.who.map((c) => c.ownerId);
     const d: Descent = { id: p.id, week, hard: p.hard, owners, rows: this.doors.start(owners, p.hard), batch: [], dirty: true, fresh: true, placed: 0, last: new Map(), over: 0, run: null! };
-    d.run = new AbyssRun(week, p.hard, p.who, now, {
+    d.run = new AbyssRun(week, p.hard, p.who.map((c) => ({ ...c, cls: p.cls.get(c.ownerId) ?? 'samurai' })), now, {
       say: (e) => void d.batch.push(e),
       changed: () => (d.dirty = true),
       cleared: (floor) => {

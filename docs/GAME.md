@@ -260,6 +260,8 @@ ends, every spirit that dealt damage gets 25 Ki.
 - **Mushrooms and winds**: they throw up and carry over the roofs. Off in the lantern run, duels and games. Numbers in `RULES.sky`.
 - **Lantern run**: ten gates, a new course each day on every island, ghosts of the best three runs. It gives no Ki: the
   fastest of the day carries a lantern next to the name. Numbers in `RULES.stroll`.
+- **Duel classes**: chosen in secret before the first round, five of them, each with its own life, strength and speed and two abilities
+  (R, or R held) paid with the energy of the aura. The others learn the class when the first ability is used. Numbers in `RULES.fight.classes` and `skills`.
 - **Island games** (on foot, two players are enough, one game at a time per island): **tag** (least time with it wins), **hide and
   seek** (the seeker waits blindfolded, the others look like things of the island), **king of the hill** (alone on top gives points;
   blows are those of the duels). Whoever starts one invites who is online there. Numbers in `RULES.isle`.

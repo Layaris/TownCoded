@@ -1,0 +1,82 @@
+.skill-icon { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.walk-hud .class-pick { width:min(860px,calc(100% - 28px)); max-height:calc(100dvh - 90px); overflow:auto; padding:18px 22px; text-align:left; border-color:#ffda99; }
+.class-head { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.class-pick h2 { margin:0; font-size:28px; }
+.class-pick p { margin:2px 0 0; font-size:14px; line-height:1.35; }
+.class-time { flex:none; min-width:62px; padding:3px 8px; white-space:nowrap; text-align:center; font:400 28px/1.25 var(--shout); font-variant-numeric:tabular-nums; color:#ffd667; border:2px solid #ffda99; border-radius:13px; }
+.class-time[data-last=true] { color:#ff9b86; border-color:#ff9b86; }
+.class-row { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin:16px 0 12px; }
+.walk-hud .class-row button { display:block; min-width:0; padding:0; overflow:hidden; color:#fff6d8; background:#17394a; border:2px solid #ffffff26; border-bottom:4px solid var(--cls); border-radius:16px; box-shadow:none; opacity:1; transition:transform .15s,background-color .15s; }
+.class-row img { display:block; width:100%; height:clamp(74px,22dvh,170px); object-fit:cover; object-position:50% 18%; }
+.class-row b { display:block; padding:6px 2px 7px; text-align:center; font-size:16px; line-height:1.2; }
+.walk-hud .class-row button:not(:disabled):hover { background:#24506a; }
+.walk-hud .class-row button[aria-pressed=true] { color:#173541; background:#ffdb93; border-color:#ffdb93; transform:translateY(-5px); box-shadow:0 8px 22px #0008; }
+.class-pick[data-done=true] .class-row button[aria-pressed=false] { opacity:.35; }
+.walk-hud .class-body { display:flex; flex-wrap:wrap; gap:6px 18px; margin:0 0 10px; padding:0; list-style:none; font-size:14px; }
+.walk-hud .class-body li { display:block; white-space:nowrap; }
+.class-body [data-sign=up] b { color:#9ff0a0; }
+.class-body [data-sign=down] b { color:#ffb09c; }
+.walk-hud .class-skills { display:grid; grid-template-columns:1fr 1fr; gap:10px 22px; margin:0; padding:0; list-style:none; }
+.walk-hud .class-skills li { display:grid; grid-template-columns:42px 1fr; gap:11px; align-items:start; min-height:78px; font-size:15px; }
+.class-skills li > i { width:42px; height:42px; display:grid; place-content:center; color:#132b38; background:var(--cls); border-radius:50%; }
+.class-skills svg { width:26px; height:26px; }
+.class-skills kbd { margin-left:3px; padding:1px 8px; color:#173541; background:#ffdb93; border-radius:6px; font:inherit; font-size:12px; font-weight:750; white-space:nowrap; }
+.class-skills small { opacity:.8; white-space:nowrap; }
+.class-skills :is(.fight-touch,.fight-pad) { display:none; }
+.class-foot { display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:46px; margin-top:8px; font-size:14px; }
+.walk-hud .class-foot button { padding-inline:30px; }
+
+.class-badge { flex:none; width:26px; height:26px; display:inline-grid; place-content:center; color:#132b38; background:var(--cls,#d9d2bd); border:2px solid #fff0cb; border-radius:50%; font:400 14px/1 var(--shout); text-shadow:none; }
+.class-badge svg { width:17px; height:17px; stroke-width:2.2; }
+.fight-name { display:inline-flex; align-items:center; gap:7px; min-width:0; }
+.fight-half[data-side=right] .fight-name { flex-direction:row-reverse; }
+.skill-meter { position:absolute; top:-4px; right:-68px; display:flex; gap:6px; }
+.fight-kis { position:relative; width:74%; }
+.fight-half[data-side=right] .fight-kis { margin-left:26%; }
+.fight-kis .fight-ki { width:100%; margin-left:0; }
+.skill-meter i { position:relative; width:27px; height:27px; display:grid; place-content:center; overflow:hidden; color:#fff6d8; background:#0c2339c9; border:1.5px solid #fff0cb66; border-radius:50%; opacity:.75; }
+.skill-meter i::before { content:''; position:absolute; inset:auto 0 0; height:calc(100% - var(--rest)); background:var(--cls); opacity:.35; }
+.skill-meter i[data-on=true] { color:#132b38; background:var(--cls); border-color:#fff6d8; opacity:1; }
+.skill-meter svg { position:relative; width:18px; height:18px; stroke-width:2; }
+
+.walk-hud .fight-skill { right:232px; bottom:calc(max(34px,env(safe-area-inset-bottom)) + 74px); overflow:visible; color:#fff6d8; background:linear-gradient(0deg,color-mix(in srgb,var(--cls) 45%,#102f3f) calc(100% - var(--rest)),#102f3fd0 calc(100% - var(--rest))); }
+.walk-hud .fight-skill[data-on=true] { color:#132b38; background:var(--cls); box-shadow:0 0 0 2px #fff6d8,0 0 14px var(--cls); }
+.fight-skill em { position:absolute; top:-7px; right:-7px; width:27px; height:27px; display:grid; place-content:center; color:#fff6d8; background:#102f3fe6; border:1.5px solid #fff6d899; border-radius:50%; }
+.fight-skill em[data-on=true] { color:#132b38; background:var(--cls); border-color:#fff6d8; }
+.fight-skill em svg { width:17px; height:17px; }
+html[data-pad] .class-skills .fight-pad { display:inline; }
+html[data-pad] .class-skills :is(.fight-mouse,.fight-touch) { display:none; }
+
+@media (any-pointer:coarse) {
+  .walk-hud .fight-skill { right:calc(var(--r) + 150px); bottom:calc(var(--b) + 140px); width:60px; height:60px; }
+  html:not([data-pad]) .class-skills .fight-mouse { display:none; }
+  html:not([data-pad]) .class-skills .fight-touch { display:inline; }
+}
+@media (max-width:640px) {
+  .walk-hud .class-pick { width:calc(100% - 20px); padding:15px 13px; }
+  .class-pick h2 { font-size:23px; }
+  .class-row { gap:6px; margin:13px 0 11px; }
+  .class-row img { height:88px; }
+  .class-row b { font-size:12px; letter-spacing:-.02em; }
+  .walk-hud .class-skills { grid-template-columns:1fr; gap:6px; }
+  .class-skills li { font-size:14px; min-height:84px; }
+  .class-foot { flex-direction:column-reverse; gap:7px; text-align:center; }
+  .walk-hud .class-foot button { width:100%; }
+  .class-badge { width:23px; height:23px; }
+  .skill-meter { right:-56px; gap:3px; }
+  .skill-meter i { width:24px; height:24px; }
+}
+/* A phone on its side: the pictures shrink, everything stays on one screen. */
+@media (max-height:500px) {
+  .walk-hud .class-pick { max-height:calc(100dvh - 16px); padding:9px 16px; }
+  .class-pick h2 { font-size:20px; }
+  .class-row { margin:7px 0; }
+  .class-row img { height:64px; }
+  .class-row b { padding:3px; font-size:13px; }
+  .class-skills li { min-height:62px; font-size:13px; }
+  .class-pick p { font-size:12.5px; }
+}
+.walk-hud .class-pick li b { float:none; }
+/* While choosing there is nothing to walk with. */
+.walk-hud[data-fight]:has(.class-pick) :is(.walk-thumb,.walk-jump,.walk-slide,.walk-gest,.walk-toss) { display:none; }
+.walk-card .class-was { display:flex; align-items:center; justify-content:center; gap:8px; margin:8px 0; }

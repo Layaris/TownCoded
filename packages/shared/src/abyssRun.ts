@@ -1,8 +1,9 @@
 import { FOE_POSES, FOE_SLOTS, HEROES, OFUDA, abyssLand, abyssWeek, type AbyssEvent, type AbyssPhase, type AbyssView, type AbyssWord, type FloorPlan, type FoeAt, type FoeKind, type FoePose, type HeroState, type Ofuda, type ZoneShape, type WeekPlan, type ZoneLook } from './abyss.js';
 import { bossBrain, bossFloor, bossStruck } from './abyssBoss.js';
 import { BRAINS, FLOOR_SCRIPTS } from './abyssFoes.js';
-import { Combat, believable, fighter, rested, type Blow, type Fighter, type FightMove, type FighterInfo, type Harm } from './combat.js';
+import { Combat, believable, fighter, rested, type Blow, type BlowEvent, type Fighter, type FightMove, type FighterInfo, type Harm } from './combat.js';
 import { type StrollStep } from './stroll.js';
+import { bodyOf } from './classes.js';
 import { RULES } from './rules.js';
 
 /**
@@ -165,7 +166,7 @@ export class AbyssRun {
     this.now = this.last = now;
     this.who = Array.from({ length: HEROES + FOE_SLOTS }, (_, i) => fighter(infos[i] ?? NOBODY, now));
     this.heroes = infos.map((_, i) => ({ f: this.who[i]!, state: 'up', max: RULES.fight.hp, downAt: 0, lifted: 0, lifts: A.down.lifts, charm: infos.length === 1, ofuda: [], picked: false, safe: 0, shell: false, left: false, trail: 0, moveCode: 0, yaw: Math.PI }));
-    for (const h of this.heroes) h.f.ki = RULES.fight.aura.start;
+    for (const [i, h] of this.heroes.entries()) Object.assign(h.f, { ki: RULES.fight.aura.start, own: infos[i]!.cls ?? null, shown: true });
   }
 
   // -------------------------------------------------------------------------
@@ -210,7 +211,8 @@ export class AbyssRun {
   prey(f: Foe): number | null {
     let best: number | null = null, least = Infinity;
     for (const i of this.up()) {
-      const far = this.far(f, i) - (f.mind.prey === i ? 2 : 0);
+      // Who stands in smoke is not seen from far.
+      const real = this.far(f, i), far = real - (f.mind.prey === i ? 2 : 0) + (real > 1.6 && this.combat.veiled(this.who[i]!) ? 50 : 0);
       if (far < least) [best, least] = [i, far];
     }
     if (best != null) f.mind.prey = best;
@@ -234,13 +236,13 @@ export class AbyssRun {
     const id = ++this.serial, wait = ms / this.pace, stay = more.stay ?? (shape.s === 'wave' ? ((shape.max - shape.r) / shape.speed) * 1000 : 0);
     const low = more.low ?? (shape.s === 'wave' || shape.s === 'sweep' ? 0.42 : 2.4);
     this.zones.push({ id, by: by.slot, shape, look, at: this.now + wait, end: this.now + wait + stay, every: more.every ?? 1e9, harm: { push: 6, lift: 1.6, stun: 380, ...harm }, low, next: new Map(), then: more.then, tied: more.tied ?? true });
-    this.say({ k: 'zone', id, by: by.slot, shape, look, ms: Math.round(wait), stay: Math.round(stay) });
+    this.say({ k: 'danger', id, by: by.slot, shape, look, ms: Math.round(wait), stay: Math.round(stay) });
     return id;
   }
   unzone(id: number) {
     if (!this.zones.some((z) => z.id === id)) return;
     this.zones = this.zones.filter((z) => z.id !== id);
-    this.say({ k: 'unzone', id });
+    this.say({ k: 'safe', id });
   }
   /** The dangers of a foe that have not landed yet go with it. */
   hush(f: Foe, all = false) {
@@ -355,7 +357,8 @@ export class AbyssRun {
       ranged: true,
       place: { land: (x, z) => this.land(x, z), walls: at.posts },
       plays: (i) => (i < HEROES ? this.heroes[i]?.state === 'up' : !!this.foes[i - HEROES] && !this.foes[i - HEROES]!.veiled),
-      foe: (a, b) => a < HEROES !== b < HEROES,
+      friends: (a, b) => a < HEROES === b < HEROES,
+      most: (i) => this.heroes[i]?.max ?? RULES.fight.hp,
       reach: (a, b, blow) => b < HEROES || !this.foes[b - HEROES]!.high || blow === 'special' || blow === 'bolt' || blow === 'blast',
       weigh: (side, by, blow, damage) => (side < HEROES ? this.weighHero(side, by, blow, damage) : this.weigh(this.foes[side - HEROES]!, by, blow, damage)),
       ko: (side, by) => (side < HEROES ? this.fallen(side) : this.foes[side - HEROES] && this.slain(this.foes[side - HEROES]!, by)),
@@ -425,7 +428,7 @@ export class AbyssRun {
     // A new floor: the first step says where it stands, near the start.
     if (p.seen > now) p.seen = now - 900;
     if (h.state !== 'up' || (this.phase !== 'play' && this.phase !== 'ready')) return void (p.seen = now);
-    if (!believable(p, at, now, RULES.fight.pace * (h.ofuda.includes('wind') ? 1.1 : 1) + (this.wet > now ? 0.4 : 0))) return;
+    if (!believable(p, at, now, RULES.fight.pace * bodyOf(p.own).pace * (h.ofuda.includes('wind') ? 1.1 : 1) + (this.wet > now ? 0.4 : 0))) return;
     Object.assign(p, { x: at[0] / 100, z: at[1] / 100, y: at[2] / 100, seen: now });
     h.yaw = at[3] / 100;
     h.moveCode = at[4] ?? 0;
@@ -480,7 +483,7 @@ export class AbyssRun {
   // Blows
 
   /** Everything `Combat` says goes out; foes react to what reaches them. */
-  private heard(e: Extract<AbyssEvent, { k: 'move' | 'hit' | 'miss' | 'shot' | 'gone' | 'glow' | 'warp' }>) {
+  private heard(e: BlowEvent) {
     if (e.k === 'glow' && this.plan.curse === 'veil') {
       // The energy comes back slowly this week.
       const p = this.who[e.who]!;
@@ -505,7 +508,7 @@ export class AbyssRun {
     }
     if (e.k === 'move' && e.m === 'dodge' && this.heroes[e.who]?.ofuda.includes('trail')) this.heroes[e.who]!.trail = this.now + 620;
   }
-  private struck(f: Foe, e: Extract<AbyssEvent, { k: 'hit' }>) {
+  private struck(f: Foe, e: Extract<BlowEvent, { k: 'hit' }>) {
     const by = this.heroes[e.by];
     if (e.how === 'hit' && by) {
       if (by.ofuda.includes('spark')) by.f.ki = Math.min(RULES.fight.ki, by.f.ki + e.damage * RULES.fight.kiGive * 0.5);
@@ -824,7 +827,7 @@ export class AbyssRun {
       if (h.trail < this.now || Math.floor(this.now / 130) === Math.floor((this.now - dt * 1000) / 130)) continue;
       const id = ++this.serial, shape: ZoneShape = { s: 'disc', x: cent(h.f.x), z: cent(h.f.z), r: 0.75 };
       this.zones.push({ id, by: i, shape, look: 'fire', at: this.now, end: this.now + 2400, every: 450, harm: { damage: 4, push: 0, lift: 0, stun: 0 }, low: 1, next: new Map(), tied: false });
-      this.say({ k: 'zone', id, by: i, shape, look: 'fire', ms: 0, stay: 2400 });
+      this.say({ k: 'danger', id, by: i, shape, look: 'fire', ms: 0, stay: 2400 });
     }
     const l = this.lamp, fires = this.map.fires;
     if (l && fires) {
@@ -874,7 +877,7 @@ export class AbyssRun {
   view(now: number): AbyssView {
     return {
       id: 0, week: this.plan.week, hard: this.hard, phase: this.phase, left: Number.isFinite(this.until) ? Math.max(0, Math.round(this.until - now)) : 0, floor: this.floor + 1,
-      who: this.heroes.map((h) => ({ handle: h.f.handle, name: h.f.name, aura: h.f.aura, style: h.f.style, hp: Math.max(0, Math.round(h.f.hp)), max: h.max, ki: Math.floor(h.f.ki), state: h.state, lifts: h.lifts, charm: h.charm, ofuda: [...h.ofuda], picked: h.picked })),
+      who: this.heroes.map((h) => ({ handle: h.f.handle, name: h.f.name, aura: h.f.aura, style: h.f.style, cls: h.f.own ?? undefined, hp: Math.max(0, Math.round(h.f.hp)), max: h.max, ki: Math.floor(h.f.ki), state: h.state, lifts: h.lifts, charm: h.charm, ofuda: [...h.ofuda], picked: h.picked })),
       foes: this.toCome + this.standing().length, gone: [...this.gone], fires: [...this.fires], lamp: this.lamp && { x: cent(this.lamp.x), z: cent(this.lamp.z), by: this.lamp.by },
       ...(this.phase === 'pick' ? { offer: this.offer } : {}), ms: Math.round(this.played), ...(this.end ? { end: this.end } : {}),
     };

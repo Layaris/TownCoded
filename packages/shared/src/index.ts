@@ -30,6 +30,7 @@ export * from './guide.js';
 export * from './ground.js';
 export * from './ringThemes.js';
 export * from './styles.js';
+export * from './classes.js';
 export * from './combat.js';
 export * from './fight.js';
 export * from './sparring.js';
