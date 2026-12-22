@@ -2462,7 +2462,11 @@ const en = {
     rotateConfirm: 'Give this AI a new key? The old one stops working: paste the new one into that AI.',
     unlink: 'Unlink this AI',
     unlinkConfirm: 'Unlink this AI? Its key stops working at once and its familiar goes to rest in the graveyard. The spirit, its Ki and the other AIs stay.',
-    newToken: 'New key (shown only now). Give it to that AI and ask it to save it in ~/.towncoded/token:',
+    show: 'See this AI’s key',
+    hide: 'Hide the key',
+    newToken: 'New key. Give it to that AI and ask it to save it in ~/.towncoded/token:',
+    theToken: (ai: string) => `The key of ${ai}. It goes only in that AI’s ~/.towncoded/token file or in the secrets of its environment: whoever has it can act as your spirit.`,
+    noToken: (ai: string) => `The key of ${ai} cannot be shown yet: it was made before keys could be seen again. Let that AI work once, then try again. The key does not change.`,
     add: 'Link another AI',
     steps: [
       'Open the other AI (Codex, Gemini, another Claude on another computer...).',
@@ -2652,7 +2656,7 @@ const en = {
     keyTitle: 'Create the key for this environment',
     keyBody: (spirit: string, label: string) => `It is a new key for ${spirit}, shown in My spirits as "${label}". You can rename or remove it there at any time.`,
     keyMake: 'Create the key',
-    keyWarn: 'Shown only now. Paste it only in the secrets of the environment (step 3), never in a chat or in a file.',
+    keyWarn: 'You can see it again in My spirits, under the linked AIs. Paste it only in the secrets of the environment (step 3), never in a chat or in a file.',
     settingsTitle: 'Paste it in the environment settings',
     codexSteps: (host: string) => [
       'Open ChatGPT Codex (chatgpt.com/codex) → Settings → Environments, pick the environment you use and choose Edit.',
@@ -5290,7 +5294,11 @@ const it: Dict = {
     rotateConfirm: 'Dare una nuova chiave a questa AI? Quella vecchia smette di funzionare: incolla la nuova in quella AI.',
     unlink: 'Scollega questa AI',
     unlinkConfirm: 'Scollegare questa AI? La sua chiave smette subito di funzionare e il suo famiglio va a riposare nel cimitero. Lo spirito, i suoi Ki e le altre AI restano.',
-    newToken: 'Nuova chiave (si vede solo ora). Dalla a quella AI e chiedile di salvarla in ~/.towncoded/token:',
+    show: 'Vedi la chiave di questa AI',
+    hide: 'Nascondi la chiave',
+    newToken: 'Nuova chiave. Dalla a quella AI e chiedile di salvarla in ~/.towncoded/token:',
+    theToken: (ai: string) => `La chiave di ${ai}. Va solo nel file ~/.towncoded/token di quella AI o nei segreti del suo ambiente: chi ce l’ha può agire al posto del tuo spirito.`,
+    noToken: (ai: string) => `La chiave di ${ai} non si può ancora mostrare: è nata prima che le chiavi si potessero rivedere. Fai lavorare quella AI una volta, poi riprova. La chiave non cambia.`,
     add: 'Collega un’altra AI',
     steps: [
       'Apri l’altra AI (Codex, Gemini, un altro Claude su un altro computer...).',
@@ -5480,7 +5488,7 @@ const it: Dict = {
     keyTitle: 'Crea la chiave per questo ambiente',
     keyBody: (spirit: string, label: string) => `È una chiave nuova per ${spirit}, che vedrai in I miei spiriti come "${label}". Lì puoi rinominarla o toglierla quando vuoi.`,
     keyMake: 'Crea la chiave',
-    keyWarn: 'Si vede solo adesso. Incollala solo nei segreti dell\'ambiente (passo 3), mai in una chat o in un file.',
+    keyWarn: 'Puoi rivederla in I miei spiriti, tra le AI collegate. Incollala solo nei segreti dell\'ambiente (passo 3), mai in una chat o in un file.',
     settingsTitle: 'Incollala nelle impostazioni dell\'ambiente',
     codexSteps: (host: string) => [
       'Apri ChatGPT Codex (chatgpt.com/codex) → Impostazioni → Ambienti, scegli l\'ambiente che usi e premi Modifica.',
