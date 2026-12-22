@@ -8,6 +8,9 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Island column on a computer** (2026-12-22, owner's screenshot). No migration. `.side` scrolls whole (its second panel had its own scroll and squeezed the
+  first one out of the page), 330px wide from 1280px on; under 420px of width the ring vote shows one theme per line (`ring-vote.css`). Checked at 1440, 1000 and
+  390 px, light and dark.
 - **Pets and familiars with bones** (2026-12-22, owner's report: they hopped on the spot like statues). No migration, no new files to download.
   (1) `apps/web/src/three/petRig.ts` recognises the pieces of the 21 animals (by name, by node, or by where they are) and gives each a bone: legs, head,
   eyes, ears, tail in two parts, wings. One skinned mesh and one shared material each, so the draw calls do not change. (2) `petMotion.ts` moves them: the speed is

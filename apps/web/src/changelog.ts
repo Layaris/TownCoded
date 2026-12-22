@@ -21,6 +21,18 @@ export const CHANGELOG: readonly Release[] = [
     it: { title: 'Il leone delle nevi, tutto l’anno', items: ['Il leone delle nevi ora è sempre in vendita nel negozio, non solo d’inverno.', 'Ha anche la schiena più lunga e le zampe di dietro più forti.'] },
   },
   {
+    id: '2026-12-22-voto-anello-pc',
+    date: '2026-12-22',
+    en: {
+      title: 'The ring vote, readable on a computer',
+      items: ['The column next to the island is wider and scrolls whole: the four themes stand one under the other, none of them cut off any more.'],
+    },
+    it: {
+      title: 'Il voto dell’anello, leggibile anche da computer',
+      items: ['La colonna accanto all’isola è più larga e scorre tutta: i quattro temi stanno uno sotto l’altro e nessuno viene più tagliato.'],
+    },
+  },
+  {
     id: '2026-12-22-animali-vivi',
     date: '2026-12-22',
     en: {
