@@ -117,6 +117,8 @@ import {
   COLLECTION_BY_ID,
   type GraveyardView,
   isFullMoon,
+  surpriseOf,
+  type Surprise,
 } from '@towncoded/shared';
 import { migrate, type Row, type SqlValue, type Storage } from './db.js';
 import { isPushEndpoint } from '../push.js';
@@ -269,6 +271,11 @@ export abstract class EngineCore {
 
   // ---------------------------------------------------------------------------
   // Ledger: every movement of Ki is a block in a hash chain.
+
+  /** How much today's surprise (or that of the day of `at`) multiplies an activity: 1 on any other day. */
+  protected surprise(what: Surprise, at = this.now()): number {
+    return surpriseOf(dayKey(at, this.tz)) === what ? RULES.surpriseTimes : 1;
+  }
 
   protected transfer(kind: string, from: Account, to: Account, amount: number, memo = ''): number {
     amount = Math.floor(amount);

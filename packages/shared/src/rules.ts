@@ -146,6 +146,14 @@ export const RULES = {
   /** "Most beautiful home of the week": one vote per human per week, winner per island needs at least this many. */
   homeContestMinVotes: 2,
 
+  /** The surprise of the day: a little-used activity (guide.ts) pays this many times over until midnight. */
+  surpriseTimes: 2,
+  /**
+   * Tips: at most one every `gapMinutes`; the same one rests `restDays` more each time and stops after `maxShown`. An activity left
+   * alone for `idleDays` can be suggested again. The island tour gives `stepKi` once per step and a capsule at the end.
+   */
+  guide: { gapMinutes: 120, restDays: 7, maxShown: 3, idleDays: 14, storageLeft: 3, orderPieces: 3, wishlistKi: 1000, stepKi: 10 },
+
   /** First-day path: a few guided steps with a small Ki gift each, only for spirits claimed in the last starterDays. */
   starterDays: 14,
   // One building point per finished task, plus up to two for sustained sessions.

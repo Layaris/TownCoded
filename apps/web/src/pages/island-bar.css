@@ -1,0 +1,91 @@
+/* The island's top bar, its name with what is happening now, and the bar at the bottom left. One line each. */
+.diorama-look { --bar:54px; }
+.diorama-look .topnav.with-hud {
+  display:flex; flex-wrap:nowrap; gap:14px; height:calc(var(--bar) + var(--sat)); padding:var(--sat) max(18px,var(--sar)) 0 max(22px,var(--sal));
+}
+.diorama-look .topnav.with-hud .island-brand img { height:32px; }
+.diorama-look .topnav.with-hud .hud-scroller { grid-column:auto; grid-row:auto; flex:1; }
+.diorama-look .topnav.with-hud .hud-inline { gap:2px; padding:0; }
+.diorama-look .topnav.with-hud .hud-pill {
+  position:relative; flex:none; gap:7px; min-height:38px; padding:0 11px; color:var(--text); background:none; border:0; border-radius:10px;
+  font:inherit; font-size:14px; font-weight:700; white-space:nowrap; text-decoration:none; cursor:pointer;
+}
+.diorama-look .topnav.with-hud .hud-pill .game-icon { width:21px; height:21px; }
+.diorama-look .topnav.with-hud .hud-pill:is(:hover,[aria-expanded=true]) { background:var(--bg-2); }
+.hud-pill .dot { position:absolute; top:7px; left:27px; width:9px; height:9px; border-radius:50%; background:#d8466b; box-shadow:0 0 0 2px var(--panel-solid); }
+.diorama-look .topnav.with-hud .hud-today { gap:8px; }
+.hud-today b { padding:1px 7px; color:#3b2a16; background:#ffd27a; border-radius:7px; font-size:13px; }
+.diorama-look .topnav.with-hud .island-nav-actions { margin-left:auto; }
+.diorama-look .topnav.with-hud :is(.island-chat-trigger,.nav-menu-btn) { height:38px; min-height:38px; padding:0 13px; border-radius:10px; font-size:14px; font-weight:750; }
+
+.diorama-look .topnav.with-hud .nav-menu { grid-template-columns:1fr 1fr; gap:2px; width:min(400px,calc(100vw - 20px)); max-height:calc(100dvh - 74px - var(--sat) - var(--sab)); overflow-y:auto; border-radius:14px; }
+.nav-menu-places, .nav-menu-settings { grid-column:1/-1; display:grid; grid-template-columns:1fr 1fr; gap:2px; }
+.nav-menu-places { padding-bottom:6px; margin-bottom:4px; border-bottom:1px solid var(--line); }
+.nav-menu-settings { padding-top:6px; margin-top:4px; border-top:1px solid var(--line); }
+.diorama-look .nav-menu :is(a,button,label) { min-height:42px; }
+.diorama-look .nav-menu :is(a,.nav-menu-places button,.nav-menu-settings button,label) { display:flex; align-items:center; gap:9px; padding:0 11px; color:var(--text); background:none; border:0; border-radius:9px; font:inherit; font-size:14px; text-align:left; cursor:pointer; }
+.diorama-look .topnav.with-hud .nav-menu .nav-menu-tutorial { color:var(--text) !important; }
+.diorama-look .nav-menu :is(a,button,label):hover { background:var(--bg-2); }
+.diorama-look .nav-menu .game-icon, .nav-menu-moon { width:20px; height:20px; text-align:center; line-height:20px; }
+.nav-menu [role=switch]::after { content:''; flex:none; width:32px; height:18px; margin-left:auto; border-radius:999px; background:radial-gradient(circle at 9px 9px,#fff 6px,transparent 6.6px) var(--faint); }
+.nav-menu [role=switch][aria-checked=true]::after { background:radial-gradient(circle at 23px 9px,#fff 6px,transparent 6.6px) #397259; }
+.nav-menu select { margin-left:auto; max-width:92px; padding:4px; color:inherit; background:var(--bg-2); border:1px solid var(--line); border-radius:7px; font:inherit; font-size:13px; }
+.diorama-look .nav-menu .langswitch { grid-column:1/-1; justify-self:start; margin:4px 8px; }
+.diorama-look .nav-menu .langswitch button { min-height:34px; }
+
+.diorama-look .world-canvas, .diorama-look .side { top:calc(var(--bar) + var(--sat)); }
+.diorama-heading { top:calc(var(--bar) + 18px + var(--sat)); left:44px; }
+.diorama-heading h1 { font-size:clamp(28px,3vw,42px); letter-spacing:-.03em; }
+.island-now { display:flex; flex-wrap:wrap; align-items:center; gap:2px 14px; margin-top:4px; font-size:13px; color:#fdecd6; }
+.island-now > * { display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:0; color:inherit; background:none; border:0; font:inherit; text-shadow:0 1px 6px #1d2a45; }
+.island-now button { pointer-events:auto; cursor:pointer; }
+.island-now button:hover { text-decoration:underline; text-underline-offset:4px; }
+.island-now button:focus-visible { outline:2px solid #ffe0a6; outline-offset:2px; border-radius:6px; }
+.island-now button > span { display:inline-flex; align-items:center; gap:4px; }
+.island-now .live-dot { display:block; }
+.island-now .game-icon { width:17px; height:17px; }
+
+.diorama-look .side .panel:first-child { padding-top:12px; }
+.diorama-look .side .island-head h2 { font-size:18px; }
+.diorama-look .side .btn { padding:6px 12px; font-size:13px; border-width:1px; box-shadow:none; }
+.diorama-look .side .btn .game-icon { width:19px; height:19px; }
+
+.diorama-look .islands-bar { left:36px; bottom:41px; flex-wrap:nowrap; gap:2px; max-width:min(560px,46vw); padding:4px; overflow-x:auto; scrollbar-width:none; color:#ffedd8; background:#2e3f56e6; border:1px solid #fbedc84d; border-radius:15px; box-shadow:none; font-size:12px; }
+.islands-bar :is(button,a), .islands-bar a.active { flex:none; display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 10px; color:#fff0dc; background:none; border:0; border-radius:9px; font:inherit; font-size:12px; font-weight:750; line-height:1; white-space:nowrap; cursor:pointer; }
+.islands-bar :is(button,a):hover { background:#ffffff1f; }
+.islands-bar a.active { color:#2b4254; background:#fbecd7; }
+.islands-bar .game-icon { width:17px; height:17px; }
+.islands-bar .chip { flex:none; align-self:center; font-size:12px; }
+.at-work { width:7px; height:7px; border-radius:50%; background:#8fe0b6; }
+:root[data-theme=dark] .diorama-look .islands-bar { color:#ffedd8; background:#2e3f56e6; border-color:#fbedc84d; }
+
+@media (max-width:1180px) { .diorama-look .topnav.with-hud .hud-pill.wide { display:none; } }
+@media (max-width:900px) { .diorama-look .topnav.with-hud .hud-pill.lbl { display:none; } .diorama-look .side { top:auto; } }
+/* A narrow window: the island panel folds like on a phone, and its title is already on the button. */
+@media (min-width:721px) and (max-width:900px) {
+  .diorama-look .side { left:36px; right:auto; bottom:41px; width:auto; }
+  .diorama-look .side.open { width:340px; }
+  .diorama-look .side:not(.open) .island-panel-body { display:none; }
+  .diorama-look .side:not(.open) .panel { padding:4px; }
+  .world-page.diorama-look .islands-bar { left:262px; right:auto; max-width:calc(100vw - 420px); }
+  .diorama-look:has(.side.open) .islands-bar { display:none; }
+}
+@media (max-width:900px) { .diorama-look .side .island-head h2, body:has(.diorama-look) .daily-fab .daily-fab-text { display:none; } }
+@media (max-width:760px) { .diorama-heading { left:24px; } }
+@media (max-width:720px) {
+  .diorama-look { --bar:56px; }
+  .diorama-look .topnav.with-hud { gap:6px; padding-inline:max(10px,var(--sal)) max(8px,var(--sar)); }
+  .diorama-look .topnav.with-hud .hud-pill { min-height:44px; padding:0 8px; gap:6px; }
+  .diorama-look .topnav.with-hud .hud-pill .lbl { display:none; }
+  .hud-pill .dot { top:9px; left:23px; }
+  .diorama-look .topnav.with-hud :is(.island-chat-trigger,.nav-menu-btn) { width:44px; height:44px; min-height:44px; padding:0; justify-content:center; }
+  .diorama-look .diorama-heading { top:calc(var(--bar) + 14px + var(--sat)); right:20px; }
+  .diorama-look .side:not(.open) .panel:first-child { padding:8px; }
+  .diorama-look .topnav.with-hud .hud-shop { display:none; }
+  .diorama-heading h1 { font-size:28px; }
+  .island-now { font-size:12.5px; gap:0 12px; }
+  .island-now > * { min-height:34px; }
+  .island-now .season { display:none; }
+  .diorama-look .selected-card { top:calc(var(--bar) + 6px + var(--sat)); }
+  body:has(.diorama-look) .island-chat-dock { top:calc(62px + var(--sat)); height:min(540px,calc(100dvh - 76px - var(--sat) - var(--sab))); }
+}

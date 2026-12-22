@@ -1,0 +1,25 @@
+/* Tips, the surprise of the day and the words of the island tour. */
+.tip-card {
+  position:fixed; z-index:62; left:50%; bottom:calc(92px + var(--sab)); transform:translateX(-50%);
+  display:grid; grid-template-columns:auto 1fr auto; gap:12px; align-items:start; width:min(430px,calc(100vw - 20px));
+  padding:14px 12px 12px 14px; color:#fff3dc; background:#17303df7; border:1px solid #ffda9966; border-radius:16px; box-shadow:0 12px 34px #0a162680;
+  animation:tip-in .28s ease-out both;
+}
+@keyframes tip-in { from { opacity:0; transform:translate(-50%,14px); } }
+.tip-card > p { grid-column:1/-1; }
+.tip-card b { display:block; font-size:16px; line-height:1.25; }
+.tip-card p { margin:4px 0 0; font-size:14px; line-height:1.45; color:#e4e2d6; }
+.tip-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; margin-top:10px; }
+.tip-card button { font:inherit; cursor:pointer; border:0; }
+.tip-go { min-height:38px; padding:0 16px; font-weight:750; color:#173541; background:#ffdb93; border-radius:10px; }
+.tip-off { min-height:38px; padding:0 2px; font-size:13px; color:#c8d3d0; background:none; text-decoration:underline; text-underline-offset:3px; }
+.tip-close { width:36px; height:36px; margin:-6px -4px 0 0; color:#e4e2d6; background:none; border-radius:50%; }
+.tip-card button:focus-visible { outline:2px solid #ffe282; outline-offset:2px; }
+@media (hover:hover) { .tip-go:hover { background:#ffe7b5; } .tip-close:hover { background:#ffffff1c; } }
+@media (max-width:720px) { .tip-card { bottom:calc(82px + var(--sab)); } }
+@media (prefers-reduced-motion:reduce) { .tip-card { animation:none; } }
+
+.surprise { display:grid; grid-template-columns:auto 1fr auto; gap:4px 12px; align-items:center; padding:12px; color:#3b2a16; background:#ffe3a6; border-radius:14px; }
+.surprise p { margin:2px 0 0; font-size:13px; line-height:1.4; }
+.surprise .game-icon { width:34px; height:34px; }
+@media (max-width:480px) { .surprise .btn { grid-column:2; justify-self:start; } }

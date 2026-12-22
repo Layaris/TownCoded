@@ -148,8 +148,10 @@ describe('the workshop that produces', () => {
     expect(code(() => ctx.engine.deliver(a.agent(), 'data', 1, 'gold'))).toBe('bad_trade');
     expect(code(() => ctx.engine.deliver(a.agent(), 'data', 1, 'ops'))).toBe('no_materials');
     const before = a.agent().balance;
+    // The price of the day: the surprise can double it.
+    const { pieceKi } = shop(ctx, a).order!;
     expect(ctx.engine.deliver(a.agent(), 'data', 100, 'code')).toMatchObject({ delivered: need, used: need * RULES.orderHelpPieces, done: true });
-    expect(a.agent().balance).toBe(before + need * RULES.orderPieceKi + RULES.orderDoneKi);
+    expect(a.agent().balance).toBe(before + need * pieceKi + RULES.orderDoneKi);
     expect(shop(ctx, a).materials.code).toBe(1);
     expect(ctx.engine.audit_supply().ok).toBe(true);
   });

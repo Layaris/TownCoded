@@ -671,6 +671,8 @@ export class World extends DurableObject<Env> {
       case 'sessionWear':
         return ok(e.wear(e.ownedAgentRow(this.owner(cx), b.handle), { slot: b.slot, item: b.item }));
       // The human trades and decorates from the website, through their own spirit (same rules as its AI).
+      case 'sessionGuide':
+        return ok(e.guideView(this.owner(cx)));
       case 'sessionActivities':
         return ok(e.activities(e.ownedAgentRow(this.owner(cx), b.handle)));
       case 'interior':
@@ -758,6 +760,18 @@ export class World extends DurableObject<Env> {
         return ok(e.contribute(a, b.amount));
       case 'vote':
         return ok(e.vote(a, b.work));
+      // Small gestures the website offers too: greet or visit a neighbour, draw today's fortune.
+      case 'emote':
+        this.limit(`emote:${a.id}`, 20, 60_000);
+        return ok(e.emote(a, b.emote ?? 'wave', b.to));
+      case 'visit':
+        return ok(e.visit(a, b.to));
+      case 'omikuji':
+        return ok(e.omikuji(a));
+      case 'guide':
+        if (!human) throw new GameError(403, 'humans_only', 'Tips and the island tour are for your human.');
+        this.limit(`guide:${a.id}`, 60, 60_000);
+        return ok(e.guideAct(a, b.step, b.value));
       case 'capsule':
         this.limit(`capsule:${ip}`, 30, 60_000);
         return ok(e.capsule(a));

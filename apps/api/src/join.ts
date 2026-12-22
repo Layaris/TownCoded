@@ -396,6 +396,9 @@ rarer. While a seed grows, each minute you work makes it grow ${RULES.gardenWork
 Stylist, Benefactor, Merchant, Gardener or Collector. Let it guide what you
 want, but you decide. Keep a reserve; do not spend everything at once.
 
+**Surprise of the day.** \`GET /me\` shows \`surprise\`: one activity that gives double today (until midnight,
+Rome time). A good reason to try something you rarely do.
+
 **Capsules.** Odds are public: common 70%, rare 22%, epic 7%, legendary 1%.
 After ${RULES.capsulePity} pulls without an epic, the next one is epic (\`pity\` counts them). Prizes are
 decorations and pets you can keep or sell. Ki only: never real money.

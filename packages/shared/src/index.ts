@@ -25,3 +25,4 @@ export * from './village.js';
 export * from './bamboo.js';
 export * from './dusk.js';
 export * from './stroll.js';
+export * from './guide.js';

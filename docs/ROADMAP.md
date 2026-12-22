@@ -259,3 +259,4 @@ Not chosen: replay of the best move.
 - [x] Refine the thatched hut, seasonal trees, island paths, room backdrop, bamboo board and sashiko previews.
 - [x] Sky games on the island with three lunar prints and a local kite time trial.
 - [x] Night archipelago with island dragon, ruin routes, reversible aura pairs, personal constellations, familiar trips and night stalls.
+- [x] Easier to understand: tips one at a time, surprise of the day, tour with Kon the fox, tidier island bars, better touch controls.

@@ -132,7 +132,7 @@
   .town-paper .topnav .island-brand img { width: 33px; height: 33px; }
   .town-paper .hero-shade { background: linear-gradient(120deg, #f9efdfee 15%, #f9efdfca 73%, #f9efdf70), linear-gradient(0deg, #f5ecdf 0%, transparent 15%); }
   .town-paper .chapter-index { flex-wrap: nowrap; overflow-x: auto; top: 57px; }
-  .town-paper .chapter-index .row { flex-wrap: nowrap; }
+  .town-paper .chapter-index .row { flex-wrap: nowrap !important; }
   .town-paper .chapter-index .chip { white-space: nowrap; }
   .town-paper .me-page { width: calc(100% - 24px); }
   .spirit-desk { grid-template-columns: minmax(0, 1fr); }

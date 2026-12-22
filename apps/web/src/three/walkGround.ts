@@ -59,7 +59,7 @@ export function landUnder(world: WorldSnapshot): (x: number, z: number) => boole
 /** Places that open something when the spirit stands near them. */
 export interface Door {
   id: string;
-  kind: 'home' | 'games' | 'fish';
+  kind: 'home' | 'games' | 'fish' | 'omikuji';
   /** Whose home it is. */
   handle?: string;
   x: number;
@@ -71,7 +71,7 @@ export interface Door {
 const SHORE = { x: Math.sin(0.57) * 16.4 - 1.6, z: Math.cos(0.57) * 16.4 + 0.9 };
 
 export function doorsOf(world: WorldSnapshot): Door[] {
-  const doors: Door[] = [{ id: 'fish', kind: 'fish', ...SHORE, r: 1.7 }];
+  const doors: Door[] = [{ id: 'fish', kind: 'fish', ...SHORE, r: 1.7 }, { id: 'omikuji', kind: 'omikuji', x: 0, z: 0, r: 2.1 }];
   for (const p of world.plots) {
     const who = world.agents.find((a) => a.ownerTag === p.ownerTag && a.status !== 'visitor');
     const at = plotToWorld(p.slot, 0, 0.9);
@@ -107,6 +107,11 @@ export interface Steering {
   cloud: boolean;
   /** Told when a slide starts, to show the wait for the next one. */
   onSlide?: () => void;
+  /** Told of each jump and slide, for the first step of the tour. */
+  onMove?: (what: 'jump' | 'slide') => void;
+  /** Where the fox leads the spirit, and whether the spirit has got there. */
+  lead?: { x: number; z: number } | null;
+  onLead?: (near: boolean) => void;
   yaw: number;
   pitch: number;
   distance: number;
@@ -118,7 +123,11 @@ export interface Steering {
   held: boolean;
   run: Run | null;
 }
-export const newSteering = (): Steering => ({ x: 0, y: 0, jump: false, crouch: false, slide: false, lift: false, cloud: false, yaw: 0, pitch: 0.36, distance: 8, looked: 0, warp: null, held: false, run: null });
+/** How far the view stands from the spirit: it starts wide, with the island around, and the human can come closer. */
+export const VIEW = { start: 14, min: 4, max: 24 };
+export const zoomView = (s: Steering, by: number) => void (s.distance = Math.max(VIEW.min, Math.min(VIEW.max, s.distance * by)));
+
+export const newSteering = (): Steering => ({ x: 0, y: 0, jump: false, crouch: false, slide: false, lift: false, cloud: false, yaw: 0, pitch: 0.42, distance: VIEW.start, looked: 0, warp: null, held: false, run: null });
 
 /** Where a run starts: a few steps before the first gate, coming from the centre side, off anything solid. */
 export function startOf(gates: Gate[], solids: Solid[]): { x: number; z: number; yaw: number } {

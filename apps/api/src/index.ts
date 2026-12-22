@@ -331,6 +331,7 @@ v1.get('/session/admin/sessions', (c) => call(c, 'adminSessions', {}, { token: n
 v1.post('/session/admin/close-sessions', (c) => call(c, 'adminCloseSessions', body(c), { token: null }));
 v1.post('/session/recovery/new', (c) => call(c, 'newRecovery', body(c), { token: null }));
 v1.post('/session/admin/recovery', (c) => call(c, 'adminRecovery', body(c), { token: null }));
+v1.get('/session/guide', (c) => (getCookie(c, SESSION_COOKIE) ? call(c, 'sessionGuide', {}, { token: null }) : c.json(null)));
 v1.get('/session/shop/:handle', (c) => call(c, 'sessionShop', { handle: c.req.param('handle') }, { token: null }));
 v1.post('/session/purchase', (c) => call(c, 'sessionPurchase', body(c), { token: null }));
 v1.post('/session/wear', (c) => call(c, 'sessionWear', body(c), { token: null }));

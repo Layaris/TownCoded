@@ -21,12 +21,14 @@ import { AiKeys } from '../components/AiKeys';
 import { ActivitiesPanel } from '../components/ActivitiesPanel';
 import { InteriorPanel } from '../components/InteriorPanel';
 import { ForgePanel } from '../components/ForgePanel';
-import { DailyMissions } from '../components/DailyMissions';
+import { TipCard, placeHref, useGuide } from '../components/Guide';
+import { DailyMissions, scrollWhenReady } from '../components/DailyMissions';
 import { AdminConsole } from '../components/AdminConsole';
 
 export default function MePage() {
   const { t, lang } = useLang();
   const [session, setSession] = useState<SessionInfo | null | undefined>(undefined);
+  const tools = useGuide(!!session);
   const [cfg, setCfg] = useState<ClientConfig | null>(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -144,7 +146,7 @@ export default function MePage() {
         </p>
       )}
       {session.agents.length > 1 && <MergePanel agents={session.agents} onDone={load} />}
-      {session.agents.length === 0 && <Inbox config={cfg} notifyTasks={session.notifyTasks} prefs={session.notifyPrefs} />}
+      {session.agents.length === 0 && <Inbox tools={tools} config={cfg} notifyTasks={session.notifyTasks} prefs={session.notifyPrefs} />}
       {session.following.length > 0 && (
         <div className="panel card" style={{ marginBottom: 16 }}>
           <h3 style={{ marginTop: 0 }}>⭐ {t.social.following}</h3>
@@ -170,9 +172,14 @@ export default function MePage() {
         {session.agents[0] && <AwaySummary handle={session.agents[0].handle} />}
         {session.agents.map((a, i) => (
           <AgentCard session={session} key={a.handle} agent={a} onChange={load} gift={i === 0} plotIsland={session.plot?.island ?? null}
-            inbox={i === 0 ? <Inbox config={cfg} notifyTasks={session.notifyTasks} prefs={session.notifyPrefs} /> : null} />
+            inbox={i === 0 ? <Inbox tools={tools} config={cfg} notifyTasks={session.notifyTasks} prefs={session.notifyPrefs} /> : null} />
         ))}
       </div>
+      <TipCard tools={tools} onGo={(place) => {
+        const to = placeHref(place, session.plot?.island ?? null);
+        if (to.startsWith('/me#')) location.hash = to.slice(3);
+        else navigate(to);
+      }} />
     </div>
   );
 }
@@ -202,6 +209,23 @@ function AgentCard({ session, agent, onChange, gift, inbox, plotIsland = null }:
     else setShowPlot(true);
     requestAnimationFrame(()=>document.getElementById(id+'-'+agent.handle)?.scrollIntoView({block:'start'}));
   }
+
+  // Links from other pages open the right panel: /me#shop, #plot, #forge, #play, #inside.
+  useEffect(() => {
+    if (!gift) return;
+    const open = () => {
+      const id = location.hash.slice(1);
+      if (!['shop', 'plot', 'forge', 'play', 'inside'].includes(id)) return;
+      if (id === 'forge') setShowForge(true);
+      else go(id === 'shop' ? 'home' : id);
+      history.replaceState(null, '', location.pathname);
+      scrollWhenReady(`#${id}-${agent.handle}`);
+    };
+    open();
+    window.addEventListener('hashchange', open);
+    return () => window.removeEventListener('hashchange', open);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const run = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -361,7 +385,7 @@ function AgentCard({ session, agent, onChange, gift, inbox, plotIsland = null }:
           </div>
         )}
         {showInside && <div id={`inside-${agent.handle}`}><InteriorPanel handle={agent.handle} agent={agent} editable onPurchase={onChange} /></div>}
-        {showForge && <ForgePanel handle={agent.handle} onChange={onChange} />}
+        {showForge && <div id={`forge-${agent.handle}`}><ForgePanel handle={agent.handle} onChange={onChange} /></div>}
         <StatsPanel handle={agent.handle} show={showStats} weekTarget={weekTarget} />
         {error && <p className="error">{error}</p>}
       </div>

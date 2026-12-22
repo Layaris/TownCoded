@@ -169,7 +169,7 @@ import {
   type PlotRow,
   type PurchaseResult,
 } from './types.js';
-import { validRuinPath } from '@towncoded/shared';
+import { SURPRISES, surpriseOf, validRuinPath } from '@towncoded/shared';
 import type { DuskState, DuskView } from '@towncoded/shared';
 import { EngineVillage } from './village.js';
 import { chargedCasts } from '@towncoded/shared';
@@ -2465,7 +2465,7 @@ export class EngineGame extends EngineVillage {
       this.run(`INSERT OR IGNORE INTO visited_islands (agent_id, island_id) VALUES (?, ?)`, a.id, plot!.island_id);
       const islands = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM visited_islands WHERE agent_id = ?`, a.id)!.n);
       if (islands >= 3) this.award(a.id, 'traveler', plot!.island_id);
-      this.befriend(a.id, to.id, 2);
+      this.befriend(a.id, to.id, 2 * this.surprise('social'));
       this.event(plot!.island_id, 'visit', a.id, { to: to.handle });
       this.notify(to.owner_id, 'visit', { agent: to.handle, name: to.name, from: a.name });
       this.markDirty(plot!.island_id);
@@ -2672,6 +2672,7 @@ export class EngineGame extends EngineVillage {
       raid: raid ? { yokai: raid.yokai, hp: raid.hp, damage: raid.damage, defeated: raid.defeatedAt != null, endsAt: iso(raid.endsAt) } : null,
       tax: { nextAt: iso(Number(this.meta('next_tax_at'))), rate: RULES.taxRate, min: RULES.taxMinBalance },
       omikuji: { drawnToday: lastVisit === day },
+      surprise: { id: surpriseOf(day), what: SURPRISES[surpriseOf(day)] },
       season: this.seasonView(),
       festival: this.festivalView(),
       badges: this.all<{ badge: string }>(`SELECT badge FROM badges WHERE agent_id = ? ORDER BY at`, a.id).map((b) => b.badge),
@@ -3065,7 +3066,7 @@ export class EngineGame extends EngineVillage {
         if (to!.id === agent.id) fail(400, 'self_greet', 'Greet someone else.');
         this.event(islandId, 'greet', agent.id, { emote: emoteRaw as string, to: to!.handle });
         // Friendship and the greet mission only count once a day per pair, and only between different humans.
-        if (agent.owner_id != null && to!.owner_id !== agent.owner_id && this.befriend(agent.id, to!.id, 1, true)) {
+        if (agent.owner_id != null && to!.owner_id !== agent.owner_id && this.befriend(agent.id, to!.id, this.surprise('social'), true)) {
           this.questEvent(agent.id, 'greet', 1, islandId);
         }
       }
@@ -3092,12 +3093,13 @@ export class EngineGame extends EngineVillage {
         roll -= o.weight;
       }
       this.run(`UPDATE agents SET last_omikuji = ? WHERE id = ?`, day, a.id);
-      if (pick.bonus > 0) this.transfer('omikuji', 'mint', `agent:${a.id}`, pick.bonus, pick.id);
+      const bonus = pick.bonus * this.surprise('omikuji');
+      if (bonus > 0) this.transfer('omikuji', 'mint', `agent:${a.id}`, bonus, pick.id);
       if (pick.id === 'daikichi') {
         this.event(this.islandOfAgent(a), 'omikuji', a.id, { fortune: pick.id });
         this.award(a.id, 'daikichi', this.islandOfAgent(a));
       }
-      return { fortune: pick.id, name: pick.name.en, bonus: pick.bonus };
+      return { fortune: pick.id, name: pick.name.en, bonus };
     });
   }
 
@@ -3136,6 +3138,14 @@ export class EngineGame extends EngineVillage {
   // ---------------------------------------------------------------------------
   // Capsule toys: Ki only, public odds, pity. Prizes are tradable plot items.
 
+  /** The second prize of the surprise of the day: it goes home even when the storage has just filled up. */
+  protected extraPrize(ownerId: number, rarity: string): { item: string; rarity: string } {
+    const pool = ITEMS.filter((i) => i.capsule === rarity && isReleased(i.expansion, this.now()));
+    const item = pool[randomInt(pool.length)]!.id;
+    this.run(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, ?, ?)`, item, ownerId, this.freeSpot(ownerId), this.now());
+    return { item, rarity };
+  }
+
   capsule(agent: AgentRow, free = false) {
     if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     return this.tx(() => {
@@ -3164,6 +3174,8 @@ export class EngineGame extends EngineVillage {
       const spot = this.freeSpot(a.owner_id!);
       this.run(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, ?, ?)`, prize.id, a.owner_id, spot, this.now());
       const inventoryId = this.lastId();
+      // The surprise of the day: the first capsule bought holds a second prize, with its own odds.
+      const extra = !free && used === 0 && this.surprise('capsule') > 1 ? this.extraPrize(a.owner_id!, rollRarity()) : null;
       const islandId = this.islandOfAgent(a);
       if (rarity !== 'common') this.event(islandId, 'capsule', a.id, { item: prize.id, rarity });
       if (lucky) this.award(a.id, 'lucky_capsule', islandId);
@@ -3172,7 +3184,7 @@ export class EngineGame extends EngineVillage {
       this.plotBadges(a, islandId);
       if (spot !== null) this.markDirty(islandId);
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
-      return { item: prize.id, rarity, inventoryId, spot, pity: lucky ? 0 : pity, balance, left: RULES.capsulesPerDay - used - (free ? 0 : 1) };
+      return { item: prize.id, rarity, inventoryId, spot, extra, pity: lucky ? 0 : pity, balance, left: RULES.capsulesPerDay - used - (free ? 0 : 1) };
     });
   }
 
@@ -4417,7 +4429,7 @@ export class EngineGame extends EngineVillage {
       got: o.got,
       done: o.done_at != null,
       mine: Number(mine?.pieces ?? 0),
-      pieceKi: RULES.orderPieceKi,
+      pieceKi: RULES.orderPieceKi * this.surprise('order'),
       doneKi: RULES.orderDoneKi,
       endsAt: weekStartAfter(this.now(), 1, this.tz),
       helpFrom: this.orderHelpFrom(),
@@ -4471,7 +4483,8 @@ export class EngineGame extends EngineVillage {
       );
       this.event(islandId, 'order_delivery', a.id, { pieces: n });
       this.clanBump(a, 'delivered', n);
-      this.transfer('order', 'mint', `agent:${a.id}`, n * RULES.orderPieceKi, `${n} ${trade}`);
+      const ki = n * RULES.orderPieceKi * this.surprise('order');
+      this.transfer('order', 'mint', `agent:${a.id}`, ki, `${n} ${trade}`);
       if (done) {
         for (const d of this.all<{ agent_id: number }>(`SELECT agent_id FROM order_deliveries WHERE island_id = ? AND week = ? AND pieces > 0`, islandId, o.week)) {
           this.transfer('order', 'mint', `agent:${d.agent_id}`, RULES.orderDoneKi, 'island order complete');
@@ -4483,7 +4496,7 @@ export class EngineGame extends EngineVillage {
         });
       }
       this.markDirty(islandId);
-      return { delivered: n, used: n * each, ki: n * RULES.orderPieceKi, done, workshop: this.workshopView(a) };
+      return { delivered: n, used: n * each, ki, done, workshop: this.workshopView(a) };
     });
   }
 
@@ -7859,8 +7872,8 @@ export class EngineGame extends EngineVillage {
   collectExpedition(agent: AgentRow, inventoryRaw: unknown) {
     return this.tx(() => {
       const a = this.claimedAgent(agent);
-      const ex = this.get<{ inventory_id: number; returns_at: number; dest: string }>(
-        `SELECT inventory_id, returns_at, dest FROM expeditions WHERE inventory_id = ? AND owner_id = ?`,
+      const ex = this.get<{ inventory_id: number; started_at: number; returns_at: number; dest: string }>(
+        `SELECT inventory_id, started_at, returns_at, dest FROM expeditions WHERE inventory_id = ? AND owner_id = ?`,
         Number(String(inventoryRaw).replace(/^inv_/, '')),
         a.owner_id,
       );
@@ -7876,7 +7889,7 @@ export class EngineGame extends EngineVillage {
         // The yokai cave: the pet came back with nothing this time.
         this.award(a.id, 'explorer', islandId);
         this.event(islandId, 'expedition_back', a.id, { pet, item: null, dest: ex!.dest });
-        return { pet, destination: ex!.dest, item: null, rarity: null, inventoryId: null, spot: null, empty: true };
+        return { pet, destination: ex!.dest, item: null, rarity: null, inventoryId: null, spot: null, extra: null, empty: true };
       }
       const rarity = rollRarity(dest.odds);
       const pool = ITEMS.filter((i) => i.capsule === rarity && isReleased(i.expansion, this.now()));
@@ -7884,12 +7897,14 @@ export class EngineGame extends EngineVillage {
       const spot = this.freeSpot(a.owner_id!);
       this.run(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, ?, ?)`, prize.id, a.owner_id, spot, this.now());
       const inventoryId = this.lastId();
+      // The surprise of the day counts from the day the pet left, so nobody has to be there when it comes back.
+      const extra = this.surprise('expedition', Number(ex!.started_at)) > 1 ? this.extraPrize(a.owner_id!, rollRarity(dest.odds)) : null;
       this.award(a.id, 'explorer', islandId);
       if (rarity === 'epic' || rarity === 'legendary') this.award(a.id, 'lucky_capsule', islandId);
       this.returnedPet(a.owner_id!, ex!.inventory_id, ex!.dest, prize.id);
       this.event(islandId, 'expedition_back', a.id, { pet, item: prize.id, rarity, dest: ex!.dest });
       this.plotBadges(a, islandId);
-      return { pet, destination: ex!.dest, item: prize.id, rarity, inventoryId, spot, empty: false };
+      return { pet, destination: ex!.dest, item: prize.id, rarity, inventoryId, spot, extra, empty: false };
     });
   }
 

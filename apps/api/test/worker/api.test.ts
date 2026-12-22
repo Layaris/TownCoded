@@ -785,3 +785,28 @@ it('publishes a solved bamboo puzzle and lets the host replay a shorter visit', 
   expect((await act(host,'stitch',stitch)).status).toBe(200);
   expect(await (await req('/api/v1/interior/'+host.handle)).json()).toMatchObject({studio:{stitch,exhibit:{best:2}}});
 });
+
+it('tips and the island tour answer the signed-in human only, and the human can greet, visit and draw the fortune', async () => {
+  const who = await registerAndClaim('Kitsu');
+  const other = await registerAndClaim('Tanuki');
+  const headers = { cookie: who.session, origin: BASE };
+  const act = (body: Record<string, unknown>, h: Record<string, string> = headers) =>
+    req('/api/v1/session/act', { method: 'POST', headers: h, json: { handle: who.handle, ...body } });
+  expect(await (await req('/api/v1/session/guide')).json()).toBeNull();
+  const guide = (await (await req('/api/v1/session/guide', { headers })).json()) as { handle: string; tour: { steps: { id: string }[] } };
+  expect(guide.handle).toBe(who.handle);
+  expect(guide.tour.steps.map((s) => s.id)).toContain('omikuji');
+
+  const agent = await req('/api/v1/act', { method: 'POST', json: { action: 'guide', step: 'off' }, headers: { authorization: `Bearer ${who.token}` } });
+  expect(agent.status).toBe(403);
+  expect((await act({ action: 'guide', step: 'off' }, { cookie: who.session, origin: 'https://evil.example' })).status).toBe(403);
+
+  // A step is paid only after it was done, and once.
+  expect((await act({ action: 'guide', step: 'collect', value: 'omikuji' })).status).toBe(409);
+  expect((await act({ action: 'omikuji' })).status).toBe(200);
+  expect(await (await act({ action: 'guide', step: 'collect', value: 'omikuji' })).json()).toMatchObject({ ki: 10 });
+  expect(await (await act({ action: 'guide', step: 'collect', value: 'omikuji' })).json()).toMatchObject({ ki: 0 });
+  expect((await act({ action: 'emote', emote: 'wave', to: other.handle })).status).toBe(200);
+  expect((await act({ action: 'visit', to: other.handle })).status).toBe(200);
+  expect(await (await act({ action: 'guide', step: 'off' })).json()).toMatchObject({ guide: { off: true, tip: null } });
+});

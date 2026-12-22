@@ -15,6 +15,30 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-kon',
+    date: '2026-12-22',
+    en: {
+      title: 'Kon shows you around',
+      items: [
+        `Press Walk and then “Tour with Kon”: a fox leads you to the places of the island and lets you try them. ${RULES.guide.stepKi} Ki for each stop, a capsule at the end.`,
+        'Surprise of the day: every day a different activity gives double. It is in the bar at the top, with a ×2.',
+        'Tips, one at a time, when something is waiting for you. Turn them off with a tap.',
+        'Tidier bars, and one menu for everything else. Draw your fortune, greet and visit other spirits from the site too.',
+        'Walking starts with a wide view of the island. On phones: a stick under your thumb, bigger buttons, two fingers to zoom.',
+      ],
+    },
+    it: {
+      title: 'Kon ti fa da guida',
+      items: [
+        `Premi Cammina e poi “Giro con Kon”: una volpe ti porta nei posti dell’isola e te li fa provare. ${RULES.guide.stepKi} Ki per ogni tappa, una capsula alla fine.`,
+        'Sorpresa del giorno: ogni giorno un’attività diversa dà il doppio. La trovi nella barra in alto, con un ×2.',
+        'Suggerimenti, uno alla volta, quando qualcosa ti aspetta. Si spengono con un tocco.',
+        'Barre più ordinate e un menu unico per tutto il resto. Peschi la fortuna, saluti e vai a trovare gli altri spiriti anche dal sito.',
+        'La camminata parte con una vista larga dell’isola. Sul telefono: leva sotto il pollice, pulsanti più grandi, due dita per avvicinare la visuale.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-listino',
     date: '2026-12-22',
     en: {

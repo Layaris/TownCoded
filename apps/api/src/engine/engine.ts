@@ -168,16 +168,16 @@ import {
   type PlotRow,
   type PurchaseResult,
 } from './types.js';
-import { EngineGame } from './game.js';
+import { EngineGuide } from './guide.js';
 // Public API kept stable for the rest of the code and the tests.
 export { GameError, rollRarity, blockHash, bracketOrder, trimCounts } from './types.js';
 export type { EngineOptions, PurchaseResult } from './types.js';
 
 /**
- * The engine used by the World object and the tests: the game (EngineGame, game.ts) plus what runs around it, the
+ * The engine used by the World object and the tests: the game (EngineGame, game.ts) and the player guide (guide.ts), plus what runs around it, the
  * schema migrations and one-time data fixes at start-up, the admin actions and the development tools.
  */
-export class Engine extends EngineGame {
+export class Engine extends EngineGuide {
   constructor(storage: Storage, opts: EngineOptions = {}) {
     super(storage, opts);
     migrate(storage);
