@@ -35,7 +35,7 @@ Si misura con `node scripts/island-weight.mjs` (server locale acceso e isola rie
 ## Cosa succede da solo
 
 - **Modelli lontani** (`FarDetail.tsx`): ogni mesh pesante riceve una copia con meno triangoli, usata solo quando i dettagli tolti
-  sarebbero più piccoli di circa un pixel. Non serve fare niente, basta una `Mesh` normale con `position` e `normal` (niente `InstancedMesh`).
+  sarebbero più piccoli di circa un pixel. Più ci si allontana, più le copie sono leggere: ognuna nasce la prima volta che serve. Non serve fare niente, basta una `Mesh` normale con `position` e `normal` (niente `InstancedMesh`).
   I modelli di `scripts/places/` portano già la loro copia leggera nel nodo `from-afar`: la separa `painted()`.
 - **Ritmo dei fotogrammi** (`FramePace.tsx`): il Canvas dell'isola usa `frameloop="never"` ed è `FramePace` a disegnare. Piena fluidità mentre
   si tocca, si cammina o si guarda qualcuno; a riposo 60 al secondo, 30 sul telefono. Una cosa nuova che muove la telecamera da sola va

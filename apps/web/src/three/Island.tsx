@@ -57,7 +57,7 @@ export interface Resident {
   stable?: StableGuest;
 }
 
-import { VillageFair } from './VillageFair';
+import { VillageSquare } from './VillageFair';
 interface IslandProps {
   fair?: import('@towncoded/shared').FairView;
   residents?: Map<string, Resident>;
@@ -107,9 +107,10 @@ export function Island({ fair, residents, ascension, rings = 0, ringThemes, plot
       {detailedGraphics && rings > 0 && <RingGardens rings={rings} themes={ringThemes} season={surface} seed={seed} paved={done.has('stone_paths')} />}
       <group scale={.94+.014*spirit.level}>
         <GreatTree season={surface} night={night} />
-        {spirit.level > 0 && <TreeLights count={spirit.level} color={spirit.color} night={night}/>}
       </group>
-      {fair && <VillageFair trade={spirit.trade} fair={fair} works={done.size} night={night} accent={spirit.color}/>}
+      <SoftGraphic fallback={null}>
+        <VillageSquare trade={spirit.trade} fair={fair} works={done.size} night={night} accent={spirit.color} wishes={spirit.level} treeSize={.94+.014*spirit.level} snowy={surface === 'yuki'} />
+      </SoftGraphic>
       <Scenery season={surface} seed={seed} />
       {plots.map((p) => (
         <Plot
@@ -167,25 +168,6 @@ function EventScene({ event, night, snowy }: { event: IslandEvent; night: number
   );
 }
 
-function TreeLights({count,color,night}:{count:number;color:string;night:number}) {
-  const lights = useRef<THREE.InstancedMesh>(null);
-  useLayoutEffect(()=>{
-    const part = new THREE.Object3D();
-    for(let i=0;i<count;i++){
-      const angle = i * Math.PI * 2 / count;
-      part.position.set(Math.cos(angle)*2.1, 2 + .32*Math.cos(3*angle), Math.sin(angle)*2.1);
-      part.scale.set(.13,.22,.13);
-      part.updateMatrix();
-      lights.current!.setMatrixAt(i,part.matrix);
-    }
-    lights.current!.instanceMatrix.needsUpdate=true;
-    lights.current!.computeBoundingSphere();
-  },[count]);
-  return <instancedMesh args={[undefined,undefined,count]} ref={lights} raycast={()=>{}}>
-    <octahedronGeometry/><meshStandardMaterial color={color} emissive={color} emissiveIntensity={.4+night*1.2}/>
-  </instancedMesh>;
-}
-
 function GreatTree({ season, night }: { season: SeasonTheme; night: number }) {
   const fallback = <Vox original model={`great-tree:${season}`} parts={() => treeParts('sakura', season, 'giant')} position={[0, 0, 0]} />;
   if (!detailedGraphics) return fallback;
@@ -203,18 +185,22 @@ function Scenery({ season, seed }: { season: SeasonTheme; seed: string }) {
   );
 }
 
-// Stagger homes and furniture, with hysteresis at both the distance and viewport boundaries.
+const sight = new THREE.Frustum(), lens = new THREE.Matrix4(), lot = new THREE.Sphere();
+/**
+ * Lots far away, or that cannot be seen at all, are drawn as simple blocks. The whole lot counts and not only its middle: who
+ * walks beside a house has its walls in front of the eyes even when its centre is behind them.
+ */
 function useSimpleDecor(slot: number, enabled: boolean, center: THREE.Vector3, lite:boolean) {
-  const projected=useMemo(()=>new THREE.Vector3(),[]);
   const [simple, setSimple] = useState(enabled);
   const checkAt = useRef(0);
   useFrame(({ camera, clock }) => {
     if (!enabled || clock.elapsedTime < checkAt.current) return;
     const dist = camera.position.distanceToSquared(center);
     checkAt.current = clock.elapsedTime + .44;
-    projected.copy(center).project(camera);
-    const margin=simple?1.62:1.94;
-    const offscreen=Math.abs(projected.x)>margin || Math.abs(projected.y)>margin || Math.abs(projected.z)>1;
+    lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    lot.center.set(center.x, 3, center.z);
+    lot.radius = simple ? 6.6 : 7.6;
+    const offscreen = !sight.setFromProjectionMatrix(lens).intersectsSphere(lot);
     const next = offscreen || dist > (lite ? simple ? 58 : 65 : simple ? 92 : 104) ** 2;
     if (simple !== next) setSimple(next);
   });

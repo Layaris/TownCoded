@@ -185,15 +185,15 @@ def sakura(name, seed=11):
     return m
 
 
-def plaza(name, seed=21):
-    """The great tree of the square. Its crown wears a colour for each season: see PlazaTree.tsx for the names of the layers."""
+def plaza(name, seed=21, season='spring'):
+    """The great tree of the square, one file for each crown (spring flowers, leaves that the game dyes, snow): see PlazaTree.tsx."""
     m = Model(name, fold=(.42, .52, .44), reach=.20)
     for k in ('plaza-crown', 'plaza-blossom', 'plaza-frost'):
         m.materials[k] = dict(rough=.9, metal=0)
     rng = np.random.default_rng(seed)
     b = bark('#bd8a72', '#7a5349', seed)
     trunk = [[.05, -.1, 0], [-.10, .7, .05], [.16, 1.6, .0], [.02, 2.5, -.12], [.18, 3.4, -.05], [.1, 4.4, 0]]
-    m.put(furrowed(dense(tube(trunk, [1.02, .66, .56, .50, .36, .20], 18, 26), .5), seed, .17), b, 'wood', crease=180)
+    m.put(furrowed(dense(tube(trunk, [1.02, .66, .56, .50, .36, .20], 22, 34), .5), seed, .24), b, 'wood', crease=180)
     for i in range(9):
         a = TAU * (i + rng.uniform(-.25, .25)) / 9
         d, e = np.array([np.sin(a), 0, np.cos(a)]), np.array([np.cos(a), 0, -np.sin(a)]) * rng.uniform(-.5, .5)
@@ -202,7 +202,7 @@ def plaza(name, seed=21):
     arms = [([-.0, 1.7, 0], [-1.1, 2.5, .3], [-2.3, 2.95, .5], [-3.3, 3.5, .5]), ([.1, 1.9, 0], [1.3, 2.7, -.1], [2.5, 3.2, -.3], [3.6, 3.75, -.2]), ([.1, 2.3, .1], [.5, 3.0, 1.1], [.9, 3.5, 2.1], [1.0, 3.9, 2.8]),
             ([0, 2.5, -.1], [-.5, 3.2, -1.1], [-.9, 3.8, -2.0], [-1.1, 4.2, -2.8]), ([.1, 3.0, 0], [-.8, 3.9, .5], [-1.6, 4.7, .9], [-1.9, 5.3, 1.1]), ([.1, 3.2, 0], [1.0, 4.1, -.5], [1.7, 4.9, -1.0], [2.0, 5.5, -1.2]), ([.1, 4.0, 0], [.15, 4.9, .1], [.1, 5.9, 0])]
     for k, p in enumerate(arms):
-        m.put(furrowed(tube(p, np.linspace(.36 if k < 4 else .26, .08, len(p)), 9, 16), seed + k, .06), b, 'wood', crease=180)
+        m.put(furrowed(tube(p, np.linspace(.36 if k < 4 else .26, .08, len(p)), 12, 18), seed + k, .13), b, 'wood', crease=180)
         q = np.array(p)
         for s in (-1, 1):  # smaller boughs
             i = len(p) // 2
@@ -226,19 +226,23 @@ def plaza(name, seed=21):
     puffs = [((-3.35, 3.75, .5), (1.45, .80, 1.25)), ((3.65, 4.0, -.2), (1.45, .82, 1.25)), ((1.0, 4.15, 2.75), (1.55, .82, 1.15)), ((-1.1, 4.45, -2.85), (1.6, .85, 1.2)), ((-2.0, 5.5, 1.1), (1.55, .92, 1.35)), ((2.1, 5.7, -1.2), (1.6, .95, 1.4)),
              ((.1, 6.55, .0), (1.9, 1.15, 1.75)), ((-1.0, 4.9, 2.2), (1.15, .68, 1.0)), ((2.3, 4.75, 1.6), (1.25, .72, 1.05)), ((-2.7, 4.65, -1.3), (1.3, .75, 1.1)), ((1.4, 4.7, -2.7), (1.3, .72, 1.05)), ((-4.0, 3.2, 1.3), (.75, .42, .65)), ((4.35, 3.4, .7), (.72, .42, .65))]
     c, r = zip(*puffs)
-    foliage(m, c, r, 3300, .52, '#b75f83', '#ee9fb8', '#ffe4e6', seed, material='plaza-crown', shape='leaf', core_detail=2, spots=[('#fff3ee', .15)], tilt=.6)
-    # Whole flowers, only in spring.
-    V, T, N, d = leaves(c, r, 620, .40, seed + 5, shape='flower', shell=(1.0, 1.09), tilt=.5)
-    heart = d['middle'][:, None]
-    C = np.where(heart, tone('#d6587f'), mix(np.broadcast_to(tone('#ffd0da'), V.shape), np.broadcast_to(tone('#fff7f4'), V.shape), d['chance']))
-    m.bits.append(dict(V=V, T=T, N=N, C=C, material='plaza-blossom', glow=None, ao=.3))
-    # Winter: bare silver boughs of leaves under the snow.
-    from kit import foliage as f
-    f(m, c, r, 1500, .50, '#5d7d84', '#8fb0b2', '#dfeef2', seed + 8, material='plaza-frost', core_detail=2, tilt=.5)
-    since = m.count
-    blanket(m, c, r, seed, thick=.16, detail=3)
-    for bit in m.bits[since:]:
-        bit['material'] = 'plaza-frost'
+    # Leaves of summer and autumn: painted in pink, the game dyes them.
+    if season == 'leaves':
+        foliage(m, c, r, 6000, .33, '#b75f83', '#ee9fb8', '#ffe4e6', seed, material='plaza-crown', shape='oval', core_detail=2, spots=[('#fff3ee', .15)], tilt=.65, skip_below=-.97)
+    # Spring: a cloud of small flowers, and in front of it those that one can count.
+    if season == 'spring':
+        foliage(m, c, r, 5000, .30, '#c9688e', '#f4a3bd', '#ffe3e8', seed + 3, material='plaza-blossom', shape='petal5', core_detail=2, spots=[('#fff6f3', .2), ('#e8799f', .1)], tilt=.8, skip_below=-.97)
+        V, T, N, d = leaves(c, r, 1050, .33, seed + 5, shape='cherry', shell=(1.01, 1.10), tilt=.6, skip_below=-.9)
+        heart = d['middle'][:, None]
+        C = np.where(heart, tone('#d2466f'), mix(np.broadcast_to(tone('#ffc3d2'), V.shape), np.broadcast_to(tone('#fffaf7'), V.shape), d['chance']))
+        m.bits.append(dict(V=V, T=T, N=N, C=C, material='plaza-blossom', glow=None, ao=.3))
+    # Winter: silver leaves under the snow.
+    if season == 'winter':
+        foliage(m, c, r, 3200, .34, '#5d7d84', '#8fb0b2', '#dfeef2', seed + 8, material='plaza-frost', shape='oval', core_detail=2, tilt=.6, skip_below=-.97)
+        since = m.count
+        blanket(m, c, r, seed, thick=.16, detail=3)
+        for bit in m.bits[since:]:
+            bit['material'] = 'plaza-frost'
     return m
 
 
@@ -249,5 +253,7 @@ MODELS = {
     'ambiente/maple_autumn-v3': lambda n: leafy(n, '#9c2c1c', '#e0661f', '#ffc04d', shape='maple', spots=[('#f7a531', .22), ('#c23a22', .18)], count=640, size=.26, seed=3),
     'ambiente/snow_rowan-v2': lambda n: leafy(n, '#1f4a40', '#3d7a5e', '#8dbb92', seed=3, count=900, berries='#e0403a', snow=True),
     'catalogo/sakura_tree-v2': sakura,
-    'ambiente/plaza_sakura-v2': plaza,
+    'ambiente/plaza_sakura-v3': plaza,
+    'ambiente/plaza_leaves': lambda n: plaza(n, season='leaves'),
+    'ambiente/plaza_winter': lambda n: plaza(n, season='winter'),
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { coarsen } from '../src/three/FarDetail';
+import { coarsen, furtherLevel, levelFor, pairDetail } from '../src/three/FarDetail';
 
 const ball = () => {
   const g = new THREE.SphereGeometry(1, 96, 64);
@@ -29,5 +29,29 @@ describe('coarser copy of a far model', () => {
   it('gives up when it would not help', () => {
     expect(coarsen(ball(), .0001)).toBeNull();
     expect(coarsen(new THREE.BoxGeometry(4, 4, 4), .1)).toBeNull();
+  });
+  it('makes coarser and coarser copies, and frees them together', () => {
+    const full = ball(), detail = pairDetail(full, null, .02);
+    for (let i = 0; i < 12; i++) furtherLevel(detail);
+    expect(detail.next).toBe(0);
+    const sizes = detail.levels.map(({ shape }) => shape.index!.count);
+    expect(sizes.length).toBeGreaterThan(2);
+    for (let i = 1; i < sizes.length; i++) expect(sizes[i]!).toBeLessThan(sizes[i - 1]! * .6 + 1);
+    let freed = 0;
+    for (const { shape } of detail.levels) shape.addEventListener('dispose', () => void freed++);
+    const many = detail.levels.length;
+    detail.levels[1]!.shape.dispose();
+    expect(freed).toBe(many);
+  });
+  it('never draws details lost that are wider than two pixels', () => {
+    const detail = pairDetail(ball(), null, .05);
+    for (let i = 0; i < 12; i++) furtherLevel(detail);
+    let now = 0;
+    for (const pixels of [2, 5, 9, 14, 20, 30, 80, 300, 40, 12, 6, 3]) {
+      now = levelFor(detail, now, pixels);
+      expect(detail.levels[now]!.cell * pixels).toBeLessThanOrEqual(2);
+    }
+    expect(levelFor(detail, 0, .5)).toBe(detail.levels.length - 1);
+    expect(levelFor(detail, 2, 1000)).toBe(0);
   });
 });
