@@ -6,6 +6,7 @@ Sculpted in Python, everything from numbers: run a script again and the same mod
 - `views.py` paints `interni/viste-v1.webp`: views from the windows by day and night, the wall of the bath, the scroll, the moon.
 - `kit.py` has the tools: boards with soft edges, turned and bent things, stones, leaves, cloth; at the end `shade()` bakes the shade of the corners in the colours.
 - `furniture.py` the twelve pieces of furniture, `rooms.py` the six added rooms and the main room (`washitsu-2` ... `-5` by width, `f` with the shelf of the fish tank). Rooms use the furniture too.
+- `homes.py` the five homes seen from the island and the pictures of the added floors. `fit()` stretches each into the box the game knows.
 - `pack.mjs` compresses and puts the files in place.
 
 ```bash
@@ -15,6 +16,6 @@ cd scripts/homes
 node pack.mjs /tmp/out/room_tea.glb=interni/room_tea-v3        # files are cached for a year: a new version is a new name, then graphics.ts
 ```
 
-Names of the materials the game knows: `dye` takes the owner's colour (author it white), `glow` and `flame` are lamps, `day` and `night` are the two faces of a window, `moon` and `picture` the other painted pieces.
+Names of the materials the game knows: `dye` takes the owner's colour (author it white), `glow` and `flame` are lamps, `window-N` are panes that light at dusk (N: which first), `roof` and `thatch` take the snow, `day` and `night` are the two faces of a window, `moon` and `picture` the other painted pieces.
 
 Sizes are fixed: walls, alcove, entrance and `PROPS` in `homePlan.ts` say where a spirit bumps. What stands in a room must stay inside them.
