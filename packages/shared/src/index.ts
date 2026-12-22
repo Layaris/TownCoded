@@ -33,3 +33,4 @@ export * from './fight.js';
 export * from './playground.js';
 export * from './together.js';
 export * from './path.js';
+export * from './indoors.js';

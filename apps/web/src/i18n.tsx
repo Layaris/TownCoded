@@ -299,6 +299,7 @@ const en = {
     jump: 'Jump', home: 'Go home', visit: (name: string) => `Visit ${name}`, fish: 'Fish here', garden: 'Tend the garden', games: 'Shrine games', high: 'Jump!',
     first: 'Fastest on the island today!', best: 'Your best time today.', again: 'You have been faster today.',
     error: 'The run could not be saved. Try again.', newDay: 'It is a new day: the course has changed.',
+    goOut: 'Go outside', tidy: 'Arrange the home', homeError: 'The door will not open. Try again in a moment.',
   },
   trial: {
     start: 'Try it now', mine: 'Get your own', exit: 'Home', island: 'Trial island', you: 'You', look: 'Change look', next: 'Next', race: 'Start the run', lap: 'Well done! On the real islands your time goes on the board of the day.',
@@ -1406,6 +1407,7 @@ const en = {
           `Island tokens: ${RULES.isle.pay.play} for playing to the end and ${RULES.isle.pay.win} more for winning; the ghost gives ${RULES.isle.pay.veil} for each veil and ${RULES.isle.pay.catch} for catching it. At most ${RULES.isle.dayCap} a day (${RULES.isle.nightCap} with the game night). In the token shop they buy hats and trophies that Ki cannot buy. They have no money value and cannot be traded. The first of the weekly ranking wears the crown for all of the next week.`,
           'Hold C while walking (on touch screens tap ⤓; Ctrl works too in full screen, with Chrome or Edge) to crouch: you go slowly, without a sound, and you cannot fall off an edge.',
           'A controller works too: sticks to walk and look, A to jump, B to slide, Y to enter; Menu shows the rest. The small map in the corner shows your home, your friends and who is on foot: tap it or press M to make it bigger.',
+          'Homes are visited on foot too: at a door press E (or tap the button) and walk through the rooms and up the stairs, together with whoever is in there. You leave by the front door, or with Exit at the top. In your own home “Arrange the home” opens the furniture.',
           `For your walks the shop has shoes (up to ${Math.round(RULES.stroll.gear.geta_thunder!.speed! * 100)}% faster) and feathers (higher jumps). The Tengu feather, ${Math.round(RULES.stroll.gear.charm_tengu!.jump! * 100)}% higher, is never sold: very rarely it turns up while your AI works, you fish or you harvest. In the lantern run everyone has the same speed and jump.`,
           `The Tengu fan gives a second jump in mid-air; with the Paper umbrella hold jump to glide down. The spirit holds one of the two. The Flying cloud is even rarer than the feather and never sold: press F (☁ on touch screens) to ride it, ${Math.round(RULES.stroll.gear.cloud_nimbus!.speed! * 100)}% faster and even past the edge of the island.`,
           `In the 3D island toolbar, choose Sky. Drag the moon into the ring for three souvenir prints. Hold to lift your kite, release to glide through rings. Your record and replay stay on this device.`,
@@ -2977,6 +2979,7 @@ const it: Dict = {
     jump: 'Salta', home: 'Entra in casa', visit: (name: string) => `Vai da ${name}`, fish: 'Pesca qui', garden: 'Vai all’orto', games: 'Giochi del santuario', high: 'Salta!',
     first: 'Oggi sei il più veloce dell’isola!', best: 'Il tuo miglior tempo di oggi.', again: 'Oggi hai già fatto meglio.',
     error: 'Non è stato possibile salvare la corsa. Riprova.', newDay: 'È iniziato un nuovo giorno: il percorso è cambiato.',
+    goOut: 'Esci di casa', tidy: 'Sistema la casa', homeError: 'La porta non si apre. Riprova tra un attimo.',
   },
   trial: {
     start: 'Prova subito', mine: 'Crea il tuo', exit: 'Home', island: 'Isola di prova', you: 'Tu', look: 'Cambia look', next: 'Avanti', race: 'Parti con la corsa', lap: 'Bravo! Sulle isole vere il tuo tempo va nella classifica del giorno.',
@@ -4074,6 +4077,7 @@ const it: Dict = {
           `«È qui adesso»: quando un amico (amicizia da ${RULES.together.friendPoints} punti, o uno spirito che segui) comincia a camminare sulla tua isola e tu hai il sito aperto, un riquadro ti porta accanto a lui con un tocco. La notifica sul telefono è spenta: la accendi da “I miei spiriti” se la vuoi.`,
           `Mentre cammini premi Shift (» sul telefono) per una scivolata veloce, una ogni ${RULES.stroll.slide.cooldown} secondi; non nella corsa delle lanterne.`,
           'Funziona anche con un controller: levette per camminare e guardare, A per saltare, B per scivolare, Y per entrare; Menu mostra il resto. La piccola mappa nell’angolo fa vedere casa tua, gli amici e chi è a piedi: toccala o premi M per ingrandirla.',
+          'Anche le case si visitano a piedi: davanti a una porta premi E (o tocca il pulsante) e gira per le stanze e su per le scale, insieme a chi è lì dentro. Si esce dalla porta d’ingresso, oppure con Esci in alto. In casa tua “Sistema la casa” apre l’arredamento.',
           `Duelli: mentre cammini avvicinati a un altro giocatore e premi R, oppure apri Duello in alto per vedere chi è online sulla tua isola. Se accetta si combatte lì dove siete: ${RULES.fight.rounds} round da ${RULES.fight.roundMs / 1000} secondi, ne servono due per vincere. Colpo rapido con il tasto sinistro (J), il terzo di fila spinge; tieni premuto e rilascia per un colpo caricato; tasto destro (K) per parare, e una parata alzata all’ultimo momento respinge i colpi rapidi; Shift per schivare. Dando e prendendo colpi si riempie la barra della mossa speciale (Q), che cambia aspetto con la tua aura. Chi viene spinto giù dall’isola perde subito il round.`,
           `Stili di combattimento: i duelli danno esperienza (${RULES.fight.growth.win} se vinci, ${RULES.fight.growth.lose} se perdi, niente se te ne vai). Ogni livello porta uno stile nuovo: spada di bambù a ${RULES.fight.growth.levels[1]}, ventagli a ${RULES.fight.growth.levels[2]}, lancia a ${RULES.fight.growth.levels[3]}, rosario a ${RULES.fight.growth.levels[4]}. Scegli il tuo nel pannello Duello mentre cammini. Cambiano mosse, scie e suoni, mai la forza; si vedono anche nel re della collina.`,
           `In duello tutti hanno la stessa forza: aure, scarpe e oggetti cambiano solo l’aspetto. Niente Ki in palio. I duelli vinti fanno salire in una classifica settimanale, al massimo ${RULES.fight.countedPerDay} al giorno contro lo stesso giocatore. Chi è sull’isola può guardare, anche da vicino.`,
