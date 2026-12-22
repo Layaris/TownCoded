@@ -3,13 +3,13 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RULES, windPoint, type Step, type StepKind, type Wind } from '@towncoded/shared';
 import { skySound } from '../sfx';
-import { coarsen } from './FarDetail';
 import { beam, flatRing, paint, pillarMaterial, useOwn } from './fightShapes';
 import { isleMaterial } from './isleShapes';
 import { mapMarks } from './mapMarks';
 import { flakes } from './Prints';
 import { clearSteps, live, moveSky, onClimb, skyOf, sunk, underfoot, type SkyWorld } from './sky';
-import { CAP, cloudStep, lanternStep, mushroom, plankStep, startRock, stoneStep, summit, summitBell } from './skyShapes';
+import { type Sculpted } from './sculpted';
+import { BELL, CAP, cloudStep, lanternStep, mushroom, plankStep, startRock, stoneStep, summit, summitBell } from './skyShapes';
 import { glowTexture } from './voxel';
 import { walkers } from './walkers';
 
@@ -17,13 +17,50 @@ const pose = new THREE.Object3D();
 const none = () => null;
 const tint = new THREE.Color();
 
-/** `FarDetail` leaves out what is drawn many times at once: on a phone those start from the coarser copy. */
-const coarse = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
-export const fit = (g: THREE.BufferGeometry, lite: boolean) => {
-  if (!lite) return g;
-  if (!coarse.has(g)) coarse.set(g, coarsen(g, 0.045) ?? g);
-  return coarse.get(g)!;
-};
+/** Up to here a thing that stands many times is drawn whole, beyond it as its coarse copy: in tiles from the camera. */
+const WHOLE = 13, WHOLE_LITE = 6;
+
+/**
+ * The same model many times: one draw call for those near the camera and one for the others, which `FarDetail` leaves
+ * out. `place` moves its first argument where the i-th stands now.
+ */
+export function Crowd({ model, count, lite, place, hidden, shadow, tone }: { model: Sculpted; count: number; lite: boolean; place: (o: THREE.Object3D, i: number, now: number) => void; hidden?: () => boolean; shadow?: boolean; tone?: (i: number) => THREE.Color }) {
+  const near = useRef<THREE.InstancedMesh>(null), far = useRef<THREE.InstancedMesh>(null);
+  const whole = useRef<boolean[]>([]);
+  const lay = (camera: THREE.Vector3 | null) => {
+    const a = near.current, b = far.current;
+    if (!a || !b) return;
+    a.visible = b.visible = !hidden?.();
+    if (!a.visible) return;
+    const now = Date.now(), reach = lite ? WHOLE_LITE : WHOLE;
+    let n = 0, m = 0;
+    for (let i = 0; i < count; i++) {
+      place(pose, i, now);
+      pose.updateMatrix();
+      // A little slack, so one at the border does not flicker between the two.
+      const close = camera ? camera.distanceTo(pose.position) < reach + (whole.current[i] ? 0.6 : 0) : !!whole.current[i];
+      whole.current[i] = close;
+      const mesh = close ? a : b, k = close ? n++ : m++;
+      mesh.setMatrixAt(k, pose.matrix);
+      if (tone) mesh.setColorAt(k, tone(i));
+    }
+    for (const [mesh, k] of [[a, n], [b, m]] as const) {
+      mesh.count = k;
+      mesh.visible = k > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  };
+  useLayoutEffect(() => lay(null));
+  useFrame(({ camera }) => lay(camera.position));
+  if (!count) return null;
+  return (
+    <>
+      <instancedMesh key={`near-${count}`} ref={near} args={[model.near, isleMaterial(), count]} castShadow={shadow} receiveShadow frustumCulled={false} raycast={none} dispose={null} />
+      <instancedMesh key={`far-${count}`} ref={far} args={[model.far, isleMaterial(), count]} castShadow={shadow} receiveShadow frustumCulled={false} raycast={none} dispose={null} />
+    </>
+  );
+}
 
 /** Mushrooms and winds of the island, and the sky course while somebody walks. */
 export function SkyCourse({ island, walking, snowy, night, lite }: { island: number; walking: boolean; snowy: boolean; night: number; lite: boolean }) {
@@ -58,7 +95,7 @@ export function SkyCourse({ island, walking, snowy, night, lite }: { island: num
   });
   return (
     <group name="Sky of the island">
-      <Mushrooms sky={sky} course={open} snowy={snowy} />
+      <Mushrooms sky={sky} course={open} snowy={snowy} lite={lite} />
       {(walking || open) && <Winds winds={sky.winds} night={night} lite={lite} />}
       {open && <Course sky={sky} snowy={snowy} night={night} lite={lite} />}
       {walking && <Below />}
@@ -69,27 +106,20 @@ export function SkyCourse({ island, walking, snowy, night, lite }: { island: num
 /** Rises for a moment, then settles: 0 at rest. */
 const wobble = (since: number) => (since > 900 || since < 0 ? 0 : Math.exp(-since / 190) * Math.cos(since / 42));
 
-function Mushrooms({ sky, course, snowy }: { sky: SkyWorld; course: boolean; snowy: boolean }) {
-  const mesh = useRef<THREE.InstancedMesh>(null);
+function Mushrooms({ sky, course, snowy, lite }: { sky: SkyWorld; course: boolean; snowy: boolean; lite: boolean }) {
   const all = useMemo(() => sky.floors.filter((f) => f.spring && (f.low || course)), [sky, course]);
-  useFrame(() => {
-    const m = mesh.current;
-    if (!m) return;
-    const now = performance.now();
-    all.forEach((f, i) => {
+  return (
+    <Crowd model={mushroom(snowy)} count={all.length} lite={lite} shadow place={(o, i) => {
+      const f = all[i]!, now = performance.now();
       const k = wobble(now - (sky.bounced[f.id] ?? -9999)) * 0.5;
       const breath = 1 + Math.sin(now / 900 + f.id * 2) * 0.012;
       const tall = f.low ? f.y / (f.r * CAP) : 1.35;
-      pose.position.set(f.x, f.y - f.r * CAP * tall, f.z);
-      pose.rotation.set(0, Math.atan2(f.x, f.z), 0);
+      o.position.set(f.x, f.y - f.r * CAP * tall, f.z);
+      o.rotation.set(0, Math.atan2(f.x, f.z), 0);
       const room = Math.max(0.001, sky.clear[f.id]!);
-      pose.scale.set(f.r * (1 + k * 0.45), f.r * tall * (1 - k) * breath, f.r * (1 + k * 0.45)).multiplyScalar(room);
-      pose.updateMatrix();
-      m.setMatrixAt(i, pose.matrix);
-    });
-    m.instanceMatrix.needsUpdate = true;
-  });
-  return <instancedMesh key={all.length} ref={mesh} args={[mushroom(snowy), isleMaterial(), all.length]} castShadow receiveShadow frustumCulled={false} raycast={none} dispose={null} />;
+      o.scale.set(f.r * (1 + k * 0.45), f.r * tall * (1 - k) * breath, f.r * (1 + k * 0.45)).multiplyScalar(room);
+    }} />
+  );
 }
 
 const flowMaterial = () =>
@@ -182,29 +212,17 @@ function Winds({ winds, night, lite }: { winds: Wind[]; night: number; lite: boo
   return <mesh ref={mesh} geometry={shape} material={m.flow} renderOrder={4} frustumCulled={false} raycast={none} />;
 }
 
-/** The same model many times: one draw call for each kind of step. */
-export function Steps({ sky, ids, geometry, move }: { sky: SkyWorld; ids: number[]; geometry: THREE.BufferGeometry; move?: (o: THREE.Object3D, i: number, now: number) => void }) {
-  const mesh = useRef<THREE.InstancedMesh>(null);
-  const place = (now: number) => {
-    const m = mesh.current;
-    if (!m) return;
-    ids.forEach((id, n) => {
-      const f = sky.floors[id]!;
-      pose.position.set(f.x, f.y, f.z);
-      pose.rotation.set(0, id * 2.4, 0);
-      pose.scale.setScalar(f.r * Math.max(0.001, sky.clear[id]!));
-      move?.(pose, id, now);
-      pose.updateMatrix();
-      m.setMatrixAt(n, pose.matrix);
-    });
-    m.instanceMatrix.needsUpdate = true;
-  };
-  useLayoutEffect(() => {
-    ids.forEach((id, n) => mesh.current?.setColorAt(n, tint.setHSL((id * 0.13) % 1, 0.12, 0.96)));
-    place(Date.now());
-  });
-  useFrame(() => place(Date.now()));
-  return ids.length ? <instancedMesh key={ids.length} ref={mesh} args={[geometry, isleMaterial(), ids.length]} receiveShadow frustumCulled={false} raycast={none} dispose={null} /> : null;
+/** The steps of one kind, each where the rules want it. */
+export function Steps({ sky, ids, model, lite, move }: { sky: SkyWorld; ids: number[]; model: Sculpted; lite: boolean; move?: (o: THREE.Object3D, i: number, now: number) => void }) {
+  return (
+    <Crowd model={model} count={ids.length} lite={lite} tone={(n) => tint.setHSL((ids[n]! * 0.13) % 1, 0.12, 0.96)} place={(o, n, now) => {
+      const id = ids[n]!, f = sky.floors[id]!;
+      o.position.set(f.x, f.y, f.z);
+      o.rotation.set(0, id * 2.4, 0);
+      o.scale.setScalar(f.r * Math.max(0.001, sky.clear[id]!));
+      move?.(o, id, now);
+    }} />
+  );
 }
 
 const yawTo = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.atan2(b.x - a.x, b.z - a.z);
@@ -271,14 +289,14 @@ function Course({ sky, snowy, night, lite }: { sky: SkyWorld; snowy: boolean; ni
   });
   return (
     <group name="Sky course">
-      <mesh geometry={startRock(first.r, first.y, snowy)} material={isleMaterial()} position={[first.x, first.y, first.z]} rotation-y={yawTo(course[1]!, first)} castShadow receiveShadow raycast={none} dispose={null} />
-      <Steps sky={sky} ids={ids.stone} geometry={stoneStep(snowy)} />
-      <Steps sky={sky} ids={ids.lantern} geometry={fit(lanternStep(snowy), lite)} move={(o, i) => void o.rotation.set(0, Math.atan2(course[i]!.x, course[i]!.z), 0)} />
-      <Steps sky={sky} ids={ids.swing} geometry={cloudStep()} move={(o, i, now) => {
+      <mesh geometry={startRock(snowy).near} material={isleMaterial()} position={[first.x, first.y, first.z]} rotation-y={yawTo(course[1]!, first)} castShadow receiveShadow raycast={none} dispose={null} />
+      <Steps sky={sky} ids={ids.stone} model={stoneStep(snowy)} lite={lite} />
+      <Steps sky={sky} ids={ids.lantern} model={lanternStep(snowy)} lite={lite} move={(o, i) => void o.rotation.set(0, Math.atan2(course[i]!.x, course[i]!.z), 0)} />
+      <Steps sky={sky} ids={ids.swing} model={cloudStep()} lite={lite} move={(o, i, now) => {
         o.rotation.y = i * 2.4 + Math.sin(now / 2300 + i) * 0.1;
         o.position.y += Math.sin(now / 700 + i) * 0.02;
       }} />
-      <Steps sky={sky} ids={ids.crumble} geometry={fit(plankStep(), lite)} move={(o, i, now) => {
+      <Steps sky={sky} ids={ids.crumble} model={plankStep()} lite={lite} move={(o, i, now) => {
         const since = now - (sky.touched[i] ?? -99999);
         const { holdMs } = RULES.sky.crumble;
         o.rotation.y = Math.atan2(course[i]!.x, course[i]!.z);
@@ -295,8 +313,8 @@ function Course({ sky, snowy, night, lite }: { sky: SkyWorld; snowy: boolean; ni
         }
       }} />
       <group position={[top.x, top.y, top.z]} rotation-y={yawTo(top, course.at(-2)!)}>
-        <mesh geometry={summit(top.r, snowy)} material={isleMaterial()} receiveShadow raycast={none} dispose={null} />
-        <mesh ref={bell} geometry={summitBell()} material={isleMaterial()} position={[0, 1.5 * 1.12, -0.85]} raycast={none} dispose={null} />
+        <mesh geometry={summit(snowy).near} material={isleMaterial()} receiveShadow raycast={none} dispose={null} />
+        <mesh ref={bell} geometry={summitBell().near} material={isleMaterial()} position={[0, BELL.y, BELL.z]} raycast={none} dispose={null} />
       </group>
       <instancedMesh ref={lamps} args={[undefined, undefined, ids.lantern.length]} geometry={quad} material={m.lamp} frustumCulled={false} renderOrder={5} raycast={none} dispose={null} />
       <group ref={sign}>

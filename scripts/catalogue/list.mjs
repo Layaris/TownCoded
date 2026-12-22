@@ -115,7 +115,7 @@ export function buildList(game, root) {
   }
   section('Percorso nel cielo e percorsi dei giocatori', '', [
     shape('Gradino di pietra', 'sky:stoneStep:[false]'), shape('Gradino lanterna', 'sky:lanternStep:[false]'), shape('Gradino nuvola', 'sky:cloudStep'), shape('Asse che cede', 'sky:plankStep'), shape('Fungo che rimbalza', 'sky:mushroom:[false]'),
-    shape('Roccia di partenza', 'sky:startRock:[2,1.2,false]'), shape('Cima del percorso', 'sky:summit:[2.6,false]'), shape('Partenza di un percorso', 'isle:flagModel'),
+    shape('Roccia di partenza', 'sky:startRock:[false]'), shape('Cima del percorso', 'sky:summit:[false]'), shape('Campana della cima', 'sky:summitBell'), shape('Partenza di un percorso', 'sky:flagModel'),
     { ...scenes('Percorso nel cielo', '', 'cielo-percorso-giorno'), wide: true, from: ['apps/web/src/three/SkyCourse.tsx', 'apps/web/src/three/skyShapes.ts'] },
     { ...scenes('Percorso costruito da un giocatore', 'anelli e partenza', 'percorsi-partenza', 'percorsi-costruire'), wide: true, from: ['apps/web/src/three/CourseFx.tsx'] },
   ]);

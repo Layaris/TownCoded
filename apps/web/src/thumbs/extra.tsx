@@ -42,10 +42,11 @@ function Glb({ path }: { path: string }) {
 
 function Shape({ what }: { what: string }) {
   const parts = useMemo(() => {
-    const [from = '', name = '', ...args] = what.split(':');
+    const [from = '', name = '', ...args] = what.replace('+far', '').split(':');
     const make = MODULES[from]?.[name];
     if (typeof make !== 'function') throw new Error(`no shape ${what}`);
     const made: unknown = make(...(args.length ? JSON.parse(args.join(':')) : []));
+    if (made && typeof made === 'object' && 'near' in made && 'far' in made) return [what.endsWith('+far') ? made.far as THREE.BufferGeometry : made.near as THREE.BufferGeometry];
     return made instanceof THREE.BufferGeometry ? [made] : Object.values(made as Record<string, THREE.BufferGeometry>);
   }, [what]);
   return <>{parts.map((g, i) => <mesh key={i} geometry={g} material={g.hasAttribute('paint') ? paintMaterial() : isle.isleMaterial()} />)}</>;
