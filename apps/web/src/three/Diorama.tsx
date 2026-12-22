@@ -196,7 +196,7 @@ export function makeDioramaPaths(plots: PlotView[], paved: boolean, seed: string
   const stones = paved ? ['#cfc5b0','#d9cfba','#bcb49f','#c9bda6','#d3cbbb'] : ['#cfb69b','#dac0a0','#c8b098','#c6af90'];
   let laid = 0;
   const addStone = (x: number,z: number,w: number,d: number,a: number,c: string,height = .055) =>
-    heap.add(slabShape(laid++, !lite), place(x, -.012, z, a, w*.6, height*.9+.02+(laid%3)*.004, d*.6), c);
+    heap.add(slabShape(laid++, !lite, winter), place(x, -.012, z, a, w*.6, height*.9+.02+(laid%3)*.004, d*.6), c);
   for (let step=0; step<37; step++) {
     const a=step/37*Math.PI*2;
     const d=4.05+(rng()-.5)*.22;
