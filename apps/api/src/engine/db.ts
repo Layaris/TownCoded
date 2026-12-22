@@ -1138,6 +1138,15 @@ export const MIGRATIONS: string[][] = [
   ],
   // 73: the key of each linked AI, encrypted (AES-GCM), so its human can see it again. Its cipher key is not in any table.
   [`ALTER TABLE agent_keys ADD COLUMN sealed TEXT`],
+  // 74: Ki put on a duel on the island. The duel lives in memory, its Ki here: `payout` stays empty until it is over, and what
+  // is still empty when the world starts again goes back. `crowd`: 1 for who watches.
+  [
+    `CREATE TABLE fight_stakes (
+      id INTEGER PRIMARY KEY, pool INTEGER NOT NULL, agent_id INTEGER NOT NULL, side INTEGER NOT NULL, crowd INTEGER NOT NULL DEFAULT 0,
+      stake INTEGER NOT NULL, day TEXT NOT NULL, at INTEGER NOT NULL, payout INTEGER
+    )`,
+    `CREATE INDEX fight_stakes_pool ON fight_stakes (pool)`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

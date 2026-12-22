@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CLASS_SKILLS, FIGHT_STYLES, RULES, fightLevel, isMaster, other, type FightGain, type FightView, type Side } from '@towncoded/shared';
+import { CLASS_SKILLS, FIGHT_STYLES, RULES, fightLevel, fightPrize, isMaster, other, type FightGain, type FightView, type Side } from '@towncoded/shared';
 import { useLang } from '../i18n';
 import { ready } from '../audio/mixer';
 import { fightSound } from '../sfx';
@@ -10,6 +10,7 @@ import { ClassBadge, ClassPick, SkillButton, SkillMeter, cast } from './ClassPic
 import { myClass } from '../three/skills';
 import { classSound } from '../classSfx';
 import { PracticePrize } from './Practice';
+import { KiOutcome, useFightKi } from './Stakes';
 import './fight.css';
 
 /** Names, health, energy, rounds won and the clock. The same for who fights and who watches. */
@@ -19,6 +20,7 @@ export function FightBars({ live, small, children }: { live: Live; small?: boole
     const id = setInterval(() => tick((n) => n + 1), 200);
     return () => clearInterval(id);
   }, []);
+  const { t } = useLang();
   const { f } = live;
   // Whoever plays reads their own bar on the left.
   const left: Side = live.me ?? 0;
@@ -33,7 +35,7 @@ export function FightBars({ live, small, children }: { live: Live; small?: boole
   return (
     <section className="fight-bars" data-small={small} aria-label={`${f.who[left].name} ${f.hp[left]}, ${f.who[other(left)].name} ${f.hp[other(left)]}`}>
       {half(left)}
-      <div className="fight-clock" data-last={f.phase === 'go' && seconds <= 10}>{seconds || '–'}</div>
+      <div className="fight-clock" data-last={f.phase === 'go' && seconds <= 10}>{seconds || '–'}{!!f.stake && <small aria-label={`${t.fight.stake.pot}: ${t.fight.stake.ki(fightPrize(f.stake))}`}>{t.fight.stake.ki(fightPrize(f.stake))}</small>}</div>
       {half(other(left))}
       {children}
     </section>
@@ -198,7 +200,7 @@ export function fightKey(code: string, down: boolean, repeat: boolean): boolean 
 }
 
 /** Bars, words and the three buttons, for the spirit steered from this page. */
-export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (open: boolean) => void; onAgain: (handle: string) => void }) {
+export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (open: boolean) => void; onAgain: (handle: string, stake?: number) => void }) {
   const { t, lang } = useLang();
   const w = t.fight;
   useFights();
@@ -210,6 +212,7 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
   }, [ended?.f.id]);
   const starting = live && live.f.phase !== 'over' ? live.f.id : null;
   const [gain, setGain] = useState<FightGain | null>(null);
+  const ki = useFightKi(over?.f.id);
   useEffect(() => {
     if (!starting) return;
     setOver(null);
@@ -249,6 +252,7 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
         <h2>{won == null ? (over.f.end?.how === 'left' ? w.off : w.draw) : won === over.me ? w.won : w.lost}</h2>
         <p>{over.f.end?.how === 'left' ? (won === over.me ? w.leftBy(rival.name) : won == null ? w.nobody : w.youLeft) : `${over.f.wins[over.me]} – ${over.f.wins[other(over.me)]} · ${rival.name}`}</p>
         {rival.cls && <p className="class-was"><ClassBadge cls={rival.cls} /> {w.classes.was(rival.name, w.classes.names[rival.cls])}</p>}
+        {ki && <KiOutcome news={ki} />}
         {gain?.practice && <PracticePrize gain={gain} />}
         {gain && (gain.gain > 0 ? (
           <>
@@ -264,6 +268,10 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
             setOver(null);
             onAgain(rival.handle);
           }}>{w.again}</button>}
+          {!practice && !!over.f.stake && <button onClick={() => {
+            setOver(null);
+            onAgain(rival.handle, over.f.stake);
+          }}>{w.stake.again(over.f.stake)}</button>}
           {gain?.practice && <button className="walk-gold" onClick={() => {
             setOver(null);
             void fightAct(mine.handle, { step: 'practice', level: gain.practice!.level }).catch(() => undefined);

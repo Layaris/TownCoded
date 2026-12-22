@@ -34,6 +34,8 @@ export interface FightView {
   picked: [boolean, boolean];
   spots: [[number, number], [number, number]];
   end: { winner: Side | null; how: RoundEnd } | null;
+  /** Ki each of the two has put on it. */
+  stake?: number;
 }
 
 export type FightMessage = { type: 'fight'; f: FightView; e?: FightEvent };
@@ -310,6 +312,7 @@ export interface FightBoard {
   me: FightRow | null;
   /** This player's experience and style. */
   mine: FightGrowth;
+  purse: FightPurse;
   /** When this week's ranking closes. */
   endsAt: number;
   /** Players of the same island with the site open. */
@@ -322,4 +325,27 @@ export interface FightAsk {
   to: { handle: string; name: string };
   island: number;
   left: number;
+  /** Ki each of the two puts on it. */
+  stake?: number;
+}
+/** What the winner takes when each of the two has put `ki`: their own and the other's, less the cut of the shrine games. */
+export const fightPrize = (ki: number) => 2 * ki - Math.ceil(ki * RULES.games.houseCut);
+/** To the page of who had Ki on a duel, when it is over. */
+export interface FightKiNews {
+  type: 'fight_ki';
+  id: number;
+  stake: number;
+  /** What came back: nothing when lost. */
+  payout: number;
+  /** Their own Ki, given back: nobody won. */
+  back: boolean;
+  crowd: boolean;
+}
+/** What a player could put on a duel now. */
+export interface FightPurse {
+  ki: number;
+  /** Before the daily cap of the games. */
+  left: number;
+  /** Too new for the games: tasks still to do, and when the days are enough. */
+  lock?: { tasks: number; at: number | null };
 }
