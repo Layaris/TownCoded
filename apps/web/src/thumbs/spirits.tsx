@@ -1,20 +1,20 @@
 // Development-only page (not part of the production build): spirits side by side, always from the same place and in the same light.
 //   /spirits.html?who=[{"hair":"spiky"},...]&view=face&act=stand   used by scripts/spirits/shoot.mjs for the pictures before and after.
-// Each of `who` can also hold a moment: `"fight":["fast",0.15]`, `"held":"dance"`, with act=hold; `steed` puts it on a mount with act=ride.
+// Each of `who` can also hold a moment: `"fight":["fast",0.15]`, `"held":"dance"`, with act=hold; `arms` is a fighting style; `steed` puts it on a mount with act=ride.
 // The clock is stopped: window.frame(seconds) draws one instant.
 import { Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Canvas, advance, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { DEFAULT_LOOK, type AgentView } from '@towncoded/shared';
+import { DEFAULT_LOOK, type AgentView, type FightStyle } from '@towncoded/shared';
 import { Character } from '../three/Character';
-import { acts, type Act } from '../three/fights';
+import { acts, setHill, type Act } from '../three/fights';
 import { setPose } from '../three/together';
 import { walkers, type Walk } from '../three/walkers';
 import { PreviewLighting } from '../three/PreviewLighting';
 
 const query = new URLSearchParams(location.search);
-type Who = Partial<AgentView['look']> & Partial<Pick<AgentView, 'outfit' | 'head' | 'accessory' | 'shoes' | 'charm' | 'gadget' | 'mount' | 'aura' | 'level' | 'emote' | 'status' | 'steed' | 'stitch'>> & { fight?: [Act['m'], number]; held?: Parameters<typeof setPose>[1] };
+type Who = Partial<AgentView['look']> & Partial<Pick<AgentView, 'outfit' | 'head' | 'accessory' | 'shoes' | 'charm' | 'gadget' | 'mount' | 'aura' | 'level' | 'emote' | 'status' | 'steed' | 'stitch'>> & { fight?: [Act['m'], number]; held?: Parameters<typeof setPose>[1]; arms?: FightStyle };
 const who: Who[] = JSON.parse(query.get('who') ?? '[{}]');
 const act = query.get('act') ?? 'stand';
 const view = query.get('view') ?? 'face';
@@ -55,6 +55,8 @@ who.forEach((w, i) => {
   if (w.fight) acts.set('s' + i, { m: w.fight[0], at: -w.fight[1], n: 1 });
   if (w.held) setPose('s' + i, w.held);
 });
+// `arms`: the weapon of a style in the hands, as in a duel.
+if (who.some((w) => w.arms)) setHill({ who: who.map((w, i) => ({ handle: 's' + i, style: w.arms ?? 'fists' })), ki: [], me: null, go: false } as never);
 const drives = walks.map((w) => ({ current: w }));
 const zero = new THREE.Vector3();
 

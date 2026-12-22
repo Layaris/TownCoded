@@ -5,6 +5,7 @@ import { flatEmbroidery } from './Embroidery';
 import { graphicAsset, graphicsAssets } from './graphics';
 import { canPaint } from './painted';
 import { KIND } from './spiritPaint';
+import { wornParts } from './wornShapes';
 
 /** The bones, in the order the files know them (BONES in scripts/spirits/spirit.py): where each hangs from, and where it is. */
 export const BONES = {
@@ -90,6 +91,11 @@ export function spiritShape(agent: AgentView, files: readonly { role: Role; scen
       pieces.push(piece);
       if (role === 'outfit') cloth.push(piece);
     });
+  }
+  // What was drawn in code for this body: hats, masks, things in the hand.
+  for (const { geometry, color, roughness = 1, metalness = 0, glow = '#000000', shine = 1, bone = 'head' } of wornParts(agent)) {
+    pieces.push(rigid(geometry, new THREE.Matrix4(), new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive: glow, emissiveIntensity: shine, vertexColors: geometry.hasAttribute('color') }), bone));
+    geometry.dispose();
   }
   if (agent.stitch && (agent.outfit ?? 'haori') === 'haori') pieces.push(...sewn(agent.stitch, cloth));
   const seal = rankSeal(agent);
