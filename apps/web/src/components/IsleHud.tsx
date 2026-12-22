@@ -100,6 +100,7 @@ export function IsleHud({ handle, steering, onAgain, onError }: { handle: string
     setOver(null);
     if (phase === 'ready') {
       if (g.kind === 'tag') role === 'it' ? say(w.youHaveIt, w.countThen, 'red', 3600) : say(w.run, w.hasIt(nameOf(g.it)), 'sky', 3600);
+      else if (g.kind === 'bomb') role === 'it' ? say(w.bombYou, w.bombWait, 'red', 3600) : say(w.run, w.bombHas(nameOf(g.it)), 'sky', 3600);
       else if (g.kind === 'hill') say(w.toTheHill, w.hillHow, 'gold', 3600);
       else if (g.kind === 'ghost') say(w.ghostHere, w.ghostHow(g.ghost?.of ?? RULES.isle.ghost.veils), 'sky', 3600);
     }
@@ -118,6 +119,14 @@ export function IsleHud({ handle, steering, onAgain, onError }: { handle: string
     const me = g.who.findIndex((p) => p.handle === handle);
     if (me < 0) return;
     const name = (i: number) => g.who[i]?.name ?? '';
+    if (e.k === 'boom') {
+      const lives = g.bomb?.lives[e.who] ?? 0;
+      const none = g.who.filter((p) => !p.out).length < 2;
+      if (!none) say(e.who === me ? w.boomYou : w.boom(name(e.who)), e.out ? (e.who === me ? w.bombOut : w.bombGone) : w.livesLeft(lives), e.who === me ? 'red' : 'gold', 2000);
+      return;
+    }
+    if (e.k === 'lit') return e.who === me ? say(w.bombYou, w.bombPass, 'red') : say(w.bombLit, w.bombHas(name(e.who)), 'sky', 1500);
+    if (e.k === 'tag' && g.kind === 'bomb') return e.who === me ? say(w.bombYou, w.bombPass, 'red', 1200) : say(e.by === me ? w.passed : w.bombHas(name(e.who)), undefined, e.by === me ? 'gold' : 'sky', 900);
     if (e.k === 'tag') e.who === me ? say(w.youHaveIt, w.passIt, 'red') : say(e.by === me ? w.passed : w.nowIt(name(e.who)), undefined, e.by === me ? 'gold' : 'sky', 1200);
     if (e.k === 'found') say(e.who === me ? w.foundYou : e.by === me ? w.foundOne(name(e.who)) : w.foundOne(name(e.who)), undefined, e.who === me ? 'red' : 'gold', 1500);
     if (e.k === 'wrong' && e.by === me) say(w.wrong, undefined, 'red', 1200);
@@ -151,7 +160,7 @@ export function IsleHud({ handle, steering, onAgain, onError }: { handle: string
 
   const blind = inside && role === 'it' && g.phase === 'hide';
   const hidden = g.who.filter((p, i) => i !== g.it && !p.out).length;
-  const chips = placed(g).filter(({ p, i }) => !(p.out && g.kind !== 'hide') && !(g.kind === 'hide' && i === g.it)).slice(0, 6);
+  const chips = placed(g).filter(({ p, i }) => !(p.out && g.kind !== 'hide' && g.kind !== 'bomb') && !(g.kind === 'hide' && i === g.it)).slice(0, 6);
   return (
     <>
       {blind && (
@@ -162,13 +171,14 @@ export function IsleHud({ handle, steering, onAgain, onError }: { handle: string
       )}
       <section className="isle-bar" data-kind={g.kind} aria-label={w.names[g.kind]}>
         <div className="isle-clock" data-last={g.phase === 'go' && left <= 10}><span aria-hidden="true">{ICON[g.kind]}</span>{g.phase === 'ready' ? '–' : left}{inside && (g.kind === 'ghost' || g.kind === 'hill') && <Compass handle={handle} steering={steering} to={() => (g.kind === 'hill' ? g.hill : ghost)} />}</div>
+        {g.kind === 'bomb' && <p className="isle-fuse" data-heat={g.it == null ? 0 : g.bomb?.heat} aria-hidden="true"><i /><i /><i /><i /></p>}
         {g.kind === 'ghost' && g.ghost
           ? <p className="isle-veils" aria-label={w.veilsLeft(g.ghost.veils)}>{Array.from({ length: g.ghost.of }, (_, i) => <i key={i} data-on={i < g.ghost!.veils} />)}</p>
           : g.kind === 'hide' && <p>{w.stillHidden(hidden)}</p>}
         <ul>
           {chips.map(({ p, i }) => (
-            <li key={p.handle} data-me={p.handle === handle} data-it={g.kind === 'tag' && g.it === i} data-top={g.kind === 'hill' && g.hill?.on === i} data-out={p.out}>
-              <span>{p.name}</span>{g.kind === 'hide' ? null : <b>{p.score}</b>}
+            <li key={p.handle} data-me={p.handle === handle} data-it={(g.kind === 'tag' || g.kind === 'bomb') && g.it === i} data-top={g.kind === 'hill' && g.hill?.on === i} data-out={p.out}>
+              <span>{p.name}</span>{g.kind === 'hide' ? null : g.kind === 'bomb' ? <b aria-label={w.livesLeft(g.bomb?.lives[i] ?? 0)}>{'❤️'.repeat(g.bomb?.lives[i] ?? 0)}</b> : <b>{p.score}</b>}
             </li>
           ))}
         </ul>
@@ -182,7 +192,7 @@ export function IsleHud({ handle, steering, onAgain, onError }: { handle: string
       )}
       {inside && g.kind === 'hide' && role === 'it' && g.phase === 'go' && <button className="walk-door walk-gold" onClick={() => sayWord('{"g":"grab"}')}>{w.lookInside}<kbd>E</kbd></button>}
       {inside && g.kind === 'hide' && role === 'other' && <button className="walk-door walk-gold" onClick={() => sayWord('{"g":"shape"}')}>{w.changeShape}<kbd>Q</kbd></button>}
-      {at >= 0 && g.who[at]!.out && g.kind === 'hide' && <p className="walk-hint" role="status">{w.outHide}</p>}
+      {at >= 0 && g.who[at]!.out && (g.kind === 'hide' || g.kind === 'bomb') && <p className="walk-hint" role="status">{g.kind === 'bomb' ? w.outBomb : w.outHide}</p>}
     </>
   );
 }
@@ -203,7 +213,7 @@ function Result({ g, handle, onAgain, onClose }: { g: GameView; handle: string; 
       {g.who.length > 0 && !(off && g.kind !== 'ghost') && (
         <ol>
           {placed(g).slice(0, 8).map(({ p, i }) => (
-            <li key={p.handle} className={i === at ? 'mine' : undefined}><span>{g.end?.winners.includes(i) ? '🏆 ' : ''}{p.name}</span><b>{p.score < 0 ? w.gone : g.kind === 'hide' && i === g.it ? w.found(p.score) : g.kind === 'ghost' ? w.veils(p.score) : `${p.score} s`}</b></li>
+            <li key={p.handle} className={i === at ? 'mine' : undefined}><span>{g.end?.winners.includes(i) ? '🏆 ' : ''}{p.name}</span><b>{p.score < 0 ? w.gone : g.kind === 'hide' && i === g.it ? w.found(p.score) : g.kind === 'ghost' ? w.veils(p.score) : g.kind === 'bomb' ? '❤️'.repeat(g.bomb?.lives[i] ?? 0) || '💥' : `${p.score} s`}</b></li>
           ))}
         </ol>
       )}

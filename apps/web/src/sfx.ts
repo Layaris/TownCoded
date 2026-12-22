@@ -404,7 +404,7 @@ export function specialSound(voice: SpecialVoice, near = 1): void {
 }
 
 /** The sounds of the games on foot. */
-export function isleSound(kind: 'toss' | 'splat' | 'tag' | 'found' | 'wrong' | 'veil' | 'spook' | 'hint' | 'move', near = 1): void {
+export function isleSound(kind: 'toss' | 'splat' | 'tag' | 'found' | 'wrong' | 'veil' | 'spook' | 'hint' | 'move' | 'fuse' | 'lit' | 'boom', near = 1): void {
   if (near < 0.05 || !sfxOn()) return;
   const a = audio();
   if (!a) return;
@@ -433,6 +433,20 @@ export function isleSound(kind: 'toss' | 'splat' | 'tag' | 'found' | 'wrong' | '
       return tone(a, 396, t + 0.7, 1.3, 0.1 * near, 'sine', 262);
     case 'hint':
       return tone(a, N.d6 * 1.5, t, 0.25, 0.05 * near, 'sine');
+    case 'lit':
+      noise(a, t, 0.5, 0.1 * near, 2800, 5200);
+      return tone(a, 988, t + 0.05, 0.16, 0.1 * near, 'triangle', 1319);
+    case 'fuse':
+      noise(a, t, 0.06, 0.09 * near, 4200 * v, 6000);
+      return tone(a, 1320 * v, t, 0.05, 0.08 * near, 'square', 1250);
+    case 'boom':
+      tone(a, 120, t, 0.55, 0.34 * near, 'sine', 38);
+      noise(a, t, 0.4, 0.3 * near, 1400, 180);
+      // The rocket goes up, then the flower opens and crackles.
+      tone(a, 620, t + 0.12, 0.5, 0.07 * near, 'sine', 1900);
+      tone(a, 90, t + 0.62, 0.7, 0.26 * near, 'sine', 42);
+      noise(a, t + 0.62, 0.9, 0.2 * near, 2600, 500);
+      return Array.from({ length: 9 }, (_, i) => noise(a, t + 0.85 + i * 0.09 + Math.random() * 0.05, 0.05, 0.07 * near, 3800, 5600)).forEach(() => undefined);
     case 'move':
       tone(a, 70, t, 0.8, 0.2 * near, 'sine', 48);
       return noise(a, t, 0.8, 0.12 * near, 300, 900);
@@ -440,7 +454,7 @@ export function isleSound(kind: 'toss' | 'splat' | 'tag' | 'found' | 'wrong' | '
 }
 
 /** Over the island: mushrooms, winds, steps that give way, lanterns that light up and the bell on top. */
-export function skySound(kind: 'boing' | 'wind' | 'crack' | 'lantern' | 'fall' | 'bell' | 'roof' | 'start', near = 1): void {
+export function skySound(kind: 'boing' | 'wind' | 'crack' | 'lantern' | 'fall' | 'bell' | 'roof' | 'start' | 'hook' | 'fling', near = 1): void {
   if (near < 0.05 || !sfxOn()) return;
   const a = audio();
   if (!a) return;
@@ -468,6 +482,15 @@ export function skySound(kind: 'boing' | 'wind' | 'crack' | 'lantern' | 'fall' |
     case 'roof':
       tone(a, 230 * v, t, 0.14, 0.16 * near, 'sine', 120);
       return noise(a, t, 0.16, 0.13 * near, 2200, 700);
+    case 'hook':
+      // The claw whistles off, the rope runs out, the iron bites.
+      noise(a, t, 0.16, 0.16 * near, 900 * v, 3600);
+      tone(a, 1900 * v, t + 0.13, 0.09, 0.1 * near, 'triangle', 1200);
+      tone(a, 2850 * v, t + 0.13, 0.16, 0.05 * near, 'sine');
+      return noise(a, t + 0.14, 0.34, 0.07 * near, 500, 2200);
+    case 'fling':
+      tone(a, 260 * v, t, 0.26, 0.11 * near, 'sine', 560);
+      return noise(a, t, 0.42, 0.17 * near, 2400, 600);
     case 'start':
       return [N.d5, N.a5].forEach((f, i) => tone(a, f, t + i * 0.1, 0.35, 0.1 * near));
     case 'bell':

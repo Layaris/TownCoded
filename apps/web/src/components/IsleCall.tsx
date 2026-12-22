@@ -8,7 +8,7 @@ import './fight.css';
 import './isle.css';
 
 export const isleAct = <T,>(handle: string, body: Record<string, unknown>) => api.post<T>('/session/act', { action: 'isle', handle, ...body });
-export const ICON: Record<IsleGameKind, string> = { tag: '👹', hide: '🙈', hill: '🚩', ghost: '👻' };
+export const ICON: Record<IsleGameKind, string> = { tag: '👹', hide: '🙈', hill: '🚩', bomb: '🎆', ghost: '👻' };
 export const useWhy = () => {
   const { t } = useLang();
   return (e: unknown) => (e instanceof ApiError ? t.isle.errors[e.code] ?? t.common.error : t.common.error);

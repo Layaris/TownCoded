@@ -16,8 +16,9 @@ import { fallsOf, fly } from './flight';
 import { followClimb, live as aloft, moveSky, skyOf, stopClimb, tellClimb, type ClimbEvent } from './sky';
 import { thrown } from './SkyCourse';
 import { flakes } from './Prints';
+import { anchorsOf, grapple, pickAnchor, throwHook } from './grapple';
 import { kept, leaveCompany, load } from './company';
-import { lines } from './shore';
+import { angling, lines } from './shore';
 import { carrierOf, onTogether } from './together';
 import { reached, reaching } from '../reach';
 
@@ -73,6 +74,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     return [{ x: at.x, z: at.z, r: 2.1, h: 5 }];
   })], [solids, world]);
   const land = useMemo(() => landUnder(world), [world.island.id, world.island.rings]);
+  const anchors = useMemo(() => anchorsOf(world, solids), [world, solids]);
   const doors = useMemo(() => doorsOf(world, handle), [world, handle]);
   const plot = world.plots.find((p) => p.slot === world.agents.find((a) => a.handle === handle)?.plot);
   const me = world.agents.find((a) => a.handle === handle);
@@ -114,6 +116,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     putWalker(handle, b);
     return () => {
       dropWalker(handle);
+      grapple.target = null;
       leaveCompany();
       camera.position.copy(before.position);
       camera.quaternion.copy(before.quaternion);
@@ -153,6 +156,13 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   // Something thrown got here: a few steps back.
   useEffect(() => onPlay((n) => {
     const b = body.current;
+    if (b && n.k === 'game' && n.e?.k === 'boom') {
+      const me = n.play.g.who.findIndex((p) => p.handle === handle);
+      const push = n.e.push.find(([i]) => i === me);
+      // Off with the firework; the feet can steer again before the ground comes.
+      if (push) shove(b, [push[1], push[2], push[3]], push[3] > 6 ? 0.9 : RULES.isle.bomb.stunMs / 1000);
+      return;
+    }
     if (!b || n.k !== 'splat' || n.m.who !== handle) return;
     shove(b, n.m.push, n.m.stun / 1000);
     b.yaw = Math.atan2(-n.m.push[0], -n.m.push[1]);
@@ -197,7 +207,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     // The games of the island: everyone runs alike, and who has to count stands still.
     const game = duel ? null : myGame();
     const hill = game?.g.kind === 'hill';
-    const counting = !!game && game.g.it === game.me && (game.g.phase === 'hide' || (game.g.kind === 'tag' && game.g.phase === 'ready'));
+    const counting = !!game && game.g.it === game.me && (game.g.phase === 'hide' || ((game.g.kind === 'tag' || game.g.kind === 'bomb') && game.g.phase === 'ready'));
     if (hill) pump();
     const friend = !duel && !game && !s.run && reaching();
     const there = friend ? walkers.get(friend) : null;
@@ -235,7 +245,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     const skies = aloft.sky ?? skyOf(world.island.id);
     if (standing.current?.from !== solids || standing.current.rock !== skies.rock) standing.current = { from: solids, rock: skies.rock, all: [...solids, skies.rock] };
     const stones = aloft.away ? solids : standing.current.all;
-    b.slow = duel || hill ? legs() : game?.g.kind === 'tag' && game.g.it === game.me ? RULES.isle.tag.pace : b.cloud && steed ? 1 : load(handle);
+    b.slow = duel || hill ? legs() : (game?.g.kind === 'tag' || game?.g.kind === 'bomb') && game.g.it === game.me ? RULES.isle[game.g.kind].pace : b.cloud && steed ? 1 : load(handle);
     b.crouch = s.crouch && (!b.cloud || !!flies);
     b.lift = s.lift && !still;
     if (duel || game || run) s.sit = null;
@@ -260,6 +270,17 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       s.onToss?.();
     }
     s.toss = false;
+    // Something to hook in front of the view: roofs, trees, torii.
+    const free = !aloft.away && !angling(handle) && !climbing && !held && !b.cloud && !still && !b.wind && !carrierOf(handle);
+    const hold = free && !b.hook ? pickAnchor(anchors, b, s.yaw) : null;
+    if (!!hold !== !!grapple.target) s.onHold?.(!!hold);
+    grapple.target = hold;
+    if (s.hook && hold && throwHook(b, hold)) {
+      grapple.used++;
+      skySound('hook');
+    }
+    s.hook = false;
+    if (!free) b.hook = null;
     low.current += ((b.cloud ? (steed ? -IN_SADDLE : -HOVER) : b.crouch || b.slide ? 0.28 : 0) - low.current) * Math.min(1, dt * 12);
     let left = held ? 0 : Math.min(dt, 0.25) * (duel ? clock.scale : 1);
     // Two fighters never walk through each other; only a slide gets past.
@@ -275,6 +296,10 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       if (event) s.jump = false;
       if (event === 'spring') thrown(skies, b.x, b.y, b.z);
       else if (event === 'wind') skySound('wind');
+      else if (event === 'fling') {
+        skySound('fling');
+        flakes('puff', 5, b.x, b.y, b.z, 0.35);
+      }
       else if (event === 'roof') {
         skySound('roof');
         flakes('puff', 4, b.x, b.y, b.z, 0.3);

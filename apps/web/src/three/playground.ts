@@ -54,7 +54,7 @@ function roleOf(handle: string): string {
   const i = g.who.findIndex((p) => p.handle === handle);
   const p = g.who[i];
   if (!p || p.out) return '';
-  if (g.it === i) return g.kind === 'hide' ? 'seek' : 'it';
+  if (g.it === i) return g.kind === 'hide' ? 'seek' : g.kind === 'bomb' ? 'bomb' : 'it';
   return p.shape ? `as:${p.shape}` : '';
 }
 export const useRole = (handle: string) => useSyncExternalStore(watch, () => roleOf(handle));

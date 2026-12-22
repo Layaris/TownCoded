@@ -1,5 +1,5 @@
 import {
-  IsleGame, RULES, isOpenGame, readPlay,
+  IsleGame, OPEN_GAMES, RULES, isOpenGame, readPlay,
   type GameEvent, type GameMessage, type GameResult, type GameView, type GhostMessage, type IsleGameKind, type SplatMessage, type StrollStep, type TossMessage,
 } from '@towncoded/shared';
 import type { Contender } from './engine/fights.js';
@@ -112,7 +112,7 @@ export class Playground {
   /** A player opens a game and calls everybody else. */
   start(c: Contender, kind: unknown): GameView {
     const now = this.doors.now();
-    if (!isOpenGame(kind)) throw new GameError(400, 'bad_game', 'game must be tag, hide or hill.');
+    if (!isOpenGame(kind)) throw new GameError(400, 'bad_game', 'game must be tag, hide, hill or bomb.');
     if (this.doors.fighting(c.ownerId)) throw new GameError(409, 'fight_busy', 'Finish your duel first.');
     const on = this.live.get(c.island);
     if (on && on.game.phase !== 'over') throw new GameError(409, 'game_on', 'A game is already on.');
@@ -125,7 +125,7 @@ export class Playground {
   }
   /** The surprise game of the night. The kind is drawn here; nobody knows it before. */
   surprise(island: number, rings: number): void {
-    const l = this.open((['tag', 'hide', 'hill'] as const)[Math.floor(Math.random() * 3)]!, island, rings, true);
+    const l = this.open(OPEN_GAMES[Math.floor(Math.random() * OPEN_GAMES.length)]!, island, rings, true);
     for (const w of this.walkers.values()) if (w.who.island === island && !this.doors.fighting(w.who.ownerId)) this.enter(l, w.who);
     this.call(l, null);
   }

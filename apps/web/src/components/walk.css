@@ -204,7 +204,7 @@ body:has(.walk-hud) .walk-chat .chat-msg, body:has(.walk-hud) .walk-chat .chat-m
 }
 @media (any-pointer:coarse) and (max-height:500px) { .walk-map > button:first-child { width:84px; height:84px; } .walk-hud .walk-hint { right:auto; } }
 /* A joypad in the hands: no buttons for the thumbs, and the one the cross has reached is well lit. */
-html[data-pad] :is(.walk-thumb,.walk-jump,.walk-slide,.walk-low,.walk-cloud,.walk-toss) { display:none !important; }
+html[data-pad] :is(.walk-thumb,.walk-jump,.walk-slide,.walk-low,.walk-cloud,.walk-toss,.walk-hook) { display:none !important; }
 html[data-pad] :is(button,a,select,input):focus { outline:3px solid #ffe282; outline-offset:3px; }
 html[data-pad] .walk-hud .walk-keys { display:grid; }
 html[data-pad] .walk-sheet dl > div { grid-template-columns:96px 1fr; }

@@ -59,6 +59,55 @@ describe('Games on foot', () => {
     ]);
   });
 
+  it('bomb: it goes from hand to hand, throws whoever holds it, and the last one with lives wins', () => {
+    const t = game('bomb', ['a', 'b', 'c']);
+    // With `random` 0 every fuse is the shortest.
+    const [fuse] = R.bomb.fuseMs;
+    expect(t.view()).toMatchObject({ phase: 'go', it: 0, bomb: { heat: 0, lives: [2, 2, 2] } });
+    // The page is told how near it is, never the time.
+    t.pass(fuse! * 0.6);
+    expect(t.view().bomb!.heat).toBe(2);
+    expect(JSON.stringify(t.view())).not.toMatch(/fuse|max/);
+    t.at.set('b', [1.2, 8]);
+    t.g.thrown('b', t.now());
+    t.pass(400);
+    expect(t.events('tag')).toMatchObject([{ by: 0, who: 1 }]);
+    t.at.set('b', [5, 8]);
+    t.g.thrown('b', t.now());
+    t.pass(fuse! * 0.4);
+    const [boom] = t.events('boom');
+    expect(boom).toMatchObject({ who: 1, out: false });
+    expect((boom as { push: number[][] }).push.map(([i]) => i)).toEqual([1]);
+    expect(t.view()).toMatchObject({ it: null, bomb: { heat: 0, lives: [2, 1, 2] } });
+    // A new one is lit, in other hands.
+    t.pass(R.bomb.restartMs + 100);
+    expect(t.events('lit')).toMatchObject([{ who: 0 }]);
+    for (let i = 0; i < 9 && t.view().phase === 'go'; i++) t.pass(fuse! + R.bomb.restartMs + 100);
+    const end = t.view();
+    expect(end.phase).toBe('over');
+    expect(end.end!.winners).toHaveLength(1);
+    expect(end.bomb!.lives.filter((n) => n > 0)).toHaveLength(1);
+    expect(t.g.results().filter((r) => r.won)).toHaveLength(1);
+  });
+
+  it('bomb: a pass never blows up at once, a short game with two gives three lives, and whoever leaves does not take the bomb away', () => {
+    const t = game('bomb', ['a', 'b', 'c']);
+    t.pass(R.bomb.fuseMs[0]! - 200);
+    t.at.set('b', [1.2, 8]);
+    t.g.thrown('b', t.now());
+    t.pass(250);
+    expect(t.view().it).toBe(1);
+    t.at.set('b', [9, 8]);
+    t.g.thrown('b', t.now());
+    t.pass(R.bomb.graceMs - 300);
+    expect(t.events('boom')).toHaveLength(0);
+    t.g.leave('b', t.now());
+    expect(t.view().it).not.toBe(1);
+    t.pass(R.bomb.overMs + R.bomb.graceMs);
+    expect(t.events('boom').length).toBeGreaterThan(0);
+    expect(game('bomb').view().bomb!.lives).toEqual([3, 3]);
+  });
+
   it('tag: a slide gets past the hand, and jumps across the island are not believed', () => {
     const t = game('tag');
     t.at.set('b', [-9, -9]);

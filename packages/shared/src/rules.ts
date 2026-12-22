@@ -77,6 +77,11 @@ export const RULES = {
     tokens: { finish: 3, silver: 3, gold: 4 },
   },
   /**
+   * The grappling hook: how far a hold can be (and how near, on the ground), how much in front of the view (radians), the
+   * flight of the claw (seconds), the pull (tiles a second), how high over the hold it brings, the throw (ahead, up).
+   */
+  hook: { reach: 12, near: 2, aim: 0.62, claw: 0.13, speed: 14, over: 1, throw: [9, 8.4], restMs: 180 },
+  /**
    * Duels between two walking spirits (no Ki, no gear: everyone fights with the same numbers). Times in milliseconds,
    * distances in tiles, `push` and `lift` in tiles a second. Falling off the island loses the round at once.
    */
@@ -125,6 +130,12 @@ export const RULES = {
     hill: { ms: 120_000, r: 2.35, moveMs: 40_000, goal: 45 },
     /** The ghost loses a veil at each touch and blinks away; the last touch catches it. It tires with time. */
     ghost: { ms: 120_000, reach: 1.45, veils: 3, maxVeils: 7, speed: 5.1, tired: 3.6, sees: 7.5, restMs: 1700, hitMs: 1300 },
+    /**
+     * The firework bomb: like tag, but whoever holds it when it goes off flies away. The fuse is drawn between two values and
+     * nobody knows it; right after a pass at least `graceMs` are left, `overMs` at most past the end. `lives` by players: two,
+     * three, four or more. `throw`: tiles a second, to the side and up; who is within `blast` staggers.
+     */
+    bomb: { ms: 240_000, fuseMs: [9000, 17_000], graceMs: 1300, overMs: 5000, restMs: 1500, pace: 1.12, restartMs: 3400, lives: [3, 2, 1], throw: [5, 13], blast: 2.6, push: 6.5, stunMs: 500 },
     /** Snowballs, petals, leaves: a throw every `restMs`; a hit makes the other stagger for `stunMs`. `aim` in radians. */
     toss: { restMs: 1000, speed: 15, far: 11, aim: 0.3, hit: 1.15, stunMs: 650, push: 4.2, safeMs: 1600 },
     /** Tokens: for playing to the end, for winning, for the second of four or more, for each veil taken off the ghost. */

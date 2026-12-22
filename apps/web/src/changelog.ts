@@ -15,6 +15,24 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-rampino-e-bomba',
+    date: '2026-12-22',
+    en: {
+      title: 'A grappling hook, and a bomb to get rid of',
+      items: [
+        'Grappling hook, for everybody: look at a roof, a tree or a big torii and press X (or the hook button). It pulls you up and throws you past it, from one roof to the next.',
+        'Firework bomb, a new game on the island: pass it on by touching the others. Nobody knows when it goes off, and whoever holds it flies away with the fireworks.',
+      ],
+    },
+    it: {
+      title: 'Un rampino, e una bomba di cui liberarsi',
+      items: [
+        'Rampino, per tutti: guarda un tetto, un albero o un grande torii e premi X (o il pulsante del rampino). Ti tira su e ti lancia oltre, da un tetto all’altro.',
+        'Bomba di fuochi d’artificio, un gioco nuovo sull’isola: passala toccando gli altri. Nessuno sa quando scoppia, e chi ce l’ha in mano vola via con i fuochi.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-pesca-e-tesoro',
     date: '2026-12-22',
     en: {
