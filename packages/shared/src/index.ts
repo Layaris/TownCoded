@@ -41,3 +41,5 @@ export * from './angling.js';
 export * from './treasure.js';
 export * from './path.js';
 export * from './indoors.js';
+export * from './abyss.js';
+export { AbyssRun, detour, inShape, startOfFloor, type Hero, type Foe } from './abyssRun.js';

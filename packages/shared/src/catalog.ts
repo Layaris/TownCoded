@@ -47,6 +47,10 @@ export interface Item {
   deed?: 'climb';
   /** Prize of the season path of this season (path.ts), one each: never sold, traded or found, back every year with its season. */
   path?: SeasonTheme;
+  /** Bought only at the gate of the upside-down pagoda, with the seals of its masters: the price in seals. One each. */
+  seals?: number;
+  /** Won for good the first time this master of the pagoda is beaten. */
+  mask?: string;
   /** For forged items: the capsule rarity of the plain item (decides the forge cost). */
   capsuleOf?: Rarity;
 }
@@ -88,6 +92,7 @@ const BASE_ITEMS: readonly Item[] = [
   // Energy auras (2026-12-08): a flame of ki around the spirit, each with its own pulse; original designs.
   { id: 'aura_crimson', slot: 'aura', price: 2500, minLevel: 5, name: T('Crimson surge aura', 'Aura cremisi del risveglio'), tradable: false, color: '#ff3b3b' },
   { id: 'aura_azure', slot: 'aura', price: 6000, minLevel: 7, name: T('Azure spirit aura', 'Aura dello spirito azzurro'), tradable: false, color: '#3fb8ff' },
+  { id: 'aura_abyss', seals: 8, slot: 'aura', price: 0, minLevel: 0, name: T('Abyssal fire aura', 'Aura del fuoco degli abissi'), tradable: false, color: '#5b7cff' },
   { id: 'aura_sovereign', slot: 'aura', price: 12000, minLevel: 9, name: T('Sovereign will aura', 'Aura della volontà sovrana'), tradable: false, color: '#b5179e' },
   // For walking on the island (numbers in RULES.stroll.gear). One of each slot at a time: shoes, a charm, a gadget, a mount.
   { id: 'waraji_wind', slot: 'shoes', price: 1500, minLevel: 3, name: T('Wind sandals', 'Sandali del vento'), tradable: false, color: '#8fd3c8' },
@@ -98,6 +103,7 @@ const BASE_ITEMS: readonly Item[] = [
   { id: 'fan_tengu', slot: 'gadget', price: 8000, minLevel: 6, name: T('Tengu fan', 'Ventaglio del tengu'), tradable: false, color: '#3f8f5b' },
   { id: 'cloud_nimbus', slot: 'mount', price: 0, minLevel: 0, found: true, name: T('Flying cloud', 'Nuvola volante'), tradable: false, color: '#fff1c9' },
   // Mounts come as an egg (RULES.mounts): prices of the first four chosen by the owner; the koi only from fishing on foot.
+  { id: 'nue_abyss', seals: 15, slot: 'mount', price: 0, minLevel: 0, name: T('Nue, the night chimera', 'Nue, la chimera della notte'), tradable: false, color: '#4b3f8f' },
   { id: 'fox_celestial', slot: 'mount', price: 15000, minLevel: 0, name: T('Giant celestial fox', 'Volpe celeste gigante'), tradable: false, color: '#f08a35' },
   { id: 'lion_snow', slot: 'mount', price: 20000, minLevel: 0, name: T('Snow lion', 'Leone delle nevi'), tradable: false, color: '#b9c1d0' },
   { id: 'tiger_royal', slot: 'mount', price: 25000, minLevel: 0, name: T('Majestic tiger', 'Tigre maestosa'), tradable: false, color: '#f0962e' },
@@ -166,6 +172,15 @@ const BASE_ITEMS: readonly Item[] = [
   { id: 'isle_daruma', tokens: 60, slot: 'head', price: 0, minLevel: 0, name: T('Daruma hat', 'Cappello daruma'), tradable: false, color: '#d8392f' },
   { id: 'isle_lantern', tokens: 90, slot: 'head', price: 0, minLevel: 0, name: T('Lantern hat', 'Cappello lanterna'), tradable: false, color: '#ffb35c' },
   { id: 'isle_kabuto', tokens: 160, slot: 'head', price: 0, minLevel: 0, name: T('Samurai helmet', 'Elmo da samurai'), tradable: false, color: '#3a3f5c' },
+  // The upside-down pagoda: the masks of its masters, and what their seals buy.
+  { id: 'abyss_mask_bakeneko', mask: 'bakeneko', slot: 'head', price: 0, minLevel: 0, name: T('Mask of the Bakeneko', 'Maschera del Bakeneko'), tradable: false, color: '#6a4c93' },
+  { id: 'abyss_mask_kappa', mask: 'kappa', slot: 'head', price: 0, minLevel: 0, name: T('Mask of the Kappa', 'Maschera del Kappa'), tradable: false, color: '#52b788' },
+  { id: 'abyss_mask_tengu', mask: 'tengu', slot: 'head', price: 0, minLevel: 0, name: T('Mask of the Tengu', 'Maschera del Tengu'), tradable: false, color: '#d00000' },
+  { id: 'abyss_mask_nurikabe', mask: 'nurikabe', slot: 'head', price: 0, minLevel: 0, name: T('Mask of the Nurikabe', 'Maschera del Nurikabe'), tradable: false, color: '#8d99ae' },
+  { id: 'abyss_mask_jorogumo', mask: 'jorogumo', slot: 'head', price: 0, minLevel: 0, name: T('Mask of the Jorogumo', 'Maschera della Jorogumo'), tradable: false, color: '#ff006e' },
+  { id: 'abyss_mask_umibozu', mask: 'umibozu', slot: 'head', price: 0, minLevel: 0, name: T('Mask of the Umibozu', 'Maschera dell’Umibozu'), tradable: false, color: '#023e8a' },
+  { id: 'abyss_lantern', seals: 2, slot: 'decor', price: 0, minLevel: 0, name: T('Lantern of the abyss', 'Lanterna degli abissi'), tradable: false, color: '#7d8cff' },
+  { id: 'abyss_blade', seals: 5, slot: 'accessory', price: 0, minLevel: 0, name: T('Blade of the abyss', 'Lama dell’abisso'), tradable: false, color: '#5b7cff' },
   { id: 'isle_snowman', tokens: 50, slot: 'decor', price: 0, minLevel: 0, name: T('Snow spirit', 'Spirito di neve'), tradable: false, color: '#eef6ff' },
   { id: 'isle_ghost_jar', tokens: 80, slot: 'decor', price: 0, minLevel: 0, name: T('Ghost in a jar', 'Fantasma in barattolo'), tradable: false, color: '#8ff0e0' },
   { id: 'isle_hill_flag', tokens: 100, slot: 'decor', price: 0, minLevel: 0, name: T('King’s hill', 'Collina del re'), tradable: false, color: '#7fc06a' },
@@ -252,7 +267,7 @@ export const ITEM_BY_ID: ReadonlyMap<string, Item> = new Map(ITEMS.map((i) => [i
 
 /** Items a spirit can put on its wishlist: shop decorations, pets and clothes (one rule for the site and the server). */
 export function isWishable(item: Item | undefined): boolean {
-  return !!item && item.slot !== 'home' && !item.capsule && !item.forgedFrom && !item.album && !item.commission && !item.tokens && !item.path && !item.deed;
+  return !!item && item.slot !== 'home' && !item.capsule && !item.forgedFrom && !item.album && !item.commission && !item.tokens && !item.path && !item.seals && !item.mask && !item.deed;
 }
 
 /**
