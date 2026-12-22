@@ -176,7 +176,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const duel = myFight();
   /** From the moment both said yes to the last bell. */
   const dueling = !!duel && duel.f.phase !== 'over';
-  useGame();
+  const isle = useGame();
   const game = dueling ? null : myGame();
   const gaming = !!game;
   const onTop = game?.g.kind === 'hill';
@@ -703,7 +703,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           )}
         </section>
       )}
-      {phase === 'free' && !dueling && !gaming && !indoors && <SkyHud climb={sky} handle={handle} demo={!!demo} quiet={touring || !!demo || !!panel || !!door} onFocus={() => root.current?.focus({ preventScroll: true })} />}
+      {phase === 'free' && !dueling && !gaming && !indoors && <SkyHud climb={sky} handle={handle} demo={!!demo} quiet={touring || !!demo || !!panel || !!door || !!isle} onFocus={() => root.current?.focus({ preventScroll: true })} />}
       <FightHud help={hint} onHelp={setHint} onAgain={(to) => void challenge.ask(to)} />
       {phase === 'free' && !dueling && !touring && !panel && !indoors && sky.phase === 'idle' && <IsleHud handle={handle} steering={steering} onAgain={(kind) => void startGame(kind)} onError={setIsleNote} />}
       {onTop && game && <FightHands ki={game.g.ki[game.me] ?? 0} aura={game.g.who[game.me]!.aura} help={hint} />}

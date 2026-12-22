@@ -18,7 +18,7 @@ import { thrown } from './SkyCourse';
 import { flakes } from './Prints';
 import { anchorsOf, grapple, pickAnchor, throwHook } from './grapple';
 import { kept, leaveCompany, load } from './company';
-import { lines } from './shore';
+import { angling, lines } from './shore';
 import { carrierOf, onTogether } from './together';
 import { reached, reaching } from '../reach';
 
@@ -271,7 +271,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     }
     s.toss = false;
     // Something to hook in front of the view: roofs, trees, torii.
-    const free = !aloft.away && !climbing && !held && !b.cloud && !still && !b.wind && !carrierOf(handle);
+    const free = !aloft.away && !angling(handle) && !climbing && !held && !b.cloud && !still && !b.wind && !carrierOf(handle);
     const hold = free && !b.hook ? pickAnchor(anchors, b, s.yaw) : null;
     if (!!hold !== !!grapple.target) s.onHold?.(!!hold);
     grapple.target = hold;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RULES, lapCourse, readStep, validLap, type Gate } from '@towncoded/shared';
+import { RULES, STROLL_MOVE, lapCourse, readStep, validLap, type Gate } from '@towncoded/shared';
 import { Engine } from '../../src/engine/engine.js';
 import { nodeStorage } from '../node-storage.js';
 
@@ -92,5 +92,6 @@ it('reads only four small whole numbers as a step', () => {
   expect(readStep('[120,-340,0,157]')).toEqual([120, -340, 0, 157]);
   expect(readStep('[120,-340,0,157,1]')).toEqual([120, -340, 0, 157, 1]);
   expect(readStep('[120,-340,0,157,2]')?.[4]).toBe(2);
-  for (const bad of ['[1,2,3]', '[1,2,3,4,0]', '[1,2,3,4,10]', '[1,2,3,4,1,1]', '[1.5,2,3,4]', '[1,2,3,"x"]', '[99999,0,0,0]', '{"a":1}', 'nope', '[1,2,3,4]' + ' '.repeat(40)]) expect(readStep(bad)).toBeNull();
+  expect(readStep('[120,-340,0,157,10]')?.[4]).toBe(STROLL_MOVE.hook);
+  for (const bad of ['[1,2,3]', '[1,2,3,4,0]', '[1,2,3,4,11]', '[1,2,3,4,1,1]', '[1.5,2,3,4]', '[1,2,3,"x"]', '[99999,0,0,0]', '{"a":1}', 'nope', '[1,2,3,4]' + ' '.repeat(40)]) expect(readStep(bad)).toBeNull();
 });

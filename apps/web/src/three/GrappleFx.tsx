@@ -14,7 +14,7 @@ const none = () => null;
 const MOST = 6;
 /** Pieces of each rope: it hangs in a curve while the claw flies, then it is taut. */
 const LINKS = 9;
-const link = new THREE.CylinderGeometry(0.022, 0.022, 1, 5);
+const link = new THREE.CylinderGeometry(0.032, 0.032, 1, 5);
 const hand = new THREE.Vector3(), end = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
 const pose = new THREE.Object3D();
 /** The key is written on the hold until it has been used a few times. */
