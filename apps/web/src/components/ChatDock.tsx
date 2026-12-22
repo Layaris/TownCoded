@@ -314,7 +314,7 @@ export function ChatDock({ inToolbar = false, walking = false }: {
             </button>
           </header>}
           <div className="chat-list" ref={list}>
-            {visible.length === 0 && <p className="faint">{c.empty}</p>}
+            {visible.length === 0 && !walking && <p className="faint">{c.empty}</p>}
             {visible.map((m) => (
               <div key={m.id} className={`chat-msg${m.tag === you ? ' mine' : ''}`}>
                 <div className="row chat-meta">

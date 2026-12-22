@@ -139,7 +139,7 @@ export function fightKey(code: string, down: boolean, repeat: boolean): boolean 
 }
 
 /** Bars, words and the three buttons, for the spirit steered from this page. */
-export function FightHud({ onAgain }: { onAgain: (handle: string) => void }) {
+export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (open: boolean) => void; onAgain: (handle: string) => void }) {
   const { t, lang } = useLang();
   const w = t.fight;
   useFights();
@@ -154,21 +154,19 @@ export function FightHud({ onAgain }: { onAgain: (handle: string) => void }) {
     if (starting) setOver(null);
   }, [starting]);
   useEffect(() => () => attack.drop(), []);
-  // The keys are shown before the first duel only; the "?" brings them back.
-  const [help, setHelp] = useState(false);
+  // The keys are shown before the first duel only; the "?" of the walk (or H) brings them back.
   const opening = live?.f.phase === 'ready' && live.f.round === 1;
   useEffect(() => {
-    if (!starting) return;
+    if (!opening) return;
+    let seen = false;
     try {
-      if (localStorage.getItem('tc_fight_keys')) return;
+      seen = !!localStorage.getItem('tc_fight_keys');
       localStorage.setItem('tc_fight_keys', '1');
     } catch {
       // private window: shown every time
     }
-    setHelp(true);
-  }, [starting]);
-  useEffect(() => {
-    if (!opening) setHelp(false);
+    onHelp(!seen);
+    return () => onHelp(false);
   }, [opening]);
   if (over && !starting) {
     const rival = over.f.who[other(over.me)];
@@ -196,10 +194,6 @@ export function FightHud({ onAgain }: { onAgain: (handle: string) => void }) {
     <>
       <FightBars live={live} />
       <FightVoice id={live.f.id} />
-      <button className="fight-help" aria-label={w.keys} title={w.keys} aria-expanded={help} onClick={(e) => {
-        setHelp((v) => !v);
-        e.currentTarget.blur();
-      }}>?</button>
       {help && (
         <ul className="fight-legend">
           {w.legend.map(([key, touch, text]) => <li key={text}><kbd className="fight-mouse">{key}</kbd><kbd className="fight-touch">{touch}</kbd>{text}</li>)}

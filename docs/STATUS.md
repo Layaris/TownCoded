@@ -22,6 +22,10 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   a duel; no Ki at stake; three counted duels a day per pair. Weight on the free plan: about 24 small messages a second,
   so 0.2% of a day's requests for the longest duel (see BUDGET.md). **Not built:** bets, tournaments, teams, skill
   upgrades (PROPOSALS.md). Tests: `pvp.test.ts`, worker `api.test.ts`, web `walk.test.ts`.
+- **Clear view while walking** (2026-12-22, owner's request: "do not always show which keys to use"). The keys are a small
+  card (`.walk-sheet`) shown by itself only on the first walk, then with "?" or H, closed after 8 s or at the first step. Mouse
+  only: no slide, crouch and cloud buttons, chat transparent until hover or focus. Touch: buttons see-through, names only with
+  the help. Keep new walking features (PVP) to this: nothing permanent that explains keys; add them to `walk.keys`.
 
 - **Easier to understand: tips, surprise of the day, Kon, new bars** (2026-12-22, owner's request). **Migration 61** (next
   free: 62): `owners.guide` (JSON: tips seen, tour steps). `EngineGuide` (`engine/guide.ts`) sits between `EngineGame` and

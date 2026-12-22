@@ -37,6 +37,18 @@ export const CHANGELOG: readonly Release[] = [
     },
   },
   {
+    id: '2026-12-22-vista-libera',
+    date: '2026-12-22',
+    en: {
+      title: 'Walking with a clear view',
+      items: ['The keys no longer stay on screen: press “?” at the top, or H, to see them for a few seconds.', 'On a computer the round buttons are gone, and the chat is transparent until you use it. On phones the buttons are lighter.'],
+    },
+    it: {
+      title: 'Cammina con la vista libera',
+      items: ['I tasti non restano più a schermo: premi “?” in alto, oppure H, per vederli qualche secondo.', 'Al computer i pulsanti tondi non ci sono più e la chat è trasparente finché non la usi. Sul telefono i pulsanti sono più leggeri.'],
+    },
+  },
+  {
     id: '2026-12-22-kon',
     date: '2026-12-22',
     en: {
