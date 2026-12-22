@@ -26,14 +26,16 @@ export interface MountHandle {
 /** The colours it was sculpted with: those of the first saddle. */
 const PAINTS = TACK[0]!.paints!;
 /** Tack that belongs to the animal, worn once it has grown up when no saddle was made for it: the black and gold armour of the snow lion. */
-const OWN: Record<string, readonly string[]> = { lion_snow: ['#14141b', '#e3b341', '#80592a', '#f2c14e', '#c9962f', '#0b0b10'] };
+const OWN: Record<string, readonly string[]> = { lion_snow: ['#17171e', '#d3a445', '#6b4e2b', '#c99a40', '#9e7631', '#0b0b10'] };
 const STAGES: Record<MountStage, { size: number; head: number; paw: number }> = { cub: { size: 0.68, head: 1.24, paw: 1.18 }, adult: { size: 1, head: 1, paw: 1 }, elder: { size: 1.07, head: 1, paw: 1 } };
 /** Some are larger than they were sculpted: a dragon must fill the sky. */
 const BUILD: Record<string, number> = { dragon_sky: 1.32 };
 /** Beyond this distance the lighter skin is enough. */
 const FAR = 17;
-const SMALL = ['eye', 'lid', 'claw', 'fang', 'bells'];
-const url = (kind: string) => `${graphicsAssets}/cavalcature/${kind}.glb`;
+const SMALL = ['eye', 'lid', 'claw', 'fang', 'bells', 'fringe'];
+/** Sculpted again after they were online: the files are cached for a year, so a new one needs a new address. */
+const REVISED: Record<string, string> = { lion_snow: '?v=2' };
+const url = (kind: string, file = `${kind}.glb`) => `${graphicsAssets}/cavalcature/${file}${REVISED[kind] ?? ''}`;
 const sphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 5);
 const at = new THREE.Vector3();
 
@@ -100,7 +102,7 @@ export function Mount({ kind, stage = 'adult', wear, castShadow = true, handle }
   const { scene, asset } = useLoader(GLTFLoader, url(kind), enableMeshopt);
   const old = stage === 'elder';
   // The koi changes its fins too.
-  const looks = useLoader(THREE.TextureLoader, old ? (kind === 'koi_sky' ? ['last', 'last-fin'] : ['last']).map((n) => `${graphicsAssets}/cavalcature/${kind}-${n}.webp`) : []);
+  const looks = useLoader(THREE.TextureLoader, old ? (kind === 'koi_sky' ? ['last', 'last-fin'] : ['last']).map((n) => url(kind, `${kind}-${n}.webp`)) : []);
   const size = STAGES[stage].size * (BUILD[kind] ?? 1);
   const made = useMemo(() => {
     const model = clone(scene) as THREE.Group;
@@ -127,7 +129,7 @@ export function Mount({ kind, stage = 'adult', wear, castShadow = true, handle }
       look.colorSpace = THREE.SRGBColorSpace;
       look.anisotropy = 4;
       look.needsUpdate = true;
-      const worn = (i ? ['fin'] : ['body', 'body_far']).flatMap((n) => made.mesh.get(n) ?? []);
+      const worn = (i ? ['fin'] : ['body', 'body_far', 'fringe']).flatMap((n) => made.mesh.get(n) ?? []);
       const plain = worn[0]!.material as THREE.MeshStandardMaterial;
       const material = plain.clone();
       material.map = look;
@@ -145,13 +147,13 @@ export function Mount({ kind, stage = 'adult', wear, castShadow = true, handle }
   const paints = wear?.saddle ?? (stage === 'cub' ? null : OWN[kind]) ?? null;
   const banner = wear?.banner ?? null;
   useLayoutEffect(() => {
-    const on: Record<string, boolean> = { saddle: !!paints, bells: !!wear?.bells, banner: !!banner, flag: !!banner };
+    const on: Record<string, boolean> = { saddle: !!paints, fringe: !!paints, bells: !!wear?.bells, banner: !!banner, flag: !!banner };
     for (const [name, visible] of Object.entries(on)) {
       const m = made.mesh.get(name);
       if (!m) continue;
       m.visible = visible;
       m.userData.worn = visible;
-      if (visible && name !== 'flag') {
+      if (visible && name !== 'flag' && name !== 'fringe') {
         m.userData.plain ??= m.geometry;
         m.geometry = paints ? dressed(m.userData.plain, paints) : m.userData.plain;
         m.geometry.boundingSphere = sphere;
@@ -197,7 +199,7 @@ export function Mount({ kind, stage = 'adult', wear, castShadow = true, handle }
       // Eyes, claws and bells are smaller than a pixel there: each would be a draw call.
       for (const n of SMALL) {
         const small = made.mesh.get(n);
-        if (small) small.visible = !away && (n !== 'bells' || !!small.userData.worn);
+        if (small) small.visible = !away && small.userData.worn !== false;
       }
     },
   }), [made, size]);

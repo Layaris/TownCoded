@@ -35,6 +35,18 @@ export const CHANGELOG: readonly Release[] = [
     },
   },
   {
+    id: '2026-12-22-leone',
+    date: '2026-12-22',
+    en: {
+      title: 'A new snow lion',
+      items: ['The snow lion has been sculpted again: a mane of long silver locks, a black and gold mask with horns, turquoise signs and wide branches of gold on its armour.'],
+    },
+    it: {
+      title: 'Il leone delle nevi, tutto nuovo',
+      items: ['Il leone delle nevi è stato riscolpito: criniera a lunghe ciocche d’argento, maschera nera e oro con le corna, segni turchese e larghi rami d’oro sull’armatura.'],
+    },
+  },
+  {
     id: '2026-12-22-maestro-tengu',
     date: '2026-12-22',
     en: {
