@@ -60,6 +60,9 @@ export const polar = (deg: number, r: number, ry?: number): Placement => {
   return { x, z, ry: ry ?? Math.atan2(-x, -z) };
 };
 
+/** The champion of the month, in stone: at the edge of the square, looking out to who arrives. Off the lanes of the lantern run. */
+export const STATUE = { ...polar(50, 5.75, Math.PI / 2 - (50 * Math.PI) / 180), r: 0.85, h: 3.4 };
+
 /** Fixed spots of public works. */
 export const WORK_PLACES: Record<string, Placement & { y?: number }> = {
   well: { x: 4.8, z: -2.4, ry: -Math.PI / 2 },

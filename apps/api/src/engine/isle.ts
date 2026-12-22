@@ -1,6 +1,6 @@
-import { ISLE_GAMES, ITEM_BY_ID, ITEMS, RULES, isWearSlot, type GameResult, type IsleBoardView, type IsleGameKind, type IsleRow } from '@towncoded/shared';
+import { ISLE_GAMES, ITEM_BY_ID, ITEMS, RULES, isWearSlot, type GameResult, type IsleBoardView, type IsleGameKind, type IsleRow, type StatueView } from '@towncoded/shared';
 import { EngineFights } from './fights.js';
-import { fail, safeJson, type AgentRow } from './types.js';
+import { fail, parseLookSafe, safeJson, type AgentRow } from './types.js';
 import { dayKey, randomInt, weekNumber, weekStartAfter, zonedParts, zonedToUtc } from './util.js';
 
 /** The secret times of a town day, kept in `meta` (never sent to pages before they come). */
@@ -70,6 +70,11 @@ export abstract class EngineIsle extends EngineFights {
            ON CONFLICT (week, agent_id, game) DO UPDATE SET played = played + 1, wins = wins + excluded.wins, points = points + excluded.points, at = excluded.at`,
           week, a.id, kind, p.won ? 1 : 0, p.points, now,
         );
+        this.run(
+          `INSERT INTO isle_months (month, agent_id, points, wins, at) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT (month, agent_id) DO UPDATE SET points = points + excluded.points, wins = wins + excluded.wins, at = excluded.at`,
+          this.isleMonthKey(now), a.id, p.points, p.won ? 1 : 0, now,
+        );
       }
     });
     return out;
@@ -135,6 +140,50 @@ export abstract class EngineIsle extends EngineFights {
     this.event(this.islandOfAgent(a), 'isle_champion', id, {});
     this.notify(a.owner_id, 'isle_champion', {});
     this.markDirty(0);
+  }
+
+  private isleMonthKey(now: number): string {
+    return dayKey(now, this.tz).slice(0, 7);
+  }
+  /** Who has the most points in a month: with the same points who won more, then who got there first. */
+  private monthLead(month: string): AgentRow & { points: number } | null {
+    return this.get<AgentRow & { points: number }>(
+      `SELECT a.*, m.points AS points FROM isle_months m JOIN agents a ON a.id = m.agent_id
+        WHERE m.month = ? AND m.points > 0 AND a.revoked = 0 AND a.merged_into IS NULL
+        ORDER BY m.points DESC, m.wins DESC, m.at LIMIT 1`,
+      month,
+    ) ?? null;
+  }
+  /** Once a month: the winner of the games gets the statue of the square, in the clothes of that day. */
+  protected isleMonth(now: number): void {
+    const month = this.isleMonthKey(now), known = this.meta('isle_month');
+    if (known === month) return;
+    this.setMeta('isle_month', month);
+    if (known == null) return;
+    const a = this.monthLead(known);
+    this.run(`DELETE FROM isle_months WHERE month < ?`, month);
+    // A month without games: the last champion stays.
+    if (!a) return;
+    this.run(`INSERT OR IGNORE INTO statues (month, agent_id, points, look) VALUES (?, ?, ?, ?)`,
+      known, a.id, a.points, JSON.stringify({ look: parseLookSafe(a.look), outfit: a.outfit, head: a.head }));
+    this.event(this.islandOfAgent(a), 'isle_statue', a.id, { month: known });
+    this.notify(a.owner_id, 'isle_statue', { month: known });
+    this.markDirty(0);
+  }
+  /** The statue every island shows, and who leads this month. */
+  protected statueView(): StatueView {
+    const month = this.isleMonthKey(this.now());
+    const lead = this.monthLead(month);
+    const won = this.get<{ month: string; handle: string; name: string; points: number; look: string }>(
+      `SELECT s.month, a.handle, a.name, s.points, s.look FROM statues s JOIN agents a ON a.id = s.agent_id
+        WHERE a.revoked = 0 AND a.merged_into IS NULL ORDER BY s.month DESC LIMIT 1`,
+    );
+    const seen = safeJson<Partial<Pick<NonNullable<StatueView['champion']>, 'look' | 'outfit' | 'head'>>>(won?.look, {});
+    return {
+      month,
+      lead: lead && { handle: lead.handle, name: lead.name, points: lead.points },
+      champion: won ? { month: won.month, handle: won.handle, name: won.name, points: won.points, look: seen.look ?? parseLookSafe(''), outfit: seen.outfit ?? null, head: seen.head ?? null } : null,
+    };
   }
 
   isleView(agent: AgentRow): Omit<IsleBoardView, 'here' | 'treasure'> {
@@ -243,6 +292,14 @@ export abstract class EngineIsle extends EngineFights {
       this.tx(() => this.run(`UPDATE isle_scores SET week = week - 1`));
       this.crown = null;
       this.markDirty(0);
+    }
+    if (what === 'statue') {
+      this.setMeta('isle_month', '2000-01');
+      this.tx(() => {
+        this.run(`UPDATE isle_months SET month = '2000-01'`);
+        this.run(`DELETE FROM statues`);
+        this.isleMonth(now);
+      });
     }
     if (what === 'tokens') this.tx(() => this.run(`UPDATE owners SET tokens = 999`));
   }

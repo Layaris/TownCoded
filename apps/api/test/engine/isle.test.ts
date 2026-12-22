@@ -358,7 +358,8 @@ describe('The playground of an island', () => {
 
 function setup(start = Date.UTC(2026, 11, 22, 11, 0, 0)) {
   let t = start - 30 * DAY;
-  const engine = new Engine(nodeStorage(), { now: () => t });
+  const storage = nodeStorage();
+  const engine = new Engine(storage, { now: () => t });
   const spirit = (name: string) => {
     const reg = engine.register({ name, model: 'claude' });
     const { ownerId } = engine.claim({ code: reg.claimUrl.split('/claim/')[1]!, name, look: {}, ownerId: null });
@@ -367,7 +368,8 @@ function setup(start = Date.UTC(2026, 11, 22, 11, 0, 0)) {
   const a = spirit('Player One'), b = spirit('Player Two');
   t = start;
   engine.tick();
-  return { engine, a, b, now: () => t, set: (v: number) => (t = v), advance: (ms: number) => (t += ms) };
+  const sql = (q: string, ...v: (string | number | null)[]) => storage.sql.exec(q, ...v);
+  return { engine, sql, a, b, now: () => t, set: (v: number) => (t = v), advance: (ms: number) => (t += ms) };
 }
 const code = (f: () => unknown) => {
   try {
@@ -447,6 +449,49 @@ describe('Island tokens', () => {
     w.advance(7 * DAY);
     w.engine.tick();
     expect(crowned()).toEqual([]);
+  });
+
+  it('the best of a month gets the statue, as they looked that day', () => {
+    const w = setup();
+    const statue = () => w.engine.snapshot(1).island.statue!;
+    w.engine.tick();
+    expect(statue()).toMatchObject({ lead: null, champion: null });
+    win(w, w.b);
+    win(w, w.b);
+    win(w, w.a);
+    const month = statue().month;
+    expect(statue()).toMatchObject({ lead: { handle: w.b.handle, points: 8 }, champion: null });
+    w.sql(`UPDATE agents SET head = 'isle_frog' WHERE id = ?`, w.b.agent().id);
+    w.advance(32 * DAY);
+    w.engine.tick();
+    expect(statue()).toMatchObject({ lead: null, champion: { handle: w.b.handle, month, points: 8, head: 'isle_frog' } });
+    expect(w.engine.notices(w.b.ownerId).notices.map((n) => n.type)).toContain('isle_statue');
+    // Stone does not change clothes, and stays for as long as nobody else plays.
+    w.sql(`UPDATE agents SET head = NULL WHERE id = ?`, w.b.agent().id);
+    w.advance(32 * DAY);
+    w.engine.tick();
+    expect(statue().champion).toMatchObject({ handle: w.b.handle, head: 'isle_frog' });
+    win(w, w.a);
+    w.advance(32 * DAY);
+    w.engine.tick();
+    expect(statue().champion).toMatchObject({ handle: w.a.handle, points: 4, head: null });
+    // Whoever leaves the town leaves the square too: the champion before comes back.
+    w.sql(`UPDATE agents SET revoked = 1 WHERE id = ?`, w.a.agent().id);
+    expect(statue().champion).toMatchObject({ handle: w.b.handle });
+    expect(w.engine.audit_supply().ok).toBe(true);
+  });
+
+  it('with the same points the statue goes to who won more, then to who got there first', () => {
+    const w = setup();
+    w.engine.tick();
+    const month = w.engine.snapshot(1).island.statue!.month;
+    const put = (id: number, wins: number, at: number) => w.sql(`INSERT OR REPLACE INTO isle_months VALUES (?, ?, 9, ?, ?)`, month, id, wins, at);
+    const lead = () => w.engine.snapshot(1).island.statue!.lead!.handle;
+    put(w.a.agent().id, 1, 5);
+    put(w.b.agent().id, 2, 9);
+    expect(lead()).toBe(w.b.handle);
+    put(w.a.agent().id, 2, 5);
+    expect(lead()).toBe(w.a.handle);
   });
 });
 

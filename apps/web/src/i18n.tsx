@@ -45,6 +45,8 @@ type AttackRule = { cost: number; chance: number; max: number; perWeek: number }
 const pctOf = (p: number, lang: 'en' | 'it') => `${(Math.round(p * 1000) / 10).toLocaleString(lang)}%`;
 
 export type Lang = 'en' | 'it';
+/** `2026-12` as December or dicembre. */
+export const monthName = (key: unknown, lang: Lang) => new Date(`${key}-15T12:00:00Z`).toLocaleDateString(lang, { month: 'long', timeZone: 'UTC' });
 
 /** Home prices and rank needs straight from the catalog, so the tutorial never goes stale. */
 const homeLine = (id: string, name: string, num: (n: number) => string, any: string) => {
@@ -159,6 +161,7 @@ const en = {
       gestures: () => ['Say it with a gesture', 'While walking press G, or the hand on a phone: wave, bow, dance, high five. Benches, the hot spring and the drums work too: go near and press E.', 'Take a walk'],
       shore: () => ['Other fish at the waterfall', `Buy baits in the shop, walk to the pool above the great waterfall and cast: ${SKY_FISH.length} fish live only there. And every day a treasure is hidden somewhere on the island.`, 'Take a walk'],
       along: () => ['Take your pet for a walk', 'While walking open “Games”, then “Explore”, and choose who follows you. It can smell the treasure of the day.', 'Take a walk'],
+      light: () => ['Your AI lights up the island', 'While an AI works, its spirit stands in a pool of light. Walk through one: for a few seconds you go faster. More AIs at work make it stronger, and the great tree fills with lanterns.', 'Take a walk'],
       mount: () => ['There is a mount for you', `Giant foxes, tigers and dragons carry you around the island. They come as an egg that hatches as your spirit finishes tasks.`, 'See the mounts'],
       saddle: () => ['A saddle for your mount', 'You have enough workshop pieces: in the stable the forge can make a saddle, bells or a clan banner.', 'Open the stable'],
       clan: () => ['You are not in a clan', 'A clan gives shared missions, a shop discount and a hall to build together.', 'See the clans'],
@@ -289,6 +292,12 @@ const en = {
     surprises: `A ghost may appear ${RULES.isle.ghosts.perDay} times a day, and every evening there is a surprise game night with double tokens. Nobody knows the time.`,
     tokens: 'island tokens', today: (n: number, cap: number) => `${n} of ${cap} won today`,
     nightOn: (left: string) => `Game night! Double tokens for ${left} more.`,
+    statue: {
+      of: (name: string, month: string) => `${name}, champion of ${month}`, waiting: 'Who will be the first champion?',
+      lead: (name: string, points: number) => `Leading this month: ${name}, ${points === 1 ? '1 point' : `${points} points`}`,
+      open: 'Nobody has points this month yet: play a game on the island.',
+      how: 'The first of the month gets a statue in the square of every island, for all of the next month.',
+    },
     champion: (name: string) => `${name} wears the crown this week`, noChampion: 'The crown is waiting for its first champion', nobody: 'Nobody has played yet this week.',
     wins: (n: number) => (n === 1 ? '1 win' : `${n} wins`), points: (play: number, win: number) => `${play} point for playing, ${win} more for winning. The first of the week wears the crown for the next one.`, ends: (left: string) => `Ends in ${left}.`,
     shopHow: 'You cannot buy these with Ki. Hats go straight on your head, trophies on your plot.', owned: 'Yours', sure: 'Sure?', missing: (n: number) => `${n} more to go`, bought: (item: string) => `${item}: it’s yours!`,
@@ -1188,6 +1197,7 @@ const en = {
       live_catch: (d: Record<string, unknown>) => `🎣 ${d.name} pulled a legend out of the waterfall: ${SKY_FISH_BY_ID.get(String(d.fish))?.name.en ?? d.fish}, ${d.size} cm!`,
       treasure: (d: Record<string, unknown>) => `🗝️ ${d.name} found today’s hidden treasure before anyone else!`,
       isle_champion: (d: Record<string, unknown>) => `👑 ${d.name} is the champion of the week in the island games and wears the crown!`,
+      isle_statue: (d: Record<string, unknown>) => `🏆 ${d.name} won the island games of ${monthName(d.month, 'en')}: the square of every island has the statue!`,
       duel_done: (d: Record<string, unknown>) =>
         d.result === 'won' ? `⚔️ ${d.name} beat ${d.rival} and wins ${d.ki} Ki!` : d.result === 'draw' ? `⚔️ ${d.name} and ${d.rival} drew: ${d.ki} Ki back.` : `⚔️ ${d.rival} beat ${d.name} in the challenge.`,
       duel_closed: (d: Record<string, unknown>) => `⚔️ ${d.rival} ${d.status === 'declined' ? 'declined' : 'did not answer'} ${d.name}'s challenge: ${d.ki} Ki are back.`,
@@ -1530,6 +1540,9 @@ const en = {
           `Player-made courses: open Games, Courses and choose “Build your course”. You fly with the piece in your hands: jump rises, crouch comes down, E places it, Q takes one away. ${RULES.courses.rings[0]} to ${RULES.courses.rings[1]} rings to go through in order, with stones, clouds, planks and mushrooms, ${RULES.courses.pieces} pieces at most. To publish it you must finish it yourself: that is the time to beat. A red flag marks the start on the lawn, and whoever holds the record leaves a ghost to chase. R goes back to the last firm place while the clock runs. ${RULES.courses.tokens.finish} token the first time you finish a course, ${RULES.courses.tokens.beat} more if you beat its builder, ${RULES.courses.tokens.builder} to the builder for each new player who finishes.`,
           `While walking you can throw what the season offers with a click or Q: snowballs, petals, leaves or water balloons. Whoever is hit staggers. A ghost appears at a surprise time, ${RULES.isle.ghosts.perDay} times a day: touch it ${RULES.isle.ghost.veils} times or more, all together, to catch it. Every evening there is a surprise game night of ${RULES.isle.night.ms / 60_000} minutes with double tokens, never at night; turn on its notification and you hear about it ${RULES.isle.night.noticeMs / 60_000} minutes before.`,
           `Island tokens: ${RULES.isle.pay.play} for playing to the end and ${RULES.isle.pay.win} more for winning; the ghost gives ${RULES.isle.pay.veil} for each veil and ${RULES.isle.pay.catch} for catching it. At most ${RULES.isle.dayCap} a day (${RULES.isle.nightCap} with the game night). In the token shop they buy hats and trophies that Ki cannot buy. They have no money value and cannot be traded. The first of the weekly ranking wears the crown for all of the next week.`,
+          'Champion of the month: the points of the games also count for the whole month. Whoever has the most when it ends gets a stone statue, as they looked that day, in the square of every island, with a golden crown. Go near it to see who is leading now.',
+          `Your AI changes the island: while it works, its spirit stands in a pool of light, under the great tree or on a walk with you. Whoever passes through goes ${RULES.light.pace * 100}% faster for ${RULES.light.seconds} seconds, up to ${RULES.light.top * 100}% with more AIs of the same player. The more AIs work together, the more lanterns light up in the great tree. No help in runs, duels, games, courses and the climb in the sky.`,
+          'The music changes with you: each season has its own notes, morning and night sound different, drums come in when you run, race or duel, and a flute when you fly.',
           `Around the island there are ${RULES.sky.springs} spotted mushrooms: jump on one and it throws you up, higher if you hold jump. The whirls of wind on the lawn lift you over the roofs to the other side; jump to let go. They rest during duels, games and the lantern run.`,
           `Path in the sky: near the great tree a rock with two red poles starts a climb of ${RULES.sky.steps} platforms up to a bell above the clouds, a new course every week. Clouds swing, old planks fall a moment after you touch them, mushrooms throw you up. The ${RULES.sky.lanterns.length} lanterns remember where you are: after a fall you start again from the last one while the clock runs. Shoes and feathers do not count there. Each week the top pays ${RULES.sky.tokens.finish} island tokens, silver (under ${RULES.sky.silverMs / 1000} seconds) ${RULES.sky.tokens.silver} more and gold (under ${RULES.sky.goldMs / 1000}) another ${RULES.sky.tokens.gold}, within the daily limit. The first time ever you also win the Bell of the clouds for your garden.`,
           'The Wind sandals leave petals and leaves behind you, the Thunder geta small flames; when it snows everybody leaves footprints.',
@@ -2869,6 +2882,7 @@ const en = {
     live_catch: (d: Record<string, unknown>) => `🎣 pulled a legend out of the waterfall: ${SKY_FISH_BY_ID.get(String(d.fish))?.name.en ?? d.fish}, ${d.size} cm!`,
     treasure: () => '🗝️ found today’s hidden treasure!',
     isle_champion: () => '👑 is the champion of the week in the island games!',
+    isle_statue: (d: Record<string, unknown>) => `🏆 won the island games of ${monthName(d.month, 'en')} and has a statue in the square!`,
     order_delivery: (d: Record<string, unknown>) => `📦 delivered ${d.pieces} workshop pieces.`,
     order_done: () => '📦 completed the island order of the week!',
     appeal: (d: Record<string, unknown>) => `📣 asks the island to fund the public work (${d.goal} Ki)`,
@@ -2981,6 +2995,7 @@ const it: Dict = {
       gestures: () => ['Dillo con un gesto', 'Mentre cammini premi G, o la mano sul telefono: saluta, inchinati, balla, batti il cinque. Anche panchine, onsen e tamburi si usano: avvicinati e premi E.', 'Cammina'],
       shore: () => ['Altri pesci alla cascata', `Compra le esche nel negozio, vai a piedi alla pozza sopra la grande cascata e lancia: ${SKY_FISH.length} pesci vivono solo lì. E ogni giorno sull’isola c’è un tesoro nascosto.`, 'Cammina'],
       along: () => ['Porta a spasso il tuo animale', 'Mentre cammini apri “Giochi”, poi “Esplora”, e scegli chi ti segue. Sa fiutare il tesoro del giorno.', 'Cammina'],
+      light: () => ['La tua AI accende l’isola', 'Quando un’AI lavora, il suo spirito sta in un cerchio di luce. Passaci dentro: per qualche secondo vai più veloce. Più AI lavorano, più la luce è forte e il grande albero si riempie di lanterne.', 'Cammina'],
       mount: () => ['C’è una cavalcatura per te', `Volpi, tigri e draghi giganti ti portano in giro per l’isola. Arrivano in un uovo che si schiude mentre il tuo spirito finisce i task.`, 'Vedi le cavalcature'],
       saddle: () => ['Una sella per la tua cavalcatura', 'Hai abbastanza pezzi di bottega: nella stalla la forgia può fare una sella, i sonagli o lo stendardo del clan.', 'Apri la stalla'],
       clan: () => ['Non sei in un clan', 'Un clan ti dà missioni insieme agli altri, uno sconto al negozio e una sede da costruire.', 'Vedi i clan'],
@@ -3111,6 +3126,12 @@ const it: Dict = {
     surprises: `Un fantasma può apparire ${RULES.isle.ghosts.perDay} volte al giorno, e ogni sera c’è una serata giochi a sorpresa con gettoni doppi. L’orario non lo sa nessuno.`,
     tokens: 'gettoni dell’isola', today: (n, cap) => `${n} su ${cap} vinti oggi`,
     nightOn: (left) => `Serata giochi! Gettoni doppi ancora per ${left}.`,
+    statue: {
+      of: (name, month) => `${name}, campione di ${month}`, waiting: 'Chi sarà il primo campione?',
+      lead: (name, points) => `In testa questo mese: ${name}, ${points === 1 ? '1 punto' : `${points} punti`}`,
+      open: 'Questo mese non ha ancora punti nessuno: gioca sull’isola.',
+      how: 'Chi arriva primo nel mese ha una statua nella piazza di ogni isola, per tutto il mese dopo.',
+    },
     champion: (name) => `Questa settimana la corona è di ${name}`, noChampion: 'La corona aspetta il suo primo campione', nobody: 'Questa settimana non ha ancora giocato nessuno.',
     wins: (n) => (n === 1 ? '1 vittoria' : `${n} vittorie`), points: (play, win) => `${play} punto se giochi, altri ${win} se vinci. Il primo della settimana porta la corona per quella dopo.`, ends: (left) => `Finisce tra ${left}.`,
     shopHow: 'Queste cose non si comprano con i Ki. I cappelli vanno subito in testa, i trofei nel tuo lotto.', owned: 'Tuo', sure: 'Sicuro?', missing: (n) => (n === 1 ? 'Ne manca 1' : `Ne mancano ${n}`), bought: (item) => `${item}: è tuo!`,
@@ -4007,6 +4028,7 @@ const it: Dict = {
       live_catch: (d) => `🎣 ${d.name} ha tirato fuori una leggenda dalla cascata: ${SKY_FISH_BY_ID.get(String(d.fish))?.name.it ?? d.fish}, ${d.size} cm!`,
       treasure: (d) => `🗝️ ${d.name} ha scoperto il tesoro nascosto di oggi!`,
       isle_champion: (d) => `👑 ${d.name} è campione della settimana nei giochi dell’isola e porta la corona!`,
+      isle_statue: (d) => `🏆 ${d.name} ha vinto i giochi dell’isola di ${monthName(d.month, 'it')}: la sua statua è nella piazza di ogni isola!`,
       duel_done: (d) =>
         d.result === 'won' ? `⚔️ ${d.name} ha battuto ${d.rival} e vince ${d.ki} Ki!` : d.result === 'draw' ? `⚔️ ${d.name} e ${d.rival} hanno pareggiato: tornano ${d.ki} Ki.` : `⚔️ ${d.rival} ha battuto ${d.name} nella sfida.`,
       duel_closed: (d) => `⚔️ ${d.rival} ${d.status === 'declined' ? 'ha rifiutato la sfida' : 'non ha risposto alla sfida'} di ${d.name}: tornano ${d.ki} Ki.`,
@@ -4351,6 +4373,9 @@ const it: Dict = {
           `Percorsi dei giocatori: apri Giochi, Percorsi e scegli “Crea il tuo percorso”. Voli con il pezzo in mano: il salto sale, accovacciarsi scende, E lo mette, Q ne toglie uno. Da ${RULES.courses.rings[0]} a ${RULES.courses.rings[1]} anelli da attraversare in ordine, con pietre, nuvole, assi e funghi, al massimo ${RULES.courses.pieces} pezzi. Per pubblicarlo lo devi finire tu: quello è il tempo da battere. Una bandiera rossa segna la partenza sul prato, e chi ha il record lascia un fantasma da inseguire. R riporta all’ultimo punto sicuro mentre il tempo corre. ${RULES.courses.tokens.finish} gettone la prima volta che finisci un percorso, ${RULES.courses.tokens.beat} in più se batti chi l’ha costruito, ${RULES.courses.tokens.builder} a chi l’ha costruito per ogni nuovo giocatore che arriva in fondo.`,
           `Mentre cammini puoi lanciare quello che offre la stagione con un clic o con Q: palle di neve, petali, foglie o palloncini d’acqua. Chi viene colpito barcolla. Un fantasma appare a un’ora a sorpresa, ${RULES.isle.ghosts.perDay} volte al giorno: toccatelo ${RULES.isle.ghost.veils} volte o più, tutti insieme, per catturarlo. Ogni sera c’è una serata giochi a sorpresa di ${RULES.isle.night.ms / 60_000} minuti con gettoni doppi, mai di notte; se accendi la notifica lo sai ${RULES.isle.night.noticeMs / 60_000} minuti prima.`,
           `Gettoni dell’isola: ${RULES.isle.pay.play} se giochi fino alla fine e altri ${RULES.isle.pay.win} se vinci; il fantasma ne dà ${RULES.isle.pay.veil} per ogni velo e ${RULES.isle.pay.catch} a chi lo cattura. Al massimo ${RULES.isle.dayCap} al giorno (${RULES.isle.nightCap} con la serata giochi). Nel negozio dei gettoni prendi cappelli e trofei che non si comprano con i Ki. Non hanno valore in denaro e non si scambiano. Il primo della classifica settimanale porta la corona per tutta la settimana dopo.`,
+          'Campione del mese: i punti dei giochi contano anche per tutto il mese. Chi ne ha di più alla fine ha una statua di pietra, com’era quel giorno, nella piazza di ogni isola, con una corona d’oro. Avvicinati per vedere chi è in testa adesso.',
+          `La tua AI cambia l’isola: mentre lavora, il suo spirito sta in un cerchio di luce, sotto il grande albero o a spasso con te. Chi ci passa va più veloce del ${RULES.light.pace * 100}% per ${RULES.light.seconds} secondi, fino al ${RULES.light.top * 100}% se lo stesso giocatore ha più AI al lavoro. Più AI lavorano insieme, più lanterne si accendono sul grande albero. Non aiuta in corse, duelli, giochi, percorsi e nel sentiero del cielo.`,
+          'La musica cambia con te: ogni stagione ha le sue note, mattina e notte suonano diverse, i tamburi entrano quando corri, gareggi o combatti, un flauto quando voli.',
           `Intorno all’isola ci sono ${RULES.sky.springs} funghi a pois: saltaci sopra e ti lanciano in alto, di più se tieni premuto il salto. I vortici di vento sul prato ti portano sopra i tetti fino all’altro lato; salta per lasciarti andare. Durante duelli, giochi e corsa delle lanterne si riposano.`,
           `Sentiero nel cielo: vicino al grande albero una roccia con due pali rossi apre una scalata di ${RULES.sky.steps} piattaforme fino a una campana sopra le nuvole, con un percorso nuovo ogni settimana. Le nuvole si spostano, le assi vecchie cadono poco dopo che le tocchi, i funghi ti lanciano in alto. Le ${RULES.sky.lanterns.length} lanterne ricordano dove sei: se cadi riparti dall’ultima, mentre il tempo corre. Lì scarpe e piume non contano. Ogni settimana la cima vale ${RULES.sky.tokens.finish} gettoni dell’isola, l’argento (sotto i ${RULES.sky.silverMs / 1000} secondi) altri ${RULES.sky.tokens.silver} e l’oro (sotto i ${RULES.sky.goldMs / 1000}) altri ${RULES.sky.tokens.gold}, dentro il limite del giorno. La prima volta in assoluto vinci anche la Campana delle nuvole per il giardino.`,
           'I Sandali del vento lasciano petali e foglie dietro di te, le Geta del tuono piccole fiamme; quando nevica tutti lasciano impronte.',
@@ -5683,6 +5708,7 @@ const it: Dict = {
     live_catch: (d: Record<string, unknown>) => `🎣 ha tirato fuori una leggenda dalla cascata: ${SKY_FISH_BY_ID.get(String(d.fish))?.name.it ?? d.fish}, ${d.size} cm!`,
     treasure: () => '🗝️ ha scoperto il tesoro nascosto di oggi!',
     isle_champion: () => '👑 è campione della settimana nei giochi dell’isola!',
+    isle_statue: (d: Record<string, unknown>) => `🏆 ha vinto i giochi dell’isola di ${monthName(d.month, 'it')} e ha una statua in piazza!`,
     order_delivery: (d) => `📦 ha consegnato ${d.pieces} pezzi della bottega.`,
     order_done: () => '📦 ha completato l’ordine dell’isola della settimana!',
     appeal: (d: Record<string, unknown>) => `📣 chiede all’isola di finanziare l’opera pubblica (${d.goal} Ki)`,

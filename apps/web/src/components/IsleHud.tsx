@@ -3,7 +3,7 @@ import {
   ISLE_GAMES, ITEM_BY_ID, OPEN_GAMES, RULES,
   type GamePlayer, type GameView, type IsleBoardView, type IsleGameKind, type IsleRow,
   type WorldSnapshot } from '@towncoded/shared';
-import { duration, useLang } from '../i18n';
+import { duration, monthName, useLang } from '../i18n';
 import { fightSound, play as sound } from '../sfx';
 import { sayWord, useFights } from '../three/fights';
 import { ghost, myGame, onPlay, useGame, type Play } from '../three/playground';
@@ -235,6 +235,7 @@ export function IslePanel({ handle, world, steering, onStart, onBasket, onClose 
   const { t, lang } = useLang();
   const w = t.isle;
   const why = useWhy();
+  const champ = world.island.statue?.champion, lead = world.island.statue?.lead;
   const play = useGame();
   const on = !!play && play.g.phase !== 'over';
   const [view, setView] = useState<IsleBoardView | null>(null);
@@ -293,6 +294,7 @@ export function IslePanel({ handle, world, steering, onStart, onBasket, onClose 
       {tab === 'week' && view && (
         <>
           <p className="isle-champion">👑 {view.champion ? w.champion(view.champion.name) : w.noChampion}</p>
+          {world.island.statue && <p className="isle-statue">🏆 <b>{champ ? w.statue.of(champ.name, monthName(champ.month, lang)) : w.statue.waiting}</b> {lead ? `${w.statue.lead(lead.name, lead.points)}.` : w.statue.open} <small>{w.statue.how}</small></p>}
           <div className="isle-tabs isle-kinds" role="group" aria-label={w.tabs.week}>
             <button aria-pressed={!kind} onClick={() => setKind(null)}>{w.all}</button>
             {ISLE_GAMES.map((k) => <button key={k} aria-pressed={kind === k} aria-label={w.names[k]} title={w.names[k]} onClick={() => setKind(k)}>{ICON[k]}</button>)}

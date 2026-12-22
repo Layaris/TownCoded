@@ -8,6 +8,13 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Light of the AIs, music that changes, champion of the month** (2026-12-22, owner's request, last group of "isola viva"). **Migration 72** (next free: 73): tables
+  `isle_months` (points of the games by month) and `statues` (winner of each month with the look of that day). (1) Light: `three/workLight.ts` (where the lights are, who
+  feels them: tested in Node) and `WorkLight.tsx` (one draw call for pools, sparks and the lanterns in the great tree). Numbers in `RULES.light`; off in runs, duels, games,
+  the sky course and on flying mounts. (2) Music: `score.ts` writes the notes (pure), `sound.ts` plays them; `setMood()` from the world page, `setPace()` from the walk.
+  Checked on spectrograms, never heard by a person. (3) Statue: `isleMonth()` in `engine/isle.ts` runs once a month in the tick, `StatueView` in the snapshot,
+  `Statue.tsx` + `statueShapes.ts` + `useStone()` in `OfudaRig.tsx` (the spirit merged into one mesh of stone; cubes from far away). A month without games keeps the last
+  champion. Before the first one (1 January 2027) the crown waits on a cushion. Its place is `STATUE` in `ground.ts` and a circle of `ISLAND_SOLIDS`. Never tried on a real phone.
 - **Buttons, windows and titles** (2026-12-22, owner's request: the site part of the general graphics). No migration. (1) `apps/web/src/ui.css`, imported first in
   `styles.css`: the four levels of `.btn` (paper, `.primary` red lacquer, `.ghost` quiet, `.danger`), plus green for what is chosen
   (`aria-pressed`, `aria-selected`: always set it on a choice). Colors are variables, so a corner with its own paper changes `--face`, `--rim`,
