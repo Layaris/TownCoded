@@ -651,16 +651,9 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         </group>
       )}
 
-      {agent.level >= 6 && (
-        <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glowMaterial(rank.color, agent.aura ? .28 : .55)}>
-          <ringGeometry args={agent.aura ? [.51, .575, 32] : [.55, .75 + Math.min(agent.stars, 10) * .06, 24]} />
-        </mesh>
-      )}
       {rising && <Ceremony kind="rank" color={rank.color} />}
       {agent.aura && agent.secondaryAura && (
-        <group rotation-y={Math.PI / 3} scale={[1.28, .76, 1.28]}>
-          <AuraTrail aura={agent.secondaryAura} walking={walking} preview={preview} />
-        </group>
+        <AuraTrail aura={agent.secondaryAura} walking={walking} preview={preview} over={agent.aura} />
       )}
       {(agent.aura || agent.trail) && <AuraTrail aura={agent.aura} trail={agent.trail} walking={walking} preview={preview && !drive} />}
       {agent.stars > 0 && <Sparkles count={6 + Math.min(agent.stars, 10) * 2} scale={[1.4, 2.2, 1.4]} position={[0, 1.1, 0]} size={3} speed={0.3} color="#fff3a3" />}

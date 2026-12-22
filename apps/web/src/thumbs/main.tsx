@@ -4,6 +4,7 @@ import { StrictMode, Suspense, useEffect, useMemo, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { enableMeshopt } from '../three/gltf';
 import * as THREE from 'three';
 import { DEFAULT_LOOK, ITEM_BY_ID, type AgentView, type MountKind, type MountStage, type PlotView, type Shape } from '@towncoded/shared';
 import { Mount, isMount, type MountHandle } from '../three/Mount';
@@ -46,7 +47,7 @@ function spirit(): AgentView {
 }
 
 function Model({ url }: { url: string }) {
-  const gltf = useLoader(GLTFLoader, url);
+  const gltf = useLoader(GLTFLoader, url, enableMeshopt);
   return <primitive object={gltf.scene} />;
 }
 
@@ -173,6 +174,9 @@ function Framing({ target }: { target: React.RefObject<THREE.Group | null> }) {
       const g = target.current;
       if (!g) return;
       const box = def?.slot === 'home' ? homeBox(g) : isMount(id.split('-')[0]) || id.startsWith('tack:') ? shownBox(g) : new THREE.Box3().setFromObject(g);
+      // Auras and ribbons are placed by their shaders: their boxes say nothing.
+      if (def?.slot === 'aura') box.set(new THREE.Vector3(-0.98, 0, -0.98), new THREE.Vector3(0.98, 2.2, 0.98));
+      if (def?.slot === 'trail') box.set(new THREE.Vector3(-0.6, 0, -1.4), new THREE.Vector3(1.4, 1.9, 0.6));
       const size = box.getSize(new THREE.Vector3());
       const mid = box.getCenter(new THREE.Vector3());
       // Houses need room for the roof corners and the porch in the three-quarter view.

@@ -565,12 +565,12 @@ function FlyingIslet({ slot, ry, season, night, decor }: { slot: number; ry: num
     <group>
       {stones.map((st, i) => (
         <group key={i} position={[st.at.x, st.y, st.at.z]} rotation={[0, ry, 0]}>
-          <Vox model="home-islet-stone" parts={stoneParts} />
+          <Vox model={`home-islet-stone${season === 'yuki' ? ':snow' : ''}`} parts={stoneParts} />
           {detailedGraphics && <LanternPool at={[0, .031, 0]} night={night} width={.71} strength={.72} />}
         </group>
       ))}
       <group ref={ref} position={[center.x, ISLET_Y, center.z]} rotation={[0, ry, 0]}>
-        <Vox model="home-islet" parts={isletParts} />
+        <Vox model={`home-islet${season === 'yuki' ? ':snow' : ''}`} parts={isletParts} />
         {detailedGraphics && <LanternPool at={[0, .022, 1.27]} night={night} width={.77} strength={.83} />}
         {decor.map((d) => {
           const [lx, lz] = ISLET_SPOTS[d.spot - RULES.islet.firstSpot] ?? ISLET_SPOTS[0]!;

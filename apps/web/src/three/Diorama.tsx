@@ -1,6 +1,8 @@
 import { useEffect, useMemo } from 'react';
 import { useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { cliffs } from './cliffs';
+import { enableMeshopt } from './gltf';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlotView, RingTheme, SeasonTheme, WeatherKind } from '@towncoded/shared';
@@ -87,7 +89,7 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
   seasonalTint?: string;
   snowy?: boolean;
 }) {
-  const { scene } = useLoader(GLTFLoader,assetPath(name));
+  const { scene } = useLoader(GLTFLoader, assetPath(name), enableMeshopt);
   const model = useMemo(() => {
     const roof = snowy ? roofMaterials(scene) : undefined;
     const newAccent = accent ? new THREE.Color(accent).lerp(ivory, .26) : null;
@@ -107,7 +109,7 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
         const colored = mat.clone();
         if (newAccent && base) colored.color.copy(newAccent);
         if (newEdge && edge) colored.color.copy(newEdge);
-        if (seasonalTint && mat.color.r > .5) colored.color.lerp(new THREE.Color(seasonalTint), .73);
+        if (seasonalTint && mat.name !== 'bark' && mat.color.r > .5) colored.color.lerp(new THREE.Color(seasonalTint), .73);
         if (isPane(mat)) colored.emissiveIntensity = 1;
         else if (lit) colored.emissiveIntensity *= 1.8;
         return colored;
@@ -151,8 +153,6 @@ const terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, rou
 const botanicalMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
 botanicalMaterial.onBeforeCompile = (shader) => townLight(shader, true);
 const leafPalette = ['#96bd83','#99bf87','#99bd86','#a3c58e','#99bf85','#9cc58b'];
-const soilPalette = ['#88755f', '#927d65', '#9c876a', '#7d6b58'];
-const cliffPalette = ['#556479','#617184','#6a7b8c','#47596f','#788494','#516376','#6a7280'];
 
 function colorGeometry(verts: number[], colors: number[]): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
@@ -169,28 +169,15 @@ function fallsRadius(angle: number, coast: ReturnType<typeof shoreline>) {
   return THREE.MathUtils.lerp(coast[step]!.d, coast[(step + 1) % coast.length]!.d, i - step) - .4;
 }
 
-export function makeLand(seed: string, radius: number, depth: number, season: SeasonTheme) {
+export function makeLand(seed: string, radius: number, depth: number, season: SeasonTheme, lod = 2) {
   const r = seeded(seed);
   const coast = shoreline(radius, r);
   const points = coast.length;
-  const ring = (fraction: number, y: number, shift: number, jitter = 0): THREE.Vector3[] =>
-    coast.map(({a,d}) => new THREE.Vector3(Math.cos(a)*d*fraction+shift, y + (r()-.5)*jitter, Math.sin(a)*d*fraction+shift*.12));
+  const ring = (fraction: number): THREE.Vector3[] => coast.map(({a,d}) => new THREE.Vector3(Math.cos(a)*d*fraction, 0, Math.sin(a)*d*fraction));
   const greens = season === 'yuki' ? ['#d4dee4', '#d9e2e6', '#d6e7ea'] :
     season === 'momiji' ? ['#cabe81', '#c9c77c', '#d3bd82'] :
     season === 'matsuri' ? ['#89b67c','#83b685','#88b677','#90bc7d'] : leafPalette;
-  const ledges = [
-    { points: ring(1, 0, 0), colors: greens },
-    { points: ring(1.002, -depth * .053, 0, depth * .046), colors: ['#7e8e82', '#7f8673', '#85947c'] },
-    { points: ring(.992, -depth * .119, depth * .012, depth * .073), colors: soilPalette },
-    { points: ring(.977, -depth * .228, depth * .018, depth * .116), colors: ['#7d756b', '#8a806f', '#9b8971', '#6d7169'] },
-    { points: ring(.974, -depth * .276, depth * .035, depth * .112), colors: cliffPalette },
-    { points: ring(.902, -depth * .456, depth * .062, depth * .181), colors: ['#647482', '#707b81', '#697579', '#5b6b7b'] },
-    { points: ring(.758, -depth * .628, depth * .077, depth * .187), colors: cliffPalette },
-    { points: ring(.661, -depth * .704, depth * .099, depth * .155), colors: ['#77848a', '#817e7e', '#6e737e', '#849092'] },
-    { points: ring(.447, -depth * .875, depth * .128, depth * .134), colors: cliffPalette },
-    { points: ring(.084, -depth, depth * .17, depth * .086), colors: cliffPalette },
-  ];
-  const top = [ring(.24, 0, 0), ring(.47, 0, 0), ring(.69, 0, 0), ring(.86, 0, 0), ledges[0]!.points];
+  const top = [ring(.24), ring(.47), ring(.69), ring(.86), ring(1)];
   const vertices: number[] = [];
   const colors: number[] = [];
   const color = new THREE.Color();
@@ -210,16 +197,9 @@ export function makeLand(seed: string, radius: number, depth: number, season: Se
       tri(a[i]!,b[j]!,b[i]!,pick(greens));
       tri(a[i]!,a[j]!,b[j]!,pick(greens));
     }
-    for (let k = 0; k < ledges.length - 1; k++) {
-      const { points: a, colors: palette } = ledges[k]!;
-      const b = ledges[k + 1]!.points;
-      const tone = .98 - k * .025;
-      tri(a[i]!, a[j]!, b[j]!, pick(palette), tone);
-      tri(a[i]!, b[j]!, b[i]!, pick(palette), tone);
-    }
-    const underside = ledges.at(-1)!.points;
-    tri(underside[i]!, underside[j]!, new THREE.Vector3(depth * .2, -depth * 1.02, 0), pick(cliffPalette), .73);
   }
+  // Distant isles are small: fewer blocks.
+  cliffs(coast, depth, seed + ':cliffs', greens[0]!, radius > 12 ? 4 : lod, vertices, colors);
   return colorGeometry(vertices,colors);
 }
 
