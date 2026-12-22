@@ -163,7 +163,7 @@ function build(agent: AgentView, matches: { kind: Kind; scene: THREE.Group }[]) 
       groups.core.add(jewel);
     }
   }
-  const result = Object.fromEntries(slots.map(slot => [slot, batchOfuda(groups[slot], paint)])) as Record<Slot, THREE.Group>;
+  const result = Object.fromEntries(slots.map(slot => [slot, batchOfuda(groups[slot])])) as Record<Slot, THREE.Group>;
   ornament.forEach(g=>g.dispose());
   for (const part of Object.values(result)) part.traverse(node => {
     if (node instanceof THREE.Mesh) node.receiveShadow = true;
@@ -261,8 +261,9 @@ export function OfudaRig({ expression, walking, agent, armL, armR, legL, legR, s
     };
   }, [assembled, key]);
   useEffect(() => {
-    for (const part of Object.values(assembled.result)) part.traverse(node => {
-      if (node instanceof THREE.Mesh) node.castShadow = castShadow;
+    // Eyes and mouth lie on the face: the head already casts their shadow.
+    for (const slot of slots) assembled.result[slot].traverse(node => {
+      if (node instanceof THREE.Mesh) node.castShadow = castShadow && slot !== 'eyes' && slot !== 'smile';
     });
   }, [assembled, castShadow]);
 
