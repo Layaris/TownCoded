@@ -10,7 +10,7 @@ const at = new Vector3();
 const DETAIL = 130;
 
 /** Gives an animal its movements. Far away they are drawn less often, out of sight not at all. */
-export function PetLife({ body, act }: { body: PetFrame; act?: RefObject<PetAct> }) {
+export function PetLife({ body, act, still = false }: { body: PetFrame; act?: RefObject<PetAct>; /** A statue: it only gets lighter from afar. */ still?: boolean }) {
   const mind = useMemo(() => new PetMind(body), [body]);
   const reduced = useReducedMotion();
   const waited = useMemo(() => ({ time: 0, now: 0 }), [body]);
@@ -24,7 +24,7 @@ export function PetLife({ body, act }: { body: PetFrame; act?: RefObject<PetAct>
     // How tall it is on the screen: under this many pixels a fifth of the triangles draws the same animal.
     const { projectionMatrix } = frame.camera;
     body.detail((body.shape.height * frame.gl.domElement.height * 0.5 * projectionMatrix.elements[5]!) ** 2 < DETAIL ** 2 * far);
-    if (reduced) return;
+    if (reduced || still) return;
     if (waited.time < (far > 55 ** 2 ? 0.12 : far > 28 ** 2 ? 0.045 : 0)) return;
     mind.follow(where, waited.now, waited.time, act?.current ?? undefined);
     waited.time = 0;

@@ -5,7 +5,7 @@
 - `kit.mjs`: the tools. Bevelled beams, tiles, stones, ropes, cloth, blended volumes (`sculpt`), and `Model`, which paints the corners and bakes the soft
   dark where two things touch (`occlusion`). No textures.
 - `parts.mjs`: the carpentry shared by everything: tiled roofs (`gable`, `hip`), walls, paper windows, lanterns, noren, sacred ropes, pines, jars, crates.
-- `landmarks.mjs`: one function per place of the island; `workshops.mjs`: the workshop of each trade; `clan.mjs`: the courtyard of a clan; `rings.mjs`: what stands on the voted rings of land (files in `anelli/`); `sky.mjs`: the steps of the courses (files in `percorsi/`). `models.mjs`: the list, with the names the game gives to materials (lamps, snowy roofs, water).
+- `landmarks.mjs`: one function per place of the island; `workshops.mjs`: the workshop of each trade; `clan.mjs`: the courtyard of a clan; `rings.mjs`: what stands on the voted rings of land (files in `anelli/`); `sky.mjs`: the steps of the courses (files in `percorsi/`); `play.mjs`: what the games on the island need (files in `giochi/`). `models.mjs`: the list, with the names the game gives to materials (lamps, snowy roofs, water).
 - `glb.mjs`: fewer triangles where nobody sees them, and the file. Models above 1500 triangles carry a second node, `from-afar`, with about a
   third of the triangles: `painted()` keeps it apart and `FarDetail` draws it when its missing details are smaller than a pixel.
 
@@ -25,3 +25,7 @@ A whole ring is poured into a few meshes with one material (`ringClay()`), so th
 Read as numbers too, by `three/sculpted.ts`, and drawn with `isleMaterial()`: one material, the glow in the alpha of the colours, near and `m.afar` as for
 the rings. A step is one tile in radius with its top at y = 0; the cap of the mushroom tops out at `CAP` (0.588); the first rock is 1.35 wide and 0.92 tall;
 the summit is 2.5 wide. The players jump on these measures: `apps/web/test/sculpted.test.ts` checks them.
+
+The things of the games (`play.mjs`) are read the same way. The hill follows `hillRise()` of `isleShapes.ts` (0.72 high, flat to 0.62 of its radius): the
+spirits are lifted by that curve, so its ground may not be higher or lower. The fuse of the bomb ends at (0.17, 0.63), where the game draws the sparks. A
+thing to hide as and a false one are the same model: never tell them apart by drawing.

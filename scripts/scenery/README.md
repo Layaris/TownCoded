@@ -22,6 +22,8 @@ Needs Python with `numpy scipy scikit-image xatlas fast-simplification pillow nu
 
 ## What the game expects
 
+- Something heavy on the island (over about 5000 triangles) goes in the `AFAR` list of `pack.mjs`: its file gets a second node, `from-afar`, with
+  the same corners and far fewer triangles. `painted()` keeps it apart and `FarDetail` shows it when the lost details are under a pixel.
 - +z towards who looks, +y up, base on y = 0, sizes in tiles. `FittedGraphic` scales a model into the box of its old voxel shape:
   keep the same proportions. The islets and the rings are placed as they are, with the lawn at y = 0.
 - Some materials have a name the code looks for: `#cb8a8a` (sign) and `#8e829c` (banner) take the colour of the owner, `koi-pond-water`,

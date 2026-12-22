@@ -31,7 +31,7 @@ class Home(Model):
 
 # --- roofs ----------------------------------------------------------------------------------------------------------------
 
-def slope(m, w, z, y, run, rise, cols, rows, colors, hip=0.0, sag=.10, lift=0.0, thick=.05, kind='tile', look='roof', under='#7a5038', rafters=True, ends=True, bump=.020, light=False):
+def slope(m, w, z, y, run, rise, cols, rows, colors, hip=0.0, sag=.10, lift=0.0, thick=.05, kind='tile', look='roof', under='#7a5038', rafters=True, ends=True, bump=.020, light=False, faces=True):
     """One side of a roof looking at +z: its eave w wide at height y and depth z, climbing `rise` while it goes back `run`. `hip`: how far in from each end the ridge starts."""
     prof = {'tile': np.array([0, .92, .92, 0, -.2]), 'shingle': np.array([.0, .12, .0]), 'thatch': np.array([0, .5])}[kind]
     at = {'tile': np.array([0, .11, .33, .44, .72]), 'shingle': np.array([.03, .5, .97]), 'thatch': np.array([0, .5])}[kind]
@@ -94,7 +94,7 @@ def slope(m, w, z, y, run, rise, cols, rows, colors, hip=0.0, sag=.10, lift=0.0,
         for e in (0, 1):
             Q = np.stack([place(np.full(9, float(e)), np.linspace(0, 1, 9), o) for o in (out[0].max() if kind != 'thatch' else .03, -thick)], 1)
             m.sheet(Q, under if kind != 'thatch' else colors[1], 'straw' if kind == 'thatch' else 'wood', look if kind == 'thatch' else 'matte', flip=e == 1)
-    if kind == 'tile':  # round faces along the eave
+    if kind == 'tile' and faces:  # round faces along the eave
         for i in range(cols):
             p = place(np.array((i + .22) / cols), np.array(0.0), bump * .9)
             m.lathe([(bump * 1.5, -.010), (bump * 1.5, .010), (0, .014)], p + [0, -bump * .3, .006], 7, rgb(colors[i % len(colors)]) * .95, 'plain', look, R=turn(90))
@@ -628,13 +628,15 @@ def home_3(m):
     m.fit((-1.32, 0, -1.06), (1.32, 2.95, 1.74), .10)
 
 
-def bracket(m, x, y, z, k=1.0, ry=0, color='dye'):
+def bracket(m, x, y, z, k=1.0, ry=0, color='dye', plain=False):
     """The stacked blocks that carry an eave."""
     look, c = ('dye', '#ffffff') if color == 'dye' else ('matte', color)
     with m.at(x, y, z, ry=ry, scale=k):
         m.box((.075, .05, .075), (0, 0, 0), c, 'wood', look, bevel=0, seg=0, hide='y-')
         m.box((.24, .036, .05), (0, .042, .01), c, 'wood', look, bevel=0, seg=0)
         m.box((.05, .036, .19), (0, .042, .05), c, 'wood', look, bevel=0, seg=0)
+        if plain:
+            return
         for q in (-.095, 0, .095):
             m.box((.05, .034, .05), (q, .078, .01), '#e9d9b0', bevel=0, seg=0, hide='y-')
         m.box((.05, .034, .05), (0, .078, .12), '#e9d9b0', bevel=0, seg=0, hide='y-')
@@ -660,14 +662,14 @@ def rail(m, half, y, h=.12, gap=None):
                     m.lathe([(.022, 0), (.028, .015), (.016, .035), (.006, .05), (0, .06)], (s * half, y + h + .03, half), 8, BRASS, look='metal')
 
 
-def storey(m, half, y0, y1, first, big=False):
+def storey(m, half, y0, y1, first, big=False, wall='#f4ead6', plain=False):
     """One floor of the tower: red posts, white walls, windows with bars, brackets above."""
     for side in range(4):
         with m.at(ry=90 * side), m.at(0, 0, half):
-            panel(m, -half, half, y0, y1, '#f4ead6')
+            panel(m, -half, half, y0, y1, wall, step=.5 if plain else .14)
             posts = [-half, -half / 3, half / 3, half]
             for x in posts:
-                m.lathe([(.040, y0), (.040, y1)], (x, 0, 0), 8, '#ffffff', 'wood', 'dye')
+                m.lathe([(.040, y0), (.040, y1)], (x, 0, 0), 6 if plain else 8, '#ffffff', 'wood', 'dye')
                 if big:
                     m.lathe([(.055, y0), (.055, y0 + .03), (.042, y0 + .035)], (x, 0, 0), 10, BRASS, look='metal')
             for y, t in ((y0 + .035, .05), (y1 - .03, .055), (y0 + (y1 - y0) * .30, .034)):
@@ -694,18 +696,18 @@ def storey(m, half, y0, y1, first, big=False):
                         for i in range(1, 6):
                             m.box((.010, wh, .014), (-w / 2 + w * i / 6, 0, .008), '#3f5f52', 'plain', bevel=0, seg=0)
             for x in posts:
-                bracket(m, x, y1 + .02, .02, .82 if big else .66)
+                bracket(m, x, y1 + .02, .02, .82 if big else .66, plain=plain)
 
 
-def eaves(m, half, y, run, rise, cols, rows, lift, top_half, gold=True):
+def eaves(m, half, y, run, rise, cols, rows, lift, top_half, gold=True, tiles=SLATE, plain=False):
     """A square roof with corners that turn up."""
     for side in range(4):
         with m.at(ry=90 * side):
-            f = slope(m, 2 * half, half, y, run, rise, cols, rows, SLATE, hip=run, sag=.16, lift=lift, thick=.045, under='#a4523f', bump=.019, light=True)
+            f = slope(m, 2 * half, half, y, run, rise, cols, rows, tiles, hip=run, sag=.16, lift=lift, thick=.045, under='#a4523f', bump=.019, light=True, rafters=not plain, faces=not plain)
             pts = np.array([f(v * run / (2 * half), v, .022) for v in np.linspace(0, 1, 9)])
-            m.tube(pts, .030, 6, SLATE[4], 'glaze', 'roof', n=9, bend=False, ao=.3)
+            m.tube(pts, .030, 6, tiles[4], 'glaze', 'roof', n=9, bend=False, ao=.3)
             c = pts[0]
-            m.tube([pts[1], c, c + unit([-1, .55, 1]) * .10], [.034, .034, .012], 7, SLATE[2], 'glaze', 'roof', n=9)
+            m.tube([pts[1], c, c + unit([-1, .55, 1]) * .10], [.034, .034, .012], 7, tiles[2], 'glaze', 'roof', n=9)
             if gold:
                 m.lathe([(.034, -.02), (.036, .0), (.026, .016), (0, .024)], c + np.array([-1, .1, 1]) * .010, 10, BRASS, look='metal', R=F._to((-1, .1, 1)))
                 b = c + [.045, -.105, -.045]  # a bell for the wind
@@ -715,9 +717,13 @@ def eaves(m, half, y, run, rise, cols, rows, lift, top_half, gold=True):
                 m.box((.022, .026, .003), b + [0, -.10, 0], BRASS, 'plain', 'metal', bevel=0, seg=0)
 
 
-def home_4(m):
-    """A tower of three roofs on a terrace of stone: posts in the owner's colour, gold at every corner."""
-    # The terrace, its steps and railing.
+NIGHT = ['#4a3f74', '#564a86', '#40376a', '#625597', '#4b4378']
+GOLD = '#d9a93c'
+GILT = ['#d99f2e', '#e8b445', '#c78c26', '#f0c45c', '#cf962a']
+
+
+def terrace(m, tiles=SLATE):
+    """The terrace of stone, the first floor and its roof, up to the first balcony (y 1.5)."""
     footing(m, 2.32, 2.32, 0, .14, 0, .30)
     m.box((2.36, .035, 2.36), (0, .155, 0), '#b9b7ab', 'stone', bevel=.012, seg=.3)
     footing(m, 1.96, 1.96, .17, .27, 0, .28)
@@ -732,18 +738,13 @@ def home_4(m):
     storey(m, .72, .30, 1.10, 0, True)
     for s in (-1, 1):
         hung_lamp(m, s * .24, .74, .80, .040, .11, '#ffdca0', 0)
-    # First roof, balcony, second floor.
-    eaves(m, 1.34, 1.13, .78, .40, 15, 6, .13, .56)
-    m.box((1.24, .06, 1.24), (0, 1.53, 0), DARK, bevel=.010, seg=.3)
-    rail(m, .60, 1.55, .11)
-    storey(m, .50, 1.55, 2.10, 3)
-    eaves(m, 1.10, 2.13, .68, .36, 13, 5, .115, .42)
-    m.box((.96, .05, .96), (0, 2.49, 0), DARK, bevel=.010, seg=.3)
-    rail(m, .46, 2.505, .10)
-    storey(m, .37, 2.505, 2.96, 6)
-    eaves(m, .90, 2.99, .90, .58, 11, 6, .105, 0)
-    # The spire: nine rings, a flame, a jewel.
-    y = 3.52
+    eaves(m, 1.34, 1.13, .78, .40, 15, 6, .13, .56, tiles=tiles)
+    pot(m, -.62, .30, .82, .050, '#4d7f86', 'pine')
+    pot(m, .62, .30, .82, .050, '#4d7f86', 'pine')
+
+
+def spire(m, y):
+    """Nine rings, a flame, a jewel."""
     m.box((.17, .07, .17), (0, y + .02, 0), BRASS, 'plain', 'metal', bevel=.012, seg=0)
     m.lathe([(.075, 0), (.085, .025), (.05, .05), (.022, .06)], (0, y + .055, 0), 14, BRASS, look='metal')
     m.tube([(0, y + .08, 0), (0, y + .62, 0)], [.018, .011], 8, BRASS, 'plain', 'metal')
@@ -754,9 +755,57 @@ def home_4(m):
         with m.at(0, y + .52, 0, ry=90 * q):
             m.leaf((0, 0, 0), (.5, 1, 0), .11, .022, BRASS, bend=-.25, tip='#fff0b8', look='metal', rows=4, ao=.2)
     m.add(*blob(.030, (0, y + .655, 0), 2, (1, 1.25, 1)), BRASS, look='metal')
-    pot(m, -.62, .30, .82, .050, '#4d7f86', 'pine')
-    pot(m, .62, .30, .82, .050, '#4d7f86', 'pine')
+
+
+def home_4(m):
+    """A tower of three roofs on a terrace of stone: posts in the owner's colour, gold at every corner."""
+    terrace(m)
+    m.box((1.24, .06, 1.24), (0, 1.53, 0), DARK, bevel=.010, seg=.3)
+    rail(m, .60, 1.55, .11)
+    storey(m, .50, 1.55, 2.10, 3)
+    eaves(m, 1.10, 2.13, .68, .36, 13, 5, .115, .42)
+    m.box((.96, .05, .96), (0, 2.49, 0), DARK, bevel=.010, seg=.3)
+    rail(m, .46, 2.505, .10)
+    storey(m, .37, 2.505, 2.96, 6)
+    eaves(m, .90, 2.99, .90, .58, 11, 6, .105, 0)
+    spire(m, 3.52)
     m.fit((-1.42, 0, -1.42), (1.42, 4.22, 1.31), .12)
+
+
+# Pagodas keep growing, one floor after the other: the game piles these pieces up (Tower.tsx). From ten floors the roofs are the colour of
+# the night, one floor in three has a golden roof and the top has a crown. The next piece starts at the height said here.
+
+def tower_base(grand):
+    return lambda m: terrace(m, NIGHT if grand else SLATE)
+
+
+def tower_floor(grand, gold=False):
+    """From its balcony (y 0) to the next one (y .96). Half a roof: 1.10."""
+    def build(m):
+        m.box((1.24, .06, 1.24), (0, 0, 0), DARK, bevel=.010, seg=.3)
+        rail(m, .60, .02, .11)
+        storey(m, .50, .02, .57, 0, wall=GOLD if gold else '#f4ead6', plain=True)
+        eaves(m, 1.10, .60, .68, .36, 11, 4, .115, .42, tiles=GILT if gold else NIGHT if grand else SLATE, plain=True)
+    return build
+
+
+def tower_top(grand):
+    """The last floor, its closed roof and the spire. Half a roof: .90."""
+    def build(m):
+        m.box((.96, .05, .96), (0, 0, 0), DARK, bevel=.010, seg=.3)
+        rail(m, .46, .015, .10)
+        storey(m, .37, .015, .47, 0, wall=GOLD if grand else '#f4ead6')
+        eaves(m, .90, .50, .90, .58, 11, 6, .105, 0, tiles=NIGHT if grand else SLATE)
+        if not grand:
+            return spire(m, 1.03)
+        with m.at(0, 1.03, 0, scale=1.45):  # a crown of petals and a jewel full of light
+            spire(m, 0)
+            for q in range(8):
+                with m.at(0, .07, 0, ry=45 * q):
+                    m.leaf((.05, 0, 0), (1, .75, 0), .19, .055, BRASS, bend=-.5, tip='#fff0b8', look='metal', rows=5, ao=.2)
+            m.add(*blob(.085, (0, .74, 0), 2, (1, 1.2, 1)), '#8fe6ff', 'plain', 'window-0', ao=0)
+            m.lathe([(.10, -.007), (.118, 0), (.10, .007)], (0, .74, 0), 20, BRASS, look='metal')
+    return build
 
 
 def floors(n):
@@ -799,7 +848,9 @@ def floors(n):
     return build
 
 
-HOMES = {'home_0': home_0, 'home_1': home_1, 'home_2': home_2, 'home_3': home_3, 'home_4': home_4, 'floor_1': floors(1), 'floor_2': floors(2)}
+HOMES = {'home_0': home_0, 'home_1': home_1, 'home_2': home_2, 'home_3': home_3, 'home_4': home_4, 'floor_1': floors(1), 'floor_2': floors(2),
+         'tower_base': tower_base(False), 'tower_floor': tower_floor(False), 'tower_top': tower_top(False),
+         'tower_base_grand': tower_base(True), 'tower_floor_grand': tower_floor(True), 'tower_floor_gold': tower_floor(True, True), 'tower_top_grand': tower_top(True)}
 
 if __name__ == '__main__':
     out, *only = sys.argv[1:]
@@ -807,5 +858,5 @@ if __name__ == '__main__':
         m = Home(name)
         HOMES[name](m)
         print(*(np.round(v, 2) for v in m.bounds()))
-        m.shade(.02 if name != 'home_4' else .024, .5, ground=0, power=.72)
+        m.shade(.02 if name != 'home_4' else .024, .5, ground=None if name.startswith(('tower_floor', 'tower_top')) else 0, power=.72)
         m.save(out)

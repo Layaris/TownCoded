@@ -1,4 +1,4 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { ALBUM_BY_ID, CROPS, FISH, SKY_FISH, YOKAI } from '@towncoded/shared';
 import { describe, expect, it } from 'vitest';
 import { albumArt } from '../src/albumArt';
@@ -29,5 +29,15 @@ describe('yokai, ghost and fish', () => {
     expect([alive!.finish, stone!.finish, ghost!.finish]).toEqual([undefined, 'stone', 'ghost']);
     expect(stone!.url).toBe(alive!.url);
     expect(ghost!.url).toBe(creatureFor('familiar:fox:#f08a4b:legend')!.url);
+  });
+
+  it('the heavy things on the island carry a coarse copy', () => {
+    for (const name of ['attivita/bait_stall-v2', 'ambiente/familiar_pen-v2', 'ambiente/familiar_tomb-v2']) {
+      const raw = readFileSync(file(`/assets/towncoded-3d-v1/${name}.glb`));
+      const { meshes, accessors } = JSON.parse(raw.subarray(20, 20 + raw.readUInt32LE(12)).toString()) as { meshes: { name: string; primitives: { indices: number }[] }[]; accessors: { count: number }[] };
+      const corners = (far: boolean) => meshes.filter((m) => (m.name === 'from-afar') === far).flatMap((m) => m.primitives).reduce((n, p) => n + accessors[p.indices]!.count, 0);
+      expect(corners(true), name).toBeGreaterThan(0);
+      expect(corners(true), name).toBeLessThan(corners(false) * 0.35);
+    }
   });
 });
