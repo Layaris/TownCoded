@@ -1,3 +1,4 @@
+import { dayLimit } from '../limits.js';
 import {
   sumPerks,
   type Perk,
@@ -180,30 +181,57 @@ export type { EngineOptions, PurchaseResult } from './types.js';
 export class Engine extends EngineGuide {
   constructor(storage: Storage, opts: EngineOptions = {}) {
     super(storage, opts);
-    migrate(storage);
-    this.bootstrap();
-    this.ensureCounters();
-    this.oneSpiritPerHuman();
-    this.makeGoodLostPay();
-    this.clearOldRuleFlags();
-    this.clearFlagsForMerit();
-    this.clearShortFarmingFlags();
-    this.albumPrizesForOldPages();
-    if (this.meta('prestige_v1') !== '1') {
-      this.tx(() => {
-        this.refreshPrestige();
-        this.setMeta('prestige_v1', '1');
-      });
+    this.begin('schema', () => migrate(storage));
+    this.begin('bootstrap', () => this.bootstrap());
+    this.begin('counters', () => this.ensureCounters());
+    // Fixes of old data. Each is all or nothing, so one that fails waits for the next start instead of keeping the town shut.
+    const fixes: [string, () => void][] = [
+      ['one_spirit', () => this.oneSpiritPerHuman()],
+      ['lost_pay', () => this.makeGoodLostPay()],
+      ['old_flags', () => this.clearOldRuleFlags()],
+      ['merit_flags', () => this.clearFlagsForMerit()],
+      ['short_flags', () => this.clearShortFarmingFlags()],
+      ['album', () => this.albumPrizesForOldPages()],
+      ['prestige', () => this.firstPrestige()],
+      ['task_budget', () => this.capTasksToTimeWorked()],
+      ['trades', () => this.trimTradesToTasks()],
+      ['boards', () => this.backfillBoards()],
+      ['orphan_keys', () => this.dropOrphanKeys()],
+      ['clan_growth', () => this.clanGrowthFix()],
+      ['merged', () => this.mergedLeftoversFix()],
+      ['game_totals', () => this.gameTotalsBackfill()],
+      ['bj_invites', () => this.bjLongerInvites()],
+      ['stakes', () => this.returnStakes()],
+    ];
+    for (const [name, fix] of fixes) {
+      try {
+        fix();
+      } catch (e) {
+        // The allowance of the day is over: nothing can work, and whoever calls must hear why.
+        if (dayLimit(e)) throw e;
+        console.error('start', name, e);
+        try {
+          this.recordError(`start_${name}`);
+        } catch {
+          // the counter is only a help
+        }
+      }
     }
-    this.capTasksToTimeWorked();
-    this.trimTradesToTasks();
-    this.backfillBoards();
-    this.dropOrphanKeys();
-    this.clanGrowthFix();
-    this.mergedLeftoversFix();
-    this.gameTotalsBackfill();
-    this.bjLongerInvites();
-    this.returnStakes();
+  }
+  /** Without this step there is no town: says which one failed. */
+  private begin(name: string, step: () => void): void {
+    try {
+      step();
+    } catch (e) {
+      throw new Error(`start:${name} ${String((e as Error)?.message ?? e)}`, { cause: e });
+    }
+  }
+  private firstPrestige(): void {
+    if (this.meta('prestige_v1') === '1') return;
+    this.tx(() => {
+      this.refreshPrestige();
+      this.setMeta('prestige_v1', '1');
+    });
   }
 
   /**
