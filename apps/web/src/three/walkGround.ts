@@ -494,15 +494,26 @@ export function clearView(solids: Solid[], from: THREE.Vector3, to: THREE.Vector
 const CROWN = { y: 5.8, r: 4.9, h: 2.4 };
 
 /** How far back the camera can stand before the leaves of the great tree cover the spirit. */
-export function clearCrown(from: THREE.Vector3, to: THREE.Vector3): number {
-  const d = [(to.x - from.x) / CROWN.r, (to.y - from.y) / CROWN.h, (to.z - from.z) / CROWN.r];
-  const o = [from.x / CROWN.r, (from.y - CROWN.y) / CROWN.h, from.z / CROWN.r];
+export function clearCrown(from: THREE.Vector3, to: THREE.Vector3, margin = 0): number {
+  const r = CROWN.r + margin, h = CROWN.h + margin;
+  const d = [(to.x - from.x) / r, (to.y - from.y) / h, (to.z - from.z) / r];
+  const o = [from.x / r, (from.y - CROWN.y) / h, from.z / r];
   const dot = (p: number[], q: number[]) => p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
   const a = dot(d, d), b = dot(o, d), c = dot(o, o) - 1;
   const q = b * b - a * c;
   if (c <= 0 || q < 0 || a < 1e-6) return 1;
   const hit = (-b - Math.sqrt(q)) / a;
   return hit > 0 && hit < 1 ? Math.max(hit * 0.94, 0.25) : 1;
+}
+
+/** Two fighters by the great tree: the view comes down until it looks under the leaves, and only then nearer. */
+export function underCrown(from: THREE.Vector3, to: THREE.Vector3) {
+  const low = from.y + 0.4, high = to.y, margin = 0.9;
+  for (let k = 16; k >= 0; k--) {
+    to.y = low + ((high - low) * k) / 16;
+    if (clearCrown(from, to, margin) === 1) return;
+  }
+  to.lerpVectors(from, to, clearCrown(from, to, margin));
 }
 
 export function turn(a: number, b: number, k: number) {

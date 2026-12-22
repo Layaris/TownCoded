@@ -6,7 +6,7 @@ import { RULES, isMountKind, strollGear, type WorldSnapshot } from '@towncoded/s
 import { islandReach, isletLocal, plotPlacement, plotToWorld } from './layout';
 import { play, skySound } from '../sfx';
 import { useReducedMotion } from './useReducedMotion';
-import { SLICE, VIEW, advance, bedOf, clearCrown, clearView, doorsOf, landUnder, shove, solidsOf, startSlide, thingsOf, turn, type Body, type Door, type Run, type Solid, type Steering } from './walkGround';
+import { SLICE, VIEW, advance, bedOf, clearCrown, clearView, doorsOf, landUnder, shove, solidsOf, startSlide, thingsOf, turn, underCrown, type Body, type Door, type Run, type Solid, type Steering } from './walkGround';
 import { gardenParts, petParts } from './models';
 import { Vox } from './Vox';
 import { Kon, type KonHandle } from './Kon';
@@ -564,7 +564,9 @@ function frameTwo(camera: THREE.PerspectiveCamera, solids: Solid[], b: { x: numb
   // The other one went over the edge: seen from beside the island, brink and void in the same picture.
   const over = foe.y < -0.4 && b.y > -1;
   if (over) mid.set(foe.x, Math.max(-10, foe.y * 1.1), foe.z);
-  const settle = calm ? 1 : 1 - Math.exp(-dt * 10);
+  // Quicker while somebody flies away: both stay in the picture.
+  const quick = aim.distanceTo(mid) > 0.9 ? 1.7 : 1;
+  const settle = calm ? 1 : 1 - Math.exp(-dt * 10 * quick);
   aim.lerp(mid, aim.distanceTo(mid) > 12 ? 1 : settle);
   eye.set(aim.x + Math.sin(s.yaw) * Math.cos(pitch) * far, aim.y + Math.sin(pitch) * far, aim.z + Math.cos(s.yaw) * Math.cos(pitch) * far);
   if (over) {
@@ -581,8 +583,9 @@ function frameTwo(camera: THREE.PerspectiveCamera, solids: Solid[], b: { x: numb
     // A roof in between: over it, not up against the two.
     eye.lerpVectors(aim, eye, Math.max(clear, 0.62));
     eye.y += (1 - clear) * 5.5;
+    underCrown(aim, eye);
   }
-  camera.position.lerp(eye, calm ? 1 : 1 - Math.exp(-dt * (over ? 5 : 11)));
+  camera.position.lerp(eye, calm ? 1 : 1 - Math.exp(-dt * (over ? 5 : 11 * quick)));
   camera.lookAt(aim);
   listen(camera.quaternion);
   tremble(camera);
@@ -636,6 +639,7 @@ export function WatchRig({ world, handles }: { world: WorldSnapshot; handles: [s
     const clear = clearView(solids, aim, eye);
     eye.lerpVectors(aim, eye, clear);
     eye.y += (1 - clear) * 6;
+    underCrown(aim, eye);
     camera.position.lerp(eye, calm ? 1 : 1 - Math.exp(-dt * 7));
     camera.lookAt(aim);
     tremble(camera);
