@@ -43,7 +43,7 @@ const DOUBLES = /^(catalogo\/(well|notice_board|shrine|ramen_alley|onsen|arcade_
 
 /** Id, what it is, where it is heard. The file is in `apps/web/src/`. */
 const SOUNDS = [
-  ['Musica', 'sound.ts', 'Musica dell’isola', 'Pizzicati morbidi su scala pentatonica, senza fine'],
+  ['Musica', 'sound.ts', 'Musica dell’isola', 'koto, vetro, flauto, archi e tamburi registrati; le note le scrive score.ts e seguono stagione, ora e passo'],
   ['Passi e movimento', 'sfx.ts · footfall', 'Passi su erba e su pietra', 'step'], ['Passi e movimento', 'sfx.ts · footfall', 'Salto e atterraggio', 'jump, land'], ['Passi e movimento', 'sfx.ts · footfall', 'Scivolata', 'slide'], ['Passi e movimento', 'sfx.ts · footfall', 'Colpo d’ala e planata', 'flap'],
   ['Attività', 'sfx.ts · play', 'Pesca classica', 'cast, bite, catch, rare, escape'], ['Attività', 'sfx.ts · play', 'Orto: semina e raccolto', 'plant, harvest'], ['Attività', 'sfx.ts · play', 'Passaggio di livello', 'levelup'], ['Attività', 'sfx.ts · play', 'Missione completata', 'mission'], ['Attività', 'sfx.ts · play', 'Fuochi d’artificio', 'firework'], ['Attività', 'sfx.ts · play', 'Lanterna dei desideri', 'lantern'],
   ['Duelli', 'sfx.ts · fightSound', 'Colpi a mani nude', 'swing, kick, hit, smash'], ['Duelli', 'sfx.ts · fightSound', 'Parata, parata perfetta, guardia rotta', 'block, parry, break'], ['Duelli', 'sfx.ts · fightSound', 'Carica e colpo caricato', 'charge, strike'], ['Duelli', 'sfx.ts · fightSound', 'Caduta, KO e gong', 'fall, ko, gong'],
@@ -109,8 +109,8 @@ export function buildList(game, root) {
     const place = { bamboo: ['giorno', 'notte-a-piedi'], snow: ['giorno', 'notte'], volcano: ['giorno', 'notte'], sea: ['giorno', 'notte'] }[theme];
     const file = { bamboo: 'bambu', snow: 'neve', volcano: 'vulcano', sea: 'mare' }[theme];
     section(title, 'Terra nuova con il tema votato dai residenti.', [
-      { ...scenes(`${title} intero`, 'giorno e notte', ...place.map((p) => `anello-${file}-${p}`)), wide: true, from: ['apps/web/src/three/ringShapes.ts', 'apps/web/src/three/RingThemes.tsx'] },
-      ...Object.entries(pieces).map(([k, it]) => shape(it, `ring:ringShape:["${k}",0,false,false]`)),
+      { ...scenes(`${title} intero`, 'giorno e notte', ...place.map((p) => `anello-${file}-${p}`)), wide: true, from: ['scripts/places/rings.mjs', 'apps/web/src/three/ringShapes.ts', 'apps/web/src/three/RingThemes.tsx'] },
+      ...Object.entries(pieces).map(([k, it]) => ({ it, pics: [`ring:${k}`], from: ['scripts/places/rings.mjs'] })),
     ]);
   }
   section('Percorso nel cielo e percorsi dei giocatori', '', [
@@ -171,7 +171,7 @@ export function buildList(game, root) {
 
   const sound = ([group, file, it, note]) => ({ group, it, note, file });
   sections.push({
-    title: 'Suoni e musica', sound: true, about: 'Tutti creati dal browser, senza file. ChatGPT li rifà tutti.', entries: [
+    title: 'Suoni e musica', sound: true, about: 'Registrazioni libere e strumenti costruiti da noi (scripts/sounds), in gruppi scaricati solo quando servono.', entries: [
       ...SOUNDS.map(sound),
       ...Object.values(SPECIALS).map((s) => sound(['Mosse speciali', 'sfx.ts · specialSound', s.name.it, s.kind])),
       ...MORE_SOUNDS.map(sound),

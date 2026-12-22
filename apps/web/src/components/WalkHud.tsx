@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject, type Point
 import { RULES, STROLL_MOVE, isMountKind, lapCourse, type IsleGameKind, type LapView, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
+import { ready } from '../audio/mixer';
 import { play } from '../sfx';
 import { WalkRest, WalkSign } from './WalkSign';
 import { solidsOf, startOf, zoomView, type Door, type Steering } from '../three/walkGround';
@@ -158,6 +159,12 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const w = t.walk;
   useTogether();
   useBroadcast(handle, !!demo);
+  // The steps at once, the rest a moment later, when the island is drawn.
+  useEffect(() => {
+    void ready('core');
+    const later = setTimeout(() => void ready('sky', 'together', 'shore'), 3500);
+    return () => clearTimeout(later);
+  }, []);
   /** The arcade cabinet being played: the spirit stands still like under a dialog. */
   const [arcade, setArcade] = useState<{ slot: number; spot: number } | null>(null);
   const covered = hidden || !!arcade;
