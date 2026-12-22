@@ -23,11 +23,11 @@ const RING = {
 const HIDE = { lantern: 'lanterna', bush: 'cespuglio', barrel: 'barile', crate: 'cassa', rock: 'roccia', bonsai: 'bonsai' };
 const ROOM = { bookshelf: 'Libreria', floor_lamp: 'Lampada da terra', futon: 'Futon', ikebana: 'Ikebana', kamidana: 'Altarino kamidana', low_table: 'Tavolino basso', shoji_screen: 'Paravento shoji', tansu: 'Cassettiera tansu', tea_set: 'Servizio da tè', tokonoma: 'Nicchia tokonoma', zabuton: 'Cuscino zabuton', aquarium: 'Acquario di casa' };
 const PLACES = {
-  'luoghi/well-v2': 'Pozzo del villaggio', 'luoghi/notice-board-v2': 'Bacheca delle missioni', 'luoghi/island-shrine-v2': 'Santuario dell’isola', 'luoghi/ramen-alley-v2': 'Vicolo del ramen', 'luoghi/onsen-v2': 'Onsen',
-  'luoghi/arcade-v2': 'Sala giochi', 'luoghi/greater-torii-v2': 'Grande torii', 'luoghi/sky-pagoda-v2': 'Pagoda del cielo', 'luoghi/sky-bridge-v2': 'Ponte celeste', 'luoghi/lantern-post-v2': 'Lampione di carta',
-  'luoghi/covered-market-v2': 'Mercato coperto', 'luoghi/orders-v2': 'Bacheca degli ordini', 'luoghi/wayside-shrine-v2': 'Santuario dell’anello', 'luoghi/market-courtyard-v2': 'Cortile del mercato',
-  'luoghi/resting-courtyard-v2': 'Cortile per riposare', 'luoghi/shrine-courtyard-v2': 'Cortile del santuario', 'luoghi/scaffold-v2': 'Cantiere pubblico', 'luoghi/home-scaffold-v2': 'Cantiere di una casa',
-  'luoghi/sky-ferry-v2': 'Traghetto del cielo', 'luoghi/ferry-pier-v2': 'Molo del traghetto', 'luoghi/night-market-v2': 'Bancarella notturna', 'luoghi/traveler-v2': 'Mercante viandante', 'luoghi/wish-lantern-v2': 'Lanterna dei desideri',
+  'luoghi/well-v3': 'Pozzo del villaggio', 'luoghi/notice-board-v3': 'Bacheca delle missioni', 'luoghi/island-shrine-v3': 'Santuario dell’isola', 'luoghi/ramen-alley-v3': 'Vicolo del ramen', 'luoghi/onsen-v3': 'Onsen',
+  'luoghi/arcade-v3': 'Sala giochi', 'luoghi/greater-torii-v3': 'Grande torii', 'luoghi/sky-pagoda-v3': 'Pagoda del cielo', 'luoghi/sky-bridge-v3': 'Ponte celeste', 'luoghi/lantern-post-v3': 'Lampione di carta',
+  'luoghi/covered-market-v3': 'Mercato coperto', 'luoghi/orders-v3': 'Bacheca degli ordini', 'luoghi/wayside-shrine-v3': 'Santuario dell’anello', 'luoghi/market-courtyard-v3': 'Cortile del mercato',
+  'luoghi/resting-courtyard-v3': 'Cortile per riposare', 'luoghi/shrine-courtyard-v3': 'Cortile del santuario', 'luoghi/scaffold-v3': 'Cantiere pubblico', 'luoghi/home-scaffold-v3': 'Cantiere di una casa',
+  'luoghi/sky-ferry-v3': 'Traghetto del cielo', 'luoghi/ferry-pier-v3': 'Molo del traghetto', 'luoghi/night-market-v3': 'Bancarella notturna', 'luoghi/traveler-v3': 'Mercante viandante', 'luoghi/wish-lantern-v3': 'Lanterna dei desideri',
 };
 /** Pieces of the land and small things around, each with the file it comes from. */
 const LAND = {

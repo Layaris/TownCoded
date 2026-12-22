@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PropertyBinding } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { pairDetail } from './FarDetail';
 import { applyRoofSnow } from './RoofSnow';
 import { townLight } from './townLight';
 
@@ -205,6 +206,13 @@ function keepMeshes(pieces: { geometry: THREE.BufferGeometry; matrix: THREE.Matr
   const groups = new Map<THREE.Material, Map<string, THREE.BufferGeometry[]>>();
   for (const { geometry, matrix, material } of pieces) {
     const model = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+    // Packed numbers stop at 1: a bigger scale would cut the model.
+    const place = model.attributes.position!;
+    if (!(place.array instanceof Float32Array)) {
+      const loose = new Float32Array(place.count * 3);
+      for (let i = 0; i < place.count; i++) loose.set([place.getX(i), place.getY(i), place.getZ(i)], i * 3);
+      model.setAttribute('position', new THREE.BufferAttribute(loose, 3));
+    }
     model.applyMatrix4(matrix);
     const kinds = groups.get(material) ?? new Map<string, THREE.BufferGeometry[]>();
     groups.set(material, kinds);
@@ -287,7 +295,35 @@ export function painted(scene: THREE.Object3D, recipe: PaintRecipe): THREE.Group
   let versions = models.get(scene);
   if (!versions) models.set(scene, versions = new Map());
   let model = versions.get(recipe.key);
-  if (!model) versions.set(recipe.key, model = paintModel(scene, recipe));
+  if (!model) versions.set(recipe.key, model = paintBoth(scene, recipe));
+  return model;
+}
+
+const afar = new WeakMap<THREE.Object3D, THREE.Object3D | null>();
+/** Models sculpted by scripts/places carry a second node with fewer triangles: take it off the scene and keep it. */
+export function takeAfar(scene: THREE.Object3D): THREE.Object3D | null {
+  let far = afar.get(scene);
+  if (far === undefined) {
+    far = scene.getObjectByName('from-afar') ?? null;
+    far?.removeFromParent();
+    afar.set(scene, far);
+  }
+  return far;
+}
+/** Details the coarse copy has lost, in tiles: about one pixel wide when the two are swapped. */
+const AFAR_CELL = .03;
+function paintBoth(scene: THREE.Object3D, recipe: PaintRecipe): THREE.Group {
+  const far = takeAfar(scene);
+  const model = paintModel(scene, recipe);
+  if (!far) return model;
+  const holder = new THREE.Group();
+  holder.add(far);
+  const coarse = paintModel(holder, recipe);
+  const same = (a: THREE.Mesh, b: THREE.Object3D) => b instanceof THREE.Mesh && b.userData.layer === a.userData.layer && b.material === a.material;
+  for (const mesh of [...model.children]) {
+    const twin = mesh instanceof THREE.Mesh && coarse.children.find((other) => same(mesh, other));
+    if (mesh instanceof THREE.Mesh && twin instanceof THREE.Mesh) pairDetail(mesh.geometry, twin.geometry, AFAR_CELL);
+  }
   return model;
 }
 

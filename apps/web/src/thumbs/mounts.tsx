@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
 import { DEFAULT_LOOK, type AgentView } from '@towncoded/shared';
 import { Character } from '../three/Character';
+import { takeAfar } from '../three/painted';
 import { enableMeshopt } from '../three/gltf';
 import { walkers, type Walk } from '../three/walkers';
 
@@ -127,7 +128,7 @@ function Grass({ count, color, tall }: { count: number; color: [string, string];
   return <primitive object={mesh} />;
 }
 const GREEN: [string, string] = ['#7eae52', '#b3d377'], FLOWER: [string, string] = ['#f6b6cf', '#fff3f7'];
-const TREES = ['ambiente/round_tree-v2', 'ambiente/pine-v2', 'luoghi/lantern-post-v2', 'luoghi/greater-torii-v2'].map((n) => `/assets/towncoded-3d-v1/${n}.glb`);
+const TREES = ['ambiente/round_tree-v2', 'ambiente/pine-v2', 'luoghi/lantern-post-v3', 'luoghi/greater-torii-v3'].map((n) => `/assets/towncoded-3d-v1/${n}.glb`);
 const SIZE = [3.6, 4.6, 2.3, 5.2];
 
 function Woods() {
@@ -135,6 +136,7 @@ function Woods() {
   const group = useMemo(() => {
     const g = new THREE.Group();
     const fit = models.map(({ scene }, i) => {
+      takeAfar(scene);
       const box = new THREE.Box3().setFromObject(scene);
       const k = SIZE[i]! / (box.max.y - box.min.y);
       return { scene, k, y: -box.min.y * k };
