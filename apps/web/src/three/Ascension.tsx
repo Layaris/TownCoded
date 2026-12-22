@@ -1,45 +1,43 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useLoader } from '@react-three/fiber';
 import * as THREE from 'three';
-import { paintMaterial, paintParts } from './painted';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GraphicAsset } from './GraphicAssetBoundary';
+import { graphicAsset } from './graphics';
+import { paintMaterial, painted } from './painted';
+import { enableMeshopt } from './gltf';
 import { Vox } from './Vox';
 
+/** The two clusters of crystals, and the light each one gives off. */
 const HUES = [
-  { heart: '#4fb9e8', body: '#86dcf7', tip: '#e2fbff', light: '#39b7f0' },
-  { heart: '#ee7f9f', body: '#ffb0c6', tip: '#fff0f4', light: '#ff7fa6' },
+  { model: 'ambiente/ascension_crystal', light: '#39b7f0' },
+  { model: 'ambiente/ascension_crystal_rose', light: '#ff7fa6' },
 ] as const;
 
-/** Leaning quartz points around a tall one, on a bit of rock: position, height, width, lean. */
-const POINTS: readonly [x: number, z: number, tall: number, wide: number, leanX: number, leanZ: number][] = [
-  [0, 0, 1.75, .36, .04, -.05], [.4, .1, 1.1, .25, .12, -.42], [-.37, .16, 1.25, .27, .2, .38],
-  [.05, -.4, .95, .23, -.46, -.05], [.16, .42, .8, .2, .5, -.16], [-.3, -.3, .62, .17, -.4, .42],
-];
+interface Spot { i: number; at: THREE.Vector3; hue: number }
 
-const shapes: (THREE.BufferGeometry | undefined)[] = [];
-/** A cluster of crystals: faceted, darker at the heart, bright at the points. */
-function crystal(hue: number): THREE.BufferGeometry {
-  if (shapes[hue]) return shapes[hue];
-  const { heart, body, tip, light } = HUES[hue]!;
-  const parts: Parameters<typeof paintParts>[0][number][] = [];
-  const add = (geometry: THREE.BufferGeometry, look: Omit<typeof parts[number], 'geometry'>) => {
-    // Without shared normals every face is flat, as in a cut stone.
-    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-    flat.computeVertexNormals();
-    parts.push({ geometry: flat, ...look });
-  };
-  POINTS.forEach(([x, z, tall, wide, leanX, leanZ], i) => {
-    const place = new THREE.Matrix4().compose(
-      new THREE.Vector3(x, -.2, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(leanX, i * .7, leanZ)), new THREE.Vector3(1, 1, 1));
-    const piece = (geometry: THREE.BufferGeometry, y: number) => geometry.translate(0, y, 0).applyMatrix4(place);
-    const shaft = tall * .74;
-    add(piece(new THREE.CylinderGeometry(wide * .92, wide * .72, shaft * .45, 6, 1, true), shaft * .225), { color: heart, roughness: .24, glow: light, shine: .3 });
-    add(piece(new THREE.CylinderGeometry(wide, wide * .92, shaft * .55, 6, 1, true), shaft * .725), { color: body, roughness: .16, glow: light, shine: .2 });
-    add(piece(new THREE.ConeGeometry(wide, tall - shaft, 6, 1, true), shaft + (tall - shaft) / 2), { color: tip, roughness: .12, glow: light, shine: .26 });
-  });
-  const rock = new THREE.IcosahedronGeometry(.74, 0).scale(1, .52, .92).translate(0, -.34, 0);
-  add(rock, { color: '#8b87a0', roughness: .92 });
-  add(new THREE.IcosahedronGeometry(.42, 0).scale(1, .9, 1).translate(.12, -.72, .05), { color: '#6f6b86', roughness: .95 });
-  return shapes[hue] = paintParts(parts);
+/** All the clusters of one colour: one draw call. */
+function Crystals({ hue, list }: { hue: number; list: readonly Spot[] }) {
+  const { scene } = useLoader(GLTFLoader, graphicAsset(HUES[hue]!.model)!, enableMeshopt);
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  const shape = useMemo(() => {
+    let found: THREE.Mesh | undefined;
+    painted(scene, { key: 'crystal', layer: () => 'paint' }).traverse((o) => { if (o instanceof THREE.Mesh) found ??= o; });
+    return found!.geometry as THREE.BufferGeometry;
+  }, [scene]);
+  useLayoutEffect(() => {
+    const part = new THREE.Object3D();
+    list.forEach(({ i, at }, n) => {
+      part.position.copy(at);
+      part.rotation.set(.1 * Math.sin(i), i * 1.7, .12 * Math.cos(i * 2));
+      part.scale.setScalar(1.05 + (i % 3) * .14);
+      part.updateMatrix();
+      mesh.current!.setMatrixAt(n, part.matrix);
+    });
+    mesh.current!.instanceMatrix.needsUpdate = true;
+    mesh.current!.computeBoundingSphere();
+  }, [list, shape]);
+  return <instancedMesh key={list.length} ref={mesh} name="Ascension crystals" args={[shape, paintMaterial(), list.length]} dispose={null} raycast={() => {}} />;
 }
 
 let halo: THREE.Texture | undefined;
@@ -62,7 +60,6 @@ function haloTexture(): THREE.Texture {
  */
 export function Ascension({ level, reach, night }: { level: number; reach: number; night: number }) {
   const ring = useRef<THREE.Group>(null);
-  const clusters = useRef<(THREE.InstancedMesh | null)[]>([]);
   const shown = Math.min(level, 16);
   const spots = useMemo(() => Array.from({ length: shown }, (_, i) => {
     const a = (i / shown) * Math.PI * 2;
@@ -79,22 +76,6 @@ export function Ascension({ level, reach, night }: { level: number; reach: numbe
     return geometry;
   }, [spots]);
   useLayoutEffect(() => () => halos.dispose(), [halos]);
-  useLayoutEffect(() => {
-    const part = new THREE.Object3D();
-    byHue.forEach((list, hue) => {
-      const mesh = clusters.current[hue];
-      if (!mesh) return;
-      list.forEach(({ i, at }, n) => {
-        part.position.copy(at);
-        part.rotation.set(.1 * Math.sin(i), i * 1.7, .12 * Math.cos(i * 2));
-        part.scale.setScalar(1.05 + (i % 3) * .14);
-        part.updateMatrix();
-        mesh.setMatrixAt(n, part.matrix);
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.computeBoundingSphere();
-    });
-  }, [byHue]);
   useFrame(() => {
     if (ring.current) ring.current.rotation.y = performance.now() / 40000;
   });
@@ -108,8 +89,7 @@ export function Ascension({ level, reach, night }: { level: number; reach: numbe
           </group>
         ))}
         {byHue.map((list, hue) => list.length > 0 && (
-          <instancedMesh key={hue + ':' + list.length} ref={(mesh) => { clusters.current[hue] = mesh; }} name="Ascension crystals"
-            args={[crystal(hue), paintMaterial(), list.length]} dispose={null} raycast={() => {}} />
+          <GraphicAsset key={hue} fallback={null}><Crystals hue={hue} list={list} /></GraphicAsset>
         ))}
         {halos.attributes.position!.count > 0 && <points name="Ascension crystals light" geometry={halos} raycast={() => {}}>
           <pointsMaterial map={haloTexture()} vertexColors size={5.2} sizeAttenuation transparent opacity={.2 + night * .4} depthWrite={false}

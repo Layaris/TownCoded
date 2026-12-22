@@ -125,7 +125,7 @@ def tube(points, radius, sides=8, rows=None, caps=True, squash=1.0):
         j = np.roll(i, -1)
         T = np.concatenate([T, np.stack([j, i, np.full(sides, len(V))], 1), np.stack([i + k - 1, j + k - 1, np.full(sides, len(V) + 1)], 1)])
         V = np.concatenate([V, [p[0] - t[0] * r[0] * .25, p[-1] + t[-1] * r[-1] * .25]])
-    return V, T[:, ::-1]
+    return V, T
 
 
 def ring(radius, thick, sides=24, around=6, arc=TAU, squash=1.0):
@@ -410,7 +410,7 @@ class Model:
         total = 0
         for (name, glow), bs in kinds.items():
             look = self.materials[name]
-            m = dict(name=look.get('name', name), pbrMetallicRoughness=dict(baseColorFactor=[1, 1, 1, look.get('alpha', 1)], roughnessFactor=look['rough'], metallicFactor=look['metal']))
+            m = dict(name=look.get('name', name), pbrMetallicRoughness=dict(baseColorFactor=[*(float(v) for v in linear(tone(look.get('color', '#ffffff')))), look.get('alpha', 1)], roughnessFactor=look['rough'], metallicFactor=look['metal']))
             if glow is not None:
                 m['emissiveFactor'] = [float(v) for v in linear(np.array(glow))]
             if look.get('alpha', 1) < 1:
