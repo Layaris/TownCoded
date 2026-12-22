@@ -27,7 +27,7 @@ const second = (file) => (FOURTH.has(file) ? `${file}-v4` : THIRD.has(file) ? `$
 const LEAFY = new Set(['grove', 'grove-b', 'firs', 'firs-b', 'maple', 'palms', 'palms-b', 'seaPine']);
 const all = (list, file, options) => Object.fromEntries(Object.entries(list).map(([name, make]) => [file(name), { make, ...options, ...(BIG[name] ?? {}) }]));
 /** How many times each place has been sculpted; the others three. */
-const PLACE = { 'sky-pagoda': 4, traveler: 4, 'notice-board': 5, orders: 5, 'island-shrine': 6, 'greater-torii': 4, 'market-courtyard': 5, 'resting-courtyard': 4, 'shrine-courtyard': 5, 'wayside-shrine': 5, 'sky-ferry': 4, arcade: 4, 'ferry-pier': 4, 'lantern-post': 4, 'covered-market': 4, 'ramen-alley': 4, onsen: 4, well: 4 };
+const PLACE = { 'sky-pagoda': 4, traveler: 4, 'notice-board': 5, orders: 5, 'island-shrine': 6, 'greater-torii': 5, 'market-courtyard': 5, 'resting-courtyard': 4, 'shrine-courtyard': 5, 'wayside-shrine': 5, 'sky-ferry': 4, arcade: 4, 'ferry-pier': 4, 'lantern-post': 4, 'covered-market': 4, 'ramen-alley': 4, onsen: 4, well: 4 };
 /** File in the assets → how it is made, and what the game calls its materials. */
 export const MODELS = {
   ...all(landmarks, (name) => `luoghi/${name}-v${PLACE[name] ?? 3}`, { names: PUBLIC }),

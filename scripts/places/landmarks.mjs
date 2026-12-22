@@ -1,4 +1,5 @@
 // The public places of the island. +z is the front; sizes in tiles, a spirit is 1.55 tall. Same footprints as ever: people walk around them.
+import { boulder } from './kit.mjs';
 import { awning, bank, barrel, blades, bowl, crate, curls, hip, lights, noren, pine, stool, tray, trunk, C, TAU, V, ball, beam, box, chochin, clamp, cylinder, flower, foliage, footing, gable, grain, jar, lathe, lerp, mossy, nail, noise, planks, plaque, post, rgb, rock, rope, sheet, shimenawa, shoji, smoothstep, steps, toro, tube, wall } from './parts.mjs';
 import * as THREE from 'three';
 import { blobs, crease, sculpt } from './kit.mjs';
@@ -205,7 +206,17 @@ export const landmarks = {
     const RED = C.vermilion;
     for (const s of [-1, 1]) {
       // The feet hold the pillars in the open sky.
-      m.put(lathe([[0, -0.80], [0.10, -0.79], [0.24, -0.55], [0.30, -0.38], [0.37, -0.32], [0.40, -0.08], [0.46, -0.05], [0.46, 0.05], [0.37, 0.08], [0.34, 0.30], [0.28, 0.33], [0, 0.33]], 10, { hard: 0.35, wave: (a, y) => 1 + 0.03 * Math.sin(a * 5 + y * 9) }).translate(s * 1.63, 0, 0), C.stone, { paint: mossy(0.8) });
+      // Each on its own crag: boulders packed around a dark core, a worn base stone, moss and grass on top.
+      m.at([s * 1.63, 0, 0], s * 0.6, () => {
+        m.put(lathe([[0, -0.86], [0.10, -0.80], [0.27, -0.45], [0.36, -0.12], [0.30, 0.0], [0, 0.0]], 12, { hard: 0 }), '#5a5048', { dirt: 0 });
+        for (const [y, r, n, k] of [[-0.13, 0.36, 8, 0.36], [-0.38, 0.27, 6, 0.34], [-0.62, 0.15, 4, 0.30]]) for (let i = 0; i < n; i++) {
+          const a = (i + (y < -0.3 ? 0.5 : 0) + 0.3 * m.random()) / n * TAU, w = k * (0.85 + 0.35 * m.random());
+          m.put(boulder(m.random, { detail: 2 }).scale(w, w * 0.92, w * 0.82).rotateY(-a + Math.PI / 2).translate(Math.cos(a) * r, y - 0.03 * m.random(), Math.sin(a) * r), i % 3 ? '#b3aca0' : '#c4bbaa', { vary: 0.10, paint: mossy(1.1) });
+        }
+        for (const [x, z, h] of [[0.02, 0.0, 0.42], [-0.12, 0.09, 0.28]]) m.put(boulder(m.random, { detail: 2 }).scale(0.20, h, 0.19).translate(x, -0.86, z), '#a8a196', { vary: 0.08 });
+        m.put(lathe([[0, 0.02], [0.36, 0.02], [0.385, 0.06], [0.38, 0.13], [0.33, 0.20], [0.295, 0.26], [0.29, 0.31], [0.24, 0.33], [0, 0.33]], 26, { hard: 0.12, wave: (a, y) => 1 + 0.02 * Math.sin(a * 4 + y * 5) }), C.stone, { paint: mossy(0.7) });
+        for (let i = 0; i < 9; i++) { const a = i * 2.4, e = 0.40 + 0.05 * m.random(); foliage(m, [Math.cos(a) * e, 0.03, Math.sin(a) * e], 0.07 + 0.03 * m.random(), { squash: [1.3, 0.75, 1.1], tufts: 14, long: 0.45, mat: 'matte' }); }
+      });
       const x = (y) => s * lerp(1.63, 1.42, y / 3.9);
       m.put(tube([[x(0.30), 0.30, 0], [x(2.0), 2.0, 0], [x(3.86), 3.86, 0]], (t) => lerp(0.235, 0.195, t), { n: 12, sides: 20, tip: false }), RED, { mat: 'lacquer', paint: (p, _n, c) => { if (p.y < 1.12) c.set(C.ink); } });
       for (const [y, k] of [[1.13, 0.245], [0.36, 0.26]]) m.put(lathe([[k - 0.03, 0], [k, 0.012], [k, 0.05], [k - 0.03, 0.062]], 20).translate(x(y), y, 0), C.gold, { mat: 'brass' });

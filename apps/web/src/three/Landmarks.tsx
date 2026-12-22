@@ -16,7 +16,7 @@ const models = {
   ramen_alley: 'ramen-alley-v4',
   onsen: 'onsen-v4',
   arcade_hall: 'arcade-v4',
-  great_torii: 'greater-torii-v4',
+  great_torii: 'greater-torii-v5',
   sky_pagoda: 'sky-pagoda-v4',
   sky_bridge: 'sky-bridge-v3',
   lantern_post: 'lantern-post-v4',
