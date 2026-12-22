@@ -543,6 +543,8 @@ export class World extends DurableObject<Env> {
   /** A line that broke instead of closing: whoever was on it leaves the same way (a duel or a game must not wait for them). */
   override async webSocketError(ws: WebSocket): Promise<void> {
     await this.webSocketClose(ws, 1011);
+    // Told twice (broken, then closed) it must not send away a line opened in between.
+    ws.serializeAttachment(null);
   }
 
   override async alarm(): Promise<void> {
