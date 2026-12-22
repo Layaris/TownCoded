@@ -384,16 +384,16 @@ const LUMPS = `
       mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z); }
   float lumps(vec3 p){ return nn(p)*.65+nn(p*2.1)*.35; }`;
 const puff = new THREE.IcosahedronGeometry(1, 3);
-/** Soft rolls of smoke with a light side and a dark side; `a` 1 hides what is behind. */
+/** Soft rolls of smoke with a light side and a dark side. It is `useVeiled` that hides who is inside, not the paint. */
 const smokeMaterial = () =>
   new THREE.ShaderMaterial({
     uniforms: { a: { value: 1 }, t: { value: 0 } },
-    vertexShader: `uniform float t; varying vec3 n, w; varying float h; ${LUMPS}
+    vertexShader: `uniform float t; varying vec3 n, w; varying float h, f; ${LUMPS}
       void main(){
         vec4 p = instanceMatrix*vec4(position,1.); n = normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
         p.xyz += n*(lumps(p.xyz*1.5 - vec3(0.,t*.5,0.))-.45)*.55;
-        w = p.xyz; h = p.y; gl_Position = projectionMatrix*modelViewMatrix*p; }`,
-    fragmentShader: `uniform float a, t; varying vec3 n, w; varying float h; ${LUMPS}
+        w = p.xyz; h = p.y; vec4 v = modelViewMatrix*p; f = abs(dot(normalize(normalMatrix*mat3(instanceMatrix)*normal), normalize(-v.xyz))); gl_Position = projectionMatrix*v; }`,
+    fragmentShader: `uniform float a, t; varying vec3 n, w; varying float h, f; ${LUMPS}
       void main(){
         // Small rolls on the big ones: the light finds folds everywhere.
         vec3 q = w*2.3 - vec3(0.,t*.9,0.);
@@ -404,10 +404,11 @@ const smokeMaterial = () =>
         float roll = smoothstep(.15,.95,day);
         vec3 c = mix(vec3(.035,.025,.075), vec3(.27,.22,.42), roll);
         c = mix(c, vec3(.6,.54,.78), smoothstep(.7,1.,day)*.75) * (.82+.1*clamp(h,0.,2.4));
-        gl_FragColor = vec4(c, a);
+        // Every roll melts at its edges into the next one.
+        gl_FragColor = vec4(c, a*.9*smoothstep(.12,.8,f+(l-.5)*.6));
         #include <colorspace_fragment>
       }`,
-    transparent: true,
+    transparent: true, depthWrite: false,
   });
 function Smoke({ zone, calm }: { zone: Zone; calm: boolean }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
@@ -427,7 +428,6 @@ function Smoke({ zone, calm }: { zone: Zone; calm: boolean }) {
     const a = THREE.MathUtils.lerp(1, 0.16, own.current) * Math.min(1, k * 1.3);
     m.smoke.uniforms.a!.value = a;
     m.smoke.uniforms.t!.value = calm ? 0 : t;
-    if (m.smoke.depthWrite !== a > 0.9) m.smoke.depthWrite = a > 0.9;
     const grow = 0.25 + 0.75 * ease(t / 0.4), roll = calm ? 0 : t;
     shape.forEach((s, i) => {
       const w = s.a + roll * 0.12;
