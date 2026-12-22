@@ -403,7 +403,9 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     setPanel(null);
     setWheel(false);
     setArcade(null);
-    root.current?.focus({ preventScroll: true });
+    window.dispatchEvent(new Event('tc-chat-fold'));
+    // Who is writing in the chat finishes the sentence.
+    if (!document.activeElement?.closest('.walk-chat')) root.current?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dueling, gaming]);
   const quitGame = async () => {
@@ -520,6 +522,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       }
     };
     const up = (e: KeyboardEvent) => {
+      // Letters written in the chat are not blows.
+      if ((e.target as Element).closest?.('input,select,textarea')) return;
       if (latest.current.dueling && fightKey(e.code, false, false)) return;
       if (e.code === 'Space') steering.current.lift = false;
       if (e.key === 'Meta' || e.key === 'Alt') leave();
@@ -630,7 +634,11 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const run = steering.current.run;
   const elapsed = run ? performance.now() - run.start : 0;
   return (
-    <div className="walk-hud" ref={root} role="dialog" aria-label={w.title} tabIndex={-1} hidden={hidden} data-rod={rod || undefined} data-fight={combat} data-game={game?.g.kind} data-help={hint || undefined}>
+    <div className="walk-hud" ref={root} role="dialog" aria-label={w.title} tabIndex={-1} onClick={(e) => {
+      // A clicked button would keep the focus: Enter and the space bar would press it again instead of writing and jumping.
+      const lit = document.activeElement;
+      if (e.detail && lit instanceof HTMLButtonElement && root.current?.contains(lit)) root.current.focus({ preventScroll: true });
+    }} hidden={hidden} data-rod={rod || undefined} data-fight={combat} data-game={game?.g.kind} data-help={hint || undefined}>
       <div
         className="walk-look"
         onContextMenu={(e) => {

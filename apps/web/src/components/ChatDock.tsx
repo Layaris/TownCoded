@@ -1,8 +1,8 @@
 import { GameIcon } from './GameIcon';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { askConfirm } from './ConfirmHost';
 import { useEffect, useRef, useState } from 'react';
-import { CHAT_MAX, STICKERS, STICKER_BY_ID } from '@towncoded/shared';
+import { CHAT_MAX, CHAT_PACE, STICKERS, STICKER_BY_ID } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { timeAgo, useLang } from '../i18n';
 import { sessionDaily } from '../signedIn';
@@ -22,6 +22,9 @@ const BLOCK_KEY = 'tc_chat_blocked';
 const SEEN_KEY = 'tc_chat_seen';
 /** Keep-alive ping interval for the chat socket (same as the world socket). */
 const PING_MS = 50_000;
+/** A message refused because it came too soon is tried again this many times. */
+const TRIES = 3;
+const onTouch = () => matchMedia('(any-pointer: coarse)').matches;
 const readBlocked = (): string[] => {
   try {
     return JSON.parse(localStorage.getItem(BLOCK_KEY) ?? '[]') as string[];
@@ -47,13 +50,16 @@ export function ChatDock({ inToolbar = false, inBar = false, walking = false }: 
   const [signedIn, setSignedIn] = useState(false);
   const [opened, setOpen] = useState(false);
   // On a phone the walk needs the screen: there the chat is a round button until it is tapped.
-  const [folded, setFolded] = useState(() => matchMedia('(any-pointer: coarse)').matches);
+  const [folded, setFolded] = useState(onTouch);
   const open = opened || (walking && !folded);
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [you, setYou] = useState('');
   const [text, setText] = useState('');
   const [stickers, setStickers] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Written and not gone yet: the server takes one message at a time, the next ones wait here for their turn. */
+  const [waiting, setWaiting] = useState<{ n: number; words: string }[]>([]);
+  const queue = useRef({ n: 0, last: 0, tail: Promise.resolve() });
   const [blocked, setBlocked] = useState<string[]>(readBlocked);
   const [online, setOnline] = useState(false);
   const list = useRef<HTMLDivElement>(null);
@@ -203,7 +209,7 @@ export function ChatDock({ inToolbar = false, inBar = false, walking = false }: 
 
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [msgs, open]);
+  }, [msgs, waiting, open]);
 
   // Enter opens the line to write, wherever the spirit is.
   useEffect(() => {
@@ -223,18 +229,42 @@ export function ChatDock({ inToolbar = false, inBar = false, walking = false }: 
     document.querySelector<HTMLElement>('.walk-hud')?.focus({ preventScroll: true });
   };
 
-  const send = async (body: Record<string, unknown>) => {
+  // A duel or a game begins: on a phone the open chat makes room, unless somebody is writing.
+  useEffect(() => {
+    const fold = () => onTouch() && document.activeElement !== input.current && setFolded(true);
+    window.addEventListener('tc-chat-fold', fold);
+    return () => window.removeEventListener('tc-chat-fold', fold);
+  }, []);
+
+  const send = (body: { text: string } | { sticker: string }) => {
     setError(null);
-    try {
-      // Shown at once from the answer: the live socket echo is only a bonus (same id, no duplicate).
-      const m = await api.post<ChatMessage>('/chat', body);
-      hear(m);
-      setYou((y) => y || m.tag);
-      setText('');
-      setStickers(false);
-    } catch (e) {
-      setError(e instanceof ApiError ? (c.errors[e.code] ?? e.message) : t.common.error);
-    }
+    setText('');
+    setStickers(false);
+    const q = queue.current;
+    const mine = { n: ++q.n, words: 'text' in body ? body.text : STICKER_BY_ID.get(body.sticker) ?? '' };
+    setWaiting((w) => [...w, mine]);
+    q.tail = q.tail.then(async () => {
+      for (let left = TRIES; ; left--) {
+        const early = q.last + CHAT_PACE.gapMs + 80 - Date.now();
+        if (early > 0) await new Promise((r) => setTimeout(r, early));
+        q.last = Date.now();
+        try {
+          // Shown at once from the answer: the live socket echo is only a bonus (same id, no duplicate).
+          const m = await api.post<ChatMessage>('/chat', body);
+          q.last = Date.now();
+          hear(m);
+          setYou((y) => y || m.tag);
+        } catch (e) {
+          // Another tab of the same human wrote a moment ago: its turn comes.
+          if (e instanceof ApiError && e.code === 'slow_down' && left > 1) continue;
+          setError(e instanceof ApiError ? (c.errors[e.code] ?? e.message) : t.common.error);
+          // Never lose what was written.
+          if ('text' in body) setText((now) => now || body.text);
+        }
+        break;
+      }
+      setWaiting((w) => w.filter((x) => x !== mine));
+    });
   };
   const block = async (tag: string) => {
     if (!await askConfirm(c.blockConfirm)) return;
@@ -301,14 +331,18 @@ export function ChatDock({ inToolbar = false, inBar = false, walking = false }: 
     <>
       {fab}
       {walking && folded && panel(
-        <button type="button" className="walk-talk" onClick={() => setFolded(false)} aria-label={unread ? c.unread(unread) : c.open}>
+        <button type="button" className="walk-talk" onClick={() => {
+          // Drawn now, so that the same tap can open the keyboard.
+          flushSync(() => setFolded(false));
+          input.current?.focus();
+        }} aria-label={unread ? c.unread(unread) : c.open}>
           <span className="island-chat-icon" aria-hidden="true" />
           {unread > 0 && <span className="unread-badge">{unread > 99 ? '99+' : unread}</span>}
         </button>
       )}
       {open && panel(
         <section id="towncoded-chat" className={dockClass} aria-label={c.title}>
-          {walking && matchMedia('(any-pointer: coarse)').matches && (
+          {walking && onTouch() && (
             <button type="button" className="walk-fold" onClick={() => setFolded(true)} aria-label={c.close}>✕</button>
           )}
           {!walking && <header className="row" style={{ justifyContent: 'space-between' }}>
@@ -346,6 +380,7 @@ export function ChatDock({ inToolbar = false, inBar = false, walking = false }: 
                 {m.sticker ? <div className="chat-sticker">{STICKER_BY_ID.get(m.sticker)}</div> : <div className="chat-text">{m.text}</div>}
               </div>
             ))}
+            {waiting.map((m) => <div key={`w${m.n}`} className="chat-msg mine chat-waiting"><div className="chat-text">{m.words}</div></div>)}
           </div>
           {stickers && (
             <div className="chat-stickers">
@@ -361,8 +396,11 @@ export function ChatDock({ inToolbar = false, inBar = false, walking = false }: 
             className="row chat-form"
             onSubmit={(e) => {
               e.preventDefault();
-              if (text.trim()) void send({ text });
-              if (walking) backToWalk();
+              if (text.trim()) send({ text });
+              if (!walking) return;
+              backToWalk();
+              // On a phone the hands need the screen back.
+              if (onTouch() && document.querySelector('.walk-hud:is([data-fight=true],[data-game])')) setFolded(true);
             }}
           >
             <button type="button" className="btn small" onClick={() => setStickers(!stickers)} aria-pressed={stickers} aria-label={c.stickers}>
@@ -373,7 +411,7 @@ export function ChatDock({ inToolbar = false, inBar = false, walking = false }: 
               ref={input}
               value={text}
               maxLength={CHAT_MAX}
-              placeholder={walking && !matchMedia('(any-pointer: coarse)').matches ? c.enter : c.placeholder}
+              placeholder={walking && !onTouch() ? c.enter : c.placeholder}
               enterKeyHint="send"
               autoComplete="off"
               onChange={(e) => setText(e.target.value)}
@@ -381,7 +419,7 @@ export function ChatDock({ inToolbar = false, inBar = false, walking = false }: 
                 if (walking && e.key === 'Escape' && !e.nativeEvent.isComposing) backToWalk();
               }}
             />
-            <button className="btn small primary" type="submit" disabled={!text.trim()}>
+            <button className="btn small primary" type="submit" disabled={!text.trim()} /* The line keeps the focus: losing it moves the button away from the finger. */ onMouseDown={(e) => e.preventDefault()}>
               {c.send}
             </button>
           </form>

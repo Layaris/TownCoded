@@ -113,13 +113,17 @@ body:has(.isle-call) .isle-lobby { display:none; }
 @media (any-pointer:coarse) {
   .walk-hud:has(.fight-panel) :is(.walk-thumb,.walk-jump,.walk-slide,.walk-low,.walk-cloud,.walk-toss) { display:none; }
 }
-body:has(.walk-card) .walk-talk, .walk-hud:has(.isle-result) .walk-door { display:none; }
+body:has(.walk-card:not(.fight-card,.isle-result)) .walk-talk, .walk-hud:has(.isle-result) .walk-door { display:none; }
 @media (max-height:500px) {
   .walk-hud :is(.isle-bar,.isle-lobby) { top:max(8px,env(safe-area-inset-top)); max-width:min(400px,calc(100vw - 340px)); }
   .isle-lobby p { display:none; }
 }
-body:has(:is(.isle-lobby,.isle-bar,.isle-blind)) .walk-talk { display:none; }
-@media (max-width:760px) { body:has(:is(.isle-lobby,.isle-bar)) .walk-chat { display:none; } }
+body:has(.isle-blind) .walk-talk { display:none; }
+/* The chat goes under what the game has to say. */
+@media (any-pointer:coarse) and (min-height:501px) {
+  body:has(.walk-hud .isle-bar) .walk-talk, body:has(.walk-hud .isle-bar) .walk-chat { top:calc(max(12px,env(safe-area-inset-top)) + 172px); }
+  body:has(.walk-hud .isle-lobby) .walk-talk, body:has(.walk-hud .isle-lobby) .walk-chat { top:42dvh; }
+}
 @media (prefers-reduced-motion:reduce) { .isle-fuse i, .isle-lobby, .isle-blind b { animation:none; } }
 
 /* The champion of the month: the line of the panel, and the sign over the statue. */

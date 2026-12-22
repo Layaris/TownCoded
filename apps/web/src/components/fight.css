@@ -155,7 +155,11 @@
   .walk-hud .fight-bars { top:max(8px,env(safe-area-inset-top)); width:min(560px,calc(100vw - 300px)); }
   .fight-legend { top:auto; bottom:10px; max-width:44vw; }
 }
-body:has(.walk-hud[data-fight=true]) :is(.walk-talk,.walk-chat) { display:none; }
+/* The chat stays during a duel: on a phone under the bars, with a mouse in its corner (the help makes room). */
+@media (any-pointer:coarse) and (min-height:501px) {
+  body:has(.walk-hud[data-fight=true]) .walk-talk, body:has(.walk-hud[data-fight=true]) .walk-chat { top:calc(max(12px,env(safe-area-inset-top)) + 132px); }
+}
+@media (any-pointer:fine) and (max-width:1380px) { .fight-legend { left:calc(max(250px,min(330px,34vw)) + 30px); right:16px; transform:none; width:auto; max-width:660px; } }
 @media (prefers-reduced-motion:reduce) {
   .fight-shout, .fight-cut p, .fight-number, .fight-call, .fight-special, .fight-ki i { animation:none; }
   .fight-cut { animation:none; background:none; }

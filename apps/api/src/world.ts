@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { ACTIONS, RULES, isDig, practiceLevel, readHome, readStep, type FightGain, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
+import { ACTIONS, CHAT_PACE, RULES, isDig, practiceLevel, readHome, readStep, type FightGain, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import type { Env } from './env.js';
 import { FightHall } from './fights.js';
@@ -916,8 +916,8 @@ export class World extends DurableObject<Env> {
         return ok(e.chatHistory(this.owner(cx)));
       case 'chatPost': {
         const o = this.owner(cx);
-        this.limit(`chat-burst:${o}`, 1, 2_000);
-        this.limit(`chat:${o}`, 10, 60_000);
+        this.limit(`chat-burst:${o}`, 1, CHAT_PACE.gapMs);
+        this.limit(`chat:${o}`, CHAT_PACE.perMinute, 60_000);
         const m = e.chatPost(o, { text: b.text, sticker: b.sticker, handle: b.handle });
         this.chatBroadcast({ type: 'chat', message: m });
         return ok(m, 201);
