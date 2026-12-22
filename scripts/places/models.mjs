@@ -19,9 +19,11 @@ const ONE = Object.fromEntries(['green', 'sway-7', 'sway-8', 'surface', 'water',
 const SMOOTH = new Set(['mushroom', 'cloud', 'bell', 'flag', 'crown', 'bomb', 'crate', 'oni']);
 const LEAFY = new Set(['grove', 'grove-b', 'firs', 'firs-b', 'maple', 'palms', 'palms-b', 'seaPine']);
 const all = (list, file, options) => Object.fromEntries(Object.entries(list).map(([name, make]) => [file(name), { make, ...options, ...(BIG[name] ?? {}) }]));
+/** Their bushes and pines wear the sprays of leafAtlas.ts. */
+const WITH_LEAVES = new Set(['island-shrine', 'greater-torii', 'market-courtyard', 'resting-courtyard', 'shrine-courtyard']);
 /** File in the assets → how it is made, and what the game calls its materials. */
 export const MODELS = {
-  ...all(landmarks, (name) => `luoghi/${name}-v3`, { names: PUBLIC }),
+  ...all(landmarks, (name) => `luoghi/${name}-v${WITH_LEAVES.has(name) ? 4 : 3}`, { names: PUBLIC }),
   // Small and many: one beside every home.
   ...all(workshops, (name) => `botteghe/${name}-v2`, { names: SHOP, error: 0.005, far: 0.045 }),
   ...Object.fromEntries(Object.entries(rings).map(([name, make]) => [`anelli/${name}`, { make, mats: { ...LAND }, twice: true, sloppy: !LEAFY.has(name), bury: true, error: 0.006, far: LEAFY.has(name) ? 0.012 : 0.03 }])),

@@ -5,6 +5,7 @@ import type { Weather, WorldSnapshot } from '@towncoded/shared';
 import type { Resident } from './Island';
 import { DECOR_SPOTS } from './models';
 import { LANTERN_POSTS, RINGS, WORK_PLACES, islandReach, plotToWorld, polar, ringSpot } from './layout';
+import { leafClock } from './leafAtlas';
 import { skyLight } from './skyLight';
 import { blankLamps, lampPicture, town, type Lamp } from './townLight';
 import { useReducedMotion } from './useReducedMotion';
@@ -64,7 +65,9 @@ export function TownLights({ world, night, hour, weather, working }: {
   }, [hour, kind, night]);
   const drift = useMemo(() => new THREE.Vector2(), []);
   useFrame((_, dt) => {
-    if (!still) drift.x = (drift.x + Math.min(dt, .1) * .0032) % 1;
+    if (still) return;
+    drift.x = (drift.x + Math.min(dt, .1) * .0032) % 1;
+    leafClock.value += Math.min(dt, .1);
   });
   useEffect(() => {
     const before = scene.onBeforeRender, after = scene.onAfterRender;

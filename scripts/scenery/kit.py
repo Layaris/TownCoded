@@ -12,7 +12,7 @@ from numba import njit, prange
 from scipy import sparse
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'mounts'))
-from sculpt import CUT, Creature, Glb, mix, noise, rgb, smooth, unit  # noqa: E402,F401
+from sculpt import CUT, Creature, Glb, mix, noise, rgb, smooth, strands, unit  # noqa: E402,F401
 
 TAU, PI = 2 * np.pi, np.pi
 
@@ -349,7 +349,7 @@ def fade(c, low, axis=1, a=0.0, b=1.0, vary=.05):
 
 MATTE = dict(rough=.86, metal=0)
 MATERIALS = {
-    'matte': MATTE, 'wood': dict(rough=.78, metal=0), 'stone': dict(rough=.93, metal=0), 'cloth': dict(rough=.95, metal=0), 'leaf': dict(rough=.82, metal=0),
+    'matte': MATTE, 'wood': dict(rough=.78, metal=0), 'stone': dict(rough=.93, metal=0), 'cloth': dict(rough=.95, metal=0), 'leaf': dict(rough=.82, metal=0), 'fronds': dict(rough=.86, metal=0),
     'lacquer': dict(rough=.34, metal=0), 'glaze': dict(rough=.20, metal=0), 'satin': dict(rough=.52, metal=0),
     'gold': dict(rough=.30, metal=.62), 'brass': dict(rough=.38, metal=.55), 'iron': dict(rough=.50, metal=.45),
 }
@@ -437,7 +437,12 @@ class Model:
             C = np.concatenate([linear(np.clip(C, 0, 1)), np.ones((len(C), 1))], 1)
             T = np.concatenate(T)
             total += len(T)
+            uv = None
+            if name.startswith('fronds'):  # sprays of leaves cut out of the picture of the game (three/leafAtlas.ts)
+                uv = np.concatenate([b['UV'] if b.get('UV') is not None else np.broadcast_to(SOLID, (len(b['V']), 2)) for b in bs]).astype(np.float32)
             a = dict(POSITION=g.data(V, 'VEC3', 34962), NORMAL=g.data(N, 'VEC3', 34962), COLOR_0=g.data(np.round(C * 65535).astype(np.uint16), 'VEC4', 34962, True))
+            if uv is not None:
+                a['TEXCOORD_0'] = g.data(uv, 'VEC2', 34962)
             i = g.data(T.astype(np.uint32 if len(V) > 65535 else np.uint16).ravel(), 'SCALAR', 34963)
             g.json['meshes'].append(dict(name=m['name'], primitives=[dict(attributes=a, indices=i, material=len(g.json['materials']) - 1)]))
             (g.json['nodes'][nodes[joint]]['children'] if joint else g.json['scenes'][0]['nodes']).append(g.node(name=m['name'], mesh=len(g.json['meshes']) - 1))
@@ -635,3 +640,139 @@ def foliage(model, centers, radii, count, size, dark, mid, light, seed=0, materi
     bit = dict(V=V, T=T, N=N, C=C, material=material, glow=None if glow is None else tone(glow), ao=.55)
     model.bits.append(bit)
     return d
+
+
+# --- sprays: many leaves painted on one square --------------------------------------------------------------------------
+
+# The squares of three/leafAtlas.ts, 4 by 2. The last one is full.
+TILES = dict(blossom=0, cherry=1, leaf=2, maple=3, fir=4, small=5, needles=6)
+SOLID = (3.5 / 4, 1.5 / 2)
+
+
+def corner(tile, u, v):
+    """Place on the picture: u from left to right, v from the top (the tip) to the bottom (the stalk)."""
+    k = TILES[tile]
+    return np.stack([(k % 4 + .01 + np.asarray(u, float) * .98) / 4, (k // 4 + .01 + np.asarray(v, float) * .98) / 2], -1)
+
+
+def cloud_points(centers, radii, count, seed, shell=(.86, 1.0), skip_below=-.85, buried=.86):
+    """Places on the skin of a heap of balls, none inside another ball: (points, outwards, ball)."""
+    rng = np.random.default_rng(seed)
+    centers, radii = np.asarray(centers, float), np.asarray(radii, float)
+    weight = (radii[:, 0] * radii[:, 2] + radii[:, 0] * radii[:, 1]) / 2
+    P, D, B = [], [], []
+    for i, n in enumerate(np.maximum(1, np.round(count * 1.6 * weight / weight.sum())).astype(int)):
+        k = np.arange(n) + .5
+        y = 1 - 2 * k / n
+        d = np.stack([np.cos(PI * (1 + 5 ** .5) * k) * np.sqrt(1 - y * y), y, np.sin(PI * (1 + 5 ** .5) * k) * np.sqrt(1 - y * y)], 1)
+        d = unit(d + rng.normal(size=d.shape) * .12)
+        d = d[d[:, 1] > skip_below]
+        p = centers[i] + d * radii[i] * rng.uniform(*shell, (len(d), 1))
+        inside = np.zeros(len(p), bool)
+        for j in range(len(centers)):
+            if j != i:
+                inside |= (((p - centers[j]) / (radii[j] * buried)) ** 2).sum(1) < 1
+        P.append(p[~inside]); D.append(d[~inside]); B.append(np.full((~inside).sum(), i))
+    P, D, B = np.concatenate(P), np.concatenate(D), np.concatenate(B)
+    if len(P) > count:
+        pick = np.sort(rng.permutation(len(P))[:count])
+        P, D, B = P[pick], D[pick], B[pick]
+    return P, unit(D / radii[B]), B
+
+
+def sprays(model, centers, radii, count, size, tile, dark, mid, light, seed=0, lean=.55, bend=.26, core=.80, core_detail=2, skip_below=-.85, shell=(.80, .98), material='fronds', glow=None, top=1.0, spots=None, heap=None, hang=0.0, ao=.55, inside=None):
+    """
+    A crown made of clouds. Each spray is a square bent around its cloud and leaning at random, so the edge of the crown is made of leaves.
+    The light is the one of the clouds and of the whole crown together: soft, darker below and inside.
+    """
+    rng = np.random.default_rng(seed + 77)
+    centers, radii = np.atleast_2d(np.asarray(centers, float)), np.asarray(radii, float)
+    radii = np.broadcast_to(radii[:, None] if radii.ndim == 1 and len(radii) == len(centers) else radii, (len(centers), 3))
+    dark, mid, light = tone(dark), tone(mid), tone(light)
+    for i, (c, r) in enumerate(zip(centers, radii)):
+        V, T = ico(core_detail)
+        V = V * (1 + (noise(V + i * 2.3 + seed, 1.9) - .5)[:, None] * .35)
+        model.put((V, T), fade(*((mix(dark, mid, .50), dark * .80) if inside is None else (tone(inside), tone(inside) * .7)), a=.15, b=.95), material, at=c, size=r * core, crease=180, ao=.6, edge=0, glow=glow)
+    P, out, B = cloud_points(centers, radii, count, seed, shell, skip_below)
+    n = len(P)
+    face = unit(out + rng.normal(size=(n, 3)) * lean * .6)
+    a = rng.normal(size=(n, 3)) if not hang else np.array([0, 1, 0]) + rng.normal(size=(n, 3)) * (1 - hang)
+    up = unit(a - face * (a * face).sum(1, keepdims=True))
+    side = np.cross(up, face)
+    s = size * rng.uniform(.80, 1.22, (n, 1))
+    # Three by two corners: the middle stands out, the sides fold back around the cloud.
+    U, W = np.array([0, .5, 1, 0, .5, 1]), np.array([0, 0, 0, 1, 1, 1])
+    X, Y, Z = (U - .5) * 2, (.5 - W) * 2, np.where(U == .5, 0, -bend)
+    V = (P[:, None] + (side[:, None] * X[None, :, None] + up[:, None] * Y[None, :, None] + face[:, None] * Z[None, :, None]) * s[:, None] * .5).reshape(-1, 3)
+    T = (np.array([[0, 3, 1], [1, 3, 4], [1, 4, 2], [2, 4, 5]])[None] + (np.arange(n) * 6)[:, None, None]).reshape(-1, 3)
+    mirror = rng.random(n) < .5
+    uv = corner(tile, np.where(mirror[:, None], 1 - U[None], U[None]).ravel(), np.tile(W, n))
+    heap = centers.mean(0) - [0, np.ptp(P[:, 1]) * .12, 0] if heap is None else np.asarray(heap, float)
+    rep = lambda x: np.repeat(x, 6, 0)
+    # The facing goes with the place of each corner, not with the square: a crown and not a thousand mirrors.
+    own = unit((V - rep(centers[B])) / rep(radii[B]))
+    N = unit(own * .62 + unit(V - heap) * .42 + [0, .10, 0])
+    lo, hi = (centers - radii)[:, 1].min(), (centers + radii)[:, 1].max()
+    ball = own[:, 1] * .5 + .5
+    crown = (V[:, 1] - lo) / (hi - lo)
+    k = np.clip(crown * .26 + ball * .80 + rep(rng.random(n) - .5) * .13 + (noise(V + seed, 2.6 / size * .3) - .5) * .30 - .05, 0, 1) * top
+    C = mix(mix(np.broadcast_to(dark, V.shape), np.broadcast_to(mid, V.shape), smooth(0, .50, k)), np.broadcast_to(light, V.shape), smooth(.46, 1.0, k))
+    for c, share in spots or []:
+        C = np.where(rep(rng.random(n) < share)[:, None], mix(np.broadcast_to(tone(c), V.shape), C, .35), C)
+    model.bits.append(dict(V=V, T=T, N=N, C=C, UV=uv, material=material, glow=None if glow is None else tone(glow), ao=ao))
+
+
+def timber(model, limbs, roots=(), c='#a97f68', dark='#5f4038', light='#d3ab8b', voxel=.02, triangles=5000, seed=0, k=.05, width=.05, long=.45, deep=.02, moss=0.0, material='wood', floor=-.03):
+    """
+    A trunk and its boughs melted into one skin, with bark that runs along each of them. `limbs`: pairs (points, radii).
+    `width`, `long`: size of the furrows; `deep`: how much they are cut in. Nothing goes under `floor`.
+    """
+    clay = Clay()
+    for points, radii in [*limbs, *(roots or ())]:
+        q = spline(np.column_stack([np.asarray(points, float), radii]), max(4, len(points) * 3 - 2))
+        clay.limb(q[:, :3], q[:, 3], k)
+    rng = np.random.default_rng(seed)
+    V, T = clay.skin(voxel, 10 ** 9)
+
+    def bark(V, N):
+        F = clay.flow(V, N, k * .8)
+        line, fine = strands(V + seed * 3.1, F, width, long), strands(V + seed * 5.3 + 7, F, width * .42, long * .5)
+        return np.clip((line - .5) * 1.7 + (fine - .5) * .7 + .5, 0, 1), noise(V + seed, .2 / width)
+
+    # Cut first, made lighter after: the triangles go where the furrows are.
+    N = clay.normals(V, voxel * .5)
+    furrow, lump = bark(V, N)
+    V = V + N * ((furrow - .55) * deep + (lump - .5) * deep * 1.2)[:, None]
+    if len(T) > triangles:
+        import fast_simplification
+        V, T = fast_simplification.simplify(V.astype(np.float32), T.astype(np.int32), target_reduction=1 - triangles / len(T), agg=6)
+        V, T = V.astype(float), T.reshape(-1, 3)
+        used, T = np.unique(T, return_inverse=True)
+        V, T = V[used], T.reshape(-1, 3)
+    N = clay.normals(V, voxel * .5)
+    furrow, lump = bark(V, N)
+    V[:, 1] = np.maximum(V[:, 1], floor)
+    c, dark, light = tone(c), tone(dark), tone(light)
+    q = np.clip(furrow * .95 + (lump - .5) * .4 + .02, 0, 1)
+    C = mix(mix(np.broadcast_to(dark, V.shape), np.broadcast_to(c, V.shape), smooth(.12, .58, q)), np.broadcast_to(light, V.shape), smooth(.62, 1.05, q) * .75)
+    if moss:
+        g = smooth(1.0 - moss, 1.35 - moss, N[:, 1] * .42 + noise(V + seed + 3, 3.1) * .62 + smooth(1.0, 0, V[:, 1] / (np.ptp(V[:, 1]) * .3)) * .32)
+        C = mix(C, mix(np.broadcast_to(tone('#5d7a35'), V.shape), np.broadcast_to(tone('#a3b85a'), V.shape), furrow), g * .9)
+    f = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+    n = np.zeros_like(V)
+    for i in range(3):
+        np.add.at(n, T[:, i], f)
+    model.bits.append(dict(V=V, T=T, N=unit(n), C=C, material=material, glow=None, ao=.75))
+    return clay
+
+
+def root_limbs(radius, count, seed, reach=2.0, thick=.40, spread=.35):
+    """Roots that leave the foot of a trunk and dive into the grass."""
+    rng = np.random.default_rng(seed)
+    out = []
+    for i in range(count):
+        a = TAU * (i + rng.uniform(-.28, .28)) / count
+        d, e = np.array([np.sin(a), 0, np.cos(a)]), np.array([np.cos(a), 0, -np.sin(a)]) * rng.uniform(-spread, spread)
+        l, t = radius * reach * rng.uniform(.75, 1.2), radius * thick * rng.uniform(.8, 1.2)
+        out.append(([d * radius * .35 + [0, radius * 1.15, 0], d * radius * .95 + [0, radius * .34, 0], d * l * .85 + e * l * .5 + [0, radius * .05, 0], d * l * 1.2 + e * l * 1.1 - [0, radius * .22, 0]], [t * 1.1, t, t * .72, t * .35]))
+    return out

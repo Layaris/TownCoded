@@ -101,7 +101,7 @@ def picnic(name):
     tips = [(.32, 1.00, -.12), (.44, 1.12, -.34), (.66, 1.10, -.12), (.72, 1.02, -.44), (.30, .82, -.30), (.55, .95, .02), (.76, .84, -.22)]
     branchy(m, (.585, .74, -.34), tips, .024, .008, b, seed=5)
     pts = [np.array(p) for p in tips]
-    foliage(m, tips, [.105, .11, .11, .10, .09, .095, .09], 420, .070, '#c56a8c', '#f5a7bf', '#ffe6ea', 4, tilt=.8, droop=.1, core_detail=1)
+    sprays(m, tips, [[r * 1.15, r * .85, r * 1.1] for r in (.105, .11, .11, .10, .09, .095, .09)], 110, .150, 'blossom', '#cc6a90', '#f8abc3', '#ffeaee', 4, core_detail=1)
     for i in range(34):
         c = pts[i % 7]; d = unit(rng.normal(size=3) + [0, .2, .3])
         blossom(m, c + d * .108, d, .050, ('#ffe3ec', '#ffc9d8', '#fff4f4')[i % 3], '#e8799b', cup=.35, seed=i, notch=.10, stamens=False)
@@ -115,18 +115,13 @@ def weeping(name):
     rng = np.random.default_rng(12)
     mound(m, .72, .72, .13, 6, '#93c65a', '#5a8f45', stones=11, stone_size=.055, y=0)
     b = wood('#6b4238', 1, grain=.45, fine=1.4, seed=6)
-    m.put(tube([[.02, .05, 0], [-.05, .32, .03], [.06, .64, .0], [.0, .98, -.02], [.05, 1.36, 0], [.0, 1.62, .0]], [.150, .115, .095, .085, .070, .045], 11, 34), b, 'wood', crease=70)
-    for i in range(6):
-        a = i * TAU / 6 + .3
-        m.put(tube([[.02, .17, 0], [np.cos(a) * .15, .13, np.sin(a) * .15], [np.cos(a) * .27, .06, np.sin(a) * .27]], [.060, .040, .012], 7, 7), b, 'wood', crease=180)
+    timber(m, [([[.02, .0, 0], [-.05, .32, .03], [.06, .64, .0], [.0, .98, -.02], [.05, 1.36, 0], [.0, 1.62, .0]], [.140, .112, .094, .084, .070, .045])],
+           [(np.array(p) + [0, .10, 0], q) for p, q in root_limbs(.15, 7, 6, reach=1.7)], '#83564a', '#432b26', '#b88f7c', voxel=.012, triangles=4200, seed=6, k=.05, width=.028, long=.26, deep=.018, floor=.03)
     puffs = [((0, 1.90, 0), (.44, .24, .42)), ((-.40, 1.72, .10), (.32, .20, .30)), ((.40, 1.74, -.05), (.32, .20, .32)), ((.08, 1.70, .40), (.34, .19, .28)), ((-.10, 1.72, -.40), (.34, .19, .28)), ((.30, 1.62, .32), (.24, .15, .22)), ((-.34, 1.60, -.26), (.24, .15, .22))]
     c, r = zip(*puffs)
     for p in c[1:5]:
         m.put(tube([[.02, 1.28, 0], np.array([p[0] * .5, 1.55, p[2] * .5]), p], [.050, .036, .016], 7, 8), b, 'wood', crease=180)
-    foliage(m, c, r, 1300, .088, '#b85a80', '#f29ab6', '#ffe3e8', 5, spots=[('#fff4f2', .14)], tilt=.8, droop=.1)
-    V, T, N, d = leaves(c, r, 130, .115, 9, shape='flower', shell=(1.0, 1.06), tilt=.5)
-    C = np.where(d['middle'][:, None], tone('#d9567f'), mix(np.broadcast_to(tone('#ffc4d2'), V.shape), np.broadcast_to(tone('#fff4f2'), V.shape), d['chance']))
-    m.bits.append(dict(V=V, T=T, N=N, C=C, material='leaf', glow=None, ao=.3))
+    sprays(m, c, r, 300, .28, 'blossom', '#c4638b', '#f7a6c0', '#ffeaee', 5)
     # The falling branches: a thread of wood, flowers all along.
     P, D, S = [], [], []
     for i in range(30):
@@ -386,14 +381,13 @@ def bridge(name):
             m.put(tube(np.stack([X, arc(X) + d, np.full(27, z)], 1), r, 8, 27), wood(red, 0, grain=.08), 'lacquer', crease=180)
     # The maple that leans over the water.
     b = wood('#5f4038', 1, grain=.45, fine=1.5, seed=3)
-    m.put(tube([[.56, .05, -.42], [.52, .38, -.42], [.60, .70, -.38], [.50, 1.02, -.34], [.52, 1.24, -.32]], [.095, .070, .058, .046, .030], 10, 24), b, 'wood', crease=70)
-    for i in range(5):
-        a = i * TAU / 5
-        m.put(tube([[.56, .20, -.42], [.56 + np.cos(a) * .10, .15, -.42 + np.sin(a) * .10], [.56 + np.cos(a) * .19, .08, -.42 + np.sin(a) * .19]], [.045, .028, .010], 6, 6), b, 'wood', crease=180)
+    timber(m, [([[.56, .0, -.42], [.52, .38, -.42], [.60, .70, -.38], [.50, 1.02, -.34], [.52, 1.24, -.32]], [.090, .070, .058, .046, .030])],
+           [([[.56, .24, -.42], [.56 + np.cos(a) * .10, .17, -.42 + np.sin(a) * .10], [.56 + np.cos(a) * .20, .08, -.42 + np.sin(a) * .20]], [.040, .030, .014]) for a in np.arange(5) * TAU / 5],
+           '#7a5245', '#3a2520', '#ab8370', voxel=.0095, triangles=2600, seed=3, k=.03, width=.022, long=.20, deep=.014, floor=.02)
     puffs = [((.50, 1.42, -.34), (.34, .20, .32)), ((.16, 1.24, -.26), (.30, .17, .28)), ((.80, 1.24, -.34), (.27, .16, .27)), ((.52, 1.20, -.06), (.30, .16, .24)), ((.46, 1.22, -.62), (.28, .15, .20)), ((-.08, 1.12, -.16), (.20, .12, .19))]
     c, r = zip(*puffs)
     branchy(m, (.52, .98, -.35), c[1:], .036, .012, b, seed=2)
-    foliage(m, c, r, 1250, .105, '#8f2320', '#e2542a', '#ffb545', 6, shape='maple', spots=[('#f2c33f', .16), ('#c9302a', .18)], tilt=.7, droop=.3)
+    sprays(m, c, r, 230, .26, 'maple', '#96261f', '#ea5c2c', '#ffc155', 6, spots=[('#f6c94a', .12), ('#d03a2c', .14)])
     for i in range(24):
         x, z = rng.uniform(-.75, .85), rng.uniform(-.55, .6)
         if abs(z) < .24:
@@ -664,5 +658,5 @@ def kotatsu(name):
 
 
 D = 'decorazioni/'
-MODELS = {D + 'path_sakura_picnic': picnic, D + 'path_sakura_tree': weeping, D + 'path_matsuri_goldfish': goldfish, D + 'path_matsuri_mikoshi': mikoshi,
-          D + 'path_momiji_bridge': bridge, D + 'path_momiji_moonview': moonview, D + 'path_yuki_kamakura': kamakura, D + 'path_yuki_kotatsu': kotatsu}
+MODELS = {D + 'path_sakura_picnic-v2': picnic, D + 'path_sakura_tree-v2': weeping, D + 'path_matsuri_goldfish': goldfish, D + 'path_matsuri_mikoshi': mikoshi,
+          D + 'path_momiji_bridge-v2': bridge, D + 'path_momiji_moonview': moonview, D + 'path_yuki_kamakura': kamakura, D + 'path_yuki_kotatsu': kotatsu}

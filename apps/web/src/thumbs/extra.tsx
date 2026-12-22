@@ -20,7 +20,7 @@ import { Mount, mountWear, type MountHandle } from '../three/Mount';
 import { stillRide } from '../three/mountMotion';
 import { PetMind, type PetAct } from '../three/petMotion';
 import type { Build } from '../three/petRig';
-import { takeAfar } from '../three/painted';
+import { isLeafy, painted, takeAfar } from '../three/painted';
 import { RingPieceModel } from '../three/RingThemes';
 import * as shore from '../three/shoreShapes';
 import * as sky from '../three/skyShapes';
@@ -36,9 +36,13 @@ const center = new THREE.Vector3();
 function Glb({ path }: { path: string }) {
   const { scene } = useLoader(GLTFLoader, `${graphicsAssets}/${path}.glb`, enableMeshopt);
   takeAfar(scene);
-  // The great tree wears its winter only in winter.
-  useMemo(() => scene.traverse((o) => { if (o.name.startsWith('plaza-frost')) o.visible = false; }), [scene]);
-  return <primitive object={scene} />;
+  // Leaves are cut out of a picture that only the painted model knows.
+  const model = useMemo(() => {
+    let leafy = false;
+    scene.traverse((o) => { if (o instanceof THREE.Mesh && isLeafy(o.material as THREE.Material)) leafy = true; });
+    return leafy ? painted(scene, { key: 'thumb' }) : scene;
+  }, [scene]);
+  return <primitive object={model} />;
 }
 
 function Shape({ what }: { what: string }) {
