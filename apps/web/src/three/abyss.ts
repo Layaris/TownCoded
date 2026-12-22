@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import {
-  FOE_POSES, FOE_SLOTS, HEROES, RULES, abyssWeek, sayAbyss,
-  type AbyssCall, type AbyssEvent, type AbyssMessage, type AbyssPrize, type AbyssView, type FighterInfo, type FloorPlan, type FoeKind, type FoePose, type HeroView, type ZoneLook, type ZoneShape,
+  FOE_POSES, FOE_SLOTS, HEROES, RULES, abyssFloor, sayAbyss,
+  type AbyssBoss, type AbyssCall, type AbyssEvent, type AbyssMessage, type AbyssPrize, type AbyssView, type FighterInfo, type FloorPlan, type FoeKind, type FoePose, type HeroView, type ZoneLook, type ZoneShape,
 } from '@towncoded/shared';
 import { acts, clock, freshHands, gesture, hearBlow, inPit, sayWord, seats, setPit, steered, type Bout } from './fights';
 import { clearZones, freshSkills } from './skills';
@@ -47,6 +47,8 @@ export interface Descent {
   v: AbyssView;
   me: number;
   plan: FloorPlan;
+  /** Who waits at the bottom of these six floors. */
+  boss: AbyssBoss;
   /** performance.now() when the phase ends by itself. */
   until: number;
   foes: Map<number, FoeSeen>;
@@ -135,13 +137,13 @@ function lie(p: Descent, i: number, on: boolean) {
 function enter(m: Extract<AbyssMessage, { type: 'abyss' }>) {
   const now = performance.now(), { v, me } = m;
   const fresh = !pit || pit.v.id !== v.id || pit.v.floor !== v.floor;
-  const plan = abyssWeek(v.week).floors[v.floor - 1]!;
+  const { plan, boss } = fresh ? abyssFloor(v.week, v.floor - 1) : pit!;
   if (fresh) {
     if (pit) leaveFloor(pit);
     const who = Array.from({ length: HEROES + FOE_SLOTS }, (_, i) => v.who[i] ?? NOBODY);
     pit = {
-      v, me, plan, until: 0, foes: new Map(), fallen: [], dangers: new Map(), gone: new Map(v.gone.map((id) => [id, -1e6])), cracks: new Map(), back: new Map(), fires: new Map(v.fires.map((n) => [n, -1e6])),
-      lamp: v.lamp, gust: null, wet: 0, thread: null, down: new Map(), prize: pit?.v.id === v.id ? pit.prize : null, gain: pit?.v.id === v.id ? pit.gain : null,
+      v, me, plan, boss, until: 0, foes: new Map(), fallen: [], dangers: new Map(), gone: new Map(v.gone.map((id) => [id, -1e6])), cracks: new Map(), back: new Map(), fires: new Map(v.fires.map((n) => [n, -1e6])),
+      lamp: v.lamp, gust: null, wet: 0, thread: null, down: new Map(), prize: null, gain: pit?.v.id === v.id ? pit.gain : null,
       bout: { who, ki: who.map(() => 0), me, go: false, duel: null, pit: true },
     };
     for (const h of v.who) {
@@ -200,7 +202,7 @@ function health(p: Descent, i: number, by: number, to?: number) {
   if (h) h.hp = Math.max(0, Math.min(h.max, Math.round(to ?? h.hp + by)));
 }
 
-const ABYSSAL = new Set(['danger', 'safe', 'foe', 'dead', 'hp', 'crack', 'floor', 'down', 'lift', 'out', 'charm', 'heal', 'unison', 'gust', 'wet', 'thread', 'fire', 'lamp', 'phase', 'word']);
+const ABYSSAL = new Set(['danger', 'safe', 'foe', 'dead', 'hp', 'crack', 'floor', 'down', 'lift', 'out', 'charm', 'heal', 'unison', 'gust', 'wet', 'thread', 'fire', 'pal', 'lamp', 'phase', 'word']);
 
 function hear(p: Descent, e: AbyssEvent) {
   const now = performance.now();

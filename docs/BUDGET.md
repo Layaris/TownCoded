@@ -29,6 +29,8 @@ daily limit, requests fail until 00:00 UTC; nothing is ever billed.
 | Duel that ends quickly (20 s of fighting) | 2 | ~27 | 1 | ~10 |
 | Island game, the longest possible (hide and seek, four players, 10 positions a second each) | 5 | ~280 (0.3% of a day) | 1–5 | ~20 |
 | Island game with two players (hill, two minutes) | 3 | ~130 | 1–3 | ~12 |
+| Descent in the pagoda, each player (one more row for each floor below the bottom) | 1 | ~200 | 2–10 | ~15 |
+| Practice with one of the five masters | 1 | ~110 | 1–2 | ~10 |
 | Lantern run finished | 1 | 1 | 1–3 | ~15 |
 | Landing, explorer, market pages | 1–2 | 1–2 | 0 | 50–300 |
 | Cron (every 10 min) | 1 | 1–2 | a few | ~50 (heavy cleanup once per hour) |

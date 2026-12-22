@@ -1,5 +1,6 @@
-import { FOE_POSES, FOE_SLOTS, HEROES, OFUDA, abyssLand, abyssWeek, type AbyssEvent, type AbyssPhase, type AbyssView, type AbyssWord, type FloorPlan, type FoeAt, type FoeKind, type FoePose, type HeroState, type Ofuda, type ZoneShape, type WeekPlan, type ZoneLook } from './abyss.js';
+import { FOE_POSES, FOE_SLOTS, HEROES, OFUDA, abyssFloor, abyssLand, abyssWeek, depthOf, type AbyssBoss, type AbyssEvent, type AbyssPhase, type AbyssView, type AbyssWord, type FloorPlan, type FoeAt, type FoeKind, type FoePose, type HeroState, type Ofuda, type ZoneShape, type WeekPlan, type ZoneLook } from './abyss.js';
 import { bossBrain, bossFloor, bossStruck } from './abyssBoss.js';
+import { palHelps, type Pal } from './abyssPals.js';
 import { BRAINS, FLOOR_SCRIPTS } from './abyssFoes.js';
 import { Combat, believable, fighter, rested, type Blow, type BlowEvent, type Fighter, type FightMove, type FighterInfo, type Harm } from './combat.js';
 import { type StrollStep } from './stroll.js';
@@ -35,6 +36,7 @@ export interface Hero {
   trail: number;
   moveCode: number;
   yaw: number;
+  pal: (Pal & { used: boolean }) | null;
 }
 
 export interface Foe {
@@ -131,6 +133,9 @@ export const angle = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI 
 
 export class AbyssRun {
   readonly plan: WeekPlan;
+  /** The room of now, and who waits at the bottom of these six. */
+  map: FloorPlan;
+  boss: AbyssBoss;
   readonly heroes: Hero[];
   readonly foes: (Foe | null)[] = Array.from({ length: FOE_SLOTS }, () => null);
   phase: AbyssPhase = 'gather';
@@ -160,24 +165,26 @@ export class AbyssRun {
   private nextGust = 0;
   private readonly random: () => number;
 
-  constructor(week: number, readonly hard: boolean, infos: readonly FighterInfo[], now: number, private readonly doors: RunDoors) {
+  constructor(week: number, readonly hard: boolean, infos: readonly (FighterInfo & { pal?: Pal | null })[], now: number, private readonly doors: RunDoors) {
     this.plan = abyssWeek(week);
+    ({ plan: this.map, boss: this.boss } = abyssFloor(week, 0));
     this.random = doors.random ?? Math.random;
     this.now = this.last = now;
     this.who = Array.from({ length: HEROES + FOE_SLOTS }, (_, i) => fighter(infos[i] ?? NOBODY, now));
-    this.heroes = infos.map((_, i) => ({ f: this.who[i]!, state: 'up', max: RULES.fight.hp, downAt: 0, lifted: 0, lifts: A.down.lifts, charm: infos.length === 1, ofuda: [], picked: false, safe: 0, shell: false, left: false, trail: 0, moveCode: 0, yaw: Math.PI }));
+    this.heroes = infos.map(({ pal }, i) => ({ pal: pal ? { ...pal, used: false } : null, f: this.who[i]!, state: 'up', max: RULES.fight.hp, downAt: 0, lifted: 0, lifts: A.down.lifts, charm: infos.length === 1, ofuda: [], picked: false, safe: 0, shell: false, left: false, trail: 0, moveCode: 0, yaw: Math.PI }));
     for (const [i, h] of this.heroes.entries()) Object.assign(h.f, { ki: RULES.fight.aura.start, own: infos[i]!.cls ?? null, shown: true });
   }
 
   // -------------------------------------------------------------------------
   // For the scripts
 
-  get map(): FloorPlan {
-    return this.plan.floors[this.floor]!;
+  /** Floors below the bottom: each one is harder. */
+  get deep() {
+    return depthOf(this.floor);
   }
   /** How fast everything here lives. */
   get pace() {
-    return (this.hard ? A.hard.pace : 1) * (this.plan.curse === 'swift' ? 1.12 : 1);
+    return (this.hard ? A.hard.pace : 1) * (this.plan.curse === 'swift' ? 1.12 : 1) * (1 + Math.min(A.deep.most, this.deep * A.deep.pace));
   }
   /** Players in the descent, whoever left included: the pagoda does not get easier when one goes. */
   get party() {
@@ -262,7 +269,7 @@ export class AbyssRun {
     const twin = kind === 'red' || kind === 'blue';
     const base = small(kind) ? A.foes[kind] : twin ? A.twins : { ...A.boss, speed: 2.9 };
     const crowd = 1 + (this.party - 1) * (small(kind) ? A.share * 0.35 : A.share);
-    const max = more.hp ?? Math.round(base.hp * crowd * (this.hard ? A.hard.hp : 1));
+    const max = more.hp ?? Math.round(base.hp * crowd * (this.hard ? A.hard.hp : 1) * (1 + this.deep * A.deep.hp));
     const place = HEROES + slot;
     const p = this.who[place]!;
     Object.assign(p, rested(), { handle: `~${kind}-${slot}`, name: kind, x, z, y: 0, ki: 0, hp: max, seen: this.now, aura: null });
@@ -340,6 +347,9 @@ export class AbyssRun {
   }
   private enter(floor: number) {
     this.floor = floor;
+    ({ plan: this.map, boss: this.boss } = abyssFloor(this.plan.week, floor));
+    // Past a boss the familiars have rested.
+    if (this.map.kind === 'lanterns') for (const h of this.heroes) if (h.pal) h.pal.used = false;
     this.zones = [];
     this.gone.clear();
     this.fires.clear();
@@ -384,13 +394,19 @@ export class AbyssRun {
     this.combat.clear();
     this.doors.cleared(this.floor + 1);
     if (this.floor === 5) return this.finish(true);
+    this.rest();
+  }
+  /** Between one floor and the next: a little health, and a talisman out of three. */
+  private rest() {
     // Whoever is down or was left behind comes back with everybody at the next floor.
     for (const i of this.up()) this.heal(i, A.rest);
-    const spring = this.floor === 2 && !this.hard ? A.spring * (this.plan.curse === 'thirst' ? 0.5 : 1) : 0;
+    const spring = this.map.kind === 'twins' && !this.hard ? A.spring * (this.plan.curse === 'thirst' ? 0.5 : 1) : 0;
     if (spring) for (const i of this.up()) this.heal(i, this.heroes[i]!.max * spring);
     const free = OFUDA.filter((o) => !this.heroes.some((h) => h.ofuda.includes(o)));
     const from = free.length >= 3 ? [...free] : [...OFUDA];
     this.offer = Array.from({ length: 3 }, () => from.splice(Math.floor(this.random() * from.length), 1)[0]!);
+    // Whoever has them all already can at least drink.
+    if (free.length < 3 && !this.offer.includes('tea')) this.offer[0] = 'tea';
     for (const h of this.heroes) h.picked = h.left;
     this.phase = 'pick';
     this.until = this.now + A.pickMs;
@@ -400,17 +416,33 @@ export class AbyssRun {
     this.phase = 'over';
     this.until = this.now + A.overMs;
     this.end = { won, floor: this.floor + (won ? 1 : 0) };
+    for (const h of this.heroes) h.picked = false;
     this.script = null;
     this.zones = [];
     this.doors.changed();
     this.doors.over(won);
   }
+  /** The bottom is won: this one wants to see what is below. */
+  private wish(i: number) {
+    const h = this.heroes[i]!;
+    if (this.phase !== 'over' || !this.end?.won || h.left || h.picked) return;
+    h.picked = true;
+    this.doors.changed();
+  }
+  /** Everybody has chosen, or the time is over: whoever wants goes on, the others go home. */
+  private below() {
+    for (const h of this.heroes) if (!h.picked) h.left = true;
+    this.end = null;
+    for (const i of this.up()) this.heal(i, this.heroes[i]!.max * A.deep.spring);
+    this.enter(this.floor + 1);
+  }
   private choose(i: number, which: number) {
     const h = this.heroes[i]!, o = this.offer[which];
     if (this.phase !== 'pick' || h.picked || !o) return;
     h.picked = true;
-    if (!h.ofuda.includes(o)) h.ofuda.push(o);
-    if (o === 'glass') {
+    const fresh = !h.ofuda.includes(o);
+    if (fresh) h.ofuda.push(o);
+    if (o === 'glass' && fresh) {
       h.max = Math.round(h.max / 2);
       h.f.hp = Math.min(h.f.hp, h.max);
     }
@@ -450,6 +482,15 @@ export class AbyssRun {
     if (!h) return;
     if (word.startsWith('pick')) return this.choose(i, Number(word[4]));
     if (word === 'leave') return this.leave(i, now);
+    if (word === 'deep') return this.wish(i);
+    if (word === 'pal') {
+      if (!h.pal || h.pal.used || h.state !== 'up' || this.phase !== 'play') return;
+      this.now = Math.max(this.now, now);
+      if (!palHelps(this, i, h.pal)) return;
+      h.pal.used = true;
+      this.say({ k: 'pal', who: i, model: h.pal.model, x: cent(h.f.x), z: cent(h.f.z) });
+      return this.doors.changed();
+    }
     if (word !== 'lamp' || !this.lamp || h.state !== 'up' || this.phase !== 'play') return;
     const l = this.lamp;
     if (l.by === i) this.setDown(l, h.f);
@@ -562,10 +603,10 @@ export class AbyssRun {
       return { damage: 0, stopped: true };
     }
     h.safe = this.now + A.safeMs;
-    const f = this.foes[by - HEROES];
-    if (f?.kind === 'crow') return { damage: A.foes.crow.damage, push: 9.5 };
-    if (f && (blow === 'bolt' || blow === 'blast') && f.mind.shot) return { damage: f.mind.shot };
-    return { damage };
+    const f = this.foes[by - HEROES], more = 1 + this.deep * A.deep.damage;
+    if (f?.kind === 'crow') return { damage: A.foes.crow.damage * more, push: 9.5 };
+    if (f && (blow === 'bolt' || blow === 'blast') && f.mind.shot) return { damage: f.mind.shot * more };
+    return { damage: damage * more };
   }
   /** A zone, or a bite, reaches a player. */
   hurt(by: Foe, i: number, harm: Harm): string {
@@ -677,6 +718,7 @@ export class AbyssRun {
       this.wake = now;
       this.doors.changed();
     }
+    if (this.phase === 'over' && this.end?.won && this.heroes.some((h) => h.picked) && (now >= this.until || this.heroes.every((h) => h.picked || h.left))) return this.below();
     if (this.phase === 'pick' && (now >= this.until || this.heroes.every((h) => h.picked))) {
       for (const [i, h] of this.heroes.entries()) if (!h.picked) this.choose(i, 0);
       return this.enter(this.floor + 1);
@@ -803,6 +845,14 @@ export class AbyssRun {
       }
     }
   }
+  /** On their feet again. */
+  raise(i: number, by: number) {
+    const h = this.heroes[i]!;
+    Object.assign(h, { state: 'up', lifted: 0, safe: this.now + 2000 });
+    Object.assign(h.f, { hp: Math.min(h.max, A.down.back), seen: this.now, stunned: 0, shove: null });
+    this.say({ k: 'lift', who: i, by });
+    this.doors.changed();
+  }
   /** Friends lift who is down; whoever waits too long is left behind. */
   private lift(dt: number) {
     for (const [i, h] of this.heroes.entries()) {
@@ -811,10 +861,8 @@ export class AbyssRun {
       h.lifted = near === undefined ? Math.max(0, h.lifted - dt * 1000) : h.lifted + dt * 1000;
       if (near !== undefined) h.downAt += dt * 1000;
       if (h.lifted >= A.down.liftMs) {
-        Object.assign(h, { state: 'up', lifted: 0, lifts: h.lifts - 1, safe: this.now + 2000 });
-        Object.assign(h.f, { hp: Math.min(h.max, A.down.back), seen: this.now, stunned: 0, shove: null });
-        this.say({ k: 'lift', who: i, by: near! });
-        this.doors.changed();
+        h.lifts--;
+        this.raise(i, near!);
       } else if (this.now - h.downAt > A.down.ms) this.gone_(i, 'time');
       if (this.phase !== 'play') return;
     }
@@ -877,7 +925,7 @@ export class AbyssRun {
   view(now: number): AbyssView {
     return {
       id: 0, week: this.plan.week, hard: this.hard, phase: this.phase, left: Number.isFinite(this.until) ? Math.max(0, Math.round(this.until - now)) : 0, floor: this.floor + 1,
-      who: this.heroes.map((h) => ({ handle: h.f.handle, name: h.f.name, aura: h.f.aura, style: h.f.style, ...(h.f.move ? { move: h.f.move } : {}), cls: h.f.own ?? undefined, hp: Math.max(0, Math.round(h.f.hp)), max: h.max, ki: Math.floor(h.f.ki), state: h.state, lifts: h.lifts, charm: h.charm, ofuda: [...h.ofuda], picked: h.picked })),
+      who: this.heroes.map((h) => ({ handle: h.f.handle, name: h.f.name, aura: h.f.aura, style: h.f.style, ...(h.f.move ? { move: h.f.move } : {}), cls: h.f.own ?? undefined, hp: Math.max(0, Math.round(h.f.hp)), max: h.max, ki: Math.floor(h.f.ki), state: h.state, lifts: h.lifts, charm: h.charm, ofuda: [...h.ofuda], picked: h.picked, ...(h.pal ? { pal: { ...h.pal } } : {}) })),
       foes: this.toCome + this.standing().length, gone: [...this.gone], fires: [...this.fires], lamp: this.lamp && { x: cent(this.lamp.x), z: cent(this.lamp.z), by: this.lamp.by },
       ...(this.phase === 'pick' ? { offer: this.offer } : {}), ms: Math.round(this.played), ...(this.end ? { end: this.end } : {}),
     };

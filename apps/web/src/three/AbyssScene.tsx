@@ -2,7 +2,7 @@ import { Suspense, useEffect, useMemo, useRef, type MutableRefObject } from 'rea
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { RULES, abyssWeek, type AbyssBoss, type AgentView, type FoeKind, type WorldSnapshot } from '@towncoded/shared';
+import { RULES, type AbyssBoss, type AgentView, type FoeKind, type WorldSnapshot } from '@towncoded/shared';
 import { onPit, type Descent } from './abyss';
 import { Character } from './Character';
 import { FarDetail } from './FarDetail';
@@ -11,6 +11,7 @@ import { seats } from './fights';
 import { isleMaterial } from './isleShapes';
 import { Dangers, Flames, Gusts, Thread, useCommotion } from './PitDangers';
 import { Foes, preloadFoes } from './PitFoes';
+import { PitPals } from './PitPals';
 import { PitRig, nearest } from './PitRig';
 import { ROOM_FOR, Sparks, boardsMaterial, boardsOf, moodOf, motesOf, nightMaterial, propMaterial, veil, wallMaterial, wallsShape, type Mood } from './pitLook';
 import { sculpted } from './sculpted';
@@ -35,8 +36,8 @@ const LIVES: readonly (readonly FoeKind[])[] = [['lantern', 'umbrella', 'wisp'],
 
 export function AbyssScene(props: AbyssSceneProps) {
   const { p, lite, world } = props;
-  const boss = abyssWeek(p.v.week).boss;
-  useEffect(() => preloadFoes([...LIVES[p.v.floor - 1]!, ...(LIVES[p.v.floor] ?? []), ...(p.v.floor > 4 ? [boss, ...(boss === 'jorogumo' ? ['spider' as const] : [])] : [])]), [p.v.floor, boss]);
+  const { boss } = p;
+  useEffect(() => preloadFoes([...LIVES[(p.v.floor - 1) % 6]!, ...LIVES[p.v.floor % 6]!, ...((p.v.floor - 1) % 6 > 3 ? [boss, ...(boss === 'jorogumo' ? ['spider' as const] : [])] : [])]), [p.v.floor, boss]);
   return (
     <Canvas
       shadows={lite ? false : { type: THREE.PCFShadowMap }} dpr={[1, lite ? 1.25 : 1.75]} camera={{ fov: 46, near: 0.2, far: 260, position: [0, 6, 18] }}
@@ -103,6 +104,7 @@ function Room({ p, boss, lite, world }: AbyssSceneProps & { boss: AbyssBoss }) {
       <Motes p={p} mood={mood} lite={lite} />
       <Foes p={p} agents={copied} lite={lite} />
       <Dangers p={p} sparks={sparks} calm={calm} />
+      <PitPals sparks={sparks} />
       <Thread p={p} />
       <Gusts p={p} />
       <Aim p={p} />

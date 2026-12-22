@@ -288,8 +288,8 @@ Not chosen: replay of the best move.
 - [x] Five masters after the tengu, one for each class.
 - [x] A special move made by the player: shape, colour, sound.
 - [x] The change of a full energy: hair, eyes and broken ground.
-- [ ] Endless pagoda with a weekly board.
-- [ ] The familiar helps once in each descent.
+- [x] Endless pagoda with a weekly board.
+- [x] The familiar helps once every six floors of a descent.
 - [ ] Archery in the saddle on a course with targets.
 - [ ] The crane's parcel when the AI finishes a task while its human walks.
 - [ ] Dye works for clothes and saddles.

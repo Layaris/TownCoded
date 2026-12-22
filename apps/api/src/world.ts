@@ -147,6 +147,12 @@ export class World extends DurableObject<Env> {
       this.ctx.waitUntil(this.scheduleBroadcast());
       return got;
     },
+    deeper: (owners, week, floor, ms) => this.engine.abyssDeeper(owners, week, floor, ms),
+    back: (owners, floor) => {
+      this.engine.abyssBack(owners, floor);
+      this.ctx.waitUntil(this.scheduleBroadcast());
+    },
+    pal: (o) => this.engine.abyssPal(o),
   });
   /** When a pet last smelled the air for its human. */
   private readonly smelled = new Map<number, number>();

@@ -271,6 +271,18 @@ export const RULES = {
     /** Prizes, once a week each: Ki of every floor (outside the daily cap), tokens and seals of the boss; then those of the nightmare. */
     prize: { ki: [10, 20, 40, 30, 50, 150], tokens: 60, seals: 1, hardKi: 150, hardTokens: 40, hardSeals: 2, help: 10 },
     board: 10, keepWeeks: 6, minMs: 90_000,
+    /**
+     * Below the bottom: whoever has beaten the boss can go on, as deep as they can. Each floor more adds this much to the
+     * pace (up to `most` in all), the health and the blows of what lives there. `spring`: health given back before leaving the
+     * bottom. `paid`: down to this floor each one gives tokens once a week, and its boss a seal.
+     */
+    deep: { pace: 0.03, most: 0.45, hp: 0.12, damage: 0.07, spring: 0.6, paid: 12, tokens: 5, seals: 1 },
+    /** The help of the familiar by stage, from baby to legendary: milliseconds, health, energy or damage. */
+    palReach: 5.5,
+    pals: {
+      fox: [2200, 2800, 3400, 4200], cat: [45, 60, 75, 95], crane: [18, 25, 32, 42], tanuki: [2500, 3200, 4000, 5000], crow: [8, 12, 16, 22],
+      deer: [22, 30, 40, 52], wisp: [16, 22, 28, 36], koi: [40, 60, 80, 100], rabbit: [1500, 2000, 2500, 3200],
+    },
   },
   /**
    * The games played on foot on the island: tag, hide and seek, king of the hill and the ghost, plus what spirits throw

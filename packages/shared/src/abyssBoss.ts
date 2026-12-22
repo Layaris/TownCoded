@@ -496,7 +496,7 @@ export function* bossBrain(r: AbyssRun, f: Foe): Script {
       f.goal = { who: i, keep: 4, pace: 0.8 };
     }
     yield w(r, me.rest * (phase === 2 ? 0.6 : 1) * r.between(0.7, 1.3));
-    if (r.hard && r.chance(0.18) && f.mind.last !== -1) {
+    if ((r.hard || r.deep) && r.chance(0.18) && f.mind.last !== -1) {
       f.mind.last = -1;
       yield* rain(r, f, i);
       continue;
@@ -512,7 +512,7 @@ export function* bossBrain(r: AbyssRun, f: Foe): Script {
 
 export function* bossFloor(r: AbyssRun): Script {
   const [x, z] = r.map.doors[0]!;
-  const f = r.spawn(r.plan.boss, x, z)!;
+  const f = r.spawn(r.boss, x, z)!;
   if (f.kind === 'umibozu') lean(r, f, Math.PI);
   while (r.standing().includes(f)) yield 150;
 }

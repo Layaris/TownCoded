@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ABYSS_FLOORS, FIGHT_CLASSES, ITEM_BY_ID, RULES, YOKAI, abyssWeek, classOf, sayAbyss, type AbyssBoss, type AbyssCard, type AbyssRow, type FightClass, type Ofuda } from '@towncoded/shared';
+import { ABYSS_FLOORS, FIGHT_CLASSES, ITEM_BY_ID, RULES, YOKAI, abyssWeek, classOf, familiarFor, familiarName, palKind, sayAbyss, type AbyssBoss, type AbyssCard, type AbyssRow, type FightClass, type Ofuda } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { ready } from '../audio/mixer';
 import { classSound } from '../classSfx';
@@ -177,6 +177,7 @@ export function AbyssPanel({ handle, onClose }: { handle: string; onClose: () =>
                 {ABYSS_FLOORS.map((f, i) => <li key={f} data-got={card.paid.includes(i + 1)}><b>{i + 1}</b><span>{w.floors[f][0]}</span><em>{card.paid.includes(i + 1) ? w.taken : `${A.ki[i]} Ki`}</em></li>)}
               </ol>
               <p>{w.boss}: {w.tokens(A.tokens)}, {w.seals(A.seals)} {w.bossPrize} <b>{w.masks(card.masks.length)}</b></p>
+              <p>{w.deepPrize}</p>
               <p>{w.hardPrize(A.hardKi, A.hardTokens, A.hardSeals)}{card.hardPaid && ` (${w.taken})`}</p>
             </>
           )}
@@ -201,6 +202,12 @@ export function AbyssPanel({ handle, onClose }: { handle: string; onClose: () =>
               {best != null && <p><small>{w.best(clock(best))}</small></p>}
             </div>
           ))}
+          {tab === 'best' && (
+            <div className="abyss-best">
+              <h3>{w.deepBoard}</h3>
+              {card.deep.length ? <ol>{card.deep.map((r) => <li key={r.handle} className={r.handle === handle ? 'mine' : undefined}><span>{r.name}</span><b>{w.floor(r.floor)}</b></li>)}</ol> : <p>{w.deepNobody}</p>}
+            </div>
+          )}
           {note && <p className="abyss-note" role="status">{note}</p>}
         </>
       )}
@@ -304,7 +311,7 @@ function Giant({ f, name, steps }: { f: FoeSeen | undefined; name: string; steps
 function Goal({ p }: { p: Descent }) {
   const { t, lang } = useLang();
   const w = t.abyss;
-  const { kind } = p.plan, boss = abyssWeek(p.v.week).boss;
+  const { kind } = p.plan, { boss } = p;
   if (p.v.phase !== 'play') return null;
   const foes = [...p.foes.values()];
   if (kind === 'boss') return <div className="abyss-goal"><Giant f={foes.find((f) => f.kind === boss)} name={bossName(boss, lang)} steps /></div>;
@@ -333,10 +340,25 @@ function Party({ p }: { p: Descent }) {
         <span className="abyss-name"><ClassBadge cls={me.cls ?? null} /><b>{me.name}</b>{me.charm && <svg className="abyss-charm" viewBox="0 0 24 24" role="img" aria-label={t.abyss.charm}><path d="M8 7h8l2 3v10H6V10ZM12 7V3.500M9.500 4.500 12 7l2.500-2.500M9.500 13h5M9.500 16h5" /></svg>}</span>
         <Bar part={me.hp / me.max} low={me.hp <= 25} className="mine"><small>{me.hp}</small></Bar>
         <div className="fight-kis"><div className="fight-ki" data-full={p.bout.ki[p.me]! >= RULES.fight.ki} style={{ ['--ki' as string]: specialOf(me.aura).color }}><i style={{ width: `${p.bout.ki[p.me]}%` }} /></div><SkillMeter ki={p.bout.ki[p.me]!} /></div>
+        <PalButton p={p} />
         {me.ofuda.length > 0 && <span className="abyss-ofudas">{me.ofuda.map((o, i) => <i key={i} title={`${w.ofuda[o][0]}: ${w.ofuda[o][1]}`}><OfudaSign of={o} /></i>)}</span>}
       </div>
       {p.v.who.length > 1 && <ul>{p.v.who.map((h, i) => (i === p.me ? null : mate(h, i)))}</ul>}
     </div>
+  );
+}
+
+/** The familiar that came along: one help, then it rests until the next boss is past. */
+function PalButton({ p }: { p: Descent }) {
+  const { t, lang } = useLang();
+  const w = t.abyss, me = p.v.who[p.me]!, pal = me.pal;
+  if (!pal) return null;
+  const f = familiarFor(pal.model), name = familiarName(pal.model, pal.stage === 3 ? 1e9 : 0, lang), can = !pal.used && me.state === 'up' && p.v.phase === 'play';
+  return (
+    <button className="abyss-pal" disabled={!can} data-used={pal.used} title={w.palDoes[palKind(pal.model)]} aria-label={`${name}: ${pal.used ? w.palRests : w.palDoes[palKind(pal.model)]}`} style={{ ['--pal' as string]: f.color }} onClick={() => sayWord(sayAbyss('pal'))}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c3 0 5.500 2.700 5.500 5.300 0 1.900-1.400 2.900-3 2.700-1-.1-1.600-.4-2.500-.4s-1.500.3-2.500.4c-1.600.2-3-.8-3-2.700C6.500 14.700 9 12 12 12Z" /><ellipse cx="5" cy="11" rx="1.900" ry="2.500" /><ellipse cx="9.300" cy="6.300" rx="2" ry="2.700" /><ellipse cx="14.700" cy="6.300" rx="2" ry="2.700" /><ellipse cx="19" cy="11" rx="1.900" ry="2.500" /></svg>
+      <b>{name}</b>{pal.used ? <small>{w.palRests}</small> : <><kbd className="fight-mouse">T</kbd><kbd className="fight-pad">R3</kbd></>}
+    </button>
   );
 }
 
@@ -391,12 +413,13 @@ function End({ p, onLeave }: { p: Descent; onLeave: () => void }) {
   const { t, lang } = useLang();
   const w = t.abyss;
   const { won, floor } = p.v.end ?? { won: false, floor: p.v.floor }, z = p.prize;
+  const deep = !won && floor > 6, wants = p.v.who[p.me]!.picked, left = seconds(p.until);
   const item = z?.item ? ITEM_BY_ID.get(z.item) : null;
   return (
     <section className="walk-card abyss-end" data-won={won} aria-live="polite">
-      <h2>{won ? w.won : w.lost}</h2>
-      <p>{won ? w.wonHow(bossName(abyssWeek(p.v.week).boss, lang)) : w.lostHow(floor)}</p>
-      <ol className="abyss-steps" aria-label={w.floor(floor)}>{ABYSS_FLOORS.map((f, i) => <li key={f} data-on={won || i + 1 < floor} data-here={!won && i + 1 === floor} />)}</ol>
+      <h2>{won ? w.won : deep ? w.deepEnd(floor) : w.lost}</h2>
+      <p>{deep ? w.deepEndHow : won ? w.wonHow(bossName(p.boss, lang)) : w.lostHow(floor)}</p>
+      {!deep && <ol className="abyss-steps" aria-label={w.floor(floor)}>{ABYSS_FLOORS.map((f, i) => <li key={f} data-on={won || i + 1 < floor} data-here={!won && i + 1 === floor} />)}</ol>}
       {won && <p className="abyss-ms">{w.time} <b>{clock(z?.ms ?? p.v.ms)}</b>{z?.best && <em>{w.record}</em>}</p>}
       {won && z && (
         <ul className="abyss-got">
@@ -408,7 +431,14 @@ function End({ p, onLeave }: { p: Descent; onLeave: () => void }) {
       )}
       {item && <p className="abyss-item"><img src={shopThumbPath(item.id)} alt="" width={96} height={96} /><b>{w.newMask(item.name[lang])}</b></p>}
       {z?.help && <p>{w.helped}</p>}
-      <div className="row"><button className="walk-gold" onClick={onLeave}>{w.back}</button></div>
+      {won && <p className="abyss-below">{wants ? w.deepWait : w.deepHow}</p>}
+      <div className="row">
+        {won && !wants && <button className="walk-gold" onClick={() => {
+          sayWord(sayAbyss('deep'));
+          abyssSound('pick');
+        }}>{w.deepGo} · {left}</button>}
+        <button className={won ? undefined : 'walk-gold'} onClick={onLeave}>{w.back}</button>
+      </div>
     </section>
   );
 }
@@ -443,7 +473,7 @@ export function PitHud({ help, onHelp, onLeave }: { help: boolean; onHelp: (open
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [first]);
   if (!p) return null;
-  const { phase, floor } = p.v, me = p.v.who[p.me]!, kind = p.plan.kind, { boss, curse } = abyssWeek(p.v.week);
+  const { phase, floor } = p.v, me = p.v.who[p.me]!, kind = p.plan.kind, { boss } = p, { curse } = abyssWeek(p.v.week);
   if (phase === 'over') return <End p={p} onLeave={onLeave} />;
   const holds = p.lamp?.by === p.me, now = performance.now();
   const fallen = p.v.who.findIndex((h, i) => i !== p.me && h.state === 'down');
@@ -460,12 +490,13 @@ export function PitHud({ help, onHelp, onLeave }: { help: boolean; onHelp: (open
           <small>{w.floor(floor)}{p.v.hard && ` · ${w.hard}`}</small>
           <h2>{kind === 'boss' ? short(bossName(boss, lang)) : w.floors[kind][0]}</h2>
           <p>{kind === 'boss' ? w.bossHow[boss] : w.floors[kind][1]}</p>
+          {floor === 1 && me.pal && <p className="abyss-pal-how">{w.palHow(familiarName(me.pal.model, me.pal.stage === 3 ? 1e9 : 0, lang))} {w.palDoes[palKind(me.pal.model)]}</p>}
           {floor === 1 && <p className="abyss-curse">{w.curses[curse][0]}. {w.curses[curse][1]}</p>}
           {left <= 3 && left > 0 && <b key={left}>{left}</b>}
         </div>
       )}
       {phase === 'pick' && <Pick p={p} />}
-      {gain && gain.prize.ki > 0 && <p className="abyss-gain" key={gain.at}>{w.gain(gain.prize.ki)}</p>}
+      {gain && (gain.prize.ki > 0 || gain.prize.tokens > 0 || gain.prize.deepest) && <p className="abyss-gain" key={gain.at}>{gain.prize.ki > 0 ? w.gain(gain.prize.ki) : gain.prize.tokens > 0 ? `+${w.tokens(gain.prize.tokens)}` : w.deepest}</p>}
       <Voice p={p} />
       {phase === 'play' && me.state === 'down' && <div className="abyss-down"><b>{w.down}</b><span>{w.downHow(Math.max(0, Math.ceil((RULES.abyss.down.ms - (now - (p.down.get(p.me) ?? now))) / 1000)))}</span></div>}
       {phase === 'play' && me.state === 'out' && <div className="abyss-down" data-out="true"><b>{w.out}</b><span>{w.outHow}</span></div>}

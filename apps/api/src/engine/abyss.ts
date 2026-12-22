@@ -1,4 +1,4 @@
-import { ITEMS, ITEM_BY_ID, RULES, abyssWeek, isMountKind, isWearSlot, type AbyssBoss, type AbyssCard, type AbyssPrize, type AbyssRow } from '@towncoded/shared';
+import { ITEMS, ITEM_BY_ID, RULES, abyssWeek, deepScore, familiarStage, isMountKind, isWearSlot, readDeep, type AbyssBoss, type AbyssCard, type AbyssPrize, type AbyssRow, type Pal } from '@towncoded/shared';
 import { EnginePath } from './path.js';
 import { fail, type AgentRow } from './types.js';
 import { dayKey, weekNumber, weekStartAfter } from './util.js';
@@ -6,6 +6,7 @@ import { dayKey, weekNumber, weekStartAfter } from './util.js';
 const R = RULES.abyss;
 /** Prizes given once and for all are kept under this week. */
 const EVER = 0;
+const R_FLOORS = R.prize.ki.length;
 
 /** The upside-down pagoda: who may go down today, what each floor pays, the seals and what they buy, the best of the week. The descent itself lives in `Abyss`, in memory. */
 export abstract class EngineAbyss extends EnginePath {
@@ -33,6 +34,13 @@ export abstract class EngineAbyss extends EnginePath {
   }
   protected everDescended(ownerId: number): boolean {
     return !!this.get(`SELECT 1 FROM abyss_runs WHERE owner_id = ? LIMIT 1`, ownerId);
+  }
+
+  /** The familiar that goes down with this human: the one whose AI has worked the most. */
+  abyssPal(ownerId: number): Pal | null {
+    const a = this.mainSpirit(ownerId);
+    const k = a && this.get<{ model: string; minutes: number }>(`SELECT model, minutes FROM agent_keys WHERE agent_id = ? AND revoked = 0 ORDER BY minutes DESC, id LIMIT 1`, a.id);
+    return k ? { model: k.model, stage: familiarStage(Number(k.minutes)) } : null;
   }
 
   /** May this human go down now? Throws when not. */
@@ -64,6 +72,34 @@ export abstract class EngineAbyss extends EnginePath {
       if (a) this.event(this.islandOfAgent(a), 'abyss_won', a.id, { boss: abyssWeek(r.week).boss, party: r.party });
       return fair && (before == null || ms < before);
     });
+  }
+
+  /**
+   * A floor below the bottom is won. Tokens and seals once a week each, down to `paid`; how deep one has got is kept for the
+   * board of the week, one row each.
+   */
+  abyssDeeper(owners: readonly number[], week: number, floor: number, ms: number): Map<number, AbyssPrize> {
+    const out = new Map<number, AbyssPrize>(), d = R.deep;
+    this.tx(() => {
+      for (const o of owners) {
+        const a = this.mainSpirit(o);
+        if (!a) continue;
+        const got: AbyssPrize = { ki: 0, tokens: 0, seals: 0 };
+        if (floor <= d.paid && this.run(`INSERT OR IGNORE INTO abyss_prizes (owner_id, week, key) VALUES (?, ?, ?)`, o, week, `f${floor}`) > 0) {
+          got.tokens = d.tokens;
+          if (floor % R_FLOORS === 0) got.seals = d.seals;
+          this.run(`UPDATE owners SET tokens = tokens + ?, seals = seals + ? WHERE id = ?`, got.tokens, got.seals, o);
+        }
+        if (this.keepBest('pit', week, a.id, deepScore(floor, ms))) got.deepest = true;
+        out.set(o, got);
+      }
+    });
+    return out;
+  }
+  /** Back from below the bottom: the island hears how far they got. */
+  abyssBack(owners: readonly number[], floor: number): void {
+    const a = owners.length ? this.mainSpirit(owners[0]!) : null;
+    if (a) this.tx(() => this.event(this.islandOfAgent(a), 'abyss_deep', a.id, { floor, party: owners.length }));
   }
 
   /** A floor is won: everybody gets its prize, once a week each. `week` is the one the descent began in. */
@@ -159,7 +195,7 @@ export abstract class EngineAbyss extends EnginePath {
     const masks = [...ever].filter((k) => k.startsWith('mask:')).map((k) => k.slice(5) as AbyssBoss);
     return {
       week, boss, curse, endsAt: weekStartAfter(this.now(), 1, this.tz), ...this.abyssLeft(o), seals: this.sealsOf(o), paid: [1, 2, 3, 4, 5, 6].filter((n) => got.has(`f${n}`)), hardPaid: got.has('hard'), hard: masks.length > 0, masks,
-      best: { solo: best(false), team: best(true) }, solo: this.abyssRows(week, false), team: this.abyssRows(week, true), shop: this.abyssShop(a),
+      best: { solo: best(false), team: best(true) }, solo: this.abyssRows(week, false), team: this.abyssRows(week, true), deep: this.bests('pit', week, R.board).map(({ score, ...r }) => ({ ...r, ...readDeep(score) })), shop: this.abyssShop(a),
     };
   }
 

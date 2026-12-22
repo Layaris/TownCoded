@@ -1,4 +1,4 @@
-import { detour, AbyssRun, GRAVITY, HEROES, JUMP, RULES, abyssLand, inShape, startOfFloor, type AbyssEvent, type FightClass, type ZoneShape } from '@towncoded/shared';
+import { detour, AbyssRun, GRAVITY, HEROES, JUMP, RULES, abyssLand, inShape, startOfFloor, type AbyssEvent, type FightClass, type Pal, type ZoneShape } from '@towncoded/shared';
 
 /** Players made of numbers, to measure the pagoda: they see a danger after `react` ms, miss some, and strike when they can. */
 export interface Skill {
@@ -24,12 +24,12 @@ interface Bot { x: number; z: number; y: number; vy: number; yaw: number; vx: nu
 
 export interface Tale { won: boolean; floor: number; ms: number; hp: number[]; causes: Record<string, number>; bossMs: number; events: AbyssEvent[]; stuck?: unknown }
 
-export function descend(week: number, party: number, skill: Skill, seed: number, hard = false, from = 0, keep = false, cls?: FightClass): Tale {
+export function descend(week: number, party: number, skill: Skill, seed: number, hard = false, from = 0, keep = false, cls?: FightClass, more: { deep?: boolean; pal?: Pal } = {}): Tale {
   const random = dice(seed), events: AbyssEvent[] = [];
   let now = 1_000_000, inbox: AbyssEvent[] = [];
   const hp: number[] = [], causes: Record<string, number> = {};
   let bossMs = 0;
-  const run = new AbyssRun(week, hard, Array.from({ length: party }, (_, i) => ({ handle: `b${i}`, name: `B${i}`, aura: null, style: 'fists' as const, cls })), now, {
+  const run = new AbyssRun(week, hard, Array.from({ length: party }, (_, i) => ({ handle: `b${i}`, name: `B${i}`, aura: null, style: 'fists' as const, cls, pal: more.pal })), now, {
     say: (e) => void inbox.push(e), changed: () => undefined, over: () => undefined, random,
     cleared: (n) => void hp.push(Math.round(run.heroes.reduce((s, h) => s + (h.state === 'up' ? h.f.hp : 0), 0) / party)),
   });
@@ -42,7 +42,9 @@ export function descend(week: number, party: number, skill: Skill, seed: number,
   }
   let floor = -1;
   const DT = 0.05;
-  for (const end = now + 45 * 60_000; now < end && run.phase !== 'over'; now += 50) {
+  for (const end = now + 45 * 60_000; now < end && (run.phase !== 'over' || (more.deep && run.end?.won)); now += 50) {
+    if (run.phase === 'over') run.heroes.forEach((_, i) => run.word(i, 'deep', now));
+    if (more.pal && run.phase === 'play' && random() < 0.01) run.word(Math.floor(random() * party), 'pal', now);
     if (run.floor !== floor) {
       floor = run.floor;
       bots.forEach((b, i) => Object.assign(b, startOfFloor(run.map, i), { y: 0, vy: 0, vx: 0, vz: 0, hurt: 0, slide: 0, zones: [], gust: null }));

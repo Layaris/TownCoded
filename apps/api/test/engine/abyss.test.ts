@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   FIGHT_CLASSES,
-  ABYSS_CURSES, AbyssRun, HEROES, ITEMS, RULES, YOKAI, abyssLand, abyssWeek, readAbyss, sayAbyss, startOfFloor, type AbyssEvent, type AbyssMessage, type StrollStep,
+  ABYSS_CURSES, AbyssRun, HEROES, ITEMS, RULES, YOKAI, PALS, FAMILIARS, abyssFloor, abyssLand, abyssWeek, deepScore, palKind, readDeep, readAbyss, sayAbyss, startOfFloor, type AbyssEvent, type AbyssMessage, type Pal, type StrollStep,
 } from '@towncoded/shared';
 import { AbyssHall } from '../../src/abyss.js';
 import { Engine, GameError } from '../../src/engine/engine.js';
@@ -89,10 +89,51 @@ describe('a descent', () => {
     expect(fresh).toBeLessThan(4);
   }, 120_000);
 
-  const alone = (n = 1) => {
+  it('goes on below the bottom, with firm floor and another boss each time', () => {
+    for (let week = 1; week <= 30; week++)
+      for (let n = 6; n < 20; n++) {
+        const { plan, boss } = abyssFloor(week, n), land = abyssLand(plan, new Set());
+        expect(plan.kind).toBe(abyssWeek(week).floors[n % 6]!.kind);
+        for (let i = 0; i < HEROES; i++) expect(land(startOfFloor(plan, i).x, startOfFloor(plan, i).z)).toBe(true);
+        expect(boss === abyssWeek(week).boss).toBe(false);
+      }
+    // Straight to the boss, then as deep as they get: harder and harder, so it always ends.
+    const deep = Array.from({ length: 24 }, (_, i) => descend(300 + (i % 6), 1 + (i % 2), SKILLS.great, i, false, 5, false, 'samurai', { deep: true }));
+    expect(deep.every((t) => t.stuck === undefined)).toBe(true);
+    const floors = deep.map((t) => t.floor);
+    expect(Math.max(...floors)).toBeGreaterThan(6);
+    expect(Math.max(...floors)).toBeLessThan(20);
+  }, 120_000);
+  it('has one help of the familiar for each stretch of six floors, whatever the familiar', () => {
+    expect(new Set(Object.keys(FAMILIARS).map(palKind)).size).toBe(PALS.length);
+    for (const model of Object.keys(FAMILIARS)) {
+      const c = alone(2, { model, stage: 2 });
+      c.run.word(0, 'pal', c.now());
+      expect(c.run.heroes[0]!.pal!.used, 'before it begins').toBe(false);
+      c.stay(R.readyMs + 4000);
+      const h = c.run.heroes[0]!;
+      Object.assign(h.f, { hp: 40, ki: 10 });
+      for (const f of c.run.standing()) Object.assign(f.f, { x: h.f.x + 1.5, z: h.f.z });
+      expect(c.run.standing().length).toBeGreaterThan(0);
+      c.run.word(0, 'pal', c.now());
+      expect(h.pal!.used, model).toBe(true);
+      const said = c.said.filter((e) => e.k === 'pal').length;
+      c.run.word(0, 'pal', c.now());
+      expect(c.said.filter((e) => e.k === 'pal').length).toBe(said);
+      expect(c.run.view(c.now()).who[0]!.pal).toEqual({ model, stage: 2, used: true });
+      (c.run as unknown as { enter(n: number): void }).enter(6);
+      expect(h.pal!.used).toBe(false);
+    }
+  });
+  it('helps, but does not win by itself', () => {
+    const wins = (pal?: { model: string; stage: 3 }) => Array.from({ length: 36 }, (_, i) => descend(300 + (i % 6), 1, SKILLS.great, i, false, 0, false, undefined, { pal })).filter((t) => t.won).length;
+    for (const model of ['claude', 'gemini', 'grok']) expect(wins({ model, stage: 3 })).toBeLessThan(26);
+  }, 120_000);
+
+  const alone = (n = 1, pal?: Pal) => {
     const said: AbyssEvent[] = [];
     let now = 1e6;
-    const run = new AbyssRun(200, false, Array.from({ length: n }, (_, i) => ({ handle: `p${i}`, name: `P${i}`, aura: null, style: 'fists' as const })), now, { say: (e) => void said.push(e), changed: () => undefined, cleared: () => undefined, over: () => undefined, random: () => 0.5 });
+    const run = new AbyssRun(200, false, Array.from({ length: n }, (_, i) => ({ handle: `p${i}`, name: `P${i}`, aura: null, style: 'fists' as const, pal })), now, { say: (e) => void said.push(e), changed: () => undefined, cleared: () => undefined, over: () => undefined, random: () => 0.5 });
     run.begin(now);
     const stay = (ms: number) => {
       for (const end = now + ms; now < end; ) {
@@ -185,6 +226,26 @@ describe('what it pays', () => {
     expect(c.engine.abyssCleared([a.o], week + 1, 6, false).get(a.o)).toMatchObject({ ki: R.prize.ki[5], item: `abyss_mask_${abyssWeek(week + 1).boss}` });
     c.sound();
   });
+  it('pays a little below the bottom, once a week, and ranks who gets deepest and fastest', () => {
+    const c = world(), a = c.player('Aki'), b = c.player('Ben'), week = c.engine.abyssWeekNow();
+    expect(readDeep(deepScore(9, 123_456))).toEqual({ floor: 9, ms: 123_456 });
+    const before = c.engine.abyssCard(a.agent()).seals;
+    expect(c.engine.abyssDeeper([a.o, b.o], week, 7, 500_000).get(a.o)).toEqual({ ki: 0, tokens: R.deep.tokens, seals: 0, deepest: true });
+    expect(c.engine.abyssDeeper([a.o], week, 7, 600_000).get(a.o)).toEqual({ ki: 0, tokens: 0, seals: 0 });
+    expect(c.engine.abyssDeeper([a.o], week, 12, 900_000).get(a.o)).toMatchObject({ seals: R.deep.seals, deepest: true });
+    expect(c.engine.abyssDeeper([a.o], week, 13, 950_000).get(a.o)).toEqual({ ki: 0, tokens: 0, seals: 0, deepest: true });
+    c.engine.abyssBack([a.o], 13);
+    const card = c.engine.abyssCard(a.agent());
+    expect(card.deep.map((r) => [r.name, r.floor, r.ms])).toEqual([['Aki', 13, 950_000], ['Ben', 7, 500_000]]);
+    expect(card.seals - before).toBe(R.deep.seals);
+    c.sound();
+  });
+  it('takes along the familiar whose AI has worked the most', () => {
+    const c = world(), a = c.player('Aki');
+    expect(c.engine.abyssPal(a.o)).toEqual({ model: 'claude', stage: 0 });
+    c.sql(`INSERT INTO agent_keys (agent_id, token_hash, hint, model, created_at, minutes) VALUES (?, 'x', 'x', 'gemini', 1, 3500)`, a.agent().id);
+    expect(c.engine.abyssPal(a.o)).toEqual({ model: 'gemini', stage: 2 });
+  });
   it('pays the nightmare besides, and who helps a friend win for the first time', () => {
     const c = world(), a = c.player('Aki'), b = c.player('Ben'), week = c.engine.abyssWeekNow();
     c.engine.abyssCleared([a.o], week, 6, false);
@@ -265,6 +326,7 @@ describe('the gate', () => {
       now: c.now, toWalker: (o, m) => void box.set(o, [...(box.get(o) ?? []), m]), toIsland: (_, m) => void island.push(m),
       who: (o) => c.engine.contender(o), free: (o) => !away.has(o), allowed: (o, h) => c.engine.abyssAllowed(o, h), week: () => c.engine.abyssWeekNow(), moved: () => undefined,
       start: (o, h) => c.engine.abyssStart(o, h), end: (...a) => c.engine.abyssEnd(...a), cleared: (...a) => c.engine.abyssCleared(...a),
+      deeper: (...a) => c.engine.abyssDeeper(...a), back: (...a) => c.engine.abyssBack(...a), pal: (o) => c.engine.abyssPal(o),
     });
     const say = (p: { o: number }, w: Parameters<typeof sayAbyss>[0], id?: number) => hall.hear(p.o, sayAbyss(w, id));
     const last = (p: { o: number }, type: string) => (box.get(p.o) ?? []).filter((m) => m.type === type).at(-1) as any;
