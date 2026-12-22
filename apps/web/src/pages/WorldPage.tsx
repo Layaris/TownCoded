@@ -17,6 +17,7 @@ import { detailedGraphics } from '../three/graphics';
 import type { IslandView } from '../three/WorldScene';
 import './island-graphics.css';
 import './island-bar.css';
+import '../components/home-walk.css';
 import { TopNav } from '../components/TopNav';
 import { OmikujiCard, PLAY_PART, TourLesson, SocialButtons, SurpriseBanner, TipCard, placeHref, useGuide, type GuideTools, type Place } from '../components/Guide';
 import { FightWatch } from '../components/FightHud';
@@ -36,6 +37,7 @@ import { setSoundPref, soundPref, startAmbient, stopAmbient } from '../sound';
 
 const SkyGames = lazy(() => import('../three/SkyGames'));
 const WalkHud = lazy(() => import('../components/WalkHud'));
+const HomeWalkHud = lazy(() => import('../components/HomeWalkHud'));
 const WorldScene = lazy(() => import('../three/WorldScene').then((m) => ({ default: m.WorldScene })));
 
 const WEATHER_ICON = { clear: 'sun', cloudy: 'cloudy', fog: 'fog', rain: 'rain', snow: 'snow', storm: 'storm' } as const;
@@ -92,12 +94,18 @@ export default function WorldPage({ island }: { island: number }) {
     setWalking(true);
   };
   useEffect(() => setWalking(false), [island]);
+  /** The home the spirit is walking in, and how many times it came out of one. */
+  const [indoors, setIndoors] = useState<string | null>(null);
+  const [outings, setOutings] = useState(0);
+  const leaveHome = useRef<(() => void) | null>(null);
+  useEffect(() => { if (!walking) setIndoors(null); }, [walking]);
   const [watching, setWatching] = useState<[string, string] | null>(null);
   useEffect(() => setWatching(null), [island, walking]);
   // A duel was accepted on this page: whatever is open closes and the spirit gets on its feet.
   const toFight = useRef(() => {});
   toFight.current = () => {
     setInside(null);
+    setIndoors(null);
     setPlayOpen(false);
     setLanternFocus(undefined);
     setModal(null);
@@ -323,7 +331,7 @@ export default function WorldPage({ island }: { island: number }) {
             shutter={quiet || game ? shutter : undefined}
             pose={quiet ? pose : undefined}
             quality={quality}
-            paused={covered}
+            paused={covered || (onFoot && !!indoors)}
           />
         </Suspense>
       </div>
@@ -357,17 +365,29 @@ export default function WorldPage({ island }: { island: number }) {
             <button onClick={() => changeGame('menu')}>{t.skyPlay.open}</button>
           </div>
           {onFoot && <Suspense fallback={null}>
-            <WalkHud handle={myHandle!} world={world} steering={steering} door={door} taken={taken} finished={finished} friends={friends} covered={covered} tools={tools} touring={touring} onTour={setTouring} onPlace={(place) => goPlace(place, true)}
+            <WalkHud handle={myHandle!} world={world} steering={steering} door={door} taken={taken} finished={finished} friends={friends} covered={covered} indoors={!!indoors} tools={tools} touring={touring} onTour={setTouring} onPlace={(place) => goPlace(place, true)}
               onRound={() => { setTaken(0); setRound((n) => n + 1); }}
               onDoor={(d) => {
-                if (d.kind === 'home') setInside(d.handle ?? null);
+                // The tour shows how a home is arranged: there the door still opens the panel.
+                if (d.kind === 'home') (touring ? setInside : setIndoors)(d.handle ?? null);
                 else if (d.kind === 'fish' || d.kind === 'garden') goPlace(d.kind, true);
                 else if (d.kind === 'omikuji') goPlace(d.kind);
                 else navigate('/games');
               }}
-              onExit={() => setWalking(false)} />
+              onExit={() => (indoors ? leaveHome.current?.() : setWalking(false))} />
           </Suspense>}
-          {!quiet && !game && !covered && <FightWatch me={myHandle} onFoot={onFoot} watching={!!watching} onWatch={setWatching} />}
+          {onFoot && indoors && <i className="home-back" />}
+          {onFoot && indoors && <Suspense fallback={null}>
+            <HomeWalkHud key={indoors} home={indoors} me={myHandle!} world={world} steering={steering} mine={mine.some((m) => m.handle === indoors)} covered={covered} leave={leaveHome}
+              onLeave={(failed) => {
+                setIndoors(null);
+                setOutings((n) => n + 1);
+                if (failed) setToast(t.walk.homeError);
+              }}
+              onArrange={() => setInside(indoors)} />
+          </Suspense>}
+          {onFoot && !indoors && outings > 0 && <i key={outings} className="home-dusk" />}
+          {!quiet && !game && !covered && !(onFoot && indoors) && <FightWatch me={myHandle} onFoot={onFoot} watching={!!watching} onWatch={setWatching} />}
           {game && <Suspense fallback={<button className="exit-quiet" onClick={() => changeGame(null)}>{t.vive.exit}</button>}>
             <SkyGames onFlying={setFlying} mode={game} change={changeGame} view={skyView} shutter={shutter} island={world.island.id} houses={world.plots.length > 0}/>
           </Suspense>}

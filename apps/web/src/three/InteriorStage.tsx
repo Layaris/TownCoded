@@ -15,6 +15,7 @@ import { RoomFallback } from './PreviewFallback';
 import { ExtensionRoom } from './ExtensionRoom';
 import { detailedGraphics, graphicAsset } from './graphics';
 import { InteriorCamera } from './InteriorCamera';
+import { colsOf, placeOf } from './homePlan';
 import { Washitsu } from './Washitsu';
 import type { AquariumFish } from '../api';
 import { Character } from './Character';
@@ -23,7 +24,7 @@ import { Vox } from './Vox';
 
 // Limit the footprint in both orientations. Share measurements across the plan and visits.
 const radii = new Map<string,number>();
-function interiorScale(id:string, parts:()=>ReturnType<typeof decorParts>, side:boolean, pet:boolean) {
+export function interiorScale(id:string, parts:()=>ReturnType<typeof decorParts>, side:boolean, pet:boolean) {
   let radius=radii.get(id);
   if (!radius) {
     radius=Math.max(1,...parts().flatMap(([x,,z,w,,d])=>[Math.abs(x),Math.abs(z),Math.abs(x+w),Math.abs(z+d)]))/8;
@@ -75,14 +76,10 @@ export function InteriorStage({
   const night = lamp === 'auto' ? theme === 'dark' && detailedGraphics : lamp === 'moon' || lamp === 'lantern';
   const extension = detailedGraphics && room !== null && graphicAsset(`interni/${room}`) !== undefined;
   const motion = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const cols = Math.max(2, Math.ceil(slots / 2));
+  const cols = colsOf(slots);
   const spot = (slot: number): [number, number, number] => {
-    const row = slot % 2;
-    const col = Math.floor(slot / 2);
-    const x = (poses[slot]?.x ?? 0)/10;
-    const z = (poses[slot]?.z ?? 0)/10;
-    if (room !== null) return [(col - (cols - 1) / 2) * 1.45 + x, 0.035, (row === 0 ? .13 : .94) + z];
-    return [(col - (cols - 1) / 2) * 1.4 + x, 0, (row === 0 ? -0.8 : 0.4) + z];
+    const [x, z] = placeOf(room !== null, cols, slot, poses[slot]);
+    return [x, room !== null ? 0.035 : 0, z];
   };
   const [now, setNow] = useState(Date.now());
   useEffect(() => {

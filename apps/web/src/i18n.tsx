@@ -281,6 +281,7 @@ const en = {
     jump: 'Jump', home: 'Go home', visit: (name: string) => `Visit ${name}`, fish: 'Fish here', garden: 'Tend the garden', games: 'Shrine games', high: 'Jump!',
     first: 'Fastest on the island today!', best: 'Your best time today.', again: 'You have been faster today.',
     error: 'The run could not be saved. Try again.', newDay: 'It is a new day: the course has changed.',
+    goOut: 'Go outside', tidy: 'Arrange the home', homeError: 'The door will not open. Try again in a moment.',
   },
   trial: {
     start: 'Try it now', mine: 'Get your own', exit: 'Home', island: 'Trial island', you: 'You', look: 'Change look', next: 'Next', race: 'Start the run', lap: 'Well done! On the real islands your time goes on the board of the day.',
@@ -2935,6 +2936,7 @@ const it: Dict = {
     jump: 'Salta', home: 'Entra in casa', visit: (name: string) => `Vai da ${name}`, fish: 'Pesca qui', garden: 'Vai all’orto', games: 'Giochi del santuario', high: 'Salta!',
     first: 'Oggi sei il più veloce dell’isola!', best: 'Il tuo miglior tempo di oggi.', again: 'Oggi hai già fatto meglio.',
     error: 'Non è stato possibile salvare la corsa. Riprova.', newDay: 'È iniziato un nuovo giorno: il percorso è cambiato.',
+    goOut: 'Esci di casa', tidy: 'Sistema la casa', homeError: 'La porta non si apre. Riprova tra un attimo.',
   },
   trial: {
     start: 'Prova subito', mine: 'Crea il tuo', exit: 'Home', island: 'Isola di prova', you: 'Tu', look: 'Cambia look', next: 'Avanti', race: 'Parti con la corsa', lap: 'Bravo! Sulle isole vere il tuo tempo va nella classifica del giorno.',

@@ -7,6 +7,7 @@ import { solidsOf, startOf, zoomView, type Door, type Steering } from '../three/
 import { isFighting, myFight, press, sayWord, steerFighter, useFights } from '../three/fights';
 import { isPlaying, myGame, useGame } from '../three/playground';
 import { walkers } from '../three/walkers';
+import { greeted, whereabouts } from '../three/indoors';
 import { askConfirm } from './ConfirmHost';
 import { FightPanel, useChallenge } from './FightCall';
 import { FightHands, FightHud, attack, fightClick, fightKey } from './FightHud';
@@ -45,6 +46,8 @@ function useBroadcast(handle: string, off: boolean) {
         fails = 0;
         last = '';
         steerFighter(handle, (text) => ws?.readyState === WebSocket.OPEN && ws.send(text));
+        const home = whereabouts();
+        if (home) ws?.send(home);
       };
       ws.onclose = (e) => {
         const dueling = !!myFight() || !!myGame();
@@ -64,7 +67,7 @@ function useBroadcast(handle: string, off: boolean) {
       if (!w || ws?.readyState !== WebSocket.OPEN) return;
       const now = Date.now();
       const text = JSON.stringify([...[w.x, w.z, Math.max(w.y, -20), w.yaw].map((n) => Math.round(n * 100)), ...(w.cloud ? [STROLL_MOVE.cloud] : w.flap ? [STROLL_MOVE.flap] : w.glide ? [STROLL_MOVE.glide] : w.slide ? [STROLL_MOVE.slide] : w.crouch ? [STROLL_MOVE.crouch] : [])]);
-      if (text === last && now - sent < (swift ? FIGHT_STAND_MS : STAND_MS)) return;
+      if (text === last && !greeted() && now - sent < (swift ? FIGHT_STAND_MS : STAND_MS)) return;
       last = text;
       sent = now;
       ws.send(text);
@@ -97,6 +100,8 @@ export interface WalkHudProps {
   friends: string[];
   /** A dialog covers the island. */
   covered: boolean;
+  /** Inside a home: nothing of the island can be reached from here. */
+  indoors?: boolean;
   onRound: () => void;
   onDoor: (door: Door) => void;
   onExit: () => void;
@@ -139,7 +144,7 @@ const PATHS = {
 };
 const Sign = ({ of }: { of: keyof typeof PATHS }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[of]} /></svg>;
 
-export default function WalkHud({ handle, world, steering, door, taken, finished, friends, covered, onRound, onDoor, onExit, tools, touring, onTour, onPlace, demo }: WalkHudProps) {
+export default function WalkHud({ handle, world, steering, door, taken, finished, friends, covered, indoors = false, onRound, onDoor, onExit, tools, touring, onTour, onPlace, demo }: WalkHudProps) {
   const { t } = useLang();
   const w = t.walk;
   useBroadcast(handle, !!demo);
@@ -340,14 +345,14 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     if (await askConfirm(t.fight.giveUpAsk)) press('leave');
     root.current?.focus({ preventScroll: true });
   };
-  const free = phase === 'free' && !dueling && !gaming && !touring;
+  const free = phase === 'free' && !dueling && !gaming && !touring && !indoors;
   const toss = () => void (steering.current.toss = true);
   const rival = free && !challenge.sent && !panel && !duel ? near : null;
 
   const tourKey = useRef<(() => void) | null>(null);
   /** What E and Q do in hide and seek; elsewhere Q throws. */
   const hide = game?.g.kind === 'hide' ? (game.g.it === game.me ? 'grab' : 'shape') : null;
-  const now = { door: dueling || gaming ? null : door, covered, onDoor, onExit: dueling ? () => void surrender() : gaming ? () => void quitGame() : onExit, dueling: combat, grounded: gaming, hide, rival, ask: challenge.ask };
+  const now = { indoors, door: dueling || gaming || indoors ? null : door, covered, onDoor, onExit: dueling ? () => void surrender() : gaming ? () => void quitGame() : onExit, dueling: combat, grounded: gaming, hide, rival, ask: challenge.ask };
   const latest = useRef(now);
   latest.current = now;
   useEffect(() => {
@@ -388,7 +393,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         return;
       }
       if (e.code === 'KeyQ') {
-        if (!e.repeat && !demo) toss();
+        if (!e.repeat && !demo && !now.indoors) toss();
         return;
       }
       if (e.code === 'KeyR' && now.rival && !e.repeat) return void now.ask(now.rival.handle);
@@ -399,7 +404,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         return;
       }
       if (e.code === 'KeyF') {
-        if (!e.repeat && !now.dueling && !now.grounded) setCloud((v) => !v);
+        if (!e.repeat && !now.dueling && !now.grounded && !now.indoors) setCloud((v) => !v);
         return;
       }
       if (e.key === 'Shift') {
@@ -559,7 +564,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       <header>
         {phase === 'run' ? (
           <button onClick={stop}>{w.stop}</button>
-        ) : dueling || gaming ? <span /> : (
+        ) : dueling || gaming || indoors ? <span /> : (
           <span>
             {!touring && <button className="walk-gold" disabled={phase === 'loading' || phase === 'saving'} onClick={() => void begin()}>🏮 <i className="walk-long">{w.race}</i><i className="walk-short">{w.raceShort}</i></button>}
             {tools.guide && phase === 'free' && (
@@ -610,7 +615,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         </section>
       )}
       <FightHud help={hint} onHelp={setHint} onAgain={(to) => void challenge.ask(to)} />
-      {phase === 'free' && !dueling && !touring && !panel && <IsleHud handle={handle} steering={steering} onAgain={(kind) => void startGame(kind)} onError={setIsleNote} />}
+      {phase === 'free' && !dueling && !touring && !panel && !indoors && <IsleHud handle={handle} steering={steering} onAgain={(kind) => void startGame(kind)} onError={setIsleNote} />}
       {onTop && game && <FightHands ki={game.g.ki[game.me] ?? 0} aura={game.g.who[game.me]!.aura} help={hint} />}
       {isleNote && <p className="walk-hint" role="alert">{isleNote}</p>}
       {free && panel === 'isle' && <IslePanel handle={handle} onStart={(kind) => void startGame(kind)} onClose={() => {
@@ -650,10 +655,10 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           <kbd>E</kbd>
         </button>
       )}
-      {!combat && phase !== 'done' && phase !== 'saving' && <MiniMap handle={handle} world={world} steering={steering} friends={friends} />}
+      {!combat && !indoors && phase !== 'done' && phase !== 'saving' && <MiniMap handle={handle} world={world} steering={steering} friends={friends} />}
       {phase === 'free' && demo?.card(() => void begin())}
       <Stick steering={steering} />
-      {phase !== 'run' && !combat && !hide && !demo && (
+      {phase !== 'run' && !combat && !hide && !demo && !indoors && (
         <button className="walk-toss" data-high={(!!mount && !gaming) || undefined} aria-label={w.toss} title={w.toss} onPointerDown={(e) => {
           e.preventDefault();
           toss();
@@ -663,7 +668,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           <small>{w.labels.toss}</small>
         </button>
       )}
-      {mount && phase !== 'run' && !gaming && (
+      {mount && phase !== 'run' && !gaming && !indoors && (
         <button className="walk-cloud" aria-label={w.cloud} title={w.cloud} aria-pressed={cloud} onClick={() => {
           setCloud((v) => !v);
           root.current?.focus({ preventScroll: true });

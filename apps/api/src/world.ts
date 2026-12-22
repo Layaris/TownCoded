@@ -1,8 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
-import { ACTIONS, RULES, readStep, type FightGain, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
+import { ACTIONS, RULES, readHome, readStep, type FightGain, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import type { Env } from './env.js';
 import { FightHall } from './fights.js';
+import { indoors, isHome, outside, walkerOf, type Walker } from './indoors.js';
 import { Playground } from './playground.js';
 import { RateLimiter } from './ratelimit.js';
 import { envVapid, makeVapidKeys, sendPing, type VapidKeys } from './push.js';
@@ -19,13 +20,6 @@ export interface CallResult {
   body: unknown;
   /** Set when the call created a session (claim, recover, GitHub login). */
   session?: string;
-}
-
-/** What a walking socket carries: who it moves. */
-interface Walker {
-  handle: string;
-  island: number;
-  owner: number;
 }
 
 /** Changes within this window are sent to viewers as one snapshot. */
@@ -60,14 +54,14 @@ export class World extends DurableObject<Env> {
         this.send(`o:${o}`, JSON.stringify(news));
       });
     },
-    walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some((ws) => ws.deserializeAttachment() != null),
+    walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some(outside),
   });
   private readonly ground = new Playground({
     now: () => Date.now(),
     toOwner: (o, m) => this.send(`o:${o}`, JSON.stringify(m)),
     toIsland: (i, m) => this.send(`i:${i}`, JSON.stringify(m)),
     here: (island) => this.contenders().filter((c) => c.island === island),
-    walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some((ws) => ws.deserializeAttachment() != null),
+    walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some(outside),
     fighting: (o) => this.fights.fighting(o),
     done: (kind, players) => this.engine.isleDone(kind, players),
   });
@@ -198,6 +192,10 @@ export class World extends DurableObject<Env> {
     server.send(first.json);
     server.send(JSON.stringify({ type: 'presence', online: this.onlineOwners().length }));
     for (const f of [...this.fights.current(island), ...this.ground.current(island)]) server.send(JSON.stringify(f));
+    for (const ws of this.ctx.getWebSockets('walk')) {
+      const who = walkerOf(ws);
+      if (who?.home && who.island === island) server.send(indoors(who));
+    }
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -250,6 +248,9 @@ export class World extends DurableObject<Env> {
     if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return new Response('World is full of viewers, try later', { status: 503 });
     const tag = `walk:${ownerId}`;
     for (const old of this.ctx.getWebSockets(tag)) {
+      // The new page starts on the island; if it is still in a home it says so at once.
+      const before = walkerOf(old);
+      if (before?.home) this.send(`i:${before.island}`, indoors({ ...before, home: undefined }));
       // Marked first: its close must not take away the spirit the new socket is moving.
       old.serializeAttachment(null);
       try {
@@ -261,22 +262,40 @@ export class World extends DurableObject<Env> {
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1], ['walk', tag]);
     pair[1].serializeAttachment({ ...who, owner: ownerId });
+    this.arrived(ownerId);
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+
+  /** On its feet on the island: a duel or a game may be waiting for it. */
+  private arrived(ownerId: number): void {
     this.fights.arrive(ownerId);
     const me = this.engine.contender(ownerId);
     if (me && !this.fights.fighting(ownerId)) this.ground.arrive(me);
-    return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
   private readonly steps = new WeakMap<WebSocket, { from: number; n: number }>();
 
+  /** Through a door: into a home of this island, or back outside. */
+  private entered(ws: WebSocket, who: Walker, home: string | null): void {
+    if ((who.home ?? null) === home) return;
+    if (home != null && (this.fights.fighting(who.owner) || !isHome(this.snapshot(who.island).data, home))) return;
+    const now: Walker = { ...who, home: home ?? undefined };
+    ws.serializeAttachment(now);
+    this.send(`i:${who.island}`, indoors(now));
+    // Out of the games of the island while inside; whoever comes out may be expected in a duel.
+    if (home != null) this.ground.away(who.owner);
+    else this.arrived(who.owner);
+  }
+
   private walked(ws: WebSocket, step: StrollStep | null): void {
-    const who = ws.deserializeAttachment() as Walker | null;
+    const who = walkerOf(ws);
     if (!who) return;
     if (step) {
       const now = Date.now();
       let count = this.steps.get(ws);
       if (!count || now - count.from >= 1000) this.steps.set(ws, (count = { from: now, n: 0 }));
       if (++count.n > (this.fights.fighting(who.owner) || this.ground.swift(who.owner) ? RULES.fight : RULES.stroll).stepsPerSecond) return;
+      if (who.home) return this.send(`i:${who.island}`, indoors(who, step));
       if (!this.fights.step(who.owner, step) || !this.ground.step(who.owner, step, () => this.engine.contender(who.owner))) return;
     } else {
       this.fights.away(who.owner);
@@ -329,10 +348,12 @@ export class World extends DurableObject<Env> {
       const step = readStep(message);
       if (step) this.walked(ws, step);
       else {
-        const who = ws.deserializeAttachment() as Walker | null;
+        const who = walkerOf(ws);
+        const home = readHome(message);
         // A few presses a second are a player; more is a script.
         if (who && this.limits.allow(`fight:${who.owner}`, 24, 1000)) {
-          if (this.fights.fighting(who.owner)) this.fights.hear(who.owner, message);
+          if (home !== undefined) this.entered(ws, who, home);
+          else if (this.fights.fighting(who.owner)) this.fights.hear(who.owner, message);
           else this.ground.hear(who.owner, message);
           this.runFights();
         }

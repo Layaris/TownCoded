@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FightMessage, GameMessage, GhostMessage, SplatMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
+import type { FightMessage, GameMessage, GhostMessage, IndoorsMessage, SplatMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
 import { api } from './api';
 import { forgetFights, hearFight } from './three/fights';
 import { forgetGame, hearGame, hearGhost, hearSplat, hearToss } from './three/playground';
-import { forgetWalkers, hearWalker } from './three/walkers';
+import { forgetIndoors, hearIndoors, hearWalk } from './three/indoors';
+import { forgetWalkers } from './three/walkers';
 
 export type LiveStatus = 'connecting' | 'live' | 'polling' | 'offline';
 
@@ -87,7 +88,8 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
         try {
           const msg = JSON.parse(e.data as string) as { type: string; data: WorldSnapshot; online?: number; handle?: string; at?: [number, number, number, number] | null };
           if (msg.type === 'snapshot') accept(msg.data);
-          else if (msg.type === 'walk' && msg.handle) hearWalker(msg.handle, msg.at ?? null);
+          else if (msg.type === 'walk' && msg.handle) hearWalk(msg.handle, msg.at ?? null);
+          else if (msg.type === 'indoors') hearIndoors(msg as unknown as IndoorsMessage);
           else if (msg.type === 'fight') hearFight(msg as unknown as FightMessage);
           else if (msg.type === 'game') hearGame(msg as unknown as GameMessage);
           else if (msg.type === 'ghost') hearGhost(msg as unknown as GhostMessage);
@@ -123,7 +125,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
     }, 2500);
     connect();
     // Walkers whose page vanished without a goodbye.
-    const sweep = setInterval(() => forgetWalkers(false), 5000);
+    const sweep = setInterval(() => (forgetWalkers(false), forgetIndoors(false)), 5000);
 
     // Pushes keep arriving while the tab is hidden; ask for a fresh snapshot
     // only after a long absence (each message wakes the world object).
@@ -142,6 +144,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       clearInterval(ping);
       clearInterval(sweep);
       forgetWalkers();
+      forgetIndoors();
       forgetGame();
       forgetFights();
       document.removeEventListener('visibilitychange', onVisible);

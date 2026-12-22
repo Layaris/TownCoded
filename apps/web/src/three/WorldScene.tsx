@@ -5,6 +5,7 @@ import { WalkRig, WatchRig, type WalkSetup } from './WalkRig';
 import { FightFx } from './FightFx';
 import { PlaygroundFx, type TossKind } from './PlaygroundFx';
 import { useWalkers } from './walkers';
+import { useIndoors } from './indoors';
 import { recordFrame } from '../renderStats';
 import { QuarterGardens } from './QuarterGardens';
 import { WaterWeather } from './IslandFalls';
@@ -348,6 +349,7 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
     return m;
   }, [world, previewShops]);
   const walking = useWalkers().split(',');
+  const indoors = useIndoors().split(',');
   const workers = placed.filter((p) => p.agent.status === 'working').map((p) => p.agent.handle);
   const full = mode === 'full' && !skyView;
   // Phones: only the labels that matter (yours, the selected one, a few workers); tap a spirit to see the rest.
@@ -411,7 +413,7 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
         const p = campSpot(i * 2);
         return <Vox key={i} model={`home:0:#9ad0ec`} parts={() => homeParts(0, '#9ad0ec')} position={[p.x * 1.06, 0, p.z * 1.06]} rotation={[0, Math.atan2(-p.x, -p.z), 0]} scale={0.7} />;
       })}
-      {shown.map((p) => (
+      {shown.map((p) => !indoors.includes(p.agent.handle) && (
         <Character
           key={p.agent.handle}
           delivery={deliveries.find(d => d.handle === p.agent.handle)}
