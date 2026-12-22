@@ -24,7 +24,7 @@ UV = 1000  # steps of one repeat in the file
 LOOKS = dict(
     matte=dict(rough=.86), satin=dict(rough=.55), lacquer=dict(rough=.3), glaze=dict(rough=.22), metal=dict(rough=.3, metal=.35), iron=dict(rough=.42, metal=.2),
     roof=dict(rough=.62), thatch=dict(rough=.95), dye=dict(rough=.85), glow=dict(rough=.8, glow='#ff9d42', power=.55), flame=dict(rough=.8, glow='#ffb35c', power=1),
-    water=dict(rough=.08, metal=.1), pane=dict(rough=.9, glow='#fff1d6', power=.16), glass=dict(rough=.06, alpha=.13), day=dict(rough=.95), night=dict(rough=.95), moon=dict(rough=.95), picture=dict(rough=.85))
+    water=dict(rough=.08, metal=.1), window=dict(rough=.9, glow='#ffb45e', power=1), pane=dict(rough=.9, glow='#fff1d6', power=.16), glass=dict(rough=.06, alpha=.13), day=dict(rough=.95), night=dict(rough=.95), moon=dict(rough=.95), picture=dict(rough=.85))
 
 
 def rgb(h):

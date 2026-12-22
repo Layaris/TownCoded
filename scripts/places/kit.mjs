@@ -224,6 +224,7 @@ export const blobs = (list, soft = 20) => (x, y, z) => {
 export const MATERIALS = {
   matte: { roughness: 0.84 }, roof: { roughness: 0.62 }, lacquer: { roughness: 0.42 }, glaze: { roughness: 0.24 }, brass: { roughness: 0.34, metallic: 0.42 }, leaf: { roughness: 0.84, both: true }, green: { roughness: 0.9 },
   iron: { roughness: 0.5, metallic: 0.3 }, lamp: { roughness: 0.8 }, cool: { roughness: 0.8 }, water: { roughness: 0.24 },
+  ember: { roughness: 0.6, emissive: [0.72, 0.19, 0.03] }, surface: { roughness: 0.12, opacity: 0.42 }, tint: { roughness: 0.42 },
 };
 export class Model {
   constructor(name) {

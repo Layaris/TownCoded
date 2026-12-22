@@ -15,7 +15,7 @@ Si misura con `node scripts/island-weight.mjs` (server locale acceso e isola rie
    con il materiale condiviso `paintMaterial()`. L'immagine è identica. Il risultato va clonato con `.clone(true)` e montato con `dispose={null}`.
 2. **Parti che cambiano da sole** (fiamme, acqua, finestre, neve sui tetti): dai loro un `layer`.
    `null` = tieni il materiale originale. `'roof'`, `'window'`, `'blossom'`, `'accent'` = una mesh in più, a cui dai `makePaint({...})`.
-   Tutto ciò da cui dipendono `layer` e `tint` va scritto in `key`.
+   Tutto ciò da cui dipendono `layer` e `tint` va scritto in `key`. Se la geometria ha `grain` (case e stanze) passalo: `makePaint({ grain: geometry.hasAttribute('grain'), ... })`.
 3. **Modello animato con nodi** (animali): `joints: jointsOf(clip)`. I pezzi si uniscono dentro ogni nodo che si muove.
    Per `SkinnedMesh` (cavalcature con ossa) `painted` non va bene: tieni al massimo 4 materiali e usa `SkeletonUtils.clone`.
 4. **Forme scritte in codice**: `paintParts([{ geometry, color, roughness, glow }])` e una `<mesh>` con `paintMaterial()`.

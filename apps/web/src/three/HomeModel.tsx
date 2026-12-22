@@ -7,7 +7,7 @@ import { pictureMap, pictureMaterial } from './matter';
 import { makePaint, painted } from './painted';
 
 /** Pieces of the homes that have a light of their own: lamps by day are only warm paper. */
-const LAMPS = /^(glow|flame)/;
+const LAMPS = /^(glow|flame|window)/;
 const PICTURES = /^(picture|moon|day|night)$/;
 
 /** A room or a piece of furniture made by `scripts/homes`: one mesh for everything, one for the lamps. */

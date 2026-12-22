@@ -119,7 +119,7 @@ export function extraItem(id: string): ReactNode {
     }
     case 'tack': return <Tacked id={what} />;
     case 'weapon': return <mesh geometry={weaponModel(what as FightStyle)!} material={paintMaterial()} rotation={[-1.15, 0, -0.5]} />;
-    case 'clan': return <ClanCourtyardModel piece={what as 'hall'} banner={{ color: '#3e63dd', emblem: 'crane' }} />;
+    case 'clan': return <ClanCourtyardModel piece={what as 'hall'} color="#3e63dd" banner={{ color: '#3e63dd', emblem: 'crane' }} />;
     case 'tank': return <AquariumFishModel id={what} />;
     case 'washitsu': return <Washitsu cols={4} color="#d9a066" hasFish={false} night={false} />;
     default: return null;
