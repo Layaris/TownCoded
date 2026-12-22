@@ -19,6 +19,7 @@ import { stillRide } from '../three/mountMotion';
 import * as ring from '../three/ringShapes';
 import * as shore from '../three/shoreShapes';
 import * as sky from '../three/skyShapes';
+import { Statue } from '../three/Statue';
 import { Vox } from '../three/Vox';
 import { Washitsu } from '../three/Washitsu';
 import { weaponModel } from '../three/Weapons';
@@ -116,6 +117,7 @@ export function extraItem(id: string): ReactNode {
     case 'clan': return <ClanCourtyardModel piece={what as 'hall'} banner={{ color: '#3e63dd', emblem: 'crane' }} />;
     case 'tank': return <AquariumFishModel id={what} />;
     case 'washitsu': return <Washitsu cols={4} color="#d9a066" hasFish={false} night={false} />;
+    case 'statue': return <Statue view={{ month: '2026-12', lead: null, champion: { month: '2026-11', name: 'Prova', look: { ...DEFAULT_LOOK, ...JSON.parse(what || '{}') }, outfit: JSON.parse(what || '{}').outfit ?? 'haori', head: JSON.parse(what || '{}').head ?? null } as never }} walking={false} lite={false} />;
     default: return null;
   }
 }

@@ -8,6 +8,12 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Spirits sculpted again** (2026-12-22, owner's request and yes after the pictures before and after). No migration, looks and items unchanged. (1) Sculpture: `scripts/spirits/spirit.py`
+  (body, 8 hairstyles, 4 beards, 7 outfits, one skeleton) then `pack.mjs` → `towncoded-3d-v1/spiriti/*.glb` (each under 350 KB; a changed file needs a new name). (2) Page: `spiritParts.ts` joins the pieces of a look
+  into one skinned mesh and fits hats, props, rank seal and embroidery; `spiritPaint.ts` is the one material and draws the whole face in the shader; `spiritMotion.ts` has knees, elbows,
+  head, hair on springs, blinking and moods; `SpiritRig.tsx` holds it, with two lighter skins by distance. One draw call per spirit: a full island went from 808 to 576 (computer) and from 499 to 369
+  (phone), with fewer triangles. (3) `spiritStone.ts` carves the statue. (4) `?spirits=old` shows the first ones (`OfudaRig.tsx`), to compare; the audit may remove them. Pictures: `scripts/spirits/shoot.mjs`
+  (`act=hold` with `fight` and `held` stops any pose). Hands are always open, also in duels. Never tried on a real phone.
 - **Walking gear redrawn** (2026-12-22, owner's request, AAA round). No migration. `three/gearShapes.ts` draws shoes, feathers, fan, umbrella (open and closed) and flying
   cloud in code, one mesh each with the shared paint (`gearShape(name)`, made once and kept); `StrollGear.tsx` only places them. `paintParts()` now honours a `color` in the
   vertices. The cloud is a smooth union of balls meshed with surface nets (about 0.15 s the first time somebody rides it). Shop pictures `-v2`. `thumbs.html` takes

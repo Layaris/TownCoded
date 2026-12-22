@@ -15,6 +15,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-spiriti-nuovi',
+    date: '2026-12-22',
+    en: {
+      title: 'Your spirit, sculpted again',
+      items: [
+        'New face, hands and body: eyes that look around and blink, hair made of locks, clothes with real folds and patterns.',
+        'Your looks stay as you chose them: same hairstyle, colours, outfit and hats, all redrawn.',
+        'Spirits move better: knees and elbows, hair and sleeves that follow, a fierce look in duels.',
+        'The embroidery of the Atelier follows the cloth, and the champion’s statue is carved from the new spirit.',
+      ],
+    },
+    it: {
+      title: 'Il tuo spirito, scolpito di nuovo',
+      items: [
+        'Volto, mani e corpo nuovi: occhi che si guardano intorno e sbattono le palpebre, capelli a ciocche, vestiti con pieghe e fantasie vere.',
+        'Il tuo aspetto resta quello che hai scelto: stessa capigliatura, stessi colori, vestito e cappelli, tutti ridisegnati.',
+        'Gli spiriti si muovono meglio: ginocchia e gomiti, capelli e maniche che seguono, sguardo deciso nei duelli.',
+        'I ricami dell’Atelier seguono la stoffa, e la statua del campione è scolpita dallo spirito nuovo.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-corredo-da-passeggio',
     date: '2026-12-22',
     en: {
