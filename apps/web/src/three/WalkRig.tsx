@@ -600,7 +600,7 @@ function frameTwo(camera: THREE.PerspectiveCamera, solids: Solid[], b: { x: numb
     // A roof in between: over it, not up against the two.
     eye.lerpVectors(aim, eye, Math.max(clear, 0.62));
     eye.y += (1 - clear) * 5.5;
-    underCrown(aim, eye);
+    underCrown(aim, eye, b, foe);
   }
   camera.position.lerp(eye, calm ? 1 : 1 - Math.exp(-dt * (over ? 5 : 11 * quick)));
   camera.lookAt(aim);
@@ -656,7 +656,7 @@ export function WatchRig({ world, handles }: { world: WorldSnapshot; handles: [s
     const clear = clearView(solids, aim, eye);
     eye.lerpVectors(aim, eye, clear);
     eye.y += (1 - clear) * 6;
-    underCrown(aim, eye);
+    underCrown(aim, eye, a, b);
     camera.position.lerp(eye, calm ? 1 : 1 - Math.exp(-dt * 7));
     camera.lookAt(aim);
     tremble(camera);

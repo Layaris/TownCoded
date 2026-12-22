@@ -180,7 +180,7 @@ export const RULES = {
     /** Experience of a counted duel (whoever leaves takes none), and what each level needs. A level brings a style. */
     growth: { win: 30, lose: 15, levels: [0, 40, 160, 400, 800] },
     /**
-     * The tengu master, for practice alone: one challenge a day. Winning gives island tokens (outside the cap of the games)
+     * The tengu master, for practice alone. The first challenge of the day has a prize, the others are only to train. Winning gives island tokens (outside the cap of the games)
      * and experience, more on the harder levels; losing gives only `lose` experience. He hits as hard as everyone, the level
      * changes how well he fights: how long he takes to notice a move (`react`, ms) and to attack again (`rest`, ms), how
      * often he guards, slides away, punishes a mistake and avoids the edge (0-1), blows in a row, how often he uses
