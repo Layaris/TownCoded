@@ -1,6 +1,6 @@
 // What the catalogue of the graphics shows besides the items of the shop (scripts/catalogue): `?item=<kind>:<what>`.
 //   glb:famigli/fox · shape:isle:bombModel · shape:ring:ringShape:["igloo",0,false,false] · vox:pet:neko · hair:bob · beard:full
-//   familiar:claude · legend:claude · tack:saddle_gold · weapon:spear · clan:hall · tank:koi · crowned:isle_crown · washitsu
+//   familiar:claude · legend:claude · tack:saddle_gold · weapon:spear · clan:hall · tank:koi · crowned:isle_crown · washitsu · life:pet:neko|walk 1.2|3
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
