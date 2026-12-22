@@ -9,6 +9,8 @@ import { useReducedMotion } from './useReducedMotion';
 import { VIEW, advance, bedOf, clearCrown, clearView, doorsOf, landUnder, shove, solidsOf, startSlide, turn, type Body, type Door, type Run, type Solid, type Steering } from './walkGround';
 import { gardenParts, petParts } from './models';
 import { Vox } from './Vox';
+import { Kon, type KonHandle } from './Kon';
+import { SoftGraphic } from './GraphicAppear';
 import { HOVER, dropWalker, putWalker, walkers } from './walkers';
 import { acts, clock, gesture, legs, myFight, onFight, onHill, press, pump, sayWord, seats, shake } from './fights';
 import { canToss, myGame, onPlay, rise, tossed } from './playground';
@@ -644,9 +646,6 @@ function Gates({ run }: { run: Run }) {
   );
 }
 
-const flameGeometry = new THREE.SphereGeometry(0.09, 10, 8);
-const caseGeometry = new THREE.CylinderGeometry(0.12, 0.12, 0.2, 8, 1, true);
-const poleGeometry = new THREE.CylinderGeometry(0.018, 0.018, 0.62, 6);
 /** Tiles between the fox and the spirit before it stops to wait. */
 const LEASH = 6.5;
 const NEAR = 2.6;
@@ -654,23 +653,23 @@ const NEAR = 2.6;
 /** Kon the fox, with its lantern: it runs ahead to the next place of the tour and waits for the spirit. */
 function GuideFox({ steering, player, solids, land }: { steering: MutableRefObject<Steering>; player: MutableRefObject<Body | null>; solids: Solid[]; land: (x: number, z: number) => boolean }) {
   const group = useRef<THREE.Group>(null);
+  const fox = useRef<KonHandle>(null);
   const beam = useRef<THREE.Mesh>(null);
   const body = useRef<Body | null>(null);
-  const moving = useRef(false);
   const stuck = useRef(0);
   const near = useRef<boolean | null>(null);
   const calm = useReducedMotion();
-  const [materials] = useState(() => ({ beam: glow('#ffdf9a', 0.26), flame: new THREE.MeshBasicMaterial({ color: '#ffd98a', toneMapped: false }), paper: glow('#ff9d5c', 0.55), wood: new THREE.MeshBasicMaterial({ color: '#5b3a2a' }) }));
+  const [materials] = useState(() => ({ beam: glow('#ffdf9a', 0.26) }));
   useEffect(() => () => Object.values(materials).forEach((m) => m.dispose()), [materials]);
-  useFrame(({ clock }, dt) => {
+  useFrame(({ camera }, dt) => {
     const p = player.current;
     const g = group.current;
     if (!p || !g) return;
     const f = (body.current ??= { x: p.x + Math.cos(p.yaw) * 1.4, z: p.z - Math.sin(p.yaw) * 1.4, y: 0, yaw: p.yaw, speed: 0, vx: 0, vy: 0, vz: 0, grounded: true, local: true, seen: 0 });
     const to = steering.current.lead;
     const gap = Math.hypot(p.x - f.x, p.z - f.z);
-    // With nowhere to go it stays by the spirit.
-    const goal = to && gap < LEASH ? to.wait ?? to : gap > 2.2 ? p : null;
+    // With nowhere to go it stays by the spirit. Ahead of it, it stands and looks back: it comes back only when left alone.
+    const goal = to && gap < LEASH ? to.wait ?? to : gap > (to ? LEASH + 3 : 2.2) ? p : null;
     const push = { x: 0, z: 0 };
     if (goal) {
       const dx = goal.x - f.x, dz = goal.z - f.z;
@@ -708,9 +707,9 @@ function GuideFox({ steering, player, solids, land }: { steering: MutableRefObje
     // Left far behind, or off the edge: it comes back next to the spirit.
     if (gap > 16 || f.y < -2) Object.assign(f, { x: p.x + 1.2, z: p.z + 1.2, y: Math.max(0, p.y), vx: 0, vy: 0, vz: 0, grounded: true });
     if (!going) f.yaw = turn(f.yaw, Math.atan2(p.x - f.x, p.z - f.z), Math.min(1, dt * 6));
-    moving.current = f.speed > 0.6;
     g.position.set(f.x, f.y, f.z);
     g.rotation.y = f.yaw;
+    fox.current?.step(Math.min(dt, 0.1), f.speed, f.yaw, f.y, camera.position, calm);
     const there = !!to && Math.hypot(p.x - to.x, p.z - to.z) < NEAR;
     if (beam.current) {
       beam.current.visible = !!to && !there;
@@ -730,13 +729,10 @@ function GuideFox({ steering, player, solids, land }: { steering: MutableRefObje
     <>
       <mesh ref={beam} geometry={beamGeometry} material={materials.beam} visible={false} />
       <group ref={group} name="Kon">
-        <Vox model="pet:kitsune" parts={() => petParts('kitsune')} scale={1.35} />
-        <group position={[0.36, 0, 0.3]} rotation={[0.35, 0, 0]}>
-          <mesh geometry={poleGeometry} material={materials.wood} position={[0, 0.62, 0]} />
-          <mesh geometry={caseGeometry} material={materials.paper} position={[0, 0.98, 0]} />
-          <mesh geometry={flameGeometry} material={materials.flame} position={[0, 0.98, 0]} />
-        </group>
-        <Html position={[0, 1.45, 0]} center style={{ pointerEvents: 'none' }}>
+        <SoftGraphic fallback={<Vox model="pet:kitsune" parts={() => petParts('kitsune')} scale={1.35} />}>
+          <Kon handle={fox} />
+        </SoftGraphic>
+        <Html position={[0, 1.8, 0]} center style={{ pointerEvents: 'none' }}>
           <span className="walk-kon">Kon</span>
         </Html>
       </group>

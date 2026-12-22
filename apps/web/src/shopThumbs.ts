@@ -1,4 +1,4 @@
-const revised = new Set(['home_hut', 'home_minka', 'home_machiya', 'home_pagoda', 'koi_pond', 'stone_lantern', 'ltd_kiri_seed_chest', 'ltd_uguisu',
+const revised = new Set(['sakura_tree', 'home_hut', 'home_minka', 'home_machiya', 'home_pagoda', 'koi_pond', 'stone_lantern', 'ltd_kiri_seed_chest', 'ltd_uguisu',
   'waraji_wind', 'geta_thunder', 'charm_crane', 'charm_tengu', 'fan_tengu', 'umbrella_paper', 'cloud_nimbus',
   'room_engawa', 'room_tea', 'room_study', 'room_aquarium', 'room_onsen', 'room_sky',
   // Worn by the spirits sculpted again.
