@@ -126,7 +126,7 @@ function Light() {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <Canvas shadows={{ type: THREE.PCFShadowMap }} dpr={1} frameloop="never" camera={{ fov: 12, far: 400 }} gl={{ preserveDrawingBuffer: true }} scene={{ background: new THREE.Color(light === 'night' ? '#26303f' : light === 'sun' ? '#a9d3c4' : '#e9dfd2') }}>
+  <Canvas shadows={{ type: THREE.PCFShadowMap }} dpr={1} frameloop="never" camera={{ fov: 12, far: 400 }} gl={{ preserveDrawingBuffer: true }} scene={{ background: new THREE.Color(query.get('bg') ?? (light === 'night' ? '#26303f' : light === 'sun' ? '#a9d3c4' : '#e9dfd2')) }}>
     <Director />
     <Light />
     <Ready />

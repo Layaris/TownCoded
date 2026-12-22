@@ -351,7 +351,7 @@ def ringlet(h, start, end, r, w, turns, tone=1.0, phase=0.0, sway=(0, 0, 0)):
 def hair_curly_long():
     h = Hair('curly_long', 19)
     h.cap(lambda f: np.minimum(NATURAL(f), 27), .060, tone=.78)
-    curls(h, lambda f: float(np.interp(f, [0, 30, 50, 70, 180], [36, 33, 26, 12, 4])), .136, 66, .068)
+    curls(h, lambda f: float(np.interp(f, [0, 30, 50, 70, 180], [36, 33, 26, 12, 4])), .136, 64, .068)
     # A darker curtain under the curls, so nothing shows through.
     for phi in np.linspace(112, 248, 8):
         p = phi if phi < 180 else phi - 360

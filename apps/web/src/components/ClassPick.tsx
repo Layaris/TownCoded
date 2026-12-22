@@ -102,7 +102,7 @@ export function ClassPick({ live }: { live: Live }) {
       <div className="class-row" role="group" aria-label={w.title}>
         {FIGHT_CLASSES.map((c) => (
           <button key={c} style={tone(c)} aria-pressed={c === shown} disabled={done} onClick={() => setCls(c)}>
-            <img src={`/assets/classi/${c}-1.webp`} alt="" width={240} height={300} />
+            <img src={`/assets/classi/${c}-2.webp`} alt="" width={240} height={300} />
             <b>{w.names[c]}</b>
           </button>
         ))}

@@ -61,7 +61,7 @@ function Classes({ value, onPick }: { value: FightClass; onPick: (c: FightClass)
     <div className="abyss-classes" role="group" aria-label={t.abyss.pickClass}>
       {FIGHT_CLASSES.map((c) => (
         <button key={c} aria-pressed={c === value} title={w.names[c]} style={{ ['--cls' as string]: CLASS_COLORS[c] }} onClick={() => onPick(c)}>
-          <img src={`/assets/classi/${c}-1.webp`} alt="" width={120} height={150} />
+          <img src={`/assets/classi/${c}-2.webp`} alt="" width={120} height={150} />
           <b>{w.names[c]}</b>
         </button>
       ))}
