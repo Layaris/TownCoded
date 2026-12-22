@@ -307,7 +307,8 @@ export function DioramaLand({ works, themes, hour, weather, plots, paved, season
   }, [seed, surface]);
   const paint = useMemo(() => fieldPaint(seed, surface, plots, paved, lite), [seed, surface, plots, paved, lite]);
   useEffect(() => () => paint.dispose(), [paint]);
-  const ground = useMemo(() => landMaterial(paint, surface === 'yuki'), [paint, surface]);
+  const plain = rings > 0 && !themes?.[0] && surface !== 'yuki';
+  const ground = useMemo(() => landMaterial(paint, surface === 'yuki', plain ? { season: surface, from: ISLAND_R * .62, to: ISLAND_R * .86 } : undefined), [paint, surface, plain]);
   useEffect(() => () => ground.dispose(), [ground]);
   const paths = useMemo(() => makeDioramaPaths(plots, paved, seed, surface === 'yuki', lite),[seed,paved,plots,surface,lite]);
   useEffect(() => () => land.dispose(), [land]);

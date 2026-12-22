@@ -80,6 +80,9 @@ export const LANTERN_POSTS: Placement[] = Array.from({ length: 8 }, (_, i) => po
 /** The stone lamps along the round path of the square. */
 export const PLAZA_LIGHTS = Array.from({ length: 6 }, (_, i) => polar(i * 60, 5.5));
 
+/** The masts of a festival, right behind those lamps: who walks is already stopped there. */
+export const FESTIVAL_MASTS = Array.from({ length: 6 }, (_, i) => polar(i * 60, 5.68));
+
 /** The two benches of the fair, facing the great tree. */
 export const BENCHES = [polar(-60, 6.35), polar(31, 6.35)];
 

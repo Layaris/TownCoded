@@ -45,7 +45,7 @@ function RingFallback({ ring, season }: { ring: number; season: SeasonTheme | Ri
   );
 }
 
-function RingModel({ url, season, theme, ring }: { url: string; season: SeasonTheme; theme: RingTheme | null; ring: number }) {
+function RingModel({ url, season, theme, ring, last }: { url: string; season: SeasonTheme; theme: RingTheme | null; ring: number; last: boolean }) {
   const { scene } = useLoader(GLTFLoader, url, enableMeshopt);
   const winter = season === 'yuki';
   const model = useMemo(() => {
@@ -61,12 +61,12 @@ function RingModel({ url, season, theme, ring }: { url: string; season: SeasonTh
       if (!(part instanceof THREE.Mesh)) return;
       const { side } = part.material as THREE.Material;
       if (part.userData.layer === 'roof') part.material = makePaint({ side, snow: true });
-      else if (!winter) part.material = ringLawnMaterial(season, side);
+      else if (!winter) part.material = ringLawnMaterial(season, side, last ? undefined : RINGS[ring + 1]!.inner);
       else return;
       snowy.push(part.material as THREE.Material);
     });
     return { object, snowy };
-  }, [scene, winter, season, theme, ring]);
+  }, [scene, winter, season, theme, ring, last]);
   useEffect(() => () => model.snowy.forEach(material => material.dispose()), [model]);
   return <primitive object={model.object} dispose={null} />;
 }
@@ -124,7 +124,7 @@ export function RingLands({ rings, themes, island, season, night, lite }: {
         const url = detailedGraphics ? graphicAsset(`ambiente/island_ring_${ring + 2}`) : undefined;
         return url ? (
           <GraphicAsset key={ring} fallback={fallback}>
-            <RingModel url={url} season={season} theme={theme} ring={ring} />
+            <RingModel url={url} season={season} theme={theme} ring={ring} last={ring === rings - 1} />
           </GraphicAsset>
         ) : (
           <group key={ring}>{fallback}</group>

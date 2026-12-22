@@ -28,9 +28,11 @@ import { landOf, type AgentView, type SeasonTheme, type Weather, type WorldSnaps
 import { Character, penned } from './Character';
 import { hasStable } from './Stable';
 import { DistantIsland, Island, type Resident } from './Island';
-import { Atmosphere, Clouds, FestivalFx, WeatherFx, Yokai, nightAmount } from './Atmosphere';
+import { Atmosphere, Clouds, WeatherFx, Yokai, nightAmount } from './Atmosphere';
 import { previewHour, previewWeatherKind, skyHour, type TimeMode } from '../viewerSky';
-import { Ceremony, Fireworks } from './Celebrations';
+import { Ceremony } from './Celebrations';
+import { FestivalFx } from './Festival';
+import { Fireworks } from './Fireworks';
 import { play } from '../sfx';
 import { Lanterns, Rainbow, SkyFerry } from './SpecialNights';
 import { FAIR_Z, MEMORY_STONE, ISLAND_R, RINGS, ringSpot, WORK_PLACES, campSpot, islandReach, plotPlacement, plotToWorld, workSpot } from './layout';
@@ -475,7 +477,7 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
       {night < 0.3 && weather?.kind === 'rain' && <Rainbow />}
       <SkyFerry night={night} reach={reach} snowy={snowy} />
       {(world.island.lanterns?.length ?? 0) > 0 && <Lanterns items={world.island.lanterns!} night={night} onPick={(id) => onLantern?.(id)} />}
-      {(world.festival || preview.get('festival') === '1') && <FestivalFx night={night} />}
+      {(world.festival || preview.get('festival') === '1') && <Suspense fallback={null}><FestivalFx night={night} /></Suspense>}
       {!detailedGraphics && <Clouds seed={`clouds-${world.island.id}`} />}
       {world.raid && <Yokai key={world.raid.id} raid={world.raid} lang={lang} showLabel={full && !compact} />}
       {!skyView && others.slice(0, 12).map((isl, i) => {

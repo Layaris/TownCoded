@@ -2,10 +2,13 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Html, OrbitControls, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { familiarFor, familiarStage, type TombView } from '@towncoded/shared';
 import { FarDetail } from './FarDetail';
 import { decorParts, familiarParts, tombParts, treeParts } from './models';
-import { paintMaterial, paintParts } from './painted';
+import { cliffs, roundCoast, turf } from './cliffs';
+import { Heap, flowerShape, slabShape, stoneShape, tuftShape } from './gardenShapes';
+import { landMaterial } from './lawn';
 import { glowTexture, seeded } from './voxel';
 import { Vox } from './Vox';
 
@@ -42,7 +45,11 @@ export function GraveyardStage({
   const depth = rows * GAP * 1.15;
   const width = Math.min(cols, Math.max(n, 3)) * GAP + 3;
   const ground = useMemo(() => meadow(width, depth), [width, depth]);
+  const plants = useMemo(() => garden(width, depth), [width, depth]);
+  const paint = useMemo(() => ({ land: landMaterial(null, false), plants: plantPaint() }), []);
   useEffect(() => () => ground.dispose(), [ground]);
+  useEffect(() => () => plants.dispose(), [plants]);
+  useEffect(() => () => { paint.land.dispose(); paint.plants.dispose(); }, [paint]);
   const camZ = 7.4 + Math.min(rows, 6) * 1.2;
   return (
     <Canvas shadows dpr={[1, 1.75]} camera={{ fov: 36, position: [0, 4.4 + Math.min(rows, 6) * 0.5, camZ] }} onCreated={({ camera }) => camera.lookAt(0, 0.5, -depth / 2 + 0.6)}>
@@ -56,7 +63,8 @@ export function GraveyardStage({
           shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={12} shadow-camera-bottom={-14} shadow-bias={-0.0008} />
         <directionalLight position={[6, 5, -9]} intensity={1.3} color="#a9b6ff" />
         <Moon back={depth} />
-        <mesh geometry={ground} material={paintMaterial()} receiveShadow />
+        <mesh geometry={ground} material={paint.land} position={[0, 0, -depth / 2]} receiveShadow />
+        <mesh geometry={plants} material={paint.plants} receiveShadow />
         <Vox model="decor:torii:sakura" parts={() => decorParts('torii')} position={[0, 0, -depth - 1.1]} scale={1.5} />
         {TREES.map(([kind, side, back, size], i) => (
           <Vox key={i} model={`tree:${kind}:sakura`} parts={() => treeParts(kind, 'sakura', 'medium')} rotation={[0, i * 1.9, 0]} scale={size}
@@ -97,38 +105,64 @@ const TREES: readonly [kind: 'pine' | 'sakura', side: number, back: number, size
   ['pine', -1.02, .3, 1.35], ['sakura', -.62, 1.3, 1.3], ['pine', .56, 1.5, 1.5], ['sakura', 1.02, .5, 1.45], ['pine', 1.12, 0, 1.05],
 ];
 
-/** A round-cornered lawn on its rock, with a path of stones up to the gate. One mesh. */
+/** A piece of the sky isles for the graves: lawn of blades over real boulders. Turned around its own middle. */
 function meadow(width: number, depth: number) {
-  const w = width / 2 + 1.5;
-  const front = 1.9;
-  const back = -depth - 2.4;
-  const slab = (grow: number, top: number, thick: number) => {
-    const r = 1.4;
-    const x = w + grow, z0 = -front - grow, z1 = -back + grow;
-    const outline = new THREE.Shape();
-    outline.moveTo(-x + r, z0).lineTo(x - r, z0).quadraticCurveTo(x, z0, x, z0 + r).lineTo(x, z1 - r).quadraticCurveTo(x, z1, x - r, z1)
-      .lineTo(-x + r, z1).quadraticCurveTo(-x, z1, -x, z1 - r).lineTo(-x, z0 + r).quadraticCurveTo(-x, z0, -x + r, z0);
-    const g = new THREE.ExtrudeGeometry(outline, { depth: thick, bevelEnabled: true, bevelSize: .1, bevelThickness: .06, bevelSegments: 2, curveSegments: 6 });
-    return g.rotateX(-Math.PI / 2).translate(0, top - thick - .06, 0);
+  const w = width / 2 + 1.7, long = (depth + 4.6) / 2, random = seeded('graveyard-coast');
+  const coast = Array.from({ length: 40 }, (_, i) => {
+    const a = (i / 40) * Math.PI * 2, c = Math.abs(Math.cos(a)) / w, s = Math.abs(Math.sin(a)) / long;
+    return { a, d: (c ** 3.4 + s ** 3.4) ** (-1 / 3.4) * (.97 + random() * .07) };
+  });
+  const edge = roundCoast(coast, 3);
+  const top = turf(edge, .15, 'graveyard:turf', '#8fb58c', 60), rock = cliffs(edge, 2.6 + Math.min(w, long) * .3, 'graveyard:cliffs', 1.15);
+  const lawn = top.toNonIndexed();
+  rock.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(rock.getAttribute('position').count * 2), 2));
+  const land = mergeGeometries([lawn, rock])!;
+  for (const g of [top, lawn, rock]) g.dispose();
+  return land;
+}
+
+/** The path of worn stones up to the gate, tufts and small pale flowers around the graves. One mesh. */
+function garden(width: number, depth: number) {
+  const heap = new Heap(), random = seeded('graveyard'), at = new THREE.Object3D();
+  const w = width / 2 + 1.7, front = 1.9, back = -depth - 2.2;
+  const put = (shape: THREE.BufferGeometry, x: number, y: number, z: number, turn: number, size: readonly [number, number, number], color: string) => {
+    at.position.set(x, y, z);
+    at.rotation.set(0, turn, 0);
+    at.scale.set(...size);
+    at.updateMatrix();
+    heap.add(shape, at.matrix, color);
   };
-  const parts: Parameters<typeof paintParts>[0][number][] = [
-    { geometry: slab(0, 0, .22), color: '#6fa06b', roughness: .95 },
-    { geometry: slab(-.12, -.3, .5), color: '#7d6f78', roughness: .95 },
-    { geometry: slab(-.6, -.85, .5), color: '#5f5768', roughness: .95 },
-  ];
-  const random = seeded('graveyard');
-  for (let z = front - .6, i = 0; z > back + .9; z -= .56, i++) {
-    const stone = new THREE.CylinderGeometry(.27 + random() * .07, .31 + random() * .06, .07, 7);
-    parts.push({ geometry: stone.rotateY(random() * 3).scale(1.15, 1, .82).translate((i % 2 ? .13 : -.13) + (random() - .5) * .1, .03, z), color: i % 3 ? '#b3b2bf' : '#c3c1cc', roughness: .9 });
+  for (let z = front - .5, i = 0; z > back + .7; z -= .58, i++) {
+    const r = .3 + random() * .05;
+    put(slabShape(i), (i % 2 ? .12 : -.12) + (random() - .5) * .1, -.012, z, random() * 6, [r * 1.12, .07, r * .86], ['#b9b8c4', '#c6c4ce', '#adb0bd'][i % 3]!);
   }
-  for (let i = 0; i < 46; i++) {
-    const x = (random() * 2 - 1) * (w - .5);
-    const z = back + .4 + random() * (front - back - .8);
-    if (Math.abs(x) < .6) continue;
-    const blade = new THREE.ConeGeometry(.05, .16 + random() * .12, 4);
-    parts.push({ geometry: blade.rotateZ((random() - .5) * .5).translate(x, .07, z), color: i % 5 ? '#9cc988' : '#e9c4dc', roughness: .9 });
+  const inside = (x: number, z: number) => (Math.abs(x) / (w - .35)) ** 3.4 + (Math.abs(z + depth / 2) / ((depth + 4.6) / 2 - .35)) ** 3.4 < 1;
+  for (let i = 0; i < width * (depth + 4) * 12; i++) {
+    const x = (random() * 2 - 1) * w, z = back + random() * (front - back + .4), tall = .1 + random() * .13;
+    if (Math.abs(x) < .5 || !inside(x, z)) continue;
+    put(tuftShape(5), x, -.005, z, random() * 6, [tall * 1.3, tall, tall * 1.3], ['#8dbb80', '#a4c98d', '#7cab7c', '#b7cf97'][i % 4]!);
+    if (i % 17 === 0) put(flowerShape(), x + .05, .13 + random() * .05, z + .05, random() * 6, [.1, .1, .1], ['#f3eaff', '#ffd7ea', '#cfdcff'][i % 3]!);
   }
-  return paintParts(parts);
+  for (let i = 0; i < 9; i++) {
+    const side = i % 2 ? 1 : -1, x = side * (w - .75 - random() * .5), z = back + .6 + (i / 9) * (front - back - .9), r = .12 + random() * .14;
+    if (inside(x, z)) put(stoneShape(i, true), x, 0, z, random() * 6, [r, r, r], ['#9c9fb0', '#b0aebd'][i % 2]!);
+  }
+  const g = heap.build(), normal = g.attributes.normal!;
+  // Thin blades take the light of the ground they stand on.
+  for (let i = 0; i < normal.count; i++) {
+    const [x, y, z] = [normal.getX(i) * .4, .85 + .15 * normal.getY(i), normal.getZ(i) * .4], long = Math.hypot(x, y, z);
+    normal.setXYZ(i, x / long, y / long, z / long);
+  }
+  return g;
+}
+
+/** Both sides of a blade have the same light. */
+function plantPaint() {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .88, side: THREE.DoubleSide });
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
+  };
+  return material;
 }
 
 let sky: THREE.CanvasTexture | undefined;
@@ -151,6 +185,33 @@ function nightSky() {
   return sky;
 }
 
+let face: THREE.CanvasTexture | undefined;
+/** The seas of the full moon, and its shaded rim. */
+function moonFace() {
+  if (face) return face;
+  const canvas = document.createElement('canvas'), size = canvas.width = canvas.height = 256, random = seeded('moon');
+  const g = canvas.getContext('2d')!, spot = (x: number, y: number, r: number, color: string) => {
+    const fade = g.createRadialGradient(x, y, 0, x, y, r);
+    fade.addColorStop(0, `rgba(${color},.34)`);
+    fade.addColorStop(.6, `rgba(${color},.2)`);
+    fade.addColorStop(1, `rgba(${color},0)`);
+    g.fillStyle = fade;
+    g.fillRect(0, 0, size, size);
+  };
+  g.fillStyle = '#fff6da';
+  g.fillRect(0, 0, size, size);
+  for (const [x, y, r] of [[92, 84, 46], [140, 72, 34], [78, 134, 40], [160, 118, 30], [120, 170, 26], [186, 96, 22]] as const) for (let i = 0; i < 4; i++) spot(x + (random() - .5) * 26, y + (random() - .5) * 26, r * (.6 + random() * .5), '176,172,196');
+  for (let i = 0; i < 26; i++) spot(random() * size, random() * size, 3 + random() * 7, i % 2 ? '255,255,255' : '196,190,204');
+  const rim = g.createRadialGradient(110, 108, 60, 128, 128, 128);
+  rim.addColorStop(0, 'rgba(150,150,205,0)');
+  rim.addColorStop(1, 'rgba(150,150,205,.5)');
+  g.fillStyle = rim;
+  g.fillRect(0, 0, size, size);
+  face = new THREE.CanvasTexture(canvas);
+  face.colorSpace = THREE.SRGBColorSpace;
+  return face;
+}
+
 function Moon({ back }: { back: number }) {
   return (
     <group position={[-3.4, 1.5, -back - 13]}>
@@ -159,7 +220,7 @@ function Moon({ back }: { back: number }) {
       </sprite>
       <mesh position={[0, 0, 1.5]}>
         <circleGeometry args={[1.25, 48]} />
-        <meshBasicMaterial color="#fff8e2" fog={false} toneMapped={false} />
+        <meshBasicMaterial map={moonFace()} fog={false} toneMapped={false} />
       </mesh>
     </group>
   );

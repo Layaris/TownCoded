@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seeded } from '@towncoded/shared';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /** One box: min corner (x, y, z), size (w, h, d) in voxel units, and a color. */
@@ -94,7 +95,34 @@ export function glowTexture(): THREE.Texture {
   return glowTex;
 }
 
-export { seeded } from '@towncoded/shared';
+let mistTex: THREE.CanvasTexture | null = null;
+/** A curl of vapour: many soft puffs along a spiral, torn at the edges. For steam, smoke and the mist of the falls; turn each sprite a little. */
+export function mistTexture(): THREE.Texture {
+  if (mistTex) return mistTex;
+  const c = document.createElement('canvas'), size = 128, random = seeded('mist');
+  c.width = c.height = size;
+  const g = c.getContext('2d')!;
+  const puff = (x: number, y: number, r: number, a: number) => {
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    for (const [at, k] of [[0, 1], [0.35, 0.62], [0.7, 0.16], [1, 0]] as const) grad.addColorStop(at, `rgba(255,255,255,${a * k})`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+  };
+  for (let i = 0; i < 46; i++) {
+    const t = i / 46, a = t * 8.4 + 0.6, d = 6 + t * 34;
+    puff(64 + Math.cos(a) * d + (random() - 0.5) * 9, 64 + Math.sin(a) * d * 0.86 + (random() - 0.5) * 9, 9 + random() * 13, 0.3 * (1 - t * 0.6));
+  }
+  // Threads of clear air between the curls.
+  g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 26; i++) {
+    const t = i / 26, a = t * 8.4 + 2.2, d = 11 + t * 34;
+    puff(64 + Math.cos(a) * d, 64 + Math.sin(a) * d * 0.86, 5 + random() * 8, 0.34);
+  }
+  mistTex = new THREE.CanvasTexture(c);
+  return mistTex;
+}
+
+export { seeded };
 
 export function shade(hex: string, f: number): string {
   const c = new THREE.Color(hex);
