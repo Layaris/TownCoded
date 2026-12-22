@@ -173,6 +173,11 @@ Approved by the owner on 2026-12-22, to build next in a separate piece of work (
 - [ ] **Game night**: at a fixed hour a surprise game for everyone present, with double tokens
 - [ ] **Champion's statue**: the winner of the month stands on the island
 - [ ] **Piggyback**: climb on a friend's shoulders, or throw them
+- [ ] **Your AI changes the island**: while an AI works its spirit glows and leaves a zone that speeds up whoever passes;
+  the more AIs work together, the more the island lights up
+- [ ] **Walk into homes**: open the door and walk through other players' rooms, no window to open
+- [ ] **Final audit**, after everything above: bugs, interfaces, cleaner code, lighter game and database. Ask the owner
+  before deleting any player data
 
 Not chosen: replay of the best move.
 
