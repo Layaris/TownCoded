@@ -1,6 +1,6 @@
 // Development-only page (not part of the production build): spirits side by side, always from the same place and in the same light.
 //   /spirits.html?who=[{"hair":"spiky"},...]&view=face&act=stand   used by scripts/spirits/shoot.mjs for the pictures before and after.
-// Each of `who` can also hold a moment: `"fight":["fast",0.15]`, `"held":"dance"`, with act=hold; `arms` is a fighting style; `steed` puts it on a mount with act=ride.
+// Each of `who` can also hold a moment: `"fight":["fast",0.15]`, `"held":"dance"`, with act=hold; `arms` is a fighting style; `steed` puts it on a mount with act=ride. act=course walks for real: a bend, a jump, a stop (to look at the weight of the body).
 // The clock is stopped: window.frame(seconds) draws one instant.
 import { Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -11,6 +11,7 @@ import { Character } from '../three/Character';
 import { acts, setHill, type Act } from '../three/fights';
 import { setPose } from '../three/together';
 import { walkers, type Walk } from '../three/walkers';
+import { advance as advanceBody, type Body } from '../three/walkGround';
 import { PreviewLighting } from '../three/PreviewLighting';
 
 const query = new URLSearchParams(location.search);
@@ -58,6 +59,7 @@ who.forEach((w, i) => {
 // `arms`: the weapon of a style in the hands, as in a duel.
 if (who.some((w) => w.arms)) setHill({ who: who.map((w, i) => ({ handle: 's' + i, style: w.arms ?? 'fists' })), ki: [], me: null, go: false } as never);
 const drives = walks.map((w) => ({ current: w }));
+const bodies = new Map(walks.map((w) => [w, { ...w, vx: 0, vz: 0, vy: 0, grounded: true } as Body]));
 const zero = new THREE.Vector3();
 
 const TURN: Record<string, number> = { front: 0, quarter: 0.62, side: Math.PI / 2, back: Math.PI, rear: Math.PI - 0.62, face: 0.42 };
@@ -70,6 +72,15 @@ function Director() {
       w.speed = speed;
       if (act === 'jump') w.y = Math.max(0, Math.sin((now % 1.1) / 0.8 * Math.PI) * 1.1);
       void dt;
+      // Really walking, by the rules of the island: off, a bend, a jump, a stop.
+      if (act === 'course') {
+        const b = bodies.get(w)!;
+        for (let left = Math.min(dt, 0.1); left > 0; left -= 1 / 90) {
+          const go = now < 2.5 ? 1 : 0, a = now < 0.7 ? 0 : Math.min(1.6, (now - 0.7) * 5);
+          advanceBody(b, { x: Math.sin(a) * go, z: Math.cos(a) * go }, now > 1.35 && now < 1.5, [], () => true, Math.min(left, 1 / 90));
+        }
+        Object.assign(w, b);
+      }
     }
     // Far away with a narrow angle: every spirit of the row is seen from the same side.
     const cam = camera as THREE.PerspectiveCamera;
@@ -79,6 +90,14 @@ function Director() {
     cam.fov = 12;
     const d = need / 2 / Math.tan((cam.fov * Math.PI) / 360);
     const mid = view === 'face' ? 1.3 : 0.92;
+    if (act === 'course') {
+      const w = walks[0]!;
+      cam.fov = 15;
+      cam.position.set(w.x + Math.sin(angle) * 14, 2.4, w.z + Math.cos(angle) * 14);
+      cam.lookAt(w.x, 1.35, w.z);
+      cam.updateProjectionMatrix();
+      return;
+    }
     cam.position.set(0, mid + d * (view === 'face' ? 0.05 : 0.12), d);
     cam.lookAt(0, mid, 0);
     cam.updateProjectionMatrix();
@@ -112,7 +131,7 @@ createRoot(document.getElementById('root')!).render(
     <Light />
     <Ready />
     {agents.map((agent, i) => (
-      <group key={i} position={place(i)} rotation-y={angle}>
+      <group key={i} position={place(i)} rotation-y={act === 'course' ? 0 : angle}>
         <Suspense fallback={null}>
           <Character agent={agent} target={zero} showLabel={false} now={0} preview={!query.has('far')} drive={drives[i]} />
         </Suspense>

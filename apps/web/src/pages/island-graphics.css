@@ -72,10 +72,12 @@
 .diorama-heading { position:absolute; z-index:8; top:106px; left:49px; color:#fff0dc; pointer-events:none; text-shadow:0 2px 20px #293653; }
 .diorama-heading h1 { margin:1px 0 0; font:400 clamp(33px,5vw,74px)/1 var(--display); }
 .diorama-heading p { margin:5px 0 0; color:#fae2cd; font-size:13px; }
-.diorama-tools { position:absolute; z-index:9; right:355px; bottom:41px; display:flex; align-items:center; gap:4px; padding:4px; background:#2e3f56e6; color:#ffedd8; border:1px solid #fbedc84d; border-radius:15px; font-size:11px; }
-.diorama-tools button { color:#fff0dc; background:transparent; padding:7px 10px; border:0; border-radius:9px; font:inherit; font-weight:750; cursor:pointer; }
-.diorama-tools button[aria-pressed="true"] { background:#fbecd7; color:#2b4254; }
-.diorama-tools .walk-start { background:#ffdb93; color:#173541; }
+.diorama-tools { position:absolute; z-index:9; right:355px; bottom:41px; display:flex; align-items:center; gap:4px; padding:4px; background:var(--plate); color:#ffedd8; border:1px solid var(--night-rim); border-radius:15px; box-shadow:var(--plate-edge),0 6px 18px #0c23393d; font-size:11px; }
+.diorama-tools button { color:#fff0dc; background:transparent; padding:7px 10px; border:0; border-radius:9px; font:inherit; font-weight:750; cursor:pointer; transition:background .14s,translate .14s cubic-bezier(.3,1.7,.5,1); }
+.diorama-tools button:hover { background:#ffffff1f; }
+.diorama-tools button:active { translate:0 1px; }
+.diorama-tools button[aria-pressed="true"] { color:#173541; background:linear-gradient(#fffaf0,#f5e0bd); box-shadow:inset 0 1px 0 #fff,0 2px 0 #b58a50; }
+.diorama-tools .walk-start { color:#173541; background:linear-gradient(var(--gold-hi),#ffdf9c 42%,var(--gold)); box-shadow:inset 0 1px 0 #fff,0 2px 0 var(--gold-lip); }
 .diorama-tools button:focus-visible { outline:2px solid #ffe0a6; outline-offset:1px; }
 .diorama-look .topnav .hud-pill .game-icon { width:22px; height:22px; }
 .diorama-look .topnav button.hud-pill:focus-visible {
@@ -128,33 +130,14 @@
   position: relative;
   min-height: 40px;
   color: #fff7e8;
-  background: #34574f;
-  border: 1px solid #294b43;
+  background: linear-gradient(var(--pine-hi), var(--pine));
+  border: 1px solid var(--pine-lip);
+  box-shadow: inset 0 1px 0 #fff3d83d, 0 2px 0 var(--pine-lip);
   gap: 7px;
   padding: 8px 11px;
 }
-.island-chat-trigger:hover, .island-chat-trigger[aria-expanded="true"] { background: #254840; }
-.island-chat-icon {
-  position: relative;
-  display: inline-block;
-  width: 21px;
-  height: 16px;
-  border: 1.5px solid currentColor;
-  border-radius: 6px;
-  background: radial-gradient(circle,currentColor 1px,transparent 1.8px) 2px 50%/5px 7px repeat-x;
-}
-.island-chat-icon::after {
-  content: '';
-  position: absolute;
-  bottom: -4px;
-  left: 4px;
-  width: 5px;
-  height: 4px;
-  border-left: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  background: #34574f;
-  transform: skewY(-25deg);
-}
+.island-chat-trigger:hover, .island-chat-trigger[aria-expanded="true"] { background: linear-gradient(#317069, #1d5352); }
+.island-chat-icon { display:inline-block; width:25px; height:25px; margin-block:-3px; background:url('/assets/icone-v3/chat.svg') center/contain no-repeat; }
 body:has(.diorama-look) .island-chat-dock {
   top: calc(72px + var(--sat));
   bottom: auto;
@@ -231,8 +214,6 @@ body:has(.diorama-look) .island-chat-dock {
 .diorama-look .topnav.with-hud .nav-menu-btn { color: #344a50; background: #eeebe2; border-color: #dfd7cc; }
 body:has(.diorama-look) .island-chat-dock.chat-dock-guest { height: auto; }
 .island-chat-dock .chat-meta a { color: #74444c; }
-.island-chat-dock .chat-msg { background: #eeebe2; color: #23373c; }
-.island-chat-dock .chat-msg.mine { background: #e3ece2; }
 .island-chat-dock .input { background: #fffaf1; }
 @media (min-width: 761px) and (max-width: 900px) {
   .diorama-look .world-canvas { right: 16px; }

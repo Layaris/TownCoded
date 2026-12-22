@@ -1,3 +1,4 @@
+import { WalkSign } from './WalkSign';
 import { useEffect, useState } from 'react';
 import { PRACTICE_LEVELS, RULES, type FightBoard, type FightGain, type PracticeLevel, type PracticeView } from '@towncoded/shared';
 import { ApiError } from '../api';
@@ -53,7 +54,7 @@ export function MasterPanel({ handle, onStart, onClose }: { handle: string; onSt
   useEffect(() => void fightAct<FightBoard>(handle, { step: 'view' }).then((v) => setView(v.practice)).catch(() => setError(true)), [handle]);
   return (
     <section className="walk-card fight-panel" aria-label={w.title}>
-      <button className="fight-close" aria-label={t.fight.close} onClick={onClose}>×</button>
+      <button className="fight-close" aria-label={t.fight.close} onClick={onClose}><WalkSign of="close" /></button>
       <h2>👺 {w.master}</h2>
       <p>{w.intro}</p>
       {error ? <p role="alert">{t.common.error}</p> : !view ? <p>…</p> : <PracticeLevels handle={handle} view={view} onStart={onStart} />}

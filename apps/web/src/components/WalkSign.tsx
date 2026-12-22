@@ -17,13 +17,23 @@ const SIGNS = {
     soft: 'M6.8 18.6h10.4a3.9 3.9 0 0 0 .6-7.7A5.7 5.7 0 0 0 7 9.7a4.5 4.5 0 0 0-.2 8.9Z',
     line: 'M6.8 18.6h10.4a3.9 3.9 0 0 0 .6-7.7A5.7 5.7 0 0 0 7 9.7a4.5 4.5 0 0 0-.2 8.9ZM9 15.3c2.6.6 4.9-.4 4.9-2.3 0-1.3-1.7-1.8-2.3-.7M4.6 21.4h6.2M14 21.4h3.4',
   },
+  // What windows and bars do: line only, thicker.
+  help: { soft: '', line: 'M8.6 9.1a3.5 3.5 0 1 1 5.3 3c-1.2.7-1.9 1.4-1.9 2.700M12 18.300v.1' },
+  close: { soft: '', line: 'M6.5 6.500l11 11M17.5 6.500l-11 11' },
+  fill: { soft: '', line: 'M4.5 9V4.500H9M15 4.500h4.500V9M19.5 15v4.500H15M9 19.500H4.500V15' },
+  shrink: { soft: '', line: 'M9 4.500V9H4.500M19.5 9H15V4.500M15 19.500V15h4.500M4.5 15H9v4.5' },
+  down: { soft: '', line: 'M12 4.500v14M6 13l6 6 6-6' },
+  bin: { soft: 'M6.5 8h11l-.9 12H7.400Z', line: 'M4.5 7.500h15M9.5 7V4.500h5V7M6.5 8l.9 12h9.200l.9-12M10.3 11.500v5M13.7 11.500v5' },
+  flag: { soft: 'M6 5c4-2 7 2 12 0v8.500c-5 2-8-2-12 0Z', line: 'M6 3.500v17M6 5c4-2 7 2 12 0v8.500c-5 2-8-2-12 0' },
+  block: { soft: '', line: 'M12 4a8 8 0 1 0 .1 0ZM6.5 6.500l11 11' },
+  send: { soft: 'M4 5l17 7-17 7 3-7Z', line: 'M4 5l17 7-17 7 3-7ZM7 12h7' },
 } satisfies Record<string, { soft: string; line: string; head?: number[] }>;
 
 export function WalkSign({ of }: { of: keyof typeof SIGNS }) {
   const s: { soft: string; line: string; head?: number[] } = SIGNS[of];
   return (
     <svg className="walk-sign" viewBox="0 0 24 24" aria-hidden="true">
-      <path className="soft" d={s.soft} />
+      {s.soft && <path className="soft" d={s.soft} />}
       <path d={s.line} />
       {s.head && <circle className="full" cx={s.head[0]} cy={s.head[1]} r={s.head[2] ?? 1.75} />}
     </svg>
