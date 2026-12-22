@@ -113,5 +113,17 @@ export function drums(bar: number, pace: Pace): { at: number; hit: Drum; gain: n
   return out;
 }
 
+/** Bars of a whole verse: the theme, the theme with the strings under it, and a breath in which the flute answers. */
+export const VERSE = 16;
+/** The flute that answers from far away in the calm of the island: short, in the bars the strings leave open. */
+export function answer(bar: number, { season, hour }: Mood): { at: number; steps: number; freq: number }[] {
+  const at = bar % VERSE;
+  if (hourOf(hour) === 'night' ? at !== 14 : at !== 10 && at !== 14 && at !== 15) return [];
+  const turn = at === 10 ? [[4, 5, 5], [10, 4, 6]] : at === 14 ? [[2, 7, 4], [6, 6, 3], [9, 5, 7]] : [[1, 4, 4], [5, 3, 9]];
+  return turn.map(([step, degree, steps]) => ({ at: step!, steps: steps!, freq: pitch(season, degree!) }));
+}
+/** How much the strings are there, from 0 to 1: they come in with the second half of the verse and go with the last breath. */
+export const strings = (bar: number): number => [0, 0, 0.3, 0.3, 0.5, 0.5, 0.7, 0.7, 1, 1, 0.8, 1, 1, 1, 0.6, 0.3][bar % VERSE]!;
+
 export const flute = (bar: number, season: SeasonTheme): { at: number; steps: number; freq: number }[] =>
   FLUTE[bar % 4]!.map(([at, degree, steps]) => ({ at, steps, freq: pitch(season, degree) }));

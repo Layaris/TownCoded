@@ -11,7 +11,7 @@ import { gardenParts, petParts } from './models';
 import { Vox } from './Vox';
 import { Kon, type KonHandle } from './Kon';
 import { SoftGraphic } from './GraphicAppear';
-import { HOVER, dropWalker, putWalker, walkers } from './walkers';
+import { HOVER, dropWalker, listen, putWalker, walkers } from './walkers';
 import { acts, clock, gesture, legs, myFight, onFight, onHill, press, pump, sayWord, seats, shake } from './fights';
 import { canToss, myGame, onPlay, rise, tossed } from './playground';
 import { fallsOf, fly } from './flight';
@@ -370,6 +370,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     // Glide in from the panorama, then stay close.
     camera.position.lerp(eye, calm ? 1 : 1 - Math.exp(-dt * (near ? 14 : 4)));
     camera.lookAt(aim);
+    listen(camera.quaternion);
     if (hill) tremble(camera);
     const zoom = THREE.MathUtils.clamp(camera.aspect * 1.25, 0.72, 1);
     if (camera.zoom !== zoom) {
@@ -526,6 +527,7 @@ function frameTwo(camera: THREE.PerspectiveCamera, solids: Solid[], b: { x: numb
   }
   camera.position.lerp(eye, calm ? 1 : 1 - Math.exp(-dt * (over ? 5 : 9)));
   camera.lookAt(aim);
+  listen(camera.quaternion);
   tremble(camera);
   if (camera.zoom !== 1) {
     camera.zoom = 1;

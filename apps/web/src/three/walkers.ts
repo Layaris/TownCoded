@@ -39,6 +39,14 @@ export function hearing(x: number, z: number): number {
   for (const w of walkers.values()) if (w.local) return Math.max(0, 1 - Math.hypot(w.x - x, w.z - z) / 10);
   return 0;
 }
+/** The right hand of the camera, on the ground: written by the walk at every frame. */
+export const ears = { x: 1, z: 0 };
+export const listen = (q: { x: number; y: number; z: number; w: number }) => void Object.assign(ears, { x: 1 - 2 * (q.y * q.y + q.z * q.z), z: 2 * (q.x * q.z - q.w * q.y) });
+/** On which side something here is heard: -1 left, 1 right, 0 in front, behind or when nobody walks. */
+export function aside(x: number, z: number): number {
+  for (const w of walkers.values()) if (w.local) return Math.max(-0.8, Math.min(0.8, ((x - w.x) * ears.x + (z - w.z) * ears.z) / 7));
+  return 0;
+}
 let names = '';
 const listeners = new Set<() => void>();
 
