@@ -77,6 +77,7 @@ export class World extends DurableObject<Env> {
     },
     homes: (i) => this.engine.homesOn(i),
     walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some(outside),
+    elsewhere: (o) => this.ground.playing(o) || this.abyss.inside(o),
     master: (i, handle, at) => this.send(`i:${i}`, JSON.stringify({ type: 'walk', handle, at })),
     practiced: (o, level, won, free) => {
       const before = this.engine.growthOf(o).xp;
@@ -205,14 +206,31 @@ export class World extends DurableObject<Env> {
   private runFights(): void {
     if (this.fightTimer != null || !(this.fights.busy || this.ground.busy || this.angling.busy || this.abyss.busy)) return;
     this.fightTimer = setInterval(() => {
-      this.fights.tick();
-      this.ground.tick();
-      this.angling.tick();
-      this.abyss.tick();
+      // Each by itself: a fault in one game must not stop the others, twenty times a second.
+      for (const [name, game] of [['fights', this.fights], ['ground', this.ground], ['angling', this.angling], ['abyss', this.abyss]] as const)
+        try {
+          game.tick();
+        } catch (e) {
+          this.tickFault(name, e);
+        }
       if (this.fights.busy || this.ground.busy || this.angling.busy || this.abyss.busy || this.fightTimer == null) return;
       clearInterval(this.fightTimer);
       this.fightTimer = null;
     }, 50);
+  }
+
+  private readonly faults = new Map<string, number>();
+  /** Counted for the admin console, at most once a minute for each game. */
+  private tickFault(name: string, e: unknown): void {
+    const now = Date.now();
+    if (now - (this.faults.get(name) ?? 0) < 60_000) return;
+    this.faults.set(name, now);
+    console.error('tick', name, e);
+    try {
+      this.engine.recordError(`tick_${name}`);
+    } catch {
+      // the counter is only a help
+    }
   }
 
   /** Signed-in humans with the site open, as spirits that can play. */

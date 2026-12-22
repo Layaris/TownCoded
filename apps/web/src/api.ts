@@ -14,6 +14,8 @@ export class ApiError extends Error {
 let posts = 0;
 export const openPosts = () => posts;
 
+let resting = false;
+
 async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api/v1${path}`, {
     method,
@@ -22,6 +24,9 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
     credentials: 'same-origin',
   });
   const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+  // The day's allowance of the free plan is over: the page says until when (UpdateNotice).
+  const shut = data.error === 'world_resting';
+  if (shut !== resting && (shut || res.ok)) window.dispatchEvent(new CustomEvent('tc-resting', { detail: (resting = shut) }));
   if (!res.ok) throw new ApiError(res.status, data.error ?? 'error', data.message ?? `Request failed (${res.status})`);
   return data as T;
 }

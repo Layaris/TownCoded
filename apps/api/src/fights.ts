@@ -45,6 +45,8 @@ export interface HallDoors {
   homes(island: number): number[];
   /** Already on their feet on the island. */
   walking(ownerId: number): boolean;
+  /** Down in the pagoda or in a game of the island: whoever challenged and then went there cannot be pulled into a duel. */
+  elsewhere(ownerId: number): boolean;
   /** Where the master of a practice duel is now; null when he goes. */
   master(island: number, handle: string, at: StrollStep | null): void;
   /** A practice duel is over: its challenge of the day is spent, unless it was `free`. */
@@ -116,7 +118,7 @@ export class FightHall {
       this.close(a, a.to.ownerId === ownerId ? 'no' : 'gone');
       return { ask: this.view(a) };
     }
-    if (this.fighting(a.from.ownerId) || this.fighting(ownerId)) throw new GameError(409, 'fight_busy', 'One of you is already fighting.');
+    if ([a.from.ownerId, ownerId].some((o) => this.fighting(o) || this.doors.elsewhere(o))) throw new GameError(409, 'fight_busy', 'One of you is already fighting.');
     const now = this.doors.now();
     const owners: [number, number] = [a.from.ownerId, a.to.ownerId];
     const pool = a.stake ? this.doors.stake(...owners, a.stake) : undefined;

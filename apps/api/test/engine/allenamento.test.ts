@@ -116,7 +116,7 @@ describe('Practice with the tengu master', () => {
     const steps: { handle: string; at: StrollStep | null }[] = [];
     const said: FightMessage[] = [];
     const h = new FightHall({ homes: () => [], watched: () => false, pool: () => 1, bet: () => undefined, stake: () => 1, settle: () => undefined,
-      walking: () => true, now: () => now, toOwner: () => undefined, toIsland: (_, m) => said.push(m), won: () => expect.unreachable('not a duel of the ranking'),
+      walking: () => true, elsewhere: () => false, now: () => now, toOwner: () => undefined, toIsland: (_, m) => said.push(m), won: () => expect.unreachable('not a duel of the ranking'),
       master: (_, handle, at) => steps.push({ handle, at }), practiced: (o, l, w) => done.push([o, l, w]),
     });
     const who = (ownerId: number): Contender => ({ ownerId, handle: `s${ownerId}`, name: `S${ownerId}`, aura: null, style: 'fists', island: 1, rings: 0 });
@@ -157,7 +157,7 @@ describe('Practice with the tengu master', () => {
 
   it('a challenge that never began is not spent', () => {
     const { done, who } = hall();
-    const late = new FightHall({ homes: () => [], watched: () => false, pool: () => 1, bet: () => undefined, stake: () => 1, settle: () => undefined, walking: () => false, now: () => 5, toOwner: () => undefined, toIsland: () => undefined, won: () => undefined, master: () => undefined, practiced: () => done.push([0, '', true]) });
+    const late = new FightHall({ homes: () => [], watched: () => false, pool: () => 1, bet: () => undefined, stake: () => 1, settle: () => undefined, walking: () => false, elsewhere: () => false, now: () => 5, toOwner: () => undefined, toIsland: () => undefined, won: () => undefined, master: () => undefined, practiced: () => done.push([0, '', true]) });
     late.practice(who(1), 'easy', null);
     expect(late.current(1)[0]!.f.phase).toBe('wait');
     late.hear(1, '{"f":"leave"}');

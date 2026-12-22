@@ -1160,6 +1160,8 @@ export const MIGRATIONS: string[][] = [
     `CREATE TABLE abyss_prizes (owner_id INTEGER NOT NULL, week INTEGER NOT NULL, key TEXT NOT NULL, PRIMARY KEY (owner_id, week, key)) WITHOUT ROWID`,
     `ALTER TABLE owners ADD COLUMN seals INTEGER NOT NULL DEFAULT 0`,
   ],
+  // 76: the unread notices are counted at every page opened: without this, all those of two months were read each time.
+  [`CREATE INDEX notices_unread ON notices(owner_id) WHERE read = 0`],
 ];
 
 export function migrate(storage: Storage): void {

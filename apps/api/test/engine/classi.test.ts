@@ -87,7 +87,7 @@ describe('Classes of the duels', () => {
   it('the hall tells a class to its owner only, takes the first choice, and chance chooses for who does not', () => {
     let now = 1_000_000;
     const mine: [number, unknown][] = [], all: FightMessage[] = [];
-    const h = new FightHall({ now: () => now, homes: () => [], watched: () => false, pool: () => 1, bet: () => undefined, stake: () => 1, settle: () => undefined, walking: () => true, toOwner: (o, m) => mine.push([o, m]), toIsland: (_, m) => all.push(m), won: () => undefined, master: () => undefined, practiced: () => undefined });
+    const h = new FightHall({ now: () => now, homes: () => [], watched: () => false, pool: () => 1, bet: () => undefined, stake: () => 1, settle: () => undefined, walking: () => true, elsewhere: () => false, toOwner: (o, m) => mine.push([o, m]), toIsland: (_, m) => all.push(m), won: () => undefined, master: () => undefined, practiced: () => undefined });
     const who = (ownerId: number): Contender => ({ ownerId, handle: `s${ownerId}`, name: `S${ownerId}`, aura: null, style: 'fists', island: 1, rings: 0 });
     h.answer(2, h.ask(who(1), who(2)).ask.id, true);
     expect(all.at(-1)!.f).toMatchObject({ phase: 'pick', picked: [false, false] });
