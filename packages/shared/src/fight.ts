@@ -167,6 +167,7 @@ export class Fight {
 
   /** What the player presses. Presses that cannot be done now are simply ignored. */
   act(side: Side, move: FightMove, now: number): void {
+    this.who[side].heard = now;
     if (move === 'leave') return this.leave(side, now);
     if (this.phase !== 'go') return;
     this.tick(now);
