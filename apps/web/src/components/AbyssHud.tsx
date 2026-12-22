@@ -4,6 +4,7 @@ import { ABYSS_FLOORS, FIGHT_CLASSES, ITEM_BY_ID, RULES, YOKAI, abyssWeek, class
 import { api, ApiError } from '../api';
 import { ready } from '../audio/mixer';
 import { classSound } from '../classSfx';
+import { abyssSound, usePitSounds } from '../pitSfx';
 import { duration, useLang } from '../i18n';
 import { shopThumbPath } from '../shopThumbs';
 import { heroSpot, joinGate, onPit, useCalls, useParty, usePit, type Descent, type FoeSeen } from '../three/abyss';
@@ -78,7 +79,7 @@ export function PartyCard({ onFocus }: { onFocus: () => void }) {
   const id = party?.v.id;
   useEffect(() => {
     if (id == null) return;
-    void ready('fight', 'aura', 'special');
+    void ready('abyss', 'fight', 'aura', 'special');
     sayWord(`{"c":"${lastClass()}"}`);
   }, [id]);
   if (!party) return null;
@@ -135,7 +136,7 @@ export function AbyssPanel({ handle, onClose }: { handle: string; onClose: () =>
     try {
       setCard(await act<Card>(handle, { step: 'buy', item: id }));
       setNote(w.bought(ITEM_BY_ID.get(id)?.name[lang] ?? id));
-      classSound('picked');
+      abyssSound('lift');
     } catch (e) {
       why(e);
     }
@@ -350,7 +351,7 @@ function Pick({ p }: { p: Descent }) {
     if (done || sent != null || !offer[n]) return;
     setSent(n);
     sayWord(sayAbyss(`pick${n}` as 'pick0'));
-    classSound('picked');
+    abyssSound('pick');
   };
   const latest = useRef(choose);
   latest.current = choose;
@@ -418,7 +419,8 @@ export function PitHud({ help, onHelp, onLeave }: { help: boolean; onHelp: (open
   const w = t.abyss;
   const p = usePit();
   useBeat(150, !!p);
-  useEffect(() => void ready('fight', 'aura', 'special'), []);
+  useEffect(() => void ready('abyss', 'fight', 'aura', 'special'), []);
+  usePitSounds(p);
   // The red of a blow taken, at the edges of the screen.
   const hp = p?.v.who[p.me]?.hp ?? 0, before = useRef(hp);
   const [hurt, setHurt] = useState(0);
@@ -469,7 +471,7 @@ export function PitHud({ help, onHelp, onLeave }: { help: boolean; onHelp: (open
       {phase === 'play' && me.state === 'out' && <div className="abyss-down" data-out="true"><b>{w.out}</b><span>{w.outHow}</span></div>}
       {phase === 'play' && me.state === 'up' && fallen >= 0 && <p className="walk-hint abyss-lift" role="status">{w.lift(p.v.who[fallen]!.name)}</p>}
       {phase === 'play' && me.state === 'up' && kind === 'dark' && reach && (
-        <button className="walk-gold abyss-lamp" onClick={() => sayWord(sayAbyss('lamp'))}>{holds ? w.lampDrop : w.lampTake}<kbd>G</kbd></button>
+        <button className="walk-gold abyss-lamp" onClick={() => sayWord(sayAbyss('lamp'))}>{holds ? w.lampDrop : w.lampTake}<kbd className="fight-mouse">G</kbd><kbd className="fight-pad">L3</kbd></button>
       )}
       {phase === 'play' && holds && <p className="walk-hint abyss-lift" role="status">{w.lampFire}</p>}
       {me.state !== 'out' && phase !== 'pick' && <FightHands ki={p.bout.ki[p.me]!} aura={me.aura} help={help} ranged />}

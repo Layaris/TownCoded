@@ -17,7 +17,7 @@ import { sculpted } from './sculpted';
 import { useReducedMotion } from './useReducedMotion';
 import type { Steering } from './walkGround';
 import { walkers } from './walkers';
-import { isleSound, skySound } from '../sfx';
+import { isleSound } from '../sfx';
 
 /** The six rooms of the upside-down pagoda, drawn one at a time. The island stands still meanwhile. */
 export interface AbyssSceneProps {
@@ -265,7 +265,6 @@ function Around({ p, mood, lite }: { p: Descent; mood: Mood; lite: boolean }) {
   useEffect(() => onPit((e) => {
     if (e.k === 'word' && (e.what === 'rage' || e.what === 'rise') || e.k === 'phase') angry.current = 1;
     if (e.k === 'fire') isleSound('lit');
-    if (e.k === 'fire' || e.k === 'lift') skySound('lantern');
   }), []);
   useFrame(({ clock }, dt) => {
     angry.current = Math.max(0, angry.current - dt * 0.35);

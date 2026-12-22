@@ -6,8 +6,9 @@ import { heroSpot, onPit, type Danger, type Descent } from './abyss';
 import { lump } from './isleShapes';
 import type { Sparks } from './pitLook';
 import { noiseTexture } from './townLight';
-import { fightSound, isleSound } from '../sfx';
-import { hearing } from './walkers';
+import { abyssSound } from '../pitSfx';
+import { fightSound, isleSound, skySound } from '../sfx';
+import { aside, hearing } from './walkers';
 
 /**
  * What is about to land, drawn on the boards: a red outline that says where, a filling that says when. Always the same red
@@ -217,9 +218,14 @@ function land(d: Danger, sparks: Sparks, calm: boolean) {
     else if (d.look === 'claw' || d.look === 'slash') sparks.throw(16 * k, x, 0.8, z, { color: '#ffd0c0', wide: 4, up: 2, size: 0.13, spread: r, fall: 3, life: 0.4, along: 'yaw' in s ? [Math.sin(s.yaw) * 4, Math.cos(s.yaw) * 4] : [0, 0] });
     else if (d.look !== 'web') sparks.throw(26 * k, x, 0.2, z, { color: tint, wide: 3.4, up: 4.4, size: 0.2, spread: r, fall: d.look === 'fire' ? -1 : 3 });
   }
-  if (d.look === 'slam' || d.look === 'stone' || s.s === 'wave') isleSound('boom', loud * (s.s === 'disc' && s.r < 1.7 ? 0.35 : 0.6));
-  else if (d.look === 'claw' || d.look === 'slash') fightSound('swing', loud * 0.8);
-  else if (d.look === 'fire') isleSound('lit', loud * 0.6);
+  const side = aside(s.x, s.z), small = s.s === 'disc' && s.r < 1.7;
+  if (d.look === 'water') abyssSound('water', loud, side);
+  else if (d.look === 'thunder') abyssSound('thunder', loud, side);
+  else if (d.look === 'slam' || d.look === 'stone' || s.s === 'wave') abyssSound('slam', loud, side, small ? 0.45 : 0.9);
+  else if (d.look === 'claw' || d.look === 'slash') fightSound('swing', loud * 0.8, 'fists', side);
+  else if (d.look === 'fire') isleSound('lit', loud * 0.6, side);
+  else if (d.look === 'curse') abyssSound('beam', loud, side);
+  else if (d.look === 'wind') skySound('wind', loud, side);
 }
 
 /** Every danger of this moment. */
@@ -293,21 +299,15 @@ export function Gusts({ p }: { p: Descent }) {
   return <mesh ref={mesh} geometry={shape} material={streak} visible={false} frustumCulled={false} renderOrder={6} />;
 }
 
-/** Sounds and sparks of what is not a blow. */
+/** Sparks of what is not a blow; its sounds are in `pitSfx.ts`. */
 export function useCommotion(sparks: Sparks) {
   useEffect(() => onPit((e, p) => {
     if (e.k === 'dead') {
       const f = p.fallen.find((o) => o.slot === e.slot);
       if (!f) return;
-      const loud = hearing(f.at.x, f.at.z);
-      if (e.how === 'burst') {
-        sparks.throw(50, f.at.x, 0.8, f.at.z, { color: '#9ad8ff', wide: 6, up: 5, size: 0.3 });
-        isleSound('boom', loud * 0.7);
-      } else if (e.how !== 'fall') sparks.throw(f.max > 100 ? 90 : 30, f.at.x, f.at.y + 0.9, f.at.z, { color: '#c9a2ff', wide: 2.6, up: 3.4, size: 0.24, fall: -1.5, life: 1.2, spread: f.max > 100 ? 1.2 : 0.4 });
-    } else if (e.k === 'floor' && e.gone) isleSound('boom', 0.3);
-    else if (e.k === 'unison') {
-      sparks.throw(80, e.x, 1.1, e.z, { color: '#ffe9a0', wide: 8, up: 6, size: 0.34 });
-      isleSound('boom', 0.9);
-    } else if (e.k === 'foe') sparks.throw(16, e.x, 0.2, e.z, { color: '#b05cff', wide: 1.8, up: 3.4, size: 0.24, fall: -1, spread: 0.6 });
+      if (e.how === 'burst') sparks.throw(50, f.at.x, 0.8, f.at.z, { color: '#9ad8ff', wide: 6, up: 5, size: 0.3 });
+      else if (e.how !== 'fall') sparks.throw(f.max > 100 ? 90 : 30, f.at.x, f.at.y + 0.9, f.at.z, { color: '#c9a2ff', wide: 2.6, up: 3.4, size: 0.24, fall: -1.5, life: 1.2, spread: f.max > 100 ? 1.2 : 0.4 });
+    } else if (e.k === 'unison') sparks.throw(80, e.x, 1.1, e.z, { color: '#ffe9a0', wide: 8, up: 6, size: 0.34 });
+    else if (e.k === 'foe') sparks.throw(16, e.x, 0.2, e.z, { color: '#b05cff', wide: 1.8, up: 3.4, size: 0.24, fall: -1, spread: 0.6 });
   }), [sparks]);
 }

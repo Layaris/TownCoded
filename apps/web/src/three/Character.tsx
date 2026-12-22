@@ -103,7 +103,7 @@ function paws({ rig, scale }: MountHandle, kind: string, at: THREE.Vector3, grou
   const cos = Math.cos(yaw), sin = Math.sin(yaw);
   for (const { x, z, front } of rig.steps) {
     const px = at.x + (x * cos + z * sin) * scale, pz = at.z + (z * cos - x * sin) * scale;
-    if (kind === 'fox_celestial' || kind === 'tiger_royal' || kind === 'lion_snow') pawPrint(kind === 'fox_celestial' ? 'fox' : kind === 'tiger_royal' ? 'tiger' : 'lion', px, ground, pz, yaw, scale, speed > 4.5);
+    if (kind === 'fox_celestial' || kind === 'tiger_royal' || kind === 'nue_abyss' || kind === 'lion_snow') pawPrint(kind === 'fox_celestial' ? 'fox' : kind === 'lion_snow' ? 'lion' : 'tiger', px, ground, pz, yaw, scale, speed > 4.5);
     if (front) footfall('step', onPath(px, pz), loud * 0.8, aside(px, pz));
   }
 }
@@ -316,12 +316,17 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       // What only it can do has its voice, and wings their beat.
       const kind = steed?.kind, up = height - under;
       if (s.air && !s.aloft) {
-        if (kind === 'tiger_royal' || kind === 'dragon_sky' || kind === 'koi_sky') say('act');
+        if (kind === 'tiger_royal' || kind === 'dragon_sky' || kind === 'koi_sky' || kind === 'nue_abyss') say('act');
       }
       if (walk.slide && !s.darted && (kind === 'fox_celestial' || kind === 'lion_snow')) say('act');
       if ((kind === 'dragon_sky' || kind === 'koi_sky') && up > 0.5 && t - s.beat > (kind === 'dragon_sky' ? 1.05 : 1.6)) {
         s.beat = t;
         mountSound(kind, 'wing', loud * 0.7, false, aside(s.pos.x, s.pos.z));
+      }
+      // It has no wings: it treads on small cold fires.
+      if (kind === 'nue_abyss' && up > 0.5 && t - s.beat > 0.16) {
+        s.beat = t;
+        flakes('foxfire', 2, s.pos.x, height - 0.05, s.pos.z, 0.7, 0.7);
       }
     }
     s.aloft = s.air;

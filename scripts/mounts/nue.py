@@ -98,10 +98,12 @@ def build():
             w = R.uniform(.030, .070) * (1 if i % 2 else -1) * (0 if middle else 1)  # each lock curls its own way, like a flame
             o = np.array([0, y, z]) + d * r0 * [1, 1.03, 1]
             p = [o, o + d * l * .40 + side * w + [0, 0, bend * .22], o + d * l * .72 - side * w * .2 + [0, .02, bend * .60], o + d * l * .92 + side * w * .8 + [0, .05, bend]]
-            q = curve(p, 5)
-            f = np.interp(np.linspace(0, 1, 5), [0, .3, .65, 1], [thick * 1.15, thick, thick * .60, .004])
-            bone = ['head'] * 5 if row < 2 else ['head', 'head'] + ['neck2'] * 3
-            c.chain(q, f, bone, .016, 'mane', mirror=not middle, squash=((d[0] * .3, d[1] * .3, 1), .80), flow=d * .7 + [0, .1, -.8])
+            q = curve(p, 7)
+            f = np.interp(np.linspace(0, 1, 7), [0, .3, .65, 1], [thick * 1.05, thick * .92, thick * .55, .004])
+            bone = ['head'] * 7 if row < 2 else ['head'] * 3 + ['neck2'] * 4
+            # Only the root melts into the head: a soft union between the pieces of a lock would swell each joint like a knuckle.
+            for j in range(6):
+                c.cone(q[j], q[j + 1], f[j], f[j + 1], (bone[j], bone[j + 1]), .030 if j == 0 else .0015, 'mane', mirror=not middle, flow=d * .7 + [0, .1, -.8])
     c.cone((0, 1.275, 1.17), (0, 1.12, 1.10), .070, .010, 'jaw', .045, 'beard')
     c.cone((.055, 1.285, 1.14), (.085, 1.155, 1.05), .058, .010, 'jaw', .045, 'beard', mirror=True)
     c.grow(('head', 'brow', 'bridge', 'muzzle', 'jaw', 'nose', 'slot', 'mane', 'ear', 'inner', 'beard'), [b for b in c.bones if b == 'jaw' or b.startswith('ear')], (0, .94, .96), 1.16)

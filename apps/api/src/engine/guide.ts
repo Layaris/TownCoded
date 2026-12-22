@@ -240,6 +240,9 @@ export abstract class EngineGuide extends EngineAbyss {
         return state.tried?.walk && !this.everPlayed(a.id) ? {} : null;
       case 'sky':
         return state.tried?.walk && !this.everClimbed(a.id) ? {} : null;
+      // Hard: only for who has already fought.
+      case 'abyss':
+        return state.tried?.walk && this.everFought(a.id) && !this.get(`SELECT 1 FROM abyss_runs WHERE owner_id = ?`, owner) ? {} : null;
       case 'gestures':
         return state.tried?.walk && !state.tried.gest ? {} : null;
       case 'shore':
