@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { useFrame, useLoader } from '@react-three/fiber';
+import { useEffect, useMemo } from 'react';
+import { useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { cliffs } from './cliffs';
 import { enableMeshopt } from './gltf';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { PlotView, SeasonTheme } from '@towncoded/shared';
+import type { PlotView, RingTheme, SeasonTheme, WeatherKind } from '@towncoded/shared';
 import { ISLAND_R, PLAZA_R, PLOT_HALF, PLOT_RING_R, RINGS, islandReach, onPath, plotPlacement, polar, shoreline, worldToPlotLocal } from './layout';
 import { glowTexture, seeded } from './voxel';
 import { graphicAsset } from './graphics';
@@ -14,6 +14,12 @@ import { makePaint, painted } from './painted';
 import { fieldPaint, mapLawn } from './FieldPaint';
 import { IslandFalls } from './IslandFalls';
 import { roofMaterials } from './RoofSnow';
+import { Grass } from './Grass';
+import { landMaterial } from './lawn';
+import { townLight } from './townLight';
+import { CloudBanks } from './SkyDome';
+import { skyLight } from './skyLight';
+import { useReducedMotion } from './useReducedMotion';
 
 type AssetName = 'minka' | 'tent' | 'sakura';
 type Triple = [number, number, number];
@@ -145,6 +151,7 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
 
 const terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
 const botanicalMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
+botanicalMaterial.onBeforeCompile = (shader) => townLight(shader, true);
 const leafPalette = ['#96bd83','#99bf87','#99bd86','#a3c58e','#99bf85','#9cc58b'];
 
 function colorGeometry(verts: number[], colors: number[]): THREE.BufferGeometry {
@@ -256,34 +263,12 @@ export function makeDioramaPaths(plots: PlotView[], paved: boolean, seed: string
   }
   return combinedPaint(parts);
 }
+/** The wild flowers near the shore. */
 function Meadow({ seed, season }: { seed: string; season: SeasonTheme }) {
   const geometry = useMemo(() => {
-    const rng = seeded(seed + '-meadow');
-    const palette = season === 'momiji' ? ['#9c9d62', '#aaa476'] : ['#779b70', '#8ea675', '#a2b784'];
     const positions: number[] = [];
     const colors: number[] = [];
     const color = new THREE.Color();
-    for (let i = 0; i < 190; i++) {
-      const a = rng() * Math.PI * 2;
-      const d = 14 + rng() * 3.65;
-      const x = Math.cos(a) * d;
-      const z = Math.sin(a) * d;
-      // Keep the occupied lots, benches and the base of the falls clear.
-      if (Math.abs(a - .99) < .24 || Math.abs(a - 3.06) < .22) continue;
-      for (let blade = 0; blade < 3; blade++) {
-        const dx = (rng() - .5) * .12;
-        const dz = (rng() - .5) * .12;
-        const h = .075 + rng() * .09;
-        const tilt = rng() * Math.PI * 2;
-        const span = .027 + rng() * .012;
-        positions.push(x + dx - Math.cos(tilt) * span, .005, z + dz - Math.sin(tilt) * span,
-          x + dx + Math.cos(tilt) * span, .005, z + dz + Math.sin(tilt) * span,
-          x + dx + Math.sin(tilt) * .035, h, z + dz + Math.cos(tilt) * .03);
-        color.set(palette[Math.floor(rng() * palette.length)]!);
-        for (let vertex = 0; vertex < 3; vertex++) colors.push(color.r, color.g, color.b);
-      }
-    }
-
     const blooms = seeded(seed + '-blooms');
     const petals = {
       sakura: ['#f4adc2', '#f7d7d9', '#e685a6'],
@@ -363,14 +348,17 @@ function PlazaLights({ night }: { night: number }) {
   );
 }
 
-export function DioramaLand({ plots, paved, season, seed, night, rings = 0, winter = false, lite = false }: {
-  plots: PlotView[]; paved: boolean; season: SeasonTheme; seed: string; night: number; rings?: number; winter?: boolean; lite?: boolean;
+export function DioramaLand({ works, themes, hour, weather, plots, paved, season, seed, night, rings = 0, winter = false, lite = false }: {
+  plots: PlotView[]; paved: boolean; season: SeasonTheme; seed: string; night: number; rings?: number; winter?: boolean; lite?: boolean; hour: number; weather?: WeatherKind;
+  works: readonly string[]; themes?: (RingTheme | null)[];
 }) {
   // The little sky islets float beyond the rings of land.
   const out = islandReach(rings) / ISLAND_R;
   const bank = useMemo(() => shoreline(ISLAND_R, seeded(seed)), [seed]);
   const outerRing = RINGS[Math.min(RINGS.length, rings) - 1];
   const surface = winter ? 'yuki' : season;
+  const still = useReducedMotion();
+  const light = useMemo(() => skyLight(hour, weather && { kind: weather }), [hour, weather]);
   const land = useMemo(() => {
     const geometry = makeLand(seed, ISLAND_R, 9.7, surface);
     mapLawn(geometry);
@@ -378,24 +366,26 @@ export function DioramaLand({ plots, paved, season, seed, night, rings = 0, wint
   }, [seed, surface]);
   const paint = useMemo(() => fieldPaint(seed, surface, plots, paved, lite), [seed, surface, plots, paved, lite]);
   useEffect(() => () => paint.dispose(), [paint]);
+  const ground = useMemo(() => landMaterial(paint, surface === 'yuki'), [paint, surface]);
+  useEffect(() => () => ground.dispose(), [ground]);
   const paths = useMemo(() => makeDioramaPaths(plots, paved, seed),[seed,paved,plots]);
   useEffect(() => () => land.dispose(), [land]);
   useEffect(() => () => paths.dispose(), [paths]);
   return (
     <group name="Diorama Hanabira">
-      <mesh name="Scogliera e prato" geometry={land} receiveShadow>
-        <meshStandardMaterial map={paint} vertexColors roughness={.94}/>
+      <mesh name="Scogliera e prato" geometry={land} material={ground} receiveShadow>
       </mesh>
       <mesh name="Sentieri e pietre dei lotti" geometry={paths} material={botanicalMaterial} receiveShadow />
       <PlazaLights night={night} />
+      <Grass seed={seed} season={surface} plots={plots} works={works} rings={rings} themes={themes} paint={paint} lite={lite} still={still} />
       {surface !== 'yuki' && <Meadow seed={seed} season={surface} />}
       <IslandFalls angle={.57} radius={outerRing ? outerRing.outer - .4 : fallsRadius(.57, bank)}
-        base={outerRing?.y ?? 0} seed={seed} night={night} winter={surface === 'yuki'} />
+        base={outerRing?.y ?? 0} light={light} seed={seed} night={night} winter={surface === 'yuki'} />
       <IslandFalls angle={3.98} radius={outerRing ? outerRing.outer - .4 : fallsRadius(3.98, bank)}
-        base={outerRing?.y ?? 0} seed={seed + '-seconda'} night={night} winter={surface === 'yuki'} small />
+        base={outerRing?.y ?? 0} light={light} seed={seed + '-seconda'} night={night} winter={surface === 'yuki'} small />
       <SkyIslet seed={seed+'-a'} position={[-27*out,-4,5*out]} season={surface} />
       <SkyIslet seed={seed+'-b'} position={[7*out,2,-24*out]} season={surface} small />
-      <DioramaClouds seed={seed+'-clouds'} />
+      <CloudBanks seed={seed} light={light} night={night} spread={out} lite={lite} still={still} />
     </group>
   );
 }
@@ -407,61 +397,6 @@ function SkyIslet({ seed, position, season, small=false }:{seed:string;position:
     <group position={position} name="Isolotto di sfondo">
       <mesh geometry={rock} material={terrainMaterial} receiveShadow />
       <DioramaModel name="sakura" size={small?[1.8,2,1.7]:[3.0,3.1,2.8]} position={[.19,0,.15]} seasonalTint={season==='yuki'?'#e6eaf0':season==='momiji'?'#d78b67':undefined}/>
-    </group>
-  );
-}
-
-// Layer soft white lobes into one reusable texture. Each bank renders as a single sprite.
-function makeCloudTexture(seed: string) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d')!;
-  const random = seeded(seed);
-  for (let i = 0; i < 9; i++) {
-    const x = 42 + i * 21.5;
-    const y = 80 - Math.sin(i * Math.PI / 8) * (20 + random() * 15);
-    const radius = 22 + random() * 17;
-    const lobe = ctx.createRadialGradient(x, y, radius * .16, x, y, radius);
-    lobe.addColorStop(0, 'rgba(255,255,255,.93)');
-    lobe.addColorStop(.55, 'rgba(255,255,255,.62)');
-    lobe.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = lobe;
-    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-  }
-  return new THREE.CanvasTexture(canvas);
-}
-
-const CLOUD_BANKS = [
-  [-24, -6, 16, 16], [20, -7, 19, 17], [-16, -10, 25, 18], [24, -3, 3, 14],
-  [-29, -4, -9, 15], [16, -3, -29, 16], [2, -11, 28, 17], [31, -8, 13, 15],
-  [-28, -16, 22, 23], [8, -18, 32, 25], [32, -15, -7, 22],
-] as const;
-
-function DioramaClouds({ seed }: { seed: string }) {
-  const layer = useRef<THREE.Group>(null);
-  const elapsed = useRef(0);
-  const texture = useMemo(() => makeCloudTexture(seed), [seed]);
-  const reducedMotion = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)'), []);
-  useEffect(() => () => texture.dispose(), [texture]);
-
-  useFrame((_, delta) => {
-    if (reducedMotion.matches || !layer.current) return;
-    elapsed.current += Math.min(delta, .1);
-    layer.current.children.forEach((cloud, i) => {
-      const [x, y, z] = CLOUD_BANKS[i]!;
-      const phase = elapsed.current * (.12 + (i % 3) * .024) + i * 1.7;
-      cloud.position.set(x + Math.sin(phase) * 4.6, y + Math.sin(phase * .5) * .35, z + Math.cos(phase) * 1.3);
-    });
-  });
-
-  return (
-    <group ref={layer} name="Nuvole in movimento">
-      {CLOUD_BANKS.map(([x, y, z, width], i) => (
-        <sprite key={i} position={[x, y, z]} scale={[width, width * .44, 1]} raycast={() => {}}>
-          <spriteMaterial map={texture} color="#ffffff" transparent opacity={i < 8 ? .76 : .57} depthWrite={false} fog={false} toneMapped={false} />
-        </sprite>
-      ))}
     </group>
   );
 }

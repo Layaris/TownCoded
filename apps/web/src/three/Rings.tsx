@@ -12,6 +12,7 @@ import type { Part } from './voxel';
 import { Vox } from './Vox';
 import { Landmark } from './Landmarks';
 import { LanternPool } from './MachiyaLight';
+import { ringLawnMaterial } from './lawn';
 import { ringLandMaterial } from './ringLand';
 import { ThemedRing } from './RingThemes';
 
@@ -44,8 +45,9 @@ function RingFallback({ ring, season }: { ring: number; season: SeasonTheme | Ri
   );
 }
 
-function RingModel({ url, winter, theme, ring }: { url: string; winter: boolean; theme: RingTheme | null; ring: number }) {
+function RingModel({ url, season, theme, ring }: { url: string; season: SeasonTheme; theme: RingTheme | null; ring: number }) {
   const { scene } = useLoader(GLTFLoader, url, enableMeshopt);
+  const winter = season === 'yuki';
   const model = useMemo(() => {
     const object = painted(scene, { key: `ring|${winter}`, layer: () => winter ? 'roof' : 'paint' }).clone(true);
     const snowy: THREE.Material[] = [];
@@ -56,12 +58,15 @@ function RingModel({ url, winter, theme, ring }: { url: string; winter: boolean;
       return { object, snowy };
     }
     object.traverse(part => {
-      if (!(part instanceof THREE.Mesh) || part.userData.layer !== 'roof') return;
-      part.material = makePaint({ side: (part.material as THREE.Material).side, snow: true });
+      if (!(part instanceof THREE.Mesh)) return;
+      const { side } = part.material as THREE.Material;
+      if (part.userData.layer === 'roof') part.material = makePaint({ side, snow: true });
+      else if (!winter) part.material = ringLawnMaterial(season, side);
+      else return;
       snowy.push(part.material as THREE.Material);
     });
     return { object, snowy };
-  }, [scene, winter, theme, ring]);
+  }, [scene, winter, season, theme, ring]);
   useEffect(() => () => model.snowy.forEach(material => material.dispose()), [model]);
   return <primitive object={model.object} dispose={null} />;
 }
@@ -119,7 +124,7 @@ export function RingLands({ rings, themes, island, season, night, lite }: {
         const url = detailedGraphics ? graphicAsset(`ambiente/island_ring_${ring + 2}`) : undefined;
         return url ? (
           <GraphicAsset key={ring} fallback={fallback}>
-            <RingModel url={url} winter={season === 'yuki'} theme={theme} ring={ring} />
+            <RingModel url={url} season={season} theme={theme} ring={ring} />
           </GraphicAsset>
         ) : (
           <group key={ring}>{fallback}</group>

@@ -63,3 +63,5 @@ The **training partner** is built: the Tengu Master (`docs/STATUS.md`). Not buil
 
 - The earlier ideas from the 2026-11-24 chat (not recorded here; ask the owner before reusing
   anything from docs/EXPANSIONS.md "Ideas for future expansions").
+- Light, circles, sparks or extra speed around the spirits whose AI is at work (tried and removed on 2026-12-22: they hid auras
+  and clothes that players had bought).

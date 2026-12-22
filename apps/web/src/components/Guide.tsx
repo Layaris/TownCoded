@@ -10,7 +10,7 @@ import './guide.css';
 export type Place = 'fish' | 'garden' | 'omikuji' | 'order' | 'wishlist' | 'coast' | 'path' | 'shop' | 'plot' | 'forge' | 'stable' | 'greet' | 'tour' | 'walk' | 'clans' | 'ring';
 const TIP_PLACE: Record<string, Place> = {
   home: 'shop', tour: 'tour', path: 'path', storage: 'plot', forge: 'forge', place: 'plot', omikuji: 'omikuji', greet: 'greet', garden: 'garden', fish: 'fish',
-  pet: 'plot', order: 'order', capsule: 'plot', slide: 'walk', fight: 'walk', master: 'walk', isle: 'walk', sky: 'walk', gestures: 'walk', shore: 'walk', along: 'walk', light: 'walk', mount: 'shop', saddle: 'stable', clan: 'clans', wishlist: 'wishlist', ring: 'ring',
+  pet: 'plot', order: 'order', capsule: 'plot', slide: 'walk', fight: 'walk', master: 'walk', isle: 'walk', sky: 'walk', gestures: 'walk', shore: 'walk', along: 'walk', mount: 'shop', saddle: 'stable', clan: 'clans', wishlist: 'wishlist', ring: 'ring',
 };
 const SURPRISE_PLACE: Record<Surprise, Place> = {
   omikuji: 'omikuji', expedition: 'plot', order: 'order', capsule: 'plot', social: 'greet', cook: 'coast', pets: 'plot',
