@@ -12,8 +12,9 @@ import { Charm, Cloud, Gadget, Shoe } from './StrollGear';
 import { footfall } from '../sfx';
 import { onPath } from './layout';
 import { HOVER, hearing, walkers } from './walkers';
-import { acts, clock as fightClock, inTheWay, seats } from './fights';
-import { fightPose, memory } from './fightPose';
+import { acts, clock as fightClock, inTheWay, seats, useStyle } from './fights';
+import { fightPose, holdReady, memory } from './fightPose';
+import { Weapon } from './Weapons';
 import { rise, shapeOf, useRole } from './playground';
 import { Disguise, HeadSign } from './PlaygroundFx';
 import { hatModel, isleMaterial } from './isleShapes';
@@ -110,6 +111,10 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
   const legR = useRef<THREE.Group>(null);
   const armL = useRef<THREE.Group>(null);
   const armR = useRef<THREE.Group>(null);
+  const holdL = useRef<THREE.Group>(null);
+  const holdR = useRef<THREE.Group>(null);
+  const style = useStyle(agent.handle) ?? 'fists';
+  const isArmed = style !== 'fists';
   const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, air: false, low: 0, lean: 0, sliding: false, hover: 0, spin: 0, aside: 1, flapping: false, gliding: false, nextWander: 0, phase: Math.random() * 10, init: false, fight: memory() });
 
   const look = agent.look;
@@ -350,9 +355,10 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       armR.current.rotation.set(-2.3, 0, 1);
       legL.current.rotation.x = -.9;
       legR.current.rotation.x = .5;
-    } else if (!act || !fightPose({ b, armL: armL.current, armR: armR.current, legL: legL.current, legR: legR.current }, act, fightClock.t - act.at, t, s.fight)) {
+    } else if (!act || !fightPose({ b, armL: armL.current, armR: armR.current, legL: legL.current, legR: legR.current, holdL: holdL.current, holdR: holdR.current }, act, fightClock.t - act.at, t, s.fight, style)) {
       s.fight.act = null;
       s.fight.now = [];
+      if (isArmed && s.lean < 0.3) holdReady({ b, armL: armL.current, armR: armR.current, legL: legL.current, legR: legR.current, holdL: holdL.current, holdR: holdR.current }, style, t);
     }
   });
 
@@ -376,10 +382,12 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       </group>
       <group ref={armL} position={[-3.3 * V, shoulder, 0]}>
         <Vox model={`arm:${agent.outfit}:${skin}`} parts={() => characterArm(agent.outfit, skin)} />
+        {isArmed && <group position={[0, -3.6 * V, 0]}><Weapon style={style} left hold={holdL} /></group>}
       </group>
       <group ref={armR} position={[3.3 * V, shoulder, 0]}>
         <Vox model={`arm:${agent.outfit}:${skin}`} parts={() => characterArm(agent.outfit, skin)} />
-        {agent.accessory && <Vox model={`acc:${agent.accessory}`} parts={() => accessoryParts(agent.accessory)} />}
+        {isArmed && <group position={[0, -3.6 * V, 0]}><Weapon style={style} hold={holdR} /></group>}
+        {agent.accessory && !isArmed && <Vox model={`acc:${agent.accessory}`} parts={() => accessoryParts(agent.accessory)} />}
       </group>
     </>
   );
@@ -420,11 +428,11 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       <group ref={body}>
         {detailedGraphics ? (
           <GraphicAsset key={lookKey + '|' + agent.accessory} fallback={legacyRig}>
-            <OfudaRig expression={pose && pose !== 'idle' ? pose : sleeping ? 'sleep' : emote} walking={walking} agent={agent} armL={armL} armR={armR} legL={legL} legR={legR} castShadow={!contactShadow} />
+            <OfudaRig expression={pose && pose !== 'idle' ? pose : sleeping ? 'sleep' : emote} walking={walking} agent={agent} armL={armL} armR={armR} legL={legL} legR={legR} style={style} holdL={holdL} holdR={holdR} castShadow={!contactShadow} />
           </GraphicAsset>
         ) : legacyRig}
         {sign && !sleeping && <HeadSign key={sign} kind={sign} y={(sign === 'oni' ? 2.32 : 1.93) + tall} />}
-        <Gadget id={agent.gadget} open={umbrella} closed={furled} preview={preview} />
+        {!isArmed && <Gadget id={agent.gadget} open={umbrella} closed={furled} preview={preview} />}
       </group>
 
       <Cloud id={agent.mount} group={cloud} />

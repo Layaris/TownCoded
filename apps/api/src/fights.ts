@@ -18,7 +18,8 @@ export interface HallDoors {
   toOwner(ownerId: number, message: unknown): void;
   /** To everyone looking at an island. */
   toIsland(island: number, message: FightMessage): void;
-  won(winnerOwner: number, loserOwner: number): void;
+  /** `left`: the loser went away before the end. */
+  won(winnerOwner: number, loserOwner: number, left: boolean): void;
   /** Already on their feet on the island. */
   walking(ownerId: number): boolean;
 }
@@ -136,7 +137,7 @@ export class FightHall {
     l.fight.tick(now);
     if (l.fight.phase !== 'over' || !this.live.delete(l.fight.id)) return;
     const w = l.fight.end?.winner;
-    if (w != null) this.doors.won(l.owners[w], l.owners[w ? 0 : 1]);
+    if (w != null) this.doors.won(l.owners[w], l.owners[w ? 0 : 1], l.fight.end?.how === 'left');
   }
 
   /** For a page that has just opened: the duels of its island. */

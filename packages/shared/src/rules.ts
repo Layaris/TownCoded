@@ -55,6 +55,8 @@ export const RULES = {
     airMs: 1150, fallen: -1.3,
     /** Duels between the same two players that count for the ranking, per day; how many weeks are kept. */
     countedPerDay: 3, keepWeeks: 6, board: 10,
+    /** Experience of a counted duel (whoever leaves takes none), and what each level needs. A level brings a style. */
+    growth: { win: 30, lose: 15, levels: [0, 40, 160, 400, 800] },
   },
   /**
    * The games played on foot on the island: tag, hide and seek, king of the hill and the ghost, plus what spirits throw

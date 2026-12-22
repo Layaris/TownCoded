@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { type FightStyle } from '@towncoded/shared';
 
 /**
  * Sound effects made in the browser with WebAudio (no files, nothing downloaded), separate from the ambient music.
@@ -177,12 +178,13 @@ export function footfall(kind: 'step' | 'jump' | 'land' | 'slide' | 'flap', ston
 }
 
 /** The sounds of a duel, made on the spot like all the others. */
-export function fightSound(kind: 'swing' | 'kick' | 'hit' | 'smash' | 'block' | 'parry' | 'break' | 'charge' | 'strike' | 'special' | 'fall' | 'ko' | 'gong', near = 1): void {
+export function fightSound(kind: 'swing' | 'kick' | 'hit' | 'smash' | 'block' | 'parry' | 'break' | 'charge' | 'strike' | 'fall' | 'ko' | 'gong', near = 1, arm: FightStyle = 'fists'): void {
   if (near < 0.05 || !sfxOn()) return;
   const a = audio();
   if (!a) return;
   const t = a.currentTime + 0.005;
   const v = 0.92 + Math.random() * 0.16;
+  if (arm !== 'fists' && weaponSound(a, arm, kind, t, v, near)) return;
   switch (kind) {
     case 'swing':
       return noise(a, t, 0.13, 0.16 * near, 900 * v, 3200);
@@ -211,12 +213,6 @@ export function fightSound(kind: 'swing' | 'kick' | 'hit' | 'smash' | 'block' | 
     case 'strike':
       noise(a, t, 0.34, 0.3 * near, 400, 2400);
       return tone(a, 90, t + 0.1, 0.36, 0.26 * near, 'sine', 42);
-    case 'special':
-      tone(a, 98, t, 0.72, 0.15 * near, 'sawtooth', 392);
-      tone(a, 587, t, 0.62, 0.08 * near, 'sine', 1175);
-      noise(a, t + 0.1, 0.6, 0.16 * near, 300, 4200);
-      tone(a, 74, t + 0.7, 0.95, 0.4 * near, 'sine', 30);
-      return noise(a, t + 0.7, 0.8, 0.36 * near, 3000, 120);
     case 'fall':
       tone(a, 880, t, 1.25, 0.12 * near, 'sine', 110);
       tone(a, 60, t + 0.12, 1, 0.34 * near, 'sine', 28);
@@ -226,6 +222,181 @@ export function fightSound(kind: 'swing' | 'kick' | 'hit' | 'smash' | 'block' | 
       tone(a, 147, t, 1.9, 0.2 * near, 'sine', 139);
       tone(a, 221, t, 1.4, 0.09 * near, 'triangle', 208);
       return noise(a, t, 0.18, 0.12 * near, 1800, 400);
+  }
+}
+
+/** A struck bell: a few tones that are not quite in tune with each other, dying at different speeds. */
+function bell(a: AudioContext, freq: number, at: number, dur: number, gain: number) {
+  tone(a, freq, at, dur, gain, 'sine');
+  tone(a, freq * 2.76, at, dur * 0.55, gain * 0.42, 'sine');
+  tone(a, freq * 5.4, at, dur * 0.24, gain * 0.2, 'sine');
+}
+/** A plucked string. */
+const pluck = (a: AudioContext, freq: number, at: number, gain: number) => {
+  tone(a, freq, at, 0.75, gain, 'triangle');
+  tone(a, freq * 2, at, 0.2, gain * 0.35, 'sawtooth');
+};
+/** Beads knocking on each other. */
+const rattle = (a: AudioContext, at: number, n: number, gap: number, gain: number) => {
+  for (let i = 0; i < n; i++) tone(a, 1500 + Math.random() * 1300, at + i * gap * (0.8 + Math.random() * 0.4), 0.035, gain, 'triangle', 900);
+};
+
+/** What a weapon says instead of a bare hand. False: nothing of its own, the usual sound will do. */
+function weaponSound(a: AudioContext, arm: Exclude<FightStyle, 'fists'>, kind: string, t: number, v: number, near: number): boolean {
+  if (arm === 'bokken') {
+    if (kind === 'swing') noise(a, t, 0.16, 0.24 * near, 420 * v, 1500);
+    else if (kind === 'kick') {
+      noise(a, t, 0.13, 0.22 * near, 420, 1500 * v);
+      noise(a, t + 0.12, 0.2, 0.26 * near, 500, 2100 * v);
+    } else if (kind === 'hit' || kind === 'smash') {
+      // Hard wood: a dry knock, with a thud under the heavy ones.
+      const big = kind === 'smash';
+      tone(a, 760 * v, t, 0.07, 0.3 * near, 'triangle', 520);
+      tone(a, 1310 * v, t, 0.045, 0.16 * near, 'square', 900);
+      noise(a, t, 0.05, 0.3 * near, 3400, 1200);
+      if (big) {
+        tone(a, 115 * v, t, 0.36, 0.38 * near, 'sine', 36);
+        tone(a, 540 * v, t + 0.06, 0.1, 0.16 * near, 'triangle', 380);
+      }
+    } else if (kind === 'strike') {
+      noise(a, t, 0.13, 0.12 * near, 300, 700);
+      noise(a, t + 0.09, 0.32, 0.38 * near, 2600, 320);
+      tone(a, 85, t + 0.12, 0.4, 0.28 * near, 'sine', 36);
+    } else return false;
+    return true;
+  }
+  if (arm === 'fan') {
+    if (kind === 'swing' || kind === 'kick') {
+      // Silk paper flapping open, then its breath.
+      const n = kind === 'kick' ? 7 : 3;
+      for (let i = 0; i < n; i++) noise(a, t + i * 0.034, 0.03, 0.17 * near, 3600 * v, 5200);
+      noise(a, t + 0.05, kind === 'kick' ? 0.42 : 0.2, 0.13 * near, 900, 2800 * v);
+    } else if (kind === 'hit' || kind === 'smash') {
+      noise(a, t, 0.045, 0.42 * near, 4600 * v, 2200);
+      tone(a, 420 * v, t, 0.06, 0.16 * near, 'triangle', 230);
+      if (kind === 'smash') {
+        noise(a, t + 0.03, 0.55, 0.26 * near, 700, 3000);
+        tone(a, 130 * v, t, 0.3, 0.28 * near, 'sine', 44);
+      }
+    } else if (kind === 'strike') {
+      for (let i = 0; i < 4; i++) noise(a, t + i * 0.028, 0.026, 0.2 * near, 4000, 5600);
+      noise(a, t + 0.06, 0.8, 0.34 * near, 260, 1700);
+      noise(a, t + 0.22, 0.7, 0.2 * near, 900, 3600);
+    } else return false;
+    return true;
+  }
+  if (arm === 'spear') {
+    if (kind === 'swing') noise(a, t, 0.1, 0.24 * near, 2200 * v, 6200);
+    else if (kind === 'kick') {
+      noise(a, t, 0.36, 0.26 * near, 380, 1900 * v);
+      tone(a, 150 * v, t, 0.3, 0.08 * near, 'triangle', 330);
+    } else if (kind === 'hit' || kind === 'smash') {
+      // Steel.
+      tone(a, 2380 * v, t, 0.32, 0.12 * near, 'sine');
+      tone(a, 3710 * v, t, 0.2, 0.07 * near, 'sine');
+      noise(a, t, 0.06, 0.3 * near, 5200, 1800);
+      tone(a, 190 * v, t, 0.1, 0.22 * near, 'triangle', 80);
+      if (kind === 'smash') tone(a, 105 * v, t, 0.36, 0.36 * near, 'sine', 36);
+    } else if (kind === 'strike') {
+      tone(a, 1400, t, 0.5, 0.08 * near, 'sine', 2900);
+      noise(a, t + 0.06, 0.24, 0.4 * near, 900, 7000);
+      tone(a, 92, t + 0.11, 0.34, 0.26 * near, 'sine', 40);
+    } else return false;
+    return true;
+  }
+  if (kind === 'swing') {
+    rattle(a, t, 5, 0.022, 0.1 * near);
+    noise(a, t, 0.14, 0.11 * near, 800 * v, 2400);
+  } else if (kind === 'kick') {
+    rattle(a, t, 12, 0.026, 0.1 * near);
+    noise(a, t, 0.3, 0.15 * near, 600, 2300);
+  } else if (kind === 'hit' || kind === 'smash') {
+    rattle(a, t, kind === 'smash' ? 7 : 3, 0.018, 0.16 * near);
+    bell(a, kind === 'smash' ? 392 : 784 * v, t, kind === 'smash' ? 1.3 : 0.45, 0.14 * near);
+    tone(a, 150 * v, t, 0.14, 0.24 * near, 'triangle', 60);
+  } else if (kind === 'strike') {
+    bell(a, 294, t + 0.08, 1.8, 0.22 * near);
+    rattle(a, t, 8, 0.03, 0.1 * near);
+    noise(a, t + 0.08, 0.5, 0.18 * near, 500, 2600);
+  } else return false;
+  return true;
+}
+
+export type SpecialVoice = 'ofuda' | 'petals' | 'fireflies' | 'foxfire' | 'sun' | 'thunder' | 'rift' | 'dragon' | 'will';
+/** The special move, a voice for every aura: it gathers for 0.7 s, then it lands. */
+export function specialSound(voice: SpecialVoice, near = 1): void {
+  if (near < 0.05 || !sfxOn()) return;
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.005, hit = t + 0.7;
+  const g = near;
+  /** The blow under all of them, more or less heavy. */
+  const boom = (k: number, dur = 0.95) => {
+    tone(a, 78, hit, dur, 0.4 * k * g, 'sine', 30);
+    noise(a, hit, dur * 0.75, 0.3 * k * g, 2600, 120);
+  };
+  switch (voice) {
+    case 'ofuda':
+      // Paper seals taking off, then two wooden clappers.
+      for (let i = 0; i < 11; i++) noise(a, t + i * 0.055, 0.045, (0.08 + i * 0.012) * g, 3000 + i * 220, 5600);
+      tone(a, 1180, hit - 0.12, 0.09, 0.2 * g, 'triangle', 980);
+      tone(a, 1180, hit, 0.14, 0.26 * g, 'triangle', 940);
+      return boom(0.9);
+    case 'petals':
+      // A koto running up, wind through the branches.
+      [293.7, 330, 440, 493.9, 587.3, 660, 880].forEach((f, i) => pluck(a, f, t + i * 0.085, 0.12 * g));
+      noise(a, t, 1.7, 0.13 * g, 500, 2400);
+      [1174.7, 880, 660].forEach((f, i) => pluck(a, f, hit + 0.04 + i * 0.13, 0.1 * g));
+      return boom(0.55, 0.7);
+    case 'fireflies':
+      for (let i = 0; i < 26; i++) tone(a, [1175, 1319, 1568, 1760, 2093, 2637][i % 6]! * (i % 4 ? 1 : 1.5), t + i * 0.032 + Math.random() * 0.03, 0.16, 0.055 * g, 'sine');
+      for (let i = 0; i < 14; i++) tone(a, 2637 - i * 105, hit + i * 0.045, 0.22, 0.06 * g, 'sine');
+      tone(a, 392, t, 0.75, 0.07 * g, 'triangle', 1175);
+      return boom(0.5, 0.7);
+    case 'foxfire':
+      // A fox crying far away, nine flames catching one after the other.
+      tone(a, 620, t, 0.42, 0.11 * g, 'sine', 1240);
+      tone(a, 1240, t + 0.4, 0.34, 0.1 * g, 'sine', 700);
+      for (let i = 0; i < 9; i++) noise(a, t + 0.06 + i * 0.068, 0.12, 0.14 * g, 480 + i * 60, 1500 + i * 120);
+      noise(a, hit, 1.1, 0.3 * g, 900, 260);
+      tone(a, 233, hit, 0.9, 0.12 * g, 'triangle', 116);
+      return boom(0.65);
+    case 'sun':
+      [196, 294, 392, 587].forEach((f, i) => tone(a, f, t + i * 0.12, 1.5 - i * 0.12, 0.085 * g, 'triangle', f * 1.004));
+      noise(a, t + 0.15, 0.55, 0.1 * g, 2000, 7000);
+      bell(a, 196, hit, 2.2, 0.26 * g);
+      bell(a, 294, hit + 0.03, 1.8, 0.14 * g);
+      return boom(0.8);
+    case 'thunder':
+      for (let i = 0; i < 12; i++) noise(a, t + i * 0.055 + Math.random() * 0.03, 0.02, 0.26 * g, 6000, 2600);
+      tone(a, 60, t, 0.7, 0.12 * g, 'sawtooth', 118);
+      noise(a, hit, 0.09, 0.6 * g, 7000, 2400);
+      noise(a, hit + 0.05, 0.25, 0.44 * g, 3000, 500);
+      noise(a, hit + 0.2, 1.7, 0.34 * g, 420, 90);
+      return tone(a, 62, hit, 1.6, 0.4 * g, 'sine', 26);
+    case 'rift':
+      // Something tearing: metal dragged down, then the cut.
+      tone(a, 1900, t, 0.62, 0.06 * g, 'sawtooth', 240);
+      tone(a, 1430, t + 0.04, 0.58, 0.05 * g, 'square', 180);
+      noise(a, hit - 0.05, 0.13, 0.5 * g, 1200, 8000);
+      noise(a, hit + 0.1, 0.7, 0.24 * g, 3600, 240);
+      tone(a, 233, hit, 0.6, 0.13 * g, 'sawtooth', 58);
+      return boom(1);
+    case 'dragon':
+      // The sea drawing back, a long low roar, the wave.
+      noise(a, t, 0.7, 0.2 * g, 1800, 260);
+      tone(a, 74, t + 0.1, 1.5, 0.15 * g, 'sawtooth', 132);
+      tone(a, 79, t + 0.1, 1.5, 0.12 * g, 'sawtooth', 121);
+      noise(a, hit, 1.5, 0.42 * g, 340, 1900);
+      for (let i = 0; i < 7; i++) tone(a, 500 + Math.random() * 700, hit + 0.35 + i * 0.1, 0.09, 0.05 * g, 'sine', 1500);
+      return boom(0.8, 1.2);
+    case 'will':
+      // A weight coming down: the air is sucked in, then everything sinks.
+      [110, 116.5, 164.8].forEach((f) => tone(a, f, t, 1.9, 0.075 * g, 'sawtooth', f / 2));
+      noise(a, t, 0.68, 0.24 * g, 160, 3200);
+      tone(a, 1480, hit, 1.1, 0.05 * g, 'sine', 1397);
+      tone(a, 98, hit, 1.8, 0.5 * g, 'sine', 22);
+      return noise(a, hit, 1.2, 0.36 * g, 900, 70);
   }
 }
 

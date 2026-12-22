@@ -14,7 +14,7 @@ function game(kind: IsleGameKind, names = ['a', 'b'], opts: { night?: boolean; s
   let now = 1_000_000;
   const said: { g: GameView; e?: GameEvent }[] = [];
   const g = new IsleGame(7, kind, 1, 0, !!opts.night, now, (view, e) => said.push({ g: view, e }), () => 0);
-  names.forEach((n) => g.join({ handle: n, name: n, aura: null }, true, now));
+  names.forEach((n) => g.join({ handle: n, name: n, aura: null, style: 'fists' as const }, true, now));
   /** Where each one stands; repeated while time passes, as pages do. */
   const at = new Map<string, [number, number]>(names.map((n, i) => [n, [i * 5, 8]]));
   const step = (n: string, move?: number) => {
@@ -152,7 +152,7 @@ describe('Games on foot', () => {
     const t = game('ghost', ['a']);
     expect(t.view()).toMatchObject({ phase: 'go', ghost: { veils: R.ghost.veils } });
     // Somebody comes later: the hunt is open to all.
-    t.g.join({ handle: 'late', name: 'late', aura: null }, true, t.now());
+    t.g.join({ handle: 'late', name: 'late', aura: null, style: 'fists' as const }, true, t.now());
     for (let i = 0; i < R.ghost.veils; i++) {
       const w = t.view().ghost!;
       t.at.set('a', [w.x, w.z]);
@@ -216,7 +216,7 @@ describe('The playground of an island', () => {
     const island: any[] = [];
     const owners: { o: number; m: any }[] = [];
     const walking = new Set<number>();
-    const people: Contender[] = [1, 2, 3].map((n) => ({ ownerId: n, handle: `p${n}`, name: `P${n}`, aura: null, island: 1, rings: 0 }));
+    const people: Contender[] = [1, 2, 3].map((n) => ({ ownerId: n, handle: `p${n}`, name: `P${n}`, aura: null, style: 'fists' as const, island: 1, rings: 0 }));
     const paid: any[] = [];
     const g = new Playground({
       now: () => now,

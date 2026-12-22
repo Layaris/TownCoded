@@ -180,7 +180,7 @@ export class IsleGame {
       night: this.night,
       phase: this.phase,
       left: Math.max(0, this.until - now),
-      who: this.who.map((p, i) => ({ handle: p.handle, name: p.name, aura: p.aura, out: p.out, shape: p.shape, score: seconds && !(this.kind === 'hide' && i === this.it) ? Math.round(p.score / 1000) : p.score })),
+      who: this.who.map((p, i) => ({ handle: p.handle, name: p.name, aura: p.aura, style: p.style, out: p.out, shape: p.shape, score: seconds && !(this.kind === 'hide' && i === this.it) ? Math.round(p.score / 1000) : p.score })),
       it: this.it,
       hill: this.hill,
       ki: this.kind === 'hill' ? this.who.map((p) => Math.floor(p.ki)) : [],

@@ -155,7 +155,8 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Crouch (C, no falling off edges) and slide (Shift, 3 s cooldown)
 
 - [x] Duels between players in real time: moves, special per aura, spectators, weekly ranking
-- [ ] Duels, later: skill upgrades over time (the owner chooses among PROPOSALS.md), then maybe bets, tournaments, teams
+- [x] Fighting styles: experience and levels from duels, four weapons with their own moves, trails and sounds, a sound per aura
+- [ ] Duels, later: maybe bets, tournaments, teams
 
 Approved by the owner on 2026-12-22, to build next in a separate piece of work (graphics by us first, GPT may redo them):
 

@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { ACTIONS, RULES, readStep, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
+import { ACTIONS, RULES, readStep, type FightGain, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import type { Env } from './env.js';
 import { FightHall } from './fights.js';
@@ -51,7 +51,15 @@ export class World extends DurableObject<Env> {
     now: () => Date.now(),
     toOwner: (o, m) => this.send(`o:${o}`, JSON.stringify(m)),
     toIsland: (i, m) => this.send(`i:${i}`, JSON.stringify(m)),
-    won: (w, l) => void this.engine.fightWon(w, l),
+    won: (w, l, left) => {
+      const before = [w, l].map((o) => this.engine.growthOf(o).xp);
+      this.engine.fightWon(w, l, left);
+      [w, l].forEach((o, i) => {
+        const now = this.engine.growthOf(o);
+        const news: FightGain = { type: 'fight_xp', ...now, gain: now.xp - before[i]! };
+        this.send(`o:${o}`, JSON.stringify(news));
+      });
+    },
     walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some((ws) => ws.deserializeAttachment() != null),
   });
   private readonly ground = new Playground({
@@ -1008,7 +1016,8 @@ export class World extends DurableObject<Env> {
           this.runFights();
           return ok(r);
         }
-        throw new GameError(400, 'bad_step', 'step must be view, ask, yes or no.');
+        if (b.step === 'style') return ok({ mine: e.wearStyle(me.ownerId, b.style) });
+        throw new GameError(400, 'bad_step', 'step must be view, ask, yes, no or style.');
       }
       // Games on foot (tag, hide and seek, king of the hill, the ghost), tokens and the token shop.
       case 'isle': {

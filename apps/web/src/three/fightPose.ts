@@ -1,5 +1,7 @@
-import type { Group } from 'three';
+import { Euler, Quaternion, type Group } from 'three';
+import { type FightStyle } from '@towncoded/shared';
 import type { Act } from './fights';
+import { armed, atRest, through, type Pose } from './stylePose';
 
 export interface Rig {
   b: Group;
@@ -7,31 +9,36 @@ export interface Rig {
   armR: Group;
   legL: Group;
   legR: Group;
-}
-type Key = readonly [at: number, value: number];
-
-/** A value that goes through these moments, easing in and out of each. */
-function through(t: number, ...keys: Key[]): number {
-  let [from] = keys;
-  for (const to of keys) {
-    if (t <= to[0]) {
-      const k = to[0] === from![0] ? 1 : Math.max(0, (t - from![0]) / (to[0] - from![0]));
-      return from![1] + (to[1] - from![1]) * k * k * (3 - 2 * k);
-    }
-    from = to;
-  }
-  return from![1];
+  /** What the hands hold, when there is something. */
+  holdL?: Group | null;
+  holdR?: Group | null;
 }
 
 /** The body as it was a moment ago, so one move flows into the next. */
 export type Memory = { act: Act | null; from: number[]; now: number[] };
 export const memory = (): Memory => ({ act: null, from: [], now: [] });
 
+const arm = new Quaternion(), aim = new Quaternion(), turn = new Euler();
+/** Points a weapon where the body wants it, whatever the arm is doing: `pitch` down, `yaw` to its left, `roll` on itself. */
+function point(hold: Group, by: Group, pitch: number, yaw: number, roll: number) {
+  arm.setFromEuler(by.rotation).invert();
+  hold.quaternion.copy(arm.multiply(aim.setFromEuler(turn.set(pitch, yaw, roll, 'YXZ'))));
+}
+/** Between a move and the next: the walk moves the legs, the weapon stays ready. */
+export function holdReady(r: Rig, style: FightStyle, wave: number): void {
+  const p = atRest(style, wave);
+  if (!p) return;
+  r.armR.rotation.set(p.ar, 0, p.sr);
+  r.armL.rotation.set(p.al, 0, p.sl);
+  if (r.holdR) point(r.holdR, r.armR, p.pr, p.yr, p.rr);
+  if (r.holdL) style === 'beads' ? r.holdL.quaternion.identity() : point(r.holdL, r.armL, p.pl, p.yl, p.rl);
+}
+
 /**
  * The body during a duel, `t` seconds after the move began: sets the joints over what walking has already done.
  * Arms: 0 hangs, -1.6 straight ahead, -3 up. Returns false when the move is over and the walk takes the body back.
  */
-export function fightPose(r: Rig, act: Act, t: number, wave: number, seen: Memory): boolean {
+export function fightPose(r: Rig, act: Act, t: number, wave: number, seen: Memory, style: FightStyle = 'fists'): boolean {
   // lean forward, twist, roll · up, ahead · arms (swing, spread) · legs
   let lean = 0, twist = 0, roll = 0, up = 0, ahead = 0;
   let al = 0, ar = 0, sl = 0, sr = 0;
@@ -149,23 +156,29 @@ export function fightPose(r: Rig, act: Act, t: number, wave: number, seen: Memor
     sl = -0.35 * k;
     ll = lr = 0;
   }
+  // Other hands, same timing: a style draws its own way of doing the move over the bare hands.
+  const own = armed(style, act, t, wave);
   if (t > long) return false;
-  const pose = [lean, twist, roll, up, ahead, al, ar, sl, sr, ll, lr];
+  const p: Pose = { ...(atRest(style, wave) ?? { pr: 0, yr: 0, rr: 0, pl: 0, yl: 0, rl: 0 }), lean, twist, roll, up, ahead, al, ar, sl, sr, ll, lr, ...own };
+  const pose = [p.lean, p.twist, p.roll, p.up, p.ahead, p.al, p.ar, p.sl, p.sr, p.ll, p.lr, p.pr, p.yr, p.rr, p.pl, p.yl, p.rl];
   if (seen.act !== act) {
     seen.act = act;
     seen.from = seen.now.length ? [...seen.now] : [];
     // A full turn just ended is the same as none.
-    if (seen.from.length) seen.from[1] = Math.atan2(Math.sin(seen.from[1]!), Math.cos(seen.from[1]!));
+    for (const i of TURNS) if (seen.from.length) seen.from[i] = Math.atan2(Math.sin(seen.from[i]!), Math.cos(seen.from[i]!));
   }
   const melt = Math.min(1, t / 0.06);
   if (seen.from.length && melt < 1) for (let i = 0; i < pose.length; i++) pose[i] = seen.from[i]! + (pose[i]! - seen.from[i]!) * melt;
   seen.now = pose;
-  [lean, twist, roll, up, ahead, al, ar, sl, sr, ll, lr] = pose as [number, number, number, number, number, number, number, number, number, number, number];
-  r.b.rotation.set(lean, twist, roll);
-  r.b.position.set(0, up, ahead);
-  r.armL.rotation.set(al, 0, sl);
-  r.armR.rotation.set(ar, 0, sr);
-  r.legL.rotation.x = ll;
-  r.legR.rotation.x = lr;
+  r.b.rotation.set(pose[0]!, pose[1]!, pose[2]!);
+  r.b.position.set(0, pose[3]!, pose[4]!);
+  r.armL.rotation.set(pose[5]!, 0, pose[7]!);
+  r.armR.rotation.set(pose[6]!, 0, pose[8]!);
+  r.legL.rotation.x = pose[9]!;
+  r.legR.rotation.x = pose[10]!;
+  if (r.holdR) point(r.holdR, r.armR, pose[11]!, pose[12]!, pose[13]!);
+  if (r.holdL) style === 'beads' ? r.holdL.quaternion.identity() : point(r.holdL, r.armL, pose[14]!, pose[15]!, pose[16]!);
   return true;
 }
+/** Angles that may go all the way round: the body and what the hands hold. */
+const TURNS = [1, 11, 12, 13, 14, 15, 16];

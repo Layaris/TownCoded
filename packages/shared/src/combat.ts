@@ -1,5 +1,6 @@
 import { landOf, treeSpots } from './ground.js';
 import { RULES } from './rules.js';
+import { type FightStyle } from './styles.js';
 import { ISLAND_SOLIDS, STROLL_MOVE, type StrollStep } from './stroll.js';
 
 /**
@@ -25,6 +26,8 @@ export interface FighterInfo {
   handle: string;
   name: string;
   aura: string | null;
+  /** What the moves look and sound like. */
+  style: FightStyle;
 }
 
 /** A command from a walking page. Null when it is not one. */
@@ -67,7 +70,7 @@ export interface Fighter extends FighterInfo, Foot {
   dodged: number;
   shove: { at: number; x: number; z: number; dx: number; dz: number; far: number; best: number } | null;
 }
-export const fighter = (i: FighterInfo, now: number): Fighter => ({ handle: i.handle, name: i.name, aura: i.aura, x: 0, y: 0, z: 0, seen: now, ki: 0, ...rested() });
+export const fighter = (i: FighterInfo, now: number): Fighter => ({ handle: i.handle, name: i.name, aura: i.aura, style: i.style, x: 0, y: 0, z: 0, seen: now, ki: 0, ...rested() });
 /** Fresh for a new round: everything but the energy, that stays. */
 export const rested = () => ({ hp: RULES.fight.hp as number, busy: 0, stunned: 0, guard: null, guardRest: 0, charge: null, chain: 0, chainAt: 0, dodged: -1e9, swift: 0, shove: null });
 

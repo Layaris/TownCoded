@@ -217,6 +217,11 @@ describe('worker basics', () => {
     await wait();
     expect(seen().at(-1).f).toMatchObject({ phase: 'over', end: { winner: 0, how: 'left' } });
     expect(((await (await act(a, { step: 'view' })).json()) as { me: unknown }).me).toMatchObject({ wins: 1, losses: 0 });
+    // Experience: the winner hears about it, whoever left takes none; a locked style stays locked.
+    expect(chatA.got.find((m) => m.type === 'fight_xp')).toMatchObject({ gain: 30, xp: 30, style: 'fists' });
+    expect(chatB.got.find((m) => m.type === 'fight_xp')).toMatchObject({ gain: 0, xp: 0 });
+    expect((await act(a, { step: 'style', style: 'bokken' })).status).toBe(409);
+    expect((await act(a, { step: 'style', style: 'fists' })).ok).toBe(true);
     for (const s of [viewer, chatA, chatB, walkA, walkB]) s.ws.close();
   });
 

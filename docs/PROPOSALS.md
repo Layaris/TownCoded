@@ -6,7 +6,9 @@ proposes them again.
 
 ## Growing as a fighter (proposed 2026-12-22)
 
-The owner wants fighters to grow over time and to choose how. Today everyone is equal in a duel.
+**Decided 2026-12-22:** the owner chose number 1, built the same day (migration 64). The other three were not chosen.
+
+The owner wants fighters to grow over time and to choose how.
 
 1. **Fighting styles** *(recommended)*: duels give experience; levels unlock new ways to do the same moves (bamboo sword,
    fan, spear, prayer beads) with their own animations and trails. Same damage for all, so skill decides.
@@ -17,7 +19,7 @@ The owner wants fighters to grow over time and to choose how. Today everyone is 
 4. **Points to spend** on health, push and speed, 10% at most, with a switch for equal duels. Not recommended: newcomers
    would lose for reasons other than skill.
 
-Also to decide: a **training partner** driven by the game, to learn the moves when nobody is online.
+Still to decide (no answer yet, do not build): a **training partner** driven by the game, to learn the moves when nobody is online.
 
 ## Familiars (proposed 2026-11-24)
 
