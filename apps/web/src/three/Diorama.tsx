@@ -13,7 +13,7 @@ import { DuskWindows, LanternPool } from './MachiyaLight';
 import { makePaint, painted } from './painted';
 import { fieldPaint, mapLawn } from './FieldPaint';
 import { IslandFalls } from './IslandFalls';
-import { roofMaterials } from './RoofSnow';
+import { roofMaterials, windowOrder } from './RoofSnow';
 import { Grass } from './Grass';
 import { landMaterial } from './lawn';
 import { townLight } from './townLight';
@@ -27,11 +27,7 @@ type MeshEvent = import('@react-three/fiber').ThreeEvent<MouseEvent>;
 
 const modelKeys = { minka: 'home_2', tent: 'home_0', sakura: 'sakura_tree' };
 const assetPath = (name: AssetName) => graphicAsset('catalogo/' + modelKeys[name])!;
-const sourceAccent = new THREE.Color('#b96654');
-const sourceEdge = new THREE.Color('#965649');
-const curtain = ['#bd6e61','#c87b69','#b7665c'].map(hex => new THREE.Color(hex));
 const ivory = new THREE.Color('#f2dfac');
-const nearColor = (a: THREE.Color,b: THREE.Color) => Math.abs(a.r-b.r)+Math.abs(a.g-b.g)+Math.abs(a.b-b.b)<.018;
 
 const prepared = new WeakMap<THREE.Group, THREE.Group>();
 
@@ -92,26 +88,14 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
   const { scene } = useLoader(GLTFLoader, assetPath(name), enableMeshopt);
   const model = useMemo(() => {
     const roof = snowy ? roofMaterials(scene) : undefined;
-    const newAccent = accent ? new THREE.Color(accent).lerp(ivory, .26) : null;
-    const newEdge = newAccent?.clone().multiplyScalar(.64);
-    const isPane = (mat: THREE.MeshStandardMaterial) => name==='minka' && mat.name.startsWith('#f5ba78');
-    const panes: THREE.Material[] = [];
     const root = painted(scene, {
-      key: ['diorama', name, accent, lit, seasonalTint, snowy].join('|'),
-      layer: mat => isPane(mat) ? 'window' : roof?.has(mat) ? 'roof' : 'paint',
-      order: mat => {
-        if (!panes.includes(mat)) panes.push(mat);
-        return panes.indexOf(mat) * 3;
-      },
+      key: ['diorama', name, seasonalTint, snowy].join('|'),
+      layer: mat => windowOrder(mat.name) !== null ? 'window' : mat.name === 'dye' ? 'accent' : roof?.has(mat) ? 'roof' : 'paint',
+      order: mat => windowOrder(mat.name) ?? 0,
       tint: mat => {
-        const base = nearColor(mat.color,sourceAccent) || (name === 'minka' && curtain.some(c => nearColor(mat.color,c)));
-        const edge = nearColor(mat.color,sourceEdge);
+        if (!seasonalTint || mat.name === 'bark' || mat.color.r <= .5) return mat;
         const colored = mat.clone();
-        if (newAccent && base) colored.color.copy(newAccent);
-        if (newEdge && edge) colored.color.copy(newEdge);
-        if (seasonalTint && mat.name !== 'bark' && mat.color.r > .5) colored.color.lerp(new THREE.Color(seasonalTint), .73);
-        if (isPane(mat)) colored.emissiveIntensity = 1;
-        else if (lit) colored.emissiveIntensity *= 1.8;
+        colored.color.lerp(new THREE.Color(seasonalTint), .73);
         return colored;
       },
     }).clone(true);
@@ -129,15 +113,17 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
       child.castShadow = true;
       child.receiveShadow = true;
       const { side } = child.material as THREE.Material;
-      if (child.userData.layer === 'window') child.material = makePaint({ side, dusk });
-      else if (child.userData.layer === 'roof') child.material = makePaint({ side, snow: true });
+      const grain = child.geometry.hasAttribute('grain');
+      if (child.userData.layer === 'window') child.material = makePaint({ grain, side, dusk });
+      else if (child.userData.layer === 'roof') child.material = makePaint({ grain, side, snow: true });
+      else if (child.userData.layer === 'accent') child.material = makePaint({ grain, side, accent: new THREE.Color(accent ?? '#b96654').lerp(ivory, .1) });
       else return;
       own.push(child.material as THREE.Material);
     });
-    return { object: scaled, own, dusk: panes.length || name === 'minka' ? dusk : null };
+    return { object: scaled, own, dusk: name === 'sakura' ? null : dusk };
     // `night` only sets the first frame of the windows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scene, size[0], size[1], size[2], accent, lit, seasonalTint, name, snowy]);
+  }, [scene, size[0], size[1], size[2], accent, seasonalTint, name, snowy]);
   useEffect(() => () => model.own.forEach(material => material.dispose()), [model]);
   return (
     <group position={position} rotation={[0,ry,0]} onClick={onClick}

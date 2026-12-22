@@ -232,9 +232,13 @@ const revisedGraphics: Readonly<Record<string, string | undefined>> = {
   'ambiente/round_tree': 'ambiente/round_tree-v3',
   'ambiente/snow_pine': 'ambiente/snow_pine-v3',
   'ambiente/maple_autumn': 'ambiente/maple_autumn-v3',
-  'catalogo/home_2': 'catalogo/home_2-v2',
-  'catalogo/home_3': 'catalogo/home_3-v3',
-  'catalogo/home_4': 'catalogo/home_4-v2',
+  'catalogo/floor_1': 'catalogo/floor_1-v2',
+  'catalogo/floor_2': 'catalogo/floor_2-v2',
+  'catalogo/home_0': 'catalogo/home_0-v2',
+  'catalogo/home_1': 'catalogo/home_1-v2',
+  'catalogo/home_2': 'catalogo/home_2-v3',
+  'catalogo/home_3': 'catalogo/home_3-v4',
+  'catalogo/home_4': 'catalogo/home_4-v3',
   'catalogo/koi_pond': 'catalogo/koi_pond-v2',
   'catalogo/stone_lantern': 'catalogo/stone_lantern-v2',
   'ambiente/home_islet': 'ambiente/home_islet-v3',
@@ -305,9 +309,9 @@ export function replacementFor(model: string) {
 const accentMaterials: Readonly<Record<string, readonly string[] | undefined>> = {
   banner: ['#8e829c'],
   sign: ['#cb8a8a'],
-  'home:1': ['kaya-dye'],
-  'home:3': ['#a7675c', '#ba5948', '#aa6658'],
-  'home:4': ['#ba5948'],
+  'home:1': ['dye'],
+  'home:3': ['dye'],
+  'home:4': ['dye'],
 };
 
 export function paletteFor(model: string) {
