@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FIGHT_STYLES, RULES, fightLevel, isMaster, other, type FightGain, type FightView, type Side } from '@towncoded/shared';
 import { useLang } from '../i18n';
 import { fightSound } from '../sfx';
-import { fightOf, hands, liveFights, myFight, onFight, press, useFights, type Live } from '../three/fights';
+import { fightOf, hands, liveFights, myFight, onFight, power, press, useFights, type Live } from '../three/fights';
 import { specialOf } from '../three/fightStyles';
 import { Growth, StyleIcon, wearStyle } from './FightStyles';
 import { PracticePrize } from './Practice';
@@ -50,7 +50,7 @@ export function FightVoice({ id }: { id: number }) {
   const say = (text: string, ms = 1100, sub?: string, tone?: string) => setShout({ id: ++serial.current, text, sub, tone, ms });
   useEffect(() => onFight(({ duel: l, e }) => {
     if (l?.f.id !== id) return;
-    if (e.k === 'hit' && e.how === 'parry') say(w.parry, 800, undefined, 'gold');
+    if (e.k === 'hit' && e.how === 'parry') say(e.shot ? w.back : w.parry, 800, undefined, 'gold');
     if (e.k === 'hit' && e.how === 'dodge') say(w.dodge, 700, undefined, 'sky');
     if (e.k === 'move' && e.m === 'special') {
       const s = specialOf(l.f.who[e.who as Side].aura);
@@ -100,6 +100,8 @@ export function FightVoice({ id }: { id: number }) {
 const PATHS = {
   hit: 'M6 13.5V8.6a1.6 1.6 0 0 1 3.2 0V6.9a1.6 1.6 0 0 1 3.2 0v.5a1.6 1.6 0 0 1 3.2 0v1a1.6 1.6 0 0 1 3.1.4v5.4c0 3.6-2.4 6-6 6h-1.6C8 20.2 6 17.6 6 13.5Zm3.2-3.6v2.6m3.2-3.4v3.4m3.2-2.9v2.9',
   guard: 'M12 3.5 19 6v5.4c0 4.3-2.8 7.4-7 9.1-4.2-1.7-7-4.8-7-9.1V6Z',
+  aura: 'M12 3c.6 3.2 4.9 5.2 4.9 10A4.9 4.9 0 0 1 12 18a4.9 4.9 0 0 1-4.9-5c0-2.1 1-3.4 1.9-4.6.4 1.3 1 1.9 1.7 2.2C10.4 7.9 10.8 5.2 12 3ZM4.5 20.5h15',
+  shot: 'M14.5 7.2a4.8 4.8 0 1 1 0 9.6 4.8 4.8 0 0 1 0-9.6ZM3 9.5h4.5M2 12h4M3 14.5h4.5',
   special: 'm12 2.8 2.5 6.1 6.6.5-5 4.3 1.6 6.4-5.7-3.5-5.7 3.5 1.6-6.4-5-4.3 6.6-.5Z',
 };
 const Sign = ({ of }: { of: keyof typeof PATHS }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[of]} /></svg>;
@@ -126,21 +128,55 @@ export const attack = {
   drop() {
     clearTimeout(holding);
     holding = undefined;
+    shoot.drop();
+    glow(false);
     if (hands.charge) press('strike');
     press('drop');
   },
 };
-/** The keys of a duel. True when the key was one of them. */
-/** The mouse: left strikes, right guards. */
+/** A short press throws a small shot, a long one gathers the big one: the F key and its button. */
+let gathering: ReturnType<typeof setTimeout> | undefined;
+export const shoot = {
+  down() {
+    clearTimeout(gathering);
+    gathering = setTimeout(() => {
+      gathering = undefined;
+      press('gather');
+    }, HOLD_MS);
+  },
+  up() {
+    const short = gathering !== undefined;
+    clearTimeout(gathering);
+    gathering = undefined;
+    // Held, but there was not enough energy for the big one: a small one goes.
+    press(!short && hands.gather ? 'blast' : 'bolt');
+  },
+  drop() {
+    clearTimeout(gathering);
+    gathering = undefined;
+    if (hands.gather) press('relax');
+  },
+};
+/** Holding the aura lit. */
+export function glow(on: boolean) {
+  power.held = on;
+  if (on) press('aura');
+  else if (hands.lit) press('relax');
+}
+/** The mouse: left strikes, right guards, the wheel shoots. */
 export function fightClick(button: number, down: boolean) {
   if (button === 0) (down ? attack.down : attack.up)();
+  else if (button === 1) (down ? shoot.down : shoot.up)();
   else if (button === 2) press(down ? 'guard' : 'drop');
 }
+/** The keys of a duel. True when the key was one of them. */
 export function fightKey(code: string, down: boolean, repeat: boolean): boolean {
-  if (!/^Key[JKLQ]$/.test(code)) return false;
+  if (!/^Key[JKLQEFUI]$/.test(code)) return false;
   if (repeat) return true;
   if (code === 'KeyJ') (down ? attack.down : attack.up)();
   else if (code === 'KeyK') press(down ? 'guard' : 'drop');
+  else if (code === 'KeyE' || code === 'KeyU') glow(down);
+  else if (code === 'KeyF' || code === 'KeyI') (down ? shoot.down : shoot.up)();
   else if (down) press('special');
   return true;
 }
@@ -172,14 +208,14 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
     return () => window.removeEventListener('tc-fight', hear);
   }, []);
   useEffect(() => () => attack.drop(), []);
-  // The keys are shown before the first duel only; the "?" of the walk (or H) brings them back.
+  // The keys are shown before the first duel only (again when new ones come: change the name); the "?" of the walk (or H) brings them back.
   const opening = live?.f.phase === 'ready' && live.f.round === 1;
   useEffect(() => {
     if (!opening) return;
     let seen = false;
     try {
-      seen = !!localStorage.getItem('tc_fight_keys');
-      localStorage.setItem('tc_fight_keys', '1');
+      seen = !!localStorage.getItem('tc_fight_keys2');
+      localStorage.setItem('tc_fight_keys2', '1');
     } catch {
       // private window: shown every time
     }
@@ -223,25 +259,26 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
     <>
       <FightBars live={live} />
       <FightVoice id={live.f.id} />
-      <FightHands ki={live.f.ki[me]} aura={live.f.who[me].aura} help={help} />
+      <FightHands ki={live.f.ki[me]} aura={live.f.who[me].aura} help={help} ranged />
     </>
   );
 }
 
 /** The same lines on a joypad (`HANDS` in gamepad.ts). */
-const PAD = ['X', 'X', 'LB', 'B', 'Y'];
+const PAD = ['X', 'X', 'LB', 'B', 'Y', 'RT', 'RB', 'RB'];
 
 /** The three buttons of the hands, and what the keys do when asked. The same in a duel and on the hill. */
-export function FightHands({ ki, aura, help }: { ki: number; aura: string | null; help: boolean }) {
+export function FightHands({ ki, aura, help, ranged }: { ki: number; aura: string | null; help: boolean; ranged?: boolean }) {
   const { t, lang } = useLang();
   const w = t.fight;
   const mine = specialOf(aura);
   const ready = ki >= RULES.fight.ki;
+  const lines = ranged ? [...w.legend, ...w.legendFar] : w.legend;
   return (
     <>
       {help && (
         <ul className="fight-legend">
-          {w.legend.map(([key, touch, text], i) => <li key={text}><kbd className="fight-pad">{PAD[i]}</kbd><kbd className="fight-mouse">{key}</kbd><kbd className="fight-touch">{touch}</kbd>{text}</li>)}
+          {lines.map(([key, touch, text], i) => <li key={text}><kbd className="fight-pad">{PAD[i]}</kbd><kbd className="fight-mouse">{key}</kbd><kbd className="fight-touch">{touch}</kbd>{text}</li>)}
         </ul>
       )}
       <button className="fight-button fight-hit" aria-label={w.hit} title={w.hitHelp}
@@ -265,6 +302,25 @@ export function FightHands({ ki, aura, help }: { ki: number; aura: string | null
           press('special');
         }}
         onClick={(e) => e.detail === 0 && press('special')}><Sign of="special" /><small>{w.special}</small></button>
+      {ranged && (
+        <>
+          <button className="fight-button fight-aura" aria-label={w.aura} title={w.auraHelp} style={{ ['--ki' as string]: mine.color }}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.currentTarget.setPointerCapture(e.pointerId);
+              glow(true);
+            }}
+            onLostPointerCapture={() => glow(false)}><Sign of="aura" /><small>{w.aura}</small></button>
+          <button className="fight-button fight-shot" aria-label={w.shot} title={w.shotHelp} data-empty={ki < RULES.fight.bolt.ki} data-big={ki >= RULES.fight.blast.ki} style={{ ['--ki' as string]: mine.color }}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.currentTarget.setPointerCapture(e.pointerId);
+              shoot.down();
+            }}
+            onLostPointerCapture={() => shoot.up()}
+            onClick={(e) => e.detail === 0 && press('bolt')}><Sign of="shot" /><small>{w.shot}</small></button>
+        </>
+      )}
     </>
   );
 }

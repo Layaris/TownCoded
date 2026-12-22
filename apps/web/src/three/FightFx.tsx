@@ -2,13 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { RULES, type FightStyle } from '@towncoded/shared';
+import { RULES, heavy, type FightStyle } from '@towncoded/shared';
 import { acts, clock, liveFights, onFight, onHill, runClock, seats, setCalm, useFights } from './fights';
 import { SPECIALS, type Special } from './fightStyles';
 import { SpecialFx } from './SpecialFx';
+import { Aura, BOOM, Boom, DASH, Dash, Shots } from './AuraFx';
 import { BeadHalo, StyleSlash, StyleWave } from './StyleFx';
 import { TAU, beam, bladeMaterial, crescent, dot, ease, flatRing, paint, pillarMaterial, shard, square, star, thinRing, useOwn, type Vec } from './fightShapes';
 import { fightSound, specialSound } from '../sfx';
+import { energySound } from '../auraSfx';
 import { hearing } from './walkers';
 import { useReducedMotion } from './useReducedMotion';
 import { glowTexture } from './voxel';
@@ -17,11 +19,13 @@ type Fx =
   | { id: number; born: number; kind: 'slash'; handle: string; n: number; style: Special; arm: FightStyle }
   | { id: number; born: number; kind: 'spark'; at: Vec; size: number; style: Special; words?: string; tone?: string }
   | { id: number; born: number; kind: 'wave'; at: Vec; yaw: number; power: number; style: Special; arm: FightStyle }
+  | { id: number; born: number; kind: 'boom'; at: Vec; size: number; style: Special }
+  | { id: number; born: number; kind: 'dash'; handle: string; style: Special }
   | { id: number; born: number; kind: 'parry' | 'puff'; at: Vec }
   | { id: number; born: number; kind: 'fall'; at: Vec }
   | { id: number; born: number; kind: 'special'; from: string; to: string; style: Special };
 type NewFx<T = Fx> = T extends Fx ? Omit<T, 'id' | 'born'> : never;
-const LIFE: Record<Fx['kind'], number> = { slash: 0.26, spark: 0.62, wave: 0.8, parry: 0.7, puff: 0.7, fall: 2.4, special: 2.1 };
+const LIFE: Record<Fx['kind'], number> = { slash: 0.26, spark: 0.62, wave: 0.8, parry: 0.7, puff: 0.7, fall: 2.4, special: 2.1, boom: BOOM, dash: DASH };
 let serial = 0;
 const pose = new THREE.Object3D();
 const hide = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -50,7 +54,17 @@ export function FightFx() {
       } else if (e.how === 'hp') fightSound('ko', near);
       return;
     }
-    if (e.k === 'warp') return;
+    if (e.k === 'gone') {
+      const s = SPECIALS[all[e.who]?.aura ?? ''] ?? SPECIALS.none!;
+      const at = { x: e.x, y: 1, z: e.z };
+      const by = me != null ? 1 : hearing(e.x, e.z) * 0.7;
+      // One that dies of tiredness just fades.
+      if (e.how === 'far') return add({ kind: 'spark', at, size: 0.4, style: s });
+      if (e.blow === 'blast') add({ kind: 'boom', at, size: 1.1, style: s });
+      else add({ kind: 'spark', at, size: 0.8, style: s });
+      return energySound(e.how === 'clash' ? 'clash' : e.blow === 'blast' ? 'boom' : 'burst', by);
+    }
+    if (e.k === 'warp' || e.k === 'glow' || e.k === 'shot') return;
     const who = all[e.who];
     if (!who) return;
     const style = SPECIALS[who.aura ?? ''] ?? SPECIALS.none!;
@@ -58,6 +72,10 @@ export function FightFx() {
     if (!seat) return;
     if (e.k === 'move') {
       if (e.m === 'fast') {
+        if (e.rush) {
+          add({ kind: 'dash', handle: who.handle, style });
+          energySound('rush', near);
+        }
         add({ kind: 'slash', handle: who.handle, n: e.n ?? 0, style, arm: who.style });
         fightSound(e.n === 2 ? 'kick' : 'swing', near, who.style);
       } else if (e.m === 'strike' && e.n) {
@@ -72,6 +90,7 @@ export function FightFx() {
         if (to) add({ kind: 'special', from: who.handle, to: to.handle, style });
         specialSound(style.kind, near);
       } else if (e.m === 'charge') fightSound('charge', near);
+      else if (e.m === 'bolt' || e.m === 'gather' || e.m === 'blast') energySound(e.m, near);
       else if (e.m === 'dodge') add({ kind: 'puff', at: { ...seat } });
       return;
     }
@@ -80,11 +99,13 @@ export function FightFx() {
     const chest = { x: seat.x, y: seat.y + 1.05, z: seat.z };
     const hers = SPECIALS[by?.aura ?? ''] ?? SPECIALS.none!;
     if (e.how === 'hit') {
-      add({ kind: 'spark', at: chest, size: { fast: 0.75, third: 1.25, strike: 1.7, special: 2.3 }[e.blow], style: hers, words: duel ? `-${e.damage}` : undefined });
+      add({ kind: 'spark', at: chest, size: { fast: 0.75, third: 1.25, strike: 1.7, special: 2.3, bolt: 0.85, blast: 1.7 }[e.blow], style: hers, words: duel ? `-${e.damage}` : undefined });
+      if (e.blow === 'blast') add({ kind: 'boom', at: chest, size: 1.25, style: hers });
+      if (e.shot) return energySound(e.blow === 'blast' ? 'boom' : 'burst', near);
       fightSound(e.blow === 'fast' ? 'hit' : 'smash', near, e.blow === 'special' ? 'fists' : by?.style);
     } else if (e.how === 'block') {
       add({ kind: 'spark', at: chest, size: 0.6, style: SPECIALS.none!, words: duel ? `-${e.damage}` : undefined, tone: 'block' });
-      fightSound(e.blow === 'strike' || e.blow === 'special' ? 'break' : 'block', near);
+      fightSound(heavy(e.blow) ? 'break' : 'block', near);
     } else if (e.how === 'parry') {
       add({ kind: 'parry', at: chest });
       fightSound('parry', near);
@@ -94,12 +115,16 @@ export function FightFx() {
     <group name="Duel">
       {liveFights().filter((l) => l.f.phase !== 'wait').flatMap((l) => l.f.who.map((w) => <Around key={`${l.f.id}:${w.handle}`} handle={w.handle} style={SPECIALS[w.aura ?? ''] ?? SPECIALS.none!} full={() => l.f.phase === 'go' && l.f.ki[l.f.who[0].handle === w.handle ? 0 : 1] >= RULES.fight.ki} />))}
       {[...liveFights().filter((l) => l.f.phase !== 'wait').flatMap((l) => l.f.who), ...(onHill()?.who ?? [])].filter((w) => w.style === 'beads').map((w) => <BeadHalo key={`beads:${w.handle}`} handle={w.handle} />)}
+      {liveFights().filter((l) => l.f.phase !== 'wait').flatMap((l) => l.f.who.map((w) => <Aura key={`aura:${l.f.id}:${w.handle}:${w.aura}`} handle={w.handle} style={SPECIALS[w.aura ?? ''] ?? SPECIALS.none!} calm={calm} />))}
+      <Shots calm={calm} />
       {list.map((f) =>
         f.kind === 'slash' ? (f.arm === 'fists' ? <Slash key={f.id} {...f} /> : <StyleSlash key={f.id} {...f} arm={f.arm} life={LIFE.slash} />)
         : f.kind === 'spark' ? <Spark key={f.id} {...f} calm={calm} />
         : f.kind === 'wave' ? (f.arm === 'fists' ? <Wave key={f.id} {...f} /> : <StyleWave key={f.id} {...f} arm={f.arm} life={LIFE.wave} />)
         : f.kind === 'fall' ? <Fall key={f.id} {...f} />
         : f.kind === 'special' ? <SpecialFx key={f.id} born={f.born} from={f.from} to={f.to} style={f.style} calm={calm} />
+        : f.kind === 'boom' ? <Boom key={f.id} {...f} />
+        : f.kind === 'dash' ? <Dash key={f.id} {...f} />
         : f.kind === 'parry' ? <Parry key={f.id} {...f} /> : <Puff key={f.id} {...f} />,
       )}
     </group>

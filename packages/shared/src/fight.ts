@@ -83,10 +83,14 @@ export class Fight {
     b: FighterInfo,
     now: number,
     private readonly tell: (view: FightView, event?: FightEvent) => void,
+    /** Plots with a home on them. */
+    homes: readonly number[] = [],
   ) {
-    const fresh = (i: FighterInfo): Fighter => ({ ...fighter(i, now), wins: 0, off: null, here: false, gone: now, heard: now });
+    const fresh = (i: FighterInfo): Fighter => ({ ...fighter(i, now), ki: RULES.fight.aura.start, wins: 0, off: null, here: false, gone: now, heard: now });
     this.who = [fresh(a), fresh(b)];
     this.combat = new Combat(this.who, island, rings, {
+      ranged: true,
+      homes,
       on: () => this.phase === 'go',
       say: (at, e) => this.say(at, e),
       ko: (_, by, at) => this.finish(by as Side, 'hp', at),
@@ -152,10 +156,10 @@ export class Fight {
     p.heard = now;
     const x = at[0] / 100, z = at[1] / 100, y = at[2] / 100;
     if (this.phase === 'ready' && Math.hypot(x - p.x, z - p.z) > 1.5) return false;
-    if (this.phase === 'go' && !believable(p, at, now)) return false;
+    if (this.phase === 'go' && !believable(p, at, now, RULES.fight.pace)) return false;
     Object.assign(p, { x, z, y, seen: now });
     if (this.phase !== 'go') return true;
-    this.combat.moved(p);
+    this.combat.moved(p, now);
     p.off = this.land(x, z) ? null : p.off ?? now;
     if (y < RULES.fight.fallen) this.finish(other(side), 'fall', now);
     return true;
@@ -222,7 +226,7 @@ export class Fight {
     this.combat.clear();
     this.until = now + RULES.fight.pauseMs;
     this.end = { winner, how };
-    for (const p of this.who) p.guard = p.charge = null;
+    for (const p of this.who) p.guard = p.charge = p.lit = p.gather = null;
     this.say(now, { k: 'end', winner, how, x: Math.round(loser.x * 100) / 100, z: Math.round(loser.z * 100) / 100 });
   }
 

@@ -25,6 +25,8 @@ export interface HallDoors {
   toIsland(island: number, message: FightMessage): void;
   /** `left`: the loser went away before the end. */
   won(winnerOwner: number, loserOwner: number, left: boolean): void;
+  /** Plots of an island with a home on them. */
+  homes(island: number): number[];
   /** Already on their feet on the island. */
   walking(ownerId: number): boolean;
   /** Where the master of a practice duel is now; null when he goes. */
@@ -98,7 +100,7 @@ export class FightHall {
     const owners: [number, number] = [a.from.ownerId, a.to.ownerId];
     const live: Live = {
       owners,
-      fight: new Fight(a.id, a.from.island, a.from.rings, a.from, a.to, now, (f, e) => this.doors.toIsland(a.from.island, { type: 'fight', f, ...(e ? { e } : {}) })),
+      fight: new Fight(a.id, a.from.island, a.from.rings, a.from, a.to, now, (f, e) => this.doors.toIsland(a.from.island, { type: 'fight', f, ...(e ? { e } : {}) }), this.doors.homes(a.from.island)),
     };
     this.live.set(a.id, live);
     this.close(a, 'yes');
@@ -117,7 +119,7 @@ export class FightHall {
     const fight = new Fight(id, me.island, me.rings, me, masterOf(level, id), now, (f, e) => {
       if (e) live.practice!.master.hear(e, this.doors.now());
       this.doors.toIsland(me.island, { type: 'fight', f, ...(e ? { e } : {}) });
-    });
+    }, this.doors.homes(me.island));
     if (spot) for (const p of fight.who) Object.assign(p, spot);
     const live: Live = { fight, owners: [me.ownerId, NOBODY], practice: { level, master: new Sparring(fight, 1, level, now) } };
     this.live.set(id, live);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIGHT_STYLES, Fight, RULES, fightLevel, fightSpots, landOf, pushReach, readMove, type FightEvent, type FightView, type Side } from '@towncoded/shared';
+import { Combat, FIGHT_STYLES, Fight, RULES, fightLevel, fightSpots, landOf, fighter, polar, pushReach, readMove, type BlowEvent, type FightEvent, type FightView, type Side } from '@towncoded/shared';
 import { MIGRATIONS, migrate } from '../../src/engine/db.js';
 import { Engine } from '../../src/engine/engine.js';
 import { FightHall } from '../../src/fights.js';
@@ -38,7 +38,7 @@ function duel(gap = 1.5) {
     }
   };
   stand(1500);
-  return { fight, said, pass, at, stand, now: () => now, act: (s: Side, m: Parameters<Fight['act']>[1]) => fight.act(s, m, now), hits: () => said.flatMap(({ e }) => (e?.k === 'hit' ? [e] : [])) };
+  return { fight, said, pass, at, stand, now: () => now, act: (s: Side, m: Parameters<Fight['act']>[1]) => fight.act(s, m, now), moves: (s: Side) => said.flatMap(({ e }) => (e?.k === 'move' && e.who === s ? [e] : [])), hits: () => said.flatMap(({ e }) => (e?.k === 'hit' ? [e] : [])) };
 }
 
 describe('Duels on the island', () => {
@@ -59,15 +59,14 @@ describe('Duels on the island', () => {
     d.pass(F.fast.windup + 50);
     expect(d.hits()).toMatchObject([{ who: 1, blow: 'fast', how: 'hit', damage: F.fast.damage }]);
     expect(d.fight.view(d.now()).hp).toEqual([100, 94]);
+    d.pass(F.flowMs);
+    d.act(0, 'fast');
     // Pressing like mad changes nothing.
     for (let i = 0; i < 10; i++) d.act(0, 'fast');
-    d.pass(100);
-    expect(d.hits()).toHaveLength(1);
-    d.pass(150);
-    d.act(0, 'fast');
-    d.pass(350);
-    d.act(0, 'fast');
     d.pass(200);
+    expect(d.hits()).toHaveLength(2);
+    d.act(0, 'fast');
+    d.pass(250);
     expect(d.hits().map((h) => h.blow)).toEqual(['fast', 'fast', 'third']);
     const far = duel(4.6);
     far.act(0, 'fast');
@@ -141,7 +140,7 @@ describe('Duels on the island', () => {
     expect(d.hits()[0]).toMatchObject({ blow: 'special', how: 'hit', damage: F.special.damage });
     const { ki } = d.fight.view(d.now());
     expect(ki[0]).toBe(0);
-    expect(ki[1]).toBe(Math.floor(F.special.damage * F.kiTake));
+    expect(ki[1]).toBe(Math.floor(F.aura.start + F.special.damage * F.kiTake));
   });
 
   it('falling off the island loses the round at once, and two rounds win the duel', () => {
@@ -217,6 +216,176 @@ describe('Duels on the island', () => {
     expect(d.fight.view(d.now())).toMatchObject({ phase: 'over', end: { winner: 0, how: 'left' } });
   });
 
+  it('a blow that lands lets the next follow at once, one that misses does not; from a little too far it runs up', () => {
+    const land = duel();
+    land.act(0, 'fast');
+    land.pass(F.fast.windup + 40);
+    land.pass(F.flowMs);
+    land.act(0, 'fast');
+    land.pass(150);
+    expect(land.hits()).toHaveLength(2);
+    const miss = duel(4.8);
+    miss.act(0, 'fast');
+    miss.pass(200);
+    miss.act(0, 'fast');
+    expect(miss.moves(0)).toHaveLength(1);
+    const run = duel(F.fast.reach + 1.2);
+    run.act(0, 'fast');
+    expect(run.moves(0)[0]).toMatchObject({ m: 'fast', rush: true });
+    run.pass(F.fast.windup + F.lunge.windup + 50);
+    expect(run.hits()).toMatchObject([{ who: 1, how: 'hit', blow: 'fast' }]);
+  });
+
+  it('holding the aura fills the energy, a blow puts it out, and it stops at the top', () => {
+    const d = duel();
+    expect(d.fight.view(d.now()).ki).toEqual([F.aura.start, F.aura.start]);
+    d.act(0, 'aura');
+    d.pass(F.aura.startMs + 1000);
+    d.act(0, 'relax');
+    const { ki } = d.fight.view(d.now());
+    expect(ki[0]).toBe(F.aura.start + F.aura.perSecond);
+    expect(ki[1]).toBe(F.aura.start);
+    expect(d.said.filter(({ e }) => e?.k === 'glow').length).toBeGreaterThan(3);
+    d.act(0, 'aura');
+    d.pass(400);
+    d.act(1, 'fast');
+    d.pass(200);
+    expect(d.fight.who[0].lit).toBeNull();
+    d.stand(1000);
+    d.act(0, 'aura');
+    d.pass(4000);
+    expect(d.fight.view(d.now()).ki[0]).toBe(F.ki);
+    // A page that walks with the aura lit is not believed.
+    const { x, z } = d.fight.who[0];
+    d.at(0, x + 0.4, z);
+    expect(d.fight.who[0].lit).not.toBeNull();
+    d.pass(300);
+    d.at(0, x + 1.4, z);
+    expect(d.fight.who[0].lit).toBeNull();
+  });
+
+  it('shots cost energy, fly to the other one, and stop at a guard, a slide or a jump', () => {
+    const d = duel(5);
+    d.act(0, 'bolt');
+    expect(d.fight.who[0].ki).toBe(F.aura.start - F.bolt.ki);
+    d.pass(150);
+    expect(d.said.at(-1)!.e).toMatchObject({ k: 'shot', who: 0, blow: 'bolt' });
+    expect(d.hits()).toHaveLength(0);
+    d.pass(400);
+    expect(d.hits()).toMatchObject([{ who: 1, how: 'hit', blow: 'bolt', damage: F.bolt.damage }]);
+    // A shot does not fill the energy of who throws it.
+    expect(d.fight.who[0].ki).toBe(F.aura.start - F.bolt.ki);
+    // Nothing left: nothing flies.
+    d.act(0, 'bolt');
+    d.pass(300);
+    d.act(0, 'bolt');
+    expect(d.moves(0).filter((m) => m.m === 'bolt')).toHaveLength(2);
+
+    const shut = duel(5);
+    shut.act(1, 'guard');
+    shut.pass(500);
+    shut.act(0, 'bolt');
+    shut.pass(500);
+    expect(shut.hits()).toMatchObject([{ how: 'block', damage: Math.round(F.bolt.damage * F.guard.bolt) }]);
+
+    const slid = duel(5);
+    slid.act(0, 'bolt');
+    slid.pass(200);
+    slid.act(1, 'dodge');
+    slid.pass(700);
+    expect(slid.hits().map((h) => h.how)).not.toContain('hit');
+
+    const up = duel(5);
+    up.act(0, 'bolt');
+    const p = up.fight.who[1];
+    for (let i = 0; i < 12; i++) {
+      up.at(1, p.x, p.z, 1.2);
+      up.pass(50);
+    }
+    expect(up.hits()).toHaveLength(0);
+  });
+
+  it('the big shot is held first, breaks a guard, and let go too early is a small one', () => {
+    const d = duel(5);
+    d.act(0, 'gather');
+    expect(d.moves(0)).toHaveLength(0);
+    d.fight.who[0].ki = 60;
+    d.act(0, 'gather');
+    d.act(1, 'guard');
+    d.pass(F.blast.holdMs);
+    d.act(0, 'blast');
+    expect(d.fight.who[0].ki).toBe(60 - F.blast.ki);
+    d.pass(900);
+    expect(d.hits()).toMatchObject([{ who: 1, how: 'block', blow: 'blast' }]);
+    expect(d.fight.who[1].guard).toBeNull();
+
+    const soon = duel(5);
+    soon.fight.who[0].ki = 60;
+    soon.act(0, 'gather');
+    soon.pass(150);
+    soon.act(0, 'blast');
+    expect(soon.moves(0).at(-1)).toMatchObject({ m: 'bolt' });
+  });
+
+  it('a guard raised at the last moment sends a shot back, and two shots burst on each other', () => {
+    const d = duel(5);
+    d.fight.who[0].ki = 60;
+    d.act(0, 'gather');
+    d.pass(F.blast.holdMs);
+    d.act(0, 'blast');
+    for (let i = 0; i < 40 && !d.hits().length; i++) {
+      const s = d.fight.who[1];
+      s.guard = null;
+      s.guardRest = 0;
+      d.act(1, 'guard');
+      d.pass(50);
+    }
+    expect(d.hits()[0]).toMatchObject({ who: 1, how: 'parry', damage: 0, blow: 'blast' });
+    d.pass(700);
+    expect(d.hits()[1]).toMatchObject({ who: 0, by: 1, how: 'hit', blow: 'blast' });
+
+    const two = duel(5);
+    two.act(0, 'bolt');
+    two.act(1, 'bolt');
+    two.pass(800);
+    expect(two.hits()).toHaveLength(0);
+    expect(two.said.flatMap(({ e }) => (e?.k === 'gone' ? [e.how] : []))).toEqual(['clash', 'clash']);
+    const big = duel(5);
+    big.fight.who[0].ki = 60;
+    big.act(0, 'gather');
+    big.pass(F.blast.holdMs);
+    big.act(0, 'blast');
+    big.pass(120);
+    big.act(1, 'bolt');
+    big.pass(900);
+    expect(big.hits()).toMatchObject([{ who: 1, how: 'hit', blow: 'blast' }]);
+  });
+
+  it('a home stops a shot, an empty plot does not', () => {
+    const { x, z } = polar(15, 12.5);
+    const shot = (homes: number[]) => {
+      const said: BlowEvent[] = [];
+      const who = [fighter(info('a'), 0), fighter(info('b'), 0)];
+      Object.assign(who[0]!, { ki: 100, x: x - 3, z });
+      Object.assign(who[1]!, { x: x + 3, z });
+      const c = new Combat(who, 1, 0, { ranged: true, homes, on: () => true, say: (_, e) => said.push(e), fell: () => {} });
+      c.press(0, 'bolt', 1000);
+      for (let t = 1000; t < 2000; t += 50) c.tick(t);
+      return said.at(-1);
+    };
+    expect(shot([0])).toMatchObject({ k: 'gone', how: 'wall' });
+    expect(shot([1, 2])).toMatchObject({ k: 'hit', who: 1, how: 'hit' });
+  });
+
+  it('auras and shots are for the duels: on the hill there are only hands', () => {
+    const said: BlowEvent[] = [];
+    const who = [fighter(info('a'), 0), fighter(info('b'), 0)];
+    Object.assign(who[0]!, { ki: 100 });
+    const hill = new Combat(who, 1, 0, { on: () => true, say: (_, e) => said.push(e), fell: () => {} });
+    for (const m of ['aura', 'bolt', 'gather', 'blast'] as const) hill.press(0, m, 1000);
+    expect(said).toEqual([]);
+  });
+
   it('reads only its own commands', () => {
     expect(readMove('{"f":"fast"}')).toBe('fast');
     for (const bad of ['{"f":"win"}', '{"f":"fast","who":1}', '[1,2,3,4]', '', 7, null]) expect(readMove(bad)).toBe(null);
@@ -229,7 +398,7 @@ describe('Challenges and the weekly ranking', () => {
     const mail: { to: number; m: { type: string; how?: string; ask?: { id: number } } }[] = [];
     const won: [number, number][] = [];
     const onFoot = new Set<number>();
-    const h = new FightHall({ walking: (o) => onFoot.has(o), now: () => now, toOwner: (to, m) => mail.push({ to, m: m as never }), toIsland: () => undefined, won: (w, l) => won.push([w, l]), master: () => undefined, practiced: () => undefined });
+    const h = new FightHall({ homes: () => [], walking: (o) => onFoot.has(o), now: () => now, toOwner: (to, m) => mail.push({ to, m: m as never }), toIsland: () => undefined, won: (w, l) => won.push([w, l]), master: () => undefined, practiced: () => undefined });
     const who = (ownerId: number, island = 1): Contender => ({ ownerId, handle: `s${ownerId}`, name: `S${ownerId}`, aura: null, style: 'fists' as const, island, rings: 0 });
     const pass = (ms: number) => {
       for (let i = 0; i < ms; i += 200) {

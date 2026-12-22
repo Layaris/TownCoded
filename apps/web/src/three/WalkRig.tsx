@@ -138,7 +138,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   useEffect(() => onFight(({ me: side, duel, who, e }) => {
     const b = body.current;
     if (!b || side == null) return;
-    const mine = e.k !== 'end' && e.who === side;
+    const mine = 'who' in e && e.who === side;
     if (e.k === 'warp' && mine) Object.assign(b, { x: e.x, z: e.z, y: 0, vx: 0, vz: 0, vy: 0, grounded: true, on: null, wind: null });
     if (e.k === 'hit' && mine && (e.push[0] || e.push[1])) {
       shove(b, e.push, e.stun / 1000);
@@ -156,7 +156,9 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
           b.yaw = Math.atan2(near.x - b.x, near.z - b.z);
         }
       }
-      const dash = far > 1.15 ? (e.m === 'fast' ? 5.5 : 9) : 0;
+      // From a little too far the quick blow runs up to the other one.
+      const dash = e.rush ? Math.min(30, (far - 1.1) * 15) : far > 1.15 ? (e.m === 'fast' ? 5.5 : 9) : 0;
+      if (e.rush && foe.current) b.yaw = Math.atan2(foe.current.x - b.x, foe.current.z - b.z);
       b.vx += Math.sin(b.yaw) * dash;
       b.vz += Math.cos(b.yaw) * dash;
     }
@@ -203,7 +205,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
         foe.current = new THREE.Vector3(ox, 0, oz);
       }
       if (heard && seat && duel.f.phase !== 'ready') (foe.current ??= new THREE.Vector3()).lerp(eye.set(seat.x, seat.y, seat.z), 1 - Math.exp(-dt * 14));
-      pump();
+      pump(b.grounded);
     } else if (foe.current) {
       foe.current = null;
       stage.current = '';
@@ -256,7 +258,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     const skies = aloft.sky ?? skyOf(world.island.id);
     if (standing.current?.from !== solids || standing.current.rock !== skies.rock) standing.current = { from: solids, rock: skies.rock, all: [...solids, skies.rock] };
     const stones = aloft.away ? solids : standing.current.all;
-    b.slow = duel || hill ? legs() : (game?.g.kind === 'tag' || game?.g.kind === 'bomb') && game.g.it === game.me ? RULES.isle[game.g.kind].pace : b.cloud && steed ? 1 : load(handle);
+    b.slow = duel ? legs() * RULES.fight.pace : hill ? legs() : (game?.g.kind === 'tag' || game?.g.kind === 'bomb') && game.g.it === game.me ? RULES.isle[game.g.kind].pace : b.cloud && steed ? 1 : load(handle);
     // The light of who works makes the feet lighter; where everyone is equal it is as if it were not there.
     if (aloft.away || climbing) lit.left = 0;
     else {
@@ -316,6 +318,8 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       if (!aloft.away) climbed(followClimb(aloft.climb, skies, b, Date.now() - left * 1000), b);
       if (racing) coursed(followCourse(racing, b, performance.now() - left * 1000), b);
       if (event === 'jump') s.onMove?.('jump');
+      // The aura burns only with the feet on the ground.
+      if (event === 'jump' && duel) press('relax');
       if (event === 'lost' && duel) Object.assign(b, { y: -15.9, vy: 0 });
       else if (event === 'lost') {
         // Back from the clouds: on the last gate taken, or in front of home.

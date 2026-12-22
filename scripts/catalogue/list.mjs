@@ -50,6 +50,8 @@ const SOUNDS = [
   ['Duelli', 'sfx.ts · weaponSound', 'Spada di bambù', 'bokken'], ['Duelli', 'sfx.ts · weaponSound', 'Ventagli', 'fan'], ['Duelli', 'sfx.ts · weaponSound', 'Lancia', 'spear'], ['Duelli', 'sfx.ts · weaponSound', 'Rosario', 'beads'],
 ];
 const MORE_SOUNDS = [
+  ['Duelli', 'auraSfx.ts · auraVoice', 'Aura che si carica', 'ruggito che sale finché resta accesa, accordo a energia piena'], ['Duelli', 'auraSfx.ts · energySound', 'Sfere: lancio, carica, sfera grande', 'bolt, gather, blast'],
+  ['Duelli', 'auraSfx.ts · energySound', 'Sfere: scoppio, scontro, respinta', 'burst, boom, clash, back'], ['Duelli', 'auraSfx.ts · energySound', 'Scatto verso l’avversario', 'rush'],
   ['Giochi sull’isola', 'sfx.ts · isleSound', 'Lancio e impatto di neve e petali', 'toss, splat'], ['Giochi sull’isola', 'sfx.ts · isleSound', 'Preso, trovato, sbagliato', 'tag, found, wrong'], ['Giochi sull’isola', 'sfx.ts · isleSound', 'Fantasma: spavento e velo perso', 'spook, veil'], ['Giochi sull’isola', 'sfx.ts · isleSound', 'Nascondino: indizio e collina che si sposta', 'hint, move'], ['Giochi sull’isola', 'sfx.ts · isleSound', 'Bomba di fuochi: accesa, miccia, scoppio', 'lit, fuse, boom'],
   ['Cielo e percorsi', 'sfx.ts · skySound', 'Fungo che rimbalza', 'boing'], ['Cielo e percorsi', 'sfx.ts · skySound', 'Corrente d’aria', 'wind'], ['Cielo e percorsi', 'sfx.ts · skySound', 'Asse che cede', 'crack'], ['Cielo e percorsi', 'sfx.ts · skySound', 'Lanterna, caduta, tetto', 'lantern, fall, roof'], ['Cielo e percorsi', 'sfx.ts · skySound', 'Partenza e campana in cima', 'start, bell'], ['Cielo e percorsi', 'sfx.ts · skySound', 'Percorsi dei giocatori: anello, arrivo, posa e togli', 'ring, goal, put, take'],
   ['Compagnia', 'sfx.ts · togetherSound', 'Tamburo taiko', 'taiko'], ['Compagnia', 'sfx.ts · togetherSound', 'Campanella al vento', 'chime'], ['Compagnia', 'sfx.ts · togetherSound', 'Koi: cibo e spruzzi', 'feed, splash'], ['Compagnia', 'sfx.ts · togetherSound', 'Cabinato arcade', 'coin, miss'], ['Compagnia', 'sfx.ts · togetherSound', 'Batti cinque, in spalla, seduti', 'clap, throw, sit'], ['Compagnia', 'sfx.ts · togetherSound', 'Un amico è qui', 'friend'],
@@ -142,6 +144,8 @@ export function buildList(game, root) {
   ]);
   section('Effetti: colpi e movimento', '', [
     ...[['Colpo rapido', 'pvp-mossa-colpo-rapido'], ['Terzo colpo', 'pvp-mossa-terzo-colpo'], ['Colpo caricato', 'pvp-mossa-colpo-caricato'], ['Parata', 'pvp-mossa-parata'], ['Schivata', 'pvp-mossa-schivata'], ['KO', 'pvp-ko']].map(([it, f]) => ({ ...scenes(it, 'duelli', f), from: fightFx })),
+    { ...scenes('Aura che si carica', 'duelli, una fiamma del colore di ogni aura', 'pvp-aura-carica-dorata', 'pvp-aura-carica-fox', 'pvp-aura-carica-crimson'), wide: true, from: ['apps/web/src/three/AuraFx.tsx'] },
+    { ...scenes('Sfere di energia', 'duelli: lancio e sfera respinta', 'pvp-aura-sfera-grande', 'pvp-aura-sfera-respinta'), wide: true, from: ['apps/web/src/three/AuraFx.tsx'] },
     { ...scenes('Palla di neve e petali lanciati', 'giochi', 'giochi-palle-di-neve', 'giochi-petali'), wide: true, from: ['apps/web/src/three/PlaygroundFx.tsx'] },
     { ...scenes('Scoppio della bomba di fuochi', 'giochi', 'bomba-esplosione'), from: ['apps/web/src/three/PlaygroundFx.tsx'] },
     { ...scenes('Impronte nella neve', 'camminata', 'cielo-neve-impronte'), from: ['apps/web/src/three/Prints.tsx'] },

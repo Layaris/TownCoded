@@ -33,6 +33,8 @@ daily limit, requests fail until 00:00 UTC; nothing is ever billed.
 | Landing, explorer, market pages | 1–2 | 1–2 | 0 | 50–300 |
 | Cron (every 10 min) | 1 | 1–2 | a few | ~50 (heavy cleanup once per hour) |
 
+Auras and shots add no traffic to speak of: a press each, and while an aura is lit five short answers a second, which only leave the server and are not counted.
+
 ## Rough capacity on the free plan
 
 - **Row writes** are the tightest limit: about **5,000 counted tasks per day**.
