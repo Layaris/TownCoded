@@ -14,13 +14,16 @@ export function useOwn<T extends Record<string, THREE.Material>>(make: () => T):
   return m;
 }
 /** A crescent lying flat, wide in the middle and thin at the ends; uv.x runs along it. */
-export const crescent = (() => {
-  const n = 40, span = 2.7;
+export const crescent = arc(2.7, 0.42);
+/** The same, thinner and almost all the way around: the trail of a full turn. */
+export const sweep = arc(5, 0.24);
+function arc(span: number, wide: number) {
+  const n = Math.round(span * 15);
   const at: number[] = [], uv: number[] = [], index: number[] = [];
   for (let i = 0; i <= n; i++) {
     const u = i / n;
     const a = (u - 0.5) * span;
-    const thick = 0.42 * Math.sin(Math.PI * Math.min(1, u * 1.04)) ** 1.3;
+    const thick = wide * Math.sin(Math.PI * Math.min(1, u * 1.04)) ** 1.3;
     for (const r of [1.02, 1.02 - thick]) at.push(Math.sin(a) * r, 0, Math.cos(a) * r);
     uv.push(u, 0, u, 1);
     if (i) index.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
@@ -30,7 +33,7 @@ export const crescent = (() => {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(index);
   return g;
-})();
+}
 /** Light that runs along the crescent and dies behind itself. */
 export const bladeMaterial = (color: string, light: string) =>
   new THREE.ShaderMaterial({

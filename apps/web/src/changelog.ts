@@ -15,6 +15,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-stili',
+    date: '2026-12-22',
+    en: {
+      title: 'Fighting styles',
+      items: [
+        `Duels now give experience: ${RULES.fight.growth.win} if you win, ${RULES.fight.growth.lose} if you lose. The duels you already fought count too.`,
+        'Each level unlocks a style: bamboo sword, war fans, spear and prayer beads, each with its own moves, trails and sounds. Pick yours in “Duel” while you walk. It works on king of the hill too.',
+        'Strength stays the same for everybody: a style changes how you look, not how hard you hit.',
+        'The special move sounds different for every aura.',
+      ],
+    },
+    it: {
+      title: 'Stili di combattimento',
+      items: [
+        `I duelli ora danno esperienza: ${RULES.fight.growth.win} se vinci, ${RULES.fight.growth.lose} se perdi. Contano anche quelli che hai già fatto.`,
+        'Ogni livello sblocca uno stile: spada di bambù, ventagli, lancia e rosario, ognuno con mosse, scie e suoni suoi. Scegli il tuo in “Duello” mentre cammini. Vale anche nel re della collina.',
+        'La forza resta uguale per tutti: lo stile cambia come combatti a vedersi, non quanto fai male.',
+        'La mossa speciale ha un suono diverso per ogni aura.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-giochi-isola',
     date: '2026-12-22',
     en: {

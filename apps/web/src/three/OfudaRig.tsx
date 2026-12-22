@@ -1,11 +1,12 @@
 import { Charm, Shoe } from './StrollGear';
+import { Weapon } from './Weapons';
 import { hatModel, isleMaterial } from './isleShapes';
 import { embroidery } from './Embroidery';
 import { useEffect, useLayoutEffect, useMemo, type RefObject } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
-import { RANKS, type AgentView } from '@towncoded/shared';
+import { RANKS, type AgentView, type FightStyle } from '@towncoded/shared';
 import { spiritAura } from './SpiritAuraDesigns';
 import { batchOfuda } from './OfudaBatches';
 import { useReducedMotion } from './useReducedMotion';
@@ -30,6 +31,8 @@ const pivots: Record<Slot, THREE.Vector3> = {
   leftLeg: new THREE.Vector3(-.222, .774, 0),
   rightLeg: new THREE.Vector3(.222, .774, 0),
 };
+/** The palm, from the shoulder. */
+const HAND = pivots.prop.clone().sub(pivots.rightArm);
 const anchors: Partial<Record<Kind, THREE.Vector3>> = {
   hair: new THREE.Vector3(0, 1.81, -.03),
   beard: new THREE.Vector3(0, 1.81, -.03),
@@ -204,8 +207,8 @@ export function IsleHat({ id }: { id: string | null }) {
   return hat && <mesh geometry={hat} material={isleMaterial()} castShadow dispose={null} raycast={() => null} />;
 }
 
-export function OfudaRig({ expression, walking, agent, armL, armR, legL, legR, castShadow }: {
-  expression?: string | null; walking: RefObject<boolean>; agent: AgentView; armL: Joint; armR: Joint; legL: Joint; legR: Joint; castShadow: boolean;
+export function OfudaRig({ expression, walking, agent, armL, armR, legL, legR, style, holdL, holdR, castShadow }: {
+  expression?: string | null; walking: RefObject<boolean>; agent: AgentView; armL: Joint; armR: Joint; legL: Joint; legR: Joint; style: FightStyle; holdL: Joint; holdR: Joint; castShadow: boolean;
 }) {
   const parts = assembly(agent);
   const recipe = parts.map(part => part.url).join('|');
@@ -275,7 +278,10 @@ export function OfudaRig({ expression, walking, agent, armL, armR, legL, legR, c
         <group key={slot} name={slot} position={pivots[slot]} ref={joints[slot]}>
           <primitive object={assembled.result[slot]} dispose={null} />
           {(slot==='leftLeg' || slot==='rightLeg') && <Shoe id={agent.shoes} ground={-pivots[slot].y} side={slot === 'leftLeg' ? -1 : 1} />}
-          {slot==='rightArm' && <primitive object={assembled.result.prop} dispose={null} />}
+          {slot==='rightArm' && style==='fists' && <primitive object={assembled.result.prop} dispose={null} />}
+          {style!=='fists' && (slot==='rightArm' || slot==='leftArm') && <group position={[slot==='rightArm' ? HAND.x : -HAND.x, HAND.y, HAND.z]}>
+            <Weapon style={style} left={slot==='leftArm'} hold={slot==='rightArm' ? holdR : holdL} size={1/scale} />
+          </group>}
         </group>
       ))}
     </group>

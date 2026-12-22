@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { RULES, other, type FightView, type Side } from '@towncoded/shared';
+import { FIGHT_STYLES, RULES, fightLevel, other, type FightGain, type FightView, type Side } from '@towncoded/shared';
 import { useLang } from '../i18n';
 import { fightSound } from '../sfx';
 import { fightOf, hands, liveFights, myFight, onFight, press, useFights, type Live } from '../three/fights';
 import { specialOf } from '../three/fightStyles';
+import { Growth, StyleIcon, wearStyle } from './FightStyles';
 import './fight.css';
 
 /** Names, health, energy, rounds won and the clock. The same for who fights and who watches. */
@@ -155,9 +156,20 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
     if (ended) setOver({ f: ended.f, me: ended.me! });
   }, [ended?.f.id]);
   const starting = live && live.f.phase !== 'over' ? live.f.id : null;
+  const [gain, setGain] = useState<FightGain | null>(null);
   useEffect(() => {
-    if (starting) setOver(null);
+    if (!starting) return;
+    setOver(null);
+    setGain(null);
   }, [starting]);
+  useEffect(() => {
+    const hear = (e: Event) => {
+      const m = (e as CustomEvent<{ type: string }>).detail;
+      if (m.type === 'fight_xp') setGain(m as FightGain);
+    };
+    window.addEventListener('tc-fight', hear);
+    return () => window.removeEventListener('tc-fight', hear);
+  }, []);
   useEffect(() => () => attack.drop(), []);
   // The keys are shown before the first duel only; the "?" of the walk (or H) brings them back.
   const opening = live?.f.phase === 'ready' && live.f.round === 1;
@@ -176,10 +188,21 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
   if (over && !starting) {
     const rival = over.f.who[other(over.me)];
     const won = over.f.end?.winner;
+    const mine = over.f.who[over.me];
+    const fresh = gain && fightLevel(gain.xp) > fightLevel(gain.xp - gain.gain) ? FIGHT_STYLES[fightLevel(gain.xp) - 1] ?? null : null;
     return (
       <section className="walk-card fight-card" aria-live="polite">
         <h2>{won == null ? (over.f.end?.how === 'left' ? w.off : w.draw) : won === over.me ? w.won : w.lost}</h2>
         <p>{over.f.end?.how === 'left' ? (won === over.me ? w.leftBy(rival.name) : won == null ? w.nobody : w.youLeft) : `${over.f.wins[over.me]} – ${over.f.wins[other(over.me)]} · ${rival.name}`}</p>
+        {gain && (gain.gain > 0 ? (
+          <>
+            <p className="fight-gain">{w.styles.gain(gain.gain)}</p>
+            <Growth xp={gain.xp} />
+          </>
+        ) : !(over.f.end?.how === 'left' && won !== over.me) && <p><small>{w.styles.enough}</small></p>)}
+        {fresh && (
+          <p className="fight-fresh"><StyleIcon of={fresh} /><b>{w.styles.unlocked(w.styles.names[fresh])}</b>{gain?.style !== fresh && <button onClick={() => void wearStyle(mine.handle, fresh).then((g) => setGain((v) => v && { ...v, ...g }), () => undefined)}>{w.styles.wear}</button>}</p>
+        )}
         <div className="row">
           <button className="walk-gold" onClick={() => {
             setOver(null);

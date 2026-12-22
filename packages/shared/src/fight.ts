@@ -2,6 +2,7 @@ import { Combat, believable, fighter, rested, rocksOf, type BlowEvent, type Figh
 import { landOf } from './ground.js';
 import { RULES } from './rules.js';
 import { type StrollStep } from './stroll.js';
+import { type FightGrowth } from './styles.js';
 
 /**
  * A duel between two spirits walking on the island. The pages steer and send positions as in any walk; this machine,
@@ -98,7 +99,7 @@ export class Fight {
     const two = <T>(f: (p: Fighter) => T): [T, T] => [f(this.who[0]), f(this.who[1])];
     return {
       id: this.id,
-      who: two(({ handle, name, aura }) => ({ handle, name, aura })),
+      who: two(({ handle, name, aura, style }) => ({ handle, name, aura, style })),
       phase: this.phase,
       round: this.round,
       left: Math.max(0, this.until - now),
@@ -250,6 +251,8 @@ export interface FightRow {
 export interface FightBoard {
   board: FightRow[];
   me: FightRow | null;
+  /** This player's experience and style. */
+  mine: FightGrowth;
   /** When this week's ranking closes. */
   endsAt: number;
   /** Players of the same island with the site open. */

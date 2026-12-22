@@ -29,7 +29,7 @@ const pose = new THREE.Object3D();
 const bounds = new THREE.Box3();
 
 /** Many painted pieces as one geometry, lighter where they look up. */
-function model(bits: Bit[]): THREE.BufferGeometry {
+export function model(bits: Bit[]): THREE.BufferGeometry {
   const parts = bits.map(({ g, c, low, glow = 0, at = [0, 0, 0], turn = [0, 0, 0], size = 1 }) => {
     const part = g.index ? g.toNonIndexed() : g.clone();
     for (const name of Object.keys(part.attributes)) if (name !== 'position' && name !== 'normal') part.deleteAttribute(name);
@@ -65,22 +65,22 @@ function model(bits: Bit[]): THREE.BufferGeometry {
 }
 
 const box = (w: number, h: number, d: number, r = 0.03) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1));
-const ball = (r: number, wide = 22, high = 16) => new THREE.SphereGeometry(r, wide, high);
-const rod = (top: number, low: number, h: number, sides = 12) => new THREE.CylinderGeometry(top, low, h, sides);
-const ring = (r: number, thick: number, arc = TAU, sides = 30) => new THREE.TorusGeometry(r, thick, 8, sides, arc);
+export const ball = (r: number, wide = 22, high = 16) => new THREE.SphereGeometry(r, wide, high);
+export const rod = (top: number, low: number, h: number, sides = 12) => new THREE.CylinderGeometry(top, low, h, sides);
+export const ring = (r: number, thick: number, arc = TAU, sides = 30) => new THREE.TorusGeometry(r, thick, 8, sides, arc);
 /** A turned shape: pairs of radius and height, from the bottom. */
 const turned = (points: readonly (readonly [number, number])[], sides = 26, smooth = true, from = 0, arc = TAU) => {
   const line = smooth ? new THREE.SplineCurve(points.map((p) => new THREE.Vector2(...p))).getPoints(points.length * 5) : points.map((p) => new THREE.Vector2(...p));
   return new THREE.LatheGeometry(line.map((p) => new THREE.Vector2(Math.max(0, p.x), p.y)), sides, from, arc);
 };
-const pipe = (points: readonly V3[], r: number, sides = 7) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), points.length * 5, r, sides);
+export const pipe = (points: readonly V3[], r: number, sides = 7) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), points.length * 5, r, sides);
 /** Flat faces, for cut stone. */
 const facets = (g: THREE.BufferGeometry) => {
   const flat = g.index ? g.toNonIndexed() : g;
   flat.computeVertexNormals();
   return flat;
 };
-const plate = (draw: (s: THREE.Shape) => void, depth = 0.04, bevel = 0.012) => {
+export const plate = (draw: (s: THREE.Shape) => void, depth = 0.04, bevel = 0.012) => {
   const s = new THREE.Shape();
   draw(s);
   return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 14 }).translate(0, 0, -depth / 2);

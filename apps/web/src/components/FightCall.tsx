@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { type FightAsk, type FightBoard } from '@towncoded/shared';
+import { type FightAsk, type FightBoard, type FightGain } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { duration, useLang } from '../i18n';
 import { navigate } from '../router';
 import { play } from '../sfx';
+import { StylePicker } from './FightStyles';
 import './fight.css';
 
 const act = <T,>(handle: string, body: Record<string, unknown>) => api.post<T>('/session/act', { action: 'fight', handle, ...body });
-type News = { type: 'fight_ask'; ask: FightAsk } | { type: 'fight_answer'; id: number; how: 'yes' | 'no' | 'gone'; name: string; island: number };
+type News = FightGain | { type: 'fight_ask'; ask: FightAsk } | { type: 'fight_answer'; id: number; how: 'yes' | 'no' | 'gone'; name: string; island: number };
 
 /** Somebody challenged this human: a card on any page, with half a minute to answer. */
 export function FightCall() {
@@ -24,7 +25,7 @@ export function FightCall() {
         setCall({ ...m.ask, until: performance.now() + m.ask.left });
         setError('');
         play('mission');
-      } else {
+      } else if (m.type === 'fight_answer') {
         setCall((c) => (c?.id === m.id ? null : c));
         // Both go to the island and start walking; other open tabs stay where they are.
         if (m.how === 'yes' && document.visibilityState === 'visible') {
@@ -133,6 +134,8 @@ export function FightPanel({ handle, onAsk, onClose }: { handle: string; onAsk: 
         </ul>
       ) : <p>{w.alone}</p>}
       {!error && <button className="fight-reload" onClick={load}>{w.reload}</button>}
+      {view && <h3>{w.styles.title}</h3>}
+      {view && <StylePicker handle={handle} mine={view.mine} onWear={(mine) => setView((v) => v && { ...v, mine })} />}
       <h3>{w.week}</h3>
       {view && (view.board.length ? (
         <>

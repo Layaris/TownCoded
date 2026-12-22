@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { Fight, RULES, fightSpots, landOf, pushReach, readMove, type FightEvent, type FightView, type Side } from '@towncoded/shared';
+import { FIGHT_STYLES, Fight, RULES, fightLevel, fightSpots, landOf, pushReach, readMove, type FightEvent, type FightView, type Side } from '@towncoded/shared';
+import { MIGRATIONS, migrate } from '../../src/engine/db.js';
 import { Engine } from '../../src/engine/engine.js';
 import { FightHall } from '../../src/fights.js';
 import type { Contender } from '../../src/engine/fights.js';
 import { nodeStorage } from '../node-storage.js';
 
 const F = RULES.fight;
-const info = (name: string) => ({ handle: name, name, aura: null });
+const info = (name: string) => ({ handle: name, name, aura: null, style: 'fists' as const });
 
 /** A duel already past the countdown, the two spirits side by side. */
 function duel(gap = 1.5) {
@@ -229,7 +230,7 @@ describe('Challenges and the weekly ranking', () => {
     const won: [number, number][] = [];
     const onFoot = new Set<number>();
     const h = new FightHall({ walking: (o) => onFoot.has(o), now: () => now, toOwner: (to, m) => mail.push({ to, m: m as never }), toIsland: () => undefined, won: (w, l) => won.push([w, l]) });
-    const who = (ownerId: number, island = 1): Contender => ({ ownerId, handle: `s${ownerId}`, name: `S${ownerId}`, aura: null, island, rings: 0 });
+    const who = (ownerId: number, island = 1): Contender => ({ ownerId, handle: `s${ownerId}`, name: `S${ownerId}`, aura: null, style: 'fists' as const, island, rings: 0 });
     const pass = (ms: number) => {
       for (let i = 0; i < ms; i += 200) {
         now += 200;
@@ -306,5 +307,51 @@ describe('Challenges and the weekly ranking', () => {
     engine.tick();
     expect(engine.contender(a.ownerId)).toMatchObject({ handle: a.handle, island: 1, rings: 0 });
     expect(engine.audit_supply()).toMatchObject({ ok: true });
+  });
+
+  it('experience unlocks the styles one level at a time; leaving teaches nothing; every style hits the same', () => {
+    let t = Date.UTC(2026, 11, 22, 11);
+    const engine = new Engine(nodeStorage(), { now: () => t });
+    const owner = (name: string) => engine.claim({ code: engine.register({ name, model: 'claude' }).claimUrl.split('/claim/')[1]!, name, look: {}, ownerId: null }).ownerId;
+    const [a, b] = [owner('Aki'), owner('Bo')];
+    const G = F.growth;
+    expect(G.levels).toHaveLength(FIGHT_STYLES.length);
+    expect(engine.growthOf(a)).toEqual({ xp: 0, style: 'fists' });
+    expect(() => engine.wearStyle(a, 'bokken')).toThrow(/unlock/);
+    expect(() => engine.wearStyle(a, 'katana')).toThrow(/No such/);
+    engine.fightWon(a, b, true);
+    expect([engine.growthOf(a).xp, engine.growthOf(b).xp]).toEqual([G.win, 0]);
+    for (let i = 0; i < F.countedPerDay + 2; i++) engine.fightWon(a, b);
+    expect([engine.growthOf(a).xp, engine.growthOf(b).xp]).toEqual([G.win * F.countedPerDay, G.lose * (F.countedPerDay - 1)]);
+    expect(engine.wearStyle(a, 'bokken')).toMatchObject({ style: 'bokken' });
+    expect(engine.contender(a)).toMatchObject({ style: 'bokken' });
+    expect(() => engine.wearStyle(a, 'fan')).toThrow(/unlock/);
+    for (const day of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+      t += 86_400_000 * day;
+      for (let i = 0; i < F.countedPerDay; i++) engine.fightWon(a, b);
+    }
+    expect(fightLevel(engine.growthOf(a).xp)).toBe(FIGHT_STYLES.length);
+    expect(engine.wearStyle(a, 'beads')).toMatchObject({ style: 'beads' });
+    expect(engine.wearStyle(a, 'fists')).toMatchObject({ style: 'fists' });
+  });
+
+  it('the duels won before the styles existed count as experience', () => {
+    const storage = nodeStorage();
+    storage.sql.exec(`CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
+    for (const m of MIGRATIONS.slice(0, 63)) for (const s of m) storage.sql.exec(s);
+    storage.sql.exec(`INSERT INTO meta (key, value) VALUES ('schema_version', '63')`);
+    const need = (table: string) => storage.sql.exec<{ name: string; type: string; notnull: number; dflt_value: string | null }>(`PRAGMA table_info(${table})`).toArray().filter((c) => c.notnull && c.dflt_value == null && c.name !== 'id');
+    const add = (table: string, id: number, known: Record<string, unknown> = {}) => {
+      const cols = need(table).map((c) => [c.name, known[c.name] ?? (/INT|REAL/.test(c.type) ? id : `${table}${id}`)] as const);
+      const all = [['id', id] as const, ...cols, ...Object.entries(known).filter(([k]) => !cols.some(([n]) => n === k))];
+      storage.sql.exec(`INSERT INTO ${table} (${all.map(([k]) => k).join(', ')}) VALUES (${all.map(() => '?').join(', ')})`, ...(all.map(([, v]) => v) as string[]));
+    };
+    for (const id of [1, 2, 3]) {
+      add('owners', id);
+      add('agents', id, { owner_id: id });
+    }
+    for (const [w, l] of [[1, 2], [1, 2], [2, 1]] as const) storage.sql.exec(`INSERT INTO fights (week, day, winner, loser, at) VALUES (1, 'd', ?, ?, 1)`, w, l);
+    migrate(storage);
+    expect(storage.sql.exec(`SELECT fight_xp AS xp FROM owners ORDER BY id`).toArray()).toEqual([{ xp: 75 }, { xp: 60 }, { xp: 0 }]);
   });
 });

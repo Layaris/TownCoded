@@ -1,6 +1,6 @@
-import { RULES, type FightBoard, type FightRow, type FighterInfo } from '@towncoded/shared';
+import { RULES, fightLevel, styleLevel, styleOf, type FightBoard, type FightGrowth, type FightRow, type FighterInfo } from '@towncoded/shared';
 import { EngineStroll } from './stroll.js';
-import { type AgentRow } from './types.js';
+import { GameError, type AgentRow } from './types.js';
 import { dayKey, weekNumber, weekStartAfter } from './util.js';
 
 export interface Contender extends FighterInfo {
@@ -15,12 +15,28 @@ export abstract class EngineFights extends EngineStroll {
     const a = this.mainSpirit(ownerId);
     if (!a) return null;
     const island = this.islandOfAgent(a);
-    return { ownerId, handle: a.handle, name: a.name, aura: a.aura ?? null, island, rings: this.islandRings(island) };
+    return { ownerId, handle: a.handle, name: a.name, aura: a.aura ?? null, style: this.growthOf(ownerId).style, island, rings: this.islandRings(island) };
   }
   protected abstract islandRings(island: number): number;
 
-  /** Keeps a won duel. The same pair counts only a few times a day, so nobody climbs by beating one friend. */
-  fightWon(winnerOwner: number, loserOwner: number): boolean {
+  growthOf(ownerId: number): FightGrowth {
+    const o = this.get<{ fight_xp: number; fight_style: string | null }>(`SELECT fight_xp, fight_style FROM owners WHERE id = ?`, ownerId);
+    return { xp: o?.fight_xp ?? 0, style: styleOf(o?.fight_style) };
+  }
+  /** Wears a style already unlocked. A duel going on keeps the one it began with. */
+  wearStyle(ownerId: number, id: unknown): FightGrowth {
+    const style = styleOf(id);
+    if (style !== id) throw new GameError(404, 'unknown_style', 'No such fighting style.');
+    if (fightLevel(this.growthOf(ownerId).xp) < styleLevel(style)) throw new GameError(409, 'style_locked', 'Win more experience in the duels to unlock it.');
+    this.tx(() => this.run(`UPDATE owners SET fight_style = ? WHERE id = ?`, style, ownerId));
+    return this.growthOf(ownerId);
+  }
+
+  /**
+   * Keeps a won duel and gives its experience. The same pair counts only a few times a day, so nobody climbs by beating
+   * one friend; a loser who left before the end learns nothing.
+   */
+  fightWon(winnerOwner: number, loserOwner: number, left = false): boolean {
     const winner = this.mainSpirit(winnerOwner), loser = this.mainSpirit(loserOwner);
     if (!winner || !loser) return false;
     const now = this.now();
@@ -32,6 +48,9 @@ export abstract class EngineFights extends EngineStroll {
       )!.n;
       if (today >= RULES.fight.countedPerDay) return false;
       this.run(`INSERT INTO fights (week, day, winner, loser, at) VALUES (?, ?, ?, ?, ?)`, weekNumber(now, this.tz), day, winner.id, loser.id, now);
+      const { win, lose } = RULES.fight.growth;
+      this.run(`UPDATE owners SET fight_xp = fight_xp + ? WHERE id = ?`, win, winnerOwner);
+      if (!left) this.run(`UPDATE owners SET fight_xp = fight_xp + ? WHERE id = ?`, lose, loserOwner);
       return true;
     });
   }
@@ -47,7 +66,7 @@ export abstract class EngineFights extends EngineStroll {
     );
     const row = ({ handle, name, wins, losses }: FightRow): FightRow => ({ handle, name, wins, losses });
     const mine = rows.find((r) => r.id === agent.id);
-    return { board: rows.slice(0, RULES.fight.board).map(row), me: mine ? row(mine) : null, endsAt: weekStartAfter(now, 1, this.tz) };
+    return { board: rows.slice(0, RULES.fight.board).map(row), me: mine ? row(mine) : null, mine: this.growthOf(agent.owner_id!), endsAt: weekStartAfter(now, 1, this.tz) };
   }
 
   protected everFought(agentId: number): boolean {

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { RULES, other, type FightEvent, type FightMessage, type FightMove, type FightView, type FighterInfo, type Side } from '@towncoded/shared';
+import { RULES, other, type FightEvent, type FightMessage, type FightMove, type FightStyle, type FightView, type FighterInfo, type Side } from '@towncoded/shared';
 
 /**
  * The duels seen from this page. The server decides what lands; here we keep what it said, show the moves of our own
@@ -110,8 +110,14 @@ let hill: Bout | null = null;
 /** The king of the hill going on, told by the games of the island. */
 export function setHill(b: Bout | null) {
   if (!b && hill) hands = idle();
+  const news = (b?.who.length ?? 0) !== (hill?.who.length ?? 0);
   hill = b;
+  if (news) changed();
 }
+/** The style a spirit is fighting with right now, for whoever draws it. Null when it is not fighting. */
+export const styleIn = (handle: string): FightStyle | null =>
+  (fightOf(handle)?.f.who ?? hill?.who)?.find((w) => w.handle === handle)?.style ?? null;
+export const useStyle = (handle: string) => useSyncExternalStore((f) => (watchers.add(f), () => void watchers.delete(f)), () => styleIn(handle));
 export const onHill = () => (hill && hill.me != null && !myFight() ? hill : null);
 /** Whose handle this page steers, and a line to the server for what is not a blow. */
 export const steered = () => (wire ? myHandle : null);

@@ -1056,6 +1056,13 @@ export const MIGRATIONS: string[][] = [
       PRIMARY KEY (week, agent_id, game)
     ) WITHOUT ROWID`,
   ],
+  // 64: experience of the duels and the fighting style worn, per human. The duels already won count (30 for the winner, 15 for the loser).
+  [
+    `ALTER TABLE owners ADD COLUMN fight_xp INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE owners ADD COLUMN fight_style TEXT`,
+    `UPDATE owners SET fight_xp = (SELECT COALESCE(SUM(CASE WHEN f.winner = a.id THEN 30 ELSE 15 END), 0)
+       FROM fights f JOIN agents a ON a.id IN (f.winner, f.loser) WHERE a.owner_id = owners.id)`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

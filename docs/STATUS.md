@@ -8,6 +8,16 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Fighting styles and new sounds** (2026-12-22, the owner's choice among PROPOSALS.md). **Migration 64** (next free: 65):
+  `fight_xp` and `fight_style` on `owners`, filled from the duels already kept in `fights`. (1) `packages/shared/src/styles.ts`: five
+  styles (`fists`, `bokken`, `fan`, `spear`, `beads`), one per level; experience and levels in `RULES.fight.growth`. **Looks and
+  sounds only: times, reach and damage are the same for all** (owner's rule), so `combat.ts` just carries the style along.
+  (2) Experience only for the counted duels (three a day per pair); none for who leaves. `act fight` step `style` wears an unlocked
+  one; the chat socket tells both sides `fight_xp`. (3) Web: `Weapons.tsx` (models in code), `stylePose.ts` (how each style does
+  the moves), `StyleFx.tsx` (trails), `FightStyles.tsx` (picker in the Duel panel, experience on the end card). The
+  weapon is in hand only during a duel or king of the hill. (4) `sfx.ts`: `specialSound` has nine voices, one per
+  aura, and `weaponSound` one per weapon. A new aura needs a voice, a new style needs all of (3) and (4). Tests:
+  `pvp.test.ts`, `isle.test.ts`, worker `api.test.ts`. Never tried yet by two real people.
 - **Games on the island, tokens, crown** (2026-12-22, owner's request, first group of the island novelties). **Migration 63**
   (next free: 64): tokens on `owners` (not Ki, never through the ledger), table `isle_scores` (points of the week, kept
   `RULES.isle.keepWeeks` weeks). (1) `packages/shared/src/playground.ts`: `IsleGame`, a pure state machine like `Fight`, for
@@ -45,8 +55,7 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   `FightCall.tsx`. No list of keys on screen during a duel (owner's rule): shown before the first one, then behind "?".
   (5) `ground.ts`: the shape of the island is now shared, so the server knows where the edge is. (6) Everyone is equal in
   a duel; no Ki at stake; three counted duels a day per pair. Weight on the free plan: about 24 small messages a second,
-  so 0.2% of a day's requests for the longest duel (see BUDGET.md). **Not built:** bets, tournaments, teams, skill
-  upgrades (PROPOSALS.md). Tests: `pvp.test.ts`, worker `api.test.ts`, web `walk.test.ts`.
+  so 0.2% of a day's requests for the longest duel (see BUDGET.md). **Not built:** bets, tournaments, teams. Tests: `pvp.test.ts`, worker `api.test.ts`, web `walk.test.ts`.
 - **Clear view while walking** (2026-12-22, owner's request: "do not always show which keys to use"). The keys are a small
   card (`.walk-sheet`) shown by itself only on the first walk, then with "?" or H, closed after 8 s or at the first step. Mouse
   only: no slide, crouch and cloud buttons, chat transparent until hover or focus. Touch: buttons see-through, names only with
