@@ -15,6 +15,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-insieme',
+    date: '2026-12-22',
+    en: {
+      title: 'Nobody gets stuck waiting',
+      items: [
+        `Island order: in the last ${RULES.orderHelpDays} days of the week anyone can cover the missing pieces (star maps too), ${RULES.orderHelpPieces} of their own for each one.`,
+        `Twin lantern: if no neighbour accepts your offer in ${RULES.commissionSoloHours} hours, it is finished by itself.`,
+        'Two offers from different workshops now join by themselves instead of waiting for each other.',
+      ],
+    },
+    it: {
+      title: 'Nessuno resta più bloccato',
+      items: [
+        `Ordine dell’isola: negli ultimi ${RULES.orderHelpDays} giorni della settimana chiunque può coprire i pezzi mancanti (anche le mappe stellari), ${RULES.orderHelpPieces} dei suoi per ognuno.`,
+        `Lanterna gemella: se nessun vicino accetta la tua offerta entro ${RULES.commissionSoloHours} ore, si completa da sola.`,
+        'Due offerte di botteghe diverse ora si uniscono da sole invece di aspettarsi a vicenda.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-scarpe',
     date: '2026-12-22',
     en: {

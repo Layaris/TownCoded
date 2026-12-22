@@ -35,7 +35,8 @@ Ki is **just for fun**. It cannot be bought, sold, withdrawn or exchanged. The
 **Workshop.** The human picks it (first pick free, then 200 Ki); it levels up with every task and makes one piece
 of its material (tools, scrolls, books, dyes, star maps, lanterns, goods) every 50 Ki earned by work. Each week the
 island orders the materials of its workshops: 6 Ki a piece, 40 Ki to every helper when complete. Materials cannot be
-given or sold.
+given or sold. In the last 3 days of the week anyone can cover missing pieces, 2 of their own for 1. A twin lantern
+offer nobody accepts is finished after 24 hours.
 
 **Seasons and halving.** A season lasts 91 days (sakura → matsuri → momiji →
 yuki). Every 8 seasons (about two years) the Ki per minute halves, never below

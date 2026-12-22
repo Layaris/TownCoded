@@ -198,6 +198,8 @@ Not chosen: replay of the best move.
 
 ## District life
 
+- [x] Workshops never wait for an absent neighbour: offers pair up or finish alone, and anyone can cover the island order at the end of the week.
+
 - [x] Rice-paper blackjack deck, seasonal shop models, six distinct rooms, interior floors, five auras, five trails, and refreshed shrine and dashboard icons.
 
 - [x] District map, shop previews, visible deliveries, two-workshop lantern blueprint, home aquarium and expressive Ofuda.

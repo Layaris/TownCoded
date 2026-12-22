@@ -102,6 +102,58 @@ describe('the workshop that produces', () => {
     expect(ctx.engine.audit_supply().ok).toBe(true);
   });
 
+  it('two offers that fit join by themselves, and a lonely one is finished after a day', () => {
+    const ctx = setup();
+    const [a, b, c] = [spirit(ctx, 'Maker'), spirit(ctx, 'Weaver'), spirit(ctx, 'Loner')];
+    for (const [s, trade] of [[a, 'ops'], [b, 'ops'], [c, 'code']] as const) {
+      ctx.engine.chooseWorkshop(s.agent(), trade);
+      ctx.storage.sql.exec(`UPDATE agents SET materials = ? WHERE id = ?`, JSON.stringify({ [trade]: 1 }), s.agent().id);
+    }
+    const lanterns = (s: Spirit) => ctx.storage.sql.exec(`SELECT made_with FROM inventory WHERE item = 'paired_lantern' AND owner_id = ?`, s.ownerId).toArray();
+    const told = (s: Spirit) => ctx.engine.notices(s.ownerId).notices.map((n) => n.type);
+    expect(ctx.engine.commission(a.agent(), 'open', null)).toEqual({ finished: false });
+    ctx.clock.advance(MIN);
+    // Same trade: both wait. A different trade opening an offer joins the oldest one.
+    expect(ctx.engine.commission(b.agent(), 'open', null)).toEqual({ finished: false });
+    expect(ctx.engine.commission(c.agent(), 'open', null)).toEqual({ finished: true });
+    expect(lanterns(a)).toEqual([{ made_with: 'ops' }]);
+    expect(lanterns(c)).toEqual([{ made_with: 'code' }]);
+    expect(told(a)).toContain('lantern_pair');
+    expect(shop(ctx, c).materials.code).toBe(0);
+    expect(shop(ctx, b).commission).toMatchObject({ finished: 0, soloAt: ctx.clock.now() + RULES.commissionSoloHours * 60 * MIN });
+    ctx.clock.advance(RULES.commissionSoloHours * 60 * MIN - 1);
+    ctx.engine.tick();
+    expect(lanterns(b)).toEqual([]);
+    ctx.clock.advance(1);
+    ctx.engine.tick();
+    ctx.engine.tick();
+    expect(lanterns(b)).toEqual([{ made_with: 'ops' }]);
+    expect(told(b).filter((n) => n === 'lantern_solo')).toHaveLength(1);
+    expect(shop(ctx, b)).toMatchObject({ materials: { ops: 0 }, commission: { finished: 1, copies: 1 } });
+  });
+
+  it('an absent maker does not block the order: the last days anyone covers the rest, two for one', () => {
+    const ctx = setup();
+    const a = spirit(ctx, 'Forge One');
+    const b = spirit(ctx, 'Absent Alice');
+    ctx.engine.chooseWorkshop(a.agent(), 'code');
+    ctx.engine.chooseWorkshop(b.agent(), 'data');
+    const need = RULES.orderMinPieces;
+    ctx.storage.sql.exec(`UPDATE agents SET materials = ? WHERE id = ?`, JSON.stringify({ code: need + need * RULES.orderHelpPieces + 1 }), a.agent().id);
+    ctx.engine.deliver(a.agent(), 'code', need);
+    const order = shop(ctx, a).order!;
+    expect(order.helpFrom).toBe(order.endsAt - RULES.orderHelpDays * 86_400_000);
+    expect(code(() => ctx.engine.deliver(a.agent(), 'data', need, 'code'))).toBe('help_not_open');
+    ctx.clock.advance(order.helpFrom - ctx.clock.now());
+    expect(code(() => ctx.engine.deliver(a.agent(), 'data', 1, 'gold'))).toBe('bad_trade');
+    expect(code(() => ctx.engine.deliver(a.agent(), 'data', 1, 'ops'))).toBe('no_materials');
+    const before = a.agent().balance;
+    expect(ctx.engine.deliver(a.agent(), 'data', 100, 'code')).toMatchObject({ delivered: need, used: need * RULES.orderHelpPieces, done: true });
+    expect(a.agent().balance).toBe(before + need * RULES.orderPieceKi + RULES.orderDoneKi);
+    expect(shop(ctx, a).materials.code).toBe(1);
+    expect(ctx.engine.audit_supply().ok).toBe(true);
+  });
+
   it('only displays collected fish, keeps the old selection on error, and preserves historical dates', () => {
     const ctx = setup();
     const a = spirit(ctx,'Keeper');

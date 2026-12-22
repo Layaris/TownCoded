@@ -4163,8 +4163,8 @@ export class EngineGame extends EngineVillage {
       progressKi: Number(a.material_ki),
       perPieceKi: RULES.materialKi,
       delivered: Number(a.delivered),
-      commission: this.get<{trade: string; finished: number; copies: number}>(
-        `SELECT trade, finished, (SELECT COUNT(*) FROM inventory WHERE owner_id = c.owner_id AND item = 'paired_lantern') AS copies
+      commission: this.get<{trade: string; finished: number; copies: number; soloAt: number}>(
+        `SELECT trade, finished, opened_at + ${RULES.commissionSoloHours * 3_600_000} AS soloAt, (SELECT COUNT(*) FROM inventory WHERE owner_id = c.owner_id AND item = 'paired_lantern') AS copies
          FROM workshop_commissions c WHERE c.owner_id = ?`, a.owner_id) ?? null,
       offers: plot ? this.all<{name: string; trade: string; handle: string}>(
         `SELECT a.name,c.trade,a.handle FROM workshop_commissions c JOIN agents a ON a.owner_id = c.owner_id
@@ -4234,24 +4234,45 @@ export class EngineGame extends EngineVillage {
       const plot = this.plotOf(owner);
       const trade = tradeOf(a);
       if (!plot || !trade || (stock[trade] ?? 0) < RULES.commissionPieces) fail(409, 'no_materials', 'One piece from your workshop is required.');
-      if (step === 'join') {
-        const offer = this.get<{owner_id: number; trade: string}>(
-          `SELECT c.owner_id,c.trade FROM workshop_commissions c JOIN agents a ON a.owner_id = c.owner_id
-           JOIN plots p ON p.owner_id = c.owner_id AND p.island_id = c.island_id
-           WHERE a.handle = ? AND a.merged_into IS NULL AND a.revoked = 0 AND c.island_id = ? AND c.finished = 0`,
-          String(partner), plot.island_id);
-        if (!offer || offer.owner_id === owner || offer.trade === trade) fail(409, 'bad_partner', 'Choose an open offer from a different trade.');
-        this.run(`UPDATE workshop_commissions SET finished = 1 WHERE owner_id = ?`, offer.owner_id);
-        for (const [id, made] of [[owner, trade], [offer.owner_id, offer.trade]] as const) {
-          this.givePrize(id, 'paired_lantern');
-          this.run(`UPDATE inventory SET made_with = ? WHERE owner_id = ? AND item = 'paired_lantern' AND made_with IS NULL`, made, id);
-        }
-      }
-      this.run(`INSERT INTO workshop_commissions(owner_id,island_id,trade,finished) VALUES(?,?,?,?)`, owner, plot.island_id, trade, step === 'join' ? 1 : 0);
+      // Opening while a neighbour's offer already fits joins it: two open offers must never wait for each other.
+      const offer = this.get<{ owner_id: number; trade: string }>(
+        `SELECT c.owner_id, c.trade FROM workshop_commissions c JOIN agents a ON a.owner_id = c.owner_id
+         JOIN plots p ON p.owner_id = c.owner_id AND p.island_id = c.island_id
+         WHERE (? IS NULL OR a.handle = ?) AND a.merged_into IS NULL AND a.revoked = 0 AND c.island_id = ? AND c.finished = 0
+           AND c.owner_id != ? AND c.trade != ? ORDER BY c.opened_at, c.owner_id LIMIT 1`,
+        step === 'join' ? String(partner) : null, step === 'join' ? String(partner) : null, plot.island_id, owner, trade);
+      if (step === 'join' && !offer) fail(409, 'bad_partner', 'Choose an open offer from a different trade.');
+      this.run(`INSERT INTO workshop_commissions (owner_id, island_id, trade, finished, opened_at) VALUES (?, ?, ?, 0, ?)`, owner, plot.island_id, trade, this.now());
       stock[trade] = stock[trade]! - RULES.commissionPieces;
       this.run(`UPDATE agents SET materials = ? WHERE id = ?`, JSON.stringify(stock), a.id);
-      return { finished: step === 'join' };
+      if (offer) {
+        this.finishCommission(owner, trade);
+        this.finishCommission(offer.owner_id, offer.trade);
+        const other = this.get<{ handle: string; name: string }>(`SELECT handle, name FROM agents WHERE owner_id = ? AND merged_into IS NULL`, offer.owner_id);
+        if (other) this.notify(offer.owner_id, 'lantern_pair', { agent: other.handle, name: other.name, with: a.name });
+      }
+      return { finished: offer != null };
     });
+  }
+
+  /** Closes an open offer: the blueprint is unlocked and the first lantern goes to the storage. */
+  private finishCommission(owner: number, trade: string): void {
+    this.run(`UPDATE workshop_commissions SET finished = 1 WHERE owner_id = ?`, owner);
+    this.givePrize(owner, 'paired_lantern');
+    this.run(`UPDATE inventory SET made_with = ? WHERE owner_id = ? AND item = 'paired_lantern' AND made_with IS NULL`, trade, owner);
+  }
+
+  /** Offers nobody accepted in time are finished by their owner alone (on every tick). */
+  protected finishLonelyCommissions(now: number): void {
+    if (this.meta('frozen') === '1') return;
+    for (const c of this.all<{ owner_id: number; trade: string; handle: string; name: string }>(
+      `SELECT c.owner_id, c.trade, a.handle, a.name FROM workshop_commissions c JOIN agents a ON a.owner_id = c.owner_id
+        WHERE c.finished = 0 AND c.opened_at <= ? AND a.merged_into IS NULL AND a.revoked = 0`,
+      now - RULES.commissionSoloHours * 3_600_000,
+    )) {
+      this.finishCommission(c.owner_id, c.trade);
+      this.notify(c.owner_id, 'lantern_solo', { agent: c.handle, name: c.name });
+    }
   }
 
   /** Picks the workshop (and so the material it makes). The first pick is free; changing later burns Ki. */
@@ -4312,13 +4333,23 @@ export class EngineGame extends EngineVillage {
       pieceKi: RULES.orderPieceKi,
       doneKi: RULES.orderDoneKi,
       endsAt: weekStartAfter(this.now(), 1, this.tz),
+      helpFrom: this.orderHelpFrom(),
     };
   }
 
-  /** Delivers own materials to this week's island order: Ki per piece, and a bonus to everyone who helped once it is complete. */
-  deliver(agent: AgentRow, tradeRaw: unknown, piecesRaw: unknown) {
+  /** From this moment of the week every workshop can cover the pieces the island order still misses. */
+  protected orderHelpFrom(): number {
+    return weekStartAfter(this.now(), 1, this.tz) - RULES.orderHelpDays * 86_400_000;
+  }
+
+  /** Delivers own materials to this week's island order: Ki per piece, and a bonus to everyone who helped once it is complete.
+   * `withRaw` (last days of the week only) covers missing pieces of `tradeRaw` with another material of the spirit. */
+  deliver(agent: AgentRow, tradeRaw: unknown, piecesRaw: unknown, withRaw?: unknown) {
     if (!isTrade(tradeRaw)) fail(400, 'bad_trade', `trade must be one of: ${Object.keys(TRADES).join(', ')}.`);
     const trade = tradeRaw as string;
+    if (withRaw != null && !isTrade(withRaw)) fail(400, 'bad_trade', `with must be one of: ${Object.keys(TRADES).join(', ')}.`);
+    const own = (withRaw ?? trade) as string;
+    const each = own === trade ? 1 : RULES.orderHelpPieces;
     const want = Math.floor(Number(piecesRaw ?? 1));
     if (!Number.isFinite(want) || want < 1 || want > 1000) fail(400, 'bad_pieces', 'pieces must be a whole number from 1.');
     if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
@@ -4332,10 +4363,13 @@ export class EngineGame extends EngineVillage {
       if (o.done_at != null) fail(409, 'order_done', 'This week\u2019s order is already complete.');
       const left = Number(o.need[trade] ?? 0) - Number(o.got[trade] ?? 0);
       if (left <= 0) fail(409, 'not_needed', 'The island does not need this material this week.');
+      if (own !== trade && this.now() < this.orderHelpFrom()) {
+        fail(409, 'help_not_open', `Other materials can cover missing pieces only in the last ${RULES.orderHelpDays} days of the week.`);
+      }
       const mats = safeJson<Record<string, number>>(a.materials, {});
-      const n = Math.min(want, left, Number(mats[trade] ?? 0));
-      if (n <= 0) fail(409, 'no_materials', 'You have none of this material: your workshop makes it while your AI works.');
-      mats[trade] = Number(mats[trade]) - n;
+      const n = Math.min(want, left, Math.floor(Number(mats[own] ?? 0) / each));
+      if (n <= 0) fail(409, 'no_materials', 'You do not have enough of this material: your workshop makes it while your AI works.');
+      mats[own] = Number(mats[own]) - n * each;
       o.got[trade] = Number(o.got[trade] ?? 0) + n;
       const done = Object.entries(o.need).every(([t, need]) => Number(o.got[t] ?? 0) >= Number(need));
       this.run(`UPDATE agents SET materials = ?, delivered = delivered + ? WHERE id = ?`, JSON.stringify(mats), n, a.id);
@@ -4362,7 +4396,7 @@ export class EngineGame extends EngineVillage {
         });
       }
       this.markDirty(islandId);
-      return { delivered: n, ki: n * RULES.orderPieceKi, done, workshop: this.workshopView(a) };
+      return { delivered: n, used: n * each, ki: n * RULES.orderPieceKi, done, workshop: this.workshopView(a) };
     });
   }
 
@@ -8879,6 +8913,7 @@ export class EngineGame extends EngineVillage {
       this.fishNotices(now);
       this.expeditionNotices(now);
       this.settleGames();
+      this.finishLonelyCommissions(now);
       const [staleWhere, staleParams] = this.staleSql(now);
       const stale = this.all<{ agent_id: number }>(`SELECT DISTINCT agent_id FROM work_sessions WHERE ${staleWhere}`, ...staleParams);
       let dropped = 0;
