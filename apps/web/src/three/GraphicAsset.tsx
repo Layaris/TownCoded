@@ -10,6 +10,7 @@ import { ClipMotion } from './ClipMotion';
 import { PondRipples } from './PondRipples';
 import { forgeOf, paletteFor, plinthOf } from './graphics';
 import { forgedScene } from './forged';
+import { stillWater } from './stillWater';
 import { roofMaterials, windowOrder } from './RoofSnow';
 
 export { GraphicAsset } from './GraphicAssetBoundary';
@@ -135,6 +136,7 @@ export function FittedModel({ scene, animations, model, reference, castShadow, r
         if (name === 'koi-pond-water') {
           child.updateWorldMatrix(true, false);
           water.expandByObject(child);
+          stillWater(child);
         }
         return;
       }
