@@ -8,6 +8,13 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Light, sky, lawn and water of the island** (2026-12-22, owner's request: the landscape part of the general graphics). No migration, no new files to
+  download: everything is drawn by code. (1) `three/skyLight.ts` has the light of every hour in `STOPS` (sun, sky, clouds, air); lights, sky, clouds, water and
+  air read it from there. The canvas uses the Neutral tone mapping. (2) `SkyDome.tsx`: sky, moon and one draw call of clouds. (3) `townLight.ts` is added to the
+  shared materials: lanterns and windows light the ground around them (a small picture seen from above, not real lights), shadows of the clouds, dark at the feet of
+  things, rim of the sky. (4) `Grass.tsx`: instanced grass in the wind that bends under who walks; `grassMask.ts` says where it grows. (5) Rings without a
+  theme take the lawn of the season. Draw calls as before (788 at noon, budget 1200; phone 486, budget 600), triangles within a few percent.
+  Tests: `apps/web/test/skyLight.test.ts`. Never tried on a real phone. Not built yet: glow around the lights, only for high quality.
 - **Buttons, windows and titles** (2026-12-22, owner's request: the site part of the general graphics). No migration. (1) `apps/web/src/ui.css`, imported first in
   `styles.css`: the four levels of `.btn` (paper, `.primary` red lacquer, `.ghost` quiet, `.danger`), plus green for what is chosen
   (`aria-pressed`, `aria-selected`: always set it on a choice). Colors are variables, so a corner with its own paper changes `--face`, `--rim`,
