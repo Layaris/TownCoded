@@ -92,7 +92,7 @@ export default function TrialPage() {
   const card = (race: () => void) =>
     closed ? null : (
       <section className="tour-card trial-card" aria-live="polite" data-end={!step || undefined}>
-        <img src="/assets/icone-v2/fox.svg" alt="" width={36} height={36} />
+        <img src="/assets/icone-v3/fox.svg" alt="" width={36} height={36} />
         <div>
           {words ? (
             <>

@@ -3,10 +3,15 @@ import { useFrame } from '@react-three/fiber';
 import * as T from 'three';
 import type { PlotView, SeasonTheme } from '@towncoded/shared';
 import { plotToWorld, WORK_PLACES } from './layout';
+import { flowerShape, tuftShape, wingShape } from './gardenShapes';
 import { glowTexture } from './voxel';
 import { useReducedMotion } from './useReducedMotion';
 
-const seasonal = { sakura: '#fda0ba', matsuri: '#ffe063', momiji: '#f36f44', yuki: '#d9f5ff' };
+const seasonal = {
+  sakura: ['#ff9dbb', '#fff0ee', '#f584a8'], matsuri: ['#ffd84f', '#fff4d0', '#ff9d6b'], momiji: ['#f36f44', '#ffc45e', '#e0523f'], yuki: ['#e4f5ff', '#ffffff', '#cfe8fa'],
+};
+/** In each bed. */
+const LEAVES = 4, BLOOMS = 3;
 const grass = ['#529b65', '#78ae58', '#3d9283'];
 const wing = ['#fff3b1', '#ff9855', '#67d8ef'];
 
@@ -30,6 +35,7 @@ export function QuarterGardens({
   cloudy: boolean;
 }) {
   const flowers = useRef<T.InstancedMesh>(null),
+    leaves = useRef<T.InstancedMesh>(null),
     wings = useRef<T.InstancedMesh>(null);
   const shadows = useRef<T.InstancedMesh>(null),
     steam = useRef<T.InstancedMesh>(null);
@@ -50,8 +56,8 @@ export function QuarterGardens({
   const helper = useMemo(() => new T.Object3D(), []);
   const state = useRef({ key: '', next: 0 });
   const swarm = season !== 'yuki' && !lite && night < 0.4 ? Math.min(8, spots.length) : 0;
-  useFrame(({ clock }) => {
-    if (!flowers.current || !shadows.current) return;
+  useFrame(({ clock, camera }) => {
+    if (!flowers.current || !leaves.current || !shadows.current) return;
     const s = state.current;
     const stamp = [key, season, island, swarm, pots.length, still, lite, cloudy].join('|');
     const init = s.key !== stamp;
@@ -67,14 +73,21 @@ export function QuarterGardens({
     spots.forEach(({ edge, center, kind, home }, i) => {
       for (let j = 0; j < 7; j++) {
         const a = j * 2.4 + i;
-        const bloom = j >= 4;
+        const bloom = j >= LEAVES;
         const sway = Math.sin(t * 1.85 + i + j * 0.2) * 0.17;
         const h = 0.16 + 0.046 * kind + 0.02 * Math.sin(i + j);
         helper.position.set(edge.x + 0.18 * Math.cos(a) + sway * 0.1, bloom ? h * 1.92 : h * 0.75, edge.z + 0.18 * Math.sin(a));
         helper.rotation.set(0.13 * Math.cos(a), a, sway + (bloom ? 0.08 : 0.6));
-        if (bloom) helper.scale.set(0.094, 0.075, 0.094);
-        else helper.scale.set(0.093, h, 0.081);
-        put(flowers.current!, 7 * i + j, bloom ? seasonal[season] : season === 'yuki' ? '#89acaa' : grass[kind]);
+        if (bloom) {
+          helper.rotation.set(0.35 * Math.sin(a), a, sway + 0.3 * Math.cos(a));
+          helper.scale.setScalar(0.23);
+          put(flowers.current!, BLOOMS * i + j - LEAVES, seasonal[season][(i + j) % 3]);
+        } else {
+          helper.position.y = 0;
+          helper.rotation.set(0, a, sway * 0.6);
+          helper.scale.set(0.2, h * 1.9, 0.2);
+          put(leaves.current!, LEAVES * i + j, season === 'yuki' ? '#89acaa' : grass[kind]);
+        }
       }
       if (init) {
         helper.position.copy(center);
@@ -88,13 +101,10 @@ export function QuarterGardens({
         const phase = i * 3.7 + t;
         for (let k = 0; k < 2; k++) {
           const side = k ? 1 : -1;
-          helper.position.set(
-            edge.x + 0.6 * Math.cos(phase) + side * 0.055,
-            0.88 + 0.21 * Math.sin(phase * 2),
-            edge.z + 0.43 * Math.sin(phase),
-          );
-          helper.scale.set(0.085, 0.022, 0.097);
-          helper.rotation.set(0.2, 0, side * (0.45 + 0.78 * Math.sin(t * 13 + i)));
+          helper.position.set(edge.x + 0.6 * Math.cos(phase), 0.88 + 0.21 * Math.sin(phase * 2), edge.z + 0.43 * Math.sin(phase));
+          helper.scale.set(side * 0.15, 0.15, 0.15);
+          // It looks where it goes (its head is on -z) and beats its wings around the body.
+          helper.rotation.set(0.25, Math.atan2(0.6 * Math.sin(phase), -0.43 * Math.cos(phase)), side * (0.45 + 0.78 * Math.sin(t * 13 + i)), 'YXZ');
           put(wings.current, 2 * i + k, wing[kind]);
         }
       }
@@ -108,12 +118,12 @@ export function QuarterGardens({
             (p === WORK_PLACES.onsen ? 0.78 : 2.4) + phase * 1.85,
             p.z,
           );
-          helper.rotation.set(0, 0, 0);
-          helper.scale.setScalar(0.32 * Math.sin(phase * Math.PI));
+          helper.quaternion.copy(camera.quaternion);
+          helper.scale.setScalar(1.5 * Math.sin(phase * Math.PI) * (0.55 + phase * 0.6));
           put(steam.current!, i * 6 + j);
         }
       });
-    for (const m of [flowers.current, wings.current, shadows.current, steam.current])
+    for (const m of [flowers.current, leaves.current, wings.current, shadows.current, steam.current])
       if (m) {
         m.instanceMatrix.needsUpdate = true;
         if (init && m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -124,9 +134,13 @@ export function QuarterGardens({
   const idle = { frustumCulled: false, raycast: () => {} };
   return (
     <>
-      <instancedMesh ref={flowers} args={[undefined, undefined, spots.length * 7]} {...idle}>
-        <icosahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial roughness={0.91} />
+      <instancedMesh ref={flowers} args={[undefined, undefined, spots.length * BLOOMS]} {...idle}>
+        <primitive object={flowerShape()} attach="geometry" />
+        <meshStandardMaterial vertexColors side={T.DoubleSide} roughness={0.8} />
+      </instancedMesh>
+      <instancedMesh ref={leaves} args={[undefined, undefined, spots.length * LEAVES]} {...idle}>
+        <primitive object={tuftShape(6, 0.16)} attach="geometry" />
+        <meshStandardMaterial vertexColors side={T.DoubleSide} roughness={0.85} />
       </instancedMesh>
       <instancedMesh ref={shadows} args={[undefined, undefined, spots.length]} {...idle}>
         <planeGeometry />
@@ -134,14 +148,14 @@ export function QuarterGardens({
       </instancedMesh>
       {swarm > 0 && (
         <instancedMesh ref={wings} args={[undefined, undefined, swarm * 2]} {...idle}>
-          <octahedronGeometry />
-          <meshBasicMaterial />
+          <primitive object={wingShape()} attach="geometry" />
+          <meshStandardMaterial vertexColors side={T.DoubleSide} roughness={0.6} />
         </instancedMesh>
       )}
       {!lite && pots.length > 0 && (
         <instancedMesh ref={steam} args={[undefined, undefined, pots.length * 6]} {...idle}>
-          <icosahedronGeometry args={[1, 1]} />
-          <meshBasicMaterial transparent opacity={0.19} color="#fff8ed" depthWrite={false} />
+          <planeGeometry />
+          <meshBasicMaterial map={glowTexture()} transparent opacity={0.34} color="#fff8ed" depthWrite={false} />
         </instancedMesh>
       )}
       {!lite && cloudy && (

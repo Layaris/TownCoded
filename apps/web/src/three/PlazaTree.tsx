@@ -10,14 +10,17 @@ import { SpiritEffectMesh } from './SpiritEffectMesh';
 import { useReducedMotion } from './useReducedMotion';
 import { seeded } from './voxel';
 
-const sceneUrl = graphicAsset('ambiente/plaza_sakura')!;
+/** One file for each crown: only the one of the season is downloaded. */
+const crowns: Record<SeasonTheme, string> = {
+  sakura: graphicAsset('ambiente/plaza_sakura')!, matsuri: graphicAsset('ambiente/plaza_leaves')!, momiji: graphicAsset('ambiente/plaza_leaves')!, yuki: graphicAsset('ambiente/plaza_winter')!,
+};
 const foliage: Record<'matsuri' | 'momiji', [Color, Color]> = {
   matsuri: [new Color('#2f6b4a'), new Color('#bfe07c')],
   momiji: [new Color('#b23a22'), new Color('#ffb84d')],
 };
 
 export function PlazaTree({ season, night }: { season: SeasonTheme; night: number }) {
-  const { scene } = useLoader(GLTFLoader, sceneUrl, enableMeshopt);
+  const { scene } = useLoader(GLTFLoader, crowns[season], enableMeshopt);
   const model = useMemo(() => {
     const root = painted(scene, { key: 'plaza', layer: ({ name }) => ['plaza-crown', 'plaza-blossom', 'plaza-frost'].includes(name) ? null : 'paint' }).clone(true);
     const tinted: MeshStandardMaterial[] = [];
@@ -26,10 +29,7 @@ export function PlazaTree({ season, night }: { season: SeasonTheme; night: numbe
       if (!(part instanceof Mesh) || !(part.material instanceof MeshStandardMaterial)) return;
       const material = part.material;
       const crown = material.name === 'plaza-crown';
-      const blossoms = material.name === 'plaza-blossom';
-      const frost = material.name === 'plaza-frost';
-      part.visible = (!frost || season === 'yuki') && (!crown || season !== 'yuki') && (!blossoms || season === 'sakura');
-      part.castShadow = !blossoms;
+      part.castShadow = true;
       part.receiveShadow = true;
       if (crown && (season === 'matsuri' || season === 'momiji')) {
         const [shade, highlight] = foliage[season];
@@ -66,14 +66,15 @@ function CanopyDrift({ auburn, night }: { auburn: boolean; night: number }) {
   const stillFrame = useRef(false);
   const model = useMemo(() => {
     const leaf = new SpiritEffectMesh(), pigment = new Color('white');
-    const root: [number, number, number] = [-.14, -.018, 0];
-    const tip: [number, number, number] = [.14, .018, 0];
-    const vein: [number, number, number] = [.012, .02, 0];
-    const width = auburn ? .10 : .077;
-    leaf.triangle(root, [0, -.007, width], vein, pigment);
-    leaf.triangle(vein, [0, -.007, width], tip, pigment);
-    leaf.triangle(root, vein, [.02, 0, -width], pigment);
-    leaf.triangle(vein, tip, [.02, 0, -width], pigment);
+    // A petal with its notch, or a leaf with its point: folded along the middle, curled at the end.
+    const side = auburn ? [[-.15, 0], [-.07, .055], [.03, .072], [.1, .04], [.16, 0]] : [[-.12, 0], [-.05, .055], [.04, .085], [.12, .062], [.085, 0]];
+    const at = ([x, z]: number[], s: number): [number, number, number] => [x!, .35 * z! + 1.4 * x! * x!, z! * s];
+    for (const s of [-1, 1]) for (let i = 1; i < side.length; i++) {
+      const spine = (k: number): [number, number, number] => at([side[k]![0]!, 0], s);
+      if (i > 1) leaf.triangle(spine(i - 1), at(side[i - 1]!, s), at(side[i]!, s), pigment);
+      else leaf.triangle(spine(0), at(side[1]!, s), spine(1), pigment);
+      if (i > 1) leaf.triangle(spine(i - 1), at(side[i]!, s), spine(i), pigment);
+    }
     return leaf.build();
   }, [auburn]);
   useEffect(() => () => model.dispose(), [model]);

@@ -1,3 +1,4 @@
+import { WalkSign } from './WalkSign';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { GESTURES, RULES, type CompanyMessage, type WorldSnapshot } from '@towncoded/shared';
 import { useLang } from '../i18n';
@@ -135,7 +136,7 @@ export function Company({ handle, world, steering, near, rides = true, onDig, ke
                 <kbd>{i + 1}</kbd>
               </button>
             ))}
-            <button className="company-close" aria-label={t.fight.close} onClick={() => onOpen(false)}>×</button>
+            <button className="company-close" aria-label={t.fight.close} onClick={() => onOpen(false)}><WalkSign of="close" /></button>
           </div>
         </div>
       )}

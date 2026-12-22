@@ -31,7 +31,8 @@ const PLACES = {
 };
 /** Pieces of the land and small things around, each with the file it comes from. */
 const LAND = {
-  'ambiente/plaza_sakura-v2': 'Grande ciliegio della piazza', 'ambiente/snow_pine-v3': 'Pino innevato', 'ambiente/snow_rowan-v2': 'Albero tondo d’inverno', 'ambiente/maple_autumn-v3': 'Acero d’autunno', 'ambiente/home_islet-v3': 'Isolotto volante della casa',
+  'piazza/stall': 'Bancarella della fiera', 'piazza/host-suzu': 'Suzu, la coniglietta della fiera', 'piazza/host-ren': 'Ren, la volpe della fiera', 'piazza/host-nami': 'Nami, il gatto della fiera', 'piazza/host-kumo': 'Kumo, l’orso della fiera', 'piazza/pole-0': 'Palo dei festoni', 'piazza/garland': 'Festone di bandierine', 'piazza/hanging-0': 'Lanterna del ciliegio', 'piazza/bench': 'Panchina della piazza', 'piazza/lamp': 'Lampada di pietra della piazza', 'piazza/stele': 'Stele delle opere', 'piazza/standard': 'Stendardo della stele', 'piazza/wish': 'Cristallo dello spirito dell’albero',
+  'ambiente/plaza_sakura-v3': 'Grande ciliegio della piazza', 'ambiente/plaza_leaves': 'Grande ciliegio, estate e autunno', 'ambiente/plaza_winter': 'Grande ciliegio d’inverno', 'ambiente/snow_pine-v3': 'Pino innevato', 'ambiente/snow_rowan-v2': 'Albero tondo d’inverno', 'ambiente/maple_autumn-v3': 'Acero d’autunno', 'ambiente/home_islet-v3': 'Isolotto volante della casa',
   'ambiente/home_islet_stone-v3': 'Pietra sospesa dell’isolotto', 'ambiente/sky_islet-v2': 'Isola lontana nel cielo', 'ambiente/island_ring_2-v2': 'Secondo anello di terra', 'ambiente/island_ring_3-v2': 'Terzo anello di terra', 'ambiente/ascension_crystal-v2': 'Cristallo dell’ascensione',
   'ambiente/plot_fence-v2': 'Recinto del terreno', 'ambiente/plot_sign-v2': 'Cartello con il nome', 'ambiente/clan_banner-v2': 'Stendardo del clan', 'ambiente/delivery_parcel-v2': 'Pacco da consegnare', 'ambiente/work_terminal-v2': 'Terminale dello spirito al lavoro',
   'ambiente/stone_stairs-v2': 'Scale di pietra', 'ambiente/wood_bench-v2': 'Panchina', 'extra/ofuda': 'Spirito di carta, primo grado',
@@ -171,7 +172,7 @@ export function buildList(game, root) {
     { it: 'Logo e marchio', pics: asset(`${SHELF}/brand/towncoded-logo.png`, `${SHELF}/brand/towncoded-marchio.png`) }, { it: 'Icona dell’app', pics: ['asset:../icon-512.png'] }, { it: 'Paesaggio della pagina iniziale', wide: true, pics: asset(`${SHELF}/brand/isola-paesaggio-v1.webp`) },
     { it: 'Riva della pesca', note: 'giorno e notte', wide: true, pics: asset(`${SHELF}/attivita/riva-giorno-v1.webp`, `${SHELF}/attivita/riva-notte-v1.webp`) }, { it: 'Orto dipinto', note: 'tre fasi', wide: true, pics: asset(...[1, 2, 3].map((n) => `${SHELF}/attivita/orto-${n}-v1.webp`)) },
     { it: 'Carte da gioco', note: '52 carte e il dorso', wide: true, pics: asset('carte/0.svg', 'carte/12.svg', 'carte/25.svg', 'carte/38.svg', 'carte/dorso.svg') },
-    { it: 'Icone del gioco', note: `${readdirSync(join(root, 'icone-v2')).filter((f) => f.endsWith('.svg')).length} in tutto`, wide: true, pics: asset(...['attack', 'castle', 'chat', 'forge', 'fox', 'gift', 'market', 'shrine', 'trophy', 'firework'].map((n) => `icone-v2/${n}.svg`)) },
+    { it: 'Icone del gioco', note: `${readdirSync(join(root, 'icone-v3')).filter((f) => f.endsWith('.svg')).length} in tutto`, wide: true, pics: asset(...['attack', 'castle', 'chat', 'forge', 'fox', 'gift', 'market', 'shrine', 'trophy', 'firework'].map((n) => `icone-v3/${n}.svg`)) },
   ]);
 
   const sound = ([group, file, it, note]) => ({ group, it, note, file });

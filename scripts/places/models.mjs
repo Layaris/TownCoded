@@ -3,6 +3,7 @@ import { landmarks } from './landmarks.mjs';
 import { play } from './play.mjs';
 import { rings } from './rings.mjs';
 import { sky } from './sky.mjs';
+import { square } from './square.mjs';
 import { workshops } from './workshops.mjs';
 
 const PUBLIC = { roof: 'public-roof', lamp: 'public-lamp', cool: 'public-cool-light', water: 'public-water', green: 'public-evergreen' };
@@ -28,6 +29,8 @@ export const MODELS = {
   ...Object.fromEntries(Object.entries(sky).map(([name, make]) => [`percorsi/${name}`, { make, mats: ONE, twice: true, sloppy: false, ground: -9, error: SMOOTH.has(name.replace('-snow', '')) ? 0.0016 : 0.0035, far: 0.014 }])),
   // What the games on the island are played with: many are held over a head or stand next to it.
   ...Object.fromEntries(Object.entries(play).map(([name, make]) => [`giochi/${name}`, { make, mats: ONE, twice: true, ground: 0, error: SMOOTH.has(name) ? 0.0009 : 0.0022, far: 0.012 }])),
+  // The great square: many pieces joined in one mesh and dyed by three/poured.ts.
+  ...Object.fromEntries(Object.entries(square).map(([name, make]) => [`piazza/${name}`, { make, mats: ONE, twice: true, ground: 0, error: /bench|lamp/.test(name) ? 0.0015 : 0.0028, far: 0.013 }])),
   // Only on the page of the clan, always near.
   ...all(clan, (name) => `${name === 'trophy' ? 'decorazioni' : 'ambiente'}/clan_${name}-v2`, { names: CLAN, far: 0, error: 0.005 }),
 };

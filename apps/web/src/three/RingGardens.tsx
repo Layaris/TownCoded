@@ -1,11 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
-import { Color, Object3D, type InstancedMesh } from 'three';
+import { Color, DoubleSide, Object3D, type InstancedMesh } from 'three';
 import type { RingTheme, SeasonTheme } from '@towncoded/shared';
 import { ISLAND_R, PLOT_HALF, RINGS, ringSpot } from './layout';
 import { seeded } from './voxel';
+import { bushShape, flowerShape, slabShape, tuftShape } from './gardenShapes';
 
 type Shape = [number, number, number];
-type Detail = { at: Shape; scale: Shape; yaw: number; color: string };
+type Detail = { at: Shape; scale: Shape; yaw: number; color: string; tilt?: [number, number] };
 type Garden = { stones: Detail[]; leaves: Detail[]; flowers: Detail[]; stems: Detail[] };
 
 const sandstone = ['#b9ad92', '#d4c3a3', '#beb89e', '#cbbaa1', '#a3a188'];
@@ -37,7 +38,8 @@ function plantRings(rings: number, seed: string, season: SeasonTheme, paved: boo
     const tint = (colors: readonly string[]) => colors[Math.floor(random() * colors.length)]!;
     function paving(x: number, z: number, width: number, depth: number, yaw: number, height = .085) {
       stones.push({
-        at: [x, ring.y + height * .45 + .022, z], scale: [width, height * 8, depth],
+        // From just under the ground to its top.
+        at: [x, ring.y - .02, z], scale: [width, height + .045, depth],
         yaw: yaw + (random() - .5) * .23, color: tint(rock),
       });
     }
@@ -96,8 +98,8 @@ function plantRings(rings: number, seed: string, season: SeasonTheme, paved: boo
       const spread = innerBed ? 1.08 : .86;
       const y = ring.y;
       stones.push({
-        at: [x, y + .151, z],
-        scale: [.29 + random() * .13, 1.9 + random() * 1.4, .32 + random() * .17],
+        at: [x, y - .02, z],
+        scale: [.29 + random() * .13, .2 + random() * .12, .32 + random() * .17],
         yaw: a, color: tint(rock),
       });
       for (let j = 0; j < (innerBed ? 6 : 4); j++) {
@@ -114,15 +116,15 @@ function plantRings(rings: number, seed: string, season: SeasonTheme, paved: boo
           const ox = (random() - .5) * bough * 1.37, oz = (random() - .5) * bough * 1.28;
           const h = bough * (1.06 + random() * .38);
           flowers.push({
-            at: [xx + ox, y + h, zz + oz], scale: [size * 1.33, size * (snow ? .53 : .75), size],
-            yaw: random() * tau, color: tint(palette.flowers),
+            at: [xx + ox, y + h, zz + oz], scale: [size * 2.3, size * 2.1, size * 2.3],
+            yaw: random() * tau, color: tint(palette.flowers), tilt: [oz * 1.6, -ox * 1.6],
           });
         }
         if (!snow && j % 2 === 0) {
           const h = .22 + random() * .25;
           stems.push({
-            at: [xx - .22 * Math.sin(t), y + h * .5, zz - .22 * Math.cos(t)],
-            scale: [.12, h, .11], yaw: t, color: tint(palette.leaves),
+            at: [xx - .22 * Math.sin(t), y - .01, zz - .22 * Math.cos(t)],
+            scale: [.3, h, .3], yaw: t, color: tint(palette.leaves),
           });
         }
       }
@@ -137,9 +139,9 @@ function GardenBatch({ name, shapes, children }: { name: string; shapes: Detail[
     const mesh = ref.current;
     if (!mesh) return;
     const pose = new Object3D(), tint = new Color();
-    for (const [i, { at, scale, yaw, color }] of shapes.entries()) {
+    for (const [i, { at, scale, yaw, color, tilt }] of shapes.entries()) {
       pose.position.fromArray(at);
-      pose.rotation.y = yaw;
+      pose.rotation.set(tilt?.[0] ?? 0, yaw, tilt?.[1] ?? 0);
       pose.scale.fromArray(scale);
       pose.updateMatrix();
       mesh.setMatrixAt(i, pose.matrix);
@@ -153,7 +155,7 @@ function GardenBatch({ name, shapes, children }: { name: string; shapes: Detail[
   return (
     <instancedMesh ref={ref} name={name} args={[undefined, undefined, shapes.length]} raycast={() => {}} receiveShadow>
       {children}
-      <meshStandardMaterial color="#ffffff" roughness={.91} />
+      <meshStandardMaterial vertexColors side={DoubleSide} roughness={.88} />
     </instancedMesh>
   );
 }
@@ -163,19 +165,20 @@ export function RingGardens({ rings, themes, season, seed, paved }: { rings: num
   const { stones, leaves, flowers, stems } = useMemo(() => plantRings(rings, seed, season, paved, themes),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [rings, seed, season, paved, look]);
+  const slab = slabShape(5);
   return (
     <group name="Giardini degli anelli">
       <GardenBatch name="Sentieri dei quartieri" shapes={stones}>
-        <cylinderGeometry args={[.98, .91, .12, 6, 1]} />
+        <primitive object={slab} attach="geometry" />
       </GardenBatch>
       <GardenBatch name="Cespugli dei quartieri" shapes={leaves}>
-        <icosahedronGeometry args={[1, 1]} />
+        <primitive object={bushShape()} attach="geometry" />
       </GardenBatch>
       <GardenBatch name="Fiori dei quartieri" shapes={flowers}>
-        <icosahedronGeometry args={[1, 0]} />
+        <primitive object={flowerShape()} attach="geometry" />
       </GardenBatch>
       <GardenBatch name="Erbe lungo i sentieri" shapes={stems}>
-        <coneGeometry args={[1, 1, 5]} />
+        <primitive object={tuftShape()} attach="geometry" />
       </GardenBatch>
     </group>
   );

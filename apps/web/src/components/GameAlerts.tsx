@@ -1,3 +1,4 @@
+import { WalkSign } from './WalkSign';
 import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api';
@@ -192,7 +193,7 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
                   </button>
                 )}
                 <button className="btn small ghost" onClick={() => closeFloat(f.key)} aria-label={x.floatClose}>
-                  ✕
+                  <WalkSign of="close" />
                 </button>
               </span>
             </div>
