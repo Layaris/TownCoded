@@ -270,6 +270,11 @@ export abstract class EngineCore {
     this.setMeta(key, Number(this.meta(key) ?? 0) + by);
   }
 
+  /** Writes were rolled back: rows remembered in the middle of them never were. */
+  protected undone(): void {
+    this.memory.clear();
+  }
+
   /** Runs `fn` atomically. Any thrown error rolls back every write. */
   tx<T>(fn: () => T): T {
     const before = new Set(this.dirty);
@@ -281,8 +286,7 @@ export abstract class EngineCore {
       });
     } catch (e) {
       this.dirty = before;
-      // Rows remembered in the middle of what has been undone.
-      this.memory.clear();
+      this.undone();
       throw e;
     }
   }

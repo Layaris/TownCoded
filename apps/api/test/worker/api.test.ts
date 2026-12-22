@@ -260,6 +260,30 @@ describe('worker basics', () => {
     for (const s of [viewer, late, last]) s.ws.close();
   });
 
+  it('the pagoda: the class chosen at the gate is the one seen by the group and the one that goes down', async () => {
+    const a = await registerAndClaim('Gate Opener');
+    const res = await req('/api/v1/walk/live', { headers: { upgrade: 'websocket', 'cf-connecting-ip': freshIp(), cookie: a.session } });
+    const got: any[] = [];
+    res.webSocket!.accept();
+    res.webSocket!.addEventListener('message', (e) => got.push(JSON.parse(e.data as string)));
+    const seen = async (phase: string) => {
+      for (let i = 0; i < 40; i++) {
+        const m = got.findLast((x) => x.type === 'abyss' && x.v.phase === phase && x.v.who[0].cls);
+        if (m) return m.v.who[0].cls;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      return null;
+    };
+    res.webSocket!.send('[100,200,0,0]');
+    res.webSocket!.send('{"d":"open"}');
+    res.webSocket!.send('{"c":"miko"}');
+    expect(await seen('gather')).toBe('miko');
+    res.webSocket!.send('{"d":"go"}');
+    expect(await seen('ready')).toBe('miko');
+    res.webSocket!.send('{"d":"leave"}');
+    res.webSocket!.close();
+  });
+
   it('duels: a challenge, a yes, two walkers, and everyone on the island sees the blows', async () => {
     const a = await registerAndClaim('Duelist One');
     const b = await registerAndClaim('Duelist Two');

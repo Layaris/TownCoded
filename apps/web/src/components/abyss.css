@@ -171,6 +171,8 @@
   .ofuda b { font-size:15px; }
   .ofuda span { font-size:12.5px; }
 }
+/* At the gate the card needs the place of the buttons: the stick stays, to walk away. */
+@media (any-pointer:coarse) and (max-width:760px) { .walk-hud:has(.abyss-party) :is(.walk-slide,.walk-low,.walk-jump,.walk-toss,.walk-gest,.walk-cloud) { display:none; } }
 @media (any-pointer:coarse) {
   html:not([data-pad]) :is(.abyss-lamp,.ofuda) kbd { display:none; }
 }

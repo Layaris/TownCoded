@@ -112,7 +112,11 @@ export default function WorldPage({ island }: { island: number }) {
     return () => setOutings((n) => n + 1);
   }, [pit]);
   const leaveHome = useRef<(() => void) | null>(null);
-  useEffect(() => { if (!walking) setIndoors(null); }, [walking]);
+  useEffect(() => {
+    // Windows opened by anybody (the gift of the day, a shop) would stay over the walk, and over the duel just accepted.
+    if (walking) window.dispatchEvent(new Event('tc-feet'));
+    else setIndoors(null);
+  }, [walking]);
   const [watching, setWatching] = useState<[string, string] | null>(null);
   useEffect(() => setWatching(null), [island, walking]);
   // A duel was accepted on this page: whatever is open closes and the spirit gets on its feet.
