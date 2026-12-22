@@ -14,6 +14,7 @@ import { CreatureBody, creatureFor } from '../three/creature';
 import { enableMeshopt } from '../three/gltf';
 import { graphicAsset, graphicsAssets } from '../three/graphics';
 import * as isle from '../three/isleShapes';
+import * as statue from '../three/statueShapes';
 import * as models from '../three/models';
 import * as master from '../three/masterShapes';
 import { Mount, mountWear, type MountHandle } from '../three/Mount';
@@ -30,7 +31,7 @@ import { HomeModel } from '../three/HomeModel';
 import { Washitsu } from '../three/Washitsu';
 import { weaponModel } from '../three/Weapons';
 
-const MODULES: Record<string, Record<string, unknown>> = { isle, sky, shore, master };
+const MODULES: Record<string, Record<string, unknown>> = { isle, sky, shore, master, statue };
 const center = new THREE.Vector3();
 
 function Glb({ path }: { path: string }) {

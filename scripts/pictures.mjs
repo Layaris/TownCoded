@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openBrowser, openThumbs, repo } from './catalogue/game.mjs';
 
-const VERSION = 2, shelf = join(repo, 'apps/web/public/assets/towncoded-3d-v1');
+const VERSION = { 'isola-paesaggio': 3 }, shelf = join(repo, 'apps/web/public/assets/towncoded-3d-v1');
 const PICTURES = { 'riva-giorno': [1600, 740], 'riva-notte': [1600, 740], 'orto-1': [1400, 495], 'orto-2': [1400, 495], 'orto-3': [1400, 495], 'isola-paesaggio': [1300, 988],
   'oggi-sakura': [480, 700], 'oggi-matsuri': [480, 700], 'oggi-momiji': [480, 700], 'oggi-yuki': [480, 700] };
 const [first, ...rest] = process.argv.slice(2), into = first && !(first in PICTURES) ? first : null, wanted = into ? rest : process.argv.slice(2);
@@ -42,7 +42,7 @@ for (const [name, [width, height]] of Object.entries(PICTURES)) {
   }, shot);
   const folder = into ?? join(shelf, island || today ? 'brand' : 'attivita');
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, `${name}-v${VERSION}.webp`), Buffer.from(data.split(',')[1], 'base64'));
+  writeFileSync(join(folder, `${name}-v${VERSION[name] ?? 2}.webp`), Buffer.from(data.split(',')[1], 'base64'));
   console.log('ok', name, Math.round(data.length * 0.75 / 1024), 'KB');
   await page.close();
 }

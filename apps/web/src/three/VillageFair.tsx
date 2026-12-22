@@ -39,7 +39,7 @@ export function VillageSquare({ fair, works, night, accent, trade, wishes, treeS
   const level = fair ? fairLevel(fair.points) : 0;
   const shapes = useMemo(() => {
     const lights = LANTERN_PALETTES[fair?.palette ?? 'peach'];
-    const dyes = { 'dye-a': lights[0]!, 'dye-b': lights[1]!, 'dye-c': lights[2]!, accent, spark: `#${new T.Color(accent).lerp(new T.Color('#fff6e4'), .42).getHexString()}` };
+    const dyes = { 'dye-a': lights[0]!, 'dye-b': lights[1]!, 'dye-c': lights[2]!, accent, spark: `#${new T.Color(accent).offsetHSL(0, .3, .06).lerp(new T.Color('#fff4fb'), .4).getHexString()}` };
     const front: PourSpot[] = [], tree: PourSpot[] = [], around: PourSpot[] = [], open = snowy ? 0 : undefined;
     const one = (list: PourSpot[], file: File, at: T.Matrix4, snowAbove = open) => void list.push({ piece: piece(file), at, dyes, snowAbove });
     for (const { x, z, ry } of PLAZA_LIGHTS) one(around, 'lamp', put(x, 0, z, ry));

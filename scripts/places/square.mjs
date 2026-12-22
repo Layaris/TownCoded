@@ -282,9 +282,13 @@ const pieces = {
     m.put(tube([[0, 1.5, 0], [0, 0.8, 0], [0, 0.24, 0]], 0.004, { n: 1, sides: 4 }), '#f4e2b4', { ...S, glow: 0.1 });
     gold(m, lathe([[0, 0.172], [0.040, 0.168], [0.052, 0.186], [0.030, 0.2], [0.018, 0.226], [0.024, 0.24], [0, 0.252]], 12, { hard: 0.7 }), 0.12);
     // A cut stone: a crown of small faces, a girdle, long faces to the point. It is bright inside and at the edges.
-    const cut = [[0, 0.172], [0.046, 0.165], [0.078, 0.108], [0.086, 0.066], [0.060, -0.055], [0.024, -0.150], [0, -0.176]];
-    const stone = sheet(cut.length - 1, 8, (u, v) => { const i = Math.round(u * (cut.length - 1)), [r, y] = cut[i], a = (v * 8 + (i % 2) * 0.5) * (TAU / 8); return [Math.sin(a) * r, y, Math.cos(a) * r]; }, null, true);
-    m.put(crease(stone, 0.02), '#ffffff', { ...S, mat: 'spark', vary: 0, ao: 0, glow: (p) => 0.42 + 0.5 * smoothstep(-p.y, -0.12, 0.17), paint: (p, n, c) => c.multiplyScalar(0.62 + 0.62 * noise(n.x * 3 + 7, n.y * 3, n.z * 3)).lerp(k2.set('#ffffff'), 0.75 * smoothstep(n.y + n.x * 0.5, 0.25, 0.9)) });
+    const cut = [[0.036, 0.178], [0.070, 0.128], [0.088, 0.078], [0.088, 0.058], [0.058, -0.052], [0.022, -0.152], [0, -0.182]], N = few ? 6 : 9;
+    const stone = sheet(cut.length - 1, N, (u, v) => { const i = Math.round(u * (cut.length - 1)), [r, y] = cut[i], a = (v * N + (i % 2) * 0.5) * (TAU / N); return [Math.sin(a) * r, y, Math.cos(a) * r]; }, null, true);
+    // Each face mirrors something else: one is deep, the next is white with light.
+    const spark = (n) => noise(n.x * 5.3 + 7, n.y * 6.1 + 2, n.z * 5.3), flash = (n) => smoothstep(spark(n), 0.46, 0.64);
+    m.put(crease(stone, 0.02), '#ffffff', { ...S, mat: 'spark', vary: 0, ao: 0, glow: (p) => 0.36 + 0.4 * smoothstep(-p.y, -0.12, 0.17), paint: (p, n, c) => c.multiplyScalar(0.70 + 0.62 * smoothstep(spark(n), 0.25, 0.6) + 0.22 * smoothstep(-p.y, -0.1, 0.16)).lerp(k2.set('#ffffff'), 0.85 * flash(n)) });
+    // The light runs along the edges.
+    near(m, () => { for (let i = 0; i < N; i++) for (const [j, k] of [[2, 3], [3, 4], [4, 5]]) { const at = (q, w) => { const a = (w + (q % 2) * 0.5) * (TAU / N); return [Math.sin(a) * cut[q][0] * 1.004, cut[q][1], Math.cos(a) * cut[q][0] * 1.004]; }; m.put(tube([at(j, i), at(k, i)], 0.0013, { n: 1, sides: 3 }), '#ffffff', { ...S, mat: 'spark', vary: 0, ao: 0, glow: 0.8, paint: (_p, _n, c) => c.lerp(k2.set('#ffffff'), 0.6) }); } });
     // The wish itself: a strip of paper with a line of writing, a small tassel under the stone.
     m.at([0, -0.178, 0], [0, 0.4, 0], () => {
       gold(m, ball(0.012, [1, 1, 1], 8), 0.1);

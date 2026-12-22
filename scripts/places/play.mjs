@@ -164,6 +164,63 @@ const pieces = {
   },
 
   // --- hide and seek: things that stand around an island -------------------------------------------------------------------------
+  /** Where the champion of the month stands: a lotus of stone on two steps. Top at 1.02 (PLINTH of statueShapes.ts), the front looks along z. */
+  plinth(m) {
+    const worn = (moss) => (p, n, c) => { c.multiplyScalar(0.86 + 0.24 * noise(p.x * 13, p.y * 13, p.z * 13)); mossy(moss, '#86a55c')(p, n, c); };
+    const slab = (r, y, h, moss) => m.put(lathe([[0, y], [r, y], [r * 1.012, y + h * 0.12], [r * 1.012, y + h * 0.74], [r * 0.985, y + h * 0.93], [r * 0.95, y + h], [0, y + h]], 8, { hard: 0.35 }).rotateY(Math.PI / 8), y ? '#c3c5ba' : '#a9aca3', { ...still, vary: 0.04, paint: worn(moss) });
+    slab(0.87, 0, 0.16, 0.75); slab(0.715, 0.16, 0.14, 0.5);
+    m.put(lathe([[0, 0.3], [0.56, 0.3], [0.5, 0.36], [0.42, 0.4], [0.375, 0.44], [0.36, 0.52], [0.365, 0.66], [0.4, 0.7], [0.43, 0.74], [0.45, 0.88], [0.52, 0.94], [0.56, 0.955], [0.565, 1.0], [0.545, 1.02], [0, 1.02]], m.afar ? 14 : 44, { hard: 0.55 }), '#b7bab0', { ...still, vary: 0.03, paint: worn(0.2) });
+    // Petals of stone: each swells in the middle, ends in a point and has a rib. A row that falls, two that open.
+    const petals = (n, turn, [r0, y0], [r1, y1], wide, out, color) => {
+      for (let i = 0; i < n; i++) {
+        const t = ((i + turn) / n) * TAU;
+        m.put(kit.sheet(m.afar ? 3 : 8, m.afar ? 2 : 8, (u, v) => {
+          const q = (v - 0.5) * 2, w = wide * Math.sin(Math.PI * (0.2 + 0.8 * u)) ** 0.62 * (1 - 0.1 * u), swell = Math.sin(Math.PI * Math.min(1, u * 0.94 + 0.03)) * (1 - q * q), r = lerp(r0, r1, u) + out * swell + 0.006 * Math.max(0, 1 - Math.abs(q) * 7) * (1 - u) + (y1 > y0 ? -0.012 * u ** 3 : 0.014 * u ** 5), a = t + (q * w) / Math.max(r, 0.2);
+          return [Math.sin(a) * r, lerp(y0, y1, u) + 0.03 * u ** 3 * Math.sign(y1 - y0) * (1 - q * q), Math.cos(a) * r];
+        }, null, y1 > y0), color, { ...still, vary: 0.05, ao: 0.9, paint: (p, _n, c) => { const k = clamp((p.y - y0) / (y1 - y0), 0, 1); c.multiplyScalar(0.7 + 0.42 * smoothstep(k, 0, 0.75)); worn(0.12)(p, _n, c); } });
+      }
+    };
+    petals(14, 0, [0.40, 0.47], [0.635, 0.315], 0.118, 0.055, '#c9cbc0');
+    petals(14, 0.5, [0.40, 0.67], [0.592, 0.945], 0.140, 0.055, '#bdc0b5');
+    petals(14, 0, [0.385, 0.635], [0.602, 0.865], 0.136, 0.085, '#d8dacf');
+    m.put(lathe([[0.5, 1.012], [0.525, 1.012], [0.533, 1.024], [0.525, 1.038], [0.505, 1.04], [0.497, 1.028]], m.afar ? 16 : 56, { hard: 0.5 }), GOLD, { ...still, paint: gilt, glow: 0.1 });
+    // On the lower step, a plate of gold: a chrysanthemum between two branches of laurel.
+    m.at([0, 0.232, 0.672], [-0.06, 0, 0], () => {
+      m.put(box(0.44, 0.105, 0.02, { b: 0.008 }).translate(0, -0.0525, 0), '#6b4a2c', { ...still, vary: 0.04 });
+      m.put(box(0.415, 0.083, 0.024, { b: 0.006 }).translate(0, -0.0415, 0), GOLD, { ...still, paint: gilt, glow: 0.06 });
+      near(m, () => {
+        for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; m.put(ball(0.0125, [0.55, 1.2, 0.45], 7).rotateZ(-a).translate(Math.sin(a) * 0.022, Math.cos(a) * 0.022, 0.014), PALE, { ...still, glow: 0.18 }); }
+        m.put(ball(0.010, [1, 1, 0.6], 8).translate(0, 0, 0.017), '#c8423c', { ...still, glow: 0.1 });
+        for (const s of [-1, 1]) for (let i = 0; i < 6; i++) for (const k of [-1, 1]) m.put(ball(0.0115, [1.35, 0.5, 0.35], 7).rotateZ(s * k * 0.65).translate(s * (0.062 + i * 0.022), k * 0.011 - 0.004 + i * 0.0015, 0.013), PALE, { ...still, glow: 0.15 });
+      });
+    });
+  },
+  /** What waits for the first champion: a cushion of red silk on the lotus. */
+  cushion(m) {
+    const half = 0.285, high = 0.088, SILK = '#c42f3a';
+    m.at([0, 1.02 + high * 0.96, 0], [0, 0.25, 0], () => {
+      // Full in the middle, thin at the seam, with its corners drawn out; a button pulls it down, folds run from the button to the corners.
+      const skin = (side) => m.put(kit.sheet(m.afar ? 5 : 34, m.afar ? 16 : 72, (u, v) => {
+        const a = v * TAU, c = Math.cos(a), s = Math.sin(a), square = (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** (-1 / 5), corner = Math.abs(Math.sin(2 * a)) ** 6, r = u * half * square * (0.93 + 0.10 * corner);
+        const h = high * (1 - u ** 3.4) ** 0.55 * (1 - 0.38 * Math.exp(-((u * 6.5) ** 2))) * (1 - 0.05 * Math.cos(a * 8) * Math.exp(-u * 3) - 0.045 * Math.cos(a * 32) * smoothstep(u, 0.72, 0.95));
+        return [s * r, side * h, c * r];
+      }, null, side > 0), SILK, { ...still, vary: 0.02, ao: 0.8, paint: (p, n, c) => {
+        const k = noise(p.x * 7, 3, p.z * 7);
+        c.multiplyScalar(0.78 + 0.34 * smoothstep(n.y * side, -0.1, 0.9) + 0.08 * k);
+        // Two woven bands of gold follow the edge.
+        const t = Math.atan2(p.x, p.z), cc = Math.abs(Math.cos(t)), ss = Math.abs(Math.sin(t)), u = Math.hypot(p.x, p.z) / (half * (cc ** 5 + ss ** 5) ** (-1 / 5) * 0.96), band = (at, w) => smoothstep(w - Math.abs(u - at), 0, 0.012);
+        c.lerp(k2.set('#f3c65c'), 0.85 * Math.max(band(0.70, 0.032), band(0.79, 0.012))).lerp(k2.set('#e25a5c'), 0.35 * smoothstep(0.5 - u, 0, 0.4));
+      } });
+      skin(1); skin(-1);
+      const seam = []; for (let i = 0; i <= 64; i++) { const a = (i / 64) * TAU, c = Math.cos(a), s = Math.sin(a), k = half * (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** (-1 / 5) * (0.93 + 0.10 * Math.abs(Math.sin(2 * a)) ** 6); seam.push([s * k, 0, c * k]); }
+      m.put(tube(seam, 0.0085, { n: m.afar ? 24 : 96, sides: m.afar ? 3 : 7 }), GOLD, { ...still, paint: gilt, glow: 0.06 });
+      m.put(ball(0.022, [1, 0.55, 1], 12).translate(0, high * 0.68, 0), GOLD, { ...still, paint: gilt, glow: 0.12 });
+      for (let i = 0; i < 4; i++) m.at([0, 0, 0], [0, (i + 0.5) * Math.PI / 2, 0], () => {
+        m.put(ball(0.021, [1, 1, 1], 10).translate(0, -0.004, 0.374), GOLD, { ...still, paint: gilt, glow: 0.1 });
+        m.put(lathe([[0, -0.085], [0.024, -0.082], [0.021, -0.045], [0.012, -0.02], [0, -0.014]], 12).translate(0, 0, 0.385), '#f0c25a', { ...still, paint: (p, _n, c) => c.multiplyScalar(0.8 + 0.2 * Math.sin(Math.atan2(p.x, p.z - 0.385) * 9)) });
+      });
+    });
+  },
   lantern(m) {
     toro(m, 1.44, { moss: 1, color: '#adb1a5' });
     near(m, () => { for (let i = 0; i < 5; i++) { const a = i * 1.9 + 0.5; tuft(m, [Math.cos(a) * 0.36, Math.sin(a) * 0.36], 6, 0.12, '#aed672', '#5b9440', { wide: 0.025, mat: 'still' }); } });

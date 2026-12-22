@@ -1,6 +1,4 @@
 import * as THREE from 'three';
-import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
-import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { seeded } from './voxel';
 
 type Tint = readonly [number, number, number];
@@ -11,7 +9,7 @@ const { smoothstep, lerp } = THREE.MathUtils;
 /** How wide the rock is at each depth, both as shares of the whole. */
 const PROFILE = [[0, .985], [.07, .975], [.16, .985], [.26, .955], [.36, .90], [.46, .815], [.56, .70], [.66, .565], [.76, .42], [.86, .27], [.94, .14], [1, .02]] as const;
 const EARTH = ['#9a7350', '#87613f', '#ab8259'].map(rgb), ROCK = ['#a39d96', '#8f929b', '#b0a596', '#868d9b', '#9c9389'].map(rgb);
-const DEEP = rgb('#4c5c86'), MOSS = rgb('#7fa050'), CRACK = rgb('#44465a');
+const DEEP = rgb('#5a688c'), MOSS = rgb('#7fa050'), SNOW = rgb('#dfe8ee'), CRACK = rgb('#4d463f');
 
 export interface Edge { x: number; z: number }
 
@@ -26,18 +24,34 @@ export function roundCoast(coast: readonly { a: number; d: number }[], fine: num
   });
 }
 
-/** A boulder: a box of a few points, worn, wrapped in the flat faces that hold them all. Half a unit wide each way. */
-function boulder(random: () => number, points: number): THREE.BufferGeometry {
-  const list = Array.from({ length: points }, (_, i) => {
-    const y = 1 - (2 * (i + .5)) / points, a = i * 2.39996 + random() * .9, s = Math.sqrt(1 - y * y);
-    const p = new THREE.Vector3(Math.cos(a) * s, y, Math.sin(a) * s);
-    // Between a ball and a box.
-    p.multiplyScalar(lerp(1, .82 / Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)), .72));
-    return p.multiplyScalar(.5 * (.90 + random() * .2));
+/**
+ * A boulder: a ball cut by a few planes, with the edges between them worn round. Half a unit wide each way.
+ * `fine`: into how many the faces of the ball are split; the normals are those of the true shape, so few triangles look like many.
+ */
+function boulder(random: () => number, planes: number, fine: number): THREE.BufferGeometry {
+  // Six sides of a box, a little askew, and corners knocked off here and there.
+  const cuts = Array.from({ length: planes }, (_, i) => {
+    const n = i < 6 ? new THREE.Vector3().setComponent(i >> 1, i % 2 ? 1 : -1) : new THREE.Vector3(...[0, 0, 0].map(() => (random() < .5 ? -1 : 1) * (.35 + random() * .65)) as [number, number, number]);
+    n.x += (random() - .5) * .5; n.y += (random() - .5) * .42; n.z += (random() - .5) * .5;
+    return n.normalize().divideScalar(i < 6 ? .41 + random() * .08 : .43 + random() * .09);
   });
-  const hull = new ConvexGeometry(list), worn = toCreasedNormals(hull, .42);
-  hull.dispose();
-  return worn;
+  const ball = new THREE.IcosahedronGeometry(1, fine), p = ball.getAttribute('position'), q = ball.getAttribute('normal'), v = new THREE.Vector3(), m = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize();
+    m.set(0, 0, 0);
+    let sum = 0;
+    for (const n of cuts) {
+      const k = Math.max(0, v.dot(n)), pull = k ** 21;
+      sum += pull * k;
+      m.addScaledVector(n, pull);
+    }
+    v.multiplyScalar(sum ** (-1 / 22));
+    m.normalize();
+    p.setXYZ(i, v.x, v.y, v.z);
+    q.setXYZ(i, m.x, m.y, m.z);
+  }
+  ball.deleteAttribute('uv');
+  return ball;
 }
 
 /** Smooth chance that goes around without a seam. */
@@ -49,10 +63,11 @@ function waves(random: () => number, counts: readonly number[]) {
 /**
  * The rock under a piece of land: boulders packed one on the other around a dark core, brown with earth under the lawn, mossy
  * where rain falls, bluer and thinner below, with crags that hang at the bottom. `edge`: the rim of the lawn, going around.
- * `block`: size of a boulder. Attributes: position, normal, color.
+ * `block`: size of a boulder. `snowy`: snow in place of the moss.
+ * Attributes: position, normal, color.
  */
-export function cliffs(edge: readonly Edge[], depth: number, seed: string, block: number, fine = true): THREE.BufferGeometry {
-  const random = seeded(seed), n = edge.length;
+export function cliffs(edge: readonly Edge[], depth: number, seed: string, block: number, fine = true, snowy = false): THREE.BufferGeometry {
+  const random = seeded(seed), n = edge.length, cover = snowy ? SNOW : MOSS;
   const wide = Math.max(...edge.map((e) => Math.hypot(e.x, e.z)));
   const ribs = waves(random, [3, 5, 8, 13]);
   const width = (t: number) => {
@@ -76,29 +91,31 @@ export function cliffs(edge: readonly Edge[], depth: number, seed: string, block
       for (const v of [p, q, s]) { at.push(v.x, v.y, v.z); normal.push(face.x, face.y, face.z); color.push(...mix(mix(CRACK, EARTH[1]!, .35), CRACK, Math.min(1, rows[r]! * 3))); }
     }
   }
-  const shapes = Array.from({ length: 9 }, () => boulder(random, fine ? 24 : 14)), crags = Array.from({ length: 4 }, () => boulder(random, fine ? 18 : 12));
+  const shapes = Array.from({ length: 9 }, () => boulder(random, 11, fine ? 2 : 1)), chips = Array.from({ length: 5 }, () => boulder(random, 9, 1)), crags = Array.from({ length: 4 }, () => boulder(random, 9, 1));
   const pose = new THREE.Matrix4(), turnTo = new THREE.Matrix3(), v = new THREE.Vector3(), m = new THREE.Vector3(), spin = new THREE.Quaternion(), tilt = new THREE.Euler();
   /** `slim`: how much it thins out towards the bottom. */
-  const lay = (shape: THREE.BufferGeometry, place: THREE.Vector3, size: THREE.Vector3, yaw: number, tip: number, roll: number, t: number, slim: number) => {
+  const lay = (shape: THREE.BufferGeometry, place: THREE.Vector3, size: THREE.Vector3, yaw: number, tip: number, roll: number, t: number, slim: number, whole = true) => {
     pose.compose(place, spin.setFromEuler(tilt.set(tip, yaw, roll, 'YXZ')), size);
     turnTo.getNormalMatrix(pose);
     const p = shape.getAttribute('position'), q = shape.getAttribute('normal');
     const earth = 1 - smoothstep(t + (random() - .5) * .05, .05, .15), light = .92 + random() * .38;
     let tone = mix(ROCK[Math.floor(random() * ROCK.length)]!, EARTH[Math.floor(random() * 3)]!, earth * .9);
     tone = mix([tone[0] * light, tone[1] * light, tone[2] * light], DEEP, smoothstep(t, .18, 1) * .70);
-    const green = (1 - smoothstep(t, .22, .55)) * (.35 + random() * .65);
+    const green = (1 - smoothstep(t, .22, .55)) * (snowy ? .7 + random() * .3 : .35 + random() * .65);
     for (let i = 0; i < p.count; i++) {
+      // The back of a stone is inside the island.
+      if (!whole && i % 3 === 0 && Math.max(p.getZ(i), p.getZ(i + 1), p.getZ(i + 2)) < -.16) { i += 2; continue; }
       v.fromBufferAttribute(p, i);
       const low = .5 - v.y, thin = 1 - slim * low * low * 1.02;
       v.x *= thin; v.z *= thin;
       const high = v.y + .5, front = v.z + .5;
       v.applyMatrix4(pose);
       m.fromBufferAttribute(q, i).applyMatrix3(turnTo).normalize();
-      at.push(v.x, Math.min(v.y, -.10), v.z);
+      at.push(v.x, Math.min(v.y, -block * .17), v.z);
       normal.push(m.x, m.y, m.z);
       // Dark where it goes in among the others, light where it looks up.
       const open = (.42 + .58 * smoothstep(front, .30, .78)) * (.70 + .30 * high) * (.90 + .28 * m.y);
-      color.push(...mix([tone[0] * open, tone[1] * open, tone[2] * open * 1.02], MOSS, green * smoothstep(m.y, .38, .8) * .85));
+      color.push(...mix([tone[0] * open, tone[1] * open, tone[2] * open * 1.02], cover, green * smoothstep(m.y, .38, .8) * .85));
     }
   };
   // Rows of boulders, each stone out of line with the others; the lower ones are smaller and lean outwards.
@@ -107,20 +124,20 @@ export function cliffs(edge: readonly Edge[], depth: number, seed: string, block
     const share = width(t), size = block * (1 - .30 * t), many = Math.max(4, Math.round((Math.PI * 2 * wide * share) / (size * .80))), shift = random();
     for (let i = 0; i < many; i++) {
       const turn = ((i + shift + (random() - .5) * .5) / many) * Math.PI * 2, deep = Math.min(.97, Math.max(.03, t + (random() - .5) * size / depth * .55)), k = size * (.74 + random() * .52);
-      const place = skin(turn, deep, -k * (.10 + random() * .20 + .20 * (1 - smoothstep(deep, .10, .22))));
-      lay(shapes[Math.floor(random() * shapes.length)]!, place, new THREE.Vector3(k * (1.02 + random() * .4), k * (.82 + random() * .42), k * .95), Math.PI / 2 - turn, .12 + deep * .75 + (random() - .5) * .3, (random() - .5) * .42, deep, .12);
-      // Splinters in the seams.
-      if (fine && random() < .55) lay(shapes[Math.floor(random() * shapes.length)]!, skin(turn + Math.PI / many, Math.min(.96, deep + size / depth * .3), -.02 * k), new THREE.Vector3(k * .42, k * .34, k * .42), random() * 6, random(), random(), deep, .1);
+      const place = skin(turn, deep, -k * (.10 + random() * .20 + .32 * (1 - smoothstep(deep, .10, .28))));
+      lay(shapes[Math.floor(random() * shapes.length)]!, place, new THREE.Vector3(k * (1.02 + random() * .4), k * (.82 + random() * .42), k * .95), Math.PI / 2 - turn, .12 + deep * .75 + (random() - .5) * .3, (random() - .5) * .42, deep, .12, false);
+      // Smaller stones in the seams.
+      if (fine && random() < .55) lay(chips[Math.floor(random() * chips.length)]!, skin(turn + Math.PI / many, Math.min(.96, deep + size / depth * .3), -k * (.02 + .34 * (1 - smoothstep(deep, .06, .24)))), new THREE.Vector3(k * .42, k * .34, k * .42), random() * 6, random(), random(), deep, .1);
     }
     t += size * .70 / depth;
   }
   // Crags that hang.
   for (let k = 0, count = fine ? 34 : 9; k < count; k++) {
-    const deep = .50 + random() * .46, turn = random() * Math.PI * 2, long = depth * (.14 + random() ** 2 * .30), thick = long * (.30 + random() * .16), place = skin(turn, deep, -thick * .4);
+    const deep = .50 + random() * .46, turn = random() * Math.PI * 2, long = depth * (.14 + random() ** 2 * .30), thick = long * (.40 + random() * .22), place = skin(turn, deep, -thick * .4);
     place.y -= long * .22;
-    lay(crags[k % crags.length]!, place, new THREE.Vector3(thick, long, thick), random() * 6, (random() - .5) * .16, (random() - .5) * .16, deep, .92);
+    lay(crags[k % crags.length]!, place, new THREE.Vector3(thick, long, thick), random() * 6, (random() - .5) * .16, (random() - .5) * .16, deep, .72);
   }
-  for (const g of [...shapes, ...crags]) g.dispose();
+  for (const g of [...shapes, ...chips, ...crags]) g.dispose();
   const rock = new THREE.BufferGeometry();
   for (const [name, list] of [['position', at], ['normal', normal], ['color', color]] as const) rock.setAttribute(name, new THREE.Float32BufferAttribute(list, 3));
   return rock;
@@ -155,6 +172,23 @@ export function turf(edge: readonly Edge[], lip: number, seed: string, green: st
       else index.push(b - n + i, b - n + j, b + j, b - n + i, b + j, b + i);
     }
   });
+  // Blades hang from the fold, each of its own length: the rim is ragged, not cut with scissors.
+  const fold = 1 + (rings.length - 2) * n, end = fold + n, blades = 3, side = [0, 0, 0], tip = [0, 0, 0];
+  for (let i = 0; i < n; i++) for (let k = 0; k < blades; k++) {
+    const j = (i + 1) % n, from = at.length / 3, fall = .72 + random() * .75, drift = (random() - .5) * .9;
+    for (const [w, down] of [[k / blades - .06, 0], [(k + 1) / blades + .06, 0], [(k + .5 + drift) / blades, fall]] as const) {
+      for (let a = 0; a < 3; a++) {
+        side[a] = lerp(at[(fold + i) * 3 + a]!, at[(fold + j) * 3 + a]!, w);
+        tip[a] = lerp(at[(end + i) * 3 + a]!, at[(end + j) * 3 + a]!, w);
+      }
+      const x = lerp(side[0]!, tip[0]!, down * .55), z = lerp(side[2]!, tip[2]!, down * .55), y = lerp(side[1]!, tip[1]!, down), out = Math.hypot(x, z), push = 1 + lip * .05 / out;
+      at.push(x * push, y, z * push);
+      normal.push(x / out * .97, .24 - down * .14, z / out * .97);
+      color.push(...mix(light, dark, down ? .88 : .38 + random() * .22));
+      uv.push(.5 + x / span, .5 - z / span);
+    }
+    index.push(from, from + 1, from + 2);
+  }
   const g = new THREE.BufferGeometry();
   for (const [name, list, size] of [['position', at, 3], ['normal', normal, 3], ['color', color, 3], ['uv', uv, 2]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
   g.setIndex(index);

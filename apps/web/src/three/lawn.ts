@@ -131,15 +131,69 @@ export const TURF = `
   }
 `;
 
-/** Rock: looked at from the side it faces, layers that dip a little, and grain. */
+let rock: THREE.DataTexture | undefined;
+/**
+ * Chipped stone, the same on every side of the picture. Red and green: how it leans, blue: light on what stands out, dark in the cracks.
+ * Each chip is a small plane of its own; a stone is where the highest of them is.
+ */
+function rockTexture(): THREE.Texture {
+  if (rock) return rock;
+  const size = 256, random = seeded('rock');
+  const chips = (cols: number, rows: number, lean: number, round: number) => {
+    const list = Array.from({ length: cols * rows }, () => [random(), random(), (random() - .5) * lean, (random() - .5) * lean, random()] as const);
+    // Height, and how close the next chip is.
+    return (x: number, y: number): [number, number] => {
+      const u = x / size * cols, v = y / size * rows, i = Math.floor(u), j = Math.floor(v);
+      let first = -9, second = -9;
+      for (let b = j - 2; b <= j + 2; b++) for (let a = i - 2; a <= i + 2; a++) {
+        const c = list[((b + rows) % rows) * cols + ((a + cols) % cols)]!, dx = u - a - c[0], dy = v - b - c[1];
+        const h = c[4] * .35 + dx * c[2] + dy * c[3] - (dx * dx + dy * dy) * round;
+        if (h > first) { second = first; first = h; } else if (h > second) second = h;
+      }
+      return [first, first - second];
+    };
+  };
+  const wide = chips(3, 5, 1.25, .30), fine = chips(8, 11, 1.2, .34), high = new Float32Array(size * size), crack = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const bend = Math.sin(y / size * 12.566) * 5 + Math.sin(x / size * 18.85) * 4, [h, gap] = wide(x + bend, y + bend * .6), [f, near] = fine(x - bend, y + bend * .5);
+    high[y * size + x] = h * 25 + f * 5.5;
+    crack[y * size + x] = Math.min(1, gap * 11) * .7 + Math.min(1, near * 9) * .3;
+  }
+  const data = new Uint8Array(size * size * 4), at = (x: number, y: number) => high[((y + size) % size) * size + ((x + size) % size)]!, byte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const k = (y * size + x) * 4, sx = (at(x + 1, y) - at(x - 1, y) + (at(x + 2, y) - at(x - 2, y)) * .5) / 4, sy = (at(x, y + 1) - at(x, y - 1) + (at(x, y + 2) - at(x, y - 2)) * .5) / 4;
+    data[k] = byte(128 + sx * 110);
+    data[k + 1] = byte(128 + sy * 110);
+    data[k + 2] = byte(70 + crack[y * size + x]! * 110 + at(x, y) * 2.2);
+    data[k + 3] = 255;
+  }
+  rock = new THREE.DataTexture(data, size, size);
+  rock.wrapS = rock.wrapT = THREE.RepeatWrapping;
+  rock.minFilter = THREE.LinearMipmapLinearFilter;
+  rock.magFilter = THREE.LinearFilter;
+  rock.generateMipmaps = true;
+  rock.anisotropy = 4;
+  rock.needsUpdate = true;
+  return rock;
+}
+
+/** Rock: looked at from the side it faces, layers that dip a little, chips and cracks. `stoneLean` is how its skin leans there. */
 const STONE = `
+  uniform sampler2D townRock;
+  vec3 stoneLean = vec3(0.);
   float stone(vec3 vLand) {
-    vec3 side = abs(normalize(cross(dFdx(vLand), dFdy(vLand)))) + .001;
+    vec3 facing = (vec4(normalize(vNormal), 0.) * viewMatrix).xyz, side = facing * facing;
+    side *= side;
     side /= side.x + side.y + side.z;
     vec2 dip = vec2(0., vLand.x * .10 + vLand.z * .06);
     float wide = texture2D(townNoise, (vLand.zy + dip.yx) * vec2(.09, .21)).g * side.x + texture2D(townNoise, (vLand.xy + dip) * vec2(.09, .21)).g * side.z + texture2D(townNoise, vLand.xz * .15).g * side.y;
-    float fine = texture2D(townNoise, vLand.zy * vec2(.42, .66)).b * side.x + texture2D(townNoise, vLand.xy * vec2(.42, .66)).b * side.z + texture2D(townNoise, vLand.xz * .5).b * side.y;
-    return (.62 + .76 * wide) * (.80 + .40 * fine);
+    vec3 a = texture2D(townRock, (vLand.zy + dip) * .31).rgb - .5, b = texture2D(townRock, (vLand.xy + dip) * .31 + .37).rgb - .5, c = texture2D(townRock, vLand.xz * .31 + .71).rgb - .5;
+    stoneLean = vec3(0., a.g, a.r) * side.x + vec3(b.r, b.g, 0.) * side.z + vec3(c.r, 0., c.g) * side.y;
+    float chips = a.b * side.x + b.b * side.z + c.b * side.y;
+    return (.66 + .68 * wide) * (1. + 1.0 * chips);
+  }
+  vec3 chipped(vec3 flatly) {
+    return normalize(flatly - (viewMatrix * vec4(stoneLean, 0.)).xyz * 1.7);
   }
 `;
 
@@ -156,6 +210,7 @@ export function landMaterial(map: THREE.Texture | null, snowy: boolean, joins?: 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.townNoise = { value: noiseTexture() };
     shader.uniforms.townTurf = { value: turfTexture() };
+    shader.uniforms.townRock = { value: rockTexture() };
     if (joins) {
       shader.uniforms.ringGreen = { value: new THREE.Color(RING_GREEN[joins.season]) };
       shader.uniforms.ringJoins = { value: new THREE.Vector2(joins.from, joins.to) };
@@ -174,6 +229,7 @@ export function landMaterial(map: THREE.Texture | null, snowy: boolean, joins?: 
           diffuseColor.rgb *= stone(vLand);
         }`);
 
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = chipped(normal);');
     // The sky and the clouds below light the rock that no sun reaches.
     shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
         if (${place}.x < .001) reflectedLight.indirectDiffuse += diffuseColor.rgb * townRim * (.55 + .45 * smoothstep(-2., -9., vLand.y));`);
@@ -190,6 +246,7 @@ export function ringLawnMaterial(season: SeasonTheme, side: THREE.Side, covered 
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
     shader.uniforms.townTurf = { value: turfTexture() };
+    shader.uniforms.townRock = { value: rockTexture() };
     shader.uniforms.ringGreen = { value: new THREE.Color(RING_GREEN[season]) };
     shader.uniforms.ringCovered = { value: covered };
     shader.vertexShader = 'varying vec3 vLand; uniform float ringCovered;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -205,6 +262,7 @@ export function ringLawnMaterial(season: SeasonTheme, side: THREE.Side, covered 
         meadow = clamp(meadow + (meadow * (1. - meadow)) * 4. * (turfAt(vLand.xz).r - .5) * (1. - under), 0., 1.);
         vec3 lawn = grow(ringGreen * (vPaint.g / .42) * lawnTint(vLand.xz), vLand.xz);
         diffuseColor.rgb *= mix(vPaint.rgb * mix(stone(vLand), earthAt(vLand.xz), (1. - under) * smoothstep(.17, .25, vPaint.r - vPaint.b)), lawn, meadow);`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = chipped(normal);')
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
         reflectedLight.indirectDiffuse += diffuseColor.rgb * townRim * under * (.55 + .45 * smoothstep(-2., -9., vLand.y));`);
   };

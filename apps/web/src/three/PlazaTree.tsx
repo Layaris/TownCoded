@@ -96,7 +96,7 @@ function CanopyDrift({ auburn, night }: { auburn: boolean; night: number }) {
       );
       brush.rotation.set(i + 6 * phase, 13 * phase, i / 4 + Math.sin(phase * 17) * .60);
       // Never a sail in front of the eyes.
-      const near = Math.min(1, Math.max(0, brush.position.distanceTo(camera.position) / 3.2 - .3));
+      const near = Math.min(1, Math.max(0, brush.position.distanceTo(camera.position) / 4.4 - .5));
       brush.scale.setScalar(asset.scale * Math.max(.01, Math.min(near, phase * 14, (1 - phase) * 17)));
       brush.updateMatrix();
       instances.setMatrixAt(i, brush.matrix);

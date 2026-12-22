@@ -3,7 +3,7 @@ import type { Group } from 'three';
 import { GraphicAsset } from './GraphicAssetBoundary';
 
 /** How long an empty place waits before the voxel draft stands in for a slow model. */
-const PATIENCE_MS = 5000;
+const PATIENCE_MS = 12000;
 const GROW_MS = 450;
 
 const growing = new Map<Group, number>();
