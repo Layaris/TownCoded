@@ -43,7 +43,7 @@ const DOUBLES = /^(catalogo\/(well|notice_board|shrine|ramen_alley|onsen|arcade_
 
 /** Id, what it is, where it is heard. The file is in `apps/web/src/`. */
 const SOUNDS = [
-  ['Musica', 'sound.ts', 'Musica dell’isola', 'Pizzicati morbidi su scala pentatonica, senza fine'],
+  ['Musica', 'sound.ts', 'Musica dell’isola', 'koto, vetro, flauto, archi e tamburi registrati; le note le scrive score.ts e seguono stagione, ora e passo'],
   ['Passi e movimento', 'sfx.ts · footfall', 'Passi su erba e su pietra', 'step'], ['Passi e movimento', 'sfx.ts · footfall', 'Salto e atterraggio', 'jump, land'], ['Passi e movimento', 'sfx.ts · footfall', 'Scivolata', 'slide'], ['Passi e movimento', 'sfx.ts · footfall', 'Colpo d’ala e planata', 'flap'],
   ['Attività', 'sfx.ts · play', 'Pesca classica', 'cast, bite, catch, rare, escape'], ['Attività', 'sfx.ts · play', 'Orto: semina e raccolto', 'plant, harvest'], ['Attività', 'sfx.ts · play', 'Passaggio di livello', 'levelup'], ['Attività', 'sfx.ts · play', 'Missione completata', 'mission'], ['Attività', 'sfx.ts · play', 'Fuochi d’artificio', 'firework'], ['Attività', 'sfx.ts · play', 'Lanterna dei desideri', 'lantern'],
   ['Duelli', 'sfx.ts · fightSound', 'Colpi a mani nude', 'swing, kick, hit, smash'], ['Duelli', 'sfx.ts · fightSound', 'Parata, parata perfetta, guardia rotta', 'block, parry, break'], ['Duelli', 'sfx.ts · fightSound', 'Carica e colpo caricato', 'charge, strike'], ['Duelli', 'sfx.ts · fightSound', 'Caduta, KO e gong', 'fall, ko, gong'],
@@ -130,7 +130,7 @@ export function buildList(game, root) {
     shape('Banco delle esche', 'shore:stallModel'), shape('Galleggiante', 'shore:floatModel'),
   ]);
   section('Ortaggi', 'Disegni usati nell’orto e nell’album.', CROPS.map((c) => ({ it: c.name.it, id: c.id, pics: [`asset:${SHELF}/immagini-album/${c.id}-v2.webp`] })));
-  section('Tesoro del giorno', '', glb({ chest: 'Forziere', hole: 'Buca scavata', spade: 'Vanga' }, 'tesoro/'));
+  section('Tesoro del giorno', '', [{ it: 'Forziere', pics: ['treasure:open'] }, ...glb({ hole: 'Buca scavata', spade: 'Vanga' }, 'tesoro/')]);
   section('Yokai della settimana', 'I mostri che tutta l’isola combatte insieme.', YOKAI.map((y) => ({ it: y.name.it, pics: [`glb:yokai/${y.id}`] })));
   section('Armi dei duelli e Maestro', '', [
     ...Object.entries({ bokken: 'Spada di bambù', fan: 'Ventaglio da guerra', spear: 'Lancia', beads: 'Rosario' }).map(([w, it]) => ({ it, pics: [`weapon:${w}`] })),
@@ -171,7 +171,7 @@ export function buildList(game, root) {
 
   const sound = ([group, file, it, note]) => ({ group, it, note, file });
   sections.push({
-    title: 'Suoni e musica', sound: true, about: 'Tutti creati dal browser, senza file. ChatGPT li rifà tutti.', entries: [
+    title: 'Suoni e musica', sound: true, about: 'Registrazioni libere e strumenti costruiti da noi (scripts/sounds), in gruppi scaricati solo quando servono.', entries: [
       ...SOUNDS.map(sound),
       ...Object.values(SPECIALS).map((s) => sound(['Mosse speciali', 'sfx.ts · specialSound', s.name.it, s.kind])),
       ...MORE_SOUNDS.map(sound),
@@ -189,7 +189,7 @@ export function buildList(game, root) {
 export function leftOut(sections, root, graphicAsset) {
   const shown = new Set();
   for (const s of sections) for (const e of s.entries) for (const p of e.pics ?? []) if (p.startsWith('glb:')) shown.add(p.slice(4));
-  const covered = /^(abiti|accessori|barbe|capelli|copricapi|famigli|cavalcature|album)\//;
+  const covered = /^(abiti|accessori|barbe|capelli|copricapi|famigli|cavalcature|album|tesoro)\//;
   const folder = join(root, SHELF);
   return readdirSync(folder, { recursive: true }).map(String).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4).replaceAll('\\', '/')).filter((f) => {
     if (shown.has(f) || covered.test(f) || DOUBLES.test(f)) return false;

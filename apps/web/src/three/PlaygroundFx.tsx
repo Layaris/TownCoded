@@ -9,7 +9,7 @@ import { Around } from './FightFx';
 import { TAU, dot, ease, flatRing, paint, shard, square, thinRing, useOwn, type Vec } from './fightShapes';
 import { bombModel, crownModel, ghostModel, hillMesh, isleMaterial, oniModel, shapeModel, shine } from './isleShapes';
 import { ghost, moundScale, mounds, onPlay, rise, useGame } from './playground';
-import { hearing, walkers } from './walkers';
+import { aside, hearing, walkers } from './walkers';
 import { glowTexture } from './voxel';
 import { flakes } from './Prints';
 import { shake } from './fights';
@@ -51,14 +51,15 @@ export function PlaygroundFx({ rings, toss, snowy, night }: { rings: number; tos
       return w ? { x: w.x, y: w.y + rise(w.x, w.z), z: w.z } : null;
     };
     const near = (at: Vec | null) => (at ? Math.max(0.12, hearing(at.x, at.z)) : 0.3);
+    const side = (at: Vec | null) => (at ? aside(at.x, at.z) : 0);
     const off = onPlay((n) => {
       if (n.k === 'toss') {
         const [x, y, z] = n.m.to;
         add({ kind: 'flight', m: n.m }, n.m.ms + 40);
-        isleSound('toss', near({ x: n.m.at[0], y: 0, z: n.m.at[2] }));
+        isleSound('toss', near({ x: n.m.at[0], y: 0, z: n.m.at[2] }), aside(n.m.at[0], n.m.at[2]));
         later(() => {
           add({ kind: 'splash', at: { x, y: Math.max(y, 0.1) + rise(x, z), z } }, 900);
-          isleSound('splat', near({ x, y, z }));
+          isleSound('splat', near({ x, y, z }), aside(x, z));
         }, n.m.ms);
         return;
       }
@@ -68,11 +69,11 @@ export function PlaygroundFx({ rings, toss, snowy, night }: { rings: number; tos
       if (e.k === 'tag') {
         const at = place(who[e.who]?.handle);
         if (at) add({ kind: 'burst', at, color: '#ff5a4d', light: '#ffd9a0' }, 900);
-        isleSound('tag', near(at));
+        isleSound('tag', near(at), side(at));
       } else if (e.k === 'found' || e.k === 'wrong' || e.k === 'nothing') {
         const at = e.k === 'found' ? place(who[e.who]?.handle) : place(who[e.by]?.handle);
         if (at && e.k === 'found') add({ kind: 'burst', at, color: '#ffd15c', light: '#fff6d8', words: '!' }, 1100);
-        isleSound(e.k === 'found' ? 'found' : 'wrong', near(at));
+        isleSound(e.k === 'found' ? 'found' : 'wrong', near(at), side(at));
       } else if (e.k === 'shape') {
         const at = place(who[e.who]?.handle);
         if (at) add({ kind: 'burst', at, color: '#f7efe0', light: '#ffffff' }, 800);
@@ -83,13 +84,13 @@ export function PlaygroundFx({ rings, toss, snowy, night }: { rings: number; tos
       else if (e.k === 'lit') {
         const at = place(who[e.who]?.handle);
         if (at) add({ kind: 'burst', at: { ...at, y: at.y + 1.2 }, color: '#ffb347', light: '#fff3b0' }, 900);
-        isleSound('lit', near(at));
+        isleSound('lit', near(at), side(at));
       } else if (e.k === 'boom') {
         const at = place(who[e.who]?.handle) ?? { x: e.x, y: 0, z: e.z };
         add({ kind: 'burst', at, color: '#ff7a3c', light: '#fff3b0' }, 900);
         add({ kind: 'bloom', at }, 3200);
         flakes('puff', 12, at.x, at.y + 0.8, at.z, 0.8, 1.6);
-        isleSound('boom', Math.max(0.5, near(at)));
+        isleSound('boom', Math.max(0.5, near(at)), side(at));
         const [mine] = [...walkers].find(([, w]) => w.local) ?? [];
         const close = hearing(at.x, at.z);
         if (mine && close > 0.2) shake.power = Math.max(shake.power, 0.5 * close);
@@ -214,7 +215,7 @@ export function BombSign({ y }: { y: number }) {
     if (Math.floor(b.t) !== b.last) {
       b.last = Math.floor(b.t);
       const at = o.getWorldPosition(tmp);
-      isleSound('fuse', Math.max(0.15, hearing(at.x, at.z)));
+      isleSound('fuse', Math.max(0.15, hearing(at.x, at.z)), aside(at.x, at.z));
     }
     o.position.y = y + 0.3 + k * 0.05;
     o.rotation.set(0, performance.now() / 700, Math.sin(b.t * 6.28) * 0.05 * (1 + heat));

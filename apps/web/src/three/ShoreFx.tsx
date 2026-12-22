@@ -15,7 +15,7 @@ import { Treasure, readyTreasure } from './Treasure';
 import { useReducedMotion } from './useReducedMotion';
 import { V, glowTexture } from './voxel';
 import { stallSpot } from './walkGround';
-import { hearing, walkers } from './walkers';
+import { aside, hearing, walkers } from './walkers';
 
 const seconds = () => performance.now() / 1000;
 const none = () => null;
@@ -50,17 +50,17 @@ export function ShoreFx({ world, light }: { world: WorldSnapshot; light: boolean
     };
     const off = onShore((m) => {
       const w = walkers.get(m.handle);
-      const near = w ? Math.max(0.08, hearing(w.x, w.z)) : 0.2;
+      const near = w ? Math.max(0.08, hearing(w.x, w.z)) : 0.2, side = w ? aside(w.x, w.z) : 0;
       if (m.type === 'line') {
         if (m.how === 'cast') {
-          later(() => shoreSound('cast', near), 330);
-          later(() => shoreSound('plop', near), 900);
-        } else if (m.how === 'bite') shoreSound('bite', near);
-        else if (m.how === 'tug') shoreSound('tug', near, m.n);
-        else if (m.how === 'ok') shoreSound('ok', near);
-        else if (m.how === 'slip') shoreSound('slip', near);
-        else if (m.how === 'catch') shoreSound('catch', near, SKY_FISH_BY_ID.get(m.fish)?.tier ?? 0);
-        else if (m.how === 'lost') shoreSound('lost', near);
+          later(() => shoreSound('cast', near, 0, side), 330);
+          later(() => shoreSound('plop', near, 0, side), 900);
+        } else if (m.how === 'bite') shoreSound('bite', near, 0, side);
+        else if (m.how === 'tug') shoreSound('tug', near, m.n, side);
+        else if (m.how === 'ok') shoreSound('ok', near, 0, side);
+        else if (m.how === 'slip') shoreSound('slip', near, 0, side);
+        else if (m.how === 'catch') shoreSound('catch', near, SKY_FISH_BY_ID.get(m.fish)?.tier ?? 0, side);
+        else if (m.how === 'lost') shoreSound('lost', near, 0, side);
         return;
       }
       let [x, z] = m.at;
@@ -70,8 +70,8 @@ export function ShoreFx({ world, light }: { world: WorldSnapshot; light: boolean
       const id = ++serial;
       setHoles((l) => [...l.slice(-13), { id, born: seconds(), handle: m.handle, x, z, chest: !!m.chest }]);
       later(() => setHoles((l) => l.filter((h) => h.id !== id)), STAYS.hole * 1000);
-      [180, 860].forEach((ms) => later(() => shoreSound('dig', near), ms));
-      if (m.chest) later(() => shoreSound('chest', Math.max(near, 0.3)), 1350);
+      [180, 860].forEach((ms) => later(() => shoreSound('dig', near, 0, side), ms));
+      if (m.chest) later(() => shoreSound('chest', Math.max(near, 0.3), 0, side), 1350);
     });
     return () => {
       off();

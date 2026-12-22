@@ -8,4 +8,6 @@ coverage/
 
 # Local agent worktrees
 .claude/worktrees/
+
+# Python
 __pycache__/

@@ -4,6 +4,7 @@ import {
   type GamePlayer, type GameView, type IsleBoardView, type IsleGameKind, type IsleRow,
   type WorldSnapshot } from '@towncoded/shared';
 import { duration, monthName, useLang } from '../i18n';
+import { ready } from '../audio/mixer';
 import { fightSound, play as sound } from '../sfx';
 import { sayWord, useFights } from '../three/fights';
 import { ghost, myGame, onPlay, useGame, type Play } from '../three/playground';
@@ -72,6 +73,8 @@ export function IsleHud({ handle, steering, onAgain, onError }: { handle: string
   const why = useWhy();
   useFights();
   const play = useGame();
+  const kind = play?.g.kind;
+  useEffect(() => void (kind && ready('isle', ...(kind === 'hill' ? (['fight', 'special'] as const) : []))), [kind]);
   const left = useLeft(play);
   const [over, setOver] = useState<GameView | null>(null);
   const [shout, setShout] = useState<Shout | null>(null);

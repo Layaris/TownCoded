@@ -8,7 +8,7 @@ import { plotToWorld } from './layout';
 import { DECOR_SPOTS } from './models';
 import { TOUCH, carriedBy, onTogether, poseOf, setPose, useTogether } from './together';
 import { useReducedMotion } from './useReducedMotion';
-import { hearing, walkers } from './walkers';
+import { aside, hearing, walkers } from './walkers';
 import { Vox } from './Vox';
 
 type Fx = { id: number; born: number; kind: 'drum' | 'chime' | 'koi' | 'clap' | 'cabinet'; at: Vec; from: Vec; ry: number; n: number };
@@ -72,13 +72,13 @@ export function TogetherFx({ plots }: { plots: PlotView[] }) {
       const n = poseOf(m.handle)?.n ?? 0;
       const kind = KIND[what];
       add({ kind, at: { x: at.x, y: 0, z: at.z }, from: { x: who.x, y: 1.1, z: who.z }, ry: who.yaw, n });
-      const loud = near(at);
-      if (what === 'taiko_drum') later(() => togetherSound('taiko', loud, n), 70);
-      else if (what === 'wind_chime') togetherSound('chime', loud, n);
+      const loud = near(at), side = aside(at.x, at.z);
+      if (what === 'taiko_drum') later(() => togetherSound('taiko', loud, n, side), 70);
+      else if (what === 'wind_chime') togetherSound('chime', loud, n, side);
       else if (what === 'koi_pond') {
-        togetherSound('feed', loud);
-        [650, 980, 1350].forEach((ms) => later(() => togetherSound('splash', loud), ms));
-      } else togetherSound('coin', loud, n);
+        togetherSound('feed', loud, 0, side);
+        [650, 980, 1350].forEach((ms) => later(() => togetherSound('splash', loud, 0, side), ms));
+      } else togetherSound('coin', loud, n, side);
       const group = scene.getObjectByName(`decor:${slot}:${spot}`)?.children[0];
       if (group && !calm) {
         const old = moving.current.find((x) => x.group === group);
