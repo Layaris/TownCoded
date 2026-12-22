@@ -62,10 +62,10 @@ export function bokken(far = false): Part[] {
 }
 
 /** War fan, open: iron guards inlaid with gold, dark ribs, pleated paper painted with a red sun and its rays. Flat, ahead of the hand. */
-export function fan(far = false): Part[] {
+export function fan(far = false, cherry = false): Part[] {
   const parts: Part[] = [];
   const long = 0.60, from = 0.21, half = 1.20, folds = 26;
-  const sun = new THREE.Color('#d41f33'), paper = new THREE.Color('#fff3d8'), ray = new THREE.Color('#f7a23a'), rim = new THREE.Color('#ffca4e'), c = new THREE.Color();
+  const sun = new THREE.Color('#d41f33'), paper = new THREE.Color(cherry ? '#fff1f6' : '#fff3d8'), ray = new THREE.Color(cherry ? '#ff7fa9' : '#f7a23a'), rim = new THREE.Color(cherry ? '#ff6f9e' : '#ffca4e'), c = new THREE.Color();
   const cx = 0, cz = 0.405;
   for (const face of [1, -1]) parts.push({
     geometry: sheet(far ? 16 : 30, folds * (far ? 2 : 3), (u, v) => {
@@ -76,8 +76,9 @@ export function fan(far = false): Part[] {
     }, (u, v) => {
       const a = -half + v * half * 2, r = from + (long - from) * u, x = Math.sin(a) * r - cx, z = Math.cos(a) * r - cz, d = Math.hypot(x, z);
       const beam = Math.cos(Math.atan2(x, z) * 10);
-      c.copy(paper).lerp(ray, d < 0.112 ? 0 : (beam > 0.25 ? 0.85 : 0) * Math.max(0, 1 - (d - 0.112) / 0.30));
-      if (d < 0.112) c.copy(sun);
+      if (cherry) c.copy(paper).lerp(ray, 0.15 + 0.75 * u * u);
+      else c.copy(paper).lerp(ray, d < 0.112 ? 0 : (beam > 0.25 ? 0.85 : 0) * Math.max(0, 1 - (d - 0.112) / 0.30));
+      if (d < 0.112 && !cherry) c.copy(sun);
       if (u > 0.93 || u < 0.05) c.copy(rim);
       return c.multiplyScalar(0.93 + 0.07 * Math.cos(v * folds * Math.PI));
     }, face < 0),
@@ -92,7 +93,7 @@ export function fan(far = false): Part[] {
       const b = v * TAU, w = edge ? 0.021 + 0.013 * u : 0.0125 * (1 - 0.45 * u), h = edge ? 0.0125 : 0.0075;
       return [Math.sign(Math.sin(b)) * Math.pow(Math.abs(Math.sin(b)), 0.6) * w, Math.cos(b) * h, -0.05 + u * (edge ? long + 0.07 : from + 0.09)];
     }, undefined, true);
-    parts.push({ geometry: rib.rotateY(a), color: edge ? '#33303f' : '#54302a', roughness: edge ? 0.3 : 0.45, metalness: edge ? 0.35 : 0 });
+    parts.push({ geometry: rib.rotateY(a), color: cherry ? (edge ? '#a8683a' : '#d9a566') : edge ? '#33303f' : '#54302a', roughness: edge ? 0.3 : 0.45, metalness: edge ? 0.35 : 0 });
     if (edge) for (let k = 0; k < 7; k++) for (const y of [0.0125, -0.0125]) parts.push(gold(ball([0, y, 0.10 + k * 0.075], 0.0105, [0.8, 0.35, 1.5], 8).rotateY(a)));
   }
   for (const y of [0.016, -0.016]) parts.push(gold(ball([0, y, 0], 0.026, [1, 0.5, 1], 14)));

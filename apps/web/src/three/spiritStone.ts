@@ -7,7 +7,6 @@ import type { AgentView } from '@towncoded/shared';
 import { cord } from './gearShapes';
 import { enableMeshopt } from './gltf';
 import { newSpirits } from './graphics';
-import { hatModel } from './isleShapes';
 import { stone, useFirstStone } from './OfudaRig';
 import { BONES, BONE_NAMES, spiritFiles, spiritShape, type BoneName } from './spiritParts';
 
@@ -104,8 +103,6 @@ function carve(agent: AgentView, scenes: { role: ReturnType<typeof spiritFiles>[
     add(g, head, 0.36);
     g.dispose();
   }
-  const hat = hatModel(agent.head);
-  if (hat) add(hat, head, 0);
   // What has a picture on it, plain.
   for (const { geometry: g, bone } of kept) if (g.attributes.normal) add(g, new THREE.Matrix4().copy(moved[BONE_NAMES.indexOf(bone)]!).multiply(new THREE.Matrix4().makeTranslation(BONES[bone][1], BONES[bone][2], BONES[bone][3])), 0.62);
   const whole = mergeGeometries(pieces)!.scale(SCALE, SCALE, SCALE);
@@ -116,7 +113,7 @@ function carve(agent: AgentView, scenes: { role: ReturnType<typeof spiritFiles>[
 function useNewStone(agent: AgentView): THREE.BufferGeometry {
   const files = spiritFiles(agent);
   const models = useLoader(GLTFLoader, files.map((f) => f.url), enableMeshopt);
-  const key = JSON.stringify([files.map((f) => f.url), agent.look, agent.head]);
+  const key = JSON.stringify([files.map((f) => f.url), agent.look, agent.head, agent.accessory]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const carved = useMemo(() => carve(agent, models.map((m, i) => ({ role: files[i]!.role, scene: m.scene }))), [models, key]);
   useEffect(() => () => carved.dispose(), [carved]);
