@@ -66,17 +66,20 @@ export function validRun(pieces: readonly Piece[], ms: unknown, trace: unknown):
   const way = readWay(trace);
   const start = pieces[0]!;
   if (!way.length || Math.hypot(way[0]!.x - start.x, way[0]!.z - start.z) > r.pad + 1.5 || way[0]!.y > 1.5) return false;
-  // How far a spirit goes between two samples, with room for a slow frame.
+  // How far a spirit goes between two samples, with room for a slow frame: a slide with the best shoes is the fastest thing there is.
   const t = r.sampleMs / 1000;
-  const wide = RULES.stroll.speed * 1.7 * t + 0.4;
+  const { speed, slide, gear } = RULES.stroll;
+  const run = speed * (1 + Math.max(...['waraji_wind', 'geta_thunder'].map((id) => gear[id]?.speed ?? 0)));
+  const wide = run * slide.speed * t + 0.4;
   const up = Math.sqrt(34 * Math.max(RULES.sky.lift.held, RULES.sky.spring.held)) * 1.2 * t + 0.4;
   const rings = ringsOf(pieces);
-  let next = 0, backs = 0;
+  let next = 0, backs = 0, gone = 0;
   for (let i = 0; i < way.length; i++) {
     const p = way[i]!, q = way[i - 1];
     const far = q ? Math.hypot(p.x - q.x, p.z - q.z) : 0;
     const jumped = !!q && (far > wide || p.y - q.y > up);
     if (jumped && (++backs > 200 || !way.some((o, n) => n < i && Math.hypot(o.x - p.x, o.z - p.z) < wide && Math.abs(o.y - p.y) < 2.5))) return false;
+    if (!jumped) gone += far;
     // Between two samples it went along a line, near enough; never along the jump of a way back.
     const steps = q && !jumped ? Math.max(1, Math.ceil(Math.hypot(far, p.y - q.y) / 0.5)) : 1;
     for (let k = 1; k <= steps && next < rings.length; k++) {
@@ -86,7 +89,8 @@ export function validRun(pieces: readonly Piece[], ms: unknown, trace: unknown):
       if (inRing(on, rings[next]!, 0.7)) next++;
     }
   }
-  return next === rings.length;
+  // Slides come one at a time: over the whole run nobody keeps their pace.
+  return next === rings.length && gone <= (ms / 1000) * run * 1.5 + 5;
 }
 
 export interface CourseRow {

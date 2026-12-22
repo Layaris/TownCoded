@@ -53,8 +53,12 @@ describe('Courses of the players', () => {
     const { ms, trace } = run(0.8);
     expect(validRun(COURSE, ms, trace)).toBe(true);
     expect(validRun(COURSE, ms - 2000, trace)).toBe(false);
-    expect(validRun(COURSE, run(3).ms, run(3).trace)).toBe(false);
+    expect(validRun(COURSE, run(5).ms, run(5).trace)).toBe(false);
     expect(validRun(COURSE, run(0.8, 9).ms, run(0.8, 9).trace)).toBe(false);
+    // A pace that only a slide has, kept for a whole long course.
+    const far: Piece[] = [COURSE[0]!, ...[20, 40, 60].map((x): Piece => ({ kind: 'ring', x, y: 1, z: 9 }))];
+    expect(validRun(far, run(1.6, 61).ms, run(1.6, 61).trace)).toBe(true);
+    expect(validRun(far, run(4, 61).ms, run(4, 61).trace)).toBe(false);
     // Backwards the rings do not count.
     expect(validRun([COURSE[0]!, ...COURSE.slice(1).reverse()], ms, trace)).toBe(false);
     // A fall: down, and back to the platform where it had been.

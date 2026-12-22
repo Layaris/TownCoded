@@ -1,9 +1,9 @@
 // npm test -w @towncoded/web
 import { expect, it } from 'vitest';
-import { RULES, packCourse, readCourse, validRun, type Piece } from '@towncoded/shared';
+import { RULES, packCourse, readCourse, strollGear, validRun, type Piece } from '@towncoded/shared';
 import { aimPiece, build, course, followCourse, leaveCourse, place, takeAway, tryDraft } from '../src/three/courses';
 import { makeSky, live } from '../src/three/sky';
-import { advance, type Body } from '../src/three/walkGround';
+import { advance, startSlide, type Body } from '../src/three/walkGround';
 
 const body = (x: number, z: number, y = 0): Body => ({ x, z, y, yaw: 0, speed: 0, vx: 0, vy: 0, vz: 0, grounded: y === 0, local: true, seen: 0 });
 const start: Piece = { kind: 'start', x: 0, y: 0, z: 10 };
@@ -52,6 +52,23 @@ it('a run made on foot, with a hop on a stone, passes the check of the server', 
   expect(validRun(pieces, p.run.ms / 3, p.run.trace)).toBe(false);
   leaveCourse();
   live.sky = null;
+});
+
+it('slides with the fastest shoes pass the check too', () => {
+  const pieces = [start, ring(0, 0.9, 6), ring(0, 0.9, 0), ring(0, 0.9, -12)];
+  for (const speed of [1, 1.3]) {
+    tryDraft(pieces);
+    const p = course.play!, b = body(0, 10), gear = { ...strollGear({}), speed };
+    let end = '';
+    for (let t = 1000; t < 20_000 && end !== 'goal'; t += 16) {
+      startSlide(b, { x: 0, z: -1 });
+      advance(b, { x: 0, z: -1 }, !b.slide && b.grounded, [], () => true, 0.016, gear, p.world.sky);
+      end = followCourse(p, b, t) ?? end;
+    }
+    expect(end).toBe('goal');
+    expect(validRun(pieces, p.run.ms, p.run.trace)).toBe(true);
+    leaveCourse();
+  }
 });
 
 it('a fall into the void goes back to the last firm place', () => {
