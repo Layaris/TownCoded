@@ -254,6 +254,8 @@ const revisedGraphics: Readonly<Record<string, string | undefined>> = {
   'ambiente/ascension_crystal': 'ambiente/ascension_crystal-v2',
   'ambiente/snow_rowan': 'ambiente/snow_rowan-v2',
   'ambiente/plaza_sakura': 'ambiente/plaza_sakura-v2',
+  'ambiente/familiar_pen': 'ambiente/familiar_pen-v2',
+  'ambiente/familiar_tomb': 'ambiente/familiar_tomb-v2',
   'attivita/fishing_rod': 'attivita/fishing_rod-v2',
   'attivita/tackle_box': 'attivita/tackle_box-v2',
   'attivita/fishing_bucket': 'attivita/fishing_bucket-v2',
