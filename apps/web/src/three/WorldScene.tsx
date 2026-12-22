@@ -3,6 +3,7 @@ import { SkyRig, type SkyRef } from './SkyRig';
 import { PhotoCapture, type Pose, type WorldShutter } from './PhotoCapture';
 import { WalkRig, WatchRig, type WalkSetup } from './WalkRig';
 import { FightFx } from './FightFx';
+import { PlaygroundFx, type TossKind } from './PlaygroundFx';
 import { useWalkers } from './walkers';
 import { recordFrame } from '../renderStats';
 import { QuarterGardens } from './QuarterGardens';
@@ -15,7 +16,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import type { AgentView, Weather, WorldSnapshot } from '@towncoded/shared';
+import type { AgentView, SeasonTheme, Weather, WorldSnapshot } from '@towncoded/shared';
 import { Character, penned } from './Character';
 import { DistantIsland, Island, type Resident } from './Island';
 import { Atmosphere, Clouds, FestivalFx, WeatherFx, Yokai, nightAmount } from './Atmosphere';
@@ -472,11 +473,15 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
         at={landmarkFocus} height={mapPlot ? [1.48, 1.95, 2.30, 3.21, 4.60][mapPlot.home] ?? 2.02 : 3.0}
         radius={mapPlot ? 2.39 : 1.38} night={night} />}
       {full && <FightFx />}
+      {full && <PlaygroundFx rings={world.island.rings ?? 0} toss={tossOf(season, snowy)} snowy={snowy} night={night} />}
       {skyView ? <SkyRig view={skyView} world={world} lightweight={lightweight} /> : walk ? <WalkRig world={world} walk={walk} /> : watch ? <WatchRig world={world} handles={watch} /> : <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} houseSlot={houseSlot} tallHouse={tallHouse}
         focus={houseView && !landmarkFocus ? null : spiritFocus} focusId={selected} mapFocus={landmarkFocus} />}
     </HomeSpirits.Provider>
   );
 }
+
+/** What the island offers to throw: snow, petals, the leaves of autumn, water balloons in summer. */
+const tossOf = (season: SeasonTheme, snowy: boolean): TossKind => (snowy ? 'snow' : season === 'sakura' ? 'petals' : season === 'momiji' ? 'leaves' : 'water');
 
 interface CameraMove {
   beganAt: number;

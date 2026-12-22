@@ -81,6 +81,8 @@ export interface CombatDoors {
   /** Blows count now. */
   on(): boolean;
   say(now: number, event: BlowEvent): void;
+  /** Still in it. Whoever left the game, or was never in it, is not struck. Everybody, when not given. */
+  plays?(who: number): boolean;
   /** Out of health (never asked when blows do not hurt). */
   ko?(who: number, by: number, now: number): void;
   /** A page that would not let its spirit be pushed: it ended over the edge. */
@@ -187,11 +189,12 @@ export class Combat {
   }
 
   private resolve({ who, blow, power }: Pending, now: number) {
+    if (this.doors.plays?.(who) === false) return;
     const a = this.who[who]!;
     const b = RULES.fight[blow];
     const near = this.who
       .map((v, i) => ({ v, i, far: Math.hypot(v.x - a.x, v.z - a.z) }))
-      .filter(({ v, i, far }) => i !== who && far <= b.reach && (blow === 'special' || Math.abs(v.y - a.y) <= 1.7))
+      .filter(({ v, i, far }) => i !== who && (this.doors.plays?.(i) ?? true) && far <= b.reach && (blow === 'special' || Math.abs(v.y - a.y) <= 1.7))
       .sort((x, y) => x.far - y.far);
     if (!near.length) return this.doors.say(now, { k: 'miss', who, blow });
     // Quick blows reach the nearest one; the big ones everybody around.

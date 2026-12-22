@@ -14,6 +14,9 @@ import { onPath } from './layout';
 import { HOVER, hearing, walkers } from './walkers';
 import { acts, clock as fightClock, inTheWay, seats } from './fights';
 import { fightPose, memory } from './fightPose';
+import { rise, shapeOf, useRole } from './playground';
+import { Disguise, HeadSign } from './PlaygroundFx';
+import { hatModel, isleMaterial } from './isleShapes';
 import { RANKS, familiarFor, familiarStage, type AgentView } from '@towncoded/shared';
 import { accessoryParts, characterArm, characterBody, characterLeg, familiarParts } from './models';
 import { V, glowMaterial, glowTexture } from './voxel';
@@ -65,6 +68,8 @@ export interface CharacterProps {
   contactShadow?: boolean;
 }
 
+/** Tall hats push the crown up. */
+const HAT_LIFT: Readonly<Record<string, number>> = { kasa: 0.2, halo: 0.18, cat_ears: 0.08, oni_horns: 0.12, isle_frog: 0.12, isle_daruma: 0.5, isle_lantern: 0.52, isle_kabuto: 0.24 };
 const tmp = new THREE.Vector3();
 let contactMaterial: THREE.MeshBasicMaterial | undefined;
 const contactGeometry = new THREE.PlaneGeometry(1.36, 1.50);
@@ -80,6 +85,9 @@ function groundShadowMaterial() {
 
 export function Character({ agent, rising, pose, delivery, onDelivered, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, compactLabel = false, now, preview, inside = false, contactShadow = false }: CharacterProps) {
   const [hovered, setHovered] = useState(false);
+  /** In a game of the island: who has it, or what the spirit looks like while it hides. */
+  const role = useRole(agent.handle);
+  const disguise = preview ? null : shapeOf(role);
   const ascent=useRef(0);
   const walking = useRef(false);
   const route = useRef({ trip: null as Delivery | null, elapsed: 0 });
@@ -207,9 +215,11 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     }
     if (umbrella.current) umbrella.current.visible = !!preview || !!walk?.glide;
     if (furled.current) furled.current.visible = !walk?.glide;
-    g.position.set(s.pos.x, height + s.hover * (preview ? 0.5 : HOVER), s.pos.z);
+    // The hill of a game lifts whoever is on it; what falls off the island does not come back up.
+    const ground = preview || height < -0.3 ? 0 : rise(s.pos.x, s.pos.z);
+    g.position.set(s.pos.x, height + ground + s.hover * (preview ? 0.5 : HOVER), s.pos.z);
     const seat = walk && seats.get(agent.handle);
-    if (seat) Object.assign(seat, { x: s.pos.x, y: height, z: s.pos.z, yaw: g.rotation.y });
+    if (seat) Object.assign(seat, { x: s.pos.x, y: height + ground, z: s.pos.z, yaw: g.rotation.y });
     walking.current = moving;
     if (seats.size || s.aside < 1) {
       s.aside += ((!walk && !preview && inTheWay(s.pos.x, s.pos.z) ? 0 : 1) - s.aside) * Math.min(1, dt * 7);
@@ -331,7 +341,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       }
     }
     // A duel: the moves are drawn over the walk; a spirit blown off the island tumbles into the clouds.
-    const act = seat && acts.get(agent.handle);
+    const act = walk && acts.get(agent.handle);
     if (seat && height < -0.6) {
       const a = -(-height - 0.6) * 1.1;
       b.rotation.set(a, 0, 0);
@@ -353,6 +363,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     <>
       <Charm id={agent.charm} position={[0, 3.6 * V, -2 * V]} />
       <Vox model={`body:${lookKey}`} parts={() => characterBody(look, agent.outfit, agent.head, paper)} />
+      {hatModel(agent.head) && <mesh geometry={hatModel(agent.head)!} material={isleMaterial()} scale={0.76} position-y={-0.1} castShadow dispose={null} raycast={() => null} />}
       <group position={[0, hip, 0]}>
         <group ref={legL} position={[-1.2 * V, 0, 0]}>
           <Vox model={`leg:${agent.outfit}`} parts={() => characterLeg(agent.outfit)} />
@@ -373,6 +384,14 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     </>
   );
 
+  if (disguise)
+    return (
+      <group ref={group} name={'spirit:' + agent.handle}>
+        <Disguise shape={disguise} mine={!!walkers.get(agent.handle)?.local} handle={agent.handle} />
+      </group>
+    );
+  const crowned = !!agent.champion && !paper;
+  const sign = role ? 'oni' : crowned ? 'crown' : null;
   return (
     <group ref={group} name={'spirit:' + agent.handle}>
       {contactShadow && <mesh name="Spirit contact shadow" position={[0, .009, sleeping ? -.39 : 0]}
@@ -402,6 +421,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
             <OfudaRig expression={pose && pose !== 'idle' ? pose : sleeping ? 'sleep' : emote} walking={walking} agent={agent} armL={armL} armR={armR} legL={legL} legR={legR} castShadow={!contactShadow} />
           </GraphicAsset>
         ) : legacyRig}
+        {sign && !sleeping && <HeadSign key={sign} kind={sign} y={(sign === 'oni' ? 2.32 : 1.93) + (HAT_LIFT[agent.head ?? ''] ?? 0)} />}
         <Gadget id={agent.gadget} open={umbrella} closed={furled} preview={preview} />
       </group>
 
@@ -449,7 +469,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       {!preview &&
         followers(agent).map((k, i) => <Familiar key={`${k.model}-${k.label ?? ''}-${i}`} model={k.model} minutes={k.minutes ?? 0} working={k.working} index={i} />)}
       {showLabel && !inside && (!labelOnHover || hovered || selected) && (
-        <Html position={[0, (sleeping ? 1.0 : 2.15) + labelLift, 0]} center={false} zIndexRange={selected ? [29, 28] : hovered ? [27, 24] : [20, 0]} style={{ pointerEvents: 'none' }}>
+        <Html position={[0, (sleeping ? 1.0 : 2.15 + (sign ? (sign === 'oni' ? 0.72 : 0.32) + (HAT_LIFT[agent.head ?? ''] ?? 0) : 0)) + labelLift, 0]} center={false} zIndexRange={selected ? [29, 28] : hovered ? [27, 24] : [20, 0]} style={{ pointerEvents: 'none' }}>
           <div className={`label3d spirit-label${selected ? ' spirit-label-selected' : ''}${terseLabel ? ' spirit-label-compact' : ''}`}>
             {statusIcon && !terseLabel && (
               <div>
@@ -466,6 +486,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
                 <b style={{ color: compactLabel ? `color-mix(in srgb, ${agent.clan.color}, #fff4e2 55%)` : agent.clan.color }}>[{agent.clan.tag}]</b>
               )}
               <span className="spirit-label-name">{agent.name}</span>
+              {agent.champion && <span>👑</span>}
               {agent.fastest && <span>🏮</span>}
               {terseLabel && statusIcon && <span>{statusIcon}</span>}
               {!terseLabel && agent.stars > 0 && <b style={{ color: '#fff3a3' }}>★{agent.stars}</b>}

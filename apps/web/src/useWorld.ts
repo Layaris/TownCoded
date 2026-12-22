@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FightMessage, WorldSnapshot } from '@towncoded/shared';
+import type { FightMessage, GameMessage, GhostMessage, SplatMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
 import { api } from './api';
 import { forgetFights, hearFight } from './three/fights';
+import { forgetGame, hearGame, hearGhost, hearSplat, hearToss } from './three/playground';
 import { forgetWalkers, hearWalker } from './three/walkers';
 
 export type LiveStatus = 'connecting' | 'live' | 'polling' | 'offline';
@@ -88,6 +89,10 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
           if (msg.type === 'snapshot') accept(msg.data);
           else if (msg.type === 'walk' && msg.handle) hearWalker(msg.handle, msg.at ?? null);
           else if (msg.type === 'fight') hearFight(msg as unknown as FightMessage);
+          else if (msg.type === 'game') hearGame(msg as unknown as GameMessage);
+          else if (msg.type === 'ghost') hearGhost(msg as unknown as GhostMessage);
+          else if (msg.type === 'toss') hearToss(msg as unknown as TossMessage);
+          else if (msg.type === 'splat') hearSplat(msg as unknown as SplatMessage);
           else if (msg.type === 'presence' && typeof msg.online === 'number') setOnline(msg.online);
         } catch {
           // ignore malformed frames
@@ -137,6 +142,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       clearInterval(ping);
       clearInterval(sweep);
       forgetWalkers();
+      forgetGame();
       forgetFights();
       document.removeEventListener('visibilitychange', onVisible);
       ws?.close();

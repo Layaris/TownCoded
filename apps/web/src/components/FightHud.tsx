@@ -46,13 +46,13 @@ export function FightVoice({ id }: { id: number }) {
   const [count, setCount] = useState(0);
   const serial = useRef(0);
   const say = (text: string, ms = 1100, sub?: string, tone?: string) => setShout({ id: ++serial.current, text, sub, tone, ms });
-  useEffect(() => onFight(({ live: l, e }) => {
-    if (l.f.id !== id) return;
+  useEffect(() => onFight(({ duel: l, e }) => {
+    if (l?.f.id !== id) return;
     if (e.k === 'hit' && e.how === 'parry') say(w.parry, 800, undefined, 'gold');
     if (e.k === 'hit' && e.how === 'dodge') say(w.dodge, 700, undefined, 'sky');
     if (e.k === 'move' && e.m === 'special') {
-      const s = specialOf(l.f.who[e.who].aura);
-      setCut({ id: ++serial.current, name: s.name[lang], who: l.f.who[e.who].name, color: s.color, dark: s.dark, left: e.who === (l.me ?? 0) });
+      const s = specialOf(l.f.who[e.who as Side].aura);
+      setCut({ id: ++serial.current, name: s.name[lang], who: l.f.who[e.who as Side].name, color: s.color, dark: s.dark, left: e.who === (l.me ?? 0) });
     }
     if (e.k === 'end' && e.how !== 'left') say(e.how === 'fall' ? w.fall : e.how === 'hp' ? 'KO!' : w.time, 3400, e.winner == null ? w.evenRound : w.roundTo(l.f.who[e.winner].name), 'red');
   }), [id, lang]);
@@ -129,6 +129,11 @@ export const attack = {
   },
 };
 /** The keys of a duel. True when the key was one of them. */
+/** The mouse: left strikes, right guards. */
+export function fightClick(button: number, down: boolean) {
+  if (button === 0) (down ? attack.down : attack.up)();
+  else if (button === 2) press(down ? 'guard' : 'drop');
+}
 export function fightKey(code: string, down: boolean, repeat: boolean): boolean {
   if (!/^Key[JKLQ]$/.test(code)) return false;
   if (repeat) return true;
@@ -188,12 +193,23 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
   if (!live || live.me == null || live.f.phase === 'over') return null;
   const me = live.me;
   if (live.f.phase === 'wait') return <p className="walk-hint fight-wait" role="status">{w.waiting(live.f.who[other(me)].name)}</p>;
-  const mine = specialOf(live.f.who[me].aura);
-  const ready = live.f.ki[me] >= RULES.fight.ki;
   return (
     <>
       <FightBars live={live} />
       <FightVoice id={live.f.id} />
+      <FightHands ki={live.f.ki[me]} aura={live.f.who[me].aura} help={help} />
+    </>
+  );
+}
+
+/** The three buttons of the hands, and what the keys do when asked. The same in a duel and on the hill. */
+export function FightHands({ ki, aura, help }: { ki: number; aura: string | null; help: boolean }) {
+  const { t, lang } = useLang();
+  const w = t.fight;
+  const mine = specialOf(aura);
+  const ready = ki >= RULES.fight.ki;
+  return (
+    <>
       {help && (
         <ul className="fight-legend">
           {w.legend.map(([key, touch, text]) => <li key={text}><kbd className="fight-mouse">{key}</kbd><kbd className="fight-touch">{touch}</kbd>{text}</li>)}
@@ -214,7 +230,7 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
           press('guard');
         }}
         onLostPointerCapture={() => press('drop')}><Sign of="guard" /><small>{w.guard}</small></button>
-      <button className="fight-button fight-special" aria-label={mine.name[lang]} title={mine.name[lang]} data-ready={ready} style={{ ['--ki' as string]: mine.color, ['--full' as string]: `${live.f.ki[me]}%` }}
+      <button className="fight-button fight-special" aria-label={mine.name[lang]} title={mine.name[lang]} data-ready={ready} style={{ ['--ki' as string]: mine.color, ['--full' as string]: `${ki}%` }}
         onPointerDown={(e) => {
           e.preventDefault();
           press('special');

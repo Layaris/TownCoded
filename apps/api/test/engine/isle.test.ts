@@ -134,6 +134,20 @@ describe('Games on foot', () => {
     expect(t.view()).toMatchObject({ phase: 'over', end: { winners: [0] } });
   });
 
+  it('king of the hill: whoever has left is not struck any more, nor strikes', () => {
+    const t = game('hill', ['a', 'b', 'c']);
+    const h = t.view().hill!;
+    t.at.set('a', [h.x, h.z]);
+    t.at.set('b', [h.x + 1.2, h.z]);
+    t.at.set('c', [h.x > 0 ? -9 : 9, h.z > 0 ? -9 : 9]);
+    t.pass(3000);
+    t.g.hear('b', '{"f":"fast"}', t.now());
+    t.g.leave('b', t.now());
+    t.g.hear('a', '{"f":"fast"}', t.now());
+    t.pass(600);
+    expect(t.events('blow').filter((e) => e.k === 'blow' && e.e.k === 'hit')).toHaveLength(0);
+  });
+
   it('the ghost: one player is enough, each touch takes a veil and it blinks away, the last one catches it', () => {
     const t = game('ghost', ['a']);
     expect(t.view()).toMatchObject({ phase: 'go', ghost: { veils: R.ghost.veils } });

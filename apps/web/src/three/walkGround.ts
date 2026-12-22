@@ -87,6 +87,9 @@ export interface Steering {
   jump: boolean;
   crouch: boolean;
   slide: boolean;
+  /** Throw something ahead: a snowball, petals. */
+  toss: boolean;
+  onToss?: () => void;
   /** The jump key is held: an umbrella opens on the way down. */
   lift: boolean;
   /** The human called the flying cloud. */
@@ -113,7 +116,7 @@ export interface Steering {
 export const VIEW = { start: 14, min: 4, max: 24 };
 export const zoomView = (s: Steering, by: number) => void (s.distance = Math.max(VIEW.min, Math.min(VIEW.max, s.distance * by)));
 
-export const newSteering = (): Steering => ({ x: 0, y: 0, jump: false, crouch: false, slide: false, lift: false, cloud: false, yaw: 0, pitch: 0.42, distance: VIEW.start, looked: 0, warp: null, held: false, run: null });
+export const newSteering = (): Steering => ({ x: 0, y: 0, jump: false, crouch: false, slide: false, toss: false, lift: false, cloud: false, yaw: 0, pitch: 0.42, distance: VIEW.start, looked: 0, warp: null, held: false, run: null });
 
 /** Where a run starts: a few steps before the first gate, coming from the centre side, off anything solid. */
 export function startOf(gates: Gate[], solids: Solid[]): { x: number; z: number; yaw: number } {

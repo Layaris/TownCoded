@@ -37,6 +37,10 @@ export abstract class EngineIsle extends EngineFights {
     return now >= d.night && now < d.night + RULES.isle.night.ms ? d.night + RULES.isle.night.ms : null;
   }
 
+  protected everPlayed(agentId: number): boolean {
+    return !!this.get(`SELECT 1 FROM isle_scores WHERE agent_id = ? LIMIT 1`, agentId);
+  }
+
   private tokensOf(ownerId: number) {
     const r = this.get<{ tokens: number; d: string | null; n: number }>(`SELECT tokens, tokens_day AS d, tokens_today AS n FROM owners WHERE id = ?`, ownerId);
     const today = dayKey(this.now(), this.tz);

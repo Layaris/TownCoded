@@ -74,9 +74,12 @@ export function readPlay(message: unknown): { word: GameWord } | { toss: number 
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
+/** Benches and lamps of the square: nobody bumps into them, but a hill or a decoy would stand right through them. */
+const FURNITURE = [...[-60, 31].map((deg) => ({ deg, d: 6.35, r: 0.95 })), ...[0, 60, 120, 180, 240, 300].map((deg) => ({ deg, d: 5.5, r: 0.25 }))]
+  .map(({ deg, d, r }) => ({ x: Math.cos((deg * Math.PI) / 180) * d, z: Math.sin((deg * Math.PI) / 180) * d, r }));
 const freeOf = (island: number, rings: number) => {
   const land = landOf(island, rings);
-  const rocks = rocksOf(island);
+  const rocks = [...rocksOf(island), ...FURNITURE];
   return (x: number, z: number, room: number) => {
     const d = Math.hypot(x, z);
     const out = (d + room + 0.5) / (d || 1);
@@ -268,6 +271,7 @@ export class IsleGame {
       this.combat = new Combat(this.who, this.island, this.rings, {
         on: () => this.phase === 'go',
         say: (at, e) => this.say(at, { k: 'blow', e }),
+        plays: (i) => !this.who[i]!.out,
         fell: (i) => void (this.who[i]!.lost = true),
       });
     }

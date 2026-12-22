@@ -8,6 +8,7 @@ import { DailyGift } from './components/DailyGift';
 import { ChatDock } from './components/ChatDock';
 import { ConfirmHost } from './components/ConfirmHost';
 import { FightCall } from './components/FightCall';
+import { IsleCall } from './components/IsleCall';
 import { UpdateNotice } from './components/UpdateNotice';
 import { OldHookNotice } from './components/OldHookNotice';
 import { Landing } from './pages/Landing';
@@ -75,6 +76,7 @@ export function App() {
         <GameAlerts island />
         <ConfirmHost />
         <FightCall />
+        <IsleCall />
         <UpdateNotice />
         <OldHookNotice />
       </Suspense>
@@ -89,6 +91,7 @@ export function App() {
       {route.page !== 'claim' && <GameAlerts />}
       <ConfirmHost />
       {route.page !== 'claim' && <FightCall />}
+      {route.page !== 'claim' && <IsleCall />}
       {route.page !== 'claim' && <UpdateNotice />}
       {route.page !== 'claim' && <OldHookNotice />}
       <main>

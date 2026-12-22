@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { RULES, other, type FightEvent, type FightMessage, type FightMove, type FightView, type Side } from '@towncoded/shared';
+import { RULES, other, type FightEvent, type FightMessage, type FightMove, type FightView, type FighterInfo, type Side } from '@towncoded/shared';
 
 /**
  * The duels seen from this page. The server decides what lands; here we keep what it said, show the moves of our own
@@ -14,7 +14,18 @@ export interface Live {
   /** Side of the spirit steered from this page. */
   me: Side | null;
 }
-export type FightNews = { live: Live; e: FightEvent };
+/** Whoever trades blows: the two of a duel, or everybody on the hill (king of the hill has no health, only pushes). */
+export interface Bout {
+  who: readonly FighterInfo[];
+  /** Energy of each one, for the special. */
+  ki: number[];
+  me: number | null;
+  /** Blows count now. */
+  go: boolean;
+  /** Not on the hill. */
+  duel: Live | null;
+}
+export type FightNews = Bout & { e: FightEvent };
 
 export interface Act {
   m: Exclude<FightMove, 'leave' | 'drop' | 'dodge'> | 'third' | 'hurt' | 'reel' | 'ko' | 'win';
@@ -46,8 +57,11 @@ export function onFight(f: (n: FightNews) => void) {
 export const useFights = () => useSyncExternalStore((f) => (watchers.add(f), () => void watchers.delete(f)), () => version);
 export const liveFights = () => [...lives.values()];
 export const fightOf = (handle: string) => liveFights().find((l) => l.f.who.some((w) => w.handle === handle)) ?? null;
-/** The place taken by a duel: residents standing there step aside until it is over. */
+/** The place taken by a game: the hill. */
+export const taken = { x: 0, z: 0, r: 0 };
+/** The place taken by a duel or a game: residents standing there step aside until it is over. */
 export function inTheWay(x: number, z: number): boolean {
+  if (taken.r && Math.hypot(taken.x - x, taken.z - z) < taken.r) return true;
   for (const l of lives.values()) {
     if (l.f.phase === 'wait' || l.f.phase === 'over') continue;
     const a = seats.get(l.f.who[0].handle), b = seats.get(l.f.who[1].handle);
@@ -59,7 +73,7 @@ export function inTheWay(x: number, z: number): boolean {
   return false;
 }
 const ROOM = 4.2;
-export const isFighting = (handle: string) => seats.has(handle);
+export const isFighting = (handle: string) => !!fightOf(handle);
 
 let calm = false;
 export const setCalm = (on: boolean) => void (calm = on);
@@ -91,6 +105,17 @@ export function steerFighter(handle: string, send: ((text: string) => void) | nu
 }
 const sideOf = (f: FightView): Side | null => (!wire ? null : f.who[0].handle === myHandle ? 0 : f.who[1].handle === myHandle ? 1 : null);
 export const myFight = () => liveFights().find((l) => l.me != null) ?? null;
+const boutOf = (l: Live): Bout => ({ who: l.f.who, ki: l.f.ki, me: l.me, go: l.f.phase === 'go', duel: l });
+let hill: Bout | null = null;
+/** The king of the hill going on, told by the games of the island. */
+export function setHill(b: Bout | null) {
+  if (!b && hill) hands = idle();
+  hill = b;
+}
+export const onHill = () => (hill && hill.me != null && !myFight() ? hill : null);
+/** Whose handle this page steers, and a line to the server for what is not a blow. */
+export const steered = () => (wire ? myHandle : null);
+export const sayWord = (text: string) => wire?.(text);
 
 const idle = () => ({ busy: 0, stunned: 0, guard: 0, guardRest: 0, charge: 0, chain: 0, chainAt: 0, next: null as null | { move: FightMove; until: number } });
 export let hands = idle();
@@ -99,13 +124,14 @@ const EARLY_MS = 260;
 
 /** The player pressed something. Shown at once when the rules allow it, kept for a moment when it is a little early. */
 export function press(move: FightMove): boolean {
-  const live = myFight();
+  const mine = myFight();
+  const live = mine ? boutOf(mine) : onHill();
   if (!live || live.me == null) return false;
   if (move === 'leave') {
     wire?.('{"f":"leave"}');
     return true;
   }
-  if (live.f.phase !== 'go') return false;
+  if (!live.go) return false;
   const F = RULES.fight;
   const now = performance.now();
   const h = hands;
@@ -158,10 +184,10 @@ export function press(move: FightMove): boolean {
     h.busy = now + (h.chain === 2 ? F.third : F.fast).busy;
     return say(h.chain);
   }
-  if (live.f.ki[live.me] < F.ki) return false;
+  if ((live.ki[live.me] ?? 0) < F.ki) return false;
   h.guard = h.charge = 0;
   h.busy = now + F.special.busy;
-  live.f.ki[live.me] = 0;
+  live.ki[live.me] = 0;
   return say();
 }
 /** Tries again the press that came too early. Called every frame. */
@@ -183,28 +209,41 @@ export function legs(): number {
 // ---------------------------------------------------------------------------
 // What the server says
 
-function tell(live: Live, e: FightEvent) {
+/** Shown for a moment by a spirit that is not fighting: a throw, a stagger. */
+export function gesture(handle: string, m: Act['m'], n: number, ms: number) {
+  const act: Act = { m, at: clock.t, n };
+  acts.set(handle, act);
+  setTimeout(() => acts.get(handle) === act && acts.delete(handle), ms);
+}
+
+export function tell(live: Bout, e: FightEvent) {
   const now = performance.now();
-  const act = (side: Side, m: Act['m'], n = 0) => acts.set(live.f.who[side].handle, { m, at: clock.t, n });
+  const act = (side: number, m: Act['m'], n = 0) => {
+    const who = live.who[side];
+    if (who) acts.set(who.handle, { m, at: clock.t, n });
+  };
+  const rest = (side: number) => void (live.who[side] && acts.delete(live.who[side].handle));
+  // Time stops only for the two of a duel: on the hill the others are still running.
+  const stop = live.duel ? 1 : 0;
   if (e.k === 'move') {
     if (e.m === 'fast') act(e.who, e.n === 2 ? 'third' : 'fast', e.n);
-    else if (e.m === 'strike' && !e.n) acts.delete(live.f.who[e.who].handle);
-    else if (e.m === 'dodge' || e.m === 'drop') acts.delete(live.f.who[e.who].handle);
+    else if (e.m === 'strike' && !e.n) rest(e.who);
+    else if (e.m === 'dodge' || e.m === 'drop') rest(e.who);
     else act(e.who, e.m, e.n);
   } else if (e.k === 'hit') {
     const mine = live.me === e.who;
     if (e.how === 'hit') {
       if (e.stun) act(e.who, 'hurt', e.stun / 1000);
       if (e.stun && mine) Object.assign(hands, idle(), { stunned: now + e.stun });
-      jolt(e.blow === 'special' ? 0.5 : e.blow === 'strike' ? 0.32 : e.blow === 'third' ? 0.2 : 0.07, e.blow === 'special' ? 130 : e.blow === 'strike' ? 90 : e.blow === 'third' ? 60 : 0);
+      if (stop || mine || live.me === e.by) jolt(e.blow === 'special' ? 0.5 : e.blow === 'strike' ? 0.32 : e.blow === 'third' ? 0.2 : 0.07, stop * (e.blow === 'special' ? 130 : e.blow === 'strike' ? 90 : e.blow === 'third' ? 60 : 0));
     } else if (e.how === 'block' && e.blow !== 'fast' && e.blow !== 'third') {
       act(e.who, 'reel', e.stun / 1000);
       if (mine) Object.assign(hands, idle(), { stunned: now + e.stun, guardRest: now + RULES.fight.guard.restMs });
-      jolt(0.22, 60);
+      jolt(0.22, stop * 60);
     } else if (e.how === 'parry') {
-      act(other(e.who), 'reel', e.stun / 1000);
-      if (live.me === other(e.who)) Object.assign(hands, idle(), { stunned: now + e.stun });
-      jolt(0.16, 110);
+      act(e.by, 'reel', e.stun / 1000);
+      if (live.me === e.by) Object.assign(hands, idle(), { stunned: now + e.stun });
+      jolt(0.16, stop * 110);
     }
   } else if (e.k === 'end') {
     hands = idle();
@@ -215,7 +254,14 @@ function tell(live: Live, e: FightEvent) {
       jolt(0.45, 120);
     }
   }
-  hearers.forEach((f) => f({ live, e }));
+  hearers.forEach((f) => f({ ...live, e }));
+}
+/** A blow said by the server. Our own moves were already shown when the key was pressed; only a guard lowered by the server is news. */
+export function hearBlow(live: Bout, e: FightEvent) {
+  const own = e.k === 'move' && e.who === live.me;
+  if (own && e.m === 'drop' && hands.guard) Object.assign(hands, { guard: 0, guardRest: performance.now() + RULES.fight.guard.restMs });
+  else if (own) return;
+  tell(live, e);
 }
 
 export function hearFight({ f, e }: FightMessage) {
@@ -232,10 +278,7 @@ export function hearFight({ f, e }: FightMessage) {
     for (const w of f.who) acts.delete(w.handle);
     hands = idle();
   }
-  // Our own moves were already shown when the key was pressed; only a guard lowered by the server is news.
-  const known = e?.k === 'move' && e.who === live.me && !(e.m === 'drop' && hands.guard);
-  if (e?.k === 'move' && e.who === live.me && e.m === 'drop' && hands.guard) Object.assign(hands, { guard: 0, guardRest: performance.now() + RULES.fight.guard.restMs });
-  if (e && !known) tell(live, e);
+  if (e) hearBlow(boutOf(live), e);
   if (f.phase === 'over') setTimeout(() => forgetFight(f.id), 9000);
   changed();
 }
