@@ -9060,6 +9060,7 @@ export class EngineGame extends EngineVillage {
         // game_totals), and the boosts' daily counters a week like game_daily: neither table grew a cleanup before.
         this.run(`DELETE FROM bj_tables WHERE status IN ('done', 'declined', 'expired', 'cancelled') AND done_at < ?`, now - 30 * 86_400_000);
         this.run(`DELETE FROM laps WHERE day < ?`, dayKey(now - RULES.stroll.keepDays * 86_400_000, this.tz));
+        this.run(`DELETE FROM fights WHERE week < ?`, weekNumber(now, this.tz) - RULES.fight.keepWeeks);
         this.run(`DELETE FROM boosts WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));
         // Finished one-to-one challenges go after a month too (owner's yes, 2026-12-08): the gamblers' board keeps its
         // own totals, and a challenge id is never given again (nextId).

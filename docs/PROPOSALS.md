@@ -4,6 +4,21 @@ Ideas offered to the owner and **not built yet**. Build one only after the owner
 (then move it to ROADMAP.md). Ideas the owner turned down are listed at the bottom so nobody
 proposes them again.
 
+## Growing as a fighter (proposed 2026-12-22)
+
+The owner wants fighters to grow over time and to choose how. Today everyone is equal in a duel.
+
+1. **Fighting styles** *(recommended)*: duels give experience; levels unlock new ways to do the same moves (bamboo sword,
+   fan, spear, prayer beads) with their own animations and trails. Same damage for all, so skill decides.
+2. **Four schools**: fire, wind, mountain, water. Each has a small strength and a small weakness (wind slides more often
+   but pushes less...). The school grows with use and its effects get richer. Changing school is free, once a week.
+3. **Finishers and entrances**: goals (10 wins, 5 throws off the island, 20 perfect guards) unlock last-blow scenes,
+   entrances and victory poses. Looks only.
+4. **Points to spend** on health, push and speed, 10% at most, with a switch for equal duels. Not recommended: newcomers
+   would lose for reasons other than skill.
+
+Also to decide: a **training partner** driven by the game, to learn the moves when nobody is online.
+
 ## Familiars (proposed 2026-11-24)
 
 1. **Familiar care from the phone**: once a day you can pet or feed your familiars (a snack from

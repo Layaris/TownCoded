@@ -1,0 +1,413 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
+import * as THREE from 'three';
+import { RULES, other } from '@towncoded/shared';
+import { acts, clock, liveFights, onFight, runClock, seats, setCalm, useFights, type Live } from './fights';
+import { SPECIALS, type Special } from './fightStyles';
+import { SpecialFx } from './SpecialFx';
+import { TAU, beam, bladeMaterial, crescent, dot, ease, flatRing, paint, pillarMaterial, shard, square, star, thinRing, useOwn, type Vec } from './fightShapes';
+import { fightSound } from '../sfx';
+import { hearing } from './walkers';
+import { useReducedMotion } from './useReducedMotion';
+import { glowTexture } from './voxel';
+
+type Fx =
+  | { id: number; born: number; kind: 'slash'; handle: string; n: number; style: Special }
+  | { id: number; born: number; kind: 'spark'; at: Vec; size: number; style: Special; words?: string; tone?: string }
+  | { id: number; born: number; kind: 'wave'; at: Vec; yaw: number; power: number; style: Special }
+  | { id: number; born: number; kind: 'parry' | 'puff'; at: Vec }
+  | { id: number; born: number; kind: 'fall'; at: Vec }
+  | { id: number; born: number; kind: 'special'; from: string; to: string; style: Special };
+type NewFx<T = Fx> = T extends Fx ? Omit<T, 'id' | 'born'> : never;
+const LIFE: Record<Fx['kind'], number> = { slash: 0.26, spark: 0.62, wave: 0.8, parry: 0.7, puff: 0.7, fall: 2.4, special: 2.1 };
+let serial = 0;
+const pose = new THREE.Object3D();
+const hide = new THREE.Matrix4().makeScale(0, 0, 0);
+
+/** Everything that flashes during a duel. Mounted on every full view of an island, idle until somebody fights. */
+export function FightFx() {
+  useFights();
+  const calm = useReducedMotion();
+  useEffect(() => setCalm(calm), [calm]);
+  const [list, setList] = useState<Fx[]>([]);
+  const live = useRef(list);
+  live.current = list;
+  useFrame((_, dt) => {
+    if (!liveFights().length && !live.current.length) return;
+    runClock(dt);
+    if (live.current.some((f) => clock.t - f.born > LIFE[f.kind])) setList((l) => l.filter((f) => clock.t - f.born <= LIFE[f.kind]));
+  }, -3);
+  useEffect(() => onFight(({ live: l, e }) => {
+    const add = (...fx: NewFx[]) => setList((all) => [...all.slice(-24), ...fx.map((f) => ({ ...f, id: ++serial, born: clock.t }) as Fx)]);
+    const near = l.me != null ? 1 : hearing(l.f.spots[0][0], l.f.spots[0][1]) * 0.7;
+    if (e.k === 'end') {
+      if (e.how === 'fall') {
+        add({ kind: 'fall', at: { x: e.x, y: 0, z: e.z } });
+        fightSound('fall', near);
+      } else if (e.how === 'hp') fightSound('ko', near);
+      return;
+    }
+    if (e.k === 'warp') return;
+    const who = l.f.who[e.who];
+    const style = SPECIALS[who.aura ?? ''] ?? SPECIALS.none!;
+    const seat = seats.get(who.handle);
+    if (!seat) return;
+    if (e.k === 'move') {
+      if (e.m === 'fast') {
+        add({ kind: 'slash', handle: who.handle, n: e.n ?? 0, style });
+        fightSound(e.n === 2 ? 'kick' : 'swing', near);
+      } else if (e.m === 'strike' && e.n) {
+        setTimeout(() => {
+          const now = seats.get(who.handle);
+          if (now) add({ kind: 'wave', at: { ...now }, yaw: now.yaw, power: e.n!, style });
+        }, RULES.fight.strike.windup * 0.8);
+        fightSound('strike', near);
+      } else if (e.m === 'special') {
+        add({ kind: 'special', from: who.handle, to: l.f.who[other(e.who)].handle, style });
+        fightSound('special', near);
+      } else if (e.m === 'charge') fightSound('charge', near);
+      else if (e.m === 'dodge') add({ kind: 'puff', at: { ...seat } });
+      return;
+    }
+    if (e.k === 'miss') return;
+    const by = l.f.who[other(e.who)];
+    const chest = { x: seat.x, y: seat.y + 1.05, z: seat.z };
+    const hers = SPECIALS[by.aura ?? ''] ?? SPECIALS.none!;
+    if (e.how === 'hit') {
+      add({ kind: 'spark', at: chest, size: { fast: 0.75, third: 1.25, strike: 1.7, special: 2.3 }[e.blow], style: hers, words: `-${e.damage}` });
+      fightSound(e.blow === 'fast' ? 'hit' : 'smash', near);
+    } else if (e.how === 'block') {
+      add({ kind: 'spark', at: chest, size: 0.6, style: SPECIALS.none!, words: `-${e.damage}`, tone: 'block' });
+      fightSound(e.blow === 'strike' || e.blow === 'special' ? 'break' : 'block', near);
+    } else if (e.how === 'parry') {
+      add({ kind: 'parry', at: chest });
+      fightSound('parry', near);
+    }
+  }), []);
+  return (
+    <group name="Duel">
+      {liveFights().filter((l) => l.f.phase !== 'wait').flatMap((l) => l.f.who.map((w) => <Around key={`${l.f.id}:${w.handle}`} handle={w.handle} style={SPECIALS[w.aura ?? ''] ?? SPECIALS.none!} live={l} />))}
+      {list.map((f) =>
+        f.kind === 'slash' ? <Slash key={f.id} {...f} />
+        : f.kind === 'spark' ? <Spark key={f.id} {...f} calm={calm} />
+        : f.kind === 'wave' ? <Wave key={f.id} {...f} />
+        : f.kind === 'fall' ? <Fall key={f.id} {...f} />
+        : f.kind === 'special' ? <SpecialFx key={f.id} born={f.born} from={f.from} to={f.to} style={f.style} calm={calm} />
+        : f.kind === 'parry' ? <Parry key={f.id} {...f} /> : <Puff key={f.id} {...f} />,
+      )}
+    </group>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Blows
+
+const TILT = [[0.42, 0.25, 0.95], [-0.42, 0.1, 1.2], [0.05, 0, 0.62]] as const;
+function Slash({ born, handle, n, style }: Extract<Fx, { kind: 'slash' }>) {
+  const g = useRef<THREE.Group>(null);
+  const m = useOwn(() => ({ blade: bladeMaterial(style.color, style.light) }));
+  useFrame(() => {
+    const seat = seats.get(handle);
+    if (!g.current || !seat) return;
+    const p = (clock.t - born) / LIFE.slash;
+    g.current.position.set(seat.x, seat.y + TILT[n]![2], seat.z);
+    g.current.rotation.set(0, seat.yaw + (n === 2 ? 1 - p * 3.2 : 0), 0);
+    m.blade.uniforms.p!.value = p;
+  });
+  const size = n === 2 ? 1.75 : 1.35;
+  return (
+    <group ref={g}>
+      <mesh geometry={crescent} material={m.blade} rotation={[TILT[n]![1], 0, TILT[n]![0]]} scale={[n === 1 ? -size : size, size, size]} raycast={() => null} />
+    </group>
+  );
+}
+
+function Spark({ born, at, size, style, words, tone, calm }: Extract<Fx, { kind: 'spark' }> & { calm: boolean }) {
+  const face = useRef<THREE.Group>(null);
+  const bits = useRef<THREE.InstancedMesh>(null);
+  const count = Math.round(8 + size * 10);
+  const m = useOwn(() => ({ star: paint('#fffbe8'), color: paint(style.color), ring: paint(style.light, 0.9), glow: paint(style.color, 0.8, glowTexture()), bits: paint(style.light) }));
+  const flight = useMemo(() => Array.from({ length: count }, () => {
+    const a = Math.random() * TAU, u = Math.random() * 1.5 - 0.35, v = (2.4 + Math.random() * 4) * (0.6 + size * 0.45);
+    return { x: Math.cos(a) * v, y: u * v, z: Math.sin(a) * v, s: 0.5 + Math.random() * 1.1, turn: Math.random() * 12 };
+  }), [count, size]);
+  const spin = useMemo(() => Math.random() * TAU, []);
+  useFrame(({ camera }) => {
+    const t = clock.t - born;
+    const p = t / LIFE.spark;
+    if (face.current) {
+      face.current.quaternion.copy(camera.quaternion);
+      const [a, b, ring, halo] = face.current.children as THREE.Mesh[];
+      const pop = size * (0.35 + ease(t / 0.09) * 0.85);
+      a!.scale.setScalar(pop * Math.max(0.001, 1 - t / 0.2));
+      b!.scale.setScalar(pop * 1.32 * Math.max(0.001, 1 - t / 0.26));
+      ring!.scale.setScalar(size * (0.2 + ease(p * 1.5) * 1.5));
+      halo!.scale.setScalar(size * 3.4);
+    }
+    m.ring.opacity = Math.max(0, 0.9 - p * 1.7);
+    m.glow.opacity = Math.max(0, 0.75 - t / 0.3);
+    if (!bits.current) return;
+    flight.forEach((f, i) => {
+      const k = (1 - Math.exp(-3.2 * t)) / 3.2;
+      pose.position.set(f.x * k, f.y * k - 3.4 * t * t, f.z * k);
+      pose.rotation.set(f.turn * t, f.turn * t * 0.7, i);
+      pose.scale.setScalar(Math.max(0, f.s * (1 - p)));
+      pose.updateMatrix();
+      bits.current!.setMatrixAt(i, pose.matrix);
+    });
+    bits.current.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <group position={[at.x, at.y, at.z]}>
+      <group ref={face}>
+        <mesh geometry={star} material={m.star} rotation-z={spin} position-z={0.5} renderOrder={12} raycast={() => null} />
+        <mesh geometry={star} material={m.color} rotation-z={spin + 0.3} position-z={0.48} renderOrder={11} raycast={() => null} />
+        <mesh geometry={thinRing} material={m.ring} position-z={0.46} raycast={() => null} />
+        <mesh geometry={square} material={m.glow} position-z={0.4} raycast={() => null} />
+      </group>
+      {!calm && <instancedMesh ref={bits} args={[shard, m.bits, count]} frustumCulled={false} raycast={() => null} />}
+      {words && <Html position={[0, 1.15, 0]} center style={{ pointerEvents: 'none' }} zIndexRange={[34, 31]}><b className="fight-number" data-tone={tone} data-big={size > 1.2}>{words}</b></Html>}
+    </group>
+  );
+}
+
+/** The charged blow: a blade of air ahead, rings on the ground, dust. */
+function Wave({ born, at, yaw, power, style }: Extract<Fx, { kind: 'wave' }>) {
+  const blade = useRef<THREE.Mesh>(null);
+  const one = useRef<THREE.Mesh>(null);
+  const two = useRef<THREE.Mesh>(null);
+  const dust = useRef<THREE.InstancedMesh>(null);
+  const m = useOwn(() => ({ blade: bladeMaterial(style.color, style.light), one: paint(style.light, 0.95), two: paint(style.color, 0.7), dust: paint('#f3e6cd', 0.75) }));
+  useFrame(() => {
+    const t = clock.t - born;
+    const p = t / LIFE.wave;
+    const reach = 1.6 + power * 1.5;
+    if (blade.current) {
+      blade.current.position.set(0, 0.95, ease(t / 0.35) * reach);
+      blade.current.scale.setScalar(0.9 + power * 0.7 + t * 1.2);
+      m.blade.uniforms.p!.value = Math.min(1, 0.35 + t / 0.42);
+    }
+    one.current?.scale.setScalar(0.4 + ease(p * 1.4) * (2.4 + power * 1.8));
+    two.current?.scale.setScalar(0.3 + ease(p * 1.1) * (1.6 + power * 1.3));
+    m.one.opacity = Math.max(0, 0.95 - p * 1.5);
+    m.two.opacity = Math.max(0, 0.7 - p);
+    m.dust.opacity = Math.max(0, 0.75 - p * 0.9);
+    if (!dust.current) return;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TAU + (i % 3) * 0.2;
+      const far = 0.6 + ease(p) * (1.7 + (i % 4) * 0.35 + power);
+      pose.position.set(Math.sin(a) * far, 0.16 + p * (0.3 + (i % 3) * 0.2), Math.cos(a) * far);
+      pose.rotation.set(i, i * 2, 0);
+      pose.scale.setScalar((0.2 + (i % 5) * 0.05) * (0.5 + p) * (1 - p * 0.6) * (0.8 + power * 0.6));
+      pose.updateMatrix();
+      dust.current.setMatrixAt(i, pose.matrix);
+    }
+    dust.current.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <group position={[at.x, at.y, at.z]} rotation-y={yaw}>
+      <mesh ref={blade} geometry={crescent} material={m.blade} rotation-z={Math.PI / 2 - 0.25} raycast={() => null} />
+      <mesh ref={one} geometry={flatRing} material={m.one} position-y={0.07} raycast={() => null} />
+      <mesh ref={two} geometry={flatRing} material={m.two} position-y={0.05} raycast={() => null} />
+      <instancedMesh ref={dust} args={[dot, m.dust, 16]} frustumCulled={false} raycast={() => null} />
+    </group>
+  );
+}
+
+function Parry({ born, at }: Extract<Fx, { kind: 'parry' | 'puff' }>) {
+  const g = useRef<THREE.Group>(null);
+  const m = useOwn(() => ({ star: paint('#fffef2'), ring: paint('#ffd25e', 0.95), wide: paint('#8ff0ff', 0.8), glow: paint('#ffe7a0', 0.9, glowTexture()) }));
+  useFrame(({ camera }) => {
+    const t = clock.t - born, p = t / LIFE.parry;
+    if (!g.current) return;
+    g.current.quaternion.copy(camera.quaternion);
+    const [a, r, w, h] = g.current.children as THREE.Mesh[];
+    a!.scale.set(2.6 * ease(t / 0.08), 2.6 * ease(t / 0.08), 1).multiplyScalar(Math.max(0.001, 1 - t / 0.42));
+    a!.rotation.z = t * 1.6;
+    r!.scale.setScalar(0.3 + ease(p * 1.3) * 2.1);
+    w!.scale.setScalar(0.2 + ease(p) * 3);
+    h!.scale.setScalar(5.5);
+    m.ring.opacity = Math.max(0, 0.95 - p * 1.2);
+    m.wide.opacity = Math.max(0, 0.8 - p);
+    m.glow.opacity = Math.max(0, 0.9 - t / 0.4);
+  });
+  return (
+    <group ref={g} position={[at.x, at.y, at.z]}>
+      <mesh geometry={star} material={m.star} position-z={0.6} renderOrder={12} raycast={() => null} />
+      <mesh geometry={thinRing} material={m.ring} position-z={0.55} raycast={() => null} />
+      <mesh geometry={thinRing} material={m.wide} position-z={0.5} raycast={() => null} />
+      <mesh geometry={square} material={m.glow} position-z={0.4} raycast={() => null} />
+    </group>
+  );
+}
+
+function Puff({ born, at }: Extract<Fx, { kind: 'parry' | 'puff' }>) {
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  const m = useOwn(() => ({ dust: paint('#f7efe0', 0.7) }));
+  useFrame(() => {
+    const p = (clock.t - born) / LIFE.puff;
+    m.dust.opacity = Math.max(0, 0.7 - p * 0.8);
+    for (let i = 0; mesh.current && i < 9; i++) {
+      const a = (i / 9) * TAU;
+      pose.position.set(at.x + Math.cos(a) * (0.2 + p * 0.7), at.y + 0.15 + p * 0.35 * (i % 3), at.z + Math.sin(a) * (0.2 + p * 0.7));
+      pose.scale.setScalar(0.28 * (0.5 + p) * (1 - p * 0.5));
+      pose.updateMatrix();
+      mesh.current.setMatrixAt(i, pose.matrix);
+    }
+    if (mesh.current) mesh.current.instanceMatrix.needsUpdate = true;
+  });
+  return <instancedMesh ref={mesh} args={[dot, m.dust, 9]} frustumCulled={false} raycast={() => null} />;
+}
+
+
+/** Off the island: a column of light rises where the spirit went over the edge. */
+function Fall({ born, at }: Extract<Fx, { kind: 'fall' }>) {
+  const g = useRef<THREE.Group>(null);
+  const m = useOwn(() => ({ pillar: pillarMaterial('#ff6f91', '#fff4d6'), core: pillarMaterial('#ffd36b', '#ffffff'), ring: paint('#fff0c9', 0.95), glow: paint('#ffb3c4', 0.9, glowTexture()) }));
+  useFrame(({ camera }) => {
+    const t = clock.t - born - 0.12, p = Math.max(0, t / (LIFE.fall - 0.12));
+    if (!g.current) return;
+    g.current.visible = t > 0;
+    const [wide, core, ring, ring2, halo] = g.current.children as THREE.Mesh[];
+    const open = ease(t / 0.16) * (1 - ease((p - 0.45) / 0.55));
+    wide!.scale.set(1.9 * open + 0.01, 34, 1.9 * open + 0.01);
+    core!.scale.set(0.85 * open + 0.01, 40, 0.85 * open + 0.01);
+    for (const x of [m.pillar, m.core]) {
+      x.uniforms.t!.value = t;
+      x.uniforms.a!.value = 0.95 * Math.min(1, open * 1.4);
+    }
+    ring!.scale.setScalar(0.4 + ease(p * 1.6) * 5.5);
+    ring2!.scale.setScalar(0.4 + ease(p * 1.1) * 3.4);
+    m.ring.opacity = Math.max(0, 0.95 - p * 1.6);
+    halo!.quaternion.copy(camera.quaternion);
+    halo!.scale.setScalar(11 * open + 0.01);
+    m.glow.opacity = Math.max(0, 0.9 - p * 1.4);
+  });
+  const down = -13;
+  return (
+    <group ref={g} position={[at.x, 0, at.z]} visible={false}>
+      <mesh geometry={beam} material={m.pillar} position-y={down} raycast={() => null} />
+      <mesh geometry={beam} material={m.core} position-y={down} raycast={() => null} />
+      <mesh geometry={flatRing} material={m.ring} position-y={0.2} raycast={() => null} />
+      <mesh geometry={flatRing} material={m.ring} position-y={1.4} raycast={() => null} />
+      <mesh geometry={square} material={m.glow} position-y={0.8} raycast={() => null} />
+    </group>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// What stays around a fighter: the raised guard, the energy of a charge, the glow of a ready special
+
+const shell = new THREE.SphereGeometry(1, 28, 18, Math.PI * 0.16, Math.PI * 0.68, Math.PI * 0.2, Math.PI * 0.58);
+const shellMaterial = () =>
+  new THREE.ShaderMaterial({
+    uniforms: { t: { value: 0 }, a: { value: 0 }, flash: { value: 0 }, color: { value: new THREE.Color('#58c7e8') }, light: { value: new THREE.Color('#f2feff') } },
+    vertexShader: 'varying vec2 v; varying vec3 n, e; void main(){ v=uv; vec4 p=modelViewMatrix*vec4(position,1.); n=normalize(normalMatrix*normal); e=normalize(-p.xyz); gl_Position=projectionMatrix*p; }',
+    // Waves of the sea, the old pattern of armour linings: circles over circles.
+    fragmentShader: `uniform float t, a, flash; uniform vec3 color, light; varying vec2 v; varying vec3 n, e;
+      float scale(vec2 p){
+        p.y*=2.; float best=0.;
+        for(int k=0;k<3;k++){
+          float row=floor(p.y)-float(k)+1.;
+          vec2 c=vec2(floor(p.x+.5*mod(row,2.))+.5-.5*mod(row,2.), row);
+          float d=length((p-c)*vec2(1.,.5))*2.;
+          if(d<1.05){ best=.35+.65*step(.55,fract(d*2.6)); break; }
+        }
+        return best;
+      }
+      void main(){
+        float edge = pow(1.-abs(dot(normalize(n), normalize(e))), 1.6);
+        float line = scale(v*vec2(9.,6.));
+        float rim = smoothstep(.0,.05,v.x)*smoothstep(.0,.05,1.-v.x)*smoothstep(0.,.08,v.y)*smoothstep(0.,.08,1.-v.y);
+        float k = a*((.2+.42*line)*rim + edge*.55 + (1.-rim)*.75) + flash*.8*a;
+        gl_FragColor = vec4(mix(color, light, clamp(line*.55+flash+(1.-rim),0.,1.)), clamp(k,0.,.95));
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+  });
+
+const GATHER = 26;
+function Around({ handle, style, live }: { handle: string; style: Special; live: Live }) {
+  const root = useRef<THREE.Group>(null);
+  const shield = useRef<THREE.Mesh>(null);
+  const ring = useRef<THREE.Group>(null);
+  const bits = useRef<THREE.InstancedMesh>(null);
+  const halo = useRef<THREE.Mesh>(null);
+  const flash = useRef(0);
+  const up = useRef(0);
+  const m = useOwn(() => ({ shield: shellMaterial(), ring: paint(style.color, 0.9), light: paint(style.light, 0.95), glow: paint(style.color, 0.6, glowTexture()) }));
+  useEffect(() => onFight(({ live: l, e }) => {
+    if (e.k === 'hit' && e.how === 'block' && l.f.who[e.who].handle === handle) flash.current = 1;
+  }), [handle]);
+  useFrame(({ camera }, dt) => {
+    const seat = seats.get(handle);
+    if (!root.current || !seat) return;
+    root.current.position.set(seat.x, seat.y, seat.z);
+    root.current.rotation.y = seat.yaw;
+    const act = acts.get(handle);
+    const t = act ? clock.t - act.at : 0;
+    const guarding = act?.m === 'guard';
+    flash.current *= Math.exp(-dt * 7);
+    up.current += ((guarding ? 1 : 0) - up.current) * Math.min(1, dt * (guarding ? 24 : 12));
+    if (shield.current) {
+      shield.current.visible = up.current > 0.03;
+      shield.current.scale.setScalar(1.22 * (0.75 + 0.25 * up.current) * (1 + flash.current * 0.08));
+      Object.assign(m.shield.uniforms.t!, { value: clock.t });
+      m.shield.uniforms.a!.value = up.current * 0.9;
+      m.shield.uniforms.flash!.value = flash.current;
+    }
+    // Charging: sparks run to the fist, rings tighten on the ground. A full special breathes softly.
+    const charging = act?.m === 'charge';
+    const full = charging ? Math.min(1, t / (RULES.fight.strike.fullMs / 1000)) : 0;
+    const side = live.f.who[0].handle === handle ? 0 : 1;
+    const ready = live.f.phase === 'go' && live.f.ki[side] >= RULES.fight.ki;
+    if (ring.current) {
+      ring.current.visible = charging || ready;
+      const [a, b] = ring.current.children as THREE.Mesh[];
+      const k = (clock.t * (charging ? 2.2 : 0.8)) % 1;
+      a!.scale.setScalar(charging ? 1.9 - k * 1.3 : 0.5 + k * 0.7);
+      b!.scale.setScalar(charging ? 0.72 + full * 0.35 + Math.sin(clock.t * 30) * 0.03 * full : 0.8);
+      m.ring.opacity = charging ? 0.25 + k * 0.7 : 0.75 * (1 - k);
+      m.light.opacity = charging ? 0.35 + full * 0.6 : 0.55;
+    }
+    if (halo.current) {
+      halo.current.visible = charging || ready;
+      halo.current.quaternion.copy(root.current.quaternion).invert().multiply(camera.quaternion);
+      halo.current.position.set(charging ? -0.45 : 0, 1, charging ? -0.35 : 0);
+      halo.current.scale.setScalar(charging ? 0.6 + full * 2.1 + Math.sin(clock.t * 34) * 0.14 * full : 2.6 + Math.sin(clock.t * 5) * 0.2);
+      m.glow.opacity = charging ? 0.55 + full * 0.4 : 0.3;
+    }
+    if (!bits.current) return;
+    bits.current.visible = charging || ready;
+    if (!bits.current.visible) return;
+    for (let i = 0; i < GATHER; i++) {
+      if (!charging && i > 11) {
+        bits.current.setMatrixAt(i, hide);
+        continue;
+      }
+      const seedling = (i * 0.618) % 1;
+      const k = (clock.t * (charging ? 1.7 : 0.55) + seedling) % 1;
+      const a = i * 2.4 + (charging ? k * 2.6 : clock.t);
+      const r = charging ? (1 - k) * 1.9 + 0.12 : 0.75;
+      const y = charging ? THREE.MathUtils.lerp(((i * 0.37) % 1) * 2.1, 1, k) : k * 2.1;
+      pose.position.set(Math.cos(a) * r + (charging ? -0.45 * k : 0), y, Math.sin(a) * r - (charging ? 0.35 * k : 0));
+      pose.rotation.set(a, k * 5, 0);
+      pose.scale.setScalar((charging ? 0.45 + full * 0.65 : 0.5) * Math.sin(Math.PI * Math.min(1, k * 1.1)));
+      pose.updateMatrix();
+      bits.current.setMatrixAt(i, pose.matrix);
+    }
+    bits.current.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <group ref={root}>
+      <mesh ref={shield} geometry={shell} material={m.shield} position={[0, 0.98, 0.05]} visible={false} raycast={() => null} />
+      <group ref={ring} visible={false} position-y={0.05}>
+        <mesh geometry={flatRing} material={m.ring} raycast={() => null} />
+        <mesh geometry={flatRing} material={m.light} raycast={() => null} />
+      </group>
+      <mesh ref={halo} geometry={square} material={m.glow} visible={false} raycast={() => null} />
+      <instancedMesh ref={bits} args={[shard, m.light, GATHER]} frustumCulled={false} visible={false} raycast={() => null} />
+    </group>
+  );
+}

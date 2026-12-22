@@ -12,6 +12,8 @@ import { Charm, Cloud, Gadget, Shoe } from './StrollGear';
 import { footfall } from '../sfx';
 import { onPath } from './layout';
 import { HOVER, hearing, walkers } from './walkers';
+import { acts, clock as fightClock, inTheWay, seats } from './fights';
+import { fightPose, memory } from './fightPose';
 import { RANKS, familiarFor, familiarStage, type AgentView } from '@towncoded/shared';
 import { accessoryParts, characterArm, characterBody, characterLeg, familiarParts } from './models';
 import { V, glowMaterial, glowTexture } from './voxel';
@@ -100,7 +102,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
   const legR = useRef<THREE.Group>(null);
   const armL = useRef<THREE.Group>(null);
   const armR = useRef<THREE.Group>(null);
-  const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, air: false, low: 0, lean: 0, sliding: false, hover: 0, spin: 0, flapping: false, gliding: false, nextWander: 0, phase: Math.random() * 10, init: false });
+  const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, air: false, low: 0, lean: 0, sliding: false, hover: 0, spin: 0, aside: 1, flapping: false, gliding: false, nextWander: 0, phase: Math.random() * 10, init: false, fight: memory() });
 
   const look = agent.look;
   const paper = agent.level === 0;
@@ -149,7 +151,8 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     let height = 0;
     if (walk) {
       const far = Math.hypot(walk.x - s.pos.x, walk.z - s.pos.z);
-      const k = walk.local || far > 7 ? 1 : 1 - Math.exp(-dt * 9);
+      // In a duel the other one must be seen where it is, not where it was.
+      const k = walk.local || far > 7 ? 1 : 1 - Math.exp(-dt * (seats.has(agent.handle) ? 15 : 9));
       s.pos.set(THREE.MathUtils.lerp(s.pos.x, walk.x, k), THREE.MathUtils.lerp(s.pos.y, walk.y, k), THREE.MathUtils.lerp(s.pos.z, walk.z, k));
       height = s.pos.y;
       const foot = Math.floor(s.stride / Math.PI);
@@ -205,8 +208,15 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     if (umbrella.current) umbrella.current.visible = !!preview || !!walk?.glide;
     if (furled.current) furled.current.visible = !walk?.glide;
     g.position.set(s.pos.x, height + s.hover * (preview ? 0.5 : HOVER), s.pos.z);
+    const seat = walk && seats.get(agent.handle);
+    if (seat) Object.assign(seat, { x: s.pos.x, y: height, z: s.pos.z, yaw: g.rotation.y });
     walking.current = moving;
-    g.visible = carrying || !!walk || !(inside && dist < 0.25);
+    if (seats.size || s.aside < 1) {
+      s.aside += ((!walk && !preview && inTheWay(s.pos.x, s.pos.z) ? 0 : 1) - s.aside) * Math.min(1, dt * 7);
+      if (s.aside > 0.995) s.aside = 1;
+      g.scale.setScalar(Math.max(0.001, s.aside));
+    }
+    g.visible = s.aside > 0.02 && (carrying || !!walk || !(inside && dist < 0.25));
     if (terminal.current && detailedGraphics) terminal.current.visible = !moving && !walk;
 
     if(!preview && !carrying && !rising && !pose && !onStage(frame,g,3)) return;
@@ -319,6 +329,20 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         armL.current.rotation.x -= s.low * .5;
         armR.current.rotation.x -= s.low * .5;
       }
+    }
+    // A duel: the moves are drawn over the walk; a spirit blown off the island tumbles into the clouds.
+    const act = seat && acts.get(agent.handle);
+    if (seat && height < -0.6) {
+      const a = -(-height - 0.6) * 1.1;
+      b.rotation.set(a, 0, 0);
+      b.position.set(0, 0.8 - Math.cos(a) * 0.8, -Math.sin(a) * 0.8);
+      armL.current.rotation.set(-2.3, 0, -1);
+      armR.current.rotation.set(-2.3, 0, 1);
+      legL.current.rotation.x = -.9;
+      legR.current.rotation.x = .5;
+    } else if (!act || !fightPose({ b, armL: armL.current, armR: armR.current, legL: legL.current, legR: legR.current }, act, fightClock.t - act.at, t, s.fight)) {
+      s.fight.act = null;
+      s.fight.now = [];
     }
   });
 

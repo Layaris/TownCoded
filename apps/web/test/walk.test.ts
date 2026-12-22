@@ -1,7 +1,8 @@
 // npm test -w @towncoded/web
 import { expect, it } from 'vitest';
-import { RULES, lapCourse, validLap, type WorldSnapshot } from '@towncoded/shared';
-import { RADIUS, VIEW, advance, landUnder, newSteering, solidsOf, startOf, startSlide, type Body, type Solid, zoomView } from '../src/three/walkGround';
+import { ITEMS, RULES, lapCourse, validLap, type WorldSnapshot } from '@towncoded/shared';
+import { SPECIALS } from '../src/three/fightStyles';
+import { RADIUS, VIEW, advance, landUnder, newSteering, solidsOf, startOf, shove, startSlide, type Body, type Solid, zoomView } from '../src/three/walkGround';
 
 // A full first ring with every public work: the most crowded an island gets.
 const world = (id: number) =>
@@ -125,6 +126,29 @@ it('a slide goes fast for a moment, then has to rest', () => {
   expect(startSlide(b, { x: 1, z: 0 })).toBe(false);
   go(1.5);
   expect(startSlide(b, { x: 1, z: 0 })).toBe(true);
+});
+
+it('a blow throws the spirit: no steering while it flies, and a strong one near the edge sends it off', () => {
+  const land = landUnder(world(1));
+  const thrown = (x: number, push: readonly [number, number, number], stun: number) => {
+    const b: Body = { ...fresh(), x };
+    shove(b, push, stun / 1000);
+    // The human pushes back with all their might.
+    for (let i = 0; i < 90 * 2; i++) advance(b, { x: b.hurt ? -1 : 0, z: 0 }, false, [], land, 1 / 90);
+    return b;
+  };
+  const F = RULES.fight;
+  const small = thrown(15, [F.fast.push, 0, 0], F.fast.stun);
+  expect(small.x).toBeGreaterThan(15);
+  expect(small.x).toBeLessThan(16.5);
+  expect(small.grounded).toBe(true);
+  const special = thrown(15, [F.special.push, 0, F.special.lift], F.special.stun);
+  expect(special.x).toBeGreaterThan(20);
+  expect(special.y).toBeLessThan(F.fallen);
+});
+
+it('every aura has its own special move, in both languages', () => {
+  for (const i of ITEMS.filter((x) => x.slot === 'aura')) expect(SPECIALS[i.id]?.name.it && SPECIALS[i.id]?.name.en, i.id).toBeTruthy();
 });
 
 const fresh = (): Body => ({ x: 0, y: 0, z: 0, yaw: 0, speed: 0, vx: 0, vy: 0, vz: 0, grounded: true, local: true, seen: 0 });

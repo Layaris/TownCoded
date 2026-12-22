@@ -19,6 +19,7 @@ import './island-graphics.css';
 import './island-bar.css';
 import { TopNav } from '../components/TopNav';
 import { OmikujiCard, PLAY_PART, SocialButtons, SurpriseBanner, TipCard, placeHref, useGuide, type GuideTools, type Place } from '../components/Guide';
+import { FightWatch } from '../components/FightHud';
 import { Modal } from '../components/Modal';
 import { askNumber } from '../components/ConfirmHost';
 import { InteriorPanel } from '../components/InteriorPanel';
@@ -87,6 +88,25 @@ export default function WorldPage({ island }: { island: number }) {
     setWalking(true);
   };
   useEffect(() => setWalking(false), [island]);
+  const [watching, setWatching] = useState<[string, string] | null>(null);
+  useEffect(() => setWatching(null), [island, walking]);
+  // A duel was accepted on this page: whatever is open closes and the spirit gets on its feet.
+  const toFight = useRef(() => {});
+  toFight.current = () => {
+    setInside(null);
+    setPlayOpen(false);
+    setLanternFocus(undefined);
+    setModal(null);
+    selectSpirit(null);
+    changeGame(null);
+    exitPhoto();
+    if (!walking) startWalking();
+  };
+  useEffect(() => {
+    const go = () => toFight.current();
+    window.addEventListener('tc-walk', go);
+    return () => window.removeEventListener('tc-walk', go);
+  }, []);
   const filters = { plain: 'none', sunset: 'sepia(.31) saturate(1.32) contrast(1.06)', ink: 'grayscale(1) contrast(1.22)', bloom: 'hue-rotate(-12deg) brightness(1.1) saturate(1.24)' };
   const [filter, setFilter] = useState<keyof typeof filters>('plain');
   const [pose, setPose] = useState<Pose>('idle');
@@ -267,7 +287,7 @@ export default function WorldPage({ island }: { island: number }) {
   }).format(clockTime);
 
   return (
-    <div className={className} data-quiet={quiet || !!game || onFoot} data-walk={onFoot} data-sky={game === 'moon' ? 'night' : night >= 0.85 ? 'night' : night > 0 ? 'twilight' : 'day'} data-weather={game === 'moon' ? 'moon' : previewWeatherKind(preview) ?? sky.weather?.kind}>
+    <div className={className} data-quiet={quiet || !!game || onFoot || !!watching} data-walk={onFoot} data-sky={game === 'moon' ? 'night' : night >= 0.85 ? 'night' : night > 0 ? 'twilight' : 'day'} data-weather={game === 'moon' ? 'moon' : previewWeatherKind(preview) ?? sky.weather?.kind}>
       <div className="world-canvas" style={quiet ? { filter:filters[filter] } : undefined}>
         <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
           <WorldScene
@@ -289,6 +309,7 @@ export default function WorldPage({ island }: { island: number }) {
             weather={sky.weather}
             onLantern={(id) => setLanternFocus(id)}
             walk={onFoot ? { handle: myHandle!, steering, round, tour: touring, onDoor: setDoor, onGate: setTaken, onLap: (ms, trace) => setFinished({ ms, trace }) } : undefined}
+            watch={onFoot ? null : watching}
             skyView={game ? skyView : undefined}
             flying={flying}
             shutter={quiet || game ? shutter : undefined}
@@ -337,6 +358,7 @@ export default function WorldPage({ island }: { island: number }) {
               }}
               onExit={() => setWalking(false)} />
           </Suspense>}
+          {!quiet && !game && !covered && <FightWatch me={myHandle} onFoot={onFoot} watching={!!watching} onWatch={setWatching} />}
           {game && <Suspense fallback={<button className="exit-quiet" onClick={() => changeGame(null)}>{t.vive.exit}</button>}>
             <SkyGames onFlying={setFlying} mode={game} change={changeGame} view={skyView} shutter={shutter} island={world.island.id} houses={world.plots.length > 0}/>
           </Suspense>}

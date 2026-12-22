@@ -8,6 +8,20 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Duels between players (PVP), first version** (2026-12-22, owner's request). **Migration 62** (next free: 63): table
+  `fights`, one row per won duel, kept `RULES.fight.keepWeeks` weeks. (1) `packages/shared/src/fight.ts`: the `Fight` state
+  machine (3 rounds of 60 s, first to 2), pure and fed with a clock; every number is in `RULES.fight`. Falling off, or a
+  second in the void, loses the round at once. (2) `apps/api/src/fights.ts`: `FightHall` keeps challenges and duels in
+  memory; only wins go to SQLite. The server decides every hit from the positions it hears on `/walk/live`; pages send
+  `{"f":"fast"}` and the like on that same socket. A 50 ms timer runs only while somebody fights or is challenged.
+  (3) `act fight` (humans only): `view`, `ask`, `yes`, `no`; the challenge reaches the chat socket of the other player.
+  (4) Web: `three/fights.ts` (store, own moves shown at once, slow motion clock), `FightFx.tsx`, `SpecialFx.tsx` (nine
+  specials, one per aura, looks only), `fightPose.ts`, duel and spectator cameras in `WalkRig.tsx`, `FightHud.tsx`,
+  `FightCall.tsx`. No list of keys on screen during a duel (owner's rule): shown before the first one, then behind "?".
+  (5) `ground.ts`: the shape of the island is now shared, so the server knows where the edge is. (6) Everyone is equal in
+  a duel; no Ki at stake; three counted duels a day per pair. Weight on the free plan: about 24 small messages a second,
+  so 0.2% of a day's requests for the longest duel (see BUDGET.md). **Not built:** bets, tournaments, teams, skill
+  upgrades (PROPOSALS.md). Tests: `pvp.test.ts`, worker `api.test.ts`, web `walk.test.ts`.
 - **Clear view while walking** (2026-12-22, owner's request: "do not always show which keys to use"). The keys are a small
   card (`.walk-sheet`) shown by itself only on the first walk, then with "?" or H, closed after 8 s or at the first step. Mouse
   only: no slide, crouch and cloud buttons, chat transparent until hover or focus. Touch: buttons see-through, names only with

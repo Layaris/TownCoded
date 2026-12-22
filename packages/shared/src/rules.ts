@@ -25,6 +25,37 @@ export const RULES = {
       cloud_nimbus: { work: 0.0003, fish: 0.0006, garden: 0.0009 },
     },
   },
+  /**
+   * Duels between two walking spirits (no Ki, no gear: everyone fights with the same numbers). Times in milliseconds,
+   * distances in tiles, `push` and `lift` in tiles a second. Falling off the island loses the round at once.
+   */
+  fight: {
+    rounds: 3, roundMs: 60_000, hp: 100, ki: 100,
+    askMs: 30_000, joinMs: 25_000, readyMs: 3200, pauseMs: 4200, graceMs: 8000, silenceMs: 6000,
+    /** The one who refused is left alone by the same player for this long. */
+    refusedMs: 120_000,
+    sendMs: 100, stepsPerSecond: 14,
+    /** A blow lands `windup` after the press, if the other is within `reach`. */
+    fast: { windup: 110, busy: 330, reach: 2.2, damage: 6, push: 2.4, lift: 0, stun: 260 },
+    /** The third quick blow in a row, each within `chainMs` of the last. */
+    third: { windup: 150, busy: 560, reach: 2.4, damage: 11, push: 9.5, lift: 2.6, stun: 420 },
+    chainMs: 750,
+    /** Held from `holdMs` to `fullMs`: from the first value to the second. */
+    strike: { windup: 130, busy: 620, reach: 2.9, damage: [13, 25], push: [9, 15.5], lift: [2.6, 4.4], stun: 560, holdMs: 420, fullMs: 1150 },
+    special: { windup: 700, busy: 1150, reach: 7, damage: 27, push: 17.5, lift: 5, stun: 700 },
+    /** Share of damage and push that goes through a raised guard; raised within `perfectMs` of the blow it turns a quick one back. */
+    guard: { fast: 0.12, strike: 0.5, special: 0.4, push: 0.35, perfectMs: 230, perfectStun: 780, maxMs: 2200, restMs: 700, breakStun: 520 },
+    /** Sliding: nothing touches the spirit for this long. */
+    dodgeMs: 420,
+    /** Energy for the special move, per point of damage given and taken, and for a perfect guard. */
+    kiGive: 1.6, kiTake: 1.1, kiPerfect: 18,
+    /** How quickly a push fades, and the share of walking speed while guarding and charging. */
+    drag: 1.6, slowGuard: 0.35, slowCharge: 0.5,
+    /** Off the edge for this long (or this far below it), the spirit has fallen. */
+    airMs: 1150, fallen: -1.3,
+    /** Duels between the same two players that count for the ranking, per day; how many weeks are kept. */
+    countedPerDay: 3, keepWeeks: 6, board: 10,
+  },
   /** Ki earned per counted minute of work, before the season multiplier. */
   kiPerMinute: 1,
   /** A task shorter than this is not paid on its own: its time is banked and paid once the day's short tasks add up to this. */

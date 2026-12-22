@@ -160,6 +160,8 @@ export abstract class EngineGuide extends EngineGame {
         return plot && a.balance >= RULES.capsulePrice && !this.storageFull(owner) && idle(lastUse('capsules')) ? {} : null;
       case 'slide':
         return state.tried?.walk && !state.tried.slide ? {} : null;
+      case 'fight':
+        return state.tried?.walk && !this.everFought(a.id) ? {} : null;
       case 'clan':
         return a.clan_id == null && this.get(`SELECT 1 FROM clans LIMIT 1`) ? {} : null;
       case 'wishlist':
