@@ -18,7 +18,7 @@ import type { IslandView } from '../three/WorldScene';
 import './island-graphics.css';
 import './island-bar.css';
 import { TopNav } from '../components/TopNav';
-import { OmikujiCard, PLAY_PART, SocialButtons, SurpriseBanner, TipCard, placeHref, useGuide, type GuideTools, type Place } from '../components/Guide';
+import { OmikujiCard, PLAY_PART, TourLesson, SocialButtons, SurpriseBanner, TipCard, placeHref, useGuide, type GuideTools, type Place } from '../components/Guide';
 import { FightWatch } from '../components/FightHud';
 import { Modal } from '../components/Modal';
 import { askNumber } from '../components/ConfirmHost';
@@ -72,6 +72,10 @@ export default function WorldPage({ island }: { island: number }) {
   // Walking: the human steers their own spirit. What the hands do goes through a ref the 3D scene reads.
   const [walking, setWalking] = useState(false);
   const [touring, setTouring] = useState(false);
+  /** Taps on Kon in the bar. */
+  const [kon, setKon] = useState(0);
+  /** The "To do" window opened from a place on foot: only that part of it. */
+  const [only, setOnly] = useState(false);
   const steering = useRef(newSteering());
   const [round, setRound] = useState(0);
   const [taken, setTaken] = useState(0);
@@ -215,8 +219,9 @@ export default function WorldPage({ island }: { island: number }) {
   }, [toast]);
   const [sheetOpen, setSheetOpen] = useState(false);
   /** Goes to a feature from a tip, the surprise of the day or the tour. */
-  const goPlace = (place: Place) => {
+  const goPlace = (place: Place, foot = false) => {
     if (PLAY_PART[place]) {
+      setOnly(foot);
       setPlayStart(place);
       setPlayOpen(true);
     } else if (place === 'greet') {
@@ -349,11 +354,12 @@ export default function WorldPage({ island }: { island: number }) {
             <button onClick={() => changeGame('menu')}>{t.skyPlay.open}</button>
           </div>
           {onFoot && <Suspense fallback={null}>
-            <WalkHud handle={myHandle!} world={world} steering={steering} door={door} taken={taken} finished={finished} covered={covered} tools={tools} touring={touring} onTour={setTouring} onPlace={goPlace}
+            <WalkHud handle={myHandle!} world={world} steering={steering} door={door} taken={taken} finished={finished} covered={covered} tools={tools} touring={touring} onTour={setTouring} onPlace={(place) => goPlace(place, true)}
               onRound={() => { setTaken(0); setRound((n) => n + 1); }}
               onDoor={(d) => {
                 if (d.kind === 'home') setInside(d.handle ?? null);
-                else if (d.kind === 'fish' || d.kind === 'omikuji') goPlace(d.kind);
+                else if (d.kind === 'fish' || d.kind === 'garden') goPlace(d.kind, true);
+                else if (d.kind === 'omikuji') goPlace(d.kind);
                 else navigate('/games');
               }}
               onExit={() => setWalking(false)} />
@@ -399,13 +405,13 @@ export default function WorldPage({ island }: { island: number }) {
         hud={
           <>
             {myHandle && (
-              <button className="hud-pill" onClick={() => { setPlayStart(null); setPlayOpen(true); }}>
+              <button className="hud-pill" onClick={() => { setOnly(false); setPlayStart(null); setPlayOpen(true); }}>
                 <GameIcon name="boost-fish" /> {t.helper.todo}
                 {acts && playReady(acts, serverNow) && <span className="dot" role="img" aria-label={t.play.ready} />}
               </button>
             )}
             {guide && (
-              <button className="hud-pill hud-today" onClick={() => { setPlayStart(null); setPlayOpen(true); }} title={`${t.helper.surpriseTitle}: ${t.helper.surprise[guide.surprise]![0]}`}>
+              <button className="hud-pill hud-today" onClick={() => { setOnly(false); setPlayStart(null); setPlayOpen(true); }} title={`${t.helper.surpriseTitle}: ${t.helper.surprise[guide.surprise]![0]}`}>
                 <b>×{RULES.surpriseTimes}</b> <span className="lbl">{t.helper.surprise[guide.surprise]![0]}</span>
               </button>
             )}
@@ -413,6 +419,11 @@ export default function WorldPage({ island }: { island: number }) {
             <a className="hud-pill lbl" href="/me"><GameIcon name="kimono" /> {t.helper.spirit}</a>
             <button className="hud-pill lbl" onClick={() => setModal('districts')} title={t.life.map}><GameIcon name="map" /> {t.helper.map}</button>
             <button className="hud-pill lbl wide" onClick={() => setModal('leaderboard')}><GameIcon name="trophy" /> {t.world.leaderboard}</button>
+            {guide && world.agents.some((a) => a.handle === myHandle) && (
+              <button className="hud-pill hud-kon" onClick={() => setKon((n) => n + 1)} title={t.helper.tour.start} aria-label={t.helper.tour.start}>
+                <GameIcon name="fox" /> <span className="lbl">{t.helper.tour.start}</span>
+              </button>
+            )}
             {world.island.event && (
               <button className="hud-pill hud-event" onClick={() => setModal('event')} aria-label={t.events.names[world.island.event.kind]}>
                 {t.events.icons[world.island.event.kind]} <span className="lbl">{t.events.names[world.island.event.kind]}</span>
@@ -528,6 +539,8 @@ export default function WorldPage({ island }: { island: number }) {
           island={world.island.id}
           tools={tools}
           start={playStart}
+          only={only && (playStart === 'fish' || playStart === 'garden') ? playStart : null}
+          lesson={onFoot && touring}
           onPlace={(place) => {
             if (!PLAY_PART[place]) setPlayOpen(false);
             goPlace(place);
@@ -552,7 +565,7 @@ export default function WorldPage({ island }: { island: number }) {
         />
       )}
       {lanternFocus !== undefined && <LanternModal island={world.island.id} focus={lanternFocus} onClose={() => setLanternFocus(undefined)} />}
-      {!onFoot && <TipCard tools={tools} blocked={covered || quiet || !!game || !!modal || !!agent} onGo={goPlace} />}
+      {!onFoot && <TipCard tools={tools} blocked={covered || quiet || !!game || !!modal || !!agent} call={kon} onGo={goPlace} />}
       {toast && (
         <div className="world-toast" role="status">
           {toast}
@@ -702,13 +715,13 @@ function playReady(a: Activities, now: number): boolean {
 }
 
 /** Everything to do from the island without opening "My spirits": missions, fishing, garden, a lantern. */
-function PlayModal({ handle, island, tools, start, onPlace, onClose, onPeek, onDonate }: { handle: string; island: number; tools: GuideTools; start: Place | null; onPlace: (place: Place) => void; onClose: () => void; onPeek: () => string | void; onDonate: () => string | void }) {
+function PlayModal({ handle, island, tools, start, only, lesson, onPlace, onClose, onPeek, onDonate }: { handle: string; island: number; tools: GuideTools; start: Place | null; only: 'fish' | 'garden' | null; lesson: boolean; onPlace: (place: Place) => void; onClose: () => void; onPeek: () => string | void; onDonate: () => string | void }) {
   const { t } = useLang();
   const [tick, setTick] = useState(0);
   const lanterns = useLanterns(island, tick);
   useEffect(() => {
-    if (start && PLAY_PART[start]) scrollWhenReady(`.play-modal ${PLAY_PART[start]}`);
-  }, [start]);
+    if (start && !only && PLAY_PART[start]) scrollWhenReady(`.play-modal ${PLAY_PART[start]}`);
+  }, [start, only]);
   const go = (m: string): string | void => {
     if (m === 'fish') return scrollWhenReady('.play-modal .act-fish');
     if (m === 'garden') return scrollWhenReady('.play-modal .act-garden');
@@ -717,12 +730,16 @@ function PlayModal({ handle, island, tools, start, onPlace, onClose, onPeek, onD
     if (m === 'donate') return onDonate();
   };
   return (
-    <Modal title={t.helper.todo} onClose={onClose}>
-      <div className="stack play-modal" style={{ gap: 12 }}>
-        {tools.guide && <SurpriseBanner surprise={tools.guide.surprise} onGo={(place) => (PLAY_PART[place] ? scrollWhenReady(`.play-modal ${PLAY_PART[place]}`) : onPlace(place))} />}
+    <Modal title={only ? t.helper.tour[only][0]! : t.helper.todo} onClose={onClose}>
+      <div className="stack play-modal" data-only={only ?? undefined} style={{ gap: 12 }}>
+        {only && lesson && <TourLesson id={only} tools={tools} onBack={onClose} />}
+        {tools.guide && <SurpriseBanner surprise={tools.guide.surprise} now={tools.guide.surpriseNow} onGo={(place) => (PLAY_PART[place] ? scrollWhenReady(`.play-modal ${PLAY_PART[place]}`) : onPlace(place))} />}
         <DailyMissions handle={handle} refresh={tick} onGo={go} />
         <OmikujiCard handle={handle} tools={tools} />
-        <ActivitiesPanel handle={handle} onChange={() => setTick((n) => n + 1)} />
+        <ActivitiesPanel handle={handle} onChange={() => {
+          setTick((n) => n + 1);
+          void tools.reload();
+        }} />
         <div className="panel" style={{ padding: 12 }}>
           <b><GameIcon name="paper-lamp"/> {t.lanterns.write}</b>
           <p className="faint" style={{ margin: '4px 0 8px', fontSize: 13 }}>{t.lanterns.tap}</p>

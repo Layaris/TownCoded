@@ -396,6 +396,15 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     steering.current.cloud = cloud && !!mount;
   }, [cloud, mount, steering]);
 
+  // A tap on a place does what its button does.
+  useEffect(() => {
+    const s = steering.current;
+    s.onTap = (what) => (what === 'lead' ? tourKey.current?.() : latest.current.onDoor(what));
+    return () => {
+      s.onTap = undefined;
+    };
+  }, [steering]);
+  const tapped = useRef<{ x: number; y: number; at: number } | null>(null);
   const look = useRef<{ id: number; x: number; y: number } | null>(null);
   /** A second finger on the view: the two together bring it closer or push it away. */
   const pinch = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -432,11 +441,19 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         onPointerDown={(e) => {
           if (dueling && e.pointerType === 'mouse') return;
           if (look.current && pinch.current) return;
+          tapped.current = look.current ? null : { x: e.clientX, y: e.clientY, at: performance.now() };
           e.currentTarget.setPointerCapture(e.pointerId);
           (look.current ? pinch : look).current = { id: e.pointerId, x: e.clientX, y: e.clientY };
           (document.activeElement as HTMLElement | null)?.blur?.();
         }}
         onPointerMove={onLook}
+        onPointerUp={(e) => {
+          const from = tapped.current;
+          tapped.current = null;
+          if (!from || dueling || phase !== 'free' || performance.now() - from.at > 350 || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 9) return;
+          const box = e.currentTarget.getBoundingClientRect();
+          steering.current.tap = { x: ((e.clientX - box.left) / box.width) * 2 - 1, y: 1 - ((e.clientY - box.top) / box.height) * 2 };
+        }}
         onLostPointerCapture={(e) => {
           if (look.current?.id === e.pointerId) [look.current, pinch.current] = [pinch.current, null];
           else if (pinch.current?.id === e.pointerId) pinch.current = null;
@@ -521,7 +538,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         <button className="walk-door walk-gold" onClick={() => onDoor(door)}>
           {door.kind === 'home'
             ? door.handle === handle ? w.home : w.visit(world.agents.find((a) => a.handle === door.handle)?.name ?? '')
-            : door.kind === 'fish' ? w.fish : door.kind === 'omikuji' ? t.helper.omikuji : w.games}
+            : door.kind === 'fish' ? w.fish : door.kind === 'garden' ? w.garden : door.kind === 'omikuji' ? t.helper.omikuji : w.games}
           <kbd>E</kbd>
         </button>
       )}

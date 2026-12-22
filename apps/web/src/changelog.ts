@@ -15,6 +15,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-kon-tappe',
+    date: '2026-12-22',
+    en: {
+      title: 'Kon explains better',
+      items: [
+        'Close Kon’s card and the fox goes to the bar at the top: tap it whenever you like. A tour left halfway goes on from the same stop.',
+        'At each stop you really do the thing: plant a seed, cast the line, greet a neighbour. If you cannot do it now, Kon tells you why and goes on.',
+        'On foot your garden is always visible: tap it to plant, water and harvest.',
+        'Island order and surprise of the day: you see what you can do now and, if you cannot, what is missing and from when.',
+      ],
+    },
+    it: {
+      title: 'Kon spiega meglio',
+      items: [
+        'Chiudi il popup di Kon e la volpe va nella barra in alto: toccala quando vuoi. Un giro lasciato a metà riparte dalla stessa tappa.',
+        'A ogni tappa fai davvero la cosa: pianti un seme, lanci la lenza, saluti un vicino. Se adesso non puoi, Kon ti dice perché e va avanti.',
+        'Camminando il tuo orto si vede sempre: toccalo per piantare, annaffiare e raccogliere.',
+        'Ordine dell’isola e sorpresa del giorno: vedi cosa puoi fare adesso e, se non puoi, cosa manca e da quando.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-duelli',
     date: '2026-12-22',
     en: {

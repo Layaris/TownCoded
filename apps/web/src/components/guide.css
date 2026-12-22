@@ -23,3 +23,9 @@
 .surprise p { margin:2px 0 0; font-size:13px; line-height:1.4; }
 .surprise .game-icon { width:34px; height:34px; }
 @media (max-width:480px) { .surprise .btn { grid-column:2; justify-self:start; } }
+
+.surprise .surprise-now { font-weight:700; }
+.tour-lesson { background:#d9ecdf; color:#173541; }
+.tour-lesson[data-done=true] { background:#a9e2c4; }
+/* Opened from a place on foot: only what is done there. */
+.play-modal[data-only] > :not(.tour-lesson,.stack), .play-modal[data-only=garden] > .stack > :not(.act-garden), .play-modal[data-only=fish] > .stack > :not(.act-fish) { display:none; }

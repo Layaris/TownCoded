@@ -25,6 +25,16 @@ export abstract class EnginePetLife extends EngineCoast {
       age: Math.max(0, Math.floor((this.now() - row.acquired_at) / 86_400_000)) };
   }
 
+  /** Pets at home and not for sale: how many there are, and how many still want to play today. */
+  protected petsHome(owner: number, day: string): { all: number; home: number; play: number } {
+    const rows = this.all<PetRow & { busy: number }>(
+      `SELECT i.id, i.item, i.acquired_at, i.story, (i.listed = 1 OR e.inventory_id IS NOT NULL) AS busy
+         FROM inventory i LEFT JOIN expeditions e ON e.inventory_id = i.id WHERE i.owner_id = ?`, owner,
+    ).filter((r) => ITEM_BY_ID.get(r.item)?.slot === 'pet');
+    const home = rows.filter((r) => !r.busy);
+    return { all: rows.length, home: home.length, play: home.filter((r) => this.history(r, owner).careDay !== day).length };
+  }
+
   private remember(id: number, story: History) {
     story.journal.length = Math.min(story.journal.length, RULES.petJournalSize);
     this.run('UPDATE inventory SET story = ? WHERE id = ? AND owner_id = ?', JSON.stringify(story), id, story.owner);

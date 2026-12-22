@@ -46,14 +46,26 @@ export type TipId = (typeof TIPS)[number];
 export const TOUR_STEPS = ['moves', 'home', 'garden', 'fish', 'greet', 'omikuji'] as const;
 export type TourStep = (typeof TOUR_STEPS)[number];
 
+/** Can this spirit use the surprise of the day right now? If not, `why` (the site has the words) and what is missing or from when. */
+export interface SurpriseNow {
+  ok: boolean;
+  why?: 'used' | 'no_pet' | 'pets_busy' | 'no_plot' | 'ki' | 'full' | 'alone' | 'food' | 'order_done' | 'order_none' | 'order_piece' | 'order_other' | 'order_help';
+  n?: number;
+  at?: number;
+  /** Workshops the order still needs. */
+  trades?: string[];
+}
+
 export interface GuideView {
   handle: string;
   /** Tips turned off by the human. */
   off: boolean;
   tip: { id: TipId; n?: number; of?: number; item?: string } | null;
   surprise: Surprise;
-  /** `open`: it can be done here (a garden needs a plot, a greeting needs a neighbour). `ready`: tried, the gift can be collected. */
-  tour: { steps: { id: TourStep; open: boolean; ready: boolean; paid: boolean }[]; done: boolean };
+  surpriseNow: SurpriseNow;
+  /** `open`: it can be done here (a garden needs a plot, a greeting needs a neighbour). `ready`: tried, the gift can be collected.
+   * `blocked`: it cannot be done now (no Ki for a seed, the fish are resting until `at`), so it may be left for later. */
+  tour: { steps: { id: TourStep; open: boolean; ready: boolean; paid: boolean; blocked?: 'ki' | 'wait' | 'frozen'; at?: number }[]; done: boolean };
   /** A neighbour to greet, for the tour. */
   neighbour: string | null;
   omikuji: boolean;

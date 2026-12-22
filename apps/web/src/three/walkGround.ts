@@ -45,7 +45,7 @@ export const landUnder = (world: WorldSnapshot) => landOf(world.island.id, world
 /** Places that open something when the spirit stands near them. */
 export interface Door {
   id: string;
-  kind: 'home' | 'games' | 'fish' | 'omikuji';
+  kind: 'home' | 'games' | 'fish' | 'omikuji' | 'garden';
   /** Whose home it is. */
   handle?: string;
   x: number;
@@ -56,12 +56,20 @@ export interface Door {
 /** The bank next to the great waterfall. */
 const SHORE = { x: Math.sin(0.57) * 16.4 - 1.6, z: Math.cos(0.57) * 16.4 + 0.9 };
 
-export function doorsOf(world: WorldSnapshot): Door[] {
+/** Where the vegetable bed of a plot is. */
+export const bedOf = (slot: number) => plotToWorld(slot, 1.5, 1.6);
+
+/** `me`: whose vegetable garden can be used. */
+export function doorsOf(world: WorldSnapshot, me?: string): Door[] {
   const doors: Door[] = [{ id: 'fish', kind: 'fish', ...SHORE, r: 1.7 }, { id: 'omikuji', kind: 'omikuji', x: 0, z: 0, r: 2.1 }];
   for (const p of world.plots) {
     const who = world.agents.find((a) => a.ownerTag === p.ownerTag && a.status !== 'visitor');
     const at = plotToWorld(p.slot, 0, 0.9);
     if (who) doors.push({ id: `home-${p.slot}`, kind: 'home', handle: who.handle, x: at.x, z: at.z, r: 1.5 });
+    if (who && who.handle === me) {
+      const bed = bedOf(p.slot);
+      doors.push({ id: 'garden', kind: 'garden', x: bed.x, z: bed.z, r: 1.6 });
+    }
   }
   for (const id of ['shrine', 'arcade_hall'])
     if (world.island.completed.includes(id)) doors.push({ id, kind: 'games', x: WORK_PLACES[id]!.x, z: WORK_PLACES[id]!.z, r: 3.1 });
@@ -96,8 +104,11 @@ export interface Steering {
   /** Told of each jump and slide, for the first step of the tour. */
   onMove?: (what: 'jump' | 'slide') => void;
   /** Where the fox leads the spirit, and whether the spirit has got there. */
-  lead?: { x: number; z: number } | null;
+  lead?: { x: number; z: number; /** Where the fox waits, when it would cover the place. */ wait?: { x: number; z: number } } | null;
   onLead?: (near: boolean) => void;
+  /** A tap or click on the view, from -1 to 1, and what it hit: the place next to the spirit or the one the fox shows. */
+  tap?: { x: number; y: number } | null;
+  onTap?: (what: Door | 'lead') => void;
   yaw: number;
   pitch: number;
   distance: number;
@@ -269,6 +280,21 @@ export function clearView(solids: Solid[], from: THREE.Vector3, to: THREE.Vector
     if (hit > 0 && hit < k && from.y + (to.y - from.y) * hit < s.h) k = hit;
   }
   return Math.max(k, 0.3);
+}
+
+/** The crown of the great tree in the middle: centre height, half width, half height. */
+const CROWN = { y: 5.8, r: 4.9, h: 2.4 };
+
+/** How far back the camera can stand before the leaves of the great tree cover the spirit. */
+export function clearCrown(from: THREE.Vector3, to: THREE.Vector3): number {
+  const d = [(to.x - from.x) / CROWN.r, (to.y - from.y) / CROWN.h, (to.z - from.z) / CROWN.r];
+  const o = [from.x / CROWN.r, (from.y - CROWN.y) / CROWN.h, from.z / CROWN.r];
+  const dot = (p: number[], q: number[]) => p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
+  const a = dot(d, d), b = dot(o, d), c = dot(o, o) - 1;
+  const q = b * b - a * c;
+  if (c <= 0 || q < 0 || a < 1e-6) return 1;
+  const hit = (-b - Math.sqrt(q)) / a;
+  return hit > 0 && hit < 1 ? Math.max(hit * 0.94, 0.25) : 1;
 }
 
 export function turn(a: number, b: number, k: number) {
