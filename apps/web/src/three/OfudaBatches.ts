@@ -1,20 +1,9 @@
 import {
-  BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial,
+  BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, type Side,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { prepareAsset } from './Diorama';
-
-type Surface = { material: MeshStandardMaterial; pieces: BufferGeometry[] };
-
-function recipe(material: MeshStandardMaterial) {
-  return [
-    material.roughness, material.metalness, material.side, material.shadowSide, material.blending,
-    material.emissiveIntensity, material.emissive.r, material.emissive.g, material.emissive.b,
-    material.flatShading, material.fog, material.depthFunc, material.depthTest, material.depthWrite,
-    material.polygonOffset, material.polygonOffsetFactor, material.polygonOffsetUnits, material.toneMapped,
-    material.dithering, material.colorWrite, material.envMapIntensity,
-  ].join('/');
-}
+import { paintMaterial } from './painted';
 
 function paint(piece: Mesh, material: MeshStandardMaterial) {
   const source = piece.geometry;
@@ -27,6 +16,8 @@ function paint(piece: Mesh, material: MeshStandardMaterial) {
   const cloth=/^(Busto della veste|Manica|Gamba)/.test(name);
   const aura=piece.userData.reflectedAura as import('three').Color | undefined;
   const painted = new Float32Array(count * 4);
+  const light = new Float32Array(count * 4);
+  const glow = [...material.emissive.clone().multiplyScalar(material.emissiveIntensity).toArray(), material.metalness];
   const positions = new Float32Array(count * 3);
   const normals = new Float32Array(count * 3);
   const { r, g, b } = material.color;
@@ -40,7 +31,8 @@ function paint(piece: Mesh, material: MeshStandardMaterial) {
     painted[c] = vertexColor ? r * vertexColor.getX(i) : r;
     painted[c + 1] = vertexColor ? g * vertexColor.getY(i) : g;
     painted[c + 2] = vertexColor ? b * vertexColor.getZ(i) : b;
-    painted[c + 3] = vertexColor?.itemSize === 4 ? vertexColor.getW(i) : 1;
+    painted[c + 3] = material.roughness;
+    light.set(glow, c);
     if(face){
       // Gentle cheek relief feathered below the eyes. Preserve the freckle and eyelid contacts.
       const dx=(Math.abs(positions[v]!)-.302)/.116, dy=(positions[v+1]!-1.599)/.057;
@@ -67,18 +59,19 @@ function paint(piece: Mesh, material: MeshStandardMaterial) {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
-  geometry.setAttribute('color', new Float32BufferAttribute(painted, 4));
+  geometry.setAttribute('paint', new Float32BufferAttribute(painted, 4));
+  geometry.setAttribute('glow', new Float32BufferAttribute(light, 4));
   geometry.setIndex(source.index?.clone() ?? Array.from({ length: count }, (_, i) => i));
   if (face || cloth) geometry.computeVertexNormals();
   geometry.applyMatrix4(piece.matrixWorld);
   return geometry;
 }
 
-/** Batch the tint of opaque parts within each moving joint while retaining each surface's lighting.
- * Keep index buffers and pass textured or translucent pieces through the existing preparation path.
+/** One mesh for each moving joint: color, roughness, metalness and glow of every opaque part live in its vertices
+ * (see painted.ts). Textured or translucent pieces keep their own material.
  */
-export function batchOfuda(source: Group, materials: MeshStandardMaterial[]) {
-  const surfaces = new Map<string, Surface>();
+export function batchOfuda(source: Group) {
+  const surfaces = new Map<Side, BufferGeometry[]>();
   const fallback = new Group();
   source.updateMatrixWorld(true);
   for (const piece of source.children) {
@@ -92,24 +85,15 @@ export function batchOfuda(source: Group, materials: MeshStandardMaterial[]) {
       fallback.add(piece.clone(false));
       continue;
     }
-    const key = recipe(material);
-    let surface = surfaces.get(key);
-    if (!surface) {
-      const mapped = material.clone();
-      mapped.color.setScalar(1);
-      mapped.vertexColors = true;
-      surface = { material: mapped, pieces: [] };
-      materials.push(mapped);
-      surfaces.set(key, surface);
-    }
-    surface.pieces.push(paint(piece, material));
+    const pieces = surfaces.get(material.side) ?? [];
+    surfaces.set(material.side, pieces);
+    pieces.push(paint(piece, material));
   }
   const output = prepareAsset(fallback);
-  for (const { material, pieces } of surfaces.values()) {
+  for (const [side, pieces] of surfaces) {
     const geometry = pieces.length === 1 ? pieces[0]! : mergeGeometries(pieces)!;
-    const mesh = new Mesh(geometry, material);
     for (const piece of pieces) if (piece !== geometry) piece.dispose();
-    output.add(mesh);
+    output.add(new Mesh(geometry, paintMaterial(side)));
   }
   return output;
 }

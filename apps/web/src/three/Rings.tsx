@@ -3,10 +3,9 @@ import { useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
 import type { SeasonTheme } from '@towncoded/shared';
-import { prepareAsset } from './Diorama';
+import { makePaint, painted } from './painted';
 import { GraphicAsset } from './GraphicAsset';
 import { detailedGraphics, graphicAsset } from './graphics';
-import { applyRoofSnow } from './RoofSnow';
 import { RINGS, RING_BUILDINGS, ringSpot } from './layout';
 import type { Part } from './voxel';
 import { Vox } from './Vox';
@@ -43,17 +42,12 @@ function RingFallback({ ring, season }: { ring: number; season: SeasonTheme }) {
 function RingModel({ url, winter }: { url: string; winter: boolean }) {
   const { scene } = useLoader(GLTFLoader, url);
   const model = useMemo(() => {
-    const object = prepareAsset(scene).clone(true);
-    const snowy = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>();
-    if (winter) object.traverse(part => {
-      if (!(part instanceof THREE.Mesh) || !(part.material instanceof THREE.MeshStandardMaterial)) return;
-      let material = snowy.get(part.material);
-      if (!material) {
-        material = part.material.clone();
-        applyRoofSnow(material);
-        snowy.set(part.material, material);
-      }
-      part.material = material;
+    const object = painted(scene, { key: `ring|${winter}`, layer: () => winter ? 'roof' : 'paint' }).clone(true);
+    const snowy: THREE.Material[] = [];
+    object.traverse(part => {
+      if (!(part instanceof THREE.Mesh) || part.userData.layer !== 'roof') return;
+      part.material = makePaint({ side: (part.material as THREE.Material).side, snow: true });
+      snowy.push(part.material as THREE.Material);
     });
     return { object, snowy };
   }, [scene, winter]);
