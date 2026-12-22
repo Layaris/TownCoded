@@ -8,6 +8,12 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Numbered catalogue of the graphics** (2026-12-22, owner's request). No migration, nothing changes in the game. `node scripts/catalogue/run.mjs <folder> <folder of the
+  scenes> [--draft]` photographs every model, page and hour of the day and lays out a PDF with a number on each thing, plus `elenco.json` (number → name and source).
+  (1) `list.mjs` is the list: items, homes, pets, familiars and mounts come from the catalog by themselves; new shapes drawn in code, places and sounds are added there by hand
+  (`shoot.mjs` tells which GLB files nobody listed). (2) `shoot.mjs` uses `thumbs.html`, which now also shows `glb:`, `shape:`, `vox:`, `familiar:`... (`thumbs/extra.tsx`).
+  (3) `pages.mjs` starts its own local game in a temporary folder. (4) Duels, games and effects are photos taken by hand (`scene:` in the list): `pdf.mjs` says which ones are older
+  than the code they show.
 - **Island column on a computer** (2026-12-22, owner's screenshot). No migration. `.side` scrolls whole (its second panel had its own scroll and squeezed the
   first one out of the page), 330px wide from 1280px on; under 420px of width the ring vote shows one theme per line (`ring-vote.css`). Checked at 1440, 1000 and
   390 px, light and dark.
