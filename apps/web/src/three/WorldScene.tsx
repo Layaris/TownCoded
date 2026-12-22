@@ -47,7 +47,6 @@ import { FramePace } from './FramePace';
 import { GraphicAsset } from './GraphicAssetBoundary';
 import { Master } from './Master';
 import { TownLights } from './TownLights';
-import { LampGlow } from './LampGlow';
 import { hasMaster } from './walkGround';
 
 export type IslandView = 'panorama' | 'houses';
@@ -206,7 +205,6 @@ export function WorldScene(props: SceneProps) {
         <Suspense fallback={null}>
           {!hidden && !props.paused && props.mode==='full' && <FrameMeter lite={lite} onSlow={lite || props.quality==='high'?undefined:setSlow}/>}
           <SceneContent {...props} lightweight={lightweight} />
-          {props.quality === 'high' && props.mode === 'full' && <LampGlow />}
         </Suspense>
       </Canvas>
     </GraphicAsset>

@@ -22,7 +22,7 @@ export const CHANGELOG: readonly Release[] = [
       items: [
         'Dawn, noon, sunset and night each have their own light, sky and shadows, and the clouds are soft and round.',
         'The lawn is alive: the grass moves in the wind and bends where you walk.',
-        'At night lanterns and windows really light the ground around them, and glow softly in high quality.',
+        'At night lanterns and windows really light the ground around them.',
         'Waterfalls have new water, with foam and the colour of the sky.',
       ],
     },
@@ -31,7 +31,7 @@ export const CHANGELOG: readonly Release[] = [
       items: [
         'Alba, mezzogiorno, tramonto e notte hanno ognuno la sua luce, il suo cielo e le sue ombre, e le nuvole sono morbide e tonde.',
         'Il prato è vivo: l’erba si muove nel vento e si piega dove passi.',
-        'Di notte lanterne e finestre illuminano davvero il terreno intorno, e in qualità alta hanno un bagliore morbido.',
+        'Di notte lanterne e finestre illuminano davvero il terreno intorno.',
         'Le cascate hanno acqua nuova, con la schiuma e il colore del cielo.',
       ],
     },

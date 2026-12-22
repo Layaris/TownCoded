@@ -15,8 +15,7 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   things, rim of the sky. (4) `Grass.tsx`: instanced grass in the wind that bends under who walks; `grassMask.ts` says where it grows. (5) Rings without a
   theme take the lawn of the season. Draw calls as before (788 at noon, budget 1200; phone 486, budget 600), triangles within a few percent.
   Tests: `apps/web/test/skyLight.test.ts`. Never tried on a real phone.
-  (6) `LampGlow.tsx`, only when the player chooses high quality and only at night: a soft glow around the lights, made from the picture already drawn
-  (8 small passes, the island is not drawn twice). While it is there it draws the frame itself (`useFrame` with order 1): do not add another positive order.
+  (6) A glow around the lights (bloom) was tried and left out: it hid which aura a spirit wears, and the owner wants fewer effects.
 - **Duels: aura, shots, quicker pace** (2026-12-22, owner's request). No migration (next free: take it from main). (1) Rules in `combat.ts`, numbers in
   `RULES.fight` (`aura`, `bolt`, `blast`, `lunge`, `flowMs`, `backSpeed`, `pace`): moves `aura`/`relax` (energy fills while held, a blow puts it out),
   `bolt`, `gather`/`blast`. Shots live in `Combat.fly()`: they bend a little towards the other one (`bend()`, the same sum on the page), hit, are blocked,

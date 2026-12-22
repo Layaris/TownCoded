@@ -18,7 +18,7 @@ const LIT_WORKS: Record<string, number> = { shrine: 4.2, ramen_alley: 5, onsen: 
 /** Everything that shines at night, seen from above. */
 export function lampsOf(world: WorldSnapshot, residents: Map<string, Resident>, deepNight: boolean): Lamp[] {
   const { island } = world;
-  const lamps: Lamp[] = Array.from({ length: 6 }, (_, i) => ({ ...polar(i * 60, 5.5), r: 3.4, power: .9 }));
+  const lamps: Lamp[] = Array.from({ length: 6 }, (_, i) => ({ ...polar(i * 60, 5.5), r: 3.4, power: .6 }));
   if (island.completed.includes('paper_lanterns')) for (const at of LANTERN_POSTS) lamps.push({ x: at.x, z: at.z, r: 3.2, power: .7 });
   if (island.fair) lamps.push({ x: 0, z: 6.4, r: 3.6, power: .8 });
   for (const [id, r] of Object.entries(LIT_WORKS)) {
