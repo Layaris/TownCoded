@@ -1,5 +1,5 @@
 import { Ceremony } from './Celebrations';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Html, Stars } from '@react-three/drei';
 import * as THREE from 'three';
@@ -7,6 +7,7 @@ import { TOWN_TIMEZONE, YOKAI, type RaidView, type SeasonTheme, type Weather } f
 import { cloudParts, yokaiParts } from './models';
 import { glowTexture } from './voxel';
 import { Vox } from './Vox';
+import type { PetAct } from './petMotion';
 import { detailedGraphics } from './graphics';
 import { DioramaRain } from './DioramaRain';
 import { SeasonalDrift } from './SeasonalDrift';
@@ -334,6 +335,9 @@ export function Clouds({ count = 9, seed = 'sky' }: { count?: number; seed?: str
   );
 }
 
+/** It stays in the sky: the tengu keeps his wings open. */
+const aloft: RefObject<PetAct> = { current: { air: true } };
+
 export function Yokai({ raid, lang, showLabel }: { raid: RaidView; lang: 'en' | 'it'; showLabel: boolean }) {
   const ref = useRef<THREE.Group>(null);
   const calm = useReducedMotion();
@@ -352,7 +356,7 @@ export function Yokai({ raid, lang, showLabel }: { raid: RaidView; lang: 'en' | 
   return (
     <group ref={ref} position={[-6, 13, -30]}>
       {!calm && <Ceremony kind="portal" color={def.color} />}
-      <Vox model={`yokai:${def.id}`} parts={() => yokaiParts(def.id, def.color)} scale={2.2} castShadow={false} />
+      <Vox model={`yokai:${def.id}`} parts={() => yokaiParts(def.id, def.color)} scale={2.2} castShadow={false} act={aloft} />
       {showLabel && (
         <Html position={[0, 6.5, 0]} center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
           <div className="label3d" style={{ transform: 'none' }}>

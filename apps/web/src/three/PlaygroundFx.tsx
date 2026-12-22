@@ -13,6 +13,9 @@ import { hearing, walkers } from './walkers';
 import { glowTexture } from './voxel';
 import { flakes } from './Prints';
 import { shake } from './fights';
+import { Creature } from './Creature';
+import { creatureFor } from './creature';
+import { SoftGraphic } from './GraphicAppear';
 
 export type TossKind = 'snow' | 'petals' | 'leaves' | 'water';
 const pose = new THREE.Object3D();
@@ -383,7 +386,7 @@ function Hills({ snowy, g }: { snowy: boolean; g: GameView | null }) {
 const flame = new THREE.ConeGeometry(0.11, 0.36, 10).translate(0, 0.1, 0);
 function Ghost({ veils, night }: { veils: number; night: number }) {
   const root = useRef<THREE.Group>(null);
-  const body = useRef<THREE.Mesh>(null);
+  const body = useRef<THREE.Group>(null);
   const halo = useRef<THREE.Mesh>(null);
   const fires = useRef<THREE.InstancedMesh>(null);
   const trail = useRef<THREE.InstancedMesh>(null);
@@ -451,7 +454,11 @@ function Ghost({ veils, night }: { veils: number; night: number }) {
   });
   return (
     <group ref={root} name="Island ghost">
-      <mesh ref={body} geometry={ghostModel()} material={m.body} castShadow dispose={null} raycast={none} />
+      <group ref={body}>
+        <SoftGraphic fallback={<mesh geometry={ghostModel()} material={m.body} castShadow dispose={null} raycast={none} />}>
+          <Creature look={creatureFor('isle:ghost')!} pet={false} castShadow receiveShadow={false} />
+        </SoftGraphic>
+      </group>
       <mesh ref={halo} geometry={square} material={m.halo} raycast={none} />
       <instancedMesh ref={fires} args={[flame, m.fire, RULES.isle.ghost.maxVeils]} frustumCulled={false} raycast={none} />
       <instancedMesh ref={trail} args={[dot, m.trail, 12]} frustumCulled={false} raycast={none} />

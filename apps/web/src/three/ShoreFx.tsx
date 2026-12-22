@@ -10,7 +10,12 @@ import { sign } from './TogetherFx';
 import { dot, ease, flatRing, paint, useOwn, type Vec } from './fightShapes';
 import { isleMaterial } from './isleShapes';
 import { SHOWN, hands, lines, onShore, useShore, type Line } from './shore';
-import { chestModel, fishModel, floatModel, heldSize, moundModel, spadeModel, stallModel } from './shoreShapes';
+import { Creature } from './Creature';
+import { creatureFor } from './creature';
+import { SoftGraphic } from './GraphicAppear';
+import { HomeModel } from './HomeModel';
+import { graphicsAssets } from './graphics';
+import { chestModel, floatModel, heldSize, moundModel, spadeModel, stallModel } from './shoreShapes';
 import { useReducedMotion } from './useReducedMotion';
 import { V, glowTexture } from './voxel';
 import { stallSpot } from './walkGround';
@@ -79,7 +84,11 @@ export function ShoreFx({ world, light }: { world: WorldSnapshot; light: boolean
   }, []);
   return (
     <>
-      <mesh name="Bait stall" geometry={stallModel()} material={isleMaterial()} position={[stall.x, 0, stall.z]} rotation-y={stall.ry} castShadow={!light} receiveShadow dispose={null} raycast={none} />
+      <group name="Bait stall" position={[stall.x, 0, stall.z]} rotation-y={stall.ry}>
+        <SoftGraphic fallback={<mesh geometry={stallModel()} material={isleMaterial()} castShadow={!light} receiveShadow dispose={null} raycast={none} />}>
+          <HomeModel url={`${graphicsAssets}/attivita/bait_stall.glb`} name="bait-stall" shadows={!light} night />
+        </SoftGraphic>
+      </group>
       {[...lines.values()].map((l) => <Rod key={`${l.handle}:${l.born}`} line={l} world={world} />)}
       {holes.map((h) => <Dug key={h.id} hole={h} />)}
     </>
@@ -252,13 +261,21 @@ function Rod({ line, world }: { line: Line; world: WorldSnapshot }) {
     <>
       <mesh ref={rod} geometry={shape} material={m.cane} frustumCulled={false} raycast={none} visible={false} />
       <primitive object={thread} dispose={null} />
-      <group ref={float} visible={false}><mesh geometry={floatModel()} material={isleMaterial()} dispose={null} raycast={none} scale={0.85} /></group>
+      <group ref={float} visible={false}>
+        <group scale={0.85}>
+          <SoftGraphic fallback={<mesh geometry={floatModel()} material={isleMaterial()} dispose={null} raycast={none} />}>
+            <HomeModel url={`${graphicsAssets}/attivita/fishing_float.glb`} name="fishing-float" shadows={false} night />
+          </SoftGraphic>
+        </group>
+      </group>
       <group ref={rings}>{[m.a, m.b].map((x, i) => <mesh key={i} geometry={flatRing} material={x} raycast={none} />)}</group>
       <group ref={drops}>{Array.from({ length: 9 }, (_, i) => <mesh key={i} geometry={dot} material={m.drop} raycast={none} />)}</group>
       <sprite ref={call} material={shout} raycast={none} visible={false} renderOrder={5} />
       {held && line.fish && (
         <group ref={fish}>
-          <mesh geometry={fishModel(held.id)} material={isleMaterial()} dispose={null} raycast={none} castShadow />
+          <SoftGraphic key={held.id} fallback={null}>
+            <Creature look={creatureFor(`fish:${held.id}`)!} pet={false} castShadow receiveShadow={false} />
+          </SoftGraphic>
           <Shine at={{ x: 0, y: 0, z: 0 }} color={['#d9f6ff', '#ffe9a8', '#ffd1f2', '#ffd15c'][held.tier]!} size={1.6 + held.tier * 0.35} />
           <Html position={[0, 0.62, 0]} center zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}>
             <span className="shore-name" data-tier={held.tier}><b>{held.name[lang]}</b> {line.fish.size} cm<small>{name}</small></span>
