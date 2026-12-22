@@ -8,6 +8,15 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Duels: aura, shots, quicker pace** (2026-12-22, owner's request). No migration (next free: take it from main). (1) Rules in `combat.ts`, numbers in
+  `RULES.fight` (`aura`, `bolt`, `blast`, `lunge`, `flowMs`, `backSpeed`, `pace`): moves `aura`/`relax` (energy fills while held, a blow puts it out),
+  `bolt`, `gather`/`blast`. Shots live in `Combat.fly()`: they bend a little towards the other one (`bend()`, the same sum on the page), hit, are blocked,
+  sent back by a perfect guard, slid past, jumped over (`top`), burst on each other and stop at trees and at homes really built (`wallsOf()`, plots from
+  `homesOn()`). Only where `CombatDoors.ranged` is set: duels yes, king of the hill no. A quick blow from a little too far runs up (`rush`), a blow that lands frees
+  the hands. Each fighter starts with `aura.start` energy. (2) Page: `three/AuraFx.tsx` (flame on a sheet that faces the camera, ball in the hands, shots, burst, run-up),
+  `auraSfx.ts` (all synthesised; the hum lasts as long as the aura), poses in `fightPose.ts`, keys E/U and F/I, wheel button, RB and RT on the pad, two touch
+  buttons. (3) `Sparring` uses all of it by level (`shoot`). Same strength for all. The key help is shown once more (`tc_fight_keys2`). Tuned with simulated
+  duels only, never tried by two real people. Tests: `pvp.test.ts`, `allenamento.test.ts`.
 - **Buttons, windows and titles** (2026-12-22, owner's request: the site part of the general graphics). No migration. (1) `apps/web/src/ui.css`, imported first in
   `styles.css`: the four levels of `.btn` (paper, `.primary` red lacquer, `.ghost` quiet, `.danger`), plus green for what is chosen
   (`aria-pressed`, `aria-selected`: always set it on a choice). Colors are variables, so a corner with its own paper changes `--face`, `--rim`,

@@ -15,6 +15,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-aura-e-sfere',
+    date: '2026-12-22',
+    en: {
+      title: 'Duels: light your aura',
+      items: [
+        'Hold E to charge your aura: it flares around you with its own roar while the energy rises.',
+        'F throws a shot from afar, F held a great sphere. Slide, jump, guard, or send it back at the last moment.',
+        'Faster duels: run-up from afar, blows that chain, shorter waits. The Tengu Master has learned it all too.',
+        'On a phone there are two new buttons, Aura and Shot.',
+      ],
+    },
+    it: {
+      title: 'Duelli: accendi l’aura',
+      items: [
+        'Tieni premuto E per caricare l’aura: divampa intorno a te con il suo ruggito mentre l’energia sale.',
+        'F lancia una sfera da lontano, F tenuto premuto una sfera grande. Schivala, saltala, parala o rispediscila all’ultimo momento.',
+        'Duelli più veloci: scatto da lontano, colpi che si concatenano, meno attese. Li ha imparati anche il Maestro Tengu.',
+        'Sul telefono ci sono due pulsanti nuovi, Aura e Sfera.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-pulsanti-nuovi',
     date: '2026-12-22',
     en: {

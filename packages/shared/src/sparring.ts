@@ -1,8 +1,8 @@
-import { rocksOf, type FightMove, type FighterInfo } from './combat.js';
+import { rocksOf, type FightMove, type FighterInfo, type Shot } from './combat.js';
 import { other, type Fight, type FightEvent, type Side } from './fight.js';
 import { landOf, polar } from './ground.js';
 import { RULES } from './rules.js';
-import { GRAVITY, STROLL_MOVE, type StrollStep } from './stroll.js';
+import { GRAVITY, JUMP, STROLL_MOVE, type StrollStep } from './stroll.js';
 import { type FightStyle } from './styles.js';
 
 /**
@@ -64,6 +64,17 @@ export class Sparring {
   private strikeAt = 0;
   /** Until when he keeps out of reach of a charged blow. */
   private wary = 0;
+  /** Until when he stays far, where there is time for the aura and the shots. */
+  private apart = 0;
+  /** Energy at which he puts the aura out. */
+  private enough = 0;
+  /** Small shots still to throw. */
+  private volley = 0;
+  /** When he lets the big shot go. */
+  private loose = 0;
+  private thinkAt = 0;
+  /** This attack may start with a run-up. */
+  private leaps = false;
   /** His hands are slower than the rules allow. */
   private handsAt = 0;
   private plans: Plan[] = [];
@@ -105,13 +116,23 @@ export class Sparring {
       if (e.push[2] && this.y > -0.5) this.vy = e.push[2];
       if (e.stun && e.how !== 'parry' && e.how !== 'dodge') {
         this.hurt = now + (e.how === 'hit' || e.push[0] || e.push[1] ? e.stun : 0);
-        if (e.how === 'hit') this.slide = this.combo = this.strikeAt = 0;
+        if (e.how === 'hit') this.slide = this.combo = this.strikeAt = this.volley = this.loose = 0;
       }
       // After a blow he comes back, sooner or later.
       if (e.how === 'hit') this.attackAt = Math.max(this.attackAt, now + e.stun + this.between(k.rest) * 0.4);
-      if (e.how === 'hit' && e.blow === 'fast' && this.luck(k.guard)) this.later(e.stun + 20, () => this.shield(this.last), now);
+      if (e.how === 'hit' && (e.blow === 'fast' || e.blow === 'bolt') && this.luck(k.guard)) this.later(e.stun + 20, () => this.shield(this.last), now);
       if (e.how === 'parry' && this.luck(k.punish)) this.later(this.between(k.react) * 0.6, () => this.punish(this.last), now);
       if (e.how === 'dodge' && this.luck(k.punish)) this.later(this.between(k.react), () => this.punish(this.last), now);
+    } else if (e.k === 'hit' && e.how === 'hit' && this.far() > 3.5 && this.luck(k.shoot)) {
+      // Thrown far away: time for the energy.
+      this.apart = now + 2600;
+    } else if (e.k === 'shot' && e.who !== this.me) this.answerShot(e.blow, this.far() / e.speed * 1000, now);
+    else if (e.k === 'move' && e.who === this.me) {
+      if (!e.rush) return;
+      // The run-up is the same as anybody's.
+      const far = this.far() || 1, dash = Math.min(30, (far - 1.1) * 15);
+      this.vx += ((this.foe.x - this.x) / far) * dash;
+      this.vz += ((this.foe.z - this.z) / far) * dash;
     } else if (e.k === 'miss' && e.who !== this.me) {
       if (this.luck(k.punish)) this.later(this.between(k.react), () => this.punish(this.last), now);
     } else if (e.k === 'move' && e.who !== this.me) {
@@ -122,6 +143,7 @@ export class Sparring {
         this.shut = false;
         if (e.m === 'fast' && this.luck(k.guard)) this.later(seen, () => this.far() < 3.2 && this.shield(this.last), now);
         else if (e.m === 'charge') this.later(seen, () => this.answerCharge(this.last), now);
+        else if (e.m === 'aura' || e.m === 'gather') this.later(seen, () => this.disturb(this.last), now);
         else if (e.m === 'special') {
           // The slide keeps him safe only for a moment: he waits for the right one.
           const wait = Math.max(seen, F.special.windup - this.between([90, F.dodgeMs - 60]));
@@ -139,7 +161,7 @@ export class Sparring {
   }
   private shield(now: number) {
     if (!this.free(now) || this.self.guard != null) return;
-    this.combo = this.strikeAt = 0;
+    this.combo = this.strikeAt = this.volley = this.loose = 0;
     this.press('guard', now);
     if (this.self.guard == null) return;
     const up = this.self.guard;
@@ -157,16 +179,46 @@ export class Sparring {
     if (far < 3.4 && this.luck(this.skill.dodge * 0.7)) this.later(this.between([120, 420]), () => this.dash(this.last), now);
     else this.attackAt = Math.max(this.attackAt, now + 700);
   }
+  /** The other one stands there gathering energy: a shot from here, or a blow from near. */
+  private disturb(now: number) {
+    if ((this.foe.lit == null && this.foe.gather == null) || !this.free(now)) return;
+    const far = this.far(), k = this.skill;
+    if (far > 3 && this.self.ki >= RULES.fight.bolt.ki && this.luck(k.shoot)) this.volley = Math.max(this.volley, 1 + Math.floor(this.random() * 2));
+    else if (this.luck(k.punish)) this.begin(now, k.combo);
+  }
+  /** Something flies at him: a slide, a jump over it, or the guard; the best of them send it back. */
+  private answerShot(blow: Shot, ms: number, now: number) {
+    const F = RULES.fight, k = this.skill;
+    const seen = this.between(k.react) * 0.8;
+    if (seen > ms) return;
+    const at = (before: number, what: () => void) => this.later(Math.max(seen, ms - before), what, now);
+    if (blow === 'bolt' && this.luck(k.dodge * 0.4)) return at(this.between([260, 420]), () => this.free(this.last) && this.y === 0 && (this.quiet(this.last), (this.vy = JUMP)));
+    if (this.luck(k.dodge * (blow === 'blast' ? 0.9 : 0.3))) return at(this.between([120, F.dodgeMs - 120]), () => this.dash(this.last) || this.shield(this.last));
+    if (this.luck(k.guard)) at(this.between([90, 240 + k.react[0]!]), () => this.shield(this.last));
+  }
+  /** Lets go of the energy he was holding. */
+  private quiet(now: number) {
+    if (this.self.lit != null || this.self.gather != null) this.press('relax', now);
+    this.volley = this.loose = 0;
+  }
   /** The other one is open: a charged blow if there is time, quick ones otherwise. */
   private punish(now: number) {
-    if (!this.free(now) || this.far() > 4.5) return;
+    if (!this.free(now)) return;
+    if (this.far() > 4.5) return void (this.self.ki >= RULES.fight.blast.ki && this.luck(this.skill.shoot) && this.swell(now));
     if (this.self.ki >= RULES.fight.ki && this.foe.stunned - now > 300) return this.press('special', now);
     if (this.foe.stunned - now > 520) return this.wind(now, this.foe.stunned - now - 150);
     this.begin(now, this.skill.combo);
   }
   private begin(now: number, blows: number) {
     this.combo = blows;
+    this.volley = this.apart = 0;
+    this.leaps = this.luck(0.25 + this.skill.punish * 0.6);
     this.hunt = now + 1600;
+  }
+  /** Starts the big shot. */
+  private swell(now: number) {
+    this.press('gather', now);
+    if (this.self.gather != null) this.loose = now + RULES.fight.blast.holdMs + 30 + this.random() * 350;
   }
   /** Starts a charged blow, to let go after `ms`. */
   private wind(now: number, ms: number) {
@@ -189,7 +241,7 @@ export class Sparring {
     this.yaw = Math.atan2(ways[0].w.x, ways[0].w.z);
     this.slide = seconds;
     this.slideAgain = now + cooldown * 1000;
-    this.combo = this.strikeAt = 0;
+    this.combo = this.strikeAt = this.volley = this.loose = 0;
     this.press('dodge', now);
     return true;
   }
@@ -209,7 +261,7 @@ export class Sparring {
       // A new round: back to the place the duel has given him.
       this.round = round;
       const { x, z } = this.self;
-      Object.assign(this, { x, z, y: 0, vx: 0, vy: 0, vz: 0, hurt: 0, slide: 0, slideAgain: 0, combo: 0, strikeAt: 0, hunt: 0, wary: 0, handsAt: 0, shut: false, plans: [] });
+      Object.assign(this, { x, z, y: 0, vx: 0, vy: 0, vz: 0, hurt: 0, slide: 0, slideAgain: 0, combo: 0, strikeAt: 0, hunt: 0, wary: 0, apart: 0, volley: 0, loose: 0, thinkAt: 0, handsAt: 0, shut: false, plans: [] });
       this.attackAt = now + RULES.fight.readyMs + this.between(this.skill.rest) * 0.6;
     }
     if (phase === 'go') {
@@ -236,10 +288,30 @@ export class Sparring {
       }
       return;
     }
+    if (me.gather != null) {
+      // Somebody already on him: better let go now.
+      if (now >= this.loose || (far < 2.4 && this.luck(0.15))) {
+        this.press('blast', now);
+        this.rest(now);
+      }
+      return;
+    }
+    if (me.lit != null) {
+      if (me.ki >= this.enough || far < 3.1 || this.combo > 0 || this.volley > 0) this.press('relax', now);
+      return;
+    }
     if (!this.free(now) || me.guard != null) return;
+    if (this.volley > 0) {
+      if (now < this.handsAt) return;
+      this.press('bolt', now);
+      this.volley = me.ki < F.bolt.ki ? 0 : this.volley - 1;
+      this.handsAt = me.busy + this.random() * k.react[0]!;
+      if (!this.volley) this.rest(now);
+      return;
+    }
     if (this.combo > 0) {
       if (now > this.hunt) return this.rest(now);
-      if (far > F.fast.reach - 0.25 || now < this.handsAt) return;
+      if (far > F.fast.reach + (this.leaps ? F.lunge.far - 0.3 : -0.25) || now < this.handsAt) return;
       // Knocking on a raised guard is a waste: better a blow that breaks it.
       if (this.shut && this.luck(k.punish * 0.5)) {
         this.combo = 0;
@@ -252,6 +324,7 @@ export class Sparring {
       if (!this.combo) this.rest(now);
       return;
     }
+    if (this.think(now, far)) return;
     if (now < this.attackAt) return;
     if (me.ki >= F.ki && far < F.special.reach - 1.2 && this.luck(0.5)) {
       this.press('special', now);
@@ -259,6 +332,30 @@ export class Sparring {
     }
     if (this.luck(0.28) && far < 5) return this.wind(now, this.between([F.strike.holdMs + 60, F.strike.fullMs]));
     this.begin(now, 1 + Math.floor(this.random() * k.combo + 0.35 * (k.combo - 1)));
+  }
+  /** Now and then, with room around: gather energy, or use it from here. True when he is doing it. */
+  private think(now: number, far: number): boolean {
+    const F = RULES.fight, k = this.skill, ki = this.self.ki;
+    if (now < this.thinkAt) return false;
+    this.thinkAt = now + 260 + this.random() * 520;
+    if (far < 3.6 || !this.luck(k.shoot)) return false;
+    const pressed = this.foe.gather != null || this.foe.charge != null;
+    if (ki >= F.blast.ki && far > 4.2 && this.luck(0.4)) {
+      this.swell(now);
+      return true;
+    }
+    if (ki >= F.bolt.ki && ki < F.ki && this.luck(0.45)) {
+      this.volley = 1 + Math.floor(this.random() * 3);
+      return true;
+    }
+    if (ki >= F.ki || pressed) return false;
+    if (far < 4.6) {
+      this.apart = now + 1500;
+      return false;
+    }
+    this.enough = Math.min(F.ki, ki + 22 + this.random() * 60);
+    this.press('aura', now);
+    return true;
   }
   private rest(now: number) {
     this.combo = 0;
@@ -270,8 +367,8 @@ export class Sparring {
     const hurt = now < this.hurt;
     const flying = this.y > 0 || this.vy > 0 || this.y < 0;
     let wish = { x: 0, z: 0 };
-    if (go && !hurt && !flying && !this.slide && now >= this.self.stunned) wish = this.steer(now);
-    const pace = RULES.stroll.speed * k.pace * (this.self.guard != null ? F.slowGuard : this.self.charge != null ? F.slowCharge : now < this.self.busy ? 0.6 : 1);
+    if (go && !hurt && !flying && !this.slide && this.self.lit == null && now >= this.self.stunned) wish = this.steer(now);
+    const pace = RULES.stroll.speed * k.pace * F.pace * (this.self.guard != null ? F.slowGuard : this.self.charge != null || this.self.gather != null ? F.slowCharge : now < this.self.busy ? F.slowBusy : 1);
     if (this.slide && !hurt) {
       const { speed, seconds } = RULES.stroll.slide;
       const dash = RULES.stroll.speed * (1 + (speed - 1) * (this.slide / seconds));
@@ -310,7 +407,7 @@ export class Sparring {
       if (this.luck(0.5)) this.side = this.side === 1 ? -1 : 1;
     }
     const attack = this.combo > 0 || this.self.charge != null;
-    const want = attack ? 1.45 : now < this.wary ? 4.6 : 3.3;
+    const want = attack ? 1.45 : now < this.apart ? 6.5 : now < this.wary ? 4.6 : 3.3;
     const pull = Math.max(-1, Math.min(1, (far - want) * 1.4));
     if (attack && Math.abs(far - want) < 0.25) return { x: 0, z: 0 };
     const aim = { x: to.x * pull - to.z * this.side * (attack ? 0 : 0.55), z: to.z * pull + to.x * this.side * (attack ? 0 : 0.55) };

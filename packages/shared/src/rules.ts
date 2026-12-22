@@ -92,26 +92,41 @@ export const RULES = {
    */
   fight: {
     rounds: 3, roundMs: 60_000, hp: 100, ki: 100,
-    askMs: 30_000, joinMs: 25_000, readyMs: 3200, pauseMs: 4200, graceMs: 8000, silenceMs: 6000,
+    askMs: 30_000, joinMs: 25_000, readyMs: 3200, pauseMs: 3600, graceMs: 8000, silenceMs: 6000,
     /** The one who refused is left alone by the same player for this long. */
     refusedMs: 120_000,
     sendMs: 100, stepsPerSecond: 14,
     /** A blow lands `windup` after the press, if the other is within `reach`. */
-    fast: { windup: 110, busy: 330, reach: 2.2, damage: 6, push: 2.4, lift: 0, stun: 260 },
+    fast: { windup: 110, busy: 300, reach: 2.2, damage: 6, push: 2.4, lift: 0, stun: 260 },
     /** The third quick blow in a row, each within `chainMs` of the last. */
-    third: { windup: 150, busy: 560, reach: 2.4, damage: 11, push: 9.5, lift: 2.6, stun: 420 },
+    third: { windup: 150, busy: 470, reach: 2.4, damage: 11, push: 9.5, lift: 2.6, stun: 420 },
     chainMs: 750,
     /** Held from `holdMs` to `fullMs`: from the first value to the second. */
-    strike: { windup: 130, busy: 620, reach: 2.9, damage: [13, 25], push: [9, 15.5], lift: [2.6, 4.4], stun: 560, holdMs: 420, fullMs: 1150 },
+    strike: { windup: 130, busy: 500, reach: 2.9, damage: [13, 25], push: [9, 15.5], lift: [2.6, 4.4], stun: 560, holdMs: 340, fullMs: 950 },
     special: { windup: 700, busy: 1150, reach: 7, damage: 27, push: 17.5, lift: 5, stun: 700 },
+    /**
+     * A blow that landed frees the hands after `flowMs`: the next move follows at once. A quick blow pressed from a little too
+     * far runs up to the other one: up to `lunge.far` tiles more, `lunge.windup` later.
+     */
+    flowMs: 70, lunge: { far: 1.9, windup: 70 },
+    /** Duels only. Holding the aura fills the energy, standing still; a blow puts it out. `start`: energy at the first bell; `stray`: tiles walked that put it out. */
+    aura: { startMs: 180, perSecond: 36, tellMs: 200, start: 24, stray: 1.3 },
+    /**
+     * Shots, paid with energy. They fly `reach` tiles at `speed`, bending towards the other one by `turn` radians a second;
+     * `size` is how near is a hit, and who is higher than `top` has jumped over it. The big one is held for `holdMs` first.
+     */
+    bolt: { ki: 12, windup: 90, busy: 250, reach: 14, speed: 16, turn: 1.3, size: 0.8, top: 0.8, damage: 5, push: 3, lift: 0, stun: 190 },
+    blast: { ki: 40, windup: 200, busy: 480, reach: 16, speed: 11.5, turn: 0.8, size: 1.25, top: 1.5, damage: 19, push: 13, lift: 3.4, stun: 540, holdMs: 480 },
+    /** A shot turned back by a perfect guard flies this much faster. */
+    backSpeed: 1.25,
     /** Share of damage and push that goes through a raised guard; raised within `perfectMs` of the blow it turns a quick one back. */
-    guard: { fast: 0.12, strike: 0.5, special: 0.4, push: 0.35, perfectMs: 230, perfectStun: 780, maxMs: 2200, restMs: 700, breakStun: 520 },
+    guard: { fast: 0.12, bolt: 0.15, strike: 0.5, blast: 0.45, special: 0.4, push: 0.35, perfectMs: 230, perfectStun: 780, maxMs: 2200, restMs: 700, breakStun: 520 },
     /** Sliding: nothing touches the spirit for this long. */
     dodgeMs: 420,
     /** Energy for the special move, per point of damage given and taken, and for a perfect guard. */
     kiGive: 1.6, kiTake: 1.1, kiPerfect: 18,
-    /** How quickly a push fades, and the share of walking speed while guarding and charging. */
-    drag: 1.6, slowGuard: 0.35, slowCharge: 0.5,
+    /** How quickly a push fades, and the share of walking speed while guarding, charging and striking. In a duel everybody walks `pace` times as fast. */
+    drag: 1.6, slowGuard: 0.5, slowCharge: 0.6, slowBusy: 0.75, pace: 1.15,
     /** Off the edge for this long (or this far below it), the spirit has fallen. */
     airMs: 1150, fallen: -1.3,
     /** Duels between the same two players that count for the ranking, per day; how many weeks are kept. */
@@ -122,15 +137,16 @@ export const RULES = {
      * The tengu master, for practice alone: one challenge a day. Winning gives island tokens (outside the cap of the games)
      * and experience, more on the harder levels; losing gives only `lose` experience. He hits as hard as everyone, the level
      * changes how well he fights: how long he takes to notice a move (`react`, ms) and to attack again (`rest`, ms), how
-     * often he guards, slides away, punishes a mistake and avoids the edge (0-1), blows in a row, share of the walking speed.
+     * often he guards, slides away, punishes a mistake and avoids the edge (0-1), blows in a row, how often he uses
+     * the energy from afar (0-1), share of the walking speed.
      */
     practice: {
       lose: 5,
       levels: {
-        easy: { tokens: 4, xp: 10, react: [600, 900], rest: [1900, 3100], guard: 0.1, dodge: 0.1, punish: 0.06, care: 0.4, combo: 2, pace: 0.58 },
-        medium: { tokens: 8, xp: 15, react: [360, 560], rest: [850, 1500], guard: 0.38, dodge: 0.4, punish: 0.35, care: 0.7, combo: 3, pace: 0.8 },
-        hard: { tokens: 14, xp: 22, react: [250, 380], rest: [420, 900], guard: 0.62, dodge: 0.7, punish: 0.65, care: 0.9, combo: 3, pace: 0.92 },
-        legend: { tokens: 22, xp: 30, react: [170, 250], rest: [160, 480], guard: 0.84, dodge: 0.92, punish: 0.92, care: 1, combo: 3, pace: 1 },
+        easy: { tokens: 4, xp: 10, react: [600, 900], rest: [1900, 3100], guard: 0.1, dodge: 0.1, punish: 0.06, care: 0.4, combo: 2, shoot: 0.1, pace: 0.58 },
+        medium: { tokens: 8, xp: 15, react: [360, 560], rest: [850, 1500], guard: 0.38, dodge: 0.4, punish: 0.35, care: 0.7, combo: 3, shoot: 0.25, pace: 0.8 },
+        hard: { tokens: 14, xp: 22, react: [250, 380], rest: [420, 900], guard: 0.62, dodge: 0.7, punish: 0.65, care: 0.9, combo: 3, shoot: 0.4, pace: 0.92 },
+        legend: { tokens: 22, xp: 30, react: [170, 250], rest: [160, 480], guard: 0.84, dodge: 0.92, punish: 0.92, care: 1, combo: 3, shoot: 0.55, pace: 1 },
       },
     },
   },

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DOJO, FALLS, GRAVITY, RULES, anglingSpot, baitStall, landOf, polar, ringSolids, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
+import { DOJO, FALLS, GRAVITY, JUMP, RULES, anglingSpot, baitStall, landOf, polar, ringSolids, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
 import { FAIR_Z, MEMORY_STONE, RINGS, WORK_PLACES, plotToWorld, ringSpot, stableLocal, treeSpots, workPlace } from './layout';
 import type { Walk } from './walkers';
 import { restDoors, usableDoors, type Seat } from './places';
@@ -185,7 +185,6 @@ export function startOf(gates: Gate[], solids: Solid[]): { x: number; z: number;
 }
 
 export const RADIUS = 0.34;
-const JUMP = 6.6;
 /** Where a fall ends: the spirit comes back on the island. */
 const ABYSS = -16;
 

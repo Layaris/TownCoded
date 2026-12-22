@@ -141,3 +141,5 @@ export function readStep(message: unknown): StrollStep | null {
 
 /** How fast a spirit falls, in tiles a second each second. */
 export const GRAVITY = 17;
+/** Upward speed of a plain jump. */
+export const JUMP = 6.6;

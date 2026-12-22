@@ -9,7 +9,7 @@ import { zoomView, type Steering } from '../three/walkGround';
 const DEAD = 0.18;
 /** Buttons of the "standard" layout: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 back, 9 menu, 10 and 11 the sticks pressed, 12-15 cross. */
 const FREE: Record<number, string> = { 0: 'Space', 1: 'ShiftLeft', 2: 'KeyQ', 3: 'KeyE', 4: 'KeyC', 5: 'KeyF', 8: 'KeyM', 9: 'KeyH', 10: 'KeyG', 11: 'KeyT' };
-const HANDS: Record<number, string> = { ...FREE, 2: 'KeyJ', 3: 'KeyL', 4: 'KeyK', 5: 'KeyK' };
+const HANDS: Record<number, string> = { ...FREE, 2: 'KeyJ', 3: 'KeyL', 4: 'KeyK', 5: 'KeyF', 6: 'KeyE', 7: 'KeyE' };
 const BUTTONS = 'button:not([disabled]), a[href], select:not([disabled]), input:not([disabled])';
 
 /** Pushes past the dead middle of a stick, from 0 to 1, keeping its direction. */
@@ -102,7 +102,7 @@ export function usePad(steering: MutableRefObject<Steering>, hands: MutableRefOb
         s.looked = now;
       }
       const pull = (pad.buttons[6]?.value ?? 0) - (pad.buttons[7]?.value ?? 0);
-      if (!s.held && Math.abs(pull) > 0.1) zoomView(s, 1 + pull * dt * 1.6);
+      if (!s.held && !hands.current && Math.abs(pull) > 0.1) zoomView(s, 1 + pull * dt * 1.6);
       pad.buttons.forEach((b, i) => {
         if (b.pressed === down.has(i)) return;
         if (b.pressed) {
