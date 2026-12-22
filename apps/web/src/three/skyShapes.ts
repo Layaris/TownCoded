@@ -14,7 +14,7 @@ export const lanternStep = dressed('lantern', '-v3');
 export const cloudStep = () => sculpted('percorsi/cloud');
 /** Old planks held by a rope: they give way a moment after being touched. */
 export const plankStep = () => sculpted('percorsi/plank');
-export const mushroom = dressed('mushroom');
+export const mushroom = dressed('mushroom', '-v2');
 /** Where the cap of the mushroom tops out, for a cap one tile wide. */
 export const CAP = 0.588;
 /** The boulder where the climb starts: 1.35 wide, 0.92 tall, standing on the grass. */

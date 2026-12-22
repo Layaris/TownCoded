@@ -11,7 +11,7 @@ import { useReducedMotion } from './useReducedMotion';
 
 const models = {
   well: 'well-v3',
-  notice_board: 'notice-board-v3',
+  notice_board: 'notice-board-v4',
   shrine: 'island-shrine-v5',
   ramen_alley: 'ramen-alley-v3',
   onsen: 'onsen-v3',
@@ -21,7 +21,7 @@ const models = {
   sky_bridge: 'sky-bridge-v3',
   lantern_post: 'lantern-post-v3',
   covered_market: 'covered-market-v3',
-  order_board: 'orders-v3',
+  order_board: 'orders-v4',
   wayside_shrine: 'wayside-shrine-v4',
   scaffold: 'scaffold-v3',
   home_scaffold: 'home-scaffold-v3',

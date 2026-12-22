@@ -41,7 +41,7 @@ function read(root: THREE.Object3D): Part[] {
 }
 
 /** Sculpted again: a file that changes needs a new name. */
-const AGAIN = /^(lamp|wish|host-.+)$/;
+const AGAIN = /^(lamp|wish|stall|host-.+)$/;
 
 const read1 = new WeakMap<THREE.Object3D, PourPiece>();
 /** The pieces by name. Suspends until all of them are here. */

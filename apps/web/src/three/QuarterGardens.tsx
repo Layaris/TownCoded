@@ -5,14 +5,15 @@ import type { PlotView, SeasonTheme } from '@towncoded/shared';
 import { plotToWorld, WORK_PLACES } from './layout';
 import { flowerShape, tuftShape, wingShape } from './gardenShapes';
 import { glowTexture, mistTexture } from './voxel';
+import { thinMaterial } from './thin';
 import { useReducedMotion } from './useReducedMotion';
 
 const seasonal = {
   sakura: ['#ff9dbb', '#fff0ee', '#f584a8'], matsuri: ['#ffd84f', '#fff4d0', '#ff9d6b'], momiji: ['#f36f44', '#ffc45e', '#e0523f'], yuki: ['#e4f5ff', '#ffffff', '#cfe8fa'],
 };
 /** In each bed. */
-const LEAVES = 4, BLOOMS = 3;
-const grass = ['#529b65', '#78ae58', '#3d9283'];
+const LEAVES = 5, BLOOMS = 6;
+const grass = ['#6aa656', '#83b559', '#5a9c62'];
 const wing = ['#fff3b1', '#ff9855', '#67d8ef'];
 
 /** One draw for all borders, one for the pollinators, one for roof contact, one for steam.
@@ -71,21 +72,23 @@ export function QuarterGardens({
       if (init && c) m.setColorAt(i, new T.Color(c));
     };
     spots.forEach(({ edge, center, kind, home }, i) => {
-      for (let j = 0; j < 7; j++) {
+      for (let j = 0; j < LEAVES + BLOOMS; j++) {
         const a = j * 2.4 + i;
         const bloom = j >= LEAVES;
         const sway = Math.sin(t * 1.85 + i + j * 0.2) * 0.17;
         const h = 0.16 + 0.046 * kind + 0.02 * Math.sin(i + j);
-        helper.position.set(edge.x + 0.18 * Math.cos(a) + sway * 0.1, bloom ? h * 1.92 : h * 0.75, edge.z + 0.18 * Math.sin(a));
+        // Wide and uneven: the tallest flowers in the middle, small ones at the foot.
+        const away = bloom ? 0.05 + 0.033 * (j - LEAVES) : 0.13;
+        helper.position.set(edge.x + away * 1.25 * Math.cos(a) + sway * 0.1, h * (2.05 - away * 3.2), edge.z + away * Math.sin(a));
         helper.rotation.set(0.13 * Math.cos(a), a, sway + (bloom ? 0.08 : 0.6));
         if (bloom) {
           helper.rotation.set(0.35 * Math.sin(a), a, sway + 0.3 * Math.cos(a));
-          helper.scale.setScalar(0.23);
+          helper.scale.setScalar(0.17 - 0.012 * (j - LEAVES));
           put(flowers.current!, BLOOMS * i + j - LEAVES, seasonal[season][(i + j) % 3]);
         } else {
           helper.position.y = 0;
           helper.rotation.set(0, a, sway * 0.6);
-          helper.scale.set(0.2, h * 1.9, 0.2);
+          helper.scale.set(0.24, h * 1.8, 0.24);
           put(leaves.current!, LEAVES * i + j, season === 'yuki' ? '#89acaa' : grass[kind]);
         }
       }
@@ -137,11 +140,11 @@ export function QuarterGardens({
     <>
       <instancedMesh ref={flowers} args={[undefined, undefined, spots.length * BLOOMS]} {...idle}>
         <primitive object={flowerShape()} attach="geometry" />
-        <meshStandardMaterial vertexColors side={T.DoubleSide} roughness={0.8} />
+        <primitive object={thinMaterial()} attach="material" />
       </instancedMesh>
       <instancedMesh ref={leaves} args={[undefined, undefined, spots.length * LEAVES]} {...idle}>
-        <primitive object={tuftShape(6, 0.16)} attach="geometry" />
-        <meshStandardMaterial vertexColors side={T.DoubleSide} roughness={0.85} />
+        <primitive object={tuftShape(9, 0.055)} attach="geometry" />
+        <primitive object={thinMaterial()} attach="material" />
       </instancedMesh>
       <instancedMesh ref={shadows} args={[undefined, undefined, spots.length]} {...idle}>
         <planeGeometry />
@@ -150,7 +153,7 @@ export function QuarterGardens({
       {swarm > 0 && (
         <instancedMesh ref={wings} args={[undefined, undefined, swarm * 2]} {...idle}>
           <primitive object={wingShape()} attach="geometry" />
-          <meshStandardMaterial vertexColors side={T.DoubleSide} roughness={0.6} />
+          <primitive object={thinMaterial()} attach="material" />
         </instancedMesh>
       )}
       {!lite && pots.length > 0 && (

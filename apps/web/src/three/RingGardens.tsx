@@ -1,9 +1,10 @@
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
-import { Color, DoubleSide, Object3D, type InstancedMesh, type Material } from 'three';
+import { Color, Object3D, type InstancedMesh, type Material } from 'three';
 import type { RingTheme, SeasonTheme } from '@towncoded/shared';
 import { ISLAND_R, PLOT_HALF, RINGS, ringSpot } from './layout';
 import { seeded } from './voxel';
 import { leafMaterial } from './leafAtlas';
+import { thinMaterial } from './thin';
 import { bushShape, flowerShape, slabShape, tuftShape } from './gardenShapes';
 
 type Shape = [number, number, number];
@@ -156,7 +157,7 @@ function GardenBatch({ name, shapes, children, material }: { name: string; shape
   return (
     <instancedMesh ref={ref} name={name} args={[undefined, undefined, shapes.length]} raycast={() => {}} receiveShadow>
       {children}
-      {material ? <primitive object={material} attach="material" /> : <meshStandardMaterial vertexColors side={DoubleSide} roughness={.88} />}
+      <primitive object={material ?? thinMaterial()} attach="material" />
     </instancedMesh>
   );
 }

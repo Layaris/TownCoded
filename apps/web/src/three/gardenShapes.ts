@@ -144,9 +144,19 @@ export const flowerShape = (petals = 5) => once(`flower:${petals}`, () => {
     const l = at(.08, .06, -.009, [1.2, 1.1, .8]), r = at(.08, .06, .009, [1.2, 1.1, .8]), m = at(.165, .15, -.02, [1.4, 1, .35]), o = at(.165, .15, .02, [1.4, 1, .35]), t = at(.185, .175, 0, [1.4, 1.05, .4]);
     s.tri(l, m, r); s.tri(r, m, o); s.tri(m, t, o);
   }
-  return s.build();
+  return skyward(s.build(), .35);
 });
 
+/** Thin things seen from both sides are lit like the lawn under them: a leaf that turns its back to the sun is not black. */
+const skyward = (g: THREE.BufferGeometry, much: number) => {
+  const n = g.attributes.normal!, v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < n.count; i++) {
+    v.fromBufferAttribute(n, i);
+    if (v.y < 0) v.negate();
+    v.lerp(up, much).normalize().toArray(n.array, i * 3);
+  }
+  return g;
+};
 /** A tuft: blades that bend outwards, one unit tall. */
 export const tuftShape = (blades = 7, wide = .11) => once(`tuft:${blades}:${wide}`, () => {
   const s = new Sheet(), r = seeded(`tuft-${blades}`);
@@ -159,7 +169,7 @@ export const tuftShape = (blades = 7, wide = .11) => once(`tuft:${blades}:${wide
     for (let k = 1; k < rows.length; k++) { const [l0, r0] = rows[k - 1]!, [l1, r1] = rows[k]!; s.tri(l0, l1, r0); s.tri(r0, l1, r1); }
     s.tri(rows[2]![0], tip, rows[2]![1]);
   }
-  return s.build();
+  return skyward(s.build(), .72);
 });
 
 /** A round bush: a dark heart under sprays of small leaves cut out of the shared picture (`leafMaterial()`), one unit each way. */
@@ -214,7 +224,7 @@ export const wingShape = () => once('wing', () => {
   lobe([[.03, .03], [.34, .08], [.66, .14], [.76, .34], [.62, .6], [.4, .68], [.2, .46]], [.42, .32]);
   const body = [-.34, -.1, .16, .5].map((z, i) => [s.point(0, .05, z, [.3, .22, .2]), s.point([.02, .06, .05, .01][i]!, 0, z, [.18, .12, .12])] as const);
   for (let i = 1; i < body.length; i++) { const [a, b] = body[i - 1]!, [c, d] = body[i]!; s.tri(a, b, c); s.tri(b, d, c); }
-  return s.build();
+  return skyward(s.build(), .5);
 });
 
 /** Many shapes in one mesh, each with its place and colour. */

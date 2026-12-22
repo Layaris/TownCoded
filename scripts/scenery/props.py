@@ -410,6 +410,17 @@ def garden(name, stage):
     m = Model(name)
     bed(m, stage)
     rng = np.random.default_rng(stage + 6)
+    if stage == 0:  # nothing planted yet: a tag that waits for a name, the trowel left in the soil
+        m.put(tube([[-.30, .06, -.10], [-.302, .16, -.10], [-.298, .27, -.10]], .008, 7, 5), fade('#dcc98a', '#b0a564', vary=.1), 'satin', crease=180)
+        m.put(box(.105, .068, .010, .003, 1), wood('#e0bd8a', 0, grain=.2), 'wood', at=(-.30, .25, -.090), turn=(-8, 6, 3))
+        leaf(m, np.array([-.30, .236, -.083]), np.array([-.318, .272, -.080]), .010, '#7db04a', '#38703a', 0, 1, .2)
+        leaf(m, np.array([-.30, .236, -.083]), np.array([-.280, .268, -.080]), .010, '#a6cf62', '#38703a', 1, 1, .2)
+        since = m.count
+        m.put(plate([[-.026, .02], [.026, .02], [.030, .075], [.018, .112], [0, .125], [-.018, .112], [-.030, .075]], .006, .002), '#aeb6bd', 'iron', crease=40)
+        m.put(tube([[0, .02, 0], [0, .0, .006], [0, -.02, .004]], .006, 6, 4), '#8d959c', 'iron', crease=180)
+        m.put(lathe([[0, -.11], [.012, -.108], [.015, -.09], [.011, -.06], [.013, -.03], [.009, -.018], [0, -.018]], 10), wood('#b5553c', 1, grain=.2), 'wood', crease=180)
+        m.group(at=(.20, .155, .05), turn=(196, 30, 14), since=since)
+        return m
     G, GD, GL = '#7db04a', '#38703a', '#a6cf62'
     plants = [(-.24, -.02), (.02, .03), (.27, -.03)]
     if stage == 1:
@@ -477,6 +488,7 @@ MODELS = {
     'ambiente/work_terminal-v2': terminal,
     'ambiente/stone_stairs-v2': stairs,
     'ambiente/wood_bench-v2': bench,
+    'decorazioni/garden_stage_0': lambda n: garden(n, 0),
     'decorazioni/garden_stage_1-v2': lambda n: garden(n, 1),
     'decorazioni/garden_stage_2-v2': lambda n: garden(n, 2),
     'decorazioni/garden_stage_3-v2': lambda n: garden(n, 3),

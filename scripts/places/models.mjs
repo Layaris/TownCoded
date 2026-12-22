@@ -19,14 +19,14 @@ const ONE = Object.fromEntries(['green', 'sway-7', 'sway-8', 'surface', 'water',
 /** Round things, looked at from near. */
 const SMOOTH = new Set(['mushroom', 'cloud', 'bell', 'flag', 'crown', 'bomb', 'crate', 'oni', 'bonsai', 'plinth', 'cushion']);
 /** Sculpted a second time: another number in the name, for who has the first one in the browser. */
-const AGAIN = new Set(['piazza/lamp', 'piazza/wish', 'piazza/host-suzu', 'piazza/host-ren', 'piazza/host-nami', 'piazza/host-kumo', 'anelli/stoneLamp', 'anelli/seaPine', 'anelli/snowLamp',
-  'percorsi/lantern', 'percorsi/lantern-snow', 'percorsi/top', 'percorsi/top-snow', 'percorsi/bell', 'percorsi/stone', 'percorsi/stone-snow', 'percorsi/start', 'percorsi/start-snow', 'giochi/rock', 'giochi/lantern', 'giochi/bush', 'giochi/bonsai']);
+const AGAIN = new Set(['piazza/lamp', 'piazza/stall', 'piazza/wish', 'piazza/host-suzu', 'piazza/host-ren', 'piazza/host-nami', 'piazza/host-kumo', 'anelli/stoneLamp', 'anelli/seaPine', 'anelli/snowLamp',
+  'percorsi/lantern', 'percorsi/lantern-snow', 'percorsi/top', 'percorsi/top-snow', 'percorsi/bell', 'percorsi/stone', 'percorsi/stone-snow', 'percorsi/start', 'percorsi/start-snow', 'percorsi/mushroom', 'percorsi/mushroom-snow', 'giochi/rock', 'giochi/lantern', 'giochi/bush', 'giochi/bonsai']);
 const THIRD = new Set(['piazza/wish', 'percorsi/lantern', 'percorsi/lantern-snow', 'percorsi/top', 'percorsi/top-snow']);
 const second = (file) => (THIRD.has(file) ? `${file}-v3` : AGAIN.has(file) ? `${file}-v2` : file);
 const LEAFY = new Set(['grove', 'grove-b', 'firs', 'firs-b', 'maple', 'palms', 'palms-b', 'seaPine']);
 const all = (list, file, options) => Object.fromEntries(Object.entries(list).map(([name, make]) => [file(name), { make, ...options, ...(BIG[name] ?? {}) }]));
 /** How many times each place has been sculpted; the others three. */
-const PLACE = { traveler: 4, 'island-shrine': 5, 'greater-torii': 4, 'market-courtyard': 5, 'resting-courtyard': 4, 'shrine-courtyard': 5, 'wayside-shrine': 4 };
+const PLACE = { traveler: 4, 'notice-board': 4, orders: 4, 'island-shrine': 5, 'greater-torii': 4, 'market-courtyard': 5, 'resting-courtyard': 4, 'shrine-courtyard': 5, 'wayside-shrine': 4 };
 /** File in the assets → how it is made, and what the game calls its materials. */
 export const MODELS = {
   ...all(landmarks, (name) => `luoghi/${name}-v${PLACE[name] ?? 3}`, { names: PUBLIC }),
