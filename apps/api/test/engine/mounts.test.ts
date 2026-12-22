@@ -102,17 +102,13 @@ describe('mounts', () => {
     const c = setup();
     c.rich();
     const blocked = () => c.engine.shop(c.agent()).items.find((i) => i.id === 'lion_snow')!.blocked;
-    let sold = 0, closed = 0;
-    for (let i = 0; i < 5; i++) {
-      if (blocked() === null) sold++;
-      else {
-        expect(blocked()).toBe('season_only');
-        closed++;
-      }
-      c.advance(RULES.seasonDays * 86_400_000);
+    // The winter of the calendar: the town starts in December, whatever its own season is called.
+    const seen: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      seen.push(blocked() ?? 'sold');
+      c.advance(30.4 * 86_400_000);
     }
-    expect(sold).toBeGreaterThan(0);
-    expect(closed).toBeGreaterThan(sold);
+    expect(seen).toEqual(['sold', 'sold', 'sold', ...Array(9).fill('season_only')]);
     expect(code(() => c.engine.purchase(c.agent(), 'koi_sky'))).toBe('found_only');
     c.find();
     expect(c.seen().egg).toBeUndefined();

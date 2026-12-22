@@ -2810,7 +2810,7 @@ export class EngineGame extends EngineRings {
     if (item.tokens) return 'tokens_only';
     if (item.deed) return 'climb_only';
     if (item.path) return 'path_only';
-    if (item.season && seasonTheme(seasonAt(this.now())) !== item.season) return 'season_only';
+    if (item.winter && !RULES.mounts.winterMonths.includes(Number(this.monthKey().slice(5)))) return 'season_only';
     if (item.festival && !festivalAt(this.now())) return 'festival_only';
     if (level < item.minLevel) return `rank_${RANKS[item.minLevel]!.id}_required`;
     if (item.drop && item.drop !== this.monthKey()) return item.drop > this.monthKey() ? 'drop_soon' : 'drop_over';

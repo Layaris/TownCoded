@@ -37,6 +37,8 @@ export const RULES = {
   mounts: {
     eggTasks: { fox_celestial: 20, lion_snow: 25, tiger_royal: 30, dragon_sky: 50, koi_sky: 20 } as Record<string, number>,
     growHours: [12, 80],
+    /** Months of the calendar in which the snow lion is sold. The town's own seasons are far from the real ones: its winter would come in September. */
+    winterMonths: [12, 1, 2] as readonly number[],
     /**
      * What each can do. dashes: slides in a row before waiting; leap: height of the jump, as a share added; ice: seconds it
      * can run past the shore on its own ice; reach and high: how far past the shore and how high it flies; rise: tiles a

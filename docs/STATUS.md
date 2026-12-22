@@ -10,7 +10,7 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 - **Mounts** (2026-12-22, owner's request). **Migration 68** (next free: 69): tables `mounts` (an egg while `egg` tasks are missing, hours grown,
   what it wears), `rides` (the runs in the saddle of the day) and `owners.tack` (what the forge made). (1) `packages/shared/src/mounts.ts` (kinds, stages, tack) and `RULES.mounts`; prices in the
-  catalog (`slot: 'mount'`). The koi has `found`: only the source `live` of `findRoll()` (`game.ts`) gives it, and **nothing calls it yet**: the
+  catalog (`slot: 'mount'`). The snow lion is sold in the real winter (`RULES.mounts.winterMonths`), not in the town's season `yuki`. The koi has `found`: only the source `live` of `findRoll()` (`game.ts`) gives it, and **nothing calls it yet**: the
   fishing on foot must. (2) `engine/mounts.ts` (`EngineMounts`): eggs hatch with the tasks, one at a time; the mount in use grows with the
   hours; `act stable` `view | make | wear`, humans only. (3) Web: `three/Mount.tsx`, `mountMotion.ts` (gaits, springs, flight: all in code, no clips),
   `mountedPose.ts`, `flight.ts` (dragon and koi), `Stable.tsx`, `components/StablePanel.tsx` (`/me#stable`), `mountSfx.ts` (a voice each). In a duel and in
