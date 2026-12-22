@@ -2,7 +2,9 @@ import { forwardRef, useMemo, type RefObject } from 'react';
 import { BufferGeometry, MeshBasicMaterial, type Mesh } from 'three';
 import { FittedGraphic } from './GraphicAsset';
 import { SoftGraphic } from './GraphicAppear';
-import { replacementFor } from './graphics';
+import { Creature } from './Creature';
+import { creatureFor } from './creature';
+import { detailedGraphics, replacementFor } from './graphics';
 import type { ThreeElements } from '@react-three/fiber';
 import { type Part, toonMaterial, voxGeometry } from './voxel';
 import type { PetAct } from './petMotion';
@@ -29,6 +31,16 @@ export const Vox = forwardRef<Mesh, VoxProps>(function Vox({ model, parts, origi
     return trophy ? [trophy, isleMaterial()] : [voxGeometry(model, parts), toonMaterial()];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model]);
+  const sculpted = original || !detailedGraphics ? null : creatureFor(model);
+  if (sculpted) {
+    return (
+      <mesh ref={ref} geometry={anchorGeometry} material={anchorMaterial} {...rest}>
+        <SoftGraphic key={sculpted.url} fallback={<mesh geometry={geometry} material={toonMaterial()} castShadow={castShadow} receiveShadow={receiveShadow} />}>
+          <Creature look={sculpted} pet={model.startsWith('pet:')} act={act} castShadow={castShadow} receiveShadow={receiveShadow} />
+        </SoftGraphic>
+      </mesh>
+    );
+  }
   const url = original ? undefined : replacementFor(model);
   if (url) {
     const fallback = <mesh geometry={geometry} material={toonMaterial()} castShadow={castShadow} receiveShadow={receiveShadow} />;
@@ -36,7 +48,7 @@ export const Vox = forwardRef<Mesh, VoxProps>(function Vox({ model, parts, origi
       // Keep the mesh ref for placement and events without creating a renderable empty mesh for each GLB.
       <mesh ref={ref} geometry={anchorGeometry} material={anchorMaterial} {...rest}>
         <SoftGraphic key={url} fallback={fallback}>
-          <FittedGraphic url={url} model={model} reference={geometry} night={night} act={act} castShadow={castShadow} receiveShadow={receiveShadow} />
+          <FittedGraphic url={url} model={model} reference={geometry} night={night} castShadow={castShadow} receiveShadow={receiveShadow} />
         </SoftGraphic>
       </mesh>
     );

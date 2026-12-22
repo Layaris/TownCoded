@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { ITEMS } from '@towncoded/shared';
 import { dojoModel, tenguModel } from '../src/three/masterShapes';
+import { heldParts } from '../src/three/heldShapes';
+import { paintParts } from '../src/three/painted';
+import { hatParts } from '../src/three/wornShapes';
 import { weaponModel } from '../src/three/Weapons';
 
 const box = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!);
@@ -36,5 +40,35 @@ describe('the tengu master', () => {
     expect(face.attributes.position!.count).toBeLessThan(40_000);
     // Always on the island: less than one spirit.
     expect(mat.index!.count / 3).toBeLessThan(42_000);
+  });
+});
+
+describe('hats and things in the hand', () => {
+  const all = (slot: string) => ITEMS.filter((i) => i.slot === slot).map((i) => i.id);
+  it('has a shape for every hat, that leaves the eyes free', () => {
+    const hats = all('head');
+    expect(hats.length).toBeGreaterThanOrEqual(15);
+    for (const id of hats) {
+      const parts = hatParts(id);
+      expect(parts, id).not.toBeNull();
+      const g = paintParts(parts!), b = box(g), at = g.attributes.position!;
+      expect(sound(g), id).toBe(true);
+      expect(at.count, id).toBeLessThan(26_000);
+      expect(b.max.y, id).toBeLessThan(3.1);
+      // Nothing in front of the eyes: laces and ribbons stay on the cheeks or behind.
+      let over = 0;
+      for (let i = 0; i < at.count; i++) if (at.getZ(i) > 0.45 && Math.abs(at.getX(i)) < 0.32 && at.getY(i) < 1.78 && at.getY(i) > 1.5) over++;
+      expect(over, id).toBe(0);
+    }
+  });
+  it('has a shape for everything held', () => {
+    for (const id of all('accessory')) {
+      const parts = heldParts(id);
+      expect(parts, id).not.toBeNull();
+      expect(parts!.every((p) => p.bone === 'foreR'), id).toBe(true);
+      const g = paintParts(parts!);
+      expect(sound(g), id).toBe(true);
+      expect(g.attributes.position!.count, id).toBeLessThan(18_000);
+    }
   });
 });

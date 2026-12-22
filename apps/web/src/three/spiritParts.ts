@@ -5,7 +5,7 @@ import { flatEmbroidery } from './Embroidery';
 import { graphicAsset, graphicsAssets } from './graphics';
 import { canPaint } from './painted';
 import { KIND } from './spiritPaint';
-import { wornParts } from './wornShapes';
+import { pressed, wornParts } from './wornShapes';
 
 /** The bones, in the order the files know them (BONES in scripts/spirits/spirit.py): where each hangs from, and where it is. */
 export const BONES = {
@@ -21,11 +21,11 @@ export const BONE_NAMES = Object.keys(BONES) as BoneName[];
 /** The right palm. */
 export const PALM = new THREE.Vector3(0.59, 0.57, 0.04);
 
-type Role = 'base' | 'outfit' | 'hair' | 'beard' | 'hat' | 'accessory' | 'charm';
+type Role = 'base' | 'outfit' | 'hair' | 'beard' | 'charm';
 const OUTFITS = new Set(['haori', 'happi', 'hakama', 'kimono', 'yukata', 'kitsune_robe', 'starlight_robe']);
 const part = (name: string) => `${graphicsAssets}/spiriti/${name}.glb`;
 
-/** The files a spirit is made of. Hats and what it holds are still those of the first spirits. */
+/** The files a spirit is made of. Hats and what it holds are drawn in code (`wornShapes.ts`). */
 export function spiritFiles(agent: AgentView): { role: Role; url: string }[] {
   const { hair, beard } = agent.look;
   const files: { role: Role; url: string }[] = [
@@ -34,10 +34,8 @@ export function spiritFiles(agent: AgentView): { role: Role; url: string }[] {
   ];
   if (hair !== 'bald') files.push({ role: 'hair', url: part(`hair-${hair}-2`) });
   if (beard !== 'none') files.push({ role: 'beard', url: part(`beard-${beard}`) });
-  for (const [role, key] of [['hat', `copricapi/${agent.head}`], ['accessory', `accessori/${agent.accessory}`], ['charm', agent.level === 0 ? 'extra/ofuda' : '']] as const) {
-    const url = graphicAsset(key);
-    if (url) files.push({ role, url });
-  }
+  const charm = agent.level === 0 ? graphicAsset('extra/ofuda') : null;
+  if (charm) files.push({ role: 'charm', url: charm });
   return files;
 }
 
@@ -47,13 +45,6 @@ export interface SpiritShape {
   kept: { geometry: THREE.BufferGeometry; material: THREE.Material; bone: BoneName }[];
 }
 
-/** Hats that cover the top of the head: the hair under them is pressed down to this height. */
-const COVER: Readonly<Record<string, number>> = { kasa: 2.24, isle_daruma: 2.24, isle_lantern: 2.24, isle_kabuto: 2.27, path_momiji_mushroom: 2.26, path_yuki_rabbit: 2.24, path_sakura_hat: 2.27, isle_frog: 2.26 };
-const HAT = new THREE.Vector3(0, 1.81, -0.03);
-/** Hats made for the first head, moved to where they sit on this one: right, up, forward, and how much larger. */
-const FIT: Readonly<Record<string, readonly [number, number, number, number]>> = {
-  kasa: [0, -0.15, 0, 1.06], kitsune_mask: [-0.075, 0.02, -0.02, 1], festival_mask: [0.05, 0.04, -0.02, 1], cat_ears: [0, 0.05, 0, 1], oni_horns: [0, 0.05, 0, 1], hachimaki: [0, 0.03, 0, 1.06], halo: [0, 0.06, 0, 1],
-};
 const skinTone = new THREE.Color(), hairTone = new THREE.Color(), tone = new THREE.Color();
 const at = new THREE.Vector3(), facing = new THREE.Matrix3();
 
@@ -65,7 +56,7 @@ export function spiritShape(agent: AgentView, files: readonly { role: Role; scen
   hairTone.r = hairTone.r * 0.94 + 0.012;
   hairTone.g = hairTone.g * 0.94 + 0.009;
   hairTone.b = hairTone.b * 0.94 + 0.012;
-  const cover = COVER[agent.head ?? ''] ?? Infinity;
+  const press = pressed(agent);
   const pieces: THREE.BufferGeometry[] = [];
   const cloth: THREE.BufferGeometry[] = [];
   const kept: SpiritShape['kept'] = [];
@@ -73,27 +64,25 @@ export function spiritShape(agent: AgentView, files: readonly { role: Role; scen
     scene.updateMatrixWorld(true);
     scene.traverse((node) => {
       if (!(node instanceof THREE.Mesh) || Array.isArray(node.material)) return;
-      if (role === 'hat' || role === 'accessory' || role === 'charm') {
+      if (role === 'charm') {
         const name = String(node.userData.name ?? node.name);
-        if (role === 'charm' && !/Ofuda/.test(name.replace('Testa Ofuda', ''))) return;
-        const matrix = node.matrixWorld.clone();
-        if (role === 'hat') {
-          const [x, y, z, size] = FIT[agent.head ?? ''] ?? [0, 0, 0, 1];
-          matrix.premultiply(new THREE.Matrix4().makeScale(size, size, size)).premultiply(new THREE.Matrix4().makeTranslation(HAT.x + x, HAT.y + y, HAT.z + z));
-        }
-        if (role === 'accessory') matrix.premultiply(new THREE.Matrix4().makeTranslation(PALM));
-        const bone: BoneName = role === 'accessory' ? 'foreR' : 'head';
+        if (!/Ofuda/.test(name.replace('Testa Ofuda', ''))) return;
+        const matrix = node.matrixWorld.clone(), bone: BoneName = 'head';
         if (canPaint(node.material) && node.geometry.hasAttribute('normal')) pieces.push(rigid(node.geometry, matrix, node.material, bone));
         else kept.push({ geometry: node.geometry.clone().applyMatrix4(matrix.premultiply(new THREE.Matrix4().makeTranslation(-BONES[bone][1], -BONES[bone][2], -BONES[bone][3]))), material: node.material, bone });
         return;
       }
-      const piece = sculpted(node.geometry, (node.material as THREE.Material).name, cover);
+      const piece = sculpted(node.geometry, (node.material as THREE.Material).name, press);
       pieces.push(piece);
       if (role === 'outfit') cloth.push(piece);
     });
   }
   // What was drawn in code for this body: hats, masks, things in the hand.
-  for (const { geometry, color, roughness = 1, metalness = 0, glow = '#000000', shine = 1, bone = 'head' } of wornParts(agent)) {
+  for (const { geometry, color, roughness = 1, metalness = 0, glow = '#000000', shine = 1, bone = 'head', glass } of wornParts(agent)) {
+    if (glass) {
+      kept.push({ geometry: geometry.translate(-BONES[bone][1], -BONES[bone][2], -BONES[bone][3]), material: glass, bone });
+      continue;
+    }
     pieces.push(rigid(geometry, new THREE.Matrix4(), new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive: glow, emissiveIntensity: shine, vertexColors: geometry.hasAttribute('color') }), bone));
     geometry.dispose();
   }
@@ -107,6 +96,7 @@ export function spiritShape(agent: AgentView, files: readonly { role: Role; scen
   return { geometry, kept };
 }
 
+const TAILS = new Set([BONE_NAMES.indexOf('tailL'), BONE_NAMES.indexOf('tailR')]);
 function blank(count: number) {
   return { position: new Float32Array(count * 3), normal: new Float32Array(count * 3), paint: new Float32Array(count * 4), mark: new Float32Array(count * 4), flow: new Float32Array(count * 4), skinIndex: new Uint8Array(count * 4), skinWeight: new Float32Array(count * 4) };
 }
@@ -120,7 +110,7 @@ function geometryOf(a: ReturnType<typeof blank>, index: ArrayLike<number>) {
 }
 
 /** A piece sculpted for this skeleton. */
-function sculpted(source: THREE.BufferGeometry, kindName: string, cover: number) {
+function sculpted(source: THREE.BufferGeometry, kindName: string, press: ReturnType<typeof pressed>) {
   const p = source.getAttribute('position'), n = source.getAttribute('normal'), c = source.getAttribute('color'), f = source.getAttribute('_flow');
   const j = source.getAttribute('skinIndex'), w = source.getAttribute('skinWeight');
   const kind = KIND[kindName as keyof typeof KIND] ?? KIND.cloth;
@@ -128,9 +118,9 @@ function sculpted(source: THREE.BufferGeometry, kindName: string, cover: number)
   const hair = kind === KIND.hair, skin = kind === KIND.skin || kind === KIND.face;
   const mul = hair ? hairTone : skin ? skinTone : null;
   for (let i = 0; i < p.count; i++) {
-    let y = p.getY(i) / 8192;
-    if (hair && y > cover - 0.06) y = cover - 0.06 + (y - cover + 0.06) * 0.12;
-    a.position.set([p.getX(i) / 8192, y, p.getZ(i) / 8192], i * 3);
+    const at: [number, number, number] = [p.getX(i) / 8192, p.getY(i) / 8192, p.getZ(i) / 8192];
+    // Tails tied at the sides stay out of the hat.
+    a.position.set(hair && press && !TAILS.has(j.getX(i)) ? press(at) : at, i * 3);
     a.normal.set([n.getX(i), n.getY(i), n.getZ(i)], i * 3);
     // Tones of hair and skin are stored halved, so they can go above one.
     const k = mul ? 2 : 1;
