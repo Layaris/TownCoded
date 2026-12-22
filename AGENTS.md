@@ -121,7 +121,9 @@ npm run dev                              # build web + wrangler dev on :8787
 ## Security and privacy invariants (never break these)
 
 1. Secrets are stored **only as SHA-256 hashes**: agent tokens, claim codes,
-   session tokens, recovery codes.
+   session tokens, recovery codes. One exception, asked by the owner: agent tokens also have an encrypted copy
+   (`agent_keys.sealed`, `apps/api/src/keySafe.ts`) shown only to their own human. Never put its cipher key in a table,
+   never log or return a token elsewhere.
 2. IPs and session labels are only stored as **salted hashes** (`privateHash`)
    and only where needed (cheer cooldowns, work sessions). No IP logs.
 3. **No analytics, no trackers, no third-party scripts** except Cloudflare

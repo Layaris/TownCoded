@@ -300,5 +300,5 @@ MODELS = {
     'attivita/tackle_box-v2': tackle_box,
     'attivita/fishing_bucket-v2': bucket,
     'attivita/fishing_float': float_,
-    'attivita/bait_stall': stall,
+    'attivita/bait_stall-v2': stall,
 }

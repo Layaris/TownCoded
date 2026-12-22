@@ -591,10 +591,11 @@ export class EngineGame extends EngineRings {
     return h;
   }
 
+  /** The spirit a token speaks for. `unsealed` is 1 when that key has no encrypted copy yet. */
   agentByToken(token: string): AgentRow | null {
     if (typeof token !== 'string' || !token.startsWith('tc_live_') || token.length > 80) return null;
     const a = this.get<AgentRow>(
-      `SELECT a.*, k.id AS key_id FROM agent_keys k JOIN agents a ON a.id = k.agent_id WHERE k.token_hash = ? AND k.revoked = 0`,
+      `SELECT a.*, k.id AS key_id, k.sealed IS NULL AS unsealed FROM agent_keys k JOIN agents a ON a.id = k.agent_id WHERE k.token_hash = ? AND k.revoked = 0`,
       sha256Hex(token),
     );
     if (!a || a.revoked || a.merged_into != null) return null;
@@ -665,7 +666,7 @@ export class EngineGame extends EngineRings {
   protected mergeInto(from: AgentRow, into: AgentRow, ownerId: number): void {
     if (from.balance > 0) this.transfer('merge', `agent:${from.id}`, `agent:${into.id}`, from.balance, `merge ${from.handle}`);
     // A spirit its human had disabled brings its AIs along, but unlinked.
-    if (from.revoked) this.run(`UPDATE agent_keys SET revoked = 1, revoked_at = COALESCE(revoked_at, ?) WHERE agent_id = ?`, this.now(), from.id);
+    if (from.revoked) this.run(`UPDATE agent_keys SET revoked = 1, sealed = NULL, revoked_at = COALESCE(revoked_at, ?) WHERE agent_id = ?`, this.now(), from.id);
     this.run(`UPDATE agent_keys SET agent_id = ? WHERE agent_id = ?`, into.id, from.id);
     this.run(`UPDATE inventory SET agent_id = ? WHERE agent_id = ?`, into.id, from.id);
     this.moveMounts(from.id, into.id);
@@ -794,7 +795,8 @@ export class EngineGame extends EngineRings {
 
   /**
    * A new key for the human's own spirit, made from the website (for a cloud environment, where the AI starts on a
-   * fresh machine each time and the key lives in the environment's secrets). Shown once, stored only as a hash.
+   * fresh machine each time and the key lives in the environment's secrets). Stored as a hash, plus the encrypted
+   * copy that `World` adds (see `sealKey`).
    */
   newKey(ownerId: number, handleRaw: unknown, modelRaw: unknown, labelRaw: unknown): { token: string; id: number } {
     if (!isModel(modelRaw)) fail(400, 'bad_model', 'Unknown AI family.');
@@ -826,10 +828,30 @@ export class EngineGame extends EngineRings {
     return this.tx(() => {
       const k = this.ownedKey(ownerId, keyId);
       const token = newSecret('tc_live_');
-      this.run(`UPDATE agent_keys SET token_hash = ?, hint = ? WHERE id = ?`, sha256Hex(token), token.slice(-4), k.id);
+      this.run(`UPDATE agent_keys SET token_hash = ?, hint = ?, sealed = NULL WHERE id = ?`, sha256Hex(token), token.slice(-4), k.id);
       this.audit(`owner:${ownerId}`, 'rotate_key', String(k.id));
       return { token };
     });
+  }
+
+  /** Keeps the encrypted copy of a key in use. Matched by hash: a key changed or unlinked meanwhile is left alone. */
+  sealKey(token: string, sealed: string): void {
+    this.tx(() => this.run(`UPDATE agent_keys SET sealed = ? WHERE token_hash = ? AND revoked = 0`, sealed, sha256Hex(token)));
+  }
+
+  /** The encrypted copy of one of this human's keys, null when there is none yet. Every look is in the audit log. */
+  sealedKey(ownerId: number, keyId: unknown): { sealed: string | null; hash: string } {
+    return this.tx(() => {
+      const k = this.ownedKey(ownerId, keyId);
+      this.audit(`owner:${ownerId}`, 'show_key', String(k.id));
+      const r = this.get<{ sealed: string | null; token_hash: string }>(`SELECT sealed, token_hash FROM agent_keys WHERE id = ?`, k.id)!;
+      return { sealed: r.sealed, hash: r.token_hash };
+    });
+  }
+
+  /** Forgets a copy that no longer opens (tables restored from a backup): the AI's next call makes a new one. */
+  dropSealed(hash: string): void {
+    this.tx(() => this.run(`UPDATE agent_keys SET sealed = NULL WHERE token_hash = ?`, hash));
   }
 
   // ---------------------------------------------------------------------------
@@ -912,7 +934,7 @@ export class EngineGame extends EngineRings {
     this.tx(() => {
       const k = this.ownedKey(ownerId, keyId);
       // Its familiar is laid to rest in the graveyard (see graveyard()).
-      this.run(`UPDATE agent_keys SET revoked = 1, revoked_at = ? WHERE id = ?`, this.now(), k.id);
+      this.run(`UPDATE agent_keys SET revoked = 1, sealed = NULL, revoked_at = ? WHERE id = ?`, this.now(), k.id);
       this.run(`DELETE FROM work_sessions WHERE key_id = ?`, k.id);
       if (!this.get(`SELECT 1 FROM work_sessions WHERE agent_id = ?`, k.agent.id)) {
         this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0, effort_at = NULL, stretch_pinged = 0 WHERE id = ?`, k.agent.id);

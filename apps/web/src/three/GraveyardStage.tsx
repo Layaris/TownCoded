@@ -3,6 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { Html, OrbitControls, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { familiarFor, familiarStage, type TombView } from '@towncoded/shared';
+import { FarDetail } from './FarDetail';
 import { decorParts, familiarParts, tombParts, treeParts } from './models';
 import { paintMaterial, paintParts } from './painted';
 import { glowTexture, seeded } from './voxel';
@@ -46,6 +47,7 @@ export function GraveyardStage({
   return (
     <Canvas shadows dpr={[1, 1.75]} camera={{ fov: 36, position: [0, 4.4 + Math.min(rows, 6) * 0.5, camZ] }} onCreated={({ camera }) => camera.lookAt(0, 0.5, -depth / 2 + 0.6)}>
       <Suspense fallback={null}>
+        <FarDetail />
         <primitive object={nightSky()} attach="background" />
         <fog attach="fog" args={['#8f8cc0', camZ + depth + 3, camZ + depth + 34]} />
         {/* A clear full moon: the stones must be readable, only the sky says it is night. */}

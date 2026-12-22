@@ -84,4 +84,4 @@ def tomb(name):
     return m
 
 
-MODELS = {'ambiente/familiar_tomb': tomb}
+MODELS = {'ambiente/familiar_tomb-v2': tomb}

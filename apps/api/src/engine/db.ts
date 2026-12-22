@@ -1136,6 +1136,8 @@ export const MIGRATIONS: string[][] = [
     `CREATE TABLE statues (month TEXT PRIMARY KEY, agent_id INTEGER NOT NULL, points INTEGER NOT NULL, look TEXT NOT NULL) WITHOUT ROWID`,
     `INSERT INTO isle_months SELECT '2026-12', agent_id, SUM(points), SUM(wins), MAX(at) FROM isle_scores GROUP BY agent_id`,
   ],
+  // 73: the key of each linked AI, encrypted (AES-GCM), so its human can see it again. Its cipher key is not in any table.
+  [`ALTER TABLE agent_keys ADD COLUMN sealed TEXT`],
 ];
 
 export function migrate(storage: Storage): void {

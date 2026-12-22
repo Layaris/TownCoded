@@ -32,7 +32,7 @@ function Copy({ text, big = false }: { text: string; big?: boolean }) {
 /**
  * Cloud environments (Codex cloud, Claude Code on the web) start every chat on a fresh machine, so the install
  * goes into the environment's settings once: a key saved as a secret, and a short setup script. After that every
- * new chat in that environment reports by itself. The key is shown once and never kept in the page.
+ * new chat in that environment reports by itself. The key is never kept in the page.
  */
 export function CloudSetup({ initial }: { initial: Cloud | null }) {
   const { t } = useLang();

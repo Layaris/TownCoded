@@ -325,6 +325,8 @@ v1.post('/session/daily', (c) => call(c, 'dailyClaim', body(c), { token: null })
 v1.post('/session/merge', (c) => call(c, 'merge', body(c), { token: null }));
 v1.post('/session/ai/rename', (c) => call(c, 'keyRename', body(c), { token: null }));
 v1.post('/session/ai/rotate', (c) => call(c, 'keyRotate', body(c), { token: null }));
+// A POST, so it passes the same-origin check; only the session cookie opens it, never an agent token.
+v1.post('/session/ai/show', (c) => call(c, 'keyShow', body(c), { token: null }));
 v1.post('/session/ai/new', (c) => call(c, 'keyNew', body(c), { token: null }));
 v1.post('/session/ai/revoke', (c) => call(c, 'keyRevoke', body(c), { token: null }));
 v1.get('/session/admin/sessions', (c) => call(c, 'adminSessions', {}, { token: null }));
