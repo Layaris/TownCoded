@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FightMessage, GameMessage, GhostMessage, IndoorsMessage, SplatMessage, TogetherMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
 import { api } from './api';
+import { previewRings } from './previewRings';
 import { forgetFights, hearFight } from './three/fights';
 import { forgetGame, hearGame, hearGhost, hearSplat, hearToss } from './three/playground';
 import { forgetIndoors, hearIndoors, hearWalk } from './three/indoors';
@@ -38,7 +39,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       if (closed || snap.now < lastNow) return;
       lastNow = snap.now;
       gotSnapshot = true;
-      setWorld(snap);
+      setWorld(previewRings(snap));
       setClockOffset(snap.now - Date.now());
     };
 

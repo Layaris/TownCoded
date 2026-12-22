@@ -394,6 +394,7 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
         residents={residents}
         ascension={world.island.ascension ?? 0}
         rings={world.island.rings ?? 0}
+        ringThemes={world.island.ringThemes}
         plots={world.plots}
         completed={world.island.completed}
         work={world.island.work}
@@ -484,7 +485,7 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
         radius={mapPlot ? 2.39 : 1.38} night={night} />}
       {full && <FightFx />}
       {full && <PlaygroundFx rings={world.island.rings ?? 0} toss={tossOf(season, snowy)} snowy={snowy} night={night} />}
-      {full && <Prints night={night} snowy={snowy} />}
+      {full && <Prints night={night} snowy={snowy} themes={world.island.ringThemes} />}
       {full && <SkyCourse island={world.island.id} walking={!!walk} snowy={snowy} night={night} lite={lightweight} />}
       {full && <TogetherFx plots={world.plots} />}
       {skyView ? <SkyRig view={skyView} world={world} lightweight={lightweight} /> : walk ? <WalkRig world={world} walk={walk} /> : watch ? <WatchRig world={world} handles={watch} /> : <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} houseSlot={houseSlot} tallHouse={tallHouse}

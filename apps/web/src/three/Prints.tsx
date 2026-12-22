@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import type { RingTheme } from '@towncoded/shared';
+import { islandReach } from './layout';
 
 /**
  * What a walk leaves behind: prints in the snow, petals after straw sandals, small flames after thunder clogs, and the
@@ -88,7 +90,10 @@ export function leavePrint(kind: PrintKind, x: number, y: number, z: number, yaw
 /** Shoes that leave a trail of their own. In the snow everybody leaves footprints. */
 const TRAIL: Readonly<Record<string, PrintKind>> = { waraji_wind: 'petals', geta_thunder: 'flame' };
 let white = false;
-export const trailOf = (shoes: string | null | undefined): PrintKind | null => TRAIL[shoes ?? ''] ?? (white ? 'snow' : null);
+/** Rings of land with the theme of snow: always white. */
+let whiteRings: [from: number, to: number][] = [];
+const inSnow = (x: number, z: number) => white || whiteRings.some(([from, to]) => Math.hypot(x, z) > from && Math.hypot(x, z) < to);
+export const trailOf = (shoes: string | null | undefined, x: number, z: number): PrintKind | null => TRAIL[shoes ?? ''] ?? (inSnow(x, z) ? 'snow' : null);
 
 const TAU = Math.PI * 2;
 function atlas(): THREE.CanvasTexture {
@@ -273,8 +278,9 @@ const fragment = /* glsl */ `
   }`;
 
 /** `night`: snow and petals get darker, not quite as much as the ground. */
-export function Prints({ night, snowy }: { night: number; snowy: boolean }) {
+export function Prints({ night, snowy, themes = [] }: { night: number; snowy: boolean; themes?: (RingTheme | null)[] }) {
   white = snowy;
+  whiteRings = themes.flatMap((theme, ring) => (theme === 'snow' ? [[islandReach(ring), islandReach(ring + 1)] as [number, number]] : []));
   const mesh = useMemo(() => {
     const quad = new THREE.PlaneGeometry(1, 1);
     const g = new THREE.InstancedBufferGeometry();

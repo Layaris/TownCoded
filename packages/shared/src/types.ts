@@ -141,6 +141,9 @@ export interface IslandView {
   plotsTaken: number;
   /** Rings of land added around the island (0 to 2) and the plots it holds now. */
   rings?: number;
+  /** The character of each ring (null: born before the votes) and the vote for the next one (null: no more rings). */
+  ringThemes?: (import('./ringThemes.js').RingTheme | null)[];
+  ringVote?: import('./ringThemes.js').RingVote | null;
   capacity?: number;
   foundedAt: number;
   founder: string | null;
