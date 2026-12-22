@@ -412,15 +412,6 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         legL.current.rotation.x = .2 + Math.sin(t * 5) * .12;
         legR.current.rotation.x = .2 - Math.sin(t * 5) * .12;
       }
-      if (walk.hook) {
-        // Hanging from the rope: one arm up to it, the body stretched behind.
-        b.rotation.x = .5;
-        armR.current.rotation.x = -3.3;
-        armL.current.rotation.x = -.7;
-        armL.current.rotation.z = -.5;
-        legL.current.rotation.x = .35 + Math.sin(t * 9) * .1;
-        legR.current.rotation.x = .6 - Math.sin(t * 9) * .1;
-      }
       if (walk.glide) {
         b.rotation.z = Math.sin(t * 2.4) * .07;
         armL.current.rotation.x = -.5;

@@ -2,11 +2,11 @@ import { RULES } from './rules.js';
 import { packPoint } from './skyway.js';
 
 /**
- * Courses built by the players on foot: a start on the grass, then rings to fly through in order, with platforms,
- * mushrooms and lanterns to hook on the way. No names and no words in them: only kinds and places. The page draws and
+ * Courses built by the players on foot: a start on the grass, then rings to fly through in order, with platforms and
+ * mushrooms on the way. No names and no words in them: only kinds and places. The page draws and
  * plays them, the server checks with the same functions that a course is allowed and that a run really goes through it.
  */
-export const PIECES = ['ring', 'stone', 'swing', 'crumble', 'spring', 'hook'] as const;
+export const PIECES = ['ring', 'stone', 'swing', 'crumble', 'spring'] as const;
 export type PieceKind = (typeof PIECES)[number] | 'start';
 export interface Piece {
   kind: PieceKind;
@@ -16,7 +16,7 @@ export interface Piece {
   z: number;
 }
 
-const LETTERS: Record<PieceKind, string> = { start: 'a', ring: 'r', stone: 's', swing: 'w', crumble: 'c', spring: 'm', hook: 'h' };
+const LETTERS: Record<PieceKind, string> = { start: 'a', ring: 'r', stone: 's', swing: 'w', crumble: 'c', spring: 'm' };
 const KINDS = new Map(Object.entries(LETTERS).map(([kind, letter]) => [letter, kind as PieceKind]));
 const SHIFT = 648;
 const tenth = (n: number) => Math.round(n * 10) / 10;
@@ -66,11 +66,10 @@ export function validRun(pieces: readonly Piece[], ms: unknown, trace: unknown):
   const way = readWay(trace);
   const start = pieces[0]!;
   if (!way.length || Math.hypot(way[0]!.x - start.x, way[0]!.z - start.z) > r.pad + 1.5 || way[0]!.y > 1.5) return false;
-  // How far a spirit goes between two samples, with room for a slow frame: the pull of a hook is the fastest thing there is.
+  // How far a spirit goes between two samples, with room for a slow frame.
   const t = r.sampleMs / 1000;
-  const roped = pieces.some((p) => p.kind === 'hook');
-  const wide = (roped ? RULES.hook.speed * 1.4 : RULES.stroll.speed * 1.7) * t + 0.4;
-  const up = (roped ? RULES.hook.speed * 1.4 : Math.sqrt(34 * Math.max(RULES.sky.lift.held, RULES.sky.spring.held)) * 1.2) * t + 0.4;
+  const wide = RULES.stroll.speed * 1.7 * t + 0.4;
+  const up = Math.sqrt(34 * Math.max(RULES.sky.lift.held, RULES.sky.spring.held)) * 1.2 * t + 0.4;
   const rings = ringsOf(pieces);
   let next = 0, backs = 0;
   for (let i = 0; i < way.length; i++) {
@@ -83,8 +82,8 @@ export function validRun(pieces: readonly Piece[], ms: unknown, trace: unknown):
     for (let k = 1; k <= steps && next < rings.length; k++) {
       const f = k / steps;
       const on = q && !jumped ? { x: q.x + (p.x - q.x) * f, y: q.y + (p.y - q.y) * f, z: q.z + (p.z - q.z) * f } : p;
-      // Curves are cut by the samples: more room for a fast rope.
-      if (inRing(on, rings[next]!, roped ? 1.1 : 0.7)) next++;
+      // Curves are cut by the samples.
+      if (inRing(on, rings[next]!, 0.7)) next++;
     }
   }
   return next === rings.length;

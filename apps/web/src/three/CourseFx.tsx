@@ -6,7 +6,7 @@ import { RULES, type PieceKind } from '@towncoded/shared';
 import { fit, Steps } from './SkyCourse';
 import { WIDE, useCourse, useCourses, type CoursePlay } from './courses';
 import { beam, flatRing, paint, pillarMaterial, thinRing, useOwn } from './fightShapes';
-import { flagModel, holdModel, isleMaterial } from './isleShapes';
+import { flagModel, isleMaterial } from './isleShapes';
 import { mapMarks } from './mapMarks';
 import { live, sunk } from './sky';
 import { CAP, cloudStep, mushroom, plankStep, stoneStep } from './skyShapes';
@@ -55,7 +55,7 @@ function Flags({ hidden }: { hidden: boolean }) {
 
 function Pieces({ play, snowy, lite }: { play: CoursePlay; snowy: boolean; lite: boolean }) {
   const { world } = play;
-  const { sky, pieces, rings, holds } = world;
+  const { sky, pieces, rings } = world;
   const start = pieces[0];
   const building = play.mode === 'build';
   const ids = useMemo(() => {
@@ -63,7 +63,6 @@ function Pieces({ play, snowy, lite }: { play: CoursePlay; snowy: boolean; lite:
     return { stone: of('stone'), swing: of('swing'), crumble: of('crumble'), spring: of('spring') };
   }, [sky]);
   const hoops = useRef<THREE.InstancedMesh>(null);
-  const lamps = useRef<THREE.InstancedMesh>(null);
   const sign = useRef<THREE.Group>(null);
   const taken = useRef<number[]>([]);
   const m = useOwn(() => ({ hoop: paint('#ffffff', 0.96), beam: pillarMaterial('#ffc65c', '#fff3cf'), pad: paint('#ffdf9a', 0.8) }));
@@ -107,14 +106,6 @@ function Pieces({ play, snowy, lite }: { play: CoursePlay; snowy: boolean; lite:
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
-    holds.forEach((h, i) => {
-      pose.position.set(h.x, h.y, h.z);
-      pose.rotation.set(Math.sin(now / 900 + i) * 0.05, i, Math.sin(now / 700 + i * 2) * 0.06);
-      pose.scale.setScalar(1);
-      pose.updateMatrix();
-      lamps.current?.setMatrixAt(i, pose.matrix);
-    });
-    if (lamps.current) lamps.current.instanceMatrix.needsUpdate = true;
     const g = sign.current, goal = building ? null : rings[run.next];
     if (g) {
       g.visible = !!goal && run.phase !== 'done';
@@ -127,7 +118,6 @@ function Pieces({ play, snowy, lite }: { play: CoursePlay; snowy: boolean; lite:
     <group name={building ? 'Course being built' : 'Course being run'}>
       {start && <mesh geometry={flagModel()} material={isleMaterial()} position={[start.x, 0, start.z]} rotation-y={rings[0] ? Math.atan2(rings[0].x - start.x, rings[0].z - start.z) : 0} castShadow receiveShadow raycast={none} dispose={null} />}
       {rings.length > 0 && <instancedMesh key={`r${rings.length}`} ref={hoops} args={[hoop, m.hoop, rings.length]} frustumCulled={false} renderOrder={5} raycast={none} dispose={null} />}
-      {holds.length > 0 && <instancedMesh key={`h${holds.length}`} ref={lamps} args={[holdModel(), isleMaterial(), holds.length]} frustumCulled={false} raycast={none} dispose={null} />}
       <Steps sky={sky} ids={ids.stone} geometry={stoneStep(snowy)} />
       <Steps sky={sky} ids={ids.swing} geometry={cloudStep()} />
       <Steps sky={sky} ids={ids.spring} geometry={mushroom(snowy)} move={(o, i) => {
@@ -156,7 +146,7 @@ function Pieces({ play, snowy, lite }: { play: CoursePlay; snowy: boolean; lite:
 }
 
 const shape = (kind: PieceKind, snowy: boolean) =>
-  kind === 'ring' ? hoop : kind === 'hook' ? holdModel() : kind === 'start' ? flagModel() : kind === 'swing' ? cloudStep() : kind === 'crumble' ? plankStep() : kind === 'spring' ? mushroom(snowy) : stoneStep(snowy);
+  kind === 'ring' ? hoop : kind === 'start' ? flagModel() : kind === 'swing' ? cloudStep() : kind === 'crumble' ? plankStep() : kind === 'spring' ? mushroom(snowy) : stoneStep(snowy);
 
 /** The piece that would go down now, breathing, with a line to the grass under it; and a mark on the one that would go away. */
 function InHand({ play, snowy }: { play: CoursePlay; snowy: boolean }) {

@@ -26,6 +26,5 @@
   .course-hands, .walk-hud:not(:has(.course-bar)) .course-hands { left:auto; right:max(14px,env(safe-area-inset-right)); bottom:calc(max(20px,env(safe-area-inset-bottom)) + 176px); transform:none; flex-direction:column; align-items:stretch; }
   .walk-hud:has(.course-hands) .walk-hint { bottom:auto; top:calc(max(12px,env(safe-area-inset-top)) + 138px); }
   .walk-hud .walk-time[data-course] { top:calc(max(12px,env(safe-area-inset-top)) + 54px); }
-  .walk-hud:not(:has(.course-bar)) .course-hands { bottom:calc(max(20px,env(safe-area-inset-bottom)) + 236px); }
 }
 @media (max-width:480px) { .isle-panel .isle-tabs { gap:4px; } .walk-hud .isle-panel .isle-tabs button { padding-inline:6px; font-size:12.5px; } }

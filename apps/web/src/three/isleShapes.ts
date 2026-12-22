@@ -230,16 +230,6 @@ const bombBits = (): Bit[] => [
     { g: rod(0.028, 0.028, 0.03, 12), c: red, glow: 0.2, at: [0, 0.02, s * 0.366], turn: [PI / 2, 0, 0] },
   ]),
 ];
-/** A paper lantern with an iron hook over it, hanging in the sky: the middle of the hook is at y = 0. */
-const holdBits = (): Bit[] => [
-  { g: ring(0.2, 0.045, TAU, 26), c: '#ffd782', low: '#c79243', glow: 0.35 },
-  { g: rod(0.03, 0.03, 0.16, 8), c: '#59616b', low: '#363c45', at: [0, -0.27, 0] },
-  { g: turned([[0, -0.34], [0.17, -0.36], [0.27, -0.46], [0.31, -0.62], [0.27, -0.78], [0.17, -0.88], [0, -0.9]], 24), c: '#ff8a5c', low: '#e0483b', glow: 0.55 },
-  ...[-0.44, -0.62, -0.8].map((y): Bit => ({ g: ring(y === -0.62 ? 0.312 : 0.262, 0.012, TAU, 26), c: '#b5322d', turn: [PI / 2, 0, 0], at: [0, y, 0] })),
-  { g: rod(0.18, 0.18, 0.05, 20), c: '#3a2a35', at: [0, -0.36, 0] },
-  { g: rod(0.18, 0.18, 0.05, 20), c: '#3a2a35', at: [0, -0.89, 0] },
-  { g: rod(0.02, 0.05, 0.26, 8), c: gold, low: deep, at: [0, -1.04, 0] },
-];
 /** The start of a player's course: a round stone on the grass, a pole and a pennant. */
 const flagBits = (): Bit[] => [
   { g: rod(1.18, 1.26, 0.07, 34), c: '#d9d3c3', low: '#a89f8c', at: [0, 0.03, 0] },
@@ -252,13 +242,6 @@ const flagBits = (): Bit[] => [
     s.quadraticCurveTo(0.5, -0.5, 0, -0.68);
   }, 0.03), c: '#e9564a', low: '#c23a3f', glow: 0.18, at: [0.04, 2.42, -1.03] },
   { g: ring(0.13, 0.035, TAU, 20), c: '#fff6dc', glow: 0.3, at: [0.36, 2.09, -0.99] },
-];
-/** The iron claw of the grappling hook: three teeth, the rope comes from below. */
-const clawBits = (): Bit[] => [
-  { g: rod(0.035, 0.05, 0.2, 10), c: '#59616b', low: '#363c45', at: [0, -0.06, 0] },
-  { g: ring(0.055, 0.018), c: '#aab3bd', low: '#6d7680', at: [0, -0.2, 0] },
-  { g: ball(0.062, 12, 9), c: '#d8453b', low: '#97322f', at: [0, 0.05, 0] },
-  ...[0, 1, 2].map((i): Bit => ({ g: pipe([[0, 0.03, 0], [0.09, 0.15, 0], [0.21, 0.12, 0], [0.25, -0.02, 0]], 0.026, 7), c: '#c3ccd5', low: '#77808b', turn: [0, (i * TAU) / 3, 0] })),
 ];
 const kingFlag = (y: number, tall = 1.9): Bit[] => [
   { g: rod(0.035, 0.045, tall, 10), c: '#8b5a3c', low: '#6f452e', at: [0, y + tall / 2, 0] },
@@ -618,8 +601,6 @@ export const shapeModel = (shape: Shape) => keep(`shape:${shape}`, shapes[shape]
 export const hillMesh = (r: number, snowy: boolean) => keep(`hill:${r}:${snowy}`, () => hillModel(r, snowy));
 export const ghostModel = () => keep('ghost', ghostBits);
 export const bombModel = () => keep('bomb', bombBits);
-export const clawModel = () => keep('claw', clawBits);
-export const holdModel = () => keep('hold', holdBits);
 export const flagModel = () => keep('flag', flagBits);
 export const oniModel = () => keep('oni', oniMask);
 export const crownModel = () => keep('crown', crownBits);

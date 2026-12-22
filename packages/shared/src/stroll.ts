@@ -122,9 +122,9 @@ export function validLap(gates: Gate[], ms: unknown, trace: unknown, pace = 1): 
 }
 
 /** x, z, height and heading, in hundredths; a last number (STROLL_MOVE) when the spirit does something special. */
-export const STROLL_MOVE = { crouch: 1, slide: 2, cloud: 3, glide: 4, flap: 5, wind: 6, hook: 10 } as const;
+export const STROLL_MOVE = { crouch: 1, slide: 2, cloud: 3, glide: 4, flap: 5, wind: 6 } as const;
 /** Values 7 to 9 are kept for the mounts. */
-const LAST_MOVE = 10;
+const LAST_MOVE = 9;
 export type StrollStep = [number, number, number, number, number?];
 
 /** One position sent by a walking page. Null when it is not one. */

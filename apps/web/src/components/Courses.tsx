@@ -11,8 +11,8 @@ import { askConfirm } from './ConfirmHost';
 import './courses.css';
 
 const R = RULES.courses;
-const KINDS: PieceKind[] = ['ring', 'stone', 'swing', 'crumble', 'spring', 'hook', 'start'];
-const ICON: Record<PieceKind, string> = { ring: '⭕', stone: '🪨', swing: '☁️', crumble: '🪵', spring: '🍄', hook: '🏮', start: '🚩' };
+const KINDS: PieceKind[] = ['ring', 'stone', 'swing', 'crumble', 'spring', 'start'];
+const ICON: Record<PieceKind, string> = { ring: '⭕', stone: '🪨', swing: '☁️', crumble: '🪵', spring: '🍄', start: '🚩' };
 const act = <T,>(handle: string, body: Record<string, unknown>) => api.post<T>('/session/act', { action: 'course', handle, ...body });
 
 function useWhy() {
@@ -115,7 +115,7 @@ export function courseKey(code: string, repeat: boolean, ground: (x: number, z: 
   const p = course.play;
   if (!p) return false;
   if (p.mode === 'build') {
-    const n = /^Digit([1-7])$/.exec(code)?.[1];
+    const n = /^Digit([1-6])$/.exec(code)?.[1];
     if (n) pick(KINDS[Number(n) - 1]!);
     else if (code === 'KeyE') !repeat && put(ground, say);
     else if (code === 'KeyQ') !repeat && takeAway() && skySound('take');

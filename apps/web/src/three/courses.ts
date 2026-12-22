@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react';
 import { RULES, inRing, packPoint, readWay, ringsOf, type CourseCard, type CourseView, type Piece, type PieceKind, type Step } from '@towncoded/shared';
-import type { Anchor } from './grapple';
 import { live, type SkyWorld } from './sky';
 import type { Body, Floor, Solid } from './walkGround';
 
@@ -12,15 +11,14 @@ import type { Body, Floor, Solid } from './walkGround';
 const R = RULES.courses;
 /** How wide each platform is. */
 export const WIDE: Partial<Record<PieceKind, number>> = { stone: 0.95, swing: 0.9, crumble: 0.85, spring: 0.85 };
-/** Where a piece goes, from the feet of who builds: a ring around the body, a lantern over the head. */
-const LIFT: Partial<Record<PieceKind, number>> = { ring: 0.9, hook: 2.2 };
+/** Where a piece goes, from the feet of who builds: a ring around the body. */
+const LIFT: Partial<Record<PieceKind, number>> = { ring: 0.9 };
 /** How far in front of who builds. */
 const AHEAD = 2.6;
 
 export interface CourseWorld {
   pieces: Piece[];
   rings: Piece[];
-  holds: Anchor[];
   sky: SkyWorld;
 }
 
@@ -36,7 +34,6 @@ export function courseWorld(pieces: Piece[], island: number, ground: SkyWorld | 
   return {
     pieces,
     rings: ringsOf(pieces),
-    holds: pieces.flatMap((p, id) => (p.kind === 'hook' ? [{ x: p.x, y: p.y, z: p.z, id }] : [])),
     sky: { island, week: 0, course: steps, springs: [], winds: [], floors, touched: [], bounced: [], clear: floors.map(() => 1), rock: NOWHERE },
   };
 }
@@ -138,7 +135,7 @@ export function draft(): Piece[] | null {
 export function aimPiece(p: CoursePlay, b: { x: number; y: number; z: number }, yaw: number) {
   const { kind, world } = p;
   const start = kind === 'start';
-  const y = start ? 0 : Math.max(kind === 'ring' ? 0.9 : kind === 'hook' ? 2 : 0.4, b.y + (LIFT[kind] ?? 0));
+  const y = start ? 0 : Math.max(kind === 'ring' ? 0.9 : 0.4, b.y + (LIFT[kind] ?? 0));
   const at = { x: b.x - Math.sin(yaw) * AHEAD, z: b.z - Math.cos(yaw) * AHEAD };
   p.cursor = { kind, x: cut(at.x), y: cut(Math.min(R.high + 2, y)), z: cut(at.z) };
   let near = -1, least = 2.2;
@@ -234,7 +231,7 @@ export function followCourse(p: CoursePlay, b: Body, now: number): CourseEvent {
 }
 export function comeBack(p: CoursePlay, b: Body): CourseEvent {
   if (p.run.phase !== 'go') return null;
-  Object.assign(b, { ...p.run.back, vx: 0, vy: 0, vz: 0, grounded: false, on: null, wind: null, hook: null, hurt: 0, slide: 0 });
+  Object.assign(b, { ...p.run.back, vx: 0, vy: 0, vz: 0, grounded: false, on: null, wind: null, hurt: 0, slide: 0 });
   b.y += 0.4;
   return 'back';
 }

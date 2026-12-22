@@ -77,11 +77,6 @@ export const RULES = {
     tokens: { finish: 3, silver: 3, gold: 4 },
   },
   /**
-   * The grappling hook: how far a hold can be (and how near, on the ground), how much in front of the view (radians), the
-   * flight of the claw (seconds), the pull (tiles a second), how high over the hold it brings, the throw (ahead, up).
-   */
-  hook: { reach: 12, near: 2, aim: 0.62, claw: 0.13, speed: 14, over: 1, throw: [9, 8.4], restMs: 180 },
-  /**
    * Courses built by the players: how many pieces besides the start, how many rings (least, most), how high one can build
    * and how far past the shore, the size of a ring and of the start. Tokens (inside the daily cap): to who finishes one for
    * the first time, to who beats the time of the builder, to the builder for each new spirit that finishes it.

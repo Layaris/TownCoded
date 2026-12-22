@@ -28,13 +28,10 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   ranking. (3) `three/Master.tsx`, `masterShapes.ts` (tengu and mat in code), `components/Practice.tsx`; the master has a handle `~tengu-…` (`isMaster()`), never a
   row in the database. Not on the trial island, which has no server. (4) Tests: `allenamento.test.ts`, worker `api.test.ts`. Levels tuned with
   simulated duels only (a player who mashes keys always beats Easy, a good one wins about one in four against Legend) and never tried by real people.
-- **Grappling hook and firework bomb** (2026-12-22, owner's request). No migration. (1) Hook: `apps/web/src/three/grapple.ts` (what can be hooked:
-  `anchorsOf()` takes every solid with a roof, the trees, the boughs of the great tree and the great torii; `reel()` is the pull, called by `advance()`),
-  `GrappleFx.tsx` (ring on the hold, ropes, claw), key X, `.walk-hook` on touch screens, Y on the controller. Numbers in `RULES.hook`. It only
-  works where `sky` is passed to `advance()`, so never in runs, duels, games and the sky course. The page of a player says only "on the rope" (`STROLL_MOVE.hook`):
-  the others guess the hold. (2) Bomb: kind `bomb` of `IsleGame` (`light()`, `burn()`), numbers in `RULES.isle.bomb`. The fuse never leaves the server: pages get
-  `heat` 0 to 3. The shell and the claw are in `isleShapes.ts`, the firework is `Bloom` in `PlaygroundFx.tsx`. Free for everybody and lives by number of
-  players are our choices. Tried with bots, never by real people. Tests: `isle.test.ts`, `apps/web/test/hook.test.ts`.
+- **Firework bomb** (2026-12-22, owner's request). No migration. Kind `bomb` of `IsleGame` (`light()`, `burn()`), numbers in `RULES.isle.bomb`. The fuse never
+  leaves the server: pages get `heat` 0 to 3. The shell is in `isleShapes.ts`, the firework is `Bloom` in `PlaygroundFx.tsx`. Lives by number of players are our
+  choice. Tried with bots, never by real people. Tests: `isle.test.ts`. The grappling hook that came with it (PR #100) was removed the same day: the
+  owner did not like it. It cost nothing, so nobody lost Ki or tokens.
 - **Fishing on foot, hidden treasure, the pet that follows, voices of the pets** (2026-12-22, owner's request, second group of "isola viva").
   **Migration 69** (next free: 70): `owners.baits`, `owners.follow_pet`, `owners.treasure_day`, table `live_catches`. (1) Fishing: `packages/shared/src/angling.ts`
   (ten fish of its own, where to stand, words `{"f":"cast|pull|in"}` on the walking socket), `apps/api/src/angling.ts` (the lines in the water, in
