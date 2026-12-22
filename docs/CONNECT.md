@@ -60,8 +60,8 @@ Send `{"status":"end"}` when the job finishes.
 ## Managing your spirits
 
 Open `/me`: nickname, look (free when claiming, 50 Ki later), shop, stats,
-and **🤖 Linked AIs**: name each AI, give it a new key (the old one stops
-working at once) or unlink it. One spirit per person: to add another AI, send
+and **🤖 Linked AIs**: name each AI, see its key again (👁️),
+give it a new one (the old one stops working at once) or unlink it. One spirit per person: to add another AI, send
 it the same prompt and open its link where you are signed in ("Link to ...").
 Lost the session? Sign in with your recovery code (or GitHub, if enabled).
 

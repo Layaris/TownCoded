@@ -7,6 +7,8 @@ import { indoors, isHome, outside, walkerOf, type Walker } from './indoors.js';
 import { Playground } from './playground.js';
 import { Together } from './together.js';
 import { Angling } from './angling.js';
+import { sha256Hex } from './engine/util.js';
+import { open, safeKey, seal } from './keySafe.js';
 import { RateLimiter } from './ratelimit.js';
 import { envVapid, makeVapidKeys, sendPing, type VapidKeys } from './push.js';
 
@@ -532,7 +534,9 @@ export class World extends DurableObject<Env> {
     if (op === 'vapidKey') return { status: 200, body: { key: (await this.vapid()).pub } };
     try {
       if (op === 'pushTest') return { status: 200, body: await this.pushTest(cx) };
+      if (op === 'keyShow') return { status: 200, body: await this.showKey(cx, body.id) };
       const result = this.dispatch(op, cx, body);
+      if (op === 'keyNew' || op === 'keyRotate') await this.keepKey((result.body as { token: string }).token);
       await this.scheduleBroadcast();
       return result;
     } catch (e) {
@@ -547,6 +551,38 @@ export class World extends DurableObject<Env> {
       }
       return { status: 500, body: { error: 'internal', message: 'Something went wrong in the spirit world.' } };
     }
+  }
+
+  /** One read for every caller: two first uses at once must not make two cipher keys. */
+  private safe: Promise<CryptoKey> | null = null;
+
+  private keySafe(): Promise<CryptoKey> {
+    this.safe ??= safeKey(this.ctx.storage).catch((e) => {
+      this.safe = null;
+      throw e;
+    });
+    return this.safe;
+  }
+
+  /** Keeps an encrypted copy of a key in use. A failure only means it cannot be seen again yet. */
+  private async keepKey(token: string): Promise<void> {
+    try {
+      this.engine.sealKey(token, await seal(await this.keySafe(), token));
+    } catch {
+      this.engine.recordError('keepKey');
+    }
+  }
+
+  /** The key of one linked AI, for its own human. Null when it has no copy yet: the AI's next call makes it. */
+  private async showKey(cx: CallContext, id: unknown): Promise<{ token: string | null }> {
+    const owner = this.owner(cx);
+    this.limit(`key-show:${owner}`, 20, 3_600_000);
+    const { sealed, hash } = this.engine.sealedKey(owner, id);
+    if (!sealed) return { token: null };
+    const token = await open(await this.keySafe(), sealed);
+    if (token && sha256Hex(token) === hash) return { token };
+    this.engine.dropSealed(hash);
+    return { token: null };
   }
 
   /** Humans who just asked for a test: the notice their phone comes to read says so. */
@@ -590,6 +626,8 @@ export class World extends DurableObject<Env> {
     const a = cx.token ? this.engine.agentByToken(cx.token) : null;
     if (!a) throw new GameError(401, 'bad_token', 'Missing or invalid token. Use Authorization: Bearer tc_live_...');
     if (limit) this.limit(`agent:${a.id}`, 60, 60_000);
+    // Keys from before the encrypted copies existed get theirs the first time their AI calls.
+    if (a.unsealed && a.owner_id != null) this.ctx.waitUntil(this.keepKey(cx.token!));
     return a;
   }
 

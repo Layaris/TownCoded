@@ -18,13 +18,14 @@ export interface AiKey {
   notify?: boolean;
 }
 
-/** The AIs linked to one spirit: name them, give one a new key, unlink, or link another AI. */
+/** The AIs linked to one spirit: name them, see or change the key of one, unlink, or link another AI. */
 export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: boolean[]; onChange: () => void }) {
   const { t, lang } = useLang();
   const k = t.ais;
   const [editing, setEditing] = useState<number | null>(null);
   const [label, setLabel] = useState('');
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<{ id: number; key: string | null; fresh: boolean } | null>(null);
+  const [keyCopied, setKeyCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [howTo, setHowTo] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -39,6 +40,13 @@ export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: bo
       setError(e instanceof ApiError ? e.message : t.common.error);
     }
   };
+
+  const reveal = (id: number, key: string | null, fresh: boolean) => {
+    setKeyCopied(false);
+    setToken({ id, key, fresh });
+  };
+  const shownAi = keys.find((x) => x.id === token?.id);
+  const shownName = shownAi ? (shownAi.label ?? modelName(shownAi.model)) : '';
 
   return (
     <div className="stack" style={{ gap: 6 }}>
@@ -107,12 +115,25 @@ export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: bo
                 </button>
                 <button
                   className="btn small"
+                  title={token?.id === key.id ? k.hide : k.show}
+                  aria-label={token?.id === key.id ? k.hide : k.show}
+                  aria-expanded={token?.id === key.id}
+                  onClick={() =>
+                    token?.id === key.id
+                      ? setToken(null)
+                      : run(async () => reveal(key.id, (await api.post<{ token: string | null }>('/session/ai/show', { id: key.id })).token, false))
+                  }
+                >
+                  {token?.id === key.id ? '🙈' : '👁️'}
+                </button>
+                <button
+                  className="btn small"
                   title={k.rotate}
                   aria-label={k.rotate}
                   onClick={async () => await askConfirm(k.rotateConfirm) &&
                     run(async () => {
                       const r = await api.post<{ token: string }>('/session/ai/rotate', { id: key.id });
-                      setToken(r.token);
+                      reveal(key.id, r.token, true);
                     })
                   }
                 >
@@ -126,10 +147,25 @@ export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: bo
           )}
         </div>
       ))}
-      {token && (
-        <div className="panel" style={{ padding: 10 }}>
-          <p style={{ margin: '0 0 6px', fontSize: 13 }}>{k.newToken}</p>
-          <code style={{ overflowWrap: 'anywhere' }}>{token}</code>
+      {token && shownAi && (
+        <div className="panel stack" style={{ padding: 10, gap: 6 }} role="status">
+          <p style={{ margin: 0, fontSize: 13 }}>{token.fresh ? k.newToken : token.key ? k.theToken(shownName) : k.noToken(shownName)}</p>
+          {token.key && (
+            <div className="prompt-row">
+              <code style={{ overflowWrap: 'anywhere' }}>{token.key}</code>
+              <button
+                className="btn small primary"
+                onClick={() =>
+                  navigator.clipboard
+                    .writeText(token.key!)
+                    .then(() => setKeyCopied(true))
+                    .catch(() => undefined)
+                }
+              >
+                {keyCopied ? t.hero.copied : t.hero.copy}
+              </button>
+            </div>
+          )}
         </div>
       )}
       {error && <p className="error" style={{ margin: 0 }}>{error}</p>}
