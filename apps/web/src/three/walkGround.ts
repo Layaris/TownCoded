@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DOJO, FALLS, GRAVITY, JUMP, RULES, anglingSpot, baitStall, landOf, polar, ringSolids, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
+import { DOJO, FALLS, GRAVITY, JUMP, RULES, anglingSpot, baitStall, landOf, polar, ringSolids, STATUE, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
 import { FAIR_Z, MEMORY_STONE, RINGS, WORK_PLACES, plotToWorld, ringSpot, stableLocal, treeSpots, workPlace } from './layout';
 import type { Walk } from './walkers';
 import { restDoors, usableDoors, type Seat } from './places';
@@ -22,6 +22,7 @@ const HOME_H = [1.7, 2.4, 2.6, 3.4, 9];
 export function solidsOf(world: WorldSnapshot): Solid[] {
   const { island } = world;
   const out: Solid[] = [{ x: 0, z: 0, r: 1.05, h: 7 }, { ...MEMORY_STONE, r: 0.6 }];
+  if (island.statue) out.push({ x: STATUE.x, z: STATUE.z, r: STATUE.r, h: STATUE.h });
   // The weapon rack behind the tengu master.
   if (hasMaster(world)) for (const k of [-0.55, 0.55]) out.push({ x: DOJO.x + Math.sin(DOJO.ry) * -1.36, z: DOJO.z + k, r: 0.42 });
   if (island.fair) out.push({ x: 0, z: FAIR_Z, r: 1.15, h: 2.5 });

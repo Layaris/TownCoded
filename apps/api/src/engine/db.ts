@@ -1126,6 +1126,16 @@ export const MIGRATIONS: string[][] = [
     ) WITHOUT ROWID`,
     `CREATE INDEX course_runs_board ON course_runs (course, version, ms)`,
   ],
+  // 72: the champion of the month in the games on foot: points by month, and the statue of each winner with the look they had.
+  // The games are a few days old: everything played so far is of December 2026.
+  [
+    `CREATE TABLE isle_months (
+      month TEXT NOT NULL, agent_id INTEGER NOT NULL, points INTEGER NOT NULL, wins INTEGER NOT NULL, at INTEGER NOT NULL,
+      PRIMARY KEY (month, agent_id)
+    ) WITHOUT ROWID`,
+    `CREATE TABLE statues (month TEXT PRIMARY KEY, agent_id INTEGER NOT NULL, points INTEGER NOT NULL, look TEXT NOT NULL) WITHOUT ROWID`,
+    `INSERT INTO isle_months SELECT '2026-12', agent_id, SUM(points), SUM(wins), MAX(at) FROM isle_scores GROUP BY agent_id`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

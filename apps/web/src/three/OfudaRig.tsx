@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, type RefObject } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RANKS, type AgentView, type FightStyle } from '@towncoded/shared';
 import { spiritAura } from './SpiritAuraDesigns';
 import { batchOfuda } from './OfudaBatches';
@@ -206,6 +207,65 @@ function portrait(key: string, agent: AgentView, parts: { kind: Kind; scene: THR
 export function IsleHat({ id }: { id: string | null }) {
   const hat = hatModel(id);
   return hat && <mesh geometry={hat} material={isleMaterial()} castShadow dispose={null} raycast={() => null} />;
+}
+
+/** The colour of cut stone, light where the spirit was light: hair, face and folds of the clothes can still be told apart. */
+const stone = (r: number, g: number, b: number) => 0.3 + 0.42 * Math.min(1, 0.2126 * r + 0.7152 * g + 0.0722 * b) ** 0.5;
+
+/** The spirit carved in stone, one arm up to the sky: one geometry with painted vertices for `isleMaterial()`. */
+export function useStone(agent: AgentView): THREE.BufferGeometry {
+  const parts = assembly(agent);
+  const models = useLoader(GLTFLoader, parts.map((part) => part.url));
+  const key = JSON.stringify([parts.map((p) => p.url), agent.look, agent.head]);
+  const carved = useMemo(() => {
+    const { result, dispose } = build(agent, models.map((model, i) => ({ scene: model.scene, kind: parts[i]!.kind })));
+    const turns: Partial<Record<Slot, [number, number, number]>> = { rightArm: [0.45, 0, 2.15], leftArm: [0.25, 0, -0.5], leftLeg: [0.12, 0, -0.04], rightLeg: [-0.12, 0, 0.04] };
+    const pieces: THREE.BufferGeometry[] = [];
+    const add = (from: THREE.BufferGeometry, matrix: THREE.Matrix4, tint: THREE.Color, attribute: 'paint' | 'color' | null) => {
+      const g = new THREE.BufferGeometry(), n = from.attributes.position!.count, own = attribute && from.attributes[attribute];
+      const color = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        const v = own ? stone(own.getX(i), own.getY(i), own.getZ(i)) : stone(tint.r, tint.g, tint.b);
+        color.set([v, v * 1.005, v * 0.965], i * 3);
+      }
+      const at = new Float32Array(n * 3), up = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) for (const [k, get] of (['getX', 'getY', 'getZ'] as const).entries()) {
+        at[i * 3 + k] = from.attributes.position![get](i);
+        up[i * 3 + k] = from.attributes.normal![get](i);
+      }
+      g.setAttribute('position', new THREE.BufferAttribute(at, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(up, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(color, 3));
+      g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(n), 1));
+      g.setIndex(from.index ? Array.from(from.index.array) : Array.from({ length: n }, (_, i) => i));
+      g.applyMatrix4(matrix);
+      // Light from above, as on every shape of the island.
+      const normal = g.attributes.normal!;
+      for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) color[i * 3 + k]! *= 0.86 + 0.14 * normal.getY(i);
+      pieces.push(g);
+    };
+    for (const slot of slots) {
+      if (slot === 'prop') continue;
+      const group = result[slot];
+      if (slot in pivots && slot !== 'eyes' && slot !== 'smile') group.position.copy(pivots[slot]);
+      if (turns[slot]) group.rotation.set(...turns[slot]);
+      group.updateMatrixWorld(true);
+      group.traverse((node) => {
+        if (!(node instanceof THREE.Mesh) || !node.geometry.attributes.normal) return;
+        const m = node.material as THREE.MeshStandardMaterial;
+        add(node.geometry, node.matrixWorld, m.color ?? new THREE.Color('#999'), node.geometry.attributes.paint ? 'paint' : m.vertexColors ? 'color' : null);
+      });
+    }
+    const hat = hatModel(agent.head);
+    if (hat) add(hat, new THREE.Matrix4(), new THREE.Color(), 'color');
+    const whole = mergeGeometries(pieces)!.scale(scale, scale, scale);
+    pieces.forEach((p) => p.dispose());
+    dispose();
+    return whole;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [models, key]);
+  useEffect(() => () => carved.dispose(), [carved]);
+  return carved;
 }
 
 export function OfudaRig({ expression, walking, agent, armL, armR, legL, legR, style, holdL, holdR, castShadow }: {

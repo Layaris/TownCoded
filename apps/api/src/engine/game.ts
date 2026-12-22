@@ -8788,6 +8788,7 @@ export class EngineGame extends EngineRings {
       ascension: this.ascensionLevel(islandId),
       fair: this.fairView(islandId),
       event: this.activeEvent(islandId),
+      statue: this.statueView(),
       banners: this.warBanners(islandId),
       lanterns: this.lanternIds(islandId),
       familiarGuests: this.all<{ slot: number; model: string; minutes: number; name: string }>(
@@ -9037,6 +9038,7 @@ export class EngineGame extends EngineRings {
       this.payingKey = null;
       this.weeklyPrizes();
       this.isleWeek(now);
+      this.isleMonth(now);
       // The month's tournament starts on time even if nobody opens the bracket (one cheap check when it exists).
       this.ensureTourney(weekNumber(now, this.tz));
       this.rollEvents();
