@@ -1,6 +1,6 @@
 // What the catalogue of the graphics shows besides the items of the shop (scripts/catalogue): `?item=<kind>:<what>`.
 //   glb:famigli/fox · shape:isle:bombModel · shape:ring:ringShape:["igloo",0,false,false] · vox:pet:neko · hair:bob · beard:full
-//   familiar:claude · legend:claude · tack:saddle_gold · weapon:spear · clan:hall · tank:koi · crowned:isle_crown · washitsu
+//   familiar:claude · legend:claude · tack:saddle_gold · weapon:spear · clan:hall · tank:koi · crowned:isle_crown · washitsu · life:pet:neko|walk 1.2|3
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -9,6 +9,7 @@ import { DEFAULT_LOOK, FAMILIARS, TACK_BY_ID, YOKAI, type AgentView, type FightS
 import { AquariumFishModel } from '../three/AquariumFishModel';
 import { Character } from '../three/Character';
 import { ClanCourtyardModel } from '../three/ClanCourtyardModel';
+import { CreatureBody, creatureFor } from '../three/creature';
 import { enableMeshopt } from '../three/gltf';
 import { graphicAsset, graphicsAssets } from '../three/graphics';
 import * as isle from '../three/isleShapes';
@@ -16,6 +17,8 @@ import * as models from '../three/models';
 import * as master from '../three/masterShapes';
 import { Mount, mountWear, type MountHandle } from '../three/Mount';
 import { stillRide } from '../three/mountMotion';
+import { PetMind, type PetAct } from '../three/petMotion';
+import type { Build } from '../three/petRig';
 import { takeAfar } from '../three/painted';
 import * as ring from '../three/ringShapes';
 import * as shore from '../three/shoreShapes';
@@ -101,11 +104,32 @@ function Tacked({ id }: { id: string }) {
   return <group rotation={[0, -0.7, 0]}><Mount kind="fox_celestial" wear={wear} handle={mount} /></group>;
 }
 
+/** An animal caught in the middle of something: `life:pet:neko|walk 1.2|3` or `life:familiar:cat:#fff|asleep|4` (what, seconds). */
+function Alive({ what }: { what: string }) {
+  const [model = '', doing = '', seconds = '3'] = what.split('|');
+  const look = creatureFor(model)!;
+  const { scene, asset } = useLoader(GLTFLoader, look.url, enableMeshopt);
+  const root = useMemo(() => {
+    const body = new CreatureBody(scene, (asset.extras as { build: Build }).build, { tint: look.tint, castShadow: false, receiveShadow: false });
+    let seed = 11;
+    const mind = new PetMind(body, () => (seed = (seed * 16807) % 2147483647) / 2147483647);
+    const [name, speed] = doing.split(' ');
+    const mood = ['asleep', 'joy', 'dig', 'sniff', 'drink'].includes(name!) ? (name as PetAct['mood']) : undefined;
+    for (let t = 0; t < Number(seconds); t += 1 / 60) {
+      if (!speed && !mood && name) Object.assign(mind, { doing: name, since: 0, until: 1e9 });
+      mind.step(1 / 60, Number(speed ?? 0), 0, 0.8, { mood, air: name === 'fly' });
+    }
+    return body.root;
+  }, [scene, asset, doing, seconds]);
+  return <primitive object={root} />;
+}
+
 /** Null: not one of ours. */
 export function extraItem(id: string): ReactNode {
   const cut = id.indexOf(':');
   const kind = cut < 0 ? id : id.slice(0, cut), what = id.slice(cut + 1);
   switch (kind) {
+    case 'life': return <Alive what={what} />;
     case 'glb': return /^(interni|catalogo\/(home|floor)_)/.test(what) ? <HomeModel url={graphicAsset(what) ?? `${graphicsAssets}/${what}.glb`} /> : <Glb path={what} />;
     case 'shape': return <Shape what={what} />;
     case 'vox': return <Vox model={what} parts={() => voxParts(what)} />;
