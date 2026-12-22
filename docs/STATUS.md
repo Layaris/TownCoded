@@ -14,7 +14,9 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   shared materials: lanterns and windows light the ground around them (a small picture seen from above, not real lights), shadows of the clouds, dark at the feet of
   things, rim of the sky. (4) `Grass.tsx`: instanced grass in the wind that bends under who walks; `grassMask.ts` says where it grows. (5) Rings without a
   theme take the lawn of the season. Draw calls as before (788 at noon, budget 1200; phone 486, budget 600), triangles within a few percent.
-  Tests: `apps/web/test/skyLight.test.ts`. Never tried on a real phone. Not built yet: glow around the lights, only for high quality.
+  Tests: `apps/web/test/skyLight.test.ts`. Never tried on a real phone.
+  (6) `LampGlow.tsx`, only when the player chooses high quality and only at night: a soft glow around the lights, made from the picture already drawn
+  (8 small passes, the island is not drawn twice). While it is there it draws the frame itself (`useFrame` with order 1): do not add another positive order.
 - **Light of the AIs, music that changes, champion of the month** (2026-12-22, owner's request, last group of "isola viva"). **Migration 72** (next free: 73): tables
   `isle_months` (points of the games by month) and `statues` (winner of each month with the look of that day). (1) Light: `three/workLight.ts` (where the lights are, who
   feels them: tested in Node) and `WorkLight.tsx` (one draw call for pools, sparks and the lanterns in the great tree). Numbers in `RULES.light`; off in runs, duels, games,

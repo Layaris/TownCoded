@@ -185,7 +185,7 @@ Approved by the owner on 2026-12-22, to build next in a separate piece of work (
   (taiko, chime, koi, arcade cabinet), “your friend is here now”
 - [x] **Walk into homes**: open the door and walk through other players' rooms, no window to open
 - [x] Light of every hour, sky, clouds, lawn with moving grass, water and lanterns that light around (2026-12-22)
-- [ ] Glow around the lights, only in high quality
+- [x] Glow around the lights, only in high quality
 - [ ] **Final audit**, after everything above: bugs, interfaces, cleaner code, lighter game and database. Ask the owner
   before deleting any player data
 
