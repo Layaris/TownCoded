@@ -7,6 +7,8 @@ import {
 import { useReducedMotion } from './useReducedMotion';
 import { SpiritEffectMesh } from './SpiritEffectMesh';
 import { glowTexture, seeded } from './voxel';
+import { noiseTexture } from './townLight';
+import type { SkyLight } from './skyLight';
 
 const waterVertex = `
   varying vec2 current;
@@ -18,7 +20,7 @@ const waterVertex = `
 
 const sheetFragment = `
   varying vec2 current;
-  uniform float tide, night;
+  uniform float tide, night; uniform sampler2D grain; uniform vec3 air, sky;
   void main() {
     float u = current.x;
     float v = current.y;
@@ -32,7 +34,14 @@ const sheetFragment = `
     vec3 jade = mix(vec3(.085, .39, .40), vec3(.085, .23, .34), night);
     vec3 bright = mix(vec3(.57, .88, .82), vec3(.29, .56, .70), night);
     vec3 tint = mix(jade, bright, clamp(threads * .62 + rim * .32 + head * .24, 0., 1.));
-    float alpha = (.77 + .16 * silky - rim * .35) * (1. - smoothstep(.71, 1., v));
+    // Foam: thick where the water breaks over the edge, then torn into threads that fall faster and faster.
+    float rush = tide * .55;
+    float lace = texture2D(grain, vec2(u * .9 + .03 * sin(v * 9.), v * 1.5 - rush)).g * .6 + texture2D(grain, vec2(u * 2.3, v * .8 - rush * 1.5)).g * .4;
+    float lip = exp(-pow((v - .185) * 15., 2.));
+    float foam = smoothstep(.64 - .22 * lip - .10 * rim - .12 * smoothstep(.4, .9, v),   .82, lace + lip * .22);
+    tint = mix(tint * 1.12, sky, .14 * (1. - v) + .07 * silky);
+    tint = mix(tint, vec3(.97, 1., 1.), foam * .8) * air;
+    float alpha = clamp((.66 + .16 * silky - rim * .30) + foam * .35, 0., 1.) * (1. - smoothstep(.66, 1., v + (1. - lace) * .12));
     gl_FragColor = vec4(tint, alpha);
     #include <colorspace_fragment>
   }
@@ -41,7 +50,7 @@ const sheetFragment = `
 export const WaterWeather=createContext({rain:false,fireworks:false});
 const poolFragment = `
   varying vec2 current;
-  uniform float tide, night, shower, sparkle;
+  uniform float tide, night, shower, sparkle; uniform sampler2D grain; uniform vec3 air, sky;
   void main() {
     vec2 p = current * 2. - 1.;
     float edge = length(p);
@@ -51,14 +60,24 @@ const poolFragment = `
     vec3 shallow = mix(vec3(.28,.62,.58),vec3(.13,.34,.43),night);
     float wave = .035*sin(35.*p.y + 2.*tide) + .018*sin(56.*p.y - tide);
     float reflection = 1.-smoothstep(.015,.20,abs(p.x-.31+wave));
-    vec3 sky = mix(vec3(.40,.71,.93),vec3(.97,.71,.37),night);
+    vec3 glint = mix(sky * 1.15,vec3(.97,.71,.37),night);
     float life = fract(tide*1.1);
     float splash = 1.-smoothstep(.015,.052,abs(length(p-vec2(-.34,.27))-life*.49));
     vec3 sparks = mix(vec3(1.,.22,.14),vec3(.39,.16,1.),.5+.5*sin(tide*4.));
-    vec3 shimmer = reflection * sky * (.19+.10*sin(57.*p.y+tide));
+    vec3 shimmer = reflection * glint * (.19+.10*sin(57.*p.y+tide));
     shimmer += shower * splash * (1.-life)*.38;
     shimmer += sparkle * sparks * (.06+.63*reflection)*pow(.5+.5*sin(tide*6.),3.);
-    gl_FragColor = vec4(mix(deep,shallow,smoothstep(.22,.96,edge)) + ripple * vec3(.10,.26,.25)+shimmer, 1.);
+    vec3 water = mix(deep,shallow,smoothstep(.22,.96,edge));
+    // The net of light on the bottom, the sky on top, foam where the water touches the stones.
+    vec2 q = p * 3.1 + .4 * vec2(sin(p.y * 5. + tide), cos(p.x * 5. - tide * .8));
+    float net = pow(1. - abs(sin(q.x + 1.3) * cos(q.y)), 7.);
+    float cloudy = texture2D(grain, p * .16 + vec2(tide * .006, 0.)).r;
+    water += net * vec3(.12, .22, .19) * (1. - night * .6);
+    water = mix(water, sky, .20 + .26 * smoothstep(.42, .66, cloudy));
+    float lace = texture2D(grain, p * .42 + vec2(tide * .012, -tide * .02)).g;
+    float foam = smoothstep(.76 + .05 * sin(tide * 1.1), .97, edge + (lace - .5) * .32) * smoothstep(.34, .58, lace);
+    water = mix(water * mix(vec3(1.), air, .8), vec3(.95, .99, 1.) * air, foam * .85);
+    gl_FragColor = vec4(water + ripple * vec3(.10,.26,.25)+shimmer, 1.);
     #include <colorspace_fragment>
   }
 `;
@@ -203,8 +222,8 @@ function Mist({ width, height, small, night, clock }: {
   );
 }
 
-export function IslandFalls({ angle, radius, base, seed, night, winter, small = false }: {
-  angle: number; radius: number; base: number; seed: string; night: number; winter: boolean; small?: boolean;
+export function IslandFalls({ angle, radius, base, seed, night, light, winter, small = false }: {
+  angle: number; radius: number; base: number; seed: string; night: number; light: SkyLight; winter: boolean; small?: boolean;
 }) {
   const {rain,fireworks}=useContext(WaterWeather);
   const width = small ? 1.19 : 2.26;
@@ -213,24 +232,27 @@ export function IslandFalls({ angle, radius, base, seed, night, winter, small = 
   const time = useMemo(() => ({ value: .27 }), []);
   const sheet = useMemo(() => waterSheet(width, height), [width, height]);
   const { waterfall, pool } = useMemo(() => {
-    const light = { value: 0 };
+    const dark = { value: 0 };
+    const shared = { tide: time, night: dark, grain: { value: noiseTexture() }, air: { value: new Color() }, sky: { value: new Color() } };
     const waterfall = new ShaderMaterial({
       vertexShader: waterVertex, fragmentShader: sheetFragment,
-      uniforms: { tide: time, night: light },
+      uniforms: shared,
       side: DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true,
     });
     const pool = new ShaderMaterial({
       vertexShader: waterVertex, fragmentShader: poolFragment,
-      uniforms: { tide: time, night: light, shower:{value:0},sparkle:{value:0} },
+      uniforms: { ...shared, shower:{value:0},sparkle:{value:0} },
     });
     return { waterfall, pool };
   }, [time]);
   useEffect(() => {
     waterfall.uniforms.night!.value = night;
-    pool.uniforms.night!.value = night;
+    // Shared by the two: the light of the hour, and the sky they mirror.
+    waterfall.uniforms.air!.value.copy(light.cloud).lerp(new Color('#ffffff'), .55);
+    waterfall.uniforms.sky!.value.copy(light.high).lerp(light.horizon, .5);
     pool.uniforms.shower!.value=Number(rain);
     pool.uniforms.sparkle!.value=Number(fireworks);
-  }, [night, waterfall, pool,rain,fireworks]);
+  }, [night, light, waterfall, pool,rain,fireworks]);
   useEffect(() => () => { waterfall.dispose(); pool.dispose(); }, [waterfall, pool]);
   useEffect(() => () => sheet.dispose(), [sheet]);
   useFrame((_, delta) => {

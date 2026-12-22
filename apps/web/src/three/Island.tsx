@@ -13,7 +13,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
-import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, familiarFor, familiarStage, type FamiliarGuest, type IslandEvent, type PlotView, type RingTheme, type SeasonTheme, type WorkView } from '@towncoded/shared';
+import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, familiarFor, familiarStage, type FamiliarGuest, type IslandEvent, type PlotView, type RingTheme, type SeasonTheme, type WeatherKind, type WorkView } from '@towncoded/shared';
 import type { PetAct } from './petMotion';
 import { turn } from './walkGround';
 import { DECOR_SPOTS, bannerParts, decorParts, eventParts, familiarParts, gardenParts, homeParts, penParts, petParts, snowCap, treeParts, workParts } from './models';
@@ -70,6 +70,8 @@ interface IslandProps {
   work: WorkView | null;
   season: SeasonTheme;
   night: number;
+  hour: number;
+  weather?: WeatherKind;
   lang: 'en' | 'it';
   seed: string;
   showLabels: boolean;
@@ -88,7 +90,7 @@ interface IslandProps {
   guests?: FamiliarGuest[];
 }
 
-export function Island({ fair, residents, ascension, rings = 0, ringThemes, plots, completed, work, season, night, lang, seed, showLabels, compact = false, lightweight = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
+export function Island({ fair, residents, ascension, rings = 0, ringThemes, plots, completed, work, season, night, hour, weather, lang, seed, showLabels, compact = false, lightweight = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
   const done = useMemo(() => new Set(completed), [completed]);
   const surface = snowy ? 'yuki' : season;
   const spirit = treeGrowth(completed, residents?.values() ?? []);
@@ -99,7 +101,7 @@ export function Island({ fair, residents, ascension, rings = 0, ringThemes, plot
   return (
     <group>
       {detailedGraphics
-        ? <DioramaLand lite={lightweight} season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} night={night} rings={rings} winter={snowy} />
+        ? <DioramaLand works={completed} themes={ringThemes} hour={hour} weather={weather} lite={lightweight} season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} night={night} rings={rings} winter={snowy} />
         : <Terrain season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} />}
       <RingLands rings={rings} themes={ringThemes} island={Number(seed.replace(/\D/g, ''))} season={surface} night={night} lite={lightweight} />
       {detailedGraphics && rings > 0 && <RingGardens rings={rings} themes={ringThemes} season={surface} seed={seed} paved={done.has('stone_paths')} />}

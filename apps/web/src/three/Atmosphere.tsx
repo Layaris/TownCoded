@@ -11,6 +11,8 @@ import { detailedGraphics } from './graphics';
 import { DioramaRain } from './DioramaRain';
 import { SeasonalDrift } from './SeasonalDrift';
 import { useReducedMotion } from './useReducedMotion';
+import { SkyDome } from './SkyDome';
+import { skyLight } from './skyLight';
 
 /** Hour of day (fractional) in the town's time zone. */
 export function townHour(now: number): number {
@@ -28,142 +30,125 @@ export function nightAmount(hour: number): number {
   return (hour - 18) / 2;
 }
 
-const SKY = {
-  day: new THREE.Color('#8fd3ff'),
-  dusk: new THREE.Color('#ff9e7a'),
-  night: new THREE.Color('#0d1030'),
-  storm: new THREE.Color('#5d6475'),
-};
-
-const SKY_VERTEX = `
-  varying vec3 direction;
-  void main() {
-    direction = position;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-
-const SKY_FRAGMENT = `
-  uniform vec3 horizon;
-  uniform vec3 zenith;
-  uniform vec3 cloudSea;
-  varying vec3 direction;
-  void main() {
-    float altitude = normalize(direction).y;
-    vec3 color = mix(horizon, zenith, smoothstep(-0.04, 0.72, altitude));
-    color = mix(color, cloudSea, smoothstep(0.0, 0.7, -altitude));
-    gl_FragColor = vec4(color, 1.0);
-    #include <colorspace_fragment>
-  }
-`;
-
-export function skyColor(hour: number, weather: Weather | null): THREE.Color {
-  const n = nightAmount(hour);
-  const c = new THREE.Color();
-  const twilight = 1 - Math.abs(n - 0.5) * 2;
-  c.copy(SKY.day).lerp(SKY.night, n);
-  if (n > 0 && n < 1) c.lerp(SKY.dusk, twilight * 0.55);
-  if (weather && (weather.kind === 'rain' || weather.kind === 'storm' || weather.kind === 'fog' || weather.kind === 'cloudy')) {
-    c.lerp(SKY.storm, weather.kind === 'cloudy' ? 0.25 : 0.5);
-  }
-  return c;
-}
-
 interface AtmosphereProps {
   hour: number;
   weather: Weather | null;
+  /** The island is on show: shadows follow the camera. The preview of the home page keeps them still. */
+  follow?: boolean;
+  /** Something else draws the moon (the shadow game of the sky). */
+  moonless?: boolean;
   season: SeasonTheme;
-  transparent?: boolean;
 }
 
-/** Background, fog and lights following the town clock and weather. */
-export function Atmosphere({ hour, weather, season, transparent = false }: AtmosphereProps) {
+const SHADOW_AWAY = 60;
+const facing = new THREE.Vector3();
+const middle = new THREE.Vector3();
+const across = new THREE.Vector3();
+const along = new THREE.Vector3();
+
+/** Sky, fog and lights following the town clock and weather. The numbers are in skyLight.ts. */
+export function Atmosphere({ hour, weather, season, follow = false, moonless = false }: AtmosphereProps) {
   const { scene } = useThree();
   const sun = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
-  const still=useReducedMotion();
+  const fill = useRef<THREE.DirectionalLight>(null);
+  const target = useMemo(() => new THREE.Object3D(), []);
+  const still = useReducedMotion();
   const flash = useRef(0);
+  const lightning = useRef(0);
+  const ready = useRef(false);
   const n = nightAmount(hour);
-  const sky = useMemo(() => skyColor(hour, weather), [hour, weather]);
-  const palette = useMemo(() => {
-    const twilight = Math.sin(n * Math.PI);
-    const muted = weather?.kind === 'storm' || weather?.kind === 'rain' || weather?.kind === 'fog';
-    const horizon = new THREE.Color('#e3f5ff').lerp(new THREE.Color('#353560'), n);
-    horizon.lerp(new THREE.Color('#ffbc9c'), twilight * 0.84);
-    const zenith = new THREE.Color('#5b9cf0').lerp(new THREE.Color('#080f29'), n);
-    const cloudSea = new THREE.Color('#acc8e8').lerp(new THREE.Color('#141c3d'), n);
-    cloudSea.lerp(new THREE.Color('#9d89c3'), twilight * 0.68);
-    for (const color of [horizon, zenith, cloudSea]) {
-      color.lerp(sky, muted ? 0.7 : weather?.kind === 'cloudy' ? 0.32 : 0);
-    }
-    return { horizon: { value: horizon }, zenith: { value: zenith }, cloudSea: { value: cloudSea } };
-  }, [n, sky, weather?.kind]);
-  const shownSky = useRef<null | typeof palette>(null);
-  const current = shownSky.current ??= {
-    horizon:{value:palette.horizon.value.clone()},zenith:{value:palette.zenith.value.clone()},cloudSea:{value:palette.cloudSea.value.clone()},
-  };
-  const fogDensity = weather?.kind === 'fog' ? 0.022 : weather?.kind === 'rain' || weather?.kind === 'storm' ? 0.012 : 0.006;
+  const kind = weather?.kind;
+  const light = useMemo(() => {
+    const now = skyLight(hour, kind ? { kind } : null);
+    // Snow on the ground throws light back up.
+    if (season === 'yuki' || kind === 'snow') now.below.lerp(new THREE.Color('#c9d6ee').multiplyScalar(1 - n * .55), .7);
+    return now;
+  }, [hour, kind, season, n]);
+  const fogDensity = kind === 'fog' ? 0.022 : kind === 'rain' || kind === 'storm' ? 0.012 : 0.0052;
 
   useMemo(() => {
-    scene.background = transparent ? null : sky.clone();
-    scene.fog = new THREE.FogExp2(transparent ? sky : palette.horizon.value, fogDensity);
-  }, [scene, sky, palette, fogDensity, transparent]);
+    scene.background = null;
+    scene.fog = new THREE.FogExp2(light.low.clone().lerp(light.horizon, .5), fogDensity);
+    // Only the density needs a new fog: its colour is blended below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene, fogDensity]);
 
-  useFrame((_, dt) => {
-    const blend=still?1:1-Math.exp(-3*dt);
-    for(const k of ['horizon','zenith','cloudSea'] as const)
-      current[k].value.lerp(palette[k].value,blend);
-    if(scene.fog instanceof THREE.FogExp2 && !transparent) scene.fog.color.copy(current.horizon.value);
+  useFrame(({ camera }, dt) => {
+    const key = sun.current, sky = hemi.current, soft = fill.current;
+    if (!key || !sky || !soft) return;
+    const blend = still || !ready.current ? 1 : 1 - Math.exp(-3 * dt);
+    ready.current = true;
+    if (scene.fog instanceof THREE.FogExp2) scene.fog.color.lerp(fogColor.copy(light.low).lerp(light.horizon, .5), blend);
     // Lightning during storms.
-    if (!still && weather?.kind === 'storm') {
+    if (!still && kind === 'storm') {
       if (Math.random() < dt * 0.15) flash.current = 1;
       flash.current = Math.max(0, flash.current - dt * 3);
     } else flash.current = 0;
-    if (hemi.current) hemi.current.intensity = 1.0 + (1 - n) * 0.25 + flash.current * 2.5;
-  });
+    sky.color.lerp(light.above, blend);
+    sky.groundColor.lerp(light.below, blend);
+    sky.intensity = THREE.MathUtils.lerp(sky.intensity - lightning.current, light.ambient, blend);
+    lightning.current = flash.current * 2.5;
+    sky.intensity += lightning.current;
+    key.color.lerp(light.key, blend);
+    key.intensity = THREE.MathUtils.lerp(key.intensity, light.keyPower, blend);
+    soft.color.lerp(light.fill, blend);
+    soft.intensity = THREE.MathUtils.lerp(soft.intensity, light.fillPower, blend);
+    soft.position.set(-light.keyAt.x, light.keyAt.y * .5 + 8, -light.keyAt.z);
 
-  // Sun (or moon) direction: rises in the east, sets in the west.
-  const sunAngle = ((hour - 6) / 12) * Math.PI;
-  const sunPos: [number, number, number] = n < 0.95 ? [Math.cos(sunAngle) * 40, Math.max(8, Math.sin(sunAngle) * 45), 18] : [-20, 35, -25];
-  const sunColor = new THREE.Color('#fff6e5').lerp(new THREE.Color('#ffc29a'),Math.sin(n*Math.PI))
-    .lerp(new THREE.Color('#9fb4ff'),THREE.MathUtils.smoothstep(n,.55,1));
+    // The picture of the shadows covers what the camera looks at: close up it is small, so the edges are clean.
+    facing.setFromMatrixColumn(camera.matrixWorld, 2).negate();
+    let half = 26;
+    middle.set(0, 0, 0);
+    if (follow) {
+      const away = facing.y < -.05 ? Math.min(60, camera.position.y / -facing.y) : 60;
+      const near = Math.min(away, 13);
+      if (away < 34 || camera.position.length() < 24) {
+        half = away < 16 || camera.position.y < 5 ? 12.5 : 20;
+        middle.copy(camera.position).addScaledVector(facing, Math.max(near, Math.min(away, half * .9))).setY(0);
+      }
+    }
+    // Moves in steps of one texel, or the edges of the shadows would swim.
+    const reach = light.keyAt.length();
+    const texel = (half * 2) / key.shadow.mapSize.x;
+    along.copy(light.keyAt).divideScalar(reach);
+    across.set(along.z, 0, -along.x).normalize();
+    facing.crossVectors(along, across);
+    const u = Math.round(middle.dot(across) / texel) * texel, v = Math.round(middle.dot(facing) / texel) * texel;
+    target.position.copy(across).multiplyScalar(u).addScaledVector(facing, v).addScaledVector(along, middle.dot(along));
+    target.updateMatrixWorld();
+    key.position.copy(target.position).addScaledVector(along, SHADOW_AWAY);
+    const lens = key.shadow.camera;
+    if (lens.right !== half) {
+      lens.left = lens.bottom = -half;
+      lens.right = lens.top = half;
+      lens.updateProjectionMatrix();
+    }
+  }, -1);
 
   return (
     <>
-      {!transparent && <mesh renderOrder={-100} raycast={() => {}}>
-        <sphereGeometry args={[250, 24, 16]} />
-        <shaderMaterial
-          uniforms={current}
-          vertexShader={SKY_VERTEX}
-          fragmentShader={SKY_FRAGMENT}
-          side={THREE.BackSide}
-          depthWrite={false}
-        />
-      </mesh>}
-      <hemisphereLight ref={hemi} args={[n > 0.5 ? '#8f9ee8' : '#dff3ff', season === 'yuki' ? '#cfd8e6' : n > 0.5 ? '#3d4a6b' : '#5f7d4a', 1.1]} />
-      {transparent && n > .35 && (
-        <directionalLight name="Moonlight fill" position={[29, 17, 36]} color="#c5dbff"
-          intensity={THREE.MathUtils.smoothstep(n, .35, .95) * .54} />
-      )}
+      <SkyDome light={light} night={n} still={still} moonless={moonless} />
+      {/* The number of lights never changes: a new one would rebuild every material of the island. */}
+      <hemisphereLight ref={hemi} />
+      <directionalLight name="Luce di riempimento" ref={fill} />
+      <primitive object={target} />
       <directionalLight
         ref={sun}
-        position={sunPos}
-        intensity={n > 0.95 ? 0.9 : 1.6 * (1 - n * 0.5)}
-        color={sunColor}
+        target={target}
         castShadow
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-26}
-        shadow-camera-right={26}
-        shadow-camera-top={26}
-        shadow-camera-bottom={-26}
         shadow-camera-near={1}
         shadow-camera-far={120}
-        shadow-bias={-0.0008}
+        shadow-bias={-0.0006}
+        shadow-normalBias={0.03}
+        shadow-radius={2.2}
       />
-      {n > 0.5 && <Stars radius={120} depth={40} count={2500} factor={4} saturation={0.3} fade speed={0.6} />}
+      {n > 0.5 && <Stars radius={120} depth={40} count={2500} factor={4} saturation={0.3} fade speed={still ? 0 : 0.6} />}
     </>
   );
 }
+const fogColor = new THREE.Color();
 
 // ---------------------------------------------------------------------------
 // Particles: rain, snow, sakura petals, fireflies, autumn leaves.

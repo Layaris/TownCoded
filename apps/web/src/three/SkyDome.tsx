@@ -1,0 +1,262 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import type { SkyLight } from './skyLight';
+import { seeded } from './voxel';
+
+const vertexShader = `
+  varying vec3 direction;
+  void main() {
+    direction = position;
+    vec4 at = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.);
+    gl_Position = at.xyww;
+  }
+`;
+const fragmentShader = `
+  uniform vec3 zenith, high, horizon, low, glow, moonAt, sunAt;
+  uniform float lean, moon, glowPower;
+  varying vec3 direction;
+  void main() {
+    vec3 d = normalize(direction);
+    // Looking down on the island the whole view is under the horizon: the sky leans with the eye.
+    float up = asin(clamp(d.y, -1., 1.)) + lean;
+    vec3 color = mix(low, horizon, smoothstep(-.42, -.04, up));
+    color = mix(color, high, smoothstep(-.03, .34, up));
+    color = mix(color, zenith, smoothstep(.22, 1.05, up));
+    float near = max(0., dot(d, sunAt));
+    color += glow * glowPower * (.34 * pow(near, 5.) + .5 * pow(near, 40.));
+    if (moon > .01) {
+      float away = distance(d, moonAt);
+      float disc = 1. - smoothstep(.037, .0388, away);
+      vec3 q = (d - moonAt) * 27.;
+      float seas = .5 + .5 * sin(q.x * 3.1 + 1.3 * sin(q.y * 2.7 + 1.)) * sin(q.y * 3.7 + q.z * 2.3 + .6);
+      vec3 face = mix(vec3(.80, .85, .97), vec3(1., .965, .86), smoothstep(-.8, .9, q.x + q.y)) * (1. - .13 * smoothstep(.45, .85, seas));
+      color += moon * vec3(.50, .58, .88) * (.42 * exp(-away * 13.) + .20 * exp(-away * 4.));
+      color = mix(color, face, disc * moon);
+    }
+    gl_FragColor = vec4(color, 1.);
+    #include <colorspace_fragment>
+    // A little grain hides the steps of a wide gradient.
+    gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 220.;
+  }
+`;
+
+const COLORS = ['zenith', 'high', 'horizon', 'low'] as const;
+const looking = new THREE.Vector3();
+
+/** The whole sky in one mesh: gradient, glow of the sun, moon. `night`: 0 day, 1 night. */
+export function SkyDome({ light, night, still, moonless = false }: { light: SkyLight; night: number; still: boolean; moonless?: boolean }) {
+  const material = useMemo(() => new THREE.ShaderMaterial({
+    vertexShader, fragmentShader, side: THREE.BackSide, depthWrite: false, depthTest: false,
+    uniforms: {
+      zenith: { value: light.zenith.clone() }, high: { value: light.high.clone() }, horizon: { value: light.horizon.clone() }, low: { value: light.low.clone() },
+      glow: { value: light.key.clone() }, glowPower: { value: 0 }, sunAt: { value: new THREE.Vector3(0, 1, 0) },
+      moonAt: { value: new THREE.Vector3(0, 1, 0) }, moon: { value: 0 }, lean: { value: 0 },
+    },
+    // The first frame starts from the right colours; later ones are blended below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), []);
+  useEffect(() => () => material.dispose(), [material]);
+  useFrame(({ camera }, dt) => {
+    const u = material.uniforms;
+    const blend = still ? 1 : 1 - Math.exp(-3 * dt);
+    for (const name of COLORS) (u[name]!.value as THREE.Color).lerp(light[name], blend);
+    (u.glow!.value as THREE.Color).lerp(light.key, blend);
+    camera.getWorldDirection(looking);
+    const down = Math.max(0, -Math.asin(THREE.MathUtils.clamp(looking.y, -1, 1)));
+    u.lean!.value = down * .92;
+    const low = 1 - THREE.MathUtils.smoothstep(light.keyAt.y / light.keyAt.length(), .2, .8);
+    u.glowPower!.value = (1 - night) * (1 - light.cover) * (.22 + .5 * low);
+    // From above, sun and moon come down with the view so they still show over the island.
+    place(u.sunAt!.value as THREE.Vector3, Math.atan2(light.keyAt.x, light.keyAt.z), Math.asin(light.keyAt.y / light.keyAt.length()), down, camera);
+    place(u.moonAt!.value as THREE.Vector3, MOON_TURN, .42, down, camera);
+    u.moon!.value = moonless ? 0 : THREE.MathUtils.smoothstep(night, .72, .95) * (1 - Math.min(1, light.cover * 1.5));
+  });
+  return <mesh name="Cielo" renderOrder={-100} frustumCulled={false} raycast={() => {}} material={material}>
+    <sphereGeometry args={[1, 32, 20]} />
+  </mesh>;
+}
+
+/** Behind the island and a little to the right, as the island is first seen. */
+const MOON_TURN = Math.atan2(28, 43) + Math.PI - .26;
+function place(out: THREE.Vector3, turn: number, height: number, down: number, camera: THREE.Camera) {
+  const lens = camera as THREE.PerspectiveCamera;
+  const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(lens.fov ?? 38) / 2) / (lens.zoom || 1));
+  const up = Math.min(height, Math.max(-1.2, -down + half * .72 + (1 - THREE.MathUtils.smoothstep(down, 0, .3)) * 1.2));
+  out.set(Math.sin(turn) * Math.cos(up), Math.sin(up), Math.cos(turn) * Math.cos(up));
+}
+
+// ---------------------------------------------------------------------------
+// Clouds with a body: four of them sculpted once in a picture, light from two sides, placed as one instanced mesh.
+
+const W = 192, H = 112;
+/** Red: lit from the left. Green: lit from the right. Blue: how thick. Alpha: where the cloud is. */
+function cloudAtlas(): THREE.DataTexture {
+  const data = new Uint8Array(W * 2 * H * 2 * 4);
+  for (let variant = 0; variant < 4; variant++) {
+    const random = seeded(`cloud-${variant}`);
+    const grid = Float32Array.from({ length: 64 * 64 }, random);
+    const value = (x: number, y: number) => {
+      const i = Math.floor(x), j = Math.floor(y), s = x - i, t = y - j;
+      const u = s * s * (3 - 2 * s), v = t * t * (3 - 2 * t);
+      const at = (a: number, b: number) => grid[(b & 63) * 64 + (a & 63)]!;
+      return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
+    };
+    const rough = (x: number, y: number) => value(x, y) * .55 + value(x * 2.1 + 9, y * 2.1) * .28 + value(x * 4.3, y * 4.3 + 5) * .17 - .5;
+    const puffs = Array.from({ length: 15 }, (_, i) => {
+      const k = (i + .5) / 15 * 2 - 1;
+      const tall = Math.max(.12, 1 - k * k * 1.05) * (.62 + random() * .5);
+      const r = (.15 + random() * .11) * (.62 + .5 * (1 - Math.abs(k)));
+      return { x: k * .76 + (random() - .5) * .1, y: -.3 + tall * .50 * random() + (i % 3 === 0 ? tall * .22 : 0), r };
+    });
+    const height = new Float32Array(W * H);
+    for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+      const x = (px / W * 2 - 1) * (W / H) * .72, y = (py / H * 2 - 1) * .86 + .08;
+      const wx = x + rough(px * .075, py * .075) * .15, wy = y + rough(px * .075 + 31, py * .075 + 17) * .13;
+      let h = 0;
+      for (const p of puffs) {
+        const d = ((wx - p.x) ** 2 + ((wy - p.y) * (wy < p.y ? 1.5 : 1)) ** 2) / (p.r * p.r);
+        if (d < 1) { const lobe = Math.sqrt(1 - d) * p.r * 2.1; h = Math.max(h, lobe) + Math.min(h, lobe) * .16; }
+      }
+      height[py * W + px] = h;
+    }
+    const at = (x: number, y: number) => height[THREE.MathUtils.clamp(y, 0, H - 1) * W + THREE.MathUtils.clamp(x, 0, W - 1)]!;
+    const ox = (variant % 2) * W, oy = (variant >> 1) * H;
+    for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+      const h = at(px, py);
+      const nx = (at(px - 2, py) - at(px + 2, py)) * 11, ny = (at(px, py - 2) - at(px, py + 2)) * 11;
+      const n = 1 / Math.hypot(nx, ny, 1);
+      const base = THREE.MathUtils.smoothstep(py / H, .06, .62);
+      const lit = (side: number) => THREE.MathUtils.clamp(.30 + .62 * ((side * nx * .52 + ny * .70 + .48) * n) * (.55 + .45 * base) + .16 * base, 0, 1);
+      const k = ((oy + py) * W * 2 + ox + px) * 4;
+      const border = Math.min(1, px / 14, (W - 1 - px) / 14, py / 12, (H - 1 - py) / 12);
+      data[k] = 255 * lit(-1);
+      data[k + 1] = 255 * lit(1);
+      data[k + 2] = 255 * Math.min(1, h * 2.2);
+      data[k + 3] = 255 * THREE.MathUtils.smoothstep(h, .015, .17 + .14 * (1 - base)) * border;
+    }
+  }
+  const atlas = new THREE.DataTexture(data, W * 2, H * 2);
+  atlas.minFilter = THREE.LinearMipmapLinearFilter;
+  atlas.magFilter = THREE.LinearFilter;
+  atlas.generateMipmaps = true;
+  atlas.needsUpdate = true;
+  return atlas;
+}
+let atlas: THREE.DataTexture | undefined;
+
+const cloudVertex = `
+  attribute vec4 place;   // where it is, and how wide
+  attribute vec4 manner;  // which of the four, mirrored, how it drifts, how solid
+  uniform float clock;
+  varying vec2 at; varying vec3 vCloud; varying float vMirror, vSolid, vDeep;
+  void main() {
+    vec2 cell = vec2(mod(manner.x, 2.), floor(manner.x / 2.));
+    vec2 face = uv;
+    if (manner.y < 0.) face.x = 1. - face.x;
+    at = (cell + face) * .5;
+    vMirror = manner.y;
+    float phase = clock * manner.z + place.x + place.z;
+    vec3 center = place.xyz + vec3(sin(phase) * 4.6, sin(phase * .5) * .35, cos(phase) * 1.4);
+    vec4 view = viewMatrix * modelMatrix * vec4(center, 1.);
+    view.xy += position.xy * vec2(place.w, place.w * .58);
+    vCloud = center;
+    vDeep = -view.z;
+    // A cloud never covers the eye: it fades when the camera goes near.
+    vSolid = manner.w * smoothstep(place.w * .3, place.w * .85, -view.z);
+    gl_Position = projectionMatrix * view;
+  }
+`;
+const cloudFragment = `
+  uniform sampler2D shapes; uniform vec3 lit, shade, haze, sun; uniform float side, back;
+  varying vec2 at; varying vec3 vCloud; varying float vMirror, vSolid, vDeep;
+  void main() {
+    vec4 form = texture2D(shapes, at);
+    if (form.a < .01) discard;
+    float across = side * vMirror;
+    float light = mix(form.r, form.g, across * .5 + .5);
+    vec3 color = mix(shade, lit, smoothstep(.12, .86, light));
+    // Against the light the thin edges glow.
+    color += sun * back * (1. - form.b) * .55;
+    color = mix(color, haze, 1. - exp(-vDeep * .0042));
+    gl_FragColor = vec4(color, form.a * vSolid);
+    #include <colorspace_fragment>
+  }
+`;
+
+/** Banks close under the island, then a sea of clouds further out and lower. */
+function banks(seed: string, spread: number, many: number) {
+  const random = seeded(`${seed}-clouds`);
+  const list: { place: [number, number, number, number]; manner: [number, number, number, number]; near: number }[] = [];
+  for (let i = 0; i < many; i++) {
+    const ring = i / many;
+    const near = ring < .4;
+    const turn = i * 2.39996 + random() * .5;
+    const away = near ? 22 + random() * 15 : 52 + random() * 90;
+    const wide = near ? 13 + random() * 11 : 30 + random() * 34;
+    const y = near ? -5 - random() * 13 : ring < .8 ? -26 - random() * 16 : -9 + random() * 21;
+    list.push({
+      place: [Math.cos(turn) * away * (near ? spread : Math.max(1, spread * .8)), y, Math.sin(turn) * away * (near ? spread : Math.max(1, spread * .8)), wide],
+      manner: [Math.floor(random() * 4), random() < .5 ? -1 : 1, .035 + random() * .05, near ? .86 : .92], near: away,
+    });
+  }
+  return list;
+}
+
+const eye = new THREE.Vector3(), right = new THREE.Vector3();
+export function CloudBanks({ seed, light, night, spread = 1, lite = false, still = false }: {
+  seed: string; light: SkyLight; night: number; spread?: number; lite?: boolean; still?: boolean;
+}) {
+  const mesh = useRef<THREE.Mesh>(null);
+  const model = useMemo(() => {
+    atlas ??= cloudAtlas();
+    const list = banks(seed, spread, lite ? 20 : 38);
+    const plane = new THREE.PlaneGeometry(1, 1);
+    const geometry = new THREE.InstancedBufferGeometry();
+    geometry.setIndex(plane.index);
+    geometry.setAttribute('position', plane.attributes.position!);
+    geometry.setAttribute('uv', plane.attributes.uv!);
+    const place = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 4), 4);
+    const manner = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 4), 4);
+    geometry.setAttribute('place', place);
+    geometry.setAttribute('manner', manner);
+    geometry.instanceCount = list.length;
+    const material = new THREE.ShaderMaterial({
+      vertexShader: cloudVertex, fragmentShader: cloudFragment, transparent: true, depthWrite: false,
+      uniforms: {
+        shapes: { value: atlas }, clock: { value: 0 }, side: { value: 0 }, back: { value: 0 },
+        lit: { value: light.cloud.clone() }, shade: { value: light.cloudShade.clone() }, haze: { value: light.horizon.clone() }, sun: { value: light.key.clone() },
+      },
+    });
+    return { list, geometry, material, place, manner, sorted: Infinity };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seed, spread, lite]);
+  useEffect(() => () => { model.geometry.dispose(); model.material.dispose(); }, [model]);
+  useFrame(({ camera }, dt) => {
+    const u = model.material.uniforms;
+    if (!still) u.clock!.value += Math.min(dt, .1);
+    const blend = still ? 1 : 1 - Math.exp(-3 * dt);
+    (u.lit!.value as THREE.Color).lerp(light.cloud, blend);
+    (u.shade!.value as THREE.Color).lerp(light.cloudShade, blend);
+    (u.haze!.value as THREE.Color).lerp(light.low, blend);
+    (u.sun!.value as THREE.Color).lerp(light.key, blend);
+    // Which side of the clouds is lit depends on where the light is from here.
+    right.setFromMatrixColumn(camera.matrixWorld, 0);
+    camera.getWorldDirection(eye);
+    const reach = light.keyAt.length();
+    u.side!.value = THREE.MathUtils.clamp(light.keyAt.dot(right) / reach * 1.4, -1, 1);
+    u.back!.value = Math.max(0, light.keyAt.dot(eye) / reach + .25) * (1 - light.cover) * (night > .9 ? .16 : .6);
+    // Far ones first, now and then: the order only changes when the camera goes around.
+    model.sorted += dt;
+    if (model.sorted < .7) return;
+    model.sorted = 0;
+    const { x, z } = camera.position;
+    model.list.sort((a, b) => Math.hypot(b.place[0] - x, b.place[1] - camera.position.y, b.place[2] - z) - Math.hypot(a.place[0] - x, a.place[1] - camera.position.y, a.place[2] - z));
+    model.list.forEach((cloud, i) => {
+      model.place.setXYZW(i, ...cloud.place);
+      model.manner.setXYZW(i, ...cloud.manner);
+    });
+    model.place.needsUpdate = model.manner.needsUpdate = true;
+  });
+  return <mesh ref={mesh} name="Nuvole in movimento" geometry={model.geometry} material={model.material} renderOrder={-50} frustumCulled={false} raycast={() => {}} dispose={null} />;
+}
