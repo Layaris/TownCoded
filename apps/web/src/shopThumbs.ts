@@ -5,7 +5,10 @@ const revised = new Set(['sakura_tree', 'arcade_cabinet', 'bamboo', 'bonsai', 'f
   'waraji_wind', 'geta_thunder', 'charm_crane', 'charm_tengu', 'fan_tengu', 'umbrella_paper', 'cloud_nimbus',
   'room_engawa', 'room_tea', 'room_study', 'room_aquarium', 'room_onsen', 'room_sky',
   // Worn by the spirits sculpted again.
-  'hakama', 'haori', 'happi', 'kimono', 'kitsune_robe', 'starlight_robe', 'yukata', 'cat_ears', 'festival_mask', 'hachimaki', 'halo', 'kasa', 'kitsune_mask', 'oni_horns']);
+  'hakama', 'haori', 'happi', 'kimono', 'kitsune_robe', 'starlight_robe', 'yukata']);
+/** Hats, masks and things in the hand, drawn again for the new body. */
+const worn = new Set(['cat_ears', 'festival_mask', 'hachimaki', 'halo', 'kasa', 'kitsune_mask', 'oni_horns', 'isle_frog', 'isle_daruma', 'isle_lantern', 'isle_kabuto',
+  'path_sakura_hat', 'path_matsuri_mask', 'path_momiji_mushroom', 'path_yuki_rabbit', 'fan', 'lantern', 'scroll', 'bokken', 'spirit_orb', 'goldfish_bag']);
 
 /** The pets, sculpted again. */
 const sculpted = new Set(['neko', 'kitsune', 'shiba', 'tanuki', 'red_panda', 'moon_rabbit', 'baby_dragon', 'ltd_snow_fox', 'ltd_lucky_crane', 'ltd_silver_tanuki', 'ltd_sakura_rabbit', 'ltd_uguisu']);
@@ -15,6 +18,6 @@ const again: Readonly<Record<string, string | undefined>> = { home_hut: '-v4', k
 
 /** Revised images get a new URL because the CDN caches these assets as immutable. */
 export function shopThumbPath(id: string): string {
-  const version = again[id] ?? (sculpted.has(id) ? '-v3' : null) ?? (id.startsWith('aura_') || id.startsWith('trail_') ? '-v5' : id.startsWith('home_') || id.startsWith('lion_snow') ? '-v3' : revised.has(id) ? '-v2' : '');
+  const version = again[id] ?? (sculpted.has(id) || worn.has(id) ? '-v3' : null) ?? (id.startsWith('aura_') || id.startsWith('trail_') ? '-v5' : id.startsWith('home_') || id.startsWith('lion_snow') ? '-v3' : revised.has(id) ? '-v2' : '');
   return `/assets/anteprime-negozio-v1/${id}${version}.png`;
 }
