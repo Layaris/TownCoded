@@ -1,4 +1,4 @@
-"""Builds every effect of the game out of free recordings (see SOURCES.md) and the instruments of dsp.py.
+"""Builds every effect of the game out of free recordings (fetch.py downloads them, SOURCES.md says whose they are) and the instruments of dsp.py.
 
   python3 scripts/sounds/make.py <folder of the raw recordings> <folder of the results> [only names that start with...]
 
@@ -375,8 +375,6 @@ def _(k): return hall(mix((run([SAK[0], SAK[3], SAK[5], SAK[7], SAK[8], SAK[10]]
 def _(k): return mix((wood([330, 370][k], .2, .8), 0, .9), (cut('ui-tactile', 1), 0, .5), (glass(SAK[8], .5), .04, .2))
 @sound('sky/take', -24)
 def _(k): return mix((wood(420, .1, .6), 0, .6), (f('pop-medium-out'), .02, .8), (f('swipe-fast-soft'), 0, .5))
-@sound('sky/light', -28)
-def _(k): return hall(mix((run([SAK[4] * 2, SAK[5] * 2, SAK[8] * 2], .06, glass, d=1.3), 0, .7), (f('shimmer-short-soft'), 0, .3)), 1.4, .32)
 @sound('sky/bell', -14)
 def _(k): return hall(mix((bell(98, 5.6, .85, .5), 0, 1), (bell(196, 3.4, .5, .8), 0, .3), (wood(150, .3, .3), 0, .5), (sub(98, 92, .5, 1), 0, .3)), 2.2, .22)[:int(6 * SR)]
 

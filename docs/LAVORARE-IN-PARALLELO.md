@@ -21,8 +21,8 @@ TownCoded nello stesso momento. Serve a non rompere il lavoro degli altri.
 | Motore del gioco | `apps/api/src/engine/`, `packages/shared/src/` | Zona di Claude (logica, economia, regole). |
 | Database | `apps/api/src/engine/db.ts` | **Una sola AI alla volta** aggiunge una "migrazione" (in fondo alla lista). Due migrazioni nello stesso momento hanno lo stesso numero e rompono il sito. |
 | Testi del sito | `apps/web/src/i18n.tsx` | Tutti lo toccano: solo **aggiungere** righe, mai riordinare o riformattare il file. Sempre inglese **e** italiano. |
-| Novità per i giocatori | `apps/web/src/changelog.ts` | Ogni AI aggiunge la sua voce **in cima**. In caso di conflitto si tengono tutte e due. |
-| Stato e piani | `docs/STATUS.md`, `docs/ROADMAP.md` | Ogni AI aggiunge le sue righe alla fine della sua parte, senza riscrivere quelle degli altri. |
+| Novità per i giocatori | `apps/web/src/news/` | Un **file nuovo** per ogni voce (`news/README.md` dice come). Non toccare `changelog.ts`. |
+| Stato e piani | `docs/status/`, `docs/ROADMAP.md` | Un **file nuovo** in `docs/status/` per ogni lavoro finito (`docs/status/README.md` dice come), invece di righe in `STATUS.md`. |
 
 ## Cosa dire alle AI (da copiare)
 
@@ -40,7 +40,7 @@ TownCoded nello stesso momento. Serve a non rompere il lavoro degli altri.
 **Prima di consegnare (aprire la PR):**
 
 > Scarica l'ultima versione di main e uniscila al tuo branch. Risolvi i conflitti tenendo le modifiche di tutti.
-> Fai girare npm test e npm run typecheck, aggiorna docs/STATUS.md e poi apri la PR.
+> Fai girare npm test e npm run typecheck, aggiungi il tuo file in docs/status/ e poi apri la PR.
 
 **Dopo che hai unito una PR in main:**
 

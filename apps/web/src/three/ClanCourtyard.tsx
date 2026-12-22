@@ -10,39 +10,6 @@ import { useTheme } from '../theme';
 import { CourtyardLighting } from './CourtyardLighting';
 import { ClanCourtyardModel, PondSchool, BathSteam } from './ClanCourtyardModel';
 
-import { Craft } from './Craft';
-
-function BellTower({color,onPick}:{color:string;onPick:()=>void}){
-  const geometry=useMemo(()=>{
-    const tower=new Craft();
-    const tiled='#333a55', gilt='#ffce68', frame='#94392c';
-    tower.beam('#96a0a3',0,.07,0,.94,.14,.78);
-    for(const i of [-1,1])for(const j of [-1,1]){
-      tower.post(frame,i*.32,.66,j*.25,.045,1.13);
-      tower.post(tiled,i*.32,.21,j*.25,.073,.19);
-      tower.post(gilt,i*.32,.33,j*.25,.056,.05);
-    }
-    tower.beam(color,0,1.15,0,.94,.135,.78);
-    tower.beam(gilt,0,1.228,0,1.08,.036,.88);
-    for(const s of [-1,1]){
-      tower.beam(tiled,s*.255,1.35,0,.63,.066,.92,0,-s*.39);
-      for(let r=-3;r<=3;r++) tower.beam('#505879',s*.255,1.398,r*.14,.64,.043,.041,0,-s*.39);
-    }
-    tower.beam(tiled,0,1.53,0,.13,.13,1.12);
-    tower.post(gilt,0,1,0,.031,.28);
-    tower.bead('#7ca78d',0,.88,0,.18,.15,.18);
-    tower.post('#547b70',0,.72,0,.174,.3,.221);
-    for(const y of [.565,.626,.814])tower.post(gilt,0,y,0,y>.7?.185:.23,.027);
-    tower.bead(gilt,0,.524,0,.063);
-    return tower.finish();
-  },[color]);
-  useEffect(()=>()=>geometry.dispose(),[geometry]);
-  return <mesh castShadow receiveShadow onClick={e=>{e.stopPropagation();onPick();}}>
-    <primitive object={geometry} attach="geometry"/>
-    <meshStandardMaterial vertexColors roughness={.64} metalness={.16}/>
-  </mesh>;
-}
-
 type Focus = 'bell' | 'court' | 'hall' | ClanBuilding | 'trophy';
 type V3 = [number, number, number];
 const plots: Record<Exclude<Focus, 'court'>, V3> = {
@@ -212,12 +179,13 @@ export function ClanCourtyard({ clan, visible }: { clan: HallData; visible: bool
           {pieces.map((piece) => (
             <group key={piece} position={plots[piece]}>
               <Suspense fallback={null}>
-                {piece==='bell' ? <BellTower color={clan.color} onPick={()=>choose(piece)}/> : <ClanCourtyardModel
+                <ClanCourtyardModel
                   piece={piece}
                   banner={piece === 'hall' ? { color: clan.color, emblem, print: clan.print } : undefined}
+                  color={clan.color}
                   night={night}
                   onPick={() => choose(piece)}
-                />}
+                />
                 {piece === 'pond' && <PondSchool motion={!reduced} />}
                 {piece === 'onsen' && <BathSteam motion={!reduced} />}
               </Suspense>

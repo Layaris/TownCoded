@@ -12,11 +12,11 @@ import type { PetAct } from './petMotion';
 import { buildOf, PetBody, petPattern } from './petRig';
 import { PondRipples } from './PondRipples';
 import { paletteFor } from './graphics';
-import { roofMaterials } from './RoofSnow';
+import { roofMaterials, windowOrder } from './RoofSnow';
 
 export { GraphicAsset } from './GraphicAssetBoundary';
 
-const bark = new Set(['#694355', '#784559', '#774656']);
+const bark = new Set(['bark']);
 
 const flames = new Set(['stone-lantern-flame', 'twin-lantern-paper']);
 
@@ -54,15 +54,16 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
     const target = reference.boundingBox!;
     const build = buildOf(model);
     const source = boundsOf(scene, !idle);
-    const snowy = model.startsWith('home:') && model.endsWith(':snow');
+    const islet = model.startsWith('home-islet');
+    const snowy = (islet || model.startsWith('home:')) && model.endsWith(':snow');
     const palette = paletteFor(snowy ? model.slice(0, -5) : model);
     // A small model takes its owner's color in the paint; a house keeps it in its own mesh and shares the rest.
     const home = model.startsWith('home:');
     const satin = coat && model.startsWith('pet:') ? coat : 0;
-    const roof = snowy ? roofMaterials(scene) : undefined;
+    const roof = snowy && !islet ? roofMaterials(scene) : undefined;
     const blossomTree = model === 'decor:sakura_tree:sakura';
     const blossomGate = model === 'decor:ltd_sakura_gate:sakura';
-    const lit = (name: string) => name.startsWith('machiya-window-') || (model.startsWith('home:4:') && name === '#f8d49a');
+    const lit = (name: string) => home && windowOrder(name) !== null;
     const recipe = {
       key: `fit|${home ? model.split(':')[1] : palette ? palette.color : ''}|${snowy}|${satin}|${blossomTree}|${blossomGate}`,
       layer: (material: THREE.MeshStandardMaterial): Layer => {
@@ -70,11 +71,11 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
         if (name === 'album-vetro' || name === 'koi-pond-water' || flames.has(name)) return null;
         if (lit(name)) return 'window';
         if ((blossomTree && !bark.has(name)) || (blossomGate && name === 'leaf')) return 'blossom';
-        if (roof?.has(material)) return 'roof';
+        if (roof?.has(material) || (islet && snowy)) return 'roof';
         if (home && palette?.materials.includes(name)) return 'accent';
         return 'paint';
       },
-      order: ({ name }: THREE.Material) => name.startsWith('#') ? 2 : Number(name.slice('machiya-window-'.length)) || 0,
+      order: ({ name }: THREE.Material) => windowOrder(name) ?? 0,
       tint: (material: THREE.MeshStandardMaterial) => {
         const { name } = material;
         if (lit(name)) return withGlow(material, material.emissive, 1);
@@ -105,7 +106,7 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
     const anchor = target.getCenter(new THREE.Vector3());
     anchor.y = target.min.y;
     // The home islet and its stones are authored in world units with the lawn at y=0.
-    if (model !== 'home-islet' && model !== 'home-islet-stone') {
+    if (!islet) {
       root.scale.setScalar(factor);
       root.position.copy(anchor).sub(new THREE.Vector3(center.x, source.min.y, center.z).multiplyScalar(factor));
     }
@@ -121,10 +122,11 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
       child.receiveShadow = receiveShadow;
       const { side, name } = child.material as THREE.MeshStandardMaterial;
       const layer = child.userData.layer as Layer | undefined;
-      if (layer === 'window') { child.material = makePaint({ side, dusk }); windows = true; }
+      const grain = child.geometry.hasAttribute('grain');
+      if (layer === 'window') { child.material = makePaint({ grain, side, dusk }); windows = true; }
       else if (layer === 'blossom') child.material = makePaint({ side, shine: bloom });
-      else if (layer === 'roof') child.material = makePaint({ side, snow: true });
-      else if (layer === 'accent') child.material = makePaint({ side, accent: new THREE.Color(palette!.color) });
+      else if (layer === 'roof') child.material = makePaint({ grain, side, snow: true });
+      else if (layer === 'accent') child.material = makePaint({ grain, side, accent: new THREE.Color(palette!.color) });
       else if (layer) return;
       else if (flames.has(name)) {
         const flame = (child.material as THREE.MeshStandardMaterial).clone();

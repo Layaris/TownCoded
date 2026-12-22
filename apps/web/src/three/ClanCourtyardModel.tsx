@@ -3,55 +3,60 @@ import { useFrame, useLoader, type ThreeEvent } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
 import type { ClanEmblem } from '@towncoded/shared';
+import { enableMeshopt } from './gltf';
 import { graphicsAssets } from './graphics';
 import { clanBannerPrint } from './ClanBannerPrint';
 
-export type CourtPiece = 'court' | 'hall' | 'dojo' | 'onsen' | 'pond' | 'trophy' | 'koi';
+export type CourtPiece = 'court' | 'hall' | 'dojo' | 'onsen' | 'pond' | 'trophy' | 'koi' | 'bell';
 
 export function ClanCourtyardModel({
   piece,
   night = false,
   banner,
+  color,
   onPick,
 }: {
   piece: CourtPiece;
   night?: boolean;
   banner?: { color: string; emblem: ClanEmblem; print?: import("@towncoded/shared").Print };
+  /** The clan's own color, on the beams of the bell. */
+  color?: string;
   onPick?: () => void;
 }) {
   const category = piece === 'trophy' ? 'decorazioni' : 'ambiente';
-  const { scene } = useLoader(GLTFLoader, `${graphicsAssets}/${category}/clan_${piece}.glb`);
+  const { scene } = useLoader(GLTFLoader, `${graphicsAssets}/${category}/clan_${piece}-v2.glb`, enableMeshopt);
   const materialSet = useMemo(() => {
     const root = scene.clone(true),
       owned: THREE.Material[] = [];
     const cloth = banner && piece === 'hall' ? clanBannerPrint(banner.color, banner.emblem, banner.print) : null;
+    const own = (node: THREE.Mesh, src: THREE.MeshStandardMaterial) => {
+      const material = src.clone();
+      node.material = material;
+      owned.push(material);
+      return material;
+    };
     root.traverse((node) => {
       if (!(node instanceof THREE.Mesh) || !(node.material instanceof THREE.MeshStandardMaterial)) return;
       const src = node.material;
       node.castShadow = src.name !== 'pond-surface';
       node.receiveShadow = true;
-      if (src.name === 'clan-nobori' && cloth) {
-        const m = src.clone();
-        m.map = cloth;
-        node.material = m;
-        owned.push(m);
-      }
-      if (src.name === 'andon') {
-        const m = src.clone();
-        m.emissiveIntensity = night ? 2.2 : 0.26;
-        node.material = m;
-        owned.push(m);
-      }
+      if (src.name === 'andon') own(node, src).emissiveIntensity = night ? 2.2 : 0.26;
+      if (src.name === 'clan-color' && color) own(node, src).color.set(color);
       if (src.name === 'pond-surface') {
-        const m = src.clone();
-        m.depthWrite = false;
-        node.material = m;
+        own(node, src).depthWrite = false;
         node.renderOrder = 2;
-        owned.push(m);
       }
     });
+    if (cloth) {
+      // The cloth on the pole at the left of the door.
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.61), new THREE.MeshStandardMaterial({ map: cloth, side: THREE.DoubleSide, roughness: 0.86 }));
+      flag.position.set(-1.17, 0.885, 1.13);
+      flag.castShadow = flag.receiveShadow = true;
+      owned.push(flag.material);
+      root.add(flag);
+    }
     return { root, owned, cloth };
-  }, [scene, night, banner?.color, banner?.emblem, banner?.print, piece]);
+  }, [scene, night, banner?.color, banner?.emblem, banner?.print, color, piece]);
   useEffect(
     () => () => {
       materialSet.owned.forEach((m) => m.dispose());

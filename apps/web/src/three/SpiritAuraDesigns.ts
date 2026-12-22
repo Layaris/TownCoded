@@ -1,236 +1,226 @@
-import { Color, Vector3, type BufferGeometry } from 'three';
-import { radial, SpiritEffectMesh } from './SpiritEffectMesh';
+import * as THREE from 'three';
+import { paintParts } from './painted';
 
-type AuraId = 'aura_golden' | 'aura_crimson' | 'aura_azure' | 'aura_thunder' | 'aura_sovereign'
-  | 'aura_petals' | 'aura_fireflies' | 'aura_kitsunebi';
+/**
+ * The eight auras. Each one has a shape nobody else has, so it is known from far away and among other spirits: the sun
+ * wheel, tall flames, streams of water, the drums of Raijin, black fire with shards, petals, fireflies, fox fires.
+ * Rules for a new one: nothing in front of the body or the face, no rings on the ground, little wider than the arms.
+ */
+export type AuraId = 'aura_golden' | 'aura_crimson' | 'aura_azure' | 'aura_thunder' | 'aura_sovereign' | 'aura_petals' | 'aura_fireflies' | 'aura_kitsunebi';
+type Part = Parameters<typeof paintParts>[0][number];
+type V3 = [number, number, number];
+const TAU = Math.PI * 2;
 
-type Palette = { shadow: string; silk: string; light: string; metal: string };
-type Design = {
-  palette: Palette;
-  assemble: (ground: SpiritEffectMesh, flow: SpiritEffectMesh, charms: SpiritEffectMesh, colors: Colors) => void;
-  spin: number;
-  sway: number;
+export interface AuraDesign {
+  palette: { shadow: string; silk: string; light: string };
+  /** What is drawn on the sheet behind the body (EnergyAura.tsx). */
+  veil: 0 | 1 | 2 | 3 | 4 | 5;
+  /** Small things in the air: how many, which kind, and how large. */
+  motes: { count: number; kind: 0 | 1 | 2 | 3 | 4 | 5; size: number };
+  /** Something solid carried behind the back. */
+  solid?: () => THREE.BufferGeometry;
+  /** Streams of water around the back. */
+  water?: boolean;
+}
+
+/** Deterministic: the same aura is the same on every page. */
+const rnd = (i: number, k = 0) => {
+  const n = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+  return n - Math.floor(n);
 };
-type Colors = { [K in keyof Palette]: Color };
 
-const tau = Math.PI * 2;
-const yAxis = new Vector3(0, 1, 0);
+const plate = (draw: (s: THREE.Shape) => void, depth: number, bevel: number, curve = 10) => {
+  const s = new THREE.Shape();
+  draw(s);
+  return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: curve }).translate(0, 0, -depth / 2);
+};
 
-function gleam(colors: Colors, t: number) {
-  return colors.shadow.clone().lerp(colors.silk, Math.sin(Math.PI * (.12 + .83 * t)))
-    .lerp(colors.light, Math.sin(Math.PI * t) ** 5 * .38);
-}
-
-function ring(ground: SpiritEffectMesh, colors: Colors, radius: number, marks: number, solid = false) {
-  const step = tau / marks;
-  for (let i = 0; i < marks; i++) {
-    const angle = i * step;
-    ground.arc(radius, .055, angle + .09, step - .18, .017, colors.metal, .92);
-    if (solid) ground.arc(radius - .073, .049, angle + .04, step - .08, .009, colors.silk, .78);
-    const [x, y, z] = radial(angle, radius - .027, .055);
-    ground.jewel([x, y, z], [.025, .014, .025], colors.light, angle, .94);
+/** The wheel of the sun that shines behind the head of the statues: a hoop, tongues of fire long and short, pearls. */
+function sunWheel() {
+  const parts: Part[] = [];
+  const gold = (geometry: THREE.BufferGeometry, color = '#f7b52e', shine = 0.42) => parts.push({ geometry, color, roughness: 0.3, metalness: 0.35, glow: color, shine });
+  const R = 0.60;
+  gold(new THREE.TorusGeometry(R, 0.021, 10, 72), '#ffc84a');
+  gold(new THREE.TorusGeometry(R - 0.052, 0.008, 8, 64), '#ffe9a6', 0.6);
+  const rays = 20;
+  for (let i = 0; i < rays; i++) {
+    const a = (i / rays) * TAU, long = i % 2 ? 0.155 : 0.27, w = i % 2 ? 0.036 : 0.052;
+    // Below, where the shoulders are, they grow short.
+    const low = 0.55 + 0.45 * THREE.MathUtils.smoothstep(Math.cos(a), -0.9, 0.1), l = long * low;
+    gold(plate((s) => {
+      s.moveTo(-w, 0);
+      s.bezierCurveTo(-w * 1.25, l * 0.34, w * 0.5, l * 0.5, -w * 0.12, l);
+      s.bezierCurveTo(w * 1.35, l * 0.62, w * 1.2, l * 0.3, w, 0);
+      s.closePath();
+    }, 0.010, 0.007, 8).translate(0, R + 0.028, 0).rotateZ(-a), i % 2 ? '#ffdc7c' : '#f9a825', i % 2 ? 0.55 : 0.4);
+    const b = a + TAU / rays / 2;
+    gold(new THREE.SphereGeometry(0.0145, 8, 6).translate(Math.sin(b) * (R + 0.045), Math.cos(b) * (R + 0.045), 0.008), '#fff3c4', 0.75);
   }
+  return paintParts(parts.map((p) => ({ ...p, geometry: p.geometry.translate(0, 1.30, -0.40) })));
 }
 
-function golden(ground: SpiritEffectMesh, flow: SpiritEffectMesh, charms: SpiritEffectMesh, c: Colors) {
-  ring(ground, c, .93, 12, true);
-  ground.arc(.72, .046, 0, tau, .012, c.shadow, .83);
-  for (let i = 0; i < 6; i++) {
-    const a = i * tau / 6;
-    // Two fine ends meet in the center like petals of a gilt lotus.
-    for (const side of [-1, 1]) ground.sample(13, (t) => ({
-      at: radial(a + side * Math.sin(t * Math.PI) * .17, .65 + t * .20, .052),
-      size: [.013, .008], color: side > 0 ? c.metal : c.silk, alpha: .91,
-    }), 4);
-    flow.sample(20, (t) => {
-      const swell = Math.sin(Math.PI * t);
-      return {
-        at: radial(a + (t - .38) * .54, .70 + .22 * swell - t * .12, .12 + (i % 2 ? 1.48 : 1.13) * t),
-        size: [.013 + .068 * swell ** 1.4, .016 + .011 * swell], color: gleam(c, t), alpha: .85 * swell ** .31,
-      };
-    });
-    charms.jewel(radial(a + .20, .84, .49 + (i % 3) * .34), [.053, .128, .043], i % 2 ? c.light : c.metal, a);
-    charms.jewel(radial(a + .40, .73, 1.64 - (i % 3) * .20), [.027, .053, .028], c.light, a);
-  }
-}
-
-function crimson(ground: SpiritEffectMesh, flow: SpiritEffectMesh, charms: SpiritEffectMesh, c: Colors) {
-  ring(ground, c, .97, 7);
-  for (let i = 0; i < 7; i++) {
-    const a = i * tau / 7;
-    for (let j = 0; j < 2; j++) flow.sample(23, (t) => {
-      const wav = Math.sin(t * 3.7 + .2), taper = Math.sin(t * Math.PI) ** .58;
-      return {
-        at: radial(a + t * (1.22 - .51 * j) + .18 * Math.sin(t * 7 + i), .58 + .29 * wav + .09 * j, .06 + t * (1.72 - .48 * j + (i % 3) * .15)),
-        size: [.005 + taper * (j ? .045 : .146), .014 + .037 * taper],
-        color: j ? c.light.clone().lerp(c.silk, t) : gleam(c, t),
-        alpha: taper * (j ? .81 : .92),
-      };
-    }, 7, new Vector3(.12, .38, .91));
-    charms.jewel(radial(a + .56, .86, .64 + (i % 4) * .32), [.031, .058, .028], i % 2 ? c.silk : c.light, a);
-  }
-}
-
-function azure(ground: SpiritEffectMesh, flow: SpiritEffectMesh, charms: SpiritEffectMesh, c: Colors) {
-  ring(ground, c, 1.04, 9);
-  for (let i = 0; i < 3; i++) {
-    const phase = i * tau / 3;
-    // A broad water ribbon and its separate bright crest wrap all the way around.
-    for (let j = 0; j < 2; j++) flow.sample(42, (t) => {
-      const fade = Math.sin(Math.PI * t) ** .62, bend = Math.sin(Math.PI * t * 1.14);
-      return {
-        at: radial(phase + 2.33 * t + .09 * j, .75 + .24 * bend + .032 * j, .22 + (i * .25 + .94) * t + .115 * j),
-        size: j ? [.020 * fade + .004, .015] : [.021 + .167 * fade, .038 * fade + .009],
-        color: j ? c.light : gleam(c, t), alpha: fade * (j ? .89 : .74),
-      };
-    }, 7, new Vector3(.17, .33, .93));
-    for (let j = 0; j < 4; j++) {
-      const a = phase + .38 + j * .42;
-      charms.jewel(radial(a, .91 + (j % 2) * .13, .50 + j * .265), [.027 + .006 * j, .071, .031], c.light, a);
+/** The seven drums of Raijin, on the hoop he carries on his shoulders. */
+function drums() {
+  const parts: Part[] = [];
+  const R = 0.70, count = 7, from = -1.92, to = 1.92;
+  const hoop = new THREE.TorusGeometry(R, 0.017, 9, 64, to - from).rotateZ(Math.PI / 2 - to);
+  parts.push({ geometry: hoop, color: '#5a3fb0', roughness: 0.35, metalness: 0.2, glow: '#7a5cff', shine: 0.35 });
+  for (let i = 0; i < count; i++) {
+    const a = from + ((to - from) * i) / (count - 1), r = 0.118;
+    const put = (geometry: THREE.BufferGeometry, color: string, more: Partial<Part> = {}) =>
+      parts.push({ geometry: geometry.rotateZ(-a).translate(Math.sin(a) * R, Math.cos(a) * R, 0), color, roughness: 0.5, ...more });
+    const body = new THREE.LatheGeometry([[0, -0.055], [r * 0.9, -0.055], [r * 1.0, -0.035], [r * 1.09, 0], [r * 1.0, 0.035], [r * 0.9, 0.055]].map(([x, y]) => new THREE.Vector2(x, y)), 26).rotateX(Math.PI / 2);
+    put(body, '#3b2670', { roughness: 0.32 });
+    put(new THREE.CylinderGeometry(r * 0.86, r * 0.86, 0.012, 26).rotateX(Math.PI / 2).translate(0, 0, 0.056), '#f4eaff', { glow: '#c9b2ff', shine: 0.35 });
+    put(new THREE.CylinderGeometry(r * 0.86, r * 0.86, 0.012, 26).rotateX(Math.PI / 2).translate(0, 0, -0.056), '#f4eaff', { glow: '#c9b2ff', shine: 0.35 });
+    for (const s of [-1, 1]) put(new THREE.TorusGeometry(r * 0.92, 0.0125, 7, 28).translate(0, 0, s * 0.052), '#ffd25e', { roughness: 0.3, metalness: 0.35, glow: '#ffb82e', shine: 0.25 });
+    for (let k = 0; k < 10; k++) {
+      const b = (k / 10) * TAU;
+      put(new THREE.SphereGeometry(0.0088, 6, 5).translate(Math.sin(b) * r * 1.08, Math.cos(b) * r * 1.08, 0.022), '#ffd25e', { metalness: 0.3, roughness: 0.3 });
+    }
+    // Three commas that chase each other: the sign of thunder. On both skins.
+    for (const face of [-1, 1]) for (let k = 0; k < 3; k++) {
+      const g = plate((s) => {
+        s.moveTo(0.030, 0.001);
+        s.absarc(0, 0, 0.030, 0, Math.PI * 1.0, false);
+        s.bezierCurveTo(-0.034, -0.034, -0.002, -0.066, 0.040, -0.062);
+        s.bezierCurveTo(0.010, -0.052, -0.002, -0.034, 0.006, -0.026);
+        s.bezierCurveTo(0.022, -0.024, 0.030, -0.012, 0.030, 0.001);
+      }, 0.003, 0.0015, 7).translate(0.0, 0.050, 0).rotateZ((k / 3) * TAU);
+      if (face < 0) g.rotateY(Math.PI);
+      put(g.translate(0, 0, face * 0.064), '#5b2fd0', { glow: '#6a3cff', shine: 0.5 });
     }
   }
+  return paintParts(parts.map((p) => ({ ...p, geometry: p.geometry.translate(0, 1.22, -0.44) })));
 }
 
-function lightning(flow: SpiritEffectMesh, c: Colors, angle: number, low: number, strength: number) {
-  const path = [
-    radial(angle - .10, .87, low),
-    radial(angle + .10, 1.01, low + .25 * strength),
-    radial(angle - .20, .86, low + .51 * strength),
-    radial(angle + .14, .97, low + .67 * strength),
-    radial(angle + .06, .82, low + 1.02 * strength),
-  ];
-  flow.sweep(path.map((at, i) => ({
-    at, size: [i % 2 ? .036 : .014, .015], alpha: i === 0 || i === 4 ? .49 : .95,
-    color: i % 2 ? c.light : c.silk,
-  })), 5, new Vector3(0, 0, 1));
-  flow.sweep([path[2]!, radial(angle - .42, 1.08, low + .70 * strength), radial(angle - .47, 1.04, low + .79 * strength)]
-    .map((at, i) => ({ at, size: [.020 - .006 * i, .009], color: c.silk, alpha: .77 - .16 * i })), 4, new Vector3(0, 0, 1));
-}
-
-function thunder(ground: SpiritEffectMesh, flow: SpiritEffectMesh, charms: SpiritEffectMesh, c: Colors) {
-  ring(ground, c, .94, 8, true);
-  for (let i = 0; i < 5; i++) {
-    const a = i * tau / 5;
-    lightning(flow, c, a, .26 + (i % 2) * .22, 1.43 - (i % 3) * .13);
-    flow.sample(15, (t) => ({
-      at: radial(a + .98 * t, .64 + .29 * t, .10 + .20 * Math.sin(t * Math.PI)),
-      size: [.035 * Math.sin(t * Math.PI) + .002, .020],
-      color: gleam(c, t), alpha: Math.sin(t * Math.PI) * .87,
-    }));
-    charms.jewel(radial(a, .94, .67 + (i % 3) * .25), [.062, .086, .052], c.silk, a);
-  }
-}
-
-function sovereign(ground: SpiritEffectMesh, flow: SpiritEffectMesh, charms: SpiritEffectMesh, c: Colors) {
-  ring(ground, c, 1.04, 9, true);
-  for (let i = 0; i < 7; i++) {
-    const a = i * tau / 7;
-    const high = i % 2;
-    flow.sample(21, (t) => {
-      const taper = Math.sin(t * Math.PI) ** .72;
-      return {
-        at: radial(a - .64 * t + Math.sin(t * 5.4) * .17, .76 + .22 * Math.sin(t * 3.3), .14 + (1.49 + high * .38) * t),
-        size: [.008 + .1 * taper, .020 + .032 * taper],
-        color: c.shadow.clone().lerp(c.silk, taper * .26), alpha: .91 * taper,
+/** Splinters of a night that broke, hanging around the back: dark faces, edges that burn. */
+function shards() {
+  const parts: Part[] = [];
+  for (let i = 0; i < 9; i++) {
+    const a = -2.15 + (4.3 * i) / 8, big = i % 2 === 0;
+    const h = (big ? 0.215 : 0.13) * (0.85 + 0.3 * rnd(i, 2)), w = h * 0.30;
+    const r = 0.74 + (big ? 0.06 : -0.02), at: V3 = [Math.sin(a) * r, 1.18 + Math.cos(a) * r * 0.92, -0.42 + 0.05 * rnd(i, 4)];
+    const cut = (k: number) => {
+      // A crystal of six sides: two long points of different length.
+      const g = new THREE.LatheGeometry([[0, -h * 0.72 * k], [w * k, -h * 0.08], [w * 0.86 * k, h * 0.18], [0, h * k]].map(([x, y]) => new THREE.Vector2(x, y)), 5).toNonIndexed();
+      g.computeVertexNormals();
+      return g.rotateY(rnd(i, 7) * TAU).rotateZ(-a * 0.92 + (rnd(i, 9) - 0.5) * 0.3).translate(...at);
+    };
+    parts.push({ geometry: cut(1), color: '#2a0d3a', roughness: 0.18, metalness: 0.15, glow: '#5a1262', shine: 0.35 });
+    // The edges: thin bars of light laid on the corners of the crystal.
+    for (let k = 0; k < 5; k++) {
+      const b = (k / 5) * TAU;
+      const bar = (from: V3, to: V3) => {
+        const line = new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(...from), new THREE.Vector3(...to)), 1, 0.0058, 4);
+        return line.rotateY(rnd(i, 7) * TAU).rotateZ(-a * 0.92 + (rnd(i, 9) - 0.5) * 0.3).translate(...at);
       };
-    }, 6, new Vector3(.15, .40, .90));
-    flow.sample(17, (t) => ({
-      at: radial(a - .63 * t + Math.sin(t * 5.6) * .17, .87 + .24 * Math.sin(t * 3.3), .19 + (1.62 + high * .41) * t),
-      size: [.01 + Math.sin(t * Math.PI) * .027, .015], color: gleam(c, t), alpha: Math.sin(t * Math.PI) * .91,
-    }));
-    if (i % 2 === 0) lightning(flow, c, a + .21, .66, .77);
-    const height = .58 + (i % 4) * .38;
-    charms.jewel(radial(a + .38, .98, height), [.060, .163, .047], c.shadow.clone().lerp(c.silk, .36), a);
-    charms.jewel(radial(a + .42, 1.028, height + .032), [.023, .10, .026], c.silk, a);
+      const x = Math.sin(b) * w, z = Math.cos(b) * w;
+      for (const g of [bar([0, h, 0], [x * 0.86, h * 0.18, z * 0.86]), bar([x, -h * 0.08, z], [0, -h * 0.72, 0])]) parts.push({ geometry: g, color: '#ff5fd0', roughness: 0.4, glow: '#ff3fc0', shine: 1 });
+    }
   }
+  return paintParts(parts);
 }
 
-function petal(mesh: SpiritEffectMesh, a: number, r: number, y: number, w: number, color: Color) {
-  const center = radial(a, r, y);
-  const [x, cy, z] = center;
-  const lean = Math.sin(a + .37) * .7;
-  const point = (u: number, v: number, lift: number): [number, number, number] => [
-    x + (u * Math.cos(a) - v * Math.sin(a)) * w,
-    cy + (v * .68 + u * lean + lift) * w,
-    z + (u * Math.sin(a) + v * Math.cos(a)) * w,
-  ];
-  const edge = [point(-1, 0, 0), point(-.45, -.63, .12), point(.57, -.48, .33),
-    point(.36, 0, .14), point(.69, .46, .38), point(-.33, .65, .22)];
-  const mid = point(-.18, 0, -.16);
-  for (let i = 0; i < edge.length; i++) {
-    mesh.triangle(mid, edge[i]!, edge[(i + 1) % edge.length]!, color.clone().multiplyScalar(i % 3 === 0 ? 1.17 : .88), .94);
-  }
-}
-
-function petals(ground: SpiritEffectMesh, flow: SpiritEffectMesh, charms: SpiritEffectMesh, c: Colors) {
-  for (let i = 0; i < 15; i++) {
-    const a = i * 2.399;
-    const h = .24 + (i * 13 % 17) / 17 * 1.58;
-    petal(i < 4 ? ground : i % 2 ? flow : charms, a, .74 + (i % 4) * .082, i < 4 ? .081 : h,
-      .072 + (i % 3) * .022, i % 2 ? c.silk : c.light);
-  }
-}
-
-function fireflies(_ground: SpiritEffectMesh, flow: SpiritEffectMesh, charms: SpiritEffectMesh, c: Colors) {
-  for (let i = 0; i < 12; i++) {
-    const a = i * 2.399;
-    const r = .69 + (i % 5) * .055;
-    const y = .15 + (i * 7 % 13) / 13 * 1.57;
-    charms.jewel(radial(a, r, y), [.030, .045, .028], i % 3 === 0 ? c.silk : c.light, a);
-    flow.jewel(radial(a, r, y), [.052, .063, .050], c.silk, a, .27);
-    if (i % 3 === 0) flow.sample(9, (t) => ({
-      at: radial(a - .39 * t, r + .018 * Math.sin(t * Math.PI), y - t * .13),
-      size: [.013 * (1 - t) + .002, .007], color: c.silk, alpha: .61 * (1 - t),
-    }), 4);
-  }
-}
-
-function foxfire(ground: SpiritEffectMesh, flow: SpiritEffectMesh, charms: SpiritEffectMesh, c: Colors) {
-  for (let i = 0; i < 5; i++) {
-    const a = i * tau / 5;
-    const r = .77 + (i % 2) * .11;
-    const height = .36 + (i * 7 % 9) * .1;
-    for (let j = 0; j < 2; j++) flow.sample(18, (t) => {
-      const swell = Math.sin(Math.PI * (.07 + .93 * t)) ** .8;
-      return {
-        at: radial(a + Math.sin(t * 4.5) * .27 + t * .17, r + .06 * Math.sin(t * Math.PI), height + t * (.53 - .11 * j)),
-        size: [swell * (.126 - .054 * j) + .002, swell * (.081 - .043 * j) + .002],
-        color: j ? c.light : gleam(c, t), alpha: (.73 + .12 * j) * (1 - t ** 1.5),
-      };
-    }, 8, yAxis);
-    charms.jewel(radial(a + .33, r + .04, height + .45), [.027, .056, .026], c.light, a);
-    ground.arc(.54 + (i % 2) * .11, .045, a, .59, .012, c.silk, .58);
-  }
-}
-
-const designs: Record<AuraId, Design> = {
-  aura_golden: { palette: { shadow: '#976136', silk: '#ffbc53', light: '#fff0b2', metal: '#d9984e' }, assemble: golden, spin: .34, sway: .036 },
-  aura_crimson: { palette: { shadow: '#761d36', silk: '#e64342', light: '#ffd4a5', metal: '#c96853' }, assemble: crimson, spin: .53, sway: .11 },
-  aura_azure: { palette: { shadow: '#21537a', silk: '#29a5cb', light: '#c4f4f7', metal: '#6abccc' }, assemble: azure, spin: -.52, sway: .063 },
-  aura_thunder: { palette: { shadow: '#54408a', silk: '#9d88fa', light: '#f5dcff', metal: '#a283d9' }, assemble: thunder, spin: -.28, sway: .048 },
-  aura_sovereign: { palette: { shadow: '#301b48', silk: '#ce4aaf', light: '#ffb4da', metal: '#aa5f9b' }, assemble: sovereign, spin: .31, sway: .072 },
-  aura_petals: { palette: { shadow: '#a64d65', silk: '#ef889d', light: '#ffe2dd', metal: '#e8a3a5' }, assemble: petals, spin: -.46, sway: .085 },
-  aura_fireflies: { palette: { shadow: '#476446', silk: '#a9cf46', light: '#f5f4a1', metal: '#7fa75b' }, assemble: fireflies, spin: .28, sway: .10 },
-  aura_kitsunebi: { palette: { shadow: '#327a8f', silk: '#76dcef', light: '#dbfbf3', metal: '#75d6df' }, assemble: foxfire, spin: .44, sway: .093 },
+export const AURAS: Readonly<Record<AuraId, AuraDesign>> = {
+  aura_golden: { palette: { shadow: '#c56a12', silk: '#ffbc3a', light: '#fff2b8' }, veil: 1, motes: { count: 14, kind: 0, size: 0.05 }, solid: sunWheel },
+  aura_crimson: { palette: { shadow: '#8c0d1c', silk: '#f0342c', light: '#ffd07a' }, veil: 2, motes: { count: 18, kind: 1, size: 0.034 } },
+  aura_azure: { palette: { shadow: '#1257a8', silk: '#26a8ea', light: '#d6f8ff' }, veil: 3, motes: { count: 14, kind: 2, size: 0.04 }, water: true },
+  aura_thunder: { palette: { shadow: '#4527a8', silk: '#9a78ff', light: '#f7efff' }, veil: 4, motes: { count: 8, kind: 0, size: 0.045 }, solid: drums },
+  aura_sovereign: { palette: { shadow: '#1c0628', silk: '#d42fa8', light: '#ff9be4' }, veil: 5, motes: { count: 10, kind: 1, size: 0.03 }, solid: shards },
+  aura_petals: { palette: { shadow: '#e0638c', silk: '#ff9dbd', light: '#fff0f4' }, veil: 0, motes: { count: 30, kind: 3, size: 0.082 } },
+  aura_fireflies: { palette: { shadow: '#5f9a1c', silk: '#c6f03c', light: '#fcffc4' }, veil: 0, motes: { count: 22, kind: 4, size: 0.21 } },
+  aura_kitsunebi: { palette: { shadow: '#1478c8', silk: '#3fd2ff', light: '#f0ffff' }, veil: 0, motes: { count: 7, kind: 5, size: 0.30 } },
 };
 
-type AuraMesh = Omit<Design, 'assemble'> & {
-  ground: BufferGeometry; flow: BufferGeometry; charms: BufferGeometry;
-};
-const meshes = new Map<string, AuraMesh>();
+export const spiritAura = (id: string | null | undefined): AuraDesign | undefined => (id && Object.hasOwn(AURAS, id) ? AURAS[id as AuraId] : undefined);
 
-export function spiritAura(id: string): AuraMesh | undefined {
-  const cached = meshes.get(id);
-  if (cached) return cached;
-  if (!Object.hasOwn(designs, id)) return;
-  const { palette, assemble, spin, sway } = designs[id as AuraId];
-  const colors = {
-    shadow: new Color(palette.shadow), silk: new Color(palette.silk),
-    light: new Color(palette.light), metal: new Color(palette.metal),
+const made = new Map<string, THREE.BufferGeometry>();
+const once = (key: string, make: () => THREE.BufferGeometry) => made.get(key) ?? made.set(key, make()).get(key)!;
+export const auraSolid = (id: string) => {
+  const make = spiritAura(id)?.solid;
+  return make ? once(id, make) : null;
+};
+
+/** A petal of cherry: narrow at the root, a notch at the tip, cupped. */
+function petal() {
+  const rows = 6, cols = 4, at: V3[] = [], index: number[] = [];
+  for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) {
+    const v = i / rows, u = (j / cols) * 2 - 1;
+    const w = Math.pow(Math.sin(Math.PI * Math.min(0.94, 0.06 + v * 0.80)), 0.8) * 0.74;
+    const tip = v * 2 - 1 - (i === rows ? 0.26 * (1 - Math.abs(u)) : 0);
+    at.push([u * w, tip, 0.42 * (u * u * w + 0.55 * (tip * tip)) - 0.14]);
+    if (i < rows && j < cols) {
+      const a = i * (cols + 1) + j;
+      index.push(a, a + 1, a + cols + 1, a + 1, a + cols + 2, a + cols + 1);
+    }
+  }
+  return { at, index };
+}
+const QUAD = { at: [[-1, -1, 0], [1, -1, 0], [1, 1, 0], [-1, 1, 0]] as V3[], index: [0, 1, 2, 0, 2, 3] };
+
+/** Every mote in one mesh; the shader moves them. The last piece is the pool of light under the feet. */
+export const auraMotes = (id: string) => once(`${id}:motes`, () => {
+  const { motes } = spiritAura(id)!;
+  const piece = motes.kind === 3 ? petal() : QUAD;
+  const position: number[] = [], seed: number[] = [], index: number[] = [];
+  const add = (shape: typeof piece, s: [number, number, number, number]) => {
+    const first = position.length / 3;
+    for (const p of shape.at) {
+      position.push(...p);
+      seed.push(...s);
+    }
+    index.push(...shape.index.map((i) => i + first));
   };
-  const ground = new SpiritEffectMesh(), flow = new SpiritEffectMesh(), charms = new SpiritEffectMesh();
-  assemble(ground, flow, charms, colors);
-  const asset = { ground: ground.build(), flow: flow.build(), charms: charms.build(), palette, spin, sway };
-  meshes.set(id, asset);
-  return asset;
-}
+  add(QUAD, [-1, 0, 0, 0]);
+  for (let i = 0; i < motes.count; i++) add(piece, [i / motes.count, rnd(i, 1), rnd(i, 2), rnd(i, 3)]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('seed', new THREE.Float32BufferAttribute(seed, 4));
+  g.setIndex(index);
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.7);
+  return g;
+});
+
+/** The sheet behind the body: the shader places it, x from -1 to 1 and y from 0 to 1. */
+export const auraSheet = () => once('sheet', () => {
+  const g = new THREE.PlaneGeometry(2, 1, 1, 8).translate(0, 0.5, 0);
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0), 1.7);
+  return g;
+});
+
+/** Two streams that start behind one hip and climb around the back to the other shoulder, never in front. */
+export const auraStreams = () => once('streams', () => {
+  const at: number[] = [], uv: number[] = [], index: number[] = [], normal: number[] = [];
+  const steps = 46, sides = 8;
+  for (let k = 0; k < 3; k++) {
+    const first = at.length / 3, dir = k % 2 ? -1 : 1;
+    const line = (t: number) => {
+      const a = Math.PI + dir * (-2.05 + 4.1 * t), r = 0.66 + 0.10 * Math.sin(t * Math.PI) + k * 0.03;
+      return new THREE.Vector3(Math.sin(a) * r, 0.30 + k * 0.24 + t * (0.92 - k * 0.12) + 0.07 * Math.sin(t * 9 + k * 2), Math.cos(a) * r * 0.9);
+    };
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, p = line(t), ahead = line(Math.min(1, t + 0.01)).sub(line(Math.max(0, t - 0.01))).normalize();
+      const out = new THREE.Vector3(p.x, 0, p.z).normalize(), up = new THREE.Vector3().crossVectors(ahead, out).normalize();
+      const w = (0.125 - k * 0.022) * Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.94 + 0.03)), 0.7);
+      for (let j = 0; j <= sides; j++) {
+        const b = (j / sides) * TAU, n = up.clone().multiplyScalar(Math.cos(b)).addScaledVector(out, Math.sin(b));
+        const q = p.clone().addScaledVector(up, Math.cos(b) * w).addScaledVector(out, Math.sin(b) * w * 0.42);
+        at.push(q.x, q.y, q.z);
+        normal.push(n.x, n.y, n.z);
+        uv.push(t + k * 3, j / sides);
+        if (i < steps && j < sides) {
+          const c = first + i * (sides + 1) + j;
+          index.push(c, c + sides + 1, c + 1, c + 1, c + sides + 1, c + sides + 2);
+        }
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  g.computeBoundingSphere();
+  return g;
+});

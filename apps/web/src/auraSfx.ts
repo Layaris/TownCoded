@@ -21,9 +21,10 @@ export function auraVoice(near = 1, pan = 0): AuraVoice | null {
   const bed = strike('aura/loop', near, { loop: ROUND, vary: 0, pan, echo: 0.08 });
   if (bed) {
     const a = bed.src.context, t = a.currentTime;
+    // It goes on for seconds: well under the blows, which are short.
     bed.level.gain.setValueAtTime(0.0001, t);
-    bed.level.gain.exponentialRampToValueAtTime(near * 0.6, t + 0.14);
-    bed.level.gain.linearRampToValueAtTime(near, t + CLIMB);
+    bed.level.gain.exponentialRampToValueAtTime(near * 0.36, t + 0.14);
+    bed.level.gain.linearRampToValueAtTime(near * 0.62, t + CLIMB);
     bed.src.playbackRate.setValueAtTime(0.92, t);
     bed.src.playbackRate.linearRampToValueAtTime(1.45, t + CLIMB);
   }

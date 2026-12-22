@@ -9,7 +9,7 @@ import { SoftGraphic } from './GraphicAppear';
 import { crownModel, isleMaterial } from './isleShapes';
 import { mapMarks } from './mapMarks';
 import { characterArm, characterBody, characterLeg } from './models';
-import { useStone } from './OfudaRig';
+import { useStone } from './spiritStone';
 import { PLINTH, cushionModel, plinthModel } from './statueShapes';
 import { onStage } from './onStage';
 import { useReducedMotion } from './useReducedMotion';

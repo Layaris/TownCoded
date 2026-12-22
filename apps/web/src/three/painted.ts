@@ -1,14 +1,18 @@
 import * as THREE from 'three';
 import { PropertyBinding } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { GRAIN_FRAGMENT, GRAIN_VERTEX, matter, wantMatter } from './matter';
+import { pairDetail } from './FarDetail';
 import { applyRoofSnow } from './RoofSnow';
+import { townLight } from './townLight';
 
 /**
  * Almost every model of the town uses many plain colors and no textures: a townhouse has 70 materials, so 70 draw
  * calls (twice with shadows) for a single house. Here color, roughness, metalness and glow of each material move into
  * the vertices, and all those pieces become one mesh with one shared material. The picture is the same.
  *
- * Attributes: `paint` = color + roughness, `glow` = emissive light + metalness, `pane` = window order + paper order.
+ * Attributes: `paint` = color + roughness, `glow` = emissive light + metalness, `pane` = window order + paper order,
+ * `grain` = place on the shared picture of the materials (`matter.ts`), only in models that ask for it with `_grain`.
  */
 
 type Std = THREE.MeshStandardMaterial;
@@ -69,6 +73,7 @@ export function paintGeometry(pieces: readonly Piece[], panes = false): THREE.Bu
   const paint = new Float32Array(vertices * 4);
   const glow = new Float32Array(vertices * 4);
   const pane = panes ? new Float32Array(vertices * 2) : null;
+  const grain = sources.some(({ geometry }) => geometry.hasAttribute('_grain')) ? new Int16Array(vertices * 4) : null;
   const index = vertices > 65535 ? new Uint32Array(corners) : new Uint16Array(corners);
   let v = 0;
   let c = 0;
@@ -81,6 +86,7 @@ export function paintGeometry(pieces: readonly Piece[], panes = false): THREE.Bu
     const tint = material.vertexColors ? geometry.attributes.color : undefined;
     const { r, g, b } = material.color;
     const light = material.emissiveIntensity;
+    const matter = grain ? geometry.attributes._grain : undefined;
     facing.getNormalMatrix(matrix);
     for (let i = 0; i < p.count; i++) {
       const at = v + i;
@@ -98,6 +104,7 @@ export function paintGeometry(pieces: readonly Piece[], panes = false): THREE.Bu
       glow[at * 4 + 2] = material.emissive.b * light;
       glow[at * 4 + 3] = material.metalness;
       if (pane) pane.set(order, at * 2);
+      if (matter) for (let k = 0; k < 3; k++) grain![at * 4 + k] = matter.getComponent(i, k);
     }
     const mirrored = matrix.determinant() < 0;
     const count = geometry.index?.count ?? p.count;
@@ -116,6 +123,7 @@ export function paintGeometry(pieces: readonly Piece[], panes = false): THREE.Bu
   merged.setAttribute('paint', packed(paint));
   merged.setAttribute('glow', packed(glow));
   if (pane) merged.setAttribute('pane', new THREE.BufferAttribute(pane, 2));
+  if (grain) merged.setAttribute('grain', new THREE.BufferAttribute(grain, 4));
   merged.setIndex(new THREE.BufferAttribute(index, 1));
   merged.computeBoundingSphere();
   merged.userData.starts = starts;
@@ -142,12 +150,15 @@ export interface PaintLook {
   /** Owner's color over most of the paint. */
   accent?: THREE.Color;
   snow?: boolean;
+  /** The geometry has `grain`: wood, straw, plaster... from the shared picture. */
+  grain?: boolean;
 }
 
 /** The material that reads the painted vertices. */
-export function makePaint({ side = THREE.FrontSide, shine, dusk, accent, snow }: PaintLook = {}): Std {
+export function makePaint({ side = THREE.FrontSide, shine, dusk, accent, snow, grain }: PaintLook = {}): Std {
   const material = new THREE.MeshStandardMaterial({ side, roughness: 1, metalness: 0 });
   if (snow) applyRoofSnow(material);
+  if (grain) wantMatter();
   const before = snow ? material.onBeforeCompile : null;
   material.onBeforeCompile = (shader, renderer) => {
     before?.call(material, shader, renderer);
@@ -174,27 +185,38 @@ export function makePaint({ side = THREE.FrontSide, shine, dusk, accent, snow }:
     if (accent) {
       shader.uniforms.paintAccent = { value: accent };
       head += 'uniform vec3 paintAccent;\n';
-      color = 'diffuseColor.rgb *= mix(vPaint.rgb, paintAccent, .83);';
+      // Pieces with grain are painted white where the owner's color goes, with folds and shade in them.
+      color = grain ? 'diffuseColor.rgb *= vPaint.rgb * paintAccent;' : 'diffuseColor.rgb *= mix(vPaint.rgb, paintAccent, .83);';
     }
-    shader.vertexShader = VERTEX + (dusk ? 'attribute vec2 pane; varying vec2 vPane;\n' : '') + shader.vertexShader.replace(
-      '#include <begin_vertex>', `vPaint = paint; vGlow = glow; ${dusk ? 'vPane = pane;' : ''}\n#include <begin_vertex>`,
+    let rough = 'roughnessFactor = vPaint.a;';
+    if (grain) {
+      shader.uniforms.matter = matter;
+      head += GRAIN_FRAGMENT;
+      color = `matterHere = texture(matter, vGrain).rgb; ${color} diffuseColor.rgb *= 2. * matterHere.r;`;
+      rough = 'roughnessFactor = clamp(vPaint.a + (.5 - matterHere.r) * .5, .06, 1.);';
+    }
+    shader.vertexShader = (grain ? GRAIN_VERTEX : '') + VERTEX + (dusk ? 'attribute vec2 pane; varying vec2 vPane;\n' : '') + shader.vertexShader.replace(
+      '#include <begin_vertex>', `vPaint = paint; vGlow = glow; ${dusk ? 'vPane = pane;' : ''} ${grain ? 'vGrain = vec3(grain.xy * .001, grain.z);' : ''}\n#include <begin_vertex>`,
     );
     shader.fragmentShader = head + shader.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>\n${color}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vPaint.a;')
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${rough}`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vGlow.a;')
+      .replace('#include <normal_fragment_maps>', grain ? '#include <normal_fragment_maps>\nnormal = leanMatter(-vViewPosition, normal, (matterHere.gb - .5) * 2.);' : '#include <normal_fragment_maps>')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${emission}`);
+    townLight(shader);
   };
-  const variant = `painted:${shine ? 's' : ''}${dusk ? 'd' : ''}${accent ? 'a' : ''}${snow ? 'w' : ''}`;
+  const variant = `painted:${shine ? 's' : ''}${dusk ? 'd' : ''}${accent ? 'a' : ''}${snow ? 'w' : ''}${grain ? 'g' : ''}`;
   material.customProgramCacheKey = () => variant;
   return material;
 }
 
-const shared = new Map<THREE.Side, Std>();
-/** One material for all the plain paint of the town. Never dispose it. */
-export function paintMaterial(side: THREE.Side = THREE.FrontSide): Std {
-  let material = shared.get(side);
-  if (!material) shared.set(side, material = makePaint({ side }));
+const shared = new Map<string, Std>();
+/** One material for all the plain paint of the town (and one for what has grain). Never dispose it. */
+export function paintMaterial(side: THREE.Side = THREE.FrontSide, grain = false): Std {
+  const key = `${side}${grain}`;
+  let material = shared.get(key);
+  if (!material) shared.set(key, material = makePaint({ side, grain }));
   return material;
 }
 
@@ -203,6 +225,13 @@ function keepMeshes(pieces: { geometry: THREE.BufferGeometry; matrix: THREE.Matr
   const groups = new Map<THREE.Material, Map<string, THREE.BufferGeometry[]>>();
   for (const { geometry, matrix, material } of pieces) {
     const model = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+    // Compressed models count places in small steps between -1 and 1: moved, they need real numbers.
+    const place = model.attributes.position!;
+    if (!(place.array instanceof Float32Array)) {
+      const wide = new Float32Array(place.count * 3);
+      for (let i = 0; i < place.count; i++) point.fromBufferAttribute(place, i).toArray(wide, i * 3);
+      model.setAttribute('position', new THREE.BufferAttribute(wide, 3));
+    }
     model.applyMatrix4(matrix);
     const kinds = groups.get(material) ?? new Map<string, THREE.BufferGeometry[]>();
     groups.set(material, kinds);
@@ -269,7 +298,8 @@ export function paintModel(scene: THREE.Object3D, { layer, tint, order, joints }
   for (const [owner, { layers, kept }] of buckets) {
     const holder = holders.get(owner)!;
     for (const { layer: kind, side, pieces } of layers.values()) {
-      const mesh = new THREE.Mesh(paintGeometry(pieces, kind === 'window'), paintMaterial(side));
+      const geometry = paintGeometry(pieces, kind === 'window');
+      const mesh = new THREE.Mesh(geometry, paintMaterial(side, geometry.hasAttribute('grain')));
       mesh.userData.layer = kind;
       holder.add(mesh);
     }
@@ -285,7 +315,35 @@ export function painted(scene: THREE.Object3D, recipe: PaintRecipe): THREE.Group
   let versions = models.get(scene);
   if (!versions) models.set(scene, versions = new Map());
   let model = versions.get(recipe.key);
-  if (!model) versions.set(recipe.key, model = paintModel(scene, recipe));
+  if (!model) versions.set(recipe.key, model = paintBoth(scene, recipe));
+  return model;
+}
+
+const afar = new WeakMap<THREE.Object3D, THREE.Object3D | null>();
+/** Models sculpted by scripts/places carry a second node with fewer triangles: take it off the scene and keep it. */
+export function takeAfar(scene: THREE.Object3D): THREE.Object3D | null {
+  let far = afar.get(scene);
+  if (far === undefined) {
+    far = scene.getObjectByName('from-afar') ?? null;
+    far?.removeFromParent();
+    afar.set(scene, far);
+  }
+  return far;
+}
+/** Details the coarse copy has lost, in tiles: about one pixel wide when the two are swapped. */
+const AFAR_CELL = .03;
+function paintBoth(scene: THREE.Object3D, recipe: PaintRecipe): THREE.Group {
+  const far = takeAfar(scene);
+  const model = paintModel(scene, recipe);
+  if (!far) return model;
+  const holder = new THREE.Group();
+  holder.add(far);
+  const coarse = paintModel(holder, recipe);
+  const same = (a: THREE.Mesh, b: THREE.Object3D) => b instanceof THREE.Mesh && b.userData.layer === a.userData.layer && b.material === a.material;
+  for (const mesh of [...model.children]) {
+    const twin = mesh instanceof THREE.Mesh && coarse.children.find((other) => same(mesh, other));
+    if (mesh instanceof THREE.Mesh && twin instanceof THREE.Mesh) pairDetail(mesh.geometry, twin.geometry, AFAR_CELL);
+  }
   return model;
 }
 

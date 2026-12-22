@@ -174,7 +174,7 @@ export const PACKS = {
     },
   },
   sky: {
-    file: '/assets/suoni/sky-d4497b83.bin',
+    file: '/assets/suoni/sky-5682737d.bin',
     clips: {
       'sky/bell': [[0, 43676]],
       'sky/boing': [[43676, 6269], [49945, 6269]],
@@ -182,13 +182,12 @@ export const PACKS = {
       'sky/fall': [[58930, 5851]],
       'sky/goal': [[64781, 24241]],
       'sky/lantern': [[89022, 11493]],
-      'sky/light': [[100515, 9822]],
-      'sky/put': [[110337, 3552], [113889, 3552]],
-      'sky/ring': [[117441, 10240]],
-      'sky/roof': [[127681, 3134]],
-      'sky/start': [[130815, 10031]],
-      'sky/take': [[140846, 1671]],
-      'sky/wind': [[142517, 21524]],
+      'sky/put': [[100515, 3552], [104067, 3552]],
+      'sky/ring': [[107619, 10240]],
+      'sky/roof': [[117859, 3134]],
+      'sky/start': [[120993, 10031]],
+      'sky/take': [[131024, 1671]],
+      'sky/wind': [[132695, 21524]],
     },
   },
   special: {

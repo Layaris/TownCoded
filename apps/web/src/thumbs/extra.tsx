@@ -10,16 +10,19 @@ import { AquariumFishModel } from '../three/AquariumFishModel';
 import { Character } from '../three/Character';
 import { ClanCourtyardModel } from '../three/ClanCourtyardModel';
 import { enableMeshopt } from '../three/gltf';
-import { graphicsAssets } from '../three/graphics';
+import { graphicAsset, graphicsAssets } from '../three/graphics';
 import * as isle from '../three/isleShapes';
 import * as models from '../three/models';
 import * as master from '../three/masterShapes';
 import { Mount, mountWear, type MountHandle } from '../three/Mount';
 import { stillRide } from '../three/mountMotion';
+import { takeAfar } from '../three/painted';
 import * as ring from '../three/ringShapes';
 import * as shore from '../three/shoreShapes';
 import * as sky from '../three/skyShapes';
+import { paintMaterial } from '../three/painted';
 import { Vox } from '../three/Vox';
+import { HomeModel } from '../three/HomeModel';
 import { Washitsu } from '../three/Washitsu';
 import { weaponModel } from '../three/Weapons';
 
@@ -28,6 +31,9 @@ const center = new THREE.Vector3();
 
 function Glb({ path }: { path: string }) {
   const { scene } = useLoader(GLTFLoader, `${graphicsAssets}/${path}.glb`, enableMeshopt);
+  takeAfar(scene);
+  // The great tree wears its winter only in winter.
+  useMemo(() => scene.traverse((o) => { if (o.name.startsWith('plaza-frost')) o.visible = false; }), [scene]);
   return <primitive object={scene} />;
 }
 
@@ -51,7 +57,7 @@ function Shape({ what }: { what: string }) {
     if (made instanceof ring.Clay) return [fired(made)];
     return made instanceof THREE.BufferGeometry ? [made] : Object.values(made as Record<string, THREE.BufferGeometry>);
   }, [what]);
-  return <>{parts.map((g, i) => <mesh key={i} geometry={g} material={isle.isleMaterial()} />)}</>;
+  return <>{parts.map((g, i) => <mesh key={i} geometry={g} material={g.hasAttribute('paint') ? paintMaterial() : isle.isleMaterial()} />)}</>;
 }
 
 /** The models drawn with blocks, replaced by their GLB where there is one: the same keys the island uses. */
@@ -100,7 +106,7 @@ export function extraItem(id: string): ReactNode {
   const cut = id.indexOf(':');
   const kind = cut < 0 ? id : id.slice(0, cut), what = id.slice(cut + 1);
   switch (kind) {
-    case 'glb': return <Glb path={what} />;
+    case 'glb': return /^(interni|catalogo\/(home|floor)_)/.test(what) ? <HomeModel url={graphicAsset(what) ?? `${graphicsAssets}/${what}.glb`} /> : <Glb path={what} />;
     case 'shape': return <Shape what={what} />;
     case 'vox': return <Vox model={what} parts={() => voxParts(what)} />;
     case 'hair': return <Person look={{ ...DEFAULT_LOOK, hair: what as 'bob' }} />;
@@ -112,8 +118,8 @@ export function extraItem(id: string): ReactNode {
       return <Vox model={`familiar:${f.species}:${f.color}${kind === 'legend' ? ':legend' : ''}`} parts={() => models.familiarParts(f.species, f.color, kind === 'legend')} />;
     }
     case 'tack': return <Tacked id={what} />;
-    case 'weapon': return <mesh geometry={weaponModel(what as FightStyle)!} material={isle.isleMaterial()} rotation={[-1.15, 0, -0.5]} />;
-    case 'clan': return <ClanCourtyardModel piece={what as 'hall'} banner={{ color: '#3e63dd', emblem: 'crane' }} />;
+    case 'weapon': return <mesh geometry={weaponModel(what as FightStyle)!} material={paintMaterial()} rotation={[-1.15, 0, -0.5]} />;
+    case 'clan': return <ClanCourtyardModel piece={what as 'hall'} color="#3e63dd" banner={{ color: '#3e63dd', emblem: 'crane' }} />;
     case 'tank': return <AquariumFishModel id={what} />;
     case 'washitsu': return <Washitsu cols={4} color="#d9a066" hasFish={false} night={false} />;
     default: return null;

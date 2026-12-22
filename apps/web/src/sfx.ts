@@ -77,7 +77,7 @@ export function isleSound(kind: 'toss' | 'splat' | 'tag' | 'found' | 'wrong' | '
 }
 
 /** Over the island: mushrooms, winds, steps that give way, lanterns that light up and the bell on top. */
-export function skySound(kind: 'boing' | 'wind' | 'crack' | 'lantern' | 'fall' | 'bell' | 'roof' | 'start' | 'ring' | 'goal' | 'put' | 'take' | 'light', near = 1, pan = 0): void {
+export function skySound(kind: 'boing' | 'wind' | 'crack' | 'lantern' | 'fall' | 'bell' | 'roof' | 'start' | 'ring' | 'goal' | 'put' | 'take', near = 1, pan = 0): void {
   strike(`sky/${kind}`, near, { vary: kind === 'boing' || kind === 'crack' || kind === 'roof' ? 0.06 : 0, pan });
 }
 

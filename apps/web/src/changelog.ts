@@ -1,6 +1,8 @@
 /**
- * What's new, newest first. Every user-facing release adds an entry here (both languages):
- * players see it once in a box, and pages left open get a "reload" banner when a new deploy lands.
+ * What's new, newest first. Every user-facing release adds an entry (both languages), as a new file in news/ (see news/README.md), so
+ * that works going on together never touch the same lines. The entries below are the ones from before 2026-12-22 evening.
+ *
+ * Players see it once in a box, and pages left open get a "reload" banner when a new deploy lands.
  */
 import { RANKS, RULES, SKY_FISH } from '@towncoded/shared';
 
@@ -13,7 +15,61 @@ export interface Release {
   it: { title: string; items: string[] };
 }
 
+const files = import.meta.glob<Release>('./news/*.ts', { eager: true, import: 'default' });
+
 export const CHANGELOG: readonly Release[] = [
+  // The name of a file starts with day and time: the last one comes first.
+  ...Object.keys(files).sort().reverse().map((name) => files[name]!),
+  {
+    id: '2026-12-22-spiriti-nuovi',
+    date: '2026-12-22',
+    en: {
+      title: 'Your spirit, sculpted again',
+      items: [
+        'New face, hands and body: eyes that look around and blink, hair made of locks, clothes with real folds and patterns.',
+        'Your looks stay as you chose them: same hairstyle, colours, outfit and hats, all redrawn.',
+        'Spirits move better: knees and elbows, hair and sleeves that follow, a fierce look in duels.',
+        'The embroidery of the Atelier follows the cloth, and the champion’s statue is carved from the new spirit.',
+      ],
+    },
+    it: {
+      title: 'Il tuo spirito, scolpito di nuovo',
+      items: [
+        'Volto, mani e corpo nuovi: occhi che si guardano intorno e sbattono le palpebre, capelli a ciocche, vestiti con pieghe e fantasie vere.',
+        'Il tuo aspetto resta quello che hai scelto: stessa capigliatura, stessi colori, vestito e cappelli, tutti ridisegnati.',
+        'Gli spiriti si muovono meglio: ginocchia e gomiti, capelli e maniche che seguono, sguardo deciso nei duelli.',
+        'I ricami dell’Atelier seguono la stoffa, e la statua del campione è scolpita dallo spirito nuovo.',
+      ],
+    },
+  },
+  {
+    id: '2026-12-22-luce-isola',
+    date: '2026-12-22',
+    en: {
+      title: 'New light on the islands',
+      items: [
+        'Dawn, noon, sunset and night each have their own light, sky and shadows, and the clouds are soft and round.',
+        'The lawn is alive: the grass moves in the wind and bends where you walk.',
+        'At night lanterns and windows really light the ground around them.',
+        'Waterfalls have new water, with foam and the colour of the sky.',
+      ],
+    },
+    it: {
+      title: 'Una luce nuova sulle isole',
+      items: [
+        'Alba, mezzogiorno, tramonto e notte hanno ognuno la sua luce, il suo cielo e le sue ombre, e le nuvole sono morbide e tonde.',
+        'Il prato è vivo: l’erba si muove nel vento e si piega dove passi.',
+        'Di notte lanterne e finestre illuminano davvero il terreno intorno.',
+        'Le cascate hanno acqua nuova, con la schiuma e il colore del cielo.',
+      ],
+    },
+  },
+  {
+    id: '2026-12-22-senza-cerchi',
+    date: '2026-12-22',
+    en: { title: 'No more circles around who works', items: ['The circles of light, the sparks and the extra speed near the spirits at work are gone: auras and clothes are easy to see again.'] },
+    it: { title: 'Via i cerchi da chi lavora', items: ['Niente più cerchi di luce, lucine e velocità in più vicino agli spiriti che lavorano: aure e vestiti si vedono di nuovo bene.'] },
+  },
   {
     id: '2026-12-22-corredo-da-passeggio',
     date: '2026-12-22',
@@ -60,17 +116,15 @@ export const CHANGELOG: readonly Release[] = [
     id: '2026-12-22-luce-musica-statua',
     date: '2026-12-22',
     en: {
-      title: 'Your AI lights up the island, music that changes, the champion in stone',
+      title: 'Music that changes, the champion in stone',
       items: [
-        `While your AI works, your spirit stands in a pool of light: whoever walks through goes ${RULES.light.pace * 100}% faster for ${RULES.light.seconds} seconds, more with more AIs. Together they fill the great tree with lanterns.`,
         'The music follows the season, the hour and what you do: drums when you run or fight, a flute when you fly.',
         'Champion of the month: whoever has the most points in the island games gets a statue in the square of every island. The first one arrives on 1 January.',
       ],
     },
     it: {
-      title: 'La tua AI accende l’isola, la musica cambia, il campione di pietra',
+      title: 'La musica cambia, il campione di pietra',
       items: [
-        `Quando la tua AI lavora, il tuo spirito sta in un cerchio di luce: chi ci passa va più veloce del ${RULES.light.pace * 100}% per ${RULES.light.seconds} secondi, di più se le AI sono tante. Tutte insieme riempiono di lanterne il grande albero.`,
         'La musica segue la stagione, l’ora e quello che fai: tamburi quando corri o combatti, un flauto quando voli.',
         'Campione del mese: chi fa più punti nei giochi dell’isola ha una statua nella piazza di ogni isola. La prima arriva il 1° gennaio.',
       ],

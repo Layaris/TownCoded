@@ -1,7 +1,13 @@
 import { Mesh, MeshStandardMaterial, type Group } from 'three';
 
-const roofPart = /^(?:Tegola|Bordo gronda|Profilo della gronda|Colmo della copertura|Terminale del colmo|Riva della falda|Chiusura sommitale|Telo cucito|Telo laterale|Orlo)/;
 const knownRoofs = new WeakMap<Group, Set<MeshStandardMaterial>>();
+
+/** The homes name what lights up at dusk: `window-3` is the fourth to light, lamps are the first. Anything else: null. */
+export function windowOrder(name: string): number | null {
+  if (/^(glow|flame)/.test(name)) return 0;
+  const window = /^window-(\d+)/.exec(name);
+  return window ? Number(window[1]) : null;
+}
 
 /** Read the authored roof pieces before their geometry is batched by material. */
 export function roofMaterials(scene: Group) {
@@ -10,8 +16,7 @@ export function roofMaterials(scene: Group) {
   const roof = new Set<MeshStandardMaterial>();
   scene.traverse(part => {
     if (!(part instanceof Mesh) || !(part.material instanceof MeshStandardMaterial)) return;
-    const name = part.name.replaceAll('_', ' ');
-    if (roofPart.test(name) || part.material.name === 'kaya-straw') roof.add(part.material);
+    if (/^(roof|thatch)$/.test(part.material.name)) roof.add(part.material);
   });
   knownRoofs.set(scene, roof);
   return roof;

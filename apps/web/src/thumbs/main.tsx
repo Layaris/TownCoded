@@ -4,6 +4,7 @@ import { StrictMode, Suspense, useEffect, useMemo, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { enableMeshopt } from '../three/gltf';
 import * as THREE from 'three';
 import { DEFAULT_LOOK, ITEM_BY_ID, type AgentView, type MountKind, type MountStage, type PlotView, type Shape } from '@towncoded/shared';
 import { Mount, isMount, type MountHandle } from '../three/Mount';
@@ -12,6 +13,7 @@ import { Egg } from '../three/Stable';
 import { Character } from '../three/Character';
 import { Plot } from '../three/Island';
 import { PreviewLighting } from '../three/PreviewLighting';
+import { HomeModel } from '../three/HomeModel';
 import { Vox } from '../three/Vox';
 import { Charm, Cloud, Fan, Gadget, Shoe, Umbrella } from '../three/StrollGear';
 import { accessoryParts, decorParts, petParts } from '../three/models';
@@ -46,7 +48,7 @@ function spirit(): AgentView {
 }
 
 function Model({ url }: { url: string }) {
-  const gltf = useLoader(GLTFLoader, url);
+  const gltf = useLoader(GLTFLoader, url, enableMeshopt);
   return <primitive object={gltf.scene} />;
 }
 
@@ -74,7 +76,7 @@ function Item() {
   if (extra) return extra;
   if (id.startsWith('room_') || /^floor_[12]$/.test(id)) {
     const url = graphicAsset(id.startsWith('room_') ? `interni/${id}` : `catalogo/${id}`);
-    return url ? <Model url={url} /> : null;
+    return url ? <HomeModel url={url} color="#b5523b" /> : null;
   }
   if (id.startsWith('game:')) return <mesh geometry={gameModel(id.slice(5))} material={isleMaterial()} />;
   // On a head the hat is small: shown by itself, large.
@@ -155,6 +157,7 @@ const itemFraming: Readonly<Record<string, { radius: number; direction?: [number
   lion_snow: { radius: 0.52 }, 'lion_snow-cub': { radius: 0.56 }, 'lion_snow-elder': { radius: 0.55 },
   // From above, to see the straw and the straps.
   waraji_wind: { direction: [1, 0.7, 0.9], radius: 0.46 }, geta_thunder: { direction: [1, 0.7, 0.9], radius: 0.46 },
+  floor_1: { radius: 0.86 }, floor_2: { radius: 0.8 },
   charm_crane: { radius: 0.48 }, charm_tengu: { radius: 0.48 }, fan_tengu: { direction: [0.3, 0.2, 1], radius: 0.52 }, umbrella_paper: { direction: [0.5, -0.12, 1], radius: 0.56 },
   cloud_nimbus: { direction: [1, 0.42, 0.7], radius: 0.42 },
   ltd_uguisu: { radius: 0.55, direction: [1.4, 0.55, 0.75] },
@@ -173,6 +176,9 @@ function Framing({ target }: { target: React.RefObject<THREE.Group | null> }) {
       const g = target.current;
       if (!g) return;
       const box = def?.slot === 'home' ? homeBox(g) : isMount(id.split('-')[0]) || id.startsWith('tack:') ? shownBox(g) : new THREE.Box3().setFromObject(g);
+      // Auras and ribbons are placed by their shaders: their boxes say nothing.
+      if (def?.slot === 'aura') box.set(new THREE.Vector3(-0.98, 0, -0.98), new THREE.Vector3(0.98, 2.2, 0.98));
+      if (def?.slot === 'trail') box.set(new THREE.Vector3(-0.6, 0, -1.4), new THREE.Vector3(1.4, 1.9, 0.6));
       const size = box.getSize(new THREE.Vector3());
       const mid = box.getCenter(new THREE.Vector3());
       // Houses need room for the roof corners and the porch in the three-quarter view.

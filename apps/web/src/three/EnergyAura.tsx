@@ -1,145 +1,372 @@
-import { onStage } from './onStage';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Color, DoubleSide, ShaderMaterial, type Group } from 'three';
-import { spiritAura } from './SpiritAuraDesigns';
+import * as THREE from 'three';
+import { auraMotes, auraSheet, auraSolid, auraStreams, spiritAura, type AuraDesign } from './SpiritAuraDesigns';
+import { onStage } from './onStage';
+import { paintMaterial } from './painted';
 
-const auraVertex = `
-  attribute vec3 color;
-  attribute float opacityFactor;
-  varying vec3 pigment, eyeNormal, eyeRay;
-  varying float coverage, inFront, elevation;
+/**
+ * An aura is at most three draws: a sheet behind the body that always faces the camera, a handful of motes, and for some
+ * something solid or a stream of water. Colours are premultiplied: they cover a sunny meadow and still glow at night.
+ */
+export const NOISE = `
+  float h1(vec2 p){ p = fract(p*vec2(.1031, .1030)); p += dot(p, p.yx+33.33); return fract((p.x+p.y)*p.x*97.3); }
+  float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x), mix(h1(i+vec2(0.,1.)),h1(i+vec2(1.,1.)),f.x), f.y); }`;
+
+/** Half width and height of the sheet, in tiles. */
+const WIDE = 1.35, HIGH = 2.75;
+const veilVertex = `
+  varying vec2 p;
   void main() {
-    vec4 center = modelViewMatrix * vec4(0., 0., 0., 1.);
-    vec4 p = modelViewMatrix * vec4(position, 1.);
-    float scale = length(modelViewMatrix[1].xyz);
-    pigment = color;
-    eyeNormal = normalize(normalMatrix * normal);
-    eyeRay = normalize(-p.xyz);
-    coverage = opacityFactor;
-    inFront = (p.z - center.z) / max(.001, scale);
-    elevation = position.y;
-    gl_Position = projectionMatrix * p;
+    vec3 c = modelMatrix[3].xyz;
+    float s = length(modelMatrix[1].xyz);
+    vec3 far = c - cameraPosition;
+    vec3 right = normalize(cross(far, vec3(0., 1., 0.)));
+    vec3 up = normalize(mix(vec3(0., 1., 0.), vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), .5));
+    p = vec2(position.x * ${WIDE.toFixed(2)}, position.y * ${HIGH.toFixed(2)});
+    vec3 at = c + (right * p.x + up * p.y) * s;
+    gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.);
+    // Drawn where the body is, but behind it: the face and the clothes are never covered. Not at the feet, where the ground is.
+    vec4 back = projectionMatrix * viewMatrix * vec4(at + normalize(far) * .55 * s * smoothstep(0., .5, p.y), 1.);
+    gl_Position.z = back.z / back.w * gl_Position.w;
+  }`;
+const veilFragment = (kind: number) => `
+  #define VEIL ${kind}
+  uniform float t, seed; uniform vec3 shadow, silk, light;
+  varying vec2 p;
+  ${NOISE}
+  /* How far from the outline of the spirit: head, shoulders, legs. */
+  float body(vec2 q) {
+    float head = length((q - vec2(0., 1.33)) / vec2(1.04, 1.)) - .43;
+    vec2 b = q - vec2(0., clamp(q.y, .30, .84));
+    float trunk = length(b) - .40;
+    float k = clamp(.5 + .5*(trunk-head)/.18, 0., 1.);
+    return mix(trunk, head, k) - .18*k*(1.-k);
   }
-`;
-
-const auraFragment = `
-  uniform vec3 glint;
-  uniform float veil, rhythm;
-  varying vec3 pigment, eyeNormal, eyeRay;
-  varying float coverage, inFront, elevation;
+  /* Fire that climbs along the outline: long tongues, thin at the tip, drawn out upwards. Positive inside. */
+  float fire(vec2 q, float side, float tall, float speed, float fine) {
+    float up = smoothstep(.0, 1.75, q.y);
+    float sway = (n2(vec2(q.y*2.1 - t*speed*.8, seed*9.)) - .5) * .26 * up;
+    vec2 w = vec2(q.x + sway, q.y);
+    float d = min(body(w), body(w - vec2(0., .30*up)) + .02);
+    float ext = mix(side, tall, up*up);
+    float a = w.x*(1. + .30*max(q.y-.9, 0.));
+    float n = n2(vec2(a*fine + seed*17., q.y*.95 - t*speed))*.62 + n2(vec2(a*fine*2.1 - seed*5., q.y*1.9 - t*speed*1.8))*.30 + n2(vec2(a*fine*4.3, q.y*3.6 - t*speed*2.7))*.14;
+    // It closes to a point above the head: never a wall of fire between one spirit and the next.
+    return (smoothstep(.22, .92, n)*1.12 + .10 - d/ext)*ext - .62*smoothstep(1.62, 2.55, q.y + .75*abs(q.x)) - .5*smoothstep(.55, 1.05, abs(q.x));
+  }
   void main() {
-    float facing = abs(dot(normalize(eyeNormal), normalize(eyeRay)));
-    float edge = pow(1. - facing, 2.1);
-    float facets = .74 + .28 * abs(dot(normalize(eyeNormal), normalize(vec3(-.38, .82, .54))));
-    vec3 color = mix(pigment * facets, glint, .27 * edge + .11 * rhythm);
-    // Preserve the expression as the camera circles past the near side of the aura.
-    float nearFace = smoothstep(.11, .80, inFront) * smoothstep(.54, .96, elevation);
-    float alpha = coverage * mix(.82, 1., edge) * (1. - veil * nearFace);
-    if (alpha < .016) discard;
-    gl_FragColor = vec4(color, alpha);
+    vec4 c = vec4(0.);
+    float d = body(p);
+    float feet = smoothstep(.0, .26, p.y);
+  #if VEIL == 1
+    // Gold: calm light around the outline, and long beams that turn slowly behind the wheel.
+    vec2 q = p - vec2(0., 1.30);
+    float r = length(q), a = atan(q.x, q.y);
+    float beam = pow(.5+.5*cos(a*9. + t*.25), 5.)*.8 + pow(.5+.5*cos(a*14. - t*.37 + 1.), 7.)*.6;
+    float b = beam * smoothstep(1.32, .55, r) * smoothstep(-1.15, -.2, q.y);
+    float rim = exp(-max(d, 0.)*11.) * feet;
+    float glow = exp(-max(d, 0.)*4.2) * feet;
+    float k = clamp(b*.34 + glow*.42 + rim*.45, 0., 1.);
+    vec3 col = mix(silk, light, clamp(rim*.9 + b*.35, 0., 1.));
+    c = vec4(col*k, k*.62);
+  #elif VEIL == 2
+    // Crimson: tall sharp flames, three skins like in a drawing.
+    float f = fire(p, .21, .66, 1.5, 5.6);
+    float edge = fwidth(f)*1.2 + .004;
+    float o = smoothstep(0., edge, f);
+    float m = smoothstep(.035, .040+edge, f);
+    float i = smoothstep(.095, .11+edge, f) * smoothstep(2.1, 1.5, p.y);
+    float w = smoothstep(.17, .19+edge, f) * smoothstep(1.9, 1.2, p.y);
+    vec3 col = mix(shadow*1.25, silk, m);
+    col = mix(col, vec3(1., .50, .16), i);
+    col = mix(col, light, w*.85);
+    float k = o * (.66 + .26*m) * feet;
+    float haze = exp(-max(-f, 0.)*9.)*.16*feet*(1.-o);
+    c = vec4(col*k + silk*haze, k + haze*.4);
+  #elif VEIL == 3
+    // Azure: calm fire of water, smooth tongues with a white crest and a second line inside, like a wave in a print.
+    float f = fire(p, .16, .52, .75, 3.4);
+    float e = fwidth(f)*1.2 + .004;
+    float o = smoothstep(0., e, f);
+    float crest = o * (1.-smoothstep(.016, .026+e, f));
+    float second = smoothstep(.055, .055+e, f) * (1.-smoothstep(.066, .072+e, f));
+    float third = smoothstep(.105, .105+e, f) * (1.-smoothstep(.112, .118+e, f));
+    vec3 col = mix(silk, shadow, smoothstep(.02, .26, f)*.85);
+    col = mix(col, light, clamp(crest + second*.60 + third*.35, 0., 1.));
+    float k = o * (.62 + .34*crest + .14*second) * feet;
+    float haze = exp(-max(-f, 0.)*10.)*.16*feet*(1.-o);
+    c = vec4(col*k + silk*haze, k + haze*.4);
+  #elif VEIL == 4
+    // Thunder: a thin violet light on the outline, and bolts that strike from the drums to the ground.
+    float glow = exp(-max(d, 0.)*8.) * feet;
+    float rim = exp(-max(d, 0.)*26.) * feet;
+    vec3 col = mix(shadow, silk, .6)*glow*.55 + silk*rim*.55;
+    float k = glow*.34 + rim*.25;
+    for (int n = 0; n < 4; n++) {
+      float fn = float(n);
+      float beat = t*(1.15+.13*fn) + fn*.37 + seed*3.;
+      float now = floor(beat), age = fract(beat);
+      float side = mod(fn, 2.)*2. - 1.;
+      float at = side*(.60 + .30*h1(vec2(now, fn*3.1+1.)));
+      float y = p.y*4.4;
+      float jag = (n2(vec2(y, now*7.3+fn*11.))-.5)*.52 + (n2(vec2(y*3.1, now*3.7+fn*5.))-.5)*.20;
+      float x = p.x - at*(1.-.18*p.y) - jag*.72;
+      float w = .010 + .010*(1.-age);
+      float on = step(age, .40)*(1.-age*1.7) * step(.12, abs(fract(age*9.)-.5));
+      float line = smoothstep(w+.012, w*.4, abs(x)) * smoothstep(.02, .10, p.y) * smoothstep(1.95, 1.75, p.y);
+      float air = exp(-abs(x)*15.) * smoothstep(.02, .2, p.y) * smoothstep(1.95, 1.6, p.y);
+      col += (light*line*1.15 + silk*air*.50)*on;
+      k += (line + air*.25)*on;
+    }
+    c = vec4(col, clamp(k, 0., 1.));
+  #elif VEIL == 5
+    // Sovereign: black fire, only its edge burns magenta.
+    float f = fire(p, .20, .62, 1.05, 4.6);
+    float e = fwidth(f)*1.2 + .004;
+    float o = smoothstep(0., e, f);
+    float hot = o * (1.-smoothstep(.012, .022+e, f));
+    float warm = o * (1.-smoothstep(.02, .10, f));
+    vec3 col = mix(shadow*.85, silk*.55, warm);
+    float vein = smoothstep(.030, .0, abs(n2(vec2(p.x*4.+seed, p.y*3. - t*.9))-.5)) * smoothstep(.10, .2, f);
+    col = mix(col, silk, vein*.75);
+    col = mix(col, light, hot);
+    float k = o * (.88 + .10*hot) * feet;
+    float haze = exp(-max(-f, 0.)*11.)*.20*feet*(1.-o);
+    c = vec4(col*k + silk*haze, k + haze*.25);
+  #endif
+    // Nothing is ever cut by the border of the sheet.
+    float cut = smoothstep(${WIDE.toFixed(2)}, ${(WIDE - 0.18).toFixed(2)}, abs(p.x)) * smoothstep(${HIGH.toFixed(2)}, ${(HIGH - 0.3).toFixed(2)}, p.y);
+    c *= cut;
+    if (c.a + c.r + c.g + c.b < .008) discard;
+    gl_FragColor = vec4(c.rgb/max(c.a, .001), c.a);
     #include <colorspace_fragment>
-  }
-`;
+    gl_FragColor.rgb *= c.a;
+  }`;
 
-function silk(color: string, veil: number) {
-  return new ShaderMaterial({
-    uniforms: {
-      glint: { value: new Color(color) },
-      veil: { value: veil },
-      rhythm: { value: 0 },
-    },
-    vertexShader: auraVertex,
-    fragmentShader: auraFragment,
-    side: DoubleSide,
-    transparent: true,
-    depthWrite: false,
-    forceSinglePass: true,
-    toneMapped: false,
-  });
+const moteVertex = (kind: number) => `
+  #define MOTE ${kind}
+  uniform float t, size, seed0;
+  attribute vec4 seed;
+  varying vec2 v; varying float life, pool; varying vec4 own; varying vec3 lit;
+  mat3 turn(vec3 a) {
+    vec3 s = sin(a), c = cos(a);
+    return mat3(c.y*c.z, c.y*s.z, -s.y, s.x*s.y*c.z-c.x*s.z, s.x*s.y*s.z+c.x*c.z, s.x*c.y, c.x*s.y*c.z+s.x*s.z, c.x*s.y*s.z-s.x*c.z, c.x*c.y);
+  }
+  void main() {
+    v = position.xy; own = seed; life = 1.; pool = 0.; lit = vec3(1.);
+    if (seed.x < 0.) {
+      // The pool of light on the ground: soft, no edge.
+      pool = 1.;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x*.82, .032, -position.y*.82, 1.);
+      return;
+    }
+    float s = length(modelMatrix[1].xyz), a = seed.x * 6.2832, big = size;
+    vec3 q; vec3 local = position;
+  #if MOTE == 3
+    // Petals go around in a loose spiral, up on one side and down on the other.
+    float go = t*(.42 + .16*seed.y) + a*3.;
+    float r = .64 + .24*seed.z + .05*sin(t*.9 + a*5.);
+    float y = fract(seed.w + t*.045*(.6+seed.y));
+    q = vec3(cos(go)*r, .10 + 1.75*y + .07*sin(t*1.7 + a*4.), sin(go)*r);
+    life = smoothstep(0., .08, y)*smoothstep(1., .9, y);
+    big *= (.72 + .5*seed.y) * life;
+    local = turn(vec3(t*(1.1+seed.y) + a*7., a*3. + t*.7, t*(.8+seed.z) + a)) * position;
+    vec3 n = normalize(turn(vec3(t*(1.1+seed.y) + a*7., a*3. + t*.7, t*(.8+seed.z) + a)) * vec3(-position.x*.8, -position.y*.5, 1.));
+    lit = vec3(.80 + .24*abs(n.y) + .10*n.x);
+  #elif MOTE == 4
+    // Fireflies wander, stop, and light up when they like.
+    float w = t*.33;
+    q = vec3(cos(a*3. + w*(.5+seed.y))*(.62+.28*seed.z), .22 + 1.62*seed.w + .13*sin(w*3.1 + a*6.), sin(a*3. + w*(.5+seed.y))*(.62+.28*seed.z));
+    q += .07*vec3(sin(t*1.3+a*9.), sin(t*1.7+a*4.), cos(t*1.1+a*7.));
+    float beat = sin(t*(1.1+seed.y*.9) + a*11.);
+    life = .12 + .88*smoothstep(-.75, -.1, beat);
+    big *= .62 + .5*seed.z;
+  #elif MOTE == 5
+    // Fox fires keep their place in an arc behind the shoulders, like tails.
+    float k = seed.x*7./6.*2. - 1.;
+    float b = k*1.95;
+    q = vec3(sin(b)*.80, 1.05 + cos(b)*.84 + .045*sin(t*1.6 + a*3.), -.34 + .06*sin(t*1.1 + a*2.));
+    big *= 1. - .20*abs(k);
+  #elif MOTE == 2
+    // Drops go up along the streams.
+    float y = fract(seed.y + t*(.16+.12*seed.z));
+    float go = a*2. + y*2.4;
+    q = vec3(cos(go), 0., sin(go))*(.62+.22*seed.w); q.y = .12 + 1.9*y;
+    life = smoothstep(0., .12, y)*smoothstep(1., .75, y);
+    big *= (.5 + .8*seed.z)*life;
+  #else
+    // Embers and sparks rise and go out.
+    float y = fract(seed.y + t*(.20+.22*seed.z));
+    float go = a*3. + sin(t*.8+a)*.4;
+    q = vec3(cos(go), 0., sin(go))*(.50+.30*seed.w); q.y = .10 + 2.15*y;
+    q.x += .08*sin(t*2.3 + a*5.);
+    life = smoothstep(0., .1, y)*(1.-y);
+    big *= (.5+.8*seed.w)*(.35+.65*life);
+  #endif
+    vec4 e = modelViewMatrix * vec4(q, 1.);
+    vec4 mid = modelViewMatrix * vec4(0., q.y, 0., 1.);
+    // In front of the body a mote goes out: whoever wears it must be seen. The fox fires never cross it.
+  #if MOTE != 5
+    float near = smoothstep(.05, .45, (e.z-mid.z)/s) * smoothstep(.62, .38, abs(e.x-mid.x)/s);
+    life *= 1. - near*(q.y > .7 ? .96 : .7);
+  #endif
+  #if MOTE == 3
+    e.xyz += mat3(modelViewMatrix) * local * big;
+    big = 1.;
+    if (life < .06) e = vec4(0., 0., 1e4, 1.);
+  #else
+    e.xyz += local * big * s;
+  #endif
+    gl_Position = projectionMatrix * e;
+  }`;
+const moteFragment = (kind: number) => `
+  #define MOTE ${kind}
+  uniform float t, breath; uniform vec3 shadow, silk, light;
+  varying vec2 v; varying float life, pool; varying vec4 own; varying vec3 lit;
+  ${NOISE}
+  void main() {
+    vec4 c;
+    float r = length(v);
+    if (pool > .5) {
+      float k = pow(max(0., 1.-r), 1.7)*(.34 + .10*breath);
+      c = vec4(silk*k, k*.55);
+    } else {
+  #if MOTE == 0
+      // A spark with four points.
+      vec2 q = abs(v);
+      float star = max(0., 1. - pow(q.x, .52) - pow(q.y, .52));
+      float k = clamp(star*4., 0., 1.);
+      float g = pow(max(0., 1.-r), 2.5)*.5;
+      c = vec4(mix(silk, light, k)*(k+g), k + g*.3) * min(1., life*2.);
+  #elif MOTE == 1
+      float k = smoothstep(.62, .40, r), g = pow(max(0., 1.-r), 2.)*.45;
+      c = vec4(mix(silk, light, smoothstep(.45, .1, r))*(k+g), k+g*.3) * min(1., life*2.2);
+  #elif MOTE == 2
+      // A drop: dark rim, a light on it.
+      float k = smoothstep(.80, .70, r);
+      vec3 col = mix(silk, shadow, smoothstep(.35, .78, r)*.8);
+      col = mix(col, light, smoothstep(.30, .12, length(v-vec2(-.24, .28))) + .6*smoothstep(.12, .0, abs(length(v-vec2(.05,-.05))-.52))*step(v.y, -.1));
+      c = vec4(col*k, k) * min(1., life*1.6);
+  #elif MOTE == 3
+      // A petal: white at the tip, pink at the root, a fold down the middle.
+      float y = v.y*.5+.5;
+      vec3 col = mix(shadow, mix(silk, light, smoothstep(.30, .95, y)), smoothstep(-.05, .42, y));
+      col *= 1. - .10*smoothstep(.09, .0, abs(v.x))*(1.-y*.6);
+      col *= 1. - .05*smoothstep(.4, 1., sin(abs(v.x)*26. + y*3.));
+      c = vec4(col*lit, 1.) * smoothstep(.05, .35, life);
+  #elif MOTE == 4
+      float core = smoothstep(.20, .10, r), k = pow(max(0., 1.-r), 2.6);
+      vec3 col = mix(silk, light, smoothstep(.36, .06, r)*smoothstep(.2, .9, life));
+      // The insect itself: a small dark body above its light.
+      float bug = smoothstep(.095, .070, length((v-vec2(0., .17))*vec2(1.5, 1.)));
+      c = vec4(col*(k*.85+core)*life, (k*.45+core)*life);
+      c = mix(c, vec4(.10, .12, .05, 1.)*.9, bug*.85*smoothstep(.03, .12, life));
+  #else
+      // A flame of the foxes: a drop with two ears at the top, white inside, and two closed eyes.
+      float id = own.x*17.;
+      vec2 q = v; q.y += .18;
+      q.x += .10*sin(q.y*3.4 - t*3.6 + id)*smoothstep(-.4, 1., q.y);
+      float drop = length(q/vec2(1., 1.)) - .46;
+      float tip = max(abs(q.x)*1.25 + (q.y-.98)*.62, -q.y);
+      float ears = min(max(abs(q.x-.27)*1.7 + (q.y-.70)*.72, -(q.y-.1)), max(abs(q.x+.27)*1.7 + (q.y-.70)*.72, -(q.y-.1)));
+      float d = min(min(drop, tip), ears);
+      d += (n2(vec2(v.x*4. + id, v.y*2.6 - t*2.6))-.5)*.16*smoothstep(-.2, .9, v.y);
+      float o = smoothstep(.02, -.02, d);
+      float i = smoothstep(-.10, -.17, d), j = smoothstep(-.21, -.30, d);
+      vec3 col = mix(shadow, silk, smoothstep(.0, -.08, d));
+      col = mix(col, mix(silk, light, .72), i);
+      col = mix(col, light, j);
+      vec2 e = vec2(abs(q.x)-.155, q.y+.02);
+      float eye = smoothstep(.034, .016, abs(e.y + e.x*e.x*7. - .03))*step(abs(e.x), .085);
+      col = mix(col, shadow*.8, eye);
+      float g = exp(-max(d, 0.)*6.)*.42*(1.-o)*smoothstep(1., .75, max(abs(v.x), abs(v.y)));
+      c = vec4(col*o*.96 + silk*g, o*.96 + g*.35) * life;
+  #endif
+    }
+    if (c.a + c.r + c.g + c.b < .008) discard;
+    gl_FragColor = vec4(c.rgb/max(c.a, .001), c.a);
+    #include <colorspace_fragment>
+    gl_FragColor.rgb *= c.a;
+  }`;
+
+const waterVertex = `
+  uniform float t; varying vec2 w; varying vec3 n, e; varying float near;
+  void main() {
+    w = uv;
+    vec3 q = position;
+    q.y += .035*sin(uv.x*11. - t*2.2);
+    q.xz *= 1. + .03*sin(uv.x*8. - t*1.7);
+    vec4 at = modelViewMatrix * vec4(q, 1.);
+    vec4 mid = modelViewMatrix * vec4(0., q.y, 0., 1.);
+    float s = length(modelMatrix[1].xyz);
+    near = smoothstep(.0, .30, (at.z-mid.z)/s) * smoothstep(.60, .42, abs(at.x-mid.x)/s);
+    n = normalize(normalMatrix*normal); e = normalize(-at.xyz);
+    gl_Position = projectionMatrix * at;
+  }`;
+const waterFragment = `
+  uniform float t; uniform vec3 shadow, silk, light; varying vec2 w; varying vec3 n, e; varying float near;
+  ${NOISE}
+  void main() {
+    float along = fract(w.x/3.)*3.;
+    float id = floor(w.x/3.); along = w.x - id*3.;
+    float face = abs(dot(normalize(n), normalize(e)));
+    float flow = n2(vec2(along*13. - t*2.4, w.y*6. + id*4.));
+    float band = smoothstep(.52, .60, flow) - smoothstep(.66, .74, flow);
+    float foam = smoothstep(.60, .80, n2(vec2(along*24. - t*2.0, w.y*9.)) + smoothstep(.72, 1., along)*.5 - .12);
+    vec3 col = mix(shadow, silk, .30 + .55*face);
+    col = mix(col, light, clamp(band*.65 + foam*.9 + pow(1.-face, 2.5)*.75, 0., 1.));
+    float ends = smoothstep(0., .14, along)*smoothstep(1., .90, along);
+    float k = (.62 + .30*foam + .2*band)*ends*(1.-near*.94);
+    if (k < .02) discard;
+    gl_FragColor = vec4(col, k);
+    #include <colorspace_fragment>
+    gl_FragColor.rgb *= k;
+  }`;
+
+function useLights(id: string, { palette, veil, motes, water }: AuraDesign, seed: number) {
+  const made = useMemo(() => {
+    const make = (vertexShader: string, fragmentShader: string, more: Record<string, THREE.IUniform> = {}) => new THREE.ShaderMaterial({
+      uniforms: { t: { value: 0 }, seed: { value: seed }, shadow: { value: new THREE.Color(palette.shadow) }, silk: { value: new THREE.Color(palette.silk) }, light: { value: new THREE.Color(palette.light) }, ...more },
+      vertexShader, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
+    });
+    return {
+      veil: veil ? make(veilVertex, veilFragment(veil)) : null,
+      motes: make(moteVertex(motes.kind), moteFragment(motes.kind), { size: { value: motes.size }, breath: { value: 0 } }),
+      water: water ? make(waterVertex, waterFragment) : null,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+  useEffect(() => () => void Object.values(made).forEach((m) => m?.dispose()), [made]);
+  return made;
 }
 
-const groundVertex = `
-  varying vec2 tile;
-  void main() {
-    tile = uv * 2. - 1.;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
-  }
-`;
-
-const groundFragment = `
-  uniform vec3 tint;
-  uniform float rhythm;
-  varying vec2 tile;
-  void main() {
-    float r = length(tile);
-    float ring = exp(-44. * pow(r - .73, 2.));
-    float amount = (.18 + rhythm * .07) * ring * (1. - smoothstep(.85, 1., r));
-    if (amount < .009) discard;
-    gl_FragColor = vec4(tint, amount);
-    #include <colorspace_fragment>
-  }
-`;
-
-type Aura = NonNullable<ReturnType<typeof spiritAura>>;
-
-function AuraModel({ id, aura, still }: { id: string; aura: Aura; still: boolean }) {
-  const current = useRef<Group>(null);
-  const trinkets = useRef<Group>(null);
-  const { ground, flow, charms, palette, spin, sway } = aura;
-  const materials = useMemo(() => {
-    const inlay = silk(palette.light, 0);
-    const stream = silk(palette.light, .79);
-    const jewels = silk(palette.light, .52);
-    const halo = new ShaderMaterial({
-      uniforms: { tint: { value: new Color(palette.silk) }, rhythm: { value: 0 } },
-      vertexShader: groundVertex,
-      fragmentShader: groundFragment,
-      transparent: true,
-      depthWrite: false,
-      toneMapped: false,
-    });
-    return { inlay, stream, jewels, halo };
-  }, [palette]);
-  useEffect(() => () => Object.values(materials).forEach((material) => material.dispose()), [materials]);
-  useFrame(state => {
-    if(current.current && !onStage(state,current.current,2.7))return;
-    const {clock}=state;
-    const t = still ? 1.5 : clock.elapsedTime;
-    const breath = (1 + Math.sin(t * 1.59)) * .5;
-    if (current.current) {
-      current.current.rotation.y = t * spin;
-      current.current.position.y = sway * (breath - .24);
-      current.current.scale.set(1 + .055 * breath, 1 - .065 * breath, 1 + .055 * breath);
-    }
-    if (trinkets.current) {
-      trinkets.current.rotation.y = -.66 * t * spin + .34;
-      trinkets.current.position.y = sway * Math.sin(t * 1.88 - 1.1);
-    }
-    const gleam = id === 'aura_thunder' ? .35 + .64 * Math.pow(Math.max(0, Math.sin(t * 3.7)), 5) : breath;
-    materials.stream.uniforms.rhythm!.value = gleam;
-    materials.jewels.uniforms.rhythm!.value = breath;
-    materials.halo.uniforms.rhythm!.value = gleam;
+function AuraModel({ id, aura, still, over }: { id: string; aura: AuraDesign; still: boolean; over?: AuraDesign }) {
+  const root = useRef<THREE.Group>(null);
+  const carried = useRef<THREE.Mesh>(null);
+  const seed = useMemo(() => Math.random(), []);
+  const m = useLights(id, aura, seed);
+  const solid = over?.solid ? null : auraSolid(id);
+  useFrame((state) => {
+    if (root.current && !onStage(state, root.current, 2.4)) return;
+    const t = still ? 2.4 : state.clock.elapsedTime + seed * 40;
+    for (const material of [m.veil, m.motes, m.water]) if (material) material.uniforms.t!.value = t;
+    m.motes.uniforms.breath!.value = Math.sin(t * 1.6);
+    if (carried.current) carried.current.position.y = Math.sin(t * 1.3) * 0.022;
   });
   return (
-    <group name={id}>
-      {ground.index!.count > 0 && <>
-        <mesh position-y={.029} rotation-x={-Math.PI / 2} material={materials.halo} raycast={() => null}>
-          <planeGeometry args={[2.65, 2.65]} />
-        </mesh>
-        <mesh geometry={ground} material={materials.inlay} raycast={() => null} />
-      </>}
-      <group ref={current}>
-        <mesh name="aura-ribbons" geometry={flow} material={materials.stream} raycast={() => null} />
-      </group>
-      <group ref={trinkets}>
-        <mesh name="aura-charms" geometry={charms} material={materials.jewels} raycast={() => null} />
-      </group>
+    <group name={id} ref={root}>
+      {m.veil && !over?.veil && <mesh name="aura-veil" geometry={auraSheet()} material={m.veil} renderOrder={1} frustumCulled={false} dispose={null} raycast={() => null} />}
+      {solid && <mesh name="aura-solid" ref={carried} geometry={solid} material={paintMaterial()} dispose={null} raycast={() => null} />}
+      {m.water && !over?.veil && <mesh name="aura-water" geometry={auraStreams()} material={m.water} renderOrder={2} dispose={null} raycast={() => null} />}
+      <mesh name="aura-motes" geometry={auraMotes(id)} material={m.motes} renderOrder={3} dispose={null} raycast={() => null} />
     </group>
   );
 }
 
-export function EnergyAura({ id, still }: { id: string; still: boolean }) {
+/** `over`: the aura it is combined with. Two sheets or two wheels would hide each other: the first one keeps its place, what the second has of its own joins it. */
+export function EnergyAura({ id, still, over }: { id: string; still: boolean; over?: string | null }) {
   const aura = spiritAura(id);
-  return aura ? <AuraModel key={id} id={id} aura={aura} still={still} /> : null;
+  return aura ? <AuraModel key={id} id={id} aura={aura} still={still} over={spiritAura(over)} /> : null;
 }

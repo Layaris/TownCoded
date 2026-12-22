@@ -23,18 +23,18 @@ const RING = {
 const HIDE = { lantern: 'lanterna', bush: 'cespuglio', barrel: 'barile', crate: 'cassa', rock: 'roccia', bonsai: 'bonsai' };
 const ROOM = { bookshelf: 'Libreria', floor_lamp: 'Lampada da terra', futon: 'Futon', ikebana: 'Ikebana', kamidana: 'Altarino kamidana', low_table: 'Tavolino basso', shoji_screen: 'Paravento shoji', tansu: 'Cassettiera tansu', tea_set: 'Servizio da tè', tokonoma: 'Nicchia tokonoma', zabuton: 'Cuscino zabuton', aquarium: 'Acquario di casa' };
 const PLACES = {
-  'luoghi/well-v2': 'Pozzo del villaggio', 'luoghi/notice-board-v2': 'Bacheca delle missioni', 'luoghi/island-shrine-v2': 'Santuario dell’isola', 'luoghi/ramen-alley-v2': 'Vicolo del ramen', 'luoghi/onsen-v2': 'Onsen',
-  'luoghi/arcade-v2': 'Sala giochi', 'luoghi/greater-torii-v2': 'Grande torii', 'luoghi/sky-pagoda-v2': 'Pagoda del cielo', 'luoghi/sky-bridge-v2': 'Ponte celeste', 'luoghi/lantern-post-v2': 'Lampione di carta',
-  'luoghi/covered-market-v2': 'Mercato coperto', 'luoghi/orders-v2': 'Bacheca degli ordini', 'luoghi/wayside-shrine-v2': 'Santuario dell’anello', 'luoghi/market-courtyard-v2': 'Cortile del mercato',
-  'luoghi/resting-courtyard-v2': 'Cortile per riposare', 'luoghi/shrine-courtyard-v2': 'Cortile del santuario', 'luoghi/scaffold-v2': 'Cantiere pubblico', 'luoghi/home-scaffold-v2': 'Cantiere di una casa',
-  'luoghi/sky-ferry-v2': 'Traghetto del cielo', 'luoghi/ferry-pier-v2': 'Molo del traghetto', 'luoghi/night-market-v2': 'Bancarella notturna', 'luoghi/traveler-v2': 'Mercante viandante', 'luoghi/wish-lantern-v2': 'Lanterna dei desideri',
+  'luoghi/well-v3': 'Pozzo del villaggio', 'luoghi/notice-board-v3': 'Bacheca delle missioni', 'luoghi/island-shrine-v3': 'Santuario dell’isola', 'luoghi/ramen-alley-v3': 'Vicolo del ramen', 'luoghi/onsen-v3': 'Onsen',
+  'luoghi/arcade-v3': 'Sala giochi', 'luoghi/greater-torii-v3': 'Grande torii', 'luoghi/sky-pagoda-v3': 'Pagoda del cielo', 'luoghi/sky-bridge-v3': 'Ponte celeste', 'luoghi/lantern-post-v3': 'Lampione di carta',
+  'luoghi/covered-market-v3': 'Mercato coperto', 'luoghi/orders-v3': 'Bacheca degli ordini', 'luoghi/wayside-shrine-v3': 'Santuario dell’anello', 'luoghi/market-courtyard-v3': 'Cortile del mercato',
+  'luoghi/resting-courtyard-v3': 'Cortile per riposare', 'luoghi/shrine-courtyard-v3': 'Cortile del santuario', 'luoghi/scaffold-v3': 'Cantiere pubblico', 'luoghi/home-scaffold-v3': 'Cantiere di una casa',
+  'luoghi/sky-ferry-v3': 'Traghetto del cielo', 'luoghi/ferry-pier-v3': 'Molo del traghetto', 'luoghi/night-market-v3': 'Bancarella notturna', 'luoghi/traveler-v3': 'Mercante viandante', 'luoghi/wish-lantern-v3': 'Lanterna dei desideri',
 };
 /** Pieces of the land and small things around, each with the file it comes from. */
 const LAND = {
-  'ambiente/plaza_sakura': 'Grande ciliegio della piazza', 'ambiente/snow_pine-v2': 'Pino innevato', 'ambiente/snow_rowan': 'Albero tondo d’inverno', 'ambiente/maple_autumn-v2': 'Acero d’autunno', 'ambiente/home_islet-v2': 'Isolotto volante della casa',
-  'ambiente/home_islet_stone-v2': 'Pietra sospesa dell’isolotto', 'ambiente/sky_islet': 'Isola lontana nel cielo', 'ambiente/island_ring_2': 'Secondo anello di terra', 'ambiente/island_ring_3': 'Terzo anello di terra', 'ambiente/ascension_crystal': 'Cristallo dell’ascensione',
-  'ambiente/plot_fence': 'Recinto del terreno', 'ambiente/plot_sign': 'Cartello con il nome', 'ambiente/clan_banner': 'Stendardo del clan', 'ambiente/delivery_parcel': 'Pacco da consegnare', 'ambiente/work_terminal': 'Terminale dello spirito al lavoro',
-  'ambiente/stone_stairs': 'Scale di pietra', 'ambiente/wood_bench': 'Panchina', 'extra/ofuda': 'Spirito di carta, primo grado',
+  'ambiente/plaza_sakura-v2': 'Grande ciliegio della piazza', 'ambiente/snow_pine-v3': 'Pino innevato', 'ambiente/snow_rowan-v2': 'Albero tondo d’inverno', 'ambiente/maple_autumn-v3': 'Acero d’autunno', 'ambiente/home_islet-v3': 'Isolotto volante della casa',
+  'ambiente/home_islet_stone-v3': 'Pietra sospesa dell’isolotto', 'ambiente/sky_islet-v2': 'Isola lontana nel cielo', 'ambiente/island_ring_2-v2': 'Secondo anello di terra', 'ambiente/island_ring_3-v2': 'Terzo anello di terra', 'ambiente/ascension_crystal-v2': 'Cristallo dell’ascensione',
+  'ambiente/plot_fence-v2': 'Recinto del terreno', 'ambiente/plot_sign-v2': 'Cartello con il nome', 'ambiente/clan_banner-v2': 'Stendardo del clan', 'ambiente/delivery_parcel-v2': 'Pacco da consegnare', 'ambiente/work_terminal-v2': 'Terminale dello spirito al lavoro',
+  'ambiente/stone_stairs-v2': 'Scale di pietra', 'ambiente/wood_bench-v2': 'Panchina', 'extra/ofuda': 'Spirito di carta, primo grado',
 };
 const EVENTS = { capsule_kiosk: 'Chiosco delle capsule', festival_garland: 'Festone della festa', wish_rack: 'Rastrelliera dei desideri', rain_cloud: 'Nuvola di pioggia', shooting_star: 'Stella cadente', sky_rainbow: 'Arcobaleno' };
 const GEAR = { fishing_rod: 'Canna da pesca', tackle_box: 'Cassetta da pesca', fishing_bucket: 'Secchio dei pesci' };
@@ -43,7 +43,7 @@ const DOUBLES = /^(catalogo\/(well|notice_board|shrine|ramen_alley|onsen|arcade_
 
 /** Id, what it is, where it is heard. The file is in `apps/web/src/`. */
 const SOUNDS = [
-  ['Musica', 'sound.ts', 'Musica dell’isola', 'Pizzicati morbidi su scala pentatonica, senza fine'],
+  ['Musica', 'sound.ts', 'Musica dell’isola', 'koto, vetro, flauto, archi e tamburi registrati; le note le scrive score.ts e seguono stagione, ora e passo'],
   ['Passi e movimento', 'sfx.ts · footfall', 'Passi su erba e su pietra', 'step'], ['Passi e movimento', 'sfx.ts · footfall', 'Salto e atterraggio', 'jump, land'], ['Passi e movimento', 'sfx.ts · footfall', 'Scivolata', 'slide'], ['Passi e movimento', 'sfx.ts · footfall', 'Colpo d’ala e planata', 'flap'],
   ['Attività', 'sfx.ts · play', 'Pesca classica', 'cast, bite, catch, rare, escape'], ['Attività', 'sfx.ts · play', 'Orto: semina e raccolto', 'plant, harvest'], ['Attività', 'sfx.ts · play', 'Passaggio di livello', 'levelup'], ['Attività', 'sfx.ts · play', 'Missione completata', 'mission'], ['Attività', 'sfx.ts · play', 'Fuochi d’artificio', 'firework'], ['Attività', 'sfx.ts · play', 'Lanterna dei desideri', 'lantern'],
   ['Duelli', 'sfx.ts · fightSound', 'Colpi a mani nude', 'swing, kick, hit, smash'], ['Duelli', 'sfx.ts · fightSound', 'Parata, parata perfetta, guardia rotta', 'block, parry, break'], ['Duelli', 'sfx.ts · fightSound', 'Carica e colpo caricato', 'charge, strike'], ['Duelli', 'sfx.ts · fightSound', 'Caduta, KO e gong', 'fall, ko, gong'],
@@ -85,6 +85,7 @@ export function buildList(game, root) {
     { it: 'Stalla', pics: ['glb:cavalcature/stable'] },
   ]);
   section('Animali da compagnia', '', slot('pet').map(item));
+  section('Volpe Kon', 'La guida dell’isola: accompagna i nuovi nel giro.', [{ it: 'Volpe Kon', pics: ['glb:catalogo/kon_guide'], file: 'catalogo/kon_guide.glb' }]);
   section('Famigli delle AI', 'Uno per ogni AI collegata. A sinistra il famiglio, a destra la forma leggendaria.', Object.entries(FAMILIARS).map(([ai, f]) => ({ it: `${f.name.it} · ${f.legend.it}`, note: ai === 'other' ? 'altre AI' : ai, pics: [`familiar:${ai}`, `legend:${ai}`] })));
   section('Case, piani e stanze', '', [
     { it: HOME_NAMES[0].it, pics: ['glb:catalogo/home_0'] }, ...slot('home').map(item),
@@ -98,11 +99,11 @@ export function buildList(game, root) {
   section('Varianti forgiate', 'Lo stesso oggetto delle capsule in versione più preziosa.', [forged('shiny_', 'Versione brillante'), forged('mythic_', 'Versione mitica')]);
   section('Natura e terra dell’isola', '', [
     ...Object.entries(TREES).map(([k, it]) => ({ it, pics: [`vox:tree:${k}:sakura`] })), ...glb(LAND),
-    ...[1, 2, 3].map((n) => ({ it: `Orto, crescita ${n}`, pics: [`glb:decorazioni/garden_stage_${n}`] })),
+    ...[1, 2, 3].map((n) => ({ it: `Orto, crescita ${n}`, pics: [`glb:decorazioni/garden_stage_${n}-v2`] })),
   ]);
   section('Luoghi ed edifici dell’isola', '', glb(PLACES));
-  section('Botteghe dei mestieri', '', Object.keys(TRADES).map((t) => ({ it: WORKSHOP_NAMES[t].it, pics: [`glb:botteghe/${t}`] })));
-  section('Edifici del clan', '', Object.entries({ hall: 'Sala del clan', dojo: 'Dojo', onsen: 'Onsen del clan', pond: 'Stagno', koi: 'Koi dello stagno', court: 'Cortile', trophy: 'Trofeo del torneo' }).map(([p, it]) => ({ it, pics: [`clan:${p}`] })));
+  section('Botteghe dei mestieri', '', Object.keys(TRADES).map((t) => ({ it: WORKSHOP_NAMES[t].it, pics: [`glb:botteghe/${t}-v2`] })));
+  section('Edifici del clan', '', Object.entries({ hall: 'Sala del clan', dojo: 'Dojo', onsen: 'Onsen del clan', pond: 'Stagno', koi: 'Koi dello stagno', court: 'Cortile', bell: 'Campana del clan', trophy: 'Trofeo del torneo' }).map(([p, it]) => ({ it, pics: [`clan:${p}`] })));
   section('Eventi e cimitero', '', [...glb(EVENTS, 'eventi/'), { it: 'Lapide del cimitero', pics: ['vox:tomb:#9fb4c7'] }, { it: 'Recinto dei famigli', pics: ['vox:pen'] }]);
   for (const [theme, [title, pieces]] of Object.entries(RING)) {
     const place = { bamboo: ['giorno', 'notte-a-piedi'], snow: ['giorno', 'notte'], volcano: ['giorno', 'notte'], sea: ['giorno', 'notte'] }[theme];
@@ -170,7 +171,7 @@ export function buildList(game, root) {
 
   const sound = ([group, file, it, note]) => ({ group, it, note, file });
   sections.push({
-    title: 'Suoni e musica', sound: true, about: 'Tutti creati dal browser, senza file. ChatGPT li rifà tutti.', entries: [
+    title: 'Suoni e musica', sound: true, about: 'Registrazioni libere e strumenti costruiti da noi (scripts/sounds), in gruppi scaricati solo quando servono.', entries: [
       ...SOUNDS.map(sound),
       ...Object.values(SPECIALS).map((s) => sound(['Mosse speciali', 'sfx.ts · specialSound', s.name.it, s.kind])),
       ...MORE_SOUNDS.map(sound),

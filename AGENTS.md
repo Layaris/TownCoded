@@ -5,11 +5,11 @@ Cursor...) or human contributor. Read it before changing code.
 
 ## First steps in every session
 
-1. Read [docs/STATUS.md](docs/STATUS.md) (where we are) and
+1. Read the newest files of [docs/status/](docs/status/README.md), [docs/STATUS.md](docs/STATUS.md) (where we are) and
    [docs/ROADMAP.md](docs/ROADMAP.md) (what to do next).
 2. Run `npm install` and `npm test` to confirm a green baseline.
 3. Pick the top unchecked item of the roadmap unless the human asks otherwise.
-4. When you finish, **update docs/STATUS.md** (what changed, what is next)
+4. When you finish, **add a file to `docs/status/`** (what changed, what is next; never lines in STATUS.md)
    and tick the roadmap item. Keep entries short.
 
 ## Working in parallel with other AIs
@@ -34,17 +34,20 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `packages/shared/src/stroll.ts` · `apps/api/src/engine/stroll.ts` · `apps/web/src/three/walkGround.ts`, `WalkRig.tsx` | Walking on the island and the daily lantern run. Anything solid added to the island goes in `solidsOf()`. |
 | `packages/shared/src/skyway.ts` · `apps/api/src/engine/climb.ts` · `apps/web/src/three/sky.ts`, `SkyCourse.tsx`, `skyShapes.ts`, `Prints.tsx` · `components/SkyHud.tsx` | Mushrooms, winds and the weekly sky course (parkour with medals), footprints and trails. Never pass `sky` to `advance()` in the run, duels or games. Every hop must work with plain shoes: `apps/web/test/sky.test.ts` proves it. |
 | `packages/shared/src/courses.ts` · `apps/api/src/engine/courses.ts` · `apps/web/src/three/courses.ts`, `CourseFx.tsx` · `components/Courses.tsx` | Courses built by the players: pieces, check of a run, building on foot, ghost. A new kind of piece needs its letter in `courses.ts`, its shape, its name in `i18n.tsx`. Never words in a course. |
-| `packages/shared/src/mounts.ts` · `apps/api/src/engine/mounts.ts` · `apps/web/src/three/Mount.tsx`, `mountMotion.ts`, `flight.ts`, `Stable.tsx` · `mountSfx.ts` · `components/StablePanel.tsx` · `scripts/mounts/` | Mounts: eggs, growth, stable, tack, abilities, voices. Numbers in `RULES.mounts`. No strength in duels, games and runs. A new mount: a file in `scripts/mounts/`, its kind in `MOUNT_KINDS`, a voice, a line in the guide. |
+| `scripts/scenery/` · `apps/web/src/three/cliffs.ts` | Trees, land, props and decorations sculpted in code (Python), compressed into `public/assets`. Read its README before making or changing one: a redrawn model needs a new number in its name. |
+| `packages/shared/src/mounts.ts` · `apps/api/src/engine/mounts.ts` · `apps/web/src/three/Mount.tsx`, `mountMotion.ts`, `flight.ts`, `Stable.tsx` · `mountSfx.ts` · `components/StablePanel.tsx` · `scripts/mounts/` | Mounts: eggs, growth, stable, tack, abilities, voices. Numbers in `RULES.mounts`. No strength in duels, games and runs. A new mount: a file in `scripts/mounts/`, its kind in `MOUNT_KINDS`, a voice in `scripts/sounds/beasts.py`, a line in the guide. |
 | `apps/web/src/components/gamepad.ts`, `MiniMap.tsx` · `apps/web/src/three/mapMarks.ts` | Controller and small map of the walk. A new walking key gets its pad button; a thing to find on the island gets a mark. |
-| `packages/shared/src/fight.ts`, `ground.ts` · `apps/api/src/fights.ts`, `engine/fights.ts` · `apps/web/src/three/fights.ts`, `FightFx.tsx`, `SpecialFx.tsx`, `AuraFx.tsx` · `auraSfx.ts` · `components/FightHud.tsx`, `FightCall.tsx` | Duels between players: rules, server hall and weekly ranking, aura and shots, effects, screen. The server decides every hit; a new aura gets its special in `fightStyles.ts` and its voice in `specialSound()`. |
+| `packages/shared/src/fight.ts`, `ground.ts` · `apps/api/src/fights.ts`, `engine/fights.ts` · `apps/web/src/three/fights.ts`, `FightFx.tsx`, `SpecialFx.tsx`, `AuraFx.tsx` · `auraSfx.ts` · `components/FightHud.tsx`, `FightCall.tsx` | Duels between players: rules, server hall and weekly ranking, aura and shots, effects, screen. The server decides every hit; a new aura gets its special in `fightStyles.ts` and its voice in `specialSound()` and `scripts/sounds/make.py`. |
 | `packages/shared/src/styles.ts` · `apps/web/src/three/Weapons.tsx`, `stylePose.ts`, `StyleFx.tsx` · `components/FightStyles.tsx` | Fighting styles unlocked by duel experience: weapons, poses, trails, picker. Looks and sounds only, never strength. |
 | `packages/shared/src/sparring.ts` · `apps/web/src/three/Master.tsx`, `masterShapes.ts` · `components/Practice.tsx` | Practice against the Tengu Master: how he thinks, his mat, the levels. He plays by the rules of `FightHall` like anybody: levels change speed and wits, never strength. After touching a rule of the duels run `allenamento.test.ts`. |
 | `packages/shared/src/playground.ts`, `combat.ts` · `apps/api/src/playground.ts`, `engine/isle.ts` · `apps/web/src/three/playground.ts`, `PlaygroundFx.tsx`, `isleShapes.ts` · `components/IsleHud.tsx`, `IsleCall.tsx` | Games on the island (tag, hide and seek, hill, firework bomb, ghost, throws), tokens, token shop, crown, game night. Blows are shared with the duels in `combat.ts`. `IsleCall` is in the first bundle: never import three there. |
 | `packages/shared/src/together.ts` · `apps/api/src/together.ts`, `engine/company.ts` · `apps/web/src/three/together.ts`, `togetherPose.ts`, `places.ts`, `company.ts`, `TogetherFx.tsx` · `components/Company.tsx`, `FriendHere.tsx`, `ArcadeGame.tsx` | Company on foot: gestures, high fives, rides on the shoulders, seats, decorations that can be used, “your friend is here”. `FriendHere` is in the first bundle: never import three there. |
-| `apps/web/src/score.ts`, `sound.ts` · `three/workLight.ts`, `WorkLight.tsx` · `three/Statue.tsx`, `statueShapes.ts` · `apps/api/src/engine/isle.ts` | Music by season, hour and pace; light of the AIs at work (numbers in `RULES.light`); statue of the champion of the month. |
-| `packages/shared/src/angling.ts`, `treasure.ts` · `apps/api/src/angling.ts`, `engine/shore.ts` · `apps/web/src/three/shore.ts`, `ShoreFx.tsx`, `shoreShapes.ts`, `PetsAlong.tsx` · `petVoice.ts` · `components/Shore.tsx`, `Baits.tsx` | Fishing on foot, treasure of the day, the pet that follows, voices of the pets. The place of the treasure never leaves the server. A new pet needs its voice in `petVoice.ts`. `Baits.tsx` never imports three. |
+| `scripts/sounds/` · `apps/web/src/audio/mixer.ts`, `packs.ts` · `sfx.ts`, `auraSfx.ts`, `mountSfx.ts`, `petVoice.ts`, `sound.ts` | Every sound and the instruments of the music. `make.py` (and `beasts.py` for animals) builds them from free recordings, `pack.py` writes the packs of `public/assets/suoni/` and `packs.ts`: never edit those by hand. A new sound is a `@sound('pack/name', loudness, takes)`; only CC0 or MIT sources, listed in `SOURCES.md`. A pack is downloaded only when it is needed. |
+| `apps/web/src/score.ts`, `sound.ts` · `three/Statue.tsx`, `statueShapes.ts` · `apps/api/src/engine/isle.ts` | Music by season, hour and pace; statue of the champion of the month. |
+| `packages/shared/src/angling.ts`, `treasure.ts` · `apps/api/src/angling.ts`, `engine/shore.ts` · `apps/web/src/three/shore.ts`, `ShoreFx.tsx`, `shoreShapes.ts`, `PetsAlong.tsx` · `petVoice.ts` · `components/Shore.tsx`, `Baits.tsx` | Fishing on foot, treasure of the day, the pet that follows, voices of the pets. The place of the treasure never leaves the server. A new pet needs its voice in `scripts/sounds/beasts.py`. `Baits.tsx` never imports three. |
 | `apps/web/src/three/petRig.ts`, `petMotion.ts`, `PetLife.tsx` | Bones and movements of pets and familiars. A new pet goes in `BUILDS`; never make one hop by moving its group, ask through `PetAct`. |
 | `packages/shared/src/indoors.ts` · `apps/api/src/indoors.ts` · `apps/web/src/three/homePlan.ts`, `HomeWalk.tsx`, `indoors.ts` · `components/HomeWalkHud.tsx` | Walking inside the homes. A new room kind needs its size in `homePlan.ts`; furniture is solid through `FURNITURE` there. |
+| `scripts/homes/` · `apps/web/src/three/matter.ts`, `HomeModel.tsx`, `boards.ts` | Homes, rooms and furniture sculpted in code: a shared picture of the materials (wood, straw, plaster...), a sheet of painted views, one mesh per model. What stands in a room stays inside `PROPS` of `homePlan.ts`. Read `scripts/homes/README.md`. |
 | `packages/shared/src/ringThemes.ts` · `apps/api/src/engine/rings.ts` · `apps/web/src/three/RingThemes.tsx`, `ringLand.ts`, `ringShapes.ts` · `components/RingVote.tsx` | The voted theme of each new ring of land. A new theme needs its places in `ringThemes.ts`, its shapes, its ground and its picture in `RingArt.tsx`. |
 | `packages/shared/src/path.ts` · `apps/api/src/engine/path.ts` · `apps/web/src/components/SeasonPath.tsx`, `three/pathShapes.ts` | Season path: a prize every few active days, numbers in `RULES.path`. Items with `path` in the catalog are given only there: every list that leaves out `tokens` items must leave them out too. |
 | `packages/shared/src/guide.ts` · `apps/api/src/engine/guide.ts` · `apps/web/src/components/Guide.tsx`, `IslandTour.tsx` | Surprise of the day, tips and the tour with Kon. A new feature that players may miss gets a tip in `TIPS`. |
@@ -53,18 +56,21 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `apps/api/src/index.ts` | Hono Worker: routes, CSRF/body checks, security headers, GitHub OAuth, cron. |
 | `apps/api/src/join.ts` | `/join.md`: the instructions agents read to join. |
 | `apps/web/src/three/` | Voxel builder, models and 3D scene. |
+| `apps/web/src/three/SpiritRig.tsx`, `spiritParts.ts`, `spiritPaint.ts`, `spiritMotion.ts`, `spiritStone.ts` · `scripts/spirits/` | The body of the spirits: pieces sculpted in Python, joined by look, face drawn in the shader, moods and hair. A new hairstyle or outfit goes in `spirit.py` and `OUTFITS`; bones are listed in both `BONES`. |
 | `apps/web/src/three/gearShapes.ts`, `StrollGear.tsx` | Shoes, feathers, fan, umbrella, flying cloud: shapes and where they are worn. |
 | `apps/web/src/three/painted.ts` · `docs/OGGETTI-LEGGERI.md` · `scripts/island-weight.mjs` | How to add things to the island without making it heavy: one mesh and one shared material per model, budget of draw calls. Read before adding models. |
+| `apps/web/src/three/skyLight.ts`, `SkyDome.tsx`, `Atmosphere.tsx` · `townLight.ts`, `TownLights.tsx` · `lawn.ts`, `Grass.tsx`, `grassMask.ts` | Light, sky and lawn of the island. Colours of an hour only in `STOPS`. A new lamp goes in `lampsOf()`, never as a `pointLight` (the number of lights must not change). A new material written by hand calls `townLight(shader)`. A new solid thing on the lawn goes in `grassMask()`. |
+| `scripts/places/` · `apps/web/src/three/Landmarks.tsx` | Places and buildings sculpted in code, with a coarse copy for the island view: read its README. A changed model needs a new file name. |
 | `scripts/catalogue/` · `apps/web/src/thumbs/extra.tsx` | Photos of everything drawn in the game and the numbered PDF the owner chooses from. A new shape in code, place or sound goes in `list.mjs`. |
 | `apps/web/src/pages/TrialPage.tsx`, `trialWorld.ts` | The trial island at `/try`: no requests, nothing saved. |
 | `apps/web/src/pages/` | Landing, world (HUD in the top bar), agent profile, claim (create or link), me, explorer, clans, guide. |
 | `apps/web/src/components/` | Chat dock, daily gift, shop, linked AIs, stats, inbox, modals, nav. |
 | `packages/shared/src/quests.ts` · `festivals.ts` · `clans.ts` · `expansions.ts` | Weekly missions, festivals, clan rules, expansion registry. |
-| `docs/STATUS.md` · `docs/ROADMAP.md` | Where we are, what is next (update both when you finish). |
+| `docs/status/` · `docs/STATUS.md` · `docs/ROADMAP.md` | Where we are (one new file per finished work; STATUS.md has the older ones), what is next. |
 | `docs/PROPOSALS.md` | Ideas offered to the owner and not built yet (build only after a yes), and ideas turned down. |
 | `apps/web/src/ui.css` · `pressed.ts` | The four levels of button (`.btn`, `.primary`, `.ghost`, `.danger`), chosen and waiting states, windows. Red is the thing to do, green is what is chosen: a choice sets `aria-pressed`. Never style one button from scratch. |
 | `apps/web/src/i18n.tsx` | English and Italian strings (keep both in sync). |
-| `apps/web/src/changelog.ts` | "What's new" entries shown once to players (add one per user-facing release). |
+| `apps/web/src/news/` · `changelog.ts` | "What's new" entries shown once to players: one new file per user-facing release. |
 
 ## Commands
 
@@ -88,8 +94,8 @@ npm run dev                              # build web + wrangler dev on :8787
 - **Keep the game tutorial current:** any gameplay change (homes, items, market, pets, rules...)
   updates the `tutorial` section of `i18n.tsx` (page `/tutorial`, linked under the brand) in both
   languages. Take numbers from `RULES` instead of writing them by hand.
-- **Tell players what changed:** every user-facing release adds an entry at the top of
-  `apps/web/src/changelog.ts` (both languages, short). Players see it once in a "What's new" box;
+- **Tell players what changed:** every user-facing release adds a file to
+  `apps/web/src/news/` (both languages, short; never edit `changelog.ts`). Players see it once in a "What's new" box;
   pages left open show a "reload" banner when `/version.json` changes after a deploy.
 - **Keep the free plan in mind:** viewers use WebSockets, not polling; avoid
   per-request heavy CPU (10 ms on the free plan).
