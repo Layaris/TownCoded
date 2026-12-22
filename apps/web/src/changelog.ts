@@ -15,6 +15,12 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-leone-sempre',
+    date: '2026-12-22',
+    en: { title: 'The snow lion, all year', items: ['The snow lion is now always in the shop, not only in winter.', 'It also has a longer back and stronger hind legs.'] },
+    it: { title: 'Il leone delle nevi, tutto l’anno', items: ['Il leone delle nevi ora è sempre in vendita nel negozio, non solo d’inverno.', 'Ha anche la schiena più lunga e le zampe di dietro più forti.'] },
+  },
+  {
     id: '2026-12-22-voto-anello-pc',
     date: '2026-12-22',
     en: {

@@ -14,6 +14,8 @@ from tack import paint as slot
 
 # The head is drawn around its own middle, then placed and sized.
 HEAD, SIZE = np.array([0, 1.80, .96]), 1.36
+# How far back the hind part stands: a long strong back behind the mane.
+REAR = .43
 HAIR = ('mass', 'ruff', 'withers')
 FACE = ('head', 'muzzle', 'nose', 'jaw', 'brow')
 
@@ -326,8 +328,8 @@ def build():
     c = Lion('lion_snow')
     c.fold = (.52, .48, .38)
     c.bone('root', None, (0, 0, 0))
-    c.bone('hips', 'root', (0, 1.08, -.62))
-    c.bone('spine', 'hips', (0, 1.10, -.24))
+    c.bone('hips', 'root', (0, 1.10, -.62 - REAR))
+    c.bone('spine', 'hips', (0, 1.12, -.24 - REAR * .4))
     c.bone('chest', 'spine', (0, 1.10, .16))
     c.bone('neck1', 'chest', (0, 1.28, .44))
     c.bone('neck2', 'neck1', (0, 1.50, .64))
@@ -343,20 +345,20 @@ def build():
         c.bone('fb' + k, 'fa' + k, (s * .28, .66, .25))
         c.bone('fc' + k, 'fb' + k, (s * .285, .30, .34))
         c.bone('fd' + k, 'fc' + k, (s * .29, .13, .38))
-        c.bone('ha' + k, 'hips', (s * .21, 1.00, -.60))
-        c.bone('hb' + k, 'ha' + k, (s * .29, .64, -.40))
-        c.bone('hc' + k, 'hb' + k, (s * .285, .37, -.77))
-        c.bone('hd' + k, 'hc' + k, (s * .29, .13, -.68))
+        c.bone('ha' + k, 'hips', (s * .21, 1.00, -.60 - REAR))
+        c.bone('hb' + k, 'ha' + k, (s * .29, .64, -.40 - REAR))
+        c.bone('hc' + k, 'hb' + k, (s * .285, .37, -.77 - REAR))
+        c.bone('hd' + k, 'hc' + k, (s * .29, .13, -.68 - REAR))
     c.bone('maneM0', 'head', (0, 2.02, .78))
     c.bone('maneM1', 'maneM0', (0, 1.96, .58))
     c.bone('maneM2', 'maneM1', (0, 1.78, .42))
-    T = np.array([(0, 1.24, -.90), (0, 1.12, -1.10), (0, .95, -1.26), (0, .79, -1.42), (0, .69, -1.61), (0, .68, -1.84)])
+    T = np.array([(0, 1.24, -.90), (0, 1.12, -1.10), (0, .95, -1.26), (0, .79, -1.42), (0, .69, -1.61), (0, .68, -1.84)]) + [0, .03, -REAR - .03]
     for i in range(5):
         c.bone(f'tailM{i}', 'hips' if i == 0 else f'tailM{i - 1}', T[i])
     c.tail = T
 
     # Body: a deep chest, a belly that rises towards the hips.
-    c.chain([(0, 1.09, -.66), (0, 1.09, -.24), (0, 1.06, .12), (0, 1.10, .36)], [.315, .318, .362, .37], ['hips', 'spine', 'chest', 'chest'], .18, 'body')
+    c.chain([(0, 1.13, -.66 - REAR), (0, 1.11, -.36 - REAR * .5), (0, 1.07, .06), (0, 1.10, .36)], [.365, .346, .366, .37], ['hips', 'spine', 'chest', 'chest'], .18, 'body')
     c.ball((0, .98, .34), (.32, .34, .32), 'chest', .16, 'body', turn=(-14, 0, 0))
     c.chain([(0, 1.24, .42), (0, 1.48, .62), (0, 1.70, .82)], [.33, .28, .22], ['neck1', 'neck2', 'head'], .14, 'body')
     # Spine and shoulder blades under the skin.
@@ -368,11 +370,11 @@ def build():
     c.cone((.285, .70, .17), (.285, .62, .12), .085, .05, 'fbL', .08, 'leg', mirror=True)
     c.ball((.285, .32, .345), (.132, .11, .130), 'fcL', .07, 'leg', mirror=True, flow=(0, -1, 0))
     # Hind legs: round thigh, knee, hock.
-    c.ball((.205, .97, -.58), (.205, .31, .30), 'haL', .12, 'leg', turn=(-12, 0, 0), mirror=True, flow=(0, -1, -.2))
-    c.chain([(.23, .88, -.52), (.29, .62, -.42)], [.232, .176], ['haL', 'hbL'], .10, 'leg', mirror=True)
-    c.chain([(.29, .62, -.42), (.285, .37, -.735), (.29, .15, -.68)], [.176, .124, .138], ['hbL', 'hcL', 'hdL'], .06, 'leg', mirror=True)
-    c.cone((.285, .56, -.62), (.285, .40, -.80), .062, .056, ('hbL', 'hcL'), .06, 'leg', mirror=True)
-    for z, b in ((.40, 'fdL'), (-.64, 'hdL')):
+    c.ball((.230, .99, -.58 - REAR), (.230, .365, .355), 'haL', .12, 'leg', turn=(-12, 0, 0), mirror=True, flow=(0, -1, -.2))
+    c.chain([(.245, .88, -.52 - REAR), (.30, .62, -.42 - REAR)], [.262, .198], ['haL', 'hbL'], .10, 'leg', mirror=True)
+    c.chain([(.30, .62, -.42 - REAR), (.295, .37, -.735 - REAR), (.295, .15, -.68 - REAR)], [.198, .138, .146], ['hbL', 'hcL', 'hdL'], .06, 'leg', mirror=True)
+    c.cone((.295, .56, -.62 - REAR), (.295, .40, -.80 - REAR), .072, .062, ('hbL', 'hcL'), .06, 'leg', mirror=True)
+    for z, b in ((.40, 'fdL'), (-.64 - REAR, 'hdL')):
         c.ball((.295, .105, z - .01), (.172, .118, .180), b, .05, 'paw', mirror=True, flow=(0, -.2, 1), hair=.4)
         for dx, dz, r in TOES:
             c.cone((.295 + dx * .75, .105, z + dz - .10), (.295 + dx, r + .010, z + dz), r * .8, r, b, .016, 'paw', mirror=True, flow=(0, -.2, 1), hair=.4)
@@ -773,7 +775,7 @@ def tones(c, P, N, F, st, k):
     col = mix(col, k['pale'], smooth(.60, .84, short * .5 + hair * .5) * .42 * fur)
     fold = smooth(.92, .45, c.crease(P))
     under = smooth(.10, .0, np.abs(P[:, 1] - .72) - .12) * smooth(.27, .12, np.abs(P[:, 0]))
-    rear = smooth(.07, .0, np.abs(P[:, 2] - np.where(P[:, 2] > -.1, .235, -.80))) * smooth(.95, .75, P[:, 1]) * smooth(.12, .25, P[:, 1])
+    rear = smooth(.07, .0, np.abs(P[:, 2] - np.where(P[:, 2] > -.1, .235, -.80 - REAR))) * smooth(.95, .75, P[:, 1]) * smooth(.12, .25, P[:, 1])
     col = mix(col, k['shade'] * (.66 + .34 * short)[:, None], np.clip(fold * .6 + under * .55 + rear * .40, 0, .8) * fur)
     # Between the toes.
     col = mix(col, k['shade'] * .7, smooth(.03, .0, c.near(P, 'paw')) * smooth(.62, .25, c.crease(P)) * .8)
@@ -790,7 +792,7 @@ def tones(c, P, N, F, st, k):
     col = mix(col, fur_of_mane(c, P, F, k), mass)
     col = mix(col, k['ink'], tribal(P, short) * (1 - mass))
     col = mix(col, k['sign'] * (.78 + .34 * short)[:, None], teal * np.maximum(mass, face) * smooth(.05, .35, hair + .2) * .95)
-    col = mix(col, k['sign'], smooth(.02, .0, c.near(P, 'tail')) * smooth(-1.56, -1.70, P[:, 2]))
+    col = mix(col, k['sign'], smooth(.02, .0, c.near(P, 'tail')) * smooth(-1.59 - REAR, -1.73 - REAR, P[:, 2]))
     # Whiskers' roots.
     for wx, wy, wz in ((.060, -.062, 0), (.092, -.076, 0), (.074, -.096, 0), (.112, -.058, 0), (.122, -.090, 0)):
         col = mix(col, k['root'] * .9, smooth(.0042, .0015, np.hypot((x - wx) * .7, y - wy)) * (z > .32) * .6)
@@ -902,7 +904,7 @@ def solid(c, k=COMMON):
         return w
     for s, side in ((1, 'L'), (-1, 'R')):
         m = np.array([s, 1, 1])
-        for z, b in ((.40, 'fd'), (-.64, 'hd')):
+        for z, b in ((.40, 'fd'), (-.64 - REAR, 'hd')):
             for dx, dz, r in TOES:
                 p = np.array([.295 + dx, r + .012, z + dz + r * .80])
                 q = np.array([p + [0, .006, -.012], p + [dx * .06, .004, .034], p + [dx * .12, -.030, .064], p + [dx * .12, -.072, .072]]) * m
@@ -1001,20 +1003,20 @@ def lids(c, side, center, radius, look, color, lash, rest=22, roll=0, white=True
 
 
 # The blanket: from where to where along the back, how far down (degrees), and its border (along 0..1, down 0..1).
-BACK_, FRONT_, DROP = -.50, .24, 116
+BACK_, FRONT_, DROP = -.76, .24, 116
 BLANKET = [(0, .44), (.035, .56), (.09, .67), (.22, .82), (.385, .98), (.47, .84), (.50, .97), (.63, 1.0), (.655, .70), (.80, .60), (1, .42)]
 
 
 def fringe(c):
     """Pale fur that comes out from under the blanket, all along its border."""
     e = np.array(BLANKET[:7])
-    u = np.linspace(0, .50, 17)
+    u = np.linspace(0, .50, 21)
     for s in (1, -1):
         for a, b in zip(u, np.interp(u, e[:, 0], e[:, 1])):
             t = np.radians(b * DROP + c.rng.normal(0, 2) - 4)
             p = c.on_body([[0, 1.08, BACK_ + (FRONT_ - BACK_) * a + .02]], [[s * np.sin(t), np.cos(t), 0]], outside=HAIR)[0]
             c.comb(p, lambda q: np.array([s * .05, -.75, -.55]), c.rng.uniform(.12, .17), .075, .10, ('body', 'leg'), 'fringe', sway=.2, ridge=.12, root=.9)
-    for i, z in enumerate(np.linspace(-.46, -.50, 9)):
+    for i, z in enumerate(np.linspace(BACK_ + .04, BACK_, 9)):
         t = np.radians(-44 + 11 * i)
         p = c.on_body([[0, 1.08, z]], [[np.sin(t), np.cos(t), 0]], outside=HAIR)[0]
         c.comb(p, lambda q: np.array([0, .1, -1.]), c.rng.uniform(.11, .15), .080, .16, ('body', 'leg'), 'fringe', sway=.2, ridge=.12, root=.9)
@@ -1115,8 +1117,8 @@ def harness(c):
     # On the back of each thigh, a second plate from the rump to the knee, and the strap that holds it.
     def thigh(s, y, deg, lift):
         y, a = np.broadcast_arrays(np.asarray(y, float), np.radians(deg))
-        z = np.interp(y, [.60, .75, 1.0, 1.3], [-.46, -.50, -.60, -.66])
-        O = np.stack([s * np.interp(y, [.6, .9, 1.3], [.27, .21, .06]), y, z], -1).reshape(-1, 3)
+        z = np.interp(y, [.60, .75, 1.0, 1.3], [-.46, -.50, -.60, -.66]) - REAR
+        O = np.stack([s * np.interp(y, [.6, .9, 1.3], [.28, .23, .07]), y, z], -1).reshape(-1, 3)
         D = np.stack([s * np.cos(a), a * 0, -np.sin(a)], -1).reshape(-1, 3)
         return c.on_body(O, D, lift, outside=out).reshape(*y.shape, 3)
     ys = np.linspace(1.24, .715, 11)
@@ -1130,7 +1132,7 @@ def harness(c):
         def outwards(vt):
             V_, T_ = vt
             N_ = np.cross(V_[T_[:, 1]] - V_[T_[:, 0]], V_[T_[:, 2]] - V_[T_[:, 0]])
-            return (V_, T_[:, ::-1]) if ((V_[T_].mean(1) - [s * .2, 0, -.55]) * N_ * [1, 0, 1]).sum() < 0 else (V_, T_)
+            return (V_, T_[:, ::-1]) if ((V_[T_].mean(1) - [s * .2, 0, -.55 - REAR]) * N_ * [1, 0, 1]).sum() < 0 else (V_, T_)
         put(outwards(grid(top)), 0, uv, LEG(s))
         rim = lambda P: np.concatenate([P[0], P[1:, -1], P[-1, ::-1][1:], P[::-1, 0][1:]])
         g = grid(np.array([rim(top), rim(low)]))
@@ -1147,7 +1149,7 @@ def harness(c):
         line([(.84, .45), (.735, .72)], .026)
         # The strap above the knee.
         t = np.linspace(0, 2 * np.pi, 19)
-        ring = [c.on_body(np.stack([t * 0 + s * .262, t * 0 + y, t * 0 - .47], 1), np.stack([np.cos(t), t * 0 - .12, np.sin(t)], 1), l, outside=out) for y, l in ((.735, .006), (.73, .024), (.655, .024), (.65, .006))]
+        ring = [c.on_body(np.stack([t * 0 + s * .272, t * 0 + y, t * 0 - .47 - REAR], 1), np.stack([np.cos(t), t * 0 - .12, np.sin(t)], 1), l, outside=out) for y, l in ((.735, .006), (.73, .024), (.655, .024), (.65, .006))]
         put(outwards(grid(np.array(ring))), 5, None, LEG(s))
 
     # The seat: bronze, low in the middle, high at both ends.
@@ -1182,12 +1184,12 @@ def harness(c):
     q = curve([b + [0, .02, .06], b + [0, .035, -.03], b + [0, .06, -.11], b + [0, .115, -.175], b + [0, .195, -.215]], 9)
     put(tube(q, [.090, .088, .080, .070, .060, .048, .034, .018, .002], 8), 3)
     # A cord of dark links down the spine to the plates of the thighs.
-    zs = np.linspace(-.44, -.84, 9)
+    zs = np.linspace(BACK_ - .02, -.86 - REAR, 11)
     q = lay(zs, zs * 0, .012)
     for i, p_ in enumerate(q):
         put(sphere(p_, .026 if i % 2 else .020, 5, 7), 0 if i % 2 else 3)
     # Girths.
-    for z in (.02, -.36):
+    for z in (.02, -.56):
         v, t = tack.strap(c, (0, AXIS, z), (0, -1, 0), (1, 0, 0), -94, 94, .055, 20, .014, outside=(*out, 'leg'))
         put((v, t), 2)
     # A twisted rope of gold across the shoulders and the chest.
@@ -1252,7 +1254,7 @@ if __name__ == '__main__':
             q[7:9] += .055 if q[0] == CONE else 0
     tack.bells(c, (0, 1.36, .60), (0, .80, .60), ('neck1', 'neck2', 'chest'), radius=.062, width=.07, outside=())
     c.rows = lean
-    tack.banner(c, (0, 1.38, -.55), 'hips')
+    tack.banner(c, (0, 1.42, -.82), 'hips')
     print('seat', c.seat)
     c.save(f'{out}/lion_snow.glb', {
         'body': dict(roughness=.86), 'eye': dict(roughness=.12), 'lid': dict(roughness=.8), 'claw': dict(roughness=.34), 'tack': dict(roughness=.55),

@@ -28,8 +28,9 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   without bones fails there: add it to `BUILDS`). Never tried on a real phone.
 - **The snow lion, sculpted again** (2026-12-22, owner's request: as close as possible to three pictures). No migration (next free: 71).
   `scripts/mounts/lion.py`: cards of fur with every hair drawn in the lock's own measures (`hairs()`), a mask with horns laid on the skin (`WIRES`, `PLATE`),
-  wide bands of gold on the plates (`band()`), and the fur along the blanket as a mesh of its own, `fringe`, seen only with a saddle. Files keep their
-  names, so `Mount.tsx` asks for them with `?v=2` (`REVISED`) and the thumbs end in `-v2`: **bump both when a published mount is made again**.
+  wide bands of gold on the plates (`band()`), and the fur along the blanket as a mesh of its own, `fringe`, seen only with a saddle. `REAR` says how
+  long the back is. Files keep their
+  names, so `Mount.tsx` asks for them with `?v=3` (`REVISED`) and the thumbs end in `-v3`: **bump both when a published mount is made again**.
 - **Practice against the Tengu Master** (2026-12-22, owner's request). **Migration 70** (next free: 71): table `practice` (one row per human: day
   and level of the last challenge, won or not, hardest level won). (1) `packages/shared/src/sparring.ts`: `Sparring`, the mind of the master: it hears the
   events of the duel and gives back steps like a page does, so `FightHall` treats it as any fighter (same strength, same rules). The levels
@@ -60,7 +61,7 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   /session/push/test` sends a real ping. The cap of five devices drops the least recently confirmed. (4) `IslandDragon` shrinks away near the camera.
 - **Mounts** (2026-12-22, owner's request). **Migration 68** (next free: 69): tables `mounts` (an egg while `egg` tasks are missing, hours grown,
   what it wears), `rides` (the runs in the saddle of the day) and `owners.tack` (what the forge made). (1) `packages/shared/src/mounts.ts` (kinds, stages, tack) and `RULES.mounts`; prices in the
-  catalog (`slot: 'mount'`). The snow lion is sold in the real winter (`RULES.mounts.winterMonths`), not in the town's season `yuki`. The koi has `found`: only the source `live` of `findRoll()` (`game.ts`) gives it, and the
+  catalog (`slot: 'mount'`). The snow lion is sold all year (owner's choice, 2026-12-22). The koi has `found`: only the source `live` of `findRoll()` (`game.ts`) gives it, and the
   fishing on foot calls it. (2) `engine/mounts.ts` (`EngineMounts`): eggs hatch with the tasks, one at a time; the mount in use grows with the
   hours; `act stable` `view | make | wear`, humans only. (3) Web: `three/Mount.tsx`, `mountMotion.ts` (gaits, springs, flight: all in code, no clips),
   `mountedPose.ts`, `flight.ts` (dragon and koi), `Stable.tsx`, `components/StablePanel.tsx` (`/me#stable`), `mountSfx.ts` (a voice each). In a duel and in
