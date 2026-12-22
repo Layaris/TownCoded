@@ -8,6 +8,10 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Walking keys** (2026-12-22, owner's report). A key release lost to a menu, a shortcut, Cmd, a right click or the chat left
+  the spirit walking: `WalkHud` now drops every held key in those cases. C has a button on desktop too. Ctrl crouches only
+  in full screen on Chromium (`ctrlFree()`): in a window the browser keeps Ctrl+W for itself and closes the tab.
+
 - **Storage that never blocks** (2026-12-22, from a player's proposals; the owner left the choice to us). **Migration 59**
   (next free: 60): `owners.storage_steps`, `owners.fragments`. (1) Prize box: no table, just `RULES.prizeBox` (6) items
   allowed over the cap for capsules and expeditions (`storageFull(owner, extra)`); nothing expires; shop, market, gifts
