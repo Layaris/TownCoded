@@ -163,15 +163,21 @@ export function makeLand(seed: string, radius: number, depth: number, season: Se
   return land;
 }
 
-export function combinedPaint(parts: {geometry: THREE.BufferGeometry; color: string}[]) {
+export function combinedPaint(parts: {geometry: THREE.BufferGeometry; color: string; dim?: number}[]) {
   const colors = new THREE.Color();
-  const geometries = parts.map(({geometry,color}) => {
+  const geometries = parts.map(({geometry,color,dim=0}) => {
     const nonIndexed = geometry.index ? geometry.toNonIndexed() : geometry;
     nonIndexed.deleteAttribute('uv');
     colors.set(color);
     const count = nonIndexed.getAttribute('position').count;
     const data = new Float32Array(count*3);
-    for (let i=0;i<count;i++) data.set([colors.r,colors.g,colors.b],i*3);
+    // `dim`: how much darker it is at its foot.
+    if (dim) nonIndexed.computeBoundingBox();
+    const at = nonIndexed.getAttribute('position'), low = nonIndexed.boundingBox?.min.y ?? 0, tall = (nonIndexed.boundingBox?.max.y ?? 1)-low || 1;
+    for (let i=0;i<count;i++) {
+      const k = dim ? 1-dim*(1-(at.getY(i)-low)/tall) : 1;
+      data.set([colors.r*k,colors.g*k,colors.b*k],i*3);
+    }
     nonIndexed.setAttribute('color',new THREE.BufferAttribute(data,3));
     if (nonIndexed !== geometry) geometry.dispose();
     return nonIndexed;
