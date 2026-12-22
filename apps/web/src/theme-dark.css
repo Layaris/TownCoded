@@ -83,28 +83,20 @@
   border-color: var(--line);
   color: var(--text);
 }
-:root[data-theme="dark"] :is(.town-paper, .diorama-look) :is(.topnav .panel, .topnav .nav-menu-btn, .side .btn),
-:root[data-theme="dark"] .town-paper :is(.btn, .chip, .rank-card, .manage, .status-tag, .profile .badge, .credit-card, .islet-layout, .prompt-row code),
+:root[data-theme="dark"] :is(.town-paper, .diorama-look) :is(.topnav .panel, .topnav .nav-menu-btn),
+:root[data-theme="dark"] .town-paper :is(.chip, .rank-card, .manage, .status-tag, .profile .badge, .credit-card, .islet-layout, .prompt-row code),
 :root[data-theme="dark"] .diorama-look .side .hint {
   background: var(--bg-2);
   border-color: var(--line);
   color: var(--text);
 }
-:root[data-theme="dark"] :is(.town-paper, .diorama-look) :is(.btn:hover, .side .resident:hover, .nav-menu a:hover, .nav-menu a:focus-visible, .navlinks a:hover, .navlinks a.active),
+:root[data-theme="dark"] :is(.town-paper, .diorama-look) :is(.side .resident:hover, .nav-menu a:hover, .nav-menu a:focus-visible, .navlinks a:hover, .navlinks a.active),
 :root[data-theme="dark"] .town-paper :is(.langswitch button[aria-pressed="true"], .tbl tr:hover td) {
   background: var(--night-hover);
   border-color: var(--line-strong);
   color: var(--text);
 }
-:root[data-theme="dark"] :is(.town-paper, .diorama-look) .btn.primary {
-  background: var(--night-rose);
-  border-color: var(--night-rose);
-  color: #281c2a;
-  box-shadow: 0 2px 0 #a46176;
-}
-:root[data-theme="dark"] :is(.town-paper, .diorama-look) .btn.primary:hover { background: #ffcad6; }
-:root[data-theme="dark"] .town-paper .btn.danger { color: var(--danger); border-color: var(--danger); }
-:root[data-theme="dark"] .town-paper :is(.btn, a, .input):focus-visible { outline-color: var(--sakura); }
+:root[data-theme="dark"] .town-paper :is(a, .input):focus-visible { outline-color: var(--sakura); }
 :root[data-theme="dark"] :is(.town-paper, .diorama-look) :is(.navlinks a, .nav-menu a) { color: var(--dim); }
 /* The island page's own menu colours (island-graphics.css, .topnav.with-hud) are more specific than the rules above:
    without these the menu links stayed dark on the dark panel until hovered. */

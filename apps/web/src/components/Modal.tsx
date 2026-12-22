@@ -17,8 +17,9 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     const id = Symbol('modal');
     stack.push(id);
     const back = opener.current;
-    // Focus enters the dialog (unless a field inside already took it): its first control, or the dialog itself.
-    if (!box.current?.contains(document.activeElement)) (box.current?.querySelector<HTMLElement>(FOCUSABLE) ?? box.current)?.focus();
+    // Focus enters the dialog (unless a field inside already took it): the dialog itself,
+    // so no control looks chosen. Tab then goes to the first one.
+    if (!box.current?.contains(document.activeElement)) box.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (stack[stack.length - 1] !== id) return;
       if (e.key === 'Escape') {
@@ -58,8 +59,8 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       <div ref={box} tabIndex={-1} className="modal panel town-paper" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button className="btn small" onClick={onClose}>
-            {t.world.close}
+          <button className="btn ghost modal-close" onClick={onClose} aria-label={t.world.close} title={t.world.close}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         </div>
         {children}

@@ -84,7 +84,7 @@ export function HomePhotos({ handle, shutter }: { handle: string; shutter: Shutt
       <a href={photo.src} download={`TownCoded-${handle}-${photo.at}.jpg`}>
         <img alt={s.photos + ' ' + (i+1)} src={photo.src} loading="lazy" style={{ width:'100%',borderRadius:12 }}/>
       </a>
-      <figcaption>{new Date(photo.at).toLocaleString(lang)} <button className="btn small" onClick={async () => {
+      <figcaption>{new Date(photo.at).toLocaleString(lang)} <button className="btn small danger" onClick={async () => {
         if (await askConfirm(s.clear)) update(album.filter(item => item !== photo));
       }}>{s.remove}</button></figcaption>
     </figure>)}

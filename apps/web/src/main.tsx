@@ -6,6 +6,9 @@ import { ThemeProvider } from './theme';
 import './styles.css';
 import './town-paper.css';
 import './theme-dark.css';
+import { watchPresses } from './pressed';
+
+watchPresses();
 
 const RELOADED = 'tc_reloaded_after_deploy';
 
