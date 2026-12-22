@@ -127,7 +127,7 @@ export function buildList(game, root) {
     ...glb(GEAR, 'attivita/'),
     ...FISH.map((f) => ({ it: f.name.it, id: f.id, note: 'disegno e modello', pics: [`asset:${SHELF}/immagini-album/${f.id}-v2.webp`, `tank:${f.id}`] })),
     ...SKY_FISH.map((f) => ({ it: f.name.it, note: 'pesca a piedi', pics: [`life:fish:${f.id}`] })),
-    ...glb({ bait_stall: 'Banco delle esche', fishing_float: 'Galleggiante' }, 'attivita/'),
+    ...glb({ 'bait_stall-v2': 'Banco delle esche', fishing_float: 'Galleggiante' }, 'attivita/'),
   ]);
   section('Ortaggi', 'Disegni usati nell’orto e nell’album.', CROPS.map((c) => ({ it: c.name.it, id: c.id, pics: [`asset:${SHELF}/immagini-album/${c.id}-v2.webp`] })));
   section('Tesoro del giorno', '', [{ it: 'Forziere', pics: ['treasure:open'] }, ...glb({ hole: 'Buca scavata', spade: 'Vanga' }, 'tesoro/')]);

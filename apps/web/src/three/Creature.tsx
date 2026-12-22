@@ -21,7 +21,7 @@ export function Creature({ look, pet, act, castShadow, receiveShadow }: { look: 
   return (
     <>
       <primitive object={body.root} dispose={null} />
-      {look.finish !== 'stone' && <PetLife body={body} act={act} />}
+      <PetLife body={body} act={act} still={look.finish === 'stone'} />
     </>
   );
 }

@@ -101,4 +101,4 @@ def pen(name):
     return m
 
 
-MODELS = {'ambiente/familiar_pen': pen}
+MODELS = {'ambiente/familiar_pen-v2': pen}

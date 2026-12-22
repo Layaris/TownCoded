@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 
 const FAR = 0.24;
+/** Size in tiles of the details that a thing standing on the island loses from afar (`painted()` finds the copy, `FarDetail` shows it). */
+const AFAR = 0.03;
 const out = process.env.OUT ?? join(dirname(fileURLToPath(import.meta.url)), '../../apps/web/public/assets/towncoded-3d-v1/cavalcature');
 const ARRAYS = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
 const WIDTH = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
@@ -80,6 +82,8 @@ function pack(file) {
 
   const meshes = [];
   const extra = [];
+  const afar = [];
+  const count = { near: 0, far: 0 };
   for (const [index, m] of g.meshes.entries()) {
     const p = m.primitives[0];
     const src = Object.fromEntries(Object.entries(p.attributes).map(([k, i]) => [k, { data: read(i), wide: WIDTH[g.accessors[i].type] }]));
@@ -121,6 +125,18 @@ function pack(file) {
       return accessor({ bufferView: squeeze(a, a.length, a.BYTES_PER_ELEMENT, 'TRIANGLES'), componentType: used > 65535 ? 5125 : 5123, count: a.length, type: 'SCALAR' });
     };
     meshes[index] = { name: m.name, primitives: [{ attributes, indices: triangles(indices), material: p.material }] };
+    if (process.env.AFAR && !skin) {
+      const looks = new Float32Array(used * 6);
+      const paint = src.COLOR_0 ? move(src.COLOR_0.data, 4) : null;
+      for (let v = 0; v < used; v++) for (let k = 0; k < 3; k++) {
+        looks[v * 6 + k] = normal[v * 3 + k];
+        looks[v * 6 + 3 + k] = paint ? Math.sqrt(paint[v * 4 + k] / 65535) : 1;
+      }
+      const [light] = MeshoptSimplifier.simplifyWithAttributes(indices, place, 3, looks, 6, [0.06, 0.06, 0.06, 0.3, 0.3, 0.3], null, 0, AFAR, ['ErrorAbsolute', 'Prune']);
+      if (light.length) afar.push({ attributes, indices: triangles(light), material: p.material });
+      count.near += indices.length / 3;
+      count.far += light.length / 3;
+    }
     if (m.name === 'body') {
       const [light] = MeshoptSimplifier.simplify(indices, place, 3, Math.round((indices.length * FAR) / 3) * 3, 0.05, []);
       // The same vertices in a shorter list: nothing else to download.
@@ -129,6 +145,12 @@ function pack(file) {
     }
   }
   g.meshes = [...meshes, ...extra];
+  if (afar.length) {
+    g.meshes.push({ name: 'from-afar', primitives: afar });
+    g.nodes.push({ name: 'from-afar', mesh: g.meshes.length - 1, scale: [scale, scale, scale] });
+    g.scenes[0].nodes.push(g.nodes.length - 1);
+    console.log(`  ${count.near} triangles, from afar ${count.far}`);
+  }
   for (const [i, e] of extra.entries()) {
     g.nodes.push({ name: e.name, skin: 0, mesh: meshes.length + i });
     g.scenes[0].nodes.push(g.nodes.length - 1);
