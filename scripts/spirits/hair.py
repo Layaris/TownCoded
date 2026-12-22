@@ -12,7 +12,7 @@ import sys
 import numpy as np
 
 import spirit as sp
-from spirit import CENTER, HEAD, NAMES, SKULL, Part, back_skin, blob, curve, field, flower, on_skull, pipe, rgb, ribbon, rot, sheet, smooth, spin, unit
+from spirit import CENTER, HEAD, SKULL, Part, back_skin, blob, curve, field, flower, on_skull, pipe, rgb, ribbon, rot, sheet, smooth, spin, unit
 
 # Shoulders, chest and upper arms: long hair rests on them.
 BODY = [((0, 1.02, -.01), (.34, .27, .235)), ((-.30, 1.10, -.01), (.115, .13, .125)), ((.30, 1.10, -.01), (.115, .13, .125)), ((0, 1.22, -.03), (.16, .14, .15))]
@@ -44,7 +44,7 @@ def volume(P, crown=.075, side=.055, back=.03):
 
 class Hair:
     def __init__(self, name, seed=3, kind='hair-'):
-        self.part = Part(kind + name)
+        self.part = Part(kind + name + '-2')
         self.r = np.random.default_rng(seed)
         self.V, self.T, self.C, self.F, self.N, self.n = [], [], [], [], [], 0
 
@@ -59,7 +59,7 @@ class Hair:
         return phi[ok], np.minimum(th[ok], 89)
 
     # -- how they fall
-    def trace(self, phi, th, long, comb, lift=.05, weight=.0, inertia=5.0, comb_w=1.0, hold=.6, start=None, steps=44, rise=.22, room=volume, side=None):
+    def trace(self, phi, th, long, comb, lift=.05, weight=.0, inertia=5.0, comb_w=1.0, hold=.6, start=None, steps=44, rise=.22, room=volume, hang=None, fade=None):
         """Paths of locks (locks, steps, 3). comb(P, s) says where the style wants them to go; weight(s) how much they hang; hold how long they stay on the head."""
         n = len(phi)
         long, lift, hold = (np.broadcast_to(np.asarray(x, float), n) for x in (long, lift, hold))
@@ -76,11 +76,15 @@ class Hair:
             p = p + v * (long / (steps - 1))[:, None]
             N = slope(p, SKULL.Q)
             ramp = smooth(0, rise, np.full(n, s))
-            d = field(p, SKULL.Q) - (room(p) + lift) * ramp - .003
+            d = field(p, SKULL.Q) - (room(p) + lift) * ramp * (fade(s) if fade else 1) - .003
             inside = np.minimum(d, 0)
             stay = np.where(s < hold, 1.0, np.maximum(1 - (s - hold) / .18, 0)) * .55
             p = p - N * (inside + np.maximum(d, 0) * stay)[:, None]
             hit = (d < .002)[:, None]
+            if hang:
+                q = (p - CENTER) * [1, 0, 1]
+                r = np.linalg.norm(q, axis=1)
+                p = p + q * ((hang(p) + lift - r) / np.maximum(r, .05) * smooth(1.88, 1.68, p[:, 1]) * .40)[:, None]
             v = np.where(hit, unit(v - N * np.minimum((v * N).sum(1), 0)[:, None]), v)
             for at, r in BODY:
                 r = np.asarray(r) + .012 + lift[:, None] * .35
@@ -89,6 +93,47 @@ class Hair:
                 p = np.where((l < 1)[:, None], at + q / np.maximum(l, 1e-6)[:, None] * r, p)
             out.append(p.copy()); nor.append(N)
         return np.stack(out, 1), np.stack(nor, 1)
+
+    def cut(self, P, N, end, front=False):
+        """Each path ends where it first comes down to its height `end`."""
+        n, m = P.shape[:2]
+        low = P[:, :, 1] < np.reshape(np.broadcast_to(end, n), (-1, 1))
+        low &= np.arange(m) > m * .15
+        at = np.where(low.any(1), low.argmax(1), m - 1)
+        out, nor = np.empty_like(P), np.empty_like(N)
+        for i in range(n):
+            t = np.linspace(0, at[i], m)
+            for k in range(3):
+                out[i, :, k], nor[i, :, k] = np.interp(t, np.arange(m), P[i, :, k]), np.interp(t, np.arange(m), N[i, :, k])
+        return out, unit(nor)
+
+    def clear(self, P, N, x=.39, top=1.90, wide=9):
+        """Without the locks that would cross the face."""
+        bad = ((np.abs(P[:, :, 0]) < x) & (P[:, :, 2] > .15) & (P[:, :, 1] < top)).any(1) | (np.abs(P[:, :, 0]).max(1) > wide)
+        return P[~bad], N[~bad]
+
+    def whorl(self, n, near=(5, 26), skip=50, jitter=.4):
+        """Places around the whorl; `skip`: none within this angle of straight ahead. Also gives that angle."""
+        a = np.linspace(skip, 360 - skip, n, endpoint=False) + self.r.uniform(-jitter, jitter, n) * 360 / n
+        r = np.radians(near[0] + (near[1] - near[0]) * ((np.arange(n) * .618) % 1))
+        e1 = unit(np.array([0, 0, 1.0]) - WHORL * WHORL[2])
+        e2 = np.cross(WHORL, e1)
+        a_ = np.radians(a)
+        d = np.cos(r)[:, None] * WHORL + np.sin(r)[:, None] * (np.cos(a_)[:, None] * e1 + np.sin(a_)[:, None] * e2)
+        return *angles(CENTER + d), a
+
+    def part_line(self, n, a0=46, a1=128, fan=.35, x=0.0):
+        """Places along a parting: from the forehead over the top, and fanning out where it ends behind. x: how far from the middle, degrees."""
+        m = int(n * (1 - fan)); m -= m % 2
+        a = np.radians(np.repeat(np.linspace(a0, a1, m // 2), 2) + self.r.uniform(-2, 2, m))
+        side = np.tile([1.0, -1.0], m // 2) * np.radians(self.r.uniform(1.0, 5.0, m)) + np.radians(x)
+        d = np.stack([np.sin(side), np.cos(side) * np.sin(a), np.cos(side) * np.cos(a)], 1)
+        k = n - m
+        b = np.radians(np.linspace(-80, 80, k) + self.r.uniform(-4, 4, k)); r = np.radians(self.r.uniform(3, 14, k))
+        c = np.array([np.sin(np.radians(x)), np.sin(np.radians(a1)), np.cos(np.radians(a1))])
+        down = unit(np.array([0, -1.0, 0]) + c * c[1]); right = np.cross(down, c)
+        f = np.cos(r)[:, None] * c + np.sin(r)[:, None] * (np.cos(b)[:, None] * down + np.sin(b)[:, None] * right)
+        return angles(CENTER + np.concatenate([d, f]))
 
     def clump(self, P, every=3.5, amount=.6, power=1.6, key=None):
         """Neighbours lean on each other: their ends come together in points."""
@@ -110,7 +155,7 @@ class Hair:
         self.C.append(np.stack([tone, along * 1.0, across], 1)); self.F.append(np.concatenate([flow, np.reshape(hairs, (-1, 1))], 1))
         self.n += len(V)
 
-    def lock(self, pts, w, out=None, n=12, high=.30, root=.45, fat=.45, sharp=1.5, tone=1.0, tip=.0, waves=None, twist=0.0, even=1.35, from_=0.0):
+    def lock(self, pts, w, out=None, n=12, high=.30, root=.45, fat=.45, sharp=1.5, tone=1.0, tip=.0, waves=None, twist=0.0, even=1.35, from_=0.0, lean=.62):
         """One lock: thin where it is born, full in the middle, a point at the end. `out`: which way is outside along it."""
         p = np.asarray(pts, float)
         fine = curve(p, 90) if len(p) < 60 else p
@@ -139,16 +184,16 @@ class Hair:
         prof = (root + (1 - root) * smooth(0, .35, t)) * np.maximum(1 - np.maximum((t - fat) / (1 - fat), 0) ** sharp, 0)
         prof = np.maximum(prof, max(tip, .02))[:, None]
         H = high * w
-        #  left, middle, right, below
-        rows = np.stack([q - s * w * prof, q + o * H * prof, q + s * w * prof, q - o * H * .35 * prof], 1)
-        nor = np.stack([unit(o * .62 - s * .78), o, unit(o * .62 + s * .78), -o], 1)
+        # Left, middle, right: the underside is the flat face between the first and the last.
+        rows = np.stack([q - s * w * prof, q + o * H * prof, q + s * w * prof], 1)
+        nor = np.stack([unit(o * (1.4 - lean) - s * lean), o, unit(o * (1.4 - lean) + s * lean)], 1)
         T = sheet(rows)
-        m = n * 4
+        m = n * 3
         hairs = max(3, round(2 * w / HAIRS))
         shift = float(self.r.integers(-34, 34))
-        x = np.tile(np.array([0, .5, 1, .5]), n)
+        x = np.tile(np.array([0, .5, 1]), n)
         lum = tone * self.r.uniform(.90, 1.10)
-        self._add(rows.reshape(-1, 3), T, nor.reshape(-1, 3), np.full(m, lum), np.repeat(from_ + (1 - from_) * t, 4), x, np.repeat(d, 4, 0), shift + x * min(hairs, 28))
+        self._add(rows.reshape(-1, 3), T, nor.reshape(-1, 3), np.full(m, lum), np.repeat(from_ + (1 - from_) * t, 3), x, np.repeat(d, 3, 0), shift + x * min(hairs, 28))
 
     def locks(self, P, N, w, tone=1.0, n=12, waves=None, **k):
         """Every path of a trace. w, tone: numbers or one for each."""
@@ -158,7 +203,7 @@ class Hair:
 
     def scalp(self, line, lift=.010, tone=.55, comb=None, rows=18, n=60, soft=8, room=None):
         """The hair right on the skull, under the locks: at the hairline it thins out hair by hair."""
-        phi = np.linspace(-180, 180, n, endpoint=False)
+        phi = np.linspace(-180, 180, n)
         lo = line(np.abs(phi)) - soft
         G, N, S = [], [], np.linspace(0, 1, rows)
         for k in S:
@@ -177,8 +222,8 @@ class Hair:
         full = np.repeat((90 - lo)[None], rows, 0).reshape(-1)
         along = np.clip(1 - (full - span) / 26, .30, 1)
         ring = np.repeat(np.sin(np.radians(90 - (90 + (lo.mean() - 90) * S)))[:, None], n, 1).reshape(-1)
-        x = np.tile(np.linspace(0, 60, n), rows)
-        self._add(V, sheet(G)[:, ::-1], N, np.full(len(V), tone), along, np.full(len(V), .5), F, x - 30)
+        x = np.tile(np.linspace(0, 260, n), rows)
+        self._add(V, sheet(G, False)[:, ::-1], N, np.full(len(V), tone), along, np.full(len(V), .5), F, x - 30)
 
     def finish(self, skin):
         V, T = np.concatenate(self.V), np.concatenate(self.T)
@@ -218,47 +263,86 @@ def face_at(x, y, lift=.0):
 NATURAL = lambda f: np.interp(f, [0, 25, 45, 60, 74, 92, 104, 125, 180], [36, 35, 31, 20, -2, 4, -10, -30, -38])
 
 
-def bangs(h, ends, part=0.0, w=.042, lift=.055, top=(58, 70), tone=1.0, puff=.07, n=12, curve_=.0, **k):
-    """Locks over the forehead. ends: (x, y) of each tip on the face; they leave the parting at `part` degrees and swell before they fall."""
-    ends = sorted(ends, key=lambda e: abs(e[0]))
-    for i, (x, y) in enumerate(ends):
-        s = np.sign(x - part * .004) or 1
-        a = part + (np.degrees(np.arctan2(x, .46)) - part) * h.r.uniform(.42, .62)
-        root = on_skull(way(a, h.r.uniform(*top)), .005)[0]
-        high = on_skull(way(part + (np.degrees(np.arctan2(x, .46)) - part) * .80, 47), puff * h.r.uniform(.85, 1.2) + .02)[0]
-        q = on_skull(way(np.degrees(np.arctan2(x, .46)) * .97, 30), lift + .022)[0]
-        e = face_at(x * .97, y + .06, lift * .80)
-        t = face_at(x + s * curve_, y, lift * .45)
-        h.lock([root, spin(root, high, .5) + unit(high - CENTER) * .016, high, q, e, t], w * h.r.uniform(.65, 1.3), n=n, tone=tone, fat=.40, sharp=1.25, **k)
+def from_line(P, a0=46, a1=128, x=0.0, back=.22):
+    """Away from the nearest point of a parting, a little backwards."""
+    d = unit(P - CENTER)
+    a = np.clip(np.degrees(np.arctan2(d[:, 1], d[:, 2])), a0, a1)
+    a = np.where(d[:, 1] < 0, np.where(d[:, 2] > 0, a0, a1), a)
+    a, k = np.radians(a), np.sin(np.radians(x))
+    c = np.stack([np.full(len(a), k), np.sin(a), np.cos(a)], 1)
+    return tangent(P, unit(d - c + 1e-5) + np.array([0, 0, -back]) * np.clip(d[:, 1:2], 0, 1))
+
+
+def hanging(table, front=.94, back=.98, wide=1.0):
+    """How far from the middle the hair hangs, by height; an oval seen from above."""
+    y, r = zip(*sorted(table))
+
+    def at(P):
+        q = unit((P - CENTER) * [1, 0, 1])
+        return np.interp(P[:, 1], y, r) * (1 - (1 - front) * np.clip(q[:, 2], 0, 1) - (1 - back) * np.clip(-q[:, 2], 0, 1)) * (1 + (wide - 1) * np.abs(q[:, 0]))
+    return at
+
+
+def fringe(h, ends, root=(0, 72), spread=26, w=.050, lift=.050, puff=.030, swoop=0.0, tone=1.0, n=13, clump=.45, high=.24, **k):
+    """Hair over the forehead: every lock leaves the top of the head, swells over the hairline and comes down to its place (x, y) on the face."""
+    e = np.array(sorted(ends, key=lambda q: h.r.random()))
+    m = len(e)
+    phi = root[0] + np.sign(e[:, 0] + 1e-6) * spread * np.abs(e[:, 0] / .36) ** .8 + h.r.uniform(-4, 4, m)
+    th = root[1] + h.r.uniform(-7, 7, m)
+    T = np.stack([face_at(x, y, .03) for x, y in e])
+    aside = np.array([1.0, 0, 0]) * swoop
+
+    def comb(P, s):
+        far = np.linalg.norm(T - P, axis=1)[:, None]
+        return toward(P, T - aside * np.clip(far / .5, 0, 1)) + np.array([0, -.10, 0])
+    room = lambda P: volume(P) + puff * np.exp(-((unit(P - CENTER)[:, 1] - .62) / .28) ** 2)
+    P, N = h.trace(phi, th, np.full(m, 1.15), comb, lift=lift * h.r.uniform(.75, 1.25, m), inertia=2.4, hold=1.2, room=room, fade=lambda s: 1 - .35 * smooth(.45, .9, s))
+    P, N = h.cut(P, N, e[:, 1])
+    P = h.clump(P, 2.6, clump, 2.2)
+    h.locks(P, N, w, tone=tone, n=n, high=high, **{**dict(root=.35, fat=.50, sharp=1.35, even=1.0, lean=.45), **k})
+
+
+def row(h, y, count=(15, 13), wide=.385, wild=.022):
+    """Ends of a fringe: two layers from temple to temple, along the line y(x)."""
+    out = []
+    for k, c in enumerate(count):
+        for x in np.linspace(-wide, wide, c) + h.r.uniform(-.010, .010, c):
+            out.append((float(x), float(y(x) + h.r.uniform(-wild, wild) + .012 * k)))
+    return out
 
 
 # --- hairstyles -------------------------------------------------------------------------------------------------------
+STRAIGHT = dict(root=.30, fat=.70, sharp=2.0, high=.17, lean=.42, even=.90)
+
+
 def hair_spiky():
     """Short sides, the top thrown up and back in strong points, some falling on the forehead."""
     h = Hair('spiky', 5)
-    room = lambda P: volume(P, .035, .035, .025)
+    room = lambda P: volume(P, .035, .040, .030)
     h.scalp(NATURAL, comb=from_whorl)
-    # Sides and nape, close to the head.
-    phi, th = h.roots(120, lambda f: np.interp(f, [0, 60, 74, 92, 104, 125, 180], [80, 40, 6, 12, 0, -20, -30]), top=44)
-    P, N = h.trace(phi, th, h.r.uniform(.17, .27, len(phi)), lambda P, s: unit(tangent(P, np.array([0, -1, -.75]) + np.zeros_like(P)) + unit(P - CENTER) * .22 * s), lift=.02 + .025 * smooth(0, 40, th), weight=.2, hold=.55, room=room)
-    h.locks(h.clump(P, 2.6, .5), N, .040, tone=.86, n=9, fat=.35)
-    # The top: the higher, the steeper.
-    phi, th = h.roots(150, lambda f: np.interp(f, [0, 45, 70, 110, 180], [40, 38, 32, 26, 14]))
+    # Sides and nape: combed down and back from the temples, close to the head.
+    for count, near, lift, tone, up_ in ((56, (52, 66), .014, .84, 0), (44, (36, 54), .032, .95, .10)):
+        phi, th, a = h.whorl(count, near, skip=74)
+        end = np.interp(np.abs(((a + 180) % 360) - 180), [70, 84, 100, 125, 180], [1.70, 1.72, 1.62, 1.50, 1.44]) + up_ + h.r.uniform(-.035, .035, count)
+        P, N = h.trace(phi, th, np.full(count, .75), lambda P, s: unit(from_whorl(P, .1) + np.array([0, -.35, -.40])), lift=lift, weight=.25, hold=1.2, room=room)
+        P, N = h.cut(P, N, end)
+        h.locks(h.clump(P, 3.0, .55, 1.6), N, .046, tone=tone, n=9, root=.45, fat=.45, sharp=1.3, high=.24, lean=.5)
+    # The top: strong points, the higher the steeper.
+    phi, th = h.roots(105, lambda f: np.interp(f, [0, 45, 70, 110, 180], [44, 40, 30, 22, 18]))
     r = h.r.uniform(-1, 1, (len(phi), 3))
 
     def up(P, s):
         d = unit(P - CENTER)
-        return unit(d * .9 + np.array([0, .75, -.38]) + r * .30)
-    base = up(on_skull(way(phi, th)), 0)
-    long = np.interp(th, [14, 40, 65, 90], [.27, .36, .40, .37]) * h.r.uniform(.78, 1.16, len(phi))
-    P, N = h.trace(phi, th, long, up, lift=.0, weight=lambda s: .1 * s, inertia=3.0, hold=0, start=base + unit(on_skull(way(phi, th)) - CENTER) * .4, room=lambda P: np.zeros(len(P)))
+        return unit(d * .85 + np.array([0, .70, -.42]) + r * .22)
+    base = on_skull(way(phi, th))
+    long = np.interp(th, [14, 40, 65, 90], [.26, .37, .42, .38]) * h.r.uniform(.80, 1.14, len(phi))
+    P, N = h.trace(phi, th, long, up, lift=.0, weight=lambda s: .1 * s, inertia=3.0, hold=0, start=up(base, 0) + unit(base - CENTER) * .3, room=lambda P: np.zeros(len(P)))
     # A bend near the end gives each point its own swing.
     s = np.linspace(0, 1, P.shape[1])[None, :, None] ** 2
-    P = P + s * (r[:, None] * .05 + np.array([0, .0, -.04]))
-    P = h.clump(P, 4.2, .80, 1.2)
-    h.locks(P, N, .052, tone=h.r.uniform(.92, 1.08, len(P)), n=11, root=.75, fat=.22, sharp=1.05, high=.42)
-    ends = [(-.33, 1.90), (-.27, 1.95), (-.21, 1.88), (-.15, 1.93), (-.08, 1.84), (-.04, 1.90), (.03, 1.95), (.10, 1.91), (.17, 1.96), (.23, 1.90), (.29, 1.95), (.35, 1.89), (-.12, 1.87), (.06, 1.97), (-.38, 1.84), (.39, 1.83)]
-    bangs(h, ends, part=16, w=.044, lift=.075, puff=.13, curve_=-.03, high=.40)
+    P = P + s * (r[:, None] * .05 + np.array([0, .0, -.05]))
+    P = h.clump(P, 4.4, .88, 1.1)
+    h.locks(P, N, .064, tone=h.r.uniform(.92, 1.08, len(P)), n=11, root=.80, fat=.22, sharp=1.05, high=.38, lean=.55)
+    fringe(h, row(h, lambda x: 1.90 - .10 * abs(x) / .36 + .03 * np.sin(x * 21), (11, 9), .36, .03), root=(8, 62), spread=30, w=.050, lift=.055, puff=.065, swoop=.10, clump=.75, fat=.38, sharp=1.2, high=.32)
     sideburns(h, 1.66, .10)
     return h.finish(HEAD)
 
@@ -276,20 +360,28 @@ def sideburns(h, y, long, w=.026):
 def hair_messy():
     """Medium length, layered, the fringe thrown to one side."""
     h = Hair('messy', 11)
-    h.scalp(NATURAL, comb=from_whorl)
-    for layer, (count, lo, lift, long, w, tone) in enumerate((
-            (105, [80, 60, 24, 10, 14, 0, -24, -34], .018, .30, .046, .80), (105, [80, 66, 40, 30, 26, 14, 0, -6], .045, .44, .048, .95), (80, [70, 62, 56, 52, 50, 46, 40, 36], .070, .52, .050, 1.05))):
-        phi, th = h.roots(count, lambda f: np.interp(f, [0, 45, 60, 74, 92, 104, 125, 180], lo))
-        r = h.r.normal(0, 1, (len(phi), 3))
-        r2 = h.r.normal(0, 1, (len(phi), 3))
+    h.scalp(NATURAL, comb=from_whorl, room=lambda P: volume(P) * .5)
+    for count, near, lift, tone, w, ends, out in (
+            (54, (20, 46), .020, .80, .054, [1.66, 1.62, 1.50, 1.44, 1.42], .35),
+            (50, (8, 30), .048, .95, .054, [1.76, 1.72, 1.62, 1.60, 1.58], .75),
+            (44, (4, 22), .070, 1.05, .052, [1.90, 1.88, 1.84, 1.80, 1.80], .95)):
+        phi, th, a = h.whorl(count, near, skip=66 if out < .5 else 52)
+        end = np.interp(np.abs(((a + 180) % 360) - 180), [50, 80, 105, 140, 180], ends) + h.r.uniform(-.06, .06, count)
+        r, r2 = h.r.normal(0, 1, (count, 3)), h.r.normal(0, 1, (count, 3))
 
         def comb(P, s):
-            d = unit(P - CENTER)
-            return unit(from_whorl(P, .5) + np.array([0, -.35, 0]) + r * .16 + (d * .75 + np.array([0, .25, 0]) + r2 * .30) * smooth(.66, 1, s))
-        P, N = h.trace(phi, th, long * h.r.uniform(.8, 1.2, len(phi)), comb, lift=lift, weight=lambda s: .25 * (1 - s), inertia=3.2, hold=.62)
-        h.locks(h.clump(P, 3.0, .62), N, w, tone=tone, n=11, fat=.36, sharp=1.2, high=.36)
-    ends = [(-.36, 1.80), (-.30, 1.86), (-.25, 1.80), (-.19, 1.87), (-.13, 1.82), (-.07, 1.86), (-.01, 1.90), (.05, 1.94), (.12, 1.97), (.20, 1.96), (.27, 1.92), (.33, 1.86), (.38, 1.79), (-.40, 1.74), (-.22, 1.90), (-.10, 1.91), (.16, 2.0)]
-    bangs(h, ends, part=26, w=.044, lift=.072, puff=.115, curve_=-.045, high=.36)
+            bend = np.sin(s * 7 + r[:, :1] * 3) * .22
+            c = from_whorl(P, .55)
+            return unit(c + np.cross(unit(P - CENTER), c) * bend + np.array([0, -.35, 0]) + r * .10)
+        P, N = h.trace(phi, th, np.full(count, 1.35), comb, lift=lift * h.r.uniform(.8, 1.3, count), weight=.25, inertia=3.2, hold=1.2)
+        P, N = h.cut(P, N, end)
+        P = h.clump(P, 3.0, .72, 1.5)
+        # The ends turn away from the head, each its own way.
+        s = np.linspace(0, 1, P.shape[1])[None, :, None]
+        o = unit((P - CENTER) * [1, .25, 1])
+        P = P + smooth(.62, 1.05, s) * (o * .080 * out * h.r.uniform(.3, 1.3, (count, 1, 1)) + np.array([0, .030 * out, 0]) + r2[:, None] * .012)
+        h.locks(P, N, w, tone=tone, n=13, root=.35, fat=.46, sharp=1.25, high=.26, lean=.50, even=1.0)
+    fringe(h, row(h, lambda x: 1.885 - .22 * np.clip(-x + .05, 0, 1) ** 1.2 - .30 * np.clip(x - .15, 0, 1) + .02 * np.sin(x * 25), (13, 11), .39, .028), root=(24, 70), spread=20, w=.052, lift=.056, puff=.045, swoop=.16, clump=.70, fat=.42, sharp=1.25, high=.28)
     sideburns(h, 1.66, .13, .028)
     return h.finish(HEAD)
 
@@ -302,39 +394,31 @@ def fall(P, s):
     return unit(from_whorl(P, .15) * (1 - low) + np.array([0, -.5, 0]) - low * (unit(d) * .30 * far - [0, -1, 0]))
 
 
-def parting(P, s, x=0.0):
-    """From a line down the middle of the head, to both sides and down."""
-    d = unit(P - CENTER)
-    side = np.where(P[:, 0] >= x, 1.0, -1.0) * smooth(1.55, 1.85, P[:, 1])
-    out = np.stack([side, -.15 - .9 * (1 - np.clip(d[:, 1], 0, 1)), -.20 * np.clip(d[:, 1], 0, 1)], 1)
-    return tangent(P, out)
+def under(h, line, count, lift, w, tone, end, hang, comb, top=60):
+    """What one sees between the long locks: hair born lower, darker, simpler."""
+    phi, th = h.roots(count, line, top=top)
+    P, N = h.trace(phi, th, np.full(len(phi), 1.6), comb, lift=lift, weight=.8, inertia=4.0, hold=.45, hang=hang)
+    P, N = h.clear(*h.cut(P, N, end + h.r.uniform(-.02, .04, len(phi))))
+    h.locks(P, N, w, tone=tone, n=9, **{**STRAIGHT, 'even': 1.0})
 
 
 def hair_bob():
     """A smooth bob to the jaw that turns in at the ends, with a light fringe."""
     h = Hair('bob', 2)
     line = lambda f: np.interp(f, [0, 35, 56, 72, 90, 120, 180], [36, 33, 22, -4, -14, -30, -38])
-    h.scalp(line, comb=fall)
-    for count, lo, lift, w, tone, end in ((90, [80, 52, 8, 0, -8, -20], .020, .056, .82, 1.40), (90, [80, 60, 30, 26, 22, 14], .046, .056, .96, 1.375), (70, [84, 66, 58, 54, 52, 50], .068, .056, 1.04, 1.40)):
-        phi, th = h.roots(count, lambda f: np.interp(f, [0, 48, 64, 90, 120, 180], lo))
-        r = h.r.normal(0, 1, (len(phi), 3))
-        p = on_skull(way(phi, th))
-        far = np.linalg.norm(unit(p - CENTER) - WHORL, axis=1)
-        # As long as it takes to end at the jaw, a little higher behind.
-        long = (p[:, 1] - end) + .55 * np.clip(p[:, 1] - 1.80, 0, 1) + h.r.normal(0, .014, len(phi)) - .03 * np.clip(-p[:, 2], 0, 1)
-
-        def comb(P, s):
-            d = unit((P - CENTER) * [1, 0, 1])
-            # The front stays beside the face.
-            back = np.where(P[:, 2] > .16, -1.1, 0)[:, None] * np.array([0, 0, 1.0])
-            side = np.sign(P[:, 0])[:, None] * np.array([1.0, 0, 0]) * (P[:, 2:3] > .16)
-            return unit(fall(P, s) + r * .035 + (back + side) * .8 * (P[:, 1:2] > 1.62) - d * 2.4 * smooth(.76, .98, s))
-        P, N = h.trace(phi, th, long, comb, lift=lift, weight=lambda s: .9 * smooth(.2, .6, s), inertia=4.0, hold=.5)
-        h.locks(h.clump(P, 3.0, .30, 2.2), N, w, tone=tone, n=14, fat=.72, sharp=2.4, high=.26, tip=.12, even=1.0)
-    ends = [(-.35, 1.80), (-.30, 1.84), (-.25, 1.865), (-.20, 1.87), (-.15, 1.88), (-.10, 1.88), (-.05, 1.89), (0, 1.885), (.05, 1.89), (.10, 1.875), (.15, 1.885), (.20, 1.865), (.25, 1.87), (.30, 1.84), (.35, 1.79), (-.385, 1.70), (.385, 1.70), (-.12, 1.90), (.13, 1.90)]
-    bangs(h, ends, part=0, w=.042, lift=.060, puff=.085, high=.28)
-    for s in (-1, 1):
-        cheek(h, s, ((58, 1.50, .036), (62, 1.44, .040), (66, 1.42, .044)), inn=.05)
+    h.scalp(line, lift=.010, tone=.70, comb=fall, room=lambda P: volume(P) * .85)
+    hang = hanging([(1.30, .395), (1.38, .445), (1.46, .490), (1.58, .520), (1.72, .530), (1.80, .53)], front=1.0)
+    aside = lambda P: np.sign(P[:, 0:1]) * np.array([1.0, 0, -.35]) * ((P[:, 2:3] > .10) & (np.abs(P[:, 0:1]) < .43) & (P[:, 1:2] < 2.0)) * .5
+    comb = lambda P, s: unit(fall(P, s) + aside(P))
+    under(h, lambda f: np.interp(f, [0, 52, 64, 90, 120, 180], [80, 60, 6, 0, -8, -18]), 60, .012, .056, .78, 1.41, hang, comb)
+    for count, near, lift, tone in ((62, (6, 24), .034, .96), (46, (3, 16), .052, 1.05)):
+        phi, th, a = h.whorl(count, near, skip=42)
+        r = h.r.normal(0, 1, (count, 3))
+        end = np.interp(np.abs(((a + 180) % 360) - 180), [42, 90, 180], [1.385, 1.40, 1.42]) + h.r.normal(0, .010, count)
+        P, N = h.trace(phi, th, np.full(count, 1.75), lambda P, s: unit(comb(P, s) + r * .03), lift=lift * h.r.uniform(.85, 1.15, count), weight=.6, inertia=4.0, hold=.42, hang=hang, rise=.08)
+        P, N = h.clear(*h.cut(P, N, end), wide=.572)
+        h.locks(h.clump(P, 3.2, .35, 2.4), N, .062, tone=tone, n=16, **{**STRAIGHT, 'fat': .78, 'sharp': 2.6, 'tip': .10})
+    fringe(h, row(h, lambda x: 1.850 - .55 * max(abs(x) - .27, 0), (17, 14), .435, .010), root=(0, 74), spread=40, w=.054, lift=.044, puff=.014, clump=.40, high=.20)
     return h.finish(HEAD)
 
 
@@ -355,54 +439,46 @@ def hair_long():
     """Straight and long, parted in the middle, over the shoulders in front."""
     h = Hair('long', 8)
     line = lambda f: np.interp(f, [0, 14, 35, 56, 72, 90, 120, 180], [42, 39, 33, 20, -4, -14, -30, -38])
-    h.scalp(line, comb=lambda P, s: parting(P, s))
-    for count, lo, lift, w, tone, end in ((80, [80, 50, 4, -4, -14, -24], .018, .058, .78, .97), (80, [80, 56, 26, 22, 18, 10], .044, .058, .95, .94), (74, [80, 58, 54, 50, 48, 44], .068, .058, 1.05, .98)):
-        phi, th = h.roots(count, lambda f: np.interp(f, [0, 40, 66, 90, 120, 180], lo))
+    h.scalp(line, lift=.010, tone=.70, comb=lambda P, s: from_line(P), room=lambda P: volume(P) * .85)
+    hang = hanging([(.80, .33), (1.05, .385), (1.25, .435), (1.42, .475), (1.58, .505), (1.74, .525)], front=1.0)
+
+    def comb(P, s):
+        low = smooth(1.86, 1.60, P[:, 1])[:, None]
+        # Beside the face, never on it.
+        aside = np.sign(P[:, 0:1]) * np.array([1.0, 0, -.30]) * ((P[:, 2:3] > .12) & (np.abs(P[:, 0:1]) < .44) & (P[:, 1:2] < 1.98))
+        return unit(from_line(P) * (1 - low) + np.array([0, -.35, 0]) - low * [0, 1, 0] + aside * .7)
+    under(h, lambda f: np.interp(f, [0, 52, 64, 90, 120, 180], [80, 60, 6, 0, -8, -18]), 56, .012, .060, .76, 1.02, hang, comb)
+    for count, lift, tone in ((76, .034, .95), (56, .054, 1.05)):
+        phi, th = h.part_line(count)
         r = h.r.normal(0, 1, (len(phi), 3))
         p = on_skull(way(phi, th))
-        long = (p[:, 1] - end) + .55 * np.clip(p[:, 1] - 1.80, 0, 1) + h.r.uniform(-.06, .05, len(phi))
-
-        def comb(P, s):
-            mid = np.exp(-(P[:, 0] / .22) ** 2) * (P[:, 1] > 1.75)
-            c = unit(parting(P, s) * (.25 + mid)[:, None] + fall(P, s))
-            back = np.where((P[:, 2] > .10) & (P[:, 1] > 1.55), -.9, 0)[:, None] * np.array([0, 0, 1.0])
-            return unit(c + back + r * .04)
-        P, N = h.trace(phi, th, long, comb, lift=lift, weight=lambda s: 1.2 * smooth(.15, .5, s), inertia=4.5, hold=.36)
-        wave = np.sin(np.linspace(0, 2.2 * np.pi, P.shape[1])[None] + P[:, 0, 0:1] * 5)[:, :, None]
-        P = P + wave * np.linspace(0, 1, P.shape[1])[None, :, None] * np.array([.016, 0, .012])
-        h.locks(h.clump(P, 3.2, .55, 2.0), N, w, tone=tone, n=15, fat=.62, sharp=1.5, high=.26, even=1.05)
-    for s in (-1, 1):
-        # The front is combed to the sides and falls before the shoulders.
-        cheek(h, s, ((40, 1.60, .034), (47, 1.50, .036), (53, 1.36, .038)), out=.055, start=6, lift=.060)
-        cheek(h, s, ((58, 1.14, .046), (63, 1.04, .050), (68, 1.00, .050), (74, 1.06, .050), (60, 1.20, .040)), out=.030, start=9, lift=.058)
-        for x, y, e in ((.07, 2.02, .20), (.12, 1.97, .27), (.17, 1.92, .32), (.23, 1.87, .37)):
-            a = on_skull(way(s * 3, h.r.uniform(60, 70)), .004)[0]
-            b = on_skull(way(s * (4 + x * 60), 50), .080)[0]
-            c = on_skull(way(s * (8 + x * 150), 36), .075)[0]
-            h.lock([a, b, c, face_at(s * e, y, .062), face_at(s * (e + .035), y - .10, .055)], .036, n=12, fat=.45, sharp=1.3, high=.3, tone=1.05)
+        end = np.where(p[:, 2] > .10, .99, .93) + h.r.uniform(-.05, .07, len(phi))
+        P, N = h.trace(phi, th, np.full(len(phi), 2.1), lambda P, s: unit(comb(P, s) + r * .03), lift=lift * h.r.uniform(.85, 1.15, len(phi)), weight=.7, inertia=4.5, hold=.34, hang=hang, rise=.06)
+        P, N = h.clear(*h.cut(P, N, end))
+        t = np.linspace(0, 1, P.shape[1])
+        P = P + (np.sin(t * 2.3 * np.pi + P[:, 0, :1] * 6 + P[:, 3, 2:3] * 9) * t)[:, :, None] * np.array([.016, 0, .012])
+        h.locks(h.clump(P, 3.2, .50, 2.2), N, .064, tone=tone, n=19, **{**STRAIGHT, 'sharp': 1.7})
     return h.finish(back_skin)
 
 
-def drawn(h, knots, line, count, w=.046, tone=(.84, 1.0), split=None):
-    """Hair combed up to a tie: every lock runs over the head to the nearest knot."""
+def drawn(h, knots, starts, w=.050, tone=(.86, 1.0), n=12, room=(.055, .040, .03)):
+    """Hair combed up to a tie: every lock runs from the edge of the hair over the head to its knot. starts: (phi, th, which knot)."""
     for layer in range(2):
-        phi, th = h.roots(count, line, jitter=.45)
-        p = on_skull(way(phi, th), .004)
-        which = np.argmin([np.linalg.norm(p - k, axis=1) for k in knots], 0) if split is None else split(p)
-        K = np.asarray(knots)[which]
-        for i in range(len(p)):
-            a, b = unit(p[i] - CENTER), unit(K[i] - CENTER)
-            m = [unit(a * (1 - t) + b * t) for t in (.25, .5, .75)]
-            rise = .016 + .020 * layer
-            pts = [p[i]] + [q + unit(q - CENTER) * float(volume(q[None], .055, .040, .03)[0]) for q in (on_skull(x, rise)[0] for x in m)] + [K[i] + unit(p[i] - K[i]) * .02]
-            h.lock(pts, w * h.r.uniform(.8, 1.2), n=11, root=.25, fat=.55, sharp=2.6, tip=.35, high=.26, tone=tone[layer] * h.r.uniform(.95, 1.05), even=1.0)
+        for phi, th, which in starts:
+            p = on_skull(way(phi + h.r.uniform(-3, 3) * (abs(phi) < 178.5 and abs(phi) > 2), th + h.r.uniform(-1.5, 1.5) + layer * 5), .003)[0]
+            K = np.asarray(knots[which], float)
+            a, b = unit(p - CENTER), unit(K - CENTER)
+            up = .010 + .016 * layer + h.r.uniform(-.003, .005)
+            mid = [on_skull(unit(a * (1 - t) + b * t), up)[0] for t in (.08, .2, .35, .5, .65, .8, .92)]
+            pts = [p] + [q + unit(q - CENTER) * float(volume(q[None], *room)[0]) * min(1, .45 + k * .3) for k, q in enumerate(mid)] + [K + unit(p - K) * .015]
+            h.lock(pts, w * h.r.uniform(.80, 1.25), n=n, root=.62 if abs(phi) > 178.5 else .30, fat=.60, sharp=2.2, tip=.35, high=.16, lean=.42, tone=tone[layer] * h.r.uniform(.94, 1.06), even=1.0)
 
 
 def wisps(h, spots, w=.012, long=.12):
     """Fine hairs that escape: at the nape and the temples."""
     for phi, th, dx in spots:
         for _ in range(2):
-            a = on_skull(way(phi + h.r.uniform(-3, 3), th), .006)[0]
+            a = on_skull(way(phi + h.r.uniform(-3, 3) * (abs(phi) < 178.5 and abs(phi) > 2), th), .006)[0]
             b = on_skull(way(phi + h.r.uniform(-4, 4), th - 7), .022)[0]
             L = long * h.r.uniform(.7, 1.3)
             o = unit((b - CENTER) * [1, 0, 1])
@@ -415,7 +491,10 @@ def hair_twintails():
     ties = [np.array([s * .515, 2.03, -.13]) for s in (-1, 1)]
     line = lambda f: np.interp(f, [0, 35, 56, 72, 90, 104, 125, 180], [36, 33, 24, 6, 10, -6, -30, -39])
     h.scalp(line, comb=lambda P, s: np.where(P[:, 0:1] > 0, toward(P, ties[1]), toward(P, ties[0])), tone=.62)
-    drawn(h, ties, line, 120, .046, split=lambda p: (p[:, 0] > 0).astype(int))
+    edge = [(s * f, line(f) + 2, int(s > 0)) for s in (-1, 1) for f in (8, 18, 28, 38, 47, 55, 62, 68, 74, 84, 94, 104, 112, 120, 128, 136, 144, 152, 160, 167, 174)]
+    # And from the parting, over the top and down behind.
+    edge += [(s * 179.3, th, int(s > 0)) for s in (-1, 1) for th in (-28, -19, -10, -1, 8, 17, 26, 35, 44, 53, 62, 71, 80)] + [(s * 1.5, th, int(s > 0)) for s in (-1, 1) for th in (84, 72, 60, 50, 42)]
+    drawn(h, ties, edge, .052)
     for k, s in enumerate((-1, 1)):
         t = ties[k] + [s * .045, .0, 0]
         for ring, (count, rad, low, tone, w) in enumerate(((14, .045, 1.02, .80, .050), (18, .085, .98, .95, .050), (14, .115, 1.10, 1.06, .046))):
@@ -429,8 +508,7 @@ def hair_twintails():
                 h.lock(pts, w * h.r.uniform(.7, 1.25), out=o + [s * .3, .15, 0], n=15, root=.35, fat=.55, sharp=1.5, high=.30, tone=tone, even=1.05)
         cheek(h, s, ((60, 1.50, .024), (66, 1.40, .028), (70, 1.46, .022)), start=30, lift=.040, fat=.45)
     wisps(h, [(160, -34, .02), (176, -36, 0), (196, -35, -.02), (212, -30, -.02), (146, -28, .02)])
-    ends = [(-.35, 1.80), (-.30, 1.85), (-.25, 1.88), (-.20, 1.86), (-.15, 1.89), (-.10, 1.86), (-.055, 1.82), (-.01, 1.85), (.04, 1.89), (.09, 1.88), (.14, 1.90), (.19, 1.87), (.24, 1.88), (.29, 1.85), (.34, 1.80), (.0, 1.90), (-.12, 1.91)]
-    bangs(h, ends, part=-5, w=.040, lift=.060, puff=.090, high=.30)
+    fringe(h, row(h, lambda x: 1.865 - .55 * max(abs(x) - .27, 0) + .012 * np.sin(x * 23), (14, 12), .42, .016), root=(0, 70), spread=40, w=.054, lift=.036, puff=.018, clump=.55, high=.22)
 
     def skin(P):
         far = smooth(.58, .66, np.abs(P[:, 0]))
@@ -447,7 +525,7 @@ def hair_bun():
     k = np.array([0, 2.44, -.17])
     line = lambda f: np.interp(f, [0, 35, 56, 72, 90, 104, 125, 180], [36, 33, 24, 6, 10, -6, -30, -39])
     h.scalp(line, comb=lambda P, s: toward(P, k), tone=.62)
-    drawn(h, [k + [0, -.10, 0]], line, 125, .048)
+    drawn(h, [k + [0, -.10, 0]], [(f, line(abs(f)) + 2, 0) for f in np.linspace(-180, 180, 62, endpoint=False)], .056)
     for i, (tilt, r0, y, w, at) in enumerate(((6, .135, -.085, .062, 0), (-16, .160, -.045, .066, 2.0), (20, .165, .005, .066, 4.2), (-10, .145, .055, .062, 1.0), (14, .105, .100, .058, 3.1), (-4, .055, .125, .050, 5.0))):
         for j in range(4):
             a = np.linspace(0, 2 * np.pi * .98, 40) + at + j * .10
@@ -462,8 +540,7 @@ def hair_bun():
     for s in (-1, 1):
         cheek(h, s, ((58, 1.46, .022), (64, 1.36, .026), (68, 1.43, .018)), start=34, lift=.040, fat=.42)
     wisps(h, [(160, -34, .02), (172, -37, .01), (186, -37, -.01), (200, -34, -.02), (214, -29, -.02), (146, -29, .02)], long=.15)
-    ends = [(-.35, 1.80), (-.30, 1.86), (-.25, 1.89), (-.20, 1.90), (-.14, 1.88), (-.08, 1.86), (-.03, 1.87), (.03, 1.91), (.09, 1.94), (.15, 1.95), (.21, 1.93), (.27, 1.90), (.32, 1.85), (.36, 1.78), (-.11, 1.92), (.12, 1.97)]
-    bangs(h, ends, part=22, w=.041, lift=.060, puff=.095, curve_=-.03, high=.30)
+    fringe(h, row(h, lambda x: 1.905 - .28 * np.clip(-x - .02, 0, 1) - .45 * np.clip(x - .17, 0, 1), (13, 11), .42, .018), root=(16, 68), spread=32, w=.054, lift=.036, puff=.018, swoop=.12, clump=.60, high=.22)
     p = h.finish(HEAD)
     a, b = k + [-.29, .07, .06], k + [.29, -.05, .10]
     V, T = pipe([a, spin(a, b, .5), b], (.013, .012, .009), 8)
@@ -477,8 +554,8 @@ def hair_curly():
     h = Hair('curly', 44)
     room = lambda P: volume(P, .070, .060, .050)
     line = lambda f: np.interp(f, [0, 25, 45, 60, 74, 92, 104, 125, 180], [34, 33, 29, 18, 0, 6, -8, -29, -37])
-    h.scalp(line, comb=from_whorl, tone=.50, room=lambda P: room(P) * .5)
-    for count, lift, tone, long in ((120, .020, .74, .30), (120, .070, .95, .34), (60, .105, 1.08, .32)):
+    h.scalp(line, comb=from_whorl, tone=.62, room=lambda P: room(P) * .5)
+    for count, lift, tone, long in ((40, .020, .78, .30), (66, .070, .95, .36), (40, .105, 1.08, .34)):
         phi, th = h.roots(count, lambda f: line(f) + 4)
         r = h.r.normal(0, 1, (len(phi), 3))
 
@@ -490,11 +567,11 @@ def hair_curly():
         P, N, r = P[~front], N[~front], r[~front]
         turn = h.r.uniform(0, 6.28, len(P))
         spins = h.r.uniform(2.0, 2.9, len(P)) * np.where(h.r.random(len(P)) > .5, 1, -1)
-        h.locks(P, N, .027, tone=tone, n=19, root=.6, fat=.70, sharp=1.8, high=.62, even=1.0, waves=lambda i: (.034 * h.r.uniform(.85, 1.2), spins[i], turn[i], .9))
+        h.locks(P, N, .035, tone=tone, n=21, root=.6, fat=.70, sharp=1.8, high=.62, even=1.0, waves=lambda i: (.040 * h.r.uniform(.85, 1.2), spins[i], turn[i], .9))
     for x, y in ((-.33, 1.90), (-.24, 1.93), (-.16, 1.90), (-.08, 1.94), (0, 1.90), (.08, 1.93), (.16, 1.91), (.25, 1.94), (.33, 1.89), (-.38, 1.80), (.38, 1.80)):
         a = on_skull(way(np.degrees(np.arctan2(x, .46)), h.r.uniform(46, 58)), .02)[0]
-        b = on_skull(way(np.degrees(np.arctan2(x, .46)), 40), .13)[0]
-        h.lock([a, spin(a, b, .5) + [0, .03, .02], b, face_at(x, y + .05, .085), face_at(x * 1.02, y, .060)], .026, n=19, high=.62, root=.6, fat=.7, sharp=1.8, tone=1.03, even=1.0, waves=(.030, h.r.choice([-1, 1]) * h.r.uniform(1.8, 2.5), h.r.uniform(0, 6), .8))
+        b = on_skull(way(np.degrees(np.arctan2(x, .46)), 40), .115)[0]
+        h.lock([a, spin(a, b, .5) + [0, .03, .02], b, face_at(x, y + .07, .085), face_at(x * 1.02, y + .02, .070)], .032, n=21, high=.62, root=.6, fat=.7, sharp=1.8, tone=1.03, even=1.0, waves=(.030, h.r.choice([-1, 1]) * h.r.uniform(1.8, 2.5), h.r.uniform(0, 6), .8))
     return h.finish(HEAD)
 
 
@@ -503,39 +580,99 @@ def hair_curly_long():
     h = Hair('curly_long', 52)
     line = lambda f: np.interp(f, [0, 14, 35, 56, 72, 90, 120, 180], [42, 39, 33, 20, -4, -14, -30, -38])
     room = lambda P: volume(P, .070, .070, .050)
-    h.scalp(line, comb=lambda P, s: parting(P, s))
-    for count, lo, lift, w, tone, end in ((70, [80, 50, 4, -4, -14, -24], .030, .040, .74, 1.02), (72, [80, 56, 26, 22, 18, 10], .080, .040, .93, 1.0), (60, [80, 58, 54, 50, 48, 44], .115, .038, 1.06, 1.08)):
-        phi, th = h.roots(count, lambda f: np.interp(f, [0, 40, 66, 90, 120, 180], lo))
-        r = h.r.normal(0, 1, (len(phi), 3))
-        p = on_skull(way(phi, th))
-        long = (p[:, 1] - end) + .55 * np.clip(p[:, 1] - 1.80, 0, 1) + h.r.uniform(-.08, .09, len(phi))
+    h.scalp(line, lift=.010, comb=lambda P, s: from_line(P), room=lambda P: room(P) * .8)
+    hang = hanging([(.80, .36), (1.05, .44), (1.25, .49), (1.42, .52), (1.58, .535), (1.74, .535)], front=1.0)
 
-        def comb(P, s):
-            mid = np.exp(-(P[:, 0] / .22) ** 2) * (P[:, 1] > 1.75)
-            d = unit((P - CENTER) * [1, 0, 1])
-            back = np.where((P[:, 2] > .10) & (P[:, 1] > 1.55), -.9, 0)[:, None] * np.array([0, 0, 1.0])
-            return unit(parting(P, s) * (.25 + mid)[:, None] + fall(P, s) + back + r * .08 + d * .30 * smooth(.35, .6, s))
-        P, N = h.trace(phi, th, long, comb, lift=lift, weight=lambda s: 1.0 * smooth(.2, .55, s), inertia=4.0, hold=.36, room=room)
+    def comb(P, s):
+        low = smooth(1.86, 1.60, P[:, 1])[:, None]
+        aside = np.sign(P[:, 0:1]) * np.array([1.0, 0, -.30]) * ((P[:, 2:3] > .12) & (np.abs(P[:, 0:1]) < .46) & (P[:, 1:2] < 1.98))
+        return unit(from_line(P) * (1 - low) + np.array([0, -.35, 0]) - low * [0, 1, 0] + aside * .7)
+    for count, lift, tone, w in ((54, .012, .76, .046), (58, .045, .94, .044), (44, .075, 1.06, .042)):
+        phi, th = h.part_line(count, fan=.40) if lift > .02 else h.roots(count, lambda f: np.interp(f, [0, 52, 64, 90, 120, 180], [80, 60, 6, 0, -8, -18]), top=62)
+        m = len(phi)
+        r = h.r.normal(0, 1, (m, 3))
+        end = 1.05 + h.r.uniform(-.08, .12, m)
+        P, N = h.trace(phi, th, np.full(m, 2.1), lambda P, s: unit(comb(P, s) + r * .06), lift=lift * h.r.uniform(.8, 1.3, m), weight=.7, inertia=4.0, hold=.34, hang=hang, room=room, rise=.06)
+        P, N = h.clear(*h.cut(P, N, end))
+        m = len(P)
         P = h.clump(P, 2.4, .35, 1.5)
-        turn = h.r.uniform(0, 6.28, len(P))
-        spins = long * h.r.uniform(2.9, 3.8, len(P)) * np.where(h.r.random(len(P)) > .5, 1, -1)
-        h.locks(P, N, w, tone=tone, n=22, root=.45, fat=.68, sharp=1.7, high=.45, even=1.0, waves=lambda i: (.040 * h.r.uniform(.8, 1.2), spins[i], turn[i], .75))
-    for s in (-1, 1):
-        for start, locks in ((6, ((38, 1.66, .030), (45, 1.52, .032), (52, 1.36, .034))), (9, ((58, 1.16, .038), (63, 1.06, .040), (68, 1.03, .040), (74, 1.08, .040), (60, 1.24, .036)))):
-            for one in locks:
-                cheek(h, s, (one,), out=.05, start=start, lift=.070, n=22, high=.45, even=1.0, waves=(.030, h.r.choice([-1, 1]) * (2.2 - one[1]) * h.r.uniform(3.0, 3.8), h.r.uniform(0, 6), .7))
-        for x, y, e in ((.10, 1.98, .24), (.18, 1.91, .32), (.24, 1.85, .37)):
-            a, b, c = on_skull(way(s * 3, h.r.uniform(60, 70)), .004)[0], on_skull(way(s * (4 + x * 60), 50), .090)[0], on_skull(way(s * (8 + x * 150), 36), .085)[0]
-            h.lock([a, b, c, face_at(s * e, y, .070), face_at(s * (e + .035), y - .12, .060)], .032, n=18, fat=.55, sharp=1.5, high=.42, tone=1.05, even=1.0, waves=(.022, s * 1.8, x * 20, .7))
+        turn, long = h.r.uniform(0, 6.28, m), np.linalg.norm(np.diff(P, axis=1), axis=2).sum(1)
+        spins = long * h.r.uniform(2.3, 3.0, m) * np.where(h.r.random(m) > .5, 1, -1)
+        h.locks(P, N, w, tone=tone, n=25, root=.40, fat=.72, sharp=1.7, high=.42, even=1.0, waves=lambda i: (.046 * h.r.uniform(.8, 1.2), spins[i], turn[i], .75))
     return h.finish(back_skin)
 
 
-def _made(job):
-    w, out, ground = job
-    STYLES[w]().save(out, [ground])
+# --- beards -----------------------------------------------------------------------------------------------------------
+EDGE = lambda f: np.interp(f, [0, 8, 13, 22, 40, 60, 74, 86], [-40, -40.5, -37, -36, -31, -20, -8, 2])  # where a beard begins, under the mouth and up to the ears
 
 
-STYLES = {k.replace('hair_', 'hair-', 1): f for k, f in list(globals().items()) if k.startswith('hair_')}
+def moustache(h, w=.020, reach=.120, curl=.0, count=11, drop=.012):
+    """Combed from under the nose to the sides."""
+    for s in (-1, 1):
+        for i in range(count):
+            k = i / (count - 1)
+            x0, x1 = .006 + .052 * k, reach * (.55 + .45 * h.r.uniform(.6, 1)) if k < .8 else reach
+            y0 = 1.532 - .012 * abs(k - .4) + h.r.uniform(-.005, .005)
+            y1 = 1.500 - drop + curl + .010 * (k - .5) + h.r.uniform(-.004, .004)
+            mid = (x0 + x1) / 2
+            pts = [face_at(s * x0, y0, .004), face_at(s * (x0 * .6 + mid * .4), y0 - .004, .020), face_at(s * mid, (y0 + y1) / 2 - (.006 if curl else 0) - curl * .3, .022), face_at(s * x1, y1, .013)]
+            h.lock(pts, w * h.r.uniform(.7, 1.2), n=9, root=.45, fat=.45, sharp=1.3, high=.35, out=(s * .15, .25, 1), tone=h.r.uniform(.92, 1.08))
+
+
+def jaw(h, lift, tone=.72, edge=EDGE, wide=84, low=-76, rows=9, n=45):
+    """The hair right on the skin, from ear to ear: it thins out hair by hair where it begins."""
+    phi = np.linspace(-wide, wide, n)
+    top = edge(np.abs(phi)) + 3
+    end = np.interp(np.abs(phi), [0, 40, 70, 86], [low, low + 8, -44, -20])
+    S = np.linspace(0, 1, rows) ** 1.4
+    G = np.array([on_skull(way(phi, top + (end - top) * k), .002 + lift * min(1, k * 5) * (1 - k ** 4)) for k in S])
+    F = unit(np.gradient(G, axis=0)).reshape(-1, 3)
+    V = G.reshape(-1, 3)
+    h._add(V, sheet(G, False)[:, ::-1], slope(V, SKULL.Q), np.full(len(V), tone), np.repeat(np.interp(S, [0, .12, .3, 1], [1, .78, .45, .45]), n), np.full(len(V), .5), F, np.tile(np.linspace(0, 150, n), rows))
+
+
+def beard(h, count, long, w, lift, edge=EDGE, wide=84, low=-66, n=8, clump=.5, inn=.35):
+    """Locks from the jaw down. long(|phi|)."""
+    phi, th = h.roots(count * 3, lambda f: np.full(np.shape(f), low), top=0)
+    ok = (np.abs(phi) < wide) & (th < edge(np.abs(phi))) & (th > np.interp(np.abs(phi), [0, 40, 70, 86], [low, low + 4, -38, -18]))
+    phi, th = phi[ok], th[ok]
+    r = h.r.normal(0, 1, (len(phi), 3))
+    comb = lambda P, s: unit(np.array([0, -1.0, 0]) + unit((P - CENTER) * [1, 0, 1]) * .25 * (1 - s) - P * [inn * 2 * s, 0, 0] + r * .10)
+    P, N = h.trace(phi, th, long(np.abs(phi)) * h.r.uniform(.75, 1.25, len(phi)), comb, lift=lift, inertia=2.5, weight=.4, hold=.35, room=lambda P: np.zeros(len(P)), rise=.35)
+    h.locks(h.clump(P, 3.2, clump, 1.4), N, w * np.interp(np.abs(phi), [0, 30, 60, 84], [1, .85, .60, .50]), tone=h.r.uniform(.88, 1.08, len(P)), n=n, root=.45, fat=.38, sharp=1.25, high=.30, lean=.5)
+
+
+def beard_mustache():
+    h = Hair('mustache', 1, 'beard-')
+    moustache(h, .024, .165, .034, 13, .0)
+    return h.finish(HEAD)
+
+
+def beard_goatee():
+    h = Hair('goatee', 2, 'beard-')
+    edge = lambda f: np.interp(f, [0, 9, 14, 40], [-39.5, -41, -46, -60])
+    beard(h, 210, lambda f: .135 - f * .004, .026, .020, edge, 15, -62, 10, .65, 1.2)
+    moustache(h, .016, .085, .0, 9, .004)
+    return h.finish(HEAD)
+
+
+def beard_short():
+    h = Hair('short', 3, 'beard-')
+    jaw(h, .010)
+    beard(h, 330, lambda f: np.interp(f, [0, 60, 84], [.078, .066, .056]), .013, .007, n=6, clump=.30)
+    moustache(h, .016, .100, .0, 11, .014)
+    return h.finish(HEAD)
+
+
+def beard_full():
+    h = Hair('full', 4, 'beard-')
+    jaw(h, .022)
+    beard(h, 270, lambda f: np.interp(f, [0, 20, 45, 84], [.250, .215, .150, .095]), .031, .022, n=10, clump=.62, inn=.8)
+    moustache(h, .024, .128, .0, 12, .020)
+    return h.finish(HEAD)
+
+
+STYLES = {k.replace('_', '-', 1): f for k, f in list(globals().items()) if k.startswith(('hair_', 'beard_'))}
 
 if __name__ == '__main__':
     out = sys.argv[1]

@@ -218,21 +218,30 @@ def skull():
     c = Creature('head')
     c.bone('root', None, (0, 0, 0))
     B = 'root'
-    c.ball((0, 1.83, -.03), (.535, .445, .485), B, .10)
-    # Temples to cheeks to a small chin: a heart seen from the front, soft from the side.
-    c.ball((.175, 1.63, .10), (.285, .215, .305), B, .19, mirror=True)
-    c.ball((0, 1.495, .185), (.215, .125, .190), B, .19)
-    c.ball((0, 1.412, .245), (.080, .045, .080), B, .13)
+    c.ball((0, 1.83, -.03), (.497, .445, .485), B, .10)
+    # Temples to cheekbones to a small chin: a heart seen from the front, a jaw with its corner from the side.
+    c.ball((.145, 1.652, .110), (.250, .190, .296), B, .15, mirror=True)
+    c.ball((.180, 1.545, .005), (.130, .105, .180), B, .13, mirror=True)
+    c.ball((0, 1.482, .180), (.170, .125, .188), B, .14)
+    c.ball((0, 1.390, .288), (.066, .044, .068), B, .09)
     # The front of the face is a gentle plate, so the eyes sit on it and not on a ball.
-    c.ball((0, 1.70, .155), (.40, .26, .315), B, .14)
-    c.ball((0, 1.592, .462), (.020, .018, .030), B, .055, tag='nose')
+    c.ball((0, 1.70, .155), (.375, .26, .315), B, .12)
+    # The brow comes out a little, the eyes lie a little deeper.
+    c.ball((.150, 1.800, .345), (.130, .040, .090), B, .08, mirror=True)
+    c.ball((.186, 1.665, .555), (.105, .080, .125), B, .055, op=CARVE, mirror=True)
+    # Nose: a bridge that grows, a tip, two small wings.
+    c.cone((0, 1.735, .440), (0, 1.612, .470), .014, .022, B, .050)
+    c.ball((0, 1.597, .486), (.026, .021, .022), B, .026, tag='nose')
+    c.ball((.027, 1.588, .462), (.0135, .0125, .016), B, .016, mirror=True)
+    # Lips and the hollow under them.
+    c.ball((0, 1.476, .380), (.050, .016, .022), B, .045)
     return c
 
 
 def ears(c):
-    c.ball((.525, 1.645, -.03), (.045, .105, .075), 'root', .045, tag='ear', turn=(0, 22, -10), mirror=True)
-    c.ball((.572, 1.655, .004), (.030, .066, .043), 'root', .025, tag='shell', op=CARVE, turn=(0, 22, -10), mirror=True)
-    c.ball((.545, 1.635, -.005), (.014, .03, .018), 'root', .02, tag='ear', mirror=True)
+    c.ball((.485, 1.645, -.03), (.043, .100, .073), 'root', .045, tag='ear', turn=(0, 22, -10), mirror=True)
+    c.ball((.532, 1.655, .004), (.030, .066, .043), 'root', .025, tag='shell', op=CARVE, turn=(0, 22, -10), mirror=True)
+    c.ball((.505, 1.635, -.005), (.014, .03, .018), 'root', .02, tag='ear', mirror=True)
 
 
 def surface(c, voxel, triangles, clip=None):
@@ -257,10 +266,10 @@ def on_skull(d, lift=0.0):
 
 
 def base():
-    p = Part('base')
+    p = Part('base-2')
     c = skull()
     ears(c)
-    V, T, N = surface(c, .016, 5600)
+    V, T, N = surface(c, .0115, 9000)
     near_ear = smooth(.02, -.004, c.near(V, 'ear'))
     tone = np.ones((len(V), 3))
     tone *= mix(np.ones(3), np.array([1.05, .86, .82]), near_ear)
@@ -328,232 +337,7 @@ def foot(p):
 
 
 # --- hair -------------------------------------------------------------------------------------------------------------
-def on_hair(d, lift=0.0):
-    """Hair has a volume of its own: the crown is rounder than the skull below it."""
-    d = np.atleast_2d(np.asarray(d, float))
-    up = unit(d)[:, 1:2]
-    return on_skull(d, np.reshape(lift, (-1, 1)) + .085 * np.clip(up, 0, 1) ** 2.2)
-
-
-class Hair:
-    def __init__(self, name, seed=3):
-        self.part = Part('hair-' + name)
-        self.r = np.random.default_rng(seed)
-        self.V, self.T, self.C, self.F, self.n = [], [], [], [], 0
-
-    @staticmethod
-    def dir(phi, th):
-        """phi: 0 forward, 90 to the right of the picture (+x), 180 behind; th: 90 straight up."""
-        phi, th = np.radians(phi), np.radians(th)
-        return np.stack(np.broadcast_arrays(np.sin(phi) * np.cos(th), np.sin(th), np.cos(phi) * np.cos(th)), -1)
-
-    def on(self, phi, th, lift=.03):
-        return on_hair(self.dir(phi, th), lift)[0]
-
-    def cap(self, line, lift=.030, tone=.62, flow=None):
-        """The hair right on the skull: under the locks nobody sees skin. `line(phi)` is the lowest elevation it reaches."""
-        n = 56
-        phi = np.linspace(0, 360, n, endpoint=False)
-        rows = []
-        lo = np.array([line(x if x <= 180 else 360 - x) for x in phi])
-        for k in np.linspace(0, 1, 15):
-            th = 90 + (lo - 90) * k
-            rows.append(on_hair(self.dir(phi, th), lift * min(1, (1.02 - k) * 7)))
-        G = np.array(rows)
-        d = np.gradient(G, axis=0)
-        V, T = G.reshape(-1, 3), sheet(G)
-        self._add(V, T, np.full(len(V), tone), unit(d).reshape(-1, 3), np.tile(np.linspace(0, 9, n), 15))
-
-    def _add(self, V, T, tone, flow, across):
-        self.V.append(V); self.T.append(np.asarray(T)[:, ::-1] + self.n); self.C.append(tone); self.F.append(np.concatenate([flow, np.reshape(across, (-1, 1))], 1))
-        self.n += len(V)
-
-    def lock(self, pts, w, h=None, n=13, tip=1.0, root=.55, sides=8, tone=1.0, twist=0, out=None, fat=.42, sharp=1.35, waves=None):
-        """One lock: thick in the middle, a point at the end. Flat below, a soft ridge above."""
-        h = w * .42 if h is None else h
-        p = curve(pts, n)
-        if not waves and out is None:
-            fine = curve(pts, 80)
-            p = fine[np.round((1 - (1 - np.linspace(0, 1, n)) ** 1.45) * 79).astype(int)]
-        if waves:
-            size, turns, start = waves
-            t = np.linspace(0, 1, n)
-            d = unit(np.gradient(p, axis=0))
-            o = unit(p - CENTER * [1, 0, 1] - [0, 1.7, 0])
-            s = unit(np.cross(d, o))
-            o = np.cross(s, d)
-            k = (size * smooth(0, .22, t) * (1 - .25 * t))[:, None]
-            a = (turns * 2 * np.pi * t + start)[:, None]
-            p = p + (np.cos(a) * s + np.sin(a) * o * .8) * k
-        d = unit(np.gradient(p, axis=0))
-        t = np.linspace(0, 1, n) if waves or out is not None else 1 - (1 - np.linspace(0, 1, n)) ** 1.45
-        prof = (root + (1 - root) * smooth(0, .38, t)) * np.maximum(1 - np.maximum((t - fat) / (1 - fat), 0) ** sharp, 0) ** (1.0 * tip)
-        prof = np.maximum(prof, .015)
-        rows, flows, tones, acr = [], [], [], []
-        shift = self.r.uniform(0, 40)
-        lum = tone * self.r.uniform(.94, 1.06)
-        ref = None
-        for i in range(n):
-            o = p[i] - CENTER if out is None else np.asarray(out, float) if np.ndim(out) == 1 else out[i]
-            o = unit(o - d[i] * (o @ d[i]))
-            if ref is not None:
-                o = unit(o * .55 + unit(ref - d[i] * (ref @ d[i])) * .45)
-            ref = o
-            if twist:
-                a = np.radians(twist) * t[i]
-                o = o * np.cos(a) + np.cross(d[i], o) * np.sin(a)
-            s = np.cross(d[i], o)
-            a = np.linspace(0, 2 * np.pi, sides, endpoint=False)
-            x, y = np.cos(a), np.sin(a)
-            y = np.where(y > 0, np.abs(y) ** .8, -.42 * np.abs(y))
-            rows.append(p[i] + (x[:, None] * s * w + y[:, None] * o * h) * prof[i])
-            flows.append(np.repeat(d[i:i + 1], sides, 0))
-            tones.append(lum * (spin(.80, 1.10, t[i])) * (1 - .30 * (y < -.05)) * (1 - .12 * np.abs(x) ** 3))
-            acr.append(shift + x * prof[i] * w * 60)
-        rows = [np.repeat(p[:1], sides, 0), *rows]
-        flows, tones, acr = [flows[0], *flows], [tones[0], *tones], [acr[0], *acr]
-        G = np.array(rows)
-        self._add(G.reshape(-1, 3), sheet(G), np.concatenate(tones), np.concatenate(flows), np.concatenate(acr))
-
-    def tuft(self, pts, w, kids=2, spread=.5, **k):
-        """A lock with smaller ones leaving its sides, so the end is ragged like real hair."""
-        self.lock(pts, w, **k)
-        pts = np.asarray(pts, float)
-        for i in range(kids):
-            side = -1 if i % 2 else 1
-            q = pts.copy()
-            d = unit(pts[-1] - pts[-2])
-            o = unit(pts[-1] - CENTER)
-            s = unit(np.cross(d, o))
-            r = self.r.uniform(.75, 1.15)
-            f = np.linspace(0, 1, len(q))[:, None] ** 1.3
-            q = q + s * side * w * (.42 + spread * f) * r - (pts[-1] - pts[-2]) * f * self.r.uniform(.12, .42) + o * f * w * self.r.uniform(-.1, .22)
-            self.lock(q, w * self.r.uniform(.42, .6), **{**k, 'h': k.get('h') and k['h'] * .8})
-
-    def finish(self, skin):
-        V, T = np.concatenate(self.V), np.concatenate(self.T)
-        N = _vertex_normals(V, T)
-        tone = np.concatenate(self.C)
-        self.part.add('hair', V, T, np.repeat(tone[:, None], 3, 1), skin, N, np.concatenate(self.F))
-        return self.part
-
-
 HEAD = lambda P: {'head': np.ones(len(P))}
-
-
-def crown(h, phi, th0, spread=16):
-    """Where a lock that ends towards phi leaves the whorl."""
-    c = unit(h.dir(180, 70) + h.dir(phi, 40) * np.sin(np.radians(spread)))
-    return c
-
-
-def comb(h, phi, end, lift=(.028, .05, .055), tail=None, mid=.5, start=None):
-    """Points of a lock combed from the crown to the elevation `end` at phi, then free along `tail`."""
-    a = crown(h, phi, 0) if start is None else unit(np.asarray(start, float))
-    b = h.dir(phi, end)
-    m = unit(a * (1 - mid) + b * mid + np.array([0, .10, 0]))
-    q = unit(a * .22 + b * .78)
-    pts = [on_hair(a, lift[0])[0], on_hair(m, lift[1])[0], on_hair(q, lift[2])[0], on_hair(b, lift[2])[0]]
-    if tail is not None:
-        for t in np.atleast_2d(tail):
-            pts.append(pts[-1] + t)
-    return pts
-
-
-def around(phi, out, down, side=0.0):
-    """A step for the free end of a lock: away from the head, down, sideways."""
-    a = np.radians(phi)
-    return np.array([np.sin(a) * out + np.cos(a) * side, -down, np.cos(a) * out - np.sin(a) * side])
-
-
-def fringe(h, ends, part=-14, top=58, w=.085, lift=.065, tone=1.0, kids=1, h_=.034, swoop=0.0):
-    """Locks over the forehead from a parting. ends: (phi, elevation where the tip is)."""
-    for phi, end in ends:
-        s = h.dir(part + (phi - part) * .30, top + 8)
-        a, b = s, h.dir(phi + swoop, end)
-        m = unit(a * .55 + b * .45)
-        q = unit(a * .2 + b * .8)
-        pts = [on_hair(a, .035)[0], on_hair(m, lift + .02)[0], on_hair(q, lift + .012)[0], on_hair(b, lift * .72)[0]]
-        h.tuft(pts, w * h.r.uniform(.9, 1.1), kids=kids, h=h_, tone=tone, spread=.35, root=.5, fat=.45)
-
-
-def line_short(phi):
-    return np.interp(phi, [0, 35, 58, 74, 92, 118, 150, 180], [34, 31, 20, -4, 6, -26, -36, -38])
-
-
-def hair_spiky():
-    h = Hair('spiky', 5)
-    h.cap(line_short)
-    # Low back and sides, short and close.
-    for row, (end, w) in enumerate(((-30, .085), (-14, .095), (4, .10))):
-        for phi in np.arange(100 + row * 7, 262 - row * 5, 20):
-            low = end + (12 if abs(phi - 180) > 62 else 0)
-            h.tuft(comb(h, phi, low, (.03, .045, .045 + row * .014), around(phi, .05 + .03 * row, .055)), w, kids=1, h=.034, tone=.90 + row * .04)
-    for s in (-1, 1):
-        for phi, end, out, w in ((74, -6, .012, .055), (84, 6, .035, .07), (96, 4, .05, .075)):
-            h.tuft(comb(h, s * phi, end, (.03, .05, .045), around(s * phi, out, .07)), w, kids=1, h=.028)
-    # The spikes: back ones first, each row steeper and shorter towards the forehead.
-    rows = [((128, 180, 232), 24, .30, .16), ((100, 152, 208, 260), 42, .36, .175), ((64, 122, 180, 238, 296), 57, .36, .17), ((30, 90, 180, 270, 330), 73, .34, .155)]
-    for phis, th, long, w in rows:
-        for phi in phis:
-            phi = phi + h.r.uniform(-5, 5)
-            d = h.dir(phi, th)
-            a = on_hair(unit(d + h.dir(0, 60) * .25), .01)[0]
-            b = on_hair(d, .07)[0]
-            L = long * h.r.uniform(.86, 1.14)
-            go = unit(d * .75 + np.array([0, .42, -.10]))
-            h.tuft([a, b, b + go * L * .55 + d * .03, b + go * L + np.array([0, .03, -.04])], w, kids=1, h=w * .52, spread=.6, root=.8, fat=.22, sharp=1.15)
-    # The fringe: big points over the forehead, one falls between the eyes.
-    fringe(h, [(-60, 6), (-43, 9), (-26, 8), (-6, 3), (14, 10), (32, 7), (50, 9), (64, 3)], part=10, w=.096, kids=2, lift=.080, h_=.050)
-    for phi, th, x in ((-20, 60, -.05), (18, 62, .05), (0, 66, 0)):
-        b = h.on(phi, th, .05)
-        h.tuft([h.on(phi, 78, .0), b, b + [x, .13, .07], b + [x * 2.2, .25, .10]], .085, kids=2, h=.045, fat=.25, root=.8)
-    return h.finish(HEAD)
-
-
-def hair_messy():
-    h = Hair('messy', 11)
-    h.cap(line_short)
-    r = h.r
-    for row, (end, w, out) in enumerate(((-37, .09, .05), (-22, .10, .075), (-4, .105, .09), (16, .105, .09))):
-        for phi in np.arange(88 + row * 8, 276 - row * 8, 21):
-            phi = phi + r.uniform(-5, 5)
-            low = end + (16 if abs(phi - 180) > 64 else 0)
-            sw = r.uniform(-.05, .05)
-            h.tuft(comb(h, phi, low, (.03, .06, .055 + row * .016), [around(phi, out * .5, .045, sw), around(phi, out, .02 - .01 * row, sw * 1.5)]), w, kids=2, h=.04, tone=.88 + row * .05)
-    for s in (-1, 1):
-        for phi, end, out, w in ((71, -12, .01, .05), (80, 0, .045, .068), (93, -2, .07, .07)):
-            h.tuft(comb(h, s * phi, end, (.03, .055, .05), [around(s * phi, out, .06), around(s * phi, out, .015)]), w, kids=1, h=.03)
-    for phi in np.arange(0, 360, 36):
-        phi += r.uniform(-9, 9)
-        a = h.dir(phi + 40, 80)
-        p = [on_hair(a, .03)[0], on_hair(h.dir(phi + 12, 62), .085)[0], on_hair(h.dir(phi, 46), .10)[0]]
-        p.append(p[-1] + around(phi, .07, .0, r.uniform(-.06, .06)))
-        h.tuft(p, .10, kids=2, h=.045, tone=1.02)
-    fringe(h, [(-62, 4), (-46, 10), (-30, 9), (-13, 5), (4, 12), (22, 8), (40, 10), (58, 4)], part=22, w=.094, kids=2, lift=.076, h_=.048, swoop=-3)
-    # Two that never stay down.
-    for phi, x, z in ((150, .05, -.05), (205, -.06, -.02)):
-        b = h.on(phi, 80, .04)
-        h.lock([b + [0, -.05, 0], b + [x * .3, .05, 0], b + [x, .12, z * .6], b + [x * 2.3, .13, z * 1.4]], .036, h=.02, fat=.3)
-    return h.finish(HEAD)
-
-
-def hair_bob():
-    h = Hair('bob', 2)
-    line = lambda phi: np.interp(phi, [0, 35, 56, 72, 90, 120, 180], [33, 30, 16, -20, -34, -40, -42])
-    h.cap(line)
-    # Smooth curtains that turn in below the jaw; the inner row fills, the outer one shines.
-    for row, (n, w, lift, drop) in enumerate(((13, .125, .045, .15), (12, .13, .085, .125))):
-        for phi in np.linspace(70 + row * 6, 290 - row * 6, n):
-            k = np.sin(np.radians(phi / 2)) ** 2
-            end = 0 - 6 * k
-            t = [around(phi, .006, drop * 1.0), around(phi, -.010, drop * .95), around(phi, -.045, drop * .55), around(phi, -.05, .02)]
-            h.tuft(comb(h, phi, end, (.03, .07 + row * .02, lift + .03), t), w, kids=1, h=.036, tone=.84 + row * .16, spread=.12, fat=.72, sharp=2.2, n=18)
-    for s in (-1, 1):
-        # Beside the face, a little longer.
-        h.tuft(comb(h, s * 60, 6, (.03, .075, .06), [around(s * 66, .02, .13), around(s * 62, -.02, .12), around(s * 52, -.03, .05)], start=h.dir(s * 40, 72)), .070, kids=1, h=.034, fat=.62, n=14)
-    fringe(h, [(-60, 1), (-44, 6), (-28, 9), (-12, 7), (4, 10), (20, 7.5), (36, 8), (50, 4), (62, 0)], part=0, top=64, w=.088, kids=1, lift=.066, h_=.040)
-    return h.finish(HEAD)
 
 
 def back_skin(P):
@@ -564,86 +348,6 @@ def back_skin(P):
     side = (1 - behind) * smooth(1.60, 1.35, y) * smooth(.30, .42, np.abs(P[:, 0]))
     one = behind * a
     return {'head': 1 - one - side, 'back1': one * (1 - b), 'back2': one * b, 'sideL': side * (P[:, 0] < 0), 'sideR': side * (P[:, 0] > 0)}
-
-
-def parted(h, w=.080, first=8):
-    """A parting in the middle: curtains on both sides of the forehead."""
-    for s in (-1, 1):
-        for i, (phi, end) in enumerate(((22, 20), (36, 13), (50, 5), (62, -3))):
-            a = h.dir(s * 5, 70 - i * 2)
-            m = h.dir(s * (phi * .62), 52)
-            q = h.dir(s * (phi * .95), end + 14)
-            pts = [on_hair(a, .04)[0], on_hair(m, .080)[0], on_hair(q, .075)[0], on_hair(h.dir(s * (phi + 5), end), .055)[0]]
-            h.tuft(pts, w, kids=1, h=.038, spread=.25, fat=.55)
-
-
-def hair_long():
-    h = Hair('long', 8)
-    h.cap(lambda phi: np.interp(phi, [0, 14, 35, 56, 72, 90, 120, 180], [52, 42, 28, 12, -22, -34, -40, -42]))
-    for row, (n, w, lift, tip, tone) in enumerate(((11, .135, .05, .98, .80), (10, .135, .085, .92, .95), (9, .12, .115, 1.02, 1.04))):
-        for i, phi in enumerate(np.linspace(92 + row * 8, 268 - row * 8, n)):
-            y = tip + h.r.uniform(-.05, .06) + .10 * np.abs(np.cos(np.radians(phi)) + 1)
-            p = comb(h, phi, 4, (.03, .06 + row * .015, lift))
-            e = p[-1]
-            flare = np.array([np.sin(np.radians(phi)), 0, np.cos(np.radians(phi))])
-            for t in (.3, .62, 1.0):
-                q = e - flare * (.10 * t - .035 * np.sin(t * 3.0))
-                q[1] = e[1] + (y - e[1]) * t
-                # Down the back it comes together.
-                q[0] *= 1 - .08 * t
-                p.append(q)
-            h.tuft(p, w, kids=2, h=.042, tone=tone, spread=.18, fat=.62, sharp=1.6, n=18)
-    for s in (-1, 1):
-        for phi, y, w, z in ((66, 1.10, .072, .02), (80, .98, .088, -.02)):
-            p = comb(h, s * phi, 0, (.035, .08, .07), start=h.dir(s * 20, 74))
-            e = p[-1]
-            for t in (.35, .7, 1.0):
-                p.append([e[0] * (1 + .03 * np.sin(t * 3)) + s * .012 * t, e[1] + (y - e[1]) * t, e[2] + z * t + .02 * np.sin(t * 3)])
-            h.tuft(p, w, kids=1, h=.040, spread=.2, fat=.6, n=17)
-    parted(h)
-    return h.finish(back_skin)
-
-
-def hair_twintails():
-    h = Hair('twintails', 21)
-    h.cap(lambda phi: np.interp(phi, [0, 35, 56, 72, 90, 120, 180], [33, 30, 16, -8, 2, -30, -40]), tone=.80)
-    ties = {s: np.array([s * .535, 2.02, -.11]) for s in (-1, 1)}
-    # Everything behind is drawn up to the two ties, from a parting down the middle.
-    for s in (-1, 1):
-        t = ties[s]
-        for phi, th in ((172, -36), (176, -14), (178, 8), (179, 30), (180, 52), (178, 72), (150, -36), (126, -30), (104, -14), (60, 66), (30, 72), (74, 40), (150, 20), (150, 56), (120, 72), (165, 85)):
-            d = h.dir(s * phi, th)
-            to = unit(t - CENTER)
-            m = unit(d * .5 + to * .5)
-            q = unit(d * .2 + to * .8)
-            h.lock([on_hair(d, .024)[0], on_hair(m, .060)[0], on_hair(q, .066)[0], t * .985], .105, h=.040, tip=.35, root=.12, fat=.8, tone=.95)
-        # The tails.
-        out = np.array([s, 0, 0.0])
-        for ring, (n, w, rad, low) in enumerate(((7, .085, .055, 1.03), (7, .10, .10, 1.12), (4, .06, .13, 1.18))):
-            for i in range(n):
-                a = i / n * 2 * np.pi + ring * .5
-                o = np.array([np.cos(a) * .8, 0, np.sin(a)])
-                y = low + h.r.uniform(-.08, .16)
-                b = t + out * .03
-                p = [b, b + out * .09 + o * rad * .7 + [0, .035, 0], b + out * .145 + o * rad * 1.25 + [0, -.16, 0], b + out * .16 + o * rad * 1.2 + [0, -.46, -.01]]
-                p.append([b[0] + s * .130 + o[0] * rad * .75, y + .14, b[2] + o[2] * rad * .75 - .01])
-                p.append([b[0] + s * .125 + o[0] * rad * .40, y - .04, b[2] + o[2] * rad * .45 + .02])
-                h.lock(p, w, h=.045, n=16, fat=.55, sharp=1.8, tone=.84 + .10 * ring, out=o + out * .4)
-        # In front of the ears.
-        for phi, y in ((70, 1.36), (80, 1.45)):
-            p = comb(h, s * phi, 4, (.03, .06, .05), start=h.dir(s * 50, 66))
-            e = p[-1]
-            p += [e + [s * .012, -.12, .01], [e[0] - s * .006, y, e[2] + .015]]
-            h.lock(p, .046, h=.024, n=13, fat=.55)
-    fringe(h, [(-60, 2), (-46, 7), (-31, 8), (-16, 6), (-3, 3), (11, 7), (26, 8), (42, 7), (58, 2)], part=-6, top=66, w=.088, kids=1, lift=.070, h_=.042)
-
-    def skin(P):
-        far = smooth(.56, .64, np.abs(P[:, 0])) * smooth(1.05, 1.5, np.abs(P[:, 0]) + (P[:, 1] < 2.2) * 1.0)
-        return {'head': 1 - far, 'tailL': far * (P[:, 0] < 0), 'tailR': far * (P[:, 0] > 0)}
-    p = h.finish(skin)
-    for s in (-1, 1):
-        ribbon(p, ties[s] + [s * .035, 0, 0], s)
-    return p
 
 
 def ribbon(p, c, s):
@@ -664,46 +368,6 @@ def ribbon(p, c, s):
     p.add('cloth', V, T, red, 'head')
 
 
-def hair_bun():
-    h = Hair('bun', 31)
-    h.cap(lambda phi: np.interp(phi, [0, 35, 56, 72, 90, 120, 180], [33, 30, 18, -4, 4, -30, -38]), tone=.82)
-    k = np.array([0, 2.45, -.17])
-    to = unit(k - CENTER)
-    for phi in np.arange(0, 360, 15):
-        f = phi if phi <= 180 else 360 - phi
-        th = np.interp(f, [0, 45, 62, 80, 100, 130, 180], [40, 34, 22, 6, 4, -28, -37])
-        d = h.dir(phi, th)
-        m, q = unit(d * .55 + to * .45), unit(d * .22 + to * .78)
-        h.lock([on_hair(d, .012)[0], on_hair(m, .055)[0], on_hair(q, .062)[0], on_hair(to, .05)[0]], .080, h=.030, tip=.3, root=.7, fat=.85, tone=.95 if phi % 30 else 1.03)
-    # The knot: locks wound around it, a loose end on top.
-    for i, (tilt, r0, y, w) in enumerate(((8, .150, -.075, .072), (-14, .168, -.02, .078), (18, .160, .04, .074), (-8, .118, .095, .066), (12, .060, .125, .060))):
-        a = np.linspace(0, 2 * np.pi * 1.06, 22) + i * 2.1
-        ring = np.stack([np.cos(a) * r0, np.full(22, 0.0), np.sin(a) * r0], 1) @ rot(tilt, 0, tilt * .7).T + k + [0, y, 0]
-        h.lock(ring, w, h=.052, n=22, root=.6, fat=.78, tone=.95 + .03 * i, out=ring - (k + [0, y * .3, 0]))
-    V, T = blob(k, (.155, .14, .155), 9, 14)
-    h._add(V, T[:, ::-1], np.full(len(V), .6), np.tile([1, 0, 0], (len(V), 1)), V[:, 0] * 40)
-    b = k + [.05, .14, -.02]
-    h.lock([b, b + [.04, .05, .0], b + [.10, .06, .0], b + [.15, .02, .01]], .030, h=.018, fat=.3)
-    for s in (-1, 1):
-        for phi, y, w in ((66, 1.33, .046), (76, 1.44, .042)):
-            p = comb(h, s * phi, 4, (.03, .06, .052), start=h.dir(s * 46, 64))
-            e = p[-1]
-            p += [e + [s * .022, -.12, .012], [e[0] - s * .010, y, e[2] + .02]]
-            h.lock(p, w, h=.024, n=13, fat=.5)
-    for phi, y in ((168, 1.30), (192, 1.33), (180, 1.27)):
-        p = [h.on(phi, -30, .02), h.on(phi, -40, .03)]
-        p += [p[-1] + [0, -.05, -.02], np.array([p[-1][0] * 1.2, y, p[-1][2] - .01])]
-        h.lock(p, .035, h=.02, fat=.4)
-    fringe(h, [(-57, 2), (-42, 8), (-27, 10), (-12, 9), (3, 5), (18, 9), (34, 9), (50, 4)], part=30, top=60, w=.090, kids=1, lift=.068, h_=.042, swoop=-4)
-    p = h.finish(HEAD)
-    # A lacquered pin with a gold flower and a little chain of petals.
-    a, b = k + [-.27, .06, .05], k + [.27, -.04, .09]
-    V, T = pipe([a, spin(a, b, .5), b], (.013, .012, .009), 8)
-    p.add('cloth', V, T, rgb('#8e2a2e'), 'head')
-    flower(p, b + [.01, 0, .01], .060, rgb('#ffd977'), rgb('#e8574f'), rot(0, 55, 0), 'head')
-    return p
-
-
 def flower(p, c, r, color, heart, turn, bone, kind='cloth'):
     """Five petals and a heart."""
     for i in range(5):
@@ -713,136 +377,6 @@ def flower(p, c, r, color, heart, turn, bone, kind='cloth'):
         p.add(kind, V, T, color, bone)
     V, T = blob(np.asarray(c) + turn @ np.array([0, 0, r * .12]), (r * .25, r * .25, r * .17), 6, 9, turn)
     p.add(kind, V, T, heart, bone)
-
-
-def hair_curly():
-    h = Hair('curly', 44)
-    h.cap(lambda phi: np.interp(phi, [0, 35, 58, 74, 92, 118, 180], [30, 27, 14, -8, 2, -30, -38]), lift=.05, tone=.55)
-    # Fat ringlets all over, laid along a spiral so they never line up.
-    n = 118
-    for i in range(n):
-        y = 1 - 1.62 * (i + .5) / n
-        a = i * 137.508
-        th = np.degrees(np.arcsin(y))
-        phi = (a % 360)
-        f = phi if phi <= 180 else 360 - phi
-        if th < np.interp(f, [0, 40, 60, 75, 95, 120, 180], [17, 14, 4, -14, -6, -30, -40]):
-            continue
-        d = h.dir(phi, th)
-        o = on_hair(d, .055 + .035 * smooth(-20, 60, th))[0]
-        s = unit(np.cross(d, [0, 1, .2]))
-        u = np.cross(s, d)
-        turn = h.r.uniform(0, 2 * np.pi)
-        R = h.r.uniform(.050, .066)
-        w = h.r.uniform(.028, .035)
-        sgn = 1 if h.r.random() > .5 else -1
-        t = np.linspace(0, 1, 19)
-        k = turn + sgn * t * 2 * np.pi * 1.45
-        rad = R * (1 - .42 * t)
-        p = o + (np.cos(k) * rad)[:, None] * s + (np.sin(k) * rad)[:, None] * u + d * (-.035 + .085 * t)[:, None]
-        h.lock(p, w, h=w * .95, n=19, sides=8, root=.7, fat=.72, tone=h.r.uniform(.88, 1.08), out=np.tile(d, (19, 1)) * .6 + unit(p - o) * .8)
-    return h.finish(HEAD)
-
-
-def hair_curly_long():
-    h = Hair('curly_long', 52)
-    h.cap(lambda phi: np.interp(phi, [0, 14, 35, 56, 72, 90, 120, 180], [50, 40, 27, 10, -22, -34, -40, -42]), lift=.04, tone=.6)
-    for row, (n, w, lift, tip, tone) in enumerate(((13, .062, .06, 1.02, .78), (13, .064, .12, .98, .92), (11, .060, .17, 1.10, 1.03))):
-        for phi in np.linspace(80 + row * 4, 280 - row * 4, n):
-            phi += h.r.uniform(-3, 3)
-            y = tip + h.r.uniform(-.06, .08) + .06 * abs(np.cos(np.radians(phi)) + 1)
-            p = comb(h, phi, 2, (.035, .08 + row * .02, lift))
-            e = p[-1]
-            f = np.array([np.sin(np.radians(phi)), 0, np.cos(np.radians(phi))])
-            for t in (.33, .66, 1.0):
-                q = e + f * (.05 * np.sin(t * 2.6) + .02 * row)
-                q[1] = e[1] + (y - e[1]) * t
-                p.append(q)
-            h.lock(p, w, h=.046, n=30, sides=6, fat=.7, tone=tone, root=.7, waves=(.034 + .006 * row, 3.4 + h.r.uniform(-.4, .4), h.r.uniform(0, 6)))
-    for s in (-1, 1):
-        for i, (phi, end, y) in enumerate(((20, 24, None), (36, 14, None), (52, 6, 1.36), (64, 2, 1.18), (76, 0, 1.06), (86, -2, 1.02))):
-            a = h.dir(s * 6, 70 - i)
-            m, q = h.dir(s * phi * .62, 52), h.dir(s * phi * .94, end + 14)
-            p = [on_hair(a, .045)[0], on_hair(m, .09)[0], on_hair(q, .088)[0], on_hair(h.dir(s * (phi + 5), end), .075)[0]]
-            if y:
-                e = p[-1]
-                p += [[e[0] + s * .03, spin(e[1], y, .5), e[2] + .01], [e[0] + s * .02, y, e[2] + .01]]
-            h.lock(p, .054, h=.042, n=26, sides=6, root=.7, fat=.66, waves=(.022 if not y else .030, 2.2 if not y else 3.2, i * 1.7))
-    return h.finish(back_skin)
-
-
-# --- beards -----------------------------------------------------------------------------------------------------------
-def beard_part(name, seed):
-    h = Hair(name, seed)
-    h.part = Part('beard-' + name)
-    return h
-
-
-def face_point(x, y, lift=.0):
-    """The skin of the face straight behind (x, y)."""
-    z = np.linspace(.62, .0, 200)
-    P = np.stack([np.full(200, x), np.full(200, y), z], 1)
-    return np.array([x, y, z[np.argmax(field(P, SKULL.Q) < 0)] + lift])
-
-
-def moustache(h, w=.030, reach=.135, curl=.035):
-    for s in (-1, 1):
-        for i, (dy, k) in enumerate(((0, 1.0), (.012, .8), (-.012, .72))):
-            p = [face_point(s * .004, 1.540 + dy * .4, .006), face_point(s * .050, 1.535 + dy, .022), face_point(s * reach * .72 * k, 1.517 + dy, .020), face_point(s * reach * k, 1.525 + dy + curl * k, .018)]
-            h.lock(p, w * k, h=.018, n=11, fat=.35, out=(0, .1, 1))
-
-
-def beard_mustache():
-    h = beard_part('mustache', 1)
-    moustache(h, .040, .175, .050)
-    return h.finish(HEAD)
-
-
-def chin_locks(h, xs, top, long, w, lift=.018):
-    for i, x in enumerate(xs):
-        a = face_point(x, top(x), lift * .4)
-        b = face_point(x * .96, top(x) - .035, lift)
-        L = long(x)
-        h.lock([a, b, b + [-x * .12, -L * .55, .012], b + [-x * .35, -L, .0]], w, h=.022, n=9, fat=.35, out=(x * 1.5, 0, 1), tone=h.r.uniform(.9, 1.08))
-
-
-def beard_goatee():
-    h = beard_part('goatee', 2)
-    chin_locks(h, np.linspace(-.06, .06, 6), lambda x: 1.468 + abs(x) * .2, lambda x: .115 - abs(x) * .5, .026)
-    chin_locks(h, np.linspace(-.035, .035, 4), lambda x: 1.450, lambda x: .150 - abs(x), .028, .03)
-    return h.finish(HEAD)
-
-
-def jaw(h, rows, long, w, lift):
-    """A close layer of hair from ear to ear, and rows of short ragged locks over it."""
-    top = lambda phi: np.interp(abs(phi), [0, 10, 22, 40, 60, 84], [-45.5, -44, -41, -33, -23, -6])
-    phis = np.linspace(-84, 84, 41)
-    G = np.array([on_skull(h.dir(phis, top(phis) - 2 - k * np.interp(np.abs(phis), [0, 50, 84], [34, 24, 12])), lift * f) for k, f in ((0, .02), (.12, .45), (.4, .8), (.7, .8), (1, .1))])
-    h._add(G.reshape(-1, 3), sheet(G, False)[:, ::-1], np.full(G.shape[0] * 41, .80), np.tile([0, -1, 0], (G.shape[0] * 41, 1)), np.tile(np.linspace(0, 60, 41), G.shape[0]))
-    for r in range(rows):
-        n = 37 - r * 3
-        for a in np.linspace(-1, 1, n):
-            phi = a * 82 + h.r.uniform(-1.6, 1.6)
-            th = top(phi) - 1 - r * np.interp(abs(phi), [0, 50, 84], [8, 7, 4]) + h.r.uniform(-1.5, 1.5)
-            d, e = h.dir(phi, th + 1), h.dir(phi + h.r.uniform(-3, 3), th - 9)
-            p = [on_skull(d, lift * .15)[0], on_skull(unit(d + e), lift * .95)[0], on_skull(e, lift * 1.15)[0]]
-            p.append(p[-1] + around(phi, .004, long * h.r.uniform(.7, 1.25) * (1.1 - .78 * abs(a)), h.r.uniform(-.012, .012)))
-            h.lock(p, w * h.r.uniform(.85, 1.15), h=w * .5, n=9, sides=6, fat=.2, sharp=1.1, root=.35, tone=h.r.uniform(.88, 1.10))
-
-
-def beard_short():
-    h = beard_part('short', 3)
-    jaw(h, 3, .022, .024, .016)
-    moustache(h, .022, .10, .0)
-    return h.finish(HEAD)
-
-
-def beard_full():
-    h = beard_part('full', 4)
-    jaw(h, 4, .085, .036, .032)
-    chin_locks(h, np.linspace(-.13, .13, 9), lambda x: 1.462 + abs(x) * .28, lambda x: .19 - abs(x) * .55, .036, .035)
-    moustache(h, .030, .135, .012)
-    return h.finish(HEAD)
 
 
 # --- clothes ----------------------------------------------------------------------------------------------------------
@@ -1371,9 +905,7 @@ def outfit_starlight_robe():
     return robe('starlight_robe', '#43356f', '#b79be0', '#d9c8f2', '#e2b44e', '#fff1c4', STARS, '#ecc566', '#8f7cc4', 3.1, beltpattern=PLAIN)
 
 
-PARTS = {'base': base, **{k.replace('hair_', 'hair-', 1): f for k, f in list(globals().items()) if k.startswith('hair_')},
-         **{k.replace('beard_', 'beard-', 1): f for k, f in list(globals().items()) if k.startswith('beard_') and k != 'beard_part'},
-         **{k.replace('outfit_', 'outfit-', 1): f for k, f in list(globals().items()) if k.startswith('outfit_')}}
+PARTS = {'base': base, **{k.replace('outfit_', 'outfit-', 1): f for k, f in list(globals().items()) if k.startswith('outfit_')}}
 
 if __name__ == '__main__':
     out = sys.argv[1]

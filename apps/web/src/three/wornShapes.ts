@@ -30,8 +30,8 @@ const BANDS: Readonly<Record<string, readonly [number, number, number]>> = {
 
 /** The bare head: how far from its middle at an angle (0 ahead) and height. */
 const headAt = (a: number, y: number) => {
-  const k = clamp((y - 1.77) / 0.51, -1, 1), c = Math.cos(a);
-  return 0.553 * Math.sqrt(1 - k * k * 0.98) * (1 - 0.05 * Math.max(0, c) - 0.085 * Math.max(0, -c));
+  const k = clamp((y - 1.77) / 0.51, -1, 1), c = Math.cos(a), s = Math.sin(a);
+  return 0.553 * Math.sqrt(1 - k * k * 0.98) * (1 - 0.05 * Math.max(0, c) - 0.085 * Math.max(0, -c) - 0.065 * s * s);
 };
 const bandY = (a: number, [y, drop]: readonly [number, number, number]) => y - drop * (0.5 - 0.5 * Math.cos(a));
 /** On the hair held by a band: `up` from its middle, `out` from the hair. */
