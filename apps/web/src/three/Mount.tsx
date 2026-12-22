@@ -25,6 +25,8 @@ export interface MountHandle {
 
 /** The colours it was sculpted with: those of the first saddle. */
 const PAINTS = TACK[0]!.paints!;
+/** Tack that belongs to the animal, worn once it has grown up when no saddle was made for it: the black and gold armour of the snow lion. */
+const OWN: Record<string, readonly string[]> = { lion_snow: ['#14141b', '#e3b341', '#6e4a2a', '#f2c14e', '#c9962f', '#0b0b10'] };
 const STAGES: Record<MountStage, { size: number; head: number; paw: number }> = { cub: { size: 0.68, head: 1.24, paw: 1.18 }, adult: { size: 1, head: 1, paw: 1 }, elder: { size: 1.07, head: 1, paw: 1 } };
 /** Some are larger than they were sculpted: a dragon must fill the sky. */
 const BUILD: Record<string, number> = { dragon_sky: 1.32 };
@@ -140,7 +142,7 @@ export function Mount({ kind, stage = 'adult', wear, castShadow = true, handle }
     return () => undo.forEach((f) => f());
   }, [looks, made]);
 
-  const paints = wear?.saddle ?? null;
+  const paints = wear?.saddle ?? (stage === 'cub' ? null : OWN[kind]) ?? null;
   const banner = wear?.banner ?? null;
   useLayoutEffect(() => {
     const on: Record<string, boolean> = { saddle: !!paints, bells: !!wear?.bells, banner: !!banner, flag: !!banner };
