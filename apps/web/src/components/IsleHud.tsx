@@ -40,7 +40,10 @@ function Compass({ handle, steering, to }: { handle: string; steering: MutableRe
       // Up is where the view looks.
       const turn = Math.atan2(-x, -z) - steering.current.yaw;
       arrow.current.style.transform = `rotate(${-turn}rad)`;
-      steps.current.textContent = `${Math.round(Math.hypot(x, z))} m`;
+      const far = Math.hypot(x, z);
+      steps.current.textContent = `${Math.round(far)} m`;
+      // Once there, nothing to point at.
+      steps.current.parentElement!.hidden = far < 2.6;
     }, 90);
     return () => clearInterval(id);
   }, [handle, steering]);

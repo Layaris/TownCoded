@@ -8,6 +8,20 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Games on the island, tokens, crown** (2026-12-22, owner's request, first group of the island novelties). **Migration 63**
+  (next free: 64): tokens on `owners` (not Ki, never through the ledger), table `isle_scores` (points of the week, kept
+  `RULES.isle.keepWeeks` weeks). (1) `packages/shared/src/playground.ts`: `IsleGame`, a pure state machine like `Fight`, for
+  tag, hide and seek, king of the hill and the ghost; two players are enough. The blows of the hill and of the duels are
+  the same code, `combat.ts` (`Combat`). (2) `apps/api/src/playground.ts`: one game per island in memory, invitations over the chat
+  socket, the timer runs only while a game is on. The server decides touches, hits and finds from the positions on
+  `/walk/live`; pages send `{"g":"grab"}`, `{"g":"shape"}`, `{"t":angle}` there. (3) `engine/isle.ts`: tokens with a daily cap, shop,
+  weekly board, crown (`champion` on the agent), secret times of ghost and game night drawn each day inside town
+  hours (`RULES.isle.night`, `.ghosts`), push notice `game_night` that players turn on themselves. (4) `act isle` (humans only): `view`,
+  `start`, `join`, `begin`, `buy`... (5) Web: `three/playground.ts` (store), `PlaygroundFx.tsx`, `isleShapes.ts` (hill, ghost, oni mask, crown,
+  hats, trophies, all in code), `IsleHud.tsx`, `IsleCall.tsx` (first bundle: must never import three). Throws follow the season: snow,
+  petals, maple leaves, water balloons. Items with `tokens` in `catalog.ts` cannot be bought with Ki, traded or gifted.
+  Also fixed: mouse clicks did nothing in duels (`fightClick`), names covered tall hats. Tests: `isle.test.ts`, worker `api.test.ts`.
+
 - **Kon in the bar, stops that must be done, honest island order** (2026-12-22, owner's reports). No migration. (1) Closing
   a tip card sends it into `.hud-kon`; a tap calls the card back (`TipCard` `call`). The tour goes on from the same stop
   (`tc_tour_<handle>` in localStorage). (2) No more skipping: a stop passes when the server says `ready`; `blocked` (no Ki for

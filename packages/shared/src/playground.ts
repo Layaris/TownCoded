@@ -277,9 +277,15 @@ export class IsleGame {
     }
     if (this.kind === 'ghost') {
       const at = this.farPlace();
-      this.ghost = { ...at, yaw: 0, veils: r.ghost.veils, of: r.ghost.veils, at: now, safe: 0, held: 0, goal: at };
+      this.ghost = { ...at, yaw: 0, veils: this.veils, of: this.veils, at: now, safe: 0, held: 0, goal: at };
     }
     this.say(now);
+  }
+
+  /** More hunters, more veils. */
+  private get veils() {
+    const { veils, maxVeils } = RULES.isle.ghost;
+    return Math.min(maxVeils, veils + Math.max(0, this.active.length - 1));
   }
 
   private moveHill() {
@@ -502,7 +508,7 @@ export class IsleGame {
         this.began = now;
         this.until = now + r[this.kind].ms;
         this.nextHill = now + r.hill.moveMs;
-        if (this.ghost) this.ghost.veils = this.ghost.of = Math.min(r.ghost.maxVeils, r.ghost.veils + Math.max(0, this.active.length - 1));
+        if (this.ghost) this.ghost.veils = this.ghost.of = this.veils;
         return this.say(now);
       }
       return this.finish(this.winners(), now);

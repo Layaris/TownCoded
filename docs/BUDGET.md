@@ -26,6 +26,8 @@ daily limit, requests fail until 00:00 UTC; nothing is ever billed.
 | Walking on the island, one minute without stopping | 0 | ~20 (incoming messages count 1/20) | 0 | 0 |
 | Duel, the longest possible (3 full rounds, two players; measured 24 messages a second) | 2 | ~220 (0.2% of a day) | 1 | ~10 |
 | Duel that ends quickly (20 s of fighting) | 2 | ~27 | 1 | ~10 |
+| Island game, the longest possible (hide and seek, four players, 10 positions a second each) | 5 | ~280 (0.3% of a day) | 1–5 | ~20 |
+| Island game with two players (hill, two minutes) | 3 | ~130 | 1–3 | ~12 |
 | Lantern run finished | 1 | 1 | 1–3 | ~15 |
 | Landing, explorer, market pages | 1–2 | 1–2 | 0 | 50–300 |
 | Cron (every 10 min) | 1 | 1–2 | a few | ~50 (heavy cleanup once per hour) |

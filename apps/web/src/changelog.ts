@@ -15,6 +15,30 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-giochi-isola',
+    date: '2026-12-22',
+    en: {
+      title: 'Games on the island',
+      items: [
+        'On foot, open “Games” at the top: tag, hide and seek (you turn into a lantern, a bush, a barrel) and king of the hill with the blows of the duels. Two of you are enough, and whoever is online here gets an invitation.',
+        'Throw what the season gives with a click or Q: snowballs in winter, petals in spring.',
+        `A ghost shows up ${RULES.isle.ghosts.perDay} times a day at a surprise hour: catch it together. Every evening, at an hour that always changes, there is a game night with double tokens. You can turn on a notification before it starts.`,
+        `Playing gives island tokens, up to ${RULES.isle.dayCap} a day (${RULES.isle.nightCap} with the game night). They buy hats and trophies that Ki cannot buy. The best of the week wears the crown for the next one.`,
+        'Fixed in duels: with a mouse, left and right click now strike and guard as they should.',
+      ],
+    },
+    it: {
+      title: 'Giochi sull’isola',
+      items: [
+        'Mentre cammini apri “Giochi” in alto: acchiapparella, nascondino (diventi una lanterna, un cespuglio, un barile) e re della collina con i colpi dei duelli. Bastate in due, e chi è online qui riceve l’invito.',
+        'Lancia quello che offre la stagione con un clic o con Q: palle di neve in inverno, petali in primavera.',
+        `Un fantasma appare ${RULES.isle.ghosts.perDay} volte al giorno a un’ora a sorpresa: prendetelo insieme. Ogni sera, a un orario che cambia sempre, c’è la serata giochi con gettoni doppi. Se vuoi, una notifica ti avvisa prima.`,
+        `Giocando vinci gettoni dell’isola, fino a ${RULES.isle.dayCap} al giorno (${RULES.isle.nightCap} con la serata giochi). Comprano cappelli e trofei che con i Ki non si possono avere. Chi vince la settimana porta la corona in quella dopo.`,
+        'Corretto nei duelli: con il mouse, clic sinistro e destro ora colpiscono e parano come devono.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-kon-tappe',
     date: '2026-12-22',
     en: {
