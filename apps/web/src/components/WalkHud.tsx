@@ -734,9 +734,9 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       {rival && <button className="fight-near" onClick={() => void challenge.ask(rival.handle)}>⚔️ {t.fight.ask(rival.name)}<kbd>R</kbd></button>}
       {phase === 'free' && error && <p className="walk-hint" role="alert">{error}</p>}
       {phase === 'free' && !error && tip && !door && !dueling && <p className="walk-hint" role="status">{canFill() && 'keyboard' in navigator ? w.ctrlFull : w.ctrl}</p>}
-      {flyTip && !door && !hint && <p className="walk-hint" role="status">{w.flyHint}</p>}
-      {pad.hello && !hint && !dueling && <p className="walk-hint" role="status">🎮 {w.padHello}</p>}
-      {hint && !combat && (
+      {flyTip && !door && !hint && !panel && <p className="walk-hint" role="status">{w.flyHint}</p>}
+      {pad.hello && !hint && !panel && !dueling && <p className="walk-hint" role="status">🎮 {w.padHello}</p>}
+      {hint && !combat && !panel && (
         <section className="walk-sheet" role="status">
           <dl className="walk-keys">
             {(pad.on ? [...w.pad, ...(mount ? [steed ? w.padMount : w.padCloud] : [])] : [...w.keys, ...(mount ? [steed ? w.keyMount : w.keyCloud] : []), ...(flies ? [w.keyFly] : [])]).map(([key, what]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{what}</dd></div>)}
@@ -765,7 +765,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         strike(null);
         root.current?.focus({ preventScroll: true });
       }} />}
-      {!combat && !indoors && phase !== 'done' && phase !== 'saving' && <MiniMap handle={handle} world={world} steering={steering} friends={friends} />}
+      {!combat && !indoors && phase !== 'done' && phase !== 'saving' && !panel && <MiniMap handle={handle} world={world} steering={steering} friends={friends} />}
       {phase === 'free' && sky.phase === 'idle' && demo?.card(() => void begin())}
       <Stick steering={steering} />
       {phase === 'free' && !combat && !gaming && (
