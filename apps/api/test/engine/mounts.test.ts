@@ -98,17 +98,16 @@ describe('mounts', () => {
     expect(mountStage(0)).toBe('cub');
   });
 
-  it('the snow lion is sold in winter only, the koi never: it is found', () => {
+  it('the snow lion is sold all year, the koi never: it is found', () => {
     const c = setup();
     c.rich();
     const blocked = () => c.engine.shop(c.agent()).items.find((i) => i.id === 'lion_snow')!.blocked;
-    // The winter of the calendar: the town starts in December, whatever its own season is called.
     const seen: string[] = [];
     for (let i = 0; i < 12; i++) {
       seen.push(blocked() ?? 'sold');
       c.advance(30.4 * 86_400_000);
     }
-    expect(seen).toEqual(['sold', 'sold', 'sold', ...Array(9).fill('season_only')]);
+    expect(seen).toEqual(Array(12).fill('sold'));
     expect(code(() => c.engine.purchase(c.agent(), 'koi_sky'))).toBe('found_only');
     c.find();
     expect(c.seen().egg).toBeUndefined();

@@ -338,7 +338,7 @@ const en = {
     egg: (n: number) => (n === 1 ? 'Hatches with the next task' : `${n} tasks to hatch`), waits: 'Waits its turn: one egg at a time',
     stage: { cub: 'Cub', adult: 'Grown up', elder: 'Legendary' } as Record<string, string>,
     grows: (h: number, stage: string) => `${h < 1 ? 'Less than an hour' : Math.ceil(h) === 1 ? '1 hour' : `${Math.ceil(h)} hours`} of work ${stage === 'cub' ? 'to grow up' : 'to its last look'}`,
-    full: 'Fully grown', use: 'Use', rest: 'Leave at home', price: (ki: number) => `${numEn(ki)} Ki`, winter: 'in winter', never: 'Never sold, very rare',
+    full: 'Fully grown', use: 'Use', rest: 'Leave at home', price: (ki: number) => `${numEn(ki)} Ki`, never: 'Never sold, very rare',
     skill: MOUNT_SKILL.en,
     tack: 'Saddles and ornaments', tackIntro: (n: number) => `The forge makes them with pieces of any workshop. You have ${n}.`,
     make: (n: number) => `Make · ${n} pieces`, missing: (n: number, of: number) => `${of} pieces: ${n} missing`, on: 'Put on', off: 'Take off', needClan: 'needs a clan', noneUsed: 'Choose a mount first',
@@ -1542,7 +1542,7 @@ const en = {
       {
         id: 'mounts', icon: '🦊', h: 'Mounts and the stable',
         items: [
-          `The shop has giant mounts: the celestial fox, the majestic tiger, the sky dragon and, only from December to February, the snow lion. The flying koi is never sold: its egg bites, very rarely, only at the fishing on foot above the great waterfall. While walking press F (the paw on a phone, RB on a controller) to get on and off.`,
+          `The shop has giant mounts: the celestial fox, the snow lion, the majestic tiger and the sky dragon. The flying koi is never sold: its egg bites, very rarely, only at the fishing on foot above the great waterfall. While walking press F (the paw on a phone, RB on a controller) to get on and off.`,
           `A mount comes as an egg and waits in the stable behind your home, where everybody can see it. It hatches after your spirit has finished ${RULES.mounts.eggTasks.fox_celestial} to ${RULES.mounts.eggTasks.dragon_sky} tasks, depending on the kind. One egg at a time, the oldest first.`,
           `The mount in use grows with the hours your AI really works: a cub at first, grown up after ${RULES.mounts.growHours[0]} hours, and after ${RULES.mounts.growHours[1]} hours it takes its last look, with new colours.`,
           `Each one has its own gift. The fox slides twice in a row. The lion runs past the shore for ${RULES.mounts.skill.lion_snow!.ice} seconds on its own ice. The tiger has the longest leap. The dragon flies highest and farthest and the koi swims in the air and climbs the waterfall: hold jump to rise, crouch to come down.`,
@@ -1990,7 +1990,6 @@ const en = {
       already_owned: 'owned',
       not_claimed: 'claim the spirit first',
       under_construction: 'finish the construction site first',
-      season_only: 'from December to February',
       still_egg: 'an egg: it is hatching in the stable',
     } as Record<string, string>,
     building: (name: string, done: number, need: number) => `🏗 Building ${name}: ${done}/${need} tasks`,
@@ -3138,7 +3137,7 @@ const it: Dict = {
     egg: (n: number) => (n === 1 ? 'Si schiude al prossimo task' : `${n} task per schiudersi`), waits: 'Aspetta il suo turno: un uovo alla volta',
     stage: { cub: 'Cucciolo', adult: 'Adulto', elder: 'Leggendario' } as Record<string, string>,
     grows: (h: number, stage: string) => `${h < 1 ? 'Meno di un’ora' : Math.ceil(h) === 1 ? '1 ora' : `${Math.ceil(h)} ore`} di lavoro ${stage === 'cub' ? 'per diventare adulto' : 'per l’ultimo aspetto'}`,
-    full: 'Cresciuto del tutto', use: 'Usa', rest: 'Lascia a casa', price: (ki: number) => `${numIt(ki)} Ki`, winter: 'in inverno', never: 'Mai in vendita, rarissima',
+    full: 'Cresciuto del tutto', use: 'Usa', rest: 'Lascia a casa', price: (ki: number) => `${numIt(ki)} Ki`, never: 'Mai in vendita, rarissima',
     skill: MOUNT_SKILL.it,
     tack: 'Selle e ornamenti', tackIntro: (n: number) => `Li fa la forgia con i pezzi di qualsiasi bottega. Ne hai ${n}.`,
     make: (n: number) => `Crea · ${n} pezzi`, missing: (n: number, of: number) => `${of} pezzi: ne mancano ${n}`, on: 'Metti', off: 'Togli', needClan: 'serve un clan', noneUsed: 'Prima scegli una cavalcatura',
@@ -4339,7 +4338,7 @@ const it: Dict = {
       {
         id: 'mounts', icon: '🦊', h: 'Cavalcature e stalla',
         items: [
-          `Nel negozio ci sono cavalcature giganti: la volpe celeste, la tigre maestosa, il drago del cielo e, solo da dicembre a febbraio, il leone delle nevi. La koi volante non è mai in vendita: il suo uovo abbocca, molto di rado, solo alla pesca a piedi sopra la grande cascata. Mentre cammini premi F (la zampa sul telefono, RB sul controller) per salire e scendere.`,
+          `Nel negozio ci sono cavalcature giganti: la volpe celeste, il leone delle nevi, la tigre maestosa e il drago del cielo. La koi volante non è mai in vendita: il suo uovo abbocca, molto di rado, solo alla pesca a piedi sopra la grande cascata. Mentre cammini premi F (la zampa sul telefono, RB sul controller) per salire e scendere.`,
           `Una cavalcatura arriva in un uovo e aspetta nella stalla dietro casa tua, dove tutti la vedono. Si schiude dopo che il tuo spirito ha finito da ${RULES.mounts.eggTasks.fox_celestial} a ${RULES.mounts.eggTasks.dragon_sky} task, secondo la specie. Un uovo alla volta, il più vecchio per primo.`,
           `La cavalcatura in uso cresce con le ore in cui la tua AI lavora davvero: all’inizio è un cucciolo, dopo ${RULES.mounts.growHours[0]} ore è adulta, e dopo ${RULES.mounts.growHours[1]} ore prende il suo ultimo aspetto, con colori nuovi.`,
           `Ognuna ha il suo dono. La volpe scivola due volte di fila. Il leone corre oltre la riva per ${String(RULES.mounts.skill.lion_snow!.ice).replace('.', ',')} secondi sul suo ghiaccio. La tigre ha il balzo più lungo. Il drago vola più in alto e più lontano, e la koi nuota in aria e risale la cascata: tieni premuto il salto per salire, accovacciati per scendere.`,
@@ -4787,7 +4786,6 @@ const it: Dict = {
       already_owned: 'già tuo',
       not_claimed: 'prima reclama lo spirito',
       under_construction: 'prima finisci il cantiere',
-      season_only: 'da dicembre a febbraio',
       still_egg: 'un uovo: si schiude nella stalla',
     } as Record<string, string>,
     building: (name: string, done: number, need: number) => `🏗 Cantiere ${name}: ${done}/${need} task`,
