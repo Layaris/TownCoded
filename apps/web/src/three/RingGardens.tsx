@@ -1,8 +1,9 @@
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
-import { Color, DoubleSide, Object3D, type InstancedMesh } from 'three';
+import { Color, DoubleSide, Object3D, type InstancedMesh, type Material } from 'three';
 import type { RingTheme, SeasonTheme } from '@towncoded/shared';
 import { ISLAND_R, PLOT_HALF, RINGS, ringSpot } from './layout';
 import { seeded } from './voxel';
+import { leafMaterial } from './leafAtlas';
 import { bushShape, flowerShape, slabShape, tuftShape } from './gardenShapes';
 
 type Shape = [number, number, number];
@@ -12,9 +13,9 @@ type Garden = { stones: Detail[]; leaves: Detail[]; flowers: Detail[]; stems: De
 const sandstone = ['#b9ad92', '#d4c3a3', '#beb89e', '#cbbaa1', '#a3a188'];
 const winterStone = ['#a2b0b2', '#c9cbbe', '#acb7ae', '#d7d5c3'];
 const plants: Record<SeasonTheme, { leaves: string[]; flowers: string[] }> = {
-  sakura: { leaves: ['#547d61', '#64886b', '#7f946e'], flowers: ['#d69eae', '#e2adbb', '#f4ccbd', '#f2dbca'] },
-  matsuri: { leaves: ['#517a60', '#668c69', '#84996a'], flowers: ['#e2be74', '#d8a776', '#b9a4d0', '#e9d899'] },
-  momiji: { leaves: ['#6d785a', '#7d885d', '#87966c'], flowers: ['#cc825f', '#e6ad67', '#c88468', '#cfad75'] },
+  sakura: { leaves: ['#4f8f52', '#5f9d50', '#7fae58'], flowers: ['#d69eae', '#e2adbb', '#f4ccbd', '#f2dbca'] },
+  matsuri: { leaves: ['#478a4c', '#5b984a', '#7ba950'], flowers: ['#e2be74', '#d8a776', '#b9a4d0', '#e9d899'] },
+  momiji: { leaves: ['#7f8a45', '#96883f', '#a3763a'], flowers: ['#cc825f', '#e6ad67', '#c88468', '#cfad75'] },
   yuki: { leaves: ['#819998', '#a0ad9e', '#7a918d'], flowers: ['#e7e7db', '#e3e8e5', '#d8e4e6', '#f0eae2'] },
 };
 /** On a ring with a character the beds follow it, all year round. */
@@ -111,13 +112,14 @@ function plantRings(rings: number, seed: string, season: SeasonTheme, paved: boo
           at: [xx, y + bough * .48, zz],
           scale: [bough * 1.37, bough * .78, bough], yaw: t, color: tint(palette.leaves),
         });
-        if (random() < .77) for (let blossom = 0; blossom < (snow ? 2 : 4); blossom++) {
+        if (random() < .77) for (let blossom = 0; blossom < (snow ? 2 : 6); blossom++) {
           const size = (snow ? .064 : .087) + random() * .055;
           const ox = (random() - .5) * bough * 1.37, oz = (random() - .5) * bough * 1.28;
-          const h = bough * (1.06 + random() * .38);
+          // On the skin of the bush, looking out of it.
+          const h = bough * (.48 + .84 * Math.sqrt(Math.max(.1, 1 - (ox / (bough * 1.4)) ** 2 - (oz / bough) ** 2 * .5)));
           flowers.push({
-            at: [xx + ox, y + h, zz + oz], scale: [size * 2.3, size * 2.1, size * 2.3],
-            yaw: random() * tau, color: tint(palette.flowers), tilt: [oz * 1.6, -ox * 1.6],
+            at: [xx + ox, y + h, zz + oz], scale: [size * 1.55, size * 1.6, size * 1.55],
+            yaw: random() * tau, color: tint(palette.flowers), tilt: [oz * 3.4, -ox * 2.6],
           });
         }
         if (!snow && j % 2 === 0) {
@@ -133,7 +135,7 @@ function plantRings(rings: number, seed: string, season: SeasonTheme, paved: boo
   return { stones, leaves, flowers, stems };
 }
 
-function GardenBatch({ name, shapes, children }: { name: string; shapes: Detail[]; children: ReactNode }) {
+function GardenBatch({ name, shapes, children, material }: { name: string; shapes: Detail[]; children: ReactNode; material?: Material }) {
   const ref = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {
     const mesh = ref.current;
@@ -155,7 +157,7 @@ function GardenBatch({ name, shapes, children }: { name: string; shapes: Detail[
   return (
     <instancedMesh ref={ref} name={name} args={[undefined, undefined, shapes.length]} raycast={() => {}} receiveShadow>
       {children}
-      <meshStandardMaterial vertexColors side={DoubleSide} roughness={.88} />
+      {material ? <primitive object={material} attach="material" /> : <meshStandardMaterial vertexColors side={DoubleSide} roughness={.88} />}
     </instancedMesh>
   );
 }
@@ -171,7 +173,7 @@ export function RingGardens({ rings, themes, season, seed, paved }: { rings: num
       <GardenBatch name="Sentieri dei quartieri" shapes={stones}>
         <primitive object={slab} attach="geometry" />
       </GardenBatch>
-      <GardenBatch name="Cespugli dei quartieri" shapes={leaves}>
+      <GardenBatch name="Cespugli dei quartieri" shapes={leaves} material={leafMaterial()}>
         <primitive object={bushShape()} attach="geometry" />
       </GardenBatch>
       <GardenBatch name="Fiori dei quartieri" shapes={flowers}>

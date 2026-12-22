@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { seeded } from './voxel';
+import { SMALL_LEAVES, SOLID, cutLeaf } from './leafAtlas';
 
 /**
  * Small things of the lawn, made in code: slabs of the paths, stones, flowers, tufts, bushes, wings of a butterfly. Each is one unit
@@ -142,23 +143,37 @@ export const tuftShape = (blades = 7, wide = .11) => once(`tuft:${blades}:${wide
   return s.build();
 });
 
-/** A round bush of leaves, half a unit up and down: dark inside, bright on top. */
+/** A round bush: a dark heart under sprays of small leaves cut out of the shared picture (`leafMaterial()`), one unit each way. */
 export const bushShape = () => once('bush', () => {
-  const s = new Sheet(), leaves = 74, up = new THREE.Vector3(), side = new THREE.Vector3(), along = new THREE.Vector3(), p = new THREE.Vector3();
-  const core = new THREE.IcosahedronGeometry(.8, 1), q = core.attributes.position!;
-  for (let i = 0; i < q.count; i++) s.index.push(s.point(q.getX(i), q.getY(i), q.getZ(i), .42 + .2 * q.getY(i)));
-  core.dispose();
-  for (let i = 0; i < leaves; i++) {
-    const y = 1 - ((i + .5) / leaves) * 1.55, d = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996;
-    up.set(Math.cos(a) * d, y, Math.sin(a) * d);
-    side.set(-Math.sin(a), 0, Math.cos(a)).applyAxisAngle(up, (i % 5) * .5 - 1);
-    along.crossVectors(side, up);
-    const shade = .72 + .36 * THREE.MathUtils.smoothstep(y, -.4, .9) + ((i * 7) % 5) * .028;
-    const put = (l: number, w: number, h: number, k: number) => (p.copy(up).multiplyScalar(.76 + h).addScaledVector(along, l).addScaledVector(side, w), s.point(p.x, p.y, p.z, shade * k));
-    const root = put(-.24, 0, .02, .72), left = put(.02, -.17, .15, .95), right = put(.02, .17, .15, 1.02), tip = put(.3, 0, .2, 1.12), rib = put(.02, 0, .1, .86);
-    s.tri(root, rib, left); s.tri(root, right, rib); s.tri(rib, tip, left); s.tri(rib, right, tip);
+  const random = seeded('bush'), at: number[] = [], normal: number[] = [], color: number[] = [], uv: number[] = [], index: number[] = [];
+  const core = new THREE.IcosahedronGeometry(.78, 2), q = core.attributes.position!;
+  for (let i = 0; i < q.count; i++) {
+    const [x, y, z] = [q.getX(i), q.getY(i), q.getZ(i)], k = .44 + .22 * y;
+    at.push(x, y, z); normal.push(x, y, z); color.push(k, k, k); uv.push(...SOLID); index.push(i);
   }
-  return s.build();
+  core.dispose();
+  const out = new THREE.Vector3(), face = new THREE.Vector3(), up = new THREE.Vector3(), side = new THREE.Vector3(), p = new THREE.Vector3();
+  const any = () => random() - .5, sprays = 30;
+  for (let i = 0; i < sprays; i++) {
+    const h = 1 - (i + .5) / sprays * 1.5, a = i * 2.39996 + random() * .6, s = Math.sqrt(1 - h * h), light = any() * .16, half = .5 + random() * .16;
+    out.set(Math.cos(a) * s, h, Math.sin(a) * s);
+    face.set(out.x + any() * .9, out.y + any() * .9, out.z + any() * .9).normalize();
+    up.set(any(), any() + .3, any()); up.addScaledVector(face, -up.dot(face)).normalize();
+    side.crossVectors(up, face);
+    const first = at.length / 3;
+    for (const [u, v] of [[0, 0], [.5, 0], [1, 0], [0, 1], [.5, 1], [1, 1]] as const) {
+      p.copy(out).multiplyScalar(.86).addScaledVector(side, (u - .5) * 2 * half).addScaledVector(up, (1 - 2 * v) * half).addScaledVector(face, u === .5 ? .02 : -.2 * half);
+      const k = .78 + .42 * THREE.MathUtils.smoothstep(p.y, -.6, 1) + light;
+      at.push(p.x, p.y, p.z); color.push(k * (1 + .12 * Math.max(0, p.y)), k, k * .92);
+      p.y += .25; p.normalize(); normal.push(p.x, p.y, p.z);
+      uv.push(...cutLeaf(SMALL_LEAVES, u, v));
+    }
+    index.push(first, first + 3, first + 1, first + 1, first + 3, first + 4, first + 1, first + 4, first + 2, first + 2, first + 4, first + 5);
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [name, list, wide] of [['position', at, 3], ['normal', normal, 3], ['color', color, 3], ['uv', uv, 2]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(list, wide));
+  g.setIndex(index);
+  return g;
 });
 
 /** One side of a butterfly, from the body (x = 0) towards +x, one unit wide; +z is behind. The other side is its mirror. */
