@@ -1496,7 +1496,7 @@ const en = {
       {
         id: 'mounts', icon: '🦊', h: 'Mounts and the stable',
         items: [
-          `The shop has giant mounts: the celestial fox, the majestic tiger, the sky dragon and, only in winter, the snow lion. The flying koi is never sold: it is the rarest of all. While walking press F (the paw on a phone, RB on a controller) to get on and off.`,
+          `The shop has giant mounts: the celestial fox, the majestic tiger, the sky dragon and, only from December to February, the snow lion. The flying koi is never sold: it is the rarest of all. While walking press F (the paw on a phone, RB on a controller) to get on and off.`,
           `A mount comes as an egg and waits in the stable behind your home, where everybody can see it. It hatches after your spirit has finished ${RULES.mounts.eggTasks.fox_celestial} to ${RULES.mounts.eggTasks.dragon_sky} tasks, depending on the kind. One egg at a time, the oldest first.`,
           `The mount in use grows with the hours your AI really works: a cub at first, grown up after ${RULES.mounts.growHours[0]} hours, and after ${RULES.mounts.growHours[1]} hours it takes its last look, with new colours.`,
           `Each one has its own gift. The fox slides twice in a row. The lion runs past the shore for ${RULES.mounts.skill.lion_snow!.ice} seconds on its own ice. The tiger has the longest leap. The dragon flies highest and farthest and the koi swims in the air and climbs the waterfall: hold jump to rise, crouch to come down.`,
@@ -1944,7 +1944,7 @@ const en = {
       already_owned: 'owned',
       not_claimed: 'claim the spirit first',
       under_construction: 'finish the construction site first',
-      season_only: 'only in winter',
+      season_only: 'from December to February',
       still_egg: 'an egg: it is hatching in the stable',
     } as Record<string, string>,
     building: (name: string, done: number, need: number) => `🏗 Building ${name}: ${done}/${need} tasks`,
@@ -4244,7 +4244,7 @@ const it: Dict = {
       {
         id: 'mounts', icon: '🦊', h: 'Cavalcature e stalla',
         items: [
-          `Nel negozio ci sono cavalcature giganti: la volpe celeste, la tigre maestosa, il drago del cielo e, solo d’inverno, il leone delle nevi. La koi volante non è mai in vendita: è la più rara di tutte. Mentre cammini premi F (la zampa sul telefono, RB sul controller) per salire e scendere.`,
+          `Nel negozio ci sono cavalcature giganti: la volpe celeste, la tigre maestosa, il drago del cielo e, solo da dicembre a febbraio, il leone delle nevi. La koi volante non è mai in vendita: è la più rara di tutte. Mentre cammini premi F (la zampa sul telefono, RB sul controller) per salire e scendere.`,
           `Una cavalcatura arriva in un uovo e aspetta nella stalla dietro casa tua, dove tutti la vedono. Si schiude dopo che il tuo spirito ha finito da ${RULES.mounts.eggTasks.fox_celestial} a ${RULES.mounts.eggTasks.dragon_sky} task, secondo la specie. Un uovo alla volta, il più vecchio per primo.`,
           `La cavalcatura in uso cresce con le ore in cui la tua AI lavora davvero: all’inizio è un cucciolo, dopo ${RULES.mounts.growHours[0]} ore è adulta, e dopo ${RULES.mounts.growHours[1]} ore prende il suo ultimo aspetto, con colori nuovi.`,
           `Ognuna ha il suo dono. La volpe scivola due volte di fila. Il leone corre oltre la riva per ${String(RULES.mounts.skill.lion_snow!.ice).replace('.', ',')} secondi sul suo ghiaccio. La tigre ha il balzo più lungo. Il drago vola più in alto e più lontano, e la koi nuota in aria e risale la cascata: tieni premuto il salto per salire, accovacciati per scendere.`,
@@ -4692,7 +4692,7 @@ const it: Dict = {
       already_owned: 'già tuo',
       not_claimed: 'prima reclama lo spirito',
       under_construction: 'prima finisci il cantiere',
-      season_only: 'solo in inverno',
+      season_only: 'da dicembre a febbraio',
       still_egg: 'un uovo: si schiude nella stalla',
     } as Record<string, string>,
     building: (name: string, done: number, need: number) => `🏗 Cantiere ${name}: ${done}/${need} task`,

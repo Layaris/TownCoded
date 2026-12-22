@@ -120,7 +120,7 @@ export abstract class EngineMounts extends EngineClimb {
   /** Something new to do with the mounts, possible right now: the first one can be paid, or the forge can make the first saddle. */
   protected mountTip(a: AgentRow, what: 'mount' | 'saddle'): boolean {
     const mine = this.mountsOf(a.id);
-    if (what === 'mount') return !mine.length && a.balance >= Math.min(...MOUNT_KINDS.map(mountItem).filter((i) => i.price && !i.season).map((i) => i.price));
+    if (what === 'mount') return !mine.length && a.balance >= Math.min(...MOUNT_KINDS.map(mountItem).filter((i) => i.price && !i.winter).map((i) => i.price));
     const pieces = Object.values(safeJson<Record<string, number>>(a.materials, {})).reduce((n, v) => n + Number(v), 0);
     return mine.some((m) => !m.egg) && !this.tackOf(a.owner_id!).length && pieces >= Math.min(...TACK.map((t) => t.pieces));
   }
