@@ -8,6 +8,13 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Rings of land with a character** (2026-12-22, owner's request). **Migration 67** (next free: 68): `islands.ring_themes` (JSON, `null` for
+  rings born before: they keep their look) and `ring_votes` (one row per human, removed when the ring is born). Residents vote bamboo, snow,
+  volcano or sea for the next ring with `act ringTheme`, the AI too; most votes win, a tie goes to who got there first, no votes: fixed by island
+  and ring. `packages/shared/src/ringThemes.ts` (rules and places of every tree, pool and rock: pure, solids go through `solidsOf()`),
+  `engine/rings.ts`, web `three/RingThemes.tsx`, `ringLand.ts` (painted ground), `ringShapes.ts` (models in code), `components/RingVote.tsx`,
+  `RingArt.tsx`. Six draw calls per ring. `/?rings=2&ring=snow,volcano` previews rings on that screen only. Tests: `temi-anello.test.ts`, worker
+  `api.test.ts`, `apps/web/test/rings.test.ts` (every home and seat can be reached on foot). Never tried on a real phone.
 - **The path in the sky, mushrooms, winds, footprints** (2026-12-22, owner's request). **Migration 66** (next free: 67): table
   `climbs` (best time of the week per spirit and tokens already paid, kept `RULES.sky.keepWeeks` weeks). (1)
   `packages/shared/src/skyway.ts`: pure places from the island and the week: `springsOf`, `windsOf`, `climbCourse` (20 platforms, 4
