@@ -165,14 +165,14 @@ Approved by the owner on 2026-12-22, to build next in a separate piece of work (
 - [x] **Throwing things**: snowballs in winter, petals in spring; whoever is hit staggers
 - [ ] **Hidden treasure of the day**: a chest in a hard-to-reach place, with clues; feathers and shoes help
 - [ ] **Pet that follows you**: walks and jumps with you, sometimes digs and finds something
-- [ ] **Mounts**: a dragon or a giant fox, very expensive, to show to the others
-- [ ] **Sky parkour**: floating platforms over the island, a trophy for whoever reaches the top
-- [ ] **Springboards and air currents**: mushrooms that throw you up, winds that carry you across the island
+- [x] **Mounts**: fox, snow lion, tiger, dragon and flying koi, with eggs, growth, stable, saddles, voices and a passenger
+- [x] **Sky parkour**: floating platforms over the island, a trophy for whoever reaches the top
+- [x] **Springboards and air currents**: mushrooms that throw you up, winds that carry you across the island
 - [x] **Hide and seek**: one looks, the others turn into things of the island (lanterns, bushes)
 - [x] **King of the hill**: stay longest on top of a spot, pushing the others off (same moves as PVP)
 - [ ] **Live fishing while walking**: different from today's fishing. Buy bait in the shop, cast at the waterfall, pull at
   the right moment while others watch; dearer bait draws rarer fish, with species the normal fishing does not have
-- [ ] **Footprints and trails**: each pair of shoes leaves its own mark (petals, flames, snow)
+- [x] **Footprints and trails**: each pair of shoes leaves its own mark (petals, flames, snow)
 - [x] **Island ghost**: at a surprise hour a spirit to chase together, a prize for whoever catches it
 - [x] **Game prizes**: island tokens won in all these games (daily maximum), spent in a special shop; items that Ki cannot
   buy (hats, trails, mounts, trophies); a crown on the champion of the week

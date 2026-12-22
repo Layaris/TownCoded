@@ -15,6 +15,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-cavalcature',
+    date: '2026-12-22',
+    en: {
+      title: 'Mounts',
+      items: [
+        'In the shop: the celestial fox, the majestic tiger, the sky dragon and, only in winter, the snow lion. They come as an egg that hatches with your tasks.',
+        'While walking press F, or the paw on a phone, to get on. The fox slides twice, the tiger leaps far, the lion runs on its own ice past the shore, the dragon flies.',
+        'They live in a stable near your home and grow with the hours your AI works, up to a last look with new colours. Each one has its own voice.',
+        'A friend can ride behind you. The forge makes saddles, bells and clan banners, and the lantern run has a board for who rides.',
+      ],
+    },
+    it: {
+      title: 'Le cavalcature',
+      items: [
+        'Nel negozio: la volpe celeste, la tigre maestosa, il drago del cielo e, solo d’inverno, il leone delle nevi. Arrivano in un uovo che si schiude con i tuoi task.',
+        'Mentre cammini premi F, o la zampa sul telefono, per salire. La volpe scivola due volte, la tigre salta lontano, il leone corre sul suo ghiaccio oltre la riva, il drago vola.',
+        'Vivono in una stalla vicino a casa e crescono con le ore di lavoro della tua AI, fino a un ultimo aspetto con colori nuovi. Ognuna ha il suo verso.',
+        'Un amico può sedersi dietro di te. La forgia fa selle, sonagli e stendardi del clan, e la corsa delle lanterne ha una classifica per chi è in sella.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-cielo',
     date: '2026-12-22',
     en: {

@@ -146,12 +146,12 @@ export function mountVoice(a: BaseAudioContext, kind: MountKind, say: MountSay, 
       const n = call ? 6 : 3;
       for (let i = 0; i < n; i++) {
         const f = (380 + Math.random() * 520) * v;
-        tone(a, f, t + i * 0.085, 0.09, 0.09 * near, 'sine', f * 2.1);
+        tone(a, f, t + i * 0.085, 0.09, 0.13 * near, 'sine', f * 2.1);
       }
       const at = t + n * 0.06;
-      tone(a, 392 * v, at, call ? 1.3 : 0.6, 0.1 * near, 'sine', 587 * v);
-      if (call) tone(a, 587 * v, at + 0.75, 1.3, 0.08 * near, 'sine', 330 * v);
-      tone(a, 788 * v, at + 0.05, call ? 1.1 : 0.5, 0.03 * near, 'sine', 1178 * v);
+      tone(a, 392 * v, at, call ? 1.3 : 0.6, 0.16 * near, 'sine', 587 * v);
+      if (call) tone(a, 587 * v, at + 0.75, 1.3, 0.13 * near, 'sine', 330 * v);
+      tone(a, 788 * v, at + 0.05, call ? 1.1 : 0.5, 0.05 * near, 'sine', 1178 * v);
     }
   }
 }

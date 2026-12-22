@@ -85,7 +85,7 @@ const HAT_LIFT: Readonly<Record<string, number>> = { kasa: 0.2, halo: 0.18, cat_
 const tmp = new THREE.Vector3();
 const second = new THREE.Vector3();
 /** How far behind the first rider the second one sits. */
-const PILLION = 0.42;
+const PILLION = 0.5;
 const tapGeometry = new THREE.CapsuleGeometry(.61, .78, 4, 9);
 const tapMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 
