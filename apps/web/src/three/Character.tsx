@@ -31,8 +31,10 @@ import { RANKS, familiarFor, familiarStage, type AgentView } from '@towncoded/sh
 import { accessoryParts, characterArm, characterBody, characterLeg, familiarParts } from './models';
 import { V, glowMaterial } from './voxel';
 import { Vox } from './Vox';
-import { detailedGraphics } from './graphics';
+import { detailedGraphics, newSpirits } from './graphics';
 import { OfudaRig } from './OfudaRig';
+import { SpiritRig } from './SpiritRig';
+import { gait, soul as newSoul } from './spiritMotion';
 import { Mount, isMount, mountWear, type MountHandle } from './Mount';
 import { stillRide } from './mountMotion';
 import { HIPS, mountedPose } from './mountedPose';
@@ -147,6 +149,9 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
   const style = useStyle(agent.handle) ?? 'fists';
   const isArmed = style !== 'fists';
   const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, air: false, low: 0, lean: 0, sliding: false, riding: false, said: 0, beat: 0, aloft: false, darted: false, hover: 0, spin: 0, aside: 1, flapping: false, gliding: false, nextWander: 0, phase: Math.random() * 10, init: false, fight: memory(), ride: new THREE.Vector3() });
+
+  /** What the new spirits do by themselves: knees, elbows, head, eyes. */
+  const soul = useRef(newSoul());
 
   const look = agent.look;
   const paper = agent.level === 0;
@@ -303,6 +308,16 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     if (furled.current) furled.current.visible = !walk?.glide;
     // The hill of a game lifts whoever is on it; what falls off the island does not come back up.
     const ground = preview || height < -0.3 ? 0 : rise(s.pos.x, s.pos.z);
+    if (newSpirits) {
+      const o = soul.current;
+      o.knees = o.elbows = null;
+      o.hips.yaw = o.hips.roll = o.hips.x = o.chest.yaw = o.chest.pitch = o.chest.roll = 0;
+      o.moving = moving && !riding;
+      o.speed = walk ? walk.speed : 1.7;
+      // Whoever walks looks where it goes; whoever works looks at its screen.
+      o.look = walk && moving ? { yaw: 0, pitch: 0 } : working && !walk ? { yaw: 0, pitch: 0.3 } : null;
+      o.stiff = false;
+    }
     g.position.set(s.pos.x, height + ground + s.hover * (still ? 0.5 : HOVER), s.pos.z);
     const seat = walk && seats.get(agent.handle);
     const rider = walk ? carriedBy(agent.handle) : null;
@@ -371,7 +386,8 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     b.scale.set(1+lift*.055,1+lift*.12-s.low*.17,1+lift*.055);
     s.spin = Math.max(0, s.spin - dt / 0.45);
     b.rotation.y = s.spin * Math.PI * 2;
-    const swing = moving && !riding ? Math.sin(s.stride) * 0.7 : 0;
+    const step = newSpirits && moving && !riding && !carrying ? gait(soul.current, s.stride, walk ? walk.speed || 2.4 : 1.7) : null;
+    const swing = moving && !riding ? Math.sin(s.stride) * (step?.leg ?? 0.7) : 0;
     legL.current.rotation.y = legR.current.rotation.y = armL.current.rotation.y = armR.current.rotation.y = 0;
     legL.current.rotation.z = legR.current.rotation.z = 0;
     legL.current!.rotation.x = swing;
@@ -441,6 +457,17 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       b.position.set(0, bob, 0);
       armL.current!.rotation.x = -swing * 0.8;
       armR.current!.rotation.x = swing * 0.8;
+      if (step) {
+        b.position.y = step.bob;
+        b.rotation.x = step.lean;
+        // The legs hang from hips that lean: they stay under the body.
+        legL.current.rotation.x -= step.lean * 0.8;
+        legR.current.rotation.x -= step.lean * 0.8;
+        armL.current.rotation.x = -Math.sin(s.stride) * step.arm + step.run * 0.12;
+        armR.current.rotation.x = Math.sin(s.stride) * step.arm + step.run * 0.12;
+        armL.current.rotation.z = -step.run * 0.1;
+        armR.current.rotation.z = step.run * 0.1;
+      }
       if (emote === 'wave' || emote === 'cheer') armR.current!.rotation.x = -2.6 + Math.sin(t * 10) * 0.3;
       if (emote === 'cheer') armL.current!.rotation.x = -2.6 + Math.cos(t * 10) * 0.3;
       if (emote === 'bow') b.rotation.x = 0.5;
@@ -502,6 +529,12 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     if (back) s.ride.set(back.x, 0, back.z);
     // A duel: the moves are drawn over the walk; a spirit blown off the island tumbles into the clouds.
     const act = walk && acts.get(agent.handle);
+    if (newSpirits) {
+      const o = soul.current;
+      o.mood = !act ? null : act.m === 'win' ? 'cheer' : act.m === 'hurt' || act.m === 'reel' || act.m === 'ko' ? 'hurt' : 'fierce';
+      o.stiff = !!act || !!seat || !!line || isArmed || held?.pose === 'ground' || held?.pose === 'soak' || held?.pose === 'bow';
+      if (o.stiff || held || up > 0.5 || s.lean > 0.2 || s.low > 0.3) o.knees = o.elbows = null;
+    }
     if (seat && height < -0.6) {
       const a = -(-height - 0.6) * 1.1;
       b.rotation.set(a, 0, 0);
@@ -582,7 +615,8 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       <group ref={body}>
         {detailedGraphics ? (
           <SoftGraphic key={lookKey + '|' + agent.accessory} fallback={legacyRig}>
-            <OfudaRig expression={pose && pose !== 'idle' ? pose : sleeping ? 'sleep' : emote} walking={walking} agent={agent} armL={armL} armR={armR} legL={legL} legR={legR} style={style} holdL={holdL} holdR={holdR} castShadow={!contactShadow} />
+            {newSpirits ? <SpiritRig expression={pose && pose !== 'idle' ? pose : sleeping ? 'sleep' : emote} soul={soul} agent={agent} armL={armL} armR={armR} legL={legL} legR={legR} style={style} holdL={holdL} holdR={holdR} castShadow={!contactShadow} preview={preview} />
+              : <OfudaRig expression={pose && pose !== 'idle' ? pose : sleeping ? 'sleep' : emote} walking={walking} agent={agent} armL={armL} armR={armR} legL={legL} legR={legR} style={style} holdL={holdL} holdR={holdR} castShadow={!contactShadow} />}
           </SoftGraphic>
         ) : legacyRig}
         {role === 'bomb' && <BombSign y={1.95 + tall} />}
@@ -617,16 +651,9 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         </group>
       )}
 
-      {agent.level >= 6 && (
-        <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glowMaterial(rank.color, agent.aura ? .28 : .55)}>
-          <ringGeometry args={agent.aura ? [.51, .575, 32] : [.55, .75 + Math.min(agent.stars, 10) * .06, 24]} />
-        </mesh>
-      )}
       {rising && <Ceremony kind="rank" color={rank.color} />}
       {agent.aura && agent.secondaryAura && (
-        <group rotation-y={Math.PI / 3} scale={[1.28, .76, 1.28]}>
-          <AuraTrail aura={agent.secondaryAura} walking={walking} preview={preview} />
-        </group>
+        <AuraTrail aura={agent.secondaryAura} walking={walking} preview={preview} over={agent.aura} />
       )}
       {(agent.aura || agent.trail) && <AuraTrail aura={agent.aura} trail={agent.trail} walking={walking} preview={preview && !drive} />}
       {agent.stars > 0 && <Sparkles count={6 + Math.min(agent.stars, 10) * 2} scale={[1.4, 2.2, 1.4]} position={[0, 1.1, 0]} size={3} speed={0.3} color="#fff3a3" />}

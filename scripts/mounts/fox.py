@@ -5,8 +5,10 @@ from sculpt import *
 import tack
 
 
-def build():
-    c = Creature('fox_celestial')
+def build(name='fox_celestial', only=None, head=1.22, snout=0):
+    """`only`: the tails it has (kon.py: one); `head`: how large its head is; `snout`: how much shorter its muzzle."""
+    c = Creature(name)
+    c.snout = snout
     c.bone('root', None, (0, 0, 0))
     c.bone('hips', 'root', (0, 1.06, -.62))
     c.bone('spine', 'hips', (0, 1.09, -.25))
@@ -27,6 +29,7 @@ def build():
         c.bone('hc' + k, 'hb' + k, (s * .2, .36, -.75))
         c.bone('hd' + k, 'hc' + k, (s * .2, .10, -.68))
     tails = {'tailM': (0, 0), 'tailL': (1, .55), 'tailR': (-1, .55)}
+    tails = {k: v for k, v in tails.items() if not only or k in only}
     shape = np.array([(0, 1.14, -.80), (0, 1.22, -1.06), (0, 1.46, -1.36), (0, 1.84, -1.52), (0, 2.22, -1.44), (0, 2.5, -1.18)])
     fat = [.085, .135, .215, .235, .165, .02]
     roots = {}
@@ -47,14 +50,14 @@ def build():
     # Head: broad skull, thin muzzle.
     c.ball((0, 1.70, .84), (.262, .225, .235), 'head', .10, 'head')
     c.ball((.135, 1.615, .90), (.125, .115, .13), 'head', .09, 'head', mirror=True)
-    c.cone((0, 1.635, .98), (0, 1.60, 1.29), .125, .058, ('head', 'head'), .09, 'muzzle', squash=((0, 1, 0), .86))
-    c.cone((0, 1.555, .96), (0, 1.545, 1.235), .075, .036, ('jaw', 'jaw'), .03, 'jaw', hair=.4)
-    c.ball((0, 1.628, 1.325), (.043, .034, .034), 'head', .012, 'nose', hair=0)
+    c.cone((0, 1.635, .98), (0, 1.60, 1.29 - snout), .125, .058, ('head', 'head'), .09, 'muzzle', squash=((0, 1, 0), .86))
+    c.cone((0, 1.555, .96), (0, 1.545, 1.235 - snout), .075, .036, ('jaw', 'jaw'), .03, 'jaw', hair=.4)
+    c.ball((0, 1.628, 1.325 - snout), (.043, .034, .034), 'head', .012, 'nose', hair=0)
     # Brow and the hollow where the eye sits.
     c.cone((.06, 1.765, 1.03), (.175, 1.80, .955), .030, .022, 'head', .05, 'head', mirror=True, hair=.5)
     c.ball((.125, 1.715, 1.03), (.072, .060, .06), 'head', .03, 'head', op=CUT, turn=(0, 32, 14), mirror=True)
     # Mouth line.
-    c.cone((0, 1.562, 1.30), (.072, 1.572, 1.07), .009, .007, 'head', .016, 'head', op=CUT, mirror=True)
+    c.cone((0, 1.562, 1.30 - snout), (.072, 1.572, 1.07), .009, .007, 'head', .016, 'head', op=CUT, mirror=True)
     # Cheeks: three locks a side.
     for a, b, r in (((.19, 1.66, .88), (.40, 1.60, .70), .085), ((.18, 1.59, .87), (.345, 1.46, .71), .08), ((.13, 1.53, .86), (.24, 1.35, .75), .075)):
         c.cone(a, b, r, .006, 'head', .06, 'cheek', mirror=True)
@@ -101,7 +104,7 @@ def build():
             w = np.cos(turn) * side + np.sin(turn) * up
             s = q[at] + w * f[at] * .72
             c.cone(s, s + d * .27 + w * .09, f[at] * .42, .005, b[min(4, at // 2)], .05, name)
-    c.grow(('head', 'muzzle', 'jaw', 'nose', 'cheek', 'ear', 'inner', 'tuft'), [b for b in c.bones if b == 'jaw' or b.startswith('ear')], c.at('head') - [0, .02, .02], 1.22)
+    c.grow(('head', 'muzzle', 'jaw', 'nose', 'cheek', 'ear', 'inner', 'tuft'), [b for b in c.bones if b == 'jaw' or b.startswith('ear')], c.at('head') - [0, .02, .02], head)
     return c, roots
 
 
@@ -128,6 +131,8 @@ def tones(c, P, N, F, coat, deep, cream, sock, sign, tip):
     # Belly, chest and inside of the legs.
     body = c.near(P, 'body')
     belly = smooth(-.15, -.62, N[:, 1] + wob * 2) * (y > .45) * smooth(.5, .2, z)
+    if c.snout:
+        belly = belly * smooth(.0, .06, c.near(P, 'tailM'))
     col = mix(col, cream, belly)
     ruff = smooth(.055, .0, c.near(P, 'ruff') + wob * .3)
     col = mix(col, cream, ruff)
@@ -154,15 +159,15 @@ def tones(c, P, N, F, coat, deep, cream, sock, sign, tip):
         col = mix(col, tip, near * smooth(.70, .50, along + wob * 1.3))
         col = mix(col, deep, near * smooth(.62, .74, along + wob) * smooth(1.05, .8, along) * .35)
     col = mix(col, rgb('#1c1212'), smooth(.012, .004, c.near(P, 'nose')))
-    col = mix(col, rgb('#2a1614'), smooth(.008, .0, _mouth(X)))
+    col = mix(col, rgb('#2a1614'), smooth(.008, .0, _mouth(X, c.snout)))
     col = mix(col, sign, signs(c, X, N))
     return col * (.93 + .12 * hair + .10 * (lock - .5))[:, None]
 
 
-def _mouth(P):
+def _mouth(P, snout=0):
     """Distance from the line of the lips."""
     x = np.abs(P[:, 0])
-    a, b = np.array([0, 1.562, 1.32]), np.array([.076, 1.574, 1.06])
+    a, b = np.array([0, 1.562, 1.32 - snout]), np.array([.076, 1.574, 1.06])
     q = np.stack([x, P[:, 1], P[:, 2]], 1)
     t = np.clip(((q - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
     return np.linalg.norm(q - a - t[:, None] * (b - a), axis=1) - .004

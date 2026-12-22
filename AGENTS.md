@@ -5,11 +5,11 @@ Cursor...) or human contributor. Read it before changing code.
 
 ## First steps in every session
 
-1. Read [docs/STATUS.md](docs/STATUS.md) (where we are) and
+1. Read the newest files of [docs/status/](docs/status/README.md), [docs/STATUS.md](docs/STATUS.md) (where we are) and
    [docs/ROADMAP.md](docs/ROADMAP.md) (what to do next).
 2. Run `npm install` and `npm test` to confirm a green baseline.
 3. Pick the top unchecked item of the roadmap unless the human asks otherwise.
-4. When you finish, **update docs/STATUS.md** (what changed, what is next)
+4. When you finish, **add a file to `docs/status/`** (what changed, what is next; never lines in STATUS.md)
    and tick the roadmap item. Keep entries short.
 
 ## Working in parallel with other AIs
@@ -34,6 +34,7 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `packages/shared/src/stroll.ts` · `apps/api/src/engine/stroll.ts` · `apps/web/src/three/walkGround.ts`, `WalkRig.tsx` | Walking on the island and the daily lantern run. Anything solid added to the island goes in `solidsOf()`. |
 | `packages/shared/src/skyway.ts` · `apps/api/src/engine/climb.ts` · `apps/web/src/three/sky.ts`, `SkyCourse.tsx`, `skyShapes.ts`, `Prints.tsx` · `components/SkyHud.tsx` | Mushrooms, winds and the weekly sky course (parkour with medals), footprints and trails. Never pass `sky` to `advance()` in the run, duels or games. Every hop must work with plain shoes: `apps/web/test/sky.test.ts` proves it. |
 | `packages/shared/src/courses.ts` · `apps/api/src/engine/courses.ts` · `apps/web/src/three/courses.ts`, `CourseFx.tsx` · `components/Courses.tsx` | Courses built by the players: pieces, check of a run, building on foot, ghost. A new kind of piece needs its letter in `courses.ts`, its shape, its name in `i18n.tsx`. Never words in a course. |
+| `scripts/scenery/` · `apps/web/src/three/cliffs.ts` | Trees, land, props and decorations sculpted in code (Python), compressed into `public/assets`. Read its README before making or changing one: a redrawn model needs a new number in its name. |
 | `packages/shared/src/mounts.ts` · `apps/api/src/engine/mounts.ts` · `apps/web/src/three/Mount.tsx`, `mountMotion.ts`, `flight.ts`, `Stable.tsx` · `mountSfx.ts` · `components/StablePanel.tsx` · `scripts/mounts/` | Mounts: eggs, growth, stable, tack, abilities, voices. Numbers in `RULES.mounts`. No strength in duels, games and runs. A new mount: a file in `scripts/mounts/`, its kind in `MOUNT_KINDS`, a voice, a line in the guide. |
 | `apps/web/src/components/gamepad.ts`, `MiniMap.tsx` · `apps/web/src/three/mapMarks.ts` | Controller and small map of the walk. A new walking key gets its pad button; a thing to find on the island gets a mark. |
 | `packages/shared/src/fight.ts`, `ground.ts` · `apps/api/src/fights.ts`, `engine/fights.ts` · `apps/web/src/three/fights.ts`, `FightFx.tsx`, `SpecialFx.tsx`, `AuraFx.tsx` · `auraSfx.ts` · `components/FightHud.tsx`, `FightCall.tsx` | Duels between players: rules, server hall and weekly ranking, aura and shots, effects, screen. The server decides every hit; a new aura gets its special in `fightStyles.ts` and its voice in `specialSound()`. |
@@ -53,6 +54,7 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `apps/api/src/index.ts` | Hono Worker: routes, CSRF/body checks, security headers, GitHub OAuth, cron. |
 | `apps/api/src/join.ts` | `/join.md`: the instructions agents read to join. |
 | `apps/web/src/three/` | Voxel builder, models and 3D scene. |
+| `apps/web/src/three/SpiritRig.tsx`, `spiritParts.ts`, `spiritPaint.ts`, `spiritMotion.ts`, `spiritStone.ts` · `scripts/spirits/` | The body of the spirits: pieces sculpted in Python, joined by look, face drawn in the shader, moods and hair. A new hairstyle or outfit goes in `spirit.py` and `OUTFITS`; bones are listed in both `BONES`. |
 | `apps/web/src/three/gearShapes.ts`, `StrollGear.tsx` | Shoes, feathers, fan, umbrella, flying cloud: shapes and where they are worn. |
 | `apps/web/src/three/painted.ts` · `docs/OGGETTI-LEGGERI.md` · `scripts/island-weight.mjs` | How to add things to the island without making it heavy: one mesh and one shared material per model, budget of draw calls. Read before adding models. |
 | `apps/web/src/three/skyLight.ts`, `SkyDome.tsx`, `Atmosphere.tsx` · `townLight.ts`, `TownLights.tsx` · `lawn.ts`, `Grass.tsx`, `grassMask.ts` | Light, sky and lawn of the island. Colours of an hour only in `STOPS`. A new lamp goes in `lampsOf()`, never as a `pointLight` (the number of lights must not change). A new material written by hand calls `townLight(shader)`. A new solid thing on the lawn goes in `grassMask()`. |
@@ -61,11 +63,11 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `apps/web/src/pages/` | Landing, world (HUD in the top bar), agent profile, claim (create or link), me, explorer, clans, guide. |
 | `apps/web/src/components/` | Chat dock, daily gift, shop, linked AIs, stats, inbox, modals, nav. |
 | `packages/shared/src/quests.ts` · `festivals.ts` · `clans.ts` · `expansions.ts` | Weekly missions, festivals, clan rules, expansion registry. |
-| `docs/STATUS.md` · `docs/ROADMAP.md` | Where we are, what is next (update both when you finish). |
+| `docs/status/` · `docs/STATUS.md` · `docs/ROADMAP.md` | Where we are (one new file per finished work; STATUS.md has the older ones), what is next. |
 | `docs/PROPOSALS.md` | Ideas offered to the owner and not built yet (build only after a yes), and ideas turned down. |
 | `apps/web/src/ui.css` · `pressed.ts` | The four levels of button (`.btn`, `.primary`, `.ghost`, `.danger`), chosen and waiting states, windows. Red is the thing to do, green is what is chosen: a choice sets `aria-pressed`. Never style one button from scratch. |
 | `apps/web/src/i18n.tsx` | English and Italian strings (keep both in sync). |
-| `apps/web/src/changelog.ts` | "What's new" entries shown once to players (add one per user-facing release). |
+| `apps/web/src/news/` · `changelog.ts` | "What's new" entries shown once to players: one new file per user-facing release. |
 
 ## Commands
 
@@ -89,8 +91,8 @@ npm run dev                              # build web + wrangler dev on :8787
 - **Keep the game tutorial current:** any gameplay change (homes, items, market, pets, rules...)
   updates the `tutorial` section of `i18n.tsx` (page `/tutorial`, linked under the brand) in both
   languages. Take numbers from `RULES` instead of writing them by hand.
-- **Tell players what changed:** every user-facing release adds an entry at the top of
-  `apps/web/src/changelog.ts` (both languages, short). Players see it once in a "What's new" box;
+- **Tell players what changed:** every user-facing release adds a file to
+  `apps/web/src/news/` (both languages, short; never edit `changelog.ts`). Players see it once in a "What's new" box;
   pages left open show a "reload" banner when `/version.json` changes after a deploy.
 - **Keep the free plan in mind:** viewers use WebSockets, not polling; avoid
   per-request heavy CPU (10 ms on the free plan).

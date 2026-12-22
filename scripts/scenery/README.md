@@ -1,0 +1,27 @@
+# Nature, props and decorations, sculpted in code
+
+Every file here holds a table `MODELS`: the name of the asset and the function that sculpts it. All the shapes, the paints and the
+shade in the folds come from `kit.py`. There are no textures: the art is in the colours of the vertices, so a model is one draw call.
+
+```bash
+python scripts/scenery/make.py out/ plot_ garden     # sculpts the models whose name holds one of the words (all without words)
+node scripts/scenery/pack.mjs out/ plot_ garden      # compresses them into apps/web/public/assets/towncoded-3d-v1/
+```
+
+Needs Python with `numpy scipy scikit-image xatlas fast-simplification pillow numba mapbox_earcut`; the game needs none of it.
+
+- `trees.py`: trees and the great cherry of the square (layers `plaza-crown`, `plaza-blossom`, `plaza-frost`; wood is `bark`, leaves are `leaf`).
+- `land.py`: floating islets, rings of land, crystals. `props.py`: fence, sign, banner, parcel, terminal, stairs, bench, vegetable bed.
+
+## What the game expects
+
+- +z towards who looks, +y up, base on y = 0, sizes in tiles. `FittedGraphic` scales a model into the box of its old voxel shape:
+  keep the same proportions. The islets and the rings are placed as they are, with the lawn at y = 0.
+- Some materials have a name the code looks for: `#cb8a8a` (sign) and `#8e829c` (banner) take the colour of the owner, `koi-pond-water`,
+  `stone-lantern-flame`, `twin-lantern-paper`, `album-vetro`. Every other material melts into one mesh.
+- Glass, or a leaf with two faces, is one more draw call: give a thin thing a thickness, or both faces by hand.
+- In `lathe` the profile starts from the bottom, outside. A shape that looks black is inside out.
+
+`/assets` is cached for a year. A model that is already online and is made again needs a new number in its name: here, in `revisedGraphics`
+(`apps/web/src/three/graphics.ts`), in `scripts/catalogue/list.mjs`, and in `apps/web/src/shopThumbs.ts` when the shop sells it
+(then `node scripts/shop-thumbs.mjs <item>`).

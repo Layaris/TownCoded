@@ -36,8 +36,11 @@ function grain(geometry: THREE.BufferGeometry): number {
   return edges[edges.length >> 1] ?? 0;
 }
 
-/** Join the vertices that share a small cube, a facing and a color. Null when it would not help. */
-export function coarsen(geometry: THREE.BufferGeometry, cell: number): THREE.BufferGeometry | null {
+/**
+ * Join the vertices that share a small cube, a facing and a color. Null when it would not help.
+ * `kin` says it otherwise: vertices with a different number (0 to 511) never join, whatever their color.
+ */
+export function coarsen(geometry: THREE.BufferGeometry, cell: number, kin?: (vertex: number) => number): THREE.BufferGeometry | null {
   const position = geometry.attributes.position as Plain | undefined;
   const normal = geometry.attributes.normal as Plain | undefined;
   if (!position || !normal || !(cell > 0)) return null;
@@ -45,7 +48,7 @@ export function coarsen(geometry: THREE.BufferGeometry, cell: number): THREE.Buf
   geometry.computeBoundingBox();
   const { min, max } = geometry.boundingBox!;
   if (Math.max(max.x - min.x, max.y - min.y, max.z - min.z) / cell > 2000) return null;
-  const color = (geometry.attributes.paint ?? geometry.attributes.color) as Plain | undefined;
+  const color = kin ? undefined : (geometry.attributes.paint ?? geometry.attributes.color) as Plain | undefined;
   const clusters = new Map<number, number>();
   const first: number[] = [];
   const sums: number[] = [];
@@ -55,6 +58,7 @@ export function coarsen(geometry: THREE.BufferGeometry, cell: number): THREE.Buf
     const nx = normal.getX(v), ny = normal.getY(v), nz = normal.getZ(v);
     let key = Math.floor((x - min.x) / cell) * 4194304 + Math.floor((y - min.y) / cell) * 2048 + Math.floor((z - min.z) / cell);
     key = key * 8 + (nx > 0 ? 1 : 0) + (ny > 0 ? 2 : 0) + (nz > 0 ? 4 : 0);
+    if (kin) key = key * 512 + kin(v);
     if (color) key = key * 64 + Math.min(3, Math.floor(Math.sqrt(color.getX(v)) * 4)) + Math.min(3, Math.floor(Math.sqrt(color.getY(v)) * 4)) * 4 + Math.min(3, Math.floor(Math.sqrt(color.getZ(v)) * 4)) * 16;
     let id = clusters.get(key);
     if (id === undefined) {

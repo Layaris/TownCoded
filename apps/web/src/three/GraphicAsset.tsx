@@ -12,7 +12,7 @@ import { roofMaterials } from './RoofSnow';
 
 export { GraphicAsset } from './GraphicAssetBoundary';
 
-const bark = new Set(['#694355', '#784559', '#774656']);
+const bark = new Set(['bark']);
 
 const flames = new Set(['stone-lantern-flame', 'twin-lantern-paper']);
 
@@ -46,11 +46,12 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
     reference.computeBoundingBox();
     const target = reference.boundingBox!;
     const source = boundsOf(scene, !idle);
-    const snowy = model.startsWith('home:') && model.endsWith(':snow');
+    const islet = model.startsWith('home-islet');
+    const snowy = (islet || model.startsWith('home:')) && model.endsWith(':snow');
     const palette = paletteFor(snowy ? model.slice(0, -5) : model);
     // A small model takes its owner's color in the paint; a house keeps it in its own mesh and shares the rest.
     const home = model.startsWith('home:');
-    const roof = snowy ? roofMaterials(scene) : undefined;
+    const roof = snowy && !islet ? roofMaterials(scene) : undefined;
     const blossomTree = model === 'decor:sakura_tree:sakura';
     const blossomGate = model === 'decor:ltd_sakura_gate:sakura';
     const lit = (name: string) => name.startsWith('machiya-window-') || (model.startsWith('home:4:') && name === '#f8d49a');
@@ -61,7 +62,7 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
         if (name === 'album-vetro' || name === 'koi-pond-water' || flames.has(name)) return null;
         if (lit(name)) return 'window';
         if ((blossomTree && !bark.has(name)) || (blossomGate && name === 'leaf')) return 'blossom';
-        if (roof?.has(material)) return 'roof';
+        if (roof?.has(material) || (islet && snowy)) return 'roof';
         if (home && palette?.materials.includes(name)) return 'accent';
         return 'paint';
       },
@@ -88,7 +89,7 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
     const anchor = target.getCenter(new THREE.Vector3());
     anchor.y = target.min.y;
     // The home islet and its stones are authored in world units with the lawn at y=0.
-    if (model !== 'home-islet' && model !== 'home-islet-stone') {
+    if (!islet) {
       root.scale.setScalar(factor);
       root.position.copy(anchor).sub(new THREE.Vector3(center.x, source.min.y, center.z).multiplyScalar(factor));
     }

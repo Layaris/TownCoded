@@ -2,6 +2,9 @@
 export const graphicsAssets = '/assets/towncoded-3d-v1';
 export const detailedGraphics = new URLSearchParams(globalThis.location?.search).get('graphics') !== 'classic';
 
+/** The spirits sculpted again (scripts/spirits). The first ones are still there with `?spirits=old`, to compare. */
+export const newSpirits = new URLSearchParams(globalThis.location?.search).get('spirits') !== 'old';
+
 const names = new Set([
   'botteghe/code',
   'botteghe/writing',
@@ -137,6 +140,7 @@ const names = new Set([
   'ambiente/order_board',
   'ambiente/shrine',
   'ambiente/ascension_crystal',
+  'ambiente/ascension_crystal_rose',
   'ambiente/plot_fence',
   'ambiente/clan_banner',
   'ambiente/plot_sign',
@@ -179,18 +183,35 @@ const names = new Set([
 ]);
 // Static assets are cached as immutable, so revised geometry gets a new URL.
 const revisedGraphics: Readonly<Record<string, string | undefined>> = {
+  'ambiente/plot_fence': 'ambiente/plot_fence-v2',
+  'ambiente/plot_sign': 'ambiente/plot_sign-v2',
+  'ambiente/clan_banner': 'ambiente/clan_banner-v2',
+  'ambiente/delivery_parcel': 'ambiente/delivery_parcel-v2',
+  'ambiente/work_terminal': 'ambiente/work_terminal-v2',
+  'ambiente/stone_stairs': 'ambiente/stone_stairs-v2',
+  'ambiente/wood_bench': 'ambiente/wood_bench-v2',
+  'decorazioni/garden_stage_1': 'decorazioni/garden_stage_1-v2',
+  'decorazioni/garden_stage_2': 'decorazioni/garden_stage_2-v2',
+  'decorazioni/garden_stage_3': 'decorazioni/garden_stage_3-v2',
+  'ambiente/sky_islet': 'ambiente/sky_islet-v2',
+  'ambiente/island_ring_2': 'ambiente/island_ring_2-v2',
+  'ambiente/island_ring_3': 'ambiente/island_ring_3-v2',
+  'ambiente/ascension_crystal': 'ambiente/ascension_crystal-v2',
+  'ambiente/snow_rowan': 'ambiente/snow_rowan-v2',
+  'ambiente/plaza_sakura': 'ambiente/plaza_sakura-v2',
+  'catalogo/sakura_tree': 'catalogo/sakura_tree-v2',
   'abiti/haori': 'abiti/haori-v2',
-  'ambiente/pine': 'ambiente/pine-v2',
-  'ambiente/round_tree': 'ambiente/round_tree-v2',
-  'ambiente/snow_pine': 'ambiente/snow_pine-v2',
-  'ambiente/maple_autumn': 'ambiente/maple_autumn-v2',
+  'ambiente/pine': 'ambiente/pine-v3',
+  'ambiente/round_tree': 'ambiente/round_tree-v3',
+  'ambiente/snow_pine': 'ambiente/snow_pine-v3',
+  'ambiente/maple_autumn': 'ambiente/maple_autumn-v3',
   'catalogo/home_2': 'catalogo/home_2-v2',
   'catalogo/home_3': 'catalogo/home_3-v3',
   'catalogo/home_4': 'catalogo/home_4-v2',
   'catalogo/koi_pond': 'catalogo/koi_pond-v2',
   'catalogo/stone_lantern': 'catalogo/stone_lantern-v2',
-  'ambiente/home_islet': 'ambiente/home_islet-v2',
-  'ambiente/home_islet_stone': 'ambiente/home_islet_stone-v2',
+  'ambiente/home_islet': 'ambiente/home_islet-v3',
+  'ambiente/home_islet_stone': 'ambiente/home_islet_stone-v3',
   'catalogo/shikigami': 'catalogo/shikigami-ears-v2',
   'capelli/long': 'capelli/long-v2',
   'capelli/curly': 'capelli/curly-v2',
@@ -226,7 +247,9 @@ const aliases: Readonly<Record<string, string | undefined>> = {
   islet: 'ambiente/sky_islet',
   'mini-island': 'ambiente/sky_islet',
   'home-islet': 'ambiente/home_islet',
+  'home-islet:snow': 'ambiente/home_islet',
   'home-islet-stone': 'ambiente/home_islet_stone',
+  'home-islet-stone:snow': 'ambiente/home_islet_stone',
   'sky-ferry': 'eventi/sky_ferry',
   'lantern-wish': 'eventi/wish_lantern',
   'event:night_market': 'eventi/night_market_awning',
