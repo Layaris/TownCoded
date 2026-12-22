@@ -1,7 +1,7 @@
 """Pieces that many decorations share: sprays of leaves, blossoms, mounds of moss, snow, roofs, paper lanterns, ropes, bamboo."""
 from kit import *
 from props import OAK, OAK_DARK, CEDAR, PLUM, nail, rope, leaf
-from land import tufts, small_lantern
+from land import GRASS, GRASS_DARK, GRASS_LIGHT, boulder, lay, tufts, small_lantern
 
 RED, RED_DARK, INK, IVORY, GOLD, COPPER = '#c8402f', '#93271f', '#2f2a2e', '#f3ead4', '#e6bb5c', '#7fa892'
 

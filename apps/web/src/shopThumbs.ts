@@ -17,7 +17,7 @@ const sculpted = new Set(['neko', 'kitsune', 'shiba', 'tanuki', 'red_panda', 'mo
 const leafy = new Set(['sakura_tree', 'bonsai', 'ltd_plum_tree', 'ltd_sakura_gate', 'ltd_winter_camellia', 'path_sakura_picnic', 'path_sakura_tree', 'path_momiji_bridge']);
 
 /** Drawn again more than once. */
-const again: Readonly<Record<string, string | undefined>> = { home_hut: '-v4', koi_pond: '-v3', stone_lantern: '-v3', ltd_kiri_seed_chest: '-v3', ltd_nishijin_loom: '-v4', goldfish_bag: '-v4', spirit_orb: '-v4' };
+const again: Readonly<Record<string, string | undefined>> = { home_hut: '-v4', koi_pond: '-v3', stone_lantern: '-v3', ltd_kiri_seed_chest: '-v3', ltd_nishijin_loom: '-v4', goldfish_bag: '-v4', spirit_orb: '-v4', teru_bozu: '-v4', shiny_teru_bozu: '-v4', mythic_teru_bozu: '-v4', isle_hill_flag: '-v3' };
 
 /** Revised images get a new URL because the CDN caches these assets as immutable. */
 export function shopThumbPath(id: string): string {

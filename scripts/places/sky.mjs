@@ -9,32 +9,42 @@ import { torii } from './landmarks.mjs';
 const k2 = rgb('#fff'), still = { mat: 'still' };
 const near = (m, fn) => { if (!m.afar) fn(); };
 
-/** The rock that hangs under a step: a broken cone in layers, cut by planes, with smaller spikes around the big one. */
+/** The colours of a boulder: brown under the lawn, greyer below, damp and moss where the grass drips, snow where it can lie. */
+const rocky = (deep, snow) => (p, n, c) => {
+  const t = clamp(-p.y / deep, 0, 1);
+  c.lerp(k2.set(snow ? '#8596b4' : '#857d8b'), smoothstep(t, 0.15, 1) * 0.8).multiplyScalar(0.90 + 0.10 * n.y + 0.16 * noise(p.x * 9, p.y * 9, p.z * 9));
+  if (snow) c.lerp(k2.set(SNOW), 0.9 * smoothstep(n.y, 0.35, 0.75)); else c.lerp(k2.set('#7c9a49'), 0.75 * smoothstep(n.y, 0.42, 0.8) * (1 - t * 0.7));
+};
+/** A boulder without its back, that nobody sees: it is inside the rock. */
+function outer(g) {
+  const p = g.attributes.position, n = g.attributes.normal, at = [], nn = [];
+  for (let i = 0; i < p.count; i += 3) if (Math.max(p.getZ(i), p.getZ(i + 1), p.getZ(i + 2)) > -0.08) for (let j = i; j < i + 3; j++) { at.push(p.getX(j), p.getY(j), p.getZ(j)); nn.push(n.getX(j), n.getY(j), n.getZ(j)); }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3));
+}
+/** Boulders side by side around the middle: `size` of one, `out` where their faces are. */
+function row(m, y, out, size, { snow = false, deep, turn = 0, tall = 0.86 } = {}) {
+  const high = size;
+  if (m.afar) size *= out > 1.2 ? 1.35 : 2.3; // from afar fewer and wider, never taller: they would come out of the lawn
+  const many = Math.max(3, Math.round((TAU * out) / size / 0.92)), tints = snow ? ['#bcc8da', '#a8b6cc', '#ccd6e4'] : ['#bfae97', '#ab9f92', '#cdbea5'];
+  for (let i = 0; i < many; i++) {
+    const a = turn + ((i + (m.random() - 0.5) * 0.3) / many) * TAU, s = size * (0.88 + m.random() * 0.24), d = out - s * (m.afar ? 0.30 : 0.42);
+    m.put(outer(kit.boulder(m.random, { detail: m.afar ? 1 : 2 })).scale(s * 1.12, high * tall * (0.88 + m.random() * 0.24), s * (m.afar ? 0.7 : 1)).rotateZ((m.random() - 0.5) * 0.4).rotateY(a).translate(Math.sin(a) * d, y + (m.random() - 0.5) * high * 0.14, Math.cos(a) * d),
+      tints[Math.floor(m.random() * 3)], { ...still, vary: 0.07, dirt: 0, glow: 0.05, paint: rocky(deep, snow) });
+  }
+}
+/** The rock that hangs under a step: boulders packed around a dark core in rows that get narrower, and crags that hang at the bottom. */
 function hanging(m, r, deep, { snow = false, spikes = 6, layers = 5 } = {}) {
-  const random = m.random, s = random() * 50, n = m.afar ? [6, 14] : [26, 54];
-  const planes = Array.from({ length: 22 }, (_, i) => { const a = i * 2.4 + random(), up = -0.2 - random() * 0.5; return [V(Math.cos(a), up, Math.sin(a)).normalize(), 0.60 + random() * 0.17]; }), d = V();
-  const shape = (t, a) => {
-    // Each layer sticks out a little over the one below.
-    const k = t * layers, step = (Math.floor(k) + smoothstep(k % 1, 0.62, 1)) / layers, R = t > 0.99 ? 0 : lerp(1, 0.05, lerp(t, step, 0.45) ** 1.12);
-    d.set(Math.cos(a) * R, -t * 0.98, Math.sin(a) * R).multiplyScalar(0.93 + 0.2 * noise(Math.cos(a) * 1.9 + s, t * 3.1, Math.sin(a) * 1.9));
-    if (t > 0.06) for (const [q, far] of planes) { const over = d.dot(q) - far; if (over > 0) d.addScaledVector(q, -over * 0.9); }
-    return [d.x * r * 0.93, d.y * deep - 0.12, d.z * r * 0.93];
-  };
-  const top = snow ? '#c3ccd8' : '#cdbfa6', low = snow ? '#7f90ad' : '#8b7d82', band = snow ? '#aab9cf' : '#b39d86';
-  const paint = (p, nn, c) => {
-    const t = clamp(-p.y / deep, 0, 1), wave = noise(p.x * 2.2 / r, 7, p.z * 2.2 / r) * 0.12, l = Math.sin((t + wave) * layers * TAU);
-    c.set(top).lerp(k2.set(low), smoothstep(t, 0.1, 0.95)).lerp(k2.set(band), smoothstep(l, 0.1, 0.8) * 0.5).multiplyScalar(0.86 + 0.26 * noise(p.x * 13, p.y * 13, p.z * 13));
-    // Damp and moss right under the lawn.
-    if (snow) c.lerp(k2.set(SNOW), 0.75 * smoothstep(nn.y, 0.05, 0.6)); else c.lerp(k2.set('#6d8a42'), 0.7 * smoothstep(noise(p.x * 5, p.y * 3 + 9, p.z * 5) - t * 1.5, 0.12, 0.4));
-  };
-  const skin = kit.sheet(n[0], n[1], (u, v) => shape(u, v * TAU), null, true);
-  m.put(crease(skin, m.afar ? 0.8 : 0.42), '#ffffff', { ...still, vary: 0, dirt: 0, glow: 0.09, paint });
-  for (let i = 0; i < (m.afar ? Math.min(3, spikes) : spikes); i++) {
-    const a = i * 2.4 + 0.7, e = r * (0.5 + 0.2 * random()), h = deep * (0.3 + 0.16 * random());
-    const g = rock(1, random, { squash: [h * 0.62, h, h * 0.56], detail: m.afar ? 1 : 3, cuts: 16, angle: 0.42 }), q = g.attributes.position;
-    // Pointed at the bottom, leaning towards the middle.
-    for (let j = 0; j < q.count; j++) { const t = clamp(0.5 - q.getY(j) / h / 1.7, 0, 1), w = lerp(1.12, 0.12, t ** 1.25), lean = -0.22 * t * h; q.setX(j, q.getX(j) * w + Math.cos(a) * lean); q.setZ(j, q.getZ(j) * w + Math.sin(a) * lean); }
-    m.put(crease(g, 0.42).translate(Math.cos(a) * e, -0.14 - h * 0.62, Math.sin(a) * e), '#ffffff', { ...still, vary: 0.06, dirt: 0, glow: 0.09, paint });
+  const rows = m.afar ? 2 : Math.max(2, layers - 2), dark = snow ? '#5d6b88' : '#4d4248';
+  m.put(kit.lathe([[r * 0.84, -0.05], [r * 0.70, -deep * 0.3], [r * 0.36, -deep * 0.62], [0, -deep * 0.8]].reverse(), m.afar ? 7 : 20, { hard: 0 }), dark, { ...still, vary: 0, dirt: 0 });
+  for (let i = 0; i < rows; i++) {
+    const t = i / rows, size = Math.min(deep / rows, r * 0.6) * lerp(1.22, 0.95, t);
+    row(m, -0.07 - size * 0.40 - t * deep * 0.80, r * 0.97 * (1 - t) ** 0.75, size, { snow, deep, turn: i * 1.3 });
+  }
+  for (let i = 0; i < (m.afar ? (r > 2 ? 4 : 0) : spikes); i++) {
+    const a = i * 2.4 + 0.7, e = i ? r * (0.16 + 0.20 * m.random()) : 0, h = deep * (i ? 0.30 + 0.14 * m.random() : 0.46), y = -deep * (i ? 0.60 : 0.76);
+    const g = kit.boulder(m.random, { detail: 1 }), p = g.attributes.position;
+    for (let j = 0; j < p.count; j++) { const k = lerp(1, 0.34, smoothstep(0.5 - p.getY(j), 0.25, 1)); p.setX(j, p.getX(j) * k); p.setZ(j, p.getZ(j) * k); }
+    m.put(g.scale(h * 0.66, h * 1.15, h * 0.62).rotateY(a).translate(Math.cos(a) * e, y - h * 0.12, Math.sin(a) * e), snow ? '#a3b1c8' : '#a3978f', { ...still, vary: 0.07, dirt: 0, glow: 0.05, paint: rocky(deep, snow) });
   }
 }
 /** The lawn: flat where one stands, its edge hangs over the rock in soft tongues. `bare(x, z)`: nothing grows there. */
@@ -127,14 +137,10 @@ const variants = {
   },
   /** The boulder where the climb starts: it stands on the grass, 0.92 tall. */
   start(m, snow) {
-    const r = 1.35, h = 0.92, s = 4.2;
-    const planes = Array.from({ length: 19 }, (_, i) => { const a = i * 2.4 + m.random() * 0.8; return [V(Math.cos(a), 0.12 + m.random() * 0.3, Math.sin(a)).normalize(), 1.0 + m.random() * 0.1]; }), d = V();
-    m.put(crease(kit.sheet(m.afar ? 3 : 15, m.afar ? 14 : 56, (u, v) => {
-      const a = v * TAU, k = lerp(1.13, 0.97, u ** 0.8) * (0.96 + 0.14 * noise(Math.cos(a) * 2 + s, u * 2.4, Math.sin(a) * 2));
-      d.set(Math.cos(a) * k, 0, Math.sin(a) * k);
-      for (const [q, far] of planes) { const over = d.dot(q) + q.y * (u - 0.4) * 0.6 - far; if (over > 0 && u < 0.97) d.addScaledVector(q, -over * 0.9); }
-      return [d.x * r, lerp(-h - 0.06, -0.08, u), d.z * r];
-    }, null, true), 0.42), '#ffffff', { ...still, vary: 0, dirt: 0, paint: (p, n, c) => { c.set(snow ? '#b9c6d8' : '#b8ad9d').lerp(k2.set(snow ? '#dfe8f2' : '#e2d6be'), smoothstep(p.y, -h, -0.1)).multiplyScalar(0.8 + 0.32 * noise(p.x * 11, p.y * 11, p.z * 11)); if (snow) c.lerp(k2.set(SNOW), 0.8 * smoothstep(n.y, 0.1, 0.5)); else c.lerp(k2.set('#6f9440'), 0.75 * smoothstep(noise(p.x * 4, p.y * 3 + 3, p.z * 4), 0.55, 0.75)); } });
+    const r = 1.35, h = 0.92;
+    m.put(kit.lathe([[r * 0.95, -h - 0.05], [r * 0.90, -0.4], [r * 0.86, -0.05]], m.afar ? 12 : 26, { hard: 0 }), snow ? '#5d6b88' : '#4d4248', { ...still, vary: 0, dirt: 0 });
+    row(m, -0.31, r * 0.985, 0.50, { snow, deep: 2, tall: 0.9 });
+    row(m, -0.74, r * 1.09, 0.58, { snow, deep: 2, turn: 0.35 });
     lawn(m, r, { snow, bare: (x, z) => Math.hypot(x, z) < 0.85 || (Math.abs(x) < 0.4 && z < -0.3), many: 34 });
     if (!snow) ivy(m, r, 6, 0.6);
     const paint = snow ? snowy(0.2, 0.6) : mossy(0.9, '#7aa848');

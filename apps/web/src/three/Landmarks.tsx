@@ -29,7 +29,7 @@ const models = {
   ferry_pier: 'ferry-pier-v3',
   wish_lantern: 'wish-lantern-v3',
   night_market: 'night-market-v3',
-  traveler: 'traveler-v3',
+  traveler: 'traveler-v4',
   market_courtyard: 'market-courtyard-v5',
   resting_courtyard: 'resting-courtyard-v4',
   shrine_courtyard: 'shrine-courtyard-v5',

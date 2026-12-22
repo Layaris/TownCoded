@@ -48,11 +48,10 @@ function plantRings(rings: number, seed: string, season: SeasonTheme, paved: boo
     for (let i = 0; i < loop; i++) {
       if (!paved && i % 3 === 0) continue;
       const a = i * tau / loop;
-      const distance = ring.lane + (i % 2 ? 1 : -1) * (.52 + random() * .082);
-      paving(Math.cos(a) * distance, Math.sin(a) * distance, .20 + random() * .06, .26 + random() * .11, -a, .071);
-      if (paved && i % 3 === 0) {
-        const d = ring.lane + (i % 2 ? -.51 : .51);
-        paving(Math.cos(a) * d, Math.sin(a) * d, .17 + random() * .08, .21 + random() * .1, -a, .056);
+      // A stone on each side of the lane, of every size: long ones, small ones, some sunk in the grass.
+      for (const side of paved ? [-1, 1] : [i % 2 ? 1 : -1]) {
+        const turn = a + (random() - .5) * .30 / ring.lane, distance = ring.lane + side * (.60 + random() * .10);
+        paving(Math.cos(turn) * distance, Math.sin(turn) * distance, .12 + random() * .10, .17 + random() * .22, -turn, .02 + random() * .07);
       }
     }
 

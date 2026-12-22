@@ -168,6 +168,23 @@ export function rock(r, random, { squash = [1, 0.75, 1], detail = 2, cuts = 9, a
   }
   return crease(g, angle).scale(r * squash[0], r * squash[1], r * squash[2]);
 }
+/** A boulder like those of the cliffs (three/cliffs.ts): a ball cut by a few planes, the edges between them worn round. One unit wide. */
+export function boulder(random, { planes = 11, detail = 2 } = {}) {
+  const cuts = Array.from({ length: planes }, (_, i) => {
+    const n = i < 6 ? V().setComponent(i >> 1, i % 2 ? 1 : -1) : V(...[0, 0, 0].map(() => (random() < 0.5 ? -1 : 1) * (0.35 + random() * 0.65)));
+    n.x += (random() - 0.5) * 0.5; n.y += (random() - 0.5) * 0.42; n.z += (random() - 0.5) * 0.5;
+    return n.normalize().divideScalar(i < 6 ? 0.41 + random() * 0.08 : 0.43 + random() * 0.09);
+  });
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, q = g.attributes.normal, v = V(), w = V();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize(); w.set(0, 0, 0);
+    let sum = 0;
+    for (const n of cuts) { const k = Math.max(0, v.dot(n)), pull = k ** 21; sum += pull * k; w.addScaledVector(n, pull); }
+    v.multiplyScalar(sum ** (-1 / 22)); w.normalize();
+    p.setXYZ(i, v.x, v.y, v.z); q.setXYZ(i, w.x, w.y, w.z);
+  }
+  return g;
+}
 /** Two or three strands twisted together. */
 export function rope(points, width, twists, { n = 24, sides = 5, strands = 2, closed = false } = {}) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => V(...p)), closed), { normals, binormals } = curve.computeFrenetFrames(n, closed);

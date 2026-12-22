@@ -37,7 +37,7 @@ def boulder(rng, planes=11, fine=2):
     return V * (k ** 22).sum(1)[:, None] ** (-1 / 22), unit(k ** 21 @ n), T
 
 
-def lay(m, shape, at, size, turn, tint, moss=0.0, slim=.12, ao=.55, top=0.0, whole=False):
+def lay(m, shape, at, size, turn, tint, moss=0.0, slim=.12, ao=.55, top=0.0, whole=False, alone=False):
     """One boulder in its place: dark where it goes in among the others, light and mossy where it looks up. `turn` = (tip, yaw, roll) in radians."""
     V, N, T = shape
     low = .5 - V[:, 1]
@@ -51,7 +51,9 @@ def lay(m, shape, at, size, turn, tint, moss=0.0, slim=.12, ao=.55, top=0.0, who
     N = unit(N / np.asarray(size, float) @ M.T)
     if not whole:  # the back of a stone is inside the island
         T = T[front[T].max(1) > .34]
-    C = np.asarray(tint)[None] * ((.42 + .58 * smooth(.30, .78, front)) * (.70 + .30 * high) * (.90 + .28 * N[:, 1]))[:, None]
+    if alone:  # a stone on the grass has no dark side
+        front = np.ones(len(V))
+    C = np.asarray(tint)[None] * ((.42 + .58 * smooth(.30, .78, front)) * (.70 + .30 * high) * (.94 + .14 * N[:, 1] if alone else .90 + .28 * N[:, 1]))[:, None]
     C = mix(np.clip(C, 0, 1), np.broadcast_to(MOSS, C.shape), smooth(.38, .8, N[:, 1]) * moss * .85)
     m.bits.append(dict(V=W, T=T, N=N, C=C, material='stone', glow=None, ao=ao))
 
@@ -305,17 +307,19 @@ def land_ring(name, k):
     cliff(m, np.stack([np.cos(b), np.sin(b)], 1) * inner, 6.4, k + 9, size=2.7, lip=.12, hang=.3, inward=True, flat=4.6, bottom=False, grass=tone('#9dbd84'), profile=[(0, 1), (.2, .95), (.5, .75), (1, .02)])
     for bit in m.bits[since:]:
         bit['V'] = bit['V'] + [0, y, 0]
-    # Slabs from the lane to each lot, and old stones at the corners of the lots.
-    s = lambda i: stone('#cfc8b8', seed=i, vary=.12)
+    # Flagstones from the lane to each lot, worn like those of the first island, and old stones with moss at the corners of the lots.
+    warm = [tone(c) for c in ('#cfc6b2', '#c2b9a6', '#d8cfbd', '#b8b2a4')]
     for i in range(spots):
         t = np.radians(15 + i * step)
         d, e = np.array([np.cos(t), 0, np.sin(t)]), np.array([-np.sin(t), 0, np.cos(t)])
         for j, r in enumerate(np.arange(lane + .95, radius - 2.35, .52)):
-            m.put(box(.78 * rng.uniform(.88, 1.1), .06, .42, .022), s(i + j), 'stone', at=d * r + e * rng.uniform(-.06, .06) + [0, y + .025, 0], turn=(0, 90 - np.degrees(t) + rng.uniform(-5, 5), 0), ao=0)
+            lay(m, boulder(rng, 12, 3), d * r + e * rng.uniform(-.07, .07) + [0, y + .012, 0], (.80 * rng.uniform(.88, 1.12), .13, .50 * rng.uniform(.92, 1.08)), (0, PI / 2 - t + rng.uniform(-.14, .14), 0), warm[(i + j) % 4], .12, whole=True, alone=True, top=1e3, ao=0)
         for u in (-1, 1):
             for v in (-1, 1):
-                p = d * (radius + v * 2.72) + e * u * 2.72
-                m.put(rock((.21, .10, .17), i * 4 + u + v + 4, 1), s(i), 'stone', at=p + [0, y + .03, 0], turn=(0, rng.uniform(0, 360), 0), crease=35, ao=0)
+                p, q = d * (radius + v * 2.72) + e * u * 2.72, rng.uniform(.34, .48)
+                lay(m, boulder(rng, 11, 3), p + [0, y + q * .04, 0], (q * 1.15, q * .80, q), (rng.uniform(-.15, .15), rng.uniform(0, TAU), rng.uniform(-.15, .15)), warm[(i + u + v) % 4] * .92, .5, whole=True, alone=True, top=1e3, ao=0)
+                b, q = rng.uniform(0, TAU), q * rng.uniform(.4, .6)
+                lay(m, boulder(rng, 11, 2), p + [np.cos(b) * .34, y + q * .04, np.sin(b) * .34], (q * 1.15, q * .72, q), (0, b, 0), warm[(i + u - v) % 4] * .86, .4, whole=True, alone=True, top=1e3, ao=0)
     return m
 
 
@@ -324,11 +328,15 @@ def ascension(name, heart, body, tip, glow):
     m = Model(name, reach=.25, ground=False, edge=.35)
     heart, body, tip = tone(heart), tone(body), tone(tip)
     rng = np.random.default_rng(6)
-    V, T = rock((.80, .46, .74), 4, 3, cuts=16)
-    V[:, 1] -= .32
-    low = V[:, 1] < -.3
-    V[low, 1] = -.3 + (V[low, 1] + .3) * 1.7
-    m.put((V, T), stone('#8d88ab', low='#4d4a72', vary=.2), 'stone', crease=28)
+    # The rock it grows on: boulders like those of every cliff, packed in rows that get narrower.
+    up, down = tone('#b4aed2'), tone('#7470a2')
+    for r, (y, many, size) in enumerate(((-.13, 9, .46), (-.36, 8, .44), (-.60, 6, .38), (-.82, 4, .30), (-1.0, 1, .30))):
+        wide = (.60, .50, .34, .17, 0)[r]
+        for i in range(many):
+            b = i * TAU / many + r * .5 + rng.uniform(-.12, .12); s = size * rng.uniform(.85, 1.15)
+            tint = mix(up, down, r / 4) * rng.uniform(.88, 1.12)
+            lay(m, boulder(rng, 11, 3), (np.sin(b) * wide, y + rng.uniform(-.03, .03), np.cos(b) * wide), (s * 1.15, s * rng.uniform(.7, .95), s), (rng.uniform(-.2, .2), b, rng.uniform(-.2, .2)), tint, 0, whole=True, top=.12)
+    lay(m, boulder(rng, 11, 3), (0, -.16, 0), (1.15, .44, 1.1), (0, 0, 0), up, 0, whole=True, top=.05)
     m.materials['crystal'] = dict(rough=.10, metal=.0)
     points = [(0, 0, 1.85, .34, 3, -3), (.40, .10, 1.15, .22, 7, -24), (-.38, .15, 1.32, .25, 11, 22), (.05, -.40, 1.0, .21, -26, -3), (.17, .43, .86, .18, 28, -9), (-.30, -.31, .70, .16, -23, 24), (.55, -.25, .52, .13, -14, -38), (-.60, -.02, .48, .12, 4, 42), (-.12, .56, .45, .11, 40, 8)]
     for i, (x, z, tall, wide, lx, lz) in enumerate(points):
@@ -363,8 +371,8 @@ MODELS = {
     'ambiente/home_islet-v5': home_islet,
     'ambiente/home_islet_stone-v5': islet_stone,
     'ambiente/sky_islet-v4': sky_islet,
-    'ambiente/island_ring_2-v4': lambda n: land_ring(n, 2),
-    'ambiente/island_ring_3-v4': lambda n: land_ring(n, 3),
-    'ambiente/ascension_crystal-v2': lambda n: ascension(n, '#3f9ad0', '#8fdcf5', '#eefcff', '#39b7f0'),
-    'ambiente/ascension_crystal_rose': lambda n: ascension(n, '#d95f88', '#ffb3c8', '#fff3f6', '#ff7fa6'),
+    'ambiente/island_ring_2-v5': lambda n: land_ring(n, 2),
+    'ambiente/island_ring_3-v5': lambda n: land_ring(n, 3),
+    'ambiente/ascension_crystal-v3': lambda n: ascension(n, '#3f9ad0', '#8fdcf5', '#eefcff', '#39b7f0'),
+    'ambiente/ascension_crystal_rose-v2': lambda n: ascension(n, '#d95f88', '#ffb3c8', '#fff3f6', '#ff7fa6'),
 }
