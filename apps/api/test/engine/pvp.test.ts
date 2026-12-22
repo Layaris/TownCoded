@@ -429,6 +429,8 @@ describe('Challenges and the weekly ranking', () => {
     expect(() => h.ask(who(1), who(6))).toThrow(/already/);
     h.arrive(5);
     h.arrive(6);
+    expect(h.current(1)[0]!.f.phase).toBe('pick');
+    for (const o of [5, 6]) h.hear(o, '{"c":"oni"}');
     expect(h.current(1)[0]!.f.phase).toBe('ready');
     h.hear(5, '{"f":"leave"}');
     expect(won).toEqual([[6, 5]]);
@@ -441,7 +443,7 @@ describe('Challenges and the weekly ranking', () => {
     h.answer(2, h.ask(who(1), who(2)).ask.id, true);
     expect(h.current(1)[0]!.f.phase).toBe('wait');
     h.arrive(2);
-    expect(h.current(1)[0]!.f.phase).toBe('ready');
+    expect(h.current(1)[0]!.f.phase).toBe('pick');
   });
 
   it('nobody comes: nobody wins', () => {

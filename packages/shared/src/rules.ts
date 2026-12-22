@@ -117,10 +117,48 @@ export const RULES = {
      */
     bolt: { ki: 12, windup: 90, busy: 250, reach: 14, speed: 16, turn: 1.3, size: 0.8, top: 0.8, damage: 5, push: 3, lift: 0, stun: 190 },
     blast: { ki: 40, windup: 200, busy: 480, reach: 16, speed: 11.5, turn: 0.8, size: 1.25, top: 1.5, damage: 19, push: 13, lift: 3.4, stun: 540, holdMs: 480 },
+    /**
+     * The classes, chosen in secret in `pickMs` before the first round. `life` divides the damage taken (the bar is always
+     * 100), `power` multiplies the damage given, `pace` the walking speed. Balanced with simulated duels (classi.test.ts).
+     */
+    pickMs: 12_000,
+    classes: {
+      ninja: { life: 0.88, power: 1.17, pace: 1.1 },
+      samurai: { life: 0.9, power: 1.1, pace: 1 },
+      onmyoji: { life: 0.98, power: 1, pace: 1.02 },
+      oni: { life: 1.24, power: 0.94, pace: 0.9 },
+      miko: { life: 1.16, power: 0.92, pace: 1 },
+    },
+    /** The abilities: energy, and how long before the same one again. Those that strike have their blow below, under the same name. */
+    skills: {
+      /** Appears behind the nearest one within `reach`; for `openMs` the next quick blow goes through a guard and hurts `times` as much. */
+      shadow: { ki: 20, restMs: 5000, windup: 200, busy: 330, reach: 6.5, behind: 1.3, openMs: 900, times: 2 },
+      /** Who is in the cloud is not seen from outside, and shots go astray. */
+      smoke: { ki: 35, restMs: 9000, windup: 120, busy: 280, r: 3, ms: 3000, stray: 0.55 },
+      /** Runs through whoever is on the line, up to `reach` tiles, never off the edge. */
+      slash: { ki: 25, restMs: 5000, windup: 190, busy: 560, reach: 5, past: 1.5, wide: 1.1 },
+      /** For `ms` the next blow goes back to who gave it; then `busy` is over at once. */
+      mirror: { ki: 30, restMs: 9000, windup: 0, busy: 1000, ms: 800 },
+      /** Left on the ground at the feet. Two at most. */
+      seal: { ki: 25, restMs: 5000, windup: 160, busy: 320, r: 1.15, ms: 12_000, armMs: 350, most: 2 },
+      paper: { ki: 40, restMs: 9000, windup: 220, busy: 480, count: 3, spread: 0.75 },
+      quake: { ki: 30, restMs: 5000, windup: 430, busy: 700 },
+      stone: { ki: 35, restMs: 9000, windup: 100, busy: 220, ms: 2500 },
+      bell: { ki: 25, restMs: 5000, windup: 170, busy: 480 },
+      /** Gives back `heal` points in all to who stays inside. */
+      circle: { ki: 40, restMs: 9000, windup: 160, busy: 320, r: 2, ms: 5000, heal: 12, everyMs: 500 },
+    },
+    slash: { windup: 190, busy: 560, reach: 5, damage: 10, push: 5, lift: 1.6, stun: 420 },
+    mirror: { windup: 0, busy: 0, reach: 99, damage: 14, push: 10, lift: 2.6, stun: 520 },
+    seal: { windup: 0, busy: 0, reach: 99, damage: 6, push: 0, lift: 0, stun: 900 },
+    paper: { ki: 0, windup: 220, busy: 480, reach: 15, speed: 6.5, turn: 2.1, size: 0.75, top: 1, damage: 5, push: 2.5, lift: 0, stun: 200 },
+    /** Who is higher than `top` has jumped over it. */
+    quake: { windup: 430, busy: 700, reach: 3.5, damage: 8, push: 11, lift: 3.6, stun: 500, top: 0.3 },
+    bell: { windup: 170, busy: 480, reach: 4, damage: 4, push: 12.5, lift: 1.4, stun: 320 },
     /** A shot turned back by a perfect guard flies this much faster. */
     backSpeed: 1.25,
     /** Share of damage and push that goes through a raised guard; raised within `perfectMs` of the blow it turns a quick one back. */
-    guard: { fast: 0.12, bolt: 0.15, strike: 0.5, blast: 0.45, special: 0.4, push: 0.35, perfectMs: 230, perfectStun: 780, maxMs: 2200, restMs: 700, breakStun: 520 },
+    guard: { fast: 0.12, bolt: 0.15, strike: 0.5, blast: 0.45, special: 0.4, slash: 0.3, mirror: 0.4, seal: 1, paper: 0.15, quake: 0.4, bell: 0.3, push: 0.35, perfectMs: 230, perfectStun: 780, maxMs: 2200, restMs: 700, breakStun: 520 },
     /** Sliding: nothing touches the spirit for this long. */
     dodgeMs: 420,
     /** Energy for the special move, per point of damage given and taken, and for a perfect guard. */
