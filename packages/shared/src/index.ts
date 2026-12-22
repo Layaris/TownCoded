@@ -24,3 +24,4 @@ export * from './studio.js';
 export * from './village.js';
 export * from './bamboo.js';
 export * from './dusk.js';
+export * from './stroll.js';

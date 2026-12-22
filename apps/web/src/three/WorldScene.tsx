@@ -1,6 +1,8 @@
 import { IslandDragon } from './IslandDragon';
 import { SkyRig, type SkyRef } from './SkyRig';
 import { PhotoCapture, type Pose, type WorldShutter } from './PhotoCapture';
+import { WalkRig, type WalkSetup } from './WalkRig';
+import { useWalkers } from './walkers';
 import { recordFrame } from '../renderStats';
 import { QuarterGardens } from './QuarterGardens';
 import { WaterWeather } from './IslandFalls';
@@ -46,6 +48,8 @@ export interface SceneProps {
   lang: 'en' | 'it';
   /** Stop drawing the island (a home is open on top): saves the phone's GPU for the room. */
   skyView?: SkyRef;
+  /** The human is walking on the island with this spirit. */
+  walk?: WalkSetup;
   flying?: boolean;
   paused?: boolean;
   shutter?: WorldShutter;
@@ -185,7 +189,7 @@ export function WorldScene(props: SceneProps) {
   );
 }
 
-function SceneContent({ world, skyView, shutter, pose, clockOffset, mode, framing, landmark, selected, onSelect, onIsland, onHome, lang, highlight, timeMode = 'local', weather: viewerWeather, onLantern, lightweight }: SceneProps & { lightweight: boolean }) {
+function SceneContent({ world, walk, skyView, shutter, pose, clockOffset, mode, framing, landmark, selected, onSelect, onIsland, onHome, lang, highlight, timeMode = 'local', weather: viewerWeather, onLantern, lightweight }: SceneProps & { lightweight: boolean }) {
   const landmarkFocus = useMemo(() => landmark ? new THREE.Vector3(landmark.x, 0, landmark.z) : null, [landmark]);
   const mapPlot = useMemo(() => landmark && world.plots.find((plot) => {
     const location = plotPlacement(plot.slot);
@@ -334,6 +338,7 @@ function SceneContent({ world, skyView, shutter, pose, clockOffset, mode, framin
     }
     return m;
   }, [world, previewShops]);
+  const walking = useWalkers().split(',');
   const workers = placed.filter((p) => p.agent.status === 'working').map((p) => p.agent.handle);
   const full = mode === 'full' && !skyView;
   // Phones: only the labels that matter (yours, the selected one, a few workers); tap a spirit to see the rest.
@@ -411,7 +416,7 @@ function SceneContent({ world, skyView, shutter, pose, clockOffset, mode, framin
           pose={selected === p.agent.handle ? pose : undefined}
           selected={selected === p.agent.handle}
           onSelect={onSelect ? (h) => onSelect(h) : undefined}
-          showLabel={full && (detailedGraphics || !compact || selected === p.agent.handle ||
+          showLabel={full && (walking.includes(p.agent.handle) || detailedGraphics || !compact || selected === p.agent.handle ||
             mine.has(p.agent.handle) || (p.agent.status === 'working' && workers.length <= 4))}
           // Under the great tree: names fan out at different heights, and only show on hover when it is crowded.
           labelLift={p.agent.status === 'working' && workers.length > 1
@@ -419,13 +424,13 @@ function SceneContent({ world, skyView, shutter, pose, clockOffset, mode, framin
             : 0}
           compactLabel={detailedGraphics && full}
           contactShadow={detailedGraphics && lightweight}
-          labelOnHover={detailedGraphics && full
+          labelOnHover={!walking.includes(p.agent.handle) && (detailedGraphics && full
             ? !mine.has(p.agent.handle) && (compact
               ? workers.indexOf(p.agent.handle) !== 0
               : workers.indexOf(p.agent.handle) >= 2)
-            : !compact && p.agent.status === 'working' && workers.length > 6}
+            : !compact && p.agent.status === 'working' && workers.length > 6)}
           now={now}
-          inside={p.inside}
+          inside={p.inside && !walking.includes(p.agent.handle)}
         />
       ))}
       {full && !calm && liveParties.filter(p => p.kind === 'home' || p.kind === 'work_done').map(p => (
@@ -463,7 +468,7 @@ function SceneContent({ world, skyView, shutter, pose, clockOffset, mode, framin
       {detailedGraphics && full && landmarkFocus && <MapFocus key={`${landmarkFocus.x}:${landmarkFocus.z}`}
         at={landmarkFocus} height={mapPlot ? [1.48, 1.95, 2.30, 3.21, 4.60][mapPlot.home] ?? 2.02 : 3.0}
         radius={mapPlot ? 2.39 : 1.38} night={night} />}
-      {skyView ? <SkyRig view={skyView} world={world} lightweight={lightweight} /> : <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} houseSlot={houseSlot} tallHouse={tallHouse}
+      {skyView ? <SkyRig view={skyView} world={world} lightweight={lightweight} /> : walk ? <WalkRig world={world} walk={walk} /> : <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} houseSlot={houseSlot} tallHouse={tallHouse}
         focus={houseView && !landmarkFocus ? null : spiritFocus} focusId={selected} mapFocus={landmarkFocus} />}
     </HomeSpirits.Provider>
   );

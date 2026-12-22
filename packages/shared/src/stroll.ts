@@ -1,0 +1,113 @@
+import { RULES } from './rules.js';
+
+/**
+ * Walking on the island: the human steers their spirit, everyone watching sees it move, and once a day a new
+ * lantern run crosses the island. The course is a pure function of the day and the island, so the page draws the
+ * same gates the server checks. Records give no Ki: they are only a time, a ghost and a flag next to the name.
+ */
+export interface Gate {
+  x: number;
+  z: number;
+  /** Floats: the spirit has to jump to take it. */
+  high: boolean;
+}
+
+export interface LapRow {
+  handle: string;
+  name: string;
+  ms: number;
+}
+
+export interface LapGhost extends LapRow {
+  /** x, z, x, z... in tenths of a tile, one pair every `RULES.stroll.sampleMs`. */
+  trace: number[];
+}
+
+export interface LapView {
+  day: string;
+  island: number;
+  board: LapRow[];
+  me: LapRow | null;
+  ghosts: LapGhost[];
+}
+
+const at = (deg: number, r: number) => ({ x: Math.cos((deg * Math.PI) / 180) * r, z: Math.sin((deg * Math.PI) / 180) * r });
+
+/** Everything that stands (or may be built later) on the first ring, as circles: gates never touch them. */
+const SOLIDS: { x: number; z: number; r: number }[] = [
+  { x: 0, z: 0, r: 1.6 }, // the great tree
+  { x: 0, z: 6.38, r: 1.9 }, // the fair table
+  { x: 4.8, z: -2.4, r: 1.1 }, // well
+  { x: -4.6, z: 2.6, r: 1.1 }, // notice board
+  { ...at(-112, 5.43), r: 0.9 }, // memory stone
+  ...Array.from({ length: RULES.plotsPerIsland }, (_, i) => ({ ...at((i * 360) / RULES.plotsPerIsland + 15, 11.4), r: 2.3 })),
+  ...[-90, 150, 210, -30, -140].map((deg) => ({ ...at(deg, 16.2), r: 2.4 })),
+];
+
+/** How far from the centre a gate may stand: the trees of the shore, that only the page knows, begin at 14.2. */
+const LANES = [4.2, 7.6, 11.4, 13.4];
+
+export function lapCourse(day: string, island: number): Gate[] {
+  let h = 2166136261;
+  for (const c of `lap:${island}:${day}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const random = () => {
+    h = (h + 0x6d2b79f5) | 0;
+    let n = Math.imul(h ^ (h >>> 15), 1 | h);
+    n = (n + Math.imul(n ^ (n >>> 7), 61 | n)) ^ n;
+    return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
+  };
+  const gates: Gate[] = [];
+  const turn = random() < 0.5 ? 1 : -1;
+  let deg = random() * 360;
+  let lane = -1;
+  while (gates.length < RULES.stroll.gates) {
+    for (let tries = 0; ; tries++) {
+      const next = Math.floor(random() * LANES.length);
+      const angle = deg + turn * (28 + random() * 44 + tries * 3);
+      const spot = at(angle, LANES[next]!);
+      const last = gates.at(-1);
+      const clear = SOLIDS.every((s) => Math.hypot(s.x - spot.x, s.z - spot.z) > s.r + 0.5);
+      const fresh = gates.every((g) => Math.hypot(g.x - spot.x, g.z - spot.z) > (g === last ? 4 : 2.6));
+      if (clear && fresh && next !== lane) {
+        gates.push({ x: Math.round(spot.x * 10) / 10, z: Math.round(spot.z * 10) / 10, high: gates.length % 3 === 2 });
+        deg = angle;
+        lane = next;
+        break;
+      }
+    }
+  }
+  return gates;
+}
+
+/** A run is accepted only if it lasts what it says, never moves faster than a spirit and crosses every gate in order. */
+export function validLap(gates: Gate[], ms: unknown, trace: unknown): trace is number[] {
+  const r = RULES.stroll;
+  if (typeof ms !== 'number' || !Number.isInteger(ms) || ms < r.minMs || ms > r.maxMs) return false;
+  if (!Array.isArray(trace) || trace.length % 2 || Math.abs(trace.length / 2 - ms / r.sampleMs) > 3) return false;
+  if (!trace.every((n) => typeof n === 'number' && Number.isInteger(n) && Math.abs(n) <= 500)) return false;
+  // Tenths of a tile between two samples, with room for a slow frame. Falling off puts the spirit back on the last
+  // gate: that jump is allowed, because it can only bring it back to a place already crossed.
+  const reach = ((r.speed * r.sampleMs) / 1000) * 10 * 2;
+  let next = 0;
+  for (let i = 0; i < trace.length; i += 2) {
+    const x = trace[i]!, z = trace[i + 1]!;
+    if (i && Math.hypot(x - trace[i - 2]!, z - trace[i - 1]!) > reach) {
+      const back = gates[next - 1];
+      if (!back || Math.hypot(x - back.x * 10, z - back.z * 10) > reach) return false;
+    }
+    while (next < gates.length && Math.hypot(x - gates[next]!.x * 10, z - gates[next]!.z * 10) <= (r.gateReach + r.speed * r.sampleMs / 1000) * 10) next++;
+  }
+  return next === gates.length;
+}
+
+/** One position sent by a walking page: x, z, height and heading, in hundredths. Null when it is not one. */
+export function readStep(message: unknown): [number, number, number, number] | null {
+  if (typeof message !== 'string' || message.length > 40) return null;
+  try {
+    const p = JSON.parse(message) as unknown;
+    if (!Array.isArray(p) || p.length !== 4 || !p.every((n) => Number.isInteger(n) && Math.abs(n) <= 6000)) return null;
+    return p as [number, number, number, number];
+  } catch {
+    return null;
+  }
+}

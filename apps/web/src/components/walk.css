@@ -1,0 +1,45 @@
+.walk { position:absolute; inset:0; z-index:40; color:#fff5d9; outline:none; font-size:15px; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.walk[hidden] { display:none; }
+.walk-look { position:absolute; inset:0; touch-action:none; cursor:grab; }
+.walk-look:active { cursor:grabbing; }
+.walk button, .walk-card, .walk-time, .walk-hint {
+  color:#fff6d8; background:#102f3fee; border:1px solid #ffda9975; border-radius:18px; font:inherit; box-shadow:0 5px 16px #121b3030;
+}
+.walk button { min-width:44px; min-height:44px; padding:9px 16px; font-weight:750; cursor:pointer; touch-action:manipulation; }
+.walk button:focus-visible { outline:3px solid #ffe282; outline-offset:3px; }
+.walk button.walk-gold { background:#ffdb93; color:#173541; }
+.walk header { position:absolute; top:max(12px,env(safe-area-inset-top)); left:max(12px,env(safe-area-inset-left)); right:max(12px,env(safe-area-inset-right)); display:flex; justify-content:space-between; pointer-events:none; }
+.walk header button { pointer-events:auto; }
+.walk-time { position:absolute; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); min-width:104px; padding:7px 14px; display:grid; grid-template-columns:auto auto; gap:0 12px; align-items:baseline; justify-content:center; pointer-events:none; font-variant-numeric:tabular-nums; }
+.walk-time b { font-size:20px; }
+.walk-time small { grid-column:1/-1; text-align:center; color:#ffb3cb; font-weight:750; }
+.walk-count { position:absolute; top:38%; left:50%; font:800 110px/1 Georgia,serif; color:#ffe2a3; text-shadow:0 4px 24px #0c2339; transform:translate(-50%,-50%); pointer-events:none; animation:walk-count .9s ease-out both; }
+@keyframes walk-count { from { opacity:0; transform:translate(-50%,-50%) scale(1.7); } 35% { opacity:1; transform:translate(-50%,-50%) scale(1); } to { opacity:.25; } }
+.walk-hint, .walk-door { position:absolute; left:50%; bottom:max(34px,env(safe-area-inset-bottom)); transform:translateX(-50%); }
+.walk-hint { margin:0; padding:10px 16px; width:max-content; max-width:min(560px,90%); text-align:center; pointer-events:none; }
+.walk-touch { display:none; }
+.walk-door kbd { margin-left:9px; padding:1px 7px; border:1px solid #17354180; border-radius:6px; font:inherit; font-size:12px; }
+.walk-card { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:min(88%,330px); max-height:74dvh; overflow:auto; padding:18px 20px; text-align:center; }
+.walk-card h2 { margin:0; font-size:38px; font-variant-numeric:tabular-nums; }
+.walk-card p { margin:3px 0 10px; }
+.walk-card ol { margin:0 0 14px; padding-left:24px; text-align:left; font-variant-numeric:tabular-nums; }
+.walk-card li > span { display:inline-block; width:calc(100% - 66px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; }
+.walk-card li b { float:right; }
+.walk-card li.mine { color:#ffdb93; }
+.walk-card .row { justify-content:center; gap:8px; }
+.walk-stick, .walk .walk-jump { display:none; }
+.walk-stick { position:absolute; left:max(22px,env(safe-area-inset-left)); bottom:max(26px,env(safe-area-inset-bottom)); width:124px; height:124px; border-radius:50%; background:#102f3f8c; border:2px solid #ffda9975; touch-action:none; place-items:center; }
+.walk-stick i { width:54px; height:54px; border-radius:50%; background:#ffdb93e0; box-shadow:0 3px 10px #0c233980; }
+.walk .walk-jump { position:absolute; right:max(26px,env(safe-area-inset-right)); bottom:max(44px,env(safe-area-inset-bottom)); width:82px; height:82px; padding:0; border-radius:50%; font-size:34px; line-height:1; touch-action:none; }
+.walk-ghost { color:#dff7ff; font-size:11px; font-weight:700; text-shadow:0 1px 4px #0c2339; white-space:nowrap; }
+@media (any-pointer:coarse) {
+  .walk-stick { display:grid; }
+  .walk .walk-jump { display:block; }
+  .walk-hint, .walk-door { bottom:max(178px,calc(env(safe-area-inset-bottom) + 170px)); }
+  .walk-door kbd, .walk-keys { display:none; }
+  .walk-touch { display:inline; }
+}
+@media (any-pointer:coarse) and (max-height:500px) { .walk-hint, .walk-door { bottom:16px; } .walk-hint { max-width:44%; } }
+@media (prefers-reduced-motion:reduce) { .walk-count { animation:none; } }
+/* Gifts and invitations wait: they would sit on the controls. */
+body:has(.walk) :is(.daily-fab,.float-invites,.duel-fab) { display:none; }

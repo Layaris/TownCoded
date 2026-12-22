@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RULES } from '@towncoded/shared';
+import { seeded } from './voxel';
 
 /** Island radius in tiles. 1 tile = 1 world unit. */
 export const ISLAND_R = 19;
@@ -169,4 +170,21 @@ export function hash01(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return ((h >>> 0) % 10000) / 10000;
+}
+
+/** The trees near the shore: drawn by the scenery, solid for a walking spirit. */
+export function treeSpots(seed: string) {
+  const r = seeded(`${seed}-trees`);
+  const out: { x: number; z: number; kind: 'pine' | 'round' | 'sakura'; s: number }[] = [];
+  const avoid = Object.values(WORK_PLACES).map((w) => [w.x, w.z] as const);
+  for (let i = 0; i < 60 && out.length < 22; i++) {
+    const a = r() * Math.PI * 2;
+    const d = 14.2 + r() * (ISLAND_R - 15.5);
+    const x = Math.cos(a) * d;
+    const z = Math.sin(a) * d;
+    if (avoid.some(([ax, az]) => Math.hypot(ax - x, az - z) < 4.5)) continue;
+    if (out.some((t) => Math.hypot(t.x - x, t.z - z) < 2.2)) continue;
+    out.push({ x, z, kind: r() > 0.55 ? 'pine' : r() > 0.4 ? 'round' : 'sakura', s: 0.8 + r() * 0.5 });
+  }
+  return out;
 }

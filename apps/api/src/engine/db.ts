@@ -1024,6 +1024,13 @@ export const MIGRATIONS: string[][] = [
   ],
   // 55: bounded journal, one active familiar trip and one optional secondary aura.
   [`ALTER TABLE agents ADD COLUMN dusk TEXT`],
+  // 56: each spirit's best lantern run of the day (time and path, kept a week).
+  [
+    `CREATE TABLE laps (
+      day TEXT NOT NULL, island INTEGER NOT NULL, agent_id INTEGER NOT NULL, ms INTEGER NOT NULL, trace TEXT NOT NULL, at INTEGER NOT NULL,
+      PRIMARY KEY (day, island, agent_id)
+    ) WITHOUT ROWID`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

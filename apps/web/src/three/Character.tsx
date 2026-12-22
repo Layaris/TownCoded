@@ -7,6 +7,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
+import { walkers } from './walkers';
 import { RANKS, familiarFor, familiarStage, type AgentView } from '@towncoded/shared';
 import { accessoryParts, characterArm, characterBody, characterLeg, familiarParts } from './models';
 import { V, glowMaterial, glowTexture } from './voxel';
@@ -136,37 +137,48 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       s.goal.set(wander.center.x + Math.cos(a) * r, 0, wander.center.z + Math.sin(a) * r);
       s.nextWander = t - s.phase + 5 + Math.random() * 8;
     }
+    // Steered by its human: exactly here from this page, gliding between the positions heard for the others.
+    const walk = preview ? undefined : walkers.get(agent.handle);
+    let height = 0;
+    if (walk) {
+      const far = Math.hypot(walk.x - s.pos.x, walk.z - s.pos.z);
+      const k = walk.local || far > 7 ? 1 : 1 - Math.exp(-dt * 9);
+      s.pos.set(THREE.MathUtils.lerp(s.pos.x, walk.x, k), THREE.MathUtils.lerp(s.pos.y, walk.y, k), THREE.MathUtils.lerp(s.pos.z, walk.z, k));
+      height = s.pos.y;
+      s.stride += Math.min(walk.local ? walk.speed * dt : far * k, 1) * 3.6;
+      g.rotation.y = lerpAngle(g.rotation.y, walk.yaw, k);
+    } else s.pos.y = 0;
     tmp.subVectors(s.goal, s.pos);
     tmp.y = 0;
     const dist = tmp.length();
-    let moving = dist > 0.05 && !preview;
+    let moving = walk ? (walk.local ? walk.speed > 0.3 : Math.hypot(walk.x - s.pos.x, walk.z - s.pos.z) > 0.06) : dist > 0.05 && !preview;
     if (delivery && route.current.trip !== delivery) route.current = {trip:delivery,elapsed:0};
     const before = route.current.elapsed;
     if (delivery) route.current.elapsed += dt*1000;
     const progress = delivery ? route.current.elapsed/delivery.duration : 1;
     if (delivery && progress >= 1 && before < delivery.duration) onDelivered?.(delivery);
-    const carrying = !!delivery && progress < 1;
+    const carrying = !walk && !!delivery && progress < 1;
     if (parcel.current) parcel.current.visible = carrying;
     if (carrying) {
       s.stride = Math.max(0,progress)*delivery.start.distanceTo(delivery.end)*6.4;
       s.pos.lerpVectors(delivery.start, delivery.end, Math.max(0,progress));
       g.rotation.y = Math.atan2(delivery.end.x-delivery.start.x,delivery.end.z-delivery.start.z);
       moving = true;
-    } else if (moving) {
+    } else if (moving && !walk) {
       const step = Math.min(dist, 1.7 * dt);
       tmp.normalize();
       s.stride += step*6.4;
       s.pos.addScaledVector(tmp, step);
       const yaw = Math.atan2(tmp.x, tmp.z);
       g.rotation.y = lerpAngle(g.rotation.y, yaw, Math.min(1, dt * 10));
-    } else if (lookAt && !preview) {
+    } else if (lookAt && !preview && !walk) {
       const yaw = Math.atan2(lookAt.x - s.pos.x, lookAt.z - s.pos.z);
       g.rotation.y = lerpAngle(g.rotation.y, yaw, Math.min(1, dt * 4));
     }
-    g.position.set(s.pos.x, 0, s.pos.z);
+    g.position.set(s.pos.x, height, s.pos.z);
     walking.current = moving;
-    g.visible = carrying || !(inside && dist < 0.25);
-    if (terminal.current && detailedGraphics) terminal.current.visible = !moving;
+    g.visible = carrying || !!walk || !(inside && dist < 0.25);
+    if (terminal.current && detailedGraphics) terminal.current.visible = !moving && !walk;
 
     if(!preview && !carrying && !rising && !pose && !onStage(frame,g,3)) return;
     const b = body.current;
@@ -198,12 +210,19 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       armL.current.rotation.x = -1.16;
       armR.current.rotation.x = -1.16;
       if (parcel.current) parcel.current.position.y = .72 + bob;
-    } else if (sleeping && !moving) {
+    } else if (walk && Math.abs(walk.y) > 0.12) {
+      // In the air: arms up, one knee forward.
+      b.rotation.set(0, 0, 0);
+      b.position.set(0, 0, 0);
+      armL.current.rotation.x = armR.current.rotation.x = -2.5;
+      legL.current.rotation.x = -0.75;
+      legR.current.rotation.x = 0.45;
+    } else if (sleeping && !moving && !walk) {
       b.rotation.set(-Math.PI / 2, 0, 0);
       b.position.set(0, 0.35, -0.6);
       armL.current!.rotation.x = 0;
       armR.current!.rotation.x = 0;
-    } else if (working && !moving) {
+    } else if (working && !moving && !walk) {
       b.rotation.set(0, 0, 0);
       const typing = .55 + .45*Math.sin(t*1.8);
       b.rotation.x = .035 + typing*.025;
@@ -355,6 +374,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
                 <b style={{ color: compactLabel ? `color-mix(in srgb, ${agent.clan.color}, #fff4e2 55%)` : agent.clan.color }}>[{agent.clan.tag}]</b>
               )}
               <span className="spirit-label-name">{agent.name}</span>
+              {agent.fastest && <span>🏮</span>}
               {terseLabel && statusIcon && <span>{statusIcon}</span>}
               {!terseLabel && agent.stars > 0 && <b style={{ color: '#fff3a3' }}>★{agent.stars}</b>}
             </span>

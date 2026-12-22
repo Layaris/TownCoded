@@ -1,4 +1,5 @@
 import { newSky, type SkyMode } from '../three/skyPlay';
+import { newSteering, type Door } from '../three/walkGround';
 import type { Pose, WorldShutter } from '../three/PhotoCapture';
 import { DistrictMap, type MapTarget } from '../components/DistrictMap';
 import { aiNames } from '../modelName';
@@ -31,6 +32,7 @@ import { previewHour, previewWeatherKind, skyHour, useViewerSky } from '../viewe
 import { setSoundPref, soundPref, startAmbient, stopAmbient } from '../sound';
 
 const SkyGames = lazy(() => import('../three/SkyGames'));
+const WalkHud = lazy(() => import('../components/WalkHud'));
 const WorldScene = lazy(() => import('../three/WorldScene').then((m) => ({ default: m.WorldScene })));
 
 const WEATHER_ICON = { clear: 'sun', cloudy: 'cloudy', fog: 'fog', rain: 'rain', snow: 'snow', storm: 'storm' } as const;
@@ -64,6 +66,23 @@ export default function WorldPage({ island }: { island: number }) {
   };
   useEffect(() => setGame(null), [island]);
   const [quiet, setQuiet] = useState(false);
+  // Walking: the human steers their own spirit. What the hands do goes through a ref the 3D scene reads.
+  const [walking, setWalking] = useState(false);
+  const steering = useRef(newSteering());
+  const [round, setRound] = useState(0);
+  const [taken, setTaken] = useState(0);
+  const [door, setDoor] = useState<Door | null>(null);
+  const [finished, setFinished] = useState<{ ms: number; trace: number[] } | null>(null);
+  const startWalking = () => {
+    steering.current = newSteering();
+    setRound(0);
+    setTaken(0);
+    setDoor(null);
+    setFinished(null);
+    chooseView('panorama');
+    setWalking(true);
+  };
+  useEffect(() => setWalking(false), [island]);
   const filters = { plain: 'none', sunset: 'sepia(.31) saturate(1.32) contrast(1.06)', ink: 'grayscale(1) contrast(1.22)', bloom: 'hue-rotate(-12deg) brightness(1.1) saturate(1.24)' };
   const [filter, setFilter] = useState<keyof typeof filters>('plain');
   const [pose, setPose] = useState<Pose>('idle');
@@ -203,6 +222,9 @@ export default function WorldPage({ island }: { island: number }) {
     );
   }
 
+  const covered = inside != null || playOpen || lanternFocus !== undefined;
+  const canWalk = !!myHandle && world.agents.some((a) => a.handle === myHandle && (a.status !== 'visiting' || a.visit?.island === world.island.id));
+  const onFoot = walking && canWalk;
   const agent = selected ? world.agents.find((a) => a.handle === selected) ?? null : null;
   const preview = new URLSearchParams(location.search);
   const overrideHour = previewHour(preview);
@@ -216,7 +238,7 @@ export default function WorldPage({ island }: { island: number }) {
   }).format(clockTime);
 
   return (
-    <div className={className} data-quiet={quiet || !!game} data-sky={game === 'moon' ? 'night' : night >= 0.85 ? 'night' : night > 0 ? 'twilight' : 'day'} data-weather={game === 'moon' ? 'moon' : previewWeatherKind(preview) ?? sky.weather?.kind}>
+    <div className={className} data-quiet={quiet || !!game || onFoot} data-walk={onFoot} data-sky={game === 'moon' ? 'night' : night >= 0.85 ? 'night' : night > 0 ? 'twilight' : 'day'} data-weather={game === 'moon' ? 'moon' : previewWeatherKind(preview) ?? sky.weather?.kind}>
       <div className="world-canvas" style={quiet ? { filter:filters[filter] } : undefined}>
         <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
           <WorldScene
@@ -237,12 +259,13 @@ export default function WorldPage({ island }: { island: number }) {
             timeMode={sky.mode}
             weather={sky.weather}
             onLantern={(id) => setLanternFocus(id)}
+            walk={onFoot ? { handle: myHandle!, steering, round, onDoor: setDoor, onGate: setTaken, onLap: (ms, trace) => setFinished({ ms, trace }) } : undefined}
             skyView={game ? skyView : undefined}
             flying={flying}
             shutter={quiet || game ? shutter : undefined}
             pose={quiet ? pose : undefined}
             quality={quality}
-            paused={inside != null || playOpen || lanternFocus !== undefined}
+            paused={covered}
           />
         </Suspense>
       </div>
@@ -255,9 +278,20 @@ export default function WorldPage({ island }: { island: number }) {
           <div className="diorama-tools" role="group" aria-label={t.world.cameraViews}>
             <button type="button" aria-pressed={view === 'panorama' && !selected && !mapTarget} onClick={() => chooseView('panorama')}>{t.world.panorama}</button>
             <button type="button" aria-pressed={view === 'houses' && !mapTarget} onClick={() => chooseView('houses')}>{t.world.houses}</button>
+            {canWalk && <button className="walk-start" onClick={startWalking}>{t.walk.open}</button>}
             <button onClick={()=>setQuiet(true)}>{t.vive.photo}</button>
             <button onClick={() => changeGame('menu')}>{t.skyPlay.open}</button>
           </div>
+          {onFoot && <Suspense fallback={null}>
+            <WalkHud handle={myHandle!} world={world} steering={steering} door={door} taken={taken} finished={finished} covered={covered}
+              onRound={() => { setTaken(0); setRound((n) => n + 1); }}
+              onDoor={(d) => {
+                if (d.kind === 'home') setInside(d.handle ?? null);
+                else if (d.kind === 'fish') setPlayOpen(true);
+                else navigate('/games');
+              }}
+              onExit={() => setWalking(false)} />
+          </Suspense>}
           {game && <Suspense fallback={<button className="exit-quiet" onClick={() => changeGame(null)}>{t.vive.exit}</button>}>
             <SkyGames onFlying={setFlying} mode={game} change={changeGame} view={skyView} shutter={shutter} island={world.island.id} houses={world.plots.length > 0}/>
           </Suspense>}

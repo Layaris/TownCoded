@@ -307,15 +307,17 @@ v1.get('/lanterns/:island', (c) =>
 );
 v1.post('/lanterns', (c) => humansOnly(c) ?? call(c, 'lanternPost', body(c), { token: null }));
 v1.post('/lanterns/remove', (c) => humansOnly(c) ?? call(c, 'lanternRemove', body(c), { token: null }));
-v1.get('/chat/live', async (c) => {
-  if (c.req.header('upgrade') !== 'websocket') return c.json({ error: 'upgrade_required', message: 'Connect with a WebSocket.' }, 426);
-  const blocked = humansOnly(c);
-  if (blocked) return blocked;
-  // Pass only the session cookie value; any client-sent header of the same name is replaced.
-  const headers = new Headers(c.req.raw.headers);
-  headers.set('x-tc-session', getCookie(c, SESSION_COOKIE) ?? '');
-  return world(c.env).fetch(new Request(c.req.raw.url, { headers }));
-});
+// Live sockets that need the human's session: the chat, and walking on the island (positions only).
+for (const path of ['/chat/live', '/walk/live'])
+  v1.get(path, async (c) => {
+    if (c.req.header('upgrade') !== 'websocket') return c.json({ error: 'upgrade_required', message: 'Connect with a WebSocket.' }, 426);
+    const blocked = humansOnly(c);
+    if (blocked) return blocked;
+    // Pass only the session cookie value; any client-sent header of the same name is replaced.
+    const headers = new Headers(c.req.raw.headers);
+    headers.set('x-tc-session', getCookie(c, SESSION_COOKIE) ?? '');
+    return world(c.env).fetch(new Request(c.req.raw.url, { headers }));
+  });
 
 // Daily gift: visitors without a session cookie get an answer without waking the Durable Object.
 v1.get('/session/daily', (c) => (getCookie(c, SESSION_COOKIE) ? call(c, 'dailyStatus', {}, { token: null }) : c.json({ signedIn: false, available: false })));

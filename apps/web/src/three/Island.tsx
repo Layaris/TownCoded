@@ -13,7 +13,7 @@ import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, familiarFor, familiarStage, type FamiliarGuest, type IslandEvent, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
 import { DECOR_SPOTS, bannerParts, decorParts, eventParts, familiarParts, gardenParts, homeParts, penParts, petParts, snowCap, treeParts, workParts } from './models';
-import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, islandReach, isletLocal, plotPlacement, plotToWorld, polar, workPlace } from './layout';
+import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, islandReach, isletLocal, plotPlacement, plotToWorld, polar, treeSpots, workPlace } from './layout';
 import { Terrain } from './Terrain';
 import { DioramaLand, DioramaModel } from './Diorama';
 import { detailedGraphics } from './graphics';
@@ -218,21 +218,7 @@ function GreatTree({ season, night }: { season: SeasonTheme; night: number }) {
 }
 
 function Scenery({ season, seed }: { season: SeasonTheme; seed: string }) {
-  const trees = useMemo(() => {
-    const r = seeded(`${seed}-trees`);
-    const out: { x: number; z: number; kind: 'pine' | 'round' | 'sakura'; s: number }[] = [];
-    const avoid = Object.values(WORK_PLACES).map((w) => [w.x, w.z] as const);
-    for (let i = 0; i < 60 && out.length < 22; i++) {
-      const a = r() * Math.PI * 2;
-      const d = 14.2 + r() * (ISLAND_R - 15.5);
-      const x = Math.cos(a) * d;
-      const z = Math.sin(a) * d;
-      if (avoid.some(([ax, az]) => Math.hypot(ax - x, az - z) < 4.5)) continue;
-      if (out.some((t) => Math.hypot(t.x - x, t.z - z) < 2.2)) continue;
-      out.push({ x, z, kind: r() > 0.55 ? 'pine' : r() > 0.4 ? 'round' : 'sakura', s: 0.8 + r() * 0.5 });
-    }
-    return out;
-  }, [seed]);
+  const trees = useMemo(() => treeSpots(seed), [seed]);
   return (
     <group>
       {trees.map((t, i) => (

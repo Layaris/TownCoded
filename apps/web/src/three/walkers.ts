@@ -1,0 +1,51 @@
+import { useSyncExternalStore } from 'react';
+
+/**
+ * Spirits steered by their human right now. Positions change many times a second, so they live outside React:
+ * the characters read them while drawing. Only who is walking is shared as state (names stay visible, spirits
+ * asleep indoors come out).
+ */
+export interface Walk {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  /** Tiles per second on the ground, for the stride of the legs. */
+  speed: number;
+  /** Steered from this page: drawn exactly where it is. The others glide to their last known position. */
+  local: boolean;
+  seen: number;
+}
+
+/** A walker that sends nothing for this long has gone (a closed laptop leaves its socket open). */
+export const WALK_TIMEOUT = 25_000;
+export const walkers = new Map<string, Walk>();
+let names = '';
+const listeners = new Set<() => void>();
+
+function announce() {
+  const now = [...walkers.keys()].sort().join(',');
+  if (now === names) return;
+  names = now;
+  listeners.forEach((f) => f());
+}
+
+export function putWalker(handle: string, w: Walk) {
+  walkers.set(handle, w);
+  announce();
+}
+export function dropWalker(handle: string) {
+  if (walkers.delete(handle)) announce();
+}
+/** A position from the server: never moves the spirit steered from this page. */
+export function hearWalker(handle: string, at: [number, number, number, number] | null) {
+  if (walkers.get(handle)?.local) return;
+  if (!at) return dropWalker(handle);
+  putWalker(handle, { x: at[0] / 100, z: at[1] / 100, y: at[2] / 100, yaw: at[3] / 100, speed: 0, local: false, seen: Date.now() });
+}
+export function forgetWalkers(all = true) {
+  for (const [handle, w] of walkers) if (!w.local && (all || Date.now() - w.seen > WALK_TIMEOUT)) walkers.delete(handle);
+  announce();
+}
+export const useWalkers = () =>
+  useSyncExternalStore((f) => (listeners.add(f), () => void listeners.delete(f)), () => names);

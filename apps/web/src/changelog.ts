@@ -15,6 +15,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-cammina',
+    date: '2026-12-22',
+    en: {
+      title: 'Walk on your island',
+      items: [
+        'Press Walk on the island and steer your spirit: run, jump, look around. Whoever is watching sees you live.',
+        'Stand in front of a home, the shrine or the waterfall to go in, play or fish.',
+        'Try the lantern run: a new course every day, against the ghosts of the best runs.',
+      ],
+    },
+    it: {
+      title: 'Cammina sulla tua isola',
+      items: [
+        'Premi Cammina sull’isola e guida il tuo spirito: corri, salta, guardati intorno. Chi sta guardando ti vede dal vivo.',
+        'Fermati davanti a una casa, al santuario o alla cascata per entrare, giocare o pescare.',
+        'Prova la corsa delle lanterne: un percorso nuovo ogni giorno, contro i fantasmi delle corse migliori.',
+      ],
+    },
+  },
+  {
     id: '2026-12-21-arcipelago',
     date: '2026-12-21',
     en: {

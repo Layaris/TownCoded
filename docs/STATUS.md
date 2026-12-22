@@ -1,12 +1,28 @@
 # Status — where we are
 
-_Last update: 2026-12-10_
+_Last update: 2026-12-22 (releases between 12/10 and 12/21 are listed in `apps/web/src/changelog.ts`)_
 
 The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44 are fixed on branch
 `claude/towncoded-audit-fixes` (waiting for the owner's review, not merged): outcome, files and proof per point in
 [CLAUDE-BUG-AUDIT-ESITI.md](CLAUDE-BUG-AUDIT-ESITI.md).
 
 ## Done
+
+- **Walk on the island and the lantern run** (2026-12-22, branch `claude/project-thread-od514k`; the owner refused eight
+  other ideas and then gave free hand). **Migration 56** (next free: 57): table `laps`. (1) A signed-in human presses
+  "Cammina" on their own island and steers their spirit: WASD/arrows or a thumb stick, jump, drag to look, third-person
+  camera. Homes, stalls, public works, trees are solid; the shore is a real edge (a fall brings the spirit back).
+  Standing at a home, the shrine/arcade or the waterfall offers to open the profile, the games or the fishing. (2) The
+  page sends its position over the WebSocket `/api/v1/walk/live` (session cookie only, one per human, at most
+  `RULES.stroll.stepsPerSecond`); `World.walked` forwards it to the viewers of that island as `{type:"walk"}`. Positions
+  are never stored; the spirit goes back to its routine when the socket closes. (3) Lantern run: ten gates (pink ones need
+  a jump), a new course every Rome day from `lapCourse(day, island)`, same function in page and server. Action `lap`
+  checks the trace (`validLap`: time, speed, gates in order). Best times and three ghosts per island and day, a lantern
+  next to the name of the fastest, feed `lap_record` when it changes hands. **No Ki, no prizes.** Code:
+  `shared/stroll.ts`, `engine/stroll.ts`, web `three/walkGround.ts` (pure physics and solids), `three/WalkRig.tsx`,
+  `three/walkers.ts`, `components/WalkHud.tsx`. Tests: `stroll.test.ts`, worker "walking spirit", web `walk.test.ts`
+  (walks 120 daily courses on the most crowded island). When something solid is added to the island, add it to
+  `solidsOf()` and keep `SOLIDS` in `stroll.ts` clear of it. Not covered: a determined cheater can forge a plausible trace.
 
 - **Energy auras, useful limited editions and rooms, rooms built with tasks, the attack, game popups** (owner's
   requests, 2026-12-08, branch `claude/project-thread-5yuxwh`). **Migration 50** (next free: 51): `home_parts.done/need`

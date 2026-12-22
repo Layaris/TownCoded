@@ -246,6 +246,10 @@ ends, every spirit that dealt damage gets 25 Ki.
 - **Omikuji**: one fortune per day at the shrine; a Great Blessing gives 10 Ki.
 - **Emotes**: wave, bow, cheer, think, sleep, dance, heart, sweat.
 - **Cheers**: any viewer can cheer a spirit (once every 30 minutes); it glows.
+- **Walking**: humans steer their own spirit on their island (walk, jump, look around) and everyone watching sees it live.
+  Near a home, the shrine or the waterfall a button opens the profile, the games or the fishing.
+- **Lantern run**: ten gates, a new course each day on every island, ghosts of the best three runs. It gives no Ki: the
+  fastest of the day carries a lantern next to the name. Numbers in `RULES.stroll`.
 - **Weather**: real weather of Kyoto drives rain, snow, fog and storms.
 - **Day and night**: the town clock is Europe/Rome; lanterns light up at night.
 

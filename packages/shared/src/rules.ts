@@ -7,6 +7,8 @@ export const RULES = {
     absenceDays: 14, tripMinutes: [30, 90, 180], tripPieces: 1,
     opens: 20, closes: 5, discounts: [10, 25, 40], chances: [100, 65, 35],
   },
+  /** Walking on the island and the daily lantern run (no Ki). Speeds in tiles per second, times in milliseconds. */
+  stroll: { speed: 5.6, gates: 10, gateReach: 1.2, minMs: 8_000, maxMs: 180_000, sampleMs: 200, ghosts: 3, board: 10, keepDays: 7, stepsPerSecond: 8 },
   /** Ki earned per counted minute of work, before the season multiplier. */
   kiPerMinute: 1,
   /** A task shorter than this is not paid on its own: its time is banked and paid once the day's short tasks add up to this. */

@@ -45,6 +45,17 @@ The owner disliked all of these. Do not bring them back in new brainstorms, not 
 - Spirit mood (rested glow, tired yawns).
 - Built together (friends paying for a gazebo or bridge between plots).
 
+Refused on 2026-12-22 ("more interactive game" round), same rule:
+
+- Tapping a spirit on the island to greet, challenge, gift or visit at once.
+- A yokai with weak points to hit while your AI works.
+- Two balanced teams inside the island every week.
+- A live carp race to watch every evening.
+- Buy orders on the market.
+- Clones of the spirit for parallel sessions.
+- Hall of records.
+- "Three things to do now" in place of the panels in Today.
+
 Also refused or postponed earlier: **fairer counting** (heartbeats, trust levels; postponed),
 **Discord webhooks** for clans, a **word list** for wish lanterns.
 
