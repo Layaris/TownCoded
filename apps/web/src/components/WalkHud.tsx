@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MutableRefObject, type PointerEvent as Pointer } from 'react';
-import { RULES, lapCourse, type LapView, type WorldSnapshot } from '@towncoded/shared';
+import { RULES, STROLL_MOVE, lapCourse, type LapView, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
 import { play, sfxLabel, useSfx } from '../sfx';
@@ -40,7 +40,7 @@ function useBroadcast(handle: string) {
       const w = walkers.get(handle);
       if (!w || ws?.readyState !== WebSocket.OPEN) return;
       const now = Date.now();
-      const text = JSON.stringify([...[w.x, w.z, Math.max(w.y, -20), w.yaw].map((n) => Math.round(n * 100)), ...(w.slide ? [2] : w.crouch ? [1] : [])]);
+      const text = JSON.stringify([...[w.x, w.z, Math.max(w.y, -20), w.yaw].map((n) => Math.round(n * 100)), ...(w.cloud ? [STROLL_MOVE.cloud] : w.flap ? [STROLL_MOVE.flap] : w.glide ? [STROLL_MOVE.glide] : w.slide ? [STROLL_MOVE.slide] : w.crouch ? [STROLL_MOVE.crouch] : [])]);
       if (text === last && now - sent < STAND_MS) return;
       last = text;
       sent = now;
@@ -94,6 +94,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const [keyLow, setKeyLow] = useState(false);
   const [full, setFull] = useState(() => !!document.fullscreenElement);
   const [tip, setTip] = useState(false);
+  const mount = world.agents.find((a) => a.handle === handle)?.mount;
+  const [cloud, setCloud] = useState(false);
   const lowRef = useRef(low);
   lowRef.current = low;
   const root = useRef<HTMLDivElement>(null);
@@ -113,6 +115,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     if (!covered) return;
     keys.current.clear();
     steering.current.x = steering.current.y = 0;
+    steering.current.lift = false;
   }, [covered, steering]);
   useEffect(() => {
     const id = setTimeout(() => setHint(false), 9000);
@@ -230,6 +233,10 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       if (e.ctrlKey) e.preventDefault();
       if (e.code === 'Escape') return now.onExit();
       if (e.code === 'KeyE' && now.door && !e.repeat) return now.onDoor(now.door);
+      if (e.code === 'KeyF') {
+        if (!e.repeat) setCloud((v) => !v);
+        return;
+      }
       if (e.key === 'Shift') {
         if (!e.repeat) steering.current.slide = true;
         return;
@@ -238,7 +245,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         // On a focused button the space bar still presses it.
         if ((e.target as Element).closest?.('button')) return;
         e.preventDefault();
-        if (!e.repeat) steering.current.jump = true;
+        if (!e.repeat) steering.current.jump = steering.current.lift = true;
       } else if (/^(Key[WASD]|Arrow(Up|Down|Left|Right)|KeyC)$/.test(e.code)) {
         e.preventDefault();
         held.add(e.code);
@@ -247,11 +254,13 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       }
     };
     const up = (e: KeyboardEvent) => {
+      if (e.code === 'Space') steering.current.lift = false;
       if (e.key === 'Meta' || e.key === 'Alt') leave();
       else if (held.delete(e.code)) read();
     };
     const leave = () => {
       held.clear();
+      steering.current.lift = false;
       read();
     };
     // Writing in the chat: the release of the walking keys would go to the text.
@@ -285,6 +294,10 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     steering.current.crouch = low;
     steering.current.onSlide = () => setSlides((n) => n + 1);
   }, [low, steering]);
+
+  useEffect(() => {
+    steering.current.cloud = cloud && !!mount;
+  }, [cloud, mount, steering]);
 
   const look = useRef<{ id: number; x: number; y: number } | null>(null);
   const onLook = (e: Pointer) => {
@@ -370,6 +383,15 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         </button>
       )}
       <Stick steering={steering} />
+      {mount && phase !== 'run' && (
+        <button className="walk-cloud" aria-label={w.cloud} title={w.cloud} aria-pressed={cloud} onClick={() => {
+          setCloud((v) => !v);
+          root.current?.focus({ preventScroll: true });
+        }}>
+          <span aria-hidden="true">☁</span>
+          <kbd>F</kbd>
+        </button>
+      )}
       {phase !== 'run' && (
         <button
           className="walk-slide"
@@ -398,7 +420,11 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         aria-label={w.jump}
         onPointerDown={(e) => {
           e.preventDefault();
-          steering.current.jump = true;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          steering.current.jump = steering.current.lift = true;
+        }}
+        onLostPointerCapture={() => {
+          steering.current.lift = false;
         }}
         onClick={(e) => {
           // Keyboard and screen readers: a click with no pointer before it.

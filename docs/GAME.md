@@ -253,7 +253,8 @@ ends, every spirit that dealt damage gets 25 Ki.
 - **Slide**: Shift dashes forward once every 3 seconds (not in the lantern run).
 - **Crouch**: holding C (a button on touch screens) walks slowly, silently, and never off an edge.
 - **Shoes and feathers**: sold in the shop's "Walking" tab, they make walking faster and jumps higher. The Tengu feather is
-  only found (work, fishing, garden; very rare, once per spirit). They never help in the lantern run. Numbers in `RULES.stroll`.
+  only found (work, fishing, garden; very rare, once per spirit). The Tengu fan jumps again in mid-air, the paper
+  umbrella glides, the flying cloud (only found, even rarer; F to ride) also goes past the edge. They never help in the lantern run. Numbers in `RULES.stroll`.
 - **Lantern run**: ten gates, a new course each day on every island, ghosts of the best three runs. It gives no Ki: the
   fastest of the day carries a lantern next to the name. Numbers in `RULES.stroll`.
 - **Weather**: real weather of Kyoto drives rain, snow, fog and storms.

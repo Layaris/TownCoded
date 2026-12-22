@@ -13,6 +13,14 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   already reads Opus 5.6, Sonnet 5.6, Haiku 5.5 and Fable 5.2 (it matches the family name), so nobody updates it. A model
   family the hook does not know earns no credits, only time. No migration; the credit cap per minute stays as measured.
 
+- **Fan, umbrella, flying cloud** (2026-12-22, chosen by the owner). **Migration 60** (next free: 61): `agents.gadget`,
+  `agents.mount`, two more wearable slots (`mount` is ready for the coming mounts). `fan_tengu`: second jump
+  (`gear.air`); `umbrella_paper`: glide while the jump key is held (`gear.glide`); `cloud_nimbus`: `found`, rarer than the
+  feather (`findChance` is now per item, `findRoll()`), called with F or ☁, hovers `HOVER` above the ground and flies up to
+  `cloudReach` tiles past the shore; it also picks up a falling spirit. None of them in the lantern run. The fifth number of
+  a walking step is `STROLL_MOVE` (crouch, slide, cloud, glide, flap). Models in code in `three/StrollGear.tsx`.
+  Tests: `scarpe.test.ts`, `stroll.test.ts`, web `walk.test.ts`.
+
 - **Walking keys** (2026-12-22, owner's report). A key release lost to a menu, a shortcut, Cmd, a right click or the chat left
   the spirit walking: `WalkHud` now drops every held key in those cases. C has a button on desktop too. Ctrl crouches only
   in full screen on Chromium (`ctrlFree()`): in a window the browser keeps Ctrl+W for itself and closes the tab.
@@ -45,7 +53,7 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   asked. C (or the ⤓ button; Ctrl+W would close the tab) crouches: `RULES.stroll.crouch` of the speed, silent steps, `advance()` keeps a crouched
   spirit on land; Shift (») slides: `RULES.stroll.slide`, `startSlide()`, cooldown kept by
   the page, not in a run; made with the coming PVP in mind (there the server must check the cooldown). The walk socket adds a
-  fifth number: 1 crouched, 2 sliding. Tests: `scarpe.test.ts`, `stroll.test.ts`, web `walk.test.ts`. Proposed to the owner, not built: double jump, paper umbrella glide, dash, flying cloud.
+  fifth number: 1 crouched, 2 sliding. Tests: `scarpe.test.ts`, `stroll.test.ts`, web `walk.test.ts`.
 
 - **Chat while walking** (2026-12-22, owner's request). `ChatDock` takes `walking`: a small chat stays over the island
   (bottom left, top left on touch), Enter focuses it, Enter sends and gives the keys back to the spirit, Esc leaves it.

@@ -193,6 +193,8 @@ export interface AgentRow extends Row {
   trail: string | null;
   shoes: string | null;
   charm: string | null;
+  gadget: string | null;
+  mount: string | null;
   founder_no: number | null;
   working_since: number | null;
   /** Unpaid weighted work of the current stretch (the minutes beyond real time), in ms. */

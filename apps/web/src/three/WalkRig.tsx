@@ -3,11 +3,11 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { RULES, strollGear, type WorldSnapshot } from '@towncoded/shared';
-import { plotToWorld } from './layout';
+import { islandReach, plotToWorld } from './layout';
 import { play } from '../sfx';
 import { useReducedMotion } from './useReducedMotion';
 import { advance, clearView, doorsOf, landUnder, solidsOf, startSlide, turn, type Body, type Door, type Run, type Steering } from './walkGround';
-import { dropWalker, putWalker } from './walkers';
+import { HOVER, dropWalker, putWalker } from './walkers';
 
 export interface WalkSetup {
   handle: string;
@@ -34,11 +34,16 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   const doors = useMemo(() => doorsOf(world), [world]);
   const me = world.agents.find((a) => a.handle === handle);
   const slot = me?.plot;
-  const gear = useMemo(() => strollGear(me ?? {}), [me?.shoes, me?.charm]);
+  const [onFoot, riding] = useMemo(() => [strollGear(me ?? {}), strollGear(me ?? {}, true)], [me?.shoes, me?.charm, me?.gadget, me?.mount]);
+  // The cloud flies over the void too, not too far from the shore.
+  const sky = useMemo(() => {
+    const reach = islandReach(world.island.rings ?? 0) + RULES.stroll.cloudReach;
+    return (x: number, z: number) => Math.hypot(x, z) < reach;
+  }, [world.island.rings]);
   const home = useMemo(() => (slot != null ? plotToWorld(slot, 0, 4) : new THREE.Vector3(3, 0, 3)), [slot]);
   const body = useRef<Body | null>(null);
   const door = useRef<string | null>(null);
-  /** How far the view has come down with a crouched spirit. */
+  /** How far the view has come down with a crouched spirit (or up, on the cloud). */
   const low = useRef(0);
   const callbacks = useRef(walk);
   callbacks.current = walk;
@@ -78,15 +83,18 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     // Forward is away from the camera.
     wish.x = -Math.sin(s.yaw - angle) * push;
     wish.z = -Math.cos(s.yaw - angle) * push;
-    b.crouch = s.crouch;
+    b.cloud = s.cloud && !!me?.mount && !run;
+    b.crouch = s.crouch && !b.cloud;
+    b.lift = s.lift && !still;
+    const gear = b.cloud ? riding : onFoot;
     if (s.slide && !still && !run && startSlide(b, wish)) s.onSlide?.();
     s.slide = false;
-    low.current += ((b.crouch || b.slide ? 0.28 : 0) - low.current) * Math.min(1, dt * 12);
+    low.current += ((b.cloud ? -HOVER : b.crouch || b.slide ? 0.28 : 0) - low.current) * Math.min(1, dt * 12);
     let left = Math.min(dt, 0.25);
     while (left > 0) {
       const slice = Math.min(left, STEP);
       left -= slice;
-      const event = advance(b, wish, s.jump && !still, solids, land, slice, run ? undefined : gear);
+      const event = advance(b, wish, s.jump && !still, solids, b.cloud ? sky : land, slice, run ? undefined : gear);
       if (event) s.jump = false;
       if (event === 'lost') {
         // Back from the clouds: on the last gate taken, or in front of home.

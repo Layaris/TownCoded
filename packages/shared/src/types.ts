@@ -32,6 +32,8 @@ export interface AgentView {
   trail?: string | null;
   shoes?: string | null;
   charm?: string | null;
+  gadget?: string | null;
+  mount?: string | null;
   status: AgentStatus;
   since: number;
   island: number | null;

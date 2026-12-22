@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RULES, type LapGhost, type Gate, type WorldSnapshot } from '@towncoded/shared';
+import { RULES, type LapGhost, type Gate, type StrollGear, type WorldSnapshot } from '@towncoded/shared';
 import { FAIR_Z, ISLAND_R, MEMORY_STONE, RINGS, WORK_PLACES, islandReach, plotToWorld, ringSpot, shoreline, treeSpots, workPlace } from './layout';
 import { seeded } from './voxel';
 import type { Walk } from './walkers';
@@ -101,6 +101,10 @@ export interface Steering {
   jump: boolean;
   crouch: boolean;
   slide: boolean;
+  /** The jump key is held: an umbrella opens on the way down. */
+  lift: boolean;
+  /** The human called the flying cloud. */
+  cloud: boolean;
   /** Told when a slide starts, to show the wait for the next one. */
   onSlide?: () => void;
   yaw: number;
@@ -114,7 +118,7 @@ export interface Steering {
   held: boolean;
   run: Run | null;
 }
-export const newSteering = (): Steering => ({ x: 0, y: 0, jump: false, crouch: false, slide: false, yaw: 0, pitch: 0.36, distance: 8, looked: 0, warp: null, held: false, run: null });
+export const newSteering = (): Steering => ({ x: 0, y: 0, jump: false, crouch: false, slide: false, lift: false, cloud: false, yaw: 0, pitch: 0.36, distance: 8, looked: 0, warp: null, held: false, run: null });
 
 /** Where a run starts: a few steps before the first gate, coming from the centre side, off anything solid. */
 export function startOf(gates: Gate[], solids: Solid[]): { x: number; z: number; yaw: number } {
@@ -144,13 +148,19 @@ export interface Body extends Walk {
   grounded: boolean;
   /** Seconds before it can slide again. */
   rest?: number;
+  lift?: boolean;
+  /** The second jump is spent until it touches the ground. */
+  spent?: boolean;
 }
 
-const PLAIN = { speed: 1, jump: 1 };
+const PLAIN: StrollGear = { speed: 1, jump: 1, air: 0, glide: 0 };
+/** How long the twirl of a second jump lasts, and how fast the cloud climbs back when called during a fall. */
+const FLAP = 0.4;
+const CLIMB = 9;
 
 /** Starts a slide where the human pushes, or straight ahead. False while in the air or still resting from the last one. */
 export function startSlide(b: Body, wish: { x: number; z: number }): boolean {
-  if (!b.grounded || (b.rest ?? 0) > 0) return false;
+  if (!b.grounded || b.cloud || (b.rest ?? 0) > 0) return false;
   if (Math.hypot(wish.x, wish.z) > 0.1) b.yaw = Math.atan2(wish.x, wish.z);
   b.slide = RULES.stroll.slide.seconds;
   b.rest = RULES.stroll.slide.cooldown;
@@ -187,8 +197,8 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
       b.x = k ? s.x + dx * k : s.x + gap;
       b.z = k ? s.z + dz * k : s.z;
     }
-  // Crouched, the spirit holds on to the edge: it slides along it or stops, but never steps off.
-  if (b.crouch && b.grounded && !land(b.x, b.z) && land(from.x, from.z)) {
+  // Crouched (or at the end of the cloud's range), the spirit holds on to the edge: it slides along it or stops, but never steps off.
+  if ((b.crouch || b.cloud) && b.grounded && !land(b.x, b.z) && land(from.x, from.z)) {
     if (land(b.x, from.z)) [b.z, b.vz] = [from.z, 0];
     else if (land(from.x, b.z)) [b.x, b.vx] = [from.x, 0];
     else [b.x, b.z, b.vx, b.vz] = [from.x, from.z, 0, 0];
@@ -197,12 +207,26 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
     b.vy = JUMP * gear.jump;
     b.grounded = false;
     event = 'jump';
+  } else if (jump && gear.air && !b.spent) {
+    b.vy = JUMP * gear.jump * gear.air;
+    b.spent = true;
+    b.flap = FLAP;
+    event = 'jump';
   }
+  b.flap = Math.max(0, (b.flap ?? 0) - dt);
+  b.glide = false;
   const ground = land(b.x, b.z);
   if (b.grounded && !ground) b.grounded = false;
-  if (!b.grounded) {
+  if (b.cloud && b.y < -0.05) {
+    // Called during a fall: the cloud picks the spirit up.
+    b.vy = 0;
+    b.y = Math.min(0, b.y + CLIMB * dt);
+    b.grounded = b.y === 0 && ground;
+  } else if (!b.grounded) {
     const before = b.y;
     b.vy -= GRAVITY * dt;
+    b.glide = gear.glide > 0 && !!b.lift && b.vy < 0;
+    if (b.glide) b.vy = Math.max(b.vy, -gear.glide);
     b.y += b.vy * dt;
     if (ground && before >= -0.05 && b.y <= 0) {
       b.y = 0;
@@ -211,6 +235,7 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
       event = 'land';
     } else if (b.y < ABYSS) event = 'lost';
   }
+  if (b.grounded) b.spent = false;
   b.speed = Math.hypot(b.vx, b.vz);
   if (b.speed > 0.4) b.yaw = turn(b.yaw, Math.atan2(b.vx, b.vz), Math.min(1, dt * 12));
   return event;

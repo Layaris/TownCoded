@@ -33,6 +33,28 @@ export const CHANGELOG: readonly Release[] = [
     },
   },
   {
+    id: '2026-12-22-nuvola',
+    date: '2026-12-22',
+    en: {
+      title: 'Fan, umbrella and a flying cloud',
+      items: [
+        'Tengu fan: press jump again in mid-air for a second jump.',
+        'Paper umbrella: hold jump and glide down slowly.',
+        'Flying cloud: not for sale and extremely rare, it can turn up while your AI works, you fish or you harvest. Press F to ride it, even past the edge of the island.',
+        'Fan and umbrella are in the shop, tab “Walking”. In the lantern run they do not count.',
+      ],
+    },
+    it: {
+      title: 'Ventaglio, ombrello e nuvola volante',
+      items: [
+        'Ventaglio del tengu: premi di nuovo salto mentre sei in aria e salti una seconda volta.',
+        'Ombrello di carta: tieni premuto salto e scendi piano, planando.',
+        'Nuvola volante: non è in vendita ed è rarissima, può spuntare mentre la tua AI lavora, peschi o raccogli. Premi F per salirci, anche oltre il bordo dell’isola.',
+        'Ventaglio e ombrello sono nel negozio, scheda “Cammina”. Nella corsa delle lanterne non contano.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-tasti',
     date: '2026-12-22',
     en: {

@@ -151,6 +151,7 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 - [x] Walk with your own spirit on the 3D island, live for everyone watching
 - [x] Daily lantern run against the ghosts of the best runs (no Ki)
 - [x] Shoes and feathers for walking (faster, higher jumps), one of them only found
+- [x] Tengu fan (second jump), paper umbrella (glide), flying cloud (only found)
 - [x] Crouch (C, no falling off edges) and slide (Shift, 3 s cooldown)
 
 Approved by the owner on 2026-12-22, to build next in a separate piece of work (graphics by us first, GPT may redo them):
