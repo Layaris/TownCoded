@@ -24,6 +24,8 @@ export interface Bout {
   go: boolean;
   /** Not on the hill. */
   duel: Live | null;
+  /** Down in the pagoda: shots and aura too, and its own scene. */
+  pit?: true;
 }
 export type FightNews = Bout & { e: FightEvent };
 
@@ -114,11 +116,28 @@ export function setHill(b: Bout | null) {
   hill = b;
   if (news) changed();
 }
+let pit: Bout | null = null;
+/** The descent into the pagoda going on, told by `abyss.ts`. */
+export function setPit(b: Bout | null) {
+  if (!b !== !pit) hands = idle();
+  pit = b;
+  changed();
+}
+export const inPit = () => pit;
+/** Hands free again: a new floor begins, or somebody got up. */
+export const freshHands = () => void (hands = idle());
+/** Whether its blows count now, and its share of energy. */
+export function energyOf(handle: string): { go: boolean; ki: number } | null {
+  const l = fightOf(handle);
+  if (l) return { go: l.f.phase === 'go', ki: l.f.ki[l.f.who[0].handle === handle ? 0 : 1] / RULES.fight.ki };
+  const i = pit ? pit.who.findIndex((w) => w.handle === handle) : -1;
+  return i < 0 ? null : { go: true, ki: (pit!.ki[i] ?? 0) / RULES.fight.ki };
+}
 /** The style a spirit is fighting with right now, for whoever draws it. Null when it is not fighting. */
 export const styleIn = (handle: string): FightStyle | null =>
-  (fightOf(handle)?.f.who ?? hill?.who)?.find((w) => w.handle === handle)?.style ?? null;
+  (fightOf(handle)?.f.who ?? (pit ?? hill)?.who)?.find((w) => w.handle === handle)?.style ?? null;
 export const useStyle = (handle: string) => useSyncExternalStore((f) => (watchers.add(f), () => void watchers.delete(f)), () => styleIn(handle));
-export const onHill = () => (hill && hill.me != null && !myFight() ? hill : null);
+export const onHill = () => pit ?? (hill && hill.me != null && !myFight() ? hill : null);
 /** Whose handle this page steers, and a line to the server for what is not a blow. */
 export const steered = () => (wire ? myHandle : null);
 export const sayWord = (text: string) => wire?.(text);
@@ -137,6 +156,7 @@ export function press(move: FightMove): boolean {
   const live = mine ? boutOf(mine) : onHill();
   if (!live || live.me == null) return false;
   if (move === 'leave') {
+    if (live.pit) return false;
     wire?.('{"f":"leave"}');
     return true;
   }
@@ -201,7 +221,7 @@ export function press(move: FightMove): boolean {
     return say(h.chain, runsUp(farFrom(live), blow) > 0);
   }
   // On the hill there is only what hands can do.
-  if (move !== 'special' && !mine) return false;
+  if (move !== 'special' && !mine && !live.pit) return false;
   const ki = live.ki[live.me] ?? 0;
   if (move === 'aura') {
     if (h.lit) return false;

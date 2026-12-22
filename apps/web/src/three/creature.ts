@@ -19,6 +19,8 @@ const FILES: Record<string, string> = {
   'familiar:koi': 'koi', 'familiar:koi:legend': 'koi-legend', 'familiar:wisp': 'wisp', 'familiar:wisp:legend': 'wisp-legend',
   'yokai:bakeneko': 'yokai-bakeneko', 'yokai:kappa': 'yokai-kappa', 'yokai:tengu': 'yokai-tengu',
   'yokai:nurikabe': 'yokai-nurikabe', 'yokai:jorogumo': 'yokai-jorogumo', 'yokai:umibozu': 'yokai-umibozu', 'isle:ghost': 'ghost',
+  'foe:lantern': 'pit-lantern', 'foe:umbrella': 'pit-umbrella', 'foe:wisp': 'pit-wisp', 'foe:armour': 'pit-armour', 'foe:crow': 'pit-crow',
+  'foe:spider': 'pit-spider', 'foe:oni_red': 'pit-oni-red', 'foe:oni_blue': 'pit-oni-blue',
   'familiar:rabbit': 'rabbit', 'familiar:rabbit:legend': 'rabbit-legend',
 };
 for (const fish of ['medaka', 'carp', 'namazu', 'yamame', 'koi', 'dragon_koi', 'wakasagi', 'ayu', 'kajika', 'iwana', 'amago', 'sakura_masu', 'sawagani', 'kame', 'ebi', 'hotaru_ika',

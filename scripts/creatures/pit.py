@@ -176,7 +176,7 @@ def umbrella():
     for a, b in zip(ys, ys[1:]):
         c.cone((0, a, 0), (0, b, 0), rad(a), rad(b), ('body' if a < .7 else 'head', 'head'), .06, 'cloth')
     # The hem goes up between one rib and the next.
-    c.ball((0, .33, 0), (.60, .20, .60), 'body', .03, 'under', op=CUT)
+    c.ball((0, .06, 0), (.66, .40, .66), 'body', .03, 'under', op=CUT)
     for i in range(n):
         a = (i + .5) / n * 2 * np.pi
         c.ball((np.sin(a) * .48, .47, np.cos(a) * .48), (.075, .085, .075), 'body', .03, 'under', op=CUT)
@@ -312,7 +312,7 @@ def foxfire():
     A, TA = grid(np.array(rows), True)
     B, TB = grid(np.array(rows) - [0, 0, .035], True)
     V = np.concatenate([A, B])
-    T = np.concatenate([facing(A, TA, lambda m: m * 0 + [0, 0, 1.]), facing(B, TB, lambda m: m * 0 - [0, 0, 1.])])
+    T = np.concatenate([facing(A, TA, lambda m: m * 0 + [0, 0, 1.]), facing(B, TB, lambda m: m * 0 - [0, 0, 1.]) + len(A)])
     last = np.arange(n) + n * 5
     T = np.concatenate([T, facing(V, np.concatenate([np.stack([last, np.roll(last, -1), np.roll(last, -1) + len(A)], 1), np.stack([last, np.roll(last, -1) + len(A), last + len(A)], 1)]), lambda m: m - [0, y, .3])])
     # Finer, so that the marks are sharp.
@@ -433,7 +433,7 @@ def armour():
     c.blob((.19, .355, .085), (.082, .080, .070), rgb(gold), 'backLb', 9, 12, rough=.3, metal=.7, mirror=True)
     c.blob((.20, .022, .075), (.115, .022, .185), rgb('#6b4a2c'), 'backLb', 6, 14, rough=.8, mirror=True)
     # Helmet: a bowl with ribs, neck guard, wings, crescent horns.
-    top = h + [0, .06, -.01]
+    top = h + [0, .105, -.012]
     n = 24
     a = np.linspace(0, 2 * np.pi, n + 1)[:-1]
     rows = [top + np.stack([np.sin(a) * .262 * np.sin(t) * (1 + .018 * np.cos(a * 12)), np.full(n, np.cos(t) * .235), np.cos(a) * .272 * np.sin(t) * (1 + .018 * np.cos(a * 12))], 1) for t in np.linspace(.02, np.pi / 2 + .12, 9)]
@@ -458,13 +458,13 @@ def armour():
     c.leaf(b + [.03, .01, 0], b + [.31, .37, .03], .072, (0, 0, 1), rgb('#f0c35a'), 'head', n=11, bend=-.0, fold=.06, thick=.016, rough=.25, metal=.8, mirror=True, shape=lambda t: (1 - t) ** .62 * (.55 + .9 * t))
     # The mask: lacquer, a snarl, a white moustache, and the eyes.
     m = h + np.array([0, -.075, .0])
-    u = np.linspace(-1.15, 1.15, 13)
+    u = np.linspace(-1.15, 1.15, 17)
     v = np.linspace(0, 1, 7)
     rows = []
     for t in v:
         r = .232 - .030 * t
         puff = .030 * np.exp(-((np.abs(u) - .52) / .22) ** 2) * np.exp(-((t - .22) / .2) ** 2) + .040 * np.exp(-(u / .16) ** 2) * np.exp(-((t - .18) / .22) ** 2) + .034 * np.exp(-(u / .3) ** 2) * np.exp(-((t - .92) / .16) ** 2)
-        rows.append(np.stack([np.sin(u) * (r + puff), np.full(13, m[1] + .055 - t * .195), np.cos(u) * (r + puff) * 1.02 + .012], 1))
+        rows.append(np.stack([np.sin(u) * (r + puff), np.full(17, m[1] + .048 - t * .188), np.cos(u) * (r + puff) * 1.02 + .012], 1))
     V, T = grid(np.array(rows))
     N0 = facing(V, T, lambda q: q * [1, 0, 1])
     back = V * [.90, 1, .90]
@@ -485,8 +485,8 @@ def armour():
         x = (i - 2) * .028
         c.pipe([(x, y - .082, .235), (x * 1.3, y - .14, .235), (x * 1.6, y - .20 - .02 * (i == 2), .205)], [.018, .014, .002], rgb('#efe6da'), 'head', 6, 6, rough=.95)
     for s in (1, -1):
-        c.blob((s * .088, h[1] + .012, .205), (.042, .019, .020), rgb('#7fe8ff'), 'head', 8, 12, turn=np.array([[np.cos(-.32 * s), -np.sin(-.32 * s), 0], [np.sin(-.32 * s), np.cos(-.32 * s), 0], [0, 0, 1]]) if False else None, glow=1.)
-        paws.flame(c, np.array([s * .125, h[1] + .025, .215]), .022, 'head', '#3a8cff', '#c8f6ff')
+        c.pipe([(s * .040, h[1] - .002, .222), (s * .090, h[1] + .014, .218), (s * .140, h[1] + .036, .188)], [.010, .024, .006], rgb('#7fe8ff'), 'head', 8, 7, glow=1.)
+        paws.flame(c, np.array([s * .150, h[1] + .040, .200]), .020, 'head', '#3a8cff', '#c8f6ff')
     # The shield: boards of wood with an iron rim, and a demon painted on it. On the left arm of who looks at us.
     H = np.array([-.60, .66, .40])
     for i in range(5):
@@ -796,7 +796,7 @@ def oni(red=True):
             T = facing(V, T, lambda m: (m - mid) * [30, 1, 1])
             c.plain(V, T, mix(np.tile(rgb('#5a6684'), (len(V), 1)), rgb('#f2f8ff'), edge), bone, rough=.22, metal=.7, glow=edge * .15)
             for q in (.55, .70):
-                c.pipe([g + d * (.14 + q) + up * .10 + [.03, 0, 0], g + d * (.14 + q) + up * .10 - [.03, 0, 0]], .030, rgb('#1c2038'), bone, 9, rough=.4, metal=.6)
+                c.pipe([g + d * (.14 + q) + up * .01 + [.034, 0, 0], g + d * (.14 + q) + up * .01 - [.034, 0, 0]], .026, rgb('#1c2038'), bone, 9, rough=.4, metal=.6)
     c.save(OUT, rough=.62, fuzz=.30)
 
 
