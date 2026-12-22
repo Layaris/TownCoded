@@ -532,6 +532,8 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     if (newSpirits) {
       const o = soul.current;
       o.mood = !act ? null : act.m === 'win' ? 'cheer' : act.m === 'hurt' || act.m === 'reel' || act.m === 'ko' ? 'hurt' : 'fierce';
+      // Bare hands close to strike, to guard and around a fishing rod, and open again a moment later.
+      o.fists += (((act && act.m !== 'ko' && act.m !== 'win') || line ? 1 : 0) - o.fists) * 0.3;
       o.stiff = !!act || !!seat || !!line || isArmed || held?.pose === 'ground' || held?.pose === 'soak' || held?.pose === 'bow';
       if (o.stiff || held || up > 0.5 || s.lean > 0.2 || s.low > 0.3) o.knees = o.elbows = null;
     }
