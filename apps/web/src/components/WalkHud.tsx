@@ -525,6 +525,10 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         if (!e.repeat) sayWord(sayAbyss('lamp'));
         return e.preventDefault();
       }
+      if (e.code === 'KeyT' && inDescent()) {
+        if (!e.repeat) sayWord(sayAbyss('pal'));
+        return e.preventDefault();
+      }
       if (now.dueling && fightKey(e.code, true, e.repeat)) return e.preventDefault();
       if (now.hide && (e.code === 'KeyE' || e.code === 'KeyQ')) {
         if (!e.repeat && e.code === (now.hide === 'grab' ? 'KeyE' : 'KeyQ')) sayWord(`{"g":"${now.hide}"}`);

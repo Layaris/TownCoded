@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
-import type { AbyssBoss } from '@towncoded/shared';
+import type { AbyssBoss, PalKind } from '@towncoded/shared';
 import { ready, sfxOn, strike, takesOf, type Playing } from './audio/mixer';
+import type { Clip } from './audio/packs';
 import { setPace } from './sound';
 import { onPit, usePit, type Descent } from './three/abyss';
 import { aside, hearing } from './three/walkers';
@@ -14,6 +15,14 @@ export function abyssSound(kind: PitNote, near = 1, pan = 0, gain = 1): void {
   strike(`abyss/${kind}`, near, { vary: VARIED.has(kind) ? 0.06 : 0, pan, gain, echo: 0.28 });
 }
 const at = (kind: PitNote, x: number, z: number, gain = 1) => abyssSound(kind, hearing(x, z), aside(x, z), gain);
+/** A familiar that helps: the pets of its kind lend it their voice. */
+const VOICES: Record<PalKind, Clip> = {
+  fox: 'pets/kitsune', cat: 'pets/neko', crane: 'pets/ltd_lucky_crane', tanuki: 'pets/tanuki', crow: 'pets/ltd_uguisu', deer: 'pets/ltd_silver_tanuki', wisp: 'pets/ltd_snow_fox', koi: 'pets/baby_dragon', rabbit: 'pets/moon_rabbit',
+};
+export function palSound(kind: PalKind): void {
+  abyssSound('unison', 0.6);
+  void ready('pets').then(() => strike(VOICES[kind], 1, { gain: 1.4, echo: 0.3 }));
+}
 const BOSSES: ReadonlySet<string> = new Set<AbyssBoss>(['kappa', 'nurikabe', 'bakeneko', 'jorogumo', 'tengu', 'umibozu']);
 
 /** What is heard of everything that is not a blow. */

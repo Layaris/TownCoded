@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { BAITS, BAIT_NAMES, HOME_PART_BY_ID, ITEM_BY_ID, RANKS, RULES, SKY_FISH, SKY_FISH_BY_ID, SURPRISES, TACK, TACK_BY_ID, TOUR_STEPS, YOKAI, type AbyssBoss, type AbyssCurse, type AbyssFloor, type FightClass, type FightStyle, type MoveShape, type MoveVoice, type Ofuda, type Perk, type PracticeLevel, type RingTheme, type SkillId } from '@towncoded/shared';
+import { BAITS, BAIT_NAMES, HOME_PART_BY_ID, ITEM_BY_ID, RANKS, RULES, SKY_FISH, SKY_FISH_BY_ID, SURPRISES, TACK, TACK_BY_ID, TOUR_STEPS, YOKAI, type AbyssBoss, type AbyssCurse, type AbyssFloor, type FightClass, type FightStyle, type MoveShape, type MoveVoice, type Ofuda, type PalKind, type Perk, type PracticeLevel, type RingTheme, type SkillId } from '@towncoded/shared';
 
 /** Fewest and most pieces the forge asks for a saddle or an ornament. */
 const TACK_PIECES = [Math.min(...TACK.map((t) => t.pieces)), Math.max(...TACK.map((t) => t.pieces))] as const;
@@ -362,6 +362,13 @@ const en = {
       tea: ['Hot tea', 'You get 30 health back at once.'], leech: ['Moon thirst', 'Each monster you beat gives you a little health.'], heavy: ['Iron fist', 'The charged blow is much stronger.'], spark: ['Spark', 'Your blows fill the energy faster.'],
       shell: ['Turtle shell', 'The first blow of each floor does nothing to you.'], wind: ['Wind sandals', 'You walk faster.'],
     } as Record<Ofuda, readonly [string, string]>,
+    palHow: (name: string) => `Your familiar comes along: ${name}. Once, with T or its button, it helps you.`, palRests: 'resting',
+    palDoes: {
+      fox: 'It distracts every monster.', cat: 'It scratches the nearest one hard.', crane: 'It heals everybody.', tanuki: 'It turns you all into leaves: nothing touches you for a few seconds.', crow: 'It blows away whoever is near.',
+      deer: 'It lifts who is down and heals who is hurt most.', wisp: 'It burns whoever is near.', koi: 'It fills everybody’s energy.', rabbit: 'It hammers the nearest one: that is the moment to strike.',
+    } as Record<PalKind, string>,
+    deepGo: 'Go further down', deepHow: 'Under the bottom there is more. It gets harder at every floor, and nobody knows where it ends.', deepWait: 'Waiting for the others…', deepEnd: (n: number) => `Down to floor ${n}`, deepEndHow: 'Few have seen what is down there.',
+    deepBoard: 'Deepest of the week', deepNobody: 'Nobody has gone under the bottom yet.', deepest: 'Deeper than ever!', deepPrize: `Under the bottom: ${RULES.abyss.deep.tokens} tokens for each floor down to the ${RULES.abyss.deep.paid}th, and a seal for its boss.`,
     won: 'You reached the bottom!', wonHow: (boss: string) => `${boss} is beaten.`, lost: 'The pagoda wins this time', lostHow: (n: number) => (n > 1 ? `You got to floor ${n}. What you earned on the way down is yours.` : 'It fights fair: watch what is about to land, then strike.'),
     time: 'Time', record: 'Your best time!', helped: 'You helped somebody win for the first time this week.', nothing: 'You have already taken this week’s prizes.', newMask: (name: string) => `New: ${name}!`, tokens: (n: number) => `${n} tokens`, back: 'Back to the island',
     gain: (n: number) => `+${n} Ki`, leave: 'Go back up', leaveAsk: 'Leave the pagoda? This descent counts, and what you have earned stays yours.', help: 'How to fight',
@@ -1681,6 +1688,8 @@ const en = {
           `At the edge of the island a red gate opens on a pagoda that hangs upside down over the void: six floors, monsters on each one and a yokai at the bottom. It is very hard, and it takes about 10 minutes. Go alone or with up to ${RULES.abyss.party} players: whoever is on the island is told when a gate opens. The moves are those of the duels, and you choose your class at the gate.`,
           'The floors: hungry lanterns, bridges that crumble, two Oni that must fall together, a dark floor where you carry a lamp to the braziers, the night parade, and the yokai of the week. What is about to hit is drawn on the floor first: look down, step out or slide through it. Rooms stay the same for a week, the yokai changes every Monday, and each week has a curse.',
           `After each floor you choose one talisman out of three; it lasts for that descent only. Who falls can be helped up: stay near for ${RULES.abyss.down.liftMs / 1000} seconds. Who is out watches and comes back on the next floor. Alone, a charm brings you back once.`,
+          `The familiar of the AI that has worked the most comes down with you and helps once every six floors (T, or its button): the fox distracts the monsters, the crane heals, the koi fills the energy, the crow blows them away... Each AI has its own, and the more it has worked the stronger the help. It cannot be bought.`,
+          `When you beat the yokai at the bottom you can go further down. Every floor is harder than the one before and there is no end: the board of the gate shows who got deepest this week. Each floor down to the ${RULES.abyss.deep.paid}th gives ${RULES.abyss.deep.tokens} tokens once a week.`,
           `You have ${RULES.abyss.free} descent a day, and one more for each task your AI finishes that day, up to ${RULES.abyss.more} more.`,
           `Prizes come once a week, floor by floor: ${RULES.abyss.prize.ki.join(', ')} Ki, and at the bottom ${RULES.abyss.prize.tokens} island tokens and a seal. The first time you beat each yokai you win its mask. The first win opens Nightmare: ${RULES.abyss.prize.hardKi} Ki, ${RULES.abyss.prize.hardTokens} tokens and ${RULES.abyss.prize.hardSeals} seals more. Helping someone win for the first time that week gives ${RULES.abyss.prize.help} tokens.`,
           'Seals buy what exists only there: a lantern, a blade, an aura and Nue, a chimera to ride. They are for looks: nothing bought makes you stronger. The fastest of the week, alone and together, are on the board of the gate.',
@@ -3004,6 +3013,7 @@ const en = {
     live_catch: (d: Record<string, unknown>) => `🎣 pulled a legend out of the waterfall: ${SKY_FISH_BY_ID.get(String(d.fish))?.name.en ?? d.fish}, ${d.size} cm!`,
     treasure: () => '🗝️ found today’s hidden treasure!',
     abyss_won: (d: Record<string, unknown>) => `🏯 beat ${yokaiName(d.boss, 'en')} at the bottom of the Upside-down Pagoda${Number(d.party) > 1 ? `, ${d.party} together` : ', alone'}!`,
+    abyss_deep: (d: Record<string, unknown>) => `🏯 went under the bottom of the pagoda, down to floor ${d.floor}${Number(d.party) > 1 ? `, ${d.party} together` : ''}!`,
     abyss_buy: (d: Record<string, unknown>) => `🏯 brought the ${d.itemName} up from the pagoda!`,
     isle_champion: () => '👑 is the champion of the week in the island games!',
     isle_statue: (d: Record<string, unknown>) => `🏆 won the island games of ${monthName(d.month, 'en')} and has a statue in the square!`,
@@ -3319,6 +3329,13 @@ const it: Dict = {
       tea: ['Tè caldo', 'Recuperi subito 30 di vita.'], leech: ['Sete di luna', 'Ogni mostro battuto ti dà un po’ di vita.'], heavy: ['Pugno di ferro', 'Il colpo caricato è molto più forte.'], spark: ['Scintilla', 'I tuoi colpi caricano prima l’energia.'],
       shell: ['Guscio di tartaruga', 'Il primo colpo di ogni piano non ti fa niente.'], wind: ['Sandali del vento', 'Cammini più veloce.'],
     },
+    palHow: (name: string) => `Il tuo famiglio scende con te: ${name}. Una volta, con T o con il suo pulsante, ti aiuta.`, palRests: 'riposa',
+    palDoes: {
+      fox: 'Distrae tutti i mostri.', cat: 'Graffia forte il mostro più vicino.', crane: 'Cura tutti.', tanuki: 'Vi trasforma in foglie: per qualche secondo niente vi tocca.', crow: 'Soffia via chi è vicino.',
+      deer: 'Rialza chi è a terra e cura chi sta peggio.', wisp: 'Brucia chi è vicino.', koi: 'Ricarica l’energia di tutti.', rabbit: 'Martella il mostro più vicino: è il momento di colpire.',
+    },
+    deepGo: 'Scendi ancora', deepHow: 'Sotto il fondo c’è altro. A ogni piano è più difficile, e nessuno sa dove finisce.', deepWait: 'Aspettiamo gli altri…', deepEnd: (n: number) => `Fino al piano ${n}`, deepEndHow: 'In pochi hanno visto cosa c’è laggiù.',
+    deepBoard: 'I più profondi della settimana', deepNobody: 'Nessuno è ancora sceso sotto il fondo.', deepest: 'Mai così in fondo!', deepPrize: `Sotto il fondo: ${RULES.abyss.deep.tokens} gettoni per ogni piano fino al ${RULES.abyss.deep.paid}, e un sigillo per il suo yokai.`,
     won: 'La pagoda è vinta!', wonHow: (boss: string) => `${boss} è battuto.`, lost: 'Questa volta vince la pagoda', lostHow: (n: number) => (n > 1 ? `Sei arrivato al piano ${n}. Quello che hai preso scendendo è tuo.` : 'Combatte pulito: guarda cosa sta per cadere, poi colpisci.'),
     time: 'Tempo', record: 'Il tuo tempo migliore!', helped: 'Hai aiutato qualcuno a vincere per la prima volta questa settimana.', nothing: 'I premi di questa settimana li hai già presi.', newMask: (name: string) => `Nuova: ${name}!`, tokens: (n: number) => `${n} gettoni`, back: 'Torna sull’isola',
     gain: (n: number) => `+${n} Ki`, leave: 'Torna su', leaveAsk: 'Vuoi lasciare la pagoda? Questa discesa conta, e quello che hai già preso resta tuo.', help: 'Come si combatte',
@@ -4635,6 +4652,8 @@ const it: Dict = {
           `Al bordo dell’isola un portale rosso si apre su una pagoda appesa a testa in giù sul vuoto: sei piani, mostri a ogni piano e uno yokai in fondo. È molto difficile e dura circa 10 minuti. Ci vai da solo o fino in ${RULES.abyss.party}: quando si apre un portale, chi è sull’isola lo viene a sapere. Le mosse sono quelle dei duelli, e la classe la scegli al portale.`,
           'I piani: lanterne affamate, ponti che si sbriciolano, due Oni che devono cadere insieme, un piano al buio dove porti una lampada ai bracieri, la parata notturna e lo yokai della settimana. Quello che sta per colpire si disegna prima sul pavimento: guarda in basso, spostati o scivolaci attraverso. Le stanze restano uguali per una settimana, lo yokai cambia ogni lunedì e ogni settimana ha una maledizione.',
           `Dopo ogni piano scegli un talismano su tre: vale solo per quella discesa. Chi cade si può rialzare: resta vicino per ${RULES.abyss.down.liftMs / 1000} secondi. Chi è fuori guarda e torna al piano dopo. Da soli, un amuleto ti riporta indietro una volta.`,
+          `Con te scende il famiglio della tua AI che ha lavorato di più, e ti aiuta una volta ogni sei piani (T, o il suo pulsante): la volpe distrae i mostri, la gru cura, la koi ricarica l’energia, il corvo li soffia via... Ogni AI ha il suo, e più ha lavorato più l’aiuto è forte. Non si può comprare.`,
+          `Quando batti lo yokai in fondo puoi scendere ancora. Ogni piano è più difficile di quello prima e non c’è una fine: la lavagna del portale dice chi è arrivato più in basso questa settimana. Ogni piano fino al ${RULES.abyss.deep.paid} dà ${RULES.abyss.deep.tokens} gettoni una volta a settimana.`,
           `Hai ${RULES.abyss.free} discesa al giorno, e una in più per ogni task che la tua AI finisce quel giorno, fino ad altre ${RULES.abyss.more}.`,
           `I premi arrivano una volta a settimana, piano per piano: ${RULES.abyss.prize.ki.join(', ')} Ki, e in fondo ${RULES.abyss.prize.tokens} gettoni dell’isola e un sigillo. La prima volta che batti ogni yokai vinci la sua maschera. La prima vittoria apre l’Incubo: altri ${RULES.abyss.prize.hardKi} Ki, ${RULES.abyss.prize.hardTokens} gettoni e ${RULES.abyss.prize.hardSeals} sigilli. Aiutare qualcuno a vincere per la prima volta in quella settimana dà ${RULES.abyss.prize.help} gettoni.`,
           'Con i sigilli prendi quello che esiste solo lì: una lanterna, una lama, un’aura e la Nue, una chimera da cavalcare. Sono per bellezza: niente di comprato ti rende più forte. I più veloci della settimana, da soli e insieme, sono sulla lavagna del portale.',
@@ -5953,6 +5972,7 @@ const it: Dict = {
     live_catch: (d: Record<string, unknown>) => `🎣 ha tirato fuori una leggenda dalla cascata: ${SKY_FISH_BY_ID.get(String(d.fish))?.name.it ?? d.fish}, ${d.size} cm!`,
     treasure: () => '🗝️ ha scoperto il tesoro nascosto di oggi!',
     abyss_won: (d: Record<string, unknown>) => `🏯 ha battuto ${yokaiName(d.boss, 'it')} in fondo alla Pagoda Capovolta${Number(d.party) > 1 ? `, in ${d.party}` : ', da solo'}!`,
+    abyss_deep: (d: Record<string, unknown>) => `🏯 è sceso sotto il fondo della pagoda, fino al piano ${d.floor}${Number(d.party) > 1 ? `, in ${d.party}` : ''}!`,
     abyss_buy: (d: Record<string, unknown>) => `🏯 ha riportato dalla pagoda: ${d.itemName}!`,
     isle_champion: () => '👑 è campione della settimana nei giochi dell’isola!',
     isle_statue: (d: Record<string, unknown>) => `🏆 ha vinto i giochi dell’isola di ${monthName(d.month, 'it')} e ha una statua in piazza!`,

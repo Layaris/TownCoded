@@ -75,6 +75,14 @@
 @keyframes abyss-low { to { filter:brightness(1.6); } }
 .abyss-me .fight-kis { margin-top:5px; }
 .abyss-me[data-state=down], .abyss-me[data-state=out] { opacity:.55; }
+.walk-hud .abyss-pal { display:flex; align-items:center; gap:7px; min-height:34px; margin-top:8px; padding:4px 11px 4px 8px; font-size:13.5px; font-weight:750; color:#fff6dc; background:#0a0f1ecc; border:1.5px solid var(--pal); border-radius:18px; box-shadow:0 0 12px color-mix(in srgb,var(--pal) 55%,transparent); pointer-events:auto; text-shadow:none; }
+.abyss-pal svg { flex:none; width:20px; height:20px; fill:var(--pal); }
+.abyss-pal b { font-weight:750; white-space:nowrap; }
+.abyss-pal small { font-size:12px; opacity:.8; }
+.abyss-pal kbd { padding:0 6px; border:1px solid #fff6dc80; border-radius:6px; font:inherit; font-size:12px; }
+.walk-hud .abyss-pal[data-used=true] { border-color:#ffffff40; box-shadow:none; opacity:.6; }
+.abyss-title .abyss-pal-how { margin-top:8px; font-size:15.5px; color:#ffe2a6; }
+.abyss-below { font-weight:700; }
 .abyss-ofudas { display:flex; gap:5px; margin-top:7px; }
 .abyss-ofudas i { display:grid; place-content:center; width:28px; height:34px; color:#8c2517; background:linear-gradient(#fff7df,#f0dcae); border-radius:4px; box-shadow:0 2px 5px #0008; }
 .ofuda-sign { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
@@ -161,6 +169,7 @@
   .abyss-goal[data-two] { grid-template-columns:1fr; gap:6px; }
   .abyss-count { font-size:15px; }
   .abyss-team { width:46vw; }
+  .abyss-pal small { display:none; }
   .abyss-classes img { height:54px; }
   .abyss-classes b { font-size:11px; }
   .walk-hud .abyss-lamp { bottom:calc(var(--b,34px) + 236px); }
@@ -174,7 +183,7 @@
 /* At the gate the card needs the place of the buttons: the stick stays, to walk away. */
 @media (any-pointer:coarse) and (max-width:760px) { .walk-hud:has(.abyss-party) :is(.walk-slide,.walk-low,.walk-jump,.walk-toss,.walk-gest,.walk-cloud) { display:none; } }
 @media (any-pointer:coarse) {
-  html:not([data-pad]) :is(.abyss-lamp,.ofuda) kbd { display:none; }
+  html:not([data-pad]) :is(.abyss-lamp,.abyss-pal,.ofuda) kbd { display:none; }
 }
 @media (max-height:500px) {
   .abyss-title { top:44%; }

@@ -1,6 +1,7 @@
 import { YOKAI } from './catalog.js';
 import { type BlowEvent, type FighterInfo } from './combat.js';
 import { seeded } from './ground.js';
+import type { Pal } from './abyssPals.js';
 import { RULES } from './rules.js';
 
 /**
@@ -146,13 +147,22 @@ function last(random: () => number): FloorPlan {
   return { kind: 'boss', slabs: [{ id: 0, x: 0, z: 0, r: 6.4 }, ...ring(1, 6.4, 8.7, 8, turn, [], 1), ...ring(20, 8.7, 11, 12, turn, [], 2)], posts: [], start: { x: 0, z: 7.4, yaw: Math.PI }, doors: [[0, -5.5]] };
 }
 
+const ROOMS = [lanterns, bridges, twins, dark, parade, last];
 /** The pagoda of a week: the same for everybody. */
 export function abyssWeek(week: number): WeekPlan {
   const random = seeded(`abyss:${week}`);
   const at = <T>(list: readonly T[], shift: number) => list[(((week + shift) % list.length) + list.length) % list.length]!;
   // The curse goes round with a step of its own, or each boss would always meet the same one.
-  return { week, boss: at(YOKAI, 0).id, curse: at(ABYSS_CURSES, Math.floor(week / ABYSS_CURSES.length) + 2), floors: [lanterns, bridges, twins, dark, parade, last].map((make) => make(random)) };
+  return { week, boss: at(YOKAI, 0).id, curse: at(ABYSS_CURSES, Math.floor(week / ABYSS_CURSES.length) + 2), floors: ROOMS.map((make) => make(random)) };
 }
+/** One floor, counted from 0. Under the bottom the six rooms come again, never the same, each time with another boss. */
+export function abyssFloor(week: number, n: number): { plan: FloorPlan; boss: AbyssBoss } {
+  const w = abyssWeek(week), lap = Math.floor(n / ROOMS.length);
+  if (!lap) return { plan: w.floors[n]!, boss: w.boss };
+  return { plan: ROOMS[n % ROOMS.length]!(seeded(`abyss:${week}:${n}`)), boss: YOKAI[(YOKAI.findIndex((y) => y.id === w.boss) + lap) % YOKAI.length]!.id };
+}
+/** How far below the bottom, 0 above it. */
+export const depthOf = (n: number) => Math.max(0, n - ROOMS.length + 1);
 
 export function onSlab(s: Slab, x: number, z: number): boolean {
   const dx = x - s.x, dz = z - s.z;
@@ -207,6 +217,8 @@ export type AbyssEvent =
   /** Two are tied together, or one to a point; null: cut. */
   | { k: 'thread'; a: number; b: number | null; x: number; z: number; on: boolean }
   | { k: 'fire'; n: number }
+  /** A familiar gives its help, from where its spirit stands. */
+  | { k: 'pal'; who: number; model: string; x: number; z: number }
   | { k: 'lamp'; x: number; z: number; by: number | null }
   | { k: 'phase'; n: number }
   | { k: 'word'; what: 'exposed' | 'spill' | 'rise' | 'rage' | 'wave' | 'found' };
@@ -220,8 +232,10 @@ export interface HeroView extends FighterInfo {
   lifts: number;
   charm: boolean;
   ofuda: Ofuda[];
-  /** Chosen, while choosing. */
+  /** Chosen, while choosing. At the bottom: wants to go on. */
   picked: boolean;
+  /** Its familiar, and whether it has already helped. */
+  pal?: Pal & { used: boolean };
 }
 export type AbyssPhase = 'gather' | 'ready' | 'play' | 'pick' | 'over';
 export interface AbyssView {
@@ -267,6 +281,8 @@ export interface AbyssPrize {
   ki: number;
   tokens: number;
   seals: number;
+  /** Deeper than ever this week. */
+  deepest?: true;
   /** An item won for good: the mask of a boss beaten for the first time. */
   item?: string;
   /** It helped somebody win for the first time this week. */
@@ -280,7 +296,7 @@ export const HEROES = RULES.abyss.party;
 export const FOE_SLOTS = 14;
 
 /** What a page asks for besides blows: `{"d":"..."}`. */
-export const ABYSS_WORDS = ['open', 'open-hard', 'join', 'go', 'pick0', 'pick1', 'pick2', 'lamp', 'leave'] as const;
+export const ABYSS_WORDS = ['open', 'open-hard', 'join', 'go', 'pick0', 'pick1', 'pick2', 'lamp', 'pal', 'deep', 'leave'] as const;
 export type AbyssWord = (typeof ABYSS_WORDS)[number];
 export function readAbyss(message: unknown): { word: AbyssWord; id?: number } | null {
   if (typeof message !== 'string' || message.length > 40) return null;
@@ -296,6 +312,17 @@ export interface AbyssRow {
   ms: number;
   hard: boolean;
 }
+/** The deepest of the week. */
+export interface DeepRow {
+  name: string;
+  handle: string;
+  floor: number;
+  ms: number;
+}
+/** Floor and time in one number, so that the higher is the better: first how deep, then how fast. */
+const MS_MOST = 1e7;
+export const deepScore = (floor: number, ms: number) => floor * MS_MOST + MS_MOST - 1 - Math.min(MS_MOST - 1, Math.round(ms));
+export const readDeep = (score: number) => ({ floor: Math.floor(score / MS_MOST), ms: MS_MOST - 1 - (score % MS_MOST) });
 /** The card at the gate. */
 export interface AbyssCard {
   week: number;
@@ -313,5 +340,6 @@ export interface AbyssCard {
   best: { solo: number | null; team: number | null };
   solo: AbyssRow[];
   team: AbyssRow[];
+  deep: DeepRow[];
   masks: AbyssBoss[];
 }

@@ -1,6 +1,6 @@
 import {
   AbyssRun, HEROES, RULES, readAbyss, readMove, readPick,
-  type AbyssCall, type AbyssEvent, type AbyssMessage, type AbyssPrize, type AbyssView, type FightClass, type StrollStep,
+  type AbyssCall, type AbyssEvent, type AbyssMessage, type AbyssPrize, type AbyssView, type FightClass, type Pal, type StrollStep,
 } from '@towncoded/shared';
 import type { Contender } from './engine/fights.js';
 import { GameError } from './engine/types.js';
@@ -23,6 +23,11 @@ export interface AbyssDoors {
   start(owners: readonly number[], hard: boolean): Map<number, number>;
   end(row: number, floor: number, won: boolean, ms: number): boolean;
   cleared(owners: readonly number[], week: number, floor: number, hard: boolean): Map<number, AbyssPrize>;
+  /** The same below the bottom, and the way back from there. */
+  deeper(owners: readonly number[], week: number, floor: number, ms: number): Map<number, AbyssPrize>;
+  back(owners: readonly number[], floor: number): void;
+  /** The familiar that comes along. */
+  pal(ownerId: number): Pal | null;
 }
 
 /** Players waiting at the gate. The first one decides when to go. */
@@ -47,7 +52,8 @@ interface Descent {
   fresh: boolean;
   placed: number;
   last: Map<number, AbyssPrize>;
-  over: number;
+  /** The deepest floor won below the bottom, 0 when none. */
+  deepest: number;
 }
 
 /** The descents going on now. In memory only: a restart of the world ends them, and they do not count against the day. */
@@ -205,14 +211,15 @@ export class AbyssHall {
     if (!p.who.length) return;
     this.close(p);
     const now = this.doors.now(), week = this.doors.week(), owners = p.who.map((c) => c.ownerId);
-    const d: Descent = { id: p.id, week, hard: p.hard, owners, rows: this.doors.start(owners, p.hard), batch: [], dirty: true, fresh: true, placed: 0, last: new Map(), over: 0, run: null! };
-    d.run = new AbyssRun(week, p.hard, p.who.map((c) => ({ ...c, cls: p.cls.get(c.ownerId) ?? 'samurai' })), now, {
+    const d: Descent = { id: p.id, week, hard: p.hard, owners, rows: this.doors.start(owners, p.hard), batch: [], dirty: true, fresh: true, placed: 0, last: new Map(), deepest: 0, run: null! };
+    d.run = new AbyssRun(week, p.hard, p.who.map((c) => ({ ...c, cls: p.cls.get(c.ownerId) ?? 'samurai', pal: this.doors.pal(c.ownerId) })), now, {
       say: (e) => void d.batch.push(e),
       changed: () => (d.dirty = true),
       cleared: (floor) => {
         const here = owners.filter((_, i) => !d.run.heroes[i]!.left);
-        d.last = this.doors.cleared(here, week, floor, p.hard);
-        if (floor < 6) for (const [o, prize] of d.last) if (prize.ki) this.doors.toWalker(o, { type: 'abyss_prize', prize });
+        if (floor > 6) d.deepest = floor;
+        d.last = floor > 6 ? this.doors.deeper(here, week, floor, d.run.played) : this.doors.cleared(here, week, floor, p.hard);
+        if (floor !== 6) for (const [o, prize] of d.last) if (prize.ki || prize.tokens || prize.deepest) this.doors.toWalker(o, { type: 'abyss_prize', prize });
       },
       over: (won) => this.ended(d, won),
     });
@@ -236,7 +243,7 @@ export class AbyssHall {
   }
   private ended(d: Descent, won: boolean) {
     const ms = Math.round(d.run.played);
-    d.over = d.run.until;
+    if (d.deepest) this.doors.back(d.owners.filter((_, i) => !d.run.heroes[i]!.left || d.owners.length === 1), d.deepest);
     d.owners.forEach((o, i) => {
       if (d.run.heroes[i]!.left) return;
       const best = this.doors.end(d.rows.get(o)!, d.run.end!.floor, won, ms);
@@ -289,7 +296,7 @@ export class AbyssHall {
         d.placed = now;
         this.each(d, { type: 'abyss_at', ...d.run.places() });
       }
-      if ((d.over && now >= d.over) || d.run.heroes.every((h) => h.left)) {
+      if ((d.run.phase === 'over' && now >= d.run.until) || d.run.heroes.every((h) => h.left)) {
         this.runs.delete(d.id);
         d.owners.forEach((o, i) => void (d.run.heroes[i]!.left || this.out(o)));
       }
