@@ -8,6 +8,13 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Pets and familiars with bones** (2026-12-22, owner's report: they hopped on the spot like statues). No migration, no new files to download.
+  (1) `apps/web/src/three/petRig.ts` recognises the pieces of the 21 animals (by name, by node, or by where they are) and gives each a bone: legs, head,
+  eyes, ears, tail in two parts, wings. One skinned mesh and one shared material each, so the draw calls do not change. (2) `petMotion.ts` moves them: the speed is
+  read from the scene, so whoever moves an animal says nothing; standing it chooses what to do. The scene can only ask through `PetAct` (`mood`, `air`, `look`,
+  `eager`). (3) `PetLife.tsx` runs it, less often far away, never out of sight or with reduced motion. (4) `Familiar` in `Character.tsx` comes and goes around its
+  spirit. The recorded `Idle` clips of the pets are no longer used (`ClipMotion.tsx` stays for the kite). Tests: `apps/web/test/pets.test.ts` (a new pet
+  without bones fails there: add it to `BUILDS`). Never tried on a real phone.
 - **Grappling hook and firework bomb** (2026-12-22, owner's request). No migration. (1) Hook: `apps/web/src/three/grapple.ts` (what can be hooked:
   `anchorsOf()` takes every solid with a roof, the trees, the boughs of the great tree and the great torii; `reel()` is the pull, called by `advance()`),
   `GrappleFx.tsx` (ring on the hold, ropes, claw), key X, `.walk-hook` on touch screens, Y on the controller. Numbers in `RULES.hook`. It only
