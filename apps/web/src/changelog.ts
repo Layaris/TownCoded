@@ -35,6 +35,26 @@ export const CHANGELOG: readonly Release[] = [
     },
   },
   {
+    id: '2026-12-22-animali-vivi',
+    date: '2026-12-22',
+    en: {
+      title: 'Pets and familiars really move',
+      items: [
+        'No more hopping on the spot next to your spirit: paws walk, tails wag, wings beat, ears and eyes move.',
+        'While your AI works its familiar comes and goes around you, sits down to watch, stretches and washes; birds take off.',
+        'In the garden pets lie down to sleep and close their eyes.',
+      ],
+    },
+    it: {
+      title: 'Animali e famigli si muovono davvero',
+      items: [
+        'Basta saltelli sul posto accanto allo spirito: le zampe camminano, le code scodinzolano, le ali battono, orecchie e occhi si muovono.',
+        'Mentre la tua AI lavora il suo famiglio ti gira intorno, si siede a guardare, si stiracchia e si lava; gli uccelli si alzano in volo.',
+        'In giardino gli animali si sdraiano per dormire e chiudono gli occhi.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-leone',
     date: '2026-12-22',
     en: {
