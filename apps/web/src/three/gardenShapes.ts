@@ -40,10 +40,10 @@ class Sheet {
 
 /**
  * A flat stone, worn by the feet: an uneven outline with soft corners, a rounded edge, moss in the crack around it.
- * One unit from the middle to the edge and one tall, its top at y = 1.
+ * One unit from the middle to the edge and one tall, its top at y = 1. `snow`: snow in the crack in place of the moss.
  */
 export const SLABS = 7;
-export const slabShape = (which: number, fine = true) => once(`slab:${which % SLABS}:${fine}`, () => {
+export const slabShape = (which: number, fine = true, snow = false) => once(`slab:${which % SLABS}:${fine}:${snow}`, () => {
   const r = seeded(`slab-${which % SLABS}`), corners = 5 + (which % 3), s = new Sheet();
   let outline = Array.from({ length: corners }, (_, i) => {
     const a = ((i + (r() - .5) * .5) / corners) * TAU, d = .98 + r() * .2;
@@ -61,6 +61,10 @@ export const slabShape = (which: number, fine = true) => once(`slab:${which % SL
     const tone = shade * (1 + .045 * worn);
     // Moss at the foot, more on one side.
     const moss = row < 2 ? .55 + .35 * Math.sin(i / n * TAU + phase) : row === 2 ? .12 : 0;
+    if (snow) {
+      const white = Math.min(1, moss * 1.3), lit = tone * (1 - white) + 1.12 * white;
+      return s.point(x * k, y - (row > 2 ? .05 * Math.max(0, worn) : 0), z * k, [lit * (1 - white * .03), lit, lit * (1 + white * .05)]);
+    }
     return s.point(x * k, y - (row > 2 ? .05 * Math.max(0, worn) : 0), z * k, [tone * (1 - moss * .3), tone * (1 - moss * .02), tone * (1 - moss * .52)]);
   }));
   for (let row = 1; row < ids.length; row++) for (let i = 0; i < n; i++) {

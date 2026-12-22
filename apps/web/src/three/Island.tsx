@@ -196,10 +196,11 @@ function useSimpleDecor(slot: number, enabled: boolean, center: THREE.Vector3, l
   useFrame(({ camera, clock }) => {
     if (!enabled || clock.elapsedTime < checkAt.current) return;
     const dist = camera.position.distanceToSquared(center);
-    checkAt.current = clock.elapsedTime + .44;
+    // Quick to come back: who turns around must not catch it still made of blocks.
+    checkAt.current = clock.elapsedTime + (simple ? .09 : .44);
     lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     lot.center.set(center.x, 3, center.z);
-    lot.radius = simple ? 6.6 : 7.6;
+    lot.radius = simple ? 11 : 13;
     const offscreen = !sight.setFromProjectionMatrix(lens).intersectsSphere(lot);
     const next = offscreen || dist > (lite ? simple ? 58 : 65 : simple ? 92 : 104) ** 2;
     if (simple !== next) setSimple(next);

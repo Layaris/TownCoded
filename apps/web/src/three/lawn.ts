@@ -261,11 +261,18 @@ export function ringLawnMaterial(season: SeasonTheme, side: THREE.Side, covered 
         // The blades of the edge lean over the path, uneven.
         meadow = clamp(meadow + (meadow * (1. - meadow)) * 4. * (turfAt(vLand.xz).r - .5) * (1. - under), 0., 1.);
         vec3 lawn = grow(ringGreen * (vPaint.g / .42) * lawnTint(vLand.xz), vLand.xz);
-        diffuseColor.rgb *= mix(vPaint.rgb * mix(stone(vLand), earthAt(vLand.xz), (1. - under) * smoothstep(.17, .25, vPaint.r - vPaint.b)), lawn, meadow);`)
+        float earth = (1. - under) * smoothstep(.17, .25, vPaint.r - vPaint.b);
+        vec3 land = mix(vPaint.rgb * mix(stone(vLand), earthAt(vLand.xz), earth), lawn, meadow);
+        ${season === 'yuki' ? `// The same snow as the island; trodden on the paths, thin on the stones, frost on the grass that hangs.
+        vec3 white = ringGreen * 1.22 * mix(vec3(.90, .95, 1.03), vec3(1.04, 1.03, 1.), smoothstep(.3, .7, texture2D(townNoise, vLand.xz * .031).r)) * (.96 + .08 * texture2D(townNoise, vLand.xz * .47).b);
+        float flatly = smoothstep(.45, .85, (vec4(normalize(vNormal), 0.) * viewMatrix).y), ground = max(meadow, earth);
+        stoneLean *= 1. - flatly * .8;
+        land = mix(land, white * mix(vec3(1.), vec3(.90, .89, .90) * (.94 + .12 * texture2D(townNoise, vLand.xz * .9).g), earth), max(max(ground * (1. - under), flatly * mix(.55 + .4 * texture2D(townNoise, vLand.xz * .6).r, 1., ground)), meadow * .6));` : ''}
+        diffuseColor.rgb *= land;`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = chipped(normal);')
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
         reflectedLight.indirectDiffuse += diffuseColor.rgb * townRim * under * (.55 + .45 * smoothstep(-2., -9., vLand.y));`);
   };
-  material.customProgramCacheKey = () => 'ring-lawn';
+  material.customProgramCacheKey = () => `ring-lawn${season === 'yuki' ? '-snow' : ''}`;
   return material;
 }

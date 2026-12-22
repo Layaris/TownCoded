@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { enableMeshopt } from './gltf';
 import * as THREE from 'three';
 import { RING_TINT, type RingTheme, type SeasonTheme } from '@towncoded/shared';
-import { makePaint, painted } from './painted';
+import { painted } from './painted';
 import { GraphicAsset } from './GraphicAsset';
 import { detailedGraphics, graphicAsset } from './graphics';
 import { RINGS, RING_BUILDINGS, ringSpot } from './layout';
@@ -47,9 +47,8 @@ function RingFallback({ ring, season }: { ring: number; season: SeasonTheme | Ri
 
 function RingModel({ url, season, theme, ring, last }: { url: string; season: SeasonTheme; theme: RingTheme | null; ring: number; last: boolean }) {
   const { scene } = useLoader(GLTFLoader, url, enableMeshopt);
-  const winter = season === 'yuki';
   const model = useMemo(() => {
-    const object = painted(scene, { key: `ring|${winter}`, layer: () => winter ? 'roof' : 'paint' }).clone(true);
+    const object = painted(scene, { key: 'ring' }).clone(true);
     const snowy: THREE.Material[] = [];
     if (theme) {
       const land = ringLandMaterial(theme, ring);
@@ -60,13 +59,11 @@ function RingModel({ url, season, theme, ring, last }: { url: string; season: Se
     object.traverse(part => {
       if (!(part instanceof THREE.Mesh)) return;
       const { side } = part.material as THREE.Material;
-      if (part.userData.layer === 'roof') part.material = makePaint({ side, snow: true });
-      else if (!winter) part.material = ringLawnMaterial(season, side, last ? undefined : RINGS[ring + 1]!.inner);
-      else return;
+      part.material = ringLawnMaterial(season, side, last ? undefined : RINGS[ring + 1]!.inner);
       snowy.push(part.material as THREE.Material);
     });
     return { object, snowy };
-  }, [scene, winter, season, theme, ring, last]);
+  }, [scene, season, theme, ring, last]);
   useEffect(() => () => model.snowy.forEach(material => material.dispose()), [model]);
   return <primitive object={model.object} dispose={null} />;
 }

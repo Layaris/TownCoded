@@ -167,7 +167,7 @@ export function RingGardens({ rings, themes, season, seed, paved }: { rings: num
   const { stones, leaves, flowers, stems } = useMemo(() => plantRings(rings, seed, season, paved, themes),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [rings, seed, season, paved, look]);
-  const slab = slabShape(5);
+  const slab = slabShape(5, true, season === 'yuki');
   return (
     <group name="Giardini degli anelli">
       <GardenBatch name="Sentieri dei quartieri" shapes={stones}>
