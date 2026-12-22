@@ -348,7 +348,9 @@ if (kind > .5 && kind < 1.5) {
   vec3 H = normalize(normalize(up_ * .95 + V * .70) + V);
   float slip = (hairNoise(vec2(n * .8, 3.0)) - .5) * .10;
   float a = dot(normalize(T + geometryNormal * slip), H), s = sqrt(max(1.0 - a * a, 0.0));
-  float ribbon = smoothstep(.955, .992, s), glowing = pow(s, 9.0);
+  // It dies away on the sides of a lock: on a tight curl a whole ring of light would look like a flat patch.
+  float round_ = smoothstep(.10, .92, dot(geometryNormal, H));
+  float ribbon = smoothstep(.94, .995, s) * round_, glowing = pow(s, 9.0) * mix(.45, 1.0, round_);
   reflectedLight.directSpecular += ((tint * .75 + .085) * ribbon + (tint * .60 + .012) * glowing * .55) * shade * (light_ * .75 + .15);
   float rim = pow(1.0 - clamp(dot(geometryNormal, V), 0.0, 1.0), 3.0);
   reflectedLight.directSpecular += (tint * .8 + .05) * rim * .40 * shade * light_;

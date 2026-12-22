@@ -9,7 +9,7 @@ import { HomeSpirits, PetCoat, YoungPet, PetCharmMesh, PawTrail } from './PetDet
 import { STICKER_BY_ID, type PetLook } from '@towncoded/shared';
 import { useLayoutEffect } from 'react';
 import { treeGrowth } from './treeGrowth';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
@@ -57,6 +57,7 @@ export interface Resident {
   stable?: StableGuest;
 }
 
+import { poolIce } from './stillWater';
 import { VillageSquare } from './VillageFair';
 interface IslandProps {
   fair?: import('@towncoded/shared').FairView;
@@ -93,15 +94,18 @@ interface IslandProps {
 export function Island({ fair, residents, ascension, rings = 0, ringThemes, plots, completed, work, season, night, hour, weather, lang, seed, showLabels, compact = false, lightweight = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
   const done = useMemo(() => new Set(completed), [completed]);
   const surface = snowy ? 'yuki' : season;
+  useEffect(() => { poolIce.value = surface === 'yuki' ? 1 : 0; }, [surface]);
   const spirit = treeGrowth(completed, residents?.values() ?? []);
   const plotKey = plots.map((p) => `${p.slot}:${p.color}:${p.home}`).join('|');
+  // No grass where something is being built either.
+  const site = work && work.id !== 'stone_paths' && work.id !== 'paper_lanterns' ? work.id : undefined;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const stablePlots = useMemo(() => plots, [plotKey]);
 
   return (
     <group>
       {detailedGraphics
-        ? <DioramaLand works={completed} themes={ringThemes} hour={hour} weather={weather} lite={lightweight} season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} night={night} rings={rings} winter={snowy} />
+        ? <DioramaLand works={completed} site={site} themes={ringThemes} hour={hour} weather={weather} lite={lightweight} season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} night={night} rings={rings} winter={snowy} />
         : <Terrain season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} />}
       <RingLands rings={rings} themes={ringThemes} island={Number(seed.replace(/\D/g, ''))} season={surface} night={night} lite={lightweight} />
       {detailedGraphics && rings > 0 && <RingGardens rings={rings} themes={ringThemes} season={surface} seed={seed} paved={done.has('stone_paths')} />}

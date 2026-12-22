@@ -13,9 +13,10 @@ function house(m, color, { back = 'window', side = true, roof = true, skirt = 0.
   planks(m, -0.43, 0.43, -0.31, 0.31, 0.082, { across: 0.078, thick: 0.03, n: 5 });
   for (const s of [-1, 1]) { m.put(beam([[-0.44, 0.066, s * 0.315], [0.44, 0.066, s * 0.315]], 0.022, 0.036), C.wood); m.put(beam([[s * 0.44, 0.066, -0.315], [s * 0.44, 0.066, 0.315]], 0.022, 0.036), C.wood); }
   if (!roof) return;
-  for (const x of [-0.41, 0.41]) for (const z of [-0.27, 0.26]) post(m, [x, 0.082, z], 0.46, 0.044, { base: false });
-  for (const z of [-0.27, 0.26]) m.put(beam([[-0.47, 0.55, z], [0.47, 0.55, z]], 0.036, 0.042), C.dark, { paint: grain('x') });
-  for (const x of [-0.41, 0.41]) { m.put(beam([[x, 0.525, -0.32], [x, 0.525, 0.31]], 0.032, 0.038), C.dark); m.put(box(0.026, 0.15, 0.03).translate(x, 0.55, 0), C.dark); m.put(beam([[x, 0.42, 0.245], [x, 0.52, 0.15]], 0.02, 0.024), C.wood); }
+  for (const x of [-0.41, 0.41]) for (const z of [-0.27, 0.26]) post(m, [x, 0.082, z], 0.435, 0.044, { base: false });
+  // Kept under the hollow of the slope: a little higher and the wood comes out between the tiles.
+  for (const z of [-0.27, 0.26]) m.put(beam([[-0.47, 0.517, z], [0.47, 0.517, z]], 0.036, 0.042), C.dark, { paint: grain('x') });
+  for (const x of [-0.41, 0.41]) { m.put(beam([[x, 0.505, -0.32], [x, 0.505, 0.31]], 0.032, 0.038), C.dark); m.put(box(0.026, 0.15, 0.03).translate(x, 0.55, 0), C.dark); m.put(beam([[x, 0.42, 0.245], [x, 0.52, 0.15]], 0.02, 0.024), C.wood); }
   m.at([0, 0.082, -0.27], 0, () => {
     if (back === 'window') { for (const s of [-1, 1]) m.at([s * 0.31, 0, 0], 0, () => wall(m, 0.18, 0.44, { thick: 0.026, skirt })); wall(m, 0.44, skirt, { thick: 0.026, skirt: 0 }); m.put(box(0.44, 0.05, 0.026).translate(0, 0.39, 0), C.dark); m.at([0, skirt, 0], 0, () => shoji(m, 0.44, 0.40 - skirt, { cols: 6, rows: 3, wood: 0.013, back: true })); }
     else wall(m, 0.80, 0.44, { thick: 0.026, skirt });
@@ -83,12 +84,12 @@ export const workshops = {
   ops: (m) => {
     footing(m, 0.91, 0.67, 0.055, { size: 0.15, b: 0.012 }); planks(m, -0.43, 0.43, -0.31, 0.31, 0.082, { across: 0.078, thick: 0.03, n: 5 });
     for (const s of [-1, 1]) { m.put(beam([[-0.44, 0.066, s * 0.315], [0.44, 0.066, s * 0.315]], 0.022, 0.036), C.wood); m.put(beam([[s * 0.44, 0.066, -0.315], [s * 0.44, 0.066, 0.315]], 0.022, 0.036), C.wood); }
-    for (const x of [-0.36, 0.36]) for (const z of [-0.24, 0.24]) post(m, [x, 0.082, z], 0.58, 0.040, { base: false });
+    for (const x of [-0.36, 0.36]) for (const z of [-0.24, 0.24]) post(m, [x, 0.082, z], 0.56, 0.040, { base: false });
     planks(m, -0.40, 0.40, -0.28, 0.28, 0.375, { across: 0.08, thick: 0.026, n: 4 }); for (const s of [-1, 1]) { m.put(beam([[-0.41, 0.348, s * 0.265], [0.41, 0.348, s * 0.265]], 0.03, 0.034), C.dark); m.put(beam([[-0.35, 0.10, s * 0.24], [0.35, 0.335, s * 0.24]], 0.018, 0.02), C.wood); m.put(beam([[0.35, 0.10, s * 0.24], [-0.35, 0.335, s * 0.24]], 0.018, 0.02), C.wood); nail(m, [0, 0.217, s * 0.252], 0.009); m.put(beam([[s * 0.36, 0.348, -0.29], [s * 0.36, 0.348, 0.29]], 0.03, 0.034), C.dark); }
     // Railing above.
     for (const [a, b] of [[[-0.36, -0.24], [-0.36, 0.24]], [[0.36, -0.24], [0.36, 0.24]], [[-0.36, -0.24], [0.36, -0.24]], [[-0.36, 0.24], [0.10, 0.24]]]) { for (const y of [0.485, 0.435]) m.put(beam([[a[0], y, a[1]], [b[0], y, b[1]]], 0.016, 0.018), C.vermilion, { mat: 'lacquer' }); for (let i = 1; i < 5; i++) m.put(box(0.012, 0.11, 0.012, { b: 0.002, n: 1 }).translate(lerp(a[0], b[0], i / 5), 0.375, lerp(a[1], b[1], i / 5)), C.vermilion); }
     for (const s of [-1, 1]) m.put(tube([[0.24 + s * 0.045, 0.085, 0.315], [0.24 + s * 0.04, 0.42, 0.262]], 0.0095, { n: 3, sides: 6 }), C.pale); for (let i = 0; i < 6; i++) { const t = (i + 0.6) / 6.6; m.put(tube([[0.19, lerp(0.085, 0.42, t), lerp(0.315, 0.262, t)], [0.29, lerp(0.085, 0.42, t), lerp(0.315, 0.262, t)]], 0.007, { n: 1, sides: 5 }), C.wood); }
-    for (const z of [-0.24, 0.24]) m.put(beam([[-0.44, 0.675, z], [0.44, 0.675, z]], 0.032, 0.036), C.dark); for (const x of [-0.36, 0, 0.36]) m.put(beam([[x, 0.665, -0.27], [x, 0.665, 0.27]], 0.028, 0.03), C.dark);
+    for (const z of [-0.24, 0.24]) m.put(beam([[-0.44, 0.652, z], [0.44, 0.652, z]], 0.032, 0.036), C.dark); for (const x of [-0.36, 0, 0.36]) m.put(beam([[x, 0.645, -0.27], [x, 0.645, 0.27]], 0.028, 0.03), C.dark);
     gable(m, { w: 0.455, d: 0.315, top: 0.825, eave: 0.665, color: C.slate, cols: 12, rows: 5, rafters: 8, high: 0.05, ends: 0.62, thick: 0.018, lift: 0.028 });
     // The bell and its hammer.
     m.put(tube([[0, 0.655, 0], [0, 0.615, 0]], 0.006, { n: 1, sides: 5 }), C.straw); m.put(lathe([[0.072, 0], [0.076, 0.008], [0.068, 0.022], [0.060, 0.07], [0.052, 0.105], [0.026, 0.126], [0, 0.13]], 18).translate(0, 0.49, 0), '#c79a45', { mat: 'brass' }); for (const y of [0.518, 0.575]) m.put(new THREE.TorusGeometry(y < 0.55 ? 0.068 : 0.060, 0.0035, 5, 20).rotateX(Math.PI / 2).translate(0, y, 0), '#a77a35', { mat: 'brass' }); m.put(tube([[-0.17, 0.545, 0.03], [-0.05, 0.525, 0.03]], 0.011, { n: 2, sides: 8 }), C.pale); for (const x of [-0.15, -0.07]) m.put(tube([[x, 0.54, 0.03], [x, 0.65, 0.02]], 0.0035, { n: 1, sides: 4 }), C.straw);

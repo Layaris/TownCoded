@@ -1,4 +1,5 @@
 // The public places of the island. +z is the front; sizes in tiles, a spirit is 1.55 tall. Same footprints as ever: people walk around them.
+import { boulder } from './kit.mjs';
 import { awning, bank, barrel, blades, bowl, crate, curls, hip, lights, noren, pine, stool, tray, trunk, C, TAU, V, ball, beam, box, chochin, clamp, cylinder, flower, foliage, footing, gable, grain, jar, lathe, lerp, mossy, nail, noise, planks, plaque, post, rgb, rock, rope, sheet, shimenawa, shoji, smoothstep, steps, toro, tube, wall } from './parts.mjs';
 import * as THREE from 'three';
 import { blobs, crease, sculpt } from './kit.mjs';
@@ -127,6 +128,8 @@ export const landmarks = {
       for (const s of [-1, 1]) m.put(box(0.08, 1.36, 0.09, { n: 7 }).translate(s * 0.44, 0, 0.01), DEEP);
       m.put(box(1.0, 0.09, 0.1).translate(0, 1.0, 0.01), DEEP); m.put(box(0.88, 0.28, 0.05).translate(0, 1.09, 0), PURPLE);
       m.at([0, 0.99, 0.055], 0, () => noren(m, 0.84, 0.26, { strips: 4, color: '#8a5fb0' }));
+      // Neon around the two windows and up the posts of the door.
+      for (const s of [-1, 1]) { const x = s * 0.80, w = 0.275, y0 = 0.325, y1 = 0.975, z = 0.075; m.put(tube([[x - w, y0, z], [x - w, y1, z], [x + w, y1, z], [x + w, y0, z], [x - w, y0, z]].flatMap(([a, b, c], i, all) => (i ? [[lerp(all[i - 1][0], a, 0.03), lerp(all[i - 1][1], b, 0.03), c], [lerp(all[i - 1][0], a, 0.97), lerp(all[i - 1][1], b, 0.97), c]] : [])), 0.009, { n: 44, sides: 6 }), s < 0 ? NEON : SKY, { mat: 'cool', ao: 0 }); m.put(tube([[s * 0.44, 0.04, 0.064], [s * 0.44, 0.96, 0.064]], 0.008, { n: 3, sides: 6 }), '#ffe08a', { mat: 'cool', ao: 0 }); }
     });
     // Two cabinets inside, their screens on, and a machine of toys by the door.
     for (const s of [-1, 1]) m.at([s * 0.21, 0.14, -0.35], 0, () => cabinet(m, s < 0 ? '#c4486b' : '#3f79b8', s < 0 ? SKY : '#ffd0f0'));
@@ -146,7 +149,12 @@ export const landmarks = {
     m.at([0, 1.60, 0.80], [-0.05, 0, 0], () => {
       m.put(box(0.76, 0.27, 0.05).translate(0, -0.135, 0), DEEP, { mat: 'lacquer' });
       for (const s of [-1, 1]) { m.put(box(0.80, 0.022, 0.07).translate(0, s * 0.135 - 0.011, 0), C.gold, { mat: 'brass' }); m.put(box(0.022, 0.27, 0.07).translate(s * 0.39, -0.135, 0), C.gold, { mat: 'brass' }); }
-      star(m, 0.095, 0, 0, 0.035, NEON); for (const s of [-1, 1]) { star(m, 0.045, s * 0.17, 0.02, 0.035, SKY); m.put(tube([[s * 0.24, -0.05, 0.035], [s * 0.30, 0.03, 0.035], [s * 0.34, -0.03, 0.035]], 0.010, { n: 6, sides: 6 }), NEON, { mat: 'cool', ao: 0 }); }
+      star(m, 0.088, 0, 0, 0.035, NEON); for (const s of [-1, 1]) star(m, 0.030, s * 0.115, -0.06, 0.035, '#ffe08a');
+      // Two small monsters of the old games, one dot of light at a time, and a tube of neon all around.
+      const PIXELS = ['.#....#.', '..#..#..', '.######.', '.##..##.', '########', '#.####.#', '#.#..#.#', '..#..#..'];
+      for (const s of [-1, 1]) PIXELS.forEach((line, y) => [...line].forEach((dot, x) => { if (dot === '#') m.put(box(0.0175, 0.0175, 0.014, { b: 0.002, n: 1 }).translate(s * 0.255 + (x - 3.5) * 0.0195, 0.060 - y * 0.0195, 0.034), s < 0 ? SKY : '#a8ffcf', { mat: 'cool', ao: 0, dirt: 0 }); }));
+      m.put(tube([[-0.362, -0.112, 0.036], [0.362, -0.112, 0.036]], 0.0065, { n: 4, sides: 6 }), NEON, { mat: 'cool', ao: 0 }); m.put(tube([[-0.362, 0.106, 0.036], [0.362, 0.106, 0.036]], 0.0065, { n: 4, sides: 6 }), NEON, { mat: 'cool', ao: 0 });
+      for (const s of [-1, 1]) m.put(tube([[s * 0.366, -0.112, 0.036], [s * 0.366, 0.106, 0.036]], 0.0065, { n: 2, sides: 6 }), SKY, { mat: 'cool', ao: 0 });
     });
   },
   'covered-market': (m) => {
@@ -205,7 +213,17 @@ export const landmarks = {
     const RED = C.vermilion;
     for (const s of [-1, 1]) {
       // The feet hold the pillars in the open sky.
-      m.put(lathe([[0, -0.80], [0.10, -0.79], [0.24, -0.55], [0.30, -0.38], [0.37, -0.32], [0.40, -0.08], [0.46, -0.05], [0.46, 0.05], [0.37, 0.08], [0.34, 0.30], [0.28, 0.33], [0, 0.33]], 10, { hard: 0.35, wave: (a, y) => 1 + 0.03 * Math.sin(a * 5 + y * 9) }).translate(s * 1.63, 0, 0), C.stone, { paint: mossy(0.8) });
+      // Each on its own crag: boulders packed around a dark core, a worn base stone, moss and grass on top.
+      m.at([s * 1.63, 0, 0], s * 0.6, () => {
+        m.put(lathe([[0, -0.86], [0.10, -0.80], [0.27, -0.45], [0.36, -0.12], [0.30, 0.0], [0, 0.0]], 12, { hard: 0 }), '#5a5048', { dirt: 0 });
+        for (const [y, r, n, k] of [[-0.13, 0.36, 8, 0.36], [-0.38, 0.27, 6, 0.34], [-0.62, 0.15, 4, 0.30]]) for (let i = 0; i < n; i++) {
+          const a = (i + (y < -0.3 ? 0.5 : 0) + 0.3 * m.random()) / n * TAU, w = k * (0.85 + 0.35 * m.random());
+          m.put(boulder(m.random, { detail: 2 }).scale(w, w * 0.92, w * 0.82).rotateY(-a + Math.PI / 2).translate(Math.cos(a) * r, y - 0.03 * m.random(), Math.sin(a) * r), i % 3 ? '#b3aca0' : '#c4bbaa', { vary: 0.10, paint: mossy(1.1) });
+        }
+        for (const [x, z, h] of [[0.02, 0.0, 0.42], [-0.12, 0.09, 0.28]]) m.put(boulder(m.random, { detail: 2 }).scale(0.20, h, 0.19).translate(x, -0.86, z), '#a8a196', { vary: 0.08 });
+        m.put(lathe([[0, 0.02], [0.36, 0.02], [0.385, 0.06], [0.38, 0.13], [0.33, 0.20], [0.295, 0.26], [0.29, 0.31], [0.24, 0.33], [0, 0.33]], 26, { hard: 0.12, wave: (a, y) => 1 + 0.02 * Math.sin(a * 4 + y * 5) }), C.stone, { paint: mossy(0.7) });
+        for (let i = 0; i < 9; i++) { const a = i * 2.4, e = 0.40 + 0.05 * m.random(); foliage(m, [Math.cos(a) * e, 0.03, Math.sin(a) * e], 0.07 + 0.03 * m.random(), { squash: [1.3, 0.75, 1.1], tufts: 14, long: 0.45, mat: 'matte' }); }
+      });
       const x = (y) => s * lerp(1.63, 1.42, y / 3.9);
       m.put(tube([[x(0.30), 0.30, 0], [x(2.0), 2.0, 0], [x(3.86), 3.86, 0]], (t) => lerp(0.235, 0.195, t), { n: 12, sides: 20, tip: false }), RED, { mat: 'lacquer', paint: (p, _n, c) => { if (p.y < 1.12) c.set(C.ink); } });
       for (const [y, k] of [[1.13, 0.245], [0.36, 0.26]]) m.put(lathe([[k - 0.03, 0], [k, 0.012], [k, 0.05], [k - 0.03, 0.062]], 20).translate(x(y), y, 0), C.gold, { mat: 'brass' });

@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { ISLAND_R } from './layout';
+import { DOCK_ANGLE, ISLAND_R } from './layout';
 import { type Part, glowTexture, seeded } from './voxel';
 import { Vox } from './Vox';
 import { Landmark } from './Landmarks';
@@ -130,9 +130,8 @@ const ferryParts = (): Part[] => [
   [6, 7, -1.2, 2.2, 1, 2.4, '#2a2238'],
 ];
 
-const dockAngle = 196 * Math.PI / 180;
-const dockX = Math.cos(dockAngle);
-const dockZ = Math.sin(dockAngle);
+const dockX = Math.cos(DOCK_ANGLE);
+const dockZ = Math.sin(DOCK_ANGLE);
 const classicDock = new THREE.Vector3(Math.cos(205 * Math.PI / 180) * (ISLAND_R + 4), .5, Math.sin(205 * Math.PI / 180) * (ISLAND_R + 4));
 
 const ahead = new THREE.Vector3();

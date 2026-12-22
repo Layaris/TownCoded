@@ -163,15 +163,21 @@ export function makeLand(seed: string, radius: number, depth: number, season: Se
   return land;
 }
 
-export function combinedPaint(parts: {geometry: THREE.BufferGeometry; color: string}[]) {
+export function combinedPaint(parts: {geometry: THREE.BufferGeometry; color: string; dim?: number}[]) {
   const colors = new THREE.Color();
-  const geometries = parts.map(({geometry,color}) => {
+  const geometries = parts.map(({geometry,color,dim=0}) => {
     const nonIndexed = geometry.index ? geometry.toNonIndexed() : geometry;
     nonIndexed.deleteAttribute('uv');
     colors.set(color);
     const count = nonIndexed.getAttribute('position').count;
     const data = new Float32Array(count*3);
-    for (let i=0;i<count;i++) data.set([colors.r,colors.g,colors.b],i*3);
+    // `dim`: how much darker it is at its foot.
+    if (dim) nonIndexed.computeBoundingBox();
+    const at = nonIndexed.getAttribute('position'), low = nonIndexed.boundingBox?.min.y ?? 0, tall = (nonIndexed.boundingBox?.max.y ?? 1)-low || 1;
+    for (let i=0;i<count;i++) {
+      const k = dim ? 1-dim*(1-(at.getY(i)-low)/tall) : 1;
+      data.set([colors.r*k,colors.g*k,colors.b*k],i*3);
+    }
     nonIndexed.setAttribute('color',new THREE.BufferAttribute(data,3));
     if (nonIndexed !== geometry) geometry.dispose();
     return nonIndexed;
@@ -290,9 +296,9 @@ function PlazaLights({ night }: { night: number }) {
   );
 }
 
-export function DioramaLand({ works, themes, hour, weather, plots, paved, season, seed, night, rings = 0, winter = false, lite = false }: {
+export function DioramaLand({ works, site, themes, hour, weather, plots, paved, season, seed, night, rings = 0, winter = false, lite = false }: {
   plots: PlotView[]; paved: boolean; season: SeasonTheme; seed: string; night: number; rings?: number; winter?: boolean; lite?: boolean; hour: number; weather?: WeatherKind;
-  works: readonly string[]; themes?: (RingTheme | null)[];
+  works: readonly string[]; /** What is being built. */ site?: string; themes?: (RingTheme | null)[];
 }) {
   // The little sky islets float beyond the rings of land.
   const out = islandReach(rings) / ISLAND_R;
@@ -318,7 +324,7 @@ export function DioramaLand({ works, themes, hour, weather, plots, paved, season
       </mesh>
       <mesh name="Sentieri e pietre dei lotti" geometry={paths} material={botanicalMaterial} receiveShadow />
       <PlazaLights night={night} />
-      <Grass seed={seed} season={surface} plots={plots} works={works} rings={rings} themes={themes} paint={paint} lite={lite} still={still} />
+      <Grass seed={seed} season={surface} plots={plots} works={site ? [...works, `site:${site}`] : works} rings={rings} themes={themes} paint={paint} lite={lite} still={still} />
       {surface !== 'yuki' && <Meadow seed={seed} season={surface} />}
       <IslandFalls angle={.57} radius={outerRing ? outerRing.outer - .4 : fallsRadius(.57, bank)}
         base={outerRing?.y ?? 0} light={light} seed={seed} night={night} winter={surface === 'yuki'} />

@@ -136,8 +136,8 @@ function shape(s: Slab): { spot: (u: number, v: number) => [number, number]; us:
 }
 
 /** State of the boards: one texel each: how far down, how much it trembles, how hot it glows, how much it leans. */
-export function boardsMaterial(state: THREE.DataTexture) {
-  const uniforms = { uState: { value: state }, uTime: { value: 0 }, uWet: { value: 0 }, uNoise: { value: noiseTexture() }, uRim: { value: 0.12 } };
+export function boardsMaterial(state: THREE.DataTexture, seal = 0) {
+  const uniforms = { uState: { value: state }, uTime: { value: 0 }, uWet: { value: 0 }, uNoise: { value: noiseTexture() }, uRim: { value: 0.12 }, uSeal: { value: seal } };
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
@@ -153,10 +153,21 @@ export function boardsMaterial(state: THREE.DataTexture) {
       transformed.xz = mix(transformed.xz, heart, min(.6, st.x * .03));
       transformed += st.y * .035 * vec3(sin(uTime * 61. + slab * 90.), sin(uTime * 73. + slab * 50.), cos(uTime * 57. + slab * 70.));`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uNoise; uniform float uWet, uTime, uRim; varying float vWood, vHot, vDeep; varying vec2 vFloor;
-      float boardHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
+      uniform sampler2D uNoise; uniform float uWet, uTime, uRim, uSeal; varying float vWood, vHot, vDeep; varying vec2 vFloor;
+      float boardHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float inked(float d) { float w = fwidth(d) + .004; return 1. - smoothstep(-w, w, d); }
+      /* The seal painted in the middle of a room: three commas that chase each other, petals, two thin rings. */
+      float sealOf(vec2 p) {
+        float r = length(p), a = atan(p.x, p.y), ink = 0.;
+        float turn = mod(a + 6.2831853, 2.0943951) - 1.0471976; vec2 q = vec2(sin(turn), cos(turn)) * r;
+        float comma = length(q - vec2(-.12, .92)) - .50, tail = max(abs(r - 1.36 + .10 * (turn + 1.05)) - .20 * smoothstep(-1.1, .8, -turn), -turn - 1.05);
+        ink = max(inked(comma), inked(tail) * step(r, 1.7));
+        float petal = abs(fract(a / 6.2831853 * 20.) - .5) * 2.;
+        ink = max(ink, inked(abs(r - 2.42) - .30 * sqrt(max(0., 1. - petal * petal * 1.25))) * step(petal, .86));
+        return max(ink, max(inked(abs(r - 1.92) - .035), inked(abs(r - 2.92) - .05)));
+      }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      float seam = 0.;
+      float seam = 0., leaf = 0.; vec2 bevel = vec2(0.);
       if (vWood > .5) {
         // Long boards laid side by side, each with its tone; the grain runs along them.
         vec2 q = vFloor / vec2(.58, 4.3); float row = floor(q.x); q.y += boardHash(vec2(row, 3.)) * 7.;
@@ -166,12 +177,25 @@ export function boardsMaterial(state: THREE.DataTexture) {
         float grain = texture2D(uNoise, vec2(vFloor.x * 1.3 + boardHash(cell), vFloor.y * .11)).g, fine = texture2D(uNoise, vec2(vFloor.x * 4.1, vFloor.y * .32)).b;
         diffuseColor.rgb *= .78 + .38 * boardHash(cell + 9.) + .34 * (grain - .5) + .2 * (fine - .5);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, .94, .8), boardHash(cell + 21.));
+        // Boards are a little round at their edges; two nails hold each end; many feet have dulled the middle.
+        bevel = vec2(smoothstep(.10, .0, in1.x) - smoothstep(.90, 1., in1.x), (smoothstep(.014, .0, in1.y) - smoothstep(.986, 1., in1.y)) * .8);
+        vec2 nail = vec2(abs(abs(in1.x - .5) - .27) * .58, min(in1.y, 1. - in1.y) * 4.3 - .13);
+        float head = 1. - smoothstep(.018, .018 + fwidth(vFloor.x) * 1.4 + .004, length(nail));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.05, .04, .045), head * .8);
+        float worn = texture2D(uNoise, vFloor * .07 + .3).r;
+        diffuseColor.rgb *= .86 + .30 * worn;
+        if (uSeal > .5) {
+          leaf = sealOf(vFloor / 1.16) * smoothstep(.30, .52, texture2D(uNoise, vFloor * .31).r * .55 + fine * .35 + .12) * (1. - seam);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .50, .16), leaf * .52);
+        }
         diffuseColor.rgb *= 1. - .5 * seam;
       } else diffuseColor.rgb *= .9 + .22 * texture2D(uNoise, vFloor * .4 + vDeep).g;
       float puddle = uWet * smoothstep(.38, .62, texture2D(uNoise, vFloor * .055).r);
       diffuseColor.rgb *= 1. - .35 * puddle;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor = mix(roughnessFactor + .2 * seam, .08, puddle * .9);`)
+      roughnessFactor = mix(roughnessFactor + .2 * seam - .12 * vWood - .18 * leaf, .08, puddle * .9);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      normal = normalize(normal - (viewMatrix * vec4(bevel.x, 0., bevel.y, 0.)).xyz * .34 * vWood);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       // About to fall: light comes through the cracks.
       if (vHot > .001) {
@@ -233,6 +257,15 @@ export function wallMaterial(mood: Mood, tone: string, other: string) {
         float glow = .5 + .5 * texture2D(uNoise, vec2(vAt.x * 3., uTime * .03)).r;
         vec3 paper = tone * (.34 + .42 * glow) * (.62 + .38 * smoothstep(6.4, 1., y));
         paper *= .9 + .2 * texture2D(uNoise, vec2(vAt.x * 40., y * .5)).g;
+        // Mountains in washed ink, one behind the other, and a pale disc over them.
+        float land = vAt.x * 26.;
+        for (int i = 0; i < 3; i++) {
+          float f = float(i), top = 3.7 - f * .75 + 1.9 * (texture2D(uNoise, vec2(land * (.021 + f * .012) + f * .31, .13 + f * .2)).r - .5) * 2. + .28 * (texture2D(uNoise, vec2(land * .16, f * .3)).g - .5);
+          float under = smoothstep(top + .03, top - .03, y);
+          paper *= 1. - under * (.24 + .06 * f) * smoothstep(top - 1.9, top, y);
+        }
+        vec2 disc = vec2((fract(side * .5 + x * .5) - .25) * 26., y - 3.9);
+        paper *= 1. + .30 * smoothstep(.76, .70, length(disc));
         // A shape goes by behind the paper: horned, tall, never twice alike.
         for (int i = 0; i < 3; i++) {
           float f = float(i), c = fract(uTime * (.010 + f * .004) * (i == 1 ? -1. : 1.) + f * .37);
@@ -247,6 +280,10 @@ export function wallMaterial(mood: Mood, tone: string, other: string) {
         vec3 c = mix(paper, vec3(.16, .07, .06), max(grid * .85, frame));
         float skirt = 1. - smoothstep(-.1, .0, y - .4), band = smoothstep(5.05, 5.1, y);
         c = mix(c, vec3(.20, .08, .07) * (.8 + .4 * texture2D(uNoise, vec2(vAt.x * 60., y * .2)).g), max(skirt, band));
+        // Waves in gold on the lacquer of the foot and of the band.
+        vec2 sea = vec2(vAt.x * 240., (y + .9) * 3.6); float wave = floor(sea.y); sea.x += mod(wave, 2.) * .5;
+        float arc = length(vec2(fract(sea.x) - .5, fract(sea.y) * .55)), rings = abs(fract(arc * 6.) - .5), soft = fwidth(arc * 6.);
+        c = mix(c, vec3(.62, .36, .12) * (.5 + .5 * glow), (1. - smoothstep(.10, .10 + soft * 1.2 + .04, rings)) * step(arc, .52) * .38 * max(skirt * smoothstep(-1.6, -.4, y), band * .6) * smoothstep(1.2, .5, soft));
         c = mix(c, vec3(.85, .56, .2) * (.6 + .5 * glow), max(smoothstep(.05, .03, abs(y - .42)), smoothstep(.05, .03, abs(y - 5.05))) * .9);
         c *= 1. + uAngry * .5 * sin(uTime * 9.) * vec3(1., .1, .1);
         // It melts into the dark below and above.

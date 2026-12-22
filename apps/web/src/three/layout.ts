@@ -8,6 +8,8 @@ export const PLAZA_R = 6.2;
 export const FAIR_Z = 6.38;
 export const PLOT_RING_R = 11;
 export const PLOT_HALF = 2.6;
+/** Where the ferry has its pier, around the island. */
+export const DOCK_ANGLE = (196 * Math.PI) / 180;
 
 /** The ring buildings, in the order of `RINGS[0].buildings`. */
 export const RING_BUILDINGS = ['covered_market', 'order_board', 'shrine'] as const;

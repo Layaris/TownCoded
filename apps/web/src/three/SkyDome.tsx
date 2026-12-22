@@ -15,7 +15,7 @@ const vertexShader = `
 `;
 const fragmentShader = `
   uniform vec3 zenith, high, horizon, low, glow, moonAt, sunAt;
-  uniform float lean, moon, glowPower, cover, drift; uniform sampler2D grain;
+  uniform float lean, moon, glowPower, cover, drift, dark, dusk; uniform sampler2D grain;
   varying vec3 direction;
   void main() {
     vec3 d = normalize(direction);
@@ -33,6 +33,38 @@ const fragmentShader = `
     }
     float near = max(0., dot(d, sunAt));
     color += glow * glowPower * (.34 * pow(near, 5.) + .5 * pow(near, 40.));
+    // The light of a low sun runs along the edge of the sky, and its disc is seen.
+    color += glow * dusk * .20 * exp(-abs(up - .06) * 5.) * near * near;
+    float sun = distance(d, sunAt);
+    color += dusk * glow * .34 * exp(-sun * 8.);
+    color = mix(color, mix(vec3(1., .74, .40), vec3(1., .93, .70), smoothstep(.045, .0, sun)), min(1., dusk * 2.4) * (1. - smoothstep(.037, .041, sun)));
+    float clear = 1. - min(1., cover * 2.2);
+    if (clear * (1. - dark) > .01) {
+      // Veils of ice very high up, combed by the wind: long along one way, torn across it.
+      vec2 q = mat2(.88, .47, -.47, .88) * (normalize(d.xz + 1e-4) * (1.45 - clamp(up, 0., 1.4)));
+      q += (texture2D(grain, q * .10 + 3.1).rg - .5) * vec2(.10, .22);
+      float hair = texture2D(grain, vec2(q.x * .22 + drift * .6, q.y * 1.30)).g * .5 + texture2D(grain, vec2(q.x * .55 + drift, q.y * 4.1 + .3)).g * .3 + texture2D(grain, vec2(q.x * 1.6 + drift, q.y * 9. + .6)).b * .2;
+      float patches = smoothstep(.44, .74, texture2D(grain, q * .27 + vec2(drift * .5, .7)).r * .7 + texture2D(grain, q * .9 + drift).r * .3);
+      float ice = patches * (.30 + .9 * smoothstep(.34, .72, hair)) * smoothstep(.16, .58, up) * clear * (1. - dark);
+      color = mix(color, mix(vec3(1.), glow, .30 + .45 * dusk) * mix(1., .96, dusk), ice * .40);
+    }
+    if (clear * dark > .01) {
+      // The river of heaven: a pale band across the night, with dark clouds of dust in the middle.
+      vec3 pole = normalize(vec3(.52, .60, -.61));
+      float off = dot(d, pole);
+      vec3 along = normalize(cross(pole, vec3(0., 0., 1.)));
+      vec2 q = vec2(atan(dot(d, along), dot(d, cross(pole, along))), off);
+      float dust = texture2D(grain, q * vec2(.62, .8) + .2).r * .5 + texture2D(grain, q * vec2(1.7, 1.9)).r * .3 + texture2D(grain, q * vec2(2.9, 3.1) + .4).g * .2;
+      float river = exp(-off * off * 46.) * (.25 + 1.2 * smoothstep(.36, .66, dust));
+      river *= 1. - .62 * exp(-pow(off + (dust - .5) * .20, 2.) * 420.);
+      color += dark * clear * river * mix(vec3(.07, .10, .26), vec3(.26, .20, .30), smoothstep(.42, .68, dust)) * .62;
+      // Its smallest stars, too many to be counted.
+      vec3 cell = d * 190.; vec3 home = floor(cell);
+      float luck = fract(sin(dot(home, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+      vec3 spot = fract(cell) - .5 - (vec3(fract(luck * 71.), fract(luck * 353.), fract(luck * 911.)) - .5) * .5;
+      float grainy = step(1. - .022 - .16 * river, luck) * smoothstep(.20, .04, length(spot));
+      color += dark * clear * grainy * mix(vec3(.62, .72, 1.), vec3(1., .88, .74), fract(luck * 517.)) * (.25 + .55 * fract(luck * 131.));
+    }
     if (moon > .01) {
       float away = distance(d, moonAt);
       float disc = 1. - smoothstep(.037, .0388, away);
@@ -59,7 +91,7 @@ export function SkyDome({ light, night, still, moonless = false }: { light: SkyL
     uniforms: {
       zenith: { value: light.zenith.clone() }, high: { value: light.high.clone() }, horizon: { value: light.horizon.clone() }, low: { value: light.low.clone() },
       glow: { value: light.key.clone() }, glowPower: { value: 0 }, sunAt: { value: new THREE.Vector3(0, 1, 0) },
-      moonAt: { value: new THREE.Vector3(0, 1, 0) }, moon: { value: 0 }, cover: { value: light.cover }, drift: { value: 0 }, grain: { value: noiseTexture() }, lean: { value: 0 },
+      moonAt: { value: new THREE.Vector3(0, 1, 0) }, moon: { value: 0 }, cover: { value: light.cover }, drift: { value: 0 }, dark: { value: night }, dusk: { value: 0 }, grain: { value: noiseTexture() }, lean: { value: 0 },
     },
     // The first frame starts from the right colours; later ones are blended below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -76,6 +108,8 @@ export function SkyDome({ light, night, still, moonless = false }: { light: SkyL
     const down = Math.max(0, -Math.asin(THREE.MathUtils.clamp(looking.y, -1, 1)));
     u.lean!.value = down * .92;
     const low = 1 - THREE.MathUtils.smoothstep(light.keyAt.y / light.keyAt.length(), .2, .8);
+    u.dark!.value = moonless ? 0 : THREE.MathUtils.smoothstep(night, .55, .95);
+    u.dusk!.value = low * (1 - night) * (1 - light.cover);
     u.glowPower!.value = (1 - night) * (1 - light.cover) * (.22 + .5 * low);
     // From above, sun and moon come down with the view so they still show over the island.
     place(u.sunAt!.value as THREE.Vector3, Math.atan2(light.keyAt.x, light.keyAt.z), Math.asin(light.keyAt.y / light.keyAt.length()), down, camera);
@@ -99,7 +133,7 @@ function place(out: THREE.Vector3, turn: number, height: number, down: number, c
 // ---------------------------------------------------------------------------
 // Clouds with a body: four of them sculpted once in a picture, light from two sides, placed as one instanced mesh.
 
-const W = 192, H = 112;
+const W = 288, H = 168, FINE = W / 192;
 /** Twice the mean of the neighbours, along and across. */
 function blurred(from: Float32Array, reach: number): Float32Array {
   let a = from;
@@ -136,10 +170,15 @@ function cloudAtlas(): THREE.DataTexture {
       const r = (.15 + random() * .11) * (.62 + .5 * (1 - Math.abs(k)));
       return { x: k * .76 + (random() - .5) * .1, y: -.3 + tall * .50 * random() + (i % 3 === 0 ? tall * .22 : 0), r };
     });
+    // Little heads grow on the back of the big ones, as on a cloud of summer.
+    for (let i = 0; i < 46; i++) {
+      const on = puffs[Math.floor(random() * 15)]!, turn = Math.PI * (.02 + .96 * random()), r = on.r * (.26 + random() * .28);
+      puffs.push({ x: on.x + Math.cos(turn) * on.r * .86, y: on.y + Math.sin(turn) * on.r * .80, r });
+    }
     const height = new Float32Array(W * H);
     for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
       const x = (px / W * 2 - 1) * (W / H) * .72, y = (py / H * 2 - 1) * .86 + .08;
-      const wx = x + rough(px * .075, py * .075) * .15, wy = y + rough(px * .075 + 31, py * .075 + 17) * .13;
+      const wx = x + rough(px / FINE * .075, py / FINE * .075) * .12, wy = y + rough(px / FINE * .075 + 31, py / FINE * .075 + 17) * .10;
       let h = 0;
       for (const p of puffs) {
         const d = ((wx - p.x) ** 2 + ((wy - p.y) * (wy < p.y ? 1.5 : 1)) ** 2) / (p.r * p.r);
@@ -147,17 +186,17 @@ function cloudAtlas(): THREE.DataTexture {
       }
       height[py * W + px] = h;
     }
-    const soft = blurred(height, 3), round = blurred(height, 1);
+    const soft = blurred(height, 4), round = blurred(height, 3);
     const at = (x: number, y: number) => round[THREE.MathUtils.clamp(y, 0, H - 1) * W + THREE.MathUtils.clamp(x, 0, W - 1)]!;
     const ox = (variant % 2) * W, oy = (variant >> 1) * H;
     for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
       const h = at(px, py);
-      const nx = (at(px - 2, py) - at(px + 2, py)) * 11, ny = (at(px, py - 2) - at(px, py + 2)) * 11;
+      const nx = (at(px - 2, py) - at(px + 2, py)) * 11 * FINE, ny = (at(px, py - 2) - at(px, py + 2)) * 11 * FINE;
       const n = 1 / Math.hypot(nx, ny, 1);
       const base = THREE.MathUtils.smoothstep(py / H, .06, .62);
       const lit = (side: number) => THREE.MathUtils.clamp(.30 + .62 * ((side * nx * .52 + ny * .70 + .48) * n) * (.55 + .45 * base) + .16 * base, 0, 1);
       const k = ((oy + py) * W * 2 + ox + px) * 4;
-      const border = Math.min(1, px / 14, (W - 1 - px) / 14, py / 12, (H - 1 - py) / 12);
+      const border = Math.min(1, px / 14 / FINE, (W - 1 - px) / 14 / FINE, py / 12 / FINE, (H - 1 - py) / 12 / FINE);
       data[k] = 255 * lit(-1);
       data[k + 1] = 255 * lit(1);
       data[k + 2] = 255 * Math.min(1, h * 2.2);
@@ -204,7 +243,7 @@ const cloudFragment = `
     vec4 form = mix(texture2D(shapes, at), texture2D(shapes, (i + f * f * (3. - 2. * f) - .5) / size), .5);
     vec2 q = at * vec2(3.4, 2.) + vCloud.xz * .013;
     float wisp = texture2D(grain, q * .8 + clock * .0011).r * .5 + texture2D(grain, q * 1.9 - clock * .0017).g * .32 + texture2D(grain, q * 5.3).g * .18;
-    float body = smoothstep(.10, .62, form.a + (wisp - .5) * .72 * (1. - form.a) * smoothstep(0., .16, form.a));
+    float body = smoothstep(.09, .50, form.a + (wisp - .5) * .66 * (1. - form.a) * smoothstep(0., .16, form.a));
     if (body < .004) discard;
     float across = side * vMirror;
     float light = mix(form.r, form.g, across * .5 + .5);

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { graphicAsset } from './graphics';
 import { HomeModel } from './HomeModel';
+import { WindowLight } from './WindowLight';
 
 const shadowVertex = `
   varying vec2 local;
@@ -26,6 +27,8 @@ export const washitsuUrl = (cols: number, hasFish: boolean) => graphicAsset(`int
 export function Washitsu({ cols, color, hasFish, night }: { cols: number; color: string; hasFish: boolean; night: boolean }) {
   const width = cols * 1.4 + 1;
   const shadowUniforms = useMemo(() => ({ halfWidth: { value: width / 2 } }), [width]);
+  // The window of `washitsu()` in scripts/homes/rooms.py.
+  const span = Math.min(hasFish ? width - 1.96 : width * .6, 3), middle = hasFish ? width / 2 + .02 - span / 2 - .22 : width * .1;
   return (
     <group name="Washitsu">
       <mesh position={[-0.072, -0.183, 0.134]} rotation-x={-Math.PI / 2} raycast={() => {}}>
@@ -40,6 +43,7 @@ export function Washitsu({ cols, color, hasFish, night }: { cols: number; color:
       </mesh>
       {night && <pointLight position={[-width / 2 + 0.62, 0.64, 1.58]} color="#ffbf76" intensity={3.3} distance={3} decay={2} />}
       <HomeModel url={washitsuUrl(cols, hasFish)} color={color} night={night} />
+      <WindowLight from={middle - span / 2} to={middle + span / 2} low={.78} high={1.62} night={night} />
     </group>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, type ReactNode } from 'react';
-import { useFrame, useLoader } from '@react-three/fiber';
+import { useLoader } from '@react-three/fiber';
 import { Box3, MathUtils, Mesh, MeshStandardMaterial } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { enableMeshopt } from './gltf';
@@ -7,7 +7,7 @@ import { SoftGraphic } from './GraphicAppear';
 import { detailedGraphics, graphicsAssets } from './graphics';
 import { PondRipples } from './PondRipples';
 import { makePaint, painted } from './painted';
-import { useReducedMotion } from './useReducedMotion';
+import { stillWater } from './stillWater';
 
 const models = {
   well: 'well-v4',
@@ -15,8 +15,8 @@ const models = {
   shrine: 'island-shrine-v6',
   ramen_alley: 'ramen-alley-v4',
   onsen: 'onsen-v4',
-  arcade_hall: 'arcade-v4',
-  great_torii: 'greater-torii-v4',
+  arcade_hall: 'arcade-v5',
+  great_torii: 'greater-torii-v5',
   sky_pagoda: 'sky-pagoda-v4',
   sky_bridge: 'sky-bridge-v3',
   lantern_post: 'lantern-post-v4',
@@ -39,31 +39,6 @@ type LandmarkId = keyof typeof models;
 
 const skipRaycast = () => {};
 
-function waterSheen(material: MeshStandardMaterial, tide: { value: number }) {
-  material.roughness = .24;
-  material.metalness = .04;
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.landmarkTide = tide;
-    shader.vertexShader = 'varying vec2 bank;\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\nbank = transformed.xz;',
-    );
-    shader.fragmentShader = 'uniform float landmarkTide; varying vec2 bank;\n' + shader.fragmentShader.replace(
-      '#include <color_fragment>', `#include <color_fragment>
-      float crossWave = sin(bank.y * 12.3 - bank.x * 3.9 - landmarkTide * 0.78);
-      float shimmer = sin(bank.x * 24.0 + bank.y * 12.0 + landmarkTide * 1.15 + 1.7 * crossWave);
-      float threads = pow(max(0.0, shimmer), 9.0) * (0.61 + 0.24 * crossWave);
-      diffuseColor.rgb = diffuseColor.rgb * (0.94 + 0.10 * crossWave) + threads * vec3(0.046, 0.092, 0.088);
-      `,
-    );
-  };
-}
-
-function LandmarkWater({ water, tide }: { water: Box3; tide: { value: number } }) {
-  const reduced = useReducedMotion();
-  useFrame((_, delta) => { if (!reduced) tide.value += Math.min(delta, .08); });
-  return <PondRipples water={water} />;
-}
-
 function LandmarkModel({ id, url, night, snowy }: {
   id: LandmarkId; url: string; night: number; snowy: boolean;
 }) {
@@ -82,7 +57,6 @@ function LandmarkModel({ id, url, night, snowy }: {
     const roofs: MeshStandardMaterial[] = [];
     const lamps = new Set<MeshStandardMaterial>();
     const water = new Box3();
-    const tide = { value: 0 };
     object.traverse(node => {
       if (!(node instanceof Mesh) || !(node.material instanceof MeshStandardMaterial)) return;
       const original = node.material;
@@ -101,15 +75,22 @@ function LandmarkModel({ id, url, night, snowy }: {
         // The painted roof still points at the shared paint: keep its key apart from the plain pieces.
         if (!frost) changed.set(original, material);
         else roofs.push(material);
-        if (liquid) waterSheen(material, tide);
         if (warm || cool) {
-          material.emissive.set(warm ? '#ffad68' : '#b38cfa');
+          material.emissive.set(warm ? '#ffad68' : '#ffffff');
+          // Neon: every tube shines with its own colour.
+          if (cool && node.geometry.hasAttribute('color')) {
+            material.onBeforeCompile = shader => {
+              shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= pow(max(vColor.rgb, 0.), vec3(1.35)) * 1.15;');
+            };
+            material.customProgramCacheKey = () => 'neon';
+          }
           lamps.add(material);
         }
       }
       node.material = material;
+      if (liquid) stillWater(node, id === 'onsen' ? 1 : 0);
     });
-    return { object, changed, roofs, lamps, water, tide };
+    return { object, changed, roofs, lamps, water };
   }, [scene, id, snowy]);
 
   useEffect(() => () => [...model.changed.values(), ...model.roofs].forEach(material => material.dispose()), [model]);
@@ -121,7 +102,7 @@ function LandmarkModel({ id, url, night, snowy }: {
   return (
     <>
       <primitive object={model.object} dispose={null} />
-      {!model.water.isEmpty() && <LandmarkWater water={model.water} tide={model.tide} />}
+      {!model.water.isEmpty() && <PondRipples water={model.water} />}
     </>
   );
 }

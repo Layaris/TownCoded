@@ -24,7 +24,7 @@ const HIDE = { lantern: 'lanterna', bush: 'cespuglio', barrel: 'barile', crate: 
 const ROOM = { bookshelf: 'Libreria', floor_lamp: 'Lampada da terra', futon: 'Futon', ikebana: 'Ikebana', kamidana: 'Altarino kamidana', low_table: 'Tavolino basso', shoji_screen: 'Paravento shoji', tansu: 'Cassettiera tansu', tea_set: 'Servizio da tè', tokonoma: 'Nicchia tokonoma', zabuton: 'Cuscino zabuton', aquarium: 'Acquario di casa' };
 const PLACES = {
   'luoghi/well-v4': 'Pozzo del villaggio', 'luoghi/notice-board-v5': 'Bacheca delle missioni', 'luoghi/island-shrine-v6': 'Santuario dell’isola', 'luoghi/ramen-alley-v4': 'Vicolo del ramen', 'luoghi/onsen-v4': 'Onsen',
-  'luoghi/arcade-v4': 'Sala giochi', 'luoghi/greater-torii-v4': 'Grande torii', 'luoghi/sky-pagoda-v4': 'Pagoda del cielo', 'luoghi/sky-bridge-v3': 'Ponte celeste', 'luoghi/lantern-post-v4': 'Lampione di carta',
+  'luoghi/arcade-v5': 'Sala giochi', 'luoghi/greater-torii-v5': 'Grande torii', 'luoghi/sky-pagoda-v4': 'Pagoda del cielo', 'luoghi/sky-bridge-v3': 'Ponte celeste', 'luoghi/lantern-post-v4': 'Lampione di carta',
   'luoghi/covered-market-v4': 'Mercato coperto', 'luoghi/orders-v5': 'Bacheca degli ordini', 'luoghi/wayside-shrine-v5': 'Santuario dell’anello', 'luoghi/market-courtyard-v5': 'Cortile del mercato',
   'luoghi/resting-courtyard-v4': 'Cortile per riposare', 'luoghi/shrine-courtyard-v5': 'Cortile del santuario', 'luoghi/scaffold-v3': 'Cantiere pubblico', 'luoghi/home-scaffold-v3': 'Cantiere di una casa',
   'luoghi/sky-ferry-v4': 'Traghetto del cielo', 'luoghi/ferry-pier-v4': 'Molo del traghetto', 'luoghi/night-market-v3': 'Bancarella notturna', 'luoghi/traveler-v4': 'Mercante viandante', 'luoghi/wish-lantern-v3': 'Lanterna dei desideri',
@@ -108,7 +108,7 @@ export function buildList(game, root) {
     ...[1, 2, 3].map((n) => ({ it: `Orto, crescita ${n}`, pics: [`glb:decorazioni/garden_stage_${n}-v2`] })),
   ]);
   section('Luoghi ed edifici dell’isola', '', glb(PLACES));
-  section('Botteghe dei mestieri', '', Object.keys(TRADES).map((t) => ({ it: WORKSHOP_NAMES[t].it, pics: [`glb:botteghe/${t}-v3`] })));
+  section('Botteghe dei mestieri', '', Object.keys(TRADES).map((t) => ({ it: WORKSHOP_NAMES[t].it, pics: [`glb:botteghe/${t}-v4`] })));
   section('Edifici del clan', '', Object.entries({ hall: 'Sala del clan', dojo: 'Dojo', onsen: 'Onsen del clan', pond: 'Stagno', koi: 'Koi dello stagno', court: 'Cortile', bell: 'Campana del clan', trophy: 'Trofeo del torneo' }).map(([p, it]) => ({ it, pics: [`clan:${p}`] })));
   section('Eventi e cimitero', '', [...glb(EVENTS, 'eventi/'), { it: 'Lapide del cimitero', pics: ['vox:tomb:#9fb4c7'] }, { it: 'Recinto dei famigli', pics: ['vox:familiar-pen'] }]);
   for (const [theme, [title, pieces]] of Object.entries(RING)) {
@@ -140,7 +140,7 @@ export function buildList(game, root) {
   section('Yokai della settimana', 'I mostri che tutta l’isola combatte insieme.', YOKAI.map((y) => ({ it: y.name.it, pics: [`vox:yokai:${y.id}`] })));
   section('Pagoda Capovolta', 'Il dungeon sotto l’isola: portale, sei piani, mostri e yokai.', [
     ...Object.entries({ lantern: 'Lanterna affamata', umbrella: 'Ombrello saltatore', wisp: 'Fuoco fatuo', armour: 'Armatura vuota', crow: 'Corvo di tempesta', spider: 'Ragnetto della Jorogumo', oni_red: 'Oni rosso', oni_blue: 'Oni blu' }).map(([k, it]) => ({ it, note: 'mostro della pagoda', pics: [`life:foe:${k}`] })),
-    ...glb({ gate: 'Portale della pagoda', arch: 'Arco della parata', brazier: 'Braciere', lantern: 'Lanterna appesa', pillar: 'Colonna', tier: 'Tetto capovolto', lamp: 'Lampada del buio' }, 'abissi/'),
+    ...glb({ 'gate-v2': 'Portale della pagoda', arch: 'Arco della parata', brazier: 'Braciere', lantern: 'Lanterna appesa', pillar: 'Colonna', tier: 'Tetto capovolto', lamp: 'Lampada del buio' }, 'abissi/'),
     ...[['Piano 1, la sala delle lanterne', 1], ['Piano 2, i ponti nel vuoto', 2], ['Piano 3, gli Oni gemelli', 3], ['Piano 4, il buio', 4], ['Piano 5, la parata notturna', 5], ['Piano 6, il fondo', 6]].map(([it, n]) => ({ ...scenes(it, '', `pagoda-piano-${n}`), wide: true, from: ['apps/web/src/three/AbyssScene.tsx', 'apps/web/src/three/pitLook.ts'] })),
   ]);
   section('Armi dei duelli e Maestro', '', [

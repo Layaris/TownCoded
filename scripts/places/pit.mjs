@@ -70,7 +70,9 @@ function gate(m) {
     shimenawa(m, [-1.05, 2.18, 0.16], [1.05, 2.18, 0.16], { drop: 0.16, thick: 0.085, papers: 4, tassels: 3 });
   });
   m.at([0, 2.06, -0.9], 0, () => hanging(m, 0.78));
-  for (const s of [-1, 1]) m.at([s * 1.3, 0.16, 0.62], 0, () => { m.put(lathe([[0, 0], [0.16, 0], [0.17, 0.05], [0.1, 0.09], [0.07, 0.3], [0.09, 0.34], [0.2, 0.42], [0.22, 0.5], [0.17, 0.5], [0.13, 0.44], [0, 0.44]], sides(m, 16, 8)), INK, still); flame(m, 0, 0.44, 0, 0.36, '#7d6bff', '#d5f4ff'); });
+  for (const s of [-1, 1]) m.at([s * 1.3, 0.16, 0.62], 0, () => { m.put(lathe([[0, 0], [0.16, 0], [0.17, 0.05], [0.1, 0.09], [0.07, 0.3], [0.09, 0.34], [0.2, 0.42], [0.22, 0.5], [0.17, 0.5], [0.13, 0.44], [0, 0.44]], sides(m, 16, 8)), INK, still);
+    // The fire itself is drawn by the page (three/AbyssGate.tsx); in the bowl only its embers.
+    ringOf(7, (s1, c1, a) => m.put(rock(0.045, r, { squash: [1, 0.8, 1] }).rotateY(a).translate(s1 * 0.085, 0.455, c1 * 0.085), '#6d63d8', { ...lit, glow: 0.7 })); });
   if (!m.afar) for (let i = 0; i < 9; i++) { const a = 0.6 + i * 0.63, d = 1.72 + r() * 0.12; m.put(rock(0.07 + r() * 0.06, r, { squash: [1.2, 0.6, 1] }).translate(Math.sin(a) * d, 0.02, Math.cos(a) * d), ROCK, { ...still, paint: mossy(0.6) }); }
 }
 /** A pillar of the rooms: five tiles high, half a tile of radius. */

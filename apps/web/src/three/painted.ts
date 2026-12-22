@@ -161,7 +161,8 @@ export interface PaintLook {
   dusk?: { value: number };
   /** Owner's color over most of the paint. */
   accent?: THREE.Color;
-  snow?: boolean;
+  /** `thin`: only its colour, for models whose edges would open if the snow had a thickness; `foot`: the same, only near the ground. */
+  snow?: boolean | 'thin' | 'foot';
   /** The geometry has `grain`: wood, straw, plaster... from the shared picture. */
   grain?: boolean;
   /** The geometry has `uv`: sprays of leaves cut out of the shared picture. */
@@ -218,7 +219,7 @@ const BARK_COLOR = `if (vBark.y > -50. && abs(vPaint.a - .77) < .012) {
 export function makePaint({ side = THREE.FrontSide, shine, dusk, accent, snow, grain, leafy, cloud = .3, dye, bark }: PaintLook = {}): Std {
   const material = new THREE.MeshStandardMaterial({ side, roughness: 1, metalness: 0 });
   if (leafy) cutOut(material);
-  if (snow) applyRoofSnow(material);
+  if (snow) applyRoofSnow(material, snow);
   if (grain) wantMatter();
   const before = snow ? material.onBeforeCompile : null;
   material.onBeforeCompile = (shader, renderer) => {
@@ -277,7 +278,7 @@ export function makePaint({ side = THREE.FrontSide, shine, dusk, accent, snow, g
     if (leafy) wearLeaves(shader, cloud);
     townLight(shader);
   };
-  const variant = `painted:${shine ? 's' : ''}${dusk ? 'd' : ''}${accent ? 'a' : ''}${snow ? 'w' : ''}${grain ? 'g' : ''}${leafy ? 'l' : ''}${dye ? 'y' : ''}${bark ? `b${bark}` : ''}`;
+  const variant = `painted:${shine ? 's' : ''}${dusk ? 'd' : ''}${accent ? 'a' : ''}${snow ? (snow === true ? 'w' : snow) : ''}${grain ? 'g' : ''}${leafy ? 'l' : ''}${dye ? 'y' : ''}${bark ? `b${bark}` : ''}`;
   material.customProgramCacheKey = () => variant;
   return material;
 }
