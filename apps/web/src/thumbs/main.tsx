@@ -12,6 +12,7 @@ import { Egg } from '../three/Stable';
 import { Character } from '../three/Character';
 import { Plot } from '../three/Island';
 import { PreviewLighting } from '../three/PreviewLighting';
+import { HomeModel } from '../three/HomeModel';
 import { Vox } from '../three/Vox';
 import { Charm, Cloud, Fan, Gadget, Shoe, Umbrella } from '../three/StrollGear';
 import { accessoryParts, decorParts, petParts } from '../three/models';
@@ -74,7 +75,7 @@ function Item() {
   if (extra) return extra;
   if (id.startsWith('room_') || /^floor_[12]$/.test(id)) {
     const url = graphicAsset(id.startsWith('room_') ? `interni/${id}` : `catalogo/${id}`);
-    return url ? <Model url={url} /> : null;
+    return url ? <HomeModel url={url} color="#b5523b" /> : null;
   }
   if (id.startsWith('game:')) return <mesh geometry={gameModel(id.slice(5))} material={isleMaterial()} />;
   // On a head the hat is small: shown by itself, large.

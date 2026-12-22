@@ -131,7 +131,7 @@ export function InteriorStage({
           <pointLight position={[0, 2.2, 0]} intensity={lamp === 'lantern' ? 4.5 : night ? .75 : detailedGraphics ? 1.8 : 6} distance={6} color={lamp === 'moon' ? '#9abfff' : '#ffcf7a'} />
           {detailedGraphics ? (
             <GraphicAsset fallback={originalRoom}>
-              {extension && room ? <ExtensionRoom id={room} motion={motion} /> : (
+              {extension && room ? <ExtensionRoom id={room} motion={motion} night={night} /> : (
                 <Washitsu cols={cols} color={color} hasFish={fish.length > 0} night={night} />
               )}
             </GraphicAsset>
