@@ -4,74 +4,118 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { ITEM_BY_ID } from '@towncoded/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { BONES, buildOf, PetBody, petPattern, type BoneName } from '../src/three/petRig';
+import { CreatureBody, creatureFor } from '../src/three/creature';
 import { PetMind, type PetAct } from '../src/three/petMotion';
+import type { Build } from '../src/three/petRig';
 
 const SPECIES = ['cat', 'crane', 'crow', 'deer', 'fox', 'koi', 'rabbit', 'tanuki', 'wisp'];
-/** All the pets of the shop: a new one without bones makes the tests fail. */
+/** All the pets of the shop: a new one that was not sculpted makes the tests fail. */
 const ITEMS = [...ITEM_BY_ID.values()].filter((i) => i.slot === 'pet').map((i) => i.id);
-const dir = new URL('../public/assets/towncoded-3d-v1/', import.meta.url).pathname;
-const models = [...SPECIES.map((s) => [`familiar:${s}`, `famigli/${s}`]), ...ITEMS.map((id) => [`pet:${id}`, `catalogo/${id}${id.startsWith('ltd_') ? '' : '-animated'}`])] as [string, string][];
-const scenes = new Map<string, THREE.Group>();
+const models = [...SPECIES.flatMap((s) => [`familiar:${s}:#f08a4b`, `familiar:${s}:#f08a4b:legend`]), ...ITEMS.map((id) => `pet:${id}`)];
+const loaded = new Map<string, { scene: THREE.Group; build: Build }>();
 
 beforeAll(async () => {
   (globalThis as { self?: unknown }).self ??= globalThis;
   await MeshoptDecoder.ready;
+  // Node cannot open pictures: the shapes are enough here.
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  for (const [model, file] of models) {
-    const b = readFileSync(`${dir}${file}.glb`);
-    scenes.set(model, (await loader.parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer, '')).scene);
+  loader.register((parser) => {
+    parser.loadTextureImage = async () => new THREE.Texture();
+    return { name: 'no-pictures' };
+  });
+  for (const model of models) {
+    const b = readFileSync(new URL(`../public${creatureFor(model)!.url.split('?')[0]}`, import.meta.url));
+    const { scene, asset } = await loader.parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer, '');
+    loaded.set(model, { scene, build: (asset.extras as { build: Build }).build });
   }
 }, 30_000);
 
-const pattern = (model: string) => petPattern(scenes.get(model)!, buildOf(model)!, { key: 'test' });
-const body = (model: string) => new PetBody(pattern(model), { castShadow: false, receiveShadow: false });
-const life = (b: PetBody) => {
+const body = (model: string) => {
+  const { scene, build } = loaded.get(model)!;
+  return new CreatureBody(scene, build, { tint: null, castShadow: false, receiveShadow: false });
+};
+const life = (b: CreatureBody) => {
   let seed = 11;
   return new PetMind(b, () => (seed = (seed * 16807) % 2147483647) / 2147483647);
 };
 /** The bones that really carry some skin. */
-const carrying = (model: string) => {
-  const used = new Set<BoneName>();
-  for (const { geometry } of pattern(model).meshes) {
-    const { skinIndex, skinWeight, position } = geometry.attributes;
-    for (let i = 0; i < position!.count; i++) for (const c of [0, 1]) if (skinWeight!.getComponent(i, c) > 0.5) used.add(BONES[skinIndex!.getComponent(i, c)]!);
+const carrying = ({ near }: CreatureBody) => {
+  const used = new Set<string>();
+  const { skinIndex, skinWeight, position } = near.geometry.attributes;
+  for (let i = 0; i < position!.count; i++) for (let c = 0; c < 4; c++) {
+    if (skinWeight!.getComponent(i, c) > 0.2) used.add(near.skeleton.bones[skinIndex!.getComponent(i, c)]!.name);
   }
   return used;
 };
+const FOX = 'familiar:fox:#f08a4b';
 
-describe('bones of pets and familiars', () => {
-  it('every animal has its own legs, head, tail, wings and eyes', () => {
+describe('the sculpted animals', () => {
+  it('every animal has its own legs, head, tail and wings', () => {
     const both = (n: string) => [`${n}L`, `${n}R`];
-    const needs: Record<string, string[]> = {
-      paws: ['body', 'head', 'tail', 'tip', 'eyes', ...both('front'), ...both('back'), ...both('ear')],
-      sitter: ['body', 'head', 'tail', 'tip', 'eyes', ...both('front'), ...both('back'), ...both('ear')],
-      hopper: ['body', 'head', 'tail', 'eyes', ...both('front'), ...both('back'), ...both('ear')],
-      bird: ['body', 'head', 'tail', 'eyes', ...both('back'), ...both('wing')],
-      dragon: ['body', 'head', 'tail', 'tip', 'eyes', ...both('front'), ...both('back'), ...both('wing')],
-      koi: ['body', 'head', 'tip', ...both('wing')],
-      wisp: ['body', 'tail', 'tip', 'eyes', ...both('wing')],
+    const joints = (n: string) => [...both(n), `${n}Lb`, `${n}Rb`];
+    const needs: Record<Build, string[]> = {
+      paws: ['body', 'head', 'tail', 'tip', 'end', ...joints('front'), ...joints('back'), ...both('ear')],
+      sitter: ['body', 'head', 'tail', 'tip', 'end', ...both('front'), ...both('back'), ...both('ear')],
+      hopper: ['body', 'head', 'tail', ...both('front'), ...both('back'), ...joints('ear')],
+      bird: ['body', 'head', 'tail', ...joints('back'), ...joints('wing')],
+      dragon: ['body', 'head', 'tail', 'tip', 'end', ...both('front'), ...both('back'), ...joints('wing')],
+      koi: ['body', 'head', 'tail', 'tip', 'end', ...both('wing')],
+      wisp: ['body', 'tail', 'tip', 'end', ...both('wing')],
     };
-    for (const [model] of models) {
-      const used = carrying(model);
-      expect([model, needs[buildOf(model)!]!.filter((n) => !used.has(n as BoneName))]).toEqual([model, []]);
+    for (const model of models) {
+      const b = body(model);
+      const used = carrying(b);
+      expect([model, needs[b.shape.build].filter((n) => !used.has(n))]).toEqual([model, []]);
+      expect([model, b.bones.eyes.parent]).toEqual([model, b.bones.head]);
     }
   });
 
-  it('weighs as before: one mesh for each side of the paint, few of them', () => {
-    for (const [model] of models) expect([model, pattern(model).meshes.length + pattern(model).kept.length]).toEqual([model, 1]);
+  it('left is left: the bones of a side stand on that side', () => {
+    for (const model of models) {
+      const b = body(model);
+      for (const n of ['front', 'back', 'ear', 'wing'] as const) if (b.near.skeleton.bones.includes(b.bones[`${n}L`])) {
+        expect([model, n, b.rest(`${n}L`).x < 0, b.rest(`${n}R`).x > 0]).toEqual([model, n, true, true]);
+      }
+    }
   });
 
-  it('standing still it looks as it was authored', () => {
-    const b = body('familiar:fox');
-    b.root.updateMatrixWorld(true);
-    const mesh = b.root.children.find((o) => o instanceof THREE.SkinnedMesh) as THREE.SkinnedMesh;
-    const p = mesh.geometry.attributes.position!;
-    const v = new THREE.Vector3();
-    for (let i = 0; i < p.count; i += 97) {
-      mesh.getVertexPosition(i, v);
-      expect(v.distanceTo(new THREE.Vector3().fromBufferAttribute(p, i))).toBeLessThan(1e-4);
+  it('is light: one mesh with one material, few triangles, far fewer from afar', () => {
+    for (const model of models) {
+      const { near, far, root } = body(model);
+      const drawn: THREE.Mesh[] = [];
+      root.traverse((o) => { if (o instanceof THREE.Mesh && o.visible) drawn.push(o); });
+      expect([model, drawn.length, Array.isArray(near.material)]).toEqual([model, 1, false]);
+      expect(near.geometry.index!.count / 3).toBeLessThan(14_000);
+      expect(far.geometry.index!.count).toBeLessThan(near.geometry.index!.count * 0.25);
+      expect(far.geometry.attributes.position).toBe(near.geometry.attributes.position);
+    }
+  });
+
+  it('a legendary familiar is another animal, and both take the colour of their AI', () => {
+    for (const s of SPECIES) {
+      const [one, legend] = [creatureFor(`familiar:${s}:#123456`)!, creatureFor(`familiar:${s}:#123456:legend`)!];
+      expect(legend.url).not.toBe(one.url);
+      expect([one.tint, legend.tint]).toEqual(['#123456', '#123456']);
+    }
+  });
+
+  it('birds keep their wings folded on the ground and open them in the air', () => {
+    const wide = (b: CreatureBody) => {
+      b.root.updateMatrixWorld(true);
+      return b.more.get('wingRb')!.getWorldPosition(new THREE.Vector3()).x;
+    };
+    for (const model of ['familiar:crane:#f08a4b', 'pet:ltd_uguisu']) {
+      const b = body(model);
+      const mind = life(b);
+      for (let i = 0; i < 90; i++) mind.step(1 / 60, 0.5, 0, 0.8);
+      const folded = wide(b);
+      let open = 0;
+      for (let i = 0; i < 120; i++) {
+        mind.step(1 / 60, 2, 0, 0.8, { air: true });
+        open = Math.max(open, wide(b));
+      }
+      expect(open).toBeGreaterThan(folded * 1.3);
     }
   });
 });
@@ -80,12 +124,12 @@ describe('how they move', () => {
   const acts: PetAct[] = [{}, { mood: 'asleep' }, { mood: 'joy' }, { mood: 'dig' }, { mood: 'sniff' }, { mood: 'drink' }, { air: true }, { look: { yaw: 2, up: 1 }, eager: 1 }];
 
   it('no bone is ever lost, whatever it does', () => {
-    for (const [model] of models) {
+    for (const model of models) {
       const b = body(model);
       const mind = life(b);
       for (const act of acts) for (const speed of [0, 0.6, 2.5, 6]) {
         for (let i = 0; i < 50; i++) mind.step(1 / 30, speed, i % 9 ? 0 : 3, 0.8, act);
-        for (const bone of Object.values(b.bones)) {
+        for (const bone of [...Object.values(b.bones), ...b.more.values()]) {
           expect([model, [...bone.position, bone.quaternion.length(), bone.scale.y].every(Number.isFinite)]).toEqual([model, true]);
           expect(bone.position.length()).toBeLessThan(2.5);
         }
@@ -94,7 +138,7 @@ describe('how they move', () => {
   });
 
   it('walking, every leg swings and the paws on the ground go back with it', () => {
-    const b = body('familiar:cat');
+    const b = body('familiar:cat:#f08a4b');
     const mind = life(b);
     const speed = 0.9, scale = 0.8, dt = 1 / 120;
     for (let i = 0; i < 240; i++) mind.step(dt, speed, 0, scale);
@@ -123,7 +167,7 @@ describe('how they move', () => {
   });
 
   it('while its AI works it does not jump on the spot: it rests its paws and finds things to do', () => {
-    const b = body('familiar:fox');
+    const b = body(FOX);
     const mind = life(b);
     let highest = 0;
     let sat = false;

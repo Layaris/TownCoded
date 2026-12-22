@@ -1,0 +1,29 @@
+# Animals of the town, sculpted in code
+
+Pets and familiars (with their legendary forms), made with the tools of `../mounts/sculpt.py`. One skin with bones, one material, one
+picture, one draw call each; the last fifth of the triangles list (`far`) is what is drawn when they are small on the screen.
+
+```bash
+pip install numpy scipy numba scikit-image fast-simplification xatlas pillow
+python scripts/creatures/paws.py out/ neko fast     # a quick look (half the detail); without names: all of the file
+python scripts/creatures/paws.py out/ neko          # the real one, about 20 seconds
+node scripts/creatures/pack.mjs out/*.glb           # compressed into apps/web/public/assets/towncoded-3d-v1/creature/
+```
+
+| File | What |
+| --- | --- |
+| `beast.py` | `Beast`: skeleton, eyes laid on the skin, small parts in plain colours, the picture, the file. |
+| `paws.py` | On four legs: cats, foxes, shiba, deer. |
+| `folk.py` | On two: tanuki, red panda, rabbits. |
+| `sky.py` | Birds, baby dragon, koi and little sky dragon, lights. |
+
+- **In the game**: `creature.ts` (which file for which model, the paint, the wings), `Creature.tsx`, `petMotion.ts` (how they move).
+- **Changed one already online?** Raise its number in `VERSION` of `creature.ts`: files stay in the browsers for a year. For a pet of the
+  shop also redraw its picture: `node scripts/shop-thumbs.mjs <id>` with a new number in `shopThumbs.ts`.
+- **A new animal**: its function in one of the files, its line in `FILES`, its voice in `petVoice.ts`. `apps/web/test/pets.test.ts` checks it.
+- **Colour of the AI**: what the paint marks as "own" is white here and takes the colour in the game. What shines cannot also take it in
+  the picture: for both use a plain part (`own=`, `glow=`) or `save(glow=...)`.
+- **Look at one while it moves**: the page of the thumbnails takes `?item=life:pet:neko|walk 1.2|3` (what it does, for how many seconds;
+  also `sit`, `asleep`, `joy`, `fly 2`).
+- Left and right: sculpted at +x with names ending in `L`; the file swaps them, because in the game L is -x.
+- Wings are sculpted wide open: `foldWings()` closes them.

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { BoneName, PetBody } from './petRig';
+import { foldWings } from './creature';
+import type { BoneName, PetFrame } from './petRig';
 
 /**
  * How pets and familiars move. Nothing is recorded: paws follow the ground at the speed the animal is really going (read from
@@ -77,13 +78,14 @@ export class PetMind {
   private flick = { at: -9, side: 1, next: 2 };
   private wink = { at: -9, next: 1.5 };
   private lids = 0;
+  private readonly ears = { L: 0, R: 0 };
   private flap = 0;
   private beat = 1;
   private beatUntil = 0;
   private flight = 0;
 
   /** `random` decides what it does: two animals side by side never do the same. */
-  constructor(private readonly body: PetBody, private readonly random: () => number = Math.random) {
+  constructor(private readonly body: PetFrame, private readonly random: () => number = Math.random) {
     const names = Object.keys(body.bones) as BoneName[];
     this.rest = Object.fromEntries(names.map((n) => [n, body.rest(n)])) as Record<BoneName, THREE.Vector3>;
     this.clock = random() * 40;
@@ -156,7 +158,41 @@ export class PetMind {
       if (mood === 'dig') this.dig(leg);
       this.hips();
     }
+    this.joints(build, dt);
     this.tails(mood, act.eager ?? 0);
+  }
+
+  /** Elbows, hocks and the knees of birds: they bend when a leg comes up or folds under, never when it carries. */
+  private joints(build: string, dt: number) {
+    const more = this.body.more;
+    const { bones } = this.body;
+    const leg = Math.max(0.01, this.body.shape.leg);
+    if (build === 'paws' || build === 'bird') {
+      for (const side of ['L', 'R'] as const) {
+        const knee = more.get(`back${side}b`);
+        if (knee) {
+          const b = bones[`back${side}`];
+          const up = clamp((b.position.y - this.rest[`back${side}`].y) / leg, 0, 0.5);
+          // Lying or sitting, the foot stays flat: what the thigh turned forward the hock gives back.
+          const folded = clamp(-b.rotation.x - 0.75, 0, 1);
+          knee.rotation.x = build === 'bird' ? up * 3.6 : up * 2.6 + folded * 1.5;
+        }
+        const elbow = more.get(`front${side}b`);
+        if (elbow) {
+          const b = bones[`front${side}`];
+          const up = clamp((b.position.y - this.rest[`front${side}`].y) / leg, 0, 0.5);
+          elbow.rotation.x = up * 3 + (side === 'R' ? this.pose.armUp * -0.9 : 0);
+        }
+      }
+    }
+    // Long ears bend by themselves: the tips come after.
+    for (const side of ['L', 'R'] as const) {
+      const tip = more.get(`ear${side}b`);
+      if (!tip) continue;
+      const now = bones[`ear${side}`].rotation.x + bones.head.rotation.x * 0.4 + bones.root.position.y / this.body.shape.height;
+      this.ears[side] += (now - this.ears[side]) * ease(9, dt);
+      tip.rotation.x = clamp((this.ears[side] - now) * 1.6, -0.7, 0.7) + 0.03 * Math.sin(this.clock * 1.3);
+    }
   }
 
   /** Something new to do when the last thing is over. Walking, or being asked for something, ends it. */
@@ -516,21 +552,9 @@ export class PetMind {
 
   /** `open` from folded to spread, `power` how wide each beat is. */
   private wings(left: THREE.Bone, right: THREE.Bone, open: number, power: number) {
-    const { build, height, leg } = this.body.shape;
-    const beat = Math.sin(this.flap);
-    for (const [side, bone] of [[-1, left], [1, right]] as const) {
-      bone.position.copy(side < 0 ? this.rest.wingL : this.rest.wingR);
-      bone.scale.setScalar(1);
-      if (build === 'bird') {
-        // Feathers folded along the side: they turn out at the shoulder and open to their full length.
-        const small = leg / height < 0.15;
-        bone.rotation.set(0, 0, side * (open * 1.42 + power * 0.8 * beat));
-        bone.scale.y = 1 + open * (small ? 1.7 : 1.1);
-      } else if (build === 'dragon') {
-        bone.rotation.set(0, side * (1 - open) * 0.75, side * (open * 0.12 + power * 0.62 * beat - (1 - open) * 0.25));
-        bone.scale.x = lerp(0.82, 1.18, open);
-      }
-    }
+    left.position.copy(this.rest.wingL);
+    right.position.copy(this.rest.wingR);
+    foldWings(this.body, open, power, this.flap);
   }
 
   /** Koi: a wave that starts at the nose and grows down to the tail. */
@@ -544,6 +568,7 @@ export class PetMind {
     bones.head.rotation.set(0, 0.11 * wide * Math.sin(w), 0);
     bones.tail.rotation.set(0, 0.24 * wide * Math.sin(w - 1.5) - clamp(this.spin * 0.08, -0.4, 0.4), 0);
     bones.tip.rotation.set(0, 0.42 * wide * Math.sin(w - 2.6), 0);
+    this.body.more.get('end')?.rotation.set(0, 0.38 * wide * Math.sin(w - 3.4), 0);
     for (const [side, fin] of [[-1, bones.wingL], [1, bones.wingR]] as const) fin.rotation.set(0.12 * Math.sin(w * 0.5 + side), 0, side * (0.12 + 0.3 * Math.sin(w * 0.75)));
   }
 
@@ -556,6 +581,7 @@ export class PetMind {
     bones.body.rotation.z += 0.05 * Math.sin(t * 1.7);
     bones.tail.rotation.set(-Math.min(0.7, v * 0.32) + 0.07 * Math.sin(t * 3.1), 0.15 * Math.sin(t * 1.1), 0.17 * Math.sin(t * 2.7));
     bones.tip.rotation.set(-Math.min(0.6, v * 0.3) + 0.12 * Math.sin(t * 4.3 + 1), 0, 0.3 * Math.sin(t * 3.7 - 0.9));
+    this.body.more.get('end')?.rotation.set(0.12 * Math.sin(t * 5.1), 0, 0.34 * Math.sin(t * 4.4 - 1.8));
     for (const [side, tongue] of [[-1, bones.wingL], [1, bones.wingR]] as const) {
       tongue.rotation.set(0.1 * Math.sin(t * 3.9 + side), 0, side * (-0.08 + 0.16 * Math.sin(t * 4.6 + side * 1.4)));
       tongue.scale.y = 1 + 0.12 * Math.sin(t * 6.1 + side * 2);
@@ -602,6 +628,18 @@ export class PetMind {
     const gait = this.go * 0.14 * Math.sin(this.stride * TAU);
     tail.position.copy(this.rest.tail);
     tail.rotation.set(p.tailPitch + this.go * 0.1, p.tailYaw * 0.5 + alive * wag(0) + gait - clamp(this.spin * 0.07, -0.4, 0.4), 0);
+    if (this.body.more) {
+      this.body.more.get('end')?.rotation.set(alive * 0.08 * Math.sin(t * 1.9 - 1.1), p.tailYaw * p.curl * 0.6 + alive * wag(1.8) * 1.3 + gait, 0);
+      // More tails move each in its own time, like fingers in the water.
+      for (let i = 2; i < 10; i++) {
+        const first = this.body.more.get(`tail${i}`);
+        if (!first) break;
+        const own = t + i * 1.7;
+        first.rotation.set(tail.rotation.x + 0.09 * Math.sin(own * 1.3), tail.rotation.y + 0.10 * Math.sin(own * 1.1), 0);
+        this.body.more.get(`tip${i}`)?.rotation.set(0.10 * Math.sin(own * 1.3 - 0.9), p.tailYaw * (0.5 + p.curl) + alive * wag(0.9 + i * 0.5) * 1.1 + gait, 0);
+        this.body.more.get(`end${i}`)?.rotation.set(0.12 * Math.sin(own * 1.3 - 1.8), p.tailYaw * p.curl * 0.5 + alive * wag(1.8 + i * 0.5) * 1.2, 0);
+      }
+    }
     tip.rotation.set(p.tailPitch * 0.4 + alive * 0.06 * Math.sin(t * 1.9), p.tailYaw * (0.5 + p.curl) + alive * wag(0.9) * 1.25 + gait, 0);
   }
 }
