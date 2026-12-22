@@ -209,8 +209,8 @@ Not chosen: replay of the best move.
 - [x] **Grappling hook** (owner, 2026-12-22; done the same day): hook roofs, trees and torii while walking and swing off them
 - [x] **Firework bomb** (owner, 2026-12-22; done the same day): an island game, pass it on by touching the others; whoever holds
   it when it goes off flies into the air. Can reuse the rules of tag
-- [ ] **PVP practice against an NPC of the island** (the owner's own idea, 2026-12-22: roadmap, not now): several difficulties,
-  one challenge a day; a win gives a prize that depends on the difficulty chosen. Prizes and numbers still to decide
+- [x] **PVP practice against an NPC of the island** (the owner's own idea, 2026-12-22): the Tengu Master, four levels, one challenge
+  a day, tokens and experience by level
 - [ ] **Audit** (Phase 4) at the very end, before a wide launch
 
 ## District life

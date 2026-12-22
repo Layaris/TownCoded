@@ -1,7 +1,7 @@
-import { RULES, fightLevel, styleLevel, styleOf, type FightBoard, type FightGrowth, type FightRow, type FighterInfo } from '@towncoded/shared';
+import { PRACTICE_LEVELS, RULES, fightLevel, practiceLevel, styleLevel, styleOf, type FightBoard, type FightGrowth, type FightRow, type FighterInfo, type PracticeLevel, type PracticeView } from '@towncoded/shared';
 import { EngineStroll } from './stroll.js';
 import { GameError, type AgentRow } from './types.js';
-import { dayKey, weekNumber, weekStartAfter } from './util.js';
+import { dayKey, nextDayStart, weekNumber, weekStartAfter } from './util.js';
 
 export interface Contender extends FighterInfo {
   ownerId: number;
@@ -55,6 +55,34 @@ export abstract class EngineFights extends EngineStroll {
     });
   }
 
+  practiceView(ownerId: number): PracticeView {
+    const now = this.now();
+    const r = this.get<{ day: string; level: string; won: number; best: string | null }>(`SELECT day, level, won, best FROM practice WHERE owner_id = ?`, ownerId);
+    const level = practiceLevel(r?.level);
+    return {
+      today: r && level && r.day === dayKey(now, this.tz) ? { level, won: !!r.won } : null,
+      best: practiceLevel(r?.best),
+      nextAt: nextDayStart(now, this.tz),
+    };
+  }
+  /** Keeps the practice of today and gives its prize, outside the cap of the games. Returns the tokens. Not a duel of the ranking. */
+  practiceDone(ownerId: number, level: PracticeLevel, won: boolean): number {
+    const p = RULES.fight.practice;
+    const day = dayKey(this.now(), this.tz);
+    return this.tx(() => {
+      const { today, best } = this.practiceView(ownerId);
+      if (today) return 0;
+      const top = won && PRACTICE_LEVELS.indexOf(level) > (best ? PRACTICE_LEVELS.indexOf(best) : -1) ? level : best;
+      this.run(`INSERT OR REPLACE INTO practice (owner_id, day, level, won, best) VALUES (?, ?, ?, ?, ?)`, ownerId, day, level, won ? 1 : 0, top);
+      const { tokens, xp } = won ? p.levels[level] : { tokens: 0, xp: p.lose };
+      this.run(`UPDATE owners SET fight_xp = fight_xp + ?, tokens = tokens + ? WHERE id = ?`, xp, tokens, ownerId);
+      return tokens;
+    });
+  }
+  protected everPracticed(ownerId: number): boolean {
+    return !!this.get(`SELECT 1 FROM practice WHERE owner_id = ?`, ownerId);
+  }
+
   fightBoard(agent: AgentRow): Omit<FightBoard, 'here'> {
     const now = this.now();
     const rows = this.all<{ id: number; handle: string; name: string; wins: number; losses: number }>(
@@ -66,7 +94,7 @@ export abstract class EngineFights extends EngineStroll {
     );
     const row = ({ handle, name, wins, losses }: FightRow): FightRow => ({ handle, name, wins, losses });
     const mine = rows.find((r) => r.id === agent.id);
-    return { board: rows.slice(0, RULES.fight.board).map(row), me: mine ? row(mine) : null, mine: this.growthOf(agent.owner_id!), endsAt: weekStartAfter(now, 1, this.tz) };
+    return { board: rows.slice(0, RULES.fight.board).map(row), me: mine ? row(mine) : null, mine: this.growthOf(agent.owner_id!), practice: this.practiceView(agent.owner_id!), endsAt: weekStartAfter(now, 1, this.tz) };
   }
 
   protected everFought(agentId: number): boolean {

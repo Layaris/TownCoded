@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { type FightAsk, type FightBoard, type FightGain } from '@towncoded/shared';
-import { api, ApiError } from '../api';
+import { ApiError } from '../api';
 import { duration, useLang } from '../i18n';
 import { navigate } from '../router';
 import { play } from '../sfx';
-import { StylePicker } from './FightStyles';
+import { StylePicker, fightAct } from './FightStyles';
+import { PracticeLevels } from './Practice';
 import './fight.css';
 
-const act = <T,>(handle: string, body: Record<string, unknown>) => api.post<T>('/session/act', { action: 'fight', handle, ...body });
 type News = FightGain | { type: 'fight_ask'; ask: FightAsk } | { type: 'fight_answer'; id: number; how: 'yes' | 'no' | 'gone'; name: string; island: number };
 
 /** Somebody challenged this human: a card on any page, with half a minute to answer. */
@@ -52,7 +52,7 @@ export function FightCall() {
   const answer = async (yes: boolean) => {
     setBusy(true);
     try {
-      await act(call.to.handle, { step: yes ? 'yes' : 'no', ask_id: call.id });
+      await fightAct(call.to.handle, { step: yes ? 'yes' : 'no', ask_id: call.id });
       setCall(null);
     } catch (e) {
       setError(e instanceof ApiError ? w.errors[e.code] ?? t.common.error : t.common.error);
@@ -98,26 +98,26 @@ export function useChallenge(handle: string) {
   const ask = async (to: string) => {
     setNote('');
     try {
-      const { ask: a } = await act<{ ask: FightAsk }>(handle, { step: 'ask', to });
+      const { ask: a } = await fightAct<{ ask: FightAsk }>(handle, { step: 'ask', to });
       if (a.to.handle === to) setSent({ id: a.id, name: a.to.name });
     } catch (e) {
       setNote(e instanceof ApiError ? w.errors[e.code] ?? t.common.error : t.common.error);
     }
   };
   const cancel = () => {
-    if (sent) void act(handle, { step: 'no', ask_id: sent.id }).catch(() => undefined);
+    if (sent) void fightAct(handle, { step: 'no', ask_id: sent.id }).catch(() => undefined);
     setSent(null);
   };
   return { sent, note, ask, cancel };
 }
 
 /** Who can be challenged now, and the ranking of the week. */
-export function FightPanel({ handle, onAsk, onClose }: { handle: string; onAsk: (to: string) => void; onClose: () => void }) {
+export function FightPanel({ handle, onAsk, onStart, onClose }: { handle: string; onAsk: (to: string) => void; onStart: () => void; onClose: () => void }) {
   const { t, lang } = useLang();
   const w = t.fight;
   const [view, setView] = useState<FightBoard | null>(null);
   const [error, setError] = useState(false);
-  const load = () => void act<FightBoard>(handle, { step: 'view' }).then(setView).catch(() => setError(true));
+  const load = () => void fightAct<FightBoard>(handle, { step: 'view' }).then(setView).catch(() => setError(true));
   useEffect(load, [handle]);
   const row = (r: FightBoard['board'][number], place?: number) => (
     <li key={r.handle} className={r.handle === handle ? 'mine' : undefined} value={place}><span>{r.name}</span><b>{r.wins}<small> – {r.losses}</small></b></li>
@@ -134,6 +134,8 @@ export function FightPanel({ handle, onAsk, onClose }: { handle: string; onAsk: 
         </ul>
       ) : <p>{w.alone}</p>}
       {!error && <button className="fight-reload" onClick={load}>{w.reload}</button>}
+      {view && <h3>👺 {w.practice.title}</h3>}
+      {view && <PracticeLevels handle={handle} view={view.practice} onStart={onStart} />}
       {view && <h3>{w.styles.title}</h3>}
       {view && <StylePicker handle={handle} mine={view.mine} onWear={(mine) => setView((v) => v && { ...v, mine })} />}
       <h3>{w.week}</h3>

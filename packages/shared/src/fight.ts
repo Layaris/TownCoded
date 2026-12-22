@@ -2,6 +2,7 @@ import { Combat, believable, fighter, rested, rocksOf, type BlowEvent, type Figh
 import { landOf } from './ground.js';
 import { RULES } from './rules.js';
 import { type StrollStep } from './stroll.js';
+import { type PracticeLevel } from './sparring.js';
 import { type FightGrowth } from './styles.js';
 
 /**
@@ -77,7 +78,7 @@ export class Fight {
   constructor(
     readonly id: number,
     readonly island: number,
-    private readonly rings: number,
+    readonly rings: number,
     a: FighterInfo,
     b: FighterInfo,
     now: number,
@@ -248,7 +249,17 @@ export interface FightRow {
   wins: number;
   losses: number;
 }
+/** Practice with the tengu master, as this player finds it. */
+export interface PracticeView {
+  /** The challenge of today, once it is over. */
+  today: { level: PracticeLevel; won: boolean } | null;
+  /** The hardest level ever won. */
+  best: PracticeLevel | null;
+  /** When the next one can start. */
+  nextAt: number;
+}
 export interface FightBoard {
+  practice: PracticeView;
   board: FightRow[];
   me: FightRow | null;
   /** This player's experience and style. */

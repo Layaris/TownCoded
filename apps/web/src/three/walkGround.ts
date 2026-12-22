@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FALLS, RULES, anglingSpot, baitStall, landOf, polar, ringSolids, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
+import { DOJO, FALLS, GRAVITY, RULES, anglingSpot, baitStall, landOf, polar, ringSolids, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
 import { FAIR_Z, MEMORY_STONE, RINGS, WORK_PLACES, plotToWorld, ringSpot, stableLocal, treeSpots, workPlace } from './layout';
 import type { Walk } from './walkers';
 import { restDoors, usableDoors, type Seat } from './places';
@@ -23,6 +23,8 @@ const HOME_H = [1.7, 2.4, 2.6, 3.4, 9];
 export function solidsOf(world: WorldSnapshot): Solid[] {
   const { island } = world;
   const out: Solid[] = [{ x: 0, z: 0, r: 1.05, h: 7 }, { ...MEMORY_STONE, r: 0.6 }];
+  // The weapon rack behind the tengu master.
+  if (hasMaster(world)) for (const k of [-0.55, 0.55]) out.push({ x: DOJO.x + Math.sin(DOJO.ry) * -1.36, z: DOJO.z + k, r: 0.42 });
   if (island.fair) out.push({ x: 0, z: FAIR_Z, r: 1.15, h: 2.5 });
   for (const p of world.plots) {
     const at = plotToWorld(p.slot, 0, -1.1);
@@ -43,6 +45,9 @@ export function solidsOf(world: WorldSnapshot): Solid[] {
   for (const t of treeSpots(`isle-${island.id}`)) out.push({ x: t.x, z: t.z, r: 0.32 });
   return out;
 }
+
+/** The trial island has no server to fight with, so no master either. */
+export const hasMaster = (world: WorldSnapshot) => !world.agents[0]?.ownerTag?.startsWith('trial');
 
 /** The bait stall, on the bank of the great waterfall: it looks at whoever comes to fish. */
 export function stallSpot(world: WorldSnapshot): { x: number; z: number; ry: number } {
@@ -65,7 +70,7 @@ export const landUnder = (world: WorldSnapshot) => landOf(world.island.id, world
 /** Places that open something when the spirit stands near them. */
 export interface Door {
   id: string;
-  kind: 'home' | 'games' | 'fish' | 'omikuji' | 'garden' | 'stable' | 'sit' | 'use' | 'cast';
+  kind: 'home' | 'games' | 'fish' | 'omikuji' | 'garden' | 'stable' | 'master' | 'sit' | 'use' | 'cast';
   /** Whose home it is. */
   handle?: string;
   x: number;
@@ -87,6 +92,7 @@ export const bedOf = (slot: number) => plotToWorld(slot, 1.5, 1.6);
 export function doorsOf(world: WorldSnapshot, me?: string): Door[] {
   const rod = anglingSpot(world.island.id, world.island.rings ?? 0).stand;
   const doors: Door[] = [{ id: 'fish', kind: 'fish', ...SHORE, r: 1.7 }, { id: 'omikuji', kind: 'omikuji', x: 0, z: 0, r: 2.1 }];
+  if (hasMaster(world)) doors.push({ id: 'master', kind: 'master', x: DOJO.x, z: DOJO.z, r: 1.9 });
   doors.push({ id: 'cast', kind: 'cast', x: rod.x, z: rod.z, r: RULES.angling.reach });
   for (const p of world.plots) {
     const who = world.agents.find((a) => a.ownerTag === p.ownerTag && a.status !== 'visitor');
@@ -181,7 +187,6 @@ export function startOf(gates: Gate[], solids: Solid[]): { x: number; z: number;
 }
 
 export const RADIUS = 0.34;
-const GRAVITY = 17;
 const JUMP = 6.6;
 /** Where a fall ends: the spirit comes back on the island. */
 const ABYSS = -16;

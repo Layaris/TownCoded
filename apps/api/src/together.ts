@@ -53,6 +53,11 @@ export class Together {
     else this.walkers.set(who.owner, { who, ...spot, five: 0, ask: null, uses: { from: 0, n: 0 } });
     if (this.rides.size && (who.home || this.doors.busy(who.owner))) this.drop(who.owner);
   }
+  /** Where a walking player was last seen. */
+  spotOf(ownerId: number): { x: number; z: number } | null {
+    const w = this.walkers.get(ownerId);
+    return w ? { x: w.x, z: w.z } : null;
+  }
   away(ownerId: number): void {
     this.drop(ownerId);
     this.walkers.delete(ownerId);

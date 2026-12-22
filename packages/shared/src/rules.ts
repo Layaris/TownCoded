@@ -113,6 +113,21 @@ export const RULES = {
     countedPerDay: 3, keepWeeks: 6, board: 10,
     /** Experience of a counted duel (whoever leaves takes none), and what each level needs. A level brings a style. */
     growth: { win: 30, lose: 15, levels: [0, 40, 160, 400, 800] },
+    /**
+     * The tengu master, for practice alone: one challenge a day. Winning gives island tokens (outside the cap of the games)
+     * and experience, more on the harder levels; losing gives only `lose` experience. He hits as hard as everyone, the level
+     * changes how well he fights: how long he takes to notice a move (`react`, ms) and to attack again (`rest`, ms), how
+     * often he guards, slides away, punishes a mistake and avoids the edge (0-1), blows in a row, share of the walking speed.
+     */
+    practice: {
+      lose: 5,
+      levels: {
+        easy: { tokens: 4, xp: 10, react: [600, 900], rest: [1900, 3100], guard: 0.1, dodge: 0.1, punish: 0.06, care: 0.4, combo: 2, pace: 0.58 },
+        medium: { tokens: 8, xp: 15, react: [360, 560], rest: [850, 1500], guard: 0.38, dodge: 0.4, punish: 0.35, care: 0.7, combo: 3, pace: 0.8 },
+        hard: { tokens: 14, xp: 22, react: [250, 380], rest: [420, 900], guard: 0.62, dodge: 0.7, punish: 0.65, care: 0.9, combo: 3, pace: 0.92 },
+        legend: { tokens: 22, xp: 30, react: [170, 250], rest: [160, 480], guard: 0.84, dodge: 0.92, punish: 0.92, care: 1, combo: 3, pace: 1 },
+      },
+    },
   },
   /**
    * The games played on foot on the island: tag, hide and seek, king of the hill and the ghost, plus what spirits throw

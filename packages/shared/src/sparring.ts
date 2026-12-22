@@ -1,0 +1,330 @@
+import { rocksOf, type FightMove, type FighterInfo } from './combat.js';
+import { other, type Fight, type FightEvent, type Side } from './fight.js';
+import { landOf, polar } from './ground.js';
+import { RULES } from './rules.js';
+import { GRAVITY, STROLL_MOVE, type StrollStep } from './stroll.js';
+import { type FightStyle } from './styles.js';
+
+/**
+ * The tengu master: the opponent moved by the game in a practice duel. He plays with the same buttons as a person, inside
+ * the same `Fight`: he sees a move only after his reaction time, walks, is pushed and falls like everybody. Pure: it is
+ * given the clock and the dice, so tests can replay a duel.
+ */
+
+export const PRACTICE_LEVELS = ['easy', 'medium', 'hard', 'legend'] as const;
+export type PracticeLevel = (typeof PRACTICE_LEVELS)[number];
+export const practiceLevel = (id: unknown): PracticeLevel | null => PRACTICE_LEVELS.find((l) => l === id) ?? null;
+
+/** The mat where the master waits: between two plots, at the edge of the square. */
+export const DOJO = polar(180, 7.6);
+
+/** No spirit has a handle like this, so the master of a duel is never taken for a player. */
+const MASTER = '~tengu-';
+export const isMaster = (handle: string) => handle.startsWith(MASTER);
+
+/** Weapon and special of each level: looks only. */
+const DRESS: Record<PracticeLevel, { style: FightStyle; aura: string | null }> = {
+  easy: { style: 'bokken', aura: null },
+  medium: { style: 'fan', aura: 'aura_petals' },
+  hard: { style: 'spear', aura: 'aura_azure' },
+  legend: { style: 'beads', aura: 'aura_crimson' },
+};
+export const masterOf = (level: PracticeLevel, id: number): FighterInfo => ({ handle: `${MASTER}${id}`, name: 'Tengu', ...DRESS[level] });
+
+const EDGE = 0.55;
+const RADIUS = 0.34;
+/** Directions he considers at each step. */
+const WAYS = Array.from({ length: 16 }, (_, i) => ({ x: Math.cos((i * Math.PI) / 8), z: Math.sin((i * Math.PI) / 8) }));
+
+type Skill = Omit<(typeof RULES.fight.practice.levels)[PracticeLevel], 'tokens' | 'xp'>;
+interface Plan {
+  at: number;
+  do: () => void;
+}
+
+export class Sparring {
+  private x = 0;
+  private y = 0;
+  private z = 0;
+  private vx = 0;
+  private vy = 0;
+  private vz = 0;
+  private yaw = 0;
+  /** Thrown by a blow until then: no steering. */
+  private hurt = 0;
+  private slide = 0;
+  private slideAgain = 0;
+  private side: 1 | -1 = 1;
+  private turnAt = 0;
+  /** Not before this he starts an attack. */
+  private attackAt = 0;
+  private combo = 0;
+  /** Until when he comes close to strike. */
+  private hunt = 0;
+  private strikeAt = 0;
+  /** Until when he keeps out of reach of a charged blow. */
+  private wary = 0;
+  /** His hands are slower than the rules allow. */
+  private handsAt = 0;
+  private plans: Plan[] = [];
+  private last: number;
+  private sent = 0;
+  private round = 0;
+  /** The other one has the guard up, as far as he has noticed. */
+  private shut = false;
+  private readonly skill: Skill;
+  private readonly land: (x: number, z: number) => boolean;
+  private readonly solids: { x: number; z: number; r: number }[];
+
+  constructor(private readonly fight: Fight, private readonly me: Side, level: PracticeLevel, now: number, private readonly random: () => number = Math.random) {
+    this.skill = RULES.fight.practice.levels[level];
+    this.land = landOf(fight.island, fight.rings);
+    this.solids = rocksOf(fight.island);
+    this.last = now;
+  }
+
+  private get self() {
+    return this.fight.who[this.me];
+  }
+  private get foe() {
+    return this.fight.who[other(this.me)];
+  }
+  private luck = (k: number) => this.random() < k;
+  private between = ([a, b]: readonly [number, number] | readonly number[]) => a! + (b! - a!) * this.random();
+  private later(ms: number, what: () => void, now: number) {
+    this.plans.push({ at: now + ms, do: what });
+  }
+
+  /** Everything the duel says. Blows on him count at once; what the other one does is noticed a moment later. */
+  hear(e: FightEvent, now: number): void {
+    const F = RULES.fight, k = this.skill;
+    if (e.k === 'end') this.plans = [];
+    else if (e.k === 'warp' && e.who === this.me) [this.x, this.y, this.z, this.vx, this.vz] = [e.x, 0, e.z, 0, 0];
+    else if (e.k === 'hit' && e.who === this.me) {
+      if (e.push[0] || e.push[1]) [this.vx, this.vz] = [e.push[0], e.push[1]];
+      if (e.push[2] && this.y > -0.5) this.vy = e.push[2];
+      if (e.stun && e.how !== 'parry' && e.how !== 'dodge') {
+        this.hurt = now + (e.how === 'hit' || e.push[0] || e.push[1] ? e.stun : 0);
+        if (e.how === 'hit') this.slide = this.combo = this.strikeAt = 0;
+      }
+      // After a blow he comes back, sooner or later.
+      if (e.how === 'hit') this.attackAt = Math.max(this.attackAt, now + e.stun + this.between(k.rest) * 0.4);
+      if (e.how === 'hit' && e.blow === 'fast' && this.luck(k.guard)) this.later(e.stun + 20, () => this.shield(this.last), now);
+      if (e.how === 'parry' && this.luck(k.punish)) this.later(this.between(k.react) * 0.6, () => this.punish(this.last), now);
+      if (e.how === 'dodge' && this.luck(k.punish)) this.later(this.between(k.react), () => this.punish(this.last), now);
+    } else if (e.k === 'miss' && e.who !== this.me) {
+      if (this.luck(k.punish)) this.later(this.between(k.react), () => this.punish(this.last), now);
+    } else if (e.k === 'move' && e.who !== this.me) {
+      const seen = this.between(k.react);
+      if (e.m === 'guard') this.later(seen, () => (this.shut = true), now);
+      else if (e.m === 'drop') this.later(seen, () => (this.shut = false), now);
+      else {
+        this.shut = false;
+        if (e.m === 'fast' && this.luck(k.guard)) this.later(seen, () => this.far() < 3.2 && this.shield(this.last), now);
+        else if (e.m === 'charge') this.later(seen, () => this.answerCharge(this.last), now);
+        else if (e.m === 'special') {
+          // The slide keeps him safe only for a moment: he waits for the right one.
+          const wait = Math.max(seen, F.special.windup - this.between([90, F.dodgeMs - 60]));
+          if (this.luck(k.dodge)) this.later(wait, () => this.far() < F.special.reach + 1.5 && (this.dash(this.last) || this.shield(this.last)), now);
+          else if (this.luck(k.guard)) this.later(seen, () => this.shield(this.last), now);
+        }
+      }
+    }
+  }
+
+  private far = () => Math.hypot(this.foe.x - this.x, this.foe.z - this.z);
+  private free = (now: number) => now >= this.self.stunned && now >= this.self.busy && now >= this.hurt && !this.slide;
+  private press(move: FightMove, now: number) {
+    this.fight.act(this.me, move, now);
+  }
+  private shield(now: number) {
+    if (!this.free(now) || this.self.guard != null) return;
+    this.combo = this.strikeAt = 0;
+    this.press('guard', now);
+    if (this.self.guard == null) return;
+    const up = this.self.guard;
+    this.later(this.between([450, 1000]), () => this.self.guard === up && this.press('drop', this.last), now);
+    // Then it is his turn.
+    this.attackAt = Math.min(this.attackAt, now + 1100);
+  }
+  /** A charged blow is coming: hit first, get out of reach, or slide away. */
+  private answerCharge(now: number) {
+    if (this.foe.charge == null || !this.free(now)) return;
+    const far = this.far();
+    if (far < RULES.fight.fast.reach && this.luck(this.skill.punish)) return this.begin(now, 1);
+    this.combo = 0;
+    if (this.luck(this.skill.dodge)) this.wary = now + 1300;
+    if (far < 3.4 && this.luck(this.skill.dodge * 0.7)) this.later(this.between([120, 420]), () => this.dash(this.last), now);
+    else this.attackAt = Math.max(this.attackAt, now + 700);
+  }
+  /** The other one is open: a charged blow if there is time, quick ones otherwise. */
+  private punish(now: number) {
+    if (!this.free(now) || this.far() > 4.5) return;
+    if (this.self.ki >= RULES.fight.ki && this.foe.stunned - now > 300) return this.press('special', now);
+    if (this.foe.stunned - now > 520) return this.wind(now, this.foe.stunned - now - 150);
+    this.begin(now, this.skill.combo);
+  }
+  private begin(now: number, blows: number) {
+    this.combo = blows;
+    this.hunt = now + 1600;
+  }
+  /** Starts a charged blow, to let go after `ms`. */
+  private wind(now: number, ms: number) {
+    this.press('charge', now);
+    if (this.self.charge == null) return;
+    this.strikeAt = now + Math.max(RULES.fight.strike.holdMs + 40, ms);
+    this.hunt = this.strikeAt + 600;
+  }
+
+  /** Slides to where there is ground: sideways or away. */
+  private dash(now: number): boolean {
+    if (!this.free(now) || now < this.slideAgain || this.y !== 0) return false;
+    const { speed, seconds, cooldown } = RULES.stroll.slide;
+    const long = RULES.stroll.speed * seconds * (1 + (speed - 1) / 2) + 0.6;
+    const away = { x: (this.x - this.foe.x) / (this.far() || 1), z: (this.z - this.foe.z) / (this.far() || 1) };
+    const ways = WAYS.filter((w) => [0.25, 0.5, 0.75, 1].every((k) => this.open(this.x + w.x * long * k, this.z + w.z * long * k)))
+      .map((w) => ({ w, k: w.x * away.x + w.z * away.z + this.random() * 0.9 }))
+      .sort((a, b) => b.k - a.k);
+    if (!ways[0]) return false;
+    this.yaw = Math.atan2(ways[0].w.x, ways[0].w.z);
+    this.slide = seconds;
+    this.slideAgain = now + cooldown * 1000;
+    this.combo = this.strikeAt = 0;
+    this.press('dodge', now);
+    return true;
+  }
+  /** Ground with nothing on it, and a little more ground around. */
+  private open(x: number, z: number): boolean {
+    const far = Math.hypot(x, z) || 1;
+    return this.land(x + (x / far) * EDGE, z + (z / far) * EDGE) && this.solids.every((s) => Math.hypot(s.x - x, s.z - z) > s.r + RADIUS + 0.1);
+  }
+
+  /** Lets time pass. Returns a position when there is one to show. */
+  tick(now: number): StrollStep | null {
+    const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
+    this.last = now;
+    const { phase, round } = this.fight;
+    if (phase === 'over') return null;
+    if (phase === 'ready' && this.round !== round) {
+      // A new round: back to the place the duel has given him.
+      this.round = round;
+      const { x, z } = this.self;
+      Object.assign(this, { x, z, y: 0, vx: 0, vy: 0, vz: 0, hurt: 0, slide: 0, slideAgain: 0, combo: 0, strikeAt: 0, hunt: 0, wary: 0, handsAt: 0, shut: false, plans: [] });
+      this.attackAt = now + RULES.fight.readyMs + this.between(this.skill.rest) * 0.6;
+    }
+    if (phase === 'go') {
+      for (let i; (i = this.plans.findIndex((p) => p.at <= now)) >= 0; ) this.plans.splice(i, 1)[0]!.do();
+      this.decide(now);
+    }
+    this.move(now, dt, phase === 'go');
+    if (now - this.sent < RULES.fight.sendMs) return null;
+    this.sent = now;
+    const at: StrollStep = [Math.round(this.x * 100), Math.round(this.z * 100), Math.round(this.y * 100), Math.round(this.yaw * 100), ...(this.slide ? [STROLL_MOVE.slide] : [])] as StrollStep;
+    this.fight.step(this.me, at, now);
+    return at;
+  }
+
+  private decide(now: number) {
+    const F = RULES.fight, k = this.skill, me = this.self;
+    const far = this.far();
+    if (me.charge != null) {
+      // Lets go when the other one is there, or when he has waited enough.
+      if (now >= this.strikeAt && (far < F.strike.reach - 0.2 || now > this.strikeAt + 700)) {
+        this.press('strike', now);
+        this.strikeAt = 0;
+        this.rest(now);
+      }
+      return;
+    }
+    if (!this.free(now) || me.guard != null) return;
+    if (this.combo > 0) {
+      if (now > this.hunt) return this.rest(now);
+      if (far > F.fast.reach - 0.25 || now < this.handsAt) return;
+      // Knocking on a raised guard is a waste: better a blow that breaks it.
+      if (this.shut && this.luck(k.punish * 0.5)) {
+        this.combo = 0;
+        return this.wind(now, this.between([460, 760]));
+      }
+      this.press('fast', now);
+      this.combo--;
+      // Every hand is a little uneven, the untrained ones more.
+      this.handsAt = me.busy + this.random() * k.react[0]! * 0.35;
+      if (!this.combo) this.rest(now);
+      return;
+    }
+    if (now < this.attackAt) return;
+    if (me.ki >= F.ki && far < F.special.reach - 1.2 && this.luck(0.5)) {
+      this.press('special', now);
+      return this.rest(now);
+    }
+    if (this.luck(0.28) && far < 5) return this.wind(now, this.between([F.strike.holdMs + 60, F.strike.fullMs]));
+    this.begin(now, 1 + Math.floor(this.random() * k.combo + 0.35 * (k.combo - 1)));
+  }
+  private rest(now: number) {
+    this.combo = 0;
+    this.attackAt = now + this.between(this.skill.rest);
+  }
+
+  private move(now: number, dt: number, go: boolean) {
+    const F = RULES.fight, k = this.skill;
+    const hurt = now < this.hurt;
+    const flying = this.y > 0 || this.vy > 0 || this.y < 0;
+    let wish = { x: 0, z: 0 };
+    if (go && !hurt && !flying && !this.slide && now >= this.self.stunned) wish = this.steer(now);
+    const pace = RULES.stroll.speed * k.pace * (this.self.guard != null ? F.slowGuard : this.self.charge != null ? F.slowCharge : now < this.self.busy ? 0.6 : 1);
+    if (this.slide && !hurt) {
+      const { speed, seconds } = RULES.stroll.slide;
+      const dash = RULES.stroll.speed * (1 + (speed - 1) * (this.slide / seconds));
+      [this.vx, this.vz] = [Math.sin(this.yaw) * dash, Math.cos(this.yaw) * dash];
+      this.slide = Math.max(0, this.slide - dt);
+    } else {
+      this.slide = 0;
+      const grip = Math.min(1, dt * (hurt ? F.drag : flying ? 5 : 14));
+      this.vx += (wish.x * pace - this.vx) * grip;
+      this.vz += (wish.z * pace - this.vz) * grip;
+    }
+    this.x += this.vx * dt;
+    this.z += this.vz * dt;
+    if (this.y > -0.5)
+      for (const s of this.solids) {
+        const d = Math.hypot(this.x - s.x, this.z - s.z), gap = s.r + RADIUS;
+        if (d >= gap || d < 0.001) continue;
+        [this.x, this.z] = [s.x + ((this.x - s.x) / d) * gap, s.z + ((this.z - s.z) / d) * gap];
+      }
+    const ground = this.land(this.x, this.z);
+    if (this.y || this.vy > 0 || !ground) {
+      const before = this.y;
+      this.vy -= GRAVITY * dt;
+      this.y = Math.max(-20, this.y + this.vy * dt);
+      if (ground && before >= -0.05 && this.y <= 0) this.y = this.vy = 0;
+    }
+    if (!this.slide && this.far() > 0.05) this.yaw = Math.atan2(this.foe.x - this.x, this.foe.z - this.z);
+  }
+
+  /** Where to walk: close when he attacks, around the other one when he waits, never off the edge. */
+  private steer(now: number): { x: number; z: number } {
+    const far = this.far() || 0.01;
+    const to = { x: (this.foe.x - this.x) / far, z: (this.foe.z - this.z) / far };
+    if (now > this.turnAt) {
+      this.turnAt = now + 900 + this.random() * 1800;
+      if (this.luck(0.5)) this.side = this.side === 1 ? -1 : 1;
+    }
+    const attack = this.combo > 0 || this.self.charge != null;
+    const want = attack ? 1.45 : now < this.wary ? 4.6 : 3.3;
+    const pull = Math.max(-1, Math.min(1, (far - want) * 1.4));
+    if (attack && Math.abs(far - want) < 0.25) return { x: 0, z: 0 };
+    const aim = { x: to.x * pull - to.z * this.side * (attack ? 0 : 0.55), z: to.z * pull + to.x * this.side * (attack ? 0 : 0.55) };
+    let best = { x: 0, z: 0 };
+    let most = 0;
+    // The nearer the shore, the more he wants to be on the inner side of the other one.
+    const out = Math.hypot(this.x, this.z) || 1;
+    const shore = [1.6, 3, 4.4].filter((d) => !this.land(this.x * (1 + d / out), this.z * (1 + d / out))).length / 3;
+    for (const w of WAYS) {
+      if (!this.open(this.x + w.x * 0.7, this.z + w.z * 0.7)) continue;
+      const k = w.x * aim.x + w.z * aim.z - shore * this.skill.care * 1.3 * ((w.x * this.x + w.z * this.z) / out);
+      if (k > most) [best, most] = [w, k];
+    }
+    const long = Math.min(1, most * 1.6);
+    return { x: best.x * long, z: best.z * long };
+  }
+}

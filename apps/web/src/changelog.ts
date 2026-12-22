@@ -35,6 +35,26 @@ export const CHANGELOG: readonly Release[] = [
     },
   },
   {
+    id: '2026-12-22-maestro-tengu',
+    date: '2026-12-22',
+    en: {
+      title: 'Train with the Tengu Master',
+      items: [
+        'A tengu now lives on a straw mat at the edge of the square. Walk up to him, or open “Duel” while walking, and challenge him: no other player needed.',
+        `Four levels: Easy, Medium, Hard and Legend. He hits as hard as you do, he only gets quicker and smarter. Beat him for ${RULES.fight.practice.levels.easy.tokens}, ${RULES.fight.practice.levels.medium.tokens}, ${RULES.fight.practice.levels.hard.tokens} or ${RULES.fight.practice.levels.legend.tokens} island tokens, on top of the daily limit, and duel experience.`,
+        'One challenge a day. It does not count for the weekly ranking, so try whatever you like.',
+      ],
+    },
+    it: {
+      title: 'Allenati con il Maestro Tengu',
+      items: [
+        'Su un tappeto di paglia al bordo della piazza ora vive un tengu. Avvicinati, oppure apri “Duello” mentre cammini, e sfidalo: non serve un altro giocatore.',
+        `Quattro difficoltà: Facile, Medio, Difficile e Leggenda. Colpisce forte quanto te, diventa solo più veloce e più furbo. Se lo batti vinci ${RULES.fight.practice.levels.easy.tokens}, ${RULES.fight.practice.levels.medium.tokens}, ${RULES.fight.practice.levels.hard.tokens} o ${RULES.fight.practice.levels.legend.tokens} gettoni dell’isola, oltre il limite del giorno, ed esperienza nei duelli.`,
+        'Una sfida al giorno. Non conta per la classifica della settimana, quindi prova quello che vuoi.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-rampino-e-bomba',
     date: '2026-12-22',
     en: {
