@@ -2,6 +2,7 @@
 import { expect, it } from 'vitest';
 import { ITEMS, RULES, lapCourse, validLap, type WorldSnapshot } from '@towncoded/shared';
 import { SPECIALS } from '../src/three/fightStyles';
+import { restDoors, usableDoors } from '../src/three/places';
 import { stick } from '../src/components/gamepad';
 import { RADIUS, VIEW, advance, landUnder, newSteering, solidsOf, startOf, shove, startSlide, type Body, type Solid, zoomView } from '../src/three/walkGround';
 
@@ -195,6 +196,31 @@ it('the walk starts far from the spirit and the zoom stays in its limits', () =>
   expect(s.distance).toBe(VIEW.min);
   for (let i = 0; i < 40; i++) zoomView(s, 1.25);
   expect(s.distance).toBe(VIEW.max);
+});
+
+it('every seat is on the island and its place can be reached on foot', () => {
+  for (const id of [1, 2, 3, 4, 5, 6]) {
+    const w = world(id), land = landUnder(w), solids = solidsOf(w);
+    const doors = restDoors(w);
+    expect(doors.map((d) => d.id)).toEqual(['bench-0', 'bench-1', 'brink-2', 'brink-3', 'onsen']);
+    for (const d of doors) {
+      for (const s of d.seats!) expect([id, d.id, land(s.x, s.z)]).toEqual([id, d.id, true]);
+      let reach = false;
+      for (let a = 0; a < 6.3; a += 0.2)
+        for (let r = 0.1; r < d.r; r += 0.15) {
+          const x = d.x + Math.sin(a) * r, z = d.z + Math.cos(a) * r;
+          reach ||= land(x, z) && solids.every((s) => Math.hypot(s.x - x, s.z - z) > s.r + RADIUS);
+        }
+      expect([id, d.id, reach]).toEqual([id, d.id, true]);
+    }
+  }
+});
+
+it('only decorations that do something can be used, shiny ones too, never the ones on the islet', () => {
+  const w = world(1);
+  (w.plots[2] as { decor: unknown }).decor = [{ item: 'taiko_drum', spot: 1 }, { item: 'shiny_wind_chime', spot: 0 }, { item: 'stone_lantern', spot: 2 }, { item: 'koi_pond', spot: RULES.islet.firstSpot }];
+  const doors = usableDoors({ ...w, plots: [w.plots[2]!] } as WorldSnapshot);
+  expect(doors.map((d) => d.use)).toEqual([{ what: 'taiko_drum', slot: 2, spot: 1 }, { what: 'wind_chime', slot: 2, spot: 0 }]);
 });
 
 it('a joypad stick rests in the middle and pushes to the full, never beyond', () => {

@@ -10,9 +10,9 @@ export abstract class EngineStroll extends EngineStudio {
   protected abstract mainSpirit(ownerId: number): AgentRow | undefined;
   protected abstract islandOfAgent(agent: AgentRow): number;
 
-  walker(ownerId: number): { handle: string; island: number } | null {
+  walker(ownerId: number): { handle: string; name: string; island: number } | null {
     const a = this.mainSpirit(ownerId);
-    return a ? { handle: a.handle, island: this.islandOfAgent(a) } : null;
+    return a ? { handle: a.handle, name: a.name, island: this.islandOfAgent(a) } : null;
   }
 
   private laps(day: string, island: number, limit: number): Lap[] {

@@ -31,4 +31,5 @@ export * from './styles.js';
 export * from './combat.js';
 export * from './fight.js';
 export * from './playground.js';
+export * from './together.js';
 export * from './path.js';

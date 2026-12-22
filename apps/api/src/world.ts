@@ -4,6 +4,7 @@ import { Engine, GameError } from './engine/engine.js';
 import type { Env } from './env.js';
 import { FightHall } from './fights.js';
 import { Playground } from './playground.js';
+import { Together } from './together.js';
 import { RateLimiter } from './ratelimit.js';
 import { envVapid, makeVapidKeys, sendPing, type VapidKeys } from './push.js';
 
@@ -24,6 +25,7 @@ export interface CallResult {
 /** What a walking socket carries: who it moves. */
 interface Walker {
   handle: string;
+  name: string;
   island: number;
   owner: number;
 }
@@ -70,6 +72,13 @@ export class World extends DurableObject<Env> {
     walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some((ws) => ws.deserializeAttachment() != null),
     fighting: (o) => this.fights.fighting(o),
     done: (kind, players) => this.engine.isleDone(kind, players),
+  });
+  private readonly together = new Together({
+    now: () => Date.now(),
+    toOwner: (o, m) => this.send(`o:${o}`, JSON.stringify(m)),
+    toIsland: (i, m) => this.send(`i:${i}`, JSON.stringify(m)),
+    busy: (o) => this.fights.fighting(o) || this.ground.playing(o),
+    clapped: (a, b) => void (this.engine.highFive(a, b) && this.ctx.waitUntil(this.scheduleBroadcast())),
   });
   /** When the secret times of the games are looked at next. Unknown after a restart. */
   private isleNext: number | null | undefined;
@@ -197,7 +206,7 @@ export class World extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server, [`i:${island}`, ipTag]);
     server.send(first.json);
     server.send(JSON.stringify({ type: 'presence', online: this.onlineOwners().length }));
-    for (const f of [...this.fights.current(island), ...this.ground.current(island)]) server.send(JSON.stringify(f));
+    for (const f of [...this.fights.current(island), ...this.ground.current(island), ...this.together.current(island)]) server.send(JSON.stringify(f));
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -264,7 +273,18 @@ export class World extends DurableObject<Env> {
     this.fights.arrive(ownerId);
     const me = this.engine.contender(ownerId);
     if (me && !this.fights.fighting(ownerId)) this.ground.arrive(me);
+    this.friendHere({ ...who, owner: ownerId });
     return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+
+  /** "They are here now": told to the friends of whoever starts walking, on the page if it is open. */
+  private friendHere(who: Walker): void {
+    const friends = this.together.greet(who, () => this.engine.friendsOf(who.owner, who.island));
+    if (!friends.length) return;
+    const online = new Set(this.onlineOwners());
+    for (const o of friends) if (online.has(o)) this.send(`o:${o}`, JSON.stringify({ type: 'friend_here', handle: who.handle, name: who.name, island: who.island }));
+    this.engine.noticeFriend(friends.filter((o) => !online.has(o)), who);
+    this.ctx.waitUntil(this.scheduleBroadcast());
   }
 
   private readonly steps = new WeakMap<WebSocket, { from: number; n: number }>();
@@ -278,7 +298,9 @@ export class World extends DurableObject<Env> {
       if (!count || now - count.from >= 1000) this.steps.set(ws, (count = { from: now, n: 0 }));
       if (++count.n > (this.fights.fighting(who.owner) || this.ground.swift(who.owner) ? RULES.fight : RULES.stroll).stepsPerSecond) return;
       if (!this.fights.step(who.owner, step) || !this.ground.step(who.owner, step, () => this.engine.contender(who.owner))) return;
+      this.together.step(who, step);
     } else {
+      this.together.away(who.owner);
       this.fights.away(who.owner);
       this.ground.away(who.owner);
     }
@@ -332,6 +354,7 @@ export class World extends DurableObject<Env> {
         const who = ws.deserializeAttachment() as Walker | null;
         // A few presses a second are a player; more is a script.
         if (who && this.limits.allow(`fight:${who.owner}`, 24, 1000)) {
+          if (this.together.hear(who, message)) return;
           if (this.fights.fighting(who.owner)) this.fights.hear(who.owner, message);
           else this.ground.hear(who.owner, message);
           this.runFights();
@@ -1051,8 +1074,10 @@ export class World extends DurableObject<Env> {
             return ok({ ok: true });
           case 'buy':
             return ok(e.tokenBuy(a, b.item));
+          case 'arcade':
+            return ok(e.arcade(a, b.slot, b.spot, b.score));
           default:
-            throw new GameError(400, 'bad_step', 'step must be view, start, join, begin, leave, no or buy.');
+            throw new GameError(400, 'bad_step', 'step must be view, start, join, begin, leave, no, buy or arcade.');
         }
       }
       case 'studio':

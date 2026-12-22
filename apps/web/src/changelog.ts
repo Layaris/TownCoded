@@ -15,6 +15,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-compagnia',
+    date: '2026-12-22',
+    en: {
+      title: 'The island in company',
+      items: [
+        'While walking press G (the hand on a phone): wave, bow, dance, sit on the grass, and high five with whoever is near.',
+        'Press T near a friend to climb on their shoulders. They can throw you, too.',
+        'Sit on the benches, on the edge by the waterfall and in the hot spring. Beat the taiko, ring the wind chime, feed the koi, and play the arcade cabinet for the best score of the day.',
+        'When a friend is walking on your island a card tells you, and one tap takes you beside them. A phone notice exists too: it is off until you turn it on.',
+      ],
+    },
+    it: {
+      title: 'L’isola in compagnia',
+      items: [
+        'Mentre cammini premi G (la mano sul telefono): saluta, inchinati, balla, siediti sull’erba e batti il cinque con chi hai vicino.',
+        'Premi T vicino a un amico per salirgli in spalla. Può anche lanciarti.',
+        'Siediti sulle panchine, sul bordo della cascata e nell’onsen. Suona il taiko e la campanella, dai da mangiare alle koi, e gioca al cabinato per il punteggio migliore del giorno.',
+        'Quando un amico cammina sulla tua isola te lo dice un riquadro, e con un tocco sei accanto a lui. C’è anche la notifica sul telefono: è spenta finché non la accendi.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-miei-spiriti',
     date: '2026-12-22',
     en: {

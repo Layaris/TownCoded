@@ -18,6 +18,8 @@ import { Weapon } from './Weapons';
 import { rise, shapeOf, useRole } from './playground';
 import { Disguise, HeadSign } from './PlaygroundFx';
 import { hatModel, isleMaterial } from './isleShapes';
+import { carriedBy, carrierOf, drawnAt, noteDrawn, poseOf } from './together';
+import { SHOULDERS, carryPose, ridePose, togetherPose } from './togetherPose';
 import { RANKS, familiarFor, familiarStage, type AgentView } from '@towncoded/shared';
 import { accessoryParts, characterArm, characterBody, characterLeg, familiarParts } from './models';
 import { V, glowMaterial } from './voxel';
@@ -109,7 +111,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
   const holdR = useRef<THREE.Group>(null);
   const style = useStyle(agent.handle) ?? 'fists';
   const isArmed = style !== 'fists';
-  const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, air: false, low: 0, lean: 0, sliding: false, hover: 0, spin: 0, aside: 1, flapping: false, gliding: false, nextWander: 0, phase: Math.random() * 10, init: false, fight: memory() });
+  const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, air: false, low: 0, lean: 0, sliding: false, hover: 0, spin: 0, aside: 1, flapping: false, gliding: false, nextWander: 0, phase: Math.random() * 10, init: false, fight: memory(), ride: new THREE.Vector3() });
 
   const look = agent.look;
   const paper = agent.level === 0;
@@ -159,7 +161,14 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     const still = !!preview && !walk;
     const loud = !walk || drive ? 0 : walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6;
     let height = 0;
-    if (walk) {
+    // On somebody's shoulders: drawn from where they are drawn.
+    const carrier = walk ? carrierOf(agent.handle) : null;
+    const under = carrier ? drawnAt(carrier) : null;
+    if (walk && under) {
+      s.pos.set(under.x - Math.sin(under.yaw) * 0.2, under.y + SHOULDERS, under.z - Math.cos(under.yaw) * 0.2);
+      height = s.pos.y;
+      g.rotation.y = under.yaw;
+    } else if (walk) {
       const far = Math.hypot(walk.x - s.pos.x, walk.z - s.pos.z);
       // In a duel the other one must be seen where it is, not where it was.
       const k = walk.local || far > 7 ? 1 : 1 - Math.exp(-dt * (seats.has(agent.handle) ? 15 : 9));
@@ -221,6 +230,8 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     const ground = preview || height < -0.3 ? 0 : rise(s.pos.x, s.pos.z);
     g.position.set(s.pos.x, height + ground + s.hover * (still ? 0.5 : HOVER), s.pos.z);
     const seat = walk && seats.get(agent.handle);
+    const rider = walk ? carriedBy(agent.handle) : null;
+    if (rider) noteDrawn(agent.handle, s.pos.x, g.position.y, s.pos.z, g.rotation.y);
     if (seat) Object.assign(seat, { x: s.pos.x, y: height + ground, z: s.pos.z, yaw: g.rotation.y });
     walking.current = moving;
     if (seats.size || s.aside < 1) {
@@ -242,6 +253,8 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     s.spin = Math.max(0, s.spin - dt / 0.45);
     b.rotation.y = s.spin * Math.PI * 2;
     const swing = moving && !riding ? Math.sin(s.stride) * 0.7 : 0;
+    legL.current.rotation.y = legR.current.rotation.y = armL.current.rotation.y = armR.current.rotation.y = 0;
+    legL.current.rotation.z = legR.current.rotation.z = 0;
     legL.current!.rotation.x = swing;
     legR.current!.rotation.x = -swing;
     armL.current.rotation.z = carrying ? .13 : 0;
@@ -342,6 +355,13 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         armR.current.rotation.x -= s.low * .5;
       }
     }
+    // Together with others: a gesture, a seat, somebody on the shoulders. Whoever walks off has already stopped.
+    const rig = { b, armL: armL.current, armR: armR.current, legL: legL.current, legR: legR.current };
+    const held = walk && !moving && !under ? poseOf(agent.handle) : null;
+    if (held) togetherPose(rig, held, performance.now() / 1000 - held.at, t);
+    else if (under) ridePose(rig, t, Math.hypot(under.x - s.ride.x, under.z - s.ride.z) > dt * 2);
+    if (rider && !held) carryPose(rig);
+    if (under) s.ride.set(under.x, 0, under.z);
     // A duel: the moves are drawn over the walk; a spirit blown off the island tumbles into the clouds.
     const act = walk && acts.get(agent.handle);
     if (seat && height < -0.6) {

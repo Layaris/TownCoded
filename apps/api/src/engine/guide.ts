@@ -21,7 +21,7 @@ interface GuideState {
   off?: boolean;
   last?: number;
   tips?: Record<string, [number, number]>;
-  tried?: { walk?: boolean; slide?: boolean };
+  tried?: { walk?: boolean; slide?: boolean; gest?: boolean };
   /** Tour steps that only the page can see (walking to a place). */
   reached?: string[];
 }
@@ -235,6 +235,8 @@ export abstract class EngineGuide extends EnginePath {
         return state.tried?.walk && !this.everFought(a.id) ? {} : null;
       case 'isle':
         return state.tried?.walk && !this.everPlayed(a.id) ? {} : null;
+      case 'gestures':
+        return state.tried?.walk && !state.tried.gest ? {} : null;
       case 'clan':
         return a.clan_id == null && this.get(`SELECT 1 FROM clans LIMIT 1`) ? {} : null;
       case 'wishlist':
@@ -255,7 +257,7 @@ export abstract class EngineGuide extends EnginePath {
         state.tips = { ...state.tips, [id]: [this.now(), (state.tips?.[id]?.[1] ?? 0) + 1] };
       } else if (step === 'off' || step === 'on') {
         state.off = step === 'off';
-      } else if (step === 'tried' && (value === 'walk' || value === 'slide')) {
+      } else if (step === 'tried' && (value === 'walk' || value === 'slide' || value === 'gest')) {
         state.tried = { ...state.tried, [value]: true };
       } else if (step === 'reached' && (value === 'moves' || value === 'home')) {
         state.reached = [...new Set([...(state.reached ?? []), value])];

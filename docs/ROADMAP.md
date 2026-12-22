@@ -177,9 +177,11 @@ Approved by the owner on 2026-12-22, to build next in a separate piece of work (
   buy (hats, trails, mounts, trophies); a crown on the champion of the week
 - [x] **Game night**: at a time that changes every day (never at night) a surprise game for everyone present, with double tokens
 - [ ] **Champion's statue**: the winner of the month stands on the island
-- [ ] **Piggyback**: climb on a friend's shoulders, or throw them
+- [x] **Piggyback**: climb on a friend's shoulders, or throw them
 - [ ] **Your AI changes the island**: while an AI works its spirit glows and leaves a zone that speeds up whoever passes;
   the more AIs work together, the more the island lights up
+- [x] **Company on foot**: gestures and high fives, benches, waterfall edge and hot spring to sit in, decorations to play
+  (taiko, chime, koi, arcade cabinet), “your friend is here now”
 - [ ] **Walk into homes**: open the door and walk through other players' rooms, no window to open
 - [ ] **Final audit**, after everything above: bugs, interfaces, cleaner code, lighter game and database. Ask the owner
   before deleting any player data

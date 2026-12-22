@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FightMessage, GameMessage, GhostMessage, SplatMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
+import type { FightMessage, GameMessage, GhostMessage, SplatMessage, TogetherMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
 import { api } from './api';
 import { forgetFights, hearFight } from './three/fights';
 import { forgetGame, hearGame, hearGhost, hearSplat, hearToss } from './three/playground';
+import { forgetTogether, hearTogether, setPose } from './three/together';
 import { forgetWalkers, hearWalker } from './three/walkers';
 
 export type LiveStatus = 'connecting' | 'live' | 'polling' | 'offline';
@@ -87,12 +88,16 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
         try {
           const msg = JSON.parse(e.data as string) as { type: string; data: WorldSnapshot; online?: number; handle?: string; at?: [number, number, number, number] | null };
           if (msg.type === 'snapshot') accept(msg.data);
-          else if (msg.type === 'walk' && msg.handle) hearWalker(msg.handle, msg.at ?? null);
+          else if (msg.type === 'walk' && msg.handle) {
+            hearWalker(msg.handle, msg.at ?? null);
+            if (!msg.at) setPose(msg.handle, null);
+          }
           else if (msg.type === 'fight') hearFight(msg as unknown as FightMessage);
           else if (msg.type === 'game') hearGame(msg as unknown as GameMessage);
           else if (msg.type === 'ghost') hearGhost(msg as unknown as GhostMessage);
           else if (msg.type === 'toss') hearToss(msg as unknown as TossMessage);
           else if (msg.type === 'splat') hearSplat(msg as unknown as SplatMessage);
+          else if (msg.type === 'pose' || msg.type === 'five' || msg.type === 'use' || msg.type === 'carry') hearTogether(msg as unknown as TogetherMessage);
           else if (msg.type === 'presence' && typeof msg.online === 'number') setOnline(msg.online);
         } catch {
           // ignore malformed frames
@@ -143,6 +148,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       clearInterval(sweep);
       forgetWalkers();
       forgetGame();
+      forgetTogether();
       forgetFights();
       document.removeEventListener('visibilitychange', onVisible);
       ws?.close();

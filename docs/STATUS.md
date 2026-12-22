@@ -8,6 +8,16 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **The island in company** (2026-12-22, owner's request, first group of "isola viva"). No migration. (1) `packages/shared/src/together.ts`:
+  poses, short words on the walking socket (`{"p":"bow"}`, `{"u":[slot,spot]}`, `{"c":"ask","to":"…"}`), numbers in `RULES.together`.
+  (2) Server: `apps/api/src/together.ts` (hall in memory: who is on whose shoulders, raised hands, who hears that a friend walks) and
+  `engine/company.ts` (high five = greeting once a day, friends of an island, arcade record of the day in `meta`). Notice `friend_here`
+  is **off by default**. (3) Web: `three/together.ts` (state), `togetherPose.ts` (joints), `places.ts` (seats and usable decorations as
+  doors of the walk), `company.ts` (body held while seated or carried), `TogetherFx.tsx` (effects), `components/Company.tsx`
+  (wheel on G, ride on T), `FriendHere.tsx` (in the first bundle: never import three there), `ArcadeGame.tsx`. A new usable
+  decoration goes in `USABLES`, with a move in `TOUCH`, an effect in `TogetherFx` and a label in `company.use`. Tests:
+  `compagnia.test.ts`, worker `api.test.ts`, `walk.test.ts`. Never tried yet by two real people.
+
 - **My spirits in five entries** (2026-12-22, the owner's choice). No migration. `/me` is a small header plus `SectionTabs`
   (`spirit`, `home`, `shop`, `today`, `ai`) and only the open section. The section is the hash (`useHash` in `router.ts`), so Back works:
   `PLACES` in `MePage.tsx` maps every hash, the old `#plot #inside #forge #play #shop` included; a new panel gets a line there.

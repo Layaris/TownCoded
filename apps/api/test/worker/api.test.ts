@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { HUMAN_ACTIONS } from '@towncoded/shared';
+import { HUMAN_ACTIONS, RULES } from '@towncoded/shared';
 
 const BASE = 'https://towncoded.test';
 
@@ -37,6 +37,16 @@ async function registerAndClaim(name: string, model = 'claude', cookie?: string)
   const setCookie = claim.headers.get('set-cookie');
   const session = cookie ?? setCookie!.split(';')[0]!;
   return { token: r.token, handle: r.handle, session, claim: (await claim.json()) as { recoveryCode: string | null; founderNo: number } };
+}
+
+/** Two spirits that must meet: never the last place of one island and the first of the next. */
+async function registerNeighbours(a: string, b: string, model?: string) {
+  const free = await runInDurableObject(env.WORLD.get(env.WORLD.idFromName('world')), async (_o, state) => {
+    const [last] = state.storage.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM plots GROUP BY island_id ORDER BY island_id DESC LIMIT 1`).toArray();
+    return RULES.plotsPerIsland - Number(last?.n ?? 0);
+  });
+  if (free === 1) await registerAndClaim(`${a} First`);
+  return [await registerAndClaim(a), await registerAndClaim(b, model)] as const;
 }
 
 describe('worker basics', () => {
@@ -273,6 +283,60 @@ describe('worker basics', () => {
     expect(view.here).toBeGreaterThanOrEqual(1);
     expect((await act(a, { step: 'buy', item: 'isle_frog' })).status).toBe(402);
     for (const s of [viewer, chatA, chatB, walkA, walkB]) s.ws.close();
+  });
+
+  it('company on foot: gestures, high fives, a ride on the shoulders, a friend who hears about it', async () => {
+    const [a, b] = await registerNeighbours('Walker One', 'Walker Two');
+    const open = async (path: string, headers: Record<string, string> = {}) => {
+      const res = await req(path, { headers: { upgrade: 'websocket', 'cf-connecting-ip': freshIp(), ...headers } });
+      const got: any[] = [];
+      res.webSocket!.accept();
+      res.webSocket!.addEventListener('message', (e) => got.push(JSON.parse(e.data as string)));
+      return { ws: res.webSocket!, got };
+    };
+    const act = (who: typeof a, body: object) => req('/api/v1/session/act', { method: 'POST', json: { handle: who.handle, ...body }, headers: { origin: BASE, cookie: who.session } });
+    const wait = (ms = 60) => new Promise((r) => setTimeout(r, ms));
+    const island = ((await (await req(`/api/v1/agents/${a.handle}`)).json()) as { agent?: { island?: number } }).agent?.island ?? 1;
+    expect((await req('/api/v1/session/follow', { method: 'POST', json: { handle: a.handle }, headers: { origin: BASE, cookie: b.session } })).ok).toBe(true);
+    const viewer = await open(`/api/v1/live?island=${island}`);
+    const chatA = await open('/api/v1/chat/live', { cookie: a.session });
+    const chatB = await open('/api/v1/chat/live', { cookie: b.session });
+    const walkA = await open('/api/v1/walk/live', { cookie: a.session });
+    walkA.ws.send('[0,800,0,0]');
+    await wait();
+    expect(chatB.got.find((m) => m.type === 'friend_here')).toMatchObject({ handle: a.handle, name: 'Walker One', island });
+    expect(chatA.got.some((m) => m.type === 'friend_here')).toBe(false);
+    const walkB = await open('/api/v1/walk/live', { cookie: b.session });
+    walkB.ws.send('[150,800,0,0]');
+    walkA.ws.send('{"p":"dance"}');
+    walkA.ws.send('{"p":"fly"}');
+    walkA.ws.send('{"u":[3,1]}');
+    walkA.ws.send('{"p":"five"}');
+    await wait();
+    walkB.ws.send('{"p":"five"}');
+    await wait();
+    const seen = (type: string) => viewer.got.filter((m) => m.type === type);
+    expect(seen('pose').map((m) => m.pose)).toEqual(['dance', 'five']);
+    expect(seen('use')).toEqual([{ type: 'use', handle: a.handle, at: [3, 1] }]);
+    expect(seen('five')).toEqual([{ type: 'five', who: [a.handle, b.handle] }]);
+    walkA.ws.send(`{"c":"ask","to":"${b.handle}"}`);
+    await wait();
+    expect(chatB.got.find((m) => m.type === 'carry_ask')).toMatchObject({ from: { handle: a.handle, name: 'Walker One' } });
+    walkB.ws.send('{"c":"yes"}');
+    await wait();
+    expect(seen('carry').at(-1)).toEqual({ type: 'carry', by: b.handle, who: a.handle, how: 'up' });
+    // Whoever opens the page now knows it too.
+    const late = await open(`/api/v1/live?island=${island}`);
+    await wait();
+    expect(late.got.find((m) => m.type === 'carry')).toMatchObject({ how: 'up', who: a.handle });
+    walkA.ws.send('{"c":"throw","a":0}');
+    await wait();
+    expect(seen('carry')).toHaveLength(1);
+    walkB.ws.send('{"c":"throw","a":157}');
+    await wait();
+    expect(seen('carry').at(-1)).toMatchObject({ how: 'throw', who: a.handle });
+    expect((await act(a, { action: 'isle', step: 'arcade', slot: 0, spot: 0 })).status).toBe(404);
+    for (const s of [viewer, late, chatA, chatB, walkA, walkB]) s.ws.close();
   });
 
   it('season path: shown with the activities of the human, collected on the site only, never by an agent', async () => {
@@ -741,8 +805,7 @@ it('saves a home aquarium through the owner session and exposes it to visitors',
 });
 
 it('commission between two workshops over the website, with withdrawal, and an aquarium a visitor sees after reload', async () => {
-  const smith = await registerAndClaim('Commission Smith');
-  const weaver = await registerAndClaim('Commission Weaver', 'gemini');
+  const [smith, weaver] = await registerNeighbours('Commission Smith', 'Commission Weaver', 'gemini');
   const act = (who: { session: string; handle: string }, json: Record<string, unknown>) =>
     req('/api/v1/session/act', { method: 'POST', headers: { cookie: who.session, origin: BASE }, json: { handle: who.handle, ...json } });
   const view = async (who: { session: string; handle: string }) =>

@@ -88,6 +88,18 @@ export const RULES = {
     ghosts: { perDay: 2, from: 10, to: 22.75, apart: 60, lateMs: [60_000, 5 * 60_000] },
   },
   /**
+   * Company on foot. A high five waits `fiveMs` for another hand within `fiveReach` tiles; the first of the day between two
+   * players is a greeting. A ride on the shoulders is asked within `carryReach`; `throw` in tiles a second (ahead, up).
+   * `friendPoints`: friendship from which "they are here now" is said, once every `hereRestMs` for each friend.
+   */
+  together: {
+    fiveMs: 8000, fiveReach: 2.8, fivePoints: 1,
+    carryReach: 3.4, carryAskMs: 15_000, carryPace: 0.92, throw: [8.5, 6.4], usesPerSecond: 8,
+    friendPoints: 5, hereRestMs: 30 * 60_000, noticeRestMs: 6 * 3_600_000,
+    /** The arcade cabinet of a garden: how long a game lasts, and the highest score that can be true. */
+    arcadeMs: 30_000, arcadeMax: 400,
+  },
+  /**
    * The season path: a prize every `every` active days (days with work of the AI or a daily mission done), twelve steps
    * in a season of 91 days, so a third of the days can be missed. `item`: the next item of that season (catalog `path`).
    * All the Ki of a season (with the capsules at their price) stay under one normal day of work.
@@ -983,9 +995,9 @@ export function workWeight(pinged: number, legacy: number): number {
  * push on). `ai_done` is the older "an AI finished a task" switch (owners.notify_tasks), the rest live in
  * owners.notify_prefs. Defaults keep what players had before (garden on) and leave the chattier ones off.
  */
-export const NOTICE_PREFS = ['ai_done', 'ai_stop', 'fish', 'garden', 'expedition', 'game_invites', 'games', 'game_night'] as const;
+export const NOTICE_PREFS = ['ai_done', 'ai_stop', 'fish', 'garden', 'expedition', 'game_invites', 'games', 'game_night', 'friend_here'] as const;
 export type NoticePref = (typeof NOTICE_PREFS)[number];
-export const NOTICE_DEFAULTS: Record<NoticePref, boolean> = { ai_done: false, ai_stop: false, fish: false, garden: true, expedition: true, game_invites: true, games: true, game_night: true };
+export const NOTICE_DEFAULTS: Record<NoticePref, boolean> = { ai_done: false, ai_stop: false, fish: false, garden: true, expedition: true, game_invites: true, games: true, game_night: true, friend_here: false };
 
 /**
  * Credits in a hook usage report: `{ opus: [input, cacheWrite, cacheRead, output], sonnet: [...], ... }`.
