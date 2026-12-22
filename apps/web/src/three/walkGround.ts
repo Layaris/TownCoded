@@ -301,13 +301,14 @@ export function standClear(b: Body, solids: readonly Solid[], dt: number, over: 
   for (let again = 0; again < 3; again++) {
     let hit = false;
     for (const s of solids) {
-      if (over(s)) continue;
+      // Once is enough for what gives way.
+      if ((again && s.soft) || over(s)) continue;
       const out = touch(s, b.x, b.z, RADIUS);
       if (!out) continue;
       const by = s.soft ? Math.min(out.deep, EASY * dt) : out.deep;
       b.x += out.x * by;
       b.z += out.z * by;
-      hit ||= by > 1e-5;
+      hit ||= !s.soft && by > 1e-5;
     }
     if (!hit) break;
   }

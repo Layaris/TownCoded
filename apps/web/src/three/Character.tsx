@@ -38,6 +38,7 @@ import { gait, soul as newSoul } from './spiritMotion';
 import { Mount, isMount, mountWear, type MountHandle } from './Mount';
 import { stillRide } from './mountMotion';
 import { HIPS, mountedPose } from './mountedPose';
+import { Heard, Weight } from './bodyWeight';
 import { ContactShadow } from './ContactShadow';
 import { SoftGraphic } from './GraphicAppear';
 import { AuraTrail } from './AuraTrail';
@@ -148,8 +149,11 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
   const holdR = useRef<THREE.Group>(null);
   const style = useStyle(agent.handle) ?? 'fists';
   const isArmed = style !== 'fists';
-  const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, air: false, low: 0, lean: 0, sliding: false, riding: false, said: 0, beat: 0, aloft: false, darted: false, hover: 0, spin: 0, aside: 1, flapping: false, gliding: false, nextWander: 0, phase: Math.random() * 10, init: false, fight: memory(), ride: new THREE.Vector3() });
+  const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, air: false, low: 0, lean: 0, sliding: false, riding: false, said: 0, beat: 0, dust: 0, aloft: false, darted: false, hover: 0, spin: 0, aside: 1, flapping: false, gliding: false, nextWander: 0, phase: Math.random() * 10, init: false, fight: memory(), ride: new THREE.Vector3() });
 
+  const weight = useMemo(() => new Weight(), []);
+  const heard = useMemo(() => new Heard(), []);
+  const calmly = useReducedMotion();
   /** What the new spirits do by themselves: knees, elbows, head, eyes. */
   const soul = useRef(newSoul());
 
@@ -210,6 +214,8 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     let height = 0;
     /** Height of the platform it stands over: 0 is the ground. */
     let under = 0;
+    /** Somebody else on a walk: drawn between the places heard, at an even pace. */
+    let even = false;
     // On somebody's shoulders: drawn from where they are drawn.
     const carrier = walk ? carrierOf(agent.handle) : null;
     const back = carrier ? drawnAt(carrier) : null;
@@ -224,15 +230,27 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       const far = Math.hypot(walk.x - s.pos.x, walk.z - s.pos.z);
       // In a duel the other one must be seen where it is, not where it was.
       const k = walk.local || far > 7 ? 1 : 1 - Math.exp(-dt * (seats.has(agent.handle) ? 15 : 9));
-      s.pos.set(THREE.MathUtils.lerp(s.pos.x, walk.x, k), THREE.MathUtils.lerp(s.pos.y, walk.y, k), THREE.MathUtils.lerp(s.pos.z, walk.z, k));
+      even = !walk.local && far <= 7 && !seats.has(agent.handle);
+      const [ox, oz] = [s.pos.x, s.pos.z];
+      if (even) heard.to(s.pos, walk, t, dt);
+      else s.pos.set(THREE.MathUtils.lerp(s.pos.x, walk.x, k), THREE.MathUtils.lerp(s.pos.y, walk.y, k), THREE.MathUtils.lerp(s.pos.z, walk.z, k));
       height = s.pos.y;
       under = underfoot(s.pos.x, s.pos.y, s.pos.z);
       const foot = Math.floor(s.stride / Math.PI);
-      s.stride += Math.min(walk.local ? walk.speed * dt : far * k, 1) * 3.6;
+      s.stride += Math.min(walk.local ? walk.speed * dt : even ? Math.hypot(s.pos.x - ox, s.pos.z - oz) : far * k, 1) * 3.6;
       // The sound follows the legs: one step for each half stride, and one for leaving or touching the ground.
       const air = height - under > 0.12;
       const step = air !== s.air ? (air ? 'jump' : height > -0.5 ? 'land' : null) : !air && height > -0.05 && Math.floor(s.stride / Math.PI) !== foot ? 'step' : null;
       s.air = air;
+      const hit = weight.step(s.pos.x, height, s.pos.z, walk.yaw, air, dt);
+      if (!drive && loud > 0 && height > -0.3) {
+        // Dust where it lands and behind a slide.
+        if (hit > 5 && !walk.cloud) flakes('puff', hit > 9 ? 7 : 3, s.pos.x, under + rise(s.pos.x, s.pos.z) + 0.06, s.pos.z, 0.2, Math.min(1.1, hit / 11));
+        if (walk.slide && !air && t - s.dust > 0.07) {
+          s.dust = t;
+          flakes('puff', 1, s.pos.x - Math.sin(walk.yaw) * 0.25, under + rise(s.pos.x, s.pos.z) + 0.05, s.pos.z - Math.cos(walk.yaw) * 0.25, 0.12, 0.45);
+        }
+      }
       // Crouched steps are silent.
       if (step && !(step === 'step' && (walk.crouch || walk.slide || walk.cloud))) footfall(step, under > 0 || onPath(s.pos.x, s.pos.z), loud, aside(s.pos.x, s.pos.z));
       if (!drive && step === 'step' && !walk.cloud && !walk.slide) {
@@ -250,7 +268,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     tmp.subVectors(s.goal, s.pos);
     tmp.y = 0;
     const dist = tmp.length();
-    let moving = walk ? (walk.local ? walk.speed > 0.3 : Math.hypot(walk.x - s.pos.x, walk.z - s.pos.z) > 0.06) : dist > 0.05 && !preview;
+    let moving = walk ? (walk.local ? walk.speed > 0.3 : even ? heard.pace > 0.35 : Math.hypot(walk.x - s.pos.x, walk.z - s.pos.z) > 0.06) : dist > 0.05 && !preview;
     if (delivery && route.current.trip !== delivery) route.current = {trip:delivery,elapsed:0};
     const before = route.current.elapsed;
     if (delivery) route.current.elapsed += dt*1000;
@@ -308,12 +326,13 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     if (furled.current) furled.current.visible = !walk?.glide;
     // The hill of a game lifts whoever is on it; what falls off the island does not come back up.
     const ground = preview || height < -0.3 ? 0 : rise(s.pos.x, s.pos.z);
+    const pace = !walk ? 0 : even ? heard.pace : walk.speed;
     if (newSpirits) {
       const o = soul.current;
       o.knees = o.elbows = null;
       o.hips.yaw = o.hips.roll = o.hips.x = o.chest.yaw = o.chest.pitch = o.chest.roll = 0;
       o.moving = moving && !riding;
-      o.speed = walk ? walk.speed : 1.7;
+      o.speed = walk ? pace : 1.7;
       // Whoever walks looks where it goes; whoever works looks at its screen.
       o.look = walk && moving ? { yaw: 0, pitch: 0 } : working && !walk ? { yaw: 0, pitch: 0.3 } : null;
       o.stiff = false;
@@ -386,7 +405,8 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     b.scale.set(1+lift*.055,1+lift*.12-s.low*.17,1+lift*.055);
     s.spin = Math.max(0, s.spin - dt / 0.45);
     b.rotation.y = s.spin * Math.PI * 2;
-    const step = newSpirits && moving && !riding && !carrying ? gait(soul.current, s.stride, walk ? walk.speed || 2.4 : 1.7) : null;
+    // No steps in the air.
+    const step = newSpirits && moving && !riding && !carrying && !(walk && s.air) ? gait(soul.current, s.stride, walk ? pace || 2.4 : 1.7) : null;
     const swing = moving && !riding ? Math.sin(s.stride) * (step?.leg ?? 0.7) : 0;
     legL.current.rotation.y = legR.current.rotation.y = armL.current.rotation.y = armR.current.rotation.y = 0;
     legL.current.rotation.z = legR.current.rotation.z = 0;
@@ -414,12 +434,14 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       armR.current.rotation.x = -1.16;
       if (parcel.current) parcel.current.position.y = .72 + bob;
     } else if (walk && Math.abs(walk.y - under) > 0.12) {
-      // In the air: arms up, one knee forward; under the umbrella one arm holds it and the legs dangle.
+      // In the air; under the umbrella one arm holds it and the legs dangle.
       b.rotation.set(0, b.rotation.y, 0);
       b.position.set(0, 0, 0);
-      armL.current.rotation.x = armR.current.rotation.x = -2.5;
-      legL.current.rotation.x = -0.75;
-      legR.current.rotation.x = 0.45;
+      weight.fly({ b, armL: armL.current, armR: armR.current, legL: legL.current, legR: legR.current }, t);
+      if (walk.glide) {
+        armR.current.rotation.set(-2.5, 0, 0);
+        armL.current.rotation.z = 0;
+      }
       if (walk.wind) {
         // Flying on the wind: stretched forward, arms open, a slow roll.
         b.rotation.x = 1.02;
@@ -512,6 +534,10 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         armR.current.rotation.x -= s.low * .5;
       }
     }
+    // The weight of the body over all that, when nothing else has it.
+    if (walk && !back && up === 0 && !riding && !seat && !calmly && !walk.wind && !acts.has(agent.handle) && !lines.has(agent.handle) && !poseOf(agent.handle))
+      weight.apply({ b, armL: armL.current, armR: armR.current, legL: legL.current, legR: legR.current }, newSpirits ? soul.current : null, dt);
+    else weight.rest();
     if (up > 0) mountedPose({ b, armL: armL.current, armR: armR.current, legL: legL.current, legR: legR.current }, ride.current, up, t);
     // Together with others: a gesture, a seat, somebody on the shoulders. Whoever walks off has already stopped.
     const rig = { b, armL: armL.current, armR: armR.current, legL: legL.current, legR: legR.current };

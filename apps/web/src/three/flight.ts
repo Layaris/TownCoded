@@ -16,7 +16,9 @@ export function fallsOf(world: WorldSnapshot): { x: number; z: number }[] {
 }
 export const FALLS = { r: 2.6, deep: -9 };
 /** Where the end of the range begins to be felt, in tiles. */
-const BRINK = 1.6;
+const BRINK = 3;
+/** How hard it slows down there, tiles a second each second. */
+const BRAKE = 26;
 /** Height of what has none written, as for who walks. */
 const LOW = 1.6;
 
@@ -42,7 +44,7 @@ export function fly(b: Body, wish: { x: number; z: number }, skill: Skill & { ho
   // The end of its range is soft: it slows down before it, and slides along it.
   const out = Math.hypot(b.x, b.z);
   if (out > air.reach - BRINK) {
-    const away = (b.vx * b.x + b.vz * b.z) / out, most = Math.max(0, air.reach - out) * 4;
+    const away = (b.vx * b.x + b.vz * b.z) / out, most = Math.sqrt(2 * BRAKE * Math.max(0, air.reach - out));
     if (away > most) {
       b.vx -= (b.x / out) * (away - most);
       b.vz -= (b.z / out) * (away - most);
