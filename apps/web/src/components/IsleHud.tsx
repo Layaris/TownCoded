@@ -294,7 +294,7 @@ export function IslePanel({ handle, world, steering, onStart, onBasket, onClose 
       {tab === 'week' && view && (
         <>
           <p className="isle-champion">👑 {view.champion ? w.champion(view.champion.name) : w.noChampion}</p>
-          {world.island.statue && <p className="isle-statue">🏆 <b>{champ ? w.statue.of(champ.name, monthName(champ.month, lang)) : w.statue.waiting}</b> {lead ? `${w.statue.lead(lead.name, lead.points)}.` : w.statue.open} <small>{w.statue.how}</small></p>}
+          {world.island.statue && <p className="isle-statue"><b>🏆 {champ ? w.statue.of(champ.name, monthName(champ.month, lang)) : w.statue.waiting}</b> {lead ? `${w.statue.lead(lead.name, lead.points)}.` : w.statue.open} <small>{w.statue.how}</small></p>}
           <div className="isle-tabs isle-kinds" role="group" aria-label={w.tabs.week}>
             <button aria-pressed={!kind} onClick={() => setKind(null)}>{w.all}</button>
             {ISLE_GAMES.map((k) => <button key={k} aria-pressed={kind === k} aria-label={w.names[k]} title={w.names[k]} onClick={() => setKind(k)}>{ICON[k]}</button>)}
