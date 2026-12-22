@@ -13,7 +13,7 @@ import { Character } from '../three/Character';
 import { Plot } from '../three/Island';
 import { PreviewLighting } from '../three/PreviewLighting';
 import { Vox } from '../three/Vox';
-import { Charm, Cloud, Fan, Shoe, Umbrella } from '../three/StrollGear';
+import { Charm, Cloud, Fan, Gadget, Shoe, Umbrella } from '../three/StrollGear';
 import { accessoryParts, decorParts, petParts } from '../three/models';
 import { graphicAsset } from '../three/graphics';
 import { crownModel, ghostModel, hatModel, hillMesh, isleMaterial, oniModel, shapeModel } from '../three/isleShapes';
@@ -21,7 +21,7 @@ import { plotPlacement } from '../three/layout';
 import { extraItem } from './extra';
 
 const id = new URLSearchParams(location.search).get('item') ?? '';
-const def = ITEM_BY_ID.get(id);
+const def = ITEM_BY_ID.get(id), worn = new URLSearchParams(location.search).has('worn');
 const center = new THREE.Vector3();
 let loading = false, quiet = 0;
 THREE.DefaultLoadingManager.onStart = () => void (loading = true);
@@ -68,6 +68,8 @@ function gameModel(name: string) {
 function Item() {
   const slot = def?.slot;
   const agent = useMemo(spirit, []);
+  // On the spirit who wears it: `&worn=1`.
+  if (worn) return <Character agent={{ ...agent, [slot!]: id }} target={center} showLabel={false} now={0} preview />;
   const extra = extraItem(id);
   if (extra) return extra;
   if (id.startsWith('room_') || /^floor_[12]$/.test(id)) {
@@ -84,6 +86,7 @@ function Item() {
     return url ? <Model url={url} /> : <Vox model={`acc:${id}`} parts={() => accessoryParts(id)} />;
   }
   if (id === 'fan_tengu') return <Fan />;
+  if (id === 'umbrella_closed') return <Gadget id="umbrella_paper" />;
   if (id === 'umbrella_paper') return <group rotation={[0.35, 0, -0.35]}><Umbrella /></group>;
   // The stages and the eggs of the stable: `?item=koi_sky-cub`, `egg_koi_sky`.
   const [kind, stage] = id.split('-');
@@ -150,6 +153,10 @@ const itemFraming: Readonly<Record<string, { radius: number; direction?: [number
   path_yuki_kamakura: { direction: [0.3, 0.4, 1], radius: 0.6 },
   // The head comes towards the camera, and a mane is wide.
   lion_snow: { radius: 0.52 }, 'lion_snow-cub': { radius: 0.56 }, 'lion_snow-elder': { radius: 0.55 },
+  // From above, to see the straw and the straps.
+  waraji_wind: { direction: [1, 0.7, 0.9], radius: 0.46 }, geta_thunder: { direction: [1, 0.7, 0.9], radius: 0.46 },
+  charm_crane: { radius: 0.48 }, charm_tengu: { radius: 0.48 }, fan_tengu: { direction: [0.3, 0.2, 1], radius: 0.52 }, umbrella_paper: { direction: [0.5, -0.12, 1], radius: 0.56 },
+  cloud_nimbus: { direction: [1, 0.42, 0.7], radius: 0.42 },
   ltd_uguisu: { radius: 0.55, direction: [1.4, 0.55, 0.75] },
 };
 
@@ -171,7 +178,9 @@ function Framing({ target }: { target: React.RefObject<THREE.Group | null> }) {
       // Houses need room for the roof corners and the porch in the three-quarter view.
       const home = def?.slot === 'home';
       if (home) mid.y -= size.y * .04;
-      const framing = itemFraming[id];
+      // To look at something from elsewhere: `&from=1,0.3,1&near=0.5`.
+      const query = new URLSearchParams(location.search), from = query.get('from')?.split(',').map(Number) as [number, number, number] | undefined;
+      const framing = from ? { direction: from, radius: Number(query.get('near') ?? 0.62) } : itemFraming[id];
       const radius = Math.max(size.x, size.y, size.z) * (framing?.radius ?? (home ? 0.8 : isMount(id.split('-')[0]) ? 0.47 : 0.62));
       const dist = radius / Math.sin(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360);
       const dir = new THREE.Vector3(...(framing?.direction ?? [0.55, 0.45, 1])).normalize();

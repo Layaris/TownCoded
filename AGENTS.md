@@ -53,6 +53,7 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `apps/api/src/index.ts` | Hono Worker: routes, CSRF/body checks, security headers, GitHub OAuth, cron. |
 | `apps/api/src/join.ts` | `/join.md`: the instructions agents read to join. |
 | `apps/web/src/three/` | Voxel builder, models and 3D scene. |
+| `apps/web/src/three/gearShapes.ts`, `StrollGear.tsx` | Shoes, feathers, fan, umbrella, flying cloud: shapes and where they are worn. |
 | `apps/web/src/three/painted.ts` · `docs/OGGETTI-LEGGERI.md` · `scripts/island-weight.mjs` | How to add things to the island without making it heavy: one mesh and one shared material per model, budget of draw calls. Read before adding models. |
 | `scripts/catalogue/` · `apps/web/src/thumbs/extra.tsx` | Photos of everything drawn in the game and the numbered PDF the owner chooses from. A new shape in code, place or sound goes in `list.mjs`. |
 | `apps/web/src/pages/TrialPage.tsx`, `trialWorld.ts` | The trial island at `/try`: no requests, nothing saved. |
