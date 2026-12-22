@@ -195,3 +195,5 @@ html[data-pad] :is(button,a,select,input):focus { outline:3px solid #ffe282; out
 html[data-pad] .walk-hud .walk-keys { display:grid; }
 html[data-pad] .walk-sheet dl > div { grid-template-columns:96px 1fr; }
 html[data-pad] .walk-touch { display:none; }
+/* On a phone the card of the tour needs the whole top. */
+@media (any-pointer:coarse) { .walk-hud:has(.tour-card) :is(.walk-map,.walk-map-open) { display:none; } }
