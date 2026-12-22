@@ -557,12 +557,12 @@ def home_3(m):
                     for yy, zz in ((.24, .065), (.10, .125)):
                         m.tube([(s * .66 - .32, y0 + yy, zz), (s * .66 + .32, y0 + yy, zz)], .009, 5, '#9a7f42', 'plain')
             else:
-                panel(m, -L / 2, L / 2, y0, y1 + .08, '#ddc79e')
+                panel(m, -L / 2, L / 2, y0, y1 - .05, '#ddc79e')  # they meet behind a beam, never one over the other
                 wainscot(m, -L / 2 + .03, L / 2 - .03, y0 + .04, .70, color='#8f5c3e')
                 timber(m, L + .07, y0, y1 + .05, [-L / 2, 0, L / 2], [y0 + .025, .72, y1 - .05], t=.066)
                 window(m, .42, .95, .38, .32, 3 + side // 90, .02, 4, 3)
             # Upstairs.
-            panel(m, -L / 2, L / 2, y1, y2 + .02, '#f1e7d2')
+            panel(m, -L / 2, L / 2, y1 - (0 if side == 0 else .05), y2 - (.02 if side % 180 else -.02), '#f1e7d2')
             timber(m, L + .06, y1, y2 + .01, [-L / 2, L / 2] + ([-.34, .34] if side == 0 else [0]), [y1 + .16, y2 - .06], t=.062)
             if side == 0:
                 for k, x in enumerate((-.68, 0, .68)):

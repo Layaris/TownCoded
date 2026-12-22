@@ -39,11 +39,11 @@ describe('models sculpted by scripts/places', () => {
       const json = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12))) as { materials: { name: string }[]; nodes: { name?: string }[] };
       return [...json.materials, ...json.nodes].map((thing) => thing.name);
     };
-    for (const trade of Object.keys(TRADES)) expect(contents(`botteghe/${trade}-v2`), trade).toEqual(expect.arrayContaining(['workshop-roof', 'from-afar']));
-    expect(contents('botteghe/code-v2')).toContain('workshop-ember');
-    for (const piece of ['hall', 'court']) expect(contents(`ambiente/clan_${piece}-v${piece === 'court' ? 3 : 2}`), piece).toContain('andon');
+    for (const trade of Object.keys(TRADES)) expect(contents(`botteghe/${trade}-v3`), trade).toEqual(expect.arrayContaining(['workshop-roof', 'from-afar']));
+    expect(contents('botteghe/code-v3')).toContain('workshop-ember');
+    for (const piece of ['hall', 'court']) expect(contents(`ambiente/clan_${piece}-v${piece === 'court' ? 4 : 3}`), piece).toContain('andon');
     expect(contents('ambiente/clan_pond-v2')).toContain('pond-surface');
-    expect(contents('ambiente/clan_bell-v2')).toContain('clan-color');
+    expect(contents('ambiente/clan_bell-v3')).toContain('clan-color');
   });
 
   it('keeps the pieces of the rings inside the ground that stops a spirit, with a light copy for the island view', () => {

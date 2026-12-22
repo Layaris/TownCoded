@@ -258,9 +258,9 @@ export class Model {
     this.matrix = before;
     return this;
   }
-  /** Adds a shape. `vary`: how much this piece differs from its brothers. `paint(p, n, c)` can change the colour of each point, in the model's own space. `glow`: how much each point shines, kept in the alpha of the colours (0 to 2). */
-  put(g, color = '#ffffff', { mat = 'matte', vary = 0.07, paint, ao = 1, dirt = 1, glow } = {}) {
-    if (Array.isArray(g)) { for (const one of g) this.put(one, color, { mat, vary, paint, ao, dirt, glow }); return this; }
+  /** Adds a shape. `keep`: small round things that must stay round when the model is made lighter (not in its copy from afar). `vary`: how much this piece differs from its brothers. `paint(p, n, c)` can change the colour of each point, in the model's own space. `glow`: how much each point shines, kept in the alpha of the colours (0 to 2). */
+  put(g, color = '#ffffff', { mat = 'matte', vary = 0.07, paint, ao = 1, dirt = 1, glow, keep = false } = {}) {
+    if (Array.isArray(g)) { for (const one of g) this.put(one, color, { mat, vary, paint, ao, dirt, glow, keep }); return this; }
     const uv = mat === 'fronds' ? g.attributes.uv.array : null;
     if (this.mats) [mat, glow = 0] = [this.mats[mat] ?? mat, glow ?? (mat === 'lamp' ? 0.95 : 0)].flat();
     const base = rgb(color), k = 1 + (this.random() - 0.5) * 2 * vary, warm = 1 + (this.random() - 0.5) * vary * 0.7, p = g.attributes.position, n = g.attributes.normal, own = g.attributes.color;
@@ -276,16 +276,16 @@ export class Model {
     const flip = this.matrix.determinant() < 0, index = g.index ? [...g.index.array] : Array.from({ length: p.count }, (_, i) => i);
     if (flip) for (let i = 0; i < index.length; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]];
     const at = p.clone().applyMatrix4(this.matrix), facing = n.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(this.matrix));
-    this.parts.push({ at: at.array, n: facing.array, c, w, uv, index, mat, ao, dirt });
+    this.parts.push({ at: at.array, n: facing.array, c, w, uv, index, mat, ao, dirt, keep });
     return this;
   }
   /** Shadow in the corners, dust near the ground, small stains; then one mesh for each material. */
   finish({ ground = 0, dark = 0.36, rays = 110, dirt = 0.16, reach = 0.35, names = {}, bury = false } = {}) {
     const shade = occlusion(this.parts, ground, rays), out = new Map();
     let o = 0;
-    for (const { at, n, c, w, uv, index, mat, ao, dirt: soil } of this.parts) {
+    for (const { at, n, c, w, uv, index, mat, ao, dirt: soil, keep } of this.parts) {
       let m = out.get(mat);
-      if (!m) out.set(mat, m = { at: [], n: [], c: [], index: [], seen: new Map(), ...(w ? { w: [] } : {}), ...(uv ? { uv: [] } : {}) });
+      if (!m) out.set(mat, m = { at: [], n: [], c: [], lock: [], index: [], seen: new Map(), ...(w ? { w: [] } : {}), ...(uv ? { uv: [] } : {}) });
       const map = [];
       for (let i = 0; i < at.length; i += 3, o++) {
         const [x, y, z] = [at[i], at[i + 1], at[i + 2]];
@@ -296,7 +296,7 @@ export class Model {
         let id = m.seen.get(key);
         if (id === undefined) {
           m.seen.set(key, id = m.at.length / 3);
-          m.at.push(x, y, z); m.n.push(n[i], n[i + 1], n[i + 2]); m.c.push(...v);
+          m.at.push(x, y, z); m.n.push(n[i], n[i + 1], n[i + 2]); m.c.push(...v); m.lock.push(keep ? 1 : 0);
           m.w?.push(w[i / 3]);
           m.uv?.push(uv[i / 3 * 2], uv[i / 3 * 2 + 1]);
         }
@@ -309,7 +309,7 @@ export class Model {
         if (a !== b && b !== d && a !== d) m.index.push(a, b, d);
       }
     }
-    return [...out].map(([mat, { at, n, c, w, uv, index }]) => ({ name: names[mat] ?? mat, look: MATERIALS[mat] ?? MATERIALS.matte, at, n, c, w, uv, index }));
+    return [...out].map(([mat, { at, n, c, w, uv, lock, index }]) => ({ name: names[mat] ?? mat, look: MATERIALS[mat] ?? MATERIALS.matte, at, n, c, w, uv, lock: lock.includes(1) ? Uint8Array.from(lock) : null, index }));
   }
 }
 /** How much of the sky each point sees: the model is drawn from many sides, a point behind something is in the shade. */

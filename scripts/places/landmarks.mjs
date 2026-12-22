@@ -530,8 +530,8 @@ function board(m, x, high, { papers, h, roof, foot, wide }) {
   // Sheets of paper, a little curled, with lines of ink, seals and pins.
   for (const [i, [px, py, w, l]] of papers.entries()) m.at([px, py + l / 2 - 0.02, 0.020], [0, 0, (m.random() - 0.5) * 0.08], () => {
     m.put(sheet(6, 3, (u, v) => [(v - 0.5) * w, -u * l, 0.006 + 0.026 * u ** 4 + 0.006 * (v * 2 - 1) ** 2]), ['#f6ecd2', '#f1dfb6', '#efd3cf', '#dfe6d6'][i % 4], { mat: 'leaf', vary: 0.03, dirt: 0 });
-    m.put(ball(0.013, [1, 1, 0.7], 8).translate(0, -0.022, 0.018), i % 2 ? '#c9493a' : C.gold, { mat: 'lacquer' }); const lines = Math.floor((l - 0.10) / 0.042); for (let k = 0; k < lines; k++) m.put(box(w * (k % 3 === 2 ? 0.42 : 0.66), 0.009, 0.002, { b: 0.0006, n: 1 }).translate(k % 3 === 2 ? -w * 0.12 : 0, -0.062 - k * 0.042, 0.0105 + 0.026 * ((0.062 + k * 0.042) / l) ** 4), '#5b4a48', { dirt: 0 });
-    m.put(box(0.030, 0.030, 0.002, { b: 0.0008, n: 1 }).translate(w * 0.28, -l + 0.022, 0.034), '#c9493a', { dirt: 0 });
+    m.put(ball(0.013, [1, 1, 0.7], 8).translate(0, -0.022, 0.018), i % 2 ? '#c9493a' : C.gold, { mat: 'lacquer' }); const lines = Math.floor((l - 0.10) / 0.042); for (let k = 0; k < lines; k++) m.put(box(w * (k % 3 === 2 ? 0.42 : 0.66), 0.009, 0.002, { b: 0.0006, n: 1 }).translate(k % 3 === 2 ? -w * 0.12 : 0, -0.062 - k * 0.042, 0.0140 + 0.026 * ((0.062 + k * 0.042) / l) ** 4), '#5b4a48', { dirt: 0 });
+    m.put(box(0.030, 0.030, 0.002, { b: 0.0008, n: 1 }).translate(w * 0.28, -l + 0.022, 0.037), '#c9493a', { dirt: 0 });
   });
   for (const s of [-1, 1]) m.at([s * x, high - 0.02, 0.115], 0, () => { m.put(beam([[0, 0.01, -0.08], [0, 0.01, 0.015]], 0.02, 0.02), C.iron, { mat: 'iron' }); chochin(m, wide ? 0.082 : 0.066, wide ? 0.17 : 0.14, { cord: 0.03, ribs: 7, sides: 14 }); });
   gable(m, { ...roof, color: C.green, cols: Math.round(roof.w * 17), rows: wide ? 5 : 4, rafters: Math.round(roof.w * 11), high: 0.07, ends: 0.8, thick: 0.026, lift: 0.045 });

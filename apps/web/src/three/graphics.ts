@@ -211,13 +211,13 @@ const names = new Set([
 ]);
 // Static assets are cached as immutable, so revised geometry gets a new URL.
 const revisedGraphics: Readonly<Record<string, string | undefined>> = {
-  'botteghe/code': 'botteghe/code-v2',
-  'botteghe/writing': 'botteghe/writing-v2',
-  'botteghe/research': 'botteghe/research-v2',
-  'botteghe/design': 'botteghe/design-v2',
-  'botteghe/data': 'botteghe/data-v2',
-  'botteghe/ops': 'botteghe/ops-v2',
-  'botteghe/other': 'botteghe/other-v2',
+  'botteghe/code': 'botteghe/code-v3',
+  'botteghe/writing': 'botteghe/writing-v3',
+  'botteghe/research': 'botteghe/research-v3',
+  'botteghe/design': 'botteghe/design-v3',
+  'botteghe/data': 'botteghe/data-v3',
+  'botteghe/ops': 'botteghe/ops-v3',
+  'botteghe/other': 'botteghe/other-v3',
   // Homes, rooms and furniture made by scripts/homes.
   'interni/aquarium': 'interni/aquarium-v2',
   'interni/bookshelf': 'interni/bookshelf-v2',
@@ -277,7 +277,7 @@ const revisedGraphics: Readonly<Record<string, string | undefined>> = {
   'catalogo/home_0': 'catalogo/home_0-v2',
   'catalogo/home_1': 'catalogo/home_1-v2',
   'catalogo/home_2': 'catalogo/home_2-v3',
-  'catalogo/home_3': 'catalogo/home_3-v4',
+  'catalogo/home_3': 'catalogo/home_3-v5',
   'catalogo/home_4': 'catalogo/home_4-v3',
   'catalogo/koi_pond': 'catalogo/koi_pond-v3',
   'catalogo/stone_lantern': 'catalogo/stone_lantern-v3',
