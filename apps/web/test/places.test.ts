@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { TRADES } from '@towncoded/shared';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { painted, takeAfar } from '../src/three/painted';
@@ -29,5 +31,18 @@ describe('models sculpted by scripts/places', () => {
     scene.add(lamp);
     const size = new THREE.Box3().setFromObject(painted(scene, { key: 'a', layer: () => null })).getSize(new THREE.Vector3());
     expect(size.x).toBeCloseTo(6, 2);
+  });
+
+  it('keeps the names the game lights, colors and covers with snow', () => {
+    const contents = (file: string) => {
+      const bytes = readFileSync(new URL(`../public/assets/towncoded-3d-v1/${file}.glb`, import.meta.url));
+      const json = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12))) as { materials: { name: string }[]; nodes: { name?: string }[] };
+      return [...json.materials, ...json.nodes].map((thing) => thing.name);
+    };
+    for (const trade of Object.keys(TRADES)) expect(contents(`botteghe/${trade}-v2`), trade).toEqual(expect.arrayContaining(['workshop-roof', 'from-afar']));
+    expect(contents('botteghe/code-v2')).toContain('workshop-ember');
+    for (const piece of ['hall', 'court']) expect(contents(`ambiente/clan_${piece}-v2`), piece).toContain('andon');
+    expect(contents('ambiente/clan_pond-v2')).toContain('pond-surface');
+    expect(contents('ambiente/clan_bell-v2')).toContain('clan-color');
   });
 });

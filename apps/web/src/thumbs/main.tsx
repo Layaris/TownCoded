@@ -13,6 +13,7 @@ import { Egg } from '../three/Stable';
 import { Character } from '../three/Character';
 import { Plot } from '../three/Island';
 import { PreviewLighting } from '../three/PreviewLighting';
+import { HomeModel } from '../three/HomeModel';
 import { Vox } from '../three/Vox';
 import { Charm, Cloud, Fan, Gadget, Shoe, Umbrella } from '../three/StrollGear';
 import { accessoryParts, decorParts, petParts } from '../three/models';
@@ -75,7 +76,7 @@ function Item() {
   if (extra) return extra;
   if (id.startsWith('room_') || /^floor_[12]$/.test(id)) {
     const url = graphicAsset(id.startsWith('room_') ? `interni/${id}` : `catalogo/${id}`);
-    return url ? <Model url={url} /> : null;
+    return url ? <HomeModel url={url} color="#b5523b" /> : null;
   }
   if (id.startsWith('game:')) return <mesh geometry={gameModel(id.slice(5))} material={isleMaterial()} />;
   // On a head the hat is small: shown by itself, large.
@@ -156,6 +157,7 @@ const itemFraming: Readonly<Record<string, { radius: number; direction?: [number
   lion_snow: { radius: 0.52 }, 'lion_snow-cub': { radius: 0.56 }, 'lion_snow-elder': { radius: 0.55 },
   // From above, to see the straw and the straps.
   waraji_wind: { direction: [1, 0.7, 0.9], radius: 0.46 }, geta_thunder: { direction: [1, 0.7, 0.9], radius: 0.46 },
+  floor_1: { radius: 0.86 }, floor_2: { radius: 0.8 },
   charm_crane: { radius: 0.48 }, charm_tengu: { radius: 0.48 }, fan_tengu: { direction: [0.3, 0.2, 1], radius: 0.52 }, umbrella_paper: { direction: [0.5, -0.12, 1], radius: 0.56 },
   cloud_nimbus: { direction: [1, 0.42, 0.7], radius: 0.42 },
   ltd_uguisu: { radius: 0.55, direction: [1.4, 0.55, 0.75] },
