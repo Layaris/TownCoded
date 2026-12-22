@@ -40,7 +40,7 @@ function useBroadcast(handle: string) {
       const w = walkers.get(handle);
       if (!w || ws?.readyState !== WebSocket.OPEN) return;
       const now = Date.now();
-      const text = JSON.stringify([w.x, w.z, Math.max(w.y, -20), w.yaw].map((n) => Math.round(n * 100)));
+      const text = JSON.stringify([...[w.x, w.z, Math.max(w.y, -20), w.yaw].map((n) => Math.round(n * 100)), ...(w.slide ? [2] : w.crouch ? [1] : [])]);
       if (text === last && now - sent < STAND_MS) return;
       last = text;
       sent = now;
@@ -82,6 +82,12 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const [error, setError] = useState('');
   const [, tick] = useState(0);
   const [hint, setHint] = useState(true);
+  /** The crouch button of touch screens stays down until pressed again; C works while held. */
+  const [low, setLow] = useState(false);
+  /** Counts the slides: each one restarts the wait drawn on the button. */
+  const [slides, setSlides] = useState(0);
+  const lowRef = useRef(low);
+  lowRef.current = low;
   const root = useRef<HTMLDivElement>(null);
   const keys = useRef(new Set<string>());
   const day = useRef('');
@@ -176,18 +182,23 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       const on = (...codes: string[]) => (codes.some((c) => held.has(c)) ? 1 : 0);
       steering.current.x = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
       steering.current.y = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown');
+      steering.current.crouch = !!on('KeyC') || lowRef.current;
     };
     const down = (e: KeyboardEvent) => {
       const now = latest.current;
       if (now.covered || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest?.('input,select,textarea')) return;
       if (e.code === 'Escape') return now.onExit();
       if (e.code === 'KeyE' && now.door && !e.repeat) return now.onDoor(now.door);
+      if (e.key === 'Shift') {
+        if (!e.repeat) steering.current.slide = true;
+        return;
+      }
       if (e.code === 'Space') {
         // On a focused button the space bar still presses it.
         if ((e.target as Element).closest?.('button')) return;
         e.preventDefault();
         if (!e.repeat) steering.current.jump = true;
-      } else if (/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)) {
+      } else if (/^(Key[WASD]|Arrow(Up|Down|Left|Right)|KeyC)$/.test(e.code)) {
         e.preventDefault();
         held.add(e.code);
         setHint(false);
@@ -211,6 +222,11 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       leave();
     };
   }, [steering]);
+
+  useEffect(() => {
+    steering.current.crouch = low;
+    steering.current.onSlide = () => setSlides((n) => n + 1);
+  }, [low, steering]);
 
   const look = useRef<{ id: number; x: number; y: number } | null>(null);
   const onLook = (e: Pointer) => {
@@ -293,6 +309,25 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         </button>
       )}
       <Stick steering={steering} />
+      {phase !== 'run' && (
+        <button
+          className="walk-slide"
+          aria-label={w.slide}
+          title={w.slide}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            steering.current.slide = true;
+          }}
+          onClick={(e) => {
+            if (e.detail === 0) steering.current.slide = true;
+          }}
+        >
+          {slides > 0 && <i key={slides} style={{ animationDuration: `${RULES.stroll.slide.cooldown}s` }} />}
+          <span aria-hidden="true">»</span>
+          <kbd>Shift</kbd>
+        </button>
+      )}
+      <button className="walk-low" aria-label={w.crouch} aria-pressed={low} onClick={() => setLow((v) => !v)}>⤓</button>
       <button
         className="walk-jump"
         aria-label={w.jump}

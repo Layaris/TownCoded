@@ -1,3 +1,4 @@
+import { Charm, Shoe } from './StrollGear';
 import { embroidery } from './Embroidery';
 import { useEffect, useLayoutEffect, useMemo, type RefObject } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
@@ -261,9 +262,11 @@ export function OfudaRig({ expression, walking, agent, armL, armR, legL, legR, c
       <primitive name="ofuda-smile" object={assembled.result.smile} dispose={null} />
       <primitive name="ofuda-eyes" object={assembled.result.eyes} dispose={null} />
       <primitive name="ofuda-curls" object={assembled.result.curls} dispose={null} />
+      <Charm id={agent.charm} position={[-.1, .95, -.36]} />
       {(Object.keys(joints) as (keyof typeof joints)[]).map(slot => (
         <group key={slot} name={slot} position={pivots[slot]} ref={joints[slot]}>
           <primitive object={assembled.result[slot]} dispose={null} />
+          {(slot==='leftLeg' || slot==='rightLeg') && <Shoe id={agent.shoes} ground={-pivots[slot].y} side={slot === 'leftLeg' ? -1 : 1} />}
           {slot==='rightArm' && <primitive object={assembled.result.prop} dispose={null} />}
         </group>
       ))}

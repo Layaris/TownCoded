@@ -10,6 +10,7 @@ import { Character } from '../three/Character';
 import { Plot } from '../three/Island';
 import { PreviewLighting } from '../three/PreviewLighting';
 import { Vox } from '../three/Vox';
+import { Charm, Shoe } from '../three/StrollGear';
 import { accessoryParts, decorParts, petParts } from '../three/models';
 import { graphicAsset } from '../three/graphics';
 import { plotPlacement } from '../three/layout';
@@ -52,6 +53,13 @@ function Item() {
     const url = graphicAsset(`accessori/${id}`);
     return url ? <Model url={url} /> : <Vox model={`acc:${id}`} parts={() => accessoryParts(id)} />;
   }
+  if (slot === 'charm') return <Charm id={id} position={[0, 0, 0]} />;
+  if (slot === 'shoes')
+    return (
+      <group rotation={[0, 0.5, 0]}>
+        {[-1, 1].map((side) => <group key={side} position={[side * 0.2, 0, side * 0.08]}><Shoe id={id} ground={0} side={side} /></group>)}
+      </group>
+    );
   if (slot === 'pet') return <Vox model={`pet:${id}`} parts={() => petParts(id)} />;
   if (slot === 'home') {
     // The extra pagoda floor shows the pagoda it goes on.

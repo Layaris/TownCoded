@@ -8,6 +8,7 @@ import { useFrame } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { useSpeech } from './speech';
+import { Charm, Shoe } from './StrollGear';
 import { footfall } from '../sfx';
 import { onPath } from './layout';
 import { hearing, walkers } from './walkers';
@@ -96,7 +97,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
   const legR = useRef<THREE.Group>(null);
   const armL = useRef<THREE.Group>(null);
   const armR = useRef<THREE.Group>(null);
-  const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, air: false, nextWander: 0, phase: Math.random() * 10, init: false });
+  const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, air: false, low: 0, lean: 0, sliding: false, nextWander: 0, phase: Math.random() * 10, init: false });
 
   const look = agent.look;
   const paper = agent.level === 0;
@@ -154,7 +155,10 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       const air = height > 0.12;
       const step = air !== s.air ? (air ? 'jump' : height > -0.5 ? 'land' : null) : !air && height > -0.05 && Math.floor(s.stride / Math.PI) !== foot ? 'step' : null;
       s.air = air;
-      if (step) footfall(step, onPath(s.pos.x, s.pos.z), walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6);
+      // Crouched steps are silent.
+      if (step && !(step === 'step' && (walk.crouch || walk.slide))) footfall(step, onPath(s.pos.x, s.pos.z), walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6);
+      if (walk.slide && !s.sliding) footfall('slide', onPath(s.pos.x, s.pos.z), walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6);
+      s.sliding = !!walk.slide;
       g.rotation.y = lerpAngle(g.rotation.y, walk.yaw, k);
     } else s.pos.y = 0;
     tmp.subVectors(s.goal, s.pos);
@@ -194,7 +198,9 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     if (!b || !legL.current || !legR.current || !armL.current || !armR.current) return;
     ascent.current=rising ? Math.min(1,ascent.current+dt*.72) : 0;
     const lift=Math.sin(Math.PI*ascent.current);
-    b.scale.set(1+lift*.055,1+lift*.12,1+lift*.055);
+    s.low += ((walk?.crouch && Math.abs(walk.y) < 0.12 ? 1 : 0) - s.low) * Math.min(1, dt * 14);
+    s.lean += ((walk?.slide ? 1 : 0) - s.lean) * Math.min(1, dt * 18);
+    b.scale.set(1+lift*.055,1+lift*.12-s.low*.17,1+lift*.055);
     const swing = moving ? Math.sin(s.stride) * 0.7 : 0;
     legL.current!.rotation.x = swing;
     legR.current!.rotation.x = -swing;
@@ -265,6 +271,23 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         b.rotation.z = Math.sin(t * 6) * 0.2;
         b.position.y = Math.abs(Math.sin(t * 6)) * 0.15;
       } else b.rotation.z = !moving && emote === 'think' ? -.105 : 0;
+      if (s.lean > 0.01) {
+        // Sliding feet first: leaning back, one leg stretched ahead, arms open for balance.
+        b.rotation.x -= s.lean * .8;
+        b.position.y += s.lean * .1;
+        legL.current.rotation.x = THREE.MathUtils.lerp(swing, -.75, s.lean);
+        legR.current.rotation.x = THREE.MathUtils.lerp(-swing, -.1, s.lean);
+        armL.current.rotation.x = armR.current.rotation.x = s.lean * .5;
+        armL.current.rotation.z = -.9 * s.lean;
+        armR.current.rotation.z = .9 * s.lean;
+      } else if (s.low > 0.01) {
+        // Crouched: leaning forward on legs that stay upright, arms hanging in front.
+        b.rotation.x += s.low * .36;
+        legL.current.rotation.x = swing * .6 - s.low * .36;
+        legR.current.rotation.x = -swing * .6 - s.low * .36;
+        armL.current.rotation.x -= s.low * .5;
+        armR.current.rotation.x -= s.low * .5;
+      }
     }
   });
 
@@ -273,13 +296,16 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
   const shoulder = 6.6 * V;
   const legacyRig = (
     <>
+      <Charm id={agent.charm} position={[0, 3.6 * V, -2 * V]} />
       <Vox model={`body:${lookKey}`} parts={() => characterBody(look, agent.outfit, agent.head, paper)} />
       <group position={[0, hip, 0]}>
         <group ref={legL} position={[-1.2 * V, 0, 0]}>
           <Vox model={`leg:${agent.outfit}`} parts={() => characterLeg(agent.outfit)} />
+          <Shoe id={agent.shoes} ground={-hip} side={-1} />
         </group>
         <group ref={legR} position={[1.2 * V, 0, 0]}>
           <Vox model={`leg:${agent.outfit}`} parts={() => characterLeg(agent.outfit)} />
+          <Shoe id={agent.shoes} ground={-hip} side={1} />
         </group>
       </group>
       <group ref={armL} position={[-3.3 * V, shoulder, 0]}>

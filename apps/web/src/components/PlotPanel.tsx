@@ -1,8 +1,9 @@
 import { ShopThumb } from './ShopThumb';
+import { RankNeed } from './RankNeed';
 import { RewardReveal } from './RewardReveal';
 import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
-import { PET_CHARMS, charmLevel, type PetStory, COLLECTIONS, EXPEDITION_DESTS, ITEM_BY_ID, RANKS, RULES, baseItem } from '@towncoded/shared';
+import { PET_CHARMS, charmLevel, type PetStory, COLLECTIONS, EXPEDITION_DESTS, ITEM_BY_ID, RANKS, RULES, baseItem, type AgentView } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { duration, fmt, useLang } from '../i18n';
 import { RARITY } from './feed';
@@ -25,7 +26,8 @@ export interface TradeView {
 }
 
 /** The human decorates, sells, sends pets exploring and answers offers and swaps, through their own spirit. */
-export function PlotPanel({ handle, onChange }: { handle: string; onChange: () => void }) {
+export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () => void }) {
+  const { handle } = agent;
   const { t, lang } = useLang();
   const [query, setQuery] = useState('');
   const [rarityFilter, setRarity] = useState('');
@@ -255,7 +257,7 @@ export function PlotPanel({ handle, onChange }: { handle: string; onChange: () =
           </div>
         </div>
         <p className="dim">
-        {isletSpots.length > 0 ? p.isletOpen(isletSpots.filter((x) => used.has(x)).length, isletSpots.length) : p.isletLocked(RANKS[RULES.islet.minLevel]!.title)}
+        {isletSpots.length > 0 ? p.isletOpen(isletSpots.filter((x) => used.has(x)).length, isletSpots.length) : <RankNeed level={RULES.islet.minLevel} agent={agent}>{p.isletLocked(RANKS[RULES.islet.minLevel]!.title)}</RankNeed>}
         </p>
       </div>
       <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>

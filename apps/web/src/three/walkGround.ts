@@ -99,6 +99,10 @@ export interface Steering {
   x: number;
   y: number;
   jump: boolean;
+  crouch: boolean;
+  slide: boolean;
+  /** Told when a slide starts, to show the wait for the next one. */
+  onSlide?: () => void;
   yaw: number;
   pitch: number;
   distance: number;
@@ -110,7 +114,7 @@ export interface Steering {
   held: boolean;
   run: Run | null;
 }
-export const newSteering = (): Steering => ({ x: 0, y: 0, jump: false, yaw: 0, pitch: 0.36, distance: 8, looked: 0, warp: null, held: false, run: null });
+export const newSteering = (): Steering => ({ x: 0, y: 0, jump: false, crouch: false, slide: false, yaw: 0, pitch: 0.36, distance: 8, looked: 0, warp: null, held: false, run: null });
 
 /** Where a run starts: a few steps before the first gate, coming from the centre side, off anything solid. */
 export function startOf(gates: Gate[], solids: Solid[]): { x: number; z: number; yaw: number } {
@@ -138,14 +142,39 @@ export interface Body extends Walk {
   vz: number;
   vy: number;
   grounded: boolean;
+  /** Seconds before it can slide again. */
+  rest?: number;
+}
+
+const PLAIN = { speed: 1, jump: 1 };
+
+/** Starts a slide where the human pushes, or straight ahead. False while in the air or still resting from the last one. */
+export function startSlide(b: Body, wish: { x: number; z: number }): boolean {
+  if (!b.grounded || (b.rest ?? 0) > 0) return false;
+  if (Math.hypot(wish.x, wish.z) > 0.1) b.yaw = Math.atan2(wish.x, wish.z);
+  b.slide = RULES.stroll.slide.seconds;
+  b.rest = RULES.stroll.slide.cooldown;
+  return true;
 }
 
 /** One step of walking. Pure but for the body: the scene calls it with short, even slices of time. */
-export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, solids: Solid[], land: (x: number, z: number) => boolean, dt: number): 'jump' | 'land' | 'lost' | null {
+export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, solids: Solid[], land: (x: number, z: number) => boolean, dt: number, gear = PLAIN): 'jump' | 'land' | 'lost' | null {
   let event: 'jump' | 'land' | 'lost' | null = null;
   const grip = Math.min(1, dt * (b.grounded ? 14 : 5));
-  b.vx += (wish.x * RULES.stroll.speed - b.vx) * grip;
-  b.vz += (wish.z * RULES.stroll.speed - b.vz) * grip;
+  const pace = RULES.stroll.speed * gear.speed * (b.crouch ? RULES.stroll.crouch : 1);
+  const from = { x: b.x, z: b.z };
+  b.rest = Math.max(0, (b.rest ?? 0) - dt);
+  if (b.slide && b.grounded && !jump) {
+    const { speed, seconds } = RULES.stroll.slide;
+    const dash = RULES.stroll.speed * gear.speed * (1 + (speed - 1) * (b.slide / seconds));
+    b.vx = Math.sin(b.yaw) * dash;
+    b.vz = Math.cos(b.yaw) * dash;
+    b.slide = Math.max(0, b.slide - dt);
+  } else {
+    b.slide = 0;
+    b.vx += (wish.x * pace - b.vx) * grip;
+    b.vz += (wish.z * pace - b.vz) * grip;
+  }
   b.x += b.vx * dt;
   b.z += b.vz * dt;
   if (b.y > -0.5)
@@ -158,8 +187,14 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
       b.x = k ? s.x + dx * k : s.x + gap;
       b.z = k ? s.z + dz * k : s.z;
     }
+  // Crouched, the spirit holds on to the edge: it slides along it or stops, but never steps off.
+  if (b.crouch && b.grounded && !land(b.x, b.z) && land(from.x, from.z)) {
+    if (land(b.x, from.z)) [b.z, b.vz] = [from.z, 0];
+    else if (land(from.x, b.z)) [b.x, b.vx] = [from.x, 0];
+    else [b.x, b.z, b.vx, b.vz] = [from.x, from.z, 0, 0];
+  }
   if (jump && b.grounded) {
-    b.vy = JUMP;
+    b.vy = JUMP * gear.jump;
     b.grounded = false;
     event = 'jump';
   }

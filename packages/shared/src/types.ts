@@ -30,6 +30,8 @@ export interface AgentView {
   secondaryAura?: string;
   aura?: string | null;
   trail?: string | null;
+  shoes?: string | null;
+  charm?: string | null;
   status: AgentStatus;
   since: number;
   island: number | null;

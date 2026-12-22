@@ -15,6 +15,34 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-scarpe',
+    date: '2026-12-22',
+    en: {
+      title: 'Faster shoes, higher jumps',
+      items: [
+        'In the shop, tab “Walking”: two pairs of shoes make your spirit faster, a crane feather makes it jump higher.',
+        'The Tengu feather doubles the height of your jump. It is not for sale: very rarely it turns up while your AI works, you fish or you harvest.',
+        'Press Shift while walking to slide away fast, once every 3 seconds (» on touch screens).',
+        'Hold C (or tap ⤓ on touch screens) to crouch: you go slowly and cannot fall off an edge.',
+        'In the lantern run nothing changes: same speed and same jump for everyone.',
+        'Shop tidied up: readable prices, aligned cards, and “Bought!” no longer stretches the page.',
+        'Point at or tap “needs rank …” to read how to reach that rank and what you still need.',
+      ],
+    },
+    it: {
+      title: 'Scarpe più veloci, salti più alti',
+      items: [
+        'Nel negozio, scheda “Cammina”: due paia di scarpe rendono il tuo spirito più veloce, una piuma di gru lo fa saltare più in alto.',
+        'La Piuma di tengu raddoppia l’altezza del salto. Non si compra: molto di rado spunta mentre la tua AI lavora, peschi o raccogli.',
+        'Mentre cammini premi Shift per una scivolata veloce, una ogni 3 secondi (» sul telefono).',
+        'Tieni premuto C (o tocca ⤓ sul telefono) per accovacciarti: vai piano e non puoi cadere dai bordi.',
+        'Nella corsa delle lanterne non cambia niente: stessa velocità e stesso salto per tutti.',
+        'Negozio sistemato: prezzi leggibili, schede allineate, e “Comprato!” non allunga più la pagina.',
+        'Passa sopra a “serve il grado …”, o toccalo, per leggere come arrivarci e quanto ti manca.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-parla',
     date: '2026-12-22',
     en: {

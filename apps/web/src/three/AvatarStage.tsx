@@ -18,7 +18,7 @@ import { PortraitFallback } from './PreviewFallback';
 const portraitCenter = new THREE.Vector3();
 
 /** Shared portrait for the spirit, appearance editor and clothing previews. */
-export function AvatarStage({ tailor, stitch, look, outfit = null, head = null, accessory = null, aura = null, trail = null, level = 1, name, effectStudio = false, night: lighting }: { tailor?: boolean; stitch?: AgentView['stitch']; look: Look; outfit?: string | null; head?: string | null; accessory?: string | null; aura?: string | null; trail?: string | null; level?: number; name?: string; effectStudio?: boolean; night?: boolean }) {
+export function AvatarStage({ tailor, stitch, look, outfit = null, head = null, accessory = null, aura = null, trail = null, shoes = null, charm = null, level = 1, name, effectStudio = false, night: lighting }: { tailor?: boolean; stitch?: AgentView['stitch']; look: Look; outfit?: string | null; head?: string | null; accessory?: string | null; aura?: string | null; trail?: string | null; shoes?: string | null; charm?: string | null; level?: number; name?: string; effectStudio?: boolean; night?: boolean }) {
   const { theme } = useTheme();
   const night = lighting ?? theme === 'dark';
   const framedEffect = Boolean(aura || trail || effectStudio);
@@ -41,6 +41,8 @@ export function AvatarStage({ tailor, stitch, look, outfit = null, head = null, 
       accessory,
       aura,
       trail,
+      shoes,
+      charm,
       status: 'home',
       since: 0,
       island: null,
@@ -57,7 +59,7 @@ export function AvatarStage({ tailor, stitch, look, outfit = null, head = null, 
       visit: null,
       ais: [],
     }),
-    [stitch, look, outfit, head, accessory, aura, trail, level, name],
+    [stitch, look, outfit, head, accessory, aura, trail, shoes, charm, level, name],
   );
   return (
     <GraphicAsset fallback={<PortraitFallback look={look} name={name} />}>

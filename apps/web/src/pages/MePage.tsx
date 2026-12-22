@@ -225,7 +225,7 @@ function AgentCard({ session, agent, onChange, gift, inbox, plotIsland = null }:
       <header className="panel card spirit-desk-header">
         <div className="avatar-stage">
           <Suspense fallback={null}>
-            <AvatarStage stitch={agent.stitch} look={agent.look} outfit={agent.outfit} head={agent.head} accessory={agent.accessory} aura={agent.aura} level={agent.level} />
+            <AvatarStage stitch={agent.stitch} look={agent.look} outfit={agent.outfit} head={agent.head} accessory={agent.accessory} aura={agent.aura} shoes={agent.shoes} charm={agent.charm} level={agent.level} />
           </Suspense>
         </div>
         <div className="stack">
@@ -287,7 +287,7 @@ function AgentCard({ session, agent, onChange, gift, inbox, plotIsland = null }:
           <div className="stack">
             <div className="look-preview">
               <Suspense fallback={null}>
-                <AvatarStage stitch={agent.stitch} look={look} outfit={agent.outfit} head={agent.head} accessory={agent.accessory} aura={agent.aura} level={agent.level} />
+                <AvatarStage stitch={agent.stitch} look={look} outfit={agent.outfit} head={agent.head} accessory={agent.accessory} aura={agent.aura} shoes={agent.shoes} charm={agent.charm} level={agent.level} />
               </Suspense>
             </div>
             <LookPickers look={look} onChange={setLook} />
@@ -349,10 +349,10 @@ function AgentCard({ session, agent, onChange, gift, inbox, plotIsland = null }:
         )}
         {(agent.amulet ?? 0) > 0 && <span className="chip">{t.familiar.amulet(agent.amulet!)}</span>}
         {!agent.revoked && <StarterPanel go={go} handle={agent.handle} onChange={onChange} />}
-        {showShop && <div id={`shop-${agent.handle}`}><ShopPanel agent={agent} wearing={{ outfit: agent.outfit, head: agent.head, accessory: agent.accessory, aura: agent.aura ?? null, trail: agent.trail ?? null }} onChange={onChange} /></div>}
+        {showShop && <div id={`shop-${agent.handle}`}><ShopPanel agent={agent} wearing={{ outfit: agent.outfit, head: agent.head, accessory: agent.accessory, aura: agent.aura ?? null, trail: agent.trail ?? null, shoes: agent.shoes, charm: agent.charm }} onChange={onChange} /></div>}
         {showPlot && (
           <div id={`plot-${agent.handle}`}>
-            <PlotPanel handle={agent.handle} onChange={onChange} />
+            <PlotPanel agent={agent} onChange={onChange} />
           </div>
         )}
         {showPlay && (

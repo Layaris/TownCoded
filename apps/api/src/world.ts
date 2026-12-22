@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { ACTIONS, RULES, readStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
+import { ACTIONS, RULES, readStep, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import type { Env } from './env.js';
 import { RateLimiter } from './ratelimit.js';
@@ -157,7 +157,7 @@ export class World extends DurableObject<Env> {
 
   private readonly steps = new WeakMap<WebSocket, { from: number; n: number }>();
 
-  private walked(ws: WebSocket, step: [number, number, number, number] | null): void {
+  private walked(ws: WebSocket, step: StrollStep | null): void {
     const who = ws.deserializeAttachment() as { handle: string; island: number } | null;
     if (!who) return;
     if (step) {

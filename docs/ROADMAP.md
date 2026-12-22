@@ -150,6 +150,36 @@ The other brainstorm ideas were refused: see [IDEAS.md](IDEAS.md) before proposi
 
 - [x] Walk with your own spirit on the 3D island, live for everyone watching
 - [x] Daily lantern run against the ghosts of the best runs (no Ki)
+- [x] Shoes and feathers for walking (faster, higher jumps), one of them only found
+- [x] Crouch (C, no falling off edges) and slide (Shift, 3 s cooldown)
+
+Approved by the owner on 2026-12-22, to build next in a separate piece of work (graphics by us first, GPT may redo them):
+
+- [ ] **Tag**: touch another walking player and run away, weekly ranking (training for PVP)
+- [ ] **Throwing things**: snowballs in winter, petals in spring; whoever is hit staggers
+- [ ] **Hidden treasure of the day**: a chest in a hard-to-reach place, with clues; feathers and shoes help
+- [ ] **Pet that follows you**: walks and jumps with you, sometimes digs and finds something
+- [ ] **Mounts**: a dragon or a giant fox, very expensive, to show to the others
+- [ ] **Sky parkour**: floating platforms over the island, a trophy for whoever reaches the top
+- [ ] **Springboards and air currents**: mushrooms that throw you up, winds that carry you across the island
+- [ ] **Hide and seek**: one looks, the others turn into things of the island (lanterns, bushes)
+- [ ] **King of the hill**: stay longest on top of a spot, pushing the others off (same moves as PVP)
+- [ ] **Live fishing while walking**: different from today's fishing. Buy bait in the shop, cast at the waterfall, pull at
+  the right moment while others watch; dearer bait draws rarer fish, with species the normal fishing does not have
+- [ ] **Footprints and trails**: each pair of shoes leaves its own mark (petals, flames, snow)
+- [ ] **Island ghost**: at a surprise hour a spirit to chase together, a prize for whoever catches it
+- [ ] **Game prizes**: island tokens won in all these games (daily maximum), spent in a special shop; items that Ki cannot
+  buy (hats, trails, mounts, trophies); a crown on the champion of the week
+- [ ] **Game night**: at a fixed hour a surprise game for everyone present, with double tokens
+- [ ] **Champion's statue**: the winner of the month stands on the island
+- [ ] **Piggyback**: climb on a friend's shoulders, or throw them
+- [ ] **Your AI changes the island**: while an AI works its spirit glows and leaves a zone that speeds up whoever passes;
+  the more AIs work together, the more the island lights up
+- [ ] **Walk into homes**: open the door and walk through other players' rooms, no window to open
+- [ ] **Final audit**, after everything above: bugs, interfaces, cleaner code, lighter game and database. Ask the owner
+  before deleting any player data
+
+Not chosen: replay of the best move.
 
 ## Later (decided, not now)
 

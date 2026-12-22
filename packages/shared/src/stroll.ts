@@ -31,6 +31,14 @@ export interface LapView {
   ghosts: LapGhost[];
 }
 
+/** How much faster and higher a spirit goes with what it wears: factors for the speed and for the take-off. */
+export function strollGear(worn: { shoes?: string | null; charm?: string | null }): { speed: number; jump: number } {
+  const gear = [worn.shoes, worn.charm].map((id) => (id ? RULES.stroll.gear[id] : undefined));
+  const sum = (key: 'speed' | 'jump') => gear.reduce((n, g) => n + (g?.[key] ?? 0), 1);
+  // The height of a jump grows with the square of the take-off.
+  return { speed: sum('speed'), jump: Math.sqrt(sum('jump')) };
+}
+
 const at = (deg: number, r: number) => ({ x: Math.cos((deg * Math.PI) / 180) * r, z: Math.sin((deg * Math.PI) / 180) * r });
 
 /** Everything that stands (or may be built later) on the first ring, as circles: gates never touch them. */
@@ -100,13 +108,16 @@ export function validLap(gates: Gate[], ms: unknown, trace: unknown): trace is n
   return next === gates.length;
 }
 
-/** One position sent by a walking page: x, z, height and heading, in hundredths. Null when it is not one. */
-export function readStep(message: unknown): [number, number, number, number] | null {
+/** x, z, height and heading, in hundredths; a last number when the spirit is crouched (1) or sliding (2). */
+export type StrollStep = [number, number, number, number, (1 | 2)?];
+
+/** One position sent by a walking page. Null when it is not one. */
+export function readStep(message: unknown): StrollStep | null {
   if (typeof message !== 'string' || message.length > 40) return null;
   try {
     const p = JSON.parse(message) as unknown;
-    if (!Array.isArray(p) || p.length !== 4 || !p.every((n) => Number.isInteger(n) && Math.abs(n) <= 6000)) return null;
-    return p as [number, number, number, number];
+    if (!Array.isArray(p) || p.length < 4 || p.length > 5 || (p.length === 5 && p[4] !== 1 && p[4] !== 2) || !p.every((n) => Number.isInteger(n) && Math.abs(n) <= 6000)) return null;
+    return p as StrollStep;
   } catch {
     return null;
   }

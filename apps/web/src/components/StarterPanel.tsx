@@ -1,3 +1,4 @@
+import { RankNeed } from './RankNeed';
 import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
 import { RANKS, RULES } from '@towncoded/shared';
@@ -76,7 +77,7 @@ export function StarterPanel({ handle, onChange, go }: { go: (id:string)=>void; 
             {data.mentor ? (data.mentor.done ? w.mentorDone : w.mentorIs(data.mentor.name)) : w.mentorNone}
           </span>
           {!data.mentor?.done && (
-            <span className="faint" style={{ fontSize: 12 }}>{w.mentorHint(RANKS[RULES.mentorGoalLevel]!.title, RULES.mentorReward, RULES.apprenticeReward)}</span>
+            <span className="faint" style={{ fontSize: 12 }}><RankNeed level={RULES.mentorGoalLevel}>{w.mentorHint(RANKS[RULES.mentorGoalLevel]!.title, RULES.mentorReward, RULES.apprenticeReward)}</RankNeed></span>
           )}
         </div>
       )}

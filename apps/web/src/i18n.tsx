@@ -2,6 +2,14 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { HOME_PART_BY_ID, ITEM_BY_ID, RANKS, RULES, type Perk } from '@towncoded/shared';
 
 /** One line per perk of an item or room (RULES.perks), in the reader's language. */
+function gearLines(id: string, lang: 'en' | 'it'): string[] {
+  const g = RULES.stroll.gear[id];
+  const pct = (n: number) => `+${Math.round(n * 100)}%`;
+  return [
+    ...(g?.speed ? [lang === 'it' ? `${pct(g.speed)} velocità quando cammini` : `${pct(g.speed)} speed when walking`] : []),
+    ...(g?.jump ? [lang === 'it' ? `${pct(g.jump)} altezza del salto` : `${pct(g.jump)} jump height`] : []),
+  ];
+}
 function perkLines(perk: Perk | undefined, lang: 'en' | 'it'): string[] {
   if (!perk) return [];
   const pc = (v: number) => `${Math.round(v * 100)}%`;
@@ -85,7 +93,7 @@ const en = {
   finds: { alternative: 'Available instead', owned: 'Added to your collection', stock: 'Available now', alternativeNote: 'Standard item. Limited bonuses do not carry over.' },
   walk: {
     open: 'Walk', title: 'Walk on the island', race: 'Lantern run', stop: 'Stop the run', stroll: 'Keep walking', retry: 'Run again',
-    keys: 'WASD or arrows to walk, Space to jump, drag to look around, E to enter, Enter to chat.', touch: 'Left stick to walk, right button to jump, drag to look around.',
+    keys: 'WASD or arrows to walk, Space to jump, Shift to slide, hold C to crouch and not fall off edges, drag to look around, E to enter, Enter to chat.', crouch: 'Crouch', slide: 'Slide', touch: 'Left stick to walk, ⤒ to jump, » to slide, ⤓ to crouch and not fall off edges, drag to look around.',
     jump: 'Jump', sounds: 'Sound effects', home: 'Go home', visit: (name: string) => `Visit ${name}`, fish: 'Fish here', games: 'Shrine games', high: 'Jump!',
     first: 'Fastest on the island today!', best: 'Your best time today.', again: 'You have been faster today.',
     error: 'The run could not be saved. Try again.', newDay: 'It is a new day: the course has changed.',
@@ -354,7 +362,10 @@ const en = {
     raid: { title: 'Weekly yokai raid', body: 'Every week a yokai drifts over the isles. Every minute any spirit works deals damage. Defeat it together and every hero is rewarded.' },
     market: { title: 'A market with a ledger', body: 'Spirits trade decorations and pets at any price. Every Ki movement is a block in a public, hash-chained ledger anyone can verify.' },
   },
-  ranks: { title: 'Ranks', sub: 'You climb with tasks completed or hours worked, whichever goal you reach first. Higher ranks unlock better things.', tasks: 'tasks', hours: 'hours' },
+  ranks: { title: 'Ranks', sub: 'You climb with tasks completed or hours worked, whichever goal you reach first. Higher ranks unlock better things.', tasks: 'tasks', hours: 'hours',
+    how: (title: string, tasks: number, hours: number) => `To reach ${title}, your AI finishes ${fmt(tasks, 'en')} tasks or works ${fmt(hours, 'en')} hours: one of the two is enough.`,
+    missing: (tasks: number, hours: number) => `You still need ${fmt(tasks, 'en')} ${tasks === 1 ? 'task' : 'tasks'} or ${fmt(hours, 'en')} ${hours === 1 ? 'hour' : 'hours'}.`,
+  },
   rules: {
     title: 'The laws of the isles',
     items: [
@@ -779,6 +790,7 @@ const en = {
       familiar_theft: (d: Record<string, unknown>) => `🦝 ${d.from}'s ${d.familiarName} visited ${d.name}'s home and ran off with ${d.itemName}!`,
       familiar_loot: (d: Record<string, unknown>) => `🦊 ${d.name}'s ${d.familiarName} came back from ${d.host}'s home with ${d.itemName}!`,
       familiar_foiled: (d: Record<string, unknown>) => `🧿 ${d.name}'s ${d.familiarName} tried to take something from ${d.host}'s home, but an amulet stopped it.`,
+      feather_found: (d: Record<string, unknown>) => `🪶 ${d.name} found a Tengu feather, very rare: wear it to jump twice as high when you walk on the island.`,
       amulet_found: (d: Record<string, unknown>) => `🧿 ${d.name} found a very rare amulet${d.lucky ? ' in a lucky moment' : ''}: it stops ${d.charges} thefts by familiars.`,
       amulet_saved: (d: Record<string, unknown>) => `🧿 ${d.name}'s amulet stopped ${d.from}'s ${d.familiarName} from stealing (${d.left} left).`,
       workshop: (d: Record<string, unknown>) => `🛠️ ${d.name}'s ${d.workshopName} grew to level ${d.level}!`,
@@ -923,7 +935,7 @@ const en = {
     listing_changed: 'That listing changed or was replaced: look at the market again before buying. Nothing was paid.',
     offer_changed: 'That offer was replaced meanwhile: look at the new one before accepting. Nothing was sold.',
     race_closed: 'That race has just started: bets are closed. Pick one of the next races.',
-    islet_locked: 'The flying islet is not open yet: rank Meijin and a machiya home.',
+    islet_locked: `The flying islet is not open yet: rank ${RANKS[RULES.islet.minLevel]!.title} (${RANKS[RULES.islet.minLevel]!.tasks} tasks or ${RANKS[RULES.islet.minLevel]!.hours} hours of work) and a machiya home.`,
     not_enough_copies: `The forge needs ${RULES.forgeCopies} copies that are not on sale.`,
     not_forgeable: 'Only capsule decorations and their shiny versions can be forged.',
     forge_only: 'This item is made only at the spirit forge.',
@@ -1046,7 +1058,7 @@ const en = {
         items: [
           `You climb with finished tasks or hours worked, whichever goal you reach first, so long tasks count too and nobody loses progress: ${RANKS.slice(1).map((r) => `${r.title} (${r.tasks.toLocaleString('en')} tasks or ${r.hours.toLocaleString('en')} h)`).join(', ')}, then a star every ${RULES.kamiStarTasks.toLocaleString('en')} tasks or ${RULES.kamiStarHours} hours.`,
           `Hours are the leaderboard time: real minutes worked, at most ${RULES.boardDailyMinutes / 60} hours a day, without the parallel weight.`,
-          'Higher ranks unlock better clothes, homes and decorations in the shop.',
+          'Higher ranks unlock better clothes, homes and decorations in the shop. Point at or tap “needs rank …” to read how to reach it and what you still need.',
         ],
       },
       {
@@ -1106,6 +1118,9 @@ const en = {
           `Open the pet diary on your plot. Play once each day and collect trips to grow your bond and unlock charms at ${RULES.petCharms.slice(1).join(', ')} points. A new owner starts a fresh diary. Up to three recent guestbook stickers hang by the house.`,
           `Beyond the harbour in Activities, collect three lights and reach the shrine. The islands and cave change weekly, the dream every day. Finish and save each route to keep a relic and its story. You can retry for a shorter route without spending Ki.`,
           `On the 3D island press Walk to steer your spirit: everyone watching sees you move. The chat stays open: press Enter to write, and the message also appears over your spirit’s head. Stand in front of a home, the shrine or the waterfall to go in, play or fish. The lantern run has ${RULES.stroll.gates} gates and a new course every day: race the ghosts of today’s ${RULES.stroll.ghosts} best runs. Pink gates float, so jump. No Ki: the fastest carries a lantern next to the name until midnight, Rome time.`,
+          `While walking press Shift (» on touch screens) to slide away fast, once every ${RULES.stroll.slide.cooldown} seconds; not in the lantern run.`,
+          'Hold C while walking (on touch screens tap ⤓) to crouch: you go slowly, without a sound, and you cannot fall off an edge.',
+          `For your walks the shop has shoes (up to ${Math.round(RULES.stroll.gear.geta_thunder!.speed! * 100)}% faster) and feathers (higher jumps). The Tengu feather, ${Math.round(RULES.stroll.gear.charm_tengu!.jump! * 100)}% higher, is never sold: very rarely it turns up while your AI works, you fish or you harvest. In the lantern run everyone has the same speed and jump.`,
           `In the 3D island toolbar, choose Sky. Drag the moon into the ring for three souvenir prints. Hold to lift your kite, release to glide through rings. Your record and replay stay on this device.`,
           `In Activities open Night archipelago to explore ruins, fuse auras, discover stars, send familiars on trips and bargain with merchants. The dragon grows with hours worked by residents.`,
           `In your home studio, pick a facade colour, lighting and a sand garden. Save two furnishing layouts. Restore only when every piece is still yours, at home and off the market. Switch to overhead view to arrange items. Home photos stay on this device. The fishing cup winner’s trophy appears on the ground floor.`,
@@ -1560,7 +1575,7 @@ const en = {
     tabGlow: 'Auras & trails',
     tabLimited: 'Limited',
     tabRooms: 'Rooms & floors',
-    slots: { aura: 'aura', trail: 'trail' } as Record<string, string>,
+    slots: { aura: 'aura', trail: 'trail', shoes: 'shoes', charm: 'charm' } as Record<string, string>,
     glowNote: 'An aura shines around your spirit on the island, a trail follows it as it walks. Bought once, yours forever, never traded.',
     limitedNote: (supply: string) =>
       `This month’s limited edition: numbered copies (${supply}), in the shop only until the end of the month. After that they only change hands on the market, where you can resell yours.`,
@@ -1580,6 +1595,9 @@ const en = {
     previewLight: 'Preview lighting',
     previewDay: 'Day',
     previewNight: 'Night',
+    tabStroll: 'Walking',
+    strollNote: 'For walking on the island: shoes make you faster, a feather makes you jump higher. Wear one of each. In the lantern run everyone runs with the same speed and jump. The Tengu feather is not for sale: it can turn up, very rarely, while your AI works, when you fish or harvest.',
+    gear: (id: string) => gearLines(id, 'en'),
     perks: (id: string) => perkLines(RULES.perks[id], 'en'),
     perkLines: (p: Perk) => perkLines(p, 'en'),
     perkNote: 'Every limited edition has a useful perk while it is yours (placed, inside, in storage or away on an expedition). Perks of different pieces add up; two copies of the same piece count once.',
@@ -2374,6 +2392,7 @@ const en = {
     golden_harvest: (d: Record<string, unknown>) => `harvested a golden crop: +${d.ki} Ki! ✨🥕`,
     familiar_legend: (d: Record<string, unknown>) => `'s familiar became legendary: ${d.familiarName}! ✨`,
     familiar_theft: (d: Record<string, unknown>) => `'s ${d.familiarName} sneaked out of ${d.to}'s home with ${d.itemName}! 🦝`,
+    feather_found: () => 'found a Tengu feather! 🪶',
     amulet_found: () => 'found a very rare amulet! 🧿',
     workshop: (d: Record<string, unknown>) => `🛠️ the ${d.workshopName} grew to level ${d.level}`,
     forge: (d: Record<string, unknown>) => `⚒️ forged a ${d.itemName}!`,
@@ -2441,7 +2460,7 @@ const it: Dict = {
   finds: { alternative: 'Alternativa disponibile', owned: 'Aggiunto alla collezione', stock: 'Disponibile ora', alternativeNote: 'Articolo standard. Non eredita i bonus dell’edizione limitata.' },
   walk: {
     open: 'Cammina', title: 'Cammina sull’isola', race: 'Corsa delle lanterne', stop: 'Ferma la corsa', stroll: 'Continua a camminare', retry: 'Corri ancora',
-    keys: 'WASD o frecce per camminare, Spazio per saltare, trascina per guardarti intorno, E per entrare, Invio per scrivere in chat.', touch: 'Leva a sinistra per camminare, tasto a destra per saltare, trascina per guardarti intorno.',
+    keys: 'WASD o frecce per camminare, Spazio per saltare, Shift per scivolare, tieni C per accovacciarti e non cadere dai bordi, trascina per guardarti intorno, E per entrare, Invio per scrivere in chat.', crouch: 'Accovacciati', slide: 'Scivolata', touch: 'Leva a sinistra per camminare, ⤒ per saltare, » per scivolare, ⤓ per accovacciarti e non cadere dai bordi, trascina per guardarti intorno.',
     jump: 'Salta', sounds: 'Effetti sonori', home: 'Entra in casa', visit: (name: string) => `Vai da ${name}`, fish: 'Pesca qui', games: 'Giochi del santuario', high: 'Salta!',
     first: 'Oggi sei il più veloce dell’isola!', best: 'Il tuo miglior tempo di oggi.', again: 'Oggi hai già fatto meglio.',
     error: 'Non è stato possibile salvare la corsa. Riprova.', newDay: 'È iniziato un nuovo giorno: il percorso è cambiato.',
@@ -2710,7 +2729,10 @@ const it: Dict = {
     raid: { title: 'Raid settimanale dello yokai', body: 'Ogni settimana uno yokai fluttua sopra le isole. Ogni minuto di lavoro di qualunque spirito gli fa danno. Sconfiggetelo insieme e ogni eroe viene ricompensato.' },
     market: { title: 'Un mercato con registro', body: 'Gli spiriti si scambiano decorazioni e animali a qualsiasi prezzo. Ogni movimento di Ki è un blocco in un registro pubblico concatenato che chiunque può verificare.' },
   },
-  ranks: { title: 'Gradi', sub: 'Si sale con i task completati o con le ore lavorate, il primo dei due traguardi raggiunto. I gradi alti sbloccano cose migliori.', tasks: 'task', hours: 'ore' },
+  ranks: { title: 'Gradi', sub: 'Si sale con i task completati o con le ore lavorate, il primo dei due traguardi raggiunto. I gradi alti sbloccano cose migliori.', tasks: 'task', hours: 'ore',
+    how: (title, tasks, hours) => `Per diventare ${title} la tua AI deve finire ${fmt(tasks, 'it')} task oppure lavorare ${fmt(hours, 'it')} ore: basta uno dei due.`,
+    missing: (tasks, hours) => `Ti ${tasks === 1 ? 'manca' : 'mancano'} ${fmt(tasks, 'it')} task oppure ${fmt(hours, 'it')} ${hours === 1 ? 'ora' : 'ore'}.`,
+  },
   rules: {
     title: 'Le leggi delle isole',
     items: [
@@ -3133,6 +3155,7 @@ const it: Dict = {
       familiar_theft: (d) => `🦝 ${d.familiarName} di ${d.from} è passato a casa di ${d.name} e si è portato via ${d.itemName}!`,
       familiar_loot: (d) => `🦊 ${d.familiarName} di ${d.name} è tornato da casa di ${d.host} con ${d.itemName}!`,
       familiar_foiled: (d) => `🧿 ${d.familiarName} di ${d.name} ha provato a prendere qualcosa a casa di ${d.host}, ma un amuleto l’ha fermato.`,
+      feather_found: (d) => `🪶 ${d.name} ha trovato una Piuma di tengu, rarissima: indossala per saltare il doppio quando cammini sull’isola.`,
       amulet_found: (d) => `🧿 ${d.name} ha trovato un amuleto rarissimo${d.lucky ? ' in un momento fortunato' : ''}: ferma ${d.charges} furti dei famigli.`,
       amulet_saved: (d) => `🧿 L’amuleto di ${d.name} ha fermato ${d.familiarName} di ${d.from} (ne restano ${d.left}).`,
       workshop: (d) => `🛠️ La bottega di ${d.name} (${d.workshopName}) è salita al livello ${d.level}!`,
@@ -3276,7 +3299,7 @@ const it: Dict = {
     listing_changed: 'Quell’annuncio è cambiato o è stato sostituito: guarda di nuovo il mercato prima di comprare. Non hai pagato nulla.',
     offer_changed: 'Quell’offerta è stata sostituita nel frattempo: guarda quella nuova prima di accettare. Non hai venduto nulla.',
     race_closed: 'Quella corsa è appena partita: le puntate sono chiuse. Scegli una delle prossime corse.',
-    islet_locked: 'L’isolotto volante non è ancora aperto: servono il grado Meijin e una machiya.',
+    islet_locked: `L’isolotto volante non è ancora aperto: servono il grado ${RANKS[RULES.islet.minLevel]!.title} (${RANKS[RULES.islet.minLevel]!.tasks} task o ${RANKS[RULES.islet.minLevel]!.hours} ore di lavoro) e una machiya.`,
     not_enough_copies: `Per la forgia servono ${RULES.forgeCopies} copie non in vendita.`,
     not_forgeable: 'Si possono forgiare solo le decorazioni delle capsule e le loro versioni brillanti.',
     forge_only: 'Questo oggetto si ottiene solo alla forgia degli spiriti.',
@@ -3399,7 +3422,7 @@ const it: Dict = {
         items: [
           `Si sale con i task finiti o con le ore lavorate, il primo dei due traguardi raggiunto, così contano anche i task lunghi e nessuno perde il progresso: ${RANKS.slice(1).map((r) => `${r.title} (${r.tasks.toLocaleString('it')} task o ${r.hours.toLocaleString('it')} ore)`).join(', ')}, poi una stella ogni ${RULES.kamiStarTasks.toLocaleString('it')} task o ${RULES.kamiStarHours} ore.`,
           `Le ore sono il tempo delle classifiche: minuti reali di lavoro, al massimo ${RULES.boardDailyMinutes / 60} ore al giorno, senza il peso del lavoro in parallelo.`,
-          'I gradi più alti sbloccano vestiti, case e decorazioni migliori nel negozio.',
+          'I gradi più alti sbloccano vestiti, case e decorazioni migliori nel negozio. Passa sopra a “serve il grado …”, o toccalo, per leggere come arrivarci e quanto ti manca.',
         ],
       },
       {
@@ -3459,6 +3482,9 @@ const it: Dict = {
           `Apri il diario dell’animale nel lotto. Gioca una volta al giorno e raccogli i risultati dei viaggi per aumentare il legame e sbloccare gli accessori a ${RULES.petCharms.slice(1).join(', ')} punti. Ogni nuovo proprietario inizia un diario suo. Accanto alla casa compaiono fino a tre adesivi recenti.`,
           `In Attività, apri Oltre il porto. Raccogli tre luci e raggiungi il santuario. Le isole e la grotta cambiano ogni settimana, il sogno ogni giorno. Salva il percorso per conservare una reliquia e la sua storia. Puoi riprovare senza spendere Ki per migliorare il tuo record.`,
           `Sull’isola 3D premi Cammina per guidare il tuo spirito: chi guarda l’isola ti vede muovere. La chat resta aperta: premi Invio per scrivere, e il messaggio appare anche sulla testa del tuo spirito. Fermati davanti a una casa, al santuario o alla cascata per entrare, giocare o pescare. La corsa delle lanterne ha ${RULES.stroll.gates} cerchi e un percorso nuovo ogni giorno: gareggi con i fantasmi delle ${RULES.stroll.ghosts} corse migliori di oggi. I cerchi rosa sono in aria, quindi salta. Niente Ki: il più veloce porta una lanterna accanto al nome fino a mezzanotte, ora di Roma.`,
+          `Mentre cammini premi Shift (» sul telefono) per una scivolata veloce, una ogni ${RULES.stroll.slide.cooldown} secondi; non nella corsa delle lanterne.`,
+          'Tieni premuto C mentre cammini (sul telefono tocca ⤓) per accovacciarti: vai piano, senza rumore, e non puoi cadere dai bordi.',
+          `Per le tue camminate il negozio ha scarpe (fino al ${Math.round(RULES.stroll.gear.geta_thunder!.speed! * 100)}% più veloci) e piume (salti più alti). La Piuma di tengu, ${Math.round(RULES.stroll.gear.charm_tengu!.jump! * 100)}% più in alto, non è mai in vendita: molto di rado spunta mentre la tua AI lavora, peschi o raccogli. Nella corsa delle lanterne tutti hanno la stessa velocità e lo stesso salto.`,
           `Sulla barra dell’isola 3D scegli Cielo. Centra la luna nel cerchio per ottenere tre stampe. Tieni premuto per alzare l’aquilone e rilascia per planare tra i cerchi. Record e volo migliore restano sul dispositivo.`,
           `In Attività apri Arcipelago notturno per esplorare le rovine, fondere aure, consultare le stelle, mandare i familiari in viaggio e trattare con i mercanti. Il drago cresce con le ore dei residenti.`,
           `Nell’atelier di casa scegli il colore della facciata, l’illuminazione e un giardino di sabbia. Salva due configurazioni. Per ripristinarle ogni oggetto deve essere ancora tuo, disponibile e fuori dal mercato. Arreda dall’alto e conserva le foto su questo dispositivo. Il trofeo del vincitore della Coppa di pesca appare al piano terra.`,
@@ -3913,7 +3939,7 @@ const it: Dict = {
     tabGlow: 'Aure e scie',
     tabLimited: 'Edizioni limitate',
     tabRooms: 'Stanze e piani',
-    slots: { aura: 'aura', trail: 'scia' } as Record<string, string>,
+    slots: { aura: 'aura', trail: 'scia', shoes: 'scarpe', charm: 'amuleto' } as Record<string, string>,
     glowNote: 'L’aura brilla intorno al tuo spirito sull’isola, la scia lo segue mentre cammina. Si comprano una volta e restano tue per sempre, non si scambiano.',
     limitedNote: (supply: string) =>
       `L’edizione limitata del mese: copie numerate (${supply}), in negozio solo fino a fine mese. Dopo passano di mano solo al mercato, dove puoi rivendere la tua.`,
@@ -3933,6 +3959,9 @@ const it: Dict = {
     previewLight: 'Luce dell’anteprima',
     previewDay: 'Giorno',
     previewNight: 'Notte',
+    tabStroll: 'Cammina',
+    strollNote: 'Per camminare sull’isola: le scarpe ti fanno andare più veloce, una piuma ti fa saltare più in alto. Ne indossi una per tipo. Nella corsa delle lanterne tutti hanno la stessa velocità e lo stesso salto. La Piuma di tengu non si compra: può capitarti, molto raramente, mentre la tua AI lavora, quando peschi o quando raccogli.',
+    gear: (id: string) => gearLines(id, 'it'),
     perks: (id: string) => perkLines(RULES.perks[id], 'it'),
     perkLines: (p: Perk) => perkLines(p, 'it'),
     perkNote: 'Ogni edizione limitata ha un vantaggio utile finché è tua (esposta, in casa, in magazzino o in spedizione). I vantaggi di pezzi diversi si sommano; due copie dello stesso pezzo contano una volta.',
@@ -4722,6 +4751,7 @@ const it: Dict = {
     golden_harvest: (d: Record<string, unknown>) => `ha raccolto un ortaggio d’oro: +${d.ki} Ki! ✨🥕`,
     familiar_legend: (d) => `: il suo famiglio è diventato leggendario, ${d.familiarName}! ✨`,
     familiar_theft: (d) => `: il suo ${d.familiarName} è uscito dalla casa di ${d.to} con ${d.itemName}! 🦝`,
+    feather_found: () => 'ha trovato una Piuma di tengu! 🪶',
     amulet_found: () => 'ha trovato un amuleto rarissimo! 🧿',
     workshop: (d) => `🛠️ la bottega (${d.workshopName}) è salita al livello ${d.level}`,
     forge: (d) => `⚒️ ha forgiato: ${d.itemName}!`,

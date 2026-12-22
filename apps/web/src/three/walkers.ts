@@ -1,3 +1,4 @@
+import type { StrollStep } from '@towncoded/shared';
 import { useSyncExternalStore } from 'react';
 
 /**
@@ -6,6 +7,9 @@ import { useSyncExternalStore } from 'react';
  * asleep indoors come out).
  */
 export interface Walk {
+  crouch?: boolean;
+  /** Seconds of slide left (any number above 0 for the spirits of others). */
+  slide?: number;
   x: number;
   y: number;
   z: number;
@@ -43,10 +47,10 @@ export function dropWalker(handle: string) {
   if (walkers.delete(handle)) announce();
 }
 /** A position from the server: never moves the spirit steered from this page. */
-export function hearWalker(handle: string, at: [number, number, number, number] | null) {
+export function hearWalker(handle: string, at: StrollStep | null) {
   if (walkers.get(handle)?.local) return;
   if (!at) return dropWalker(handle);
-  putWalker(handle, { x: at[0] / 100, z: at[1] / 100, y: at[2] / 100, yaw: at[3] / 100, speed: 0, local: false, seen: Date.now() });
+  putWalker(handle, { x: at[0] / 100, z: at[1] / 100, y: at[2] / 100, yaw: at[3] / 100, crouch: at[4] === 1, slide: at[4] === 2 ? 1 : 0, speed: 0, local: false, seen: Date.now() });
 }
 export function forgetWalkers(all = true) {
   for (const [handle, w] of walkers) if (!w.local && (all || Date.now() - w.seen > WALK_TIMEOUT)) walkers.delete(handle);

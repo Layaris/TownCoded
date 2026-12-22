@@ -90,5 +90,7 @@ describe('Lantern run', () => {
 
 it('reads only four small whole numbers as a step', () => {
   expect(readStep('[120,-340,0,157]')).toEqual([120, -340, 0, 157]);
-  for (const bad of ['[1,2,3]', '[1,2,3,4,5]', '[1.5,2,3,4]', '[1,2,3,"x"]', '[99999,0,0,0]', '{"a":1}', 'nope', '[1,2,3,4]' + ' '.repeat(40)]) expect(readStep(bad)).toBeNull();
+  expect(readStep('[120,-340,0,157,1]')).toEqual([120, -340, 0, 157, 1]);
+  expect(readStep('[120,-340,0,157,2]')?.[4]).toBe(2);
+  for (const bad of ['[1,2,3]', '[1,2,3,4,3]', '[1,2,3,4,1,1]', '[1,2,3,4,5]', '[1.5,2,3,4]', '[1,2,3,"x"]', '[99999,0,0,0]', '{"a":1}', 'nope', '[1,2,3,4]' + ' '.repeat(40)]) expect(readStep(bad)).toBeNull();
 });

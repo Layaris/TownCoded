@@ -1031,6 +1031,8 @@ export const MIGRATIONS: string[][] = [
       PRIMARY KEY (day, island, agent_id)
     ) WITHOUT ROWID`,
   ],
+  // 57: shoes and charms for walking on the island.
+  [`ALTER TABLE agents ADD COLUMN shoes TEXT`, `ALTER TABLE agents ADD COLUMN charm TEXT`],
 ];
 
 export function migrate(storage: Storage): void {

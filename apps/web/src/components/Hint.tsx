@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 const WIDTH = 240;
@@ -9,8 +9,9 @@ const MARGIN = 8;
  * A small "?" that explains something on hover, focus or tap (no free text: our own strings only).
  * The bubble is rendered in a portal on <body> with fixed coordinates: inside the side panels it used to be clipped by
  * their scroll box and drawn under the 3D canvas, and the native `title` showed a second copy of the same text.
+ * With `children` those words carry the explanation themselves (dotted underline) in place of the "?".
  */
-export function Hint({ text }: { text: string }) {
+export function Hint({ text, children }: { text: string; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const anchor = useRef<HTMLSpanElement>(null);
@@ -45,10 +46,10 @@ export function Hint({ text }: { text: string }) {
   return (
     <span
       ref={anchor}
-      className={`hint${open ? ' open' : ''}`}
+      className={`${children ? 'hint-words' : 'hint'}${open ? ' open' : ''}`}
       tabIndex={0}
       role="button"
-      aria-label={text}
+      aria-label={typeof children === 'string' ? `${children}. ${text}` : text}
       onClick={(e) => {
         // Always opens: focus already opened it on the same tap, so a toggle would close it at once.
         e.stopPropagation();
@@ -62,7 +63,7 @@ export function Hint({ text }: { text: string }) {
         if (e.key === 'Escape') setOpen(false);
       }}
     >
-      ?
+      {children ?? '?'}
       {open &&
         createPortal(
           <span
