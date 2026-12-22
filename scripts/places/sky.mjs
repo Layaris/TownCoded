@@ -205,7 +205,7 @@ const variants = {
     const RED = '#ef4433', DEEP = '#b81f30';
     m.put(kit.sheet(m.afar ? 6 : 20, m.afar ? 18 : 60, (u, v) => { const p = line.getPoint(u), a = v * TAU, k = 1 + 0.012 * Math.sin(a * 5 + 1) * (1 - u); return [Math.sin(a) * p.x * k, p.y, Math.cos(a) * p.x * k]; }, null, true), RED, { ...still, vary: 0, dirt: 0, ao: 0.5, glow: 0.05, paint: (p, _n, c) => {
       const a = Math.atan2(p.x, p.z), e = Math.hypot(p.x, p.z);
-      c.set(DEEP).lerp(k2.set(RED), smoothstep(p.y, 0.14, 0.34)).lerp(k2.set('#ff7a55'), 0.55 * smoothstep(p.y, 0.4, 0.585)).multiplyScalar(0.94 + 0.1 * noise(Math.cos(a) * 14, e * 3, Math.sin(a) * 14));
+      c.set(DEEP).lerp(k2.set(RED), smoothstep(p.y, 0.14, 0.34)).lerp(k2.set('#ff8a4e'), 0.6 * smoothstep(p.y, 0.4, 0.585)).lerp(k2.set('#8d1428'), 0.55 * smoothstep(-p.y, -0.24, -0.13)).multiplyScalar(0.90 + 0.12 * noise(Math.cos(a) * 14, e * 3, Math.sin(a) * 14) + 0.10 * noise(Math.cos(a) * 34, e * 1.5, Math.sin(a) * 34));
     } });
     // The pale border rolled under the cap, and the gills.
     m.put(new THREE.TorusGeometry(0.952, 0.03, m.afar ? 4 : 7, m.afar ? 18 : 60).rotateX(Math.PI / 2).translate(0, 0.13, 0), '#ffd9b8', { ...still, dirt: 0 });
@@ -214,18 +214,24 @@ const variants = {
     m.put(lathe([[0.37, -0.03], [0.32, 0.0], [0.275, 0.05], [0.262, 0.1], [0.285, 0.15], [0.34, 0.2]], 28, { hard: 0, wave: (a) => 1 + 0.018 * Math.sin(a * 11) }), '#fff0d8', { ...still, dirt: 0, glow: 0.12, paint: (p, _n, c) => c.lerp(k2.set('#d9b98c'), 0.7 * smoothstep(-p.y, -0.06, 0.03)).multiplyScalar(0.93 + 0.1 * noise(Math.atan2(p.x, p.z) * 18, p.y * 4, 2)) });
     // The torn veil around the stem.
     m.put(kit.sheet(2, m.afar ? 12 : 44, (u, v) => { const a = v * TAU, e = lerp(0.265, 0.40, u); return [Math.sin(a) * e, 0.105 - u * (0.05 + 0.022 * Math.abs(Math.sin(a * 6 + Math.sin(a * 3)))), Math.cos(a) * e]; }), '#fff7e6', { ...still, dirt: 0 });
-    // White warts, each with its own outline, lying on the cap.
+    // White warts, each with its own outline: thick crusts that break up towards the rim. Measured along the skin, so
+    // the low ones bend with it.
+    const long = line.getLength();
     const wart = (k, a, w, seed) => {
-      const p = line.getPoint(k), t = line.getTangent(k), n = V(Math.sin(a) * -t.y, t.x, Math.cos(a) * -t.y).multiplyScalar(-1).normalize(), side = V(Math.cos(a), 0, -Math.sin(a)), up = V().crossVectors(side, n);
-      if (n.y < 0) n.negate();
-      m.put(kit.sheet(m.afar ? 1 : 3, m.afar ? 14 : 28, (u, v) => { const b = v * TAU, e = w * u * (0.88 + 0.24 * noise(Math.cos(b) * 1.5 + seed, seed, Math.sin(b) * 1.5)), q = V(Math.sin(a) * p.x, p.y, Math.cos(a) * p.x).addScaledVector(side, Math.cos(b) * e).addScaledVector(up, Math.sin(b) * e), R = Math.hypot(q.x, q.z);
-        // Back onto the cap, a little raised.
-        let lo = 0, hi = 1; for (let i = 0; i < 14; i++) { const mid = (lo + hi) / 2; if (line.getPoint(mid).x > R) lo = mid; else hi = mid; }
-        const on = R > 0.999 ? q.y : line.getPoint((lo + hi) / 2).y;
-        return [q.x + n.x * 0.018 * (1 - u ** 3), on + (0.02 * (1 - u ** 3) - 0.004) * (0.6 + n.y * 0.4), q.z + n.z * 0.018 * (1 - u ** 3)]; }, null, true), '#fff6ea', { ...still, dirt: 0, vary: 0.03, glow: 0.07 });
+      m.put(kit.sheet(m.afar ? 2 : 5, m.afar ? 12 : 26, (u, v) => {
+        const b = v * TAU, rough = 0.86 + 0.3 * noise(Math.cos(b) * 1.7 + seed, seed, Math.sin(b) * 1.7), e = w * u * rough;
+        let t = k + Math.cos(b) * e / long, turn = a;
+        // On top the skin has no side: across the middle it is a flat place.
+        if (k > 0.99) { const R = e, f = clamp(1 - R / long, 0, 1); t = f; turn = -b; } else turn = a + Math.sin(b) * e / Math.max(0.2, line.getPoint(clamp(k, 0, 1)).x);
+        t = clamp(t, 0.02, 1);
+        const p = line.getPoint(t), d = line.getTangent(Math.min(0.995, t)), high = Math.min(k > 0.99 ? 0.028 : 0.038, w * 0.34) * Math.sqrt(Math.max(0, 1 - u * u * u)) * (0.75 + 0.4 * noise(seed + Math.cos(b) * u * 3, 7, Math.sin(b) * u * 3)) - (u === 1 ? 0.006 : 0);
+        const x = p.x + d.y * high, y = p.y - d.x * high;
+        return [Math.sin(turn) * x, y, Math.cos(turn) * x];
+      }, null, true), '#fff3e2', { ...still, dirt: 0, vary: 0.03, glow: 0.05, ao: 0.6, paint: (p, n, c) => c.multiplyScalar(0.88 + 0.16 * noise(p.x * 16, p.y * 16, p.z * 16)).lerp(k2.set('#e7bd9a'), 0.45 * smoothstep(-n.y, -0.55, 0.1)) });
     };
     if (!snow) wart(1, 0, 0.17, 3); if (!snow) for (let i = 0; i < 5; i++) wart(0.72, i * 1.257 + 0.3, 0.12 + (i % 2) * 0.035, i * 3.1); for (let i = 0; i < 9; i++) wart(0.5 - (i % 3) * 0.05, i * 0.698 + 0.1, 0.085 + (i % 3) * 0.018, i * 5.3 + 1);
-    if (snow) m.put(kit.sheet(m.afar ? 3 : 12, m.afar ? 16 : 60, (u, v) => { const a = v * TAU, k = 1 - u * (0.62 + 0.16 * noise(Math.cos(a) * 2.2, 4, Math.sin(a) * 2.2)), p = line.getPoint(k); return [Math.sin(a) * p.x, Math.min(0.588, p.y + 0.024 * (1 - u ** 8) - (u === 1 ? 0.012 : 0)), Math.cos(a) * p.x]; }), SNOW, { ...still, dirt: 0, ao: 0.4, paint: ice });
+    near(m, () => { for (let i = 0; i < 26; i++) { const k = 0.2 + 0.6 * noise(i * 3.7, 1.3, 0.4); if (!snow || k < 0.36) wart(k, i * 2.399 + 0.25, 0.022 + 0.022 * noise(i * 5.1, 8.2, 3.3), i * 1.7 + 40); } });
+    if (snow) m.put(kit.sheet(m.afar ? 3 : 12, m.afar ? 16 : 60, (u, v) => { const a = v * TAU, k = 1 - u * (0.52 + 0.30 * noise(Math.cos(a) * 3.1, 4, Math.sin(a) * 3.1)), p = line.getPoint(k), d = line.getTangent(Math.min(0.995, k)), h = 0.045 * Math.sqrt(1 - u ** 7) - (u === 1 ? 0.02 : 0), x = Math.max(0, p.x + d.y * h * Math.min(1, u * 4)); return [Math.sin(a) * x, p.y + Math.max(0.35, -d.x) * h * (u === 1 ? 0.3 : 1), Math.cos(a) * x]; }), SNOW, { ...still, dirt: 0, ao: 0.4, paint: ice });
     // A small face under the cap, looking out.
     for (const s of [-1, 1]) { m.put(ball(0.03, [0.85, 1.2, 0.5], 9).translate(s * 0.09, 0.062, 0.268), '#43282f', { ...still, dirt: 0 }); near(m, () => { m.put(ball(0.009, [1, 1, 0.6], 5).translate(s * 0.09 + 0.01, 0.076, 0.284), '#ffffff', { ...still, dirt: 0, glow: 0.7 }); m.put(ball(0.026, [1.2, 0.7, 0.3], 8).translate(s * 0.155, 0.035, 0.245), '#ff9f96', { ...still, dirt: 0 }); }); }
     near(m, () => { m.put(tube([[-0.022, 0.05, 0.277], [0, 0.036, 0.281], [0.022, 0.05, 0.277]], 0.006, { n: 5, sides: 4 }), '#43282f', { ...still, dirt: 0 }); if (!snow) { toadstool(m, 0.46, 0.3, 0.1); toadstool(m, -0.5, 0.18, 0.075); } });
