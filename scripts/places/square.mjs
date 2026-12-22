@@ -215,6 +215,24 @@ const pieces = {
   },
   /** A lantern on a long cord, to hang from the boughs. */
   ...Object.fromEntries(dye.map((mat, i) => [`hanging-${i}`, (m) => lantern(m, 0.135, 0.3, { mat, cord: 0.95 })])),
+  /** A mast of the festival: 3.6 tall, lacquered, with green bamboo leaves and paper streamers at the top. Its front is +z. */
+  mast(m) {
+    foot(m, 0.12, 0.1);
+    m.put(tube([[0, 0.06, 0], [0, 1.8, 0], [0, 3.5, 0]], (t) => 0.045 - t * 0.014, { n: 4, sides: 12 }), '#8c3a30', { ...S, vary: 0.03, paint: grain('y', 0.7) });
+    for (const y of [0.16, 0.7, 2.2, 3.36]) gold(m, lathe([[0.034, -0.022], [0.052, -0.016], [0.052, 0.016], [0.034, 0.022]], 12, { hard: 0.8 }).translate(0, y, 0));
+    gold(m, lathe([[0, 0], [0.045, 0.005], [0.055, 0.035], [0.03, 0.06], [0.045, 0.085], [0.028, 0.13], [0, 0.17]], 12, { hard: 0.7 }).translate(0, 3.48, 0), 0.12);
+    for (let i = 0; i < (few ? 5 : 11); i++) {
+      const a = i * 2.4, y = 3.0 + (i % 5) * 0.075, l = 0.24 + 0.06 * (i % 3);
+      cloth(m, 5, 2, (u, v) => { const w = (v - 0.5) * 0.065 * Math.sin(Math.PI * Math.min(1, u * 0.9 + 0.12)), r = 0.03 + u * l; return [Math.cos(a) * r - Math.sin(a) * w, y + 0.1 * Math.sin(u * 2.6) - 0.12 * u * u, Math.sin(a) * r + Math.cos(a) * w]; }, { color: i % 2 ? '#5f9a4c' : '#79b057', thick: 0.003 });
+    }
+    near(m, () => { for (let i = 0; i < 3; i++) { const a = 0.6 + i * 2.1, mat = dye[i]; cloth(m, 7, 3, (u, v) => { const w = (v - 0.5) * 0.07, r = 0.075 + 0.05 * u; return [Math.cos(a) * r - Math.sin(a) * w, 2.96 - u * 0.5, Math.sin(a) * r + Math.cos(a) * w + 0.018 * Math.sin(u * 7 + i)]; }, { mat, glow: 0.06 }); } });
+  },
+  /** A cord 5.68 long along x, its ends at y = 0, with six paper lanterns (three/Festival.tsx knows where they are). */
+  festoon(m) {
+    const long = 5.68, at = (x) => -0.62 * (1 - (2 * x / long) ** 2), xs = Array.from({ length: 13 }, (_, i) => long * (i / 12 - 0.5));
+    m.put(tube(xs.map((x) => [x, at(x), 0]), 0.013, { n: few ? 14 : 36, sides: few ? 3 : 6 }), '#c9a468', { ...S, vary: 0.05 });
+    for (let i = 0; i < 6; i++) { const x = long * ((i + 0.5) / 6 - 0.5); m.at([x, at(x), 0], 0, () => lantern(m, 0.19, 0.42, { mat: dye[i % 3], cord: 0.12 })); }
+  },
   /** A bench 1.95 wide: slats, turned arms, a cushion. The seat at 0.484 and the back behind (-z), as people sit there. */
   bench(m) {
     for (const s of [-1, 1]) {

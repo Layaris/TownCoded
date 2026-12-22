@@ -4,7 +4,7 @@ import * as T from 'three';
 import type { PlotView, SeasonTheme } from '@towncoded/shared';
 import { plotToWorld, WORK_PLACES } from './layout';
 import { flowerShape, tuftShape, wingShape } from './gardenShapes';
-import { glowTexture } from './voxel';
+import { glowTexture, mistTexture } from './voxel';
 import { useReducedMotion } from './useReducedMotion';
 
 const seasonal = {
@@ -119,7 +119,8 @@ export function QuarterGardens({
             p.z,
           );
           helper.quaternion.copy(camera.quaternion);
-          helper.scale.setScalar(1.5 * Math.sin(phase * Math.PI) * (0.55 + phase * 0.6));
+          helper.rotateZ(j * 1.9 + phase * (j % 2 ? 0.9 : -0.9));
+          helper.scale.setScalar(1.3 * Math.sin(phase * Math.PI) * (0.55 + phase * 0.6));
           put(steam.current!, i * 6 + j);
         }
       });
@@ -155,7 +156,7 @@ export function QuarterGardens({
       {!lite && pots.length > 0 && (
         <instancedMesh ref={steam} args={[undefined, undefined, pots.length * 6]} {...idle}>
           <planeGeometry />
-          <meshBasicMaterial map={glowTexture()} transparent opacity={0.34} color="#fff8ed" depthWrite={false} />
+          <meshBasicMaterial map={mistTexture()} transparent opacity={0.62} color="#fff8ed" depthWrite={false} />
         </instancedMesh>
       )}
       {!lite && cloudy && (

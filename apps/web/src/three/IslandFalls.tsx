@@ -6,7 +6,7 @@ import {
 } from 'three';
 import { useReducedMotion } from './useReducedMotion';
 import { SpiritEffectMesh } from './SpiritEffectMesh';
-import { glowTexture, seeded } from './voxel';
+import { mistTexture, seeded } from './voxel';
 import { stoneShape } from './gardenShapes';
 import { noiseTexture } from './townLight';
 import type { SkyLight } from './skyLight';
@@ -209,14 +209,15 @@ function Mist({ width, height, small, night, clock }: {
       const spread = (i % 2 ? -1 : 1) * (.31 + life * .68);
       drop.position.set(.27 + spread * width, -height * .83 - life * .84, 1.48 + life * .72);
       drop.scale.set(width * (.55 + life * .71), .62 + life * .5, 1);
-      drop.material.opacity = (1 - life) * (.39 - night * .12);
+      drop.material.opacity = (1 - life) * (.62 - night * .2);
+      drop.material.rotation = i * 1.3 + life * (i % 2 ? .5 : -.5);
     }
   });
   return (
     <group name="Nebbia della cascata">
       {Array.from({ length: n }, (_, i) => (
         <sprite key={i} ref={(sprite) => { sprites.current[i] = sprite; }} raycast={() => null}>
-          <spriteMaterial map={glowTexture()} color={night > .6 ? '#91b7cf' : '#d0eee8'} transparent opacity={0} depthWrite={false} />
+          <spriteMaterial map={mistTexture()} color={night > .6 ? '#91b7cf' : '#d0eee8'} transparent opacity={0} depthWrite={false} />
         </sprite>
       ))}
     </group>

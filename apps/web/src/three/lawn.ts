@@ -78,6 +78,31 @@ export function turfTexture(): THREE.Texture {
       });
     }
   }
+  // Earth goes in the blue: crumbs, and pebbles with their light side and their shadow.
+  const lawn = pen.getImageData(0, 0, size, size);
+  pen.fillStyle = 'rgb(120,120,120)';
+  pen.fillRect(0, 0, size, size);
+  for (let i = 0; i < 3400; i++) {
+    const x = random() * size, y = random() * size, r = random() < .06 ? 5 + random() * 7 : 1 + random() * 2.6, tone = 96 + random() * 74, turn = random() * 6, flat = .6 + random() * .35;
+    around(x, y, 18, () => {
+      if (r > 5) {
+        pen.fillStyle = 'rgba(40,40,40,.5)';
+        pen.beginPath();
+        pen.ellipse(r * .16, r * .22, r * 1.08, r * flat * 1.1, turn, 0, 7);
+        pen.fill();
+        const light = pen.createRadialGradient(-r * .3, -r * .35, r * .1, 0, 0, r * 1.1);
+        light.addColorStop(0, 'rgb(236,236,236)');
+        light.addColorStop(1, `rgb(${tone + 14 | 0},${tone + 14 | 0},${tone + 14 | 0})`);
+        pen.fillStyle = light;
+      } else pen.fillStyle = `rgba(${tone | 0},${tone | 0},${tone | 0},.75)`;
+      pen.beginPath();
+      pen.ellipse(0, 0, r, r * flat, turn, 0, 7);
+      pen.fill();
+    });
+  }
+  const earth = pen.getImageData(0, 0, size, size).data;
+  for (let i = 2; i < earth.length; i += 4) lawn.data[i] = earth[i]!;
+  pen.putImageData(lawn, 0, 0);
   turf = new THREE.CanvasTexture(canvas);
   turf.wrapS = turf.wrapT = THREE.RepeatWrapping;
   turf.anisotropy = 8;
@@ -92,6 +117,11 @@ export const TURF = `
     float mask = texture2D(townNoise, at * .19).g;
     vec3 t = mix(a, b, smoothstep(.38, .62, mask) * .65);
     return vec3(t.r * (.72 + .5 * b.r), t.g, t.b);
+  }
+  // A beaten path: crumbs and pebbles, damp here and there.
+  float earthAt(vec2 at) {
+    float a = texture2D(townTurf, at * .62).b, b = texture2D(townTurf, mat2(.80, -.60, .60, .80) * at * .23 + .17).b;
+    return (.42 + 1.18 * a) * (.72 + .58 * b) * (.86 + .28 * texture2D(townNoise, at * .11).g);
   }
   // From the paint of a lawn to a lawn.
   vec3 grow(vec3 lawn, vec2 at) {
@@ -113,20 +143,30 @@ const STONE = `
   }
 `;
 
-/** The land of the island: painted washes, many greens, blades of grass close up, veins in the rock, and the light of the town. */
-export function landMaterial(map: THREE.Texture | null, snowy: boolean) {
+const RING_GREEN: Record<SeasonTheme, string> = { sakura: '#8fb877', matsuri: '#84b272', momiji: '#c9c07f', yuki: '#d6e0e6' };
+
+/**
+ * The land of the island: painted washes, many greens, blades of grass close up, veins in the rock, and the light of the town.
+ * `joins`: a ring of plain land lies around it; towards the coast (from this distance on) the lawn takes the green of the ring.
+ */
+export function landMaterial(map: THREE.Texture | null, snowy: boolean, joins?: { season: SeasonTheme; from: number; to: number }) {
   const material = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: .94 });
   if (!map) material.defines = { ...material.defines, USE_UV: '' };
   const place = map ? 'vMapUv' : 'vUv';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.townNoise = { value: noiseTexture() };
     shader.uniforms.townTurf = { value: turfTexture() };
+    if (joins) {
+      shader.uniforms.ringGreen = { value: new THREE.Color(RING_GREEN[joins.season]) };
+      shader.uniforms.ringJoins = { value: new THREE.Vector2(joins.from, joins.to) };
+    }
     shader.vertexShader = 'varying vec3 vLand;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position;');
     townLight(shader, true);
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', `varying vec3 vLand;\n${LAWN_TINT}\n${TURF}\n${STONE}\nvoid main() {`)
+      .replace('void main() {', `varying vec3 vLand;${joins ? ' uniform vec3 ringGreen; uniform vec2 ringJoins;' : ''}\n${LAWN_TINT}\n${TURF}\n${STONE}\nvoid main() {`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         if (${place}.x > .001) {
+          ${joins ? 'diffuseColor.rgb = mix(diffuseColor.rgb, ringGreen * 1.22, smoothstep(ringJoins.x, ringJoins.y, length(vLand.xz)));' : ''}
           ${snowy
     ? 'diffuseColor.rgb *= mix(vec3(.90, .95, 1.03), vec3(1.04, 1.03, 1.), smoothstep(.3, .7, texture2D(townNoise, vLand.xz * .031).r)) * (.96 + .08 * texture2D(townNoise, vLand.xz * .47).b);'
     : 'diffuseColor.rgb = grow(diffuseColor.rgb * lawnTint(vLand.xz), vLand.xz);'}
@@ -138,29 +178,33 @@ export function landMaterial(map: THREE.Texture | null, snowy: boolean) {
     shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
         if (${place}.x < .001) reflectedLight.indirectDiffuse += diffuseColor.rgb * townRim * (.55 + .45 * smoothstep(-2., -9., vLand.y));`);
   };
-  material.customProgramCacheKey = () => `land-${snowy}-${!map}`;
+  material.customProgramCacheKey = () => `land-${snowy}-${!map}-${!!joins}`;
   return material;
 }
 
-const RING_GREEN: Record<SeasonTheme, string> = { sakura: '#8fb877', matsuri: '#84b272', momiji: '#c9c07f', yuki: '#d6e0e6' };
-
 /** The ring of land without a theme: the greens of its model become the lawn of the season, paths and rock stay as they are. */
-export function ringLawnMaterial(season: SeasonTheme, side: THREE.Side) {
+/** `covered`: where the next ring begins, if there is one. The edge goes down under it, so no lip runs across the lawn. */
+export function ringLawnMaterial(season: SeasonTheme, side: THREE.Side, covered = 1e4) {
   const material = makePaint({ side });
   const before = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
     shader.uniforms.townTurf = { value: turfTexture() };
     shader.uniforms.ringGreen = { value: new THREE.Color(RING_GREEN[season]) };
-    shader.vertexShader = 'varying vec3 vLand;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position;');
+    shader.uniforms.ringCovered = { value: covered };
+    shader.vertexShader = 'varying vec3 vLand; uniform float ringCovered;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vLand = position;
+      transformed.y -= .12 * smoothstep(ringCovered, ringCovered + .5, length(position.xz));`);
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `varying vec3 vLand; uniform vec3 ringGreen;\n${LAWN_TINT}\n${TURF}\n${STONE}\nvoid main() {`)
       .replace('diffuseColor.rgb *= vPaint.rgb;', `
         float under = 1. - step(-.12, vLand.y);
         // Moss on the rock stays moss, the grass that hangs over the edge is lawn.
         float meadow = smoothstep(mix(.02, .05, under), mix(.07, .10, under), vPaint.g - max(vPaint.r, vPaint.b));
+        // The blades of the edge lean over the path, uneven.
+        meadow = clamp(meadow + (meadow * (1. - meadow)) * 4. * (turfAt(vLand.xz).r - .5) * (1. - under), 0., 1.);
         vec3 lawn = grow(ringGreen * (vPaint.g / .42) * lawnTint(vLand.xz), vLand.xz);
-        diffuseColor.rgb *= mix(vPaint.rgb * mix(1., stone(vLand), under), lawn, meadow);`)
+        diffuseColor.rgb *= mix(vPaint.rgb * mix(stone(vLand), earthAt(vLand.xz), (1. - under) * smoothstep(.17, .25, vPaint.r - vPaint.b)), lawn, meadow);`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
         reflectedLight.indirectDiffuse += diffuseColor.rgb * townRim * under * (.55 + .45 * smoothstep(-2., -9., vLand.y));`);
   };

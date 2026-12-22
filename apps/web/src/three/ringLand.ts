@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mistTexture } from './voxel';
 import { RINGS, type RingTheme } from '@towncoded/shared';
 import { townLight } from './townLight';
 
@@ -282,7 +283,7 @@ let drift: THREE.ShaderMaterial | null = null;
 /** Everything that floats over a ring, in one mesh. `kind.x`: 0 leaf, 1 snow, 2 firefly, 3 ember, 4 steam or smoke, 5 glint on the water. */
 export function ringDrift(): THREE.ShaderMaterial {
   return (drift ??= new THREE.ShaderMaterial({
-    uniforms: { ringNight: ringAir.night, ringTime: ringAir.time },
+    uniforms: { ringNight: ringAir.night, ringTime: ringAir.time, mist: { value: mistTexture() } },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: `
@@ -320,12 +321,12 @@ export function ringDrift(): THREE.ShaderMaterial {
         vAt = position.xy * 2.; vTone = tone * (vAdd > .5 ? 1. : mix(1., .42, ringNight)); vKind = k;
       }`,
     fragmentShader: `
-      varying vec2 vAt; varying vec3 vTone; varying float vAlpha, vAdd, vKind;
+      uniform sampler2D mist; varying vec2 vAt; varying vec3 vTone; varying float vAlpha, vAdd, vKind;
       void main() {
         float r = length(vAt), shape;
         if (vKind < .5) shape = 1. - smoothstep(.75, .95, length(vec2(vAt.x * 3.4 / (1.2 - abs(vAt.y)), vAt.y)));
         else if (vKind < 1.5) shape = 1. - smoothstep(.35, .95, r);
-        else if (vKind > 3.5 && vKind < 4.5) shape = pow(max(0., 1. - r), 1.25) * (.8 + .2 * sin(vAt.x * 5. + vAt.y * 3.));
+        else if (vKind > 3.5 && vKind < 4.5) shape = texture2D(mist, vAt * .5 + .5).a;
         else if (vKind > 4.5) shape = max(0., 1. - r) * (exp(-abs(vAt.x) * 9.) + exp(-abs(vAt.y) * 9.));
         else shape = exp(-r * r * 6.) * .75 + 1. - smoothstep(.12, .3, r);
         float a = shape * vAlpha;

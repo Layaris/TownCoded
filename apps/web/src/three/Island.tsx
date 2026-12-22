@@ -29,7 +29,7 @@ import { Stable, hasStable, type StableGuest } from './Stable';
 import { RingLands } from './Rings';
 import { RingGardens } from './RingGardens';
 import { thatchedHut } from './thatchedHut';
-import { V, glowMaterial, glowTexture, seeded, type Part } from './voxel';
+import { V, glowMaterial, glowTexture, mistTexture, seeded, type Part } from './voxel';
 import { Vox } from './Vox';
 import { Workshop } from './Workshop';
 import { PlazaTree } from './PlazaTree';
@@ -619,7 +619,9 @@ function WorkSmoke({ at }: { at: THREE.Vector3 }) {
     ref.current?.children.forEach((c, i) => {
       const k = (t * 0.3 + i / 4) % 1;
       c.position.set(0.3 + Math.sin(t + i) * 0.15, 2.2 + k * 1.6, 0);
-      ((c as THREE.Sprite).material as THREE.SpriteMaterial).opacity = 0.3 * (1 - k);
+      const { material } = c as THREE.Sprite;
+      material.opacity = 0.5 * (1 - k) * Math.min(1, k * 6);
+      material.rotation = i * 1.7 + k * (i % 2 ? 1.1 : -1.1);
       c.scale.setScalar(0.4 + k * 0.8);
     });
   });
@@ -627,7 +629,7 @@ function WorkSmoke({ at }: { at: THREE.Vector3 }) {
     <group ref={ref} position={[at.x, 0, at.z]}>
       {Array.from({ length: 4 }, (_, i) => (
         <sprite key={i}>
-          <spriteMaterial map={glowTexture()} color="#e8e8f0" transparent depthWrite={false} />
+          <spriteMaterial map={mistTexture()} color="#e8e8f0" transparent depthWrite={false} />
         </sprite>
       ))}
     </group>
@@ -875,15 +877,17 @@ function Steam() {
     ref.current?.children.forEach((cloud, i) => {
       const phase = (t * .17 + i / 5) % 1;
       cloud.position.set(Math.sin(i * 2.1) * .69 + phase * .4, .32 + phase * 1.49, Math.cos(i * 1.7) * .39);
-      (cloud as THREE.Sprite).material.opacity = Math.sin(phase * Math.PI) * .19;
-      cloud.scale.setScalar(.49 + phase * 1.23);
+      const { material } = cloud as THREE.Sprite;
+      material.opacity = Math.sin(phase * Math.PI) ** .8 * .72;
+      material.rotation = i * 1.9 + phase * (i % 2 ? .9 : -.9);
+      cloud.scale.set(.42 + phase * .85, .55 + phase * 1.15, 1);
     });
   });
   return (
     <group ref={ref}>
       {Array.from({ length: 5 }, (_, i) => (
         <sprite key={i} raycast={() => {}}>
-          <spriteMaterial map={glowTexture()} color="#dfe8eb" transparent opacity={0} depthWrite={false} />
+          <spriteMaterial map={mistTexture()} color="#eef4f6" transparent opacity={0} depthWrite={false} />
         </sprite>
       ))}
     </group>
