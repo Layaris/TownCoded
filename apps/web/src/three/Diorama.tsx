@@ -156,7 +156,7 @@ export function makeLand(seed: string, radius: number, depth: number, season: Se
   const green = season === 'yuki' ? '#d7e1e7' : season === 'momiji' ? '#cbc07f' : season === 'matsuri' ? '#89b67d' : '#99bf86';
   // Distant isles are small: fewer stones.
   const edge = roundCoast(coast, wide ? 6 : 2);
-  const top = turf(edge, wide ? .24 : radius * .035, seed + ':turf', green, LAWN_SPAN), rock = cliffs(edge, depth, seed + ':cliffs', wide ? 2.5 : radius * .30, wide);
+  const top = turf(edge, wide ? .24 : radius * .035, seed + ':turf', green, LAWN_SPAN), rock = cliffs(edge, depth, seed + ':cliffs', wide ? 2.5 : radius * .30, wide, season === 'yuki');
   const lawn = top.toNonIndexed();
   rock.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(rock.getAttribute('position').count * 2), 2));
   const land = mergeGeometries([lawn, rock])!;

@@ -46,7 +46,7 @@ const AGAIN = /^(lamp|wish|host-.+)$/;
 const read1 = new WeakMap<THREE.Object3D, PourPiece>();
 /** The pieces by name. Suspends until all of them are here. */
 export function usePour<K extends string>(folder: string, files: readonly K[]): (file: K) => PourPiece {
-  const loaded = useLoader(GLTFLoader, files.map((file) => `${graphicsAssets}/${folder}/${file}${AGAIN.test(file) ? '-v2' : ''}.glb`), enableMeshopt);
+  const loaded = useLoader(GLTFLoader, files.map((file) => `${graphicsAssets}/${folder}/${file}${file === 'wish' ? '-v3' : AGAIN.test(file) ? '-v2' : ''}.glb`), enableMeshopt);
   return useMemo(() => {
     const byName = new Map(files.map((file, i) => {
       const { scene } = loaded[i]!;

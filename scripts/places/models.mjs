@@ -17,11 +17,11 @@ const LAND = Object.fromEntries(['matte', 'roof', 'lacquer', 'glaze', 'brass', '
 /** One material for everything. */
 const ONE = Object.fromEntries(['green', 'sway-7', 'sway-8', 'surface', 'water', 'ember'].concat(Object.keys(LAND)).map((mat) => [mat, 'still']));
 /** Round things, looked at from near. */
-const SMOOTH = new Set(['mushroom', 'cloud', 'bell', 'flag', 'crown', 'bomb', 'crate', 'oni', 'bonsai']);
+const SMOOTH = new Set(['mushroom', 'cloud', 'bell', 'flag', 'crown', 'bomb', 'crate', 'oni', 'bonsai', 'plinth', 'cushion']);
 /** Sculpted a second time: another number in the name, for who has the first one in the browser. */
 const AGAIN = new Set(['piazza/lamp', 'piazza/wish', 'piazza/host-suzu', 'piazza/host-ren', 'piazza/host-nami', 'piazza/host-kumo', 'anelli/stoneLamp', 'anelli/seaPine',
   'percorsi/lantern', 'percorsi/lantern-snow', 'percorsi/top', 'percorsi/top-snow', 'percorsi/bell', 'giochi/lantern', 'giochi/bush', 'giochi/bonsai']);
-const second = (file) => (AGAIN.has(file) ? `${file}-v2` : file);
+const second = (file) => (file === 'piazza/wish' ? `${file}-v3` : AGAIN.has(file) ? `${file}-v2` : file);
 const LEAFY = new Set(['grove', 'grove-b', 'firs', 'firs-b', 'maple', 'palms', 'palms-b', 'seaPine']);
 const all = (list, file, options) => Object.fromEntries(Object.entries(list).map(([name, make]) => [file(name), { make, ...options, ...(BIG[name] ?? {}) }]));
 /** How many times each place has been sculpted; the others three. */

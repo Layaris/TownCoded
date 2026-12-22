@@ -114,6 +114,9 @@ function meadow(width: number, depth: number) {
   });
   const edge = roundCoast(coast, 3);
   const top = turf(edge, .15, 'graveyard:turf', '#8fb58c', 60), rock = cliffs(edge, 2.6 + Math.min(w, long) * .3, 'graveyard:cliffs', 1.15);
+  // Moonlight is kind to the grass and hard on the stone: a shade darker, a little lilac.
+  const night = rock.getAttribute('color');
+  for (let i = 0; i < night.count; i++) night.setXYZ(i, night.getX(i) * .56, night.getY(i) * .55, night.getZ(i) * .66);
   const lawn = top.toNonIndexed();
   rock.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(rock.getAttribute('position').count * 2), 2));
   const land = mergeGeometries([lawn, rock])!;

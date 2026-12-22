@@ -120,14 +120,30 @@ export const stoneShape = (which: number, fine = false, snow = false) => once(`s
 
 /** A flower that looks up: five petals with a notch, folded along the middle, and its heart. One unit wide, the heart at y = 0. */
 export const flowerShape = (petals = 5) => once(`flower:${petals}`, () => {
-  const s = new Sheet(), wide = petals > 5 ? .17 : .27;
+  const s = new Sheet(), wide = petals > 5 ? .165 : .25;
+  // Along the petal: how far, how wide, how high, how light. It opens like a cup and curls at the rim; each lies a little over the next.
+  const rows = [[.05, .2, .0, .40], [.16, .55, .05, .66], [.29, .92, .105, .92], [.40, 1, .14, 1.06], [.48, .82, .135, 1.14], [.525, .44, .115, 1.2]] as const, across = [-1, -.5, 0, .5, 1];
   for (let i = 0; i < petals; i++) {
-    const a = (i / petals) * TAU, c = Math.cos(a), n = Math.sin(a), put = (d: number, side: number, y: number, shade: number) => s.point(c * d - n * side, y, n * d + c * side, shade);
-    const root = put(.06, 0, 0, .62), left = put(.33, -wide, .13, .98), right = put(.33, wide, .13, .98), fold = put(.32, 0, .06, .84), tipL = put(.5, -wide * .5, .1, 1.12), tipR = put(.5, wide * .5, .1, 1.12), notch = put(.45, 0, .07, 1.02);
-    s.tri(root, fold, left); s.tri(root, right, fold); s.tri(fold, tipL, left); s.tri(fold, notch, tipL); s.tri(fold, right, tipR); s.tri(fold, tipR, notch);
+    const a = (i / petals) * TAU + .06 * Math.sin(i * 5), c = Math.cos(a), n = Math.sin(a);
+    const ids = rows.map(([d, w, y, shade], row) => across.map((q) => {
+      const side = q * w * wide, far = d - (row === 5 ? .035 * Math.max(0, 1 - Math.abs(q) * 2) : .012 * q * q * row), ruffle = row > 2 ? .012 * Math.sin(q * 6 + i * 2) : 0;
+      return s.point(c * far - n * side, y + .035 * q * q * (row > 0 ? 1 : 0) + .045 * q * Math.min(1, row / 3) + ruffle, n * far + c * side, shade * (q ? (Math.abs(q) < 1 ? 1.03 : .88 + .06 * q) : .80 + .03 * row));
+    }));
+    for (let row = 1; row < ids.length; row++) for (let k = 1; k < across.length; k++) {
+      const [e, f, g, h] = [ids[row - 1]![k - 1]!, ids[row - 1]![k]!, ids[row]![k - 1]!, ids[row]![k]!];
+      s.tri(e, f, g); s.tri(f, h, g);
+    }
   }
-  const heart = Array.from({ length: 6 }, (_, i) => s.point(Math.cos((i / 6) * TAU) * .1, .04, Math.sin((i / 6) * TAU) * .1, [1.05, .72, .28])), top = s.point(0, .13, 0, [1.35, 1.02, .42]);
-  for (let i = 0; i < 6; i++) s.tri(heart[(i + 1) % 6]!, heart[i]!, top);
+  // The heart: a round button of gold and a crown of small stamens.
+  const N = 8, foot = Array.from({ length: N }, (_, i) => s.point(Math.cos((i / N) * TAU) * .085, .03, Math.sin((i / N) * TAU) * .085, [.95, .60, .2])), high = Array.from({ length: N }, (_, i) => s.point(Math.cos((i / N) * TAU) * .06, .085, Math.sin((i / N) * TAU) * .06, [1.25, .92, .36])), top = s.point(0, .105, 0, [1.4, 1.12, .5]);
+  for (let i = 0; i < N; i++) {
+    const j = (i + 1) % N;
+    s.tri(foot[j]!, foot[i]!, high[i]!); s.tri(foot[j]!, high[i]!, high[j]!); s.tri(high[j]!, high[i]!, top);
+    if (i % 2) continue;
+    const a = (i / N) * TAU + .3, at = (d: number, y: number, side: number, tone: [number, number, number]) => s.point(Math.cos(a) * d - Math.sin(a) * side, y, Math.sin(a) * d + Math.cos(a) * side, tone);
+    const l = at(.08, .06, -.009, [1.2, 1.1, .8]), r = at(.08, .06, .009, [1.2, 1.1, .8]), m = at(.165, .15, -.02, [1.4, 1, .35]), o = at(.165, .15, .02, [1.4, 1, .35]), t = at(.185, .175, 0, [1.4, 1.05, .4]);
+    s.tri(l, m, r); s.tri(r, m, o); s.tri(m, t, o);
+  }
   return s.build();
 });
 
@@ -137,8 +153,11 @@ export const tuftShape = (blades = 7, wide = .11) => once(`tuft:${blades}:${wide
   for (let i = 0; i < blades; i++) {
     const a = (i / blades) * TAU + r() * .6, h = .62 + r() * .4, out = .3 + r() * .5, c = Math.cos(a), n = Math.sin(a);
     const put = (d: number, side: number, y: number, shade: number) => s.point(c * d - n * side, y, n * d + c * side, shade);
-    const [a0, b0] = [put(.05, -wide * .6, 0, .5), put(.05, wide * .6, 0, .5)], [a1, b1] = [put(out * .3, -wide, h * .55, .82), put(out * .3, wide, h * .55, .92)], tip = put(out, 0, h, 1.16);
-    s.tri(a0, a1, b0); s.tri(b0, a1, b1); s.tri(a1, tip, b1);
+    // Upright at the foot, then it bends under its own weight; a fold along the middle catches the light.
+    const rows = [[.05, .6, 0, .46], [.05 + out * .16, 1, .42, .74], [.05 + out * .48, .74, .8, .98]].map(([d, w, y, shade]) => [put(d!, -wide * w!, h * y!, shade!), put(d!, wide * w!, h * y!, shade! * 1.12)] as const);
+    const tip = put(.05 + out, 0, h * .97, 1.2);
+    for (let k = 1; k < rows.length; k++) { const [l0, r0] = rows[k - 1]!, [l1, r1] = rows[k]!; s.tri(l0, l1, r0); s.tri(r0, l1, r1); }
+    s.tri(rows[2]![0], tip, rows[2]![1]);
   }
   return s.build();
 });
@@ -178,12 +197,17 @@ export const bushShape = () => once('bush', () => {
 
 /** One side of a butterfly, from the body (x = 0) towards +x, one unit wide; +z is behind. The other side is its mirror. */
 export const wingShape = () => once('wing', () => {
-  const s = new Sheet(), lobe = (points: [number, number][], [cx, cz]: [number, number]) => {
-    const middle = s.point(cx, .01, cz, 1.15), inner = points.map(([x, z]) => s.point(cx + (x - cx) * .72, 0, cz + (z - cz) * .72, 1)), dark: [number, number, number] = [.24, .16, .17];
-    const outer = points.map(([x, z]) => s.point(x, 0, z, dark)), edge = points.map(([x, z]) => s.point(cx + (x - cx) * .74, 0, cz + (z - cz) * .74, dark));
-    for (let i = 0; i < points.length; i++) {
-      const j = (i + 1) % points.length;
-      s.tri(middle, inner[i]!, inner[j]!); s.tri(edge[i]!, outer[i]!, outer[j]!); s.tri(edge[i]!, outer[j]!, edge[j]!);
+  // A dome of scales: bright by the body, darker veins towards a dark rim with pale spots.
+  const s = new Sheet(), lobe = (corners: [number, number][], [cx, cz]: [number, number]) => {
+    const curve = new THREE.CatmullRomCurve3(corners.map(([x, z]) => new THREE.Vector3(x, 0, z)), true).getPoints(26).slice(0, -1);
+    const at = (p: THREE.Vector3, k: number, tone: number | [number, number, number]) => s.point(cx + (p.x - cx) * k, .055 * (1 - k * k), cz + (p.z - cz) * k, tone);
+    const middle = s.point(cx, .055, cz, 1.3), dark: [number, number, number] = [.17, .11, .13], n = curve.length;
+    const rows = [[.42, 1.16], [.78, .86]].map(([k, tone]) => curve.map((p, i) => at(p, k!, tone! * (i % 3 ? 1 : .72))));
+    const inner = curve.map((p) => at(p, .79, dark)), pale = curve.map((p, i) => at(p, .90, i % 3 === 1 ? [1.5, 1.42, 1.3] : dark)), outer = curve.map((p, i) => at(p, i % 3 ? 1 : .985, dark));
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      s.tri(middle, rows[0]![i]!, rows[0]![j]!);
+      for (const [a, b] of [[rows[0]!, rows[1]!], [inner, pale], [pale, outer]] as const) { s.tri(a[i]!, b[i]!, b[j]!); s.tri(a[i]!, b[j]!, a[j]!); }
     }
   };
   lobe([[.03, .02], [.2, -.32], [.52, -.6], [.86, -.66], [1, -.5], [.93, -.22], [.7, .02], [.34, .1]], [.55, -.3]);
