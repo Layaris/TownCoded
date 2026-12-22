@@ -15,6 +15,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-pulsanti-nuovi',
+    date: '2026-12-22',
+    en: {
+      title: 'New buttons, windows and titles',
+      items: [
+        'Buttons in rice paper and red lacquer that really sink when pressed: red is the main thing to do, green is what you have chosen.',
+        'Buttons waiting for an answer show it with a small ring.',
+        'New windows, and one new typeface for every title, the same on every device.',
+      ],
+    },
+    it: {
+      title: 'Pulsanti, finestre e titoli nuovi',
+      items: [
+        'Pulsanti di carta di riso e lacca rossa che si abbassano davvero quando li premi: il rosso è la cosa da fare, il verde è quello che hai scelto.',
+        'I pulsanti che aspettano una risposta lo mostrano con un piccolo anello.',
+        'Finestre nuove e un solo carattere per tutti i titoli, uguale su ogni dispositivo.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-voto-anello-pc',
     date: '2026-12-22',
     en: {

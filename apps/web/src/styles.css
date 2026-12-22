@@ -1,7 +1,9 @@
 /* Latin subsets only: the Japanese glyph sets weigh megabytes. */
+@import './ui.css';
 @import '@fontsource/m-plus-rounded-1c/latin-400.css';
 @import '@fontsource/m-plus-rounded-1c/latin-700.css';
 @import '@fontsource/m-plus-rounded-1c/latin-800.css';
+@import '@fontsource/zen-antique-soft/latin-400.css';
 @import '@fontsource/dela-gothic-one/latin-400.css';
 
 /* Local color icons for catalog strings, select options and inline labels.
@@ -41,7 +43,9 @@
   --radius: 14px;
   --shadow: 0 10px 30px rgba(5, 3, 15, 0.45);
   --font: 'TownCoded Symbols', 'M PLUS Rounded 1c', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --display: 'TownCoded Symbols', 'Dela Gothic One', 'M PLUS Rounded 1c', system-ui, sans-serif;
+  /* One face for every title. The heavy one is only for what is shouted in the games: K.O., clocks, blows. */
+  --display: 'TownCoded Symbols', 'Zen Antique Soft', Georgia, serif;
+  --shout: 'TownCoded Symbols', 'Dela Gothic One', 'M PLUS Rounded 1c', system-ui, sans-serif;
   color-scheme: dark;
 }
 
@@ -85,6 +89,7 @@ h2,
 h3 {
   font-family: var(--display);
   font-weight: 400;
+  font-synthesis: none;
   letter-spacing: 0.01em;
   line-height: 1.15;
   margin: 0 0 0.5em;
@@ -95,55 +100,7 @@ h3 {
   margin-inline: auto;
 }
 
-/* ---------- buttons, inputs ---------- */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 2px solid var(--line);
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text);
-  border-radius: 999px;
-  padding: 9px 18px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: transform 0.12s, background 0.15s, border-color 0.15s;
-  text-decoration: none !important;
-  white-space: nowrap;
-}
-.btn:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: var(--line-strong);
-}
-.btn:active {
-  transform: translateY(1px) scale(0.98);
-}
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.btn.primary {
-  background: linear-gradient(180deg, #ff9fbd, #ff7aa2);
-  border-color: #ffc2d3;
-  color: #2a0f1d;
-  box-shadow: 0 4px 0 #c9507a, 0 8px 20px rgba(255, 122, 162, 0.35);
-}
-.btn.primary:hover {
-  background: linear-gradient(180deg, #ffb0c9, #ff8bb0);
-}
-.btn.small {
-  padding: 5px 12px;
-  font-size: 13px;
-}
-.btn.ghost {
-  background: transparent;
-}
-.btn.danger {
-  border-color: rgba(255, 107, 107, 0.5);
-  color: #ffb3b3;
-}
-
+/* ---------- inputs (the buttons are in ui.css) ---------- */
 .input {
   width: 100%;
   background: rgba(0, 0, 0, 0.25);
@@ -916,6 +873,7 @@ footer.site .container {
   inset: 0;
   z-index: 60;
   background: rgba(8, 6, 16, 0.6);
+  animation: modal-dim .2s ease-out;
   display: grid;
   place-items: center;
   padding: 16px;
@@ -924,8 +882,13 @@ footer.site .container {
   width: min(720px, 100%);
   max-height: min(86dvh, 900px);
   overflow: auto;
-  padding: 20px;
+  padding: 0 20px 20px;
+  border-radius: 20px;
+  border-color: var(--gilt-soft);
+  box-shadow: 0 24px 60px #0a060f73;
+  animation: modal-in .22s cubic-bezier(.2, .9, .3, 1);
 }
+@media (prefers-reduced-motion: reduce) { .modal, .modal-backdrop { animation: none; } }
 .modal:focus {
   outline: none;
 }
@@ -934,11 +897,17 @@ footer.site .container {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  margin-bottom: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  margin: 0 -20px 16px;
+  padding: 16px 14px 9px 20px;
+  background: linear-gradient(var(--lacquer) 6px, var(--panel-solid) 6px) padding-box;
+  border-bottom: 3px double var(--gilt);
 }
 .modal-head h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: 23px;
 }
 
 table.tbl {
@@ -3098,6 +3067,7 @@ body:has(.world-page) .duel-fab {
   border: 0;
   color: #344943;
   background: transparent;
+  box-shadow: none;
 }
 .effect-light .btn.primary { color: #fff8e9; background: #375952; }
 .effect-preview[data-light='night'] .effect-light { background: #27354bf0; border-color: #798ba0; }
@@ -3229,8 +3199,8 @@ p a {
 .modal-backdrop .modal { overscroll-behavior:contain; max-width:100%; min-width:0 }
 body:has(.modal-backdrop) {overflow:hidden}
 @media (max-width:720px) {
-  .modal-backdrop .modal {max-height:calc(100dvh - 32px - var(--sat) - var(--sab)); padding:14px}
-  .modal-backdrop .modal-head {position:sticky;top:-14px;z-index:4;padding:8px 0;background:var(--panel-solid)}
+  .modal-backdrop .modal {max-height:calc(100dvh - 32px - var(--sat) - var(--sab)); padding:0 14px 14px}
+  .modal-backdrop .modal-head {margin-inline:-14px;padding:13px 8px 7px 14px}
 }
 .home-studio {border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:14px}
 .home-studio summary {font-weight:700;cursor:pointer;color:var(--mint)}

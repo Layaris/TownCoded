@@ -83,7 +83,7 @@ export function Landing() {
             {world && (
               <div className="landing-caption">
                 <b>{world.island.name}</b>
-                <button className="btn small" type="button" aria-pressed={showPreview} onClick={() => setPreviewChoice(!showPreview)}>
+                <button className="btn small" type="button" onClick={() => setPreviewChoice(!showPreview)}>
                   <GameIcon name="preview" /> {showPreview ? t.hero.scenePause : t.hero.sceneShow}
                 </button>
               </div>
