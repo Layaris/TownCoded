@@ -15,7 +15,7 @@ const models = {
   shrine: 'island-shrine-v6',
   ramen_alley: 'ramen-alley-v4',
   onsen: 'onsen-v4',
-  arcade_hall: 'arcade-v4',
+  arcade_hall: 'arcade-v5',
   great_torii: 'greater-torii-v5',
   sky_pagoda: 'sky-pagoda-v4',
   sky_bridge: 'sky-bridge-v3',
@@ -76,7 +76,14 @@ function LandmarkModel({ id, url, night, snowy }: {
         if (!frost) changed.set(original, material);
         else roofs.push(material);
         if (warm || cool) {
-          material.emissive.set(warm ? '#ffad68' : '#b38cfa');
+          material.emissive.set(warm ? '#ffad68' : '#ffffff');
+          // Neon: every tube shines with its own colour.
+          if (cool && node.geometry.hasAttribute('color')) {
+            material.onBeforeCompile = shader => {
+              shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= pow(max(vColor.rgb, 0.), vec3(1.35)) * 1.15;');
+            };
+            material.customProgramCacheKey = () => 'neon';
+          }
           lamps.add(material);
         }
       }

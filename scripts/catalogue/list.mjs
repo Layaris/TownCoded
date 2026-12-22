@@ -24,7 +24,7 @@ const HIDE = { lantern: 'lanterna', bush: 'cespuglio', barrel: 'barile', crate: 
 const ROOM = { bookshelf: 'Libreria', floor_lamp: 'Lampada da terra', futon: 'Futon', ikebana: 'Ikebana', kamidana: 'Altarino kamidana', low_table: 'Tavolino basso', shoji_screen: 'Paravento shoji', tansu: 'Cassettiera tansu', tea_set: 'Servizio da tè', tokonoma: 'Nicchia tokonoma', zabuton: 'Cuscino zabuton', aquarium: 'Acquario di casa' };
 const PLACES = {
   'luoghi/well-v4': 'Pozzo del villaggio', 'luoghi/notice-board-v5': 'Bacheca delle missioni', 'luoghi/island-shrine-v6': 'Santuario dell’isola', 'luoghi/ramen-alley-v4': 'Vicolo del ramen', 'luoghi/onsen-v4': 'Onsen',
-  'luoghi/arcade-v4': 'Sala giochi', 'luoghi/greater-torii-v5': 'Grande torii', 'luoghi/sky-pagoda-v4': 'Pagoda del cielo', 'luoghi/sky-bridge-v3': 'Ponte celeste', 'luoghi/lantern-post-v4': 'Lampione di carta',
+  'luoghi/arcade-v5': 'Sala giochi', 'luoghi/greater-torii-v5': 'Grande torii', 'luoghi/sky-pagoda-v4': 'Pagoda del cielo', 'luoghi/sky-bridge-v3': 'Ponte celeste', 'luoghi/lantern-post-v4': 'Lampione di carta',
   'luoghi/covered-market-v4': 'Mercato coperto', 'luoghi/orders-v5': 'Bacheca degli ordini', 'luoghi/wayside-shrine-v5': 'Santuario dell’anello', 'luoghi/market-courtyard-v5': 'Cortile del mercato',
   'luoghi/resting-courtyard-v4': 'Cortile per riposare', 'luoghi/shrine-courtyard-v5': 'Cortile del santuario', 'luoghi/scaffold-v3': 'Cantiere pubblico', 'luoghi/home-scaffold-v3': 'Cantiere di una casa',
   'luoghi/sky-ferry-v4': 'Traghetto del cielo', 'luoghi/ferry-pier-v4': 'Molo del traghetto', 'luoghi/night-market-v3': 'Bancarella notturna', 'luoghi/traveler-v4': 'Mercante viandante', 'luoghi/wish-lantern-v3': 'Lanterna dei desideri',

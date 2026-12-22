@@ -25,7 +25,7 @@ export function lampsOf(world: WorldSnapshot, residents: Map<string, Resident>, 
   if (hasAbyss(world)) lamps.push({ x: ABYSS_GATE.x, z: ABYSS_GATE.z, r: 4.2, power: .8, color: '#8f7bff' });
   if (island.fair) lamps.push({ x: 0, z: 6.4, r: 3.6, power: .8 });
   for (const [id, r] of Object.entries(LIT_WORKS)) {
-    if (island.completed.includes(id)) lamps.push({ x: WORK_PLACES[id]!.x, z: WORK_PLACES[id]!.z, r, power: .8 });
+    if (island.completed.includes(id)) lamps.push({ x: WORK_PLACES[id]!.x, z: WORK_PLACES[id]!.z, r, power: .8, ...(id === 'arcade_hall' ? { power: 1, color: '#ff9adb' } : {}) });
   }
   if (island.rings) for (const spot of RINGS[0].buildings) lamps.push({ ...ringSpot(0, spot), r: 4.6, power: .8 });
   for (const plot of world.plots) {

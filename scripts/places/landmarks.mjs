@@ -128,6 +128,8 @@ export const landmarks = {
       for (const s of [-1, 1]) m.put(box(0.08, 1.36, 0.09, { n: 7 }).translate(s * 0.44, 0, 0.01), DEEP);
       m.put(box(1.0, 0.09, 0.1).translate(0, 1.0, 0.01), DEEP); m.put(box(0.88, 0.28, 0.05).translate(0, 1.09, 0), PURPLE);
       m.at([0, 0.99, 0.055], 0, () => noren(m, 0.84, 0.26, { strips: 4, color: '#8a5fb0' }));
+      // Neon around the two windows and up the posts of the door.
+      for (const s of [-1, 1]) { const x = s * 0.80, w = 0.275, y0 = 0.325, y1 = 0.975, z = 0.075; m.put(tube([[x - w, y0, z], [x - w, y1, z], [x + w, y1, z], [x + w, y0, z], [x - w, y0, z]].flatMap(([a, b, c], i, all) => (i ? [[lerp(all[i - 1][0], a, 0.03), lerp(all[i - 1][1], b, 0.03), c], [lerp(all[i - 1][0], a, 0.97), lerp(all[i - 1][1], b, 0.97), c]] : [])), 0.009, { n: 44, sides: 6 }), s < 0 ? NEON : SKY, { mat: 'cool', ao: 0 }); m.put(tube([[s * 0.44, 0.04, 0.064], [s * 0.44, 0.96, 0.064]], 0.008, { n: 3, sides: 6 }), '#ffe08a', { mat: 'cool', ao: 0 }); }
     });
     // Two cabinets inside, their screens on, and a machine of toys by the door.
     for (const s of [-1, 1]) m.at([s * 0.21, 0.14, -0.35], 0, () => cabinet(m, s < 0 ? '#c4486b' : '#3f79b8', s < 0 ? SKY : '#ffd0f0'));
@@ -147,7 +149,12 @@ export const landmarks = {
     m.at([0, 1.60, 0.80], [-0.05, 0, 0], () => {
       m.put(box(0.76, 0.27, 0.05).translate(0, -0.135, 0), DEEP, { mat: 'lacquer' });
       for (const s of [-1, 1]) { m.put(box(0.80, 0.022, 0.07).translate(0, s * 0.135 - 0.011, 0), C.gold, { mat: 'brass' }); m.put(box(0.022, 0.27, 0.07).translate(s * 0.39, -0.135, 0), C.gold, { mat: 'brass' }); }
-      star(m, 0.095, 0, 0, 0.035, NEON); for (const s of [-1, 1]) { star(m, 0.045, s * 0.17, 0.02, 0.035, SKY); m.put(tube([[s * 0.24, -0.05, 0.035], [s * 0.30, 0.03, 0.035], [s * 0.34, -0.03, 0.035]], 0.010, { n: 6, sides: 6 }), NEON, { mat: 'cool', ao: 0 }); }
+      star(m, 0.088, 0, 0, 0.035, NEON); for (const s of [-1, 1]) star(m, 0.030, s * 0.115, -0.06, 0.035, '#ffe08a');
+      // Two small monsters of the old games, one dot of light at a time, and a tube of neon all around.
+      const PIXELS = ['.#....#.', '..#..#..', '.######.', '.##..##.', '########', '#.####.#', '#.#..#.#', '..#..#..'];
+      for (const s of [-1, 1]) PIXELS.forEach((line, y) => [...line].forEach((dot, x) => { if (dot === '#') m.put(box(0.0175, 0.0175, 0.014, { b: 0.002, n: 1 }).translate(s * 0.255 + (x - 3.5) * 0.0195, 0.060 - y * 0.0195, 0.034), s < 0 ? SKY : '#a8ffcf', { mat: 'cool', ao: 0, dirt: 0 }); }));
+      m.put(tube([[-0.362, -0.112, 0.036], [0.362, -0.112, 0.036]], 0.0065, { n: 4, sides: 6 }), NEON, { mat: 'cool', ao: 0 }); m.put(tube([[-0.362, 0.106, 0.036], [0.362, 0.106, 0.036]], 0.0065, { n: 4, sides: 6 }), NEON, { mat: 'cool', ao: 0 });
+      for (const s of [-1, 1]) m.put(tube([[s * 0.366, -0.112, 0.036], [s * 0.366, 0.106, 0.036]], 0.0065, { n: 2, sides: 6 }), SKY, { mat: 'cool', ao: 0 });
     });
   },
   'covered-market': (m) => {

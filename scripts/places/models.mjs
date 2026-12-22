@@ -9,7 +9,7 @@ import { workshops } from './workshops.mjs';
 
 const PUBLIC = { roof: 'public-roof', lamp: 'public-lamp', cool: 'public-cool-light', water: 'public-water', green: 'public-evergreen' };
 /** The pagoda is seen from farther away than the rest. */
-const BIG = { koi: { error: 0.0015 }, trophy: { error: 0.002 }, hall: { error: 0.010 }, court: { error: 0.006 }, dojo: { error: 0.008 }, 'sky-pagoda': { error: 0.018, far: 0.06 }, traveler: { error: 0.004 }, 'greater-torii': { far: 0.05 } };
+const BIG = { arcade: { error: 0.004 }, koi: { error: 0.0015 }, trophy: { error: 0.002 }, hall: { error: 0.010 }, court: { error: 0.006 }, dojo: { error: 0.008 }, 'sky-pagoda': { error: 0.018, far: 0.06 }, traveler: { error: 0.004 }, 'greater-torii': { far: 0.05 } };
 const SHOP = { roof: 'workshop-roof', lamp: 'workshop-window', ember: 'workshop-ember' };
 const CLAN = { lamp: 'andon', surface: 'pond-surface', tint: 'clan-color' };
 /** On the rings of land everything is one of two things: still, or moved by the wind (see rings.mjs). */
@@ -27,7 +27,7 @@ const second = (file) => (FOURTH.has(file) ? `${file}-v4` : THIRD.has(file) ? `$
 const LEAFY = new Set(['grove', 'grove-b', 'firs', 'firs-b', 'maple', 'palms', 'palms-b', 'seaPine']);
 const all = (list, file, options) => Object.fromEntries(Object.entries(list).map(([name, make]) => [file(name), { make, ...options, ...(BIG[name] ?? {}) }]));
 /** How many times each place has been sculpted; the others three. */
-const PLACE = { 'sky-pagoda': 4, traveler: 4, 'notice-board': 5, orders: 5, 'island-shrine': 6, 'greater-torii': 5, 'market-courtyard': 5, 'resting-courtyard': 4, 'shrine-courtyard': 5, 'wayside-shrine': 5, 'sky-ferry': 4, arcade: 4, 'ferry-pier': 4, 'lantern-post': 4, 'covered-market': 4, 'ramen-alley': 4, onsen: 4, well: 4 };
+const PLACE = { 'sky-pagoda': 4, traveler: 4, 'notice-board': 5, orders: 5, 'island-shrine': 6, 'greater-torii': 5, 'market-courtyard': 5, 'resting-courtyard': 4, 'shrine-courtyard': 5, 'wayside-shrine': 5, 'sky-ferry': 4, arcade: 5, 'ferry-pier': 4, 'lantern-post': 4, 'covered-market': 4, 'ramen-alley': 4, onsen: 4, well: 4 };
 /** File in the assets → how it is made, and what the game calls its materials. */
 export const MODELS = {
   ...all(landmarks, (name) => `luoghi/${name}-v${PLACE[name] ?? 3}`, { names: PUBLIC }),
