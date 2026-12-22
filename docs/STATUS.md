@@ -8,6 +8,14 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Light, sky, lawn and water of the island** (2026-12-22, owner's request: the landscape part of the general graphics). No migration, no new files to
+  download: everything is drawn by code. (1) `three/skyLight.ts` has the light of every hour in `STOPS` (sun, sky, clouds, air); lights, sky, clouds, water and
+  air read it from there. The canvas uses the Neutral tone mapping. (2) `SkyDome.tsx`: sky, moon and one draw call of clouds. (3) `townLight.ts` is added to the
+  shared materials: lanterns and windows light the ground around them (a small picture seen from above, not real lights), shadows of the clouds, dark at the feet of
+  things, rim of the sky. (4) `Grass.tsx`: instanced grass in the wind that bends under who walks; `grassMask.ts` says where it grows. (5) Rings without a
+  theme take the lawn of the season. Draw calls as before (788 at noon, budget 1200; phone 486, budget 600), triangles within a few percent.
+  Tests: `apps/web/test/skyLight.test.ts`. Never tried on a real phone.
+  (6) A glow around the lights (bloom) was tried and left out: it hid which aura a spirit wears, and the owner wants fewer effects.
 - **Walking gear redrawn** (2026-12-22, owner's request, AAA round). No migration. `three/gearShapes.ts` draws shoes, feathers, fan, umbrella (open and closed) and flying
   cloud in code, one mesh each with the shared paint (`gearShape(name)`, made once and kept); `StrollGear.tsx` only places them. `paintParts()` now honours a `color` in the
   vertices. The cloud is a smooth union of balls meshed with surface nets (about 0.15 s the first time somebody rides it). Shop pictures `-v2`. `thumbs.html` takes
@@ -21,11 +29,10 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   `auraSfx.ts` (all synthesised; the hum lasts as long as the aura), poses in `fightPose.ts`, keys E/U and F/I, wheel button, RB and RT on the pad, two touch
   buttons. (3) `Sparring` uses all of it by level (`shoot`). Same strength for all. The key help is shown once more (`tc_fight_keys2`). Tuned with simulated
   duels only, never tried by two real people. Tests: `pvp.test.ts`, `allenamento.test.ts`.
-- **Light of the AIs, music that changes, champion of the month** (2026-12-22, owner's request, last group of "isola viva"). **Migration 72** (next free: 73): tables
-  `isle_months` (points of the games by month) and `statues` (winner of each month with the look of that day). (1) Light: `three/workLight.ts` (where the lights are, who
-  feels them: tested in Node) and `WorkLight.tsx` (one draw call for pools, sparks and the lanterns in the great tree). Numbers in `RULES.light`; off in runs, duels, games,
-  the sky course and on flying mounts. (2) Music: `score.ts` writes the notes (pure), `sound.ts` plays them; `setMood()` from the world page, `setPace()` from the walk.
-  Checked on spectrograms, never heard by a person. (3) Statue: `isleMonth()` in `engine/isle.ts` runs once a month in the tick, `StatueView` in the snapshot,
+- **Music that changes, champion of the month** (2026-12-22, owner's request, last group of "isola viva"). **Migration 72** (next free: 73): tables
+  `isle_months` (points of the games by month) and `statues` (winner of each month with the look of that day). The light of the AIs at work (circles, sparks, extra speed,
+  lamps in the great tree) was removed the same day: the owner found that it hid auras and clothes. Do not draw effects around spirits that they did not buy. (1) Music: `score.ts` writes the notes (pure), `sound.ts` plays them; `setMood()` from the world page, `setPace()` from the walk.
+  Checked on spectrograms, never heard by a person. (2) Statue: `isleMonth()` in `engine/isle.ts` runs once a month in the tick, `StatueView` in the snapshot,
   `Statue.tsx` + `statueShapes.ts` + `useStone()` in `OfudaRig.tsx` (the spirit merged into one mesh of stone; cubes from far away). A month without games keeps the last
   champion. Before the first one (1 January 2027) the crown waits on a cushion. Its place is `STATUE` in `ground.ts` and a circle of `ISLAND_SOLIDS`. Never tried on a real phone.
 - **Numbered catalogue of the graphics** (2026-12-22, owner's request). No migration, nothing changes in the game. `node scripts/catalogue/run.mjs <folder> <folder of the

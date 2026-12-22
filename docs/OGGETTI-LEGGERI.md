@@ -28,6 +28,10 @@ Si misura con `node scripts/island-weight.mjs` (server locale acceso e isola rie
    (è il motivo per cui la pioggia era ferma).
 9. Non chiamare mai `dispose()` su `paintMaterial()` o sulle geometrie di `painted()`: sono condivise.
 
+10. **Lanterne e finestre che fanno luce**: niente `pointLight`. Aggiungi il posto in `lampsOf()` (`TownLights.tsx`): la luce finisce nel disegno
+    visto dall'alto che `townLight.ts` legge in tutti i materiali. Un materiale scritto a mano chiama `townLight(shader)` in `onBeforeCompile`.
+11. **Erba**: un oggetto nuovo sul prato va segnato in `grassMask.ts`, se no i fili gli passano in mezzo.
+
 ## Cosa succede da solo
 
 - **Modelli lontani** (`FarDetail.tsx`): ogni mesh pesante riceve una copia con meno triangoli, usata solo quando i dettagli tolti

@@ -1,6 +1,6 @@
 // npm test -w @towncoded/web
 import { expect, it } from 'vitest';
-import { ITEMS, RULES, lapCourse, validLap } from '@towncoded/shared';
+import { ITEMS, RULES, STATUE, lapCourse, validLap } from '@towncoded/shared';
 import { world } from './island';
 import { SPECIALS } from '../src/three/fightStyles';
 import { restDoors, usableDoors } from '../src/three/places';
@@ -223,4 +223,10 @@ it('a joypad stick rests in the middle and pushes to the full, never beyond', ()
   expect(x).toBeGreaterThan(0.2);
   expect(x).toBeLessThan(0.4);
   expect(y).toBe(0);
+});
+
+it('the statue never stands on a lantern run', () => {
+  for (let day = 0; day < 60; day++) for (const gate of lapCourse(`2027-01-${day}`, 1)) {
+    expect(Math.hypot(gate.x - STATUE.x, gate.z - STATUE.z)).toBeGreaterThan(STATUE.r + 0.5);
+  }
 });

@@ -246,9 +246,6 @@ export abstract class EngineGuide extends EnginePath {
         return state.tried?.gest && !this.get(`SELECT 1 FROM live_catches WHERE owner_id = ?`, owner) ? {} : null;
       case 'along':
         return state.tried?.walk && this.petAlong(owner) == null && this.petChoices(a).pets.some((p) => !p.busy) ? {} : null;
-      case 'light':
-        // Told once: there is nothing to try, only something to know.
-        return state.tried?.walk && !state.tips?.light ? {} : null;
       case 'mount':
         return this.mountTip(a, 'mount') ? {} : null;
       case 'saddle':
