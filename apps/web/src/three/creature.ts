@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { graphicsAssets } from './graphics';
+import { townLight } from './townLight';
 import { BONES, type Anatomy, type BoneName, type Build, type PetFrame } from './petRig';
 
 /**
@@ -13,6 +14,9 @@ const FILES: Record<string, string> = {
   'pet:ltd_snow_fox': 'ltd_snow_fox', 'pet:ltd_silver_tanuki': 'ltd_silver_tanuki', 'pet:ltd_sakura_rabbit': 'ltd_sakura_rabbit',
   'familiar:fox': 'fox', 'familiar:fox:legend': 'fox-legend', 'familiar:cat': 'cat', 'familiar:cat:legend': 'cat-legend',
   'familiar:deer': 'deer', 'familiar:deer:legend': 'deer-legend', 'familiar:tanuki': 'tanuki-ai', 'familiar:tanuki:legend': 'tanuki-legend',
+  'pet:baby_dragon': 'baby_dragon', 'pet:ltd_lucky_crane': 'ltd_lucky_crane', 'pet:ltd_uguisu': 'ltd_uguisu',
+  'familiar:crane': 'crane', 'familiar:crane:legend': 'crane-legend', 'familiar:crow': 'crow', 'familiar:crow:legend': 'crow-legend',
+  'familiar:koi': 'koi', 'familiar:koi:legend': 'koi-legend', 'familiar:wisp': 'wisp', 'familiar:wisp:legend': 'wisp-legend',
   'familiar:rabbit': 'rabbit', 'familiar:rabbit:legend': 'rabbit-legend',
 };
 const VERSION: Record<string, number> = {};
@@ -88,7 +92,7 @@ function makeCoat(map: THREE.Texture, bump: THREE.Texture | null, tint: string |
         float lit = clamp((.69 - texel.a) / .19, 0., 1.);
         shineOf = 0.; metalOf = 0.; roughOf = .9; fuzzOf = 0.;
         vec3 surface = coat;
-        if (vFx.x < .25) { shineOf = lit; roughOf = vFx.y; fuzzOf = vFx.w; }
+        if (vFx.x < .25) { shineOf = max(lit, vFx.z); roughOf = vFx.y; fuzzOf = vFx.w; }
         else if (vFx.x < .75) {
           surface = mix(vOwn.rgb, vOwn.rgb * uTint.rgb, vOwn.a * uTint.a);
           roughOf = vFx.y; shineOf = vFx.z; metalOf = vFx.w;
@@ -109,6 +113,7 @@ function makeCoat(map: THREE.Texture, bump: THREE.Texture | null, tint: string |
         float rim = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.6) * fuzzOf;
         outgoingLight += (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * rim * .75;
         #include <opaque_fragment>`);
+    townLight(shader);
   };
   material.customProgramCacheKey = () => 'creature';
   return material;
@@ -139,19 +144,43 @@ function anatomyOf(scene: THREE.Object3D, build: Build): Anatomy {
   let shape = anatomies.get(scene);
   if (shape) return shape;
   scene.updateMatrixWorld(true);
-  const place = (name: string) => {
-    const bone = scene.getObjectByName(name);
-    return bone ? new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld) : null;
-  };
-  const body = place('body')!;
-  const pivots = Object.fromEntries(BONES.map((n) => [n, place(n) ?? body.clone()])) as Record<BoneName, THREE.Vector3>;
+  const hip = scene.getObjectByName('backL') ?? scene.getObjectByName('body')!;
   const skin = scene.getObjectByName('skin') as THREE.SkinnedMesh;
   const size = new THREE.Box3().setFromBufferAttribute(skin.geometry.getAttribute('position') as THREE.BufferAttribute);
   // The points are kept small in the file: the matrices of the skeleton give them their size back.
   const scale = new THREE.Vector3().setFromMatrixScale(skin.skeleton.boneInverses[0]!).x;
-  shape = { build, pivots, height: (size.max.y - Math.max(0, size.min.y)) * scale, leg: Math.max(0.02, pivots.backL.y), parts: new Set() };
+  shape = { build, height: (size.max.y - Math.max(0, size.min.y)) * scale, leg: Math.max(0.02, new THREE.Vector3().setFromMatrixPosition(hip.matrixWorld).y) };
   anatomies.set(scene, shape);
   return shape;
+}
+
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+
+/**
+ * Wings are sculpted wide open. Folded, those of birds turn down along the side, the hand goes back under the arm and everything is
+ * smaller; those of dragons go back. `open` 0..1, `power`: how wide each beat is, `flap`: where in the beat.
+ */
+export function foldWings({ bones, more, shape }: Pick<PetFrame, 'bones' | 'more' | 'shape'>, open: number, power: number, flap: number) {
+  const bird = shape.build === 'bird';
+  if ((!bird && shape.build !== 'dragon') || !more.has('wingLb')) return false;
+  const shut = 1 - open;
+  for (const side of [-1, 1]) {
+    const arm = side < 0 ? bones.wingL : bones.wingR;
+    const hand = more.get(side < 0 ? 'wingLb' : 'wingRb')!;
+    const beat = power * Math.sin(flap);
+    // The hand comes after the arm, like a whip.
+    const late = power * Math.sin(flap - 0.9);
+    if (bird) {
+      arm.rotation.set(0, side * shut * 0.42, side * (beat * 0.62 + open * 0.1 - shut * 1.36), 'ZYX');
+      arm.scale.setScalar(lerp(0.66, 1, open));
+      hand.rotation.set(0, side * shut * 1.12, side * late * 0.5, 'ZYX');
+    } else {
+      arm.rotation.set(0, side * shut * 0.75, side * (open * 0.12 + beat * 0.62 - shut * 0.25));
+      arm.scale.setScalar(lerp(0.86, 1.12, open));
+      hand.rotation.set(0, side * shut * 0.55, side * late * 0.45);
+    }
+  }
+  return true;
 }
 
 /** One animal with its own bones, copied from the loaded one. */
@@ -214,6 +243,7 @@ export class CreatureBody implements PetFrame {
     this.far.visible = false;
     // Young animals have bigger heads.
     this.bones.head.scale.setScalar(1 + youth * 0.16);
+    foldWings(this, 0, 0, 0);
   }
 
   rest(name: BoneName, out = new THREE.Vector3()): THREE.Vector3 {

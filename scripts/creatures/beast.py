@@ -71,7 +71,7 @@ class Beast(Creature):
             w[:] = skin(V) if callable(skin) else skin
         else:
             w[:, self.bones.index(bone)] = 1
-        fx = np.stack([np.full(n, 128 / 255), full(rough, 1), full(glow, 1), full(metal, 1)], 1)
+        fx = np.stack([np.full(n, 128 / 255), full(rough, 1), full(glow, 1), full(metal, 1) * .55], 1)  # more metal than this and it only mirrors the dark
         c = np.concatenate([full(color, 3), full(own, 1)[:, None]], 1)
         self.parts.append(dict(V=V, T=T, N=N, skin=w, color=c, fx=fx, uv=np.full((n, 2), .5)))
         if mirror:
@@ -92,7 +92,7 @@ class Beast(Creature):
         T = facing(V, T, lambda m: m - p[np.argmin(np.linalg.norm(m[:, None] - p[None], axis=2), 1)])
         self.plain(V, T, color, bone, **k)
 
-    def leaf(self, base, tip, wide, up, color, bone, n=7, bend=0., fold=.25, thick=.012, shape=None, edge=None, **k):
+    def leaf(self, base, tip, wide, up, color, bone, n=7, bend=0., fold=.25, thick=.012, shape=None, edge=None, across=(-1, -.5, 0, .5, 1), **k):
         """A leaf, a petal, a feather: a thin closed blade from base to tip, `up` is the way it faces."""
         base, tip = np.asarray(base, float), np.asarray(tip, float)
         d = tip - base
@@ -107,7 +107,7 @@ class Beast(Creature):
             rows = []
             for i in range(n):
                 mid = base + d * long * t[i] + u * bend * np.sin(np.pi * t[i] / 1.6) * long
-                rows.append([mid + s * prof[i] * v + u * (abs(v) * prof[i] * fold + off * (1 - abs(v)) * np.sin(np.pi * min(.97, t[i] + .06))) for v in (-1, -.5, 0, .5, 1)])
+                rows.append([mid + s * prof[i] * v + u * (abs(v) * prof[i] * fold + off * (1 - abs(v)) * np.sin(np.pi * min(.97, t[i] + .06))) for v in across])
             sheets.append(np.array(rows))
         A, TA = grid(sheets[0])
         B, TB = grid(sheets[1])
@@ -120,7 +120,7 @@ class Beast(Creature):
         T = np.concatenate([TA, TB + len(A)])
         c = np.broadcast_to(np.asarray(color, float), (len(V), 3)).copy()
         if edge is not None:
-            v = np.tile(np.repeat(t, 5), 2)
+            v = np.tile(np.repeat(t, len(across)), 2)
             c = mix(c, rgb(edge) if isinstance(edge, str) else np.asarray(edge), smooth(.35, 1, v))
         self.plain(V, T, c, bone, **k)
 
@@ -274,11 +274,12 @@ class Beast(Creature):
         self.bump = nm
         return self
 
-    def save(self, out, rough=.88, fuzz=1.):
+    def save(self, out, rough=.88, fuzz=1., glow=0.):
         """One mesh, two pictures. The bones on +x are its left when sculpted, R in the game (which counts from its face)."""
         from scipy.spatial import cKDTree
         n = len(self.V)
-        fx = np.tile([0, rough, 0, fuzz], (n, 1))
+        fx = np.tile([0., rough, 0, fuzz], (n, 1))
+        fx[:, 2] = glow(self.V) if callable(glow) else glow
         parts = [dict(V=self.V, T=self.T, N=self.N, skin=self.skin, color=np.ones((n, 4)) * [1, 1, 1, 0], fx=fx, uv=self.uv), *self.parts]
         tree = cKDTree(self.V)
         eyes = self.bones.index('eyes')

@@ -17,6 +17,9 @@ def tail_shape(c, name, line, fat, bones=('tail', 'tip', 'end'), locks=10, seed=
     at = lambda i: bones[min(len(bones) - 1, int(i / n * len(bones)))]
     for i in range(n - 1):
         c.cone(q[i], q[i + 1], f[i], f[i + 1], (at(i), at(i + 1)), k, tag)
+    if tag == 'tail' and f[-1] < f.max() * .5:  # the end closes to a point, like a brush
+        d = unit(q[-1] - q[-3])
+        c.cone(q[-3], q[-1] + d * f.max() * .95, f[-3] * .97, .008, bones[-1], k, tag)
     for i in range(locks):
         j = 2 + int((n - 4) * i / max(1, locks))
         a = seed + i * 2.4

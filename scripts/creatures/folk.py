@@ -12,7 +12,7 @@ from paws import Pointed, along_tail, blossom, blush, face, flame, jewel, leaf_c
 HEAD = np.array([0, 1.02, .10])
 
 
-def upright(name, build, ears, tail, size=.5, skull=(.43, .365, .37), muzzle=(.90, .47, .135), belly=.33, cheeks=2, fluff=1.0, feet=1.0, more_bones=None, arms=((.245, .64, .07), (.30, .50, .17), (.235, .42, .285))):
+def upright(name, build, ears, tail, size=.5, skull=(.43, .365, .37), muzzle=(.90, .47, .135), belly=.33, cheeks=2, fluff=1.0, feet=1.0, more_bones=None, ruff=True, arms=((.245, .64, .07), (.30, .50, .17), (.235, .42, .285))):
     c = Beast(name, build, size)
     head = c.head = HEAD.copy()
     c.up = 0
@@ -46,10 +46,11 @@ def upright(name, build, ears, tail, size=.5, skull=(.43, .365, .37), muzzle=(.9
     for dx in (-.036, .036):
         c.cone((.19 + dx + (f - 1) * .03, .05, .14 + .21 * f), (.19 + dx + (f - 1) * .03, .13, .14 + .14 * f), .008, .006, 'backL', .014, op=CUT, mirror=True)
     # Tufts at the elbows and hips.
-    c.cone(a[1] + [.02, .02, -.02], a[1] + [.07, -.10, -.09], .05, .005, 'frontL', .04, 'arm', mirror=True)
+    if ruff:
+        c.cone(a[1] + [.02, .02, -.02], a[1] + [.07, -.10, -.09], .05, .005, 'frontL', .04, 'arm', mirror=True)
     c.tail = tail_shape(c, name, line, tail[1], locks=tail[2])
     c.tails = [c.tail]
-    for i in range(5):
+    for i in range(5 if ruff else 0):
         x = (i - 2) * .10
         c.cone((x, .74, .17 - abs(x) * .4), (x * 1.35, .56 - .05 * (i % 2), .27 - abs(x) * .55), .07, .006, 'body', .055, 'ruff')
     return c
@@ -202,10 +203,10 @@ def tanuki_copilot(legend=False):
         kasa(c, c.head + [0, .29, -.02], 'head', -.10, r=.46)
         # The leaf he commands, as tall as he is, held like a banner.
         hand = np.array([.24, .43, .37])
-        c.pipe([hand + [.02, -.36, .03], hand, hand + [.02, .50, -.03]], [.020, .020, .016], rgb('#6b4a2c'), 'frontL', 7, 8)
-        a = hand + np.array([.02, .46, -.03])
-        c.leaf(a, a + [.10, .62, -.02], .235, (.12, 0, 1), rgb('#3f9a45'), 'frontL', n=11, bend=.08, fold=.22, edge='#b6f07a', rough=.35, thick=.014, shape=lambda t: np.sin(np.pi * np.clip(t * .93 + .07, 0, 1)) ** .7 * (1 - .3 * t))
-        c.pipe([a, a + [.05, .32, .075], a + [.10, .60, .0]], [.014, .011, .003], rgb('#c8f59a'), 'frontL', 5, 9, glow=.35)
+        c.pipe([hand + [.02, -.36, .03], hand, hand + [.10, .50, -.06]], [.020, .020, .016], rgb('#6b4a2c'), 'frontL', 7, 8)
+        a = hand + np.array([.09, .46, -.06])
+        c.leaf(a, a + [.30, .60, -.10], .22, (.12, 0, 1), rgb('#3f9a45'), 'frontL', n=11, bend=.08, fold=.22, edge='#b6f07a', rough=.35, thick=.014, shape=lambda t: np.sin(np.pi * np.clip(t * .93 + .07, 0, 1)) ** .7 * (1 - .3 * t))
+        c.pipe([a, a + [.15, .31, .035], a + [.30, .585, -.08]], [.014, .011, .003], rgb('#c8f59a'), 'frontL', 5, 9, glow=.35)
         at = scarf(c, '#2f7a3a')
         jewel(c, at + [0, -.04, .02], '#9cf06a', r=.058)
         for x in (-.20, .19):
@@ -274,13 +275,18 @@ class Long(Pointed):
 
     def __call__(self, c, head):
         a, b, t = head + [.135, .27, -.06], head + [.185, .60, -.10], head + [.215, .93, -.08]
+        fold = [.255, .70, .03]
         for s in (1, -1):
             m = np.array([s, 1, 1])
             B = ('earL', 'earLb') if s > 0 else ('earR', 'earRb')
             sq = (np.array([.30 * s, 0, 1]), .46)
-            tip = head + [.27, .72, .13] if self.fold and s > 0 else t
+            tip = head + [.34, .50, .20] if self.fold and s > 0 else t
             c.cone(a * m, b * m, .075, .105, B, .05, 'ear', squash=sq)
-            c.cone(b * m, tip * m, .105, .028, (B[1], B[1]), .04, 'ear', squash=(np.array([.30 * s, .8 if self.fold and s > 0 else 0, 1]), .46))
+            if self.fold and s > 0:  # over the top, then down along the cheek
+                c.cone(b, head + fold, .105, .095, (B[1], B[1]), .05, 'ear', squash=(np.array([.2, -.5, 1]), .5))
+                c.cone(head + fold, tip, .095, .026, (B[1], B[1]), .05, 'ear', squash=(np.array([.5, .5, 1]), .46))
+            else:
+                c.cone(b * m, tip * m, .105, .028, (B[1], B[1]), .04, 'ear', squash=sq)
             c.cone((a + [.004, .05, .042]) * m, (b + [.004, 0, .052]) * m, .040, .062, B, .02, 'inner', op=CUT, squash=sq)
             if not (self.fold and s > 0):
                 c.cone((b + [.004, 0, .052]) * m, (tip + [-.004, -.07, .022]) * m, .062, .012, (B[1], B[1]), .02, 'inner', op=CUT, squash=sq)

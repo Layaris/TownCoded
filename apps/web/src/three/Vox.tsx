@@ -48,7 +48,7 @@ export const Vox = forwardRef<Mesh, VoxProps>(function Vox({ model, parts, origi
       // Keep the mesh ref for placement and events without creating a renderable empty mesh for each GLB.
       <mesh ref={ref} geometry={anchorGeometry} material={anchorMaterial} {...rest}>
         <SoftGraphic key={url} fallback={fallback}>
-          <FittedGraphic url={url} model={model} reference={geometry} night={night} act={act} castShadow={castShadow} receiveShadow={receiveShadow} />
+          <FittedGraphic url={url} model={model} reference={geometry} night={night} castShadow={castShadow} receiveShadow={receiveShadow} />
         </SoftGraphic>
       </mesh>
     );

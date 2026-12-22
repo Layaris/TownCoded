@@ -20,7 +20,7 @@ export function PetLife({ body, act }: { body: PetFrame; act?: RefObject<PetAct>
     const where = body.root.parent ?? body.root;
     if (reduced || !onStage(frame, where, 1.6)) return;
     const far = at.setFromMatrixPosition(where.matrixWorld).distanceToSquared(frame.camera.position);
-    body.detail?.(far > 15 ** 2);
+    body.detail(far > 15 ** 2);
     if (waited.time < (far > 55 ** 2 ? 0.12 : far > 28 ** 2 ? 0.045 : 0)) return;
     mind.follow(where, waited.now, waited.time, act?.current ?? undefined);
     waited.time = 0;
