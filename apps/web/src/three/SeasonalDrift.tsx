@@ -11,14 +11,14 @@ export type DriftKind = 'snow' | 'petals' | 'leaves' | 'fireflies';
 const styles = {
   snow: { form: 0, count: 430, height: 20, size: .20, speed: .91, opacity: .74, light: '#f3f5ef', shade: '#a6c7e1' },
   petals: { form: 1, count: 196, height: 13.5, size: .19, speed: .82, opacity: .86, light: '#ffd2d7', shade: '#c2729c' },
-  leaves: { form: 2, count: 159, height: 12, size: .25, speed: .96, opacity: .93, light: '#efbd79', shade: '#bb5e49' },
+  leaves: { form: 2, count: 159, height: 12, size: .27, speed: .96, opacity: .96, light: '#f2a23c', shade: '#b8322a' },
   fireflies: { form: 3, count: 103, height: 4, size: .29, speed: .0, opacity: .82, light: '#ffe7a0', shade: '#8ecc73' },
 } as const;
 
 const vertexShader = `
   attribute vec3 origin;
   attribute vec3 variation;
-  uniform float elapsed, altitude, speed, wind, glow;
+  uniform float elapsed, altitude, speed, wind, glow, flips;
   varying vec2 disc;
   varying float tint, intensity;
   void main() {
@@ -35,13 +35,15 @@ const vertexShader = `
     );
     vec4 point = modelViewMatrix * vec4(center, 1.);
     vec2 plane = position.xy;
-    plane.x *= (glow > 0.5 ? 0.89 : 0.67 + abs(cos(turn * 0.75)) * 0.33);
+    // Leaves and petals turn over as they fall.
+    float face = cos(turn * 1.35 + variation.x);
+    plane.x *= glow > 0.5 ? 0.89 : flips > 0.5 ? sign(face) * (0.16 + 0.84 * abs(face)) : 0.67 + abs(cos(turn * 0.75)) * 0.33;
     float roll = glow > 0.5 ? 0. : sin(turn * 0.53) * 1.21;
     plane = mat2(cos(roll), sin(roll), -sin(roll), cos(roll)) * plane;
     point.xy += plane * (0.52 + variation.z * 1.03) * (glow > 0.5 ? 1. + breathing * 0.18 : 1.);
     gl_Position = projectionMatrix * point;
     disc = uv * 2. - 1.;
-    tint = clamp(variation.z * 0.68 + breathing * 0.08, 0., 1.);
+    tint = (flips > 0.5 ? 0.16 * face : 0.) + clamp(variation.z * 0.68 + breathing * 0.08, 0., 1.);
     intensity = smoothstep(-0.68, 0.35, rise) * (glow > 0.5 ? 0.45 + 0.55 * pow(0.5 + breathing * 0.5, 2.) : 1.);
   }
 `;
@@ -66,9 +68,15 @@ const fragmentShader = `
       alpha = 1. - smoothstep(0.76, 0.85, shape + cleft);
       vein = clamp(0.25 - abs(p.x + p.y * 0.17), 0., 0.3) * (1. - smoothstep(-0.8, 0.2, p.y));
     } else if (form < 2.5) {
-      float lobes = 0.61 + 0.13 * cos(angle * 5. + 0.7) + 0.10 * p.y;
-      alpha = 1. - smoothstep(lobes - 0.025, lobes + 0.065, radius);
-      vein = (1. - smoothstep(0., 0.063, abs(p.x + p.y * 0.09))) * 0.24;
+      // A leaf of momiji: five pointed fingers, the middle one the longest, teeth on their edges, a thin stalk.
+      vec2 q = p - vec2(0., -0.22);
+      float a = atan(q.x, q.y) / 0.92, far = length(q);
+      float finger = clamp(floor(a + 0.5), -2., 2.), off = abs(a - finger);
+      float reach = 1.10 - 0.11 * finger * finger;
+      float edge = reach * (0.40 + 0.60 * pow(max(0., 1. - off * 1.75), 1.12)) + 0.035 * sin(far * 34.) * step(0.35, far);
+      alpha = 1. - smoothstep(edge - 0.03, edge + 0.04, far);
+      alpha = max(alpha, (1. - smoothstep(0.022, 0.05, abs(q.x + 0.05 * sin(q.y * 4.)))) * step(-0.72, q.y) * step(q.y, 0.));
+      vein = (1. - smoothstep(0.0, 0.05, off * far)) * 0.30 - 0.10 * far;
     } else {
       float halo = exp(-5.9 * radius * radius) * 0.55;
       alpha = (halo + (1. - smoothstep(0.08, 0.29, radius)) * 0.68) * (1. - smoothstep(0.65, 1., radius));
@@ -113,6 +121,7 @@ export function SeasonalDrift({ kind, reach, night, wind, compact }: {
       elapsed: { value: 0 }, altitude: { value: style.height },
       speed: { value: style.speed }, wind: { value: 0 }, night: { value: 0 },
       opacity: { value: style.opacity }, form: { value: style.form },
+      flips: { value: kind === 'petals' || kind === 'leaves' ? 1 : 0 },
       glow: { value: kind === 'fireflies' ? 1 : 0 },
       lightColor: { value: new Color(style.light) }, shadeColor: { value: new Color(style.shade) },
     },

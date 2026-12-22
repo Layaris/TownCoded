@@ -58,7 +58,7 @@ function haloTexture(): THREE.Texture {
  * Island ascension: every level adds a floating islet or a crystal cluster around the island and a stronger glow
  * underneath. There is no cap.
  */
-export function Ascension({ level, reach, night }: { level: number; reach: number; night: number }) {
+export function Ascension({ level, reach, night, autumn = false }: { level: number; reach: number; night: number; autumn?: boolean }) {
   const ring = useRef<THREE.Group>(null);
   const shown = Math.min(level, 16);
   const spots = useMemo(() => Array.from({ length: shown }, (_, i) => {
@@ -85,7 +85,7 @@ export function Ascension({ level, reach, night }: { level: number; reach: numbe
       <group ref={ring}>
         {spots.filter((s) => s.hue < 0).map(({ i, at }) => (
           <group key={i} position={at}>
-            <Vox model="islet" parts={() => [[-12, -4, -12, 24, 4, 24, '#7ccf6a'], [-9, -9, -9, 18, 5, 18, '#8a6a4a'], [-5, -14, -5, 10, 5, 10, '#6e6a7a'], [-1, 0, -1, 2, 10, 2, '#6b4f3a'], [-6, 9, -6, 12, 6, 12, '#ffb7c5']]} />
+            <Vox model={autumn ? 'islet:autumn' : 'islet'} parts={() => [[-12, -4, -12, 24, 4, 24, '#7ccf6a'], [-9, -9, -9, 18, 5, 18, '#8a6a4a'], [-5, -14, -5, 10, 5, 10, '#6e6a7a'], [-1, 0, -1, 2, 10, 2, '#6b4f3a'], [-6, 9, -6, 12, 6, 12, '#ffb7c5']]} />
           </group>
         ))}
         {byHue.map((list, hue) => list.length > 0 && (

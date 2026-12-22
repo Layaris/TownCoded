@@ -131,7 +131,7 @@ export function Island({ fair, residents, ascension, rings = 0, ringThemes, plot
       ))}
       <Works done={done} night={night} rings={rings} snowy={snowy} />
       {work && <Construction work={work} lang={lang} showLabel={showLabels && !compact} rings={rings} night={night} snowy={snowy} />}
-      {ascension > 0 && <Ascension level={ascension} reach={islandReach(rings)} night={night} />}
+      {ascension > 0 && <Ascension autumn={season === 'momiji' && !snowy} level={ascension} reach={islandReach(rings)} night={night} />}
       {banners.map((b, i) => {
         const at = polar(45 + (i - 1) * 25, 7.9); // in front of the default camera, between the lanterns
         return <Vox key={b.tag} model={`banner:${b.color}`} parts={() => bannerParts(b.color)} position={[at.x, 0, at.z]} rotation={[0, at.ry, 0]} scale={1.6} />;
@@ -537,6 +537,7 @@ function stoneParts(): Part[] {
   ];
 }
 
+const isletCover = (season: SeasonTheme) => (season === 'yuki' ? ':snow' : season === 'momiji' ? ':autumn' : '');
 function FlyingIslet({ slot, ry, season, night, decor }: { slot: number; ry: number; season: SeasonTheme; night: number; decor: PlotView['decor'] }) {
   const ref = useRef<THREE.Group>(null);
   const [ix, iz] = useMemo(() => isletLocal(slot), [slot]);
@@ -551,12 +552,12 @@ function FlyingIslet({ slot, ry, season, night, decor }: { slot: number; ry: num
     <group>
       {stones.map((st, i) => (
         <group key={i} position={[st.at.x, st.y, st.at.z]} rotation={[0, ry, 0]}>
-          <Vox model={`home-islet-stone${season === 'yuki' ? ':snow' : ''}`} parts={stoneParts} />
+          <Vox model={`home-islet-stone${isletCover(season)}`} parts={stoneParts} />
           {detailedGraphics && <LanternPool at={[0, .031, 0]} night={night} width={.71} strength={.72} />}
         </group>
       ))}
       <group ref={ref} position={[center.x, ISLET_Y, center.z]} rotation={[0, ry, 0]}>
-        <Vox model={`home-islet${season === 'yuki' ? ':snow' : ''}`} parts={isletParts} />
+        <Vox model={`home-islet${isletCover(season)}`} parts={isletParts} />
         {detailedGraphics && <LanternPool at={[0, .022, 1.27]} night={night} width={.77} strength={.83} />}
         {decor.map((d) => {
           const [lx, lz] = ISLET_SPOTS[d.spot - RULES.islet.firstSpot] ?? ISLET_SPOTS[0]!;

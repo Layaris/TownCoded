@@ -41,12 +41,17 @@ export function sculpted(file: string): Sculpted {
 }
 export const sculptedShape = (file: string) => sculpted(file).near;
 
+/** At the end of the name of a file: the same model with the grass of autumn. */
+export const AUTUMN = '#autumn';
+const straw = new THREE.Color('#c4b36c');
+
 function load(file: string, model: Sculpted, tries: number) {
-  loader.loadAsync(`${graphicsAssets}/${file}.glb`).then(({ scene }) => {
+  const dry = file.endsWith(AUTUMN);
+  loader.loadAsync(`${graphicsAssets}/${dry ? file.slice(0, -AUTUMN.length) : file}.glb`).then(({ scene }) => {
     const coarse = scene.getObjectByName('from-afar');
     coarse?.removeFromParent();
-    pour(scene, model.near);
-    pour(coarse ?? scene, model.far);
+    pour(scene, model.near, dry);
+    pour(coarse ?? scene, model.far, dry);
     pairDetail(model.near, coarse ? model.far : null, CELL);
   }).catch(() => {
     const wait = AGAIN_MS[tries];
@@ -55,7 +60,7 @@ function load(file: string, model: Sculpted, tries: number) {
 }
 
 /** Everything under `root` in one geometry, where it stands. */
-function pour(root: THREE.Object3D, into: THREE.BufferGeometry) {
+function pour(root: THREE.Object3D, into: THREE.BufferGeometry, dry = false) {
   const meshes: THREE.Mesh<THREE.BufferGeometry>[] = [];
   root.updateWorldMatrix(true, true);
   root.traverse((o) => void (o instanceof THREE.Mesh && meshes.push(o)));
@@ -70,7 +75,13 @@ function pour(root: THREE.Object3D, into: THREE.BufferGeometry) {
       v.fromBufferAttribute(p!, i).applyMatrix4(matrixWorld).toArray(at, (first + i) * 3);
       v.fromBufferAttribute(n!, i).applyMatrix3(turn).normalize();
       normal.set([v.x * 127, v.y * 127, v.z * 127], (first + i) * 4);
-      color.set([c!.getX(i) * 65535, c!.getY(i) * 65535, c!.getZ(i) * 65535], (first + i) * 3);
+      let r = c!.getX(i), g = c!.getY(i), b = c!.getZ(i);
+      if (dry) {
+        // What is green dries, as light or as dark as it was.
+        const k = THREE.MathUtils.smoothstep((g - Math.max(r, b)) / (g + .001), .06, .3), tone = g / .42;
+        r += (Math.min(1, straw.r * tone) - r) * k; g += (Math.min(1, straw.g * tone) - g) * k; b += (Math.min(1, straw.b * tone) - b) * k;
+      }
+      color.set([r * 65535, g * 65535, b * 65535], (first + i) * 3);
       glow[first + i] = c!.itemSize > 3 ? Math.min(1, c!.getW(i) * 2) * 255 : 0;
     }
     const corners = geometry.index!;

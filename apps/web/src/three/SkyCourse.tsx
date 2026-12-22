@@ -9,7 +9,7 @@ import { mapMarks } from './mapMarks';
 import { flakes } from './Prints';
 import { clearSteps, live, moveSky, onClimb, skyOf, sunk, underfoot, type SkyWorld } from './sky';
 import { type Sculpted } from './sculpted';
-import { BELL, CAP, cloudStep, lanternStep, mushroom, plankStep, startRock, stoneStep, summit, summitBell } from './skyShapes';
+import { BELL, CAP, cloudStep, lanternStep, mushroom, plankStep, startRock, stoneStep, summit, summitBell, type Cover } from './skyShapes';
 import { glowTexture } from './voxel';
 import { walkers } from './walkers';
 
@@ -63,7 +63,7 @@ export function Crowd({ model, count, lite, place, hidden, shadow, tone }: { mod
 }
 
 /** Mushrooms and winds of the island, and the sky course while somebody walks. */
-export function SkyCourse({ island, walking, snowy, night, lite }: { island: number; walking: boolean; snowy: boolean; night: number; lite: boolean }) {
+export function SkyCourse({ island, walking, cover, night, lite }: { island: number; walking: boolean; cover: Cover; night: number; lite: boolean }) {
   // The week can change while the page is open; the course follows at the next walk.
   const [round, setRound] = useState(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -95,9 +95,9 @@ export function SkyCourse({ island, walking, snowy, night, lite }: { island: num
   });
   return (
     <group name="Sky of the island">
-      <Mushrooms sky={sky} course={open} snowy={snowy} lite={lite} />
+      <Mushrooms sky={sky} course={open} cover={cover} lite={lite} />
       {(walking || open) && <Winds winds={sky.winds} night={night} lite={lite} />}
-      {open && <Course sky={sky} snowy={snowy} night={night} lite={lite} />}
+      {open && <Course sky={sky} cover={cover} night={night} lite={lite} />}
       {walking && <Below />}
     </group>
   );
@@ -106,10 +106,10 @@ export function SkyCourse({ island, walking, snowy, night, lite }: { island: num
 /** Rises for a moment, then settles: 0 at rest. */
 const wobble = (since: number) => (since > 900 || since < 0 ? 0 : Math.exp(-since / 190) * Math.cos(since / 42));
 
-function Mushrooms({ sky, course, snowy, lite }: { sky: SkyWorld; course: boolean; snowy: boolean; lite: boolean }) {
+function Mushrooms({ sky, course, cover, lite }: { sky: SkyWorld; course: boolean; cover: Cover; lite: boolean }) {
   const all = useMemo(() => sky.floors.filter((f) => f.spring && (f.low || course)), [sky, course]);
   return (
-    <Crowd model={mushroom(snowy)} count={all.length} lite={lite} shadow place={(o, i) => {
+    <Crowd model={mushroom(cover)} count={all.length} lite={lite} shadow place={(o, i) => {
       const f = all[i]!, now = performance.now();
       const k = wobble(now - (sky.bounced[f.id] ?? -9999)) * 0.5;
       const breath = 1 + Math.sin(now / 900 + f.id * 2) * 0.012;
@@ -227,7 +227,7 @@ export function Steps({ sky, ids, model, lite, move }: { sky: SkyWorld; ids: num
 
 const yawTo = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.atan2(b.x - a.x, b.z - a.z);
 
-function Course({ sky, snowy, night, lite }: { sky: SkyWorld; snowy: boolean; night: number; lite: boolean }) {
+function Course({ sky, cover, night, lite }: { sky: SkyWorld; cover: Cover; night: number; lite: boolean }) {
   const { course } = sky;
   const of = (test: (s: Step, i: number) => boolean) => course.flatMap((s, i) => (test(s, i) ? [i] : []));
   const ids = useMemo(() => {
@@ -289,9 +289,9 @@ function Course({ sky, snowy, night, lite }: { sky: SkyWorld; snowy: boolean; ni
   });
   return (
     <group name="Sky course">
-      <mesh geometry={startRock(snowy).near} material={isleMaterial()} position={[first.x, first.y, first.z]} rotation-y={yawTo(course[1]!, first)} castShadow receiveShadow raycast={none} dispose={null} />
-      <Steps sky={sky} ids={ids.stone} model={stoneStep(snowy)} lite={lite} />
-      <Steps sky={sky} ids={ids.lantern} model={lanternStep(snowy)} lite={lite} move={(o, i) => void o.rotation.set(0, Math.atan2(course[i]!.x, course[i]!.z), 0)} />
+      <mesh geometry={startRock(cover).near} material={isleMaterial()} position={[first.x, first.y, first.z]} rotation-y={yawTo(course[1]!, first)} castShadow receiveShadow raycast={none} dispose={null} />
+      <Steps sky={sky} ids={ids.stone} model={stoneStep(cover)} lite={lite} />
+      <Steps sky={sky} ids={ids.lantern} model={lanternStep(cover)} lite={lite} move={(o, i) => void o.rotation.set(0, Math.atan2(course[i]!.x, course[i]!.z), 0)} />
       <Steps sky={sky} ids={ids.swing} model={cloudStep()} lite={lite} move={(o, i, now) => {
         o.rotation.y = i * 2.4 + Math.sin(now / 2300 + i) * 0.1;
         o.position.y += Math.sin(now / 700 + i) * 0.02;
@@ -313,7 +313,7 @@ function Course({ sky, snowy, night, lite }: { sky: SkyWorld; snowy: boolean; ni
         }
       }} />
       <group position={[top.x, top.y, top.z]} rotation-y={yawTo(top, course.at(-2)!)}>
-        <mesh geometry={summit(snowy).near} material={isleMaterial()} receiveShadow raycast={none} dispose={null} />
+        <mesh geometry={summit(cover).near} material={isleMaterial()} receiveShadow raycast={none} dispose={null} />
         <mesh ref={bell} geometry={summitBell().near} material={isleMaterial()} position={[0, BELL.y, BELL.z]} raycast={none} dispose={null} />
       </group>
       <instancedMesh ref={lamps} args={[undefined, undefined, ids.lantern.length]} geometry={quad} material={m.lamp} frustumCulled={false} renderOrder={5} raycast={none} dispose={null} />

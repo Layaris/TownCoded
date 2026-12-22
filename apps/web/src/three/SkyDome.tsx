@@ -15,7 +15,7 @@ const vertexShader = `
 `;
 const fragmentShader = `
   uniform vec3 zenith, high, horizon, low, glow, moonAt, sunAt;
-  uniform float lean, moon, glowPower;
+  uniform float lean, moon, glowPower, cover, drift; uniform sampler2D grain;
   varying vec3 direction;
   void main() {
     vec3 d = normalize(direction);
@@ -24,6 +24,13 @@ const fragmentShader = `
     vec3 color = mix(low, horizon, smoothstep(-.42, -.04, up));
     color = mix(color, high, smoothstep(-.03, .34, up));
     color = mix(color, zenith, smoothstep(.22, 1.05, up));
+    if (cover > .01) {
+      // A ceiling of clouds, closer together towards the edge of the sky; it moves slowly.
+      vec2 q = normalize(d.xz + 1e-4) / (max(up, 0.) * 1.15 + .30);
+      float heavy = texture2D(grain, q * .13 + vec2(drift, drift * .4)).r * .62 + texture2D(grain, q * .36 - vec2(drift * .7, 0.)).r * .26 + texture2D(grain, q * .8).g * .12;
+      float veil = cover * smoothstep(-.02, .22, up);
+      color *= 1. + veil * mix(-.34, .46, smoothstep(.34, .64, heavy));
+    }
     float near = max(0., dot(d, sunAt));
     color += glow * glowPower * (.34 * pow(near, 5.) + .5 * pow(near, 40.));
     if (moon > .01) {
@@ -52,7 +59,7 @@ export function SkyDome({ light, night, still, moonless = false }: { light: SkyL
     uniforms: {
       zenith: { value: light.zenith.clone() }, high: { value: light.high.clone() }, horizon: { value: light.horizon.clone() }, low: { value: light.low.clone() },
       glow: { value: light.key.clone() }, glowPower: { value: 0 }, sunAt: { value: new THREE.Vector3(0, 1, 0) },
-      moonAt: { value: new THREE.Vector3(0, 1, 0) }, moon: { value: 0 }, lean: { value: 0 },
+      moonAt: { value: new THREE.Vector3(0, 1, 0) }, moon: { value: 0 }, cover: { value: light.cover }, drift: { value: 0 }, grain: { value: noiseTexture() }, lean: { value: 0 },
     },
     // The first frame starts from the right colours; later ones are blended below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -63,6 +70,8 @@ export function SkyDome({ light, night, still, moonless = false }: { light: SkyL
     const blend = still ? 1 : 1 - Math.exp(-3 * dt);
     for (const name of COLORS) (u[name]!.value as THREE.Color).lerp(light[name], blend);
     (u.glow!.value as THREE.Color).lerp(light.key, blend);
+    u.cover!.value += (light.cover - u.cover!.value) * blend;
+    if (!still) u.drift!.value = (u.drift!.value + Math.min(dt, .1) * .0022) % 10;
     camera.getWorldDirection(looking);
     const down = Math.max(0, -Math.asin(THREE.MathUtils.clamp(looking.y, -1, 1)));
     u.lean!.value = down * .92;

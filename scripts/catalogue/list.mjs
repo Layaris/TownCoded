@@ -32,7 +32,7 @@ const PLACES = {
 /** Pieces of the land and small things around, each with the file it comes from. */
 const LAND = {
   'piazza/stall-v2': 'Bancarella della fiera', 'piazza/host-suzu-v2': 'Suzu, la coniglietta della fiera', 'piazza/host-ren-v2': 'Ren, la volpe della fiera', 'piazza/host-nami-v2': 'Nami, il gatto della fiera', 'piazza/host-kumo-v2': 'Kumo, l’orso della fiera', 'piazza/pole-0': 'Palo dei festoni', 'piazza/garland': 'Festone di bandierine', 'piazza/hanging-0': 'Lanterna del ciliegio', 'piazza/mast': 'Palo delle feste', 'piazza/festoon': 'Corda di lanterne delle feste', 'piazza/bench': 'Panchina della piazza', 'piazza/lamp-v2': 'Lampada di pietra della piazza', 'piazza/stele': 'Stele delle opere', 'piazza/standard': 'Stendardo della stele', 'piazza/wish-v3': 'Cristallo dello spirito dell’albero',
-  'ambiente/plaza_sakura-v4': 'Grande ciliegio della piazza', 'ambiente/plaza_leaves-v2': 'Grande ciliegio, estate e autunno', 'ambiente/plaza_winter-v2': 'Grande ciliegio d’inverno', 'ambiente/snow_pine-v4': 'Pino innevato', 'ambiente/snow_rowan-v3': 'Albero tondo d’inverno', 'ambiente/maple_autumn-v4': 'Acero d’autunno', 'ambiente/home_islet-v5': 'Isolotto volante della casa',
+  'ambiente/plaza_sakura-v5': 'Grande ciliegio della piazza', 'ambiente/plaza_leaves-v3': 'Grande ciliegio, estate e autunno', 'ambiente/plaza_winter-v3': 'Grande ciliegio d’inverno', 'ambiente/snow_pine-v4': 'Pino innevato', 'ambiente/snow_rowan-v3': 'Albero tondo d’inverno', 'ambiente/maple_autumn-v4': 'Acero d’autunno', 'ambiente/home_islet-v5': 'Isolotto volante della casa',
   'ambiente/home_islet_stone-v5': 'Pietra sospesa dell’isolotto', 'ambiente/sky_islet-v4': 'Isola lontana nel cielo', 'ambiente/island_ring_2-v5': 'Secondo anello di terra', 'ambiente/island_ring_3-v5': 'Terzo anello di terra', 'ambiente/ascension_crystal-v3': 'Cristallo dell’ascensione',
   'ambiente/plot_fence-v2': 'Recinto del terreno', 'ambiente/plot_sign-v2': 'Cartello con il nome', 'ambiente/clan_banner-v2': 'Stendardo del clan', 'ambiente/delivery_parcel-v2': 'Pacco da consegnare', 'ambiente/work_terminal-v2': 'Terminale dello spirito al lavoro',
   'ambiente/stone_stairs-v2': 'Scale di pietra', 'ambiente/wood_bench-v2': 'Panchina', 'extra/ofuda': 'Spirito di carta, primo grado',
@@ -120,8 +120,8 @@ export function buildList(game, root) {
     ]);
   }
   section('Percorso nel cielo e percorsi dei giocatori', '', [
-    shape('Gradino di pietra', 'sky:stoneStep:[false]'), shape('Gradino lanterna', 'sky:lanternStep:[false]'), shape('Gradino nuvola', 'sky:cloudStep'), shape('Asse che cede', 'sky:plankStep'), shape('Fungo che rimbalza', 'sky:mushroom:[false]'),
-    shape('Roccia di partenza', 'sky:startRock:[false]'), shape('Cima del percorso', 'sky:summit:[false]'), shape('Campana della cima', 'sky:summitBell'), shape('Partenza di un percorso', 'sky:flagModel'),
+    shape('Gradino di pietra', 'sky:stoneStep:["grass"]'), shape('Gradino lanterna', 'sky:lanternStep:["grass"]'), shape('Gradino nuvola', 'sky:cloudStep'), shape('Asse che cede', 'sky:plankStep'), shape('Fungo che rimbalza', 'sky:mushroom:["grass"]'),
+    shape('Roccia di partenza', 'sky:startRock:["grass"]'), shape('Cima del percorso', 'sky:summit:["grass"]'), shape('Campana della cima', 'sky:summitBell'), shape('Partenza di un percorso', 'sky:flagModel'),
     { ...scenes('Percorso nel cielo', '', 'cielo-percorso-giorno'), wide: true, from: ['apps/web/src/three/SkyCourse.tsx', 'apps/web/src/three/skyShapes.ts'] },
     { ...scenes('Percorso costruito da un giocatore', 'anelli e partenza', 'percorsi-partenza', 'percorsi-costruire'), wide: true, from: ['apps/web/src/three/CourseFx.tsx'] },
   ]);

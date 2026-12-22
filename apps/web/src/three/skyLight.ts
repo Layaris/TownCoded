@@ -48,6 +48,8 @@ export function keyDirection(hour: number, at = new Vector3()): Vector3 {
   return at.set(Math.cos(turn) * 36 - 9 * up, 13 + up * 25, MathUtils.lerp(-15, 23, MathUtils.smoothstep(up, 0.05, 0.75)));
 }
 
+/** How dark the clouds are, beyond hiding the sun. */
+const GLOOM: Partial<Record<Weather['kind'], number>> = { rain: 0.24, storm: 0.62 };
 const COVER: Partial<Record<Weather['kind'], number>> = { cloudy: 0.45, fog: 0.8, snow: 0.55, rain: 0.85, storm: 1 };
 
 export function skyLight(hour: number, weather?: Pick<Weather, 'kind'> | null): SkyLight {
@@ -75,6 +77,16 @@ export function skyLight(hour: number, weather?: Pick<Weather, 'kind'> | null): 
     light.key.lerp(new Color('#dfe8f5'), cover * 0.6);
     light.keyPower *= 1 - cover * 0.62;
     light.ambient *= 1 + cover * 0.12;
+    // Rain clouds are heavy: darker above, a pale strip left at the edge of the sky.
+    const gloom = GLOOM[weather!.kind] ?? 0;
+    light.zenith.multiplyScalar(1 - gloom);
+    light.high.multiplyScalar(1 - gloom * 0.85);
+    light.horizon.multiplyScalar(1 - gloom * 0.45);
+    light.low.multiplyScalar(1 - gloom * 0.6);
+    light.cloud.multiplyScalar(1 - gloom * 0.7);
+    light.cloudShade.multiplyScalar(1 - gloom * 0.7);
+    light.keyPower *= 1 - gloom * 0.45;
+    light.ambient *= 1 - gloom * 0.32;
   }
   return light;
 }

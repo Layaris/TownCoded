@@ -149,7 +149,7 @@ export function Atmosphere({ hour, weather, season, follow = false, moonless = f
         shadow-normalBias={0.03}
         shadow-radius={2.2}
       />
-      {n > 0.5 && <Stars radius={120} depth={40} count={2500} factor={4} saturation={0.3} fade speed={still ? 0 : 0.6} />}
+      {n > 0.5 && light.cover < 0.7 && <Stars radius={120} depth={40} count={2500} factor={4} saturation={0.3} fade speed={still ? 0 : 0.6} />}
     </>
   );
 }

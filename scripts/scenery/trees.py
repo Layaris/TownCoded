@@ -126,6 +126,7 @@ def sakura(name, seed=11):
 def plaza(name, seed=21, season='spring'):
     """The great tree of the square, one file for each crown (spring flowers, leaves that the game dyes, snow): see PlazaTree.tsx."""
     m = Model(name, fold=(.40, .44, .36), reach=.20)
+    m.materials['bark'] = dict(rough=.77, metal=0)  # the number tells the bark to `makePaint` (BARK in painted.ts): nothing else here may have it
     rng = np.random.default_rng(seed)
     trunk = ([[.05, -.35, 0], [-.10, .7, .05], [.16, 1.6, .0], [.02, 2.5, -.12], [.18, 3.4, -.05], [.12, 4.6, 0], [.10, 6.0, 0]], [.80, .60, .52, .46, .34, .20, .08])
     roots = []
@@ -146,22 +147,43 @@ def plaza(name, seed=21, season='spring'):
                 d = unit(q[i + 1] - q[i - 1]); side = unit(np.cross(d, [0, 1, 0])) * s
                 o = q[i] + (q[i + 1] - q[i]) * (.15 if s > 0 else .45)
                 limbs.append(([o, o + d * .45 * l + side * .42 * l + [0, .24, 0], o + d * .85 * l + side * .85 * l + [0, .52, 0]], [big * .34, big * .24, .035]))
-    timber(m, limbs, roots, '#a4765f', '#54362d', '#d3a586', voxel=.034, triangles=20000, seed=seed, k=.16, width=.105, long=1.0, deep=.085, moss=.34, floor=-.12)
+    timber(m, limbs, roots, '#a4765f', '#54362d', '#d3a586', voxel=.034, triangles=20000, seed=seed, k=.16, width=.105, long=1.0, deep=.085, moss=.34, floor=-.12, material='bark')
     # The kerb of old stones, the moss inside it, and the sacred rope with its paper.
     m.put(place(lathe([[2.02, -.12], [1.9, .04], [1.2, .09], [0, .10]], 34, 9)), stone('#7f9a55' if season != 'winter' else '#e4edf1', seed=4, vary=.22 if season != 'winter' else .06), 'leaf', crease=180)
     for i in range(24):
         a = TAU * i / 24 + rng.uniform(-.03, .03); s = rng.uniform(.9, 1.12)
         m.put(rock((.30 * s, .17 * s, .22), seed + i, 1, cuts=6), stone('#c2beb0', moss=.30, seed=i), 'stone', at=(np.sin(a) * 2.12, .03, np.cos(a) * 2.12), turn=(0, np.degrees(a), 0))
-    k = np.arange(29) * TAU / 28
-    hang = lambda a: np.stack([np.sin(a) * .70 + .02, 1.18 - .07 * np.abs(np.sin(a * 2.5)), np.cos(a) * .69], -1)
-    for turn in (0, PI):
-        w = k * 14 + turn
-        m.put(tube(hang(k) + np.stack([np.sin(k) * np.cos(w), np.sin(w), np.cos(k) * np.cos(w)], -1) * .045, .055, 6, 85), fade('#f0d9a4', '#c9a566'), 'cloth', crease=180)
+    # The rope lies on the bark: how far the trunk comes out at each angle is read from the trunk itself.
+    B = m.bits[0]['V']
+    B = B[(B[:, 1] > 1.02) & (B[:, 1] < 1.34)]
+    way, far = np.arctan2(B[:, 0], B[:, 2]), np.hypot(B[:, 0], B[:, 2])
+    grid = np.arange(72) * TAU / 72
+    out = np.array([np.quantile(far[np.abs((way - g + PI) % TAU - PI) < .11], .93) for g in grid])
+    for _ in range(3):  # tight over the hollows, as a rope is
+        out = np.maximum(out, (np.roll(out, 1) + np.roll(out, -1)) / 2 * .995)
+    bark = lambda a: np.interp(np.asarray(a) % TAU, np.append(grid, TAU), np.append(out, out[0]))
+    drop = lambda a: 1.20 - .055 * np.abs(np.sin(np.asarray(a) * 2.5))
+    k = np.linspace(0, TAU, 241)
+    for turn in range(3):
+        w = k * 17 + turn * TAU / 3
+        r = bark(k) + .052 + np.cos(w) * .034
+        m.put(tube(np.stack([np.sin(k) * r, drop(k) + np.sin(w) * .034, np.cos(k) * r], -1), .040, 6, 241, caps=False), fade('#f3dfae', '#c79f5c', vary=.12), 'cloth', crease=180)
     for i in range(5):
         a = TAU * (i + .5) / 5
-        p = hang(np.array(a)) + [np.sin(a) * .08, -.04, np.cos(a) * .08]
-        zig = [[-.05, 0], [.05, 0], [.05, -.10], [.12, -.10], [.12, -.22], [.04, -.22], [.04, -.34], [-.05, -.34], [-.05, -.16], [.02, -.16], [.02, -.07], [-.05, -.07]]
-        m.put(plate(zig, .012), '#fffaf0', 'cloth', at=p, turn=(0, np.degrees(a), 0))
+        d, e = np.array([np.sin(a), 0, np.cos(a)]), np.array([np.cos(a), 0, -np.sin(a)])
+        o = d * (bark(a) + .115) + [0, drop(a) - .06, 0]
+        # A strip of paper folded four times: each fold hangs lower, on the other side, and leans out a little.
+        for j in range(4):
+            x, y, z = (.0, .062)[j % 2] - .031, -j * .088, .010 * (j % 2) + j * .012
+            q = [o + e * (x + u * .052 + v * .012 * (1 if j % 2 else -1)) + [0, y - v * .118 - u * .009, 0] + d * (z + v * .016) for u in (-1, 1) for v in (0, 1)]
+            q = np.array(q).reshape(2, 2, 3)
+            at = lambda u, v, q=q: tuple(q[0, 0, c] * (1 - u) * (1 - v) + q[1, 0, c] * u * (1 - v) + q[0, 1, c] * (1 - u) * v + q[1, 1, c] * u * v for c in range(3))
+            m.put(sheet(at, 2, 3, .007), fade('#ffffff', '#e6e1d6', b=.7), 'cloth', crease=30, ao=.35)
+        # Between two papers a tassel of straw.
+        a = TAU * (i + 1) / 5
+        d, e = np.array([np.sin(a), 0, np.cos(a)]), np.array([np.cos(a), 0, -np.sin(a)])
+        o = d * (bark(a) + .10) + [0, drop(a) - .05, 0]
+        m.put(place(lathe([[.0, 0], [.030, -.01], [.034, -.05], [.022, -.075], [.036, -.12], [.058, -.27], [.050, -.285], [.0, -.27]][::-1], 9, 12), at=o), fade('#edd49b', '#b98f4d', vary=.16), 'cloth', crease=50)
     puffs = [((-3.35, 3.75, .5), (1.45, .80, 1.25)), ((3.65, 4.0, -.2), (1.45, .82, 1.25)), ((1.0, 4.15, 2.75), (1.55, .82, 1.15)), ((-1.1, 4.45, -2.85), (1.6, .85, 1.2)), ((-2.0, 5.5, 1.1), (1.55, .92, 1.35)), ((2.1, 5.7, -1.2), (1.6, .95, 1.4)),
              ((.1, 6.55, .0), (1.9, 1.15, 1.75)), ((-1.0, 4.9, 2.2), (1.15, .68, 1.0)), ((2.3, 4.75, 1.6), (1.25, .72, 1.05)), ((-2.7, 4.65, -1.3), (1.3, .75, 1.1)), ((1.4, 4.7, -2.7), (1.3, .72, 1.05)), ((-4.0, 3.2, 1.3), (.75, .42, .65)), ((4.35, 3.4, .7), (.72, .42, .65))]
     c, r = zip(*puffs)
@@ -186,7 +208,7 @@ MODELS = {
     'ambiente/maple_autumn-v4': lambda n: leafy(n, '#a83220', '#ec6f26', '#ffcb5c', tile='maple', spots=[('#f9b23c', .20), ('#cf4226', .18)], count=330, size=.44, seed=3),
     'ambiente/snow_rowan-v3': lambda n: leafy(n, '#1f4a40', '#3f8063', '#9cc9a0', seed=3, count=260, berries='#e0403a', snow=True),
     'catalogo/sakura_tree-v3': sakura,
-    'ambiente/plaza_sakura-v4': plaza,
-    'ambiente/plaza_leaves-v2': lambda n: plaza(n, season='leaves'),
-    'ambiente/plaza_winter-v2': lambda n: plaza(n, season='winter'),
+    'ambiente/plaza_sakura-v5': plaza,
+    'ambiente/plaza_leaves-v3': lambda n: plaza(n, season='leaves'),
+    'ambiente/plaza_winter-v3': lambda n: plaza(n, season='winter'),
 }

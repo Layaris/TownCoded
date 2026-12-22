@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { ringLawnMaterial } from './lawn';
 import { useLoader } from '@react-three/fiber';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { enableMeshopt } from './gltf';
@@ -56,6 +57,8 @@ export function FittedModel({ scene, animations, model, reference, castShadow, r
     const target = reference.boundingBox!;
     const source = boundsOf(scene, !idle);
     const islet = model.startsWith('home-islet');
+    // Floating pieces of land wear the lawn and the rock of the island, in the green of the season.
+    const land = (islet || model.split(':')[0] === 'islet') && !model.endsWith(':snow');
     const snowy = (islet || model.startsWith('home:')) && model.endsWith(':snow');
     const palette = paletteFor(snowy ? model.slice(0, -5) : model);
     // A small model takes its owner's color in the paint; a house keeps it in its own mesh and shares the rest.
@@ -65,13 +68,13 @@ export function FittedModel({ scene, animations, model, reference, castShadow, r
     const blossomGate = model === 'decor:ltd_sakura_gate:sakura';
     const lit = (name: string) => home && windowOrder(name) !== null;
     const recipe = {
-      key: `fit|${home ? model.split(':')[1] : palette ? palette.color : ''}|${snowy}|${blossomTree}|${blossomGate}`,
+      key: `fit|${home ? model.split(':')[1] : palette ? palette.color : ''}|${snowy}|${land}|${blossomTree}|${blossomGate}`,
       layer: (material: THREE.MeshStandardMaterial): Layer => {
         const { name } = material;
         if (name === 'album-vetro' || name === 'koi-pond-water' || flames.has(name)) return null;
         if (lit(name)) return 'window';
         if ((blossomTree && !bark.has(name)) || (blossomGate && name === 'fronds')) return 'blossom';
-        if (roof?.has(material) || (islet && snowy)) return 'roof';
+        if (roof?.has(material) || (islet && snowy) || land) return 'roof';
         if (home && palette?.materials.includes(name)) return 'accent';
         return 'paint';
       },
@@ -120,7 +123,7 @@ export function FittedModel({ scene, animations, model, reference, castShadow, r
       const grain = child.geometry.hasAttribute('grain');
       if (layer === 'window') { child.material = makePaint({ grain, side, dusk }); windows = true; }
       else if (layer === 'blossom') child.material = makePaint({ side, shine: bloom, leafy: child.geometry.hasAttribute('uv') });
-      else if (layer === 'roof') child.material = makePaint({ grain, side, snow: true });
+      else if (layer === 'roof') child.material = land ? ringLawnMaterial(model.endsWith(':autumn') ? 'momiji' : 'sakura', side) : makePaint({ grain, side, snow: true });
       else if (layer === 'accent') child.material = makePaint({ grain, side, accent: new THREE.Color(palette!.color) });
       else if (layer) return;
       else if (flames.has(name)) {
