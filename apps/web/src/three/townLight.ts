@@ -4,7 +4,7 @@ import { seeded } from './voxel';
 /**
  * What the light of the town adds to the plain light of three.js, for every material that asks for it with `townLight(shader)`:
  * lanterns and windows that really brighten what stands around them, a soft darkening where things touch the ground,
- * the shadows of the clouds that pass, and a thin edge of sky around shapes. No passes and no extra draw calls: one
+ * the shadows of the clouds that pass, a thin edge of sky around shapes, and the sky mirrored in gold, lacquer and glaze. No passes and no extra draw calls: one
  * picture of the lamps seen from above and one of noise, read in the same shader.
  *
  * It is on only while an island is being drawn (`lightTown`): the same materials are used in rooms and portraits.
@@ -23,6 +23,10 @@ export const town = {
   townDrift: { value: new THREE.Vector2() },
   townClouds: { value: 0 },
   townRim: { value: new THREE.Color('#ffffff') },
+  /** What shiny things see around them: the top of the sky, its edge, and the island below. */
+  townZenith: { value: new THREE.Color('#3f8fe0') },
+  townHorizon: { value: new THREE.Color('#cfe8f8') },
+  townBelow: { value: new THREE.Color('#5a7a48') },
 };
 
 let noise: THREE.DataTexture | undefined;
@@ -61,7 +65,7 @@ export function noiseTexture(): THREE.DataTexture {
 
 const HEAD = `
   uniform float townOn, townReach, townDusk, townClouds; uniform sampler2D townLamps, townNoise;
-  uniform vec2 townDrift; uniform vec3 townRim;
+  uniform vec2 townDrift; uniform vec3 townRim, townZenith, townHorizon, townBelow;
 `;
 const BODY = `
   if (townOn > .5) {
@@ -75,6 +79,22 @@ const BODY = `
       vec3 townUp = (viewMatrix * vec4(0., 1., 0., 0.)).xyz;
       float townEdge = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.) * (.55 + .45 * dot(normal, townUp));
       reflectedLight.indirectDiffuse += townRim * townEdge * (.25 + .75 * diffuseColor.rgb);
+      // The sky, some clouds and the ground in what shines: sharp when polished, one soft light when rough. Without it gold is brown clay.
+      float townPolish = 1. - material.roughness, townFace = saturate(dot(normal, normalize(vViewPosition)));
+      vec3 townBack = reflect(-normalize(vViewPosition), normal), townLook = (vec4(townBack, 0.) * viewMatrix).xyz;
+      float townSoft = mix(.75, .05, townPolish * townPolish);
+      float townPuff = smoothstep(.46, .62, texture2D(townNoise, townLook.xz / (abs(townLook.y) + .55) * .16 + townDrift).g) * townPolish;
+      vec3 townSeen = mix(townHorizon, townZenith, smoothstep(-.1, 1., townLook.y));
+      townSeen = mix(townSeen, townHorizon * 1.25, townPuff * .4);
+      townSeen = mix(townBelow, townSeen, smoothstep(-townSoft, townSoft, townLook.y + .06));
+      #if NUM_DIR_LIGHTS > 0
+        // The bright part of the sky around the sun.
+        townSeen += directionalLights[0].color * pow(saturate(dot(townBack, directionalLights[0].direction)), mix(3., 14., townPolish)) * .34 * townPolish;
+      #endif
+      // Metal keeps its own colour: of the sky it takes more the light than the blue.
+      townSeen = mix(townSeen, vec3(dot(townSeen, vec3(.3, .5, .2))) * vec3(1.12, 1., .86) * 1.75, .72 * metalnessFactor);
+      vec3 townGloss = material.specularColorBlended + (max(vec3(townPolish), material.specularColorBlended) - material.specularColorBlended) * pow(1. - townFace, 5.);
+      reflectedLight.indirectSpecular += townSeen * townGloss * mix(townPolish * townPolish, 1., metalnessFactor) * mix(.7, 1., townFoot);
     #endif
     if (townDusk > .01) {
       vec2 townSpot = townAt.xz / townReach * .5 + .5;

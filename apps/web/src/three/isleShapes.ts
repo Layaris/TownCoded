@@ -450,7 +450,9 @@ export const keep = (key: string, bits: () => Bit[]) => {
   return g;
 };
 /** The things to hide as, the hill and what is worn in the games are sculpted by scripts/places/play.mjs. */
-export const shapeModel = (shape: Shape) => sculpted(`giochi/${shape}`).near;
+/** Sculpted a second time: a new name, because browsers keep a file for a year. */
+const AGAIN = new Set<Shape>(['lantern', 'bush', 'bonsai']);
+export const shapeModel = (shape: Shape) => sculpted(`giochi/${shape}${AGAIN.has(shape) ? '-v2' : ''}`).near;
 /** Drawn for the `r` of RULES.isle.hill, with the curve of `hillRise`. */
 export const hillMesh = (snowy: boolean) => sculpted(`giochi/hill${snowy ? '-snow' : ''}`).near;
 export const ghostModel = () => keep('ghost', ghostBits);

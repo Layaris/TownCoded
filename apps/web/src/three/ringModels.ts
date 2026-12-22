@@ -34,7 +34,9 @@ const PIECES: Record<RingTheme, ModelPiece[]> = {
 /** Those that stand many times on a ring have a second model. */
 const TWINS = new Set<RingPiece>(['grove', 'firs', 'palms']);
 const filesOf = (theme: RingTheme) => PIECES[theme].flatMap((kind) => (TWINS.has(kind) ? [kind, `${kind}-b`] : [kind]));
-const urlOf = (file: string) => `${graphicsAssets}/anelli/${file}.glb`;
+/** Sculpted a second time: a new name, because browsers keep a file for a year. */
+const AGAIN = new Set(['stoneLamp', 'seaPine']);
+const urlOf = (file: string) => `${graphicsAssets}/anelli/${file}${AGAIN.has(file) ? '-v2' : ''}.glb`;
 
 function read(root: THREE.Object3D): Poured {
   const at: number[] = [], normal: number[] = [], color: number[] = [], fx: number[] = [], index: number[] = [];

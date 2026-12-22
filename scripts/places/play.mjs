@@ -50,7 +50,7 @@ function banner(m, y, tall) {
 }
 
 /** A round of leaves that look out, each folded: [x, y, z, r] with a heart of shadow. */
-function bush(m, [x, y, z, r], many, foot, tip, { wide = 0.105, long = 0.17, flat = 0.85 } = {}) {
+function bush(m, [x, y, z, r], many, foot, tip, { wide = 0.088, long = 0.15, flat = 0.85 } = {}) {
   m.put(new THREE.IcosahedronGeometry(r * 0.86, few ? 1 : 2).scale(1, flat, 1).translate(x, y, z), mix(foot, '#1f3a26', 0.45), { ...still, vary: 0.05, ao: 0.6, paint: (p, _n, c) => c.multiplyScalar(0.8 + 0.4 * smoothstep(p.y, y - r, y + r)) });
   const list = [], n = m.afar ? Math.ceil(many / 4) : many, k = m.afar ? 1.7 : 1;
   for (let i = 0; i < n; i++) {
@@ -61,7 +61,7 @@ function bush(m, [x, y, z, r], many, foot, tip, { wide = 0.105, long = 0.17, fla
     const base = from.map((q, j) => q + d[j] * r * 0.09 - g.getComponent(j) * L * 0.4);
     list.push({ from: base, to: [base[0] + g.x * L, base[1] + g.y * L, base[2] + g.z * L], wide: wide * k, sag: 0.05, fold: 0.18, tone: h * 0.45 + (m.random() - 0.5) * 0.3 });
   }
-  leaves(m, list, foot, tip, { mat: 'still', vary: 0.12 });
+  leaves(m, list, foot, tip, { mat: 'still', vary: 0.12, oval: true });
 }
 /** A camellia looking along `d`: two rounds of petals and a tuft of gold. */
 function camellia(m, at, d, r, [low, high]) {
@@ -249,7 +249,7 @@ const pieces = {
     near(m, () => { for (const z of [1, -1]) for (let i = -2; i <= 2; i++) m.put(new THREE.TorusGeometry(0.026, 0.005, 4, 14).translate(i * 0.095, 0.155, z * 0.228), '#d9ecee', still); });
     m.put(kit.sheet(m.afar ? 3 : 9, m.afar ? 12 : 34, (u, v) => { const a = v * TAU, c = Math.cos(a), s = Math.sin(a), k = (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** -0.2, x = s * k * 0.335 * u, z = c * k * 0.232 * u; return [x, 0.272 + 0.075 * Math.cos(Math.min(1, u) * 1.57) * (0.7 + 0.6 * noise(x * 7 + 3, 1, z * 7)), z]; }, null, true), '#7fae49', { ...still, vary: 0, paint: (p, _n, c) => c.multiplyScalar(0.78 + 0.42 * noise(p.x * 26, 3, p.z * 26)) });
     for (const [x, z, r] of [[0.2, 0.09, 0.055], [0.15, 0.14, 0.035], [-0.22, -0.07, 0.045]]) m.at([0, 0.29, 0], 0, () => stone(m, x, z, r, '#c9c6b8', { cuts: 7 }));
-    pine(m, [[0.36, 0.735, 0.03, 0.235], [-0.33, 0.85, 0, 0.215], [0.02, 1.1, 0, 0.29], [0.12, 0.95, 0.13, 0.17], [-0.1, 0.99, -0.14, 0.17]], [[-0.06, 0.27, 0], [0.09, 0.45, 0.02], [-0.07, 0.65, 0], [0.05, 0.88, -0.02], [0, 1.03, 0]], 0.066, 0.026, { mat: 'still', tufts: m.afar ? 26 : 120, ...(m.afar ? { long: 0.3, sharp: 0.2 } : {}), color: '#3d7f49', tip: '#a5cf66' });
+    pine(m, [[0.36, 0.735, 0.03, 0.235], [-0.33, 0.85, 0, 0.215], [0.02, 1.1, 0, 0.29], [0.12, 0.95, 0.13, 0.17], [-0.1, 0.99, -0.14, 0.17]], [[-0.06, 0.27, 0], [0.09, 0.45, 0.02], [-0.07, 0.65, 0], [0.05, 0.88, -0.02], [0, 1.03, 0]], 0.066, 0.026, { mat: 'still', tufts: m.afar ? 26 : 330, ...(m.afar ? { long: 0.3, sharp: 0.2 } : { long: 0.17, sharp: 0.042 }), color: '#3d7f49', tip: '#a5cf66' });
     near(m, () => { for (const a of [0.4, 2.2, 3.9, 5.3]) m.put(tube([[-0.06 + Math.cos(a) * 0.04, 0.38, Math.sin(a) * 0.04], [-0.06 + Math.cos(a) * 0.1, 0.33, Math.sin(a) * 0.09], [-0.06 + Math.cos(a) * 0.17, 0.3, Math.sin(a) * 0.14]], (t) => 0.026 * (1 - t * 0.7), { n: 5, sides: 6 }), '#6a4a38', still); });
   },
 };

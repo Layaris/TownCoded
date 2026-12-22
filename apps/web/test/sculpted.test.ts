@@ -3,10 +3,13 @@ import { RULES, SHAPES, climbCourse } from '@towncoded/shared';
 import { describe, expect, it } from 'vitest';
 import { HILL, hillRise } from '../src/three/isleShapes';
 import { CAP } from '../src/three/skyShapes';
+import { sculpted } from '../src/three/sculpted';
 
+/** Sculpted a second time, with a new name (see AGAIN of scripts/places/models.mjs). */
+const AGAIN = ['percorsi/lantern', 'percorsi/lantern-snow', 'giochi/lantern', 'giochi/bush', 'giochi/bonsai'];
 /** Size and triangles of a model, read from the head of its file: near first, then the coarse copy. */
 function measure(file: string) {
-  const bytes = readFileSync(new URL(`../public/assets/towncoded-3d-v1/${file}.glb`, import.meta.url));
+  const bytes = readFileSync(new URL(`../public/assets/towncoded-3d-v1/${file}${AGAIN.includes(file) ? '-v2' : ''}.glb`, import.meta.url));
   const json = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12))) as { meshes: { primitives: { indices: number; attributes: { POSITION: number } }[] }[]; nodes: { mesh?: number; scale: number[]; translation?: number[] }[]; accessors: { count: number; min?: number[]; max?: number[] }[] };
   return json.meshes.map(({ primitives }, i) => {
     const [p] = primitives;
@@ -39,6 +42,13 @@ describe('things of the courses (scripts/places/sky.mjs)', () => {
       expect(course[0]).toMatchObject({ y: 0.92, r: 1.35 });
       expect(course.at(-1)!.r).toBe(2.5);
     }
+  });
+});
+
+describe('models on their way', () => {
+  it('have normals before their file is here, or their shader would keep flat faces for good', () => {
+    const { near, far } = sculpted('giochi/not-here');
+    for (const g of [near, far]) for (const name of ['position', 'normal', 'color', 'glow']) expect(g.hasAttribute(name), name).toBe(true);
   });
 });
 
