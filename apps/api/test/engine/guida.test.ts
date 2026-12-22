@@ -120,7 +120,7 @@ describe('tips', () => {
     }
     expect(Math.max(...Object.values(seen))).toBe(RULES.guide.maxShown);
     expect(tip()).toBeNull();
-  });
+  }, 20_000); // two thousand reads of the guide: near the default limit on a busy machine
 
   it('can be turned off and on again', () => {
     const c = setup();

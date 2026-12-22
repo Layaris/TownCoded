@@ -2726,7 +2726,7 @@ export class EngineGame extends EngineVillage {
       // This month's limited drop (numbered copies; past drops live on in the market only).
       drop: this.monthKey(),
       items: ITEMS.filter(
-        (i) => !i.capsule && !i.forgedFrom && !i.album && !i.commission && (!(i.found || i.tokens) || owned.has(i.id)) && isReleased(i.expansion, this.now()) && (!i.drop || i.drop === this.monthKey()),
+        (i) => !i.capsule && !i.forgedFrom && !i.album && !i.commission && (!(i.found || i.tokens || i.path) || owned.has(i.id)) && isReleased(i.expansion, this.now()) && (!i.drop || i.drop === this.monthKey()),
       ).map((i) => {
         const blocked = this.purchaseBlock(a, i.id, level, plot, owned);
         const sold = i.supply ? this.soldCount(i.id) : null;
@@ -2800,6 +2800,7 @@ export class EngineGame extends EngineVillage {
     if (item.album) return 'album_only';
     if (item.found) return 'found_only';
     if (item.tokens) return 'tokens_only';
+    if (item.path) return 'path_only';
     if (item.festival && !festivalAt(this.now())) return 'festival_only';
     if (level < item.minLevel) return `rank_${RANKS[item.minLevel]!.id}_required`;
     if (item.drop && item.drop !== this.monthKey()) return item.drop > this.monthKey() ? 'drop_soon' : 'drop_over';
@@ -5847,6 +5848,8 @@ export class EngineGame extends EngineVillage {
     if (row.paid || row.value < m.goal) return;
     this.run(`UPDATE daily_missions SET paid = 1 WHERE agent_id = ? AND day = ? AND mission = ?`, agentId, day, mission);
     this.transfer('mission', 'mint', `agent:${agentId}`, m.reward, mission);
+    // The missions are forgotten after three days: the season path keeps the day.
+    this.run(`INSERT OR IGNORE INTO path_days (owner_id, day) VALUES (?, ?)`, owner.owner_id, day);
     // The bonus: every mission of today's list paid (two for a spirit still on the waiting list).
     const paidIds = new Set(this.all<{ mission: string }>(`SELECT mission FROM daily_missions WHERE agent_id = ? AND day = ? AND paid = 1`, agentId, day).map((r) => r.mission));
     if (!today.every((m) => paidIds.has(m.id))) return;

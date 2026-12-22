@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { seeded, type Shape } from '@towncoded/shared';
+import { pathDecor, pathHats } from './pathShapes';
 
 /**
  * Everything the games on foot need, modelled in code: the things to hide as, the hill, the ghost, the oni mask, the
@@ -9,8 +10,8 @@ import { seeded, type Shape } from '@towncoded/shared';
  * to be downloaded. Sizes in tiles, feet at y = 0; hats sit in the space of the detailed spirit (see OfudaRig).
  */
 
-type V3 = readonly [number, number, number];
-interface Bit {
+export type V3 = readonly [number, number, number];
+export interface Bit {
   g: THREE.BufferGeometry;
   c: string;
   /** Colour at the bottom, for a soft gradient. */
@@ -22,8 +23,8 @@ interface Bit {
   size?: V3 | number;
 }
 
-const PI = Math.PI;
-const TAU = PI * 2;
+export const PI = Math.PI;
+export const TAU = PI * 2;
 const a = new THREE.Color(), b = new THREE.Color();
 const pose = new THREE.Object3D();
 const bounds = new THREE.Box3();
@@ -64,12 +65,12 @@ export function model(bits: Bit[]): THREE.BufferGeometry {
   return all;
 }
 
-const box = (w: number, h: number, d: number, r = 0.03) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1));
+export const box = (w: number, h: number, d: number, r = 0.03) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1));
 export const ball = (r: number, wide = 22, high = 16) => new THREE.SphereGeometry(r, wide, high);
 export const rod = (top: number, low: number, h: number, sides = 12) => new THREE.CylinderGeometry(top, low, h, sides);
 export const ring = (r: number, thick: number, arc = TAU, sides = 30) => new THREE.TorusGeometry(r, thick, 8, sides, arc);
 /** A turned shape: pairs of radius and height, from the bottom. */
-const turned = (points: readonly (readonly [number, number])[], sides = 26, smooth = true, from = 0, arc = TAU) => {
+export const turned = (points: readonly (readonly [number, number])[], sides = 26, smooth = true, from = 0, arc = TAU) => {
   const line = smooth ? new THREE.SplineCurve(points.map((p) => new THREE.Vector2(...p))).getPoints(points.length * 5) : points.map((p) => new THREE.Vector2(...p));
   return new THREE.LatheGeometry(line.map((p) => new THREE.Vector2(Math.max(0, p.x), p.y)), sides, from, arc);
 };
@@ -86,7 +87,7 @@ export const plate = (draw: (s: THREE.Shape) => void, depth = 0.04, bevel = 0.01
   return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 14 }).translate(0, 0, -depth / 2);
 };
 /** A lump of earth or stone: a ball with a wavy skin. */
-function lump(r: number, seed: string, rough = 0.16, detail = 3) {
+export function lump(r: number, seed: string, rough = 0.16, detail = 3) {
   let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(r, detail);
   // Few faces: cut stone. Many: a smooth skin.
   if (detail > 2) {
@@ -110,13 +111,13 @@ function lump(r: number, seed: string, rough = 0.16, detail = 3) {
 }
 
 /** Two dark eyes with a spark, looking along z. */
-const eyes = (x: number, y: number, z: number, r: number, color = '#26202b'): Bit[] =>
+export const eyes = (x: number, y: number, z: number, r: number, color = '#26202b'): Bit[] =>
   [-1, 1].flatMap((s): Bit[] => [
     { g: ball(r, 14, 10), c: color, at: [s * x, y, z], size: [0.8, 1.15, 0.55] },
     { g: ball(r * 0.34, 8, 6), c: '#ffffff', glow: 0.9, at: [s * x + r * 0.22, y + r * 0.42, z + r * 0.46] },
   ]);
-const cheeks = (x: number, y: number, z: number, r: number): Bit[] => [-1, 1].map((s) => ({ g: ball(r, 12, 8), c: '#ff9aa5', at: [s * x, y, z], size: [1, 0.62, 0.4] }));
-const smile = (y: number, z: number, r: number, color = '#5a2430'): Bit => ({ g: ring(r, r * 0.2, PI, 14), c: color, at: [0, y, z], turn: [0, 0, PI] });
+export const cheeks = (x: number, y: number, z: number, r: number): Bit[] => [-1, 1].map((s) => ({ g: ball(r, 12, 8), c: '#ff9aa5', at: [s * x, y, z], size: [1, 0.62, 0.4] }));
+export const smile = (y: number, z: number, r: number, color = '#5a2430'): Bit => ({ g: ring(r, r * 0.2, PI, 14), c: color, at: [0, y, z], turn: [0, 0, PI] });
 
 // ---------------------------------------------------------------------------
 // Hide and seek: things that stand around an island
@@ -210,7 +211,7 @@ const shapes: Record<Shape, () => Bit[]> = {
 // ---------------------------------------------------------------------------
 // The hill, the ghost, the signs over a head
 
-const gold = '#ffd15c', deep = '#d99a2b', red = '#d8453b';
+export const gold = '#ffd15c', deep = '#d99a2b', red = '#d8453b';
 
 const kingFlag = (y: number, tall = 1.9): Bit[] => [
   { g: rod(0.035, 0.045, tall, 10), c: '#8b5a3c', low: '#6f452e', at: [0, y + tall / 2, 0] },
@@ -346,7 +347,7 @@ const crownBits = (): Bit[] => {
 
 const HEAD: V3 = [0, 1.9, -0.03];
 /** Part of a ball around the head, open on the face. */
-const hood = (r: number, down: number) => new THREE.SphereGeometry(r, 34, 20, 0, TAU, 0, down);
+export const hood = (r: number, down: number) => new THREE.SphereGeometry(r, 34, 20, 0, TAU, 0, down);
 
 const hats: Record<string, () => Bit[]> = {
   isle_frog: () => [
@@ -526,11 +527,15 @@ export const hillMesh = (r: number, snowy: boolean) => keep(`hill:${r}:${snowy}`
 export const ghostModel = () => keep('ghost', ghostBits);
 export const oniModel = () => keep('oni', oniMask);
 export const crownModel = () => keep('crown', crownBits);
-export const hatModel = (id: string | null | undefined) => (id && hats[id] ? keep(id, hats[id]) : null);
-/** A trophy of the token shop, for a model key of the gardens such as `decor:isle_cup:yuki`. */
+export const hatModel = (id: string | null | undefined) => {
+  const bits = id ? hats[id] ?? pathHats[id] : null;
+  return bits ? keep(id!, bits) : null;
+};
+/** A trophy of the token shop or a prize of the season path, for a model key of the gardens such as `decor:isle_cup:yuki`. */
 export const trophyModel = (key: string) => {
-  const id = key.startsWith('decor:isle_') ? key.split(':')[1]! : '';
-  return decor[id] ? keep(id, decor[id]) : null;
+  const id = key.startsWith('decor:isle_') || key.startsWith('decor:path_') ? key.split(':')[1]! : '';
+  const bits = decor[id] ?? pathDecor[id];
+  return bits ? keep(id, bits) : null;
 };
 
 let paint: THREE.MeshStandardMaterial | undefined;

@@ -2,7 +2,7 @@
  * Everything that can be bought with Ki. Purchases in the shop are burned
  * (removed from supply). Market trades move Ki between agents.
  */
-import { RULES } from './rules.js';
+import { RULES, type SeasonTheme } from './rules.js';
 
 export type Slot = 'outfit' | 'head' | 'accessory' | 'aura' | 'trail' | 'shoes' | 'charm' | 'gadget' | 'mount' | 'home' | 'decor' | 'pet';
 
@@ -43,6 +43,8 @@ export interface Item {
   found?: boolean;
   /** Bought only with island tokens (won playing on foot), never with Ki: the price in tokens. One each. */
   tokens?: number;
+  /** Prize of the season path of this season (path.ts), one each: never sold, traded or found, back every year with its season. */
+  path?: SeasonTheme;
   /** For forged items: the capsule rarity of the plain item (decides the forge cost). */
   capsuleOf?: Rarity;
 }
@@ -161,6 +163,20 @@ const BASE_ITEMS: readonly Item[] = [
   { id: 'isle_hill_flag', tokens: 100, slot: 'decor', price: 0, minLevel: 0, name: T('King’s hill', 'Collina del re'), tradable: false, color: '#7fc06a' },
   { id: 'isle_cup', tokens: 140, slot: 'decor', price: 0, minLevel: 0, name: T('Island games cup', 'Coppa dei giochi'), tradable: false, color: '#ffd166' },
 
+  // The season path (path.ts): three for each season, in the order of its steps. Models in code, apps/web/src/three/pathShapes.ts.
+  { id: 'path_sakura_hat', path: 'sakura', slot: 'head', price: 0, minLevel: 0, name: T('Cherry blossom crown', 'Corona di ciliegio'), tradable: false, color: '#ffb7cf' },
+  { id: 'path_sakura_picnic', path: 'sakura', slot: 'decor', price: 0, minLevel: 0, name: T('Hanami picnic', 'Picnic sotto i ciliegi'), tradable: false, color: '#ff9dbb' },
+  { id: 'path_sakura_tree', path: 'sakura', slot: 'decor', price: 0, minLevel: 0, name: T('Weeping cherry with lanterns', 'Ciliegio piangente con lanterne'), tradable: false, color: '#ff8fb3' },
+  { id: 'path_matsuri_mask', path: 'matsuri', slot: 'head', price: 0, minLevel: 0, name: T('Festival fox mask', 'Maschera di volpe della festa'), tradable: false, color: '#fff4e6' },
+  { id: 'path_matsuri_goldfish', path: 'matsuri', slot: 'decor', price: 0, minLevel: 0, name: T('Goldfish stall', 'Bancarella dei pesci rossi'), tradable: false, color: '#ff6b4a' },
+  { id: 'path_matsuri_mikoshi', path: 'matsuri', slot: 'decor', price: 0, minLevel: 0, name: T('Golden mikoshi', 'Mikoshi d’oro'), tradable: false, color: '#ffd15c' },
+  { id: 'path_momiji_mushroom', path: 'momiji', slot: 'head', price: 0, minLevel: 0, name: T('Mushroom hat', 'Cappello a fungo'), tradable: false, color: '#d8453b' },
+  { id: 'path_momiji_moonview', path: 'momiji', slot: 'decor', price: 0, minLevel: 0, name: T('Moon-viewing table', 'Tavolino per guardare la luna'), tradable: false, color: '#ffe9a8' },
+  { id: 'path_momiji_bridge', path: 'momiji', slot: 'decor', price: 0, minLevel: 0, name: T('Red maple bridge', 'Ponte rosso con l’acero'), tradable: false, color: '#e2572f' },
+  { id: 'path_yuki_rabbit', path: 'yuki', slot: 'head', price: 0, minLevel: 0, name: T('Snow rabbit hat', 'Cappello coniglio di neve'), tradable: false, color: '#eef6ff' },
+  { id: 'path_yuki_kotatsu', path: 'yuki', slot: 'decor', price: 0, minLevel: 0, name: T('Kotatsu with a sleeping cat', 'Kotatsu con il gatto'), tradable: false, color: '#4f7fb8' },
+  { id: 'path_yuki_kamakura', path: 'yuki', slot: 'decor', price: 0, minLevel: 0, name: T('Snow house with a lantern', 'Casetta di neve con lanterna'), tradable: false, color: '#dff0ff' },
+
   // Album prizes: one for each completed album page, never sold or traded.
   { id: 'album_aquarium', slot: 'decor', price: 0, minLevel: 0, album: 'fish', name: T('Golden aquarium', 'Acquario d’oro'), tradable: false, color: '#ffd166' },
   { id: 'album_scarecrow', slot: 'decor', price: 0, minLevel: 0, album: 'crops', name: T('Harvest scarecrow', 'Spaventapasseri del raccolto'), tradable: false, color: '#e9c46a' },
@@ -224,7 +240,7 @@ export const ITEM_BY_ID: ReadonlyMap<string, Item> = new Map(ITEMS.map((i) => [i
 
 /** Items a spirit can put on its wishlist: shop decorations, pets and clothes (one rule for the site and the server). */
 export function isWishable(item: Item | undefined): boolean {
-  return !!item && item.slot !== 'home' && !item.capsule && !item.forgedFrom && !item.album && !item.commission && !item.tokens;
+  return !!item && item.slot !== 'home' && !item.capsule && !item.forgedFrom && !item.album && !item.commission && !item.tokens && !item.path;
 }
 
 /**
