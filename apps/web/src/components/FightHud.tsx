@@ -225,6 +225,9 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
   );
 }
 
+/** The same lines on a joypad (`HANDS` in gamepad.ts). */
+const PAD = ['X', 'X', 'LB', 'B', 'Y'];
+
 /** The three buttons of the hands, and what the keys do when asked. The same in a duel and on the hill. */
 export function FightHands({ ki, aura, help }: { ki: number; aura: string | null; help: boolean }) {
   const { t, lang } = useLang();
@@ -235,7 +238,7 @@ export function FightHands({ ki, aura, help }: { ki: number; aura: string | null
     <>
       {help && (
         <ul className="fight-legend">
-          {w.legend.map(([key, touch, text]) => <li key={text}><kbd className="fight-mouse">{key}</kbd><kbd className="fight-touch">{touch}</kbd>{text}</li>)}
+          {w.legend.map(([key, touch, text], i) => <li key={text}><kbd className="fight-pad">{PAD[i]}</kbd><kbd className="fight-mouse">{key}</kbd><kbd className="fight-touch">{touch}</kbd>{text}</li>)}
         </ul>
       )}
       <button className="fight-button fight-hit" aria-label={w.hit} title={w.hitHelp}

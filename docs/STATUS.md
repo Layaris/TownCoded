@@ -18,6 +18,13 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   stretched, chat in the top bar off the island, games in two columns, clans and tutorial without API paths, market header translated,
   tips above the "Walk" button on phones.
 
+- **Controller, small map, trying on** (2026-12-22, ideas 15-17 approved by the owner). No migration, web only. (1) `components/gamepad.ts`
+  (`usePad`): the sticks write in `Steering`, each button sends the key it stands for (`FREE`, `HANDS`), so a new walking key only
+  needs a line there and one in `walk.pad`. The cross lights the buttons on screen, A presses. `html[data-pad]` hides the thumb
+  buttons until a finger, the mouse or a key is used. (2) `components/MiniMap.tsx`: canvas drawn 15 times a second from `walkers`,
+  `doorsOf`, the plots; no requests. Up is where the view looks. It tells nothing during hide and seek and is hidden in duels. Features that
+  want to be on it add to `mapMarks` (`three/mapMarks.ts`) and take themselves off. (3) `three/FittingDrive.tsx`: the shop preview
+  walks and jumps with the real `advance()` and `strollGear()`; `Character` takes `drive`. Tests: `walk.test.ts`.
 - **Lighter island, first part** (2026-12-22, owner's request). Same picture, compared pixel by pixel at noon, dusk, night and with snow.
   `three/painted.ts` moves color, roughness, metalness and glow of the plain materials into the vertices, so a model is one mesh with
   one shared material (a townhouse had 70). Full island, one frame: 3,654 → 871 draw calls on a computer, 1,755 → 507 on a phone.

@@ -258,7 +258,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
         </div>
       )}
       {msg && !reward && <p className="shop-message" role="status">{msg}</p>}
-      {preview && <ShopPreview key={preview} agent={agent} item={preview} close={() => setPreview(null)} />}
+      {preview && <ShopPreview agent={agent} item={preview} list={items.map((i) => i.id)} onPick={setPreview} close={() => setPreview(null)} />}
       <div className={`shop-grid${tab === "glow" ? " effect-grid" : ""}`}>
         {items.map((it) => {
           const def = ITEM_BY_ID.get(it.id);
@@ -300,7 +300,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
               {[...sp.perks(it.id), ...sp.gear(it.id)].map((line) => (
                 <span key={line} style={{ fontSize: 12 }}><GameIcon name="glow" /> {line}</span>
               ))}
-              {<button className="btn small shop-preview-button" onClick={() => setPreview(it.id)}>{GLOW.includes(it.slot) && <GameIcon name="preview" />} {GLOW.includes(it.slot) ? sp.preview3d : t.life.preview}</button>}
+              {<button className="btn small shop-preview-button" onClick={() => setPreview(it.id)}>{WEARABLE.includes(it.slot) && <GameIcon name="preview" />} {WEARABLE.includes(it.slot) ? t.fitting.open : t.life.preview}</button>}
               {it.owned && WEARABLE.includes(it.slot) ? (
                 <button className="btn small" onClick={() => act('/session/wear', { slot: it.slot, item: worn ? null : it.id }, worn ? s.removed : s.worn)}>
                   {worn ? s.takeOff : s.wear}

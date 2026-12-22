@@ -10,10 +10,12 @@ import { walkers } from '../three/walkers';
 import { askConfirm } from './ConfirmHost';
 import { FightPanel, useChallenge } from './FightCall';
 import { FightHands, FightHud, attack, fightClick, fightKey } from './FightHud';
+import { usePad } from './gamepad';
 import type { GuideTools, Place } from './Guide';
 import { IslandTour } from './IslandTour';
 import { isleAct } from './IsleCall';
 import { IsleHud, IslePanel } from './IsleHud';
+import { MiniMap } from './MiniMap';
 import './walk.css';
 
 const COUNTDOWN_MS = 3000;
@@ -90,6 +92,8 @@ export interface WalkHudProps {
   taken: number;
   /** Set by the scene when the last gate is taken. */
   finished: { ms: number; trace: number[] } | null;
+  /** Spirits this human follows: they stand out on the small map. */
+  friends: string[];
   /** A dialog covers the island. */
   covered: boolean;
   onRound: () => void;
@@ -132,7 +136,7 @@ const PATHS = {
 };
 const Sign = ({ of }: { of: keyof typeof PATHS }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[of]} /></svg>;
 
-export default function WalkHud({ handle, world, steering, door, taken, finished, covered, onRound, onDoor, onExit, tools, touring, onTour, onPlace }: WalkHudProps) {
+export default function WalkHud({ handle, world, steering, door, taken, finished, friends, covered, onRound, onDoor, onExit, tools, touring, onTour, onPlace }: WalkHudProps) {
   const { t } = useLang();
   const w = t.walk;
   useBroadcast(handle);
@@ -491,6 +495,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const byMouse = useRef(false);
   const hands = useRef(combat);
   hands.current = combat;
+  const pad = usePad(steering, hands);
   useEffect(() => {
     const up = (e: MouseEvent) => {
       if (hands.current) fightClick(e.button, false);
@@ -612,10 +617,11 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       {rival && <button className="fight-near" onClick={() => void challenge.ask(rival.handle)}>⚔️ {t.fight.ask(rival.name)}<kbd>R</kbd></button>}
       {phase === 'free' && error && <p className="walk-hint" role="alert">{error}</p>}
       {phase === 'free' && !error && tip && !door && !dueling && <p className="walk-hint" role="status">{canFill() && 'keyboard' in navigator ? w.ctrlFull : w.ctrl}</p>}
+      {pad.hello && !hint && !dueling && <p className="walk-hint" role="status">🎮 {w.padHello}</p>}
       {hint && !combat && (
         <section className="walk-sheet" role="status">
           <dl className="walk-keys">
-            {[...w.keys, ...(mount ? [w.keyCloud] : [])].map(([key, what]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{what}</dd></div>)}
+            {(pad.on ? [...w.pad, ...(mount ? [w.padCloud] : [])] : [...w.keys, ...(mount ? [w.keyCloud] : [])]).map(([key, what]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{what}</dd></div>)}
           </dl>
           <span className="walk-touch">{w.touch}</span>
         </section>
@@ -632,6 +638,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           <kbd>E</kbd>
         </button>
       )}
+      {!combat && phase !== 'done' && phase !== 'saving' && <MiniMap handle={handle} world={world} steering={steering} friends={friends} />}
       <Stick steering={steering} />
       {phase !== 'run' && !combat && !hide && (
         <button className="walk-toss" data-high={(!!mount && !gaming) || undefined} aria-label={w.toss} title={w.toss} onPointerDown={(e) => {

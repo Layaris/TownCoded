@@ -2,6 +2,7 @@
 import { expect, it } from 'vitest';
 import { ITEMS, RULES, lapCourse, validLap, type WorldSnapshot } from '@towncoded/shared';
 import { SPECIALS } from '../src/three/fightStyles';
+import { stick } from '../src/components/gamepad';
 import { RADIUS, VIEW, advance, landUnder, newSteering, solidsOf, startOf, shove, startSlide, type Body, type Solid, zoomView } from '../src/three/walkGround';
 
 // A full first ring with every public work: the most crowded an island gets.
@@ -194,4 +195,13 @@ it('the walk starts far from the spirit and the zoom stays in its limits', () =>
   expect(s.distance).toBe(VIEW.min);
   for (let i = 0; i < 40; i++) zoomView(s, 1.25);
   expect(s.distance).toBe(VIEW.max);
+});
+
+it('a joypad stick rests in the middle and pushes to the full, never beyond', () => {
+  expect(stick(0.1, -0.1)).toEqual([0, 0]);
+  expect(Math.hypot(...stick(0.8, 0.8))).toBeCloseTo(1);
+  const [x, y] = stick(0.4, 0);
+  expect(x).toBeGreaterThan(0.2);
+  expect(x).toBeLessThan(0.4);
+  expect(y).toBe(0);
 });

@@ -137,3 +137,6 @@ body:has(.walk-hud[data-fight=true]) :is(.walk-talk,.walk-chat) { display:none; 
   .fight-shout, .fight-cut p, .fight-number, .fight-call, .fight-special, .fight-ki i { animation:none; }
   .fight-cut { animation:none; background:none; }
 }
+
+/* A joypad: its own names in the help, no buttons for the thumbs. */
+html:not([data-pad]) .fight-pad, html[data-pad] :is(.fight-mouse,.fight-touch), html[data-pad] .walk-hud .fight-button { display:none; }
