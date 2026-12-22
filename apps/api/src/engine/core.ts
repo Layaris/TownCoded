@@ -210,13 +210,45 @@ export abstract class EngineCore {
   // Small SQL helpers
 
   protected all<T extends Row>(q: string, ...b: SqlValue[]): T[] {
+    this.touch(q);
     return this.sql.exec<T>(q, ...b).toArray();
   }
+  /** Tables read so often and changed so seldom that their rows are worth remembering (see `kept`). */
+  private static readonly KEPT = ['inventory', 'expeditions'] as const;
+  private readonly written = new Map<string, number>();
+  private readonly touches = new Map<string, readonly string[]>();
+  private readonly memory = new Map<string, { at: string; rows: Row[] }>();
+  /** A write to one of those tables: what is remembered of it is old. */
+  private touch(q: string): void {
+    let tables = this.touches.get(q);
+    if (!tables) {
+      tables = /\b(INSERT|UPDATE|DELETE|REPLACE|DROP|ALTER)\b/i.test(q) ? EngineCore.KEPT.filter((t) => new RegExp(`\\b${t}\\b`, 'i').test(q)) : [];
+      if (this.touches.size > 3000) this.touches.clear();
+      this.touches.set(q, tables);
+    }
+    for (const t of tables) this.written.set(t, (this.written.get(t) ?? 0) + 1);
+  }
+  /**
+   * The same read as `all`, remembered until `inventory` or `expeditions` change: rows read are counted every day, and the
+   * things of every home of the island were read again at each change of the world. Only for reads of those two tables that do
+   * not depend on the time. The rows are shared: never change them.
+   */
+  protected kept<T extends Row>(q: string, ...b: SqlValue[]): readonly T[] {
+    const key = `${q}\u0000${JSON.stringify(b)}`, at = EngineCore.KEPT.map((t) => this.written.get(t) ?? 0).join();
+    const hit = this.memory.get(key);
+    if (hit?.at === at) return hit.rows as T[];
+    const rows = this.sql.exec<T>(q, ...b).toArray();
+    if (this.memory.size >= 400) this.memory.clear();
+    this.memory.set(key, { at, rows });
+    return rows;
+  }
   protected get<T extends Row>(q: string, ...b: SqlValue[]): T | undefined {
+    this.touch(q);
     return this.sql.exec<T>(q, ...b).toArray()[0];
   }
   /** Executes a write and returns how many rows it changed (SQLite `changes()`). */
   protected run(q: string, ...b: SqlValue[]): number {
+    this.touch(q);
     this.sql.exec(q, ...b).toArray();
     return Number(this.sql.exec<{ n: number }>(`SELECT changes() AS n`).one().n);
   }
@@ -249,6 +281,8 @@ export abstract class EngineCore {
       });
     } catch (e) {
       this.dirty = before;
+      // Rows remembered in the middle of what has been undone.
+      this.memory.clear();
       throw e;
     }
   }

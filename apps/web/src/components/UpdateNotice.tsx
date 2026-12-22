@@ -86,6 +86,13 @@ export function UpdateNotice() {
     };
   }, []);
 
+  const [resting, setResting] = useState(false);
+  useEffect(() => {
+    const hear = (e: Event) => setResting((e as CustomEvent<boolean>).detail);
+    window.addEventListener('tc-resting', hear);
+    return () => window.removeEventListener('tc-resting', hear);
+  }, []);
+
   const close = () => {
     if (CHANGELOG[0]) write(SEEN_KEY, CHANGELOG[0].id);
     setShow(null);
@@ -93,7 +100,12 @@ export function UpdateNotice() {
 
   return (
     <>
-      {stale && (
+      {resting && (
+        <div className="update-banner panel" role="status">
+          <span><GameIcon name="glow"/> {u.resting(new Date(Math.ceil(Date.now() / 86_400_000) * 86_400_000).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }))}</span>
+        </div>
+      )}
+      {stale && !resting && (
         <div className="update-banner panel" role="status">
           <span><GameIcon name="glow"/> {u.available}</span>
           <button className="btn small primary" onClick={() => location.reload()}>

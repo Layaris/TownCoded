@@ -71,6 +71,8 @@ describe('random play keeps the economy sound', () => {
         } catch (err) {
           if (!(err instanceof GameError)) errors.push(`step ${step}: ${String((err as Error)?.stack ?? err).slice(0, 400)}`);
         }
+        // What the engine remembers of the homes is what is really written (`kept` in core.ts).
+        if (step % 10 === 0) expect(engine.snapshot(1).plots, `homes at step ${step}`).toEqual(new Engine(storage, { now: () => t }).snapshot(1).plots);
         if (step % 50 === 0) {
           expect(engine.audit_supply().ok, `supply at step ${step}`).toBe(true);
         }

@@ -2742,6 +2742,7 @@ const en = {
     albumPrize: (item: string) => `complete it for: ${item}`,
   },
   updates: {
+    resting: (at: string) => `The town is resting: it opens again at ${at}. Nothing is lost.`,
     available: 'A new version of TownCoded is online.',
     reload: 'Reload the page',
     title: "What's new",
@@ -5675,6 +5676,7 @@ const it: Dict = {
     albumPrize: (item: string) => `completala per: ${item}`,
   },
   updates: {
+    resting: (at: string) => `Il villaggio riposa: torna alle ${at}. Niente è andato perso.`,
     available: 'È online una nuova versione di TownCoded.',
     reload: 'Aggiorna la pagina',
     title: 'Novità',

@@ -47,6 +47,12 @@ Auras and shots add no traffic to speak of: a press each, and while an aura is l
 
 - Viewers get updates over **hibernating WebSockets**: no polling, idle sockets
   cost nothing, keep-alive pings are auto-answered.
+- **Rows read ran out on 2026-12-22** and the town was shut from 21:50 to 00:00 UTC (every query fails, so nothing at all works). The view of
+  the island was built again at every change and read each time every thing of every home (about 240 rows a home) and every event of the
+  island (`island_id = ? OR island_id IS NULL` with an `ORDER BY` reads them all). Now the things of the homes are remembered
+  until they change (`kept()` in `core.ts`) and the news come from two short walks along the index: about 280 rows instead of 4,000 in the
+  measured town (12 homes, 130 things each). `test/worker/righe.test.ts` keeps it so. The snapshot row of the table above was too optimistic.
+- When a limit is over the API answers 503 `world_resting` with the name of the limit, and the pages say when the town opens again.
 - One **snapshot per island and version**, shared by all viewers and HTTP
   requests, cached for 30 s.
 - Broadcasts only when something **visible** changed (a spirit starts or stops

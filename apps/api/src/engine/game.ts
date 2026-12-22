@@ -6125,7 +6125,7 @@ export class EngineGame extends EngineRings {
   protected perksOf(ownerId: number | null | undefined): Required<Perk> {
     if (ownerId == null) return sumPerks([]);
     const ids = Object.keys(RULES.perks).filter((id) => ITEM_BY_ID.has(id));
-    const owned = this.all<{ item: string }>(
+    const owned = this.kept<{ item: string }>(
       `SELECT DISTINCT item FROM inventory WHERE owner_id = ? AND item IN (${ids.map(() => '?').join(',')})`,
       ownerId,
       ...ids,
@@ -8743,7 +8743,7 @@ export class EngineGame extends EngineRings {
     for (const a of residents) if (!a.revoked && !gardeners.has(a.owner_id!)) gardeners.set(a.owner_id!, a);
     const plotViews: PlotView[] = plots.map((p) => {
       // One read per plot: placed items are drawn, every owned item counts toward collections.
-      const owned = this.all<{ id: number; item: string; serial: number | null; spot: number | null; acquired_at: number; story: string | null; listed: number; away: number }>(
+      const owned = this.kept<{ id: number; item: string; serial: number | null; spot: number | null; acquired_at: number; story: string | null; listed: number; away: number }>(
         `SELECT i.id, i.item, i.serial, i.spot, i.acquired_at, i.story, i.listed, (e.inventory_id IS NOT NULL) AS away FROM inventory i
          LEFT JOIN expeditions e ON e.inventory_id = i.id WHERE i.owner_id = ? ORDER BY i.spot`,
         p.owner_id,
@@ -8861,11 +8861,14 @@ export class EngineGame extends EngineRings {
   }
 
   feed(islandId: number | null, limit = 30): FeedEvent[] {
+    // Two short walks along the index, then joined: asked with an OR, every event of the island was read each time.
+    const most = Math.min(Math.max(1, limit), 100);
+    const last = (where: string) => `SELECT * FROM (SELECT id, type, at, data, agent_id FROM events WHERE island_id ${where} ORDER BY id DESC LIMIT ?)`;
     const rows = this.all<{ id: number; type: string; at: number; data: string; handle: string | null; name: string | null }>(
-      `SELECT e.id, e.type, e.at, e.data, a.handle, a.name FROM events e LEFT JOIN agents a ON a.id = e.agent_id
-       WHERE e.island_id = ? OR e.island_id IS NULL ORDER BY e.id DESC LIMIT ?`,
-      islandId,
-      Math.min(Math.max(1, limit), 100),
+      `SELECT e.id, e.type, e.at, e.data, a.handle, a.name
+         FROM (SELECT * FROM (${last('= ?')} UNION ALL ${last('IS NULL')}) ORDER BY id DESC LIMIT ?) e
+         LEFT JOIN agents a ON a.id = e.agent_id ORDER BY e.id DESC`,
+      islandId, most, most, most,
     );
     return rows.map((r) => ({
       id: Number(r.id),
@@ -8930,7 +8933,7 @@ export class EngineGame extends EngineRings {
     const aura = new Map<number, string>();
     const owners = [...new Set(rows.map((r) => r.owner_id).filter((o): o is number => o != null))];
     if (owners.length) {
-      for (const r of this.all<{ owner_id: number; item: string }>(
+      for (const r of this.kept<{ owner_id: number; item: string }>(
         `SELECT owner_id, item FROM inventory WHERE owner_id IN (${owners.map(() => '?').join(',')})`,
         ...owners,
       )) {

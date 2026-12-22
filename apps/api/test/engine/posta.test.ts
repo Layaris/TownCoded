@@ -36,7 +36,7 @@ function world() {
   const seen: FightMessage[] = [];
   const audience = { on: false };
   const hall = new FightHall({
-    now: () => t, homes: () => [], watched: () => audience.on, pool: () => e().newPool(), bet: (o, pool, side, ki) => e().betFight(o, pool, side, ki), walking: () => true, master: () => undefined, practiced: () => undefined,
+    now: () => t, homes: () => [], watched: () => audience.on, pool: () => e().newPool(), bet: (o, pool, side, ki) => e().betFight(o, pool, side, ki), walking: () => true, elsewhere: () => false, master: () => undefined, practiced: () => undefined,
     toOwner: (to, m) => mail.push({ to, m: m as never }), toIsland: (_, m) => seen.push(m),
     won: (w, l, left) => void e().fightWon(w, l, left),
     stake: (a, b, ki) => e().stakeFight(a, b, ki),

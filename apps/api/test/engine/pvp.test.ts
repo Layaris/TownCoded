@@ -452,8 +452,8 @@ describe('Challenges and the weekly ranking', () => {
     let now = 5_000_000;
     const mail: { to: number; m: { type: string; how?: string; ask?: { id: number } } }[] = [];
     const won: [number, number][] = [];
-    const onFoot = new Set<number>();
-    const h = new FightHall({ homes: () => [], watched: () => false, pool: () => 1, bet: () => undefined, stake: () => 1, settle: () => undefined, walking: (o) => onFoot.has(o), now: () => now, toOwner: (to, m) => mail.push({ to, m: m as never }), toIsland: () => undefined, won: (w, l) => won.push([w, l]), master: () => undefined, practiced: () => undefined });
+    const onFoot = new Set<number>(), below = new Set<number>();
+    const h = new FightHall({ homes: () => [], watched: () => false, pool: () => 1, bet: () => undefined, stake: () => 1, settle: () => undefined, walking: (o) => onFoot.has(o), elsewhere: (o) => below.has(o), now: () => now, toOwner: (to, m) => mail.push({ to, m: m as never }), toIsland: () => undefined, won: (w, l) => won.push([w, l]), master: () => undefined, practiced: () => undefined });
     const who = (ownerId: number, island = 1): Contender => ({ ownerId, handle: `s${ownerId}`, name: `S${ownerId}`, aura: null, style: 'fists' as const, island, rings: 0 });
     const pass = (ms: number) => {
       for (let i = 0; i < ms; i += 200) {
@@ -461,7 +461,7 @@ describe('Challenges and the weekly ranking', () => {
         h.tick();
       }
     };
-    return { h, mail, won, who, pass, onFoot };
+    return { h, mail, won, who, pass, onFoot, below };
   }
 
   it('a challenge waits half a minute; a no is respected; a yes starts the duel when both are walking', () => {
@@ -490,6 +490,17 @@ describe('Challenges and the weekly ranking', () => {
     h.hear(5, '{"f":"leave"}');
     expect(won).toEqual([[6, 5]]);
     expect(h.busy).toBe(false);
+  });
+
+  it('whoever went down to the pagoda or into a game after challenging is not pulled into the duel', () => {
+    const { h, who, below } = hall();
+    const { ask } = h.ask(who(1), who(2));
+    below.add(1);
+    expect(() => h.answer(2, ask.id, true)).toThrow(/already/);
+    expect(h.fighting(1) || h.fighting(2)).toBe(false);
+    below.clear();
+    h.answer(2, ask.id, true);
+    expect(h.fighting(1)).toBe(true);
   });
 
   it('who is already walking does not have to arrive again', () => {
