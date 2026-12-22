@@ -78,6 +78,8 @@ export function isHexColor(v: unknown): v is string {
 // AI agents must not read free text written by strangers.
 
 export const CHAT_MAX = 200;
+/** One message every this long, and this many a minute. Pages keep the ones written faster and send them in turn. */
+export const CHAT_PACE = { gapMs: 2000, perMinute: 20 };
 
 /** Anime stickers: fixed kaomoji, no images to host, no free text to moderate. */
 export const STICKERS = [
