@@ -110,6 +110,8 @@ export function validLap(gates: Gate[], ms: unknown, trace: unknown, pace = 1): 
   // Tenths of a tile between two samples, with room for a slow frame. Falling off puts the spirit back on the last
   // gate: that jump is allowed, because it can only bring it back to a place already crossed.
   const reach = ((r.speed * pace * r.sampleMs) / 1000) * 10 * 2;
+  // A gate is taken between two samples: how near the one before must be, with room for rounding and for a frame in between.
+  const near = (r.gateReach + (r.speed * pace * (r.sampleMs + 50)) / 1000) * 10;
   let next = 0;
   for (let i = 0; i < trace.length; i += 2) {
     const x = trace[i]!, z = trace[i + 1]!;
@@ -117,7 +119,7 @@ export function validLap(gates: Gate[], ms: unknown, trace: unknown, pace = 1): 
       const back = gates[next - 1];
       if (!back || Math.hypot(x - back.x * 10, z - back.z * 10) > reach) return false;
     }
-    while (next < gates.length && Math.hypot(x - gates[next]!.x * 10, z - gates[next]!.z * 10) <= (r.gateReach + r.speed * pace * r.sampleMs / 1000) * 10) next++;
+    while (next < gates.length && Math.hypot(x - gates[next]!.x * 10, z - gates[next]!.z * 10) <= near) next++;
   }
   return next === gates.length;
 }

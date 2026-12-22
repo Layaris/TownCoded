@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { FIGHT_STYLES, RULES, fightLevel, isMaster, other, type FightGain, type FightView, type Side } from '@towncoded/shared';
+import { CLASS_SKILLS, FIGHT_STYLES, RULES, fightLevel, isMaster, other, type FightGain, type FightView, type Side } from '@towncoded/shared';
 import { useLang } from '../i18n';
 import { ready } from '../audio/mixer';
 import { fightSound } from '../sfx';
 import { fightOf, hands, liveFights, myFight, onFight, power, press, useFights, type Live } from '../three/fights';
 import { specialOf } from '../three/fightStyles';
 import { Growth, StyleIcon, wearStyle } from './FightStyles';
+import { ClassBadge, ClassPick, SkillButton, SkillMeter, cast } from './ClassPick';
+import { myClass } from '../three/skills';
+import { classSound } from '../classSfx';
 import { PracticePrize } from './Practice';
 import './fight.css';
 
@@ -22,9 +25,9 @@ export function FightBars({ live, small, children }: { live: Live; small?: boole
   const seconds = f.phase === 'go' ? Math.max(0, Math.ceil((live.until - performance.now()) / 1000)) : f.phase === 'ready' ? RULES.fight.roundMs / 1000 : 0;
   const half = (s: Side) => (
     <div className="fight-half" data-side={s === left ? 'left' : 'right'}>
-      <b>{f.who[s].name}<span className="fight-wins" aria-label={`${f.wins[s]}`}>{[0, 1].map((i) => <i key={i} data-on={f.wins[s] > i} />)}</span></b>
+      <b><span className="fight-name"><ClassBadge cls={f.who[s].cls ?? (s === live.me ? myClass() : null)} />{f.who[s].name}</span><span className="fight-wins" aria-label={`${f.wins[s]}`}>{[0, 1].map((i) => <i key={i} data-on={f.wins[s] > i} />)}</span></b>
       <div className="fight-hp" data-low={f.hp[s] <= 25}><i style={{ width: `${f.hp[s]}%` }} /><em style={{ width: `${f.hp[s]}%` }} /></div>
-      <div className="fight-ki" data-full={f.ki[s] >= RULES.fight.ki} style={{ ['--ki' as string]: specialOf(f.who[s].aura).color }}><i style={{ width: `${f.ki[s]}%` }} /></div>
+      <div className="fight-kis"><div className="fight-ki" data-full={f.ki[s] >= RULES.fight.ki} style={{ ['--ki' as string]: specialOf(f.who[s].aura).color }}><i style={{ width: `${f.ki[s]}%` }} /></div>{s === live.me && <SkillMeter ki={f.ki[s]} />}</div>
     </div>
   );
   return (
@@ -51,8 +54,16 @@ export function FightVoice({ id }: { id: number }) {
   // The voices of the duel come while the two take their places.
   useEffect(() => void ready('fight', 'aura', 'special'), []);
   const say = (text: string, ms = 1100, sub?: string, tone?: string) => setShout({ id: ++serial.current, text, sub, tone, ms });
+  const told = useRef(new Set<number>());
   useEffect(() => onFight(({ duel: l, e }) => {
     if (l?.f.id !== id) return;
+    // The first ability gives the class away: said once, large.
+    if (e.k === 'skill' && !told.current.has(e.who)) {
+      told.current.add(e.who);
+      const k = w.classes, side = e.who as Side, cls = l.f.who[side].cls;
+      say(`${k.skills[e.s][0]}!`, 1700, side === l.me ? k.known(l.f.who[other(side)].name) : cls ? k.is(l.f.who[side].name, k.names[cls]) : undefined, 'sky');
+      classSound('reveal', l.me == null ? 0.6 : 1);
+    }
     if (e.k === 'hit' && e.how === 'parry') say(e.shot ? w.back : w.parry, 800, undefined, 'gold');
     if (e.k === 'hit' && e.how === 'dodge') say(w.dodge, 700, undefined, 'sky');
     if (e.k === 'move' && e.m === 'special') {
@@ -132,6 +143,7 @@ export const attack = {
     clearTimeout(holding);
     holding = undefined;
     shoot.drop();
+    cast.drop();
     glow(false);
     if (hands.charge) press('strike');
     press('drop');
@@ -174,12 +186,13 @@ export function fightClick(button: number, down: boolean) {
 }
 /** The keys of a duel. True when the key was one of them. */
 export function fightKey(code: string, down: boolean, repeat: boolean): boolean {
-  if (!/^Key[JKLQEFUI]$/.test(code)) return false;
+  if (!/^Key[JKLQEFUIR]$/.test(code)) return false;
   if (repeat) return true;
   if (code === 'KeyJ') (down ? attack.down : attack.up)();
   else if (code === 'KeyK') press(down ? 'guard' : 'drop');
   else if (code === 'KeyE' || code === 'KeyU') glow(down);
   else if (code === 'KeyF' || code === 'KeyI') (down ? shoot.down : shoot.up)();
+  else if (code === 'KeyR') (down ? cast.down : cast.up)();
   else if (down) press('special');
   return true;
 }
@@ -217,8 +230,8 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
     if (!opening) return;
     let seen = false;
     try {
-      seen = !!localStorage.getItem('tc_fight_keys2');
-      localStorage.setItem('tc_fight_keys2', '1');
+      seen = !!localStorage.getItem('tc_fight_keys3');
+      localStorage.setItem('tc_fight_keys3', '1');
     } catch {
       // private window: shown every time
     }
@@ -235,6 +248,7 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
       <section className="walk-card fight-card" aria-live="polite">
         <h2>{won == null ? (over.f.end?.how === 'left' ? w.off : w.draw) : won === over.me ? w.won : w.lost}</h2>
         <p>{over.f.end?.how === 'left' ? (won === over.me ? w.leftBy(rival.name) : won == null ? w.nobody : w.youLeft) : `${over.f.wins[over.me]} – ${over.f.wins[other(over.me)]} · ${rival.name}`}</p>
+        {rival.cls && <p className="class-was"><ClassBadge cls={rival.cls} /> {w.classes.was(rival.name, w.classes.names[rival.cls])}</p>}
         {gain?.practice && <PracticePrize gain={gain} />}
         {gain && (gain.gain > 0 ? (
           <>
@@ -258,6 +272,7 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
   if (!live || live.me == null || live.f.phase === 'over') return null;
   const me = live.me;
   if (live.f.phase === 'wait') return <p className="walk-hint fight-wait" role="status">{w.waiting(live.f.who[other(me)].name)}</p>;
+  if (live.f.phase === 'pick') return <ClassPick live={live} />;
   return (
     <>
       <FightBars live={live} />
@@ -268,7 +283,7 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
 }
 
 /** The same lines on a joypad (`HANDS` in gamepad.ts). */
-const PAD = ['X', 'X', 'LB', 'B', 'Y', 'RT', 'RB', 'RB'];
+const PAD = ['X', 'X', 'LB', 'B', 'Y', 'RT', 'RB', 'RB', 'LT', 'LT'];
 
 /** The three buttons of the hands, and what the keys do when asked. The same in a duel and on the hill. */
 export function FightHands({ ki, aura, help, ranged }: { ki: number; aura: string | null; help: boolean; ranged?: boolean }) {
@@ -276,7 +291,9 @@ export function FightHands({ ki, aura, help, ranged }: { ki: number; aura: strin
   const w = t.fight;
   const mine = specialOf(aura);
   const ready = ki >= RULES.fight.ki;
-  const lines = ranged ? [...w.legend, ...w.legendFar] : w.legend;
+  const cls = ranged ? myClass() : null, k = w.classes;
+  const skills = cls ? CLASS_SKILLS[cls].map((s, i) => [i ? k.hold : k.tap, `${i ? k.touchHold : k.touchTap} ${k.button}`, k.skills[s][0]]) : [];
+  const lines = ranged ? [...w.legend, ...w.legendFar, ...skills] : w.legend;
   return (
     <>
       {help && (
@@ -307,6 +324,7 @@ export function FightHands({ ki, aura, help, ranged }: { ki: number; aura: strin
         onClick={(e) => e.detail === 0 && press('special')}><Sign of="special" /><small>{w.special}</small></button>
       {ranged && (
         <>
+          <SkillButton ki={ki} />
           <button className="fight-button fight-aura" aria-label={w.aura} title={w.auraHelp} style={{ ['--ki' as string]: mine.color }}
             onPointerDown={(e) => {
               e.preventDefault();
@@ -332,7 +350,7 @@ export function FightHands({ ki, aura, help, ranged }: { ki: number; aura: strin
 export function FightWatch({ me, onFoot, watching, onWatch }: { me: string | null; onFoot: boolean; watching: boolean; onWatch: (who: [string, string] | null) => void }) {
   const { t } = useLang();
   useFights();
-  const live = liveFights().find((l) => l.f.phase !== 'wait' && !isMaster(l.f.who[1].handle) && !l.f.who.some((w) => w.handle === me));
+  const live = liveFights().find((l) => l.f.phase !== 'wait' && l.f.phase !== 'pick' && !isMaster(l.f.who[1].handle) && !l.f.who.some((w) => w.handle === me));
   const playing = onFoot && me != null && !!fightOf(me);
   useEffect(() => {
     if (!live && watching) onWatch(null);

@@ -30,7 +30,7 @@ type Bones = Record<BoneName, THREE.Bone>;
 const { clamp, smoothstep, damp, lerp } = THREE.MathUtils;
 
 /** A weight on a spring: it lags behind, passes, and settles. */
-class Spring {
+export class Spring {
   x = 0;
   v = 0;
   constructor(private readonly stiff: number, private readonly drag: number, private readonly max = 1) {}

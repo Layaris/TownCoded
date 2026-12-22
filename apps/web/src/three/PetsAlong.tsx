@@ -12,6 +12,7 @@ import { petParts } from './models';
 import type { PetAct } from './petMotion';
 import { myGame } from './playground';
 import { onShore, onShoreNews } from './shore';
+import { touch } from './solids';
 import { landUnder, solidsOf, turn, type Solid } from './walkGround';
 import { hearing, useWalkers, walkers } from './walkers';
 
@@ -107,8 +108,8 @@ function Along({ handle, mine, along, solids, land, light }: { handle: string; m
       let x = b.x + (dx / d) * step, z = b.z + (dz / d) * step;
       if (!flies)
         for (const s of solids) {
-          const far = Math.hypot(x - s.x, z - s.z), gap = s.r + 0.24;
-          if (far < gap && far > 0.001) [x, z] = [s.x + ((x - s.x) / far) * gap, s.z + ((z - s.z) / far) * gap];
+          const wall = touch(s, x, z, 0.24);
+          if (wall) [x, z] = [x + wall.x * wall.deep, z + wall.z * wall.deep];
         }
       // On the ground it stops at the brink and waits.
       if (flies || land(x, z)) {

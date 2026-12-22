@@ -6,12 +6,13 @@ import { RULES, isMountKind, strollGear, type WorldSnapshot } from '@towncoded/s
 import { islandReach, isletLocal, plotPlacement, plotToWorld } from './layout';
 import { play, skySound } from '../sfx';
 import { useReducedMotion } from './useReducedMotion';
-import { VIEW, advance, bedOf, clearCrown, clearView, doorsOf, landUnder, shove, solidsOf, startSlide, turn, type Body, type Door, type Run, type Solid, type Steering } from './walkGround';
+import { SLICE, VIEW, advance, bedOf, clearCrown, clearView, doorsOf, landUnder, shove, solidsOf, startSlide, thingsOf, turn, type Body, type Door, type Run, type Solid, type Steering } from './walkGround';
 import { gardenParts, petParts } from './models';
 import { Vox } from './Vox';
 import { Kon, type KonHandle } from './Kon';
 import { SoftGraphic } from './GraphicAppear';
 import { HOVER, dropWalker, listen, putWalker, walkers } from './walkers';
+import { myPace } from './skills';
 import { acts, clock, gesture, legs, myFight, onFight, onHill, press, pump, sayWord, seats, shake } from './fights';
 import { canToss, myGame, onPlay, rise, tossed } from './playground';
 import { fallsOf, fly } from './flight';
@@ -37,7 +38,7 @@ export interface WalkSetup {
   onLap: (ms: number, trace: number[]) => void;
 }
 
-const STEP = 1 / 90;
+const STEP = SLICE;
 /** Height the view looks at: near the ground it moves less than the jump, up in the sky it keeps up. */
 const lookAt = (y: number) => (y < 1.3 ? Math.max(y, -3) * 0.7 : y - 0.39);
 const wish = { x: 0, z: 0 };
@@ -73,6 +74,8 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   const { handle, steering } = walk;
   const calm = useReducedMotion();
   const solids = useMemo(() => solidsOf(world), [world]);
+  /** Decorations, benches, lamp posts: solid for the walks only. */
+  const things = useMemo(() => thingsOf(world), [world]);
   // The islets float over the grass: no wall to walk into, but they hide who fishes behind them.
   const screens = useMemo(() => [...solids, ...world.plots.flatMap((plot): Solid[] => {
     if (!plot.islet) return [];
@@ -114,6 +117,10 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   /** The other one in a duel, as the camera follows it. */
   const foe = useRef<THREE.Vector3 | null>(null);
   const stage = useRef('');
+  /** Where an ability is running our spirit to. */
+  const led = useRef<{ fx: number; fz: number; x: number; z: number; at: number; ms: number } | null>(null);
+  /** How much of the way to the camera is free, as the view shows it. */
+  const free = useRef(1);
   const callbacks = useRef(walk);
   callbacks.current = walk;
 
@@ -141,6 +148,13 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     if (!b || side == null) return;
     const mine = 'who' in e && e.who === side;
     if (e.k === 'warp' && mine) Object.assign(b, { x: e.x, z: e.z, y: 0, vx: 0, vz: 0, vy: 0, grounded: true, on: null, wind: null });
+    if (e.k === 'leap' && mine) {
+      // An ability takes the spirit there: at once, or running through.
+      led.current = e.ms ? { fx: b.x, fz: b.z, x: e.x, z: e.z, at: performance.now(), ms: e.ms } : null;
+      if (!e.ms) Object.assign(b, { x: e.x, z: e.z });
+      Object.assign(b, { y: 0, vx: 0, vz: 0, vy: 0, grounded: true, slide: 0, on: null, wind: null, hurt: 0 });
+      if (foe.current && !e.ms) b.yaw = Math.atan2(foe.current.x - b.x, foe.current.z - b.z);
+    }
     if (e.k === 'hit' && mine && (e.push[0] || e.push[1])) {
       shove(b, e.push, e.stun / 1000);
       // Thrown backwards, still facing the other one.
@@ -257,9 +271,9 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     if (aloftOn.current && !flies && b.y > 0.05) b.grounded = false;
     aloftOn.current = !!flies;
     const skies = aloft.sky ?? skyOf(world.island.id);
-    if (standing.current?.from !== solids || standing.current.rock !== skies.rock) standing.current = { from: solids, rock: skies.rock, all: [...solids, skies.rock] };
+    if (standing.current?.from !== things || standing.current.rock !== skies.rock) standing.current = { from: things, rock: skies.rock, all: [...solids, ...things, skies.rock] };
     const stones = aloft.away ? solids : standing.current.all;
-    b.slow = duel ? legs() * RULES.fight.pace : hill ? legs() : (game?.g.kind === 'tag' || game?.g.kind === 'bomb') && game.g.it === game.me ? RULES.isle[game.g.kind].pace : b.cloud && steed ? 1 : load(handle);
+    b.slow = duel ? legs() * RULES.fight.pace * myPace() : hill ? legs() : (game?.g.kind === 'tag' || game?.g.kind === 'bomb') && game.g.it === game.me ? RULES.isle[game.g.kind].pace : b.cloud && steed ? 1 : load(handle);
     b.crouch = s.crouch && (!b.cloud || !!flies);
     b.lift = s.lift && !still;
     if (duel || game || run || played) s.sit = null;
@@ -291,6 +305,13 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     let left = held ? 0 : Math.min(dt, 0.25) * (duel ? clock.scale : 1);
     // Two fighters never walk through each other; only a slide gets past.
     const around = foeAt && !b.slide && Math.abs(foeAt.y - b.y) < 1 ? [...stones, { x: foeAt.x, z: foeAt.z, r: 0.5 }] : stones;
+    const lead = duel ? led.current : (led.current = null);
+    if (lead) {
+      const k = Math.min(1, (time - lead.at) / lead.ms);
+      Object.assign(b, { x: lead.fx + (lead.x - lead.fx) * k, z: lead.fz + (lead.z - lead.fz) * k, vx: 0, vz: 0 });
+      if (k === 1) led.current = null;
+      left = 0;
+    }
     while (left > 0) {
       const slice = Math.min(left, STEP);
       left -= slice;
@@ -363,7 +384,10 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     if (seen) aim.set(THREE.MathUtils.lerp(aim.x, spot.current.x, seen * 0.42), aim.y + sideways.current.lift * seen, THREE.MathUtils.lerp(aim.z, spot.current.z, seen * 0.42));
     eye.set(aim.x + Math.sin(s.yaw) * flat, aim.y + Math.sin(pitch) * distance, aim.z + Math.cos(s.yaw) * flat);
     const clear = clearView(solids, aim, eye);
-    eye.lerpVectors(aim, eye, Math.min(clear, clearCrown(aim, eye)));
+    // In at once, so a wall never slips in between; out again gently.
+    const open = Math.min(clear, clearCrown(aim, eye));
+    free.current = calm || open < free.current ? open : free.current + (open - free.current) * (1 - Math.exp(-dt * 4.5));
+    eye.lerpVectors(aim, eye, free.current);
     // With a wall right behind, look down from above instead of into the back of the head.
     eye.y += (1 - clear) * 3.4;
     const near = camera.position.distanceTo(eye) < VIEW.max;

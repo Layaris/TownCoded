@@ -1,5 +1,6 @@
 import { RULES, type StrollGear, type WorldSnapshot } from '@towncoded/shared';
-import { RADIUS, landUnder, turn, type Body, type Solid } from './walkGround';
+import { RADIUS, landUnder, reaching, turn, type Body, type Solid } from './walkGround';
+import { touch } from './solids';
 
 /** What a mount can do (RULES.mounts.skill). */
 export type Skill = (typeof RULES.mounts.skill)[string];
@@ -14,6 +15,10 @@ export function fallsOf(world: WorldSnapshot): { x: number; z: number }[] {
   });
 }
 export const FALLS = { r: 2.6, deep: -9 };
+/** Where the end of the range begins to be felt, in tiles. */
+const BRINK = 3;
+/** How hard it slows down there, tiles a second each second. */
+const BRAKE = 26;
 /** Height of what has none written, as for who walks. */
 const LOW = 1.6;
 
@@ -33,9 +38,18 @@ export function fly(b: Body, wish: { x: number; z: number }, skill: Skill & { ho
   const from = { x: b.x, y: b.y, z: b.z };
   const { high = 0, rise = 3 } = skill;
   const pace = RULES.stroll.speed * gear.speed;
-  const grip = Math.min(1, dt * 5.5);
+  const grip = reaching(5.5, dt);
   b.vx += (wish.x * pace - b.vx) * grip;
   b.vz += (wish.z * pace - b.vz) * grip;
+  // The end of its range is soft: it slows down before it, and slides along it.
+  const out = Math.hypot(b.x, b.z);
+  if (out > air.reach - BRINK) {
+    const away = (b.vx * b.x + b.vz * b.z) / out, most = Math.sqrt(2 * BRAKE * Math.max(0, air.reach - out));
+    if (away > most) {
+      b.vx -= (b.x / out) * (away - most);
+      b.vz -= (b.z / out) * (away - most);
+    }
+  }
   b.x += b.vx * dt;
   b.z += b.vz * dt;
   b.slide = b.flap = 0;
@@ -59,19 +73,25 @@ export function fly(b: Body, wish: { x: number; z: number }, skill: Skill & { ho
   }
   let floor = fall && !air.land(b.x, b.z) ? FALLS.deep : 0;
   for (const s of air.solids) {
-    const dx = b.x - s.x, dz = b.z - s.z;
-    const d = Math.hypot(dx, dz), gap = s.r + RADIUS, top = s.h ?? LOW;
-    if (d >= gap || b.y < -0.5) continue;
-    if (b.y >= top - 0.35) floor = Math.max(floor, top);
+    const top = s.h ?? LOW;
+    const wall = b.y < -0.5 ? null : touch(s, b.x, b.z, RADIUS);
+    if (!wall) continue;
+    // Small things are flown over, only what is large is a place to rest.
+    if (b.y >= top - 0.35) floor = s.soft ? floor : Math.max(floor, top);
     else {
-      b.x = d > 0.001 ? s.x + (dx / d) * gap : s.x + gap;
-      b.z = d > 0.001 ? s.z + (dz / d) * gap : s.z;
+      b.x += wall.x * wall.deep;
+      b.z += wall.z * wall.deep;
+      const into = b.vx * wall.x + b.vz * wall.z;
+      if (into < 0) {
+        b.vx -= wall.x * into;
+        b.vz -= wall.z * into;
+      }
     }
   }
   // Called during a fall from the island, it picks its spirit up.
   const lost = b.y < -0.4 && !fall;
   const want = lost ? 9 : b.lift ? rise : b.crouch ? -rise * 1.3 : b.y > 0 && !skill.hover ? -1.3 : 0;
-  b.vy += (want - b.vy) * Math.min(1, dt * (lost ? 14 : 5));
+  b.vy += (want - b.vy) * reaching(lost ? 14 : 5, dt);
   b.y += b.vy * dt;
   if (b.y > high) [b.y, b.vy] = [Math.max(high, from.y - rise * dt), Math.min(b.vy, 0)];
   if (from.y < 0 && b.y > 0 && !fall && !b.lift) b.y = b.vy = 0;

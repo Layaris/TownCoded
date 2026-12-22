@@ -1,3 +1,4 @@
+import { WalkSign } from './WalkSign';
 import { useState } from 'react';
 import { ITEMS, ITEM_BY_ID, RULES, isReleased, isWishable } from '@towncoded/shared';
 import { ApiError } from '../api';
@@ -52,7 +53,7 @@ export function WishlistPanel({ w, act }: { w: { wishlist: string[]; reserve: nu
                     ↑
                   </button>
                   <button className="btn small ghost" onClick={() => void save(w.wishlist.filter((x2) => x2 !== id))} aria-label={x.remove}>
-                    ✕
+                    <WalkSign of="close" />
                   </button>
                 </span>
               </span>

@@ -1,4 +1,5 @@
 import { Combat, believable, fighter, rested, rocksOf, type BlowEvent, type Fighter as Hands, type FighterInfo, type FightMove } from './combat.js';
+import { FIGHT_CLASSES, bodyOf, type FightClass } from './classes.js';
 import { landOf } from './ground.js';
 import { RULES } from './rules.js';
 import { type StrollStep } from './stroll.js';
@@ -21,14 +22,16 @@ export type FightEvent = BlowEvent | { k: 'end'; winner: Side | null; how: Round
 export interface FightView {
   id: number;
   who: [FighterInfo, FighterInfo];
-  /** `wait`: one page is still coming. `pause`: between rounds. */
-  phase: 'wait' | 'ready' | 'go' | 'pause' | 'over';
+  /** `wait`: one page is still coming. `pick`: the two choose their class. `pause`: between rounds. */
+  phase: 'wait' | 'pick' | 'ready' | 'go' | 'pause' | 'over';
   round: number;
   /** Milliseconds left in this phase. */
   left: number;
   hp: [number, number];
   ki: [number, number];
   wins: [number, number];
+  /** Who has already chosen (never what). */
+  picked: [boolean, boolean];
   spots: [[number, number], [number, number]];
   end: { winner: Side | null; how: RoundEnd } | null;
 }
@@ -85,6 +88,9 @@ export class Fight {
     private readonly tell: (view: FightView, event?: FightEvent) => void,
     /** Plots with a home on them. */
     homes: readonly number[] = [],
+    /** Tells one side alone its class. Without it nobody chooses and everybody is the same. */
+    private readonly whisper?: (side: Side, cls: FightClass) => void,
+    private readonly random: () => number = Math.random,
   ) {
     const fresh = (i: FighterInfo): Fighter => ({ ...fighter(i, now), ki: RULES.fight.aura.start, wins: 0, off: null, here: false, gone: now, heard: now });
     this.who = [fresh(a), fresh(b)];
@@ -104,13 +110,15 @@ export class Fight {
     const two = <T>(f: (p: Fighter) => T): [T, T] => [f(this.who[0]), f(this.who[1])];
     return {
       id: this.id,
-      who: two(({ handle, name, aura, style }) => ({ handle, name, aura, style })),
+      // The class goes out only when it is no longer a secret: this is sent to everybody.
+      who: two(({ handle, name, aura, style, own, shown }) => ({ handle, name, aura, style, ...(own && (shown || this.phase === 'over') ? { cls: own } : {}) })),
       phase: this.phase,
       round: this.round,
       left: Math.max(0, this.until - now),
       hp: two((p) => Math.ceil(p.hp)),
       ki: two((p) => Math.floor(p.ki)),
       wins: two((p) => p.wins),
+      picked: two((p) => !!p.own),
       spots: this.spots,
       end: this.end,
     };
@@ -124,8 +132,29 @@ export class Fight {
     const p = this.who[side];
     p.here = true;
     p.heard = p.seen = now;
-    if (this.phase === 'wait' && this.who.every((x) => x.here)) this.ready(now);
-    else this.say(now);
+    if (this.phase === 'wait' && this.who.every((x) => x.here)) {
+      if (!this.whisper) return this.ready(now);
+      this.phase = 'pick';
+      this.until = now + RULES.fight.pickMs;
+      this.say(now);
+      this.chosen(now);
+    } else this.say(now);
+    // A page opened again has forgotten it.
+    if (p.own) this.whisper?.(side, p.own);
+  }
+  /** The class of this side, for the whole duel. The first choice counts. */
+  pick(side: Side, cls: FightClass, now: number) {
+    const p = this.who[side];
+    if (p.own || !this.whisper || (this.phase !== 'wait' && this.phase !== 'pick')) return;
+    p.own = cls;
+    this.whisper(side, cls);
+    if (this.phase === 'pick') {
+      this.say(now);
+      this.chosen(now);
+    }
+  }
+  private chosen(now: number) {
+    if (this.phase === 'pick' && this.who.every((p) => p.own)) this.ready(now);
   }
   /** Its socket closed: it has a few seconds to come back. */
   away(side: Side, now: number) {
@@ -156,13 +185,22 @@ export class Fight {
     p.heard = now;
     const x = at[0] / 100, z = at[1] / 100, y = at[2] / 100;
     if (this.phase === 'ready' && Math.hypot(x - p.x, z - p.z) > 1.5) return false;
-    if (this.phase === 'go' && !believable(p, at, now, RULES.fight.pace)) return false;
+    if (this.phase === 'go' && !this.follows(p, at, now)) return false;
     Object.assign(p, { x, z, y, seen: now });
     if (this.phase !== 'go') return true;
     this.combat.moved(p, now);
     p.off = this.land(x, z) ? null : p.off ?? now;
     if (y < RULES.fight.fallen) this.finish(other(side), 'fall', now);
     return true;
+  }
+
+  private follows(p: Fighter, at: StrollStep, now: number): boolean {
+    // Just taken elsewhere by an ability: steps sent before that are old.
+    if (p.led) {
+      if (now < p.led.until && Math.hypot(at[0] / 100 - p.led.x, at[1] / 100 - p.led.z) > 1.6) return false;
+      p.led = null;
+    }
+    return believable(p, at, now, RULES.fight.pace * bodyOf(p.own).pace);
   }
 
   /** What the player presses. Presses that cannot be done now are simply ignored. */
@@ -197,6 +235,9 @@ export class Fight {
       this.phase = 'over';
       this.end = { winner: null, how: 'left' };
       this.say(now, { k: 'end', winner: null, how: 'left', x: 0, z: 0 });
+    } else if (this.phase === 'pick') {
+      // Out of time: chance chooses.
+      for (const s of [0, 1] as const) if (!this.who[s].own) this.pick(s, FIGHT_CLASSES[Math.floor(this.random() * FIGHT_CLASSES.length)]!, now);
     } else if (this.phase === 'ready') {
       this.phase = 'go';
       this.until = now + f.roundMs;
@@ -240,7 +281,7 @@ export class Fight {
       this.until = now;
       return this.tick(now);
     }
-    const winner = this.phase === 'wait' ? null : other(side);
+    const winner = this.phase === 'wait' || this.phase === 'pick' ? null : other(side);
     this.phase = 'over';
     this.until = now;
     this.end = { winner, how: 'left' };
