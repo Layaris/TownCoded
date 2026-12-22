@@ -10,6 +10,8 @@ import * as THREE from 'three';
 import { useSpeech } from './speech';
 import { Charm, Cloud, Gadget, Shoe } from './StrollGear';
 import { footfall } from '../sfx';
+import { leavePrint, trailOf } from './Prints';
+import { underfoot } from './sky';
 import { onPath } from './layout';
 import { HOVER, hearing, walkers, type Walk } from './walkers';
 import { acts, clock as fightClock, inTheWay, seats, useStyle } from './fights';
@@ -161,27 +163,34 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     const still = !!preview && !walk;
     const loud = !walk || drive ? 0 : walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6;
     let height = 0;
+    /** Height of the platform it stands over: 0 is the ground. */
+    let under = 0;
     // On somebody's shoulders: drawn from where they are drawn.
     const carrier = walk ? carrierOf(agent.handle) : null;
-    const under = carrier ? drawnAt(carrier) : null;
-    if (walk && under) {
-      s.pos.set(under.x - Math.sin(under.yaw) * 0.2, under.y + SHOULDERS, under.z - Math.cos(under.yaw) * 0.2);
+    const back = carrier ? drawnAt(carrier) : null;
+    if (walk && back) {
+      s.pos.set(back.x - Math.sin(back.yaw) * 0.2, back.y + SHOULDERS, back.z - Math.cos(back.yaw) * 0.2);
       height = s.pos.y;
-      g.rotation.y = under.yaw;
+      g.rotation.y = back.yaw;
     } else if (walk) {
       const far = Math.hypot(walk.x - s.pos.x, walk.z - s.pos.z);
       // In a duel the other one must be seen where it is, not where it was.
       const k = walk.local || far > 7 ? 1 : 1 - Math.exp(-dt * (seats.has(agent.handle) ? 15 : 9));
       s.pos.set(THREE.MathUtils.lerp(s.pos.x, walk.x, k), THREE.MathUtils.lerp(s.pos.y, walk.y, k), THREE.MathUtils.lerp(s.pos.z, walk.z, k));
       height = s.pos.y;
+      under = underfoot(s.pos.x, s.pos.y, s.pos.z);
       const foot = Math.floor(s.stride / Math.PI);
       s.stride += Math.min(walk.local ? walk.speed * dt : far * k, 1) * 3.6;
       // The sound follows the legs: one step for each half stride, and one for leaving or touching the ground.
-      const air = height > 0.12;
+      const air = height - under > 0.12;
       const step = air !== s.air ? (air ? 'jump' : height > -0.5 ? 'land' : null) : !air && height > -0.05 && Math.floor(s.stride / Math.PI) !== foot ? 'step' : null;
       s.air = air;
       // Crouched steps are silent.
-      if (step && !(step === 'step' && (walk.crouch || walk.slide || walk.cloud))) footfall(step, onPath(s.pos.x, s.pos.z), loud);
+      if (step && !(step === 'step' && (walk.crouch || walk.slide || walk.cloud))) footfall(step, under > 0 || onPath(s.pos.x, s.pos.z), loud);
+      if (!drive && step === 'step' && !walk.cloud && !walk.slide) {
+        const trail = trailOf(agent.shoes);
+        if (trail) leavePrint(trail, s.pos.x, under + rise(s.pos.x, s.pos.z), s.pos.z, g.rotation.y);
+      }
       if (walk.slide && !s.sliding) footfall('slide', onPath(s.pos.x, s.pos.z), loud);
       s.sliding = !!walk.slide;
       if ((walk.flap && !s.flapping) || (walk.glide && !s.gliding)) footfall('flap', false, loud);
@@ -247,7 +256,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     if (!b || !legL.current || !legR.current || !armL.current || !armR.current) return;
     ascent.current=rising ? Math.min(1,ascent.current+dt*.72) : 0;
     const lift=Math.sin(Math.PI*ascent.current);
-    s.low += ((walk?.crouch && Math.abs(walk.y) < 0.12 ? 1 : 0) - s.low) * Math.min(1, dt * 14);
+    s.low += ((walk?.crouch && Math.abs(walk.y - under) < 0.12 ? 1 : 0) - s.low) * Math.min(1, dt * 14);
     s.lean += ((walk?.slide ? 1 : 0) - s.lean) * Math.min(1, dt * 18);
     b.scale.set(1+lift*.055,1+lift*.12-s.low*.17,1+lift*.055);
     s.spin = Math.max(0, s.spin - dt / 0.45);
@@ -278,13 +287,24 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       armL.current.rotation.x = -1.16;
       armR.current.rotation.x = -1.16;
       if (parcel.current) parcel.current.position.y = .72 + bob;
-    } else if (walk && Math.abs(walk.y) > 0.12) {
+    } else if (walk && Math.abs(walk.y - under) > 0.12) {
       // In the air: arms up, one knee forward; under the umbrella one arm holds it and the legs dangle.
       b.rotation.set(0, b.rotation.y, 0);
       b.position.set(0, 0, 0);
       armL.current.rotation.x = armR.current.rotation.x = -2.5;
       legL.current.rotation.x = -0.75;
       legR.current.rotation.x = 0.45;
+      if (walk.wind) {
+        // Flying on the wind: stretched forward, arms open, a slow roll.
+        b.rotation.x = 1.02;
+        b.rotation.z = Math.sin(t * 1.9) * .22;
+        b.position.y = .35;
+        armL.current.rotation.x = armR.current.rotation.x = -.35;
+        armL.current.rotation.z = -1.25 + Math.sin(t * 7) * .06;
+        armR.current.rotation.z = 1.25 - Math.sin(t * 7) * .06;
+        legL.current.rotation.x = .2 + Math.sin(t * 5) * .12;
+        legR.current.rotation.x = .2 - Math.sin(t * 5) * .12;
+      }
       if (walk.glide) {
         b.rotation.z = Math.sin(t * 2.4) * .07;
         armL.current.rotation.x = -.5;
@@ -357,11 +377,11 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     }
     // Together with others: a gesture, a seat, somebody on the shoulders. Whoever walks off has already stopped.
     const rig = { b, armL: armL.current, armR: armR.current, legL: legL.current, legR: legR.current };
-    const held = walk && !moving && !under ? poseOf(agent.handle) : null;
+    const held = walk && !moving && !back ? poseOf(agent.handle) : null;
     if (held) togetherPose(rig, held, performance.now() / 1000 - held.at, t);
-    else if (under) ridePose(rig, t, Math.hypot(under.x - s.ride.x, under.z - s.ride.z) > dt * 2);
+    else if (back) ridePose(rig, t, Math.hypot(back.x - s.ride.x, back.z - s.ride.z) > dt * 2);
     if (rider && !held) carryPose(rig);
-    if (under) s.ride.set(under.x, 0, under.z);
+    if (back) s.ride.set(back.x, 0, back.z);
     // A duel: the moves are drawn over the walk; a spirit blown off the island tumbles into the clouds.
     const act = walk && acts.get(agent.handle);
     if (seat && height < -0.6) {

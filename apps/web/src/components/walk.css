@@ -17,6 +17,20 @@
 .walk-time { position:absolute; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); min-width:104px; padding:7px 14px; display:grid; grid-template-columns:auto auto; gap:0 12px; align-items:baseline; justify-content:center; pointer-events:none; font-variant-numeric:tabular-nums; }
 .walk-time b { font-size:20px; }
 .walk-time small { grid-column:1/-1; text-align:center; color:#ffb3cb; font-weight:750; }
+/* The sky course: the lanterns under the clock, a quiet word next to the rock. */
+.walk-time[data-sky] { grid-template-columns:auto; justify-items:center; min-width:118px; padding-block:6px 8px; }
+.sky-lamps { display:flex; gap:6px; }
+.sky-lamps i { width:9px; height:11px; border-radius:4px; background:#fff6d82e; box-shadow:inset 0 0 0 1px #ffda9966; transition:background .3s,box-shadow .3s; }
+.sky-lamps i[data-lit=true] { background:#ffc65c; box-shadow:0 0 9px #ffb347; }
+.sky-lamps i:last-child { border-radius:50% 50% 3px 3px; }
+@media (max-width:480px) { .walk-time[data-sky] { min-width:100px; } }
+.walk-hint.sky-near b { display:block; color:#ffdb93; }
+.walk-hint.sky-near small { display:block; opacity:.85; }
+/* On a wide screen the card stands aside: the view from up there is part of the prize. */
+@media (min-width:860px) { .walk-card.sky-end { left:auto; right:26px; transform:translateY(-50%); } }
+@media (max-width:859px) { .walk-card.sky-end { top:72px; transform:translateX(-50%); } body:has(.sky-end) :is(.walk-map, .walk-map-open) { display:none; } }
+.walk-card.sky-end h3 { display:block; margin:0 0 2px; text-align:center; font-size:17px; color:#ffdb93; }
+.walk-card .sky-got { font-size:18px; font-weight:800; color:#a9f0cc; }
 .walk-count { position:absolute; top:38%; left:50%; font:800 110px/1 Georgia,serif; color:#ffe2a3; text-shadow:0 4px 24px #0c2339; transform:translate(-50%,-50%); pointer-events:none; animation:walk-count .9s ease-out both; }
 @keyframes walk-count { from { opacity:0; transform:translate(-50%,-50%) scale(1.7); } 35% { opacity:1; transform:translate(-50%,-50%) scale(1); } to { opacity:.25; } }
 .walk-hint, .walk-door { position:absolute; left:50%; bottom:max(34px,env(safe-area-inset-bottom)); transform:translateX(-50%); }

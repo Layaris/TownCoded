@@ -121,7 +121,9 @@ export function validLap(gates: Gate[], ms: unknown, trace: unknown): trace is n
 }
 
 /** x, z, height and heading, in hundredths; a last number (STROLL_MOVE) when the spirit does something special. */
-export const STROLL_MOVE = { crouch: 1, slide: 2, cloud: 3, glide: 4, flap: 5 } as const;
+export const STROLL_MOVE = { crouch: 1, slide: 2, cloud: 3, glide: 4, flap: 5, wind: 6 } as const;
+/** Values 7 to 9 are kept for the mounts. */
+const LAST_MOVE = 9;
 export type StrollStep = [number, number, number, number, number?];
 
 /** One position sent by a walking page. Null when it is not one. */
@@ -129,7 +131,7 @@ export function readStep(message: unknown): StrollStep | null {
   if (typeof message !== 'string' || message.length > 40) return null;
   try {
     const p = JSON.parse(message) as unknown;
-    if (!Array.isArray(p) || p.length < 4 || p.length > 5 || (p.length === 5 && (p[4] < 1 || p[4] > 5)) || !p.every((n) => Number.isInteger(n) && Math.abs(n) <= 6000)) return null;
+    if (!Array.isArray(p) || p.length < 4 || p.length > 5 || (p.length === 5 && (p[4] < 1 || p[4] > LAST_MOVE)) || !p.every((n) => Number.isInteger(n) && Math.abs(n) <= 6000)) return null;
     return p as StrollStep;
   } catch {
     return null;

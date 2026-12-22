@@ -14,6 +14,8 @@ export interface Walk {
   glide?: boolean;
   /** Seconds left of the twirl of the second jump. */
   flap?: number;
+  /** Carried by a wind over the island. */
+  wind?: unknown;
   /** Seconds of slide left (any number above 0 for the spirits of others). */
   slide?: number;
   x: number;
@@ -58,7 +60,7 @@ export function dropWalker(handle: string) {
 export function hearWalker(handle: string, at: StrollStep | null) {
   if (walkers.get(handle)?.local) return;
   if (!at) return dropWalker(handle);
-  putWalker(handle, { x: at[0] / 100, z: at[1] / 100, y: at[2] / 100, yaw: at[3] / 100, crouch: at[4] === STROLL_MOVE.crouch, slide: at[4] === STROLL_MOVE.slide ? 1 : 0, cloud: at[4] === STROLL_MOVE.cloud, glide: at[4] === STROLL_MOVE.glide, flap: at[4] === STROLL_MOVE.flap ? 1 : 0, speed: 0, local: false, seen: Date.now() });
+  putWalker(handle, { x: at[0] / 100, z: at[1] / 100, y: at[2] / 100, yaw: at[3] / 100, crouch: at[4] === STROLL_MOVE.crouch, slide: at[4] === STROLL_MOVE.slide ? 1 : 0, cloud: at[4] === STROLL_MOVE.cloud, glide: at[4] === STROLL_MOVE.glide, flap: at[4] === STROLL_MOVE.flap ? 1 : 0, wind: at[4] === STROLL_MOVE.wind, speed: 0, local: false, seen: Date.now() });
 }
 export function forgetWalkers(all = true) {
   for (const [handle, w] of walkers) if (!w.local && (all || Date.now() - w.seen > WALK_TIMEOUT)) walkers.delete(handle);

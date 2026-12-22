@@ -43,6 +43,8 @@ export interface Item {
   found?: boolean;
   /** Bought only with island tokens (won playing on foot), never with Ki: the price in tokens. One each. */
   tokens?: number;
+  /** Given once for something done on foot (the sky course): never sold nor traded. */
+  deed?: 'climb';
   /** Prize of the season path of this season (path.ts), one each: never sold, traded or found, back every year with its season. */
   path?: SeasonTheme;
   /** For forged items: the capsule rarity of the plain item (decides the forge cost). */
@@ -163,6 +165,8 @@ const BASE_ITEMS: readonly Item[] = [
   { id: 'isle_hill_flag', tokens: 100, slot: 'decor', price: 0, minLevel: 0, name: T('King’s hill', 'Collina del re'), tradable: false, color: '#7fc06a' },
   { id: 'isle_cup', tokens: 140, slot: 'decor', price: 0, minLevel: 0, name: T('Island games cup', 'Coppa dei giochi'), tradable: false, color: '#ffd166' },
 
+  // For who rings the bell on top of the sky course for the first time. Model in apps/web/src/three/skyShapes.ts.
+  { id: 'sky_bell', deed: 'climb', slot: 'decor', price: 0, minLevel: 0, name: T('Bell of the clouds', 'Campana delle nuvole'), tradable: false, color: '#e2b253' },
   // The season path (path.ts): three for each season, in the order of its steps. Models in code, apps/web/src/three/pathShapes.ts.
   { id: 'path_sakura_hat', path: 'sakura', slot: 'head', price: 0, minLevel: 0, name: T('Cherry blossom crown', 'Corona di ciliegio'), tradable: false, color: '#ffb7cf' },
   { id: 'path_sakura_picnic', path: 'sakura', slot: 'decor', price: 0, minLevel: 0, name: T('Hanami picnic', 'Picnic sotto i ciliegi'), tradable: false, color: '#ff9dbb' },
@@ -240,7 +244,7 @@ export const ITEM_BY_ID: ReadonlyMap<string, Item> = new Map(ITEMS.map((i) => [i
 
 /** Items a spirit can put on its wishlist: shop decorations, pets and clothes (one rule for the site and the server). */
 export function isWishable(item: Item | undefined): boolean {
-  return !!item && item.slot !== 'home' && !item.capsule && !item.forgedFrom && !item.album && !item.commission && !item.tokens && !item.path;
+  return !!item && item.slot !== 'home' && !item.capsule && !item.forgedFrom && !item.album && !item.commission && !item.tokens && !item.path && !item.deed;
 }
 
 /**

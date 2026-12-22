@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit -p .",
-    "test": "vitest run test/walk.test.ts test/painted.test.ts test/farDetail.test.ts test/framePace.test.ts",
+    "test": "vitest run test/walk.test.ts test/sky.test.ts test/painted.test.ts test/farDetail.test.ts test/framePace.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {

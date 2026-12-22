@@ -235,6 +235,8 @@ export abstract class EngineGuide extends EnginePath {
         return state.tried?.walk && !this.everFought(a.id) ? {} : null;
       case 'isle':
         return state.tried?.walk && !this.everPlayed(a.id) ? {} : null;
+      case 'sky':
+        return state.tried?.walk && !this.everClimbed(a.id) ? {} : null;
       case 'gestures':
         return state.tried?.walk && !state.tried.gest ? {} : null;
       case 'clan':

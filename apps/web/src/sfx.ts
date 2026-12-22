@@ -436,6 +436,44 @@ export function isleSound(kind: 'toss' | 'splat' | 'tag' | 'found' | 'wrong' | '
   }
 }
 
+/** Over the island: mushrooms, winds, steps that give way, lanterns that light up and the bell on top. */
+export function skySound(kind: 'boing' | 'wind' | 'crack' | 'lantern' | 'fall' | 'bell' | 'roof' | 'start', near = 1): void {
+  if (near < 0.05 || !sfxOn()) return;
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.005;
+  const v = 0.94 + Math.random() * 0.12;
+  switch (kind) {
+    case 'boing':
+      tone(a, 150 * v, t, 0.34, 0.2 * near, 'sine', 620);
+      tone(a, 300 * v, t + 0.03, 0.26, 0.07 * near, 'triangle', 980);
+      return noise(a, t, 0.12, 0.08 * near, 500, 1600);
+    case 'wind':
+      noise(a, t, 1.5, 0.2 * near, 380, 1900);
+      noise(a, t + 0.7, 2.2, 0.13 * near, 1500, 520);
+      return [N.d5, N.g5, N.a5].forEach((f, i) => tone(a, f, t + 0.15 + i * 0.13, 0.7, 0.05 * near, 'sine'));
+    case 'crack':
+      noise(a, t, 0.07, 0.2 * near, 2600 * v, 900);
+      noise(a, t + 0.11, 0.05, 0.14 * near, 3100 * v, 1200);
+      return tone(a, 150 * v, t, 0.1, 0.09 * near, 'triangle', 90);
+    case 'lantern':
+      noise(a, t, 0.22, 0.09 * near, 900, 3000);
+      return [N.g5, N.d6].forEach((f, i) => tone(a, f, t + 0.05 + i * 0.09, 0.6, 0.12 * near));
+    case 'fall':
+      tone(a, 520, t, 0.42, 0.1 * near, 'sine', 170);
+      return noise(a, t + 0.3, 0.3, 0.08 * near, 1800, 500);
+    case 'roof':
+      tone(a, 230 * v, t, 0.14, 0.16 * near, 'sine', 120);
+      return noise(a, t, 0.16, 0.13 * near, 2200, 700);
+    case 'start':
+      return [N.d5, N.a5].forEach((f, i) => tone(a, f, t + i * 0.1, 0.35, 0.1 * near));
+    case 'bell':
+      // A big bronze bell: a low note, its uneven partials, and a slow beat between two close ones.
+      noise(a, t, 0.05, 0.12 * near, 700, 300);
+      return ([[1, 0.26, 4.2], [1.006, 0.13, 4.2], [2.02, 0.13, 3], [2.74, 0.08, 2.2], [3.76, 0.05, 1.5], [5.4, 0.025, 0.9]] as const).forEach(([k, g, d]) => tone(a, 196 * k, t, d, g * near, 'sine'));
+  }
+}
+
 /** Company on foot: the decorations played, a high five, a friend who arrives. */
 export function togetherSound(kind: 'taiko' | 'chime' | 'feed' | 'splash' | 'coin' | 'miss' | 'clap' | 'friend' | 'throw' | 'sit', near = 1, n = 0): void {
   if (near < 0.05 || !sfxOn()) return;

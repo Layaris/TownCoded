@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RULES, landOf, type LapGhost, type Gate, type StrollGear, type Usable, type WorldSnapshot } from '@towncoded/shared';
+import { RULES, landOf, polar, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
 import { FAIR_Z, MEMORY_STONE, RINGS, WORK_PLACES, plotToWorld, ringSpot, treeSpots, workPlace } from './layout';
 import type { Walk } from './walkers';
 import { restDoors, usableDoors, type Seat } from './places';
@@ -11,7 +11,7 @@ export interface Solid {
   x: number;
   z: number;
   r: number;
-  /** Height, for the camera: it never ends up inside a roof. Low things leave it out. */
+  /** Height, for the camera (it never ends up inside a roof) and for who falls from the sky. Low things leave it out. */
   h?: number;
 }
 
@@ -172,13 +172,54 @@ export interface Body extends Walk {
   slow?: number;
   /** The second jump is spent until it touches the ground. */
   spent?: boolean;
+  /** What it stands on, when it is not the island. */
+  on?: Floor | null;
+  /** The wind that carries it, and how far along (0 to 1). */
+  wind?: { way: Wind; k: number } | null;
+  /** Seconds before a wind can take it again. */
+  calm?: number;
+  /** Seconds left to jump after walking off an edge, and seconds a jump pressed too early still counts. */
+  late?: number;
+  early?: number;
 }
+
+/** Something to stand on above the island: held from above, crossed from below. */
+export interface Floor {
+  id: number;
+  x: number;
+  /** Height of its top. */
+  y: number;
+  z: number;
+  r: number;
+  /** How far it moved since the slice before: who stands on it goes along. */
+  dx?: number;
+  dz?: number;
+  /** Throws up who touches it, higher with the jump key held (tiles). */
+  spring?: { readonly up: number; readonly held: number };
+  /** Grows from the ground: walking into it is enough. */
+  low?: boolean;
+  /** Sunk: nobody stands on it. */
+  gone?: boolean;
+}
+/** What the sky of the island does to who walks. Left out in the run, in duels and in the games, where everyone is equal. */
+export interface Sky {
+  floors: Floor[];
+  winds: Wind[];
+}
+export type StepEvent = 'jump' | 'land' | 'lost' | 'spring' | 'wind' | 'roof' | null;
+/** How far past the edge a foot still holds. */
+const EDGE = 0.14;
+const over = (f: Floor, b: { x: number; z: number }) => !f.gone && Math.hypot(b.x - f.x, b.z - f.z) < f.r + EDGE;
 
 const STILL = { x: 0, z: 0 };
 const PLAIN: StrollGear = { speed: 1, jump: 1, air: 0, glide: 0 };
 /** How long the twirl of a second jump lasts, and how fast the cloud climbs back when called during a fall. */
 const FLAP = 0.4;
 const CLIMB = 9;
+/** Height of what has none written: too low to matter for the camera. */
+const LOW = 1.6;
+/** A jump a little too late or too early still counts, over the platforms (seconds). */
+const GRACE = 0.11;
 
 /** Starts a slide where the human pushes, or straight ahead. False while in the air or still resting from the last one. */
 export function startSlide(b: Body, wish: { x: number; z: number }): boolean {
@@ -196,8 +237,14 @@ export function shove(b: Body, [x, z, up]: readonly [number, number, number], se
 }
 
 /** One step of walking. Pure but for the body: the scene calls it with short, even slices of time. */
-export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, solids: Solid[], land: (x: number, z: number) => boolean, dt: number, gear = PLAIN): 'jump' | 'land' | 'lost' | null {
-  let event: 'jump' | 'land' | 'lost' | null = null;
+export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, solids: Solid[], land: (x: number, z: number) => boolean, dt: number, gear = PLAIN, sky?: Sky): StepEvent {
+  let event: StepEvent = null;
+  if (!sky) {
+    // A run or a duel begins: whatever held it up is not there any more.
+    if (b.on) b.grounded = false;
+    b.wind = b.on = null;
+  } else if (b.wind) return drift(b, b.wind, jump, dt);
+  if (!b.grounded) b.on = null;
   const hurt = (b.hurt ?? 0) > 0;
   b.hurt = Math.max(0, (b.hurt ?? 0) - dt);
   if (hurt) [wish, jump] = [STILL, false];
@@ -216,10 +263,11 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
     b.vx += (wish.x * pace - b.vx) * grip;
     b.vz += (wish.z * pace - b.vz) * grip;
   }
-  b.x += b.vx * dt;
-  b.z += b.vz * dt;
+  b.x += b.vx * dt + (b.on?.dx ?? 0);
+  b.z += b.vz * dt + (b.on?.dz ?? 0);
   if (b.y > -0.5)
     for (const s of solids) {
+      if (sky && b.y >= (s.h ?? LOW)) continue;
       const dx = b.x - s.x, dz = b.z - s.z;
       const d = Math.hypot(dx, dz), gap = s.r + RADIUS;
       if (d >= gap) continue;
@@ -229,25 +277,38 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
       b.z = k ? s.z + dz * k : s.z;
     }
   // Crouched (or at the end of the cloud's range), the spirit holds on to the edge: it slides along it or stops, but never steps off.
-  if ((b.crouch || b.cloud) && !hurt && b.grounded && !land(b.x, b.z) && land(from.x, from.z)) {
-    if (land(b.x, from.z)) [b.z, b.vz] = [from.z, 0];
-    else if (land(from.x, b.z)) [b.x, b.vx] = [from.x, 0];
+  const { on } = b;
+  const holds = on ? (x: number, z: number) => over(on, { x, z }) : land;
+  if ((b.crouch || b.cloud) && !hurt && b.grounded && !holds(b.x, b.z) && holds(from.x, from.z)) {
+    if (holds(b.x, from.z)) [b.z, b.vz] = [from.z, 0];
+    else if (holds(from.x, b.z)) [b.x, b.vx] = [from.x, 0];
     else [b.x, b.z, b.vx, b.vz] = [from.x, from.z, 0, 0];
   }
-  if (jump && b.grounded) {
+  b.late = Math.max(0, (b.late ?? 0) - dt);
+  b.early = Math.max(0, (b.early ?? 0) - dt);
+  b.calm = Math.max(0, (b.calm ?? 0) - dt);
+  if ((jump || b.early > 0) && (b.grounded || (jump && b.late > 0))) {
     b.vy = JUMP * gear.jump;
     b.grounded = false;
+    b.on = null;
+    b.late = b.early = 0;
     event = 'jump';
   } else if (jump && gear.air && !b.spent) {
     b.vy = JUMP * gear.jump * gear.air;
     b.spent = true;
     b.flap = FLAP;
     event = 'jump';
-  }
+  } else if (jump && sky) b.early = GRACE;
   b.flap = Math.max(0, (b.flap ?? 0) - dt);
   b.glide = false;
   const ground = land(b.x, b.z);
-  if (b.grounded && !ground) b.grounded = false;
+  if (b.on) {
+    if (over(b.on, b)) b.y = b.on.y;
+    else [b.on, b.grounded, b.vy, b.late] = [null, false, 0, b.on.gone ? 0 : GRACE];
+  } else if (b.grounded && !ground) {
+    b.grounded = false;
+    if (sky) b.late = GRACE;
+  }
   if (b.cloud && b.y < -0.05) {
     // Called during a fall: the cloud picks the spirit up.
     b.vy = 0;
@@ -259,17 +320,72 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
     b.glide = gear.glide > 0 && !!b.lift && b.vy < 0;
     if (b.glide) b.vy = Math.max(b.vy, -gear.glide);
     b.y += b.vy * dt;
-    if (ground && before >= -0.05 && b.y <= 0) {
+    const floor = sky && b.vy <= 0 ? highest(sky.floors.filter((f) => before >= f.y - 0.06 && b.y <= f.y && over(f, b))) : null;
+    const roof = sky && !floor && b.vy <= 0 && solids.find((s) => s.h && before >= s.h && b.y < s.h && Math.hypot(b.x - s.x, b.z - s.z) < s.r + RADIUS);
+    if (floor) {
+      b.y = floor.y;
+      if (floor.spring) event = throwUp(b, floor.spring);
+      else [b.vy, b.grounded, b.on, event] = [0, true, floor, 'land'];
+    } else if (roof) {
+      // Nobody stands on a roof: it bounces off, away from the middle.
+      const a = Math.atan2(b.x - roof.x, b.z - roof.z);
+      b.y = roof.h!;
+      Object.assign(b, { vy: 4.2, vx: Math.sin(a) * 4.6, vz: Math.cos(a) * 4.6, hurt: 0.4 });
+      event = 'roof';
+    } else if (ground && before >= -0.05 && b.y <= 0) {
       b.y = 0;
       b.vy = 0;
       b.grounded = true;
       event = 'land';
     } else if (b.y < ABYSS) event = 'lost';
   }
+  if (sky && b.y > -0.05) {
+    const cap = sky.floors.find((f) => f.low && b.y < f.y && Math.hypot(b.x - f.x, b.z - f.z) < f.r + 0.1);
+    if (cap && b.crouch) {
+      // On tiptoe around the mushroom.
+      const d = Math.hypot(b.x - cap.x, b.z - cap.z) || 1;
+      [b.x, b.z] = [cap.x + ((b.x - cap.x) / d) * (cap.r + 0.1), cap.z + ((b.z - cap.z) / d) * (cap.r + 0.1)];
+    } else if (cap && b.vy <= 0) event = throwUp(b, cap.spring!);
+    const way = !b.crouch && !b.calm && !hurt && b.y < 2 ? sky.winds.find((w) => nearMouth(w, b)) : null;
+    if (way) {
+      Object.assign(b, { wind: { way, k: 0 }, on: null, grounded: false, slide: 0, vy: 0 });
+      return 'wind';
+    }
+  }
   if (b.grounded) b.spent = false;
   b.speed = Math.hypot(b.vx, b.vz);
   if (b.speed > 0.4 && !hurt) b.yaw = turn(b.yaw, Math.atan2(b.vx, b.vz), Math.min(1, dt * 12));
   return event;
+}
+
+const highest = (floors: Floor[]) => floors.reduce<Floor | null>((best, f) => (!best || f.y > best.y ? f : best), null);
+function throwUp(b: Body, { up, held }: { up: number; held: number }): 'spring' {
+  Object.assign(b, { vy: Math.sqrt(2 * GRAVITY * (b.lift ? held : up)), grounded: false, on: null, spent: false, early: 0, late: 0, slide: 0 });
+  return 'spring';
+}
+const nearMouth = (w: Wind, b: { x: number; z: number }) => {
+  const at = polar(w.from, w.r);
+  return Math.hypot(b.x - at.x, b.z - at.z) < RULES.sky.wind.r;
+};
+
+/** Carried by the wind: along its way to the other side, or until the human jumps off. */
+function drift(b: Body, wind: { way: Wind; k: number }, jump: boolean, dt: number): StepEvent {
+  wind.k = Math.min(1, wind.k + (dt * 1000) / RULES.sky.wind.ms);
+  const to = windPoint(wind.way, wind.k);
+  const pull = Math.min(1, dt * 9);
+  const [x, z] = [b.x, b.z];
+  b.x += (to.x - b.x) * pull;
+  b.y += (to.y - b.y) * pull;
+  b.z += (to.z - b.z) * pull;
+  [b.vx, b.vz] = [(b.x - x) / dt, (b.z - z) / dt];
+  b.speed = Math.hypot(b.vx, b.vz);
+  b.yaw = turn(b.yaw, Math.atan2(b.vx, b.vz), Math.min(1, dt * 6));
+  b.flap = 0;
+  b.glide = false;
+  if (!jump && wind.k < 1) return null;
+  const slow = Math.min(1, RULES.stroll.speed / Math.max(0.1, b.speed));
+  Object.assign(b, { wind: null, calm: 1.5, vx: b.vx * slow, vz: b.vz * slow, vy: jump ? JUMP : 0 });
+  return jump ? 'jump' : null;
 }
 
 /** How far back the camera can stand before a house or a stall gets between it and the spirit. */

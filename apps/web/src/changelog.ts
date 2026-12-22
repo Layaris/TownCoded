@@ -15,6 +15,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-cielo',
+    date: '2026-12-22',
+    en: {
+      title: 'A path in the sky',
+      items: [
+        'While you walk, look for the rock with two red poles near the great tree: platforms climb around it up to a bell above the clouds. A new course every week.',
+        `Medals pay island tokens, up to ${RULES.sky.tokens.finish + RULES.sky.tokens.silver + RULES.sky.tokens.gold} a week, and the first time you ring the bell a trophy for your garden is yours.`,
+        'Spotted mushrooms throw you up, and the whirls of wind carry you over the roofs to the other side of the island.',
+        'Wind sandals leave petals behind you, Thunder geta small flames, and everybody leaves footprints in the snow.',
+      ],
+    },
+    it: {
+      title: 'Un sentiero nel cielo',
+      items: [
+        'Mentre cammini cerca la roccia con due pali rossi vicino al grande albero: le piattaforme gli salgono intorno fino a una campana sopra le nuvole. Ogni settimana il percorso è nuovo.',
+        `Le medaglie valgono gettoni dell’isola, fino a ${RULES.sky.tokens.finish + RULES.sky.tokens.silver + RULES.sky.tokens.gold} a settimana, e la prima volta che suoni la campana vinci un trofeo per il giardino.`,
+        'I funghi a pois ti lanciano in alto e i vortici di vento ti portano sopra i tetti fino all’altro lato dell’isola.',
+        'I Sandali del vento lasciano petali dietro di te, le Geta del tuono piccole fiamme, e nella neve tutti lasciano impronte.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-compagnia',
     date: '2026-12-22',
     en: {

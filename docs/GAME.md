@@ -255,6 +255,9 @@ ends, every spirit that dealt damage gets 25 Ki.
 - **Shoes and feathers**: sold in the shop's "Walking" tab, they make walking faster and jumps higher. The Tengu feather is
   only found (work, fishing, garden; very rare, once per spirit). The Tengu fan jumps again in mid-air, the paper
   umbrella glides, the flying cloud (only found, even rarer; F to ride) also goes past the edge. They never help in the lantern run. Numbers in `RULES.stroll`.
+- **Path in the sky**: twenty platforms up to a bell above the clouds, a new course each week on every island. Four lanterns keep the way
+  back after a fall. Finish, silver and gold pay island tokens once a week; the first bell ever gives a trophy. Shoes and feathers do not help there.
+- **Mushrooms and winds**: they throw up and carry over the roofs. Off in the lantern run, duels and games. Numbers in `RULES.sky`.
 - **Lantern run**: ten gates, a new course each day on every island, ghosts of the best three runs. It gives no Ki: the
   fastest of the day carries a lantern next to the name. Numbers in `RULES.stroll`.
 - **Island games** (on foot, two players are enough, one game at a time per island): **tag** (least time with it wins), **hide and

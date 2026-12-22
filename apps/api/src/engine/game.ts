@@ -2726,7 +2726,7 @@ export class EngineGame extends EngineVillage {
       // This month's limited drop (numbered copies; past drops live on in the market only).
       drop: this.monthKey(),
       items: ITEMS.filter(
-        (i) => !i.capsule && !i.forgedFrom && !i.album && !i.commission && (!(i.found || i.tokens || i.path) || owned.has(i.id)) && isReleased(i.expansion, this.now()) && (!i.drop || i.drop === this.monthKey()),
+        (i) => !i.capsule && !i.forgedFrom && !i.album && !i.commission && !i.deed && (!(i.found || i.tokens || i.path) || owned.has(i.id)) && isReleased(i.expansion, this.now()) && (!i.drop || i.drop === this.monthKey()),
       ).map((i) => {
         const blocked = this.purchaseBlock(a, i.id, level, plot, owned);
         const sold = i.supply ? this.soldCount(i.id) : null;
@@ -2800,6 +2800,7 @@ export class EngineGame extends EngineVillage {
     if (item.album) return 'album_only';
     if (item.found) return 'found_only';
     if (item.tokens) return 'tokens_only';
+    if (item.deed) return 'climb_only';
     if (item.path) return 'path_only';
     if (item.festival && !festivalAt(this.now())) return 'festival_only';
     if (level < item.minLevel) return `rank_${RANKS[item.minLevel]!.id}_required`;
@@ -9066,6 +9067,7 @@ export class EngineGame extends EngineVillage {
         // game_totals), and the boosts' daily counters a week like game_daily: neither table grew a cleanup before.
         this.run(`DELETE FROM bj_tables WHERE status IN ('done', 'declined', 'expired', 'cancelled') AND done_at < ?`, now - 30 * 86_400_000);
         this.run(`DELETE FROM laps WHERE day < ?`, dayKey(now - RULES.stroll.keepDays * 86_400_000, this.tz));
+        this.run(`DELETE FROM climbs WHERE week < ?`, weekNumber(now, this.tz) - RULES.sky.keepWeeks);
         this.run(`DELETE FROM fights WHERE week < ?`, weekNumber(now, this.tz) - RULES.fight.keepWeeks);
         this.run(`DELETE FROM boosts WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));
         // Finished one-to-one challenges go after a month too (owner's yes, 2026-12-08): the gamblers' board keeps its

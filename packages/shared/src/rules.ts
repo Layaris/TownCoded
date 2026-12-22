@@ -26,6 +26,30 @@ export const RULES = {
     },
   },
   /**
+   * The sky over the island, for who walks: mushrooms that throw up, winds that carry around, and the sky course, a new
+   * climb every week. Distances in tiles, `up` in tiles of height, speeds in tiles a second, times in milliseconds.
+   */
+  sky: {
+    springs: 4,
+    /** How high a mushroom throws, and how high with the jump key held. */
+    spring: { r: 0.85, top: 0.78, up: 3.2, held: 5.6 },
+    winds: 2,
+    /** A wind takes who steps into it and carries it over the roofs to the other side of the island. */
+    wind: { r: 1.15, high: 12.4, reach: 18, ms: 5600 },
+    /** The course: platforms of the climb and the lanterns that give the way back. A fall of `drop` tiles brings back to the last lantern. */
+    steps: 20, lanterns: [4, 8, 12, 16] as readonly number[], drop: 3.2,
+    /** Off the first step for this many tiles, on the grass, the climb is over. */
+    leave: 7,
+    /** Platforms that slide in and out, and those that sink a moment after being touched. */
+    swing: { far: 1.1, ms: 4600 }, crumble: { holdMs: 850, sinkMs: 500, backMs: 2600 },
+    /** Height given by the springs of the course. */
+    lift: { up: 3.9, held: 4.9 },
+    minMs: 10_000, maxMs: 480_000, sampleMs: 400, board: 10, keepWeeks: 6,
+    /** Times for the medals, and the tokens of each one, once a week (inside the daily cap of the games). */
+    silverMs: 70_000, goldMs: 40_000,
+    tokens: { finish: 3, silver: 3, gold: 4 },
+  },
+  /**
    * Duels between two walking spirits (no Ki, no gear: everyone fights with the same numbers). Times in milliseconds,
    * distances in tiles, `push` and `lift` in tiles a second. Falling off the island loses the round at once.
    */
