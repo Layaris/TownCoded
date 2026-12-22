@@ -4,10 +4,10 @@
  */
 import { RULES } from './rules.js';
 
-export type Slot = 'outfit' | 'head' | 'accessory' | 'aura' | 'trail' | 'shoes' | 'charm' | 'home' | 'decor' | 'pet';
+export type Slot = 'outfit' | 'head' | 'accessory' | 'aura' | 'trail' | 'shoes' | 'charm' | 'gadget' | 'mount' | 'home' | 'decor' | 'pet';
 
 /** What the spirit wears (bought once, never traded): clothes, a hand item, a glow, a trail, and shoes and a charm for walking. */
-export const WEARABLE_SLOTS = ['outfit', 'head', 'accessory', 'aura', 'trail', 'shoes', 'charm'] as const;
+export const WEARABLE_SLOTS = ['outfit', 'head', 'accessory', 'aura', 'trail', 'shoes', 'charm', 'gadget', 'mount'] as const;
 export type WearSlot = (typeof WEARABLE_SLOTS)[number];
 export const isWearSlot = (slot: string): slot is WearSlot => (WEARABLE_SLOTS as readonly string[]).includes(slot);
 
@@ -83,11 +83,14 @@ const BASE_ITEMS: readonly Item[] = [
   { id: 'aura_crimson', slot: 'aura', price: 2500, minLevel: 5, name: T('Crimson surge aura', 'Aura cremisi del risveglio'), tradable: false, color: '#ff3b3b' },
   { id: 'aura_azure', slot: 'aura', price: 6000, minLevel: 7, name: T('Azure spirit aura', 'Aura dello spirito azzurro'), tradable: false, color: '#3fb8ff' },
   { id: 'aura_sovereign', slot: 'aura', price: 12000, minLevel: 9, name: T('Sovereign will aura', 'Aura della volontà sovrana'), tradable: false, color: '#b5179e' },
-  // For walking on the island (numbers in RULES.stroll.gear). One pair of shoes and one charm at a time.
+  // For walking on the island (numbers in RULES.stroll.gear). One of each slot at a time: shoes, a charm, a gadget, a mount.
   { id: 'waraji_wind', slot: 'shoes', price: 1500, minLevel: 3, name: T('Wind sandals', 'Sandali del vento'), tradable: false, color: '#8fd3c8' },
   { id: 'geta_thunder', slot: 'shoes', price: 6000, minLevel: 6, name: T('Thunder geta', 'Geta del tuono'), tradable: false, color: '#ffd166' },
   { id: 'charm_crane', slot: 'charm', price: 4000, minLevel: 5, name: T('Crane feather', 'Piuma di gru'), tradable: false, color: '#f7f3ea' },
   { id: 'charm_tengu', slot: 'charm', price: 0, minLevel: 0, found: true, name: T('Tengu feather', 'Piuma di tengu'), tradable: false, color: '#c1272d' },
+  { id: 'umbrella_paper', slot: 'gadget', price: 5000, minLevel: 5, name: T('Paper umbrella', 'Ombrello di carta'), tradable: false, color: '#d9483b' },
+  { id: 'fan_tengu', slot: 'gadget', price: 8000, minLevel: 6, name: T('Tengu fan', 'Ventaglio del tengu'), tradable: false, color: '#3f8f5b' },
+  { id: 'cloud_nimbus', slot: 'mount', price: 0, minLevel: 0, found: true, name: T('Flying cloud', 'Nuvola volante'), tradable: false, color: '#fff1c9' },
   { id: 'trail_leaves', slot: 'trail', price: 200, minLevel: 0, name: T('Autumn leaf trail', 'Scia di foglie d’autunno'), tradable: false, color: '#e76f51' },
   { id: 'trail_sparkles', slot: 'trail', price: 500, minLevel: 1, name: T('Sparkle trail', 'Scia di scintille'), tradable: false, color: '#fff3b0' },
   { id: 'trail_ink', slot: 'trail', price: 1200, minLevel: 3, name: T('Sumi ink trail', 'Scia d’inchiostro sumi'), tradable: false, color: '#2b2d42' },

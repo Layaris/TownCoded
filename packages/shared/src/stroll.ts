@@ -31,12 +31,24 @@ export interface LapView {
   ghosts: LapGhost[];
 }
 
-/** How much faster and higher a spirit goes with what it wears: factors for the speed and for the take-off. */
-export function strollGear(worn: { shoes?: string | null; charm?: string | null }): { speed: number; jump: number } {
-  const gear = [worn.shoes, worn.charm].map((id) => (id ? RULES.stroll.gear[id] : undefined));
-  const sum = (key: 'speed' | 'jump') => gear.reduce((n, g) => n + (g?.[key] ?? 0), 1);
-  // The height of a jump grows with the square of the take-off.
-  return { speed: sum('speed'), jump: Math.sqrt(sum('jump')) };
+/** What a spirit can do with what it wears: factors for speed and take-off, second jump (0 = none), fastest fall when gliding (0 = no glide). */
+export interface StrollGear {
+  speed: number;
+  jump: number;
+  air: number;
+  glide: number;
+}
+export function strollGear(worn: { shoes?: string | null; charm?: string | null; gadget?: string | null; mount?: string | null }, riding = false): StrollGear {
+  const of = (id?: string | null) => (id ? RULES.stroll.gear[id] : undefined) ?? {};
+  const gadget = of(worn.gadget);
+  return {
+    // On the cloud the feet do not touch the ground: its speed counts, not the shoes.
+    speed: 1 + (of(riding ? worn.mount : worn.shoes).speed ?? 0),
+    // The height of a jump grows with the square of the take-off.
+    jump: Math.sqrt(1 + (of(worn.charm).jump ?? 0)),
+    air: riding ? 0 : Math.sqrt(gadget.air ?? 0),
+    glide: riding ? 0 : gadget.glide ?? 0,
+  };
 }
 
 const at = (deg: number, r: number) => ({ x: Math.cos((deg * Math.PI) / 180) * r, z: Math.sin((deg * Math.PI) / 180) * r });
@@ -108,15 +120,16 @@ export function validLap(gates: Gate[], ms: unknown, trace: unknown): trace is n
   return next === gates.length;
 }
 
-/** x, z, height and heading, in hundredths; a last number when the spirit is crouched (1) or sliding (2). */
-export type StrollStep = [number, number, number, number, (1 | 2)?];
+/** x, z, height and heading, in hundredths; a last number (STROLL_MOVE) when the spirit does something special. */
+export const STROLL_MOVE = { crouch: 1, slide: 2, cloud: 3, glide: 4, flap: 5 } as const;
+export type StrollStep = [number, number, number, number, number?];
 
 /** One position sent by a walking page. Null when it is not one. */
 export function readStep(message: unknown): StrollStep | null {
   if (typeof message !== 'string' || message.length > 40) return null;
   try {
     const p = JSON.parse(message) as unknown;
-    if (!Array.isArray(p) || p.length < 4 || p.length > 5 || (p.length === 5 && p[4] !== 1 && p[4] !== 2) || !p.every((n) => Number.isInteger(n) && Math.abs(n) <= 6000)) return null;
+    if (!Array.isArray(p) || p.length < 4 || p.length > 5 || (p.length === 5 && (p[4] < 1 || p[4] > 5)) || !p.every((n) => Number.isInteger(n) && Math.abs(n) <= 6000)) return null;
     return p as StrollStep;
   } catch {
     return null;

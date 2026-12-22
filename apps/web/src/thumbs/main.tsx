@@ -10,7 +10,7 @@ import { Character } from '../three/Character';
 import { Plot } from '../three/Island';
 import { PreviewLighting } from '../three/PreviewLighting';
 import { Vox } from '../three/Vox';
-import { Charm, Shoe } from '../three/StrollGear';
+import { Charm, Cloud, Fan, Shoe, Umbrella } from '../three/StrollGear';
 import { accessoryParts, decorParts, petParts } from '../three/models';
 import { graphicAsset } from '../three/graphics';
 import { plotPlacement } from '../three/layout';
@@ -53,6 +53,9 @@ function Item() {
     const url = graphicAsset(`accessori/${id}`);
     return url ? <Model url={url} /> : <Vox model={`acc:${id}`} parts={() => accessoryParts(id)} />;
   }
+  if (id === 'fan_tengu') return <Fan />;
+  if (id === 'umbrella_paper') return <group rotation={[0.35, 0, -0.35]}><Umbrella /></group>;
+  if (slot === 'mount') return <group rotation={[0, 0.9, 0]}><Cloud id={id} /></group>;
   if (slot === 'charm') return <Charm id={id} position={[0, 0, 0]} />;
   if (slot === 'shoes')
     return (

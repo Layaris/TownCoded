@@ -126,3 +126,38 @@ it('a slide goes fast for a moment, then has to rest', () => {
   go(1.5);
   expect(startSlide(b, { x: 1, z: 0 })).toBe(true);
 });
+
+const fresh = (): Body => ({ x: 0, y: 0, z: 0, yaw: 0, speed: 0, vx: 0, vy: 0, vz: 0, grounded: true, local: true, seen: 0 });
+const still = { x: 0, z: 0 };
+
+it('the fan jumps once more in the air, the umbrella falls slowly', () => {
+  const flight = (gear: { speed: number; jump: number; air: number; glide: number }, lift: boolean) => {
+    const b = { ...fresh(), lift };
+    let top = 0, steps = 0;
+    advance(b, still, true, [], () => true, 1 / 90, gear);
+    while (!b.grounded && steps++ < 2000) {
+      // Pressing jump again and again: only one more counts.
+      advance(b, still, steps % 20 === 0, [], () => true, 1 / 90, gear);
+      top = Math.max(top, b.y);
+    }
+    return { top, steps, b };
+  };
+  const plain = flight({ speed: 1, jump: 1, air: 0, glide: 0 }, true);
+  const fan = flight({ speed: 1, jump: 1, air: 0.9, glide: 0 }, true);
+  expect(fan.top).toBeGreaterThan(plain.top * 1.4);
+  expect(fan.top).toBeLessThan(plain.top * 2);
+  expect(fan.b.spent).toBe(false);
+  expect(flight({ speed: 1, jump: 1, air: 0, glide: 1.7 }, true).steps).toBeGreaterThan(plain.steps * 1.3);
+  expect(flight({ speed: 1, jump: 1, air: 0, glide: 1.7 }, false).steps).toBe(plain.steps);
+});
+
+it('the cloud stops at the end of its range and picks up a falling spirit', () => {
+  const sky = (x: number, z: number) => Math.hypot(x, z) < 20;
+  const b = { ...fresh(), cloud: true };
+  for (let i = 0; i < 90 * 8; i++) advance(b, { x: 1, z: 0.2 }, false, [], sky, 1 / 90);
+  expect(b.grounded && sky(b.x, b.z)).toBe(true);
+  Object.assign(b, { x: 18, z: 0, y: -8, vy: -9, vx: 0, vz: 0, grounded: false });
+  for (let i = 0; i < 180; i++) advance(b, still, false, [], sky, 1 / 90);
+  expect(b.y).toBe(0);
+  expect(b.grounded).toBe(true);
+});

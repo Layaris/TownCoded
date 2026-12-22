@@ -14,9 +14,16 @@ export const RULES = {
     /** Slide: a dash that starts at `speed` times the walk and fades, once every `cooldown` seconds. Not in the lantern run. */
     slide: { speed: 2.4, seconds: 0.55, cooldown: 3 },
     /** Shoes and charms: share added to the speed and to the height of a jump. In the lantern run everyone is equal. */
-    gear: { waraji_wind: { speed: 0.15 }, geta_thunder: { speed: 0.3 }, charm_crane: { jump: 0.4 }, charm_tengu: { jump: 1 } } as Record<string, { speed?: number; jump?: number }>,
-    /** The tengu feather, like the amulet: per long session, cast and harvest (luckier moments and perks count). */
-    findChance: { work: 0.001, fish: 0.002, garden: 0.003 },
+    gear: { waraji_wind: { speed: 0.15 }, geta_thunder: { speed: 0.3 }, charm_crane: { jump: 0.4 }, charm_tengu: { jump: 1 },
+      // air: height of a second jump, as a share of the first; glide: fastest fall (tiles a second) while the jump key is held.
+      fan_tengu: { air: 0.8 }, umbrella_paper: { glide: 1.7 }, cloud_nimbus: { speed: 0.5 } } as Record<string, { speed?: number; jump?: number; air?: number; glide?: number }>,
+    /** How far past the shore the flying cloud can go, in tiles. */
+    cloudReach: 7,
+    /** Never sold, like the amulet: per long session, cast and harvest (luckier moments and perks count). */
+    findChance: {
+      charm_tengu: { work: 0.001, fish: 0.002, garden: 0.003 },
+      cloud_nimbus: { work: 0.0003, fish: 0.0006, garden: 0.0009 },
+    },
   },
   /** Ki earned per counted minute of work, before the season multiplier. */
   kiPerMinute: 1,
