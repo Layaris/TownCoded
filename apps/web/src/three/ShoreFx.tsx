@@ -10,7 +10,8 @@ import { sign } from './TogetherFx';
 import { dot, ease, flatRing, paint, useOwn, type Vec } from './fightShapes';
 import { isleMaterial } from './isleShapes';
 import { SHOWN, hands, lines, onShore, useShore, type Line } from './shore';
-import { chestModel, fishModel, floatModel, heldSize, moundModel, spadeModel, stallModel } from './shoreShapes';
+import { fishModel, floatModel, heldSize, stallModel } from './shoreShapes';
+import { Treasure, readyTreasure } from './Treasure';
 import { useReducedMotion } from './useReducedMotion';
 import { V, glowTexture } from './voxel';
 import { stallSpot } from './walkGround';
@@ -281,15 +282,15 @@ function Shine({ at, color, size }: { at: Vec; color: string; size: number }) {
 // Holes and the chest
 
 function Dug({ hole }: { hole: Hole }) {
-  const mound = useRef<THREE.Mesh>(null);
-  const spade = useRef<THREE.Mesh>(null);
+  const mound = useRef<THREE.Group>(null);
+  const spade = useRef<THREE.Group>(null);
   const clods = useRef<THREE.Group>(null);
   const chest = useRef<THREE.Group>(null);
-  const lid = useRef<THREE.Mesh>(null);
+  const lid = useRef<THREE.Group>(null);
   const coins = useRef<THREE.Group>(null);
   const glow = useRef<THREE.Sprite>(null);
   const m = useOwn(() => ({ earth: new THREE.MeshStandardMaterial({ color: '#7d5439', roughness: 1 }), coin: new THREE.MeshStandardMaterial({ color: '#ffd15c', emissive: '#c98a1c', emissiveIntensity: 0.6, roughness: 0.35 }) }));
-  const parts = hole.chest ? chestModel() : null;
+  useEffect(readyTreasure, []);
   useFrame(() => {
     const t = seconds() - hole.born;
     const w = walkers.get(hole.handle);
@@ -334,14 +335,14 @@ function Dug({ hole }: { hole: Hole }) {
   const ry = w ? Math.atan2(w.x - hole.x, w.z - hole.z) : 0;
   return (
     <>
-      <mesh ref={spade} geometry={spadeModel()} material={isleMaterial()} dispose={null} raycast={none} />
+      <group ref={spade}><Treasure piece="spade" /></group>
       <group position={[hole.x, 0, hole.z]}>
-        <mesh ref={mound} geometry={moundModel()} material={isleMaterial()} dispose={null} raycast={none} receiveShadow />
+        <group ref={mound}><Treasure piece="hole" /></group>
         <group ref={clods}>{Array.from({ length: 12 }, (_, i) => <mesh key={i} geometry={dot} material={m.earth} raycast={none} />)}</group>
-        {parts && (
+        {hole.chest && (
           <group ref={chest} rotation-y={ry}>
-            <mesh geometry={parts.low} material={isleMaterial()} dispose={null} raycast={none} castShadow />
-            <mesh ref={lid} geometry={parts.lid} material={isleMaterial()} dispose={null} raycast={none} position={[0, 0.37, -0.25]} castShadow />
+            <Treasure piece="chest" />
+            <group ref={lid} position={[0, 0.37, -0.25]}><Treasure piece="chest_lid" /></group>
             <group ref={coins}>{Array.from({ length: 10 }, (_, i) => <mesh key={i} geometry={coin} material={m.coin} raycast={none} />)}</group>
             <sprite ref={glow} position={[0, 0.6, 0]} scale={2.6} raycast={none}>
               <spriteMaterial map={glowTexture()} color="#ffd56a" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />

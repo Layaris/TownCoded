@@ -189,20 +189,17 @@ const names = new Set([
   'attivita/namazu',
   'attivita/yamame',
   'attivita/sky_turtle',
-  'attivita/daikon',
-  'attivita/cabbage',
-  'attivita/tomato',
   'album/ebi',
   'album/sawagani',
   'album/carp',
   'album/koi',
   'album/dragon_koi',
-  'album/cucumber',
-  'album/eggplant',
-  'album/sweet_potato',
-  'album/corn',
-  'album/strawberry',
   'extra/ofuda',
+  // The treasure of the day.
+  'tesoro/chest',
+  'tesoro/chest_lid',
+  'tesoro/hole',
+  'tesoro/spade',
 ]);
 // Static assets are cached as immutable, so revised geometry gets a new URL.
 const revisedGraphics: Readonly<Record<string, string | undefined>> = {

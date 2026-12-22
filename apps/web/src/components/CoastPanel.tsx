@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { RELICS, ALBUM_BY_ID, CROPS, FISH, HYBRIDS, RULES, cultivar, type CoastView, type Recipe } from '@towncoded/shared';
 import { ApiError } from '../api';
 import { duration, useLang } from '../i18n';
-import { graphicsAssets } from '../three/graphics';
+import { albumPicture } from '../albumPictures';
 import './coast.css';
 
-const art = (id: string) => `${graphicsAssets}/immagini-album/${id}.png`;
+const art = albumPicture;
 export function measures(grams: number, mm: number, lang: string) {
   const number = (n: number) => n.toLocaleString(lang, { maximumFractionDigits: 2 });
   return `${grams < 1000 ? grams + ' g' : number(grams / 1000) + ' kg'} · ${number(mm / 10)} cm`;

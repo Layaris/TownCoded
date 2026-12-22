@@ -1,3 +1,4 @@
+import { albumPicture } from '../albumPictures';
 import { FairPanel } from './FairPanel';
 import { VoyagePanel } from './VoyagePanel';
 import { CoastPanel, measures } from './CoastPanel';
@@ -415,7 +416,7 @@ function ResultCard({ r }: { r: Result }) {
     <span className={`result-card${r.bad ? ' bad' : ''}`} role="status">
       <span className="result-icon" aria-hidden="true">
         {detailedGraphics && r.art && ALBUM_ILLUSTRATIONS.has(r.art) ? (
-          <img src={`${graphicsAssets}/immagini-album/${r.art}.png`} alt="" />
+          <img src={albumPicture(r.art)} alt="" />
         ) : r.icon}
       </span>
       <span className="result-text">
@@ -480,7 +481,7 @@ function AlbumGrid({ title, entries, album, prize }: { title: string; entries: r
             <div key={e.id} className={`album-cell${n ? '' : ' missing'}`} title={n ? e.name[lang] : mystery ? clue : '???'}>
               <span className="album-icon">
                 {(n || mystery) && detailedGraphics && ALBUM_ILLUSTRATIONS.has(e.id) ? (
-                  <img className="album-illustration" style={mystery ? {filter:"brightness(0) opacity(.65)"}:undefined} src={`${graphicsAssets}/immagini-album/${e.id}.png`} alt="" loading="lazy" />
+                  <img className="album-illustration" style={mystery ? {filter:"brightness(0) opacity(.65)"}:undefined} src={albumPicture(e.id)} alt="" loading="lazy" />
                 ) : n ? e.icon : '❔'}
               </span>
               <span className="album-name">{n ? e.name[lang] : mystery ? clue : '???'}</span>

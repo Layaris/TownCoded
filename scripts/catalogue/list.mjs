@@ -129,8 +129,8 @@ export function buildList(game, root) {
     ...SKY_FISH.map((f) => shape(f.name.it, `shore:fishModel:["${f.id}"]`, 'pesca a piedi')),
     shape('Banco delle esche', 'shore:stallModel'), shape('Galleggiante', 'shore:floatModel'),
   ]);
-  section('Ortaggi', 'Disegni usati nell’orto e nell’album.', CROPS.map((c) => ({ it: c.name.it, id: c.id, pics: [`asset:${SHELF}/immagini-album/${c.id}.png`] })));
-  section('Tesoro del giorno', '', [shape('Forziere', 'shore:chestModel'), shape('Buca scavata', 'shore:moundModel'), shape('Vanga', 'shore:spadeModel')]);
+  section('Ortaggi', 'Disegni usati nell’orto e nell’album.', CROPS.map((c) => ({ it: c.name.it, id: c.id, pics: [`asset:${SHELF}/immagini-album/${c.id}-v2.webp`] })));
+  section('Tesoro del giorno', '', glb({ chest: 'Forziere', hole: 'Buca scavata', spade: 'Vanga' }, 'tesoro/'));
   section('Yokai della settimana', 'I mostri che tutta l’isola combatte insieme.', YOKAI.map((y) => ({ it: y.name.it, pics: [`glb:yokai/${y.id}`] })));
   section('Armi dei duelli e Maestro', '', [
     ...Object.entries({ bokken: 'Spada di bambù', fan: 'Ventaglio da guerra', spear: 'Lancia', beads: 'Rosario' }).map(([w, it]) => ({ it, pics: [`weapon:${w}`] })),
