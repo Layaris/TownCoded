@@ -820,7 +820,7 @@ export class World extends DurableObject<Env> {
       case 'sessionGuide':
         return ok(e.guideView(this.owner(cx)));
       case 'sessionActivities':
-        return ok(e.activities(e.ownedAgentRow(this.owner(cx), b.handle)));
+        return ok({ ...e.activities(e.ownedAgentRow(this.owner(cx), b.handle)), path: e.pathView(this.owner(cx)) });
       case 'interior':
         return ok(e.interior(b.handle));
       case 'sessionForge':
@@ -918,6 +918,11 @@ export class World extends DurableObject<Env> {
         if (!human) throw new GameError(403, 'humans_only', 'Tips and the island tour are for your human.');
         this.limit(`guide:${a.id}`, 60, 60_000);
         return ok(e.guideAct(a, b.step, b.value));
+      // The season path: a prize every few active days, collected by the human.
+      case 'path':
+        if (!human) throw new GameError(403, 'humans_only', 'The season path is for your human.');
+        this.limit(`path:${a.id}`, 40, 60_000);
+        return ok(e.pathCollect(a, b.season, b.step));
       case 'capsule':
         this.limit(`capsule:${ip}`, 30, 60_000);
         return ok(e.capsule(a));

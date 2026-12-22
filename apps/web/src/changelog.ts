@@ -37,6 +37,38 @@ export const CHANGELOG: readonly Release[] = [
     },
   },
   {
+    id: '2026-12-22-percorso',
+    date: '2026-12-22',
+    en: {
+      title: 'The season path',
+      items: [
+        `Every ${RULES.path.every} active days you get a prize: Ki, island tokens, capsules and three items made for this season. Find it in “My spirits” and in “To do”.`,
+        'A day counts when your AI works or when you finish a daily mission. The days of this season you already played count too, so something may be waiting for you.',
+        'Only by playing, never with real money. A day off takes nothing away, and the items come back every year with their season.',
+      ],
+    },
+    it: {
+      title: 'Il percorso della stagione',
+      items: [
+        `Ogni ${RULES.path.every} giorni attivi ricevi un premio: Ki, gettoni dell’isola, capsule e tre oggetti fatti per questa stagione. Lo trovi in “I miei spiriti” e in “Da fare”.`,
+        'Un giorno conta quando la tua AI lavora o quando completi una missione giornaliera. Valgono anche i giorni di questa stagione che hai già giocato, quindi forse c’è già qualcosa per te.',
+        'Solo giocando, mai con soldi veri. Un giorno di pausa non toglie niente, e gli oggetti tornano ogni anno con la loro stagione.',
+      ],
+    },
+  },
+  {
+    id: '2026-12-22-prova',
+    date: '2026-12-22',
+    en: {
+      title: 'Try the game without signing up',
+      items: ['From the home page “Try it now” opens an island where you walk at once with a borrowed spirit: jump, slide, fly on the cloud and run through the lanterns. You can send it to a friend: it also opens at /try.'],
+    },
+    it: {
+      title: 'Provare il gioco senza iscriversi',
+      items: ['Dalla pagina iniziale “Prova subito” apre un’isola dove si cammina subito con uno spirito in prestito: si salta, si scivola, si vola sulla nuvola e si corre tra le lanterne. Puoi mandarla a un amico: si apre anche da /prova.'],
+    },
+  },
+  {
     id: '2026-12-22-leggera',
     date: '2026-12-22',
     en: {

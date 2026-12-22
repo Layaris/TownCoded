@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MutableRefObject, type PointerEvent as Pointer } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject, type PointerEvent as Pointer, type ReactNode } from 'react';
 import { RULES, STROLL_MOVE, lapCourse, type IsleGameKind, type LapView, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
@@ -35,8 +35,9 @@ const FIGHT_STAND_MS = 1800;
 const clock = (ms: number) => `${Math.floor(ms / 60_000) ? Math.floor(ms / 60_000) + ':' : ''}${((ms % 60_000) / 1000).toFixed(2).padStart(ms >= 60_000 ? 5 : 4, '0')}`;
 
 /** Keeps the walking socket open and tells the island where the spirit is. */
-function useBroadcast(handle: string) {
+function useBroadcast(handle: string, off: boolean) {
   useEffect(() => {
+    if (off) return;
     let ws: WebSocket | null = null;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let closed = false;
@@ -84,7 +85,7 @@ function useBroadcast(handle: string) {
       clearTimeout(retry);
       ws?.close();
     };
-  }, [handle]);
+  }, [handle, off]);
 }
 
 /** Only Chromium hands Ctrl+W to a full-screen page. Anywhere else it closes the tab, so there Ctrl never crouches. */
@@ -111,6 +112,8 @@ export interface WalkHudProps {
   touring: boolean;
   onTour: (on: boolean) => void;
   onPlace: (place: Place) => void;
+  /** The island to try without signing up: nothing is sent anywhere. Its card, and what stands next to the exit. */
+  demo?: { card: (race: () => void) => ReactNode; corner: ReactNode };
 }
 
 /** Tells the server, once per browser, what the human has tried on foot: the tips stop suggesting it. */
@@ -147,11 +150,11 @@ const PATHS = {
 };
 const Sign = ({ of }: { of: keyof typeof PATHS }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[of]} /></svg>;
 
-export default function WalkHud({ handle, world, steering, door, taken, finished, friends, covered: hidden, onRound, onDoor, onExit, tools, touring, onTour, onPlace }: WalkHudProps) {
+export default function WalkHud({ handle, world, steering, door, taken, finished, friends, covered: hidden, onRound, onDoor, onExit, tools, touring, onTour, onPlace, demo }: WalkHudProps) {
   const { t } = useLang();
   const w = t.walk;
   useTogether();
-  useBroadcast(handle);
+  useBroadcast(handle, !!demo);
   /** The arcade cabinet being played: the spirit stands still like under a dialog. */
   const [arcade, setArcade] = useState<{ slot: number; spot: number } | null>(null);
   const covered = hidden || !!arcade;
@@ -177,7 +180,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const [error, setError] = useState('');
   const [, tick] = useState(0);
   /** The keys: shown by themselves only on the first walk ever, then behind the "?". */
-  const [hint, setHint] = useState(firstWalk);
+  const [hint, setHint] = useState(() => !demo && firstWalk());
   /** The crouch button of touch screens stays down until pressed again; C works while held. */
   const [low, setLow] = useState(false);
   /** Counts the slides: each one restarts the wait drawn on the button. */
@@ -198,7 +201,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
 
   useEffect(() => {
     live.current = true;
-    tried('walk', tools.act);
+    if (!demo) tried('walk', tools.act);
     root.current?.focus({ preventScroll: true });
     return () => {
       live.current = false;
@@ -238,7 +241,9 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     setError('');
     setResult(null);
     try {
-      const view = await api.post<LapView>('/session/act', { action: 'lap', handle, step: 'view' });
+      const view: LapView = demo
+        ? { day: 'demo', island: world.island.id, board: [], me: null, ghosts: [] }
+        : await api.post<LapView>('/session/act', { action: 'lap', handle, step: 'view' });
       if (!live.current) return;
       setBoard(view);
       day.current = view.day;
@@ -263,6 +268,12 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   };
   useEffect(() => {
     if (!finished) return;
+    if (demo) {
+      setResult({ ms: finished.ms, best: true });
+      steering.current.run = null;
+      onRound();
+      return setPhase('done');
+    }
     setPhase('saving');
     api
       .post<LapView & { best: boolean }>('/session/act', { action: 'lap', handle, step: 'finish', day: day.current, ms: finished.ms, trace: finished.trace })
@@ -416,7 +427,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       }
       if (!e.repeat && !now.dueling && !now.grounded && company.current?.key(e.code)) return e.preventDefault();
       if (e.code === 'KeyQ') {
-        if (!e.repeat) toss();
+        if (!e.repeat && !demo) toss();
         return;
       }
       if (e.code === 'KeyR' && now.rival && !e.repeat) return void now.ask(now.rival.handle);
@@ -490,7 +501,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     steering.current.crouch = low;
     steering.current.onSlide = () => {
       setSlides((n) => n + 1);
-      tried('slide', tools.act);
+      if (!demo) tried('slide', tools.act);
     };
     steering.current.onToss = () => setTosses((n) => n + 1);
   }, [low, steering]);
@@ -597,7 +608,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
                 root.current?.focus({ preventScroll: true });
               }}>🦊 <i className="walk-long">{touring ? t.helper.tour.stop : t.helper.tour.start}</i><i className="walk-short">{touring ? t.helper.tour.stop : w.tourShort}</i></button>
             )}
-            {!touring && phase === 'free' && (
+            {!touring && !demo && phase === 'free' && (
               <>
                 <button aria-pressed={panel === 'isle'} onClick={() => setPanel((v) => (v === 'isle' ? null : 'isle'))}>🎮 <i className="walk-long">{t.isle.short}</i><i className="walk-short">{t.isle.short}</i></button>
                 <button aria-pressed={panel === 'duel'} onClick={() => setPanel((v) => (v === 'duel' ? null : 'duel'))}>⚔️ <i className="walk-long">{t.fight.short}</i><i className="walk-short">{t.fight.short}</i></button>
@@ -606,6 +617,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           </span>
         )}
         <span>
+          {phase === 'free' && demo?.corner}
           <button className="walk-help" aria-pressed={hint} aria-label={w.help} title={`${w.help} (H)`} onClick={() => {
             setHint((v) => !v);
             root.current?.focus({ preventScroll: true });
@@ -625,7 +637,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       {(phase === 'done' || phase === 'saving') && (
         <section className="walk-card" aria-live="polite">
           <h2>{result ? clock(result.ms) : '…'}</h2>
-          {result && !error && <p>{board?.board[0]?.handle === handle && result.best ? w.first : result.best ? w.best : w.again}</p>}
+          {result && !error && <p>{board?.board[0]?.handle === handle && result.best ? w.first : demo ? t.trial.lap : result.best ? w.best : w.again}</p>}
           {error && <p role="alert">{error}</p>}
           <Board view={board} handle={handle} />
           {phase === 'done' && (
@@ -687,6 +699,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         root.current?.focus({ preventScroll: true });
       }} />}
       {!combat && phase !== 'done' && phase !== 'saving' && <MiniMap handle={handle} world={world} steering={steering} friends={friends} />}
+      {phase === 'free' && demo?.card(() => void begin())}
       <Stick steering={steering} />
       {phase === 'free' && !combat && !gaming && (
         <button className="walk-gest" aria-label={t.company.title} title={t.company.title} aria-pressed={wheel} onClick={() => setWheel((v) => !v)}>
@@ -694,7 +707,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           <small>{t.company.short}</small>
         </button>
       )}
-      {phase !== 'run' && !combat && !hide && (
+      {phase !== 'run' && !combat && !hide && !demo && (
         <button className="walk-toss" data-high={(!!mount && !gaming) || undefined} aria-label={w.toss} title={w.toss} onPointerDown={(e) => {
           e.preventDefault();
           toss();

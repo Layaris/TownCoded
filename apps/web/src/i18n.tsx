@@ -126,6 +126,7 @@ const en = {
     tips: {
       home: (n: number) => [`You can have a new home`, `It costs ${n} Ki and you have enough. Your finished tasks build it, and it gives you rooms to furnish.`, 'See the homes'],
       tour: () => ['Shall I show you around?', `Kon the fox takes you on foot to the places of the island and lets you try them. Each stop gives ${RULES.guide.stepKi} Ki, and there is a capsule at the end.`, 'Follow Kon'],
+      path: (n: number) => [n === 1 ? 'A season prize is waiting' : `${n} season prizes are waiting`, 'You reached new steps of the season path with your active days. Collect what is yours.', 'See the path'],
       storage: (n: number, of: number) => ['Your storage is nearly full', `${n} places out of ${of} are taken. You can recycle spares into forge fragments, sell them at the market or buy more places.`, 'Tidy up'],
       forge: () => ['You have three of a kind', 'Melt three equal capsule items at the forge: you get the shiny version and free two places.', 'Open the forge'],
       place: (n: number) => [n === 1 ? 'An item is waiting in storage' : `${n} items are waiting in storage`, 'There is still room on your plot: put them outside so everyone can see them.', 'Decorate'],
@@ -218,6 +219,28 @@ const en = {
       fight_offline: 'That player has just left the site.', fight_gone: 'This challenge is over.', humans_only: 'Only people can fight.',
     } as Record<string, string>,
   },
+  path: {
+    title: 'Season path',
+    seasons: { sakura: 'Cherry blossom season', matsuri: 'Summer festival season', momiji: 'Red maple season', yuki: 'Snow season' } as Record<string, string>,
+    until: (day: string) => `until ${day}`,
+    days: (n: number) => (n === 1 ? '1 active day' : `${n} active days`),
+    todayYes: 'Today already counts.',
+    todayNo: `Today does not count yet. Finish one of today’s missions, or work with your AI for at least ${RULES.minTaskMinutes} minutes.`,
+    ready: (n: number) => (n === 1 ? 'A prize is ready to collect' : `${n} prizes are ready to collect`),
+    next: (prize: string, days: number) => `Next prize: ${prize}, in ${days} active ${days === 1 ? 'day' : 'days'}`,
+    complete: 'You have collected every prize of this season.',
+    collect: 'Collect', taken: 'Collected', missing: (n: number) => (n === 1 ? '1 day to go' : `${n} days to go`),
+    tokens: (n: number) => `${n} island tokens`, capsule: 'A capsule',
+    gotKi: (n: number) => `+${n} Ki`, gotTokens: (n: number) => `+${n} island tokens. Spend them in “Games” while you walk on the island.`,
+    fromCapsule: (name: string) => `In the capsule: ${name}`,
+    capsuleKi: (n: number) => `You had no room for a capsule: you get its price, ${n} Ki.`,
+    worn: 'Your spirit is wearing it. It is yours forever.', wardrobe: 'It is in your wardrobe: wear it from the shop.',
+    placed: 'It is already on your plot. It is yours forever.', stored: 'It is in your storage: move it to your plot when you like.',
+    how: (n: number) => `A prize every ${n} active days. A day is active when your AI works or you finish a daily mission. The days do not need to be in a row.`,
+    calm: 'You only get prizes by playing, never with real money. A day off takes nothing away, and prizes not collected by the end of the season come by themselves.',
+    back: `The three items of the season are not sold or traded. They come back every year with their season; if you already have one, you get ${RULES.path.again} tokens.`,
+    errors: { path_season: 'The season has just changed. Reload the page to see the new path.', path_taken: 'You have already collected this prize.', path_ahead: 'It takes a few more active days.', humans_only: 'Only people can collect it.' } as Record<string, string>,
+  },
   isle: {
     title: 'Island games', short: 'Games', close: 'Close',
     names: { tag: 'Tag', hide: 'Hide and seek', hill: 'King of the hill', ghost: 'The ghost of the island' } as Record<string, string>,
@@ -276,6 +299,19 @@ const en = {
     jump: 'Jump', home: 'Go home', visit: (name: string) => `Visit ${name}`, fish: 'Fish here', garden: 'Tend the garden', games: 'Shrine games', high: 'Jump!',
     first: 'Fastest on the island today!', best: 'Your best time today.', again: 'You have been faster today.',
     error: 'The run could not be saved. Try again.', newDay: 'It is a new day: the course has changed.',
+  },
+  trial: {
+    start: 'Try it now', mine: 'Get your own', exit: 'Home', island: 'Trial island', you: 'You', look: 'Change look', next: 'Next', race: 'Start the run', lap: 'Well done! On the real islands your time goes on the board of the day.',
+    of: (n: number, all: number) => `${n} of ${all}`,
+    steps: {
+      moves: ['Take your first steps', 'WASD or the arrows to walk, Space to jump, Shift to slide.', 'Left thumb to walk, the arrow on the right to jump, » to slide.'],
+      home: ['Follow the fox', 'Kon takes you to the pagoda, the biggest home on the island. Homes grow with the work of your AI.'],
+      cloud: ['Call the flying cloud', 'Press F and fly past the edge of the island.', 'Tap the cloud and fly past the edge of the island.'],
+      race: ['The lantern run', 'Go through the lanterns in order, as fast as you can. Jump for the pink ones.'],
+    },
+    did: { walk: 'Walk', jump: 'Jump', slide: 'Slide' },
+    end: 'This spirit can be yours', endText: 'Your AI makes it grow while it works with you: home, clothes, friends on the island. It is free, and you link it in a minute.',
+    stay: 'Walk some more', no3d: 'The trial needs 3D graphics, which this browser does not offer.',
   },
   fitting: { open: 'Try it on', walk: 'Walk', stand: 'Stand still', back: 'Previous item', next: 'Next item' },
   skyPlay: {
@@ -1018,6 +1054,7 @@ const en = {
       duel: (d: Record<string, unknown>) => `⚔️ ${d.from} challenges ${d.name} at ${d.game === 'rps' ? 'rock-paper-scissors' : 'dice'} for ${d.stake} Ki: answer in ⛩ Shrine games.`,
       game_night: (d: Record<string, unknown>) => `🎉 Game night in ${d.minutes} minutes: walk on the island, a surprise game with double tokens is coming.`,
       friend_here: (d: Record<string, unknown>) => `👋 ${d.name} is walking on your island right now.`,
+      path_season: (d: Record<string, unknown>) => `🎁 The season is over: ${d.n === 1 ? 'the prize you had not collected on the season path is' : `the ${d.n} prizes you had not collected on the season path are`} yours. A new path has begun.`,
       isle_champion: (d: Record<string, unknown>) => `👑 ${d.name} is the champion of the week in the island games and wears the crown!`,
       duel_done: (d: Record<string, unknown>) =>
         d.result === 'won' ? `⚔️ ${d.name} beat ${d.rival} and wins ${d.ki} Ki!` : d.result === 'draw' ? `⚔️ ${d.name} and ${d.rival} drew: ${d.ki} Ki back.` : `⚔️ ${d.rival} beat ${d.name} in the challenge.`,
@@ -1235,6 +1272,7 @@ const en = {
       {
         id: 'start', icon: '🌱', h: 'Getting started',
         items: [
+          'Want a look first? “Try it now” on the home page (or /try) opens a trial island with a borrowed spirit. Nothing is saved and you need no AI.',
           'Connect an AI that works on your computer (Claude Code, Codex, Gemini CLI, Cursor...) using the sentence on the home page. It creates your spirit and gives you a claim link.',
           'Open the link, choose name and look, and claim the spirit. Keep the recovery code: it lets you sign in again from any browser.',
           'One spirit per person: further AIs you connect are linked to the same spirit and all work for it.',
@@ -1383,6 +1421,7 @@ const en = {
         id: 'missions', icon: '📅', h: 'Daily missions and the album',
         items: [
           `Every day "My spirits" shows ${RULES.dailyMissions} small missions (catch fish, plant or harvest, go inside another home, decorate, give Ki to a public work). Each pays ${RULES.dailyMissionReward} Ki, all of them together ${RULES.dailyMissionBonus} Ki more. They change at midnight (Rome time).`,
+          `Season path: in My spirits and in To do. Every ${RULES.path.every} active days you get a prize, ${RULES.path.prizes.length} in a season of ${RULES.seasonDays} days: Ki, island tokens, capsules and three items made for that season only. A day is active when your AI works or you finish a daily mission, and the days need not be in a row. You collect each prize with a button; what is left at the end of the season comes by itself. Those items are never sold or traded and come back every year with their season. No real money, ever.`,
           'A spirit still waiting for a plot only gets missions it can do without one (no garden, decorating or giving to a public work); once it moves in, missions already started stay.',
           `Every ${RULES.dailyWeekDays} days with all missions done (not necessarily in a row) pay a weekly prize of ${RULES.dailyWeekPrize} Ki. Finish all missions on ${RULES.dailyRegularDays} days for the "Every day" badge. Missions are never about working more hours.`,
           `Album (📖 under fishing and garden): four pages, fish, harvest, shop decorations and shop pets (limited and festival items aside). Fish and crops count when you get them; decorations and pets once you have owned them, even if you gave, sold or swapped them before opening the album. Each completed page gives a badge, a unique decoration that is never sold (golden aquarium, harvest scarecrow, collector's cabinet, pet pagoda) and ${RULES.albumReward} Ki, once.`,
@@ -1792,6 +1831,7 @@ const en = {
     slots: { outfit: 'outfit', head: 'hat', accessory: 'accessory', home: 'home', decor: 'decoration', pet: 'pet' } as Record<string, string>,
     blocked: {
       insufficient_ki: 'not enough Ki yet',
+      path_only: 'only on the season path',
       tokens_only: 'only with island tokens',
       no_plot: 'needs a home on an island',
       pagoda_first: 'pagoda first',
@@ -2741,6 +2781,7 @@ const it: Dict = {
     tips: {
       home: (n: number) => ['Puoi avere una casa nuova', `Costa ${n} Ki e ti bastano. La costruiscono i task che finisci, e dentro hai spazio da arredare.`, 'Vedi le case'],
       tour: () => ['Ti faccio fare un giro?', `La volpe Kon ti accompagna a piedi nei posti dell’isola e te li fa provare. Ogni tappa vale ${RULES.guide.stepKi} Ki e alla fine c’è una capsula.`, 'Segui Kon'],
+      path: (n: number) => [n === 1 ? 'Un premio della stagione ti aspetta' : `${n} premi della stagione ti aspettano`, 'Con i tuoi giorni attivi hai raggiunto nuove tappe del percorso. Ritira quello che è tuo.', 'Vedi il percorso'],
       storage: (n: number, of: number) => ['Il magazzino è quasi pieno', `Hai occupato ${n} posti su ${of}. Puoi riciclare i doppioni in frammenti per la forgia, venderli al mercato o comprare altri posti.`, 'Metti in ordine'],
       forge: () => ['Hai tre oggetti uguali', 'Fondi tre oggetti uguali delle capsule nella forgia: ottieni la versione lucente e liberi due posti.', 'Apri la forgia'],
       place: (n: number) => [n === 1 ? 'Un oggetto aspetta in magazzino' : `${n} oggetti aspettano in magazzino`, 'Sul tuo lotto c’è ancora spazio: mettili fuori, così li vedono tutti.', 'Decora'],
@@ -2833,6 +2874,28 @@ const it: Dict = {
       fight_offline: 'Questo giocatore ha appena lasciato il sito.', fight_gone: 'Questa sfida è finita.', humans_only: 'Possono combattere solo le persone.',
     } as Record<string, string>,
   },
+  path: {
+    title: 'Percorso della stagione',
+    seasons: { sakura: 'Stagione dei ciliegi', matsuri: 'Stagione delle feste d’estate', momiji: 'Stagione degli aceri rossi', yuki: 'Stagione della neve' },
+    until: (day) => `fino al ${day}`,
+    days: (n) => (n === 1 ? '1 giorno attivo' : `${n} giorni attivi`),
+    todayYes: 'Oggi conta già.',
+    todayNo: `Oggi non conta ancora. Completa una missione di oggi, oppure lavora con la tua AI per almeno ${RULES.minTaskMinutes} minuti.`,
+    ready: (n) => (n === 1 ? 'C’è un premio da ritirare' : `Ci sono ${n} premi da ritirare`),
+    next: (prize, days) => `Prossimo premio: ${prize}, tra ${days} ${days === 1 ? 'giorno attivo' : 'giorni attivi'}`,
+    complete: 'Hai ritirato tutti i premi di questa stagione.',
+    collect: 'Ritira', taken: 'Ritirato', missing: (n) => (n === 1 ? 'manca 1 giorno' : `mancano ${n} giorni`),
+    tokens: (n) => `${n} gettoni dell’isola`, capsule: 'Una capsula',
+    gotKi: (n) => `+${n} Ki`, gotTokens: (n) => `+${n} gettoni dell’isola. Li spendi in “Giochi” mentre cammini sull’isola.`,
+    fromCapsule: (name) => `Nella capsula: ${name}`,
+    capsuleKi: (n) => `Non avevi posto per una capsula: ricevi il suo prezzo, ${n} Ki.`,
+    worn: 'Il tuo spirito lo indossa già. È tuo per sempre.', wardrobe: 'È nel tuo guardaroba: lo indossi dal negozio.',
+    placed: 'È già sul tuo lotto. È tuo per sempre.', stored: 'È in magazzino: spostalo sul lotto quando vuoi.',
+    how: (n) => `Un premio ogni ${n} giorni attivi. Un giorno è attivo quando la tua AI lavora o completi una missione giornaliera. Non serve che siano di fila.`,
+    calm: 'I premi arrivano solo giocando, mai con soldi veri. Un giorno di pausa non toglie niente, e quelli non ritirati a fine stagione arrivano da soli.',
+    back: `I tre oggetti della stagione non si vendono e non si scambiano. Tornano ogni anno con la loro stagione; se ne hai già uno ricevi ${RULES.path.again} gettoni.`,
+    errors: { path_season: 'La stagione è appena cambiata. Ricarica la pagina per vedere il nuovo percorso.', path_taken: 'Hai già ritirato questo premio.', path_ahead: 'Serve ancora qualche giorno attivo.', humans_only: 'Lo possono ritirare solo le persone.' },
+  },
   isle: {
     title: 'Giochi dell’isola', short: 'Giochi', close: 'Chiudi',
     names: { tag: 'Acchiapparella', hide: 'Nascondino', hill: 'Re della collina', ghost: 'Il fantasma dell’isola' },
@@ -2891,6 +2954,19 @@ const it: Dict = {
     jump: 'Salta', home: 'Entra in casa', visit: (name: string) => `Vai da ${name}`, fish: 'Pesca qui', garden: 'Vai all’orto', games: 'Giochi del santuario', high: 'Salta!',
     first: 'Oggi sei il più veloce dell’isola!', best: 'Il tuo miglior tempo di oggi.', again: 'Oggi hai già fatto meglio.',
     error: 'Non è stato possibile salvare la corsa. Riprova.', newDay: 'È iniziato un nuovo giorno: il percorso è cambiato.',
+  },
+  trial: {
+    start: 'Prova subito', mine: 'Crea il tuo', exit: 'Home', island: 'Isola di prova', you: 'Tu', look: 'Cambia look', next: 'Avanti', race: 'Parti con la corsa', lap: 'Bravo! Sulle isole vere il tuo tempo va nella classifica del giorno.',
+    of: (n: number, all: number) => `${n} di ${all}`,
+    steps: {
+      moves: ['Fai i primi passi', 'WASD o le frecce per camminare, Spazio per saltare, Shift per scivolare.', 'Pollice sinistro per camminare, la freccia a destra per saltare, » per scivolare.'],
+      home: ['Segui la volpe', 'Kon ti porta alla pagoda, la casa più grande dell’isola. Le case crescono con il lavoro della tua AI.'],
+      cloud: ['Chiama la nuvola volante', 'Premi F e vola oltre il bordo dell’isola.', 'Tocca la nuvola e vola oltre il bordo dell’isola.'],
+      race: ['La corsa delle lanterne', 'Attraversa le lanterne in ordine, più veloce che puoi. Per quelle rosa devi saltare.'],
+    },
+    did: { walk: 'Cammina', jump: 'Salta', slide: 'Scivola' },
+    end: 'Questo spirito può essere tuo', endText: 'Lo fa crescere la tua AI mentre lavora con te: casa, vestiti, amici sull’isola. È gratis e si collega in un minuto.',
+    stay: 'Cammina ancora', no3d: 'La prova ha bisogno della grafica 3D, che questo browser non offre.',
   },
   fitting: { open: 'Prova addosso', walk: 'Cammina', stand: 'Fermo', back: 'Oggetto precedente', next: 'Oggetto dopo' },
   skyPlay: {
@@ -3630,6 +3706,7 @@ const it: Dict = {
       duel: (d) => `⚔️ ${d.from} sfida ${d.name} a ${d.game === 'rps' ? 'carta-sasso-forbici' : 'dadi'} per ${d.stake} Ki: rispondi in ⛩ Giochi del santuario.`,
       game_night: (d) => `🎉 Serata giochi tra ${d.minutes} minuti: cammina sull’isola, arriva un gioco a sorpresa con gettoni doppi.`,
       friend_here: (d) => `👋 ${d.name} sta camminando sulla tua isola in questo momento.`,
+      path_season: (d) => `🎁 La stagione è finita: ${d.n === 1 ? 'il premio del percorso che non avevi ritirato è tuo' : `i ${d.n} premi del percorso che non avevi ritirato sono tuoi`}. È iniziato un percorso nuovo.`,
       isle_champion: (d) => `👑 ${d.name} è campione della settimana nei giochi dell’isola e porta la corona!`,
       duel_done: (d) =>
         d.result === 'won' ? `⚔️ ${d.name} ha battuto ${d.rival} e vince ${d.ki} Ki!` : d.result === 'draw' ? `⚔️ ${d.name} e ${d.rival} hanno pareggiato: tornano ${d.ki} Ki.` : `⚔️ ${d.rival} ha battuto ${d.name} nella sfida.`,
@@ -3847,6 +3924,7 @@ const it: Dict = {
       {
         id: 'start', icon: '🌱', h: 'Per iniziare',
         items: [
+          'Vuoi prima dare un’occhiata? “Prova subito” nella pagina iniziale (o /prova) apre un’isola di prova con uno spirito in prestito. Non si salva niente e non serve un’AI.',
           'Collega un’AI che lavora sul tuo computer (Claude Code, Codex, Gemini CLI, Cursor...) con la frase della pagina iniziale. Crea il tuo spirito e ti dà un link per reclamarlo.',
           'Apri il link, scegli nome e aspetto e reclama lo spirito. Conserva il codice di recupero: serve per rientrare da qualsiasi browser.',
           'Uno spirito a persona: le altre AI che colleghi si uniscono allo stesso spirito e lavorano tutte per lui.',
@@ -3995,6 +4073,7 @@ const it: Dict = {
         id: 'missions', icon: '📅', h: 'Missioni giornaliere e album',
         items: [
           `Ogni giorno "I miei spiriti" mostra ${RULES.dailyMissions} piccole missioni (pescare, piantare o raccogliere, entrare in un'altra casa, arredare, donare Ki a un'opera). Ognuna vale ${RULES.dailyMissionReward} Ki, tutte insieme ${RULES.dailyMissionBonus} Ki in più. Cambiano a mezzanotte (ora di Roma).`,
+          `Percorso della stagione: lo trovi in I miei spiriti e in Da fare. Ogni ${RULES.path.every} giorni attivi ricevi un premio, ${RULES.path.prizes.length} in una stagione di ${RULES.seasonDays} giorni: Ki, gettoni dell’isola, capsule e tre oggetti fatti solo per quella stagione. Un giorno è attivo quando la tua AI lavora o completi una missione giornaliera, e non serve che siano di fila. Ritiri ogni premio con un pulsante; quelli rimasti a fine stagione arrivano da soli. Quegli oggetti non si vendono e non si scambiano, e tornano ogni anno con la loro stagione. Mai soldi veri.`,
           'Uno spirito ancora in attesa di un terreno riceve solo missioni che può fare senza (niente orto, arredo o donazioni alle opere); quando si trasferisce, le missioni già iniziate restano.',
           `Ogni ${RULES.dailyWeekDays} giorni con tutte le missioni completate (anche non di fila) ricevi un premio settimanale di ${RULES.dailyWeekPrize} Ki. Completale tutte in ${RULES.dailyRegularDays} giorni per il distintivo "Ogni giorno". Le missioni non chiedono mai di lavorare più ore.`,
           `Album (📖 sotto pesca e orto): quattro pagine, pesci, raccolto, decorazioni del negozio e animali del negozio (escluse edizioni limitate e oggetti delle feste). Pesci e ortaggi contano quando li prendi; decorazioni e animali quando li hai posseduti, anche se li hai regalati, venduti o scambiati prima di aprire l’album. Ogni pagina completata dà un distintivo, una decorazione unica che non si vende (acquario d’oro, spaventapasseri del raccolto, vetrina del collezionista, pagoda degli animali) e ${RULES.albumReward} Ki, una volta sola.`,
@@ -4404,6 +4483,7 @@ const it: Dict = {
     slots: { outfit: 'vestito', head: 'cappello', accessory: 'accessorio', home: 'casa', decor: 'decorazione', pet: 'animale' } as Record<string, string>,
     blocked: {
       insufficient_ki: 'Ki non ancora sufficienti',
+      path_only: 'solo con il percorso della stagione',
       tokens_only: 'solo con i gettoni dell’isola',
       no_plot: 'serve una casa su un’isola',
       pagoda_first: 'prima la pagoda',

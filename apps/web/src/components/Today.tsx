@@ -3,6 +3,7 @@ import { ITEMS, RULES, floorPrice, homeName } from '@towncoded/shared';
 import { api, type Activities, type SessionInfo } from '../api';
 import { useLang } from '../i18n';
 import { GameIcon } from './GameIcon';
+import { SeasonPath } from './SeasonPath';
 import './today.css';
 
 export function Today({session, agent, go}: {
@@ -66,7 +67,7 @@ export function Today({session, agent, go}: {
   const need = build ? build.need : target;
   const fish = acts?.fish && acts.fish.left > 0 && acts.fish.nextAt <= now;
   const harvest = acts?.garden?.readyAt != null && acts.garden.readyAt <= now;
-  return <section className="today-board">
+  return <><section className="today-board">
     <div className="today-intro">
       <span>{t.vive.today} · {plot?.islandName ?? 'TownCoded'}</span>
       <h2>{agent.name}</h2>
@@ -120,5 +121,6 @@ export function Today({session, agent, go}: {
         <button className="btn small" onClick={()=>go('home')}><GameIcon name="market"/>{t.vive.shop}</button>
       </div>
     </div>
-  </section>;
+  </section>
+  <SeasonPath handle={agent.handle} view={acts?.path} onChange={() => refreshRef.current()} /></>;
 }

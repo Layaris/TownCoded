@@ -1,0 +1,6 @@
+.trial-plain { min-height:100dvh; display:grid; place-content:center; justify-items:center; gap:12px; padding:24px; text-align:center; }
+.trial-card[data-end] { border-color:#ffdb93; }
+@media (max-width:560px) { body:has(.trial-page) .walk-hud header { gap:6px; } body:has(.trial-page) .walk-hud header span { gap:6px; } }
+/* No chat on the left here: the card stays in the middle. */
+@media (any-pointer:fine) and (max-width:1140px) { body:has(.trial-page) .walk-hud .trial-card { left:50%; right:auto; width:min(430px,calc(100vw - 32px)); transform:translateX(-50%); } }
+@media (any-pointer:fine) and (max-width:700px) { body:has(.trial-page) .walk-hud header .walk-long { display:none; } }

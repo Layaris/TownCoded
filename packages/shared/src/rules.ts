@@ -99,6 +99,23 @@ export const RULES = {
     /** The arcade cabinet of a garden: how long a game lasts, and the highest score that can be true. */
     arcadeMs: 30_000, arcadeMax: 400,
   },
+  /**
+   * The season path: a prize every `every` active days (days with work of the AI or a daily mission done), twelve steps
+   * in a season of 91 days, so a third of the days can be missed. `item`: the next item of that season (catalog `path`).
+   * All the Ki of a season (with the capsules at their price) stay under one normal day of work.
+   * `again`: tokens in place of an item already owned from another year. `closePerTick`: humans served by each tick when
+   * a season ends and what is still waiting is given.
+   */
+  path: {
+    every: 5,
+    prizes: [
+      { ki: 40 }, { tokens: 15 }, { capsules: 1 }, { item: true },
+      { ki: 60 }, { tokens: 25 }, { capsules: 1 }, { item: true },
+      { ki: 80 }, { tokens: 40 }, { capsules: 1 }, { item: true },
+    ] as readonly ({ ki: number } | { tokens: number } | { capsules: number } | { item: true })[],
+    again: 40,
+    closePerTick: 15,
+  },
   /** Ki earned per counted minute of work, before the season multiplier. */
   kiPerMinute: 1,
   /** A task shorter than this is not paid on its own: its time is banked and paid once the day's short tasks add up to this. */

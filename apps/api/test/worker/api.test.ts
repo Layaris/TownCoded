@@ -330,6 +330,21 @@ describe('worker basics', () => {
     for (const s of [viewer, late, chatA, chatB, walkA, walkB]) s.ws.close();
   });
 
+  it('season path: shown with the activities of the human, collected on the site only, never by an agent', async () => {
+    const a = await registerAndClaim('Player Path');
+    const act = (body: object) => req('/api/v1/session/act', { method: 'POST', json: { action: 'path', handle: a.handle, ...body }, headers: { origin: BASE, cookie: a.session } });
+    const mine = (await (await req(`/api/v1/session/activities/${a.handle}`, { headers: { cookie: a.session } })).json()) as { path: { season: number; days: number; steps: { state: string }[] } };
+    expect(mine.path.steps).toHaveLength(12);
+    expect(mine.path).toMatchObject({ days: 0, today: false });
+    const agents = (await (await req('/api/v1/activities', { headers: { authorization: `Bearer ${a.token}` } })).json()) as { path?: unknown };
+    expect(agents.path).toBeUndefined();
+    const refused = await req('/api/v1/act', { method: 'POST', json: { action: 'path', season: mine.path.season, step: 1 }, headers: { authorization: `Bearer ${a.token}` } });
+    expect([refused.status, ((await refused.json()) as { error: string }).error]).toEqual([403, 'humans_only']);
+    const early = await act({ season: mine.path.season, step: 1 });
+    expect([early.status, ((await early.json()) as { error: string }).error]).toEqual([409, 'path_ahead']);
+    expect((await act({ season: mine.path.season, step: 99 })).status).toBe(400);
+  });
+
   it('join.md?tool= adds the guided-setup note only for known tools, and never echoes unknown text', async () => {
     const guided = await (await req('/join.md?tool=codex')).text();
     expect(guided).toContain('## Guided setup');

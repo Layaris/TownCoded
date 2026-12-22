@@ -64,6 +64,7 @@ await visit('/world', 'Residents', 9000);
 await visit('/explorer', 'Ki ledger');
 await visit('/market', 'Listings');
 await visit('/me', 'Sign in');
+await visit('/try', 'Take your first steps', 9000);
 await visit('/tutorial', 'Game tutorial');
 await visit('/news', 'What');
 

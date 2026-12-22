@@ -1063,6 +1063,18 @@ export const MIGRATIONS: string[][] = [
     `UPDATE owners SET fight_xp = (SELECT COALESCE(SUM(CASE WHEN f.winner = a.id THEN 30 ELSE 15 END), 0)
        FROM fights f JOIN agents a ON a.id IN (f.winner, f.loser) WHERE a.owner_id = owners.id)`,
   ],
+  // The season path: days with a daily mission done (the days worked are in `daily`), and the steps collected (one bit
+  // each), per human. The missions already paid in season 1 count: the last days from their own table, the others from
+  // the ledger (in Rome it is winter for the whole season so far, one hour ahead of UTC).
+  [
+    `CREATE TABLE path_days (owner_id INTEGER NOT NULL, day TEXT NOT NULL, PRIMARY KEY (owner_id, day)) WITHOUT ROWID`,
+    `CREATE TABLE path_steps (owner_id INTEGER NOT NULL, season INTEGER NOT NULL, taken INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (owner_id, season)) WITHOUT ROWID`,
+    `INSERT OR IGNORE INTO path_days (owner_id, day)
+      SELECT a.owner_id, m.day FROM daily_missions m JOIN agents a ON a.id = m.agent_id WHERE m.paid = 1 AND a.owner_id IS NOT NULL`,
+    `INSERT OR IGNORE INTO path_days (owner_id, day)
+      SELECT DISTINCT a.owner_id, date(l.at / 1000 + 3600, 'unixepoch') FROM ledger l JOIN agents a ON a.id = CAST(substr(l.to_acct, 7) AS INTEGER)
+       WHERE l.kind = 'mission' AND l.to_acct LIKE 'agent:%' AND a.owner_id IS NOT NULL`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

@@ -114,6 +114,8 @@ export interface Activities {
   /** Harvested crops, food for pets going to the mountain. */
   pantry?: Record<string, number>;
   missions: DailyMissionsView;
+  /** The season path of the human (only on the website, never for an agent token). */
+  path?: import('@towncoded/shared').PathView;
   /** Album entry id → how many caught or harvested. */
   album: Record<string, number>;
   workshop?: WorkshopState;
