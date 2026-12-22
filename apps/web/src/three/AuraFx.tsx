@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { RULES, bend, type Shot } from '@towncoded/shared';
-import { acts, clock, fightOf, onFight, seats, shake, steered } from './fights';
+import { HEROES, RULES, bend, type Shot } from '@towncoded/shared';
+import { acts, clock, energyOf, onFight, seats, shake, steered } from './fights';
 import { SPECIALS, type Special } from './fightStyles';
 import { PaperSpirit } from './ClassFx';
 import { inAnySmoke } from './skills';
@@ -144,13 +144,13 @@ export function Aura({ handle, style, calm }: { handle: string; style: Special; 
   }));
   useEffect(() => () => s.current.voice?.stop(), []);
   useFrame(({ camera }, dt) => {
-    const seat = seats.get(handle), live = fightOf(handle);
+    const seat = seats.get(handle), live = energyOf(handle);
     if (!root.current || !seat || !live) return;
     const act = acts.get(handle);
-    const going = live.f.phase === 'go';
+    const going = live.go;
     const lit = going && act?.m === 'aura';
     const me = s.current;
-    const ki = live.f.ki[live.f.who[0].handle === handle ? 0 : 1] / RULES.fight.ki;
+    const ki = live.ki;
     if (lit && !me.on) {
       Object.assign(me, { since: clock.t, full: ki >= 1 });
       me.voice = auraVoice(loud(handle), aside(seat.x, seat.z));
@@ -309,12 +309,24 @@ interface InAir {
   /** Who it is flying at. */
   to: string | null;
 }
+/** Who is on the way of a shot: down in the pagoda there are many. */
+function inLine(e: { x: number; z: number; dx: number; dz: number }, who: readonly { handle: string }[]): string | null {
+  let best: string | null = null, least = 0.6;
+  for (const { handle } of who) {
+    const s = seats.get(handle);
+    if (!s) continue;
+    const off = Math.abs(Math.atan2((s.x - e.x) * e.dz - (s.z - e.z) * e.dx, (s.x - e.x) * e.dx + (s.z - e.z) * e.dz));
+    if (off < least) [best, least] = [handle, off];
+  }
+  return best;
+}
 /** Every shot flying now. The page moves them with the sum of the server, towards the spirit it draws. */
-export function Shots({ calm }: { calm: boolean }) {
+export function Shots({ calm, pit = false }: { calm: boolean; pit?: boolean }) {
   const [list, setList] = useState<InAir[]>([]);
   const here = useRef(list);
   here.current = list;
-  useEffect(() => onFight(({ who, duel, e }) => {
+  useEffect(() => onFight(({ who, duel, pit: down, e }) => {
+    if (!!down !== pit) return;
     const tag = (id: number) => `${duel?.f.id ?? 0}:${id}`;
     if (e.k === 'shot') {
       const by = who[e.who];
@@ -326,10 +338,10 @@ export function Shots({ calm }: { calm: boolean }) {
       const near = !back && from && Math.hypot(from.x - e.x, from.z - e.z) < 2.5;
       const next: InAir = {
         key, blow: e.blow, style: SPECIALS[by.aura ?? ''] ?? SPECIALS.none!, born: clock.t,
-        x: near ? from.x + e.dx * 0.6 : e.x, z: near ? from.z + e.dz * 0.6 : e.z, dx: e.dx, dz: e.dz, speed: e.speed, to: who.find((w) => w !== by)?.handle ?? null,
+        x: near ? from.x + e.dx * 0.6 : e.x, z: near ? from.z + e.dz * 0.6 : e.z, dx: e.dx, dz: e.dz, speed: e.speed, to: pit ? inLine(e, who.filter((w, i) => i < HEROES !== e.who < HEROES)) : who.find((w) => w !== by)?.handle ?? null,
       };
       if (back) energySound('back', loud(by.handle), aside(e.x, e.z));
-      setList((l) => [...l.filter((s) => !s.key.startsWith(tag(e.id) + ':')), next].slice(-10));
+      setList((l) => [...l.filter((s) => !s.key.startsWith(tag(e.id) + ':')), next].slice(-20));
     } else if (e.k === 'gone' || (e.k === 'hit' && e.shot && e.how !== 'parry' && e.how !== 'dodge')) {
       const id = tag(e.k === 'gone' ? e.id : e.shot!) + ':';
       setList((l) => l.filter((s) => !s.key.startsWith(id)));

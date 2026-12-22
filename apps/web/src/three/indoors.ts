@@ -15,7 +15,7 @@ interface Away {
 }
 /** Everybody indoors, and, while this page is indoors, whoever walks outside. */
 const away = new Map<string, Away>();
-let here: { me: string; home: string; body: Walk; before: Walk | undefined } | null = null;
+let here: { me: string; home: string; body: Walk; before: Walk | undefined; quiet: boolean } | null = null;
 let names = '';
 const watchers = new Set<() => void>();
 
@@ -66,20 +66,20 @@ let greet = false;
 /** True once after somebody came in. */
 export const greeted = () => greet && !(greet = false);
 
-/** The spirit of this page goes through the door: its body from now on is the one in the rooms. */
-export function enterHome(me: string, home: string, body: Walk) {
+/** The spirit of this page goes through the door: its body from now on is the one in the rooms. `quiet`: the server knows already (the pagoda). */
+export function enterHome(me: string, home: string, body: Walk, quiet = false) {
   if (here) leaveHome(me);
-  here = { me, home, body, before: walkers.get(me) };
-  sayWord(homeWord(home));
+  here = { me, home, body, before: walkers.get(me), quiet };
+  if (!quiet) sayWord(homeWord(home));
   move(null, home);
   putWalker(me, body);
   changed();
 }
 export function leaveHome(me: string) {
   if (here?.me !== me) return;
-  const { home, body, before } = here;
+  const { home, body, before, quiet } = here;
   here = null;
-  sayWord(homeWord(null));
+  if (!quiet) sayWord(homeWord(null));
   // Gone meanwhile: the walk itself is over.
   if (walkers.get(me) === body) {
     if (before) putWalker(me, before);
@@ -102,4 +102,4 @@ function move(from: string | null, to: string | null) {
   }
 }
 /** For a socket that has just opened: where this spirit is. Null on the island, where every socket starts. */
-export const whereabouts = () => (here ? homeWord(here.home) : null);
+export const whereabouts = () => (here && !here.quiet ? homeWord(here.home) : null);

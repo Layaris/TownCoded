@@ -2755,7 +2755,7 @@ export class EngineGame extends EngineRings {
       // This month's limited drop (numbered copies; past drops live on in the market only).
       drop: this.monthKey(),
       items: ITEMS.filter(
-        (i) => !i.capsule && !i.forgedFrom && !i.album && !i.commission && !i.deed && (!(i.found || i.tokens || i.path) || owned.has(i.id)) && isReleased(i.expansion, this.now()) && (!i.drop || i.drop === this.monthKey()),
+        (i) => !i.capsule && !i.forgedFrom && !i.album && !i.commission && !i.deed && (!(i.found || i.tokens || i.path || i.seals || i.mask) || owned.has(i.id)) && isReleased(i.expansion, this.now()) && (!i.drop || i.drop === this.monthKey()),
       ).map((i) => {
         const blocked = this.purchaseBlock(a, i.id, level, plot, owned);
         const sold = i.supply ? this.soldCount(i.id) : null;
@@ -2833,6 +2833,7 @@ export class EngineGame extends EngineRings {
     if (item.tokens) return 'tokens_only';
     if (item.deed) return 'climb_only';
     if (item.path) return 'path_only';
+    if (item.seals || item.mask) return 'abyss_only';
     if (item.festival && !festivalAt(this.now())) return 'festival_only';
     if (level < item.minLevel) return `rank_${RANKS[item.minLevel]!.id}_required`;
     if (item.drop && item.drop !== this.monthKey()) return item.drop > this.monthKey() ? 'drop_soon' : 'drop_over';

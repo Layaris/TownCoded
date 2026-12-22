@@ -63,6 +63,7 @@ export const ISLAND_SOLIDS: { x: number; z: number; r: number }[] = [
   ...Array.from({ length: RULES.plotsPerIsland }, (_, i) => ({ ...at((i * 360) / RULES.plotsPerIsland + 15, 11.4), r: 2.3 })),
   ...[-90, 150, 210, -30, -140].map((deg) => ({ ...at(deg, 16.2), r: 2.4 })),
   { ...at(180, 7.6), r: 1 }, // the mat of the tengu master (DOJO in sparring.ts)
+  { ...at(-60, 16.4), r: 2.2 }, // the gate of the pagoda (ABYSS_GATE in ground.ts)
   { ...at(50, 5.75), r: 0.85 }, // the champion in stone (STATUE in ground.ts)
 ];
 

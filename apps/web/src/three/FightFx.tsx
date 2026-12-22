@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { RULES, heavy, type FightStyle } from '@towncoded/shared';
-import { acts, clock, liveFights, onFight, onHill, runClock, seats, setCalm, useFights } from './fights';
+import { HEROES, RULES, heavy, type FightStyle } from '@towncoded/shared';
+import { acts, clock, energyOf, inPit, liveFights, onFight, onHill, runClock, seats, setCalm, useFights } from './fights';
 import { SPECIALS, type Special } from './fightStyles';
 import { SpecialFx } from './SpecialFx';
 import { Aura, BOOM, Boom, DASH, Dash, Shots } from './AuraFx';
@@ -38,8 +38,8 @@ let serial = 0;
 const pose = new THREE.Object3D();
 const hide = new THREE.Matrix4().makeScale(0, 0, 0);
 
-/** Everything that flashes during a duel. Mounted on every full view of an island, idle until somebody fights. */
-export function FightFx() {
+/** Everything that flashes during a duel. Mounted on every full view of an island, idle until somebody fights; `pit`: down in the pagoda. */
+export function FightFx({ pit = false }: { pit?: boolean }) {
   useFights();
   const calm = useReducedMotion();
   useEffect(() => setCalm(calm), [calm]);
@@ -47,11 +47,14 @@ export function FightFx() {
   const live = useRef(list);
   live.current = list;
   useFrame((_, dt) => {
-    if (!liveFights().length && !live.current.length && !acts.size) return;
+    if (!pit && !liveFights().length && !live.current.length && !acts.size) return;
     runClock(dt);
     if (live.current.some((f) => clock.t - f.born > life(f))) setList((l) => l.filter((f) => clock.t - f.born <= life(f)));
   }, -3);
-  useEffect(() => onFight(({ who: all, me, duel, e }) => {
+  useEffect(() => onFight(({ who: all, me, duel, pit: down, e }) => {
+    if (!!down !== pit) return;
+    /** Of the many blows down there, only one's own are counted aloud. */
+    const loud = !!duel || (pit && 'by' in e && 'who' in e && (e.by === me || e.who === me));
     const add = (...fx: NewFx[]) => setList((l) => [...l.slice(-24), ...fx.map((f) => ({ ...f, id: ++serial, born: clock.t }) as Fx)]);
     const heard = seats.get(all[0]!.handle);
     const near = me != null ? 1 : heard ? hearing(heard.x, heard.z) * 0.7 : 0;
@@ -98,7 +101,7 @@ export function FightFx() {
       } else if (e.m === 'special') {
         const lands = e.n ?? RULES.fight.special.windup / 1000;
         const far = (h: string) => Math.hypot((seats.get(h)?.x ?? 99) - seat.x, (seats.get(h)?.z ?? 99) - seat.z);
-        const to = all.filter((o) => o !== who).sort((a, b) => far(a.handle) - far(b.handle))[0];
+        const to = all.filter((o, i) => (pit ? i < HEROES !== e.who < HEROES && seats.has(o.handle) : o !== who)).sort((a, b) => far(a.handle) - far(b.handle))[0];
         if (to) add({ kind: 'special', from: who.handle, to: to.handle, style, lands });
         specialSound(style.kind, near, side, lands);
       } else if (e.m === 'charge') fightSound('charge', near, 'fists', side);
@@ -111,13 +114,13 @@ export function FightFx() {
     const chest = { x: seat.x, y: seat.y + 1.05, z: seat.z };
     const hers = SPECIALS[by?.aura ?? ''] ?? SPECIALS.none!;
     if (e.how === 'hit') {
-      add({ kind: 'spark', at: chest, size: { fast: 0.75, third: 1.25, strike: 1.7, special: 2.3, bolt: 0.85, blast: 1.7, paper: 0.8, slash: 1.5, mirror: 1.8, seal: 1.1, quake: 1.6, bell: 1.2 }[e.blow], style: hers, words: duel ? `-${e.damage}` : undefined });
+      add({ kind: 'spark', at: chest, size: { fast: 0.75, third: 1.25, strike: 1.7, special: 2.3, bolt: 0.85, blast: 1.7, paper: 0.8, slash: 1.5, mirror: 1.8, seal: 1.1, quake: 1.6, bell: 1.2 }[e.blow], style: hers, words: loud ? `-${Math.round(e.damage)}` : undefined });
       if (Math.hypot(e.push[0], e.push[1]) > 6) add({ kind: 'skid', handle: who.handle });
       if (e.blow === 'blast') add({ kind: 'boom', at: chest, size: 1.25, style: hers });
       if (e.shot) return energySound(e.blow === 'blast' ? 'boom' : 'burst', near, side);
       fightSound(e.blow === 'fast' ? 'hit' : 'smash', near, e.blow === 'special' ? 'fists' : by?.style, side);
     } else if (e.how === 'block') {
-      add({ kind: 'spark', at: chest, size: 0.6, style: SPECIALS.none!, words: duel ? `-${e.damage}` : undefined, tone: 'block' });
+      add({ kind: 'spark', at: chest, size: 0.6, style: SPECIALS.none!, words: loud ? `-${Math.round(e.damage)}` : undefined, tone: 'block' });
       fightSound(heavy(e.blow) ? 'break' : 'block', near, 'fists', side);
     } else if (e.how === 'parry') {
       add({ kind: 'parry', at: chest });
@@ -134,8 +137,10 @@ export function FightFx() {
       {liveFights().filter((l) => l.f.phase !== 'wait').flatMap((l) => l.f.who.map((w) => <Seen key={`${l.f.id}:${w.handle}`} handle={w.handle}><Around handle={w.handle} style={SPECIALS[w.aura ?? ''] ?? SPECIALS.none!} full={() => l.f.phase === 'go' && l.f.ki[l.f.who[0].handle === w.handle ? 0 : 1] >= RULES.fight.ki} /></Seen>))}
       {[...liveFights().filter((l) => l.f.phase !== 'wait').flatMap((l) => l.f.who), ...(onHill()?.who ?? [])].filter((w) => w.style === 'beads').map((w) => <Seen key={`beads:${w.handle}`} handle={w.handle}><BeadHalo handle={w.handle} /></Seen>)}
       {liveFights().filter((l) => l.f.phase !== 'wait').flatMap((l) => l.f.who.map((w) => <Seen key={`aura:${l.f.id}:${w.handle}:${w.aura}`} handle={w.handle}><Aura handle={w.handle} style={SPECIALS[w.aura ?? ''] ?? SPECIALS.none!} calm={calm} /></Seen>))}
-      <Shots calm={calm} />
-      <ClassFx />
+      {pit && inPit()?.who.slice(0, HEROES).filter((w) => w.handle).map((w) => <Around key={`pit:${w.handle}`} handle={w.handle} style={SPECIALS[w.aura ?? ''] ?? SPECIALS.none!} full={() => (energyOf(w.handle)?.ki ?? 0) >= 1} />)}
+      {pit && inPit()?.who.slice(0, HEROES).filter((w) => w.handle).map((w) => <Aura key={`pit:${w.handle}:${w.aura}`} handle={w.handle} style={SPECIALS[w.aura ?? ''] ?? SPECIALS.none!} calm={calm} />)}
+      <Shots calm={calm} pit={pit} />
+      <ClassFx pit={pit} />
       {list.map((f) =>
         f.kind === 'slash' ? (f.arm === 'fists' ? <Slash key={f.id} {...f} /> : <StyleSlash key={f.id} {...f} arm={f.arm} life={LIFE.slash} />)
         : f.kind === 'spark' ? <Spark key={f.id} {...f} calm={calm} />

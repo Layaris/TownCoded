@@ -30,7 +30,10 @@ describe('recordings', () => {
   it('stay light: what a first walk downloads, and all of them together', () => {
     const size = (file: string) => readFileSync(join(publicDir, file)).length / 1024;
     expect(size(PACKS.core.file)).toBeLessThan(300);
-    expect(Object.values(PACKS).reduce((sum, p) => sum + size(p.file), 0)).toBeLessThan(3600);
+    // The pagoda is a place of its own: its voices come home only at its gate.
+    const { abyss, ...island } = PACKS;
+    expect(size(abyss.file)).toBeLessThan(720);
+    expect(Object.values(island).reduce((sum, p) => sum + size(p.file), 0)).toBeLessThan(3600);
   });
   it('give a voice to every pet, mount, weapon and special move', () => {
     for (const i of ITEMS.filter((i) => i.slot === 'pet')) expect(clips, i.id).toContain(`pets/${i.id}`);

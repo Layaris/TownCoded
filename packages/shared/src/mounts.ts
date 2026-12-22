@@ -5,7 +5,7 @@ import { RULES } from './rules.js';
  * The mounts of the island: bought (or found) as an egg that hatches with the tasks of the spirit, then grown by the
  * hours its AI really works. Ridden with the key of the flying cloud. Numbers in RULES.mounts and RULES.stroll.gear.
  */
-export const MOUNT_KINDS = ['fox_celestial', 'lion_snow', 'tiger_royal', 'dragon_sky', 'koi_sky'] as const;
+export const MOUNT_KINDS = ['fox_celestial', 'lion_snow', 'tiger_royal', 'dragon_sky', 'koi_sky', 'nue_abyss'] as const;
 export type MountKind = (typeof MOUNT_KINDS)[number];
 export const isMountKind = (v: unknown): v is MountKind => MOUNT_KINDS.includes(v as MountKind);
 

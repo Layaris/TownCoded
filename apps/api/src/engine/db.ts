@@ -1147,6 +1147,19 @@ export const MIGRATIONS: string[][] = [
     )`,
     `CREATE INDEX fight_stakes_pool ON fight_stakes (pool)`,
   ],
+  // 75: the upside-down pagoda. One row for each player of a descent (`team` joins them); what the week (0: for ever) has
+  // already paid to each human; the seals of its masters.
+  [
+    `CREATE TABLE abyss_runs (
+      id INTEGER PRIMARY KEY, team INTEGER NOT NULL, owner_id INTEGER NOT NULL, week INTEGER NOT NULL, day TEXT NOT NULL,
+      party INTEGER NOT NULL, hard INTEGER NOT NULL, floor INTEGER NOT NULL DEFAULT 0, won INTEGER NOT NULL DEFAULT 0,
+      ms INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL
+    )`,
+    `CREATE INDEX abyss_runs_day ON abyss_runs (owner_id, day)`,
+    `CREATE INDEX abyss_runs_board ON abyss_runs (week, won, ms)`,
+    `CREATE TABLE abyss_prizes (owner_id INTEGER NOT NULL, week INTEGER NOT NULL, key TEXT NOT NULL, PRIMARY KEY (owner_id, week, key)) WITHOUT ROWID`,
+    `ALTER TABLE owners ADD COLUMN seals INTEGER NOT NULL DEFAULT 0`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

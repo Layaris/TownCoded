@@ -51,6 +51,9 @@ const SOUNDS = [
   ['Duelli', 'sfx.ts · weaponSound', 'Spada di bambù', 'bokken'], ['Duelli', 'sfx.ts · weaponSound', 'Ventagli', 'fan'], ['Duelli', 'sfx.ts · weaponSound', 'Lancia', 'spear'], ['Duelli', 'sfx.ts · weaponSound', 'Rosario', 'beads'],
 ];
 const MORE_SOUNDS = [
+  ['Pagoda Capovolta', 'pitSfx.ts · abyssSound', 'Voci dei sei yokai e degli Oni', 'kappa, nurikabe, bakeneko, jorogumo, tengu, umibozu, oni'], ['Pagoda Capovolta', 'pitSfx.ts · abyssSound', 'Mostri che arrivano, scoppiano, svaniscono', 'foe, burst, gone'],
+  ['Pagoda Capovolta', 'pitSfx.ts · abyssSound', 'Avviso e colpi sul pavimento', 'warn, slam, water, thunder, beam'], ['Pagoda Capovolta', 'pitSfx.ts · abyssSound', 'Assi che cedono e cadono', 'crack, fall'],
+  ['Pagoda Capovolta', 'pitSfx.ts · abyssSound', 'Piano, talismano, colpo all’unisono', 'open, floor, clear, pick, unison, exposed'], ['Pagoda Capovolta', 'pitSfx.ts · abyssSound', 'A terra, rialzarsi, vittoria e sconfitta', 'down, lift, won, lost'], ['Pagoda Capovolta', 'pitSfx.ts · useBreath', 'Respiro della pagoda', 'bed.loop'],
   ['Duelli', 'classSfx.ts · classSound', 'Abilità delle classi', 'le dieci abilità, la scelta e la scoperta della classe'],
   ['Duelli', 'auraSfx.ts · auraVoice', 'Aura che si carica', 'ruggito che sale finché resta accesa, accordo a energia piena'], ['Duelli', 'auraSfx.ts · energySound', 'Sfere: lancio, carica, sfera grande', 'bolt, gather, blast'],
   ['Duelli', 'auraSfx.ts · energySound', 'Sfere: scoppio, scontro, respinta', 'burst, boom, clash, back'], ['Duelli', 'auraSfx.ts · energySound', 'Scatto verso l’avversario', 'rush'],
@@ -65,7 +68,7 @@ export function buildList(game, root) {
   const sections = [];
   const section = (title, about, entries) => sections.push({ title, about, entries: entries.filter(Boolean) });
   const glb = (map, folder = '') => Object.entries(map).map(([file, it]) => ({ it, pics: [`glb:${folder}${file}`], file: `${folder}${file}.glb` }));
-  const kinds = (i) => i.tokens ? 'gettoni' : i.path ? 'percorso stagione' : i.drop ? 'limitata' : i.capsule ? 'capsula' : i.album ? 'album' : i.found ? 'si trova' : i.supply ? 'limitata' : i.deed ? 'impresa' : i.commission ? 'due botteghe' : i.festival ? 'festa' : '';
+  const kinds = (i) => i.tokens ? 'gettoni' : i.path ? 'percorso stagione' : i.seals ? 'sigilli della pagoda' : i.mask ? 'premio della pagoda' : i.drop ? 'limitata' : i.capsule ? 'capsula' : i.album ? 'album' : i.found ? 'si trova' : i.supply ? 'limitata' : i.deed ? 'impresa' : i.commission ? 'due botteghe' : i.festival ? 'festa' : '';
   const plain = (name) => name.replace(/ \((limitat[aoie])\)$/, '');
   const item = (i) => ({ it: plain(i.name.it), id: i.id, note: kinds(i), pics: [`item:${i.id}`] });
   const slot = (...names) => ITEMS.filter((i) => names.includes(i.slot) && !i.forgedFrom);
@@ -134,6 +137,11 @@ export function buildList(game, root) {
   section('Ortaggi', 'Disegni usati nell’orto e nell’album.', CROPS.map((c) => ({ it: c.name.it, id: c.id, pics: [`asset:${SHELF}/immagini-album/${c.id}-v2.webp`] })));
   section('Tesoro del giorno', '', [{ it: 'Forziere', pics: ['treasure:open'] }, ...glb({ hole: 'Buca scavata', spade: 'Vanga' }, 'tesoro/')]);
   section('Yokai della settimana', 'I mostri che tutta l’isola combatte insieme.', YOKAI.map((y) => ({ it: y.name.it, pics: [`vox:yokai:${y.id}`] })));
+  section('Pagoda Capovolta', 'Il dungeon sotto l’isola: portale, sei piani, mostri e yokai.', [
+    ...Object.entries({ lantern: 'Lanterna affamata', umbrella: 'Ombrello saltatore', wisp: 'Fuoco fatuo', armour: 'Armatura vuota', crow: 'Corvo di tempesta', spider: 'Ragnetto della Jorogumo', oni_red: 'Oni rosso', oni_blue: 'Oni blu' }).map(([k, it]) => ({ it, note: 'mostro della pagoda', pics: [`life:foe:${k}`] })),
+    ...glb({ gate: 'Portale della pagoda', arch: 'Arco della parata', brazier: 'Braciere', lantern: 'Lanterna appesa', pillar: 'Colonna', tier: 'Tetto capovolto', lamp: 'Lampada del buio' }, 'abissi/'),
+    ...[['Piano 1, la sala delle lanterne', 1], ['Piano 2, i ponti nel vuoto', 2], ['Piano 3, gli Oni gemelli', 3], ['Piano 4, il buio', 4], ['Piano 5, la parata notturna', 5], ['Piano 6, il fondo', 6]].map(([it, n]) => ({ ...scenes(it, '', `pagoda-piano-${n}`), wide: true, from: ['apps/web/src/three/AbyssScene.tsx', 'apps/web/src/three/pitLook.ts'] })),
+  ]);
   section('Armi dei duelli e Maestro', '', [
     ...Object.entries({ bokken: 'Spada di bambù', fan: 'Ventaglio da guerra', spear: 'Lancia', beads: 'Rosario' }).map(([w, it]) => ({ it, pics: [`weapon:${w}`] })),
     shape('Maestro Tengu, il viso', 'master:tenguModel'), shape('Tappeto del Maestro', 'master:dojoModel'),
@@ -143,7 +151,7 @@ export function buildList(game, root) {
   const fightFx = ['apps/web/src/three/FightFx.tsx', 'apps/web/src/three/fightShapes.ts'];
   section('Effetti: mosse speciali dei duelli', 'Una per ogni aura: a sinistra il lancio, a destra il colpo.', [
     special(1, 'none', 'senza-aura-tempesta-sigilli'), special(2, 'aura_petals', 'petali-vortice'), special(3, 'aura_fireflies', 'lucciole-sciame-stelle'), special(4, 'aura_kitsunebi', 'volpe-nove-fuochi'), special(5, 'aura_golden', 'dorata-colonna-sole'),
-    special(6, 'aura_thunder', 'tuono-giudizio-raijin'), special(7, 'aura_crimson', 'cremisi-squarcio'), special(8, 'aura_azure', 'azzurra-drago-abissi'), special(9, 'aura_sovereign', 'sovrana-volonta'),
+    special(6, 'aura_thunder', 'tuono-giudizio-raijin'), special(7, 'aura_crimson', 'cremisi-squarcio'), special(8, 'aura_azure', 'azzurra-drago-abissi'), special(9, 'aura_sovereign', 'sovrana-volonta'), special(10, 'aura_abyss', 'abissi-pagoda-che-cade'),
   ]);
   section('Classi segrete dei duelli', 'La scelta prima del duello e le abilità di ogni classe.', [
     { ...scenes('Scelta della classe', 'duelli', 'classi-scelta'), wide: true, from: ['apps/web/src/components/ClassPick.tsx'] },

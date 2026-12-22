@@ -53,6 +53,16 @@ def _(k):
     # Its breath freezes: ice that grows and cracks.
     ice = mix((crackle(.8, 110, 2600, 12000, .2), .1, .5), (sparkle(.8, [2349, 3136, 3520, 4699], 22, .35), .12, .3), (gust(.9, [(0, 1800), (.3, 6000), (1, 3500)], 1, .3), .05, .4))
     return hall(mix((animal('lion2', 5.0, .95, 60, .8, k=.95), 0, .95), (ice, .05, .7), (sub(95, 40, .5), 0, .4)), 1.2, .18)
+@sound('mounts/nue_abyss.call', -15)
+def _(k):
+    # The old books say it cried like a thrush at night, thin and sad; under it a throat that is not of a bird, and the hiss of the tail.
+    thrush = mix((shift(animal('uguisu3', 1.0, 1.1, 900), .42), 0, .9), (osc(glide([(0, 740), (.3, 830), (1, 554)], 1.3)) * swell(np.ones(int(1.3 * SR)), [(0, 0), (.15, 1), (.7, .6), (1, 0)]), .05, .22))
+    ape = growl(shift(animal('gecker', .4, 1.0, 150), .5), 33, .6)
+    hiss = band(noise(.9), 3800, 11000) * env(.9, .2, .25)
+    return hall(mix((thrush, 0, .8), (ape, .35, .8), (animal('tiger', 1.0, 1.0, 90, k=.8), .4, .5), (hiss, .9, .14), (band(raw('b_lightning-2', 1.2, 2), hi=500) * env(2, .2, .7), .3, .4)), 2.2, .3)
+@sound('mounts/nue_abyss.act', -16)
+def _(k):
+    return hall(mix((growl(shift(animal('gecker', 1.0, .7, 150), .55), 36, .6), 0, .8), (gust(.9, [(0, 300), (.35, 2200), (1, 500)], .9, .25), 0, .7), (cut(ZAP, 4), .05, .4), (f('whoosh-medium-hard'), .03, .5), (sub(100, 40, .5), 0, .4)), 1.4, .22)
 @sound('mounts/dragon_sky.call', -14)
 def _(k):
     # Thunder below, a lion slowed to half, a whale and a crane above: nobody has ever heard a dragon.

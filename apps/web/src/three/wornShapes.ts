@@ -3,6 +3,7 @@ import type { AgentView } from '@towncoded/shared';
 import { ball, blend, cord, rope, sheet, type Part, type V3 } from './gearShapes';
 import { heldParts } from './heldShapes';
 import { tenguParts, type Worn } from './masterShapes';
+import { PIT_MASKS } from './pitMasks';
 
 /**
  * Hats and masks, drawn in code for the head of the spirits. The pieces are melted in the one mesh of the spirit (`spiritShape`), so a hat costs
@@ -10,7 +11,7 @@ import { tenguParts, type Worn } from './masterShapes';
  */
 const TAU = Math.PI * 2, PI = Math.PI;
 const { clamp, smoothstep, lerp } = THREE.MathUtils;
-const bump = (d: number, w: number) => Math.exp(-(d * d) / (w * w));
+export const bump = (d: number, w: number) => Math.exp(-(d * d) / (w * w));
 const tone = new THREE.Color(), other = new THREE.Color();
 export const mix = (a: string, b: string, k: number) => tone.set(a).lerp(other.set(b), clamp(k, 0, 1));
 export const gold = (geometry: THREE.BufferGeometry, color = '#f0bb45'): Part => ({ geometry, color, roughness: 0.28, metalness: 0.4, glow: '#8a5a12', shine: 0.35 });
@@ -43,7 +44,7 @@ const onBand = (id: string, a: number, bald: boolean, up = 0, out = 0): V3 => {
 const v = new THREE.Vector3(), turn = new THREE.Matrix4(), back = new THREE.Matrix4();
 /** Moves the points of the hair that a hat or a band would push in. Null for whoever wears nothing tight. */
 export function pressed(agent: AgentView): ((p: V3) => V3) | null {
-  const id = agent.head ?? '', seat = SEATS[id], band = BANDS[id];
+  const id = agent.head?.startsWith('abyss_mask_') ? 'kitsune_mask' : agent.head ?? '', seat = SEATS[id], band = BANDS[id];
   if (seat) {
     const [y, wide, tall, lean] = seat;
     turn.makeRotationX(-lean);
@@ -163,7 +164,7 @@ function tie(id: string, bald: boolean, color: string): Part[] {
 // --- masks --------------------------------------------------------------------------------------------------------------
 interface MaskPlan { edge: (a: number) => readonly [number, number]; high: (x: number, y: number) => number; ink: (x: number, y: number) => THREE.Color; more: (on: (x: number, y: number, out?: number) => V3) => Part[] }
 /** A carved mask, lacquered: about one tall, its face towards +z. */
-function mask({ edge, high, ink, more }: MaskPlan): Part[] {
+export function mask({ edge, high, ink, more }: MaskPlan): Part[] {
   const deep = (x: number, y: number, r: number) => high(x, y) + 0.26 * Math.sqrt(Math.max(0, 1 - r * r * 0.97));
   const g = sheet(46, 84, (u, k) => { const [x, y] = edge(k * TAU); return [x * u, y * u, deep(x * u, y * u, u)]; }, (u, k) => { const [x, y] = edge(k * TAU); return ink(x * u, y * u); }, true);
   const inside = sheet(6, 40, (u, k) => { const [x, y] = edge(k * TAU); return [x * u * 0.99, y * u * 0.99, 0.26 * Math.sqrt(1 - u * u * 0.97) - 0.03]; });
@@ -537,6 +538,8 @@ function snowRabbit(): Part[] {
 
 /** Everything drawn in code for the head. `null`: not a hat of this file. */
 export function hatParts(id: string | null | undefined, bald = false): Worn[] | null {
+  const won = PIT_MASKS[id ?? ''];
+  if (won) return [...worn(won.make(), bald, won.side), ...tie('kitsune_mask', bald, won.cord)];
   switch (id) {
     case 'master_tengu': return tenguParts();
     case 'hachimaki': return hachimaki(bald);

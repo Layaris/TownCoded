@@ -13,7 +13,7 @@ import {
   type TipId,
   type TourStep,
 } from '@towncoded/shared';
-import { EnginePath } from './path.js';
+import { EngineAbyss } from './abyss.js';
 import { GameError, fail, safeJson, tradeOf, type AgentRow } from './types.js';
 import { dayKey } from './util.js';
 
@@ -30,7 +30,7 @@ type Tip = NonNullable<GuideView['tip']>;
 const DAY = 86_400_000;
 
 /** Tips shown one at a time, and the island tour with the fox. Both are for the human only. */
-export abstract class EngineGuide extends EnginePath {
+export abstract class EngineGuide extends EngineAbyss {
   private guideState(ownerId: number): GuideState {
     return safeJson<GuideState>(this.get<{ g: string }>(`SELECT guide AS g FROM owners WHERE id = ?`, ownerId)?.g, {});
   }
@@ -240,6 +240,9 @@ export abstract class EngineGuide extends EnginePath {
         return state.tried?.walk && !this.everPlayed(a.id) ? {} : null;
       case 'sky':
         return state.tried?.walk && !this.everClimbed(a.id) ? {} : null;
+      // Hard: only for who has already fought.
+      case 'abyss':
+        return state.tried?.walk && this.everFought(a.id) && !this.everDescended(owner) ? {} : null;
       case 'gestures':
         return state.tried?.walk && !state.tried.gest ? {} : null;
       case 'shore':

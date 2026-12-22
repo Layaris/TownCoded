@@ -84,7 +84,7 @@ function Card({ kind, mount, next, busy, onUse }: { kind: MountKind; mount?: Mou
       <img src={picture} alt="" loading="lazy" width={256} height={256} />
       <b>{mount ? item.name[lang] : item.found ? '???' : item.name[lang]}</b>
       {!mount ? (
-        <small className="faint">{item.found ? s.never : s.price(item.price)}</small>
+        <small className="faint">{item.found ? s.never : item.seals ? s.seals(item.seals) : s.price(item.price)}</small>
       ) : egg ? (
         <>
           <progress value={mount.need - mount.egg} max={mount.need} aria-label={s.egg(mount.egg)} />

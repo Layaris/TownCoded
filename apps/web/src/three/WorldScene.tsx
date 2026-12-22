@@ -44,9 +44,10 @@ import { IslandFallback } from './IslandFallback';
 import { FarDetail } from './FarDetail';
 import { FramePace } from './FramePace';
 import { GraphicAsset } from './GraphicAssetBoundary';
+import { AbyssGate } from './AbyssGate';
 import { Master } from './Master';
 import { TownLights } from './TownLights';
-import { hasMaster } from './walkGround';
+import { hasAbyss, hasMaster } from './walkGround';
 
 export type IslandView = 'panorama' | 'houses';
 
@@ -86,7 +87,7 @@ const PANORAMA_TARGET = new THREE.Vector3(0, -3.5, 0);
 const FRONT_LOT = new THREE.Vector3(5.6, 0, 10.2);
 
 /** Feed events that throw a party: over the spirit's home, or in the island centre for shared wins. */
-const PARTY_AT_HOME = new Set(['rank_up', 'home', 'legendary_catch', 'golden_catch', 'golden_harvest', 'best_home', 'familiar_legend', 'amulet_found', 'feather_found', 'cloud_found', 'mount_hatched', 'koi_found']);
+const PARTY_AT_HOME = new Set(['rank_up', 'abyss_won', 'home', 'legendary_catch', 'golden_catch', 'golden_harvest', 'best_home', 'familiar_legend', 'amulet_found', 'feather_found', 'cloud_found', 'mount_hatched', 'koi_found']);
 const PARTY_AT_CENTER = new Set(['work_done', 'raid_defeated', 'island_event']);
 const PARTY_BADGES = new Set(['fish_album', 'crop_album', 'daily_regular', 'clan_war_win', 'weekly_champion']);
 const PARTY_MS = 14_000;
@@ -496,6 +497,7 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
       {detailedGraphics && full && landmarkFocus && <MapFocus key={`${landmarkFocus.x}:${landmarkFocus.z}`}
         at={landmarkFocus} height={mapPlot ? [1.48, 1.95, 2.30, 3.21, 4.60][mapPlot.home] ?? 2.02 : 3.0}
         radius={mapPlot ? 2.39 : 1.38} night={night} />}
+      {hasAbyss(world) && <AbyssGate />}
       {full && hasMaster(world) && <Master now={now} walking={!!walk} contactShadow={detailedGraphics && lightweight} />}
       {full && world.island.statue && <Statue view={world.island.statue} walking={!!walk} lite={lightweight} />}
       {full && <FightFx />}

@@ -3,7 +3,7 @@ export interface Special {
   color: string;
   light: string;
   dark: string;
-  kind: 'ofuda' | 'petals' | 'fireflies' | 'foxfire' | 'sun' | 'thunder' | 'rift' | 'dragon' | 'will';
+  kind: 'ofuda' | 'petals' | 'fireflies' | 'foxfire' | 'sun' | 'thunder' | 'rift' | 'dragon' | 'will' | 'abyss';
   name: { en: string; it: string };
 }
 
@@ -19,5 +19,6 @@ export const SPECIALS: Record<string, Special> = {
   aura_crimson: S('rift', '#f0202c', '#ffd9b8', '#4a0610', 'Crimson rift', 'Squarcio cremisi'),
   aura_azure: S('dragon', '#1f9be8', '#dcf8ff', '#0b2f66', 'Dragon of the deep', 'Drago degli abissi'),
   aura_sovereign: S('will', '#c0149a', '#ffd0f3', '#1c0422', 'Sovereign will', 'Volontà sovrana'),
+  aura_abyss: S('abyss', '#4a63ff', '#c4f4ff', '#0b0828', 'The falling pagoda', 'La pagoda che cade'),
 };
 export const specialOf = (aura: string | null) => SPECIALS[aura ?? ''] ?? SPECIALS.none!;

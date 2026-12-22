@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { STATUE, type PlotView, type RingTheme } from '@towncoded/shared';
+import { ABYSS_GATE, STATUE, type PlotView, type RingTheme } from '@towncoded/shared';
 import { ISLAND_R, PLOT_HALF, PLOT_RING_R, RINGS, WORK_PLACES, islandReach, plotPlacement, ringSpot, shoreline } from './layout';
 import { DECOR_SPOTS } from './models';
 import { seeded } from './voxel';
@@ -80,6 +80,7 @@ export function grassMask(seed: string, plots: readonly PlotView[], works: reado
     }
     ctx.restore();
   }
+  disc(ABYSS_GATE.x, ABYSS_GATE.z, 1.75);
   for (const id of works) { const at = WORK_PLACES[id]; if (at && !at.y) disc(at.x, at.z, id === 'well' || id === 'notice_board' ? 1.05 : 2.3); }
   disc(STATUE.x, STATUE.z, 1);
   // The springs of the two waterfalls.

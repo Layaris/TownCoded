@@ -17,7 +17,7 @@ export const RULES = {
     gear: { waraji_wind: { speed: 0.15 }, geta_thunder: { speed: 0.3 }, charm_crane: { jump: 0.4 }, charm_tengu: { jump: 1 },
       // air: height of a second jump, as a share of the first; glide: fastest fall (tiles a second) while the jump key is held.
       fan_tengu: { air: 0.8 }, umbrella_paper: { glide: 1.7 }, cloud_nimbus: { speed: 0.5 },
-      fox_celestial: { speed: 0.6 }, lion_snow: { speed: 0.5 }, tiger_royal: { speed: 0.6 }, dragon_sky: { speed: 0.75 }, koi_sky: { speed: 0.55 } } as Record<string, { speed?: number; jump?: number; air?: number; glide?: number }>,
+      fox_celestial: { speed: 0.6 }, lion_snow: { speed: 0.5 }, tiger_royal: { speed: 0.6 }, dragon_sky: { speed: 0.75 }, koi_sky: { speed: 0.55 }, nue_abyss: { speed: 0.6 } } as Record<string, { speed?: number; jump?: number; air?: number; glide?: number }>,
     /** How far past the shore the flying cloud can go, in tiles. The dragon and the koi have their own (RULES.mounts.skill). */
     cloudReach: 7,
     /** The lantern run in the saddle: every mount runs at the same pace. */
@@ -35,7 +35,7 @@ export const RULES = {
    * hours really worked: first value adult, second its last look.
    */
   mounts: {
-    eggTasks: { fox_celestial: 20, lion_snow: 25, tiger_royal: 30, dragon_sky: 50, koi_sky: 20 } as Record<string, number>,
+    eggTasks: { fox_celestial: 20, lion_snow: 25, tiger_royal: 30, dragon_sky: 50, koi_sky: 20, nue_abyss: 30 } as Record<string, number>,
     growHours: [12, 80],
     /**
      * What each can do. dashes: slides in a row before waiting; leap: height of the jump, as a share added; ice: seconds it
@@ -48,6 +48,7 @@ export const RULES = {
       tiger_royal: { leap: 1.4 },
       dragon_sky: { reach: 16, high: 7, rise: 4.2 },
       koi_sky: { reach: 9, high: 2.2, rise: 3, falls: true },
+      nue_abyss: { reach: 10, high: 3.4, rise: 3.4 },
     } as Record<string, { dashes?: number; ice?: number; leap?: number; reach?: number; high?: number; rise?: number; falls?: boolean }>,
   },
   /**
@@ -207,6 +208,49 @@ export const RULES = {
         legend: { tokens: 22, xp: 30, react: [170, 250], rest: [160, 480], guard: 0.84, dodge: 0.92, punish: 0.92, care: 1, combo: 3, shoot: 0.55, pace: 1 },
       },
     },
+  },
+  /**
+   * The upside-down pagoda: six floors under the island, for one to four spirits. Blows of the players are those of `fight`.
+   * Times in milliseconds, distances in tiles, speeds in tiles a second. More players mean more foes and more health, never harder blows.
+   */
+  abyss: {
+    party: 4, runs: 2, gatherMs: 90_000, readyMs: 4200, pickMs: 14_000, overMs: 60_000, silenceMs: 20_000, sendMs: 100,
+    /** Descents a day: the first is free, one more for each session its AI has finished that day, up to `more`. */
+    free: 1, more: 2,
+    /** Foes standing at once, and how much health each player after the first adds to theirs. */
+    near: 6, share: 0.7, crowd: 0.5,
+    /** After a blow nothing else touches a player for this long. */
+    safeMs: 650,
+    /** Out of health: friends have this long to stand near and lift them, at most `lifts` times; they get up with `back` health. */
+    down: { ms: 20_000, reach: 1.7, liftMs: 4000, lifts: 2, back: 45 },
+    /** Alone: the charm that brings back once. */
+    charm: 40,
+    /** Those left behind come back at the next floor with this health. */
+    late: 50,
+    /** Two blasts on the same foe within `ms`. */
+    unison: { ms: 1000, damage: 40, stun: 2600, r: 3 },
+    /** Health given back by each floor won, and the share given by the spring after the twins. */
+    rest: 22, spring: 0.5, fallen: -1.6,
+    /** Floors that crumble after a step, and what holds the light. */
+    crumble: { crackMs: 1500, backMs: 9000 }, light: { r: 5.2, fireR: 4.6, fillMs: 2600, reach: 1.9 },
+    parade: 40, paradeMore: 20,
+    /** Health, speed and the weight of the blows of the small foes. `r`: how wide they are. */
+    foes: {
+      lantern: { hp: 30, speed: 2.5, r: 0.55, damage: 8, points: 2 },
+      umbrella: { hp: 24, speed: 2.9, r: 0.45, damage: 11, points: 2 },
+      wisp: { hp: 9, speed: 4.1, r: 0.4, damage: 12, points: 1 },
+      armour: { hp: 58, speed: 2.2, r: 0.6, damage: 13, points: 4 },
+      crow: { hp: 17, speed: 4.6, r: 0.5, damage: 6, points: 2 },
+      spider: { hp: 12, speed: 4.4, r: 0.4, damage: 5, points: 1 },
+      double: { hp: 26, speed: 3.6, r: 0.4, damage: 9, points: 1 },
+    },
+    twins: { hp: 170, speed: 2.7, r: 0.95, damage: 15, together: 10_000, back: 0.45, rage: 1.3 },
+    boss: { hp: 1650, r: 1.25, phases: [0.66, 0.33], damage: 1, exposed: 1.6 },
+    /** Nightmare: everything is faster, no spring, one move more for the boss. */
+    hard: { pace: 1.22, hp: 1.25 },
+    /** Prizes, once a week each: Ki of every floor (outside the daily cap), tokens and seals of the boss; then those of the nightmare. */
+    prize: { ki: [10, 20, 40, 30, 50, 150], tokens: 60, seals: 1, hardKi: 150, hardTokens: 40, hardSeals: 2, help: 10 },
+    board: 10, keepWeeks: 6, minMs: 90_000,
   },
   /**
    * The games played on foot on the island: tag, hide and seek, king of the hill and the ghost, plus what spirits throw

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { CLASS_SKILLS, RULES, bodyOf, type FightClass, type FightClassNews, type FightEvent, type SkillId, type ZoneKind } from '@towncoded/shared';
-import { type Bout, myFight, seats, steered } from './fights';
+import { type Bout, inPit, myFight, seats, steered } from './fights';
 import { dropTail } from './duelMotion';
 import { walkers } from './walkers';
 
@@ -25,7 +25,13 @@ if (typeof window !== 'undefined')
     const m = (e as CustomEvent<{ type: string }>).detail;
     if (m.type === 'fight_class') hearClass(m as FightClassNews);
   });
-export const myClass = (): FightClass | null => (mine.cls && myFight()?.f.id === mine.id ? mine.cls : null);
+export const myClass = (): FightClass | null => {
+  const pit = inPit();
+  if (pit) return pit.me == null ? null : pit.who[pit.me]?.cls ?? null;
+  return mine.cls && myFight()?.f.id === mine.id ? mine.cls : null;
+};
+/** A new floor of the pagoda: what was resting is ready again. */
+export const freshSkills = () => void Object.assign(mine, { rests: [0, 0], asked: null });
 export const myPace = () => bodyOf(myClass()).pace;
 /** What an ability of ours says right now: 0 ready, above 0 the share of the rest still to wait. */
 export function restOf(which: 0 | 1): number {

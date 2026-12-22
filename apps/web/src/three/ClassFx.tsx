@@ -25,7 +25,7 @@ type Burst = { id: number; born: number; s: SkillId | 'sprung'; part: 'cast' | '
 const LONG: Partial<Record<Burst['s'], number>> = { mirror: S.mirror.ms / 1000, quake: (S.quake.windup + 900) / 1000, bell: 1.15, stone: S.stone.ms / 1000, slash: 0.6, shadow: 0.7, sprung: S.seal.ms ? 0.95 : 0 };
 let serial = 0;
 
-export function ClassFx() {
+export function ClassFx({ pit = false }) {
   const calm = useReducedMotion();
   const list = useZones();
   const [bursts, setBursts] = useState<Burst[]>([]);
@@ -36,7 +36,8 @@ export function ClassFx() {
     const old = (b: Burst) => clock.t - b.born > (LONG[b.s] ?? 0);
     if (live.current.some(old)) setBursts((l) => l.filter((b) => !old(b)));
   }, -2);
-  useEffect(() => onFight(({ who, me, e }) => {
+  useEffect(() => onFight(({ who, me, e, pit: down }) => {
+    if (!!down !== pit) return;
     const add = (b: Omit<Burst, 'id' | 'born'>) => setBursts((l) => [...l.slice(-12), { ...b, id: ++serial, born: clock.t }]);
     if (e.k === 'end') return setBursts([]);
     if (e.k !== 'skill' && e.k !== 'leap' && e.k !== 'unzone' && e.k !== 'zone') return;
@@ -50,18 +51,19 @@ export function ClassFx() {
       if (e.s === 'slash') classSound('dash', near(seat.x, seat.z), aside(seat.x, seat.z));
       add({ s: e.s, part: 'leap', who: f.handle, at: { ...seat }, to: { x: e.x, y: 0, z: e.z } });
     } else if (e.k === 'zone' && e.what === 'smoke') classSound('cloud', near(e.x, e.z), aside(e.x, e.z));
-  }), []);
+  }), [pit]);
   // A seal that was sprung leaves its place before the effect is told: it is remembered here.
   const seals = useRef(new Map<string, Zone>());
   for (const z of list) if (z.what === 'seal') seals.current.set(z.key, z);
-  useEffect(() => onFight(({ me, duel, e }) => {
+  useEffect(() => onFight(({ me, duel, e, pit: down }) => {
+    if (!!down !== pit) return;
     if (e.k !== 'unzone') return;
     const key = `${duel?.f.id ?? 0}:${e.id}`, z = seals.current.get(key);
     seals.current.delete(key);
     if (!z || !e.sprung) return;
     classSound('sprung', me != null ? 1 : hearing(z.x, z.z) * 0.7, aside(z.x, z.z));
     setBursts((l) => [...l, { id: ++serial, born: clock.t, s: 'sprung', part: 'cast', who: z.by, at: { x: z.x, y: 0, z: z.z } }]);
-  }), []);
+  }), [pit]);
   return (
     <group name="Classes">
       {list.map((z) => (z.what === 'smoke' ? <Smoke key={z.key} zone={z} calm={calm} /> : z.what === 'seal' ? <Seal key={z.key} zone={z} /> : <Circle key={z.key} zone={z} calm={calm} />))}

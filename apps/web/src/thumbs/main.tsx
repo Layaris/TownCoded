@@ -99,7 +99,7 @@ function Item() {
   if (slot === 'head') return <group rotation-y={id === 'festival_mask' ? 1.1 : 0}><Worn parts={hatParts(id) ?? []} /></group>;
   if (slot === 'decor') return <Vox model={`decor:${id}:sakura`} parts={() => decorParts(id, 'sakura')} />;
   // A held accessory is tiny next to the spirit: show the object on its own.
-  if (slot === 'accessory') return <group rotation={id === 'bokken' ? [0, 1.5, 0.5] : [0, 0, 0]}><Worn parts={heldParts(id) ?? []} /></group>;
+  if (slot === 'accessory') return <group rotation={id === 'bokken' ? [0, 1.5, 0.5] : id === 'abyss_blade' ? [0, 1.2, 0.75] : [0, 0, 0]}><Worn parts={heldParts(id) ?? []} /></group>;
   if (id === 'fan_tengu') return <Fan />;
   if (id === 'umbrella_closed') return <Gadget id="umbrella_paper" />;
   if (id === 'umbrella_paper') return <group rotation={[0.35, 0, -0.35]}><Umbrella /></group>;

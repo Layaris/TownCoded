@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as Pointer, type ReactNode } from 'react';
-import { RULES, STROLL_MOVE, isMountKind, lapCourse, type IsleGameKind, type LapView, type WorldSnapshot } from '@towncoded/shared';
+import { RULES, STROLL_MOVE, isMountKind, lapCourse, sayAbyss, type AbyssMessage, type IsleGameKind, type LapView, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
 import { ready } from '../audio/mixer';
@@ -10,6 +10,7 @@ import { isFighting, myFight, press, sayWord, steerFighter, useFights } from '..
 import { isPlaying, myGame, useGame } from '../three/playground';
 import { freeSeat } from '../three/places';
 import { carrierOf, heldPose, strike, touch, useTogether } from '../three/together';
+import { forgetAbyss, hearAbyss, inDescent, pitNow, takeWish, useInPit, useParty } from '../three/abyss';
 import { angling, myLine, pull, reelIn } from '../three/shore';
 import { walkers, type Walk } from '../three/walkers';
 import { leaveCourse, useCourse } from '../three/courses';
@@ -19,6 +20,7 @@ import { ArcadeGame } from './ArcadeGame';
 import { Company, type CompanyKeys } from './Company';
 import { greeted, whereabouts } from '../three/indoors';
 import { askConfirm } from './ConfirmHost';
+import { AbyssPanel, PartyCard, PitHud } from './AbyssHud';
 import { FightPanel, useChallenge } from './FightCall';
 import { FightHands, FightHud, attack, fightClick, fightKey } from './FightHud';
 import { usePad } from './gamepad';
@@ -75,12 +77,22 @@ function useBroadcast(handle: string, off: boolean) {
         });
         const home = whereabouts();
         if (home) ws?.send(home);
+        const gate = takeWish();
+        if (gate) ws?.send(gate);
+      };
+      // Only the pagoda speaks here: what happens down there is for who is down there.
+      ws.onmessage = (e) => {
+        try {
+          hearAbyss(JSON.parse(e.data as string) as AbyssMessage);
+        } catch {
+          // not for us
+        }
       };
       ws.onclose = (e) => {
-        const dueling = !!myFight() || !!myGame();
+        const dueling = !!myFight() || !!myGame() || inDescent();
         if (!closed) steerFighter(handle, null);
         // 4000: walking from another tab or device. That one drives now.
-        if (closed || e.code === 4000 || ++fails > 5) return;
+        if (closed || e.code === 4000 || ++fails > 5) return forgetAbyss();
         retry = setTimeout(connect, dueling || isFighting(handle) ? 300 * fails : 1000 * 2 ** fails);
       };
     };
@@ -88,7 +100,7 @@ function useBroadcast(handle: string, off: boolean) {
     let timer: ReturnType<typeof setTimeout>;
     const beat = () => {
       // In a duel and in the games every step counts.
-      const swift = !!myFight() || !!myGame();
+      const swift = !!myFight() || !!myGame() || inDescent();
       timer = setTimeout(beat, swift ? RULES.fight.sendMs : SEND_MS);
       const w = walkers.get(handle);
       if (!w || ws?.readyState !== WebSocket.OPEN) return;
@@ -109,6 +121,7 @@ function useBroadcast(handle: string, off: boolean) {
       clearTimeout(timer);
       clearTimeout(retry);
       ws?.close();
+      forgetAbyss();
     };
   }, [handle, off]);
 }
@@ -198,9 +211,11 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const [refused, setRefused] = useState('');
   const onTop = game?.g.kind === 'hill';
   /** Hands up: in a duel, or pushing on the hill. */
-  const combat = dueling || onTop;
+  const pit = useInPit();
+  const party = useParty();
+  const combat = dueling || onTop || pit;
   const challenge = useChallenge(handle);
-  const [panel, setPanel] = useState<'duel' | 'isle' | 'basket' | 'master' | null>(null);
+  const [panel, setPanel] = useState<'duel' | 'isle' | 'basket' | 'master' | 'abyss' | null>(null);
   const shore = useRef<ShoreKeys | null>(null);
   /** The rod is out: the buttons of the walk make room. */
   const [rod, setRod] = useState(false);
@@ -377,8 +392,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     setWheel(false);
   }, [coursing]);
   useEffect(() => {
-    if (indoors || dueling || gaming) leaveCourse();
-  }, [indoors, dueling, gaming]);
+    if (indoors || dueling || gaming || pit) leaveCourse();
+  }, [indoors, dueling, gaming, pit]);
   const startGame = async (kind: IsleGameKind) => {
     setPanel(null);
     root.current?.focus({ preventScroll: true });
@@ -407,7 +422,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
 
   // A duel or a game begins: the run, the tour and the cloud can wait.
   useEffect(() => {
-    if (!dueling && !gaming) return attack.drop();
+    if (!dueling && !gaming && !pit) return attack.drop();
     if (steering.current.run) stop();
     leaveCourse();
     onTour(false);
@@ -420,19 +435,29 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     // Who is writing in the chat finishes the sentence.
     if (!document.activeElement?.closest('.walk-chat')) root.current?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dueling, gaming]);
+  }, [dueling, gaming, pit]);
   const quitGame = async () => {
     if (await askConfirm(t.isle.leaveAsk)) sayWord('{"g":"leave"}');
     root.current?.focus({ preventScroll: true });
   };
+  const climbOut = async () => {
+    if (pitNow()?.v.phase === 'over' || (await askConfirm(t.abyss.leaveAsk))) sayWord(sayAbyss('leave'));
+    root.current?.focus({ preventScroll: true });
+  };
+  // The gate says no.
+  useEffect(() => {
+    const no = (e: Event) => setIsleNote(t.abyss.errors[(e as CustomEvent<string>).detail] ?? t.common.error);
+    window.addEventListener('tc-abyss-no', no);
+    return () => window.removeEventListener('tc-abyss-no', no);
+  }, [t]);
   const surrender = async () => {
     const ki = myFight()?.f.stake;
     if (await askConfirm(ki ? t.fight.giveUpKi(ki) : t.fight.giveUpAsk)) press('leave');
     root.current?.focus({ preventScroll: true });
   };
-  const free = phase === 'free' && !coursing && !dueling && !gaming && !touring && !indoors && sky.phase === 'idle';
+  const free = phase === 'free' && !pit && !coursing && !dueling && !gaming && !touring && !indoors && sky.phase === 'idle';
   const toss = () => void (steering.current.toss = true);
-  const rival = free && !challenge.sent && !panel && !duel && !heldPose(handle) && !carrierOf(handle) && !angling(handle) ? near : null;
+  const rival = free && !party && !challenge.sent && !panel && !duel && !heldPose(handle) && !carrierOf(handle) && !angling(handle) ? near : null;
 
   /** A place on foot: sit there, touch it, or open what it opens. */
   const enter = (d: Door) => {
@@ -449,6 +474,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       touch(d.use.slot, d.use.spot);
       if (d.use.what === 'arcade_cabinet') setArcade(d.use);
     } else if (d.kind === 'master') setPanel('master');
+    else if (d.kind === 'abyss') setPanel('abyss');
     else if (d.kind === 'course' && d.handle) void runCourse(handle, d.handle, steering).catch(() => setIsleNote(t.course.errors.course_gone!));
     else if (d.kind === 'cast' && !demo) shore.current?.cast();
     else onDoor(d.kind === 'cast' ? { ...d, kind: 'fish' } : d);
@@ -457,7 +483,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const tourKey = useRef<(() => void) | null>(null);
   /** What E and Q do in hide and seek; elsewhere Q throws. */
   const hide = game?.g.kind === 'hide' ? (game.g.it === game.me ? 'grab' : 'shape') : null;
-  const now = { indoors, door: dueling || gaming || indoors || climbing || coursing ? null : door, covered, onDoor: enter, onExit: dueling ? () => void surrender() : gaming ? () => void quitGame() : climbing ? sky.leave : coursing ? leaveCourse : onExit, dueling: combat, grounded: gaming || coursing, land, hide, rival, ask: challenge.ask, panel };
+  const now = { indoors: indoors || pit, door: pit || dueling || gaming || indoors || climbing || coursing ? null : door, covered, onDoor: enter, onExit: pit ? () => void climbOut() : dueling ? () => void surrender() : gaming ? () => void quitGame() : climbing ? sky.leave : coursing ? leaveCourse : onExit, dueling: combat, grounded: gaming || coursing || pit, land, hide, rival, ask: challenge.ask, panel };
   const wheelRef = useRef(wheel);
   wheelRef.current = wheel;
   const latest = useRef(now);
@@ -495,6 +521,10 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       if (e.ctrlKey) e.preventDefault();
       // One thing at a time: the wheel, an open panel, the rod, then the walk.
       if (e.code === 'Escape') return wheelRef.current ? setWheel(false) : now.panel ? setPanel(null) : myLine() ? reelIn() : now.onExit();
+      if (e.code === 'KeyG' && inDescent()) {
+        if (!e.repeat) sayWord(sayAbyss('lamp'));
+        return e.preventDefault();
+      }
       if (now.dueling && fightKey(e.code, true, e.repeat)) return e.preventDefault();
       if (now.hide && (e.code === 'KeyE' || e.code === 'KeyQ')) {
         if (!e.repeat && e.code === (now.hide === 'grab' ? 'KeyE' : 'KeyQ')) sayWord(`{"g":"${now.hide}"}`);
@@ -652,7 +682,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       // A clicked button would keep the focus: Enter and the space bar would press it again instead of writing and jumping.
       const lit = document.activeElement;
       if (e.detail && lit instanceof HTMLButtonElement && root.current?.contains(lit)) root.current.focus({ preventScroll: true });
-    }} hidden={hidden} data-rod={rod || undefined} data-fight={combat} data-game={game?.g.kind} data-help={hint || undefined}>
+    }} hidden={hidden} data-rod={rod || undefined} data-fight={combat} data-game={game?.g.kind} data-help={hint || undefined} data-pit={pit || undefined}>
       <div
         className="walk-look"
         onContextMenu={(e) => {
@@ -672,7 +702,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           // Something pulls the line: anywhere on the view is the rod.
           const line = myLine();
           if (line?.state === 'bite' || line?.state === 'tug') return pull();
-          if (dueling && byMouse.current) return;
+          if ((dueling || pit) && byMouse.current) return;
           if (look.current && pinch.current) return;
           tapped.current = look.current ? null : { x: e.clientX, y: e.clientY, at: performance.now() };
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -708,7 +738,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
             leaveCourse();
             root.current?.focus({ preventScroll: true });
           }}>{made.mode === 'build' ? t.course.stopBuild : t.course.stopRun}</button>
-        ) : dueling || gaming || indoors ? <span /> : (
+        ) : dueling || gaming || indoors || pit ? <span /> : (
           <span>
             {!touring && <button className="walk-gold" disabled={phase === 'loading' || phase === 'saving'} onClick={() => void begin()}><i className="walk-ico">🏮</i> <i className="walk-long">{cloud && steed ? w.raceRide : w.race}</i><i className="walk-short">{cloud && steed ? w.raceRideShort : w.raceShort}</i></button>}
             {tools.guide && phase === 'free' && (
@@ -733,7 +763,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
             root.current?.focus({ preventScroll: true });
           }}><WalkSign of="help" /></button>
           {canFill() && <button className="walk-full" aria-pressed={full} aria-label={w.full} title={w.full} onClick={fill}><WalkSign of={full ? 'shrink' : 'fill'} /></button>}
-          {dueling ? <button onClick={() => void surrender()}><i className="walk-ico">🏳️</i> {t.fight.giveUp}</button> : gaming ? <button onClick={() => void quitGame()}>{t.isle.leave}</button> : <button onClick={onExit}>{t.vive.exit} <WalkSign of="close" /></button>}
+          {pit ? <button onClick={() => void climbOut()}>{t.abyss.leave}</button> : dueling ? <button onClick={() => void surrender()}><i className="walk-ico">🏳️</i> {t.fight.giveUp}</button> : gaming ? <button onClick={() => void quitGame()}>{t.isle.leave}</button> : <button onClick={onExit}>{t.vive.exit} <WalkSign of="close" /></button>}
         </span>
       </header>
       {phase === 'run' && run && (
@@ -760,9 +790,15 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         </section>
       )}
       {coursing && !dueling && !gaming && <CourseHud handle={handle} world={world} steering={steering} ground={land} note={refused} onNote={setRefused} onFocus={() => root.current?.focus({ preventScroll: true })} />}
-      {phase === 'free' && !coursing && !dueling && !gaming && !indoors && <SkyHud climb={sky} handle={handle} demo={!!demo} quiet={touring || !!demo || !!panel || !!door || !!isle} onFocus={() => root.current?.focus({ preventScroll: true })} />}
+      {phase === 'free' && !pit && !coursing && !dueling && !gaming && !indoors && <SkyHud climb={sky} handle={handle} demo={!!demo} quiet={touring || !!demo || !!panel || !!door || !!isle} onFocus={() => root.current?.focus({ preventScroll: true })} />}
+      {pit && !demo && <PitHud help={hint} onHelp={setHint} onLeave={() => void climbOut()} />}
+      {free && party && <PartyCard onFocus={() => root.current?.focus({ preventScroll: true })} />}
+      {free && !party && panel === 'abyss' && <AbyssPanel handle={handle} onClose={() => {
+        setPanel(null);
+        root.current?.focus({ preventScroll: true });
+      }} />}
       <FightHud help={hint} onHelp={setHint} onAgain={(to, stake) => void challenge.ask(to, stake)} />
-      {phase === 'free' && !coursing && !dueling && !touring && !panel && !indoors && sky.phase === 'idle' && <IsleHud handle={handle} steering={steering} onAgain={(kind) => void startGame(kind)} onError={setIsleNote} />}
+      {phase === 'free' && !pit && !coursing && !dueling && !touring && !panel && !indoors && sky.phase === 'idle' && <IsleHud handle={handle} steering={steering} onAgain={(kind) => void startGame(kind)} onError={setIsleNote} />}
       {onTop && game && <FightHands ki={game.g.ki[game.me] ?? 0} aura={game.g.who[game.me]!.aura} help={hint} />}
       {isleNote && <p className="walk-hint" role="alert">{isleNote}</p>}
       {free && !demo && <Shore handle={handle} world={world} near={door?.kind === 'cast'} keys={shore} basket={panel === 'basket'} onRod={setRod} onFoot={() => setCloud(false)} onBasket={(o) => {
@@ -793,9 +829,9 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         </div>
       )}
       {phase === 'free' && error && <p className="walk-hint" role="alert">{error}</p>}
-      {phase === 'free' && !error && tip && !door && !dueling && <p className="walk-hint" role="status">{canFill() && 'keyboard' in navigator ? w.ctrlFull : w.ctrl}</p>}
-      {flyTip && !door && !hint && !panel && <p className="walk-hint" role="status">{w.flyHint}</p>}
-      {pad.hello && !hint && !panel && !dueling && <p className="walk-hint" role="status">🎮 {w.padHello}</p>}
+      {phase === 'free' && !error && tip && !door && !combat && <p className="walk-hint" role="status">{canFill() && 'keyboard' in navigator ? w.ctrlFull : w.ctrl}</p>}
+      {flyTip && !door && !hint && !panel && !pit && <p className="walk-hint" role="status">{w.flyHint}</p>}
+      {pad.hello && !hint && !panel && !combat && <p className="walk-hint" role="status">🎮 {w.padHello}</p>}
       {hint && !combat && !panel && (
         <section className="walk-sheet" role="status">
           <dl className="walk-keys">
@@ -808,15 +844,15 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         <IslandTour handle={handle} world={world} tools={tools} steering={steering} covered={covered} action={tourKey} onPlace={onPlace}
           onEnter={() => onDoor({ id: 'mine', kind: 'home', handle, x: 0, z: 0, r: 0 })} onEnd={() => onTour(false)} />
       )}
-      {free && door && panel !== 'basket' && !(door.kind === 'master' && panel) && (
+      {free && !party && door && panel !== 'basket' && !((door.kind === 'master' || door.kind === 'abyss') && panel) && (
         <button className="walk-door walk-gold" onClick={() => enter(door)}>
           {door.kind === 'home'
             ? door.handle === handle ? w.home : w.visit(world.agents.find((a) => a.handle === door.handle)?.name ?? '')
-            : door.kind === 'course' ? t.course.at(door.handle === handle ? null : world.agents.find((a) => a.handle === door.handle)?.name ?? '') : door.kind === 'cast' ? (demo ? w.fish : t.shore.cast) : door.kind === 'fish' ? w.fish : door.kind === 'garden' ? w.garden : door.kind === 'stable' ? t.stable.door : door.kind === 'master' ? t.fight.practice.door : door.kind === 'omikuji' ? t.helper.omikuji : door.kind === 'sit' ? t.company.sit[door.seats?.[0]?.pose ?? 'seat'] : door.use ? t.company.use[door.use.what] : w.games}
+            : door.kind === 'course' ? t.course.at(door.handle === handle ? null : world.agents.find((a) => a.handle === door.handle)?.name ?? '') : door.kind === 'abyss' ? t.abyss.door : door.kind === 'cast' ? (demo ? w.fish : t.shore.cast) : door.kind === 'fish' ? w.fish : door.kind === 'garden' ? w.garden : door.kind === 'stable' ? t.stable.door : door.kind === 'master' ? t.fight.practice.door : door.kind === 'omikuji' ? t.helper.omikuji : door.kind === 'sit' ? t.company.sit[door.seats?.[0]?.pose ?? 'seat'] : door.use ? t.company.use[door.use.what] : w.games}
           <kbd>E</kbd>
         </button>
       )}
-      {phase === 'free' && !coursing && !dueling && !gaming && !panel && <Company handle={handle} world={world} steering={steering} near={near} rides={!indoors} onDig={demo || indoors ? undefined : () => shore.current?.dig()} keys={company} open={wheel} onOpen={(o) => {
+      {phase === 'free' && !pit && !coursing && !dueling && !gaming && !panel && <Company handle={handle} world={world} steering={steering} near={near} rides={!indoors} onDig={demo || indoors ? undefined : () => shore.current?.dig()} keys={company} open={wheel} onOpen={(o) => {
         if (o) tried('gest', tools.act);
         setWheel(o);
       }} />}
@@ -844,7 +880,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           <small>{w.labels.toss}</small>
         </button>
       )}
-      {mount && phase !== 'run' && !coursing && !gaming && !indoors && (
+      {mount && phase !== 'run' && !pit && !coursing && !gaming && !indoors && (
         <button className="walk-cloud" aria-label={steed ? w.mount : w.cloud} title={steed ? w.mount : w.cloud} aria-pressed={cloud} onClick={() => {
           setCloud((v) => !v);
           root.current?.focus({ preventScroll: true });

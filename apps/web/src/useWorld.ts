@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { DigMessage, FightMessage, GameMessage, GhostMessage, IndoorsMessage, LineMessage, SplatMessage, TogetherMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
+import type { AbyssCall, DigMessage, FightMessage, GameMessage, GhostMessage, IndoorsMessage, LineMessage, SplatMessage, TogetherMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
 import { api } from './api';
+import { forgetCalls, hearCall } from './three/abyss';
 import { previewRings } from './previewRings';
 import { forgetFights, hearFight } from './three/fights';
 import { forgetGame, hearGame, hearGhost, hearSplat, hearToss } from './three/playground';
@@ -107,6 +108,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
           else if (msg.type === 'pose' || msg.type === 'five' || msg.type === 'use' || msg.type === 'carry') hearTogether(msg as unknown as TogetherMessage);
           else if (msg.type === 'line') hearLine(msg as unknown as LineMessage);
           else if (msg.type === 'dig') hearDig(msg as unknown as DigMessage);
+          else if (msg.type === 'abyss_call') hearCall(msg as unknown as AbyssCall);
           else if (msg.type === 'presence' && typeof msg.online === 'number') setOnline(msg.online);
         } catch {
           // ignore malformed frames
@@ -161,6 +163,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       forgetShore();
       forgetTogether();
       forgetFights();
+      forgetCalls();
       document.removeEventListener('visibilitychange', onVisible);
       ws?.close();
     };

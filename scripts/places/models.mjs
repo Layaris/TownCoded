@@ -1,5 +1,6 @@
 import { clan } from './clan.mjs';
 import { landmarks } from './landmarks.mjs';
+import { pit } from './pit.mjs';
 import { play } from './play.mjs';
 import { rings } from './rings.mjs';
 import { sky } from './sky.mjs';
@@ -35,6 +36,8 @@ export const MODELS = {
   ...Object.fromEntries(Object.entries(sky).map(([name, make]) => [second(`percorsi/${name}`), { make, mats: ONE, twice: true, sloppy: false, ground: -9, error: SMOOTH.has(name.replace('-snow', '')) ? 0.0016 : 0.0035, far: 0.014 }])),
   // What the games on the island are played with: many are held over a head or stand next to it.
   ...Object.fromEntries(Object.entries(play).map(([name, make]) => [second(`giochi/${name}`), { make, mats: ONE, twice: true, ground: 0, error: SMOOTH.has(name) ? 0.0009 : 0.0022, far: 0.012 }])),
+  // The upside-down pagoda: its gate and what stands in its rooms.
+  ...Object.fromEntries(Object.entries(pit).map(([name, make]) => [`abissi/${name}`, { make, mats: ONE, twice: true, ground: -9, error: /gate|decor|lamp|lantern/.test(name) ? 0.0025 : 0.005, far: 0.02 }])),
   // The great square: many pieces joined in one mesh and dyed by three/poured.ts.
   ...Object.fromEntries(Object.entries(square).map(([name, make]) => [second(`piazza/${name}`), { make, mats: ONE, twice: true, ground: 0, error: /bench|lamp/.test(name) ? 0.0015 : 0.0028, far: 0.013 }])),
   // Only on the page of the clan, always near.

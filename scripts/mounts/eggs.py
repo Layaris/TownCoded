@@ -572,7 +572,50 @@ def nest_lily(p, R):
         p.put(sphere([np.sin(b) * .312, .085, np.cos(b) * .312], q, 5, 6), '#d8f6ff')
 
 
-EGGS = {'fox_celestial': (fox, nest_straw), 'lion_snow': (lion, nest_ice), 'tiger_royal': (tiger, nest_bamboo), 'dragon_sky': (dragon, nest_cloud), 'koi_sky': (koi, nest_lily)}
+def nue():
+    """Night with lightning in it, three claw marks that glow, a coil of the snake at the foot."""
+    k = Skin('#2c2352')
+    k.wash('#5b4a9c', smooth(.42, .85, k.noise(6)) * .55)
+    k.wash('#120d28', smooth(.12, .42, k.s) * .8)
+    k.wash('#7a5cc0', smooth(-.12, -.28, k.s + (k.noise(14) - .5) * .06) * .5)
+    bolt, light, gold = '#a8e4ff', '#6ab8ff', '#ffd36a'
+    rough = (k.noise(60) - .5) * .004
+    for turn in (0, 1):
+        x, y = k.around(2, turn * np.pi / 2)
+        if turn == 0:
+            # The face: two burning eyes in the red mask of a monkey.
+            k.lay(.104 + .012 * np.cos(np.arctan2(x, y - .055) * 2) - np.hypot(x / 1.2, y - .055) + rough, '#c8372a', .010, '#ff6a4a', .25)
+            for s in (-1, 1):
+                k.lay(stroke(x * s, y, [(.022, .058), (.055, .074), (.086, .098)], [.003, .017, .002]), '#ffd21c', .008, '#ffd21c', 1.1)
+                k.lay(stroke(x * s, y, [(.014, .092), (.052, .112), (.098, .138)], [.004, .012, .002]), '#1a1030', .008, gold, .0)
+                k.lay(stroke(x * s, y, [(.012, .012), (.040, .004), (.062, .018)], [.004, .006, .002]), '#1a1030', .006, gold, .0)
+            for q in (-1, 0, 1):
+                k.lay(stroke(x, y, [(q * .040, .168), (q * .046, .215), (q * .040, .258)], [.001, .0095, .001]), bolt, .008, light, 1.3)
+        else:
+            for s in (-1, 1):
+                k.lay(stroke(x * s, y, [(.020, .235), (.075, .165), (.040, .120), (.098, .035), (.058, .000), (.105, -.085)], [.001, .009, .010, .010, .008, .001]) + rough, bolt, .009, light, 1.3)
+                k.lay(stroke(x * s, y, [(.098, .035), (.135, .010), (.128, -.035)], [.007, .006, .001]) + rough, bolt, .008, light, 1.0)
+    # The snake that sleeps around it.
+    w = -.205 + .020 * np.sin(k.a * 3)
+    k.lay(.030 - np.abs(k.s - w), '#2f9a72', .014, '#5af0b0', .18)
+    k.lay(.030 - np.abs(((k.a * 8 / np.pi) % 1) - .5) * .13 - np.abs(k.s - w) * 1.3, gold, .006, gold, .5)
+    return k
+
+
+def nest_smoke(p, R):
+    """Curls of night smoke, with embers of blue fire."""
+    for i in range(26):
+        b = i / 26 * 2 * np.pi + R.uniform(-.1, .1)
+        r = R.uniform(.24, .34)
+        q = R.uniform(.055, .095)
+        p.put(sphere([np.sin(b) * r, q * .62, np.cos(b) * r], (q, q * .72, q), 8, 10), ('#4a3d78', '#6a5aa0', '#3a2f62', '#8a7cc0')[i % 4])
+    for i in range(12):
+        b = R.uniform(0, 2 * np.pi)
+        q = R.uniform(.010, .018)
+        p.put(sphere([np.sin(b) * .325, R.uniform(.08, .13), np.cos(b) * .325], q, 5, 6), '#9fe0ff')
+
+
+EGGS = {'nue_abyss': (nue, nest_smoke), 'fox_celestial': (fox, nest_straw), 'lion_snow': (lion, nest_ice), 'tiger_royal': (tiger, nest_bamboo), 'dragon_sky': (dragon, nest_cloud), 'koi_sky': (koi, nest_lily)}
 
 
 def rework(path, fn):

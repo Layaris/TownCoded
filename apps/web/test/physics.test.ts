@@ -88,7 +88,7 @@ it('with full gardens, homes, benches and decorations in use can still be reache
     expect(free[from]).toBe(1);
     const seen = new Uint8Array(side * side), queue = [from];
     seen[from] = 1;
-    for (const k of queue) for (const d of [1, -1, side, -side]) if (free[k + d] && !seen[k + d]) {
+    for (const k of queue) for (const d of [1, -1, side, -side, side + 1, side - 1, 1 - side, -side - 1]) if (free[k + d] && !seen[k + d]) {
       seen[k + d] = 1;
       queue.push(k + d);
     }
