@@ -1,9 +1,10 @@
 import { useEffect, useMemo } from 'react';
 import { useLoader } from '@react-three/fiber';
-import { BoxGeometry, CylinderGeometry, Mesh, MeshStandardMaterial, OctahedronGeometry, SphereGeometry, TorusGeometry, type BufferGeometry, type Vector3 } from 'three';
+import { BoxGeometry, CylinderGeometry, LatheGeometry, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, Vector2, type BufferGeometry, type Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { makePaint, painted, paintMaterial, paintParts } from './painted';
 import { SoftGraphic } from './GraphicAppear';
+import { enableMeshopt } from './gltf';
 import { detailedGraphics, graphicAsset } from './graphics';
 import { workshopParts } from './models';
 import { Vox } from './Vox';
@@ -14,7 +15,7 @@ const pennants: Readonly<Record<string, string | undefined>> = {
 };
 
 function WorkshopBuilding({ trade, url, light, snowy }: { trade: string; url: string; light: number; snowy: boolean }) {
-  const { scene } = useLoader(GLTFLoader, url);
+  const { scene } = useLoader(GLTFLoader, url, enableMeshopt);
   const model = useMemo(() => {
     const object = painted(scene, {
       key: `workshop|${snowy}`,
@@ -47,18 +48,34 @@ function WorkshopBuilding({ trade, url, light, snowy }: { trade: string; url: st
 
 const trimmings = new Map<string, BufferGeometry>();
 /** Everything a level adds to the workshop: sign, lantern frames, standard and gold crest, in one mesh. */
-function trimming(level: number, color: string) {
-  const key = `${level}|${color}`;
+function trimming(trade: string, level: number, color: string) {
+  const key = `${trade}|${level}|${color}`;
   const known = trimmings.get(key);
   if (known) return known;
   const parts: Parameters<typeof paintParts>[0][number][] = [
-    { geometry: new BoxGeometry(.168, .048, .018).translate(0, .473, .267), color: '#cbad80' },
-    { geometry: new OctahedronGeometry(.019, 0).translate(0, .473, .278), color },
+    { geometry: new BoxGeometry(.176, .056, .012).translate(0, .473, .264), color: '#5b3a2c' },
+    { geometry: new BoxGeometry(.160, .041, .016).translate(0, .473, .267), color: '#cbad80' },
+    ...[0, 1, 2, 3, 4].map((i) => ({ geometry: new SphereGeometry(.0085, 7, 5).scale(1, 1, .45).translate(Math.sin(i * 1.2566) * .0105, .473 + Math.cos(i * 1.2566) * .0105, .277), color })),
+    { geometry: new SphereGeometry(.005, 6, 4).translate(0, .473, .281), color: '#e0bb75', metalness: .3, roughness: .4 },
+    ...(trade === 'ops' ? [] : [-.062, .062]).map((x) => ({ geometry: new CylinderGeometry(.0028, .0028, .042, 5).translate(x, .517, .264), color: '#b89a62' })),
   ];
+  // No eaves here: a small gate holds what the others hang from the roof.
+  const gate = trade === 'data' || trade === 'other';
+  if (gate) parts.push(
+    { geometry: new BoxGeometry(.94, .026, .030).translate(0, .551, .262), color: '#5b3a2c' },
+    { geometry: new BoxGeometry(.98, .012, .042).translate(0, .570, .262), color: '#8a4a34' },
+    ...[-.434, .434].flatMap((x) => [
+      { geometry: new BoxGeometry(.030, .47, .030).translate(x, .315, .262), color: '#765341' },
+      { geometry: new BoxGeometry(.044, .040, .044).translate(x, .100, .262), color: '#3b2a26' },
+    ]),
+  );
+  const crest: [number, number, number] = gate ? [0, -.105, .262] : trade === 'ops' ? [0, .145, 0] : [0, .02, 0];
   if (level >= 3) for (const x of [-.411, .411]) parts.push(
-    { geometry: new BoxGeometry(.114, .012, .054).translate(x + (x > 0 ? -.039 : .039), .547, .263), color: '#765341' },
-    { geometry: new CylinderGeometry(.005, .005, .067, 5).translate(x, .518, .281), color: '#6f5744' },
-    { geometry: new CylinderGeometry(.034, .038, .026, 8).translate(x, .496, .281), color: '#67493d' },
+    { geometry: new BoxGeometry(.114, .012, .030).translate(x + (x > 0 ? -.039 : .039), .547, .272), color: '#765341' },
+    { geometry: new CylinderGeometry(.003, .003, .067, 5).translate(x, .518, .281), color: '#6f5744' },
+    { geometry: new CylinderGeometry(.021, .027, .012, 12).translate(x, .458, .281), color: '#3b2a26' },
+    { geometry: new CylinderGeometry(.026, .020, .012, 12).translate(x, .361, .281), color: '#3b2a26' },
+    { geometry: new CylinderGeometry(.003, .010, .034, 7).translate(x, .339, .281), color },
   );
   if (level >= 4) parts.push(
     { geometry: new CylinderGeometry(.011, .011, .90, 7).translate(.416, .516, -.173), color: '#6f5744' },
@@ -66,15 +83,21 @@ function trimming(level: number, color: string) {
     { geometry: new BoxGeometry(.047, .047, .009).rotateZ(Math.PI / 4).translate(.493, .884, -.164), color: '#e1cd9c' },
   );
   if (level >= 5) parts.push(
-    { geometry: new CylinderGeometry(.010, .016, .159, 6).translate(0, .750, 0), color: '#a7814d' },
-    { geometry: new TorusGeometry(.047, .013, 5, 8).rotateZ(Math.PI / 4).translate(0, .868, 0), color: '#e0bb75', metalness: .39, roughness: .36 },
+    { geometry: new CylinderGeometry(.010, .016, .159, 6).translate(0, .750, 0).translate(...crest), color: '#a7814d' },
+    { geometry: new TorusGeometry(.047, .011, 7, 20).translate(0, .868, 0).translate(...crest), color: '#e0bb75', metalness: .39, roughness: .36 },
+    ...[0, 1, 2, 3, 4].map((i) => ({ geometry: new SphereGeometry(.015, 8, 6).scale(1, 1, .5).translate(Math.sin(i * 1.2566) * .018, .868 + Math.cos(i * 1.2566) * .018, 0).translate(...crest), color: '#e0bb75', metalness: .39, roughness: .36 })),
   );
   const geometry = paintParts(parts);
   trimmings.set(key, geometry);
   return geometry;
 }
 let bulbs: BufferGeometry | undefined;
-const paper = () => bulbs ??= paintParts([-.411, .411].map(x => ({ geometry: new SphereGeometry(.044, 10, 6).translate(x, .41, .281), color: '#e6ac73' })));
+/** A ribbed paper lantern. */
+const lantern = () => new LatheGeometry(Array.from({ length: 12 }, (_, i) => {
+  const t = i / 11;
+  return new Vector2(.024 + .022 * Math.sin(Math.PI * t) ** .7 - (i % 2 ? .0026 : 0), .366 + t * .087);
+}), 12);
+const paper = () => bulbs ??= paintParts([-.411, .411].map(x => ({ geometry: lantern().translate(x, 0, .281), color: '#e6ac73' })));
 
 export function Workshop({ trade, level, at, rotation, night, working, snowy }: {
   trade: string; level: number; at: Vector3; rotation: number; night: number; working: boolean; snowy: boolean;
@@ -88,7 +111,7 @@ export function Workshop({ trade, level, at, rotation, night, working, snowy }: 
       {url ? (
         <SoftGraphic fallback={fallback}>
           <WorkshopBuilding trade={trade} url={url} light={light} snowy={snowy} />
-          {level >= 2 && <mesh name="workshop-trimmings" geometry={trimming(level, color)} material={paintMaterial()} dispose={null} />}
+          {level >= 2 && <mesh name="workshop-trimmings" geometry={trimming(trade, level, color)} material={paintMaterial()} dispose={null} />}
           {level >= 3 && <mesh geometry={paper()} dispose={null}>
             <meshStandardMaterial color="#e6ac73" emissive="#ff9d53" emissiveIntensity={.12 + light * .86} />
           </mesh>}
