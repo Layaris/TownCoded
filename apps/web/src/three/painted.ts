@@ -3,6 +3,7 @@ import { PropertyBinding } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GRAIN_FRAGMENT, GRAIN_VERTEX, matter, wantMatter } from './matter';
 import { pairDetail } from './FarDetail';
+import { IS_LEAF, SOLID, leafAtlas, wearLeaves } from './leafAtlas';
 import { applyRoofSnow } from './RoofSnow';
 import { townLight } from './townLight';
 
@@ -12,7 +13,8 @@ import { townLight } from './townLight';
  * the vertices, and all those pieces become one mesh with one shared material. The picture is the same.
  *
  * Attributes: `paint` = color + roughness, `glow` = emissive light + metalness, `pane` = window order + paper order,
- * `grain` = place on the shared picture of the materials (`matter.ts`), only in models that ask for it with `_grain`.
+ * `grain` = place on the shared picture of the materials (`matter.ts`), only in models that ask for it with `_grain`,
+ * `uv` = place on the picture of the leaves (`leafAtlas.ts`), only in models with foliage: the rest of them points at its full square.
  */
 
 type Std = THREE.MeshStandardMaterial;
@@ -50,6 +52,9 @@ export function canPaint(material: THREE.Material): material is Std {
   return ok;
 }
 
+/** Sprays of leaves: the models of the scenery give them a material of this name. */
+export const isLeafy = (material: THREE.Material) => material.name.startsWith('fronds');
+
 const point = new THREE.Vector3();
 const facing = new THREE.Matrix3();
 
@@ -74,6 +79,7 @@ export function paintGeometry(pieces: readonly Piece[], panes = false): THREE.Bu
   const glow = new Float32Array(vertices * 4);
   const pane = panes ? new Float32Array(vertices * 2) : null;
   const grain = sources.some(({ geometry }) => geometry.hasAttribute('_grain')) ? new Int16Array(vertices * 4) : null;
+  const leaves = sources.some(({ geometry, material }) => isLeafy(material) && geometry.hasAttribute('uv')) ? new Uint16Array(vertices * 2) : null;
   const index = vertices > 65535 ? new Uint32Array(corners) : new Uint16Array(corners);
   let v = 0;
   let c = 0;
@@ -87,6 +93,7 @@ export function paintGeometry(pieces: readonly Piece[], panes = false): THREE.Bu
     const { r, g, b } = material.color;
     const light = material.emissiveIntensity;
     const matter = grain ? geometry.attributes._grain : undefined;
+    const spray = leaves && isLeafy(material) ? geometry.attributes.uv : undefined;
     facing.getNormalMatrix(matrix);
     for (let i = 0; i < p.count; i++) {
       const at = v + i;
@@ -104,6 +111,10 @@ export function paintGeometry(pieces: readonly Piece[], panes = false): THREE.Bu
       glow[at * 4 + 2] = material.emissive.b * light;
       glow[at * 4 + 3] = material.metalness;
       if (pane) pane.set(order, at * 2);
+      if (leaves) {
+        leaves[at * 2] = Math.round((spray?.getX(i) ?? SOLID[0]) * 65535);
+        leaves[at * 2 + 1] = Math.round((spray?.getY(i) ?? SOLID[1]) * 65535);
+      }
       if (matter) for (let k = 0; k < 3; k++) grain![at * 4 + k] = matter.getComponent(i, k);
     }
     const mirrored = matrix.determinant() < 0;
@@ -124,6 +135,7 @@ export function paintGeometry(pieces: readonly Piece[], panes = false): THREE.Bu
   merged.setAttribute('glow', packed(glow));
   if (pane) merged.setAttribute('pane', new THREE.BufferAttribute(pane, 2));
   if (grain) merged.setAttribute('grain', new THREE.BufferAttribute(grain, 4));
+  if (leaves) merged.setAttribute('uv', new THREE.BufferAttribute(leaves, 2, true));
   merged.setIndex(new THREE.BufferAttribute(index, 1));
   merged.computeBoundingSphere();
   merged.userData.starts = starts;
@@ -152,11 +164,27 @@ export interface PaintLook {
   snow?: boolean;
   /** The geometry has `grain`: wood, straw, plaster... from the shared picture. */
   grain?: boolean;
+  /** The geometry has `uv`: sprays of leaves cut out of the shared picture. */
+  leafy?: boolean;
+  /** Size of a spray of its leaves, in tiles. */
+  cloud?: number;
+  /** Leaves only: from the shade to the light, whatever their paint. */
+  dye?: readonly [THREE.Color, THREE.Color];
 }
 
 /** The material that reads the painted vertices. */
-export function makePaint({ side = THREE.FrontSide, shine, dusk, accent, snow, grain }: PaintLook = {}): Std {
-  const material = new THREE.MeshStandardMaterial({ side, roughness: 1, metalness: 0 });
+export function makePaint({ side = THREE.FrontSide, shine, dusk, accent, snow, grain, leafy, cloud = .3, dye }: PaintLook = {}): Std {
+  const material = new THREE.MeshStandardMaterial({ side: leafy ? THREE.DoubleSide : side, roughness: 1, metalness: 0 });
+  if (leafy) {
+    material.alphaMap = leafAtlas();
+    material.alphaTest = .42;
+    material.alphaToCoverage = true;
+    // The edge of a leaf covers a part of the pixel: what is behind it must stay solid, or the page shines through.
+    material.blending = THREE.CustomBlending;
+    material.blendSrc = THREE.OneFactor;
+    material.blendDst = THREE.ZeroFactor;
+    material.blendSrcAlpha = material.blendDstAlpha = THREE.OneFactor;
+  }
   if (snow) applyRoofSnow(material);
   if (grain) wantMatter();
   const before = snow ? material.onBeforeCompile : null;
@@ -188,6 +216,11 @@ export function makePaint({ side = THREE.FrontSide, shine, dusk, accent, snow, g
       // Pieces with grain are painted white where the owner's color goes, with folds and shade in them.
       color = grain ? 'diffuseColor.rgb *= vPaint.rgb * paintAccent;' : 'diffuseColor.rgb *= mix(vPaint.rgb, paintAccent, .83);';
     }
+    if (dye) {
+      shader.uniforms.leafDye = { value: dye };
+      head += 'uniform vec3 leafDye[2]; varying float vDyed;\n';
+      color += 'diffuseColor.rgb = mix(diffuseColor.rgb, mix(leafDye[0], leafDye[1], smoothstep(.12, .80, dot(vPaint.rgb, vec3(.37, .49, .14)))), vDyed);';
+    }
     let rough = 'roughnessFactor = vPaint.a;';
     if (grain) {
       shader.uniforms.matter = matter;
@@ -195,8 +228,8 @@ export function makePaint({ side = THREE.FrontSide, shine, dusk, accent, snow, g
       color = `matterHere = texture(matter, vGrain).rgb; ${color} diffuseColor.rgb *= 2. * matterHere.r;`;
       rough = 'roughnessFactor = clamp(vPaint.a + (.5 - matterHere.r) * .5, .06, 1.);';
     }
-    shader.vertexShader = (grain ? GRAIN_VERTEX : '') + VERTEX + (dusk ? 'attribute vec2 pane; varying vec2 vPane;\n' : '') + shader.vertexShader.replace(
-      '#include <begin_vertex>', `vPaint = paint; vGlow = glow; ${dusk ? 'vPane = pane;' : ''} ${grain ? 'vGrain = vec3(grain.xy * .001, grain.z);' : ''}\n#include <begin_vertex>`,
+    shader.vertexShader = (grain ? GRAIN_VERTEX : '') + VERTEX + (dusk ? 'attribute vec2 pane; varying vec2 vPane;\n' : '') + (dye ? 'varying float vDyed;\n' : '') + shader.vertexShader.replace(
+      '#include <begin_vertex>', `vPaint = paint; vGlow = glow; ${dusk ? 'vPane = pane;' : ''} ${dye ? `vDyed = ${IS_LEAF};` : ''} ${grain ? 'vGrain = vec3(grain.xy * .001, grain.z);' : ''}\n#include <begin_vertex>`,
     );
     shader.fragmentShader = head + shader.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>\n${color}`)
@@ -204,19 +237,20 @@ export function makePaint({ side = THREE.FrontSide, shine, dusk, accent, snow, g
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vGlow.a;')
       .replace('#include <normal_fragment_maps>', grain ? '#include <normal_fragment_maps>\nnormal = leanMatter(-vViewPosition, normal, (matterHere.gb - .5) * 2.);' : '#include <normal_fragment_maps>')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${emission}`);
+    if (leafy) wearLeaves(shader, cloud);
     townLight(shader);
   };
-  const variant = `painted:${shine ? 's' : ''}${dusk ? 'd' : ''}${accent ? 'a' : ''}${snow ? 'w' : ''}${grain ? 'g' : ''}`;
+  const variant = `painted:${shine ? 's' : ''}${dusk ? 'd' : ''}${accent ? 'a' : ''}${snow ? 'w' : ''}${grain ? 'g' : ''}${leafy ? 'l' : ''}${dye ? 'y' : ''}`;
   material.customProgramCacheKey = () => variant;
   return material;
 }
 
 const shared = new Map<string, Std>();
-/** One material for all the plain paint of the town (and one for what has grain). Never dispose it. */
-export function paintMaterial(side: THREE.Side = THREE.FrontSide, grain = false): Std {
-  const key = `${side}${grain}`;
+/** One material for all the plain paint of the town (one for what has grain, one for what has leaves). Never dispose it. */
+export function paintMaterial(side: THREE.Side = THREE.FrontSide, grain = false, leafy = false): Std {
+  const key = `${side}${grain}${leafy}`;
   let material = shared.get(key);
-  if (!material) shared.set(key, material = makePaint({ side, grain }));
+  if (!material) shared.set(key, material = makePaint({ side, grain, leafy }));
   return material;
 }
 
@@ -299,7 +333,7 @@ export function paintModel(scene: THREE.Object3D, { layer, tint, order, joints }
     const holder = holders.get(owner)!;
     for (const { layer: kind, side, pieces } of layers.values()) {
       const geometry = paintGeometry(pieces, kind === 'window');
-      const mesh = new THREE.Mesh(geometry, paintMaterial(side, geometry.hasAttribute('grain')));
+      const mesh = new THREE.Mesh(geometry, paintMaterial(side, geometry.hasAttribute('grain'), geometry.hasAttribute('uv')));
       mesh.userData.layer = kind;
       holder.add(mesh);
     }

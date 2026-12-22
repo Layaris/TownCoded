@@ -10,7 +10,8 @@ node scripts/scenery/pack.mjs out/ plot_ garden      # compresses them into apps
 
 Needs Python with `numpy scipy scikit-image xatlas fast-simplification pillow numba mapbox_earcut`; the game needs none of it.
 
-- `trees.py`: trees and the great cherry of the square (layers `plaza-crown`, `plaza-blossom`, `plaza-frost`; wood is `bark`, leaves are `leaf`).
+- `trees.py`: trees and the great cherry of the square, one file for each crown (`plaza_sakura`, `plaza_leaves` dyed by the game in summer and autumn, `plaza_winter`).
+- Foliage: `sprays()` puts bent squares on the skin of a crown; each shows a spray of `apps/web/src/three/leafAtlas.ts` (`TILES` are its places), material `fronds`. `timber()` melts trunk and boughs into one skin with bark.
 - `land.py`: floating islets, rings of land, crystals. `props.py`: fence, sign, banner, parcel, terminal, stairs, bench, vegetable bed.
 - `garden.py`, `festival.py`, `charms.py`: decorations of the plots. `bits.py`: pieces they share (blossoms, canes, paper lanterns, ropes, snow, roofs).
 - `trophies.py`, `season.py`, `album.py`: trophies of the island games, prizes of the season path, prizes of the albums.

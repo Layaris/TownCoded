@@ -2,11 +2,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { glb, lighten, twoFaces } from './glb.mjs';
+import { glb, lighten as simplify, thinSprays, twoFaces } from './glb.mjs';
 import { Model } from './kit.mjs';
 import { MODELS } from './models.mjs';
 
 const root = process.env.OUT ?? join(dirname(fileURLToPath(import.meta.url)), '../../apps/web/public/assets/towncoded-3d-v1');
+const lighten = (piece, error, options) => piece.uv ? (error > 0.012 ? thinSprays(piece) : piece) : simplify(piece, error, options);
 const count = (pieces) => pieces.reduce((s, p) => s + p.index.length / 3, 0);
 const only = process.argv.slice(2);
 for (const [file, { make, names, raw, error = 0.008, far = 0.032, twice, sloppy, mats, ...options }] of Object.entries(MODELS)) {

@@ -285,14 +285,46 @@ export function streamer(m, [x, y, z], h) {
 }
 
 // --- plants, pots and goods -------------------------------------------------------------------------------------------------------
+/**
+ * Leaves on the skin of a cushion: small squares bent around it, each with a spray from the picture of `leafAtlas.ts`
+ * (`tile` is its place there, as in `TILES` of scripts/scenery/kit.py). Same light and paint as `sprays()` of the scenery.
+ */
+function sprays(m, [x, y, z], r, { squash, count, size, tile, tone, below = 0.3, lean = 0.4, bend = 0.26 }) {
+  const position = [], normal = [], paint = [], index = [], uvs = [], d = V(), out = V(), face = V(), up = V(), side = V(), q = V(), n = V(), rnd = () => m.random() - 0.5;
+  for (let i = 0; i < count; i++) {
+    const h = 1 - ((i + 0.5) / count) * (2 - below * 2), a = i * 2.399963 + m.random() * 0.6, s = Math.sqrt(1 - h * h), k = 0.82 + m.random() * 0.16;
+    d.set(Math.cos(a) * s * squash[0], h * squash[1], Math.sin(a) * s * squash[2]).multiplyScalar(r * k);
+    out.set(Math.cos(a) * s / squash[0], h / squash[1], Math.sin(a) * s / squash[2]).normalize();
+    face.set(out.x + rnd() * lean * 2, out.y + rnd() * lean * 2, out.z + rnd() * lean * 2).normalize();
+    up.set(rnd(), rnd(), rnd()); up.addScaledVector(face, -up.dot(face)).normalize(); side.crossVectors(up, face);
+    const e = position.length / 3, half = size * (0.8 + m.random() * 0.42) / 2, mirror = m.random() < 0.5, light = rnd() * 0.16;
+    for (const [u, v] of [[0, 0], [0.5, 0], [1, 0], [0, 1], [0.5, 1], [1, 1]]) {
+      const X = (u - 0.5) * 2, Y = (0.5 - v) * 2, Z = u === 0.5 ? 0 : -bend;
+      q.copy(d).addScaledVector(side, X * half).addScaledVector(up, Y * half).addScaledVector(face, Z * half);
+      n.set(q.x / squash[0], q.y / squash[1], q.z / squash[2]).normalize();
+      tone(n.y * 0.9 + light, c1); paint.push(c1.r, c1.g, c1.b);
+      n.y += 0.25; n.normalize(); normal.push(n.x, n.y, n.z);
+      position.push(x + q.x, y + q.y, z + q.z);
+      uvs.push((tile % 4 + 0.01 + (mirror ? 1 - u : u) * 0.98) / 4, (Math.floor(tile / 4) + 0.01 + v * 0.98) / 2);
+    }
+    index.push(e, e + 3, e + 1, e + 1, e + 3, e + 4, e + 1, e + 4, e + 2, e + 2, e + 4, e + 5);
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [name, list, wide] of [['position', position, 3], ['normal', normal, 3], ['color', paint, 3], ['uv', uvs, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, wide));
+  g.setIndex(index);
+  m.put(g, '#ffffff', { mat: 'fronds', vary: 0, dirt: 0, ao: 0.4 });
+}
 /** A cushion of needles or leaves: a dark heart and many tufts looking out. */
-export function foliage(m, [x, y, z], r, { squash = [1, 0.5, 1], tufts = 90, color = '#3f7d50', tip = '#9cbf5f', long = 0.24, sharp = 0.16, mat = 'green', below = 0.25 } = {}) {
+export function foliage(m, [x, y, z], r, { squash = [1, 0.5, 1], tufts = 90, color = '#3f7d50', tip = '#9cbf5f', long = 0.24, sharp = 0.16, mat = 'green', below = 0.25, tile = 5, cards = 34, spray = 0.95 } = {}) {
+  // What is poured with many others or dyed by its owner has one solid paint: there the leaves are little spikes.
+  const leafy = !m.mats;
   const seed = m.random() * 50, lump = (d) => 0.86 + 0.28 * noise(d.x * 2.2 + seed, d.y * 2.2, d.z * 2.2);
   const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, d = V();
-  for (let i = 0; i < p.count; i++) { d.fromBufferAttribute(p, i); d.multiplyScalar(lump(d) * r * 0.93); p.setXYZ(i, d.x * squash[0], d.y * squash[1], d.z * squash[2]); }
+  for (let i = 0; i < p.count; i++) { d.fromBufferAttribute(p, i); d.multiplyScalar(lump(d) * r * (leafy ? 0.80 : 0.93)); p.setXYZ(i, d.x * squash[0], d.y * squash[1], d.z * squash[2]); }
   const skin = crease(g, 3).translate(x, y, z), low = rgb(color).multiplyScalar(0.62), high = rgb(tip);
   const tone = (h, c) => c.copy(low).lerp(c2.set(color), smoothstep(h, -0.7, 0.05)).lerp(high, smoothstep(h, 0.05, 1.05) * 0.62);
   m.put(skin, '#ffffff', { mat, vary: 0.05, dirt: 0, paint: (q, _n, c) => tone((q.y - y) / (r * squash[1]), c).multiplyScalar(0.8) });
+  if (leafy) return void sprays(m, [x, y, z], r, { squash, count: cards, size: r * spray, tile, tone, below });
   const position = [], normal = [], paint = [], index = [], q = V(), t1 = V(), t2 = V(), n = V();
   for (let i = 0; i < tufts; i++) {
     const h = 1 - ((i + 0.5) / tufts) * (2 - below * 2), a = i * 2.399963 + m.random() * 0.5, s = Math.sqrt(1 - h * h);
@@ -325,7 +357,7 @@ export function pine(m, spots, points, r0, r1, options) {
   for (const [x, y, z, r] of spots) {
     const from = curve.getPointAt(clamp((y - points[0][1]) / (points.at(-1)[1] - points[0][1]) - 0.14, 0.2, 0.97));
     m.put(tube([[from.x, from.y, from.z], [lerp(from.x, x, 0.5), lerp(from.y, y, 0.25), lerp(from.z, z, 0.5)], [x, y - r * 0.12, z]], (t) => lerp(r1 * 1.05, r1 * 0.5, t), { n: 6, sides: 6 }), '#6a4a38');
-    foliage(m, [x, y, z], r, { squash: [1, 0.34, 0.92], tufts: 110, long: 0.20, sharp: 0.085, ...options });
+    foliage(m, [x, y, z], r, { squash: [1, 0.34, 0.92], tufts: 110, long: 0.20, sharp: 0.085, tile: 6, cards: 46, spray: 0.72, ...options });
   }
 }
 /** A jar of glazed clay: a drip of glaze over the shoulder, a lid of cloth when `lid`. */
