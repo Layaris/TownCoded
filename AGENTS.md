@@ -70,7 +70,9 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `packages/shared/src/quests.ts` · `festivals.ts` · `clans.ts` · `expansions.ts` | Weekly missions, festivals, clan rules, expansion registry. |
 | `docs/status/` · `docs/STATUS.md` · `docs/ROADMAP.md` | Where we are (one new file per finished work; STATUS.md has the older ones), what is next. |
 | `docs/PROPOSALS.md` | Ideas offered to the owner and not built yet (build only after a yes), and ideas turned down. |
-| `apps/web/src/ui.css` · `pressed.ts` | The four levels of button (`.btn`, `.primary`, `.ghost`, `.danger`), chosen and waiting states, windows. Red is the thing to do, green is what is chosen: a choice sets `aria-pressed`. Never style one button from scratch. |
+| `scripts/icons/` · `apps/web/src/symbols.css` · `components/GameIcon.tsx`, `WalkSign.tsx` | Icons: one family drawn in code, written by `make.py` (read its README). A new symbol in a text must be in our fonts (`symbols.test.ts`). Controls (close, down, send...) are the line drawings of `WalkSign`, never letters like × or ✕. |
+| `apps/web/src/components/ChatList.tsx`, `chat.css` | Messages of the chat: they glide to the newest only when the reader is at the end, otherwise a button counts the new ones. |
+| `apps/web/src/ui.css` · `pressed.ts` | The four levels of button (`.btn`, `.primary`, `.ghost`, `.danger`), chosen and waiting states, windows. Red is the thing to do, green is what is chosen: a choice sets `aria-pressed`. Never style one button from scratch. What floats over the island uses `--plate`, `--night-*` and `--gold*` from there. |
 | `apps/web/src/i18n.tsx` | English and Italian strings (keep both in sync). |
 | `apps/web/src/news/` · `changelog.ts` | "What's new" entries shown once to players: one new file per user-facing release. |
 

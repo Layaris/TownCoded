@@ -1,3 +1,4 @@
+import { WalkSign } from './WalkSign';
 import { useEffect, useRef, useState } from 'react';
 import { RULES, type ArcadeView } from '@towncoded/shared';
 import { useLang } from '../i18n';
@@ -182,7 +183,7 @@ export function ArcadeGame({ handle, slot, spot, onClose }: { handle: string; sl
   return (
     <div className="arcade" role="dialog" aria-label={w.title}>
       <section>
-        <header><b>{w.title}</b><button aria-label={t.fight.close} onClick={onClose}>×</button></header>
+        <header><b>{w.title}</b><button aria-label={t.fight.close} onClick={onClose}><WalkSign of="close" /></button></header>
         <div className="arcade-screen">
           <canvas ref={canvas} width={W} height={H} onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);

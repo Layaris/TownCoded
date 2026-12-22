@@ -24,6 +24,17 @@
   --gilt-soft: #e9c98c80;
   --focus: #8c3e50;
   --alarm: #982e36;
+  /* What floats over the island, day and night: lacquer the colour of the night sea, a gold edge, gold for the thing to do. */
+  --night-hi: #2a6070;
+  --night: #143a4b;
+  --night-deep: #0d2a38;
+  --night-lip: #061a24;
+  --night-rim: #e3ba74a8;
+  --gold-hi: #fff2cd;
+  --gold: #ffce73;
+  --gold-lip: #a8712b;
+  --plate: linear-gradient(170deg, #1d4d5ff2, #0f2f3ff5);
+  --plate-edge: inset 0 1px 0 #fff3d83d, inset 0 0 0 1px #061a2466;
 }
 :root[data-theme='dark'] {
   --paper-hi: #344057;
@@ -172,3 +183,20 @@
 @keyframes modal-dim { from { background-color: transparent; } }
 /* The top bar is a flat strip: its buttons have no edge to sink into. */
 .topnav .btn { --drop: 0px; }
+
+/* The bars that scroll: a thread of gold in a groove, wider under the mouse. Phones keep their own. */
+@media (any-pointer: fine) {
+  :not(html, body)::-webkit-scrollbar { width: 11px; height: 11px; }
+  :not(html, body)::-webkit-scrollbar-track { margin-block: 9px; background: transparent; }
+  :not(html, body)::-webkit-scrollbar-thumb { background: linear-gradient(#e2bd7c, #b98b4a) padding-box; border: 3px solid transparent; border-radius: 9px; }
+  :not(html, body)::-webkit-scrollbar-thumb:is(:hover, :active) { background: linear-gradient(#efcf94, #c79a56) padding-box; border-width: 2px; }
+  :not(html, body)::-webkit-scrollbar-corner { background: transparent; }
+}
+@supports not selector(::-webkit-scrollbar) { :not(html, body) { scrollbar-width: thin; scrollbar-color: #c79a56 transparent; } }
+
+/* Small line drawings of the controls (components/WalkSign.tsx). */
+.walk-sign { width:32px; height:32px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+.walk-sign .soft { fill:currentColor; stroke:none; opacity:.3; }
+.walk-sign .full { fill:currentColor; stroke:none; }
+.btn .walk-sign { width:18px; height:18px; }
+:is(.fight-close,.company-close,.tip-close,.arcade header,.walk-fold) .walk-sign { width:21px; height:21px; stroke-width:2.4; }
