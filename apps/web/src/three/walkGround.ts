@@ -92,7 +92,7 @@ export const bedOf = (slot: number) => plotToWorld(slot, 1.5, 1.6);
 export function doorsOf(world: WorldSnapshot, me?: string): Door[] {
   const rod = anglingSpot(world.island.id, world.island.rings ?? 0).stand;
   const doors: Door[] = [{ id: 'fish', kind: 'fish', ...SHORE, r: 1.7 }, { id: 'omikuji', kind: 'omikuji', x: 0, z: 0, r: 2.1 }];
-  if (hasMaster(world)) doors.push({ id: 'master', kind: 'master', x: DOJO.x, z: DOJO.z, r: 1.9 });
+  if (hasMaster(world)) doors.push({ id: 'master', kind: 'master', x: DOJO.x, z: DOJO.z, r: 2.4 });
   doors.push({ id: 'cast', kind: 'cast', x: rod.x, z: rod.z, r: RULES.angling.reach });
   for (const p of world.plots) {
     const who = world.agents.find((a) => a.ownerTag === p.ownerTag && a.status !== 'visitor');
