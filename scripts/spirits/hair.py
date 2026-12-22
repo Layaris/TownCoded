@@ -50,7 +50,7 @@ def there_and_back(n, times):
 
 class Hair:
     def __init__(self, name, seed=3, kind='hair-'):
-        self.part = Part(kind + name + '-2')
+        self.part = Part(kind + name + ('-3' if kind == 'hair-' else '-2'))
         self.r = np.random.default_rng(seed)
         self.V, self.T, self.C, self.F, self.N, self.n = [], [], [], [], [], 0
         self.far = [], []
@@ -231,7 +231,7 @@ class Hair:
         G, N, S = [], [], np.linspace(0, 1, rows)
         for k in S:
             d = way(phi, 90 + (lo - 90) * k)
-            g = on_skull(d, lift * min(1, (1.0 - k) * 5) + .002)
+            g = on_skull(d, lift * min(1, (1.0 - k) * 5) + .007)
             if room:
                 g = g + unit(d) * (room(g) * min(1, (1 - k) * 4))[:, None]
             G.append(g)
@@ -284,7 +284,7 @@ def face_at(x, y, lift=.0):
     return np.array([x, y, z[k] + lift])
 
 
-NATURAL = lambda f: np.interp(f, [0, 25, 45, 60, 74, 92, 104, 125, 180], [36, 35, 31, 20, -2, 4, -10, -30, -38])
+NATURAL = lambda f: np.interp(f, [0, 25, 45, 60, 74, 92, 104, 125, 180], [36, 35, 31, 20, -2, 4, -8, -22, -29])
 
 
 def from_line(P, a0=46, a1=128, x=0.0, back=.22):
@@ -371,7 +371,20 @@ def hair_spiky():
     h.locks(P, N, .064, tone=h.r.uniform(.92, 1.08, len(P)), n=11, root=.80, fat=.22, sharp=1.05, high=.38, lean=.55)
     fringe(h, row(h, lambda x: 1.90 - .10 * abs(x) / .36 + .03 * np.sin(x * 21), (11, 9), .36, .03), root=(8, 62), spread=30, w=.050, lift=.055, puff=.065, swoop=.10, clump=.75, fat=.38, sharp=1.2, high=.32)
     sideburns(h, 1.66, .10)
+    nape(h, NATURAL)
     return h.finish(HEAD)
+
+
+def nape(h, line, long=.10, tone=.86, w=.024, a0=100):
+    """Short hair along the hairline behind the ears: it thins out on the neck instead of ending in a line."""
+    for r, (n, over, l) in enumerate(((44, -5, .9), (36, 2, 1.1), (26, 10, 1.3))):
+        for f in np.linspace(a0, 360 - a0, n) + h.r.uniform(-2, 2, n):
+            side = 180 - f
+            th = line(180 - abs(side)) + over + h.r.uniform(-2, 2)
+            drop = np.degrees(long * l * h.r.uniform(.7, 1.25) / .5)
+            turn = np.sign(side) * -h.r.uniform(0, 5)  # towards the middle of the neck
+            a, b, c = (on_skull(way(f - turn * k, th - drop * k), u)[0] for k, u in ((0, .004), (.5, .018), (1, .008)))
+            h.lock([a, b, c], w * h.r.uniform(.8, 1.2), n=6, root=.5, fat=.35, sharp=1.2, high=.2, tone=tone + .04 * r + h.r.uniform(-.05, .05))
 
 
 def sideburns(h, y, long, w=.026):
@@ -413,6 +426,7 @@ def hair_messy():
         h.locks(P, N, w, tone=tone, n=13, root=.35, fat=.46, sharp=1.25, high=.26, lean=.50, even=1.0)
     fringe(h, row(h, lambda x: 1.885 - .22 * np.clip(-x + .05, 0, 1) ** 1.2 - .30 * np.clip(x - .15, 0, 1) + .02 * np.sin(x * 25), (14, 12), .44, .028), root=(24, 70), spread=20, w=.052, lift=.056, puff=.045, swoop=.16, clump=.70, fat=.42, sharp=1.25, high=.28)
     sideburns(h, 1.66, .13, .028)
+    nape(h, NATURAL, .12)
     return h.finish(HEAD)
 
 
@@ -519,7 +533,7 @@ def hair_twintails():
     """Two high tails from a parting down the middle, tied with a ribbon."""
     h = Hair('twintails', 21)
     ties = [np.array([s * .515, 2.03, -.13]) for s in (-1, 1)]
-    line = lambda f: np.interp(f, [0, 35, 56, 72, 90, 104, 125, 180], [36, 33, 24, 6, 10, -6, -30, -39])
+    line = lambda f: np.interp(f, [0, 35, 56, 72, 90, 104, 125, 180], [36, 33, 24, 6, 10, -5, -22, -30])
     h.scalp(line, comb=lambda P, s: np.where(P[:, 0:1] > 0, toward(P, ties[1]), toward(P, ties[0])), tone=.62)
     edge = [(s * f, line(f) + 2, int(s > 0)) for s in (-1, 1) for f in (8, 18, 28, 38, 47, 55, 62, 68, 74, 84, 94, 104, 112, 120, 128, 136, 144, 152, 160, 167, 174)]
     # And from the parting, over the top and down behind.
@@ -553,7 +567,7 @@ def hair_bun():
     """Gathered on top in a wound knot with a pin; some locks loose around the face."""
     h = Hair('bun', 31)
     k = np.array([0, 2.44, -.17])
-    line = lambda f: np.interp(f, [0, 35, 56, 72, 90, 104, 125, 180], [36, 33, 24, 6, 10, -6, -30, -39])
+    line = lambda f: np.interp(f, [0, 35, 56, 72, 90, 104, 125, 180], [36, 33, 24, 6, 10, -5, -22, -30])
     h.scalp(line, comb=lambda P, s: toward(P, k), tone=.62)
     drawn(h, [k + [0, -.10, 0]], [(f, line(abs(f)) + 2, 0) for f in np.linspace(-180, 180, 62, endpoint=False)], .056)
     for i, (tilt, r0, y, w, at) in enumerate(((6, .135, -.085, .062, 0), (-16, .160, -.045, .066, 2.0), (20, .165, .005, .066, 4.2), (-10, .145, .055, .062, 1.0), (14, .105, .100, .058, 3.1), (-4, .055, .125, .050, 5.0))):
@@ -567,6 +581,7 @@ def hair_bun():
     for dx, dz, L in ((.10, -.03, .11), (-.07, -.06, .09), (.03, -.10, .10)):
         b = k + [dx * .5, .13, dz]
         h.lock([b, b + [dx * .4, .05, dz * .3], b + [dx, .06, dz * .8], b + [dx * 1.7, .06 - L * .4, dz * 1.4]], .018, n=9, fat=.35)
+    nape(h, line, .07, tone=.80, w=.018)
     for s in (-1, 1):
         cheek(h, s, ((58, 1.46, .022), (64, 1.36, .026), (68, 1.43, .018)), start=34, lift=.040, fat=.42)
     wisps(h, [(160, -34, .02), (172, -37, .01), (186, -37, -.01), (200, -34, -.02), (214, -29, -.02), (146, -29, .02)], long=.15)
@@ -593,11 +608,18 @@ def hair_curly():
             d = unit(P - CENTER)
             return unit(from_whorl(P, .6) + d * .25 + r * .60 + np.array([0, -.15, .0]))
         P, N = h.trace(phi, th, long * h.r.uniform(.75, 1.2, len(phi)), comb, lift=lift, inertia=2.2, hold=.9, room=room, rise=.4)
-        front = (P[:, -1, 2] > .25) & (P[:, -1, 1] < 1.93)
+        front = (P[:, -1, 2] > .25) & (P[:, -1, 1] < 1.93) & (np.abs(P[:, -1, 0]) < .44)
         P, N, r = P[~front], N[~front], r[~front]
         turn = h.r.uniform(0, 6.28, len(P))
         spins = h.r.uniform(2.0, 2.9, len(P)) * np.where(h.r.random(len(P)) > .5, 1, -1)
         h.locks(P, N, .035, tone=tone, n=21, root=.6, fat=.70, sharp=1.8, high=.62, even=1.0, waves=lambda i: (.040 * h.r.uniform(.85, 1.2), spins[i], turn[i], .9))
+    # Small curls above and before the ears, where the hairline shows.
+    for s in (-1, 1):
+        for f, up_ in ((58, 6), (64, 10), (70, 5), (76, 11), (82, 5), (88, 10), (94, 5), (100, 9), (61, 17), (72, 18), (84, 18), (96, 17)):
+            d = on_skull(way(s * f, line(f) + up_), .01)[0]
+            e = on_skull(way(s * (f + 2), line(f) + up_ + 6), .10)[0]
+            g = on_skull(way(s * (f + 4), line(f) + up_ - 4), .085)[0]
+            h.lock([d, spin(d, e, .5), e, spin(e, g, .5), g], .032, n=19, high=.62, root=.6, fat=.7, sharp=1.8, tone=.98, even=1.0, waves=(.032, h.r.choice([-1, 1]) * h.r.uniform(1.8, 2.5), h.r.uniform(0, 6), .8))
     for x, y in ((-.33, 1.90), (-.24, 1.93), (-.16, 1.90), (-.08, 1.94), (0, 1.90), (.08, 1.93), (.16, 1.91), (.25, 1.94), (.33, 1.89), (-.38, 1.80), (.38, 1.80)):
         a = on_skull(way(np.degrees(np.arctan2(x, .46)), h.r.uniform(46, 58)), .02)[0]
         b = on_skull(way(np.degrees(np.arctan2(x, .46)), 40), .115)[0]

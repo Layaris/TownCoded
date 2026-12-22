@@ -33,7 +33,7 @@ export function spiritFiles(agent: AgentView): { role: Role; url: string }[] {
     { role: 'base', url: part('base-2') },
     { role: 'outfit', url: part(`outfit-${OUTFITS.has(agent.outfit ?? '') ? agent.outfit : 'haori'}-2`) },
   ];
-  if (hair !== 'bald') files.push({ role: 'hair', url: part(`hair-${hair}-2`) });
+  if (hair !== 'bald') files.push({ role: 'hair', url: part(`hair-${hair}-3`) });
   if (beard !== 'none') files.push({ role: 'beard', url: part(`beard-${beard}-2`) });
   const charm = agent.level === 0 ? graphicAsset('extra/ofuda') : null;
   if (charm) files.push({ role: 'charm', url: charm });
