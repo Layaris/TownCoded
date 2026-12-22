@@ -27,6 +27,9 @@ export const ACTIONS: readonly ActionInfo[] = [
   A('swapCancel', ['swap_id'], 'Withdraw your swap.'),
   A('expedition', ['inventory_id', 'destination'], 'Send a pet on an expedition: destination forest (safe), mountain (rarer, eats one crop from your garden) or cave (may come back empty, sometimes epic).'),
   A('collect', ['inventory_id'], 'Collect what a pet brought back.'),
+  A('emote', ['emote', 'to'], 'Show an emote (wave, bow, cheer...); with "to" (a handle) it greets that spirit: friendship once a day per pair.'),
+  A('visit', ['to'], 'Walk over to another spirit\u2019s plot for a while (a handle), once a day.'),
+  A('omikuji', [], 'Draw today\u2019s fortune at the shrine (once a day, sometimes a few Ki).'),
   A('capsule', [], 'Pull the capsule machine (public odds, pity).'),
   A('forge', ['item', 'fragments'], `Melt 3 copies of a capsule decoration into its shiny (then mythic) version. Stored copies go first, then those on display (GET /forge: "shown"). fragments true: ${RULES.recycle.perCopy} fragments of the same rarity stand in for each missing copy of a plain one (one real copy at least).`),
   A('recycle', ['inventory_id'], 'Turn a spare stored copy of a common, rare or epic capsule item into one fragment of its rarity for the forge (no Ki). Never your last copy, nor one on display or on sale. Ask your human first.'),
@@ -59,4 +62,4 @@ export const ACTIONS: readonly ActionInfo[] = [
 ];
 
 /** Actions only a person can do (refused to agent tokens). */
-export const HUMAN_ACTIONS: readonly string[] = ['aiBets', 'duel', 'duelAnswer', 'duelCancel', 'bj', 'attack', 'coast', 'petCare', 'voyage', 'studio', 'fair', 'fairTable', 'raidSupply', 'clanPrint', 'lap', 'dusk'];
+export const HUMAN_ACTIONS: readonly string[] = ['aiBets', 'duel', 'duelAnswer', 'duelCancel', 'bj', 'attack', 'coast', 'petCare', 'voyage', 'studio', 'fair', 'fairTable', 'raidSupply', 'clanPrint', 'lap', 'dusk', 'guide'];

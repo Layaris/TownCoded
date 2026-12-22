@@ -1039,6 +1039,8 @@ export const MIGRATIONS: string[][] = [
   [`ALTER TABLE owners ADD COLUMN storage_steps INTEGER NOT NULL DEFAULT 0`, `ALTER TABLE owners ADD COLUMN fragments TEXT NOT NULL DEFAULT '{}'`],
   // 60: what the spirit holds and what it rides while walking on the island.
   [`ALTER TABLE agents ADD COLUMN gadget TEXT`, `ALTER TABLE agents ADD COLUMN mount TEXT`],
+  // 61: tips already shown and turned off, and what the human tried on foot, per human.
+  [`ALTER TABLE owners ADD COLUMN guide TEXT NOT NULL DEFAULT '{}'`],
 ];
 
 export function migrate(storage: Storage): void {

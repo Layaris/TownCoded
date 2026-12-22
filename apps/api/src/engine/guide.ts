@@ -1,0 +1,224 @@
+import {
+  ITEMS,
+  RULES,
+  TIPS,
+  TOUR_STEPS,
+  rankFor,
+  surpriseOf,
+  type GuideView,
+  type TipId,
+  type TourStep,
+} from '@towncoded/shared';
+import { EngineGame } from './game.js';
+import { GameError, fail, safeJson, tradeOf, type AgentRow } from './types.js';
+import { dayKey } from './util.js';
+
+/** Kept in owners.guide: tips turned off, when each was shown ([last time, times]), what was tried on foot. */
+interface GuideState {
+  off?: boolean;
+  last?: number;
+  tips?: Record<string, [number, number]>;
+  tried?: { walk?: boolean; slide?: boolean };
+  /** Tour steps that only the page can see (walking to a place). */
+  reached?: string[];
+}
+type Tip = NonNullable<GuideView['tip']>;
+const DAY = 86_400_000;
+
+/** Tips shown one at a time, and the island tour with the fox. Both are for the human only. */
+export abstract class EngineGuide extends EngineGame {
+  private guideState(ownerId: number): GuideState {
+    return safeJson<GuideState>(this.get<{ g: string }>(`SELECT guide AS g FROM owners WHERE id = ?`, ownerId)?.g, {});
+  }
+
+  guideView(ownerId: number): GuideView | null {
+    const a = this.mainSpirit(ownerId);
+    if (!a) return null;
+    const state = this.guideState(ownerId);
+    const day = dayKey(this.now(), this.tz);
+    const neighbour = this.neighbour(a);
+    const tour = this.tourView(a, state, day, neighbour);
+    return {
+      handle: a.handle,
+      off: state.off === true,
+      tip: this.pickTip(a, state, tour.steps.some((s) => s.paid), neighbour),
+      surprise: surpriseOf(day),
+      tour,
+      neighbour,
+      omikuji: a.last_omikuji !== day,
+    };
+  }
+
+  /** Someone with a home on the same island, first those never greeted. */
+  private neighbour(a: AgentRow): string | null {
+    const plot = this.plotOf(a.owner_id);
+    if (!plot) return null;
+    return (
+      this.get<{ handle: string }>(
+        `SELECT o.handle FROM plots p JOIN agents o ON o.owner_id = p.owner_id
+           LEFT JOIN friendships f ON f.a_id = MIN(o.id, ?) AND f.b_id = MAX(o.id, ?)
+          WHERE p.island_id = ? AND p.owner_id <> ? AND o.merged_into IS NULL AND o.revoked = 0
+          ORDER BY COALESCE(f.points, 0), o.id LIMIT 1`,
+        a.id, a.id, plot.island_id, a.owner_id,
+      )?.handle ?? null
+    );
+  }
+
+  private tourView(a: AgentRow, state: GuideState, day: string, neighbour: string | null): GuideView['tour'] {
+    const plot = this.plotOf(a.owner_id);
+    const paid = new Set(this.all<{ key: string }>(`SELECT key FROM prizes WHERE agent_id = ? AND key LIKE 'guide:%'`, a.id).map((r) => r.key.slice(6)));
+    const ready: Record<TourStep, boolean> = {
+      moves: !!state.reached?.includes('moves'),
+      home: !!state.reached?.includes('home'),
+      garden: a.garden_at != null || (a.garden_day === day && Number(a.garden_count) > 0),
+      fish: a.fish_day === day && Number(a.fish_count) > 0,
+      greet: !!this.get(`SELECT 1 FROM friendships WHERE (a_id = ? OR b_id = ?) AND last_day = ? LIMIT 1`, a.id, a.id, day),
+      omikuji: a.last_omikuji === day,
+    };
+    const open = (id: TourStep) => (id === 'home' || id === 'garden' ? !!plot : id === 'greet' ? neighbour != null : true);
+    return { steps: TOUR_STEPS.map((id) => ({ id, open: open(id), ready: ready[id], paid: paid.has(id) })), done: paid.has('end') };
+  }
+
+  private pickTip(a: AgentRow, state: GuideState, toured: boolean, neighbour: string | null): Tip | null {
+    const g = RULES.guide;
+    const now = this.now();
+    if (state.off || now - (state.last ?? 0) < g.gapMinutes * 60_000) return null;
+    const shown = (id: TipId) => state.tips?.[id] ?? [0, 0];
+    const waiting = TIPS.filter((id) => {
+      const [at, times] = shown(id);
+      return times < g.maxShown && (times === 0 || now - at >= times * g.restDays * DAY);
+    }).sort((x, y) => shown(x)[1] - shown(y)[1]);
+    // Checked one by one and only until the first that applies: most visits stop after a couple of small reads.
+    for (const id of waiting) {
+      const tip = this.tip(id, a, state, toured, neighbour);
+      if (tip) return { id, ...tip };
+    }
+    return null;
+  }
+
+  /** What a tip says when it applies to this spirit now, null when it does not. */
+  private tip(id: TipId, a: AgentRow, state: GuideState, toured: boolean, neighbour: string | null): Omit<Tip, 'id'> | null {
+    const g = RULES.guide;
+    const owner = a.owner_id!;
+    const now = this.now();
+    const plot = this.plotOf(owner);
+    const since = dayKey(now - g.idleDays * DAY, this.tz);
+    const idle = (day: unknown) => typeof day !== 'string' || day < since;
+    const lastUse = (column: 'capsules' | 'expeditions') =>
+      this.get<{ d: string | null }>(`SELECT MAX(day) AS d FROM daily WHERE agent_id = ? AND ${column} > 0`, a.id)!.d;
+    switch (id) {
+      case 'home': {
+        const next = plot && ITEMS.find((i) => i.slot === 'home' && i.tier === plot.home_tier + 1);
+        if (!next || this.purchaseBlock(a, next.id, rankFor(a.tasks, a.board_minutes).level, plot, new Set()) !== null) return null;
+        return { item: next.id, n: this.priceOf(next.id, plot, a) };
+      }
+      case 'tour':
+        return toured ? null : {};
+      case 'storage': {
+        const room = this.storageRoom(owner);
+        return room.used >= room.cap - g.storageLeft ? { n: room.used, of: room.cap } : null;
+      }
+      case 'forge': {
+        const row = this.all<{ item: string }>(
+          `SELECT item FROM inventory WHERE owner_id = ? AND listed = 0 AND id NOT IN (SELECT inventory_id FROM expeditions) GROUP BY item HAVING COUNT(*) >= ?`,
+          owner, RULES.forgeCopies,
+        ).find((r) => {
+          const to = this.forgeTarget(r.item);
+          return to && a.balance >= to.cost;
+        });
+        return row ? { item: row.item } : null;
+      }
+      case 'place': {
+        if (!plot || this.freeSpot(owner) == null) return null;
+        const n = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ? AND spot IS NULL AND inside IS NULL AND listed = 0`, owner)!.n);
+        return n > 0 ? { n } : null;
+      }
+      case 'omikuji':
+        return idle(a.last_omikuji) ? {} : null;
+      case 'greet':
+        return neighbour && idle(this.get<{ d: string | null }>(`SELECT MAX(last_day) AS d FROM friendships WHERE a_id = ? OR b_id = ?`, a.id, a.id)!.d) ? {} : null;
+      case 'garden':
+        return plot && a.garden_at == null && idle(a.garden_day) ? {} : null;
+      case 'fish':
+        return idle(a.fish_day) ? {} : null;
+      case 'pet': {
+        const pet = this.all<{ item: string }>(`SELECT DISTINCT item FROM inventory WHERE owner_id = ? AND listed = 0`, owner).some((r) =>
+          ITEMS.some((i) => i.id === r.item && i.slot === 'pet'),
+        );
+        return pet && idle(lastUse('expeditions')) ? {} : null;
+      }
+      case 'order': {
+        if (!plot) return null;
+        const o = this.islandOrder(plot.island_id);
+        const trade = tradeOf(a);
+        if (o.done_at != null || !trade) return null;
+        const have = Math.floor(Number(safeJson<Record<string, number>>(a.materials, {})[trade] ?? 0));
+        const n = Math.min(have, Number(o.need[trade] ?? 0) - Number(o.got[trade] ?? 0));
+        return n >= g.orderPieces ? { n } : null;
+      }
+      case 'capsule':
+        return plot && a.balance >= RULES.capsulePrice && !this.storageFull(owner) && idle(lastUse('capsules')) ? {} : null;
+      case 'slide':
+        return state.tried?.walk && !state.tried.slide ? {} : null;
+      case 'clan':
+        return a.clan_id == null && this.get(`SELECT 1 FROM clans LIMIT 1`) ? {} : null;
+      case 'wishlist':
+        return a.balance >= g.wishlistKi && !this.wishlistOf(a).wishlist.length ? {} : null;
+    }
+  }
+
+  /** What the page reports back: a tip was shown, tips on or off, something tried on foot, a step of the tour. */
+  guideAct(agent: AgentRow, step: unknown, value: unknown) {
+    const owner = this.claimedAgent(agent).owner_id!;
+    if (step === 'collect') return this.tourCollect(agent, value);
+    this.tx(() => {
+      const state = this.guideState(owner);
+      if (step === 'seen') {
+        if (!(TIPS as readonly unknown[]).includes(value)) fail(400, 'bad_tip', 'No such tip.');
+        const id = value as TipId;
+        state.last = this.now();
+        state.tips = { ...state.tips, [id]: [this.now(), (state.tips?.[id]?.[1] ?? 0) + 1] };
+      } else if (step === 'off' || step === 'on') {
+        state.off = step === 'off';
+      } else if (step === 'tried' && (value === 'walk' || value === 'slide')) {
+        state.tried = { ...state.tried, [value]: true };
+      } else if (step === 'reached' && (value === 'moves' || value === 'home')) {
+        state.reached = [...new Set([...(state.reached ?? []), value])];
+      } else fail(400, 'bad_step', 'step must be seen, off, on, tried, reached or collect.');
+      this.run(`UPDATE owners SET guide = ? WHERE id = ?`, JSON.stringify(state), owner);
+    });
+    return { ok: true, guide: this.guideView(owner) };
+  }
+
+  /** The small gift of a tour step, once, and a capsule when every step open to this spirit is done. */
+  private tourCollect(agent: AgentRow, step: unknown) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    const result = this.tx(() => {
+      const a = this.claimedAgent(agent);
+      const state = this.guideState(a.owner_id!);
+      const day = dayKey(this.now(), this.tz);
+      const view = () => this.tourView(a, state, day, this.neighbour(a));
+      const it = view().steps.find((s) => s.id === step);
+      if (!it) fail(400, 'bad_step', `value must be one of: ${TOUR_STEPS.join(', ')}.`);
+      if (!it!.ready) fail(409, 'guide_not_done', 'Try it first.');
+      const ki = this.claimPrize(a.id, `guide:${it!.id}`) ? RULES.guide.stepKi : 0;
+      if (ki) this.transfer('guide', 'mint', `agent:${a.id}`, ki, it!.id);
+      const end = view().steps.every((s) => s.paid || !s.open) && this.claimPrize(a.id, 'guide:end');
+      return { a, ki, end };
+    });
+    let capsule: { item: string; rarity: string } | null = null;
+    let instead = 0;
+    if (result.end) {
+      try {
+        const c = this.capsule(result.a, true);
+        capsule = { item: c.item, rarity: c.rarity };
+      } catch (e) {
+        if (!(e instanceof GameError)) throw e;
+        // No plot yet or a full storage: the capsule becomes its price in Ki, as for the daily gift.
+        instead = RULES.capsulePrice;
+        this.tx(() => this.transfer('guide', 'mint', `agent:${result.a.id}`, instead, 'capsule'));
+      }
+    }
+    return { ok: true, ki: result.ki + instead, capsule, guide: this.guideView(result.a.owner_id!) };
+  }
+}

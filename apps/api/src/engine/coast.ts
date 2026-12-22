@@ -167,7 +167,7 @@ export abstract class EngineCoast extends EngineCore {
           state.hybrids[key]!--;
         }
         state.fish -= recipe.fish;
-        state.portions += recipe.portions;
+        state.portions += recipe.portions * this.surprise('cook');
         state.dishes[id] = (state.dishes[id] ?? 0) + 1;
       } else fail(400, 'bad_step', 'Choose cross, pick or cook.');
       this.run('UPDATE agents SET pantry = ? WHERE id = ?', JSON.stringify(pantry), a.id);

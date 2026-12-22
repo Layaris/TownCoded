@@ -60,7 +60,7 @@ export abstract class EnginePetLife extends EngineCoast {
         const day = dayKey(this.now(), this.tz);
         if (story.careDay === day) fail(409, 'pet_cared', 'You already played together today.');
         story.careDay = day;
-        story.bond++;
+        story.bond += this.surprise('pets');
         story.journal.unshift({ at: this.now(), kind: 'care' });
       }
       this.remember(id, story);

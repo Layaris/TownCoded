@@ -132,6 +132,8 @@ describe('Coast', () => {
 describe('Pet diaries and guestbook', () => {
   it('allows one game per day, records trips, and keeps journals private on transfer', () => {
     const ctx = setup(), a = spirit(ctx, 'Natsu'), b = spirit(ctx, 'Aki'), e = ctx.engine;
+    // The surprise of this Monday doubles pet care: the day after it counts one.
+    ctx.clock.advance(DAY);
     fund(ctx, a, 4000);
     const id = e.purchase(a.agent(), 'neko').inventoryId!;
     const care = (charm?: string) => e.petCare(a.agent(), id, charm);
