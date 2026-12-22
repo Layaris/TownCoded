@@ -1035,6 +1035,8 @@ export const MIGRATIONS: string[][] = [
   [`ALTER TABLE agents ADD COLUMN shoes TEXT`, `ALTER TABLE agents ADD COLUMN charm TEXT`],
   // 58: when a workshop offer was opened. Offers already open keep 0: they have waited long enough.
   [`ALTER TABLE workshop_commissions ADD COLUMN opened_at INTEGER NOT NULL DEFAULT 0`],
+  // 59: storage places bought (steps) and the fragments of recycled capsule items ({ rarity: n }), per human.
+  [`ALTER TABLE owners ADD COLUMN storage_steps INTEGER NOT NULL DEFAULT 0`, `ALTER TABLE owners ADD COLUMN fragments TEXT NOT NULL DEFAULT '{}'`],
 ];
 
 export function migrate(storage: Storage): void {

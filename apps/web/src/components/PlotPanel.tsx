@@ -15,6 +15,8 @@ export interface TradeView {
   items: { id: number; pet?: PetStory; item: string; spot: number | null; inside?: number | null; serial: number | null; listing: { listingId: string; price: number } | null; awayUntil: number | null }[];
   decorSpots: number;
   storage: number;
+  /** Places of the storage pool, items over the cap (the prize box) and the price of more places (null: none left). */
+  room: { used: number; cap: number; free: number; box: number; boxSize: number; nextPrice: number | null };
   /** Spot numbers on the flying islet (empty until it opens). */
   isletSpots?: number[];
   offersIn: { offerId: string; price: number; item: string; from: { handle: string; name: string } }[];
@@ -90,9 +92,10 @@ export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () 
   // Items inside the home have their own room: only the ones placed nowhere fill the storage.
   const indoors = data.items.filter((i) => i.spot == null && i.inside != null);
   const stored = data.items.filter((i) => i.spot == null && i.inside == null);
-  // The server counts plot spots and storage as one pool (decorSpots + storage): a free plot spot is room in storage
-  // too, so the storage holds more than `storage` while the plot is not full (the islet is apart).
-  const storageRoom = data.storage + data.decorSpots - placed.filter((i) => i.spot! < data.decorSpots).length;
+
+  const room = data.room;
+  const copies = new Map<string, number>();
+  for (const i of data.items) copies.set(i.item, (copies.get(i.item) ?? 0) + 1);
 
   const row = (i: TradeView['items'][number]) => {
     const def = ITEM_BY_ID.get(i.item);
@@ -173,6 +176,17 @@ export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () 
                     </option>
                   ))}
                 </select>
+              )}
+              {i.spot == null && i.inside == null && def?.capsule && RULES.recycle.rarities.includes(def.capsule) && copies.get(i.item)! > 1 && (
+                <button
+                  className="btn small"
+                  onClick={async () => {
+                    if (await askConfirm(p.recycleConfirm(name(i.item), RARITY[lang][def.capsule!] ?? '')))
+                      void act({ action: 'recycle', inventory_id: i.id }, p.recycled(RARITY[lang][def.capsule!] ?? ''));
+                  }}
+                >
+                  {p.recycle}
+                </button>
               )}
               {def?.tradable && (
                 <button
@@ -270,6 +284,29 @@ export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () 
         <button className={'btn small'+(byName?' primary':'')} aria-pressed={byName} onClick={()=>setByName(!byName)}>A–Z</button>
         <output>{visible(data.items).length} / {data.items.length}</output>
       </div>
+      <div className="manage" id="storage" style={{ padding: 12, borderRadius: 12 }}>
+        <div className="row" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+          <b>{p.room(Math.min(room.used, room.cap), room.cap)}</b>
+          {room.nextPrice != null && (
+            <button
+              className="btn small"
+              disabled={data.balance < room.nextPrice}
+              onClick={async () => {
+                const price = room.nextPrice!;
+                if (await askConfirm(p.moreRoomConfirm(RULES.storageExtra.slots, price))) void act({ action: 'storage', price }, p.moreRoomDone(RULES.storageExtra.slots));
+              }}
+            >
+              {p.moreRoom(RULES.storageExtra.slots)} · <span className="ki">{fmt(room.nextPrice, lang)}</span>
+            </button>
+          )}
+        </div>
+        <progress value={Math.min(room.used, room.cap)} max={room.cap} aria-label={p.room(Math.min(room.used, room.cap), room.cap)} style={{ width: '100%', accentColor: 'var(--gold)' }} />
+        {room.used >= room.cap && (
+          <p style={{ margin: 0, fontSize: 13 }}>
+            <GameIcon name="gift"/> {p.prizeBox(room.box, room.boxSize)}
+          </p>
+        )}
+      </div>
       {placed.length > 0 && (
         <div className="stack" style={{ gap: 4 }}>
           <span className="dim" style={{ fontSize: 13 }}>
@@ -287,7 +324,7 @@ export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () 
       {stored.length > 0 && (
         <div className="stack" style={{ gap: 4 }}>
           <span className="dim" style={{ fontSize: 13 }}>
-            {p.stored} · {stored.length}/{storageRoom}
+            {p.stored} · {stored.length}
           </span>
           {visible(stored).map(row)}
         </div>

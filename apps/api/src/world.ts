@@ -478,7 +478,7 @@ export class World extends DurableObject<Env> {
         this.limit(`capsule:${ip}`, 30, 60_000);
         return ok(e.capsule(this.agent(cx)));
       case 'forge':
-        return ok(e.forge(this.agent(cx), b.item));
+        return ok(e.forge(this.agent(cx), b.item, b.fragments === true));
       case 'forgeView':
         return ok(e.forgeView(this.agent(cx)));
       case 'clanCreate':
@@ -762,7 +762,12 @@ export class World extends DurableObject<Env> {
         this.limit(`capsule:${ip}`, 30, 60_000);
         return ok(e.capsule(a));
       case 'forge':
-        return ok(e.forge(a, b.item));
+        return ok(e.forge(a, b.item, b.fragments === true));
+      // A spare capsule item becomes a fragment for the forge; more storage places for Ki.
+      case 'recycle':
+        return ok(e.recycle(a, b.inventory_id));
+      case 'storage':
+        return ok(e.buyStorage(a, b.price));
       // First-day path gifts, choosing a mentor, a sticker on someone's home (fixed list, no text).
       case 'starterClaim':
         return ok(e.starterClaim(a, b.step, human && b.stamp === true));

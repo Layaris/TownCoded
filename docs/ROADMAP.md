@@ -181,6 +181,8 @@ Approved by the owner on 2026-12-22, to build next in a separate piece of work (
 
 Not chosen: replay of the best move.
 
+- [x] Storage: prize box, recycling spares into forge fragments, more places for Ki (2026-12-22)
+
 ## Later (decided, not now)
 
 - [ ] **Legal pages** on the site: privacy, terms, minimum age; trademark check of the name

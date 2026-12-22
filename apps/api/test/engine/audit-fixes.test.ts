@@ -484,7 +484,7 @@ describe('25 · 35 · the storage cap', () => {
     const ctx = setup();
     const s = spirit(ctx, 'Keeper');
     fund(ctx, s, 5000);
-    fill(ctx, s.ownerId, cap);
+    fill(ctx, s.ownerId, cap + RULES.prizeBox); // capsules stop only once the prize box is full too
     try {
       ctx.engine.capsule(s.agent());
       throw new Error('expected storage_full');

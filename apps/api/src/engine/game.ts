@@ -17,6 +17,7 @@ import {
   ASCENSION_WORK,
   ascensionCost,
   floorPrice,
+  storageStepPrice,
   rankStars,
   ACHIEVEMENT_BY_ID,
   CAPSULE_ODDS,
@@ -2663,6 +2664,7 @@ export class EngineGame extends EngineVillage {
             home: { tier: plot.home_tier, name: homeName(plot.home_tier).en },
             build: plot.build_item ? { item: plot.build_item, tier: plot.build_tier, done: plot.build_done, need: plot.build_need } : null,
             items: plotItems.map((i) => ({ id: i.id, item: i.item, spot: i.spot, serial: i.serial, listed: !!i.listed })),
+            storage: this.storageRoom(a.owner_id!),
           }
         : null,
       waiting_list: a.owner_id != null && !plot,
@@ -2710,6 +2712,8 @@ export class EngineGame extends EngineVillage {
     const level = rankFor(a.tasks, a.board_minutes).level;
     const plot = this.plotOf(a.owner_id);
     const owned = new Set(this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a.id).map((r) => r.item));
+    // Decorations and pets belong to the human, not to the spirit: only shown as owned, they can be bought again.
+    const placeable = new Set(this.all<{ item: string }>(`SELECT DISTINCT item FROM inventory WHERE owner_id = ?`, a.owner_id).map((r) => r.item));
     return {
       balance: a.balance,
       level,
@@ -2738,7 +2742,7 @@ export class EngineGame extends EngineVillage {
           festival: !!i.festival,
           available: blocked === null,
           blocked,
-          owned: owned.has(i.id),
+          owned: owned.has(i.id) || placeable.has(i.id),
         };
       }),
     };
@@ -2853,15 +2857,75 @@ export class EngineGame extends EngineVillage {
    * first, then in storage). Items inside the home or on the flying islet never count: rooms and the islet are
    * bought as real extra room, so they must not eat the storage.
    */
-  protected storageFull(ownerId: number): boolean {
-    const pool = Number(
+  protected storageFull(ownerId: number, extra = 0): boolean {
+    const r = this.storageRoom(ownerId);
+    return r.used >= r.cap + extra;
+  }
+
+  /** The pool: places used and in all, how many items sit over the cap (the prize box) and the price of more places. */
+  protected storageRoom(ownerId: number) {
+    const used = Number(
       this.get<{ n: number }>(
         `SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ? AND inside IS NULL AND (spot IS NULL OR spot < ?)`,
         ownerId,
         RULES.decorSpots,
       )!.n,
     );
-    return pool >= RULES.decorSpots + RULES.storageSlots;
+    const steps = Number(this.get<{ n: number }>(`SELECT storage_steps AS n FROM owners WHERE id = ?`, ownerId)?.n ?? 0);
+    const cap = RULES.decorSpots + RULES.storageSlots + steps * RULES.storageExtra.slots;
+    return { used, cap, free: Math.max(0, cap - used), box: Math.max(0, used - cap), boxSize: RULES.prizeBox, steps, nextPrice: storageStepPrice(steps) };
+  }
+
+  /** Buys more storage places (Ki burned). `price` is the one the caller saw: a dearer step is refused. */
+  buyStorage(agent: AgentRow, seen?: unknown) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    return this.tx(() => {
+      const a = this.claimedAgent(agent);
+      const price = this.storageRoom(a.owner_id!).nextPrice;
+      if (price == null) fail(409, 'storage_max', 'Your storage is as big as it gets.');
+      if (seen != null && Number(seen) !== price) fail(409, 'storage_price_changed', `More storage costs ${price} Ki now.`);
+      if (a.balance < price!) fail(402, 'insufficient_ki', `More storage costs ${price} Ki.`);
+      this.transfer('storage', `agent:${a.id}`, 'burn', price!, `${RULES.storageExtra.slots} storage places`);
+      this.run(`UPDATE owners SET storage_steps = storage_steps + 1 WHERE id = ?`, a.owner_id);
+      this.run(`UPDATE agents SET prestige = prestige + ? WHERE id = ?`, price!, a.id);
+      return { ok: true, room: this.storageRoom(a.owner_id!), ...this.balanceOf(a.id) };
+    });
+  }
+
+  protected fragments(ownerId: number): Record<string, number> {
+    return safeJson<Record<string, number>>(this.get<{ f: string }>(`SELECT fragments AS f FROM owners WHERE id = ?`, ownerId)?.f, {});
+  }
+
+  protected addFragments(ownerId: number, rarity: string, n: number): Record<string, number> {
+    const f = this.fragments(ownerId);
+    f[rarity] = (f[rarity] ?? 0) + n;
+    this.run(`UPDATE owners SET fragments = ? WHERE id = ?`, JSON.stringify(f), ownerId);
+    return f;
+  }
+
+  /** Turns one spare stored copy of a capsule item into a fragment of its rarity. Displayed, listed and last copies are safe. */
+  recycle(agent: AgentRow, inventoryRaw: unknown) {
+    if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
+    return this.tx(() => {
+      const a = this.claimedAgent(agent);
+      const inv = this.get<{ id: number; item: string; spot: number | null; inside: number | null; listed: number }>(
+        `SELECT id, item, spot, inside, listed FROM inventory WHERE id = ? AND owner_id = ?`,
+        Math.floor(Number(String(inventoryRaw ?? '').replace(/^inv_/, ''))),
+        a.owner_id,
+      );
+      if (!inv) fail(404, 'not_owned', 'No such item.');
+      const rarity = ITEM_BY_ID.get(inv!.item)?.capsule;
+      if (!rarity || !RULES.recycle.rarities.includes(rarity)) fail(409, 'not_recyclable', 'Only common, rare and epic capsule items can be recycled.');
+      if (inv!.listed) fail(409, 'listed', 'Withdraw it from the market first.');
+      if (this.away(inv!.id)) fail(409, 'on_expedition', 'That pet is away on an expedition.');
+      if (inv!.spot != null || inv!.inside != null) fail(409, 'on_display', 'That one is on display: put it in storage first.');
+      const copies = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ? AND item = ?`, a.owner_id, inv!.item)!.n);
+      if (copies < 2) fail(409, 'last_copy', 'That is your only copy: only spares can be recycled.');
+      this.keepInAlbum(a.owner_id, inv!.item);
+      this.dropSwapsOf(inv!.id);
+      this.run(`DELETE FROM inventory WHERE id = ?`, inv!.id);
+      return { ok: true, item: inv!.item, rarity, fragments: this.addFragments(a.owner_id!, rarity!, 1), room: this.storageRoom(a.owner_id!) };
+    });
   }
 
   protected freeSpot(ownerId: number): number | null {
@@ -3081,7 +3145,7 @@ export class EngineGame extends EngineVillage {
       const day = dayKey(this.now(), this.tz);
       const used = Number(this.get<{ c: number }>(`SELECT capsules AS c FROM daily WHERE agent_id = ? AND day = ?`, a.id, day)?.c ?? 0);
       if (!free && used >= RULES.capsulesPerDay) fail(429, 'capsule_limit', `At most ${RULES.capsulesPerDay} capsules a day.`);
-      if (this.storageFull(a.owner_id!)) fail(409, 'storage_full', 'Your storage is full: place something on your plot, islet or inside your home, or sell, gift or swap something first.');
+      if (this.storageFull(a.owner_id!, RULES.prizeBox)) fail(409, 'storage_full', 'Your storage is full: place something on your plot, islet or inside your home, or sell, gift or swap something first.');
       if (!free) this.transfer('capsule', `agent:${a.id}`, 'burn', RULES.capsulePrice, 'capsule');
       let rarity = rollRarity();
       const pity = a.capsule_pity + 1;
@@ -3115,7 +3179,8 @@ export class EngineGame extends EngineVillage {
   // ---------------------------------------------------------------------------
   // Spirit forge: copies of one capsule decoration melt into its shiny version. Ki is burned, never created.
 
-  forge(agent: AgentRow, itemRaw: unknown) {
+  /** `withFragments`: fragments of the same rarity stand in for the missing copies (at least one real copy melts). */
+  forge(agent: AgentRow, itemRaw: unknown, withFragments = false) {
     if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     return this.tx(() => {
       const a = this.claimedAgent(agent);
@@ -3131,8 +3196,14 @@ export class EngineGame extends EngineVillage {
         id,
         RULES.forgeCopies,
       );
-      if (copies.length < RULES.forgeCopies) fail(409, 'not_enough_copies', `The forge needs ${RULES.forgeCopies} copies of ${id} that are not on sale.`);
-      const { item, cost } = target!;
+      const { item, cost, fragment } = target!;
+      const missing = RULES.forgeCopies - copies.length;
+      const pieces = missing * RULES.recycle.perCopy;
+      if (missing > 0) {
+        if (!withFragments || !fragment || copies.length === 0) fail(409, 'not_enough_copies', `The forge needs ${RULES.forgeCopies} copies of ${id} that are not on sale.`);
+        if ((this.fragments(a.owner_id!)[fragment!] ?? 0) < pieces) fail(409, 'not_enough_fragments', `The missing copies need ${pieces} ${fragment} fragments.`);
+        this.addFragments(a.owner_id!, fragment!, -pieces);
+      }
       this.transfer('forge', `agent:${a.id}`, 'burn', cost, item.id);
       this.keepInAlbum(a.owner_id, id);
       for (const c of copies) {
@@ -3149,34 +3220,49 @@ export class EngineGame extends EngineVillage {
       this.plotBadges(a, islandId);
       this.markDirty(islandId);
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
-      return { item: item.id, from: id, copies: RULES.forgeCopies, cost, inventoryId, spot, balance };
+      return { item: item.id, from: id, copies: copies.length, cost, fragments: pieces, inventoryId, spot, balance };
     });
   }
 
-  /** What copies of `id` melt into at the forge, and the Ki it burns (null when it cannot be forged). */
-  protected forgeTarget(id: string): { item: Item; cost: number } | null {
+  /** What copies of `id` melt into at the forge, the Ki it burns and the fragments that can stand in for a copy (null when it cannot be forged). */
+  protected forgeTarget(id: string): { item: Item; cost: number; fragment: string | null } | null {
     const from = ITEM_BY_ID.get(id);
     const item = ITEMS.find((i) => i.forgedFrom === id);
     if (!from || !item || !isReleased(item.expansion, this.now())) return null;
     const rarity = (from.capsule ?? from.capsuleOf)!;
-    return { item, cost: forgeTier(item.id) === 2 ? RULES.forgeMythicKi[rarity] : RULES.forgeKi[rarity] };
+    const mythic = forgeTier(item.id) === 2;
+    return {
+      item,
+      cost: mythic ? RULES.forgeMythicKi[rarity] : RULES.forgeKi[rarity],
+      fragment: !mythic && RULES.recycle.rarities.includes(rarity) ? rarity : null,
+    };
   }
 
-  /** What the forge can make right now from the human's items: copies owned (not on sale) per recipe. */
+  /**
+   * What the forge can make right now from the human's items: copies owned (not on sale) per recipe, how many copies on
+   * display it would use (`shown`: stored ones go first) and the fragments that would complete it (null when they cannot).
+   */
   forgeView(agent: AgentRow) {
     const a = this.claimedAgent(agent);
     const counts = new Map(
-      this.all<{ item: string; n: number }>(
-        `SELECT i.item, COUNT(*) AS n FROM inventory i WHERE i.owner_id = ? AND i.listed = 0
+      this.all<{ item: string; n: number; stored: number }>(
+        `SELECT i.item, COUNT(*) AS n, SUM(i.spot IS NULL AND i.inside IS NULL) AS stored FROM inventory i WHERE i.owner_id = ? AND i.listed = 0
            AND NOT EXISTS (SELECT 1 FROM expeditions e WHERE e.inventory_id = i.id) GROUP BY i.item`,
         a.owner_id,
-      ).map((r) => [r.item, Number(r.n)]),
+      ).map((r) => [r.item, { n: Number(r.n), stored: Number(r.stored) }]),
     );
     const recipes = ITEMS.filter((i) => i.forgedFrom).flatMap((i) => {
       const t = this.forgeTarget(i.forgedFrom!);
-      return t ? [{ from: i.forgedFrom!, item: i.id, tier: forgeTier(i.id), rarity: i.capsuleOf!, have: counts.get(i.forgedFrom!) ?? 0, cost: t.cost }] : [];
+      if (!t) return [];
+      const { n: have, stored } = counts.get(i.forgedFrom!) ?? { n: 0, stored: 0 };
+      const melted = Math.min(have, RULES.forgeCopies);
+      return [{
+        from: i.forgedFrom!, item: i.id, tier: forgeTier(i.id), rarity: i.capsuleOf!, have, cost: t.cost,
+        shown: Math.max(0, melted - stored),
+        fragments: t.fragment && have > 0 ? (RULES.forgeCopies - melted) * RULES.recycle.perCopy : null,
+      }];
     });
-    return { copies: RULES.forgeCopies, balance: a.balance, recipes };
+    return { copies: RULES.forgeCopies, balance: a.balance, fragments: this.fragments(a.owner_id!), recipes };
   }
 
   // ---------------------------------------------------------------------------
@@ -7779,7 +7865,7 @@ export class EngineGame extends EngineVillage {
       );
       if (!ex) fail(404, 'no_expedition', 'That pet is not on an expedition.');
       if (Number(ex!.returns_at) > this.now()) fail(409, 'not_back_yet', 'The pet is not back yet.');
-      if (this.storageFull(a.owner_id!)) fail(409, 'storage_full', 'Your storage is full: place something on your plot, islet or inside your home, or sell, gift or swap something first.');
+      if (this.storageFull(a.owner_id!, RULES.prizeBox)) fail(409, 'storage_full', 'Your storage is full: place something on your plot, islet or inside your home, or sell, gift or swap something first.');
       this.run(`DELETE FROM expeditions WHERE inventory_id = ?`, ex!.inventory_id);
       const pet = this.get<{ item: string }>(`SELECT item FROM inventory WHERE id = ?`, ex!.inventory_id)?.item ?? null;
       const dest = EXPEDITION_DESTS[ex!.dest] ?? EXPEDITION_DESTS.forest!;
@@ -7914,6 +8000,7 @@ export class EngineGame extends EngineVillage {
     const day = dayKey(this.now(), this.tz);
     const week = weekNumber(this.now(), this.tz);
     const vote = this.get<{ plot_owner: number }>(`SELECT plot_owner FROM home_votes WHERE week = ? AND voter_owner = ?`, week, a.owner_id);
+    const room = this.storageRoom(a.owner_id!);
     const listingOf = new Map(listings.map((l) => [Number(l.inventory_id), l]));
     const awayOf = new Map(away.map((x) => [Number(x.inventory_id), Number(x.returns_at)]));
     return {
@@ -7930,7 +8017,10 @@ export class EngineGame extends EngineVillage {
         ...(ITEM_BY_ID.get(i.item)?.slot === 'pet' ? { pet: this.petStory(i, a.owner_id!, day) } : {}),
       })),
       decorSpots: RULES.decorSpots,
-      storage: RULES.storageSlots,
+      storage: RULES.storageSlots + room.steps * RULES.storageExtra.slots,
+      // Places used and free, the prize box and the price of more places.
+      room,
+      fragments: this.fragments(a.owner_id!),
       // Spot numbers on the flying islet, once it is open (empty before).
       isletSpots: this.isletOpen(a) ? Array.from({ length: RULES.islet.spots }, (_, i) => RULES.islet.firstSpot + i) : [],
       offersIn: offersIn.map((o) => ({ offerId: `off_${o.id}`, listingId: `lst_${o.listing_id}`, price: o.price, item: o.item, from: { handle: o.handle, name: o.name } })),

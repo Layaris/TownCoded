@@ -15,6 +15,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-magazzino',
+    date: '2026-12-22',
+    en: {
+      title: 'A storage that never blocks you',
+      items: [
+        `Prize box: with the storage full, capsules and expeditions still give their prize, up to ${RULES.prizeBox} more. Pets no longer stay stuck, and nothing expires.`,
+        `Recycle your spare capsule items in My plot: they become fragments, and at the forge ${RULES.recycle.perCopy} of the same rarity stand in for a missing copy.`,
+        `More room: buy ${RULES.storageExtra.slots} storage places at a time, from ${RULES.storageExtra.base} Ki.`,
+        'The forge now warns you before it uses a copy that is on display.',
+      ],
+    },
+    it: {
+      title: 'Un magazzino che non ti blocca più',
+      items: [
+        `Cassetta dei premi: a magazzino pieno, capsule e spedizioni danno lo stesso il premio, fino a ${RULES.prizeBox} in più. Gli animali non restano più bloccati e nulla scade.`,
+        `Ricicla i doppioni delle capsule in Il mio terreno: diventano frammenti, e alla forgia ${RULES.recycle.perCopy} della stessa rarità valgono una copia mancante.`,
+        `Più spazio: compri ${RULES.storageExtra.slots} posti di magazzino alla volta, da ${RULES.storageExtra.base} Ki.`,
+        'La forgia ora ti avvisa prima di usare una copia esposta.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-insieme',
     date: '2026-12-22',
     en: {

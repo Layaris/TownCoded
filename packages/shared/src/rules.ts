@@ -217,6 +217,22 @@ export const RULES = {
    */
   storageSlots: 16,
   /**
+   * More storage, bought with Ki (burned): `slots` places at a time, at most `max` times, each step `growth` times the
+   * price of the one before (storageStepPrice). 24,650 Ki in all: a long spend for who has built everything.
+   */
+  storageExtra: { slots: 4, base: 500, growth: 1.5, max: 8 },
+  /**
+   * The prize box: with the storage full, what capsules and expeditions bring still arrives, up to this many items over
+   * the cap. Nothing in it expires; shop, market, gifts and crafting keep the plain cap.
+   */
+  prizeBox: 6,
+  /**
+   * Recycling: a spare stored copy of a capsule item becomes one fragment of its rarity (never Ki). At the forge
+   * `perCopy` fragments stand in for one missing copy of a plain decoration of that same rarity, so common spares never
+   * turn into epics. No legendary: nothing legendary can be forged.
+   */
+  recycle: { rarities: ['common', 'rare', 'epic'] as readonly string[], perCopy: 2 },
+  /**
    * The flying islet: a small island floating by the home, joined by a little bridge. It opens for a spirit of
    * rank `minLevel` (Meijin) whose home is at least `minHomeTier` (machiya), and holds `spots` more decorations
    * or pets, at spot numbers from `firstSpot`. The pagoda stays the goal after it.
@@ -822,6 +838,12 @@ export function seasonTheme(season: number): SeasonTheme {
 export function floorPrice(tier: number): number {
   const extra = Math.max(0, tier - 4);
   return Math.round((RULES.pagodaFloorBase * RULES.pagodaFloorGrowth ** extra) / 50) * 50;
+}
+
+/** Price of the next `RULES.storageExtra.slots` storage places after `bought` steps (null at the last step). */
+export function storageStepPrice(bought: number): number | null {
+  const x = RULES.storageExtra;
+  return bought >= x.max ? null : Math.round((x.base * x.growth ** bought) / 50) * 50;
 }
 
 /** Cost of the next island ascension level. */
