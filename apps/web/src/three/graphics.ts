@@ -50,6 +50,21 @@ const names = new Set([
   'decorazioni/album_scarecrow',
   'decorazioni/album_cabinet',
   'decorazioni/album_kennel',
+  // Trophies of the island games and prizes of the season path.
+  'decorazioni/isle_snowman',
+  'decorazioni/isle_ghost_jar',
+  'decorazioni/isle_hill_flag',
+  'decorazioni/isle_cup',
+  'decorazioni/gyotaku_board',
+  'decorazioni/sky_bell',
+  'decorazioni/path_sakura_picnic',
+  'decorazioni/path_sakura_tree',
+  'decorazioni/path_matsuri_goldfish',
+  'decorazioni/path_matsuri_mikoshi',
+  'decorazioni/path_momiji_bridge',
+  'decorazioni/path_momiji_moonview',
+  'decorazioni/path_yuki_kamakura',
+  'decorazioni/path_yuki_kotatsu',
   'catalogo/home_0',
   'catalogo/home_1',
   'catalogo/home_2',
@@ -179,20 +194,17 @@ const names = new Set([
   'attivita/namazu',
   'attivita/yamame',
   'attivita/sky_turtle',
-  'attivita/daikon',
-  'attivita/cabbage',
-  'attivita/tomato',
   'album/ebi',
   'album/sawagani',
   'album/carp',
   'album/koi',
   'album/dragon_koi',
-  'album/cucumber',
-  'album/eggplant',
-  'album/sweet_potato',
-  'album/corn',
-  'album/strawberry',
   'extra/ofuda',
+  // The treasure of the day.
+  'tesoro/chest',
+  'tesoro/chest_lid',
+  'tesoro/hole',
+  'tesoro/spade',
 ]);
 // Static assets are cached as immutable, so revised geometry gets a new URL.
 const revisedGraphics: Readonly<Record<string, string | undefined>> = {
@@ -229,6 +241,10 @@ const revisedGraphics: Readonly<Record<string, string | undefined>> = {
   'ambiente/work_terminal': 'ambiente/work_terminal-v2',
   'ambiente/stone_stairs': 'ambiente/stone_stairs-v2',
   'ambiente/wood_bench': 'ambiente/wood_bench-v2',
+  'decorazioni/album_aquarium': 'decorazioni/album_aquarium-v2',
+  'decorazioni/album_scarecrow': 'decorazioni/album_scarecrow-v2',
+  'decorazioni/album_cabinet': 'decorazioni/album_cabinet-v2',
+  'decorazioni/album_kennel': 'decorazioni/album_kennel-v2',
   'decorazioni/garden_stage_1': 'decorazioni/garden_stage_1-v2',
   'decorazioni/garden_stage_2': 'decorazioni/garden_stage_2-v2',
   'decorazioni/garden_stage_3': 'decorazioni/garden_stage_3-v2',
@@ -254,13 +270,40 @@ const revisedGraphics: Readonly<Record<string, string | undefined>> = {
   'catalogo/home_2': 'catalogo/home_2-v3',
   'catalogo/home_3': 'catalogo/home_3-v4',
   'catalogo/home_4': 'catalogo/home_4-v3',
-  'catalogo/koi_pond': 'catalogo/koi_pond-v2',
-  'catalogo/stone_lantern': 'catalogo/stone_lantern-v2',
+  'catalogo/koi_pond': 'catalogo/koi_pond-v3',
+  'catalogo/stone_lantern': 'catalogo/stone_lantern-v3',
   'ambiente/home_islet': 'ambiente/home_islet-v3',
   'ambiente/home_islet_stone': 'ambiente/home_islet_stone-v3',
   'catalogo/shikigami': 'catalogo/shikigami-ears-v2',
   'capelli/long': 'capelli/long-v2',
   'capelli/curly': 'capelli/curly-v2',
+  'decorazioni/paired_lantern': 'decorazioni/paired_lantern-v2',
+  'catalogo/bamboo': 'catalogo/bamboo-v2',
+  'catalogo/ltd_snow_lantern': 'catalogo/ltd_snow_lantern-v2',
+  'catalogo/bonsai': 'catalogo/bonsai-v2',
+  'catalogo/wind_chime': 'catalogo/wind_chime-v2',
+  'catalogo/torii': 'catalogo/torii-v2',
+  'catalogo/golden_lantern': 'catalogo/golden_lantern-v2',
+  'catalogo/ltd_plum_tree': 'catalogo/ltd_plum_tree-v2',
+  'catalogo/ltd_winter_camellia': 'catalogo/ltd_winter_camellia-v2',
+  'catalogo/ltd_kadomatsu': 'catalogo/ltd_kadomatsu-v2',
+  'catalogo/ltd_sakura_gate': 'catalogo/ltd_sakura_gate-v2',
+  'catalogo/ramen_stall': 'catalogo/ramen_stall-v2',
+  'catalogo/arcade_cabinet': 'catalogo/arcade_cabinet-v2',
+  'catalogo/firework_stand': 'catalogo/firework_stand-v2',
+  'catalogo/taiko_drum': 'catalogo/taiko_drum-v2',
+  'catalogo/ltd_hina_dolls': 'catalogo/ltd_hina_dolls-v2',
+  'catalogo/ltd_setsubun_altar': 'catalogo/ltd_setsubun_altar-v2',
+  'catalogo/ltd_kiri_seed_chest': 'catalogo/ltd_kiri_seed_chest-v2',
+  'catalogo/ltd_nishijin_loom': 'catalogo/ltd_nishijin_loom-v2',
+  'catalogo/onigiri_lamp': 'catalogo/onigiri_lamp-v2',
+  'catalogo/koinobori': 'catalogo/koinobori-v2',
+  'catalogo/ltd_dragon_kite': 'catalogo/ltd_dragon_kite-v2',
+  'catalogo/daruma': 'catalogo/daruma-v2',
+  'catalogo/maneki_neko': 'catalogo/maneki_neko-v2',
+  'catalogo/golden_maneki': 'catalogo/golden_maneki-v2',
+  'catalogo/teru_bozu': 'catalogo/teru_bozu-v2',
+  'catalogo/spirit_fox_statue': 'catalogo/spirit_fox_statue-v2',
 };
 
 export function graphicAsset(key: string): string | undefined {
@@ -277,6 +320,20 @@ const aliases: Readonly<Record<string, string | undefined>> = {
   'decor:album_scarecrow': 'decorazioni/album_scarecrow',
   'decor:album_cabinet': 'decorazioni/album_cabinet',
   'decor:album_kennel': 'decorazioni/album_kennel',
+  'decor:isle_snowman': 'decorazioni/isle_snowman',
+  'decor:isle_ghost_jar': 'decorazioni/isle_ghost_jar',
+  'decor:isle_hill_flag': 'decorazioni/isle_hill_flag',
+  'decor:isle_cup': 'decorazioni/isle_cup',
+  'decor:gyotaku_board': 'decorazioni/gyotaku_board',
+  'decor:sky_bell': 'decorazioni/sky_bell',
+  'decor:path_sakura_picnic': 'decorazioni/path_sakura_picnic',
+  'decor:path_sakura_tree': 'decorazioni/path_sakura_tree',
+  'decor:path_matsuri_goldfish': 'decorazioni/path_matsuri_goldfish',
+  'decor:path_matsuri_mikoshi': 'decorazioni/path_matsuri_mikoshi',
+  'decor:path_momiji_bridge': 'decorazioni/path_momiji_bridge',
+  'decor:path_momiji_moonview': 'decorazioni/path_momiji_moonview',
+  'decor:path_yuki_kamakura': 'decorazioni/path_yuki_kamakura',
+  'decor:path_yuki_kotatsu': 'decorazioni/path_yuki_kotatsu',
   'tree:pine:yuki': 'ambiente/snow_pine',
   'tree:round:yuki': 'ambiente/snow_rowan',
   'tree:round:momiji': 'ambiente/maple_autumn',
@@ -311,8 +368,20 @@ const family: Readonly<Record<string, string | undefined>> = {
   decor: 'catalogo', work: 'catalogo',
 };
 
-export function replacementFor(model: string) {
+export type Forge = 'shiny' | 'mythic';
+
+export function forgeOf(model: string): Forge | null {
+  if (model.startsWith('decor:shiny_')) return 'shiny';
+  return model.startsWith('decor:mythic_') ? 'mythic' : null;
+}
+
+/** The plinth under a decoration of the spirit forge. */
+export const plinthOf = (forge: Forge) => `${graphicsAssets}/decorazioni/forged_${forge}.glb`;
+
+export function replacementFor(model: string): string | undefined {
   if (!detailedGraphics) return;
+  // A forged decoration is its plain model, gilded by forged.ts.
+  if (forgeOf(model)) return replacementFor(model.replace(/^decor:(shiny|mythic)_/, 'decor:'));
   const [namespace = '', id] = model.split(':');
   const exact = aliases[model] ?? aliases[`${namespace}:${id}`] ?? aliases[namespace];
   if (exact) return graphicAsset(exact);

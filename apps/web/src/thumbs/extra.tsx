@@ -1,6 +1,7 @@
 // What the catalogue of the graphics shows besides the items of the shop (scripts/catalogue): `?item=<kind>:<what>`.
 //   glb:famigli/fox · shape:isle:bombModel · ring:igloo · vox:pet:neko · hair:bob · beard:full
 //   familiar:claude · legend:claude · tack:saddle_gold · weapon:spear · clan:hall · tank:koi · crowned:isle_crown · washitsu · life:pet:neko|walk 1.2|3
+import { Treasure } from '../three/Treasure';
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -42,10 +43,11 @@ function Glb({ path }: { path: string }) {
 
 function Shape({ what }: { what: string }) {
   const parts = useMemo(() => {
-    const [from = '', name = '', ...args] = what.split(':');
+    const [from = '', name = '', ...args] = what.replace('+far', '').split(':');
     const make = MODULES[from]?.[name];
     if (typeof make !== 'function') throw new Error(`no shape ${what}`);
     const made: unknown = make(...(args.length ? JSON.parse(args.join(':')) : []));
+    if (made && typeof made === 'object' && 'near' in made && 'far' in made) return [what.endsWith('+far') ? made.far as THREE.BufferGeometry : made.near as THREE.BufferGeometry];
     return made instanceof THREE.BufferGeometry ? [made] : Object.values(made as Record<string, THREE.BufferGeometry>);
   }, [what]);
   return <>{parts.map((g, i) => <mesh key={i} geometry={g} material={g.hasAttribute('paint') ? paintMaterial() : isle.isleMaterial()} />)}</>;
@@ -120,6 +122,12 @@ export function extraItem(id: string): ReactNode {
   switch (kind) {
     case 'life': return <Alive what={what} />;
     case 'glb': return /^(interni|catalogo\/(home|floor)_)/.test(what) ? <HomeModel url={graphicAsset(what) ?? `${graphicsAssets}/${what}.glb`} /> : <Glb path={what} />;
+    case 'treasure': return (
+      <>
+        <Treasure piece="hole" />
+        <group position={[0, 0.05, 0]}><Treasure piece="chest" /><group position={[0, 0.37, -0.25]} rotation-x={-1.95}><Treasure piece="chest_lid" /></group></group>
+      </>
+    );
     case 'shape': return <Shape what={what} />;
     case 'vox': return <Vox model={what} parts={() => voxParts(what)} />;
     case 'hair': return <Person look={{ ...DEFAULT_LOOK, hair: what as 'bob' }} />;

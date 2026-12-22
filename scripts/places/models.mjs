@@ -1,6 +1,7 @@
 import { clan } from './clan.mjs';
 import { landmarks } from './landmarks.mjs';
 import { rings } from './rings.mjs';
+import { sky } from './sky.mjs';
 import { workshops } from './workshops.mjs';
 
 const PUBLIC = { roof: 'public-roof', lamp: 'public-lamp', cool: 'public-cool-light', water: 'public-water', green: 'public-evergreen' };
@@ -10,6 +11,10 @@ const SHOP = { roof: 'workshop-roof', lamp: 'workshop-window', ember: 'workshop-
 const CLAN = { lamp: 'andon', surface: 'pond-surface', tint: 'clan-color' };
 /** On the rings of land everything is one of two things: still, or moved by the wind (see rings.mjs). */
 const LAND = Object.fromEntries(['matte', 'roof', 'lacquer', 'glaze', 'brass', 'leaf', 'iron', 'lamp', 'cool', 'tint'].map((mat) => [mat, 'still']).concat([['green', 'sway-6']]));
+/** One material for everything. */
+const ONE = Object.fromEntries(['green', 'sway-7', 'sway-8', 'surface', 'water', 'ember'].concat(Object.keys(LAND)).map((mat) => [mat, 'still']));
+/** Round things, looked at from near. */
+const SMOOTH = new Set(['mushroom', 'cloud', 'bell', 'flag']);
 const LEAFY = new Set(['grove', 'grove-b', 'firs', 'firs-b', 'maple', 'palms', 'palms-b', 'seaPine']);
 const all = (list, file, options) => Object.fromEntries(Object.entries(list).map(([name, make]) => [file(name), { make, ...options, ...(BIG[name] ?? {}) }]));
 /** File in the assets → how it is made, and what the game calls its materials. */
@@ -18,6 +23,8 @@ export const MODELS = {
   // Small and many: one beside every home.
   ...all(workshops, (name) => `botteghe/${name}-v2`, { names: SHOP, error: 0.005, far: 0.045 }),
   ...Object.fromEntries(Object.entries(rings).map(([name, make]) => [`anelli/${name}`, { make, mats: { ...LAND }, twice: true, sloppy: !LEAFY.has(name), bury: true, error: 0.006, far: LEAFY.has(name) ? 0.012 : 0.03 }])),
+  // Steps of the courses in the sky: read as lists of numbers too (three/sculpted.ts).
+  ...Object.fromEntries(Object.entries(sky).map(([name, make]) => [`percorsi/${name}`, { make, mats: ONE, twice: true, sloppy: false, ground: -9, error: SMOOTH.has(name.replace('-snow', '')) ? 0.0016 : 0.0035, far: 0.014 }])),
   // Only on the page of the clan, always near.
   ...all(clan, (name) => `${name === 'trophy' ? 'decorazioni' : 'ambiente'}/clan_${name}-v2`, { names: CLAN, far: 0, error: 0.005 }),
 };
