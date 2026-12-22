@@ -1,0 +1,18 @@
+/* A home on foot. The hands of the walk (z-index 40) stay above the rooms. */
+.home-back, .home-walk { position:absolute; inset:0; z-index:39; }
+.home-back { background:#1d1712; animation:home-dark .22s ease-out; }
+.home-veil { position:absolute; inset:0; z-index:50; display:grid; place-items:center; color:#ffe9bf; background:#1d1712; opacity:0; pointer-events:none; transition:opacity .22s ease-out; animation:home-dark .22s ease-out; }
+.home-veil[data-on=true] { opacity:1; }
+.home-veil span { font-size:20px; font-weight:750; }
+/* Back outside: the dark lifts from the island by itself. */
+.home-dusk { position:absolute; inset:0; z-index:39; background:#1d1712; pointer-events:none; animation:home-dark .32s ease-in reverse both; }
+@keyframes home-dark { from { opacity:0; } }
+
+.home-signs { position:absolute; inset:0; z-index:41; pointer-events:none; color:#fff5d9; font-size:15px; }
+.home-signs button { min-height:44px; padding:9px 16px; font:inherit; font-weight:750; border:1px solid #ffda9975; border-radius:18px; box-shadow:0 5px 16px #121b3030; cursor:pointer; pointer-events:auto; touch-action:manipulation; }
+.home-signs .walk-gold { color:#173541; background:#ffdb93; }
+.home-signs .home-tidy { position:absolute; top:max(12px,env(safe-area-inset-top)); left:max(12px,env(safe-area-inset-left)); color:#fff6d8; background:#102f3f8c; border-color:#ffda9959; box-shadow:none; }
+.home-signs .home-tidy:hover { background:#102f3fee; }
+.home-signs button:focus-visible { outline:3px solid #ffe282; outline-offset:3px; }
+@media (any-pointer:coarse) { .home-signs { --b:max(34px,calc(env(safe-area-inset-bottom) + 14px)); } }
+@media (prefers-reduced-motion:reduce) { .home-back, .home-veil { transition:none; animation:none; } .home-dusk { display:none; } }

@@ -8,6 +8,11 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Homes on foot** (2026-12-22, owner's request). No migration. E at a door leads inside: `packages/shared/src/indoors.ts` (word
+  `{"h":"<handle>"|null}` on the walking socket, message `indoors`), `apps/api/src/indoors.ts` (the home is kept in the socket attachment only),
+  web `three/homePlan.ts` (rooms side by side on a corridor, stairs, collisions: pure and tested), `three/HomeWalk.tsx` (scene and camera, own lazy
+  chunk; the island is paused meanwhile), `three/indoors.ts` (who is where: `walkers` holds only the spirits in the same place as this page),
+  `components/HomeWalkHud.tsx`. Gestures work inside, rides on the shoulders do not. A duel or a game takes the spirit out. Never tried on a real phone.
 - **The island in company** (2026-12-22, owner's request, first group of "isola viva"). No migration. (1) `packages/shared/src/together.ts`:
   poses, short words on the walking socket (`{"p":"bow"}`, `{"u":[slot,spot]}`, `{"c":"ask","to":"…"}`), numbers in `RULES.together`.
   (2) Server: `apps/api/src/together.ts` (hall in memory: who is on whose shoulders, raised hands, who hears that a friend walks) and

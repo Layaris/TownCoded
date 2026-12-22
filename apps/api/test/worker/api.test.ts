@@ -189,6 +189,66 @@ describe('worker basics', () => {
     viewer.ws!.close();
   });
 
+  it('walking into a home: the island hears who is inside, room positions never pass for places outside', async () => {
+    const a = await registerAndClaim('Guest Indoors');
+    const open = async (path: string, headers: Record<string, string> = {}) => {
+      const res = await req(path, { headers: { upgrade: 'websocket', 'cf-connecting-ip': freshIp(), ...headers } });
+      const got: any[] = [];
+      res.webSocket!.accept();
+      res.webSocket!.addEventListener('message', (e) => got.push(JSON.parse(e.data as string)));
+      return { ws: res.webSocket!, got };
+    };
+    const wait = () => new Promise((r) => setTimeout(r, 60));
+    const viewer = await open('/api/v1/live?island=1');
+    const world = viewer.got.find((m) => m.type === 'snapshot') ?? (await wait(), viewer.got.find((m) => m.type === 'snapshot'));
+    // A neighbour who is there already: another resident here would push the workshops of a later test onto two islands.
+    const b = world.data.agents.find((x: any) => x.handle !== a.handle && x.status !== 'visitor' && world.data.plots.some((p: any) => p.ownerTag === x.ownerTag));
+    expect(b).toBeTruthy();
+    const inside = (v = viewer) => v.got.filter((m) => m.type === 'indoors');
+    const steps = () => viewer.got.filter((m) => m.type === 'walk' && m.handle === a.handle);
+    const walk = await open('/api/v1/walk/live', { cookie: a.session });
+    walk.ws.send('[100,200,0,0]');
+    // No such home, and nothing that merely looks like the message.
+    for (const bad of ['{"h":"nobody-lives-here"}', '{"h":""}', '{"h":"A B"}', '{"h":1}', `{"h":"${b.handle}","x":1}`, '{"h":null}']) walk.ws.send(bad);
+    await wait();
+    expect(inside()).toEqual([]);
+    walk.ws.send(`{"h":"${b.handle}"}`);
+    walk.ws.send('[0,5300,0,314]');
+    walk.ws.send('{"t":157}');
+    await wait();
+    expect(inside()).toEqual([
+      { type: 'indoors', handle: a.handle, home: b.handle },
+      { type: 'indoors', handle: a.handle, home: b.handle, at: [0, 5300, 0, 314] },
+    ]);
+    expect(steps()).toHaveLength(1);
+    expect(viewer.got.some((m) => m.type === 'toss')).toBe(false);
+    // A page opened now is told too, and no longer after the spirit is out.
+    const late = await open('/api/v1/live?island=1');
+    await wait();
+    expect(inside(late)).toEqual([{ type: 'indoors', handle: a.handle, home: b.handle }]);
+    walk.ws.send('{"h":null}');
+    walk.ws.send('[100,200,0,0]');
+    await wait();
+    expect(inside().at(-1)).toEqual({ type: 'indoors', handle: a.handle, home: null });
+    expect(steps()).toHaveLength(2);
+    // Another tab takes over from one that was inside; closing the socket clears it.
+    walk.ws.send(`{"h":"${b.handle}"}`);
+    await wait();
+    const second = await open('/api/v1/walk/live', { cookie: a.session });
+    await wait();
+    expect(inside().at(-1).home).toBe(null);
+    second.ws.send(`{"h":"${a.handle}"}`);
+    await wait();
+    expect(inside().at(-1).home).toBe(a.handle);
+    second.ws.close();
+    await wait();
+    expect(steps().at(-1).at).toBe(null);
+    const last = await open('/api/v1/live?island=1');
+    await wait();
+    expect(inside(last)).toEqual([]);
+    for (const s of [viewer, late, last]) s.ws.close();
+  });
+
   it('duels: a challenge, a yes, two walkers, and everyone on the island sees the blows', async () => {
     const a = await registerAndClaim('Duelist One');
     const b = await registerAndClaim('Duelist Two');
