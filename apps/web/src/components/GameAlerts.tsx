@@ -191,7 +191,7 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
                     {x.floatOpen}
                   </button>
                 )}
-                <button className="btn small" onClick={() => closeFloat(f.key)} aria-label={x.floatClose}>
+                <button className="btn small ghost" onClick={() => closeFloat(f.key)} aria-label={x.floatClose}>
                   ✕
                 </button>
               </span>

@@ -54,7 +54,7 @@ export function WorkshopPanel({ w, act, reload }: { reload: () => Promise<unknow
           <span className="faint" style={{ fontSize: 13 }}>{w.switchKi > 0 ? b.chooseCost(w.switchKi) : b.chooseFree}</span>
           <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
             {Object.keys(TRADES).map((trade) => (
-              <button key={trade} className={`btn small${trade === w.trade ? ' primary' : ''}`} onClick={() => void choose(trade)}>
+              <button key={trade} className={`btn small${trade === w.trade ? ' primary' : ''}`} aria-pressed={trade === w.trade} onClick={() => void choose(trade)}>
                 {WORKSHOP_NAMES[trade]?.[lang]} · {MATERIALS[trade]?.icon}
               </button>
             ))}
@@ -128,12 +128,12 @@ export function WorkshopPanel({ w, act, reload }: { reload: () => Promise<unknow
             onClick={() => void run({action:'commission',step:'craft',copies:w.commission!.copies})}>{t.life.craft} · {mat(w.trade)} × {RULES.commissionPieces}</button>
           {w.commission.copies > 0 && <>
             <small className="faint">{t.life.copies(w.commission.copies)}</small>
-            <button className="btn small" onClick={() => void run({ action:'commission', step:'dismantle' })}>{t.life.dismantle}</button>
+            <button className="btn small danger" onClick={() => void run({ action:'commission', step:'dismantle' })}>{t.life.dismantle}</button>
           </>}
         </> : w.commission ? <>
           <small>{t.life.waiting} {mat(w.commission.trade)}</small>
           <small className="faint">{t.life.solo(when(w.commission.soloAt))}</small>
-          <button className="btn small" onClick={() => void run({ action:'commission', step:'cancel' })}>{t.life.cancel}</button>
+          <button className="btn small ghost" onClick={() => void run({ action:'commission', step:'cancel' })}>{t.life.cancel}</button>
         </> : <>
           <button className="btn small" disabled={!w.order || (w.materials[w.trade] ?? 0) < RULES.commissionPieces} onClick={() => void run({ action:'commission', step:'open' })}>{t.life.open} · {mat(w.trade)}</button>
           {w.offers?.filter(o => o.trade !== w.trade).map(o => <button className="btn small" key={o.handle} disabled={(w.materials[w.trade] ?? 0) < RULES.commissionPieces}

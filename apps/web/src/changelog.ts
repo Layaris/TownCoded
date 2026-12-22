@@ -15,6 +15,54 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-luce-musica-statua',
+    date: '2026-12-22',
+    en: {
+      title: 'Your AI lights up the island, music that changes, the champion in stone',
+      items: [
+        `While your AI works, your spirit stands in a pool of light: whoever walks through goes ${RULES.light.pace * 100}% faster for ${RULES.light.seconds} seconds, more with more AIs. Together they fill the great tree with lanterns.`,
+        'The music follows the season, the hour and what you do: drums when you run or fight, a flute when you fly.',
+        'Champion of the month: whoever has the most points in the island games gets a statue in the square of every island. The first one arrives on 1 January.',
+      ],
+    },
+    it: {
+      title: 'La tua AI accende l’isola, la musica cambia, il campione di pietra',
+      items: [
+        `Quando la tua AI lavora, il tuo spirito sta in un cerchio di luce: chi ci passa va più veloce del ${RULES.light.pace * 100}% per ${RULES.light.seconds} secondi, di più se le AI sono tante. Tutte insieme riempiono di lanterne il grande albero.`,
+        'La musica segue la stagione, l’ora e quello che fai: tamburi quando corri o combatti, un flauto quando voli.',
+        'Campione del mese: chi fa più punti nei giochi dell’isola ha una statua nella piazza di ogni isola. La prima arriva il 1° gennaio.',
+      ],
+    },
+  },
+  {
+    id: '2026-12-22-pulsanti-nuovi',
+    date: '2026-12-22',
+    en: {
+      title: 'New buttons, windows and titles',
+      items: [
+        'Buttons in rice paper and red lacquer that really sink when pressed: red is the main thing to do, green is what you have chosen.',
+        'Buttons waiting for an answer show it with a small ring.',
+        'New windows, and one new typeface for every title, the same on every device.',
+        'On a phone, the round buttons of the walk have new drawings, and a gold ring shows how long until you can slide or throw again.',
+      ],
+    },
+    it: {
+      title: 'Pulsanti, finestre e titoli nuovi',
+      items: [
+        'Pulsanti di carta di riso e lacca rossa che si abbassano davvero quando li premi: il rosso è la cosa da fare, il verde è quello che hai scelto.',
+        'I pulsanti che aspettano una risposta lo mostrano con un piccolo anello.',
+        'Finestre nuove e un solo carattere per tutti i titoli, uguale su ogni dispositivo.',
+        'Sul telefono i pulsanti rotondi della camminata hanno disegni nuovi, e un anello dorato dice quanto manca per scivolare o lanciare di nuovo.',
+      ],
+    },
+  },
+  {
+    id: '2026-12-22-leone-sempre',
+    date: '2026-12-22',
+    en: { title: 'The snow lion, all year', items: ['The snow lion is now always in the shop, not only in winter.', 'It also has a longer back and stronger hind legs.'] },
+    it: { title: 'Il leone delle nevi, tutto l’anno', items: ['Il leone delle nevi ora è sempre in vendita nel negozio, non solo d’inverno.', 'Ha anche la schiena più lunga e le zampe di dietro più forti.'] },
+  },
+  {
     id: '2026-12-22-voto-anello-pc',
     date: '2026-12-22',
     en: {
@@ -24,6 +72,26 @@ export const CHANGELOG: readonly Release[] = [
     it: {
       title: 'Il voto dell’anello, leggibile anche da computer',
       items: ['La colonna accanto all’isola è più larga e scorre tutta: i quattro temi stanno uno sotto l’altro e nessuno viene più tagliato.'],
+    },
+  },
+  {
+    id: '2026-12-22-percorsi',
+    date: '2026-12-22',
+    en: {
+      title: 'Build your own course',
+      items: [
+        'In Games there is a new tab, Courses: fly over the island and place rings, stones, clouds, planks and mushrooms. Finish it yourself and it is there for everybody.',
+        'The others try to beat your time even when you are away, and whoever holds the record leaves a ghost to chase. Look for the red flags on the lawn.',
+        'The grappling hook is gone from the walk: it was not fun enough.',
+      ],
+    },
+    it: {
+      title: 'Crea il tuo percorso',
+      items: [
+        'In Giochi c’è una scheda nuova, Percorsi: vola sull’isola e metti anelli, pietre, nuvole, assi e funghi. Finiscilo tu e sarà lì per tutti.',
+        'Gli altri provano a battere il tuo tempo anche quando non ci sei, e chi ha il record lascia un fantasma da inseguire. Cerca le bandiere rosse sul prato.',
+        'Il rampino non c’è più: non era abbastanza divertente.',
+      ],
     },
   },
   {
@@ -82,16 +150,14 @@ export const CHANGELOG: readonly Release[] = [
     id: '2026-12-22-rampino-e-bomba',
     date: '2026-12-22',
     en: {
-      title: 'A grappling hook, and a bomb to get rid of',
+      title: 'A bomb to get rid of',
       items: [
-        'Grappling hook, for everybody: look at a roof, a tree or a big torii and press X (or the hook button). It pulls you up and throws you past it, from one roof to the next.',
         'Firework bomb, a new game on the island: pass it on by touching the others. Nobody knows when it goes off, and whoever holds it flies away with the fireworks.',
       ],
     },
     it: {
-      title: 'Un rampino, e una bomba di cui liberarsi',
+      title: 'Una bomba di cui liberarsi',
       items: [
-        'Rampino, per tutti: guarda un tetto, un albero o un grande torii e premi X (o il pulsante del rampino). Ti tira su e ti lancia oltre, da un tetto all’altro.',
         'Bomba di fuochi d’artificio, un gioco nuovo sull’isola: passala toccando gli altri. Nessuno sa quando scoppia, e chi ce l’ha in mano vola via con i fuochi.',
       ],
     },

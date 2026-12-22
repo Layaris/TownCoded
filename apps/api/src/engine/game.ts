@@ -2810,7 +2810,6 @@ export class EngineGame extends EngineRings {
     if (item.tokens) return 'tokens_only';
     if (item.deed) return 'climb_only';
     if (item.path) return 'path_only';
-    if (item.winter && !RULES.mounts.winterMonths.includes(Number(this.monthKey().slice(5)))) return 'season_only';
     if (item.festival && !festivalAt(this.now())) return 'festival_only';
     if (level < item.minLevel) return `rank_${RANKS[item.minLevel]!.id}_required`;
     if (item.drop && item.drop !== this.monthKey()) return item.drop > this.monthKey() ? 'drop_soon' : 'drop_over';
@@ -8789,6 +8788,7 @@ export class EngineGame extends EngineRings {
       ascension: this.ascensionLevel(islandId),
       fair: this.fairView(islandId),
       event: this.activeEvent(islandId),
+      statue: this.statueView(),
       banners: this.warBanners(islandId),
       lanterns: this.lanternIds(islandId),
       familiarGuests: this.all<{ slot: number; model: string; minutes: number; name: string }>(
@@ -9038,6 +9038,7 @@ export class EngineGame extends EngineRings {
       this.payingKey = null;
       this.weeklyPrizes();
       this.isleWeek(now);
+      this.isleMonth(now);
       // The month's tournament starts on time even if nobody opens the bracket (one cheap check when it exists).
       this.ensureTourney(weekNumber(now, this.tz));
       this.rollEvents();

@@ -8,9 +8,36 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Light of the AIs, music that changes, champion of the month** (2026-12-22, owner's request, last group of "isola viva"). **Migration 72** (next free: 73): tables
+  `isle_months` (points of the games by month) and `statues` (winner of each month with the look of that day). (1) Light: `three/workLight.ts` (where the lights are, who
+  feels them: tested in Node) and `WorkLight.tsx` (one draw call for pools, sparks and the lanterns in the great tree). Numbers in `RULES.light`; off in runs, duels, games,
+  the sky course and on flying mounts. (2) Music: `score.ts` writes the notes (pure), `sound.ts` plays them; `setMood()` from the world page, `setPace()` from the walk.
+  Checked on spectrograms, never heard by a person. (3) Statue: `isleMonth()` in `engine/isle.ts` runs once a month in the tick, `StatueView` in the snapshot,
+  `Statue.tsx` + `statueShapes.ts` + `useStone()` in `OfudaRig.tsx` (the spirit merged into one mesh of stone; cubes from far away). A month without games keeps the last
+  champion. Before the first one (1 January 2027) the crown waits on a cushion. Its place is `STATUE` in `ground.ts` and a circle of `ISLAND_SOLIDS`. Never tried on a real phone.
+- **Numbered catalogue of the graphics** (2026-12-22, owner's request). No migration, nothing changes in the game. `node scripts/catalogue/run.mjs <folder> <folder of the
+  scenes> [--draft]` photographs every model, page and hour of the day and lays out a PDF with a number on each thing, plus `elenco.json` (number → name and source).
+  (1) `list.mjs` is the list: items, homes, pets, familiars and mounts come from the catalog by themselves; new shapes drawn in code, places and sounds are added there by hand
+  (`shoot.mjs` tells which GLB files nobody listed). (2) `shoot.mjs` uses `thumbs.html`, which now also shows `glb:`, `shape:`, `vox:`, `familiar:`... (`thumbs/extra.tsx`).
+  (3) `pages.mjs` starts its own local game in a temporary folder. (4) Duels, games and effects are photos taken by hand (`scene:` in the list): `pdf.mjs` says which ones are older
+  than the code they show.
+- **Buttons, windows and titles** (2026-12-22, owner's request: the site part of the general graphics). No migration. (1) `apps/web/src/ui.css`, imported first in
+  `styles.css`: the four levels of `.btn` (paper, `.primary` red lacquer, `.ghost` quiet, `.danger`), plus green for what is chosen
+  (`aria-pressed`, `aria-selected`: always set it on a choice). Colors are variables, so a corner with its own paper changes `--face`, `--rim`,
+  `--lip`, `--ink`, not the shape. 44 px with a finger. (2) `pressed.ts` puts `aria-busy` on any button that disables itself while its POST is open: pages do nothing.
+  (3) Titles: `--display` is Zen Antique Soft (16 KB, one weight: never bold); `--shout` (Dela Gothic One) is only for K.O., clocks and blows in the games.
+  (4) Round buttons of the walk: drawings and the ring of the wait in `components/WalkSign.tsx` (`WalkSign`, `WalkRest`), looks in `walk.css`; those of the duels keep their own.
 - **Island column on a computer** (2026-12-22, owner's screenshot). No migration. `.side` scrolls whole (its second panel had its own scroll and squeezed the
   first one out of the page), 330px wide from 1280px on; under 420px of width the ring vote shows one theme per line (`ring-vote.css`). Checked at 1440, 1000 and
   390 px, light and dark.
+- **Courses built by the players** (2026-12-22, owner's request). **Migration 71** (next free: 72): `courses` (one per player, on the island where they
+  live) and `course_runs` (best time of each player; only the best trace is kept, for the ghost). (1) `packages/shared/src/courses.ts`: pieces, the packed text of a
+  course (kinds and places only, no words), `validRun()`, used by page and server. Numbers in `RULES.courses`. (2) `apps/api/src/engine/courses.ts`:
+  `act course` `list | get | save | finish | remove`, humans only. To publish, the builder sends a run that goes through the course; publishing again
+  starts the times over. Tokens inside the daily cap. (3) Web: `three/courses.ts` (store, building, running), `CourseFx.tsx`, `components/Courses.tsx`
+  (tab, building bar, clock, results). While coursing the platforms are a `SkyWorld` of their own (`live.course`), so `advance()` is the same as in the
+  sky course, and shoes and slides count. The others see the runner without the platforms. Tried with two test players on computer and phone layout,
+  never by real people. Tests: `percorsi.test.ts`, worker `api.test.ts`, `apps/web/test/courses.test.ts`.
 - **Pets and familiars with bones** (2026-12-22, owner's report: they hopped on the spot like statues). No migration, no new files to download.
   (1) `apps/web/src/three/petRig.ts` recognises the pieces of the 21 animals (by name, by node, or by where they are) and gives each a bone: legs, head,
   eyes, ears, tail in two parts, wings. One skinned mesh and one shared material each, so the draw calls do not change. (2) `petMotion.ts` moves them: the speed is
@@ -20,8 +47,9 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   without bones fails there: add it to `BUILDS`). Never tried on a real phone.
 - **The snow lion, sculpted again** (2026-12-22, owner's request: as close as possible to three pictures). No migration (next free: 71).
   `scripts/mounts/lion.py`: cards of fur with every hair drawn in the lock's own measures (`hairs()`), a mask with horns laid on the skin (`WIRES`, `PLATE`),
-  wide bands of gold on the plates (`band()`), and the fur along the blanket as a mesh of its own, `fringe`, seen only with a saddle. Files keep their
-  names, so `Mount.tsx` asks for them with `?v=2` (`REVISED`) and the thumbs end in `-v2`: **bump both when a published mount is made again**.
+  wide bands of gold on the plates (`band()`), and the fur along the blanket as a mesh of its own, `fringe`, seen only with a saddle. `REAR` says how
+  long the back is. Files keep their
+  names, so `Mount.tsx` asks for them with `?v=3` (`REVISED`) and the thumbs end in `-v3`: **bump both when a published mount is made again**.
 - **Practice against the Tengu Master** (2026-12-22, owner's request). **Migration 70** (next free: 71): table `practice` (one row per human: day
   and level of the last challenge, won or not, hardest level won). (1) `packages/shared/src/sparring.ts`: `Sparring`, the mind of the master: it hears the
   events of the duel and gives back steps like a page does, so `FightHall` treats it as any fighter (same strength, same rules). The levels
@@ -30,13 +58,10 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   ranking. (3) `three/Master.tsx`, `masterShapes.ts` (tengu and mat in code), `components/Practice.tsx`; the master has a handle `~tengu-…` (`isMaster()`), never a
   row in the database. Not on the trial island, which has no server. (4) Tests: `allenamento.test.ts`, worker `api.test.ts`. Levels tuned with
   simulated duels only (a player who mashes keys always beats Easy, a good one wins about one in four against Legend) and never tried by real people.
-- **Grappling hook and firework bomb** (2026-12-22, owner's request). No migration. (1) Hook: `apps/web/src/three/grapple.ts` (what can be hooked:
-  `anchorsOf()` takes every solid with a roof, the trees, the boughs of the great tree and the great torii; `reel()` is the pull, called by `advance()`),
-  `GrappleFx.tsx` (ring on the hold, ropes, claw), key X, `.walk-hook` on touch screens, Y on the controller. Numbers in `RULES.hook`. It only
-  works where `sky` is passed to `advance()`, so never in runs, duels, games and the sky course. The page of a player says only "on the rope" (`STROLL_MOVE.hook`):
-  the others guess the hold. (2) Bomb: kind `bomb` of `IsleGame` (`light()`, `burn()`), numbers in `RULES.isle.bomb`. The fuse never leaves the server: pages get
-  `heat` 0 to 3. The shell and the claw are in `isleShapes.ts`, the firework is `Bloom` in `PlaygroundFx.tsx`. Free for everybody and lives by number of
-  players are our choices. Tried with bots, never by real people. Tests: `isle.test.ts`, `apps/web/test/hook.test.ts`.
+- **Firework bomb** (2026-12-22, owner's request). No migration. Kind `bomb` of `IsleGame` (`light()`, `burn()`), numbers in `RULES.isle.bomb`. The fuse never
+  leaves the server: pages get `heat` 0 to 3. The shell is in `isleShapes.ts`, the firework is `Bloom` in `PlaygroundFx.tsx`. Lives by number of players are our
+  choice. Tried with bots, never by real people. Tests: `isle.test.ts`. The grappling hook that came with it (PR #100) was removed the same day: the
+  owner did not like it. It cost nothing, so nobody lost Ki or tokens.
 - **Fishing on foot, hidden treasure, the pet that follows, voices of the pets** (2026-12-22, owner's request, second group of "isola viva").
   **Migration 69** (next free: 70): `owners.baits`, `owners.follow_pet`, `owners.treasure_day`, table `live_catches`. (1) Fishing: `packages/shared/src/angling.ts`
   (ten fish of its own, where to stand, words `{"f":"cast|pull|in"}` on the walking socket), `apps/api/src/angling.ts` (the lines in the water, in
@@ -55,7 +80,7 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   /session/push/test` sends a real ping. The cap of five devices drops the least recently confirmed. (4) `IslandDragon` shrinks away near the camera.
 - **Mounts** (2026-12-22, owner's request). **Migration 68** (next free: 69): tables `mounts` (an egg while `egg` tasks are missing, hours grown,
   what it wears), `rides` (the runs in the saddle of the day) and `owners.tack` (what the forge made). (1) `packages/shared/src/mounts.ts` (kinds, stages, tack) and `RULES.mounts`; prices in the
-  catalog (`slot: 'mount'`). The snow lion is sold in the real winter (`RULES.mounts.winterMonths`), not in the town's season `yuki`. The koi has `found`: only the source `live` of `findRoll()` (`game.ts`) gives it, and the
+  catalog (`slot: 'mount'`). The snow lion is sold all year (owner's choice, 2026-12-22). The koi has `found`: only the source `live` of `findRoll()` (`game.ts`) gives it, and the
   fishing on foot calls it. (2) `engine/mounts.ts` (`EngineMounts`): eggs hatch with the tasks, one at a time; the mount in use grows with the
   hours; `act stable` `view | make | wear`, humans only. (3) Web: `three/Mount.tsx`, `mountMotion.ts` (gaits, springs, flight: all in code, no clips),
   `mountedPose.ts`, `flight.ts` (dragon and koi), `Stable.tsx`, `components/StablePanel.tsx` (`/me#stable`), `mountSfx.ts` (a voice each). In a duel and in

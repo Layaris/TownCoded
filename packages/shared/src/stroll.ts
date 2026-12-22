@@ -63,6 +63,7 @@ export const ISLAND_SOLIDS: { x: number; z: number; r: number }[] = [
   ...Array.from({ length: RULES.plotsPerIsland }, (_, i) => ({ ...at((i * 360) / RULES.plotsPerIsland + 15, 11.4), r: 2.3 })),
   ...[-90, 150, 210, -30, -140].map((deg) => ({ ...at(deg, 16.2), r: 2.4 })),
   { ...at(180, 7.6), r: 1 }, // the mat of the tengu master (DOJO in sparring.ts)
+  { ...at(50, 5.75), r: 0.85 }, // the champion in stone (STATUE in ground.ts)
 ];
 
 /** How far from the centre a gate may stand: the trees of the shore, that only the page knows, begin at 14.2. */
@@ -122,9 +123,9 @@ export function validLap(gates: Gate[], ms: unknown, trace: unknown, pace = 1): 
 }
 
 /** x, z, height and heading, in hundredths; a last number (STROLL_MOVE) when the spirit does something special. */
-export const STROLL_MOVE = { crouch: 1, slide: 2, cloud: 3, glide: 4, flap: 5, wind: 6, hook: 10 } as const;
+export const STROLL_MOVE = { crouch: 1, slide: 2, cloud: 3, glide: 4, flap: 5, wind: 6 } as const;
 /** Values 7 to 9 are kept for the mounts. */
-const LAST_MOVE = 10;
+const LAST_MOVE = 9;
 export type StrollStep = [number, number, number, number, number?];
 
 /** One position sent by a walking page. Null when it is not one. */

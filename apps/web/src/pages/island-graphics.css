@@ -14,11 +14,10 @@
 .diorama-look .side { width:310px; right:18px; gap:12px; }
 .diorama-look .side .panel,
 .diorama-look .topnav { background:#fbf4eaef; color:#23373c; border-color:#ded4ca; }
-.diorama-look .topnav .panel,
-.diorama-look .side .btn { background:#e8e7e0; color:#23373c; border-color:#d9d1c6; }
+.diorama-look .topnav .panel { background:#e8e7e0; color:#23373c; border-color:#d9d1c6; }
 .diorama-look .side .resident:hover { background:#e6e4db; }
 .diorama-look .side .island-head h2,
-.diorama-look .side h3 { font-family:Georgia,serif; letter-spacing:-.02em; }
+.diorama-look .side h3 { letter-spacing:-.01em; }
 .diorama-look .side .island-head h2 { font-size:28px; }
 .diorama-look .label3d .tag { background:#293e49f4; border:1px solid #e3c4a2aa; color:#fff4e2; box-shadow:0 3px 11px #30344f33; }
 .diorama-look .topnav .navlinks a { color:#3f4e53; }
@@ -71,7 +70,7 @@
 
 .diorama-look .topnav { background:#fcf8f0; border-bottom:1px solid #e4dad0; }
 .diorama-heading { position:absolute; z-index:8; top:106px; left:49px; color:#fff0dc; pointer-events:none; text-shadow:0 2px 20px #293653; }
-.diorama-heading h1 { margin:1px 0 0; font:500 clamp(33px,5vw,74px)/1 Georgia,serif; letter-spacing:-.052em; }
+.diorama-heading h1 { margin:1px 0 0; font:400 clamp(33px,5vw,74px)/1 var(--display); }
 .diorama-heading p { margin:5px 0 0; color:#fae2cd; font-size:13px; }
 .diorama-tools { position:absolute; z-index:9; right:355px; bottom:41px; display:flex; align-items:center; gap:4px; padding:4px; background:#2e3f56e6; color:#ffedd8; border:1px solid #fbedc84d; border-radius:15px; font-size:11px; }
 .diorama-tools button { color:#fff0dc; background:transparent; padding:7px 10px; border:0; border-radius:9px; font:inherit; font-weight:750; cursor:pointer; }

@@ -230,12 +230,18 @@ const bombBits = (): Bit[] => [
     { g: rod(0.028, 0.028, 0.03, 12), c: red, glow: 0.2, at: [0, 0.02, s * 0.366], turn: [PI / 2, 0, 0] },
   ]),
 ];
-/** The iron claw of the grappling hook: three teeth, the rope comes from below. */
-const clawBits = (): Bit[] => [
-  { g: rod(0.035, 0.05, 0.2, 10), c: '#59616b', low: '#363c45', at: [0, -0.06, 0] },
-  { g: ring(0.055, 0.018), c: '#aab3bd', low: '#6d7680', at: [0, -0.2, 0] },
-  { g: ball(0.062, 12, 9), c: '#d8453b', low: '#97322f', at: [0, 0.05, 0] },
-  ...[0, 1, 2].map((i): Bit => ({ g: pipe([[0, 0.03, 0], [0.09, 0.15, 0], [0.21, 0.12, 0], [0.25, -0.02, 0]], 0.026, 7), c: '#c3ccd5', low: '#77808b', turn: [0, (i * TAU) / 3, 0] })),
+/** The start of a player's course: a round stone on the grass, a pole and a pennant. */
+const flagBits = (): Bit[] => [
+  { g: rod(1.18, 1.26, 0.07, 34), c: '#d9d3c3', low: '#a89f8c', at: [0, 0.03, 0] },
+  { g: ring(1.02, 0.05, TAU, 40), c: '#e9564a', low: '#b53a3a', at: [0, 0.07, 0], turn: [PI / 2, 0, 0], size: [1, 1, 0.5] },
+  { g: rod(0.045, 0.055, 2.5, 10), c: '#f3e3bd', low: '#b99a62', at: [0, 1.28, -1.02] },
+  { g: ball(0.1, 14, 10), c: gold, low: deep, glow: 0.3, at: [0, 2.58, -1.02] },
+  { g: plate((s) => {
+    s.moveTo(0, 0);
+    s.quadraticCurveTo(0.5, 0.1, 1.05, -0.32);
+    s.quadraticCurveTo(0.5, -0.5, 0, -0.68);
+  }, 0.03), c: '#e9564a', low: '#c23a3f', glow: 0.18, at: [0.04, 2.42, -1.03] },
+  { g: ring(0.13, 0.035, TAU, 20), c: '#fff6dc', glow: 0.3, at: [0.36, 2.09, -0.99] },
 ];
 const kingFlag = (y: number, tall = 1.9): Bit[] => [
   { g: rod(0.035, 0.045, tall, 10), c: '#8b5a3c', low: '#6f452e', at: [0, y + tall / 2, 0] },
@@ -595,7 +601,7 @@ export const shapeModel = (shape: Shape) => keep(`shape:${shape}`, shapes[shape]
 export const hillMesh = (r: number, snowy: boolean) => keep(`hill:${r}:${snowy}`, () => hillModel(r, snowy));
 export const ghostModel = () => keep('ghost', ghostBits);
 export const bombModel = () => keep('bomb', bombBits);
-export const clawModel = () => keep('claw', clawBits);
+export const flagModel = () => keep('flag', flagBits);
 export const oniModel = () => keep('oni', oniMask);
 export const crownModel = () => keep('crown', crownBits);
 export const hatModel = (id: string | null | undefined) => {

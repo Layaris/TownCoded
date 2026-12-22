@@ -190,7 +190,7 @@ export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () 
               )}
               {i.spot == null && i.inside == null && def?.capsule && RULES.recycle.rarities.includes(def.capsule) && copies.get(i.item)! > 1 && (
                 <button
-                  className="btn small"
+                  className="btn small danger"
                   onClick={async () => {
                     if (await askConfirm(p.recycleConfirm(name(i.item), RARITY[lang][def.capsule!] ?? '')))
                       void act({ action: 'recycle', inventory_id: i.id }, p.recycled(RARITY[lang][def.capsule!] ?? ''));

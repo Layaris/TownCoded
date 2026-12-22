@@ -6,10 +6,12 @@ import { FightFx } from './FightFx';
 import { PlaygroundFx, type TossKind } from './PlaygroundFx';
 import { Prints } from './Prints';
 import { SkyCourse } from './SkyCourse';
-import { GrappleFx } from './GrappleFx';
+import { CourseFx } from './CourseFx';
 import { TogetherFx } from './TogetherFx';
 import { ShoreFx } from './ShoreFx';
 import { PetsAlong } from './PetsAlong';
+import { Statue } from './Statue';
+import { WorkLight } from './WorkLight';
 import { useWalkers } from './walkers';
 import { useIndoors } from './indoors';
 import { recordFrame } from '../renderStats';
@@ -234,6 +236,7 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
       : world.weather;
   const snowy = season === 'yuki' || weather?.kind === 'snow';
   const placed = useMemo(() => placeAgents(world), [world]);
+  const places = useMemo(() => new Map(placed.map((p) => [p.agent.handle, p.target])), [placed]);
   // Deep night where the viewer is: spirits that are not working go inside their home (their light goes out).
   const asleep = night >= 0.85;
   const slotByTag = useMemo(() => new Map(world.plots.map((p) => [p.ownerTag, p.slot])), [world]);
@@ -492,11 +495,13 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
         at={landmarkFocus} height={mapPlot ? [1.48, 1.95, 2.30, 3.21, 4.60][mapPlot.home] ?? 2.02 : 3.0}
         radius={mapPlot ? 2.39 : 1.38} night={night} />}
       {full && hasMaster(world) && <Master now={now} walking={!!walk} contactShadow={detailedGraphics && lightweight} />}
+      {full && world.island.statue && <Statue view={world.island.statue} walking={!!walk} lite={lightweight} />}
+      {full && <WorkLight world={world} places={places} night={night} lite={lightweight} />}
       {full && <FightFx />}
       {full && <PlaygroundFx rings={world.island.rings ?? 0} toss={tossOf(season, snowy)} snowy={snowy} night={night} />}
       {full && <Prints night={night} snowy={snowy} land={shoreOf} themes={world.island.ringThemes} />}
       {full && <SkyCourse island={world.island.id} walking={!!walk} snowy={snowy} night={night} lite={lightweight} />}
-      {full && <GrappleFx world={world} />}
+      {full && walk && <CourseFx snowy={snowy} lite={lightweight} />}
       {full && <TogetherFx plots={world.plots} />}
       {full && <ShoreFx world={world} light={lightweight} />}
       {full && <PetsAlong world={world} lightweight={lightweight} me={walk?.handle} />}

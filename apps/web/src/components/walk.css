@@ -7,7 +7,9 @@
 }
 .walk-hud button { min-width:44px; min-height:44px; padding:9px 16px; font-weight:750; cursor:pointer; touch-action:manipulation; }
 .walk-hud button:focus-visible { outline:3px solid #ffe282; outline-offset:3px; }
-.walk-hud button.walk-gold { background:#ffdb93; color:#173541; }
+.walk-hud button.walk-gold { background:linear-gradient(#ffe7b0,#ffd07c); border-color:#fff0c8; color:#173541; box-shadow:0 3px 0 #b5813a,0 6px 14px #121b3040; }
+.walk-hud button.walk-gold:active { box-shadow:0 0 0 #b5813a; translate:0 3px; }
+.walk-hud button.walk-gold:disabled { opacity:.7; }
 .walk-hud header { position:absolute; top:max(12px,env(safe-area-inset-top)); left:max(12px,env(safe-area-inset-left)); right:max(12px,env(safe-area-inset-right)); display:flex; justify-content:space-between; pointer-events:none; }
 .walk-hud header button { pointer-events:auto; }
 .walk-hud header button:not(.walk-gold,[aria-pressed=true]) { background:#102f3f8c; border-color:#ffda9959; box-shadow:none; }
@@ -31,7 +33,7 @@
 @media (max-width:859px) { .walk-card.sky-end { top:72px; transform:translateX(-50%); } body:has(.sky-end) :is(.walk-map, .walk-map-open) { display:none; } }
 .walk-card.sky-end h3 { display:block; margin:0 0 2px; text-align:center; font-size:17px; color:#ffdb93; }
 .walk-card .sky-got { font-size:18px; font-weight:800; color:#a9f0cc; }
-.walk-count { position:absolute; top:38%; left:50%; font:800 110px/1 Georgia,serif; color:#ffe2a3; text-shadow:0 4px 24px #0c2339; transform:translate(-50%,-50%); pointer-events:none; animation:walk-count .9s ease-out both; }
+.walk-count { position:absolute; top:38%; left:50%; font:400 110px/1 var(--shout); color:#ffe2a3; text-shadow:0 4px 24px #0c2339; transform:translate(-50%,-50%); pointer-events:none; animation:walk-count .9s ease-out both; }
 @keyframes walk-count { from { opacity:0; transform:translate(-50%,-50%) scale(1.7); } 35% { opacity:1; transform:translate(-50%,-50%) scale(1); } to { opacity:.25; } }
 .walk-hint, .walk-door { position:absolute; left:50%; bottom:max(34px,env(safe-area-inset-bottom)); transform:translateX(-50%); }
 .walk-hint { margin:0; padding:10px 16px; width:max-content; max-width:min(560px,90%); text-align:center; pointer-events:none; }
@@ -61,7 +63,14 @@
 .walk-thumb, .walk-hud .walk-jump { display:none; }
 .walk-stick { width:116px; height:116px; border-radius:50%; background:#102f3f8c; border:2px solid #ffda9975; display:grid; place-items:center; }
 .walk-stick i { width:50px; height:50px; border-radius:50%; background:#ffdb93e0; box-shadow:0 3px 10px #0c233980; }
-:is(.walk-slide,.walk-cloud,.walk-low,.walk-jump) svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+.walk-sign { width:32px; height:32px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+.walk-sign .soft { fill:currentColor; stroke:none; opacity:.3; }
+.walk-sign .full { fill:currentColor; stroke:none; }
+/* The wait: a ring that closes around the button, the drawing dim until then, a small beat when it is ready. */
+.walk-ring { position:absolute; inset:-2px; width:calc(100% + 4px); height:calc(100% + 4px); transform:rotate(-90deg); fill:none; stroke:#ffdb93; stroke-width:3.6; stroke-linecap:round; pointer-events:none; animation:walk-gone .25s var(--ms) ease-out both; }
+.walk-ring circle { fill:#0e2a3978; stroke-dasharray:1; animation:walk-ring var(--ms) linear both; }
+@keyframes walk-ring { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } }
+@keyframes walk-gone { to { opacity:0; } }
 :is(.walk-slide,.walk-cloud,.walk-low,.walk-jump) small { display:none; font-size:10.5px; line-height:12px; font-weight:750; }
 .walk-kon { padding:2px 9px; color:#173541; background:#ffdb93; border-radius:999px; font-size:12px; font-weight:800; }
 .tour-card {
@@ -90,11 +99,9 @@
 .walk-hud .walk-low { position:absolute; right:88px; bottom:max(34px,env(safe-area-inset-bottom)); width:64px; height:64px; padding:0; border-radius:50%; display:grid; place-content:center; justify-items:center; line-height:1; }
 .walk-hud .walk-low[aria-pressed=true] { background:#ffdb93; color:#173541; }
 .walk-hud .walk-cloud { bottom:calc(max(34px,env(safe-area-inset-bottom)) + 74px); }
-.walk-hud :is(.walk-slide,.walk-cloud) { position:absolute; right:16px; width:64px; height:64px; padding:0; border-radius:50%; overflow:hidden; display:grid; place-content:center; justify-items:center; line-height:1; touch-action:none; }
+.walk-hud :is(.walk-slide,.walk-cloud) { position:absolute; right:16px; width:64px; height:64px; padding:0; border-radius:50%; display:grid; place-content:center; justify-items:center; line-height:1; touch-action:none; }
 .walk-hud .walk-slide { bottom:max(34px,env(safe-area-inset-bottom)); }
 .walk-hud .walk-cloud[aria-pressed=true] { background:#ffdb93; color:#173541; }
-.walk-slide i { position:absolute; inset:0; background:#ffdb9366; transform-origin:50% 100%; animation:walk-rest linear both; }
-@keyframes walk-rest { from { transform:none; } to { transform:scaleY(0); } }
 /* With a mouse and a keyboard these are keys: no buttons on the view. */
 @media not all and (any-pointer:coarse) { .walk-hud :is(.walk-slide,.walk-low,.walk-cloud) { display:none; } }
 /* Touch: the thumb of the right hand turns around the jump button, the others sit on an arc at the same distance. */
@@ -103,22 +110,24 @@
   .walk-thumb { position:absolute; left:0; bottom:0; display:block; width:46%; height:46%; touch-action:none; }
   .walk-stick { position:absolute; left:max(22px,env(safe-area-inset-left)); bottom:max(28px,calc(env(safe-area-inset-bottom) + 10px)); }
   .walk-hud .walk-jump { right:var(--r); bottom:var(--b); display:grid; place-content:center; justify-items:center; width:80px; height:80px; color:#173541; background:#ffdb93f2; }
-  .walk-jump svg { width:34px; height:34px; }
+  .walk-jump .walk-sign { width:42px; height:42px; }
   .walk-hud :is(.walk-slide,.walk-low,.walk-cloud) { width:58px; height:58px; touch-action:none; }
   .walk-hud .walk-slide { right:calc(var(--r) + 97px); bottom:calc(var(--b) + 5px); }
   .walk-hud .walk-low { right:calc(var(--r) + 72px); bottom:calc(var(--b) + 71px); }
   .walk-hud .walk-cloud { right:calc(var(--r) + 5px); bottom:calc(var(--b) + 97px); }
   .walk-door kbd, .tour-actions kbd, .walk-keys, .walk-long { display:none; }
   /* Quiet until touched; their names show with the help. */
-  .walk-hud :is(.walk-slide,.walk-low,.walk-cloud,.walk-jump):not([aria-pressed=true]) { color:#fff6d8; background:#102f3f73; border-color:#ffda9959; box-shadow:none; }
-  .walk-hud :is(.walk-slide,.walk-low,.walk-cloud,.walk-jump):active { background:#ffdb93cc; color:#173541; }
-  .walk-stick { background:#102f3f40; border-color:#ffda9950; }
-  .walk-stick i { background:#ffdb9399; box-shadow:none; }
+  .walk-hud :is(.walk-slide,.walk-low,.walk-cloud,.walk-jump,.walk-toss,.walk-gest) { transition:transform .16s cubic-bezier(.3,1.7,.5,1),background-color .12s; }
+  .walk-hud :is(.walk-slide,.walk-low,.walk-cloud,.walk-jump,.walk-toss,.walk-gest):not([aria-pressed=true]) { color:#fff6d8; background:radial-gradient(circle at 34% 22%,#4c7f8c94,#1a4252a1 48%,#0e2a39b8); border:1.5px solid #ffda9980; box-shadow:inset 0 1px 1px #fff3d838,0 3px 9px #0c233952; }
+  .walk-hud :is(.walk-slide,.walk-low,.walk-cloud,.walk-jump,.walk-toss,.walk-gest):is([aria-pressed=true],:active) { color:#173541; background:radial-gradient(circle at 34% 22%,#fff1cb,#ffdb93 55%,#efb85f); border:1.5px solid #fff0c8; box-shadow:0 0 0 4px #ffdb9340,inset 0 1px 1px #ffffffa0; }
+  .walk-hud :is(.walk-slide,.walk-low,.walk-cloud,.walk-jump,.walk-toss,.walk-gest):active { transform:scale(.89); transition-duration:.04s; }
+  .walk-stick { background:radial-gradient(circle,#102f3f1f 40%,#102f3f75); border:1.5px solid #ffda9966; box-shadow:inset 0 0 0 7px #ffffff0d; }
+  .walk-stick i { background:radial-gradient(circle at 36% 28%,#fff1cb,#ffdb93 55%,#e8b05a); opacity:.85; box-shadow:0 3px 9px #0c233966; }
   .walk-hud[data-help] :is(.walk-slide,.walk-cloud,.walk-low,.walk-jump) small { display:block; }
   .walk-hud .walk-keys { display:none; }
   .walk-sheet { left:max(12px,env(safe-area-inset-left)); padding:9px 14px; text-align:center; }
   body:has(.walk-hud[data-help]) .walk-talk { display:none; }
-  :is(.walk-slide,.walk-cloud,.walk-low) svg { width:22px; height:22px; }
+  .walk-hud[data-help] .walk-sign { width:24px; height:24px; }
   .walk-touch, .walk-short { display:inline; }
   .walk-hud header button { padding-inline:13px; }
   .walk-door { bottom:calc(var(--b) + 172px); }
@@ -137,7 +146,7 @@
   .walk-hud .tour-card { top:max(10px,env(safe-area-inset-top)); width:min(330px,40vw); }
   .walk-hud .walk-door { bottom:18px; }
 }
-@media (prefers-reduced-motion:reduce) { .walk-count { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .walk-count { animation:none; } .walk-hud button { transition:none !important; } }
 /* A narrow window with a mouse: the card leaves room for the chat. */
 @media (any-pointer:fine) and (max-width:1140px) { .walk-hud .tour-card { left:calc(max(250px,min(330px,34vw)) + 26px); right:16px; width:auto; max-width:430px; transform:none; } }
 /* Gifts and invitations wait: they would sit on the controls. */
@@ -204,7 +213,7 @@ body:has(.walk-hud) .walk-chat .chat-msg, body:has(.walk-hud) .walk-chat .chat-m
 }
 @media (any-pointer:coarse) and (max-height:500px) { .walk-map > button:first-child { width:84px; height:84px; } .walk-hud .walk-hint { right:auto; } }
 /* A joypad in the hands: no buttons for the thumbs, and the one the cross has reached is well lit. */
-html[data-pad] :is(.walk-thumb,.walk-jump,.walk-slide,.walk-low,.walk-cloud,.walk-toss,.walk-hook) { display:none !important; }
+html[data-pad] :is(.walk-thumb,.walk-jump,.walk-slide,.walk-low,.walk-cloud,.walk-toss) { display:none !important; }
 html[data-pad] :is(button,a,select,input):focus { outline:3px solid #ffe282; outline-offset:3px; }
 html[data-pad] .walk-hud .walk-keys { display:grid; }
 html[data-pad] .walk-sheet dl > div { grid-template-columns:96px 1fr; }

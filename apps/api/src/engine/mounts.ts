@@ -2,7 +2,7 @@ import {
   MOUNT_KINDS, TACK, TACK_BY_ID, eggNeed, isMountKind, mountItem, mountStage,
   type EggLook, type MountKind, type MountLook, type MountView, type StableView,
 } from '@towncoded/shared';
-import { EngineClimb } from './climb.js';
+import { EngineCourses } from './courses.js';
 import { fail, safeJson, type AgentRow } from './types.js';
 
 interface MountRow {
@@ -15,7 +15,7 @@ interface MountRow {
 }
 
 /** Mounts: eggs that hatch with the tasks, growth with the hours worked, what they wear (made at the forge) and the stable. */
-export abstract class EngineMounts extends EngineClimb {
+export abstract class EngineMounts extends EngineCourses {
   /** Read for every spirit of every snapshot: kept until something about that spirit's mounts changes. */
   private stables = new Map<number, MountRow[]>();
 
@@ -120,7 +120,7 @@ export abstract class EngineMounts extends EngineClimb {
   /** Something new to do with the mounts, possible right now: the first one can be paid, or the forge can make the first saddle. */
   protected mountTip(a: AgentRow, what: 'mount' | 'saddle'): boolean {
     const mine = this.mountsOf(a.id);
-    if (what === 'mount') return !mine.length && a.balance >= Math.min(...MOUNT_KINDS.map(mountItem).filter((i) => i.price && !i.winter).map((i) => i.price));
+    if (what === 'mount') return !mine.length && a.balance >= Math.min(...MOUNT_KINDS.map(mountItem).filter((i) => i.price).map((i) => i.price));
     const pieces = Object.values(safeJson<Record<string, number>>(a.materials, {})).reduce((n, v) => n + Number(v), 0);
     return mine.some((m) => !m.egg) && !this.tackOf(a.owner_id!).length && pieces >= Math.min(...TACK.map((t) => t.pieces));
   }

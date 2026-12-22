@@ -10,6 +10,10 @@ export class ApiError extends Error {
   }
 }
 
+/** Writes still waiting for their answer: a button that caused one shows it (pressed.ts). */
+let posts = 0;
+export const openPosts = () => posts;
+
 async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api/v1${path}`, {
     method,
@@ -24,7 +28,10 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
 
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
-  post: <T>(path: string, body: unknown = {}) => request<T>('POST', path, body),
+  post: <T>(path: string, body: unknown = {}) => {
+    posts++;
+    return request<T>('POST', path, body).finally(() => posts--);
+  },
 };
 
 export interface Profile {

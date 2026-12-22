@@ -23,11 +23,9 @@ body:has(.walk-hud) .fight-call.friend-here { bottom:auto; top:calc(max(12px,env
 /* Someone near is waiting for a hand or a lift: that comes before the duel. */
 .walk-hud:has(:is(.company-hand,.company-ride,.company-ask,.company-wheel)) .fight-near { display:none; }
 .walk-hud .walk-gest { display:none; }
-.walk-gest svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .walk-gest small { display:none; font-size:10.5px; line-height:12px; font-weight:750; }
 @media (any-pointer:coarse) {
-  .walk-hud .walk-gest { position:absolute; right:calc(var(--r) + 164px); bottom:calc(var(--b) + 5px); display:grid; place-content:center; justify-items:center; width:58px; height:58px; padding:0; border-radius:50%; line-height:1; touch-action:none; color:#fff6d8; background:#102f3f73; border-color:#ffda9959; box-shadow:none; }
-  .walk-hud .walk-gest:is(:active,[aria-pressed=true]) { background:#ffdb93cc; color:#173541; }
+  .walk-hud .walk-gest { position:absolute; right:calc(var(--r) + 164px); bottom:calc(var(--b) + 5px); display:grid; place-content:center; justify-items:center; width:58px; height:58px; padding:0; border-radius:50%; line-height:1; touch-action:none; }
   .walk-hud[data-help] .walk-gest small { display:block; }
   .walk-hud:has(.fight-panel) .walk-gest, .walk-hud:has(.company-wheel) :is(.walk-thumb,.walk-jump,.walk-slide,.walk-low,.walk-cloud,.walk-toss,.walk-gest) { display:none; }
   .company-wheel kbd, :is(.company-ask,.company-ride,.company-hand) kbd { display:none; }
@@ -37,7 +35,7 @@ body:has(.walk-hud) .fight-call.friend-here { bottom:auto; top:calc(max(12px,env
 .arcade { position:absolute; inset:0; z-index:6; display:grid; place-items:center; padding:12px; background:#0c1230b8; }
 .arcade > section { width:min(360px,100%,calc((100dvh - 110px) * .8)); padding:12px 14px 16px; color:#fff6d8; background:linear-gradient(#6b2bc2,#3a1580); border:3px solid #ffcf5a; border-radius:20px; box-shadow:0 18px 50px #05030f; }
 .walk-hud .arcade header { position:static; display:flex; align-items:center; justify-content:space-between; pointer-events:auto; margin-bottom:8px; }
-.walk-hud .arcade header b { font:400 21px/1.2 var(--display); color:#ffe08a; }
+.walk-hud .arcade header b { font:400 21px/1.2 var(--shout); color:#ffe08a; }
 .walk-hud .arcade header button { width:44px; padding:0; font-size:20px; background:#17123a; }
 .arcade-screen { position:relative; border:7px solid #17102e; border-radius:12px; overflow:hidden; background:#17123a; }
 .arcade canvas { display:block; width:100%; aspect-ratio:96/120; image-rendering:pixelated; touch-action:none; }
