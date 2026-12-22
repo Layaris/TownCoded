@@ -4,8 +4,11 @@ import { townLight } from './townLight';
 /** Seconds of every still water of the island: ponds, spring, well. `PondRipples` moves it. */
 export const poolTide = { value: 0 };
 
+/** How much ice the ponds have along their stones: 1 when there is snow. Hot springs never freeze. */
+export const poolIce = { value: 0 };
+
 const WATER = `
-  uniform float poolTide; uniform vec4 poolBed; uniform float poolMilk; varying vec2 vBank; varying vec3 vPoolAt;
+  uniform float poolIce; uniform float poolTide; uniform vec4 poolBed; uniform float poolMilk; varying vec2 vBank; varying vec3 vPoolAt;
   float poolHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float poolNoise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -39,7 +42,7 @@ export function stillWater(mesh: Mesh, milk = 0) {
   material.roughness = .16;
   material.metalness = .04;
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { poolTide, poolBed: bed, poolMilk: { value: milk } });
+    Object.assign(shader.uniforms, { poolTide, poolIce, poolBed: bed, poolMilk: { value: milk } });
     shader.vertexShader = 'uniform vec4 poolBed; varying vec2 vBank; varying vec3 vPoolAt;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\nvBank = (position.xz - poolBed.xy) / poolBed.zw; vPoolAt = (modelMatrix * vec4(position, 1.)).xyz;',
     );
@@ -64,7 +67,14 @@ export function stillWater(mesh: Mesh, milk = 0) {
         poolTone += poolNet * vec3(.15, .21, .17) * (1. - .55 * poolDeep) * (1. - .45 * poolMilk);
         poolTone.gb *= 1. + .12 * poolMilk;
         poolTone *= .68 + .32 * smoothstep(1.06, .86, poolE);
-        diffuseColor.rgb = poolTone;`)
+        /* Thin ice grows from the stones towards the middle: a ragged edge, a few cracks, snow blown against the rim. */
+        float poolRag = poolE + (poolNoise(poolP * 3.4) - .5) * .30 + (poolNoise(poolP * 13.) - .5) * .07;
+        float poolFrost = poolIce * (1. - poolMilk) * smoothstep(.66, .70, poolRag);
+        float poolCrack = 1. - smoothstep(.0, .035, poolStones(poolP * 2.6).x);
+        vec3 poolSheet = mix(poolTone * .55 + vec3(.26, .37, .43), vec3(.80, .88, .93), smoothstep(.78, 1.04, poolRag)) + poolCrack * .16;
+        poolSheet += .22 * smoothstep(.66, .70, poolRag) * (1. - smoothstep(.70, .74, poolRag));
+        poolSkin *= 1. - poolFrost;
+        diffuseColor.rgb = mix(poolTone, poolSheet, poolFrost * .92);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize(normal + mat3(viewMatrix) * vec3(poolSkin.x, 0., poolSkin.y) * .055);`);
     townLight(shader);

@@ -9,7 +9,7 @@ import { HomeSpirits, PetCoat, YoungPet, PetCharmMesh, PawTrail } from './PetDet
 import { STICKER_BY_ID, type PetLook } from '@towncoded/shared';
 import { useLayoutEffect } from 'react';
 import { treeGrowth } from './treeGrowth';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
@@ -57,6 +57,7 @@ export interface Resident {
   stable?: StableGuest;
 }
 
+import { poolIce } from './stillWater';
 import { VillageSquare } from './VillageFair';
 interface IslandProps {
   fair?: import('@towncoded/shared').FairView;
@@ -93,6 +94,7 @@ interface IslandProps {
 export function Island({ fair, residents, ascension, rings = 0, ringThemes, plots, completed, work, season, night, hour, weather, lang, seed, showLabels, compact = false, lightweight = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
   const done = useMemo(() => new Set(completed), [completed]);
   const surface = snowy ? 'yuki' : season;
+  useEffect(() => { poolIce.value = surface === 'yuki' ? 1 : 0; }, [surface]);
   const spirit = treeGrowth(completed, residents?.values() ?? []);
   const plotKey = plots.map((p) => `${p.slot}:${p.color}:${p.home}`).join('|');
   // No grass where something is being built either.
