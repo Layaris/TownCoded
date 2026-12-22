@@ -85,6 +85,7 @@ export function buildList(game, root) {
     { it: 'Stalla', pics: ['glb:cavalcature/stable'] },
   ]);
   section('Animali da compagnia', '', slot('pet').map(item));
+  section('Volpe Kon', 'La guida dell’isola: accompagna i nuovi nel giro.', [{ it: 'Volpe Kon', pics: ['glb:catalogo/kon_guide'], file: 'catalogo/kon_guide.glb' }]);
   section('Famigli delle AI', 'Uno per ogni AI collegata. A sinistra il famiglio, a destra la forma leggendaria.', Object.entries(FAMILIARS).map(([ai, f]) => ({ it: `${f.name.it} · ${f.legend.it}`, note: ai === 'other' ? 'altre AI' : ai, pics: [`familiar:${ai}`, `legend:${ai}`] })));
   section('Case, piani e stanze', '', [
     { it: HOME_NAMES[0].it, pics: ['glb:catalogo/home_0'] }, ...slot('home').map(item),
