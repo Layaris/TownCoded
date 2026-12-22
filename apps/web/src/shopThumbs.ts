@@ -1,12 +1,14 @@
-const revised = new Set(['sakura_tree', 'home_hut', 'home_minka', 'home_machiya', 'home_pagoda', 'koi_pond', 'stone_lantern', 'ltd_kiri_seed_chest', 'ltd_uguisu',
+const revised = new Set(['sakura_tree', 'arcade_cabinet', 'bamboo', 'bonsai', 'firework_stand', 'golden_lantern', 'ltd_dragon_kite', 'ltd_hina_dolls', 'ltd_kadomatsu', 'ltd_plum_tree', 'ltd_sakura_gate', 'ltd_setsubun_altar',
+  'ltd_snow_lantern', 'ltd_winter_camellia', 'ramen_stall', 'torii', 'wind_chime', 'home_hut', 'home_minka', 'home_machiya', 'home_pagoda', 'ltd_uguisu',
   'waraji_wind', 'geta_thunder', 'charm_crane', 'charm_tengu', 'fan_tengu', 'umbrella_paper', 'cloud_nimbus',
   // Worn by the spirits sculpted again.
   'hakama', 'haori', 'happi', 'kimono', 'kitsune_robe', 'starlight_robe', 'yukata', 'cat_ears', 'festival_mask', 'hachimaki', 'halo', 'kasa', 'kitsune_mask', 'oni_horns']);
 
+/** Drawn again more than once. */
+const again: Readonly<Record<string, string | undefined>> = { home_hut: '-v3', koi_pond: '-v3', stone_lantern: '-v3', ltd_kiri_seed_chest: '-v3', ltd_nishijin_loom: '-v4' };
+
 /** Revised images get a new URL because the CDN caches these assets as immutable. */
 export function shopThumbPath(id: string): string {
-  if (id === 'home_hut') return '/assets/anteprime-negozio-v1/home_hut-v3.png';
-  if (id === 'ltd_nishijin_loom') return '/assets/anteprime-negozio-v1/ltd_nishijin_loom-v3.png';
-  const version = id.startsWith('aura_') || id.startsWith('trail_') ? '-v5' : id.startsWith('lion_snow') ? '-v3' : revised.has(id) ? '-v2' : '';
+  const version = again[id] ?? (id.startsWith('aura_') || id.startsWith('trail_') ? '-v5' : id.startsWith('lion_snow') ? '-v3' : revised.has(id) ? '-v2' : '');
   return `/assets/anteprime-negozio-v1/${id}${version}.png`;
 }
