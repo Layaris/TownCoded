@@ -7,10 +7,11 @@ import type { PlotView, SeasonTheme } from '@towncoded/shared';
 import { ISLAND_R, PLAZA_R, PLOT_HALF, PLOT_RING_R, RINGS, islandReach, onPath, plotPlacement, polar, shoreline, worldToPlotLocal } from './layout';
 import { glowTexture, seeded } from './voxel';
 import { graphicAsset } from './graphics';
-import { LanternPool, MachiyaWindows, lightShoji } from './MachiyaLight';
+import { DuskWindows, LanternPool } from './MachiyaLight';
+import { makePaint, painted } from './painted';
 import { fieldPaint, mapLawn } from './FieldPaint';
 import { IslandFalls } from './IslandFalls';
-import { applyRoofSnow, roofMaterials } from './RoofSnow';
+import { roofMaterials } from './RoofSnow';
 
 type AssetName = 'minka' | 'tent' | 'sakura';
 type Triple = [number, number, number];
@@ -82,7 +83,30 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
 }) {
   const { scene } = useLoader(GLTFLoader,assetPath(name));
   const model = useMemo(() => {
-    const root = prepareAsset(scene).clone(true);
+    const roof = snowy ? roofMaterials(scene) : undefined;
+    const newAccent = accent ? new THREE.Color(accent).lerp(ivory, .26) : null;
+    const newEdge = newAccent?.clone().multiplyScalar(.64);
+    const isPane = (mat: THREE.MeshStandardMaterial) => name==='minka' && mat.name.startsWith('#f5ba78');
+    const panes: THREE.Material[] = [];
+    const root = painted(scene, {
+      key: ['diorama', name, accent, lit, seasonalTint, snowy].join('|'),
+      layer: mat => isPane(mat) ? 'window' : roof?.has(mat) ? 'roof' : 'paint',
+      order: mat => {
+        if (!panes.includes(mat)) panes.push(mat);
+        return panes.indexOf(mat) * 3;
+      },
+      tint: mat => {
+        const base = nearColor(mat.color,sourceAccent) || (name === 'minka' && curtain.some(c => nearColor(mat.color,c)));
+        const edge = nearColor(mat.color,sourceEdge);
+        const colored = mat.clone();
+        if (newAccent && base) colored.color.copy(newAccent);
+        if (newEdge && edge) colored.color.copy(newEdge);
+        if (seasonalTint && mat.color.r > .5) colored.color.lerp(new THREE.Color(seasonalTint), .73);
+        if (isPane(mat)) colored.emissiveIntensity = 1;
+        else if (lit) colored.emissiveIntensity *= 1.8;
+        return colored;
+      },
+    }).clone(true);
     const bounds = new THREE.Box3().setFromObject(root);
     const dimensions = bounds.getSize(new THREE.Vector3());
     const center = bounds.getCenter(new THREE.Vector3());
@@ -90,42 +114,29 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
     const scaled = new THREE.Group();
     scaled.add(root);
     scaled.scale.set(size[0] / dimensions.x, size[1] / dimensions.y, size[2] / dimensions.z);
-    const newAccent = accent ? new THREE.Color(accent).lerp(ivory, .26) : null;
-    const newEdge = newAccent?.clone().multiplyScalar(.64);
-    const tinted: THREE.Material[] = [];
-    const windows:{material:THREE.MeshStandardMaterial;order:number}[]=[];
-    const roof = snowy ? roofMaterials(scene) : undefined;
+    const own: THREE.Material[] = [];
+    const dusk = { value: night };
     root.traverse((child) => {
       if (!(child instanceof THREE.Mesh)) return;
       child.castShadow = true;
       child.receiveShadow = true;
-      const mat = child.material as THREE.MeshStandardMaterial;
-      const snow = roof?.has(mat);
-      const pane = name==='minka' && mat.name.startsWith('#f5ba78');
-      const trim = newAccent && (nearColor(mat.color,sourceAccent) || nearColor(mat.color,sourceEdge) ||
-        (name==='minka' && curtain.some(c=>nearColor(mat.color,c))));
-      const edit = pane || trim || (seasonalTint && mat.color.r>.5) || (lit && mat.emissive.getHex()!==0) || snow;
-      if (!edit) return;
-      const colored = mat.clone();
-      if (newAccent && (nearColor(mat.color,sourceAccent) || (name === 'minka' && curtain.some(c => nearColor(mat.color,c))))) colored.color.copy(newAccent);
-      if (newEdge && nearColor(mat.color,sourceEdge)) colored.color.copy(newEdge);
-      if (seasonalTint && mat.color.r > .5) colored.color.lerp(new THREE.Color(seasonalTint), .73);
-      if (lit && mat.emissiveIntensity > 0) colored.emissiveIntensity *= 1.8;
-      if(pane && child.geometry.hasAttribute('shojiOrder')) lightShoji(colored);
-      if(pane)windows.push({material:colored,order:windows.length*3});
-      if (snow) applyRoofSnow(colored);
-      child.material = colored;
-      tinted.push(colored);
+      const { side } = child.material as THREE.Material;
+      if (child.userData.layer === 'window') child.material = makePaint({ side, dusk });
+      else if (child.userData.layer === 'roof') child.material = makePaint({ side, snow: true });
+      else return;
+      own.push(child.material as THREE.Material);
     });
-    return { object: scaled, tinted, windows };
+    return { object: scaled, own, dusk: panes.length || name === 'minka' ? dusk : null };
+    // `night` only sets the first frame of the windows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, size[0], size[1], size[2], accent, lit, seasonalTint, name, snowy]);
-  useEffect(() => () => model.tinted.forEach(material => material.dispose()), [model]);
+  useEffect(() => () => model.own.forEach(material => material.dispose()), [model]);
   return (
     <group position={position} rotation={[0,ry,0]} onClick={onClick}
       onPointerOver={onClick ? () => { document.body.style.cursor = 'pointer'; } : undefined}
       onPointerOut={onClick ? () => { document.body.style.cursor = ''; } : undefined}>
       <primitive object={model.object} dispose={null} />
-      {model.windows.length>0 && <MachiyaWindows windows={model.windows} night={lit?Math.max(.6,night):night}/>}
+      {model.dusk && <DuskWindows dusk={model.dusk} night={lit?Math.max(.6,night):night}/>}
     </group>
   );
 }

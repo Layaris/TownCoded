@@ -8,6 +8,11 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Lighter island, first part** (2026-12-22, owner's request). Same picture, compared pixel by pixel at noon, dusk, night and with snow.
+  `three/painted.ts` moves color, roughness, metalness and glow of the plain materials into the vertices, so a model is one mesh with
+  one shared material (a townhouse had 70). Full island, one frame: 3,654 → 871 draw calls on a computer, 1,755 → 507 on a phone.
+  **Read [OGGETTI-LEGGERI.md](OGGETTI-LEGGERI.md) before adding anything to the island**; `scripts/island-weight.mjs` measures it.
+
 - **Rain falls again** (2026-12-22, owner's report). React Three Fiber copies the `uniforms` prop of a `shaderMaterial` into the
   material, so changing the object given in JSX never reaches the screen: animate `material.uniforms.x.value` through a ref
   (`DioramaRain.tsx`). With "reduce motion" rain, snow and petals fall slowly instead of hanging in the air.
