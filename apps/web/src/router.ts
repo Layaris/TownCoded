@@ -38,6 +38,21 @@ export function useQuery(): URLSearchParams {
   return new URLSearchParams(location.search);
 }
 
+/** The part after `#`: a page with sections keeps the open one there, so Back and links work. */
+export function useHash(): string {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      window.addEventListener('hashchange', cb);
+      return () => {
+        listeners.delete(cb);
+        window.removeEventListener('hashchange', cb);
+      };
+    },
+    () => location.hash,
+  );
+}
+
 export type Route =
   | { page: 'landing' }
   | { page: 'world'; island: number }

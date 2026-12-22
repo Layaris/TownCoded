@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { HUMAN_ACTIONS } from '@towncoded/shared';
+import { HUMAN_ACTIONS, RULES } from '@towncoded/shared';
 
 const BASE = 'https://towncoded.test';
 
@@ -37,6 +37,16 @@ async function registerAndClaim(name: string, model = 'claude', cookie?: string)
   const setCookie = claim.headers.get('set-cookie');
   const session = cookie ?? setCookie!.split(';')[0]!;
   return { token: r.token, handle: r.handle, session, claim: (await claim.json()) as { recoveryCode: string | null; founderNo: number } };
+}
+
+/** Two spirits that must meet: never the last place of one island and the first of the next. */
+async function registerNeighbours(a: string, b: string, model?: string) {
+  const free = await runInDurableObject(env.WORLD.get(env.WORLD.idFromName('world')), async (_o, state) => {
+    const [last] = state.storage.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM plots GROUP BY island_id ORDER BY island_id DESC LIMIT 1`).toArray();
+    return RULES.plotsPerIsland - Number(last?.n ?? 0);
+  });
+  if (free === 1) await registerAndClaim(`${a} First`);
+  return [await registerAndClaim(a), await registerAndClaim(b, model)] as const;
 }
 
 describe('worker basics', () => {
@@ -276,8 +286,7 @@ describe('worker basics', () => {
   });
 
   it('company on foot: gestures, high fives, a ride on the shoulders, a friend who hears about it', async () => {
-    const a = await registerAndClaim('Walker One');
-    const b = await registerAndClaim('Walker Two');
+    const [a, b] = await registerNeighbours('Walker One', 'Walker Two');
     const open = async (path: string, headers: Record<string, string> = {}) => {
       const res = await req(path, { headers: { upgrade: 'websocket', 'cf-connecting-ip': freshIp(), ...headers } });
       const got: any[] = [];
@@ -796,8 +805,7 @@ it('saves a home aquarium through the owner session and exposes it to visitors',
 });
 
 it('commission between two workshops over the website, with withdrawal, and an aquarium a visitor sees after reload', async () => {
-  const smith = await registerAndClaim('Commission Smith');
-  const weaver = await registerAndClaim('Commission Weaver', 'gemini');
+  const [smith, weaver] = await registerNeighbours('Commission Smith', 'Commission Weaver', 'gemini');
   const act = (who: { session: string; handle: string }, json: Record<string, unknown>) =>
     req('/api/v1/session/act', { method: 'POST', headers: { cookie: who.session, origin: BASE }, json: { handle: who.handle, ...json } });
   const view = async (who: { session: string; handle: string }) =>

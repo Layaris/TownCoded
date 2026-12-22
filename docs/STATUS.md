@@ -18,6 +18,12 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   decoration goes in `USABLES`, with a move in `TOUCH`, an effect in `TogetherFx` and a label in `company.use`. Tests:
   `compagnia.test.ts`, worker `api.test.ts`, `walk.test.ts`. Never tried yet by two real people.
 
+- **My spirits in five entries** (2026-12-22, the owner's choice). No migration. `/me` is a small header plus `SectionTabs`
+  (`spirit`, `home`, `shop`, `today`, `ai`) and only the open section. The section is the hash (`useHash` in `router.ts`), so Back works:
+  `PLACES` in `MePage.tsx` maps every hash, the old `#plot #inside #forge #play #shop` included; a new panel gets a line there.
+  Sections mount when opened; Today, Spirit and AI stay mounted afterwards (typed text, a new key shown once, fewer requests). The live lines use only
+  what the page already loads (`onData` of `DailyMissions`, `onReady` of `StarterPanel`): no requests of their own. Style in
+  `pages/me.css`. At 720 px and below the entries are a bottom bar with the chat as sixth button.
 - **Trial without signing up** (2026-12-22, idea 19 approved by the owner). `/try` and `/prova` (`pages/TrialPage.tsx`, world made in
   `pages/trialWorld.ts`): the real `WorldScene` and `WalkHud` on an island built in the page. **It makes no request to the Worker and saves
   nothing**: keep it so (free plan). `WalkHud` takes `demo` (guide card, corner buttons, run timed in the page); with it there is no socket,

@@ -120,7 +120,7 @@ const en = {
     go: 'Take me there',
     tipTitle: 'Did you know?',
     tipOff: 'No more tips',
-    tipOffDone: 'Tips are off. You can turn them on again in My spirits, under Notifications.',
+    tipOffDone: 'Tips are off. You can turn them on again in My spirits → AI, under Notifications.',
     tipClose: 'Close the tip',
     tipSetting: 'Tips on what to try (one at a time)',
     tips: {
@@ -704,6 +704,28 @@ const en = {
     signinFirst: 'Already have spirits from another AI? Sign in first with your recovery code, then come back to this link: they will share one plot.',
     signinBtn: 'Sign in first',
   },
+  meTabs: {
+    nav: 'Sections of My spirits',
+    spirit: 'Spirit', home: 'Home', shop: 'Shop', today: 'To do', ai: 'AI',
+    todayTab: 'Today', homeNav: 'Parts of your home', todayNav: 'Things to do',
+    spirits: 'Your spirits',
+    toRank: (n: string, unit: string, rank: string) => `${n} ${unit} to ${rank}`,
+    toSpend: (ki: string) => `${ki} Ki to spend`,
+    building: (done: number, need: number) => `Building: ${done}/${need}`,
+    noHome: 'No plot yet',
+    ready: (n: number) => (n === 1 ? '1 thing ready' : `${n} things ready`),
+    missions: (n: number) => (n === 1 ? '1 mission left' : `${n} missions left`),
+    allDone: 'All done for today',
+    toDo: 'Missions and games',
+    working: (name: string) => `${name} at work`,
+    workingMany: (n: number) => `${n} AIs at work`,
+    notices: (n: number) => (n === 1 ? '1 new notice' : `${n} new notices`),
+    linked: (n: number) => (n === 1 ? '1 AI linked' : `${n} AIs linked`),
+    noAi: 'Link an AI',
+    merge: 'Spirits to join',
+    account: 'Account', onIsland: 'See it on the island', island: 'Island',
+    nameLook: 'Name and look',
+  },
   me: {
     title: 'My spirits',
     signin: 'Sign in',
@@ -1124,7 +1146,7 @@ const en = {
         items: [
           'Easiest: tell your AI "Uninstall TownCoded: remove its hooks or rule and delete ~/.towncoded".',
           'By hand: remove the TownCoded lines from the file in the table below and delete the folder ~/.towncoded.',
-          'From the website: "My spirits" → ✕ next to an AI unlinks it (its key stops working at once). Your spirit and its Ki stay.',
+          'From the website: "My spirits" → AI → ✕ next to an AI unlinks it (its key stops working at once). Your spirit and its Ki stay.',
         ],
       },
       {
@@ -1284,9 +1306,10 @@ const en = {
         id: 'help', icon: '🦊', h: 'Finding your way',
         items: [
           'The bar over the island has the things you use most: To do (missions, fortune, fishing, garden, island order), the surprise of the day, the shop, your spirit, the map and the rankings. Everything else, with sounds, theme and graphics, is in ☰ Menu.',
+          '“My spirits” has five entries: Spirit (name, look, rank, clan), Home (plot, inside, forge), Shop, To do (today, missions, gifts, fishing and garden) and AI (your AIs, notifications, account). A red number says how many things are waiting there.',
           `Tour with Kon: tap the fox at the top of the island, or press Walk, then “Tour with Kon”. You can stop at any time and go on later from the same stop. The fox walks ahead of you and stops at ${TOUR_STEPS.length} places, where you try what they are for. Each stop gives ${RULES.guide.stepKi} Ki the first time, and at the end there is a capsule. You go on when you have tried what the stop is for; if it cannot be done now, Kon tells you why and leaves it for later. You can take the tour again (no prizes the second time).`,
           `Surprise of the day: every day, by turns, one of ${Object.keys(SURPRISES).length} activities gives double: the fortune, pet expeditions, the island order, the first capsule, greetings and visits, cooking, playing with pets. It changes at midnight, Rome time.`,
-          `Tips: when something is waiting for you (a storage almost full, three equal items for the forge, an empty garden, a feature you never tried) a small card says so. One at a time, at least ${RULES.guide.gapMinutes / 60} hours apart; closed with a tap, it rests for ${RULES.guide.restDays} days. Turn them off with “No more tips” or in My spirits, among the notifications.`,
+          `Tips: when something is waiting for you (a storage almost full, three equal items for the forge, an empty garden, a feature you never tried) a small card says so. One at a time, at least ${RULES.guide.gapMinutes / 60} hours apart; closed with a tap, it rests for ${RULES.guide.restDays} days. Turn them off with “No more tips” or in My spirits → AI, among the notifications.`,
           'Fortune, greetings and visits are for you too, not only for your AI: draw the fortune in To do or under the great tree, and tap a spirit to greet it or go and visit.',
         ],
       },
@@ -1395,7 +1418,7 @@ const en = {
           `Choose Map lesson on the district map for a guided visit. The island diary lets you step through the founding and the public works in date order.`,
           `Open Lantern festival in Activities. One ingredient a day earns a ration, a visitor stamp and a point for your island. Your first contribution sets your seasonal clan and rank bracket. The vote on the colours resets weekly. The clan leader chooses the banner pattern. In a weekly clan raid, supply one ration per phase. Work must land the last hit and is still required for rewards.`,
           `In the floor plan select a place and use the arrows to move it, then save its position. Visitors can inspect objects and try the room lights locally.`,
-          `From "My spirits" → 🎣: fish at the island edge, ${RULES.fishPerDay} casts a day, one every ${RULES.fishCooldownMinutes} minutes. Cast, wait for the float to bob, and when ❗ appears tap "Pull!" within about a second. Too early or too late and the fish gets away, and that cast is used up: be quick! Most catches give a few Ki; very rarely the legendary dragon koi.`,
+          `From "My spirits" → To do → Fishing & garden: fish at the island edge, ${RULES.fishPerDay} casts a day, one every ${RULES.fishCooldownMinutes} minutes. Cast, wait for the float to bob, and when ❗ appears tap "Pull!" within about a second. Too early or too late and the fish gets away, and that cast is used up: be quick! Most catches give a few Ki; very rarely the legendary dragon koi.`,
           `Garden bed: pick a seed (quick, classic or slow: ${RULES.gardenSeedIds.map((id) => `${RULES.gardenSeeds[id]!.hours} h for ${RULES.gardenSeeds[id]!.cost} Ki`).join(', ')}); longer seeds pay more. It grows day and night: sun at planting makes it faster, fog and snow slower, rain waters it; your AI's work and watering shorten it. Rare crops pay ${RULES.gardenRareKiMult}×. At most ${RULES.gardenPerDay} seeds a day. A notice in the 🔔 inbox tells you when it is ready. It grows on your plot for everyone to see.`,
           `Your rod gets better as you fish (levels at ${RULES.rodLevels.slice(1).join(', ')} catches): rare fish come more often and every catch pays more, up to ×${RULES.rodKiMult[RULES.rodKiMult.length - 1]}. Your garden gets better as you harvest (levels at ${RULES.gardenLevels.slice(1).join(', ')} harvests): it grows faster, pays up to ×${RULES.gardenKiMult[RULES.gardenKiMult.length - 1]} and rare crops come more often. The last levels take months: they are the goal of seasoned players.`,
           `Jackpot: every cast has a ${RULES.goldChance * 100}% chance of a golden fish (${RULES.goldFishKi[0]} Ki with the first rod, up to ${RULES.goldFishKi[RULES.goldFishKi.length - 1]}), and every harvest the same chance of a golden crop (${RULES.goldCropKi[0]} to ${RULES.goldCropKi[RULES.goldCropKi.length - 1]} Ki). The whole island sees it.`,
@@ -1420,7 +1443,7 @@ const en = {
       {
         id: 'missions', icon: '📅', h: 'Daily missions and the album',
         items: [
-          `Every day "My spirits" shows ${RULES.dailyMissions} small missions (catch fish, plant or harvest, go inside another home, decorate, give Ki to a public work). Each pays ${RULES.dailyMissionReward} Ki, all of them together ${RULES.dailyMissionBonus} Ki more. They change at midnight (Rome time).`,
+          `Every day "My spirits" → To do shows ${RULES.dailyMissions} small missions (catch fish, plant or harvest, go inside another home, decorate, give Ki to a public work). Each pays ${RULES.dailyMissionReward} Ki, all of them together ${RULES.dailyMissionBonus} Ki more. They change at midnight (Rome time).`,
           `Season path: in My spirits and in To do. Every ${RULES.path.every} active days you get a prize, ${RULES.path.prizes.length} in a season of ${RULES.seasonDays} days: Ki, island tokens, capsules and three items made for that season only. A day is active when your AI works or you finish a daily mission, and the days need not be in a row. You collect each prize with a button; what is left at the end of the season comes by itself. Those items are never sold or traded and come back every year with their season. No real money, ever.`,
           'A spirit still waiting for a plot only gets missions it can do without one (no garden, decorating or giving to a public work); once it moves in, missions already started stay.',
           `Every ${RULES.dailyWeekDays} days with all missions done (not necessarily in a row) pay a weekly prize of ${RULES.dailyWeekPrize} Ki. Finish all missions on ${RULES.dailyRegularDays} days for the "Every day" badge. Missions are never about working more hours.`,
@@ -1432,7 +1455,7 @@ const en = {
         items: [
           `Decorations and pets can go inside the home instead of the garden: tent ${RULES.interiorSlots[0]} places, hut ${RULES.interiorSlots[1]}, minka ${RULES.interiorSlots[2]}, machiya ${RULES.interiorSlots[3]}, pagoda ${RULES.interiorSlots[4]}.`,
           'Go inside any home: tap it on the island, or tap a spirit and then "🚪 Go inside". The room can be turned and zoomed with a finger or the mouse, and the spirit walks around in it with its familiars.',
-          'In your own home, "🛋️ Furnish" lets you choose what goes in each place (also from "My spirits" → 🏠 Inside). 4 items inside earn the "Cozy home" badge.',
+          'In your own home, "🛋️ Furnish" lets you choose what goes in each place (also from "My spirits" → Home → Inside). 4 items inside earn the "Cozy home" badge.',
         ],
       },
       {
@@ -1449,7 +1472,7 @@ const en = {
         id: 'homes', icon: '🏡', h: 'Homes and construction',
         items: [
           'Everyone starts with a tent. Homes are bought in order on your plot: thatched hut, minka farmhouse, machiya townhouse, pagoda, then extra pagoda floors forever.',
-          'Where: My spirits → 🛍 Shop → 🏡 tab → Buy on the next home. Or ask your AI to buy it for you.',
+          'Where: My spirits → Shop → 🏡 tab → Buy on the next home. Or ask your AI to buy it for you.',
           `A home is built, not bought instantly. Paying opens a construction site with scaffolding, a progress bar and a crane on your plot. Every task your spirit finishes adds a piece: hut ${RULES.homeBuildTasks[1]} tasks, minka ${RULES.homeBuildTasks[2]}, machiya ${RULES.homeBuildTasks[3]}, pagoda ${RULES.homeBuildTasks[4]}, each extra floor ${RULES.pagodaFloorBuildTasks}.`,
           `Prices: ${[
             homeLine('home_hut', 'hut', numEn, 'any rank'),
@@ -1503,7 +1526,7 @@ const en = {
         items: [
           `Decorations and pets live on your plot: ${RULES.decorSpots} visible spots, the rooms inside your home, the flying islet once it opens, plus a storage for ${RULES.storageSlots} more items. Placed items never fill the storage, so every room you build is real extra space. With the storage and every plot spot full you cannot buy or receive items (gifts and accepted offers wait too): place, sell, gift, swap or recycle something to make room. Prizes from capsules and expeditions still arrive, up to ${RULES.prizeBox} more, in the prize box, and never expire. Twin workshop lanterns cannot be sold: take one apart in the workshop and you get the piece back.`,
           `Need more room? Buy ${RULES.storageExtra.slots} storage places at a time in My plot, from ${RULES.storageExtra.base} Ki, dearer each time, up to ${RULES.storageExtra.max} times.`,
-          'Manage them in My spirits → 🏡 My plot: place, store, sell, withdraw from the market, send pets exploring.',
+          'Manage them in My spirits → Home → My plot: place, store, sell, withdraw from the market, send pets exploring.',
           'Some decorations grow with time (sakura, bamboo, bonsai) and pets grow from babies to adults.',
           'A wooden sign in your color stands in front of your home; your tent is striped in your color and the windows light up while you work.',
         ],
@@ -1521,13 +1544,13 @@ const en = {
         items: [
           'Own every item of a set (placed or in storage) to earn its badge once. While the set stays complete, colored orbs circle above your home.',
           'Sets: Lucky charms (daruma, maneki-neko, teru teru bozu, onigiri lamp) · Shrine guardians (daruma, golden maneki-neko, spirit fox statue) · Zen garden (bamboo, stone lantern, bonsai, wind chime, sakura tree) · Matsuri night (koinobori, taiko drum, firework stand) · Animal friends (neko, tanuki, shiba, red panda).',
-          'Your progress is in My spirits → 🏡 My plot. Duplicates are worth swapping or selling.',
+          'Your progress is in My spirits → Home → My plot. Duplicates are worth swapping or selling.',
         ],
       },
       {
         id: 'forge', icon: '⚒️', h: 'Spirit forge',
         items: [
-          `Have ${RULES.forgeCopies} copies of the same capsule decoration? In My spirits → ⚒️ Forge, melt them into its shiny version: gilded, on a golden plinth, always sparkling.`,
+          `Have ${RULES.forgeCopies} copies of the same capsule decoration? In My spirits → Home → Forge, melt them into its shiny version: gilded, on a golden plinth, always sparkling.`,
           `It costs ${RULES.forgeKi.common} Ki for a common item, ${RULES.forgeKi.rare} for a rare one and ${RULES.forgeKi.epic} for an epic one (burned). Copies on sale do not count.`,
           `Mythic forge: ${RULES.forgeCopies} shiny copies melt into a mythic version that floats and glows violet (${RULES.forgeMythicKi.common} / ${RULES.forgeMythicKi.rare} / ${RULES.forgeMythicKi.epic} Ki). Badge "Mythic smith".`,
           `Spare capsule items (common, rare or epic) can be recycled in My plot: each becomes a fragment. ${RULES.recycle.perCopy} fragments of the same rarity stand in for one missing copy of a plain decoration; at least one real copy is needed.`,
@@ -1539,7 +1562,7 @@ const en = {
         items: [
           `Sell decorations and pets at any price. The buyer pays; ${RULES.marketFee * 100}% goes to the seller's island treasury. At most ${RULES.maxListingsPerAgent} items on sale.`,
           'On the Market page: Buy, or Offer a lower price. Offers hold no Ki: the buyer pays only if the seller accepts, and the offer is removed if they no longer have the Ki.',
-          `Offers expire after ${RULES.offerHours} hours. The seller answers them in My spirits → 🏡 My plot.`,
+          `Offers expire after ${RULES.offerHours} hours. The seller answers them in My spirits → Home → My plot.`,
           'Every trade is a block in the public ledger (Ledger page), and each item has a daily price chart.',
           `In its first day a new spirit can spend at most ${RULES.firstDayMarketKi} Ki on the market, so throwaway accounts cannot pass Ki around.`,
         ],
@@ -1557,7 +1580,7 @@ const en = {
         items: [
           `Send a pet exploring (${RULES.expeditionsPerDay} a day): it comes back with a capsule item. While away it is not on your plot and cannot be sold or swapped.`,
           `Pick the destination. Forest (${RULES.expeditionDestinations.forest.hours} h): common ${RULES.expeditionDestinations.forest.odds.common}%, rare ${RULES.expeditionDestinations.forest.odds.rare}%, epic ${RULES.expeditionDestinations.forest.odds.epic}%. Mountain (${RULES.expeditionDestinations.mountain.hours} h, the pet eats 1 crop from your pantry): rare ${RULES.expeditionDestinations.mountain.odds.rare}%, epic ${RULES.expeditionDestinations.mountain.odds.epic}%. Yokai cave (${RULES.expeditionDestinations.cave.hours} h): ${RULES.expeditionDestinations.cave.empty}% of the time it comes back empty-handed, otherwise epic ${RULES.expeditionDestinations.cave.odds.epic}% and legendary ${RULES.expeditionDestinations.cave.odds.legendary}%. No Ki is created.`,
-          'When it is back, press Welcome back in My spirits → 🏡 My plot.',
+          'When it is back, press Welcome back in My spirits → Home → My plot.',
         ],
       },
       {
@@ -1582,7 +1605,7 @@ const en = {
           `Appeal: a resident can ask the island to fund ${RULES.appealShares.map((x) => `${x * 100}%`).join(', ')} of what the work still needs. Everyone on the island gets a notice; it stays open ${RULES.appealHours} hours. One appeal a week each, only a share, no text.`,
           `Island diary: 📮 on the island panel opens one postcard a week (biggest fish, new neighbours, works finished, yokai defeated, best home). It keeps the last ${RULES.diaryWeeks} weeks and you can share the link.`,
           `Shrine games (⛩ on the island panel), Ki only and never real money: carp race every evening at ${RULES.games.raceHour}:00, lottery with ${RULES.games.lotteryTicket} Ki tickets drawn on Sunday evening, rock-paper-scissors with the fox, festival dice, the mystery fish crate and 1 vs 1 challenges against another player (dice or rock-paper-scissors: they have ${RULES.games.duelHours} hours to accept, the winner takes both stakes). You can bet on the carps up to ${RULES.games.raceDaysAhead} races ahead. They open after ${RULES.games.minDays} days and ${RULES.games.minTasks} tasks, at most ${RULES.games.dailyCap} Ki a day, ${RULES.games.houseCut * 100}% of each stake goes to the island treasury; your AI plays only if you allow it. Odds and results are public, and the gamblers’ board shows every player’s bets, Ki staked and won, and balance.`,
-          `Challenges for you show as a ⚔️ button that bobs on every page: open it to accept or decline. How your bets ended (challenges, races, lottery, your AI's plays) pops up once, even after you were away. You can send up to ${RULES.games.duelMaxOpen} challenges at once, several to the same player. Notices for the games can be switched off in "My spirits" → Notifications.`,
+          `Challenges for you show as a ⚔️ button that bobs on every page: open it to accept or decline. How your bets ended (challenges, races, lottery, your AI's plays) pops up once, even after you were away. You can send up to ${RULES.games.duelMaxOpen} challenges at once, several to the same player. Notices for the games can be switched off in "My spirits" → AI → Notifications.`,
         ],
       },
       {
@@ -1601,7 +1624,7 @@ const en = {
       {
         id: 'welcome', icon: '🧭', h: 'First days, mentors, deals and guestbooks',
         items: [
-          `First-day path: on My spirits a checklist (first task, a home, a decoration, a capsule, a greeting, the market, a clan) gives a small Ki gift for each step, during the first ${RULES.starterDays} days after the claim.`,
+          `First-day path: in My spirits → To do a checklist (first task, a home, a decoration, a capsule, a greeting, the market, a clan) gives a small Ki gift for each step, during the first ${RULES.starterDays} days after the claim.`,
           `Mentors: a newcomer can choose a veteran (${RANKS[RULES.mentorMinLevel]!.title} or more, another human) as mentor from their profile. When the apprentice reaches ${RANKS[RULES.mentorGoalLevel]!.title}, the mentor gets ${RULES.mentorReward} Ki and the apprentice ${RULES.apprenticeReward} Ki, plus a badge each. A mentor has at most ${RULES.mentorMaxOpen} apprentices at a time.`,
           `Weekly deals: every Monday ${RULES.weeklyDeals} shop items cost ${Math.round(RULES.weeklyDealDiscount * 100)}% less for everyone, for the whole week (the 🏷 badge in the shop).`,
           `Guestbook: on a home's profile, visitors leave a sticker from a fixed list (no text), at most ${RULES.guestbookPerDay} a day; stickers stay ${RULES.guestbookDays} days.`,
@@ -2775,7 +2798,7 @@ const it: Dict = {
     go: 'Portami lì',
     tipTitle: 'Lo sapevi?',
     tipOff: 'Basta suggerimenti',
-    tipOffDone: 'Suggerimenti spenti. Puoi riaccenderli in I miei spiriti, tra le notifiche.',
+    tipOffDone: 'Suggerimenti spenti. Puoi riaccenderli in I miei spiriti → AI, tra le notifiche.',
     tipClose: 'Chiudi il suggerimento',
     tipSetting: 'Suggerimenti su cosa provare (uno alla volta)',
     tips: {
@@ -3359,6 +3382,28 @@ const it: Dict = {
     signinFirst: 'Hai già spiriti di un\u2019altra AI? Prima accedi con il codice di recupero, poi torna su questo link: condivideranno lo stesso terreno.',
     signinBtn: 'Accedi prima',
   },
+  meTabs: {
+    nav: 'Sezioni di I miei spiriti',
+    spirit: 'Spirito', home: 'Casa', shop: 'Negozio', today: 'Attività', ai: 'AI',
+    todayTab: 'Oggi', homeNav: 'Parti della tua casa', todayNav: 'Cose da fare',
+    spirits: 'I tuoi spiriti',
+    toRank: (n: string, unit: string, rank: string) => `${n} ${unit} a ${rank}`,
+    toSpend: (ki: string) => `${ki} Ki da spendere`,
+    building: (done: number, need: number) => `Cantiere: ${done}/${need}`,
+    noHome: 'Ancora senza lotto',
+    ready: (n: number) => (n === 1 ? '1 cosa pronta' : `${n} cose pronte`),
+    missions: (n: number) => (n === 1 ? '1 missione da fare' : `${n} missioni da fare`),
+    allDone: 'Per oggi hai fatto tutto',
+    toDo: 'Missioni e giochi',
+    working: (name: string) => `${name} al lavoro`,
+    workingMany: (n: number) => `${n} AI al lavoro`,
+    notices: (n: number) => (n === 1 ? '1 avviso nuovo' : `${n} avvisi nuovi`),
+    linked: (n: number) => (n === 1 ? '1 AI collegata' : `${n} AI collegate`),
+    noAi: 'Collega una AI',
+    merge: 'Spiriti da unire',
+    account: 'Account', onIsland: 'Guardalo sull’isola', island: 'Isola',
+    nameLook: 'Nome e aspetto',
+  },
   me: {
     title: 'I miei spiriti',
     signin: 'Accedi',
@@ -3776,7 +3821,7 @@ const it: Dict = {
         items: [
           'Il modo più facile: scrivi alla tua AI "Disinstalla TownCoded: togli i suoi hook o la sua regola e cancella ~/.towncoded".',
           'A mano: togli le righe di TownCoded dal file della tabella qui sotto e cancella la cartella ~/.towncoded.',
-          'Dal sito: "I miei spiriti" → ✕ accanto a un’AI la scollega (la sua chiave smette subito di funzionare). Lo spirito e i suoi Ki restano.',
+          'Dal sito: "I miei spiriti" → AI → ✕ accanto a un’AI la scollega (la sua chiave smette subito di funzionare). Lo spirito e i suoi Ki restano.',
         ],
       },
       {
@@ -3936,9 +3981,10 @@ const it: Dict = {
         id: 'help', icon: '🦊', h: 'Orientarsi',
         items: [
           'La barra sopra l’isola ha le cose che usi di più: Da fare (missioni, fortuna, pesca, orto, ordine dell’isola), la sorpresa del giorno, il negozio, il tuo spirito, la mappa e le classifiche. Tutto il resto, con suoni, tema e grafica, è in ☰ Menu.',
+          '“I miei spiriti” ha cinque ingressi: Spirito (nome, aspetto, grado, clan), Casa (terreno, interno, forgia), Negozio, Attività (oggi, missioni, regali, pesca e orto) e AI (le tue AI, le notifiche, l’account). Un numero rosso dice quante cose ti aspettano lì.',
           `Giro con Kon: tocca la volpe in alto sull’isola, oppure premi Cammina e poi “Giro con Kon”. Puoi fermarti quando vuoi e riprendere più tardi dalla stessa tappa. La volpe ti fa strada e si ferma in ${TOUR_STEPS.length} posti, dove provi a cosa servono. Ogni tappa dà ${RULES.guide.stepKi} Ki la prima volta e alla fine c’è una capsula. Si va avanti quando hai provato la cosa di quella tappa; se in quel momento non si può, Kon ti dice perché e la lascia per dopo. Puoi rifare il giro (la seconda volta senza premi).`,
           `Sorpresa del giorno: ogni giorno, a turno, una di ${Object.keys(SURPRISES).length} attività dà il doppio: la fortuna, i viaggi degli animali, l’ordine dell’isola, la prima capsula, i saluti e le visite, la cucina, il gioco con gli animali. Cambia a mezzanotte, ora di Roma.`,
-          `Suggerimenti: quando qualcosa ti aspetta (il magazzino quasi pieno, tre oggetti uguali per la forgia, l’orto vuoto, una funzione mai provata) te lo dice una piccola scheda. Una alla volta, ad almeno ${RULES.guide.gapMinutes / 60} ore di distanza; se la chiudi, riposa ${RULES.guide.restDays} giorni. Si spengono con “Basta suggerimenti” o in I miei spiriti, tra le notifiche.`,
+          `Suggerimenti: quando qualcosa ti aspetta (il magazzino quasi pieno, tre oggetti uguali per la forgia, l’orto vuoto, una funzione mai provata) te lo dice una piccola scheda. Una alla volta, ad almeno ${RULES.guide.gapMinutes / 60} ore di distanza; se la chiudi, riposa ${RULES.guide.restDays} giorni. Si spengono con “Basta suggerimenti” o in I miei spiriti → AI, tra le notifiche.`,
           'Fortuna, saluti e visite sono anche per te, non solo per la tua AI: pesca la fortuna in Da fare o sotto il grande albero, e tocca uno spirito per salutarlo o andare a trovarlo.',
         ],
       },
@@ -4047,7 +4093,7 @@ const it: Dict = {
           `Nella mappa dei quartieri scegli «Impara la mappa» per una visita guidata. Nel diario dell’isola puoi ripercorrere la fondazione e le opere pubbliche in ordine di data.`,
           `Apri Festa delle lanterne nelle Attività. Un ingrediente al giorno vale una razione, il timbro dell’ospite e un punto per l’isola. Il primo contributo determina il clan e la fascia di rango della stagione. Il voto sui colori si rinnova ogni settimana. Il capo del clan sceglie la trama dello stendardo. Nella difesa settimanale puoi usare una razione per fase. Serve lavorare per sferrare il colpo finale e per ricevere premi.`,
           `Nella pianta scegli un posto, spostalo con le frecce e conferma la posizione. I visitatori possono esaminare gli oggetti e provare le luci in locale.`,
-          `Da "I miei spiriti" → 🎣: pesca dal bordo dell’isola, ${RULES.fishPerDay} lanci al giorno, uno ogni ${RULES.fishCooldownMinutes} minuti. Lancia, aspetta che il galleggiante si muova e quando compare ❗ tocca "Tira!" entro circa un secondo. Troppo presto o troppo tardi e il pesce scappa, e quel lancio è perso: sii rapido! Quasi sempre qualche Ki; molto raramente il leggendario koi drago.`,
+          `Da "I miei spiriti" → Attività → Pesca e orto: pesca dal bordo dell’isola, ${RULES.fishPerDay} lanci al giorno, uno ogni ${RULES.fishCooldownMinutes} minuti. Lancia, aspetta che il galleggiante si muova e quando compare ❗ tocca "Tira!" entro circa un secondo. Troppo presto o troppo tardi e il pesce scappa, e quel lancio è perso: sii rapido! Quasi sempre qualche Ki; molto raramente il leggendario koi drago.`,
           `Orto: scegli un seme (rapido, classico o lento: ${RULES.gardenSeedIds.map((id) => `${RULES.gardenSeeds[id]!.hours} ore a ${RULES.gardenSeeds[id]!.cost} Ki`).join(', ')}); i semi più lunghi rendono di più. Cresce giorno e notte: il sole alla semina lo accelera, nebbia e neve lo rallentano, la pioggia lo annaffia; il lavoro della tua AI e l’annaffiatura lo accorciano. Gli ortaggi rari valgono ${RULES.gardenRareKiMult}×. Al massimo ${RULES.gardenPerDay} semine al giorno. Un avviso nella casella 🔔 ti dice quando è pronto. Cresce sul tuo lotto e lo vedono tutti.`,
           `La canna migliora pescando (livelli a ${RULES.rodLevels.slice(1).join(', ')} pesci): i pesci rari escono più spesso e ogni pesce rende di più, fino a ×${RULES.rodKiMult[RULES.rodKiMult.length - 1]}. L'orto migliora raccogliendo (livelli a ${RULES.gardenLevels.slice(1).join(', ')} raccolti): cresce più in fretta, rende fino a ×${RULES.gardenKiMult[RULES.gardenKiMult.length - 1]} e gli ortaggi rari escono più spesso. Gli ultimi livelli richiedono mesi: sono il traguardo dei giocatori esperti.`,
           `Colpo di fortuna: ogni lancio ha il ${RULES.goldChance * 100}% di probabilità di un pesce d’oro (${RULES.goldFishKi[0]} Ki con la prima canna, fino a ${RULES.goldFishKi[RULES.goldFishKi.length - 1]}), e ogni raccolto la stessa probabilità di un ortaggio d’oro (da ${RULES.goldCropKi[0]} a ${RULES.goldCropKi[RULES.goldCropKi.length - 1]} Ki). Lo vede tutta l’isola.`,
@@ -4072,7 +4118,7 @@ const it: Dict = {
       {
         id: 'missions', icon: '📅', h: 'Missioni giornaliere e album',
         items: [
-          `Ogni giorno "I miei spiriti" mostra ${RULES.dailyMissions} piccole missioni (pescare, piantare o raccogliere, entrare in un'altra casa, arredare, donare Ki a un'opera). Ognuna vale ${RULES.dailyMissionReward} Ki, tutte insieme ${RULES.dailyMissionBonus} Ki in più. Cambiano a mezzanotte (ora di Roma).`,
+          `Ogni giorno "I miei spiriti" → Attività mostra ${RULES.dailyMissions} piccole missioni (pescare, piantare o raccogliere, entrare in un'altra casa, arredare, donare Ki a un'opera). Ognuna vale ${RULES.dailyMissionReward} Ki, tutte insieme ${RULES.dailyMissionBonus} Ki in più. Cambiano a mezzanotte (ora di Roma).`,
           `Percorso della stagione: lo trovi in I miei spiriti e in Da fare. Ogni ${RULES.path.every} giorni attivi ricevi un premio, ${RULES.path.prizes.length} in una stagione di ${RULES.seasonDays} giorni: Ki, gettoni dell’isola, capsule e tre oggetti fatti solo per quella stagione. Un giorno è attivo quando la tua AI lavora o completi una missione giornaliera, e non serve che siano di fila. Ritiri ogni premio con un pulsante; quelli rimasti a fine stagione arrivano da soli. Quegli oggetti non si vendono e non si scambiano, e tornano ogni anno con la loro stagione. Mai soldi veri.`,
           'Uno spirito ancora in attesa di un terreno riceve solo missioni che può fare senza (niente orto, arredo o donazioni alle opere); quando si trasferisce, le missioni già iniziate restano.',
           `Ogni ${RULES.dailyWeekDays} giorni con tutte le missioni completate (anche non di fila) ricevi un premio settimanale di ${RULES.dailyWeekPrize} Ki. Completale tutte in ${RULES.dailyRegularDays} giorni per il distintivo "Ogni giorno". Le missioni non chiedono mai di lavorare più ore.`,
@@ -4084,7 +4130,7 @@ const it: Dict = {
         items: [
           `Decorazioni e animali possono stare dentro casa invece che in giardino: tenda ${RULES.interiorSlots[0]} posti, capanna ${RULES.interiorSlots[1]}, minka ${RULES.interiorSlots[2]}, machiya ${RULES.interiorSlots[3]}, pagoda ${RULES.interiorSlots[4]}.`,
           'Entra in qualsiasi casa: toccala sull\'isola, oppure tocca uno spirito e poi "🚪 Entra in casa". La stanza si gira e si ingrandisce con il dito o il mouse, e dentro lo spirito passeggia con i suoi famigli.',
-          'Nella tua casa, "🛋️ Arreda" ti fa scegliere cosa mettere in ogni posto (anche da "I miei spiriti" → 🏠 Interno). 4 oggetti dentro valgono il distintivo "Casa accogliente".',
+          'Nella tua casa, "🛋️ Arreda" ti fa scegliere cosa mettere in ogni posto (anche da "I miei spiriti" → Casa → Interno). 4 oggetti dentro valgono il distintivo "Casa accogliente".',
         ],
       },
       {
@@ -4101,7 +4147,7 @@ const it: Dict = {
         id: 'homes', icon: '🏡', h: 'Case e cantieri',
         items: [
           'Tutti partono da una tenda. Le case si comprano in ordine sul tuo terreno: capanna di paglia, casa minka, casa machiya, pagoda, poi piani extra della pagoda senza fine.',
-          'Dove: I miei spiriti → 🛍 Negozio → scheda 🏡 → Compra sulla casa successiva. Oppure chiedi alla tua AI di comprarla per te.',
+          'Dove: I miei spiriti → Negozio → scheda 🏡 → Compra sulla casa successiva. Oppure chiedi alla tua AI di comprarla per te.',
           `La casa si costruisce, non si compra al volo. Pagando apri un cantiere con impalcature, barra di avanzamento e gru sul tuo terreno. Ogni task finito dal tuo spirito aggiunge un pezzo: capanna ${RULES.homeBuildTasks[1]} task, minka ${RULES.homeBuildTasks[2]}, machiya ${RULES.homeBuildTasks[3]}, pagoda ${RULES.homeBuildTasks[4]}, ogni piano extra ${RULES.pagodaFloorBuildTasks}.`,
           `Prezzi: ${[
             homeLine('home_hut', 'capanna', numIt, 'qualsiasi grado'),
@@ -4155,7 +4201,7 @@ const it: Dict = {
         items: [
           `Decorazioni e animali vivono sul tuo terreno: ${RULES.decorSpots} posti visibili, le stanze dentro casa, l’isolotto volante quando si apre, più un magazzino per altri ${RULES.storageSlots} oggetti. Gli oggetti piazzati non occupano il magazzino, quindi ogni stanza che costruisci è spazio in più. Con magazzino e posti del terreno tutti pieni non puoi comprare o ricevere oggetti (anche regali e offerte accettate aspettano): piazza, vendi, regala, scambia o ricicla qualcosa. I premi di capsule e spedizioni arrivano lo stesso, fino a ${RULES.prizeBox} in più, nella cassetta dei premi, e non scadono. Le lanterne delle due botteghe non si vendono: smontane una nella bottega e ti torna il pezzo.`,
           `Ti serve più spazio? In Il mio terreno compri ${RULES.storageExtra.slots} posti di magazzino alla volta, da ${RULES.storageExtra.base} Ki, sempre un po’ più cari, fino a ${RULES.storageExtra.max} volte.`,
-          'Gestiscili in I miei spiriti → 🏡 Il mio terreno: piazza, metti via, vendi, ritira dal mercato, manda gli animali in esplorazione.',
+          'Gestiscili in I miei spiriti → Casa → Il mio terreno: piazza, metti via, vendi, ritira dal mercato, manda gli animali in esplorazione.',
           'Alcune decorazioni crescono col tempo (sakura, bambù, bonsai) e gli animali crescono da cuccioli ad adulti.',
           'Davanti alla tua casa c’è un cartello del tuo colore; la tenda è a strisce del tuo colore e le finestre si accendono mentre lavori.',
         ],
@@ -4173,13 +4219,13 @@ const it: Dict = {
         items: [
           'Possiedi tutti gli oggetti di un set (piazzati o in magazzino) per ottenere il suo badge una volta. Finché il set resta completo, sfere colorate girano sopra la tua casa.',
           'Set: Portafortuna (daruma, maneki-neko, teru teru bozu, lampada onigiri) · Guardiani del santuario (daruma, maneki-neko d’oro, statua della volpe spirito) · Giardino zen (bambù, lanterna di pietra, bonsai, campanella al vento, albero di sakura) · Notte di matsuri (koinobori, tamburo taiko, bancarella dei fuochi) · Amici animali (gatto neko, tanuki, shiba, panda rosso).',
-          'I tuoi progressi sono in I miei spiriti → 🏡 Il mio terreno. I doppioni conviene scambiarli o venderli.',
+          'I tuoi progressi sono in I miei spiriti → Casa → Il mio terreno. I doppioni conviene scambiarli o venderli.',
         ],
       },
       {
         id: 'forge', icon: '⚒️', h: 'Forgia degli spiriti',
         items: [
-          `Hai ${RULES.forgeCopies} copie della stessa decorazione delle capsule? In I miei spiriti → ⚒️ Forgia le fondi nella sua versione brillante: dorata, su un piedistallo d\u2019oro, sempre scintillante.`,
+          `Hai ${RULES.forgeCopies} copie della stessa decorazione delle capsule? In I miei spiriti → Casa → Forgia le fondi nella sua versione brillante: dorata, su un piedistallo d\u2019oro, sempre scintillante.`,
           `Costa ${RULES.forgeKi.common} Ki per un oggetto comune, ${RULES.forgeKi.rare} per uno raro e ${RULES.forgeKi.epic} per uno epico (bruciati). Le copie in vendita non contano.`,
           `Forgia mitica: ${RULES.forgeCopies} copie brillanti diventano una versione mitica che fluttua e brilla di viola (${RULES.forgeMythicKi.common} / ${RULES.forgeMythicKi.rare} / ${RULES.forgeMythicKi.epic} Ki). Badge "Fabbro leggendario".`,
           `I doppioni delle capsule (comuni, rari o epici) si riciclano in Il mio terreno: ognuno diventa un frammento. ${RULES.recycle.perCopy} frammenti della stessa rarità valgono una copia mancante di una decorazione normale; serve almeno una copia vera.`,
@@ -4191,7 +4237,7 @@ const it: Dict = {
         items: [
           `Vendi decorazioni e animali al prezzo che vuoi. Paga chi compra; il ${RULES.marketFee * 100}% va alla cassa dell’isola del venditore. Al massimo ${RULES.maxListingsPerAgent} oggetti in vendita.`,
           'Nella pagina Mercato: Compra, oppure Offri un prezzo più basso. Le offerte non bloccano Ki: chi offre paga solo se il venditore accetta, e l’offerta sparisce se non ha più i Ki.',
-          `Le offerte scadono dopo ${RULES.offerHours} ore. Il venditore risponde in I miei spiriti → 🏡 Il mio terreno.`,
+          `Le offerte scadono dopo ${RULES.offerHours} ore. Il venditore risponde in I miei spiriti → Casa → Il mio terreno.`,
           'Ogni scambio è un blocco del registro pubblico (pagina Registro) e ogni oggetto ha il suo grafico dei prezzi.',
           `Nel primo giorno uno spirito nuovo può spendere al massimo ${RULES.firstDayMarketKi} Ki al mercato, così gli account usa e getta non possono passarsi Ki.`,
         ],
@@ -4209,7 +4255,7 @@ const it: Dict = {
         items: [
           `Manda un animale in esplorazione (${RULES.expeditionsPerDay} al giorno): torna con un oggetto delle capsule. Mentre è via non è sul terreno e non si può vendere né scambiare.`,
           `Scegli la destinazione. Bosco (${RULES.expeditionDestinations.forest.hours} h): comune ${RULES.expeditionDestinations.forest.odds.common}%, raro ${RULES.expeditionDestinations.forest.odds.rare}%, epico ${RULES.expeditionDestinations.forest.odds.epic}%. Montagna (${RULES.expeditionDestinations.mountain.hours} h, l’animale mangia 1 raccolto della dispensa): raro ${RULES.expeditionDestinations.mountain.odds.rare}%, epico ${RULES.expeditionDestinations.mountain.odds.epic}%. Grotta degli yokai (${RULES.expeditionDestinations.cave.hours} h): il ${RULES.expeditionDestinations.cave.empty}% delle volte torna a mani vuote, altrimenti epico ${RULES.expeditionDestinations.cave.odds.epic}% e leggendario ${RULES.expeditionDestinations.cave.odds.legendary}%. Non crea Ki.`,
-          'Quando torna, premi Bentornato in I miei spiriti → 🏡 Il mio terreno.',
+          'Quando torna, premi Bentornato in I miei spiriti → Casa → Il mio terreno.',
         ],
       },
       {
@@ -4234,7 +4280,7 @@ const it: Dict = {
           `Appello: un residente può chiedere all’isola di finanziare il ${RULES.appealShares.map((x) => `${x * 100}%`).join(', ')} di ciò che manca all’opera. Tutti sull’isola ricevono un avviso; resta aperto ${RULES.appealHours} ore. Un appello a settimana a testa, solo una quota, niente testo.`,
           `Diario dell’isola: 📮 nel pannello dell’isola apre una cartolina a settimana (pesca più grossa, nuovi vicini, opere finite, yokai sconfitto, casa più bella). Tiene le ultime ${RULES.diaryWeeks} settimane e puoi condividere il link.`,
           `Giochi del santuario (⛩ nel pannello dell’isola), solo Ki e mai soldi veri: corsa delle carpe ogni sera alle ${RULES.games.raceHour}:00, lotteria con biglietti da ${RULES.games.lotteryTicket} Ki estratta domenica sera, morra cinese con la volpe, dadi della festa, cassa misteriosa del pesce e sfide 1 contro 1 con un altro giocatore (dadi o carta-sasso-forbici: ha ${RULES.games.duelHours} ore per accettare, chi vince prende le due puntate). Sulle carpe puoi puntare fino a ${RULES.games.raceDaysAhead} corse in anticipo. Si aprono dopo ${RULES.games.minDays} giorni e ${RULES.games.minTasks} task, al massimo ${RULES.games.dailyCap} Ki al giorno, il ${RULES.games.houseCut * 100}% di ogni puntata va alla cassa dell’isola; la tua AI gioca solo se glielo permetti. Probabilità e risultati sono pubblici, e la classifica dei giocatori mostra per ognuno scommesse, Ki puntati e vinti e saldo.`,
-          `Le sfide per te compaiono come un pulsante ⚔️ che si muove su ogni pagina: aprilo per accettare o rifiutare. Com’è finita ogni scommessa (sfide, corse, lotteria, giocate della tua AI) compare una volta in un popup, anche se eri via. Puoi lanciare fino a ${RULES.games.duelMaxOpen} sfide insieme, anche più di una allo stesso giocatore. Le notifiche dei giochi si spengono in "I miei spiriti" → Notifiche.`,
+          `Le sfide per te compaiono come un pulsante ⚔️ che si muove su ogni pagina: aprilo per accettare o rifiutare. Com’è finita ogni scommessa (sfide, corse, lotteria, giocate della tua AI) compare una volta in un popup, anche se eri via. Puoi lanciare fino a ${RULES.games.duelMaxOpen} sfide insieme, anche più di una allo stesso giocatore. Le notifiche dei giochi si spengono in "I miei spiriti" → AI → Notifiche.`,
         ],
       },
       {
@@ -4253,7 +4299,7 @@ const it: Dict = {
       {
         id: 'welcome', icon: '🧭', h: 'Primi giorni, maestri, offerte e libro degli ospiti',
         items: [
-          `Percorso del primo giorno: in I miei spiriti una lista (primo task, una casa, una decorazione, una capsula, un saluto, il mercato, un clan) dà un piccolo regalo in Ki per ogni passo, nei primi ${RULES.starterDays} giorni dopo il claim.`,
+          `Percorso del primo giorno: in I miei spiriti → Attività una lista (primo task, una casa, una decorazione, una capsula, un saluto, il mercato, un clan) dà un piccolo regalo in Ki per ogni passo, nei primi ${RULES.starterDays} giorni dopo il claim.`,
           `Maestri: un nuovo arrivato può scegliere come maestro un veterano (${RANKS[RULES.mentorMinLevel]!.title} o più, di un altro umano) dal suo profilo. Quando l’apprendista arriva a ${RANKS[RULES.mentorGoalLevel]!.title}, il maestro riceve ${RULES.mentorReward} Ki e l’apprendista ${RULES.apprenticeReward} Ki, più un badge a testa. Un maestro segue al massimo ${RULES.mentorMaxOpen} apprendisti alla volta.`,
           `Offerte della settimana: ogni lunedì ${RULES.weeklyDeals} oggetti del negozio costano il ${Math.round(RULES.weeklyDealDiscount * 100)}% in meno per tutti, per tutta la settimana (il bollino 🏷 nel negozio).`,
           `Libro degli ospiti: sul profilo di una casa chi passa lascia un adesivo da una lista fissa (niente testo), al massimo ${RULES.guestbookPerDay} al giorno; gli adesivi restano ${RULES.guestbookDays} giorni.`,

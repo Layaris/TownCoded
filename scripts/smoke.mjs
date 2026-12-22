@@ -87,8 +87,11 @@ if (claimUrl) {
     await dismiss.click();
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  const play = page.locator('.me-quick button').first();
-  await play.click();
+  for (const id of ['spirit', 'home', 'shop', 'ai', 'today']) {
+    await page.locator(`.me-tabs [data-tab=${id}]`).click();
+    check(await page.locator(`#me-panel-${id}`).isVisible() && await page.locator('.me-body > [role=tabpanel]:visible').count() === 1, `Only the ${id} section is open`);
+  }
+  await page.locator('.me-parts [data-tab=play]').click();
   await page.locator('.cast-bank').waitFor();
   check(await page.locator('.cast-bank i.filled').count() === 1 && await page.locator('.fishing-action').isEnabled(), 'First free cast is ready');
   const fair = page.locator('.fair').first();
@@ -112,7 +115,7 @@ if (claimUrl) {
     check(box && box.x >= 0 && box.x + box.width <= width + 1 && box.height >= 210, `Voyage fits at ${width}px`);
     check(await map.locator('button').count() === 25, 'Full map rendered');
     check(await map.locator('button[aria-disabled="false"]').count() > 0, 'Reachable first move');
-    check(await page.locator('.me-quick').isVisible() === (width === 390), 'Quick actions follow the viewport');
+    check(await page.locator('.me-tabs').evaluate(el => getComputedStyle(el).position === 'fixed') === (width === 390), 'The five entries are a bottom bar on phones only');
     for (const image of await map.locator('img').all()) {
       check(await image.evaluate(async img => { try { await img.decode(); return img.naturalWidth > 0; } catch { return false; } }), 'Map icon decoded');
     }
