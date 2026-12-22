@@ -4,6 +4,14 @@ import { useFrame, useThree } from '@react-three/fiber';
 /** After this long without a touch the island is only being watched. */
 const REST_MS = 4000;
 
+/** Milliseconds between two frames; 0 = every frame of the screen. */
+export function frameGap(smooth: boolean, lightweight: boolean, resting: boolean): number {
+  if (smooth || (!lightweight && !resting)) return 0;
+  return 1000 / (lightweight && resting ? 30 : 60);
+}
+/** Screens tick at their own rate: a frame slightly early is better than a skipped one. */
+export const isDue = (elapsed: number, gap: number) => elapsed >= gap * .65;
+
 /**
  * Draws the island at the pace it needs, because every frame costs battery. While someone moves it, it is as smooth as
  * the screen allows (60 a second on phones); left alone it goes on at 60, or 30 on phones. `smooth` never slows down.
@@ -36,9 +44,7 @@ export function FramePace({ paused, smooth, lightweight, busy, shadows, stir }: 
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
       const resting = !busy && now - touched.current > REST_MS;
-      const gap = smooth ? 0 : lightweight ? 1000 / (resting ? 30 : 60) : resting ? 1000 / 60 : 0;
-      // Screens tick at their own rate: a frame slightly early is better than a skipped one.
-      if (now - last < gap * .65) return;
+      if (!isDue(now - last, frameGap(smooth, lightweight, resting))) return;
       const dt = last ? Math.min(.25, (now - last) / 1000) : 1 / 60;
       last = now;
       advance(clock.elapsedTime + dt);

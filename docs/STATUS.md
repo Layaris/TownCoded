@@ -8,6 +8,16 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Lighter island, second part, and ten defects** (2026-12-22, owner's request). (1) `FarDetail.tsx`: heavy meshes get a coarser copy, used
+  only where the lost relief is under about a pixel; about half of the triangles go. (2) `FramePace.tsx`: the island Canvas is
+  `frameloop="never"` and `FramePace` draws; full pace while someone moves it, at rest 60 frames a second, 30 on phones; shadows 30 times a
+  second, 20 on phones. "High" quality never slows down. (3) `GraphicAppear.tsx`: models grow from the ground when they arrive, no voxel
+  drafts unless a model is broken or slower than 5 seconds. (4) `Ascension.tsx`: crystal clusters and a soft light instead of flat
+  octahedra and a disc. (5) Graveyard: moonlit lawn, gate, trees; tomb caps were black because `shade()` takes a multiplier. The same
+  slip is still in the familiars' models (`shade(color, -.35)`), left to the characters' redesign. (6) Pages: profile column no longer
+  stretched, chat in the top bar off the island, games in two columns, clans and tutorial without API paths, market header translated,
+  tips above the "Walk" button on phones.
+
 - **Lighter island, first part** (2026-12-22, owner's request). Same picture, compared pixel by pixel at noon, dusk, night and with snow.
   `three/painted.ts` moves color, roughness, metalness and glow of the plain materials into the vertices, so a model is one mesh with
   one shared material (a townhouse had 70). Full island, one frame: 3,654 → 871 draw calls on a computer, 1,755 → 507 on a phone.
