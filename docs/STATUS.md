@@ -15,6 +15,10 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   `doorsOf`, the plots; no requests. Up is where the view looks. It tells nothing during hide and seek and is hidden in duels. Features that
   want to be on it add to `mapMarks` (`three/mapMarks.ts`) and take themselves off. (3) `three/FittingDrive.tsx`: the shop preview
   walks and jumps with the real `advance()` and `strollGear()`; `Character` takes `drive`. Tests: `walk.test.ts`.
+- **Rain falls again** (2026-12-22, owner's report). React Three Fiber copies the `uniforms` prop of a `shaderMaterial` into the
+  material, so changing the object given in JSX never reaches the screen: animate `material.uniforms.x.value` through a ref
+  (`DioramaRain.tsx`). With "reduce motion" rain, snow and petals fall slowly instead of hanging in the air.
+
 - **Fighting styles and new sounds** (2026-12-22, the owner's choice among PROPOSALS.md). **Migration 64** (next free: 65):
   `fight_xp` and `fight_style` on `owners`, filled from the duels already kept in `fights`. (1) `packages/shared/src/styles.ts`: five
   styles (`fists`, `bokken`, `fan`, `spear`, `beads`), one per level; experience and levels in `RULES.fight.growth`. **Looks and
