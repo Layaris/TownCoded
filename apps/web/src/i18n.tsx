@@ -1663,7 +1663,7 @@ const en = {
       {
         id: 'pagoda', icon: '🏯', h: 'The Upside-down Pagoda',
         items: [
-          `At the edge of the island a red gate opens on a pagoda that hangs upside down over the void: six floors, monsters on each one and a yokai at the bottom. It is very hard, and it takes about 15 minutes. Go alone or with up to ${RULES.abyss.party} players: whoever is on the island is told when a gate opens. The moves are those of the duels, and you choose your class at the gate.`,
+          `At the edge of the island a red gate opens on a pagoda that hangs upside down over the void: six floors, monsters on each one and a yokai at the bottom. It is very hard, and it takes about 10 minutes. Go alone or with up to ${RULES.abyss.party} players: whoever is on the island is told when a gate opens. The moves are those of the duels, and you choose your class at the gate.`,
           'The floors: hungry lanterns, bridges that crumble, two Oni that must fall together, a dark floor where you carry a lamp to the braziers, the night parade, and the yokai of the week. What is about to hit is drawn on the floor first: look down, step out or slide through it. Rooms stay the same for a week, the yokai changes every Monday, and each week has a curse.',
           `After each floor you choose one talisman out of three; it lasts for that descent only. Who falls can be helped up: stay near for ${RULES.abyss.down.liftMs / 1000} seconds. Who is out watches and comes back on the next floor. Alone, a charm brings you back once.`,
           `You have ${RULES.abyss.free} descent a day, and one more for each task your AI finishes that day, up to ${RULES.abyss.more} more.`,
@@ -4600,7 +4600,7 @@ const it: Dict = {
       {
         id: 'pagoda', icon: '🏯', h: 'La Pagoda Capovolta',
         items: [
-          `Al bordo dell’isola un portale rosso si apre su una pagoda appesa a testa in giù sul vuoto: sei piani, mostri a ogni piano e uno yokai in fondo. È molto difficile e dura circa 15 minuti. Ci vai da solo o fino in ${RULES.abyss.party}: quando si apre un portale, chi è sull’isola lo viene a sapere. Le mosse sono quelle dei duelli, e la classe la scegli al portale.`,
+          `Al bordo dell’isola un portale rosso si apre su una pagoda appesa a testa in giù sul vuoto: sei piani, mostri a ogni piano e uno yokai in fondo. È molto difficile e dura circa 10 minuti. Ci vai da solo o fino in ${RULES.abyss.party}: quando si apre un portale, chi è sull’isola lo viene a sapere. Le mosse sono quelle dei duelli, e la classe la scegli al portale.`,
           'I piani: lanterne affamate, ponti che si sbriciolano, due Oni che devono cadere insieme, un piano al buio dove porti una lampada ai bracieri, la parata notturna e lo yokai della settimana. Quello che sta per colpire si disegna prima sul pavimento: guarda in basso, spostati o scivolaci attraverso. Le stanze restano uguali per una settimana, lo yokai cambia ogni lunedì e ogni settimana ha una maledizione.',
           `Dopo ogni piano scegli un talismano su tre: vale solo per quella discesa. Chi cade si può rialzare: resta vicino per ${RULES.abyss.down.liftMs / 1000} secondi. Chi è fuori guarda e torna al piano dopo. Da soli, un amuleto ti riporta indietro una volta.`,
           `Hai ${RULES.abyss.free} discesa al giorno, e una in più per ogni task che la tua AI finisce quel giorno, fino ad altre ${RULES.abyss.more}.`,

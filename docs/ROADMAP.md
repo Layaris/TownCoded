@@ -216,13 +216,9 @@ Not chosen: replay of the best move.
   it when it goes off flies into the air. Can reuse the rules of tag
 - [x] **PVP practice against an NPC of the island** (the owner's own idea, 2026-12-22): the Tengu Master, four levels, tokens
   and experience by level for the first challenge of the day, as many more as they like without prizes
-- [ ] **Dungeon "The Upside-down Pagoda"** (the owner's own idea, 2026-12-22; idea written, **waiting for the owner's yes before any code**):
-  very hard, alone or up to four friends together, reached from a portal at the edge of the island. Six floors going down over the
-  void (lanterns, crumbling bridges, twin Oni, darkness, parade of yokai, boss of the week among the six yokai of `YOKAI`), about
-  15 minutes, same rooms for everybody for a week. Same moves and classes as the duels; what is bought never gives strength; one
-  of three charms after each floor, for that run only. Prizes once a week (proposed: 300 Ki and 60 tokens, seals for items won only
-  there). To build in three steps: floors 1-3, whole pagoda, other bosses and Nightmare. Watch: `Combat` hits the nearest one, so it
-  needs sides, and many enemies at once need a short safety after a blow
+- [x] **Dungeon "The Upside-down Pagoda"** (the owner's own idea, 2026-12-22): six floors, eight foes, six bosses, one to four
+  players, Nightmare, weekly prizes and seals, masks, blade, lantern, aura and the Nue mount. See
+  `docs/status/2026-12-22-2000-pagoda-capovolta.md`
 - [ ] **Audit** (Phase 4) at the very end, before a wide launch
 
 ## District life

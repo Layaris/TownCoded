@@ -650,6 +650,8 @@ export class Combat {
 
   private land1(who: number, side: number, blow: Blow, power: number, now: number, shot?: Flying, way?: { x: number; z: number }, own?: Harm): 'hit' | 'block' | 'parry' | 'dodge' {
     const f = RULES.fight;
+    // Gone in the meantime: one blow can bring down several, or come back from a mirror to somebody who has already left.
+    if (this.doors.plays?.(side) === false) return 'dodge';
     const a = this.who[who]!, v = this.who[side]!;
     const b: Pick<Harm, 'damage' | 'push' | 'lift' | 'stun'> | (typeof f)[Blow] = own ?? f[blow];
     const from = own?.from ?? a;

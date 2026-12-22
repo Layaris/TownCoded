@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FIGHT_CLASSES,
   ABYSS_CURSES, AbyssRun, HEROES, ITEMS, RULES, YOKAI, abyssLand, abyssWeek, readAbyss, sayAbyss, startOfFloor, type AbyssEvent, type AbyssMessage, type StrollStep,
 } from '@towncoded/shared';
 import { AbyssHall } from '../../src/abyss.js';
@@ -70,6 +71,11 @@ describe('a descent', () => {
         // Each boss straight from its door too, or the good ones would seldom be seen.
         expect(descend(week, party, SKILLS.great, week + 7, hard, 5).stuck, `boss of week ${week} x${party}`).toBeUndefined();
       }
+  }, 120_000);
+
+  it('is safe with the abilities of every class, also when one blow brings down many or comes back to who has gone', () => {
+    for (const cls of FIGHT_CLASSES)
+      for (let i = 0; i < 6; i++) expect(descend(300 + i, 1 + (i % 3), SKILLS.good, 11 + i * 7, false, 0, false, cls).stuck, `${cls} ${i}`).toBeUndefined();
   }, 120_000);
 
   it('is super hard but not impossible: a good player wins now and then, a new one never at the first try', () => {

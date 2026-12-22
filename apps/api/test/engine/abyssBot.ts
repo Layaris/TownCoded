@@ -1,4 +1,4 @@
-import { detour, AbyssRun, GRAVITY, HEROES, JUMP, RULES, abyssLand, inShape, startOfFloor, type AbyssEvent, type ZoneShape } from '@towncoded/shared';
+import { detour, AbyssRun, GRAVITY, HEROES, JUMP, RULES, abyssLand, inShape, startOfFloor, type AbyssEvent, type FightClass, type ZoneShape } from '@towncoded/shared';
 
 /** Players made of numbers, to measure the pagoda: they see a danger after `react` ms, miss some, and strike when they can. */
 export interface Skill {
@@ -24,12 +24,12 @@ interface Bot { x: number; z: number; y: number; vy: number; yaw: number; vx: nu
 
 export interface Tale { won: boolean; floor: number; ms: number; hp: number[]; causes: Record<string, number>; bossMs: number; events: AbyssEvent[]; stuck?: unknown }
 
-export function descend(week: number, party: number, skill: Skill, seed: number, hard = false, from = 0, keep = false): Tale {
+export function descend(week: number, party: number, skill: Skill, seed: number, hard = false, from = 0, keep = false, cls?: FightClass): Tale {
   const random = dice(seed), events: AbyssEvent[] = [];
   let now = 1_000_000, inbox: AbyssEvent[] = [];
   const hp: number[] = [], causes: Record<string, number> = {};
   let bossMs = 0;
-  const run = new AbyssRun(week, hard, Array.from({ length: party }, (_, i) => ({ handle: `b${i}`, name: `B${i}`, aura: null, style: 'fists' as const })), now, {
+  const run = new AbyssRun(week, hard, Array.from({ length: party }, (_, i) => ({ handle: `b${i}`, name: `B${i}`, aura: null, style: 'fists' as const, cls })), now, {
     say: (e) => void inbox.push(e), changed: () => undefined, over: () => undefined, random,
     cleared: (n) => void hp.push(Math.round(run.heroes.reduce((s, h) => s + (h.state === 'up' ? h.f.hp : 0), 0) / party)),
   });
@@ -135,6 +135,8 @@ export function descend(week: number, party: number, skill: Skill, seed: number,
           };
           const strike = (f: (typeof foes)[number]) => {
             const d = far(f.f);
+            // The two abilities of the class, now and then, with the energy to spare.
+            if (cls && d < 3 && h.f.ki >= 45 && now > b.chain && random() < 0.03) press(random() < 0.5 ? 'skill' : 'art');
             const shooting = f.high || f.kind === 'wisp' || f.kind === 'crow' || (f.kind === 'umibozu' && d > 3);
             if (shooting && h.f.ki >= 12 && d < 11) {
               if (now > b.chain) (b.chain = now + 380), press('bolt');

@@ -17,6 +17,7 @@ node scripts/creatures/pack.mjs out/*.glb           # compressed into apps/web/p
 | `folk.py` | On two: tanuki, red panda, rabbits. |
 | `sky.py` | Birds, baby dragon, koi and little sky dragon, lights. |
 | `yokai.py` | The six yokai of the week and the ghost of the island. |
+| `pit.py` | The eight foes of the Upside-down Pagoda (`foe:` in `creature.ts`, moved by `PitFoes.tsx`). |
 | `fish.py` | The 16 fish of the album and the 10 of the waterfall: one tile long, nose at +z, centred on 0. |
 
 - **In the game**: `creature.ts` (which file for which model, the paint, the wings), `Creature.tsx`, `petMotion.ts` (how they move).

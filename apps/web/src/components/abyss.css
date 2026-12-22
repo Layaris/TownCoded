@@ -154,7 +154,9 @@
 .walk-hud[data-pit]:has(.abyss-pick,.abyss-end) :is(.walk-thumb,.walk-jump,.walk-slide,.walk-low) { display:none; }
 .walk-hud:has(.abyss-pick) header { z-index:1; }
 
+@media (min-width:761px) and (max-width:1120px) { .abyss-goal { left:calc(50% + 70px); width:min(40vw,400px); } }
 @media (max-width:760px) {
+  body:has(.walk-hud[data-pit]) .walk-talk, body:has(.walk-hud[data-pit]) .walk-chat { top:calc(max(12px,env(safe-area-inset-top)) + 206px); }
   .abyss-goal { top:calc(max(12px,env(safe-area-inset-top)) + 52px); left:auto; right:12px; width:44vw; transform:none; text-align:right; }
   .abyss-goal[data-two] { grid-template-columns:1fr; gap:6px; }
   .abyss-count { font-size:15px; }
