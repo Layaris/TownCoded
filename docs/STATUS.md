@@ -8,6 +8,9 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Island column on a computer** (2026-12-22, owner's screenshot). No migration. `.side` scrolls whole (its second panel had its own scroll and squeezed the
+  first one out of the page), 330px wide from 1280px on; under 420px of width the ring vote shows one theme per line (`ring-vote.css`). Checked at 1440, 1000 and
+  390 px, light and dark.
 - **Courses built by the players** (2026-12-22, owner's request). **Migration 71** (next free: 72): `courses` (one per player, on the island where they
   live) and `course_runs` (best time of each player; only the best trace is kept, for the ghost). (1) `packages/shared/src/courses.ts`: pieces, the packed text of a
   course (kinds and places only, no words), `validRun()`, used by page and server. Numbers in `RULES.courses`. (2) `apps/api/src/engine/courses.ts`:

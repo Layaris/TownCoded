@@ -97,6 +97,11 @@
   box-shadow: 0 0 0 2px #19293b, 0 4px 12px #161e33a6;
 }
 .diorama-look .side .scroll h3 { font-size:20px; }
+@media(min-width:1280px) {
+  .diorama-look .world-canvas { right:374px; }
+  .diorama-look .side { width:330px; }
+  .diorama-tools { right:399px; }
+}
 @media(max-width:1060px) {
   .diorama-look .world-canvas { right:258px; }
   .diorama-look .side { width:226px; right:13px; }

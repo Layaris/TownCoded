@@ -15,6 +15,18 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-voto-anello-pc',
+    date: '2026-12-22',
+    en: {
+      title: 'The ring vote, readable on a computer',
+      items: ['The column next to the island is wider and scrolls whole: the four themes stand one under the other, none of them cut off any more.'],
+    },
+    it: {
+      title: 'Il voto dell’anello, leggibile anche da computer',
+      items: ['La colonna accanto all’isola è più larga e scorre tutta: i quattro temi stanno uno sotto l’altro e nessuno viene più tagliato.'],
+    },
+  },
+  {
     id: '2026-12-22-percorsi',
     date: '2026-12-22',
     en: {
