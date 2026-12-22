@@ -131,7 +131,7 @@ function GamblersBoard({ board, x, lang, cut }: { board: NonNullable<Games['boar
         <>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {BOARD_SORTS.map((k) => (
-              <button key={k} className={`btn small${sort === k ? ' primary' : ''}`} onClick={() => setSort(k)}>
+              <button key={k} className={`btn small${sort === k ? ' primary' : ''}`} aria-pressed={sort === k} onClick={() => setSort(k)}>
                 {x.boardSort[k]}
               </button>
             ))}

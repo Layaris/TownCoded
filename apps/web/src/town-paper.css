@@ -19,11 +19,10 @@
   --danger: #982e36;
   --ok: #356351;
   --shadow: 0 12px 30px #6e493913;
-  --display: Georgia, 'Times New Roman', serif;
   background: radial-gradient(ellipse at 87% 3%, #ecd1c8, transparent 31rem), var(--bg);
   color-scheme: light;
 }
-.town-paper h1, .town-paper h2, .town-paper h3 { letter-spacing: -.026em; font-weight: 600; }
+.town-paper h1, .town-paper h2, .town-paper h3 { letter-spacing: -.012em; font-weight: 400; }
 .town-paper h1 { font-size: clamp(2.15rem, 4.8vw, 3.9rem); }
 /* The bar is opaque: without the blur, the chat inside it can be fixed to the screen (the bottom row of /me on phones). */
 .town-paper .topnav { backdrop-filter: none; -webkit-backdrop-filter: none; background: #fff8ef; border-bottom: 1px solid var(--line); }
@@ -33,12 +32,7 @@
 .town-paper .navlinks a:hover, .town-paper .navlinks a.active, .town-paper .langswitch { background: #f0e2d4; }
 .town-paper .nav-menu-btn, .town-paper .langswitch button { color: var(--text); }
 .town-paper .langswitch button[aria-pressed="true"] { background: #dfc5b4; }
-.town-paper .btn { background: #fffaf3; border: 1px solid #d4baa3; }
-.town-paper .btn:hover { background: #f2e5d5; border-color: #b38d79; }
-.town-paper .btn.primary { background: #894f55; border-color: #894f55; color: #fffaf2; box-shadow: 0 2px 0 #63373d; }
-.town-paper .btn.primary:hover { background: #793e47; }
-.town-paper .btn.danger { color: var(--danger); border-color: #c68c89; }
-.town-paper .btn:focus-visible, .town-paper a:focus-visible, .town-paper .input:focus-visible { outline: 2px solid #8c3e50; outline-offset: 3px; }
+.town-paper a:focus-visible, .town-paper .input:focus-visible { outline: 2px solid #8c3e50; outline-offset: 3px; }
 .town-paper .input { color: var(--text); background: #fffdf8; }
 .town-paper .chip, .town-paper .rank-card, .town-paper .manage, .town-paper .status-tag { background: #f4e8da; border-color: var(--line); }
 .town-paper .rank-letter { color: #774854 !important; }

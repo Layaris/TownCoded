@@ -3,6 +3,7 @@ import { RULES, STROLL_MOVE, isMountKind, lapCourse, type IsleGameKind, type Lap
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
 import { play } from '../sfx';
+import { WalkRest, WalkSign } from './WalkSign';
 import { solidsOf, startOf, zoomView, type Door, type Steering } from '../three/walkGround';
 import { isFighting, myFight, press, sayWord, steerFighter, useFights } from '../three/fights';
 import { isPlaying, myGame, useGame } from '../three/playground';
@@ -151,18 +152,6 @@ const firstWalk = () => {
 let ctrlSaid = false;
 /** How to get up is said the first time only. */
 let firstSeat = true;
-
-const PATHS = {
-  jump: 'M12 19V6M6 11.5 12 5.5l6 6M6 21.5h12',
-  slide: 'M4 6l6 6-6 6M12 6l6 6-6 6',
-  low: 'M12 4v11M6.5 10 12 15.5 17.5 10M6 20h12',
-  toss: 'M14.5 9.5a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM16 14.5l4.5 4M12.5 17l3 3.5M18 10.5l3 1',
-  gest: 'M8 12.5V7.2a1.4 1.4 0 0 1 2.8 0V11m0-.5V5.4a1.4 1.4 0 0 1 2.8 0V11m0-3.8a1.4 1.4 0 0 1 2.8 0v6.3a6.2 6.2 0 0 1-6.2 6.5c-2.4 0-3.8-1.3-4.9-3.5l-1.7-3.3c-.6-1.3 1-2.2 1.9-1.1L8 14.5',
-  // A paw: the mount comes when it is called.
-  mount: 'M12 11.5c-2.9 0-5.2 2.6-5.2 5.1 0 1.7 1.2 2.7 2.7 2.7.9 0 1.6-.4 2.5-.4s1.6.4 2.5.4c1.5 0 2.7-1 2.7-2.7 0-2.5-2.3-5.1-5.2-5.1ZM5.2 9.2v1.6M9.4 5.4v2M14.6 5.4v2M18.8 9.2v1.6',
-  cloud: 'M7 18.5h10a3.8 3.8 0 0 0 .6-7.5A5.6 5.6 0 0 0 7 9.7a4.4 4.4 0 0 0 0 8.8Z',
-};
-const Sign = ({ of }: { of: keyof typeof PATHS }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[of]} /></svg>;
 
 export default function WalkHud({ handle, world, steering, door, taken, finished, friends, covered: hidden, indoors = false, onRound, onDoor, onExit, tools, touring, onTour, onPlace, demo }: WalkHudProps) {
   const { t } = useLang();
@@ -805,7 +794,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       <Stick steering={steering} />
       {phase === 'free' && !coursing && !combat && !gaming && (
         <button className="walk-gest" aria-label={t.company.title} title={t.company.title} aria-pressed={wheel} onClick={() => setWheel((v) => !v)}>
-          <Sign of="gest" />
+          <WalkSign of="gest" />
           <small>{t.company.short}</small>
         </button>
       )}
@@ -814,8 +803,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           e.preventDefault();
           toss();
         }} onClick={(e) => e.detail === 0 && toss()}>
-          {tosses > 0 && <i key={tosses} style={{ animationDuration: `${RULES.isle.toss.restMs}ms` }} />}
-          <Sign of="toss" />
+          {tosses > 0 && <WalkRest key={tosses} ms={RULES.isle.toss.restMs} />}
+          <WalkSign of="toss" />
           <small>{w.labels.toss}</small>
         </button>
       )}
@@ -824,7 +813,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           setCloud((v) => !v);
           root.current?.focus({ preventScroll: true });
         }}>
-          <Sign of={steed ? 'mount' : 'cloud'} />
+          <WalkSign of={steed ? 'mount' : 'cloud'} />
           <small>{steed ? w.labels.mount : w.labels.cloud}</small>
         </button>
       )}
@@ -841,8 +830,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
             if (e.detail === 0) steering.current.slide = true;
           }}
         >
-          {slides > 0 && <i key={slides} style={{ animationDuration: `${RULES.stroll.slide.cooldown}s` }} />}
-          <Sign of="slide" />
+          {slides > 0 && <WalkRest key={slides} ms={RULES.stroll.slide.cooldown * 1000} />}
+          <WalkSign of="slide" />
           <small>{w.labels.slide}</small>
         </button>
       )}
@@ -859,7 +848,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         setLow((v) => !v);
         // Space must jump, not press this button again.
         root.current?.focus({ preventScroll: true });
-      }}><Sign of="low" /><small>{w.labels.low}</small></button>
+      }}><WalkSign of="low" /><small>{w.labels.low}</small></button>
       <button
         className="walk-jump"
         aria-label={w.jump}
@@ -876,7 +865,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           if (e.detail === 0) steering.current.jump = true;
         }}
       >
-        <Sign of="jump" />
+        <WalkSign of="jump" />
         <small>{w.labels.jump}</small>
       </button>
     </div>

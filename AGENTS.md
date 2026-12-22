@@ -59,6 +59,7 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `packages/shared/src/quests.ts` · `festivals.ts` · `clans.ts` · `expansions.ts` | Weekly missions, festivals, clan rules, expansion registry. |
 | `docs/STATUS.md` · `docs/ROADMAP.md` | Where we are, what is next (update both when you finish). |
 | `docs/PROPOSALS.md` | Ideas offered to the owner and not built yet (build only after a yes), and ideas turned down. |
+| `apps/web/src/ui.css` · `pressed.ts` | The four levels of button (`.btn`, `.primary`, `.ghost`, `.danger`), chosen and waiting states, windows. Red is the thing to do, green is what is chosen: a choice sets `aria-pressed`. Never style one button from scratch. |
 | `apps/web/src/i18n.tsx` | English and Italian strings (keep both in sync). |
 | `apps/web/src/changelog.ts` | "What's new" entries shown once to players (add one per user-facing release). |
 

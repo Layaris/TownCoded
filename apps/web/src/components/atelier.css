@@ -8,11 +8,6 @@
   min-height: 38px;
   white-space: normal;
 }
-.atelier-row .btn[aria-pressed='true'] {
-  background: #205d59;
-  color: #fff6de;
-  border-color: #123d40;
-}
 .atelier {
   border: 1px solid var(--line);
   border-radius: 16px;

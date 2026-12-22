@@ -1,0 +1,174 @@
+/* The buttons. Rice paper, lacquer, wood and gold, in four levels:
+     .btn           the paper one: anything you can do
+     .btn.primary   red lacquer: the one thing to do here (at most one per card)
+     .btn.ghost     quiet: close, cancel, go back
+     .btn.danger    red ink on paper: what cannot be undone
+   A chosen button (aria-pressed, aria-selected) is green lacquer: green says where you are, red says what to do.
+   Colors are variables, so a corner with its own paper changes `--face`, `--rim`, `--lip` and `--ink`, never the shape.
+   Imported first in styles.css: any later rule for one button wins. */
+:root {
+  --paper-hi: #fffdf7;
+  --paper: #f8eedd;
+  --wood-rim: #d2b594;
+  --wood-lip: #c6a27c;
+  --ink: #3b3331;
+  --lacquer-hi: #b34a4e;
+  --lacquer: #94353c;
+  --lacquer-rim: #7f2b33;
+  --lacquer-lip: #641f28;
+  --lacquer-ink: #fff5e4;
+  --pine-hi: #28625d;
+  --pine: #184747;
+  --pine-lip: #0d2d2e;
+  --gilt: #d3a75c;
+  --gilt-soft: #e9c98c80;
+  --focus: #8c3e50;
+  --alarm: #982e36;
+}
+:root[data-theme='dark'] {
+  --paper-hi: #344057;
+  --paper: #283246;
+  --wood-rim: #52607b;
+  --wood-lip: #0f1420;
+  --ink: #f2eef7;
+  --lacquer-hi: #bf4b57;
+  --lacquer: #a23a47;
+  --lacquer-rim: #d2727a;
+  --lacquer-lip: #521823;
+  --pine-hi: #2f7a74;
+  --pine: #205f5c;
+  --pine-lip: #0b2526;
+  --gilt: #b98f4c;
+  --gilt-soft: #f4d39452;
+  --focus: #f6b1c3;
+  --alarm: #ff9da8;
+}
+
+:where(.btn) { position: relative; }
+.btn {
+  --face-hi: var(--paper-hi);
+  --face: var(--paper);
+  --rim: var(--wood-rim);
+  --lip: var(--wood-lip);
+  --shine: #ffffff;
+  --drop: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 18px;
+  color: var(--ink);
+  background: linear-gradient(var(--face-hi), var(--face));
+  border: 1px solid var(--rim);
+  border-radius: 13px;
+  box-shadow: inset 0 1px 0 var(--shine), 0 var(--drop) 0 var(--lip), 0 calc(var(--drop) + 3px) 9px #3d23171f;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-decoration: none !important;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .13s cubic-bezier(.3, 1.6, .5, 1), box-shadow .13s, filter .13s;
+}
+:root[data-theme='dark'] .btn { --shine: #ffffff1c; }
+.btn.small { --drop: 2px; min-height: 36px; padding: 5px 13px; border-radius: 11px; font-size: 13px; }
+
+.btn.primary {
+  --face-hi: var(--lacquer-hi);
+  --face: var(--lacquer);
+  --rim: var(--lacquer-rim);
+  --lip: var(--lacquer-lip);
+  --shine: #ffd9a166 !important;
+  color: var(--lacquer-ink);
+}
+.btn.ghost {
+  --drop: 0px;
+  color: var(--ink);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.btn.danger {
+  --rim: color-mix(in srgb, var(--alarm), transparent 35%);
+  --lip: color-mix(in srgb, var(--alarm), transparent 55%);
+  color: var(--alarm);
+}
+.btn:is([aria-pressed='true'], [aria-selected='true'], [aria-current='true']) {
+  --face-hi: var(--pine);
+  --face: var(--pine-hi);
+  --rim: var(--pine-lip);
+  --lip: var(--pine-lip);
+  --shine: #00000038 !important;
+  --drop: 1px;
+  color: #fff8e3;
+  background: linear-gradient(var(--face-hi), var(--face));
+  transform: translateY(1px);
+}
+:root[data-theme='dark'] .btn:is([aria-pressed='true'], [aria-selected='true'], [aria-current='true']) { --rim: #55a098; }
+.btn:is(.primary, [aria-pressed='true'], [aria-selected='true']) .ki { color: inherit; }
+
+/* Under the mouse it lifts a hair; pressed it goes all the way down on its edge. */
+@media (hover: hover) {
+  .btn:not(:disabled, [aria-pressed='true'], [aria-selected='true']):hover { filter: brightness(1.035) saturate(1.08); transform: translateY(-1px); box-shadow: inset 0 1px 0 var(--shine), 0 calc(var(--drop) + 1px) 0 var(--lip), 0 calc(var(--drop) + 6px) 13px #3d23172b; }
+  .btn.primary:not(:disabled):hover { filter: brightness(1.1); }
+  .btn.ghost:not(:disabled):hover { background: color-mix(in srgb, var(--ink), transparent 91%); box-shadow: none; transform: none; filter: none; }
+  .btn.danger:not(:disabled):hover { color: #fff5ec; background: linear-gradient(#b13a42, #8f2a33); filter: none; }
+}
+.btn:not(:disabled):active {
+  transform: translateY(var(--drop)) !important;
+  box-shadow: inset 0 2px 4px #2a120f2e, 0 0 0 var(--lip) !important;
+  transition-duration: .04s;
+}
+.btn.ghost:not(:disabled):active { background: color-mix(in srgb, var(--ink), transparent 84%); transform: scale(.96) !important; box-shadow: none !important; }
+.btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+/* Not now: flat on the table, its words still readable. */
+.btn:disabled {
+  cursor: not-allowed;
+  filter: saturate(.35);
+  opacity: .62;
+  box-shadow: none;
+}
+
+/* Waiting for the server: the words leave the place to a turning ring (see pressed.ts). */
+.btn[aria-busy='true'] { color: transparent !important; opacity: 1; filter: none; cursor: progress; }
+.btn[aria-busy='true'] > * { visibility: hidden; }
+.btn[aria-busy='true']::after {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border: 2.5px solid color-mix(in srgb, var(--ink), transparent 72%);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  animation: btn-turn .7s linear infinite;
+}
+.btn.primary[aria-busy='true']::after { border-color: #fff5e44d; border-top-color: #fff5e4; }
+@keyframes btn-turn { to { transform: rotate(1turn); } }
+
+/* Fingers need more room than a mouse. */
+@media (any-pointer: coarse) { .btn.small { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) {
+  .btn { transition: none; }
+  .btn[aria-busy='true']::after { animation-duration: 2.4s; }
+}
+
+/* A row of choices, one lit at a time. */
+.tabs { border-radius: 15px !important; background: var(--panel) !important; }
+.tabs :is(a, button.tab) { min-height: 38px; display: inline-flex; align-items: center; border-radius: 11px !important; }
+.tabs :is(a.active, button.tab.on) { color: #fff8e3 !important; background: linear-gradient(var(--pine), var(--pine-hi)) !important; }
+
+/* Bars, dots and sliders the browser draws by itself. */
+:root { accent-color: #2f7a6e; }
+
+/* Windows: a sheet of paper under a strip of lacquer, the title on a double gold line. */
+.modal-close { flex: none; width: 40px; min-height: 40px !important; padding: 0 !important; border-radius: 50% !important; }
+.modal-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+@media (any-pointer: coarse) { .modal-close { width: 44px; min-height: 44px !important; } }
+@keyframes modal-in { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+@keyframes modal-dim { from { background-color: transparent; } }
+/* The top bar is a flat strip: its buttons have no edge to sink into. */
+.topnav .btn { --drop: 0px; }
