@@ -15,6 +15,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-luce-isola',
+    date: '2026-12-22',
+    en: {
+      title: 'New light on the islands',
+      items: [
+        'Dawn, noon, sunset and night each have their own light, sky and shadows, and the clouds are soft and round.',
+        'The lawn is alive: the grass moves in the wind and bends where you walk.',
+        'At night lanterns and windows really light the ground around them.',
+        'Waterfalls have new water, with foam and the colour of the sky.',
+      ],
+    },
+    it: {
+      title: 'Una luce nuova sulle isole',
+      items: [
+        'Alba, mezzogiorno, tramonto e notte hanno ognuno la sua luce, il suo cielo e le sue ombre, e le nuvole sono morbide e tonde.',
+        'Il prato è vivo: l’erba si muove nel vento e si piega dove passi.',
+        'Di notte lanterne e finestre illuminano davvero il terreno intorno.',
+        'Le cascate hanno acqua nuova, con la schiuma e il colore del cielo.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-senza-cerchi',
     date: '2026-12-22',
     en: { title: 'No more circles around who works', items: ['The circles of light, the sparks and the extra speed near the spirits at work are gone: auras and clothes are easy to see again.'] },

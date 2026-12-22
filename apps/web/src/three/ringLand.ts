@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RINGS, type RingTheme } from '@towncoded/shared';
+import { townLight } from './townLight';
 
 /** The clock, the dark and the snow, shared by everything drawn on the themed rings. */
 export const ringAir = { time: { value: 0 }, night: { value: 0 }, snow: { value: 0 } };
@@ -152,6 +153,7 @@ export function ringLandMaterial(theme: RingTheme, ring: number): THREE.MeshStan
       diffuseColor.rgb = skin * (.86 + .28 * clamp(dot(baked, vec3(.33)) * 2.6, 0., 1.));
       ringShine = shine * flatTop + glowCliff * (1. - flatTop);
     `).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += ringShine;');
+    townLight(shader, true);
   };
   material.customProgramCacheKey = () => `ring-land:${theme}:${ring}`;
   return material;
@@ -180,6 +182,7 @@ export function ringClay(): THREE.MeshStandardMaterial {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// Light that bounces under crowns and roofs.\ntotalEmissiveRadiance += diffuseColor.rgb * .17 * (1. - ringNight * .75) * (1.15 - vUp * .5);\ntotalEmissiveRadiance += vColor.rgb * (lamp * 1.25 + fire * (1.35 + ringNight * .5));')
       // Thin leaves are lit alike on both sides.
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
+    townLight(shader);
   };
   clay.customProgramCacheKey = () => 'ring-clay';
   return clay;

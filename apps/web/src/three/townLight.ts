@@ -1,0 +1,127 @@
+import * as THREE from 'three';
+import { seeded } from './voxel';
+
+/**
+ * What the light of the town adds to the plain light of three.js, for every material that asks for it with `townLight(shader)`:
+ * lanterns and windows that really brighten what stands around them, a soft darkening where things touch the ground,
+ * the shadows of the clouds that pass, and a thin edge of sky around shapes. No passes and no extra draw calls: one
+ * picture of the lamps seen from above and one of noise, read in the same shader.
+ *
+ * It is on only while an island is being drawn (`lightTown`): the same materials are used in rooms and portraits.
+ */
+export const blankLamps = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+blankLamps.needsUpdate = true;
+
+export const town = {
+  townOn: { value: 0 },
+  townLamps: { value: blankLamps as THREE.Texture },
+  /** Half the width of the ground the picture of the lamps covers. */
+  townReach: { value: 20 },
+  townDusk: { value: 0 },
+  townNoise: { value: null as THREE.Texture | null },
+  /** Where the clouds are now, and how dark their shadow is. */
+  townDrift: { value: new THREE.Vector2() },
+  townClouds: { value: 0 },
+  townRim: { value: new THREE.Color('#ffffff') },
+};
+
+let noise: THREE.DataTexture | undefined;
+/** Soft noise that repeats without a seam: wide shapes in red, medium in green, grain in blue, plain chance in alpha. */
+export function noiseTexture(): THREE.DataTexture {
+  if (noise) return noise;
+  const size = 128;
+  const random = seeded('town-noise');
+  const layer = (cells: number) => {
+    const grid = Float32Array.from({ length: cells * cells }, random);
+    return (x: number, y: number) => {
+      const u = (x / size) * cells, v = (y / size) * cells;
+      const i = Math.floor(u), j = Math.floor(v);
+      const s = (u - i) ** 2 * (3 - 2 * (u - i)), t = (v - j) ** 2 * (3 - 2 * (v - j));
+      const at = (a: number, b: number) => grid[((b + cells) % cells) * cells + ((a + cells) % cells)]!;
+      return (at(i, j) * (1 - s) + at(i + 1, j) * s) * (1 - t) + (at(i, j + 1) * (1 - s) + at(i + 1, j + 1) * s) * t;
+    };
+  };
+  const [a, b, c, d, e] = [layer(4), layer(9), layer(19), layer(41), layer(64)];
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const k = (y * size + x) * 4;
+    data[k] = 255 * (a(x, y) * .6 + b(x, y) * .28 + c(x, y) * .12);
+    data[k + 1] = 255 * (c(x, y) * .62 + d(x, y) * .38);
+    data[k + 2] = 255 * (e(x, y) * .7 + d(x, y) * .3);
+    data[k + 3] = 255 * random();
+  }
+  noise = new THREE.DataTexture(data, size, size);
+  noise.wrapS = noise.wrapT = THREE.RepeatWrapping;
+  noise.minFilter = THREE.LinearMipmapLinearFilter;
+  noise.magFilter = THREE.LinearFilter;
+  noise.generateMipmaps = true;
+  noise.needsUpdate = true;
+  return noise;
+}
+
+const HEAD = `
+  uniform float townOn, townReach, townDusk, townClouds; uniform sampler2D townLamps, townNoise;
+  uniform vec2 townDrift; uniform vec3 townRim;
+`;
+const BODY = `
+  if (townOn > .5) {
+    vec3 townAt = cameraPosition - vViewPosition * mat3(viewMatrix);
+    float cloudy = smoothstep(.50, .66, texture2D(townNoise, townAt.xz * .0125 + townDrift).r);
+    reflectedLight.directDiffuse *= 1. - townClouds * cloudy;
+    #ifndef TOWN_GROUND
+      float townFoot = townAt.y < -.03 ? 1. : smoothstep(-.12, .85, townAt.y);
+      reflectedLight.indirectDiffuse *= mix(.58, 1., townFoot);
+      reflectedLight.directDiffuse *= mix(.84, 1., townFoot);
+      vec3 townUp = (viewMatrix * vec4(0., 1., 0., 0.)).xyz;
+      float townEdge = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.) * (.55 + .45 * dot(normal, townUp));
+      reflectedLight.indirectDiffuse += townRim * townEdge * (.25 + .75 * diffuseColor.rgb);
+    #endif
+    if (townDusk > .01) {
+      vec2 townSpot = townAt.xz / townReach * .5 + .5;
+      vec3 lamp = texture2D(townLamps, vec2(townSpot.x, 1. - townSpot.y)).rgb;
+      // What is upright catches less than the ground: it is lit from one side only.
+      #ifdef TOWN_GROUND
+        lamp *= townDusk * .43 * (1. - .35 * smoothstep(.1, .6, townAt.y));
+      #else
+        lamp *= townDusk * .43 * exp(-max(0., townAt.y - .7) * .6) * step(-.4, townAt.y);
+      #endif
+      reflectedLight.indirectDiffuse += lamp * (diffuseColor.rgb * .82 + vec3(.05, .032, .022));
+    }
+  }
+`;
+
+/** Adds the light of the town to a MeshStandardMaterial. `ground`: the land itself, that touches nothing below. */
+export function townLight(shader: THREE.WebGLProgramParametersWithUniforms, ground = false) {
+  town.townNoise.value ??= noiseTexture();
+  Object.assign(shader.uniforms, town);
+  shader.fragmentShader = (ground ? '#define TOWN_GROUND\n' : '') + HEAD + shader.fragmentShader
+    .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${BODY}`);
+}
+
+export interface Lamp { x: number; z: number; r: number; power: number; color?: string }
+
+/** The lamps seen from above, as wide as the island. */
+export function lampPicture(lamps: readonly Lamp[], reach: number): THREE.CanvasTexture {
+  const size = reach > 25 ? 512 : 320;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, size, size);
+  ctx.globalCompositeOperation = 'lighter';
+  const unit = size / (2 * reach);
+  for (const { x, z, r, power, color = '#ffba86' } of lamps) {
+    const u = (x + reach) * unit, v = (z + reach) * unit, wide = r * unit;
+    const glow = ctx.createRadialGradient(u, v, 0, u, v, wide);
+    glow.addColorStop(0, color);
+    glow.addColorStop(.28, color + 'b0');
+    glow.addColorStop(.62, color + '40');
+    glow.addColorStop(1, color + '00');
+    ctx.globalAlpha = Math.min(1, power);
+    ctx.fillStyle = glow;
+    ctx.fillRect(u - wide, v - wide, wide * 2, wide * 2);
+  }
+  const picture = new THREE.CanvasTexture(canvas);
+  picture.colorSpace = THREE.SRGBColorSpace;
+  return picture;
+}

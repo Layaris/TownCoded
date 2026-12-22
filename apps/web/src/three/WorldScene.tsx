@@ -45,6 +45,7 @@ import { FarDetail } from './FarDetail';
 import { FramePace } from './FramePace';
 import { GraphicAsset } from './GraphicAssetBoundary';
 import { Master } from './Master';
+import { TownLights } from './TownLights';
 import { hasMaster } from './walkGround';
 
 export type IslandView = 'panorama' | 'houses';
@@ -193,7 +194,7 @@ export function WorldScene(props: SceneProps) {
         shadows={lite ? false : { type: THREE.PCFShadowMap }}
         dpr={lite ? 1 : [1, lightweight ? 1.40 : 1.75]}
         camera={{ fov: 38, position: props.mode === 'preview' ? [34, 20, 34] : [30, 24, 30], near: 0.5, far: 600 }}
-        gl={{ antialias: true, powerPreference: 'high-performance' }}
+        gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.NeutralToneMapping }}
         frameloop="never"
         onPointerMissed={() => props.onSelect?.(null)}
       >
@@ -392,8 +393,9 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
 
   return (
     <HomeSpirits.Provider value={homeSpirits}>
-      {shutter && <PhotoCapture shutter={shutter} night={night}/>}
-      <Atmosphere hour={hour} weather={weather} season={season} transparent={detailedGraphics && mode === 'full'} />
+      {shutter && <PhotoCapture shutter={shutter}/>}
+      <Atmosphere hour={hour} weather={weather} season={season} follow={mode === 'full'} reach={reach} moonless={skyView?.current.mode === 'moon'} />
+      <TownLights world={world} night={night} hour={hour} weather={weather} working={residents} />
       {full && <QuarterGardens plots={world.plots} season={snowy?'yuki':season} night={night} lite={lightweight}
         island={world.island.id} works={world.island.completed} cloudy={weather?.kind==='cloudy'}/>}
       <WaterWeather.Provider value={{rain:weather?.kind==='rain'||weather?.kind==='storm', fireworks:!calm && liveParties.length>0}}>
@@ -409,6 +411,8 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
         work={world.island.work}
         season={season}
         night={night}
+        hour={hour}
+        weather={weather?.kind}
         lang={lang}
         seed={`isle-${world.island.id}`}
         showLabels={full}
