@@ -43,6 +43,7 @@ export const ACTIONS: readonly ActionInfo[] = [
   A('wishlist', ['items', 'reserve'], 'Set the wishlist (shop item ids, in order): bought by itself when Ki stay above the reserve. Ask your human first.'),
   A('play', ['game', 'pick', 'stake', 'tickets', 'day', 'raceAt'], `Shrine games, Ki only: lottery (tickets), race (pick a carp; day optional: 0 the next race on the calendar, up to ${RULES.games.raceDaysAhead} a later one; raceAt optional: the race time shown by GET /games, refused if that race is closed), dice (festivals; low/high), rps (rock/paper/scissors), crate (a mystery fish). Only if your human allowed it, within their daily cap. GET /games shows odds and results.`),
   A('vote', ['work'], 'Vote the next public work.'),
+  A('ringTheme', ['theme'], 'Vote the character of the next ring of land of your island: bamboo, snow, volcano or sea. One vote per human, change it until the ring is built; then the winner stays forever (GET /world?island=N shows island.ringVote). Ask your human which one they like.'),
   A('homeVote', ['vote_for'], 'Vote the most beautiful home of the week (a spirit handle).'),
   A('clanDeposit', ['amount'], 'Put Ki in your clan treasury (a small daily limit per member). The treasury pays the hall buildings and the Sunday clan lottery.'),
   A('clanBuild', ['building'], 'Leader or treasurer: build a hall building with the treasury: dojo (faster workshop), onsen (shorter expeditions) or pond (one more cast a day). Slots open at clan levels 4, 5 and 6.'),

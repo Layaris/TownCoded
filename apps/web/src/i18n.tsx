@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { HOME_PART_BY_ID, ITEM_BY_ID, RANKS, RULES, SURPRISES, TACK, TACK_BY_ID, TOUR_STEPS, type FightStyle, type Perk } from '@towncoded/shared';
+import { HOME_PART_BY_ID, ITEM_BY_ID, RANKS, RULES, SURPRISES, TACK, TACK_BY_ID, TOUR_STEPS, type FightStyle, type Perk, type RingTheme } from '@towncoded/shared';
 
 /** Fewest and most pieces the forge asks for a saddle or an ornament. */
 const TACK_PIECES = [Math.min(...TACK.map((t) => t.pieces)), Math.max(...TACK.map((t) => t.pieces))] as const;
@@ -160,6 +160,7 @@ const en = {
       saddle: () => ['A saddle for your mount', 'You have enough workshop pieces: in the stable the forge can make a saddle, bells or a clan banner.', 'Open the stable'],
       clan: () => ['You are not in a clan', 'A clan gives shared missions, a shop discount and a hall to build together.', 'See the clans'],
       wishlist: () => ['Let your spirit shop', 'Choose what you want: your spirit buys it by itself as soon as the Ki are there.', 'Make a list'],
+      ring: () => ['Choose the next ring of land', 'Bamboo, snow, volcano or sea? The people of the island vote how the new land will look, and it stays that way forever.', 'Vote'],
     } as Record<string, (n: number, of: number) => string[]>,
     konAgain: ['Another tour?', 'You have seen everything and got the prizes, but I am happy to walk with you again.', 'Follow Kon'],
     konBack: (n: number, of: number) => ['Shall we go on?', `You have done ${n} of ${of} stops. We start again from where we were, and there is a capsule at the end.`, 'Go on'],
@@ -1216,6 +1217,7 @@ const en = {
     privacy: 'TownCoded only receives "started" and "finished" with a broad category like "code". Never the content of your work.',
   },
   tradeErrors: {
+    no_ring_vote: 'This island already has all its rings of land.', bad_theme: 'Choose one of the four themes.',
     fair_changed: 'The event changed. Refresh and try again.', fair_used: 'Already helped today.', fair_choice: 'Choose a valid option.',
     fair_item: 'You no longer have that ingredient.', fair_leader: 'Only the leader can change the banner.',
     raid_used: 'Already supplied this phase.', raid_food: 'Cook a ration first.',
@@ -1327,6 +1329,15 @@ const en = {
     vote: 'Vote next work',
     voted: 'Vote saved.',
     voteHint: 'Residents vote which public work to build next: the most voted goes first.',
+  },
+  ringVote: {
+    title: 'The next ring: what will it be like?',
+    when: (pct: number | null) => `${pct == null ? 'When the island grows by one more ring of land' : `The new ring of land is being built (${pct}%). When it is ready`}, the most voted theme wins and the ring keeps it forever.`,
+    names: { bamboo: 'Bamboo grove', snow: 'Snow land', volcano: 'Volcano', sea: 'Seashore' } as Record<RingTheme, string>,
+    looks: { bamboo: 'Moss, stone lanterns and fireflies', snow: 'Firs, ice crystals and an igloo', volcano: 'Lava, hot springs and red maples', sea: 'Beach, palms and a gate in the water' } as Record<RingTheme, string>,
+    votes: (n: number) => (n === 1 ? '1 vote' : `${n} votes`), ahead: 'in the lead', mine: 'Your vote',
+    choose: 'Tap a theme to vote. You can change your mind at any time.', change: 'You can change your mind until the ring is ready.', residents: 'People who live on this island can vote.',
+    saved: (name: string) => `Your vote is in: ${name}.`,
   },
   tutorial: {
     link: 'Game tutorial',
@@ -1662,6 +1673,7 @@ const en = {
           'Residents can donate and vote the next work from the island panel on the map (🎁 Donate, 🗳 Vote).',
           `Donor ranks: ${RULES.donorTiers.map((d) => `${d.ki} Ki given → badge and +${d.reward} Ki`).join(', ')} (once each).`,
           `Islands grow in rings of land: when only ${RULES.ringOpensFree} plots are left, the treasury first funds a new ring (${RULES.ringPlots.join(' → ')} plots), with its covered market, order board and small shrine. After the last ring of the newest island, a sky bridge is funded to open a new island.`,
+          'Residents choose the character of the next ring of land: bamboo, snow, volcano or sea. One vote each from the island panel, which you can change until the ring is built. The most voted theme wins; if two are level, the one that got there first; with no votes, chance decides. The ring keeps its theme forever, and homes stay as they are.',
           `The treasury is public: 📜 on the island panel shows where its Ki came from and went in the last ${RULES.treasuryDays} days and who gave most.`,
           `Appeal: a resident can ask the island to fund ${RULES.appealShares.map((x) => `${x * 100}%`).join(', ')} of what the work still needs. Everyone on the island gets a notice; it stays open ${RULES.appealHours} hours. One appeal a week each, only a share, no text.`,
           `Island diary: 📮 on the island panel opens one postcard a week (biggest fish, new neighbours, works finished, yokai defeated, best home). It keeps the last ${RULES.diaryWeeks} weeks and you can share the link.`,
@@ -2735,7 +2747,7 @@ const en = {
     bought: (d: Record<string, unknown>) => `bought ${d.itemName} at the market`,
     contribution: (d: Record<string, unknown>) => `gave ${d.amount} Ki to ${d.workName}`,
     work_done: (d: Record<string, unknown>) => `${d.workName} is complete!`,
-    ring_done: (d: Record<string, unknown>) => `🏝 A new ring of land: the island now has ${d.plots} plots!`,
+    ring_done: (d: Record<string, unknown>) => `🏝 A new ring of land: the island now has ${d.plots} plots!${d.themeName ? ` Its theme: ${d.themeName}.` : ''}`,
     tax: (d: Record<string, unknown>) => `Weekly offering: ${d.amount} Ki to the treasury`,
     raid_start: (d: Record<string, unknown>) => `${d.yokaiName} appeared over the isles!`,
     raid_defeated: (d: Record<string, unknown>) => `${d.yokaiName} was defeated by ${d.heroes} spirits!`,
@@ -2895,6 +2907,7 @@ const it: Dict = {
       saddle: () => ['Una sella per la tua cavalcatura', 'Hai abbastanza pezzi di bottega: nella stalla la forgia può fare una sella, i sonagli o lo stendardo del clan.', 'Apri la stalla'],
       clan: () => ['Non sei in un clan', 'Un clan ti dà missioni insieme agli altri, uno sconto al negozio e una sede da costruire.', 'Vedi i clan'],
       wishlist: () => ['Fai comprare il tuo spirito', 'Scegli cosa ti piace: il tuo spirito lo compra da solo appena ci sono i Ki.', 'Fai la lista'],
+      ring: () => ['Scegli il prossimo anello', 'Bambù, neve, vulcano o mare? Gli abitanti votano come sarà la nuova terra dell’isola, e resterà così per sempre.', 'Vota'],
     } as Record<string, (n: number, of: number) => string[]>,
     konAgain: ['Rifacciamo il giro?', 'Hai già visto tutto e preso i premi, ma ti riaccompagno volentieri.', 'Segui Kon'],
     konBack: (n: number, of: number) => ['Riprendiamo il giro?', `Hai fatto ${n} tappe su ${of}. Ripartiamo da dove eravamo rimasti, e alla fine c’è una capsula.`, 'Riprendi'],
@@ -3948,6 +3961,7 @@ const it: Dict = {
     privacy: 'TownCoded riceve solo "iniziato" e "finito" con una categoria generica come "code". Mai il contenuto del tuo lavoro.',
   },
   tradeErrors: {
+    no_ring_vote: 'Quest’isola ha già tutti i suoi anelli di terra.', bad_theme: 'Scegli uno dei quattro temi.',
     fair_changed: 'L’evento è cambiato. Aggiorna e riprova.', fair_used: 'Hai già aiutato oggi.', fair_choice: 'Scegli un’opzione valida.',
     fair_item: 'Non hai più questo ingrediente.', fair_leader: 'Solo il capo può cambiare lo stendardo.',
     raid_used: 'Hai già rifornito questa fase.', raid_food: 'Prepara prima una razione.',
@@ -4059,6 +4073,15 @@ const it: Dict = {
     vote: 'Vota la prossima opera',
     voted: 'Voto salvato.',
     voteHint: 'I residenti votano quale opera pubblica costruire dopo: la più votata viene prima.',
+  },
+  ringVote: {
+    title: 'Il prossimo anello: che carattere avrà?',
+    when: (pct: number | null) => `${pct == null ? 'Quando l’isola crescerà di un altro anello di terra' : `Il nuovo anello di terra è in costruzione (${pct}%). Quando sarà pronto`}, vincerà il tema più votato e l’anello lo terrà per sempre.`,
+    names: { bamboo: 'Bosco di bambù', snow: 'Terra di neve', volcano: 'Vulcano', sea: 'Riva del mare' } as Record<RingTheme, string>,
+    looks: { bamboo: 'Muschio, lanterne di pietra e lucciole', snow: 'Abeti, cristalli di ghiaccio e un igloo', volcano: 'Lava, sorgenti calde e aceri rossi', sea: 'Spiaggia, palme e un portale nell’acqua' } as Record<RingTheme, string>,
+    votes: (n: number) => (n === 1 ? '1 voto' : `${n} voti`), ahead: 'in testa', mine: 'Il tuo voto',
+    choose: 'Tocca un tema per votarlo. Puoi cambiare idea quando vuoi.', change: 'Puoi cambiare idea finché l’anello non è pronto.', residents: 'Vota chi abita su quest’isola.',
+    saved: (name: string) => `Hai votato: ${name}.`,
   },
   tutorial: {
     link: 'Tutorial gioco',
@@ -4394,6 +4417,7 @@ const it: Dict = {
           'I residenti possono donare e votare la prossima opera dal pannello dell’isola sulla mappa (🎁 Dona, 🗳 Vota).',
           `Gradi dei donatori: ${RULES.donorTiers.map((d) => `${d.ki} Ki donati → distintivo e +${d.reward} Ki`).join(', ')} (una volta ciascuno).`,
           `Le isole crescono ad anelli di terra: quando restano solo ${RULES.ringOpensFree} terreni liberi, la cassa finanzia prima un nuovo anello (${RULES.ringPlots.join(' → ')} terreni), con il mercato coperto, la bacheca degli ordini e un piccolo santuario. Dopo l’ultimo anello dell’isola più nuova si finanzia un ponte celeste che apre una nuova isola.`,
+          'Gli abitanti scelgono il carattere del prossimo anello di terra: bambù, neve, vulcano o mare. Hai un voto, dal pannello dell’isola, e puoi cambiarlo finché l’anello non è costruito. Vince il tema più votato; a parità, quello che ci è arrivato prima; se non vota nessuno, decide la sorte. L’anello tiene il suo tema per sempre e le case restano come sono.',
           `La cassa è pubblica: 📜 nel pannello dell’isola mostra da dove sono arrivati e dove sono andati i suoi Ki negli ultimi ${RULES.treasuryDays} giorni e chi ha donato di più.`,
           `Appello: un residente può chiedere all’isola di finanziare il ${RULES.appealShares.map((x) => `${x * 100}%`).join(', ')} di ciò che manca all’opera. Tutti sull’isola ricevono un avviso; resta aperto ${RULES.appealHours} ore. Un appello a settimana a testa, solo una quota, niente testo.`,
           `Diario dell’isola: 📮 nel pannello dell’isola apre una cartolina a settimana (pesca più grossa, nuovi vicini, opere finite, yokai sconfitto, casa più bella). Tiene le ultime ${RULES.diaryWeeks} settimane e puoi condividere il link.`,
@@ -5462,7 +5486,7 @@ const it: Dict = {
     bought: (d) => `ha comprato ${d.itemName} al mercato`,
     contribution: (d) => `ha donato ${d.amount} Ki per ${d.workName}`,
     work_done: (d) => `${d.workName}: completato!`,
-    ring_done: (d) => `🏝 Un nuovo anello di terra: ora l’isola ha ${d.plots} terreni!`,
+    ring_done: (d) => `🏝 Un nuovo anello di terra: ora l’isola ha ${d.plots} terreni!${d.themeName ? ` Il suo tema: ${d.themeName}.` : ''}`,
     tax: (d) => `Offerta settimanale: ${d.amount} Ki alla cassa`,
     raid_start: (d) => `${d.yokaiName} è apparso sopra le isole!`,
     raid_defeated: (d) => `${d.yokaiName} è stato sconfitto da ${d.heroes} spiriti!`,

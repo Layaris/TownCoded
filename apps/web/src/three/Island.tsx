@@ -11,7 +11,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
-import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, familiarFor, familiarStage, type FamiliarGuest, type IslandEvent, type PlotView, type SeasonTheme, type WorkView } from '@towncoded/shared';
+import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, familiarFor, familiarStage, type FamiliarGuest, type IslandEvent, type PlotView, type RingTheme, type SeasonTheme, type WorkView } from '@towncoded/shared';
 import { DECOR_SPOTS, bannerParts, decorParts, eventParts, familiarParts, gardenParts, homeParts, penParts, petParts, snowCap, treeParts, workParts } from './models';
 import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, islandReach, isletLocal, plotPlacement, plotToWorld, polar, stableLocal, treeSpots, workPlace } from './layout';
 import { Terrain } from './Terrain';
@@ -60,6 +60,7 @@ interface IslandProps {
   ascension: number;
   /** Rings of land grown around the island (0 to 2). */
   rings?: number;
+  ringThemes?: (RingTheme | null)[];
   plots: PlotView[];
   completed: string[];
   work: WorkView | null;
@@ -83,7 +84,7 @@ interface IslandProps {
   guests?: FamiliarGuest[];
 }
 
-export function Island({ fair, residents, ascension, rings = 0, plots, completed, work, season, night, lang, seed, showLabels, compact = false, lightweight = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
+export function Island({ fair, residents, ascension, rings = 0, ringThemes, plots, completed, work, season, night, lang, seed, showLabels, compact = false, lightweight = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
   const done = useMemo(() => new Set(completed), [completed]);
   const surface = snowy ? 'yuki' : season;
   const spirit = treeGrowth(completed, residents?.values() ?? []);
@@ -96,8 +97,8 @@ export function Island({ fair, residents, ascension, rings = 0, plots, completed
       {detailedGraphics
         ? <DioramaLand lite={lightweight} season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} night={night} rings={rings} winter={snowy} />
         : <Terrain season={season} plots={stablePlots} paved={done.has('stone_paths')} seed={seed} />}
-      <RingLands rings={rings} season={surface} night={night} />
-      {detailedGraphics && rings > 0 && <RingGardens rings={rings} season={surface} seed={seed} paved={done.has('stone_paths')} />}
+      <RingLands rings={rings} themes={ringThemes} island={Number(seed.replace(/\D/g, ''))} season={surface} night={night} lite={lightweight} />
+      {detailedGraphics && rings > 0 && <RingGardens rings={rings} themes={ringThemes} season={surface} seed={seed} paved={done.has('stone_paths')} />}
       <group scale={.94+.014*spirit.level}>
         <GreatTree season={surface} night={night} />
         {spirit.level > 0 && <TreeLights count={spirit.level} color={spirit.color} night={night}/>}

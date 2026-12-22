@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RULES, landOf, polar, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
+import { RULES, landOf, polar, ringSolids, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
 import { FAIR_Z, MEMORY_STONE, RINGS, WORK_PLACES, plotToWorld, ringSpot, stableLocal, treeSpots, workPlace } from './layout';
 import type { Walk } from './walkers';
 import { restDoors, usableDoors, type Seat } from './places';
@@ -37,6 +37,7 @@ export function solidsOf(world: WorldSnapshot): Solid[] {
     out.push({ x: at.x, z: at.z, r: 1.2 });
   }
   if (island.rings) for (const spot of RINGS[0].buildings) out.push({ ...ringSpot(0, spot), r: 2.2 });
+  for (const [ring, theme] of (island.ringThemes ?? []).entries()) if (theme) out.push(...ringSolids(island.id, ring, theme));
   for (const t of treeSpots(`isle-${island.id}`)) out.push({ x: t.x, z: t.z, r: 0.32 });
   return out;
 }

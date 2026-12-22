@@ -37,6 +37,24 @@ export const CHANGELOG: readonly Release[] = [
     },
   },
   {
+    id: '2026-12-22-anelli',
+    date: '2026-12-22',
+    en: {
+      title: 'Choose the next ring of land',
+      items: [
+        'Bamboo grove, snow land, volcano or seashore: the people of the island vote how the next ring of land will look. One vote each, from the island panel.',
+        'You can change your mind until the ring is ready. Then the most voted theme wins and the land keeps it forever.',
+      ],
+    },
+    it: {
+      title: 'Scegliete il prossimo anello di terra',
+      items: [
+        'Bosco di bambù, terra di neve, vulcano o riva del mare: gli abitanti votano come sarà il prossimo anello dell’isola. Un voto a testa, dal pannello dell’isola.',
+        'Puoi cambiare idea finché l’anello non è pronto. Poi vince il tema più votato e la terra lo tiene per sempre.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-cielo',
     date: '2026-12-22',
     en: {

@@ -1,4 +1,4 @@
-import { ACHIEVEMENT_BY_ID, ALBUM_BY_ID, familiarFor, ITEM_BY_ID, QUEST_BY_ID, RANKS, WORKSHOP_NAMES, WORK_BY_ID, YOKAI, type FeedEvent } from '@towncoded/shared';
+import { ACHIEVEMENT_BY_ID, ALBUM_BY_ID, familiarFor, isRingTheme, ITEM_BY_ID, QUEST_BY_ID, RANKS, WORKSHOP_NAMES, WORK_BY_ID, YOKAI, type FeedEvent, type RingTheme } from '@towncoded/shared';
 import type { Lang } from '../i18n';
 import { modelName } from '../modelName';
 
@@ -26,9 +26,15 @@ export function enrich(e: FeedEvent, lang: Lang): Record<string, unknown> {
   if (typeof d.model === 'string') d.familiarName = familiarFor(d.model).name[lang];
   if (typeof d.model === 'string' && e.type === 'familiar_legend') d.familiarName = familiarFor(d.model).legend[lang];
   if (typeof d.model === 'string') d.modelName = modelName(d.model);
+  if (isRingTheme(d.theme)) d.themeName = RING_NAME[lang][d.theme];
   if (typeof d.emote === 'string') d.emoteIcon = EMOTE_ICON[d.emote] ?? '👋';
   return d;
 }
+
+const RING_NAME: Record<Lang, Record<RingTheme, string>> = {
+  en: { bamboo: 'bamboo', snow: 'snow', volcano: 'volcano', sea: 'sea' },
+  it: { bamboo: 'bambù', snow: 'neve', volcano: 'vulcano', sea: 'mare' },
+};
 
 export const RARITY: Record<Lang, Record<string, string>> = {
   en: { common: 'common', rare: 'rare', epic: 'epic', legendary: 'legendary' },

@@ -172,7 +172,7 @@ import {
 } from './types.js';
 import { SURPRISES, surpriseOf, validRuinPath } from '@towncoded/shared';
 import type { DuskState, DuskView } from '@towncoded/shared';
-import { EngineVillage } from './village.js';
+import { EngineRings } from './rings.js';
 import { chargedCasts } from '@towncoded/shared';
 
 /**
@@ -180,7 +180,7 @@ import { chargedCasts } from '@towncoded/shared';
  * activities, read models and the cron tick. Built on EngineCore (database, ledger, news, notices); Engine (engine.ts)
  * adds the start-up data fixes, the admin actions and the development tools on top.
  */
-export class EngineGame extends EngineVillage {
+export class EngineGame extends EngineRings {
   constructor(storage: Storage, opts: EngineOptions = {}) {
     super(storage, opts);
     this.chance = opts.chance ?? ((p) => randomInt(1_000_000) < p * 1_000_000);
@@ -521,7 +521,8 @@ export class EngineGame extends EngineVillage {
     if (workId === BRIDGE_WORK.id) this.openNewIsland(islandId);
     if (RING_WORKS.some((r) => r.id === workId)) {
       this.run(`UPDATE islands SET rings = rings + 1 WHERE id = ?`, islandId);
-      this.event(islandId, 'ring_done', null, { rings: this.islandRings(islandId), plots: this.capacity(islandId) });
+      const rings = this.islandRings(islandId);
+      this.event(islandId, 'ring_done', null, { rings, plots: this.capacity(islandId), theme: this.fixRingTheme(islandId, rings) });
       this.seatWaiting(islandId);
       this.markDirty(islandId);
     }
@@ -1133,6 +1134,7 @@ export class EngineGame extends EngineVillage {
             slot: plot.slot,
             home: plot.home_tier,
             build: plot.build_item ? { tier: plot.build_tier, done: plot.build_done, need: plot.build_need } : null,
+            ringVote: this.myRingVote(ownerId, plot.island_id),
           }
         : null,
       agents,
@@ -8769,6 +8771,7 @@ export class EngineGame extends EngineVillage {
       islandId,
     ).map((r) => r.work_id);
     const founder = island.founder_agent ? this.get<{ handle: string }>(`SELECT handle FROM agents WHERE id = ?`, island.founder_agent)?.handle ?? null : null;
+    const rings = this.islandRings(islandId);
     const islandView: IslandView = {
       id: island.id,
       name: island.name,
@@ -8776,7 +8779,8 @@ export class EngineGame extends EngineVillage {
       work: this.activeWork(islandId),
       completed,
       plotsTaken: plots.length,
-      rings: this.islandRings(islandId),
+      rings,
+      ...this.ringViews(islandId, rings),
       capacity: this.capacity(islandId),
       foundedAt: island.founded_at,
       founder,

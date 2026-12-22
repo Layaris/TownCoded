@@ -929,6 +929,8 @@ export class World extends DurableObject<Env> {
         return ok(e.contribute(a, b.amount));
       case 'vote':
         return ok(e.vote(a, b.work));
+      case 'ringTheme':
+        return ok(e.ringTheme(a, b.theme));
       // Small gestures the website offers too: greet or visit a neighbour, draw today's fortune.
       case 'emote':
         this.limit(`emote:${a.id}`, 20, 60_000);

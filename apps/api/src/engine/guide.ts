@@ -7,6 +7,7 @@ import {
   surpriseOf,
   CROPS,
   chargedCasts,
+  RING_WORKS,
   type GuideView,
   type SurpriseNow,
   type TipId,
@@ -247,6 +248,8 @@ export abstract class EngineGuide extends EnginePath {
         return a.clan_id == null && this.get(`SELECT 1 FROM clans LIMIT 1`) ? {} : null;
       case 'wishlist':
         return a.balance >= g.wishlistKi && !this.wishlistOf(a).wishlist.length ? {} : null;
+      case 'ring':
+        return plot && this.islandRings(plot.island_id) < RING_WORKS.length && !this.myRingVote(owner, plot.island_id) ? {} : null;
     }
   }
 

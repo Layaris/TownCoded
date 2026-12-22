@@ -226,7 +226,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       // Crouched steps are silent.
       if (step && !(step === 'step' && (walk.crouch || walk.slide || walk.cloud))) footfall(step, under > 0 || onPath(s.pos.x, s.pos.z), loud);
       if (!drive && step === 'step' && !walk.cloud && !walk.slide) {
-        const trail = trailOf(agent.shoes);
+        const trail = trailOf(agent.shoes, s.pos.x, s.pos.z);
         if (trail) leavePrint(trail, s.pos.x, under + rise(s.pos.x, s.pos.z), s.pos.z, g.rotation.y);
       }
       if (walk.slide && !s.sliding) footfall('slide', onPath(s.pos.x, s.pos.z), loud);

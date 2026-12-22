@@ -1083,7 +1083,13 @@ export const MIGRATIONS: string[][] = [
     ) WITHOUT ROWID`,
     `CREATE INDEX climbs_board ON climbs (week, island, ms)`,
   ],
-  // 67: mounts (an egg while `egg` tasks are missing), what they wear, what was made at the forge, and the runs in the saddle.
+  // 67: the character of each ring of land (JSON, null for rings born before) and the vote for the next one, per human.
+  [
+    `ALTER TABLE islands ADD COLUMN ring_themes TEXT NOT NULL DEFAULT '[]'`,
+    `CREATE TABLE ring_votes (id INTEGER PRIMARY KEY, island_id INTEGER NOT NULL, owner_id INTEGER NOT NULL UNIQUE, theme TEXT NOT NULL)`,
+    `CREATE INDEX ring_votes_island ON ring_votes(island_id)`,
+  ],
+  // 68: mounts (an egg while `egg` tasks are missing), what they wear, what was made at the forge, and the runs in the saddle.
   [
     `CREATE TABLE mounts (
       agent_id INTEGER NOT NULL, kind TEXT NOT NULL, egg INTEGER NOT NULL, minutes INTEGER NOT NULL DEFAULT 0,
