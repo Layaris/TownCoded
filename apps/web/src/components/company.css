@@ -23,11 +23,9 @@ body:has(.walk-hud) .fight-call.friend-here { bottom:auto; top:calc(max(12px,env
 /* Someone near is waiting for a hand or a lift: that comes before the duel. */
 .walk-hud:has(:is(.company-hand,.company-ride,.company-ask,.company-wheel)) .fight-near { display:none; }
 .walk-hud .walk-gest { display:none; }
-.walk-gest svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .walk-gest small { display:none; font-size:10.5px; line-height:12px; font-weight:750; }
 @media (any-pointer:coarse) {
-  .walk-hud .walk-gest { position:absolute; right:calc(var(--r) + 164px); bottom:calc(var(--b) + 5px); display:grid; place-content:center; justify-items:center; width:58px; height:58px; padding:0; border-radius:50%; line-height:1; touch-action:none; color:#fff6d8; background:#102f3f73; border-color:#ffda9959; box-shadow:none; }
-  .walk-hud .walk-gest:is(:active,[aria-pressed=true]) { background:#ffdb93cc; color:#173541; }
+  .walk-hud .walk-gest { position:absolute; right:calc(var(--r) + 164px); bottom:calc(var(--b) + 5px); display:grid; place-content:center; justify-items:center; width:58px; height:58px; padding:0; border-radius:50%; line-height:1; touch-action:none; }
   .walk-hud[data-help] .walk-gest small { display:block; }
   .walk-hud:has(.fight-panel) .walk-gest, .walk-hud:has(.company-wheel) :is(.walk-thumb,.walk-jump,.walk-slide,.walk-low,.walk-cloud,.walk-toss,.walk-gest) { display:none; }
   .company-wheel kbd, :is(.company-ask,.company-ride,.company-hand) kbd { display:none; }

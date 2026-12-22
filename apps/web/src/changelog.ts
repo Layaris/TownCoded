@@ -23,6 +23,7 @@ export const CHANGELOG: readonly Release[] = [
         'Buttons in rice paper and red lacquer that really sink when pressed: red is the main thing to do, green is what you have chosen.',
         'Buttons waiting for an answer show it with a small ring.',
         'New windows, and one new typeface for every title, the same on every device.',
+        'On a phone, the round buttons of the walk have new drawings, and a gold ring shows how long until you can slide or throw again.',
       ],
     },
     it: {
@@ -31,6 +32,7 @@ export const CHANGELOG: readonly Release[] = [
         'Pulsanti di carta di riso e lacca rossa che si abbassano davvero quando li premi: il rosso è la cosa da fare, il verde è quello che hai scelto.',
         'I pulsanti che aspettano una risposta lo mostrano con un piccolo anello.',
         'Finestre nuove e un solo carattere per tutti i titoli, uguale su ogni dispositivo.',
+        'Sul telefono i pulsanti rotondi della camminata hanno disegni nuovi, e un anello dorato dice quanto manca per scivolare o lanciare di nuovo.',
       ],
     },
   },

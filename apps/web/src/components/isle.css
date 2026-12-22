@@ -87,13 +87,10 @@ body:has(.isle-call) .isle-lobby { display:none; }
 
 /* A throw: only for thumbs, a click does it with the mouse. */
 .walk-hud .walk-toss { display:none; }
-.walk-toss svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
 .walk-toss small { display:none; font-size:10.5px; line-height:12px; font-weight:750; }
-.walk-toss i { position:absolute; inset:0; background:#ffdb9366; transform-origin:50% 100%; animation:walk-rest linear both; }
 @media (any-pointer:coarse) {
-  .walk-hud .walk-toss { position:absolute; right:calc(var(--r) + 5px); bottom:calc(var(--b) + 97px); display:grid; place-content:center; justify-items:center; width:58px; height:58px; padding:0; overflow:hidden; border-radius:50%; line-height:1; touch-action:none; color:#fff6d8; background:#102f3f73; border-color:#ffda9959; box-shadow:none; }
+  .walk-hud .walk-toss { position:absolute; right:calc(var(--r) + 5px); bottom:calc(var(--b) + 97px); display:grid; place-content:center; justify-items:center; width:58px; height:58px; padding:0; border-radius:50%; line-height:1; touch-action:none; }
   .walk-hud .walk-toss[data-high=true] { bottom:calc(var(--b) + 163px); }
-  .walk-hud .walk-toss:active { background:#ffdb93cc; color:#173541; }
   .walk-hud[data-help] .walk-toss small { display:block; }
 }
 @media (max-width:760px) {
@@ -123,4 +120,4 @@ body:has(.walk-card) .walk-talk, .walk-hud:has(.isle-result) .walk-door { displa
 }
 body:has(:is(.isle-lobby,.isle-bar,.isle-blind)) .walk-talk { display:none; }
 @media (max-width:760px) { body:has(:is(.isle-lobby,.isle-bar)) .walk-chat { display:none; } }
-@media (prefers-reduced-motion:reduce) { .isle-fuse i, .isle-lobby, .isle-blind b, .walk-toss i { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .isle-fuse i, .isle-lobby, .isle-blind b { animation:none; } }
