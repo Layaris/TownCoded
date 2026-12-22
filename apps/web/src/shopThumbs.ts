@@ -1,5 +1,7 @@
 const revised = new Set(['sakura_tree', 'arcade_cabinet', 'bamboo', 'bonsai', 'firework_stand', 'golden_lantern', 'ltd_dragon_kite', 'ltd_hina_dolls', 'ltd_kadomatsu', 'ltd_plum_tree', 'ltd_sakura_gate', 'ltd_setsubun_altar',
   'ltd_snow_lantern', 'ltd_winter_camellia', 'ramen_stall', 'torii', 'wind_chime', 'floor_1', 'floor_2', 'pagoda_floor', 'ltd_uguisu',
+  'isle_snowman', 'isle_ghost_jar', 'isle_hill_flag', 'isle_cup', 'gyotaku_board', 'sky_bell', 'path_sakura_picnic',
+  'path_sakura_tree', 'path_matsuri_goldfish', 'path_matsuri_mikoshi', 'path_momiji_bridge', 'path_momiji_moonview', 'path_yuki_kamakura', 'path_yuki_kotatsu',
   'waraji_wind', 'geta_thunder', 'charm_crane', 'charm_tengu', 'fan_tengu', 'umbrella_paper', 'cloud_nimbus',
   'room_engawa', 'room_tea', 'room_study', 'room_aquarium', 'room_onsen', 'room_sky',
   // Worn by the spirits sculpted again.

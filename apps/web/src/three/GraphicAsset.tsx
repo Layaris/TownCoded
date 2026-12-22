@@ -87,12 +87,12 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
     const oldSize = source.getSize(new THREE.Vector3());
     const newSize = target.getSize(new THREE.Vector3());
     if (source.isEmpty() || oldSize.x <= 0 || oldSize.y <= 0 || oldSize.z <= 0) throw new Error('Invalid graphic bounds');
-    const upright = !!forge || model.startsWith('decor:ltd_dragon_kite');
+    const upright = !!forge || /^decor:(ltd_dragon_kite|isle_|path_|album_|gyotaku_board|sky_bell)/.test(model);
     const factor = upright ? newSize.y / oldSize.y : Math.min(newSize.x / oldSize.x, newSize.y / oldSize.y, newSize.z / oldSize.z);
     const center = source.getCenter(new THREE.Vector3());
     const anchor = target.getCenter(new THREE.Vector3());
     anchor.y = target.min.y;
-    // The old box of the kite is as thin as a pole: only its height counts, and the pole stays in the middle. Forged ones stand in the middle of their plinth.
+    // The old box of the kite is as thin as a pole: only its height counts, and the pole stays in the middle. Forged ones stand in the middle of their plinth, trophies and prizes were sculpted around the middle of their spot.
     if (upright) { center.x = center.z = 0; anchor.x = anchor.z = 0; }
     // The home islet and its stones are authored in world units with the lawn at y=0.
     if (!islet) {
