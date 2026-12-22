@@ -172,7 +172,25 @@ def teru(name):
     w = wood('#7a4a34', 1, grain=.24)
     m.put(box(.05, .93, .05, .011, 1, (1, 7, 1)), w, 'wood', at=(0, .51, 0)); m.put(box(.46, .042, .042, .010, 1, (5, 1, 1)), wood('#7a4a34', 0, grain=.24), 'wood', at=(.195, .955, 0))
     m.put(tube([[.0, .74, 0], [.07, .84, 0], [.16, .94, 0]], .013, 7, 6), wood('#7a4a34', 1), 'wood', crease=60)
-    m.put(plate([[-.075, 0], [.075, 0], [0, .045]], .62, .004), stone('#5f8f86', vary=.14), 'glaze', at=(.18, .975, 0), turn=(0, 90, 0), crease=30)
+    # A little roof with its tiles: boards under it, round tiles in rows with their discs, the ridge with a cap at each end.
+    m.put(plate([[-.088, 0], [.088, 0], [0, .056]], .60, .004), wood('#7a4a34', 0, grain=.24), 'wood', at=(.18, .972, 0), turn=(0, 90, 0), crease=30)
+    slate = lambda i: stone(('#4f7f78', '#5c8f86', '#487069')[i % 3], vary=.14, seed=i)
+    for s in (-1, 1):
+        m.put(sheet(lambda u, v, s=s: (.18 + (u - .5) * .64, 1.034 - .062 * v + .010 * v * v, s * (.006 + .098 * v)), 2, 5, .010), slate(2), 'glaze', crease=40)
+        for i in range(12):
+            q = -.12 + .60 * i / 11
+            m.put(tube([[q, 1.040, s * .008], [q, 1.010, s * .056], [q, .986, s * .108]], .0145, 7, 5), slate(i), 'glaze', crease=60)
+            m.put(lathe([[.017, 0], [.017, .006], [.010, .009], [0, .008]], 10, flat=True), slate(i + 1), 'glaze', at=(q, .986, s * .106), turn=(s * 78, 0, 0), crease=40)
+    m.put(tube([[-.150, 1.052, 0], [.18, 1.047, 0], [.510, 1.052, 0]], .022, 9, 9), slate(2), 'glaze', crease=60)
+    for q in (-.150, .510):
+        m.put(lathe([[.034, -.010], [.036, 0], [.030, .008], [.012, .011], [0, .010]], 14, flat=True), slate(1), 'glaze', at=(q, 1.050, 0), turn=(0, 0, 90 if q < 0 else -90), crease=40)
+    # Pegs of brass on the post, stones and grass at its foot.
+    for y in (.085, .110):
+        m.put(box(.056, .012, .056, .003, 1), GOLD, 'gold', at=(0, y, 0), crease=40)
+    rng = np.random.default_rng(3)
+    for i, (a, r, q) in enumerate(((.5, .120, .075), (1.5, .125, .055), (2.7, .118, .070), (3.9, .122, .060), (5.0, .120, .080), (5.8, .128, .050))):
+        lay(m, boulder(rng, 11, 2), (np.cos(a) * r, q * .22, np.sin(a) * r), (q * 1.2, q * .8, q), (0, PI / 2 - a, 0), tone('#b3b4ae'), .35, whole=True, alone=True, top=1)
+    tufts(m, [(np.cos(a) * .135, 0, np.sin(a) * .135) for a in (1.05, 2.1, 3.3, 4.5, 5.45)], 5, .075, 6)
     rope(m, (0, .92, 0), .036, 3, .008); nail(m, (0, .955, .024), .009)
     x = .345
     m.put(tube([[x, .935, 0], [x + .003, .88, .002], [x, .845, 0]], .0045, 5, 5), '#e9ddc2', 'cloth', crease=180)
@@ -268,6 +286,6 @@ def fox(name):
 
 C = 'catalogo/'
 MODELS = {
-    C + 'daruma-v2': daruma, C + 'maneki_neko-v2': beckoning, C + 'golden_maneki-v2': lambda n: beckoning(n, True), C + 'teru_bozu-v2': teru,
+    C + 'daruma-v2': daruma, C + 'maneki_neko-v2': beckoning, C + 'golden_maneki-v2': lambda n: beckoning(n, True), C + 'teru_bozu-v3': teru,
     C + 'spirit_fox_statue-v2': fox,
 }

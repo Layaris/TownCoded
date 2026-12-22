@@ -160,26 +160,40 @@ def ghost_jar(name):
 
 def hill_flag(name):
     m = Model(name)
-    n = 56
-    a = np.arange(n) * TAU / n
-    w = 1 + .06 * np.cos(a * 3 + 2) + .04 * np.cos(a * 5 + 4)
-    lip = [(.96, 0), (1.01, .04), (.985, .10)]
-    V = np.concatenate([np.stack([np.cos(a) * .72 * w * k, np.full(n, y), np.sin(a) * .72 * w * k], 1) for k, y in lip])
-    T = np.concatenate([np.stack([i * n + np.arange(n), (i + 1) * n + np.arange(n), (i + 1) * n + (np.arange(n) + 1) % n], 1) for i in range(2)] + [np.stack([i * n + np.arange(n), (i + 1) * n + (np.arange(n) + 1) % n, i * n + (np.arange(n) + 1) % n], 1) for i in range(2)])
-    m.put((V, T), stone('#8a6448', vary=.3, low='#5f4334'), 'stone', crease=60)
-    mound(m, .715, .715, .30, 2, '#8cc455', '#4f8a40', y=.055, sides=n)
-    # A ring of stones around the top and a path of slabs that climbs.
-    for i in range(13):
-        b = i * TAU / 13 + .1; s = .030 + .010 * ((i * 5) % 3)
-        m.put(rock((s * 1.3, s, s), i, 1), stone('#c0bfb8', moss=.25, seed=i), 'stone', at=(np.cos(b) * .40, .335 - .03 * (i % 2), np.sin(b) * .40), turn=(0, i * 50, 0), crease=35)
-    for i, (x, z, y) in enumerate(((.05, .66, .19), (-.02, .56, .262), (.04, .46, .308), (0, .34, .335), (.02, .22, .345))):
-        m.put(rock((.085, .022, .055), i + 20, 2), stone('#cfcabd', seed=i, vary=.2), 'stone', at=(x, y, z), turn=(18 - i * 4, i * 25, 0), crease=35)
+    # A round hill with a soft foot: the lawn goes up, it is not a cake on a plate.
+    H = .34
+    out = lambda b: .74 * (1 + .05 * np.cos(b * 3 + 2) + .035 * np.cos(b * 5 + 4))
+    high = lambda x, z: H * (1 - smooth(.08, 1, np.hypot(x, z) / out(np.arctan2(z, x)))) + .020 * np.sin(x * 7 + 1) * np.sin(z * 6) * smooth(1, .6, np.hypot(x, z) / .74)
+    n, k = 22, 64
+    q, b = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, TAU, k + 1), indexing='ij')
+    x, z = np.cos(b) * out(b) * q, np.sin(b) * out(b) * q
+    V, T = weld(np.stack([x, high(x, z), z], -1).reshape(-1, 3), grid_faces(n, k + 1))
+    T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]
+    f = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+    T = np.where(f[:, 1:2] < 0, T[:, ::-1], T)
+    def lawn(P, N):
+        c = mix(np.broadcast_to(GRASS_DARK, P.shape), np.broadcast_to(GRASS, P.shape), np.clip(.25 + P[:, 1] / H * .6 + (noise(P * [1, 0, 1] + 3, 5) - .5) * .7, 0, 1))
+        return mix(c, np.broadcast_to(GRASS_LIGHT, P.shape), smooth(.55, .9, noise(P * [1, 0, 1], 9)) * .6)
+    m.put(dense((V, T), .05), lawn, 'leaf', crease=180, edge=0)
     rng = np.random.default_rng(4)
-    tufts(m, [(np.cos(b) * r, .355 - .30 * (r / .72) ** 3.2, np.sin(b) * r) for b, r in ((.5, .52), (1.9, .60), (2.8, .48), (3.7, .62), (4.6, .5), (5.6, .58), (5.1, .3), (2.3, .3))], 3, .085, 6)
-    for i in range(14):
-        b, r = rng.uniform(0, TAU), rng.uniform(.25, .62)
+    # Boulders that come out of the side, and a path of slabs that climbs to the pole.
+    for i, (b, r, s) in enumerate(((.35, .60, .20), (.62, .66, .12), (2.35, .58, .23), (2.75, .66, .13), (3.9, .62, .17), (4.15, .52, .10), (5.35, .60, .21), (5.70, .67, .12))):
+        px, pz = np.cos(b) * r, np.sin(b) * r
+        lay(m, boulder(rng, 11, 3), (px, high(px, pz) + s * .12, pz), (s * 1.15, s * .8, s), (0, PI / 2 - b, 0), tone(('#b9b8b0', '#a9aaa6', '#c6c3b8')[i % 3]), .45, whole=True, alone=True, top=1)
+    for i, (px, pz) in enumerate(((.06, .68), (-.03, .56), (.05, .45), (-.02, .34), (.03, .23), (-.01, .13))):
+        lean = np.degrees(np.arctan2(high(px, pz - .05) - high(px, pz + .05), .10))
+        m.put(rock((.080, .020, .052), i + 20, 2), stone('#cfcabd', seed=i, vary=.2), 'stone', at=(px, high(px, pz) + .006, pz), turn=(lean, i * 9 - 20, 0), crease=35)
+    spots = []
+    while len(spots) < 74:
+        px, pz = rng.uniform(-.74, .74, 2)
+        if .06 < np.hypot(px, pz) < .72 and not (abs(px) < .11 and pz > 0):
+            spots.append((px, float(high(px, pz)), pz))
+    tufts(m, spots, 3, .062, 6)
+    for i in range(18):
+        px, py, pz = spots[i * 4]
         c = (('#ffffff', '#f3c94f'), ('#ffd0de', '#e2688f'), ('#fff0a8', '#e09a2c'))[i % 3]
-        blossom(m, (np.cos(b) * r, .375 - .30 * (r / .72) ** 3.2, np.sin(b) * r), (np.cos(b) * .4, 1, np.sin(b) * .4), .024, c[0], c[1], cup=.2, stamens=False, seed=i)
+        m.put(tube([[px, py, pz], [px + .004, py + .045, pz]], .0028, 4, 3, caps=False), '#6fa04e', 'leaf', ao=.3)
+        blossom(m, (px + .004, py + .047, pz), (px * .5, 1, pz * .5 + .2), .024, c[0], c[1], cup=.2, stamens=False, seed=i)
     # The pole and the banner of the king of the hill.
     m.put(tube([[0, .30, 0], [0, 1.36, 0]], [.026, .020], 10, 8), wood('#6d4432', 1, grain=.3), 'wood', crease=60)
     for y in (.42, .60, 1.28):
@@ -411,4 +425,4 @@ def sky_bell(name):
 
 
 D = 'decorazioni/'
-MODELS = {D + 'isle_snowman': snowman, D + 'isle_ghost_jar': ghost_jar, D + 'isle_hill_flag': hill_flag, D + 'isle_cup': cup, D + 'gyotaku_board': gyotaku, D + 'sky_bell': sky_bell}
+MODELS = {D + 'isle_snowman': snowman, D + 'isle_ghost_jar': ghost_jar, D + 'isle_hill_flag-v2': hill_flag, D + 'isle_cup': cup, D + 'gyotaku_board': gyotaku, D + 'sky_bell': sky_bell}

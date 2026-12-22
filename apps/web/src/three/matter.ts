@@ -33,8 +33,8 @@ export function wantMatter() {
       texture.magFilter = THREE.LinearFilter;
       texture.generateMipmaps = true;
       texture.anisotropy = 4;
-      // The numbers stay on the graphics card only.
-      texture.onUpdate = () => { texture.image.data = null as unknown as Uint8Array; };
+      // The numbers are kept: whoever goes from the island into a home sees them in a second canvas, which sends them to the graphics
+      // card again. Thrown away after the first time, they left every home black.
       texture.needsUpdate = true;
       matter.value = texture;
     }

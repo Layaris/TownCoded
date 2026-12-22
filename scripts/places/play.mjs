@@ -2,6 +2,7 @@
 // and the things one can hide as. Feet at y = 0 (the shell and the mask have their middle there), sizes in tiles.
 // One material, `glow` in the alpha of the colours, near and `m.afar`, as for the courses (sky.mjs).
 import * as THREE from 'three';
+import { boulder } from './kit.mjs';
 import { C, TAU, V, beam, box, clamp, crease, grain, lerp, mossy, noise, pine, rgb, rock, smoothstep, streamer, toro } from './parts.mjs';
 import * as kit from './kit.mjs';
 import { SNOW, ball, few, ice, land, lathe, leaves, mix, rope, sculpt, snowy, stone, tube, tuft } from './rings.mjs';
@@ -285,7 +286,7 @@ const pieces = {
   },
   rock(m) {
     const paint = (p, n, c) => { c.multiplyScalar(0.84 + 0.3 * noise(p.x * 9, p.y * 9, p.z * 9)).lerp(k2.set('#c9cbbd'), 0.5 * smoothstep(noise(p.x * 5 + 3, p.y * 5, p.z * 5), 0.62, 0.75)); mossy(1.1, '#79a544')(p, n, c); };
-    const big = rock(0.5, m.random, { squash: [1.08, 0.9, 0.94], detail: few ? 2 : 4, cuts: 15, angle: 0.38 }).translate(0, 0.27, 0), other = rock(0.25, m.random, { squash: [1.05, 0.84, 1], detail: few ? 1 : 3, cuts: 11, angle: 0.38 }).translate(0.42, 0.12, 0.22);
+    const big = boulder(m.random, { planes: 20, detail: m.afar ? 2 : 5 }).scale(1.10, 0.90, 0.98).translate(0, 0.27, 0), other = boulder(m.random, { planes: 18, detail: m.afar ? 1 : 4 }).scale(0.56, 0.46, 0.52).translate(0.42, 0.12, 0.22);
     m.put(big, '#a3a69c', { ...still, vary: 0, paint }); m.put(other, '#b1b2a6', { ...still, vary: 0, paint });
     stone(m, -0.42, 0.26, 0.1, '#a9a99e', { paint: mossy(0.9) });
     // Cushions of moss that swell on top.

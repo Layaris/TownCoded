@@ -6,10 +6,10 @@ import { CAP } from '../src/three/skyShapes';
 import { sculpted } from '../src/three/sculpted';
 
 /** Sculpted a second time, with a new name (see AGAIN of scripts/places/models.mjs). */
-const AGAIN = ['percorsi/lantern', 'percorsi/lantern-snow', 'giochi/lantern', 'giochi/bush', 'giochi/bonsai'];
+const AGAIN = ['percorsi/stone', 'percorsi/stone-snow', 'giochi/lantern', 'giochi/bush', 'giochi/bonsai', 'giochi/rock'], THIRD = ['percorsi/lantern', 'percorsi/lantern-snow'];
 /** Size and triangles of a model, read from the head of its file: near first, then the coarse copy. */
 function measure(file: string) {
-  const bytes = readFileSync(new URL(`../public/assets/towncoded-3d-v1/${file}${AGAIN.includes(file) ? '-v2' : ''}.glb`, import.meta.url));
+  const bytes = readFileSync(new URL(`../public/assets/towncoded-3d-v1/${file}${THIRD.includes(file) ? '-v3' : AGAIN.includes(file) ? '-v2' : ''}.glb`, import.meta.url));
   const json = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12))) as { meshes: { primitives: { indices: number; attributes: { POSITION: number } }[] }[]; nodes: { mesh?: number; scale: number[]; translation?: number[] }[]; accessors: { count: number; min?: number[]; max?: number[] }[] };
   return json.meshes.map(({ primitives }, i) => {
     const [p] = primitives;
