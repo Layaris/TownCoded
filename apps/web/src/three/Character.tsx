@@ -18,6 +18,7 @@ import { flakes, leavePrint, pawPrint, trailOf } from './Prints';
 import { underfoot } from './sky';
 import { onPath } from './layout';
 import { HOVER, aside, hearing, walkers, type Walk } from './walkers';
+import { hasLeapt, useVeiled } from './skills';
 import { acts, clock as fightClock, inTheWay, seats, useStyle } from './fights';
 import { fightPose, holdReady, memory } from './fightPose';
 import { Weapon } from './Weapons';
@@ -147,6 +148,8 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
   const holdL = useRef<THREE.Group>(null);
   const holdR = useRef<THREE.Group>(null);
   const style = useStyle(agent.handle) ?? 'fists';
+  // In the smoke of a ninja: not even the name is seen.
+  const veiled = useVeiled(agent.handle);
   const isArmed = style !== 'fists';
   const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, air: false, low: 0, lean: 0, sliding: false, riding: false, said: 0, beat: 0, aloft: false, darted: false, hover: 0, spin: 0, aside: 1, flapping: false, gliding: false, nextWander: 0, phase: Math.random() * 10, init: false, fight: memory(), ride: new THREE.Vector3() });
 
@@ -223,7 +226,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     } else if (walk) {
       const far = Math.hypot(walk.x - s.pos.x, walk.z - s.pos.z);
       // In a duel the other one must be seen where it is, not where it was.
-      const k = walk.local || far > 7 ? 1 : 1 - Math.exp(-dt * (seats.has(agent.handle) ? 15 : 9));
+      const k = walk.local || far > 7 || hasLeapt(agent.handle) ? 1 : 1 - Math.exp(-dt * (seats.has(agent.handle) ? 15 : 9));
       s.pos.set(THREE.MathUtils.lerp(s.pos.x, walk.x, k), THREE.MathUtils.lerp(s.pos.y, walk.y, k), THREE.MathUtils.lerp(s.pos.z, walk.z, k));
       height = s.pos.y;
       under = underfoot(s.pos.x, s.pos.y, s.pos.z);
@@ -594,7 +597,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
   const nameAt = (sleeping ? 1.0 : 2.15 + tall + (sign === 'oni' ? 0.72 : sign ? 0.32 : 0)) + labelLift;
   return (
     <group ref={group} name={'spirit:' + agent.handle}>
-      {contactShadow && <ContactShadow width={saddled ? 1.7 : 1.36} depth={saddled ? 3.4 : 1.5} z={sleeping ? -.39 : 0} />}
+      {contactShadow && !veiled && <ContactShadow width={saddled ? 1.7 : 1.36} depth={saddled ? 3.4 : 1.5} z={sleeping ? -.39 : 0} />}
       {onSelect && <mesh name="Spirit tap target" visible={false} geometry={tapGeometry} material={tapMaterial} dispose={null}
         position={[0, sleeping ? .56 : 1.03, sleeping ? -.34 : 0]} scale={sleeping ? [1.05, .53, 1.37] : [1, 1, 1]}
         raycast={function (this: THREE.Mesh, raycaster, hits) {
@@ -613,7 +616,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
           setHovered(false);
           document.body.style.cursor = '';
         }} />}
-      <group ref={lifted}>
+      <group ref={lifted} visible={!veiled}>
       <group ref={body}>
         {detailedGraphics ? (
           <SoftGraphic key={lookKey + '|' + agent.accessory} fallback={legacyRig}>
@@ -654,10 +657,10 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       )}
 
       {rising && <Ceremony kind="rank" color={rank.color} />}
-      {agent.aura && agent.secondaryAura && (
+      {agent.aura && agent.secondaryAura && !veiled && (
         <AuraTrail aura={agent.secondaryAura} walking={walking} preview={preview} over={agent.aura} />
       )}
-      {(agent.aura || agent.trail) && <AuraTrail aura={agent.aura} trail={agent.trail} walking={walking} preview={preview && !drive} />}
+      {(agent.aura || agent.trail) && !veiled && <AuraTrail aura={agent.aura} trail={agent.trail} walking={walking} preview={preview && !drive} />}
       {agent.stars > 0 && <Sparkles count={6 + Math.min(agent.stars, 10) * 2} scale={[1.4, 2.2, 1.4]} position={[0, 1.1, 0]} size={3} speed={0.3} color="#fff3a3" />}
       {selected && (
         <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glowMaterial('#ff8fb1', 0.9)}>
@@ -668,10 +671,10 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
 
       {/* Familiars: one small companion per linked AI (at most 3 shown), growing with that AI's work.
           At work only the familiars of the AIs working go along; the others wait in the pen at home (Island → FamiliarPen). */}
-      {!preview &&
+      {!preview && !veiled &&
         followers(agent).map((k, i) => <Familiar key={`${k.model}-${k.label ?? ''}-${i}`} model={k.model} minutes={k.minutes ?? 0} working={k.working} index={i} />)}
       <group ref={tag}>
-      {showLabel && !inside && (!labelOnHover || hovered || selected) && (
+      {showLabel && !inside && !veiled && (!labelOnHover || hovered || selected) && (
         <Html position={[0, nameAt, 0]} center={false} zIndexRange={selected ? [29, 28] : hovered ? [27, 24] : [20, 0]} style={{ pointerEvents: 'none' }}>
           <div ref={label} className={`label3d spirit-label${selected ? ' spirit-label-selected' : ''}${terseLabel ? ' spirit-label-compact' : ''}`}>
             {statusIcon && !terseLabel && (
@@ -697,7 +700,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
           </div>
         </Html>
       )}
-      {showLabel && !inside && <SpeechBubble handle={agent.handle} height={nameAt} />}
+      {showLabel && !inside && !veiled && <SpeechBubble handle={agent.handle} height={nameAt} />}
       </group>
     </group>
   );
