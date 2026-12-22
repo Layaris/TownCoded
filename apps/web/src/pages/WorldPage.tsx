@@ -4,7 +4,7 @@ import type { Pose, WorldShutter } from '../three/PhotoCapture';
 import { DistrictMap, type MapTarget } from '../components/DistrictMap';
 import { aiNames } from '../modelName';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { ARCHETYPES, ITEM_BY_ID, PUBLIC_WORKS, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, islandName, type AgentView, type IslandEvent, type WorldSnapshot } from '@towncoded/shared';
+import { ARCHETYPES, ITEM_BY_ID, PUBLIC_WORKS, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, islandName, type AgentView, type IslandEvent, type RingTheme, type WorldSnapshot } from '@towncoded/shared';
 import { duration, fmt, timeAgo, useLang } from '../i18n';
 import { workshopLine } from '../components/workshop';
 import { navigate, useQuery } from '../router';
@@ -26,6 +26,7 @@ import { askNumber } from '../components/ConfirmHost';
 import { InteriorPanel } from '../components/InteriorPanel';
 import { ActivitiesPanel } from '../components/ActivitiesPanel';
 import { TreasuryPanel } from '../components/TreasuryPanel';
+import { RingVote } from '../components/RingVote';
 import { DailyMissions, scrollWhenReady } from '../components/DailyMissions';
 import { LanternModal, LanternWriter, useLanterns } from '../components/Lanterns';
 import { useSfx } from '../sfx';
@@ -241,6 +242,10 @@ export default function WorldPage({ island }: { island: number }) {
     } else if (place === 'walk' || place === 'tour') {
       if (world?.agents.some((a) => a.handle === myHandle)) startWalking(place === 'tour');
       else if (myPlotIsland && myPlotIsland !== island) navigate(`/world/${myPlotIsland}#${place}`);
+    } else if (place === 'ring') {
+      if (myPlotIsland != null && myPlotIsland !== island) return navigate(placeHref(place, myPlotIsland));
+      setSheetOpen(true);
+      scrollWhenReady('.ring-vote');
     } else navigate(placeHref(place));
   };
   /** A home to go into for the daily mission: another spirit of this island with a house (its card has "Enter"). */
@@ -253,6 +258,9 @@ export default function WorldPage({ island }: { island: number }) {
     if (location.hash === '#works') {
       setSheetOpen(true);
       scrollWhenReady('#island-works');
+    } else if (location.hash === '#ring') {
+      setSheetOpen(true);
+      scrollWhenReady('.ring-vote');
     } else if (location.hash === '#peek') {
       const h = peekHost();
       if (h) selectSpirit(h);
@@ -1105,6 +1113,7 @@ function WorkActions({ world }: { world: WorldSnapshot }) {
   const { t, lang } = useLang();
   const w = t.worksUi;
   const [me, setMe] = useState<string | null>(null);
+  const [ringMine, setRingMine] = useState<RingTheme | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const isl = world.island;
   useEffect(() => {
@@ -1113,10 +1122,12 @@ function WorkActions({ world }: { world: WorldSnapshot }) {
       .then((s) => {
         const a = s.signedIn === false ? null : s.agents.find((x) => !x.revoked);
         setMe(a && s.plot?.island === isl.id ? a.handle : null);
+        setRingMine(s.plot?.ringVote ?? null);
       })
       .catch(() => setMe(null));
-  }, [isl.id]);
-  if (!me) return <TreasuryPanel island={isl.id} me={null} />;
+  }, [isl.id, isl.ringVote?.ring]);
+  const ringVote = isl.ringVote && <RingVote key={`${isl.id}:${isl.ringVote.ring}`} vote={isl.ringVote} work={isl.work} me={me} mine={ringMine} />;
+  if (!me) return <>{ringVote}<TreasuryPanel island={isl.id} me={null} /></>;
   const run = async (body: Record<string, unknown>, ok: (r: Record<string, unknown>) => string) => {
     setMsg(null);
     try {
@@ -1160,6 +1171,7 @@ function WorkActions({ world }: { world: WorldSnapshot }) {
         <Hint text={w.voteHint} />
       </div>
       {msg && <span className="dim" style={{ fontSize: 12 }}>{msg}</span>}
+      {ringVote}
       <TreasuryPanel island={isl.id} me={me} />
     </div>
   );

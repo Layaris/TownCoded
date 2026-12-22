@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
-import type { SeasonTheme } from '@towncoded/shared';
+import { RING_TINT, type RingTheme, type SeasonTheme } from '@towncoded/shared';
 import { makePaint, painted } from './painted';
 import { GraphicAsset } from './GraphicAsset';
 import { detailedGraphics, graphicAsset } from './graphics';
@@ -11,11 +11,15 @@ import type { Part } from './voxel';
 import { Vox } from './Vox';
 import { Landmark } from './Landmarks';
 import { LanternPool } from './MachiyaLight';
+import { ringLandMaterial } from './ringLand';
+import { ThemedRing } from './RingThemes';
 
-const GRASS: Record<SeasonTheme, string> = { sakura: '#8fcf7a', matsuri: '#7cc46a', momiji: '#b7b46a', yuki: '#e8eef2' };
+const GRASS: Record<SeasonTheme | RingTheme, string> = {
+  sakura: '#8fcf7a', matsuri: '#7cc46a', momiji: '#b7b46a', yuki: '#e8eef2', ...RING_TINT,
+};
 
 /** A light stand-in for a ring of land (classic graphics, or while the model loads): a flat band with a rock rim. */
-function RingFallback({ ring, season }: { ring: number; season: SeasonTheme }) {
+function RingFallback({ ring, season }: { ring: number; season: SeasonTheme | RingTheme }) {
   const r = RINGS[ring]!;
   const [top, rock] = useMemo(() => {
     const shape = new THREE.Shape().absarc(0, 0, r.outer, 0, Math.PI * 2, false);
@@ -39,18 +43,24 @@ function RingFallback({ ring, season }: { ring: number; season: SeasonTheme }) {
   );
 }
 
-function RingModel({ url, winter }: { url: string; winter: boolean }) {
+function RingModel({ url, winter, theme, ring }: { url: string; winter: boolean; theme: RingTheme | null; ring: number }) {
   const { scene } = useLoader(GLTFLoader, url);
   const model = useMemo(() => {
     const object = painted(scene, { key: `ring|${winter}`, layer: () => winter ? 'roof' : 'paint' }).clone(true);
     const snowy: THREE.Material[] = [];
+    if (theme) {
+      const land = ringLandMaterial(theme, ring);
+      snowy.push(land);
+      object.traverse(part => { if (part instanceof THREE.Mesh) part.material = land; });
+      return { object, snowy };
+    }
     object.traverse(part => {
       if (!(part instanceof THREE.Mesh) || part.userData.layer !== 'roof') return;
       part.material = makePaint({ side: (part.material as THREE.Material).side, snow: true });
       snowy.push(part.material as THREE.Material);
     });
     return { object, snowy };
-  }, [scene, winter]);
+  }, [scene, winter, theme, ring]);
   useEffect(() => () => model.snowy.forEach(material => material.dispose()), [model]);
   return <primitive object={model.object} dispose={null} />;
 }
@@ -95,21 +105,28 @@ const courtyards = [
 ] as const;
 
 /** The rings of land an island has grown, and the three public buildings of the second ring. */
-export function RingLands({ rings, season, night }: { rings: number; season: SeasonTheme; night: number }) {
+export function RingLands({ rings, themes, island, season, night, lite }: {
+  rings: number; /** The character of each ring; none for the ones born before the votes. */ themes?: (RingTheme | null)[]; island: number;
+  season: SeasonTheme; night: number; lite: boolean;
+}) {
   if (rings <= 0) return null;
   return (
     <group name="Anelli di terra">
       {RINGS.slice(0, rings).map((_, ring) => {
-        const fallback = <RingFallback ring={ring} season={season} />;
+        const theme = themes?.[ring] ?? null;
+        const fallback = <RingFallback ring={ring} season={theme ?? season} />;
         const url = detailedGraphics ? graphicAsset(`ambiente/island_ring_${ring + 2}`) : undefined;
         return url ? (
           <GraphicAsset key={ring} fallback={fallback}>
-            <RingModel url={url} winter={season === 'yuki'} />
+            <RingModel url={url} winter={season === 'yuki'} theme={theme} ring={ring} />
           </GraphicAsset>
         ) : (
           <group key={ring}>{fallback}</group>
         );
       })}
+      {themes?.slice(0, rings).map((theme, ring) => theme && (
+        <ThemedRing key={`${ring}:${theme}`} island={island} ring={ring} theme={theme} night={night} snowy={season === 'yuki'} lite={lite} last={ring === rings - 1} />
+      ))}
       {RINGS[0].buildings.map((spot, i) => {
         const id = RING_BUILDINGS[i]!;
         const p = ringSpot(0, spot);

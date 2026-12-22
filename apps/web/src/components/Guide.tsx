@@ -7,10 +7,10 @@ import { GameIcon, type GameIconName } from './GameIcon';
 import './guide.css';
 
 /** Where a tip, the surprise of the day or a shortcut leads: a part of the "To do" window, a panel of My spirits, or the island. */
-export type Place = 'fish' | 'garden' | 'omikuji' | 'order' | 'wishlist' | 'coast' | 'path' | 'shop' | 'plot' | 'forge' | 'greet' | 'tour' | 'walk' | 'clans';
+export type Place = 'fish' | 'garden' | 'omikuji' | 'order' | 'wishlist' | 'coast' | 'path' | 'shop' | 'plot' | 'forge' | 'greet' | 'tour' | 'walk' | 'clans' | 'ring';
 const TIP_PLACE: Record<string, Place> = {
   home: 'shop', tour: 'tour', path: 'path', storage: 'plot', forge: 'forge', place: 'plot', omikuji: 'omikuji', greet: 'greet', garden: 'garden', fish: 'fish',
-  pet: 'plot', order: 'order', capsule: 'plot', slide: 'walk', fight: 'walk', isle: 'walk', sky: 'walk', gestures: 'walk', clan: 'clans', wishlist: 'wishlist',
+  pet: 'plot', order: 'order', capsule: 'plot', slide: 'walk', fight: 'walk', isle: 'walk', sky: 'walk', gestures: 'walk', clan: 'clans', wishlist: 'wishlist', ring: 'ring',
 };
 const SURPRISE_PLACE: Record<Surprise, Place> = {
   omikuji: 'omikuji', expedition: 'plot', order: 'order', capsule: 'plot', social: 'greet', cook: 'coast', pets: 'plot',

@@ -27,6 +27,7 @@ export * from './dusk.js';
 export * from './stroll.js';
 export * from './guide.js';
 export * from './ground.js';
+export * from './ringThemes.js';
 export * from './styles.js';
 export * from './combat.js';
 export * from './fight.js';

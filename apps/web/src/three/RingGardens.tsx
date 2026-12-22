@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Color, Object3D, type InstancedMesh } from 'three';
-import type { SeasonTheme } from '@towncoded/shared';
+import type { RingTheme, SeasonTheme } from '@towncoded/shared';
 import { ISLAND_R, PLOT_HALF, RINGS, ringSpot } from './layout';
 import { seeded } from './voxel';
 
@@ -16,15 +16,23 @@ const plants: Record<SeasonTheme, { leaves: string[]; flowers: string[] }> = {
   momiji: { leaves: ['#6d785a', '#7d885d', '#87966c'], flowers: ['#cc825f', '#e6ad67', '#c88468', '#cfad75'] },
   yuki: { leaves: ['#819998', '#a0ad9e', '#7a918d'], flowers: ['#e7e7db', '#e3e8e5', '#d8e4e6', '#f0eae2'] },
 };
+/** On a ring with a character the beds follow it, all year round. */
+const themed: Record<RingTheme, { rock: string[]; leaves: string[]; flowers: string[] }> = {
+  bamboo: { rock: ['#8f9a84', '#a7ae95', '#7f8c78', '#b3b59b'], leaves: ['#3f6b35', '#557f3c', '#6d9446'], flowers: ['#f3efe0', '#dfe6a8', '#c9d889', '#f7e9ef'] },
+  snow: { rock: winterStone, leaves: ['#dfeaf4', '#eef5fb', '#8fb3b4'], flowers: ['#c8414b', '#f4f8fc', '#d9534f', '#ffffff'] },
+  volcano: { rock: ['#5a5058', '#6d6169', '#4b424b', '#7c6e72'], leaves: ['#7d2b2b', '#9c3a2c', '#5e2a34'], flowers: ['#ff9a4a', '#ffc861', '#f2693a', '#ffd98a'] },
+  sea: { rock: ['#d9ccb4', '#c9bba2', '#e6dcc8', '#b9ad99'], leaves: ['#5f9a70', '#7fb07a', '#4f8a78'], flowers: ['#ff8f86', '#ffd0a8', '#fff2dc', '#ff6f7d'] },
+};
 const tau = Math.PI * 2;
 const angleGap = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
-function plantRings(rings: number, seed: string, season: SeasonTheme, paved: boolean): Garden {
+function plantRings(rings: number, seed: string, season: SeasonTheme, paved: boolean, themes?: (RingTheme | null)[]): Garden {
   const stones: Detail[] = [], leaves: Detail[] = [], flowers: Detail[] = [], stems: Detail[] = [];
-  const palette = plants[season], snow = season === 'yuki';
-  const rock = snow ? winterStone : sandstone;
 
   RINGS.slice(0, rings).forEach((ring, index) => {
+    const theme = themes?.[index];
+    const palette = theme ? themed[theme] : plants[season], snow = theme ? theme === 'snow' : season === 'yuki';
+    const rock = theme ? themed[theme].rock : snow ? winterStone : sandstone;
     const random = seeded(`${seed}:gardens:${index}`);
     const tint = (colors: readonly string[]) => colors[Math.floor(random() * colors.length)]!;
     function paving(x: number, z: number, width: number, depth: number, yaw: number, height = .085) {
@@ -150,8 +158,11 @@ function GardenBatch({ name, shapes, children }: { name: string; shapes: Detail[
   );
 }
 
-export function RingGardens({ rings, season, seed, paved }: { rings: number; season: SeasonTheme; seed: string; paved: boolean }) {
-  const { stones, leaves, flowers, stems } = useMemo(() => plantRings(rings, seed, season, paved), [rings, seed, season, paved]);
+export function RingGardens({ rings, themes, season, seed, paved }: { rings: number; themes?: (RingTheme | null)[]; season: SeasonTheme; seed: string; paved: boolean }) {
+  const look = themes?.join();
+  const { stones, leaves, flowers, stems } = useMemo(() => plantRings(rings, seed, season, paved, themes),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rings, seed, season, paved, look]);
   return (
     <group name="Giardini degli anelli">
       <GardenBatch name="Sentieri dei quartieri" shapes={stones}>

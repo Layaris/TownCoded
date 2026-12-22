@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import type { WorldSnapshot } from '@towncoded/shared';
+import { RING_TINT, type WorldSnapshot } from '@towncoded/shared';
 import { useLang } from '../i18n';
 import { islandReach, plotToWorld } from '../three/layout';
 import { mapMarks } from '../three/mapMarks';
@@ -222,10 +222,22 @@ function paintGround(world: WorldSnapshot): { image: HTMLCanvasElement; reach: n
   };
   c.fillStyle = '#e9d6a4';
   shape(0);
-  c.fillStyle = '#76ae66';
-  shape(0.7);
   const at = (v: number) => n / 2 + (v / reach) * (n / 2);
   const tiles = (v: number) => (v / reach) * (n / 2);
+  // Each ring of land in the colour of its theme, from the shore inwards.
+  const grass = '#76ae66', tint = (ring: number) => {
+    const theme = world.island.ringThemes?.[ring];
+    return theme ? RING_TINT[theme] : grass;
+  };
+  const rings = world.island.rings ?? 0;
+  c.fillStyle = rings ? tint(rings - 1) : grass;
+  shape(0.7);
+  for (let ring = rings - 2; ring >= -1; ring--) {
+    c.fillStyle = ring < 0 ? grass : tint(ring);
+    c.beginPath();
+    c.arc(n / 2, n / 2, tiles(islandReach(ring + 1) - 0.7), 0, 7);
+    c.fill();
+  }
   c.strokeStyle = '#dcc794';
   c.lineWidth = tiles(0.9);
   for (const p of world.plots) {

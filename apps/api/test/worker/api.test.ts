@@ -536,6 +536,22 @@ describe('agent flow', () => {
     expect((await req('/api/v1/act', { method: 'POST', json: { action: 'fish', step: 'cast' } })).status).toBe(401);
   });
 
+  it('one vote per human for the character of the next ring: from the website or from the AI', async () => {
+    const { token, handle, session } = await registerAndClaim('Ring Voter');
+    const site = (body: object) => req('/api/v1/session/act', { method: 'POST', json: { action: 'ringTheme', handle, ...body }, headers: { origin: BASE, cookie: session } });
+    const vote = await site({ theme: 'volcano' });
+    expect(vote.status).toBe(200);
+    const first = await vote.json();
+    expect(first).toMatchObject({ ok: true, mine: 'volcano', ring: 1, votes: { volcano: 1, sea: 0 } });
+    const byAi = await req('/api/v1/act', { method: 'POST', json: { action: 'ringTheme', theme: 'sea' }, headers: { authorization: `Bearer ${token}` } });
+    expect(await byAi.json()).toMatchObject({ mine: 'sea', votes: { volcano: 0, sea: 1 } });
+    expect((await site({ theme: 'desert' })).status).toBe(400);
+    const me = (await (await req('/api/v1/session', { headers: { cookie: session } })).json()) as { plot: { island: number; ringVote: string } };
+    expect(me.plot.ringVote).toBe('sea');
+    const world = (await (await req(`/api/v1/world?island=${me.plot.island}`)).json()) as { island: { ringThemes: unknown[]; ringVote: object } };
+    expect(world.island).toMatchObject({ ringThemes: [], ringVote: { ring: 1, votes: { sea: 1 } } });
+  });
+
   it('has shortcuts for fishing, the garden, the daily gift and quests', async () => {
     const { token } = await registerAndClaim('Shortcut Bot');
     const auth = { authorization: `Bearer ${token}` };
