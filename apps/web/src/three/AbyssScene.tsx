@@ -174,7 +174,7 @@ function Lights({ p, mood, lite }: { p: Descent; mood: Mood; lite: boolean }) {
 function Boards({ p, mood }: { p: Descent; mood: Mood }) {
   const { shape, material, state } = useMemo(() => {
     const state = new THREE.DataTexture(new Float32Array(ROOM_FOR * 4), ROOM_FOR, 1, THREE.RGBAFormat, THREE.FloatType);
-    return { shape: boardsOf(p.plan, mood), material: boardsMaterial(state), state };
+    return { shape: boardsOf(p.plan, mood), material: boardsMaterial(state, p.plan.kind === 'lanterns' || p.plan.kind === 'boss' ? 1 : 0), state };
   }, [p.plan, mood]);
   useEffect(() => () => {
     shape.dispose();
