@@ -1,5 +1,5 @@
 // What the catalogue of the graphics shows besides the items of the shop (scripts/catalogue): `?item=<kind>:<what>`.
-//   glb:famigli/fox · shape:isle:bombModel · shape:ring:ringShape:["igloo",0,false,false] · vox:pet:neko · hair:bob · beard:full
+//   glb:famigli/fox · shape:isle:bombModel · ring:igloo · vox:pet:neko · hair:bob · beard:full
 //   familiar:claude · legend:claude · tack:saddle_gold · weapon:spear · clan:hall · tank:koi · crowned:isle_crown · washitsu · life:pet:neko|walk 1.2|3
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
@@ -20,7 +20,7 @@ import { stillRide } from '../three/mountMotion';
 import { PetMind, type PetAct } from '../three/petMotion';
 import type { Build } from '../three/petRig';
 import { takeAfar } from '../three/painted';
-import * as ring from '../three/ringShapes';
+import { RingPieceModel } from '../three/RingThemes';
 import * as shore from '../three/shoreShapes';
 import * as sky from '../three/skyShapes';
 import { paintMaterial } from '../three/painted';
@@ -29,7 +29,7 @@ import { HomeModel } from '../three/HomeModel';
 import { Washitsu } from '../three/Washitsu';
 import { weaponModel } from '../three/Weapons';
 
-const MODULES: Record<string, Record<string, unknown>> = { isle, sky, ring, shore, master };
+const MODULES: Record<string, Record<string, unknown>> = { isle, sky, shore, master };
 const center = new THREE.Vector3();
 
 function Glb({ path }: { path: string }) {
@@ -40,24 +40,12 @@ function Glb({ path }: { path: string }) {
   return <primitive object={scene} />;
 }
 
-/** The themed rings keep their shapes as plain lists of triangles: here they become a mesh like the others. */
-function fired(clay: ring.Clay): THREE.BufferGeometry {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(clay.at, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(clay.normal, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(clay.color, 3));
-  g.setAttribute('glow', new THREE.Float32BufferAttribute(clay.fx.filter((_, i) => i % 2 === 0).map((v) => Math.max(0, v - 1) * 0.6), 1));
-  g.setIndex(clay.index);
-  return g;
-}
-
 function Shape({ what }: { what: string }) {
   const parts = useMemo(() => {
     const [from = '', name = '', ...args] = what.split(':');
     const make = MODULES[from]?.[name];
     if (typeof make !== 'function') throw new Error(`no shape ${what}`);
     const made: unknown = make(...(args.length ? JSON.parse(args.join(':')) : []));
-    if (made instanceof ring.Clay) return [fired(made)];
     return made instanceof THREE.BufferGeometry ? [made] : Object.values(made as Record<string, THREE.BufferGeometry>);
   }, [what]);
   return <>{parts.map((g, i) => <mesh key={i} geometry={g} material={g.hasAttribute('paint') ? paintMaterial() : isle.isleMaterial()} />)}</>;
@@ -143,6 +131,7 @@ export function extraItem(id: string): ReactNode {
     }
     case 'tack': return <Tacked id={what} />;
     case 'weapon': return <mesh geometry={weaponModel(what as FightStyle)!} material={paintMaterial()} rotation={[-1.15, 0, -0.5]} />;
+    case 'ring': return <RingPieceModel file={what.replace('+far', '')} afar={what.endsWith('+far')} />;
     case 'clan': return <ClanCourtyardModel piece={what as 'hall'} color="#3e63dd" banner={{ color: '#3e63dd', emblem: 'crane' }} />;
     case 'tank': return <AquariumFishModel id={what} />;
     case 'washitsu': return <Washitsu cols={4} color="#d9a066" hasFish={false} night={false} />;
