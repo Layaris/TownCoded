@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { RULES, heavy, other, runsUp, type FightEvent, type FightMessage, type FightMove, type FightStyle, type FightView, type FighterInfo, type Side } from '@towncoded/shared';
+import { dropTail, throwTail } from './duelMotion';
+import { RULES, coverAfter, heavy, other, runsUp, specialMs, type Blow, type FightEvent, type FightMessage, type FightMove, type FightStyle, type FightView, type FighterInfo, type Side } from '@towncoded/shared';
 
 /**
  * The duels seen from this page. The server decides what lands; here we keep what it said, show the moves of our own
@@ -28,7 +29,7 @@ export interface Bout {
 export type FightNews = Bout & { e: FightEvent };
 
 export interface Act {
-  m: Exclude<FightMove, 'leave' | 'drop' | 'dodge' | 'relax'> | 'third' | 'hurt' | 'reel' | 'ko' | 'win';
+  m: Exclude<FightMove, 'leave' | 'drop' | 'relax'> | 'third' | 'hurt' | 'reel' | 'ko' | 'win';
   /** On the fight clock, in seconds. */
   at: number;
   n: number;
@@ -39,8 +40,8 @@ export const acts = new Map<string, Act>();
 /** Where the two spirits are drawn right now: effects start from here. */
 export const seats = new Map<string, { x: number; y: number; z: number; yaw: number }>();
 export const clock = { t: 0, scale: 1, slowUntil: 0, stopUntil: 0 };
-/** How hard the camera trembles now; it fades by itself. */
-export const shake = { power: 0 };
+/** How hard the camera trembles now, and where the last blow pushes it; both fade by themselves. */
+export const shake = { power: 0, x: 0, z: 0 };
 
 let version = 0;
 const watchers = new Set<() => void>();
@@ -84,10 +85,14 @@ export function runClock(dt: number) {
   clock.scale = calm ? 1 : now < clock.stopUntil ? 0.04 : now < clock.slowUntil ? 0.22 : 1;
   clock.t += Math.min(dt, 0.1) * clock.scale;
   shake.power *= Math.exp(-dt * 6);
+  shake.x *= Math.exp(-dt * 8);
+  shake.z *= Math.exp(-dt * 8);
   if (shake.power < 0.002) shake.power = 0;
 }
-function jolt(power: number, stopMs = 0) {
+export function jolt(power: number, stopMs = 0, way?: readonly [number, number, number]) {
   if (calm) return;
+  const far = way ? Math.hypot(way[0], way[1]) : 0;
+  if (far) Object.assign(shake, { x: shake.x + (way![0] / far) * power, z: shake.z + (way![1] / far) * power });
   shake.power = Math.max(shake.power, power);
   clock.stopUntil = Math.max(clock.stopUntil, performance.now() + stopMs);
 }
@@ -123,7 +128,7 @@ export const onHill = () => (hill && hill.me != null && !myFight() ? hill : null
 export const steered = () => (wire ? myHandle : null);
 export const sayWord = (text: string) => wire?.(text);
 
-const idle = () => ({ busy: 0, stunned: 0, guard: 0, guardRest: 0, charge: 0, lit: 0, gather: 0, chain: 0, chainAt: 0, next: null as null | { move: FightMove; until: number } });
+const idle = () => ({ busy: 0, cover: 0, stunned: 0, guard: 0, guardRest: 0, charge: 0, lit: 0, gather: 0, chain: 0, chainAt: 0, next: null as null | { move: FightMove; until: number } });
 export let hands = idle();
 /** Presses made a moment too early are kept this long. */
 const EARLY_MS = 320;
@@ -144,6 +149,8 @@ export function press(move: FightMove): boolean {
   const F = RULES.fight;
   const now = performance.now();
   const h = hands;
+  /** Hands taken by a blow. */
+  const occupy = (b: Blow, late = 0) => Object.assign(h, { busy: now + F[b].busy, cover: now + coverAfter(b) + late });
   const say = (n?: number, rush = false) => {
     wire?.(`{"f":"${move}"}`);
     h.next = null;
@@ -168,7 +175,7 @@ export function press(move: FightMove): boolean {
     open();
     return say();
   }
-  if (now < h.stunned || now < h.busy || (move === 'guard' && now < h.guardRest)) {
+  if (now < h.stunned || (move === 'guard' ? now < Math.min(h.busy, h.cover) || now < h.guardRest : now < h.busy)) {
     if (move !== 'strike' && move !== 'charge' && move !== 'aura' && move !== 'blast') h.next = { move, until: now + EARLY_MS };
     return false;
   }
@@ -189,7 +196,7 @@ export function press(move: FightMove): boolean {
     // Let go too early: it is a quick blow.
     if (held < F.strike.holdMs) return press('fast');
     h.charge = 0;
-    h.busy = now + F.strike.busy;
+    occupy('strike');
     return say(Math.max(0.01, Math.min(1, (held - F.strike.holdMs) / (F.strike.fullMs - F.strike.holdMs))));
   }
   if (move === 'fast') {
@@ -197,8 +204,9 @@ export function press(move: FightMove): boolean {
     h.chain = now - h.chainAt <= F.chainMs ? (h.chain + 1) % 3 : 0;
     h.chainAt = now;
     const blow = h.chain === 2 ? 'third' : 'fast';
-    h.busy = now + F[blow].busy;
-    return say(h.chain, runsUp(farFrom(live), blow) > 0);
+    const rush = runsUp(farFrom(live), blow) > 0;
+    occupy(blow, rush ? F.lunge.windup : 0);
+    return say(h.chain, rush);
   }
   // On the hill there is only what hands can do.
   if (move !== 'special' && !mine) return false;
@@ -219,15 +227,15 @@ export function press(move: FightMove): boolean {
     if (move === 'blast' && (!h.gather || now - h.gather < F.blast.holdMs)) return press('bolt');
     if (ki < F[move].ki) return false;
     open();
-    h.busy = now + F[move].busy;
+    occupy(move);
     live.ki[live.me] = ki - F[move].ki;
     return say();
   }
   if (ki < F.ki) return false;
   open();
-  h.busy = now + F.special.busy;
+  occupy('special');
   live.ki[live.me] = 0;
-  return say();
+  return say((mine ? specialMs(farFrom(live)) : F.special.windup) / 1000);
 }
 /** Tiles to the nearest of the others, as they are drawn. */
 function farFrom(live: Bout): number {
@@ -280,7 +288,7 @@ export function tell(live: Bout, e: FightEvent) {
   if (e.k === 'move') {
     if (e.m === 'fast') act(e.who, e.n === 2 ? 'third' : 'fast', e.n);
     else if (e.m === 'strike' && !e.n) rest(e.who);
-    else if (e.m === 'dodge' || e.m === 'drop' || e.m === 'relax') rest(e.who);
+    else if (e.m === 'drop' || e.m === 'relax') rest(e.who);
     else act(e.who, e.m, e.n);
   } else if (e.k === 'hit') {
     const mine = live.me === e.who;
@@ -290,9 +298,11 @@ export function tell(live: Bout, e: FightEvent) {
       // A blow of ours that landed: the next move follows at once.
       if (live.me === e.by && !e.shot && e.blow !== 'special') hands.busy = Math.min(hands.busy, now + RULES.fight.flowMs);
       const [power, ms] = JOLT[e.blow];
-      if (stop || mine || live.me === e.by) jolt(power, stop * ms);
+      if (stop || mine || live.me === e.by) jolt(power, stop * ms, e.push);
+      if (!mine && (e.push[0] || e.push[1])) throwTail(live.who[e.who]!.handle, e.push, e.stun);
     } else if (e.how === 'block' && heavy(e.blow)) {
       act(e.who, 'reel', e.stun / 1000);
+      if (!mine) throwTail(live.who[e.who]!.handle, e.push, 160);
       if (mine) Object.assign(hands, idle(), { stunned: now + e.stun, guardRest: now + RULES.fight.guard.restMs });
       jolt(0.22, stop * 60);
     } else if (e.how === 'parry' && e.shot) jolt(0.2, stop * 90);
@@ -347,6 +357,7 @@ export function forgetFight(id: number) {
     if (!fightOf(w.handle)) {
       acts.delete(w.handle);
       seats.delete(w.handle);
+      dropTail(w.handle);
     }
   changed();
 }

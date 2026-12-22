@@ -11,7 +11,7 @@ import { isPlaying, myGame, useGame } from '../three/playground';
 import { freeSeat } from '../three/places';
 import { carrierOf, heldPose, strike, touch, useTogether } from '../three/together';
 import { angling, myLine, pull, reelIn } from '../three/shore';
-import { walkers } from '../three/walkers';
+import { walkers, type Walk } from '../three/walkers';
 import { leaveCourse, useCourse } from '../three/courses';
 import { landUnder } from '../three/walkGround';
 import { togetherSound } from '../sfx';
@@ -44,6 +44,10 @@ const NEAR = 3.6;
 const FIGHT_STAND_MS = 1800;
 
 
+/** Where a spirit is and what its body does, as it is told to the island. */
+const stepOf = (w: Walk) =>
+  JSON.stringify([...[w.x, w.z, Math.max(w.y, -20), w.yaw].map((n) => Math.round(n * 100)), ...(w.wind ? [STROLL_MOVE.wind] : w.cloud ? [STROLL_MOVE.cloud] : w.flap ? [STROLL_MOVE.flap] : w.glide ? [STROLL_MOVE.glide] : w.slide ? [STROLL_MOVE.slide] : w.crouch ? [STROLL_MOVE.crouch] : [])]);
+
 /** Keeps the walking socket open and tells the island where the spirit is. */
 function useBroadcast(handle: string, off: boolean) {
   useEffect(() => {
@@ -59,7 +63,16 @@ function useBroadcast(handle: string, off: boolean) {
       ws.onopen = () => {
         fails = 0;
         last = '';
-        steerFighter(handle, (text) => ws?.readyState === WebSocket.OPEN && ws.send(text));
+        steerFighter(handle, (text) => {
+          if (ws?.readyState !== WebSocket.OPEN) return;
+          // Which way it slides, before the slide itself: the others see it turn at once.
+          const w = text === '{"f":"dodge"}' ? walkers.get(handle) : null;
+          if (w) {
+            ws.send((last = stepOf(w)));
+            sent = Date.now();
+          }
+          ws.send(text);
+        });
         const home = whereabouts();
         if (home) ws?.send(home);
       };
@@ -80,7 +93,7 @@ function useBroadcast(handle: string, off: boolean) {
       const w = walkers.get(handle);
       if (!w || ws?.readyState !== WebSocket.OPEN) return;
       const now = Date.now();
-      const text = JSON.stringify([...[w.x, w.z, Math.max(w.y, -20), w.yaw].map((n) => Math.round(n * 100)), ...(w.wind ? [STROLL_MOVE.wind] : w.cloud ? [STROLL_MOVE.cloud] : w.flap ? [STROLL_MOVE.flap] : w.glide ? [STROLL_MOVE.glide] : w.slide ? [STROLL_MOVE.slide] : w.crouch ? [STROLL_MOVE.crouch] : [])]);
+      const text = stepOf(w);
       if (text === last && !greeted() && now - sent < (swift ? FIGHT_STAND_MS : STAND_MS)) return;
       // Still sitting or dancing: said again for whoever has just arrived.
       const pose = text === last ? heldPose(handle) : null;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DOJO, FALLS, GRAVITY, JUMP, RULES, anglingSpot, baitStall, landOf, polar, ringSolids, STATUE, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
+import { DOJO, FALLS, GRAVITY, JUMP, RULES, gripAfter, rebound, skidOf, anglingSpot, baitStall, landOf, polar, ringSolids, STATUE, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
 import { FAIR_Z, MEMORY_STONE, RINGS, WORK_PLACES, plotToWorld, ringSpot, stableLocal, treeSpots, workPlace } from './layout';
 import type { Walk } from './walkers';
 import { restDoors, usableDoors, type Seat } from './places';
@@ -205,6 +205,10 @@ export interface Body extends Walk {
   lift?: boolean;
   /** Seconds left of being thrown by a blow: no steering, and the push fades slowly. */
   hurt?: number;
+  /** Milliseconds the feet still slide after a push. */
+  skid?: number;
+  /** Thrown against something solid this hard, since it was last looked at. */
+  slam?: number;
   /** Share of the walking speed (hands busy in a duel). */
   slow?: number;
   /** The second jump is spent until it touches the ground. */
@@ -290,7 +294,8 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
   const hurt = (b.hurt ?? 0) > 0;
   b.hurt = Math.max(0, (b.hurt ?? 0) - dt);
   if (hurt) [wish, jump] = [STILL, false];
-  const grip = Math.min(1, dt * (hurt ? RULES.fight.drag : b.grounded ? 14 : 5));
+  b.skid = hurt ? skidOf(b) : Math.max(0, (b.skid ?? 0) - dt * 1000);
+  const grip = Math.min(1, dt * (hurt ? RULES.fight.drag : gripAfter(b.skid, b.grounded ? 14 : 5)));
   const pace = RULES.stroll.speed * gear.speed * (b.crouch ? RULES.stroll.crouch : 1) * (b.slow ?? 1);
   const from = { x: b.x, z: b.z };
   b.rest = Math.max(0, (b.rest ?? 0) - dt);
@@ -317,6 +322,7 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
       const k = d > 0.001 ? gap / d : 0;
       b.x = k ? s.x + dx * k : s.x + gap;
       b.z = k ? s.z + dz * k : s.z;
+      if (hurt && k) b.slam = Math.max(b.slam ?? 0, rebound(b, dx / d, dz / d));
     }
   // Crouched (or at the end of the cloud's range), the spirit holds on to the edge: it slides along it or stops, but never steps off.
   const { on } = b;

@@ -19,7 +19,8 @@ import { underfoot } from './sky';
 import { onPath } from './layout';
 import { HOVER, aside, hearing, walkers, type Walk } from './walkers';
 import { acts, clock as fightClock, inTheWay, seats, useStyle } from './fights';
-import { fightPose, holdReady, memory } from './fightPose';
+import { follow } from './duelMotion';
+import { fightPose, memory, restPose } from './fightPose';
 import { Weapon } from './Weapons';
 import { rise, shapeOf, useRole } from './playground';
 import { BombSign, Disguise, HeadSign } from './PlaygroundFx';
@@ -223,12 +224,19 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     } else if (walk) {
       const far = Math.hypot(walk.x - s.pos.x, walk.z - s.pos.z);
       // In a duel the other one must be seen where it is, not where it was.
-      const k = walk.local || far > 7 ? 1 : 1 - Math.exp(-dt * (seats.has(agent.handle) ? 15 : 9));
-      s.pos.set(THREE.MathUtils.lerp(s.pos.x, walk.x, k), THREE.MathUtils.lerp(s.pos.y, walk.y, k), THREE.MathUtils.lerp(s.pos.z, walk.z, k));
+      const rival = !walk.local && seats.has(agent.handle);
+      const k = walk.local || far > 7 ? 1 : 1 - Math.exp(-dt * (rival ? (walk.slide ? 34 : 18) : 9));
+      let gone = far * k;
+      if (rival) {
+        const at = follow(agent.handle, walk, s.pos, dt);
+        gone = Math.hypot(at.x - s.pos.x, at.z - s.pos.z);
+        walk.speed = at.speed;
+        s.pos.set(at.x, at.y, at.z);
+      } else s.pos.set(THREE.MathUtils.lerp(s.pos.x, walk.x, k), THREE.MathUtils.lerp(s.pos.y, walk.y, k), THREE.MathUtils.lerp(s.pos.z, walk.z, k));
       height = s.pos.y;
       under = underfoot(s.pos.x, s.pos.y, s.pos.z);
       const foot = Math.floor(s.stride / Math.PI);
-      s.stride += Math.min(walk.local ? walk.speed * dt : far * k, 1) * 3.6;
+      s.stride += Math.min(walk.local ? walk.speed * dt : gone, 1) * 3.6;
       // The sound follows the legs: one step for each half stride, and one for leaving or touching the ground.
       const air = height - under > 0.12;
       const step = air !== s.air ? (air ? 'jump' : height > -0.5 ? 'land' : null) : !air && height > -0.05 && Math.floor(s.stride / Math.PI) !== foot ? 'step' : null;
@@ -250,7 +258,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     tmp.subVectors(s.goal, s.pos);
     tmp.y = 0;
     const dist = tmp.length();
-    let moving = walk ? (walk.local ? walk.speed > 0.3 : Math.hypot(walk.x - s.pos.x, walk.z - s.pos.z) > 0.06) : dist > 0.05 && !preview;
+    let moving = walk ? (walk.local || seats.has(agent.handle) ? walk.speed > 0.3 : Math.hypot(walk.x - s.pos.x, walk.z - s.pos.z) > 0.06) : dist > 0.05 && !preview;
     if (delivery && route.current.trip !== delivery) route.current = {trip:delivery,elapsed:0};
     const before = route.current.elapsed;
     if (delivery) route.current.elapsed += dt*1000;
@@ -529,12 +537,13 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     if (back) s.ride.set(back.x, 0, back.z);
     // A duel: the moves are drawn over the walk; a spirit blown off the island tumbles into the clouds.
     const act = walk && acts.get(agent.handle);
+    const walked = soul.current.knees && soul.current.elbows ? { knees: soul.current.knees, elbows: soul.current.elbows } : null;
     if (newSpirits) {
       const o = soul.current;
       o.mood = !act ? null : act.m === 'win' ? 'cheer' : act.m === 'hurt' || act.m === 'reel' || act.m === 'ko' ? 'hurt' : 'fierce';
       // Bare hands close to strike, to guard and around a fishing rod, and open again a moment later.
       o.fists += (((act && act.m !== 'ko' && act.m !== 'win') || line ? 1 : 0) - o.fists) * 0.3;
-      o.stiff = !!act || !!seat || !!line || isArmed || held?.pose === 'ground' || held?.pose === 'soak' || held?.pose === 'bow';
+      o.stiff = !!act || !!line || (isArmed && !seat) || held?.pose === 'ground' || held?.pose === 'soak' || held?.pose === 'bow';
       if (o.stiff || held || up > 0.5 || s.lean > 0.2 || s.low > 0.3) o.knees = o.elbows = null;
     }
     if (seat && height < -0.6) {
@@ -545,10 +554,12 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       armR.current.rotation.set(-2.3, 0, 1);
       legL.current.rotation.x = -.9;
       legR.current.rotation.x = .5;
-    } else if (!act || !fightPose({ b, armL: armL.current, armR: armR.current, legL: legL.current, legR: legR.current, holdL: holdL.current, holdR: holdR.current }, act, fightClock.t - act.at, t, s.fight, style)) {
-      s.fight.act = null;
-      s.fight.now = [];
-      if (isArmed && s.lean < 0.3) holdReady({ b, armL: armL.current, armR: armR.current, legL: legL.current, legR: legR.current, holdL: holdL.current, holdR: holdR.current }, style, t);
+    } else {
+      const o = soul.current;
+      const joints = { ...rig, holdL: holdL.current, holdR: holdR.current };
+      const bends = (act && fightPose(joints, act, fightClock.t - act.at, t, s.fight, style))
+        || restPose(joints, style, t, s.fight, dt, { duel: !!seat, moving, free: height - under > 0.12 || s.lean > 0.3, bends: walked });
+      if (bends) Object.assign(o, bends, { stiff: false });
     }
   });
 

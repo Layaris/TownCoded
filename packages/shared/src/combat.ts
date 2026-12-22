@@ -21,7 +21,7 @@ export const heavy = (b: Blow) => b === 'strike' || b === 'special' || b === 'bl
 
 /** `who` and `by` are places in the list of fighters. */
 export type BlowEvent =
-  | { k: 'move'; who: number; m: Exclude<FightMove, 'leave'>; /** Place in the chain of quick blows (0-2), or how full the charge was (0-1). */ n?: number; /** A quick blow from afar: it runs up first. */ rush?: true }
+  | { k: 'move'; who: number; m: Exclude<FightMove, 'leave'>; /** Place in the chain of quick blows (0-2), how full the charge was (0-1), or in how many seconds the special lands. */ n?: number; /** A quick blow from afar: it runs up first. */ rush?: true }
   /** A blow reached `who`. `push` is x, z, up; `stun` how long the hands are not theirs. */
   | { k: 'hit'; who: number; by: number; blow: Blow; how: 'hit' | 'block' | 'parry' | 'dodge'; damage: number; push: [number, number, number]; stun: number; /** The shot that did it. */ shot?: number }
   | { k: 'miss'; who: number; blow: Blow }
@@ -42,6 +42,14 @@ export interface FighterInfo {
   style: FightStyle;
 }
 
+/** Milliseconds before a special started this far away lands. */
+export const specialMs = (far: number): number => {
+  const { windup, near, reach, speed } = RULES.fight.special;
+  return Math.round(windup + (Math.max(0, Math.min(far, reach) - near) / speed) * 1000);
+};
+/** Hands busy with this blow can already go up in a guard after so long. The heavy ones must be finished. */
+export const coverAfter = (blow: Blow): number => (heavy(blow) ? RULES.fight[blow].busy : RULES.fight[blow].windup + RULES.fight.coverMs);
+
 /** A command from a walking page. Null when it is not one. */
 export function readMove(message: unknown): FightMove | null {
   if (typeof message !== 'string' || message.length > 24) return null;
@@ -51,6 +59,19 @@ export function readMove(message: unknown): FightMove | null {
 
 /** How far a push carries on the ground in this many milliseconds. */
 export const pushReach = (speed: number, ms: number) => (speed * (1 - Math.exp((-RULES.fight.drag * ms) / 1000))) / RULES.fight.drag;
+
+/** How long the feet slide on when control comes back at this speed: a tap leaves nothing, a throw all of it. */
+export const skidOf = (v: { vx: number; vz: number }) => Math.min(RULES.fight.skidMs, Math.hypot(v.vx, v.vz) * 45);
+/** How the feet hold right after a push, `left` ms before they hold again as always: from sliding to firm. */
+export const gripAfter = (left: number, firm: number) => firm * (1 - 0.86 * Math.min(1, Math.max(0, left / RULES.fight.skidMs)));
+/** Thrown against something solid: bounces off it. `x`, `z` point out of the obstacle. Returns how hard it struck, 0 for a graze. */
+export function rebound(v: { vx: number; vz: number }, x: number, z: number): number {
+  const into = -(v.vx * x + v.vz * z);
+  if (into < 3) return 0;
+  v.vx = (v.vx + x * into) * 0.8 + x * into * RULES.fight.bounce;
+  v.vz = (v.vz + z * into) * 0.8 + z * into * RULES.fight.bounce;
+  return into;
+}
 
 /** A spirit on foot as the server knows it. */
 export interface Foot {
@@ -73,6 +94,8 @@ export interface Fighter extends FighterInfo, Foot {
   ki: number;
   /** Cannot start a move before this. */
   busy: number;
+  /** Before this not even the guard goes up. */
+  cover: number;
   stunned: number;
   guard: number | null;
   guardRest: number;
@@ -93,7 +116,7 @@ export interface Fighter extends FighterInfo, Foot {
 }
 export const fighter = (i: FighterInfo, now: number): Fighter => ({ handle: i.handle, name: i.name, aura: i.aura, style: i.style, x: 0, y: 0, z: 0, seen: now, ki: 0, ...rested() });
 /** Fresh for a new round: everything but the energy, that stays. */
-export const rested = () => ({ hp: RULES.fight.hp as number, busy: 0, stunned: 0, guard: null, guardRest: 0, charge: null, lit: null, litAt: 0, litX: 0, litZ: 0, told: 0, gather: null, chain: 0, chainAt: 0, dodged: -1e9, swift: 0, shove: null });
+export const rested = () => ({ hp: RULES.fight.hp as number, busy: 0, cover: 0, stunned: 0, guard: null, guardRest: 0, charge: null, lit: null, litAt: 0, litX: 0, litZ: 0, told: 0, gather: null, chain: 0, chainAt: 0, dodged: -1e9, swift: 0, shove: null });
 
 interface Pending {
   who: number;
@@ -206,13 +229,13 @@ export class Combat {
       this.free(p, now);
       return moved();
     }
-    if (!free) return;
     if (move === 'guard') {
-      if (p.guard != null || now < p.guardRest) return;
+      if (p.guard != null || now < p.guardRest || now < p.stunned - 60 || now < Math.min(p.busy, p.cover) - 60) return;
       this.free(p, now);
       p.guard = now;
       return moved();
     }
+    if (!free) return;
     if (move === 'fast') {
       this.free(p, now);
       p.chain = now - p.chainAt <= f.chainMs ? (p.chain + 1) % 3 : 0;
@@ -242,8 +265,8 @@ export class Combat {
       if (p.ki < f.ki) return;
       this.free(p, now);
       p.ki = 0;
-      this.launch(who, 'special', now, 1);
-      return moved();
+      const ms = this.launch(who, 'special', now, 1);
+      return moved(ms / 1000);
     }
     if (!this.doors.ranged) return;
     if (move === 'aura') {
@@ -285,10 +308,14 @@ export class Combat {
     return Math.min(...this.who.map((v, i) => (i === who || this.doors.plays?.(i) === false ? Infinity : Math.hypot(v.x - a.x, v.z - a.z))));
   }
 
-  private launch(who: number, blow: Blow, now: number, power: number, more = 0) {
+  private launch(who: number, blow: Blow, now: number, power: number, more = 0): number {
     const b = RULES.fight[blow];
+    const late = more ? RULES.fight.lunge.windup : 0;
+    const ms = blow === 'special' && this.doors.ranged ? specialMs(this.nearest(who)) : b.windup + late;
     this.who[who]!.busy = now + b.busy;
-    this.pending.push({ who, blow, at: now + b.windup + (more ? RULES.fight.lunge.windup : 0), power, more });
+    this.who[who]!.cover = now + coverAfter(blow) + late;
+    this.pending.push({ who, blow, at: now + ms, power, more });
+    return ms;
   }
 
   /** Lets time pass: guards tire, blows land. */
@@ -376,10 +403,10 @@ export class Combat {
     if (this.doors.plays?.(who) === false) return;
     if (blow === 'bolt' || blow === 'blast') return this.throwShot(who, blow, now);
     const a = this.who[who]!;
-    const b = RULES.fight[blow];
+    const reach = blow === 'special' && !this.doors.ranged ? RULES.fight.special.near : RULES.fight[blow].reach;
     const near = this.who
       .map((v, i) => ({ v, i, far: Math.hypot(v.x - a.x, v.z - a.z) }))
-      .filter(({ v, i, far }) => i !== who && (this.doors.plays?.(i) ?? true) && far <= b.reach + more && (blow === 'special' || Math.abs(v.y - a.y) <= 1.7))
+      .filter(({ v, i, far }) => i !== who && (this.doors.plays?.(i) ?? true) && far <= reach + more && (blow === 'special' || Math.abs(v.y - a.y) <= 1.7))
       .sort((x, y) => x.far - y.far);
     if (!near.length) return this.doors.say(now, { k: 'miss', who, blow });
     // Quick blows reach the nearest one; the big ones everybody around.

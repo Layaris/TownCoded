@@ -12,7 +12,8 @@ import { Vox } from './Vox';
 import { Kon, type KonHandle } from './Kon';
 import { SoftGraphic } from './GraphicAppear';
 import { HOVER, dropWalker, listen, putWalker, walkers } from './walkers';
-import { acts, clock, gesture, legs, myFight, onFight, onHill, press, pump, sayWord, seats, shake } from './fights';
+import { saySlam, setStones } from './duelMotion';
+import { acts, clock, gesture, jolt, legs, myFight, onFight, onHill, press, pump, sayWord, seats, shake } from './fights';
 import { canToss, myGame, onPlay, rise, tossed } from './playground';
 import { fallsOf, fly } from './flight';
 import { followClimb, live as aloft, moveSky, skyOf, stopClimb, tellClimb, type ClimbEvent } from './sky';
@@ -80,6 +81,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     const at = plotToWorld(plot.slot, x, z);
     return [{ x: at.x, z: at.z, r: 2.1, h: 5 }];
   })], [solids, world]);
+  useEffect(() => setStones(solids), [solids]);
   const land = useMemo(() => landUnder(world), [world.island.id, world.island.rings]);
   const courses = useCourses();
   const doors = useMemo(() => [...doorsOf(world, handle), ...courses.map((c): Door => ({ id: `course:${c.handle}`, kind: 'course', handle: c.handle, x: c.start.x, z: c.start.z, r: 1.5 }))], [world, handle, courses]);
@@ -146,6 +148,26 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       // Thrown backwards, still facing the other one.
       b.yaw = Math.atan2(-e.push[0], -e.push[1]);
     }
+    // Every blow has its weight: whoever gives it stops against the other one, a guard sends it back, a perfect one much more.
+    if (e.k === 'hit' && e.by === side && !e.shot && e.how !== 'dodge' && e.blow !== 'special') {
+      const at = seats.get(who[e.who]!.handle);
+      if (at) {
+        const far = Math.hypot(b.x - at.x, b.z - at.z) || 1;
+        const kick = RECOIL[e.how][e.blow === 'fast' ? 0 : 1];
+        const away: [number, number, number] = [((b.x - at.x) / far) * kick, ((b.z - at.z) / far) * kick, 0];
+        if (e.how === 'parry') shove(b, away, 0.28);
+        else if (b.grounded && far < 3) [b.vx, b.vz] = away;
+      }
+    }
+    // The big shot pushes back whoever lets it go.
+    if (e.k === 'move' && mine && (e.m === 'blast' || e.m === 'bolt')) {
+      const kick = e.m === 'blast' ? 5.5 : 1.2;
+      setTimeout(() => {
+        if (b.hurt || b.slide || !b.grounded) return;
+        b.vx -= Math.sin(b.yaw) * kick;
+        b.vz -= Math.cos(b.yaw) * kick;
+      }, RULES.fight[e.m].windup);
+    }
     // A small step into the blow.
     if (e.k === 'move' && mine && (e.m === 'fast' || (e.m === 'strike' && e.n)) && b.grounded) {
       let far = foe.current ? Math.hypot(foe.current.x - b.x, foe.current.z - b.z) : 9;
@@ -158,7 +180,9 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
         }
       }
       // From a little too far the quick blow runs up to the other one.
-      const dash = e.rush ? Math.min(30, (far - 1.1) * 15) : far > 1.15 ? (e.m === 'fast' ? 5.5 : 9) : 0;
+      // From near it is a step just as long as the space between the two: the fist arrives, and nobody bumps into anybody.
+      const step = (far - 1.08) * 14;
+      const dash = e.rush ? Math.min(30, (far - 1.1) * 15) : far > 1.12 ? Math.min(far < 3.4 ? step : 9, e.m === 'fast' ? 10 : 13) : 0;
       if (e.rush && foe.current) b.yaw = Math.atan2(foe.current.x - b.x, foe.current.z - b.z);
       b.vx += Math.sin(b.yaw) * dash;
       b.vz += Math.cos(b.yaw) * dash;
@@ -205,7 +229,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
         s.run = null;
         foe.current = new THREE.Vector3(ox, 0, oz);
       }
-      if (heard && seat && duel.f.phase !== 'ready') (foe.current ??= new THREE.Vector3()).lerp(eye.set(seat.x, seat.y, seat.z), 1 - Math.exp(-dt * 14));
+      if (heard && seat && duel.f.phase !== 'ready') (foe.current ??= new THREE.Vector3()).lerp(eye.set(seat.x, seat.y, seat.z), 1 - Math.exp(-dt * 26));
       pump(b.grounded);
     } else if (foe.current) {
       foe.current = null;
@@ -322,6 +346,11 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       if (run && time >= run.start) race(run, b, time);
     }
     s.jump = false;
+    if (b.slam && (duel || hill)) {
+      saySlam(handle, { x: b.x, y: b.y, z: b.z }, b.slam);
+      jolt(Math.min(0.4, b.slam * 0.035));
+    }
+    b.slam = 0;
     setPace(run || duel || game || racing ? 'run' : b.wind || b.glide || b.y > 2.6 ? 'fly' : b.speed > 2 ? 'walk' : 'still');
     // Hands up: the eyes stay on the other one.
     if (foeAt && b.y > -0.3 && !(b.hurt && b.hurt > 0) && !b.slide && act && act.m !== 'win') b.yaw = turn(b.yaw, Math.atan2(foeAt.x - b.x, foeAt.z - b.z), Math.min(1, dt * 22));
@@ -495,22 +524,40 @@ function beside(at: { x: number; z: number }, far: number, land: (x: number, z: 
   return null;
 }
 
+/** Tiles a second whoever strikes is sent back, for a quick blow and for a heavier one. */
+const RECOIL = { hit: [0.8, 1.6], block: [3.6, 5.4], parry: [6.5, 6.5] } as const;
 const mid = new THREE.Vector3();
+/** The view of a duel: over which shoulder it looks, how far it is and how free the line is, each changing softly. */
+const shot = { side: 1, far: 8, clear: 1, at: 0 };
 
 /** Both fighters in the picture: from behind the player's shoulder, further back as they part. */
 function frameTwo(camera: THREE.PerspectiveCamera, solids: Solid[], b: { x: number; y: number; z: number }, foe: THREE.Vector3, s: Steering, dt: number, calm: boolean, phase: string) {
   const apart = Math.hypot(foe.x - b.x, foe.z - b.z);
   // Whoever falls is followed down for a while.
   const drop = Math.max(-7, Math.min(b.y, foe.y, 0));
-  if (apart > 0.6 && b.y > -2 && foe.y > -2) s.yaw = turn(s.yaw, Math.atan2(b.x - foe.x, b.z - foe.z) + THREE.MathUtils.clamp(1.25 - apart * 0.17, 0.42, 1.05), 1 - Math.exp(-dt * (phase === 'ready' ? 7 : 3.4)));
+  const now = performance.now(), fresh = now - shot.at > 500;
+  shot.at = now;
+  if (apart > 0.6 && b.y > -2 && foe.y > -2) {
+    const back = Math.atan2(b.x - foe.x, b.z - foe.z), off = THREE.MathUtils.clamp(1.25 - apart * 0.17, 0.42, 1.05);
+    // When the two change places the view passes over the other shoulder, if that is the shorter way round.
+    const round = (side: number) => Math.abs(Math.atan2(Math.sin(back + off * side - s.yaw), Math.cos(back + off * side - s.yaw)));
+    if (fresh) shot.side = 1;
+    else if (round(-shot.side) + 0.7 < round(shot.side)) shot.side *= -1;
+    s.yaw = turn(s.yaw, back + off * shot.side, 1 - Math.exp(-dt * (phase === 'ready' ? 7 : 3.4)));
+  }
   const portrait = THREE.MathUtils.clamp(1.25 / camera.aspect, 1, 1.75);
-  const far = THREE.MathUtils.clamp(5.4 + apart * 0.62, 6, 15) * portrait;
+  const wide = THREE.MathUtils.clamp(5.4 + apart * 0.62, 6, 15) * portrait;
+  // Quick to step back when they part, slow to come near again: it does not pump in and out at every blow.
+  shot.far = fresh || calm ? wide : shot.far + (wide - shot.far) * (1 - Math.exp(-dt * (wide > shot.far ? 8 : 1.8)));
+  const far = shot.far;
   const pitch = 0.36 + Math.min(0.2, apart * 0.012);
-  mid.set(THREE.MathUtils.lerp(b.x, foe.x, 0.45), 1.05 + drop * 0.75, THREE.MathUtils.lerp(b.z, foe.z, 0.45));
+  // Between the two, a little nearer to the player the further they are: never out of the picture.
+  const between = 0.46 - Math.min(0.14, apart * 0.016);
+  mid.set(THREE.MathUtils.lerp(b.x, foe.x, between), 1.05 + drop * 0.75, THREE.MathUtils.lerp(b.z, foe.z, between));
   // The other one went over the edge: seen from beside the island, brink and void in the same picture.
   const over = foe.y < -0.4 && b.y > -1;
   if (over) mid.set(foe.x, Math.max(-10, foe.y * 1.1), foe.z);
-  const settle = calm ? 1 : 1 - Math.exp(-dt * 7);
+  const settle = calm ? 1 : 1 - Math.exp(-dt * 10);
   aim.lerp(mid, aim.distanceTo(mid) > 12 ? 1 : settle);
   eye.set(aim.x + Math.sin(s.yaw) * Math.cos(pitch) * far, aim.y + Math.sin(pitch) * far, aim.z + Math.cos(s.yaw) * Math.cos(pitch) * far);
   if (over) {
@@ -520,17 +567,22 @@ function frameTwo(camera: THREE.PerspectiveCamera, solids: Solid[], b: { x: numb
     const hand = Math.sign(oz * (camera.position.x - foe.x) - ox * (camera.position.z - foe.z)) || 1;
     eye.set(foe.x + (oz * hand * 9 + ox * 3) * portrait, 2.4 + foe.y * 0.25, foe.z + (-ox * hand * 9 + oz * 3) * portrait);
   } else {
-    const clear = clearView(solids, aim, eye);
+    const seen = clearView(solids, aim, eye);
+    // A trunk that passes in front does not make the view jump.
+    shot.clear = fresh || calm ? seen : shot.clear + (seen - shot.clear) * (1 - Math.exp(-dt * (seen < shot.clear ? 9 : 3)));
+    const clear = shot.clear;
     // A roof in between: over it, not up against the two.
     eye.lerpVectors(aim, eye, Math.max(clear, 0.62));
     eye.y += (1 - clear) * 5.5;
   }
-  camera.position.lerp(eye, calm ? 1 : 1 - Math.exp(-dt * (over ? 5 : 9)));
+  camera.position.lerp(eye, calm ? 1 : 1 - Math.exp(-dt * (over ? 5 : 11)));
   camera.lookAt(aim);
   listen(camera.quaternion);
   tremble(camera);
-  if (camera.zoom !== 1) {
-    camera.zoom = 1;
+  // A heavy blow pulls the view in for an instant.
+  const zoom = 1 + Math.round(shake.power * 90) / 1000;
+  if (camera.zoom !== zoom) {
+    camera.zoom = zoom;
     camera.updateProjectionMatrix();
   }
 }
@@ -540,6 +592,9 @@ function tremble(camera: THREE.Camera) {
   const t = performance.now() / 1000;
   camera.position.x += Math.sin(t * 71) * shake.power * 0.45;
   camera.position.y += Math.sin(t * 93 + 1) * shake.power * 0.45;
+  // The view goes a little with the blow, then comes back.
+  camera.position.x += shake.x * 0.55;
+  camera.position.z += shake.z * 0.55;
   camera.rotation.z += Math.sin(t * 63 + 2) * shake.power * 0.05;
 }
 
@@ -564,17 +619,17 @@ export function WatchRig({ world, handles }: { world: WorldSnapshot; handles: [s
     if (!a || !b) return;
     const apart = Math.hypot(a.x - b.x, a.z - b.z);
     mid.set((a.x + b.x) / 2, 1 + Math.max(-6, Math.min(a.y, b.y, 0)) * 0.7, (a.z + b.z) / 2);
-    aim.lerp(mid, 1 - Math.exp(-dt * 5));
+    aim.lerp(mid, 1 - Math.exp(-dt * 9));
     // Side on, on the half of the circle nearer to where the camera already is.
     let side = Math.atan2(a.x - b.x, a.z - b.z) + Math.PI / 2;
     if (Math.cos(side - spin.current) < 0) side += Math.PI;
     spin.current = turn(spin.current, side, 1 - Math.exp(-dt * 1.2));
-    const far = THREE.MathUtils.clamp(6 + apart * 0.7, 7, 15) * THREE.MathUtils.clamp(1.25 / camera.aspect, 1, 1.8);
+    const far = THREE.MathUtils.clamp(6.4 + apart * 0.78, 7.4, 17) * THREE.MathUtils.clamp(1.25 / camera.aspect, 1, 1.8);
     eye.set(aim.x + Math.sin(spin.current) * far * 0.93, aim.y + far * 0.4, aim.z + Math.cos(spin.current) * far * 0.93);
     const clear = clearView(solids, aim, eye);
     eye.lerpVectors(aim, eye, clear);
     eye.y += (1 - clear) * 6;
-    camera.position.lerp(eye, calm ? 1 : 1 - Math.exp(-dt * 5));
+    camera.position.lerp(eye, calm ? 1 : 1 - Math.exp(-dt * 7));
     camera.lookAt(aim);
     tremble(camera);
     if (camera.zoom !== 1) {
