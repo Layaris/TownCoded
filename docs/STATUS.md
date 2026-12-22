@@ -8,6 +8,17 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Kon in the bar, stops that must be done, honest island order** (2026-12-22, owner's reports). No migration. (1) Closing
+  a tip card sends it into `.hud-kon`; a tap calls the card back (`TipCard` `call`). The tour goes on from the same stop
+  (`tc_tour_<handle>` in localStorage). (2) No more skipping: a stop passes when the server says `ready`; `blocked` (no Ki for
+  a seed, fish resting, frozen) or an error lets the player go on, and the stop stays for later. `TourLesson` explains inside
+  the garden and fishing window, which from a place on foot shows only that part (`data-only`). (3) An empty garden was never
+  drawn: `WalkRig` draws the player's own bed; `garden` is a door, and a tap on a place (`Steering.tap`) works like its button.
+  (4) `surpriseNow` in `/session/guide`: whether this spirit can use the surprise now and, if not, why; the order panel says
+  who makes each missing piece and when others can cover it. Order rules and prizes unchanged. Tests: `guida.test.ts`.
+  The walk camera stays in front of the great tree's leaves (`clearCrown`), turns once to the place the fox leads to, and the
+  fox waits aside of the bed (`lead.wait`).
+
 - **Duels between players (PVP), first version** (2026-12-22, owner's request). **Migration 62** (next free: 63): table
   `fights`, one row per won duel, kept `RULES.fight.keepWeeks` weeks. (1) `packages/shared/src/fight.ts`: the `Fight` state
   machine (3 rounds of 60 s, first to 2), pure and fed with a clock; every number is in `RULES.fight`. Falling off, or a

@@ -178,3 +178,84 @@ describe('the island tour', () => {
     expect(c.engine.guideView(a.ownerId)!.tour.steps.find((s) => s.id === 'greet')).toMatchObject({ open: true, ready: true });
   });
 });
+
+describe('only what can be done now', () => {
+  const step = (c: ReturnType<typeof setup>, a: { ownerId: number }, id: string) => c.engine.guideView(a.ownerId)!.tour.steps.find((s) => s.id === id)!;
+
+  it('a stop that cannot be done says why, and no longer once it can', () => {
+    const c = setup();
+    const a = c.player('Aki');
+    c.sql('UPDATE agents SET balance = 0 WHERE id = ?', a.agent().id);
+    expect(step(c, a, 'garden')).toMatchObject({ ready: false, blocked: 'ki' });
+    expect(step(c, a, 'home').blocked).toBeUndefined();
+    expect(step(c, a, 'fish').blocked).toBeUndefined();
+    c.sql('UPDATE agents SET balance = 50 WHERE id = ?', a.agent().id);
+    expect(step(c, a, 'garden').blocked).toBeUndefined();
+    c.engine.fishCast(a.agent());
+    expect(step(c, a, 'fish')).toMatchObject({ ready: true });
+    expect(step(c, a, 'fish').blocked).toBeUndefined();
+  });
+
+  it('the island order: pieces to deliver, pieces to make, pieces of others from Friday, order complete', () => {
+    // A Tuesday, before the last days of the week.
+    let start = dayOf('order');
+    while (new Date(start).getUTCDay() !== 2) do start += DAY; while (surpriseOf(dayKey(start)) !== 'order');
+    const c = setup(start);
+    const a = c.player('Aki');
+    const now = () => c.engine.guideView(a.ownerId)!.surpriseNow;
+    const order = (need: Record<string, number>, got: Record<string, number> = {}, done = 0) => {
+      const island = c.sql('SELECT island_id FROM plots WHERE owner_id = ?', a.ownerId)[0]!.island_id;
+      const week = (c.engine as unknown as { islandOrder: (id: unknown) => { week: number } }).islandOrder(island).week;
+      c.sql('INSERT OR REPLACE INTO island_orders (island_id, week, need, got, done_at) VALUES (?, ?, ?, ?, ?)', island, week, JSON.stringify(need), JSON.stringify(got), done || null);
+    };
+    const own = c.engine.workshopView(a.agent()).trade;
+    const other = own === 'code' ? 'data' : 'code';
+    const mats = (m: Record<string, number>, ki = 0) => c.sql('UPDATE agents SET materials = ?, material_ki = ? WHERE id = ?', JSON.stringify(m), ki, a.agent().id);
+    order({ [own]: 3 });
+    mats({}, 10);
+    expect(now()).toEqual({ ok: false, why: 'order_piece', n: RULES.materialKi - 10 });
+    mats({ [own]: 5 });
+    expect(now()).toEqual({ ok: true, n: 3 });
+    order({ [other]: 3 });
+    expect(now()).toMatchObject({ ok: false, why: 'order_other', trades: [other], at: expect.any(Number) });
+    const at = now().at!;
+    order({ [other]: 3 }, { [other]: 3 }, 1);
+    expect(now()).toMatchObject({ ok: false, why: 'order_done' });
+    // The same order on a surprise day from Friday on: two own pieces cover one.
+    order({ [other]: 3 });
+    c.advance(at - start + 1);
+    const surprise = (c.engine as unknown as { orderNow: (a: unknown) => unknown }).orderNow.bind(c.engine);
+    expect(surprise(a.agent())).toEqual({ ok: true });
+    mats({ [own]: 1 });
+    expect(surprise(a.agent())).toMatchObject({ ok: false, why: 'order_help' });
+  });
+
+  it('capsule, pets, trips, kitchen and fortune say what is missing', () => {
+    const at = (what: Surprise) => {
+      const c = setup(dayOf(what));
+      const a = c.player('Aki');
+      return { c, a, now: () => c.engine.guideView(a.ownerId)!.surpriseNow };
+    };
+    const cap = at('capsule');
+    cap.c.sql('UPDATE agents SET balance = 0 WHERE id = ?', cap.a.agent().id);
+    expect(cap.now()).toEqual({ ok: false, why: 'ki', n: RULES.capsulePrice });
+    cap.c.pay(cap.a, 500);
+    expect(cap.now()).toEqual({ ok: true });
+    cap.c.engine.capsule(cap.a.agent());
+    expect(cap.now()).toEqual({ ok: false, why: 'used' });
+    for (const what of ['pets', 'expedition'] as const) {
+      const p = at(what);
+      expect(p.now()).toEqual({ ok: false, why: 'no_pet' });
+      p.c.give(p.a, ITEMS.find((i) => i.slot === 'pet')!.id);
+      expect(p.now()).toEqual({ ok: true });
+      p.c.engine.expedition(p.a.agent(), p.c.items(p.a)[0]!.id);
+      expect(p.now()).toMatchObject({ ok: false });
+    }
+    expect(at('cook').now()).toEqual({ ok: false, why: 'food' });
+    expect(at('social').now()).toEqual({ ok: false, why: 'alone' });
+    const o = at('omikuji');
+    expect(o.now()).toEqual({ ok: true });
+    o.c.engine.omikuji(o.a.agent());
+    expect(o.now()).toEqual({ ok: false, why: 'used' });
+  });
+});

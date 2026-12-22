@@ -5,7 +5,10 @@ import {
   TOUR_STEPS,
   rankFor,
   surpriseOf,
+  CROPS,
+  chargedCasts,
   type GuideView,
+  type SurpriseNow,
   type TipId,
   type TourStep,
 } from '@towncoded/shared';
@@ -43,6 +46,7 @@ export abstract class EngineGuide extends EngineGame {
       off: state.off === true,
       tip: this.pickTip(a, state, tour.steps.some((s) => s.paid), neighbour),
       surprise: surpriseOf(day),
+      surpriseNow: this.surpriseNow(a, day, neighbour),
       tour,
       neighbour,
       omikuji: a.last_omikuji !== day,
@@ -76,7 +80,70 @@ export abstract class EngineGuide extends EngineGame {
       omikuji: a.last_omikuji === day,
     };
     const open = (id: TourStep) => (id === 'home' || id === 'garden' ? !!plot : id === 'greet' ? neighbour != null : true);
-    return { steps: TOUR_STEPS.map((id) => ({ id, open: open(id), ready: ready[id], paid: paid.has(id) })), done: paid.has('end') };
+    // What cannot be done at this moment: the fox says why and goes on, and the step stays for another time.
+    const seed = Math.min(...RULES.gardenSeedIds.map((id) => RULES.gardenSeeds[id]!.cost));
+    const blocked = (id: TourStep): { blocked?: 'ki' | 'wait' | 'frozen'; at?: number } => {
+      if (ready[id] || id === 'moves' || id === 'home') return {};
+      if (this.meta('frozen') === '1' && id !== 'greet') return { blocked: 'frozen' };
+      if (id === 'garden' && a.balance < seed) return { blocked: 'ki' };
+      if (id === 'fish' && !chargedCasts(Number(a.fish_last), this.now())) return { blocked: 'wait', at: Number(a.fish_last) + RULES.fishCooldownMinutes * 60_000 };
+      return {};
+    };
+    return { steps: TOUR_STEPS.map((id) => ({ id, open: open(id), ready: ready[id], paid: paid.has(id), ...blocked(id) })), done: paid.has('end') };
+  }
+
+  /** The surprise of the day, for this spirit and now: the site offers it only when it can really be used. */
+  private surpriseNow(a: AgentRow, day: string, neighbour: string | null): SurpriseNow {
+    const owner = a.owner_id!;
+    const no = (why: NonNullable<SurpriseNow['why']>, more: Partial<SurpriseNow> = {}): SurpriseNow => ({ ok: false, why, ...more });
+    const used = (column: 'capsules' | 'expeditions') =>
+      Number(this.get<{ n: number }>(`SELECT ${column} AS n FROM daily WHERE agent_id = ? AND day = ?`, a.id, day)?.n ?? 0);
+    switch (surpriseOf(day)) {
+      case 'omikuji':
+        return a.last_omikuji === day ? no('used') : { ok: true };
+      case 'expedition': {
+        const pets = this.petsHome(owner, day);
+        return used('expeditions') >= RULES.expeditionsPerDay ? no('used') : !pets.all ? no('no_pet') : pets.home ? { ok: true } : no('pets_busy');
+      }
+      case 'pets': {
+        const pets = this.petsHome(owner, day);
+        return !pets.all ? no('no_pet') : pets.play ? { ok: true } : no(pets.home ? 'used' : 'pets_busy');
+      }
+      case 'capsule':
+        if (used('capsules')) return no('used');
+        if (!this.plotOf(owner)) return no('no_plot');
+        if (this.storageFull(owner, RULES.prizeBox)) return no('full');
+        return a.balance >= RULES.capsulePrice ? { ok: true } : no('ki', { n: RULES.capsulePrice - a.balance });
+      case 'social':
+        return neighbour ? { ok: true } : no('alone');
+      case 'cook': {
+        const { fish, hybrids } = this.larder(owner);
+        const pantry = safeJson<Record<string, number>>(a.pantry, {});
+        const bento = fish >= RULES.recipes.bento.fish && CROPS.some((c) => Number(pantry[c.id] ?? 0) > 0);
+        const tempura = fish >= RULES.recipes.tempura.fish && Object.values(hybrids).some((n) => Number(n) > 0);
+        return bento || tempura ? { ok: true } : no('food');
+      }
+      case 'order':
+        return this.orderNow(a);
+    }
+  }
+
+  /** What this spirit can do for the island order now: deliver, cover for others (last days), or wait and for what. */
+  private orderNow(a: AgentRow): SurpriseNow {
+    const plot = this.plotOf(a.owner_id);
+    if (!plot) return { ok: false, why: 'no_plot' };
+    const o = this.orderView(plot.island_id, a.id);
+    if (o.done) return { ok: false, why: 'order_done', at: o.endsAt };
+    const missing = Object.keys(o.need).filter((t) => Number(o.got[t] ?? 0) < Number(o.need[t]));
+    if (!missing.length) return { ok: false, why: 'order_none' };
+    const mats = safeJson<Record<string, number>>(a.materials, {});
+    const direct = missing.reduce((n, t) => n + Math.min(Math.floor(Number(mats[t] ?? 0)), Number(o.need[t]) - Number(o.got[t] ?? 0)), 0);
+    if (direct > 0) return { ok: true, n: direct };
+    const help = this.now() >= o.helpFrom;
+    if (help && Object.values(mats).some((n) => Number(n) >= RULES.orderHelpPieces)) return { ok: true };
+    const ki = Math.max(1, Math.ceil(RULES.materialKi - Number(a.material_ki)));
+    if (missing.includes(tradeOf(a) ?? 'other')) return { ok: false, why: 'order_piece', n: ki };
+    return help ? { ok: false, why: 'order_help', n: ki } : { ok: false, why: 'order_other', at: o.helpFrom, trades: missing };
   }
 
   private pickTip(a: AgentRow, state: GuideState, toured: boolean, neighbour: string | null): Tip | null {
@@ -138,7 +205,7 @@ export abstract class EngineGuide extends EngineGame {
       case 'greet':
         return neighbour && idle(this.get<{ d: string | null }>(`SELECT MAX(last_day) AS d FROM friendships WHERE a_id = ? OR b_id = ?`, a.id, a.id)!.d) ? {} : null;
       case 'garden':
-        return plot && a.garden_at == null && idle(a.garden_day) ? {} : null;
+        return plot && a.garden_at == null && idle(a.garden_day) && a.balance >= RULES.gardenSeeds[RULES.gardenDefaultSeed]!.cost ? {} : null;
       case 'fish':
         return idle(a.fish_day) ? {} : null;
       case 'pet': {

@@ -3,11 +3,11 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { RULES, strollGear, type WorldSnapshot } from '@towncoded/shared';
-import { islandReach, plotToWorld } from './layout';
+import { islandReach, plotPlacement, plotToWorld } from './layout';
 import { play } from '../sfx';
 import { useReducedMotion } from './useReducedMotion';
-import { VIEW, advance, clearView, doorsOf, landUnder, shove, solidsOf, startSlide, turn, type Body, type Door, type Run, type Solid, type Steering } from './walkGround';
-import { petParts } from './models';
+import { VIEW, advance, bedOf, clearCrown, clearView, doorsOf, landUnder, shove, solidsOf, startSlide, turn, type Body, type Door, type Run, type Solid, type Steering } from './walkGround';
+import { gardenParts, petParts } from './models';
 import { Vox } from './Vox';
 import { HOVER, dropWalker, putWalker, walkers } from './walkers';
 import { acts, clock, gesture, legs, myFight, onFight, onHill, press, pump, sayWord, seats, shake } from './fights';
@@ -29,6 +29,7 @@ const STEP = 1 / 90;
 const wish = { x: 0, z: 0 };
 const eye = new THREE.Vector3();
 const aim = new THREE.Vector3();
+const aimed = new THREE.Vector3();
 
 /** Third-person walk: moves the human's spirit, follows it with the camera, and keeps the lantern run. */
 export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup }) {
@@ -37,7 +38,8 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   const calm = useReducedMotion();
   const solids = useMemo(() => solidsOf(world), [world]);
   const land = useMemo(() => landUnder(world), [world.island.id, world.island.rings]);
-  const doors = useMemo(() => doorsOf(world), [world]);
+  const doors = useMemo(() => doorsOf(world, handle), [world, handle]);
+  const plot = world.plots.find((p) => p.slot === world.agents.find((a) => a.handle === handle)?.plot);
   const me = world.agents.find((a) => a.handle === handle);
   const slot = me?.plot;
   const [onFoot, riding] = useMemo(() => [strollGear(me ?? {}), strollGear(me ?? {}, true)], [me?.shoes, me?.charm, me?.gadget, me?.mount]);
@@ -51,6 +53,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   const door = useRef<string | null>(null);
   /** How far the view has come down with a crouched spirit (or up, on the cloud). */
   const low = useRef(0);
+  const framed = useRef<Steering['lead']>(null);
   /** The other one in a duel, as the camera follows it. */
   const foe = useRef<THREE.Vector3 | null>(null);
   const stage = useRef('');
@@ -209,11 +212,21 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     }
     // The view turns slowly behind a spirit that walks sideways, unless the human is looking around.
     if (push > 0.1 && time - s.looked > 1400) s.yaw = turn(s.yaw, b.yaw + Math.PI, Math.min(1, dt * 1.5 * Math.abs(Math.sin(angle))));
+    // Arrived where the fox leads: the view turns once towards the place, a little from the side so the spirit does not cover it.
+    const place = s.lead && Math.hypot(s.lead.x - b.x, s.lead.z - b.z) < NEAR ? s.lead : null;
+    if (!place) framed.current = null;
+    else if (framed.current !== place && push < 0.1) {
+      const back = Math.atan2(b.x - place.x, b.z - place.z);
+      const want = back + (Math.sin(s.yaw - back) < 0 ? -0.8 : 0.8);
+      const before = s.yaw;
+      s.yaw = turn(s.yaw, want, 1 - Math.exp(-dt * 4));
+      if (time - s.looked < 200 || Math.abs(s.yaw - before) < 0.002) framed.current = place;
+    }
     const flat = Math.cos(s.pitch) * s.distance;
     aim.set(b.x, Math.max(b.y, -3) * 0.7 + 1.25 - low.current + rise(b.x, b.z), b.z);
     eye.set(b.x + Math.sin(s.yaw) * flat, aim.y + Math.sin(s.pitch) * s.distance, b.z + Math.cos(s.yaw) * flat);
     const clear = clearView(solids, aim, eye);
-    eye.lerpVectors(aim, eye, clear);
+    eye.lerpVectors(aim, eye, Math.min(clear, clearCrown(aim, eye)));
     // With a wall right behind, look down from above instead of into the back of the head.
     eye.y += (1 - clear) * 3.4;
     const near = camera.position.distanceTo(eye) < VIEW.max;
@@ -238,6 +251,20 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       door.current = found?.id ?? null;
       callbacks.current.onDoor(found);
     }
+    // A tap counts when it falls on the place itself, as it is seen now.
+    const tap = steering.current.tap;
+    if (tap) {
+      steering.current.tap = null;
+      const hit = (x: number, z: number) => {
+        aimed.set(x, 0.5, z).project(camera);
+        const tall = 0.24;
+        return aimed.z < 1 && Math.hypot((aimed.x - tap.x) * camera.aspect, aimed.y - tap.y) < tall * 1.6;
+      };
+      const lead = steering.current.lead;
+      if (lead && Math.hypot(lead.x - b.x, lead.z - b.z) < NEAR && hit(lead.x, lead.z)) steering.current.onTap?.('lead');
+      else if (found && hit(found.x, found.z)) steering.current.onTap?.(found);
+      else if (tap.mouse) steering.current.toss = true;
+    }
   }, -1);
 
   function race(run: Run, b: Body, time: number) {
@@ -257,6 +284,12 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
 
   return (
     <>
+      {/* An empty bed is not drawn on the island: on foot its owner must see where to plant. */}
+      {plot && !plot.garden && (
+        <group position={bedOf(plot.slot)} rotation={[0, plotPlacement(plot.slot).ry, 0]}>
+          <Vox model="garden:0" parts={() => gardenParts(0)} />
+        </group>
+      )}
       {walk.round > 0 && steering.current.run && <Gates key={walk.round} run={steering.current.run} />}
       {walk.tour && <GuideFox steering={steering} player={body} solids={solids} land={land} />}
     </>
@@ -461,13 +494,13 @@ function GuideFox({ steering, player, solids, land }: { steering: MutableRefObje
     const to = steering.current.lead;
     const gap = Math.hypot(p.x - f.x, p.z - f.z);
     // With nowhere to go it stays by the spirit.
-    const goal = to && gap < LEASH ? to : gap > 2.2 ? p : null;
+    const goal = to && gap < LEASH ? to.wait ?? to : gap > 2.2 ? p : null;
     const push = { x: 0, z: 0 };
     if (goal) {
       const dx = goal.x - f.x, dz = goal.z - f.z;
       const d = Math.hypot(dx, dz);
       // It waits a little beside the place, so the spirit can stand there.
-      if (d > (goal === to ? 0.9 : 2.2)) {
+      if (d > (goal === p ? 2.2 : to?.wait ? 0.3 : 0.9)) {
         push.x = dx / d;
         push.z = dz / d;
         // Around whatever stands in the way, on the shorter side.

@@ -456,6 +456,15 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     steering.current.cloud = cloud && !!mount;
   }, [cloud, mount, steering]);
 
+  // A tap on a place does what its button does.
+  useEffect(() => {
+    const s = steering.current;
+    s.onTap = (what) => (what === 'lead' ? tourKey.current?.() : latest.current.onDoor(what));
+    return () => {
+      s.onTap = undefined;
+    };
+  }, [steering]);
+  const tapped = useRef<{ x: number; y: number; at: number } | null>(null);
   const look = useRef<{ id: number; x: number; y: number } | null>(null);
   /** A second finger on the view: the two together bring it closer or push it away. */
   const pinch = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -478,21 +487,17 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     l.y = e.clientY;
   };
 
-  // The mouse on the view: blows in a duel and on the hill, a throw everywhere else (a click that does not drag).
+  // The mouse on the view: blows in a duel and on the hill. Elsewhere a click is a tap, or a throw where there is nothing to open.
   const byMouse = useRef(false);
-  const click = useRef<{ x: number; y: number; at: number } | null>(null);
   const hands = useRef(combat);
   hands.current = combat;
   useEffect(() => {
     const up = (e: MouseEvent) => {
-      if (hands.current) return fightClick(e.button, false);
-      const c = click.current;
-      click.current = null;
-      if (c && e.button === 0 && Math.hypot(e.clientX - c.x, e.clientY - c.y) < 6 && performance.now() - c.at < 260) steering.current.toss = true;
+      if (hands.current) fightClick(e.button, false);
     };
     window.addEventListener('mouseup', up);
     return () => window.removeEventListener('mouseup', up);
-  }, [steering]);
+  }, []);
 
   const run = steering.current.run;
   const elapsed = run ? performance.now() - run.start : 0;
@@ -509,17 +514,24 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           // A finger also sends these, after it has gone.
           if (!byMouse.current) return;
           if (combat) fightClick(e.button, true);
-          else if (e.button === 0) click.current = { x: e.clientX, y: e.clientY, at: performance.now() };
         }}
         onPointerDown={(e) => {
           byMouse.current = e.pointerType === 'mouse';
           if (dueling && byMouse.current) return;
           if (look.current && pinch.current) return;
+          tapped.current = look.current ? null : { x: e.clientX, y: e.clientY, at: performance.now() };
           e.currentTarget.setPointerCapture(e.pointerId);
           (look.current ? pinch : look).current = { id: e.pointerId, x: e.clientX, y: e.clientY };
           (document.activeElement as HTMLElement | null)?.blur?.();
         }}
         onPointerMove={onLook}
+        onPointerUp={(e) => {
+          const from = tapped.current;
+          tapped.current = null;
+          if (!from || combat || phase !== 'free' || performance.now() - from.at > 350 || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 9) return;
+          const box = e.currentTarget.getBoundingClientRect();
+          steering.current.tap = { x: ((e.clientX - box.left) / box.width) * 2 - 1, y: 1 - ((e.clientY - box.top) / box.height) * 2, mouse: byMouse.current };
+        }}
         onLostPointerCapture={(e) => {
           if (look.current?.id === e.pointerId) [look.current, pinch.current] = [pinch.current, null];
           else if (pinch.current?.id === e.pointerId) pinch.current = null;
@@ -616,7 +628,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         <button className="walk-door walk-gold" onClick={() => onDoor(door)}>
           {door.kind === 'home'
             ? door.handle === handle ? w.home : w.visit(world.agents.find((a) => a.handle === door.handle)?.name ?? '')
-            : door.kind === 'fish' ? w.fish : door.kind === 'omikuji' ? t.helper.omikuji : w.games}
+            : door.kind === 'fish' ? w.fish : door.kind === 'garden' ? w.garden : door.kind === 'omikuji' ? t.helper.omikuji : w.games}
           <kbd>E</kbd>
         </button>
       )}
