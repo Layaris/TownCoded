@@ -8,6 +8,13 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Pets and familiars with bones** (2026-12-22, owner's report: they hopped on the spot like statues). No migration, no new files to download.
+  (1) `apps/web/src/three/petRig.ts` recognises the pieces of the 21 animals (by name, by node, or by where they are) and gives each a bone: legs, head,
+  eyes, ears, tail in two parts, wings. One skinned mesh and one shared material each, so the draw calls do not change. (2) `petMotion.ts` moves them: the speed is
+  read from the scene, so whoever moves an animal says nothing; standing it chooses what to do. The scene can only ask through `PetAct` (`mood`, `air`, `look`,
+  `eager`). (3) `PetLife.tsx` runs it, less often far away, never out of sight or with reduced motion. (4) `Familiar` in `Character.tsx` comes and goes around its
+  spirit. The recorded `Idle` clips of the pets are no longer used (`ClipMotion.tsx` stays for the kite). Tests: `apps/web/test/pets.test.ts` (a new pet
+  without bones fails there: add it to `BUILDS`). Never tried on a real phone.
 - **The snow lion, sculpted again** (2026-12-22, owner's request: as close as possible to three pictures). No migration (next free: 71).
   `scripts/mounts/lion.py`: cards of fur with every hair drawn in the lock's own measures (`hairs()`), a mask with horns laid on the skin (`WIRES`, `PLATE`),
   wide bands of gold on the plates (`band()`), and the fur along the blanket as a mesh of its own, `fringe`, seen only with a saddle. Files keep their

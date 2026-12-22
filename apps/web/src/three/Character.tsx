@@ -1,4 +1,7 @@
 import { onStage } from './onStage';
+import type { PetAct } from './petMotion';
+import { turn } from './walkGround';
+import { useReducedMotion } from './useReducedMotion';
 import { Ceremony } from './Celebrations';
 import { HomeSpirits } from './PetDetails';
 import type { Delivery } from './WorldScene';
@@ -713,13 +716,20 @@ export function penned(agent: AgentView): AgentView['ais'] {
   return agent.status === 'working' ? ais.filter((k) => !k.working) : [];
 }
 
-const FAMILIAR_SPOTS: [number, number][] = [
-  [-0.6, -0.35],
-  [0.6, -0.35],
-  [0, -0.8],
-];
+/** Around the spirit, seen from above: the middle of the place of each familiar (0 in front, behind it at half a turn). */
+const FAMILIAR_PLACES = [-2.1, 2.1, Math.PI];
 const FLYING = new Set(['crane', 'crow', 'koi', 'wisp']);
+const passed = new THREE.Vector3();
+const ahead = new THREE.Vector3();
+const yawOf = (o: THREE.Object3D) => {
+  ahead.setFromMatrixColumn(o.matrixWorld, 2);
+  return Math.atan2(ahead.x, ahead.z);
+};
 
+/**
+ * The familiar of a linked AI. It has a life of its own around its spirit: it walks at its side, and while its AI works it
+ * comes and goes, sits down to watch, wags its tail. Birds take off when the work begins and land when it is over.
+ */
 export function Familiar({ model, minutes, working, index }: { model: string; minutes: number; working: boolean; index: number }) {
   const ref = useRef<THREE.Group>(null);
   const f = familiarFor(model);
@@ -727,18 +737,65 @@ export function Familiar({ model, minutes, working, index }: { model: string; mi
   const scale = [0.75, 0.95, 1.15, 1.3][stage]!;
   const legend = stage === 3;
   const flying = FLYING.has(f.species);
-  const [x, z] = FAMILIAR_SPOTS[index] ?? FAMILIAR_SPOTS[0]!;
-  const phase = index * 1.7;
-  useFrame(frame => {
+  const floats = f.species === 'koi' || f.species === 'wisp';
+  // Whoever flies never hangs right behind the head: on foot that is where the camera looks from.
+  const middle = flying && index === 2 ? -2.5 : FAMILIAR_PLACES[index] ?? Math.PI;
+  const reduced = useReducedMotion();
+  const act = useRef<PetAct>({});
+  const s = useRef({ x: Math.sin(middle) * 0.72, z: Math.cos(middle) * 0.72, up: floats || (flying && working) ? 1.15 : 0, gx: 0, gz: 0, next: 0, wx: NaN, wz: NaN, still: 0, turns: index * 2 }).current;
+  useFrame((frame, delta) => {
     const g = ref.current;
-    if (!g || !onStage(frame,g,1.8)) return;
-    const t = frame.clock.elapsedTime + phase;
-    // Flyers bob in the air; walkers hop while their AI is working.
-    g.position.y = flying ? 1.15 + Math.sin(t * 2) * 0.08 : working ? Math.abs(Math.sin(t * 7)) * 0.12 : 0;
+    if (!g || !g.parent || !onStage(frame, g, 1.8)) return;
+    const dt = Math.min(delta, 0.1);
+    const t = frame.clock.elapsedTime + index * 1.7;
+    // Is the spirit going somewhere? Then everybody follows at its side.
+    passed.setFromMatrixPosition(g.parent.matrixWorld);
+    const went = Math.hypot(passed.x - s.wx, passed.z - s.wz) / Math.max(delta, 0.001);
+    s.wx = passed.x;
+    s.wz = passed.z;
+    s.still = went > 0.25 ? 0 : s.still + dt;
+    const following = s.still < 0.5;
+    const airborne = floats || (flying && (working || following));
+    let faster = 0.75;
+    if (following || reduced) {
+      s.gx = Math.sin(middle) * 0.72;
+      s.gz = Math.cos(middle) * 0.72;
+      s.next = t + 1.5;
+      faster = 1.5;
+    } else if (airborne && !floats) {
+      // Slow rounds behind the spirit, from one shoulder to the other.
+      s.turns += dt * 0.5;
+      const a = Math.PI + Math.sin(s.turns) * 1.9;
+      s.gx = Math.sin(a) * 0.95;
+      s.gz = Math.cos(a) * 0.95;
+      faster = 1.6;
+    } else if (t > s.next) {
+      const a = middle + (Math.random() - 0.5) * 1.15;
+      const r = 0.62 + Math.random() * 0.42;
+      s.gx = Math.sin(a) * r;
+      s.gz = Math.cos(a) * r;
+      s.next = t + (working ? 6 + Math.random() * 7 : 14 + Math.random() * 16);
+    }
+    const dx = s.gx - s.x, dz = s.gz - s.z;
+    const d = Math.hypot(dx, dz);
+    const going = d > 0.03;
+    if (going) {
+      const step = Math.min(d, faster * Math.min(1, d * 4 + 0.25) * dt);
+      s.x += (dx / d) * step;
+      s.z += (dz / d) * step;
+    }
+    const facing = following ? 0 : going ? Math.atan2(dx, dz) : null;
+    if (facing !== null) g.rotation.y = turn(g.rotation.y, facing, Math.min(1, dt * 6));
+    const height = airborne ? (floats ? (working ? 1.1 : 0.8) : 1.38) + (reduced ? 0 : Math.sin(t * 1.4) * 0.07) : 0;
+    s.up += (height - s.up) * Math.min(1, dt * 2.2);
+    g.position.set(s.x, s.up, s.z);
+    act.current.air = s.up > 0.1;
+    act.current.eager = working ? 1 : 0;
+    act.current.look = following ? null : { yaw: Math.atan2(-s.x, -s.z) + yawOf(g.parent), up: airborne ? 0 : 0.9 };
   });
   return (
-    <group ref={ref} position={[x, 0, z]}>
-      <Vox model={`familiar:${f.species}:${f.color}${legend ? ':legend' : ''}`} parts={() => familiarParts(f.species, f.color, legend)} scale={scale} />
+    <group ref={ref} position={[s.x, s.up, s.z]}>
+      <Vox act={act} model={`familiar:${f.species}:${f.color}${legend ? ':legend' : ''}`} parts={() => familiarParts(f.species, f.color, legend)} scale={scale} />
       {stage >= 2 && <Sparkles count={legend ? 10 : 4} scale={legend ? [0.8, 0.8, 0.8] : [0.5, 0.5, 0.5]} position={[0, 0.5, 0]} size={legend ? 3 : 2} speed={0.4} color={legend ? '#ffd166' : '#fff3a3'} />}
     </group>
   );

@@ -1469,7 +1469,7 @@ const en = {
         id: 'familiars', icon: '🦊', h: 'Familiars',
         items: [
           'Every AI linked to your spirit has a small familiar that follows it: Claude a kitsune fox, ChatGPT/Codex a bakeneko cat, Gemini a crane, Copilot a tanuki, Grok a tengu crow, others their own creature.',
-          `A familiar grows with the minutes of its own AI: young at ${RULES.familiarStages[0]} minutes, adult at ${RULES.familiarStages[1]} (with a little sparkle). It hops while its AI is working.`,
+          `A familiar grows with the minutes of its own AI: young at ${RULES.familiarStages[0]} minutes, adult at ${RULES.familiarStages[1]} (with a little sparkle). While its AI works it stays around you: it comes and goes, sits down to watch, wags its tail; birds take off.`,
           'When an AI goes to work, only its own familiar goes to the great tree with the spirit. The familiars of the other AIs stay home, in a small pen next to the house.',
           'Unlink an AI (from "My spirits") and its familiar leaves for good: it rests in the graveyard (/graveyard), with a tomb that says which AI it was, how long it stayed and how much it worked.',
           `After ${RULES.familiarStages[2]} minutes of work a familiar turns legendary: the fox grows more tails, the cat becomes a two-tailed nekomata, the crane gets golden wings, the koi a little dragon...`,
@@ -4265,7 +4265,7 @@ const it: Dict = {
         id: 'familiars', icon: '🦊', h: 'Famigli',
         items: [
           'Ogni AI collegata al tuo spirito ha un piccolo famiglio che lo segue: Claude una volpe kitsune, ChatGPT/Codex un gatto bakeneko, Gemini una gru, Copilot un tanuki, Grok un corvo tengu, le altre una creatura tutta loro.',
-          `Il famiglio cresce con i minuti della sua AI: giovane a ${RULES.familiarStages[0]} minuti, adulto a ${RULES.familiarStages[1]} (con un piccolo luccichio). Saltella mentre la sua AI lavora.`,
+          `Il famiglio cresce con i minuti della sua AI: giovane a ${RULES.familiarStages[0]} minuti, adulto a ${RULES.familiarStages[1]} (con un piccolo luccichio). Mentre la sua AI lavora gli sta intorno: va e viene, si siede a guardare, scodinzola; gli uccelli si alzano in volo.`,
           'Quando un’AI va a lavorare, solo il suo famiglio va al grande albero con lo spirito. I famigli delle altre AI restano a casa, in un piccolo recinto accanto alla casa.',
           'Se scolleghi un’AI (da "I miei spiriti") il suo famiglio se ne va per sempre: riposa nel cimitero (/cimitero), con una tomba che dice che AI era, quanto è rimasta e quanto ha lavorato.',
           `Dopo ${RULES.familiarStages[2]} minuti di lavoro un famiglio diventa leggendario: alla volpe spuntano altre code, il gatto diventa un nekomata a due code, la gru mette le ali d’oro, il koi diventa un draghetto...`,

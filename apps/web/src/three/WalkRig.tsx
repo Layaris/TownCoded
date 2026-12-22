@@ -688,7 +688,7 @@ function GuideFox({ steering, player, solids, land }: { steering: MutableRefObje
     if (gap > 16 || f.y < -2) Object.assign(f, { x: p.x + 1.2, z: p.z + 1.2, y: Math.max(0, p.y), vx: 0, vy: 0, vz: 0, grounded: true });
     if (!going) f.yaw = turn(f.yaw, Math.atan2(p.x - f.x, p.z - f.z), Math.min(1, dt * 6));
     moving.current = f.speed > 0.6;
-    g.position.set(f.x, f.y + (moving.current && !calm ? Math.abs(Math.sin(clock.elapsedTime * 11)) * 0.12 : 0), f.z);
+    g.position.set(f.x, f.y, f.z);
     g.rotation.y = f.yaw;
     const there = !!to && Math.hypot(p.x - to.x, p.z - to.z) < NEAR;
     if (beam.current) {
@@ -709,7 +709,7 @@ function GuideFox({ steering, player, solids, land }: { steering: MutableRefObje
     <>
       <mesh ref={beam} geometry={beamGeometry} material={materials.beam} visible={false} />
       <group ref={group} name="Kon">
-        <Vox model="pet:kitsune" parts={() => petParts('kitsune')} moving={moving} scale={1.35} />
+        <Vox model="pet:kitsune" parts={() => petParts('kitsune')} scale={1.35} />
         <group position={[0.36, 0, 0.3]} rotation={[0.35, 0, 0]}>
           <mesh geometry={poleGeometry} material={materials.wood} position={[0, 0.62, 0]} />
           <mesh geometry={caseGeometry} material={materials.paper} position={[0, 0.98, 0]} />

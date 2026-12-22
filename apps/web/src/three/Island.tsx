@@ -14,6 +14,8 @@ import { useFrame } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, familiarFor, familiarStage, type FamiliarGuest, type IslandEvent, type PlotView, type RingTheme, type SeasonTheme, type WorkView } from '@towncoded/shared';
+import type { PetAct } from './petMotion';
+import { turn } from './walkGround';
 import { DECOR_SPOTS, bannerParts, decorParts, eventParts, familiarParts, gardenParts, homeParts, penParts, petParts, snowCap, treeParts, workParts } from './models';
 import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, islandReach, isletLocal, plotPlacement, plotToWorld, polar, stableLocal, treeSpots, workPlace } from './layout';
 import { Terrain } from './Terrain';
@@ -646,7 +648,7 @@ function WorkSmoke({ at }: { at: THREE.Vector3 }) {
 
 /**
  * The pen next to the home: when the spirit goes to work with one AI, the familiars of its other AIs stay here,
- * strolling inside the fence (flyers hover low), until their own AI works or the spirit comes home.
+ * strolling inside the fence (koi and wisps hover low), until their own AI works or the spirit comes home.
  */
 function FamiliarPen({ at, ry, familiars }: { at: THREE.Vector3; ry: number; familiars: { model: string; minutes: number }[] }) {
   return (
@@ -663,7 +665,8 @@ function PenFamiliar({ model, minutes, index }: { model: string; minutes: number
   const f = familiarFor(model);
   const stage = familiarStage(minutes);
   const scale = [0.6, 0.72, 0.85, 0.95][stage]!;
-  const flying = f.species === 'crane' || f.species === 'crow' || f.species === 'koi' || f.species === 'wisp';
+  // Birds walk in the pen like the others; only the koi and the wisp have no legs.
+  const floats = f.species === 'koi' || f.species === 'wisp';
   const ref = useRef<THREE.Group>(null);
   const st = useRef({ x: index % 2 ? 0.3 : -0.3, z: index < 2 ? -0.2 : 0.2, gx: 0, gz: 0, next: 0, phase: index * 1.3 });
   useFrame((_, dt) => {
@@ -674,20 +677,18 @@ function PenFamiliar({ model, minutes, index }: { model: string; minutes: number
     if (t > s.next) {
       s.gx = (Math.random() - 0.5) * 1.0;
       s.gz = (Math.random() - 0.5) * 0.75;
-      s.next = t + 2.5 + Math.random() * 4;
+      s.next = t + 5 + Math.random() * 9;
     }
     const dx = s.gx - s.x;
     const dz = s.gz - s.z;
     const d = Math.hypot(dx, dz);
-    const moving = d > 0.04;
-    if (moving) {
-      const step = Math.min(d, 0.6 * Math.min(dt, 0.1));
+    if (d > 0.04) {
+      const step = Math.min(d, 0.5 * Math.min(dt, 0.1));
       s.x += (dx / d) * step;
       s.z += (dz / d) * step;
-      g.rotation.y = Math.atan2(dx, dz);
+      g.rotation.y = turn(g.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 7));
     }
-    const hop = moving && !flying ? Math.abs(Math.sin((t + s.phase) * 8)) * 0.08 : 0;
-    g.position.set(s.x, (flying ? 0.45 + Math.sin(t * 2 + s.phase) * 0.06 : 0) + hop, s.z);
+    g.position.set(s.x, floats ? 0.45 + Math.sin(t * 2 + s.phase) * 0.06 : 0, s.z);
   });
   return (
     <group ref={ref}>
@@ -740,10 +741,9 @@ function Pet({ id, home, age, night = 0, rare = null, life, owner, peer, pond, s
   const personality = { shy: .24, dreamy: 0, playful: 1, keen: .65 }[trait];
   const speed = (lively ? 1.45 : cat ? .76 : 1) * (.8 + personality*.4);
   const ref = useRef<THREE.Group>(null);
-  const st = useRef({ goal: home.clone(), pos: home.clone(), next: 0, phase: Math.random() * 10 });
-  const movingRef = useRef(false);
+  const st = useRef({ goal: home.clone(), pos: home.clone(), next: 0, up: 0 });
+  const act = useRef<PetAct>({});
   const flying = id === 'baby_dragon' || id === 'ltd_lucky_crane' || id === 'ltd_uguisu';
-  const fox = id === 'kitsune' || id === 'ltd_snow_fox';
   const splash = useRef<THREE.Mesh>(null);
   const drink = useRef(false);
   useFrame((frame, dt) => {
@@ -785,30 +785,28 @@ function Pet({ id, home, age, night = 0, rare = null, life, owner, peer, pond, s
     const dz = s.goal.z - s.pos.z;
     const d = Math.hypot(dx, dz);
     const moving = d > 0.05;
-    movingRef.current = moving;
     if (moving) {
       const step = Math.min(d, speed * Math.min(dt, 0.1));
       s.pos.x += (dx / d) * step;
       s.pos.z += (dz / d) * step;
-      g.rotation.y = Math.atan2(dx, dz);
+      g.rotation.y = turn(g.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 8));
     }
-    if (!moving && !resting) {
-      const face = greeting && friend ? friend.position : meet ? peer : undefined;
-      if (face) g.rotation.y = Math.atan2(face.x - s.pos.x, face.z - s.pos.z);
-    }
+    // It turns to its human or to its friend only when they are behind it: for the rest the head is enough.
+    const face = !moving && !resting ? (greeting && friend ? friend.position : meet ? peer : undefined) : undefined;
+    const toward = face && Math.atan2(face.x - s.pos.x, face.z - s.pos.z);
+    if (toward !== undefined && Math.cos(toward - g.rotation.y) < .6) g.rotation.y = turn(g.rotation.y, toward, Math.min(1, dt * 3));
     drink.current = !!pond && !resting && !moving && s.pos.distanceToSquared(pond) < 1.4;
     if (splash.current) {
       splash.current.visible = drink.current;
       splash.current.scale.setScalar(.14 + (t % 1.2)*.23);
     }
-    const bounce = (t + s.phase) * speed * (fox ? 5 : rabbit ? 6 : 7);
-    const hop = joy ? .32*Math.abs(Math.sin(joy*8)) : moving ? Math.abs(Math.sin(bounce))*(rabbit ? .25 : cat ? .035 : fox ? .14 : .085) : 0;
-    g.rotation.x = drink.current ? .22 + Math.sin(t*4)*.09 : moving && rabbit ? Math.sin(bounce*2)*.17 : 0;
     const sleep = resting && !moving && !reduced;
-    g.scale.y = THREE.MathUtils.damp(g.scale.y,sleep ? .76 + Math.sin(t*2+s.phase)*.025 : 1,5,dt);
-    g.rotation.z = joy ? Math.sin(joy*16)*.12 : moving && id.includes('tanuki') ? Math.sin(bounce)*.14
-      : !resting && !moving && (greeting || meet) ? Math.sin(t * 3)*.105 : 0;
-    g.position.set(s.pos.x, (flying && !resting ? 0.9 + Math.sin(t * 2 + s.phase) * 0.15 : 0) + hop, s.pos.z);
+    s.up += ((flying && !resting ? .9 : 0) - s.up) * Math.min(1, dt * 3);
+    act.current.air = s.up > .12;
+    act.current.mood = joy ? 'joy' : drink.current ? 'drink' : sleep ? 'asleep' : null;
+    act.current.look = toward === undefined ? null : { yaw: toward, up: greeting ? .8 : 0 };
+    act.current.eager = greeting ? 1 : 0;
+    g.position.set(s.pos.x, s.up, s.pos.z);
   });
   return (
     <>
@@ -824,7 +822,7 @@ function Pet({ id, home, age, night = 0, rare = null, life, owner, peer, pond, s
     }}>
       <PetCoat.Provider value={bond>=RULES.petCharms[3]?2:bond>=RULES.petCharms[2]?1:0}>
       <YoungPet.Provider value={youth}>
-        <Vox model={`pet:${id}`} parts={() => petParts(id)} moving={movingRef} scale={growth} castShadow={!light} />
+        <Vox model={`pet:${id}`} parts={() => petParts(id)} act={act} scale={growth} castShadow={!light} />
       </YoungPet.Provider>
       </PetCoat.Provider>
       {light && !flying && detailedGraphics && <ContactShadow width={.8 * growth} depth={1.05 * growth} />}

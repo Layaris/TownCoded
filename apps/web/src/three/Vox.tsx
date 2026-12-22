@@ -5,6 +5,7 @@ import { SoftGraphic } from './GraphicAppear';
 import { replacementFor } from './graphics';
 import type { ThreeElements } from '@react-three/fiber';
 import { type Part, toonMaterial, voxGeometry } from './voxel';
+import type { PetAct } from './petMotion';
 import { isleMaterial, trophyModel } from './isleShapes';
 
 type MeshProps = ThreeElements['mesh'];
@@ -16,12 +17,13 @@ export interface VoxProps extends Omit<MeshProps, 'geometry' | 'material' | 'id'
   model: string;
   original?: boolean;
   night?: number;
-  moving?: RefObject<boolean>;
+  /** Pets and familiars: what the scene asks of them. Without it they look after themselves. */
+  act?: RefObject<PetAct>;
   parts: () => readonly Part[];
 }
 
 /** A voxel model: one mesh, one cached geometry, toon shading. */
-export const Vox = forwardRef<Mesh, VoxProps>(function Vox({ model, parts, original, night, moving, castShadow = true, receiveShadow = true, ...rest }, ref) {
+export const Vox = forwardRef<Mesh, VoxProps>(function Vox({ model, parts, original, night, act, castShadow = true, receiveShadow = true, ...rest }, ref) {
   const [geometry, material] = useMemo(() => {
     const trophy = trophyModel(model);
     return trophy ? [trophy, isleMaterial()] : [voxGeometry(model, parts), toonMaterial()];
@@ -34,7 +36,7 @@ export const Vox = forwardRef<Mesh, VoxProps>(function Vox({ model, parts, origi
       // Keep the mesh ref for placement and events without creating a renderable empty mesh for each GLB.
       <mesh ref={ref} geometry={anchorGeometry} material={anchorMaterial} {...rest}>
         <SoftGraphic key={url} fallback={fallback}>
-          <FittedGraphic url={url} model={model} reference={geometry} night={night} moving={moving} castShadow={castShadow} receiveShadow={receiveShadow} />
+          <FittedGraphic url={url} model={model} reference={geometry} night={night} act={act} castShadow={castShadow} receiveShadow={receiveShadow} />
         </SoftGraphic>
       </mesh>
     );
