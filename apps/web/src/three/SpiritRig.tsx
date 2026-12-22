@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, type RefObject }
 import { createPortal, useFrame, useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
+import { bodies } from './DodgeFx';
 import type { AgentView, FightStyle } from '@towncoded/shared';
 import { enableMeshopt } from './gltf';
 import { hash01 } from './layout';
@@ -119,6 +120,11 @@ export function SpiritRig({ expression, soul, agent, armL, armR, legL, legR, sty
       });
     };
   }, [made, key]);
+  useEffect(() => {
+    if (preview) return;
+    bodies.set(agent.handle, made.mesh);
+    return () => void (bodies.get(agent.handle) === made.mesh && bodies.delete(agent.handle));
+  }, [made, agent.handle, preview]);
   useEffect(() => {
     made.mesh.castShadow = castShadow;
     made.kept.forEach((m) => void (m.castShadow = castShadow));

@@ -1,7 +1,8 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { clock, seats } from './fights';
+import { RULES } from '@towncoded/shared';
+import { clock, onFight, seats } from './fights';
 import type { Special } from './fightStyles';
 import { TAU, beam, bladeMaterial, crescent, ease, flatRing, paint, pillarMaterial, shard, square, useOwn, type Vec } from './fightShapes';
 import { trailDragon } from './SpiritTrailDesigns';
@@ -9,6 +10,11 @@ import { glowTexture } from './voxel';
 
 /** Seconds: energy gathers, flies, and lands with the server's blow. */
 const GO = 0.4, HIT = 0.7;
+/** From afar the flight is longer: everything here is drawn as if it always landed at `HIT`. `lands`: seconds of this one. */
+const moment = (born: number, lands: number) => {
+  const t = clock.t - born;
+  return t < GO ? t : t < lands ? GO + ((t - GO) / (lands - GO)) * (HIT - GO) : HIT + t - lands;
+};
 const pose = new THREE.Object3D();
 const quat = new THREE.Quaternion();
 const va = new THREE.Vector3();
@@ -163,7 +169,7 @@ const PINKS = ['#ff86b3', '#ffc2d9', '#ffeaf2', '#f55f98', '#ffa6c8'].map((c) =>
 
 const COUNT: Record<Special['kind'], number> = { ofuda: 56, petals: 150, fireflies: 90, foxfire: 72, sun: 46, thunder: 34, rift: 56, dragon: 58, will: 34 };
 
-export function SpecialFx({ born, from, to, style, calm }: { born: number; from: string; to: string; style: Special; calm: boolean }) {
+export function SpecialFx({ born, lands, from, to, style, calm }: { born: number; /** Seconds before it lands. */ lands: number; from: string; to: string; style: Special; calm: boolean }) {
   const { kind } = style;
   const seal = useRef<THREE.Mesh>(null);
   const seal2 = useRef<THREE.Mesh>(null);
@@ -173,6 +179,19 @@ export function SpecialFx({ born, from, to, style, calm }: { born: number; from:
   const cores = useRef<THREE.InstancedMesh>(null);
   /** Where the other one was when the blow landed. */
   const hit = useRef<Vec | null>(null);
+  /** Where the other one was when it slid away: the energy goes on to there. */
+  const left = useRef<Vec | null>(null);
+  useEffect(() => onFight(({ who, e }) => {
+    if (!('who' in e) || who[e.who]?.handle !== to) return;
+    const seat = seats.get(to);
+    if (!seat) return;
+    if (e.k === 'move' && e.m === 'dodge' && !hit.current) left.current = { ...seat };
+    else if (e.k === 'hit' && e.blow === 'special' && e.how !== 'dodge' && left.current) {
+      // It slid too early: it was caught all the same.
+      left.current = null;
+      if (hit.current) Object.assign(hit.current, { x: seat.x, y: seat.y, z: seat.z });
+    }
+  }), [to]);
   const m = useOwn(() => ({
     seal: paint(style.light, 0, circleTexture()),
     under: paint(style.color, 0, circleTexture()),
@@ -188,11 +207,12 @@ export function SpecialFx({ born, from, to, style, calm }: { born: number; from:
   const shape = kind === 'ofuda' ? paper() : kind === 'petals' ? petal() : kind === 'fireflies' ? square : kind === 'foxfire' ? flame() : kind === 'dragon' ? bead() : shard;
 
   useFrame(({ camera }) => {
-    const t = clock.t - born;
+    const t = moment(born, lands);
     const a = seats.get(from), live = seats.get(to);
     if (!a || !live) return;
-    if (t >= HIT && !hit.current) hit.current = { ...live };
-    const b = hit.current ?? live;
+    const goal = within(a, left.current ?? live);
+    if (t >= HIT && !hit.current) hit.current = { x: goal.x, y: goal.y, z: goal.z };
+    const b = hit.current ?? goal;
     const after = t - HIT;
     // The circle under the spirit, while it gathers.
     const open = ease(t / 0.3) * (1 - ease((t - 0.75) / 0.4));
@@ -262,11 +282,11 @@ export function SpecialFx({ born, from, to, style, calm }: { born: number; from:
       </group>
       <instancedMesh ref={flock} args={[shape, m.flock, count]} frustumCulled={false} visible={false} raycast={() => null} />
       {kind === 'foxfire' && <instancedMesh ref={cores} args={[shape, m.core, count]} renderOrder={1} frustumCulled={false} raycast={() => null} />}
-      {kind === 'sun' && <Sun born={born} hit={hit} style={style} />}
-      {kind === 'thunder' && <Bolts born={born} from={from} hit={hit} style={style} count={calm ? 1 : 4} />}
-      {kind === 'rift' && <Rift born={born} from={from} to={to} hit={hit} style={style} />}
-      {kind === 'dragon' && <Head born={born} from={from} to={to} hit={hit} />}
-      {kind === 'will' && <Will born={born} from={from} hit={hit} style={style} calm={calm} />}
+      {kind === 'sun' && <Sun born={born} lands={lands} hit={hit} style={style} />}
+      {kind === 'thunder' && <Bolts born={born} lands={lands} from={from} hit={hit} style={style} count={calm ? 1 : 4} />}
+      {kind === 'rift' && <Rift born={born} lands={lands} from={from} to={to} hit={hit} style={style} />}
+      {kind === 'dragon' && <Head born={born} lands={lands} from={from} to={to} hit={hit} />}
+      {kind === 'will' && <Will born={born} lands={lands} from={from} hit={hit} style={style} calm={calm} />}
     </group>
   );
 }
@@ -357,13 +377,19 @@ function place(kind: Special['kind'], i: number, count: number, t: number, after
   pose.rotation.set(t * 5 + i, i, t * 7);
 }
 
+/** Where it can get: no further than the blow itself. */
+function within(a: Vec, b: Vec): Vec {
+  const far = Math.hypot(b.x - a.x, b.z - a.z), { reach } = RULES.fight.special;
+  return far <= reach ? b : { x: a.x + ((b.x - a.x) / far) * reach, y: Math.max(0, a.y), z: a.z + ((b.z - a.z) / far) * reach };
+}
+
 type Hit = React.MutableRefObject<Vec | null>;
 
-function Sun({ born, hit, style }: { born: number; hit: Hit; style: Special }) {
+function Sun({ born, lands, hit, style }: { born: number; lands: number; hit: Hit; style: Special }) {
   const g = useRef<THREE.Group>(null);
   const m = useOwn(() => ({ wide: pillarMaterial(style.color, '#fff3b8'), core: pillarMaterial('#ffe27a', '#ffffff'), ring: paint('#fff3c0', 0.9), disc: paint('#ffd45a', 0.9, circleTexture()) }));
   useFrame(() => {
-    const t = clock.t - born, after = t - HIT;
+    const t = moment(born, lands), after = t - HIT;
     if (!g.current) return;
     g.current.visible = after > -0.06 && !!hit.current;
     if (!hit.current) return;
@@ -399,7 +425,7 @@ function Sun({ born, hit, style }: { born: number; hit: Hit; style: Special }) {
 
 const LINKS = 11;
 /** Lightning: jagged chains drawn again many times a second. `flat` ones crawl around a ball instead of falling. */
-function Bolts({ born, from, hit, style, count, flat = false }: { born: number; from: string; hit: Hit; style: Special; count: number; flat?: boolean }) {
+function Bolts({ born, lands, from, hit, style, count, flat = false }: { born: number; lands: number; from: string; hit: Hit; style: Special; count: number; flat?: boolean }) {
   const outer = useRef<THREE.InstancedMesh>(null);
   const inner = useRef<THREE.InstancedMesh>(null);
   const cloud = useRef<THREE.Group>(null);
@@ -407,7 +433,7 @@ function Bolts({ born, from, hit, style, count, flat = false }: { born: number; 
   const total = (count + 2) * LINKS;
   const m = useOwn(() => ({ outer: paint(style.color, 0.75), inner: paint('#ffffff', 1), cloud: paint(style.dark, 0.9, glowTexture()) }));
   useFrame(({ camera }) => {
-    const t = clock.t - born, after = t - HIT;
+    const t = moment(born, lands), after = t - HIT;
     const a = seats.get(from);
     if (!outer.current || !inner.current || !a) return;
     if (cloud.current && !flat) {
@@ -474,12 +500,12 @@ function Bolts({ born, from, hit, style, count, flat = false }: { born: number; 
 }
 
 /** Three great cuts through the air, one after the other. */
-function Rift({ born, from, to, hit, style }: { born: number; from: string; to: string; hit: Hit; style: Special }) {
+function Rift({ born, lands, from, to, hit, style }: { born: number; lands: number; from: string; to: string; hit: Hit; style: Special }) {
   const cuts = useRef<(THREE.Group | null)[]>([]);
   const blades = useMemo(() => [0, 1, 2].map(() => bladeMaterial(style.color, style.light)), [style]);
   const m = useOwn(() => ({ a: blades[0]!, b: blades[1]!, c: blades[2]! }));
   useFrame(() => {
-    const t = clock.t - born;
+    const t = moment(born, lands);
     const a = seats.get(from), b = hit.current ?? seats.get(to);
     if (!a || !b) return;
     const yaw = Math.atan2(b.x - a.x, b.z - a.z);
@@ -513,11 +539,11 @@ function dragonPath(t: number, a: Vec, b: Vec, out: THREE.Vector3) {
   const wide = Math.min(1, k * 5) * (1.5 + k * 0.9);
   return out.set(b.x + Math.cos(turn) * wide, b.y + 0.7 + k * k * 5.2, b.z + Math.sin(turn) * wide);
 }
-function Head({ born, from, to, hit }: { born: number; from: string; to: string; hit: Hit }) {
+function Head({ born, lands, from, to, hit }: { born: number; lands: number; from: string; to: string; hit: Hit }) {
   const g = useRef<THREE.Group>(null);
   const m = useOwn(() => ({ skin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, emissive: '#1f8fe0', emissiveIntensity: 0.35, side: THREE.DoubleSide }) }));
   useFrame(() => {
-    const t = clock.t - born;
+    const t = moment(born, lands);
     const a = seats.get(from), b = hit.current ?? seats.get(to);
     if (!g.current || !a || !b) return;
     dragonPath(t, a, b, g.current.position);
@@ -529,7 +555,7 @@ function Head({ born, from, to, hit }: { born: number; from: string; to: string;
 }
 
 /** A ball of dark will swallows the place, crossed by lightning, then closes. */
-function Will({ born, from, hit, style, calm }: { born: number; from: string; hit: Hit; style: Special; calm: boolean }) {
+function Will({ born, lands, from, hit, style, calm }: { born: number; lands: number; from: string; hit: Hit; style: Special; calm: boolean }) {
   const orb = useRef<THREE.Mesh>(null);
   const m = useOwn(() => ({
     orb: new THREE.ShaderMaterial({
@@ -549,7 +575,7 @@ function Will({ born, from, hit, style, calm }: { born: number; from: string; hi
     }),
   }));
   useFrame(() => {
-    const t = clock.t - born, after = t - HIT;
+    const t = moment(born, lands), after = t - HIT;
     const a = seats.get(from);
     if (!orb.current || !a) return;
     const at = hit.current;
@@ -564,7 +590,7 @@ function Will({ born, from, hit, style, calm }: { born: number; from: string; hi
   return (
     <>
       <mesh ref={orb} geometry={ball()} material={m.orb} raycast={() => null} />
-      <Bolts born={born} from={from} hit={hit} style={style} count={calm ? 1 : 5} flat />
+      <Bolts born={born} lands={lands} from={from} hit={hit} style={style} count={calm ? 1 : 5} flat />
     </>
   );
 }

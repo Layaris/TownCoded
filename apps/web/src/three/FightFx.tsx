@@ -7,6 +7,8 @@ import { acts, clock, liveFights, onFight, onHill, runClock, seats, setCalm, use
 import { SPECIALS, type Special } from './fightStyles';
 import { SpecialFx } from './SpecialFx';
 import { Aura, BOOM, Boom, DASH, Dash, Shots } from './AuraFx';
+import { DODGE, SKID, SLAM, Skid, Slam, Slip, ghostMaterial, windMaterial } from './DodgeFx';
+import { onSlam } from './duelMotion';
 import { ClassFx } from './ClassFx';
 import { useVeiled } from './skills';
 import { BeadHalo, StyleSlash, StyleWave } from './StyleFx';
@@ -23,11 +25,15 @@ type Fx =
   | { id: number; born: number; kind: 'wave'; at: Vec; yaw: number; power: number; style: Special; arm: FightStyle }
   | { id: number; born: number; kind: 'boom'; at: Vec; size: number; style: Special }
   | { id: number; born: number; kind: 'dash'; handle: string; style: Special }
-  | { id: number; born: number; kind: 'parry' | 'puff'; at: Vec }
+  | { id: number; born: number; kind: 'parry'; at: Vec }
+  | { id: number; born: number; kind: 'slip'; handle: string; style: Special }
+  | { id: number; born: number; kind: 'skid'; handle: string }
+  | { id: number; born: number; kind: 'slam'; at: Vec; hard: number }
   | { id: number; born: number; kind: 'fall'; at: Vec }
-  | { id: number; born: number; kind: 'special'; from: string; to: string; style: Special };
+  | { id: number; born: number; kind: 'special'; from: string; to: string; style: Special; lands: number };
 type NewFx<T = Fx> = T extends Fx ? Omit<T, 'id' | 'born'> : never;
-const LIFE: Record<Fx['kind'], number> = { slash: 0.26, spark: 0.62, wave: 0.8, parry: 0.7, puff: 0.7, fall: 2.4, special: 2.1, boom: BOOM, dash: DASH };
+const LIFE: Record<Fx['kind'], number> = { slash: 0.26, spark: 0.62, wave: 0.8, parry: 0.7, slip: DODGE, skid: SKID, slam: SLAM, fall: 2.4, special: 2.1, boom: BOOM, dash: DASH };
+const life = (f: Fx) => LIFE[f.kind] + (f.kind === 'special' ? f.lands - RULES.fight.special.windup / 1000 : 0);
 let serial = 0;
 const pose = new THREE.Object3D();
 const hide = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -43,7 +49,7 @@ export function FightFx() {
   useFrame((_, dt) => {
     if (!liveFights().length && !live.current.length && !acts.size) return;
     runClock(dt);
-    if (live.current.some((f) => clock.t - f.born > LIFE[f.kind])) setList((l) => l.filter((f) => clock.t - f.born <= LIFE[f.kind]));
+    if (live.current.some((f) => clock.t - f.born > life(f))) setList((l) => l.filter((f) => clock.t - f.born <= life(f)));
   }, -3);
   useEffect(() => onFight(({ who: all, me, duel, e }) => {
     const add = (...fx: NewFx[]) => setList((l) => [...l.slice(-24), ...fx.map((f) => ({ ...f, id: ++serial, born: clock.t }) as Fx)]);
@@ -90,13 +96,14 @@ export function FightFx() {
         }, RULES.fight.strike.windup * 0.8);
         fightSound('strike', near, who.style, side);
       } else if (e.m === 'special') {
+        const lands = e.n ?? RULES.fight.special.windup / 1000;
         const far = (h: string) => Math.hypot((seats.get(h)?.x ?? 99) - seat.x, (seats.get(h)?.z ?? 99) - seat.z);
         const to = all.filter((o) => o !== who).sort((a, b) => far(a.handle) - far(b.handle))[0];
-        if (to) add({ kind: 'special', from: who.handle, to: to.handle, style });
-        specialSound(style.kind, near, side);
+        if (to) add({ kind: 'special', from: who.handle, to: to.handle, style, lands });
+        specialSound(style.kind, near, side, lands);
       } else if (e.m === 'charge') fightSound('charge', near, 'fists', side);
       else if (e.m === 'bolt' || e.m === 'gather' || e.m === 'blast') energySound(e.m, near, side);
-      else if (e.m === 'dodge') add({ kind: 'puff', at: { ...seat } });
+      else if (e.m === 'dodge') add({ kind: 'slip', handle: who.handle, style });
       return;
     }
     if (e.k === 'miss') return;
@@ -105,6 +112,7 @@ export function FightFx() {
     const hers = SPECIALS[by?.aura ?? ''] ?? SPECIALS.none!;
     if (e.how === 'hit') {
       add({ kind: 'spark', at: chest, size: { fast: 0.75, third: 1.25, strike: 1.7, special: 2.3, bolt: 0.85, blast: 1.7, paper: 0.8, slash: 1.5, mirror: 1.8, seal: 1.1, quake: 1.6, bell: 1.2 }[e.blow], style: hers, words: duel ? `-${e.damage}` : undefined });
+      if (Math.hypot(e.push[0], e.push[1]) > 6) add({ kind: 'skid', handle: who.handle });
       if (e.blow === 'blast') add({ kind: 'boom', at: chest, size: 1.25, style: hers });
       if (e.shot) return energySound(e.blow === 'blast' ? 'boom' : 'burst', near, side);
       fightSound(e.blow === 'fast' ? 'hit' : 'smash', near, e.blow === 'special' ? 'fists' : by?.style, side);
@@ -116,8 +124,13 @@ export function FightFx() {
       fightSound('parry', near, 'fists', side);
     }
   }), []);
+  useEffect(() => onSlam((_, at, hard) => {
+    setList((l) => [...l.slice(-24), { id: ++serial, born: clock.t, kind: 'slam', at, hard }]);
+    fightSound('block', hearing(at.x, at.z) * Math.min(1, 0.35 + hard * 0.05), 'fists', aside(at.x, at.z));
+  }), []);
   return (
     <group name="Duel">
+      {(liveFights().some((l) => l.f.phase !== 'over') || onHill()) && <Warm />}
       {liveFights().filter((l) => l.f.phase !== 'wait').flatMap((l) => l.f.who.map((w) => <Seen key={`${l.f.id}:${w.handle}`} handle={w.handle}><Around handle={w.handle} style={SPECIALS[w.aura ?? ''] ?? SPECIALS.none!} full={() => l.f.phase === 'go' && l.f.ki[l.f.who[0].handle === w.handle ? 0 : 1] >= RULES.fight.ki} /></Seen>))}
       {[...liveFights().filter((l) => l.f.phase !== 'wait').flatMap((l) => l.f.who), ...(onHill()?.who ?? [])].filter((w) => w.style === 'beads').map((w) => <Seen key={`beads:${w.handle}`} handle={w.handle}><BeadHalo handle={w.handle} /></Seen>)}
       {liveFights().filter((l) => l.f.phase !== 'wait').flatMap((l) => l.f.who.map((w) => <Seen key={`aura:${l.f.id}:${w.handle}:${w.aura}`} handle={w.handle}><Aura handle={w.handle} style={SPECIALS[w.aura ?? ''] ?? SPECIALS.none!} calm={calm} /></Seen>))}
@@ -128,10 +141,12 @@ export function FightFx() {
         : f.kind === 'spark' ? <Spark key={f.id} {...f} calm={calm} />
         : f.kind === 'wave' ? (f.arm === 'fists' ? <Wave key={f.id} {...f} /> : <StyleWave key={f.id} {...f} arm={f.arm} life={LIFE.wave} />)
         : f.kind === 'fall' ? <Fall key={f.id} {...f} />
-        : f.kind === 'special' ? <SpecialFx key={f.id} born={f.born} from={f.from} to={f.to} style={f.style} calm={calm} />
+        : f.kind === 'special' ? <SpecialFx key={f.id} born={f.born} lands={f.lands} from={f.from} to={f.to} style={f.style} calm={calm} />
         : f.kind === 'boom' ? <Boom key={f.id} {...f} />
         : f.kind === 'dash' ? <Dash key={f.id} {...f} />
-        : f.kind === 'parry' ? <Parry key={f.id} {...f} /> : <Puff key={f.id} {...f} />,
+        : f.kind === 'parry' ? <Parry key={f.id} {...f} />
+        : f.kind === 'slip' ? <Slip key={f.id} {...f} calm={calm} />
+        : f.kind === 'skid' ? <Skid key={f.id} {...f} calm={calm} /> : <Slam key={f.id} {...f} />,
       )}
     </group>
   );
@@ -257,7 +272,7 @@ function Wave({ born, at, yaw, power, style }: Extract<Fx, { kind: 'wave' }>) {
   );
 }
 
-function Parry({ born, at }: Extract<Fx, { kind: 'parry' | 'puff' }>) {
+function Parry({ born, at }: Extract<Fx, { kind: 'parry' }>) {
   const g = useRef<THREE.Group>(null);
   const m = useOwn(() => ({ star: paint('#fffef2'), ring: paint('#ffd25e', 0.95), wide: paint('#8ff0ff', 0.8), glow: paint('#ffe7a0', 0.9, glowTexture()) }));
   useFrame(({ camera }) => {
@@ -284,24 +299,45 @@ function Parry({ born, at }: Extract<Fx, { kind: 'parry' | 'puff' }>) {
   );
 }
 
-function Puff({ born, at }: Extract<Fx, { kind: 'parry' | 'puff' }>) {
-  const mesh = useRef<THREE.InstancedMesh>(null);
-  const m = useOwn(() => ({ dust: paint('#f7efe0', 0.7) }));
-  useFrame(() => {
-    const p = (clock.t - born) / LIFE.puff;
-    m.dust.opacity = Math.max(0, 0.7 - p * 0.8);
-    for (let i = 0; mesh.current && i < 9; i++) {
-      const a = (i / 9) * TAU;
-      pose.position.set(at.x + Math.cos(a) * (0.2 + p * 0.7), at.y + 0.15 + p * 0.35 * (i % 3), at.z + Math.sin(a) * (0.2 + p * 0.7));
-      pose.scale.setScalar(0.28 * (0.5 + p) * (1 - p * 0.5));
-      pose.updateMatrix();
-      mesh.current.setMatrixAt(i, pose.matrix);
-    }
-    if (mesh.current) mesh.current.instanceMatrix.needsUpdate = true;
+/**
+ * Every paint of a duel, kept ready from before the first blow to the end. Without it the browser prepares each one the first
+ * time it is needed, and again every time the last effect that used it is over: a hitch right at the blow.
+ */
+function Warm() {
+  const g = useRef<THREE.Group>(null);
+  const seen = useRef(0);
+  const m = useOwn(() => ({
+    plain: paint('#ffffff', 0), map: paint('#ffffff', 0, glowTexture()), blade: bladeMaterial('#ffffff', '#ffffff'), pillar: pillarMaterial('#ffffff', '#ffffff'),
+    ghost: ghostMaterial('#ffffff', '#ffffff'), wind: windMaterial('#ffffff', '#ffffff'),
+  }));
+  const [skin] = useState(() => {
+    const bone = new THREE.Bone();
+    const geometry = shard.clone();
+    const n = geometry.getAttribute('position').count;
+    geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(n * 4), 4));
+    geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Float32Array(n * 4), 4));
+    const mesh = new THREE.SkinnedMesh(geometry, m.ghost);
+    mesh.bind(new THREE.Skeleton([bone]));
+    mesh.frustumCulled = false;
+    mesh.raycast = () => null;
+    return mesh;
   });
-  return <instancedMesh ref={mesh} args={[dot, m.dust, 9]} frustumCulled={false} raycast={() => null} />;
+  useEffect(() => () => {
+    skin.geometry.dispose();
+    skin.skeleton.dispose();
+  }, [skin]);
+  // Drawn, too small to be seen, for two frames: then they are only kept.
+  useFrame(() => {
+    if (g.current) g.current.visible = ++seen.current < 4;
+  });
+  return (
+    <group ref={g} scale={0.0001} position-y={-3}>
+      {[m.plain, m.map, m.blade, m.pillar, m.wind].map((x, i) => <mesh key={i} geometry={square} material={x} frustumCulled={false} raycast={() => null} />)}
+      {[m.plain, m.map].map((x, i) => <instancedMesh key={i} args={[square, x, 1]} frustumCulled={false} raycast={() => null} />)}
+      <primitive object={skin} dispose={null} />
+    </group>
+  );
 }
-
 
 /** Off the island: a column of light rises where the spirit went over the edge. */
 function Fall({ born, at }: Extract<Fx, { kind: 'fall' }>) {

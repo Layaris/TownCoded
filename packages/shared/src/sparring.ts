@@ -1,4 +1,4 @@
-import { rocksOf, type FightMove, type FighterInfo, type Shot } from './combat.js';
+import { gripAfter, rebound, rocksOf, skidOf, type FightMove, type FighterInfo, type Shot } from './combat.js';
 import { CLASS_SKILLS, bodyOf, type SkillId } from './classes.js';
 import { other, type Fight, type FightEvent, type Side } from './fight.js';
 import { landOf, polar } from './ground.js';
@@ -47,12 +47,14 @@ export class Sparring {
   private x = 0;
   private y = 0;
   private z = 0;
-  private vx = 0;
+  vx = 0;
   private vy = 0;
-  private vz = 0;
+  vz = 0;
   private yaw = 0;
   /** Thrown by a blow until then: no steering. */
   private hurt = 0;
+  /** Milliseconds of sliding left after a push. */
+  private skid = 0;
   private slide = 0;
   private slideAgain = 0;
   private side: 1 | -1 = 1;
@@ -159,7 +161,7 @@ export class Sparring {
         else if (e.m === 'aura' || e.m === 'gather') this.later(seen, () => this.disturb(this.last), now);
         else if (e.m === 'special') {
           // The slide keeps him safe only for a moment: he waits for the right one.
-          const wait = Math.max(seen, F.special.windup - this.between([90, F.dodgeMs - 60]));
+          const wait = Math.max(seen, (e.n ?? F.special.windup / 1000) * 1000 - this.between([90, F.dodgeMs - 60]));
           if (this.luck(k.dodge)) this.later(wait, () => this.far() < F.special.reach + 1.5 && (this.dash(this.last) || this.shield(this.last)), now);
           else if (this.luck(k.guard)) this.later(seen, () => this.shield(this.last), now);
         }
@@ -431,7 +433,8 @@ export class Sparring {
       this.slide = Math.max(0, this.slide - dt);
     } else {
       this.slide = 0;
-      const grip = Math.min(1, dt * (hurt ? F.drag : flying ? 5 : 14));
+      this.skid = hurt ? skidOf(this) : Math.max(0, this.skid - dt * 1000);
+      const grip = Math.min(1, dt * (hurt ? F.drag : gripAfter(this.skid, flying ? 5 : 14)));
       this.vx += (wish.x * pace - this.vx) * grip;
       this.vz += (wish.z * pace - this.vz) * grip;
     }
@@ -441,7 +444,9 @@ export class Sparring {
       for (const s of this.solids) {
         const d = Math.hypot(this.x - s.x, this.z - s.z), gap = s.r + RADIUS;
         if (d >= gap || d < 0.001) continue;
-        [this.x, this.z] = [s.x + ((this.x - s.x) / d) * gap, s.z + ((this.z - s.z) / d) * gap];
+        const nx = (this.x - s.x) / d, nz = (this.z - s.z) / d;
+        [this.x, this.z] = [s.x + nx * gap, s.z + nz * gap];
+        if (hurt) rebound(this, nx, nz);
       }
     const ground = this.land(this.x, this.z);
     if (this.y || this.vy > 0 || !ground) {
