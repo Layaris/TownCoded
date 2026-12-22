@@ -8,6 +8,10 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Trial without signing up** (2026-12-22, idea 19 approved by the owner). `/try` and `/prova` (`pages/TrialPage.tsx`, world made in
+  `pages/trialWorld.ts`): the real `WorldScene` and `WalkHud` on an island built in the page. **It makes no request to the Worker and saves
+  nothing**: keep it so (free plan). `WalkHud` takes `demo` (guide card, corner buttons, run timed in the page); with it there is no socket,
+  no games, no duels. A field added to `WorldSnapshot`, `AgentView` or `PlotView` needs its value in `trialWorld.ts` too (typecheck says so).
 - **Lighter island, second part, and ten defects** (2026-12-22, owner's request). (1) `FarDetail.tsx`: heavy meshes get a coarser copy, used
   only where the lost relief is under about a pixel; about half of the triangles go. (2) `FramePace.tsx`: the island Canvas is
   `frameloop="never"` and `FramePace` draws; full pace while someone moves it, at rest 60 frames a second, 30 on phones; shadows 30 times a
@@ -34,6 +38,16 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   material, so changing the object given in JSX never reaches the screen: animate `material.uniforms.x.value` through a ref
   (`DioramaRain.tsx`). With "reduce motion" rain, snow and petals fall slowly instead of hanging in the air.
 
+- **Season path** (2026-12-22, the owner's yes: a prize every so many active days, only by playing). One migration, **65**
+  (next free: 66): `path_days` (days with a daily mission done; `daily_missions` keeps three days only) filled from what is left
+  and from the ledger, and `path_steps` (steps collected, one bit each). (1) `RULES.path`: twelve steps, one every 5 active days
+  of 91; 180 Ki, 80 tokens (outside the cap of the day), 3 capsules, 3 items of the season. An active day has work of the AI
+  (`daily`) or a mission done; it is counted when read, once per human. (2) `engine/path.ts` (`EnginePath`, between `EngineGame`
+  and `EngineGuide`): `act path` (humans only), and `pathClose`, which after the end of a season gives what was ready and not
+  collected, a few humans at each tick, with a notice. A full storage never loses an item. (3) Items: `path: 'sakura'` in
+  `catalog.ts`, twelve in all, back every year; who has one already gets `RULES.path.again` tokens. Models in
+  `three/pathShapes.ts`, pictures from `node scripts/shop-thumbs.mjs path_sakura_hat ...`. (4) `SeasonPath.tsx`: card in `Today` and
+  in "To do", data inside `/session/activities`, tip `path`. Tests: `percorso.test.ts`, worker `api.test.ts`.
 - **Fighting styles and new sounds** (2026-12-22, the owner's choice among PROPOSALS.md). **Migration 64** (next free: 65):
   `fight_xp` and `fight_style` on `owners`, filled from the duels already kept in `fights`. (1) `packages/shared/src/styles.ts`: five
   styles (`fists`, `bokken`, `fan`, `spear`, `beads`), one per level; experience and levels in `RULES.fight.growth`. **Looks and

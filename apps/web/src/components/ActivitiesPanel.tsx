@@ -3,6 +3,7 @@ import { VoyagePanel } from './VoyagePanel';
 import { CoastPanel, measures } from './CoastPanel';
 import { chargedCasts, type Specimen } from '@towncoded/shared';
 import { GameIcon } from './GameIcon';
+import { SeasonPath } from './SeasonPath';
 import { detailedGraphics, graphicsAssets } from '../three/graphics';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ALBUM_BY_ID, ALBUM_PAGES, CROPS, FISH, GARDENS, ITEM_BY_ID, RODS, RULES, type AlbumEntry } from '@towncoded/shared';
@@ -227,6 +228,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
           {sfxLabel(sfx)} {a.sfx}
         </button>
       </div>
+      {data.path && <div className="act-path"><SeasonPath handle={handle} view={data.path} onChange={() => { void load(); onChange(); }} /></div>}
       <div className="panel act-fish" style={{ padding: 12 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <b className="activity-title"><GameIcon name="boost-fish" /> {a.fishing}</b>

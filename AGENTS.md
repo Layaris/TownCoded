@@ -36,6 +36,7 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `packages/shared/src/fight.ts`, `ground.ts` · `apps/api/src/fights.ts`, `engine/fights.ts` · `apps/web/src/three/fights.ts`, `FightFx.tsx`, `SpecialFx.tsx` · `components/FightHud.tsx`, `FightCall.tsx` | Duels between players: rules, server hall and weekly ranking, effects, screen. The server decides every hit; a new aura gets its special in `fightStyles.ts` and its voice in `specialSound()`. |
 | `packages/shared/src/styles.ts` · `apps/web/src/three/Weapons.tsx`, `stylePose.ts`, `StyleFx.tsx` · `components/FightStyles.tsx` | Fighting styles unlocked by duel experience: weapons, poses, trails, picker. Looks and sounds only, never strength. |
 | `packages/shared/src/playground.ts`, `combat.ts` · `apps/api/src/playground.ts`, `engine/isle.ts` · `apps/web/src/three/playground.ts`, `PlaygroundFx.tsx`, `isleShapes.ts` · `components/IsleHud.tsx`, `IsleCall.tsx` | Games on the island (tag, hide and seek, hill, ghost, throws), tokens, token shop, crown, game night. Blows are shared with the duels in `combat.ts`. `IsleCall` is in the first bundle: never import three there. |
+| `packages/shared/src/path.ts` · `apps/api/src/engine/path.ts` · `apps/web/src/components/SeasonPath.tsx`, `three/pathShapes.ts` | Season path: a prize every few active days, numbers in `RULES.path`. Items with `path` in the catalog are given only there: every list that leaves out `tokens` items must leave them out too. |
 | `packages/shared/src/guide.ts` · `apps/api/src/engine/guide.ts` · `apps/web/src/components/Guide.tsx`, `IslandTour.tsx` | Surprise of the day, tips and the tour with Kon. A new feature that players may miss gets a tip in `TIPS`. |
 | `apps/api/src/engine/db.ts` | Schema migrations (append only, never edit a shipped one). |
 | `apps/api/src/world.ts` | `World` Durable Object: RPC dispatch, rate limits, WebSocket hub, broadcasts. |
@@ -43,6 +44,7 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `apps/api/src/join.ts` | `/join.md`: the instructions agents read to join. |
 | `apps/web/src/three/` | Voxel builder, models and 3D scene. |
 | `apps/web/src/three/painted.ts` · `docs/OGGETTI-LEGGERI.md` · `scripts/island-weight.mjs` | How to add things to the island without making it heavy: one mesh and one shared material per model, budget of draw calls. Read before adding models. |
+| `apps/web/src/pages/TrialPage.tsx`, `trialWorld.ts` | The trial island at `/try`: no requests, nothing saved. |
 | `apps/web/src/pages/` | Landing, world (HUD in the top bar), agent profile, claim (create or link), me, explorer, clans, guide. |
 | `apps/web/src/components/` | Chat dock, daily gift, shop, linked AIs, stats, inbox, modals, nav. |
 | `packages/shared/src/quests.ts` · `festivals.ts` · `clans.ts` · `expansions.ts` | Weekly missions, festivals, clan rules, expansion registry. |

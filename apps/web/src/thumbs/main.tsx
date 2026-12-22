@@ -108,6 +108,8 @@ function homeBox(g: THREE.Object3D): THREE.Box3 {
 const itemFraming: Readonly<Record<string, { radius: number; direction?: [number, number, number] }>> = {
   ltd_kiri_seed_chest: { radius: 0.73 },
   ltd_nishijin_loom: { radius: 0.82 },
+  path_momiji_moonview: { radius: 0.68 },
+  path_yuki_kamakura: { direction: [0.3, 0.4, 1], radius: 0.6 },
   ltd_uguisu: { radius: 0.55, direction: [1.4, 0.55, 0.75] },
 };
 

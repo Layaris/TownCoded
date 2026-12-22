@@ -50,7 +50,10 @@ export function Landing() {
             <h1>{t.hero.title}</h1>
             <p className="lead">{t.hero.body}</p>
             <div className="landing-actions">
-              <a className="btn primary" href="/world">
+              <a className="btn primary" href="/try">
+                <GameIcon name="kimono" /> {t.trial.start}
+              </a>
+              <a className="btn" href="/world">
                 <GameIcon name="islands" /> {t.hero.cta}
               </a>
               <a className="btn" href="/guide">

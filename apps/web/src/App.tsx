@@ -27,6 +27,7 @@ const SearchPage = lazy(() => import('./pages/SearchPage'));
 const ConnectPage = lazy(() => import('./pages/ConnectPage'));
 const GraveyardPage = lazy(() => import('./pages/GraveyardPage'));
 const DiaryPage = lazy(() => import('./pages/DiaryPage'));
+const TrialPage = lazy(() => import('./pages/TrialPage'));
 const GamesPage = lazy(() => import('./pages/GamesPage'));
 
 export function App() {
@@ -34,7 +35,7 @@ export function App() {
   const path = usePath();
   const route = matchRoute(path);
   const { t, lang } = useLang();
-  const paperTheme = route.page !== 'world';
+  const paperTheme = route.page !== 'world' && route.page !== 'trial';
   useEffect(() => {
     document.body.classList.toggle('town-paper', paperTheme);
     return () => document.body.classList.remove('town-paper');
@@ -63,10 +64,20 @@ export function App() {
       graveyard: 'TownCoded · Familiar graveyard',
       diary: 'TownCoded · Island diary',
       games: 'TownCoded · Shrine games',
+      trial: 'TownCoded · Try it',
       notfound: 'TownCoded',
     };
     document.title = titles[route.page] ?? 'TownCoded';
   }, [route.page]);
+
+  // No chat, gifts or invitations here: the trial never asks the server for anything.
+  if (route.page === 'trial') {
+    return (
+      <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
+        <TrialPage />
+      </Suspense>
+    );
+  }
 
   if (route.page === 'world') {
     return (
