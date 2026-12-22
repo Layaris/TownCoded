@@ -2,10 +2,13 @@
 // background so `scripts/shop-thumbs.mjs` can save it as the static preview shown in the shop.
 import { StrictMode, Suspense, useEffect, useMemo, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Canvas, useLoader, useThree } from '@react-three/fiber';
+import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
-import { DEFAULT_LOOK, ITEM_BY_ID, type AgentView, type PlotView, type Shape } from '@towncoded/shared';
+import { DEFAULT_LOOK, ITEM_BY_ID, type AgentView, type MountKind, type MountStage, type PlotView, type Shape } from '@towncoded/shared';
+import { Mount, isMount, type MountHandle } from '../three/Mount';
+import { stillRide } from '../three/mountMotion';
+import { Egg } from '../three/Stable';
 import { Character } from '../three/Character';
 import { Plot } from '../three/Island';
 import { PreviewLighting } from '../three/PreviewLighting';
@@ -41,6 +44,16 @@ function Model({ url }: { url: string }) {
   return <primitive object={gltf.scene} />;
 }
 
+/** A mount standing still, half turned. */
+function Statue({ kind, stage }: { kind: string; stage: MountStage }) {
+  const mount = useRef<MountHandle>(null);
+  useFrame(({ camera }) => {
+    const ride = isMount(kind) && (kind === 'dragon_sky' || kind === 'koi_sky') ? { ...stillRide(), speed: 3, turn: 0.5, y: 1, air: true } : stillRide();
+    for (let i = 0; i < 40; i++) mount.current?.step(0.05, ride, camera.position);
+  });
+  return <group rotation={[0, -0.45, 0]}><Mount kind={kind} stage={stage} handle={mount} /></group>;
+}
+
 /** What the games on foot use and the shop does not sell: `?item=game:ghost`, `game:lantern`... */
 function gameModel(name: string) {
   return name === 'ghost' ? ghostModel() : name === 'crown' ? crownModel() : name === 'oni' ? oniModel() : name === 'hill' ? hillMesh(2.35, false) : name === 'snowhill' ? hillMesh(2.35, true) : shapeModel(name as Shape);
@@ -64,6 +77,10 @@ function Item() {
   }
   if (id === 'fan_tengu') return <Fan />;
   if (id === 'umbrella_paper') return <group rotation={[0.35, 0, -0.35]}><Umbrella /></group>;
+  // The stages and the eggs of the stable: `?item=koi_sky-cub`, `egg_koi_sky`.
+  const [kind, stage] = id.split('-');
+  if (isMount(kind)) return <Statue kind={kind} stage={(stage as MountStage) ?? 'adult'} />;
+  if (id.startsWith('egg_')) return <Egg kind={id.slice(4) as MountKind} warm={0} />;
   if (slot === 'mount') return <group rotation={[0, 0.9, 0]}><Cloud id={id} /></group>;
   if (slot === 'charm') return <Charm id={id} position={[0, 0, 0]} />;
   if (slot === 'shoes')
@@ -104,6 +121,19 @@ function homeBox(g: THREE.Object3D): THREE.Box3 {
   return box;
 }
 
+/** Only what is seen: the banner and the saddle are there, hidden. */
+function shownBox(g: THREE.Object3D): THREE.Box3 {
+  const box = new THREE.Box3();
+  g.updateWorldMatrix(true, true);
+  g.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isMesh || !m.visible || m.name === 'body_far') return;
+    m.computeBoundingBox?.();
+    if (m.boundingBox) box.union(m.boundingBox.clone().applyMatrix4(m.matrixWorld));
+  });
+  return box;
+}
+
 /** Wide furniture needs room for its front corners. A side view shows the uguisu’s long tail. */
 const itemFraming: Readonly<Record<string, { radius: number; direction?: [number, number, number] }>> = {
   ltd_kiri_seed_chest: { radius: 0.73 },
@@ -120,14 +150,14 @@ function Framing({ target }: { target: React.RefObject<THREE.Group | null> }) {
     window.fitThumb = () => {
       const g = target.current;
       if (!g) return;
-      const box = def?.slot === 'home' ? homeBox(g) : new THREE.Box3().setFromObject(g);
+      const box = def?.slot === 'home' ? homeBox(g) : isMount(id.split('-')[0]) ? shownBox(g) : new THREE.Box3().setFromObject(g);
       const size = box.getSize(new THREE.Vector3());
       const mid = box.getCenter(new THREE.Vector3());
       // Houses need room for the roof corners and the porch in the three-quarter view.
       const home = def?.slot === 'home';
       if (home) mid.y -= size.y * .04;
       const framing = itemFraming[id];
-      const radius = Math.max(size.x, size.y, size.z) * (framing?.radius ?? (home ? 0.8 : 0.62));
+      const radius = Math.max(size.x, size.y, size.z) * (framing?.radius ?? (home ? 0.8 : isMount(id.split('-')[0]) ? 0.47 : 0.62));
       const dist = radius / Math.sin(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360);
       const dir = new THREE.Vector3(...(framing?.direction ?? [0.55, 0.45, 1])).normalize();
       camera.position.copy(mid).addScaledVector(dir, dist);

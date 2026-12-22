@@ -14,6 +14,15 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   59 px shorter than the screen (WebKit): `html` gets the full height in `styles.css` and the color of the page. Not provable off a real iPhone.
   (3) `apps/web/src/push.ts`: `healPush()` checks the subscription once a day and makes it again when the phone dropped it; `POST
   /session/push/test` sends a real ping. The cap of five devices drops the least recently confirmed. (4) `IslandDragon` shrinks away near the camera.
+- **Mounts** (2026-12-22, owner's request). **Migration 68** (next free: 69): tables `mounts` (an egg while `egg` tasks are missing, hours grown,
+  what it wears), `rides` (the runs in the saddle of the day) and `owners.tack` (what the forge made). (1) `packages/shared/src/mounts.ts` (kinds, stages, tack) and `RULES.mounts`; prices in the
+  catalog (`slot: 'mount'`). The koi has `found`: only the source `live` of `findRoll()` (`game.ts`) gives it, and **nothing calls it yet**: the
+  fishing on foot must. (2) `engine/mounts.ts` (`EngineMounts`): eggs hatch with the tasks, one at a time; the mount in use grows with the
+  hours; `act stable` `view | make | wear`, humans only. (3) Web: `three/Mount.tsx`, `mountMotion.ts` (gaits, springs, flight: all in code, no clips),
+  `mountedPose.ts`, `flight.ts` (dragon and koi), `Stable.tsx`, `components/StablePanel.tsx` (`/me#stable`), `mountSfx.ts` (a voice each). In a duel and in
+  the games nobody rides; in the run in the saddle all go at `RULES.stroll.ridePace`. (4) A passenger is who sits on the shoulders of the rider
+  (`Pillion` in `three/together.ts`); the clan banner is hidden meanwhile. (5) Models sculpted in Python: `scripts/mounts/README.md`; films with
+  `film.mjs`. Never tried by real people: prices, hours and the ways each one moves are guesses. The voices were checked by their shape only, nobody has listened yet.
 - **Rings of land with a character** (2026-12-22, owner's request). **Migration 67** (next free: 68): `islands.ring_themes` (JSON, `null` for
   rings born before: they keep their look) and `ring_votes` (one row per human, removed when the ring is born). Residents vote bamboo, snow,
   volcano or sea for the next ring with `act ringTheme`, the AI too; most votes win, a tie goes to who got there first, no votes: fixed by island

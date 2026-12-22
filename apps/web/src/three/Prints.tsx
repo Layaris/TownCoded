@@ -12,7 +12,7 @@ export type PrintKind = 'snow' | 'petals' | 'flame' | 'fox' | 'tiger' | 'lion';
 export type FlakeKind = 'petal' | 'leaf' | 'spark' | 'fire' | 'foxfire' | 'puff' | 'twinkle' | 'frost';
 
 /** Cells of the atlas, four a row. */
-const CELL = { snow: 0, swirl: 1, scorch: 2, fox: 3, tiger: 4, lion: 5, petal: 6, leaf: 7, spark: 8, fire: 9, foxfire: 10, puff: 11, twinkle: 12, frost: 13 } as const;
+const CELL = { snow: 0, swirl: 1, scorch: 2, fox: 3, tiger: 4, lion: 5, petal: 6, leaf: 7, spark: 8, fire: 9, foxfire: 10, puff: 11, twinkle: 12, frost: 13, ice: 14 } as const;
 const COLS = 4, ROWS = 4, PIXELS = 128;
 const MAX = 360;
 
@@ -85,6 +85,19 @@ export function leavePrint(kind: PrintKind, x: number, y: number, z: number, yaw
     put(px, h, pz, yaw, 0.6, CELL.lion, 3, null);
     flakes('frost', 2, px, y + 0.1, pz, 0.14);
   }
+}
+
+/** The island under the feet, told by the scene: beyond it the paws of the snow lion make their own ice. */
+export const shore: { land: ((x: number, z: number) => boolean) | null } = { land: null };
+/** One paw of a mount, exactly where it comes down. At a walk only the print; on the run the sparks too. */
+export function pawPrint(kind: 'fox' | 'tiger' | 'lion', x: number, y: number, z: number, yaw: number, size: number, running: boolean) {
+  const h = y + 0.03 + (next % 5) * 0.0012;
+  if (kind === 'lion' && y < 0.1 && shore.land && !shore.land(x, z)) {
+    put(x, h - 0.05, z, Math.random() * 6.283, 1.7 * size, CELL.ice, 1.5, null);
+    flakes('frost', 2, x, y + 0.05, z, 0.5);
+  }
+  put(x, h, z, yaw, (kind === 'fox' ? 0.36 : 0.46) * size, CELL[kind], running ? 1.6 : 2.6, null);
+  if (running) flakes(kind === 'fox' ? 'foxfire' : kind === 'tiger' ? 'spark' : 'frost', 1, x, y + 0.1, z, 0.08, 0.7);
 }
 
 /** Shoes that leave a trail of their own. In the snow everybody leaves footprints. */
@@ -233,6 +246,27 @@ function atlas(): THREE.CanvasTexture {
       g.stroke();
     }
   });
+  cell(CELL.ice, () => {
+    // A plate of ice with six uneven sides, cracked in the middle.
+    const at = (i: number, r: number) => [Math.sin(i * 1.047 + 0.3) * r * (0.86 + 0.1 * Math.cos(i * 2.4)), Math.cos(i * 1.047 + 0.3) * r * (0.86 + 0.1 * Math.cos(i * 2.4))] as const;
+    for (const [r, fill] of [[1, 'rgba(255,255,255,0.95)'], [0.9, 'rgba(158,218,246,0.9)'], [0.66, 'rgba(206,240,255,0.75)']] as const) {
+      g.beginPath();
+      for (let i = 0; i < 6; i++) g[i ? 'lineTo' : 'moveTo'](...at(i, r));
+      g.closePath();
+      g.fillStyle = fill;
+      g.fill();
+    }
+    g.strokeStyle = 'rgba(255,255,255,0.95)';
+    g.lineWidth = 0.035;
+    for (let i = 0; i < 6; i += 1) {
+      const [x, y] = at(i, 0.86), [mx, my] = at(i + 0.4, 0.4);
+      g.beginPath();
+      g.moveTo(0.06, -0.04);
+      g.lineTo(mx, my);
+      g.lineTo(x, y);
+      g.stroke();
+    }
+  });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -278,8 +312,9 @@ const fragment = /* glsl */ `
   }`;
 
 /** `night`: snow and petals get darker, not quite as much as the ground. */
-export function Prints({ night, snowy, themes = [] }: { night: number; snowy: boolean; themes?: (RingTheme | null)[] }) {
+export function Prints({ night, snowy, land, themes = [] }: { night: number; snowy: boolean; land: (x: number, z: number) => boolean; themes?: (RingTheme | null)[] }) {
   white = snowy;
+  shore.land = land;
   whiteRings = themes.flatMap((theme, ring) => (theme === 'snow' ? [[islandReach(ring), islandReach(ring + 1)] as [number, number]] : []));
   const mesh = useMemo(() => {
     const quad = new THREE.PlaneGeometry(1, 1);

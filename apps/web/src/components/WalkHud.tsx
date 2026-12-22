@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MutableRefObject, type PointerEvent as Pointer, type ReactNode } from 'react';
-import { RULES, STROLL_MOVE, lapCourse, type IsleGameKind, type LapView, type WorldSnapshot } from '@towncoded/shared';
+import { RULES, STROLL_MOVE, isMountKind, lapCourse, type IsleGameKind, type LapView, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
 import { play } from '../sfx';
@@ -152,6 +152,8 @@ const PATHS = {
   low: 'M12 4v11M6.5 10 12 15.5 17.5 10M6 20h12',
   toss: 'M14.5 9.5a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM16 14.5l4.5 4M12.5 17l3 3.5M18 10.5l3 1',
   gest: 'M8 12.5V7.2a1.4 1.4 0 0 1 2.8 0V11m0-.5V5.4a1.4 1.4 0 0 1 2.8 0V11m0-3.8a1.4 1.4 0 0 1 2.8 0v6.3a6.2 6.2 0 0 1-6.2 6.5c-2.4 0-3.8-1.3-4.9-3.5l-1.7-3.3c-.6-1.3 1-2.2 1.9-1.1L8 14.5',
+  // A paw: the mount comes when it is called.
+  mount: 'M12 11.5c-2.9 0-5.2 2.6-5.2 5.1 0 1.7 1.2 2.7 2.7 2.7.9 0 1.6-.4 2.5-.4s1.6.4 2.5.4c1.5 0 2.7-1 2.7-2.7 0-2.5-2.3-5.1-5.2-5.1ZM5.2 9.2v1.6M9.4 5.4v2M14.6 5.4v2M18.8 9.2v1.6',
   cloud: 'M7 18.5h10a3.8 3.8 0 0 0 .6-7.5A5.6 5.6 0 0 0 7 9.7a4.4 4.4 0 0 0 0 8.8Z',
 };
 const Sign = ({ of }: { of: keyof typeof PATHS }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[of]} /></svg>;
@@ -200,6 +202,12 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const [tip, setTip] = useState(false);
   const mount = world.agents.find((a) => a.handle === handle)?.mount;
   const [cloud, setCloud] = useState(false);
+  const steed = isMountKind(mount) ? mount : null;
+  const flies = !!steed && !!RULES.mounts.skill[steed]?.high;
+  /** How to fly, said the first time. */
+  const [flyTip, setFlyTip] = useState(false);
+  /** The run in the saddle has its own board. */
+  const mounted = useRef(false);
   const lowRef = useRef(low);
   lowRef.current = low;
   const root = useRef<HTMLDivElement>(null);
@@ -244,21 +252,23 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     void (filled.current ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => {});
   };
 
-  const begin = async () => {
+  const begin = async (ride = cloud && !!steed) => {
+    mounted.current = ride;
+    if (ride) setCloud(true);
     setPhase('loading');
     setError('');
     setResult(null);
     try {
       const view: LapView = demo
         ? { day: 'demo', island: world.island.id, board: [], me: null, ghosts: [] }
-        : await api.post<LapView>('/session/act', { action: 'lap', handle, step: 'view' });
+        : await api.post<LapView>('/session/act', { action: 'lap', handle, step: 'view', ride });
       if (!live.current) return;
       setBoard(view);
       day.current = view.day;
       const gates = lapCourse(view.day, view.island);
       const s = steering.current;
       s.warp = startOf(gates, solidsOf(world));
-      s.run = { gates, ghosts: view.ghosts, start: performance.now() + COUNTDOWN_MS, next: 0, trace: [] };
+      s.run = { gates, ghosts: view.ghosts, start: performance.now() + COUNTDOWN_MS, next: 0, trace: [], ride };
       onRound();
       setPhase('run');
       root.current?.focus({ preventScroll: true });
@@ -284,7 +294,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     }
     setPhase('saving');
     api
-      .post<LapView & { best: boolean }>('/session/act', { action: 'lap', handle, step: 'finish', day: day.current, ms: finished.ms, trace: finished.trace })
+      .post<LapView & { best: boolean }>('/session/act', { action: 'lap', handle, step: 'finish', day: day.current, ms: finished.ms, trace: finished.trace, ride: mounted.current })
       .then((r) => {
         if (!live.current) return;
         setBoard(r);
@@ -517,6 +527,18 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   useEffect(() => {
     steering.current.cloud = cloud && !!mount;
   }, [cloud, mount, steering]);
+  useEffect(() => {
+    if (!cloud || !flies || phase !== 'free') return setFlyTip(false);
+    try {
+      if (localStorage.getItem('tc_fly_tip')) return;
+      localStorage.setItem('tc_fly_tip', '1');
+    } catch {
+      return;
+    }
+    setFlyTip(true);
+    const id = setTimeout(() => setFlyTip(false), 7000);
+    return () => clearTimeout(id);
+  }, [cloud, flies, phase]);
 
   // A tap on a place does what its button does.
   useEffect(() => {
@@ -613,7 +635,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           }}>↓ {t.sky.down}</button>
         ) : dueling || gaming || indoors ? <span /> : (
           <span>
-            {!touring && <button className="walk-gold" disabled={phase === 'loading' || phase === 'saving'} onClick={() => void begin()}>🏮 <i className="walk-long">{w.race}</i><i className="walk-short">{w.raceShort}</i></button>}
+            {!touring && <button className="walk-gold" disabled={phase === 'loading' || phase === 'saving'} onClick={() => void begin()}>🏮 <i className="walk-long">{cloud && steed ? w.raceRide : w.race}</i><i className="walk-short">{cloud && steed ? w.raceRideShort : w.raceShort}</i></button>}
             {tools.guide && phase === 'free' && (
               <button aria-pressed={touring} onClick={() => {
                 setHint(false);
@@ -652,10 +674,11 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           <h2>{result ? clock(result.ms) : '…'}</h2>
           {result && !error && <p>{board?.board[0]?.handle === handle && result.best ? w.first : demo ? t.trial.lap : result.best ? w.best : w.again}</p>}
           {error && <p role="alert">{error}</p>}
+          {mounted.current && <small>{w.raceRide}</small>}
           <Board view={board} handle={handle} />
           {phase === 'done' && (
             <div className="row">
-              <button className="walk-gold" onClick={() => void begin()}>{w.retry}</button>
+              <button className="walk-gold" onClick={() => void begin(mounted.current)}>{w.retry}</button>
               <button onClick={stop}>{w.stroll}</button>
             </div>
           )}
@@ -682,11 +705,12 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       {rival && <button className="fight-near" onClick={() => void challenge.ask(rival.handle)}>⚔️ {t.fight.ask(rival.name)}<kbd>R</kbd></button>}
       {phase === 'free' && error && <p className="walk-hint" role="alert">{error}</p>}
       {phase === 'free' && !error && tip && !door && !dueling && <p className="walk-hint" role="status">{canFill() && 'keyboard' in navigator ? w.ctrlFull : w.ctrl}</p>}
+      {flyTip && !door && !hint && <p className="walk-hint" role="status">{w.flyHint}</p>}
       {pad.hello && !hint && !dueling && <p className="walk-hint" role="status">🎮 {w.padHello}</p>}
       {hint && !combat && (
         <section className="walk-sheet" role="status">
           <dl className="walk-keys">
-            {(pad.on ? [...w.pad, ...(mount ? [w.padCloud] : [])] : [...w.keys, ...(mount ? [w.keyCloud] : [])]).map(([key, what]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{what}</dd></div>)}
+            {(pad.on ? [...w.pad, ...(mount ? [steed ? w.padMount : w.padCloud] : [])] : [...w.keys, ...(mount ? [steed ? w.keyMount : w.keyCloud] : []), ...(flies ? [w.keyFly] : [])]).map(([key, what]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{what}</dd></div>)}
           </dl>
           <span className="walk-touch">{w.touch}</span>
         </section>
@@ -699,7 +723,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         <button className="walk-door walk-gold" onClick={() => enter(door)}>
           {door.kind === 'home'
             ? door.handle === handle ? w.home : w.visit(world.agents.find((a) => a.handle === door.handle)?.name ?? '')
-            : door.kind === 'fish' ? w.fish : door.kind === 'garden' ? w.garden : door.kind === 'omikuji' ? t.helper.omikuji : door.kind === 'sit' ? t.company.sit[door.seats?.[0]?.pose ?? 'seat'] : door.use ? t.company.use[door.use.what] : w.games}
+            : door.kind === 'fish' ? w.fish : door.kind === 'garden' ? w.garden : door.kind === 'stable' ? t.stable.door : door.kind === 'omikuji' ? t.helper.omikuji : door.kind === 'sit' ? t.company.sit[door.seats?.[0]?.pose ?? 'seat'] : door.use ? t.company.use[door.use.what] : w.games}
           <kbd>E</kbd>
         </button>
       )}
@@ -732,12 +756,12 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         </button>
       )}
       {mount && phase !== 'run' && !gaming && !indoors && (
-        <button className="walk-cloud" aria-label={w.cloud} title={w.cloud} aria-pressed={cloud} onClick={() => {
+        <button className="walk-cloud" aria-label={steed ? w.mount : w.cloud} title={steed ? w.mount : w.cloud} aria-pressed={cloud} onClick={() => {
           setCloud((v) => !v);
           root.current?.focus({ preventScroll: true });
         }}>
-          <Sign of="cloud" />
-          <small>{w.labels.cloud}</small>
+          <Sign of={steed ? 'mount' : 'cloud'} />
+          <small>{steed ? w.labels.mount : w.labels.cloud}</small>
         </button>
       )}
       {phase !== 'run' && (

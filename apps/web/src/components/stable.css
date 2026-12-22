@@ -1,0 +1,14 @@
+.stable-panel { gap:14px; }
+.stable-panel p, .stable-panel h3 { margin:0; }
+.stable-album { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
+.stable-card { display:flex; flex-direction:column; align-items:center; gap:5px; padding:10px; text-align:center; min-width:0; }
+.stable-card img { width:100%; height:auto; aspect-ratio:1; object-fit:contain; }
+.stable-card[data-used] { outline:2px solid #e2a53c; outline-offset:-2px; }
+/* Not met yet: only its shape. */
+.stable-card[data-missing] img { filter:brightness(0); opacity:.24; }
+.stable-card progress { width:100%; height:7px; accent-color:#d9862e; }
+.stable-card .btn { margin-top:auto; min-height:36px; }
+.stable-tack { margin:0; padding:0; list-style:none; display:grid; gap:6px; }
+.stable-tack li { display:flex; align-items:center; gap:10px; min-height:40px; }
+.stable-tack li > span { flex:1; min-width:0; }
+.stable-tack li > i { flex:none; width:30px; height:30px; border-radius:9px; display:grid; place-items:center; font-style:normal; background:#0001; }

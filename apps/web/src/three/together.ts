@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
+import type * as THREE from 'three';
 import { POSE_SECONDS, type SpiritPose, type TogetherMessage, type Usable } from '@towncoded/shared';
 import { sayWord, steered } from './fights';
+import type { Ride } from './mountMotion';
 
 /**
  * Gestures, seats, decorations played and rides on the shoulders, as this page knows them. Outside React like the
@@ -17,8 +19,17 @@ export interface Held {
 const poses = new Map<string, Held>();
 /** Who sits on whose shoulders: rider to carrier. */
 const rides = new Map<string, string>();
+/** The place behind on a mount: where the feet of the second rider would be, how the saddle leans, how far the first one has got on. */
+export interface Pillion {
+  x: number;
+  y: number;
+  z: number;
+  lean: THREE.Quaternion;
+  ride: Ride;
+  up: number;
+}
 /** Where those who carry are drawn: the rider is drawn from there. */
-const drawn = new Map<string, { x: number; y: number; z: number; yaw: number }>();
+const drawn = new Map<string, { x: number; y: number; z: number; yaw: number; pillion: Pillion | null }>();
 
 let version = 0;
 const watchers = new Set<() => void>();
@@ -68,7 +79,7 @@ export function carriedBy(handle: string): string | null {
   for (const [who, by] of rides) if (by === handle) return who;
   return null;
 }
-export const noteDrawn = (handle: string, x: number, y: number, z: number, yaw: number) => void drawn.set(handle, { x, y, z, yaw });
+export const noteDrawn = (handle: string, x: number, y: number, z: number, yaw: number, pillion: Pillion | null = null) => void drawn.set(handle, { x, y, z, yaw, pillion });
 export const drawnAt = (handle: string) => drawn.get(handle) ?? null;
 
 /** The move of the body for each decoration. */

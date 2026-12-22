@@ -371,6 +371,23 @@ describe('worker basics', () => {
     expect([old.status, ((await old.json()) as { error: string }).error]).toEqual([409, 'climb_week']);
   });
 
+  it('the stable: a human opens it, nothing can be made or worn without a mount, agents stay out', async () => {
+    const a = await registerAndClaim('Player Rider');
+    const act = (body: object, origin = BASE) =>
+      req('/api/v1/session/act', { method: 'POST', json: { action: 'stable', handle: a.handle, ...body }, headers: { origin, cookie: a.session } });
+    const why = async (res: Response) => [res.status, ((await res.json()) as { error: string }).error];
+    const agent = await req('/api/v1/act', { method: 'POST', json: { action: 'stable', step: 'view' }, headers: { authorization: `Bearer ${a.token}` } });
+    expect(await why(agent)).toEqual([403, 'humans_only']);
+    expect((await act({ step: 'view' }, 'https://evil.example')).status).toBe(403);
+    expect(await (await act({ step: 'view' })).json()).toMatchObject({ mounts: [] });
+    expect((await act({ step: 'make', tack: 'saddle_crimson' })).status).toBeGreaterThanOrEqual(400);
+    expect((await act({ step: 'make', tack: 'nothing_like_this' })).status).toBeGreaterThanOrEqual(400);
+    expect((await act({ step: 'wear', kind: 'dragon_sky', tack: 'saddle_crimson', on: true })).status).toBeGreaterThanOrEqual(400);
+    // A mount is worn from the wardrobe, and only by who has it.
+    const wear = await req('/api/v1/session/wear', { method: 'POST', json: { handle: a.handle, slot: 'mount', item: 'dragon_sky' }, headers: { origin: BASE, cookie: a.session } });
+    expect(wear.status).toBeGreaterThanOrEqual(400);
+  });
+
   it('company on foot: gestures, high fives, a ride on the shoulders, a friend who hears about it', async () => {
     const [a, b] = await registerNeighbours('Walker One', 'Walker Two');
     const open = async (path: string, headers: Record<string, string> = {}) => {

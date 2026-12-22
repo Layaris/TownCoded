@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { AgentView, Look } from '@towncoded/shared';
 import { useTheme } from '../theme';
 import { Character } from './Character';
+import { isMount } from './Mount';
 import { detailedGraphics } from './graphics';
 import { AuraPreviewPedestal } from './AuraPreviewPedestal';
 import { LacquerPlinth } from './LacquerPlinth';
@@ -76,7 +77,8 @@ export function AvatarStage({ tailor, stitch, look, outfit = null, head = null, 
             <>
               {tailor && <AtelierCloth night={night} stitch={stitch}/>}
               <PreviewLighting shadows night={framedEffect && night} />
-              <group position={[0, -.75, 0]}>
+              {/* In the saddle it is taller and longer: smaller, so the head stays in the picture. */}
+              <group position={[0, -.75, 0]} scale={!fitting && isMount(mount) ? .8 : 1}>
                 <Character agent={agent} target={portraitCenter} showLabel={false} now={0} preview drive={fitting && drive} />
                 {effectStudio ? <AuraPreviewPedestal night={night} /> : <LacquerPlinth />}
               </group>

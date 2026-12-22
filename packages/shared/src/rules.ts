@@ -16,14 +16,39 @@ export const RULES = {
     /** Shoes and charms: share added to the speed and to the height of a jump. In the lantern run everyone is equal. */
     gear: { waraji_wind: { speed: 0.15 }, geta_thunder: { speed: 0.3 }, charm_crane: { jump: 0.4 }, charm_tengu: { jump: 1 },
       // air: height of a second jump, as a share of the first; glide: fastest fall (tiles a second) while the jump key is held.
-      fan_tengu: { air: 0.8 }, umbrella_paper: { glide: 1.7 }, cloud_nimbus: { speed: 0.5 } } as Record<string, { speed?: number; jump?: number; air?: number; glide?: number }>,
-    /** How far past the shore the flying cloud can go, in tiles. */
+      fan_tengu: { air: 0.8 }, umbrella_paper: { glide: 1.7 }, cloud_nimbus: { speed: 0.5 },
+      fox_celestial: { speed: 0.6 }, lion_snow: { speed: 0.5 }, tiger_royal: { speed: 0.6 }, dragon_sky: { speed: 0.75 }, koi_sky: { speed: 0.55 } } as Record<string, { speed?: number; jump?: number; air?: number; glide?: number }>,
+    /** How far past the shore the flying cloud can go, in tiles. The dragon and the koi have their own (RULES.mounts.skill). */
     cloudReach: 7,
+    /** The lantern run in the saddle: every mount runs at the same pace. */
+    ridePace: 1.45,
     /** Never sold, like the amulet: per long session, cast and harvest (luckier moments and perks count). */
     findChance: {
-      charm_tengu: { work: 0.001, fish: 0.002, garden: 0.003 },
-      cloud_nimbus: { work: 0.0003, fish: 0.0006, garden: 0.0009 },
+      charm_tengu: { work: 0.001, fish: 0.002, garden: 0.003, live: 0 },
+      cloud_nimbus: { work: 0.0003, fish: 0.0006, garden: 0.0009, live: 0 },
+      // The egg of the flying koi: only from the fishing on foot.
+      koi_sky: { work: 0, fish: 0, garden: 0, live: 0.01 },
     },
+  },
+  /**
+   * Mounts: an egg hatches after this many tasks of the spirit (one egg at a time), then the mount in use grows with the
+   * hours really worked: first value adult, second its last look.
+   */
+  mounts: {
+    eggTasks: { fox_celestial: 20, lion_snow: 25, tiger_royal: 30, dragon_sky: 50, koi_sky: 20 } as Record<string, number>,
+    growHours: [12, 80],
+    /**
+     * What each can do. dashes: slides in a row before waiting; leap: height of the jump, as a share added; ice: seconds it
+     * can run past the shore on its own ice; reach and high: how far past the shore and how high it flies; rise: tiles a
+     * second going up while jump is held; falls: it climbs the great waterfall.
+     */
+    skill: {
+      fox_celestial: { dashes: 2 },
+      lion_snow: { ice: 1.6 },
+      tiger_royal: { leap: 1.4 },
+      dragon_sky: { reach: 16, high: 7, rise: 4.2 },
+      koi_sky: { reach: 9, high: 2.2, rise: 3, falls: true },
+    } as Record<string, { dashes?: number; ice?: number; leap?: number; reach?: number; high?: number; rise?: number; falls?: boolean }>,
   },
   /**
    * The sky over the island, for who walks: mushrooms that throw up, winds that carry around, and the sky course, a new

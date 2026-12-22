@@ -240,6 +240,10 @@ export abstract class EngineGuide extends EnginePath {
         return state.tried?.walk && !this.everClimbed(a.id) ? {} : null;
       case 'gestures':
         return state.tried?.walk && !state.tried.gest ? {} : null;
+      case 'mount':
+        return this.mountTip(a, 'mount') ? {} : null;
+      case 'saddle':
+        return this.mountTip(a, 'saddle') ? {} : null;
       case 'clan':
         return a.clan_id == null && this.get(`SELECT 1 FROM clans LIMIT 1`) ? {} : null;
       case 'wishlist':
