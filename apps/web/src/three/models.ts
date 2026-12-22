@@ -1041,7 +1041,7 @@ export function tombParts(color: string): Part[] {
     B(0, 0, 0, 9, 1.4, 7, '#7c808a'),
     B(0, 1.4, -0.6, 7, 1.4, 5, stone),
     B(0, 2.8, -1, 4.6, 7.4, 2.8, light),
-    B(0, 10.2, -1, 5, 0.8, 3.2, shade(color, -0.15)),
+    B(0, 10.2, -1, 5, 0.8, 3.2, shade(color, 0.85)),
     B(0, 2.8, 1.6, 2.2, 0.8, 1.2, '#5b5f69'),
     B(-0.5, 3.6, 1.6, 0.2, 1.8, 0.2, '#e8c07a'),
     B(0.5, 3.6, 1.6, 0.2, 1.4, 0.2, '#e8c07a'),
@@ -1088,7 +1088,7 @@ export function gardenParts(stage: number): Part[] {
 
 /** A clan banner on a pole (winners of last week's clan war). */
 export function bannerParts(color: string): Part[] {
-  return [B(0, 0, 0, 0.6, 18, 0.6, '#8a6a4a'), B(2.6, 11, 0, 4.6, 6, 0.3, color), B(2.6, 10.4, 0, 4.6, 0.6, 0.4, shade(color, -0.3)), B(0, 18, 0, 1.2, 1.2, 1.2, '#ffd166')];
+  return [B(0, 0, 0, 0.6, 18, 0.6, '#8a6a4a'), B(2.6, 11, 0, 4.6, 6, 0.3, color), B(2.6, 10.4, 0, 4.6, 0.6, 0.4, shade(color, 0.7)), B(0, 18, 0, 1.2, 1.2, 1.2, '#ffd166')];
 }
 
 /** Event props: a night-market stall and the travelling spirit with its pack. */

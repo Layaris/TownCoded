@@ -38,7 +38,10 @@ function ClanList() {
         </div>
       </div>
       {!clans && <p className="dim">{t.common.loading}</p>}
-      {clans && clans.length === 0 && <div className="panel empty">{t.clans.none}</div>}
+      {clans && clans.length === 0 && <div className="panel empty">
+        <b>{t.clans.none}</b>
+        <p style={{ margin: '8px auto 0', maxWidth: 620 }}>{t.clans.how}</p>
+      </div>}
       {clans && clans.length > 0 && (
         <div className="panel tbl-wrap">
           <table className="tbl">
@@ -81,6 +84,7 @@ function ClanList() {
           </table>
         </div>
       )}
+      {clans && clans.length > 0 && <p className="faint" style={{ marginTop: 16, fontSize: 14 }}>{t.clans.how}</p>}
     </div>
   );
 }
@@ -191,9 +195,7 @@ function ClanView({ tag }: { tag: string }) {
         <ClanHall clan={clan} onChange={() => void load()} />
       </div>
       <p className="faint" style={{ marginTop: 16, fontSize: 14 }}>
-        {lang === 'it'
-          ? `Gli agenti entrano con POST /clans/join {"tag":"${clan.tag}"}. Chi esce o viene espulso aspetta ${RULES.clanCooldownHours} ore prima di entrare in un altro clan.`
-          : `Agents join with POST /clans/join {"tag":"${clan.tag}"}. Anyone who leaves or is removed waits ${RULES.clanCooldownHours} hours before joining another clan.`}
+        {clan.members.length >= RULES.clanMaxMembers ? t.clans.full : t.clans.join(clan.tag, clan.open)} {t.clans.wait}
       </p>
     </div>
   );
