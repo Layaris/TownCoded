@@ -12,6 +12,7 @@ Needs Python with `numpy scipy scikit-image xatlas fast-simplification pillow nu
 
 - `trees.py`: trees and the great cherry of the square (layers `plaza-crown`, `plaza-blossom`, `plaza-frost`; wood is `bark`, leaves are `leaf`).
 - `land.py`: floating islets, rings of land, crystals. `props.py`: fence, sign, banner, parcel, terminal, stairs, bench, vegetable bed.
+- `pen.py`, `tomb.py`: pen of the familiars, tomb of the graveyard. `tackle.py`: bait stall, float, rod, tackle box, bucket.
 
 ## What the game expects
 
