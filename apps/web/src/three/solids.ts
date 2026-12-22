@@ -1,5 +1,5 @@
 import { RULES, type WorldSnapshot } from '@towncoded/shared';
-import { BENCHES, LANTERN_POSTS, plotToWorld } from './layout';
+import { BENCHES, LANTERN_POSTS, PLAZA_LIGHTS, plotToWorld } from './layout';
 import { DECOR_SPOTS } from './models';
 
 /** How wide a walking spirit is, from its middle. */
@@ -74,6 +74,7 @@ export function thingsOf(world: WorldSnapshot): Solid[] {
   const box = (x: number, z: number, hx: number, hz: number, ry: number, h: number) => out.push({ x, z, r: Math.hypot(hx, hz), h, box: boxOf(hx, hz, ry), soft: true });
   const round = (x: number, z: number, r: number, h: number) => out.push({ x, z, r, h, soft: true });
   if (world.island.fair) for (const b of BENCHES) box(b.x, b.z, 0.62, 0.2, b.ry, 0.85);
+  for (const p of PLAZA_LIGHTS) round(p.x, p.z, 0.2, 0.75);
   if (world.island.completed.includes('paper_lanterns')) for (const p of LANTERN_POSTS) round(p.x, p.z, 0.13, 1.35);
   for (const p of world.plots) {
     const front = plotToWorld(p.slot, 0, 1), middle = plotToWorld(p.slot, 0, 0);
