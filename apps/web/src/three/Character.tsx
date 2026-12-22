@@ -19,7 +19,7 @@ import { acts, clock as fightClock, inTheWay, seats, useStyle } from './fights';
 import { fightPose, holdReady, memory } from './fightPose';
 import { Weapon } from './Weapons';
 import { rise, shapeOf, useRole } from './playground';
-import { Disguise, HeadSign } from './PlaygroundFx';
+import { BombSign, Disguise, HeadSign } from './PlaygroundFx';
 import { hatModel, isleMaterial } from './isleShapes';
 import { carriedBy, carrierOf, drawnAt, noteDrawn, poseOf } from './together';
 import { SHOULDERS, carryPose, ridePose, togetherPose } from './togetherPose';
@@ -410,6 +410,15 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         legL.current.rotation.x = .2 + Math.sin(t * 5) * .12;
         legR.current.rotation.x = .2 - Math.sin(t * 5) * .12;
       }
+      if (walk.hook) {
+        // Hanging from the rope: one arm up to it, the body stretched behind.
+        b.rotation.x = .5;
+        armR.current.rotation.x = -3.3;
+        armL.current.rotation.x = -.7;
+        armL.current.rotation.z = -.5;
+        legL.current.rotation.x = .35 + Math.sin(t * 9) * .1;
+        legR.current.rotation.x = .6 - Math.sin(t * 9) * .1;
+      }
       if (walk.glide) {
         b.rotation.z = Math.sin(t * 2.4) * .07;
         armL.current.rotation.x = -.5;
@@ -576,6 +585,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
             <OfudaRig expression={pose && pose !== 'idle' ? pose : sleeping ? 'sleep' : emote} walking={walking} agent={agent} armL={armL} armR={armR} legL={legL} legR={legR} style={style} holdL={holdL} holdR={holdR} castShadow={!contactShadow} />
           </SoftGraphic>
         ) : legacyRig}
+        {role === 'bomb' && <BombSign y={1.95 + tall} />}
         {sign && !sleeping && <HeadSign key={sign} kind={sign} y={(sign === 'oni' ? 2.32 : 1.93) + tall} />}
         {!isArmed && <Gadget id={agent.gadget} open={umbrella} closed={furled} preview={preview && !drive} />}
       </group>

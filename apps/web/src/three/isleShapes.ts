@@ -213,6 +213,28 @@ const shapes: Record<Shape, () => Bit[]> = {
 
 export const gold = '#ffd15c', deep = '#d99a2b', red = '#d8453b';
 
+/** A firework shell in striped paper, with a rope around it and a fuse on top. Its middle is at y = 0. */
+const bombBits = (): Bit[] => [
+  { g: ball(0.36, 30, 22), c: '#e9564a', low: '#a82638', glow: 0.12 },
+  ...[0, 1, 2, 3, 4, 5].map((i): Bit => ({ g: new THREE.SphereGeometry(0.364, 6, 20, (i * TAU) / 6, TAU / 14), c: '#fff1cf', low: '#e9cf9c', glow: 0.12 })),
+  { g: ring(0.37, 0.026, TAU, 34), c: '#ffd782', low: '#c79243', glow: 0.1, turn: [PI / 2, 0, 0] },
+  { g: ring(0.37, 0.026, TAU, 34), c: '#ffd782', low: '#c79243', glow: 0.1 },
+  { g: turned([[0.15, 0.32], [0.16, 0.37], [0.1, 0.42], [0, 0.43]], 18), c: gold, low: deep, glow: 0.2 },
+  { g: pipe([[0, 0.42, 0], [0.02, 0.5, 0], [0.1, 0.56, 0.01], [0.17, 0.62, 0]], 0.028, 7), c: '#f3e3bd', low: '#b99a62' },
+  // The seal of the maker, on both sides.
+  ...[-1, 1].flatMap((s): Bit[] => [
+    { g: rod(0.15, 0.15, 0.03, 26), c: '#fff8e6', glow: 0.2, at: [0, 0.02, s * 0.352], turn: [PI / 2, 0, 0] },
+    ...Array.from({ length: 8 }, (_, i): Bit => ({ g: box(0.022, 0.072, 0.02, 0.006), c: red, glow: 0.2, at: [Math.sin((i * TAU) / 8) * 0.085, 0.02 + Math.cos((i * TAU) / 8) * 0.085, s * 0.37], turn: [0, 0, (-i * TAU) / 8] })),
+    { g: rod(0.028, 0.028, 0.03, 12), c: red, glow: 0.2, at: [0, 0.02, s * 0.366], turn: [PI / 2, 0, 0] },
+  ]),
+];
+/** The iron claw of the grappling hook: three teeth, the rope comes from below. */
+const clawBits = (): Bit[] => [
+  { g: rod(0.035, 0.05, 0.2, 10), c: '#59616b', low: '#363c45', at: [0, -0.06, 0] },
+  { g: ring(0.055, 0.018), c: '#aab3bd', low: '#6d7680', at: [0, -0.2, 0] },
+  { g: ball(0.062, 12, 9), c: '#d8453b', low: '#97322f', at: [0, 0.05, 0] },
+  ...[0, 1, 2].map((i): Bit => ({ g: pipe([[0, 0.03, 0], [0.09, 0.15, 0], [0.21, 0.12, 0], [0.25, -0.02, 0]], 0.026, 7), c: '#c3ccd5', low: '#77808b', turn: [0, (i * TAU) / 3, 0] })),
+];
 const kingFlag = (y: number, tall = 1.9): Bit[] => [
   { g: rod(0.035, 0.045, tall, 10), c: '#8b5a3c', low: '#6f452e', at: [0, y + tall / 2, 0] },
   { g: ball(0.075, 12, 9), c: gold, glow: 0.25, at: [0, y + tall + 0.04, 0] },
@@ -570,6 +592,8 @@ export const shapeBits = (shape: Shape) => shapes[shape]();
 export const shapeModel = (shape: Shape) => keep(`shape:${shape}`, shapes[shape]);
 export const hillMesh = (r: number, snowy: boolean) => keep(`hill:${r}:${snowy}`, () => hillModel(r, snowy));
 export const ghostModel = () => keep('ghost', ghostBits);
+export const bombModel = () => keep('bomb', bombBits);
+export const clawModel = () => keep('claw', clawBits);
 export const oniModel = () => keep('oni', oniMask);
 export const crownModel = () => keep('crown', crownBits);
 export const hatModel = (id: string | null | undefined) => {

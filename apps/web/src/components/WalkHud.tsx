@@ -72,7 +72,7 @@ function useBroadcast(handle: string, off: boolean) {
       const w = walkers.get(handle);
       if (!w || ws?.readyState !== WebSocket.OPEN) return;
       const now = Date.now();
-      const text = JSON.stringify([...[w.x, w.z, Math.max(w.y, -20), w.yaw].map((n) => Math.round(n * 100)), ...(w.wind ? [STROLL_MOVE.wind] : w.cloud ? [STROLL_MOVE.cloud] : w.flap ? [STROLL_MOVE.flap] : w.glide ? [STROLL_MOVE.glide] : w.slide ? [STROLL_MOVE.slide] : w.crouch ? [STROLL_MOVE.crouch] : [])]);
+      const text = JSON.stringify([...[w.x, w.z, Math.max(w.y, -20), w.yaw].map((n) => Math.round(n * 100)), ...(w.hook ? [STROLL_MOVE.hook] : w.wind ? [STROLL_MOVE.wind] : w.cloud ? [STROLL_MOVE.cloud] : w.flap ? [STROLL_MOVE.flap] : w.glide ? [STROLL_MOVE.glide] : w.slide ? [STROLL_MOVE.slide] : w.crouch ? [STROLL_MOVE.crouch] : [])]);
       if (text === last && !greeted() && now - sent < (swift ? FIGHT_STAND_MS : STAND_MS)) return;
       // Still sitting or dancing: said again for whoever has just arrived.
       const pose = text === last ? heldPose(handle) : null;
@@ -153,6 +153,7 @@ const PATHS = {
   toss: 'M14.5 9.5a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM16 14.5l4.5 4M12.5 17l3 3.5M18 10.5l3 1',
   gest: 'M8 12.5V7.2a1.4 1.4 0 0 1 2.8 0V11m0-.5V5.4a1.4 1.4 0 0 1 2.8 0V11m0-3.8a1.4 1.4 0 0 1 2.8 0v6.3a6.2 6.2 0 0 1-6.2 6.5c-2.4 0-3.8-1.3-4.9-3.5l-1.7-3.3c-.6-1.3 1-2.2 1.9-1.1L8 14.5',
   // A paw: the mount comes when it is called.
+  hook: 'M12 3v9M12 12v4.5a4 4 0 0 1-8 0M12 16.5a4 4 0 0 0 8 0M4 16.5l-1.6 1.8M4 16.5l2.2 1.2M20 16.5l1.6 1.8M20 16.5l-2.2 1.2M9.6 3h4.8',
   mount: 'M12 11.5c-2.9 0-5.2 2.6-5.2 5.1 0 1.7 1.2 2.7 2.7 2.7.9 0 1.6-.4 2.5-.4s1.6.4 2.5.4c1.5 0 2.7-1 2.7-2.7 0-2.5-2.3-5.1-5.2-5.1ZM5.2 9.2v1.6M9.4 5.4v2M14.6 5.4v2M18.8 9.2v1.6',
   cloud: 'M7 18.5h10a3.8 3.8 0 0 0 .6-7.5A5.6 5.6 0 0 0 7 9.7a4.4 4.4 0 0 0 0 8.8Z',
 };
@@ -196,6 +197,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   /** Counts the slides: each one restarts the wait drawn on the button. */
   const [slides, setSlides] = useState(0);
   const [tosses, setTosses] = useState(0);
+  /** Something in sight can be hooked. */
+  const [hold, setHold] = useState(false);
   /** C (or Ctrl in full screen) is down: the button lights up. */
   const [keyLow, setKeyLow] = useState(false);
   const [full, setFull] = useState(() => !!document.fullscreenElement);
@@ -448,6 +451,10 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         if (!e.repeat && !demo && !now.indoors) toss();
         return;
       }
+      if (e.code === 'KeyX') {
+        if (!e.repeat) steering.current.hook = true;
+        return;
+      }
       if (e.code === 'KeyR' && now.rival && !e.repeat) return void now.ask(now.rival.handle);
       if (e.code === 'KeyE' && !e.repeat && tourKey.current) return tourKey.current();
       if (e.code === 'KeyE' && now.door && !e.repeat) return now.onDoor(now.door);
@@ -522,6 +529,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       if (!demo) tried('slide', tools.act);
     };
     steering.current.onToss = () => setTosses((n) => n + 1);
+    steering.current.onHold = setHold;
   }, [low, steering]);
 
   useEffect(() => {
@@ -753,6 +761,17 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           {tosses > 0 && <i key={tosses} style={{ animationDuration: `${RULES.isle.toss.restMs}ms` }} />}
           <Sign of="toss" />
           <small>{w.labels.toss}</small>
+        </button>
+      )}
+      {hold && !indoors && (
+        <button className="walk-hook" aria-label={w.hook} title={w.hook} onPointerDown={(e) => {
+          e.preventDefault();
+          steering.current.hook = true;
+        }} onClick={(e) => {
+          if (e.detail === 0) steering.current.hook = true;
+        }}>
+          <Sign of="hook" />
+          <small>{w.labels.hook}</small>
         </button>
       )}
       {mount && phase !== 'run' && !gaming && !indoors && (

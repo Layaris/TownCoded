@@ -4,14 +4,14 @@ import { RULES } from './rules.js';
 import { STROLL_MOVE, type StrollStep } from './stroll.js';
 
 /**
- * The games played on foot by everyone on an island: tag, hide and seek, king of the hill and the ghost. As in a duel
+ * The games played on foot by everyone on an island: tag, hide and seek, king of the hill, the firework bomb and the ghost. As in a duel
  * the pages steer and send positions; this machine, on the server, decides who was touched, found, pushed or caught and
  * who won. It knows nothing of sockets, tokens or clocks. Two players are enough for all of them; the ghost needs one.
  */
-export const ISLE_GAMES = ['tag', 'hide', 'hill', 'ghost'] as const;
+export const ISLE_GAMES = ['tag', 'hide', 'hill', 'bomb', 'ghost'] as const;
 export type IsleGameKind = (typeof ISLE_GAMES)[number];
 /** The ones a player can start. The ghost comes when it likes. */
-export const OPEN_GAMES = ['tag', 'hide', 'hill'] as const;
+export const OPEN_GAMES = ['tag', 'hide', 'hill', 'bomb'] as const;
 export const isOpenGame = (x: unknown): x is (typeof OPEN_GAMES)[number] => (OPEN_GAMES as readonly unknown[]).includes(x);
 
 /** What a hiding spirit can look like: the same things stand around the island as decoys. */
@@ -19,7 +19,7 @@ export const SHAPES = ['lantern', 'bush', 'barrel', 'crate', 'rock', 'bonsai'] a
 export type Shape = (typeof SHAPES)[number];
 
 export interface GamePlayer extends FighterInfo {
-  /** Tag: seconds with it (fewer is better). Hide: seconds hidden, or spirits found. Hill: seconds on top. Ghost: veils. */
+  /** Tag: seconds with it (fewer is better). Hide: seconds hidden, or spirits found. Hill: seconds on top. Bomb: explosions escaped. Ghost: veils. */
   score: number;
   /** Found, or gone home. */
   out: boolean;
@@ -35,11 +35,13 @@ export interface GameView {
   phase: 'gather' | 'ready' | 'hide' | 'go' | 'over';
   left: number;
   who: GamePlayer[];
-  /** Who has it (tag) or seeks (hide): a place in `who`. */
+  /** Who has it (tag, bomb) or seeks (hide): a place in `who`. */
   it: number | null;
   /** The top of the hill now, and who is alone on it. */
   hill: { x: number; z: number; on: number | null } | null;
   ki: number[];
+  /** How near the bomb is to going off, 0 to 3 (never the exact time), and the lives of each player. */
+  bomb: { heat: number; lives: number[] } | null;
   /** Objects already looked into. */
   open: number[];
   ghost: { x: number; z: number; yaw: number; veils: number; of: number } | null;
@@ -55,6 +57,10 @@ export type GameEvent =
   | { k: 'move' }
   | { k: 'veil'; who: number; x: number; z: number }
   | { k: 'blow'; e: BlowEvent }
+  /** The bomb went off in these hands. `push`: tiles a second (x, z, up) for whoever was thrown, by place in `who`. */
+  | { k: 'boom'; who: number; x: number; z: number; out: boolean; push: [number, number, number, number][] }
+  /** A new bomb is lit. */
+  | { k: 'lit'; who: number }
   | { k: 'end' };
 export type GameMessage = { type: 'game'; g: GameView; e?: GameEvent };
 /** Where the ghost is, ten times a second: x, z, heading, in hundredths. */
@@ -127,6 +133,7 @@ interface Player extends Fighter {
   /** Cannot be touched before this. */
   safe: number;
   slid: number;
+  lives: number;
   /** Fell off or came back: the next place on land is believed wherever it is. */
   lost: boolean;
 }
@@ -149,6 +156,10 @@ export class IsleGame {
   private props: ReturnType<typeof hideProps> = [];
   private ghost: { x: number; z: number; yaw: number; veils: number; of: number; at: number; safe: number; held: number; goal: { x: number; z: number } } | null = null;
   private combat: Combat | null = null;
+  /** When it was lit and when it goes off. */
+  private fuse: { from: number; at: number; max: number; heat: number } | null = null;
+  private relight = 0;
+  private lastBoom: number | null = null;
   private began = 0;
   private last = 0;
   private said = 0;
@@ -172,7 +183,7 @@ export class IsleGame {
   }
 
   view(now: number): GameView {
-    const seconds = this.kind !== 'ghost';
+    const seconds = this.kind !== 'ghost' && this.kind !== 'bomb';
     return {
       id: this.id,
       kind: this.kind,
@@ -184,6 +195,7 @@ export class IsleGame {
       it: this.it,
       hill: this.hill,
       ki: this.kind === 'hill' ? this.who.map((p) => Math.floor(p.ki)) : [],
+      bomb: this.kind === 'bomb' ? { heat: this.fuse?.heat ?? 0, lives: this.who.map((p) => p.lives) } : null,
       open: this.open,
       ghost: this.ghost && { x: round(this.ghost.x), z: round(this.ghost.z), yaw: round(this.ghost.yaw), veils: this.ghost.veils, of: this.ghost.of },
       end: this.end,
@@ -214,7 +226,7 @@ export class IsleGame {
       return this.say(now);
     }
     if (!this.opened) return;
-    this.who.push({ ...fighter(i, now), here, gone: now, heard: now, out: false, score: 0, shape: null, safe: 0, slid: -1e9, lost: true });
+    this.who.push({ ...fighter(i, now), here, gone: now, heard: now, out: false, score: 0, shape: null, safe: 0, slid: -1e9, lives: 0, lost: true });
     this.say(now, { k: 'join', who: this.who.length - 1 });
   }
   away(handle: string, now: number) {
@@ -239,7 +251,8 @@ export class IsleGame {
     const rest = this.active;
     // The seeker went home: whoever is still hidden wins. Only one left: theirs is the game.
     if (seeker || rest.length < 2) return this.finish(rest.map((r) => r.i), now);
-    if (this.it === i) this.pass(rest[Math.floor(this.random() * rest.length)]!.i, now);
+    if (this.it === i && this.kind === 'bomb' && !this.fuse) this.it = null;
+    else if (this.it === i) this.pass(rest[Math.floor(this.random() * rest.length)]!.i, now);
     this.say(now, { k: 'gone', who: i });
   }
 
@@ -256,7 +269,11 @@ export class IsleGame {
     this.phase = 'ready';
     this.until = now + r.readyMs;
     for (const p of this.who) Object.assign(p, rested(), { ki: 0, heard: now });
-    if (this.kind === 'tag' || this.kind === 'hide') {
+    if (this.kind === 'bomb') {
+      const { lives } = r.bomb;
+      for (const p of this.who) p.lives = lives[Math.min(lives.length, this.who.length - 1) - 1]!;
+    }
+    if (this.kind === 'tag' || this.kind === 'hide' || this.kind === 'bomb') {
       const pool = this.who.map((_, i) => i).filter((i) => this.who[i]!.handle !== this.notFirst);
       this.it = (pool.length ? pool : [0])[Math.floor(this.random() * Math.max(1, pool.length))]!;
     }
@@ -320,7 +337,7 @@ export class IsleGame {
     const playing = this.phase === 'go' || this.phase === 'hide' || this.phase === 'ready';
     const ground = this.land(x, z);
     // Whoever has fallen comes back anywhere on land. After a while without a believable step the page is right.
-    if (playing && !p.out && !p.lost && now - p.seen < 2500 && !believable(p, at, now, i === this.it && this.kind === 'tag' ? RULES.isle.tag.pace : 1)) return false;
+    if (playing && !p.out && !p.lost && now - p.seen < 2500 && !believable(p, at, now, i === this.it && (this.kind === 'tag' || this.kind === 'bomb') ? RULES.isle[this.kind].pace : 1)) return false;
     if (at[4] === STROLL_MOVE.slide && now - p.slid > RULES.stroll.slide.cooldown * 1000 - 200) {
       p.slid = now;
       p.swift = Math.max(p.swift, now + 800);
@@ -399,7 +416,9 @@ export class IsleGame {
 
   private pass(to: number, now: number) {
     const by = this.it;
-    if (by != null) this.who[by]!.safe = now + RULES.isle.tag.restMs;
+    if (by != null) this.who[by]!.safe = now + RULES.isle[this.kind === 'bomb' ? 'bomb' : 'tag'].restMs;
+    // It never goes off in hands that have just taken it, but nobody can keep it alive for ever.
+    if (this.fuse) this.fuse.at = Math.min(this.fuse.max, Math.max(this.fuse.at, now + RULES.isle.bomb.graceMs));
     this.it = to;
     // A moment to get away before the new one can touch.
     this.who[to]!.busy = now + 600;
@@ -407,7 +426,7 @@ export class IsleGame {
 
   private touch(now: number) {
     const r = RULES.isle;
-    if (this.kind === 'tag' && this.it != null) {
+    if ((this.kind === 'tag' || this.kind === 'bomb') && this.it != null) {
       const a = this.who[this.it]!;
       if (now < a.busy || now < a.stunned) return;
       const hit = this.active.find(({ p, i }) => i !== this.it && now >= p.safe && now - p.slid > r.tag.slideMs && Math.hypot(p.x - a.x, p.z - a.z) <= r.tag.reach && Math.abs(p.y - a.y) < 1.4);
@@ -430,6 +449,56 @@ export class IsleGame {
       this.say(now, { k: 'veil', who: hit.i, ...at });
       if (g.veils <= 0) this.finish([hit.i], now);
     }
+  }
+
+  private light(who: number, now: number) {
+    const [least, most] = RULES.isle.bomb.fuseMs;
+    const at = now + least! + this.random() * (most! - least!);
+    this.it = who;
+    this.fuse = { from: now, at, max: at + RULES.isle.bomb.overMs, heat: 0 };
+  }
+  /** Burns, goes off, and a new one is lit in other hands. */
+  private burn(now: number) {
+    const r = RULES.isle.bomb;
+    if (!this.fuse) {
+      if (now < this.relight) return;
+      const rest = this.active.map(({ i }) => i);
+      const pool = rest.filter((i) => i !== this.lastBoom);
+      const who = pool[Math.floor(this.random() * pool.length)] ?? rest[0]!;
+      this.light(who, now);
+      this.who[who]!.busy = now + 900;
+      return this.say(now, { k: 'lit', who });
+    }
+    const heat = Math.min(3, Math.floor(((now - this.fuse.from) / (this.fuse.at - this.fuse.from)) * 4));
+    if (now < this.fuse.at) {
+      if (heat <= this.fuse.heat) return;
+      this.fuse.heat = heat;
+      return this.say(now);
+    }
+    const it = this.it!;
+    const p = this.who[it]!;
+    p.lives--;
+    p.out = p.lives <= 0;
+    const push: [number, number, number, number][] = [];
+    for (const { p: q, i } of this.who.map((p, i) => ({ p, i }))) {
+      if (i !== it && q.out) continue;
+      const far = Math.hypot(q.x - p.x, q.z - p.z);
+      if (i !== it) q.score++;
+      if (i !== it && (far > r.blast || Math.abs(q.y - p.y) > 2)) continue;
+      // The one who had it goes up and towards the middle, where there is land; the others away from the bang.
+      const [dx, dz] = i === it ? [-p.x, -p.z] : [q.x - p.x, q.z - p.z];
+      const long = Math.hypot(dx, dz) || 1;
+      const [side, up] = i === it ? [Math.min(r.throw[0]!, long), r.throw[1]!] : [r.push, 2.5];
+      push.push([i, round((dx / long) * side), round((dz / long) * side), up]);
+      Object.assign(q, { swift: now + 2600, stunned: now + r.stunMs });
+    }
+    this.lastBoom = it;
+    this.it = null;
+    this.fuse = null;
+    this.relight = now + r.restartMs;
+    this.say(now, { k: 'boom', who: it, x: round(p.x), z: round(p.z), out: p.out, push });
+    const rest = this.active;
+    if (rest.length < 2) this.finish(rest.map(({ i }) => i), now);
   }
 
   /** The ghost runs from whoever is near, along the island; it goes through houses, as ghosts do. */
@@ -498,6 +567,8 @@ export class IsleGame {
         }
       }
       if (this.kind === 'ghost') this.roam(now);
+      if (this.kind === 'bomb') this.burn(now);
+      if ((this.phase as string) === 'over') return;
       this.touch(now);
       if ((this.phase as string) === 'over') return;
     }
@@ -509,6 +580,7 @@ export class IsleGame {
         this.until = now + r[this.kind].ms;
         this.nextHill = now + r.hill.moveMs;
         if (this.ghost) this.ghost.veils = this.ghost.of = this.veils;
+        if (this.kind === 'bomb') this.it == null ? (this.relight = now) : this.light(this.it, now);
         return this.say(now);
       }
       return this.finish(this.winners(), now);
@@ -521,6 +593,10 @@ export class IsleGame {
     const on = this.active;
     if (this.kind === 'hide') return on.filter(({ i }) => i !== this.it).map(({ i }) => i);
     if (this.kind === 'ghost') return [];
+    if (this.kind === 'bomb') {
+      const most = Math.max(...on.map(({ p }) => p.lives));
+      return on.filter(({ p }) => p.lives === most).map(({ i }) => i);
+    }
     const sign = this.kind === 'tag' ? 1 : -1;
     const best = Math.min(...on.map(({ p }) => sign * Math.round(p.score / 1000)));
     // Nobody ever stood on top alone.

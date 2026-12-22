@@ -76,6 +76,8 @@ export function usePad(steering: MutableRefObject<Steering>, hands: MutableRefOb
       let code = (hands.current ? HANDS : FREE)[i];
       // The same button for "do what is offered here": a door first, then a duel with who is near.
       if (code === 'KeyE' && document.querySelector('.fight-near') && !document.querySelector('.walk-door')) code = 'KeyR';
+      // Nothing to open: the hook, if there is something to hold on to.
+      else if (code === 'KeyE' && document.querySelector('.walk-hook') && !document.querySelector('.walk-door, .tour-actions')) code = 'KeyX';
       if (!code) return;
       held.set(i, code);
       send('keydown', code);

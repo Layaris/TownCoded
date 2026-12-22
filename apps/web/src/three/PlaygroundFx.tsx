@@ -7,10 +7,12 @@ import { isleSound } from '../sfx';
 import { SPECIALS } from './fightStyles';
 import { Around } from './FightFx';
 import { TAU, dot, ease, flatRing, paint, shard, square, thinRing, useOwn, type Vec } from './fightShapes';
-import { crownModel, ghostModel, hillMesh, isleMaterial, oniModel, shapeModel, shine } from './isleShapes';
+import { bombModel, crownModel, ghostModel, hillMesh, isleMaterial, oniModel, shapeModel, shine } from './isleShapes';
 import { ghost, moundScale, mounds, onPlay, rise, useGame } from './playground';
 import { hearing, walkers } from './walkers';
 import { glowTexture } from './voxel';
+import { flakes } from './Prints';
+import { shake } from './fights';
 
 export type TossKind = 'snow' | 'petals' | 'leaves' | 'water';
 const pose = new THREE.Object3D();
@@ -19,6 +21,7 @@ const none = () => null;
 type Fx =
   | { id: number; born: number; kind: 'flight'; m: TossMessage }
   | { id: number; born: number; kind: 'splash'; at: Vec }
+  | { id: number; born: number; kind: 'bloom'; at: Vec }
   | { id: number; born: number; kind: 'burst'; at: Vec; color: string; light: string; words?: string };
 type NewFx<T = Fx> = T extends Fx ? Omit<T, 'id' | 'born'> : never;
 let serial = 0;
@@ -77,6 +80,20 @@ export function PlaygroundFx({ rings, toss, snowy, night }: { rings: number; tos
         add({ kind: 'burst', at: { x: e.x, y: 0.3, z: e.z }, color: '#7fe3ff', light: '#ffffff' }, 1000);
         isleSound('veil', 1);
       } else if (e.k === 'move') isleSound('move', 0.8);
+      else if (e.k === 'lit') {
+        const at = place(who[e.who]?.handle);
+        if (at) add({ kind: 'burst', at: { ...at, y: at.y + 1.2 }, color: '#ffb347', light: '#fff3b0' }, 900);
+        isleSound('lit', near(at));
+      } else if (e.k === 'boom') {
+        const at = place(who[e.who]?.handle) ?? { x: e.x, y: 0, z: e.z };
+        add({ kind: 'burst', at, color: '#ff7a3c', light: '#fff3b0' }, 900);
+        add({ kind: 'bloom', at }, 3200);
+        flakes('puff', 12, at.x, at.y + 0.8, at.z, 0.8, 1.6);
+        isleSound('boom', Math.max(0.5, near(at)));
+        const [mine] = [...walkers].find(([, w]) => w.local) ?? [];
+        const close = hearing(at.x, at.z);
+        if (mine && close > 0.2) shake.power = Math.max(shake.power, 0.5 * close);
+      }
     });
     return () => {
       off();
@@ -92,7 +109,7 @@ export function PlaygroundFx({ rings, toss, snowy, night }: { rings: number; tos
         <Around key={w.handle} handle={w.handle} style={SPECIALS[w.aura ?? ''] ?? SPECIALS.none!} full={() => on.phase === 'go' && (on.ki[i] ?? 0) >= RULES.fight.ki} />
       ))}
       {on?.kind === 'ghost' && on.ghost && <Ghost veils={on.ghost.veils} night={night} />}
-      {list.map((f) => (f.kind === 'flight' ? <Flight key={f.id} {...f} toss={toss} /> : f.kind === 'splash' ? <Burst key={f.id} {...f} {...SPLASH[toss]} small /> : <Burst key={f.id} {...f} />))}
+      {list.map((f) => (f.kind === 'flight' ? <Flight key={f.id} {...f} toss={toss} /> : f.kind === 'bloom' ? <Bloom key={f.id} {...f} /> : f.kind === 'splash' ? <Burst key={f.id} {...f} {...SPLASH[toss]} small /> : <Burst key={f.id} {...f} />))}
     </group>
   );
 }
@@ -175,6 +192,121 @@ export function Disguise({ shape, mine, handle }: { shape: Shape; mine: boolean;
     <group name="Disguise">
       <mesh ref={mesh} geometry={shapeModel(shape)} material={isleMaterial()} castShadow receiveShadow dispose={null} raycast={none} />
       {mine && <mesh geometry={flatRing} material={m.ring} position-y={0.04} scale={0.72} raycast={none} />}
+    </group>
+  );
+}
+
+/** Held over the head: a firework shell. The nearer it is to going off, the faster it swells, reddens and spits sparks. */
+export function BombSign({ y }: { y: number }) {
+  const g = useRef<THREE.Group>(null);
+  const spark = useRef<THREE.Mesh>(null);
+  const halo = useRef<THREE.Mesh>(null);
+  const ring = useRef<THREE.Mesh>(null);
+  const beat = useRef({ t: 0, last: 0, drop: 0 });
+  const heat = useGame()?.g.bomb?.heat ?? 0;
+  const m = useOwn(() => ({ ring: paint('#ff7a3c', 0.8), glow: paint('#ff5a3c', 0.5, glowTexture()), spark: paint('#fff3b0', 1, glowTexture()) }));
+  useFrame(({ camera }, dt) => {
+    const o = g.current;
+    if (!o?.parent) return;
+    const b = beat.current;
+    b.t += dt * [1.6, 2.6, 4.4, 8][heat]!;
+    const k = Math.exp(-(b.t % 1) * 4);
+    if (Math.floor(b.t) !== b.last) {
+      b.last = Math.floor(b.t);
+      const at = o.getWorldPosition(tmp);
+      isleSound('fuse', Math.max(0.15, hearing(at.x, at.z)));
+    }
+    o.position.y = y + 0.3 + k * 0.05;
+    o.rotation.set(0, performance.now() / 700, Math.sin(b.t * 6.28) * 0.05 * (1 + heat));
+    o.scale.setScalar(1 + k * (0.05 + heat * 0.05));
+    o.parent.getWorldQuaternion(pose.quaternion);
+    pose.quaternion.invert().multiply(camera.quaternion);
+    if (halo.current) {
+      halo.current.position.y = o.position.y;
+      halo.current.quaternion.copy(pose.quaternion);
+      halo.current.scale.setScalar(1.7 + k * (0.4 + heat * 0.35));
+    }
+    m.glow.opacity = 0.25 + heat * 0.12 + k * 0.25;
+    if (spark.current) {
+      // On the tip of the fuse, that shortens.
+      const tip = o.localToWorld(tmp.set(0.17 - heat * 0.04, 0.63 - heat * 0.045, 0));
+      if ((b.drop += dt) > 0.07) {
+        b.drop = 0;
+        flakes('spark', 1 + heat, tip.x, tip.y, tip.z, 0.04, 0.8);
+      }
+      o.parent.worldToLocal(tip);
+      spark.current.position.copy(tip);
+      spark.current.quaternion.copy(pose.quaternion);
+      spark.current.scale.setScalar(0.42 + Math.random() * 0.22);
+    }
+    if (ring.current) {
+      const p = b.t % 1;
+      ring.current.scale.setScalar(0.5 + p * 0.65);
+      m.ring.opacity = 0.85 * (1 - p);
+    }
+  });
+  return (
+    <>
+      <group ref={g} position-y={y}>
+        <mesh geometry={bombModel()} material={isleMaterial()} dispose={null} raycast={none} castShadow />
+      </group>
+      <mesh ref={halo} geometry={square} material={m.glow} raycast={none} />
+      <mesh ref={spark} geometry={square} material={m.spark} renderOrder={6} raycast={none} />
+      <mesh ref={ring} geometry={flatRing} material={m.ring} position-y={0.05} raycast={none} />
+    </>
+  );
+}
+const tmp = new THREE.Vector3();
+
+const FLOWER = ['#ff6b5e', '#ffd15c', '#7fe3ff', '#ff9fd0', '#a8f08a'];
+const PETALS = 90;
+/** The firework itself: a rocket goes up with whoever was thrown, and opens over the roofs. */
+function Bloom({ born, at }: { born: number; at: Vec }) {
+  const bits = useRef<THREE.InstancedMesh>(null);
+  const face = useRef<THREE.Mesh>(null);
+  const high = 7.5, rise = 0.6;
+  const m = useOwn(() => ({ bits: paint('#ffffff'), glow: paint('#fff3b0', 0.9, glowTexture()) }));
+  const petals = useMemo(() => {
+    const inner = FLOWER[Math.floor(Math.random() * FLOWER.length)]!, outer = FLOWER[Math.floor(Math.random() * FLOWER.length)]!;
+    return Array.from({ length: PETALS }, (_, i) => {
+      // Even on a ball: a flower that is round from every side.
+      const small = i % 3 === 0, y = 1 - (2 * (i + 0.5)) / PETALS, a = i * 2.39996, r = Math.sqrt(1 - y * y), v = small ? 3.2 : 6.4;
+      return { x: Math.cos(a) * r * v, y: y * v, z: Math.sin(a) * r * v, c: new THREE.Color(small ? '#fff3b0' : i % 2 ? inner : outer), late: Math.random() * 0.4 };
+    });
+  }, []);
+  useEffect(() => petals.forEach((p, i) => bits.current?.setColorAt(i, p.c)), [petals]);
+  useFrame(({ camera }) => {
+    const mesh = bits.current;
+    if (!mesh) return;
+    const t = seconds() - born, up = Math.min(1, t / rise), o = t - rise;
+    const top = at.y + 1 + (high - 1) * (1 - (1 - up) ** 2);
+    petals.forEach((p, i) => {
+      if (o < 0) {
+        // A tail of sparks behind the rocket.
+        const k = i / PETALS;
+        pose.position.set(at.x + Math.sin(i * 4) * k * 0.25, top - k * 1.7, at.z + Math.cos(i * 4) * k * 0.25);
+        pose.scale.setScalar(0.2 * (1 - k));
+      } else {
+        const go = (1 - Math.exp(-2.1 * o)) / 2.1;
+        pose.position.set(at.x + p.x * go, top + p.y * go - 0.75 * o * o, at.z + p.z * go);
+        const left = Math.max(0, 1 - (o + p.late) / 2.4);
+        pose.scale.setScalar(0.26 * left * (o > 1.1 ? 0.55 + Math.random() * 0.9 : 1));
+      }
+      pose.rotation.set(0, 0, 0);
+      pose.updateMatrix();
+      mesh.setMatrixAt(i, pose.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (!face.current) return;
+    face.current.position.set(at.x, top, at.z);
+    face.current.quaternion.copy(camera.quaternion);
+    face.current.scale.setScalar(o < 0 ? 0.9 : 3 + o * 9);
+    m.glow.opacity = o < 0 ? 0.9 : Math.max(0, 0.9 - o * 2.4);
+  });
+  return (
+    <group>
+      <instancedMesh ref={bits} args={[dot, m.bits, PETALS]} frustumCulled={false} raycast={none} />
+      <mesh ref={face} geometry={square} material={m.glow} raycast={none} />
     </group>
   );
 }
