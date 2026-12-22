@@ -85,9 +85,8 @@ export function App() {
 
   return (
     <>
-      <TopNav illustrated />
+      <TopNav illustrated actions={route.page !== 'claim' ? <ChatDock inBar /> : undefined} />
       {route.page !== 'claim' && route.page !== 'me' && <DailyGift />}
-      {route.page !== 'claim' && <ChatDock />}
       {route.page !== 'claim' && <GameAlerts />}
       <ConfirmHost />
       {route.page !== 'claim' && <FightCall />}

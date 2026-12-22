@@ -397,7 +397,7 @@ export default function GamesPage() {
         </div>
       </div>
 
-      <div className="stack" style={{ gap: 12, maxWidth: 720 }}>
+      <div className="stack" style={{ gap: 12 }}>
         <div className="panel stack shrine-rules">
           <b><GameIcon name="rules" /> {x.howTitle}</b>
           <ol style={{ margin: '2px 0 0', paddingLeft: 20 }}>
@@ -512,6 +512,9 @@ export default function GamesPage() {
 
         {data && (
           <>
+            {/* Two columns on a desktop; on a phone they follow each other in this same order. */}
+            <div className="shrine-cols">
+            <div className="stack">
             <Section id="race" title={x.race}>
               <span className="faint" style={{ fontSize: 13 }}>
                 {x.raceAbout(g.raceHour, duration(data.race.at - now, lang), fmt(data.race.pot, lang))}
@@ -734,6 +737,8 @@ export default function GamesPage() {
               </div>
             </Section>
 
+            </div>
+            <div className="stack">
             <Section id="rps" title={x.rps}>
               <span className="faint" style={{ fontSize: 13 }}>
                 {x.rpsAbout(pct(data.odds.rps.win), pct(data.odds.rps.draw), data.odds.rps.pays.toFixed(2), data.odds.rps.drawPays.toFixed(2))}
@@ -849,8 +854,12 @@ export default function GamesPage() {
               </Section>
             )}
 
+            </div>
+            </div>
+
             {data.board && <GamblersBoard board={data.board} x={x} lang={lang} cut={pct(g.houseCut)} />}
 
+            <div className="shrine-cols">
             <div className="panel stack" style={{ padding: 12, gap: 4, fontSize: 13 }}>
               <b><GameIcon name="rules"/> {x.history}</b>
               {data.results.length === 0 && data.recent.length === 0 && <span className="faint">{x.noHistory}</span>}
@@ -891,6 +900,7 @@ export default function GamesPage() {
               {x.rules().map((r) => (
                 <span key={r}>· {r}</span>
               ))}
+            </div>
             </div>
           </>
         )}
