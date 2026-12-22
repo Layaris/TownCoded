@@ -15,6 +15,19 @@ const hoop = (r: number, w: number, z: number, sides = 24) => new THREE.TorusGeo
 /** A turned piece around z: pairs of radius and place. */
 const turned = (points: readonly (readonly [number, number])[], sides = 24) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), sides).rotateX(Math.PI / 2);
 
+/** Thinner between two points, where the hands close: fingers must go around it. */
+function slim(parts: Part[], k: number, from: number, to: number): Part[] {
+  const { smoothstep } = THREE.MathUtils;
+  for (const { geometry } of parts) {
+    const p = geometry.attributes.position!;
+    for (let i = 0; i < p.count; i++) {
+      const z = p.getZ(i), w = 1 - (1 - k) * smoothstep(z, from - 0.03, from) * (1 - smoothstep(z, to - 0.02, to + 0.012));
+      p.setXY(i, p.getX(i) * w, p.getY(i) * w);
+    }
+  }
+  return parts;
+}
+
 /** A practice sword of bamboo: four staves tied together, leather on the tip and on the grip, a yellow cord down the back. */
 export function bokken(far = false): Part[] {
   const parts: Part[] = [];
@@ -58,7 +71,7 @@ export function bokken(far = false): Part[] {
     for (const z of far ? [0.1745] : [0.1495, 0.1745]) parts.push(gold(ball([Math.sin(a) * 0.080, Math.cos(a) * 0.080, z], 0.0105, [1, 1, 0.4], 8)));
   }
   parts.push({ geometry: hoop(0.048, 0.0115, 0.138), color: '#cf2f33', roughness: 0.6 });
-  return parts;
+  return slim(parts, 0.60, -1, 0.125);
 }
 
 /** War fan, open: iron guards inlaid with gold, dark ribs, pleated paper painted with a red sun and its rays. Flat, ahead of the hand. */
@@ -156,7 +169,7 @@ export function spear(far = false): Part[] {
   parts.push({ geometry: ball([0, 0.021, top + 0.085], 0.019, [1, 0.5, 1]), color: '#d6263a', roughness: 0.15, glow: '#a0101e', shine: 0.5 });
   parts.push({ geometry: ball([0, -0.021, top + 0.085], 0.019, [1, 0.5, 1]), color: '#d6263a', roughness: 0.15, glow: '#a0101e', shine: 0.5 });
   parts.push(gold(turned([[0, tail - 0.075], [0.014, tail - 0.055], [0.034, tail - 0.010], [0.036, tail + 0.03], [0.030, tail + 0.045]], far ? 10 : 18)));
-  return parts;
+  return slim(parts, 0.76, -0.27, 0.25);
 }
 
 /** One bead: turned wood with its grain, a light on it, a hole with the cord inside. */
