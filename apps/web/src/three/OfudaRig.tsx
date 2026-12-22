@@ -1,4 +1,5 @@
 import { Charm, Shoe } from './StrollGear';
+import { hatModel, isleMaterial } from './isleShapes';
 import { embroidery } from './Embroidery';
 import { useEffect, useLayoutEffect, useMemo, type RefObject } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
@@ -197,6 +198,12 @@ function portrait(key: string, agent: AgentView, parts: { kind: Kind; scene: THR
   return model;
 }
 
+/** The hats bought with tokens are modelled in code: they sit on the head as they are, hair and all. */
+export function IsleHat({ id }: { id: string | null }) {
+  const hat = hatModel(id);
+  return hat && <mesh geometry={hat} material={isleMaterial()} castShadow dispose={null} raycast={() => null} />;
+}
+
 export function OfudaRig({ expression, walking, agent, armL, armR, legL, legR, castShadow }: {
   expression?: string | null; walking: RefObject<boolean>; agent: AgentView; armL: Joint; armR: Joint; legL: Joint; legR: Joint; castShadow: boolean;
 }) {
@@ -263,6 +270,7 @@ export function OfudaRig({ expression, walking, agent, armL, armR, legL, legR, c
       <primitive name="ofuda-eyes" object={assembled.result.eyes} dispose={null} />
       <primitive name="ofuda-curls" object={assembled.result.curls} dispose={null} />
       <Charm id={agent.charm} position={[-.1, .95, -.36]} />
+      <IsleHat id={agent.head} />
       {(Object.keys(joints) as (keyof typeof joints)[]).map(slot => (
         <group key={slot} name={slot} position={pivots[slot]} ref={joints[slot]}>
           <primitive object={assembled.result[slot]} dispose={null} />

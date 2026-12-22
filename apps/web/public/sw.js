@@ -14,6 +14,8 @@ const TEXT = {
     task_stopped: (d) => [`⚠️ ${aiName(d)} stopped`, `${d.name} · silent for ${d.quiet} min, mid-task`],
     fish_ready: (d) => ['🎣 Fishing is open', `${d.name} can fish again (${d.left} casts left today).`],
     expedition_ready: (d) => ['🧭 Back from the expedition', `${d.name}'s pet is home with a find.`],
+    game_night: (d) => ['🎉 Game night soon', `In ${d.minutes} minutes a surprise game on the island, with double tokens.`],
+    isle_champion: (d) => ['👑 Champion of the week', `${d.name} wears the crown of the island games.`],
     generic: 'Something happened on the isles.',
   },
   it: {
@@ -23,6 +25,8 @@ const TEXT = {
     task_stopped: (d) => [`⚠️ ${aiName(d)} si è interrotta`, `${d.name} · in silenzio da ${d.quiet} min, a metà task`],
     fish_ready: (d) => ['🎣 Si può pescare', `${d.name} può pescare di nuovo (oggi restano ${d.left} lanci).`],
     expedition_ready: (d) => ['🧭 Tornato dalla spedizione', `L'animale di ${d.name} è a casa con una sorpresa.`],
+    game_night: (d) => ['🎉 Tra poco serata giochi', `Tra ${d.minutes} minuti un gioco a sorpresa sull'isola, con gettoni doppi.`],
+    isle_champion: (d) => ['👑 Campione della settimana', `${d.name} porta la corona dei giochi dell'isola.`],
     generic: 'È successo qualcosa sulle isole.',
   },
 };

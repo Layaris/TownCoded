@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { RULES, other } from '@towncoded/shared';
-import { acts, clock, liveFights, onFight, runClock, seats, setCalm, useFights, type Live } from './fights';
+import { RULES } from '@towncoded/shared';
+import { acts, clock, liveFights, onFight, runClock, seats, setCalm, useFights } from './fights';
 import { SPECIALS, type Special } from './fightStyles';
 import { SpecialFx } from './SpecialFx';
 import { TAU, beam, bladeMaterial, crescent, dot, ease, flatRing, paint, pillarMaterial, shard, square, star, thinRing, useOwn, type Vec } from './fightShapes';
@@ -34,13 +34,14 @@ export function FightFx() {
   const live = useRef(list);
   live.current = list;
   useFrame((_, dt) => {
-    if (!liveFights().length && !live.current.length) return;
+    if (!liveFights().length && !live.current.length && !acts.size) return;
     runClock(dt);
     if (live.current.some((f) => clock.t - f.born > LIFE[f.kind])) setList((l) => l.filter((f) => clock.t - f.born <= LIFE[f.kind]));
   }, -3);
-  useEffect(() => onFight(({ live: l, e }) => {
-    const add = (...fx: NewFx[]) => setList((all) => [...all.slice(-24), ...fx.map((f) => ({ ...f, id: ++serial, born: clock.t }) as Fx)]);
-    const near = l.me != null ? 1 : hearing(l.f.spots[0][0], l.f.spots[0][1]) * 0.7;
+  useEffect(() => onFight(({ who: all, me, duel, e }) => {
+    const add = (...fx: NewFx[]) => setList((l) => [...l.slice(-24), ...fx.map((f) => ({ ...f, id: ++serial, born: clock.t }) as Fx)]);
+    const heard = seats.get(all[0]!.handle);
+    const near = me != null ? 1 : heard ? hearing(heard.x, heard.z) * 0.7 : 0;
     if (e.k === 'end') {
       if (e.how === 'fall') {
         add({ kind: 'fall', at: { x: e.x, y: 0, z: e.z } });
@@ -49,7 +50,8 @@ export function FightFx() {
       return;
     }
     if (e.k === 'warp') return;
-    const who = l.f.who[e.who];
+    const who = all[e.who];
+    if (!who) return;
     const style = SPECIALS[who.aura ?? ''] ?? SPECIALS.none!;
     const seat = seats.get(who.handle);
     if (!seat) return;
@@ -64,21 +66,23 @@ export function FightFx() {
         }, RULES.fight.strike.windup * 0.8);
         fightSound('strike', near);
       } else if (e.m === 'special') {
-        add({ kind: 'special', from: who.handle, to: l.f.who[other(e.who)].handle, style });
+        const far = (h: string) => Math.hypot((seats.get(h)?.x ?? 99) - seat.x, (seats.get(h)?.z ?? 99) - seat.z);
+        const to = all.filter((o) => o !== who).sort((a, b) => far(a.handle) - far(b.handle))[0];
+        if (to) add({ kind: 'special', from: who.handle, to: to.handle, style });
         fightSound('special', near);
       } else if (e.m === 'charge') fightSound('charge', near);
       else if (e.m === 'dodge') add({ kind: 'puff', at: { ...seat } });
       return;
     }
     if (e.k === 'miss') return;
-    const by = l.f.who[other(e.who)];
+    const by = all[e.by];
     const chest = { x: seat.x, y: seat.y + 1.05, z: seat.z };
-    const hers = SPECIALS[by.aura ?? ''] ?? SPECIALS.none!;
+    const hers = SPECIALS[by?.aura ?? ''] ?? SPECIALS.none!;
     if (e.how === 'hit') {
-      add({ kind: 'spark', at: chest, size: { fast: 0.75, third: 1.25, strike: 1.7, special: 2.3 }[e.blow], style: hers, words: `-${e.damage}` });
+      add({ kind: 'spark', at: chest, size: { fast: 0.75, third: 1.25, strike: 1.7, special: 2.3 }[e.blow], style: hers, words: duel ? `-${e.damage}` : undefined });
       fightSound(e.blow === 'fast' ? 'hit' : 'smash', near);
     } else if (e.how === 'block') {
-      add({ kind: 'spark', at: chest, size: 0.6, style: SPECIALS.none!, words: `-${e.damage}`, tone: 'block' });
+      add({ kind: 'spark', at: chest, size: 0.6, style: SPECIALS.none!, words: duel ? `-${e.damage}` : undefined, tone: 'block' });
       fightSound(e.blow === 'strike' || e.blow === 'special' ? 'break' : 'block', near);
     } else if (e.how === 'parry') {
       add({ kind: 'parry', at: chest });
@@ -87,7 +91,7 @@ export function FightFx() {
   }), []);
   return (
     <group name="Duel">
-      {liveFights().filter((l) => l.f.phase !== 'wait').flatMap((l) => l.f.who.map((w) => <Around key={`${l.f.id}:${w.handle}`} handle={w.handle} style={SPECIALS[w.aura ?? ''] ?? SPECIALS.none!} live={l} />))}
+      {liveFights().filter((l) => l.f.phase !== 'wait').flatMap((l) => l.f.who.map((w) => <Around key={`${l.f.id}:${w.handle}`} handle={w.handle} style={SPECIALS[w.aura ?? ''] ?? SPECIALS.none!} full={() => l.f.phase === 'go' && l.f.ki[l.f.who[0].handle === w.handle ? 0 : 1] >= RULES.fight.ki} />))}
       {list.map((f) =>
         f.kind === 'slash' ? <Slash key={f.id} {...f} />
         : f.kind === 'spark' ? <Spark key={f.id} {...f} calm={calm} />
@@ -328,7 +332,7 @@ const shellMaterial = () =>
   });
 
 const GATHER = 26;
-function Around({ handle, style, live }: { handle: string; style: Special; live: Live }) {
+export function Around({ handle, style, full: charged }: { handle: string; style: Special; full: () => boolean }) {
   const root = useRef<THREE.Group>(null);
   const shield = useRef<THREE.Mesh>(null);
   const ring = useRef<THREE.Group>(null);
@@ -337,8 +341,8 @@ function Around({ handle, style, live }: { handle: string; style: Special; live:
   const flash = useRef(0);
   const up = useRef(0);
   const m = useOwn(() => ({ shield: shellMaterial(), ring: paint(style.color, 0.9), light: paint(style.light, 0.95), glow: paint(style.color, 0.6, glowTexture()) }));
-  useEffect(() => onFight(({ live: l, e }) => {
-    if (e.k === 'hit' && e.how === 'block' && l.f.who[e.who].handle === handle) flash.current = 1;
+  useEffect(() => onFight(({ who, e }) => {
+    if (e.k === 'hit' && e.how === 'block' && who[e.who]?.handle === handle) flash.current = 1;
   }), [handle]);
   useFrame(({ camera }, dt) => {
     const seat = seats.get(handle);
@@ -360,8 +364,7 @@ function Around({ handle, style, live }: { handle: string; style: Special; live:
     // Charging: sparks run to the fist, rings tighten on the ground. A full special breathes softly.
     const charging = act?.m === 'charge';
     const full = charging ? Math.min(1, t / (RULES.fight.strike.fullMs / 1000)) : 0;
-    const side = live.f.who[0].handle === handle ? 0 : 1;
-    const ready = live.f.phase === 'go' && live.f.ki[side] >= RULES.fight.ki;
+    const ready = charged();
     if (ring.current) {
       ring.current.visible = charging || ready;
       const [a, b] = ring.current.children as THREE.Mesh[];

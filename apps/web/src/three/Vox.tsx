@@ -4,6 +4,7 @@ import { FittedGraphic, GraphicAsset } from './GraphicAsset';
 import { replacementFor } from './graphics';
 import type { ThreeElements } from '@react-three/fiber';
 import { type Part, toonMaterial, voxGeometry } from './voxel';
+import { isleMaterial, trophyModel } from './isleShapes';
 
 type MeshProps = ThreeElements['mesh'];
 const anchorGeometry = new BufferGeometry();
@@ -20,8 +21,11 @@ export interface VoxProps extends Omit<MeshProps, 'geometry' | 'material' | 'id'
 
 /** A voxel model: one mesh, one cached geometry, toon shading. */
 export const Vox = forwardRef<Mesh, VoxProps>(function Vox({ model, parts, original, night, moving, castShadow = true, receiveShadow = true, ...rest }, ref) {
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const geometry = useMemo(() => voxGeometry(model, parts), [model]);
+  const [geometry, material] = useMemo(() => {
+    const trophy = trophyModel(model);
+    return trophy ? [trophy, isleMaterial()] : [voxGeometry(model, parts), toonMaterial()];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [model]);
   const url = original ? undefined : replacementFor(model);
   if (url) {
     const fallback = <mesh geometry={geometry} material={toonMaterial()} castShadow={castShadow} receiveShadow={receiveShadow} />;
@@ -34,5 +38,5 @@ export const Vox = forwardRef<Mesh, VoxProps>(function Vox({ model, parts, origi
       </mesh>
     );
   }
-  return <mesh ref={ref} geometry={geometry} material={toonMaterial()} castShadow={castShadow} receiveShadow={receiveShadow} {...rest} />;
+  return <mesh ref={ref} geometry={geometry} material={material} castShadow={castShadow} receiveShadow={receiveShadow} {...rest} />;
 });

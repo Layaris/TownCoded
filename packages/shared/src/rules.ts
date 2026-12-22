@@ -56,6 +56,35 @@ export const RULES = {
     /** Duels between the same two players that count for the ranking, per day; how many weeks are kept. */
     countedPerDay: 3, keepWeeks: 6, board: 10,
   },
+  /**
+   * The games played on foot on the island: tag, hide and seek, king of the hill and the ghost, plus what spirits throw
+   * at each other. Times in milliseconds, distances in tiles, speeds in tiles a second. Everyone walks at the same pace.
+   */
+  isle: {
+    gatherMs: 45_000, readyMs: 4000, overMs: 9000, graceMs: 9000,
+    /** The one who refused is not called again by a friend's game for this long. */
+    quietMs: 5 * 60_000, sendMs: 100, stepsPerSecond: 14,
+    /** Touching is enough to pass it on; whoever just passed it cannot get it back for `restMs`. `pace`: the seeker is a little faster. */
+    tag: { ms: 100_000, reach: 1.35, restMs: 2600, pace: 1.09, slideMs: 420 },
+    /** The seeker waits blindfolded for `hideMs`. Looking inside the wrong object costs `wrongMs`. */
+    hide: { hideMs: 18_000, ms: 120_000, reach: 1.9, wrongMs: 1500, props: 18, restMs: 500, hintMs: 20_000 },
+    /** Alone on top: one point a second. The hill moves every `moveMs`. */
+    hill: { ms: 120_000, r: 2.35, moveMs: 40_000, goal: 45 },
+    /** The ghost loses a veil at each touch and blinks away; the last touch catches it. It tires with time. */
+    ghost: { ms: 120_000, reach: 1.45, veils: 3, maxVeils: 7, speed: 5.1, tired: 3.6, sees: 7.5, restMs: 1700, hitMs: 1300 },
+    /** Snowballs, petals, leaves: a throw every `restMs`; a hit makes the other stagger for `stunMs`. `aim` in radians. */
+    toss: { restMs: 1000, speed: 15, far: 11, aim: 0.3, hit: 1.15, stunMs: 650, push: 4.2, safeMs: 1600 },
+    /** Tokens: for playing to the end, for winning, for the second of four or more, for each veil taken off the ghost. */
+    pay: { play: 2, win: 4, second: 2, veil: 1, catch: 5 },
+    /** Tokens a spirit can win in a day; during the game night everything is doubled, up to `nightCap` for that day. */
+    dayCap: 20, nightCap: 40, times: 2,
+    /** Points for the ranking of the week, never capped: the best of a week wears the crown for the next one. */
+    points: { play: 1, win: 3 },
+    board: 10, keepWeeks: 6,
+    /** Town hours (Europe/Rome) between which the secret times of the day are drawn: never at night. */
+    night: { from: 17.5, to: 22.25, noticeMs: 10 * 60_000, ms: 30 * 60_000, gatherMs: 75_000, apart: 40 },
+    ghosts: { perDay: 2, from: 10, to: 22.75, apart: 60, lateMs: [60_000, 5 * 60_000] },
+  },
   /** Ki earned per counted minute of work, before the season multiplier. */
   kiPerMinute: 1,
   /** A task shorter than this is not paid on its own: its time is banked and paid once the day's short tasks add up to this. */
@@ -935,9 +964,9 @@ export function workWeight(pinged: number, legacy: number): number {
  * push on). `ai_done` is the older "an AI finished a task" switch (owners.notify_tasks), the rest live in
  * owners.notify_prefs. Defaults keep what players had before (garden on) and leave the chattier ones off.
  */
-export const NOTICE_PREFS = ['ai_done', 'ai_stop', 'fish', 'garden', 'expedition', 'game_invites', 'games'] as const;
+export const NOTICE_PREFS = ['ai_done', 'ai_stop', 'fish', 'garden', 'expedition', 'game_invites', 'games', 'game_night'] as const;
 export type NoticePref = (typeof NOTICE_PREFS)[number];
-export const NOTICE_DEFAULTS: Record<NoticePref, boolean> = { ai_done: false, ai_stop: false, fish: false, garden: true, expedition: true, game_invites: true, games: true };
+export const NOTICE_DEFAULTS: Record<NoticePref, boolean> = { ai_done: false, ai_stop: false, fish: false, garden: true, expedition: true, game_invites: true, games: true, game_night: true };
 
 /**
  * Credits in a hook usage report: `{ opus: [input, cacheWrite, cacheRead, output], sonnet: [...], ... }`.

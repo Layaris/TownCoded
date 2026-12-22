@@ -257,6 +257,14 @@ ends, every spirit that dealt damage gets 25 Ki.
   umbrella glides, the flying cloud (only found, even rarer; F to ride) also goes past the edge. They never help in the lantern run. Numbers in `RULES.stroll`.
 - **Lantern run**: ten gates, a new course each day on every island, ghosts of the best three runs. It gives no Ki: the
   fastest of the day carries a lantern next to the name. Numbers in `RULES.stroll`.
+- **Island games** (on foot, two players are enough, one game at a time per island): **tag** (least time with it wins), **hide and
+  seek** (the seeker waits blindfolded, the others look like things of the island), **king of the hill** (alone on top gives points;
+  blows are those of the duels). Whoever starts one invites who is online there. Numbers in `RULES.isle`.
+- **Throws**: snowballs, petals, leaves or water balloons, by season. A hit makes the other stagger; nothing is lost.
+- **Island ghost**: twice a day at a surprise time. Touch it once per veil, all together; the more hunters, the more veils.
+- **Game night**: every evening at a time that changes (never at night), half an hour of games with double tokens.
+- **Island tokens**: won only in these games, with a daily cap; they buy hats and trophies that Ki cannot buy. They are not Ki, are
+  not in the ledger and cannot be given away. The best of the week wears the **crown** for the next week.
 - **Weather**: real weather of Kyoto drives rain, snow, fog and storms.
 - **Day and night**: the town clock is Europe/Rome; lanterns light up at night.
 

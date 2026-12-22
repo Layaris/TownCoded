@@ -2726,7 +2726,7 @@ export class EngineGame extends EngineVillage {
       // This month's limited drop (numbered copies; past drops live on in the market only).
       drop: this.monthKey(),
       items: ITEMS.filter(
-        (i) => !i.capsule && !i.forgedFrom && !i.album && !i.commission && (!i.found || owned.has(i.id)) && isReleased(i.expansion, this.now()) && (!i.drop || i.drop === this.monthKey()),
+        (i) => !i.capsule && !i.forgedFrom && !i.album && !i.commission && (!(i.found || i.tokens) || owned.has(i.id)) && isReleased(i.expansion, this.now()) && (!i.drop || i.drop === this.monthKey()),
       ).map((i) => {
         const blocked = this.purchaseBlock(a, i.id, level, plot, owned);
         const sold = i.supply ? this.soldCount(i.id) : null;
@@ -2799,6 +2799,7 @@ export class EngineGame extends EngineVillage {
     if (item.commission) return 'commission_only';
     if (item.album) return 'album_only';
     if (item.found) return 'found_only';
+    if (item.tokens) return 'tokens_only';
     if (item.festival && !festivalAt(this.now())) return 'festival_only';
     if (level < item.minLevel) return `rank_${RANKS[item.minLevel]!.id}_required`;
     if (item.drop && item.drop !== this.monthKey()) return item.drop > this.monthKey() ? 'drop_soon' : 'drop_over';
@@ -8557,6 +8558,7 @@ export class EngineGame extends EngineVillage {
       gadget: a.gadget ?? undefined,
       mount: a.mount ?? undefined,
       fastest: (plot && this.fastestLap(plot.island_id) === a.id) || undefined,
+      champion: this.isleChampion() === a.id || undefined,
       status: this.agentStatus(a, plot, waiting),
       since,
       island: plot?.island_id ?? null,
@@ -9013,6 +9015,7 @@ export class EngineGame extends EngineVillage {
       const now = this.now();
       this.payingKey = null;
       this.weeklyPrizes();
+      this.isleWeek(now);
       // The month's tournament starts on time even if nobody opens the bracket (one cheap check when it exists).
       this.ensureTourney(weekNumber(now, this.tz));
       this.rollEvents();

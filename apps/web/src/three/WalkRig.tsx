@@ -10,7 +10,8 @@ import { VIEW, advance, bedOf, clearCrown, clearView, doorsOf, landUnder, shove,
 import { gardenParts, petParts } from './models';
 import { Vox } from './Vox';
 import { HOVER, dropWalker, putWalker, walkers } from './walkers';
-import { acts, clock, legs, myFight, onFight, press, pump, seats, shake } from './fights';
+import { acts, clock, gesture, legs, myFight, onFight, onHill, press, pump, sayWord, seats, shake } from './fights';
+import { canToss, myGame, onPlay, rise, tossed } from './playground';
 
 export interface WalkSetup {
   handle: string;
@@ -76,10 +77,10 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [camera, handle]);
 
-  useEffect(() => onFight(({ live, e }) => {
+  useEffect(() => onFight(({ me: side, duel, who, e }) => {
     const b = body.current;
-    if (!b || live.me == null) return;
-    const mine = e.k !== 'end' && e.who === live.me;
+    if (!b || side == null) return;
+    const mine = e.k !== 'end' && e.who === side;
     if (e.k === 'warp' && mine) Object.assign(b, { x: e.x, z: e.z, y: 0, vx: 0, vz: 0, vy: 0, grounded: true });
     if (e.k === 'hit' && mine && (e.push[0] || e.push[1])) {
       shove(b, e.push, e.stun / 1000);
@@ -88,12 +89,27 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     }
     // A small step into the blow.
     if (e.k === 'move' && mine && (e.m === 'fast' || (e.m === 'strike' && e.n)) && b.grounded) {
-      const far = foe.current ? Math.hypot(foe.current.x - b.x, foe.current.z - b.z) : 9;
+      let far = foe.current ? Math.hypot(foe.current.x - b.x, foe.current.z - b.z) : 9;
+      // On the hill there is no one opponent: the blow turns towards the nearest.
+      if (!duel) {
+        const near = nearest(b, who.filter((_, i) => i !== side).map((w) => w.handle));
+        if (near) {
+          far = near.far;
+          b.yaw = Math.atan2(near.x - b.x, near.z - b.z);
+        }
+      }
       const dash = far > 1.15 ? (e.m === 'fast' ? 5.5 : 9) : 0;
       b.vx += Math.sin(b.yaw) * dash;
       b.vz += Math.cos(b.yaw) * dash;
     }
   }), []);
+  // Something thrown got here: a few steps back.
+  useEffect(() => onPlay((n) => {
+    const b = body.current;
+    if (!b || n.k !== 'splat' || n.m.who !== handle) return;
+    shove(b, n.m.push, n.m.stun / 1000);
+    b.yaw = Math.atan2(-n.m.push[0], -n.m.push[1]);
+  }), [handle]);
 
   // Before the characters (negative priority), so they and the camera move together.
   useFrame((_, dt) => {
@@ -126,6 +142,11 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       s.pitch = 0.42;
     }
     const foeAt = duel && foe.current;
+    // The games of the island: everyone runs alike, and who has to count stands still.
+    const game = duel ? null : myGame();
+    const hill = game?.g.kind === 'hill';
+    const counting = !!game && game.g.it === game.me && (game.g.phase === 'hide' || (game.g.kind === 'tag' && game.g.phase === 'ready'));
+    if (hill) pump();
     if (s.warp) {
       Object.assign(b, { x: s.warp.x, z: s.warp.z, yaw: s.warp.yaw, y: 0, vx: 0, vy: 0, vz: 0, grounded: true, slide: 0 });
       s.yaw = s.warp.yaw + Math.PI;
@@ -134,7 +155,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     const time = performance.now();
     const run = s.run;
     // Before the bell and after the last blow nobody moves.
-    const still = s.held || (run && time < run.start) || (duel && duel.f.phase !== 'go');
+    const still = s.held || (run && time < run.start) || (duel && duel.f.phase !== 'go') || counting;
     const act = acts.get(handle);
     const push = still ? 0 : Math.min(1, Math.hypot(s.x, s.y));
     const angle = Math.atan2(s.x, s.y);
@@ -142,17 +163,25 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     const ahead = foeAt && foeAt.y > -0.4 ? Math.atan2(b.x - foeAt.x, b.z - foeAt.z) : s.yaw;
     wish.x = -Math.sin(ahead - angle) * push;
     wish.z = -Math.cos(ahead - angle) * push;
-    b.cloud = s.cloud && !!me?.mount && !run && !duel;
-    b.slow = duel ? legs() : 1;
+    b.cloud = s.cloud && !!me?.mount && !run && !duel && !game;
+    b.slow = duel || hill ? legs() : game?.g.kind === 'tag' && game.g.it === game.me ? RULES.isle.tag.pace : 1;
     b.crouch = s.crouch && !b.cloud;
     b.lift = s.lift && !still;
     const gear = b.cloud ? riding : onFoot;
     if (s.slide && !still && !run && !(b.hurt && b.hurt > 0) && startSlide(b, wish)) {
-      if (duel) press('dodge');
+      if (duel || hill) press('dodge');
       s.onSlide?.();
       s.onMove?.('slide');
     }
     s.slide = false;
+    if (s.toss && !still && !run && !(b.hurt && b.hurt > 0) && canToss()) {
+      tossed();
+      b.yaw = s.yaw + Math.PI;
+      gesture(handle, 'fast', 0, 380);
+      sayWord(`{"t":${Math.round(turn(0, b.yaw, 1) * 100)}}`);
+      s.onToss?.();
+    }
+    s.toss = false;
     low.current += ((b.cloud ? -HOVER : b.crouch || b.slide ? 0.28 : 0) - low.current) * Math.min(1, dt * 12);
     let left = Math.min(dt, 0.25) * (duel ? clock.scale : 1);
     // Two fighters never walk through each other; only a slide gets past.
@@ -161,13 +190,13 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       const slice = Math.min(left, STEP);
       left -= slice;
       // In a run and in a duel everyone is equal.
-      const event = advance(b, wish, s.jump && !still, around, b.cloud ? sky : land, slice, run || duel ? undefined : gear);
+      const event = advance(b, wish, s.jump && !still, around, b.cloud ? sky : land, slice, run || duel || game ? undefined : gear);
       if (event) s.jump = false;
       if (event === 'jump') s.onMove?.('jump');
       if (event === 'lost' && duel) Object.assign(b, { y: -15.9, vy: 0 });
       else if (event === 'lost') {
         // Back from the clouds: on the last gate taken, or in front of home.
-        const gate = run?.gates[run.next - 1];
+        const gate = run?.gates[run.next - 1] ?? (hill ? besideHill(game.g.hill!, land, solids) : null);
         Object.assign(b, { x: gate?.x ?? home.x, z: gate?.z ?? home.z, y: gate ? 0.6 : 5, vx: 0, vy: 0, vz: 0, grounded: false });
         play('escape');
       }
@@ -194,7 +223,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       if (time - s.looked < 200 || Math.abs(s.yaw - before) < 0.002) framed.current = place;
     }
     const flat = Math.cos(s.pitch) * s.distance;
-    aim.set(b.x, Math.max(b.y, -3) * 0.7 + 1.25 - low.current, b.z);
+    aim.set(b.x, Math.max(b.y, -3) * 0.7 + 1.25 - low.current + rise(b.x, b.z), b.z);
     eye.set(b.x + Math.sin(s.yaw) * flat, aim.y + Math.sin(s.pitch) * s.distance, b.z + Math.cos(s.yaw) * flat);
     const clear = clearView(solids, aim, eye);
     eye.lerpVectors(aim, eye, Math.min(clear, clearCrown(aim, eye)));
@@ -204,6 +233,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     // Glide in from the panorama, then stay close.
     camera.position.lerp(eye, calm ? 1 : 1 - Math.exp(-dt * (near ? 14 : 4)));
     camera.lookAt(aim);
+    if (hill) tremble(camera);
     const zoom = THREE.MathUtils.clamp(camera.aspect * 1.25, 0.72, 1);
     if (camera.zoom !== zoom) {
       camera.zoom = zoom;
@@ -212,7 +242,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
 
     let found: Door | null = null;
     let least = Infinity;
-    if (!run && b.grounded)
+    if (!run && !game && b.grounded)
       for (const d of doors) {
         const far = Math.hypot(d.x - b.x, d.z - b.z);
         if (far < d.r && far < least) [found, least] = [d, far];
@@ -233,6 +263,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       const lead = steering.current.lead;
       if (lead && Math.hypot(lead.x - b.x, lead.z - b.z) < NEAR && hit(lead.x, lead.z)) steering.current.onTap?.('lead');
       else if (found && hit(found.x, found.z)) steering.current.onTap?.(found);
+      else if (tap.mouse) steering.current.toss = true;
     }
   }, -1);
 
@@ -263,6 +294,26 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       {walk.tour && <GuideFox steering={steering} player={body} solids={solids} land={land} />}
     </>
   );
+}
+
+function nearest(from: { x: number; z: number }, handles: string[]) {
+  let best: { x: number; z: number; far: number } | null = null;
+  for (const h of handles) {
+    const s = seats.get(h);
+    const far = s ? Math.hypot(s.x - from.x, s.z - from.z) : 9;
+    if (s && far < (best?.far ?? 3.6)) best = { x: s.x, z: s.z, far };
+  }
+  return best;
+}
+/** Pushed off the island in king of the hill: back in the game a few steps from the hill, not at home. */
+function besideHill(hill: { x: number; z: number }, land: (x: number, z: number) => boolean, solids: Solid[]) {
+  const inward = Math.atan2(-hill.x, -hill.z);
+  for (let i = 0; i < 24; i++) {
+    const a = inward + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.26;
+    const x = hill.x + Math.sin(a) * 5.4, z = hill.z + Math.cos(a) * 5.4;
+    if (land(x, z) && solids.every((s) => Math.hypot(s.x - x, s.z - z) > s.r + 0.5)) return { x, z };
+  }
+  return null;
 }
 
 const mid = new THREE.Vector3();

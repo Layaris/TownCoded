@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { Canvas, useLoader, useThree } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
-import { DEFAULT_LOOK, ITEM_BY_ID, type AgentView, type PlotView } from '@towncoded/shared';
+import { DEFAULT_LOOK, ITEM_BY_ID, type AgentView, type PlotView, type Shape } from '@towncoded/shared';
 import { Character } from '../three/Character';
 import { Plot } from '../three/Island';
 import { PreviewLighting } from '../three/PreviewLighting';
@@ -13,6 +13,7 @@ import { Vox } from '../three/Vox';
 import { Charm, Cloud, Fan, Shoe, Umbrella } from '../three/StrollGear';
 import { accessoryParts, decorParts, petParts } from '../three/models';
 import { graphicAsset } from '../three/graphics';
+import { crownModel, ghostModel, hatModel, hillMesh, isleMaterial, oniModel, shapeModel } from '../three/isleShapes';
 import { plotPlacement } from '../three/layout';
 
 const id = new URLSearchParams(location.search).get('item') ?? '';
@@ -40,6 +41,11 @@ function Model({ url }: { url: string }) {
   return <primitive object={gltf.scene} />;
 }
 
+/** What the games on foot use and the shop does not sell: `?item=game:ghost`, `game:lantern`... */
+function gameModel(name: string) {
+  return name === 'ghost' ? ghostModel() : name === 'crown' ? crownModel() : name === 'oni' ? oniModel() : name === 'hill' ? hillMesh(2.35, false) : name === 'snowhill' ? hillMesh(2.35, true) : shapeModel(name as Shape);
+}
+
 function Item() {
   const slot = def?.slot;
   const agent = useMemo(spirit, []);
@@ -47,6 +53,9 @@ function Item() {
     const url = graphicAsset(id.startsWith('room_') ? `interni/${id}` : `catalogo/${id}`);
     return url ? <Model url={url} /> : null;
   }
+  if (id.startsWith('game:')) return <mesh geometry={gameModel(id.slice(5))} material={isleMaterial()} />;
+  // On a head the hat is small: shown by itself, large.
+  if (slot === 'head' && hatModel(id)) return <mesh geometry={hatModel(id)!} material={isleMaterial()} />;
   if (slot === 'decor') return <Vox model={`decor:${id}:sakura`} parts={() => decorParts(id, 'sakura')} />;
   // A held accessory is tiny next to the spirit: show the object on its own.
   if (slot === 'accessory') {

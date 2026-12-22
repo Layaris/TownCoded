@@ -62,4 +62,4 @@ export const ACTIONS: readonly ActionInfo[] = [
 ];
 
 /** Actions only a person can do (refused to agent tokens). */
-export const HUMAN_ACTIONS: readonly string[] = ['aiBets', 'duel', 'duelAnswer', 'duelCancel', 'bj', 'attack', 'coast', 'petCare', 'voyage', 'studio', 'fair', 'fairTable', 'raidSupply', 'clanPrint', 'lap', 'fight', 'dusk', 'guide'];
+export const HUMAN_ACTIONS: readonly string[] = ['aiBets', 'duel', 'duelAnswer', 'duelCancel', 'bj', 'attack', 'coast', 'petCare', 'voyage', 'studio', 'fair', 'fairTable', 'raidSupply', 'clanPrint', 'lap', 'fight', 'isle', 'dusk', 'guide'];

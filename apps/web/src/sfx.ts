@@ -229,6 +229,42 @@ export function fightSound(kind: 'swing' | 'kick' | 'hit' | 'smash' | 'block' | 
   }
 }
 
+/** The sounds of the games on foot. */
+export function isleSound(kind: 'toss' | 'splat' | 'tag' | 'found' | 'wrong' | 'veil' | 'spook' | 'hint' | 'move', near = 1): void {
+  if (near < 0.05 || !sfxOn()) return;
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.005;
+  const v = 0.92 + Math.random() * 0.16;
+  switch (kind) {
+    case 'toss':
+      return noise(a, t, 0.2, 0.15 * near, 700 * v, 2600);
+    case 'splat':
+      tone(a, 190 * v, t, 0.12, 0.2 * near, 'sine', 80);
+      return noise(a, t, 0.22, 0.24 * near, 1800 * v, 500);
+    case 'tag':
+      tone(a, 740, t, 0.1, 0.16 * near, 'triangle', 988);
+      return tone(a, 1175, t + 0.09, 0.3, 0.14 * near, 'triangle');
+    case 'found':
+      [N.g5, N.a5, N.d6].forEach((f, i) => tone(a, f, t + i * 0.07, 0.35, 0.13 * near));
+      return noise(a, t, 0.18, 0.12 * near, 1200, 3400);
+    case 'wrong':
+      tone(a, 220, t, 0.22, 0.14 * near, 'triangle', 165);
+      return tone(a, 165, t + 0.2, 0.34, 0.14 * near, 'triangle', 110);
+    case 'veil':
+      noise(a, t, 0.6, 0.12 * near, 900, 5200);
+      return [N.d6, N.a5 * 2, N.d6 * 2].forEach((f, i) => tone(a, f, t + i * 0.06, 0.5, 0.07 * near, 'sine'));
+    case 'spook':
+      tone(a, 392, t, 1.1, 0.11 * near, 'sine', 587);
+      return tone(a, 396, t + 0.7, 1.3, 0.1 * near, 'sine', 262);
+    case 'hint':
+      return tone(a, N.d6 * 1.5, t, 0.25, 0.05 * near, 'sine');
+    case 'move':
+      tone(a, 70, t, 0.8, 0.2 * near, 'sine', 48);
+      return noise(a, t, 0.8, 0.12 * near, 300, 900);
+  }
+}
+
 /** A small toggle button for the effects (not the music). */
 export function sfxLabel(on: boolean): string {
   return on ? '🔔' : '🔕';
