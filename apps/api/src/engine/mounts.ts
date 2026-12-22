@@ -28,6 +28,11 @@ export abstract class EngineMounts extends EngineCourses {
     return rows;
   }
 
+  protected override undone(): void {
+    super.undone();
+    this.stables.clear();
+  }
+
   private changed(agentId: number, islandId?: number) {
     this.stables.delete(agentId);
     if (islandId != null) this.markDirty(islandId);
