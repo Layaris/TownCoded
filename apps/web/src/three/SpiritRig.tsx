@@ -3,7 +3,6 @@ import { createPortal, useFrame, useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
 import type { AgentView, FightStyle } from '@towncoded/shared';
-import { coarsen } from './FarDetail';
 import { enableMeshopt } from './gltf';
 import { hash01 } from './layout';
 import { onStage } from './onStage';
@@ -13,7 +12,7 @@ import { gripOf } from './heldShapes';
 import { useReducedMotion } from './useReducedMotion';
 import { Weapon } from './Weapons';
 import { SpiritMind, type Soul } from './spiritMotion';
-import { KIND, faceState, spiritMaterial } from './spiritPaint';
+import { faceState, spiritMaterial } from './spiritPaint';
 import { BONES, BONE_NAMES, spiritFiles, spiritShape, type BoneName, type SpiritShape } from './spiritParts';
 
 type Joint = RefObject<THREE.Group | null>;
@@ -21,11 +20,10 @@ type Joint = RefObject<THREE.Group | null>;
 const SCALE = 0.76;
 /**
  * Beyond these distances (tiles) a lighter skin, with nothing smaller than a pixel or two: closer on a phone, that has a small screen.
- * The numbers beside them are the size of what melts together.
  */
-const FAR = [6.5, 16] as const, FAR_PHONE = [4.5, 9] as const, GRAIN = [0.03, 0.062] as const;
+const FAR = [6.5, 16] as const, FAR_PHONE = [4.5, 9] as const;
 
-interface Shared extends SpiritShape { lighter: (THREE.BufferGeometry | undefined)[]; users: number }
+interface Shared extends SpiritShape { users: number }
 /** Spirits that look the same share their shape. */
 const shapes = new Map<string, Shared>();
 
@@ -56,6 +54,11 @@ function body(shape: Shared, agent: AgentView) {
   mesh.computeBoundingSphere = () => {};
   mesh.receiveShadow = true;
   mesh.raycast = () => {};
+  // The shadow is a shadow: the lightest triangles, on the same vertices, are enough at any distance.
+  const light = shape.lighter[1].index;
+  let own: THREE.BufferAttribute | null = null;
+  mesh.onBeforeShadow = (_r, _o, _c, _s, geometry) => { own = geometry.index; geometry.index = light; };
+  mesh.onAfterShadow = (_r, _o, _c, _s, geometry) => { geometry.index = own; };
   root.add(mesh);
   const kept = shape.kept.map(({ geometry, material: own, bone }) => {
     const extra = new THREE.Mesh(geometry, own);
@@ -65,21 +68,6 @@ function body(shape: Shared, agent: AgentView) {
     return extra;
   });
   return { root, bones, face, material, mesh, kept, skeleton };
-}
-
-/** Made the first time somebody that looks like this is seen from so far. */
-function lighter(shape: Shared, level: 1 | 2) {
-  const have = shape.lighter[level];
-  if (have) return have;
-  const { mark, paint } = shape.geometry.attributes as Record<string, THREE.BufferAttribute>;
-  const tone = (v: number) => Math.min(3, Math.floor(Math.sqrt(Math.max(0, v)) * 4));
-  // Hair and skin melt freely; two cloths of different colours do not.
-  const g = coarsen(shape.geometry, GRAIN[level - 1]!, (v) => {
-    const kind = mark!.getX(v);
-    return kind === KIND.hair || kind === KIND.skin || kind === KIND.face ? kind : 64 + (kind ? 64 : 0) + tone(paint!.getX(v)) + tone(paint!.getY(v)) * 4 + tone(paint!.getZ(v)) * 16;
-  }) ?? shape.geometry;
-  g.boundingSphere = shape.geometry.boundingSphere;
-  return (shape.lighter[level] = g);
 }
 
 const spot = new THREE.Vector3();
@@ -95,7 +83,7 @@ export function SpiritRig({ expression, soul, agent, armL, armR, legL, legR, sty
     let shape = shapes.get(key);
     if (!shape) {
       const fresh = spiritShape(agent, models.map((m, i) => ({ role: files[i]!.role, scene: m.scene })));
-      shapes.set(key, shape = { ...fresh, lighter: [], users: 0 });
+      shapes.set(key, shape = { ...fresh, users: 0 });
     }
     return { ...body(shape, agent), shape };
     // The colours of the eyes are not in the shape.
@@ -126,7 +114,7 @@ export function SpiritRig({ expression, soul, agent, armL, armR, legL, legR, sty
         if (shape.users || shapes.get(key) !== shape) return;
         shapes.delete(key);
         shape.geometry.dispose();
-        shape.lighter.forEach((g) => g !== shape.geometry && g?.dispose());
+        shape.lighter.forEach((g) => g.dispose());
         shape.kept.forEach((k) => k.geometry.dispose());
       });
     };
@@ -145,10 +133,8 @@ export function SpiritRig({ expression, soul, agent, armL, armR, legL, legR, sty
     // A little further to leave a skin than to come back to it.
     const past = (i: 0 | 1) => far > reach[i] + (level.current > i ? -0.6 : 0.6);
     const now = preview || !past(0) ? 0 : past(1) ? 2 : 1;
-    if (now !== level.current || now && mesh.geometry === shape.geometry) {
-      level.current = now;
-      mesh.geometry = now ? lighter(shape, now) : shape.geometry;
-    }
+    level.current = now;
+    mesh.geometry = now ? shape.lighter[now - 1]! : shape.geometry;
     const o = soul.current;
     o.still = reduced;
     mind.step(g, o, expression ?? null, Math.min(delta, 0.1), far < 14 ? frame.camera.position : null);

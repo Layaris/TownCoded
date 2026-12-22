@@ -79,7 +79,10 @@ class Part:
                      COLOR_0=g.data((np.clip(np.concatenate([c / (2 if kind in ('hair', 'skin', 'face') else 1), j['shade'][:, None]], 1), 0, 1) * 65535).astype(np.uint16), 'VEC4', 34962, True),
                      _FLOW=g.data(j['flow'].astype(np.float32), 'VEC4', 34962))
             i = g.data(np.concatenate(T).astype(np.uint16).ravel(), 'SCALAR', 34963)
-            g.json['meshes'].append(dict(name=kind, primitives=[dict(attributes=a, indices=i, material=len(g.json['materials']) - 1)]))
+            m = dict(name=kind, primitives=[dict(attributes=a, indices=i, material=len(g.json['materials']) - 1)])
+            if len(bs) == 1 and 'far' in bs[0]:
+                m['extras'] = dict(far=[g.data(f.astype(np.uint16).ravel(), 'SCALAR', 34963) for f in bs[0]['far']])
+            g.json['meshes'].append(m)
             g.json['scenes'][0]['nodes'].append(g.node(name=kind, mesh=len(g.json['meshes']) - 1))
         g.json['asset']['generator'] = 'TownCoded scripts/spirits'
         n = g.write(os.path.join(out, self.name + '.glb'))
@@ -818,7 +821,7 @@ def crest(p, c, r, color, turn, bone):
 
 
 def outfit_haori():
-    p = Part('outfit-haori')
+    p = Part('outfit-haori-2')
     trunk(p, rgb('#efe2c8'), .012)
     collar(p, rgb('#fbf5e8'), .010, .026, wide=.098, v=1.06, stop=1)
     collar(p, rgb('#d9c49c'), .020, .031, wide=.112)
@@ -839,7 +842,7 @@ def outfit_haori():
 
 
 def outfit_happi():
-    p = Part('outfit-happi')
+    p = Part('outfit-happi-2')
     trunk(p, rgb('#f6efe2'), .010, v=(1.04, .11))
     collar(p, rgb('#fbf5e8'), .012, .026, wide=.105)
     trousers(p, '#3b3440', cuff='#2b2630')
@@ -858,7 +861,7 @@ def outfit_happi():
 
 
 def outfit_hakama():
-    p = Part('outfit-hakama')
+    p = Part('outfit-hakama-2')
     trunk(p, rgb('#f0e6d2'), .014, low=.895)
     collar(p, rgb('#ffffff'), .010, .026, wide=.098, v=1.06, stop=1)
     collar(p, rgb('#e6d6b8'), .020, .032, edge=rgb('#b0825c'))
@@ -869,7 +872,7 @@ def outfit_hakama():
 
 
 def robe(name, color, trim, inner, belt, cord, pattern, bow, lining, seed=0.0, scale=1.0, beltpattern=HEMP, big=1.0):
-    p = Part('outfit-' + name)
+    p = Part('outfit-' + name + '-2')
     trunk(p, rgb(color), .014, pattern=pattern, seed=seed, scale=scale)
     collar(p, rgb('#fffaf0'), .008, .026, wide=.094, v=1.07, stop=1)
     collar(p, rgb(inner), .029, .032, wide=.102)

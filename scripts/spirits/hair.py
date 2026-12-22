@@ -47,6 +47,7 @@ class Hair:
         self.part = Part(kind + name + '-2')
         self.r = np.random.default_rng(seed)
         self.V, self.T, self.C, self.F, self.N, self.n = [], [], [], [], [], 0
+        self.far = [], []
 
     # -- where locks are born
     def roots(self, n, line, top=90, whorl=None, jitter=.35):
@@ -150,7 +151,10 @@ class Hair:
         return P + (P[who] - P) * s * np.clip(a, 0, 1)
 
     # -- what is drawn
-    def _add(self, V, T, N, tone, along, across, flow, hairs):
+    def _add(self, V, T, N, tone, along, across, flow, hairs, far=None):
+        """far: the triangles of the two lighter copies."""
+        for k in (0, 1):
+            self.far[k].append(np.asarray(T if far is None else far[k]) + self.n)
         self.V.append(V); self.T.append(np.asarray(T) + self.n); self.N.append(N)
         self.C.append(np.stack([tone, along * 1.0, across], 1)); self.F.append(np.concatenate([flow, np.reshape(hairs, (-1, 1))], 1))
         self.n += len(V)
@@ -193,7 +197,16 @@ class Hair:
         shift = float(self.r.integers(-34, 34))
         x = np.tile(np.array([0, .5, 1]), n)
         lum = tone * self.r.uniform(.90, 1.10)
-        self._add(rows.reshape(-1, 3), T, nor.reshape(-1, 3), np.full(m, lum), np.repeat(from_ + (1 - from_) * t, 3), x, np.repeat(d, 3, 0), shift + x * min(hairs, 28))
+        self._add(rows.reshape(-1, 3), T, nor.reshape(-1, 3), np.full(m, lum), np.repeat(from_ + (1 - from_) * t, 3), x, np.repeat(d, 3, 0), shift + x * min(hairs, 28), [self._skip(n, 3, max(4, round(n * a)), 1, True, flat) for a, flat in ((.42, False), (.27, True))])
+
+    @staticmethod
+    def _skip(rows, cols, keep, step, closed, flat=False):
+        """The triangles of a sheet with only `keep` of its rows and a column every `step`. flat: a ribbon seen from both sides."""
+        r = np.unique(np.round(np.linspace(0, rows - 1, keep)).astype(int))
+        c = np.array([0, 2]) if flat else np.unique(np.append(np.arange(0, cols, step), cols - 1))
+        G = (r[:, None] * cols + c[None]).astype(int)
+        T = sheet(np.zeros((len(r), len(c), 3)), closed or flat)
+        return G.ravel()[T]
 
     def locks(self, P, N, w, tone=1.0, n=12, waves=None, **k):
         """Every path of a trace. w, tone: numbers or one for each."""
@@ -222,12 +235,13 @@ class Hair:
         full = np.repeat((90 - lo)[None], rows, 0).reshape(-1)
         along = np.clip(1 - (full - span) / 26, .30, 1)
         ring = np.repeat(np.sin(np.radians(90 - (90 + (lo.mean() - 90) * S)))[:, None], n, 1).reshape(-1)
-        x = np.tile(np.linspace(0, 260, n), rows)
-        self._add(V, sheet(G, False)[:, ::-1], N, np.full(len(V), tone), along, np.full(len(V), .5), F, x - 30)
+        x = np.tile(np.linspace(-60, 60, n), rows)  # the file holds -64 to 64
+        self._add(V, sheet(G, False)[:, ::-1], N, np.full(len(V), tone), along, np.full(len(V), .5), F, x, [self._skip(rows, n, k, s, False)[:, ::-1] for k, s in ((9, 2), (6, 4))])
 
     def finish(self, skin):
         V, T = np.concatenate(self.V), np.concatenate(self.T)
         self.part.add('hair', V, T, np.concatenate(self.C), skin, np.concatenate(self.N), np.concatenate(self.F))
+        self.part.bits[-1]['far'] = [np.concatenate(f) for f in self.far]
         return self.part
 
 
@@ -296,9 +310,12 @@ def fringe(h, ends, root=(0, 72), spread=26, w=.050, lift=.050, puff=.030, swoop
         far = np.linalg.norm(T - P, axis=1)[:, None]
         return toward(P, T - aside * np.clip(far / .5, 0, 1)) + np.array([0, -.10, 0])
     room = lambda P: volume(P) + puff * np.exp(-((unit(P - CENTER)[:, 1] - .62) / .28) ** 2)
-    P, N = h.trace(phi, th, np.full(m, 1.15), comb, lift=lift * h.r.uniform(.75, 1.25, m), inertia=2.4, hold=1.2, room=room, fade=lambda s: 1 - .35 * smooth(.45, .9, s))
+    P, N = h.trace(phi, th, np.full(m, 1.15), comb, lift=lift * h.r.uniform(.75, 1.25, m), inertia=2.4, hold=1.2, room=room, rise=.12, fade=lambda s: 1 - .35 * smooth(.45, .9, s))
     P, N = h.cut(P, N, e[:, 1])
     P = h.clump(P, 2.6, clump, 2.2)
+    # None that turns sideways at its end.
+    ok = unit(P[:, -1] - P[:, -9])[:, 1] < -.72
+    P, N = P[ok], N[ok]
     h.locks(P, N, w, tone=tone, n=n, high=high, **{**dict(root=.35, fat=.50, sharp=1.35, even=1.0, lean=.45), **k})
 
 
@@ -375,6 +392,9 @@ def hair_messy():
             return unit(c + np.cross(unit(P - CENTER), c) * bend + np.array([0, -.35, 0]) + r * .10)
         P, N = h.trace(phi, th, np.full(count, 1.35), comb, lift=lift * h.r.uniform(.8, 1.3, count), weight=.25, inertia=3.2, hold=1.2)
         P, N = h.cut(P, N, end)
+        ok = (np.abs(P[:, -1, 0]) > .36) | (P[:, -1, 2] < .15)
+        P, N, r2 = P[ok], N[ok], r2[ok]
+        count = len(P)
         P = h.clump(P, 3.0, .72, 1.5)
         # The ends turn away from the head, each its own way.
         s = np.linspace(0, 1, P.shape[1])[None, :, None]
@@ -508,7 +528,7 @@ def hair_twintails():
                 h.lock(pts, w * h.r.uniform(.7, 1.25), out=o + [s * .3, .15, 0], n=15, root=.35, fat=.55, sharp=1.5, high=.30, tone=tone, even=1.05)
         cheek(h, s, ((60, 1.50, .024), (66, 1.40, .028), (70, 1.46, .022)), start=30, lift=.040, fat=.45)
     wisps(h, [(160, -34, .02), (176, -36, 0), (196, -35, -.02), (212, -30, -.02), (146, -28, .02)])
-    fringe(h, row(h, lambda x: 1.865 - .55 * max(abs(x) - .27, 0) + .012 * np.sin(x * 23), (14, 12), .42, .016), root=(0, 70), spread=40, w=.054, lift=.036, puff=.018, clump=.55, high=.22)
+    fringe(h, row(h, lambda x: 1.865 - .55 * max(abs(x) - .27, 0) + .012 * np.sin(x * 23), (14, 12), .42, .016), root=(0, 70), spread=40, w=.054, lift=.050, puff=.018, clump=.55, high=.22)
 
     def skin(P):
         far = smooth(.58, .66, np.abs(P[:, 0]))
@@ -540,7 +560,7 @@ def hair_bun():
     for s in (-1, 1):
         cheek(h, s, ((58, 1.46, .022), (64, 1.36, .026), (68, 1.43, .018)), start=34, lift=.040, fat=.42)
     wisps(h, [(160, -34, .02), (172, -37, .01), (186, -37, -.01), (200, -34, -.02), (214, -29, -.02), (146, -29, .02)], long=.15)
-    fringe(h, row(h, lambda x: 1.905 - .28 * np.clip(-x - .02, 0, 1) - .45 * np.clip(x - .17, 0, 1), (13, 11), .42, .018), root=(16, 68), spread=32, w=.054, lift=.036, puff=.018, swoop=.12, clump=.60, high=.22)
+    fringe(h, row(h, lambda x: 1.905 - .28 * np.clip(-x - .02, 0, 1) - .45 * np.clip(x - .17, 0, 1), (13, 11), .42, .018), root=(16, 68), spread=32, w=.054, lift=.050, puff=.018, swoop=.12, clump=.60, high=.22)
     p = h.finish(HEAD)
     a, b = k + [-.29, .07, .06], k + [.29, -.05, .10]
     V, T = pipe([a, spin(a, b, .5), b], (.013, .012, .009), 8)
@@ -628,7 +648,7 @@ def jaw(h, lift, tone=.72, edge=EDGE, wide=84, low=-76, rows=9, n=45):
     G = np.array([on_skull(way(phi, top + (end - top) * k), .002 + lift * min(1, k * 5) * (1 - k ** 4)) for k in S])
     F = unit(np.gradient(G, axis=0)).reshape(-1, 3)
     V = G.reshape(-1, 3)
-    h._add(V, sheet(G, False)[:, ::-1], slope(V, SKULL.Q), np.full(len(V), tone), np.repeat(np.interp(S, [0, .12, .3, 1], [1, .78, .45, .45]), n), np.full(len(V), .5), F, np.tile(np.linspace(0, 150, n), rows))
+    h._add(V, sheet(G, False)[:, ::-1], slope(V, SKULL.Q), np.full(len(V), tone), np.repeat(np.interp(S, [0, .12, .3, 1], [1, .78, .45, .45]), n), np.full(len(V), .5), F, np.tile(np.linspace(-60, 60, n), rows))
 
 
 def beard(h, count, long, w, lift, edge=EDGE, wide=84, low=-66, n=8, clump=.5, inn=.35):

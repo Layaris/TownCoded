@@ -83,7 +83,7 @@ float relief(vec2 q) {
     float side_ = smoothstep(-.115, -.05, p.x) * (1.0 - smoothstep(.07, .125, p.x));
     float shut = q.x > 0.0 ? uLids.y : uLids.x;
     float up = (p.y - upperLid(p.x) - .034 * (1.0 - .3 * shut)) / .0070, bag = (p.y - lowerLid(p.x) + .014) / .011;
-    h += side_ * (.0030 * smoothstep(-1.3, 1.3, up) + .0007 * exp(-bag * bag));
+    h += side_ * (1.0 - .8 * shut) * (.0030 * smoothstep(-1.3, 1.3, up) + .0007 * exp(-bag * bag));
   }
   return h;
 }
@@ -181,7 +181,7 @@ vec3 face(vec3 skin, vec2 q, float w, vec3 toEye) {
   c = mix(c, skin * vec3(.52, .27, .24), fold * .62);
   // The skin of the lid that comes down.
   float veil = cover(max(p.y - up, dn - p.y), w) * step(abs(p.x), .102);
-  c = mix(c, skin * vec3(.96, .80, .77), veil * (1.0 - eye) * smoothstep(0.0, .2, shut));
+  c = mix(c, c * vec3(.98, .90, .88), veil * (1.0 - eye) * smoothstep(0.0, .2, shut));
 
   if (eye > 0.0) {
     // The white is never white: round like a ball, blue in the shade of the lashes, pink at the corners.
