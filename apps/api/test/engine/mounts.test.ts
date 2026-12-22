@@ -38,7 +38,7 @@ const code = (fn: () => unknown) => {
 
 describe('mounts', () => {
   it('cost what the owner chose, and each one is found in the rules', () => {
-    expect(MOUNT_KINDS.map((k) => mountItem(k).price)).toEqual([15_000, 20_000, 25_000, 50_000, 0]);
+    expect(MOUNT_KINDS.map((k) => mountItem(k).price)).toEqual([15_000, 20_000, 25_000, 50_000, 0, 0]);
     for (const k of MOUNT_KINDS) {
       expect(RULES.mounts.eggTasks[k]).toBeGreaterThan(0);
       expect(RULES.mounts.skill[k]).toBeDefined();

@@ -252,7 +252,9 @@ export type AbyssMessage =
   /** Players: place, x, z, height, yaw, move. */
   | { type: 'abyss_at'; f: FoeAt[]; p: [number, ...number[]][] }
   | { type: 'abyss_prize'; prize: AbyssPrize }
-  | { type: 'abyss_off' };
+  | { type: 'abyss_off' }
+  /** The gate says no: the code of the reason. */
+  | { type: 'abyss_no'; code: string };
 /** To everybody on the island: somebody waits at the gate. `who` empty: not any more. */
 export interface AbyssCall {
   type: 'abyss_call';

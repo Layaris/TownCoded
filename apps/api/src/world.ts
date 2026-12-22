@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { ACTIONS, CHAT_PACE, RULES, isDig, practiceLevel, readHome, readStep, type FightGain, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
+import { ACTIONS, CHAT_PACE, RULES, isDig, practiceLevel, readAbyss, readHome, readStep, type FightGain, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import type { Env } from './env.js';
 import { FightHall } from './fights.js';
@@ -7,6 +7,7 @@ import { indoors, isHome, outside, walkerOf, type Walker } from './indoors.js';
 import { Playground } from './playground.js';
 import { Together } from './together.js';
 import { Angling } from './angling.js';
+import { AbyssHall } from './abyss.js';
 import { sha256Hex } from './engine/util.js';
 import { open, safeKey, seal } from './keySafe.js';
 import { RateLimiter } from './ratelimit.js';
@@ -69,20 +70,20 @@ export class World extends DurableObject<Env> {
       this.send(`o:${o}`, JSON.stringify(news));
     },
   });
-  private readonly ground = new Playground({
+  private readonly ground: Playground = new Playground({
     now: () => Date.now(),
     toOwner: (o, m) => this.send(`o:${o}`, JSON.stringify(m)),
     toIsland: (i, m) => this.send(`i:${i}`, JSON.stringify(m)),
     here: (island) => this.contenders().filter((c) => c.island === island),
     walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some(outside),
-    fighting: (o) => this.fights.fighting(o),
+    fighting: (o) => this.fights.fighting(o) || this.abyss.inside(o),
     done: (kind, players) => this.engine.isleDone(kind, players),
   });
   private readonly together = new Together({
     now: () => Date.now(),
     toOwner: (o, m) => this.send(`o:${o}`, JSON.stringify(m)),
     toIsland: (i, m) => this.send(`i:${i}`, JSON.stringify(m)),
-    busy: (o) => this.fights.fighting(o) || this.ground.playing(o),
+    busy: (o) => this.fights.fighting(o) || this.ground.playing(o) || this.abyss.inside(o),
     clapped: (a, b) => void (this.engine.highFive(a, b) && this.ctx.waitUntil(this.scheduleBroadcast())),
   });
   private readonly angling = new Angling({
@@ -90,7 +91,7 @@ export class World extends DurableObject<Env> {
     random: () => Math.random(),
     toOwner: (o, m) => this.send(`o:${o}`, JSON.stringify(m)),
     toIsland: (i, m) => this.send(`i:${i}`, JSON.stringify(m)),
-    busy: (o) => this.fights.fighting(o) || this.ground.playing(o),
+    busy: (o) => this.fights.fighting(o) || this.ground.playing(o) || this.abyss.inside(o),
     rings: (i) => this.snapshot(i).data.island.rings ?? 0,
     has: (o, bait) => this.engine.baitsOf(o)[bait] > 0,
     bite: (o, bait) => this.engine.bite(o, bait),
@@ -98,6 +99,36 @@ export class World extends DurableObject<Env> {
       const news = this.engine.landLive(o, fish, size);
       this.ctx.waitUntil(this.scheduleBroadcast());
       return news;
+    },
+  });
+  private readonly abyss: AbyssHall = new AbyssHall({
+    now: () => Date.now(),
+    toWalker: (o, m) => this.send(`walk:${o}`, JSON.stringify(m)),
+    toIsland: (i, m) => this.send(`i:${i}`, JSON.stringify(m)),
+    who: (o) => this.engine.contender(o),
+    free: (o) => this.ctx.getWebSockets(`walk:${o}`).some(outside) && !this.fights.fighting(o) && !this.ground.playing(o),
+    allowed: (o, hard) => this.engine.abyssAllowed(o, hard),
+    week: () => this.engine.abyssWeekNow(),
+    moved: (o, inside) => {
+      const ws = this.ctx.getWebSockets(`walk:${o}`).find(outside), who = ws && walkerOf(ws);
+      if (!inside) return this.arrived(o);
+      this.together.away(o);
+      this.angling.away(o);
+      this.ground.away(o);
+      this.feet.delete(o);
+      // Gone from the island for everybody else.
+      if (who) this.send(`i:${who.island}`, JSON.stringify({ type: 'walk', handle: who.handle, at: null }));
+    },
+    start: (owners, hard) => this.engine.abyssStart(owners, hard),
+    end: (row, floor, won, ms) => {
+      const best = this.engine.abyssEnd(row, floor, won, ms);
+      if (won) this.ctx.waitUntil(this.scheduleBroadcast());
+      return best;
+    },
+    cleared: (owners, week, floor, hard) => {
+      const got = this.engine.abyssCleared(owners, week, floor, hard);
+      this.ctx.waitUntil(this.scheduleBroadcast());
+      return got;
     },
   });
   /** When a pet last smelled the air for its human. */
@@ -156,12 +187,13 @@ export class World extends DurableObject<Env> {
    * playing, or while something is in the air, then stops, so the world can sleep again.
    */
   private runFights(): void {
-    if (this.fightTimer != null || !(this.fights.busy || this.ground.busy || this.angling.busy)) return;
+    if (this.fightTimer != null || !(this.fights.busy || this.ground.busy || this.angling.busy || this.abyss.busy)) return;
     this.fightTimer = setInterval(() => {
       this.fights.tick();
       this.ground.tick();
       this.angling.tick();
-      if (this.fights.busy || this.ground.busy || this.angling.busy || this.fightTimer == null) return;
+      this.abyss.tick();
+      if (this.fights.busy || this.ground.busy || this.angling.busy || this.abyss.busy || this.fightTimer == null) return;
       clearInterval(this.fightTimer);
       this.fightTimer = null;
     }, 50);
@@ -229,7 +261,7 @@ export class World extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server, [`i:${island}`, ipTag]);
     server.send(first.json);
     server.send(JSON.stringify({ type: 'presence', online: this.onlineOwners().length }));
-    for (const f of [...this.fights.current(island), ...this.ground.current(island), ...this.together.current(island), ...this.angling.current(island)]) server.send(JSON.stringify(f));
+    for (const f of [...this.fights.current(island), ...this.ground.current(island), ...this.together.current(island), ...this.angling.current(island), ...this.abyss.current(island)]) server.send(JSON.stringify(f));
     for (const ws of this.ctx.getWebSockets('walk')) {
       const who = walkerOf(ws);
       if (who?.home && who.island === island) server.send(indoors(who));
@@ -307,6 +339,7 @@ export class World extends DurableObject<Env> {
 
   /** On its feet on the island: a duel or a game may be waiting for it. */
   private arrived(ownerId: number): void {
+    if (this.abyss.arrive(ownerId)) return;
     this.fights.arrive(ownerId);
     const me = this.engine.contender(ownerId);
     if (me && !this.fights.fighting(ownerId)) this.ground.arrive(me);
@@ -327,12 +360,14 @@ export class World extends DurableObject<Env> {
   /** Through a door: into a home of this island, or back outside. */
   private entered(ws: WebSocket, who: Walker, home: string | null): void {
     if ((who.home ?? null) === home) return;
+    if (this.abyss.inside(who.owner)) return;
     if (home != null && (this.fights.fighting(who.owner) || !isHome(this.snapshot(who.island).data, home))) return;
     const now: Walker = { ...who, home: home ?? undefined };
     ws.serializeAttachment(now);
     this.send(`i:${who.island}`, indoors(now));
     // Out of the games of the island while inside; whoever comes out may be expected in a duel.
     if (home != null) {
+      this.abyss.quit(who.owner);
       this.ground.away(who.owner);
       this.angling.away(who.owner);
       this.feet.delete(who.owner);
@@ -347,16 +382,18 @@ export class World extends DurableObject<Env> {
       const now = Date.now();
       let count = this.steps.get(ws);
       if (!count || now - count.from >= 1000) this.steps.set(ws, (count = { from: now, n: 0 }));
-      if (++count.n > (this.fights.fighting(who.owner) || this.ground.swift(who.owner) ? RULES.fight : RULES.stroll).stepsPerSecond) return;
+      if (++count.n > (this.fights.fighting(who.owner) || this.ground.swift(who.owner) || this.abyss.inside(who.owner) ? RULES.fight : RULES.stroll).stepsPerSecond) return;
       if (who.home) {
         this.together.step(who, step);
         return this.send(`i:${who.island}`, indoors(who, step));
       }
+      if (this.abyss.step(who.owner, step)) return;
       if (!this.fights.step(who.owner, step) || !this.ground.step(who.owner, step, () => this.engine.contender(who.owner))) return;
       this.together.step(who, step);
       this.angling.step(who, step);
       this.smell(who, step);
     } else {
+      this.abyss.quit(who.owner);
       this.together.away(who.owner);
       this.angling.away(who.owner);
       this.smelled.delete(who.owner);
@@ -438,6 +475,7 @@ export class World extends DurableObject<Env> {
         // A few presses a second are a player; more is a script.
         if (who && this.limits.allow(`fight:${who.owner}`, 24, 1000)) {
           if (home !== undefined) this.entered(ws, who, home);
+          else if (this.abyss.inside(who.owner) || (!who.home && readAbyss(message))) this.abyss.hear(who.owner, message);
           else if (this.together.hear(who, message)) return;
           else if (isDig(message)) return this.dig(who);
           else if (this.angling.hear(who, message)) return this.runFights();
@@ -1198,18 +1236,18 @@ export class World extends DurableObject<Env> {
         if (!me) throw new GameError(404, 'not_found', 'No spirit.');
         if (b.step === 'view') {
           const here = this.onlineOwners().map((o) => (o === me.ownerId ? null : e.contender(o))).filter((c) => !!c && c.island === me.island);
-          return ok({ ...e.fightBoard(a), here: here.slice(0, 50).map((c) => ({ handle: c!.handle, name: c!.name, busy: this.fights.fighting(c!.ownerId) })) });
+          return ok({ ...e.fightBoard(a), here: here.slice(0, 50).map((c) => ({ handle: c!.handle, name: c!.name, busy: this.fights.fighting(c!.ownerId) || this.abyss.inside(c!.ownerId) })) });
         }
         if (b.step === 'ask') {
           const to = this.contenders().find((c) => c.handle === b.to);
           if (!to) throw new GameError(404, 'fight_offline', 'That player is not on the site right now.');
-          if (this.ground.playing(me.ownerId) || this.ground.playing(to.ownerId)) throw new GameError(409, 'fight_busy', 'One of you is playing.');
+          if (this.ground.playing(me.ownerId) || this.ground.playing(to.ownerId) || this.abyss.inside(me.ownerId) || this.abyss.inside(to.ownerId)) throw new GameError(409, 'fight_busy', 'One of you is playing.');
           const r = this.fights.ask(me, to);
           this.runFights();
           return ok(r, 201);
         }
         if (b.step === 'yes' || b.step === 'no') {
-          if (b.step === 'yes' && this.ground.playing(me.ownerId)) throw new GameError(409, 'fight_busy', 'Finish your game first.');
+          if (b.step === 'yes' && (this.ground.playing(me.ownerId) || this.abyss.inside(me.ownerId))) throw new GameError(409, 'fight_busy', 'Finish your game first.');
           const r = this.fights.answer(me.ownerId, b.ask_id, b.step === 'yes');
           // A duel begins: a game the two were waiting for goes on without them.
           if (b.step === 'yes') for (const c of this.contenders()) if (c.handle === r.ask.from.handle || c.handle === r.ask.to.handle) this.ground.leave(c);
@@ -1220,13 +1258,21 @@ export class World extends DurableObject<Env> {
           const level = practiceLevel(b.level);
           if (!level) throw new GameError(400, 'bad_level', 'level must be easy, medium, hard or legend.');
           if (e.practiceView(me.ownerId).today) throw new GameError(409, 'practice_done', 'The master fights once a day. Come back tomorrow.');
-          if (this.ground.playing(me.ownerId)) throw new GameError(409, 'fight_busy', 'Finish your game first.');
+          if (this.ground.playing(me.ownerId) || this.abyss.inside(me.ownerId)) throw new GameError(409, 'fight_busy', 'Finish your game first.');
           this.fights.practice(me, level, this.together.spotOf(me.ownerId));
           this.runFights();
           return ok({ level }, 201);
         }
         if (b.step === 'style') return ok({ mine: e.wearStyle(me.ownerId, b.style) });
         throw new GameError(400, 'bad_step', 'step must be view, ask, yes, no, practice or style.');
+      }
+      // The upside-down pagoda: the card at the gate and what the seals buy. The descent itself goes through the walking socket.
+      case 'abyss': {
+        if (!human) throw new GameError(403, 'humans_only', 'Only your human can go down there.');
+        this.limit(`abyss-act:${a.id}`, 30, 60_000);
+        if (b.step === 'view') return ok(e.abyssCard(a));
+        if (b.step === 'buy') return ok(e.abyssBuy(a, b.item));
+        throw new GameError(400, 'bad_step', 'step must be view or buy.');
       }
       // Games on foot (tag, hide and seek, king of the hill, the ghost), tokens and the token shop.
       case 'isle': {
