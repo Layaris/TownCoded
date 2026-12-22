@@ -245,7 +245,7 @@ export function wearLeaves(shader: THREE.WebGLProgramParametersWithUniforms, clo
       if (!gl_FrontFacing && leafHere < .5) discard;
       diffuseColor.a *= mix(1., smoothstep(.10, .34, abs(dot(square, normalize(vViewPosition)))), leafHere);
       spray.rb /= max(spray.g, .25);
-      diffuseColor.rgb *= .5 + .75 * spray.r;
+      diffuseColor.rgb *= .34 + 1.02 * spray.r;
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.92, .30, .46), min(1., spray.b));`)
     // A leaf takes the light of the cloud it belongs to, whichever side it shows.
     .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (!gl_FrontFacing) normal = -normal;')

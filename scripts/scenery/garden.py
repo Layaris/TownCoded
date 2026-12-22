@@ -520,7 +520,7 @@ def camellia(name):
         for j in range(3):
             a = (j - 1) * .85 + rng.uniform(-.2, .2) + (PI if (i + j) % 4 == 3 else 0)
             d = np.array([np.sin(a), rng.uniform(-.25, .12), np.cos(a)])
-            p = np.array(c) + d * np.array(s) * 1.05
+            p = np.array(c) + d * np.array(s) * 1.15
             red = ('#e9413c', '#a81e2a') if k % 4 else ('#ffd6da', '#e88494')
             blossom(m, p, d + [0, .15, 0], .052, red[0], red[1], '#f7c948', 6, .45, k, layers=2, stamens=False)
             k += 1
