@@ -143,9 +143,10 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [camera, handle]);
 
-  useEffect(() => onFight(({ me: side, duel, who, e }) => {
+  useEffect(() => onFight(({ me: side, duel, who, e, pit }) => {
     const b = body.current;
-    if (!b || side == null) return;
+    // Down in the pagoda another body takes the blows (PitRig).
+    if (!b || side == null || pit) return;
     const mine = 'who' in e && e.who === side;
     if (e.k === 'warp' && mine) Object.assign(b, { x: e.x, z: e.z, y: 0, vx: 0, vz: 0, vy: 0, grounded: true, on: null, wind: null });
     if (e.k === 'leap' && mine) {
