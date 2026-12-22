@@ -14,14 +14,14 @@ export function Creature({ look, pet, act, castShadow, receiveShadow }: { look: 
   const silk = useContext(PetCoat);
   const youth = useContext(YoungPet);
   const body = useMemo(
-    () => new CreatureBody(scene, (asset.extras as { build: Build }).build, { tint: look.tint, silk: pet ? silk : 0, youth: pet ? youth : 0, castShadow, receiveShadow }),
-    [scene, asset, look.tint, pet, silk, youth, castShadow, receiveShadow],
+    () => new CreatureBody(scene, (asset.extras as { build: Build }).build, { tint: look.tint, finish: look.finish, silk: pet ? silk : 0, youth: pet ? youth : 0, castShadow, receiveShadow }),
+    [scene, asset, look.tint, look.finish, pet, silk, youth, castShadow, receiveShadow],
   );
   useEffect(() => () => body.dispose(), [body]);
   return (
     <>
       <primitive object={body.root} dispose={null} />
-      <PetLife body={body} act={act} />
+      {look.finish !== 'stone' && <PetLife body={body} act={act} />}
     </>
   );
 }

@@ -1,7 +1,7 @@
-import { albumPicture } from '../albumPictures';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ALBUM_BY_ID, WORK_BY_ID, YOKAI } from '@towncoded/shared';
 import { api } from '../api';
+import { albumArt } from '../albumArt';
 import { useLang, type Lang } from '../i18n';
 
 const IslandHistory = lazy(() => import('../components/IslandHistory'));
@@ -112,7 +112,7 @@ export default function DiaryPage({ island }: { island: number }) {
             return <article key={p.week} style={{borderRadius:16,background:'#174547',color:'#fff6df',padding:14}}>
               <b style={{color:'#ffdc99'}}>{dateText(p.from,lang)}</b>
               {p.fish && species && <>
-                <img loading="lazy" style={{display:'block',objectFit:'contain',width:'100%'}} height="104" alt="" src={albumPicture(species.id)}/>
+                <img loading="lazy" style={{display:'block',objectFit:'contain',width:'100%'}} height="104" alt="" src={albumArt(species.id)}/>
                 <div>{species.name[lang]}</div>
                 <a style={{color:'#ffdc99'}} href={'/a/'+p.fish.handle}>{p.fish.name}</a>
               </>}

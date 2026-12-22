@@ -16,6 +16,7 @@ Needs Python with `numpy scipy scikit-image xatlas fast-simplification pillow nu
 - `trophies.py`, `season.py`, `album.py`: trophies of the island games, prizes of the season path, prizes of the albums.
 - `treasure.py`: chest, lid (hinged at its origin), hole and spade of the treasure of the day.
 - `harvest.py`: the vegetables, only photographed. After `make.py out/ ortaggi/` run `node scripts/scenery/pictures.mjs out/` (never pack them into the game).
+- `pen.py`, `tomb.py`: pen of the familiars, tomb of the graveyard. `tackle.py`: bait stall, float, rod, tackle box, bucket.
 - `forge.py`: the two plinths of the forged decorations. The shiny and the mythic versions are not sculpted: `three/forged.ts` paints the plain model again.
 - `Model.joint()` and `m.swing` make a piece swing for ever (the `Idle` clip): wind chime, carp streamers, kite. A joint is one more draw call.
 

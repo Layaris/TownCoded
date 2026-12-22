@@ -63,7 +63,8 @@ function voxParts(key: string) {
     case 'workshop': return models.workshopParts(id, Number(extra));
     case 'yokai': return models.yokaiParts(id, YOKAI.find((y) => y.id === id)?.color ?? '#888888');
     case 'tomb': return models.tombParts(id);
-    case 'pen': return models.penParts();
+    case 'familiar': return models.familiarParts(id, extra);
+    case 'familiar-pen': return models.penParts();
     case 'banner': return models.bannerParts(id);
     case 'garden': return models.gardenParts(Number(id));
     case 'cloud': return models.cloudParts(id);

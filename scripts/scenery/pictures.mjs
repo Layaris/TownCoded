@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { assets, openBrowser, openThumbs, sideBySide } from '../catalogue/game.mjs';
 
 const shelf = join(assets, 'towncoded-3d-v1'), lent = join(shelf, 'ortaggi');
-const VERSION = '-v2'; // the same as in apps/web/src/albumPictures.ts
+const VERSION = '-v2'; // the same as in apps/web/src/albumArt.ts
 const W = 480, H = 368;
 cpSync(join(process.argv[2], 'ortaggi'), lent, { recursive: true });
 const { server, url } = await openThumbs();

@@ -132,12 +132,6 @@ const names = new Set([
   'accessori/bokken',
   'accessori/spirit_orb',
   'accessori/goldfish_bag',
-  'yokai/bakeneko',
-  'yokai/kappa',
-  'yokai/tengu',
-  'yokai/nurikabe',
-  'yokai/jorogumo',
-  'yokai/umibozu',
   'interni/tatami',
   'interni/futon',
   'interni/low_table',
@@ -162,6 +156,8 @@ const names = new Set([
   'ambiente/covered_market',
   'ambiente/order_board',
   'ambiente/shrine',
+  'ambiente/familiar_pen',
+  'ambiente/familiar_tomb',
   'ambiente/ascension_crystal',
   'ambiente/ascension_crystal_rose',
   'ambiente/plot_fence',
@@ -249,6 +245,9 @@ const revisedGraphics: Readonly<Record<string, string | undefined>> = {
   'ambiente/ascension_crystal': 'ambiente/ascension_crystal-v2',
   'ambiente/snow_rowan': 'ambiente/snow_rowan-v2',
   'ambiente/plaza_sakura': 'ambiente/plaza_sakura-v2',
+  'attivita/fishing_rod': 'attivita/fishing_rod-v2',
+  'attivita/tackle_box': 'attivita/tackle_box-v2',
+  'attivita/fishing_bucket': 'attivita/fishing_bucket-v2',
   'catalogo/sakura_tree': 'catalogo/sakura_tree-v2',
   'abiti/haori': 'abiti/haori-v2',
   'ambiente/pine': 'ambiente/pine-v3',
@@ -334,6 +333,8 @@ const aliases: Readonly<Record<string, string | undefined>> = {
   'tree:sakura': 'catalogo/sakura_tree',
   'great-tree': 'catalogo/sakura_tree',
   sign: 'ambiente/plot_sign',
+  'familiar-pen': 'ambiente/familiar_pen',
+  tomb: 'ambiente/familiar_tomb',
   banner: 'ambiente/clan_banner',
   scaffold: 'ambiente/construction_scaffold',
   'home-scaffold': 'ambiente/construction_scaffold',
@@ -355,7 +356,7 @@ const aliases: Readonly<Record<string, string | undefined>> = {
   'ring:shrine': 'ambiente/shrine',
 };
 const family: Readonly<Record<string, string | undefined>> = {
-  decor: 'catalogo', work: 'catalogo', yokai: 'yokai',
+  decor: 'catalogo', work: 'catalogo',
 };
 
 export type Forge = 'shiny' | 'mythic';
@@ -385,6 +386,7 @@ export function replacementFor(model: string): string | undefined {
 const accentMaterials: Readonly<Record<string, readonly string[] | undefined>> = {
   banner: ['#8e829c'],
   sign: ['#cb8a8a'],
+  tomb: ['#9fb4c7'],
   'home:1': ['dye'],
   'home:3': ['dye'],
   'home:4': ['dye'],

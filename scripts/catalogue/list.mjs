@@ -37,7 +37,7 @@ const LAND = {
   'ambiente/stone_stairs-v2': 'Scale di pietra', 'ambiente/wood_bench-v2': 'Panchina', 'extra/ofuda': 'Spirito di carta, primo grado',
 };
 const EVENTS = { capsule_kiosk: 'Chiosco delle capsule', festival_garland: 'Festone della festa', wish_rack: 'Rastrelliera dei desideri', rain_cloud: 'Nuvola di pioggia', shooting_star: 'Stella cadente', sky_rainbow: 'Arcobaleno' };
-const GEAR = { fishing_rod: 'Canna da pesca', tackle_box: 'Cassetta da pesca', fishing_bucket: 'Secchio dei pesci' };
+const GEAR = { 'fishing_rod-v2': 'Canna da pesca', 'tackle_box-v2': 'Cassetta da pesca', 'fishing_bucket-v2': 'Secchio dei pesci' };
 /** Same model under two names, or replaced and kept only for old pages. */
 const DOUBLES = /^(catalogo\/(well|notice_board|shrine|ramen_alley|onsen|arcade_hall|great_torii|sky_pagoda|sky_bridge|paper_lanterns|shikigami)|ambiente\/(covered_market|order_board|shrine|construction_scaffold)|eventi\/(sky_ferry|wish_lantern|night_market_awning|traveler)|interni\/(tatami|washitsu-.*))(-|$)/;
 
@@ -104,7 +104,7 @@ export function buildList(game, root) {
   section('Luoghi ed edifici dell’isola', '', glb(PLACES));
   section('Botteghe dei mestieri', '', Object.keys(TRADES).map((t) => ({ it: WORKSHOP_NAMES[t].it, pics: [`glb:botteghe/${t}-v2`] })));
   section('Edifici del clan', '', Object.entries({ hall: 'Sala del clan', dojo: 'Dojo', onsen: 'Onsen del clan', pond: 'Stagno', koi: 'Koi dello stagno', court: 'Cortile', bell: 'Campana del clan', trophy: 'Trofeo del torneo' }).map(([p, it]) => ({ it, pics: [`clan:${p}`] })));
-  section('Eventi e cimitero', '', [...glb(EVENTS, 'eventi/'), { it: 'Lapide del cimitero', pics: ['vox:tomb:#9fb4c7'] }, { it: 'Recinto dei famigli', pics: ['vox:pen'] }]);
+  section('Eventi e cimitero', '', [...glb(EVENTS, 'eventi/'), { it: 'Lapide del cimitero', pics: ['vox:tomb:#9fb4c7'] }, { it: 'Recinto dei famigli', pics: ['vox:familiar-pen'] }]);
   for (const [theme, [title, pieces]] of Object.entries(RING)) {
     const place = { bamboo: ['giorno', 'notte-a-piedi'], snow: ['giorno', 'notte'], volcano: ['giorno', 'notte'], sea: ['giorno', 'notte'] }[theme];
     const file = { bamboo: 'bambu', snow: 'neve', volcano: 'vulcano', sea: 'mare' }[theme];
@@ -125,13 +125,13 @@ export function buildList(game, root) {
   ]);
   section('Pesca', 'Sopra i pesci della pesca classica, sotto i dieci pesci fantastici della cascata.', [
     ...glb(GEAR, 'attivita/'),
-    ...FISH.map((f) => ({ it: f.name.it, id: f.id, note: 'disegno e modello', pics: [`asset:${SHELF}/immagini-album/${f.id}.png`, `tank:${f.id}`] })),
-    ...SKY_FISH.map((f) => shape(f.name.it, `shore:fishModel:["${f.id}"]`, 'pesca a piedi')),
-    shape('Banco delle esche', 'shore:stallModel'), shape('Galleggiante', 'shore:floatModel'),
+    ...FISH.map((f) => ({ it: f.name.it, id: f.id, note: 'disegno e modello', pics: [`asset:${SHELF}/immagini-album/${f.id}-v2.webp`, `tank:${f.id}`] })),
+    ...SKY_FISH.map((f) => ({ it: f.name.it, note: 'pesca a piedi', pics: [`life:fish:${f.id}`] })),
+    ...glb({ bait_stall: 'Banco delle esche', fishing_float: 'Galleggiante' }, 'attivita/'),
   ]);
   section('Ortaggi', 'Disegni usati nell’orto e nell’album.', CROPS.map((c) => ({ it: c.name.it, id: c.id, pics: [`asset:${SHELF}/immagini-album/${c.id}-v2.webp`] })));
   section('Tesoro del giorno', '', [{ it: 'Forziere', pics: ['treasure:open'] }, ...glb({ hole: 'Buca scavata', spade: 'Vanga' }, 'tesoro/')]);
-  section('Yokai della settimana', 'I mostri che tutta l’isola combatte insieme.', YOKAI.map((y) => ({ it: y.name.it, pics: [`glb:yokai/${y.id}`] })));
+  section('Yokai della settimana', 'I mostri che tutta l’isola combatte insieme.', YOKAI.map((y) => ({ it: y.name.it, pics: [`vox:yokai:${y.id}`] })));
   section('Armi dei duelli e Maestro', '', [
     ...Object.entries({ bokken: 'Spada di bambù', fan: 'Ventaglio da guerra', spear: 'Lancia', beads: 'Rosario' }).map(([w, it]) => ({ it, pics: [`weapon:${w}`] })),
     shape('Maestro Tengu, il viso', 'master:tenguModel'), shape('Tappeto del Maestro', 'master:dojoModel'),
