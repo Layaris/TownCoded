@@ -69,14 +69,20 @@ export abstract class EngineFights extends EngineStroll {
       nextAt: nextDayStart(now, this.tz),
     };
   }
-  /** Keeps the practice of today and gives its prize, outside the cap of the games. Returns the tokens. Not a duel of the ranking. */
-  practiceDone(ownerId: number, level: PracticeLevel, won: boolean): number {
+  /**
+   * Keeps the practice of today and gives its prize, outside the cap of the games. Returns the tokens. Not a duel of the
+   * ranking. A `free` one gives nothing and spends nothing: it only remembers the hardest level won.
+   */
+  practiceDone(ownerId: number, level: PracticeLevel, won: boolean, free = false): number {
     const p = RULES.fight.practice;
     const day = dayKey(this.now(), this.tz);
     return this.tx(() => {
       const { today, best } = this.practiceView(ownerId);
-      if (today) return 0;
       const top = won && PRACTICE_LEVELS.indexOf(level) > (best ? PRACTICE_LEVELS.indexOf(best) : -1) ? level : best;
+      if (free || today) {
+        if (top !== best) this.run(`UPDATE practice SET best = ? WHERE owner_id = ?`, top, ownerId);
+        return 0;
+      }
       this.run(`INSERT OR REPLACE INTO practice (owner_id, day, level, won, best) VALUES (?, ?, ?, ?, ?)`, ownerId, day, level, won ? 1 : 0, top);
       const { tokens, xp } = won ? p.levels[level] : { tokens: 0, xp: p.lose };
       this.run(`UPDATE owners SET fight_xp = fight_xp + ?, tokens = tokens + ? WHERE id = ?`, xp, tokens, ownerId);

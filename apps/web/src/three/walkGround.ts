@@ -506,15 +506,17 @@ export function clearCrown(from: THREE.Vector3, to: THREE.Vector3, margin = 0): 
   return hit > 0 && hit < 1 ? Math.max(hit * 0.94, 0.25) : 1;
 }
 
-/** Two fighters by the great tree: the view comes down until it looks under the leaves, and only then nearer. */
-export function underCrown(from: THREE.Vector3, to: THREE.Vector3) {
-  const low = from.y + 0.4, high = to.y, margin = 0.9;
+/** Two fighters by the great tree: the view comes down until it sees them all (and what it looks at) under the leaves, and only then nearer. */
+export function underCrown(from: THREE.Vector3, to: THREE.Vector3, ...who: { x: number; y: number; z: number }[]) {
+  const low = from.y + 0.4, high = to.y;
+  const open = () => who.reduce((k, p) => Math.min(k, clearCrown(head.set(p.x, p.y + 1.2, p.z), to, 0.9)), clearCrown(from, to, 0.9));
   for (let k = 16; k >= 0; k--) {
     to.y = low + ((high - low) * k) / 16;
-    if (clearCrown(from, to, margin) === 1) return;
+    if (open() === 1) return;
   }
-  to.lerpVectors(from, to, clearCrown(from, to, margin));
+  to.lerpVectors(from, to, open());
 }
+const head = new THREE.Vector3();
 
 export function turn(a: number, b: number, k: number) {
   return a + THREE.MathUtils.euclideanModulo(b - a + Math.PI, Math.PI * 2) * k - Math.PI * k;

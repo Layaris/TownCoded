@@ -150,7 +150,7 @@ export function buildList(game, root) {
     ...[['Ninja', 'ninja'], ['Samurai', 'samurai'], ['Onmyoji', 'onmyoji'], ['Oni', 'oni'], ['Miko', 'miko']].map(([it, c]) => ({ ...scenes(it, 'le due abilità', `classi-${c}-1`, `classi-${c}-2`), wide: true, from: ['apps/web/src/three/ClassFx.tsx'] })),
   ]);
   section('Effetti: colpi e movimento', '', [
-    ...[['Colpo rapido', 'pvp-mossa-colpo-rapido'], ['Terzo colpo', 'pvp-mossa-terzo-colpo'], ['Colpo caricato', 'pvp-mossa-colpo-caricato'], ['Parata', 'pvp-mossa-parata'], ['Schivata', 'pvp-mossa-schivata'], ['KO', 'pvp-ko']].map(([it, f]) => ({ ...scenes(it, 'duelli', f), from: fightFx })),
+    ...[['Colpo rapido', 'pvp-mossa-colpo-rapido'], ['Terzo colpo', 'pvp-mossa-terzo-colpo'], ['Colpo caricato', 'pvp-mossa-colpo-caricato'], ['Parata', 'pvp-mossa-parata'], ['Schivata', 'pvp-mossa-schivata'], ['Supermossa da lontano', 'pvp-mossa-supermossa-da-lontano'], ['Urto contro un albero', 'pvp-mossa-urto-albero'], ['KO', 'pvp-ko']].map(([it, f]) => ({ ...scenes(it, 'duelli', f), from: fightFx })),
     { ...scenes('Aura che si carica', 'duelli, una fiamma del colore di ogni aura', 'pvp-aura-carica-dorata', 'pvp-aura-carica-fox', 'pvp-aura-carica-crimson'), wide: true, from: ['apps/web/src/three/AuraFx.tsx'] },
     { ...scenes('Sfere di energia', 'duelli: lancio e sfera respinta', 'pvp-aura-sfera-grande', 'pvp-aura-sfera-respinta'), wide: true, from: ['apps/web/src/three/AuraFx.tsx'] },
     { ...scenes('Palla di neve e petali lanciati', 'giochi', 'giochi-palle-di-neve', 'giochi-petali'), wide: true, from: ['apps/web/src/three/PlaygroundFx.tsx'] },
