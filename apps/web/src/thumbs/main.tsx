@@ -18,14 +18,20 @@ import { accessoryParts, decorParts, petParts } from '../three/models';
 import { graphicAsset } from '../three/graphics';
 import { crownModel, ghostModel, hatModel, hillMesh, isleMaterial, oniModel, shapeModel } from '../three/isleShapes';
 import { plotPlacement } from '../three/layout';
+import { extraItem } from './extra';
 
 const id = new URLSearchParams(location.search).get('item') ?? '';
 const def = ITEM_BY_ID.get(id);
 const center = new THREE.Vector3();
+let loading = false, quiet = 0;
+THREE.DefaultLoadingManager.onStart = () => void (loading = true);
+THREE.DefaultLoadingManager.onLoad = () => [loading, quiet] = [false, performance.now()];
 
 declare global {
   interface Window {
     fitThumb?: () => void;
+    /** Something is drawn and nothing has been loading for a while. */
+    thumbReady?: () => boolean;
   }
 }
 
@@ -62,6 +68,8 @@ function gameModel(name: string) {
 function Item() {
   const slot = def?.slot;
   const agent = useMemo(spirit, []);
+  const extra = extraItem(id);
+  if (extra) return extra;
   if (id.startsWith('room_') || /^floor_[12]$/.test(id)) {
     const url = graphicAsset(id.startsWith('room_') ? `interni/${id}` : `catalogo/${id}`);
     return url ? <Model url={url} /> : null;
@@ -149,10 +157,15 @@ const itemFraming: Readonly<Record<string, { radius: number; direction?: [number
 function Framing({ target }: { target: React.RefObject<THREE.Group | null> }) {
   const { camera, invalidate } = useThree();
   useEffect(() => {
+    window.thumbReady = () => {
+      let meshes = 0;
+      target.current?.traverse((o) => void ((o as THREE.Mesh).isMesh && meshes++));
+      return meshes > 0 && !loading && performance.now() - quiet > 600;
+    };
     window.fitThumb = () => {
       const g = target.current;
       if (!g) return;
-      const box = def?.slot === 'home' ? homeBox(g) : isMount(id.split('-')[0]) ? shownBox(g) : new THREE.Box3().setFromObject(g);
+      const box = def?.slot === 'home' ? homeBox(g) : isMount(id.split('-')[0]) || id.startsWith('tack:') ? shownBox(g) : new THREE.Box3().setFromObject(g);
       const size = box.getSize(new THREE.Vector3());
       const mid = box.getCenter(new THREE.Vector3());
       // Houses need room for the roof corners and the porch in the three-quarter view.
