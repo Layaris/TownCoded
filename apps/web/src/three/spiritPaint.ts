@@ -54,6 +54,11 @@ vec3 aside(vec2 q) {
 }
 float cover(float d, float w) { return 1.0 - smoothstep(-w, w, d); }
 float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+float hairNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  float a = i.x + i.y * 57.0;
+  return mix(mix(hash1(a), hash1(a + 1.0), f.x), mix(hash1(a + 57.0), hash1(a + 58.0), f.x), f.y);
+}
 vec2 hash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
 
 /* --- the face: x to its left, y up, in the measures of the head --- */
@@ -288,11 +293,25 @@ if (kind < .5) {
   base_ *= 1.0 + .045 * sin(t.x) * sin(t.y) * (1.0 - smoothstep(.0006, .0022, length(fwidth(vRest.xy))));
   base_ *= mix(vec3(.46, .42, .50), vec3(1.0), shade);
 } else if (kind < 1.5) {
-  float n = vFlow.w;
-  float fine = 1.0 - smoothstep(.25, .9, fwidth(n));
-  float streak = (hash1(floor(n * 1.6)) - .5) * .15 + (hash1(floor(n * 4.7) + 9.0) - .5) * .08;
-  base_ *= 1.0 + streak * fine;
-  base_ *= mix(vec3(.36, .33, .40), vec3(1.0), pow(shade, 1.25));
+  // Hair by hair. n counts them across the lock, vMark.w goes from the root (0) to the end (1), vMark.z from side to side.
+  float n = vFlow.w + 64.0, v = vMark.w, one = floor(n), px = fwidth(n);
+  float fine = 1.0 - smoothstep(.30, .75, px);
+  float side_ = abs(vMark.z * 2.0 - 1.0);
+  // Each ends where it likes, those at the sides sooner; near its end it gets thin and lets see what is behind.
+  float ends_ = 1.02 - .34 * hash1(one + 3.0) * hash1(one + 3.0) - .16 * side_ * side_ * hash1(one + 7.0);
+  float thin = mix(.62, .16, smoothstep(ends_ - .42, ends_, v)) - .10 * side_ * smoothstep(.1, .5, v);
+  float alone = abs(fract(n) - .5);
+  float there = clamp((thin - alone) / max(px, .02) + .5, 0.0, 1.0) * step(v, ends_) * step(hash1(one + 11.0) * .16 * step(.001, v), v);
+  diffuseColor.a = mix(1.0, there, fine * max(smoothstep(.30, .55, v), step(v, .16)));
+  if (diffuseColor.a < .12) discard;
+  // Tones: broad bands, single hairs, a few lighter ones.
+  float broad = hairNoise(vec2(n * .22, v * 1.3)) - .5, near_ = hash1(one) - .5;
+  float tone_ = 1.0 + broad * .34 + near_ * .22 * fine + step(.90, hash1(one + 21.0)) * .22 * fine;
+  // Dark where it is born, between the hairs, and a little lighter and warmer where the sun has been.
+  tone_ *= mix(.52, 1.0, smoothstep(.0, .34, v)) * mix(1.0, .80, smoothstep(.22, .5, alone) * fine);
+  base_ *= tone_;
+  base_ = mix(base_, base_ * vec3(1.16, 1.06, .96) + vec3(.012, .007, .003), smoothstep(.45, 1.0, v) * .8);
+  base_ *= mix(vec3(.30, .27, .33), vec3(1.0), pow(shade, 1.15));
 } else if (kind < 3.5) {
   if (kind > 2.5 && vRest.z > .05 && vFront > .12) base_ = face(base_, vRest.xy, max(length(fwidth(vRest.xy)) * .5, .0004), aside(vRest.xy));
   base_ *= mix(vec3(.66, .43, .42), vec3(1.0), shade);
@@ -311,7 +330,7 @@ const GLOW = /* glsl */ `
   float rim = pow(1.0 - facing_, 3.0);
   vec3 up_ = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
   float sky = .45 + .55 * clamp(dot(normal, up_) * .5 + .5, 0.0, 1.0);
-  totalEmissiveRadiance += base_ * vMark.z;
+  if (kind > 1.5 || kind < .5) totalEmissiveRadiance += base_ * vMark.z;
   if (kind < .5) totalEmissiveRadiance += (base_ * .55 + .05) * rim * .32 * shade;
   else if (kind > 1.5 && kind < 3.5) {
     // Light goes a little way into the skin: it never turns grey in the shade.
@@ -321,13 +340,26 @@ const GLOW = /* glsl */ `
 }
 `;
 
+/** Every hair is a small cylinder, and so is every handful of them: the light sees both. */
+const STRANDS = /* glsl */ `
+if (kind > .5 && kind < 1.5) {
+  float n = vFlow.w + 64.0, fine = 1.0 - smoothstep(.30, .75, fwidth(n));
+  vec3 across = normalize(cross(normalize(vStrand), normal) + 1e-5);
+  // Which way "across" grows on this lock.
+  float grows = sign(dot(across, -dFdx(vViewPosition) * dFdx(n) - dFdy(vViewPosition) * dFdy(n)) + 1e-9);
+  float handful = hairNoise(vec2(n * .28 + .35, vMark.w * 1.6)) - hairNoise(vec2(n * .28 - .35, vMark.w * 1.6));
+  normal = normalize(normal + across * grows * ((fract(n) - .5) * .85 * fine - handful * .55));
+}
+`;
+
 /** The shine of hair follows the locks: two bands, one nearly white, one of its own colour. */
 const HAIR = /* glsl */ `
 if (kind > .5 && kind < 1.5) {
   vec3 V = normalize(vViewPosition);
   vec3 T = normalize(vStrand);
-  float n = vFlow.w;
-  float slip = (hash1(floor(n * 2.2)) - .5) * .16 + (hash1(floor(n * 5.7)) - .5) * .10;
+  float n = vFlow.w + 64.0, fine = 1.0 - smoothstep(.30, .75, fwidth(n));
+  float slip = (hairNoise(vec2(n * .30, vMark.w * 2.0)) - .5) * .26 + (hash1(floor(n) + 5.0) - .5) * .15 * fine;
+  float spark = mix(.8, .35 + 1.0 * hash1(floor(n) + 13.0), fine);
   vec3 up_ = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
   // The sun of the scene, and always a window above whoever looks.
   vec3 L1 = normalize(up_ * .85 + V * .75);
@@ -345,7 +377,7 @@ if (kind > .5 && kind < 1.5) {
     float b = dot(normalize(T + geometryNormal * (slip + .16)), H);
     float s1 = pow(sqrt(max(1.0 - a * a, 0.0)), 70.0), s2 = pow(sqrt(max(1.0 - b * b, 0.0)), 20.0);
     float on = k == 0 ? 1.0 : lit;
-    reflectedLight.directSpecular += ((tint * .65 + .16) * s1 * .95 + (tint * 1.1 + .012) * s2 * .40) * on * shade * shade * (light_ * .75 + .12);
+    reflectedLight.directSpecular += ((tint * .55 + .13) * s1 * .90 * spark + (tint * 1.25 + .012) * s2 * .46) * on * shade * shade * (light_ * .75 + .12);
   }
   float rim = pow(1.0 - clamp(dot(geometryNormal, V), 0.0, 1.0), 3.5);
   reflectedLight.directSpecular += (tint * .8 + .05) * rim * .38 * shade * light_;
@@ -353,7 +385,7 @@ if (kind > .5 && kind < 1.5) {
 `;
 
 export function spiritMaterial(face: FaceState, side: THREE.Side = THREE.FrontSide) {
-  const material = new THREE.MeshStandardMaterial({ side, roughness: 1, metalness: 0 });
+  const material = new THREE.MeshStandardMaterial({ side, roughness: 1, metalness: 0, alphaToCoverage: true });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uIris: face.iris, uBrow: face.brow, uSkin: face.skin, uGaze: face.gaze, uLids: face.lids, uMood: face.mood, uFlush: face.flush });
     shader.vertexShader = VERTEX_HEAD + shader.vertexShader
@@ -369,7 +401,8 @@ export function spiritMaterial(face: FaceState, side: THREE.Side = THREE.FrontSi
       .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${FRAGMENT_HEAD}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${ROUGH}`)
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = kind > 3.5 && kind < 4.5 ? .35 : vMark.w;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = kind > 3.5 && kind < 4.5 ? .35 : kind > .5 && kind < 1.5 ? 0.0 : vMark.w;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${STRANDS}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${GLOW}`)
       // The hair throws only a light shade on the face: hard edges there would draw wrinkles.
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/\? (getShadow\([^;]*\)) : 1\.0;/g, '? (kind > 1.5 && kind < 3.5 ? mix(1.0, $1, .4) : $1) : 1.0;'))

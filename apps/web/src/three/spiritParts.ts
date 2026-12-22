@@ -32,7 +32,7 @@ export function spiritFiles(agent: AgentView): { role: Role; url: string }[] {
     { role: 'base', url: part('base') },
     { role: 'outfit', url: part(`outfit-${OUTFITS.has(agent.outfit ?? '') ? agent.outfit : 'haori'}`) },
   ];
-  if (hair !== 'bald') files.push({ role: 'hair', url: part(`hair-${hair}`) });
+  if (hair !== 'bald') files.push({ role: 'hair', url: part(`hair-${hair}-2`) });
   if (beard !== 'none') files.push({ role: 'beard', url: part(`beard-${beard}`) });
   for (const [role, key] of [['hat', `copricapi/${agent.head}`], ['accessory', `accessori/${agent.accessory}`], ['charm', agent.level === 0 ? 'extra/ofuda' : '']] as const) {
     const url = graphicAsset(key);
@@ -134,8 +134,15 @@ function sculpted(source: THREE.BufferGeometry, kindName: string, cover: number)
     a.normal.set([n.getX(i), n.getY(i), n.getZ(i)], i * 3);
     // Tones of hair and skin are stored halved, so they can go above one.
     const k = mul ? 2 : 1;
-    a.paint.set([c.getX(i) * k * (mul?.r ?? 1), c.getY(i) * k * (mul?.g ?? 1), c.getZ(i) * k * (mul?.b ?? 1), 0.8], i * 4);
-    a.mark.set([kind, c.getW(i), 0, 0], i * 4);
+    if (hair) {
+      // Tone, how far along the lock and across it: the single hairs are drawn from these (spiritPaint.ts).
+      const t = c.getX(i) * 2;
+      a.paint.set([t * hairTone.r, t * hairTone.g, t * hairTone.b, 0.8], i * 4);
+      a.mark.set([kind, c.getW(i), c.getZ(i) * 2, c.getY(i) * 2], i * 4);
+    } else {
+      a.paint.set([c.getX(i) * k * (mul?.r ?? 1), c.getY(i) * k * (mul?.g ?? 1), c.getZ(i) * k * (mul?.b ?? 1), 0.8], i * 4);
+      a.mark.set([kind, c.getW(i), 0, 0], i * 4);
+    }
     a.flow.set([f.getX(i) / 512, f.getY(i) / 512, f.getZ(i) / 512, f.getW(i) / 512], i * 4);
     a.skinIndex.set([j.getX(i), j.getY(i), j.getZ(i), j.getW(i)], i * 4);
     a.skinWeight.set([w.getX(i), w.getY(i), w.getZ(i), w.getW(i)], i * 4);
