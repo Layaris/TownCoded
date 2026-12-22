@@ -3,6 +3,7 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { seeded, type Shape } from '@towncoded/shared';
 import { pathDecor, pathHats } from './pathShapes';
+import { sculpted } from './sculpted';
 import { shoreDecor } from './shoreShapes';
 
 /**
@@ -121,114 +122,10 @@ export const cheeks = (x: number, y: number, z: number, r: number): Bit[] => [-1
 export const smile = (y: number, z: number, r: number, color = '#5a2430'): Bit => ({ g: ring(r, r * 0.2, PI, 14), c: color, at: [0, y, z], turn: [0, 0, PI] });
 
 // ---------------------------------------------------------------------------
-// Hide and seek: things that stand around an island
-
-const shapes: Record<Shape, () => Bit[]> = {
-  lantern: () => [
-    { g: facets(turned([[0.36, 0], [0.38, 0.1], [0.3, 0.16], [0.2, 0.2]], 6, false)), c: '#a9b1a8', low: '#7d8780' },
-    { g: turned([[0.15, 0.18], [0.12, 0.42], [0.13, 0.62]], 12), c: '#b4bcb2', low: '#8f9991' },
-    { g: ring(0.135, 0.025), c: '#98a29a', at: [0, 0.4, 0], turn: [PI / 2, 0, 0] },
-    { g: facets(turned([[0.13, 0.6], [0.31, 0.68], [0.33, 0.75], [0, 0.76]], 6, false)), c: '#b9c1b7', low: '#8f9991' },
-    { g: box(0.27, 0.27, 0.27, 0.04), c: '#ffcf7a', low: '#ff9b4e', glow: 0.85, at: [0, 0.89, 0] },
-    ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]): Bit => ({ g: box(0.075, 0.3, 0.075), c: '#a4ada3', low: '#8b958d', at: [x! * 0.14, 0.89, z! * 0.14] })),
-    ...[0, PI / 2].map((r): Bit => ({ g: box(0.02, 0.27, 0.3, 0.008), c: '#8b958d', at: [0, 0.89, 0], turn: [0, r, 0] })),
-    { g: facets(turned([[0.42, 1.0], [0.44, 1.06], [0.24, 1.2], [0.1, 1.29], [0, 1.3]], 6, false)), c: '#aeb7ad', low: '#828c85' },
-    ...Array.from({ length: 6 }, (_, i): Bit => ({ g: ball(0.05, 8, 6), c: '#9aa49b', at: [Math.sin((i * PI) / 3) * 0.42, 1.09, Math.cos((i * PI) / 3) * 0.42] })),
-    { g: turned([[0.07, 1.27], [0.09, 1.34], [0.03, 1.44], [0, 1.45]], 12), c: '#b9c1b7', low: '#98a29a' },
-    { g: lump(0.13, 'moss-1'), c: '#7faa5c', low: '#5d8747', at: [0.2, 1.1, 0.16], size: [1.2, 0.35, 1] },
-    { g: lump(0.12, 'moss-2'), c: '#7faa5c', low: '#5d8747', at: [-0.22, 0.13, 0.2], size: [1.3, 0.4, 0.9] },
-  ],
-  bush: () => {
-    const random = seeded('camellia');
-    const lumps: V3[] = [[0, 0.44, 0], [-0.3, 0.32, 0.08], [0.31, 0.34, 0.02], [0.06, 0.3, 0.3], [-0.08, 0.32, -0.29], [0.13, 0.68, -0.05], [-0.17, 0.62, 0.06]];
-    return [
-      { g: rod(0.1, 0.14, 0.24, 9), c: '#7a5440', at: [0, 0.1, 0] },
-      ...lumps.map((at, i): Bit => ({ g: lump(i ? 0.29 : 0.42, `leaf-${i}`, 0.24), c: i % 2 ? '#6fae5b' : '#5f9e53', low: '#3d7446', at })),
-      ...Array.from({ length: 11 }, (_, i): Bit[] => {
-        const t = i * 2.4 + random() * 0.5, y = 0.26 + (i / 11) * 0.58;
-        const r = 0.58 - Math.max(0, y - 0.42) * 0.62;
-        const at: V3 = [Math.sin(t) * r, y, Math.cos(t) * r];
-        return [
-          { g: ball(0.075, 10, 7), c: i % 3 ? '#ff7f9c' : '#ffd9e2', low: '#d6476c', at, size: [1, 0.85, 1] },
-          { g: ball(0.03, 8, 6), c: '#ffd66b', at: [at[0] * 1.1, at[1] + 0.03, at[2] * 1.1] },
-        ];
-      }).flat(),
-    ];
-  },
-  barrel: () => [
-    { g: turned([[0.33, 0], [0.4, 0.05], [0.44, 0.38], [0.41, 0.72], [0.36, 0.78]], 24), c: '#f1dfb5', low: '#cdb07a' },
-    { g: rod(0.37, 0.37, 0.05, 24), c: '#c99a63', at: [0, 0.79, 0] },
-    { g: rod(0.31, 0.31, 0.03, 24), c: '#e6c08a', at: [0, 0.815, 0] },
-    ...[0.12, 0.62].flatMap((y): Bit[] => [0, 0.05].map((d) => ({ g: ring(0.425 + (y > 0.5 ? 0.006 : 0), 0.026), c: '#c69b57', low: '#9d7539', at: [0, y + d, 0], turn: [PI / 2, 0, 0] }))),
-    ...Array.from({ length: 8 }, (_, i): Bit => ({ g: pipe([[0, 0.1, 0.42], [0.05, 0.38, 0.455], [0, 0.68, 0.425]], 0.016, 5), c: '#b98c4a', turn: [0, (i * PI) / 4 + 0.39, 0] })),
-    { g: rod(0.2, 0.2, 0.03, 26), c: '#fff8e8', at: [0, 0.39, 0.438], turn: [PI / 2, 0, 0] },
-    { g: rod(0.135, 0.135, 0.03, 26), c: '#d8453b', at: [0, 0.39, 0.447], turn: [PI / 2, 0, 0] },
-    { g: plate((s) => s.absellipse(0, 0, 0.05, 0.075, 0, TAU), 0.02, 0.004), c: '#ffe7b8', at: [0, 0.39, 0.466] },
-    { g: ball(0.07, 10, 8), c: '#c69b57', low: '#9d7539', at: [0, 0.87, 0], size: [1.7, 0.8, 0.8] },
-  ],
-  crate: () => [
-    { g: box(0.8, 0.5, 0.62, 0.02), c: '#a9774a', low: '#8a5c37', at: [0, 0.27, 0] },
-    ...[0.1, 0.27, 0.44].flatMap((y): Bit[] => [
-      { g: box(0.86, 0.13, 0.05, 0.015), c: '#d3a066', low: '#b9824c', at: [0, y, 0.32] }, { g: box(0.86, 0.13, 0.05, 0.015), c: '#d3a066', low: '#b9824c', at: [0, y, -0.32] },
-      { g: box(0.05, 0.13, 0.64, 0.015), c: '#c8945b', low: '#ab7645', at: [0.42, y, 0] }, { g: box(0.05, 0.13, 0.64, 0.015), c: '#c8945b', low: '#ab7645', at: [-0.42, y, 0] },
-    ]),
-    ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]): Bit => ({ g: box(0.09, 0.56, 0.09, 0.02), c: '#8d5f3b', at: [x! * 0.42, 0.28, z! * 0.33] })),
-    ...[[-0.27, 0.14], [0, 0.17], [0.27, 0.13], [-0.27, -0.13], [0.01, -0.12], [0.28, -0.14], [-0.14, 0.02, 0.15], [0.14, 0.01, 0.15], [0, 0.03, 0.27]].flatMap(([x, z, y = 0], i): Bit[] => [
-      { g: ball(0.145, 14, 10), c: '#ffab3d', low: '#e8772a', at: [x!, 0.56 + y, z!], size: [1, 0.88, 1] },
-      { g: plate((s) => s.absellipse(0.035, 0, 0.05, 0.022, 0, TAU), 0.008, 0), c: '#5d9b4a', at: [x!, 0.69 + y, z!], turn: [-PI / 2, 0, i] },
-    ]),
-  ],
-  rock: () => [
-    { g: lump(0.47, 'boulder', 0.22, 2), c: '#a5aaa6', low: '#72797b', at: [0, 0.3, 0], size: [1.12, 0.86, 0.95] },
-    { g: lump(0.25, 'boulder-2', 0.2, 2), c: '#b2b6b0', low: '#7c8283', at: [0.42, 0.14, 0.2], size: [1, 0.85, 1] },
-    { g: lump(0.3, 'boulder-3', 0.16), c: '#86b161', low: '#618c4a', at: [-0.08, 0.6, 0.02], size: [1.25, 0.4, 1.05] },
-    { g: lump(0.15, 'boulder-4', 0.16), c: '#86b161', low: '#618c4a', at: [0.42, 0.33, 0.2], size: [1.2, 0.4, 1] },
-    { g: ring(0.462, 0.036, TAU, 40), c: '#ead9ae', low: '#c9b27b', at: [0.02, 0.36, 0.01], turn: [PI / 2 - 0.08, 0, 0], size: [1.13, 0.97, 1] },
-    ...[-0.24, 0.02, 0.27].map((x): Bit => ({ g: plate((s) => {
-      s.moveTo(-0.045, 0);
-      s.lineTo(0.045, 0);
-      s.lineTo(0.02, -0.08);
-      s.lineTo(0.065, -0.085);
-      s.lineTo(0.02, -0.19);
-      s.lineTo(-0.05, -0.1);
-      s.lineTo(-0.005, -0.09);
-    }, 0.012, 0), c: '#fffdf4', at: [x, 0.34, 0.5 - Math.abs(x) * 0.35], turn: [0.12, x * 0.9, 0] })),
-  ],
-  bonsai: () => [
-    { g: box(0.66, 0.2, 0.46, 0.05), c: '#4f86a8', low: '#376685', at: [0, 0.16, 0] },
-    { g: box(0.72, 0.055, 0.52, 0.025), c: '#6ba3c2', at: [0, 0.27, 0] },
-    ...[-1, 1].map((x): Bit => ({ g: box(0.12, 0.07, 0.4, 0.02), c: '#376685', at: [x * 0.22, 0.035, 0] })),
-    { g: lump(0.24, 'bonsai-moss', 0.1), c: '#86b161', low: '#5d8747', at: [0, 0.28, 0], size: [1.25, 0.3, 0.85] },
-    { g: pipe([[-0.06, 0.28, 0], [0.09, 0.45, 0.02], [-0.07, 0.65, 0], [0.05, 0.88, -0.02], [0, 1.03, 0]], 0.066, 9), c: '#8d6247', low: '#6b4634' },
-    { g: pipe([[0.03, 0.5, 0], [0.2, 0.6, 0.04], [0.36, 0.68, 0.03]], 0.036, 7), c: '#7c543d' },
-    { g: pipe([[-0.04, 0.68, 0], [-0.2, 0.76, -0.02], [-0.32, 0.8, 0]], 0.032, 7), c: '#7c543d' },
-    ...([[0.36, 0.74, 0.03, 0.23], [-0.33, 0.86, 0, 0.21], [0.02, 1.1, 0, 0.29], [0.12, 0.94, 0.12, 0.17]] as const).flatMap(([x, y, z, r], i): Bit[] => [
-      { g: lump(r, `pad-${i}`, 0.22), c: '#6fae5b', low: '#3f7a48', at: [x, y, z], size: [1.15, 0.5, 1.05] },
-      { g: lump(r * 0.7, `pad-top-${i}`, 0.22), c: '#8cc46c', low: '#5f9e53', at: [x + 0.02, y + r * 0.3, z], size: [1.1, 0.45, 1] },
-    ]),
-  ],
-};
-
-// ---------------------------------------------------------------------------
 // The hill, the ghost, the signs over a head
 
 export const gold = '#ffd15c', deep = '#d99a2b', red = '#d8453b';
 
-/** A firework shell in striped paper, with a rope around it and a fuse on top. Its middle is at y = 0. */
-const bombBits = (): Bit[] => [
-  { g: ball(0.36, 30, 22), c: '#e9564a', low: '#a82638', glow: 0.12 },
-  ...[0, 1, 2, 3, 4, 5].map((i): Bit => ({ g: new THREE.SphereGeometry(0.364, 6, 20, (i * TAU) / 6, TAU / 14), c: '#fff1cf', low: '#e9cf9c', glow: 0.12 })),
-  { g: ring(0.37, 0.026, TAU, 34), c: '#ffd782', low: '#c79243', glow: 0.1, turn: [PI / 2, 0, 0] },
-  { g: ring(0.37, 0.026, TAU, 34), c: '#ffd782', low: '#c79243', glow: 0.1 },
-  { g: turned([[0.15, 0.32], [0.16, 0.37], [0.1, 0.42], [0, 0.43]], 18), c: gold, low: deep, glow: 0.2 },
-  { g: pipe([[0, 0.42, 0], [0.02, 0.5, 0], [0.1, 0.56, 0.01], [0.17, 0.62, 0]], 0.028, 7), c: '#f3e3bd', low: '#b99a62' },
-  // The seal of the maker, on both sides.
-  ...[-1, 1].flatMap((s): Bit[] => [
-    { g: rod(0.15, 0.15, 0.03, 26), c: '#fff8e6', glow: 0.2, at: [0, 0.02, s * 0.352], turn: [PI / 2, 0, 0] },
-    ...Array.from({ length: 8 }, (_, i): Bit => ({ g: box(0.022, 0.072, 0.02, 0.006), c: red, glow: 0.2, at: [Math.sin((i * TAU) / 8) * 0.085, 0.02 + Math.cos((i * TAU) / 8) * 0.085, s * 0.37], turn: [0, 0, (-i * TAU) / 8] })),
-    { g: rod(0.028, 0.028, 0.03, 12), c: red, glow: 0.2, at: [0, 0.02, s * 0.366], turn: [PI / 2, 0, 0] },
-  ]),
-];
 const kingFlag = (y: number, tall = 1.9): Bit[] => [
   { g: rod(0.035, 0.045, tall, 10), c: '#8b5a3c', low: '#6f452e', at: [0, y + tall / 2, 0] },
   { g: ball(0.075, 12, 9), c: gold, glow: 0.25, at: [0, y + tall + 0.04, 0] },
@@ -327,36 +224,6 @@ function ghostBits(): Bit[] {
     }, 0.025, 0.012), c: '#ffffff', low: '#d9e6f5', at: [0, 1.17, 0.385], turn: [-0.18, 0, 0] },
   ];
 }
-
-const oniMask = (): Bit[] => [
-  { g: ball(0.3, 24, 18), c: '#ee4b3f', low: '#b52634', glow: 0.18, size: [1, 1.02, 0.5] },
-  ...[-1, 1].flatMap((s): Bit[] => [
-    { g: new THREE.ConeGeometry(0.075, 0.27, 12), c: '#ffe9a8', low: '#f0b440', glow: 0.25, at: [s * 0.15, 0.36, 0], turn: [0, 0, -s * 0.28] },
-    { g: ball(0.072, 14, 10), c: '#fffbe6', glow: 0.3, at: [s * 0.115, 0.05, 0.13], size: [1, 0.8, 0.5] },
-    { g: ball(0.034, 10, 8), c: '#2a1720', at: [s * 0.1, 0.045, 0.168] },
-    { g: box(0.17, 0.05, 0.05, 0.02), c: '#4a1a22', at: [s * 0.115, 0.135, 0.125], turn: [0, 0, s * 0.42] },
-    { g: new THREE.ConeGeometry(0.026, 0.085, 8), c: '#fffdf0', at: [s * 0.07, -0.13, 0.145] },
-    { g: ball(0.06, 10, 8), c: '#ff7a5c', at: [s * 0.18, -0.06, 0.1], size: [1, 0.8, 0.5] },
-  ]),
-  { g: ball(0.055, 12, 9), c: '#ff6a55', at: [0, -0.03, 0.165] },
-  { g: box(0.2, 0.035, 0.05, 0.015), c: '#4a1a22', at: [0, -0.165, 0.12] },
-];
-
-const crownBits = (): Bit[] => {
-  const n = 7;
-  return [
-    { g: turned([[0.21, 0], [0.225, 0.02], [0.215, 0.05], [0.225, 0.075], [0.21, 0.095]], 32), c: gold, low: deep, glow: 0.12 },
-    { g: turned([[0.19, 0.09], [0.185, 0], [0, 0.01]], 24, false), c: '#b02f43', at: [0, 0.01, 0] },
-    ...Array.from({ length: n }, (_, i): Bit[] => {
-      const t = (i / n) * TAU;
-      return [
-        { g: new THREE.ConeGeometry(0.066, 0.17, 4), c: '#ffe08a', low: deep, glow: 0.12, at: [Math.sin(t) * 0.212, 0.165, Math.cos(t) * 0.212], turn: [0, t + PI / 4, 0], size: [1, i ? 1 : 1.35, 0.55] },
-        { g: ball(0.028, 10, 8), c: '#fff3c0', glow: 0.35, at: [Math.sin(t) * 0.216, i ? 0.262 : 0.29, Math.cos(t) * 0.216] },
-        { g: ball(0.025, 10, 8), c: i % 2 ? '#5fd0e8' : '#f04b5f', glow: 0.35, at: [Math.sin(t) * 0.226, 0.05, Math.cos(t) * 0.226] },
-      ];
-    }).flat(),
-  ];
-};
 
 // ---------------------------------------------------------------------------
 // Hats of the token shop. The head is a ball of 0.6 around y 1.86, the top of the hair is at 2.4, the face looks along z.
@@ -582,13 +449,14 @@ export const keep = (key: string, bits: () => Bit[]) => {
   if (!g) made.set(key, (g = model(bits())));
   return g;
 };
-export const shapeBits = (shape: Shape) => shapes[shape]();
-export const shapeModel = (shape: Shape) => keep(`shape:${shape}`, shapes[shape]);
-export const hillMesh = (r: number, snowy: boolean) => keep(`hill:${r}:${snowy}`, () => hillModel(r, snowy));
+/** The things to hide as, the hill and what is worn in the games are sculpted by scripts/places/play.mjs. */
+export const shapeModel = (shape: Shape) => sculpted(`giochi/${shape}`).near;
+/** Drawn for the `r` of RULES.isle.hill, with the curve of `hillRise`. */
+export const hillMesh = (snowy: boolean) => sculpted(`giochi/hill${snowy ? '-snow' : ''}`).near;
 export const ghostModel = () => keep('ghost', ghostBits);
-export const bombModel = () => keep('bomb', bombBits);
-export const oniModel = () => keep('oni', oniMask);
-export const crownModel = () => keep('crown', crownBits);
+export const bombModel = () => sculpted('giochi/bomb').near;
+export const oniModel = () => sculpted('giochi/oni').near;
+export const crownModel = () => sculpted('giochi/crown').near;
 export const hatModel = (id: string | null | undefined) => {
   const bits = id ? hats[id] ?? pathHats[id] : null;
   return bits ? keep(id!, bits) : null;

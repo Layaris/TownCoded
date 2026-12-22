@@ -320,3 +320,4 @@ const pieces = {
   },
 };
 export const sky = land(pieces);
+export { daisy, near, slab };

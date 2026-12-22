@@ -120,7 +120,7 @@ export function buildList(game, root) {
     { ...scenes('Percorso costruito da un giocatore', 'anelli e partenza', 'percorsi-partenza', 'percorsi-costruire'), wide: true, from: ['apps/web/src/three/CourseFx.tsx'] },
   ]);
   section('Giochi sull’isola', '', [
-    shape('Fantasma dell’isola', 'isle:ghostModel'), shape('Collina del re', 'isle:hillMesh:[2.35,false]'), shape('Collina del re con la neve', 'isle:hillMesh:[2.35,true]'), shape('Bomba di fuochi', 'isle:bombModel'), shape('Maschera di chi ce l’ha', 'isle:oniModel'), shape('Corona del campione', 'isle:crownModel'),
+    shape('Fantasma dell’isola', 'isle:ghostModel'), shape('Collina del re', 'isle:hillMesh:[false]'), shape('Collina del re con la neve', 'isle:hillMesh:[true]'), shape('Bomba di fuochi', 'isle:bombModel'), shape('Maschera di chi ce l’ha', 'isle:oniModel'), shape('Corona del campione', 'isle:crownModel'),
     ...SHAPES.map((s) => shape(`Travestimento: ${HIDE[s] ?? s}`, `isle:shapeModel:["${s}"]`)),
   ]);
   section('Pesca', 'Sopra i pesci della pesca classica, sotto i dieci pesci fantastici della cascata.', [

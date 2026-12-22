@@ -68,7 +68,7 @@ function Statue({ kind, stage }: { kind: string; stage: MountStage }) {
 
 /** What the games on foot use and the shop does not sell: `?item=game:ghost`, `game:lantern`... */
 function gameModel(name: string) {
-  return name === 'ghost' ? ghostModel() : name === 'crown' ? crownModel() : name === 'oni' ? oniModel() : name === 'hill' ? hillMesh(2.35, false) : name === 'snowhill' ? hillMesh(2.35, true) : shapeModel(name as Shape);
+  return name === 'ghost' ? ghostModel() : name === 'crown' ? crownModel() : name === 'oni' ? oniModel() : name === 'hill' ? hillMesh(false) : name === 'snowhill' ? hillMesh(true) : shapeModel(name as Shape);
 }
 
 /** A hat, a mask or a thing held: the very pieces the spirits wear. */
