@@ -15,6 +15,24 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-listino',
+    date: '2026-12-22',
+    en: {
+      title: 'Credits follow today’s model prices',
+      items: [
+        `Claude Opus 5.6 counts. New weights from the official price list: Opus 1, Sonnet ${RULES.credits.modelWeights.sonnet}, Haiku ${RULES.credits.modelWeights.haiku}, Fable ${RULES.credits.modelWeights.fable}.`,
+        'Tokens read again from the cache now count less, like their price. Nothing to update on your computer.',
+      ],
+    },
+    it: {
+      title: 'I crediti seguono i prezzi di oggi',
+      items: [
+        `Claude Opus 5.6 conta. Nuovi pesi dal listino ufficiale: Opus 1, Sonnet ${RULES.credits.modelWeights.sonnet}, Haiku ${RULES.credits.modelWeights.haiku}, Fable ${RULES.credits.modelWeights.fable}.`,
+        'I token riletti dalla cache ora valgono meno, come il loro prezzo. Non devi aggiornare niente sul computer.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-tasti',
     date: '2026-12-22',
     en: {

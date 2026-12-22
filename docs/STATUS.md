@@ -8,6 +8,11 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Credit weights follow today's price list** (2026-12-22, owner's request). Checked on the official pricing page: Opus 1
+  (reference), Sonnet 0.5, Haiku 0.025, Fable 2, and cache reads per family (`RULES.credits.cacheReadWeights`). The hook
+  already reads Opus 5.6, Sonnet 5.6, Haiku 5.5 and Fable 5.2 (it matches the family name), so nobody updates it. A model
+  family the hook does not know earns no credits, only time. No migration; the credit cap per minute stays as measured.
+
 - **Walking keys** (2026-12-22, owner's report). A key release lost to a menu, a shortcut, Cmd, a right click or the chat left
   the spirit walking: `WalkHud` now drops every held key in those cases. C has a button on desktop too. Ctrl crouches only
   in full screen on Chromium (`ctrlFree()`): in a window the browser keeps Ctrl+W for itself and closes the tab.
