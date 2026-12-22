@@ -13,6 +13,8 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 interface Props {
   msgs: ChatMessage[];
+  /** Written here and still on their way. */
+  waiting: { n: number; words: string }[];
   you: string;
   walking: boolean;
   onRemove: (id: number) => void;
@@ -24,14 +26,14 @@ interface Props {
  * The messages. They glide to the newest one only while the reader is already at the end: who scrolled up to read
  * stays where they are, and a small button says how many came meanwhile.
  */
-export function ChatList({ msgs, you, walking, onRemove, onReport, onBlock }: Props) {
+export function ChatList({ msgs, waiting, you, walking, onRemove, onReport, onBlock }: Props) {
   const { t, lang } = useLang();
   const c = t.chat;
   const list = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const lastId = msgs.at(-1)?.id ?? 0;
   const known = useRef(lastId);
-  /** The newest one when the list appeared: only those after it make an entrance. */
+  /** The newest one when the list appeared: only those after it make an entrance (one's own made it while it was waiting). */
   const [opened, setOpened] = useState(lastId);
   const [fresh, setFresh] = useState(0);
   const [away, setAway] = useState(false);
@@ -59,6 +61,12 @@ export function ChatList({ msgs, you, walking, onRemove, onReport, onBlock }: Pr
     if (atEnd.current || came.some((m) => m.tag === you)) toEnd(true);
     else setFresh((n) => n + came.length);
   }, [msgs, you]);
+
+  // What this person has just written is always shown.
+  const mine = waiting.length;
+  useLayoutEffect(() => {
+    if (mine) toEnd(true);
+  }, [mine]);
 
   // The keyboard of a phone, or a longer line to write, changes the room: the last words stay in sight.
   useEffect(() => {
@@ -96,7 +104,7 @@ export function ChatList({ msgs, you, walking, onRemove, onReport, onBlock }: Pr
           const joined = !!last && last.tag === m.tag && last.handle === m.handle && m.at - last.at < TOGETHER_MS;
           const mine = m.tag === you;
           return (
-            <div key={m.id} className={`chat-msg${mine ? ' mine' : ''}${joined ? ' joined' : ''}${m.id > opened ? ' came' : ''}${m.sticker ? ' stuck' : ''}`}>
+            <div key={m.id} className={`chat-msg${mine ? ' mine' : ''}${joined ? ' joined' : ''}${m.id > opened && !mine ? ' came' : ''}${m.sticker ? ' stuck' : ''}`}>
               <div className="row chat-meta">
                 {walking ? <b>{m.name}</b> : <a href={`/a/${m.handle}`}>{m.name}</a>}
                 <time className="faint">{timeAgo(m.at, lang)}</time>
@@ -121,6 +129,11 @@ export function ChatList({ msgs, you, walking, onRemove, onReport, onBlock }: Pr
             </div>
           );
         })}
+        {waiting.map((m) => (
+          <div key={`w${m.n}`} className="chat-msg mine came chat-waiting">
+            <div className="chat-text">{m.words}</div>
+          </div>
+        ))}
       </div>
       {away && (
         // Pressed with a mouse or a finger it must not take the line to write out of focus.

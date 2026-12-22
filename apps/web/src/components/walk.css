@@ -176,6 +176,7 @@ body:has(.walk-hud) .walk-chat .chat-msg, body:has(.walk-hud) .walk-chat .chat-m
 .walk-chat .chat-msg:is(:hover,:focus-within) .chat-actions { display:flex; }
 .walk-chat .chat-actions button { color:inherit; opacity:.85; }
 .walk-chat p { margin:0; }
+.chat-waiting { opacity:.6; }
 @media (any-pointer:fine) { .walk-hint { left:auto; right:16px; transform:none; max-width:min(440px,calc(66vw - 208px)); } }
 .walk-chat .chat-form .input { min-height:36px; color:#173541; background:#fff8e8; }
 .walk-chat .chat-form .input::placeholder { color:#4f6267; }
@@ -196,7 +197,7 @@ body:has(.walk-hud) .walk-chat .chat-msg, body:has(.walk-hud) .walk-chat .chat-m
   .walk-chat:focus-within .chat-list { max-height:110px; }
   .walk-chat .chat-form .input { min-height:44px; font-size:16px; }
   .walk-chat:not(:focus-within) .chat-form > .btn:first-child { display:none; }
-  body:has(.walk-card) .walk-chat { display:none; }
+  body:has(.walk-card:not(.fight-card,.isle-result)) .walk-chat { display:none; }
 }
 
 /* The small map. The help and the words at the top keep off it. */
