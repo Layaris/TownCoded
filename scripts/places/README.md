@@ -5,7 +5,7 @@
 - `kit.mjs`: the tools. Bevelled beams, tiles, stones, ropes, cloth, blended volumes (`sculpt`), and `Model`, which paints the corners and bakes the soft
   dark where two things touch (`occlusion`). No textures.
 - `parts.mjs`: the carpentry shared by everything: tiled roofs (`gable`, `hip`), walls, paper windows, lanterns, noren, sacred ropes, pines, jars, crates.
-- `landmarks.mjs`: one function per place. `models.mjs`: the list, with the names the game gives to materials (lamps, snowy roofs, water).
+- `landmarks.mjs`: one function per place of the island; `workshops.mjs`: the workshop of each trade; `clan.mjs`: the courtyard of a clan. `models.mjs`: the list, with the names the game gives to materials (lamps, snowy roofs, water).
 - `glb.mjs`: fewer triangles where nobody sees them, and the file. Models above 1500 triangles carry a second node, `from-afar`, with about a
   third of the triangles: `painted()` keeps it apart and `FarDetail` draws it when its missing details are smaller than a pixel.
 

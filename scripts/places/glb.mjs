@@ -84,7 +84,7 @@ export function glb(name, near, raw = false, coarse = null) {
     asset: { version: '2.0', generator: 'TownCoded scripts/places' }, extensionsUsed: used, extensionsRequired: used, scene: 0, scenes: [{ nodes: coarse ? [0, 1] : [0] }],
     nodes: [near, ...(coarse ? [coarse] : [])].map((_, i) => ({ name: i ? 'from-afar' : name, mesh: i, scale: [reach, reach, reach] })),
     meshes: [near, ...(coarse ? [coarse] : [])].map((list, i) => ({ name: i ? 'from-afar' : name, primitives: primitives.slice(i * near.length, i * near.length + list.length) })),
-    materials: near.map(({ name: n, look }) => ({ name: n, pbrMetallicRoughness: { metallicFactor: look.metallic ?? 0.02, roughnessFactor: look.roughness }, ...(look.both ? { doubleSided: true } : {}), ...(look.emissive ? { emissiveFactor: look.emissive } : {}) })),
+    materials: near.map(({ name: n, look }) => ({ name: n, pbrMetallicRoughness: { ...(look.opacity ? { baseColorFactor: [1, 1, 1, look.opacity] } : {}), metallicFactor: look.metallic ?? 0.02, roughnessFactor: look.roughness }, ...(look.opacity ? { alphaMode: 'BLEND' } : {}), ...(look.both ? { doubleSided: true } : {}), ...(look.emissive ? { emissiveFactor: look.emissive } : {}) })),
     accessors, bufferViews: views, buffers: [{ byteLength: at }, ...(raw ? [] : [{ byteLength: loose, extensions: { EXT_meshopt_compression: { fallback: true } } }])],
   };
   let json = Buffer.from(JSON.stringify(g));

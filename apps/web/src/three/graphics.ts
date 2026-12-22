@@ -204,6 +204,13 @@ const names = new Set([
 ]);
 // Static assets are cached as immutable, so revised geometry gets a new URL.
 const revisedGraphics: Readonly<Record<string, string | undefined>> = {
+  'botteghe/code': 'botteghe/code-v2',
+  'botteghe/writing': 'botteghe/writing-v2',
+  'botteghe/research': 'botteghe/research-v2',
+  'botteghe/design': 'botteghe/design-v2',
+  'botteghe/data': 'botteghe/data-v2',
+  'botteghe/ops': 'botteghe/ops-v2',
+  'botteghe/other': 'botteghe/other-v2',
   'ambiente/plot_fence': 'ambiente/plot_fence-v2',
   'ambiente/plot_sign': 'ambiente/plot_sign-v2',
   'ambiente/clan_banner': 'ambiente/clan_banner-v2',
