@@ -32,15 +32,20 @@ function boundsOf(scene: THREE.Group, exact: boolean) {
 }
 
 /** Keep a replacement inside the space reserved by the existing voxel model. */
-export function FittedGraphic({ url, model, reference, castShadow, receiveShadow, night = 0 }: {
-  url: string;
+export function FittedGraphic({ url, ...rest }: { url: string } & Omit<Parameters<typeof FittedModel>[0], 'scene' | 'animations'>) {
+  const { scene, animations } = useLoader(GLTFLoader, url, enableMeshopt);
+  return <FittedModel scene={scene} animations={animations} {...rest} />;
+}
+
+export function FittedModel({ scene, animations, model, reference, castShadow, receiveShadow, night = 0 }: {
+  scene: THREE.Group;
+  animations: THREE.AnimationClip[];
   model: string;
   reference: THREE.BufferGeometry;
   castShadow: boolean;
   receiveShadow: boolean;
   night?: number;
 }) {
-  const { scene, animations } = useLoader(GLTFLoader, url, enableMeshopt);
   const idle = animations.find(clip => clip.name === 'Idle');
   const fitted = useMemo(() => {
     reference.computeBoundingBox();

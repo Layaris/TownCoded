@@ -1,3 +1,5 @@
+import { towerTier } from './towerPlan';
+
 // Versioned folder for immutable Worker asset caching.
 export const graphicsAssets = '/assets/towncoded-3d-v1';
 export const detailedGraphics = new URLSearchParams(globalThis.location?.search).get('graphics') !== 'classic';
@@ -53,6 +55,13 @@ const names = new Set([
   'catalogo/home_2',
   'catalogo/home_3',
   'catalogo/home_4',
+  'catalogo/tower_base',
+  'catalogo/tower_base_grand',
+  'catalogo/tower_floor',
+  'catalogo/tower_floor_grand',
+  'catalogo/tower_floor_gold',
+  'catalogo/tower_top',
+  'catalogo/tower_top_grand',
   'catalogo/bamboo',
   'catalogo/stone_lantern',
   'catalogo/bonsai',
@@ -326,6 +335,6 @@ const accentMaterials: Readonly<Record<string, readonly string[] | undefined>> =
 export function paletteFor(model: string) {
   const separator = model.lastIndexOf(':');
   if (separator < 0) return;
-  const colors = accentMaterials[model.slice(0, separator)];
+  const colors = accentMaterials[towerTier(model) ? 'home:4' : model.slice(0, separator)];
   return colors ? { materials: colors, color: model.slice(separator + 1) } : undefined;
 }
