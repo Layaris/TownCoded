@@ -2,24 +2,33 @@ import { useEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RINGS, ringRoom, ringSites, seeded, type RingPiece, type RingSite, type RingTheme } from '@towncoded/shared';
-import { RIMS, Clay, rimAt, ringShape, type Trim } from './ringShapes';
+import { pairDetail } from './FarDetail';
+import { GraphicAsset } from './GraphicAssetBoundary';
+import { RIMS, rimAt, ringShape, type Trim } from './ringShapes';
 import { ringAir, ringClay, ringDrift, ringSpots, ringWater } from './ringLand';
+import { useRingModel, useRingModels, type ModelPiece, type PieceModel, type Poured } from './ringModels';
 import { useReducedMotion } from './useReducedMotion';
 
 /**
- * A ring of land with a character: groves, snow, fire or sea. The skin of the ground is in ringLand.ts, the shapes in
- * ringShapes.ts; here they are put in their places (ringSites, shared with the walk) and poured into very few meshes:
- * the things in three slices (one on light devices), the spots of shadow and light, the waters, what floats in the air.
+ * A ring of land with a character: groves, snow, fire or sea. The skin of the ground is in ringLand.ts, the big pieces
+ * are models (ringModels.ts), the small ones shapes (ringShapes.ts); here they are put in their places (ringSites, shared
+ * with the walk) and poured into very few meshes: the things in twelve slices (six on light devices), each with a coarse
+ * copy for when it is far (FarDetail.tsx), the spots of shadow and light, the waters, what floats in the air.
  */
 
 const TAU = Math.PI * 2;
 interface Placed {
-  clay: Clay;
+  clay: Poured;
+  /** The same seen from afar. */
+  far?: Poured;
   x: number;
   y: number;
   z: number;
   yaw: number;
   size: number;
+  /** How wide and how tall, when the piece is not as it was sculpted. A negative width: seen in a mirror. */
+  wide?: number;
+  tall?: number;
 }
 
 /** Small things around the big ones: how many on a ring, how large. */
@@ -68,38 +77,52 @@ const turnAt = (s: RingSite, lx: number, lz: number) => {
 };
 
 /** Many shapes in one mesh, in world coordinates. */
-function pour(list: Placed[]): THREE.BufferGeometry {
-  const vertices = list.reduce((n, p) => n + p.clay.at.length / 3, 0), corners = list.reduce((n, p) => n + p.clay.index.length, 0);
-  const at = new Float32Array(vertices * 3), normal = new Int8Array(vertices * 4), color = new Float32Array(vertices * 3), fx = new Float32Array(vertices * 2);
+function pour(list: Placed[], afar: boolean): THREE.BufferGeometry {
+  const shapes = list.map((p) => (afar && p.far) || p.clay);
+  const vertices = shapes.reduce((n, p) => n + p.at.length / 3, 0), corners = shapes.reduce((n, p) => n + p.index.length, 0);
+  const at = new Float32Array(vertices * 3), normal = new Int8Array(vertices * 4), color = new Uint16Array(vertices * 4), fx = new Float32Array(vertices * 2);
   const index = new Uint32Array(corners);
   let v = 0, k = 0;
-  for (const { clay, x, y, z, yaw, size } of list) {
-    const c = Math.cos(yaw), s = Math.sin(yaw);
-    const { at: a, normal: n } = clay;
-    for (const i of clay.index) index[k++] = v + i;
-    color.set(clay.color, v * 3);
-    fx.set(clay.fx, v * 2);
+  for (const [j, { x, y, z, yaw, size, wide = 1, tall = 1 }] of list.entries()) {
+    const c = Math.cos(yaw), s = Math.sin(yaw), { at: a, normal: n, color: d, index: ix, fx: f } = shapes[j]!, w = size * Math.abs(wide), h = size * tall, side = Math.sign(wide);
+    for (let i = 0; i < ix.length; i++) index[k++] = v + ix[i]!;
+    fx.set(f, v * 2);
     for (let i = 0; i < a.length; i += 3, v++) {
-      at.set([x + (a[i]! * c + a[i + 2]! * s) * size, y + a[i + 1]! * size, z + (a[i + 2]! * c - a[i]! * s) * size], v * 3);
-      normal.set([(n[i]! * c + n[i + 2]! * s) * 127, n[i + 1]! * 127, (n[i + 2]! * c - n[i]! * s) * 127], v * 4);
+      const ax = a[i]! * side, nx = n[i]! * side, o = v * 4;
+      at[v * 3] = x + (ax * c + a[i + 2]! * s) * w;
+      at[v * 3 + 1] = y + a[i + 1]! * h;
+      at[v * 3 + 2] = z + (a[i + 2]! * c - ax * s) * w;
+      normal[o] = (nx * c + n[i + 2]! * s) * 127;
+      normal[o + 1] = n[i + 1]! * 127;
+      normal[o + 2] = (n[i + 2]! * c - nx * s) * 127;
+      for (let q = 0; q < 3; q++) color[o + q] = Math.min(1, d[i + q]!) * 65535;
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(at, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true));
-  g.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(color, 4, true));
   g.setAttribute('fx', new THREE.BufferAttribute(fx, 2));
   g.setIndex(new THREE.BufferAttribute(index, 1));
   g.computeBoundingSphere();
   return g;
 }
 
-function things(island: number, ring: number, theme: RingTheme, sites: RingSite[], lite: boolean): THREE.BufferGeometry[] {
+/** Between the lots of the widest ring and on the narrow strip inside it the pieces are lower: how wide, how tall. */
+const LOWER: Partial<Record<RingPiece, [number, number]>> = { grove: [1, 0.78], firs: [0.94, 0.76], palms: [1, 0.76], maple: [0.84, 0.84], seaPine: [0.79, 0.79], tidePool: [0.82, 1] };
+/** Those without a front may be turned at will, so that no two look the same. */
+const ROUND = new Set<RingPiece>(['grove', 'firs', 'crystals', 'cone', 'columns', 'maple', 'palms']);
+/** Details that the coarse copy has lost, in tiles: about one pixel wide when the two are swapped. */
+const AFAR_CELL = 0.02;
+
+function things(island: number, ring: number, theme: RingTheme, sites: RingSite[], lite: boolean, model: (kind: ModelPiece, version: number) => PieceModel): THREE.BufferGeometry[] {
   const at = RINGS[ring]!, random = seeded(`ring-trims:${island}:${ring}:${theme}`), room = ringRoom(ring);
-  const placed: Placed[] = sites.map((s, i) => ({
-    clay: ringShape(s.kind, i % 3, lite, s.size < 0.85 || ring > 0),
-    x: s.x, y: at.y, z: s.z, yaw: s.yaw + (s.kind === 'floatLamp' && i % 2 ? Math.PI : 0), size: s.size,
-  }));
+  const placed: Placed[] = sites.flatMap((s, i) => {
+    if (s.kind === 'icePond') return [];
+    const { near, far } = model(s.kind, i), [wide, tall] = (s.size < 0.85 || ring > 0) && LOWER[s.kind] || [1, 1], mirror = i % 3 === 1 && s.kind !== 'floatLamp' ? -1 : 1;
+    const yaw = s.yaw + (ROUND.has(s.kind) ? i * 2.4 : s.kind === 'floatLamp' && i % 2 ? Math.PI : 0);
+    return [{ clay: near, far, x: s.x, y: at.y, z: s.z, yaw, size: s.size, wide: wide * mirror, tall }];
+  });
   for (const [kind, count, size] of TRIMS[theme]) {
     const many = Math.round(count * (ring ? 1.2 : 1) * (lite ? 0.45 : 1));
     for (let made = 0, tries = 0; made < many && tries < many * 14; tries++) {
@@ -107,16 +130,20 @@ function things(island: number, ring: number, theme: RingTheme, sites: RingSite[
       const a = random() * TAU, d = random() < 0.62 ? at.outer - 0.7 - random() * 1.5 : at.lane + (random() - 0.35) * 9;
       const x = Math.cos(a) * d, z = Math.sin(a) * d;
       if (!room(x, z, 0.34) || sites.some((s) => Math.hypot(s.x - x, s.z - z) < (POOLS[s.kind]?.[0] ?? (LIGHT[s.kind]?.shade ?? 1) * 0.62) * s.size + 0.38)) continue;
-      placed.push({ clay: ringShape(kind, made % 3, lite, ring > 0), x, y: at.y, z, yaw: random() * TAU, size: size * (0.75 + random() * 0.5) });
+      placed.push({ clay: ringShape(kind, made % 3, lite), x, y: at.y, z, yaw: random() * TAU, size: size * (0.75 + random() * 0.5) });
       made++;
     }
   }
   if (theme === 'snow') for (let i = 0, n = lite ? 24 : ring ? 64 : 52; i < n; i++) {
     const a = ((i + random() * 0.6) / n) * TAU, d = rimAt(ring, a) - 0.05;
-    placed.push({ clay: ringShape('icicles', i % 3, lite, false), x: Math.cos(a) * d, y: at.y + 0.02, z: Math.sin(a) * d, yaw: -a + Math.PI / 2, size: 0.8 + random() * 0.6 });
+    placed.push({ clay: ringShape('icicles', i % 3, lite), x: Math.cos(a) * d, y: at.y + 0.02, z: Math.sin(a) * d, yaw: -a + Math.PI / 2, size: 0.8 + random() * 0.6 });
   }
-  const slices = lite ? 1 : 3;
-  return Array.from({ length: slices }, (_, k) => pour(placed.filter((p) => Math.floor(((Math.atan2(p.z, p.x) / TAU + 1) % 1) * slices) === k)));
+  const slices = lite ? 6 : 12;
+  return Array.from({ length: slices }, (_, k) => {
+    const slice = placed.filter((p) => Math.floor(((Math.atan2(p.z, p.x) / TAU + 1) % 1) * slices) === k), near = pour(slice, false);
+    pairDetail(near, pour(slice, true), AFAR_CELL);
+    return near;
+  });
 }
 
 function spots(ring: number, sites: RingSite[]): THREE.BufferGeometry {
@@ -248,6 +275,19 @@ function floating(island: number, ring: number, theme: RingTheme, sites: RingSit
 
 const none = () => {};
 
+function RingThings({ island, ring, theme, sites, lite }: { island: number; ring: number; theme: RingTheme; sites: RingSite[]; lite: boolean }) {
+  const model = useRingModels(theme);
+  const made = useMemo(() => things(island, ring, theme, sites, lite, model), [island, ring, theme, sites, lite, model]);
+  useEffect(() => () => made.forEach((g) => g.dispose()), [made]);
+  return <>{made.map((g, i) => <mesh key={i} name={`ring-theme:things:${ring}:${i}`} geometry={g} material={ringClay()} receiveShadow raycast={none} />)}</>;
+}
+/** One piece alone, for the pictures of the catalogue. */
+export function RingPieceModel({ file, afar = false }: { file: string; afar?: boolean }) {
+  const { near, far } = useRingModel(file);
+  const geometry = useMemo(() => pour([{ clay: afar ? far : near, x: 0, y: 0, z: 0, yaw: 0, size: 1 }], false), [near, far, afar]);
+  return <mesh geometry={geometry} material={ringClay()} />;
+}
+
 /** `ring` counts from 0. `last`: no other ring of land around it. */
 export function ThemedRing({ island, ring, theme, night, snowy, lite, last }: {
   island: number; ring: number; theme: RingTheme; night: number; snowy: boolean; lite: boolean; last: boolean;
@@ -256,14 +296,14 @@ export function ThemedRing({ island, ring, theme, night, snowy, lite, last }: {
   const made = useMemo(() => {
     const sites = ringSites(island, ring, theme);
     return {
-      things: things(island, ring, theme, sites, lite),
+      sites,
       spots: spots(ring, sites),
       waters: waters(island, ring, theme, sites, last, lite),
       air: floating(island, ring, theme, sites, lite),
     };
   }, [island, ring, theme, last, lite]);
   useEffect(() => () => {
-    for (const g of [...made.things, made.spots, made.waters, made.air]) g?.dispose();
+    for (const g of [made.spots, made.waters, made.air]) g?.dispose();
   }, [made]);
   useEffect(() => {
     ringAir.night.value = night;
@@ -275,7 +315,7 @@ export function ThemedRing({ island, ring, theme, night, snowy, lite, last }: {
   });
   return (
     <group name={`Anello: ${theme}`}>
-      {made.things.map((g, i) => <mesh key={i} name={`ring-theme:things:${ring}:${i}`} geometry={g} material={ringClay()} receiveShadow raycast={none} />)}
+      <GraphicAsset fallback={null}><RingThings island={island} ring={ring} theme={theme} sites={made.sites} lite={lite} /></GraphicAsset>
       <mesh name={`ring-theme:spots:${ring}`} geometry={made.spots} material={ringSpots()} renderOrder={1} raycast={none} />
       {made.waters && <mesh name={`ring-theme:water:${ring}`} geometry={made.waters} material={ringWater()} renderOrder={2} raycast={none} />}
       <mesh name={`ring-theme:air:${ring}`} geometry={made.air} material={ringDrift()} renderOrder={5} raycast={none} />

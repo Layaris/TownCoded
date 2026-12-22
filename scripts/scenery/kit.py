@@ -361,6 +361,7 @@ class Model:
         self.name, self.bits = name, []
         self.fold, self.edge, self.reach, self.ground = np.array(fold), edge, reach, ground
         self.materials = dict(MATERIALS)
+        self.joints, self.swing = {}, None
 
     def put(self, shape, paint, material='matte', at=(0, 0, 0), turn=(0, 0, 0), size=1, crease=48, glow=None, ao=1.0, edge=1.0, normals=None):
         """Paints a shape where it was born, then puts it in its place. `glow`: a colour of light, or paint of it."""
@@ -393,6 +394,10 @@ class Model:
             if np.prod(s) < 0:
                 b['T'] = b['T'][:, ::-1]
 
+    def joint(self, name, pivot):
+        """Everything put from now on hangs from a node of its own, that `swing` can move: dict(node, axis, angle, tilt, seconds)."""
+        self.joints[name] = (np.array(pivot, float), len(self.bits))
+
     @property
     def count(self):
         return len(self.bits)
@@ -404,11 +409,15 @@ class Model:
     def save(self, out):
         shade(self.bits, self.reach, self.ground)
         g = Glb()
-        kinds = {}
-        for b in self.bits:
-            kinds.setdefault((b['material'], None if b['glow'] is None else tuple(b['glow'])), []).append(b)
+        kinds, nodes = {}, {}
+        for i, b in enumerate(self.bits):
+            joint = next((n for n, (_, since) in reversed(self.joints.items()) if i >= since), None)
+            kinds.setdefault((b['material'], None if b['glow'] is None else tuple(b['glow']), joint), []).append(b)
+        for n, (pivot, _) in self.joints.items():
+            nodes[n] = g.node(name=n, translation=[float(v) for v in pivot], children=[])
+            g.json['scenes'][0]['nodes'].append(nodes[n])
         total = 0
-        for (name, glow), bs in kinds.items():
+        for (name, glow, joint), bs in kinds.items():
             look = self.materials[name]
             m = dict(name=look.get('name', name), pbrMetallicRoughness=dict(baseColorFactor=[*(float(v) for v in linear(tone(look.get('color', '#ffffff')))), look.get('alpha', 1)], roughnessFactor=look['rough'], metallicFactor=look['metal']))
             if glow is not None:
@@ -422,6 +431,8 @@ class Model:
             for b in bs:
                 T.append(b['T'] + at); at += len(b['V'])
             V, N = (np.concatenate([b[k] for b in bs]).astype(np.float32) for k in ('V', 'N'))
+            if joint:
+                V = (V - self.joints[joint][0]).astype(np.float32)
             C = np.concatenate([np.clip(b['C'], 0, 1) * (1 - (1 - b['shade'])[:, None] * self.fold * b['ao']) for b in bs])
             C = np.concatenate([linear(np.clip(C, 0, 1)), np.ones((len(C), 1))], 1)
             T = np.concatenate(T)
@@ -429,7 +440,15 @@ class Model:
             a = dict(POSITION=g.data(V, 'VEC3', 34962), NORMAL=g.data(N, 'VEC3', 34962), COLOR_0=g.data(np.round(C * 65535).astype(np.uint16), 'VEC4', 34962, True))
             i = g.data(T.astype(np.uint32 if len(V) > 65535 else np.uint16).ravel(), 'SCALAR', 34963)
             g.json['meshes'].append(dict(name=m['name'], primitives=[dict(attributes=a, indices=i, material=len(g.json['materials']) - 1)]))
-            g.json['scenes'][0]['nodes'].append(g.node(name=m['name'], mesh=len(g.json['meshes']) - 1))
+            (g.json['nodes'][nodes[joint]]['children'] if joint else g.json['scenes'][0]['nodes']).append(g.node(name=m['name'], mesh=len(g.json['meshes']) - 1))
+        if self.swing:
+            w = self.swing
+            t = np.linspace(0, w['seconds'], 25)
+            a, b = np.radians(w['angle']) * np.sin(t * TAU / w['seconds']) / 2, np.radians(w['tilt']) * np.sin(t * TAU * 2 / w['seconds']) / 2
+            q = np.zeros((25, 4)); q[:, w['axis']], q[:, 2], q[:, 3] = np.sin(a) * np.cos(b), np.cos(a) * np.sin(b), np.cos(a) * np.cos(b)
+            q /= np.linalg.norm(q, axis=1)[:, None]
+            g.json['animations'] = [dict(name='Idle', samplers=[dict(input=g.data(t.astype(np.float32), 'SCALAR'), output=g.data(q.astype(np.float32), 'VEC4'), interpolation='LINEAR')],
+                                         channels=[dict(sampler=0, target=dict(node=nodes[w['node']], path='rotation'))])]
         g.json['asset']['generator'] = 'TownCoded scripts/scenery'
         path = os.path.join(out, self.name + '.glb')
         os.makedirs(os.path.dirname(path), exist_ok=True)

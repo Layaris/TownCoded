@@ -10,11 +10,17 @@ import { sign } from './TogetherFx';
 import { dot, ease, flatRing, paint, useOwn, type Vec } from './fightShapes';
 import { isleMaterial } from './isleShapes';
 import { SHOWN, hands, lines, onShore, useShore, type Line } from './shore';
-import { chestModel, fishModel, floatModel, heldSize, moundModel, spadeModel, stallModel } from './shoreShapes';
+import { Creature } from './Creature';
+import { creatureFor } from './creature';
+import { SoftGraphic } from './GraphicAppear';
+import { HomeModel } from './HomeModel';
+import { graphicsAssets } from './graphics';
+import { floatModel, heldSize, stallModel } from './shoreShapes';
+import { Treasure, readyTreasure } from './Treasure';
 import { useReducedMotion } from './useReducedMotion';
 import { V, glowTexture } from './voxel';
 import { stallSpot } from './walkGround';
-import { hearing, walkers } from './walkers';
+import { aside, hearing, walkers } from './walkers';
 
 const seconds = () => performance.now() / 1000;
 const none = () => null;
@@ -49,17 +55,17 @@ export function ShoreFx({ world, light }: { world: WorldSnapshot; light: boolean
     };
     const off = onShore((m) => {
       const w = walkers.get(m.handle);
-      const near = w ? Math.max(0.08, hearing(w.x, w.z)) : 0.2;
+      const near = w ? Math.max(0.08, hearing(w.x, w.z)) : 0.2, side = w ? aside(w.x, w.z) : 0;
       if (m.type === 'line') {
         if (m.how === 'cast') {
-          later(() => shoreSound('cast', near), 330);
-          later(() => shoreSound('plop', near), 900);
-        } else if (m.how === 'bite') shoreSound('bite', near);
-        else if (m.how === 'tug') shoreSound('tug', near, m.n);
-        else if (m.how === 'ok') shoreSound('ok', near);
-        else if (m.how === 'slip') shoreSound('slip', near);
-        else if (m.how === 'catch') shoreSound('catch', near, SKY_FISH_BY_ID.get(m.fish)?.tier ?? 0);
-        else if (m.how === 'lost') shoreSound('lost', near);
+          later(() => shoreSound('cast', near, 0, side), 330);
+          later(() => shoreSound('plop', near, 0, side), 900);
+        } else if (m.how === 'bite') shoreSound('bite', near, 0, side);
+        else if (m.how === 'tug') shoreSound('tug', near, m.n, side);
+        else if (m.how === 'ok') shoreSound('ok', near, 0, side);
+        else if (m.how === 'slip') shoreSound('slip', near, 0, side);
+        else if (m.how === 'catch') shoreSound('catch', near, SKY_FISH_BY_ID.get(m.fish)?.tier ?? 0, side);
+        else if (m.how === 'lost') shoreSound('lost', near, 0, side);
         return;
       }
       let [x, z] = m.at;
@@ -69,8 +75,8 @@ export function ShoreFx({ world, light }: { world: WorldSnapshot; light: boolean
       const id = ++serial;
       setHoles((l) => [...l.slice(-13), { id, born: seconds(), handle: m.handle, x, z, chest: !!m.chest }]);
       later(() => setHoles((l) => l.filter((h) => h.id !== id)), STAYS.hole * 1000);
-      [180, 860].forEach((ms) => later(() => shoreSound('dig', near), ms));
-      if (m.chest) later(() => shoreSound('chest', Math.max(near, 0.3)), 1350);
+      [180, 860].forEach((ms) => later(() => shoreSound('dig', near, 0, side), ms));
+      if (m.chest) later(() => shoreSound('chest', Math.max(near, 0.3), 0, side), 1350);
     });
     return () => {
       off();
@@ -79,7 +85,11 @@ export function ShoreFx({ world, light }: { world: WorldSnapshot; light: boolean
   }, []);
   return (
     <>
-      <mesh name="Bait stall" geometry={stallModel()} material={isleMaterial()} position={[stall.x, 0, stall.z]} rotation-y={stall.ry} castShadow={!light} receiveShadow dispose={null} raycast={none} />
+      <group name="Bait stall" position={[stall.x, 0, stall.z]} rotation-y={stall.ry}>
+        <SoftGraphic fallback={<mesh geometry={stallModel()} material={isleMaterial()} castShadow={!light} receiveShadow dispose={null} raycast={none} />}>
+          <HomeModel url={`${graphicsAssets}/attivita/bait_stall.glb`} name="bait-stall" shadows={!light} night />
+        </SoftGraphic>
+      </group>
       {[...lines.values()].map((l) => <Rod key={`${l.handle}:${l.born}`} line={l} world={world} />)}
       {holes.map((h) => <Dug key={h.id} hole={h} />)}
     </>
@@ -252,13 +262,21 @@ function Rod({ line, world }: { line: Line; world: WorldSnapshot }) {
     <>
       <mesh ref={rod} geometry={shape} material={m.cane} frustumCulled={false} raycast={none} visible={false} />
       <primitive object={thread} dispose={null} />
-      <group ref={float} visible={false}><mesh geometry={floatModel()} material={isleMaterial()} dispose={null} raycast={none} scale={0.85} /></group>
+      <group ref={float} visible={false}>
+        <group scale={0.85}>
+          <SoftGraphic fallback={<mesh geometry={floatModel()} material={isleMaterial()} dispose={null} raycast={none} />}>
+            <HomeModel url={`${graphicsAssets}/attivita/fishing_float.glb`} name="fishing-float" shadows={false} night />
+          </SoftGraphic>
+        </group>
+      </group>
       <group ref={rings}>{[m.a, m.b].map((x, i) => <mesh key={i} geometry={flatRing} material={x} raycast={none} />)}</group>
       <group ref={drops}>{Array.from({ length: 9 }, (_, i) => <mesh key={i} geometry={dot} material={m.drop} raycast={none} />)}</group>
       <sprite ref={call} material={shout} raycast={none} visible={false} renderOrder={5} />
       {held && line.fish && (
         <group ref={fish}>
-          <mesh geometry={fishModel(held.id)} material={isleMaterial()} dispose={null} raycast={none} castShadow />
+          <SoftGraphic key={held.id} fallback={null}>
+            <Creature look={creatureFor(`fish:${held.id}`)!} pet={false} castShadow receiveShadow={false} />
+          </SoftGraphic>
           <Shine at={{ x: 0, y: 0, z: 0 }} color={['#d9f6ff', '#ffe9a8', '#ffd1f2', '#ffd15c'][held.tier]!} size={1.6 + held.tier * 0.35} />
           <Html position={[0, 0.62, 0]} center zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}>
             <span className="shore-name" data-tier={held.tier}><b>{held.name[lang]}</b> {line.fish.size} cm<small>{name}</small></span>
@@ -281,15 +299,15 @@ function Shine({ at, color, size }: { at: Vec; color: string; size: number }) {
 // Holes and the chest
 
 function Dug({ hole }: { hole: Hole }) {
-  const mound = useRef<THREE.Mesh>(null);
-  const spade = useRef<THREE.Mesh>(null);
+  const mound = useRef<THREE.Group>(null);
+  const spade = useRef<THREE.Group>(null);
   const clods = useRef<THREE.Group>(null);
   const chest = useRef<THREE.Group>(null);
-  const lid = useRef<THREE.Mesh>(null);
+  const lid = useRef<THREE.Group>(null);
   const coins = useRef<THREE.Group>(null);
   const glow = useRef<THREE.Sprite>(null);
   const m = useOwn(() => ({ earth: new THREE.MeshStandardMaterial({ color: '#7d5439', roughness: 1 }), coin: new THREE.MeshStandardMaterial({ color: '#ffd15c', emissive: '#c98a1c', emissiveIntensity: 0.6, roughness: 0.35 }) }));
-  const parts = hole.chest ? chestModel() : null;
+  useEffect(readyTreasure, []);
   useFrame(() => {
     const t = seconds() - hole.born;
     const w = walkers.get(hole.handle);
@@ -334,14 +352,14 @@ function Dug({ hole }: { hole: Hole }) {
   const ry = w ? Math.atan2(w.x - hole.x, w.z - hole.z) : 0;
   return (
     <>
-      <mesh ref={spade} geometry={spadeModel()} material={isleMaterial()} dispose={null} raycast={none} />
+      <group ref={spade}><Treasure piece="spade" /></group>
       <group position={[hole.x, 0, hole.z]}>
-        <mesh ref={mound} geometry={moundModel()} material={isleMaterial()} dispose={null} raycast={none} receiveShadow />
+        <group ref={mound}><Treasure piece="hole" /></group>
         <group ref={clods}>{Array.from({ length: 12 }, (_, i) => <mesh key={i} geometry={dot} material={m.earth} raycast={none} />)}</group>
-        {parts && (
+        {hole.chest && (
           <group ref={chest} rotation-y={ry}>
-            <mesh geometry={parts.low} material={isleMaterial()} dispose={null} raycast={none} castShadow />
-            <mesh ref={lid} geometry={parts.lid} material={isleMaterial()} dispose={null} raycast={none} position={[0, 0.37, -0.25]} castShadow />
+            <Treasure piece="chest" />
+            <group ref={lid} position={[0, 0.37, -0.25]}><Treasure piece="chest_lid" /></group>
             <group ref={coins}>{Array.from({ length: 10 }, (_, i) => <mesh key={i} geometry={coin} material={m.coin} raycast={none} />)}</group>
             <sprite ref={glow} position={[0, 0.6, 0]} scale={2.6} raycast={none}>
               <spriteMaterial map={glowTexture()} color="#ffd56a" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />

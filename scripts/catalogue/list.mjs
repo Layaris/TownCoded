@@ -37,13 +37,13 @@ const LAND = {
   'ambiente/stone_stairs-v2': 'Scale di pietra', 'ambiente/wood_bench-v2': 'Panchina', 'extra/ofuda': 'Spirito di carta, primo grado',
 };
 const EVENTS = { capsule_kiosk: 'Chiosco delle capsule', festival_garland: 'Festone della festa', wish_rack: 'Rastrelliera dei desideri', rain_cloud: 'Nuvola di pioggia', shooting_star: 'Stella cadente', sky_rainbow: 'Arcobaleno' };
-const GEAR = { fishing_rod: 'Canna da pesca', tackle_box: 'Cassetta da pesca', fishing_bucket: 'Secchio dei pesci' };
+const GEAR = { 'fishing_rod-v2': 'Canna da pesca', 'tackle_box-v2': 'Cassetta da pesca', 'fishing_bucket-v2': 'Secchio dei pesci' };
 /** Same model under two names, or replaced and kept only for old pages. */
 const DOUBLES = /^(catalogo\/(well|notice_board|shrine|ramen_alley|onsen|arcade_hall|great_torii|sky_pagoda|sky_bridge|paper_lanterns|shikigami)|ambiente\/(covered_market|order_board|shrine|construction_scaffold)|eventi\/(sky_ferry|wish_lantern|night_market_awning|traveler)|interni\/(tatami|washitsu-.*))(-|$)/;
 
 /** Id, what it is, where it is heard. The file is in `apps/web/src/`. */
 const SOUNDS = [
-  ['Musica', 'sound.ts', 'Musica dell’isola', 'Pizzicati morbidi su scala pentatonica, senza fine'],
+  ['Musica', 'sound.ts', 'Musica dell’isola', 'koto, vetro, flauto, archi e tamburi registrati; le note le scrive score.ts e seguono stagione, ora e passo'],
   ['Passi e movimento', 'sfx.ts · footfall', 'Passi su erba e su pietra', 'step'], ['Passi e movimento', 'sfx.ts · footfall', 'Salto e atterraggio', 'jump, land'], ['Passi e movimento', 'sfx.ts · footfall', 'Scivolata', 'slide'], ['Passi e movimento', 'sfx.ts · footfall', 'Colpo d’ala e planata', 'flap'],
   ['Attività', 'sfx.ts · play', 'Pesca classica', 'cast, bite, catch, rare, escape'], ['Attività', 'sfx.ts · play', 'Orto: semina e raccolto', 'plant, harvest'], ['Attività', 'sfx.ts · play', 'Passaggio di livello', 'levelup'], ['Attività', 'sfx.ts · play', 'Missione completata', 'mission'], ['Attività', 'sfx.ts · play', 'Fuochi d’artificio', 'firework'], ['Attività', 'sfx.ts · play', 'Lanterna dei desideri', 'lantern'],
   ['Duelli', 'sfx.ts · fightSound', 'Colpi a mani nude', 'swing, kick, hit, smash'], ['Duelli', 'sfx.ts · fightSound', 'Parata, parata perfetta, guardia rotta', 'block, parry, break'], ['Duelli', 'sfx.ts · fightSound', 'Carica e colpo caricato', 'charge, strike'], ['Duelli', 'sfx.ts · fightSound', 'Caduta, KO e gong', 'fall, ko, gong'],
@@ -104,18 +104,18 @@ export function buildList(game, root) {
   section('Luoghi ed edifici dell’isola', '', glb(PLACES));
   section('Botteghe dei mestieri', '', Object.keys(TRADES).map((t) => ({ it: WORKSHOP_NAMES[t].it, pics: [`glb:botteghe/${t}-v2`] })));
   section('Edifici del clan', '', Object.entries({ hall: 'Sala del clan', dojo: 'Dojo', onsen: 'Onsen del clan', pond: 'Stagno', koi: 'Koi dello stagno', court: 'Cortile', bell: 'Campana del clan', trophy: 'Trofeo del torneo' }).map(([p, it]) => ({ it, pics: [`clan:${p}`] })));
-  section('Eventi e cimitero', '', [...glb(EVENTS, 'eventi/'), { it: 'Lapide del cimitero', pics: ['vox:tomb:#9fb4c7'] }, { it: 'Recinto dei famigli', pics: ['vox:pen'] }]);
+  section('Eventi e cimitero', '', [...glb(EVENTS, 'eventi/'), { it: 'Lapide del cimitero', pics: ['vox:tomb:#9fb4c7'] }, { it: 'Recinto dei famigli', pics: ['vox:familiar-pen'] }]);
   for (const [theme, [title, pieces]] of Object.entries(RING)) {
     const place = { bamboo: ['giorno', 'notte-a-piedi'], snow: ['giorno', 'notte'], volcano: ['giorno', 'notte'], sea: ['giorno', 'notte'] }[theme];
     const file = { bamboo: 'bambu', snow: 'neve', volcano: 'vulcano', sea: 'mare' }[theme];
     section(title, 'Terra nuova con il tema votato dai residenti.', [
-      { ...scenes(`${title} intero`, 'giorno e notte', ...place.map((p) => `anello-${file}-${p}`)), wide: true, from: ['apps/web/src/three/ringShapes.ts', 'apps/web/src/three/RingThemes.tsx'] },
-      ...Object.entries(pieces).map(([k, it]) => shape(it, `ring:ringShape:["${k}",0,false,false]`)),
+      { ...scenes(`${title} intero`, 'giorno e notte', ...place.map((p) => `anello-${file}-${p}`)), wide: true, from: ['scripts/places/rings.mjs', 'apps/web/src/three/ringShapes.ts', 'apps/web/src/three/RingThemes.tsx'] },
+      ...Object.entries(pieces).map(([k, it]) => ({ it, pics: [`ring:${k}`], from: ['scripts/places/rings.mjs'] })),
     ]);
   }
   section('Percorso nel cielo e percorsi dei giocatori', '', [
     shape('Gradino di pietra', 'sky:stoneStep:[false]'), shape('Gradino lanterna', 'sky:lanternStep:[false]'), shape('Gradino nuvola', 'sky:cloudStep'), shape('Asse che cede', 'sky:plankStep'), shape('Fungo che rimbalza', 'sky:mushroom:[false]'),
-    shape('Roccia di partenza', 'sky:startRock:[2,1.2,false]'), shape('Cima del percorso', 'sky:summit:[2.6,false]'), shape('Partenza di un percorso', 'isle:flagModel'),
+    shape('Roccia di partenza', 'sky:startRock:[false]'), shape('Cima del percorso', 'sky:summit:[false]'), shape('Campana della cima', 'sky:summitBell'), shape('Partenza di un percorso', 'sky:flagModel'),
     { ...scenes('Percorso nel cielo', '', 'cielo-percorso-giorno'), wide: true, from: ['apps/web/src/three/SkyCourse.tsx', 'apps/web/src/three/skyShapes.ts'] },
     { ...scenes('Percorso costruito da un giocatore', 'anelli e partenza', 'percorsi-partenza', 'percorsi-costruire'), wide: true, from: ['apps/web/src/three/CourseFx.tsx'] },
   ]);
@@ -125,13 +125,13 @@ export function buildList(game, root) {
   ]);
   section('Pesca', 'Sopra i pesci della pesca classica, sotto i dieci pesci fantastici della cascata.', [
     ...glb(GEAR, 'attivita/'),
-    ...FISH.map((f) => ({ it: f.name.it, id: f.id, note: 'disegno e modello', pics: [`asset:${SHELF}/immagini-album/${f.id}.png`, `tank:${f.id}`] })),
-    ...SKY_FISH.map((f) => shape(f.name.it, `shore:fishModel:["${f.id}"]`, 'pesca a piedi')),
-    shape('Banco delle esche', 'shore:stallModel'), shape('Galleggiante', 'shore:floatModel'),
+    ...FISH.map((f) => ({ it: f.name.it, id: f.id, note: 'disegno e modello', pics: [`asset:${SHELF}/immagini-album/${f.id}-v2.webp`, `tank:${f.id}`] })),
+    ...SKY_FISH.map((f) => ({ it: f.name.it, note: 'pesca a piedi', pics: [`life:fish:${f.id}`] })),
+    ...glb({ bait_stall: 'Banco delle esche', fishing_float: 'Galleggiante' }, 'attivita/'),
   ]);
-  section('Ortaggi', 'Disegni usati nell’orto e nell’album.', CROPS.map((c) => ({ it: c.name.it, id: c.id, pics: [`asset:${SHELF}/immagini-album/${c.id}.png`] })));
-  section('Tesoro del giorno', '', [shape('Forziere', 'shore:chestModel'), shape('Buca scavata', 'shore:moundModel'), shape('Vanga', 'shore:spadeModel')]);
-  section('Yokai della settimana', 'I mostri che tutta l’isola combatte insieme.', YOKAI.map((y) => ({ it: y.name.it, pics: [`glb:yokai/${y.id}`] })));
+  section('Ortaggi', 'Disegni usati nell’orto e nell’album.', CROPS.map((c) => ({ it: c.name.it, id: c.id, pics: [`asset:${SHELF}/immagini-album/${c.id}-v2.webp`] })));
+  section('Tesoro del giorno', '', [{ it: 'Forziere', pics: ['treasure:open'] }, ...glb({ hole: 'Buca scavata', spade: 'Vanga' }, 'tesoro/')]);
+  section('Yokai della settimana', 'I mostri che tutta l’isola combatte insieme.', YOKAI.map((y) => ({ it: y.name.it, pics: [`vox:yokai:${y.id}`] })));
   section('Armi dei duelli e Maestro', '', [
     ...Object.entries({ bokken: 'Spada di bambù', fan: 'Ventaglio da guerra', spear: 'Lancia', beads: 'Rosario' }).map(([w, it]) => ({ it, pics: [`weapon:${w}`] })),
     shape('Maestro Tengu, il viso', 'master:tenguModel'), shape('Tappeto del Maestro', 'master:dojoModel'),
@@ -171,7 +171,7 @@ export function buildList(game, root) {
 
   const sound = ([group, file, it, note]) => ({ group, it, note, file });
   sections.push({
-    title: 'Suoni e musica', sound: true, about: 'Tutti creati dal browser, senza file. ChatGPT li rifà tutti.', entries: [
+    title: 'Suoni e musica', sound: true, about: 'Registrazioni libere e strumenti costruiti da noi (scripts/sounds), in gruppi scaricati solo quando servono.', entries: [
       ...SOUNDS.map(sound),
       ...Object.values(SPECIALS).map((s) => sound(['Mosse speciali', 'sfx.ts · specialSound', s.name.it, s.kind])),
       ...MORE_SOUNDS.map(sound),
@@ -189,7 +189,7 @@ export function buildList(game, root) {
 export function leftOut(sections, root, graphicAsset) {
   const shown = new Set();
   for (const s of sections) for (const e of s.entries) for (const p of e.pics ?? []) if (p.startsWith('glb:')) shown.add(p.slice(4));
-  const covered = /^(abiti|accessori|barbe|capelli|copricapi|famigli|cavalcature|album)\//;
+  const covered = /^(abiti|accessori|barbe|capelli|copricapi|famigli|cavalcature|album|tesoro)\//;
   const folder = join(root, SHELF);
   return readdirSync(folder, { recursive: true }).map(String).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4).replaceAll('\\', '/')).filter((f) => {
     if (shown.has(f) || covered.test(f) || DOUBLES.test(f)) return false;

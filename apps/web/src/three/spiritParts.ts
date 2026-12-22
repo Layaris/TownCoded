@@ -5,6 +5,7 @@ import { flatEmbroidery } from './Embroidery';
 import { graphicAsset, graphicsAssets } from './graphics';
 import { canPaint } from './painted';
 import { KIND } from './spiritPaint';
+import { HAND_BONES, jointed } from './handShapes';
 import { pressed, wornParts } from './wornShapes';
 
 /** The bones, in the order the files know them (BONES in scripts/spirits/spirit.py): where each hangs from, and where it is. */
@@ -15,11 +16,11 @@ export const BONES = {
   leftLeg: ['hips', -0.15, 0.774, 0], shinL: ['leftLeg', -0.155, 0.42, 0.01], rightLeg: ['hips', 0.15, 0.774, 0], shinR: ['rightLeg', 0.155, 0.42, 0.01],
   tailL: ['head', -0.5, 2, -0.12], tailR: ['head', 0.5, 2, -0.12], back1: ['head', 0, 1.62, -0.44], back2: ['back1', 0, 1.18, -0.47],
   sideL: ['head', -0.5, 1.62, 0.08], sideR: ['head', 0.5, 1.62, 0.08],
+  // Hands (after those of the files, that know only the forearm): turned at the grip, fingers that fold twice, a thumb. See `handShapes.ts`.
+  ...HAND_BONES,
 } as const;
 export type BoneName = keyof typeof BONES;
 export const BONE_NAMES = Object.keys(BONES) as BoneName[];
-/** The right palm. */
-export const PALM = new THREE.Vector3(0.59, 0.57, 0.04);
 
 type Role = 'base' | 'outfit' | 'hair' | 'beard' | 'charm';
 const OUTFITS = new Set(['haori', 'happi', 'hakama', 'kimono', 'yukata', 'kitsune_robe', 'starlight_robe']);
@@ -117,6 +118,7 @@ function sculpted(source: THREE.BufferGeometry, kindName: string, press: ReturnT
   const a = blank(p.count);
   const hair = kind === KIND.hair, skin = kind === KIND.skin || kind === KIND.face;
   const mul = hair ? hairTone : skin ? skinTone : null;
+  const fore = [BONE_NAMES.indexOf('foreL'), BONE_NAMES.indexOf('foreR')];
   for (let i = 0; i < p.count; i++) {
     const at: [number, number, number] = [p.getX(i) / 8192, p.getY(i) / 8192, p.getZ(i) / 8192];
     // Tails tied at the sides stay out of the hat.
@@ -136,6 +138,11 @@ function sculpted(source: THREE.BufferGeometry, kindName: string, press: ReturnT
     a.flow.set([f.getX(i) / 512, f.getY(i) / 512, f.getZ(i) / 512, f.getW(i) / 512], i * 4);
     a.skinIndex.set([j.getX(i), j.getY(i), j.getZ(i), j.getW(i)], i * 4);
     a.skinWeight.set([w.getX(i), w.getY(i), w.getZ(i), w.getW(i)], i * 4);
+    const side = kind === KIND.skin ? fore.indexOf(j.getX(i)) : -1;
+    if (side >= 0 && w.getX(i) > 0.99) jointed(at, side ? 'R' : 'L').forEach(([bone, weight], k) => {
+      a.skinIndex[i * 4 + k] = BONE_NAMES.indexOf(bone);
+      a.skinWeight[i * 4 + k] = weight;
+    });
   }
   return geometryOf(a, source.index!.array);
 }

@@ -3,13 +3,13 @@ import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { RULES, type PieceKind } from '@towncoded/shared';
-import { fit, Steps } from './SkyCourse';
+import { Crowd, Steps } from './SkyCourse';
 import { WIDE, useCourse, useCourses, type CoursePlay } from './courses';
 import { beam, flatRing, paint, pillarMaterial, thinRing, useOwn } from './fightShapes';
-import { flagModel, isleMaterial } from './isleShapes';
+import { isleMaterial } from './isleShapes';
 import { mapMarks } from './mapMarks';
 import { live, sunk } from './sky';
-import { CAP, cloudStep, mushroom, plankStep, stoneStep } from './skyShapes';
+import { CAP, cloudStep, flagModel, mushroom, plankStep, stoneStep } from './skyShapes';
 import { glowTexture } from './voxel';
 
 const none = () => null;
@@ -24,33 +24,29 @@ export function CourseFx({ snowy, lite }: { snowy: boolean; lite: boolean }) {
   const play = useCourse();
   return (
     <group name="Courses of the players">
-      <Flags hidden={!!play} />
+      <Flags hidden={!!play} lite={lite} />
       {play && <Pieces play={play} snowy={snowy} lite={lite} />}
     </group>
   );
 }
 
-/** One draw call for all the starts of the island. */
-function Flags({ hidden }: { hidden: boolean }) {
+/** The starts of the island, drawn together. */
+function Flags({ hidden, lite }: { hidden: boolean; lite: boolean }) {
   const list = useCourses();
-  const mesh = useRef<THREE.InstancedMesh>(null);
   useEffect(() => {
-    list.forEach((c, i) => {
-      pose.position.set(c.start.x, 0, c.start.z);
-      pose.rotation.set(0, Math.atan2(c.start.x, c.start.z) + Math.PI, 0);
-      pose.scale.setScalar(1);
-      pose.updateMatrix();
-      mesh.current?.setMatrixAt(i, pose.matrix);
-      if (!hidden) mapMarks.set(`course:${c.handle}`, { x: c.start.x, z: c.start.z, icon: '🚩' });
-    });
-    if (mesh.current) mesh.current.instanceMatrix.needsUpdate = true;
+    if (!hidden) list.forEach((c) => mapMarks.set(`course:${c.handle}`, { x: c.start.x, z: c.start.z, icon: '🚩' }));
     return () => list.forEach((c) => mapMarks.delete(`course:${c.handle}`));
   }, [list, hidden]);
-  useFrame(() => {
-    // In a duel, in a run and in the games the grass is free.
-    if (mesh.current) mesh.current.visible = !live.away;
-  });
-  return list.length && !hidden ? <instancedMesh key={list.length} ref={mesh} args={[flagModel(), isleMaterial(), list.length]} castShadow receiveShadow frustumCulled={false} raycast={none} dispose={null} /> : null;
+  if (hidden) return null;
+  // In a duel, in a run and in the games the grass is free.
+  return (
+    <Crowd model={flagModel()} count={list.length} lite={lite} shadow hidden={() => live.away} place={(o, i) => {
+      const { start } = list[i]!;
+      o.position.set(start.x, 0, start.z);
+      o.rotation.set(0, Math.atan2(start.x, start.z) + Math.PI, 0);
+      o.scale.setScalar(1);
+    }} />
+  );
 }
 
 function Pieces({ play, snowy, lite }: { play: CoursePlay; snowy: boolean; lite: boolean }) {
@@ -116,18 +112,18 @@ function Pieces({ play, snowy, lite }: { play: CoursePlay; snowy: boolean; lite:
   });
   return (
     <group name={building ? 'Course being built' : 'Course being run'}>
-      {start && <mesh geometry={flagModel()} material={isleMaterial()} position={[start.x, 0, start.z]} rotation-y={rings[0] ? Math.atan2(rings[0].x - start.x, rings[0].z - start.z) : 0} castShadow receiveShadow raycast={none} dispose={null} />}
+      {start && <mesh geometry={flagModel().near} material={isleMaterial()} position={[start.x, 0, start.z]} rotation-y={rings[0] ? Math.atan2(rings[0].x - start.x, rings[0].z - start.z) : 0} castShadow receiveShadow raycast={none} dispose={null} />}
       {rings.length > 0 && <instancedMesh key={`r${rings.length}`} ref={hoops} args={[hoop, m.hoop, rings.length]} frustumCulled={false} renderOrder={5} raycast={none} dispose={null} />}
-      <Steps sky={sky} ids={ids.stone} geometry={stoneStep(snowy)} />
-      <Steps sky={sky} ids={ids.swing} geometry={cloudStep()} />
-      <Steps sky={sky} ids={ids.spring} geometry={mushroom(snowy)} move={(o, i) => {
+      <Steps sky={sky} ids={ids.stone} model={stoneStep(snowy)} lite={lite} />
+      <Steps sky={sky} ids={ids.swing} model={cloudStep()} lite={lite} />
+      <Steps sky={sky} ids={ids.spring} model={mushroom(snowy)} lite={lite} move={(o, i) => {
         const since = performance.now() - (sky.bounced[i] ?? -9999);
         const k = since > 900 ? 0 : Math.exp(-since / 190) * Math.cos(since / 42) * 0.5;
         const { r } = sky.course[i]!;
         o.position.y -= r * CAP * 1.35;
         o.scale.set(r * (1 + k * 0.45), r * 1.35 * (1 - k), r * (1 + k * 0.45));
       }} />
-      <Steps sky={sky} ids={ids.crumble} geometry={fit(plankStep(), lite)} move={(o, i, now) => {
+      <Steps sky={sky} ids={ids.crumble} model={plankStep()} lite={lite} move={(o, i, now) => {
         const since = now - (sky.touched[i] ?? -99999);
         const { holdMs, backMs } = RULES.sky.crumble;
         if (since < holdMs) o.rotation.z = Math.sin(since / 17) * 0.05 * (since / holdMs) ** 2;
@@ -146,7 +142,7 @@ function Pieces({ play, snowy, lite }: { play: CoursePlay; snowy: boolean; lite:
 }
 
 const shape = (kind: PieceKind, snowy: boolean) =>
-  kind === 'ring' ? hoop : kind === 'start' ? flagModel() : kind === 'swing' ? cloudStep() : kind === 'crumble' ? plankStep() : kind === 'spring' ? mushroom(snowy) : stoneStep(snowy);
+  kind === 'ring' ? hoop : (kind === 'start' ? flagModel() : kind === 'swing' ? cloudStep() : kind === 'crumble' ? plankStep() : kind === 'spring' ? mushroom(snowy) : stoneStep(snowy)).near;
 
 /** The piece that would go down now, breathing, with a line to the grass under it; and a mark on the one that would go away. */
 function InHand({ play, snowy }: { play: CoursePlay; snowy: boolean }) {

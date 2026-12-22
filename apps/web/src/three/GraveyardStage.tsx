@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { familiarFor, familiarStage, type TombView } from '@towncoded/shared';
 import { decorParts, familiarParts, tombParts, treeParts } from './models';
 import { paintMaterial, paintParts } from './painted';
-import { glowTexture, seeded, voxGeometry } from './voxel';
+import { glowTexture, seeded } from './voxel';
 import { Vox } from './Vox';
 
 const GAP = 1.7;
@@ -163,24 +163,12 @@ function Moon({ back }: { back: number }) {
   );
 }
 
-const ghostMaterials = new Map<string, THREE.MeshBasicMaterial>();
-/** A see-through, softly glowing version of the familiar's colors. */
-function ghostMaterial(color: string): THREE.MeshBasicMaterial {
-  let m = ghostMaterials.get(color);
-  if (!m) {
-    m = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(color).lerp(new THREE.Color('#e6f4ff'), 0.4), transparent: true, opacity: 0.82, depthWrite: false });
-    ghostMaterials.set(color, m);
-  }
-  return m;
-}
-
 function Grave({ tomb, x, z, index, selected, onSelect, label }: { tomb: TombView; x: number; z: number; index: number; selected: boolean; onSelect: (id: number) => void; label: string | null }) {
   const f = familiarFor(tomb.model);
   const stage = familiarStage(tomb.minutes);
   const ghost = useRef<THREE.Group>(null);
   const [hover, setHover] = useState(false);
   const legend = stage === 3;
-  const geo = useMemo(() => voxGeometry(`familiar:${f.species}:${f.color}${legend ? ':legend' : ''}`, () => familiarParts(f.species, f.color, legend)), [f.species, f.color, legend]);
   useFrame(({ clock }) => {
     const g = ghost.current;
     if (!g) return;
@@ -207,9 +195,9 @@ function Grave({ tomb, x, z, index, selected, onSelect, label }: { tomb: TombVie
       }}
     >
       <Vox model={`tomb:${f.color}`} parts={() => tombParts(f.color)} />
-      <Vox model={`familiar:${f.species}:#a7abb4`} parts={() => familiarParts(f.species, '#a7abb4')} position={[0, 0.18, 0.5]} scale={0.5} />
+      <Vox model={`familiar:${f.species}:#a7abb4::stone`} parts={() => familiarParts(f.species, '#a7abb4')} position={[0, 0.18, 0.5]} scale={0.5} />
       <group ref={ghost} position={[0, 1.75, -0.1]} scale={[0.8, 0.95, 1.1, 1.2][stage]!}>
-        <mesh geometry={geo} material={ghostMaterial(f.color)} />
+        <Vox model={`familiar:${f.species}:${f.color}:${legend ? 'legend' : ''}:ghost`} parts={() => familiarParts(f.species, f.color, legend)} castShadow={false} receiveShadow={false} />
         <sprite position={[0, 0.3, 0]} scale={[1.4, 1.4, 1]}>
           <spriteMaterial map={glowTexture()} color={f.color} transparent opacity={0.3} depthWrite={false} blending={THREE.AdditiveBlending} />
         </sprite>

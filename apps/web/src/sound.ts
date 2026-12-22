@@ -1,9 +1,11 @@
-import { STEPS, STEP_S, drums, flute, hourOf, melody, pitch, type Drum, type Mood, type Note, type Pace } from './score';
+import { audio, pick, takesOf, warm } from './audio/mixer';
+import type { Clip } from './audio/packs';
+import { STEPS, STEP_S, answer, drums, flute, hourOf, melody, pitch, strings, type Drum, type Mood, type Pace } from './score';
 
 /**
- * Ambient music made in the browser with WebAudio: no audio files, nothing downloaded. Off by default. What it plays is
- * in score.ts; here are the instruments and the layers: the melody over a drone, drums while the spirit runs, a flute
- * and wind while it flies.
+ * The music of the island, played live: score.ts writes the notes, recorded instruments (the pack `music`) play them, so
+ * it can follow season, hour and pace. Off by default, and then nothing is downloaded. The layers: koto over strings, a
+ * flute that answers, drums while the spirit runs, flute and wind while it flies.
  */
 type Ctx = BaseAudioContext;
 const mood: Mood = { season: 'sakura', hour: 12 };
@@ -22,97 +24,52 @@ export function setPace(next: Pace, atOnce = false): void {
 }
 const RANK: Record<Pace, number> = { still: 0, walk: 1, run: 2, fly: 2 };
 
-let noise: AudioBuffer | null = null;
-function hiss(a: Ctx): AudioBufferSourceNode {
-  if (!noise || noise.sampleRate !== a.sampleRate) {
-    noise = a.createBuffer(1, a.sampleRate * 2, a.sampleRate);
-    const d = noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  }
-  const s = a.createBufferSource();
-  s.buffer = noise;
-  s.loop = true;
-  return s;
-}
-function fade(a: Ctx, at: number, gain: number, rise: number, dur: number): GainNode {
-  const g = a.createGain();
-  g.gain.setValueAtTime(0.0001, at);
-  g.gain.linearRampToValueAtTime(gain, at + rise);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  return g;
-}
+/** Recorded notes, and the pitch each was played at: a melody takes the nearest and stretches it a little. */
+type Voice = readonly (readonly [Clip, number])[];
+const KOTO: Voice = [['music/koto.d3', 146.83], ['music/koto.a3', 220], ['music/koto.d4', 293.665], ['music/koto.a4', 440], ['music/koto.d5', 587.33], ['music/koto.a5', 880]];
+const GLASS: Voice = [['music/glass.d4', 293.665], ['music/glass.a4', 440], ['music/glass.d5', 587.33], ['music/glass.a5', 880]];
+const FLUTE: Voice = [['music/flute.d4', 293.665], ['music/flute.g4', 392], ['music/flute.a4', 440], ['music/flute.d5', 587.33], ['music/flute.a5', 880]];
+const nearest = (voice: Voice, freq: number) => voice.reduce((best, v) => (Math.abs(Math.log(v[1] / freq)) < Math.abs(Math.log(best[1] / freq)) ? v : best));
 
-/** A string that is plucked, or a small bell in winter and at night. */
-function pluck(a: Ctx, out: AudioNode, { freq, gain, pan }: Note, when: number, bell: boolean, bright: number) {
-  const f = a.createBiquadFilter(), side = a.createStereoPanner();
+interface Touch {
+  gain: number;
+  pan?: number;
+  rate?: number;
+  /** Highest note let through: softer hands are darker too. */
+  bright?: number;
+  rise?: number;
+  dur?: number;
+}
+/** One recording at its moment. Nothing while the instruments are still on their way. */
+function sound(a: Ctx, out: AudioNode, clip: Clip, when: number, { gain, pan = 0, rate = 1, bright, rise = 0, dur }: Touch) {
+  const set = takesOf(clip);
+  if (!set.length || gain <= 0) return;
+  const src = a.createBufferSource(), g = a.createGain(), side = a.createStereoPanner();
+  src.buffer = set[pick(clip, set.length)]!;
+  src.playbackRate.value = rate;
   side.pan.value = pan;
-  f.type = 'lowpass';
-  f.frequency.setValueAtTime(bright, when);
-  f.frequency.exponentialRampToValueAtTime(bright * 0.28, when + 0.75);
-  f.connect(side).connect(out);
-  const ring = bell ? 3.4 : 2.2;
-  for (const [k, share] of bell ? [[1, 1], [2.76, 0.22], [5.4, 0.07]] as const : [[1, 1]] as const) {
-    const o = a.createOscillator();
-    o.type = bell ? 'sine' : 'triangle';
-    o.frequency.value = freq * k;
-    o.connect(fade(a, when, gain * share, 0.01, ring / Math.sqrt(k))).connect(bell ? side : f);
-    o.start(when);
-    o.stop(when + ring + 0.1);
-  }
+  if (rise) {
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.linearRampToValueAtTime(gain, when + rise);
+  } else g.gain.setValueAtTime(gain, when);
+  if (dur) g.gain.setTargetAtTime(0, when + dur * 0.82, dur * 0.09);
+  if (bright) {
+    const f = a.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = bright;
+    f.Q.value = 0.4;
+    src.connect(f).connect(g);
+  } else src.connect(g);
+  g.connect(side).connect(out);
+  src.start(when);
+  if (dur) src.stop(when + dur * 1.35);
+  src.onended = () => side.disconnect();
 }
-
-function drum(a: Ctx, out: AudioNode, hit: Drum, gain: number, when: number) {
-  if (hit === 'shake' || hit === 'wood') {
-    const s = hiss(a), f = a.createBiquadFilter();
-    f.type = 'bandpass';
-    f.frequency.value = hit === 'wood' ? 1500 : 6800;
-    f.Q.value = hit === 'wood' ? 9 : 1.2;
-    s.connect(f).connect(fade(a, when, gain * (hit === 'wood' ? 0.32 : 0.028), 0.004, hit === 'wood' ? 0.09 : 0.07)).connect(out);
-    s.start(when, (when * 7) % 1.5);
-    s.stop(when + 0.12);
-    return;
-  }
-  const o = a.createOscillator(), low = hit === 'big';
-  o.type = 'sine';
-  o.frequency.setValueAtTime(low ? 128 : 235, when);
-  o.frequency.exponentialRampToValueAtTime(low ? 54 : 150, when + (low ? 0.16 : 0.07));
-  o.connect(fade(a, when, gain * (low ? 0.3 : 0.09), 0.004, low ? 0.5 : 0.2)).connect(out);
-  o.start(when);
-  o.stop(when + 0.6);
+function note(a: Ctx, out: AudioNode, voice: Voice, freq: number, when: number, how: Touch) {
+  const [clip, at] = nearest(voice, freq);
+  sound(a, out, clip, when, { ...how, rate: freq / at });
 }
-
-/** A bamboo flute: a breath, then the note, that starts to waver as it goes on. */
-function blow(a: Ctx, out: AudioNode, freq: number, when: number, dur: number) {
-  const o = a.createOscillator(), over = a.createOscillator(), waver = a.createOscillator(), depth = a.createGain(), g = a.createGain(), soft = a.createGain();
-  o.type = over.type = 'sine';
-  o.frequency.setValueAtTime(freq * 0.965, when);
-  o.frequency.exponentialRampToValueAtTime(freq, when + 0.14);
-  over.frequency.value = freq * 2;
-  waver.frequency.value = 4.8;
-  depth.gain.setValueAtTime(0, when);
-  depth.gain.linearRampToValueAtTime(freq * 0.011, when + dur * 0.7);
-  waver.connect(depth);
-  depth.connect(o.frequency);
-  g.gain.setValueAtTime(0, when);
-  g.gain.linearRampToValueAtTime(0.052, when + 0.16);
-  g.gain.setValueAtTime(0.052, when + dur * 0.6);
-  g.gain.linearRampToValueAtTime(0, when + dur);
-  soft.gain.value = 0.12;
-  o.connect(g);
-  over.connect(soft).connect(g);
-  const breath = hiss(a), f = a.createBiquadFilter(), puff = fade(a, when, 0.035, 0.05, 0.4);
-  f.type = 'bandpass';
-  f.frequency.value = freq * 2;
-  f.Q.value = 2.5;
-  breath.connect(f).connect(puff).connect(out);
-  g.connect(out);
-  for (const n of [o, over, waver]) {
-    n.start(when);
-    n.stop(when + dur + 0.05);
-  }
-  breath.start(when, freq % 1);
-  breath.stop(when + 0.45);
-}
+const HIT: Record<Drum, readonly [Clip, number, number]> = { big: ['music/big', 0.8, 0], small: ['music/small', 0.62, 0.3], wood: ['music/wood', 0.55, -0.3], shake: ['music/shake', 0.7, 0.15] };
 
 /** The players: they write the bars ahead of time on their layers, and the layers rise and fall by themselves. */
 export class Band {
@@ -120,7 +77,7 @@ export class Band {
   private readonly rhythm: GainNode;
   private readonly air: GainNode;
   private readonly tint: BiquadFilterNode;
-  private readonly always: AudioScheduledSourceNode[] = [];
+  private wind: AudioBufferSourceNode | null = null;
   private step = 0;
   private next: number;
 
@@ -133,32 +90,21 @@ export class Band {
     this.rhythm.connect(out);
     this.air.connect(out);
     this.tint.type = 'lowpass';
-    this.tint.frequency.value = 600;
+    this.tint.frequency.value = 1400;
     this.tint.connect(out);
-    for (const [freq, gain] of [[146.83, 0.016], [220, 0.016], [293.66, 0.005]] as const) this.hold(freq, gain, this.tint);
-    // Up in the air: the drone opens an octave above, and the wind passes.
-    for (const [freq, gain] of [[440.6, 0.012], [587, 0.009], [588.6, 0.009]] as const) this.hold(freq, gain, this.air);
-    const wind = hiss(a), f = a.createBiquadFilter(), g = a.createGain(), sway = a.createOscillator(), by = a.createGain();
-    f.type = 'bandpass';
-    f.frequency.value = 700;
-    f.Q.value = 0.9;
-    g.gain.value = 0.045;
-    sway.frequency.value = 0.13;
-    by.gain.value = 320;
-    sway.connect(by).connect(f.frequency);
-    wind.connect(f).connect(g).connect(this.air);
-    wind.start();
-    sway.start();
-    this.always.push(wind, sway);
   }
-  private hold(freq: number, gain: number, to: AudioNode) {
-    const o = this.a.createOscillator(), g = this.a.createGain();
-    o.type = 'sine';
-    o.frequency.value = freq;
-    g.gain.value = gain;
-    o.connect(g).connect(to);
-    o.start();
-    this.always.push(o);
+  /** The wind of the flights: always there, heard only up in the air. */
+  private blow() {
+    const [bed] = takesOf('music/wind.loop');
+    if (this.wind || !bed) return;
+    this.wind = this.a.createBufferSource();
+    this.wind.buffer = bed;
+    this.wind.loop = true;
+    [this.wind.loopStart, this.wind.loopEnd] = [0.1, 8.1];
+    const g = this.a.createGain();
+    g.gain.value = 0.5;
+    this.wind.connect(g).connect(this.air);
+    this.wind.start();
   }
 
   /** Writes the steps that start before `until`. */
@@ -170,35 +116,51 @@ export class Band {
       this.step += lost;
       this.next += lost * STEP_S;
     }
+    this.blow();
     const time = hourOf(mood.hour);
     if (this.sung !== pace + time) {
       this.sung = pace + time;
-      const drumming = pace === 'walk' ? 0.55 : pace === 'run' ? 1 : 0;
+      const drumming = pace === 'walk' ? 0.5 : pace === 'run' ? 1 : 0;
       this.rhythm.gain.setTargetAtTime(drumming, now, drumming ? 0.25 : 0.7);
       this.air.gain.setTargetAtTime(pace === 'fly' ? 1 : 0, now, pace === 'fly' ? 0.5 : 0.9);
-      this.tint.frequency.setTargetAtTime(time === 'day' ? 900 : time === 'night' ? 260 : 500, now, 3);
+      this.tint.frequency.setTargetAtTime(time === 'day' ? 2600 : time === 'night' ? 900 : 1600, now, 3);
     }
-    const bell = mood.season === 'yuki' || time === 'night';
-    const bright = time === 'day' ? 2700 : time === 'dawn' ? 3000 : time === 'dusk' ? 1500 : 1800;
+    const bells = mood.season === 'yuki' || time === 'night';
+    const bright = time === 'day' ? 7500 : time === 'dawn' ? 9000 : time === 'dusk' ? 3800 : 5000;
     while (this.next < until) {
       const bar = Math.floor(this.step / STEPS), at = this.step % STEPS, when = this.next;
       const here = (n: { at: number }) => Math.floor(n.at) === at;
       const by = (n: { at: number }) => when + (n.at - at) * STEP_S;
-      for (const n of melody(bar, mood)) if (here(n)) pluck(a, this.out, n, by(n), bell, bright);
-      for (const n of drums(bar, pace)) if (here(n)) drum(a, this.rhythm, n.hit, n.gain, by(n));
+      // A hand is never on the beat to the thousandth.
+      const human = () => Math.random() * 0.012;
+      for (const n of melody(bar, mood)) if (here(n)) {
+        note(a, this.out, bells ? GLASS : KOTO, n.freq, by(n) + human(), { gain: n.gain * 7.5, pan: n.pan, bright });
+        // In winter and at night the string is still there, under the glass.
+        if (bells && n.gain > 0.05) note(a, this.out, KOTO, n.freq / 2, by(n) + human(), { gain: n.gain * 3, pan: -n.pan, bright: 2200 });
+      }
+      if (!at) {
+        const k = pace === 'run' ? 1 : pace === 'fly' ? 0.9 : strings(bar);
+        sound(a, this.tint, 'music/pad.low', when, { gain: 0.3 + k * 0.35, rise: 1.1, pan: -0.15 });
+        if (k > 0.45) sound(a, this.tint, 'music/pad.high', when + 0.1, { gain: k * 0.5, rise: 1.4, pan: 0.2 });
+        if (pace === 'run' && bar % 4 === 0) sound(a, this.rhythm, 'music/boom', when, { gain: 0.75 });
+      }
+      for (const n of drums(bar, pace)) if (here(n)) {
+        const [clip, loud, pan] = HIT[n.hit];
+        sound(a, this.rhythm, clip, by(n) + (n.hit === 'shake' ? human() : 0), { gain: n.gain * loud, pan, rate: 0.98 + Math.random() * 0.04 });
+      }
       // The bass runs with the drums.
-      if (pace === 'run' && [0, 3, 6, 8, 11, 14].includes(at)) pluck(a, this.rhythm, { at, freq: pitch(mood.season, at === 11 ? 3 : at === 14 ? 4 : 0, -2), gain: 0.11, pan: 0 }, when, false, 900);
-      if (pace === 'fly') for (const n of flute(bar, mood.season)) if (here(n)) blow(a, this.air, n.freq, by(n), n.steps * STEP_S);
+      if (pace === 'run' && [0, 3, 6, 8, 11, 14].includes(at)) note(a, this.rhythm, KOTO, pitch(mood.season, at === 11 ? 3 : at === 14 ? 4 : 0, -1), when, { gain: 0.75, bright: 2400 });
+      if (pace === 'fly') for (const n of flute(bar, mood.season)) if (here(n)) note(a, this.air, FLUTE, n.freq, by(n), { gain: 0.62, rise: 0.05, dur: n.steps * STEP_S, pan: 0.1 });
+      if (pace === 'still' || pace === 'walk') for (const n of answer(bar, mood)) if (here(n)) note(a, this.out, FLUTE, n.freq, by(n), { gain: 0.3, rise: 0.09, dur: n.steps * STEP_S, pan: 0.3, bright: 3600 });
       this.step += 1;
       this.next += STEP_S;
     }
   }
   stop(at: number) {
-    this.always.forEach((o) => o.stop(at));
+    this.wind?.stop(at);
   }
 }
 
-let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let band: Band | null = null;
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -207,34 +169,38 @@ let timer: ReturnType<typeof setInterval> | undefined;
 const tick = () => {
   // Nobody walks any more, or the island is covered by something else.
   if (performance.now() - asked > 3000) pace = 'still';
-  band?.write(ctx!.currentTime + (document.hidden ? 2.4 : 0.45), pace, mood);
+  const a = audio();
+  if (a) band?.write(a.currentTime + (document.hidden ? 2.4 : 0.45), pace, mood);
 };
 
 export function startAmbient(): void {
-  if (ctx) return;
-  ctx = new AudioContext();
-  master = ctx.createGain();
-  master.gain.setValueAtTime(0, ctx.currentTime);
-  master.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 0.3);
-  master.connect(ctx.destination);
-  band = new Band(ctx, master);
-  tick();
-  timer = setInterval(tick, 150);
+  if (master) return;
+  const a = audio();
+  if (!a) return;
+  const mine = (master = a.createGain());
+  mine.connect(a.destination);
+  mine.gain.value = 0;
+  void warm('music', true).then(() => {
+    // Turned off again while the instruments were coming.
+    if (master !== mine) return;
+    mine.gain.setValueAtTime(0, a.currentTime);
+    mine.gain.linearRampToValueAtTime(0.8, a.currentTime + 1.2);
+    band = new Band(a, mine);
+    tick();
+    timer = setInterval(tick, 150);
+  });
 }
 
 export function stopAmbient(): void {
   clearInterval(timer);
-  if (!ctx || !master) return;
-  const closing = ctx;
-  const now = closing.currentTime;
-  const end = now + 0.16;
-  master.gain.cancelAndHoldAtTime(now);
-  master.gain.linearRampToValueAtTime(0, end);
-  band?.stop(end);
+  if (!master) return;
+  const going = master, now = going.context.currentTime;
+  going.gain.cancelScheduledValues(now);
+  going.gain.setTargetAtTime(0, now, 0.06);
+  band?.stop(now + 0.4);
   band = null;
-  ctx = null;
   master = null;
-  setTimeout(() => void closing.close(), 200);
+  setTimeout(() => going.disconnect(), 500);
 }
 
 export function soundPref(): boolean {

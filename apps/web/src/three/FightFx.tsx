@@ -11,7 +11,7 @@ import { BeadHalo, StyleSlash, StyleWave } from './StyleFx';
 import { TAU, beam, bladeMaterial, crescent, dot, ease, flatRing, paint, pillarMaterial, shard, square, star, thinRing, useOwn, type Vec } from './fightShapes';
 import { fightSound, specialSound } from '../sfx';
 import { energySound } from '../auraSfx';
-import { hearing } from './walkers';
+import { aside, hearing } from './walkers';
 import { useReducedMotion } from './useReducedMotion';
 import { glowTexture } from './voxel';
 
@@ -62,7 +62,7 @@ export function FightFx() {
       if (e.how === 'far') return add({ kind: 'spark', at, size: 0.4, style: s });
       if (e.blow === 'blast') add({ kind: 'boom', at, size: 1.1, style: s });
       else add({ kind: 'spark', at, size: 0.8, style: s });
-      return energySound(e.how === 'clash' ? 'clash' : e.blow === 'blast' ? 'boom' : 'burst', by);
+      return energySound(e.how === 'clash' ? 'clash' : e.blow === 'blast' ? 'boom' : 'burst', by, aside(e.x, e.z));
     }
     if (e.k === 'warp' || e.k === 'glow' || e.k === 'shot') return;
     const who = all[e.who];
@@ -70,27 +70,28 @@ export function FightFx() {
     const style = SPECIALS[who.aura ?? ''] ?? SPECIALS.none!;
     const seat = seats.get(who.handle);
     if (!seat) return;
+    const side = aside(seat.x, seat.z);
     if (e.k === 'move') {
       if (e.m === 'fast') {
         if (e.rush) {
           add({ kind: 'dash', handle: who.handle, style });
-          energySound('rush', near);
+          energySound('rush', near, side);
         }
         add({ kind: 'slash', handle: who.handle, n: e.n ?? 0, style, arm: who.style });
-        fightSound(e.n === 2 ? 'kick' : 'swing', near, who.style);
+        fightSound(e.n === 2 ? 'kick' : 'swing', near, who.style, side);
       } else if (e.m === 'strike' && e.n) {
         setTimeout(() => {
           const now = seats.get(who.handle);
           if (now) add({ kind: 'wave', at: { ...now }, yaw: now.yaw, power: e.n!, style, arm: who.style });
         }, RULES.fight.strike.windup * 0.8);
-        fightSound('strike', near, who.style);
+        fightSound('strike', near, who.style, side);
       } else if (e.m === 'special') {
         const far = (h: string) => Math.hypot((seats.get(h)?.x ?? 99) - seat.x, (seats.get(h)?.z ?? 99) - seat.z);
         const to = all.filter((o) => o !== who).sort((a, b) => far(a.handle) - far(b.handle))[0];
         if (to) add({ kind: 'special', from: who.handle, to: to.handle, style });
-        specialSound(style.kind, near);
-      } else if (e.m === 'charge') fightSound('charge', near);
-      else if (e.m === 'bolt' || e.m === 'gather' || e.m === 'blast') energySound(e.m, near);
+        specialSound(style.kind, near, side);
+      } else if (e.m === 'charge') fightSound('charge', near, 'fists', side);
+      else if (e.m === 'bolt' || e.m === 'gather' || e.m === 'blast') energySound(e.m, near, side);
       else if (e.m === 'dodge') add({ kind: 'puff', at: { ...seat } });
       return;
     }
@@ -101,14 +102,14 @@ export function FightFx() {
     if (e.how === 'hit') {
       add({ kind: 'spark', at: chest, size: { fast: 0.75, third: 1.25, strike: 1.7, special: 2.3, bolt: 0.85, blast: 1.7 }[e.blow], style: hers, words: duel ? `-${e.damage}` : undefined });
       if (e.blow === 'blast') add({ kind: 'boom', at: chest, size: 1.25, style: hers });
-      if (e.shot) return energySound(e.blow === 'blast' ? 'boom' : 'burst', near);
-      fightSound(e.blow === 'fast' ? 'hit' : 'smash', near, e.blow === 'special' ? 'fists' : by?.style);
+      if (e.shot) return energySound(e.blow === 'blast' ? 'boom' : 'burst', near, side);
+      fightSound(e.blow === 'fast' ? 'hit' : 'smash', near, e.blow === 'special' ? 'fists' : by?.style, side);
     } else if (e.how === 'block') {
       add({ kind: 'spark', at: chest, size: 0.6, style: SPECIALS.none!, words: duel ? `-${e.damage}` : undefined, tone: 'block' });
-      fightSound(heavy(e.blow) ? 'break' : 'block', near);
+      fightSound(heavy(e.blow) ? 'break' : 'block', near, 'fists', side);
     } else if (e.how === 'parry') {
       add({ kind: 'parry', at: chest });
-      fightSound('parry', near);
+      fightSound('parry', near, 'fists', side);
     }
   }), []);
   return (

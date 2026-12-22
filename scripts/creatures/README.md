@@ -1,6 +1,6 @@
 # Animals of the town, sculpted in code
 
-Pets and familiars (with their legendary forms), made with the tools of `../mounts/sculpt.py`. One skin with bones, one material, one
+Pets, familiars (with their legendary forms), yokai, the ghost of the island and the fish, made with the tools of `../mounts/sculpt.py`. One skin with bones, one material, one
 picture, one draw call each; the last fifth of the triangles list (`far`) is what is drawn when they are small on the screen.
 
 ```bash
@@ -16,6 +16,8 @@ node scripts/creatures/pack.mjs out/*.glb           # compressed into apps/web/p
 | `paws.py` | On four legs: cats, foxes, shiba, deer. |
 | `folk.py` | On two: tanuki, red panda, rabbits. |
 | `sky.py` | Birds, baby dragon, koi and little sky dragon, lights. |
+| `yokai.py` | The six yokai of the week and the ghost of the island. |
+| `fish.py` | The 16 fish of the album and the 10 of the waterfall: one tile long, nose at +z, centred on 0. |
 
 - **In the game**: `creature.ts` (which file for which model, the paint, the wings), `Creature.tsx`, `petMotion.ts` (how they move).
 - **Changed one already online?** Raise its number in `VERSION` of `creature.ts`: files stay in the browsers for a year. For a pet of the
@@ -27,3 +29,7 @@ node scripts/creatures/pack.mjs out/*.glb           # compressed into apps/web/p
   also `sit`, `asleep`, `joy`, `fly 2`).
 - Left and right: sculpted at +x with names ending in `L`; the file swaps them, because in the game L is -x.
 - Wings are sculpted wide open: `foldWings()` closes them.
+- **A fish of the album changed?** Its drawing `immagini-album/<id>-v2.webp` is a photo of the model (600 x 460, side view, nose on the left):
+  take it again from the page of the thumbnails (`life:fish:<id>`, `from=1,.14,.45`) with a new number in `albumArt.ts`.
+- **Graveyard**: the same files with `finish` `stone` or `ghost` (`familiar:fox:#a7abb4::stone`), no models of their own.
+- Never cut a groove thinner than the detail of the sculpture (it breaks into teeth): paint and emboss it, as `gill()` of `fish.py`.

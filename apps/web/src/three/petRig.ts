@@ -13,6 +13,8 @@ export interface Anatomy {
   height: number;
   /** From the hips to the ground. */
   leg: number;
+  /** Where its middle is, as a part of its height: 0 for fish. */
+  middle: number;
 }
 
 /** What moves: any animal with these bones (petMotion.ts). */

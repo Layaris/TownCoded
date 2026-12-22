@@ -1,13 +1,14 @@
 import { useEffect, useMemo } from 'react';
 import { useLoader } from '@react-three/fiber';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { enableMeshopt } from './gltf';
 import * as THREE from 'three';
 import { jointsOf, makePaint, painted, type Layer } from './painted';
 import { DuskWindows } from './MachiyaLight';
 import { ClipMotion } from './ClipMotion';
 import { PondRipples } from './PondRipples';
-import { paletteFor } from './graphics';
+import { forgeOf, paletteFor, plinthOf } from './graphics';
+import { forgedScene } from './forged';
 import { roofMaterials, windowOrder } from './RoofSnow';
 
 export { GraphicAsset } from './GraphicAssetBoundary';
@@ -40,7 +41,9 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
   receiveShadow: boolean;
   night?: number;
 }) {
-  const { scene, animations } = useLoader(GLTFLoader, url, enableMeshopt);
+  const forge = forgeOf(model);
+  const [{ scene: plain, animations }, plinth] = useLoader(GLTFLoader, forge ? [url, plinthOf(forge)] : [url], enableMeshopt) as unknown as [GLTF, GLTF?];
+  const scene = forge ? forgedScene(plain, plinth!.scene, forge) : plain;
   const idle = animations.find(clip => clip.name === 'Idle');
   const fitted = useMemo(() => {
     reference.computeBoundingBox();
@@ -84,10 +87,13 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
     const oldSize = source.getSize(new THREE.Vector3());
     const newSize = target.getSize(new THREE.Vector3());
     if (source.isEmpty() || oldSize.x <= 0 || oldSize.y <= 0 || oldSize.z <= 0) throw new Error('Invalid graphic bounds');
-    const factor = Math.min(newSize.x / oldSize.x, newSize.y / oldSize.y, newSize.z / oldSize.z);
+    const upright = !!forge || /^decor:(ltd_dragon_kite|isle_|path_|album_|gyotaku_board|sky_bell)/.test(model);
+    const factor = upright ? newSize.y / oldSize.y : Math.min(newSize.x / oldSize.x, newSize.y / oldSize.y, newSize.z / oldSize.z);
     const center = source.getCenter(new THREE.Vector3());
     const anchor = target.getCenter(new THREE.Vector3());
     anchor.y = target.min.y;
+    // The old box of the kite is as thin as a pole: only its height counts, and the pole stays in the middle. Forged ones stand in the middle of their plinth, trophies and prizes were sculpted around the middle of their spot.
+    if (upright) { center.x = center.z = 0; anchor.x = anchor.z = 0; }
     // The home islet and its stones are authored in world units with the lawn at y=0.
     if (!islet) {
       root.scale.setScalar(factor);
@@ -128,7 +134,7 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
     return { root, materials, lanterns, water, dusk: windows ? dusk : null, bloom };
     // `night` only sets the first frame of the windows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scene, idle, model, reference, castShadow, receiveShadow]);
+  }, [scene, idle, forge, model, reference, castShadow, receiveShadow]);
   useEffect(() => () => {
     fitted.materials.forEach(material => material.dispose());
   }, [fitted]);

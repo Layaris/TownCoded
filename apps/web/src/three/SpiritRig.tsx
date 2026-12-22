@@ -8,11 +8,13 @@ import { enableMeshopt } from './gltf';
 import { hash01 } from './layout';
 import { onStage } from './onStage';
 import { Charm, Shoe } from './StrollGear';
+import { GRIP, close } from './handShapes';
+import { gripOf } from './heldShapes';
 import { useReducedMotion } from './useReducedMotion';
 import { Weapon } from './Weapons';
 import { SpiritMind, type Soul } from './spiritMotion';
 import { KIND, faceState, spiritMaterial } from './spiritPaint';
-import { BONES, BONE_NAMES, PALM, spiritFiles, spiritShape, type BoneName, type SpiritShape } from './spiritParts';
+import { BONES, BONE_NAMES, spiritFiles, spiritShape, type BoneName, type SpiritShape } from './spiritParts';
 
 type Joint = RefObject<THREE.Group | null>;
 /** The size at which the spirits have always been drawn. */
@@ -103,6 +105,7 @@ export function SpiritRig({ expression, soul, agent, armL, armR, legL, legR, sty
   const reduced = useReducedMotion();
   const holder = useRef<THREE.Group>(null);
   const level = useRef(0);
+  const held = useMemo(() => gripOf(agent.accessory), [agent.accessory]);
 
   // The joints the rest of the game moves are these bones.
   useLayoutEffect(() => {
@@ -149,9 +152,15 @@ export function SpiritRig({ expression, soul, agent, armL, armR, legL, legR, sty
     const o = soul.current;
     o.still = reduced;
     mind.step(g, o, expression ?? null, Math.min(delta, 0.1), far < 14 ? frame.camera.position : null);
+    // Hands: around the weapon, around what they carry, or fists.
+    if (level.current < 2) {
+      const armed = style !== 'fists';
+      close(made.bones, 'L', armed ? 1 : o.fists, armed ? holdL.current?.quaternion ?? null : null);
+      close(made.bones, 'R', armed || held ? 1 : o.fists, armed ? holdR.current?.quaternion ?? null : held);
+    }
   });
 
-  const hand = (s: 1 | -1): [number, number, number] => [s * (PALM.x - BONES.foreR[1]), PALM.y - BONES.foreR[2], PALM.z - BONES.foreR[3]];
+  const hand = (s: 1 | -1): [number, number, number] => [s * (GRIP[0] - BONES.foreR[1]), GRIP[1] - BONES.foreR[2], GRIP[2] - BONES.foreR[3]];
   return (
     <group ref={holder} name={'ofuda:' + agent.handle} scale={SCALE}>
       <primitive object={made.root} dispose={null} />

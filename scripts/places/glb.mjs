@@ -4,9 +4,10 @@ import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 /** Fewer triangles where nobody would see the difference in shape, light or colour. */
 export function lighten(piece, error, { paint = 1.1, facing = 0.5, sloppy = false } = {}) {
-  const n = piece.at.length / 3, extra = new Float32Array(n * 6), at = Float32Array.from(piece.at);
-  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) [extra[i * 6 + k], extra[i * 6 + 3 + k]] = [piece.n[i * 3 + k], Math.sqrt(piece.c[i * 3 + k])];
-  const [index] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(piece.index), at, 3, extra, 6, [facing, facing, facing, paint, paint, paint], null, 0, error, sloppy ? ['ErrorAbsolute', 'Prune'] : ['ErrorAbsolute']);
+  const n = piece.at.length / 3, size = piece.w ? 7 : 6, extra = new Float32Array(n * size), at = Float32Array.from(piece.at);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) [extra[i * size + k], extra[i * size + 3 + k]] = [piece.n[i * 3 + k], Math.sqrt(piece.c[i * 3 + k])];
+  if (piece.w) piece.w.forEach((w, i) => { extra[i * size + 6] = w; });
+  const [index] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(piece.index), at, 3, extra, size, [facing, facing, facing, paint, paint, paint, ...(piece.w ? [0.5] : [])], null, 0, error, sloppy ? ['ErrorAbsolute', 'Prune'] : ['ErrorAbsolute']);
   return { ...piece, index: [...index] };
 }
 /** Cloth and leaves get a back of their own, so that they stay in the one mesh of the model: no second draw call. */
@@ -44,7 +45,7 @@ export function glb(name, near, raw = false, coarse = null) {
   // Half a millimetre of the island is enough: small numbers pack much better.
   reach = Math.max(reach, 32767 * 0.0006);
   const primitives = pieces.map((m, i) => {
-    const material = i % near.length;
+    const material = near.findIndex((other) => other.name === m.name);
     const index = new Uint32Array(m.index), [remap, used] = MeshoptEncoder.reorderMesh(index, true, true);
     const pos = new Int16Array(used * 4), normal = new Float32Array(used * 4), color = new Uint16Array(used * 4), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     for (let v = 0; v < remap.length; v++) {
@@ -60,7 +61,7 @@ export function glb(name, near, raw = false, coarse = null) {
         const c = m.c[v * 3 + k], step = c > 0.25 ? 1024 : c > 0.06 ? 512 : c > 0.015 ? 256 : 128;
         color[to + k] = Math.min(65535, Math.round((c * 65535) / step) * step);
       }
-      color[to + 3] = 65535;
+      color[to + 3] = m.w ? Math.round(Math.min(2, m.w[v]) * 127.5) * 257 : 65535;
     }
     let facing;
     if (raw) {

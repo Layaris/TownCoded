@@ -1,4 +1,7 @@
-const revised = new Set(['sakura_tree', 'floor_1', 'floor_2', 'pagoda_floor', 'koi_pond', 'stone_lantern', 'ltd_kiri_seed_chest',
+const revised = new Set(['sakura_tree', 'arcade_cabinet', 'bamboo', 'bonsai', 'firework_stand', 'golden_lantern', 'ltd_dragon_kite', 'ltd_hina_dolls', 'ltd_kadomatsu', 'ltd_plum_tree', 'ltd_sakura_gate', 'ltd_setsubun_altar',
+  'ltd_snow_lantern', 'ltd_winter_camellia', 'ramen_stall', 'torii', 'wind_chime', 'floor_1', 'floor_2', 'pagoda_floor', 'ltd_uguisu',
+  'isle_snowman', 'isle_ghost_jar', 'isle_hill_flag', 'isle_cup', 'gyotaku_board', 'sky_bell', 'path_sakura_picnic',
+  'path_sakura_tree', 'path_matsuri_goldfish', 'path_matsuri_mikoshi', 'path_momiji_bridge', 'path_momiji_moonview', 'path_yuki_kamakura', 'path_yuki_kotatsu',
   'waraji_wind', 'geta_thunder', 'charm_crane', 'charm_tengu', 'fan_tengu', 'umbrella_paper', 'cloud_nimbus',
   'room_engawa', 'room_tea', 'room_study', 'room_aquarium', 'room_onsen', 'room_sky',
   // Worn by the spirits sculpted again.
@@ -10,10 +13,11 @@ const worn = new Set(['cat_ears', 'festival_mask', 'hachimaki', 'halo', 'kasa', 
 /** The pets, sculpted again. */
 const sculpted = new Set(['neko', 'kitsune', 'shiba', 'tanuki', 'red_panda', 'moon_rabbit', 'baby_dragon', 'ltd_snow_fox', 'ltd_lucky_crane', 'ltd_silver_tanuki', 'ltd_sakura_rabbit', 'ltd_uguisu']);
 
+/** Drawn again more than once. */
+const again: Readonly<Record<string, string | undefined>> = { home_hut: '-v4', koi_pond: '-v3', stone_lantern: '-v3', ltd_kiri_seed_chest: '-v3', ltd_nishijin_loom: '-v4' };
+
 /** Revised images get a new URL because the CDN caches these assets as immutable. */
 export function shopThumbPath(id: string): string {
-  if (id === 'ltd_nishijin_loom') return '/assets/anteprime-negozio-v1/ltd_nishijin_loom-v3.png';
-  if (sculpted.has(id) || worn.has(id)) return `/assets/anteprime-negozio-v1/${id}-v3.png`;
-  const version = id === 'home_hut' ? '-v4' : id.startsWith('aura_') || id.startsWith('trail_') ? '-v5' : id.startsWith('home_') || id.startsWith('lion_snow') ? '-v3' : revised.has(id) ? '-v2' : '';
+  const version = again[id] ?? (sculpted.has(id) || worn.has(id) ? '-v3' : null) ?? (id.startsWith('aura_') || id.startsWith('trail_') ? '-v5' : id.startsWith('home_') || id.startsWith('lion_snow') ? '-v3' : revised.has(id) ? '-v2' : '');
   return `/assets/anteprime-negozio-v1/${id}${version}.png`;
 }
