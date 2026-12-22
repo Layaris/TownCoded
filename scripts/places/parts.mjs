@@ -72,7 +72,9 @@ function eaveFace(r) {
 }
 /** The wood under a slope, and its rafters. */
 function under(m, place, wide, { hip = () => 0, thick = 0.035, rafters, color = C.dark, size = 0.032, from = 0.35, cols = 8 }) {
-  const below = (flip) => sheet(4, cols, (u, v) => { const x = lerp(-wide, wide, v), [a, b, c] = place(x, Math.max(u, hip(x))); return [a, b - thick * 0.7, c]; }, null, flip), first = below(false);
+  // A thin roof bends less than its board, cut in few pieces: a little lower, or the wood shows between the tiles.
+  const drop = thick * 0.7 + Math.max(0, 0.03 - thick) * 0.7;
+  const below = (flip) => sheet(thick < 0.02 ? 7 : 4, cols, (u, v) => { const x = lerp(-wide, wide, v), [a, b, c] = place(x, Math.max(u, hip(x))); return [a, b - drop, c]; }, null, flip), first = below(false);
   m.put(first.attributes.normal.getY(cols >> 1) > 0 ? below(true) : first, color, { vary: 0 });
   // The board at the end of the rafters.
   const edge = Array.from({ length: 9 }, (_, i) => { const [a, b, c] = place(lerp(-wide, wide, i / 8), 0.985); return [a, b - thick * 0.55, c]; });

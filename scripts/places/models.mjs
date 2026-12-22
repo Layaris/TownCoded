@@ -32,7 +32,7 @@ const PLACE = { 'sky-pagoda': 4, traveler: 4, 'notice-board': 5, orders: 5, 'isl
 export const MODELS = {
   ...all(landmarks, (name) => `luoghi/${name}-v${PLACE[name] ?? 3}`, { names: PUBLIC }),
   // Small and many: one beside every home.
-  ...all(workshops, (name) => `botteghe/${name}-v3`, { names: SHOP, error: 0.005, far: 0.045 }),
+  ...all(workshops, (name) => `botteghe/${name}-v4`, { names: SHOP, error: 0.005, far: 0.045 }),
   ...Object.fromEntries(Object.entries(rings).map(([name, make]) => [second(`anelli/${name}`), { make, mats: { ...LAND }, twice: true, sloppy: !LEAFY.has(name), bury: true, error: 0.006, far: LEAFY.has(name) ? 0.012 : 0.03 }])),
   // Steps of the courses in the sky: read as lists of numbers too (three/sculpted.ts).
   ...Object.fromEntries(Object.entries(sky).map(([name, make]) => [second(`percorsi/${name}`), { make, mats: ONE, twice: true, sloppy: false, ground: -9, error: SMOOTH.has(name.replace('-snow', '')) ? 0.0016 : 0.0035, far: 0.014 }])),

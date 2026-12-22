@@ -40,7 +40,7 @@ describe('models sculpted by scripts/places', () => {
       return [...json.materials, ...json.nodes].map((thing) => thing.name);
     };
     for (const trade of Object.keys(TRADES)) expect(contents(`botteghe/${trade}-v3`), trade).toEqual(expect.arrayContaining(['workshop-roof', 'from-afar']));
-    expect(contents('botteghe/code-v3')).toContain('workshop-ember');
+    expect(contents('botteghe/code-v4')).toContain('workshop-ember');
     for (const piece of ['hall', 'court']) expect(contents(`ambiente/clan_${piece}-v${piece === 'court' ? 4 : 3}`), piece).toContain('andon');
     expect(contents('ambiente/clan_pond-v2')).toContain('pond-surface');
     expect(contents('ambiente/clan_bell-v3')).toContain('clan-color');
