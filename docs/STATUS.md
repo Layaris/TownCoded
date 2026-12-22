@@ -12,6 +12,16 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   `pages/trialWorld.ts`): the real `WorldScene` and `WalkHud` on an island built in the page. **It makes no request to the Worker and saves
   nothing**: keep it so (free plan). `WalkHud` takes `demo` (guide card, corner buttons, run timed in the page); with it there is no socket,
   no games, no duels. A field added to `WorldSnapshot`, `AgentView` or `PlotView` needs its value in `trialWorld.ts` too (typecheck says so).
+- **Lighter island, second part, and ten defects** (2026-12-22, owner's request). (1) `FarDetail.tsx`: heavy meshes get a coarser copy, used
+  only where the lost relief is under about a pixel; about half of the triangles go. (2) `FramePace.tsx`: the island Canvas is
+  `frameloop="never"` and `FramePace` draws; full pace while someone moves it, at rest 60 frames a second, 30 on phones; shadows 30 times a
+  second, 20 on phones. "High" quality never slows down. (3) `GraphicAppear.tsx`: models grow from the ground when they arrive, no voxel
+  drafts unless a model is broken or slower than 5 seconds. (4) `Ascension.tsx`: crystal clusters and a soft light instead of flat
+  octahedra and a disc. (5) Graveyard: moonlit lawn, gate, trees; tomb caps were black because `shade()` takes a multiplier. The same
+  slip is still in the familiars' models (`shade(color, -.35)`), left to the characters' redesign. (6) Pages: profile column no longer
+  stretched, chat in the top bar off the island, games in two columns, clans and tutorial without API paths, market header translated,
+  tips above the "Walk" button on phones.
+
 - **Controller, small map, trying on** (2026-12-22, ideas 15-17 approved by the owner). No migration, web only. (1) `components/gamepad.ts`
   (`usePad`): the sticks write in `Steering`, each button sends the key it stands for (`FREE`, `HANDS`), so a new walking key only
   needs a line there and one in `walk.pad`. The cross lights the buttons on screen, A presses. `html[data-pad]` hides the thumb

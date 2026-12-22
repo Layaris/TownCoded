@@ -3,7 +3,7 @@ import { useLoader } from '@react-three/fiber';
 import { BoxGeometry, CylinderGeometry, Mesh, MeshStandardMaterial, OctahedronGeometry, SphereGeometry, TorusGeometry, type BufferGeometry, type Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { makePaint, painted, paintMaterial, paintParts } from './painted';
-import { GraphicAsset } from './GraphicAssetBoundary';
+import { SoftGraphic } from './GraphicAppear';
 import { detailedGraphics, graphicAsset } from './graphics';
 import { workshopParts } from './models';
 import { Vox } from './Vox';
@@ -86,13 +86,13 @@ export function Workshop({ trade, level, at, rotation, night, working, snowy }: 
   return (
     <group position={at} rotation-y={rotation}>
       {url ? (
-        <GraphicAsset fallback={fallback}>
+        <SoftGraphic fallback={fallback}>
           <WorkshopBuilding trade={trade} url={url} light={light} snowy={snowy} />
           {level >= 2 && <mesh name="workshop-trimmings" geometry={trimming(level, color)} material={paintMaterial()} dispose={null} />}
           {level >= 3 && <mesh geometry={paper()} dispose={null}>
             <meshStandardMaterial color="#e6ac73" emissive="#ff9d53" emissiveIntensity={.12 + light * .86} />
           </mesh>}
-        </GraphicAsset>
+        </SoftGraphic>
       ) : fallback}
     </group>
   );

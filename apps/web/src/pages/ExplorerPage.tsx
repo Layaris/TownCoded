@@ -77,7 +77,7 @@ function Ledger() {
             <b>
               {stats.founders.claimed}/{stats.founders.seats}
             </b>
-            <span>👑 founders</span>
+            <span>👑 {t.explorer.founders}</span>
           </div>
         </div>
       )}
@@ -205,10 +205,10 @@ function Market() {
           {msg && <p className="dim">{msg}</p>}
           {listings && listings.length === 0 && <p className="dim">{t.explorer.noListings}</p>}
           {listings && listings.length > 0 && (
-            <table className="tbl">
+            <table className="tbl market-tbl">
               <thead>
                 <tr>
-                  <th>Item</th>
+                  <th>{t.explorer.item}</th>
                   <th>{t.explorer.seller}</th>
                   <th className="num">{t.explorer.price}</th>
                   {me && <th />}

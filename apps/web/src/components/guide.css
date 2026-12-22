@@ -17,6 +17,16 @@
 .tip-card button:focus-visible { outline:2px solid #ffe282; outline-offset:2px; }
 @media (hover:hover) { .tip-go:hover { background:#ffe7b5; } .tip-close:hover { background:#ffffff1c; } }
 @media (max-width:720px) { .tip-card { bottom:calc(82px + var(--sab)); } }
+/* On the island the camera buttons, with "Walk", sit above the bottom edge: the card stays above them. */
+@media (max-width:900px) { body:has(.diorama-tools) .tip-card { bottom:calc(188px + var(--sab)); } }
+/* A phone on its side has no room above them: the card goes to the top right, beside the island's name. */
+@media (max-width:900px) and (max-height:540px) {
+  body:has(.diorama-tools) .tip-card { top:calc(60px + var(--sat)); bottom:auto; left:calc(100% - 214px - var(--sar)); grid-template-columns:1fr auto; width:400px; gap:0; padding:8px 10px 8px 14px; }
+  body:has(.diorama-tools) .tip-card > img { display:none; }
+  body:has(.diorama-tools) .tip-card p { margin-top:2px; font-size:13px; line-height:1.35; }
+  body:has(.diorama-tools) .tip-actions { margin-top:6px; }
+  body:has(.diorama-tools) :is(.tip-go,.tip-off) { min-height:34px; }
+}
 @media (prefers-reduced-motion:reduce) { .tip-card { animation:none; } }
 
 .surprise { display:grid; grid-template-columns:auto 1fr auto; gap:4px 12px; align-items:center; padding:12px; color:#3b2a16; background:#ffe3a6; border-radius:14px; }
