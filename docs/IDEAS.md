@@ -56,6 +56,17 @@ Refused on 2026-12-22 ("more interactive game" round), same rule:
 - Hall of records.
 - "Three things to do now" in place of the panels in Today.
 
+Not chosen on 2026-12-22 (second round, things to do on foot; the owner picked player-made courses, grappling hook and
+firework bomb, now in ROADMAP "Later"). Ask before bringing these back:
+
+- Spirits of offline friends playing the island games, driven by the game.
+- Energy blast: each finished AI task charges a special move for walking.
+- Weather you feel on foot (wind, ice, giant snowball).
+- Silly potions (giant, tiny, frog).
+- A ball always on the island, with torii as goals.
+- Crumbling clouds, last one standing.
+- Carrying a mikoshi together.
+
 Also refused or postponed earlier: **fairer counting** (heartbeats, trust levels; postponed),
 **Discord webhooks** for clans, a **word list** for wish lanterns.
 

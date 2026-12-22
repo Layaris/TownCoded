@@ -200,6 +200,13 @@ Not chosen: replay of the best move.
 - [ ] Discord webhooks for clans (not planned for now)
 - [ ] **Island vs island**: a monthly challenge between islands on time worked; the winning island gets a big
   statue for a month (owner, 2026-11-24: possible later, not now)
+- [ ] **Player-made courses** (owner, 2026-12-22: roadmap, not now): place rings, platforms and springboards on the island; the
+  others try to beat you even when you are away, and the record holder leaves a ghost to chase
+- [ ] **Grappling hook** (owner, 2026-12-22: roadmap, not now): hook roofs, trees and torii while walking and swing off them
+- [ ] **Firework bomb** (owner, 2026-12-22: roadmap, not now): an island game, pass it on by touching the others; whoever holds
+  it when it goes off flies into the air. Can reuse the rules of tag
+- [ ] **PVP practice against an NPC of the island** (the owner's own idea, 2026-12-22: roadmap, not now): several difficulties,
+  one challenge a day; a win gives a prize that depends on the difficulty chosen. Prizes and numbers still to decide
 - [ ] **Audit** (Phase 4) at the very end, before a wide launch
 
 ## District life
