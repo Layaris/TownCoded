@@ -19,7 +19,7 @@ The owner wants fighters to grow over time and to choose how.
 4. **Points to spend** on health, push and speed, 10% at most, with a switch for equal duels. Not recommended: newcomers
    would lose for reasons other than skill.
 
-Still to decide (no answer yet, do not build): a **training partner** driven by the game, to learn the moves when nobody is online.
+A **training partner** (an NPC of the island with several difficulties) is in the ROADMAP under "Later": the owner said not to build it now.
 
 ## Familiars (proposed 2026-11-24)
 
