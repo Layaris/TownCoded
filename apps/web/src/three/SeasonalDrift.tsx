@@ -125,7 +125,8 @@ export function SeasonalDrift({ kind, reach, night, wind, compact }: {
     const uniform = material.uniforms;
     uniform.night!.value = night;
     uniform.wind!.value = MathUtils.clamp(wind, 0, 24);
-    if (!reducedMotion) uniform.elapsed!.value += Math.min(delta, .065);
+    // Slower with "reduce motion", never hanging still in the air.
+    uniform.elapsed!.value += Math.min(delta, .065) * (reducedMotion ? .35 : 1);
   });
   return <mesh name={`seasonal-drift:${kind}`} geometry={geometry} material={material} frustumCulled={false} raycast={() => {}} />;
 }
