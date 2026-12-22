@@ -34,7 +34,7 @@ const BUILD: Record<string, number> = { dragon_sky: 1.32 };
 const FAR = 17;
 const SMALL = ['eye', 'lid', 'claw', 'fang', 'bells', 'fringe'];
 /** Sculpted again after they were online: the files are cached for a year, so a new one needs a new address. */
-const REVISED: Record<string, string> = { lion_snow: '?v=2' };
+const REVISED: Record<string, string> = { lion_snow: '?v=3' };
 const url = (kind: string, file = `${kind}.glb`) => `${graphicsAssets}/cavalcature/${file}${REVISED[kind] ?? ''}`;
 const sphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 5);
 const at = new THREE.Vector3();
