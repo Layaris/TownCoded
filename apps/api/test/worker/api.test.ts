@@ -181,7 +181,6 @@ describe('worker basics', () => {
 
   it('walking into a home: the island hears who is inside, room positions never pass for places outside', async () => {
     const a = await registerAndClaim('Guest Indoors');
-    const b = await registerAndClaim('Host Indoors');
     const open = async (path: string, headers: Record<string, string> = {}) => {
       const res = await req(path, { headers: { upgrade: 'websocket', 'cf-connecting-ip': freshIp(), ...headers } });
       const got: any[] = [];
@@ -192,8 +191,9 @@ describe('worker basics', () => {
     const wait = () => new Promise((r) => setTimeout(r, 60));
     const viewer = await open('/api/v1/live?island=1');
     const world = viewer.got.find((m) => m.type === 'snapshot') ?? (await wait(), viewer.got.find((m) => m.type === 'snapshot'));
-    const tag = world.data.agents.find((x: any) => x.handle === b.handle)?.ownerTag;
-    expect(world.data.plots.some((p: any) => p.ownerTag === tag)).toBe(true);
+    // A neighbour who is there already: another resident here would push the workshops of a later test onto two islands.
+    const b = world.data.agents.find((x: any) => x.handle !== a.handle && x.status !== 'visitor' && world.data.plots.some((p: any) => p.ownerTag === x.ownerTag));
+    expect(b).toBeTruthy();
     const inside = (v = viewer) => v.got.filter((m) => m.type === 'indoors');
     const steps = () => viewer.got.filter((m) => m.type === 'walk' && m.handle === a.handle);
     const walk = await open('/api/v1/walk/live', { cookie: a.session });
