@@ -34,26 +34,6 @@ const stall = (): Bit[] => [
   { g: plate((p) => { p.moveTo(0, 0.07); p.lineTo(0.26, 0.2); p.lineTo(0.17, 0); p.lineTo(0.26, -0.2); p.lineTo(0, -0.07); p.closePath(); }, 0.03, 0.01), c: '#ff6b57', low: '#ffb3a4', at: [0.33, 2.24, -0.33] },
 ];
 
-const mound = (): Bit[] => [
-  { g: ring(0.3, 0.12, TAU, 22), c: '#8a5f42', low: '#5f3f2d', at: [0, 0.02, 0], turn: [PI / 2, 0, 0], size: [1, 1, 0.75] },
-  { g: rod(0.25, 0.2, 0.03, 20), c: '#3b271d', at: [0, 0.015, 0] },
-  ...[0.3, 1.4, 2.6, 3.7, 5.2].map((t, i): Bit => ({ g: lump(0.07 + (i % 3) * 0.02, `clod-${i}`, 0.2, 1), c: '#9b6d4c', low: '#6b4833', at: [Math.cos(t) * 0.42, 0.04, Math.sin(t) * 0.42] })),
-];
-const chestLow = (): Bit[] => [
-  { g: box(0.74, 0.36, 0.5, 0.03), c: '#a5653a', low: '#6d3f26', at: [0, 0.19, 0] },
-  ...[-0.27, 0.27].map((x): Bit => ({ g: box(0.09, 0.39, 0.54, 0.015), c: '#ffd166', low: '#c98f2e', at: [x, 0.2, 0] })), { g: box(0.78, 0.05, 0.54, 0.015), c: '#ffd166', low: '#c98f2e', at: [0, 0.37, 0] },
-  ...Array.from({ length: 16 }, (_, i): Bit => ({ g: rod(0.075, 0.075, 0.022, 16), c: i % 3 ? '#ffe08a' : '#8fe0c8', low: i % 3 ? '#e8a93a' : '#5bbd9f', glow: 0.35, at: [Math.sin(i * 2.4) * 0.24 * Math.sqrt(i / 16), 0.4 + (16 - i) * 0.006, Math.cos(i * 2.4) * 0.15 * Math.sqrt(i / 16)], turn: [Math.sin(i) * 0.4, 0, Math.cos(i * 1.7) * 0.4] })),
-];
-/** Hinged at the back: it turns around x. */
-const chestLid = (): Bit[] => [
-  { g: new THREE.CylinderGeometry(0.25, 0.25, 0.74, 20, 1, false, 0, PI).rotateZ(PI / 2).rotateX(0), c: '#b8733f', low: '#8a5230', at: [0, 0, 0.25] },
-  ...[-0.27, 0.27].map((x): Bit => ({ g: new THREE.CylinderGeometry(0.268, 0.268, 0.09, 20, 1, false, 0, PI).rotateZ(PI / 2), c: '#ffd166', low: '#c98f2e', at: [x, 0, 0.25] })),
-  { g: box(0.13, 0.15, 0.05, 0.02), c: '#ffe08a', low: '#d9a03a', glow: 0.2, at: [0, 0.01, 0.52] },
-];
-const spade = (): Bit[] => [
-  { g: rod(0.022, 0.026, 0.82, 9), c: '#b98454', low: '#8a5a3c', at: [0, 0.35, 0] }, { g: rod(0.02, 0.02, 0.2, 8), c: '#8a5a3c', at: [0, 0.77, 0], turn: [0, 0, PI / 2] },
-  { g: plate((s) => { s.moveTo(-0.11, 0.1); s.lineTo(0.11, 0.1); s.lineTo(0.1, -0.1); s.quadraticCurveTo(0, -0.24, -0.1, -0.1); s.closePath(); }, 0.02, 0.01), c: '#dfe8ee', low: '#9fb2bf', at: [0, -0.12, 0] },
-];
 /** The ink print of the largest catch, in its frame: for whoever has caught them all. */
 const gyotaku = (): Bit[] => [
   ...[-0.62, 0.62].map((x): Bit => ({ g: box(0.09, 1.5, 0.09, 0.02), c: '#5b3a2a', low: '#3f281e', at: [x, 0.75, 0] })),
@@ -72,9 +52,6 @@ const keep = (key: string, bits: () => Bit[]) => {
   return g;
 };
 export const stallModel = () => keep('stall', stall);
-export const moundModel = () => keep('mound', mound);
-export const chestModel = () => ({ low: keep('chest', chestLow), lid: keep('lid', chestLid) });
-export const spadeModel = () => keep('spade', spade);
 export const floatModel = () => keep('float', () => [
   { g: ball(0.11, 16, 12), c: '#ffffff', low: '#ffffff', at: [0, 0, 0] }, { g: new THREE.SphereGeometry(0.113, 16, 8, 0, TAU, 0, PI / 2), c: '#ef4a3c' }, { g: rod(0.014, 0.014, 0.2, 7), c: '#3b2a2a', at: [0, 0.18, 0] }, { g: ball(0.03, 8, 6), c: '#ffd34d', glow: 0.6, at: [0, 0.29, 0] },
 ]);

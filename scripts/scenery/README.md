@@ -12,7 +12,13 @@ Needs Python with `numpy scipy scikit-image xatlas fast-simplification pillow nu
 
 - `trees.py`: trees and the great cherry of the square (layers `plaza-crown`, `plaza-blossom`, `plaza-frost`; wood is `bark`, leaves are `leaf`).
 - `land.py`: floating islets, rings of land, crystals. `props.py`: fence, sign, banner, parcel, terminal, stairs, bench, vegetable bed.
+- `garden.py`, `festival.py`, `charms.py`: decorations of the plots. `bits.py`: pieces they share (blossoms, canes, paper lanterns, ropes, snow, roofs).
+- `trophies.py`, `season.py`, `album.py`: trophies of the island games, prizes of the season path, prizes of the albums.
+- `treasure.py`: chest, lid (hinged at its origin), hole and spade of the treasure of the day.
+- `harvest.py`: the vegetables, only photographed. After `make.py out/ ortaggi/` run `node scripts/scenery/pictures.mjs out/` (never pack them into the game).
 - `pen.py`, `tomb.py`: pen of the familiars, tomb of the graveyard. `tackle.py`: bait stall, float, rod, tackle box, bucket.
+- `forge.py`: the two plinths of the forged decorations. The shiny and the mythic versions are not sculpted: `three/forged.ts` paints the plain model again.
+- `Model.joint()` and `m.swing` make a piece swing for ever (the `Idle` clip): wind chime, carp streamers, kite. A joint is one more draw call.
 
 ## What the game expects
 

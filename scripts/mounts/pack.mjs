@@ -71,6 +71,13 @@ function pack(file) {
     skin.inverseBindMatrices = accessor({ bufferView: 0, componentType: 5126, count: inverse.length / 16, type: 'MAT4' });
   } else for (const n of g.nodes) if (n.mesh !== undefined) n.scale = [scale, scale, scale];
 
+  for (const { samplers } of g.animations ?? []) for (const sampler of samplers) for (const key of ['input', 'output']) {
+    const data = read(sampler[key]);
+    const { count, type } = g.accessors[sampler[key]];
+    views.push({ buffer: 0, byteOffset: push(data), byteLength: data.byteLength });
+    sampler[key] = accessor({ bufferView: views.length - 1, componentType: 5126, count, type, ...(key === 'input' ? { min: [data[0]], max: [data.at(-1)] } : {}) });
+  }
+
   const meshes = [];
   const extra = [];
   for (const [index, m] of g.meshes.entries()) {

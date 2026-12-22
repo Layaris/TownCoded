@@ -129,8 +129,8 @@ export function buildList(game, root) {
     ...SKY_FISH.map((f) => ({ it: f.name.it, note: 'pesca a piedi', pics: [`life:fish:${f.id}`] })),
     ...glb({ bait_stall: 'Banco delle esche', fishing_float: 'Galleggiante' }, 'attivita/'),
   ]);
-  section('Ortaggi', 'Disegni usati nell’orto e nell’album.', CROPS.map((c) => ({ it: c.name.it, id: c.id, pics: [`asset:${SHELF}/immagini-album/${c.id}.png`] })));
-  section('Tesoro del giorno', '', [shape('Forziere', 'shore:chestModel'), shape('Buca scavata', 'shore:moundModel'), shape('Vanga', 'shore:spadeModel')]);
+  section('Ortaggi', 'Disegni usati nell’orto e nell’album.', CROPS.map((c) => ({ it: c.name.it, id: c.id, pics: [`asset:${SHELF}/immagini-album/${c.id}-v2.webp`] })));
+  section('Tesoro del giorno', '', [{ it: 'Forziere', pics: ['treasure:open'] }, ...glb({ hole: 'Buca scavata', spade: 'Vanga' }, 'tesoro/')]);
   section('Yokai della settimana', 'I mostri che tutta l’isola combatte insieme.', YOKAI.map((y) => ({ it: y.name.it, pics: [`vox:yokai:${y.id}`] })));
   section('Armi dei duelli e Maestro', '', [
     ...Object.entries({ bokken: 'Spada di bambù', fan: 'Ventaglio da guerra', spear: 'Lancia', beads: 'Rosario' }).map(([w, it]) => ({ it, pics: [`weapon:${w}`] })),
@@ -189,7 +189,7 @@ export function buildList(game, root) {
 export function leftOut(sections, root, graphicAsset) {
   const shown = new Set();
   for (const s of sections) for (const e of s.entries) for (const p of e.pics ?? []) if (p.startsWith('glb:')) shown.add(p.slice(4));
-  const covered = /^(abiti|accessori|barbe|capelli|copricapi|famigli|cavalcature|album)\//;
+  const covered = /^(abiti|accessori|barbe|capelli|copricapi|famigli|cavalcature|album|tesoro)\//;
   const folder = join(root, SHELF);
   return readdirSync(folder, { recursive: true }).map(String).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4).replaceAll('\\', '/')).filter((f) => {
     if (shown.has(f) || covered.test(f) || DOUBLES.test(f)) return false;
