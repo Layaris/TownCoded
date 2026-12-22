@@ -1,8 +1,22 @@
 /* The vote for the character of the next ring of land (island panel). */
 .ring-vote { container-type:inline-size; display:grid; gap:8px; margin-top:12px; padding:14px; border:1px solid var(--line); border-radius:16px; background:var(--panel-solid); }
+.side .ring-vote { padding:12px 10px; }
 .ring-vote h3 { margin:0; font-size:17px; line-height:1.3; }
 .ring-vote p { margin:0; font-size:14px; line-height:1.45; color:var(--dim); }
 .ring-vote-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:4px 0; }
+@container (max-width:419px) {
+  /* The column next to the island is narrow: one theme for each line, picture and words side by side. */
+  .ring-vote > h3 { font-size:16px; }
+  .ring-vote-grid { grid-template-columns:minmax(0,1fr); gap:8px; }
+  .ring-vote-grid .ring-choice small { font-size:12px; line-height:1.3; }
+  .ring-vote-grid .ring-choice { grid-template:auto auto 1fr / 84px minmax(0,1fr); gap:2px 0; padding:0; }
+  .ring-vote-grid .ring-choice-art { grid-row:1 / -1; margin:0; }
+  .ring-vote-grid .ring-choice .ring-art { position:absolute; inset:0; height:100%; object-fit:cover; }
+  .ring-vote-grid .ring-choice b { padding-top:8px; }
+  .ring-vote-grid .ring-choice-votes { align-self:end; padding:4px 0 9px; }
+  .ring-vote-grid .ring-choice-mine { padding:1px 7px; }
+  .ring-choice-mine span { display:none; }
+}
 @container (min-width:560px) { .ring-vote-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 .ring-choice { --c:#6fa845; display:grid; grid-template-rows:auto auto 1fr auto; align-content:start; gap:3px; min-width:0; padding:0 0 10px; overflow:hidden; font:inherit; text-align:left; color:var(--text);
   background:var(--panel-solid); border:2px solid var(--line); border-radius:14px; transition:border-color .15s, transform .15s; }

@@ -653,15 +653,15 @@ footer.site .container {
   flex-direction: column;
   gap: 10px;
   z-index: 30;
-  overflow: hidden;
+  /* One column that scrolls whole: what the island is building can be taller than the page. */
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-radius: 16px;
 }
 .side .panel {
+  flex: none;
   padding: 14px;
-}
-.side .scroll {
-  overflow-y: auto;
-  min-height: 0;
-  flex: 1;
 }
 .side h3 {
   font-size: 16px;
@@ -843,7 +843,6 @@ footer.site .container {
   }
   .side.open .scroll {
     display: block;
-    max-height: 38dvh;
   }
   .islands-bar {
     top: 150px;
