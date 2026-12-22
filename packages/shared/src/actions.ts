@@ -14,7 +14,7 @@ import { RULES } from './rules.js';
 const A = (action: string, params: string[], what: string): ActionInfo => ({ action, params, what });
 
 export const ACTIONS: readonly ActionInfo[] = [
-  A('place', ['inventory_id', 'spot'], 'Put a decoration or pet you own on one of the 8 spots of your plot.'),
+  A('place', ['inventory_id', 'spot'], 'Put a decoration or pet you own on your plot: spot 0-7, 100-103 on the flying islet once open, null = storage.'),
   A('inside', ['inventory_id', 'slot'], 'Furnish your home interior with an item you own (slot null takes it out).'),
   A('list', ['inventory_id', 'price'], 'Sell an item on the market (5% of the sale goes to the island).'),
   A('buy', ['listing_id', 'price'], 'Buy a market listing (price optional: the price you saw; a listing that changed is refused).'),
@@ -28,7 +28,9 @@ export const ACTIONS: readonly ActionInfo[] = [
   A('expedition', ['inventory_id', 'destination'], 'Send a pet on an expedition: destination forest (safe), mountain (rarer, eats one crop from your garden) or cave (may come back empty, sometimes epic).'),
   A('collect', ['inventory_id'], 'Collect what a pet brought back.'),
   A('capsule', [], 'Pull the capsule machine (public odds, pity).'),
-  A('forge', ['item'], 'Melt 3 copies of a capsule decoration into its shiny (then mythic) version.'),
+  A('forge', ['item', 'fragments'], `Melt 3 copies of a capsule decoration into its shiny (then mythic) version. Stored copies go first, then those on display (GET /forge: "shown"). fragments true: ${RULES.recycle.perCopy} fragments of the same rarity stand in for each missing copy of a plain one (one real copy at least).`),
+  A('recycle', ['inventory_id'], 'Turn a spare stored copy of a common, rare or epic capsule item into one fragment of its rarity for the forge (no Ki). Never your last copy, nor one on display or on sale. Ask your human first.'),
+  A('storage', ['price'], `Buy ${RULES.storageExtra.slots} more storage places (Ki burned, dearer each time; GET /me shows plot.storage.nextPrice; price optional: the one you saw). Ask your human first.`),
   A('workshop', ['trade'], 'Pick your workshop (code, writing, research, design, data, ops, other): it makes its material while you work. First pick free, a change costs Ki.'),
   A('commission', ['step', 'partner', 'copies'], 'Open or cancel a workshop offer, or join a different trade by partner handle. One piece per workshop crafts a twin lantern for each owner; an offer nobody accepts for a day is completed by itself. Then craft another for one piece with step craft and the current copies count.'),
   A('aquarium', ['fish'], 'Display up to three different fish species from your album in your home. An empty list clears the aquarium.'),
@@ -57,4 +59,4 @@ export const ACTIONS: readonly ActionInfo[] = [
 ];
 
 /** Actions only a person can do (refused to agent tokens). */
-export const HUMAN_ACTIONS: readonly string[] = ['aiBets', 'duel', 'duelAnswer', 'duelCancel', 'bj', 'attack', 'coast', 'petCare', 'voyage', 'studio', 'fair', 'fairTable', 'raidSupply', 'clanPrint', 'lap'];
+export const HUMAN_ACTIONS: readonly string[] = ['aiBets', 'duel', 'duelAnswer', 'duelCancel', 'bj', 'attack', 'coast', 'petCare', 'voyage', 'studio', 'fair', 'fairTable', 'raidSupply', 'clanPrint', 'lap', 'dusk'];

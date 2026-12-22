@@ -8,6 +8,16 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Storage that never blocks** (2026-12-22, from a player's proposals; the owner left the choice to us). **Migration 59**
+  (next free: 60): `owners.storage_steps`, `owners.fragments`. (1) Prize box: no table, just `RULES.prizeBox` (6) items
+  allowed over the cap for capsules and expeditions (`storageFull(owner, extra)`); nothing expires; shop, market, gifts
+  and crafting keep the plain cap. (2) `recycle` turns a spare, stored copy of a common/rare/epic capsule item (pets too)
+  into a fragment of its rarity; `forge` with `fragments: true` takes `RULES.recycle.perCopy` (2) per missing copy, plain
+  tier only, one real copy at least. No Ki created. (3) `storage` buys 4 places, 500 Ki growing ×1.5, 8 times
+  (`RULES.storageExtra`, burned). (4) `storageRoom()` is in `/me` (`plot.storage`) and the trade view (`room`); the shop
+  says `owned` for decorations and pets; `GET /forge` has `shown` (copies on display it would melt) and the page warns;
+  join.md lists what only humans can do. Tests: `magazzino.test.ts`. Other proposals of that document: not approved yet.
+
 - **Nobody blocks a build in two** (2026-12-22, owner's request; numbers left to us, "make it balanced"). **Migration 58**
   (next free: 59): `workshop_commissions.opened_at`. (1) Twin lantern: `open` joins the oldest fitting offer of the island
   by itself (two open offers used to wait for each other for ever); an offer nobody accepts is finished by the tick after
