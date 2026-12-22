@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { BoneName, PetBody } from './petRig';
+import type { BoneName, PetFrame } from './petRig';
 
 /**
  * How pets and familiars move. Nothing is recorded: paws follow the ground at the speed the animal is really going (read from
@@ -83,7 +83,7 @@ export class PetMind {
   private flight = 0;
 
   /** `random` decides what it does: two animals side by side never do the same. */
-  constructor(private readonly body: PetBody, private readonly random: () => number = Math.random) {
+  constructor(private readonly body: PetFrame, private readonly random: () => number = Math.random) {
     const names = Object.keys(body.bones) as BoneName[];
     this.rest = Object.fromEntries(names.map((n) => [n, body.rest(n)])) as Record<BoneName, THREE.Vector3>;
     this.clock = random() * 40;

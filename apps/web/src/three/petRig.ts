@@ -111,6 +111,17 @@ export interface Anatomy {
   parts: ReadonlySet<Part>;
 }
 
+/** What moves: any animal with these bones (petMotion.ts). */
+export interface PetFrame {
+  readonly root: THREE.Group;
+  readonly bones: Record<BoneName, THREE.Bone>;
+  /** Bones only some have: elbows and hocks (`frontLb`), the end of the tail (`end`), more tails (`tail2`, `tip2`...). */
+  readonly more?: ReadonlyMap<string, THREE.Bone>;
+  readonly shape: Anatomy;
+  rest(name: BoneName, out?: THREE.Vector3): THREE.Vector3;
+  detail?(far: boolean): void;
+}
+
 interface Pattern extends Anatomy {
   meshes: { geometry: THREE.BufferGeometry; side: THREE.Side }[];
   /** Pieces that keep their own material (glass, light): each hangs from one bone. */
@@ -402,7 +413,7 @@ const back = new THREE.Matrix4();
 const hit = new THREE.Vector3();
 
 /** One animal with its own bones. */
-export class PetBody {
+export class PetBody implements PetFrame {
   readonly root = new THREE.Group();
   readonly bones: Record<BoneName, THREE.Bone>;
   readonly shape: Anatomy;
