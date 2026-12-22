@@ -6,7 +6,7 @@ import { enableMeshopt } from './gltf';
 import { GraphicAsset } from './GraphicAssetBoundary';
 import { detailedGraphics, graphicsAssets } from './graphics';
 import { PondRipples } from './PondRipples';
-import { applyRoofSnow } from './RoofSnow';
+import { makePaint, painted } from './painted';
 import { useReducedMotion } from './useReducedMotion';
 
 const models = {
@@ -69,12 +69,17 @@ function LandmarkModel({ id, url, night, snowy }: {
 }) {
   const { scene } = useLoader(GLTFLoader, url, enableMeshopt);
   const model = useMemo(() => {
-    // The source already batches geometry by material. Share its meshes and clone
-    // only the materials whose snow or lighting can differ between islands.
-    const object = scene.clone(true);
+    // One mesh for all the plain paint. Clone only the materials whose snow or lighting
+    // can differ between islands.
+    const object = painted(scene, {
+      key: `landmark|${snowy}`,
+      layer: ({ name }) => ['public-lamp', 'public-cool-light', 'public-water'].includes(name) ? null
+        : snowy && ['public-roof', 'public-evergreen'].includes(name) ? 'roof' : 'paint',
+    }).clone(true);
     object.name = `landmark:${id}`;
     object.updateMatrixWorld(true);
     const changed = new Map<MeshStandardMaterial, MeshStandardMaterial>();
+    const roofs: MeshStandardMaterial[] = [];
     const lamps = new Set<MeshStandardMaterial>();
     const water = new Box3();
     const tide = { value: 0 };
@@ -84,17 +89,18 @@ function LandmarkModel({ id, url, night, snowy }: {
       const warm = original.name === 'public-lamp';
       const cool = original.name === 'public-cool-light';
       const liquid = original.name === 'public-water';
-      const frost = snowy && ['public-roof', 'public-evergreen'].includes(original.name);
+      const frost = node.userData.layer === 'roof';
       node.raycast = skipRaycast;
       node.castShadow = !warm && !cool && !liquid;
       node.receiveShadow = !warm && !cool;
       if (liquid) water.expandByObject(node, true);
       if (!warm && !cool && !liquid && !frost) return;
-      let material = changed.get(original);
+      let material = frost ? undefined : changed.get(original);
       if (!material) {
-        material = original.clone();
-        changed.set(original, material);
-        if (frost) applyRoofSnow(material);
+        material = frost ? makePaint({ side: original.side, snow: true }) : original.clone();
+        // The painted roof still points at the shared paint: keep its key apart from the plain pieces.
+        if (!frost) changed.set(original, material);
+        else roofs.push(material);
         if (liquid) waterSheen(material, tide);
         if (warm || cool) {
           material.emissive.set(warm ? '#ffad68' : '#b38cfa');
@@ -103,10 +109,10 @@ function LandmarkModel({ id, url, night, snowy }: {
       }
       node.material = material;
     });
-    return { object, changed, lamps, water, tide };
+    return { object, changed, roofs, lamps, water, tide };
   }, [scene, id, snowy]);
 
-  useEffect(() => () => model.changed.forEach(material => material.dispose()), [model]);
+  useEffect(() => () => [...model.changed.values(), ...model.roofs].forEach(material => material.dispose()), [model]);
   useEffect(() => {
     const dusk = MathUtils.smoothstep(night, .19, .84);
     model.lamps.forEach(material => { material.emissiveIntensity = .05 + dusk * .83; });

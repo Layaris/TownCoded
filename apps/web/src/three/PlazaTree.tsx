@@ -3,7 +3,7 @@ import { useFrame, useLoader } from '@react-three/fiber';
 import { Color, DoubleSide, Mesh, MeshStandardMaterial, Object3D, type InstancedMesh } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { SeasonTheme } from '@towncoded/shared';
-import { prepareAsset } from './Diorama';
+import { painted } from './painted';
 import { graphicAsset } from './graphics';
 import { SpiritEffectMesh } from './SpiritEffectMesh';
 import { useReducedMotion } from './useReducedMotion';
@@ -18,8 +18,8 @@ const foliage: Record<'matsuri' | 'momiji', [Color, Color]> = {
 export function PlazaTree({ season, night }: { season: SeasonTheme; night: number }) {
   const { scene } = useLoader(GLTFLoader, sceneUrl);
   const model = useMemo(() => {
-    const root = prepareAsset(scene).clone(true);
-    const painted: MeshStandardMaterial[] = [];
+    const root = painted(scene, { key: 'plaza', layer: ({ name }) => ['plaza-crown', 'plaza-blossom', 'plaza-frost'].includes(name) ? null : 'paint' }).clone(true);
+    const tinted: MeshStandardMaterial[] = [];
     root.name = 'Sakura della piazza';
     root.traverse(part => {
       if (!(part instanceof Mesh) || !(part.material instanceof MeshStandardMaterial)) return;
@@ -43,12 +43,12 @@ export function PlazaTree({ season, night }: { season: SeasonTheme; night: numbe
           );
         };
         part.material = colored;
-        painted.push(colored);
+        tinted.push(colored);
       }
     });
-    return { root, painted };
+    return { root, tinted };
   }, [scene, season]);
-  useEffect(() => () => model.painted.forEach(material => material.dispose()), [model]);
+  useEffect(() => () => model.tinted.forEach(material => material.dispose()), [model]);
   return (
     <>
       <primitive object={model.root} dispose={null} />
