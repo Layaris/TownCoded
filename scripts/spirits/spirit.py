@@ -220,9 +220,9 @@ def skull():
     B = 'root'
     c.ball((0, 1.83, -.03), (.535, .445, .485), B, .10)
     # Temples to cheeks to a small chin: a heart seen from the front, soft from the side.
-    c.ball((.175, 1.63, .10), (.285, .215, .305), B, .13, mirror=True)
-    c.ball((0, 1.49, .185), (.200, .130, .190), B, .13)
-    c.ball((0, 1.412, .245), (.085, .055, .085), B, .10)
+    c.ball((.175, 1.63, .10), (.285, .215, .305), B, .19, mirror=True)
+    c.ball((0, 1.495, .185), (.215, .125, .190), B, .19)
+    c.ball((0, 1.412, .245), (.080, .045, .080), B, .13)
     # The front of the face is a gentle plate, so the eyes sit on it and not on a ball.
     c.ball((0, 1.70, .155), (.40, .26, .315), B, .14)
     c.ball((0, 1.592, .462), (.020, .018, .030), B, .055, tag='nose')
@@ -530,7 +530,7 @@ def hair_messy():
         p = [on_hair(a, .03)[0], on_hair(h.dir(phi + 12, 62), .085)[0], on_hair(h.dir(phi, 46), .10)[0]]
         p.append(p[-1] + around(phi, .07, .0, r.uniform(-.06, .06)))
         h.tuft(p, .10, kids=2, h=.045, tone=1.02)
-    fringe(h, [(-62, 2), (-46, 5), (-30, 4), (-13, 0), (4, 7), (22, 3), (40, 5), (58, 1)], part=22, w=.094, kids=2, lift=.076, h_=.048, swoop=-3)
+    fringe(h, [(-62, 4), (-46, 10), (-30, 9), (-13, 5), (4, 12), (22, 8), (40, 10), (58, 4)], part=22, w=.094, kids=2, lift=.076, h_=.048, swoop=-3)
     # Two that never stay down.
     for phi, x, z in ((150, .05, -.05), (205, -.06, -.02)):
         b = h.on(phi, 80, .04)
@@ -667,7 +667,7 @@ def ribbon(p, c, s):
 def hair_bun():
     h = Hair('bun', 31)
     h.cap(lambda phi: np.interp(phi, [0, 35, 56, 72, 90, 120, 180], [33, 30, 18, -4, 4, -30, -38]), tone=.82)
-    k = np.array([0, 2.33, -.16])
+    k = np.array([0, 2.45, -.17])
     to = unit(k - CENTER)
     for phi in np.arange(0, 360, 15):
         f = phi if phi <= 180 else 360 - phi
@@ -736,11 +736,11 @@ def hair_curly():
         R = h.r.uniform(.050, .066)
         w = h.r.uniform(.028, .035)
         sgn = 1 if h.r.random() > .5 else -1
-        t = np.linspace(0, 1, 15)
+        t = np.linspace(0, 1, 19)
         k = turn + sgn * t * 2 * np.pi * 1.45
         rad = R * (1 - .42 * t)
         p = o + (np.cos(k) * rad)[:, None] * s + (np.sin(k) * rad)[:, None] * u + d * (-.035 + .085 * t)[:, None]
-        h.lock(p, w, h=w * .95, n=15, sides=6, root=.7, fat=.72, tone=h.r.uniform(.88, 1.08), out=np.tile(d, (15, 1)) * .6 + unit(p - o) * .8)
+        h.lock(p, w, h=w * .95, n=19, sides=8, root=.7, fat=.72, tone=h.r.uniform(.88, 1.08), out=np.tile(d, (19, 1)) * .6 + unit(p - o) * .8)
     return h.finish(HEAD)
 
 
@@ -794,7 +794,7 @@ def moustache(h, w=.030, reach=.135, curl=.035):
 
 def beard_mustache():
     h = beard_part('mustache', 1)
-    moustache(h)
+    moustache(h, .040, .175, .050)
     return h.finish(HEAD)
 
 
@@ -826,7 +826,7 @@ def jaw(h, rows, long, w, lift):
             th = top(phi) - 1 - r * np.interp(abs(phi), [0, 50, 84], [8, 7, 4]) + h.r.uniform(-1.5, 1.5)
             d, e = h.dir(phi, th + 1), h.dir(phi + h.r.uniform(-3, 3), th - 9)
             p = [on_skull(d, lift * .15)[0], on_skull(unit(d + e), lift * .95)[0], on_skull(e, lift * 1.15)[0]]
-            p.append(p[-1] + around(phi, .004, long * h.r.uniform(.7, 1.25) * (1.15 - .4 * abs(a)), h.r.uniform(-.012, .012)))
+            p.append(p[-1] + around(phi, .004, long * h.r.uniform(.7, 1.25) * (1.1 - .78 * abs(a)), h.r.uniform(-.012, .012)))
             h.lock(p, w * h.r.uniform(.85, 1.15), h=w * .5, n=9, sides=6, fat=.2, sharp=1.1, root=.35, tone=h.r.uniform(.88, 1.10))
 
 
@@ -1301,7 +1301,6 @@ def outfit_haori():
         p.add('cloth', V, T, rgb('#f4ead2'), 'chest')
     V, T = blob([0, 1.030, a[2] + .033], (.017, .017, .014))
     p.add('cloth', V, T, rgb('#e9b949'), 'chest')
-    crest(p, body_at(1.15, np.pi, .064), .048, '#f4e6c2', rot(6, 180, 0), 'chest')
     return p
 
 
@@ -1321,13 +1320,12 @@ def outfit_happi():
     V, T = blob(c + [0, 0, .010], (.025, .024, .018))
     p.add('cloth', V, T, rgb('#f6cc72'), 'hips')
     sleeve(p, '#cf4a34', length=.62, r=(.13, .125, .15, .165), back=.03, trim='#fbeed6', lining='#8f2f28', pattern=PLAIN, bag=.3)
-    crest(p, body_at(1.12, np.pi, .038), .062, '#fbeed6', rot(4, 180, 0), 'chest')
     return p
 
 
 def outfit_hakama():
     p = Part('outfit-hakama')
-    trunk(p, rgb('#f0e6d2'), .014)
+    trunk(p, rgb('#f0e6d2'), .014, low=.895)
     collar(p, rgb('#ffffff'), .010, .026, wide=.098, v=1.06, stop=1)
     collar(p, rgb('#e6d6b8'), .020, .032, edge=rgb('#b0825c'))
     obi(p, '#6b4a45', None, y=(.90, .985), lift=.026)
@@ -1340,8 +1338,8 @@ def robe(name, color, trim, inner, belt, cord, pattern, bow, lining, seed=0.0, s
     p = Part('outfit-' + name)
     trunk(p, rgb(color), .014, pattern=pattern, seed=seed, scale=scale)
     collar(p, rgb('#fffaf0'), .008, .026, wide=.094, v=1.07, stop=1)
-    collar(p, rgb(inner), .019, .034)
-    collar(p, rgb(trim), .017, .037, wide=.124, v=1.005, cross=.07)
+    collar(p, rgb(inner), .029, .032, wide=.102)
+    collar(p, rgb(trim), .014, .037, wide=.136, v=.995, cross=.075)
     obi(p, belt, cord, y=(.825, 1.0), bow=bow, pattern=beltpattern, trim=None)
     skirt(p, color, trim, pattern=pattern, lining=lining, seed=seed, scale=scale)
     sleeve(p, color, trim=trim, lining=lining, pattern=pattern, r=(.128, .116, .14, .170), back=.085 * big, bag=.8, seed=1 + seed, scale=scale, inner='#fffaf0')
