@@ -1,22 +1,24 @@
 import * as THREE from 'three';
 import { DOJO, FALLS, GRAVITY, JUMP, RULES, anglingSpot, baitStall, landOf, polar, ringSolids, STATUE, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
-import { FAIR_Z, MEMORY_STONE, RINGS, WORK_PLACES, plotToWorld, ringSpot, stableLocal, treeSpots, workPlace } from './layout';
+import { FAIR_Z, MEMORY_STONE, RINGS, WORK_PLACES, plotPlacement, plotToWorld, ringSpot, stableLocal, treeSpots, workPlace } from './layout';
 import type { Walk } from './walkers';
 import { restDoors, usableDoors, type Seat } from './places';
+import { RADIUS, boxOf, touch, type Solid } from './solids';
 
 // ---------------------------------------------------------------------------
 // The ground
 
-export interface Solid {
-  x: number;
-  z: number;
-  r: number;
-  /** Height, for the camera (it never ends up inside a roof) and for who falls from the sky. Low things leave it out. */
-  h?: number;
-}
+export { RADIUS, thingsOf, type Solid } from './solids';
 
 const WORK_R: Record<string, number> = { well: 0.9, notice_board: 0.7, shrine: 1.8, ramen_alley: 1.9, onsen: 2.3, arcade_hall: 1.9, sky_pagoda: 1.9 };
 const HOME_R = [0.95, 1.35, 1.5, 1.5, 1.6];
+/** Walls of the homes: half width, half depth, and how far their middle is ahead of the one of the model. */
+const HOME_BOX = [[0.98, 0.98, 0], [1.1, 0.96, 0.02], [1.52, 1.32, 0], [1.18, 1.1, 0.22], [1.36, 1.32, 0]] as const;
+/** The same for the public works that are not round, with how far aside their middle is. */
+const WORK_BOX: Record<string, readonly [hx: number, hz: number, aside: number]> = {
+  notice_board: [0.7, 0.14, 0], shrine: [1.4, 1.12, 0], ramen_alley: [1.72, 0.5, 0.92], arcade_hall: [1.3, 0.9, 0], sky_pagoda: [2.15, 2.15, 0],
+};
+const RING_BOX = [[2.16, 1.3], [1.5, 0.3], [1.3, 1.25]] as const;
 const HOME_H = [1.7, 2.4, 2.6, 3.4, 9];
 
 export function solidsOf(world: WorldSnapshot): Solid[] {
@@ -27,19 +29,26 @@ export function solidsOf(world: WorldSnapshot): Solid[] {
   if (hasMaster(world)) for (const k of [-0.55, 0.55]) out.push({ x: DOJO.x + Math.sin(DOJO.ry) * -1.36, z: DOJO.z + k, r: 0.42 });
   if (island.fair) out.push({ x: 0, z: FAIR_Z, r: 1.15, h: 2.5 });
   for (const p of world.plots) {
-    const at = plotToWorld(p.slot, 0, -1.1);
-    out.push({ x: at.x, z: at.z, r: HOME_R[Math.min(p.home, 4)]!, h: HOME_H[Math.min(p.home, 4)]! });
+    const size = Math.min(p.home, 4), [hx, hz, ahead] = HOME_BOX[size]!;
+    const at = plotToWorld(p.slot, 0, -1.1 + ahead);
+    out.push({ x: at.x, z: at.z, r: HOME_R[size]!, h: HOME_H[size]!, box: boxOf(hx, hz, plotPlacement(p.slot).ry) });
   }
   for (const { at } of stablesOf(world)) out.push({ x: at.x, z: at.z, r: 1.25, h: 2.3 });
   for (const id of island.completed) {
     const r = WORK_R[id];
-    if (r) out.push({ x: WORK_PLACES[id]!.x, z: WORK_PLACES[id]!.z, r, h: r > 1 ? 3.6 : undefined });
+    if (!r) continue;
+    const { x, z, ry } = WORK_PLACES[id]!, walls = WORK_BOX[id];
+    const aside = walls?.[2] ?? 0;
+    out.push({ x: x + aside * Math.cos(ry), z: z - aside * Math.sin(ry), r, h: r > 1 ? 3.6 : undefined, ...(walls ? { box: boxOf(walls[0], walls[1], ry) } : {}) });
   }
   if (island.work && WORK_R[island.work.id]) {
     const at = workPlace(island.work.id, island.rings);
     out.push({ x: at.x, z: at.z, r: 1.2 });
   }
-  if (island.rings) for (const spot of RINGS[0].buildings) out.push({ ...ringSpot(0, spot), r: 2.2 });
+  if (island.rings) for (const [i, spot] of RINGS[0].buildings.entries()) {
+    const { x, z, ry } = ringSpot(0, spot), [hx, hz] = RING_BOX[i]!;
+    out.push({ x, z, r: 2.2, box: boxOf(hx, hz, ry) });
+  }
   out.push({ ...stallSpot(world), r: 0.72, h: 1.7 });
   for (const [ring, theme] of (island.ringThemes ?? []).entries()) if (theme) out.push(...ringSolids(island.id, ring, theme));
   for (const t of treeSpots(`isle-${island.id}`)) out.push({ x: t.x, z: t.z, r: 0.32 });
@@ -185,7 +194,6 @@ export function startOf(gates: Gate[], solids: Solid[]): { x: number; z: number;
   return best;
 }
 
-export const RADIUS = 0.34;
 /** Where a fall ends: the spirit comes back on the island. */
 const ABYSS = -16;
 
@@ -278,6 +286,33 @@ export function shove(b: Body, [x, z, up]: readonly [number, number, number], se
   if (up && b.y > -0.5) Object.assign(b, { vy: up, grounded: false });
 }
 
+/** The slice of time the rules of the walk were tuned on. Longer and shorter slices give the same run and the same jump. */
+export const SLICE = 1 / 90;
+/** How much of the way to a wanted speed is made in `dt`, at `rate`. */
+export const reaching = (rate: number, dt: number) => 1 - (1 - rate * SLICE) ** (dt / SLICE);
+/** How fast a small thing moves a spirit out, tiles a second: more than anybody walks. */
+const EASY = 12;
+
+/**
+ * Out of everything solid, sliding along it. A few times, so between two things it comes to rest instead of trembling from
+ * one to the other.
+ */
+export function standClear(b: Body, solids: readonly Solid[], dt: number, over: (s: Solid) => boolean) {
+  for (let again = 0; again < 3; again++) {
+    let hit = false;
+    for (const s of solids) {
+      if (over(s)) continue;
+      const out = touch(s, b.x, b.z, RADIUS);
+      if (!out) continue;
+      const by = s.soft ? Math.min(out.deep, EASY * dt) : out.deep;
+      b.x += out.x * by;
+      b.z += out.z * by;
+      hit ||= by > 1e-5;
+    }
+    if (!hit) break;
+  }
+}
+
 /** One step of walking. Pure but for the body: the scene calls it with short, even slices of time. */
 export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, solids: Solid[], land: (x: number, z: number) => boolean, dt: number, gear = PLAIN, sky?: Sky): StepEvent {
   let event: StepEvent = null;
@@ -290,7 +325,7 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
   const hurt = (b.hurt ?? 0) > 0;
   b.hurt = Math.max(0, (b.hurt ?? 0) - dt);
   if (hurt) [wish, jump] = [STILL, false];
-  const grip = Math.min(1, dt * (hurt ? RULES.fight.drag : b.grounded ? 14 : 5));
+  const grip = hurt ? Math.min(1, dt * RULES.fight.drag) : reaching(b.grounded ? 14 : 5, dt);
   const pace = RULES.stroll.speed * gear.speed * (b.crouch ? RULES.stroll.crouch : 1) * (b.slow ?? 1);
   const from = { x: b.x, z: b.z };
   b.rest = Math.max(0, (b.rest ?? 0) - dt);
@@ -307,17 +342,10 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
   }
   b.x += b.vx * dt + (b.on?.dx ?? 0);
   b.z += b.vz * dt + (b.on?.dz ?? 0);
-  if (b.y > -0.5)
-    for (const s of solids) {
-      if (sky && b.y >= (s.h ?? LOW)) continue;
-      const dx = b.x - s.x, dz = b.z - s.z;
-      const d = Math.hypot(dx, dz), gap = s.r + RADIUS;
-      if (d >= gap) continue;
-      // Slide along it instead of stopping.
-      const k = d > 0.001 ? gap / d : 0;
-      b.x = k ? s.x + dx * k : s.x + gap;
-      b.z = k ? s.z + dz * k : s.z;
-    }
+  const [px, pz] = [b.x, b.z];
+  if (b.y > -0.5) standClear(b, solids, dt, (s) => !!sky && b.y >= (s.h ?? LOW));
+  // What is left of the step after the walls: legs, body and heading follow this, not what the human asks for.
+  const [wx, wz] = [b.vx + (b.x - px) / dt, b.vz + (b.z - pz) / dt];
   // Crouched (or at the end of the cloud's range), the spirit holds on to the edge: it slides along it or stops, but never steps off.
   const { on } = b;
   const holds = on ? (x: number, z: number) => over(on, { x, z }) : land;
@@ -358,12 +386,14 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
     b.grounded = b.y === 0 && ground;
   } else if (!b.grounded) {
     const before = b.y;
+    const rising = b.vy;
     b.vy -= GRAVITY * dt;
     b.glide = gear.glide > 0 && !!b.lift && b.vy < 0;
     if (b.glide) b.vy = Math.max(b.vy, -gear.glide);
-    b.y += b.vy * dt;
+    // The same height whatever the screen: a jump made of long slices must not be lower than one made of short ones.
+    b.y += b.glide ? b.vy * dt : rising * dt - (GRAVITY * dt * (dt + SLICE)) / 2;
     const floor = sky && b.vy <= 0 ? highest(sky.floors.filter((f) => before >= f.y - 0.06 && b.y <= f.y && over(f, b))) : null;
-    const roof = sky && !floor && b.vy <= 0 && solids.find((s) => s.h && before >= s.h && b.y < s.h && Math.hypot(b.x - s.x, b.z - s.z) < s.r + RADIUS);
+    const roof = sky && !floor && b.vy <= 0 && solids.find((s) => s.h && !s.soft && before >= s.h && b.y < s.h && touch(s, b.x, b.z, RADIUS));
     if (floor) {
       b.y = floor.y;
       if (floor.spring) event = throwUp(b, floor.spring);
@@ -395,8 +425,10 @@ export function advance(b: Body, wish: { x: number; z: number }, jump: boolean, 
     }
   }
   if (b.grounded) b.spent = false;
-  b.speed = Math.hypot(b.vx, b.vz);
-  if (b.speed > 0.4 && !hurt) b.yaw = turn(b.yaw, Math.atan2(b.vx, b.vz), Math.min(1, dt * 12));
+  const going = Math.hypot(b.vx, b.vz);
+  // Pushed out by something, it is not running.
+  b.speed = Math.min(going, Math.hypot(wx, wz));
+  if (b.speed > 0.4 && !hurt) b.yaw = turn(b.yaw, Math.atan2(wx, wz), Math.min(1, dt * 12));
   return event;
 }
 
