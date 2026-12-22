@@ -9,15 +9,15 @@ import { Vox } from './Vox';
 import { sign } from './TogetherFx';
 import { carriedBy, carrierOf } from './together';
 import { petParts } from './models';
+import type { PetAct } from './petMotion';
 import { myGame } from './playground';
 import { onShore, onShoreNews } from './shore';
-import { useReducedMotion } from './useReducedMotion';
 import { landUnder, solidsOf, turn, type Solid } from './walkGround';
 import { hearing, useWalkers, walkers } from './walkers';
 
 const FLIES = new Set(['baby_dragon', 'ltd_lucky_crane', 'ltd_uguisu']);
-/** Tiles kept from its human, and beyond which it gives up running and appears beside. */
-const HEEL = 1.15, LOST = 13;
+/** Tiles kept from its human (the familiars stay nearer), and beyond which it gives up running and appears beside. */
+const HEEL = 1.5, LOST = 13;
 
 /** The pets that follow their humans on foot. On phones only the one of who is walking here. */
 export function PetsAlong({ world, lightweight, me }: { world: WorldSnapshot; lightweight: boolean; me?: string }) {
@@ -36,16 +36,16 @@ export function PetsAlong({ world, lightweight, me }: { world: WorldSnapshot; li
 }
 
 function Along({ handle, mine, along, solids, land, light }: { handle: string; mine: boolean; along: NonNullable<PlotView['along']>; solids: Solid[]; land: (x: number, z: number) => boolean; light: boolean }) {
-  const calm = useReducedMotion();
+  /** What it is doing: petMotion.ts turns it into paws, tail and nose. */
+  const act = useRef<PetAct>({});
   const group = useRef<THREE.Group>(null);
   const call = useRef<THREE.Sprite>(null);
-  const moving = useRef(false);
   const id = along.item;
   const flies = FLIES.has(id);
   const hops = id.includes('rabbit');
   const young = RULES.petYoungDays, adult = RULES.petAdultDays;
   const growth = 0.6 + 0.2 * Math.min(1, along.age / young) + 0.2 * THREE.MathUtils.clamp((along.age - young) / (adult - young), 0, 1);
-  const body = useRef<{ x: number; z: number; yaw: number; speed: number; side: number } | null>(null);
+  const body = useRef<{ x: number; z: number; yaw: number; speed: number; side: number; up: number } | null>(null);
   /** Something under the ground: which way, how near, until when. */
   const scent = useRef<{ yaw: number; near: boolean; at: number } | null>(null);
   /** Helping with the spade. */
@@ -77,7 +77,7 @@ function Along({ handle, mine, along, solids, land, light }: { handle: string; m
     g.visible = !!w && !(mine && myGame()) && !carrierOf(handle);
     if (!w) return;
     const now = seconds();
-    const b = (body.current ??= { x: w.x - Math.sin(w.yaw) * HEEL, z: w.z - Math.cos(w.yaw) * HEEL, yaw: w.yaw, speed: 0, side: 1 });
+    const b = (body.current ??= { x: w.x - Math.sin(w.yaw) * HEEL, z: w.z - Math.cos(w.yaw) * HEEL, yaw: w.yaw, speed: 0, side: 1, up: flies ? 0.85 : 0 });
     const smell = scent.current && now - scent.current.at < 3.4 ? scent.current : null;
     const hole = digs.current && now - digs.current.at < 3.2 ? digs.current : null;
     // Where it wants to be: at the hole, on the trail a few steps ahead, or behind its human on the side where it already is.
@@ -116,19 +116,24 @@ function Along({ handle, mine, along, solids, land, light }: { handle: string; m
         [b.x, b.z] = [x, z];
       } else b.speed = 0;
     }
-    moving.current = went > 0.35;
+    const moving = went > 0.35;
     if (now > talk.current) {
       talk.current = now + nextCall();
       petVoice(id, hearing(b.x, b.z) * 0.75);
     }
-    const facing = hole ? Math.atan2(hole.x + Math.sin(w.yaw) * 0.7 - b.x, hole.z + Math.cos(w.yaw) * 0.7 - b.z) : moving.current ? Math.atan2(dx, dz) : smell ? smell.yaw : Math.atan2(w.x - b.x, w.z - b.z);
-    b.yaw = turn(b.yaw, facing, Math.min(1, dt * (moving.current ? 14 : 5)));
-    const scratching = (hole && now - hole.at < 1.5) || (smell?.near && !moving.current);
+    const facing = hole ? Math.atan2(hole.x + Math.sin(w.yaw) * 0.7 - b.x, hole.z + Math.cos(w.yaw) * 0.7 - b.z) : moving ? Math.atan2(dx, dz) : smell ? smell.yaw : Math.atan2(w.x - b.x, w.z - b.z);
+    b.yaw = turn(b.yaw, facing, Math.min(1, dt * (moving ? 14 : 5)));
+    const scratching = (hole && now - hole.at < 1.5) || (smell?.near && !moving);
     const joy = hole?.joy && now - hole.at > 1.7;
-    const run = now * (hops ? 7 : 11);
-    const hop = calm ? 0 : joy ? Math.abs(Math.sin(now * 9)) * 0.34 : moving.current ? Math.abs(Math.sin(run)) * (hops ? 0.24 : 0.085) : 0;
-    g.position.set(b.x, (flies ? 0.85 + Math.sin(now * 2.2) * 0.1 : 0) + hop, b.z);
-    g.rotation.set(scratching && !calm ? 0.26 + Math.sin(now * 24) * 0.09 : 0, b.yaw + (joy && !calm ? Math.sin(now * 6) * 0.6 : 0), 0, 'YXZ');
+    // Digging it comes down to the ground, whatever wings it has.
+    const down = !!hole || !!smell?.near;
+    b.up += ((flies && !down ? 0.85 : 0) - b.up) * Math.min(1, dt * 4);
+    g.position.set(b.x, b.up, b.z);
+    g.rotation.y = b.yaw;
+    const a = act.current;
+    a.air = b.up > 0.12;
+    a.mood = joy ? 'joy' : hole && scratching ? 'dig' : smell ? 'sniff' : null;
+    a.look = { yaw: Math.atan2(w.x - b.x, w.z - b.z), up: 0.7 };
     if (call.current) {
       call.current.visible = !!smell && !hole;
       call.current.scale.setScalar((smell?.near ? 0.72 : 0.58) * (1 + Math.sin(now * (smell?.near ? 14 : 5)) * 0.1));
@@ -140,7 +145,7 @@ function Along({ handle, mine, along, solids, land, light }: { handle: string; m
     <group ref={group} name={`along:${handle}`}>
       <PetCoat.Provider value={(along.pet.bond ?? 0) >= RULES.petCharms[3] ? 2 : (along.pet.bond ?? 0) >= RULES.petCharms[2] ? 1 : 0}>
         <YoungPet.Provider value={1 - Math.min(1, along.age / adult)}>
-          <Vox model={`pet:${id}`} parts={() => petParts(id)} moving={moving} scale={growth} castShadow={!light} />
+          <Vox model={`pet:${id}`} parts={() => petParts(id)} act={act} scale={growth} castShadow={!light} />
         </YoungPet.Provider>
       </PetCoat.Provider>
       {light && !flies && <ContactShadow width={0.8 * growth} depth={1.05 * growth} />}

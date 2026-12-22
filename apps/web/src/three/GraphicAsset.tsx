@@ -4,9 +4,12 @@ import { useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { enableMeshopt } from './gltf';
 import * as THREE from 'three';
-import { jointsOf, makePaint, painted, paintModel, type Layer } from './painted';
+import { jointsOf, makePaint, painted, type Layer } from './painted';
 import { DuskWindows } from './MachiyaLight';
-import { PetMotion } from './PetMotion';
+import { ClipMotion } from './ClipMotion';
+import { PetLife } from './PetLife';
+import type { PetAct } from './petMotion';
+import { buildOf, PetBody, petPattern } from './petRig';
 import { PondRipples } from './PondRipples';
 import { paletteFor } from './graphics';
 import { roofMaterials } from './RoofSnow';
@@ -16,8 +19,6 @@ export { GraphicAsset } from './GraphicAssetBoundary';
 const bark = new Set(['#694355', '#784559', '#774656']);
 
 const flames = new Set(['stone-lantern-flame', 'twin-lantern-paper']);
-const HEADS = ['pet-head', 'uguisu-head'];
-const legacyFaces = new Set(['pet:ltd_lucky_crane', 'pet:ltd_snow_fox']);
 
 function withGlow(material: THREE.MeshStandardMaterial, color: THREE.Color, strength: number) {
   const lit = material.clone();
@@ -26,55 +27,23 @@ function withGlow(material: THREE.MeshStandardMaterial, color: THREE.Color, stre
   return lit;
 }
 
-/** Young pets have bigger heads. Scale the children, not the animated node: its clip writes the head scale every frame. */
-function growHead(root: THREE.Object3D, youth: number, model: string) {
-  const head = root.getObjectByName('pet-head') ?? root.getObjectByName('uguisu-head');
-  const ratio = 1 + youth * .16;
-  if (head) {
-    if (head instanceof THREE.Mesh) head.scale.multiplyScalar(ratio);
-    else head.children.forEach(child => {
-      child.scale.multiplyScalar(ratio);
-      child.position.multiplyScalar(ratio);
-    });
-    return;
-  }
-  if (!legacyFaces.has(model)) return;
-  const features: THREE.Mesh[] = [];
-  root.updateMatrixWorld(true);
-  root.traverse(o => {
-    if (o instanceof THREE.Mesh && /^(Testa|Corona|Becco|Occhio|Riflesso della gru|Orecchio|Conca|Guancia|Contorno|Pupilla|Luccichio|Lentiggine|Muso|Naso|Bocca)/.test(o.name)) features.push(o);
-  });
-  const skull = features.find(o => o.name.startsWith('Testa'));
-  if (!skull) return;
-  const center = new THREE.Box3().setFromObject(skull).getCenter(new THREE.Vector3());
-  for (const o of features) {
-    const pivot = o.parent!.worldToLocal(center.clone());
-    o.position.sub(pivot).multiplyScalar(ratio).add(pivot);
-    o.scale.multiplyScalar(ratio);
-  }
-}
-
-const adultBounds = new WeakMap<THREE.Object3D, THREE.Box3>();
+const sizes = new WeakMap<THREE.Object3D, THREE.Box3>();
 /** The size of a model as authored: painting it must not change how big it is drawn. */
-function boundsOf(scene: THREE.Group, youth: number, model: string, exact: boolean) {
-  const cached = youth ? undefined : adultBounds.get(scene);
-  if (cached) return cached;
-  const root = youth ? scene.clone(true) : scene;
-  if (youth) growHead(root, youth, model);
-  const box = new THREE.Box3().setFromObject(root, exact);
-  if (!youth) adultBounds.set(scene, box);
+function boundsOf(scene: THREE.Group, exact: boolean) {
+  let box = sizes.get(scene);
+  if (!box) sizes.set(scene, box = new THREE.Box3().setFromObject(scene, exact));
   return box;
 }
 
 /** Keep a replacement inside the space reserved by the existing voxel model. */
-export function FittedGraphic({ url, model, reference, castShadow, receiveShadow, night = 0, moving }: {
+export function FittedGraphic({ url, model, reference, castShadow, receiveShadow, night = 0, act }: {
   url: string;
   model: string;
   reference: THREE.BufferGeometry;
   castShadow: boolean;
   receiveShadow: boolean;
   night?: number;
-  moving?: RefObject<boolean>;
+  act?: RefObject<PetAct>;
 }) {
   const { scene, animations } = useLoader(GLTFLoader, url, enableMeshopt);
   const coat = useContext(PetCoat);
@@ -83,10 +52,8 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
   const fitted = useMemo(() => {
     reference.computeBoundingBox();
     const target = reference.boundingBox!;
-    const juvenile = youth > 0 && model.startsWith('pet:');
-    const source = boundsOf(scene, juvenile ? youth : 0, model, !idle && !juvenile);
-    // Both legacy editions have separate face meshes: grow them before everything is merged.
-    const legacy = juvenile && legacyFaces.has(model) && !HEADS.some(name => scene.getObjectByName(name));
+    const build = buildOf(model);
+    const source = boundsOf(scene, !idle);
     const snowy = model.startsWith('home:') && model.endsWith(':snow');
     const palette = paletteFor(snowy ? model.slice(0, -5) : model);
     // A small model takes its owner's color in the paint; a house keeps it in its own mesh and shares the rest.
@@ -128,16 +95,8 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
         return material;
       },
     };
-    let own: THREE.Group | null = null;
-    let root: THREE.Group;
-    if (legacy) {
-      const grown = scene.clone(true);
-      growHead(grown, youth, model);
-      root = own = paintModel(grown, recipe);
-    } else {
-      root = painted(scene, { ...recipe, joints: idle || juvenile ? jointsOf(idle, HEADS) : undefined, key: `${recipe.key}|${idle || juvenile ? 'rig' : ''}` }).clone(true);
-      if (juvenile) growHead(root, youth, model);
-    }
+    const body = build ? new PetBody(petPattern(scene, build, recipe), { castShadow, receiveShadow, youth }) : null;
+    const root = body?.root ?? painted(scene, { ...recipe, joints: idle ? jointsOf(idle) : undefined, key: `${recipe.key}|${idle ? 'rig' : ''}` }).clone(true);
     const oldSize = source.getSize(new THREE.Vector3());
     const newSize = target.getSize(new THREE.Vector3());
     if (source.isEmpty() || oldSize.x <= 0 || oldSize.y <= 0 || oldSize.z <= 0) throw new Error('Invalid graphic bounds');
@@ -156,7 +115,7 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
     const dusk = { value: night };
     const bloom = { value: 0 };
     let windows = false;
-    root.traverse(child => {
+    if (!body) root.traverse(child => {
       if (!(child instanceof THREE.Mesh)) return;
       child.castShadow = castShadow;
       child.receiveShadow = receiveShadow;
@@ -181,13 +140,13 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
       }
       materials.push(child.material as THREE.Material);
     });
-    return { root, own, materials, lanterns, water, dusk: windows ? dusk : null, bloom };
+    return { root, body, materials, lanterns, water, dusk: windows ? dusk : null, bloom };
     // `night` only sets the first frame of the windows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, idle, model, reference, castShadow, receiveShadow, youth, coat]);
   useEffect(() => () => {
     fitted.materials.forEach(material => material.dispose());
-    fitted.own?.traverse(child => { if (child instanceof THREE.Mesh) child.geometry.dispose(); });
+    fitted.body?.dispose();
   }, [fitted]);
   useEffect(() => {
     const strength = THREE.MathUtils.smoothstep(night, .22, .78);
@@ -198,7 +157,7 @@ export function FittedGraphic({ url, model, reference, castShadow, receiveShadow
     <>
       <primitive object={fitted.root} dispose={null} />
       {fitted.dusk && <DuskWindows dusk={fitted.dusk} night={night} />}
-      {idle && <PetMotion root={fitted.root} clip={idle} moving={moving} />}
+      {fitted.body ? <PetLife body={fitted.body} act={act} /> : idle && <ClipMotion root={fitted.root} clip={idle} />}
       {!fitted.water.isEmpty() && <PondRipples water={fitted.water} />}
     </>
   );

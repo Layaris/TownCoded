@@ -27,7 +27,7 @@ export interface PaintRecipe {
   joints?: ReadonlySet<string>;
 }
 
-interface Piece {
+export interface Piece {
   geometry: THREE.BufferGeometry;
   matrix: THREE.Matrix4;
   material: Std;
@@ -36,7 +36,7 @@ interface Piece {
 
 const isTexture = (value: unknown) => !!(value as THREE.Texture | null)?.isTexture;
 const paintable = new WeakMap<THREE.Material, boolean>();
-function canPaint(material: THREE.Material): material is Std {
+export function canPaint(material: THREE.Material): material is Std {
   let ok = paintable.get(material);
   if (ok === undefined) {
     ok = material.type === 'MeshStandardMaterial' && !material.transparent && material.opacity === 1 && material.alphaTest === 0 &&
@@ -72,7 +72,10 @@ export function paintGeometry(pieces: readonly Piece[], panes = false): THREE.Bu
   const index = vertices > 65535 ? new Uint32Array(corners) : new Uint16Array(corners);
   let v = 0;
   let c = 0;
+  /** Where each piece starts: who moves the pieces one by one reads it (petRig.ts). */
+  const starts: number[] = [];
   for (const { geometry, matrix, material, pane: order } of sources) {
+    starts.push(v);
     const p = geometry.attributes.position!;
     const n = geometry.attributes.normal!;
     const tint = material.vertexColors ? geometry.attributes.color : undefined;
@@ -115,6 +118,7 @@ export function paintGeometry(pieces: readonly Piece[], panes = false): THREE.Bu
   if (pane) merged.setAttribute('pane', new THREE.BufferAttribute(pane, 2));
   merged.setIndex(new THREE.BufferAttribute(index, 1));
   merged.computeBoundingSphere();
+  merged.userData.starts = starts;
   return merged;
 }
 
@@ -215,7 +219,7 @@ function keepMeshes(pieces: { geometry: THREE.BufferGeometry; matrix: THREE.Matr
 }
 
 const PAPER = /^Carta (shoji|laterale)/;
-const authored = (node: THREE.Object3D) => String(node.userData.name ?? node.name).replaceAll('_', ' ');
+export const authored = (node: THREE.Object3D) => String(node.userData.name ?? node.name).replaceAll('_', ' ');
 
 /** Paint a model without remembering it: the caller owns the geometries. */
 export function paintModel(scene: THREE.Object3D, { layer, tint, order, joints }: Omit<PaintRecipe, 'key'>): THREE.Group {
