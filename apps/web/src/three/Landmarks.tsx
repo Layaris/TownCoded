@@ -3,7 +3,7 @@ import { useFrame, useLoader } from '@react-three/fiber';
 import { Box3, MathUtils, Mesh, MeshStandardMaterial } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { enableMeshopt } from './gltf';
-import { GraphicAsset } from './GraphicAssetBoundary';
+import { SoftGraphic } from './GraphicAppear';
 import { detailedGraphics, graphicsAssets } from './graphics';
 import { PondRipples } from './PondRipples';
 import { makePaint, painted } from './painted';
@@ -132,8 +132,8 @@ export function Landmark({ id, fallback, night, snowy = false }: {
   if (!detailedGraphics) return fallback;
   const url = `${graphicsAssets}/luoghi/${models[id]}.glb`;
   return (
-    <GraphicAsset key={url} fallback={fallback}>
+    <SoftGraphic key={url} fallback={fallback}>
       <LandmarkModel id={id} url={url} night={night} snowy={snowy} />
-    </GraphicAsset>
+    </SoftGraphic>
   );
 }

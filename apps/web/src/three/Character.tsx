@@ -3,7 +3,7 @@ import { Ceremony } from './Celebrations';
 import { HomeSpirits } from './PetDetails';
 import type { Delivery } from './WorldScene';
 import { aiNames, workingAiText } from '../modelName';
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
@@ -11,7 +11,7 @@ import { useSpeech } from './speech';
 import { Charm, Cloud, Gadget, Shoe } from './StrollGear';
 import { footfall } from '../sfx';
 import { onPath } from './layout';
-import { HOVER, hearing, walkers } from './walkers';
+import { HOVER, hearing, walkers, type Walk } from './walkers';
 import { acts, clock as fightClock, inTheWay, seats, useStyle } from './fights';
 import { fightPose, holdReady, memory } from './fightPose';
 import { Weapon } from './Weapons';
@@ -22,11 +22,12 @@ import { carriedBy, carrierOf, drawnAt, noteDrawn, poseOf } from './together';
 import { SHOULDERS, carryPose, ridePose, togetherPose } from './togetherPose';
 import { RANKS, familiarFor, familiarStage, type AgentView } from '@towncoded/shared';
 import { accessoryParts, characterArm, characterBody, characterLeg, familiarParts } from './models';
-import { V, glowMaterial, glowTexture } from './voxel';
+import { V, glowMaterial } from './voxel';
 import { Vox } from './Vox';
 import { detailedGraphics } from './graphics';
 import { OfudaRig } from './OfudaRig';
-import { GraphicAsset } from './GraphicAsset';
+import { ContactShadow } from './ContactShadow';
+import { SoftGraphic } from './GraphicAppear';
 import { AuraTrail } from './AuraTrail';
 
 const EMOTE_ICON: Record<string, string> = {
@@ -64,6 +65,8 @@ export interface CharacterProps {
   now: number;
   /** Static pose for avatar previews. */
   preview?: boolean;
+  /** In a preview: the steps and jumps to show, as if its human were steering it. */
+  drive?: RefObject<Walk | null>;
   pose?: import('./PhotoCapture').Pose;
   /** Night at home: walk to the door, then disappear inside until morning. */
   inside?: boolean;
@@ -74,19 +77,10 @@ export interface CharacterProps {
 /** Tall hats push the crown and the name up. */
 const HAT_LIFT: Readonly<Record<string, number>> = { kasa: 0.2, halo: 0.18, cat_ears: 0.08, oni_horns: 0.12, isle_frog: 0.12, isle_daruma: 0.5, isle_lantern: 0.52, isle_kabuto: 0.24 };
 const tmp = new THREE.Vector3();
-let contactMaterial: THREE.MeshBasicMaterial | undefined;
-const contactGeometry = new THREE.PlaneGeometry(1.36, 1.50);
 const tapGeometry = new THREE.CapsuleGeometry(.61, .78, 4, 9);
 const tapMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 
-function groundShadowMaterial() {
-  return contactMaterial ??= new THREE.MeshBasicMaterial({
-    color: '#273a39', opacity: .39, transparent: true, map: glowTexture(),
-    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, toneMapped: false,
-  });
-}
-
-export function Character({ agent, rising, pose, delivery, onDelivered, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, compactLabel = false, now, preview, inside = false, contactShadow = false }: CharacterProps) {
+export function Character({ agent, rising, pose, delivery, onDelivered, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, compactLabel = false, now, preview, drive, inside = false, contactShadow = false }: CharacterProps) {
   const [hovered, setHovered] = useState(false);
   /** In a game of the island: who has it, or what the spirit looks like while it hides. */
   const role = useRole(agent.handle);
@@ -162,7 +156,10 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       s.nextWander = t - s.phase + 5 + Math.random() * 8;
     }
     // Steered by its human: exactly here from this page, gliding between the positions heard for the others.
-    const walk = preview ? undefined : walkers.get(agent.handle);
+    const walk = preview ? drive?.current ?? undefined : walkers.get(agent.handle);
+    /** A preview that only stands there. */
+    const still = !!preview && !walk;
+    const loud = !walk || drive ? 0 : walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6;
     let height = 0;
     // On somebody's shoulders: drawn from where they are drawn.
     const carrier = walk ? carrierOf(agent.handle) : null;
@@ -184,10 +181,10 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       const step = air !== s.air ? (air ? 'jump' : height > -0.5 ? 'land' : null) : !air && height > -0.05 && Math.floor(s.stride / Math.PI) !== foot ? 'step' : null;
       s.air = air;
       // Crouched steps are silent.
-      if (step && !(step === 'step' && (walk.crouch || walk.slide || walk.cloud))) footfall(step, onPath(s.pos.x, s.pos.z), walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6);
-      if (walk.slide && !s.sliding) footfall('slide', onPath(s.pos.x, s.pos.z), walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6);
+      if (step && !(step === 'step' && (walk.crouch || walk.slide || walk.cloud))) footfall(step, onPath(s.pos.x, s.pos.z), loud);
+      if (walk.slide && !s.sliding) footfall('slide', onPath(s.pos.x, s.pos.z), loud);
       s.sliding = !!walk.slide;
-      if ((walk.flap && !s.flapping) || (walk.glide && !s.gliding)) footfall('flap', false, walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6);
+      if ((walk.flap && !s.flapping) || (walk.glide && !s.gliding)) footfall('flap', false, loud);
       if (walk.flap && !s.flapping) s.spin = 1;
       s.flapping = !!walk.flap;
       s.gliding = !!walk.glide;
@@ -220,18 +217,18 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       const yaw = Math.atan2(lookAt.x - s.pos.x, lookAt.z - s.pos.z);
       g.rotation.y = lerpAngle(g.rotation.y, yaw, Math.min(1, dt * 4));
     }
-    const riding = !!agent.mount && (preview || !!walk?.cloud);
-    s.hover += ((riding ? 1 : 0) - s.hover) * Math.min(1, preview ? 1 : dt * 9);
+    const riding = !!agent.mount && (still || !!walk?.cloud);
+    s.hover += ((riding ? 1 : 0) - s.hover) * Math.min(1, still ? 1 : dt * 9);
     if (cloud.current) {
       cloud.current.visible = s.hover > 0.03;
       cloud.current.scale.setScalar(Math.max(0.01, s.hover));
       cloud.current.position.y = -0.26 + Math.sin(t * 2.1) * 0.03;
     }
-    if (umbrella.current) umbrella.current.visible = !!preview || !!walk?.glide;
+    if (umbrella.current) umbrella.current.visible = still || !!walk?.glide;
     if (furled.current) furled.current.visible = !walk?.glide;
     // The hill of a game lifts whoever is on it; what falls off the island does not come back up.
     const ground = preview || height < -0.3 ? 0 : rise(s.pos.x, s.pos.z);
-    g.position.set(s.pos.x, height + ground + s.hover * (preview ? 0.5 : HOVER), s.pos.z);
+    g.position.set(s.pos.x, height + ground + s.hover * (still ? 0.5 : HOVER), s.pos.z);
     const seat = walk && seats.get(agent.handle);
     const rider = walk ? carriedBy(agent.handle) : null;
     if (rider) noteDrawn(agent.handle, s.pos.x, g.position.y, s.pos.z, g.rotation.y);
@@ -333,7 +330,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         b.rotation.z = Math.sin(t * 6) * 0.2;
         b.position.y = Math.abs(Math.sin(t * 6)) * 0.15;
       } else b.rotation.z = !moving && emote === 'think' ? -.105 : 0;
-      if (riding && !preview) {
+      if (riding && !still) {
         // Riding: leaning into the wind, arms a little open.
         b.rotation.x = moving ? .2 : .04;
         b.rotation.z = Math.sin(t * 1.7) * .035;
@@ -424,9 +421,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
   const nameAt = (sleeping ? 1.0 : 2.15 + tall + (sign === 'oni' ? 0.72 : sign ? 0.32 : 0)) + labelLift;
   return (
     <group ref={group} name={'spirit:' + agent.handle}>
-      {contactShadow && <mesh name="Spirit contact shadow" position={[0, .009, sleeping ? -.39 : 0]}
-        rotation={[-Math.PI / 2, 0, 0]} geometry={contactGeometry} material={groundShadowMaterial()}
-        raycast={() => {}} dispose={null} />}
+      {contactShadow && <ContactShadow width={1.36} depth={1.5} z={sleeping ? -.39 : 0} />}
       {onSelect && <mesh name="Spirit tap target" visible={false} geometry={tapGeometry} material={tapMaterial} dispose={null}
         position={[0, sleeping ? .56 : 1.03, sleeping ? -.34 : 0]} scale={sleeping ? [1.05, .53, 1.37] : [1, 1, 1]}
         raycast={function (this: THREE.Mesh, raycaster, hits) {
@@ -447,12 +442,12 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         }} />}
       <group ref={body}>
         {detailedGraphics ? (
-          <GraphicAsset key={lookKey + '|' + agent.accessory} fallback={legacyRig}>
+          <SoftGraphic key={lookKey + '|' + agent.accessory} fallback={legacyRig}>
             <OfudaRig expression={pose && pose !== 'idle' ? pose : sleeping ? 'sleep' : emote} walking={walking} agent={agent} armL={armL} armR={armR} legL={legL} legR={legR} style={style} holdL={holdL} holdR={holdR} castShadow={!contactShadow} />
-          </GraphicAsset>
+          </SoftGraphic>
         ) : legacyRig}
         {sign && !sleeping && <HeadSign key={sign} kind={sign} y={(sign === 'oni' ? 2.32 : 1.93) + tall} />}
-        {!isArmed && <Gadget id={agent.gadget} open={umbrella} closed={furled} preview={preview} />}
+        {!isArmed && <Gadget id={agent.gadget} open={umbrella} closed={furled} preview={preview && !drive} />}
       </group>
 
       <Cloud id={agent.mount} group={cloud} />
@@ -485,7 +480,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
           <AuraTrail aura={agent.secondaryAura} walking={walking} preview={preview} />
         </group>
       )}
-      {(agent.aura || agent.trail) && <AuraTrail aura={agent.aura} trail={agent.trail} walking={walking} preview={preview} />}
+      {(agent.aura || agent.trail) && <AuraTrail aura={agent.aura} trail={agent.trail} walking={walking} preview={preview && !drive} />}
       {agent.stars > 0 && <Sparkles count={6 + Math.min(agent.stars, 10) * 2} scale={[1.4, 2.2, 1.4]} position={[0, 1.1, 0]} size={3} speed={0.3} color="#fff3a3" />}
       {selected && (
         <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glowMaterial('#ff8fb1', 0.9)}>

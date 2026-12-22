@@ -18,6 +18,23 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   decoration goes in `USABLES`, with a move in `TOUCH`, an effect in `TogetherFx` and a label in `company.use`. Tests:
   `compagnia.test.ts`, worker `api.test.ts`, `walk.test.ts`. Never tried yet by two real people.
 
+- **Lighter island, second part, and ten defects** (2026-12-22, owner's request). (1) `FarDetail.tsx`: heavy meshes get a coarser copy, used
+  only where the lost relief is under about a pixel; about half of the triangles go. (2) `FramePace.tsx`: the island Canvas is
+  `frameloop="never"` and `FramePace` draws; full pace while someone moves it, at rest 60 frames a second, 30 on phones; shadows 30 times a
+  second, 20 on phones. "High" quality never slows down. (3) `GraphicAppear.tsx`: models grow from the ground when they arrive, no voxel
+  drafts unless a model is broken or slower than 5 seconds. (4) `Ascension.tsx`: crystal clusters and a soft light instead of flat
+  octahedra and a disc. (5) Graveyard: moonlit lawn, gate, trees; tomb caps were black because `shade()` takes a multiplier. The same
+  slip is still in the familiars' models (`shade(color, -.35)`), left to the characters' redesign. (6) Pages: profile column no longer
+  stretched, chat in the top bar off the island, games in two columns, clans and tutorial without API paths, market header translated,
+  tips above the "Walk" button on phones.
+
+- **Controller, small map, trying on** (2026-12-22, ideas 15-17 approved by the owner). No migration, web only. (1) `components/gamepad.ts`
+  (`usePad`): the sticks write in `Steering`, each button sends the key it stands for (`FREE`, `HANDS`), so a new walking key only
+  needs a line there and one in `walk.pad`. The cross lights the buttons on screen, A presses. `html[data-pad]` hides the thumb
+  buttons until a finger, the mouse or a key is used. (2) `components/MiniMap.tsx`: canvas drawn 15 times a second from `walkers`,
+  `doorsOf`, the plots; no requests. Up is where the view looks. It tells nothing during hide and seek and is hidden in duels. Features that
+  want to be on it add to `mapMarks` (`three/mapMarks.ts`) and take themselves off. (3) `three/FittingDrive.tsx`: the shop preview
+  walks and jumps with the real `advance()` and `strollGear()`; `Character` takes `drive`. Tests: `walk.test.ts`.
 - **Lighter island, first part** (2026-12-22, owner's request). Same picture, compared pixel by pixel at noon, dusk, night and with snow.
   `three/painted.ts` moves color, roughness, metalness and glow of the plain materials into the vertices, so a model is one mesh with
   one shared material (a townhouse had 70). Full island, one frame: 3,654 → 871 draw calls on a computer, 1,755 → 507 on a phone.

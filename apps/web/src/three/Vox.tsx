@@ -1,6 +1,7 @@
 import { forwardRef, useMemo, type RefObject } from 'react';
 import { BufferGeometry, MeshBasicMaterial, type Mesh } from 'three';
-import { FittedGraphic, GraphicAsset } from './GraphicAsset';
+import { FittedGraphic } from './GraphicAsset';
+import { SoftGraphic } from './GraphicAppear';
 import { replacementFor } from './graphics';
 import type { ThreeElements } from '@react-three/fiber';
 import { type Part, toonMaterial, voxGeometry } from './voxel';
@@ -32,9 +33,9 @@ export const Vox = forwardRef<Mesh, VoxProps>(function Vox({ model, parts, origi
     return (
       // Keep the mesh ref for placement and events without creating a renderable empty mesh for each GLB.
       <mesh ref={ref} geometry={anchorGeometry} material={anchorMaterial} {...rest}>
-        <GraphicAsset key={url} fallback={fallback}>
+        <SoftGraphic key={url} fallback={fallback}>
           <FittedGraphic url={url} model={model} reference={geometry} night={night} moving={moving} castShadow={castShadow} receiveShadow={receiveShadow} />
-        </GraphicAsset>
+        </SoftGraphic>
       </mesh>
     );
   }

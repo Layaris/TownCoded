@@ -1,10 +1,11 @@
-import { Suspense, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Html, OrbitControls, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { familiarFor, familiarStage, type TombView } from '@towncoded/shared';
-import { decorParts, familiarParts, tombParts } from './models';
-import { glowTexture, voxGeometry } from './voxel';
+import { decorParts, familiarParts, tombParts, treeParts } from './models';
+import { paintMaterial, paintParts } from './painted';
+import { glowTexture, seeded, voxGeometry } from './voxel';
 import { Vox } from './Vox';
 
 const GAP = 1.7;
@@ -39,24 +40,31 @@ export function GraveyardStage({
   const rows = Math.max(1, Math.ceil(n / cols));
   const depth = rows * GAP * 1.15;
   const width = Math.min(cols, Math.max(n, 3)) * GAP + 3;
-  const camZ = 6 + Math.min(rows, 6) * 1.2;
+  const ground = useMemo(() => meadow(width, depth), [width, depth]);
+  useEffect(() => () => ground.dispose(), [ground]);
+  const camZ = 7.4 + Math.min(rows, 6) * 1.2;
   return (
-    <Canvas shadows dpr={[1, 1.75]} camera={{ fov: 36, position: [0, 4.2 + Math.min(rows, 6) * 0.5, camZ] }} onCreated={({ camera }) => camera.lookAt(0, 0.5, -depth / 2 + 0.6)}>
+    <Canvas shadows dpr={[1, 1.75]} camera={{ fov: 36, position: [0, 4.4 + Math.min(rows, 6) * 0.5, camZ] }} onCreated={({ camera }) => camera.lookAt(0, 0.5, -depth / 2 + 0.6)}>
       <Suspense fallback={null}>
-        <color attach="background" args={['#141024']} />
-        <fog attach="fog" args={['#1d1733', 8, 26 + rows * 2]} />
-        <hemisphereLight args={['#8fa2ff', '#2a2140', 0.75]} />
-        <directionalLight position={[-4, 8, 5]} intensity={0.8} color="#c8d4ff" castShadow shadow-mapSize={[1024, 1024]} />
-        <Moon />
-        <Vox
-          model={`grave-ground:${Math.round(width)}:${rows}`}
-          parts={() => [[-(width * 8) / 2, -2, -(depth * 8) - 12, width * 8, 2, depth * 8 + 24, '#3f5a3a']]}
-        />
+        <primitive object={nightSky()} attach="background" />
+        <fog attach="fog" args={['#8f8cc0', camZ + depth + 3, camZ + depth + 34]} />
+        {/* A clear full moon: the stones must be readable, only the sky says it is night. */}
+        <hemisphereLight args={['#dfe5ff', '#5d6f74', 1.3]} />
+        <directionalLight position={[-5, 9, 7]} intensity={1.75} color="#dfe6ff" castShadow shadow-mapSize={[1024, 1024]}
+          shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={12} shadow-camera-bottom={-14} shadow-bias={-0.0008} />
+        <directionalLight position={[6, 5, -9]} intensity={1.3} color="#a9b6ff" />
+        <Moon back={depth} />
+        <mesh geometry={ground} material={paintMaterial()} receiveShadow />
+        <Vox model="decor:torii:sakura" parts={() => decorParts('torii')} position={[0, 0, -depth - 1.1]} scale={1.5} />
+        {TREES.map(([kind, side, back, size], i) => (
+          <Vox key={i} model={`tree:${kind}:sakura`} parts={() => treeParts(kind, 'sakura', 'medium')} rotation={[0, i * 1.9, 0]} scale={size}
+            position={[side * (width / 2 + .5), 0, back === 0 ? -.9 : -depth - back]} />
+        ))}
         {[-1, 1].map((side) => (
           <group key={side}>
             <Vox model="decor:stone_lantern:grave" parts={() => decorParts('stone_lantern')} position={[side * (width / 2 - 0.6), 0, 0.2]} />
-            <sprite position={[side * (width / 2 - 0.6), 0.8, 0.2]} scale={[2.4, 2.4, 1]}>
-              <spriteMaterial map={glowTexture()} color="#ffcf7a" transparent opacity={0.7} depthWrite={false} blending={THREE.AdditiveBlending} />
+            <sprite position={[side * (width / 2 - 0.6), 0.8, 0.2]} scale={[1.9, 1.9, 1]}>
+              <spriteMaterial map={glowTexture()} color="#ffc27a" transparent opacity={0.5} depthWrite={false} />
             </sprite>
           </group>
         ))}
@@ -82,11 +90,76 @@ export function GraveyardStage({
   );
 }
 
-function Moon() {
+/** Pines and cherry trees around the graves: kind, side, how far behind the last row (0 = beside the front), size. */
+const TREES: readonly [kind: 'pine' | 'sakura', side: number, back: number, size: number][] = [
+  ['pine', -1.02, .3, 1.35], ['sakura', -.62, 1.3, 1.3], ['pine', .56, 1.5, 1.5], ['sakura', 1.02, .5, 1.45], ['pine', 1.12, 0, 1.05],
+];
+
+/** A round-cornered lawn on its rock, with a path of stones up to the gate. One mesh. */
+function meadow(width: number, depth: number) {
+  const w = width / 2 + 1.5;
+  const front = 1.9;
+  const back = -depth - 2.4;
+  const slab = (grow: number, top: number, thick: number) => {
+    const r = 1.4;
+    const x = w + grow, z0 = -front - grow, z1 = -back + grow;
+    const outline = new THREE.Shape();
+    outline.moveTo(-x + r, z0).lineTo(x - r, z0).quadraticCurveTo(x, z0, x, z0 + r).lineTo(x, z1 - r).quadraticCurveTo(x, z1, x - r, z1)
+      .lineTo(-x + r, z1).quadraticCurveTo(-x, z1, -x, z1 - r).lineTo(-x, z0 + r).quadraticCurveTo(-x, z0, -x + r, z0);
+    const g = new THREE.ExtrudeGeometry(outline, { depth: thick, bevelEnabled: true, bevelSize: .1, bevelThickness: .06, bevelSegments: 2, curveSegments: 6 });
+    return g.rotateX(-Math.PI / 2).translate(0, top - thick - .06, 0);
+  };
+  const parts: Parameters<typeof paintParts>[0][number][] = [
+    { geometry: slab(0, 0, .22), color: '#6fa06b', roughness: .95 },
+    { geometry: slab(-.12, -.3, .5), color: '#7d6f78', roughness: .95 },
+    { geometry: slab(-.6, -.85, .5), color: '#5f5768', roughness: .95 },
+  ];
+  const random = seeded('graveyard');
+  for (let z = front - .6, i = 0; z > back + .9; z -= .56, i++) {
+    const stone = new THREE.CylinderGeometry(.27 + random() * .07, .31 + random() * .06, .07, 7);
+    parts.push({ geometry: stone.rotateY(random() * 3).scale(1.15, 1, .82).translate((i % 2 ? .13 : -.13) + (random() - .5) * .1, .03, z), color: i % 3 ? '#b3b2bf' : '#c3c1cc', roughness: .9 });
+  }
+  for (let i = 0; i < 46; i++) {
+    const x = (random() * 2 - 1) * (w - .5);
+    const z = back + .4 + random() * (front - back - .8);
+    if (Math.abs(x) < .6) continue;
+    const blade = new THREE.ConeGeometry(.05, .16 + random() * .12, 4);
+    parts.push({ geometry: blade.rotateZ((random() - .5) * .5).translate(x, .07, z), color: i % 5 ? '#9cc988' : '#e9c4dc', roughness: .9 });
+  }
+  return paintParts(parts);
+}
+
+let sky: THREE.CanvasTexture | undefined;
+/** Blue night above, lilac haze near the ground. */
+function nightSky() {
+  if (sky) return sky;
+  const canvas = document.createElement('canvas');
+  canvas.width = 4;
+  canvas.height = 256;
+  const g = canvas.getContext('2d')!;
+  const fade = g.createLinearGradient(0, 0, 0, 256);
+  fade.addColorStop(0, '#2b3470');
+  fade.addColorStop(.45, '#5c62a6');
+  fade.addColorStop(.75, '#a79fce');
+  fade.addColorStop(1, '#8580b4');
+  g.fillStyle = fade;
+  g.fillRect(0, 0, 4, 256);
+  sky = new THREE.CanvasTexture(canvas);
+  sky.colorSpace = THREE.SRGBColorSpace;
+  return sky;
+}
+
+function Moon({ back }: { back: number }) {
   return (
-    <sprite position={[-7, 9, -18]} scale={[7, 7, 1]}>
-      <spriteMaterial map={glowTexture()} color="#fff6d6" transparent opacity={0.9} depthWrite={false} blending={THREE.AdditiveBlending} />
-    </sprite>
+    <group position={[-3.4, 1.5, -back - 13]}>
+      <sprite scale={[8, 8, 1]}>
+        <spriteMaterial map={glowTexture()} color="#fff3cf" transparent opacity={0.55} depthWrite={false} fog={false} blending={THREE.AdditiveBlending} />
+      </sprite>
+      <mesh position={[0, 0, 1.5]}>
+        <circleGeometry args={[1.25, 48]} />
+        <meshBasicMaterial color="#fff8e2" fog={false} toneMapped={false} />
+      </mesh>
+    </group>
   );
 }
 
@@ -95,7 +168,7 @@ const ghostMaterials = new Map<string, THREE.MeshBasicMaterial>();
 function ghostMaterial(color: string): THREE.MeshBasicMaterial {
   let m = ghostMaterials.get(color);
   if (!m) {
-    m = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(color).lerp(new THREE.Color('#d6f0ff'), 0.55), transparent: true, opacity: 0.6, depthWrite: false });
+    m = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(color).lerp(new THREE.Color('#e6f4ff'), 0.4), transparent: true, opacity: 0.82, depthWrite: false });
     ghostMaterials.set(color, m);
   }
   return m;
@@ -138,7 +211,7 @@ function Grave({ tomb, x, z, index, selected, onSelect, label }: { tomb: TombVie
       <group ref={ghost} position={[0, 1.75, -0.1]} scale={[0.8, 0.95, 1.1, 1.2][stage]!}>
         <mesh geometry={geo} material={ghostMaterial(f.color)} />
         <sprite position={[0, 0.3, 0]} scale={[1.4, 1.4, 1]}>
-          <spriteMaterial map={glowTexture()} color={f.color} transparent opacity={0.45} depthWrite={false} blending={THREE.AdditiveBlending} />
+          <spriteMaterial map={glowTexture()} color={f.color} transparent opacity={0.3} depthWrite={false} blending={THREE.AdditiveBlending} />
         </sprite>
       </group>
       {(selected || hover) && (
@@ -168,8 +241,8 @@ function Wisp({ index, width, depth }: { index: number; width: number; depth: nu
     s.position.set(Math.sin(t * 1.1) * (width / 2 - 0.8), 1.1 + Math.sin(t * 3) * 0.35, -depth / 2 + 0.6 + Math.cos(t * 0.8) * (depth / 2 + 0.4));
   });
   return (
-    <sprite ref={ref} scale={[0.9, 0.9, 1]}>
-      <spriteMaterial map={glowTexture()} color={index % 2 ? '#7ad7ff' : '#b9a7ff'} transparent opacity={0.85} depthWrite={false} blending={THREE.AdditiveBlending} />
+    <sprite ref={ref} scale={[0.75, 0.75, 1]}>
+      <spriteMaterial map={glowTexture()} color={index % 2 ? '#7ad7ff' : '#b9a7ff'} transparent opacity={0.6} depthWrite={false} blending={THREE.AdditiveBlending} />
     </sprite>
   );
 }

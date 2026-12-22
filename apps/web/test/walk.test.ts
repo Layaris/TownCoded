@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { ITEMS, RULES, lapCourse, validLap, type WorldSnapshot } from '@towncoded/shared';
 import { SPECIALS } from '../src/three/fightStyles';
 import { restDoors, usableDoors } from '../src/three/places';
+import { stick } from '../src/components/gamepad';
 import { RADIUS, VIEW, advance, landUnder, newSteering, solidsOf, startOf, shove, startSlide, type Body, type Solid, zoomView } from '../src/three/walkGround';
 
 // A full first ring with every public work: the most crowded an island gets.
@@ -220,4 +221,13 @@ it('only decorations that do something can be used, shiny ones too, never the on
   (w.plots[2] as { decor: unknown }).decor = [{ item: 'taiko_drum', spot: 1 }, { item: 'shiny_wind_chime', spot: 0 }, { item: 'stone_lantern', spot: 2 }, { item: 'koi_pond', spot: RULES.islet.firstSpot }];
   const doors = usableDoors({ ...w, plots: [w.plots[2]!] } as WorldSnapshot);
   expect(doors.map((d) => d.use)).toEqual([{ what: 'taiko_drum', slot: 2, spot: 1 }, { what: 'wind_chime', slot: 2, spot: 0 }]);
+});
+
+it('a joypad stick rests in the middle and pushes to the full, never beyond', () => {
+  expect(stick(0.1, -0.1)).toEqual([0, 0]);
+  expect(Math.hypot(...stick(0.8, 0.8))).toBeCloseTo(1);
+  const [x, y] = stick(0.4, 0);
+  expect(x).toBeGreaterThan(0.2);
+  expect(x).toBeLessThan(0.4);
+  expect(y).toBe(0);
 });

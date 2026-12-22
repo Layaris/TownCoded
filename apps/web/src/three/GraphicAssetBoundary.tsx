@@ -10,10 +10,11 @@ class MeshFallback extends Component<{ fallback: ReactNode; children: ReactNode 
   }
 }
 
-export function GraphicAsset({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
+/** `fallback` when the model is broken, `waiting` (the same if missing) while it loads. */
+export function GraphicAsset({ fallback, waiting = fallback, children }: { fallback: ReactNode; waiting?: ReactNode; children: ReactNode }) {
   return (
     <MeshFallback fallback={fallback}>
-      <Suspense fallback={fallback}>{children}</Suspense>
+      <Suspense fallback={waiting}>{children}</Suspense>
     </MeshFallback>
   );
 }

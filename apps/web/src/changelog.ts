@@ -37,6 +37,48 @@ export const CHANGELOG: readonly Release[] = [
     },
   },
   {
+    id: '2026-12-22-leggera',
+    date: '2026-12-22',
+    en: {
+      title: 'A lighter island',
+      items: [
+        'The island looks the same and asks much less of your phone or computer: fewer stutters, and less battery while you just watch it.',
+        'No more cubes while it loads: homes, trees and spirits grow out of the ground when they are ready.',
+        'New crystals around the grown islands, and a soft light under them. The familiar graveyard is now lit by a full moon.',
+        'Tidier pages: profile, games, clans and market. Off the island the chat is now in the top bar, so it no longer covers what you are reading.',
+      ],
+    },
+    it: {
+      title: 'Un’isola più leggera',
+      items: [
+        'L’isola è bella come prima ma chiede molto meno al telefono e al computer: meno scatti, e meno batteria quando la guardi soltanto.',
+        'Niente più cubi mentre si carica: case, alberi e spiriti crescono dal terreno quando sono pronti.',
+        'Cristalli nuovi attorno alle isole cresciute, con una luce morbida sotto. Il cimitero dei famigli ora è illuminato dalla luna piena.',
+        'Pagine più ordinate: profilo, giochi, clan e mercato. Fuori dall’isola la chat ora sta nella barra in alto e non copre più quello che leggi.',
+      ],
+    },
+  },
+  {
+    id: '2026-12-22-comodita',
+    date: '2026-12-22',
+    en: {
+      title: 'Controller, map and trying things on',
+      items: [
+        'You can walk, play and fight with a controller, on a computer and on a phone. Connect it and press Menu to see the controls.',
+        'While you walk there is a small map in the corner: your home, your friends, who is on foot and the lanterns of the run. Tap it or press M to make it bigger, or hide it.',
+        'In the shop “Try it on” shows each item on your spirit while it walks and jumps: the umbrella glides, the fan jumps twice, the shoes run.',
+      ],
+    },
+    it: {
+      title: 'Controller, mappa e prova addosso',
+      items: [
+        'Puoi camminare, giocare e combattere con un controller, su computer e su telefono. Collegalo e premi Menu per vedere i comandi.',
+        'Mentre cammini c’è una piccola mappa nell’angolo: casa tua, i tuoi amici, chi è a piedi e le lanterne della corsa. Toccala o premi M per ingrandirla, oppure nascondila.',
+        'Nel negozio “Prova addosso” ti fa vedere ogni oggetto sul tuo spirito mentre cammina e salta: l’ombrello plana, il ventaglio salta due volte, le scarpe corrono.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-pioggia',
     date: '2026-12-22',
     en: { title: 'The rain falls again', items: ['Rain and storms were frozen in the air: now the drops fall and the puddles ripple. With “reduce motion” on, rain, snow and petals fall slowly instead of standing still.'] },

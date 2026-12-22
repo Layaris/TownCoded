@@ -163,8 +163,9 @@ export function TopNav({ overlay = false, hud, menu: places, settings, actions, 
         </a>
         <LangSwitch />
       </nav>
-      {actions && <div className="island-nav-actions">{actions}</div>}
+      {hud && actions && <div className="island-nav-actions">{actions}</div>}
       <div className="nav-controls">
+        {!hud && actions}
         {!hud && <button type="button" className="theme-switch" role="switch" aria-label={t.nav.darkTheme} aria-checked={dark}
           title={dark ? t.nav.useLight : t.nav.useDark} onClick={toggle}>
           <span className="theme-switch-icon" aria-hidden="true">{dark ? '☾' : '☀'}</span>

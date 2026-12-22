@@ -18,7 +18,9 @@ import { Terrain } from './Terrain';
 import { DioramaLand, DioramaModel } from './Diorama';
 import { detailedGraphics } from './graphics';
 import { LanternPool } from './MachiyaLight';
-import { GraphicAsset } from './GraphicAsset';
+import { Ascension } from './Ascension';
+import { ContactShadow } from './ContactShadow';
+import { SoftGraphic } from './GraphicAppear';
 import { RingLands } from './Rings';
 import { RingGardens } from './RingGardens';
 import { thatchedHut } from './thatchedHut';
@@ -117,7 +119,7 @@ export function Island({ fair, residents, ascension, rings = 0, plots, completed
       ))}
       <Works done={done} night={night} rings={rings} snowy={snowy} />
       {work && <Construction work={work} lang={lang} showLabel={showLabels && !compact} rings={rings} night={night} snowy={snowy} />}
-      {ascension > 0 && <Ascension level={ascension} reach={islandReach(rings)} />}
+      {ascension > 0 && <Ascension level={ascension} reach={islandReach(rings)} night={night} />}
       {banners.map((b, i) => {
         const at = polar(45 + (i - 1) * 25, 7.9); // in front of the default camera, between the lanterns
         return <Vox key={b.tag} model={`banner:${b.color}`} parts={() => bannerParts(b.color)} position={[at.x, 0, at.z]} rotation={[0, at.ry, 0]} scale={1.6} />;
@@ -154,44 +156,6 @@ function EventScene({ event, night, snowy }: { event: IslandEvent; night: number
   );
 }
 
-/**
- * Island ascension: every level adds a floating islet or crystal around the
- * island and a stronger glow underneath. There is no cap.
- */
-function Ascension({ level, reach }: { level: number; reach: number }) {
-  const ref = useRef<THREE.Group>(null);
-  const shown = Math.min(level, 16);
-  useFrame(() => {
-    if (ref.current) ref.current.rotation.y = performance.now() / 40000;
-  });
-  return (
-    <group>
-      <group ref={ref}>
-        {Array.from({ length: shown }, (_, i) => {
-          const a = (i / shown) * Math.PI * 2;
-          // Beyond the outermost ring of land, so the islets never float into homes.
-          const r = reach + 5 + (i % 3) * 3;
-          const crystal = i % 2 === 1;
-          return (
-            <group key={i} position={[Math.cos(a) * r, 2 + (i % 4) * 2.5, Math.sin(a) * r]}>
-              {crystal ? (
-                <mesh material={glowMaterial(i % 4 === 1 ? '#7ee0ff' : '#ffb7c5', 0.9)} rotation={[0.5, i, 0.3]}>
-                  <octahedronGeometry args={[0.9]} />
-                </mesh>
-              ) : (
-                <Vox model="islet" parts={() => [[-12, -4, -12, 24, 4, 24, '#7ccf6a'], [-9, -9, -9, 18, 5, 18, '#8a6a4a'], [-5, -14, -5, 10, 5, 10, '#6e6a7a'], [-1, 0, -1, 2, 10, 2, '#6b4f3a'], [-6, 9, -6, 12, 6, 12, '#ffb7c5']]} />
-              )}
-            </group>
-          );
-        })}
-      </group>
-      <mesh position={[0, -14, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glowMaterial('#ffe066', Math.min(0.15 + level * 0.04, 0.6))}>
-        <circleGeometry args={[10 + Math.min(level, 20) * 0.6, 48]} />
-      </mesh>
-    </group>
-  );
-}
-
 function TreeLights({count,color,night}:{count:number;color:string;night:number}) {
   const lights = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(()=>{
@@ -214,7 +178,7 @@ function TreeLights({count,color,night}:{count:number;color:string;night:number}
 function GreatTree({ season, night }: { season: SeasonTheme; night: number }) {
   const fallback = <Vox original model={`great-tree:${season}`} parts={() => treeParts('sakura', season, 'giant')} position={[0, 0, 0]} />;
   if (!detailedGraphics) return fallback;
-  return <GraphicAsset fallback={fallback}><PlazaTree season={season} night={night} /></GraphicAsset>;
+  return <SoftGraphic fallback={fallback}><PlazaTree season={season} night={night} /></SoftGraphic>;
 }
 
 function Scenery({ season, seed }: { season: SeasonTheme; seed: string }) {
@@ -319,7 +283,7 @@ export function Plot({
   return (
     <group>
       {styledHome && !simple ? (
-        <GraphicAsset fallback={fallback}>
+        <SoftGraphic fallback={fallback}>
           <DioramaModel
             name={plot.home === 0 ? 'tent' : 'minka'}
             size={plot.home === 0 ? [1.75, 1.6, 1.75] : [3.22, 2.34, 2.66]}
@@ -331,7 +295,7 @@ export function Plot({
             snowy={snowy}
             onClick={enter}
           />
-        </GraphicAsset>
+        </SoftGraphic>
       ) : fallback}
       {plot.stitch?.curtain && <group position={home} rotation={[0,place.ry,0]}><group position={[0,0,plot.home===0?1.03:1.48]}><Noren pattern={plot.stitch}/></group></group>}
       {machiya && <LanternPool at={[home.x, .025, home.z]} night={night} width={3.1} />}
@@ -836,9 +800,10 @@ function Pet({ id, home, age, night = 0, rare = null, life, owner, peer, pond, s
     }}>
       <PetCoat.Provider value={bond>=RULES.petCharms[3]?2:bond>=RULES.petCharms[2]?1:0}>
       <YoungPet.Provider value={youth}>
-        <Vox model={`pet:${id}`} parts={() => petParts(id)} moving={movingRef} scale={growth} />
+        <Vox model={`pet:${id}`} parts={() => petParts(id)} moving={movingRef} scale={growth} castShadow={!light} />
       </YoungPet.Provider>
       </PetCoat.Provider>
+      {light && !flying && detailedGraphics && <ContactShadow width={.8 * growth} depth={1.05 * growth} />}
       {life && life.charm !== 'none' && <PetCharmMesh charm={life.charm} height={growth * (rabbit ? 1.16 : .92) + .15} />}
       {bond >= RULES.petCharms[2] && <sprite position={[0,.16,0]} scale={[1.3,.46,1]}>
         <spriteMaterial map={glowTexture()} color={bond >= RULES.petCharms[3] ? '#ffd264' : '#a4e7fc'} transparent opacity={.68} blending={THREE.AdditiveBlending} depthWrite={false}/>

@@ -34,8 +34,11 @@ const readBlocked = (): string[] => {
  * Global chat for signed-in humans. Closed by default; a hibernating live socket counts unread messages,
  * (one request per page load). Blocking is kept in this browser only.
  */
-export function ChatDock({ inToolbar = false, walking = false }: {
+export function ChatDock({ inToolbar = false, inBar = false, walking = false }: {
+  /** The top bar of the island. */
   inToolbar?: boolean;
+  /** The top bar of every other page: the button stays there while the chat is open. */
+  inBar?: boolean;
   /** The human is steering their spirit: a small chat stays on the island, Enter goes in and out of it. */
   walking?: boolean;
 }) {
@@ -252,7 +255,7 @@ export function ChatDock({ inToolbar = false, walking = false }: {
   const remove = (id: number) => api.post('/chat/delete', { id }).catch(() => undefined);
 
   const visible = msgs.filter((m) => !blocked.includes(m.tag));
-  const fab = (inToolbar || !open) && (
+  const fab = (inToolbar || inBar || !open) && (
     <button
       type="button"
       className={inToolbar ? 'btn island-chat-trigger' : 'btn chat-fab'}

@@ -1,0 +1,4 @@
+.fitting-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+.fitting-bar > span { display:flex; align-items:center; gap:6px; }
+.fitting-bar small { min-width:42px; text-align:center; font-variant-numeric:tabular-nums; }
+.fitting-bar .btn[aria-label] { min-width:42px; font-size:19px; line-height:1; }
