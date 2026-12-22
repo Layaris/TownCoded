@@ -293,7 +293,7 @@ const en = {
   },
   stable: {
     title: 'Stable', open: 'Stable', door: 'Open the stable',
-    intro: 'The mount in use grows with the hours your AI works, and rests here when you walk. On the island press F to get on.',
+    intro: 'The mount in use grows with the hours your AI works, and rests here when you walk. On the island press F, or the paw on a phone, to get on.',
     introNone: 'A mount comes as an egg: it hatches here, as your spirit finishes tasks.',
     count: (n: number, of: number) => `Album: ${n} of ${of}.`,
     egg: (n: number) => (n === 1 ? 'Hatches with the next task' : `${n} tasks to hatch`), waits: 'Waits its turn: one egg at a time',
@@ -3028,7 +3028,7 @@ const it: Dict = {
   },
   stable: {
     title: 'Stalla', open: 'Stalla', door: 'Apri la stalla',
-    intro: 'La cavalcatura in uso cresce con le ore di lavoro della tua AI, e riposa qui quando vai a piedi. Sull’isola premi F per salire in sella.',
+    intro: 'La cavalcatura in uso cresce con le ore di lavoro della tua AI, e riposa qui quando vai a piedi. Sull’isola premi F, o la zampa sul telefono, per salire in sella.',
     introNone: 'Una cavalcatura arriva come uovo: si schiude qui, mentre il tuo spirito finisce i task.',
     count: (n: number, of: number) => `Album: ${n} di ${of}.`,
     egg: (n: number) => (n === 1 ? 'Si schiude al prossimo task' : `${n} task per schiudersi`), waits: 'Aspetta il suo turno: un uovo alla volta',
