@@ -1,14 +1,18 @@
 // Compresses the parts of the spirits for the game: small numbers and EXT_meshopt_compression.
 //   node scripts/spirits/pack.mjs out/*.glb        writes apps/web/public/assets/towncoded-3d-v1/spiriti/<name>.glb
+// Each mesh gets two lighter copies for who is far away (and for the shadows): other triangles on the same vertices.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MeshoptEncoder } from 'meshoptimizer';
+import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 
 const out = process.env.OUT ?? join(dirname(fileURLToPath(import.meta.url)), '../../apps/web/public/assets/towncoded-3d-v1/spiriti');
 const ARRAYS = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
 const WIDTH = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 await MeshoptEncoder.ready;
+await MeshoptSimplifier.ready;
+/** How many of the triangles stay, and how far the shape may move (of its size). */
+const LIGHTER = [[0.30, 0.02], [0.10, 0.06]];
 mkdirSync(out, { recursive: true });
 let all = 0;
 for (const file of process.argv.slice(2)) {
@@ -40,6 +44,7 @@ for (const file of process.argv.slice(2)) {
     return views.length - 1;
   };
   const accessor = (a) => accessors.push(a) - 1;
+  const extra = [];
   g.meshes = g.meshes.map((m) => {
     const p = m.primitives[0];
     const src = Object.fromEntries(Object.entries(p.attributes).map(([k, i]) => [k, { data: read(i), wide: WIDTH[g.accessors[i].type] }]));
@@ -68,9 +73,21 @@ for (const file of process.argv.slice(2)) {
     attributes.COLOR_0 = accessor({ bufferView: squeeze(move(src.COLOR_0), used, 8, 'ATTRIBUTES'), componentType: 5123, normalized: true, count: used, type: 'VEC4' });
     const flow = Int16Array.from(move(src._FLOW), (v) => Math.max(-32768, Math.min(32767, Math.round(v * 512))));
     attributes._FLOW = accessor({ bufferView: squeeze(flow, used, 8, 'ATTRIBUTES'), componentType: 5122, count: used, type: 'VEC4' });
-    const list = Uint16Array.from(indices);
-    return { name: m.name, primitives: [{ attributes, material: p.material, indices: accessor({ bufferView: squeeze(list, list.length, 2, 'TRIANGLES'), componentType: 5123, count: list.length, type: 'SCALAR' }) }] };
+    const mesh = (from, more) => {
+      const list = Uint16Array.from(from);
+      return { name: m.name, ...more, primitives: [{ attributes, material: p.material, indices: accessor({ bufferView: squeeze(list, list.length, 2, 'TRIANGLES'), componentType: 5123, count: list.length, type: 'SCALAR' }) }] };
+    };
+    LIGHTER.forEach(([part, error], i) => {
+      // Hair brings its own: a lock loses joints, never its place.
+      const own = m.extras?.far && Uint32Array.from(read(m.extras.far[i]), (v) => remap[v]);
+      const [far] = own ? [own] : MeshoptSimplifier.simplify(indices, place, 3, Math.round((indices.length * part) / 3) * 3, error, ['Prune']);
+      extra.push(mesh(far, { extras: { far: i + 1 } }));
+    });
+    return mesh(indices);
   });
+  for (const m of extra) {
+    g.scenes[0].nodes.push(g.nodes.push({ name: m.name, mesh: g.meshes.push(m) - 1 }) - 1);
+  }
   if (at & 3) { const pad = -at & 3; chunks.push(Buffer.alloc(pad)); at += pad; }
   Object.assign(g, { accessors, bufferViews: views, buffers: [{ byteLength: at }, { byteLength: loose, extensions: { EXT_meshopt_compression: { fallback: true } } }] });
   g.extensionsUsed = g.extensionsRequired = ['EXT_meshopt_compression', 'KHR_mesh_quantization'];
@@ -88,6 +105,6 @@ for (const file of process.argv.slice(2)) {
   const done = Buffer.concat([head, json, mid, body]);
   writeFileSync(join(out, basename(file)), done);
   all += done.length;
-  console.log(`${basename(file)}: ${Math.round(done.length / 1024)} KB`);
+  console.log(`${basename(file)}: ${Math.round(done.length / 1024)} KB, ${[0, 1, 2].map((k) => g.meshes.filter((m) => (m.extras?.far ?? 0) === k).reduce((n, m) => n + accessors[m.primitives[0].indices].count / 3, 0)).join(' / ')} triangles`);
 }
 console.log(`all: ${Math.round(all / 1024)} KB`);
