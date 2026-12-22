@@ -14,6 +14,14 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   head, hair on springs, blinking and moods; `SpiritRig.tsx` holds it, with two lighter skins by distance. One draw call per spirit: a full island went from 808 to 576 (computer) and from 499 to 369
   (phone), with fewer triangles. (3) `spiritStone.ts` carves the statue. (4) `?spirits=old` shows the first ones (`OfudaRig.tsx`), to compare; the audit may remove them. Pictures: `scripts/spirits/shoot.mjs`
   (`act=hold` with `fight` and `held` stops any pose). Hands are always open, also in duels. Never tried on a real phone.
+- **Light, sky, lawn and water of the island** (2026-12-22, owner's request: the landscape part of the general graphics). No migration, no new files to
+  download: everything is drawn by code. (1) `three/skyLight.ts` has the light of every hour in `STOPS` (sun, sky, clouds, air); lights, sky, clouds, water and
+  air read it from there. The canvas uses the Neutral tone mapping. (2) `SkyDome.tsx`: sky, moon and one draw call of clouds. (3) `townLight.ts` is added to the
+  shared materials: lanterns and windows light the ground around them (a small picture seen from above, not real lights), shadows of the clouds, dark at the feet of
+  things, rim of the sky. (4) `Grass.tsx`: instanced grass in the wind that bends under who walks; `grassMask.ts` says where it grows. (5) Rings without a
+  theme take the lawn of the season. Draw calls as before (788 at noon, budget 1200; phone 486, budget 600), triangles within a few percent.
+  Tests: `apps/web/test/skyLight.test.ts`. Never tried on a real phone.
+  (6) A glow around the lights (bloom) was tried and left out: it hid which aura a spirit wears, and the owner wants fewer effects.
 - **Walking gear redrawn** (2026-12-22, owner's request, AAA round). No migration. `three/gearShapes.ts` draws shoes, feathers, fan, umbrella (open and closed) and flying
   cloud in code, one mesh each with the shared paint (`gearShape(name)`, made once and kept); `StrollGear.tsx` only places them. `paintParts()` now honours a `color` in the
   vertices. The cloud is a smooth union of balls meshed with surface nets (about 0.15 s the first time somebody rides it). Shop pictures `-v2`. `thumbs.html` takes

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PropertyBinding } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { applyRoofSnow } from './RoofSnow';
+import { townLight } from './townLight';
 
 /**
  * Almost every model of the town uses many plain colors and no textures: a townhouse has 70 materials, so 70 draw
@@ -184,6 +185,7 @@ export function makePaint({ side = THREE.FrontSide, shine, dusk, accent, snow }:
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vPaint.a;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vGlow.a;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${emission}`);
+    townLight(shader);
   };
   const variant = `painted:${shine ? 's' : ''}${dusk ? 'd' : ''}${accent ? 'a' : ''}${snow ? 'w' : ''}`;
   material.customProgramCacheKey = () => variant;

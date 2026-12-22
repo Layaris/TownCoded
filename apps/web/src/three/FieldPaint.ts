@@ -5,6 +5,7 @@ import { seeded } from './voxel';
 
 // Leave a white margin for the cliff faces, whose UVs all point at the corner.
 const span = (ISLAND_R + 2) * 2;
+export const LAWN_SPAN = span;
 export function mapLawn(geometry: THREE.BufferGeometry) {
   const pos = geometry.getAttribute('position');
   const uv = new Float32Array(pos.count * 2);
