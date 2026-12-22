@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DOJO, Fight, PRACTICE_LEVELS, RULES, Sparring, isMaster, landOf, masterOf, seeded, type FightMessage, type FightView, type PracticeLevel, type StrollStep } from '@towncoded/shared';
+import { DOJO, Fight, PRACTICE_LEVELS, RULES, Sparring, isMaster, landOf, masterOf, seeded, type FightEvent, type FightMessage, type FightView, type PracticeLevel, type StrollStep } from '@towncoded/shared';
 import { Engine } from '../../src/engine/engine.js';
 import type { Contender } from '../../src/engine/fights.js';
 import { FightHall } from '../../src/fights.js';
@@ -16,9 +16,11 @@ function duel(a: PracticeLevel | null, b: PracticeLevel, seed: number, near: { x
   const masters: Sparring[] = [];
   const view: { f?: FightView } = {};
   const how: string[] = [];
+  const events: FightEvent[] = [];
   const fight = new Fight(1, island, 0, masterOf(a ?? 'easy', 1), masterOf(b, 2), now, (f, e) => {
     view.f = f;
     if (e?.k === 'end') how.push(`${e.winner}:${e.how}`);
+    if (e) events.push(e);
     if (e) masters.forEach((m) => m.hear(e, now));
   });
   for (const p of fight.who) Object.assign(p, near);
@@ -39,7 +41,7 @@ function duel(a: PracticeLevel | null, b: PracticeLevel, seed: number, near: { x
     const p = fight.who[1];
     if (fight.phase === 'go') least = Math.min(least, land(p.x * 1.02, p.z * 1.02) ? 1 : 0);
   }
-  return { fight, how, least };
+  return { fight, how, least, events };
 }
 
 describe('Practice with the tengu master', () => {
@@ -61,6 +63,23 @@ describe('Practice with the tengu master', () => {
         expect(fight.end?.winner).toBe(1);
       }
   }, 30_000);
+
+  it('uses the aura and the shots too, more on the harder levels', () => {
+    const count = (level: PracticeLevel) => {
+      const n = { aura: 0, bolt: 0, blast: 0, back: 0 };
+      for (let i = 0; i < 6; i++)
+        for (const e of duel(level, level, i).events) {
+          if (e.k === 'move' && (e.m === 'aura' || e.m === 'bolt' || e.m === 'blast')) n[e.m]++;
+          if (e.k === 'hit' && e.shot && e.how === 'parry') n.back++;
+        }
+      return n;
+    };
+    const easy = count('easy'), legend = count('legend');
+    for (const k of ['aura', 'bolt', 'blast'] as const) expect(legend[k]).toBeGreaterThan(0);
+    expect(easy.bolt + easy.aura).toBeGreaterThan(0);
+    expect(legend.bolt + legend.aura).toBeGreaterThan(easy.bolt + easy.aura);
+    expect(legend.back).toBeGreaterThan(0);
+  });
 
   it('is thrown by blows like everybody, down from the island too', () => {
     let now = 1_000_000;
@@ -96,7 +115,7 @@ describe('Practice with the tengu master', () => {
     const done: [number, string, boolean][] = [];
     const steps: { handle: string; at: StrollStep | null }[] = [];
     const said: FightMessage[] = [];
-    const h = new FightHall({
+    const h = new FightHall({ homes: () => [],
       walking: () => true, now: () => now, toOwner: () => undefined, toIsland: (_, m) => said.push(m), won: () => expect.unreachable('not a duel of the ranking'),
       master: (_, handle, at) => steps.push({ handle, at }), practiced: (o, l, w) => done.push([o, l, w]),
     });
@@ -137,7 +156,7 @@ describe('Practice with the tengu master', () => {
 
   it('a challenge that never began is not spent', () => {
     const { done, who } = hall();
-    const late = new FightHall({ walking: () => false, now: () => 5, toOwner: () => undefined, toIsland: () => undefined, won: () => undefined, master: () => undefined, practiced: () => done.push([0, '', true]) });
+    const late = new FightHall({ homes: () => [], walking: () => false, now: () => 5, toOwner: () => undefined, toIsland: () => undefined, won: () => undefined, master: () => undefined, practiced: () => done.push([0, '', true]) });
     late.practice(who(1), 'easy', null);
     expect(late.current(1)[0]!.f.phase).toBe('wait');
     late.hear(1, '{"f":"leave"}');

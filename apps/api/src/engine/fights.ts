@@ -18,6 +18,10 @@ export abstract class EngineFights extends EngineStroll {
     return { ownerId, handle: a.handle, name: a.name, aura: a.aura ?? null, style: this.growthOf(ownerId).style, island, rings: this.islandRings(island) };
   }
   protected abstract islandRings(island: number): number;
+  /** Plots with somebody's home: a shot of energy stops there. */
+  homesOn(island: number): number[] {
+    return this.all<{ slot: number }>(`SELECT slot FROM plots WHERE island_id = ?`, island).map((p) => p.slot);
+  }
 
   growthOf(ownerId: number): FightGrowth {
     const o = this.get<{ fight_xp: number; fight_style: string | null }>(`SELECT fight_xp, fight_style FROM owners WHERE id = ?`, ownerId);

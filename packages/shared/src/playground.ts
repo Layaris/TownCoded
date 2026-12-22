@@ -345,7 +345,7 @@ export class IsleGame {
     }
     if (p.lost && ground && y > -0.4) p.lost = false;
     Object.assign(p, { x, z, y, seen: now });
-    this.combat?.moved(p);
+    this.combat?.moved(p, now);
     if (y < RULES.fight.fallen) p.lost = true;
     if (this.phase === 'go') this.touch(now);
     return true;
