@@ -518,7 +518,7 @@ function Flight({ m: { at, to, ms, from }, born, toss }: { m: TossMessage; born:
     if (!root.current) return;
     const p = Math.min(1, ((seconds() - born) * 1000) / ms);
     const arc = 0.35 + Math.hypot(to[0] - start.x, to[2] - start.z) * 0.07;
-    root.current.position.set(start.x + (to[0] - start.x) * p, start.y + (end - start.y) * p + Math.sin(Math.PI * p) * arc, start.z + (to[2] - start.z) * p);
+    root.current.position.set(start.x + (to[0] - start.x) * p, start.y + (end - start.y) * p + 4 * p * (1 - p) * arc, start.z + (to[2] - start.z) * p);
     root.current.rotation.set(p * 9, p * 5, 0);
     if (!flock.current) return;
     for (let i = 0; i < FLOCK; i++) {
