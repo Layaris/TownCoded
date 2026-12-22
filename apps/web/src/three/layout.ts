@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ISLAND_R, RINGS, RULES, WORK_PLACES, islandReach, polar, type Placement } from '@towncoded/shared';
+import { ISLAND_R, RINGS, RULES, WORK_PLACES, islandReach, polar, springsOf, treeSpots, windsOf, type Placement } from '@towncoded/shared';
 
 // The ground itself is shared with the server.
 export { ISLAND_R, RINGS, WORK_PLACES, islandReach, polar, shoreline, treeSpots, type Placement } from '@towncoded/shared';
@@ -107,6 +107,32 @@ export function isletLocal(slot: number): [number, number] {
   }
   return best;
 }
+
+/**
+ * Where the stable of a plot stands, in plot-local coordinates: behind the home and to one side, where the trees of the shore
+ * and the public works leave most room.
+ */
+export function stableLocal(slot: number, seed: string): [number, number] {
+  const key = `${seed}:${slot}`;
+  let best = stables.get(key);
+  if (best) return best;
+  const trees = treeSpots(seed), places = Object.values(WORK_PLACES).filter((w) => !w.y);
+  // Whoever goes to the stable must not be thrown up by a mushroom or taken away by a wind.
+  const island = Number(seed.replace('isle-', ''));
+  const ways = [...springsOf(island), ...windsOf(island).flatMap((w) => [polar(w.from, w.r), polar(w.from + w.turn, w.r)])];
+  let most = -Infinity;
+  for (const lx of [2.4, -2.4, 1.9, -1.9, 2.9, -2.9, 1.2, -1.2, 0]) {
+    const at = plotToWorld(slot, lx, STABLE_Z);
+    const room = (list: readonly { x: number; z: number }[]) => Math.min(...list.map((o) => Math.hypot(o.x - at.x, o.z - at.z)));
+    // Half hidden behind the home it is still there, but it is a pity.
+    const score = Math.min(room(trees) - 1.6, room(places) - 3, room(ways) - 2.7, 1) + (Math.abs(lx) < 1.5 ? -0.5 : 0);
+    if (score > most) [best, most] = [[lx, STABLE_Z], score];
+  }
+  stables.set(key, best!);
+  return best!;
+}
+const STABLE_Z = -3.6;
+const stables = new Map<string, [number, number]>();
 
 /** Is this tile on a path from the plaza to a plot? */
 export function onPath(x: number, z: number): boolean {

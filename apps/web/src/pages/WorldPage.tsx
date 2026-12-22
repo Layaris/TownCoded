@@ -25,6 +25,7 @@ import { Modal } from '../components/Modal';
 import { askNumber } from '../components/ConfirmHost';
 import { InteriorPanel } from '../components/InteriorPanel';
 import { ActivitiesPanel } from '../components/ActivitiesPanel';
+import { StableModal } from '../components/StablePanel';
 import { TreasuryPanel } from '../components/TreasuryPanel';
 import { RingVote } from '../components/RingVote';
 import { DailyMissions, scrollWhenReady } from '../components/DailyMissions';
@@ -82,6 +83,7 @@ export default function WorldPage({ island }: { island: number }) {
   const steering = useRef(newSteering());
   const [round, setRound] = useState(0);
   const [taken, setTaken] = useState(0);
+  const [stableOpen, setStableOpen] = useState(false);
   const [door, setDoor] = useState<Door | null>(null);
   const [finished, setFinished] = useState<{ ms: number; trace: number[] } | null>(null);
   const startWalking = (tour = false) => {
@@ -294,7 +296,7 @@ export default function WorldPage({ island }: { island: number }) {
     );
   }
 
-  const covered = inside != null || playOpen || lanternFocus !== undefined;
+  const covered = inside != null || stableOpen || playOpen || lanternFocus !== undefined;
   const canWalk = !!myHandle && world.agents.some((a) => a.handle === myHandle && (a.status !== 'visiting' || a.visit?.island === world.island.id));
   const onFoot = walking && canWalk;
   const chat = detailedGraphics ? <ChatDock inToolbar walking={onFoot && !covered} /> : undefined;
@@ -379,6 +381,7 @@ export default function WorldPage({ island }: { island: number }) {
                 // The tour shows how a home is arranged: there the door still opens the panel.
                 if (d.kind === 'home') (touring ? setInside : setIndoors)(d.handle ?? null);
                 else if (d.kind === 'fish' || d.kind === 'garden') goPlace(d.kind, true);
+                else if (d.kind === 'stable') setStableOpen(true);
                 else if (d.kind === 'omikuji') goPlace(d.kind);
                 else navigate('/games');
               }}
@@ -602,6 +605,7 @@ export default function WorldPage({ island }: { island: number }) {
           {toast}
         </div>
       )}
+      {stableOpen && myHandle && <StableModal handle={myHandle} onClose={() => setStableOpen(false)} />}
       {inside && (
         <HomeModal
           handle={inside}

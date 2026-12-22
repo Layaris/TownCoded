@@ -36,6 +36,9 @@ export interface AgentView {
   charm?: string | null;
   gadget?: string | null;
   mount?: string | null;
+  /** The mount in use, when it is one of the living ones, and the egg that hatches next: both rest in the stable at home. */
+  steed?: import('./mounts.js').MountLook;
+  egg?: import('./mounts.js').EggLook;
   status: AgentStatus;
   since: number;
   island: number | null;

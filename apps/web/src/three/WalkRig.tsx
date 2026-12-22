@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'rea
 import { useFrame, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { RULES, strollGear, type WorldSnapshot } from '@towncoded/shared';
+import { RULES, isMountKind, strollGear, type WorldSnapshot } from '@towncoded/shared';
 import { islandReach, plotPlacement, plotToWorld } from './layout';
 import { play, skySound } from '../sfx';
 import { useReducedMotion } from './useReducedMotion';
@@ -12,11 +12,12 @@ import { Vox } from './Vox';
 import { HOVER, dropWalker, putWalker, walkers } from './walkers';
 import { acts, clock, gesture, legs, myFight, onFight, onHill, press, pump, sayWord, seats, shake } from './fights';
 import { canToss, myGame, onPlay, rise, tossed } from './playground';
+import { fallsOf, fly } from './flight';
 import { followClimb, live as aloft, moveSky, skyOf, stopClimb, tellClimb, type ClimbEvent } from './sky';
 import { thrown } from './SkyCourse';
 import { flakes } from './Prints';
 import { kept, leaveCompany, load } from './company';
-import { onTogether } from './together';
+import { carrierOf, onTogether } from './together';
 import { reached, reaching } from '../reach';
 
 export interface WalkSetup {
@@ -36,6 +37,11 @@ const STEP = 1 / 90;
 const lookAt = (y: number) => (y < 1.3 ? Math.max(y, -3) * 0.7 : y - 0.39);
 const wish = { x: 0, z: 0 };
 const eye = new THREE.Vector3();
+/** How much higher the view looks with a mount under the spirit. */
+const IN_SADDLE = 0.85;
+/** In the run in the saddle every mount runs alike. */
+const SADDLE = { speed: RULES.stroll.ridePace, jump: 1, air: 0, glide: 0 };
+const everywhere = () => true;
 const aim = new THREE.Vector3();
 const aimed = new THREE.Vector3();
 
@@ -56,6 +62,9 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     const reach = islandReach(world.island.rings ?? 0) + RULES.stroll.cloudReach;
     return (x: number, z: number) => Math.hypot(x, z) < reach;
   }, [world.island.rings]);
+  const steed = isMountKind(me?.mount) ? me.mount : null;
+  const skill = steed ? RULES.mounts.skill[steed]! : null;
+  const flying = useMemo(() => (skill?.high ? { land, falls: fallsOf(world), reach: islandReach(world.island.rings ?? 0) + skill.reach! } : null), [skill, land, world.island.rings]);
   const home = useMemo(() => (slot != null ? plotToWorld(slot, 0, 4) : new THREE.Vector3(3, 0, 3)), [slot]);
   const body = useRef<Body | null>(null);
   /** Everything solid, with the rock where the sky course starts. */
@@ -64,6 +73,8 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   /** How far the view has come down with a crouched spirit (or up, on the cloud). */
   const low = useRef(0);
   const framed = useRef<Steering['lead']>(null);
+  /** On a mount that flies. */
+  const aloftOn = useRef(false);
   /** The other one in a duel, as the camera follows it. */
   const foe = useRef<THREE.Vector3 | null>(null);
   const stage = useRef('');
@@ -190,12 +201,17 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     aloft.away = !!(run || duel || game);
     if (aloft.away) stopClimb();
     const climbing = aloft.climb.phase === 'on';
-    b.cloud = s.cloud && !!me?.mount && !aloft.away && !climbing;
+    b.cloud = run ? !!run.ride && !!steed : s.cloud && !!me?.mount && !aloft.away && !climbing && !carrierOf(handle);
+    const flies = b.cloud && !run ? flying : null;
+    b.paws = b.cloud && !!steed && !flies;
+    // Out of the saddle up there: nothing holds the spirit any more.
+    if (aloftOn.current && !flies && b.y > 0.05) b.grounded = false;
+    aloftOn.current = !!flies;
     const skies = aloft.sky ?? skyOf(world.island.id);
     if (standing.current?.from !== solids || standing.current.rock !== skies.rock) standing.current = { from: solids, rock: skies.rock, all: [...solids, skies.rock] };
     const stones = aloft.away ? solids : standing.current.all;
-    b.slow = duel || hill ? legs() : game?.g.kind === 'tag' && game.g.it === game.me ? RULES.isle.tag.pace : load(handle);
-    b.crouch = s.crouch && !b.cloud;
+    b.slow = duel || hill ? legs() : game?.g.kind === 'tag' && game.g.it === game.me ? RULES.isle.tag.pace : b.cloud && steed ? 1 : load(handle);
+    b.crouch = s.crouch && (!b.cloud || !!flies);
     b.lift = s.lift && !still;
     if (duel || game || run) s.sit = null;
     const held = kept(b, s, handle, push, dt);
@@ -205,7 +221,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       stopClimb();
     }
     const gear = b.cloud ? riding : onFoot;
-    if (s.slide && !still && !held && !run && !(b.hurt && b.hurt > 0) && startSlide(b, wish)) {
+    if (s.slide && !still && !held && !run && !(b.hurt && b.hurt > 0) && startSlide(b, wish, (b.paws && skill?.dashes) || 1)) {
       if (duel || hill) press('dodge');
       s.onSlide?.();
       s.onMove?.('slide');
@@ -219,7 +235,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       s.onToss?.();
     }
     s.toss = false;
-    low.current += ((b.cloud ? -HOVER : b.crouch || b.slide ? 0.28 : 0) - low.current) * Math.min(1, dt * 12);
+    low.current += ((b.cloud ? (steed ? -IN_SADDLE : -HOVER) : b.crouch || b.slide ? 0.28 : 0) - low.current) * Math.min(1, dt * 12);
     let left = held ? 0 : Math.min(dt, 0.25) * (duel ? clock.scale : 1);
     // Two fighters never walk through each other; only a slide gets past.
     const around = foeAt && !b.slide && Math.abs(foeAt.y - b.y) < 1 ? [...stones, { x: foeAt.x, z: foeAt.z, r: 0.5 }] : stones;
@@ -228,7 +244,9 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       left -= slice;
       if (!aloft.away) moveSky(skies, b, Date.now() - left * 1000);
       // In a run and in a duel everyone is equal, and on the sky course too.
-      const event = advance(b, wish, s.jump && !still, around, b.cloud ? sky : land, slice, aloft.away || climbing ? undefined : gear, aloft.away || b.cloud ? undefined : skies);
+      const event = flies
+        ? fly(b, wish, skill!, gear, { ...flies, solids: around }, slice)
+        : advance(b, wish, s.jump && !still, around, b.paws ? iced(b, slice) : b.cloud ? sky : land, slice, run?.ride ? SADDLE : aloft.away || climbing ? undefined : gear, aloft.away || (b.cloud && !b.paws) ? undefined : skies);
       if (event) s.jump = false;
       if (event === 'spring') thrown(skies, b.x, b.y, b.z);
       else if (event === 'wind') skySound('wind');
@@ -312,6 +330,13 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       else if (tap.mouse) steering.current.toss = true;
     }
   }, -1);
+
+  /** The snow lion runs a little past the shore: the ground, for it, goes on until its ice melts. */
+  function iced(b: Body, dt: number) {
+    if (!skill?.ice || aloft.away) return land;
+    b.ice = land(b.x, b.z) ? skill.ice : Math.max(0, (b.ice ?? 0) - dt);
+    return b.ice > 0 ? everywhere : land;
+  }
 
   function climbed(e: ClimbEvent, b: Body) {
     if (!e) return;

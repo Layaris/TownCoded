@@ -13,7 +13,7 @@ import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, familiarFor, familiarStage, type FamiliarGuest, type IslandEvent, type PlotView, type RingTheme, type SeasonTheme, type WorkView } from '@towncoded/shared';
 import { DECOR_SPOTS, bannerParts, decorParts, eventParts, familiarParts, gardenParts, homeParts, penParts, petParts, snowCap, treeParts, workParts } from './models';
-import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, islandReach, isletLocal, plotPlacement, plotToWorld, polar, treeSpots, workPlace } from './layout';
+import { ISLAND_R, LANTERN_POSTS, WORK_PLACES, islandReach, isletLocal, plotPlacement, plotToWorld, polar, stableLocal, treeSpots, workPlace } from './layout';
 import { Terrain } from './Terrain';
 import { DioramaLand, DioramaModel } from './Diorama';
 import { detailedGraphics } from './graphics';
@@ -21,6 +21,7 @@ import { LanternPool } from './MachiyaLight';
 import { Ascension } from './Ascension';
 import { ContactShadow } from './ContactShadow';
 import { SoftGraphic } from './GraphicAppear';
+import { Stable, hasStable, type StableGuest } from './Stable';
 import { RingLands } from './Rings';
 import { RingGardens } from './RingGardens';
 import { thatchedHut } from './thatchedHut';
@@ -48,6 +49,8 @@ export interface Resident {
   pen?: { model: string; minutes: number }[];
   /** Trade workshop next to the home (level 1+ only). */
   workshop?: { trade: string; level: number } | null;
+  /** What lives in the stable. */
+  stable?: StableGuest;
 }
 
 import { VillageFair } from './VillageFair';
@@ -116,6 +119,7 @@ export function Island({ fair, residents, ascension, rings = 0, ringThemes, plot
           onHome={onHome}
           snowy={snowy}
           guests={guests.filter((g) => g.slot === p.slot)}
+          seed={seed}
         />
       ))}
       <Works done={done} night={night} rings={rings} snowy={snowy} />
@@ -228,8 +232,11 @@ export function Plot({
   onHome,
   snowy = false,
   guests = [],
+  seed,
 }: {
   inWorld?: boolean;
+  /** Of the island: where its trees are. Without it the stable is not drawn (previews of the plot alone). */
+  seed?: string;
   plot: PlotView;
   economize?: boolean;
   season: SeasonTheme;
@@ -322,6 +329,9 @@ export function Plot({
         <group position={plotToWorld(plot.slot, 1.5, 1.6)} rotation={[0, place.ry, 0]}>
           <Vox model={`garden:${plot.garden}`} parts={() => gardenParts(plot.garden ?? 0)} />
         </group>
+      )}
+      {seed && hasStable(resident?.stable) && (
+        <Stable at={plotToWorld(plot.slot, ...stableLocal(plot.slot, seed))} ry={place.ry} guest={resident.stable} night={night} light={economize} />
       )}
       {resident?.workshop && resident.workshop.level > 0 && (
         <Workshop trade={resident.workshop.trade} level={resident.workshop.level} at={plotToWorld(plot.slot, -1.5, 1.6)}

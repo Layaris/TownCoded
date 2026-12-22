@@ -1042,7 +1042,12 @@ export class World extends DurableObject<Env> {
       case 'lap':
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can run on the island.');
         this.limit(`lap:${a.id}`, 30, 60_000);
-        return ok(b.step === 'finish' ? e.lapFinish(a, b.day, b.ms, b.trace) : e.lapView(a));
+        return ok(b.step === 'finish' ? e.lapFinish(a, b.day, b.ms, b.trace, b.ride) : e.lapView(a, b.ride));
+      // The stable: eggs, mounts and what they wear, made at the forge.
+      case 'stable':
+        if (!human) throw new GameError(403, 'humans_only', 'Only your human can look after the mounts.');
+        this.limit(`stable:${a.id}`, 40, 60_000);
+        return ok(b.step === 'make' ? e.makeTack(a, b.tack) : b.step === 'wear' ? e.wearTack(a, b.kind, b.tack, b.on) : e.stable(a));
       case 'climb':
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can climb over the island.');
         this.limit(`climb:${a.id}`, 30, 60_000);

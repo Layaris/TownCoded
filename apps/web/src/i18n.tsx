@@ -1,6 +1,18 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { HOME_PART_BY_ID, ITEM_BY_ID, RANKS, RULES, SURPRISES, TOUR_STEPS, type FightStyle, type Perk, type RingTheme } from '@towncoded/shared';
+import { HOME_PART_BY_ID, ITEM_BY_ID, RANKS, RULES, SURPRISES, TACK, TACK_BY_ID, TOUR_STEPS, type FightStyle, type Perk, type RingTheme } from '@towncoded/shared';
 
+/** Fewest and most pieces the forge asks for a saddle or an ornament. */
+const TACK_PIECES = [Math.min(...TACK.map((t) => t.pieces)), Math.max(...TACK.map((t) => t.pieces))] as const;
+const MOUNT_SKILL: Record<'en' | 'it', Record<string, string>> = {
+  en: {
+    fox_celestial: 'dashes twice in a row', lion_snow: 'runs a little way past the shore, on its own ice', tiger_royal: 'the longest leap',
+    dragon_sky: 'flies highest and farthest', koi_sky: 'swims in the air and climbs the waterfall',
+  },
+  it: {
+    fox_celestial: 'scatta due volte di fila', lion_snow: 'corre un po’ oltre la riva, sul suo ghiaccio', tiger_royal: 'il balzo più lungo',
+    dragon_sky: 'vola più in alto e più lontano', koi_sky: 'nuota in aria e risale la cascata',
+  },
+};
 /** One line per perk of an item or room (RULES.perks), in the reader's language. */
 function gearLines(id: string, lang: 'en' | 'it'): string[] {
   const g = RULES.stroll.gear[id];
@@ -10,6 +22,8 @@ function gearLines(id: string, lang: 'en' | 'it'): string[] {
     ...(g?.jump ? [lang === 'it' ? `${pct(g.jump)} altezza del salto` : `${pct(g.jump)} jump height`] : []),
     ...(g?.air ? [lang === 'it' ? 'secondo salto mentre sei in aria' : 'a second jump in mid-air'] : []),
     ...(g?.glide ? [lang === 'it' ? 'tieni premuto salto e scendi planando' : 'hold jump to glide down'] : []),
+    ...(MOUNT_SKILL[lang][id] ? [MOUNT_SKILL[lang][id]!] : []),
+    ...(RULES.mounts.eggTasks[id] ? [lang === 'it' ? `arriva in un uovo: ${RULES.mounts.eggTasks[id]} task per schiudersi` : `comes in an egg: ${RULES.mounts.eggTasks[id]} tasks to hatch`] : []),
     ...(id === 'cloud_nimbus' ? [lang === 'it' ? 'vola anche oltre il bordo dell’isola' : 'flies past the edge of the island too'] : []),
   ];
 }
@@ -142,6 +156,8 @@ const en = {
       isle: () => ['There are games on the island', 'While walking open “Games” at the top: tag, hide and seek and king of the hill. You win tokens for hats and trophies you cannot buy with Ki.', 'Take a walk'],
       sky: () => ['There is a path in the sky', 'While walking look for the rock with two red poles near the great tree: platforms climb from there up to a bell above the clouds. The first time you ring it, a trophy is yours.', 'Take a walk'],
       gestures: () => ['Say it with a gesture', 'While walking press G, or the hand on a phone: wave, bow, dance, high five. Benches, the hot spring and the drums work too: go near and press E.', 'Take a walk'],
+      mount: () => ['There is a mount for you', `Giant foxes, tigers and dragons carry you around the island. They come as an egg that hatches as your spirit finishes tasks.`, 'See the mounts'],
+      saddle: () => ['A saddle for your mount', 'You have enough workshop pieces: in the stable the forge can make a saddle, bells or a clan banner.', 'Open the stable'],
       clan: () => ['You are not in a clan', 'A clan gives shared missions, a shop discount and a hall to build together.', 'See the clans'],
       wishlist: () => ['Let your spirit shop', 'Choose what you want: your spirit buys it by itself as soon as the Ki are there.', 'Make a list'],
       ring: () => ['Choose the next ring of land', 'Bamboo, snow, volcano or sea? The people of the island vote how the new land will look, and it stays that way forever.', 'Vote'],
@@ -276,6 +292,20 @@ const en = {
       few_tokens: 'Not enough tokens.', already_owned: 'You have it already.', storage_full: 'Your storage is full.', humans_only: 'Only people can play.',
     } as Record<string, string>,
   },
+  stable: {
+    title: 'Stable', open: 'Stable', door: 'Open the stable',
+    intro: 'The mount in use grows with the hours your AI works, and rests here when you walk. On the island press F, or the paw on a phone, to get on.',
+    introNone: 'A mount comes as an egg: it hatches here, as your spirit finishes tasks.',
+    count: (n: number, of: number) => `Album: ${n} of ${of}.`,
+    egg: (n: number) => (n === 1 ? 'Hatches with the next task' : `${n} tasks to hatch`), waits: 'Waits its turn: one egg at a time',
+    stage: { cub: 'Cub', adult: 'Grown up', elder: 'Legendary' } as Record<string, string>,
+    grows: (h: number, stage: string) => `${h < 1 ? 'Less than an hour' : Math.ceil(h) === 1 ? '1 hour' : `${Math.ceil(h)} hours`} of work ${stage === 'cub' ? 'to grow up' : 'to its last look'}`,
+    full: 'Fully grown', use: 'Use', rest: 'Leave at home', price: (ki: number) => `${numEn(ki)} Ki`, winter: 'in winter', never: 'Never sold, very rare',
+    skill: MOUNT_SKILL.en,
+    tack: 'Saddles and ornaments', tackIntro: (n: number) => `The forge makes them with pieces of any workshop. You have ${n}.`,
+    make: (n: number) => `Make · ${n} pieces`, missing: (n: number, of: number) => `${of} pieces: ${n} missing`, on: 'Put on', off: 'Take off', needClan: 'needs a clan', noneUsed: 'Choose a mount first',
+    errors: { no_materials: 'Not enough pieces yet.', no_mount: 'You need a mount first.', no_clan: 'The banner needs a clan.', already_owned: 'You have it already.', still_egg: 'It is still an egg.' } as Record<string, string>,
+  },
   company: {
     title: 'Gestures', short: 'Gestures',
     names: { wave: 'Wave', five: 'High five', dance: 'Dance', ground: 'Sit down', bow: 'Bow', carry: 'Climb on' },
@@ -295,9 +325,9 @@ const en = {
   },
   walk: {
     open: 'Walk', title: 'Walk on the island', race: 'Lantern run', raceShort: 'Run', tourShort: 'Tour', stop: 'Stop the run', stroll: 'Keep walking', retry: 'Run again',
-    pad: [['Left stick', 'walk'], ['Right stick', 'look'], ['A', 'jump'], ['B', 'slide'], ['X', 'throw'], ['Y', 'enter, challenge'], ['LB', 'crouch'], ['LT RT', 'zoom'], ['L3', 'gestures'], ['R3', 'on the shoulders'], ['Cross', 'pick a button, A presses it'], ['Back', 'map'], ['Menu', 'these controls']], padCloud: ['RB', 'cloud'], padHello: 'Controller ready. Menu shows the controls.',
+    pad: [['Left stick', 'walk'], ['Right stick', 'look'], ['A', 'jump'], ['B', 'slide'], ['X', 'throw'], ['Y', 'enter, challenge'], ['LB', 'crouch'], ['LT RT', 'zoom'], ['L3', 'gestures'], ['R3', 'on the shoulders'], ['Cross', 'pick a button, A presses it'], ['Back', 'map'], ['Menu', 'these controls']], padCloud: ['RB', 'cloud'], padMount: ['RB', 'saddle up'], padHello: 'Controller ready. Menu shows the controls.',
     map: { open: 'Show the map', big: 'Bigger map', small: 'Smaller map', hide: 'Hide', mine: 'Your home', friends: 'Friends', others: 'On foot' },
-    help: 'Controls', keyCloud: ['F', 'cloud'], keys: [['WASD', 'walk'], ['Space', 'jump'], ['Shift', 'slide'], ['C', 'crouch'], ['E', 'enter'], ['Q', 'throw, or click'], ['R', 'challenge who is near'], ['G', 'gestures'], ['T', 'on the shoulders'], ['Enter', 'chat'], ['Drag', 'look'], ['Wheel', 'zoom'], ['M', 'map'], ['H', 'these keys']], crouch: 'Crouch', slide: 'Slide', cloud: 'Flying cloud', toss: 'Throw', labels: { jump: 'Jump', slide: 'Slide', low: 'Crouch', cloud: 'Cloud', toss: 'Throw' }, full: 'Full screen', ctrl: 'Hold C to crouch: in a browser Ctrl+W closes the tab.', ctrlFull: 'Hold C to crouch. Ctrl works in full screen (⛶ at the top): in a window Ctrl+W closes the tab.', touch: 'Left thumb to walk. On the right, drag to look around and use two fingers to move closer or away.',
+    help: 'Controls', keyCloud: ['F', 'cloud'], keyMount: ['F', 'saddle up'], keyFly: ['Space, C', 'up and down while flying'], mount: 'Mount', flyHint: 'Hold jump to rise, crouch to come down.', raceRide: 'Run in the saddle', raceRideShort: 'In the saddle', keys: [['WASD', 'walk'], ['Space', 'jump'], ['Shift', 'slide'], ['C', 'crouch'], ['E', 'enter'], ['Q', 'throw, or click'], ['R', 'challenge who is near'], ['G', 'gestures'], ['T', 'on the shoulders'], ['Enter', 'chat'], ['Drag', 'look'], ['Wheel', 'zoom'], ['M', 'map'], ['H', 'these keys']], crouch: 'Crouch', slide: 'Slide', cloud: 'Flying cloud', toss: 'Throw', labels: { jump: 'Jump', slide: 'Slide', low: 'Crouch', cloud: 'Cloud', mount: 'Mount', toss: 'Throw' }, full: 'Full screen', ctrl: 'Hold C to crouch: in a browser Ctrl+W closes the tab.', ctrlFull: 'Hold C to crouch. Ctrl works in full screen (⛶ at the top): in a window Ctrl+W closes the tab.', touch: 'Left thumb to walk. On the right, drag to look around and use two fingers to move closer or away.',
     jump: 'Jump', home: 'Go home', visit: (name: string) => `Visit ${name}`, fish: 'Fish here', garden: 'Tend the garden', games: 'Shrine games', high: 'Jump!',
     first: 'Fastest on the island today!', best: 'Your best time today.', again: 'You have been faster today.',
     error: 'The run could not be saved. Try again.', newDay: 'It is a new day: the course has changed.',
@@ -1051,6 +1081,9 @@ const en = {
       familiar_foiled: (d: Record<string, unknown>) => `🧿 ${d.name}'s ${d.familiarName} tried to take something from ${d.host}'s home, but an amulet stopped it.`,
       feather_found: (d: Record<string, unknown>) => `🪶 ${d.name} found a Tengu feather, very rare: wear it to jump twice as high when you walk on the island.`,
       cloud_found: (d: Record<string, unknown>) => `☁️ ${d.name} found the Flying cloud, extremely rare: while walking on the island press F to ride it.`,
+      mount_hatched: (d: Record<string, unknown>) => `🥚 The egg has hatched: ${d.name} has a ${d.itemName}, still a cub. It waits in the stable; while walking on the island press F to ride it.`,
+      mount_grown: (d: Record<string, unknown>) => (d.stage === 'elder' ? `✨ The ${d.itemName} of ${d.name} has reached its last, legendary look.` : `🐾 The ${d.itemName} of ${d.name} has grown up.`),
+      koi_found: (d: Record<string, unknown>) => `🥚 ${d.name} fished out the egg of the Flying koi, extremely rare. It hatches in the stable, with your tasks.`,
       amulet_found: (d: Record<string, unknown>) => `🧿 ${d.name} found a very rare amulet${d.lucky ? ' in a lucky moment' : ''}: it stops ${d.charges} thefts by familiars.`,
       amulet_saved: (d: Record<string, unknown>) => `🧿 ${d.name}'s amulet stopped ${d.from}'s ${d.familiarName} from stealing (${d.left} left).`,
       workshop: (d: Record<string, unknown>) => `🛠️ ${d.name}'s ${d.workshopName} grew to level ${d.level}!`,
@@ -1454,6 +1487,19 @@ const en = {
           `Some fish bite only in their season (sakura, summer festival, autumn, winter), at night (${RULES.nightHours[0]}:00-${RULES.nightHours[1]}:00) or in the rain. Every species in your aquarium adds to your prestige.`,
           `While a seed grows, each minute your AI works makes it grow ${RULES.gardenWorkBoost} minutes faster (up to ${RULES.gardenMaxBoost * 100}% of its time). Harvested crops go to the pantry: pets eat them before the mountain expedition.`,
           `Water the seed once and it grows ${RULES.gardenWaterBoost * 100}% faster. Plant it in the rain and it is already watered. With rain some special fish bite too.`,
+        ],
+      },
+      {
+        id: 'mounts', icon: '🦊', h: 'Mounts and the stable',
+        items: [
+          `The shop has giant mounts: the celestial fox, the majestic tiger, the sky dragon and, only in winter, the snow lion. The flying koi is never sold: it is the rarest of all. While walking press F (the paw on a phone, RB on a controller) to get on and off.`,
+          `A mount comes as an egg and waits in the stable behind your home, where everybody can see it. It hatches after your spirit has finished ${RULES.mounts.eggTasks.fox_celestial} to ${RULES.mounts.eggTasks.dragon_sky} tasks, depending on the kind. One egg at a time, the oldest first.`,
+          `The mount in use grows with the hours your AI really works: a cub at first, grown up after ${RULES.mounts.growHours[0]} hours, and after ${RULES.mounts.growHours[1]} hours it takes its last look, with new colours.`,
+          `Each one has its own gift. The fox slides twice in a row. The lion runs past the shore for ${RULES.mounts.skill.lion_snow!.ice} seconds on its own ice. The tiger has the longest leap. The dragon flies highest and farthest and the koi swims in the air and climbs the waterfall: hold jump to rise, crouch to come down.`,
+          'A friend can ride with you: when they climb on your shoulders and you get on the mount, they sit behind you.',
+          `In the stable (from “My spirits”, or at its door) you find the album of the mounts, and the saddles, bells and clan banner that the forge makes with ${TACK_PIECES[0]} to ${TACK_PIECES[1]} pieces of any workshop.`,
+          'Start the lantern run while you are riding: it becomes the run in the saddle, with a board of its own. There every mount runs alike.',
+          'Mounts cannot be traded, and they change nothing in duels and in the games of the island.',
         ],
       },
       {
@@ -1894,6 +1940,8 @@ const en = {
       already_owned: 'owned',
       not_claimed: 'claim the spirit first',
       under_construction: 'finish the construction site first',
+      season_only: 'only in winter',
+      still_egg: 'an egg: it is hatching in the stable',
     } as Record<string, string>,
     building: (name: string, done: number, need: number) => `🏗 Building ${name}: ${done}/${need} tasks`,
     buildNote: 'A home is built, not bought instantly: after paying, every task your spirit finishes adds a piece.',
@@ -2733,6 +2781,11 @@ const en = {
     familiar_theft: (d: Record<string, unknown>) => `'s ${d.familiarName} sneaked out of ${d.to}'s home with ${d.itemName}! 🦝`,
     feather_found: () => 'found a Tengu feather! 🪶',
     cloud_found: () => 'found the Flying cloud! ☁️',
+    mount_hatched: (d: Record<string, unknown>) => `has a new mount: ${d.itemName} hatched 🥚`,
+    mount_grown: (d: Record<string, unknown>) => (d.stage === 'elder' ? `rides a legendary ${d.itemName} ✨` : `saw ${d.itemName} grow up 🐾`),
+    koi_found: () => 'fished out the egg of the Flying koi! 🥚',
+    tack_made: (d: Record<string, unknown>) => `made at the forge: ${TACK_BY_ID.get(String(d.tack))?.name.en ?? d.tack}`,
+    ride_record: (d: Record<string, unknown>) => `🏇 ${d.name} took today’s run in the saddle from ${d.from}: ${(Number(d.ms) / 1000).toFixed(2)} s.`,
     amulet_found: () => 'found a very rare amulet! 🧿',
     workshop: (d: Record<string, unknown>) => `🛠️ the ${d.workshopName} grew to level ${d.level}`,
     forge: (d: Record<string, unknown>) => `⚒️ forged a ${d.itemName}!`,
@@ -2850,6 +2903,8 @@ const it: Dict = {
       isle: () => ['Sull’isola si gioca', 'Mentre cammini apri “Giochi” in alto: acchiapparella, nascondino e re della collina. Vinci gettoni per cappelli e trofei che non si comprano con i Ki.', 'Cammina'],
       sky: () => ['C’è un sentiero nel cielo', 'Mentre cammini cerca la roccia con due pali rossi vicino al grande albero: da lì le piattaforme salgono fino a una campana sopra le nuvole. La prima volta che la suoni vinci un trofeo.', 'Cammina'],
       gestures: () => ['Dillo con un gesto', 'Mentre cammini premi G, o la mano sul telefono: saluta, inchinati, balla, batti il cinque. Anche panchine, onsen e tamburi si usano: avvicinati e premi E.', 'Cammina'],
+      mount: () => ['C’è una cavalcatura per te', `Volpi, tigri e draghi giganti ti portano in giro per l’isola. Arrivano in un uovo che si schiude mentre il tuo spirito finisce i task.`, 'Vedi le cavalcature'],
+      saddle: () => ['Una sella per la tua cavalcatura', 'Hai abbastanza pezzi di bottega: nella stalla la forgia può fare una sella, i sonagli o lo stendardo del clan.', 'Apri la stalla'],
       clan: () => ['Non sei in un clan', 'Un clan ti dà missioni insieme agli altri, uno sconto al negozio e una sede da costruire.', 'Vedi i clan'],
       wishlist: () => ['Fai comprare il tuo spirito', 'Scegli cosa ti piace: il tuo spirito lo compra da solo appena ci sono i Ki.', 'Fai la lista'],
       ring: () => ['Scegli il prossimo anello', 'Bambù, neve, vulcano o mare? Gli abitanti votano come sarà la nuova terra dell’isola, e resterà così per sempre.', 'Vota'],
@@ -2984,6 +3039,20 @@ const it: Dict = {
       few_tokens: 'Non hai abbastanza gettoni.', already_owned: 'Ce l’hai già.', storage_full: 'Il magazzino è pieno.', humans_only: 'Possono giocare solo le persone.',
     },
   },
+  stable: {
+    title: 'Stalla', open: 'Stalla', door: 'Apri la stalla',
+    intro: 'La cavalcatura in uso cresce con le ore di lavoro della tua AI, e riposa qui quando vai a piedi. Sull’isola premi F, o la zampa sul telefono, per salire in sella.',
+    introNone: 'Una cavalcatura arriva come uovo: si schiude qui, mentre il tuo spirito finisce i task.',
+    count: (n: number, of: number) => `Album: ${n} di ${of}.`,
+    egg: (n: number) => (n === 1 ? 'Si schiude al prossimo task' : `${n} task per schiudersi`), waits: 'Aspetta il suo turno: un uovo alla volta',
+    stage: { cub: 'Cucciolo', adult: 'Adulto', elder: 'Leggendario' } as Record<string, string>,
+    grows: (h: number, stage: string) => `${h < 1 ? 'Meno di un’ora' : Math.ceil(h) === 1 ? '1 ora' : `${Math.ceil(h)} ore`} di lavoro ${stage === 'cub' ? 'per diventare adulto' : 'per l’ultimo aspetto'}`,
+    full: 'Cresciuto del tutto', use: 'Usa', rest: 'Lascia a casa', price: (ki: number) => `${numIt(ki)} Ki`, winter: 'in inverno', never: 'Mai in vendita, rarissima',
+    skill: MOUNT_SKILL.it,
+    tack: 'Selle e ornamenti', tackIntro: (n: number) => `Li fa la forgia con i pezzi di qualsiasi bottega. Ne hai ${n}.`,
+    make: (n: number) => `Crea · ${n} pezzi`, missing: (n: number, of: number) => `${of} pezzi: ne mancano ${n}`, on: 'Metti', off: 'Togli', needClan: 'serve un clan', noneUsed: 'Prima scegli una cavalcatura',
+    errors: { no_materials: 'Non hai ancora abbastanza pezzi.', no_mount: 'Prima ti serve una cavalcatura.', no_clan: 'Lo stendardo ha bisogno di un clan.', already_owned: 'Ce l’hai già.', still_egg: 'È ancora un uovo.' } as Record<string, string>,
+  },
   company: {
     title: 'Gesti', short: 'Gesti',
     names: { wave: 'Saluta', five: 'Batti il cinque', dance: 'Balla', ground: 'Siediti', bow: 'Inchino', carry: 'In spalla' },
@@ -3003,9 +3072,9 @@ const it: Dict = {
   },
   walk: {
     open: 'Cammina', title: 'Cammina sull’isola', race: 'Corsa delle lanterne', raceShort: 'Corsa', tourShort: 'Giro', stop: 'Ferma la corsa', stroll: 'Continua a camminare', retry: 'Corri ancora',
-    pad: [['Levetta sin.', 'cammina'], ['Levetta des.', 'guarda'], ['A', 'salta'], ['B', 'scivola'], ['X', 'lancia'], ['Y', 'entra, sfida'], ['LB', 'accovacciati'], ['LT RT', 'zoom'], ['L3', 'gesti'], ['R3', 'in spalla'], ['Croce', 'scegli un pulsante, A lo preme'], ['Back', 'mappa'], ['Menu', 'questi comandi']], padCloud: ['RB', 'nuvola'], padHello: 'Controller pronto. Con Menu vedi i comandi.',
+    pad: [['Levetta sin.', 'cammina'], ['Levetta des.', 'guarda'], ['A', 'salta'], ['B', 'scivola'], ['X', 'lancia'], ['Y', 'entra, sfida'], ['LB', 'accovacciati'], ['LT RT', 'zoom'], ['L3', 'gesti'], ['R3', 'in spalla'], ['Croce', 'scegli un pulsante, A lo preme'], ['Back', 'mappa'], ['Menu', 'questi comandi']], padCloud: ['RB', 'nuvola'], padMount: ['RB', 'sali in sella'], padHello: 'Controller pronto. Con Menu vedi i comandi.',
     map: { open: 'Mostra la mappa', big: 'Mappa più grande', small: 'Mappa più piccola', hide: 'Nascondi', mine: 'Casa tua', friends: 'Amici', others: 'A piedi' },
-    help: 'Comandi', keyCloud: ['F', 'nuvola'], keys: [['WASD', 'cammina'], ['Spazio', 'salta'], ['Shift', 'scivola'], ['C', 'accovacciati'], ['E', 'entra'], ['Q', 'lancia, o un clic'], ['R', 'sfida chi è vicino'], ['G', 'gesti'], ['T', 'in spalla'], ['Invio', 'chat'], ['Trascina', 'guarda'], ['Rotella', 'zoom'], ['M', 'mappa'], ['H', 'questi tasti']], crouch: 'Accovacciati', slide: 'Scivolata', cloud: 'Nuvola volante', toss: 'Lancia', labels: { jump: 'Salta', slide: 'Scivola', low: 'Giù', cloud: 'Nuvola', toss: 'Lancia' }, full: 'Schermo intero', ctrl: 'Tieni premuto C per accovacciarti: nel browser Ctrl+W chiude la scheda.', ctrlFull: 'Tieni premuto C per accovacciarti. Ctrl funziona a schermo intero (⛶ in alto): in una finestra Ctrl+W chiude la scheda.', touch: 'Pollice sinistro per camminare. A destra trascina per guardarti intorno, con due dita ti avvicini o ti allontani.',
+    help: 'Comandi', keyCloud: ['F', 'nuvola'], keyMount: ['F', 'sali in sella'], keyFly: ['Spazio, C', 'su e giù in volo'], mount: 'Cavalcatura', flyHint: 'Tieni premuto il salto per salire, accovacciati per scendere.', raceRide: 'Corsa in sella', raceRideShort: 'In sella', keys: [['WASD', 'cammina'], ['Spazio', 'salta'], ['Shift', 'scivola'], ['C', 'accovacciati'], ['E', 'entra'], ['Q', 'lancia, o un clic'], ['R', 'sfida chi è vicino'], ['G', 'gesti'], ['T', 'in spalla'], ['Invio', 'chat'], ['Trascina', 'guarda'], ['Rotella', 'zoom'], ['M', 'mappa'], ['H', 'questi tasti']], crouch: 'Accovacciati', slide: 'Scivolata', cloud: 'Nuvola volante', toss: 'Lancia', labels: { jump: 'Salta', slide: 'Scivola', low: 'Giù', cloud: 'Nuvola', mount: 'In sella', toss: 'Lancia' }, full: 'Schermo intero', ctrl: 'Tieni premuto C per accovacciarti: nel browser Ctrl+W chiude la scheda.', ctrlFull: 'Tieni premuto C per accovacciarti. Ctrl funziona a schermo intero (⛶ in alto): in una finestra Ctrl+W chiude la scheda.', touch: 'Pollice sinistro per camminare. A destra trascina per guardarti intorno, con due dita ti avvicini o ti allontani.',
     jump: 'Salta', home: 'Entra in casa', visit: (name: string) => `Vai da ${name}`, fish: 'Pesca qui', garden: 'Vai all’orto', games: 'Giochi del santuario', high: 'Salta!',
     first: 'Oggi sei il più veloce dell’isola!', best: 'Il tuo miglior tempo di oggi.', again: 'Oggi hai già fatto meglio.',
     error: 'Non è stato possibile salvare la corsa. Riprova.', newDay: 'È iniziato un nuovo giorno: il percorso è cambiato.',
@@ -3757,6 +3826,9 @@ const it: Dict = {
       familiar_foiled: (d) => `🧿 ${d.familiarName} di ${d.name} ha provato a prendere qualcosa a casa di ${d.host}, ma un amuleto l’ha fermato.`,
       feather_found: (d) => `🪶 ${d.name} ha trovato una Piuma di tengu, rarissima: indossala per saltare il doppio quando cammini sull’isola.`,
       cloud_found: (d) => `☁️ ${d.name} ha trovato la Nuvola volante, rarissima: mentre cammini sull’isola premi F per salirci.`,
+      mount_hatched: (d) => `🥚 L’uovo si è schiuso: ${d.name} ha una nuova cavalcatura, ${d.itemName}, ancora cucciola. Aspetta nella stalla; mentre cammini sull’isola premi F per salirci.`,
+      mount_grown: (d) => (d.stage === 'elder' ? `✨ La cavalcatura di ${d.name}, ${d.itemName}, ha raggiunto il suo ultimo aspetto leggendario.` : `🐾 La cavalcatura di ${d.name}, ${d.itemName}, è diventata adulta.`),
+      koi_found: (d) => `🥚 ${d.name} ha pescato l’uovo della Koi volante, rarissimo. Si schiude nella stalla, con i tuoi task.`,
       amulet_found: (d) => `🧿 ${d.name} ha trovato un amuleto rarissimo${d.lucky ? ' in un momento fortunato' : ''}: ferma ${d.charges} furti dei famigli.`,
       amulet_saved: (d) => `🧿 L’amuleto di ${d.name} ha fermato ${d.familiarName} di ${d.from} (ne restano ${d.left}).`,
       workshop: (d) => `🛠️ La bottega di ${d.name} (${d.workshopName}) è salita al livello ${d.level}!`,
@@ -4159,6 +4231,19 @@ const it: Dict = {
           `Alcuni pesci abboccano solo nella loro stagione (ciliegi, festa d’estate, autunno, inverno), di notte (${RULES.nightHours[0]}:00-${RULES.nightHours[1]}:00) o con la pioggia. Ogni specie nel tuo acquario aggiunge prestigio.`,
           `Mentre un seme cresce, ogni minuto di lavoro della tua AI lo fa crescere ${RULES.gardenWorkBoost} minuti prima (fino al ${RULES.gardenMaxBoost * 100}% del suo tempo). Il raccolto va in dispensa: gli animali lo mangiano prima della spedizione in montagna.`,
           `Annaffia il seme una volta e cresce il ${RULES.gardenWaterBoost * 100}% più in fretta. Se lo pianti sotto la pioggia è già annaffiato. Con la pioggia abboccano anche alcuni pesci speciali.`,
+        ],
+      },
+      {
+        id: 'mounts', icon: '🦊', h: 'Cavalcature e stalla',
+        items: [
+          `Nel negozio ci sono cavalcature giganti: la volpe celeste, la tigre maestosa, il drago del cielo e, solo d’inverno, il leone delle nevi. La koi volante non è mai in vendita: è la più rara di tutte. Mentre cammini premi F (la zampa sul telefono, RB sul controller) per salire e scendere.`,
+          `Una cavalcatura arriva in un uovo e aspetta nella stalla dietro casa tua, dove tutti la vedono. Si schiude dopo che il tuo spirito ha finito da ${RULES.mounts.eggTasks.fox_celestial} a ${RULES.mounts.eggTasks.dragon_sky} task, secondo la specie. Un uovo alla volta, il più vecchio per primo.`,
+          `La cavalcatura in uso cresce con le ore in cui la tua AI lavora davvero: all’inizio è un cucciolo, dopo ${RULES.mounts.growHours[0]} ore è adulta, e dopo ${RULES.mounts.growHours[1]} ore prende il suo ultimo aspetto, con colori nuovi.`,
+          `Ognuna ha il suo dono. La volpe scivola due volte di fila. Il leone corre oltre la riva per ${String(RULES.mounts.skill.lion_snow!.ice).replace('.', ',')} secondi sul suo ghiaccio. La tigre ha il balzo più lungo. Il drago vola più in alto e più lontano, e la koi nuota in aria e risale la cascata: tieni premuto il salto per salire, accovacciati per scendere.`,
+          'Un amico può venire con te: se ti sale in spalla e tu sali in sella, si siede dietro di te.',
+          `Nella stalla (da “I miei spiriti”, o dalla sua porta) trovi l’album delle cavalcature, e le selle, i sonagli e lo stendardo del clan che la forgia fa con ${TACK_PIECES[0]}-${TACK_PIECES[1]} pezzi di qualsiasi bottega.`,
+          'Fai partire la corsa delle lanterne mentre sei in sella: diventa la corsa in sella, con una classifica tutta sua. Lì tutte le cavalcature corrono uguale.',
+          'Le cavalcature non si scambiano, e non cambiano niente nei duelli e nei giochi dell’isola.',
         ],
       },
       {
@@ -4599,6 +4684,8 @@ const it: Dict = {
       already_owned: 'già tuo',
       not_claimed: 'prima reclama lo spirito',
       under_construction: 'prima finisci il cantiere',
+      season_only: 'solo in inverno',
+      still_egg: 'un uovo: si schiude nella stalla',
     } as Record<string, string>,
     building: (name: string, done: number, need: number) => `🏗 Cantiere ${name}: ${done}/${need} task`,
     buildNote: 'La casa si costruisce, non si compra al volo: dopo aver pagato, ogni task finito dal tuo spirito aggiunge un pezzo.',
@@ -5433,6 +5520,11 @@ const it: Dict = {
     familiar_theft: (d) => `: il suo ${d.familiarName} è uscito dalla casa di ${d.to} con ${d.itemName}! 🦝`,
     feather_found: () => 'ha trovato una Piuma di tengu! 🪶',
     cloud_found: () => 'ha trovato la Nuvola volante! ☁️',
+    mount_hatched: (d) => `ha una nuova cavalcatura: si è schiuso l’uovo di ${d.itemName} 🥚`,
+    mount_grown: (d) => (d.stage === 'elder' ? `ha una cavalcatura leggendaria: ${d.itemName} ✨` : `ha visto crescere ${d.itemName} 🐾`),
+    koi_found: () => 'ha pescato l’uovo della Koi volante! 🥚',
+    tack_made: (d) => `ha creato alla forgia: ${TACK_BY_ID.get(String(d.tack))?.name.it ?? d.tack}`,
+    ride_record: (d) => `🏇 ${d.name} ha superato ${d.from} nella corsa in sella: ${(Number(d.ms) / 1000).toFixed(2).replace('.', ',')} s.`,
     amulet_found: () => 'ha trovato un amuleto rarissimo! 🧿',
     workshop: (d) => `🛠️ la bottega (${d.workshopName}) è salita al livello ${d.level}`,
     forge: (d) => `⚒️ ha forgiato: ${d.itemName}!`,

@@ -10,7 +10,8 @@ import * as THREE from 'three';
 import { useSpeech } from './speech';
 import { Charm, Cloud, Gadget, Shoe } from './StrollGear';
 import { footfall } from '../sfx';
-import { leavePrint, trailOf } from './Prints';
+import { mountSound } from '../mountSfx';
+import { flakes, leavePrint, pawPrint, trailOf } from './Prints';
 import { underfoot } from './sky';
 import { onPath } from './layout';
 import { HOVER, hearing, walkers, type Walk } from './walkers';
@@ -28,6 +29,9 @@ import { V, glowMaterial } from './voxel';
 import { Vox } from './Vox';
 import { detailedGraphics } from './graphics';
 import { OfudaRig } from './OfudaRig';
+import { Mount, isMount, mountWear, type MountHandle } from './Mount';
+import { stillRide } from './mountMotion';
+import { HIPS, mountedPose } from './mountedPose';
 import { ContactShadow } from './ContactShadow';
 import { SoftGraphic } from './GraphicAppear';
 import { AuraTrail } from './AuraTrail';
@@ -79,8 +83,21 @@ export interface CharacterProps {
 /** Tall hats push the crown and the name up. */
 const HAT_LIFT: Readonly<Record<string, number>> = { kasa: 0.2, halo: 0.18, cat_ears: 0.08, oni_horns: 0.12, isle_frog: 0.12, isle_daruma: 0.5, isle_lantern: 0.52, isle_kabuto: 0.24, path_sakura_hat: 0.16, path_matsuri_mask: 0.1, path_momiji_mushroom: 0.42, path_yuki_rabbit: 0.5 };
 const tmp = new THREE.Vector3();
+const second = new THREE.Vector3();
+/** How far behind the first rider the second one sits. */
+const PILLION = 0.5;
 const tapGeometry = new THREE.CapsuleGeometry(.61, .78, 4, 9);
 const tapMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+
+/** What the paws of a mount leave on the ground, and their sound: a soft beat, two for each stride. */
+function paws({ rig, scale }: MountHandle, kind: string, at: THREE.Vector3, ground: number, yaw: number, speed: number, loud: number) {
+  const cos = Math.cos(yaw), sin = Math.sin(yaw);
+  for (const { x, z, front } of rig.steps) {
+    const px = at.x + (x * cos + z * sin) * scale, pz = at.z + (z * cos - x * sin) * scale;
+    if (kind === 'fox_celestial' || kind === 'tiger_royal' || kind === 'lion_snow') pawPrint(kind === 'fox_celestial' ? 'fox' : kind === 'tiger_royal' ? 'tiger' : 'lion', px, ground, pz, yaw, scale, speed > 4.5);
+    if (front) footfall('step', onPath(px, pz), loud * 0.8);
+  }
+}
 
 export function Character({ agent, rising, pose, delivery, onDelivered, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, compactLabel = false, now, preview, drive, inside = false, contactShadow = false }: CharacterProps) {
   const [hovered, setHovered] = useState(false);
@@ -105,6 +122,17 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
   const cloud = useRef<THREE.Group>(null);
   const umbrella = useRef<THREE.Group>(null);
   const furled = useRef<THREE.Group>(null);
+  /** The spirit, lifted onto the saddle; and its name, that goes up with it. */
+  const lifted = useRef<THREE.Group>(null);
+  const tag = useRef<THREE.Group>(null);
+  const beast = useRef<THREE.Group>(null);
+  const mount = useRef<MountHandle>(null);
+  const saddled = isMount(agent.mount);
+  const steed = agent.steed;
+  const wear = useMemo(() => mountWear(steed, agent.clan), [steed?.saddle, steed?.bells, steed?.banner, agent.clan?.color, agent.clan?.tag]);
+  /** The mount is loaded the first time it is needed. */
+  const [called, setCalled] = useState(false);
+  const ride = useRef({ ...stillRide(), up: 0, lastY: 0, lastX: 0, lastZ: 0, lastYaw: 0, fresh: true });
   const legL = useRef<THREE.Group>(null);
   const legR = useRef<THREE.Group>(null);
   const armL = useRef<THREE.Group>(null);
@@ -113,7 +141,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
   const holdR = useRef<THREE.Group>(null);
   const style = useStyle(agent.handle) ?? 'fists';
   const isArmed = style !== 'fists';
-  const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, air: false, low: 0, lean: 0, sliding: false, hover: 0, spin: 0, aside: 1, flapping: false, gliding: false, nextWander: 0, phase: Math.random() * 10, init: false, fight: memory(), ride: new THREE.Vector3() });
+  const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, air: false, low: 0, lean: 0, sliding: false, riding: false, said: 0, beat: 0, aloft: false, darted: false, hover: 0, spin: 0, aside: 1, flapping: false, gliding: false, nextWander: 0, phase: Math.random() * 10, init: false, fight: memory(), ride: new THREE.Vector3() });
 
   const look = agent.look;
   const paper = agent.level === 0;
@@ -162,14 +190,24 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     /** A preview that only stands there. */
     const still = !!preview && !walk;
     const loud = !walk || drive ? 0 : walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6;
+    /** The voice of the mount: never twice in a moment. */
+    const say = (what: 'call' | 'act') => {
+      if (!steed || (what === 'act' && t - s.said < 2.4)) return;
+      s.said = t;
+      mountSound(steed.kind, what, loud * (what === 'act' ? 0.75 : 1), steed.stage === 'cub');
+      ride.current.roar = 1;
+    };
     let height = 0;
     /** Height of the platform it stands over: 0 is the ground. */
     let under = 0;
     // On somebody's shoulders: drawn from where they are drawn.
     const carrier = walk ? carrierOf(agent.handle) : null;
     const back = carrier ? drawnAt(carrier) : null;
+    const pillion = back?.pillion ?? null;
     if (walk && back) {
       s.pos.set(back.x - Math.sin(back.yaw) * 0.2, back.y + SHOULDERS, back.z - Math.cos(back.yaw) * 0.2);
+      // Whoever carries has got on a mount: down from the shoulders, on the saddle behind.
+      if (pillion) s.pos.lerp(tmp.set(pillion.x, pillion.y, pillion.z), pillion.up);
       height = s.pos.y;
       g.rotation.y = back.yaw;
     } else if (walk) {
@@ -226,8 +264,31 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       const yaw = Math.atan2(lookAt.x - s.pos.x, lookAt.z - s.pos.z);
       g.rotation.y = lerpAngle(g.rotation.y, yaw, Math.min(1, dt * 4));
     }
-    const riding = !!agent.mount && (still || !!walk?.cloud);
-    s.hover += ((riding ? 1 : 0) - s.hover) * Math.min(1, still ? 1 : dt * 9);
+    const riding = !!agent.mount && !back && (still || !!walk?.cloud);
+    if (riding && saddled && !called) setCalled(true);
+    if (riding !== s.riding) {
+      // It comes and goes in a cloud of its own.
+      if (walk && !drive && saddled && height > -1) {
+        flakes('puff', 9, s.pos.x, height + 0.5, s.pos.z, 0.9, 1.1);
+        if (riding) say('call');
+      }
+      s.riding = riding;
+    }
+    if (riding && saddled && walk && s.said) {
+      // What only it can do has its voice, and wings their beat.
+      const kind = steed?.kind, up = height - under;
+      if (s.air && !s.aloft) {
+        if (kind === 'tiger_royal' || kind === 'dragon_sky' || kind === 'koi_sky') say('act');
+      }
+      if (walk.slide && !s.darted && (kind === 'fox_celestial' || kind === 'lion_snow')) say('act');
+      if ((kind === 'dragon_sky' || kind === 'koi_sky') && up > 0.5 && t - s.beat > (kind === 'dragon_sky' ? 1.05 : 1.6)) {
+        s.beat = t;
+        mountSound(kind, 'wing', loud * 0.7);
+      }
+    }
+    s.aloft = s.air;
+    s.darted = !!walk?.slide;
+    s.hover += ((riding && !saddled ? 1 : 0) - s.hover) * Math.min(1, still ? 1 : dt * 9);
     if (cloud.current) {
       cloud.current.visible = s.hover > 0.03;
       cloud.current.scale.setScalar(Math.max(0.01, s.hover));
@@ -252,11 +313,55 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     if (terminal.current && detailedGraphics) terminal.current.visible = !moving && !walk;
 
     if(!preview && !carrying && !rising && !pose && !onStage(frame,g,3)) return;
+    const inSaddle = saddled && !!mount.current && (riding || ride.current.up > 0.01);
+    if (inSaddle) {
+      const k = ride.current, h = mount.current!;
+      k.up += ((riding ? 1 : 0) - k.up) * Math.min(1, still ? 1 : dt * 8);
+      const step = Math.hypot(s.pos.x - k.lastX, s.pos.z - k.lastZ);
+      if (k.fresh || step > 3) Object.assign(k, { lastX: s.pos.x, lastZ: s.pos.z, lastY: height, lastYaw: g.rotation.y, fresh: false });
+      else {
+        const per = Math.max(dt, 0.004);
+        // Seen from afar the place comes in small jumps: the pace is what they add up to.
+        k.speed = walk?.local ? walk.speed : k.speed + (step / per - k.speed) * Math.min(1, dt * 6);
+        k.vy += ((height - k.lastY) / per - k.vy) * Math.min(1, dt * (walk?.local ? 30 : 9));
+        k.turn = wrapAngle(g.rotation.y - k.lastYaw) / per;
+      }
+      Object.assign(k, { lastX: s.pos.x, lastZ: s.pos.z, lastY: height, lastYaw: g.rotation.y, y: height - under, yaw: g.rotation.y, air: Math.abs(height - under) > 0.12 });
+      k.roar = Math.max(0, k.roar - dt / 1.3);
+      h.step(dt, k, camera.position, !!rider);
+      if (rider) {
+        // The second rider: behind the first along the back, that leans with it.
+        const cos = Math.cos(g.rotation.y), sin = Math.sin(g.rotation.y);
+        second.set(0, 0, -PILLION).applyQuaternion(h.rig.lean).addScaledVector(h.rig.seat, h.scale);
+        noteDrawn(agent.handle, s.pos.x, g.position.y, s.pos.z, g.rotation.y, { x: s.pos.x + second.x * cos + second.z * sin, y: g.position.y + second.y - HIPS, z: s.pos.z + second.z * cos - second.x * sin, lean: h.rig.lean, ride: k, up: k.up });
+      }
+      if (walk && !drive && k.up > 0.9) paws(h, steed?.kind ?? '', s.pos, under + ground, g.rotation.y, k.speed, loud);
+      if (beast.current) {
+        beast.current.visible = k.up > 0.02;
+        beast.current.scale.setScalar(0.4 + 0.6 * k.up);
+      }
+    } else if (beast.current) beast.current.visible = false;
+    const up = inSaddle ? ride.current.up : 0;
+    if (lifted.current && tag.current) {
+      const h = mount.current;
+      if (h && up > 0) {
+        lifted.current.position.copy(h.rig.seat).multiplyScalar(h.scale * up);
+        lifted.current.position.y -= HIPS * up;
+        lifted.current.quaternion.identity().slerp(h.rig.lean, 0.8 * up);
+        tag.current.position.y = lifted.current.position.y;
+      } else {
+        lifted.current.position.set(0, 0, 0);
+        lifted.current.quaternion.identity();
+        if (pillion) lifted.current.quaternion.slerp(pillion.lean, 0.8 * pillion.up);
+        // Two names on one saddle: one above the other.
+        tag.current.position.y = pillion ? 0.36 * pillion.up : 0;
+      }
+    }
     const b = body.current;
     if (!b || !legL.current || !legR.current || !armL.current || !armR.current) return;
     ascent.current=rising ? Math.min(1,ascent.current+dt*.72) : 0;
     const lift=Math.sin(Math.PI*ascent.current);
-    s.low += ((walk?.crouch && Math.abs(walk.y - under) < 0.12 ? 1 : 0) - s.low) * Math.min(1, dt * 14);
+    s.low += ((walk?.crouch && !walk.cloud && Math.abs(walk.y - under) < 0.12 ? 1 : 0) - s.low) * Math.min(1, dt * 14);
     s.lean += ((walk?.slide ? 1 : 0) - s.lean) * Math.min(1, dt * 18);
     b.scale.set(1+lift*.055,1+lift*.12-s.low*.17,1+lift*.055);
     s.spin = Math.max(0, s.spin - dt / 0.45);
@@ -375,12 +480,16 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         armR.current.rotation.x -= s.low * .5;
       }
     }
+    if (up > 0) mountedPose({ b, armL: armL.current, armR: armR.current, legL: legL.current, legR: legR.current }, ride.current, up, t);
     // Together with others: a gesture, a seat, somebody on the shoulders. Whoever walks off has already stopped.
     const rig = { b, armL: armL.current, armR: armR.current, legL: legL.current, legR: legR.current };
     const held = walk && !moving && !back ? poseOf(agent.handle) : null;
     if (held) togetherPose(rig, held, performance.now() / 1000 - held.at, t);
-    else if (back) ridePose(rig, t, Math.hypot(back.x - s.ride.x, back.z - s.ride.z) > dt * 2);
-    if (rider && !held) carryPose(rig);
+    else if (pillion && pillion.up > 0.5) {
+      b.rotation.set(0, 0, 0);
+      mountedPose(rig, pillion.ride, 1, t, true);
+    } else if (back) ridePose(rig, t, Math.hypot(back.x - s.ride.x, back.z - s.ride.z) > dt * 2);
+    if (rider && !held && up < 0.5) carryPose(rig);
     if (back) s.ride.set(back.x, 0, back.z);
     // A duel: the moves are drawn over the walk; a spirit blown off the island tumbles into the clouds.
     const act = walk && acts.get(agent.handle);
@@ -441,7 +550,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
   const nameAt = (sleeping ? 1.0 : 2.15 + tall + (sign === 'oni' ? 0.72 : sign ? 0.32 : 0)) + labelLift;
   return (
     <group ref={group} name={'spirit:' + agent.handle}>
-      {contactShadow && <ContactShadow width={1.36} depth={1.5} z={sleeping ? -.39 : 0} />}
+      {contactShadow && <ContactShadow width={saddled ? 1.7 : 1.36} depth={saddled ? 3.4 : 1.5} z={sleeping ? -.39 : 0} />}
       {onSelect && <mesh name="Spirit tap target" visible={false} geometry={tapGeometry} material={tapMaterial} dispose={null}
         position={[0, sleeping ? .56 : 1.03, sleeping ? -.34 : 0]} scale={sleeping ? [1.05, .53, 1.37] : [1, 1, 1]}
         raycast={function (this: THREE.Mesh, raycaster, hits) {
@@ -460,6 +569,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
           setHovered(false);
           document.body.style.cursor = '';
         }} />}
+      <group ref={lifted}>
       <group ref={body}>
         {detailedGraphics ? (
           <SoftGraphic key={lookKey + '|' + agent.accessory} fallback={legacyRig}>
@@ -469,8 +579,16 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         {sign && !sleeping && <HeadSign key={sign} kind={sign} y={(sign === 'oni' ? 2.32 : 1.93) + tall} />}
         {!isArmed && <Gadget id={agent.gadget} open={umbrella} closed={furled} preview={preview && !drive} />}
       </group>
+      </group>
 
       <Cloud id={agent.mount} group={cloud} />
+      {saddled && (called || preview) && (
+        <group ref={beast} name="Mount" visible={false}>
+          <SoftGraphic key={agent.mount} fallback={null}>
+            <Mount kind={agent.mount!} handle={mount} castShadow={!contactShadow} stage={agent.steed?.stage} wear={wear} />
+          </SoftGraphic>
+        </group>
+      )}
       {delivery && <group name="delivery-parcel" ref={parcel} position={[0,.72,.42]}>
         <Vox model="delivery-box" parts={() => [[-2.1,-1.4,-1.4,4.2,2.8,2.8,'#af7950'],[-.45,-1.45,-1.45,.9,2.9,2.9,'#f3ce8d']]} />
       </group>}
@@ -513,6 +631,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
           At work only the familiars of the AIs working go along; the others wait in the pen at home (Island → FamiliarPen). */}
       {!preview &&
         followers(agent).map((k, i) => <Familiar key={`${k.model}-${k.label ?? ''}-${i}`} model={k.model} minutes={k.minutes ?? 0} working={k.working} index={i} />)}
+      <group ref={tag}>
       {showLabel && !inside && (!labelOnHover || hovered || selected) && (
         <Html position={[0, nameAt, 0]} center={false} zIndexRange={selected ? [29, 28] : hovered ? [27, 24] : [20, 0]} style={{ pointerEvents: 'none' }}>
           <div className={`label3d spirit-label${selected ? ' spirit-label-selected' : ''}${terseLabel ? ' spirit-label-compact' : ''}`}>
@@ -540,6 +659,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         </Html>
       )}
       {showLabel && !inside && <SpeechBubble handle={agent.handle} height={nameAt} />}
+      </group>
     </group>
   );
 }
@@ -554,6 +674,8 @@ function SpeechBubble({ handle, height }: { handle: string; height: number }) {
     </Html>
   );
 }
+
+const wrapAngle = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 
 function lerpAngle(a: number, b: number, t: number): number {
   let d = b - a;

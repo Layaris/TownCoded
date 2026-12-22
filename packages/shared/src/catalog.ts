@@ -41,6 +41,8 @@ export interface Item {
   commission?: boolean;
   /** Never sold: turns up by luck while working, fishing or harvesting (RULES.stroll.findChance), once per spirit. */
   found?: boolean;
+  /** Sold in the shop only in this season. */
+  season?: SeasonTheme;
   /** Bought only with island tokens (won playing on foot), never with Ki: the price in tokens. One each. */
   tokens?: number;
   /** Given once for something done on foot (the sky course): never sold nor traded. */
@@ -97,6 +99,12 @@ const BASE_ITEMS: readonly Item[] = [
   { id: 'umbrella_paper', slot: 'gadget', price: 5000, minLevel: 5, name: T('Paper umbrella', 'Ombrello di carta'), tradable: false, color: '#d9483b' },
   { id: 'fan_tengu', slot: 'gadget', price: 8000, minLevel: 6, name: T('Tengu fan', 'Ventaglio del tengu'), tradable: false, color: '#3f8f5b' },
   { id: 'cloud_nimbus', slot: 'mount', price: 0, minLevel: 0, found: true, name: T('Flying cloud', 'Nuvola volante'), tradable: false, color: '#fff1c9' },
+  // Mounts come as an egg (RULES.mounts): prices of the first four chosen by the owner; the koi only from fishing on foot.
+  { id: 'fox_celestial', slot: 'mount', price: 15000, minLevel: 0, name: T('Giant celestial fox', 'Volpe celeste gigante'), tradable: false, color: '#f08a35' },
+  { id: 'lion_snow', slot: 'mount', price: 20000, minLevel: 0, season: 'yuki', name: T('Snow lion', 'Leone delle nevi'), tradable: false, color: '#b9c1d0' },
+  { id: 'tiger_royal', slot: 'mount', price: 25000, minLevel: 0, name: T('Majestic tiger', 'Tigre maestosa'), tradable: false, color: '#f0962e' },
+  { id: 'dragon_sky', slot: 'mount', price: 50000, minLevel: 0, name: T('Sky dragon', 'Drago del cielo'), tradable: false, color: '#2a9d9a' },
+  { id: 'koi_sky', slot: 'mount', price: 0, minLevel: 0, found: true, name: T('Flying koi', 'Koi volante'), tradable: false, color: '#e8482f' },
   { id: 'trail_leaves', slot: 'trail', price: 200, minLevel: 0, name: T('Autumn leaf trail', 'Scia di foglie d’autunno'), tradable: false, color: '#e76f51' },
   { id: 'trail_sparkles', slot: 'trail', price: 500, minLevel: 1, name: T('Sparkle trail', 'Scia di scintille'), tradable: false, color: '#fff3b0' },
   { id: 'trail_ink', slot: 'trail', price: 1200, minLevel: 3, name: T('Sumi ink trail', 'Scia d’inchiostro sumi'), tradable: false, color: '#2b2d42' },

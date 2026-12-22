@@ -50,6 +50,7 @@ import {
   type Item,
   ITEM_BY_ID,
   isWearSlot,
+  isMountKind,
   WEARABLE_SLOTS,
   HOME_FLOORS,
   HOME_ROOMS,
@@ -667,6 +668,7 @@ export class EngineGame extends EngineRings {
     if (from.revoked) this.run(`UPDATE agent_keys SET revoked = 1, revoked_at = COALESCE(revoked_at, ?) WHERE agent_id = ?`, this.now(), from.id);
     this.run(`UPDATE agent_keys SET agent_id = ? WHERE agent_id = ?`, into.id, from.id);
     this.run(`UPDATE inventory SET agent_id = ? WHERE agent_id = ?`, into.id, from.id);
+    this.moveMounts(from.id, into.id);
     this.run(`INSERT OR IGNORE INTO badges (agent_id, badge, at) SELECT ?, badge, at FROM badges WHERE agent_id = ?`, into.id, from.id);
     // Trade counts follow the tasks, so the workshop of the main spirit grows with the merged work too.
     const cats = safeJson<Record<string, number>>(into.categories, {});
@@ -1889,6 +1891,7 @@ export class EngineGame extends EngineRings {
       this.isletNotice(a.id, islandId, levelBefore, this.plotOf(a.owner_id)?.home_tier ?? 0);
       this.mentorCheck(a.id, level, islandId);
     }
+    this.mountTask(a.id, islandId);
     // Only counted tasks contribute. Neither credit nor parallel pay multipliers add building progress.
     const pieces = 1 + Math.min(RULES.constructionExtra, Math.floor(taskMinutes / RULES.constructionMinutes));
     this.advanceBuild(a, islandId, pieces);
@@ -2071,6 +2074,7 @@ export class EngineGame extends EngineRings {
         a.id,
       );
     }
+    if (minutes > 0) this.mountGrow(a.id, minutes, islandId);
     if (minutes > 0) this.boardAdd(a, Number(row?.minutes ?? 0), minutes, islandId);
     if (minutes > 0 && this.payingKey != null) {
       const before = this.get<{ minutes: number; model: string; label: string | null }>(`SELECT minutes, model, label FROM agent_keys WHERE id = ? AND agent_id = ?`, this.payingKey, a.id);
@@ -2746,6 +2750,8 @@ export class EngineGame extends EngineRings {
           available: blocked === null,
           blocked,
           owned: owned.has(i.id) || placeable.has(i.id),
+          /** Bought, but still to hatch. */
+          egg: isMountKind(i.id) && this.inEgg(a.id, i.id),
         };
       }),
     };
@@ -2804,6 +2810,7 @@ export class EngineGame extends EngineRings {
     if (item.tokens) return 'tokens_only';
     if (item.deed) return 'climb_only';
     if (item.path) return 'path_only';
+    if (item.season && seasonTheme(seasonAt(this.now())) !== item.season) return 'season_only';
     if (item.festival && !festivalAt(this.now())) return 'festival_only';
     if (level < item.minLevel) return `rank_${RANKS[item.minLevel]!.id}_required`;
     if (item.drop && item.drop !== this.monthKey()) return item.drop > this.monthKey() ? 'drop_soon' : 'drop_over';
@@ -2849,9 +2856,12 @@ export class EngineGame extends EngineRings {
         this.plotBadges(a, islandId);
       } else {
         this.run(`INSERT INTO inventory (item, agent_id, serial, acquired_at) VALUES (?, ?, ?, ?)`, item!.id, a.id, serial, this.now());
-        this.run(`UPDATE agents SET ${item!.slot} = ? WHERE id = ?`, item!.id, a.id);
         this.event(islandId, 'purchase', a.id, { item: item!.id });
-        result = { ...result, wearing: true };
+        if (isMountKind(item!.id)) result = { ...result, egg: this.layEgg(a.id, item!.id) };
+        else {
+          this.run(`UPDATE agents SET ${item!.slot} = ? WHERE id = ?`, item!.id, a.id);
+          result = { ...result, wearing: true };
+        }
       }
       const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
       return { ...result, balance };
@@ -2958,6 +2968,7 @@ export class EngineGame extends EngineRings {
         const item = ITEM_BY_ID.get(String(input.item));
         if (!item || item.slot !== slot) fail(400, 'bad_item', 'That item does not go in this slot.');
         if (!this.get(`SELECT 1 FROM inventory WHERE agent_id = ? AND item = ?`, a.id, item!.id)) fail(409, 'not_owned', 'You do not own that item.');
+        if (this.inEgg(a.id, item!.id)) fail(409, 'still_egg', 'It is still an egg: it hatches as your spirit finishes tasks.');
         this.run(`UPDATE agents SET ${slot as string} = ? WHERE id = ?`, item!.id, a.id);
       }
       this.markDirty(this.islandOfAgent(a));
@@ -3685,13 +3696,14 @@ export class EngineGame extends EngineRings {
   }
 
   /** The tengu feather and the flying cloud: each found once per spirit, never sold. Worn at once if that slot is empty. */
-  private findRoll(a: AgentRow, kind: 'work' | 'fish' | 'garden', islandId: number, lucky: boolean): void {
-    for (const [item, slot, what] of [['charm_tengu', 'charm', 'feather'], ['cloud_nimbus', 'mount', 'cloud']] as const) {
+  protected findRoll(a: AgentRow, kind: 'work' | 'fish' | 'garden' | 'live', islandId: number, lucky: boolean): void {
+    for (const [item, slot, what] of [['charm_tengu', 'charm', 'feather'], ['cloud_nimbus', 'mount', 'cloud'], ['koi_sky', 'mount', 'koi']] as const) {
       const p = RULES.stroll.findChance[item][kind] * (lucky ? RULES.amuletLuckyBoost : 1) * (1 + this.perksOf(a.owner_id!).luck);
-      if (!this.chance(p, `${what}_${kind}`)) continue;
+      if (!p || !this.chance(p, `${what}_${kind}`)) continue;
       if (this.get(`SELECT 1 FROM inventory WHERE agent_id = ? AND item = ?`, a.id, item)) continue;
       this.run(`INSERT INTO inventory (item, agent_id, serial, acquired_at) VALUES (?, ?, NULL, ?)`, item, a.id, this.now());
-      this.run(`UPDATE agents SET ${slot} = COALESCE(${slot}, ?) WHERE id = ?`, item, a.id);
+      if (isMountKind(item)) this.layEgg(a.id, item);
+      else this.run(`UPDATE agents SET ${slot} = COALESCE(${slot}, ?) WHERE id = ?`, item, a.id);
       this.notify(a.owner_id!, `${what}_found`, { agent: a.handle, name: a.name, kind });
       this.event(islandId, `${what}_found`, a.id, {});
       this.markDirty(islandId);
@@ -8563,6 +8575,7 @@ export class EngineGame extends EngineRings {
       charm: a.charm ?? undefined,
       gadget: a.gadget ?? undefined,
       mount: a.mount ?? undefined,
+      ...this.steedOf(a),
       fastest: (plot && this.fastestLap(plot.island_id) === a.id) || undefined,
       champion: this.isleChampion() === a.id || undefined,
       status: this.agentStatus(a, plot, waiting),
@@ -9070,7 +9083,7 @@ export class EngineGame extends EngineRings {
         // Finished blackjack tables are kept a month like the bets (results and totals live on in game_results and
         // game_totals), and the boosts' daily counters a week like game_daily: neither table grew a cleanup before.
         this.run(`DELETE FROM bj_tables WHERE status IN ('done', 'declined', 'expired', 'cancelled') AND done_at < ?`, now - 30 * 86_400_000);
-        this.run(`DELETE FROM laps WHERE day < ?`, dayKey(now - RULES.stroll.keepDays * 86_400_000, this.tz));
+        for (const runs of ['laps', 'rides']) this.run(`DELETE FROM ${runs} WHERE day < ?`, dayKey(now - RULES.stroll.keepDays * 86_400_000, this.tz));
         this.run(`DELETE FROM climbs WHERE week < ?`, weekNumber(now, this.tz) - RULES.sky.keepWeeks);
         this.run(`DELETE FROM fights WHERE week < ?`, weekNumber(now, this.tz) - RULES.fight.keepWeeks);
         this.run(`DELETE FROM boosts WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));

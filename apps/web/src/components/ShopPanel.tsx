@@ -16,6 +16,7 @@ interface ShopItem {
   slot: string;
   price: number;
   minLevel: number;
+  egg?: boolean;
   remaining: number | null;
   supply?: number | null;
   drop?: string | null;
@@ -301,7 +302,9 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
                 <span key={line} style={{ fontSize: 12 }}><GameIcon name="glow" /> {line}</span>
               ))}
               {<button className="btn small shop-preview-button" onClick={() => setPreview(it.id)}>{WEARABLE.includes(it.slot) && <GameIcon name="preview" />} {WEARABLE.includes(it.slot) ? t.fitting.open : t.life.preview}</button>}
-              {it.owned && WEARABLE.includes(it.slot) ? (
+              {it.egg ? (
+                <span className="faint" style={{ fontSize: 12 }}>🥚 {s.blocked.still_egg}</span>
+              ) : it.owned && WEARABLE.includes(it.slot) ? (
                 <button className="btn small" onClick={() => act('/session/wear', { slot: it.slot, item: worn ? null : it.id }, worn ? s.removed : s.worn)}>
                   {worn ? s.takeOff : s.wear}
                 </button>

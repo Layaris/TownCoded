@@ -349,6 +349,8 @@ export interface PurchaseResult {
   spot?: number | null;
   serial?: number | null;
   wearing?: boolean;
+  /** Mounts come as an egg: tasks before it hatches. */
+  egg?: { need: number };
 }
 
 /** Rolls a capsule rarity using the public odds. */

@@ -20,8 +20,9 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import type { AgentView, SeasonTheme, Weather, WorldSnapshot } from '@towncoded/shared';
+import { landOf, type AgentView, type SeasonTheme, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Character, penned } from './Character';
+import { hasStable } from './Stable';
 import { DistantIsland, Island, type Resident } from './Island';
 import { Atmosphere, Clouds, FestivalFx, WeatherFx, Yokai, nightAmount } from './Atmosphere';
 import { previewHour, previewWeatherKind, skyHour, type TimeMode } from '../viewerSky';
@@ -78,7 +79,7 @@ const PANORAMA_TARGET = new THREE.Vector3(0, -3.5, 0);
 const FRONT_LOT = new THREE.Vector3(5.6, 0, 10.2);
 
 /** Feed events that throw a party: over the spirit's home, or in the island centre for shared wins. */
-const PARTY_AT_HOME = new Set(['rank_up', 'home', 'legendary_catch', 'golden_catch', 'golden_harvest', 'best_home', 'familiar_legend', 'amulet_found', 'feather_found', 'cloud_found']);
+const PARTY_AT_HOME = new Set(['rank_up', 'home', 'legendary_catch', 'golden_catch', 'golden_harvest', 'best_home', 'familiar_legend', 'amulet_found', 'feather_found', 'cloud_found', 'mount_hatched', 'koi_found']);
 const PARTY_AT_CENTER = new Set(['work_done', 'raid_defeated', 'island_event']);
 const PARTY_BADGES = new Set(['fish_album', 'crop_album', 'daily_regular', 'clan_war_win', 'weekly_champion']);
 const PARTY_MS = 14_000;
@@ -341,10 +342,11 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
       const pen = penned(a).map((k) => ({ model: k.model, minutes: k.minutes ?? 0 }));
       const trades = ['code', 'writing', 'research', 'design', 'data', 'ops', 'other'];
       const shop = previewShops ? { trade: trades[m.size % trades.length]!, level: (m.size % 5) + 1 } : a.workshop;
-      if (!cur) m.set(a.ownerTag, { name: a.name, handle: a.handle, working: a.status === 'working', atHome: home, familiars: a.ais?.length ?? 0, pen, workshop: shop });
+      if (!cur) m.set(a.ownerTag, { name: a.name, handle: a.handle, working: a.status === 'working', atHome: home, familiars: a.ais?.length ?? 0, pen, workshop: shop, stable: { handle: a.handle, steed: a.steed, egg: a.egg, clan: a.clan } });
       else {
         if (a.status === 'working') cur.working = true;
         if (home) cur.atHome = true;
+        if (!hasStable(cur.stable)) cur.stable = { handle: a.handle, steed: a.steed, egg: a.egg, clan: a.clan };
         cur.familiars = (cur.familiars ?? 0) + (a.ais?.length ?? 0);
         cur.pen = [...(cur.pen ?? []), ...pen];
       }
@@ -378,6 +380,7 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
   const houseView = detailedGraphics && full && framing?.view === 'houses';
   const spiritFocus = selected ? shown.find((p) => p.agent.handle === selected)?.target ?? null : landmarkFocus;
   const others = world.islands.filter((i) => i.id !== world.island.id);
+  const shoreOf = useMemo(() => landOf(world.island.id, world.island.rings ?? 0), [world.island.id, world.island.rings]);
   const homeSpirits = useMemo(() => new Map<string, THREE.Group>(), []);
   const waitingCount = world.agents.filter((a) => a.status === 'waiting').length;
 
@@ -485,7 +488,7 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
         radius={mapPlot ? 2.39 : 1.38} night={night} />}
       {full && <FightFx />}
       {full && <PlaygroundFx rings={world.island.rings ?? 0} toss={tossOf(season, snowy)} snowy={snowy} night={night} />}
-      {full && <Prints night={night} snowy={snowy} themes={world.island.ringThemes} />}
+      {full && <Prints night={night} snowy={snowy} land={shoreOf} themes={world.island.ringThemes} />}
       {full && <SkyCourse island={world.island.id} walking={!!walk} snowy={snowy} night={night} lite={lightweight} />}
       {full && <TogetherFx plots={world.plots} />}
       {skyView ? <SkyRig view={skyView} world={world} lightweight={lightweight} /> : walk ? <WalkRig world={world} walk={walk} /> : watch ? <WatchRig world={world} handles={watch} /> : <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} houseSlot={houseSlot} tallHouse={tallHouse}

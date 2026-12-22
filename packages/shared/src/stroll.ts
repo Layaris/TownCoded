@@ -42,10 +42,10 @@ export function strollGear(worn: { shoes?: string | null; charm?: string | null;
   const of = (id?: string | null) => (id ? RULES.stroll.gear[id] : undefined) ?? {};
   const gadget = of(worn.gadget);
   return {
-    // On the cloud the feet do not touch the ground: its speed counts, not the shoes.
+    // On the cloud or in the saddle the feet do not touch the ground: that speed counts, not the shoes.
     speed: 1 + (of(riding ? worn.mount : worn.shoes).speed ?? 0),
     // The height of a jump grows with the square of the take-off.
-    jump: Math.sqrt(1 + (of(worn.charm).jump ?? 0)),
+    jump: Math.sqrt(1 + (of(worn.charm).jump ?? 0) + (riding ? RULES.mounts.skill[worn.mount ?? '']?.leap ?? 0 : 0)),
     air: riding ? 0 : Math.sqrt(gadget.air ?? 0),
     glide: riding ? 0 : gadget.glide ?? 0,
   };
@@ -100,14 +100,14 @@ export function lapCourse(day: string, island: number): Gate[] {
 }
 
 /** A run is accepted only if it lasts what it says, never moves faster than a spirit and crosses every gate in order. */
-export function validLap(gates: Gate[], ms: unknown, trace: unknown): trace is number[] {
+export function validLap(gates: Gate[], ms: unknown, trace: unknown, pace = 1): trace is number[] {
   const r = RULES.stroll;
   if (typeof ms !== 'number' || !Number.isInteger(ms) || ms < r.minMs || ms > r.maxMs) return false;
   if (!Array.isArray(trace) || trace.length % 2 || Math.abs(trace.length / 2 - ms / r.sampleMs) > 3) return false;
   if (!trace.every((n) => typeof n === 'number' && Number.isInteger(n) && Math.abs(n) <= 500)) return false;
   // Tenths of a tile between two samples, with room for a slow frame. Falling off puts the spirit back on the last
   // gate: that jump is allowed, because it can only bring it back to a place already crossed.
-  const reach = ((r.speed * r.sampleMs) / 1000) * 10 * 2;
+  const reach = ((r.speed * pace * r.sampleMs) / 1000) * 10 * 2;
   let next = 0;
   for (let i = 0; i < trace.length; i += 2) {
     const x = trace[i]!, z = trace[i + 1]!;
@@ -115,7 +115,7 @@ export function validLap(gates: Gate[], ms: unknown, trace: unknown): trace is n
       const back = gates[next - 1];
       if (!back || Math.hypot(x - back.x * 10, z - back.z * 10) > reach) return false;
     }
-    while (next < gates.length && Math.hypot(x - gates[next]!.x * 10, z - gates[next]!.z * 10) <= (r.gateReach + r.speed * r.sampleMs / 1000) * 10) next++;
+    while (next < gates.length && Math.hypot(x - gates[next]!.x * 10, z - gates[next]!.z * 10) <= (r.gateReach + r.speed * pace * r.sampleMs / 1000) * 10) next++;
   }
   return next === gates.length;
 }
