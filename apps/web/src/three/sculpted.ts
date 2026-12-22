@@ -20,10 +20,20 @@ const loader = enableMeshopt(new GLTFLoader());
 const CELL = 0.03;
 const AGAIN_MS = [2000, 6000, 20000];
 
+/**
+ * Nothing to see, but with every attribute there already: three writes the shader the first time a mesh is drawn, and for a
+ * geometry without normals it writes one with flat faces, which stays when the model arrives.
+ */
+function waiting() {
+  const g = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'color']) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(9), 3));
+  return g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(3), 1));
+}
+
 export function sculpted(file: string): Sculpted {
   let model = made.get(file);
   if (!model) {
-    made.set(file, model = { near: new THREE.BufferGeometry(), far: new THREE.BufferGeometry() });
+    made.set(file, model = { near: waiting(), far: waiting() });
     // Tests in Node have no files to ask for.
     if (typeof document !== 'undefined') load(file, model, 0);
   }

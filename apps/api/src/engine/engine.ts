@@ -203,6 +203,7 @@ export class Engine extends EngineGuide {
     this.mergedLeftoversFix();
     this.gameTotalsBackfill();
     this.bjLongerInvites();
+    this.returnStakes();
   }
 
   /**

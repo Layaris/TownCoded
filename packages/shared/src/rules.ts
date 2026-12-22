@@ -88,7 +88,7 @@ export const RULES = {
     newsMs: 86_400_000,
   },
   /**
-   * Duels between two walking spirits (no Ki, no gear: everyone fights with the same numbers). Times in milliseconds,
+   * Duels between two walking spirits (no gear: everyone fights with the same numbers). Times in milliseconds,
    * distances in tiles, `push` and `lift` in tiles a second. Falling off the island loses the round at once.
    */
   fight: {
@@ -178,6 +178,18 @@ export const RULES = {
     airMs: 1150, fallen: -1.3,
     /** Duels between the same two players that count for the ranking, per day; how many weeks are kept. */
     countedPerDay: 3, keepWeeks: 6, board: 10,
+    /**
+     * Ki the two can put on a duel, the same for both: the winner takes back their own and the other's less `games.houseCut`;
+     * a draw or a duel that never began gives everything back. Same locks and daily cap as the shrine games. `pair`: at most
+     * this much a day between the same two players, so that losing on purpose is no way to hand over Ki. `steps`: the sums offered.
+     */
+    stake: { pair: 300, steps: [20, 50, 100, 200, 300] },
+    /**
+     * Who watches can bet on one of the two, once, until the first round starts; with somebody to bet, the choice of the class
+     * lasts `openMs`. Whoever guessed shares the Ki of who did not (less `games.houseCut`), in proportion; with nobody on the
+     * other side everything goes back. At most the last of `steps` on a duel, inside the daily cap of the games.
+     */
+    crowd: { openMs: 15_000, steps: [10, 20, 50, 100] },
     /** Experience of a counted duel (whoever leaves takes none), and what each level needs. A level brings a style. */
     growth: { win: 30, lose: 15, levels: [0, 40, 160, 400, 800] },
     /**

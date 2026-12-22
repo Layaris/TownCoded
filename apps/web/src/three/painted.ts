@@ -3,7 +3,7 @@ import { PropertyBinding } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GRAIN_FRAGMENT, GRAIN_VERTEX, matter, wantMatter } from './matter';
 import { pairDetail } from './FarDetail';
-import { IS_LEAF, SOLID, leafAtlas, wearLeaves } from './leafAtlas';
+import { IS_LEAF, SOLID, cutOut, wearLeaves } from './leafAtlas';
 import { applyRoofSnow } from './RoofSnow';
 import { townLight } from './townLight';
 
@@ -174,17 +174,8 @@ export interface PaintLook {
 
 /** The material that reads the painted vertices. */
 export function makePaint({ side = THREE.FrontSide, shine, dusk, accent, snow, grain, leafy, cloud = .3, dye }: PaintLook = {}): Std {
-  const material = new THREE.MeshStandardMaterial({ side: leafy ? THREE.DoubleSide : side, roughness: 1, metalness: 0 });
-  if (leafy) {
-    material.alphaMap = leafAtlas();
-    material.alphaTest = .42;
-    material.alphaToCoverage = true;
-    // The edge of a leaf covers a part of the pixel: what is behind it must stay solid, or the page shines through.
-    material.blending = THREE.CustomBlending;
-    material.blendSrc = THREE.OneFactor;
-    material.blendDst = THREE.ZeroFactor;
-    material.blendSrcAlpha = material.blendDstAlpha = THREE.OneFactor;
-  }
+  const material = new THREE.MeshStandardMaterial({ side, roughness: 1, metalness: 0 });
+  if (leafy) cutOut(material);
   if (snow) applyRoofSnow(material);
   if (grain) wantMatter();
   const before = snow ? material.onBeforeCompile : null;

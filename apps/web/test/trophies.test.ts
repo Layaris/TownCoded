@@ -10,7 +10,9 @@ const file = (url: string) => new URL(`../public${url}`, import.meta.url);
 test('every decoration of the game has its sculpted model', () => {
   const decor = ITEMS.filter((i) => i.slot === 'decor');
   assert.ok(decor.length > 40);
-  for (const item of decor) for (const season of ['sakura', 'yuki']) {
+  // The lantern of the pagoda is read from the models of the pagoda itself (`trophyModel`).
+  assert.ok(existsSync(file('/assets/towncoded-3d-v1/abissi/decor.glb')));
+  for (const item of decor.filter((i) => !i.seals)) for (const season of ['sakura', 'yuki']) {
     const url = replacementFor(`decor:${item.id}:${season}`);
     assert.ok(url && existsSync(file(url)), item.id);
   }

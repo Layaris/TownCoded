@@ -25,7 +25,8 @@ function village(id: number, population: number, season: SeasonTheme) {
   const random = seeded('horizon:' + id);
   const greenery = canopy[season], snowy = season === 'yuki';
   const groundRadius = 4.8 + 1.1 * random() + Math.min(1.1, population * .055);
-  const rock = makeLand('horizon-rock:' + id, groundRadius, 3.6 + 1.9 * random(), season, 1);
+  const rock = makeLand('horizon-rock:' + id, groundRadius, 3.6 + 1.9 * random(), season);
+  rock.deleteAttribute('uv');
   const trims = roofColors[id % roofColors.length]!;
   const builds: Painted[] = [], windows: Painted[] = [];
   function box(x: number, y: number, z: number, width: number, height: number, depth: number, color: string, yaw = 0, parts = builds) {

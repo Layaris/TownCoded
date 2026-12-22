@@ -131,11 +131,11 @@ const flowMaterial = () =>
       void main() {
         // Long streaks running along the way, thin at both ends.
         float run = fract(vUv.x * mix(5.0, 1.0, step(19.0, vLane)) - t * mix(0.55, 0.9, step(19.0, vLane)) + vLane * 0.37);
-        float streak = smoothstep(0.0, 0.5, run) * (1.0 - smoothstep(0.82, 1.0, run));
+        float streak = pow(smoothstep(0.0, 0.72, run), 1.6) * (1.0 - smoothstep(0.80, 1.0, run));
         float side = 1.0 - abs(vUv.y * 2.0 - 1.0);
         float ends = smoothstep(0.0, 0.04, vUv.x) * (1.0 - smoothstep(0.94, 1.0, vUv.x));
         // It never stands like a wall between the camera and who walks.
-        float k = streak * smoothstep(0.0, 0.7, side) * ends * a * mix(0.12, 1.0, smoothstep(3.5, 12.0, vFar));
+        float k = streak * pow(side, 1.7) * (0.7 + 0.3 * sin(vUv.x * 61.0 + vLane * 2.1)) * ends * a * mix(0.10, 0.62, smoothstep(4.0, 14.0, vFar));
         gl_FragColor = vec4(mix(vec3(0.62, 0.93, 1.0), vec3(1.0), streak * side), k);
         #include <colorspace_fragment>
       }`,

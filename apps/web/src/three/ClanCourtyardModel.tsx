@@ -24,7 +24,7 @@ export function ClanCourtyardModel({
   onPick?: () => void;
 }) {
   const category = piece === 'trophy' ? 'decorazioni' : 'ambiente';
-  const { scene } = useLoader(GLTFLoader, `${graphicsAssets}/${category}/clan_${piece}-v2.glb`, enableMeshopt);
+  const { scene } = useLoader(GLTFLoader, `${graphicsAssets}/${category}/clan_${piece}-v${piece === 'court' ? 3 : 2}.glb`, enableMeshopt);
   const materialSet = useMemo(() => {
     const root = scene.clone(true),
       owned: THREE.Material[] = [];

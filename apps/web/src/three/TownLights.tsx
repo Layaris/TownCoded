@@ -62,6 +62,7 @@ export function TownLights({ world, night, hour, weather, working }: {
     return {
       dusk: THREE.MathUtils.smoothstep(night, .12, .8) * 2.6,
       clouds: (1 - night) * (1 - light.cover) * .34,
+      zenith: light.zenith, horizon: light.horizon, below: light.below,
       rim: light.high.clone().lerp(light.key, .35).multiplyScalar(.42 + night * .1),
     };
   }, [hour, kind, night]);
@@ -81,6 +82,9 @@ export function TownLights({ world, night, hour, weather, working }: {
       town.townDrift.value.copy(drift);
       town.townClouds.value = look.clouds;
       town.townRim.value.copy(look.rim);
+      town.townZenith.value.copy(look.zenith);
+      town.townHorizon.value.copy(look.horizon);
+      town.townBelow.value.copy(look.below).multiplyScalar(.42);
     };
     scene.onAfterRender = () => { town.townOn.value = 0; };
     return () => { scene.onBeforeRender = before; scene.onAfterRender = after; };

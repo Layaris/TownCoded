@@ -12,7 +12,6 @@
 .fight-hp i { background:#fff3dc; transition:width .55s ease-in .28s; }
 .fight-half[data-side=right] :is(.fight-hp,.fight-ki) :is(i,em) { left:auto; right:0; }
 .fight-ki { position:relative; width:74%; height:8px; margin-top:4px; overflow:hidden; background:#0c2339c9; border:1px solid #fff0cb99; border-radius:4px; }
-.fight-half[data-side=right] .fight-ki { margin-left:26%; }
 .fight-ki i { position:absolute; inset:0 auto 0 0; background:var(--ki); transition:width .2s; }
 .fight-ki[data-full=true] { box-shadow:0 0 10px var(--ki); }
 .fight-ki[data-full=true] i { animation:fight-full .7s ease-in-out infinite alternate; }
@@ -23,6 +22,8 @@
 .fight-bars[data-small=true] .fight-hp { height:11px; }
 .fight-bars[data-small=true] .fight-clock { min-width:42px; font-size:18px; }
 .fight-bars[data-small=true] .fight-half b { font-size:13px; }
+
+.fight-clock small { display:block; margin-top:1px; color:#ffdb93; font-size:13px; line-height:1.2; white-space:nowrap; }
 
 .fight-watch .fight-bars { position:fixed; z-index:30; top:auto; bottom:max(86px,calc(env(safe-area-inset-bottom) + 78px)); padding:10px 14px; background:#102f3fe8; border:1px solid #ffda9975; border-radius:16px; box-shadow:0 8px 24px #121b3050; }
 .fight-watch[data-walk=true] .fight-bars { position:fixed; bottom:auto; top:calc(max(12px,env(safe-area-inset-top)) + 54px); }
@@ -73,9 +74,9 @@
 /* With a mouse and a keyboard there is nothing to press on the screen. */
 @media not all and (any-pointer:coarse) { .walk-hud[data-fight=true] :is(.fight-button,.walk-slide) { display:none; } }
 
-.fight-near { position:absolute; left:50%; bottom:calc(max(34px,env(safe-area-inset-bottom)) + 58px); transform:translateX(-50%); white-space:nowrap; }
+.fight-near { position:absolute; display:flex; flex-wrap:wrap; justify-content:center; gap:8px; width:max-content; max-width:94vw; left:50%; bottom:calc(max(34px,env(safe-area-inset-bottom)) + 58px); transform:translateX(-50%); white-space:nowrap; }
 .fight-near kbd { margin-left:9px; padding:1px 7px; border:1px solid #17354180; border-radius:6px; font:inherit; font-size:12px; }
-.walk-hud .fight-sent { display:flex; align-items:center; gap:12px; padding:8px 8px 8px 16px; pointer-events:auto; }
+.walk-hud .fight-sent { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px 12px; padding:8px 12px; pointer-events:auto; } .walk-hud .fight-sent button { flex:none; width:auto; min-width:0; padding-inline:18px; }
 .walk-card h3 { margin:14px 0 6px; font-size:15px; text-align:left; }
 .walk-hud .fight-panel { width:min(92%,390px); max-height:78dvh; }
 .fight-panel h2 { font-size:25px; }
@@ -84,6 +85,22 @@
 .fight-panel .fight-here li { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:5px 0; }
 .fight-panel .fight-here span { width:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .fight-panel ol b small { font-weight:500; opacity:.8; }
+.walk-hud .fight-stake { display:grid; grid-template-columns:1.4fr repeat(5,1fr); gap:6px; }
+.walk-hud .fight-stake button { min-height:44px; padding:4px 2px; font-size:14px; line-height:1.1; border-radius:12px; box-shadow:none; }
+.walk-hud .fight-stake button[aria-pressed=true] { color:#173541; background:#ffdb93; }
+.walk-hud .fight-stake button:disabled { opacity:.45; }
+.fight-panel .fight-stake-how { margin:8px 0 0; } .fight-stake-how small { display:block; opacity:.8; }
+.fight-card .fight-won-ki { margin:8px 0 12px; color:#ffdb93; font:400 30px/1.2 var(--shout); } .fight-card .fight-won-ki[data-lost=true] { color:#ffb09b; }
+.fight-bets { position:fixed; z-index:45; top:max(74px,calc(env(safe-area-inset-top) + 66px)); left:50%; width:min(380px,calc(100vw - 24px)); padding:14px 16px; color:#fff6d8; text-align:center; background:var(--plate); border:1px solid #ffda9975; border-radius:20px; box-shadow:0 12px 40px #0c233980; transform:translateX(-50%); animation:fight-call .5s cubic-bezier(.2,1.5,.4,1) both; }
+.fight-bets > b { display:block; padding-inline:30px; font-size:17px; } .fight-bets p { margin:4px 0 10px; font-size:14px; line-height:1.4; }
+.fight-bets button { color:#fff6d8; background:#102f3f; border:1px solid #ffda9975; font:inherit; font-weight:750; cursor:pointer; } .fight-bets button:disabled { cursor:default; }
+.fight-bets .fight-stake { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:8px; } .fight-bets .fight-stake button { min-height:44px; border-radius:12px; } .fight-bets .fight-stake button:disabled { opacity:.45; }
+.fight-bets button[aria-pressed=true] { color:#173541; background:#ffdb93; }
+.fight-sides { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .fight-sides button { display:grid; align-content:start; gap:2px; min-height:76px; padding:10px 6px; border-radius:14px; } .fight-sides button b { overflow:hidden; font-size:16px; text-overflow:ellipsis; } .fight-sides small { font-size:12px; font-weight:500; line-height:1.3; }
+.fight-sides button:disabled:not([aria-pressed=true]) { opacity:.6; }
+.fight-bets .fight-bets-close { position:absolute; top:4px; right:4px; width:44px; height:44px; padding:0; background:none; border:0; }
+.fight-bets .fight-won-ki { margin:4px 0 0; color:#ffdb93; font:400 26px/1.2 var(--shout); } .fight-bets .fight-won-ki[data-lost=true] { color:#ffb09b; }
+.fight-mine { grid-column:1/-1; margin:0; font-size:13px; text-align:center; color:#ffdb93; text-shadow:0 1px 3px #0c2339; }
 .fight-growth { display:grid; grid-template-columns:auto 1fr; gap:3px 12px; align-items:center; text-align:left; }
 .fight-growth > span { height:9px; overflow:hidden; background:#ffffff24; border-radius:9px; }
 .fight-growth i { display:block; height:100%; background:linear-gradient(90deg,#ffb347,#ffe3a1); border-radius:9px; transition:width .6s; }
@@ -162,7 +179,7 @@
 }
 @media (any-pointer:fine) and (max-width:1380px) { .fight-legend { left:calc(max(250px,min(330px,34vw)) + 30px); right:16px; transform:none; width:auto; max-width:660px; } }
 @media (prefers-reduced-motion:reduce) {
-  .fight-shout, .fight-cut p, .fight-number, .fight-call, .fight-special, .fight-ki i { animation:none; }
+  .fight-shout, .fight-cut p, .fight-number, .fight-call, .fight-bets, .fight-special, .fight-ki i { animation:none; }
   .fight-cut { animation:none; background:none; }
 }
 

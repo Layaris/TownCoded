@@ -726,6 +726,7 @@ export class EngineGame extends EngineRings {
    */
   protected movePending(fromId: number, intoId: number, ownerId: number): void {
     this.run(`UPDATE bets SET agent_id = ? WHERE agent_id = ? AND payout IS NULL`, intoId, fromId);
+    this.run(`UPDATE fight_stakes SET agent_id = ? WHERE agent_id = ? AND payout IS NULL`, intoId, fromId);
     for (const d of this.all<DuelRow>(`SELECT * FROM duels WHERE status = 'open' AND (from_agent = ? OR to_agent = ?)`, fromId, fromId)) {
       const other = d.from_agent === fromId ? d.to_agent : d.from_agent;
       const otherOwner = this.get<{ owner_id: number | null }>(`SELECT owner_id FROM agents WHERE id = ?`, other)?.owner_id;
@@ -4742,6 +4743,11 @@ export class EngineGame extends EngineRings {
     this.transfer('game_cut', `agent:${a.id}`, plot ? `island:${plot.island_id}` : 'burn', stake - net, game);
     this.transfer('bet', `agent:${a.id}`, pooled ? `pot:${game}` : 'burn', net, game);
     return net;
+  }
+
+  /** What a spirit has staked today in all the games. */
+  protected stakedToday(agentId: number): number {
+    return Number(this.get<{ staked: number }>(`SELECT staked FROM game_daily WHERE agent_id = ? AND day = ?`, agentId, dayKey(this.now(), this.tz))?.staked ?? 0);
   }
 
   /** Every safety rule for a stake (economy open, locks, minimum, daily and AI caps); counts it in today's total. */

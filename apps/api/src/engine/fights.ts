@@ -1,7 +1,17 @@
-import { PRACTICE_LEVELS, RULES, fightLevel, practiceLevel, styleLevel, styleOf, type FightBoard, type FightGrowth, type FightRow, type FighterInfo, type PracticeLevel, type PracticeView } from '@towncoded/shared';
+import { PRACTICE_LEVELS, RULES, fightLevel, practiceLevel, styleLevel, styleOf, type FightBoard, type FightGrowth, type FightPurse, type FightRow, type FighterInfo, type PracticeLevel, type PracticeView, type Side } from '@towncoded/shared';
 import { EngineStroll } from './stroll.js';
 import { GameError, type AgentRow } from './types.js';
 import { dayKey, nextDayStart, weekNumber, weekStartAfter } from './util.js';
+
+/** What a human gets when a duel with Ki on it is over. */
+export interface FightKi {
+  ownerId: number;
+  stake: number;
+  payout: number;
+  /** Their own Ki, given back. */
+  back: boolean;
+  crowd: boolean;
+}
 
 export interface Contender extends FighterInfo {
   ownerId: number;
@@ -59,6 +69,136 @@ export abstract class EngineFights extends EngineStroll {
     });
   }
 
+  // Ki on a duel. The machine of the duel knows only a number (`pool`); who put what is kept here, so it is safe if the world stops.
+  protected abstract countStake(a: AgentRow, stake: number, byAi: boolean): void;
+  protected abstract stakedToday(agentId: number): number;
+  protected abstract gameLock(a: AgentRow): { reason: string; unlocksAt: number | null; tasksLeft: number } | null;
+  protected abstract gameNet(stake: number): number;
+  protected abstract tallyGame(agentId: number, stake: number, won: number): void;
+  protected abstract activeId(id: number): number;
+  protected abstract plotOf(ownerId: number | null): { island_id: number } | undefined;
+
+  /** What two spirits have already put on duels against each other today. */
+  private pairToday(a: number, b: number): number {
+    return this.get<{ ki: number }>(
+      `SELECT COALESCE(SUM(x.stake), 0) AS ki FROM fight_stakes x JOIN fight_stakes y ON y.pool = x.pool
+        WHERE x.crowd = 0 AND y.crowd = 0 AND x.agent_id = ? AND y.agent_id = ? AND x.day = ?`,
+      a, b, dayKey(this.now(), this.tz),
+    )!.ki;
+  }
+  private payStake(ownerId: number, stake: number, pool: number, side: Side, crowd: boolean): AgentRow {
+    const a = this.mainSpirit(ownerId);
+    if (!a) throw new GameError(404, 'not_found', 'No spirit.');
+    this.countStake(a, stake, false);
+    if (Number(a.balance) < stake) throw new GameError(402, 'insufficient_ki', 'Not enough Ki.');
+    this.transfer('fight_stake', `agent:${a.id}`, 'pot:fight', stake, crowd ? 'duel bet' : 'duel');
+    this.run(`INSERT INTO fight_stakes (pool, agent_id, side, crowd, stake, day, at) VALUES (?, ?, ?, ?, ?, ?, ?)`, pool, a.id, side, crowd ? 1 : 0, stake, dayKey(this.now(), this.tz), this.now());
+    this.liveQueue.add(ownerId);
+    return a;
+  }
+  /**
+   * Both put the same sum: all or nothing. `dry` only looks whether it could be done, for a challenge on its way out. What the
+   * other one lacks is said without saying how much they have.
+   */
+  stakeFight(from: number, to: number, stake: number, dry = false): number {
+    const undo = new Error('dry');
+    let pool = 0;
+    try {
+      this.tx(() => {
+        pool = Number(this.meta('seq_fight_pool') ?? 0) + 1;
+        this.setMeta('seq_fight_pool', String(pool));
+        // Whoever is asking hears what they lack; of the other one only that it cannot be done.
+        const pay = (o: number, side: Side, other: boolean) => {
+          try {
+            return this.payStake(o, stake, pool, side, false);
+          } catch (e) {
+            throw other && e instanceof GameError && e.status !== 503 ? new GameError(409, 'rival_ki', 'That player cannot put up that stake right now.') : e;
+          }
+        };
+        const a = pay(from, 0, !dry), b = pay(to, 1, dry);
+        if (this.pairToday(a.id, b.id) > RULES.fight.stake.pair) throw new GameError(409, 'fight_pair_cap', `At most ${RULES.fight.stake.pair} Ki a day between the same two players.`);
+        if (dry) throw undo;
+      });
+    } catch (e) {
+      if (e !== undo) throw e;
+    }
+    return pool;
+  }
+  /** A number for the Ki on a duel that has none of its own fighters'. */
+  newPool(): number {
+    return this.tx(() => {
+      const pool = Number(this.meta('seq_fight_pool') ?? 0) + 1;
+      this.setMeta('seq_fight_pool', String(pool));
+      return pool;
+    });
+  }
+  /** Who watches bets on one side, once. */
+  betFight(ownerId: number, pool: number, side: Side, stake: number): void {
+    if (stake > RULES.fight.crowd.steps.at(-1)!) throw new GameError(400, 'bet_max', `At most ${RULES.fight.crowd.steps.at(-1)} Ki on a duel.`);
+    this.tx(() => {
+      const a = this.payStake(ownerId, stake, pool, side, true);
+      if (this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM fight_stakes WHERE pool = ? AND agent_id = ?`, pool, a.id)!.n > 1) throw new GameError(409, 'already_bet', 'You have already bet on this duel.');
+    });
+  }
+  /** Old enough for the games: somebody who could bet. */
+  mayStake(ownerId: number): boolean {
+    const a = this.mainSpirit(ownerId);
+    return !!a && !this.gameLock(a);
+  }
+  /** The duel is over: pays every Ki on it, once. Without a winner everybody gets their own back. */
+  settleFight(pool: number, winner: Side | null): FightKi[] {
+    return this.tx(() => {
+      const rows = this.all<{ id: number; agent_id: number; side: Side; crowd: number; stake: number; day: string }>(`SELECT * FROM fight_stakes WHERE pool = ? AND payout IS NULL ORDER BY id`, pool);
+      const told: FightKi[] = [];
+      for (const crowd of [0, 1]) {
+        const all = rows.filter((r) => r.crowd === crowd);
+        const won = all.filter((r) => r.side === winner), lost = all.filter((r) => r.side !== winner);
+        const back = winner == null || !won.length || !lost.length;
+        const on = won.reduce((t, r) => t + r.stake, 0);
+        let prize = 0;
+        if (!back)
+          for (const r of lost) {
+            const net = this.gameNet(r.stake);
+            const plot = this.plotOf(this.ownerOf(r.agent_id));
+            this.transfer('game_cut', 'pot:fight', plot ? `island:${plot.island_id}` : 'burn', r.stake - net, 'duel');
+            prize += net;
+          }
+        let left = prize;
+        for (const r of all) {
+          const share = back || r.side !== winner ? 0 : Math.floor((prize * r.stake) / on);
+          left -= share;
+          const payout = back || r.side === winner ? r.stake + share : 0;
+          const to = this.activeId(r.agent_id);
+          if (payout > 0) this.transfer(back ? 'fight_refund' : 'game_win', 'pot:fight', `agent:${to}`, payout, crowd ? 'duel bet' : 'duel');
+          if (back) {
+            this.run(`UPDATE game_daily SET staked = MAX(0, staked - ?) WHERE agent_id = ? AND day = ?`, r.stake, to, r.day);
+            this.run(`DELETE FROM fight_stakes WHERE id = ?`, r.id);
+          } else {
+            this.run(`UPDATE fight_stakes SET payout = ? WHERE id = ?`, payout, r.id);
+            this.tallyGame(r.agent_id, r.stake, payout);
+          }
+          const ownerId = this.ownerOf(to);
+          if (ownerId == null) continue;
+          this.liveQueue.add(ownerId);
+          told.push({ ownerId, stake: r.stake, payout, back, crowd: !!crowd });
+        }
+        // Crumbs of a division that did not come out even.
+        if (!back && left > 0) this.transfer('game_cut', 'pot:fight', 'burn', left, 'duel');
+      }
+      // Only the limit of today between two players looks back at these.
+      this.run(`DELETE FROM fight_stakes WHERE payout IS NOT NULL AND day != ?`, dayKey(this.now(), this.tz));
+      return told;
+    });
+  }
+  private ownerOf(agentId: number): number | null {
+    return this.get<{ owner_id: number | null }>(`SELECT owner_id FROM agents WHERE id = ?`, agentId)?.owner_id ?? null;
+  }
+  /** The world has just started: no duel is going on, so whatever was on one goes back. */
+  protected returnStakes(): void {
+    for (const { pool } of this.all<{ pool: number }>(`SELECT DISTINCT pool FROM fight_stakes WHERE payout IS NULL`))
+      for (const k of this.settleFight(pool, null)) this.notifyGame(k.ownerId, 'fight_back', { ki: k.stake });
+  }
+
   practiceView(ownerId: number): PracticeView {
     const now = this.now();
     const r = this.get<{ day: string; level: string; won: number; best: string | null }>(`SELECT day, level, won, best FROM practice WHERE owner_id = ?`, ownerId);
@@ -93,6 +233,12 @@ export abstract class EngineFights extends EngineStroll {
     return !!this.get(`SELECT 1 FROM practice WHERE owner_id = ?`, ownerId);
   }
 
+  /** What this spirit could put on a duel now. */
+  purse(a: AgentRow): FightPurse {
+    const lock = this.gameLock(a);
+    return { ki: Number(a.balance), left: Math.max(0, RULES.games.dailyCap - this.stakedToday(a.id)), ...(lock ? { lock: { tasks: lock.tasksLeft, at: lock.unlocksAt } } : {}) };
+  }
+
   fightBoard(agent: AgentRow): Omit<FightBoard, 'here'> {
     const now = this.now();
     const rows = this.all<{ id: number; handle: string; name: string; wins: number; losses: number }>(
@@ -104,7 +250,7 @@ export abstract class EngineFights extends EngineStroll {
     );
     const row = ({ handle, name, wins, losses }: FightRow): FightRow => ({ handle, name, wins, losses });
     const mine = rows.find((r) => r.id === agent.id);
-    return { board: rows.slice(0, RULES.fight.board).map(row), me: mine ? row(mine) : null, mine: this.growthOf(agent.owner_id!), practice: this.practiceView(agent.owner_id!), endsAt: weekStartAfter(now, 1, this.tz) };
+    return { board: rows.slice(0, RULES.fight.board).map(row), me: mine ? row(mine) : null, mine: this.growthOf(agent.owner_id!), practice: this.practiceView(agent.owner_id!), purse: this.purse(this.mainSpirit(agent.owner_id!) ?? agent), endsAt: weekStartAfter(now, 1, this.tz) };
   }
 
   protected everFought(agentId: number): boolean {

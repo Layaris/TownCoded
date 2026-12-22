@@ -247,15 +247,32 @@ export function flower(m, r, { x = 0, y = 0, z = 0, color = C.cream, heart = C.g
 }
 /** The stone lantern with its six-sided roof, `h` high. */
 export function toro(m, h, { mat = 'lamp', moss = 0.7, color = C.stone } = {}) {
-  const k = h / 0.6, six = (profile) => lathe(profile.map(([r, y]) => [r * k, y * k]), 6, { hard: 0.3 }), put = (g, c = color) => m.put(g, c, { paint: mossy(moss), vary: 0.08 });
-  put(six([[0, 0], [0.15, 0], [0.155, 0.03], [0.125, 0.055], [0.10, 0.075], [0, 0.075]]));
-  put(lathe([[0.062, 0.07], [0.056, 0.12], [0.050, 0.155], [0.064, 0.165], [0.064, 0.185], [0.050, 0.195], [0.056, 0.26], [0.062, 0.29]].map(([r, y]) => [r * k, y * k]), 10));
-  put(six([[0, 0.28], [0.07, 0.28], [0.125, 0.315], [0.128, 0.345], [0, 0.345]]));
-  m.put(six([[0, 0.345], [0.070, 0.345], [0.070, 0.435], [0, 0.435]]), '#ffd9a0', { mat, dirt: 0, ao: 0.3 });
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; put(box(0.022 * k, 0.092 * k, 0.022 * k).rotateY(a).translate(Math.sin(a) * 0.082 * k, 0.344 * k, Math.cos(a) * 0.082 * k)); }
-  put(six([[0, 0.43], [0.17, 0.425], [0.178, 0.443], [0.115, 0.475], [0.06, 0.515], [0.035, 0.528], [0, 0.528]]), color);
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; put(tube([[Math.sin(a) * 0.12 * k, 0.473 * k, Math.cos(a) * 0.12 * k], [Math.sin(a) * 0.172 * k, 0.445 * k, Math.cos(a) * 0.172 * k], [Math.sin(a) * 0.196 * k, 0.462 * k, Math.cos(a) * 0.196 * k]], 0.012 * k, { n: 4, sides: 5 })); }
-  put(lathe([[0.03, 0.52], [0.042, 0.535], [0.030, 0.55], [0.040, 0.565], [0.030, 0.59], [0, 0.62]].map(([r, y]) => [r * k, y * k]), 10));
+  // Six sides with worn corners: the wave of a hexagon, softened.
+  const q = m.afar ? 0.5 : 1, k = h / 0.6, turn = TAU / 6, hexa = (soft) => (a) => lerp(Math.cos(turn / 2) / Math.cos((((a + turn / 2) % turn) + turn) % turn - turn / 2), 1, soft) * 1.02;
+  const scale = (profile) => profile.map(([r, y]) => [r * k, y * k]), put = (g, c = color, more) => m.put(g, c, { paint: mossy(moss), vary: 0.08, ...more });
+  const six = (profile, soft = 0.12, hard = 0.42) => lathe(scale(profile), m.afar ? 6 : 18, { hard, wave: m.afar ? undefined : hexa(soft) });
+  put(six([[0, 0], [0.150, 0], [0.158, 0.008], [0.158, 0.032], [0.150, 0.041], [0.122, 0.044], [0, 0.044]]));
+  // Petals of a lotus fold down over the foot, and up under the lamp.
+  const petals = (y, r, up) => { if (m.afar) return; for (let i = 0; i < 6; i++) { const a = (i + 0.5) * turn; put(ball(0.040 * k, [1.15, 0.42, 0.80], 7).rotateX(up * 0.5).translate(0, 0, r * k).rotateY(a).translate(0, y * k, 0)); } };
+  put(lathe(scale([[0.122, 0.04], [0.112, 0.062], [0.080, 0.078], [0.062, 0.082]]), 14 * q, { hard: 0 })); petals(0.056, 0.092, 1);
+  put(lathe(scale([[0.066, 0.076], [0.054, 0.092], [0.049, 0.130], [0.047, 0.160], [0.060, 0.167], [0.065, 0.177], [0.060, 0.187], [0.047, 0.193], [0.049, 0.235], [0.056, 0.268], [0.070, 0.284]]), 12 * q, { hard: 0.7 }));
+  put(lathe(scale([[0.066, 0.280], [0.088, 0.290], [0.112, 0.310]]), 14 * q, { hard: 0 })); petals(0.302, 0.084, -1);
+  put(six([[0, 0.306], [0.118, 0.308], [0.134, 0.316], [0.134, 0.338], [0.126, 0.345], [0, 0.345]]));
+  m.put(six([[0, 0.345], [0.068, 0.345], [0.068, 0.435], [0, 0.435]], 0, 0.3), '#ffd9a0', { mat, dirt: 0, ao: 0.3 });
+  for (let i = 0; i < 6; i++) {
+    const a = i * turn, b = a + turn / 2;
+    put(box(0.020 * k, 0.094 * k, 0.020 * k, 0.004 * k).rotateY(a).translate(Math.sin(a) * 0.080 * k, 0.343 * k, Math.cos(a) * 0.080 * k));
+    if (m.afar) continue;
+    // A cross of stone in each window.
+    for (const [w, t, y] of [[0.007, 0.084, 0.346], [0.060, 0.007, 0.385]]) put(box(w * k, t * k, 0.008 * k, 0.001).translate(0, y * k, 0.066 * k).rotateY(b));
+  }
+  // The roof: it falls steep, then opens and turns up at the corners, where the ridges end in a curl.
+  const roof = lathe(scale([[0, 0.430], [0.110, 0.428], [0.176, 0.424], [0.184, 0.432], [0.184, 0.446], [0.172, 0.452], [0.138, 0.462], [0.104, 0.479], [0.074, 0.501], [0.052, 0.522], [0.040, 0.532], [0, 0.534]]), m.afar ? 6 : 24, { hard: 0.5, wave: m.afar ? undefined : hexa(0.04) });
+  const p = roof.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z) / k, c = Math.max(0, Math.cos(Math.atan2(x, z) * 6)); p.setY(i, p.getY(i) + 0.022 * k * c * c * smoothstep(r, 0.10, 0.19)); }
+  put(roof);
+  for (let i = 0; i < 6; i++) { const a = i * turn, at = (r, y) => [Math.sin(a) * r * k, y * k, Math.cos(a) * r * k]; put(tube([at(0.050, 0.528), at(0.102, 0.490), at(0.162, 0.472), at(0.192, 0.480), at(0.197, 0.498), at(0.183, 0.503)], (t) => (0.0085 + 0.005 * t) * k, { n: 7 * q | 0, sides: m.afar ? 3 : 5 })); }
+  put(lathe(scale([[0.034, 0.526], [0.047, 0.537], [0.044, 0.547], [0.030, 0.553], [0.041, 0.566], [0.040, 0.580], [0.026, 0.600], [0.009, 0.616], [0, 0.624]]), 12 * q, { hard: 0.6 }));
 }
 /** Cloth hung from a line, open in strips, facing +z: the top edge is on y = 0. */
 export function noren(m, w, h, { strips = 4, color = '#b8433a', sign, wave = 0.018 } = {}) {

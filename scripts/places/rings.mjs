@@ -31,7 +31,7 @@ const wet = (from, to) => (p, _n, c) => c.multiplyScalar(lerp(0.5, 1, smoothstep
  * Leaves in one mesh, each folded along its rib: { from, to, wide, fold, sag, up } with colours at the foot and at the tip.
  * Their light comes mostly from above, so a crown reads as one soft mass.
  */
-function leaves(m, list, foot, tip, { mat, glow = 0, vary = 0.16, flat = m.afar } = {}) {
+function leaves(m, list, foot, tip, { mat, glow = 0, vary = 0.16, flat = m.afar, oval = false } = {}) {
   const at = [], normal = [], paint = [], index = [], d = V(), side = V(), a = V(), b = V(), low = rgb(foot), high = rgb(tip), light = [];
   for (const { from, to, wide, fold = 0.22, sag = 0.06, tone = 0 } of list) {
     a.set(...from); b.set(...to); d.copy(b).sub(a);
@@ -52,6 +52,11 @@ function leaves(m, list, foot, tip, { mat, glow = 0, vary = 0.16, flat = m.afar 
     if (flat) {
       put(0, 0, 0); put(0.4, 1, sag * long); put(1, 0, 0); put(0.4, -1, sag * long);
       index.push(e, e + 1, e + 2, e, e + 2, e + 3);
+    } else if (oval) {
+      // Broad and round as a camellia's: the widest place before the middle, a short point.
+      put(0, 0, 0); put(0.5, 0, sag * long); put(1, 0, 0);
+      for (const s of [1, -1]) { put(0.2, s * 0.78, sag * long * 0.6 + wide * fold * 0.7); put(0.5, s, sag * long + wide * fold); put(0.82, s * 0.56, sag * long * 0.6 + wide * fold * 0.5); }
+      index.push(e, e + 3, e + 1, e + 3, e + 4, e + 1, e + 4, e + 5, e + 1, e + 5, e + 2, e + 1, e, e + 1, e + 6, e + 6, e + 1, e + 7, e + 7, e + 1, e + 8, e + 8, e + 1, e + 2);
     } else {
       put(0, 0, 0); put(0.38, 1, sag * long + wide * fold); put(0.42, 0, sag * long); put(0.38, -1, sag * long + wide * fold); put(1, 0, 0);
       index.push(e, e + 1, e + 2, e, e + 2, e + 3, e + 1, e + 4, e + 2, e + 2, e + 4, e + 3);
@@ -587,7 +592,7 @@ const pieces = {
       if (m.afar) {
         const g = new THREE.IcosahedronGeometry(r * k, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * 1.17, p.getY(i) * 0.46, p.getZ(i) * 1.02);
         m.put(crease(g, 3).translate(X, Y, Z), '#4f9560', { mat: 'sway-6', dirt: 0, paint: rise('#2c6a50', '#93c974', Y - r * 0.4, Y + r * 0.5) });
-      } else foliage(m, [X, Y, Z], r * k, { squash: [1.16, 0.42, 1], tufts: Math.round(330 * r), color: '#3f8a5e', tip: '#b4dd84', long: 0.23, sharp: 0.062, mat: 'green' });
+      } else foliage(m, [X, Y, Z], r * k, { squash: [1.16, 0.42, 1], tufts: Math.round(720 * r), color: '#3f8a5e', tip: '#b4dd84', long: 0.17, sharp: 0.036, mat: 'green' });
     }
     if (!m.afar) for (let i = 0; i < 4; i++) { const a = lay() * TAU, x = Math.cos(a) * 0.35, z = Math.sin(a) * 0.35 + 0.1; m.put(lathe([[0, 0], [0.03, 0.01], [0.042, 0.035], [0.03, 0.065], [0, 0.085]], 9, { hard: 0.3, wave: (b, y) => 1 + 0.16 * Math.sin(b * 5 + y * 160) }).rotateZ(1.2).translate(x, 0.035, z), '#7a5236'); }
     stone(m, -0.34, 0.16, 0.24, '#bfb29c', { paint: mossy(0.6, '#8fa35a') }); stone(m, -0.14, 0.32, 0.11, '#a99f92', { paint: mossy(0.6, '#8fa35a') });

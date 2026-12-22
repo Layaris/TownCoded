@@ -41,7 +41,7 @@ describe('models sculpted by scripts/places', () => {
     };
     for (const trade of Object.keys(TRADES)) expect(contents(`botteghe/${trade}-v2`), trade).toEqual(expect.arrayContaining(['workshop-roof', 'from-afar']));
     expect(contents('botteghe/code-v2')).toContain('workshop-ember');
-    for (const piece of ['hall', 'court']) expect(contents(`ambiente/clan_${piece}-v2`), piece).toContain('andon');
+    for (const piece of ['hall', 'court']) expect(contents(`ambiente/clan_${piece}-v${piece === 'court' ? 3 : 2}`), piece).toContain('andon');
     expect(contents('ambiente/clan_pond-v2')).toContain('pond-surface');
     expect(contents('ambiente/clan_bell-v2')).toContain('clan-color');
   });
@@ -50,7 +50,7 @@ describe('models sculpted by scripts/places', () => {
     // Two pieces of each kind that stands often: the same footprint, so the walk does not change.
     const pieces = { grove: 5, 'grove-b': 5, basin: 0, stoneLamp: 0, firs: 3, 'firs-b': 3, crystals: 0, igloo: 1, snowman: 0, snowLamp: 0, cone: 2, columns: 0, maple: 0, hotSpring: 0, brazier: 0, palms: 0, 'palms-b': 0, lagoon: 0, boat: 0, tidePool: 0, seaPine: 0, seaRocks: 0, floatLamp: 0 };
     for (const [piece, tall] of Object.entries(pieces)) {
-      const bytes = readFileSync(new URL(`../public/assets/towncoded-3d-v1/anelli/${piece}.glb`, import.meta.url));
+      const bytes = readFileSync(new URL(`../public/assets/towncoded-3d-v1/anelli/${piece}${['stoneLamp', 'seaPine'].includes(piece) ? '-v2' : ''}.glb`, import.meta.url));
       const json = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12))) as { materials: { name: string }[]; meshes: { name: string; primitives: { indices: number; attributes: { POSITION: number } }[] }[]; nodes: { scale: number[] }[]; accessors: { count: number; max?: number[] }[] };
       for (const { name } of json.materials) expect(name, piece).toMatch(/^(still|sway-[\d.]+)$/);
       const [near, far] = json.meshes.map((mesh) => mesh.primitives.reduce((sum, p) => sum + json.accessors[p.indices]!.count / 3, 0));

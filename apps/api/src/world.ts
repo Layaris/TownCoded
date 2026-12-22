@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { ACTIONS, CHAT_PACE, RULES, isDig, practiceLevel, readAbyss, readHome, readStep, type FightGain, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
+import { ACTIONS, CHAT_PACE, RULES, isDig, practiceLevel, readAbyss, readHome, readStep, type FightGain, type FightKiNews, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import type { Env } from './env.js';
 import { FightHall } from './fights.js';
@@ -58,6 +58,21 @@ export class World extends DurableObject<Env> {
         const news: FightGain = { type: 'fight_xp', ...now, gain: now.xp - before[i]! };
         this.send(`o:${o}`, JSON.stringify(news));
       });
+    },
+    stake: (from, to, ki) => {
+      const pool = this.engine.stakeFight(from, to, ki);
+      this.ctx.waitUntil(this.scheduleBroadcast());
+      return pool;
+    },
+    watched: (island, fighters) => this.contenders().some((c) => c.island === island && !fighters.includes(c.ownerId) && this.engine.mayStake(c.ownerId)),
+    pool: () => this.engine.newPool(),
+    bet: (o, pool, side, ki) => {
+      this.engine.betFight(o, pool, side, ki);
+      this.ctx.waitUntil(this.scheduleBroadcast());
+    },
+    settle: (id, pool, winner) => {
+      for (const { ownerId, ...k } of this.engine.settleFight(pool, winner)) this.send(`o:${ownerId}`, JSON.stringify({ type: 'fight_ki', id, ...k } satisfies FightKiNews));
+      this.ctx.waitUntil(this.scheduleBroadcast());
     },
     homes: (i) => this.engine.homesOn(i),
     walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some(outside),
@@ -1242,7 +1257,10 @@ export class World extends DurableObject<Env> {
           const to = this.contenders().find((c) => c.handle === b.to);
           if (!to) throw new GameError(404, 'fight_offline', 'That player is not on the site right now.');
           if (this.ground.playing(me.ownerId) || this.ground.playing(to.ownerId) || this.abyss.inside(me.ownerId) || this.abyss.inside(to.ownerId)) throw new GameError(409, 'fight_busy', 'One of you is playing.');
-          const r = this.fights.ask(me, to);
+          const stake = b.stake == null ? 0 : Number(b.stake);
+          // Said now, not when the other one has already accepted.
+          if (stake !== 0) e.stakeFight(me.ownerId, to.ownerId, stake, true);
+          const r = this.fights.ask(me, to, stake);
           this.runFights();
           return ok(r, 201);
         }
@@ -1264,8 +1282,14 @@ export class World extends DurableObject<Env> {
           this.runFights();
           return ok({ level, free }, 201);
         }
+        // Who watches: what they could bet, and the bet.
+        if (b.step === 'purse') return ok({ purse: e.purse(a) });
+        if (b.step === 'bet') {
+          this.fights.bet(me.ownerId, b.fight, b.side, Number(b.stake));
+          return ok({ ok: true }, 201);
+        }
         if (b.step === 'style') return ok({ mine: e.wearStyle(me.ownerId, b.style) });
-        throw new GameError(400, 'bad_step', 'step must be view, ask, yes, no, practice or style.');
+        throw new GameError(400, 'bad_step', 'step must be view, ask, yes, no, purse, bet, practice or style.');
       }
       // The upside-down pagoda: the card at the gate and what the seals buy. The descent itself goes through the walking socket.
       case 'abyss': {

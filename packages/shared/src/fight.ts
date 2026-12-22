@@ -34,6 +34,10 @@ export interface FightView {
   picked: [boolean, boolean];
   spots: [[number, number], [number, number]];
   end: { winner: Side | null; how: RoundEnd } | null;
+  /** Ki each of the two has put on it. */
+  stake?: number;
+  /** Ki of who watches, on one and on the other. Bets are open during `wait` and `pick`. */
+  crowd?: [number, number];
 }
 
 export type FightMessage = { type: 'fight'; f: FightView; e?: FightEvent };
@@ -76,6 +80,8 @@ export class Fight {
   readonly who: [Fighter, Fighter];
   private readonly combat: Combat;
   private readonly land: (x: number, z: number) => boolean;
+  /** Somebody is watching and may bet: the choice of the class lasts this long, even if both have chosen. */
+  openMs = 0;
   private spots: FightView['spots'] = [[0, 0], [0, 0]];
 
   constructor(
@@ -135,7 +141,7 @@ export class Fight {
     if (this.phase === 'wait' && this.who.every((x) => x.here)) {
       if (!this.whisper) return this.ready(now);
       this.phase = 'pick';
-      this.until = now + RULES.fight.pickMs;
+      this.until = now + Math.max(RULES.fight.pickMs, this.openMs);
       this.say(now);
       this.chosen(now);
     } else this.say(now);
@@ -154,7 +160,7 @@ export class Fight {
     }
   }
   private chosen(now: number) {
-    if (this.phase === 'pick' && this.who.every((p) => p.own)) this.ready(now);
+    if (this.phase === 'pick' && this.who.every((p) => p.own) && (!this.openMs || now >= this.until)) this.ready(now);
   }
   /** Its socket closed: it has a few seconds to come back. */
   away(side: Side, now: number) {
@@ -174,7 +180,7 @@ export class Fight {
     this.combat.clear();
     this.who.forEach((p, i) => {
       const [x, z] = this.spots[i]!;
-      Object.assign(p, { x, z, y: 0, ...rested(), off: null, seen: now });
+      Object.assign(p, { x, z, y: 0, ...rested(), off: null, seen: now, heard: now });
     });
     this.say(now);
   }
@@ -217,10 +223,11 @@ export class Fight {
   tick(now: number): void {
     const f = RULES.fight;
     if (this.phase === 'over') return;
+    // Who is choosing a class stands still: only a closed page counts there.
     if (this.phase !== 'wait' && !(this.phase === 'pause' && now >= this.until))
       for (const s of [0, 1] as const) {
         const p = this.who[s];
-        if ((!p.here && now - p.gone > f.graceMs) || (p.here && now - p.heard > f.silenceMs + f.graceMs)) return this.leave(s, now);
+        if ((!p.here && now - p.gone > f.graceMs) || (p.here && this.phase !== 'pick' && now - p.heard > f.silenceMs + f.graceMs)) return this.leave(s, now);
       }
     if (this.phase === 'go') {
       for (const s of [0, 1] as const) {
@@ -238,6 +245,7 @@ export class Fight {
     } else if (this.phase === 'pick') {
       // Out of time: chance chooses.
       for (const s of [0, 1] as const) if (!this.who[s].own) this.pick(s, FIGHT_CLASSES[Math.floor(this.random() * FIGHT_CLASSES.length)]!, now);
+      this.chosen(now);
     } else if (this.phase === 'ready') {
       this.phase = 'go';
       this.until = now + f.roundMs;
@@ -310,6 +318,7 @@ export interface FightBoard {
   me: FightRow | null;
   /** This player's experience and style. */
   mine: FightGrowth;
+  purse: FightPurse;
   /** When this week's ranking closes. */
   endsAt: number;
   /** Players of the same island with the site open. */
@@ -322,4 +331,36 @@ export interface FightAsk {
   to: { handle: string; name: string };
   island: number;
   left: number;
+  /** Ki each of the two puts on it. */
+  stake?: number;
+}
+/** What the winner takes when each of the two has put `ki`: their own and the other's, less the cut of the shrine games. */
+export const fightPrize = (ki: number) => 2 * ki - Math.ceil(ki * RULES.games.houseCut);
+/** What a bet of `mine` would bring back, with `on` Ki in all on the same side and `against` on the other: it changes with the next bets. */
+export const crowdPrize = (mine: number, on: number, against: number) => mine + Math.floor(((against - Math.ceil(against * RULES.games.houseCut)) * mine) / Math.max(on, 1));
+/** To every page of who has bet on a duel. */
+export interface FightBetNews {
+  type: 'fight_bet';
+  id: number;
+  side: Side;
+  stake: number;
+}
+/** To the page of who had Ki on a duel, when it is over. */
+export interface FightKiNews {
+  type: 'fight_ki';
+  id: number;
+  stake: number;
+  /** What came back: nothing when lost. */
+  payout: number;
+  /** Their own Ki, given back: nobody won. */
+  back: boolean;
+  crowd: boolean;
+}
+/** What a player could put on a duel now. */
+export interface FightPurse {
+  ki: number;
+  /** Before the daily cap of the games. */
+  left: number;
+  /** Too new for the games: tasks still to do, and when the days are enough. */
+  lock?: { tasks: number; at: number | null };
 }

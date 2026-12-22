@@ -15,7 +15,9 @@ import { walkers } from './walkers';
  * the camera; each one jumps from one side to the other when it is left behind, so there is always grass where one looks.
  * From far away the same tufts spread over the whole island, wider and taller.
  */
-const BLADES = 4;
+const BLADES = 6;
+/** How many of them have a joint. */
+const BENT = 3;
 const NEAR_CELL = .2;
 const PUSHERS = 4;
 
@@ -31,9 +33,9 @@ function tuft(): THREE.BufferGeometry {
   const position: number[] = [], bend: number[] = [], index: number[] = [], far: number[] = [];
   for (let i = 0; i < BLADES; i++) {
     const turn = (i / BLADES) * Math.PI * 2 + random();
-    const x = Math.cos(turn) * .045 * (1 + random()), z = Math.sin(turn) * .045 * (1 + random());
-    const face = turn + Math.PI / 2 + (random() - .5), wide = .017 + random() * .008, tall = .62 + random() * .38;
-    const out = .14 + random() * .16;
+    const x = Math.cos(turn) * .05 * (.4 + random() * 1.5), z = Math.sin(turn) * .05 * (.4 + random() * 1.5);
+    const face = turn + Math.PI / 2 + (random() - .5), wide = .0095 + random() * .006, tall = .55 + random() * .45;
+    const out = .12 + random() * .22;
     const cx = Math.cos(face) * wide, cz = Math.sin(face) * wide;
     const k = position.length / 3;
     const at = (h: number, lean: number, w: number) => {
@@ -41,8 +43,8 @@ function tuft(): THREE.BufferGeometry {
       bend.push(h);
     };
     at(0, 0, 1); at(0, 0, -1); at(.55, out * .32, .78); at(.55, out * .32, -.78); at(1, out, 0);
-    // Half of the blades bend, the others are one triangle; from far away three triangles are a tuft.
-    if (i % 2) index.push(k, k + 1, k + 4); else index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4);
+    // Some of the blades bend, the others are one triangle; from far away three triangles are a tuft.
+    if (i >= BENT) index.push(k, k + 1, k + 4); else index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4);
     if (i < 3) far.push(k, k + 1, k + 4);
   }
   const geometry = new THREE.BufferGeometry();
@@ -54,7 +56,7 @@ function tuft(): THREE.BufferGeometry {
 }
 
 /** Corners of the full tuft; the ones for the distance come after. */
-const FULL = (BLADES / 2) * 12;
+const FULL = BENT * 9 + (BLADES - BENT) * 3;
 const looking = new THREE.Vector3();
 
 export function Grass({ seed, season, plots, works, rings, themes, paint, lite, still }: {
@@ -119,8 +121,8 @@ export function Grass({ seed, season, plots, works, rings, themes, paint, lite, 
         float shoal = length(at) > ${(ISLAND_R + .8).toFixed(1)} ? -.06 : 0.;
         vec3 transformed = vec3(at.x, shoal, at.y) + blade;
         vec3 soil = grassRoot * texture2D(grassPaint, vec2(.5 + at.x / ${LAWN_SPAN.toFixed(1)}, .5 - at.y / ${LAWN_SPAN.toFixed(1)})).rgb * lawnTint(at);
-        vec3 top = mix(grassTip, grassDry, smoothstep(.70, 1., spot.w) * .8) * mix(vec3(1.), soil / max(grassRoot, vec3(.05)), .5);
-        vGrass = mix(soil * .92, top, smoothstep(.12, 1., bend) * .85);
+        vec3 top = mix(grassTip, grassDry, smoothstep(.78, 1., spot.w) * .6) * mix(vec3(1.), soil / max(grassRoot, vec3(.05)), .5);
+        vGrass = mix(soil * .62, top, smoothstep(.0, 1., bend) * .80);
       `);
       shader.fragmentShader = 'varying vec3 vGrass;\n' + shader.fragmentShader
         .replace('#include <color_fragment>', 'diffuseColor.rgb = vGrass;')

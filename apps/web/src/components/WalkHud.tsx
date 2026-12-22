@@ -451,7 +451,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     return () => window.removeEventListener('tc-abyss-no', no);
   }, [t]);
   const surrender = async () => {
-    if (await askConfirm(t.fight.giveUpAsk)) press('leave');
+    const ki = myFight()?.f.stake;
+    if (await askConfirm(ki ? t.fight.giveUpKi(ki) : t.fight.giveUpAsk)) press('leave');
     root.current?.focus({ preventScroll: true });
   };
   const free = phase === 'free' && !pit && !coursing && !dueling && !gaming && !touring && !indoors && sky.phase === 'idle';
@@ -796,7 +797,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         setPanel(null);
         root.current?.focus({ preventScroll: true });
       }} />}
-      <FightHud help={hint} onHelp={setHint} onAgain={(to) => void challenge.ask(to)} />
+      <FightHud help={hint} onHelp={setHint} onAgain={(to, stake) => void challenge.ask(to, stake)} />
       {phase === 'free' && !pit && !coursing && !dueling && !touring && !panel && !indoors && sky.phase === 'idle' && <IsleHud handle={handle} steering={steering} onAgain={(kind) => void startGame(kind)} onError={setIsleNote} />}
       {onTop && game && <FightHands ki={game.g.ki[game.me] ?? 0} aura={game.g.who[game.me]!.aura} help={hint} />}
       {isleNote && <p className="walk-hint" role="alert">{isleNote}</p>}
@@ -808,9 +809,9 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         setPanel(null);
         root.current?.focus({ preventScroll: true });
       }} />}
-      {free && panel === 'duel' && !challenge.sent && <FightPanel handle={handle} onAsk={(to) => {
+      {free && panel === 'duel' && !challenge.sent && <FightPanel handle={handle} onAsk={(to, stake) => {
         setPanel(null);
-        void challenge.ask(to);
+        void challenge.ask(to, stake);
       }} onStart={() => setPanel(null)} onClose={() => {
         setPanel(null);
         root.current?.focus({ preventScroll: true });
@@ -819,9 +820,14 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         setPanel(null);
         root.current?.focus({ preventScroll: true });
       }} />}
-      {free && challenge.sent && <p className="walk-hint fight-sent" role="status">{t.fight.sent(challenge.sent.name)} <button onClick={challenge.cancel}>{t.fight.cancel}</button></p>}
+      {free && challenge.sent && <p className="walk-hint fight-sent" role="status">{t.fight.sent(challenge.sent.name)}{challenge.sent.stake > 0 && ` (${t.fight.stake.ki(challenge.sent.stake)})`} <button onClick={challenge.cancel}>{t.fight.cancel}</button></p>}
       {free && !challenge.sent && challenge.note && <p className="walk-hint" role="status">{challenge.note}</p>}
-      {rival && <button className="fight-near" onClick={() => void challenge.ask(rival.handle)}><i className="walk-ico">⚔️</i> {t.fight.ask(rival.name)}<kbd>R</kbd></button>}
+      {rival && (
+        <div className="fight-near">
+          <button onClick={() => void challenge.ask(rival.handle)}><i className="walk-ico">⚔️</i> {t.fight.ask(rival.name)}<kbd>R</kbd></button>
+          <button onClick={() => setPanel('duel')}>{t.fight.stake.add}</button>
+        </div>
+      )}
       {phase === 'free' && error && <p className="walk-hint" role="alert">{error}</p>}
       {phase === 'free' && !error && tip && !door && !combat && <p className="walk-hint" role="status">{canFill() && 'keyboard' in navigator ? w.ctrlFull : w.ctrl}</p>}
       {flyTip && !door && !hint && !panel && !pit && <p className="walk-hint" role="status">{w.flyHint}</p>}
