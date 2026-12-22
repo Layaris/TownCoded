@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useThree } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
 import * as THREE from 'three';
@@ -9,6 +9,7 @@ import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import { CourtyardLighting } from './CourtyardLighting';
 import { ClanCourtyardModel, PondSchool, BathSteam } from './ClanCourtyardModel';
+import { mistTexture } from './voxel';
 
 type Focus = 'bell' | 'court' | 'hall' | ClanBuilding | 'trophy';
 type V3 = [number, number, number];
@@ -102,10 +103,31 @@ function ViewCamera({ focus }: { focus: Focus }) {
     />
   );
 }
-const shadowV = `varying vec2 p; void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
-const shadowF = `varying vec2 p;void main(){vec2 q=abs(p)-vec2(4.49,2.51);float d=max(length(max(q,0.)) + min(max(q.x,q.y),0.)-.74,0.);gl_FragColor=vec4(.13,.17,.16,.28*exp(-d*d*7.));
-#include <colorspace_fragment>
-}`;
+/** The courtyard of a clan floats like every island: clouds pass under it and lick its stones. */
+const CLOUDS = Array.from({ length: 26 }, (_, i) => {
+  const a = i * 2.399963, r = .62 + .42 * ((i * 7) % 26) / 26;
+  return { x: Math.cos(a) * 6.6 * r, z: Math.sin(a) * 4.6 * r, y: -1.15 - ((i * 5) % 7) * .1, size: 3.1 + ((i * 11) % 9) * .28, turn: i * 1.3 };
+});
+function SeaOfClouds({ night, still }: { night: boolean; still: boolean }) {
+  const group = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (still) return;
+    group.current?.children.forEach((c, i) => {
+      const { x, turn } = CLOUDS[i]!;
+      c.position.x = x + .35 * Math.sin(clock.elapsedTime * .09 + turn);
+      (c as THREE.Sprite).material.rotation = turn + .12 * Math.sin(clock.elapsedTime * .05 + turn);
+    });
+  });
+  return (
+    <group ref={group}>
+      {CLOUDS.map(({ x, y, z, size, turn }, i) => (
+        <sprite key={i} position={[x, y, z]} scale={[size, size * .72, 1]} raycast={() => {}}>
+          <spriteMaterial map={mistTexture()} color={night ? '#8ea2c8' : '#ffffff'} transparent opacity={night ? .5 : .85} rotation={turn} depthWrite={false} toneMapped={false} />
+        </sprite>
+      ))}
+    </group>
+  );
+}
 type HallData = Pick<ClanDetail, 'tag' | 'color' | 'emblem' | 'buildings' | 'ribbons' | 'print'>;
 
 export function ClanCourtyard({ clan, visible }: { clan: HallData; visible: boolean }) {
@@ -155,7 +177,7 @@ export function ClanCourtyard({ clan, visible }: { clan: HallData; visible: bool
           height: 'clamp(245px,40vw,460px)',
           borderRadius: 12,
           overflow: 'hidden',
-          background: night ? '#31444b' : '#e4e5d9',
+          background: night ? 'linear-gradient(#141d38, #2b3d5e 55%, #6b7da0)' : 'linear-gradient(#5fa9ea, #8cc7f2 60%, #bfe2f7)',
         }}
         aria-label={labels[focus]}
       >
@@ -166,13 +188,9 @@ export function ClanCourtyard({ clan, visible }: { clan: HallData; visible: bool
           frameloop={visible && !reduced ? 'always' : 'demand'}
           camera={{ near: 0.1, far: 80, position: [8, 10, 18] }}
         >
-          <color attach="background" args={[night ? '#31444b' : '#e4e5d9']} />
           <CourtyardLighting night={night} />
           {night && <pointLight position={[-1.8, 1.28, -0.1]} color="#ffb66a" intensity={5.5} distance={4.5} />}
-          <mesh rotation-x={-Math.PI / 2} position={[-0.17, -0.31, -0.12]} raycast={() => {}}>
-            <planeGeometry args={[14, 10]} />
-            <shaderMaterial vertexShader={shadowV} fragmentShader={shadowF} transparent depthWrite={false} />
-          </mesh>
+          <SeaOfClouds night={night} still={reduced} />
           <Suspense fallback={null}>
             <ClanCourtyardModel piece="court" night={night} />
           </Suspense>

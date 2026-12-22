@@ -1860,11 +1860,11 @@ body:has(.world-page) .daily-fab {
   height: clamp(155px, 42vw, 248px);
   border: 1px solid #3e645e;
   border-radius: 13px;
-  background: #356577 url('/assets/towncoded-3d-v1/attivita/riva-giorno-v1.webp') center 22% / cover no-repeat;
+  background: #356577 url('/assets/towncoded-3d-v1/attivita/riva-giorno-v2.webp') center 22% / cover no-repeat;
   box-shadow: inset 0 0 0 1px #e2d6a239;
 }
 .fishing-water.fishing-diorama[data-light='night'] {
-  background-image: url('/assets/towncoded-3d-v1/attivita/riva-notte-v1.webp');
+  background-image: url('/assets/towncoded-3d-v1/attivita/riva-notte-v2.webp');
 }
 .fishing-water.fishing-diorama:disabled {
   opacity: 1;

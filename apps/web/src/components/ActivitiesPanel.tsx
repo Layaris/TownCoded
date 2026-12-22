@@ -308,7 +308,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
         </div>
         <Level icon={gardenInfo.icon} name={gardenInfo.name[lang]} level={g.level} max={GARDENS.length} next={gardenNext} unit="🧺" hint={a.gardenHint} />
         {detailedGraphics && (
-          <img className="garden-illustration" src={`${graphicsAssets}/attivita/orto-${step + 1}-v1.webp`} alt="" width={990} height={350} loading="lazy" decoding="async" />
+          <img className="garden-illustration" src={`${graphicsAssets}/attivita/orto-${step + 1}-v2.webp`} alt="" width={1400} height={495} loading="lazy" decoding="async" />
         )}
         {gardenOut && (
           <div className="result-box">

@@ -1,6 +1,6 @@
 # Festivals, fireworks, steam, paths of the rings and graveyard in triple A (fourth group of the 350 minutes graphics pass)
 
-Closed at about minute 170 of the pass (which began at 16:20 UTC).
+Closed at about minute 140 of the pass (which began at 16:20 UTC).
 
 - **Festivals** (`Festival.tsx`): the 36 glowing cubes around the square are now paper lanterns on cords between six lacquered masts, right behind the lamps of the path, so nothing new stops who walks. From 72 draw calls to 2.
 - **Fireworks** (`Fireworks.tsx`): one shader for festivals and celebrations. A shell climbs, opens as a sphere, a willow, a ring with a heart or a double sphere, changes colour, crackles and falls. One draw call per show; nothing is moved by the processor. Festivals respect "reduce motion".

@@ -70,8 +70,8 @@ export function Landing() {
           </div>
           <div className="landing-visual panel">
             <div className="landing-window" ref={previewRef} aria-hidden="true">
-              <img className="landing-poster" src="/assets/towncoded-3d-v1/brand/isola-paesaggio-v1.webp"
-                width={1000} height={760} alt="" fetchPriority="high" />
+              <img className="landing-poster" src="/assets/towncoded-3d-v1/brand/isola-paesaggio-v2.webp"
+                width={1300} height={990} alt="" fetchPriority="high" />
               {world && showPreview && (
                 <div className="landing-live-scene">
                   <GraphicAsset fallback={null}>

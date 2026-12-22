@@ -1,8 +1,6 @@
 .today-board{display:grid;grid-template-columns: minmax(220px, .85fr) minmax(0,1.6fr);border-radius:22px;overflow:hidden;background:#143e40;color:#fff8e3;box-shadow:0 8px 24px #142a3820;margin-bottom:16px}
-.today-intro{padding:24px;display:flex;flex-direction:column;justify-content:flex-end;isolation:isolate;position:relative;min-height:160px;background:radial-gradient(circle at 81% 32%,#ffdda0 0 23px,transparent 24px),linear-gradient(145deg,#143e40 8%,#437d77 65%,#dfa475)}
-.today-intro:before,.today-intro:after{content:'';position:absolute;inset:0;clip-path:polygon(0 42%,23% 27%,48% 56%,75% 34%,100% 56%,100% 100%,0 100%);background:#255554;z-index:-1}
-.today-intro:after{clip-path:polygon(0 38%,40% 54%,65% 71%,100% 48%,100% 100%,0 100%);background:#113638}
-.today-intro>span{font-size:12px;font-weight:700;letter-spacing:2px;margin-right:54px;text-shadow:0 1px 3px #102625}
+.today-intro{padding:24px;display:flex;flex-direction:column;justify-content:flex-end;position:relative;min-height:160px;background:#2b3563 center 62%/cover no-repeat}
+.today-intro>span{font-size:12px;font-weight:700;letter-spacing:2px;text-shadow:0 1px 3px #102625}
 .today-intro h2{color:inherit;font-size:30px;margin:5px 0 12px;overflow-wrap:anywhere}
 .today-flex,.today-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .today-board a,.today-intro strong{color:#ffe19b}
