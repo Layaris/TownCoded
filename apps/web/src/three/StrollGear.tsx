@@ -1,7 +1,8 @@
+import type { RefObject } from 'react';
 import * as THREE from 'three';
 
 /**
- * Shoes and feathers for walking on the island, drawn in code with a few shared shapes (sizes in tiles).
+ * What a spirit wears to walk on the island (shoes, feathers, fan, umbrella, cloud), drawn in code with a few shared shapes (sizes in tiles).
  * docs/MODELLI-DA-FARE.md asks the graphics AI for the real models.
  */
 const thin = { depth: 0.018, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.006, bevelSegments: 1, curveSegments: 10 };
@@ -67,6 +68,78 @@ export function Charm({ id, position }: { id?: string | null; position: [number,
       <mesh geometry={shapes.tip} material={look.tip} scale={[1, 1, 1.5]} />
       <mesh geometry={shapes.quill} material={ivory} />
       <mesh geometry={shapes.bead} material={gold} position={[0, -0.05, 0]} />
+    </group>
+  );
+}
+
+const paper = { canopy: new THREE.ConeGeometry(0.98, 0.34, 20, 1, true), band: new THREE.CylinderGeometry(0.62, 0.8, 0.108, 20, 1, true), tip: new THREE.ConeGeometry(0.07, 0.15, 10), pole: new THREE.CylinderGeometry(0.022, 0.022, 1.42, 8), closed: new THREE.ConeGeometry(0.095, 0.95, 12) };
+const both = (color: string, glow = 0) => Object.assign(paint(color, glow), { side: THREE.DoubleSide });
+const wagasa = { red: both('#cf3f34', 0.08), cream: both('#fbeccb', 0.1), wood: paint('#5a3426') };
+const leaf = { green: paint('#3f8f5b', 0.08), dark: paint('#2d6f4a', 0.05) };
+
+/** The fan at the hip or the umbrella on the back. The open umbrella (`open`) is shown only while gliding. */
+export function Gadget({ id, open, closed, preview }: { id?: string | null; open?: RefObject<THREE.Group | null>; closed?: RefObject<THREE.Group | null>; preview?: boolean }) {
+  if (id === 'fan_tengu')
+    return (
+      <group position={[0.46, 0.62, -0.12]} rotation={[-0.15, 0.35, -0.55]}>
+        <Fan />
+      </group>
+    );
+  if (id !== 'umbrella_paper') return null;
+  return (
+    <>
+      {!preview && (
+        <group ref={closed} position={[0.06, 0.92, -0.36]} rotation={[-0.12, 0, 0.62]}>
+          <mesh geometry={paper.closed} material={wagasa.red} castShadow />
+          <mesh geometry={paper.pole} material={wagasa.wood} position={[0, -0.12, 0]} scale={[1, 0.85, 1]} />
+        </group>
+      )}
+      <group ref={open} visible={!!preview} position={[0.36, 0, 0.06]}>
+        <Umbrella />
+      </group>
+    </>
+  );
+}
+
+export function Umbrella() {
+  return (
+    <group position={[0, 2.32, 0]}>
+      <mesh geometry={paper.canopy} material={wagasa.red} castShadow />
+      <mesh geometry={paper.band} material={wagasa.cream} position={[0, -0.072, 0]} scale={[1.012, 1, 1.012]} />
+      <mesh geometry={paper.tip} material={wagasa.wood} position={[0, 0.2, 0]} />
+      <mesh geometry={paper.pole} material={wagasa.wood} position={[0, -0.56, 0]} />
+    </group>
+  );
+}
+
+/** The tengu's fan of leaves. */
+export function Fan() {
+  return (
+    <group>
+      {[-3, -2, -1, 0, 1, 2, 3].map((i) => (
+        <mesh key={i} geometry={shapes.feather} material={i % 2 ? leaf.dark : leaf.green} position={[0, 0.02, (i % 2) * 0.012]} rotation={[0, 0, -i * 0.36]} scale={[1, 0.95 - Math.abs(i) * 0.07, 1]} castShadow />
+      ))}
+      <mesh geometry={shapes.quill} material={ivory} position={[0, -0.32, 0]} scale={[2, 0.55, 2]} />
+      <mesh geometry={shapes.bead} material={gold} scale={1.7} />
+    </group>
+  );
+}
+
+const puff = new THREE.IcosahedronGeometry(1, 2);
+const mist = { white: paint('#fff8e6', 0.22), warm: paint('#ffe0a0', 0.25) };
+const PUFFS: [number, number, number, number, 'white' | 'warm'][] = [
+  [0, 0, 0.05, 0.44, 'white'], [-0.42, -0.02, 0.12, 0.33, 'white'], [0.42, -0.02, 0.1, 0.34, 'white'], [0.05, -0.04, 0.46, 0.32, 'warm'], [-0.28, 0.01, -0.36, 0.33, 'warm'],
+  [0.3, 0, -0.38, 0.31, 'white'], [0, -0.03, -0.68, 0.25, 'white'], [0.1, 0.02, -0.98, 0.16, 'warm'], [0, 0.05, -1.2, 0.09, 'white'],
+];
+
+/** The flying cloud under the feet, with a tail behind. */
+export function Cloud({ id, group }: { id?: string | null; group?: RefObject<THREE.Group | null> }) {
+  if (id !== 'cloud_nimbus') return null;
+  return (
+    <group ref={group} name="Flying cloud">
+      {PUFFS.map(([x, y, z, r, color], i) => (
+        <mesh key={i} geometry={puff} material={mist[color]} position={[x, y, z]} scale={[r, r * 0.62, r]} castShadow />
+      ))}
     </group>
   );
 }

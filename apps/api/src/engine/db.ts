@@ -1037,6 +1037,8 @@ export const MIGRATIONS: string[][] = [
   [`ALTER TABLE workshop_commissions ADD COLUMN opened_at INTEGER NOT NULL DEFAULT 0`],
   // 59: storage places bought (steps) and the fragments of recycled capsule items ({ rarity: n }), per human.
   [`ALTER TABLE owners ADD COLUMN storage_steps INTEGER NOT NULL DEFAULT 0`, `ALTER TABLE owners ADD COLUMN fragments TEXT NOT NULL DEFAULT '{}'`],
+  // 60: what the spirit holds and what it rides while walking on the island.
+  [`ALTER TABLE agents ADD COLUMN gadget TEXT`, `ALTER TABLE agents ADD COLUMN mount TEXT`],
 ];
 
 export function migrate(storage: Storage): void {

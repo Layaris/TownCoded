@@ -1,4 +1,4 @@
-import type { StrollStep } from '@towncoded/shared';
+import { STROLL_MOVE, type StrollStep } from '@towncoded/shared';
 import { useSyncExternalStore } from 'react';
 
 /**
@@ -8,6 +8,12 @@ import { useSyncExternalStore } from 'react';
  */
 export interface Walk {
   crouch?: boolean;
+  /** Riding the flying cloud. */
+  cloud?: boolean;
+  /** Hanging from the open umbrella. */
+  glide?: boolean;
+  /** Seconds left of the twirl of the second jump. */
+  flap?: number;
   /** Seconds of slide left (any number above 0 for the spirits of others). */
   slide?: number;
   x: number;
@@ -21,6 +27,8 @@ export interface Walk {
   seen: number;
 }
 
+/** How high above the ground the flying cloud carries a spirit. */
+export const HOVER = 0.7;
 /** A walker that sends nothing for this long has gone (a closed laptop leaves its socket open). */
 export const WALK_TIMEOUT = 25_000;
 export const walkers = new Map<string, Walk>();
@@ -50,7 +58,7 @@ export function dropWalker(handle: string) {
 export function hearWalker(handle: string, at: StrollStep | null) {
   if (walkers.get(handle)?.local) return;
   if (!at) return dropWalker(handle);
-  putWalker(handle, { x: at[0] / 100, z: at[1] / 100, y: at[2] / 100, yaw: at[3] / 100, crouch: at[4] === 1, slide: at[4] === 2 ? 1 : 0, speed: 0, local: false, seen: Date.now() });
+  putWalker(handle, { x: at[0] / 100, z: at[1] / 100, y: at[2] / 100, yaw: at[3] / 100, crouch: at[4] === STROLL_MOVE.crouch, slide: at[4] === STROLL_MOVE.slide ? 1 : 0, cloud: at[4] === STROLL_MOVE.cloud, glide: at[4] === STROLL_MOVE.glide, flap: at[4] === STROLL_MOVE.flap ? 1 : 0, speed: 0, local: false, seen: Date.now() });
 }
 export function forgetWalkers(all = true) {
   for (const [handle, w] of walkers) if (!w.local && (all || Date.now() - w.seen > WALK_TIMEOUT)) walkers.delete(handle);

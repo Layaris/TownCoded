@@ -76,12 +76,30 @@ describe('shoes and charms for walking', () => {
     expect(c.agent().charm).toBe('charm_tengu');
   });
 
+  it('the flying cloud is found too, rarer than the feather', () => {
+    const c = setup({ cloud_fish: true });
+    c.rich();
+    expect(code(() => c.engine.purchase(c.agent(), 'cloud_nimbus'))).toBe('found_only');
+    c.engine.purchase(c.agent(), 'umbrella_paper');
+    c.engine.purchase(c.agent(), 'fan_tengu');
+    c.engine.fishCast(c.agent());
+    c.engine.fishReel(c.agent());
+    expect(c.engine.profile(c.handle).agent).toMatchObject({ gadget: 'fan_tengu', mount: 'cloud_nimbus' });
+    expect(c.agent().charm).toBeNull();
+    expect(c.engine.notices(c.ownerId).notices.map((n: { type: string }) => n.type)).toContain('cloud_found');
+    for (const kind of ['work', 'fish', 'garden'] as const) expect(RULES.stroll.findChance.cloud_nimbus[kind]).toBeLessThan(RULES.stroll.findChance.charm_tengu[kind]);
+  });
+
   it('every piece does something, and only its own thing', () => {
     for (const item of ITEMS.filter((i) => i.slot === 'shoes' || i.slot === 'charm')) {
       const g = RULES.stroll.gear[item.id]!;
       expect(item.slot === 'shoes' ? g.speed : g.jump).toBeGreaterThan(0);
     }
-    expect(strollGear({})).toEqual({ speed: 1, jump: 1 });
+    expect(strollGear({})).toEqual({ speed: 1, jump: 1, air: 0, glide: 0 });
+    const all = { shoes: 'geta_thunder', charm: 'charm_tengu', gadget: 'umbrella_paper', mount: 'cloud_nimbus' };
+    expect(strollGear(all).glide).toBeGreaterThan(0);
+    expect(strollGear({ gadget: 'fan_tengu' }).air).toBeGreaterThan(0.5);
+    expect(strollGear(all, true)).toMatchObject({ speed: 1.5, air: 0, glide: 0 });
     const g = strollGear({ shoes: 'geta_thunder', charm: 'charm_tengu' });
     expect(g.speed).toBeCloseTo(1.3);
     expect(g.jump ** 2).toBeCloseTo(2);

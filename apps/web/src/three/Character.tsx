@@ -8,10 +8,10 @@ import { useFrame } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { useSpeech } from './speech';
-import { Charm, Shoe } from './StrollGear';
+import { Charm, Cloud, Gadget, Shoe } from './StrollGear';
 import { footfall } from '../sfx';
 import { onPath } from './layout';
-import { hearing, walkers } from './walkers';
+import { HOVER, hearing, walkers } from './walkers';
 import { RANKS, familiarFor, familiarStage, type AgentView } from '@towncoded/shared';
 import { accessoryParts, characterArm, characterBody, characterLeg, familiarParts } from './models';
 import { V, glowMaterial, glowTexture } from './voxel';
@@ -93,11 +93,14 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     return () => { if (spirits.get(agent.handle) === root) spirits.delete(agent.handle); };
   }, [agent.handle, agent.ownerTag, agent.status, spirits, preview, inside]);
   const body = useRef<THREE.Group>(null);
+  const cloud = useRef<THREE.Group>(null);
+  const umbrella = useRef<THREE.Group>(null);
+  const furled = useRef<THREE.Group>(null);
   const legL = useRef<THREE.Group>(null);
   const legR = useRef<THREE.Group>(null);
   const armL = useRef<THREE.Group>(null);
   const armR = useRef<THREE.Group>(null);
-  const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, air: false, low: 0, lean: 0, sliding: false, nextWander: 0, phase: Math.random() * 10, init: false });
+  const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, air: false, low: 0, lean: 0, sliding: false, hover: 0, spin: 0, flapping: false, gliding: false, nextWander: 0, phase: Math.random() * 10, init: false });
 
   const look = agent.look;
   const paper = agent.level === 0;
@@ -156,9 +159,13 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       const step = air !== s.air ? (air ? 'jump' : height > -0.5 ? 'land' : null) : !air && height > -0.05 && Math.floor(s.stride / Math.PI) !== foot ? 'step' : null;
       s.air = air;
       // Crouched steps are silent.
-      if (step && !(step === 'step' && (walk.crouch || walk.slide))) footfall(step, onPath(s.pos.x, s.pos.z), walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6);
+      if (step && !(step === 'step' && (walk.crouch || walk.slide || walk.cloud))) footfall(step, onPath(s.pos.x, s.pos.z), walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6);
       if (walk.slide && !s.sliding) footfall('slide', onPath(s.pos.x, s.pos.z), walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6);
       s.sliding = !!walk.slide;
+      if ((walk.flap && !s.flapping) || (walk.glide && !s.gliding)) footfall('flap', false, walk.local ? 1 : hearing(s.pos.x, s.pos.z) * 0.6);
+      if (walk.flap && !s.flapping) s.spin = 1;
+      s.flapping = !!walk.flap;
+      s.gliding = !!walk.glide;
       g.rotation.y = lerpAngle(g.rotation.y, walk.yaw, k);
     } else s.pos.y = 0;
     tmp.subVectors(s.goal, s.pos);
@@ -188,7 +195,16 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       const yaw = Math.atan2(lookAt.x - s.pos.x, lookAt.z - s.pos.z);
       g.rotation.y = lerpAngle(g.rotation.y, yaw, Math.min(1, dt * 4));
     }
-    g.position.set(s.pos.x, height, s.pos.z);
+    const riding = !!agent.mount && (preview || !!walk?.cloud);
+    s.hover += ((riding ? 1 : 0) - s.hover) * Math.min(1, preview ? 1 : dt * 9);
+    if (cloud.current) {
+      cloud.current.visible = s.hover > 0.03;
+      cloud.current.scale.setScalar(Math.max(0.01, s.hover));
+      cloud.current.position.y = -0.26 + Math.sin(t * 2.1) * 0.03;
+    }
+    if (umbrella.current) umbrella.current.visible = !!preview || !!walk?.glide;
+    if (furled.current) furled.current.visible = !walk?.glide;
+    g.position.set(s.pos.x, height + s.hover * (preview ? 0.5 : HOVER), s.pos.z);
     walking.current = moving;
     g.visible = carrying || !!walk || !(inside && dist < 0.25);
     if (terminal.current && detailedGraphics) terminal.current.visible = !moving && !walk;
@@ -201,7 +217,9 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     s.low += ((walk?.crouch && Math.abs(walk.y) < 0.12 ? 1 : 0) - s.low) * Math.min(1, dt * 14);
     s.lean += ((walk?.slide ? 1 : 0) - s.lean) * Math.min(1, dt * 18);
     b.scale.set(1+lift*.055,1+lift*.12-s.low*.17,1+lift*.055);
-    const swing = moving ? Math.sin(s.stride) * 0.7 : 0;
+    s.spin = Math.max(0, s.spin - dt / 0.45);
+    b.rotation.y = s.spin * Math.PI * 2;
+    const swing = moving && !riding ? Math.sin(s.stride) * 0.7 : 0;
     legL.current!.rotation.x = swing;
     legR.current!.rotation.x = -swing;
     armL.current.rotation.z = carrying ? .13 : 0;
@@ -226,12 +244,18 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       armR.current.rotation.x = -1.16;
       if (parcel.current) parcel.current.position.y = .72 + bob;
     } else if (walk && Math.abs(walk.y) > 0.12) {
-      // In the air: arms up, one knee forward.
-      b.rotation.set(0, 0, 0);
+      // In the air: arms up, one knee forward; under the umbrella one arm holds it and the legs dangle.
+      b.rotation.set(0, b.rotation.y, 0);
       b.position.set(0, 0, 0);
       armL.current.rotation.x = armR.current.rotation.x = -2.5;
       legL.current.rotation.x = -0.75;
       legR.current.rotation.x = 0.45;
+      if (walk.glide) {
+        b.rotation.z = Math.sin(t * 2.4) * .07;
+        armL.current.rotation.x = -.5;
+        legL.current.rotation.x = .12 + Math.sin(t * 2.4) * .16;
+        legR.current.rotation.x = .12 - Math.sin(t * 2.4) * .16;
+      }
     } else if (sleeping && !moving && !walk) {
       b.rotation.set(-Math.PI / 2, 0, 0);
       b.position.set(0, 0.35, -0.6);
@@ -271,6 +295,13 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         b.rotation.z = Math.sin(t * 6) * 0.2;
         b.position.y = Math.abs(Math.sin(t * 6)) * 0.15;
       } else b.rotation.z = !moving && emote === 'think' ? -.105 : 0;
+      if (riding && !preview) {
+        // Riding: leaning into the wind, arms a little open.
+        b.rotation.x = moving ? .2 : .04;
+        b.rotation.z = Math.sin(t * 1.7) * .035;
+        armL.current.rotation.z = -.35;
+        armR.current.rotation.z = .35;
+      }
       if (s.lean > 0.01) {
         // Sliding feet first: leaning back, one leg stretched ahead, arms open for balance.
         b.rotation.x -= s.lean * .8;
@@ -347,8 +378,10 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
             <OfudaRig expression={pose && pose !== 'idle' ? pose : sleeping ? 'sleep' : emote} walking={walking} agent={agent} armL={armL} armR={armR} legL={legL} legR={legR} castShadow={!contactShadow} />
           </GraphicAsset>
         ) : legacyRig}
+        <Gadget id={agent.gadget} open={umbrella} closed={furled} preview={preview} />
       </group>
 
+      <Cloud id={agent.mount} group={cloud} />
       {delivery && <group name="delivery-parcel" ref={parcel} position={[0,.72,.42]}>
         <Vox model="delivery-box" parts={() => [[-2.1,-1.4,-1.4,4.2,2.8,2.8,'#af7950'],[-.45,-1.45,-1.45,.9,2.9,2.9,'#f3ce8d']]} />
       </group>}

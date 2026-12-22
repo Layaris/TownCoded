@@ -24,11 +24,11 @@ interface ShopItem {
   owned: boolean;
 }
 
-type Wearing = { outfit: string | null; head: string | null; accessory: string | null; aura?: string | null; trail?: string | null; shoes?: string | null; charm?: string | null };
-const WEARABLE = ['outfit', 'head', 'accessory', 'aura', 'trail', 'shoes', 'charm'];
+type Wearing = { outfit: string | null; head: string | null; accessory: string | null; aura?: string | null; trail?: string | null; shoes?: string | null; charm?: string | null; gadget?: string | null; mount?: string | null };
+const WEARABLE = ['outfit', 'head', 'accessory', 'aura', 'trail', 'shoes', 'charm', 'gadget', 'mount'];
 const CLOTHES = ['outfit', 'head', 'accessory'];
 const GLOW = ['aura', 'trail'];
-const STROLL = ['shoes', 'charm'];
+const STROLL = ['shoes', 'charm', 'gadget', 'mount'];
 type Tab = 'look' | 'glow' | 'stroll' | 'home' | 'limited' | 'rooms';
 interface PartRow {
   id: string;
