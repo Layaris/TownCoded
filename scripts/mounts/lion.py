@@ -940,8 +940,10 @@ def harness(c):
     body = [t for t in set(c.tags) if t in ('body', 'leg')]
     out = tuple(set(c.tags) - set(body))
     count = 0
+    # The thighs too: the plates give way when he gathers his legs, or the flanks would come through.
+    BACK = ('hips', 'spine', 'chest', 'haL', 'haR')
 
-    def put(vt, color, uv=None, bones=('hips', 'spine', 'chest')):
+    def put(vt, color, uv=None, bones=BACK):
         nonlocal count
         v, t = vt
         v = np.asarray(v, float)
@@ -987,14 +989,14 @@ def harness(c):
     # The blanket. Its lower border has points, its gold branches at sharp angles.
     edge = [(0, .80), (.22, .98), (.40, .86), (.60, 1.0), (.80, .90), (1, .74)]
     e = [tuple(p) for p in edge]
-    plate(-.52, .20, 100, edge, bones=('hips', 'spine', 'chest'), branches=[
+    plate(-.52, .20, 100, edge, bones=BACK, branches=[
         [(0, .40), (.22, .50), (.46, .38), (.70, .52), (1, .42)], [(.22, .50), (.30, .72), (.22, .98)], [(.30, .72), (.52, .66), (.60, 1.0)],
         [(.46, .38), (.52, .66)], [(.70, .52), (.76, .74), (.60, 1.0)]],
         border=[[(0, .24), *e, (1, .24)]])
     # The second, on the hindquarters.
     edge = [(0, .60), (.30, .82), (.55, .72), (.80, .92), (1, .80)]
     e = [tuple(p) for p in edge]
-    plate(-.90, -.58, 104, edge, bones=('hips',), rows=9, cols=13, branches=[
+    plate(-.90, -.58, 104, edge, bones=BACK, rows=9, cols=13, branches=[
         [(0, .34), (.34, .46), (.66, .34), (1, .44)], [(.34, .46), (.44, .64), (.30, .82)], [(.44, .64), (.80, .60), (.80, .92)]],
         border=[[(0, .10), *e, (1, .10)]])
 
