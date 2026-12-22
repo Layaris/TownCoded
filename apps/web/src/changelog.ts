@@ -15,6 +15,24 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-tasti',
+    date: '2026-12-22',
+    en: {
+      title: 'Walking: keys fixed',
+      items: [
+        'Fixed: after some keys or a right click the spirit could keep walking by itself.',
+        'Hold C to crouch: the button is now on the screen. In full screen (⛶), with Chrome or Edge, Ctrl works too.',
+      ],
+    },
+    it: {
+      title: 'Cammina: tasti sistemati',
+      items: [
+        'Corretto: dopo alcuni tasti o un clic destro lo spirito poteva continuare a camminare da solo.',
+        'Tieni premuto C per accovacciarti: ora il pulsante è sullo schermo. A schermo intero (⛶), con Chrome o Edge, funziona anche Ctrl.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-magazzino',
     date: '2026-12-22',
     en: {

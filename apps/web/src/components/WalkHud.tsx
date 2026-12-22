@@ -55,6 +55,10 @@ function useBroadcast(handle: string) {
   }, [handle]);
 }
 
+/** Only Chromium hands Ctrl+W to a full-screen page. Anywhere else it closes the tab, so there Ctrl never crouches. */
+const ctrlFree = () => !!document.fullscreenElement && 'keyboard' in navigator;
+const canFill = () => document.fullscreenEnabled && matchMedia('(any-pointer: fine)').matches;
+
 export interface WalkHudProps {
   handle: string;
   world: WorldSnapshot;
@@ -86,6 +90,10 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const [low, setLow] = useState(false);
   /** Counts the slides: each one restarts the wait drawn on the button. */
   const [slides, setSlides] = useState(0);
+  /** C (or Ctrl in full screen) is down: the button lights up. */
+  const [keyLow, setKeyLow] = useState(false);
+  const [full, setFull] = useState(() => !!document.fullscreenElement);
+  const [tip, setTip] = useState(false);
   const lowRef = useRef(low);
   lowRef.current = low;
   const root = useRef<HTMLDivElement>(null);
@@ -110,6 +118,22 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     const id = setTimeout(() => setHint(false), 9000);
     return () => clearTimeout(id);
   }, []);
+
+  useEffect(() => {
+    if (!tip) return;
+    const id = setTimeout(() => setTip(false), 7000);
+    return () => clearTimeout(id);
+  }, [tip]);
+  // Leaving the walk leaves the full screen it asked for.
+  const filled = useRef(false);
+  useEffect(() => () => {
+    if (filled.current && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  }, []);
+  const fill = () => {
+    root.current?.focus({ preventScroll: true });
+    filled.current = !document.fullscreenElement;
+    void (filled.current ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => {});
+  };
 
   const begin = async () => {
     setPhase('loading');
@@ -182,11 +206,28 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       const on = (...codes: string[]) => (codes.some((c) => held.has(c)) ? 1 : 0);
       steering.current.x = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
       steering.current.y = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown');
-      steering.current.crouch = !!on('KeyC') || lowRef.current;
+      const crouch = !!on('KeyC', 'ControlLeft', 'ControlRight');
+      steering.current.crouch = crouch || lowRef.current;
+      setKeyLow(crouch);
     };
     const down = (e: KeyboardEvent) => {
       const now = latest.current;
-      if (now.covered || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest?.('input,select,textarea')) return;
+      if (now.covered || (e.target as Element).closest?.('input,select,textarea')) return;
+      const free = ctrlFree();
+      if (e.key === 'Control' && free) {
+        held.add(e.code);
+        return read();
+      }
+      // System keys and shortcuts can swallow the release of the other keys (a menu opens, Cmd on a Mac):
+      // the spirit would walk on by itself. Stop, and let the key repeat start it again.
+      if (e.metaKey || e.altKey || (e.ctrlKey && !free) || /^(Control|Meta|Alt|AltGraph|ContextMenu|PrintScreen|F\d+)$/.test(e.key)) {
+        if (e.key === 'Control' && !e.repeat) setTip(true);
+        // Never the "save page" or "add bookmark" windows while walking.
+        if ((e.ctrlKey || e.metaKey) && /^Key[SDE]$/.test(e.code)) e.preventDefault();
+        return leave();
+      }
+      // Crouched with Ctrl: no browser shortcut may go off by mistake.
+      if (e.ctrlKey) e.preventDefault();
       if (e.code === 'Escape') return now.onExit();
       if (e.code === 'KeyE' && now.door && !e.repeat) return now.onDoor(now.door);
       if (e.key === 'Shift') {
@@ -206,19 +247,36 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       }
     };
     const up = (e: KeyboardEvent) => {
-      if (held.delete(e.code)) read();
+      if (e.key === 'Meta' || e.key === 'Alt') leave();
+      else if (held.delete(e.code)) read();
     };
     const leave = () => {
       held.clear();
       read();
     };
+    // Writing in the chat: the release of the walking keys would go to the text.
+    const focus = (e: FocusEvent) => {
+      if ((e.target as Element).closest?.('input,select,textarea')) leave();
+    };
+    const screen = () => {
+      setFull(!!document.fullscreenElement);
+      leave();
+    };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     window.addEventListener('blur', leave);
+    window.addEventListener('contextmenu', leave);
+    window.addEventListener('focusin', focus);
+    document.addEventListener('visibilitychange', leave);
+    document.addEventListener('fullscreenchange', screen);
     return () => {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', leave);
+      window.removeEventListener('contextmenu', leave);
+      window.removeEventListener('focusin', focus);
+      document.removeEventListener('visibilitychange', leave);
+      document.removeEventListener('fullscreenchange', screen);
       leave();
     };
   }, [steering]);
@@ -246,6 +304,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     <div className="walk-hud" ref={root} role="dialog" aria-label={w.title} tabIndex={-1} hidden={covered}>
       <div
         className="walk-look"
+        onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           if (look.current) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -267,6 +326,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           <button className="walk-gold" disabled={phase === 'loading' || phase === 'saving'} onClick={() => void begin()}>🏮 {w.race}</button>
         )}
         <span>
+          {canFill() && <button className="walk-full" aria-pressed={full} aria-label={w.full} title={w.full} onClick={fill}>⛶</button>}
           <button aria-pressed={sfx} aria-label={w.sounds} title={w.sounds} onClick={toggleSfx}>{sfxLabel(sfx)}</button>
           <button onClick={onExit}>{t.vive.exit} ×</button>
         </span>
@@ -294,7 +354,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         </section>
       )}
       {phase === 'free' && error && <p className="walk-hint" role="alert">{error}</p>}
-      {phase === 'free' && !error && hint && !door && (
+      {phase === 'free' && !error && tip && !door && <p className="walk-hint" role="status">{canFill() && 'keyboard' in navigator ? w.ctrlFull : w.ctrl}</p>}
+      {phase === 'free' && !error && hint && !tip && !door && (
         <p className="walk-hint">
           <span className="walk-keys">{w.keys}</span>
           <span className="walk-touch">{w.touch}</span>
@@ -327,7 +388,11 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           <kbd>Shift</kbd>
         </button>
       )}
-      <button className="walk-low" aria-label={w.crouch} aria-pressed={low} onClick={() => setLow((v) => !v)}>⤓</button>
+      <button className="walk-low" aria-label={w.crouch} aria-pressed={low || keyLow} title={w.crouch} onClick={() => {
+        setLow((v) => !v);
+        // Space must jump, not press this button again.
+        root.current?.focus({ preventScroll: true });
+      }}><span aria-hidden="true">⤓</span><kbd>C</kbd></button>
       <button
         className="walk-jump"
         aria-label={w.jump}
