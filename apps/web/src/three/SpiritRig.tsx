@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import type { AgentView, FightStyle } from '@towncoded/shared';
 import { coarsen } from './FarDetail';
 import { enableMeshopt } from './gltf';
-import { hatModel, isleMaterial } from './isleShapes';
 import { hash01 } from './layout';
 import { onStage } from './onStage';
 import { Charm, Shoe } from './StrollGear';
@@ -89,7 +88,7 @@ export function SpiritRig({ expression, soul, agent, armL, armR, legL, legR, sty
 }) {
   const files = spiritFiles(agent);
   const models = useLoader(GLTFLoader, files.map((f) => f.url), enableMeshopt);
-  const key = [files.map((f) => f.url).join('|'), agent.level, agent.head, agent.outfit, agent.look.skin, agent.look.hairColor, JSON.stringify(agent.stitch ?? null)].join(';');
+  const key = [files.map((f) => f.url).join('|'), agent.level, agent.head, agent.accessory, agent.outfit, agent.look.skin, agent.look.hairColor, JSON.stringify(agent.stitch ?? null)].join(';');
   const made = useMemo(() => {
     let shape = shapes.get(key);
     if (!shape) {
@@ -152,13 +151,10 @@ export function SpiritRig({ expression, soul, agent, armL, armR, legL, legR, sty
     mind.step(g, o, expression ?? null, Math.min(delta, 0.1), far < 14 ? frame.camera.position : null);
   });
 
-  const hat = hatModel(agent.head);
-  const inHead: [number, number, number] = [-BONES.head[1], -BONES.head[2], -BONES.head[3]];
   const hand = (s: 1 | -1): [number, number, number] => [s * (PALM.x - BONES.foreR[1]), PALM.y - BONES.foreR[2], PALM.z - BONES.foreR[3]];
   return (
     <group ref={holder} name={'ofuda:' + agent.handle} scale={SCALE}>
       <primitive object={made.root} dispose={null} />
-      {hat && createPortal(<mesh position={inHead} geometry={hat} material={isleMaterial()} castShadow={castShadow} dispose={null} raycast={() => null} />, made.bones.head)}
       {createPortal(<Charm id={agent.charm} position={[-0.1, 0.02, -0.27]} />, made.bones.chest)}
       {([[made.bones.shinL, -1, 'shinL'], [made.bones.shinR, 1, 'shinR']] as const).map(([bone, s, name]) => (
         <Fragment key={name}>{createPortal(<Shoe id={agent.shoes} ground={-BONES[name][2]} side={s} />, bone)}</Fragment>
