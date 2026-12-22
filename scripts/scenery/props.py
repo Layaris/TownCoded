@@ -263,6 +263,7 @@ def terminal(name):
     m.group(at=(0, .050, -.185), turn=(-17, 0, 0), since=since)
     for x in (-.2, .2):
         m.put(tube([[x - .05, .050, -.185], [x + .05, .050, -.185]], .014, 10, 2), '#d9b064', 'brass', crease=60)
+    m.group(turn=(0, 180, 0))  # the screen looks at the spirit, the blossom at everybody else
     return m
 
 
