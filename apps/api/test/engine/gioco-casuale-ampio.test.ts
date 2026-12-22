@@ -135,6 +135,7 @@ describe('random play beyond the games keeps the economy sound', () => {
       expect(errors).toEqual([]);
       expect(engine.audit_supply().ok).toBe(true);
       expect(engine.verifyChain(true).ok).toBe(true);
-    });
+      // Four to five seconds of moves: the default limit of five stopped a release on a busy machine.
+    }, 30_000);
   }
 });
