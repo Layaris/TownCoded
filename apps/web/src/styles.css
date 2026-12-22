@@ -1,19 +1,11 @@
 /* Latin subsets only: the Japanese glyph sets weigh megabytes. */
 @import './ui.css';
+@import './symbols.css';
 @import '@fontsource/m-plus-rounded-1c/latin-400.css';
 @import '@fontsource/m-plus-rounded-1c/latin-700.css';
 @import '@fontsource/m-plus-rounded-1c/latin-800.css';
 @import '@fontsource/zen-antique-soft/latin-400.css';
 @import '@fontsource/dela-gothic-one/latin-400.css';
-
-/* Local color icons for catalog strings, select options and inline labels.
-   Twemoji adaptation and attribution in assets/icone-v2/symbols-LICENSE.txt. */
-@font-face {
-  font-family: 'TownCoded Symbols';
-  src: url('/assets/icone-v2/symbols.woff2') format('woff2');
-  font-weight: 100 900;
-  font-display: swap;
-}
 
 :root {
   /* iPhone notch, status bar and home bar (the app is installed with viewport-fit=cover). */
@@ -613,7 +605,6 @@ footer.site .container {
   /* One column that scrolls whole: what the island is building can be taller than the page. */
   overflow: hidden auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
   border-radius: 16px;
 }
 .side .panel {

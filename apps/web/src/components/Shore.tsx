@@ -1,3 +1,4 @@
+import { WalkSign } from './WalkSign';
 import { useEffect, useRef, useState, type CSSProperties, type MutableRefObject } from 'react';
 import {
   BAITS, BAIT_NAMES, ITEM_BY_ID, SKY_FISH_BY_ID, isBait,
@@ -182,7 +183,7 @@ export function Shore({ handle, world, near, keys, basket, onBasket, onRod, onFo
       {note && !fishing && <p className="walk-hint" role="status">{note}</p>}
       {basket && !fishing && (
         <section className="walk-card fight-panel isle-panel shore-panel" aria-label={w.basket}>
-          <button className="fight-close" aria-label={t.isle.close} onClick={() => onBasket(false)}>×</button>
+          <button className="fight-close" aria-label={t.isle.close} onClick={() => onBasket(false)}><WalkSign of="close" /></button>
           <h2>{w.title}</h2>
           <Basket handle={handle} view={view} onView={setView} bait={bait} onBait={use} onCast={near ? go : undefined} />
         </section>

@@ -1,3 +1,4 @@
+import { WalkSign } from './WalkSign';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ITEM_BY_ID, OMIKUJI, RULES, WORKSHOP_NAMES, type GuideView, type Surprise, type SurpriseNow } from '@towncoded/shared';
 import { api, ApiError } from '../api';
@@ -128,7 +129,7 @@ export function TipCard({ tools, blocked = false, call = 0, onGo }: {
   if (!shown || !words) return null;
   return (
     <aside className="tip-card" role="status" aria-label={h.tipTitle} ref={card}>
-      <img src="/assets/icone-v2/fox.svg" alt="" width={38} height={38} />
+      <img src="/assets/icone-v3/fox.svg" alt="" width={38} height={38} />
       <div>
         <b>{words[0]}</b>
         <p>{words[1]}</p>
@@ -151,7 +152,7 @@ export function TipCard({ tools, blocked = false, call = 0, onGo }: {
           }}>{h.tipOff}</button>}
         </div>
       </div>
-      <button className="tip-close" aria-label={h.tipClose} title={h.tipClose} onClick={close}>✕</button>
+      <button className="tip-close" aria-label={h.tipClose} title={h.tipClose} onClick={close}><WalkSign of="close" /></button>
     </aside>
   );
 }

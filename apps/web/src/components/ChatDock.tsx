@@ -1,14 +1,16 @@
 import { GameIcon } from './GameIcon';
 import { createPortal } from 'react-dom';
+import { ChatList } from './ChatList';
 import { askConfirm } from './ConfirmHost';
+import { WalkSign } from './WalkSign';
 import { useEffect, useRef, useState } from 'react';
 import { CHAT_MAX, STICKERS, STICKER_BY_ID } from '@towncoded/shared';
 import { api, ApiError } from '../api';
-import { timeAgo, useLang } from '../i18n';
+import { useLang } from '../i18n';
 import { sessionDaily } from '../signedIn';
 import { hush, say } from '../three/speech';
 
-interface ChatMessage {
+export interface ChatMessage {
   id: number;
   at: number;
   tag: string;
@@ -56,7 +58,6 @@ export function ChatDock({ inToolbar = false, inBar = false, walking = false }: 
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<string[]>(readBlocked);
   const [online, setOnline] = useState(false);
-  const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const muted = useRef(blocked);
   muted.current = blocked;
@@ -201,10 +202,6 @@ export function ChatDock({ inToolbar = false, inBar = false, walking = false }: 
   }, [open, lastId]);
   const unread = open ? 0 : msgs.filter((m) => m.id > seen && m.tag !== you && !blocked.includes(m.tag)).length;
 
-  useEffect(() => {
-    list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [msgs, open]);
-
   // Enter opens the line to write, wherever the spirit is.
   useEffect(() => {
     if (!walking) return;
@@ -309,7 +306,7 @@ export function ChatDock({ inToolbar = false, inBar = false, walking = false }: 
       {open && panel(
         <section id="towncoded-chat" className={dockClass} aria-label={c.title}>
           {walking && matchMedia('(any-pointer: coarse)').matches && (
-            <button type="button" className="walk-fold" onClick={() => setFolded(true)} aria-label={c.close}>✕</button>
+            <button type="button" className="walk-fold" onClick={() => setFolded(true)} aria-label={c.close}><WalkSign of="close" /></button>
           )}
           {!walking && <header className="row" style={{ justifyContent: 'space-between' }}>
             <b>
@@ -319,34 +316,7 @@ export function ChatDock({ inToolbar = false, inBar = false, walking = false }: 
               {c.close}
             </button>
           </header>}
-          <div className="chat-list" ref={list}>
-            {visible.length === 0 && !walking && <p className="faint">{c.empty}</p>}
-            {visible.map((m) => (
-              <div key={m.id} className={`chat-msg${m.tag === you ? ' mine' : ''}`}>
-                <div className="row chat-meta">
-                  {walking ? <b>{m.name}</b> : <a href={`/a/${m.handle}`}>{m.name}</a>}
-                  <time className="faint">{timeAgo(m.at, lang)}</time>
-                  <span className="chat-actions">
-                    {m.tag === you ? (
-                      <button onClick={() => remove(m.id)} title={c.delete} aria-label={c.delete}>
-                        🗑
-                      </button>
-                    ) : (
-                      <>
-                        <button onClick={() => report(m.id)} title={c.report} aria-label={c.report}>
-                          ⚑
-                        </button>
-                        <button onClick={() => block(m.tag)} title={c.block} aria-label={c.block}>
-                          🚫
-                        </button>
-                      </>
-                    )}
-                  </span>
-                </div>
-                {m.sticker ? <div className="chat-sticker">{STICKER_BY_ID.get(m.sticker)}</div> : <div className="chat-text">{m.text}</div>}
-              </div>
-            ))}
-          </div>
+          <ChatList msgs={visible} you={you} walking={walking} onRemove={remove} onReport={report} onBlock={block} />
           {stickers && (
             <div className="chat-stickers">
               {STICKERS.map((s) => (
@@ -382,7 +352,7 @@ export function ChatDock({ inToolbar = false, inBar = false, walking = false }: 
               }}
             />
             <button className="btn small primary" type="submit" disabled={!text.trim()}>
-              {c.send}
+              <WalkSign of="send" /> {c.send}
             </button>
           </form>
           {!walking && <p className="faint chat-note">{c.note}</p>}

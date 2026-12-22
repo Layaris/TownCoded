@@ -19,6 +19,8 @@
 .hud-today b { padding:1px 7px; color:#3b2a16; background:#ffd27a; border-radius:7px; font-size:13px; }
 .diorama-look .topnav.with-hud .island-nav-actions { margin-left:auto; }
 .diorama-look .topnav.with-hud :is(.island-chat-trigger,.nav-menu-btn) { height:38px; min-height:38px; padding:0 13px; border-radius:10px; font-size:14px; font-weight:750; }
+.diorama-look .topnav.with-hud .nav-menu-btn { color:var(--ink); background:linear-gradient(var(--paper-hi),var(--paper)); border:1px solid var(--wood-rim); box-shadow:inset 0 1px 0 #ffffff24,0 2px 0 var(--wood-lip); }
+.diorama-look .topnav.with-hud :is(.island-chat-trigger,.nav-menu-btn):active { translate:0 2px; box-shadow:none; }
 
 .diorama-look .topnav.with-hud .nav-menu { grid-template-columns:1fr 1fr; gap:2px; width:min(400px,calc(100vw - 20px)); max-height:calc(100dvh - 74px - var(--sat) - var(--sab)); overflow-y:auto; border-radius:14px; }
 .nav-menu-places, .nav-menu-settings { grid-column:1/-1; display:grid; grid-template-columns:1fr 1fr; gap:2px; }
@@ -52,14 +54,14 @@
 .diorama-look .side .btn { padding:6px 12px; font-size:13px; }
 .diorama-look .side .btn .game-icon { width:19px; height:19px; }
 
-.diorama-look .islands-bar { left:36px; bottom:41px; flex-wrap:nowrap; gap:2px; max-width:min(560px,46vw); padding:4px; overflow-x:auto; scrollbar-width:none; color:#ffedd8; background:#2e3f56e6; border:1px solid #fbedc84d; border-radius:15px; box-shadow:none; font-size:12px; }
+.diorama-look .islands-bar { left:36px; bottom:41px; flex-wrap:nowrap; gap:2px; max-width:min(560px,46vw); padding:4px; overflow-x:auto; scrollbar-width:none; color:#ffedd8; background:var(--plate); border:1px solid var(--night-rim); border-radius:15px; box-shadow:var(--plate-edge),0 6px 18px #0c23393d; font-size:12px; }
 .islands-bar :is(button,a), .islands-bar a.active { flex:none; display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 10px; color:#fff0dc; background:none; border:0; border-radius:9px; font:inherit; font-size:12px; font-weight:750; line-height:1; white-space:nowrap; cursor:pointer; }
 .islands-bar :is(button,a):hover { background:#ffffff1f; }
-.islands-bar a.active { color:#2b4254; background:#fbecd7; }
+.islands-bar a.active { color:#173541; background:linear-gradient(#fffaf0,#f5e0bd); box-shadow:inset 0 1px 0 #fff,0 2px 0 #b58a50; }
 .islands-bar .game-icon { width:17px; height:17px; }
 .islands-bar .chip { flex:none; align-self:center; font-size:12px; }
 .at-work { width:7px; height:7px; border-radius:50%; background:#8fe0b6; }
-:root[data-theme=dark] .diorama-look .islands-bar { color:#ffedd8; background:#2e3f56e6; border-color:#fbedc84d; }
+:root[data-theme=dark] .diorama-look .islands-bar { color:#ffedd8; background:var(--plate); border-color:var(--night-rim); }
 
 @media (max-width:1320px) { .diorama-look .topnav.with-hud .hud-kon .lbl { display:none; } }
 @media (max-width:1090px) { .diorama-look .topnav.with-hud .hud-today .lbl { display:none; } }

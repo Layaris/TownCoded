@@ -680,7 +680,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           <button onClick={() => {
             sky.leave();
             root.current?.focus({ preventScroll: true });
-          }}>↓ {t.sky.down}</button>
+          }}><WalkSign of="down" /> {t.sky.down}</button>
         ) : coursing ? (
           <button onClick={() => {
             leaveCourse();
@@ -688,18 +688,18 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           }}>{made.mode === 'build' ? t.course.stopBuild : t.course.stopRun}</button>
         ) : dueling || gaming || indoors ? <span /> : (
           <span>
-            {!touring && <button className="walk-gold" disabled={phase === 'loading' || phase === 'saving'} onClick={() => void begin()}>🏮 <i className="walk-long">{cloud && steed ? w.raceRide : w.race}</i><i className="walk-short">{cloud && steed ? w.raceRideShort : w.raceShort}</i></button>}
+            {!touring && <button className="walk-gold" disabled={phase === 'loading' || phase === 'saving'} onClick={() => void begin()}><i className="walk-ico">🏮</i> <i className="walk-long">{cloud && steed ? w.raceRide : w.race}</i><i className="walk-short">{cloud && steed ? w.raceRideShort : w.raceShort}</i></button>}
             {tools.guide && phase === 'free' && (
               <button aria-pressed={touring} onClick={() => {
                 setHint(false);
                 onTour(!touring);
                 root.current?.focus({ preventScroll: true });
-              }}>🦊 <i className="walk-long">{touring ? t.helper.tour.stop : t.helper.tour.start}</i><i className="walk-short">{touring ? t.helper.tour.stop : w.tourShort}</i></button>
+              }}><i className="walk-ico">🦊</i> <i className="walk-long">{touring ? t.helper.tour.stop : t.helper.tour.start}</i><i className="walk-short">{touring ? t.helper.tour.stop : w.tourShort}</i></button>
             )}
             {!touring && !demo && phase === 'free' && (
               <>
-                <button aria-pressed={panel === 'isle'} onClick={() => setPanel((v) => (v === 'isle' ? null : 'isle'))}>🎮 <i className="walk-long">{t.isle.short}</i><i className="walk-short">{t.isle.short}</i></button>
-                <button aria-pressed={panel === 'duel'} onClick={() => setPanel((v) => (v === 'duel' ? null : 'duel'))}>⚔️ <i className="walk-long">{t.fight.short}</i><i className="walk-short">{t.fight.short}</i></button>
+                <button aria-pressed={panel === 'isle'} onClick={() => setPanel((v) => (v === 'isle' ? null : 'isle'))}><i className="walk-ico">🎮</i> <i className="walk-long">{t.isle.short}</i><i className="walk-short">{t.isle.short}</i></button>
+                <button aria-pressed={panel === 'duel'} onClick={() => setPanel((v) => (v === 'duel' ? null : 'duel'))}><i className="walk-ico">⚔️</i> <i className="walk-long">{t.fight.short}</i><i className="walk-short">{t.fight.short}</i></button>
               </>
             )}
           </span>
@@ -709,9 +709,9 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           <button className="walk-help" aria-pressed={hint} aria-label={w.help} title={`${w.help} (H)`} onClick={() => {
             setHint((v) => !v);
             root.current?.focus({ preventScroll: true });
-          }}>?</button>
-          {canFill() && <button className="walk-full" aria-pressed={full} aria-label={w.full} title={w.full} onClick={fill}>⛶</button>}
-          {dueling ? <button onClick={() => void surrender()}>🏳️ {t.fight.giveUp}</button> : gaming ? <button onClick={() => void quitGame()}>{t.isle.leave}</button> : <button onClick={onExit}>{t.vive.exit} ×</button>}
+          }}><WalkSign of="help" /></button>
+          {canFill() && <button className="walk-full" aria-pressed={full} aria-label={w.full} title={w.full} onClick={fill}><WalkSign of={full ? 'shrink' : 'fill'} /></button>}
+          {dueling ? <button onClick={() => void surrender()}><i className="walk-ico">🏳️</i> {t.fight.giveUp}</button> : gaming ? <button onClick={() => void quitGame()}>{t.isle.leave}</button> : <button onClick={onExit}>{t.vive.exit} <WalkSign of="close" /></button>}
         </span>
       </header>
       {phase === 'run' && run && (
@@ -764,7 +764,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       }} />}
       {free && challenge.sent && <p className="walk-hint fight-sent" role="status">{t.fight.sent(challenge.sent.name)} <button onClick={challenge.cancel}>{t.fight.cancel}</button></p>}
       {free && !challenge.sent && challenge.note && <p className="walk-hint" role="status">{challenge.note}</p>}
-      {rival && <button className="fight-near" onClick={() => void challenge.ask(rival.handle)}>⚔️ {t.fight.ask(rival.name)}<kbd>R</kbd></button>}
+      {rival && <button className="fight-near" onClick={() => void challenge.ask(rival.handle)}><i className="walk-ico">⚔️</i> {t.fight.ask(rival.name)}<kbd>R</kbd></button>}
       {phase === 'free' && error && <p className="walk-hint" role="alert">{error}</p>}
       {phase === 'free' && !error && tip && !door && !dueling && <p className="walk-hint" role="status">{canFill() && 'keyboard' in navigator ? w.ctrlFull : w.ctrl}</p>}
       {flyTip && !door && !hint && !panel && <p className="walk-hint" role="status">{w.flyHint}</p>}
