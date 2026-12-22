@@ -1,3 +1,4 @@
+import { RankNeed } from './RankNeed';
 import { RewardReveal } from './RewardReveal';
 import { GameIcon, type GameIconName } from './GameIcon';
 import { ShopPreview } from './ShopPreview';
@@ -23,11 +24,12 @@ interface ShopItem {
   owned: boolean;
 }
 
-type Wearing = { outfit: string | null; head: string | null; accessory: string | null; aura?: string | null; trail?: string | null };
-const WEARABLE = ['outfit', 'head', 'accessory', 'aura', 'trail'];
+type Wearing = { outfit: string | null; head: string | null; accessory: string | null; aura?: string | null; trail?: string | null; shoes?: string | null; charm?: string | null };
+const WEARABLE = ['outfit', 'head', 'accessory', 'aura', 'trail', 'shoes', 'charm'];
 const CLOTHES = ['outfit', 'head', 'accessory'];
 const GLOW = ['aura', 'trail'];
-type Tab = 'look' | 'glow' | 'home' | 'limited' | 'rooms';
+const STROLL = ['shoes', 'charm'];
+type Tab = 'look' | 'glow' | 'stroll' | 'home' | 'limited' | 'rooms';
 interface PartRow {
   id: string;
   price: number;
@@ -82,6 +84,12 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
   useEffect(() => {
     void load();
   }, [handle]);
+  // The "Bought!" picture covers the item only for a moment.
+  useEffect(() => {
+    if (!reward) return;
+    const timer = setTimeout(() => { setReward(''); setMsg(null); }, 5000);
+    return () => clearTimeout(timer);
+  }, [reward]);
 
   const act = async (path: string, body: Record<string, unknown>, ok: string) => {
     setMsg(null);
@@ -99,7 +107,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
 
   const why = (it: ShopItem) => {
     const b = it.blocked ?? '';
-    if (b.startsWith('rank_')) return s.needRank(RANKS[it.minLevel]?.title ?? '');
+    if (b.startsWith('rank_')) return <RankNeed level={it.minLevel} agent={agent}>{s.needRank(RANKS[it.minLevel]?.title ?? '')}</RankNeed>;
     return s.blocked[b] ?? sp.blocked[b] ?? b;
   };
   const partWhy = (p: PartRow) =>
@@ -108,11 +116,12 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
   if (failed) return <div role="alert">{t.common.error} <button className="btn small" onClick={load}>{t.vive.retry}</button></div>;
   if (!data) return <p className="faint">{t.common.loading}</p>;
   const items = data.items.filter((i) =>
-    tab === 'look' ? CLOTHES.includes(i.slot) : tab === 'glow' ? GLOW.includes(i.slot) : tab === 'limited' ? !!i.drop : tab === 'home' ? !WEARABLE.includes(i.slot) && !i.drop : false,
+    tab === 'look' ? CLOTHES.includes(i.slot) : tab === 'glow' ? GLOW.includes(i.slot) : tab === 'stroll' ? STROLL.includes(i.slot) : tab === 'limited' ? !!i.drop : tab === 'home' ? !WEARABLE.includes(i.slot) && !i.drop : false,
   );
   const tabs: [Tab, string, GameIconName?][] = [
     ['look', s.look, 'kimono'],
     ['glow', sp.tabGlow, 'glow'],
+    ['stroll', sp.tabStroll, 'map'],
     ['home', s.home, 'home'],
     ['limited', sp.tabLimited, 'limited'],
     ['rooms', sp.tabRooms, 'rooms'],
@@ -132,7 +141,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
       <div className="shop-toolbar">
         <div className="shop-tabs" role="group" aria-label={s.open}>
           {tabs.map(([k, label, icon]) => (
-            <button key={k} className={`btn small${tab === k ? ' primary' : ''}`} onClick={() => setTab(k)} aria-pressed={tab === k}>
+            <button key={k} className={`btn small${tab === k ? ' primary' : ''}`} onClick={() => { setTab(k); setMsg(null); }} aria-pressed={tab === k}>
               {icon && <GameIcon name={icon} />} {label}
             </button>
           ))}
@@ -142,6 +151,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
       <p className="faint" style={{ margin: 0, fontSize: 12 }}>{s.note}</p>
       {tab === 'home' && <p className="faint" style={{ margin: 0, fontSize: 12 }}>{s.buildNote}</p>}
       {tab === 'glow' && <p className="faint" style={{ margin: 0, fontSize: 12 }}>{sp.glowNote}</p>}
+      {tab === 'stroll' && <p className="faint" style={{ margin: 0, fontSize: 12 }}>{sp.strollNote}</p>}
       {tab === 'limited' && (
         <p className="faint" style={{ margin: 0, fontSize: 12 }}>
           {sp.limitedNote(limited.map((i) => i.supply).filter(Boolean).join(' / '))} {data.drop && sp.limitedEnds(monthEnd(data.drop, lang))} {sp.perkNote}
@@ -193,7 +203,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
                       buildStatus(f.id, f.building)
                     ) : f.available ? (
                       <button className="btn small primary" onClick={buy(f, HOME_FLOORS.find((x) => x.id === f.id)!.name[lang])}>
-                        {sp.build} · <span className="ki">{fmt(f.price, lang)}</span>
+                        <span>{sp.build}</span> <span className="ki">{fmt(f.price, lang)}</span>
                       </button>
                     ) : (
                       <span className="faint" style={{ fontSize: 12 }}>
@@ -220,7 +230,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
                           buildStatus(r.id, r.building)
                         ) : r.available ? (
                           <button className="btn small primary" onClick={buy(r, def.name[lang])}>
-                            {sp.build} · <span className="ki">{fmt(r.price, lang)}</span>
+                            <span>{sp.build}</span> <span className="ki">{fmt(r.price, lang)}</span>
                           </button>
                         ) : (
                           <span className="faint" style={{ fontSize: 12 }}>
@@ -247,7 +257,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
           </div>
         </div>
       )}
-      {msg && <p className="dim" style={{ margin: 0 }}>{msg}</p>}
+      {msg && !reward && <p className="shop-message" role="status">{msg}</p>}
       {preview && <ShopPreview key={preview} agent={agent} item={preview} close={() => setPreview(null)} />}
       <div className={`shop-grid${tab === "glow" ? " effect-grid" : ""}`}>
         {items.map((it) => {
@@ -260,8 +270,10 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
           const worn = WEARABLE.includes(it.slot) && wearing[slot] === it.id;
           return (
             <div key={it.id} className={`shop-item panel${it.drop ? " shop-limited" : ""}${GLOW.includes(it.slot) ? " effect-card" : ""}${worn ? " effect-card-worn" : ""}`}>
-              {reward === it.id && msg && <RewardReveal id={reward} message={msg} />}
-              <ShopThumb id={it.id} color={def?.color ?? '#888'} label={def?.name[lang] ?? it.id} onOpen={() => setPreview(it.id)} />
+              <div className="shop-picture">
+                <ShopThumb id={it.id} color={def?.color ?? '#888'} label={def?.name[lang] ?? it.id} onOpen={() => setPreview(it.id)} />
+                {reward === it.id && msg && <RewardReveal id={reward} message={msg} />}
+              </div>
               <b>{def?.name[lang] ?? it.id}</b>
               <span className="faint" style={{ fontSize: 12 }}>
                 {s.slots[it.slot] ?? sp.slots[it.slot] ?? it.slot}
@@ -285,7 +297,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
                   <Hint text={t.dealsUi.hint(Math.round(data.deals.discount * 100))} />
                 </span>
               )}
-              {sp.perks(it.id).map((line) => (
+              {[...sp.perks(it.id), ...sp.gear(it.id)].map((line) => (
                 <span key={line} style={{ fontSize: 12 }}><GameIcon name="glow" /> {line}</span>
               ))}
               {<button className="btn small shop-preview-button" onClick={() => setPreview(it.id)}>{GLOW.includes(it.slot) && <GameIcon name="preview" />} {GLOW.includes(it.slot) ? sp.preview3d : t.life.preview}</button>}
@@ -302,7 +314,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
                     if (await askConfirm(need ? s.buildConfirm(label, it.price, need) : s.confirm(label, it.price))) void act('/session/purchase', { item: it.id }, s.bought);
                   }}
                 >
-                  {s.buy} · <span className="ki">{fmt(it.price, lang)}</span>
+                  <span>{s.buy}</span> <span className="ki">{fmt(it.price, lang)}</span>
                 </button>
               ) : (
                 <span className="faint" style={{ fontSize: 12 }}>

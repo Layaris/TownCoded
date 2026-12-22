@@ -2653,7 +2653,7 @@ export class EngineGame extends EngineVillage {
       temperament: { id: a.archetype, name: ARCHETYPES[a.archetype as keyof typeof ARCHETYPES]?.name.en, leaning: ARCHETYPES[a.archetype as keyof typeof ARCHETYPES]?.leaning },
       trade: tradeOf(a),
       founder: a.founder_no,
-      wearing: { outfit: a.outfit, head: a.head, accessory: a.accessory, aura: a.aura, trail: a.trail },
+      wearing: { outfit: a.outfit, head: a.head, accessory: a.accessory, aura: a.aura, trail: a.trail, shoes: a.shoes, charm: a.charm },
       wardrobe: wearables,
       plot: plot
         ? {
@@ -2721,7 +2721,7 @@ export class EngineGame extends EngineVillage {
       // This month's limited drop (numbered copies; past drops live on in the market only).
       drop: this.monthKey(),
       items: ITEMS.filter(
-        (i) => !i.capsule && !i.forgedFrom && !i.album && !i.commission && isReleased(i.expansion, this.now()) && (!i.drop || i.drop === this.monthKey()),
+        (i) => !i.capsule && !i.forgedFrom && !i.album && !i.commission && (!i.found || owned.has(i.id)) && isReleased(i.expansion, this.now()) && (!i.drop || i.drop === this.monthKey()),
       ).map((i) => {
         const blocked = this.purchaseBlock(a, i.id, level, plot, owned);
         const sold = i.supply ? this.soldCount(i.id) : null;
@@ -2793,6 +2793,7 @@ export class EngineGame extends EngineVillage {
     if (item.forgedFrom) return 'forge_only';
     if (item.commission) return 'commission_only';
     if (item.album) return 'album_only';
+    if (item.found) return 'found_only';
     if (item.festival && !festivalAt(this.now())) return 'festival_only';
     if (level < item.minLevel) return `rank_${RANKS[item.minLevel]!.id}_required`;
     if (item.drop && item.drop !== this.monthKey()) return item.drop > this.monthKey() ? 'drop_soon' : 'drop_over';
@@ -3570,6 +3571,7 @@ export class EngineGame extends EngineVillage {
   protected amuletRoll(a: AgentRow, kind: 'work' | 'fish' | 'garden', islandId: number): boolean {
     if (a.owner_id == null || a.merged_into != null || a.revoked) return false;
     const lucky = this.luckyMoment(islandId);
+    this.featherRoll(a, kind, islandId, lucky);
     const p = RULES.amuletChance[kind] * (lucky ? RULES.amuletLuckyBoost : 1) * (1 + this.perksOf(a.owner_id).luck);
     if (!this.chance(p, `amulet_${kind}`)) return false;
     this.run(`UPDATE agents SET amulet = ? WHERE id = ?`, RULES.amuletCharges, a.id);
@@ -3577,6 +3579,19 @@ export class EngineGame extends EngineVillage {
     this.event(islandId, 'amulet_found', a.id, {});
     this.markDirty(islandId);
     return true;
+  }
+
+  /** The tengu feather: found once per spirit, never sold. Worn at once if the spirit has no charm on. */
+  private featherRoll(a: AgentRow, kind: 'work' | 'fish' | 'garden', islandId: number, lucky: boolean): void {
+    const p = RULES.stroll.findChance[kind] * (lucky ? RULES.amuletLuckyBoost : 1) * (1 + this.perksOf(a.owner_id!).luck);
+    if (!this.chance(p, `feather_${kind}`)) return;
+    const item = 'charm_tengu';
+    if (this.get(`SELECT 1 FROM inventory WHERE agent_id = ? AND item = ?`, a.id, item)) return;
+    this.run(`INSERT INTO inventory (item, agent_id, serial, acquired_at) VALUES (?, ?, NULL, ?)`, item, a.id, this.now());
+    this.run(`UPDATE agents SET charm = COALESCE(charm, ?) WHERE id = ?`, item, a.id);
+    this.notify(a.owner_id!, 'feather_found', { agent: a.handle, name: a.name, kind });
+    this.event(islandId, 'feather_found', a.id, {});
+    this.markDirty(islandId);
   }
 
   /** Cron: inhabited islands without an event may get one (about three a day each). */
@@ -8397,6 +8412,8 @@ export class EngineGame extends EngineVillage {
       aura: a.aura ?? null,
       secondaryAura: a.aura ? safeJson<DuskState>(a.dusk, {}).second : undefined,
       trail: a.trail ?? null,
+      shoes: a.shoes ?? undefined,
+      charm: a.charm ?? undefined,
       fastest: (plot && this.fastestLap(plot.island_id) === a.id) || undefined,
       status: this.agentStatus(a, plot, waiting),
       since,

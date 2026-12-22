@@ -249,6 +249,10 @@ ends, every spirit that dealt damage gets 25 Ki.
 - **Walking**: humans steer their own spirit on their island (walk, jump, look around) and everyone watching sees it live.
   The chat stays open meanwhile, and each new chat message floats over its author's head (signed-in humans only).
   Near a home, the shrine or the waterfall a button opens the profile, the games or the fishing.
+- **Slide**: Shift dashes forward once every 3 seconds (not in the lantern run).
+- **Crouch**: holding C (a button on touch screens) walks slowly, silently, and never off an edge.
+- **Shoes and feathers**: sold in the shop's "Walking" tab, they make walking faster and jumps higher. The Tengu feather is
+  only found (work, fishing, garden; very rare, once per spirit). They never help in the lantern run. Numbers in `RULES.stroll`.
 - **Lantern run**: ten gates, a new course each day on every island, ghosts of the best three runs. It gives no Ki: the
   fastest of the day carries a lantern next to the name. Numbers in `RULES.stroll`.
 - **Weather**: real weather of Kyoto drives rain, snow, fog and storms.

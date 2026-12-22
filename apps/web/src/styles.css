@@ -1624,6 +1624,12 @@ body:has(.world-page) .daily-fab {
   vertical-align: middle;
 }
 /* Rendered in a portal on <body> (Hint.tsx places it), so no panel can clip it or paint the 3D canvas over it. */
+.hint-words {
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.hint-words.open { color: var(--text); }
 .hint-text {
   position: fixed;
   z-index: 10000;
@@ -2923,8 +2929,39 @@ body:has(.world-page) .duel-fab {
 .shop-section-cells span.owned { background: #7f9f6452; border: 1px solid #638064; }
 .shop-section-cells img { display: block; object-fit: contain; width: 40px; height: 40px; }
 .shop-section-cells span:not(.owned) img { filter: grayscale(.95); opacity: .62; }
-.shop-item .btn.primary .ki,
-.shop-floor .btn.primary .ki { color: #fff2cd; }
+.btn.primary .ki { color: inherit; }
+.shop-item .btn.primary,
+.shop-floor .btn.primary { flex-wrap: wrap; gap: 0 6px; padding-inline: 8px; }
+/* Cards of one row end on the same line, whatever they have to say above. */
+.shop-item > .shop-preview-button,
+.shop-room > :last-child { margin-top: auto; }
+.shop-picture { position: relative; }
+.shop-item .deal-chip { max-width: 100%; border-radius: 8px; padding: 3px 8px; flex-wrap: wrap; gap: 2px 4px; }
+.shop-picture .reward-reveal {
+  position: absolute;
+  inset: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 10px;
+  background-color: var(--panel-solid);
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.3;
+  pointer-events: none;
+}
+/* Follows the scroll: the button that caused it can be far below the top of the shop. */
+.shop-message {
+  position: sticky;
+  top: 6px;
+  z-index: 2;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-solid);
+}
 
 .shop-toolbar {
   display: flex;

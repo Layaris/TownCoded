@@ -67,6 +67,8 @@ export function ShopPreview({ item, agent, close }: { item: string; agent: Agent
               head={compare ? agent.head : def.slot === 'head' ? item : agent.head}
               aura={compare ? agent.aura : def.slot === 'aura' ? item : effect ? null : agent.aura}
               trail={compare ? agent.trail : def.slot === 'trail' ? item : effect ? null : agent.trail}
+              shoes={compare ? agent.shoes : def.slot === 'shoes' ? item : agent.shoes}
+              charm={compare ? agent.charm : def.slot === 'charm' ? item : agent.charm}
               effectStudio={effect}
               night={effect && night}
             />

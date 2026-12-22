@@ -1,7 +1,7 @@
 // npm test -w @towncoded/web
 import { expect, it } from 'vitest';
 import { RULES, lapCourse, validLap, type WorldSnapshot } from '@towncoded/shared';
-import { RADIUS, advance, landUnder, solidsOf, startOf, type Body, type Solid } from '../src/three/walkGround';
+import { RADIUS, advance, landUnder, solidsOf, startOf, startSlide, type Body, type Solid } from '../src/three/walkGround';
 
 // A full first ring with every public work: the most crowded an island gets.
 const world = (id: number) =>
@@ -87,4 +87,42 @@ it('stepping off the shore falls, standing on the grass does not', () => {
   let event = null;
   for (let i = 0; i < 400 && event !== 'lost'; i++) event = advance(b, { x: 0, z: 0 }, false, [], land, 1 / 90);
   expect(event).toBe('lost');
+});
+
+it('a crouched spirit is slow and never steps off the edge, a standing one falls', () => {
+  const w = world(1), land = landUnder(w);
+  const walk = (crouch: boolean, heading: number) => {
+    const b: Body = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, vx: 0, vy: 0, vz: 0, grounded: true, local: true, seen: 0, crouch };
+    let top = 0;
+    for (let i = 0; i < 90 * 14; i++) {
+      advance(b, { x: Math.cos(heading), z: Math.sin(heading) }, false, [], land, 1 / 90);
+      top = Math.max(top, b.speed);
+      if (!b.grounded) break;
+    }
+    return { b, top };
+  };
+  for (let a = 0; a < 24; a++) {
+    const heading = (a / 24) * Math.PI * 2;
+    expect(walk(false, heading).b.grounded).toBe(false);
+    const { b, top } = walk(true, heading);
+    expect(b.grounded && land(b.x, b.z)).toBe(true);
+    expect(Math.hypot(b.x, b.z)).toBeGreaterThan(14);
+    expect(top).toBeLessThanOrEqual(RULES.stroll.speed * RULES.stroll.crouch + 0.01);
+  }
+});
+
+it('a slide goes fast for a moment, then has to rest', () => {
+  const b: Body = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, vx: 0, vy: 0, vz: 0, grounded: true, local: true, seen: 0 };
+  const go = (seconds: number) => {
+    for (let i = 0; i < seconds * 90; i++) advance(b, { x: 0, z: 0 }, false, [], () => true, 1 / 90);
+  };
+  expect(startSlide(b, { x: 1, z: 0 })).toBe(true);
+  go(0.6);
+  expect(b.x).toBeGreaterThan(4);
+  expect(Math.abs(b.z)).toBeLessThan(0.01);
+  go(1);
+  expect(b.speed).toBeLessThan(0.1);
+  expect(startSlide(b, { x: 1, z: 0 })).toBe(false);
+  go(1.5);
+  expect(startSlide(b, { x: 1, z: 0 })).toBe(true);
 });

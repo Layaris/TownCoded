@@ -8,6 +8,19 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Shoes and feathers for walking, shop fixes, ranks explained** (2026-12-22, owner's requests). **Migration 57** (next
+  free: 58): `agents.shoes`, `agents.charm`, two more wearable slots. Shop tab "Walking": `waraji_wind`, `geta_thunder`
+  (speed), `charm_crane` (jump); `charm_tengu` is `found: true`: never sold (`found_only`), hidden until owned, rolled by
+  `featherRoll()` next to the omamori (work, fishing, garden), once per spirit. Effects and odds in `RULES.stroll.gear` and
+  `findChance`; `strollGear()` turns them into factors, used by `WalkRig` only outside a lantern run (coordinator's choice,
+  the owner may change it). Drawn in code in `three/StrollGear.tsx`. Shop: "Bought!" now covers the item picture for 5 s
+  instead of stretching the row, prices take the button's colour, actions line up at the bottom, messages follow the
+  scroll. `RankNeed` explains a needed rank on hover, focus or tap, with what is still missing: use it wherever a rank is
+  asked. C (or the ⤓ button; Ctrl+W would close the tab) crouches: `RULES.stroll.crouch` of the speed, silent steps, `advance()` keeps a crouched
+  spirit on land; Shift (») slides: `RULES.stroll.slide`, `startSlide()`, cooldown kept by
+  the page, not in a run; made with the coming PVP in mind (there the server must check the cooldown). The walk socket adds a
+  fifth number: 1 crouched, 2 sliding. Tests: `scarpe.test.ts`, `stroll.test.ts`, web `walk.test.ts`. Proposed to the owner, not built: double jump, paper umbrella glide, dash, flying cloud.
+
 - **Chat while walking** (2026-12-22, owner's request). `ChatDock` takes `walking`: a small chat stays over the island
   (bottom left, top left on touch), Enter focuses it, Enter sends and gives the keys back to the spirit, Esc leaves it.
   Every new chat message also floats 5-12 s over its author (`three/speech.ts`, `SpeechBubble` in `Character.tsx`), on any
