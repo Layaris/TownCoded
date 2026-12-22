@@ -5,7 +5,7 @@
 - `kit.mjs`: the tools. Bevelled beams, tiles, stones, ropes, cloth, blended volumes (`sculpt`), and `Model`, which paints the corners and bakes the soft
   dark where two things touch (`occlusion`). No textures.
 - `parts.mjs`: the carpentry shared by everything: tiled roofs (`gable`, `hip`), walls, paper windows, lanterns, noren, sacred ropes, pines, jars, crates.
-- `landmarks.mjs`: one function per place of the island; `workshops.mjs`: the workshop of each trade; `clan.mjs`: the courtyard of a clan; `rings.mjs`: what stands on the voted rings of land (files in `anelli/`). `models.mjs`: the list, with the names the game gives to materials (lamps, snowy roofs, water).
+- `landmarks.mjs`: one function per place of the island; `workshops.mjs`: the workshop of each trade; `clan.mjs`: the courtyard of a clan; `rings.mjs`: what stands on the voted rings of land (files in `anelli/`); `sky.mjs`: the steps of the courses (files in `percorsi/`). `models.mjs`: the list, with the names the game gives to materials (lamps, snowy roofs, water).
 - `glb.mjs`: fewer triangles where nobody sees them, and the file. Models above 1500 triangles carry a second node, `from-afar`, with about a
   third of the triangles: `painted()` keeps it apart and `FarDetail` draws it when its missing details are smaller than a pixel.
 
@@ -19,3 +19,9 @@ A whole ring is poured into a few meshes with one material (`ringClay()`), so th
 - the alpha of the colours is the glow: up to 1 it is lit at night, from 1 to 2 it always burns (`put(..., { glow })`, a number or a function of the place);
 - the name of the material is what the wind does: `still`, or `sway-N` with N thousandths of a tile;
 - every piece is made twice, near and `m.afar` (`twice` in `models.mjs`): in the second the tools of `rings.mjs` turn with fewer sides and leaves are few and large.
+
+## The courses
+
+Read as numbers too, by `three/sculpted.ts`, and drawn with `isleMaterial()`: one material, the glow in the alpha of the colours, near and `m.afar` as for
+the rings. A step is one tile in radius with its top at y = 0; the cap of the mushroom tops out at `CAP` (0.588); the first rock is 1.35 wide and 0.92 tall;
+the summit is 2.5 wide. The players jump on these measures: `apps/web/test/sculpted.test.ts` checks them.
