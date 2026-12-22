@@ -34,8 +34,9 @@ function world() {
   /** A hall whose doors are the real engine, as in `World`. */
   const mail: { to: number; m: Record<string, unknown> }[] = [];
   const seen: FightMessage[] = [];
+  const audience = { on: false };
   const hall = new FightHall({
-    now: () => t, homes: () => [], walking: () => true, master: () => undefined, practiced: () => undefined,
+    now: () => t, homes: () => [], watched: () => audience.on, pool: () => e().newPool(), bet: (o, pool, side, ki) => e().betFight(o, pool, side, ki), walking: () => true, master: () => undefined, practiced: () => undefined,
     toOwner: (to, m) => mail.push({ to, m: m as never }), toIsland: (_, m) => seen.push(m),
     won: (w, l, left) => void e().fightWon(w, l, left),
     stake: (a, b, ki) => e().stakeFight(a, b, ki),
@@ -47,7 +48,7 @@ function world() {
       hall.tick();
     }
   };
-  return { e, storage, player, healthy, pot, hall, mail, seen, pass, later: (ms: number) => (t += ms), restart: () => (engine = start()) };
+  return { e, storage, player, healthy, pot, hall, audience, mail, seen, pass, later: (ms: number) => (t += ms), restart: () => (engine = start()) };
 }
 const code = (fn: () => unknown) => {
   try {
@@ -203,6 +204,127 @@ describe('A challenge with Ki, from the question to the end', () => {
     w.hall.ask(w.A, w.B, 50);
     expect(w.hall.fighting(w.a.ownerId)).toBe(true);
     expect([w.a.ki(), w.b.ki(), other.stake]).toEqual([950, 950, 50]);
+    w.healthy();
+  });
+});
+
+describe('Bets of who watches', () => {
+  const start = (ki = 0) => {
+    const w = world();
+    w.audience.on = true;
+    const [a, b, c, d, f] = ['Hana', 'Kuma', 'Mizu', 'Yama', 'Sora'].map((n) => w.player(n));
+    const [A, B] = [a!, b!].map((p) => w.e().contender(p.ownerId)!) as [never, never];
+    const { ask } = w.hall.ask(A, B, ki);
+    w.hall.answer(b!.ownerId, ask.id, true);
+    const bet = (p: typeof a, side: unknown, stake: number) => code(() => w.hall.bet(p!.ownerId, ask.id, side, stake));
+    const begin = () => {
+      for (const p of [a, b]) w.hall.hear(p!.ownerId, '{"c":"oni"}');
+      w.pass(F.crowd.openMs + 200);
+    };
+    const leave = (p: typeof a) => w.hall.hear(p!.ownerId, '{"f":"leave"}');
+    return { ...w, a: a!, b: b!, c: c!, d: d!, f: f!, ask, bet, begin, leave };
+  };
+  const news = (w: ReturnType<typeof start>, p: { ownerId: number }) => w.mail.filter((x) => x.m.type === 'fight_ki' && x.to === p.ownerId).map((x) => x.m);
+
+  it('who guessed shares the Ki of who did not, in proportion, and always gets their own back', () => {
+    const w = start(100);
+    expect([w.bet(w.c, 0, 100), w.bet(w.d, 0, 20), w.bet(w.f, 1, 50)]).toEqual(['ok', 'ok', 'ok']);
+    expect(w.hall.current(1)[0]!.f).toMatchObject({ phase: 'pick', stake: 100, crowd: [120, 50] });
+    expect([w.a.ki(), w.b.ki(), w.c.ki(), w.d.ki(), w.f.ki(), w.pot()]).toEqual([900, 900, 900, 980, 950, 370]);
+    w.healthy();
+    w.begin();
+    w.leave(w.b);
+    const prize = net(50);
+    expect([w.a.ki(), w.b.ki(), w.c.ki(), w.d.ki(), w.f.ki()]).toEqual([1000 + net(100), 900, 1000 + Math.floor((prize * 100) / 120), 1000 + Math.floor((prize * 20) / 120), 950]);
+    expect(w.pot()).toBe(0);
+    expect(news(w, w.c)).toMatchObject([{ crowd: true, back: false, stake: 100 }]);
+    expect(news(w, w.f)).toMatchObject([{ crowd: true, payout: 0 }]);
+    w.healthy();
+  });
+
+  it('with nobody on the other side, or without a winner, everything goes back', () => {
+    const w = start();
+    w.bet(w.c, 0, 50);
+    w.bet(w.d, 0, 20);
+    w.begin();
+    w.leave(w.b);
+    expect([w.c.ki(), w.d.ki(), w.c.left(), w.pot()]).toEqual([1000, 1000, G.dailyCap, 0]);
+    expect(news(w, w.c)).toMatchObject([{ back: true, payout: 50 }]);
+    w.healthy();
+    const v = start(100);
+    v.bet(v.c, 0, 50);
+    v.bet(v.d, 1, 20);
+    v.leave(v.a);
+    expect([v.a.ki(), v.b.ki(), v.c.ki(), v.d.ki(), v.pot()]).toEqual([1000, 1000, 1000, 1000, 0]);
+    v.healthy();
+  });
+
+  it('bets close when the first round is about to start, and there is time to make one even if the two choose at once', () => {
+    const w = start();
+    for (const p of [w.a, w.b]) w.hall.hear(p.ownerId, '{"c":"oni"}');
+    w.pass(F.crowd.openMs - 1000);
+    expect(w.bet(w.c, 1, 10)).toBe('ok');
+    w.pass(1200);
+    expect(w.hall.current(1)[0]!.f.phase).toBe('ready');
+    expect(w.bet(w.d, 1, 10)).toBe('bets_closed');
+    expect(w.d.ki()).toBe(1000);
+    // Nobody around: no waiting and no bets.
+    const v = world();
+    const [x, y, z] = ['Hana', 'Kuma', 'Mizu'].map((n) => v.player(n));
+    const { ask } = v.hall.ask(v.e().contender(x!.ownerId)!, v.e().contender(y!.ownerId)!);
+    v.hall.answer(y!.ownerId, ask.id, true);
+    expect(code(() => v.hall.bet(z!.ownerId, ask.id, 0, 10))).toBe('bets_closed');
+    for (const p of [x, y]) v.hall.hear(p!.ownerId, '{"c":"oni"}');
+    expect(v.hall.current(1)[0]!.f).toMatchObject({ phase: 'ready' });
+    expect(v.hall.current(1)[0]!.f.crowd).toBeUndefined();
+  });
+
+  it('once each, never on one\'s own duel, within the limits, never against the master', () => {
+    const w = start();
+    expect(w.bet(w.a, 0, 10)).toBe('bet_own');
+    expect(w.bet(w.c, 2, 10)).toBe('bad_side');
+    for (const ki of [5, 12.5, -10, NaN]) expect(w.bet(w.c, 0, ki)).toBe('bad_stake');
+    expect(w.bet(w.c, 0, F.crowd.steps.at(-1)! + 10)).toBe('bet_max');
+    w.storage.sql.exec(`UPDATE agents SET tasks = 0 WHERE id = ?`, w.d.agent().id);
+    expect(w.bet(w.d, 0, 10)).toBe('games_locked');
+    expect(w.e().mayStake(w.d.ownerId)).toBe(false);
+    expect(w.bet(w.c, 0, 10)).toBe('ok');
+    expect(w.bet(w.c, 1, 10)).toBe('already_bet');
+    expect(w.bet(w.c, 0, 10)).toBe('already_bet');
+    expect([w.c.ki(), w.d.ki(), w.pot()]).toEqual([990, 1000, 10]);
+    // A page opened again is told its bet.
+    expect(w.hall.waiting(w.c.ownerId)).toEqual([{ type: 'fight_bet', id: w.ask.id, side: 0, stake: 10 }]);
+    w.hall.practice(w.e().contender(w.f.ownerId)!, 'easy', null);
+    expect(code(() => w.hall.bet(w.d.ownerId, w.ask.id + 1, 0, 10))).toBe('bets_closed');
+    w.healthy();
+  });
+
+  it('the class stays secret while the bets are open, and a stop of the world gives the bets back', () => {
+    const w = start(50);
+    w.hall.hear(w.a.ownerId, '{"c":"ninja"}');
+    w.bet(w.c, 0, 20);
+    w.bet(w.d, 1, 20);
+    expect(JSON.stringify(w.seen)).not.toMatch(/ninja/);
+    w.restart();
+    expect([w.a.ki(), w.b.ki(), w.c.ki(), w.d.ki(), w.pot()]).toEqual([1000, 1000, 1000, 1000, 0]);
+    w.healthy();
+  });
+
+  it('many bets of every size: no Ki is made or lost', () => {
+    const w = world();
+    const all = Array.from({ length: 8 }, (_, i) => w.player(`Tester ${'ABCDEFGH'[i]}`, 900));
+    let seed = 7;
+    const dice = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
+    for (let round = 0; round < 25; round++) {
+      const pool = w.e().newPool();
+      for (const p of all) if (dice(3)) code(() => w.e().betFight(p.ownerId, pool, dice(2) as 0 | 1, 10 + dice(91)));
+      const before = all.map((p) => p.ki());
+      const told = w.e().settleFight(pool, dice(5) ? (dice(2) as 0 | 1) : null);
+      for (const k of told) expect(k.payout === 0 || k.payout >= k.stake).toBe(true);
+      expect(all.every((p, i) => p.ki() >= before[i]!)).toBe(true);
+      expect(w.pot()).toBe(0);
+      w.later(DAY / 4);
+    }
     w.healthy();
   });
 });

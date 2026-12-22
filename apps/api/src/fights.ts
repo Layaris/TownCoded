@@ -1,4 +1,4 @@
-import { FIGHT_CLASSES, Fight, RULES, Sparring, masterOf, readMove, readPick, type FightAsk, type FightClass, type FightClassNews, type FightMessage, type FightView, type PracticeLevel, type Side, type StrollStep } from '@towncoded/shared';
+import { FIGHT_CLASSES, Fight, RULES, Sparring, masterOf, readMove, readPick, type FightAsk, type FightBetNews, type FightClass, type FightClassNews, type FightMessage, type FightView, type PracticeLevel, type Side, type StrollStep } from '@towncoded/shared';
 import type { Contender } from './engine/fights.js';
 import { GameError } from './engine/types.js';
 
@@ -17,6 +17,8 @@ interface Live {
   /** Ki on it: what each put, and the number the engine knows it by. */
   stake: number;
   pool?: number;
+  /** Bets of who watches: what is on each side and who put what. Only when somebody was there to bet. */
+  crowd?: { on: [number, number]; bets: Map<number, { side: Side; stake: number }> };
   practice?: { level: PracticeLevel; master: Sparring; free: boolean };
 }
 const NOBODY = -1;
@@ -32,6 +34,11 @@ export interface HallDoors {
   won(winnerOwner: number, loserOwner: number, left: boolean): void;
   /** Takes the same Ki from both, or from nobody (it throws). Returns the number to settle it with. */
   stake(from: number, to: number, stake: number): number;
+  /** Somebody else on the island could bet on this duel. */
+  watched(island: number, fighters: readonly number[]): boolean;
+  pool(): number;
+  /** Takes the Ki of a bet (it throws). */
+  bet(ownerId: number, pool: number, side: Side, stake: number): void;
   /** Pays the Ki of a duel that is over; without a winner they go back. */
   settle(id: number, pool: number, winner: Side | null): void;
   /** Plots of an island with a home on them. */
@@ -119,6 +126,10 @@ export class FightHall {
       pool,
       fight: new Fight(a.id, a.from.island, a.from.rings, a.from, a.to, now, (f, e) => this.doors.toIsland(a.from.island, { type: 'fight', f: this.seen(live, f), ...(e ? { e } : {}) }), this.doors.homes(a.from.island), this.whisper(a.id, owners)),
     };
+    if (this.doors.watched(a.from.island, owners)) {
+      live.crowd = { on: [0, 0], bets: new Map() };
+      live.fight.openMs = RULES.fight.crowd.openMs;
+    }
     this.live.set(a.id, live);
     this.close(a, 'yes');
     owners.forEach((o, side) => this.doors.walking(o) && live.fight.arrive(side as Side, now));
@@ -129,7 +140,22 @@ export class FightHall {
 
   /** The duel as everybody sees it, with what is on it. */
   private seen(l: Live, f: FightView): FightView {
-    return l.stake ? { ...f, stake: l.stake } : f;
+    return l.stake || l.crowd ? { ...f, ...(l.stake ? { stake: l.stake } : {}), ...(l.crowd ? { crowd: l.crowd.on } : {}) } : f;
+  }
+
+  /** Who watches puts Ki on one of the two, before the first round. */
+  bet(ownerId: number, id: unknown, sideRaw: unknown, stake: number): void {
+    const l = this.live.get(Number(id));
+    if (!l?.crowd || (l.fight.phase !== 'wait' && l.fight.phase !== 'pick')) throw new GameError(409, 'bets_closed', 'Bets on this duel are closed.');
+    if (l.owners.includes(ownerId)) throw new GameError(403, 'bet_own', 'You cannot bet on your own duel.');
+    if (sideRaw !== 0 && sideRaw !== 1) throw new GameError(400, 'bad_side', 'side must be 0 or 1.');
+    if (l.crowd.bets.has(ownerId)) throw new GameError(409, 'already_bet', 'You have already bet on this duel.');
+    l.pool ??= this.doors.pool();
+    this.doors.bet(ownerId, l.pool, sideRaw, stake);
+    l.crowd.bets.set(ownerId, { side: sideRaw, stake });
+    l.crowd.on[sideRaw] += stake;
+    this.doors.toOwner(ownerId, { type: 'fight_bet', id: l.fight.id, side: sideRaw, stake } satisfies FightBetNews);
+    this.doors.toIsland(l.fight.island, { type: 'fight', f: this.seen(l, l.fight.view(this.doors.now())) });
   }
 
   /** A duel with the master, who comes to where the player is. `free`: the prize of today has been played for, this one is only to train. */
@@ -220,8 +246,9 @@ export class FightHall {
   current(island: number): FightMessage[] {
     return [...this.live.values()].filter((l) => l.fight.island === island).map((l) => ({ type: 'fight', f: this.seen(l, l.fight.view(this.doors.now())) }));
   }
-  /** For a chat socket that has just opened: a challenge that is still waiting. */
+  /** For a chat socket that has just opened: a challenge that is still waiting, and the bets it had made. */
   waiting(ownerId: number): unknown[] {
-    return [...this.asks.values()].filter((a) => a.to.ownerId === ownerId).map((a) => ({ type: 'fight_ask', ask: this.view(a) }));
+    const bets = [...this.live.values()].flatMap((l) => (l.crowd?.bets.has(ownerId) ? [{ type: 'fight_bet', id: l.fight.id, ...l.crowd.bets.get(ownerId)! } satisfies FightBetNews] : []));
+    return [...bets, ...[...this.asks.values()].filter((a) => a.to.ownerId === ownerId).map((a) => ({ type: 'fight_ask', ask: this.view(a) }))];
   }
 }

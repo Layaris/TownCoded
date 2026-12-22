@@ -453,7 +453,7 @@ describe('Challenges and the weekly ranking', () => {
     const mail: { to: number; m: { type: string; how?: string; ask?: { id: number } } }[] = [];
     const won: [number, number][] = [];
     const onFoot = new Set<number>();
-    const h = new FightHall({ homes: () => [], stake: () => 1, settle: () => undefined, walking: (o) => onFoot.has(o), now: () => now, toOwner: (to, m) => mail.push({ to, m: m as never }), toIsland: () => undefined, won: (w, l) => won.push([w, l]), master: () => undefined, practiced: () => undefined });
+    const h = new FightHall({ homes: () => [], watched: () => false, pool: () => 1, bet: () => undefined, stake: () => 1, settle: () => undefined, walking: (o) => onFoot.has(o), now: () => now, toOwner: (to, m) => mail.push({ to, m: m as never }), toIsland: () => undefined, won: (w, l) => won.push([w, l]), master: () => undefined, practiced: () => undefined });
     const who = (ownerId: number, island = 1): Contender => ({ ownerId, handle: `s${ownerId}`, name: `S${ownerId}`, aura: null, style: 'fists' as const, island, rings: 0 });
     const pass = (ms: number) => {
       for (let i = 0; i < ms; i += 200) {

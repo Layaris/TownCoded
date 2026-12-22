@@ -63,6 +63,12 @@ export class World extends DurableObject<Env> {
       this.ctx.waitUntil(this.scheduleBroadcast());
       return pool;
     },
+    watched: (island, fighters) => this.contenders().some((c) => c.island === island && !fighters.includes(c.ownerId) && this.engine.mayStake(c.ownerId)),
+    pool: () => this.engine.newPool(),
+    bet: (o, pool, side, ki) => {
+      this.engine.betFight(o, pool, side, ki);
+      this.ctx.waitUntil(this.scheduleBroadcast());
+    },
     settle: (id, pool, winner) => {
       for (const { ownerId, ...k } of this.engine.settleFight(pool, winner)) this.send(`o:${ownerId}`, JSON.stringify({ type: 'fight_ki', id, ...k } satisfies FightKiNews));
       this.ctx.waitUntil(this.scheduleBroadcast());
@@ -1238,8 +1244,14 @@ export class World extends DurableObject<Env> {
           this.runFights();
           return ok({ level, free }, 201);
         }
+        // Who watches: what they could bet, and the bet.
+        if (b.step === 'purse') return ok({ purse: e.purse(a) });
+        if (b.step === 'bet') {
+          this.fights.bet(me.ownerId, b.fight, b.side, Number(b.stake));
+          return ok({ ok: true }, 201);
+        }
         if (b.step === 'style') return ok({ mine: e.wearStyle(me.ownerId, b.style) });
-        throw new GameError(400, 'bad_step', 'step must be view, ask, yes, no, practice or style.');
+        throw new GameError(400, 'bad_step', 'step must be view, ask, yes, no, purse, bet, practice or style.');
       }
       // Games on foot (tag, hide and seek, king of the hill, the ghost), tokens and the token shop.
       case 'isle': {
