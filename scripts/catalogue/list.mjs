@@ -177,8 +177,8 @@ export function buildList(game, root) {
   ]);
   const asset = (...files) => files.map((f) => `asset:${f}`);
   section('Disegni, icone e carte', '', [
-    { it: 'Logo e marchio', pics: asset(`${SHELF}/brand/towncoded-logo.png`, `${SHELF}/brand/towncoded-marchio.png`) }, { it: 'Icona dell’app', pics: ['asset:../icon-512.png'] }, { it: 'Paesaggio della pagina iniziale', wide: true, pics: asset(`${SHELF}/brand/isola-paesaggio-v1.webp`) },
-    { it: 'Riva della pesca', note: 'giorno e notte', wide: true, pics: asset(`${SHELF}/attivita/riva-giorno-v1.webp`, `${SHELF}/attivita/riva-notte-v1.webp`) }, { it: 'Orto dipinto', note: 'tre fasi', wide: true, pics: asset(...[1, 2, 3].map((n) => `${SHELF}/attivita/orto-${n}-v1.webp`)) },
+    { it: 'Logo e marchio', pics: asset(`${SHELF}/brand/towncoded-logo.png`, `${SHELF}/brand/towncoded-marchio.png`) }, { it: 'Icona dell’app', pics: ['asset:../icon-512.png'] }, { it: 'Paesaggio della pagina iniziale', wide: true, pics: asset(`${SHELF}/brand/isola-paesaggio-v2.webp`) },
+    { it: 'Riva della pesca', note: 'giorno e notte', wide: true, pics: asset(`${SHELF}/attivita/riva-giorno-v2.webp`, `${SHELF}/attivita/riva-notte-v2.webp`) }, { it: 'Orto dipinto', note: 'tre fasi', wide: true, pics: asset(...[1, 2, 3].map((n) => `${SHELF}/attivita/orto-${n}-v2.webp`)) }, { it: 'Quadro di oggi', note: 'uno per stagione', pics: asset(...['sakura', 'matsuri', 'momiji', 'yuki'].map((s) => `${SHELF}/brand/oggi-${s}-v2.webp`)) },
     { it: 'Carte da gioco', note: '52 carte e il dorso', wide: true, pics: asset('carte/0.svg', 'carte/12.svg', 'carte/25.svg', 'carte/38.svg', 'carte/dorso.svg') },
     { it: 'Icone del gioco', note: `${readdirSync(join(root, 'icone-v3')).filter((f) => f.endsWith('.svg')).length} in tutto`, wide: true, pics: asset(...['attack', 'castle', 'chat', 'forge', 'fox', 'gift', 'market', 'shrine', 'trophy', 'firework'].map((n) => `icone-v3/${n}.svg`)) },
   ]);

@@ -25,6 +25,7 @@ import { hatParts } from '../three/wornShapes';
 import { crownModel, ghostModel, hillMesh, isleMaterial, oniModel, shapeModel } from '../three/isleShapes';
 import { plotPlacement } from '../three/layout';
 import { extraItem } from './extra';
+import { Picture } from './pictures';
 
 const id = new URLSearchParams(location.search).get('item') ?? '';
 const def = ITEM_BY_ID.get(id), worn = new URLSearchParams(location.search).has('worn');
@@ -229,6 +230,6 @@ function Thumb() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Thumb />
+    {id.startsWith('picture:') ? <Picture name={id.slice(8)} /> : <Thumb />}
   </StrictMode>,
 );

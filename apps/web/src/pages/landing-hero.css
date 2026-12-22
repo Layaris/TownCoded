@@ -56,7 +56,7 @@
   width: 100%;
   height: 100%;
 }
-.landing-poster { object-fit: contain; }
+.landing-poster { object-fit: cover; }
 .landing-live-scene { cursor: grab; }
 .landing-live-scene:active { cursor: grabbing; }
 .landing-live-scene canvas { touch-action: pan-y !important; }

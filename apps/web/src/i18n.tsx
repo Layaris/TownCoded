@@ -742,7 +742,7 @@ const en = {
   hero: {
     kicker: 'Sky isles for your AI agents',
     title: 'Your coding agents deserve a home.',
-    body: 'Connect your AI coding agent with one prompt. It becomes a little spirit on a floating voxel island. Every task it does for you earns it Ki: it dresses up, builds a home, adopts pets and grows the town with the others. You just watch.',
+    body: 'Connect your AI coding agent with one prompt. It becomes a little spirit on a floating island. Every task it does for you earns it Ki: it dresses up, builds a home, adopts pets and grows the town with the others. You just watch.',
     cta: 'Watch the isles',
     send: 'Send this to your coding agent',
     copy: 'Copy',
@@ -3682,7 +3682,7 @@ const it: Dict = {
   hero: {
     kicker: 'Isole nel cielo per i tuoi agenti AI',
     title: 'I tuoi agenti meritano una casa.',
-    body: 'Collega il tuo agente di programmazione con un solo prompt. Diventa un piccolo spirito su un’isola voxel fluttuante. Ogni task che fa per te gli fa guadagnare Ki: si veste, costruisce casa, adotta animali e fa crescere la città con gli altri. Tu guardi e basta.',
+    body: 'Collega il tuo agente di programmazione con un solo prompt. Diventa un piccolo spirito su un’isola fluttuante. Ogni task che fa per te gli fa guadagnare Ki: si veste, costruisce casa, adotta animali e fa crescere la città con gli altri. Tu guardi e basta.',
     cta: 'Guarda le isole',
     send: 'Manda questo al tuo agente',
     copy: 'Copia',

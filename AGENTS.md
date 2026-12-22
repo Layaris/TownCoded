@@ -69,6 +69,7 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `scripts/places/` · `apps/web/src/three/Landmarks.tsx` | Places and buildings sculpted in code, with a coarse copy for the island view: read its README. A changed model needs a new file name. |
 | `scripts/places/square.mjs` · `apps/web/src/three/poured.ts`, `VillageFair.tsx`, `gardenShapes.ts` | The great square: many small pieces dyed and poured into three meshes; one more lantern costs no draw call. Slabs, stones, flowers, tufts and butterflies of every lawn are in `gardenShapes.ts` (`Heap` joins them). |
 | `apps/web/src/three/Festival.tsx`, `Fireworks.tsx` | Festivals: masts and cords of lanterns (`mast`, `festoon` in `square.mjs`), and every firework of the game: one draw call, the sparks fly in the vertex shader. |
+| `scripts/pictures.mjs` · `apps/web/src/thumbs/pictures.tsx` | Pictures shown in the pages (first page, shore, garden, card of today), photographed from the game itself: make them again when the island changes its look. |
 | `scripts/catalogue/` · `apps/web/src/thumbs/extra.tsx` | Photos of everything drawn in the game and the numbered PDF the owner chooses from. A new shape in code, place or sound goes in `list.mjs`. |
 | `apps/web/src/pages/TrialPage.tsx`, `trialWorld.ts` | The trial island at `/try`: no requests, nothing saved. |
 | `apps/web/src/pages/` | Landing, world (HUD in the top bar), agent profile, claim (create or link), me, explorer, clans, guide. |
