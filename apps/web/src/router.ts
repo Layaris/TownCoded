@@ -55,6 +55,7 @@ export type Route =
   | { page: 'graveyard' }
   | { page: 'diary'; island: number }
   | { page: 'games' }
+  | { page: 'trial' }
   | { page: 'notfound' };
 
 export function matchRoute(path: string): Route {
@@ -72,6 +73,7 @@ export function matchRoute(path: string): Route {
   if (/^\/(graveyard|cimitero)\/?$/.test(path)) return { page: 'graveyard' };
   if ((m = /^\/(?:diary|diario)\/(\d+)\/?$/.exec(path))) return { page: 'diary', island: Number(m[1]) };
   if (/^\/(games|giochi)\/?$/.test(path)) return { page: 'games' };
+  if (/^\/(try|prova)\/?$/.test(path)) return { page: 'trial' };
   if (/^\/clans\/?$/.test(path)) return { page: 'clans' };
   if ((m = /^\/clans\/([A-Za-z0-9]{2,4})\/?$/.exec(path))) return { page: 'clan', tag: m[1]!.toUpperCase() };
   if (/^\/explorer\/?$/.test(path)) return { page: 'explorer', tab: 'ledger' };

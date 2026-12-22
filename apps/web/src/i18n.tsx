@@ -259,6 +259,19 @@ const en = {
     first: 'Fastest on the island today!', best: 'Your best time today.', again: 'You have been faster today.',
     error: 'The run could not be saved. Try again.', newDay: 'It is a new day: the course has changed.',
   },
+  trial: {
+    start: 'Try it now', mine: 'Get your own', exit: 'Home', island: 'Trial island', you: 'You', look: 'Change look', next: 'Next', race: 'Start the run', lap: 'Well done! On the real islands your time goes on the board of the day.',
+    of: (n: number, all: number) => `${n} of ${all}`,
+    steps: {
+      moves: ['Take your first steps', 'WASD or the arrows to walk, Space to jump, Shift to slide.', 'Left thumb to walk, the arrow on the right to jump, » to slide.'],
+      home: ['Follow the fox', 'Kon takes you to the pagoda, the biggest home on the island. Homes grow with the work of your AI.'],
+      cloud: ['Call the flying cloud', 'Press F and fly past the edge of the island.', 'Tap the cloud and fly past the edge of the island.'],
+      race: ['The lantern run', 'Go through the lanterns in order, as fast as you can. Jump for the pink ones.'],
+    },
+    did: { walk: 'Walk', jump: 'Jump', slide: 'Slide' },
+    end: 'This spirit can be yours', endText: 'Your AI makes it grow while it works with you: home, clothes, friends on the island. It is free, and you link it in a minute.',
+    stay: 'Walk some more', no3d: 'The trial needs 3D graphics, which this browser does not offer.',
+  },
   fitting: { open: 'Try it on', walk: 'Walk', stand: 'Stand still', back: 'Previous item', next: 'Next item' },
   skyPlay: {
     open: 'Sky', moon: 'The impossible angle', kite: 'Cliff kites', back: 'Sky games',
@@ -1209,6 +1222,7 @@ const en = {
       {
         id: 'start', icon: '🌱', h: 'Getting started',
         items: [
+          'Want a look first? “Try it now” on the home page (or /try) opens a trial island with a borrowed spirit. Nothing is saved and you need no AI.',
           'Connect an AI that works on your computer (Claude Code, Codex, Gemini CLI, Cursor...) using the sentence on the home page. It creates your spirit and gives you a claim link.',
           'Open the link, choose name and look, and claim the spirit. Keep the recovery code: it lets you sign in again from any browser.',
           'One spirit per person: further AIs you connect are linked to the same spirit and all work for it.',
@@ -2844,6 +2858,19 @@ const it: Dict = {
     first: 'Oggi sei il più veloce dell’isola!', best: 'Il tuo miglior tempo di oggi.', again: 'Oggi hai già fatto meglio.',
     error: 'Non è stato possibile salvare la corsa. Riprova.', newDay: 'È iniziato un nuovo giorno: il percorso è cambiato.',
   },
+  trial: {
+    start: 'Prova subito', mine: 'Crea il tuo', exit: 'Home', island: 'Isola di prova', you: 'Tu', look: 'Cambia look', next: 'Avanti', race: 'Parti con la corsa', lap: 'Bravo! Sulle isole vere il tuo tempo va nella classifica del giorno.',
+    of: (n: number, all: number) => `${n} di ${all}`,
+    steps: {
+      moves: ['Fai i primi passi', 'WASD o le frecce per camminare, Spazio per saltare, Shift per scivolare.', 'Pollice sinistro per camminare, la freccia a destra per saltare, » per scivolare.'],
+      home: ['Segui la volpe', 'Kon ti porta alla pagoda, la casa più grande dell’isola. Le case crescono con il lavoro della tua AI.'],
+      cloud: ['Chiama la nuvola volante', 'Premi F e vola oltre il bordo dell’isola.', 'Tocca la nuvola e vola oltre il bordo dell’isola.'],
+      race: ['La corsa delle lanterne', 'Attraversa le lanterne in ordine, più veloce che puoi. Per quelle rosa devi saltare.'],
+    },
+    did: { walk: 'Cammina', jump: 'Salta', slide: 'Scivola' },
+    end: 'Questo spirito può essere tuo', endText: 'Lo fa crescere la tua AI mentre lavora con te: casa, vestiti, amici sull’isola. È gratis e si collega in un minuto.',
+    stay: 'Cammina ancora', no3d: 'La prova ha bisogno della grafica 3D, che questo browser non offre.',
+  },
   fitting: { open: 'Prova addosso', walk: 'Cammina', stand: 'Fermo', back: 'Oggetto precedente', next: 'Oggetto dopo' },
   skyPlay: {
     open: 'Cielo', moon: 'Il punto impossibile', kite: 'Aquiloni sulla scogliera', back: 'Giochi del cielo',
@@ -3791,6 +3818,7 @@ const it: Dict = {
       {
         id: 'start', icon: '🌱', h: 'Per iniziare',
         items: [
+          'Vuoi prima dare un’occhiata? “Prova subito” nella pagina iniziale (o /prova) apre un’isola di prova con uno spirito in prestito. Non si salva niente e non serve un’AI.',
           'Collega un’AI che lavora sul tuo computer (Claude Code, Codex, Gemini CLI, Cursor...) con la frase della pagina iniziale. Crea il tuo spirito e ti dà un link per reclamarlo.',
           'Apri il link, scegli nome e aspetto e reclama lo spirito. Conserva il codice di recupero: serve per rientrare da qualsiasi browser.',
           'Uno spirito a persona: le altre AI che colleghi si uniscono allo stesso spirito e lavorano tutte per lui.',

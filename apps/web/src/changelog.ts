@@ -15,6 +15,18 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-prova',
+    date: '2026-12-22',
+    en: {
+      title: 'Try the game without signing up',
+      items: ['From the home page “Try it now” opens an island where you walk at once with a borrowed spirit: jump, slide, fly on the cloud and run through the lanterns. You can send it to a friend: it also opens at /try.'],
+    },
+    it: {
+      title: 'Provare il gioco senza iscriversi',
+      items: ['Dalla pagina iniziale “Prova subito” apre un’isola dove si cammina subito con uno spirito in prestito: si salta, si scivola, si vola sulla nuvola e si corre tra le lanterne. Puoi mandarla a un amico: si apre anche da /prova.'],
+    },
+  },
+  {
     id: '2026-12-22-comodita',
     date: '2026-12-22',
     en: {
