@@ -74,7 +74,9 @@ try {
   db.close();
   await start();
 
-  const seen = /id: '([^']+)'/.exec(readFileSync(join(repo, 'apps/web/src/changelog.ts'), 'utf8').split('CHANGELOG').at(-1))?.[1] ?? '';
+  const web = join(repo, 'apps/web/src');
+  const last = readdirSync(join(web, 'news')).filter((name) => name.endsWith('.ts')).sort().at(-1);
+  const seen = /id: '([^']+)'/.exec(readFileSync(last ? join(web, 'news', last) : join(web, 'changelog.ts'), 'utf8').split('CHANGELOG').at(-1))?.[1] ?? '';
   const browser = await openBrowser();
   // The island is heavy to draw without a graphics card: few at a time.
   await sideBySide(wanted, 3, async ([id, { at, wait, phone, dark }]) => {

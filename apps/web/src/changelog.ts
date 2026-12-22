@@ -1,6 +1,8 @@
 /**
- * What's new, newest first. Every user-facing release adds an entry here (both languages):
- * players see it once in a box, and pages left open get a "reload" banner when a new deploy lands.
+ * What's new, newest first. Every user-facing release adds an entry (both languages), as a new file in news/ (see news/README.md), so
+ * that works going on together never touch the same lines. The entries below are the ones from before 2026-12-22 evening.
+ *
+ * Players see it once in a box, and pages left open get a "reload" banner when a new deploy lands.
  */
 import { RANKS, RULES, SKY_FISH } from '@towncoded/shared';
 
@@ -13,7 +15,11 @@ export interface Release {
   it: { title: string; items: string[] };
 }
 
+const files = import.meta.glob<Release>('./news/*.ts', { eager: true, import: 'default' });
+
 export const CHANGELOG: readonly Release[] = [
+  // The name of a file starts with day and time: the last one comes first.
+  ...Object.keys(files).sort().reverse().map((name) => files[name]!),
   {
     id: '2026-12-22-spiriti-nuovi',
     date: '2026-12-22',

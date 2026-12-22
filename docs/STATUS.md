@@ -6,6 +6,8 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 `claude/towncoded-audit-fixes` (waiting for the owner's review, not merged): outcome, files and proof per point in
 [CLAUDE-BUG-AUDIT-ESITI.md](CLAUDE-BUG-AUDIT-ESITI.md).
 
+New entries are files in [status/](status/README.md), one per finished work. Here are the ones up to 2026-12-22, 13:20 UTC.
+
 ## Done
 
 - **Spirits sculpted again** (2026-12-22, owner's request and yes after the pictures before and after). No migration, looks and items unchanged. (1) Sculpture: `scripts/spirits/spirit.py`
