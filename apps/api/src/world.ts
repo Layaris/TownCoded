@@ -3,6 +3,7 @@ import { ACTIONS, RULES, readStep, type StrollStep, type Weather, type WorldSnap
 import { Engine, GameError } from './engine/engine.js';
 import type { Env } from './env.js';
 import { FightHall } from './fights.js';
+import { Playground } from './playground.js';
 import { RateLimiter } from './ratelimit.js';
 import { envVapid, makeVapidKeys, sendPing, type VapidKeys } from './push.js';
 
@@ -53,6 +54,17 @@ export class World extends DurableObject<Env> {
     won: (w, l) => void this.engine.fightWon(w, l),
     walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some((ws) => ws.deserializeAttachment() != null),
   });
+  private readonly ground = new Playground({
+    now: () => Date.now(),
+    toOwner: (o, m) => this.send(`o:${o}`, JSON.stringify(m)),
+    toIsland: (i, m) => this.send(`i:${i}`, JSON.stringify(m)),
+    here: (island) => this.contenders().filter((c) => c.island === island),
+    walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some((ws) => ws.deserializeAttachment() != null),
+    fighting: (o) => this.fights.fighting(o),
+    done: (kind, players) => this.engine.isleDone(kind, players),
+  });
+  /** When the secret times of the games are looked at next. Unknown after a restart. */
+  private isleNext: number | null | undefined;
   private fightTimer: ReturnType<typeof setInterval> | null = null;
   private pending = new Set<number>();
   private pendingPush = new Set<number>();
@@ -101,17 +113,61 @@ export class World extends DurableObject<Env> {
   }
 
   /**
-   * Blows and rounds need a clock finer than alarms. It runs only while somebody is fighting or being challenged, then
-   * stops, so the world can sleep again.
+   * Blows, rounds and games need a clock finer than alarms. It runs only while somebody is fighting, being challenged or
+   * playing, or while something is in the air, then stops, so the world can sleep again.
    */
   private runFights(): void {
-    if (this.fightTimer != null || !this.fights.busy) return;
+    if (this.fightTimer != null || !(this.fights.busy || this.ground.busy)) return;
     this.fightTimer = setInterval(() => {
       this.fights.tick();
-      if (this.fights.busy || this.fightTimer == null) return;
+      this.ground.tick();
+      if (this.fights.busy || this.ground.busy || this.fightTimer == null) return;
       clearInterval(this.fightTimer);
       this.fightTimer = null;
     }, 50);
+  }
+
+  /** Signed-in humans with the site open, as spirits that can play. */
+  private contenders() {
+    return this.onlineOwners().flatMap((o) => this.engine.contender(o) ?? []);
+  }
+
+  /** The one alarm of this object serves the snapshots and the secret times: it always rings for the nearest. */
+  private async wake(at: number): Promise<void> {
+    const set = await this.ctx.storage.getAlarm();
+    if (set == null || set > at) await this.ctx.storage.setAlarm(at);
+  }
+
+  /** The game night and the ghosts: called by the alarm, by the ten-minute tick and when somebody opens the site. */
+  private async isleClock(arrived = false): Promise<void> {
+    const now = Date.now();
+    const due = this.engine.isleDue();
+    let next = due.next;
+    if (due.night || due.ghost) {
+      const islands = new Map(this.contenders().map((c) => [c.island, c.rings]));
+      if (due.night)
+        for (const [island, rings] of islands) {
+          if (due.done.includes(island)) continue;
+          // A game of their own is on: the surprise follows.
+          if (this.ground.on(island)) next = Math.min(next ?? Infinity, now + 20_000);
+          else {
+            this.ground.surprise(island, rings);
+            this.engine.isleNightDone(island);
+          }
+        }
+      if (due.ghost && islands.size) {
+        const free = [...islands].filter(([island]) => !this.ground.on(island));
+        const [least, most] = RULES.isle.ghosts.lateMs;
+        // It waited for somebody to come: a few minutes more, so nobody can tell when.
+        const again = arrived ? now + least! + Math.random() * (most! - least!) : free.length ? null : now + 3 * 60_000;
+        if (again == null) for (const [island, rings] of free) this.ground.haunt(island, rings);
+        else next = Math.min(next ?? Infinity, again);
+        this.engine.isleGhost(again);
+      }
+      this.runFights();
+    }
+    this.isleNext = next;
+    if (next != null) await this.wake(next);
   }
 
   // ---------------------------------------------------------------------------
@@ -133,7 +189,7 @@ export class World extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server, [`i:${island}`, ipTag]);
     server.send(first.json);
     server.send(JSON.stringify({ type: 'presence', online: this.onlineOwners().length }));
-    for (const f of this.fights.current(island)) server.send(JSON.stringify(f));
+    for (const f of [...this.fights.current(island), ...this.ground.current(island)]) server.send(JSON.stringify(f));
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -167,8 +223,10 @@ export class World extends DurableObject<Env> {
     server.serializeAttachment({ at: Date.now() });
     server.send(JSON.stringify({ type: 'chat_history', ...this.engine.chatHistory(ownerId) }));
     for (const ask of this.fights.waiting(ownerId)) server.send(JSON.stringify(ask));
+    for (const call of this.ground.waiting(this.engine.contender(ownerId))) server.send(JSON.stringify(call));
     this.engine.touchOwner(ownerId);
     this.presenceBroadcast();
+    this.ctx.waitUntil(this.isleClock(true).then(() => this.scheduleBroadcast()));
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -196,6 +254,8 @@ export class World extends DurableObject<Env> {
     this.ctx.acceptWebSocket(pair[1], ['walk', tag]);
     pair[1].serializeAttachment({ ...who, owner: ownerId });
     this.fights.arrive(ownerId);
+    const me = this.engine.contender(ownerId);
+    if (me && !this.fights.fighting(ownerId)) this.ground.arrive(me);
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
@@ -208,9 +268,12 @@ export class World extends DurableObject<Env> {
       const now = Date.now();
       let count = this.steps.get(ws);
       if (!count || now - count.from >= 1000) this.steps.set(ws, (count = { from: now, n: 0 }));
-      if (++count.n > (this.fights.fighting(who.owner) ? RULES.fight : RULES.stroll).stepsPerSecond) return;
-      if (!this.fights.step(who.owner, step)) return;
-    } else this.fights.away(who.owner);
+      if (++count.n > (this.fights.fighting(who.owner) || this.ground.swift(who.owner) ? RULES.fight : RULES.stroll).stepsPerSecond) return;
+      if (!this.fights.step(who.owner, step) || !this.ground.step(who.owner, step, () => this.engine.contender(who.owner))) return;
+    } else {
+      this.fights.away(who.owner);
+      this.ground.away(who.owner);
+    }
     this.send(`i:${who.island}`, JSON.stringify({ type: 'walk', handle: who.handle, at: step }));
   }
 
@@ -260,7 +323,11 @@ export class World extends DurableObject<Env> {
       else {
         const who = ws.deserializeAttachment() as Walker | null;
         // A few presses a second are a player; more is a script.
-        if (who && this.limits.allow(`fight:${who.owner}`, 24, 1000)) this.fights.hear(who.owner, message);
+        if (who && this.limits.allow(`fight:${who.owner}`, 24, 1000)) {
+          if (this.fights.fighting(who.owner)) this.fights.hear(who.owner, message);
+          else this.ground.hear(who.owner, message);
+          this.runFights();
+        }
       }
       return;
     }
@@ -283,6 +350,11 @@ export class World extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
+    // Rung only for the secret times: nothing to send to the viewers.
+    const only = this.isleNext != null && this.isleNext <= Date.now() && !this.pending.size && !this.pendingPush.size;
+    if (this.isleNext === undefined || (this.isleNext != null && this.isleNext <= Date.now())) await this.isleClock();
+    else if (this.isleNext != null) await this.wake(this.isleNext);
+    if (only) return this.scheduleBroadcast();
     // Push pings are batched here too (at most 40 owners per alarm, to respect subrequest limits).
     if (this.pendingPush.size) {
       const owners = [...this.pendingPush].slice(0, 40);
@@ -292,7 +364,7 @@ export class World extends DurableObject<Env> {
         const status = await sendPing(endpoint, keys, this.env).catch(() => 0);
         if (status === 404 || status === 410) this.engine.removePush(null, endpoint);
       }
-      if (this.pendingPush.size) await this.ctx.storage.setAlarm(Date.now() + BROADCAST_DELAY_MS);
+      if (this.pendingPush.size) await this.wake(Date.now() + BROADCAST_DELAY_MS);
     }
     const dirty = this.pending.size ? [...this.pending] : [0];
     this.pending.clear();
@@ -332,7 +404,7 @@ export class World extends DurableObject<Env> {
     const dirty = this.engine.takeDirty();
     if (!dirty.length && !this.pendingPush.size) return;
     for (const d of dirty) this.pending.add(d);
-    if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(Date.now() + BROADCAST_DELAY_MS);
+    await this.wake(Date.now() + BROADCAST_DELAY_MS);
   }
 
   // ---------------------------------------------------------------------------
@@ -921,18 +993,53 @@ export class World extends DurableObject<Env> {
           return ok({ ...e.fightBoard(a), here: here.slice(0, 50).map((c) => ({ handle: c!.handle, name: c!.name, busy: this.fights.fighting(c!.ownerId) })) });
         }
         if (b.step === 'ask') {
-          const to = this.onlineOwners().map((o) => e.contender(o)).find((c) => c?.handle === b.to);
+          const to = this.contenders().find((c) => c.handle === b.to);
           if (!to) throw new GameError(404, 'fight_offline', 'That player is not on the site right now.');
+          if (this.ground.playing(me.ownerId) || this.ground.playing(to.ownerId)) throw new GameError(409, 'fight_busy', 'One of you is playing.');
           const r = this.fights.ask(me, to);
           this.runFights();
           return ok(r, 201);
         }
         if (b.step === 'yes' || b.step === 'no') {
+          if (b.step === 'yes' && this.ground.playing(me.ownerId)) throw new GameError(409, 'fight_busy', 'Finish your game first.');
           const r = this.fights.answer(me.ownerId, b.ask_id, b.step === 'yes');
+          // A duel begins: a game the two were waiting for goes on without them.
+          if (b.step === 'yes') for (const c of this.contenders()) if (c.handle === r.ask.from.handle || c.handle === r.ask.to.handle) this.ground.leave(c);
           this.runFights();
           return ok(r);
         }
         throw new GameError(400, 'bad_step', 'step must be view, ask, yes or no.');
+      }
+      // Games on foot (tag, hide and seek, king of the hill, the ghost), tokens and the token shop.
+      case 'isle': {
+        if (!human) throw new GameError(403, 'humans_only', 'Only your human can play on the island.');
+        this.limit(`isle-act:${a.id}`, 30, 60_000);
+        const me = e.contender(a.owner_id!);
+        if (!me) throw new GameError(404, 'not_found', 'No spirit.');
+        const run = (g: unknown, status = 200) => {
+          this.runFights();
+          return ok({ g }, status);
+        };
+        switch (b.step) {
+          case 'view':
+            return ok({ ...e.isleView(a), here: this.contenders().filter((c) => c.island === me.island && c.ownerId !== me.ownerId).length });
+          case 'start':
+            return run(this.ground.start(me, b.game), 201);
+          case 'join':
+            return run(this.ground.join(me, b.id));
+          case 'begin':
+            return run(this.ground.begin(me));
+          case 'leave':
+            this.ground.leave(me);
+            return run(null);
+          case 'no':
+            this.ground.refuse(me);
+            return ok({ ok: true });
+          case 'buy':
+            return ok(e.tokenBuy(a, b.item));
+          default:
+            throw new GameError(400, 'bad_step', 'step must be view, start, join, begin, leave, no or buy.');
+        }
       }
       case 'studio':
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can restore a home.');
@@ -1001,6 +1108,7 @@ export class World extends DurableObject<Env> {
     } catch (err) {
       console.error('wishlists', err);
     }
+    await this.isleClock();
     await this.scheduleBroadcast();
     return r;
   }
@@ -1041,8 +1149,14 @@ export class World extends DurableObject<Env> {
   }
 
   async admin(action: string, arg: unknown): Promise<CallResult> {
-    if ((action === 'seed' || action === 'showcase' || action === 'wardemo') && this.env.DEV_TOOLS !== '1') return { status: 403, body: { error: 'dev_only', message: 'Seeding needs DEV_TOOLS=1.' } };
+    if ((action === 'seed' || action === 'showcase' || action === 'wardemo' || action === 'isle') && this.env.DEV_TOOLS !== '1') return { status: 403, body: { error: 'dev_only', message: 'Seeding needs DEV_TOOLS=1.' } };
     try {
+      if (action === 'isle') {
+        this.engine.isleTrial(arg);
+        await this.isleClock();
+        await this.scheduleBroadcast();
+        return { status: 200, body: { ok: true } };
+      }
       const r = this.engine.admin(action, arg);
       await this.scheduleBroadcast();
       return { status: 200, body: r };

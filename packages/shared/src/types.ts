@@ -26,6 +26,8 @@ export interface AgentView {
   accessory: string | null;
   /** Holds today's best lantern run on its island. */
   fastest?: boolean;
+  /** Best of last week in the games on foot: wears the crown for everyone to see. */
+  champion?: boolean;
   /** Glow around the spirit and trail behind it (shop items, optional). */
   secondaryAura?: string;
   aura?: string | null;

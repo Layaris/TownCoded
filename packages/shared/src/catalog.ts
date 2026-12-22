@@ -41,6 +41,8 @@ export interface Item {
   commission?: boolean;
   /** Never sold: turns up by luck while working, fishing or harvesting (RULES.stroll.findChance), once per spirit. */
   found?: boolean;
+  /** Bought only with island tokens (won playing on foot), never with Ki: the price in tokens. One each. */
+  tokens?: number;
   /** For forged items: the capsule rarity of the plain item (decides the forge cost). */
   capsuleOf?: Rarity;
 }
@@ -149,6 +151,16 @@ const BASE_ITEMS: readonly Item[] = [
 
   { id: 'paired_lantern', commission: true, slot: 'decor', price: 0, minLevel: 0, name: T('Twin workshop lantern', 'Lanterna delle due botteghe'), tradable: false, color: '#edaa64' },
 
+  // The token shop: won by playing on the island, one each, never sold for Ki nor traded. Models from scripts/isle-models.mjs.
+  { id: 'isle_frog', tokens: 45, slot: 'head', price: 0, minLevel: 0, name: T('Frog hat', 'Cappello da rana'), tradable: false, color: '#6fbf5a' },
+  { id: 'isle_daruma', tokens: 60, slot: 'head', price: 0, minLevel: 0, name: T('Daruma hat', 'Cappello daruma'), tradable: false, color: '#d8392f' },
+  { id: 'isle_lantern', tokens: 90, slot: 'head', price: 0, minLevel: 0, name: T('Lantern hat', 'Cappello lanterna'), tradable: false, color: '#ffb35c' },
+  { id: 'isle_kabuto', tokens: 160, slot: 'head', price: 0, minLevel: 0, name: T('Samurai helmet', 'Elmo da samurai'), tradable: false, color: '#3a3f5c' },
+  { id: 'isle_snowman', tokens: 50, slot: 'decor', price: 0, minLevel: 0, name: T('Snow spirit', 'Spirito di neve'), tradable: false, color: '#eef6ff' },
+  { id: 'isle_ghost_jar', tokens: 80, slot: 'decor', price: 0, minLevel: 0, name: T('Ghost in a jar', 'Fantasma in barattolo'), tradable: false, color: '#8ff0e0' },
+  { id: 'isle_hill_flag', tokens: 100, slot: 'decor', price: 0, minLevel: 0, name: T('King’s hill', 'Collina del re'), tradable: false, color: '#7fc06a' },
+  { id: 'isle_cup', tokens: 140, slot: 'decor', price: 0, minLevel: 0, name: T('Island games cup', 'Coppa dei giochi'), tradable: false, color: '#ffd166' },
+
   // Album prizes: one for each completed album page, never sold or traded.
   { id: 'album_aquarium', slot: 'decor', price: 0, minLevel: 0, album: 'fish', name: T('Golden aquarium', 'Acquario d’oro'), tradable: false, color: '#ffd166' },
   { id: 'album_scarecrow', slot: 'decor', price: 0, minLevel: 0, album: 'crops', name: T('Harvest scarecrow', 'Spaventapasseri del raccolto'), tradable: false, color: '#e9c46a' },
@@ -212,7 +224,7 @@ export const ITEM_BY_ID: ReadonlyMap<string, Item> = new Map(ITEMS.map((i) => [i
 
 /** Items a spirit can put on its wishlist: shop decorations, pets and clothes (one rule for the site and the server). */
 export function isWishable(item: Item | undefined): boolean {
-  return !!item && item.slot !== 'home' && !item.capsule && !item.forgedFrom && !item.album && !item.commission;
+  return !!item && item.slot !== 'home' && !item.capsule && !item.forgedFrom && !item.album && !item.commission && !item.tokens;
 }
 
 /**

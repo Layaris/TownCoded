@@ -1,0 +1,240 @@
+import { ISLE_GAMES, ITEM_BY_ID, ITEMS, RULES, isWearSlot, type GameResult, type IsleBoardView, type IsleGameKind, type IsleRow } from '@towncoded/shared';
+import { EngineFights } from './fights.js';
+import { fail, safeJson, type AgentRow } from './types.js';
+import { dayKey, randomInt, weekNumber, weekStartAfter, zonedParts, zonedToUtc } from './util.js';
+
+/** The secret times of a town day, kept in `meta` (never sent to pages before they come). */
+interface IsleDay {
+  day: string;
+  /** When the game night starts, and whether players were told and which islands have had their game. */
+  night: number;
+  told: boolean;
+  done: number[];
+  /** When the ghosts come. One that found nobody waits for the first player. */
+  ghosts: number[];
+}
+export interface IsleDue {
+  /** The game night is on: islands that still wait for their surprise game. */
+  night: boolean;
+  done: number[];
+  ghost: boolean;
+  /** When to look again, or null until the next day. */
+  next: number | null;
+}
+type Row = { [K in keyof IsleRow]: IsleRow[K] } & { id: number };
+
+/** Games on foot: tokens and their shop, the ranking and the crown of the week, the secret times of the day. The games run in `Playground`, in memory. */
+export abstract class EngineIsle extends EngineFights {
+  protected abstract storageFull(ownerId: number, extra?: number): boolean;
+  protected abstract freeSpot(ownerId: number): number | null;
+
+  // -------------------------------------------------------------------------
+  // Tokens
+
+  /** The night window touches this moment. */
+  isleNight(now = this.now()): number | null {
+    const d = this.isleDay(now);
+    return now >= d.night && now < d.night + RULES.isle.night.ms ? d.night + RULES.isle.night.ms : null;
+  }
+
+  private tokensOf(ownerId: number) {
+    const r = this.get<{ tokens: number; d: string | null; n: number }>(`SELECT tokens, tokens_day AS d, tokens_today AS n FROM owners WHERE id = ?`, ownerId);
+    const today = dayKey(this.now(), this.tz);
+    return { have: Number(r?.tokens ?? 0), today: r?.d === today ? Number(r.n) : 0, cap: this.isleNight() ? RULES.isle.nightCap : RULES.isle.dayCap };
+  }
+
+  /** Writes down a finished game. Returns the tokens each player really got, after the cap of the day. */
+  isleDone(kind: IsleGameKind, players: (GameResult & { ownerId: number })[]): Map<string, number> {
+    const out = new Map<string, number>();
+    const now = this.now();
+    const week = weekNumber(now, this.tz), day = dayKey(now, this.tz);
+    this.tx(() => {
+      for (const p of players) {
+        const a = this.mainSpirit(p.ownerId);
+        if (!a) continue;
+        const t = this.tokensOf(p.ownerId);
+        const got = Math.max(0, Math.min(p.tokens, t.cap - t.today));
+        out.set(p.handle, got);
+        if (got) this.run(`UPDATE owners SET tokens = tokens + ?, tokens_day = ?, tokens_today = ? WHERE id = ?`, got, day, t.today + got, p.ownerId);
+        this.run(
+          `INSERT INTO isle_scores (week, agent_id, game, played, wins, points, at) VALUES (?, ?, ?, 1, ?, ?, ?)
+           ON CONFLICT (week, agent_id, game) DO UPDATE SET played = played + 1, wins = wins + excluded.wins, points = points + excluded.points, at = excluded.at`,
+          week, a.id, kind, p.won ? 1 : 0, p.points, now,
+        );
+      }
+    });
+    return out;
+  }
+
+  private tokenShop(a: AgentRow): IsleBoardView['shop'] {
+    const mine = new Set(this.all<{ item: string }>(`SELECT DISTINCT item FROM inventory WHERE agent_id = ? OR owner_id = ?`, a.id, a.owner_id).map((r) => r.item));
+    return ITEMS.filter((i) => i.tokens).map((i) => ({ id: i.id, tokens: i.tokens!, owned: mine.has(i.id) }));
+  }
+
+  /** One of each, paid in tokens: hats are worn at once, trophies go on the plot (or in storage). */
+  tokenBuy(agent: AgentRow, itemId: unknown) {
+    return this.tx(() => {
+      const a = this.mainSpirit(agent.owner_id!)!;
+      const item = ITEM_BY_ID.get(String(itemId));
+      if (!item?.tokens) return fail(404, 'unknown_item', 'Not in the token shop.');
+      if (this.tokenShop(a).find((i) => i.id === item.id)!.owned) fail(409, 'already_owned', 'You have it already.');
+      if (this.tokensOf(a.owner_id!).have < item.tokens) fail(402, 'few_tokens', `It costs ${item.tokens} tokens.`);
+      const wear = isWearSlot(item.slot);
+      if (!wear && this.storageFull(a.owner_id!)) fail(409, 'storage_full', 'Your storage is full.');
+      this.run(`UPDATE owners SET tokens = tokens - ? WHERE id = ?`, item.tokens, a.owner_id);
+      if (wear) {
+        this.run(`INSERT INTO inventory (item, agent_id, acquired_at) VALUES (?, ?, ?)`, item.id, a.id, this.now());
+        this.run(`UPDATE agents SET ${item.slot} = ? WHERE id = ?`, item.id, a.id);
+      } else this.run(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, ?, ?)`, item.id, a.owner_id, this.freeSpot(a.owner_id!), this.now());
+      this.event(this.islandOfAgent(a), 'token_buy', a.id, { item: item.id });
+      return this.isleView(a);
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // The ranking and the crown
+
+  private isleRows(week: number, game?: IsleGameKind): Row[] {
+    return this.all<Row>(
+      `SELECT a.id, a.handle, a.name, SUM(s.points) AS points, SUM(s.wins) AS wins, SUM(s.played) AS played
+         FROM isle_scores s JOIN agents a ON a.id = s.agent_id
+        WHERE s.week = ? ${game ? 'AND s.game = ?' : ''} AND a.revoked = 0 AND a.merged_into IS NULL
+        GROUP BY a.id ORDER BY points DESC, wins DESC, MAX(s.at) LIMIT 200`,
+      week, ...(game ? [game] : []),
+    );
+  }
+
+  /** Read for every spirit of every snapshot, so the answer is kept for the week. */
+  private crown: { week: number; id: number | null } | null = null;
+  protected isleChampion(): number | null {
+    const week = weekNumber(this.now(), this.tz);
+    if (this.crown?.week !== week) this.crown = { week, id: this.isleRows(week - 1)[0]?.id ?? null };
+    return this.crown.id;
+  }
+
+  /** Once a week: the crown changes head, and the island hears about it. */
+  protected isleWeek(now: number): void {
+    const week = weekNumber(now, this.tz);
+    const known = this.meta('isle_week');
+    if (Number(known) === week) return;
+    this.setMeta('isle_week', week);
+    this.run(`DELETE FROM isle_scores WHERE week < ?`, week - RULES.isle.keepWeeks);
+    this.crown = null;
+    const id = this.isleChampion();
+    if (known == null || id == null) return;
+    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, id)!;
+    this.event(this.islandOfAgent(a), 'isle_champion', id, {});
+    this.notify(a.owner_id, 'isle_champion', {});
+    this.markDirty(0);
+  }
+
+  isleView(agent: AgentRow): Omit<IsleBoardView, 'here'> {
+    const now = this.now();
+    const week = weekNumber(now, this.tz);
+    const row = ({ handle, name, points, wins, played }: Row): IsleRow => ({ handle, name, points, wins, played });
+    const all = this.isleRows(week);
+    const mine = all.find((r) => r.id === agent.id);
+    const top = this.isleChampion();
+    const who = top == null ? undefined : this.get<{ handle: string; name: string }>(`SELECT handle, name FROM agents WHERE id = ?`, top);
+    return {
+      tokens: this.tokensOf(agent.owner_id!),
+      board: all.slice(0, RULES.isle.board).map(row),
+      games: Object.fromEntries(ISLE_GAMES.map((g) => [g, this.isleRows(week, g).slice(0, RULES.isle.board).map(row)])) as IsleBoardView['games'],
+      me: mine ? row(mine) : null,
+      endsAt: weekStartAfter(now, 1, this.tz),
+      champion: who ? { handle: who.handle, name: who.name } : null,
+      shop: this.tokenShop(agent),
+      nightUntil: this.isleNight(now),
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // The secret times
+
+  private isleDay(now: number): IsleDay {
+    const day = dayKey(now, this.tz);
+    const old = safeJson<IsleDay | null>(this.meta('isle_day'), null);
+    if (old?.day === day) return old;
+    const { night, ghosts } = RULES.isle;
+    const p = zonedParts(now, this.tz);
+    const midnight = zonedToUtc(p.year, p.month, p.day, 0, this.tz);
+    // Wall-clock hours, so a day with a clock change keeps the same evening.
+    const at = (from: number, to: number) => {
+      const minutes = from * 60 + randomInt(Math.round((to - from) * 60) + 1);
+      return zonedToUtc(p.year, p.month, p.day, Math.floor(minutes / 60), this.tz) + (minutes % 60) * 60_000;
+    };
+    const clock = (t: number) => { const z = zonedParts(t, this.tz); return z.hour * 60 + z.minute; };
+    let when = at(night.from, night.to);
+    // Never about the same hour two days in a row.
+    for (let i = 0; old && i < 50 && Math.abs(clock(when) - clock(old.night)) < night.apart; i++) when = at(night.from, night.to);
+    const comes: number[] = [];
+    for (let i = 0; comes.length < ghosts.perDay && i < 200; i++) {
+      const t = at(ghosts.from, ghosts.to);
+      const clear = [when, ...comes].every((x) => Math.abs(x - t) >= ghosts.apart * 60_000);
+      if (clear && t > midnight) comes.push(t);
+    }
+    // A world that starts in the middle of a day does not make up for the hours already gone.
+    const fresh: IsleDay = { day, night: when, told: when - now < night.noticeMs / 2, done: [], ghosts: comes.filter((t) => t > now).sort((a, b) => a - b) };
+    // A world just born has nobody to play with yet: its first surprises come tomorrow.
+    if (now - Number(this.get<{ t: number | null }>(`SELECT MIN(founded_at) AS t FROM islands`)?.t ?? now) < 86_400_000 / 2) Object.assign(fresh, { night: midnight - 86_400_000, told: true, ghosts: [] });
+    this.setMeta('isle_day', JSON.stringify(fresh));
+    return fresh;
+  }
+  private keepDay(d: IsleDay) {
+    this.setMeta('isle_day', JSON.stringify(d));
+  }
+
+  /** Looks at the clock: sends the notice of the game night, and says what should start now and when to look again. */
+  isleDue(): IsleDue {
+    return this.tx(() => {
+      const now = this.now();
+      const r = RULES.isle.night;
+      const d = this.isleDay(now);
+      if (!d.told && now >= d.night - r.noticeMs && now < d.night) {
+        d.told = true;
+        this.keepDay(d);
+        const minutes = Math.max(1, Math.round((d.night - now) / 60_000));
+        for (const { id } of this.all<{ id: number }>(`SELECT id FROM owners WHERE id IN (SELECT owner_id FROM plots)`))
+          if (this.notifyPrefs(id).game_night) this.notify(id, 'game_night', { minutes });
+      }
+      const night = now >= d.night && now < d.night + r.ms;
+      const ghost = d.ghosts.some((t) => t <= now);
+      const later = [d.told ? 0 : d.night - r.noticeMs, d.night, ...d.ghosts].filter((t) => t > now);
+      return { night, done: d.done, ghost, next: later.length ? Math.min(...later) : null };
+    });
+  }
+  /** The surprise game of this island has started. */
+  isleNightDone(island: number): void {
+    this.tx(() => {
+      const d = this.isleDay(this.now());
+      if (!d.done.includes(island)) this.keepDay({ ...d, done: [...d.done, island] });
+    });
+  }
+  /** The ghost came (null), or there was nobody or no room: it comes back at this time. */
+  isleGhost(again: number | null): void {
+    this.tx(() => {
+      const now = this.now();
+      const d = this.isleDay(now);
+      const [first, ...rest] = d.ghosts;
+      if (first == null || first > now) return;
+      this.keepDay({ ...d, ghosts: again == null ? rest : [...rest, again].sort((a, b) => a - b) });
+    });
+  }
+  /** Tests only: moves the secret times. */
+  isleSet(change: Partial<IsleDay>): void {
+    this.tx(() => this.keepDay({ ...this.isleDay(this.now()), ...change }));
+  }
+  /** Local trials (DEV_TOOLS): calls a ghost or the game night now, or crowns this week's leader at once. */
+  isleTrial(what: unknown): void {
+    const now = this.now();
+    if (what === 'ghost') this.isleSet({ ghosts: [now] });
+    if (what === 'night') this.isleSet({ night: now, told: true, done: [] });
+    if (what === 'notice') this.isleSet({ night: now + RULES.isle.night.noticeMs - 1000, told: false, done: [] });
+    if (what === 'crown') {
+      this.tx(() => this.run(`UPDATE isle_scores SET week = week - 1`));
+      this.crown = null;
+      this.markDirty(0);
+    }
+    if (what === 'tokens') this.tx(() => this.run(`UPDATE owners SET tokens = 999`));
+  }
+}

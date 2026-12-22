@@ -1046,6 +1046,16 @@ export const MIGRATIONS: string[][] = [
     `CREATE TABLE fights (id INTEGER PRIMARY KEY, week INTEGER NOT NULL, day TEXT NOT NULL, winner INTEGER NOT NULL, loser INTEGER NOT NULL, at INTEGER NOT NULL)`,
     `CREATE INDEX fights_week ON fights(week)`,
   ],
+  // 63: island tokens (won in the games on foot, never Ki), per human, and the points of the week for the crown.
+  [
+    `ALTER TABLE owners ADD COLUMN tokens INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE owners ADD COLUMN tokens_day TEXT`,
+    `ALTER TABLE owners ADD COLUMN tokens_today INTEGER NOT NULL DEFAULT 0`,
+    `CREATE TABLE isle_scores (
+      week INTEGER NOT NULL, agent_id INTEGER NOT NULL, game TEXT NOT NULL, played INTEGER NOT NULL, wins INTEGER NOT NULL, points INTEGER NOT NULL, at INTEGER NOT NULL,
+      PRIMARY KEY (week, agent_id, game)
+    ) WITHOUT ROWID`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {
