@@ -218,33 +218,22 @@ CENTER = np.array([0, 1.80, -.02])
 
 
 def skull():
+    """A round head with full cheeks and a small chin: the features are painted, only the nose is a small bump."""
     c = Creature('head')
     c.bone('root', None, (0, 0, 0))
     B = 'root'
-    c.ball((0, 1.83, -.03), (.497, .445, .485), B, .10)
-    # Temples to cheekbones to a small chin: a heart seen from the front, a jaw with its corner from the side.
-    c.ball((.145, 1.652, .110), (.250, .190, .296), B, .15, mirror=True)
-    c.ball((.180, 1.545, .005), (.130, .105, .180), B, .13, mirror=True)
-    c.ball((0, 1.482, .180), (.170, .125, .188), B, .14)
-    c.ball((0, 1.390, .288), (.066, .044, .068), B, .09)
-    # The front of the face is a gentle plate, so the eyes sit on it and not on a ball.
-    c.ball((0, 1.70, .155), (.375, .26, .315), B, .12)
-    # The brow comes out a little, the eyes lie a little deeper.
-    c.ball((.150, 1.800, .345), (.130, .040, .090), B, .08, mirror=True)
-    c.ball((.186, 1.665, .555), (.105, .080, .125), B, .055, op=CARVE, mirror=True)
-    # Nose: a bridge that grows, a tip, two small wings.
-    c.cone((0, 1.735, .440), (0, 1.612, .470), .014, .022, B, .050)
-    c.ball((0, 1.597, .486), (.026, .021, .022), B, .026, tag='nose')
-    c.ball((.027, 1.588, .462), (.0135, .0125, .016), B, .016, mirror=True)
-    # Lips and the hollow under them.
-    c.ball((0, 1.476, .380), (.050, .016, .022), B, .045)
+    c.ball((0, 1.82, -.03), (.505, .455, .490), B, .10)
+    c.ball((.175, 1.615, .085), (.300, .205, .315), B, .16, mirror=True)
+    c.ball((0, 1.490, .140), (.215, .120, .235), B, .16)
+    # The front is a gentle plate, so the eyes sit on it and not on a ball.
+    c.ball((0, 1.70, .145), (.390, .27, .325), B, .14)
+    c.ball((0, 1.578, .468), (.021, .017, .020), B, .030, tag='nose')
     return c
 
 
 def ears(c):
-    c.ball((.485, 1.645, -.03), (.043, .100, .073), 'root', .045, tag='ear', turn=(0, 22, -10), mirror=True)
-    c.ball((.532, 1.655, .004), (.030, .066, .043), 'root', .025, tag='shell', op=CARVE, turn=(0, 22, -10), mirror=True)
-    c.ball((.505, 1.635, -.005), (.014, .03, .018), 'root', .02, tag='ear', mirror=True)
+    c.ball((.500, 1.655, -.04), (.046, .092, .070), 'root', .040, tag='ear', turn=(0, 22, -8), mirror=True)
+    c.ball((.548, 1.662, -.008), (.026, .056, .038), 'root', .028, tag='shell', op=CARVE, turn=(0, 22, -8), mirror=True)
 
 
 def surface(c, voxel, triangles, clip=None):
@@ -269,15 +258,13 @@ def on_skull(d, lift=0.0):
 
 
 def base():
-    p = Part('base-2')
+    p = Part('base-3')
     c = skull()
     ears(c)
     V, T, N = surface(c, .0115, 9000)
     near_ear = smooth(.02, -.004, c.near(V, 'ear'))
     tone = np.ones((len(V), 3))
     tone *= mix(np.ones(3), np.array([1.05, .86, .82]), near_ear)
-    # Warmth where the skin is thin: tip of the nose and chin.
-    tone *= mix(np.ones(3), np.array([1.05, .90, .87]), .55 * np.exp(-((V[:, 0] / .05) ** 2 + ((V[:, 1] - 1.592) / .035) ** 2)) * (N[:, 2] > 0))
     p.add('face', V, T, tone, 'head', N)
     c = Creature('neck')
     c.bone('root', None, (0, 0, 0))
@@ -293,14 +280,15 @@ def base():
     s = unit(np.cross(d, f))
     f = np.cross(s, d)
     at = lambda along, front, out: PALM + d * along + f * front - s * out
-    c.cone(at(-.27, 0, 0), at(-.05, 0, 0), .060, .052, 'root', .03)
-    c.ball(at(.015, .0, 0), (.052, .070, .074), 'root', .045, turn=(0, 0, 20))
+    c.cone(at(-.27, 0, 0), at(-.05, 0, 0), .070, .060, 'root', .03)
+    # A small full hand: short round fingers, hardly parted.
+    c.ball(at(.020, .0, .002), (.058, .076, .084), 'root', .045, turn=(0, 0, 20))
     for i in range(4):
-        z = .058 - i * .039
-        l = (.95, 1.08, 1.02, .82)[i]
-        k = [at(.045, z, .004), at(.045 + .055 * l, z * 1.04, -.004), at(.045 + .093 * l, z * 1.0, -.028), at(.045 + .108 * l, z * .96, -.055)]
-        c.chain(k, (.026, .0245, .0225, .0195), ('root',), .012)
-    c.chain([at(-.015, .055, -.012), at(.030, .098, -.028), at(.075, .108, -.042)], (.030, .026, .020), ('root',), .02)
+        z = .063 - i * .042
+        l = (.90, 1.0, .97, .80)[i]
+        k = [at(.045, z, .004), at(.045 + .050 * l, z * 1.02, -.004), at(.045 + .082 * l, z * .98, -.026), at(.045 + .092 * l, z * .94, -.050)]
+        c.chain(k, (.031, .0305, .0290, .0260), ('root',), .014)
+    c.chain([at(-.015, .058, -.012), at(.028, .100, -.026), at(.066, .110, -.038)], (.034, .032, .027), ('root',), .022)
     V, T, N = surface(c, .0085, 1500)
     tips = smooth(.09, .15, (V - PALM) @ d)
     p.both('skin', V, T, mix(np.ones(3), np.array([1.05, .88, .85]), tips), hand_skin, N)
@@ -385,8 +373,8 @@ def flower(p, c, r, color, heart, turn, bone, kind='cloth'):
 # --- clothes ----------------------------------------------------------------------------------------------------------
 # Patterns drawn by the game over the cloth: see PATTERNS in spiritPaint.ts.
 PLAIN, SAKURA, STARS, YUKATA, WAVES, HEMP, FLAMES, STRIPES = range(8)
-BODY = [(1.335, .098, .092, -.030), (1.30, .118, .108, -.030), (1.265, .172, .126, -.026), (1.225, .240, .146, -.020), (1.17, .283, .166, -.012), (1.08, .286, .186, .0),
-        (.98, .262, .190, .004), (.90, .250, .188, .004), (.80, .262, .196, .0)]
+BODY = [(1.335, .098, .092, -.030), (1.30, .118, .108, -.030), (1.265, .172, .126, -.026), (1.225, .240, .146, -.020), (1.17, .283, .166, -.012), (1.08, .292, .200, .0),
+        (.98, .278, .212, .004), (.90, .272, .212, .004), (.80, .280, .214, .0)]
 AXIS = unit(PALM - np.array(BONES['armR']))
 ARM = np.linalg.norm(PALM - np.array(BONES['armR']))
 OUT = unit(np.array([-AXIS[1], AXIS[0], 0]))
@@ -535,7 +523,7 @@ def sleeve(p, color, length=.80, r=(.128, .112, .125, .150), back=.05, trim=None
     t = np.concatenate([[-.150, -.146, -.134, -.112, -.080, -.040], np.linspace(.01, length, n - 6)])
     a = np.linspace(0, 2 * np.pi, m, endpoint=False)
     S, A = np.meshgrid(t, a, indexing='ij')
-    ro, rf = lerp_table([(-.150, .004, .004), (-.146, .030, .032), (-.134, .055, .060), (-.112, .080, .086), (-.080, .100, .106), (-.04, .115, .118), (.12, r[0], r[0] * .98), (.45, r[1], r[1] * 1.06), (.70, r[2] * .92, r[2] * 1.15), (1.0, r[3] * .85, r[3] * 1.35)], S.ravel())
+    ro, rf = lerp_table([(-.150, .004, .004), (-.146, .030, .032), (-.134, .055, .060), (-.112, .080, .086), (-.080, .100, .106), (-.04, .118, .122), (.12, r[0] * 1.06, r[0] * 1.06), (.45, r[1] * 1.14, r[1] * 1.20), (.70, r[2] * 1.02, r[2] * 1.22), (1.0, r[3] * .92, r[3] * 1.35)], S.ravel())
     ro, rf = ro.reshape(S.shape), rf.reshape(S.shape)
     k = smooth(.25, length, S)
     c, s = np.cos(A), np.sin(A)
@@ -574,7 +562,7 @@ def sleeve(p, color, length=.80, r=(.128, .112, .125, .150), back=.05, trim=None
         cloth(p, q, rgb(inner), sleeve_skin(bag), both=True, axis=axis)
     # What is seen of the arm between sleeve and hand.
     P = np.array([np.array(BONES['foreR']) + (PALM - np.array(BONES['foreR'])) * f for f in (.0, .35, .7, .95)])
-    V, T = pipe(P, [.066, .064, .058, .053], 12)
+    V, T = pipe(P, [.074, .073, .068, .062], 12)
     p.both('skin', V, T, (1, 1, 1), 'foreR')
 
 
@@ -661,7 +649,7 @@ def skirt(p, color, trim=None, low=.115, top=.87, flare=(.300, .235), pattern=PL
     a = np.sort(np.concatenate([np.linspace(edge, edge + 2 * np.pi, 66), [edge + .001]])) if False else np.linspace(edge, edge + 2 * np.pi, 66)
     Y, A = np.meshgrid(ys, a, indexing='ij')
     k = (top - Y) / (top - low)
-    rx, rz = lerp_table([(0, .262, .200), (.18, .285, .222), (.5, .292 * slim, .226), (1, flare[0], flare[1])], k.ravel())
+    rx, rz = lerp_table([(0, .280, .218), (.18, .302, .238), (.5, .310 * slim, .242), (1, flare[0] + .018, flare[1] + .014)], k.ravel())
     rx, rz = rx.reshape(k.shape), rz.reshape(k.shape)
     # Folds are born at the belt and open towards the hem.
     deep = .017 * k ** 1.2
@@ -701,7 +689,7 @@ def trousers(p, color, low=.20, r=(.128, .112, .088), pattern=PLAIN, cuff=None, 
     a = np.linspace(0, 2 * np.pi, m, endpoint=False)
     Y, A = np.meshgrid(ys, a, indexing='ij')
     k = (.86 - Y) / (.86 - low)
-    R, x0 = lerp_table([(0, .135, .110), (.2, r[0], .135), (.6, r[1], .152), (.93, r[2], .155), (1, r[2] - .012, .155)], k.ravel())
+    R, x0 = lerp_table([(0, .142, .110), (.2, r[0] * 1.04, .138), (.6, r[1] * 1.10, .153), (.93, r[2] * 1.16, .155), (1, r[2] * 1.10, .155)], k.ravel())
     R, x0 = R.reshape(k.shape), x0.reshape(k.shape)
     f = creases(k * .9, A, seed, .006) + .008 * np.sin(k * 60 + A) * smooth(.72, .95, k) + .006 * np.sin(k * 44 + 1.3 * np.cos(A)) * np.exp(-((k - .55) / .12) ** 2)
     G = np.stack([x0 + np.sin(A) * (R + f), Y, np.cos(A) * (R * 1.12 + f) - .012 * k], -1)
@@ -710,7 +698,7 @@ def trousers(p, color, low=.20, r=(.128, .112, .088), pattern=PLAIN, cuff=None, 
     V, T = blob((0, .80, 0), (.19, .115, .165), 8, 16)
     p.add('cloth', V, T, rgb(color) * .9, 'hips')
     if cuff:
-        P = np.stack([.155 + np.sin(np.linspace(0, 2 * np.pi, 27)) * (r[2] + .002), np.full(27, low + .012), np.cos(np.linspace(0, 2 * np.pi, 27)) * (r[2] * 1.12 + .002) - .012], 1)
+        P = np.stack([.155 + np.sin(np.linspace(0, 2 * np.pi, 27)) * (r[2] * 1.16 + .002), np.full(27, low + .012), np.cos(np.linspace(0, 2 * np.pi, 27)) * (r[2] * 1.28 + .002) - .012], 1)
         V, T = pipe(P, .016, 7, cap=False, up=(0, 1, 0))
         p.both('cloth', V, T, rgb(cuff), 'shinR')
 
@@ -762,7 +750,7 @@ def coat(p, color, low=.47, gap=.34, trim=None, band='#e9dcc0', pattern=PLAIN, l
     n, m = 30, 66
     ys = np.concatenate([np.linspace(1.320, 1.16, 9), np.linspace(1.13, low, n - 9)])
     u = np.linspace(0, 1, m)
-    table = [*BODY[:-1], (.80, .268, .204, 0), (.60, .285, .222, 0), (low - .01, .285 + flare, .222 + flare, 0)]
+    table = [*BODY[:-1], (.80, .286, .222, 0), (.60, .300, .236, 0), (low - .01, .300 + flare, .236 + flare, 0)]
     # How far the edges stand from the middle: closed at the neck's V, open below.
     half = np.interp(ys, [low, .80, .95, 1.06, 1.20, 1.32], [gap * 1.10, gap, gap * .92, gap * .95, gap * 1.45, 1.35])
     if closed_at:
@@ -821,7 +809,7 @@ def crest(p, c, r, color, turn, bone):
 
 
 def outfit_haori():
-    p = Part('outfit-haori-2')
+    p = Part('outfit-haori-3')
     trunk(p, rgb('#efe2c8'), .012)
     collar(p, rgb('#fbf5e8'), .010, .026, wide=.098, v=1.06, stop=1)
     collar(p, rgb('#d9c49c'), .020, .031, wide=.112)
@@ -842,7 +830,7 @@ def outfit_haori():
 
 
 def outfit_happi():
-    p = Part('outfit-happi-2')
+    p = Part('outfit-happi-3')
     trunk(p, rgb('#f6efe2'), .010, v=(1.04, .11))
     collar(p, rgb('#fbf5e8'), .012, .026, wide=.105)
     trousers(p, '#3b3440', cuff='#2b2630')
@@ -861,7 +849,7 @@ def outfit_happi():
 
 
 def outfit_hakama():
-    p = Part('outfit-hakama-2')
+    p = Part('outfit-hakama-3')
     trunk(p, rgb('#f0e6d2'), .014, low=.895)
     collar(p, rgb('#ffffff'), .010, .026, wide=.098, v=1.06, stop=1)
     collar(p, rgb('#e6d6b8'), .020, .032, edge=rgb('#b0825c'))
@@ -872,7 +860,7 @@ def outfit_hakama():
 
 
 def robe(name, color, trim, inner, belt, cord, pattern, bow, lining, seed=0.0, scale=1.0, beltpattern=HEMP, big=1.0):
-    p = Part('outfit-' + name + '-2')
+    p = Part('outfit-' + name + '-3')
     trunk(p, rgb(color), .014, pattern=pattern, seed=seed, scale=scale)
     collar(p, rgb('#fffaf0'), .008, .026, wide=.094, v=1.07, stop=1)
     collar(p, rgb(inner), .029, .032, wide=.102)

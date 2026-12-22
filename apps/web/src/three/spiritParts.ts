@@ -30,11 +30,11 @@ const part = (name: string) => `${graphicsAssets}/spiriti/${name}.glb`;
 export function spiritFiles(agent: AgentView): { role: Role; url: string }[] {
   const { hair, beard } = agent.look;
   const files: { role: Role; url: string }[] = [
-    { role: 'base', url: part('base-2') },
-    { role: 'outfit', url: part(`outfit-${OUTFITS.has(agent.outfit ?? '') ? agent.outfit : 'haori'}-2`) },
+    { role: 'base', url: part('base-3') },
+    { role: 'outfit', url: part(`outfit-${OUTFITS.has(agent.outfit ?? '') ? agent.outfit : 'haori'}-3`) },
   ];
-  if (hair !== 'bald') files.push({ role: 'hair', url: part(`hair-${hair}-2`) });
-  if (beard !== 'none') files.push({ role: 'beard', url: part(`beard-${beard}-2`) });
+  if (hair !== 'bald') files.push({ role: 'hair', url: part(`hair-${hair}-3`) });
+  if (beard !== 'none') files.push({ role: 'beard', url: part(`beard-${beard}-3`) });
   const charm = agent.level === 0 ? graphicAsset('extra/ofuda') : null;
   if (charm) files.push({ role: 'charm', url: charm });
   return files;
