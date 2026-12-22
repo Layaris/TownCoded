@@ -1,4 +1,4 @@
-.fight-bars { position:absolute; z-index:2; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); width:min(720px,calc(100vw - 330px)); display:grid; grid-template-columns:1fr auto 1fr; gap:4px 12px; align-items:center; color:#fff6d8; pointer-events:none; }
+.fight-bars { position:absolute; z-index:2; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); width:min(720px,calc(100vw - 400px)); display:grid; grid-template-columns:1fr auto 1fr; gap:4px 12px; align-items:center; color:#fff6d8; pointer-events:none; }
 .fight-half b { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:15px; line-height:20px; text-shadow:0 1px 4px #0c2339,0 0 2px #0c2339; }
 .fight-half[data-side=right] b { flex-direction:row-reverse; }
 .fight-wins { display:inline-flex; gap:5px; }

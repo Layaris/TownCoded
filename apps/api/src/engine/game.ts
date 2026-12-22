@@ -2744,6 +2744,9 @@ export class EngineGame extends EngineRings {
     const owned = new Set(this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a.id).map((r) => r.item));
     // Decorations and pets belong to the human, not to the spirit: only shown as owned, they can be bought again.
     const placeable = new Set(this.all<{ item: string }>(`SELECT DISTINCT item FROM inventory WHERE owner_id = ?`, a.owner_id).map((r) => r.item));
+    // Counted once for the whole shelf, not once for each thing on it.
+    let packed: boolean | undefined;
+    const full = () => (packed ??= this.storageFull(a.owner_id!));
     return {
       balance: a.balance,
       level,
@@ -2757,7 +2760,7 @@ export class EngineGame extends EngineRings {
       items: ITEMS.filter(
         (i) => !i.capsule && !i.forgedFrom && !i.album && !i.commission && !i.deed && (!(i.found || i.tokens || i.path || i.seals || i.mask) || owned.has(i.id)) && isReleased(i.expansion, this.now()) && (!i.drop || i.drop === this.monthKey()),
       ).map((i) => {
-        const blocked = this.purchaseBlock(a, i.id, level, plot, owned);
+        const blocked = this.purchaseBlock(a, i.id, level, plot, owned, full);
         const sold = i.supply ? this.soldCount(i.id) : null;
         return {
           id: i.id,
@@ -2805,7 +2808,7 @@ export class EngineGame extends EngineRings {
     return best;
   }
 
-  protected purchaseBlock(a: AgentRow, itemId: string, level: number, plot: PlotRow | undefined, owned: Set<string>): string | null {
+  protected purchaseBlock(a: AgentRow, itemId: string, level: number, plot: PlotRow | undefined, owned: Set<string>, full = () => this.storageFull(a.owner_id!)): string | null {
     const item = ITEM_BY_ID.get(itemId);
     if (!item || !isReleased(item.expansion, this.now())) return 'unknown_item';
     if (a.owner_id == null) return 'not_claimed';
@@ -2822,7 +2825,7 @@ export class EngineGame extends EngineRings {
       if (!plot) return 'no_plot';
       if (item.slot === 'home' && item.tier !== plot.home_tier + 1) return item.tier! <= plot.home_tier ? 'already_built' : 'previous_home_first';
       if (item.slot === 'decor' || item.slot === 'pet') {
-        if (this.storageFull(a.owner_id)) return 'storage_full';
+        if (full()) return 'storage_full';
       }
     }
     if (item.capsule) return 'capsule_only';

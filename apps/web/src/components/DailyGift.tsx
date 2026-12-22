@@ -52,7 +52,8 @@ export function DailyGift({ inline = false }: { inline?: boolean }) {
           } catch {
             // storage unavailable: show it
           }
-          if (s.available && !dismissed) setOpen(true);
+          // Never over a walk or a duel: the button of the gift is there when the walk ends.
+          if (s.available && !dismissed && !document.querySelector('.walk-hud')) setOpen(true);
         })
         .catch(() => undefined);
     };

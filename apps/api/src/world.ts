@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { ACTIONS, CHAT_PACE, RULES, isDig, practiceLevel, readAbyss, readHome, readStep, type FightGain, type FightKiNews, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
+import { ACTIONS, CHAT_PACE, RULES, isDig, practiceLevel, readAbyss, readHome, readPick, readStep, type FightGain, type FightKiNews, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import type { Env } from './env.js';
 import { FightHall } from './fights.js';
@@ -514,6 +514,8 @@ export class World extends DurableObject<Env> {
           else if (isDig(message)) return this.dig(who);
           else if (this.angling.hear(who, message)) return this.runFights();
           else if (this.fights.fighting(who.owner)) this.fights.hear(who.owner, message);
+          // Waiting at the gate of the pagoda: the class chosen there.
+          else if (this.abyss.waiting(who.owner) && readPick(message)) this.abyss.hear(who.owner, message);
           else this.ground.hear(who.owner, message);
           this.runFights();
         }
@@ -536,6 +538,11 @@ export class World extends DurableObject<Env> {
     } catch {
       // already closed
     }
+  }
+
+  /** A line that broke instead of closing: whoever was on it leaves the same way (a duel or a game must not wait for them). */
+  override async webSocketError(ws: WebSocket): Promise<void> {
+    await this.webSocketClose(ws, 1011);
   }
 
   override async alarm(): Promise<void> {

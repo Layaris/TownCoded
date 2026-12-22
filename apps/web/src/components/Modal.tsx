@@ -44,8 +44,12 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
         items[0]!.focus();
       }
     };
+    const onFeet = () => close.current();
     window.addEventListener('keydown', onKey);
+    // The spirit has just got on its feet, perhaps for a duel: nothing stays in front of it.
+    window.addEventListener('tc-feet', onFeet);
     return () => {
+      window.removeEventListener('tc-feet', onFeet);
       window.removeEventListener('keydown', onKey);
       const i = stack.indexOf(id);
       if (i >= 0) stack.splice(i, 1);

@@ -235,7 +235,8 @@ export function ChatDock({ inToolbar = false, inBar = false, walking = false }: 
 
   const send = (body: { text: string } | { sticker: string }) => {
     setError(null);
-    setText('');
+    // A sticker goes by itself: what was being written stays in the line.
+    if ('text' in body) setText('');
     setStickers(false);
     const q = queue.current;
     const mine = { n: ++q.n, words: 'text' in body ? body.text : STICKER_BY_ID.get(body.sticker) ?? '' };

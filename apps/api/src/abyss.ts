@@ -72,6 +72,10 @@ export class AbyssHall {
     }
     return null;
   }
+  /** At the gate, not down yet. */
+  waiting(ownerId: number): boolean {
+    return !!this.partyOf(ownerId);
+  }
   private partyOf(ownerId: number): Party | null {
     for (const p of this.parties.values()) if (p.who.some((c) => c.ownerId === ownerId)) return p;
     return null;
