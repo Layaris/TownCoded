@@ -134,9 +134,9 @@ export interface WorkshopState {
   progressKi: number;
   perPieceKi: number;
   delivered: number;
-  commission?: { trade: string; finished: number; copies: number } | null;
+  commission?: { trade: string; finished: number; copies: number; soloAt: number } | null;
   offers?: { trade: string; handle: string; name: string }[];
-  order: { need: Record<string, number>; got: Record<string, number>; done: boolean; mine: number; pieceKi: number; doneKi: number; endsAt: number } | null;
+  order: { need: Record<string, number>; got: Record<string, number>; done: boolean; mine: number; pieceKi: number; doneKi: number; endsAt: number; helpFrom: number } | null;
 }
 export interface AquariumFish { entry: string; first_at: number; island: string | null }
 export interface Interior {

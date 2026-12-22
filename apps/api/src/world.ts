@@ -779,7 +779,7 @@ export class World extends DurableObject<Env> {
       case 'aquarium':
         return ok(e.setAquarium(a, b.fish));
       case 'deliver':
-        return ok(e.deliver(a, b.trade, b.pieces));
+        return ok(e.deliver(a, b.trade, b.pieces, b.with));
       // Ask the island to fund its public work (a share only, no text) and the self-buying wishlist.
       case 'appeal':
         return ok(e.appeal(a, b.share), 201);

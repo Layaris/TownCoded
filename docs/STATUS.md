@@ -8,6 +8,13 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Nobody blocks a build in two** (2026-12-22, owner's request; numbers left to us, "make it balanced"). **Migration 58**
+  (next free: 59): `workshop_commissions.opened_at`. (1) Twin lantern: `open` joins the oldest fitting offer of the island
+  by itself (two open offers used to wait for each other for ever); an offer nobody accepts is finished by the tick after
+  `RULES.commissionSoloHours` (24), notices `lantern_pair` / `lantern_solo`. (2) Island order: in the last
+  `RULES.orderHelpDays` (3) days of the week `deliver` takes `with`, another material of the spirit, that covers missing
+  pieces at `RULES.orderHelpPieces` (2) for 1, paid as one piece; `order.helpFrom` says from when. Tests: `bottega.test.ts`.
+
 - **Shoes and feathers for walking, shop fixes, ranks explained** (2026-12-22, owner's requests). **Migration 57** (next
   free: 58): `agents.shoes`, `agents.charm`, two more wearable slots. Shop tab "Walking": `waraji_wind`, `geta_thunder`
   (speed), `charm_crane` (jump); `charm_tengu` is `found: true`: never sold (`found_only`), hidden until owned, rolled by

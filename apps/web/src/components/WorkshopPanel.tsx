@@ -24,6 +24,8 @@ export function WorkshopPanel({ w, act, reload }: { reload: () => Promise<unknow
     }
   };
   const mat = (trade: string) => `${MATERIALS[trade]?.icon ?? '📦'} ${MATERIALS[trade]?.[lang] ?? trade}`;
+  const when = (at: number) => new Date(at).toLocaleString(lang, { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+  const helpOpen = w.order != null && Date.now() >= w.order.helpFrom;
   const owned = Object.entries(w.materials).filter(([, n]) => n > 0);
   const choose = async (trade: string) => {
     if (w.switchKi > 0 && !(await askConfirm(b.confirmSwitch(WORKSHOP_NAMES[trade]?.[lang] ?? trade, w.switchKi)))) return;
@@ -73,6 +75,12 @@ export function WorkshopPanel({ w, act, reload }: { reload: () => Promise<unknow
               const got = w.order!.got[trade] ?? 0;
               const have = w.materials[trade] ?? 0;
               const n = Math.min(have, need - got);
+              // Last days of the week: the material left over most (after what the order still wants of it) covers the rest.
+              const spare = Object.entries(w.materials)
+                .filter(([k]) => k !== trade)
+                .map(([k, m]) => ({ k, m: m - Math.max(0, (w.order!.need[k] ?? 0) - (w.order!.got[k] ?? 0)) }))
+                .sort((x, y) => y.m - x.m)[0];
+              const cover = helpOpen && n <= 0 && spare ? Math.min(need - got, Math.floor(spare.m / RULES.orderHelpPieces)) : 0;
               return (
                 <div key={trade} className="row" style={{ justifyContent: 'space-between', gap: 6 }}>
                   <span>
@@ -88,10 +96,20 @@ export function WorkshopPanel({ w, act, reload }: { reload: () => Promise<unknow
                       {b.deliver(n)}
                     </button>
                   )}
+                  {!w.order!.done && cover > 0 && (
+                    <button className="btn small" onClick={() =>
+                        void run({ action: 'deliver', trade, pieces: cover, with: spare!.k }, (r) =>
+                          [b.thanks(Number(r.delivered ?? 0), Number(r.ki ?? 0)), r.done ? b.orderDone(w.order!.doneKi) : ''].filter(Boolean).join(' · '),
+                        )
+                      }>
+                      {b.cover(cover, `${MATERIALS[spare!.k]?.icon ?? '📦'} × ${cover * RULES.orderHelpPieces}`)}
+                    </button>
+                  )}
                 </div>
               );
             })}
             {w.order.done ? <p style={{ margin: 0 }}>{b.orderDone(w.order.doneKi)}</p> : null}
+            {!w.order.done && <p className="faint" style={{ margin: 0, fontSize: 13 }}>{helpOpen ? b.helpNow : b.helpLater(when(w.order.helpFrom))}</p>}
             {w.order.mine > 0 && <p className="faint" style={{ margin: 0, fontSize: 13 }}>{b.mine(w.order.mine)}</p>}
             <p className="faint" style={{ margin: 0, fontSize: 12 }}>{b.reward(w.order.pieceKi, w.order.doneKi)}</p>
           </div>
@@ -109,6 +127,7 @@ export function WorkshopPanel({ w, act, reload }: { reload: () => Promise<unknow
           </>}
         </> : w.commission ? <>
           <small>{t.life.waiting} {mat(w.commission.trade)}</small>
+          <small className="faint">{t.life.solo(when(w.commission.soloAt))}</small>
           <button className="btn small" onClick={() => void run({ action:'commission', step:'cancel' })}>{t.life.cancel}</button>
         </> : <>
           <button className="btn small" disabled={!w.order || (w.materials[w.trade] ?? 0) < RULES.commissionPieces} onClick={() => void run({ action:'commission', step:'open' })}>{t.life.open} · {mat(w.trade)}</button>

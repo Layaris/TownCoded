@@ -259,6 +259,8 @@ export const RULES = {
   materialKi: 50,
   /** Materials reserved by each owner for the twin lantern. */
   commissionPieces: 1,
+  /** An offer nobody accepted for this long becomes a twin lantern by itself: an absent neighbour never blocks it. */
+  commissionSoloHours: 24,
   /** Changing workshop after the first pick costs this much Ki (burned); materials already made stay. */
   workshopSwitchKi: 200,
   /**
@@ -266,12 +268,16 @@ export const RULES = {
    * `orderTrades` kinds), `orderPiecesPerWorkshop` pieces for each workshop of that kind (at least `orderMinPieces`).
    * Each piece delivered pays `orderPieceKi`; when the order is complete every contributor gets `orderDoneKi`.
    * Materials can never move between spirits: only their maker delivers them.
+   * In the last `orderHelpDays` days of the week any workshop can cover what is still missing, with `orderHelpPieces`
+   * pieces of its own for each one (paid as one), so a maker who is away never blocks the island.
    */
   orderTrades: 3,
   orderPiecesPerWorkshop: 5,
   orderMinPieces: 8,
   orderPieceKi: 6,
   orderDoneKi: 40,
+  orderHelpDays: 3,
+  orderHelpPieces: 2,
   /** Island treasury page: income by source over this many days, and the top donors. */
   treasuryDays: 28,
   /**
