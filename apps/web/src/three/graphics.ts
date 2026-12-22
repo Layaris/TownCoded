@@ -43,6 +43,7 @@ const names = new Set([
   'interni/room_onsen',
   'interni/room_sky',
   'decorazioni/paired_lantern',
+  'decorazioni/garden_stage_0',
   'decorazioni/garden_stage_1',
   'decorazioni/garden_stage_2',
   'decorazioni/garden_stage_3',
@@ -324,6 +325,7 @@ export function graphicAsset(key: string): string | undefined {
 
 const aliases: Readonly<Record<string, string | undefined>> = {
   'decor:paired_lantern': 'decorazioni/paired_lantern',
+  'garden:0': 'decorazioni/garden_stage_0',
   'garden:1': 'decorazioni/garden_stage_1',
   'garden:2': 'decorazioni/garden_stage_2',
   'garden:3': 'decorazioni/garden_stage_3',

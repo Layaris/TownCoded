@@ -218,7 +218,7 @@ const variants = {
     const wart = (k, a, w, seed) => {
       const p = line.getPoint(k), t = line.getTangent(k), n = V(Math.sin(a) * -t.y, t.x, Math.cos(a) * -t.y).multiplyScalar(-1).normalize(), side = V(Math.cos(a), 0, -Math.sin(a)), up = V().crossVectors(side, n);
       if (n.y < 0) n.negate();
-      m.put(kit.sheet(m.afar ? 1 : 3, m.afar ? 11 : 22, (u, v) => { const b = v * TAU, e = w * u * (0.82 + 0.36 * noise(Math.cos(b) * 1.5 + seed, seed, Math.sin(b) * 1.5)), q = V(Math.sin(a) * p.x, p.y, Math.cos(a) * p.x).addScaledVector(side, Math.cos(b) * e).addScaledVector(up, Math.sin(b) * e), R = Math.hypot(q.x, q.z);
+      m.put(kit.sheet(m.afar ? 1 : 3, m.afar ? 14 : 28, (u, v) => { const b = v * TAU, e = w * u * (0.88 + 0.24 * noise(Math.cos(b) * 1.5 + seed, seed, Math.sin(b) * 1.5)), q = V(Math.sin(a) * p.x, p.y, Math.cos(a) * p.x).addScaledVector(side, Math.cos(b) * e).addScaledVector(up, Math.sin(b) * e), R = Math.hypot(q.x, q.z);
         // Back onto the cap, a little raised.
         let lo = 0, hi = 1; for (let i = 0; i < 14; i++) { const mid = (lo + hi) / 2; if (line.getPoint(mid).x > R) lo = mid; else hi = mid; }
         const on = R > 0.999 ? q.y : line.getPoint((lo + hi) / 2).y;

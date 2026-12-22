@@ -81,9 +81,9 @@ function stall(m) {
   const strips = 9, wide = 2.2 / strips;
   for (let i = 0; i < strips; i++) for (const s of [-1, 1]) {
     const x0 = -1.1 + i * wide, mat = i % 2 ? 'still' : 'dye-a', color = i % 2 ? CREAM : '#ffffff';
-    cloth(m, 7, 5, (u, v) => [x0 + v * wide, lerp(2.255, 1.965, u) - 0.05 * Math.sin(Math.PI * u) + 0.02 * Math.sin(Math.PI * v), s * u * 0.7], { mat, color, glow: 0.05, paint: (p, _n, c) => c.multiplyScalar(0.94 + 0.09 * noise(p.x * 7, 1, p.z * 5)) });
+    cloth(m, 7, 5, (u, v) => [x0 + v * wide, lerp(2.255, 1.965, u) - 0.05 * Math.sin(Math.PI * u) + 0.02 * Math.sin(Math.PI * v), s * u * (0.7 + 0.02 * Math.sin(Math.PI * v))], { mat, color, glow: 0.05, paint: (p, _n, c) => c.multiplyScalar(0.94 + 0.09 * noise(p.x * 7, 1, p.z * 5)) });
     const hem = (v) => 0.2 + 0.065 * Math.sin(Math.PI * v);
-    cloth(m, 4, 8, (u, v) => [x0 + v * wide, 1.967 - u * hem(v), s * (0.7 + 0.02 * Math.sin(Math.PI * v) + 0.022 * u * Math.sin(i * 1.7 + v * 3))], { mat, color, glow: 0.05, paint: (p, _n, c) => c.multiplyScalar(1.02 - 0.18 * smoothstep(1.967 - p.y, 0, 0.27)) });
+    cloth(m, 4, 8, (u, v) => [x0 + v * wide, 1.966 + 0.02 * Math.sin(Math.PI * v) * (1 - u) - u * hem(v), s * (0.7 + 0.02 * Math.sin(Math.PI * v) + 0.022 * u * Math.sin(i * 1.7 + v * 3))], { mat, color, glow: 0.05, paint: (p, _n, c) => c.multiplyScalar(1.02 - 0.18 * smoothstep(1.967 - p.y, 0, 0.27)) });
     m.put(tube([0, 0.17, 0.34, 0.5, 0.66, 0.83, 1].map((v) => [x0 + v * wide, 1.967 - hem(v), s * (0.7 + 0.02 * Math.sin(Math.PI * v) + 0.022 * Math.sin(i * 1.7 + v * 3))]), 0.0085, { n: 9, sides: 5 }), GOLD, { ...S, glow: 0.06 });
     if (s > 0) near(m, () => crest(m, x0 + wide / 2, 1.86, 0.748, 0.043, i % 2 ? '#f5866f' : CREAM));
   }

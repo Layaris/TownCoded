@@ -133,21 +133,25 @@ const ferryParts = (): Part[] => [
 const dockAngle = 196 * Math.PI / 180;
 const dockX = Math.cos(dockAngle);
 const dockZ = Math.sin(dockAngle);
-const from = new THREE.Vector3(95, 22, -35);
-const to = new THREE.Vector3(-30, 26, 95);
 const classicDock = new THREE.Vector3(Math.cos(205 * Math.PI / 180) * (ISLAND_R + 4), .5, Math.sin(205 * Math.PI / 180) * (ISLAND_R + 4));
+
+const ahead = new THREE.Vector3();
+/** Where the boat is: it comes down turning around the island, never over it, where it would go through the great tree and hide who walks. */
+export function ferryAt(dock: THREE.Vector3, phase: number, out: THREE.Vector3) {
+  const coming = phase < 35, far = coming ? 1 - phase / 35 : Math.max(0, phase - 65) / 35, k = far * far;
+  const a = Math.atan2(dock.z, dock.x) + (coming ? -2.5 : 1.8) * k, near = Math.hypot(dock.x, dock.z), d = near + (105 - near) * k;
+  return out.set(Math.cos(a) * d, dock.y + (coming ? 23 : 27) * k, Math.sin(a) * d);
+}
 
 export function SkyFerry({ night, reach, snowy }: { night: number; reach: number; snowy: boolean }) {
   const ref = useRef<THREE.Group>(null);
   const reducedMotion = useReducedMotion();
-  const { dock, approach, exit, moored, pos } = useMemo(() => {
+  const { dock, moored, pos } = useMemo(() => {
     const r = reach + 5.2;
     const dock = detailedGraphics ? new THREE.Vector3(r * dockX, -.83, r * dockZ) : classicDock;
     return {
       dock, pos: new THREE.Vector3(),
-      approach: Math.atan2(dock.x - from.x, dock.z - from.z),
-      exit: Math.atan2(to.x - dock.x, to.z - dock.z),
-      moored: detailedGraphics ? Math.atan2(dockX, dockZ) - Math.PI / 2 + .10 : Math.atan2(dock.x - from.x, dock.z - from.z),
+      moored: Math.atan2(dock.x, dock.z) - Math.PI / 2 + .10,
     };
   }, [reach]);
 
@@ -159,18 +163,13 @@ export function SkyFerry({ night, reach, snowy }: { night: number; reach: number
     if (!boat.visible) return;
     let heading = moored;
     let sway = 0;
-    if (phase < 35) {
-      const k = phase / 35;
-      pos.lerpVectors(from, dock, 1 - (1 - k) ** 2);
-      heading = angleBetween(approach, moored, THREE.MathUtils.smoothstep(k, .76, 1));
-      sway = 1 - k;
-    } else if (phase < 65) {
-      pos.copy(dock);
-    } else {
-      const k = (phase - 65) / 35;
-      pos.lerpVectors(dock, to, k ** 2);
-      heading = angleBetween(moored, exit, THREE.MathUtils.smoothstep(k, 0, .30));
-      sway = k;
+    if (phase < 35) sway = 1 - phase / 35;
+    else if (phase >= 65) sway = (phase - 65) / 35;
+    ferryAt(dock, phase, pos);
+    if (sway) {
+      // The bow follows the way; alongside the pier it turns to it.
+      const next = ferryAt(dock, phase + .1, ahead);
+      heading = angleBetween(moored, Math.atan2(next.x - pos.x, next.z - pos.z), THREE.MathUtils.smoothstep(sway, 0, .3));
     }
     const t = clock.elapsedTime;
     boat.position.set(pos.x, pos.y + (reducedMotion ? 0 : Math.sin(t * 1.29) * .12), pos.z);

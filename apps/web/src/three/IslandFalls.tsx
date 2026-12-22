@@ -1,13 +1,13 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import {
-  BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Object3D,
+  BufferGeometry, Color, DoubleSide, Float32BufferAttribute, MathUtils, Object3D,
   ShaderMaterial, type InstancedMesh, type Sprite,
 } from 'three';
 import { useReducedMotion } from './useReducedMotion';
 import { SpiritEffectMesh } from './SpiritEffectMesh';
 import { mistTexture, seeded } from './voxel';
-import { stoneShape } from './gardenShapes';
+import { boulder } from './cliffs';
 import { noiseTexture } from './townLight';
 import type { SkyLight } from './skyLight';
 
@@ -119,11 +119,29 @@ function waterSheet(width: number, height: number) {
   return geometry;
 }
 
+const banks = new Map<boolean, BufferGeometry>();
+/** A boulder worn round by the water: dark and wet at its foot, with moss or snow where it looks up. */
+function bankStone(winter: boolean) {
+  const old = banks.get(winter);
+  if (old) return old;
+  const stone = boulder(seeded('spring stone'), 12, 3), p = stone.getAttribute('position'), q = stone.getAttribute('normal'), color = new Float32Array(p.count * 3);
+  const tint = new Color(), cover = new Color(winter ? '#f4f8fb' : '#93b56a');
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), up = q.getY(i);
+    tint.setScalar((.62 + .42 * MathUtils.smoothstep(y, -.42, .15)) * (.95 + .05 * Math.sin(x * 9 + z * 7)));
+    const lies = winter ? MathUtils.smoothstep(up, .30, .58) : .7 * MathUtils.smoothstep(up + .18 * Math.sin(x * 11 + 1) * Math.sin(z * 9), .62, .95);
+    tint.lerp(cover, lies).toArray(color, i * 3);
+  }
+  stone.setAttribute('color', new Float32BufferAttribute(color, 3));
+  banks.set(winter, stone);
+  return stone;
+}
+
 function WaterfallBank({ seed, width, winter }: { seed: string; width: number; winter: boolean }) {
   const meshRef = useRef<InstancedMesh>(null);
   const rocks = useMemo(() => {
     const r = seeded(seed + ':bank');
-    const slate = winter ? ['#a0b4b8', '#b8c9c9', '#8eaaa9', '#c4d0cd'] : ['#9aa39b', '#8b938d', '#aeb0a2', '#7b8886'];
+    const slate = winter ? ['#aeb8c0', '#c9cfd2', '#9fabb6', '#d6dbdd'] : ['#9aa39b', '#8b938d', '#aeb0a2', '#7b8886'];
     const stones: Rock[] = [];
     for (let i = 0; i < 17; i++) {
       const a = Math.PI * (.11 + i / 16 * 1.78);
@@ -131,14 +149,14 @@ function WaterfallBank({ seed, width, winter }: { seed: string; width: number; w
       const x = Math.cos(a) * (width * .68 + .13), z = -1.47 - Math.sin(a) * 1.20;
       if (z > -.42 && Math.abs(x) < width * .50) continue;
       const size = .18 + r() * .2;
-      stones.push({ position: [x, .078 + r() * .08, z], scale: [size * 1.3, size * .8, size],
+      stones.push({ position: [x, .078 + r() * .08, z], scale: [size * 2.1, size * 1.4, size * 1.75],
         yaw: r() * 6, color: slate[i % slate.length]! });
     }
     for (const side of [-1, 1]) {
       for (let i = 0; i < 4; i++) {
         const size = .18 + r() * .19;
         stones.push({ position: [side * (width * .54 + .16 + i * .045), .09 - i * .18, .02 + i * .21],
-          scale: [size, size * 1.14, size * 1.32], yaw: r() * 6, color: slate[(2 + i) % slate.length]! });
+          scale: [size * 1.8, size * 1.85, size * 2.2], yaw: r() * 6, color: slate[(2 + i) % slate.length]! });
       }
     }
     return stones;
@@ -160,7 +178,7 @@ function WaterfallBank({ seed, width, winter }: { seed: string; width: number; w
     mesh.computeBoundingSphere();
   }, [rocks]);
   return <instancedMesh ref={meshRef} name="Rocce della sorgente" args={[undefined, undefined, rocks.length]} receiveShadow raycast={() => null}>
-    <primitive object={stoneShape(3, true, winter)} attach="geometry" />
+    <primitive object={bankStone(winter)} attach="geometry" />
     <meshStandardMaterial vertexColors roughness={.82} />
   </instancedMesh>;
 }

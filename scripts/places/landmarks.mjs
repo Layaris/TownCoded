@@ -522,6 +522,10 @@ function board(m, x, high, { papers, h, roof, foot, wide }) {
   const y0 = wide ? 0.13 : 0.08; for (const s of [-1, 1]) { post(m, [s * x, y0, 0], high + 0.06, 0.09, {}); m.put(beam([[s * x, high - 0.14, 0.02], [s * x, high + 0.10, roof.d * 0.72]], 0.04, 0.045), C.wood); m.put(beam([[s * x, high - 0.14, -0.02], [s * x, high + 0.10, -roof.d * 0.72]], 0.04, 0.045), C.wood); m.put(beam([[s * x, high + 0.145, -roof.d * 0.85], [s * x, high + 0.145, roof.d * 0.85]], 0.055, 0.05), C.dark); }
   m.put(beam([[-x - 0.10, high + 0.09, 0], [x + 0.10, high + 0.09, 0]], 0.07, 0.08), C.dark, { paint: grain('x') });
   const n = Math.round((x * 2) / 0.17); for (let i = 0; i < n; i++) m.put(box((x * 2 - 0.10) / n - 0.004, h[1] - h[0], 0.028, { b: 0.004, n: 5 }).translate(lerp(-x + 0.05, x - 0.05, (i + 0.5) / n), h[0], 0), C.board, { vary: 0.12, paint: grain('y') });
+  // Seen from behind too: one dark board closes the joints, two battens and a brace hold the planks.
+  m.put(box(x * 2 - 0.08, h[1] - h[0] - 0.02, 0.012, { b: 0.002, n: 2 }).translate(0, h[0] + 0.01, -0.012), C.dark, { paint: grain('x') });
+  for (const s of [-1, 1]) m.put(box((x * 2 - 0.12) / 2, h[1] - h[0] - 0.05, 0.012, { b: 0.003, n: 3 }).translate(s * (x - 0.06) / 2, h[0] + 0.025, -0.020), C.wood, { vary: 0.1, paint: grain('x') });
+  for (const k of [-0.62, 0, 0.62]) m.put(beam([[k * x, h[0] + 0.02, -0.034], [k * x, h[1] - 0.02, -0.034]], 0.055, 0.022, { b: 0.005 }), C.dark, { paint: grain('y') });
   for (const y of [h[0], h[1]]) m.put(beam([[-x + 0.02, y, 0.004], [x - 0.02, y, 0.004]], 0.06, 0.055), C.dark, { paint: grain('x') });
   // Sheets of paper, a little curled, with lines of ink, seals and pins.
   for (const [i, [px, py, w, l]] of papers.entries()) m.at([px, py + l / 2 - 0.02, 0.020], [0, 0, (m.random() - 0.5) * 0.08], () => {

@@ -14,6 +14,7 @@ import { makePaint, painted } from './painted';
 import { LAWN_SPAN, fieldPaint } from './FieldPaint';
 import { IslandFalls } from './IslandFalls';
 import { roofMaterials, windowOrder } from './RoofSnow';
+import { thinMaterial } from './thin';
 import { Heap, flowerShape, slabShape, stoneShape, tuftShape } from './gardenShapes';
 import { Grass } from './Grass';
 import { landMaterial } from './lawn';
@@ -140,8 +141,6 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
 const isleMaterial = [false, true].map((snowy) => landMaterial(null, snowy));
 const botanicalMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
 botanicalMaterial.onBeforeCompile = (shader) => townLight(shader, true);
-const meadowMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide });
-meadowMaterial.onBeforeCompile = (shader) => townLight(shader, true);
 
 function fallsRadius(angle: number, coast: ReturnType<typeof shoreline>) {
   const bearing = (Math.PI * 2.5 - angle) % (Math.PI * 2);
@@ -156,7 +155,7 @@ export function makeLand(seed: string, radius: number, depth: number, season: Se
   const green = season === 'yuki' ? '#d7e1e7' : season === 'momiji' ? '#cbc07f' : season === 'matsuri' ? '#89b67d' : '#99bf86';
   // Distant isles are small: fewer stones.
   const edge = roundCoast(coast, wide ? 6 : 2);
-  const top = turf(edge, wide ? .24 : radius * .035, seed + ':turf', green, LAWN_SPAN), rock = cliffs(edge, depth, seed + ':cliffs', wide ? 2.5 : radius * .30, wide, season === 'yuki');
+  const top = turf(edge, wide ? .24 : radius * .035, seed + ':turf', green, LAWN_SPAN), rock = cliffs(edge, depth, seed + ':cliffs', wide ? 2.5 : radius * .30, wide, season === 'yuki' ? 'snow' : season === 'momiji' ? 'straw' : 'moss');
   const lawn = top.toNonIndexed();
   rock.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(rock.getAttribute('position').count * 2), 2));
   const land = mergeGeometries([lawn, rock])!;
@@ -211,7 +210,7 @@ export function makeDioramaPaths(plots: PlotView[], paved: boolean, seed: string
   }
   for (const plot of plots) {
     const placement = plotPlacement(plot.slot);
-    const tint = new THREE.Color(plot.color).lerp(new THREE.Color('#c2b296'),.64).getHexString();
+    const tint = new THREE.Color(plot.color).lerp(new THREE.Color('#c2b296'),.82).getHexString();
     for (const [x,z] of [[-1.93,-1.94],[1.93,-1.94],[-1.96,1.75],[1.96,1.75]]) {
       const angle=placement.ry;
       addStone(placement.x+x!*Math.cos(angle)+z!*Math.sin(angle),placement.z-x!*Math.sin(angle)+z!*Math.cos(angle),.39,.37,rng()*3,'#'+tint,.08);
@@ -270,7 +269,7 @@ function Meadow({ seed, season }: { seed: string; season: SeasonTheme }) {
     return heap.build();
   }, [seed, season]);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  return <mesh name="Diorama meadow" geometry={geometry} material={meadowMaterial} receiveShadow />;
+  return <mesh name="Diorama meadow" geometry={geometry} material={thinMaterial()} receiveShadow />;
 }
 
 /** The light of the lamps on the ground and in the air: their stone is in VillageFair.tsx. */

@@ -9,7 +9,7 @@ const { smoothstep, lerp } = THREE.MathUtils;
 /** How wide the rock is at each depth, both as shares of the whole. */
 const PROFILE = [[0, .985], [.07, .975], [.16, .985], [.26, .955], [.36, .90], [.46, .815], [.56, .70], [.66, .565], [.76, .42], [.86, .27], [.94, .14], [1, .02]] as const;
 const EARTH = ['#9a7350', '#87613f', '#ab8259'].map(rgb), ROCK = ['#a39d96', '#8f929b', '#b0a596', '#868d9b', '#9c9389'].map(rgb);
-const DEEP = rgb('#5a688c'), MOSS = rgb('#7fa050'), SNOW = rgb('#dfe8ee'), CRACK = rgb('#4d463f');
+const DEEP = rgb('#5a688c'), MOSS = rgb('#7fa050'), STRAW = rgb('#a5974f'), SNOW = rgb('#dfe8ee'), CRACK = rgb('#4d463f');
 
 export interface Edge { x: number; z: number }
 
@@ -28,7 +28,7 @@ export function roundCoast(coast: readonly { a: number; d: number }[], fine: num
  * A boulder: a ball cut by a few planes, with the edges between them worn round. Half a unit wide each way.
  * `fine`: into how many the faces of the ball are split; the normals are those of the true shape, so few triangles look like many.
  */
-function boulder(random: () => number, planes: number, fine: number): THREE.BufferGeometry {
+export function boulder(random: () => number, planes: number, fine: number): THREE.BufferGeometry {
   // Six sides of a box, a little askew, and corners knocked off here and there.
   const cuts = Array.from({ length: planes }, (_, i) => {
     const n = i < 6 ? new THREE.Vector3().setComponent(i >> 1, i % 2 ? 1 : -1) : new THREE.Vector3(...[0, 0, 0].map(() => (random() < .5 ? -1 : 1) * (.35 + random() * .65)) as [number, number, number]);
@@ -63,11 +63,11 @@ function waves(random: () => number, counts: readonly number[]) {
 /**
  * The rock under a piece of land: boulders packed one on the other around a dark core, brown with earth under the lawn, mossy
  * where rain falls, bluer and thinner below, with crags that hang at the bottom. `edge`: the rim of the lawn, going around.
- * `block`: size of a boulder. `snowy`: snow in place of the moss.
+ * `block`: size of a boulder. `cover`: what grows on the stones, moss or the dry grass of autumn, or the snow that lies on them.
  * Attributes: position, normal, color.
  */
-export function cliffs(edge: readonly Edge[], depth: number, seed: string, block: number, fine = true, snowy = false): THREE.BufferGeometry {
-  const random = seeded(seed), n = edge.length, cover = snowy ? SNOW : MOSS;
+export function cliffs(edge: readonly Edge[], depth: number, seed: string, block: number, fine = true, cover: 'moss' | 'straw' | 'snow' = 'moss'): THREE.BufferGeometry {
+  const random = seeded(seed), n = edge.length, snowy = cover === 'snow', coat = snowy ? SNOW : cover === 'straw' ? STRAW : MOSS;
   const wide = Math.max(...edge.map((e) => Math.hypot(e.x, e.z)));
   const ribs = waves(random, [3, 5, 8, 13]);
   const width = (t: number) => {
@@ -84,11 +84,13 @@ export function cliffs(edge: readonly Edge[], depth: number, seed: string, block
   // The core: only its darkness is seen, between one boulder and the next.
   const rows = [0, .12, .3, .5, .7, .88, 1], cols = Math.min(n, 72);
   const core = rows.map((t) => Array.from({ length: cols }, (_, i) => skin((i / cols) * Math.PI * 2, t, -block * .16)));
+  // Its top stays under the lawn: at the same height the two flicker, a dotted line across the snow.
+  for (const v of core[0]!) v.y = -block * .05;
   for (let r = 1; r < rows.length; r++) for (let i = 0; i < cols; i++) {
     const j = (i + 1) % cols, a = core[r - 1]![i]!, b = core[r - 1]![j]!, c = core[r]![j]!, d = core[r]![i]!;
     for (const [p, q, s] of [[a, b, c], [a, c, d]] as const) {
       const face = q.clone().sub(p).cross(s.clone().sub(p)).normalize();
-      for (const v of [p, q, s]) { at.push(v.x, v.y, v.z); normal.push(face.x, face.y, face.z); color.push(...mix(mix(CRACK, EARTH[1]!, .35), CRACK, Math.min(1, rows[r]! * 3))); }
+      for (const v of [p, q, s]) { at.push(v.x, v.y, v.z); normal.push(face.x, face.y, face.z); color.push(...mix(mix(CRACK, EARTH[1]!, .22), CRACK, Math.min(1, rows[r]! * 3))); }
     }
   }
   const shapes = Array.from({ length: 9 }, () => boulder(random, 11, fine ? 2 : 1)), chips = Array.from({ length: 5 }, () => boulder(random, 9, 1)), crags = Array.from({ length: 4 }, () => boulder(random, 9, 1));
@@ -115,13 +117,13 @@ export function cliffs(edge: readonly Edge[], depth: number, seed: string, block
       normal.push(m.x, m.y, m.z);
       // Dark where it goes in among the others, light where it looks up.
       const open = (.42 + .58 * smoothstep(front, .30, .78)) * (.70 + .30 * high) * (.90 + .28 * m.y);
-      color.push(...mix([tone[0] * open, tone[1] * open, tone[2] * open * 1.02], cover, green * smoothstep(m.y, .38, .8) * .85));
+      color.push(...mix([tone[0] * open, tone[1] * open, tone[2] * open * 1.02], coat, green * smoothstep(m.y, .38, .8) * .85));
     }
   };
   // Rows of boulders, each stone out of line with the others; the lower ones are smaller and lean outwards.
   let t = .055;
   while (t < .95) {
-    const share = width(t), size = block * (1 - .30 * t), many = Math.max(4, Math.round((Math.PI * 2 * wide * share) / (size * .80))), shift = random();
+    const share = width(t), size = block * (1 - .30 * t), many = Math.max(4, Math.round((Math.PI * 2 * wide * share) / (size * (t < .1 ? .70 : .80)))), shift = random();
     for (let i = 0; i < many; i++) {
       const turn = ((i + shift + (random() - .5) * .5) / many) * Math.PI * 2, deep = Math.min(.97, Math.max(.03, t + (random() - .5) * size / depth * .55)), k = size * (.74 + random() * .52);
       const place = skin(turn, deep, -k * (.10 + random() * .20 + .32 * (1 - smoothstep(deep, .10, .28))));

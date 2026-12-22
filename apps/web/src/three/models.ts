@@ -1078,10 +1078,12 @@ export function penParts(): Part[] {
 /** A garden bed: soil, then a sprout, a bush, and ripe vegetables by stage (1-3). */
 export function gardenParts(stage: number): Part[] {
   const p: Part[] = [B(0, 0, 0, 7, 0.8, 4, '#6b4a2f'), B(0, 0.8, 0, 6.4, 0.2, 3.4, '#4e3522')];
+  // As tall as the sculpted beds, that are fitted to these.
+  if (!stage) p.push(B(-2.4, 1, -0.8, 0.6, 1.4, 0.2, '#e0bd8a'));
   for (const x of [-2.2, 0, 2.2]) {
     if (stage === 1) p.push(B(x, 1, 0, 0.5, 0.8, 0.5, '#7ccf6a'));
-    if (stage >= 2) p.push(B(x, 1, 0, 1.6, stage === 3 ? 1.8 : 1.4, 1.6, '#4caf50'));
-    if (stage === 3) p.push(B(x, 2.8, 0, 0.9, 0.9, 0.9, x === 0 ? '#ff7849' : '#e5484d'));
+    if (stage >= 2) p.push(B(x, 1, 0, 1.6, stage === 3 ? 1.8 : 2.6, 1.6, '#4caf50'));
+    if (stage === 3) p.push(B(x, 2.8, 0, 0.9, 1.1, 0.9, x === 0 ? '#ff7849' : '#e5484d'));
   }
   return p;
 }
