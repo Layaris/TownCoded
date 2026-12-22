@@ -42,6 +42,15 @@ function band(c: Craft, s: Stitch, cx: number, y: number, z: number, step: numbe
     }
   }
 }
+/** The stitches laid flat, at depth 0, for the haori of the new spirits: `spiritParts.ts` lays them on its cloth. */
+export function flatEmbroidery(s: Stitch) {
+  const c = new Craft();
+  if (s.placement === 'obi') for (const side of [-1, 1]) band(c, s, side * 0.18, 0.84, 0, 0.054, 3);
+  else if (s.placement === 'sleeve') band(c, s, 0.48, 0.79, 0, 0.058, 3);
+  // The haori is open in front.
+  else for (const side of [-1, 1]) band(c, s, side * 0.185, 0.62, 0, 0.066, 3);
+  return c.finish()!;
+}
 export function embroidery(s: Stitch) {
   const c = new Craft();
   if (s.placement === 'obi') {

@@ -39,7 +39,7 @@ function sheet(steps: number | readonly number[], cols: number, at: (u: number, 
 }
 
 /** A cord through the points, with a width that can change along it. */
-function cord(points: V3[], width: number | ((t: number) => number), n = 16, sides = 7, closed = false, color?: (t: number, a: number) => THREE.Color) {
+export function cord(points: V3[], width: number | ((t: number) => number), n = 16, sides = 7, closed = false, color?: (t: number, a: number) => THREE.Color) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), closed);
   const { normals, binormals } = curve.computeFrenetFrames(n, closed);
   const p = new THREE.Vector3();
