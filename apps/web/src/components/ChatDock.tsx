@@ -152,7 +152,7 @@ export function ChatDock({ inToolbar = false, inBar = false, walking = false }: 
         } else if (m.type === 'chat' && m.message) hear(m.message);
         else if (m.type === 'notice') window.dispatchEvent(new Event('tc-notice'));
         else if (m.type === 'games') window.dispatchEvent(new Event('tc-games'));
-        else if (m.type === 'fight_ask' || m.type === 'fight_answer' || m.type === 'fight_xp') window.dispatchEvent(new CustomEvent('tc-fight', { detail: m }));
+        else if (m.type === 'fight_ask' || m.type === 'fight_answer' || m.type === 'fight_xp' || m.type === 'fight_class') window.dispatchEvent(new CustomEvent('tc-fight', { detail: m }));
         else if (m.type === 'game_call') window.dispatchEvent(new CustomEvent('tc-game', { detail: m }));
         else if (m.type === 'carry_ask' || m.type === 'carry_no' || m.type === 'friend_here') window.dispatchEvent(new CustomEvent('tc-company', { detail: m }));
         else if (m.type === 'caught' || m.type === 'line_no' || m.type === 'dug' || m.type === 'sniff') window.dispatchEvent(new CustomEvent('tc-shore', { detail: m }));

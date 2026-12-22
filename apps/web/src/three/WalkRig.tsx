@@ -14,6 +14,7 @@ import { SoftGraphic } from './GraphicAppear';
 import { HOVER, dropWalker, listen, putWalker, walkers } from './walkers';
 import { saySlam, setStones } from './duelMotion';
 import { acts, clock, gesture, jolt, legs, myFight, onFight, onHill, press, pump, sayWord, seats, shake } from './fights';
+import { myPace } from './skills';
 import { canToss, myGame, onPlay, rise, tossed } from './playground';
 import { fallsOf, fly } from './flight';
 import { followClimb, live as aloft, moveSky, skyOf, stopClimb, tellClimb, type ClimbEvent } from './sky';
@@ -118,6 +119,8 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   /** The other one in a duel, as the camera follows it. */
   const foe = useRef<THREE.Vector3 | null>(null);
   const stage = useRef('');
+  /** Where an ability is running our spirit to. */
+  const led = useRef<{ fx: number; fz: number; x: number; z: number; at: number; ms: number } | null>(null);
   /** How much of the way to the camera is free, as the view shows it. */
   const free = useRef(1);
   const callbacks = useRef(walk);
@@ -147,6 +150,13 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     if (!b || side == null) return;
     const mine = 'who' in e && e.who === side;
     if (e.k === 'warp' && mine) Object.assign(b, { x: e.x, z: e.z, y: 0, vx: 0, vz: 0, vy: 0, grounded: true, on: null, wind: null });
+    if (e.k === 'leap' && mine) {
+      // An ability takes the spirit there: at once, or running through.
+      led.current = e.ms ? { fx: b.x, fz: b.z, x: e.x, z: e.z, at: performance.now(), ms: e.ms } : null;
+      if (!e.ms) Object.assign(b, { x: e.x, z: e.z });
+      Object.assign(b, { y: 0, vx: 0, vz: 0, vy: 0, grounded: true, slide: 0, on: null, wind: null, hurt: 0 });
+      if (foe.current && !e.ms) b.yaw = Math.atan2(foe.current.x - b.x, foe.current.z - b.z);
+    }
     if (e.k === 'hit' && mine && (e.push[0] || e.push[1])) {
       shove(b, e.push, e.stun / 1000);
       // Thrown backwards, still facing the other one.
@@ -287,7 +297,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     const skies = aloft.sky ?? skyOf(world.island.id);
     if (standing.current?.from !== things || standing.current.rock !== skies.rock) standing.current = { from: things, rock: skies.rock, all: [...solids, ...things, skies.rock] };
     const stones = aloft.away ? solids : standing.current.all;
-    b.slow = duel ? legs() * RULES.fight.pace : hill ? legs() : (game?.g.kind === 'tag' || game?.g.kind === 'bomb') && game.g.it === game.me ? RULES.isle[game.g.kind].pace : b.cloud && steed ? 1 : load(handle);
+    b.slow = duel ? legs() * RULES.fight.pace * myPace() : hill ? legs() : (game?.g.kind === 'tag' || game?.g.kind === 'bomb') && game.g.it === game.me ? RULES.isle[game.g.kind].pace : b.cloud && steed ? 1 : load(handle);
     b.crouch = s.crouch && (!b.cloud || !!flies);
     b.lift = s.lift && !still;
     if (duel || game || run || played) s.sit = null;
@@ -319,6 +329,13 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     let left = held ? 0 : Math.min(dt, 0.25) * (duel ? clock.scale : 1);
     // Two fighters never walk through each other; only a slide gets past.
     const around = foeAt && !b.slide && Math.abs(foeAt.y - b.y) < 1 ? [...stones, { x: foeAt.x, z: foeAt.z, r: 0.5 }] : stones;
+    const lead = duel ? led.current : (led.current = null);
+    if (lead) {
+      const k = Math.min(1, (time - lead.at) / lead.ms);
+      Object.assign(b, { x: lead.fx + (lead.x - lead.fx) * k, z: lead.fz + (lead.z - lead.fz) * k, vx: 0, vz: 0 });
+      if (k === 1) led.current = null;
+      left = 0;
+    }
     while (left > 0) {
       const slice = Math.min(left, STEP);
       left -= slice;
@@ -559,7 +576,7 @@ function frameTwo(camera: THREE.PerspectiveCamera, solids: Solid[], b: { x: numb
   const far = shot.far;
   const pitch = 0.36 + Math.min(0.2, apart * 0.012);
   // Between the two, a little nearer to the player the further they are: never out of the picture.
-  const between = 0.46 - Math.min(0.14, apart * 0.016);
+  const between = 0.46 - Math.min(0.2, apart * 0.016);
   mid.set(THREE.MathUtils.lerp(b.x, foe.x, between), 1.05 + drop * 0.75, THREE.MathUtils.lerp(b.z, foe.z, between));
   // The other one went over the edge: seen from beside the island, brink and void in the same picture.
   const over = foe.y < -0.4 && b.y > -1;

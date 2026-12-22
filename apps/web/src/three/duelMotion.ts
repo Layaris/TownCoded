@@ -1,5 +1,6 @@
 import { GRAVITY, RULES, gripAfter, rebound, skidOf } from '@towncoded/shared';
 import { clock } from './fights';
+import { RADIUS, touch, type Solid } from './solids';
 import type { Walk } from './walkers';
 
 /**
@@ -8,7 +9,6 @@ import type { Walk } from './walkers';
  * without waiting for their own page to say so.
  */
 
-interface Stone { x: number; z: number; r: number }
 interface Throw { x: number; y: number; z: number; vx: number; vy: number; vz: number; hurt: number; skid: number; age: number }
 interface Tail {
   heard: Walk | null;
@@ -26,15 +26,14 @@ const slams = new Set<Slam>();
 export const onSlam = (f: Slam) => (slams.add(f), () => void slams.delete(f));
 export const saySlam: Slam = (handle, at, hard) => slams.forEach((f) => f(handle, at, hard));
 
-let stones: readonly Stone[] = [];
+let stones: readonly Solid[] = [];
 /** What stands on the island of this page. */
-export const setStones = (s: readonly Stone[]) => void (stones = s);
+export const setStones = (s: readonly Solid[]) => void (stones = s);
 
 /** Seconds a spirit is believed to keep going the way it went. */
 const LEAD = 0.13;
 /** Seconds our own idea of a throw counts, and those it takes to give way to what the page says. */
 const TRUST = 0.2, YIELD = 0.35;
-const BODY = 0.34;
 
 /** Critically damped: it arrives soon and never overshoots. */
 function damp(x: number, v: number, goal: number, time: number, dt: number): [number, number] {
@@ -62,12 +61,13 @@ function fly(handle: string, q: Throw, dt: number) {
   q.x += q.vx * dt;
   q.z += q.vz * dt;
   for (const s of stones) {
-    const d = Math.hypot(q.x - s.x, q.z - s.z), gap = s.r + BODY;
-    if (d >= gap || d < 0.001) continue;
-    const nx = (q.x - s.x) / d, nz = (q.z - s.z) / d;
-    [q.x, q.z] = [s.x + nx * gap, s.z + nz * gap];
+    const out = s.soft ? null : touch(s, q.x, q.z, RADIUS);
+    if (!out) continue;
+    const { x: nx, z: nz } = out;
+    q.x += nx * out.deep;
+    q.z += nz * out.deep;
     const hard = rebound(q, nx, nz);
-    if (hard) saySlam(handle, { x: q.x - nx * BODY, y: q.y, z: q.z - nz * BODY }, hard);
+    if (hard) saySlam(handle, { x: q.x - nx * RADIUS, y: q.y, z: q.z - nz * RADIUS }, hard);
   }
   if (q.y > 0 || q.vy > 0) {
     q.vy -= GRAVITY * dt;

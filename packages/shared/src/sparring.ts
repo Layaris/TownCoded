@@ -1,4 +1,5 @@
 import { gripAfter, rebound, rocksOf, skidOf, type FightMove, type FighterInfo, type Shot } from './combat.js';
+import { CLASS_SKILLS, bodyOf, type SkillId } from './classes.js';
 import { other, type Fight, type FightEvent, type Side } from './fight.js';
 import { landOf, polar } from './ground.js';
 import { RULES } from './rules.js';
@@ -77,6 +78,10 @@ export class Sparring {
   private thinkAt = 0;
   /** This attack may start with a run-up. */
   private leaps = false;
+  /** When he thinks again of his class. */
+  private giftAt = 0;
+  /** Seals of the other one, as he has seen them. */
+  private traps = new Map<number, { x: number; z: number }>();
   /** His hands are slower than the rules allow. */
   private handsAt = 0;
   private plans: Plan[] = [];
@@ -112,6 +117,11 @@ export class Sparring {
   hear(e: FightEvent, now: number): void {
     const F = RULES.fight, k = this.skill;
     if (e.k === 'end') this.plans = [];
+    else if (e.k === 'leap' && e.who === this.me) Object.assign(this, { x: e.x, z: e.z, y: 0, vx: 0, vy: 0, vz: 0 });
+    else if (e.k === 'zone' && e.who !== this.me) {
+      if (e.what === 'seal' && this.luck(k.care)) this.later(this.between(k.react), () => this.traps.set(e.id, e), now);
+    } else if (e.k === 'unzone') this.traps.delete(e.id);
+    else if (e.k === 'skill' && e.who !== this.me) this.answerSkill(e.s, now);
     else if (e.k === 'warp' && e.who === this.me) [this.x, this.y, this.z, this.vx, this.vz] = [e.x, 0, e.z, 0, 0];
     else if (e.k === 'hit' && e.who === this.me) {
       if (e.push[0] || e.push[1]) [this.vx, this.vz] = [e.push[0], e.push[1]];
@@ -144,7 +154,10 @@ export class Sparring {
       else {
         this.shut = false;
         if (e.m === 'fast' && this.luck(k.guard)) this.later(seen, () => this.far() < 3.2 && this.shield(this.last), now);
-        else if (e.m === 'charge') this.later(seen, () => this.answerCharge(this.last), now);
+        else if (e.m === 'charge') {
+          // A samurai with energy waits for it with the mirror.
+          this.later(seen, () => (this.self.own === 'samurai' && this.luck(k.punish * 0.4) && this.far() < 3 && this.free(this.last) ? this.press('art', this.last) : this.answerCharge(this.last)), now);
+        }
         else if (e.m === 'aura' || e.m === 'gather') this.later(seen, () => this.disturb(this.last), now);
         else if (e.m === 'special') {
           // The slide keeps him safe only for a moment: he waits for the right one.
@@ -187,6 +200,47 @@ export class Sparring {
     const far = this.far(), k = this.skill;
     if (far > 3 && this.self.ki >= RULES.fight.bolt.ki && this.luck(k.shoot)) this.volley = Math.max(this.volley, 1 + Math.floor(this.random() * 2));
     else if (this.luck(k.punish)) this.begin(now, k.combo);
+  }
+  /** An ability of the other one: he jumps the stamp, and does not strike a mirror. */
+  private answerSkill(s: SkillId, now: number) {
+    const S = RULES.fight.skills, k = this.skill, seen = this.between(k.react);
+    if (s === 'quake' && this.luck(k.dodge)) this.later(Math.max(seen, S.quake.windup - 170), () => this.free(this.last) && this.y === 0 && (this.quiet(this.last), (this.vy = JUMP)), now);
+    else if (s === 'mirror' && this.luck(k.punish)) {
+      this.later(seen, () => {
+        this.combo = 0;
+        this.attackAt = Math.max(this.attackAt, now + S.mirror.ms + 60);
+      }, now);
+    } else if ((s === 'slash' || s === 'bell' || s === 'shadow') && this.luck(k.guard)) this.later(seen, () => this.shield(this.last), now);
+  }
+  /** His own two abilities, when they make sense from here. True when he used one. */
+  private gift(now: number, far: number): boolean {
+    const me = this.self, foe = this.foe, S = RULES.fight.skills;
+    if (!me.own || now < this.giftAt) return false;
+    this.giftAt = now + 260 + this.random() * 640;
+    if (!this.luck(0.25 + this.skill.punish * 0.6)) return false;
+    const can = [0, 1].map((i) => now >= me.rests[i as 0 | 1] && me.ki >= S[CLASS_SKILLS[me.own!][i as 0 | 1]].ki);
+    const use = (move: 'skill' | 'art', then?: () => void) => {
+      this.press(move, now);
+      then?.();
+      return true;
+    };
+    switch (me.own) {
+      case 'ninja':
+        if (can[0] && far > 2 && far < S.shadow.reach - 0.5) return use('skill', () => (this.begin(now, this.skill.combo), (this.handsAt = me.busy)));
+        return !!can[1] && far > 3 && (foe.gather != null || foe.charge != null || me.hp < 45) && use('art');
+      case 'samurai':
+        if (can[0] && far > 1.4 && far < S.slash.reach - 0.6 && now > foe.dodged + 500) return use('skill');
+        return !!can[1] && far < 3 && now >= foe.busy && this.luck(0.3) && use('art');
+      case 'onmyoji':
+        if (can[1] && far > 2.6) return use('art');
+        return !!can[0] && far < 5 && use('skill', () => (this.wary = now + 1500));
+      case 'oni':
+        if (can[0] && far < 3) return use('skill');
+        return !!can[1] && far < 3.6 && use('art', () => this.begin(now + S.stone.busy, this.skill.combo));
+      case 'miko':
+        if (can[1] && me.hp < 86 && far > 2.2) return use('art');
+        return !!can[0] && far < 3.3 && this.luck(0.6) && use('skill');
+    }
   }
   /** Something flies at him: a slide, a jump over it, or the guard; the best of them send it back. */
   private answerShot(blow: Shot, ms: number, now: number) {
@@ -263,7 +317,7 @@ export class Sparring {
       // A new round: back to the place the duel has given him.
       this.round = round;
       const { x, z } = this.self;
-      Object.assign(this, { x, z, y: 0, vx: 0, vy: 0, vz: 0, hurt: 0, slide: 0, slideAgain: 0, combo: 0, strikeAt: 0, hunt: 0, wary: 0, apart: 0, volley: 0, loose: 0, thinkAt: 0, handsAt: 0, shut: false, plans: [] });
+      Object.assign(this, { x, z, y: 0, vx: 0, vy: 0, vz: 0, hurt: 0, slide: 0, slideAgain: 0, combo: 0, strikeAt: 0, hunt: 0, wary: 0, apart: 0, volley: 0, loose: 0, thinkAt: 0, handsAt: 0, giftAt: 0, traps: new Map(), shut: false, plans: [] });
       this.attackAt = now + RULES.fight.readyMs + this.between(this.skill.rest) * 0.6;
     }
     if (phase === 'go') {
@@ -326,6 +380,7 @@ export class Sparring {
       if (!this.combo) this.rest(now);
       return;
     }
+    if (this.gift(now, far)) return;
     if (this.think(now, far)) return;
     if (now < this.attackAt) return;
     if (me.ki >= F.ki && far < F.special.reach - 1.2 && this.luck(0.5)) {
@@ -370,7 +425,7 @@ export class Sparring {
     const flying = this.y > 0 || this.vy > 0 || this.y < 0;
     let wish = { x: 0, z: 0 };
     if (go && !hurt && !flying && !this.slide && this.self.lit == null && now >= this.self.stunned) wish = this.steer(now);
-    const pace = RULES.stroll.speed * k.pace * F.pace * (this.self.guard != null ? F.slowGuard : this.self.charge != null || this.self.gather != null ? F.slowCharge : now < this.self.busy ? F.slowBusy : 1);
+    const pace = RULES.stroll.speed * k.pace * F.pace * bodyOf(this.self.own).pace * (this.self.guard != null ? F.slowGuard : this.self.charge != null || this.self.gather != null ? F.slowCharge : now < this.self.busy ? F.slowBusy : 1);
     if (this.slide && !hurt) {
       const { speed, seconds } = RULES.stroll.slide;
       const dash = RULES.stroll.speed * (1 + (speed - 1) * (this.slide / seconds));
@@ -423,6 +478,7 @@ export class Sparring {
     const shore = [1.6, 3, 4.4].filter((d) => !this.land(this.x * (1 + d / out), this.z * (1 + d / out))).length / 3;
     for (const w of WAYS) {
       if (!this.open(this.x + w.x * 0.7, this.z + w.z * 0.7)) continue;
+      if ([...this.traps.values()].some((t) => Math.hypot(t.x - this.x - w.x * 0.9, t.z - this.z - w.z * 0.9) < RULES.fight.skills.seal.r + 0.2)) continue;
       const k = w.x * aim.x + w.z * aim.z - shore * this.skill.care * 1.3 * ((w.x * this.x + w.z * this.z) / out);
       if (k > most) [best, most] = [w, k];
     }

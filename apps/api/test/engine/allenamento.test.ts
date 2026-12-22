@@ -137,6 +137,7 @@ describe('Practice with the tengu master', () => {
     expect(() => h.ask(who(2), who(1))).toThrow(/already/);
     // Somebody else can train at the same time, with a master of their own.
     h.practice(who(2), 'easy', null);
+    for (const o of [1, 2]) h.hear(o, '{"c":"oni"}');
     const { f } = said.find((m) => m.f.phase === 'ready')!;
     expect(f.phase).toBe('ready');
     expect(Math.hypot(f.spots[0][0] + 7, f.spots[0][1] - 3)).toBeLessThan(6);

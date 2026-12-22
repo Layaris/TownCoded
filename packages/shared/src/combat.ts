@@ -1,3 +1,4 @@
+import { CLASS_SKILLS, bodyOf, type FightClass, type SkillId } from './classes.js';
 import { landOf, polar, treeSpots } from './ground.js';
 import { RULES } from './rules.js';
 import { type FightStyle } from './styles.js';
@@ -11,17 +12,20 @@ import { ISLAND_SOLIDS, STROLL_MOVE, type StrollStep } from './stroll.js';
 /**
  * What a page asks for. `charge` starts holding, `strike` lets go; `guard` raises, `drop` lowers. In the duels also: `aura`
  * lights up and fills the energy, `relax` puts it out; `bolt` is a small shot, `gather` starts holding the big one, `blast` lets it go.
+ * With a class: `skill` and `art`, its two abilities.
  */
-export const FIGHT_MOVES = ['fast', 'charge', 'strike', 'guard', 'drop', 'special', 'dodge', 'aura', 'relax', 'bolt', 'gather', 'blast', 'leave'] as const;
+export const FIGHT_MOVES = ['fast', 'charge', 'strike', 'guard', 'drop', 'special', 'dodge', 'aura', 'relax', 'bolt', 'gather', 'blast', 'skill', 'art', 'leave'] as const;
 export type FightMove = (typeof FIGHT_MOVES)[number];
-export type Shot = 'bolt' | 'blast';
-export type Blow = 'fast' | 'third' | 'strike' | 'special' | Shot;
+export type Shot = 'bolt' | 'blast' | 'paper';
+export type Blow = 'fast' | 'third' | 'strike' | 'special' | Shot | 'slash' | 'mirror' | 'seal' | 'quake' | 'bell';
+/** What an ability leaves on the ground. */
+export type ZoneKind = 'smoke' | 'seal' | 'circle';
 /** Blows that open a raised guard. */
 export const heavy = (b: Blow) => b === 'strike' || b === 'special' || b === 'blast';
 
 /** `who` and `by` are places in the list of fighters. */
 export type BlowEvent =
-  | { k: 'move'; who: number; m: Exclude<FightMove, 'leave'>; /** Place in the chain of quick blows (0-2), how full the charge was (0-1), or in how many seconds the special lands. */ n?: number; /** A quick blow from afar: it runs up first. */ rush?: true }
+  | { k: 'move'; who: number; m: Exclude<FightMove, 'leave' | 'skill' | 'art'>; /** Place in the chain of quick blows (0-2), how full the charge was (0-1), or in how many seconds the special lands. */ n?: number; /** A quick blow from afar: it runs up first. */ rush?: true }
   /** A blow reached `who`. `push` is x, z, up; `stun` how long the hands are not theirs. */
   | { k: 'hit'; who: number; by: number; blow: Blow; how: 'hit' | 'block' | 'parry' | 'dodge'; damage: number; push: [number, number, number]; stun: number; /** The shot that did it. */ shot?: number }
   | { k: 'miss'; who: number; blow: Blow }
@@ -31,6 +35,15 @@ export type BlowEvent =
   | { k: 'gone'; id: number; who: number; blow: Shot; x: number; z: number; how: 'far' | 'wall' | 'clash' }
   /** The energy of who keeps the aura lit. */
   | { k: 'glow'; who: number; n: number }
+  /** An ability begins. */
+  | { k: 'skill'; who: number; s: SkillId }
+  /** An ability has taken `who` there, in `ms`: its page follows. */
+  | { k: 'leap'; who: number; s: SkillId; x: number; z: number; ms: number }
+  /** Something stays on the ground for `ms`; then it is over, or it was sprung before its time. */
+  | { k: 'zone'; id: number; who: number; what: ZoneKind; x: number; z: number; ms: number }
+  | { k: 'unzone'; id: number; sprung: boolean }
+  /** Health given back. */
+  | { k: 'mend'; who: number; n: number }
   /** The page of `who` stands where the server says from now on. */
   | { k: 'warp'; who: number; x: number; z: number };
 
@@ -40,6 +53,8 @@ export interface FighterInfo {
   aura: string | null;
   /** What the moves look and sound like. */
   style: FightStyle;
+  /** Only once it is no longer a secret. */
+  cls?: FightClass;
 }
 
 /** Milliseconds before a special started this far away lands. */
@@ -92,6 +107,17 @@ export function believable(p: Foot, at: StrollStep, now: number, pace = 1): bool
 export interface Fighter extends FighterInfo, Foot {
   hp: number;
   ki: number;
+  /** The class, and if the others know it. */
+  own: FightClass | null;
+  shown: boolean;
+  /** When each of the two abilities can be used again. */
+  rests: [number, number];
+  /** Until when: the next blow goes back, nothing pushes, a quick blow opens a guard. */
+  mirror: number;
+  stone: number;
+  ambush: number;
+  /** An ability took it there: steps from where it was before are old. */
+  led: { x: number; z: number; until: number } | null;
   /** Cannot start a move before this. */
   busy: number;
   /** Before this not even the guard goes up. */
@@ -114,9 +140,9 @@ export interface Fighter extends FighterInfo, Foot {
   dodged: number;
   shove: { at: number; x: number; z: number; dx: number; dz: number; far: number; best: number } | null;
 }
-export const fighter = (i: FighterInfo, now: number): Fighter => ({ handle: i.handle, name: i.name, aura: i.aura, style: i.style, x: 0, y: 0, z: 0, seen: now, ki: 0, ...rested() });
+export const fighter = (i: FighterInfo, now: number): Fighter => ({ handle: i.handle, name: i.name, aura: i.aura, style: i.style, x: 0, y: 0, z: 0, seen: now, ki: 0, own: null, shown: false, ...rested() });
 /** Fresh for a new round: everything but the energy, that stays. */
-export const rested = () => ({ hp: RULES.fight.hp as number, busy: 0, cover: 0, stunned: 0, guard: null, guardRest: 0, charge: null, lit: null, litAt: 0, litX: 0, litZ: 0, told: 0, gather: null, chain: 0, chainAt: 0, dodged: -1e9, swift: 0, shove: null });
+export const rested = () => ({ hp: RULES.fight.hp as number, busy: 0, cover: 0, stunned: 0, guard: null, guardRest: 0, charge: null, lit: null, litAt: 0, litX: 0, litZ: 0, told: 0, gather: null, chain: 0, chainAt: 0, dodged: -1e9, swift: 0, shove: null, rests: [0, 0] as [number, number], mirror: 0, stone: 0, ambush: 0, led: null });
 
 interface Pending {
   who: number;
@@ -125,6 +151,22 @@ interface Pending {
   power: number;
   /** Tiles more than the rules say: it runs up. */
   more: number;
+}
+/** An ability on its way. */
+interface Casting {
+  who: number;
+  skill: SkillId;
+  at: number;
+}
+interface Zone {
+  id: number;
+  who: number;
+  kind: ZoneKind;
+  x: number;
+  z: number;
+  from: number;
+  until: number;
+  told: number;
 }
 interface Flying {
   id: number;
@@ -150,6 +192,8 @@ export interface CombatDoors {
   homes?: readonly number[];
   /** Still in it. Whoever left the game, or was never in it, is not struck. Everybody, when not given. */
   plays?(who: number): boolean;
+  /** On the same side: healed by each other's circles. Nobody, when not given. */
+  friends?(a: number, b: number): boolean;
   /** Out of health (never asked when blows do not hurt). */
   ko?(who: number, by: number, now: number): void;
   /** A page that would not let its spirit be pushed: it ended over the edge. */
@@ -184,6 +228,8 @@ export const wallsOf = (island: number, homes: readonly number[]) => [
 export class Combat {
   private pending: Pending[] = [];
   private shots: Flying[] = [];
+  private casts: Casting[] = [];
+  private zones: Zone[] = [];
   private serial = 0;
   private readonly walls: { x: number; z: number; r: number }[];
   private readonly land: (x: number, z: number) => boolean;
@@ -195,6 +241,8 @@ export class Combat {
   clear() {
     this.pending = [];
     this.shots = [];
+    this.casts = [];
+    this.zones = [];
   }
   /** A believed step: how far a push has really carried, and an aura burns only standing still. */
   moved(p: Fighter, now: number) {
@@ -204,6 +252,7 @@ export class Combat {
 
   /** What the player presses. Presses that cannot be done now are simply ignored. */
   press(who: number, move: Exclude<FightMove, 'leave'>, now: number): void {
+    if (move === 'skill' || move === 'art') return this.cast(who, move === 'art' ? 1 : 0, now);
     const f = RULES.fight;
     const p = this.who[who]!;
     // A press may come a moment early: the network is not even.
@@ -222,6 +271,8 @@ export class Combat {
       this.free(p, now);
       // Sliding away calls back a blow that has not landed yet.
       this.pending = this.pending.filter((b) => b.who !== who || b.blow === 'special');
+      this.casts = this.casts.filter((c) => c.who !== who);
+      p.mirror = 0;
       return moved();
     }
     if (move === 'relax') {
@@ -293,6 +344,132 @@ export class Combat {
     this.doors.say(now, { k: 'move', who, m: shot });
   }
 
+  /** One of the two abilities of the class: the first one used gives the class away. */
+  private cast(who: number, which: 0 | 1, now: number) {
+    const p = this.who[who]!;
+    if (!p.own || now < p.stunned - 60 || now < p.busy - 60 || now < p.rests[which] - 60) return;
+    const skill = CLASS_SKILLS[p.own][which], s = RULES.fight.skills[skill];
+    this.fill(p, now);
+    if (p.ki < s.ki || (skill === 'shadow' && !this.behind(who))) return;
+    this.free(p, now);
+    p.ki -= s.ki;
+    p.busy = p.cover = now + s.busy;
+    p.rests[which] = now + s.restMs;
+    p.shown = true;
+    if (skill === 'mirror') p.mirror = now + RULES.fight.skills.mirror.ms;
+    else this.casts.push({ who, skill, at: now + s.windup });
+    this.doors.say(now, { k: 'skill', who, s: skill });
+  }
+  /** A place to stand near `x`, `z`: ground around it and nothing on it. */
+  private clear1(x: number, z: number): boolean {
+    const far = Math.hypot(x, z) || 1;
+    return this.land(x + (x / far) * 0.5, z + (z / far) * 0.5) && (this.solids ??= [...rocksOf(this.island), ...this.walls]).every((o) => Math.hypot(o.x - x, o.z - z) > o.r + 0.4);
+  }
+  private solids: { x: number; z: number; r: number }[] | null = null;
+  private target(who: number): Fighter | null {
+    const a = this.who[who]!;
+    return this.who.filter((_, i) => i !== who && this.doors.plays?.(i) !== false && !this.doors.friends?.(who, i)).sort((x, y) => Math.hypot(x.x - a.x, x.z - a.z) - Math.hypot(y.x - a.x, y.z - a.z))[0] ?? null;
+  }
+  /** Where the shadow step ends: on the far side of the nearest one, or beside when there is no ground there. */
+  private behind(who: number): [number, number] | null {
+    const a = this.who[who]!, v = this.target(who), s = RULES.fight.skills.shadow;
+    if (!v || Math.hypot(v.x - a.x, v.z - a.z) > s.reach) return null;
+    const way = Math.atan2(v.x - a.x, v.z - a.z);
+    for (const turn of [0, 0.7, -0.7, 1.4, -1.4]) {
+      const x = v.x + Math.sin(way + turn) * s.behind, z = v.z + Math.cos(way + turn) * s.behind;
+      if (this.clear1(x, z)) return [x, z];
+    }
+    return null;
+  }
+  private leap(who: number, skill: SkillId, x: number, z: number, ms: number, now: number) {
+    const p = this.who[who]!;
+    Object.assign(p, { x, z, y: 0, seen: now, shove: null, swift: now + 700, led: { x, z, until: now + 900 } });
+    this.doors.say(now, { k: 'leap', who, s: skill, x: cent(x), z: cent(z), ms });
+  }
+  private zone(who: number, kind: ZoneKind, now: number) {
+    const p = this.who[who]!, s = RULES.fight.skills[kind];
+    if (kind === 'seal') {
+      const mine = this.zones.filter((o) => o.who === who && o.kind === 'seal');
+      if (mine.length >= RULES.fight.skills.seal.most) this.unzone(mine[0]!, false, now);
+    }
+    const o: Zone = { id: ++this.serial, who, kind, x: p.x, z: p.z, from: now, until: now + s.ms, told: now };
+    this.zones.push(o);
+    this.doors.say(now, { k: 'zone', id: o.id, who, what: kind, x: cent(o.x), z: cent(o.z), ms: s.ms });
+  }
+  private unzone(o: Zone, sprung: boolean, now: number) {
+    this.zones = this.zones.filter((x) => x !== o);
+    this.doors.say(now, { k: 'unzone', id: o.id, sprung });
+  }
+  private veiled = (p: Foot) => this.zones.some((o) => o.kind === 'smoke' && Math.hypot(o.x - p.x, o.z - p.z) < RULES.fight.skills.smoke.r);
+
+  /** The ability happens. */
+  private perform({ who, skill }: Casting, now: number) {
+    if (this.doors.plays?.(who) === false) return;
+    const p = this.who[who]!, S = RULES.fight.skills;
+    if (skill === 'shadow') {
+      const to = this.behind(who);
+      if (!to) return;
+      p.ambush = now + S.shadow.openMs;
+      return this.leap(who, skill, ...to, 0, now);
+    }
+    if (skill === 'slash') {
+      const v = this.target(who);
+      const far = v ? Math.hypot(v.x - p.x, v.z - p.z) : 0;
+      const way = v && far > 0.05 ? { x: (v.x - p.x) / far, z: (v.z - p.z) / far } : { x: 0, z: 1 };
+      const from = { x: p.x, z: p.z };
+      let long = 0;
+      const most = Math.min(S.slash.reach, far + S.slash.past);
+      while (long < most && this.clear1(from.x + way.x * (long + 0.25), from.z + way.z * (long + 0.25))) long += 0.25;
+      const struck = this.who.map((o, i) => ({ o, i })).filter(({ o, i }) => {
+        if (i === who || this.doors.plays?.(i) === false || this.doors.friends?.(who, i)) return false;
+        const along = Math.max(0, Math.min(long, (o.x - from.x) * way.x + (o.z - from.z) * way.z));
+        return Math.abs(o.y - p.y) < 1.4 && Math.hypot(from.x + way.x * along - o.x, from.z + way.z * along - o.z) <= S.slash.wide;
+      });
+      this.leap(who, skill, from.x + way.x * long, from.z + way.z * long, 140, now);
+      if (!struck.length) return this.doors.say(now, { k: 'miss', who, blow: 'slash' });
+      for (const { i } of struck) {
+        this.land1(who, i, 'slash', 1, now, undefined, way);
+        if (!this.doors.on()) return;
+      }
+      return;
+    }
+    if (skill === 'stone') return void (p.stone = now + S.stone.ms);
+    if (skill === 'smoke' || skill === 'seal' || skill === 'circle') return this.zone(who, skill, now);
+    if (skill === 'paper') {
+      for (let i = 0; i < S.paper.count; i++) this.throwShot(who, 'paper', now, (i - (S.paper.count - 1) / 2) * S.paper.spread);
+      return;
+    }
+    if (skill === 'bell') {
+      const near = (o: { x: number; z: number }) => Math.hypot(o.x - p.x, o.z - p.z) <= RULES.fight.bell.reach;
+      for (const s of this.shots.filter((x) => x.who !== who && near(x))) this.drop(s, 'clash', now);
+      for (const o of this.zones.filter((x) => x.kind === 'seal' && x.who !== who && near(x))) this.unzone(o, false, now);
+    }
+    if (skill === 'bell' || skill === 'quake') this.resolve({ who, blow: skill, at: now, power: 1, more: 0 }, now);
+  }
+  /** What lies on the ground: seals wait for a foot, circles heal, everything ends. */
+  private watch(now: number) {
+    const S = RULES.fight.skills;
+    for (const o of [...this.zones]) {
+      if (!this.doors.on()) return;
+      const inside = (p: Fighter, r: number) => Math.hypot(p.x - o.x, p.z - o.z) <= r && p.y < 0.6 && p.y > -1;
+      if (now >= o.until) this.unzone(o, false, now);
+      else if (o.kind === 'seal' && now - o.from >= S.seal.armMs) {
+        const i = this.who.findIndex((p, k) => k !== o.who && this.doors.plays?.(k) !== false && !this.doors.friends?.(o.who, k) && inside(p, S.seal.r) && now - p.dodged >= RULES.fight.dodgeMs);
+        if (i < 0) continue;
+        this.unzone(o, true, now);
+        this.land1(o.who, i, 'seal', 1, now);
+      } else if (o.kind === 'circle' && now - o.told >= S.circle.everyMs) {
+        o.told = now;
+        this.who.forEach((p, k) => {
+          if ((k !== o.who && !this.doors.friends?.(o.who, k)) || this.doors.plays?.(k) === false || !inside(p, S.circle.r) || p.hp >= RULES.fight.hp) return;
+          const n = (S.circle.heal * S.circle.everyMs) / S.circle.ms / bodyOf(p.own).life;
+          p.hp = Math.min(RULES.fight.hp, p.hp + n);
+          this.doors.say(now, { k: 'mend', who: k, n: cent(n) });
+        });
+      }
+    }
+  }
+
   /** Empty hands: whatever was being held is let go. The energy gathered so far stays. */
   private free(p: Fighter, now: number) {
     this.fill(p, now);
@@ -335,17 +512,22 @@ export class Combat {
       }
       this.checkShove(i, now);
     }
+    this.watch(now);
     this.fly(now);
+    for (let i; (i = this.casts.findIndex((c) => c.at <= now)) >= 0 && this.doors.on(); ) this.perform(this.casts.splice(i, 1)[0]!, now);
     for (let i; (i = this.pending.findIndex((b) => b.at <= now)) >= 0 && this.doors.on(); ) this.resolve(this.pending.splice(i, 1)[0]!, now);
   }
 
   /** A shot leaves the hand, straight at the nearest one. */
-  private throwShot(who: number, blow: Shot, now: number) {
+  private throwShot(who: number, blow: Shot, now: number, turn = 0) {
     const a = this.who[who]!, b = RULES.fight[blow];
     const to = this.who.filter((_, i) => i !== who).sort((x, y) => Math.hypot(x.x - a.x, x.z - a.z) - Math.hypot(y.x - a.x, y.z - a.z))[0];
     if (!to) return;
     const far = Math.hypot(to.x - a.x, to.z - a.z);
-    const [dx, dz] = far > 0.05 ? [(to.x - a.x) / far, (to.z - a.z) / far] : [0, 1];
+    // Nobody aims well at who stands in the smoke.
+    const off = turn + (this.veiled(to) ? (this.serial % 2 ? 1 : -1) * RULES.fight.skills.smoke.stray : 0);
+    const way = (far > 0.05 ? Math.atan2(to.x - a.x, to.z - a.z) : 0) + off;
+    const [dx, dz] = [Math.sin(way), Math.cos(way)];
     const s: Flying = { id: ++this.serial, who, blow, x: a.x + dx * 0.5, z: a.z + dz * 0.5, dx, dz, speed: b.speed, left: b.reach, at: now, past: new Set() };
     this.shots.push(s);
     this.sayShot(s, now);
@@ -368,7 +550,7 @@ export class Combat {
         time -= dt;
         const b = f[s.blow];
         const v = this.who.map((p, i) => ({ p, i, far: Math.hypot(p.x - s.x, p.z - s.z) })).filter(({ i }) => i !== s.who).sort((x, y) => x.far - y.far)[0];
-        if (v) [s.dx, s.dz] = bend(s, v.p, b.turn * dt);
+        if (v && !this.veiled(v.p)) [s.dx, s.dz] = bend(s, v.p, b.turn * dt);
         s.x += s.dx * s.speed * dt;
         s.z += s.dz * s.speed * dt;
         s.left -= s.speed * dt;
@@ -382,15 +564,17 @@ export class Combat {
   private clash(s: Flying, now: number): boolean {
     const o = this.shots.find((x) => x.who !== s.who && Math.hypot(x.x - s.x, x.z - s.z) < (RULES.fight[x.blow].size + RULES.fight[s.blow].size) * 0.6);
     if (!o) return false;
-    if (o.blow === s.blow || s.blow === 'blast') this.drop(o, 'clash', now);
-    if (o.blow === s.blow || o.blow === 'blast') this.drop(s, 'clash', now);
+    // Paper burns as small shots do.
+    const big = (x: Flying) => x.blow === 'blast';
+    if (big(o) === big(s) || big(s)) this.drop(o, 'clash', now);
+    if (big(o) === big(s) || big(o)) this.drop(s, 'clash', now);
     return !this.shots.includes(s);
   }
   private arrive(s: Flying, who: number, now: number) {
     const f = RULES.fight;
     const v = this.who[who]!;
     if (now - v.dodged < f.dodgeMs) s.past.add(who);
-    else if (v.guard != null && now - v.guard <= f.guard.perfectMs) {
+    else if ((v.guard != null && now - v.guard <= f.guard.perfectMs) || now < v.mirror) {
       // Sent back to who threw it.
       this.land1(s.who, who, s.blow, 1, now, s);
       Object.assign(s, { who, dx: -s.dx, dz: -s.dz, speed: s.speed * f.backSpeed, left: f[s.blow].reach, past: new Set() });
@@ -400,13 +584,14 @@ export class Combat {
   }
 
   private resolve({ who, blow, power, more }: Pending, now: number) {
+    const f = RULES.fight;
     if (this.doors.plays?.(who) === false) return;
-    if (blow === 'bolt' || blow === 'blast') return this.throwShot(who, blow, now);
+    if (blow === 'bolt' || blow === 'blast' || blow === 'paper') return this.throwShot(who, blow, now);
     const a = this.who[who]!;
     const reach = blow === 'special' && !this.doors.ranged ? RULES.fight.special.near : RULES.fight[blow].reach;
     const near = this.who
       .map((v, i) => ({ v, i, far: Math.hypot(v.x - a.x, v.z - a.z) }))
-      .filter(({ v, i, far }) => i !== who && (this.doors.plays?.(i) ?? true) && far <= reach + more && (blow === 'special' || Math.abs(v.y - a.y) <= 1.7))
+      .filter(({ v, i, far }) => i !== who && (this.doors.plays?.(i) ?? true) && !this.doors.friends?.(who, i) && far <= reach + more && (blow === 'quake' ? v.y <= f.quake.top : blow === 'special' || Math.abs(v.y - a.y) <= 1.7))
       .sort((x, y) => x.far - y.far);
     if (!near.length) return this.doors.say(now, { k: 'miss', who, blow });
     // Quick blows reach the nearest one; the big ones everybody around.
@@ -416,18 +601,19 @@ export class Combat {
     }
   }
 
-  private land1(who: number, side: number, blow: Blow, power: number, now: number, shot?: Flying) {
+  private land1(who: number, side: number, blow: Blow, power: number, now: number, shot?: Flying, way?: { x: number; z: number }) {
     const f = RULES.fight;
     const a = this.who[who]!, v = this.who[side]!;
     const b = f[blow];
     const dx = v.x - a.x, dz = v.z - a.z;
     const far = Math.hypot(dx, dz);
     const of = (n: number | readonly number[]) => (typeof n === 'number' ? n : n[0]! + (n[1]! - n[0]!) * power);
-    const dir = shot ? { x: shot.dx, z: shot.dz } : far > 0.05 ? { x: dx / far, z: dz / far } : { x: 0, z: 1 };
+    const dir = way ?? (shot ? { x: shot.dx, z: shot.dz } : far > 0.05 ? { x: dx / far, z: dz / far } : { x: 0, z: 1 });
+    const strong = bodyOf(a.own).power / bodyOf(v.own).life;
     const hit = (how: 'hit' | 'block' | 'parry' | 'dodge', damage: number, push: number, lift: number, stun: number) => {
-      const dealt = this.doors.ko ? Math.min(v.hp, damage) : damage;
+      const dealt = this.doors.ko ? Math.min(v.hp, damage * strong) : damage;
       if (this.doors.ko) v.hp -= dealt;
-      a.ki = Math.min(f.ki, a.ki + (blow === 'special' || shot ? 0 : dealt * f.kiGive));
+      a.ki = Math.min(f.ki, a.ki + (blow === 'special' || shot || blow in f.skills ? 0 : dealt * f.kiGive));
       v.ki = Math.min(f.ki, v.ki + dealt * f.kiTake + (how === 'parry' ? f.kiPerfect : 0));
       const round = (n: number) => Math.round(n * 100) / 100;
       if (push) {
@@ -438,7 +624,23 @@ export class Combat {
       if (v.hp <= 0) this.doors.ko?.(side, who, now);
     };
     if (now - v.dodged < f.dodgeMs) return hit('dodge', 0, 0, 0, 0);
-    if (v.guard != null) {
+    // The mirror: the blow goes back to who gave it. What lies on the ground is nobody's blow.
+    if (now < v.mirror && blow !== 'seal') {
+      if (shot) {
+        hit('parry', 0, 0, 0, 0);
+        return;
+      }
+      if (blow !== 'mirror') {
+        v.mirror = 0;
+        v.busy = Math.min(v.busy, now + f.flowMs);
+        hit('parry', 0, 0, 0, 0);
+        if (this.doors.on()) this.land1(side, who, 'mirror', 1, now);
+        return;
+      }
+    }
+    const through = now < a.ambush && (blow === 'fast' || blow === 'third');
+    if (through) a.ambush = 0;
+    if (v.guard != null && !through) {
       if (shot && now - v.guard <= f.guard.perfectMs) return hit('parry', 0, 0, 0, 0);
       if ((blow === 'fast' || blow === 'third') && now - v.guard <= f.guard.perfectMs) {
         a.stunned = now + f.guard.perfectStun;
@@ -457,16 +659,18 @@ export class Combat {
       return hit('block', of(b.damage) * f.guard[kind], of(b.push) * f.guard.push, 0, broken ? f.guard.breakStun : 160);
     }
     // Whoever is struck drops what they were doing, except a special already on its way.
-    const armoured = this.pending.some((p) => p.who === side && p.blow === 'special');
+    const armoured = now < v.stone || this.pending.some((p) => p.who === side && p.blow === 'special');
     if (!armoured) {
       v.stunned = now + b.stun;
       this.free(v, now);
       v.chainAt = 0;
       this.pending = this.pending.filter((p) => p.who !== side);
+      this.casts = this.casts.filter((c) => c.who !== side);
+      v.mirror = 0;
     }
     // A blow that lands lets the next one follow.
-    if (!shot && blow !== 'special') a.busy = Math.min(a.busy, now + f.flowMs);
-    hit('hit', of(b.damage), armoured ? 0 : of(b.push), armoured ? 0 : of(b.lift), armoured ? 0 : b.stun);
+    if (!shot && (blow === 'fast' || blow === 'third' || blow === 'strike')) a.busy = Math.min(a.busy, now + f.flowMs);
+    hit('hit', of(b.damage) * (through ? f.skills.shadow.times : 1), armoured ? 0 : of(b.push), armoured ? 0 : of(b.lift), armoured ? 0 : b.stun);
   }
 
   /** A page that does not let its spirit be pushed is not believed: the spirit goes where the blow sent it. */
