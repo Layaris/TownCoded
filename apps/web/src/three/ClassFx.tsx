@@ -420,7 +420,7 @@ function Smoke({ zone, calm }: { zone: Zone; calm: boolean }) {
     const ring = i < 26 ? 0 : i < 46 ? 1 : 2, of = [26, 20, 18][ring]!, k = i - [0, 26, 46][ring]!;
     const a = (k / of) * TAU * (ring === 2 ? 2.4 : 1) + rnd(i) * 0.12, far = [S.smoke.r - 0.35, S.smoke.r - 0.8, (k / of) * 1.9][ring]!;
     return { a, far, y: [0.55, 1.5, 2.15][ring]! + rnd(i, 1) * 0.25, r: [0.86, 0.92, 1][ring]! + rnd(i, 2) * 0.2 };
-  }), [pit]);
+  }), []);
   const own = useRef(0);
   useFrame(({ camera }, dt) => {
     const [t, k] = ageOf(zone);
