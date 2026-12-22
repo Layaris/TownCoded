@@ -6,7 +6,7 @@ import { acts, clock, fightOf, onFight, seats, shake, steered } from './fights';
 import { SPECIALS, type Special } from './fightStyles';
 import { TAU, dot, ease, flatRing, paint, shard, square, thinRing, useOwn, type Vec } from './fightShapes';
 import { auraVoice, energySound, type AuraVoice } from '../auraSfx';
-import { hearing } from './walkers';
+import { aside, hearing } from './walkers';
 import { glowTexture } from './voxel';
 
 /** The energy of a duel: the flame of a lit aura, the ball that grows between the hands, the shots in the air. */
@@ -151,7 +151,7 @@ export function Aura({ handle, style, calm }: { handle: string; style: Special; 
     const ki = live.f.ki[live.f.who[0].handle === handle ? 0 : 1] / RULES.fight.ki;
     if (lit && !me.on) {
       Object.assign(me, { since: clock.t, full: ki >= 1 });
-      me.voice = auraVoice(loud(handle));
+      me.voice = auraVoice(loud(handle), aside(seat.x, seat.z));
     } else if (!lit && me.on) {
       me.voice?.stop();
       me.voice = null;
@@ -326,7 +326,7 @@ export function Shots({ calm }: { calm: boolean }) {
         key, blow: e.blow, style: SPECIALS[by.aura ?? ''] ?? SPECIALS.none!, born: clock.t,
         x: near ? from.x + e.dx * 0.6 : e.x, z: near ? from.z + e.dz * 0.6 : e.z, dx: e.dx, dz: e.dz, speed: e.speed, to: who.find((w) => w !== by)?.handle ?? null,
       };
-      if (back) energySound('back', loud(by.handle));
+      if (back) energySound('back', loud(by.handle), aside(e.x, e.z));
       setList((l) => [...l.filter((s) => !s.key.startsWith(tag(e.id) + ':')), next].slice(-10));
     } else if (e.k === 'gone' || (e.k === 'hit' && e.shot && e.how !== 'parry' && e.how !== 'dodge')) {
       const id = tag(e.k === 'gone' ? e.id : e.shot!) + ':';

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FIGHT_STYLES, RULES, fightLevel, isMaster, other, type FightGain, type FightView, type Side } from '@towncoded/shared';
 import { useLang } from '../i18n';
+import { ready } from '../audio/mixer';
 import { fightSound } from '../sfx';
 import { fightOf, hands, liveFights, myFight, onFight, power, press, useFights, type Live } from '../three/fights';
 import { specialOf } from '../three/fightStyles';
@@ -47,6 +48,8 @@ export function FightVoice({ id }: { id: number }) {
   const [cut, setCut] = useState<{ id: number; name: string; who: string; color: string; dark: string; left: boolean } | null>(null);
   const [count, setCount] = useState(0);
   const serial = useRef(0);
+  // The voices of the duel come while the two take their places.
+  useEffect(() => void ready('fight', 'aura', 'special'), []);
   const say = (text: string, ms = 1100, sub?: string, tone?: string) => setShout({ id: ++serial.current, text, sub, tone, ms });
   useEffect(() => onFight(({ duel: l, e }) => {
     if (l?.f.id !== id) return;

@@ -17,7 +17,7 @@ import { mountSound } from '../mountSfx';
 import { flakes, leavePrint, pawPrint, trailOf } from './Prints';
 import { underfoot } from './sky';
 import { onPath } from './layout';
-import { HOVER, hearing, walkers, type Walk } from './walkers';
+import { HOVER, aside, hearing, walkers, type Walk } from './walkers';
 import { acts, clock as fightClock, inTheWay, seats, useStyle } from './fights';
 import { fightPose, holdReady, memory } from './fightPose';
 import { Weapon } from './Weapons';
@@ -99,7 +99,7 @@ function paws({ rig, scale }: MountHandle, kind: string, at: THREE.Vector3, grou
   for (const { x, z, front } of rig.steps) {
     const px = at.x + (x * cos + z * sin) * scale, pz = at.z + (z * cos - x * sin) * scale;
     if (kind === 'fox_celestial' || kind === 'tiger_royal' || kind === 'lion_snow') pawPrint(kind === 'fox_celestial' ? 'fox' : kind === 'tiger_royal' ? 'tiger' : 'lion', px, ground, pz, yaw, scale, speed > 4.5);
-    if (front) footfall('step', onPath(px, pz), loud * 0.8);
+    if (front) footfall('step', onPath(px, pz), loud * 0.8, aside(px, pz));
   }
 }
 
@@ -199,7 +199,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     const say = (what: 'call' | 'act') => {
       if (!steed || (what === 'act' && t - s.said < 2.4)) return;
       s.said = t;
-      mountSound(steed.kind, what, loud * (what === 'act' ? 0.75 : 1), steed.stage === 'cub');
+      mountSound(steed.kind, what, loud * (what === 'act' ? 0.75 : 1), steed.stage === 'cub', aside(s.pos.x, s.pos.z));
       ride.current.roar = 1;
     };
     let height = 0;
@@ -229,14 +229,14 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       const step = air !== s.air ? (air ? 'jump' : height > -0.5 ? 'land' : null) : !air && height > -0.05 && Math.floor(s.stride / Math.PI) !== foot ? 'step' : null;
       s.air = air;
       // Crouched steps are silent.
-      if (step && !(step === 'step' && (walk.crouch || walk.slide || walk.cloud))) footfall(step, under > 0 || onPath(s.pos.x, s.pos.z), loud);
+      if (step && !(step === 'step' && (walk.crouch || walk.slide || walk.cloud))) footfall(step, under > 0 || onPath(s.pos.x, s.pos.z), loud, aside(s.pos.x, s.pos.z));
       if (!drive && step === 'step' && !walk.cloud && !walk.slide) {
         const trail = trailOf(agent.shoes, s.pos.x, s.pos.z);
         if (trail) leavePrint(trail, s.pos.x, under + rise(s.pos.x, s.pos.z), s.pos.z, g.rotation.y);
       }
-      if (walk.slide && !s.sliding) footfall('slide', onPath(s.pos.x, s.pos.z), loud);
+      if (walk.slide && !s.sliding) footfall('slide', onPath(s.pos.x, s.pos.z), loud, aside(s.pos.x, s.pos.z));
       s.sliding = !!walk.slide;
-      if ((walk.flap && !s.flapping) || (walk.glide && !s.gliding)) footfall('flap', false, loud);
+      if ((walk.flap && !s.flapping) || (walk.glide && !s.gliding)) footfall('flap', false, loud, aside(s.pos.x, s.pos.z));
       if (walk.flap && !s.flapping) s.spin = 1;
       s.flapping = !!walk.flap;
       s.gliding = !!walk.glide;
@@ -288,7 +288,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       if (walk.slide && !s.darted && (kind === 'fox_celestial' || kind === 'lion_snow')) say('act');
       if ((kind === 'dragon_sky' || kind === 'koi_sky') && up > 0.5 && t - s.beat > (kind === 'dragon_sky' ? 1.05 : 1.6)) {
         s.beat = t;
-        mountSound(kind, 'wing', loud * 0.7);
+        mountSound(kind, 'wing', loud * 0.7, false, aside(s.pos.x, s.pos.z));
       }
     }
     s.aloft = s.air;
