@@ -37,6 +37,26 @@ export const CHANGELOG: readonly Release[] = [
     },
   },
   {
+    id: '2026-12-22-case-a-piedi',
+    date: '2026-12-22',
+    en: {
+      title: 'Walk into the homes',
+      items: [
+        'While walking, press E at a door: you go inside for real, room after room, up the stairs to the last floor.',
+        'It works in every home of the island. If somebody else is inside you see each other, wave and dance together.',
+        'To go out use the front door or Exit. In your own home one button lets you move the furniture.',
+      ],
+    },
+    it: {
+      title: 'Entra nelle case a piedi',
+      items: [
+        'Mentre cammini premi E davanti a una porta: entri davvero, una stanza dopo l’altra, su per le scale fino all’ultimo piano.',
+        'Vale per tutte le case dell’isola. Se dentro c’è qualcuno vi vedete, vi salutate e ballate insieme.',
+        'Per uscire usa la porta d’ingresso o Esci. In casa tua un pulsante ti fa spostare i mobili.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-compagnia',
     date: '2026-12-22',
     en: {

@@ -5,6 +5,8 @@ export interface Stroller {
   handle: string;
   name: string;
   island: number;
+  /** The home they are in; missing on the island. */
+  home?: string;
 }
 export interface TogetherDoors {
   now(): number;
@@ -25,7 +27,7 @@ interface Walker {
   ask: { from: number; until: number } | null;
   uses: { from: number; n: number };
 }
-const far = (a: Walker, b: Walker) => (a.who.island === b.who.island ? Math.hypot(a.x - b.x, a.z - b.z) : Infinity);
+const far = (a: Walker, b: Walker) => (a.who.island === b.who.island && a.who.home === b.who.home ? Math.hypot(a.x - b.x, a.z - b.z) : Infinity);
 
 /** Gestures, high fives, decorations used and rides on the shoulders, among the spirits on foot. In memory only. */
 export class Together {
@@ -49,7 +51,7 @@ export class Together {
     const spot = { x: at[0] / 100, z: at[1] / 100, y: at[2] / 100 };
     if (w) Object.assign(w, spot, { who });
     else this.walkers.set(who.owner, { who, ...spot, five: 0, ask: null, uses: { from: 0, n: 0 } });
-    if (this.rides.size && this.doors.busy(who.owner)) this.drop(who.owner);
+    if (this.rides.size && (who.home || this.doors.busy(who.owner))) this.drop(who.owner);
   }
   away(ownerId: number): void {
     this.drop(ownerId);
@@ -90,6 +92,8 @@ export class Together {
       if (now - w.uses.from >= 1000) w.uses = { from: now, n: 0 };
       if (++w.uses.n <= r.usesPerSecond) this.doors.toIsland(who.island, { type: 'use', handle: who.handle, at: word.use });
     } else if (word.carry === 'ask') {
+      // Ceilings are low.
+      if (who.home) return true;
       const other = [...this.walkers.values()].find((o) => o.who.handle === word.to);
       if (!other || other === w || far(other, w) > r.carryReach || this.doors.busy(other.who.owner) || this.taken(other.who.owner) || this.taken(who.owner)) return true;
       // One question at a time: a second one waits for the first to be answered or to expire.

@@ -34,3 +34,4 @@ export * from './playground.js';
 export * from './skyway.js';
 export * from './together.js';
 export * from './path.js';
+export * from './indoors.js';

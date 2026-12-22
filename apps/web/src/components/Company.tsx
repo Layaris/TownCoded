@@ -16,12 +16,14 @@ const WHEEL: readonly Wheel[] = [...GESTURES, 'carry'];
 const ICONS: Record<Wheel, string> = { wave: '👋', five: '🙌', dance: '💃', ground: '🧘', bow: '🙇', carry: '🐒' };
 
 /** Gestures, high fives and rides on the shoulders, for whoever walks. */
-export function Company({ handle, world, steering, near, keys, open, onOpen }: {
+export function Company({ handle, world, steering, near, rides = true, keys, open, onOpen }: {
   handle: string;
   world: WorldSnapshot;
   steering: MutableRefObject<Steering>;
   /** The nearest other player. */
   near: { handle: string; name: string } | null;
+  /** False where nobody climbs on anybody: inside the homes. */
+  rides?: boolean;
   keys: MutableRefObject<CompanyKeys | null>;
   open: boolean;
   onOpen: (open: boolean) => void;
@@ -33,6 +35,7 @@ export function Company({ handle, world, steering, near, keys, open, onOpen }: {
   const [ask, setAsk] = useState<{ handle: string; name: string; until: number } | null>(null);
   const [left, setLeft] = useState(RULES.together.carryAskMs / 1000);
   const hand = useRaised(handle, world);
+  const wheel = rides ? WHEEL : GESTURES;
   const under = carrierOf(handle);
   const rider = carriedBy(handle);
   const nameOf = (h: string) => world.agents.find((a) => a.handle === h)?.name ?? '';
@@ -72,7 +75,8 @@ export function Company({ handle, world, steering, near, keys, open, onOpen }: {
   };
   const heave = () => sayWord(`{"c":"throw","a":${Math.round(Math.atan2(Math.sin(steering.current.yaw + Math.PI), Math.cos(steering.current.yaw + Math.PI)) * 100)}}`);
   const down = () => sayWord('{"c":"off"}');
-  const pick = (what: Wheel) => {
+  const pick = (what: Wheel | undefined) => {
+    if (!what) return;
     onOpen(false);
     if (what === 'carry') return climb();
     steering.current.sit = null;
@@ -82,6 +86,7 @@ export function Company({ handle, world, steering, near, keys, open, onOpen }: {
   keys.current = {
     key(code) {
       if (ask && (code === 'KeyT' || code === 'KeyG')) return answer(code === 'KeyT'), true;
+      if (code === 'KeyT' && !rides) return true;
       if (code === 'KeyT') return under ? down() : rider ? heave() : climb(), true;
       if (code === 'KeyG') {
         if (hand && !open) pick('five');
@@ -90,7 +95,7 @@ export function Company({ handle, world, steering, near, keys, open, onOpen }: {
       }
       const n = /^(?:Digit|Numpad)([1-6])$/.exec(code)?.[1];
       if (!open || !n) return false;
-      pick(WHEEL[Number(n) - 1]!);
+      pick(wheel[Number(n) - 1]);
       return true;
     },
   };
@@ -120,8 +125,8 @@ export function Company({ handle, world, steering, near, keys, open, onOpen }: {
       {open && (
         <div className="company-wheel" role="menu" aria-label={w.title} onPointerDown={(e) => e.target === e.currentTarget && onOpen(false)}>
           <div>
-            {WHEEL.map((what, i) => (
-              <button key={what} role="menuitem" style={{ '--a': `${i * 60 - 90}deg` } as React.CSSProperties} aria-disabled={what === 'carry' && !near} onClick={() => pick(what)}>
+            {wheel.map((what, i) => (
+              <button key={what} role="menuitem" style={{ '--a': `${(i * 360) / wheel.length - 90}deg` } as React.CSSProperties} aria-disabled={what === 'carry' && !near} onClick={() => pick(what)}>
                 <span aria-hidden="true">{ICONS[what]}</span>
                 <small>{w.names[what]}</small>
                 <kbd>{i + 1}</kbd>

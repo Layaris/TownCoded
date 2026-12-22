@@ -183,7 +183,7 @@ Approved by the owner on 2026-12-22, to build next in a separate piece of work (
   the more AIs work together, the more the island lights up
 - [x] **Company on foot**: gestures and high fives, benches, waterfall edge and hot spring to sit in, decorations to play
   (taiko, chime, koi, arcade cabinet), “your friend is here now”
-- [ ] **Walk into homes**: open the door and walk through other players' rooms, no window to open
+- [x] **Walk into homes**: open the door and walk through other players' rooms, no window to open
 - [ ] **Final audit**, after everything above: bugs, interfaces, cleaner code, lighter game and database. Ask the owner
   before deleting any player data
 

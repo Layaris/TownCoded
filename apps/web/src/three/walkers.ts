@@ -56,11 +56,12 @@ export function putWalker(handle: string, w: Walk) {
 export function dropWalker(handle: string) {
   if (walkers.delete(handle)) announce();
 }
+export const walkFrom = (at: StrollStep): Walk => ({ x: at[0] / 100, z: at[1] / 100, y: at[2] / 100, yaw: at[3] / 100, crouch: at[4] === STROLL_MOVE.crouch, slide: at[4] === STROLL_MOVE.slide ? 1 : 0, cloud: at[4] === STROLL_MOVE.cloud, glide: at[4] === STROLL_MOVE.glide, flap: at[4] === STROLL_MOVE.flap ? 1 : 0, wind: at[4] === STROLL_MOVE.wind, speed: 0, local: false, seen: Date.now() });
 /** A position from the server: never moves the spirit steered from this page. */
 export function hearWalker(handle: string, at: StrollStep | null) {
   if (walkers.get(handle)?.local) return;
   if (!at) return dropWalker(handle);
-  putWalker(handle, { x: at[0] / 100, z: at[1] / 100, y: at[2] / 100, yaw: at[3] / 100, crouch: at[4] === STROLL_MOVE.crouch, slide: at[4] === STROLL_MOVE.slide ? 1 : 0, cloud: at[4] === STROLL_MOVE.cloud, glide: at[4] === STROLL_MOVE.glide, flap: at[4] === STROLL_MOVE.flap ? 1 : 0, wind: at[4] === STROLL_MOVE.wind, speed: 0, local: false, seen: Date.now() });
+  putWalker(handle, walkFrom(at));
 }
 export function forgetWalkers(all = true) {
   for (const [handle, w] of walkers) if (!w.local && (all || Date.now() - w.seen > WALK_TIMEOUT)) walkers.delete(handle);
