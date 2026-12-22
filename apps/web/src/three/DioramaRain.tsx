@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { MathUtils, Object3D, type InstancedMesh } from 'three';
+import { MathUtils, Object3D, type InstancedMesh, type ShaderMaterial } from 'three';
 import { polar } from './layout';
 import { useReducedMotion } from './useReducedMotion';
 import { seeded } from './voxel';
@@ -70,7 +70,8 @@ export function DioramaRain({ storm, windSpeed, reach, night }: {
 }) {
   const still = useReducedMotion();
   const puddles = useRef<InstancedMesh>(null);
-  const travel = useMemo(() => ({ value: 1.9 }), []);
+  const water = useRef<(ShaderMaterial | null)[]>([]);
+  const time = useRef(1.9);
   const drops = useMemo(() => {
     const random = seeded(storm ? 'squall' : 'drizzle');
     const area = reach * 2 + 10;
@@ -85,11 +86,11 @@ export function DioramaRain({ storm, windSpeed, reach, night }: {
     return { positions, profile, area };
   }, [storm, reach]);
   const rainUniforms = useMemo(() => ({
-    showerTime: travel, area: { value: drops.area },
+    showerTime: { value: time.current }, area: { value: drops.area },
     fall: { value: storm ? 26 : 19 }, wind: { value: 2 + MathUtils.clamp(windSpeed / 5, 0, 10) + (storm ? 3 : 0) },
     strength: { value: storm ? .58 : .43 },
-  }), [drops.area, storm, travel, windSpeed]);
-  const puddleUniforms = useMemo(() => ({ showerTime: travel, night: { value: night } }), [night, travel]);
+  }), [drops.area, storm, windSpeed]);
+  const puddleUniforms = useMemo(() => ({ showerTime: { value: time.current }, night: { value: night } }), [night]);
   useLayoutEffect(() => {
     const mesh = puddles.current;
     if (!mesh) return;
@@ -107,7 +108,10 @@ export function DioramaRain({ storm, windSpeed, reach, night }: {
     mesh.computeBoundingSphere();
   }, []);
   useFrame((_, delta) => {
-    if (!still) travel.value += Math.min(delta, .065);
+    // With "reduce motion" the rain falls slowly: frozen drops in the air look like a fault, not like rain.
+    time.current += Math.min(delta, .065) * (still ? .3 : 1);
+    // The renderer copies the uniforms it is given: only the material's own ones reach the screen.
+    for (const material of water.current) if (material) material.uniforms.showerTime!.value = time.current;
   });
   return (
     <>
@@ -116,12 +120,12 @@ export function DioramaRain({ storm, windSpeed, reach, night }: {
           <bufferAttribute attach="attributes-position" args={[drops.positions, 3]} />
           <bufferAttribute attach="attributes-profile" args={[drops.profile, 1]} />
         </bufferGeometry>
-        <shaderMaterial vertexShader={rainVertex} fragmentShader={rainFragment} uniforms={rainUniforms}
+        <shaderMaterial ref={(m) => { water.current[0] = m; }} vertexShader={rainVertex} fragmentShader={rainFragment} uniforms={rainUniforms}
           transparent depthWrite={false} />
       </lineSegments>
       <instancedMesh name="Riflessi della pioggia" ref={puddles} args={[undefined, undefined, 14]} raycast={() => null}>
         <planeGeometry args={[2, 2]} />
-        <shaderMaterial vertexShader={puddleVertex} fragmentShader={puddleFragment} uniforms={puddleUniforms}
+        <shaderMaterial ref={(m) => { water.current[1] = m; }} vertexShader={puddleVertex} fragmentShader={puddleFragment} uniforms={puddleUniforms}
           transparent depthWrite={false} polygonOffset polygonOffsetFactor={-1} />
       </instancedMesh>
     </>

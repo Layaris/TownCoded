@@ -15,6 +15,12 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-pioggia',
+    date: '2026-12-22',
+    en: { title: 'The rain falls again', items: ['Rain and storms were frozen in the air: now the drops fall and the puddles ripple. With “reduce motion” on, rain, snow and petals fall slowly instead of standing still.'] },
+    it: { title: 'La pioggia torna a cadere', items: ['Pioggia e temporali restavano fermi in aria: ora le gocce cadono e le pozze si increspano. Con “riduci movimento” attivo, pioggia, neve e petali scendono piano invece di stare fermi.'] },
+  },
+  {
     id: '2026-12-22-stili',
     date: '2026-12-22',
     en: {
