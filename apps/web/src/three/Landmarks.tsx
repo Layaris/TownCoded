@@ -12,7 +12,7 @@ import { useReducedMotion } from './useReducedMotion';
 const models = {
   well: 'well-v3',
   notice_board: 'notice-board-v3',
-  shrine: 'island-shrine-v4',
+  shrine: 'island-shrine-v5',
   ramen_alley: 'ramen-alley-v3',
   onsen: 'onsen-v3',
   arcade_hall: 'arcade-v3',
@@ -22,7 +22,7 @@ const models = {
   lantern_post: 'lantern-post-v3',
   covered_market: 'covered-market-v3',
   order_board: 'orders-v3',
-  wayside_shrine: 'wayside-shrine-v3',
+  wayside_shrine: 'wayside-shrine-v4',
   scaffold: 'scaffold-v3',
   home_scaffold: 'home-scaffold-v3',
   ferry: 'sky-ferry-v3',
@@ -30,9 +30,9 @@ const models = {
   wish_lantern: 'wish-lantern-v3',
   night_market: 'night-market-v3',
   traveler: 'traveler-v3',
-  market_courtyard: 'market-courtyard-v4',
+  market_courtyard: 'market-courtyard-v5',
   resting_courtyard: 'resting-courtyard-v4',
-  shrine_courtyard: 'shrine-courtyard-v4',
+  shrine_courtyard: 'shrine-courtyard-v5',
 } as const;
 
 type LandmarkId = keyof typeof models;

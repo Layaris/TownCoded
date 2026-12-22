@@ -286,7 +286,7 @@ const pieces = {
   bell(m) {
     const bronze = (p, _n, c) => { const f = noise(p.x * 13, p.y * 7, p.z * 13); c.set('#c79a4c').lerp(k2.set('#edd08a'), 0.5 * smoothstep(f, 0.45, 0.75)).lerp(k2.set('#5f9080'), 0.75 * smoothstep(noise(p.x * 6 + 4, p.y * 5, p.z * 6) + 0.35 * smoothstep(-p.y, 0.55, 1), 0.62, 0.85)); };
     m.at([0, -1.68, 0], 0, () => {
-      m.put(lathe([[0.30, 0.72], [0.345, 0.70], [0.362, 0.715], [0.362, 0.76], [0.34, 0.785], [0.318, 0.83], [0.305, 0.95], [0.296, 1.1], [0.285, 1.24], [0.262, 1.36], [0.2, 1.45], [0.1, 1.5], [0, 1.51]], 44, { hard: 0.5 }), '#ffffff', { ...still, vary: 0, dirt: 0, glow: 0.05, paint: bronze });
+      m.put(lathe([[0.30, 0.72], [0.345, 0.70], [0.362, 0.715], [0.362, 0.76], [0.34, 0.785], [0.318, 0.83], [0.305, 0.95], [0.296, 1.1], [0.285, 1.24], [0.262, 1.36], [0.2, 1.45], [0.1, 1.5], [0, 1.51]], 60, { hard: 0.9 }), '#ffffff', { ...still, vary: 0, dirt: 0, glow: 0.05, paint: bronze });
       m.put(kit.sheet(3, m.afar ? 10 : 24, (u, v) => { const a = v * TAU, r = lerp(0.30, 0.2, u); return [Math.sin(a) * r, lerp(0.72, 1.25, u), Math.cos(a) * r]; }), '#2f3b36', { ...still, dirt: 0 });
       for (const [y, r] of m.afar ? [[1.0, 0.303]] : [[0.86, 0.316], [0.89, 0.313], [1.1, 0.299], [1.13, 0.297], [1.3, 0.28]]) m.put(new THREE.TorusGeometry(r, 0.0085, 5, m.afar ? 12 : 44).rotateX(Math.PI / 2).translate(0, y, 0), '#e8c777', { ...still, dirt: 0, glow: 0.05 });
       near(m, () => {

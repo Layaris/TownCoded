@@ -122,29 +122,46 @@ function goods(m) {
 }
 
 /** Fur: long strokes of light on a coat of two colours. */
-const fur = (coat, belly, where) => (p, n, c) => { c.set(coat).lerp(k2.set(belly), where(p, n)).multiplyScalar(0.9 + 0.18 * noise(p.x * 46, p.y * 15, p.z * 46)); };
+const fur = (coat, belly, where, tip) => (p, n, c) => {
+  c.set(coat).lerp(k2.set(belly), where(p, n));
+  if (tip) c.lerp(k2.set(tip[0]), smoothstep(p.y, tip[1] - 0.05, tip[1] + 0.02));
+  c.multiplyScalar((0.84 + 0.30 * noise(p.x * 60, p.y * 13, p.z * 60)) * (0.90 + 0.14 * n.y));
+};
+/** A lock of fur: from `a`, bent towards `b`, flat and pointed. */
+const lock = (m, a, b, w, color, more) => m.put(tube([a, a.map((k, i) => (k + b[i]) / 2 + (i === 2 ? w * 0.5 : i === 1 ? w * 0.35 : 0)), b], (t) => w * Math.sin(Math.PI * (0.22 + 0.78 * t)) + 0.001, { n: few ? 2 : 5, sides: few ? 4 : 6 }), color, { ...S, vary: 0.05, ...more });
 /**
  * Who keeps the stall, behind the counter: a head on a body in a happi. Same place as before: the head at 1.16, +z in front.
  * `ears`: where they start, bend and end, and how wide.
  */
-function host(m, { coat, belly = '#fff3e0', inner = '#f7a9a0', ears, muzzle = [0.1, 0.075, 0.12], cheeks = 0.05, eye = '#2b1c24', mask, whiskers }) {
+function host(m, { coat, belly = '#fff3e0', inner = '#f7a9a0', ears, muzzle = [0.1, 0.075, 0.12], cheeks = 0.05, eye = '#2b1c24', iris = '#c98a3a', tip, whiskers }) {
   const list = [[0, 1.17, -0.01, 0.275, 1.12, 0.98, 0.98], [-0.13, 1.085, 0.06, 0.135], [0.13, 1.085, 0.06, 0.135], [0, 1.075, 0.2, muzzle[0], 1.1, muzzle[1] / muzzle[0], 1]];
   for (const s of [-1, 1]) for (const [x, y, z, r, a = 1, b = 1, c = 0.62] of ears) list.push([s * x, y, z, r, a, b, c]);
   const skin = kit.blobs(list, 34);
-  const pale = (p) => clamp(Math.max(smoothstep(1.15 - p.y, -0.01, 0.07) * smoothstep(p.z, 0.05, 0.17), mask?.(p) ?? 0), 0, 1);
-  m.put(sculpt(skin, [-0.5, 0.8, -0.36], [0.5, 1.86, 0.42], 0.0235), '#ffffff', { ...S, vary: 0, ao: 0.8, glow: 0.04, paint: fur(coat, belly, pale) });
+  const pale = (p) => clamp(smoothstep(1.15 - p.y, -0.01, 0.07) * smoothstep(p.z, 0.05, 0.17) + 0.8 * smoothstep(0.05 - Math.hypot(Math.abs(p.x) - 0.125, (p.y - 1.285) * 1.6), -0.02, 0.02) * smoothstep(p.z, 0.12, 0.2), 0, 1);
+  m.put(sculpt(skin, [-0.5, 0.8, -0.36], [0.5, 1.86, 0.42], 0.0235), '#ffffff', { ...S, vary: 0, ao: 0.8, glow: 0.04, paint: fur(coat, belly, pale, tip) });
   for (const s of [-1, 1]) {
     // The inside of the ears, the eyes with their light, the cheeks.
     const [x, y, z, r, a = 1, b = 1] = ears.at(-1), [x0, y0] = ears[0], tilt = Math.atan2(x - x0, y - y0);
     m.put(ball(r * 0.66, [0.8 * a, 1.25 * b, 0.3], 12).rotateZ(-s * tilt).translate(s * (x * 0.6 + x0 * 0.4), y * 0.62 + y0 * 0.38, z + r * 0.52), inner, { ...S, vary: 0.02, glow: 0.05 });
-    m.put(ball(0.05, [0.84, 1.12, 0.55], 16).translate(s * 0.132, 1.185, 0.243), eye, { ...S, vary: 0 });
-    m.put(ball(0.0175, [1, 1.1, 0.6], 9).translate(s * 0.132 + 0.014, 1.208, 0.266), '#ffffff', { ...S, glow: 0.8, vary: 0 });
-    near(m, () => { m.put(ball(0.009, [1, 1, 0.6], 7).translate(s * 0.132 - 0.014, 1.165, 0.27), '#ffffff', { ...S, glow: 0.5, vary: 0 }); m.put(tube([[s * 0.09, 1.272, 0.235], [s * 0.135, 1.292, 0.235], [s * 0.18, 1.277, 0.21]], (t) => 0.0085 * Math.sin(Math.PI * (0.15 + 0.7 * t)), { n: 6, sides: 6 }), rgb(coat).multiplyScalar(0.4), S); });
-    m.put(ball(cheeks, [1, 0.62, 0.3], 12).rotateY(s * 0.6).translate(s * 0.215, 1.1, 0.19), '#ff9b8f', { ...S, glow: 0.08, vary: 0 });
+    // Big eyes: a dark edge, an iris that is lighter below, the pupil, two lights.
+    m.at([s * 0.128, 1.178, 0.232], [-0.06, s * 0.36, 0], () => {
+      m.put(ball(0.070, [0.90, 1.16, 0.46], 20), eye, { ...S, vary: 0, ao: 0 });
+      m.put(ball(0.060, [0.88, 1.14, 0.46], 18).translate(0, -0.003, 0.0085), iris, { ...S, vary: 0, ao: 0, glow: (p) => 0.05 + 0.22 * smoothstep(1.18 - p.y, 0, 0.06), paint: (p, _n, c) => c.multiplyScalar(0.34 + 1.05 * smoothstep(1.205 - p.y, -0.02, 0.085)) });
+      m.put(ball(0.036, [0.9, 1.2, 0.46], 14).translate(0, 0.003, 0.0215), '#170d14', { ...S, vary: 0, ao: 0 });
+      m.put(ball(0.0195, [1, 1.15, 0.5], 10).translate(-s * 0.002 + 0.019, 0.031, 0.031), '#ffffff', { ...S, glow: 0.9, vary: 0, ao: 0 });
+      m.put(ball(0.0095, [1, 1, 0.5], 8).translate(-0.019, -0.031, 0.034), '#ffffff', { ...S, glow: 0.7, vary: 0, ao: 0 });
+    });
+    // Locks on the cheeks, in the ears.
+    for (const [y0, l, w] of [[1.13, 0.105, 0.030], [1.075, 0.125, 0.034], [1.02, 0.095, 0.030]]) lock(m, [s * 0.235, y0 + 0.02, 0.075], [s * (0.27 + l * 0.62), y0 - 0.055, 0.045], w, k2.set(coat).lerp(rgb(belly), y0 < 1.1 ? 0.75 : 0.25).clone());
+    near(m, () => { for (const k of [-1, 0, 1]) lock(m, [s * (x0 + k * 0.02), y0 - 0.015, z + r * 0.45], [s * (x0 * 0.45 + x * 0.55 + k * 0.035), y0 * 0.55 + y * 0.45 + 0.015, z + r * 0.62], 0.013, belly); });
+    near(m, () => { m.put(tube([[s * 0.09, 1.282, 0.235], [s * 0.135, 1.302, 0.235], [s * 0.18, 1.287, 0.21]], (t) => 0.0085 * Math.sin(Math.PI * (0.15 + 0.7 * t)), { n: 6, sides: 6 }), rgb(coat).multiplyScalar(0.4), S); });
+    m.put(ball(cheeks, [1, 0.62, 0.3], 12).rotateY(s * 0.6).translate(s * 0.222, 1.088, 0.178), '#ff9b8f', { ...S, glow: 0.08, vary: 0 });
     if (whiskers) near(m, () => { for (const k of [-1, 0, 1]) m.put(tube([[s * 0.12, 1.07 + k * 0.012, 0.27], [s * 0.22, 1.075 + k * 0.03, 0.27], [s * 0.33, 1.06 + k * 0.05, 0.22]], (t) => 0.0035 * (1 - t * 0.6), { n: 4, sides: 4 }), '#fff6e6', S); });
     m.put(tube([[0, 1.045, 0.302], [s * 0.022, 1.032, 0.301], [s * 0.048, 1.04, 0.287]], 0.0052, { n: 5, sides: 5 }), eye, S);
   }
   m.put(ball(0.028, [1.15, 0.8, 0.8], 12).translate(0, 1.095, 0.302), inner === '#f7a9a0' ? '#3a2430' : '#e9808a', { ...S, vary: 0 });
+  // A tuft over the towel.
+  for (const [x, l, t] of [[-0.035, 0.085, -0.06], [0, 0.115, 0.012], [0.035, 0.08, 0.07]]) lock(m, [x, 1.405, 0.10], [x + t, 1.405 + l, 0.165], 0.030, coat);
   // The happi: dyed, with cream lapels, a sash with its knot, and the paws on the counter.
   const coatField = kit.blobs([[0, 0.66, -0.02, 0.255, 1.05, 1, 0.85], [0, 0.84, -0.01, 0.2, 1.12, 0.9, 0.9], [-0.215, 0.82, 0.09, 0.095, 1, 0.9, 1.35], [0.215, 0.82, 0.09, 0.095, 1, 0.9, 1.35]], 30);
   m.put(sculpt(coatField, [-0.42, 0.36, -0.34], [0.42, 1.08, 0.34], 0.0255), '#ffffff', { ...S, vary: 0, glow: 0.02, ao: 0.9, paint: (p, _n, c) => { c.set('#276272').multiplyScalar(0.88 + 0.2 * noise(p.x * 11, p.y * 6, p.z * 11)); const w = p.y - 0.545 - 0.028 * Math.abs(((p.x * 9 + 50) % 1) * 2 - 1); if (w < 0.03) c.set(w < 0.0 ? '#f2e6cb' : '#d7bf8f'); } });
@@ -153,6 +170,8 @@ function host(m, { coat, belly = '#fff3e0', inner = '#f7a9a0', ears, muzzle = [0
     m.put(ball(0.062, [1.05, 0.72, 1.25], 14).translate(s * 0.21, 0.752, 0.262), coat, { ...S, paint: fur(coat, belly, (p) => smoothstep(p.z, 0.28, 0.33) * 0.6) });
     near(m, () => { for (const k of [-1, 0, 1]) m.put(ball(0.018, [1, 0.8, 1], 7).translate(s * 0.21 + k * 0.028, 0.74, 0.328 - Math.abs(k) * 0.008), coat, S); });
   }
+  // A flower printed on each side of the chest.
+  near(m, () => { for (const s of [-1, 1]) m.at([s * 0.152, 0.842, 0.196], [-0.16, s * 0.5, 0], () => crest(m, 0, 0, 0, 0.034)); });
   m.put(lathe([[0.236, 0.655], [0.249, 0.67], [0.249, 0.715], [0.236, 0.73]], 28, { hard: 0.8 }).scale(1.04, 1, 0.84).translate(0, 0, -0.016), '#ffffff', { ...S, mat: 'accent', vary: 0, glow: 0.05 });
   // A twisted towel around the head.
   const band = Array.from({ length: 17 }, (_, i) => { const a = (i / 16) * TAU; return [Math.sin(a) * 0.299, 1.312 + 0.012 * Math.cos(a), -0.012 + Math.cos(a) * 0.262]; });
@@ -160,13 +179,13 @@ function host(m, { coat, belly = '#fff3e0', inner = '#f7a9a0', ears, muzzle = [0
 }
 const hosts = {
   /** A rabbit: long ears, one bent. */
-  suzu: (m) => host(m, { coat: '#fbe9d6', inner: '#ffb3b0', ears: [[0.115, 1.42, -0.02, 0.07], [0.135, 1.53, -0.025, 0.074], [0.15, 1.64, -0.03, 0.07], [0.158, 1.73, -0.03, 0.05]], muzzle: [0.085, 0.07] }),
+  suzu: (m) => host(m, { coat: '#fbe9d6', inner: '#ffb3b0', iris: '#d2476a', ears: [[0.115, 1.42, -0.02, 0.07], [0.135, 1.53, -0.025, 0.074], [0.15, 1.64, -0.03, 0.07], [0.158, 1.73, -0.03, 0.05]], muzzle: [0.085, 0.07] }),
   /** A fox: sharp ears with black tips. */
-  ren: (m) => host(m, { coat: '#ee7f3c', inner: '#5a2f2a', whiskers: true, ears: [[0.2, 1.36, -0.01, 0.105], [0.222, 1.46, -0.01, 0.072], [0.238, 1.545, -0.01, 0.035]], mask: (p) => (p.y > 1.475 ? 0 : 0) }),
+  ren: (m) => host(m, { coat: '#ee7f3c', inner: '#5a2f2a', iris: '#e0902c', tip: ['#4a2a28', 1.50], whiskers: true, ears: [[0.185, 1.37, -0.01, 0.105], [0.212, 1.455, -0.01, 0.075], [0.232, 1.535, -0.01, 0.047], [0.248, 1.60, -0.01, 0.022]] }),
   /** A cat in blue grey. */
-  nami: (m) => host(m, { coat: '#aba3b4', whiskers: true, ears: [[0.19, 1.355, 0, 0.11], [0.215, 1.44, 0, 0.075], [0.228, 1.51, 0, 0.038]] }),
+  nami: (m) => host(m, { coat: '#aba3b4', iris: '#3f9f86', whiskers: true, ears: [[0.175, 1.36, 0, 0.11], [0.205, 1.44, 0, 0.078], [0.225, 1.51, 0, 0.046], [0.238, 1.56, 0, 0.022]] }),
   /** A bear: round ears, a wide muzzle. */
-  kumo: (m) => host(m, { coat: '#93583f', belly: '#eccfa6', inner: '#e69581', ears: [[0.225, 1.365, -0.01, 0.075], [0.25, 1.4, -0.01, 0.082, 1, 1, 0.6]], muzzle: [0.115, 0.08] }),
+  kumo: (m) => host(m, { coat: '#93583f', belly: '#eccfa6', inner: '#e69581', iris: '#9a5a2a', ears: [[0.225, 1.365, -0.01, 0.075], [0.25, 1.4, -0.01, 0.082, 1, 1, 0.6]], muzzle: [0.115, 0.08] }),
 };
 
 /** A stone seen from above: feet, a hollow, moss. */
@@ -242,10 +261,18 @@ const pieces = {
   },
   /** The spirit of the tree: a cut crystal in its golden cap, hanging from (0, 0, 0) by a long thread. */
   wish(m) {
-    m.put(tube([[0, 1.5, 0], [0, 0.8, 0], [0, 0.2, 0]], 0.004, { n: 1, sides: 4 }), '#f4e2b4', { ...S, glow: 0.1 });
-    gold(m, lathe([[0, 0.17], [0.045, 0.165], [0.055, 0.185], [0.03, 0.2], [0.018, 0.23], [0, 0.235]], 10, { hard: 0.7 }), 0.12);
-    m.put(crease(new THREE.LatheGeometry([[0, -0.2], [0.075, -0.05], [0.09, 0.03], [0.052, 0.175], [0, 0.175]].map(([x, y]) => new THREE.Vector2(x, y)), 7), 0.05), '#ffffff', { ...S, mat: 'spark', vary: 0, ao: 0, glow: (p) => 0.6 + 0.4 * smoothstep(-p.y, -0.1, 0.2), paint: (p, n, c) => c.lerp(k2.set('#ffffff'), 0.55 * clamp(n.y + n.x * 0.4, 0, 1)).multiplyScalar(0.8 + 0.3 * Math.abs(Math.sin(Math.atan2(n.x, n.z) * 3.5))) });
-    for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU; gold(m, tube([[Math.sin(a) * 0.05, 0.175, Math.cos(a) * 0.05], [Math.sin(a) * 0.088, 0.08, Math.cos(a) * 0.088], [Math.sin(a) * 0.09, 0.03, Math.cos(a) * 0.09]], (t) => 0.008 * (1 - t * 0.6), { n: 4, sides: 5 })); }
+    m.put(tube([[0, 1.5, 0], [0, 0.8, 0], [0, 0.24, 0]], 0.004, { n: 1, sides: 4 }), '#f4e2b4', { ...S, glow: 0.1 });
+    gold(m, lathe([[0, 0.172], [0.040, 0.168], [0.052, 0.186], [0.030, 0.2], [0.018, 0.226], [0.024, 0.24], [0, 0.252]], 12, { hard: 0.7 }), 0.12);
+    // A cut stone: a crown of small faces, a girdle, long faces to the point. It is bright inside and at the edges.
+    const cut = [[0, 0.172], [0.046, 0.165], [0.078, 0.108], [0.086, 0.066], [0.060, -0.055], [0.024, -0.150], [0, -0.176]];
+    const stone = sheet(cut.length - 1, 8, (u, v) => { const i = Math.round(u * (cut.length - 1)), [r, y] = cut[i], a = (v * 8 + (i % 2) * 0.5) * (TAU / 8); return [Math.sin(a) * r, y, Math.cos(a) * r]; }, null, true);
+    m.put(crease(stone, 0.02), '#ffffff', { ...S, mat: 'spark', vary: 0, ao: 0, glow: (p) => 0.42 + 0.5 * smoothstep(-p.y, -0.12, 0.17), paint: (p, n, c) => c.multiplyScalar(0.62 + 0.62 * noise(n.x * 3 + 7, n.y * 3, n.z * 3)).lerp(k2.set('#ffffff'), 0.75 * smoothstep(n.y + n.x * 0.5, 0.25, 0.9)) });
+    // The wish itself: a strip of paper with a line of writing, a small tassel under the stone.
+    m.at([0, -0.178, 0], [0, 0.4, 0], () => {
+      gold(m, ball(0.012, [1, 1, 1], 8), 0.1);
+      cloth(m, 5, 2, (u, v) => [(v - 0.5) * 0.062, -0.012 - u * 0.20, 0.012 * Math.sin(u * 4.2)], { color: '#fff4de', glow: 0.22, thick: 0.002, paint: (p, _n, c) => { if (p.y < -0.375 || p.y > -0.205) c.set('#e9a3a0'); } });
+      near(m, () => { for (const s of [-1, 1]) for (let i = 0; i < 4; i++) m.put(box(0.018 - 0.004 * (i % 2), 0.007, 0.002).translate(0.002 * (i % 3), -0.062 - i * 0.030, 0.012 * Math.sin((0.062 + i * 0.03) * 21) + s * 0.004), '#4a3a44', { ...S, vary: 0 }); });
+    });
   },
 };
 

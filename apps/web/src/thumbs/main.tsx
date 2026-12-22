@@ -75,7 +75,7 @@ function gameModel(name: string) {
 function Worn({ parts }: { parts: Piece[] }) {
   const { solid, glass } = useMemo(() => {
     const rest = parts.filter((p) => !p.glass);
-    return { solid: rest.length ? paintParts(rest) : null, glass: parts.filter((p) => p.glass).map((p) => ({ geometry: paintParts([{ ...p }]), material: p.glass! })) };
+    return { solid: rest.length ? paintParts(rest) : null, glass: parts.filter((p) => p.glass).map((p) => ({ geometry: p.geometry, material: p.glass! })) };
   }, [parts]);
   return <group>
     {solid && <mesh geometry={solid} material={paintMaterial()} />}

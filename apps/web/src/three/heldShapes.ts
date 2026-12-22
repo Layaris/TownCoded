@@ -7,10 +7,26 @@ import { blossom, gold, mix, moved, pad, paint, place, tassel } from './wornShap
 
 /** What a spirit holds in the right hand, drawn in code around the palm: x outwards, y up, z ahead. Melted in the spirit like the hats. */
 const TAU = Math.PI * 2, PI = Math.PI;
-const see = (opacity: number, glow: number) => new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity, roughness: 0.06, metalness: 0, emissive: '#5fd0ff', emissiveIntensity: glow, depthWrite: false });
+/** Glass: almost nothing in the middle, bright and coloured where it turns away, with two windows of light on it. */
+function see(opacity: number, edge: string, glow: number) {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity, roughness: 0.06, metalness: 0, emissive: edge, emissiveIntensity: glow, depthWrite: false });
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      vec3 eye = normalize(vViewPosition);
+      float turned = pow(1. - abs(dot(normal, eye)), 2.6);
+      vec3 seen = reflect(-eye, normal);
+      vec2 pane = abs(seen.xy - vec2(-.52, .58)) - vec2(.17, .20);
+      float light = (1. - smoothstep(-.03, .03, max(pane.x, pane.y))) * step(.015, abs(seen.x + .52)) * step(0., seen.z);
+      light = max(light * .85, .5 * (1. - smoothstep(.0, .14, distance(seen.xy, vec2(.62, -.55)))) * step(0., seen.z));
+      outgoingLight += turned * mix(vec3(1.), diffuseColor.rgb, .45) * .75 + light;
+      diffuseColor.a = clamp(diffuseColor.a + turned * .80 + light, 0., 1.);
+      #include <opaque_fragment>`);
+  };
+  return material;
+}
 let clear: THREE.MeshStandardMaterial | undefined, sky: THREE.MeshStandardMaterial | undefined;
 /** The bag of the goldfish and the ball of the spirits: made once, only if somebody holds them. */
-const bagGlass = () => (clear ??= see(0.26, 0.05)), orbGlass = () => (sky ??= see(0.46, 0.35));
+const bagGlass = () => (clear ??= see(0.13, '#5fd0ff', 0.04)), orbGlass = () => (sky ??= see(0.24, '#4fb4ff', 0.22));
 const lacquer = (g: THREE.BufferGeometry) => paint(g, '#241a22', 0.22, '#2a2030', 0.2);
 const turned = (points: readonly (readonly [number, number])[], sides = 24) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), sides);
 
@@ -96,9 +112,8 @@ function spiritOrb(): Worn[] {
     parts.push(light(cord(line, (u) => 0.026 * (1 - u) + 0.002, 34, 9), ['#7fe9ff', '#6fb8ff', '#b79bff'][i]!, 0.75));
   }
   for (let i = 0; i < 14; i++) { const b = Math.acos(1 - (2 * (i + 0.5)) / 14), a = i * 2.4, r = 0.120; parts.push(light(ball([at[0] + Math.sin(b) * Math.cos(a) * r, at[1] + Math.cos(b) * r, at[2] + Math.sin(b) * Math.sin(a) * r], i % 3 ? 0.0055 : 0.009, [1, 1, 1], 6), '#ffffff', 1)); }
-  parts.push({ geometry: sheet(18, 28, (u, k) => { const a = u * PI, b = k * TAU; return [at[0] + Math.sin(a) * Math.cos(b) * R, at[1] + Math.cos(a) * R, at[2] + Math.sin(a) * Math.sin(b) * R]; }, (u) => mix('#a8f2ff', '#3a86ff', u)), color: '#ffffff', glass: orbGlass() });
-  // Two reflections on the glass, the cradle, a ring that turns around the ball.
-  for (const [q, l, w] of [[0.62, 0.65, 0.010], [0.40, 0.22, 0.008]] as const) parts.push(light(cord([0, 0.5, 1].map((k): V3 => { const a = -0.95 + k * l; return [at[0] + Math.sin(a) * Math.sin(q) * R * 1.005 - 0.01, at[1] + Math.cos(q) * R * 1.0 + 0.012 * Math.sin(k * PI), at[2] + Math.cos(a) * Math.sin(q) * R * 1.01]; }), (t) => w * Math.sin(PI * (0.1 + 0.8 * t)), 10, 6), '#ffffff', 0.9));
+  parts.push({ geometry: sheet(18, 28, (u, k) => { const a = u * PI, b = k * TAU; return [at[0] + Math.sin(a) * Math.cos(b) * R, at[1] + Math.cos(a) * R, at[2] + Math.sin(a) * Math.sin(b) * R]; }, (u) => mix('#a8f2ff', '#3a86ff', u), true), color: '#ffffff', glass: orbGlass() });
+  // The cradle, a ring that turns around the ball.
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * TAU, c = Math.cos(a), s = Math.sin(a);
     parts.push(gold(cord([[at[0] + c * 0.030, at[1] - R - 0.035, at[2] + s * 0.030], [at[0] + c * 0.115, at[1] - R - 0.008, at[2] + s * 0.115], [at[0] + c * 0.165, at[1] - 0.075, at[2] + s * 0.165], [at[0] + c * 0.150, at[1] - 0.030, at[2] + s * 0.150]], (t) => 0.0125 * (1.1 - t), 14, 7)));
@@ -126,10 +141,10 @@ function fishBag(): Worn[] {
   const parts: Worn[] = [], z = 0.05, neck = -0.17, low = -0.52;
   const wide = (u: number) => 0.168 * Math.pow(Math.sin(PI * Math.min(1, Math.pow(u, 0.62) * 0.90 + 0.015)), 0.62) * (1 - 0.16 * u) + 0.012;
   const skin = (u: number, k: number, out = 0): V3 => { const a = k * TAU, r = wide(u) + 0.006 * Math.sin(a * 6) * Math.max(0, u - 0.55) * 2 + out; return [Math.sin(a) * r, low + (neck - low) * u, z + Math.cos(a) * r]; };
-  parts.push({ geometry: sheet(24, 36, (u, k) => skin(u, k), (u) => mix('#58c4e6', '#eefcff', u > 0.66 ? 1 : 0.1 + u * 0.3), true), color: '#ffffff', glass: bagGlass() });
+  parts.push({ geometry: sheet(24, 36, (u, k) => skin(u, k), (u) => mix('#58c4e6', '#eefcff', u > 0.66 ? 1 : 0.1 + u * 0.3)), color: '#ffffff', glass: bagGlass() });
   // The surface of the water, creases of the plastic that catch the light.
   parts.push(paint(new THREE.TorusGeometry(wide(0.66) - 0.004, 0.0035, 5, 36).rotateX(PI / 2).translate(0, low + (neck - low) * 0.66, z), '#e8fbff', 0.2, '#bff0ff', 0.5));
-  for (const [k, a, b] of [[0.10, 0.25, 0.62], [0.145, 0.34, 0.50], [0.86, 0.72, 0.97], [0.03, 0.74, 0.97], [0.34, 0.72, 0.96], [0.60, 0.72, 0.96]] as const) parts.push(paint(cord([0, 0.33, 0.66, 1].map((t) => skin(a + (b - a) * t, k, 0.003)), (t) => 0.0060 * Math.sin(PI * (0.1 + 0.8 * t)), 10, 5), '#ffffff', 0.2, '#ffffff', 0.55));
+  for (const [k, a, b] of [[0.86, 0.72, 0.97], [0.34, 0.72, 0.96], [0.60, 0.72, 0.96]] as const) parts.push(paint(cord([0, 0.33, 0.66, 1].map((t) => skin(a + (b - a) * t, k, 0.003)), (t) => 0.0040 * Math.sin(PI * (0.1 + 0.8 * t)), 10, 5), '#ffffff', 0.2, '#ffffff', 0.55));
   // The neck gathered by the cord, the frill over it, the loop on the fingers.
   for (const f of [true, false]) parts.push(paint(sheet(5, 40, (u, k) => { const a = k * TAU, r = 0.018 + u * (0.052 + 0.018 * Math.sin(a * 7)); return [Math.sin(a) * r, neck + 0.004 + u * 0.075, z + Math.cos(a) * r]; }, (u, k) => mix('#ffffff', '#bfe9f5', 0.5 + 0.5 * Math.sin(k * TAU * 7)), f), '#ffffff', 0.2, '#bfe9f5', 0.18));
   for (const g of rope(Array.from({ length: 12 }, (_, i): V3 => [Math.sin((i / 12) * TAU) * 0.020, neck + 0.002, z + Math.cos((i / 12) * TAU) * 0.020]), 0.015, 8, 40, 5)) parts.push(paint(g, '#d8263a', 0.6));

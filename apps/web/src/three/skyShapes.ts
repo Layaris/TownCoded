@@ -4,11 +4,12 @@ import { sculpted, type Sculpted } from './sculpted';
  * The things of the sky course and of the players' courses, sculpted by scripts/places/sky.mjs. Steps are one tile in
  * radius with their top at y = 0, so the scene only has to place and scale them.
  */
-const dressed = (name: string) => (snowy: boolean): Sculpted => sculpted(`percorsi/${name}${snowy ? '-snow' : ''}`);
+/** `again`: the end of the name of who was sculpted a second time (browsers keep a file for a year). */
+const dressed = (name: string, again = '') => (snowy: boolean): Sculpted => sculpted(`percorsi/${name}${snowy ? '-snow' : ''}${again}`);
 
 export const stoneStep = dressed('stone');
 /** Paved, with a stone lantern on its far edge: a fall comes back here. */
-export const lanternStep = dressed('lantern');
+export const lanternStep = dressed('lantern', '-v2');
 /** A cloud flat enough to stand on. */
 export const cloudStep = () => sculpted('percorsi/cloud');
 /** Old planks held by a rope: they give way a moment after being touched. */
@@ -19,9 +20,9 @@ export const CAP = 0.588;
 /** The boulder where the climb starts: 1.35 wide, 0.92 tall, standing on the grass. */
 export const startRock = dressed('start');
 /** The islet over the clouds, 2.5 wide. The last step is on the side of +z: a torii stands there, the bell in front of it. */
-export const summit = dressed('top');
+export const summit = dressed('top', '-v2');
 /** What swings when it rings, around the point where it hangs: BELL over the lawn of the islet. */
-export const summitBell = () => sculpted('percorsi/bell');
+export const summitBell = () => sculpted('percorsi/bell-v2');
 export const BELL = { y: 1.68, z: -0.85 };
 /** The start of a player's course: a round stone on the grass, a pole and a pennant. */
 export const flagModel = () => sculpted('percorsi/flag');

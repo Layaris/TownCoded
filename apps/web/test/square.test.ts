@@ -12,7 +12,8 @@ function measure(file: string) {
 
 describe('the great square (scripts/places/square.mjs)', () => {
   it('every piece has only dyes that the game knows and a light copy', () => {
-    const files = readdirSync(folder);
+    // Who was sculpted again leaves the first file behind for the pages still open.
+    const all = readdirSync(folder), files = all.filter((file) => !all.includes(file.replace('.glb', '-v2.glb')));
     expect(files.length).toBe(26);
     for (const file of files) {
       const { dyes, triangles } = measure(file);
