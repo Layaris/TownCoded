@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DOJO, FALLS, GRAVITY, JUMP, RULES, gripAfter, rebound, skidOf, anglingSpot, baitStall, landOf, polar, ringSolids, STATUE, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
+import { ABYSS_GATE, DOJO, FALLS, GRAVITY, JUMP, RULES, gripAfter, rebound, skidOf, anglingSpot, baitStall, landOf, polar, ringSolids, STATUE, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
 import { FAIR_Z, MEMORY_STONE, RINGS, WORK_PLACES, plotPlacement, plotToWorld, ringSpot, stableLocal, treeSpots, workPlace } from './layout';
 import type { Walk } from './walkers';
 import { restDoors, usableDoors, type Seat } from './places';
@@ -27,6 +27,11 @@ export function solidsOf(world: WorldSnapshot): Solid[] {
   if (island.statue) out.push({ x: STATUE.x, z: STATUE.z, r: STATUE.r, h: STATUE.h });
   // The weapon rack behind the tengu master.
   if (hasMaster(world)) for (const k of [-0.55, 0.55]) out.push({ x: DOJO.x + Math.sin(DOJO.ry) * -1.36, z: DOJO.z + k, r: 0.42 });
+  // The well of the pagoda and the two feet of its torii.
+  if (hasAbyss(world)) {
+    out.push({ x: ABYSS_GATE.x, z: ABYSS_GATE.z, r: 1.5, h: 0.4 });
+    for (const s of [-1.3, 1.3]) out.push({ x: ABYSS_GATE.x + Math.cos(ABYSS_GATE.ry) * s - Math.sin(ABYSS_GATE.ry) * 1.06, z: ABYSS_GATE.z - Math.sin(ABYSS_GATE.ry) * s - Math.cos(ABYSS_GATE.ry) * 1.06, r: 0.3, h: 3.6 });
+  }
   if (island.fair) out.push({ x: 0, z: FAIR_Z, r: 1.15, h: 2.5 });
   for (const p of world.plots) {
     const size = Math.min(p.home, 4), [hx, hz, ahead] = HOME_BOX[size]!;
@@ -55,7 +60,8 @@ export function solidsOf(world: WorldSnapshot): Solid[] {
   return out;
 }
 
-/** The trial island has no server to fight with, so no master either. */
+export const hasAbyss = (world: WorldSnapshot) => hasMaster(world);
+/** The trial island has no server to fight with, so no master either, and nothing under it. */
 export const hasMaster = (world: WorldSnapshot) => !world.agents[0]?.ownerTag?.startsWith('trial');
 
 /** The bait stall, on the bank of the great waterfall: it looks at whoever comes to fish. */
@@ -79,7 +85,7 @@ export const landUnder = (world: WorldSnapshot) => landOf(world.island.id, world
 /** Places that open something when the spirit stands near them. */
 export interface Door {
   id: string;
-  kind: 'home' | 'games' | 'fish' | 'omikuji' | 'garden' | 'stable' | 'master' | 'sit' | 'use' | 'cast' | 'course';
+  kind: 'home' | 'games' | 'fish' | 'omikuji' | 'garden' | 'stable' | 'master' | 'sit' | 'use' | 'cast' | 'course' | 'abyss';
   /** Whose home it is. */
   handle?: string;
   x: number;
@@ -102,6 +108,7 @@ export function doorsOf(world: WorldSnapshot, me?: string): Door[] {
   const rod = anglingSpot(world.island.id, world.island.rings ?? 0).stand;
   const doors: Door[] = [{ id: 'fish', kind: 'fish', ...SHORE, r: 1.7 }, { id: 'omikuji', kind: 'omikuji', x: 0, z: 0, r: 2.1 }];
   if (hasMaster(world)) doors.push({ id: 'master', kind: 'master', x: DOJO.x, z: DOJO.z, r: 2.4 });
+  if (hasAbyss(world)) doors.push({ id: 'abyss', kind: 'abyss', x: ABYSS_GATE.x, z: ABYSS_GATE.z, r: 3 });
   doors.push({ id: 'cast', kind: 'cast', x: rod.x, z: rod.z, r: RULES.angling.reach });
   for (const p of world.plots) {
     const who = world.agents.find((a) => a.ownerTag === p.ownerTag && a.status !== 'visitor');

@@ -60,6 +60,7 @@ const DECOR: Readonly<Record<string, Shape>> = {
   isle_snowman: [0.44, 1.4], isle_ghost_jar: [0.42, 1.1], isle_cup: [0.3, 1.5], gyotaku_board: [0.72, 0.08, 1.6], sky_bell: [0.6, 0.4, 1.9], path_sakura_tree: [0.35, 2.1],
   path_matsuri_goldfish: [0.62, 0.42, 1.7], path_matsuri_mikoshi: [0.6, 0.42, 1.9], path_momiji_moonview: [0.55, 0.36, 1.3], path_yuki_kotatsu: [0.47, 0.47, 0.5],
   path_yuki_kamakura: [0.75, 0.62, 0.8], album_aquarium: [0.36, 0.2, 0.67], album_scarecrow: [0.1, 1.1], album_cabinet: [0.34, 0.17, 0.9], album_kennel: [0.36, 0.3, 0.9],
+  abyss_lantern: [0.26, 0.3],
 };
 /** Gates: one passes between their two posts. */
 const GATES: Readonly<Record<string, number>> = { torii: 0.66, ltd_sakura_gate: 0.8 };

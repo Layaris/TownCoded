@@ -63,6 +63,9 @@ export const polar = (deg: number, r: number, ry?: number): Placement => {
 /** The champion of the month, in stone: at the edge of the square, looking out to who arrives. Off the lanes of the lantern run. */
 export const STATUE = { ...polar(50, 5.75, Math.PI / 2 - (50 * Math.PI) / 180), r: 0.85, h: 3.4 };
 
+/** The way down to the pagoda (abyss.ts), on the shore between the shrine and the arcade hall. */
+export const ABYSS_GATE = { ...polar(-60, 16.4), r: 1.75 };
+
 /** Fixed spots of public works. */
 export const WORK_PLACES: Record<string, Placement & { y?: number }> = {
   well: { x: 4.8, z: -2.4, ry: -Math.PI / 2 },
@@ -90,7 +93,8 @@ export function treeSpots(seed: string) {
     if (out.some((t) => Math.hypot(t.x - x, t.z - z) < 2.2)) continue;
     out.push({ x, z, kind: r() > 0.55 ? 'pine' : r() > 0.4 ? 'round' : 'sakura', s: 0.8 + r() * 0.5 });
   }
-  return out;
+  // Taken away at the end, so the other trees stay where they have always been.
+  return out.filter((t) => Math.hypot(t.x - ABYSS_GATE.x, t.z - ABYSS_GATE.z) > 3.5);
 }
 
 /** Is there land under this point? The first ring has the same jagged shore that is drawn. */

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import {
-  FOE_POSES, FOE_SLOTS, HEROES, RULES, abyssWeek,
-  type AbyssEvent, type AbyssMessage, type AbyssPrize, type AbyssView, type FighterInfo, type FloorPlan, type FoeKind, type FoePose, type HeroView, type ZoneLook, type ZoneShape,
+  FOE_POSES, FOE_SLOTS, HEROES, RULES, abyssWeek, sayAbyss,
+  type AbyssCall, type AbyssEvent, type AbyssMessage, type AbyssPrize, type AbyssView, type FighterInfo, type FloorPlan, type FoeKind, type FoePose, type HeroView, type ZoneLook, type ZoneShape,
 } from '@towncoded/shared';
 import { acts, clock, freshHands, gesture, hearBlow, inPit, sayWord, seats, setPit, steered, type Bout } from './fights';
 import { clearZones, freshSkills } from './skills';
@@ -83,6 +83,32 @@ const watch = (f: () => void) => (watchers.add(f), () => void watchers.delete(f)
 export const usePit = () => (useSyncExternalStore(watch, () => version), pit);
 export const useParty = () => (useSyncExternalStore(watch, () => version), party);
 export const pitNow = () => pit;
+/** Down there or not: redraws only when it changes. */
+export const useInPit = () => useSyncExternalStore(watch, () => !!pit);
+
+/** Who waits at the gate of this island. */
+let calls: (AbyssCall & { until: number })[] = [];
+export function hearCall(m: AbyssCall) {
+  calls = [...calls.filter((c) => c.id !== m.id), ...(m.who.length ? [{ ...m, until: performance.now() + m.left }] : [])];
+  watchers.forEach((f) => f());
+}
+export const useCalls = () => useSyncExternalStore(watch, () => calls);
+export function forgetCalls() {
+  if (!calls.length) return;
+  calls = [];
+  watchers.forEach((f) => f());
+}
+/** Asked before the walk began: said as soon as the way is open. */
+let wish: number | null = null;
+export function joinGate(id: number) {
+  if (steered()) sayWord(sayAbyss('join', id));
+  else wish = id;
+}
+export function takeWish(): string | null {
+  const id = wish;
+  wish = null;
+  return id == null ? null : sayAbyss('join', id);
+}
 /** Everything that happens down there, blows left out (those go through `onFight`). */
 export const onPit = (f: (e: AbyssEvent, p: Descent) => void) => (hearers.add(f), () => void hearers.delete(f));
 

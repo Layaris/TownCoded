@@ -314,6 +314,82 @@ class _:
         stones = mix(*[(cut('footstep-stone', i % 12), .15 + d.rng.random() * 1.6, d.rng.uniform(.15, .6)) for i in range(16)])
         return hall(mix((f('cinematic-slam-massive'), 0, .9), (f('bass-sub-drop-long')[:int(3.2 * SR)], 0, .9), (sub(98, 20, 2.2, 2.6), 0, .9), (smash(1), 0, .7), (f('bass-rumble-long')[:int(3 * SR)] * d.env(3, .1, 1.2), .1, .7), (stones, .05, .5), (gong(.55)[:int(3 * SR)] * d.env(3, .002, 1), 0, .3), (choir(55, 2.4, (350, 700, 2400), .06), 0, .4), (osc(glide([(0, 1480), (1, 1390)], 1.4)) * env(1.4, .1, .5), .1, .04)), 2, .18)
 
+@special('abyss', -17, -8)
+class _:
+    # A bell that rings backwards, wood that groans far above; then five floors that come down one after the other, and the well that drinks them.
+    def rise(): return fade(mix((bell(110, 1.4, .8)[:int(.74 * SR)][::-1], 0, .5), (choir(220, .74, (420, 900, 2500), .96), 0, .28), (shift(raw('b_chest-open', 0, 1.2), .62)[:int(.7 * SR)], 0, .5), (gust(.74, [(0, 3800), (1, 260)], 1.2, .9), 0, .6), (osc(glide([(0, 880), (1, 196)], .74)) * np.linspace(.1, 1, int(.74 * SR)), 0, .10)), .01, .008)
+    def land():
+        floors = mix(*[(mix((wood(210 - 22 * i, .4, .9), 0, .9), (cut('impact-hits', [6, 2, 7, 6, 2][i]), 0, .6), (crackle(.25, 40, 700, 5000, 1.2), 0, .4)), .02 + i * .13, .95 - .11 * i) for i in range(5)])
+        drain = shift(raw('a_bubbles', .4, 1.6), .55) * d.env(int(1.6 * SR / .55) / SR, .3, 1.0)[:len(shift(raw('a_bubbles', .4, 1.6), .55))]
+        return hall(mix((under(1), 0, .95), (floors, 0, .8), (bell(110, 3.2, 1.1), 0, .7), (bell(73.4, 3.4, .8), .02, .5), (gust(2, [(0, 2600), (.3, 700), (1, 140)], .8, .05, .5), .05, .8), (choir(110, 2, (380, 800, 2300), .08), .05, .3), (drain, .5, .3)), 2, .22)
+# ---------------------------------------------------------------- the Upside-down Pagoda
+@sound('abyss/open', -15)
+def _(k): return hall(mix((shift(raw('b_chest-open', 0, 3), .6), 0, .6), (bell(110, 3.6, .9), .15, .8), (bell(164.8, 3, .6), .5, .35), (gust(2.4, [(0, 160), (.5, 900), (1, 220)], .8, .5, .5), 0, .7), (choir(110, 2.6, (380, 800, 2300), .5), .2, .3), (sub(70, 34, 1.6), .15, .5)), 2.4, .3)
+@sound('abyss/floor', -18)
+def _(k): return hall(mix((raw('b_drum-center-loud')[:int(1.5 * SR)], 0, .8), (wood(440, .2, 1), .22, .4), (wood(440, .2, 1), .36, .5), (run([SAK[1], SAK[3], SAK[4]], .11, bright=.5), .3, .45), (gust(1.2, [(0, 300), (.4, 1500), (1, 400)], .8, .3), 0, .4)), 1.6, .24)
+@sound('abyss/clear', -18)
+def _(k): return hall(mix((run([SAK[3], SAK[5], SAK[7], SAK[8]], .09, d=1.6), 0, .9), (bell(SAK[3], 2.4, .7), .30, .45), (taiko(72, .9, .6), .30, .5), (choir(SAK[3], 1.6, (500, 900, 2400), .3), .2, .2)), 1.7, .24)
+@sound('abyss/warn', -24, 2)
+def _(k): return fade(mix((glass([1480, 1320][k], .35), 0, .5), (gust(.3, [(0, 900), (1, 3400)], 1.2, .8), 0, .8), (osc(glide([(0, 300), (1, 620)], .26)) * env(.26, .18, .05), 0, .25)), .003, .06)
+@sound('abyss/burst', -15, 3)
+def _(k): return hall(mix((flame(.7, 160, 3200, 14) * env(.7, .004, .2), 0, .8), (cut('impact-hits', [6, 2, 7][k]), 0, .7), (sub(120, 42, .4), 0, .6), (crackle(.4, 80, 900, 7000, 1.4), .02, .4)), .8, .12)
+@sound('abyss/slam', -11, 3)
+def _(k): return hall(mix((smash(k), 0, .8), (sub(92, 28, .8, 2), 0, .8), (cut('footstep-stone', 2 + k), .05, .5), (cut('footstep-stone', 6 + k), .13, .35), (crackle(.5, 70, 500, 4500, 1.3), .02, .5)), 1.1, .15)
+@sound('abyss/water', -14, 2)
+def _(k): return hall(mix((raw(['a_splash2', 'a_splash3'][k], .03, 1.3) * env(1.3, .004, .4), 0, .9), (shift(f('props-splash'), .6), 0, .6), (gust(1.1, [(0, 2600), (1, 200)], .7, .08), 0, .5), (sub(85, 36, .5), 0, .4)), 1.1, .16)
+@sound('abyss/beam', -17)
+def _(k): return hall(mix((osc(glide([(0, 196), (.2, 392), (1, 370)], 1.1), shape='saw') * env(1.1, .05, .5), 0, .12), (gust(1.1, [(0, 900), (.3, 5200), (1, 1800)], 2, .1), 0, .8), (choir(392, 1.1, (700, 1500, 3000), .1), 0, .3)), 1, .16)
+@sound('abyss/thunder', -11, 2)
+def _(k): return mix((raw(['b_lightning-1', 'b_lightning-2'][k], [0, .75][k], 2.4) * env(2.4, .001, .7), 0, .9), (sub(100, 30, .8, 2), 0, .5))
+@sound('abyss/fall', -17)
+def _(k):
+    # Boards that give way and drop into the void.
+    return hall(mix(*[(shift(cut('footstep-stone', i), .7), i * .06, .6 - i * .06) for i in range(5)], (wood(260, .3, 1.2), 0, .9), (wood(190, .35, 1), .10, .8), (gust(1.3, [(0, 1600), (1, 160)], .8, .1), .12, .7)), 1.4, .3)
+@sound('abyss/crack', -24, 3)
+def _(k): return mix((wood([330, 290, 370][k], .16, 1.6), 0, .8), (crackle(.18, 26, 700, 6000, 1), 0, .6), (cut('footstep-stone', 3 + k), .02, .4))
+@sound('abyss/foe', -21, 3)
+def _(k):
+    # Something that wakes up in the dark.
+    v = [lambda: shift(animal('cavy2', .3, .5, 200), .5), lambda: shift(animal('kinka', .4, .5, 300), .42), lambda: shift(animal('gecker', .5, .5, 200), .6)][k]()
+    return hall(mix((f('appear-poof'), 0, .5), (growl(v, 34, .5), .04, .7), (flame(.4, 200, 1800, 10) * env(.4, .03, .12), 0, .4)), 1.1, .26)
+@sound('abyss/gone', -21, 3)
+def _(k): return hall(mix((f(['appear-dissolve', 'appear-poof', 'appear-dissolve'][k]), 0, .6), (sparkle(.7, [SAK[8], SAK[7], SAK[5]], 14, .4, -1), 0, .4), (choir([294, 262, 330][k], .8, (520, 1000, 2600), .05), 0, .25), (wood(300, .14, .8), 0, .4)), 1.3, .26)
+def roars(name):
+    b = {
+        'kappa': lambda: mix((growl(shift(animal('gecker', .4, 1.0, 150), .42), 26, .7), 0, .9), (shift(raw('a_bubbles', .3, 1.2), .7), .1, .7), (raw('a_splash3', .03, .8) * env(.8, .004, .3), 0, .4)),
+        'nurikabe': lambda: mix((drive(shift(raw('b_monster-growl', 0, 1.4), .5), 1.6), 0, .8), *[(shift(cut('footstep-stone', i), .5), i * .17, .7) for i in range(7)], (f('bass-rumble-short'), 0, .7)),
+        'bakeneko': lambda: mix((growl(shift(animal('cat', .1, .9, 150), .5), 38, .6), 0, 1), (shift(animal('cat3', .2, .8, 200), .62), .25, .6), (flame(1.2, 200, 2600, 14) * env(1.2, .2, .5), .1, .4)),
+        'jorogumo': lambda: mix((choir(311, 1.8, (900, 1700, 3200), .2), 0, .5), (choir(330, 1.8, (900, 1700, 3200), .3), .05, .4), (crackle(1.4, 150, 2200, 9000, .1), 0, .4), (growl(shift(animal('fox3', 10.85, .46, 380), .45), 40, .6), .15, .5), (sub(90, 45, 1), 0, .4)),
+        'tengu': lambda: mix((growl(shift(animal('crane2', 14.3, .85, 400), .55), 30, .5), 0, .9), (gust(1.8, [(0, 400), (.4, 2800), (1, 600)], .8, .3, .5), 0, .8), (raw('b_drum-center-loud')[:int(1.2 * SR)], .02, .7), (raw('a_wings', .2, .62), .5, .5)),
+        'umibozu': lambda: mix((growl(animal('whale', 5.75, 2.4, 60, .8, k=.8), 14, .4), 0, 1), (band(noise(2.6), 60, 900) * env(2.6, .5, 1), 0, .6), (sub(60, 26, 1.8), .1, .6), (shift(raw('a_bubbles', .3, 1.5), .6), .4, .4)),
+        'oni': lambda: mix((drive(animal('lion2', 11.35, 1.5, 60, .8, k=.72), 1.6), 0, .9), (shift(raw('b_monster-growl', 0, 1.6), .8), 0, .6), (raw('b_drum-center-loud')[:int(1.2 * SR)], 0, .6)),
+    }[name]()
+    return hall(mix((b, 0, 1), (sub(70, 34, 1), 0, .3)), 1.9, .24)
+for _n in ('kappa', 'nurikabe', 'bakeneko', 'jorogumo', 'tengu', 'umibozu', 'oni'):
+    SOUNDS[f'abyss/{_n}'] = (-13, 1, lambda k, n=_n: roars(n))
+@sound('abyss/exposed', -16)
+def _(k): return hall(mix((bell(880, 1.4, 1.4), 0, .6), (glass(1760, 1.2), .02, .5), (run([SAK[8], SAK[10]], .06, glass, d=1), .05, .5), (cut('sword-clash', 2), 0, .3)), 1.1, .2)
+@sound('abyss/down', -17)
+def _(k): return hall(mix((raw('b_drum-center-loud')[:int(1 * SR)], 0, .8), (koto(D4 / 2, 1.8, .3, -.03), .05, .8), (koto(D4 / 2 * 2 ** (1 / 12), 1.8, .3, -.03), .20, .6), (gust(1, [(0, 1200), (1, 180)], .8, .1), 0, .4)), 1.6, .24)
+@sound('abyss/lift', -18)
+def _(k): return hall(mix((run([SAK[2], SAK[4], SAK[5], SAK[7], SAK[8]], .06, d=1.4), 0, .8), (choir(SAK[2] * 2, 1.4, rise=.3), 0, .25), (sparkle(.9, [SAK[8] * 2, SAK[10] * 2], 18, .4, 1), .1, .3)), 1.4, .24)
+@sound('abyss/pick', -20)
+def _(k): return hall(mix((band(cut('page-turn', 2), 600)[:int(.4 * SR)], 0, .8), (raw('b_drum-rim', 0, .5), .08, .7), (glass(SAK[8], 1), .08, .4), (flame(.5, 300, 2600, 12) * env(.5, .05, .15), .1, .3)), 1, .2)
+@sound('abyss/unison', -12)
+def _(k): return hall(mix((bell(D4, 2.6, 1.2), 0, .7), (bell(D4 * 1.5, 2.2, 1), .01, .5), (smash(0), 0, .7), (f('whoosh-fast-hard'), 0, .5), (sparkle(1, SAK[7:], 26, .4, -1), .03, .3)), 1.5, .22)
+@sound('abyss/won', -14)
+def _(k): return hall(mix((raw('b_gong-1')[:int(4 * SR)] * d.env(4, .001, 1.6), 0, .6), (run([SAK[0], SAK[2], SAK[3], SAK[5], SAK[7], SAK[8], SAK[10]], .12, d=2.2), .15, .9), *[(choir(q, 3, rise=.25), .5, .22) for q in (147, 220, 294, 440)], *[(taiko(66, 1, .8), .95 + i * .16, .5) for i in range(3)], (sparkle(2.4, SAK[6:], 40, .5, 1), .9, .3)), 2.4, .28)
+@sound('abyss/lost', -17)
+def _(k): return hall(mix((run([SAK[4] / 2, SAK[2] / 2, SAK[1] / 2, SAK[0] / 2], .3, d=2.4, bright=.35), 0, .8), (bell(110, 3.6, .7), .9, .6), (choir(110, 2.6, (380, 800, 2300), .4), .6, .25), (gust(2.6, [(0, 700), (1, 130)], .8, .3), .3, .5)), 2.4, .32)
+def pitbed(k):
+    n = 12.7
+    low = band(noise(n), 40, 190) * (1 + .5 * np.sin(2 * np.pi * d.secs(n) / 6)) + band(noise(n), 260, 900) * .22 * (1 + .7 * np.sin(2 * np.pi * d.secs(n) / 4 + 1))
+    drone = sum(osc(q, n) * a for q, a in ((55, .12), (82.5, .07), (110.4, .05), (164.8, .02)))
+    drops = mix((np.zeros(int(n * SR)), 0, 1), *[(hall(shift(f('props-drip'), [.7, 1.1, .85, .6][i]), 1.6, .5), [1.3, 4.6, 7.9, 10.1][i], .10) for i in range(4)])[:int(n * SR)]
+    x = loop_of(low + drone + drops, 12.0, .6)
+    return np.concatenate([x[-int(.2 * SR):], x, x[:int(.2 * SR)]])
+SOUNDS['abyss/bed.loop'] = (-27, 1, pitbed)
+
 # ---------------------------------------------------------------- games on the island
 @sound('isle/toss', -25, 2)
 def _(k): return mix((cut(WH, [4, 6][k]), 0, .9), (f('foley-fabric-slide'), 0, .3))

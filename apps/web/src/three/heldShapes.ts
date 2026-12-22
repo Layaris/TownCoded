@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GRIP, PALM } from './handShapes';
 import { ball, blend, cord, rope, sheet, type Part, type V3 } from './gearShapes';
 import type { Worn } from './masterShapes';
+import { abyssBlade } from './pitMasks';
 import { fan } from './Weapons';
 import { blossom, gold, mix, moved, pad, paint, place, tassel } from './wornShapes';
 
@@ -141,7 +142,7 @@ function fishBag(): Worn[] {
 }
 
 /** Which way the handle of each thing goes through the closed hand; what is not here lies on the open one. */
-const HANDLES: Record<string, V3> = { fan: [0, -0.3, 1], lantern: [0, 0, 1], scroll: [0, 0, 1], bokken: [0, 0.8, 0.6], goldfish_bag: [0, 0, 1] };
+const HANDLES: Record<string, V3> = { fan: [0, -0.3, 1], lantern: [0, 0, 1], scroll: [0, 0, 1], bokken: [0, 0.8, 0.6], abyss_blade: [0, 0.8, 0.6], goldfish_bag: [0, 0, 1] };
 export function gripOf(id: string | null | undefined): THREE.Quaternion | null {
   const way = HANDLES[id ?? ''];
   return way ? new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...way).normalize()) : null;
@@ -149,7 +150,7 @@ export function gripOf(id: string | null | undefined): THREE.Quaternion | null {
 
 /** Everything the right hand can hold, in the space of the body. */
 export function heldParts(id: string | null | undefined): Worn[] | null {
-  const make = { fan: paperFan, lantern, scroll, bokken: woodenSword, spirit_orb: spiritOrb, goldfish_bag: fishBag }[id ?? ''] as (() => Worn[]) | undefined;
+  const make = { fan: paperFan, lantern, scroll, bokken: woodenSword, abyss_blade: () => moved(abyssBlade(), [0, 0, 0.015], [0.62, 0, -0.36], 0.92), spirit_orb: spiritOrb, goldfish_bag: fishBag }[id ?? ''] as (() => Worn[]) | undefined;
   const at = HANDLES[id ?? ''] ? GRIP : PALM.toArray();
   return make ? make().map((p) => ({ ...p, bone: 'foreR' as const, geometry: p.geometry.translate(...at) })) : null;
 }

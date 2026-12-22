@@ -134,6 +134,24 @@ const veilFragment = (kind: number) => `
     float k = o * (.88 + .10*hot) * feet;
     float haze = exp(-max(-f, 0.)*11.)*.20*feet*(1.-o);
     c = vec4(col*k + silk*haze, k + haze*.25);
+  #elif VEIL == 6
+    // Abyss: a fire one can see the night through, with its stars, and a double edge of blue light.
+    float f = fire(p, .19, .60, .85, 4.0);
+    float e = fwidth(f)*1.2 + .004;
+    float o = smoothstep(0., e, f);
+    float edge = o * (1.-smoothstep(.012, .022+e, f));
+    float inner = smoothstep(.060, .060+e, f) * (1.-smoothstep(.068, .074+e, f));
+    float mist = n2(p*vec2(2.6, 1.9) + vec2(seed*4., -t*.30))*.65 + n2(p*5.1 + vec2(-t*.22, seed*7.))*.35;
+    vec3 col = mix(shadow, vec3(.30, .16, .62), smoothstep(.42, .82, mist)*.75);
+    col = mix(col, silk, (1.-smoothstep(.0, .11, f))*.8);
+    vec2 cell = p*vec2(13., 11.) + vec2(0., -t*.55); vec2 id = floor(cell); vec2 in_ = fract(cell)-.5;
+    float own = h1(id + 3.7);
+    vec2 off = (vec2(h1(id+1.3), h1(id+8.1))-.5)*.55;
+    float star = step(.62, own)*smoothstep(.15, .02, length(in_-off))*(.45+.55*sin(t*(2.+own*3.)+own*40.))*smoothstep(.03, .10, f);
+    col = mix(col, light, clamp(edge + inner*.55 + star, 0., 1.));
+    float k = o * (.80 + .18*edge + .2*star) * feet;
+    float haze = exp(-max(-f, 0.)*10.)*.20*feet*(1.-o);
+    c = vec4(col*k + silk*haze, k + haze*.35);
   #endif
     // Nothing is ever cut by the border of the sheet.
     float cut = smoothstep(${WIDE.toFixed(2)}, ${(WIDE - 0.18).toFixed(2)}, abs(p.x)) * smoothstep(${HIGH.toFixed(2)}, ${(HIGH - 0.3).toFixed(2)}, p.y);

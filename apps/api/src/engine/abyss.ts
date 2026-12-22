@@ -1,7 +1,7 @@
 import { ITEMS, ITEM_BY_ID, RULES, abyssWeek, isMountKind, isWearSlot, type AbyssBoss, type AbyssCard, type AbyssPrize, type AbyssRow } from '@towncoded/shared';
 import { EnginePath } from './path.js';
 import { fail, type AgentRow } from './types.js';
-import { dayKey, weekNumber } from './util.js';
+import { dayKey, weekNumber, weekStartAfter } from './util.js';
 
 const R = RULES.abyss;
 /** Prizes given once and for all are kept under this week. */
@@ -152,13 +152,13 @@ export abstract class EngineAbyss extends EnginePath {
     return rows.filter((r) => !seen.has(r.who) && seen.add(r.who)).slice(0, R.board).map((r) => ({ names: r.names.split('|'), handles: r.handles.split('|'), ms: r.ms, hard: !!r.hard }));
   }
 
-  abyssCard(agent: AgentRow): AbyssCard & { shop: ReturnType<EngineAbyss['abyssShop']> } {
+  abyssCard(agent: AgentRow): AbyssCard & { endsAt: number; shop: ReturnType<EngineAbyss['abyssShop']> } {
     const a = this.mainSpirit(agent.owner_id!)!, o = a.owner_id!, week = this.abyssWeekNow();
     const got = this.abyssGot(o, week), ever = this.abyssGot(o, EVER), { boss, curse } = abyssWeek(week);
     const best = (team: boolean) => this.get<{ ms: number | null }>(`SELECT MIN(ms) AS ms FROM abyss_runs WHERE owner_id = ? AND week = ? AND won = 1 AND party ${team ? '> 1' : '= 1'}`, o, week)!.ms ?? null;
     const masks = [...ever].filter((k) => k.startsWith('mask:')).map((k) => k.slice(5) as AbyssBoss);
     return {
-      week, boss, curse, ...this.abyssLeft(o), seals: this.sealsOf(o), paid: [1, 2, 3, 4, 5, 6].filter((n) => got.has(`f${n}`)), hardPaid: got.has('hard'), hard: masks.length > 0, masks,
+      week, boss, curse, endsAt: weekStartAfter(this.now(), 1, this.tz), ...this.abyssLeft(o), seals: this.sealsOf(o), paid: [1, 2, 3, 4, 5, 6].filter((n) => got.has(`f${n}`)), hardPaid: got.has('hard'), hard: masks.length > 0, masks,
       best: { solo: best(false), team: best(true) }, solo: this.abyssRows(week, false), team: this.abyssRows(week, true), shop: this.abyssShop(a),
     };
   }

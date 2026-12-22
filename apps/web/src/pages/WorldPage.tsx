@@ -21,7 +21,9 @@ import './island-bar.css';
 import '../components/home-walk.css';
 import { TopNav } from '../components/TopNav';
 import { OmikujiCard, PLAY_PART, TourLesson, SocialButtons, SurpriseBanner, TipCard, placeHref, useGuide, type GuideTools, type Place } from '../components/Guide';
+import { AbyssCalls } from '../components/AbyssHud';
 import { FightWatch } from '../components/FightHud';
+import { useInPit } from '../three/abyss';
 import { Modal } from '../components/Modal';
 import { askNumber } from '../components/ConfirmHost';
 import { InteriorPanel } from '../components/InteriorPanel';
@@ -40,6 +42,7 @@ import { setMood, setSoundPref, soundPref, startAmbient, stopAmbient } from '../
 
 const SkyGames = lazy(() => import('../three/SkyGames'));
 const WalkHud = lazy(() => import('../components/WalkHud'));
+const AbyssStage = lazy(() => import('../components/AbyssStage'));
 const HomeWalkHud = lazy(() => import('../components/HomeWalkHud'));
 const WorldScene = lazy(() => import('../three/WorldScene').then((m) => ({ default: m.WorldScene })));
 
@@ -101,6 +104,13 @@ export default function WorldPage({ island }: { island: number }) {
   /** The home the spirit is walking in, and how many times it came out of one. */
   const [indoors, setIndoors] = useState<string | null>(null);
   const [outings, setOutings] = useState(0);
+  /** Down in the pagoda: the island stands still, and the light comes back when the spirit climbs out. */
+  const pit = useInPit();
+  useEffect(() => {
+    if (!pit) return;
+    setIndoors(null);
+    return () => setOutings((n) => n + 1);
+  }, [pit]);
   const leaveHome = useRef<(() => void) | null>(null);
   useEffect(() => { if (!walking) setIndoors(null); }, [walking]);
   const [watching, setWatching] = useState<[string, string] | null>(null);
@@ -343,7 +353,7 @@ export default function WorldPage({ island }: { island: number }) {
             shutter={quiet || game ? shutter : undefined}
             pose={quiet ? pose : undefined}
             quality={quality}
-            paused={covered || (onFoot && !!indoors)}
+            paused={covered || (onFoot && (!!indoors || pit))}
           />
         </Suspense>
       </div>
@@ -399,8 +409,13 @@ export default function WorldPage({ island }: { island: number }) {
               }}
               onArrange={() => setInside(indoors)} />
           </Suspense>}
-          {onFoot && !indoors && outings > 0 && <i key={outings} className="home-dusk" />}
-          {!quiet && !game && !covered && !(onFoot && indoors) && <FightWatch me={myHandle} onFoot={onFoot} watching={!!watching} onWatch={setWatching} />}
+          {onFoot && pit && <i className="home-back" data-pit="true" />}
+          {onFoot && pit && <Suspense fallback={null}>
+            <AbyssStage me={myHandle!} world={world} steering={steering} covered={covered} />
+          </Suspense>}
+          {!quiet && !game && !covered && <AbyssCalls me={canWalk || onFoot ? myHandle : null} onGo={() => toFight.current()} />}
+          {onFoot && !indoors && !pit && outings > 0 && <i key={outings} className="home-dusk" />}
+          {!quiet && !game && !covered && !(onFoot && (indoors || pit)) && <FightWatch me={myHandle} onFoot={onFoot} watching={!!watching} onWatch={setWatching} />}
           {game && <Suspense fallback={<button className="exit-quiet" onClick={() => changeGame(null)}>{t.vive.exit}</button>}>
             <SkyGames onFlying={setFlying} mode={game} change={changeGame} view={skyView} shutter={shutter} island={world.island.id} houses={world.plots.length > 0}/>
           </Suspense>}

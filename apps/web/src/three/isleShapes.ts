@@ -464,6 +464,7 @@ export const hatModel = (id: string | null | undefined) => {
 /** A trophy of the token shop or a prize of the season path, for a model key of the gardens such as `decor:isle_cup:yuki`. */
 export const trophyModel = (key: string) => {
   const id = key.startsWith('decor:') ? key.split(':')[1]! : '';
+  if (id === 'abyss_lantern') return sculpted('abissi/decor').near;
   const bits = decor[id] ?? pathDecor[id] ?? shoreDecor[id];
   return bits ? keep(id, bits) : null;
 };

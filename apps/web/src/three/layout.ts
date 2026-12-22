@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ISLAND_R, RINGS, RULES, WORK_PLACES, islandReach, polar, quietBank, springsOf, treeSpots, windsOf, type Placement } from '@towncoded/shared';
+import { ABYSS_GATE, ISLAND_R, RINGS, RULES, WORK_PLACES, islandReach, polar, quietBank, springsOf, treeSpots, windsOf, type Placement } from '@towncoded/shared';
 
 // The ground itself is shared with the server.
 export { ISLAND_R, RINGS, WORK_PLACES, islandReach, polar, shoreline, treeSpots, type Placement } from '@towncoded/shared';
@@ -99,7 +99,7 @@ export function workPlace(id: string, rings = 0): Placement & { y?: number } {
  * work (built now or later) stands too close, so the two never overlap.
  */
 export function isletLocal(slot: number): [number, number] {
-  const places = Object.values(WORK_PLACES).filter((w) => !w.y);
+  const places = [...Object.values(WORK_PLACES).filter((w) => !w.y), ABYSS_GATE];
   let best: [number, number] = [0, -4.9];
   let bestGap = -1;
   for (const lx of [0, 1.5, -1.5, 2.5, -2.5]) {
@@ -119,7 +119,7 @@ export function stableLocal(slot: number, seed: string): [number, number] {
   const key = `${seed}:${slot}`;
   let best = stables.get(key);
   if (best) return best;
-  const trees = treeSpots(seed), places = Object.values(WORK_PLACES).filter((w) => !w.y);
+  const trees = treeSpots(seed), places = [...Object.values(WORK_PLACES).filter((w) => !w.y), ABYSS_GATE];
   // Whoever goes to the stable must not be thrown up by a mushroom or taken away by a wind.
   const island = Number(seed.replace('isle-', ''));
   const ways = [...springsOf(island), ...windsOf(island).flatMap((w) => [polar(w.from, w.r), polar(w.from + w.turn, w.r)]), ...quietBank(island)];

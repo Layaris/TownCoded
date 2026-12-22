@@ -20,7 +20,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api/v1/live': { target: api.replace(/^http/, 'ws'), ws: true },
+      // Every socket: one left without an answer keeps all the others of the page waiting.
+      '^/api/v1/((walk|chat)/)?live': { target: api.replace(/^http/, 'ws'), ws: true },
       '/api': api,
       '/auth': api,
       '/join.md': api,

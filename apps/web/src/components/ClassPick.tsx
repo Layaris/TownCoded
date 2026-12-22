@@ -26,11 +26,18 @@ export const SkillIcon = ({ of }: { of: SkillId }) => <svg className="skill-icon
 const tone = (cls: FightClass) => ({ ['--cls' as string]: CLASS_COLORS[cls] });
 
 const LAST = 'tc_fight_class';
-const remembered = (): FightClass => {
+export const lastClass = (): FightClass => {
   try {
     return classOf(localStorage.getItem(LAST)) ?? 'samurai';
   } catch {
     return 'samurai';
+  }
+};
+export const rememberClass = (cls: FightClass) => {
+  try {
+    localStorage.setItem(LAST, cls);
+  } catch {
+    // private window: not remembered
   }
 };
 /** The choice in hand goes a moment before the time is over, or chance would choose. */
@@ -41,7 +48,7 @@ export function ClassPick({ live }: { live: Live }) {
   const w = t.fight.classes;
   const me = live.me!;
   const rival = live.f.who[other(me)].name;
-  const [cls, setCls] = useState(remembered);
+  const [cls, setCls] = useState(lastClass);
   const [sent, setSent] = useState(false);
   const [left, setLeft] = useState(() => live.until - performance.now());
   const latest = useRef(cls);
@@ -55,11 +62,7 @@ export function ClassPick({ live }: { live: Live }) {
     setSent(true);
     sayWord(`{"c":"${latest.current}"}`);
     classSound('picked');
-    try {
-      localStorage.setItem(LAST, latest.current);
-    } catch {
-      // private window: not remembered
-    }
+    rememberClass(latest.current);
   };
   useEffect(() => {
     void ready('fight', 'aura', 'special');

@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { paintParts } from './painted';
 
 /**
- * The eight auras. Each one has a shape nobody else has, so it is known from far away and among other spirits: the sun
- * wheel, tall flames, streams of water, the drums of Raijin, black fire with shards, petals, fireflies, fox fires.
+ * The nine auras. Each one has a shape nobody else has, so it is known from far away and among other spirits: the sun
+ * wheel, tall flames, streams of water, the drums of Raijin, black fire with shards, petals, fireflies, fox fires,
+ * lanterns that hang upwards in a fire full of stars.
  * Rules for a new one: nothing in front of the body or the face, no rings on the ground, little wider than the arms.
  */
-export type AuraId = 'aura_golden' | 'aura_crimson' | 'aura_azure' | 'aura_thunder' | 'aura_sovereign' | 'aura_petals' | 'aura_fireflies' | 'aura_kitsunebi';
+export type AuraId = 'aura_golden' | 'aura_crimson' | 'aura_azure' | 'aura_thunder' | 'aura_sovereign' | 'aura_petals' | 'aura_fireflies' | 'aura_kitsunebi' | 'aura_abyss';
 type Part = Parameters<typeof paintParts>[0][number];
 type V3 = [number, number, number];
 const TAU = Math.PI * 2;
@@ -14,7 +15,7 @@ const TAU = Math.PI * 2;
 export interface AuraDesign {
   palette: { shadow: string; silk: string; light: string };
   /** What is drawn on the sheet behind the body (EnergyAura.tsx). */
-  veil: 0 | 1 | 2 | 3 | 4 | 5;
+  veil: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   /** Small things in the air: how many, which kind, and how large. */
   motes: { count: number; kind: 0 | 1 | 2 | 3 | 4 | 5; size: number };
   /** Something solid carried behind the back. */
@@ -122,6 +123,31 @@ function shards() {
   return paintParts(parts);
 }
 
+/** Five lanterns of the pagoda in an arc behind the shoulders: in the abyss things hang upwards, and burn blue. */
+function lanterns() {
+  const parts: Part[] = [];
+  const R = 0.60, count = 5;
+  const put = (geometry: THREE.BufferGeometry, a: number, lift: number, color: string, more: Partial<Part> = {}) =>
+    parts.push({ geometry: geometry.translate(0, lift, 0).rotateZ(-a * 0.55).translate(Math.sin(a) * R, 1.20 + Math.cos(a) * R * 0.86, -0.46), color, roughness: 0.4, ...more });
+  const gold: Partial<Part> = { metalness: 0.35, roughness: 0.3, glow: '#ffb82e', shine: 0.25 };
+  // The branch they are tied to.
+  const line = new THREE.CatmullRomCurve3(Array.from({ length: 13 }, (_, i) => { const a = -1.95 + (3.9 * i) / 12; return new THREE.Vector3(Math.sin(a) * R, 1.20 + Math.cos(a) * R * 0.86 + 0.012 * Math.sin(i * 2.6), -0.46); }));
+  parts.push({ geometry: new THREE.TubeGeometry(line, 48, 0.016, 7), color: '#2a2150', roughness: 0.35, glow: '#4a3cc0', shine: 0.35 });
+  for (let i = 0; i < count; i++) {
+    const a = -1.62 + (3.24 * i) / (count - 1), k = i === 2 ? 1.18 : i % 2 ? 1 : 0.86, r = 0.092 * k, h = 0.20 * k, at = 0.10;
+    put(new THREE.CylinderGeometry(0.005, 0.005, at, 5), a, at / 2, '#ffd36a', gold);
+    const skin = Array.from({ length: 15 }, (_, n) => { const t = n / 14; return new THREE.Vector2(r * (0.62 + 0.42 * Math.sin(Math.PI * (0.08 + 0.84 * t))) * (n % 2 ? 0.955 : 1), t * h); });
+    put(new THREE.LatheGeometry(skin, 18), a, at, '#7fb2ff', { glow: '#4a86ff', shine: 0.95, roughness: 0.6 });
+    for (const y of [at - 0.006, at + h - 0.006]) put(new THREE.CylinderGeometry(r * 0.72, r * 0.72, 0.022 * k, 18), a, y + 0.006, '#1c1636', { roughness: 0.25 });
+    for (const y of [at, at + h]) put(new THREE.TorusGeometry(r * 0.72, 0.0065, 6, 20).rotateX(Math.PI / 2), a, y, '#ffd36a', gold);
+    // A flame that comes out on top, a tassel below the knot.
+    const flame = new THREE.LatheGeometry([[0, 0], [0.030, 0.026], [0.034, 0.052], [0.020, 0.096], [0, 0.150]].map(([x, y]) => new THREE.Vector2(x! * k, y! * k)), 9);
+    put(flame, a, at + h + 0.012, '#c8f0ff', { glow: '#7ad0ff', shine: 1 });
+    put(new THREE.ConeGeometry(0.016 * k, 0.085 * k, 7), a, -0.050 * k, '#6a4ae0', { glow: '#6a4ae0', shine: 0.3 });
+  }
+  return paintParts(parts);
+}
+
 export const AURAS: Readonly<Record<AuraId, AuraDesign>> = {
   aura_golden: { palette: { shadow: '#c56a12', silk: '#ffbc3a', light: '#fff2b8' }, veil: 1, motes: { count: 14, kind: 0, size: 0.05 }, solid: sunWheel },
   aura_crimson: { palette: { shadow: '#8c0d1c', silk: '#f0342c', light: '#ffd07a' }, veil: 2, motes: { count: 18, kind: 1, size: 0.034 } },
@@ -131,6 +157,7 @@ export const AURAS: Readonly<Record<AuraId, AuraDesign>> = {
   aura_petals: { palette: { shadow: '#e0638c', silk: '#ff9dbd', light: '#fff0f4' }, veil: 0, motes: { count: 30, kind: 3, size: 0.082 } },
   aura_fireflies: { palette: { shadow: '#5f9a1c', silk: '#c6f03c', light: '#fcffc4' }, veil: 0, motes: { count: 22, kind: 4, size: 0.21 } },
   aura_kitsunebi: { palette: { shadow: '#1478c8', silk: '#3fd2ff', light: '#f0ffff' }, veil: 0, motes: { count: 7, kind: 5, size: 0.30 } },
+  aura_abyss: { palette: { shadow: '#0f0b34', silk: '#4a63ff', light: '#b4f1ff' }, veil: 6, motes: { count: 14, kind: 0, size: 0.044 }, solid: lanterns },
 };
 
 export const spiritAura = (id: string | null | undefined): AuraDesign | undefined => (id && Object.hasOwn(AURAS, id) ? AURAS[id as AuraId] : undefined);

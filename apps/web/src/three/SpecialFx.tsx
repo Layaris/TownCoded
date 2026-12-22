@@ -167,7 +167,7 @@ const bodyMaterial = (color: string, light: string, dark: string, fire: boolean)
   });
 const PINKS = ['#ff86b3', '#ffc2d9', '#ffeaf2', '#f55f98', '#ffa6c8'].map((c) => new THREE.Color(c));
 
-const COUNT: Record<Special['kind'], number> = { ofuda: 56, petals: 150, fireflies: 90, foxfire: 72, sun: 46, thunder: 34, rift: 56, dragon: 58, will: 34 };
+const COUNT: Record<Special['kind'], number> = { ofuda: 56, petals: 150, fireflies: 90, foxfire: 72, sun: 46, thunder: 34, rift: 56, dragon: 58, will: 34, abyss: 40 };
 
 export function SpecialFx({ born, lands, from, to, style, calm }: { born: number; /** Seconds before it lands. */ lands: number; from: string; to: string; style: Special; calm: boolean }) {
   const { kind } = style;
@@ -286,6 +286,7 @@ export function SpecialFx({ born, lands, from, to, style, calm }: { born: number
       {kind === 'thunder' && <Bolts born={born} lands={lands} from={from} hit={hit} style={style} count={calm ? 1 : 4} />}
       {kind === 'rift' && <Rift born={born} lands={lands} from={from} to={to} hit={hit} style={style} />}
       {kind === 'dragon' && <Head born={born} lands={lands} from={from} to={to} hit={hit} />}
+      {kind === 'abyss' && <Pagoda born={born} lands={lands} to={to} hit={hit} style={style} />}
       {kind === 'will' && <Will born={born} lands={lands} from={from} hit={hit} style={style} calm={calm} />}
     </group>
   );
@@ -552,6 +553,112 @@ function Head({ born, lands, from, to, hit }: { born: number; lands: number; fro
     g.current.scale.setScalar(4.2 * ease(t / 0.15) * clamp01(2.6 - (t - HIT) * 2));
   });
   return <group ref={g}><mesh geometry={trailDragon().head} material={m.skin} raycast={() => null} /></group>;
+}
+
+/** Five roofs one over the other, their corners turned to the sky, that end in a point: the pagoda as it stands in the abyss. */
+const pagoda = once(() => {
+  const at: number[] = [], tone: number[] = [], index: number[] = [];
+  /** Four sides around the axis: `rim` 1 burns, 0 is dark; `lift` raises the corners. */
+  const skirt = (y0: number, r0: number, k0: number, y1: number, r1: number, k1: number, lift = 0) => {
+    const first = at.length / 3, n = 6;
+    for (let s = 0; s < 4; s++) for (let j = 0; j <= n; j++) {
+      const u = (j / n) * 2 - 1, a = (s * Math.PI) / 2, bend = lift * Math.abs(u) ** 2.6;
+      for (const [y, r, k, up] of [[y0, r0, k0, 0], [y1, r1, k1, bend]] as const) {
+        const x = u * r;
+        at.push(Math.cos(a) * x + Math.sin(a) * r, y + up, -Math.sin(a) * x + Math.cos(a) * r);
+        tone.push(k);
+      }
+      if (j < n) { const q = first + (s * (n + 1) + j) * 2; index.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
+    }
+  };
+  // The point of the spire at the origin, then every storey larger than the one below.
+  skirt(0, 0.01, 1, 0.55, 0.07, 0.5);
+  for (const y of [0.30, 0.42, 0.54]) { skirt(y, 0.05, 1, y + 0.03, 0.13, 1); skirt(y + 0.03, 0.13, 1, y + 0.06, 0.05, 0.4); }
+  let y = 0.62;
+  for (let i = 0; i < 5; i++) {
+    const w = 0.30 + i * 0.17, h = 0.34 + i * 0.03, r = w + 0.36 + i * 0.05;
+    // Eaves that burn at their edge, the slope of the roof, the walls with the light of the windows.
+    skirt(y, w * 0.55, 0.12, y + 0.16, r, 0.75, 0.22);
+    skirt(y + 0.16, r, 1, y + 0.22, r, 1, 0.22);
+    skirt(y + 0.22, r, 0.8, y + 0.26, w, 0.1);
+    skirt(y + 0.26, w, 0.05, y + 0.26 + h * 0.5, w, 0.62);
+    skirt(y + 0.26 + h * 0.5, w, 0.62, y + 0.26 + h, w, 0.05);
+    y += 0.26 + h;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  g.setAttribute('tone', new THREE.Float32BufferAttribute(tone, 1));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+});
+/** A pagoda upside down falls from the night, point first, and the ground opens in a whirl that drinks it. */
+function Pagoda({ born, lands, to, hit, style }: { born: number; lands: number; to: string; hit: Hit; style: Special }) {
+  const tower = useRef<THREE.Mesh>(null), well = useRef<THREE.Mesh>(null), beam = useRef<THREE.Mesh>(null);
+  const m = useOwn(() => {
+    const colors = () => ({ t: { value: 0 }, a: { value: 1 }, y: { value: 0 }, color: { value: new THREE.Color(style.color) }, light: { value: new THREE.Color(style.light) }, dark: { value: new THREE.Color(style.dark) } });
+    return {
+      tower: new THREE.ShaderMaterial({
+        uniforms: colors(), side: THREE.DoubleSide, transparent: true, toneMapped: false,
+        vertexShader: 'attribute float tone; varying float k, h; varying vec3 n, e; void main(){ k=tone; vec4 w=modelMatrix*vec4(position,1.); h=w.y; vec4 p=viewMatrix*w; n=normalize(normalMatrix*normal); e=normalize(-p.xyz); gl_Position=projectionMatrix*p; }',
+        fragmentShader: `uniform float t, a, y; uniform vec3 color, light, dark; varying float k, h; varying vec3 n, e;
+          void main(){
+            if (h < y) discard;
+            float face = abs(dot(normalize(n), normalize(e)));
+            vec3 c = mix(mix(dark*1.6, color*.55, .25+.4*face), color, smoothstep(.2,.7,k));
+            c = mix(c, light, smoothstep(.78,1.,k) + pow(1.-face,3.)*.35);
+            // Where it goes into the ground it burns white.
+            c = mix(light*1.15, c, smoothstep(0., .45, h-y));
+            gl_FragColor = vec4(c, a);
+            #include <colorspace_fragment>
+          }`,
+      }),
+      well: new THREE.ShaderMaterial({
+        uniforms: colors(), transparent: true, depthWrite: false, toneMapped: false,
+        vertexShader: 'varying vec2 v; void main(){ v=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader: `uniform float t, a; uniform vec3 color, light, dark; varying vec2 v;
+          void main(){
+            float r=length(v), q=atan(v.y,v.x);
+            float arm = .5+.5*sin(q*5. + log(r+.03)*9. + t*13.);
+            vec3 c = mix(dark, color, smoothstep(.45,.95,arm)*smoothstep(.06,.4,r));
+            c = mix(c, light, smoothstep(.82,1.,arm)*smoothstep(.2,.6,r)*.8 + smoothstep(.10,.0,abs(r-.86)));
+            gl_FragColor = vec4(c, a*smoothstep(1.,.88,r));
+            #include <colorspace_fragment>
+          }`,
+      }),
+      beam: new THREE.MeshBasicMaterial({ color: style.light, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }),
+    };
+  });
+  useFrame(() => {
+    const t = moment(born, lands), after = t - HIT, b = hit.current ?? seats.get(to);
+    if (!tower.current || !well.current || !beam.current || !b) return;
+    const ground = Math.max(0, b.y);
+    const fall = clamp01((t - 0.32) / (HIT - 0.32));
+    // It hangs a moment over the head, then falls faster and faster; once down it sinks.
+    tower.current.visible = t > 0.18 && after < 1.05;
+    tower.current.position.set(b.x, ground + (after < 0 ? lerp(7.2, 0, fall ** 2.6) : -ease(after / 0.95) * 4.9), b.z);
+    tower.current.rotation.y = t * 1.4 + Math.max(0, after) * 3;
+    tower.current.scale.setScalar(1.12 * ease((t - 0.18) / 0.2));
+    m.tower.uniforms.y!.value = after < 0 ? -99 : ground + 0.03;
+    m.tower.uniforms.a!.value = clamp01((t - 0.18) / 0.12) * clamp01((1.05 - after) / 0.2);
+    // A line of light says where it is going to fall.
+    beam.current.visible = after < 0 && t > 0.1;
+    beam.current.position.set(b.x, ground + 5, b.z);
+    beam.current.scale.set(0.05 + 0.05 * Math.sin(t * 60), 10, 0.05);
+    m.beam.opacity = 0.55 * fall + 0.15;
+    well.current.visible = t > 0.12;
+    well.current.position.set(b.x, ground + 0.065, b.z);
+    well.current.scale.setScalar(Math.max(0.01, after < 0 ? 1.5 * ease((t - 0.12) / 0.4) : (1.5 + ease(after / 0.25) * 4) * (1 - ease((after - 0.9) / 0.35))));
+    m.well.uniforms.t!.value = t;
+    m.well.uniforms.a!.value = after < 0 ? 0.6 : 0.95;
+  });
+  return (
+    <>
+      <mesh ref={well} geometry={square} material={m.well} rotation-x={-Math.PI / 2} visible={false} raycast={() => null} />
+      <mesh ref={tower} geometry={pagoda()} material={m.tower} visible={false} frustumCulled={false} raycast={() => null} />
+      <mesh ref={beam} geometry={bead()} material={m.beam} visible={false} raycast={() => null} />
+    </>
+  );
 }
 
 /** A ball of dark will swallows the place, crossed by lightning, then closes. */

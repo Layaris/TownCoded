@@ -44,9 +44,10 @@ import { IslandFallback } from './IslandFallback';
 import { FarDetail } from './FarDetail';
 import { FramePace } from './FramePace';
 import { GraphicAsset } from './GraphicAssetBoundary';
+import { AbyssGate } from './AbyssGate';
 import { Master } from './Master';
 import { TownLights } from './TownLights';
-import { hasMaster } from './walkGround';
+import { hasAbyss, hasMaster } from './walkGround';
 
 export type IslandView = 'panorama' | 'houses';
 
@@ -496,6 +497,7 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
       {detailedGraphics && full && landmarkFocus && <MapFocus key={`${landmarkFocus.x}:${landmarkFocus.z}`}
         at={landmarkFocus} height={mapPlot ? [1.48, 1.95, 2.30, 3.21, 4.60][mapPlot.home] ?? 2.02 : 3.0}
         radius={mapPlot ? 2.39 : 1.38} night={night} />}
+      {hasAbyss(world) && <AbyssGate />}
       {full && hasMaster(world) && <Master now={now} walking={!!walk} contactShadow={detailedGraphics && lightweight} />}
       {full && world.island.statue && <Statue view={world.island.statue} walking={!!walk} lite={lightweight} />}
       {full && <FightFx />}

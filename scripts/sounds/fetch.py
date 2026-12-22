@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPool(4) as pool:
         jobs = []
         for p in glob.glob(f'{tmp}/{key}/{where}', recursive=True):
             stem, ext = os.path.splitext(os.path.basename(p))
-            if ext != '.mp3' or (key == 's' and stem not in FLUTE): continue
+            if ext not in ('.mp3', '.flac') or (key == 's' and stem not in FLUTE): continue
             jobs.append((p, 's_shakuhachi-' + stem.lower() if key == 's' else f'{key}_{stem}'))
         pool.starmap(wav, jobs)
     def one(item):

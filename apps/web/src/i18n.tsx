@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { BAITS, BAIT_NAMES, HOME_PART_BY_ID, ITEM_BY_ID, RANKS, RULES, SKY_FISH, SKY_FISH_BY_ID, SURPRISES, TACK, TACK_BY_ID, TOUR_STEPS, type FightClass, type FightStyle, type Perk, type PracticeLevel, type RingTheme, type SkillId } from '@towncoded/shared';
+import { BAITS, BAIT_NAMES, HOME_PART_BY_ID, ITEM_BY_ID, RANKS, RULES, SKY_FISH, SKY_FISH_BY_ID, SURPRISES, TACK, TACK_BY_ID, TOUR_STEPS, type AbyssBoss, type AbyssCurse, type AbyssFloor, type FightClass, type FightStyle, type Ofuda, type Perk, type PracticeLevel, type RingTheme, type SkillId } from '@towncoded/shared';
 
 /** Fewest and most pieces the forge asks for a saddle or an ornament. */
 const TACK_PIECES = [Math.min(...TACK.map((t) => t.pieces)), Math.max(...TACK.map((t) => t.pieces))] as const;
@@ -291,6 +291,53 @@ const en = {
     calm: 'You only get prizes by playing, never with real money. A day off takes nothing away, and prizes not collected by the end of the season come by themselves.',
     back: `The three items of the season are not sold or traded. They come back every year with their season; if you already have one, you get ${RULES.path.again} tokens.`,
     errors: { path_season: 'The season has just changed. Reload the page to see the new path.', path_taken: 'You have already collected this prize.', path_ahead: 'It takes a few more active days.', humans_only: 'Only people can collect it.' } as Record<string, string>,
+  },
+  abyss: {
+    title: 'The Upside-down Pagoda', short: 'Pagoda', door: 'Go to the pagoda', close: 'Close',
+    intro: 'Six floors hanging under the island, each darker than the one before. At the bottom a yokai is waiting. Alone or up to four.',
+    week: 'This week', boss: 'At the bottom', curse: 'Curse of the week', ends: (left: string) => `Rooms, yokai and curse change in ${left}.`,
+    curses: {
+      swift: ['Restless feet', 'Monsters are quicker.'], thin: ['Rotten boards', 'Now and then a board gives way under your feet.'], thirst: ['Dry spring', 'The spring after the twins gives half the health.'],
+      embers: ['Embers', 'Monsters leave fire where they fall.'], gale: ['Wind from below', 'Every few seconds a gust pushes everybody.'], veil: ['Tired souls', 'The aura fills up more slowly.'],
+    } as Record<AbyssCurse, readonly [string, string]>,
+    left: (n: number) => (n === 1 ? '1 descent left today' : `${n} descents left today`), none: 'No descents left today.',
+    more: (n: number) => (n > 0 ? `One more for each task your AI finishes today, up to ${n} more.` : 'More tomorrow.'),
+    open: 'Open the gate', opening: 'When the gate is open, whoever is on the island can come down with you.', hard: 'Nightmare', hardHow: 'Everything is faster, no spring, and the yokai has one more move.', hardLocked: 'Nightmare opens after your first victory.',
+    party: 'Who goes down', host: 'opens the gate', go: 'Go down now', alone: 'Go down alone', waiting: (name: string) => `${name} decides when to go.`, seconds: (n: number) => `${n} s`, giveUp: 'Never mind',
+    pickClass: 'Your class for this descent', calls: (name: string, hard: boolean) => (hard ? `${name} is going down into the pagoda, in nightmare` : `${name} is going down into the pagoda`), callHow: 'Go with them: it is easier together, and the prizes are for each of you.', join: 'I am coming', notNow: 'Not now',
+    prizes: 'Prizes of the week', prizesHow: 'Each floor pays once a week, even if you fall further down.', floorKi: (n: number, ki: number) => `Floor ${n}: ${ki} Ki`, seals: (n: number) => (n === 1 ? '1 seal' : `${n} seals`), taken: 'taken',
+    bossPrize: 'and a mask, the first time you beat each yokai.', hardPrize: (ki: number, tokens: number, seals: number) => `Nightmare: ${ki} Ki, ${tokens} tokens and ${seals} seals more.`,
+    shop: 'The lantern of the seals', shopHow: 'Only for looks: nothing here makes you stronger.', mine: (n: number) => (n === 1 ? 'You have 1 seal' : `You have ${n} seals`), buy: 'Get it', owned: 'Yours', bought: (name: string) => `${name} is yours.`,
+    ranking: 'Fastest of the week', solo: 'Alone', team: 'Together', empty: 'Nobody has reached the bottom yet.', best: (time: string) => `Your best: ${time}`, masks: (n: number) => `${n} of 6 masks`,
+    floor: (n: number) => `Floor ${n}`,
+    floors: {
+      lanterns: ['Hall of lanterns', 'The lanterns are hungry. Knock them all out.'], bridges: ['Bridges over nothing', 'The boards crumble after you step on them. Do not stand still.'],
+      twins: ['The twin oni', `They must fall together: within ${RULES.abyss.twins.together / 1000} seconds one of the other.`], dark: ['The dark', 'Carry the lamp to the braziers. In the light the monsters can be hit.'],
+      parade: ['The night parade', 'A hundred demons walk past. Hold on until dawn.'], boss: ['The bottom', ''],
+    } as Record<AbyssFloor, readonly [string, string]>,
+    bossHow: {
+      kappa: 'Guard at the last moment: it bows, its bowl spills, and it has no strength left.', nurikabe: 'In front it is stone. When it falls on its face, strike.', bakeneko: 'It copies you. The real one has two tails.',
+      jorogumo: 'Tied up? Pull the thread across her legs to cut it.', tengu: 'Get away from its shadow: it dives, and its nose gets stuck in the boards.', umibozu: 'Jump over its arm. Then its hand rests on the boards: strike it.',
+    } as Record<AbyssBoss, string>,
+    foes: (n: number) => (n === 1 ? '1 left' : `${n} left`), fires: (a: number, b: number) => `braziers lit: ${a} of ${b}`, hold: 'Hold on until dawn', twins: { red: 'Red oni', blue: 'Blue oni' } as Record<string, string>,
+    lamp: 'Lamp', lampTake: 'Take the lamp', lampDrop: 'Put the lamp down', lampFire: 'Stay by the brazier to light it',
+    down: 'You are down', downHow: (n: number) => `A friend can lift you up. ${n} s`, lift: (name: string) => `${name} is down: stand close to lift them up`, lifting: 'Stay close…', lifted: (name: string) => `${name} is back on their feet!`,
+    out: 'Out until the next floor', outHow: 'Watch your friends. You come back when they clear this floor.', charm: 'The charm brings you back!', unison: 'As one!',
+    words: { exposed: 'Now!', spill: 'The bowl spills!', rise: 'It gets up again!', rage: 'It is furious!', wave: 'Here comes the wave!', found: 'Found!' } as Record<string, string>,
+    phase: (n: number): string => (n > 2 ? 'Last strength!' : 'It changes!'), fell: (name: string) => `${name} fell`,
+    pick: 'Choose a talisman', pickHow: 'It lasts until the end of the descent.', picked: 'Waiting for the others…',
+    ofuda: {
+      echo: ['Echo', 'A perfect guard throws a shot back.'], trail: ['Burning trail', 'Your dodge leaves fire behind you.'], frost: ['Frost', 'The third quick blow freezes for a moment.'], glass: ['Glass heart', 'You strike much harder, with less health.'],
+      tea: ['Hot tea', 'You get 30 health back at once.'], leech: ['Moon thirst', 'Each monster you beat gives you a little health.'], heavy: ['Iron fist', 'The charged blow is much stronger.'], spark: ['Spark', 'Your blows fill the energy faster.'],
+      shell: ['Turtle shell', 'The first blow of each floor does nothing to you.'], wind: ['Wind sandals', 'You walk faster.'],
+    } as Record<Ofuda, readonly [string, string]>,
+    won: 'You reached the bottom!', wonHow: (boss: string) => `${boss} is beaten.`, lost: 'The pagoda wins this time', lostHow: (n: number) => (n > 1 ? `You got to floor ${n}. What you earned on the way down is yours.` : 'It fights fair: watch what is about to land, then strike.'),
+    time: 'Time', record: 'Your best time!', helped: 'You helped somebody win for the first time this week.', nothing: 'You have already taken this week’s prizes.', newMask: (name: string) => `New: ${name}!`, tokens: (n: number) => `${n} tokens`, back: 'Back to the island',
+    gain: (n: number) => `+${n} Ki`, leave: 'Go back up', leaveAsk: 'Leave the pagoda? This descent counts, and what you have earned stays yours.', help: 'How to fight',
+    errors: {
+      abyss_spent: 'No descents left today. One more opens when your AI finishes a task.', abyss_locked: 'Nightmare opens after the first victory.', unknown_item: 'The lantern does not have that.', already_owned: 'You have it already.', few_seals: 'You need more seals.', storage_full: 'Your storage is full.',
+      fight_busy: 'Finish what you are doing first.', not_found: 'No spirit here.', game_gone: 'They have already gone down.', abyss_full: 'There are already four of them.', abyss_host: 'Whoever opened the gate decides when to go.', abyss_busy: 'The stairs are full. Try again in a few minutes.', humans_only: 'Only people can go down.',
+    } as Record<string, string>,
   },
   isle: {
     title: 'Island games', short: 'Games', close: 'Close',
@@ -3149,6 +3196,53 @@ const it: Dict = {
     calm: 'I premi arrivano solo giocando, mai con soldi veri. Un giorno di pausa non toglie niente, e quelli non ritirati a fine stagione arrivano da soli.',
     back: `I tre oggetti della stagione non si vendono e non si scambiano. Tornano ogni anno con la loro stagione; se ne hai già uno ricevi ${RULES.path.again} gettoni.`,
     errors: { path_season: 'La stagione è appena cambiata. Ricarica la pagina per vedere il nuovo percorso.', path_taken: 'Hai già ritirato questo premio.', path_ahead: 'Serve ancora qualche giorno attivo.', humans_only: 'Lo possono ritirare solo le persone.' },
+  },
+  abyss: {
+    title: 'La Pagoda Capovolta', short: 'Pagoda', door: 'Vai alla pagoda', close: 'Chiudi',
+    intro: 'Sei piani appesi sotto l’isola, uno più buio dell’altro. In fondo aspetta uno yokai. Da soli o in gruppo, fino a quattro.',
+    week: 'Questa settimana', boss: 'In fondo', curse: 'Maledizione della settimana', ends: (left: string) => `Stanze, yokai e maledizione cambiano tra ${left}.`,
+    curses: {
+      swift: ['Piedi inquieti', 'I mostri sono più veloci.'], thin: ['Assi marce', 'Ogni tanto un’asse cede sotto i piedi.'], thirst: ['Fonte asciutta', 'La fonte dopo i gemelli dà metà della vita.'],
+      embers: ['Braci', 'I mostri lasciano fuoco dove cadono.'], gale: ['Vento dal basso', 'Ogni tanto una raffica spinge tutti.'], veil: ['Anime stanche', 'L’aura si ricarica più piano.'],
+    },
+    left: (n: number) => (n === 1 ? 'Oggi puoi scendere ancora 1 volta' : `Oggi puoi scendere ancora ${n} volte`), none: 'Per oggi le discese sono finite.',
+    more: (n: number) => (n > 0 ? `Una in più per ogni task che la tua AI finisce oggi, ancora ${n} al massimo.` : 'Domani si riparte.'),
+    open: 'Apri il portale', opening: 'Quando il portale è aperto, chi è sull’isola può scendere con te.', hard: 'Incubo', hardHow: 'Tutto è più veloce, niente fonte, e lo yokai ha una mossa in più.', hardLocked: 'L’Incubo si apre dopo la tua prima vittoria.',
+    party: 'Chi scende', host: 'apre il portale', go: 'Scendete adesso', alone: 'Scendi da solo', waiting: (name: string) => `${name} decide quando partire.`, seconds: (n: number) => `${n} s`, giveUp: 'Lascia stare',
+    pickClass: 'La tua classe per questa discesa', calls: (name: string, hard: boolean) => (hard ? `${name} scende nella pagoda, in Incubo` : `${name} scende nella pagoda`), callHow: 'Vai anche tu: insieme è più facile, e i premi sono per ognuno.', join: 'Arrivo', notNow: 'Non ora',
+    prizes: 'Premi della settimana', prizesHow: 'Ogni piano paga una volta a settimana, anche se poi cadi più in basso.', floorKi: (n: number, ki: number) => `Piano ${n}: ${ki} Ki`, seals: (n: number) => (n === 1 ? '1 sigillo' : `${n} sigilli`), taken: 'preso',
+    bossPrize: 'e una maschera, la prima volta che batti ogni yokai.', hardPrize: (ki: number, tokens: number, seals: number) => `Incubo: ${ki} Ki, ${tokens} gettoni e ${seals} sigilli in più.`,
+    shop: 'La lanterna dei sigilli', shopHow: 'Solo per bellezza: niente qui ti rende più forte.', mine: (n: number) => (n === 1 ? 'Hai 1 sigillo' : `Hai ${n} sigilli`), buy: 'Prendi', owned: 'Tuo', bought: (name: string) => `${name}: è tuo.`,
+    ranking: 'I più veloci della settimana', solo: 'Da soli', team: 'Insieme', empty: 'Nessuno è ancora arrivato in fondo.', best: (time: string) => `Il tuo tempo: ${time}`, masks: (n: number) => `${n} maschere su 6`,
+    floor: (n: number) => `Piano ${n}`,
+    floors: {
+      lanterns: ['La sala delle lanterne', 'Le lanterne hanno fame. Buttale giù tutte.'], bridges: ['I ponti nel vuoto', 'Le assi si sbriciolano dopo che ci passi. Non fermarti.'],
+      twins: ['Gli oni gemelli', `Devono cadere insieme: entro ${RULES.abyss.twins.together / 1000} secondi l’uno dall’altro.`], dark: ['Il buio', 'Porta la lampada ai bracieri. Nella luce i mostri si possono colpire.'],
+      parade: ['La parata notturna', 'Passano cento demoni. Resisti fino all’alba.'], boss: ['Il fondo', ''],
+    },
+    bossHow: {
+      kappa: 'Para all’ultimo momento: si inchina, la ciotola si rovescia e resta senza forze.', nurikabe: 'Davanti è pietra. Quando cade a faccia in giù, colpisci.', bakeneko: 'Ti copia. Quello vero ha due code.',
+      jorogumo: 'Se ti lega, tira il filo contro le sue zampe per tagliarlo.', tengu: 'Allontanati dalla sua ombra: si tuffa e resta con il naso piantato nelle assi.', umibozu: 'Salta il suo braccio. Poi la mano resta appoggiata alle assi: colpiscila.',
+    },
+    foes: (n: number) => (n === 1 ? 'ne resta 1' : `ne restano ${n}`), fires: (a: number, b: number) => `bracieri accesi: ${a} su ${b}`, hold: 'Resisti fino all’alba', twins: { red: 'Oni rosso', blue: 'Oni blu' },
+    lamp: 'Lampada', lampTake: 'Prendi la lampada', lampDrop: 'Posa la lampada', lampFire: 'Resta vicino al braciere per accenderlo',
+    down: 'Sei a terra', downHow: (n: number) => `Un compagno può rialzarti. ${n} s`, lift: (name: string) => `${name} è a terra: resta vicino per dare una mano`, lifting: 'Resta vicino…', lifted: (name: string) => `${name} è di nuovo in piedi!`,
+    out: 'Fuori fino al prossimo piano', outHow: 'Guarda i compagni. Torni quando finiscono questo piano.', charm: 'L’amuleto ti riporta indietro!', unison: 'All’unisono!',
+    words: { exposed: 'Adesso!', spill: 'La ciotola si rovescia!', rise: 'Si rialza!', rage: 'È furioso!', wave: 'Arriva l’onda!', found: 'Trovato!' },
+    phase: (n: number) => (n > 2 ? 'Ultime forze!' : 'Cambia tutto!'), fell: (name: string) => `${name} è fuori`,
+    pick: 'Scegli un talismano', pickHow: 'Dura fino alla fine della discesa.', picked: 'Aspettiamo gli altri…',
+    ofuda: {
+      echo: ['Eco', 'Una parata perfetta rilancia una sfera.'], trail: ['Scia di fuoco', 'La schivata lascia fiamme dietro di te.'], frost: ['Gelo', 'Il terzo colpo rapido congela per un momento.'], glass: ['Cuore di vetro', 'Colpisci molto più forte, ma hai meno vita.'],
+      tea: ['Tè caldo', 'Recuperi subito 30 di vita.'], leech: ['Sete di luna', 'Ogni mostro battuto ti dà un po’ di vita.'], heavy: ['Pugno di ferro', 'Il colpo caricato è molto più forte.'], spark: ['Scintilla', 'I tuoi colpi caricano prima l’energia.'],
+      shell: ['Guscio di tartaruga', 'Il primo colpo di ogni piano non ti fa niente.'], wind: ['Sandali del vento', 'Cammini più veloce.'],
+    },
+    won: 'La pagoda è vinta!', wonHow: (boss: string) => `${boss} è battuto.`, lost: 'Questa volta vince la pagoda', lostHow: (n: number) => (n > 1 ? `Sei arrivato al piano ${n}. Quello che hai preso scendendo è tuo.` : 'Combatte pulito: guarda cosa sta per cadere, poi colpisci.'),
+    time: 'Tempo', record: 'Il tuo tempo migliore!', helped: 'Hai aiutato qualcuno a vincere per la prima volta questa settimana.', nothing: 'I premi di questa settimana li hai già presi.', newMask: (name: string) => `Nuova: ${name}!`, tokens: (n: number) => `${n} gettoni`, back: 'Torna sull’isola',
+    gain: (n: number) => `+${n} Ki`, leave: 'Torna su', leaveAsk: 'Vuoi lasciare la pagoda? Questa discesa conta, e quello che hai già preso resta tuo.', help: 'Come si combatte',
+    errors: {
+      abyss_spent: 'Per oggi le discese sono finite. Se ne apre un’altra quando la tua AI finisce un task.', abyss_locked: 'L’Incubo si apre dopo la prima vittoria.', unknown_item: 'La lanterna non ce l’ha.', already_owned: 'Ce l’hai già.', few_seals: 'Ti servono altri sigilli.', storage_full: 'Il magazzino è pieno.',
+      fight_busy: 'Prima finisci quello che stai facendo.', not_found: 'Qui non c’è nessuno spirito.', game_gone: 'Sono già scesi.', abyss_full: 'Sono già in quattro.', abyss_host: 'Decide chi ha aperto il portale.', abyss_busy: 'Le scale sono piene. Riprova tra qualche minuto.', humans_only: 'Possono scendere solo le persone.',
+    },
   },
   isle: {
     title: 'Giochi dell’isola', short: 'Giochi', close: 'Chiudi',

@@ -1,13 +1,14 @@
 import { useEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { Weather, WorldSnapshot } from '@towncoded/shared';
+import { ABYSS_GATE, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import type { Resident } from './Island';
 import { DECOR_SPOTS } from './models';
 import { LANTERN_POSTS, RINGS, WORK_PLACES, islandReach, plotToWorld, polar, ringSpot } from './layout';
 import { leafClock } from './leafAtlas';
 import { skyLight } from './skyLight';
 import { blankLamps, lampPicture, town, type Lamp } from './townLight';
+import { hasAbyss } from './walkGround';
 import { useReducedMotion } from './useReducedMotion';
 
 const LIT_DECOR: Record<string, Partial<Lamp>> = {
@@ -21,6 +22,7 @@ export function lampsOf(world: WorldSnapshot, residents: Map<string, Resident>, 
   const { island } = world;
   const lamps: Lamp[] = Array.from({ length: 6 }, (_, i) => ({ ...polar(i * 60, 5.5), r: 3.4, power: .6 }));
   if (island.completed.includes('paper_lanterns')) for (const at of LANTERN_POSTS) lamps.push({ x: at.x, z: at.z, r: 3.2, power: .7 });
+  if (hasAbyss(world)) lamps.push({ x: ABYSS_GATE.x, z: ABYSS_GATE.z, r: 4.2, power: .8, color: '#8f7bff' });
   if (island.fair) lamps.push({ x: 0, z: 6.4, r: 3.6, power: .8 });
   for (const [id, r] of Object.entries(LIT_WORKS)) {
     if (island.completed.includes(id)) lamps.push({ x: WORK_PLACES[id]!.x, z: WORK_PLACES[id]!.z, r, power: .8 });
