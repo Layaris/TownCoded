@@ -1,4 +1,5 @@
-const revised = new Set(['home_hut', 'home_minka', 'home_machiya', 'home_pagoda', 'koi_pond', 'stone_lantern', 'ltd_kiri_seed_chest', 'ltd_uguisu']);
+const revised = new Set(['home_hut', 'home_minka', 'home_machiya', 'home_pagoda', 'koi_pond', 'stone_lantern', 'ltd_kiri_seed_chest', 'ltd_uguisu',
+  'waraji_wind', 'geta_thunder', 'charm_crane', 'charm_tengu', 'fan_tengu', 'umbrella_paper', 'cloud_nimbus']);
 
 /** Revised images get a new URL because the CDN caches these assets as immutable. */
 export function shopThumbPath(id: string): string {

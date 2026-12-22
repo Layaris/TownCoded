@@ -8,6 +8,10 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Walking gear redrawn** (2026-12-22, owner's request, AAA round). No migration. `three/gearShapes.ts` draws shoes, feathers, fan, umbrella (open and closed) and flying
+  cloud in code, one mesh each with the shared paint (`gearShape(name)`, made once and kept); `StrollGear.tsx` only places them. `paintParts()` now honours a `color` in the
+  vertices. The cloud is a smooth union of balls meshed with surface nets (about 0.15 s the first time somebody rides it). Shop pictures `-v2`. `thumbs.html` takes
+  `&from=x,y,z&near=n` (camera) and `&worn=1` (on the spirit).
 - **Duels: aura, shots, quicker pace** (2026-12-22, owner's request). No migration (next free: take it from main). (1) Rules in `combat.ts`, numbers in
   `RULES.fight` (`aura`, `bolt`, `blast`, `lunge`, `flowMs`, `backSpeed`, `pace`): moves `aura`/`relax` (energy fills while held, a blow puts it out),
   `bolt`, `gather`/`blast`. Shots live in `Combat.fly()`: they bend a little towards the other one (`bend()`, the same sum on the page), hit, are blocked,

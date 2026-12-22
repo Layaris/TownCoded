@@ -296,12 +296,12 @@ export function jointsOf(clip: THREE.AnimationClip | undefined, extra: readonly 
   return names;
 }
 
-/** A small model written in code: painted parts, one mesh. The parts' geometries are used up. */
+/** A small model written in code: painted parts, one mesh. A `color` in the vertices shades the colour of the part. The parts' geometries are used up. */
 export function paintParts(parts: readonly { geometry: THREE.BufferGeometry; color: string; roughness?: number; metalness?: number; glow?: string; shine?: number }[]) {
   const matrix = new THREE.Matrix4();
   const merged = paintGeometry(parts.map(({ geometry, color, roughness = 1, metalness = 0, glow = '#000000', shine = 1 }) => ({
     geometry, matrix, pane: [0, -1] as [number, number],
-    material: new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive: glow, emissiveIntensity: shine }),
+    material: new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive: glow, emissiveIntensity: shine, vertexColors: geometry.hasAttribute('color') }),
   })));
   for (const { geometry } of parts) geometry.dispose();
   return merged;

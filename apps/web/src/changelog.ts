@@ -21,6 +21,26 @@ export const CHANGELOG: readonly Release[] = [
     it: { title: 'Via i cerchi da chi lavora', items: ['Niente più cerchi di luce, lucine e velocità in più vicino agli spiriti che lavorano: aure e vestiti si vedono di nuovo bene.'] },
   },
   {
+    id: '2026-12-22-corredo-da-passeggio',
+    date: '2026-12-22',
+    en: {
+      title: 'Walking gear, redrawn',
+      items: [
+        'The straw sandals are woven for real, the thunder geta are lacquered, and both open a small wing of feathers.',
+        'New feathers, tengu fan and paper umbrella: look at it from below while you glide, and closed on your back.',
+        'The flying cloud is one soft cloud now, with curls of gold and a tail.',
+      ],
+    },
+    it: {
+      title: 'Le cose da passeggio, ridisegnate',
+      items: [
+        'I sandali di paglia sono intrecciati davvero, i geta del tuono sono laccati, e tutti e due aprono una piccola ala di piume.',
+        'Nuove le piume, il ventaglio del tengu e l’ombrello di carta: guardalo da sotto mentre plani, e chiuso sulla schiena.',
+        'La nuvola volante ora è una nuvola sola, morbida, con riccioli d’oro e una coda.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-aura-e-sfere',
     date: '2026-12-22',
     en: {
