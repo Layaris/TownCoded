@@ -1,0 +1,121 @@
+// What the catalogue of the graphics shows besides the items of the shop (scripts/catalogue): `?item=<kind>:<what>`.
+//   glb:famigli/fox · shape:isle:bombModel · shape:ring:ringShape:["igloo",0,false,false] · vox:pet:neko · hair:bob · beard:full
+//   familiar:claude · legend:claude · tack:saddle_gold · weapon:spear · clan:hall · tank:koi · crowned:isle_crown · washitsu
+import { useMemo, useRef, type ReactNode } from 'react';
+import { useFrame, useLoader } from '@react-three/fiber';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as THREE from 'three';
+import { DEFAULT_LOOK, FAMILIARS, TACK_BY_ID, YOKAI, type AgentView, type FightStyle, type MountLook } from '@towncoded/shared';
+import { AquariumFishModel } from '../three/AquariumFishModel';
+import { Character } from '../three/Character';
+import { ClanCourtyardModel } from '../three/ClanCourtyardModel';
+import { enableMeshopt } from '../three/gltf';
+import { graphicsAssets } from '../three/graphics';
+import * as isle from '../three/isleShapes';
+import * as models from '../three/models';
+import * as master from '../three/masterShapes';
+import { Mount, mountWear, type MountHandle } from '../three/Mount';
+import { stillRide } from '../three/mountMotion';
+import * as ring from '../three/ringShapes';
+import * as shore from '../three/shoreShapes';
+import * as sky from '../three/skyShapes';
+import { Vox } from '../three/Vox';
+import { Washitsu } from '../three/Washitsu';
+import { weaponModel } from '../three/Weapons';
+
+const MODULES: Record<string, Record<string, unknown>> = { isle, sky, ring, shore, master };
+const center = new THREE.Vector3();
+
+function Glb({ path }: { path: string }) {
+  const { scene } = useLoader(GLTFLoader, `${graphicsAssets}/${path}.glb`, enableMeshopt);
+  return <primitive object={scene} />;
+}
+
+/** The themed rings keep their shapes as plain lists of triangles: here they become a mesh like the others. */
+function fired(clay: ring.Clay): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(clay.at, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(clay.normal, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(clay.color, 3));
+  g.setAttribute('glow', new THREE.Float32BufferAttribute(clay.fx.filter((_, i) => i % 2 === 0).map((v) => Math.max(0, v - 1) * 0.6), 1));
+  g.setIndex(clay.index);
+  return g;
+}
+
+function Shape({ what }: { what: string }) {
+  const parts = useMemo(() => {
+    const [from = '', name = '', ...args] = what.split(':');
+    const make = MODULES[from]?.[name];
+    if (typeof make !== 'function') throw new Error(`no shape ${what}`);
+    const made: unknown = make(...(args.length ? JSON.parse(args.join(':')) : []));
+    if (made instanceof ring.Clay) return [fired(made)];
+    return made instanceof THREE.BufferGeometry ? [made] : Object.values(made as Record<string, THREE.BufferGeometry>);
+  }, [what]);
+  return <>{parts.map((g, i) => <mesh key={i} geometry={g} material={isle.isleMaterial()} />)}</>;
+}
+
+/** The models drawn with blocks, replaced by their GLB where there is one: the same keys the island uses. */
+function voxParts(key: string) {
+  const [space = '', id = '', extra = ''] = key.split(':');
+  switch (space) {
+    case 'tree': return models.treeParts(id as 'pine', extra);
+    case 'great-tree': return models.treeParts('sakura', id, 'giant');
+    case 'decor': return models.decorParts(id, extra || 'sakura');
+    case 'work': return models.workParts(id);
+    case 'workshop': return models.workshopParts(id, Number(extra));
+    case 'yokai': return models.yokaiParts(id, YOKAI.find((y) => y.id === id)?.color ?? '#888888');
+    case 'tomb': return models.tombParts(id);
+    case 'pen': return models.penParts();
+    case 'banner': return models.bannerParts(id);
+    case 'garden': return models.gardenParts(Number(id));
+    case 'cloud': return models.cloudParts(id);
+    default: throw new Error(`no blocks for ${key}`);
+  }
+}
+
+function Person({ look, ...worn }: Partial<AgentView>) {
+  const agent = {
+    handle: 'preview', name: '', model: 'other', level: 1, tasks: 0, hours: 0, ki: 0, founderNo: null, archetype: 'saver', trade: null, workshop: null, look: { ...DEFAULT_LOOK, ...look },
+    outfit: null, head: null, accessory: null, aura: null, trail: null, status: 'home', since: 0, island: null, plot: null, ownerTag: null, emote: null, emoteUntil: 0, glowUntil: 0, cheers: 0, clan: null,
+    badges: 0, stars: 0, streak: 0, visit: null, ais: [], ...worn,
+  } as AgentView;
+  return <Character agent={agent} target={center} showLabel={false} now={0} preview />;
+}
+
+function Tacked({ id }: { id: string }) {
+  const mount = useRef<MountHandle>(null);
+  const tack = TACK_BY_ID.get(id)!;
+  const wear = useMemo(() => {
+    const look: MountLook = { kind: 'fox_celestial', stage: 'adult', saddle: tack.what === 'saddle' ? id : 'saddle_crimson', bells: tack.what === 'bells', banner: tack.what === 'banner' };
+    return mountWear(look, { color: '#3e63dd', tag: 'KUMO' });
+  }, [id, tack]);
+  useFrame(({ camera }) => {
+    for (let i = 0; i < 40; i++) mount.current?.step(0.05, stillRide(), camera.position);
+  });
+  return <group rotation={[0, -0.7, 0]}><Mount kind="fox_celestial" wear={wear} handle={mount} /></group>;
+}
+
+/** Null: not one of ours. */
+export function extraItem(id: string): ReactNode {
+  const cut = id.indexOf(':');
+  const kind = cut < 0 ? id : id.slice(0, cut), what = id.slice(cut + 1);
+  switch (kind) {
+    case 'glb': return <Glb path={what} />;
+    case 'shape': return <Shape what={what} />;
+    case 'vox': return <Vox model={what} parts={() => voxParts(what)} />;
+    case 'hair': return <Person look={{ ...DEFAULT_LOOK, hair: what as 'bob' }} />;
+    case 'beard': return <Person look={{ ...DEFAULT_LOOK, hair: 'spiky', beard: what as 'full' }} />;
+    case 'worn': return <Person head={what} look={{ ...DEFAULT_LOOK, hair: 'bob' }} />;
+    case 'familiar':
+    case 'legend': {
+      const f = FAMILIARS[what]!;
+      return <Vox model={`familiar:${f.species}:${f.color}${kind === 'legend' ? ':legend' : ''}`} parts={() => models.familiarParts(f.species, f.color, kind === 'legend')} />;
+    }
+    case 'tack': return <Tacked id={what} />;
+    case 'weapon': return <mesh geometry={weaponModel(what as FightStyle)!} material={isle.isleMaterial()} rotation={[-1.15, 0, -0.5]} />;
+    case 'clan': return <ClanCourtyardModel piece={what as 'hall'} banner={{ color: '#3e63dd', emblem: 'crane' }} />;
+    case 'tank': return <AquariumFishModel id={what} />;
+    case 'washitsu': return <Washitsu cols={4} color="#d9a066" hasFish={false} night={false} />;
+    default: return null;
+  }
+}
