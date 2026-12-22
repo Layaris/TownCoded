@@ -39,13 +39,13 @@ function features(head: THREE.BufferGeometry) {
   const line = (points: [number, number][], width: number) => cord(points.map(([x, y]) => [x, y, depth(x, y) + 0.001]), (t) => width * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, Math.max(0, t)))), 14, 6);
   const arc = (cx: number, cy: number, half: number, bend: number, tilt = 0): [number, number][] => [-1, -0.5, 0, 0.5, 1].map((k) => [cx + k * half, cy + bend * (1 - k * k) + tilt * k]);
   return [
-    ...[-1, 1].flatMap((s) => [line(arc(s * 0.2, 1.66, 0.092, -0.042, s * 0.012), 0.0135), line(arc(s * 0.218, 1.842, 0.078, 0.022, s * -0.012), 0.012)]),
+    ...[-1, 1].flatMap((s) => [line(arc(s * 0.188, 1.655, 0.092, -0.042, s * 0.012), 0.0135), line(arc(s * 0.205, 1.812, 0.078, 0.022, s * -0.012), 0.012)]),
     line(arc(0, 1.488, 0.062, -0.022), 0.0085),
   ];
 }
 
 function carve(agent: AgentView, scenes: { role: ReturnType<typeof spiritFiles>[number]['role']; scene: THREE.Object3D }[]) {
-  const { geometry, kept } = spiritShape(agent, scenes);
+  const { geometry, lighter, kept } = spiritShape(agent, scenes);
   // The same bones, set once.
   const bones = BONE_NAMES.map(() => new THREE.Object3D());
   const root = new THREE.Group();
@@ -106,7 +106,7 @@ function carve(agent: AgentView, scenes: { role: ReturnType<typeof spiritFiles>[
   // What has a picture on it, plain.
   for (const { geometry: g, bone } of kept) if (g.attributes.normal) add(g, new THREE.Matrix4().copy(moved[BONE_NAMES.indexOf(bone)]!).multiply(new THREE.Matrix4().makeTranslation(BONES[bone][1], BONES[bone][2], BONES[bone][3])), 0.62);
   const whole = mergeGeometries(pieces)!.scale(SCALE, SCALE, SCALE);
-  for (const g of [...pieces, geometry, ...kept.map((k) => k.geometry)]) g.dispose();
+  for (const g of [...pieces, geometry, ...lighter, ...kept.map((k) => k.geometry)]) g.dispose();
   return whole;
 }
 
