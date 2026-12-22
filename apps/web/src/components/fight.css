@@ -24,6 +24,8 @@
 .fight-bars[data-small=true] .fight-clock { min-width:42px; font-size:18px; }
 .fight-bars[data-small=true] .fight-half b { font-size:13px; }
 
+.fight-clock small { display:block; margin-top:1px; color:#ffdb93; font-size:13px; line-height:1.2; white-space:nowrap; }
+
 .fight-watch .fight-bars { position:fixed; z-index:30; top:auto; bottom:max(86px,calc(env(safe-area-inset-bottom) + 78px)); padding:10px 14px; background:#102f3fe8; border:1px solid #ffda9975; border-radius:16px; box-shadow:0 8px 24px #121b3050; }
 .fight-watch[data-walk=true] .fight-bars { position:fixed; bottom:auto; top:calc(max(12px,env(safe-area-inset-top)) + 54px); }
 .fight-watch[data-watching=true] .fight-bars { bottom:auto; top:max(12px,env(safe-area-inset-top)); width:min(720px,calc(100vw - 32px)); }
@@ -73,9 +75,9 @@
 /* With a mouse and a keyboard there is nothing to press on the screen. */
 @media not all and (any-pointer:coarse) { .walk-hud[data-fight=true] :is(.fight-button,.walk-slide) { display:none; } }
 
-.fight-near { position:absolute; left:50%; bottom:calc(max(34px,env(safe-area-inset-bottom)) + 58px); transform:translateX(-50%); white-space:nowrap; }
+.fight-near { position:absolute; display:flex; flex-wrap:wrap; justify-content:center; gap:8px; width:max-content; max-width:94vw; left:50%; bottom:calc(max(34px,env(safe-area-inset-bottom)) + 58px); transform:translateX(-50%); white-space:nowrap; }
 .fight-near kbd { margin-left:9px; padding:1px 7px; border:1px solid #17354180; border-radius:6px; font:inherit; font-size:12px; }
-.walk-hud .fight-sent { display:flex; align-items:center; gap:12px; padding:8px 8px 8px 16px; pointer-events:auto; }
+.walk-hud .fight-sent { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px 12px; padding:8px 12px; pointer-events:auto; } .walk-hud .fight-sent button { flex:none; width:auto; min-width:0; padding-inline:18px; }
 .walk-card h3 { margin:14px 0 6px; font-size:15px; text-align:left; }
 .walk-hud .fight-panel { width:min(92%,390px); max-height:78dvh; }
 .fight-panel h2 { font-size:25px; }
@@ -84,6 +86,12 @@
 .fight-panel .fight-here li { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:5px 0; }
 .fight-panel .fight-here span { width:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .fight-panel ol b small { font-weight:500; opacity:.8; }
+.walk-hud .fight-stake { display:grid; grid-template-columns:1.4fr repeat(5,1fr); gap:6px; }
+.walk-hud .fight-stake button { min-height:44px; padding:4px 2px; font-size:14px; line-height:1.1; border-radius:12px; box-shadow:none; }
+.walk-hud .fight-stake button[aria-pressed=true] { color:#173541; background:#ffdb93; }
+.walk-hud .fight-stake button:disabled { opacity:.45; }
+.fight-panel .fight-stake-how { margin:8px 0 0; } .fight-stake-how small { display:block; opacity:.8; }
+.fight-card .fight-won-ki { margin:8px 0 12px; color:#ffdb93; font:400 30px/1.2 var(--shout); } .fight-card .fight-won-ki[data-lost=true] { color:#ffb09b; }
 .fight-growth { display:grid; grid-template-columns:auto 1fr; gap:3px 12px; align-items:center; text-align:left; }
 .fight-growth > span { height:9px; overflow:hidden; background:#ffffff24; border-radius:9px; }
 .fight-growth i { display:block; height:100%; background:linear-gradient(90deg,#ffb347,#ffe3a1); border-radius:9px; transition:width .6s; }

@@ -1,15 +1,16 @@
 import { WalkSign } from './WalkSign';
 import { useEffect, useRef, useState } from 'react';
-import { type FightAsk, type FightBoard, type FightGain } from '@towncoded/shared';
+import { fightPrize, type FightAsk, type FightBoard, type FightGain } from '@towncoded/shared';
 import { ApiError } from '../api';
 import { duration, useLang } from '../i18n';
 import { navigate } from '../router';
 import { play } from '../sfx';
 import { StylePicker, fightAct } from './FightStyles';
 import { PracticeLevels } from './Practice';
+import { StakePick } from './Stakes';
 import './fight.css';
 
-type News = FightGain | { type: 'fight_ask'; ask: FightAsk } | { type: 'fight_answer'; id: number; how: 'yes' | 'no' | 'gone'; name: string; island: number };
+type News = FightGain | { type: 'fight_ask'; ask: FightAsk } | { type: 'fight_answer'; id: number; how: 'yes' | 'no' | 'gone' | 'other'; name: string; island: number };
 
 /** Somebody challenged this human: a card on any page, with half a minute to answer. */
 export function FightCall() {
@@ -50,6 +51,7 @@ export function FightCall() {
     return () => clearInterval(id);
   }, [call]);
   if (!call) return null;
+  const title = call.stake ? w.callsFor(call.from.name, call.stake) : w.calls(call.from.name);
   const answer = async (yes: boolean) => {
     setBusy(true);
     try {
@@ -62,9 +64,9 @@ export function FightCall() {
     }
   };
   return (
-    <section className="fight-call" role="alertdialog" aria-label={w.calls(call.from.name)}>
-      <b>⚔️ {w.calls(call.from.name)}</b>
-      <p>{error || w.callHelp}</p>
+    <section className="fight-call" role="alertdialog" aria-label={title}>
+      <b>⚔️ {title}</b>
+      <p>{error || (call.stake ? w.callHelpFor(call.stake, fightPrize(call.stake)) : w.callHelp)}</p>
       <div className="row">
         <button className="walk-gold" disabled={busy} onClick={() => void answer(true)}>{w.accept} · {left}</button>
         <button disabled={busy} onClick={() => void answer(false)}>{w.refuse}</button>
@@ -77,7 +79,7 @@ export function FightCall() {
 export function useChallenge(handle: string) {
   const { t } = useLang();
   const w = t.fight;
-  const [sent, setSent] = useState<{ id: number; name: string } | null>(null);
+  const [sent, setSent] = useState<{ id: number; name: string; stake: number } | null>(null);
   const [note, setNote] = useState('');
   const latest = useRef(sent);
   latest.current = sent;
@@ -86,7 +88,8 @@ export function useChallenge(handle: string) {
       const m = (e as CustomEvent<News>).detail;
       if (m.type !== 'fight_answer' || m.id !== latest.current?.id) return;
       setSent(null);
-      if (m.how !== 'yes') setNote(m.how === 'no' ? w.saidNo(m.name) : w.noAnswer(m.name));
+      // `other`: they answered with another sum, and that call is already on the screen.
+      if (m.how === 'no' || m.how === 'gone') setNote(m.how === 'no' ? w.saidNo(m.name) : w.noAnswer(m.name));
     };
     window.addEventListener('tc-fight', hear);
     return () => window.removeEventListener('tc-fight', hear);
@@ -96,11 +99,11 @@ export function useChallenge(handle: string) {
     const id = setTimeout(() => setNote(''), 5000);
     return () => clearTimeout(id);
   }, [note]);
-  const ask = async (to: string) => {
+  const ask = async (to: string, stake = 0) => {
     setNote('');
     try {
-      const { ask: a } = await fightAct<{ ask: FightAsk }>(handle, { step: 'ask', to });
-      if (a.to.handle === to) setSent({ id: a.id, name: a.to.name });
+      const { ask: a } = await fightAct<{ ask: FightAsk }>(handle, { step: 'ask', to, ...(stake ? { stake } : {}) });
+      if (a.to.handle === to) setSent({ id: a.id, name: a.to.name, stake: a.stake ?? 0 });
     } catch (e) {
       setNote(e instanceof ApiError ? w.errors[e.code] ?? t.common.error : t.common.error);
     }
@@ -113,11 +116,12 @@ export function useChallenge(handle: string) {
 }
 
 /** Who can be challenged now, and the ranking of the week. */
-export function FightPanel({ handle, onAsk, onStart, onClose }: { handle: string; onAsk: (to: string) => void; onStart: () => void; onClose: () => void }) {
+export function FightPanel({ handle, onAsk, onStart, onClose }: { handle: string; onAsk: (to: string, stake: number) => void; onStart: () => void; onClose: () => void }) {
   const { t, lang } = useLang();
   const w = t.fight;
   const [view, setView] = useState<FightBoard | null>(null);
   const [error, setError] = useState(false);
+  const [stake, setStake] = useState(0);
   const load = () => void fightAct<FightBoard>(handle, { step: 'view' }).then(setView).catch(() => setError(true));
   useEffect(load, [handle]);
   const row = (r: FightBoard['board'][number], place?: number) => (
@@ -128,10 +132,12 @@ export function FightPanel({ handle, onAsk, onStart, onClose }: { handle: string
       <button className="fight-close" aria-label={w.close} onClick={onClose}><WalkSign of="close" /></button>
       <h2>⚔️ {w.title}</h2>
       <p>{w.intro}</p>
+      {view && view.here.length > 0 && <h3>{w.stake.title}</h3>}
+      {view && view.here.length > 0 && <StakePick purse={view.purse} value={stake} onPick={setStake} />}
       <h3>{w.here}</h3>
       {error ? <p role="alert">{t.common.error}</p> : !view ? <p>…</p> : view.here.length ? (
         <ul className="fight-here">
-          {view.here.map((p) => <li key={p.handle}><span>{p.name}</span><button className="walk-gold" disabled={p.busy} onClick={() => onAsk(p.handle)}>{p.busy ? w.busy : w.challenge}</button></li>)}
+          {view.here.map((p) => <li key={p.handle}><span>{p.name}</span><button className="walk-gold" disabled={p.busy} onClick={() => onAsk(p.handle, stake)}>{p.busy ? w.busy : stake ? `${w.challenge} · ${w.stake.ki(stake)}` : w.challenge}</button></li>)}
         </ul>
       ) : <p>{w.alone}</p>}
       {!error && <button className="fight-reload" onClick={load}>{w.reload}</button>}

@@ -1,4 +1,4 @@
-import { FIGHT_CLASSES, Fight, RULES, Sparring, masterOf, readMove, readPick, type FightAsk, type FightClass, type FightClassNews, type FightMessage, type PracticeLevel, type Side, type StrollStep } from '@towncoded/shared';
+import { FIGHT_CLASSES, Fight, RULES, Sparring, masterOf, readMove, readPick, type FightAsk, type FightClass, type FightClassNews, type FightMessage, type FightView, type PracticeLevel, type Side, type StrollStep } from '@towncoded/shared';
 import type { Contender } from './engine/fights.js';
 import { GameError } from './engine/types.js';
 
@@ -7,11 +7,16 @@ interface Ask {
   from: Contender;
   to: Contender;
   at: number;
+  /** Ki each of them puts on it; 0 for a duel without. */
+  stake: number;
 }
 interface Live {
   fight: Fight;
   /** In a practice duel the second one is the master, who is nobody. */
   owners: [number, number];
+  /** Ki on it: what each put, and the number the engine knows it by. */
+  stake: number;
+  pool?: number;
   practice?: { level: PracticeLevel; master: Sparring; free: boolean };
 }
 const NOBODY = -1;
@@ -25,6 +30,10 @@ export interface HallDoors {
   toIsland(island: number, message: FightMessage): void;
   /** `left`: the loser went away before the end. */
   won(winnerOwner: number, loserOwner: number, left: boolean): void;
+  /** Takes the same Ki from both, or from nobody (it throws). Returns the number to settle it with. */
+  stake(from: number, to: number, stake: number): number;
+  /** Pays the Ki of a duel that is over; without a winner they go back. */
+  settle(id: number, pool: number, winner: Side | null): void;
   /** Plots of an island with a home on them. */
   homes(island: number): number[];
   /** Already on their feet on the island. */
@@ -37,7 +46,8 @@ export interface HallDoors {
 
 /**
  * The duels going on right now and the challenges waiting for an answer. Everything is in memory: a duel lasts four
- * minutes at most, and if the world restarts in the middle it simply ends. Only wins are written down.
+ * minutes at most, and if the world restarts in the middle it simply ends. Only wins are written down, and the Ki on a duel:
+ * the engine keeps them and gives them back if it never sees the end.
  */
 export class FightHall {
   private asks = new Map<number, Ask>();
@@ -63,25 +73,29 @@ export class FightHall {
     return !!this.of(ownerId);
   }
 
-  ask(from: Contender, to: Contender): { ask: FightAsk } {
+  ask(from: Contender, to: Contender, stake = 0): { ask: FightAsk } {
     const now = this.doors.now();
     if (from.ownerId === to.ownerId) throw new GameError(400, 'fight_self', 'You cannot fight yourself.');
     if (from.island !== to.island) throw new GameError(409, 'fight_far', 'That player lives on another island.');
     if (this.fighting(from.ownerId) || this.fighting(to.ownerId)) throw new GameError(409, 'fight_busy', 'One of you is already fighting.');
     if (now - (this.refused.get(`${from.ownerId}:${to.ownerId}`) ?? -1e12) < RULES.fight.refusedMs) throw new GameError(409, 'fight_refused', 'They said no. Try again in a while.');
-    // Two players challenging each other: that is a yes.
-    for (const a of this.asks.values()) if (a.from.ownerId === to.ownerId && a.to.ownerId === from.ownerId) return this.answer(from.ownerId, a.id, true);
+    // Two players challenging each other for the same Ki: that is a yes. For another sum it is a new offer.
+    for (const a of this.asks.values())
+      if (a.from.ownerId === to.ownerId && a.to.ownerId === from.ownerId) {
+        if (a.stake === stake) return this.answer(from.ownerId, a.id, true);
+        this.close(a, 'other');
+      }
     for (const a of this.asks.values()) if (a.from.ownerId === from.ownerId) this.close(a, 'gone');
-    const ask: Ask = { id: ++this.last, from, to, at: now };
+    const ask: Ask = { id: ++this.last, from, to, at: now, stake };
     this.asks.set(ask.id, ask);
     this.doors.toOwner(to.ownerId, { type: 'fight_ask', ask: this.view(ask) });
     return { ask: this.view(ask) };
   }
   private view(a: Ask): FightAsk {
     const who = ({ handle, name }: Contender) => ({ handle, name });
-    return { id: a.id, from: who(a.from), to: who(a.to), island: a.from.island, left: Math.max(0, a.at + RULES.fight.askMs - this.doors.now()) };
+    return { id: a.id, from: who(a.from), to: who(a.to), island: a.from.island, left: Math.max(0, a.at + RULES.fight.askMs - this.doors.now()), ...(a.stake ? { stake: a.stake } : {}) };
   }
-  private close(a: Ask, how: 'yes' | 'no' | 'gone') {
+  private close(a: Ask, how: 'yes' | 'no' | 'gone' | 'other') {
     this.asks.delete(a.id);
     for (const o of [a.from.ownerId, a.to.ownerId]) this.doors.toOwner(o, { type: 'fight_answer', id: a.id, how, name: a.to.name, island: a.from.island });
   }
@@ -98,9 +112,12 @@ export class FightHall {
     if (this.fighting(a.from.ownerId) || this.fighting(ownerId)) throw new GameError(409, 'fight_busy', 'One of you is already fighting.');
     const now = this.doors.now();
     const owners: [number, number] = [a.from.ownerId, a.to.ownerId];
+    const pool = a.stake ? this.doors.stake(...owners, a.stake) : undefined;
     const live: Live = {
       owners,
-      fight: new Fight(a.id, a.from.island, a.from.rings, a.from, a.to, now, (f, e) => this.doors.toIsland(a.from.island, { type: 'fight', f, ...(e ? { e } : {}) }), this.doors.homes(a.from.island), this.whisper(a.id, owners)),
+      stake: a.stake,
+      pool,
+      fight: new Fight(a.id, a.from.island, a.from.rings, a.from, a.to, now, (f, e) => this.doors.toIsland(a.from.island, { type: 'fight', f: this.seen(live, f), ...(e ? { e } : {}) }), this.doors.homes(a.from.island), this.whisper(a.id, owners)),
     };
     this.live.set(a.id, live);
     this.close(a, 'yes');
@@ -108,6 +125,11 @@ export class FightHall {
     // Other challenges of the two are void now.
     for (const o of [...this.asks.values()]) if (owners.includes(o.from.ownerId) || owners.includes(o.to.ownerId)) this.close(o, 'gone');
     return { ask: this.view(a) };
+  }
+
+  /** The duel as everybody sees it, with what is on it. */
+  private seen(l: Live, f: FightView): FightView {
+    return l.stake ? { ...f, stake: l.stake } : f;
   }
 
   /** A duel with the master, who comes to where the player is. `free`: the prize of today has been played for, this one is only to train. */
@@ -123,7 +145,7 @@ export class FightHall {
     // The master has a secret class too, a different one every time.
     fight.pick(1, FIGHT_CLASSES[Math.floor(Math.random() * FIGHT_CLASSES.length)]!, now);
     if (spot) for (const p of fight.who) Object.assign(p, spot);
-    const live: Live = { fight, owners: [me.ownerId, NOBODY], practice: { level, master: new Sparring(fight, 1, level, now), free } };
+    const live: Live = { fight, owners: [me.ownerId, NOBODY], stake: 0, practice: { level, master: new Sparring(fight, 1, level, now), free } };
     this.live.set(id, live);
     fight.arrive(1, now);
     if (this.doors.walking(me.ownerId)) fight.arrive(0, now);
@@ -190,12 +212,13 @@ export class FightHall {
       if (l.fight.end?.how !== 'left' || w != null) this.doors.practiced(l.owners[0], l.practice.level, w === 0, l.practice.free);
       return;
     }
+    if (l.pool != null) this.doors.settle(l.fight.id, l.pool, w ?? null);
     if (w != null) this.doors.won(l.owners[w], l.owners[w ? 0 : 1], l.fight.end?.how === 'left');
   }
 
   /** For a page that has just opened: the duels of its island. */
   current(island: number): FightMessage[] {
-    return [...this.live.values()].filter((l) => l.fight.island === island).map((l) => ({ type: 'fight', f: l.fight.view(this.doors.now()) }));
+    return [...this.live.values()].filter((l) => l.fight.island === island).map((l) => ({ type: 'fight', f: this.seen(l, l.fight.view(this.doors.now())) }));
   }
   /** For a chat socket that has just opened: a challenge that is still waiting. */
   waiting(ownerId: number): unknown[] {
