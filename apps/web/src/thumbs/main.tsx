@@ -16,9 +16,13 @@ import { PreviewLighting } from '../three/PreviewLighting';
 import { HomeModel } from '../three/HomeModel';
 import { Vox } from '../three/Vox';
 import { Charm, Cloud, Fan, Gadget, Shoe, Umbrella } from '../three/StrollGear';
-import { accessoryParts, decorParts, petParts } from '../three/models';
+import { decorParts, petParts } from '../three/models';
 import { graphicAsset } from '../three/graphics';
-import { crownModel, ghostModel, hatModel, hillMesh, isleMaterial, oniModel, shapeModel } from '../three/isleShapes';
+import { heldParts } from '../three/heldShapes';
+import { paintMaterial, paintParts } from '../three/painted';
+import type { Worn as Piece } from '../three/masterShapes';
+import { hatParts } from '../three/wornShapes';
+import { crownModel, ghostModel, hillMesh, isleMaterial, oniModel, shapeModel } from '../three/isleShapes';
 import { plotPlacement } from '../three/layout';
 import { extraItem } from './extra';
 
@@ -67,6 +71,18 @@ function gameModel(name: string) {
   return name === 'ghost' ? ghostModel() : name === 'crown' ? crownModel() : name === 'oni' ? oniModel() : name === 'hill' ? hillMesh(2.35, false) : name === 'snowhill' ? hillMesh(2.35, true) : shapeModel(name as Shape);
 }
 
+/** A hat, a mask or a thing held: the very pieces the spirits wear. */
+function Worn({ parts }: { parts: Piece[] }) {
+  const { solid, glass } = useMemo(() => {
+    const rest = parts.filter((p) => !p.glass);
+    return { solid: rest.length ? paintParts(rest) : null, glass: parts.filter((p) => p.glass).map((p) => ({ geometry: paintParts([{ ...p }]), material: p.glass! })) };
+  }, [parts]);
+  return <group>
+    {solid && <mesh geometry={solid} material={paintMaterial()} />}
+    {glass.map((p, i) => <mesh key={i} geometry={p.geometry} material={p.material} />)}
+  </group>;
+}
+
 function Item() {
   const slot = def?.slot;
   const agent = useMemo(spirit, []);
@@ -80,13 +96,10 @@ function Item() {
   }
   if (id.startsWith('game:')) return <mesh geometry={gameModel(id.slice(5))} material={isleMaterial()} />;
   // On a head the hat is small: shown by itself, large.
-  if (slot === 'head' && hatModel(id)) return <mesh geometry={hatModel(id)!} material={isleMaterial()} />;
+  if (slot === 'head') return <group rotation-y={id === 'festival_mask' ? 1.1 : 0}><Worn parts={hatParts(id) ?? []} /></group>;
   if (slot === 'decor') return <Vox model={`decor:${id}:sakura`} parts={() => decorParts(id, 'sakura')} />;
   // A held accessory is tiny next to the spirit: show the object on its own.
-  if (slot === 'accessory') {
-    const url = graphicAsset(`accessori/${id}`);
-    return url ? <Model url={url} /> : <Vox model={`acc:${id}`} parts={() => accessoryParts(id)} />;
-  }
+  if (slot === 'accessory') return <group rotation={id === 'bokken' ? [0, 1.5, 0.5] : [0, 0, 0]}><Worn parts={heldParts(id) ?? []} /></group>;
   if (id === 'fan_tengu') return <Fan />;
   if (id === 'umbrella_closed') return <Gadget id="umbrella_paper" />;
   if (id === 'umbrella_paper') return <group rotation={[0.35, 0, -0.35]}><Umbrella /></group>;
