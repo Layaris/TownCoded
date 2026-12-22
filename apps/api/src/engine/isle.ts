@@ -41,7 +41,7 @@ export abstract class EngineIsle extends EngineFights {
     return !!this.get(`SELECT 1 FROM isle_scores WHERE agent_id = ? LIMIT 1`, agentId);
   }
 
-  private tokensOf(ownerId: number) {
+  protected tokensOf(ownerId: number) {
     const r = this.get<{ tokens: number; d: string | null; n: number }>(`SELECT tokens, tokens_day AS d, tokens_today AS n FROM owners WHERE id = ?`, ownerId);
     const today = dayKey(this.now(), this.tz);
     return { have: Number(r?.tokens ?? 0), today: r?.d === today ? Number(r.n) : 0, cap: this.isleNight() ? RULES.isle.nightCap : RULES.isle.dayCap };
@@ -137,7 +137,7 @@ export abstract class EngineIsle extends EngineFights {
     this.markDirty(0);
   }
 
-  isleView(agent: AgentRow): Omit<IsleBoardView, 'here'> {
+  isleView(agent: AgentRow): Omit<IsleBoardView, 'here' | 'treasure'> {
     const now = this.now();
     const week = weekNumber(now, this.tz);
     const row = ({ handle, name, points, wins, played }: Row): IsleRow => ({ handle, name, points, wins, played });

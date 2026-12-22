@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RULES, landOf, polar, ringSolids, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
+import { FALLS, RULES, anglingSpot, baitStall, landOf, polar, ringSolids, windPoint, type LapGhost, type Gate, type StrollGear, type Usable, type Wind, type WorldSnapshot } from '@towncoded/shared';
 import { FAIR_Z, MEMORY_STONE, RINGS, WORK_PLACES, plotToWorld, ringSpot, stableLocal, treeSpots, workPlace } from './layout';
 import type { Walk } from './walkers';
 import { restDoors, usableDoors, type Seat } from './places';
@@ -37,11 +37,16 @@ export function solidsOf(world: WorldSnapshot): Solid[] {
     out.push({ x: at.x, z: at.z, r: 1.2 });
   }
   if (island.rings) for (const spot of RINGS[0].buildings) out.push({ ...ringSpot(0, spot), r: 2.2 });
+  out.push({ ...stallSpot(world), r: 0.72, h: 1.7 });
   for (const [ring, theme] of (island.ringThemes ?? []).entries()) if (theme) out.push(...ringSolids(island.id, ring, theme));
   for (const t of treeSpots(`isle-${island.id}`)) out.push({ x: t.x, z: t.z, r: 0.32 });
   return out;
 }
 
+/** The bait stall, on the bank of the great waterfall: it looks at whoever comes to fish. */
+export function stallSpot(world: WorldSnapshot): { x: number; z: number; ry: number } {
+  return baitStall(world.island.id, world.island.rings ?? 0);
+}
 /** The stables on the island: behind the homes of who has a mount or an egg. */
 export function stablesOf(world: WorldSnapshot) {
   const seed = `isle-${world.island.id}`;
@@ -59,7 +64,7 @@ export const landUnder = (world: WorldSnapshot) => landOf(world.island.id, world
 /** Places that open something when the spirit stands near them. */
 export interface Door {
   id: string;
-  kind: 'home' | 'games' | 'fish' | 'omikuji' | 'garden' | 'stable' | 'sit' | 'use';
+  kind: 'home' | 'games' | 'fish' | 'omikuji' | 'garden' | 'stable' | 'sit' | 'use' | 'cast';
   /** Whose home it is. */
   handle?: string;
   x: number;
@@ -72,14 +77,16 @@ export interface Door {
 }
 
 /** The bank next to the great waterfall. */
-const SHORE = { x: Math.sin(0.57) * 16.4 - 1.6, z: Math.cos(0.57) * 16.4 + 0.9 };
+const SHORE = { x: Math.sin(FALLS) * 16.4 - 1.6, z: Math.cos(FALLS) * 16.4 + 0.9 };
 
 /** Where the vegetable bed of a plot is. */
 export const bedOf = (slot: number) => plotToWorld(slot, 1.5, 1.6);
 
 /** `me`: whose vegetable garden can be used. */
 export function doorsOf(world: WorldSnapshot, me?: string): Door[] {
+  const rod = anglingSpot(world.island.id, world.island.rings ?? 0).stand;
   const doors: Door[] = [{ id: 'fish', kind: 'fish', ...SHORE, r: 1.7 }, { id: 'omikuji', kind: 'omikuji', x: 0, z: 0, r: 2.1 }];
+  doors.push({ id: 'cast', kind: 'cast', x: rod.x, z: rod.z, r: RULES.angling.reach });
   for (const p of world.plots) {
     const who = world.agents.find((a) => a.ownerTag === p.ownerTag && a.status !== 'visitor');
     const at = plotToWorld(p.slot, 0, 0.9);

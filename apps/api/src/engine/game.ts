@@ -8679,7 +8679,7 @@ export class EngineGame extends EngineRings {
       islandId,
     )!;
     const plots = this.all<PlotRow & { tag: string; thread: string | null; paint: string | null; zen: string | null }>(
-      `SELECT p.*, o.tag, json_extract(o.studio, '$.stitch') AS thread, json_extract(o.studio, '$.style.paint') AS paint, json_extract(o.studio, '$.style.zen') AS zen
+      `SELECT p.*, o.tag, o.follow_pet, json_extract(o.studio, '$.stitch') AS thread, json_extract(o.studio, '$.style.paint') AS paint, json_extract(o.studio, '$.style.zen') AS zen
        FROM plots p JOIN owners o ON o.id = p.owner_id WHERE p.island_id = ? ORDER BY p.slot`,
       islandId,
     );
@@ -8715,8 +8715,8 @@ export class EngineGame extends EngineRings {
     for (const a of residents) if (!a.revoked && !gardeners.has(a.owner_id!)) gardeners.set(a.owner_id!, a);
     const plotViews: PlotView[] = plots.map((p) => {
       // One read per plot: placed items are drawn, every owned item counts toward collections.
-      const owned = this.all<{ id: number; item: string; serial: number | null; spot: number | null; acquired_at: number; story: string | null; away: number }>(
-        `SELECT i.id, i.item, i.serial, i.spot, i.acquired_at, i.story, (e.inventory_id IS NOT NULL) AS away FROM inventory i
+      const owned = this.all<{ id: number; item: string; serial: number | null; spot: number | null; acquired_at: number; story: string | null; listed: number; away: number }>(
+        `SELECT i.id, i.item, i.serial, i.spot, i.acquired_at, i.story, i.listed, (e.inventory_id IS NOT NULL) AS away FROM inventory i
          LEFT JOIN expeditions e ON e.inventory_id = i.id WHERE i.owner_id = ? ORDER BY i.spot`,
         p.owner_id,
       );
@@ -8735,6 +8735,7 @@ export class EngineGame extends EngineRings {
             item: d.item, serial: d.serial, spot: Number(d.spot), age: Math.floor((this.now() - Number(d.acquired_at)) / 86_400_000),
             ...(ITEM_BY_ID.get(d.item)?.slot === 'pet' ? { pet: this.petLook(d, p.owner_id) } : {}),
           })),
+        along: this.petBeside(owned.find((d) => d.id === p.follow_pet), p.owner_id),
         sets: completedCollections(owned.map((d) => d.item)),
         spotlight: winners.has(Number(p.owner_id)),
         homeVotes: homeVotes.get(Number(p.owner_id)) ?? 0,

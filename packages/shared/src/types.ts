@@ -114,6 +114,8 @@ export interface PlotView {
   color: string;
   home: number;
   decor: PlotItemView[];
+  /** The pet that follows its spirit on foot, and its place in the garden, left empty meanwhile. */
+  along?: { item: string; spot: number | null; age: number; pet: import('./petLife.js').PetLook };
   /** Collections the owner has complete right now (effect on the home). */
   sets?: string[];
   /** Last week's winner of the island's "most beautiful home" vote. */

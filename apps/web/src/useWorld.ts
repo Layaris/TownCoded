@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FightMessage, GameMessage, GhostMessage, IndoorsMessage, SplatMessage, TogetherMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
+import type { DigMessage, FightMessage, GameMessage, GhostMessage, IndoorsMessage, LineMessage, SplatMessage, TogetherMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
 import { api } from './api';
 import { previewRings } from './previewRings';
 import { forgetFights, hearFight } from './three/fights';
 import { forgetGame, hearGame, hearGhost, hearSplat, hearToss } from './three/playground';
 import { forgetIndoors, hearIndoors, hearWalk } from './three/indoors';
+import { forgetShore, hearDig, hearLine } from './three/shore';
 import { forgetTogether, hearTogether, setPose } from './three/together';
 import { forgetWalkers } from './three/walkers';
 
@@ -92,7 +93,10 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
           if (msg.type === 'snapshot') accept(msg.data);
           else if (msg.type === 'walk' && msg.handle) {
             hearWalk(msg.handle, msg.at ?? null);
-            if (!msg.at) setPose(msg.handle, null);
+            if (!msg.at) {
+              forgetShore(msg.handle);
+              setPose(msg.handle, null);
+            }
           }
           else if (msg.type === 'indoors') hearIndoors(msg as unknown as IndoorsMessage);
           else if (msg.type === 'fight') hearFight(msg as unknown as FightMessage);
@@ -101,6 +105,8 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
           else if (msg.type === 'toss') hearToss(msg as unknown as TossMessage);
           else if (msg.type === 'splat') hearSplat(msg as unknown as SplatMessage);
           else if (msg.type === 'pose' || msg.type === 'five' || msg.type === 'use' || msg.type === 'carry') hearTogether(msg as unknown as TogetherMessage);
+          else if (msg.type === 'line') hearLine(msg as unknown as LineMessage);
+          else if (msg.type === 'dig') hearDig(msg as unknown as DigMessage);
           else if (msg.type === 'presence' && typeof msg.online === 'number') setOnline(msg.online);
         } catch {
           // ignore malformed frames
@@ -152,6 +158,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       forgetWalkers();
       forgetIndoors();
       forgetGame();
+      forgetShore();
       forgetTogether();
       forgetFights();
       document.removeEventListener('visibilitychange', onVisible);

@@ -1,3 +1,4 @@
+import { quietBank } from './angling.js';
 import { RULES } from './rules.js';
 import { ISLAND_SOLIDS } from './stroll.js';
 import { polar, seeded, treeSpots } from './ground.js';
@@ -57,6 +58,8 @@ export function windsOf(island: number): Wind[] {
   const r = 13.3;
   const free = LANES.filter((deg) => room(polar(deg, r), trees) > 0.55);
   const winds: Wind[] = [];
+  const bank = quietBank(island);
+  const quiet = (deg: number) => bank.every((q) => apart(q, polar(deg, r)) > q.r);
   const used: number[] = [];
   const far = (a: number, b: number) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
   // Neither the way up nor the way down goes through the leaves of a tree.
@@ -69,7 +72,7 @@ export function windsOf(island: number): Wind[] {
       if (from == null) return winds;
       const turn = (random() < 0.5 ? 1 : -1) * (random() < 0.5 ? 150 : 180);
       const to = (((from + turn) % 360) + 360) % 360;
-      if (!clear({ from, turn, r }) || !free.includes(to) || used.some((u) => far(u, from) < gap || far(u, to) < gap)) continue;
+      if (!quiet(from) || !clear({ from, turn, r }) || !free.includes(to) || used.some((u) => far(u, from) < gap || far(u, to) < gap)) continue;
       used.push(from, to);
       winds.push({ from, turn, r });
     }
@@ -80,17 +83,24 @@ export function springsOf(island: number): Spot[] {
   const random = seeded(`springs-${island}`);
   const trees = treeSpots(`isle-${island}`);
   const mouths = windsOf(island).flatMap((w) => [polar(w.from, w.r), polar(w.from + w.turn, w.r)]);
+  const bank = quietBank(island);
   const out: Spot[] = [];
-  const all = [8.7, 12.9, 13.7, 14.6].flatMap((r) => LANES.flatMap((deg) => [-5, 0, 5].map((more) => ({ deg: deg + more, r, k: random() })))).sort((a, b) => a.k - b.k);
+  const spots = (radii: number[], turns: number[]) =>
+    radii.flatMap((r) => LANES.flatMap((deg) => turns.map((more) => ({ deg: deg + more, r, k: random() })))).sort((a, b) => a.k - b.k);
+  const all = spots([8.7, 12.9, 13.7, 14.6], [-5, 0, 5]);
   const { r } = RULES.sky.spring;
-  for (const gap of [9, 6, 3.5])
-    for (const c of all) {
+  const grow = (list: typeof all, gap: number) => {
+    for (const c of list) {
       if (out.length >= RULES.sky.springs) break;
       const { x, z } = polar(c.deg, c.r);
       const at = { x: cut(x), z: cut(z) };
-      if (room(at, trees) < r + 0.25 || YARDS.some((y) => apart(y, at) < y.r + r) || mouths.some((m) => apart(m, at) < 3.2) || out.some((o) => apart(o, at) < gap)) continue;
+      if (room(at, trees) < r + 0.25 || bank.some((q) => apart(q, at) < q.r) || YARDS.some((y) => apart(y, at) < y.r + r) || mouths.some((m) => apart(m, at) < 3.2) || out.some((o) => apart(o, at) < gap)) continue;
       out.push(at);
     }
+  };
+  for (const gap of [9, 6, 3.5]) grow(all, gap);
+  // A tight island: look between the usual places too.
+  if (out.length < RULES.sky.springs) grow(spots([7.9, 8.3, 9.1, 12.5, 13.3, 14.1, 15], [-10, -7, -2, 2, 7, 10]), 3.5);
   return out;
 }
 

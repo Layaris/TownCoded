@@ -35,5 +35,7 @@ export * from './fight.js';
 export * from './playground.js';
 export * from './skyway.js';
 export * from './together.js';
+export * from './angling.js';
+export * from './treasure.js';
 export * from './path.js';
 export * from './indoors.js';

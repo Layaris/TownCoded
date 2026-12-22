@@ -8,6 +8,16 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Fishing on foot, hidden treasure, the pet that follows, voices of the pets** (2026-12-22, owner's request, second group of "isola viva").
+  **Migration 69** (next free: 70): `owners.baits`, `owners.follow_pet`, `owners.treasure_day`, table `live_catches`. (1) Fishing: `packages/shared/src/angling.ts`
+  (ten fish of its own, where to stand, words `{"f":"cast|pull|in"}` on the walking socket), `apps/api/src/angling.ts` (the lines in the water, in
+  memory: the server decides bites, tugs and mistakes), `engine/shore.ts` (baits bought with Ki through `transfer('bait')`, catches, tokens inside the
+  daily cap, the trophy `gyotaku_board` for the whole table; each catch also rolls `findRoll('live')`, the only way to the flying koi). Numbers in
+  `RULES.angling`. (2) Treasure: `treasure.ts`, one place a day per island from a secret kept in `meta`, never sent to anybody: a dig (`{"dig":1}`, key B)
+  answers only how warm it is. (3) `act isle` steps `baits`, `bait`, `pets`, `follow`. (4) Web: `three/shore.ts` (store), `ShoreFx.tsx` (rod, line, fish held up,
+  holes, chest, bait stall), `shoreShapes.ts` (models in code), `PetsAlong.tsx`, `components/Shore.tsx`, `Baits.tsx` (no three: the shop uses it), camera in
+  `WalkRig.tsx` (`openSide` picks a side with nothing in the way). (5) `petVoice.ts`: the voice of each of the twelve pets, made in the browser. Tests:
+  `riva.test.ts`, worker `api.test.ts`. Reaction times come from a bot and were never tried by real people or on a real phone.
 - **iPhone: full screen and notifications** (2026-12-22, owner's report). No migration. (1) Safe areas were counted twice on the island: the
   borders of `.world-page` keep its children clear of the notch, so absolute children never add `--sat`/`--sab`; only `position:fixed`
   parts do. On foot, in photos and sky games (`data-quiet`) the border is 0 and those screens use `env()` themselves. (2) The installed app opens

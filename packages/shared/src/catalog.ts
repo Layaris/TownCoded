@@ -172,6 +172,8 @@ const BASE_ITEMS: readonly Item[] = [
   { id: 'isle_ghost_jar', tokens: 80, slot: 'decor', price: 0, minLevel: 0, name: T('Ghost in a jar', 'Fantasma in barattolo'), tradable: false, color: '#8ff0e0' },
   { id: 'isle_hill_flag', tokens: 100, slot: 'decor', price: 0, minLevel: 0, name: T('King’s hill', 'Collina del re'), tradable: false, color: '#7fc06a' },
   { id: 'isle_cup', tokens: 140, slot: 'decor', price: 0, minLevel: 0, name: T('Island games cup', 'Coppa dei giochi'), tradable: false, color: '#ffd166' },
+  // For whoever has caught every fish of the live fishing (angling.ts).
+  { id: 'gyotaku_board', slot: 'decor', price: 0, minLevel: 0, found: true, name: T('Ink fish print', 'Stampa di pesce a inchiostro'), tradable: false, color: '#fff8e6' },
 
   // For who rings the bell on top of the sky course for the first time. Model in apps/web/src/three/skyShapes.ts.
   { id: 'sky_bell', deed: 'climb', slot: 'decor', price: 0, minLevel: 0, name: T('Bell of the clouds', 'Campana delle nuvole'), tradable: false, color: '#e2b253' },

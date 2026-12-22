@@ -7,6 +7,8 @@ import { PlaygroundFx, type TossKind } from './PlaygroundFx';
 import { Prints } from './Prints';
 import { SkyCourse } from './SkyCourse';
 import { TogetherFx } from './TogetherFx';
+import { ShoreFx } from './ShoreFx';
+import { PetsAlong } from './PetsAlong';
 import { useWalkers } from './walkers';
 import { useIndoors } from './indoors';
 import { recordFrame } from '../renderStats';
@@ -491,6 +493,8 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
       {full && <Prints night={night} snowy={snowy} land={shoreOf} themes={world.island.ringThemes} />}
       {full && <SkyCourse island={world.island.id} walking={!!walk} snowy={snowy} night={night} lite={lightweight} />}
       {full && <TogetherFx plots={world.plots} />}
+      {full && <ShoreFx world={world} light={lightweight} />}
+      {full && <PetsAlong world={world} lightweight={lightweight} me={walk?.handle} />}
       {skyView ? <SkyRig view={skyView} world={world} lightweight={lightweight} /> : walk ? <WalkRig world={world} walk={walk} /> : watch ? <WatchRig world={world} handles={watch} /> : <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} houseSlot={houseSlot} tallHouse={tallHouse}
         focus={houseView && !landmarkFocus ? null : spiritFocus} focusId={selected} mapFocus={landmarkFocus} />}
     </HomeSpirits.Provider>

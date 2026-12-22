@@ -4,6 +4,7 @@ import { RewardReveal } from './RewardReveal';
 import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
 import { PET_CHARMS, charmLevel, type PetStory, COLLECTIONS, EXPEDITION_DESTS, ITEM_BY_ID, RANKS, RULES, baseItem, type AgentView } from '@towncoded/shared';
+import { petVoice } from '../petVoice';
 import { api, ApiError } from '../api';
 import { duration, fmt, useLang } from '../i18n';
 import { RARITY } from './feed';
@@ -163,6 +164,14 @@ export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () 
                   )}
                 </>
               )}
+              {def?.slot === 'pet' && (
+                <button className="btn small" onClick={() => {
+                  petVoice(i.item);
+                  void act({ action: 'isle', step: 'follow', inventory: i.id }, t.shore.tookAlong);
+                }}>
+                  {t.shore.takeAlong}
+                </button>
+              )}
               {def?.slot === 'pet' && left > 0 && (
                 <select
                   className="input"
@@ -204,7 +213,7 @@ export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () 
             </>
           )}
         </span>
-        {i.pet && <PetDiary story={i.pet} disabled={away || !!i.listing}
+        {i.pet && <PetDiary story={i.pet} item={i.item} disabled={away || !!i.listing}
           save={charm => act({ action: 'petCare', inventory_id: i.id, charm })} />}
       </div>
     );
@@ -379,12 +388,13 @@ export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () 
   );
 }
 
-function PetDiary({ story, disabled, save }: { story: PetStory; disabled: boolean; save: (charm?: string) => Promise<void> }) {
+function PetDiary({ story, item, disabled, save }: { story: PetStory; item: string; disabled: boolean; save: (charm?: string) => Promise<void> }) {
   const { t, lang } = useLang();
   const p = t.companions;
   const [pending, setPending] = useState(false);
   const change = async (charm?: string) => {
     setPending(true);
+    if (!charm) petVoice(item, 1, story.age < RULES.petYoungDays);
     try { await save(charm); } finally { setPending(false); }
   };
   return <details className="pet-diary" style={{ flexBasis: '100%', fontSize: 13, background: 'var(--bg-2)', borderRadius: 10, padding: '8px 12px' }}>
@@ -393,6 +403,7 @@ function PetDiary({ story, disabled, save }: { story: PetStory; disabled: boolea
     <p style={{ color: 'var(--dim)' }}>{p.note}</p>
     <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
       <button className="btn small primary" disabled={disabled || pending || story.cared} onClick={() => void change()}>{story.cared ? p.cared : p.play}</button>
+      <button className="btn small" onClick={() => petVoice(item, 1, story.age < RULES.petYoungDays)}>🔊 {t.shore.hear}</button>
       <select className="input" aria-label={p.charms} style={{ width: 'auto', maxWidth: '100%' }} disabled={disabled || pending}
         value={story.charm} onChange={event => void change(event.target.value)}>
         {PET_CHARMS.map(id => <option key={id} value={id} disabled={story.bond < charmLevel(id)}>

@@ -1,9 +1,10 @@
-import { Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
 import { ITEM_BY_ID, type AgentView, type WorldSnapshot } from '@towncoded/shared';
 import type { Interior } from '../api';
+import { nextCall, petVoice } from '../petVoice';
 import { useTheme } from '../theme';
 import { Aquarium } from './Aquarium';
 import { Character } from './Character';
@@ -21,7 +22,7 @@ import { useReducedMotion } from './useReducedMotion';
 import { Vox } from './Vox';
 import { glowMaterial, voxGeometry, type Part } from './voxel';
 import { RADIUS, advance, startSlide, turn, type Body, type Steering } from './walkGround';
-import { useWalkers, walkers } from './walkers';
+import { hearing, useWalkers, walkers } from './walkers';
 import { Washitsu } from './Washitsu';
 
 /** Around the middle of a piece, in tiles: what the spirit bumps into. Never more than what its place reserves. */
@@ -126,11 +127,27 @@ function Room({ r, data, night }: { r: PlanRoom; data: Interior; night: boolean 
       {r.items.map((it) => {
         const pet = ITEM_BY_ID.get(it.item)?.slot === 'pet';
         const parts = () => (pet ? petParts(it.item) : decorParts(it.item));
-        return <Vox key={it.slot} model={`${pet ? 'pet' : 'decor'}:${it.item}:in`} parts={parts} rotation={[0, (it.turn * Math.PI) / 2, 0]} position={[it.x, 0, it.z]} scale={interiorScale(it.item, parts, !!r.id, pet) * FURNITURE} />;
+        const seen = <Vox key={it.slot} model={`${pet ? 'pet' : 'decor'}:${it.item}:in`} parts={parts} rotation={[0, (it.turn * Math.PI) / 2, 0]} position={[it.x, 0, it.z]} scale={interiorScale(it.item, parts, !!r.id, pet) * FURNITURE} />;
+        return pet ? <PetTalk key={it.slot} id={it.item} x={it.x} z={it.z}>{seen}</PetTalk> : seen;
       })}
     </>
   );
 }
+
+/** A pet at home speaks now and then to whoever is in the room. */
+function PetTalk({ id, x, z, children }: { id: string; x: number; z: number; children: ReactNode }) {
+  const at = useRef<THREE.Group>(null);
+  const next = useRef(performance.now() / 1000 + 1 + Math.random() * 5);
+  useFrame(() => {
+    const now = performance.now() / 1000;
+    if (now < next.current || !at.current) return;
+    next.current = now + nextCall();
+    at.current.getWorldPosition(spoken);
+    petVoice(id, hearing(spoken.x, spoken.z) * 0.8);
+  });
+  return <><group ref={at} position={[x, 0, z]} />{children}</>;
+}
+const spoken = new THREE.Vector3();
 
 // ---------------------------------------------------------------------------
 // What joins the rooms: corridor, stairs, sliding doors, the way out

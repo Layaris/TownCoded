@@ -22,6 +22,7 @@ import { rise, shapeOf, useRole } from './playground';
 import { Disguise, HeadSign } from './PlaygroundFx';
 import { hatModel, isleMaterial } from './isleShapes';
 import { carriedBy, carrierOf, drawnAt, noteDrawn, poseOf } from './together';
+import { hands, lines } from './shore';
 import { SHOULDERS, carryPose, ridePose, togetherPose } from './togetherPose';
 import { RANKS, familiarFor, familiarStage, type AgentView } from '@towncoded/shared';
 import { accessoryParts, characterArm, characterBody, characterLeg, familiarParts } from './models';
@@ -136,6 +137,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
   const legL = useRef<THREE.Group>(null);
   const legR = useRef<THREE.Group>(null);
   const armL = useRef<THREE.Group>(null);
+  const label = useRef<HTMLDivElement>(null);
   const armR = useRef<THREE.Group>(null);
   const holdL = useRef<THREE.Group>(null);
   const holdR = useRef<THREE.Group>(null);
@@ -484,6 +486,10 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
     // Together with others: a gesture, a seat, somebody on the shoulders. Whoever walks off has already stopped.
     const rig = { b, armL: armL.current, armR: armR.current, legL: legL.current, legR: legR.current };
     const held = walk && !moving && !back ? poseOf(agent.handle) : null;
+    const line = lines.get(agent.handle);
+    if (line) hands.set(agent.handle, armR.current);
+    // The fish held up has its own label, with the name of who caught it.
+    if (label.current) label.current.style.visibility = line?.state === 'up' ? 'hidden' : '';
     if (held) togetherPose(rig, held, performance.now() / 1000 - held.at, t);
     else if (pillion && pillion.up > 0.5) {
       b.rotation.set(0, 0, 0);
@@ -634,7 +640,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       <group ref={tag}>
       {showLabel && !inside && (!labelOnHover || hovered || selected) && (
         <Html position={[0, nameAt, 0]} center={false} zIndexRange={selected ? [29, 28] : hovered ? [27, 24] : [20, 0]} style={{ pointerEvents: 'none' }}>
-          <div className={`label3d spirit-label${selected ? ' spirit-label-selected' : ''}${terseLabel ? ' spirit-label-compact' : ''}`}>
+          <div ref={label} className={`label3d spirit-label${selected ? ' spirit-label-selected' : ''}${terseLabel ? ' spirit-label-compact' : ''}`}>
             {statusIcon && !terseLabel && (
               <div>
                 {/* One bubble: ⌨️ + the AI at work, 🤖 N + names when several; hover lists them all. */}
