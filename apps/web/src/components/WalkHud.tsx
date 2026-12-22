@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MutableRefObject, type PointerEvent as Pointer, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as Pointer, type ReactNode } from 'react';
 import { RULES, STROLL_MOVE, isMountKind, lapCourse, type IsleGameKind, type LapView, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
@@ -10,6 +10,8 @@ import { freeSeat } from '../three/places';
 import { carrierOf, heldPose, strike, touch, useTogether } from '../three/together';
 import { angling, myLine, pull, reelIn } from '../three/shore';
 import { walkers } from '../three/walkers';
+import { leaveCourse, useCourse } from '../three/courses';
+import { landUnder } from '../three/walkGround';
 import { togetherSound } from '../sfx';
 import { ArcadeGame } from './ArcadeGame';
 import { Company, type CompanyKeys } from './Company';
@@ -23,8 +25,10 @@ import { IslandTour } from './IslandTour';
 import { isleAct } from './IsleCall';
 import { IsleHud, IslePanel } from './IsleHud';
 import { SkyHud, useClimb } from './SkyHud';
+import { CourseHud, courseKey, loadCourses, runCourse } from './Courses';
 import { MiniMap } from './MiniMap';
 import { MasterPanel } from './Practice';
+import { clock } from './clock';
 import { Shore, type ShoreKeys } from './Shore';
 import './walk.css';
 
@@ -37,7 +41,6 @@ const NEAR = 3.6;
 /** In a duel the other side must hear often that this spirit is still there. */
 const FIGHT_STAND_MS = 1800;
 
-const clock = (ms: number) => `${Math.floor(ms / 60_000) ? Math.floor(ms / 60_000) + ':' : ''}${((ms % 60_000) / 1000).toFixed(2).padStart(ms >= 60_000 ? 5 : 4, '0')}`;
 
 /** Keeps the walking socket open and tells the island where the spirit is. */
 function useBroadcast(handle: string, off: boolean) {
@@ -180,6 +183,11 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const isle = useGame();
   const game = dueling ? null : myGame();
   const gaming = !!game;
+  /** Building a course, or running one made by a player. */
+  const made = useCourse();
+  const coursing = !!made;
+  const land = useMemo(() => landUnder(world), [world.island.id, world.island.rings]);
+  const [refused, setRefused] = useState('');
   const onTop = game?.g.kind === 'hill';
   /** Hands up: in a duel, or pushing on the hill. */
   const combat = dueling || onTop;
@@ -339,6 +347,32 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     const id = setTimeout(() => setIsleNote(''), 5000);
     return () => clearTimeout(id);
   }, [isleNote]);
+  useEffect(() => {
+    if (demo) return;
+    void loadCourses(handle).catch(() => {});
+    const said = (e: Event) => (e as CustomEvent).detail === 'published' && setIsleNote(t.course.published);
+    window.addEventListener('tc-course', said);
+    return () => {
+      window.removeEventListener('tc-course', said);
+      leaveCourse();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handle, demo]);
+  useEffect(() => {
+    if (!refused) return;
+    const id = setTimeout(() => setRefused(''), 2600);
+    return () => clearTimeout(id);
+  }, [refused]);
+  useEffect(() => {
+    if (!coursing) return;
+    setCloud(false);
+    setLow(false);
+    setPanel(null);
+    setWheel(false);
+  }, [coursing]);
+  useEffect(() => {
+    if (indoors || dueling || gaming) leaveCourse();
+  }, [indoors, dueling, gaming]);
   const startGame = async (kind: IsleGameKind) => {
     setPanel(null);
     root.current?.focus({ preventScroll: true });
@@ -369,6 +403,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   useEffect(() => {
     if (!dueling && !gaming) return attack.drop();
     if (steering.current.run) stop();
+    leaveCourse();
     onTour(false);
     setCloud(false);
     setLow(false);
@@ -386,7 +421,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     if (await askConfirm(t.fight.giveUpAsk)) press('leave');
     root.current?.focus({ preventScroll: true });
   };
-  const free = phase === 'free' && !dueling && !gaming && !touring && !indoors && sky.phase === 'idle';
+  const free = phase === 'free' && !coursing && !dueling && !gaming && !touring && !indoors && sky.phase === 'idle';
   const toss = () => void (steering.current.toss = true);
   const rival = free && !challenge.sent && !panel && !duel && !heldPose(handle) && !carrierOf(handle) && !angling(handle) ? near : null;
 
@@ -405,6 +440,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       touch(d.use.slot, d.use.spot);
       if (d.use.what === 'arcade_cabinet') setArcade(d.use);
     } else if (d.kind === 'master') setPanel('master');
+    else if (d.kind === 'course' && d.handle) void runCourse(handle, d.handle, steering).catch(() => setIsleNote(t.course.errors.course_gone!));
     else if (d.kind === 'cast' && !demo) shore.current?.cast();
     else onDoor(d.kind === 'cast' ? { ...d, kind: 'fish' } : d);
     root.current?.focus({ preventScroll: true });
@@ -412,7 +448,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const tourKey = useRef<(() => void) | null>(null);
   /** What E and Q do in hide and seek; elsewhere Q throws. */
   const hide = game?.g.kind === 'hide' ? (game.g.it === game.me ? 'grab' : 'shape') : null;
-  const now = { indoors, door: dueling || gaming || indoors || climbing ? null : door, covered, onDoor: enter, onExit: dueling ? () => void surrender() : gaming ? () => void quitGame() : climbing ? sky.leave : onExit, dueling: combat, grounded: gaming, hide, rival, ask: challenge.ask, panel };
+  const now = { indoors, door: dueling || gaming || indoors || climbing || coursing ? null : door, covered, onDoor: enter, onExit: dueling ? () => void surrender() : gaming ? () => void quitGame() : climbing ? sky.leave : coursing ? leaveCourse : onExit, dueling: combat, grounded: gaming || coursing, land, hide, rival, ask: challenge.ask, panel };
   const wheelRef = useRef(wheel);
   wheelRef.current = wheel;
   const latest = useRef(now);
@@ -455,6 +491,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         if (!e.repeat && e.code === (now.hide === 'grab' ? 'KeyE' : 'KeyQ')) sayWord(`{"g":"${now.hide}"}`);
         return;
       }
+      if (!now.dueling && courseKey(e.code, e.repeat, now.land, steering, setRefused)) return e.preventDefault();
       if (!now.dueling && !now.grounded && !now.indoors && shore.current?.key(e.code, e.repeat)) return e.preventDefault();
       if (!e.repeat && !now.dueling && !now.grounded && company.current?.key(e.code)) return e.preventDefault();
       if (e.code === 'KeyQ') {
@@ -654,6 +691,11 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
             sky.leave();
             root.current?.focus({ preventScroll: true });
           }}>↓ {t.sky.down}</button>
+        ) : coursing ? (
+          <button onClick={() => {
+            leaveCourse();
+            root.current?.focus({ preventScroll: true });
+          }}>{made.mode === 'build' ? t.course.stopBuild : t.course.stopRun}</button>
         ) : dueling || gaming || indoors ? <span /> : (
           <span>
             {!touring && <button className="walk-gold" disabled={phase === 'loading' || phase === 'saving'} onClick={() => void begin()}>🏮 <i className="walk-long">{cloud && steed ? w.raceRide : w.race}</i><i className="walk-short">{cloud && steed ? w.raceRideShort : w.raceShort}</i></button>}
@@ -705,16 +747,17 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           )}
         </section>
       )}
-      {phase === 'free' && !dueling && !gaming && !indoors && <SkyHud climb={sky} handle={handle} demo={!!demo} quiet={touring || !!demo || !!panel || !!door || !!isle} onFocus={() => root.current?.focus({ preventScroll: true })} />}
+      {coursing && !dueling && !gaming && <CourseHud handle={handle} world={world} steering={steering} ground={land} note={refused} onNote={setRefused} onFocus={() => root.current?.focus({ preventScroll: true })} />}
+      {phase === 'free' && !coursing && !dueling && !gaming && !indoors && <SkyHud climb={sky} handle={handle} demo={!!demo} quiet={touring || !!demo || !!panel || !!door || !!isle} onFocus={() => root.current?.focus({ preventScroll: true })} />}
       <FightHud help={hint} onHelp={setHint} onAgain={(to) => void challenge.ask(to)} />
-      {phase === 'free' && !dueling && !touring && !panel && !indoors && sky.phase === 'idle' && <IsleHud handle={handle} steering={steering} onAgain={(kind) => void startGame(kind)} onError={setIsleNote} />}
+      {phase === 'free' && !coursing && !dueling && !touring && !panel && !indoors && sky.phase === 'idle' && <IsleHud handle={handle} steering={steering} onAgain={(kind) => void startGame(kind)} onError={setIsleNote} />}
       {onTop && game && <FightHands ki={game.g.ki[game.me] ?? 0} aura={game.g.who[game.me]!.aura} help={hint} />}
       {isleNote && <p className="walk-hint" role="alert">{isleNote}</p>}
       {free && !demo && <Shore handle={handle} world={world} near={door?.kind === 'cast'} keys={shore} basket={panel === 'basket'} onRod={setRod} onFoot={() => setCloud(false)} onBasket={(o) => {
         setPanel(o ? 'basket' : null);
         root.current?.focus({ preventScroll: true });
       }} />}
-      {free && panel === 'isle' && <IslePanel handle={handle} world={world} onBasket={() => setPanel('basket')} onStart={(kind) => void startGame(kind)} onClose={() => {
+      {free && panel === 'isle' && <IslePanel handle={handle} world={world} steering={steering} onBasket={() => setPanel('basket')} onStart={(kind) => void startGame(kind)} onClose={() => {
         setPanel(null);
         root.current?.focus({ preventScroll: true });
       }} />}
@@ -752,11 +795,11 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         <button className="walk-door walk-gold" onClick={() => enter(door)}>
           {door.kind === 'home'
             ? door.handle === handle ? w.home : w.visit(world.agents.find((a) => a.handle === door.handle)?.name ?? '')
-            : door.kind === 'cast' ? (demo ? w.fish : t.shore.cast) : door.kind === 'fish' ? w.fish : door.kind === 'garden' ? w.garden : door.kind === 'stable' ? t.stable.door : door.kind === 'master' ? t.fight.practice.door : door.kind === 'omikuji' ? t.helper.omikuji : door.kind === 'sit' ? t.company.sit[door.seats?.[0]?.pose ?? 'seat'] : door.use ? t.company.use[door.use.what] : w.games}
+            : door.kind === 'course' ? t.course.at(door.handle === handle ? null : world.agents.find((a) => a.handle === door.handle)?.name ?? '') : door.kind === 'cast' ? (demo ? w.fish : t.shore.cast) : door.kind === 'fish' ? w.fish : door.kind === 'garden' ? w.garden : door.kind === 'stable' ? t.stable.door : door.kind === 'master' ? t.fight.practice.door : door.kind === 'omikuji' ? t.helper.omikuji : door.kind === 'sit' ? t.company.sit[door.seats?.[0]?.pose ?? 'seat'] : door.use ? t.company.use[door.use.what] : w.games}
           <kbd>E</kbd>
         </button>
       )}
-      {phase === 'free' && !dueling && !gaming && !panel && <Company handle={handle} world={world} steering={steering} near={near} rides={!indoors} onDig={demo || indoors ? undefined : () => shore.current?.dig()} keys={company} open={wheel} onOpen={(o) => {
+      {phase === 'free' && !coursing && !dueling && !gaming && !panel && <Company handle={handle} world={world} steering={steering} near={near} rides={!indoors} onDig={demo || indoors ? undefined : () => shore.current?.dig()} keys={company} open={wheel} onOpen={(o) => {
         if (o) tried('gest', tools.act);
         setWheel(o);
       }} />}
@@ -768,13 +811,13 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       {!combat && !indoors && phase !== 'done' && phase !== 'saving' && <MiniMap handle={handle} world={world} steering={steering} friends={friends} />}
       {phase === 'free' && sky.phase === 'idle' && demo?.card(() => void begin())}
       <Stick steering={steering} />
-      {phase === 'free' && !combat && !gaming && (
+      {phase === 'free' && !coursing && !combat && !gaming && (
         <button className="walk-gest" aria-label={t.company.title} title={t.company.title} aria-pressed={wheel} onClick={() => setWheel((v) => !v)}>
           <Sign of="gest" />
           <small>{t.company.short}</small>
         </button>
       )}
-      {phase !== 'run' && !combat && !hide && !demo && !indoors && (
+      {phase !== 'run' && !coursing && !combat && !hide && !demo && !indoors && (
         <button className="walk-toss" data-high={(!!mount && !gaming) || undefined} aria-label={w.toss} title={w.toss} onPointerDown={(e) => {
           e.preventDefault();
           toss();
@@ -795,7 +838,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           <small>{w.labels.hook}</small>
         </button>
       )}
-      {mount && phase !== 'run' && !gaming && !indoors && (
+      {mount && phase !== 'run' && !coursing && !gaming && !indoors && (
         <button className="walk-cloud" aria-label={steed ? w.mount : w.cloud} title={steed ? w.mount : w.cloud} aria-pressed={cloud} onClick={() => {
           setCloud((v) => !v);
           root.current?.focus({ preventScroll: true });
@@ -804,7 +847,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           <small>{steed ? w.labels.mount : w.labels.cloud}</small>
         </button>
       )}
-      {phase !== 'run' && (
+      {phase !== 'run' && made?.mode !== 'build' && (
         <button
           className="walk-slide"
           aria-label={w.slide}
@@ -822,7 +865,16 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           <small>{w.labels.slide}</small>
         </button>
       )}
-      <button className="walk-low" aria-label={w.crouch} aria-pressed={low || keyLow} title={w.crouch} onClick={() => {
+      <button className="walk-low" aria-label={w.crouch} aria-pressed={low || keyLow} title={w.crouch} onPointerDown={(e) => {
+        if (made?.mode !== 'build') return;
+        // Building, it goes down while held.
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        steering.current.crouch = true;
+      }} onLostPointerCapture={() => {
+        if (made?.mode === 'build') steering.current.crouch = false;
+      }} onClick={() => {
+        if (made?.mode === 'build') return;
         setLow((v) => !v);
         // Space must jump, not press this button again.
         root.current?.focus({ preventScroll: true });

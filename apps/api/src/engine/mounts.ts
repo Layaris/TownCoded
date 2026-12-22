@@ -2,7 +2,7 @@ import {
   MOUNT_KINDS, TACK, TACK_BY_ID, eggNeed, isMountKind, mountItem, mountStage,
   type EggLook, type MountKind, type MountLook, type MountView, type StableView,
 } from '@towncoded/shared';
-import { EngineClimb } from './climb.js';
+import { EngineCourses } from './courses.js';
 import { fail, safeJson, type AgentRow } from './types.js';
 
 interface MountRow {
@@ -15,7 +15,7 @@ interface MountRow {
 }
 
 /** Mounts: eggs that hatch with the tasks, growth with the hours worked, what they wear (made at the forge) and the stable. */
-export abstract class EngineMounts extends EngineClimb {
+export abstract class EngineMounts extends EngineCourses {
   /** Read for every spirit of every snapshot: kept until something about that spirit's mounts changes. */
   private stables = new Map<number, MountRow[]>();
 

@@ -155,7 +155,7 @@ export function skyOf(island: number, week = weeks.said ?? townWeek(Date.now()))
 export const weeks: { said: number | null } = { said: null };
 
 /** What this page shows: the sky drawn now, the climb of who walks here, and whether it is put away (a run, a duel, a game). */
-export const live: { sky: SkyWorld | null; climb: Climb; away: boolean } = { sky: null, climb: newClimb(), away: false };
+export const live: { sky: SkyWorld | null; climb: Climb; away: boolean; /** The platforms of a player's course, while one is built or run. */ course: SkyWorld | null } = { sky: null, climb: newClimb(), away: false, course: null };
 
 const ears = new Set<(e: Exclude<ClimbEvent, null>) => void>();
 export const onClimb = (f: (e: Exclude<ClimbEvent, null>) => void) => (ears.add(f), () => void ears.delete(f));
@@ -168,8 +168,8 @@ export function stopClimb() {
 
 /** Height of the platform right under these feet, 0 for the ground: for anybody walking, seen from this page. */
 export function underfoot(x: number, y: number, z: number): number {
-  const { sky } = live;
-  if (!sky || y < 0.6 || live.away) return 0;
+  const sky = live.course ?? (live.away ? null : live.sky);
+  if (!sky || y < 0.6) return 0;
   let top = 0;
   for (let i = 0; i < sky.course.length; i++) {
     const f = sky.floors[i]!;

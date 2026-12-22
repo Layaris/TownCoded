@@ -19,7 +19,7 @@ const tint = new THREE.Color();
 
 /** `FarDetail` leaves out what is drawn many times at once: on a phone those start from the coarser copy. */
 const coarse = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
-const fit = (g: THREE.BufferGeometry, lite: boolean) => {
+export const fit = (g: THREE.BufferGeometry, lite: boolean) => {
   if (!lite) return g;
   if (!coarse.has(g)) coarse.set(g, coarsen(g, 0.045) ?? g);
   return coarse.get(g)!;
@@ -183,7 +183,7 @@ function Winds({ winds, night, lite }: { winds: Wind[]; night: number; lite: boo
 }
 
 /** The same model many times: one draw call for each kind of step. */
-function Steps({ sky, ids, geometry, move }: { sky: SkyWorld; ids: number[]; geometry: THREE.BufferGeometry; move?: (o: THREE.Object3D, i: number, now: number) => void }) {
+export function Steps({ sky, ids, geometry, move }: { sky: SkyWorld; ids: number[]; geometry: THREE.BufferGeometry; move?: (o: THREE.Object3D, i: number, now: number) => void }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const place = (now: number) => {
     const m = mesh.current;

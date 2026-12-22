@@ -230,6 +230,29 @@ const bombBits = (): Bit[] => [
     { g: rod(0.028, 0.028, 0.03, 12), c: red, glow: 0.2, at: [0, 0.02, s * 0.366], turn: [PI / 2, 0, 0] },
   ]),
 ];
+/** A paper lantern with an iron hook over it, hanging in the sky: the middle of the hook is at y = 0. */
+const holdBits = (): Bit[] => [
+  { g: ring(0.2, 0.045, TAU, 26), c: '#ffd782', low: '#c79243', glow: 0.35 },
+  { g: rod(0.03, 0.03, 0.16, 8), c: '#59616b', low: '#363c45', at: [0, -0.27, 0] },
+  { g: turned([[0, -0.34], [0.17, -0.36], [0.27, -0.46], [0.31, -0.62], [0.27, -0.78], [0.17, -0.88], [0, -0.9]], 24), c: '#ff8a5c', low: '#e0483b', glow: 0.55 },
+  ...[-0.44, -0.62, -0.8].map((y): Bit => ({ g: ring(y === -0.62 ? 0.312 : 0.262, 0.012, TAU, 26), c: '#b5322d', turn: [PI / 2, 0, 0], at: [0, y, 0] })),
+  { g: rod(0.18, 0.18, 0.05, 20), c: '#3a2a35', at: [0, -0.36, 0] },
+  { g: rod(0.18, 0.18, 0.05, 20), c: '#3a2a35', at: [0, -0.89, 0] },
+  { g: rod(0.02, 0.05, 0.26, 8), c: gold, low: deep, at: [0, -1.04, 0] },
+];
+/** The start of a player's course: a round stone on the grass, a pole and a pennant. */
+const flagBits = (): Bit[] => [
+  { g: rod(1.18, 1.26, 0.07, 34), c: '#d9d3c3', low: '#a89f8c', at: [0, 0.03, 0] },
+  { g: ring(1.02, 0.05, TAU, 40), c: '#e9564a', low: '#b53a3a', at: [0, 0.07, 0], turn: [PI / 2, 0, 0], size: [1, 1, 0.5] },
+  { g: rod(0.045, 0.055, 2.5, 10), c: '#f3e3bd', low: '#b99a62', at: [0, 1.28, -1.02] },
+  { g: ball(0.1, 14, 10), c: gold, low: deep, glow: 0.3, at: [0, 2.58, -1.02] },
+  { g: plate((s) => {
+    s.moveTo(0, 0);
+    s.quadraticCurveTo(0.5, 0.1, 1.05, -0.32);
+    s.quadraticCurveTo(0.5, -0.5, 0, -0.68);
+  }, 0.03), c: '#e9564a', low: '#c23a3f', glow: 0.18, at: [0.04, 2.42, -1.03] },
+  { g: ring(0.13, 0.035, TAU, 20), c: '#fff6dc', glow: 0.3, at: [0.36, 2.09, -0.99] },
+];
 /** The iron claw of the grappling hook: three teeth, the rope comes from below. */
 const clawBits = (): Bit[] => [
   { g: rod(0.035, 0.05, 0.2, 10), c: '#59616b', low: '#363c45', at: [0, -0.06, 0] },
@@ -596,6 +619,8 @@ export const hillMesh = (r: number, snowy: boolean) => keep(`hill:${r}:${snowy}`
 export const ghostModel = () => keep('ghost', ghostBits);
 export const bombModel = () => keep('bomb', bombBits);
 export const clawModel = () => keep('claw', clawBits);
+export const holdModel = () => keep('hold', holdBits);
+export const flagModel = () => keep('flag', flagBits);
 export const oniModel = () => keep('oni', oniMask);
 export const crownModel = () => keep('crown', crownBits);
 export const hatModel = (id: string | null | undefined) => {

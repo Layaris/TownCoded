@@ -8,6 +8,14 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 
 ## Done
 
+- **Courses built by the players** (2026-12-22, owner's request). **Migration 71** (next free: 72): `courses` (one per player, on the island where they
+  live) and `course_runs` (best time of each player; only the best trace is kept, for the ghost). (1) `packages/shared/src/courses.ts`: pieces, the packed text of a
+  course (kinds and places only, no words), `validRun()`, used by page and server. Numbers in `RULES.courses`. (2) `apps/api/src/engine/courses.ts`:
+  `act course` `list | get | save | finish | remove`, humans only. To publish, the builder sends a run that goes through the course; publishing again
+  starts the times over. Tokens inside the daily cap. (3) Web: `three/courses.ts` (store, building, running), `CourseFx.tsx`, `components/Courses.tsx`
+  (tab, building bar, clock, results). While coursing the platforms are a `SkyWorld` of their own (`live.course`), so `advance()` is the same as in the
+  sky course, and shoes and slides count. The others see the runner without the platforms. Tried with two test players on computer and phone layout,
+  never by real people. Tests: `percorsi.test.ts`, worker `api.test.ts`, `apps/web/test/courses.test.ts`.
 - **Practice against the Tengu Master** (2026-12-22, owner's request). **Migration 70** (next free: 71): table `practice` (one row per human: day
   and level of the last challenge, won or not, hardest level won). (1) `packages/shared/src/sparring.ts`: `Sparring`, the mind of the master: it hears the
   events of the duel and gives back steps like a page does, so `FightHall` treats it as any fighter (same strength, same rules). The levels

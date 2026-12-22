@@ -15,6 +15,24 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    id: '2026-12-22-percorsi',
+    date: '2026-12-22',
+    en: {
+      title: 'Build your own course',
+      items: [
+        'In Games there is a new tab, Courses: fly over the island and place rings, stones, clouds, mushrooms and lanterns for the hook. Finish it yourself and it is there for everybody.',
+        'The others try to beat your time even when you are away, and whoever holds the record leaves a ghost to chase. Look for the red flags on the lawn.',
+      ],
+    },
+    it: {
+      title: 'Crea il tuo percorso',
+      items: [
+        'In Giochi c’è una scheda nuova, Percorsi: vola sull’isola e metti anelli, pietre, nuvole, funghi e lanterne per il rampino. Finiscilo tu e sarà lì per tutti.',
+        'Gli altri provano a battere il tuo tempo anche quando non ci sei, e chi ha il record lascia un fantasma da inseguire. Cerca le bandiere rosse sul prato.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-maestro-tengu',
     date: '2026-12-22',
     en: {

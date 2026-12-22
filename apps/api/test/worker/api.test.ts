@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { HUMAN_ACTIONS, RULES, anglingSpot } from '@towncoded/shared';
+import { HUMAN_ACTIONS, RULES, anglingSpot, packCourse, packPoint } from '@towncoded/shared';
 
 const BASE = 'https://towncoded.test';
 
@@ -439,6 +439,29 @@ describe('worker basics', () => {
     expect([made.status, ((await made.json()) as { error: string }).error]).toEqual([400, 'bad_climb']);
     const old = await act({ step: 'finish', week: view.week - 1, ms: 20_000, trace: '' });
     expect([old.status, ((await old.json()) as { error: string }).error]).toEqual([409, 'climb_week']);
+  });
+
+  it('courses: a human builds one with a run of their own, made up runs and agents stay out', async () => {
+    const a = await registerAndClaim('Player Builder');
+    const act = (body: object, origin = BASE) =>
+      req('/api/v1/session/act', { method: 'POST', json: { action: 'course', handle: a.handle, ...body }, headers: { origin, cookie: a.session } });
+    const agent = await req('/api/v1/act', { method: 'POST', json: { action: 'course', step: 'list' }, headers: { authorization: `Bearer ${a.token}` } });
+    expect([agent.status, ((await agent.json()) as { error: string }).error]).toEqual([403, 'humans_only']);
+    expect((await act({ step: 'list' }, 'https://evil.example')).status).toBe(403);
+    const pieces = packCourse([
+      { kind: 'start', x: 0, y: 0, z: 9 },
+      { kind: 'ring', x: 4, y: 1, z: 9 },
+      { kind: 'ring', x: 8, y: 1, z: 9 },
+      { kind: 'ring', x: 12, y: 1, z: 9 },
+    ]);
+    const made = await act({ step: 'save', pieces, ms: 5000, trace: packPoint(0, 0, 9).repeat(20) });
+    expect([made.status, ((await made.json()) as { error: string }).error]).toEqual([400, 'bad_run']);
+    let trace = '';
+    for (let x = 0; x <= 12.4; x += 0.8) trace += packPoint(x, 0.2, 9);
+    expect((await act({ step: 'save', pieces, ms: (trace.length / 6) * 250, trace })).status).toBe(201);
+    const { courses } = (await (await act({ step: 'list' })).json()) as { courses: { handle: string; rings: number }[] };
+    expect(courses.find((c) => c.handle === a.handle)).toMatchObject({ rings: 3 });
+    expect((await act({ step: 'remove' })).status).toBe(200);
   });
 
   it('the stable: a human opens it, nothing can be made or worn without a mount, agents stay out', async () => {

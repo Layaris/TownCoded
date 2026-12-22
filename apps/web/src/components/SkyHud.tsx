@@ -5,8 +5,8 @@ import { useLang } from '../i18n';
 import { live, newClimb, onClimb, stopClimb, tellClimb, weeks } from '../three/sky';
 import type { Steering } from '../three/walkGround';
 import { walkers } from '../three/walkers';
+import { clock } from './clock';
 
-const clock = (ms: number) => `${ms >= 60_000 ? Math.floor(ms / 60_000) + ':' : ''}${((ms % 60_000) / 1000).toFixed(2).padStart(ms >= 60_000 ? 5 : 4, '0')}`;
 /** The card waits until the bell has been seen swinging. */
 const CARD_MS = 1500;
 

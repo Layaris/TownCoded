@@ -70,7 +70,7 @@ export const landUnder = (world: WorldSnapshot) => landOf(world.island.id, world
 /** Places that open something when the spirit stands near them. */
 export interface Door {
   id: string;
-  kind: 'home' | 'games' | 'fish' | 'omikuji' | 'garden' | 'stable' | 'master' | 'sit' | 'use' | 'cast';
+  kind: 'home' | 'games' | 'fish' | 'omikuji' | 'garden' | 'stable' | 'master' | 'sit' | 'use' | 'cast' | 'course';
   /** Whose home it is. */
   handle?: string;
   x: number;
@@ -137,6 +137,8 @@ export interface Steering {
   onToss?: () => void;
   /** Throw the grappling hook at the hold in sight; told when there is one. */
   hook?: boolean;
+  /** Back to the last firm place of a player's course. */
+  back?: boolean;
   onHold?: (there: boolean) => void;
   /** The jump key is held: an umbrella opens on the way down. */
   lift: boolean;

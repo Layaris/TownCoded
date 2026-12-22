@@ -25,7 +25,7 @@ it('from every hold the rope pulls over the roof and throws, and the spirit alwa
   for (const to of all)
     for (let i = 0; i < 6; i++) {
       const a = (i * Math.PI) / 3, b = body(to.x + Math.sin(a) * 6, to.z + Math.cos(a) * 6);
-      if (land(b.x, b.z) == null || solids.some((s) => Math.hypot(b.x - s.x, b.z - s.z) < s.r + 0.5)) continue;
+      if (!land(b.x, b.z) || solids.some((s) => Math.hypot(b.x - s.x, b.z - s.z) < s.r + 0.5)) continue;
       tried++;
       expect(throwHook(b, to)).toBe(true);
       let flung = false, high = 0;
