@@ -7,6 +7,7 @@ import {
 import { useReducedMotion } from './useReducedMotion';
 import { SpiritEffectMesh } from './SpiritEffectMesh';
 import { glowTexture, seeded } from './voxel';
+import { stoneShape } from './gardenShapes';
 import { noiseTexture } from './townLight';
 import type { SkyLight } from './skyLight';
 
@@ -122,15 +123,15 @@ function WaterfallBank({ seed, width, winter }: { seed: string; width: number; w
   const meshRef = useRef<InstancedMesh>(null);
   const rocks = useMemo(() => {
     const r = seeded(seed + ':bank');
-    const slate = winter ? ['#a0b4b8', '#b8c9c9', '#8eaaa9', '#c4d0cd'] : ['#899f95', '#7a8e84', '#a3ac97', '#637d79'];
+    const slate = winter ? ['#a0b4b8', '#b8c9c9', '#8eaaa9', '#c4d0cd'] : ['#9aa39b', '#8b938d', '#aeb0a2', '#7b8886'];
     const stones: Rock[] = [];
     for (let i = 0; i < 17; i++) {
       const a = Math.PI * (.11 + i / 16 * 1.78);
       // An open rim, with the sheet leaving between the two frontmost boulders.
       const x = Math.cos(a) * (width * .68 + .13), z = -1.47 - Math.sin(a) * 1.20;
       if (z > -.42 && Math.abs(x) < width * .50) continue;
-      const size = .14 + r() * .18;
-      stones.push({ position: [x, .078 + r() * .08, z], scale: [size * 1.3, size * .66, size],
+      const size = .18 + r() * .2;
+      stones.push({ position: [x, .078 + r() * .08, z], scale: [size * 1.3, size * .8, size],
         yaw: r() * 6, color: slate[i % slate.length]! });
     }
     for (const side of [-1, 1]) {
@@ -159,8 +160,8 @@ function WaterfallBank({ seed, width, winter }: { seed: string; width: number; w
     mesh.computeBoundingSphere();
   }, [rocks]);
   return <instancedMesh ref={meshRef} name="Rocce della sorgente" args={[undefined, undefined, rocks.length]} receiveShadow raycast={() => null}>
-    <icosahedronGeometry args={[1, 0]} />
-    <meshStandardMaterial color="#ffffff" roughness={1} />
+    <primitive object={stoneShape(3, true, winter)} attach="geometry" />
+    <meshStandardMaterial vertexColors roughness={.82} />
   </instancedMesh>;
 }
 

@@ -276,3 +276,4 @@ Not chosen: replay of the best move.
 - [x] Sky games on the island with three lunar prints and a local kite time trial.
 - [x] Night archipelago with island dragon, ruin routes, reversible aura pairs, personal constellations, familiar trips and night stalls.
 - [x] Easier to understand: tips one at a time, surprise of the day, tour with Kon the fox, tidier island bars, better touch controls.
+- [x] Final pass on the graphics: square, great cherry, lawn, clouds, lighter island from afar.

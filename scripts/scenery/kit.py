@@ -590,8 +590,12 @@ def leaves(centers, radii, count, size, seed=0, shape='leaf', droop=.25, tilt=.5
     forms = {
         # along the leaf, across, away from the ball
         'leaf': ([[-.5, 0, 0], [.02, .36, .10], [.62, 0, -droop], [.02, -.36, .10]], [[0, 3, 2], [0, 2, 1]]),
+        # The same with a round belly, for crowns seen from near.
+        'oval': ([[-.5, 0, 0], [-.12, .27, .09], [.28, .23, .06], [.62, 0, -droop], [.28, -.23, .06], [-.12, -.27, .09]], [[0, 5, 1], [5, 4, 1], [4, 2, 1], [4, 3, 2]]),
         'needle': ([[-.4, .16, 0], [.75, 0, -droop], [-.4, -.16, 0]], [[0, 2, 1]]),
         'flower': ([[0, 0, .05]] + [[np.cos(a) * r, np.sin(a) * r, .14 if r > .3 else .05] for a, r in ((i * TAU / 10, .52 if i % 2 == 0 else .22) for i in range(10))], [[0, i + 1, (i + 1) % 10 + 1] for i in range(10)]),
+        # A cherry flower: five round petals, the heart in point 0.
+        'cherry': ([[0, 0, .02]] + [[np.cos(a) * r, np.sin(a) * r, h] for a, r, h in (((i // 3 + (0, .24, .76)[i % 3]) * TAU / 5, (.30, .52, .52)[i % 3], (.05, .13, .13)[i % 3]) for i in range(15))], [[0, i + 1, (i + 1) % 15 + 1] for i in range(15)]),
         'maple': ([[-.18, 0, 0]] + [[np.cos(a) * r, np.sin(a) * r, -r * droop * .6] for a, r in ((-2.5, .34), (-1.75, .20), (-1.15, .52), (-.6, .24), (0, .66), (.6, .24), (1.15, .52), (1.75, .20), (2.5, .34))], [[0, i + 1, i + 2] for i in range(8)]),
         'petal5': ([[0, 0, .03]] + [[np.cos(a) * .5, np.sin(a) * .5, .12] for a in (i * TAU / 5 for i in range(5))], [[0, i + 1, (i + 1) % 5 + 1] for i in range(5)]),
     }

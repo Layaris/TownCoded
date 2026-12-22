@@ -5,15 +5,25 @@ import * as THREE from 'three';
 /**
  * Spirits, pagodas and houses have tens of thousands of triangles, most of them smaller than a pixel on the island
  * view. Such a mesh is drawn with a coarser copy whose details are never wider than about one pixel of the screen, so
- * the picture stays the same; coming closer brings the full model back.
+ * the picture stays the same; coming closer brings the full model back. Every further copy loses details almost twice as
+ * large as the one before and is made the first time the mesh is far enough to need it.
  */
 const HEAVY = 1500;
-const HIDE_PX = 1.15;
-const SHOW_PX = 1.6;
+const HIDE_PX = 1.5;
+const SHOW_PX = 2;
 /** Main-thread time given to coarser copies in one frame. */
 const BUDGET_MS = 3;
 
-export interface Detail { full: THREE.BufferGeometry; far: THREE.BufferGeometry | null; cell: number }
+/** Copies of a model from fine to coarse. `cell`: the size of the details each has lost, 0 for the full one. */
+export interface Detail {
+  levels: { shape: THREE.BufferGeometry; cell: number }[];
+  /** The cell of the next copy to try, 0 when no other would help. */
+  next: number;
+}
+const MOST_LEVELS = 7;
+const FURTHER = 1.7;
+/** Below this a model costs less than looking for a smaller one. */
+const LIGHT = 220;
 
 type Plain = THREE.BufferAttribute;
 const triangles = (g: THREE.BufferGeometry) => (g.index?.count ?? g.attributes.position?.count ?? 0) / 3;
@@ -107,29 +117,40 @@ export function coarsen(geometry: THREE.BufferGeometry, cell: number, kin?: (ver
 }
 
 const details = new WeakMap<THREE.BufferGeometry, Detail>();
-function detailOf(full: THREE.BufferGeometry): Detail {
-  const cell = grain(full) * 2;
-  return pairDetail(full, coarsen(full, cell), cell);
-}
-/** A model that brings its own coarse copy (scripts/places). `cell`: the size of the details that the copy has lost. */
+const detailOf = (full: THREE.BufferGeometry): Detail => pairDetail(full, null, grain(full));
+
+/** A model that may bring its own first coarse copy (scripts/places). `cell`: the size of the details that the copy has lost, or the first to try. */
 export function pairDetail(full: THREE.BufferGeometry, far: THREE.BufferGeometry | null, cell: number): Detail {
-  const detail: Detail = { full, far, cell };
-  details.set(full, detail);
-  if (far) {
-    details.set(far, detail);
-    // Whoever owns the model frees both copies.
-    let freeing = false;
-    const free = () => {
-      if (freeing) return;
-      freeing = true;
-      full.dispose();
-      far.dispose();
-      freeing = false;
-    };
-    full.addEventListener('dispose', free);
-    far.addEventListener('dispose', free);
-  }
+  const detail: Detail = { levels: [], next: far ? cell * FURTHER : cell };
+  enter(detail, full, 0);
+  if (far && far !== full) enter(detail, far, cell);
   return detail;
+}
+function enter(detail: Detail, shape: THREE.BufferGeometry, cell: number) {
+  detail.levels.push({ shape, cell });
+  details.set(shape, detail);
+  // Whoever owns the model frees all the copies.
+  shape.addEventListener('dispose', () => {
+    const { levels } = detail;
+    detail.levels = [];
+    detail.next = 0;
+    for (const other of levels) if (other.shape !== shape) other.shape.dispose();
+  });
+}
+/** Makes the next copy, or finds out that this size does not help and that a larger one must be tried. */
+export function furtherLevel(detail: Detail) {
+  const last = detail.levels.at(-1);
+  if (!last || !(detail.next > 0)) return;
+  const shape = coarsen(last.shape, detail.next);
+  if (shape) enter(detail, shape, detail.next);
+  detail.next = detail.levels.length >= MOST_LEVELS || triangles(shape ?? last.shape) < LIGHT || detail.next > last.cell * 20 && last.cell > 0 ? 0 : detail.next * FURTHER;
+}
+/** Which copy to draw when a unit of the model is `pixels` wide on the screen, given the one drawn now. */
+export function levelFor(detail: Detail, now: number, pixels: number): number {
+  const { levels } = detail;
+  let best = 0;
+  while (best + 1 < levels.length && levels[best + 1]!.cell * pixels < HIDE_PX) best++;
+  return best > now || (levels[now]?.cell ?? 0) * pixels > SHOW_PX ? best : now;
 }
 
 const center = new THREE.Vector3();
@@ -159,13 +180,18 @@ export function FarDetail() {
         if (performance.now() > until) { s.check = 0; continue; }
         detail = detailOf(mesh.geometry);
       }
-      if (!detail.far) continue;
-      const sphere = detail.full.boundingSphere ?? (detail.full.computeBoundingSphere(), detail.full.boundingSphere!);
+      const full = detail.levels[0]?.shape;
+      if (!full || (detail.levels.length < 2 && !detail.next)) continue;
+      const sphere = full.boundingSphere ?? (full.computeBoundingSphere(), full.boundingSphere!);
       const scale = mesh.matrixWorld.getMaxScaleOnAxis();
       const distance = Math.max(camera.near, center.copy(sphere.center).applyMatrix4(mesh.matrixWorld).distanceTo(eye) - sphere.radius * scale);
-      const size = detail.cell * scale * pixels / distance;
-      if (mesh.geometry === detail.full) { if (size < HIDE_PX) mesh.geometry = detail.far; }
-      else if (size > SHOW_PX) mesh.geometry = detail.full;
+      const size = scale * pixels / distance;
+      while (detail.next > 0 && detail.next * size < HIDE_PX) {
+        if (performance.now() > until) { s.check = 0; break; }
+        furtherLevel(detail);
+      }
+      const now = Math.max(0, detail.levels.findIndex(({ shape }) => shape === mesh.geometry)), best = levelFor(detail, now, size);
+      if (best !== now) mesh.geometry = detail.levels[best]!.shape;
     }
   });
   return null;

@@ -6,7 +6,7 @@ import { enableMeshopt } from './gltf';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlotView, RingTheme, SeasonTheme, WeatherKind } from '@towncoded/shared';
-import { ISLAND_R, PLAZA_R, PLOT_HALF, PLOT_RING_R, RINGS, islandReach, onPath, plotPlacement, polar, shoreline, worldToPlotLocal } from './layout';
+import { ISLAND_R, PLAZA_LIGHTS, PLAZA_R, PLOT_HALF, PLOT_RING_R, RINGS, islandReach, onPath, plotPlacement, shoreline, worldToPlotLocal } from './layout';
 import { glowTexture, seeded } from './voxel';
 import { graphicAsset } from './graphics';
 import { DuskWindows, LanternPool } from './MachiyaLight';
@@ -14,6 +14,7 @@ import { makePaint, painted } from './painted';
 import { fieldPaint, mapLawn } from './FieldPaint';
 import { IslandFalls } from './IslandFalls';
 import { roofMaterials, windowOrder } from './RoofSnow';
+import { Heap, flowerShape, slabShape, stoneShape, tuftShape } from './gardenShapes';
 import { Grass } from './Grass';
 import { landMaterial } from './lawn';
 import { townLight } from './townLight';
@@ -138,6 +139,8 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
 const terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
 const botanicalMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
 botanicalMaterial.onBeforeCompile = (shader) => townLight(shader, true);
+const meadowMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide });
+meadowMaterial.onBeforeCompile = (shader) => townLight(shader, true);
 const leafPalette = ['#96bd83','#99bf87','#99bd86','#a3c58e','#99bf85','#9cc58b'];
 
 function colorGeometry(verts: number[], colors: number[]): THREE.BufferGeometry {
@@ -207,15 +210,22 @@ export function combinedPaint(parts: {geometry: THREE.BufferGeometry; color: str
   return merged;
 }
 
-export function makeDioramaPaths(plots: PlotView[], paved: boolean, seed: string) {
+const pose = new THREE.Object3D();
+const place = (x: number, y: number, z: number, yaw: number, wide: number, tall: number, deep: number) => {
+  pose.position.set(x, y, z);
+  pose.rotation.set(0, yaw, 0);
+  pose.scale.set(wide, tall, deep);
+  pose.updateMatrix();
+  return pose.matrix;
+};
+
+export function makeDioramaPaths(plots: PlotView[], paved: boolean, seed: string, winter = false, lite = false) {
   const rng = seeded(seed+'-stones');
-  const parts: {geometry:THREE.BufferGeometry;color:string}[] = [];
-  const stones = paved ? ['#cfc5b0','#d9cfba','#bcb49f'] : ['#cfb69b','#dac0a0','#c8b098','#c6af90'];
-  const addStone = (x: number,z: number,w: number,d: number,a: number,c: string,height = .055) => {
-    const g = new THREE.CylinderGeometry(.64,.66,height,5 + Math.floor(rng()*3),1);
-    g.scale(w,1,d).rotateY(a).translate(x,.011+height*.27,z);
-    parts.push({geometry:g,color:c});
-  };
+  const heap = new Heap();
+  const stones = paved ? ['#cfc5b0','#d9cfba','#bcb49f','#c9bda6','#d3cbbb'] : ['#cfb69b','#dac0a0','#c8b098','#c6af90'];
+  let laid = 0;
+  const addStone = (x: number,z: number,w: number,d: number,a: number,c: string,height = .055) =>
+    heap.add(slabShape(laid++, !lite), place(x, -.012, z, a, w*.6, height*.9+.02+(laid%3)*.004, d*.6), c);
   for (let step=0; step<37; step++) {
     const a=step/37*Math.PI*2;
     const d=4.05+(rng()-.5)*.22;
@@ -223,8 +233,8 @@ export function makeDioramaPaths(plots: PlotView[], paved: boolean, seed: string
   }
   for (let slot=0;slot<12;slot++) {
     const placement=plotPlacement(slot);
-    for (let distance=4.72;distance<8.95;distance+=.61) {
-      addStone(placement.x/PLOT_RING_R*distance,placement.z/PLOT_RING_R*distance,.53,.57,placement.ry + (rng()-.5)*.3,stones[slot%stones.length]!);
+    for (let distance=4.72, i=0;distance<8.95;distance+=.61,i++) {
+      addStone(placement.x/PLOT_RING_R*distance,placement.z/PLOT_RING_R*distance,.53,.57,placement.ry + (rng()-.5)*.3,stones[(slot+i*2)%stones.length]!);
     }
   }
   for (const plot of plots) {
@@ -243,30 +253,25 @@ export function makeDioramaPaths(plots: PlotView[], paved: boolean, seed: string
       return Math.abs(u)<PLOT_HALF+.18 && Math.abs(v)<PLOT_HALF+.18;
     });
     if (d>ISLAND_R-1.0 || d<PLAZA_R-.3 || onPath(x,z) || occupied) continue;
-    const s=.08+rng()*.24;
-    const g=new THREE.IcosahedronGeometry(1,0).scale(s,.34*s,s*.84).rotateY(rng()*5).translate(x,.24*s,z);
-    parts.push({geometry:g,color:['#7d9c83','#9caf90','#c7b09a','#dbadad','#788a83'][Math.floor(rng()*5)]!});
+    const s=.07+rng()**2*.23, yaw=rng()*5, tint=['#bfbdb2','#cbc3b0','#b1b2ac','#d2c8b4','#a8aca2'][Math.floor(rng()*5)]!;
+    heap.add(stoneShape(n, !lite && s>.2, winter), place(x,.12*s,z,yaw,s,.62*s,s*.86), tint);
+    // Stones like company: a small one beside the big ones.
+    if (s>.17) heap.add(stoneShape(n+2, false, winter), place(x+Math.cos(yaw)*s*1.15,.04*s,z+Math.sin(yaw)*s*1.15,yaw*2,s*.42,.3*s,s*.38), tint);
   }
-  return combinedPaint(parts);
+  return heap.build();
 }
 /** The wild flowers near the shore. */
 function Meadow({ seed, season }: { seed: string; season: SeasonTheme }) {
   const geometry = useMemo(() => {
-    const positions: number[] = [];
-    const colors: number[] = [];
-    const color = new THREE.Color();
+    const heap = new Heap();
     const blooms = seeded(seed + '-blooms');
     const petals = {
-      sakura: ['#f4adc2', '#f7d7d9', '#e685a6'],
-      matsuri: ['#f8d383', '#fff2c2', '#c6a4e1'],
-      momiji: ['#e4a466', '#d57d61', '#f3cc81'],
+      sakura: ['#ff9dbb', '#fff0ee', '#f07ba2'],
+      matsuri: ['#ffd25e', '#fff6dc', '#b98be6'],
+      momiji: ['#f0944a', '#dc5f45', '#ffd67c'],
       yuki: [],
     }[season];
-    const addTriangle = (a: Triple, b: Triple, c: Triple, tint: string) => {
-      positions.push(...a, ...b, ...c);
-      color.set(tint);
-      for (let vertex = 0; vertex < 3; vertex++) colors.push(color.r, color.g, color.b);
-    };
+    const leaf = season === 'momiji' ? '#8c9a4c' : '#5f9a52';
     for (let i = 0; i < 28; i++) {
       const angle = (i / 28) * Math.PI * 2 + (blooms() - .5) * .12;
       if (Math.abs(angle - .99) < .25 || Math.abs(angle - 3.06) < .24) continue;
@@ -276,51 +281,31 @@ function Meadow({ seed, season }: { seed: string; season: SeasonTheme }) {
       for (let j = 0; j < 3; j++) {
         const x = centerX + (blooms() - .5) * .64;
         const z = centerZ + (blooms() - .5) * .64;
-        const h = .12 + blooms() * .15;
-        const size = .085 + blooms() * .045;
-        const tint = petals[j] ?? '#f7e9df';
-        addTriangle([x - .025, .01, z], [x + .025, .01, z], [x, h, z], '#597958');
-        for (let petal = 0; petal < 5; petal++) {
-          const a = petal * Math.PI * 2 / 5;
-          const b = (petal + 1) * Math.PI * 2 / 5;
-          addTriangle([x, h + .045, z], [x + Math.cos(a) * size, h, z + Math.sin(a) * size],
-            [x + Math.cos(b) * size, h, z + Math.sin(b) * size], petal === 1 ? '#fff2c5' : tint);
+        const h = .13 + blooms() * .15, yaw = blooms() * 6;
+        heap.add(tuftShape(5, .09), place(x, 0, z, yaw, h * .95, h * .95, h * .95), leaf);
+        // Two or three heads on their stalks, the tallest in the middle.
+        for (let k = 0; k < 3; k++) {
+          const a = yaw + k * 2.2, out = k * .055, top = h + .05 - k * .035, size = (.17 + blooms() * .07) * (1 - k * .16), px = x + Math.cos(a) * out, pz = z + Math.sin(a) * out;
+          heap.add(tuftShape(1, .05), place(px, 0, pz, a, .06, top * 1.05, .06), leaf);
+          pose.position.set(px, top, pz);
+          pose.rotation.set((blooms() - .5) * .7, a, (blooms() - .5) * .7);
+          pose.scale.setScalar(size);
+          pose.updateMatrix();
+          heap.add(flowerShape(j === 1 ? 8 : 5), pose.matrix, petals[j] ?? '#fff3ea');
         }
       }
     }
-    return colorGeometry(positions, colors);
+    return heap.build();
   }, [seed, season]);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  return (
-    <mesh name="Diorama meadow" geometry={geometry} receiveShadow>
-      <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={1} />
-    </mesh>
-  );
+  return <mesh name="Diorama meadow" geometry={geometry} material={meadowMaterial} receiveShadow />;
 }
 
-const PLAZA_LIGHTS = Array.from({ length: 6 }, (_, i) => polar(i * 60, 5.5));
-
+/** The light of the lamps on the ground and in the air: their stone is in VillageFair.tsx. */
 function PlazaLights({ night }: { night: number }) {
   const strength = THREE.MathUtils.smoothstep(night, .2, .82);
-  const { stone, glass } = useMemo(() => {
-    const stoneParts = PLAZA_LIGHTS.flatMap(({ x, z, ry }) => [
-      { geometry: new THREE.CylinderGeometry(.22, .29, .13, 6).rotateY(ry).translate(x, .065, z), color: '#8b968f' },
-      { geometry: new THREE.CylinderGeometry(.11, .15, .25, 6).rotateY(ry).translate(x, .25, z), color: '#657a74' },
-      { geometry: new THREE.CylinderGeometry(.14, .23, .13, 6).rotateY(ry).translate(x, .67, z), color: '#73827f' },
-    ]);
-    const glassParts = PLAZA_LIGHTS.map(({ x, z, ry }) => ({
-      geometry: new THREE.CylinderGeometry(.175, .15, .24, 6).rotateY(ry).translate(x, .49, z),
-      color: '#d4aa69',
-    }));
-    return { stone: combinedPaint(stoneParts), glass: combinedPaint(glassParts) };
-  }, []);
-  useEffect(() => () => { stone.dispose(); glass.dispose(); }, [stone, glass]);
   return (
     <group name="Plaza path lights">
-      <mesh geometry={stone} material={botanicalMaterial} receiveShadow raycast={() => {}} />
-      <mesh geometry={glass} raycast={() => {}}>
-        <meshStandardMaterial vertexColors roughness={.65} emissive="#ffc47c" emissiveIntensity={strength * 1.8} />
-      </mesh>
       {strength > 0 && PLAZA_LIGHTS.map(({ x, z }, i) => (
         <group key={i}>
           <LanternPool at={[x, .095, z]} night={night} width={2.65} strength={1.7} />
@@ -354,7 +339,7 @@ export function DioramaLand({ works, themes, hour, weather, plots, paved, season
   useEffect(() => () => paint.dispose(), [paint]);
   const ground = useMemo(() => landMaterial(paint, surface === 'yuki'), [paint, surface]);
   useEffect(() => () => ground.dispose(), [ground]);
-  const paths = useMemo(() => makeDioramaPaths(plots, paved, seed),[seed,paved,plots]);
+  const paths = useMemo(() => makeDioramaPaths(plots, paved, seed, surface === 'yuki', lite),[seed,paved,plots,surface,lite]);
   useEffect(() => () => land.dispose(), [land]);
   useEffect(() => () => paths.dispose(), [paths]);
   return (

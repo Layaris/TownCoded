@@ -29,3 +29,9 @@ the summit is 2.5 wide. The players jump on these measures: `apps/web/test/sculp
 The things of the games (`play.mjs`) are read the same way. The hill follows `hillRise()` of `isleShapes.ts` (0.72 high, flat to 0.62 of its radius): the
 spirits are lifted by that curve, so its ground may not be higher or lower. The fuse of the bomb ends at (0.17, 0.63), where the game draws the sparks. A
 thing to hide as and a false one are the same model: never tell them apart by drawing.
+
+## The square
+
+`square.mjs` (files in `piazza/`) is read by `three/poured.ts`: every piece placed in the square ends in one of three meshes. The name of a material is the
+dye it takes (`dye-a`, `dye-b`, `dye-c`: the lights voted for the fair; `accent`: the colour of the island; `spark`: the same, paler), so what is dyed is
+painted white here. Spirits sit at 0.484 on the bench (`places.ts`): keep it.
