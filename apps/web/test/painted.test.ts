@@ -72,4 +72,21 @@ describe('painted models', () => {
     expect(after.min.distanceTo(before.min)).toBeCloseTo(0, 5);
     expect(after.max.distanceTo(before.max)).toBeCloseTo(0, 5);
   });
+
+  it('carries the grain of the materials, and gives moved pictures real sizes', () => {
+    const scene = new THREE.Group();
+    const wood = box('#ffffff', 0), view = box('#ffffff', 0, { name: 'day' });
+    for (const mesh of [wood, view]) {
+      const at = mesh.geometry.attributes.position!;
+      mesh.geometry.setAttribute('_grain', new THREE.BufferAttribute(new Int16Array(at.count * 4).fill(7), 4));
+      // As in the compressed files: whole steps, and the size on the node.
+      mesh.geometry.setAttribute('position', new THREE.BufferAttribute(Int16Array.from(at.array, (v) => v * 32767), 3, true));
+      mesh.scale.setScalar(4);
+    }
+    scene.add(wood, view);
+    const [a, b] = meshes(painted(scene, { key: 'g', layer: ({ name }) => (name === 'day' ? null : 'paint') }));
+    expect(a!.material).toBe(paintMaterial(THREE.FrontSide, true));
+    expect(a!.geometry.attributes.grain!.getX(5)).toBe(7);
+    expect(new THREE.Box3().setFromObject(b!).max.x).toBeCloseTo(2, 2);
+  });
 });

@@ -7,9 +7,11 @@ import type { Interior } from '../api';
 import { nextCall, petVoice } from '../petVoice';
 import { useTheme } from '../theme';
 import { Aquarium } from './Aquarium';
+import { boardGeometry, type Matter } from './boards';
 import { Character } from './Character';
 import { ClanCourtyardModel } from './ClanCourtyardModel';
 import { ExtensionRoom } from './ExtensionRoom';
+import { enableMeshopt } from './gltf';
 import { GraphicAsset } from './GraphicAsset';
 import { graphicAsset } from './graphics';
 import { BACK, DOOR, FRONT, FURNITURE, HALL, SCALE, SLOPE, WALL, clearRooms, climbed, floorAt, hold, isOut, landing, roomAt, stepAt, type HomePlan, type PlanFloor, type PlanRoom, type Rect } from './homePlan';
@@ -17,10 +19,11 @@ import { homeOf } from './indoors';
 import { heldPose, strike } from './together';
 import { interiorScale } from './InteriorStage';
 import { decorParts, petParts } from './models';
+import { paintMaterial } from './painted';
 import { RoomSky } from './RoomSky';
 import { useReducedMotion } from './useReducedMotion';
 import { Vox } from './Vox';
-import { glowMaterial, voxGeometry, type Part } from './voxel';
+import { glowMaterial, type Part } from './voxel';
 import { RADIUS, advance, startSlide, turn, type Body, type Steering } from './walkGround';
 import { hearing, useWalkers, walkers } from './walkers';
 import { Washitsu } from './Washitsu';
@@ -116,7 +119,7 @@ function Room({ r, data, night }: { r: PlanRoom; data: Interior; night: boolean 
   return (
     <>
       <group position={[r.x, r.id ? -0.035 * SCALE : 0, r.z]} scale={SCALE}>
-        {r.id ? <ExtensionRoom id={r.id} motion={!calm} /> : <Washitsu cols={r.cols} color="#d9a066" hasFish={fish.length > 0} night={night} />}
+        {r.id ? <ExtensionRoom id={r.id} motion={!calm} night={night} /> : <Washitsu cols={r.cols} color="#d9a066" hasFish={fish.length > 0} night={night} />}
         {fish.length > 0 && <Aquarium fish={fish} x={r.id ? -0.48 : -r.width / SCALE / 2 + 0.83} builtIn={!!r.id} pick={() => {}} />}
         {!r.id && r.slots > 0 && data.studio?.trophy && (
           <group position={[r.width / SCALE / 2 - 0.47, 0.04, 1.28]} scale={0.56}>
@@ -152,9 +155,18 @@ const spoken = new THREE.Vector3();
 // ---------------------------------------------------------------------------
 // What joins the rooms: corridor, stairs, sliding doors, the way out
 
-const wood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.87 });
-const TIMBER = '#6b3f2a', PLASTER = '#e5d6b6', RAIL = '#8a5c3e', PAPER = '#f7eed9';
-const PLANKS = ['#b98a5e', '#b2835a', '#c09468', '#ad7d54'];
+const wood = paintMaterial(THREE.FrontSide, true);
+const TIMBER = '#6b422e', PLASTER = '#e3d3b0', RAIL = '#87553b', PAPER = '#fbf3e0', PANEL = '#c5925f';
+const PLANKS = ['#c48f5c', '#bd8856', '#ca9865', '#b88350'];
+const SLATE = ['#8f928a', '#a9aba0'], RUG = ['#a94a3a', '#c9694f'], NOREN = '#3f5f8a', TILES = ['#41586b', '#38505f', '#4a6377'];
+const matterOf = (color: string): Matter => (color === PAPER ? 'washi' : color === PLASTER ? 'plaster' : SLATE.includes(color) ? 'stone' : TILES.includes(color) ? 'glaze' : color === NOREN || RUG.includes(color) ? 'cloth' : 'wood');
+const built = new Map<string, THREE.BufferGeometry>();
+/** Kept for the next visit, like the voxel models. */
+function boards(key: string, build: () => readonly Part[]): THREE.BufferGeometry {
+  let geometry = built.get(key);
+  if (!geometry) built.set(key, geometry = boardGeometry(build(), matterOf, SCALE));
+  return geometry;
+}
 const LEAF = 3.1;
 /** How deep the stairs going down are drawn. */
 const PIT = 4.3;
@@ -179,16 +191,25 @@ function hall(f: PlanFloor, porch: number | null): Part[] {
     // Upstairs: the roof of the floor below, and nothing hanging under the corridor.
     for (let i = 0; i < 5; i++)
       for (let x = f.x0 - 0.4, n = i; x < f.x1 + 0.4; x += 0.75, n++)
-        parts.push([x, -0.5 - i * 0.24, z0 + HALL + 0.1 + i * 0.44, 0.72, 0.2, 0.52, ['#41586b', '#38505f', '#4a6377'][n % 3]!]);
+        parts.push([x, -0.5 - i * 0.24, z0 + HALL + 0.1 + i * 0.44, 0.72, 0.2, 0.52, TILES[n % 3]!]);
   return parts;
 }
 
+/** A wall like those of the rooms: plaster over boards, a rail between the two and one up high. */
 const plastered = ({ x0, z0, x1, z1 }: Rect): Part[] => [
   [x0, -0.1, z0, x1 - x0, WALL + 0.1, z1 - z0, PLASTER],
-  [x0 - 0.03, 0, z0 - 0.03, x1 - x0 + 0.06, 0.72, z1 - z0 + 0.06, '#b8946c'],
+  ...boarded(x0 - 0.03, z0 - 0.03, x1 - x0 + 0.06, z1 - z0 + 0.06),
+  [x0 - 0.04, 0, z0 - 0.04, x1 - x0 + 0.08, 0.12, z1 - z0 + 0.08, TIMBER],
+  [x0 - 0.05, 3.54, z0 - 0.05, x1 - x0 + 0.1, 0.12, z1 - z0 + 0.1, RAIL],
   [x0 - 0.05, 0.72, z0 - 0.05, x1 - x0 + 0.1, 0.08, z1 - z0 + 0.1, RAIL],
   [x0 - 0.06, WALL - 0.12, z0 - 0.06, x1 - x0 + 0.12, 0.24, z1 - z0 + 0.12, TIMBER],
 ];
+
+/** Upright boards, side by side along a wall. */
+function boarded(x: number, z: number, w: number, d: number): Part[] {
+  const long = Math.max(w, d), n = Math.max(1, Math.round(long / 0.34)), step = long / n;
+  return Array.from({ length: n }, (_, i): Part => (w > d ? [x + i * step + 0.004, 0, z, step - 0.008, 0.72, d, PANEL] : [x, 0, z + i * step + 0.004, w, 0.72, step - 0.008, PANEL]));
+}
 
 function frame(f: PlanFloor): Part[] {
   const parts = f.built.flatMap(plastered);
@@ -227,7 +248,7 @@ function facade(f: PlanFloor, porch: number | null): Part[] {
     fill(gap[1]!, f.x1);
     parts.push([gap[0]!, LEAF, z, DOOR, WALL - LEAF, 0.16, PLASTER], [gap[0]! - 0.1, LEAF - 0.1, z - 0.06, DOOR + 0.2, 0.2, 0.26, TIMBER]);
     for (const x of gap) parts.push([x - 0.1, 0, z - 0.06, 0.2, LEAF, 0.26, TIMBER]);
-    for (let i = 0; i < 4; i++) parts.push([gap[0]! + 0.12 + i * 0.53, LEAF - 0.95, z + 0.02, 0.47, 0.86, 0.03, '#3f5f8a']);
+    for (let i = 0; i < 4; i++) parts.push([gap[0]! + 0.12 + i * 0.53, LEAF - 0.95, z + 0.02, 0.47, 0.86, 0.03, NOREN]);
   } else fill(f.x0, f.x1);
   return parts;
 }
@@ -257,11 +278,11 @@ function Shell({ plan, f, room, plain = false }: { plan: HomePlan; f: PlanFloor;
   });
   return (
     <group name="Home shell">
-      <mesh geometry={voxGeometry(`${key}:hall`, () => hall(f, porch), 1)} material={wood} receiveShadow castShadow dispose={null} />
-      <mesh geometry={voxGeometry(`${key}:frame`, () => frame(f), 1)} material={wood} receiveShadow castShadow dispose={null} />
-      <mesh ref={front} geometry={voxGeometry(`${key}:front`, () => facade(f, porch), 1)} material={wood} receiveShadow dispose={null} />
+      <mesh geometry={boards(`${key}:hall`, () => hall(f, porch))} material={wood} receiveShadow castShadow dispose={null} />
+      <mesh geometry={boards(`${key}:frame`, () => frame(f))} material={wood} receiveShadow castShadow dispose={null} />
+      <mesh ref={front} geometry={boards(`${key}:front`, () => facade(f, porch))} material={wood} receiveShadow dispose={null} />
       {[f.x0 - 0.16, f.x1].map((x, i) => (
-        <mesh key={i} ref={(m) => void (ends.current[i] = m)} geometry={voxGeometry(`${key}:end${i}`, () => plastered({ x0: x, z0: f.z + FRONT, x1: x + 0.16, z1: end + 0.18 }), 1)} material={wood} receiveShadow dispose={null} />
+        <mesh key={i} ref={(m) => void (ends.current[i] = m)} geometry={boards(`${key}:end${i}`, () => plastered({ x0: x, z0: f.z + FRONT, x1: x + 0.16, z1: end + 0.18 }))} material={wood} receiveShadow dispose={null} />
       ))}
       {porch != null && [-1, 1].map((s) => (
         <mesh key={s} position={[porch + s * 1.5, 0.41, end + 1.44]} material={glowMaterial('#ffd591', 0.92)}><boxGeometry args={[0.25, 0.62, 0.25]} /></mesh>
@@ -269,7 +290,7 @@ function Shell({ plan, f, room, plain = false }: { plan: HomePlan; f: PlanFloor;
       {f.rooms.map((r, i) => r.id && <SlidingDoor key={r.id} r={r} index={i} f={f} room={room} />)}
       {/* The models did not come: bare rooms, still a place to walk in. */}
       {plain && f.rooms.map((r) => (
-        <mesh key={r.x} geometry={voxGeometry(`plain:${r.width}`, () => [[-r.width / 2, -0.1, BACK, r.width, 0.1, FRONT - BACK, '#cbbf8e'], ...plastered({ x0: -r.width / 2, z0: BACK - 0.2, x1: r.width / 2, z1: BACK }), ...plastered({ x0: -r.width / 2 - 0.1, z0: BACK, x1: -r.width / 2 + 0.1, z1: FRONT })], 1)} material={wood} position={[r.x, 0, f.z]} receiveShadow dispose={null} />
+        <mesh key={r.x} geometry={boards(`plain:${r.width}`, () => [[-r.width / 2, -0.1, BACK, r.width, 0.1, FRONT - BACK, '#cbbf8e'], ...plastered({ x0: -r.width / 2, z0: BACK - 0.2, x1: r.width / 2, z1: BACK }), ...plastered({ x0: -r.width / 2 - 0.1, z0: BACK, x1: -r.width / 2 + 0.1, z1: FRONT })])} material={wood} position={[r.x, 0, f.z]} receiveShadow dispose={null} />
       ))}
     </group>
   );
@@ -282,7 +303,7 @@ function SlidingDoor({ r, index, f, room }: { r: PlanRoom; index: number; f: Pla
   const state = useRef({ open: 0, up: 1 });
   const calm = useReducedMotion();
   const w = r.width - 0.3, leaf = w / 4, z = f.z + FRONT;
-  const paper = voxGeometry(`shoji:${leaf.toFixed(2)}`, () => [...shoji(-leaf / 2, 0.02, -0.03, leaf, LEAF - 0.02, 3, 6), [-leaf / 2 + 0.05, 0.05, -0.02, leaf - 0.1, 0.5, 0.05, '#c39a6b']], 1);
+  const paper = boards(`shoji:${leaf.toFixed(2)}`, () => [...shoji(-leaf / 2, 0.02, -0.03, leaf, LEAF - 0.02, 3, 6), [-leaf / 2 + 0.05, 0.05, -0.02, leaf - 0.1, 0.5, 0.05, PANEL]]);
   useFrame(({ camera }, dt) => {
     const s = state.current;
     let near = room.current === index;
@@ -299,7 +320,7 @@ function SlidingDoor({ r, index, f, room }: { r: PlanRoom; index: number; f: Pla
   });
   return (
     <group ref={group} name="Sliding door">
-      <mesh geometry={voxGeometry(`ranma:${w.toFixed(2)}`, () => [[-w / 2, LEAF, -0.09, w, 0.16, 0.18, TIMBER], ...shoji(-w / 2, LEAF + 0.16, -0.03, w, WALL - LEAF - 0.16, 16, 2), [-w / 2, WALL - 0.1, -0.1, w, 0.22, 0.2, TIMBER]], 1)} material={wood} position={[r.x, 0, z]} castShadow receiveShadow dispose={null} />
+      <mesh geometry={boards(`ranma:${w.toFixed(2)}`, () => [[-w / 2, LEAF, -0.09, w, 0.16, 0.18, TIMBER], ...shoji(-w / 2, LEAF + 0.16, -0.03, w, WALL - LEAF - 0.16, 16, 2), [-w / 2, WALL - 0.1, -0.1, w, 0.22, 0.2, TIMBER]])} material={wood} position={[r.x, 0, z]} castShadow receiveShadow dispose={null} />
       {[-1.5, 1.5].map((n) => <mesh key={n} geometry={paper} material={wood} position={[r.x + n * leaf, 0, z + 0.05]} castShadow receiveShadow dispose={null} />)}
       {[0, 1].map((i) => <mesh key={i} ref={(m) => void (leaves.current[i] = m)} geometry={paper} material={wood} position={[r.x + (i ? 0.5 : -0.5) * leaf, 0, z - 0.04]} castShadow receiveShadow dispose={null} />)}
     </group>
@@ -473,5 +494,5 @@ function HomeRig({ handle, plan, body, steering, floor, still, onOut, onNear, on
 
 /** The models of every floor, asked for at the door: the stairs do not have to wait for them. */
 export const preload = (data: Interior) => {
-  for (const r of data.rooms ?? []) useLoader.preload(GLTFLoader, graphicAsset(`interni/${r.id}`)!);
+  for (const r of data.rooms ?? []) useLoader.preload(GLTFLoader, graphicAsset(`interni/${r.id}`)!, enableMeshopt);
 };

@@ -5,14 +5,14 @@ import { paintParts } from './painted';
  * What a spirit wears to walk on the island: winged shoes, feathers, the fan of the tengu, the paper umbrella, the flying cloud.
  * Drawn in code, each one a single mesh with the shared paint. Sizes in tiles.
  */
-type Part = Parameters<typeof paintParts>[0][number];
-type V3 = [number, number, number];
+export type Part = Parameters<typeof paintParts>[0][number];
+export type V3 = [number, number, number];
 const { lerp, clamp, smoothstep } = THREE.MathUtils;
 const TAU = Math.PI * 2;
 const c1 = new THREE.Color();
 
 /** A surface of rows and columns: `at(u, v)` gives the place, `color(u, v)` its colour. */
-function sheet(steps: number | readonly number[], cols: number, at: (u: number, v: number, row: number) => V3, color?: (u: number, v: number) => THREE.Color, flip = false) {
+export function sheet(steps: number | readonly number[], cols: number, at: (u: number, v: number, row: number) => V3, color?: (u: number, v: number) => THREE.Color, flip = false) {
   const position: number[] = [], paint: number[] = [], index: number[] = [];
   const us = typeof steps === 'number' ? Array.from({ length: steps + 1 }, (_, i) => i / steps) : steps, rows = us.length - 1;
   for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) {
@@ -54,7 +54,7 @@ export function cord(points: V3[], width: number | ((t: number) => number), n = 
 }
 
 /** Two strands twisted together in a ring: straw rope. */
-function rope(points: V3[], width: number, twists: number, n: number, sides: number) {
+export function rope(points: V3[], width: number, twists: number, n: number, sides: number) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), true);
   const { normals, binormals } = curve.computeFrenetFrames(n, true);
   return [0, 1].map((k) => {
@@ -68,10 +68,10 @@ function rope(points: V3[], width: number, twists: number, n: number, sides: num
   });
 }
 
-const ball = (at: V3, r: number, squash: V3 = [1, 1, 1], detail = 12) => new THREE.SphereGeometry(r, detail, Math.ceil(detail * 0.7)).scale(...squash).translate(...at);
+export const ball = (at: V3, r: number, squash: V3 = [1, 1, 1], detail = 12) => new THREE.SphereGeometry(r, detail, Math.ceil(detail * 0.7)).scale(...squash).translate(...at);
 
 /** A real feather: a curved vane with barbs that part here and there, thicker by its shaft. `ink` gives the colour along (0 quill, 1 tip). */
-function feather(long: number, wide: number, bend: number, ink: (t: number, across: number) => THREE.Color, seed = 0, rows = 30, cols = 6) {
+export function feather(long: number, wide: number, bend: number, ink: (t: number, across: number) => THREE.Color, seed = 0, rows = 30, cols = 6) {
   const parted = rows > 20 ? 1 : 0;
   const width = (t: number, left: boolean) => wide * (left ? 0.62 : 1) * Math.pow(Math.sin(Math.PI * Math.min(1, Math.pow(t, 0.62) * 0.985 + 0.012)), 0.62);
   // Where the barbs part, the edge goes in.
@@ -85,13 +85,13 @@ function feather(long: number, wide: number, bend: number, ink: (t: number, acro
   };
   return [1, -1].map((face) => sheet(rows, cols, (u, v) => place(u, v * 2 - 1, face), (u, v) => ink(u, v * 2 - 1), face > 0));
 }
-const quill = (long: number, bend: number, from = -0.16, thick = 0.0105): THREE.BufferGeometry =>
+export const quill = (long: number, bend: number, from = -0.16, thick = 0.0105): THREE.BufferGeometry =>
   cord([0, 0.25, 0.5, 0.75, 1].map((k): V3 => {
     const t = from + (0.96 - from) * k, s = Math.max(t, 0);
     return [bend * s * s * long, t * long, 0.07 * long * Math.sin(Math.max(0, t) * Math.PI) + 0.004];
   }), (t) => thick * (1 - t * 0.75), 14, 6);
 
-const blend = (stops: [number, string][]) => {
+export const blend = (stops: [number, string][]) => {
   const list = stops.map(([t, c]) => [t, new THREE.Color(c)] as const);
   return (t: number, out = new THREE.Color()) => {
     let i = 1;

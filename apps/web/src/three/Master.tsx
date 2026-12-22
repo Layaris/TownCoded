@@ -4,9 +4,9 @@ import { DEFAULT_LOOK, DOJO, isMaster, type AgentView } from '@towncoded/shared'
 import { useLang } from '../i18n';
 import { Character } from './Character';
 import { fightOf, useFights } from './fights';
-import { isleMaterial } from './isleShapes';
 import { mapMarks } from './mapMarks';
 import { dojoModel } from './masterShapes';
+import { paintMaterial } from './painted';
 import { useWalkers } from './walkers';
 
 /** The tengu is drawn by the same code as every spirit, so he has all the moves: only his face and wings are his own. */
@@ -34,7 +34,7 @@ export function Master({ now, walking, contactShadow }: { now: number; walking: 
   }, [away]);
   return (
     <>
-      <mesh name="Dojo" position={[DOJO.x, 0, DOJO.z]} rotation-y={DOJO.ry} geometry={dojoModel()} material={isleMaterial()} castShadow receiveShadow dispose={null} raycast={() => null} />
+      <mesh name="Dojo" position={[DOJO.x, 0, DOJO.z]} rotation-y={DOJO.ry} geometry={dojoModel()} material={paintMaterial()} castShadow receiveShadow dispose={null} raycast={() => null} />
       {!away && <Character agent={resident} target={HOME} lookAt={CENTRE} color="#e2402f" now={now} contactShadow={contactShadow} compactLabel labelOnHover={!walking} />}
       {busy.map((handle) => <Fighting key={handle} handle={handle} name={name} aura={fightOf(handle)?.f.who[1].aura ?? null} now={now} contactShadow={contactShadow} />)}
     </>

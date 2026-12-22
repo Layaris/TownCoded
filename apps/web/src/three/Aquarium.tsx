@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { useFrame, useLoader } from '@react-three/fiber';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { Mesh, MeshBasicMaterial, Object3D, ShaderMaterial, type Group, type InstancedMesh } from 'three';
+import { useFrame } from '@react-three/fiber';
+import { MeshBasicMaterial, Object3D, ShaderMaterial, type Group, type InstancedMesh } from 'three';
 import { AquariumFishModel } from './AquariumFishModel';
 import { GraphicAsset } from './GraphicAsset';
+import { HomeModel } from './HomeModel';
 import { detailedGraphics, graphicAsset } from './graphics';
 import { useReducedMotion } from './useReducedMotion';
 import { FISH } from '@towncoded/shared';
@@ -78,18 +78,6 @@ function Swimmer({ id, slot, pick, wide, still }: { id: string; slot: number; pi
 }
 
 const caseUrl = graphicAsset('interni/aquarium')!;
-
-function Cabinet() {
-  const { scene } = useLoader(GLTFLoader, caseUrl);
-  const cabinet = useMemo(() => {
-    const copy = scene.clone(true);
-    copy.traverse((part) => {
-      if (part instanceof Mesh) part.receiveShadow = true;
-    });
-    return copy;
-  }, [scene]);
-  return <primitive name="lacquer-aquarium" object={cabinet} dispose={null} />;
-}
 
 const surfaceVertex = `
   varying vec2 water;
@@ -191,7 +179,7 @@ export function Aquarium({ fish, pick, x, builtIn = false }: { fish: AquariumFis
     <group position={[x, builtIn ? .55 : 1.08, -1.14]}>
       {detailedGraphics ? (
         <>
-          {!builtIn && <GraphicAsset fallback={<ClassicCase />}><Cabinet /></GraphicAsset>}
+          {!builtIn && <GraphicAsset fallback={<ClassicCase />}><HomeModel url={caseUrl} name="lacquer-aquarium" /></GraphicAsset>}
           <Water wide={builtIn} still={still} />
         </>
       ) : !builtIn && <ClassicCase />}
