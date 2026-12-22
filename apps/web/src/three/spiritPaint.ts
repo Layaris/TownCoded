@@ -22,6 +22,10 @@ export interface FaceState {
   mood: { value: THREE.Vector4 };
   /** Redness of the cheeks, shade of the hair on the forehead, how long the lashes are. */
   flush: { value: THREE.Vector3 };
+  /** The change of a full energy (changed.ts): colour of the light in the hair and how far it is, and the time. */
+  blaze: { value: THREE.Vector4 };
+  /** Seconds, and how much the hair rises (none under a hat). */
+  time: { value: THREE.Vector2 };
 }
 export const faceState = (iris: string, brow: string, skin: string): FaceState => ({
   iris: { value: new THREE.Color(iris) },
@@ -31,16 +35,27 @@ export const faceState = (iris: string, brow: string, skin: string): FaceState =
   lids: { value: new THREE.Vector3() },
   mood: { value: new THREE.Vector4(0.35, 0, 0, 0) },
   flush: { value: new THREE.Vector3(1, 1, 1) },
+  blaze: { value: new THREE.Vector4(1, 1, 1, 0) },
+  time: { value: new THREE.Vector2(0, 1) },
 });
 
 const VERTEX_HEAD = /* glsl */ `
 attribute vec4 paint; attribute vec4 mark; attribute vec4 flow;
 varying vec4 vPaint; varying vec4 vMark; varying vec4 vFlow; varying vec3 vRest; varying vec3 vStrand; varying float vFront;
+uniform vec4 uBlaze; uniform vec2 uTime;
+`;
+/** Hair that stands up, the more the further it is from the head, and trembles like a flame. */
+const RISE = /* glsl */ `
+if (uBlaze.w > .001 && mark.x > .5 && mark.x < 1.5 && position.y > 1.6) {
+  vec3 c_ = position - vec3(0.0, 1.80, -.04);
+  float far_ = smoothstep(.40, .66, length(c_));
+  transformed += uBlaze.w * uTime.y * far_ * (vec3(0.0, .30, 0.0) + normalize(c_) * vec3(.05, .16, .05) + vec3(sin(uTime.x * 17.0 + position.y * 9.0), .5 + .5 * sin(uTime.x * 23.0 + position.x * 14.0), cos(uTime.x * 15.0 + position.y * 8.0)) * .022);
+}
 `;
 
 const FRAGMENT_HEAD = /* glsl */ `
 varying vec4 vPaint; varying vec4 vMark; varying vec4 vFlow; varying vec3 vRest; varying vec3 vStrand; varying float vFront;
-uniform vec3 uIris; uniform vec3 uBrow; uniform vec3 uSkin; uniform vec2 uGaze; uniform vec3 uLids; uniform vec4 uMood; uniform vec3 uFlush;
+uniform vec3 uIris; uniform vec3 uBrow; uniform vec3 uSkin; uniform vec2 uGaze; uniform vec3 uLids; uniform vec4 uMood; uniform vec3 uFlush; uniform vec4 uBlaze; uniform vec2 uTime;
 float wet; // how much of this point is eye
 
 // From where the face is seen: right and up, whatever way the head is turned.
@@ -322,6 +337,14 @@ const GLOW = /* glsl */ `
     // Light goes a little way into the skin: it never turns grey in the shade.
     totalEmissiveRadiance += base_ * vec3(1.0, .70, .60) * (.42 + .24 * rim * sky) * (1.0 - wet) * shade;
     totalEmissiveRadiance += base_ * wet * .30;
+    // Changed: the eyes are lit.
+    totalEmissiveRadiance += uBlaze.rgb * wet * uBlaze.w * .55;
+  } else if (kind > .5 && kind < 1.5 && (vRest.y > 1.62 || vRest.z < .08 || abs(vRest.x) > .33)) {
+    // (Not the beard.)
+    // Light climbs in the hair, white at the tips.
+    float high_ = smoothstep(1.7, 2.45, vRest.y), run_ = .75 + .25 * sin(vRest.y * 16.0 - uTime.x * 14.0);
+    diffuseColor.rgb = mix(diffuseColor.rgb, uBlaze.rgb * (.55 + .45 * shade), uBlaze.w * .8);
+    totalEmissiveRadiance += mix(uBlaze.rgb, vec3(1.0), high_ * .45) * uBlaze.w * run_ * (.42 + .4 * high_ + .5 * rim);
   }
 }
 `;
@@ -360,9 +383,9 @@ if (kind > .5 && kind < 1.5) {
 export function spiritMaterial(face: FaceState, side: THREE.Side = THREE.FrontSide) {
   const material = new THREE.MeshStandardMaterial({ side, roughness: 1, metalness: 0 });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uIris: face.iris, uBrow: face.brow, uSkin: face.skin, uGaze: face.gaze, uLids: face.lids, uMood: face.mood, uFlush: face.flush });
+    Object.assign(shader.uniforms, { uIris: face.iris, uBrow: face.brow, uSkin: face.skin, uGaze: face.gaze, uLids: face.lids, uMood: face.mood, uFlush: face.flush, uBlaze: face.blaze, uTime: face.time });
     shader.vertexShader = VERTEX_HEAD + shader.vertexShader
-      .replace('#include <begin_vertex>', 'vPaint = paint; vMark = mark; vFlow = flow; vRest = position; vFront = normal.z;\n#include <begin_vertex>')
+      .replace('#include <begin_vertex>', 'vPaint = paint; vMark = mark; vFlow = flow; vRest = position; vFront = normal.z;\n#include <begin_vertex>\n' + RISE)
       .replace('#include <defaultnormal_vertex>', `
         vStrand = flow.xyz;
         #ifdef USE_SKINNING

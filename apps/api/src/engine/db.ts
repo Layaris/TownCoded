@@ -1162,6 +1162,13 @@ export const MIGRATIONS: string[][] = [
   ],
   // 76: the unread notices are counted at every page opened: without this, all those of two months were read each time.
   [`CREATE INDEX notices_unread ON notices(owner_id) WHERE read = 0`],
+  // 77: small things of one human, a line of JSON for each subject, always read by its key (`extra()` in core.ts); and the
+  // boards of the week of the games that keep only a best score. `dye`: the colour given to the clothes of a spirit.
+  [
+    `ALTER TABLE agents ADD COLUMN dye TEXT`,
+    `CREATE TABLE extras (owner_id INTEGER NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (owner_id, kind)) WITHOUT ROWID`,
+    `CREATE TABLE bests (game TEXT NOT NULL, week INTEGER NOT NULL, agent_id INTEGER NOT NULL, score INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (game, week, agent_id)) WITHOUT ROWID`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

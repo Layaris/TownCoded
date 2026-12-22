@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { ACTIONS, CHAT_PACE, RULES, isDig, practiceLevel, readAbyss, readHome, readPick, readStep, type FightGain, type FightKiNews, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
+import { ACTIONS, CHAT_PACE, RULES, isDig, classOf, readAbyss, rivalOf, readHome, readPick, readStep, type FightGain, type FightKiNews, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import type { Env } from './env.js';
 import { FightHall } from './fights.js';
@@ -1304,11 +1304,14 @@ export class World extends DurableObject<Env> {
           return ok(r);
         }
         if (b.step === 'practice') {
-          const level = practiceLevel(b.level);
-          if (!level) throw new GameError(400, 'bad_level', 'level must be easy, medium, hard or legend.');
+          const level = rivalOf(b.level);
+          if (!level) throw new GameError(400, 'bad_level', 'level must be easy, medium, hard, legend or the class of a master.');
+          const cls = classOf(level);
+          if (cls && !e.mastersOpen(me.ownerId)) throw new GameError(409, 'masters_shut', 'Beat the tengu once, at any level: then the five masters come.');
           if (this.ground.playing(me.ownerId) || this.abyss.inside(me.ownerId)) throw new GameError(409, 'fight_busy', 'Finish your game first.');
           // Decided now, not at the end: what the page said before the first blow holds past midnight too.
-          const free = !!e.practiceView(me.ownerId).today;
+          const seen = e.practiceView(me.ownerId);
+          const free = cls ? seen.beaten.includes(cls) : !!seen.today;
           this.fights.practice(me, level, this.together.spotOf(me.ownerId), free);
           this.runFights();
           return ok({ level, free }, 201);
@@ -1320,7 +1323,8 @@ export class World extends DurableObject<Env> {
           return ok({ ok: true }, 201);
         }
         if (b.step === 'style') return ok({ mine: e.wearStyle(me.ownerId, b.style) });
-        throw new GameError(400, 'bad_step', 'step must be view, ask, yes, no, purse, bet, practice or style.');
+        if (b.step === 'move') return ok({ mine: e.wearMove(me.ownerId, b.move ?? null) });
+        throw new GameError(400, 'bad_step', 'step must be view, ask, yes, no, purse, bet, practice, style or move.');
       }
       // The upside-down pagoda: the card at the gate and what the seals buy. The descent itself goes through the walking socket.
       case 'abyss': {

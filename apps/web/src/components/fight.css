@@ -185,3 +185,27 @@
 
 /* A joypad: its own names in the help, no buttons for the thumbs. */
 html:not([data-pad]) .fight-pad, html[data-pad] :is(.fight-mouse,.fight-touch), html[data-pad] .walk-hud .fight-button { display:none; }
+
+.walk-hud .master-five { display:grid; gap:7px; margin:10px 0; padding:0; list-style:none; }
+.walk-hud .master-five button { display:grid; grid-template-columns:1fr auto; gap:2px 12px; align-items:center; width:100%; padding:9px 13px; text-align:left; line-height:1.3; border-radius:14px; box-shadow:none; }
+.walk-hud .master-five button:not(:disabled):hover { background:#ffdb93; color:#173541; }
+.walk-hud .master-five button:disabled { opacity:.55; }
+.master-five span { display:flex; align-items:baseline; gap:7px; width:auto; }
+.master-five b { font-size:15.5px; }
+.master-five span + small { grid-column:1; font-weight:500; opacity:.9; }
+.master-five em { grid-column:2; grid-row:1 / 3; font-style:normal; font-weight:800; white-space:nowrap; }
+
+.move-maker { margin-top:6px; }
+.walk-hud .move-row { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 10px; padding:0; list-style:none; }
+.walk-hud .move-row button { display:grid; justify-items:center; align-content:center; gap:2px; min-width:70px; min-height:44px; padding:7px 10px; font-size:12.5px; line-height:1.2; border-radius:12px; box-shadow:none; }
+.walk-hud .move-row button[aria-pressed=true] { background:#ffdb93; color:#173541; }
+.walk-hud .move-row button:disabled { opacity:.5; }
+.walk-hud .move-row small { font-size:10px; }
+.walk-hud .move-colors { gap:5px; }
+.walk-hud .move-colors li { flex:1 1 34px; max-width:46px; }
+.walk-hud .move-colors button { min-width:0; width:100%; padding:6px 0; }
+.move-colors i { width:22px; height:22px; border-radius:50%; background:radial-gradient(circle at 38% 34%,var(--c1),var(--c2) 48%,var(--c3)); box-shadow:0 0 9px var(--c2); }
+.move-stage { position:relative; display:flex; align-items:center; justify-content:center; height:92px; overflow:hidden; border-radius:14px; background:radial-gradient(circle at 50% 120%,#24385a,#0b1526 70%); }
+.move-stage svg { position:absolute; inset:0; width:100%; height:100%; }
+.move-stage b { position:relative; font:400 22px/1.2 var(--shout); color:#fff; text-shadow:0 0 10px var(--c2),0 1px 3px #000; }
+.move-maker .row { gap:8px; margin-top:4px; }

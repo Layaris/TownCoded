@@ -1,5 +1,5 @@
 import { gripAfter, rebound, rocksOf, skidOf, type FightMove, type FighterInfo, type Shot } from './combat.js';
-import { CLASS_SKILLS, bodyOf, type SkillId } from './classes.js';
+import { CLASS_SKILLS, bodyOf, classOf, type FightClass, type SkillId } from './classes.js';
 import { other, type Fight, type FightEvent, type Side } from './fight.js';
 import { landOf, polar } from './ground.js';
 import { RULES } from './rules.js';
@@ -16,6 +16,12 @@ export const PRACTICE_LEVELS = ['easy', 'medium', 'hard', 'legend'] as const;
 export type PracticeLevel = (typeof PRACTICE_LEVELS)[number];
 export const practiceLevel = (id: unknown): PracticeLevel | null => PRACTICE_LEVELS.find((l) => l === id) ?? null;
 
+/** The five masters in the order they are shown, from the calmest to the quickest. Each one fights with the class it is named after. */
+export const MASTERS = ['samurai', 'miko', 'oni', 'onmyoji', 'ninja'] as const satisfies readonly FightClass[];
+/** Who waits on the mat: a level of the tengu, or one of the five. */
+export type Rival = PracticeLevel | FightClass;
+export const rivalOf = (id: unknown): Rival | null => practiceLevel(id) ?? classOf(id);
+
 /** The mat where the master waits: between two plots, at the edge of the square. */
 export const DOJO = polar(180, 7.6);
 
@@ -30,14 +36,43 @@ const DRESS: Record<PracticeLevel, { style: FightStyle; aura: string | null }> =
   hard: { style: 'spear', aura: 'aura_azure' },
   legend: { style: 'beads', aura: 'aura_crimson' },
 };
-export const masterOf = (level: PracticeLevel, id: number): FighterInfo => ({ handle: `${MASTER}${id}`, name: 'Tengu', ...DRESS[level] });
+/** The five: weapon, special and name. Their class is no secret. */
+const FIVE: Record<FightClass, { name: string; style: FightStyle; aura: string | null }> = {
+  samurai: { name: 'Musashi', style: 'bokken', aura: 'aura_golden' },
+  miko: { name: 'Kikuri', style: 'beads', aura: 'aura_petals' },
+  oni: { name: 'Shuten', style: 'spear', aura: 'aura_crimson' },
+  onmyoji: { name: 'Seimei', style: 'fan', aura: 'aura_azure' },
+  ninja: { name: 'Kotaro', style: 'fists', aura: 'aura_abyss' },
+};
+export const fiveOf = (cls: FightClass) => FIVE[cls];
+export const masterOf = (rival: Rival, id: number): FighterInfo => {
+  const cls = classOf(rival);
+  return cls ? { handle: `${MASTER}${cls}-${id}`, cls, ...FIVE[cls] } : { handle: `${MASTER}${id}`, name: 'Tengu', ...DRESS[rival as PracticeLevel] };
+};
+/** Which of the five a master is, from the handle. Null: the tengu. */
+export const masterClass = (handle: string): FightClass | null => classOf(/^~tengu-([a-z]+)-/.exec(handle)?.[1]);
 
 const EDGE = 0.55;
 const RADIUS = 0.34;
 /** Directions he considers at each step. */
 const WAYS = Array.from({ length: 16 }, (_, i) => ({ x: Math.cos((i * Math.PI) / 8), z: Math.sin((i * Math.PI) / 8) }));
 
-type Skill = Omit<(typeof RULES.fight.practice.levels)[PracticeLevel], 'tokens' | 'xp'>;
+interface Skill {
+  react: readonly [number, number];
+  rest: readonly [number, number];
+  guard: number;
+  dodge: number;
+  punish: number;
+  care: number;
+  combo: number;
+  shoot: number;
+  pace: number;
+  gift?: number;
+}
+export const rivalSkill = (rival: Rival): Skill & { tokens: number; xp: number } => {
+  const cls = classOf(rival);
+  return cls ? RULES.fight.masters[cls] : RULES.fight.practice.levels[rival as PracticeLevel];
+};
 interface Plan {
   at: number;
   do: () => void;
@@ -94,8 +129,8 @@ export class Sparring {
   private readonly land: (x: number, z: number) => boolean;
   private readonly solids: { x: number; z: number; r: number }[];
 
-  constructor(private readonly fight: Fight, private readonly me: Side, level: PracticeLevel, now: number, private readonly random: () => number = Math.random) {
-    this.skill = RULES.fight.practice.levels[level];
+  constructor(private readonly fight: Fight, private readonly me: Side, rival: Rival, now: number, private readonly random: () => number = Math.random) {
+    this.skill = rivalSkill(rival);
     this.land = landOf(fight.island, fight.rings);
     this.solids = rocksOf(fight.island);
     this.last = now;
@@ -217,7 +252,7 @@ export class Sparring {
     const me = this.self, foe = this.foe, S = RULES.fight.skills;
     if (!me.own || now < this.giftAt) return false;
     this.giftAt = now + 260 + this.random() * 640;
-    if (!this.luck(0.25 + this.skill.punish * 0.6)) return false;
+    if (!this.luck(this.skill.gift ?? 0.25 + this.skill.punish * 0.6)) return false;
     const can = [0, 1].map((i) => now >= me.rests[i as 0 | 1] && me.ki >= S[CLASS_SKILLS[me.own!][i as 0 | 1]].ki);
     const use = (move: 'skill' | 'art', then?: () => void) => {
       this.press(move, now);

@@ -117,7 +117,7 @@ export class Fight {
     return {
       id: this.id,
       // The class goes out only when it is no longer a secret: this is sent to everybody.
-      who: two(({ handle, name, aura, style, own, shown }) => ({ handle, name, aura, style, ...(own && (shown || this.phase === 'over') ? { cls: own } : {}) })),
+      who: two(({ handle, name, aura, style, move, own, shown }) => ({ handle, name, aura, style, ...(move ? { move } : {}), ...(own && (shown || this.phase === 'over') ? { cls: own } : {}) })),
       phase: this.phase,
       round: this.round,
       left: Math.max(0, this.until - now),
@@ -307,8 +307,10 @@ export interface FightRow {
 export interface PracticeView {
   /** The challenge of today, once it is over. */
   today: { level: PracticeLevel; won: boolean } | null;
-  /** The hardest level ever won. */
+  /** The hardest level ever won: any of them brings the five masters. */
   best: PracticeLevel | null;
+  /** The five masters already beaten: their prize is taken. */
+  beaten: FightClass[];
   /** When the next one can start. */
   nextAt: number;
 }

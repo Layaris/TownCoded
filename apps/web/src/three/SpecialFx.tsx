@@ -2,19 +2,14 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RULES } from '@towncoded/shared';
-import { clock, onFight, seats } from './fights';
+import { onFight, seats } from './fights';
 import type { Special } from './fightStyles';
+import { OwnMoveFx } from './OwnMoveFx';
+import { GO, HIT, moment, type Hit } from './specialTime';
 import { TAU, beam, bladeMaterial, crescent, ease, flatRing, paint, pillarMaterial, shard, square, useOwn, type Vec } from './fightShapes';
 import { trailDragon } from './SpiritTrailDesigns';
 import { glowTexture } from './voxel';
 
-/** Seconds: energy gathers, flies, and lands with the server's blow. */
-const GO = 0.4, HIT = 0.7;
-/** From afar the flight is longer: everything here is drawn as if it always landed at `HIT`. `lands`: seconds of this one. */
-const moment = (born: number, lands: number) => {
-  const t = clock.t - born;
-  return t < GO ? t : t < lands ? GO + ((t - GO) / (lands - GO)) * (HIT - GO) : HIT + t - lands;
-};
 const pose = new THREE.Object3D();
 const quat = new THREE.Quaternion();
 const va = new THREE.Vector3();
@@ -103,7 +98,7 @@ const paperTexture = once(() => draw(96, 192, (c) => {
   for (const [x, y, w, h] of [[26, 74, 44, 7], [44, 66, 8, 60], [24, 96, 48, 6], [30, 124, 36, 7], [30, 124, 7, 34], [59, 124, 7, 34], [28, 152, 40, 7]]) c.fillRect(x!, y!, w!, h!);
 }));
 /** Broken ground. */
-const crackTexture = once(() => draw(512, 512, (c) => {
+export const crackTexture = once(() => draw(512, 512, (c) => {
   c.translate(256, 256);
   c.strokeStyle = '#fff';
   c.lineCap = 'round';
@@ -167,7 +162,7 @@ const bodyMaterial = (color: string, light: string, dark: string, fire: boolean)
   });
 const PINKS = ['#ff86b3', '#ffc2d9', '#ffeaf2', '#f55f98', '#ffa6c8'].map((c) => new THREE.Color(c));
 
-const COUNT: Record<Special['kind'], number> = { ofuda: 56, petals: 150, fireflies: 90, foxfire: 72, sun: 46, thunder: 34, rift: 56, dragon: 58, will: 34, abyss: 40 };
+const COUNT: Record<Special['kind'], number> = { ofuda: 56, petals: 150, fireflies: 90, foxfire: 72, sun: 46, thunder: 34, rift: 56, dragon: 58, will: 34, abyss: 40, ray: 40, orb: 44, wave: 26, rain: 40 };
 
 export function SpecialFx({ born, lands, from, to, style, calm }: { born: number; /** Seconds before it lands. */ lands: number; from: string; to: string; style: Special; calm: boolean }) {
   const { kind } = style;
@@ -287,6 +282,7 @@ export function SpecialFx({ born, lands, from, to, style, calm }: { born: number
       {kind === 'rift' && <Rift born={born} lands={lands} from={from} to={to} hit={hit} style={style} />}
       {kind === 'dragon' && <Head born={born} lands={lands} from={from} to={to} hit={hit} />}
       {kind === 'abyss' && <Pagoda born={born} lands={lands} to={to} hit={hit} style={style} />}
+      {(kind === 'ray' || kind === 'orb' || kind === 'wave' || kind === 'rain') && <OwnMoveFx born={born} lands={lands} from={from} to={to} hit={hit} style={style} calm={calm} />}
       {kind === 'will' && <Will born={born} lands={lands} from={from} hit={hit} style={style} calm={calm} />}
     </group>
   );
@@ -383,8 +379,6 @@ function within(a: Vec, b: Vec): Vec {
   const far = Math.hypot(b.x - a.x, b.z - a.z), { reach } = RULES.fight.special;
   return far <= reach ? b : { x: a.x + ((b.x - a.x) / far) * reach, y: Math.max(0, a.y), z: a.z + ((b.z - a.z) / far) * reach };
 }
-
-type Hit = React.MutableRefObject<Vec | null>;
 
 function Sun({ born, lands, hit, style }: { born: number; lands: number; hit: Hit; style: Special }) {
   const g = useRef<THREE.Group>(null);

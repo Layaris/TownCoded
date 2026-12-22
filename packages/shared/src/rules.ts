@@ -87,6 +87,10 @@ export const RULES = {
     /** News on the island for a course built again: once in this time. */
     newsMs: 86_400_000,
   },
+  /** The dye works: tints of the design workshop for each colour. What is missing can be another material, `swap` for one. */
+  dyes: { tints: 6, swap: 2 },
+  /** The boards of `bests` are kept for this many weeks. */
+  bestsKeepWeeks: 2,
   /**
    * Duels between two walking spirits (no gear: everyone fights with the same numbers). Times in milliseconds,
    * distances in tiles, `push` and `lift` in tiles a second. Falling off the island loses the round at once.
@@ -208,6 +212,22 @@ export const RULES = {
         legend: { tokens: 22, xp: 30, react: [170, 250], rest: [160, 480], guard: 0.84, dodge: 0.92, punish: 0.92, care: 1, combo: 3, shoot: 0.55, pace: 1 },
       },
     },
+    /**
+     * The five masters, one for each class, who come once the tengu has been beaten at any level. Each has its own way to
+     * fight (same words as above; `gift`: how often it uses the abilities of its class, 0-1) and pays its prize only the first
+     * time it is beaten, outside the cap of the games.
+     */
+    masters: {
+      samurai: { tokens: 15, xp: 25, react: [280, 420], rest: [620, 1150], guard: 0.72, dodge: 0.4, punish: 0.6, care: 0.85, combo: 2, shoot: 0.15, pace: 0.86, gift: 0.75 },
+      miko: { tokens: 15, xp: 25, react: [270, 410], rest: [700, 1250], guard: 0.6, dodge: 0.62, punish: 0.45, care: 0.95, combo: 2, shoot: 0.62, pace: 0.9, gift: 0.8 },
+      oni: { tokens: 20, xp: 30, react: [230, 340], rest: [250, 600], guard: 0.55, dodge: 0.5, punish: 0.8, care: 0.9, combo: 3, shoot: 0.12, pace: 0.96, gift: 0.85 },
+      onmyoji: { tokens: 20, xp: 30, react: [190, 290], rest: [340, 740], guard: 0.72, dodge: 0.82, punish: 0.6, care: 1, combo: 2, shoot: 0.75, pace: 0.95, gift: 0.95 },
+      ninja: { tokens: 25, xp: 40, react: [170, 270], rest: [220, 560], guard: 0.55, dodge: 0.95, punish: 0.88, care: 1, combo: 3, shoot: 0.35, pace: 1, gift: 0.95 },
+    },
+    /** The special move made by the player: fight level each shape and each colour needs. Looks and sounds only. */
+    move: { shapes: { ray: 1, orb: 2, wave: 3, rain: 4 }, colors: [1, 1, 1, 2, 2, 3, 4, 5] },
+    /** A fighter changes its look when the energy gets to `on`, and goes back below `off`. Nothing else changes. */
+    changed: { on: 100, off: 45 },
   },
   /**
    * The upside-down pagoda: six floors under the island, for one to four spirits. Blows of the players are those of `fight`.

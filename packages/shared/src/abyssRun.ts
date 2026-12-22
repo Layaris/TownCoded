@@ -877,7 +877,7 @@ export class AbyssRun {
   view(now: number): AbyssView {
     return {
       id: 0, week: this.plan.week, hard: this.hard, phase: this.phase, left: Number.isFinite(this.until) ? Math.max(0, Math.round(this.until - now)) : 0, floor: this.floor + 1,
-      who: this.heroes.map((h) => ({ handle: h.f.handle, name: h.f.name, aura: h.f.aura, style: h.f.style, cls: h.f.own ?? undefined, hp: Math.max(0, Math.round(h.f.hp)), max: h.max, ki: Math.floor(h.f.ki), state: h.state, lifts: h.lifts, charm: h.charm, ofuda: [...h.ofuda], picked: h.picked })),
+      who: this.heroes.map((h) => ({ handle: h.f.handle, name: h.f.name, aura: h.f.aura, style: h.f.style, ...(h.f.move ? { move: h.f.move } : {}), cls: h.f.own ?? undefined, hp: Math.max(0, Math.round(h.f.hp)), max: h.max, ki: Math.floor(h.f.ki), state: h.state, lifts: h.lifts, charm: h.charm, ofuda: [...h.ofuda], picked: h.picked })),
       foes: this.toCome + this.standing().length, gone: [...this.gone], fires: [...this.fires], lamp: this.lamp && { x: cent(this.lamp.x), z: cent(this.lamp.z), by: this.lamp.by },
       ...(this.phase === 'pick' ? { offer: this.offer } : {}), ms: Math.round(this.played), ...(this.end ? { end: this.end } : {}),
     };

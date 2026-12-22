@@ -1,4 +1,4 @@
-import { PRACTICE_LEVELS, RULES, fightLevel, practiceLevel, styleLevel, styleOf, type FightBoard, type FightGrowth, type FightPurse, type FightRow, type FighterInfo, type PracticeLevel, type PracticeView, type Side } from '@towncoded/shared';
+import { MASTERS, PRACTICE_LEVELS, RULES, classOf, fightLevel, moveLevel, packMove, readMoveLook, practiceLevel, styleLevel, styleOf, type FightBoard, type FightGrowth, type FightPurse, type FightRow, type FighterInfo, type FightClass, type PracticeLevel, type PracticeView, type Rival, type Side } from '@towncoded/shared';
 import { EngineStroll } from './stroll.js';
 import { GameError, type AgentRow } from './types.js';
 import { dayKey, nextDayStart, weekNumber, weekStartAfter } from './util.js';
@@ -25,7 +25,8 @@ export abstract class EngineFights extends EngineStroll {
     const a = this.mainSpirit(ownerId);
     if (!a) return null;
     const island = this.islandOfAgent(a);
-    return { ownerId, handle: a.handle, name: a.name, aura: a.aura ?? null, style: this.growthOf(ownerId).style, island, rings: this.islandRings(island) };
+    const { style, move } = this.growthOf(ownerId);
+    return { ownerId, handle: a.handle, name: a.name, aura: a.aura ?? null, style, ...(move ? { move } : {}), island, rings: this.islandRings(island) };
   }
   protected abstract islandRings(island: number): number;
   /** Plots with somebody's home: a shot of energy stops there. */
@@ -35,7 +36,16 @@ export abstract class EngineFights extends EngineStroll {
 
   growthOf(ownerId: number): FightGrowth {
     const o = this.get<{ fight_xp: number; fight_style: string | null }>(`SELECT fight_xp, fight_style FROM owners WHERE id = ?`, ownerId);
-    return { xp: o?.fight_xp ?? 0, style: styleOf(o?.fight_style) };
+    const move = this.extra<string | null>(ownerId, 'move', null);
+    return { xp: o?.fight_xp ?? 0, style: styleOf(o?.fight_style), ...(move ? { move } : {}) };
+  }
+  /** The special made by the player. Null: back to the one of the aura. */
+  wearMove(ownerId: number, raw: unknown): FightGrowth {
+    const m = raw === null ? null : readMoveLook(raw);
+    if (raw !== null && !m) throw new GameError(400, 'bad_move', 'No such special move.');
+    if (m && fightLevel(this.growthOf(ownerId).xp) < moveLevel(m)) throw new GameError(409, 'style_locked', 'Win more experience in the duels to unlock it.');
+    this.tx(() => (m ? this.setExtra(ownerId, 'move', packMove(m)) : this.run(`DELETE FROM extras WHERE owner_id = ? AND kind = 'move'`, ownerId)));
+    return this.growthOf(ownerId);
   }
   /** Wears a style already unlocked. A duel going on keeps the one it began with. */
   wearStyle(ownerId: number, id: unknown): FightGrowth {
@@ -206,6 +216,7 @@ export abstract class EngineFights extends EngineStroll {
     return {
       today: r && level && r.day === dayKey(now, this.tz) ? { level, won: !!r.won } : null,
       best: practiceLevel(r?.best),
+      beaten: this.extra<FightClass[]>(ownerId, 'masters', []),
       nextAt: nextDayStart(now, this.tz),
     };
   }
@@ -213,8 +224,11 @@ export abstract class EngineFights extends EngineStroll {
    * Keeps the practice of today and gives its prize, outside the cap of the games. Returns the tokens. Not a duel of the
    * ranking. A `free` one gives nothing and spends nothing: it only remembers the hardest level won.
    */
-  practiceDone(ownerId: number, level: PracticeLevel, won: boolean, free = false): number {
+  practiceDone(ownerId: number, level: Rival, won: boolean, free = false): number {
     const p = RULES.fight.practice;
+    const cls = classOf(level);
+    if (cls) return this.masterDone(ownerId, cls, won);
+    level = level as PracticeLevel;
     const day = dayKey(this.now(), this.tz);
     return this.tx(() => {
       const { today, best } = this.practiceView(ownerId);
@@ -226,6 +240,25 @@ export abstract class EngineFights extends EngineStroll {
       this.run(`INSERT OR REPLACE INTO practice (owner_id, day, level, won, best) VALUES (?, ?, ?, ?, ?)`, ownerId, day, level, won ? 1 : 0, top);
       const { tokens, xp } = won ? p.levels[level] : { tokens: 0, xp: p.lose };
       this.run(`UPDATE owners SET fight_xp = fight_xp + ?, tokens = tokens + ? WHERE id = ?`, xp, tokens, ownerId);
+      return tokens;
+    });
+  }
+  /** The five masters come after the tengu. */
+  mastersOpen(ownerId: number): boolean {
+    return this.practiceView(ownerId).best != null;
+  }
+  /** One of the five: the prize only the first time it is beaten. It never touches the challenge of the day. */
+  private masterDone(ownerId: number, cls: FightClass, won: boolean): number {
+    if (!won) return 0;
+    return this.tx(() => {
+      const beaten = this.extra<FightClass[]>(ownerId, 'masters', []);
+      if (beaten.includes(cls)) return 0;
+      beaten.push(cls);
+      this.setExtra(ownerId, 'masters', beaten);
+      const { tokens, xp } = RULES.fight.masters[cls];
+      this.run(`UPDATE owners SET fight_xp = fight_xp + ?, tokens = tokens + ? WHERE id = ?`, xp, tokens, ownerId);
+      const a = this.mainSpirit(ownerId);
+      if (a && beaten.length === MASTERS.length) this.event(this.islandOfAgent(a), 'masters_all', a.id, {});
       return tokens;
     });
   }

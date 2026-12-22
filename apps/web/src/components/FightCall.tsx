@@ -6,6 +6,7 @@ import { duration, useLang } from '../i18n';
 import { navigate } from '../router';
 import { play } from '../sfx';
 import { StylePicker, fightAct } from './FightStyles';
+import { MoveMaker } from './MoveMaker';
 import { PracticeLevels } from './Practice';
 import { StakePick } from './Stakes';
 import './fight.css';
@@ -145,6 +146,8 @@ export function FightPanel({ handle, onAsk, onStart, onClose }: { handle: string
       {view && <PracticeLevels handle={handle} view={view.practice} onStart={onStart} />}
       {view && <h3>{w.styles.title}</h3>}
       {view && <StylePicker handle={handle} mine={view.mine} onWear={(mine) => setView((v) => v && { ...v, mine })} />}
+      {view && <h3>{w.move.title}</h3>}
+      {view && <MoveMaker handle={handle} mine={view.mine} onWear={(mine) => setView((v) => v && { ...v, mine })} />}
       <h3>{w.week}</h3>
       {view && (view.board.length ? (
         <>

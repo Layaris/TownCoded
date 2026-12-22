@@ -23,8 +23,10 @@ export interface Soul {
   /** Where the head would like to look, from where the body looks. Null: around, as it likes. */
   look: { yaw: number; pitch: number } | null;
   still: boolean;
+  /** How far the change of a full energy is, 0 to 1. */
+  blaze: number;
 }
-export const soul = (): Soul => ({ knees: null, elbows: null, hips: { yaw: 0, roll: 0, x: 0 }, chest: { yaw: 0, pitch: 0, roll: 0 }, mood: null, stiff: false, fists: 0, moving: false, speed: 0, look: null, still: false });
+export const soul = (): Soul => ({ knees: null, elbows: null, hips: { yaw: 0, roll: 0, x: 0 }, chest: { yaw: 0, pitch: 0, roll: 0 }, mood: null, stiff: false, fists: 0, moving: false, speed: 0, look: null, still: false, blaze: 0 });
 
 type Bones = Record<BoneName, THREE.Bone>;
 const { clamp, smoothstep, damp, lerp } = THREE.MathUtils;
@@ -179,15 +181,16 @@ export class SpiritMind {
     if (!o.still) {
       const wind = clamp(forward * 0.075, -0.3, 0.55);
       const flutter = Math.sin(t * 9.5) * 0.035 * Math.min(1, forward / 4) + Math.sin(t * 1.3) * 0.014;
-      const hx = this.swayX.to(wind + clamp(-pitch, -0.7, 0.7) * 0.8 - hp * 0.5 - clamp(rising * 0.07, -0.4, 0.4) + flutter, dt);
+      const up = o.blaze;
+      const hx = this.swayX.to(up * (0.95 + Math.sin(t * 13) * 0.05) + wind + clamp(-pitch, -0.7, 0.7) * 0.8 - hp * 0.5 - clamp(rising * 0.07, -0.4, 0.4) + flutter, dt);
       const hz = this.swayZ.to(clamp(-aside * 0.06, -0.3, 0.3) - roll * 0.8 - hr * 0.8 + Math.sin(t * 1.1 + 1) * 0.012, dt);
       const twist = clamp(-this.spin * 0.07, -0.45, 0.45) - hy * 0.18;
       const tx = this.tipX.to(hx * 0.9 + flutter * 1.5, dt), tz = this.tipZ.to(hz * 0.9 + twist * 0.4, dt);
       // The back never goes through the shoulders.
       b.back1.rotation.set(Math.max(hx * 0.75, -0.05), twist, hz * 0.8);
       b.back2.rotation.set(Math.max(tx * 0.8, -0.06), twist * 0.5, tz);
-      b.tailL.rotation.set(hx * 0.95, 0, hz + clamp(-rising * 0.05, -0.1, 0.5) * -1 - twist * 0.3);
-      b.tailR.rotation.set(hx * 0.95, 0, hz + clamp(-rising * 0.05, -0.1, 0.5) - twist * 0.3);
+      b.tailL.rotation.set(hx * 0.95, 0, hz - up * 1.1 + clamp(-rising * 0.05, -0.1, 0.5) * -1 - twist * 0.3);
+      b.tailR.rotation.set(hx * 0.95, 0, hz + up * 1.1 + clamp(-rising * 0.05, -0.1, 0.5) - twist * 0.3);
       b.sideL.rotation.set(hx * 0.55, 0, Math.min(0.02, hz * 0.6));
       b.sideR.rotation.set(hx * 0.55, 0, Math.max(-0.02, hz * 0.6));
       const cx = this.cuffX.to(clamp(forward * 0.05, -0.2, 0.4) + (b.leftArm.rotation.x - b.rightArm.rotation.x) * 0.10, dt);

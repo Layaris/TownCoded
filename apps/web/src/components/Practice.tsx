@@ -1,6 +1,6 @@
 import { WalkSign } from './WalkSign';
 import { useEffect, useState } from 'react';
-import { PRACTICE_LEVELS, RULES, type FightBoard, type FightGain, type PracticeLevel, type PracticeView } from '@towncoded/shared';
+import { MASTERS, PRACTICE_LEVELS, RULES, classOf, fiveOf, type FightBoard, type FightGain, type PracticeLevel, type PracticeView, type Rival } from '@towncoded/shared';
 import { ApiError } from '../api';
 import { duration, useLang } from '../i18n';
 import { fightAct } from './FightStyles';
@@ -8,6 +8,14 @@ import './isle.css';
 import './fight.css';
 
 const P = RULES.fight.practice;
+/** How a rival is called: a level of the tengu, or one of the five masters. */
+const useRival = () => {
+  const { t } = useLang();
+  return (r: Rival) => {
+    const cls = classOf(r);
+    return cls ? `${fiveOf(cls).name}, ${t.fight.classes.names[cls]}` : t.fight.practice.levels[r as PracticeLevel];
+  };
+};
 
 /** The four levels of the tengu master: a tap starts a challenge. Above them, whether this one has a prize. */
 export function PracticeLevels({ handle, view, onStart }: { handle: string; view: PracticeView; onStart: () => void }) {
@@ -15,7 +23,7 @@ export function PracticeLevels({ handle, view, onStart }: { handle: string; view
   const w = t.fight.practice;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const start = async (level: PracticeLevel) => {
+  const start = async (level: Rival) => {
     setBusy(true);
     setError('');
     try {
@@ -45,6 +53,22 @@ export function PracticeLevels({ handle, view, onStart }: { handle: string; view
           </li>
         ))}
       </ul>
+      <h3>{w.five.title}</h3>
+      <p>{view.best ? w.five.intro : w.five.shut}</p>
+      <ul className="master-five">
+        {MASTERS.map((cls) => {
+          const { tokens, xp } = RULES.fight.masters[cls], won = view.beaten.includes(cls);
+          return (
+            <li key={cls}>
+              <button disabled={busy || !view.best} onClick={() => void start(cls)}>
+                <span><b>{fiveOf(cls).name}</b><small>{t.fight.classes.names[cls]}</small></span>
+                <small>{w.five.how[cls]}</small>
+                <em>{won ? <small>✓ {w.beaten}</small> : <><i className="isle-coin" /> {tokens} <small>+{xp} {w.xp}</small></>}</em>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
       {error && <p role="alert">{error}</p>}
     </>
   );
@@ -72,7 +96,8 @@ export function MasterPanel({ handle, onStart, onClose }: { handle: string; onSt
 export function PracticePrize({ gain }: { gain: FightGain }) {
   const { t } = useLang();
   const w = t.fight.practice;
+  const name = useRival();
   const { level, won, tokens, free } = gain.practice!;
-  if (free) return <p>{w.trained(w.levels[level])}</p>;
-  return won ? <p className="isle-got"><i className="isle-coin" /> +{tokens} {t.isle.tokens} <small>{w.levels[level]}</small></p> : <p>{w.retry}</p>;
+  if (free) return <p>{w.trained(name(level))}</p>;
+  return won ? <p className="isle-got"><i className="isle-coin" /> +{tokens} {t.isle.tokens} <small>{name(level)}</small></p> : <p>{classOf(level) ? w.five.retry : w.retry}</p>;
 }
