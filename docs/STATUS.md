@@ -16,6 +16,14 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
 - **Island column on a computer** (2026-12-22, owner's screenshot). No migration. `.side` scrolls whole (its second panel had its own scroll and squeezed the
   first one out of the page), 330px wide from 1280px on; under 420px of width the ring vote shows one theme per line (`ring-vote.css`). Checked at 1440, 1000 and
   390 px, light and dark.
+- **Courses built by the players** (2026-12-22, owner's request). **Migration 71** (next free: 72): `courses` (one per player, on the island where they
+  live) and `course_runs` (best time of each player; only the best trace is kept, for the ghost). (1) `packages/shared/src/courses.ts`: pieces, the packed text of a
+  course (kinds and places only, no words), `validRun()`, used by page and server. Numbers in `RULES.courses`. (2) `apps/api/src/engine/courses.ts`:
+  `act course` `list | get | save | finish | remove`, humans only. To publish, the builder sends a run that goes through the course; publishing again
+  starts the times over. Tokens inside the daily cap. (3) Web: `three/courses.ts` (store, building, running), `CourseFx.tsx`, `components/Courses.tsx`
+  (tab, building bar, clock, results). While coursing the platforms are a `SkyWorld` of their own (`live.course`), so `advance()` is the same as in the
+  sky course, and shoes and slides count. The others see the runner without the platforms. Tried with two test players on computer and phone layout,
+  never by real people. Tests: `percorsi.test.ts`, worker `api.test.ts`, `apps/web/test/courses.test.ts`.
 - **Pets and familiars with bones** (2026-12-22, owner's report: they hopped on the spot like statues). No migration, no new files to download.
   (1) `apps/web/src/three/petRig.ts` recognises the pieces of the 21 animals (by name, by node, or by where they are) and gives each a bone: legs, head,
   eyes, ears, tail in two parts, wings. One skinned mesh and one shared material each, so the draw calls do not change. (2) `petMotion.ts` moves them: the speed is
@@ -35,13 +43,10 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   ranking. (3) `three/Master.tsx`, `masterShapes.ts` (tengu and mat in code), `components/Practice.tsx`; the master has a handle `~tengu-…` (`isMaster()`), never a
   row in the database. Not on the trial island, which has no server. (4) Tests: `allenamento.test.ts`, worker `api.test.ts`. Levels tuned with
   simulated duels only (a player who mashes keys always beats Easy, a good one wins about one in four against Legend) and never tried by real people.
-- **Grappling hook and firework bomb** (2026-12-22, owner's request). No migration. (1) Hook: `apps/web/src/three/grapple.ts` (what can be hooked:
-  `anchorsOf()` takes every solid with a roof, the trees, the boughs of the great tree and the great torii; `reel()` is the pull, called by `advance()`),
-  `GrappleFx.tsx` (ring on the hold, ropes, claw), key X, `.walk-hook` on touch screens, Y on the controller. Numbers in `RULES.hook`. It only
-  works where `sky` is passed to `advance()`, so never in runs, duels, games and the sky course. The page of a player says only "on the rope" (`STROLL_MOVE.hook`):
-  the others guess the hold. (2) Bomb: kind `bomb` of `IsleGame` (`light()`, `burn()`), numbers in `RULES.isle.bomb`. The fuse never leaves the server: pages get
-  `heat` 0 to 3. The shell and the claw are in `isleShapes.ts`, the firework is `Bloom` in `PlaygroundFx.tsx`. Free for everybody and lives by number of
-  players are our choices. Tried with bots, never by real people. Tests: `isle.test.ts`, `apps/web/test/hook.test.ts`.
+- **Firework bomb** (2026-12-22, owner's request). No migration. Kind `bomb` of `IsleGame` (`light()`, `burn()`), numbers in `RULES.isle.bomb`. The fuse never
+  leaves the server: pages get `heat` 0 to 3. The shell is in `isleShapes.ts`, the firework is `Bloom` in `PlaygroundFx.tsx`. Lives by number of players are our
+  choice. Tried with bots, never by real people. Tests: `isle.test.ts`. The grappling hook that came with it (PR #100) was removed the same day: the
+  owner did not like it. It cost nothing, so nobody lost Ki or tokens.
 - **Fishing on foot, hidden treasure, the pet that follows, voices of the pets** (2026-12-22, owner's request, second group of "isola viva").
   **Migration 69** (next free: 70): `owners.baits`, `owners.follow_pet`, `owners.treasure_day`, table `live_catches`. (1) Fishing: `packages/shared/src/angling.ts`
   (ten fish of its own, where to stand, words `{"f":"cast|pull|in"}` on the walking socket), `apps/api/src/angling.ts` (the lines in the water, in

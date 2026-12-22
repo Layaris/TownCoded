@@ -1,0 +1,30 @@
+/* Courses of the players: the pieces in hand, and the few buttons of a run. */
+.course-top { position:absolute; z-index:2; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); display:grid; grid-template-columns:auto auto; gap:4px 12px; align-items:center; padding:6px 8px 7px 16px; color:#fff6d8; background:#102f3fee; border:1px solid #ffda99; border-radius:18px; }
+.course-top p { margin:0; font-size:14.5px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.course-top small { grid-column:1/-1; max-width:330px; font-size:12.5px; line-height:1.35; }
+.walk-hud .course-top button { width:auto; min-width:max-content; padding:6px 14px; }
+.walk-hud button:disabled { opacity:.5; cursor:default; }
+.course-bar { position:absolute; z-index:2; left:50%; bottom:max(22px,env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; gap:6px; padding:7px; background:#102f3fd9; border:1px solid #ffda9975; border-radius:20px; }
+.walk-hud .course-bar button { width:48px; height:48px; padding:0; font-size:23px; line-height:1; border-radius:14px; box-shadow:none; }
+.walk-hud .course-bar button[aria-pressed=true] { background:#ffdb93; border-color:#ffdb93; }
+.course-bar > span { position:absolute; left:50%; bottom:calc(100% + 6px); transform:translateX(-50%); width:max-content; max-width:92vw; padding:4px 12px; color:#fff6d8; background:#102f3fd9; border-radius:999px; font-size:13.5px; font-weight:750; }
+.course-hands { position:absolute; z-index:2; left:50%; bottom:calc(max(22px,env(safe-area-inset-bottom)) + 104px); transform:translateX(-50%); display:flex; gap:8px; white-space:nowrap; }
+.course-hands kbd { margin-left:8px; padding:0 7px; border:1px solid currentColor; border-radius:6px; font:750 12px/18px inherit; opacity:.8; }
+.walk-hud:not(:has(.course-bar)) .course-hands { bottom:max(28px,env(safe-area-inset-bottom)); }
+.walk-hud:has(.course-hands) .walk-hint { bottom:calc(max(28px,env(safe-area-inset-bottom)) + 62px); }
+.course-mine { justify-content:center; margin-bottom:12px; }
+.isle-panel .course-list p { margin:2px 0 0; }
+.course-list b b { font-weight:inherit; }
+@media (max-width:1180px) { .walk-hud:has(.course-top) .walk-map { display:none; } }
+/* On a phone the thumbs are at the bottom: the pieces go under the top, what they do above the right thumb. */
+@media (any-pointer:coarse), (max-width:700px) {
+  .course-hands kbd { display:none; }
+  .walk-hud .course-top { width:max-content; max-width:calc(100vw - 132px); top:calc(max(12px,env(safe-area-inset-top)) + 52px); }
+  .course-bar { bottom:auto; top:calc(max(12px,env(safe-area-inset-top)) + 160px); gap:3px; padding:5px; }
+  .walk-hud .course-bar button { width:44px; min-width:44px; height:44px; }
+  .course-bar > span { bottom:auto; top:calc(100% + 6px); }
+  .course-hands, .walk-hud:not(:has(.course-bar)) .course-hands { left:auto; right:max(14px,env(safe-area-inset-right)); bottom:calc(max(20px,env(safe-area-inset-bottom)) + 176px); transform:none; flex-direction:column; align-items:stretch; }
+  .walk-hud:has(.course-hands) .walk-hint { bottom:auto; top:calc(max(12px,env(safe-area-inset-top)) + 138px); }
+  .walk-hud .walk-time[data-course] { top:calc(max(12px,env(safe-area-inset-top)) + 54px); }
+}
+@media (max-width:480px) { .isle-panel .isle-tabs { gap:4px; } .walk-hud .isle-panel .isle-tabs button { padding-inline:6px; font-size:12.5px; } }

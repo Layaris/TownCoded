@@ -29,7 +29,7 @@ export interface Air {
  * One slice of flight: up while the jump is held, down while crouched, otherwise it sinks slowly. Over a roof it stays above
  * it. The koi can also go below the shore, but only along the waterfall.
  */
-export function fly(b: Body, wish: { x: number; z: number }, skill: Skill, gear: StrollGear, air: Air, dt: number): 'jump' | 'land' | null {
+export function fly(b: Body, wish: { x: number; z: number }, skill: Skill & { hover?: boolean }, gear: StrollGear, air: Air, dt: number): 'jump' | 'land' | null {
   const from = { x: b.x, y: b.y, z: b.z };
   const { high = 0, rise = 3 } = skill;
   const pace = RULES.stroll.speed * gear.speed;
@@ -70,7 +70,7 @@ export function fly(b: Body, wish: { x: number; z: number }, skill: Skill, gear:
   }
   // Called during a fall from the island, it picks its spirit up.
   const lost = b.y < -0.4 && !fall;
-  const want = lost ? 9 : b.lift ? rise : b.crouch ? -rise * 1.3 : b.y > 0 ? -1.3 : 0;
+  const want = lost ? 9 : b.lift ? rise : b.crouch ? -rise * 1.3 : b.y > 0 && !skill.hover ? -1.3 : 0;
   b.vy += (want - b.vy) * Math.min(1, dt * (lost ? 14 : 5));
   b.y += b.vy * dt;
   if (b.y > high) [b.y, b.vy] = [Math.max(high, from.y - rise * dt), Math.min(b.vy, 0)];

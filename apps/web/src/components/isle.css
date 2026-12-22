@@ -86,18 +86,13 @@ body:has(.isle-call) .isle-lobby { display:none; }
 .fight-call.isle-call[data-kind=night] { background:linear-gradient(150deg,#4b2c84f7,#8f2f45f7); }
 
 /* A throw: only for thumbs, a click does it with the mouse. */
-.walk-hud :is(.walk-toss,.walk-hook) { display:none; }
-.walk-hook svg { width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-.walk-hook small { display:none; font-size:10.5px; line-height:12px; font-weight:750; }
+.walk-hud .walk-toss { display:none; }
 .walk-toss svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
 .walk-toss small { display:none; font-size:10.5px; line-height:12px; font-weight:750; }
 .walk-toss i { position:absolute; inset:0; background:#ffdb9366; transform-origin:50% 100%; animation:walk-rest linear both; }
 @media (any-pointer:coarse) {
   .walk-hud .walk-toss { position:absolute; right:calc(var(--r) + 5px); bottom:calc(var(--b) + 97px); display:grid; place-content:center; justify-items:center; width:58px; height:58px; padding:0; overflow:hidden; border-radius:50%; line-height:1; touch-action:none; color:#fff6d8; background:#102f3f73; border-color:#ffda9959; box-shadow:none; }
   .walk-hud .walk-toss[data-high=true] { bottom:calc(var(--b) + 163px); }
-  .walk-hud .walk-hook { position:absolute; right:calc(var(--r) + 72px); bottom:calc(var(--b) + 137px); display:grid; place-content:center; justify-items:center; width:58px; height:58px; padding:0; border-radius:50%; line-height:1; touch-action:none; color:#173541; background:#ffdb93e0; border-color:#ffda99; box-shadow:none; }
-  .walk-hud:is(:has(.walk-door),:has(.fight-panel),:has(.company-wheel)) .walk-hook { display:none; }
-  .walk-hud[data-help] .walk-hook small { display:block; }
   .walk-hud .walk-toss:active { background:#ffdb93cc; color:#173541; }
   .walk-hud[data-help] .walk-toss small { display:block; }
 }
@@ -129,7 +124,3 @@ body:has(.walk-card) .walk-talk, .walk-hud:has(.isle-result) .walk-door { displa
 body:has(:is(.isle-lobby,.isle-bar,.isle-blind)) .walk-talk { display:none; }
 @media (max-width:760px) { body:has(:is(.isle-lobby,.isle-bar)) .walk-chat { display:none; } }
 @media (prefers-reduced-motion:reduce) { .isle-fuse i, .isle-lobby, .isle-blind b, .walk-toss i { animation:none; } }
-/* The key of the grappling hook, next to what can be hooked: only the first times, and never on touch screens. */
-.hook-key { padding:1px 8px; color:#173541; background:#ffdb93; border-radius:7px; font:800 14px/20px inherit; }
-@media not all and (any-pointer:fine) { .hook-key { display:none; } }
-html[data-pad] .hook-key { display:none; }
