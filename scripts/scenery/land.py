@@ -1,87 +1,121 @@
 """Pieces of land that float: the islet of a home and its stepping stones, the far islet, the two rings, the crystal of the ascension."""
+import trimesh
 from kit import *
 
 EARTH = [tone(c) for c in ('#b98d62', '#a27750', '#c79b6c')]
-ROCK = [tone(c) for c in ('#a4a5ab', '#8f97a6', '#b0a9a0', '#838da2')]
-DEEP, MOSS = tone('#5a6891'), tone('#86a55c')
+ROCK = [tone(c) for c in ('#b0aaa3', '#9da0a9', '#bdb2a3', '#949baa', '#a9a096')]
+DEEP, MOSS, CRACK = tone('#5a6891'), tone('#86a55c'), tone('#4c4b5c')
 GRASS, GRASS_LIGHT, GRASS_DARK = tone('#86b558'), tone('#a9cf6c'), tone('#4f8445')
 PROFILE = [(0, 1), (.08, .97), (.17, .945), (.29, .90), (.42, .80), (.56, .66), (.70, .49), (.85, .28), (1, .10)]
 
 
-def facets(m, V, T, C, material='stone', ao=.8):
-    """Every triangle flat, with its own colours at the corners."""
-    P = V[T].reshape(-1, 3)
+def boulder(rng, points=22):
+    """A box of a few worn points, wrapped in the flat faces that hold them. Gives (points, triangles), half a unit each way."""
+    k = np.arange(points) + .5
+    y = 1 - 2 * k / points
+    a = k * 2.39996 + rng.uniform(0, .9, points)
+    r = np.sqrt(1 - y * y)
+    P = np.stack([np.cos(a) * r, y, np.sin(a) * r], 1)
+    P *= mix(np.ones(points), .82 / np.abs(P).max(1), .72)[:, None] * .5 * rng.uniform(.90, 1.10, points)[:, None]
+    hull = trimesh.convex.convex_hull(P)
+    return np.array(hull.vertices), np.array(hull.faces)
+
+
+def lay(m, shape, at, size, turn, tint, moss=0.0, slim=.12, ao=.55, top=0.0):
+    """One boulder in its place: dark where it goes in among the others, light and mossy where it looks up. `turn` = (tip, yaw, roll) in radians."""
+    V, T = shape
+    low = .5 - V[:, 1]
+    V = V * np.column_stack([1 - slim * low ** 2, np.ones(len(V)), 1 - slim * low ** 2])
+    front, high = V[:, 2] + .5, V[:, 1] + .5
+    tip, yaw, roll = turn
+    cx, sx, cy, sy, cz, sz = np.cos(tip), np.sin(tip), np.cos(yaw), np.sin(yaw), np.cos(roll), np.sin(roll)
+    M = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]]) @ np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]]) @ np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]])
+    W = V * np.asarray(size, float) @ M.T + np.asarray(at, float)
+    W[:, 1] = np.minimum(W[:, 1], top)  # never through the lawn
+    P = W[T].reshape(-1, 3)
     n = unit(np.cross(P[1::3] - P[::3], P[2::3] - P[::3]))
-    m.bits.append(dict(V=P, T=np.arange(len(P)).reshape(-1, 3), N=np.repeat(n, 3, 0), C=np.asarray(C)[T].reshape(-1, 3), material=material, glow=None, ao=ao))
+    out = ((P[::3] + P[1::3] + P[2::3]) / 3 - np.asarray(at)) * n
+    T = np.where((out.sum(1) < 0)[:, None], T[:, ::-1], T)
+    P, n = W[T].reshape(-1, 3), np.where((out.sum(1) < 0)[:, None], -n, n)
+    # Edges are worn: a corner looks a little towards its whole stone.
+    N = unit(np.repeat(n, 3, 0) + unit(P - np.asarray(at)) * .28)
+    f, h = front[T].ravel(), high[T].ravel()
+    open_ = (.42 + .58 * smooth(.30, .78, f)) * (.70 + .30 * h) * (.90 + .28 * N[:, 1])
+    C = np.clip(np.asarray(tint)[None] * open_[:, None], 0, 1)
+    C = mix(C, np.broadcast_to(MOSS, C.shape), smooth(.38, .8, N[:, 1]) * moss * .85)
+    m.bits.append(dict(V=P, T=np.arange(len(P)).reshape(-1, 3), N=N, C=C, material='stone', glow=None, ao=ao))
 
 
-def cliff(m, edge, depth, seed=0, relief=.10, block=(2, 5), profile=PROFILE, inward=False, grass=GRASS, lip=.05, hang=.16, bottom=True, earth=2, lean=0.0, flat=None):
-    """Rock under a closed edge (points x, z): hanging grass, layers of blocks, darker and bluer below. `inward`: the inner side of a ring."""
+def cliff(m, edge, depth, seed=0, size=None, profile=PROFILE, inward=False, grass=GRASS, lip=.05, hang=.16, bottom=True, lean=0.0, flat=None, crags=0, points=22):
+    """
+    Rock under a closed edge (points x, z), the same as the island's (three/cliffs.ts): grass that folds over and hangs, boulders packed around a
+    dark core, brown under the lawn, bluer below, and `crags` that hang. `inward`: the inner side of a ring. `size`: of a boulder.
+    """
     rng = np.random.default_rng(seed)
-    n = len(edge)
-    d = np.linalg.norm(edge, axis=1)
-    out = unit(np.column_stack([edge[:, 0], np.zeros(n), edge[:, 1]]))
     s = -1 if inward else 1
-    at = lambda r, y, k=0.0: out * np.asarray(r)[..., None] + np.stack([np.full(n, k * 1.0), np.broadcast_to(y, n), np.full(n, k * .15)], 1)
-    rows, cols, kinds = [], [], []
-    drops = hang * (.35 + rng.random(n) ** 2 * .9 + (np.arange(n) % 2) * .35)
+    size = size or depth * .34
+    # The fringe has three points for each of the lawn, on the same straight lines.
+    fine = 3
+    E = np.concatenate([edge + (np.roll(edge, -1, 0) - edge) * (q / fine) for q in range(fine)]).reshape(fine, len(edge), 2).transpose(1, 0, 2).reshape(-1, 2)
+    n = len(E)
+    d = np.linalg.norm(E, axis=1)
+    out = np.column_stack([E[:, 0] / d, np.zeros(n), E[:, 1] / d])
+    a = np.arange(n) * TAU / n
+    long = d.mean() * TAU
+    wave = lambda counts: sum(np.sin(a * max(2, round(c)) + rng.uniform(0, TAU)) for c in counts) / len(counts)
+    tongues = np.maximum(0, wave((long / hang / 5, long / hang / 3.1, long / hang / 2.2)) * 1.5 + .5)
+    drops = hang * (.35 + .85 * tongues + rng.uniform(0, .15, n))
+    at = lambda r, y: out * np.asarray(r)[..., None] + np.stack([np.zeros(n), np.broadcast_to(y, n), np.zeros(n)], 1)
     lit = np.broadcast_to(grass, (n, 3))
-    grow = lambda f, r: r * f if flat is None else r - s * (1 - f) * flat  # a ring narrows by a width, an islet by a share
-    fringe = [at(d, 0), at(d + s * lip * .8, -lip * .55), at(d + s * lip * .75, -lip - drops * .5), at(d + s * lip * .3, -lip - drops)]
-    tint = [lit * 1.04, lit * .98, mix(lit, GRASS_DARK, .55), mix(lit, GRASS_DARK, .95) * .85]
-    V, T = np.concatenate(fringe), grid_faces(4, n)
-    wrap = lambda k: np.concatenate([[[i * n + n - 1, (i + 1) * n + n - 1, (i + 1) * n], [i * n + n - 1, (i + 1) * n, i * n]] for i in range(k - 1)])
-    T = np.concatenate([T, wrap(4)])
+    fringe = [at(d, 0), at(d + s * lip * .55, -lip * .18), at(d + s * lip * .95, -lip * .7), at(d + s * lip * .95, -lip - drops * .5), at(d + s * lip * .45, -lip - drops)]
+    ups = [1, .86, .48, .14, .02]
+    tint = [lit, lit * .98, mix(lit, GRASS_DARK, .25), mix(lit, GRASS_DARK, .6), mix(lit, GRASS_DARK, 1.) * .85]
+    V, rows = np.concatenate(fringe), len(fringe)
+    wrap = np.concatenate([[[i * n + n - 1, (i + 1) * n + n - 1, (i + 1) * n], [i * n + n - 1, (i + 1) * n, i * n]] for i in range(rows - 1)])
+    T = np.concatenate([grid_faces(rows, n), wrap])
+    N = np.concatenate([out * s * np.sqrt(1 - u * u) + np.array([0, u, 0]) for u in ups])
     f = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
-    if ((f * out[T[:, 0] % n]).sum(1) * s).sum() < 0:
+    if (f * N[T[:, 0]]).sum() < 0:
         T = T[:, ::-1]
-    N = np.zeros_like(V)
-    f = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
-    for i in range(3):
-        np.add.at(N, T[:, i], f)
-    N[:n] = N[:n] * .2 + [0, np.abs(f).max(), 0]
-    m.bits.append(dict(V=V, T=T, N=unit(N), C=np.concatenate(tint), material='leaf', glow=None, ao=.5))
-    up, upc = at(d - s * lip * .8, -lip * .6), np.broadcast_to(EARTH[1] * .6, (n, 3))
-    P, C, F, k0 = [up], [upc], [], 0
-    for k in range(len(profile) - 1):
-        (t0, f0), (t1, f1) = profile[k], profile[k + 1]
-        o, sl, dr, c = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros((n, 3))
-        i = 0
-        while i < n:
-            j = min(n, i + rng.integers(*block))
-            amp = relief * (.5 if k < earth else 1) * (.5 + .5 * f1)
-            o[i:j], sl[i:j], dr[i:j] = (rng.random() - .42) * 2 * amp, (rng.random() - .5) * amp * .6, (rng.random() - .5) * depth * .05
-            if k < earth:  # earth stays behind the grass that hangs over it
-                o[i:j], sl[i:j] = -rng.random() * amp * 1.4 - relief * .12, 0
-            base = EARTH[rng.integers(3)] if k < earth else ROCK[rng.integers(4)]
-            c[i:j] = mix(base, DEEP, max(0, t0 - .1) * .9) * rng.uniform(.88, 1.10)
-            i = j
-        j1, j2 = (rng.random((2, n)) * relief * (0 if k < earth else .25))
-        top = at(grow(f0, d) + s * (o + sl + j1), -depth * t0 - lip * .6 + dr, lean * t0 ** 2)
-        low = at(grow(f1, d) + s * (o * .8 + j2 + relief * .1), -depth * t1 + dr + depth * .015, lean * t1 ** 2)
-        moss = ((rng.random(n) < .25) * .6 * (0 < k < 5))[:, None]
-        P += [top, low]
-        C += [np.clip(c * 1.14, 0, 1) * (1 - moss) + MOSS * moss, c * [.72, .73, .80]]
-    if bottom:
-        P.append(np.broadcast_to([[lean, -depth * 1.05, 0]], (n, 3)) + out * d[:, None] * .02)
-        C.append(np.broadcast_to(DEEP * .6, (n, 3)))
-    rows = len(P)
-    V, C = np.concatenate(P), np.concatenate(C)
-    T = np.concatenate([grid_faces(rows, n), wrap(rows)])
-    f = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
-    if ((f * out[T[:, 0] % n]).sum(1) * s).sum() < 0:
+    m.bits.append(dict(V=V, T=T, N=unit(N), C=np.concatenate(tint), material='leaf', glow=None, ao=.3))
+    grow = lambda t, r: r * np.interp(t, *zip(*profile)) if flat is None else r - s * (1 - np.interp(t, *zip(*profile))) * flat
+    def skin(turn, t, o=0.0):
+        r = np.interp(turn % TAU, np.append(a, TAU), np.append(d, d[0]))
+        g = max(0., grow(t, r) + s * o)
+        # The edge may start at any angle: go where its own points go.
+        k = (turn % TAU) / TAU * n
+        i = int(k) % n
+        way = unit(out[i] * (1 - k % 1) + out[(i + 1) % n] * (k % 1))
+        return way * g + [lean * t * t, -depth * t - lip * .3, lean * t * t * .1]
+    # The core, seen only as darkness between the stones.
+    cols, levels = min(72, max(16, int(long / size * 1.2))), [0, .12, .3, .5, .7, .88, 1] if bottom else [0, .15, .5, 1]
+    K = np.array([[skin(i * TAU / cols, t, -size * (.16 if bottom else .24)) for i in range(cols)] for t in levels]).reshape(-1, 3)
+    T = np.concatenate([grid_faces(len(levels), cols), np.concatenate([[[i * cols + cols - 1, (i + 1) * cols + cols - 1, (i + 1) * cols], [i * cols + cols - 1, (i + 1) * cols, i * cols]] for i in range(len(levels) - 1)])])
+    f = np.cross(K[T[:, 1]] - K[T[:, 0]], K[T[:, 2]] - K[T[:, 0]])
+    if (f * K[T[:, 0]] * [1, 0, 1]).sum() * s < 0:
         T = T[:, ::-1]
-    facets(m, V, T, C)
-
-
-def spikes(m, spots, seed=0):
-    """Stones that hang below: (x, y, z, length)."""
-    rng = np.random.default_rng(seed)
-    for x, y, z, l in spots:
-        V, T = lathe([[.0, -1], [.10, -.62], [.20, -.25], [.26, 0], [.2, .22]], 6, flat=True)
-        V = V * [l, l, l] * (1 + (noise(V * 3 + x * 7, 1.7) - .5)[:, None] * .5)
-        c = mix(ROCK[rng.integers(4)], DEEP, .5)
-        m.put((V, T), fade(c, DEEP * .7), 'stone', at=(x, y, z), turn=(rng.uniform(-8, 8), rng.uniform(0, 360), rng.uniform(-8, 8)), crease=20)
+    m.put((K, T), CRACK if bottom else '#666a7c', 'stone', crease=40, ao=.3, edge=0)
+    shapes, hung = [boulder(rng, points) for _ in range(9)], [boulder(rng, max(10, points - 6)) for _ in range(4)]
+    def tone_at(t):
+        earth = 1 - smooth(.06, .17, t + rng.uniform(-.025, .025))
+        c = mix(ROCK[rng.integers(len(ROCK))], EARTH[rng.integers(3)], float(earth) * .9) * rng.uniform(.92, 1.28)
+        return mix(c, DEEP, float(smooth(.18, 1, t)) * .68)
+    t = .06
+    while t < (.72 if inward else .95):
+        big = size * (1 - .30 * t)
+        around = max(4, round(TAU * abs(grow(t, d.mean())) / (big * .82)))
+        shift = rng.random()
+        for i in range(around):
+            turn = (i + shift + rng.uniform(-.25, .25)) / around * TAU
+            deep, k = float(np.clip(t + rng.uniform(-.27, .27) * big / depth, .03, .97)), big * rng.uniform(.74, 1.26)
+            p = skin(turn, deep, -k * (rng.uniform(.10, .30) + .20 * (1 - float(smooth(.10, .22, deep)))))
+            yaw = np.arctan2(p[0], p[2]) + (PI if inward else 0)
+            lay(m, shapes[rng.integers(9)], p, (k * rng.uniform(1.02, 1.42), k * rng.uniform(.82, 1.24), k * .95), (.12 + deep * .75 + rng.uniform(-.15, .15), yaw, rng.uniform(-.21, .21)), tone_at(deep), (1 - float(smooth(.22, .55, deep))) * rng.uniform(.35, 1), top=-lip * .4)
+        t += big * .72 / depth
+    for i in range(crags):
+        deep, turn, l = rng.uniform(.5, .95), rng.uniform(0, TAU), depth * (.14 + rng.random() ** 2 * .3)
+        w = l * rng.uniform(.30, .46)
+        lay(m, hung[i % 4], skin(turn, deep, -w * .4) - [0, l * .22, 0], (w, l, w), (rng.uniform(-.08, .08), rng.uniform(0, 6), rng.uniform(-.08, .08)), tone_at(deep), 0, slim=.92)
 
 
 def lawn(m, edge, seed=0, rings=7, light=.5):
@@ -163,9 +197,8 @@ def home_islet(name):
     m = Model(name, reach=.16, ground=False)
     edge = wavy(72, 1.62, 4, .07)
     lawn(m, edge, 4, 8)
-    cliff(m, edge, 1.36, 4, relief=.11, lip=.05, hang=.20, lean=.10)
+    cliff(m, edge, 1.40, 4, size=.46, lip=.05, hang=.13, lean=.10, crags=8)
     rng = np.random.default_rng(8)
-    spikes(m, [(rng.uniform(-.75, .75), -rng.uniform(.55, .85), rng.uniform(-.75, .75), rng.uniform(.28, .5)) for _ in range(9)], 3)
     a = np.sort(rng.uniform(0, TAU, 40))
     r = np.array([np.interp(x, np.arange(73) * TAU / 72, np.append(np.linalg.norm(edge, axis=1), np.linalg.norm(edge[0]))) for x in a]) - rng.uniform(.07, .24, 40)
     spots = np.stack([np.cos(a) * r, 0 * a, np.sin(a) * r], 1)
@@ -190,12 +223,11 @@ def islet_stone(name):
     m = Model(name, reach=.2, ground=False)
     edge = wavy(26, .37, 2, .10, .92)
     n = len(edge)
-    V, T = lathe([[.385, -.02], [.37, .012], [.30, .030], [.22, .033], [.14, .034], [.07, .035], [0, .036]], 26, flat=True)
+    V, T = lathe([[.352, -.02], [.345, .012], [.30, .030], [.22, .033], [.14, .034], [.07, .035], [0, .036]], 26, flat=True)
     a = np.arctan2(V[:, 2], V[:, 0])
     V[:, [0, 2]] *= np.interp(a % TAU, np.arange(n + 1) * TAU / n, np.append(np.linalg.norm(edge, axis=1), np.linalg.norm(edge[0])))[:, None] / .37
     m.put(dense((V, T), .06), stone('#cfc6ae', seed=3, moss=.14), 'stone', crease=60)
-    cliff(m, edge, .24, 5, relief=.028, lip=.016, hang=.05, block=(1, 4), earth=1)
-    spikes(m, [(.06, -.13, .03, .15), (-.1, -.12, -.05, .12)], 1)
+    cliff(m, edge, .26, 5, size=.17, lip=.016, hang=.035, points=14)
     tufts(m, [(.31, .0, .10), (-.27, .0, .16), (-.12, .0, -.29), (.22, .0, -.22)], 1, .075, 6)
     flower(m, (-.28, .01, .10), .028, .06, '#ffc2d6', seed=2)
     return m
@@ -205,14 +237,13 @@ def sky_islet(name):
     m = Model(name, reach=.2, ground=False)
     edge = wavy(48, .76, 9, .09, .9)
     lawn(m, edge, 9, 6)
-    cliff(m, edge, .74, 9, relief=.075, lip=.035, hang=.13)
+    cliff(m, edge, .78, 9, size=.29, lip=.035, hang=.085, crags=6, points=16)
     rng = np.random.default_rng(3)
-    spikes(m, [(rng.uniform(-.35, .35), -rng.uniform(.3, .45), rng.uniform(-.3, .3), rng.uniform(.18, .34)) for _ in range(6)], 3)
     # A bent pine, a stone, some grass: somebody could live there.
     b = fade('#a87a5e', '#6f4c3d')
     m.put(tube([[-.22, -.02, -.05], [-.17, .16, -.05], [-.25, .32, -.02], [-.16, .46, 0]], [.055, .04, .032, .018], 7, 10), b, 'wood', crease=180)
     m.put(tube([[-.22, .26, -.03], [-.36, .32, .03], [-.42, .33, .05]], [.024, .016, .01], 5), b, 'wood', crease=180)
-    foliage(m, [(-.14, .50, 0), (-.42, .37, .05), (.0, .40, .06)], [(.21, .095, .19), (.13, .06, .12), (.12, .055, .11)], 420, .062, '#1f5a49', '#3f8a5f', '#a6cf78', 4, shape='needle', tilt=.7)
+    sprays(m, [(-.14, .50, 0), (-.42, .37, .05), (.0, .40, .06)], [(.21, .095, .19), (.13, .06, .12), (.12, .055, .11)], 90, .15, 'needles', '#1f5a49', '#3f8a5f', '#a6cf78', 4, core_detail=1)
     m.put(rock((.15, .13, .12), 2, 2), stone('#aeb0ae', moss=.5), 'stone', at=(.32, .03, .12), crease=30)
     m.put(rock((.08, .06, .07), 5, 1), stone('#aeb0ae', moss=.4), 'stone', at=(.44, .01, .22), crease=30)
     e = [(np.cos(a) * .62, 0, np.sin(a) * .54) for a in rng.uniform(0, TAU, 12)]
@@ -246,9 +277,9 @@ def land_ring(name, k):
     m.bits.append(dict(V=V, T=T, N=np.broadcast_to([0, 1., 0], V.shape).copy(), C=C, material='leaf', glow=None, ao=0))
     since = m.count
     edge = np.stack([np.cos(a) * R1, np.sin(a) * R1], 1)
-    cliff(m, edge, 7.6, k, relief=.55, lip=.17, hang=.75, block=(2, 5), flat=5.6, bottom=False, grass=tone('#9dbd84'), profile=[(0, 1), (.09, .97), (.18, .95), (.31, .90), (.46, .76), (.62, .55), (.80, .28), (1, .02)])
+    cliff(m, edge, 7.6, k, size=3.3, points=17, lip=.20, hang=.55, flat=5.6, bottom=False, grass=tone('#9dbd84'), profile=[(0, 1), (.09, .97), (.18, .95), (.31, .90), (.46, .76), (.62, .55), (.80, .28), (1, .02)])
     b = np.arange(128) * TAU / 128
-    cliff(m, np.stack([np.cos(b), np.sin(b)], 1) * inner, 6.4, k + 9, relief=.45, lip=.10, hang=.3, block=(2, 4), inward=True, flat=4.6, bottom=False, grass=tone('#9dbd84'), profile=[(0, 1), (.2, .95), (.5, .75), (1, .02)])
+    cliff(m, np.stack([np.cos(b), np.sin(b)], 1) * inner, 6.4, k + 9, size=2.7, points=14, lip=.12, hang=.3, inward=True, flat=4.6, bottom=False, grass=tone('#9dbd84'), profile=[(0, 1), (.2, .95), (.5, .75), (1, .02)])
     for bit in m.bits[since:]:
         bit['V'] = bit['V'] + [0, y, 0]
     # Slabs from the lane to each lot, and old stones at the corners of the lots.
@@ -306,11 +337,11 @@ def ascension(name, heart, body, tip, glow):
 
 
 MODELS = {
-    'ambiente/home_islet-v3': home_islet,
-    'ambiente/home_islet_stone-v3': islet_stone,
-    'ambiente/sky_islet-v2': sky_islet,
-    'ambiente/island_ring_2-v2': lambda n: land_ring(n, 2),
-    'ambiente/island_ring_3-v2': lambda n: land_ring(n, 3),
+    'ambiente/home_islet-v4': home_islet,
+    'ambiente/home_islet_stone-v4': islet_stone,
+    'ambiente/sky_islet-v3': sky_islet,
+    'ambiente/island_ring_2-v3': lambda n: land_ring(n, 2),
+    'ambiente/island_ring_3-v3': lambda n: land_ring(n, 3),
     'ambiente/ascension_crystal-v2': lambda n: ascension(n, '#3f9ad0', '#8fdcf5', '#eefcff', '#39b7f0'),
     'ambiente/ascension_crystal_rose': lambda n: ascension(n, '#d95f88', '#ffb3c8', '#fff3f6', '#ff7fa6'),
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { seeded } from './voxel';
+import { townLight } from './townLight';
 
 /**
  * The picture all the foliage of the town is cut out of: sprays of cherry flowers, leaves, maples, needles. Drawn once
@@ -14,6 +15,11 @@ export const TILE = 256;
 const COLS = 4, ROWS = 2;
 /** Every place that is not a leaf points here. */
 export const SOLID: readonly [number, number] = [3.5 / COLS, 1.5 / ROWS];
+/** The tile of small round leaves, for hedges and bushes. */
+export const SMALL_LEAVES = 5;
+/** A place on a tile: u from left to right, v from the tip down to the stalk. */
+export const cutLeaf = (tile: number, u: number, v: number): [number, number] =>
+  [(tile % COLS + .01 + u * .98) / COLS, (Math.floor(tile / COLS) + .01 + v * .98) / ROWS];
 /** In a shader: 1 on a leaf, 0 on wood and stone. */
 export const IS_LEAF = '(1. - step(.755, uv.x) * step(.51, uv.y))';
 
@@ -251,4 +257,27 @@ export function wearLeaves(shader: THREE.WebGLProgramParametersWithUniforms, clo
     .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (!gl_FrontFacing) normal = -normal;')
     // Light goes through leaves: their shade is never deep.
     .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 1. + .45 * leafHere;');
+}
+
+/** What a material needs to cut its leaves out of the picture. */
+export function cutOut(material: THREE.MeshStandardMaterial) {
+  material.side = THREE.DoubleSide;
+  material.alphaMap = leafAtlas();
+  material.alphaTest = .42;
+  material.alphaToCoverage = true;
+  // The edge of a leaf covers a part of the pixel: what is behind it must stay solid, or the page shines through.
+  material.blending = THREE.CustomBlending;
+  material.blendSrc = THREE.OneFactor;
+  material.blendDst = THREE.ZeroFactor;
+  material.blendSrcAlpha = material.blendDstAlpha = THREE.OneFactor;
+}
+
+let leaves: THREE.MeshStandardMaterial | undefined;
+/** Shared by the bushes made in code: colours of the vertices and of each copy. */
+export function leafMaterial(): THREE.MeshStandardMaterial {
+  if (leaves) return leaves;
+  leaves = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
+  cutOut(leaves);
+  leaves.onBeforeCompile = (shader) => { wearLeaves(shader, .2); townLight(shader); };
+  return leaves;
 }

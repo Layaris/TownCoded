@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { cliffs } from './cliffs';
+import { cliffs, roundCoast, turf } from './cliffs';
 import { enableMeshopt } from './gltf';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -11,7 +11,7 @@ import { glowTexture, seeded } from './voxel';
 import { graphicAsset } from './graphics';
 import { DuskWindows, LanternPool } from './MachiyaLight';
 import { makePaint, painted } from './painted';
-import { fieldPaint, mapLawn } from './FieldPaint';
+import { LAWN_SPAN, fieldPaint } from './FieldPaint';
 import { IslandFalls } from './IslandFalls';
 import { roofMaterials, windowOrder } from './RoofSnow';
 import { Heap, flowerShape, slabShape, stoneShape, tuftShape } from './gardenShapes';
@@ -136,20 +136,12 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
   );
 }
 
-const terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
+/** The isles in the distance wear the same grass and rock. */
+const isleMaterial = [false, true].map((snowy) => landMaterial(null, snowy));
 const botanicalMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
 botanicalMaterial.onBeforeCompile = (shader) => townLight(shader, true);
 const meadowMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide });
 meadowMaterial.onBeforeCompile = (shader) => townLight(shader, true);
-const leafPalette = ['#96bd83','#99bf87','#99bd86','#a3c58e','#99bf85','#9cc58b'];
-
-function colorGeometry(verts: number[], colors: number[]): THREE.BufferGeometry {
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts,3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
-  geo.computeVertexNormals();
-  return geo;
-}
 
 function fallsRadius(angle: number, coast: ReturnType<typeof shoreline>) {
   const bearing = (Math.PI * 2.5 - angle) % (Math.PI * 2);
@@ -158,38 +150,18 @@ function fallsRadius(angle: number, coast: ReturnType<typeof shoreline>) {
   return THREE.MathUtils.lerp(coast[step]!.d, coast[(step + 1) % coast.length]!.d, i - step) - .4;
 }
 
-export function makeLand(seed: string, radius: number, depth: number, season: SeasonTheme, lod = 2) {
-  const r = seeded(seed);
-  const coast = shoreline(radius, r);
-  const points = coast.length;
-  const ring = (fraction: number): THREE.Vector3[] => coast.map(({a,d}) => new THREE.Vector3(Math.cos(a)*d*fraction, 0, Math.sin(a)*d*fraction));
-  const greens = season === 'yuki' ? ['#d4dee4', '#d9e2e6', '#d6e7ea'] :
-    season === 'momiji' ? ['#cabe81', '#c9c77c', '#d3bd82'] :
-    season === 'matsuri' ? ['#89b67c','#83b685','#88b677','#90bc7d'] : leafPalette;
-  const top = [ring(.24), ring(.47), ring(.69), ring(.86), ring(1)];
-  const vertices: number[] = [];
-  const colors: number[] = [];
-  const color = new THREE.Color();
-  const tri = (a: THREE.Vector3,b: THREE.Vector3,c: THREE.Vector3,col: string,shade = 1) => {
-    color.set(col).multiplyScalar(shade);
-    for (const p of [a,b,c]) {
-      vertices.push(p.x,p.y,p.z);
-      colors.push(color.r,color.g,color.b);
-    }
-  };
-  const pick = (p: string[]) => p[Math.floor(r()*p.length)]!;
-  for (let i=0;i<points;i++) {
-    const j=(i+1)%points;
-    tri(new THREE.Vector3(0,0,0),top[0]![j]!,top[0]![i]!,pick(greens));
-    for (let k=0;k<top.length-1;k++) {
-      const a=top[k]!, b=top[k+1]!;
-      tri(a[i]!,b[j]!,b[i]!,pick(greens));
-      tri(a[i]!,a[j]!,b[j]!,pick(greens));
-    }
-  }
-  // Distant isles are small: fewer blocks.
-  cliffs(coast, depth, seed + ':cliffs', greens[0]!, radius > 12 ? 4 : lod, vertices, colors);
-  return colorGeometry(vertices,colors);
+/** A floating piece of land: lawn, hanging grass and rock. One geometry; `uv` is 0 on the rock. */
+export function makeLand(seed: string, radius: number, depth: number, season: SeasonTheme) {
+  const coast = shoreline(radius, seeded(seed)), wide = radius > 12;
+  const green = season === 'yuki' ? '#d7e1e7' : season === 'momiji' ? '#cbc07f' : season === 'matsuri' ? '#89b67d' : '#99bf86';
+  // Distant isles are small: fewer stones.
+  const edge = roundCoast(coast, wide ? 6 : 2);
+  const top = turf(edge, wide ? .24 : radius * .035, seed + ':turf', green, LAWN_SPAN), rock = cliffs(edge, depth, seed + ':cliffs', wide ? 2.5 : radius * .30, wide);
+  const lawn = top.toNonIndexed();
+  rock.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(rock.getAttribute('position').count * 2), 2));
+  const land = mergeGeometries([lawn, rock])!;
+  for (const g of [top, lawn, rock]) g.dispose();
+  return land;
 }
 
 export function combinedPaint(parts: {geometry: THREE.BufferGeometry; color: string}[]) {
@@ -331,9 +303,7 @@ export function DioramaLand({ works, themes, hour, weather, plots, paved, season
   const still = useReducedMotion();
   const light = useMemo(() => skyLight(hour, weather && { kind: weather }), [hour, weather]);
   const land = useMemo(() => {
-    const geometry = makeLand(seed, ISLAND_R, 9.7, surface);
-    mapLawn(geometry);
-    return geometry;
+    return makeLand(seed, ISLAND_R, 9.7, surface);
   }, [seed, surface]);
   const paint = useMemo(() => fieldPaint(seed, surface, plots, paved, lite), [seed, surface, plots, paved, lite]);
   useEffect(() => () => paint.dispose(), [paint]);
@@ -366,7 +336,7 @@ function SkyIslet({ seed, position, season, small=false }:{seed:string;position:
   useEffect(() => () => rock.dispose(), [rock]);
   return (
     <group position={position} name="Isolotto di sfondo">
-      <mesh geometry={rock} material={terrainMaterial} receiveShadow />
+      <mesh geometry={rock} material={isleMaterial[+(season === 'yuki')]} receiveShadow />
       <DioramaModel name="sakura" size={small?[1.8,2,1.7]:[3.0,3.1,2.8]} position={[.19,0,.15]} seasonalTint={season==='yuki'?'#e6eaf0':season==='momiji'?'#d78b67':undefined}/>
     </group>
   );

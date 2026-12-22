@@ -3,21 +3,9 @@ import type { PlotView, SeasonTheme } from '@towncoded/shared';
 import { plotPlacement, ISLAND_R, PLOT_RING_R } from './layout';
 import { seeded } from './voxel';
 
-// Leave a white margin for the cliff faces, whose UVs all point at the corner.
-const span = (ISLAND_R + 2) * 2;
-export const LAWN_SPAN = span;
-export function mapLawn(geometry: THREE.BufferGeometry) {
-  const pos = geometry.getAttribute('position');
-  const uv = new Float32Array(pos.count * 2);
-  for (let i = 0; i < pos.count; i += 3) {
-    if (pos.getY(i) !== 0 || pos.getY(i + 1) !== 0 || pos.getY(i + 2) !== 0) continue;
-    for (let j = i; j < i + 3; j++) {
-      uv[j * 2] = 0.5 + pos.getX(j) / span;
-      uv[j * 2 + 1] = 0.5 - pos.getZ(j) / span;
-    }
-  }
-  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-}
+/** How wide the picture of the lawn is: the island and a little more. */
+export const LAWN_SPAN = (ISLAND_R + 2) * 2;
+const span = LAWN_SPAN;
 
 /** A single wash across the lawn. Baked shadows keep the homes grounded in lite mode.
  * Nothing here is attached to a frame loop or to the position of a moving spirit. */
@@ -73,7 +61,7 @@ export function fieldPaint(seed: string, season: SeasonTheme, plots: PlotView[],
   ctx.globalAlpha = 1;
   const path = snow ? '#657ba0' : paved ? '#70583e' : '#a3734a';
   wash(0, 0, 5.32, 5.32, snow ? '#7493b0' : '#ad783e', snow ? 0.22 : 0.35);
-  wash(0, 0, 3.22, 3.22, '#364452', 0.48);
+  wash(0, 0, 3.22, 3.22, '#4b5a4a', 0.26);
   const track = (weight: number, opacity: number) => {
     ctx.lineCap = 'round';
     ctx.strokeStyle = path;
@@ -96,7 +84,7 @@ export function fieldPaint(seed: string, season: SeasonTheme, plots: PlotView[],
   ctx.globalAlpha = 1;
   for (let i = 0; i < 6; i++) {
     const a = (i * Math.PI) / 3;
-    wash(Math.cos(a) * 5.5, Math.sin(a) * 5.5, 0.55, 0.58, '#393e36', 0.58);
+    wash(Math.cos(a) * 5.5, Math.sin(a) * 5.5, 0.55, 0.58, '#4d5a44', 0.34);
   }
   for (const plot of plots) {
     const p = plotPlacement(plot.slot);
@@ -105,8 +93,11 @@ export function fieldPaint(seed: string, season: SeasonTheme, plots: PlotView[],
     ctx.translate(p.x, p.z);
     ctx.rotate(-p.ry);
     const w = [1.6, 1.78, 2.36, 2.3, 2.49][plot.home] ?? 2;
-    wash(-0.14, -1, w * 1.28, w, shade, 0.34);
-    wash(0.06, -1.11, w, w * 0.85, '#40362b', 0.78);
+    // A home leaves a soft shade on the ground around it, an empty lot nothing.
+    if (plot.home > 0) {
+      wash(-0.14, -1, w * 1.28, w, shade, 0.24);
+      wash(0.06, -1.11, w * 0.94, w * 0.8, '#5a5b45', 0.40);
+    }
     wash(0, 0.49, 0.74, 1.82, path, 0.28);
     for (const x of [-1.94, 1.94]) for (const z of [-1.94, 1.75]) wash(x, z, 0.45, 0.39, shade, 0.45);
     ctx.restore();
