@@ -204,16 +204,20 @@ export const RULES = {
   /**
    * Credits (hook v3, optional): the AI work measured from the token counts Claude Code keeps on the computer
    * (numbers only, never the work). Tokens are weighed by their list price: kind weights (fresh input, cache
-   * write, cache read, output) times the model weight (Opus = 1; Sonnet 0.6, Haiku 0.2 and Fable 1.6 as their
-   * prices). `tokensPerCredit` weighted tokens make one credit. Credits pay `kiPerCredit` Ki each, on the same
+   * write, cache read, output) times the model weight (Opus = 1, the others as their input price against it).
+   * Checked on 2026-12-22 at platform.claude.com/docs/en/about-claude/pricing: Opus 5.6 $4, Sonnet 5.6 $2,
+   * Haiku 5.5 $0.10 (prompts up to 100k tokens), Fable 5.2 $8. The hook sends the model family only, so the newest
+   * version sets the price of its family. Cache reads have their own discount per family. `tokensPerCredit` weighted tokens make one credit. Credits pay `kiPerCredit` Ki each, on the same
    * daily curve and cap as time, and only once a spirit earned `unlockTimeKi` Ki from time that day. At most
    * the credit cap per minute worked counts: the `percentile` of the per-minute rates measured during a trial
    * of `trialDays` days (credits are measured, not paid, during the trial; it lasts until `trialMinMinutes`
    * minutes of samples are in). Older hooks keep earning by time exactly as before.
    */
   credits: {
-    modelWeights: { opus: 1, sonnet: 0.6, haiku: 0.2, fable: 1.6 } as Record<string, number>,
+    modelWeights: { opus: 1, sonnet: 0.5, haiku: 0.025, fable: 2 } as Record<string, number>,
+    /** Fresh input, cache write, cache read, output. Cache read is the default: `cacheReadWeights` wins. */
     kindWeights: [1, 1.25, 0.1, 5] as readonly number[],
+    cacheReadWeights: { opus: 0.05, sonnet: 0.05, haiku: 0.1, fable: 0.025 } as Record<string, number>,
     tokensPerCredit: 1000,
     kiPerCredit: 0.02,
     unlockTimeKi: 200,
@@ -920,7 +924,7 @@ export function creditsOf(usage: unknown): number {
     for (let i = 0; i < 4; i++) {
       const n = Number(counts[i]);
       if (!Number.isFinite(n) || n < 0 || n > c.maxTokensPerReport) return 0;
-      sum += Math.floor(n) * c.kindWeights[i]!;
+      sum += Math.floor(n) * (i === 2 ? (c.cacheReadWeights[model] ?? c.kindWeights[2]!) : c.kindWeights[i]!);
     }
     weighted += sum * w;
   }

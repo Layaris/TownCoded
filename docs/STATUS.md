@@ -20,6 +20,11 @@ The [bug audit for Claude Code](CLAUDE-BUG-AUDIT.md) records 44 findings. All 44
   Links `/world/N#fish|garden|omikuji|order|wishlist|coast|greet|walk|tour` and `/me#shop|plot|forge|play|inside` open a
   place. Tests: `guida.test.ts`, worker `api.test.ts`, web `walk.test.ts`.
 
+- **Credit weights follow today's price list** (2026-12-22, owner's request). Checked on the official pricing page: Opus 1
+  (reference), Sonnet 0.5, Haiku 0.025, Fable 2, and cache reads per family (`RULES.credits.cacheReadWeights`). The hook
+  already reads Opus 5.6, Sonnet 5.6, Haiku 5.5 and Fable 5.2 (it matches the family name), so nobody updates it. A model
+  family the hook does not know earns no credits, only time. No migration; the credit cap per minute stays as measured.
+
 - **Fan, umbrella, flying cloud** (2026-12-22, chosen by the owner). **Migration 60** (next free: 61): `agents.gadget`,
   `agents.mount`, two more wearable slots (`mount` is ready for the coming mounts). `fan_tengu`: second jump
   (`gear.air`); `umbrella_paper`: glide while the jump key is held (`gear.glide`); `cloud_nimbus`: `found`, rarer than the

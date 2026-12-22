@@ -792,8 +792,8 @@ it('tips and the island tour answer the signed-in human only, and the human can 
   const headers = { cookie: who.session, origin: BASE };
   const act = (body: Record<string, unknown>, h: Record<string, string> = headers) =>
     req('/api/v1/session/act', { method: 'POST', headers: h, json: { handle: who.handle, ...body } });
-  expect((await req('/api/v1/session/guide')).status).toBe(401);
-  const { guide } = (await (await req('/api/v1/session/guide', { headers })).json()) as { guide: { handle: string; surprise: string; tour: { steps: { id: string; ready: boolean }[] } } };
+  expect(await (await req('/api/v1/session/guide')).json()).toBeNull();
+  const guide = (await (await req('/api/v1/session/guide', { headers })).json()) as { handle: string; tour: { steps: { id: string }[] } };
   expect(guide.handle).toBe(who.handle);
   expect(guide.tour.steps.map((s) => s.id)).toContain('omikuji');
 

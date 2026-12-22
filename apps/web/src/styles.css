@@ -1689,7 +1689,6 @@ body:has(.world-page) .daily-fab {
 }
 
 /* ---------- Island on phones: one top row, quiet 3D, compact sheet ---------- */
-.only-compact,
 .nav-menu-btn {
   display: none;
 }
@@ -1746,9 +1745,6 @@ body:has(.world-page) .daily-fab {
   .nav-menu a:hover,
   .nav-menu a:focus-visible {
     background: rgba(255, 255, 255, 0.06);
-  }
-  .only-compact {
-    display: inline-flex;
   }
   .world-page .islands-bar {
     display: none;

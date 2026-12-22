@@ -301,7 +301,7 @@ arrives later, it is paid then.
 
 **Credits (hook v3, optional).** \`usage\` (optional, Claude Code hook v3 only): token counts since the
 last report, \`{ "opus": [input, cacheWrite, cacheRead, output], "sonnet": [...], "haiku": [...], "fable": [...] }\`,
-numbers only. Tokens are weighed by list price (kinds ${RULES.credits.kindWeights.join(' / ')}, models Opus ${RULES.credits.modelWeights.opus},
+numbers only. Tokens are weighed by list price (kinds ${RULES.credits.kindWeights.join(' / ')}, cache reads ${RULES.credits.cacheReadWeights.opus} for Opus and Sonnet and ${RULES.credits.cacheReadWeights.fable} for Fable, models Opus ${RULES.credits.modelWeights.opus},
 Sonnet ${RULES.credits.modelWeights.sonnet}, Haiku ${RULES.credits.modelWeights.haiku}, Fable ${RULES.credits.modelWeights.fable}); ${RULES.credits.tokensPerCredit} weighted tokens are one credit, worth
 ${RULES.credits.kiPerCredit} Ki on the same daily curve and cap, paid only after ${RULES.credits.unlockTimeKi} Ki from time that day. At most the credit
 cap per minute worked counts: the 99th percentile of a ${RULES.credits.trialDays}-day trial in which credits are measured, not paid.

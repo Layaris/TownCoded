@@ -27,7 +27,7 @@ const sig = (ctx: Ctx, s: Spirit, status: string, label: string, hook = 3, usage
 const meta = (ctx: Ctx, key: string) => ctx.storage.sql.exec<{ value: string }>(`SELECT value FROM meta WHERE key = ?`, key).toArray()[0]?.value;
 const setMeta = (ctx: Ctx, key: string, value: string) =>
   ctx.storage.sql.exec(`INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value);
-// About 25 credits a minute for 5 minutes of Opus work (cache reads, some writes, output).
+// About 20 credits a minute for 5 minutes of Opus work (cache reads, some writes, output).
 const FIVE_MIN = { opus: [50, 20_000, 500_000, 10_000] };
 const credits = (ctx: Ctx, s: Spirit) => ctx.engine.stats(s.ownerId, s.handle).credits!;
 
@@ -43,14 +43,17 @@ function work(ctx: Ctx, s: Spirit, minutes: number, usage: unknown = FIVE_MIN, h
 
 describe('credits: what a report is worth', () => {
   it('weighs tokens by kind and by model price, and refuses broken reports', () => {
-    // 1000 fresh input tokens of Opus = 1 credit; output 5×, cache read 0.1×, cache write 1.25×.
+    // 1000 fresh input tokens of Opus = 1 credit; output 5×, cache read 0.05×, cache write 1.25×.
     expect(creditsOf({ opus: [1000, 0, 0, 0] })).toBeCloseTo(1);
     expect(creditsOf({ opus: [0, 0, 0, 1000] })).toBeCloseTo(5);
-    expect(creditsOf({ opus: [0, 1000, 10_000, 0] })).toBeCloseTo(1.25 + 1);
-    expect(creditsOf({ sonnet: [1000, 0, 0, 0] })).toBeCloseTo(RULES.credits.modelWeights.sonnet!);
-    expect(creditsOf({ haiku: [1000, 0, 0, 0] })).toBeCloseTo(0.2);
-    expect(creditsOf({ fable: [1000, 0, 0, 0] })).toBeCloseTo(1.6);
-    expect(creditsOf(FIVE_MIN)).toBeCloseTo(125.05);
+    expect(creditsOf({ opus: [0, 1000, 10_000, 0] })).toBeCloseTo(1.25 + 0.5);
+    expect(creditsOf({ sonnet: [1000, 0, 0, 0] })).toBeCloseTo(0.5);
+    expect(creditsOf({ haiku: [1000, 0, 0, 0] })).toBeCloseTo(0.025, 5);
+    expect(creditsOf({ fable: [1000, 0, 0, 0] })).toBeCloseTo(2);
+    // Cache reads: each family has its own discount (Fable 0.025×, Haiku 0.1×).
+    expect(creditsOf({ fable: [0, 0, 10_000, 0] })).toBeCloseTo(0.5);
+    expect(creditsOf({ haiku: [0, 0, 100_000, 0] })).toBeCloseTo(0.25);
+    expect(creditsOf(FIVE_MIN)).toBeCloseTo(100.05);
     expect(creditsOf({ gpt: [1000, 0, 0, 0] })).toBe(0);
     expect(creditsOf({ opus: [1, 2, 3] })).toBe(0);
     expect(creditsOf({ opus: [-1, 0, 0, 0] })).toBe(0);

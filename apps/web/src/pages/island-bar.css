@@ -67,10 +67,10 @@
   .diorama-look .side.open { width:340px; }
   .diorama-look .side:not(.open) .island-panel-body { display:none; }
   .diorama-look .side:not(.open) .panel { padding:4px; }
-  .diorama-look .islands-bar { left:250px; max-width:40vw; }
+  .world-page.diorama-look .islands-bar { left:262px; right:auto; max-width:calc(100vw - 420px); }
   .diorama-look:has(.side.open) .islands-bar { display:none; }
 }
-@media (max-width:900px) { .diorama-look .side .island-head h2 { display:none; } }
+@media (max-width:900px) { .diorama-look .side .island-head h2, body:has(.diorama-look) .daily-fab .daily-fab-text { display:none; } }
 @media (max-width:760px) { .diorama-heading { left:24px; } }
 @media (max-width:720px) {
   .diorama-look { --bar:56px; }
