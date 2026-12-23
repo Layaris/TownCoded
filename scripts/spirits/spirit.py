@@ -464,6 +464,8 @@ def trunk(p, color, lift=.012, low=.80, v=(1.02, .115), pattern=PLAIN, open_=Tru
         L = np.where(np.cos(A) < .35, lift - .006, np.minimum(L, lift + .004))
     # Cloth gathers above the belt and falls over it a little.
     L = L + (.020 if cols > 90 else 0) * np.exp(-((Y - 1.018) / .038) ** 2) * (1 + .25 * np.sin(A * 5 + seed))
+    # Around the neck it goes in under the collar, and never comes out through it.
+    L = L - .032 * smooth(1.250, 1.295, Y)
     dark = lines(long_ * reach_, .26) * lines(short * near_, .30)
     G = body_at(Y, A, L)
     if open_:
@@ -486,29 +488,31 @@ def trunk(p, color, lift=.012, low=.80, v=(1.02, .115), pattern=PLAIN, open_=Tru
     flow = np.stack([(A * .25).ravel(), -Y.ravel(), np.full(len(V), float(pattern)), np.full(len(V), scale)], 1)
     p.add('cloth', V, T, (np.asarray(color) * dark).reshape(-1, 3), trunk_skin, N, flow)
     # Inside, seen between the neck and the collar.
-    I = body_at(Y[:9], A[:9], lift - .012)
+    I = body_at(Y[:9], A[:9], lift - .012 - .032 * smooth(1.250, 1.295, Y[:9]))
     V, T = I.reshape(-1, 3), sheet(I)
     N = _vertex_normals(V, T)
     if (N * (V * [1, 0, 1])).sum() > 0:
         T, N = T[:, ::-1], -N
     behind = V[:, 2] < .02
-    p.add('cloth', V, T[behind[T].all(1)], np.asarray(color) * .62, trunk_skin, N)
+    p.add('cloth', V, T[behind[T].all(1)], np.asarray(color) * .35 + rgb('#f3e6d2') * .85, trunk_skin, N)
 
 
 def collar(p, color, lift, width, v=1.02, wide=.115, edge=None, cross=.055, end=.955, flat=.30, order=1, stop=None):
     """The two bands around the neck. The left one lies over the right one, as the living wear it."""
     for s, over in ((-1, 0), (1, 1)):
         up = lift + over * .012 * order
-        k = [np.array([0, 1.326, -.176 - up]), np.array([s * .082, 1.334, -.140 - up]), np.array([s * (wide + .012), 1.324, -.045]), front(s * wide * .97, 1.255, up + .008), front(s * wide * .66, 1.155, up + .002),
+        # A wider band lies outside the narrow one all around the neck: they never cut each other.
+        far = max(0, wide - .102)
+        k = [np.array([0, 1.326 - far * .95, -.176 - up - far * .9]), np.array([s * (.082 + far * .9), 1.334 - far * .95, -.140 - up - far * .8]), np.array([s * (wide + .012 + far * .3), 1.324 - far * .95, -.045]), front(s * wide * .97, 1.255, up + .008), front(s * wide * .66, 1.155, up + .002),
              front(s * .010, v + .015, up)]
         if stop is None:
             k += [front(-s * cross, end, up)]
-        P = curve(k, 26)
+        P = curve(k, 40)
         d = unit(np.gradient(P, axis=0))
         o = P * [1, 0, 1] + [0, 0, .03]
         o[:, 1] = .45 * smooth(1.18, 1.32, P[:, 1])
-        V, T = pipe(P, width, 10, flat, up=unit(o))
-        u = np.repeat(np.linspace(0, 1, 28), 10)
+        V, T = pipe(P, width, 12, flat, up=unit(o))
+        u = np.repeat(np.linspace(0, 1, 42), 12)
         p.add('cloth', V, T, color, trunk_skin, flow=np.stack([u, u, np.zeros(len(u)), np.ones(len(u))], 1))
         if edge is not None:
             side = np.cross(d, unit(o)) * (1 if s > 0 else 1)
@@ -804,15 +808,19 @@ def coat(p, color, low=.47, gap=.34, trim=None, band='#e9dcc0', pattern=PLAIN, l
     left, right = G[::-1, -1], G[:, 0]
     neck = curve([left[-1], [-.088, 1.342, -.135 - lift * .6], [0, 1.338, -.182 - lift * .6], [.088, 1.342, -.135 - lift * .6], right[0]], 11)[1:-1]
     P = np.concatenate([left[::1], neck, right])
-    P = curve(P[::2] if len(P) % 2 else np.concatenate([P[:-1:2], P[-1:]]), 62)
+    # Points at an even pace, then rounded: the cloth has no corners where it climbs on the shoulder.
+    way = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+    P = np.stack([np.interp(np.linspace(0, way[-1], 96), way, P[:, i]) for i in range(3)], 1)
+    for _ in range(14):
+        P[1:-1] = P[1:-1] * .5 + (P[:-2] + P[2:]) * .25
     o = unit(np.stack([P[:, 0] * .8, .55 * smooth(1.16, 1.33, P[:, 1]), P[:, 2] + .04], 1))
-    V, T = pipe(P + o * .006, width, 10, .30, up=o)
+    V, T = pipe(P + o * .012, width, 10, .30, up=o)
     p.add('cloth', V, T, rgb(band), skin)
     if edge:
         d = unit(np.gradient(P, axis=0))
         side = np.cross(d, o)
         for q in (-1, 1):
-            V, T = pipe(P + o * .011 + side * width * .86 * q, .0055, 6, up=o)
+            V, T = pipe(P + o * .019 + side * width * .86 * q, .0055, 6, up=o)
             p.add('cloth', V, T, rgb(edge), skin)
     return G
 

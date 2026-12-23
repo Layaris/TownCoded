@@ -124,7 +124,7 @@ vec3 face(vec3 skin, vec2 q, float w, vec3 toEye) {
   // Mouth: two soft lips and the line between them; open, a rounded D with teeth and tongue.
   float open = uMood.y, half_ = mix(.050, .045, fine_) + .020 * open + .009 * max(uMood.x, 0.0), mx = q.x / half_;
   float bend = uMood.x * (.019 + .004 * open);
-  float bow = .0016 * (1.0 - 1.6 * exp(-mx * mx * 14.0)) * (1.0 - open);
+  float bow = .0016 * (1.0 - 1.5 * exp(-mx * mx * 6.0)) * (1.0 - open);
   float top = 1.4865 + bend * (mx * mx - .42) * (1.0 - .5 * open) + bow;
   vec3 ink = mix(skin * vec3(.36, .14, .12), vec3(.16, .050, .045), .5);
   if (abs(mx) < 1.6) {
@@ -133,9 +133,9 @@ vec3 face(vec3 skin, vec2 q, float w, vec3 toEye) {
     float upper = q.y - top, lower = low - q.y;
     float lipUp = .0118 * pow(gone, 1.1) * (1.0 - .22 * exp(-mx * mx * 22.0)), lipLow = .0150 * pow(gone, 1.2);
     float lips = max(cover(max(upper - lipUp, -upper), .0022 + w), cover(max(lower - lipLow, -lower), .0030 + w) * .86) * step(abs(mx), 1.0);
-    c = mix(c, rose, lips * mix(.34, .62, fine_));
+    c = mix(c, rose, lips * mix(.46, .68, fine_));
     n = (q - vec2(-.006, low - .0070)) / vec2(.0130, .0026);
-    c += exp(-dot(n, n)) * mix(.030, .075, fine_);
+    c += exp(-dot(n, n)) * mix(.050, .085, fine_);
     float inside = cover(max(q.y - top, low - q.y), w) * step(abs(mx), 1.0) * step(.02, open);
     vec3 mouth = mix(vec3(.30, .035, .045), vec3(.86, .30, .31), cover(length((q - vec2(0.0, top - open * .070)) / vec2(.036, .032)) - 1.0, w / .036 + .10));
     mouth = mix(mouth, vec3(.98, .95, .92), cover(top - .0120 - q.y, w) * step(.4, open) * cover(abs(mx) - .80, .06));
@@ -191,7 +191,7 @@ vec3 face(vec3 skin, vec2 q, float w, vec3 toEye) {
     vec2 at = vec2(-.003, mix(.003, .007, fine_)) + vec2(uGaze.x * side * .017, uGaze.y * .011) - vec2(toEye.x * side, toEye.y) * .007;
     vec2 size = mix(vec2(.0510, .0560), vec2(.0580, .0660), fine_);
     vec2 i = (p - at) / size;
-    float r = length(i), iw = w / .055, a = atan(i.y, i.x);
+    float r = length(i), iw = w / .055, a = atan(i.x, -i.y); // the turn begins above, in the dark
     vec3 deep = uIris * uIris * .32 + uIris * .10, lit = uIris * 1.45 + vec3(.034, .025, .018);
     // Dark above, full of light below, with the threads of a real iris.
     vec3 iris = mix(deep, uIris * .92 + vec3(.010, .006, .004), smoothstep(.65, -.20, i.y));
@@ -207,7 +207,7 @@ vec3 face(vec3 skin, vec2 q, float w, vec3 toEye) {
     ball *= mix(vec3(.40, .36, .42), vec3(1.0), smoothstep(.002, mix(.022, .028, fine_), deepIn));
     // Both eyes reflect the same window: a large light, a small one across.
     vec2 h = vec2(p.x * side, p.y) - vec2(at.x * side, at.y);
-    float big = cover(length((h - vec2(-.0180, .0250)) / vec2(.0150, .0172)) - 1.0, w / .016 + .06);
+    float big = cover(length((h - vec2(-.0150, .0250)) / vec2(.0150, .0172)) - 1.0, w / .016 + .06);
     float small = cover(length((h - vec2(.0190, -.0290)) / vec2(.0075, .0080)) - 1.0, w / .008 + .14);
     ball = mix(ball, vec3(1.55), big);
     ball = mix(ball, vec3(1.1), small * .75);
@@ -219,13 +219,13 @@ vec3 face(vec3 skin, vec2 q, float w, vec3 toEye) {
   }
   // Lashes: a line that grows towards the temple and ends in a point.
   vec3 lashInk = mix(vec3(.030, .018, .022), uBrow * .22, .45);
-  float grow_ = mix(mix(.0035, .0050, fine_), mix(.0085, .0135, fine_), smoothstep(.05, .80, u)) * mix(1.0, .55, shut);
+  float grow_ = mix(mix(.0035, .0050, fine_), mix(.0085, .0135, fine_), smoothstep(.05, .80, u)) * mix(1.0, .55, shut) * (1.0 - mix(.72, .45, fine_) * smoothstep(.90, 1.01, u));
   float slope = (mix(upperLid(u + .012, fine_), rest, shut) - mix(upperLid(u - .012, fine_), rest, shut)) / (.024 * (IN + OUT)) * (1.0 - shut);
   float edge = (p.y - lid) / sqrt(1.0 + min(slope * slope, 9.0));
   float lash = cover(max(edge - grow_, -edge - .0022), w + .0004) * smoothstep(-.012, .05, u) * (1.0 - smoothstep(1.0, 1.02, u));
   float tip = mix(corners(1.0), corners(1.0) - .012 * joy, shut), turn_ = shut * (1.0 - joy);
   vec2 end_ = vec2(OUT + mix(.012, .024, fine_), tip + mix(mix(.008, .020, fine_), -.004, turn_) - .016 * shut * joy);
-  lash = max(lash, cover(stroke(p, vec2(OUT - .016, mix(upperLid(.905, fine_) + .003, tip + .003, shut)), end_, .003, mix(.0050, .0078, fine_) * (1.0 - .35 * shut), .0007), w + .0004));
+  lash = max(lash, cover(stroke(p, vec2(OUT - .016, mix(upperLid(.905, fine_) + mix(.003, .006, fine_), tip + .003, shut)), end_, .003, mix(.0050, .0064, fine_) * (1.0 - .35 * shut), .0007), w + .0004));
   if (fine_ > .5) {
     for (int k = 0; k < 3; k++) {
       float f = float(k), v = .56 + .15 * f, y0 = mix(upperLid(v, 1.0), corners(v) - mix(.036, -.026, joy), shut);
