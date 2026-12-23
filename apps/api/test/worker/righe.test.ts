@@ -34,9 +34,33 @@ it('the view of an island full of things and of news reads few rows', async () =
       expect(engine.snapshot(1).feed).toHaveLength(30);
       // The things of the homes once, then only when something of them changes.
       expect(first).toBeLessThan(2500);
-      expect(again).toBeLessThan(500);
+      expect(again).toBeLessThan(400);
+      // The town falls asleep after ten seconds of quiet and forgets everything: waking up must not cost much more.
+      const Engine = engine.constructor as new (s: unknown) => typeof engine;
+      const awake = new Engine({ sql: engine.sql, transactionSync: <T>(f: () => T) => f() });
+      read = 0;
+      awake.snapshot(1);
+      expect(read).toBeLessThan(500);
     } finally {
       engine.sql = real;
     }
   });
+});
+
+it('says which actions read the database, with names and numbers only', async () => {
+  const world = env.WORLD.get(env.WORLD.idFromName('world'));
+  await exports.default.fetch(new Request(`${BASE}/api/v1/leaderboard`));
+  // What a new start costs, as after every deploy, and the first view of the island after it.
+  await runInDurableObject(world, async (w, state) => {
+    const Again = w.constructor as new (s: DurableObjectState, e: unknown) => { reads: { waiting: Map<string, [number, number]> }; engine: { takeReads(): number } };
+    const fresh = new Again(state, env);
+    expect(fresh.reads.waiting.get('start')?.[1]).toBeLessThan(60);
+  });
+  const { days } = (await (await exports.default.fetch(new Request(`${BASE}/api/v1/usage`))).json()) as { days: { day: string; rows: number; top: { op: string; times: number; rows: number }[] }[] };
+  expect(days).toHaveLength(1);
+  const { rows, top } = days[0]!;
+  expect(rows).toBeGreaterThan(300);
+  expect(top.reduce((s, o) => s + o.rows, 0)).toBe(rows);
+  expect(top.map((o) => o.op)).toEqual(expect.arrayContaining(['register', 'claim']));
+  for (const o of top) expect(Object.keys(o).sort()).toEqual(['op', 'rows', 'times']);
 });

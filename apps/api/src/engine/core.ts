@@ -1,3 +1,4 @@
+import type { ReadsDay } from '../reads.js';
 import {
   sumPerks,
   type Perk,
@@ -172,6 +173,20 @@ import {
   type PurchaseResult,
 } from './types.js';
 
+/** One thing of a home (`things()`). `away`: a pet on an expedition. */
+export interface Thing {
+  id: number;
+  item: string;
+  spot: number | null;
+  inside: number | null;
+  serial: number | null;
+  listed: number;
+  away: number;
+  acquired_at: number;
+  story: string | null;
+}
+type ThingRow = [number, string, number | null, number | null, number | null, number, number, number, string | null];
+
 /**
  * The engine's infrastructure: SQLite helpers and transactions, the hash-chained ledger (`transfer`, debit, credit),
  * village news, badges, notices and Web Push queues, the audit log. Game rules live in `Engine` (engine.ts), which
@@ -210,48 +225,68 @@ export abstract class EngineCore {
   // ---------------------------------------------------------------------------
   // Small SQL helpers
 
-  protected all<T extends Row>(q: string, ...b: SqlValue[]): T[] {
-    this.touch(q);
-    return this.sql.exec<T>(q, ...b).toArray();
-  }
-  /** Tables read so often and changed so seldom that their rows are worth remembering (see `kept`). */
-  private static readonly KEPT = ['inventory', 'expeditions'] as const;
-  private readonly written = new Map<string, number>();
-  private readonly touches = new Map<string, readonly string[]>();
-  private readonly memory = new Map<string, { at: string; rows: Row[] }>();
-  /** A write to one of those tables: what is remembered of it is old. */
-  private touch(q: string): void {
-    let tables = this.touches.get(q);
-    if (!tables) {
-      tables = /\b(INSERT|UPDATE|DELETE|REPLACE|DROP|ALTER)\b/i.test(q) ? EngineCore.KEPT.filter((t) => new RegExp(`\\b${t}\\b`, 'i').test(q)) : [];
-      if (this.touches.size > 3000) this.touches.clear();
-      this.touches.set(q, tables);
-    }
-    for (const t of tables) this.written.set(t, (this.written.get(t) ?? 0) + 1);
-  }
-  /**
-   * The same read as `all`, remembered until `inventory` or `expeditions` change: rows read are counted every day, and the
-   * things of every home of the island were read again at each change of the world. Only for reads of those two tables that do
-   * not depend on the time. The rows are shared: never change them.
-   */
-  protected kept<T extends Row>(q: string, ...b: SqlValue[]): readonly T[] {
-    const key = `${q}\u0000${JSON.stringify(b)}`, at = EngineCore.KEPT.map((t) => this.written.get(t) ?? 0).join();
-    const hit = this.memory.get(key);
-    if (hit?.at === at) return hit.rows as T[];
-    const rows = this.sql.exec<T>(q, ...b).toArray();
-    if (this.memory.size >= 400) this.memory.clear();
-    this.memory.set(key, { at, rows });
+  private rowsRead = 0;
+  /** Every query of the engine passes here, so that the rows it reads are counted (`reads.ts`). */
+  private rows<T extends Row>(q: string, b: SqlValue[]): T[] {
+    const cursor = this.sql.exec<T>(q, ...b), rows = cursor.toArray();
+    this.rowsRead += cursor.rowsRead ?? 0;
     return rows;
   }
-  protected get<T extends Row>(q: string, ...b: SqlValue[]): T | undefined {
-    this.touch(q);
-    return this.sql.exec<T>(q, ...b).toArray()[0];
+  /** Rows read since the last call. */
+  takeReads(): number {
+    const n = this.rowsRead;
+    this.rowsRead = 0;
+    return n;
   }
+  giveReads(n: number): void {
+    this.rowsRead += n;
+  }
+  readsKept(): Record<string, ReadsDay> {
+    return safeJson<Record<string, ReadsDay>>(this.meta('reads') ?? '{}', {});
+  }
+  keepReads(days: Record<string, ReadsDay>): void {
+    this.setMeta('reads', JSON.stringify(days));
+  }
+
+  protected all<T extends Row>(q: string, ...b: SqlValue[]): T[] {
+    return this.rows<T>(q, b);
+  }
+  /**
+   * Everything a human owns for the home (decorations, pets, furniture: rows of `inventory` with their `owner_id`), oldest first.
+   * Rows read are counted every day and these are asked at every turn, so they are read one by one only after a change and kept
+   * together in one row of `home_things`: memory is not enough, this object forgets it as soon as the town is quiet. The triggers of
+   * migration 78 delete that row at every change of `inventory` or `expeditions`.
+   */
+  protected things(ownerId: number | null | undefined): Thing[] {
+    if (ownerId == null) return [];
+    const kept = this.get<{ data: string }>(`SELECT data FROM home_things WHERE owner_id = ?`, ownerId);
+    if (kept)
+      return (JSON.parse(kept.data) as ThingRow[]).map(([id, item, spot, inside, serial, listed, away, acquired_at, story]) => ({ id, item, spot, inside, serial, listed, away, acquired_at, story }));
+    const rows = this.all<Thing & Row>(
+      `SELECT i.id, i.item, i.spot, i.inside, i.serial, i.listed, (e.inventory_id IS NOT NULL) AS away, i.acquired_at, i.story
+         FROM inventory i LEFT JOIN expeditions e ON e.inventory_id = i.id WHERE i.owner_id = ? ORDER BY i.id`,
+      ownerId,
+    );
+    const data = rows.map((r): ThingRow => [r.id, r.item, r.spot, r.inside, r.serial, r.listed, r.away, r.acquired_at, r.story]);
+    // Not with `run`: nothing changed for who watches.
+    this.rows(`INSERT OR REPLACE INTO home_things (owner_id, data) VALUES (?, ?)`, [ownerId, JSON.stringify(data)]);
+    return rows;
+  }
+  /** Every kind of thing a spirit has: what it wears and what is in its home. */
+  protected itemsOf(a: { id: number; owner_id: number | null }): Set<string> {
+    return new Set([...this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a.id), ...this.things(a.owner_id)].map((r) => r.item));
+  }
+  protected get<T extends Row>(q: string, ...b: SqlValue[]): T | undefined {
+    return this.rows<T>(q, b)[0];
+  }
+  /** Rows changed so far. */
+  private changes = 0;
   /** Executes a write and returns how many rows it changed (SQLite `changes()`). */
   protected run(q: string, ...b: SqlValue[]): number {
-    this.touch(q);
-    this.sql.exec(q, ...b).toArray();
-    return Number(this.sql.exec<{ n: number }>(`SELECT changes() AS n`).one().n);
+    this.rows(q, b);
+    const n = Number(this.rows<{ n: number }>(`SELECT changes() AS n`, [])[0]!.n);
+    this.changes += n;
+    return n;
   }
   protected lastId(): number {
     return Number(this.get<{ id: number }>(`SELECT last_insert_rowid() AS id`)!.id);
@@ -294,18 +329,17 @@ export abstract class EngineCore {
     this.setMeta(key, Number(this.meta(key) ?? 0) + by);
   }
 
-  /** Writes were rolled back: rows remembered in the middle of them never were. */
-  protected undone(): void {
-    this.memory.clear();
-  }
+  /** Writes were rolled back: what was remembered in the middle of them never was. */
+  protected undone(): void {}
 
   /** Runs `fn` atomically. Any thrown error rolls back every write. */
   tx<T>(fn: () => T): T {
     const before = new Set(this.dirty);
     try {
       return this.storage.transactionSync(() => {
-        const r = fn();
-        this.bumpMeta('version', 1);
+        const had = this.changes, r = fn();
+        // Nothing written, nothing to tell: the view of the island that everybody shares stays good.
+        if (this.changes !== had) this.bumpMeta('version', 1);
         return r;
       });
     } catch (e) {

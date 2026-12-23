@@ -209,10 +209,7 @@ export abstract class EngineShore extends EngineMounts {
     });
   }
   petChoices(agent: AgentRow): { along: number | null; pets: { id: number; item: string; busy: boolean }[] } {
-    const pets = this.all<{ id: number; item: string; busy: number }>(
-      `SELECT i.id, i.item, (i.listed = 1 OR EXISTS (SELECT 1 FROM expeditions e WHERE e.inventory_id = i.id)) AS busy FROM inventory i WHERE i.owner_id = ? ORDER BY i.id`,
-      agent.owner_id,
-    ).filter((r) => ITEM_BY_ID.get(r.item)?.slot === 'pet');
-    return { along: this.petAlong(agent.owner_id!), pets: pets.map((p) => ({ id: Number(p.id), item: p.item, busy: !!Number(p.busy) })) };
+    const pets = this.things(agent.owner_id).filter((r) => ITEM_BY_ID.get(r.item)?.slot === 'pet');
+    return { along: this.petAlong(agent.owner_id!), pets: pets.map((p) => ({ id: Number(p.id), item: p.item, busy: !!(p.listed || p.away) })) };
   }
 }

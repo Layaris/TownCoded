@@ -9,6 +9,8 @@ export interface SqlCursor<T> {
   toArray(): T[];
   one(): T;
   readonly rowsWritten: number;
+  /** Only in the real Durable Object. */
+  readonly rowsRead?: number;
 }
 
 export interface Sql {
@@ -1168,6 +1170,20 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE agents ADD COLUMN dye TEXT`,
     `CREATE TABLE extras (owner_id INTEGER NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (owner_id, kind)) WITHOUT ROWID`,
     `CREATE TABLE bests (game TEXT NOT NULL, week INTEGER NOT NULL, agent_id INTEGER NOT NULL, score INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (game, week, agent_id)) WITHOUT ROWID`,
+  ],
+  // 78: the things of each home written together in one row (`things()` in core.ts): a cold start read them one by one again.
+  // SQLite itself forgets the row when one of them changes. A migration that builds `inventory` or `expeditions` anew must make
+  // these triggers again. The sales are looked up by who sold and who bought.
+  [
+    `CREATE TABLE home_things (owner_id INTEGER PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID`,
+    `CREATE TRIGGER inventory_added AFTER INSERT ON inventory WHEN NEW.owner_id IS NOT NULL BEGIN DELETE FROM home_things WHERE owner_id = NEW.owner_id; END`,
+    `CREATE TRIGGER inventory_gone AFTER DELETE ON inventory WHEN OLD.owner_id IS NOT NULL BEGIN DELETE FROM home_things WHERE owner_id = OLD.owner_id; END`,
+    `CREATE TRIGGER inventory_changed AFTER UPDATE ON inventory BEGIN DELETE FROM home_things WHERE owner_id IN (OLD.owner_id, NEW.owner_id); END`,
+    `CREATE TRIGGER expeditions_added AFTER INSERT ON expeditions WHEN NEW.owner_id IS NOT NULL BEGIN DELETE FROM home_things WHERE owner_id = NEW.owner_id; END`,
+    `CREATE TRIGGER expeditions_gone AFTER DELETE ON expeditions WHEN OLD.owner_id IS NOT NULL BEGIN DELETE FROM home_things WHERE owner_id = OLD.owner_id; END`,
+    `CREATE TRIGGER expeditions_changed AFTER UPDATE ON expeditions BEGIN DELETE FROM home_things WHERE owner_id IN (OLD.owner_id, NEW.owner_id); END`,
+    `CREATE INDEX trades_seller ON trades(seller_agent)`,
+    `CREATE INDEX trades_buyer ON trades(buyer_agent)`,
   ],
 ];
 

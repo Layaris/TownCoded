@@ -1,5 +1,6 @@
 import {
   ITEMS,
+  ITEM_BY_ID,
   RULES,
   TIPS,
   TOUR_STEPS,
@@ -191,18 +192,17 @@ export abstract class EngineGuide extends EngineDyes {
         return room.used >= room.cap - g.storageLeft ? { n: room.used, of: room.cap } : null;
       }
       case 'forge': {
-        const row = this.all<{ item: string }>(
-          `SELECT item FROM inventory WHERE owner_id = ? AND listed = 0 AND id NOT IN (SELECT inventory_id FROM expeditions) GROUP BY item HAVING COUNT(*) >= ?`,
-          owner, RULES.forgeCopies,
-        ).find((r) => {
-          const to = this.forgeTarget(r.item);
+        const copies = new Map<string, number>();
+        for (const i of this.things(owner)) if (!i.listed && !i.away) copies.set(i.item, (copies.get(i.item) ?? 0) + 1);
+        const item = [...copies].filter(([, n]) => n >= RULES.forgeCopies).map(([id]) => id).sort().find((id) => {
+          const to = this.forgeTarget(id);
           return to && a.balance >= to.cost;
         });
-        return row ? { item: row.item } : null;
+        return item ? { item } : null;
       }
       case 'place': {
         if (!plot || this.freeSpot(owner) == null) return null;
-        const n = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ? AND spot IS NULL AND inside IS NULL AND listed = 0`, owner)!.n);
+        const n = this.things(owner).filter((i) => i.spot == null && i.inside == null && !i.listed).length;
         return n > 0 ? { n } : null;
       }
       case 'omikuji':
@@ -214,9 +214,7 @@ export abstract class EngineGuide extends EngineDyes {
       case 'fish':
         return idle(a.fish_day) ? {} : null;
       case 'pet': {
-        const pet = this.all<{ item: string }>(`SELECT DISTINCT item FROM inventory WHERE owner_id = ? AND listed = 0`, owner).some((r) =>
-          ITEMS.some((i) => i.id === r.item && i.slot === 'pet'),
-        );
+        const pet = this.things(owner).some((r) => !r.listed && ITEM_BY_ID.get(r.item)?.slot === 'pet');
         return pet && idle(lastUse('expeditions')) ? {} : null;
       }
       case 'order': {

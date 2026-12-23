@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { ACTIONS, CHAT_PACE, CRANE_OPEN, KITTEN_CALL, KITTEN_HIDE, RULES, isDig, classOf, readAbyss, rivalOf, readHome, readPick, readStep, type CraneNews, type KittenNews, type FightGain, type FightKiNews, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
+import { ReadTally } from './reads.js';
 import type { Env } from './env.js';
 import { FightHall } from './fights.js';
 import { indoors, isHome, outside, walkerOf, type Walker } from './indoors.js';
@@ -44,6 +45,7 @@ const MAX_CHAT_SOCKETS_PER_OWNER = 6;
  */
 export class World extends DurableObject<Env> {
   private readonly engine: Engine;
+  private readonly reads: ReadTally;
   // Aggregate counts only, lifetime of this Durable Object instance. Never persisted or sent to players.
   private readonly workload = { since:Date.now(), calls:0, hits:0, builds:0 };
   private readonly limits = new RateLimiter();
@@ -169,6 +171,8 @@ export class World extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.engine = new Engine(ctx.storage, { baseUrl: env.PUBLIC_URL });
+    this.reads = new ReadTally(this.engine);
+    this.reads.charge('start');
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
@@ -186,7 +190,7 @@ export class World extends DurableObject<Env> {
       return hit;
     }
     this.workload.builds++;
-    const data = this.engine.snapshot(island);
+    const data = this.reads.apart('view', () => this.engine.snapshot(island));
     const entry = { version, at: now, data, json: JSON.stringify({ type: 'snapshot', data }) };
     // Unknown islands fall back to island 1: cache under both keys, or every such request would recompute.
     this.snapshots.set(data.island.id, entry);
@@ -219,6 +223,7 @@ export class World extends DurableObject<Env> {
         } catch (e) {
           this.tickFault(name, e);
         }
+      this.reads.charge('games');
       if (this.fights.busy || this.ground.busy || this.angling.busy || this.abyss.busy || this.fightTimer == null) return;
       clearInterval(this.fightTimer);
       this.fightTimer = null;
@@ -286,6 +291,14 @@ export class World extends DurableObject<Env> {
   // WebSocket viewers
 
   override async fetch(request: Request): Promise<Response> {
+    try {
+      return await this.open(request);
+    } finally {
+      this.reads.charge('open');
+    }
+  }
+
+  private async open(request: Request): Promise<Response> {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
     const url = new URL(request.url);
     if (url.pathname.endsWith('/chat/live')) return this.openChat(request);
@@ -533,6 +546,14 @@ export class World extends DurableObject<Env> {
   }
 
   override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    try {
+      this.heard(ws, message);
+    } finally {
+      this.reads.charge('walk');
+    }
+  }
+
+  private heard(ws: WebSocket, message: string | ArrayBuffer): void {
     if (this.ctx.getTags(ws).includes('walk')) {
       const step = readStep(message);
       if (step) this.walked(ws, step);
@@ -568,6 +589,7 @@ export class World extends DurableObject<Env> {
     const tags = this.ctx.getTags(ws);
     if (tags.includes('chat')) this.presenceBroadcast(ws);
     if (tags.includes('walk')) this.walked(ws, null);
+    this.reads.charge('leave');
     try {
       ws.close(code === 1005 ? 1000 : code, 'bye');
     } catch {
@@ -583,6 +605,14 @@ export class World extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
+    try {
+      await this.rung();
+    } finally {
+      this.reads.charge('alarm');
+    }
+  }
+
+  private async rung(): Promise<void> {
     // Rung only for the secret times: nothing to send to the viewers.
     const only = this.isleNext != null && this.isleNext <= Date.now() && !this.pending.size && !this.pendingPush.size;
     if (this.isleNext === undefined || (this.isleNext != null && this.isleNext <= Date.now())) await this.isleClock();
@@ -644,6 +674,13 @@ export class World extends DurableObject<Env> {
   // RPC entry point used by the Worker.
 
   async call(op: string, cx: CallContext, body: Record<string, unknown> = {}): Promise<CallResult> {
+    const r = await this.answer(op, cx, body);
+    // Only actions that exist: the text of a refused request is not worth a name.
+    this.reads.charge(r.status === 200 && (op === 'sessionAct' || op === 'agentAct') ? `${op}:${String(body.action)}` : op);
+    return r;
+  }
+
+  private async answer(op: string, cx: CallContext, body: Record<string, unknown>): Promise<CallResult> {
     this.workload.calls++;
     if (cx.origin && !this.env.PUBLIC_URL) this.engine.baseUrl = cx.origin;
     // The only async read: the public push key, made once on first use when no VAPID secrets are set.
@@ -976,11 +1013,14 @@ export class World extends DurableObject<Env> {
         const ownerId = this.owner(cx);
         return ok({ ...e.sessionInfo(ownerId), admin: this.isAdmin(ownerId) });
       }
+      // Which actions read the database: names and numbers only, so anybody may look.
+      case 'usage':
+        return ok(this.reads.view());
       case 'adminSessions':
         this.requireAdmin(cx);
         return ok({ ...e.adminSessions(),
           resources:{...this.workload, databaseBytes:this.ctx.storage.sql.databaseSize, sockets:this.ctx.getWebSockets().length},
-          audit: e.auditLast(), backup: e.backupLast(), errors: e.errorsView(), economy: e.economyHealth(), now: Date.now(), ghostAfterMinutes: RULES.maxTaskMinutes, autoCloseMinutes: RULES.staleSessionMinutes });
+          audit: e.auditLast(), backup: e.backupLast(), errors: e.errorsView(), reads: this.reads.view(), economy: e.economyHealth(), now: Date.now(), ghostAfterMinutes: RULES.maxTaskMinutes, autoCloseMinutes: RULES.staleSessionMinutes });
       case 'adminBan': {
         this.requireAdmin(cx);
         return ok(e.banOwner(b.handle, b.on !== false));
@@ -1478,16 +1518,20 @@ export class World extends DurableObject<Env> {
   // --- system calls (Worker cron and admin only)
 
   async tick(): Promise<{ taxed: number; dropped: number }> {
+    this.reads.charge('other');
     const r = this.engine.tick();
+    this.reads.charge('tick');
     // Once a week: a backup of every table to KV (the previous one is deleted after the new one is saved) and a
     // point-in-time bookmark of this Durable Object (Cloudflare keeps restore points for 30 days).
     if (this.engine.backupDue()) await this.weeklyBackup();
+    this.reads.charge('backup');
     // Once a day the economy checks itself (ledger chain and supply); admins get a notice if something is off.
     try {
       this.engine.dailyAudit(this.adminHandles());
     } catch (err) {
       console.error('daily audit', err);
     }
+    this.reads.charge('audit');
     // Wishlist purchases run after the tick, each in its own transaction, so one failure never undoes the tick.
     try {
       this.engine.runWishlists();
@@ -1496,6 +1540,7 @@ export class World extends DurableObject<Env> {
     }
     await this.isleClock();
     await this.scheduleBroadcast();
+    this.reads.charge('tick_after');
     return r;
   }
 
