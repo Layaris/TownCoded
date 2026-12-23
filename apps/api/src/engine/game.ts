@@ -4039,7 +4039,7 @@ export class EngineGame extends EngineRings {
   }
 
   activities(agent: AgentRow) {
-    this.tx(() => this.syncOwnedAlbum(this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!));
+    const album = this.tx(() => this.syncOwnedAlbum(this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!));
     const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
     const day = dayKey(this.now(), this.tz);
     const count = a.fish_day === day ? Number(a.fish_count) : 0;
@@ -4084,7 +4084,7 @@ export class EngineGame extends EngineRings {
       boosts: this.boostView(a.id),
       pantry: safeJson<Record<string, number>>(a.pantry, {}),
       missions: this.dailyMissions(a.id),
-      album: this.album(a.owner_id),
+      album,
       workshop: this.workshopView(a),
       wishlist: this.wishlistOf(a),
       challenge: this.challengeView(a),
@@ -5896,9 +5896,12 @@ export class EngineGame extends EngineRings {
   }
 
   /** A completed album page gives its badge, its prize decoration and Ki, once per spirit. */
-  protected albumPageCheck(a: AgentRow, page: (typeof ALBUM_PAGES)[number], islandId: number | null): void {
-    if (a.owner_id == null || this.get(`SELECT 1 FROM badges WHERE agent_id = ? AND badge = ?`, a.id, page.badge)) return;
-    const have = Number(
+  protected albumPageCheck(a: AgentRow, page: (typeof ALBUM_PAGES)[number], islandId: number | null, album?: Record<string, number>): void {
+    if (a.owner_id == null) return;
+    // With the whole album at hand nothing is read for a page that is not complete.
+    if (album && !page.entries.every((e) => e in album)) return;
+    if (this.get(`SELECT 1 FROM badges WHERE agent_id = ? AND badge = ?`, a.id, page.badge)) return;
+    const have = album ? page.entries.length : Number(
       this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM album WHERE owner_id = ? AND entry IN (${page.entries.map(() => '?').join(',')})`, a.owner_id, ...page.entries)!.n,
     );
     if (have < page.entries.length) return;
@@ -5916,18 +5919,23 @@ export class EngineGame extends EngineRings {
 
   /**
    * Decorations and pets count in the album once owned: the human's current items are added when the album is
-   * looked at (new entries only), and the decor and pet pages are checked.
+   * looked at (new entries only), and the decor and pet pages are checked. Returns the album, read once for all of this.
    */
-  protected syncOwnedAlbum(a: AgentRow): void {
-    if (a.owner_id == null) return;
+  protected syncOwnedAlbum(a: AgentRow): Record<string, number> {
+    if (a.owner_id == null) return {};
+    let album = this.album(a.owner_id);
+    let added = false;
     const ids = [...new Set(this.things(a.owner_id).map((r) => `item:${r.item}`))];
     const pages = ALBUM_PAGES.filter((p) => p.id === 'decor' || p.id === 'pets');
     for (const id of ids) {
-      if (!pages.some((p) => p.entries.includes(id))) continue;
+      if (id in album || !pages.some((p) => p.entries.includes(id))) continue;
+      added = true;
       this.run(`INSERT OR IGNORE INTO album (owner_id, entry, count, first_at) VALUES (?, ?, 1, ?)`, a.owner_id, id, this.now());
     }
     // Always checked: an entry may have been kept by keepInAlbum() while no agent was at hand (a cheap badge lookup).
-    for (const p of pages) this.albumPageCheck(a, p, this.islandOfAgent(a));
+    if (added) album = this.album(a.owner_id);
+    for (const p of pages) this.albumPageCheck(a, p, this.islandOfAgent(a), album);
+    return album;
   }
 
   /**
