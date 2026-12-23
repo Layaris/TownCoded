@@ -10,9 +10,9 @@ const spared = () => {
  * What a painted thing is made of, seen from close: grey and rough is stone, with chips, pits and specks of mica; everything else has
  * the small unevenness of what is made by hand. Only for models of plain painted corners: they have no picture of their own.
  * It lives in the space of the model, so a thing that floats or turns carries it along, and it fades before it can shimmer.
- * To be called before `townLight(shader)`, whose noise it reads.
+ * To be called before `townLight(shader)`, whose noise it reads. `leafy`: after `wearLeaves()`, it leaves the leaves alone.
  */
-export function handGrain(shader: THREE.WebGLProgramParametersWithUniforms) {
+export function handGrain(shader: THREE.WebGLProgramParametersWithUniforms, leafy = false) {
   if (spared()) return;
   shader.uniforms.grainRock = { value: rockTexture() };
   shader.vertexShader = shader.vertexShader
@@ -30,6 +30,7 @@ export function handGrain(shader: THREE.WebGLProgramParametersWithUniforms) {
       float near = 1. - smoothstep(.012, .040, max(length(madeX), length(madeY)));
       float most = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), least = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
       near *= smoothstep(.40, .62, roughnessFactor) * (1. - metalnessFactor);
+      ${leafy ? 'near *= 1. - leafHere;' : ''}
       if (near > .01) {
         float stony = (1. - smoothstep(.30, .52, (most - least) / max(most, .001))) * smoothstep(.58, .68, roughnessFactor) * smoothstep(.015, .05, most) * (1. - smoothstep(.70, .88, most));
         vec3 side = vMadeUp * vMadeUp; side *= side; side /= max(.0001, side.x + side.y + side.z);

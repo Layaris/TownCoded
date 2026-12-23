@@ -277,7 +277,7 @@ export function makePaint({ side = THREE.FrontSide, shine, dusk, accent, snow, g
       .replace('#include <normal_fragment_maps>', grain ? '#include <normal_fragment_maps>\nnormal = leanMatter(-vViewPosition, normal, (matterHere.gb - .5) * 2.);' : bark ? '#include <normal_fragment_maps>\nif (barkIs > .01) normal = barkLean(-vViewPosition, normal, barkDeep * barkIs * .045);' : '#include <normal_fragment_maps>')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${emission}`);
     if (leafy) wearLeaves(shader, cloud);
-    if (!grain && !leafy) handGrain(shader);
+    if (!grain) handGrain(shader, leafy);
     townLight(shader);
   };
   const variant = `painted:${shine ? 's' : ''}${dusk ? 'd' : ''}${accent ? 'a' : ''}${snow ? (snow === true ? 'w' : snow) : ''}${grain ? 'g' : ''}${leafy ? 'l' : ''}${dye ? 'y' : ''}${bark ? `b${bark}` : ''}`;

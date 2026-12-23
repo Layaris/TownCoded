@@ -163,7 +163,7 @@ def plaza(name, seed=21, season='spring'):
     m.put(place(lathe([[2.02, -.12], [1.9, .04], [1.2, .09], [0, .10]], 34, 9)), stone('#7f9a55' if season != 'winter' else '#e4edf1', seed=4, vary=.22 if season != 'winter' else .06), 'leaf', crease=180)
     for i in range(24):
         a = TAU * i / 24 + rng.uniform(-.03, .03); s = rng.uniform(.9, 1.12)
-        m.put(rock((.30 * s, .17 * s, .22), seed + i, 1, cuts=6), stone('#c2beb0', moss=.30, seed=i), 'stone', at=(np.sin(a) * 2.12, .03, np.cos(a) * 2.12), turn=(0, np.degrees(a), 0))
+        m.put(rock((.31 * s, .19 * s, .23), seed + i, 3 if i % 2 else 2, cuts=5, rough=.05), stone('#b9b6aa', moss=.26, seed=i, low='#7d7a70'), 'stone', at=(np.sin(a) * 2.12, .03, np.cos(a) * 2.12), turn=(0, np.degrees(a), 0), crease=180)
     # The rope lies on the bark: how far the trunk comes out at each angle is read from the trunk itself.
     B = m.bits[0]['V']
     B = B[(B[:, 1] > 1.02) & (B[:, 1] < 1.34)]
@@ -219,7 +219,7 @@ MODELS = {
     'ambiente/maple_autumn-v4': lambda n: leafy(n, '#a83220', '#ec6f26', '#ffcb5c', tile='maple', spots=[('#f9b23c', .20), ('#cf4226', .18)], count=330, size=.44, seed=3),
     'ambiente/snow_rowan-v4': lambda n: leafy(n, '#1f4a40', '#3f8063', '#9cc9a0', seed=3, count=260, berries='#e0403a', snow=True),
     'catalogo/sakura_tree-v3': sakura,
-    'ambiente/plaza_sakura-v5': plaza,
-    'ambiente/plaza_leaves-v3': lambda n: plaza(n, season='leaves'),
-    'ambiente/plaza_winter-v4': lambda n: plaza(n, season='winter'),
+    'ambiente/plaza_sakura-v6': plaza,
+    'ambiente/plaza_leaves-v4': lambda n: plaza(n, season='leaves'),
+    'ambiente/plaza_winter-v5': lambda n: plaza(n, season='winter'),
 }

@@ -11,6 +11,8 @@ import { useReducedMotion } from './useReducedMotion';
 export const seats = BENCHES;
 const TRADES = ['code', 'research', 'data', 'design', 'ops', 'writing', 'other'] as const;
 type Trade = (typeof TRADES)[number];
+/** The crystals of the great cherry: one in three has the colour of the island, the others are blossom, water and dusk. */
+const GEMS = ['', '#ff9cc6', '#8fdcff', '', '#c3a2ff', '#8fdcff'];
 const COMMON = ['lamp', 'wish'] as const;
 const FAIR = ['stall', 'pole-0', 'pole-1', 'pole-2', 'garland', 'hanging-0', 'hanging-1', 'hanging-2', 'bench'] as const;
 const WORKS = ['stele', 'ring', 'pearl', 'standard'] as const;
@@ -49,7 +51,7 @@ export function VillageSquare({ fair, works, night, accent, trade, wishes, treeS
     for (const { x, z, ry } of PLAZA_LIGHTS) one(around, 'lamp', put(x, 0, z, ry));
     for (let i = 0; i < wishes; i++) {
       const a = (i * 2 * Math.PI) / wishes;
-      one(tree, 'wish', put(Math.cos(a) * 2.1 * treeSize, (2 + .32 * Math.cos(3 * a)) * treeSize, Math.sin(a) * 2.1 * treeSize, a), undefined);
+      tree.push({ piece: piece('wish'), at: put(Math.cos(a) * 2.1 * treeSize, (2 + .32 * Math.cos(3 * a)) * treeSize, Math.sin(a) * 2.1 * treeSize, a), dyes: { ...dyes, spark: GEMS[i % GEMS.length] || dyes.spark } });
     }
     if (fair) {
       // Under the roof it does not snow.

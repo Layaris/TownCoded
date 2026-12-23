@@ -60,10 +60,17 @@ const fragmentShader = `
     if (clear * (1. - dark) > .01) {
       // Veils of ice very high up, combed by the wind: long along one way, torn across it.
       vec2 q = mat2(.88, .47, -.47, .88) * (normalize(d.xz + 1e-4) * fromTop * 1.15 / (clamp(up, 0., 1.6) + .50));
-      q += (texture2D(grain, q * .10 + 3.1).rg - .5) * vec2(.10, .22);
-      float hair = texture2D(grain, vec2(q.x * .22 + drift * .6, q.y * 1.30)).g * .5 + texture2D(grain, vec2(q.x * .55 + drift, q.y * 4.1 + .3)).g * .3 + texture2D(grain, vec2(q.x * 1.6 + drift, q.y * 9. + .6)).b * .2;
-      float patches = smoothstep(.38, .72, texture2D(grain, q * .31 + vec2(drift * .5, .7) + (hair - .5) * .12).r * .52 + texture2D(grain, q * .9 + drift + (hair - .5) * .2).r * .30 + texture2D(grain, q * 2.1).r * .18);
-      float ice = patches * (.30 + .9 * smoothstep(.34, .72, hair)) * smoothstep(.16, .58, up) * clear * (1. - dark);
+      q += (texture2D(grain, q * .11 + 3.1).rg - .5) * vec2(.10, .26);
+      // Tufts dragged by the wind: the same noise read again and again further along, and frayed at the end.
+      float hair = 0., thread = 0.;
+      for (int i = 0; i < 6; i++) {
+        float far = float(i);
+        hair += texture2D(grain, vec2(q.x * .55 + far * .036 + drift, q.y * .95 + far * far * .0022)).g;
+        thread += texture2D(grain, vec2(q.x * 1.7 + far * .031 + drift, q.y * 3.1 + far * far * .003)).b;
+      }
+      hair = hair / 6. * .60 + thread / 6. * .40;
+      float patches = smoothstep(.44, .70, texture2D(grain, q * .17 + vec2(drift * .5, .7)).r * .68 + texture2D(grain, q * .52 + drift).r * .32);
+      float ice = patches * smoothstep(.40, .64, hair + (patches - .5) * .10) * smoothstep(.16, .58, up) * clear * (1. - dark) * 1.5;
       color = mix(color, mix(vec3(1.), glow, .30 + .45 * dusk) * mix(1., .96, dusk), ice * .40);
     }
     if (clear > .01 && up > -.03 && up < .36) {
