@@ -404,7 +404,7 @@ def skirt_skin(y0=.80, y1=.40, amount=.9):
     def f(P):
         x, y, z = P.T
         k = smooth(y0, y1, y) * amount
-        side = smooth(-.13, .13, x)
+        side = smooth(-.23, .23, x)  # wide: a narrow border would pull the whole step out of one flower of the pattern
         # Between the knees the cloth is stretched: it belongs a little to both.
         low = smooth(.52, .22, y) * .5
         return {'hips': 1 - k, 'legR': k * side * (1 - low), 'legL': k * (1 - side) * (1 - low), 'shinR': k * side * low, 'shinL': k * (1 - side) * low}

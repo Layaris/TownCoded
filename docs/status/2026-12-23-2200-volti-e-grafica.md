@@ -22,3 +22,4 @@ Asked by the owner: the faces online looked too round and unnatural; the rest of
 - Seen from very near: lips, light inside the iris, lashes that thin out (`spiritPaint.ts`); collars that never cut each other, a light lining at the neck, coat bands without corners (`trunk()`, `collar()`, `coat()` in `spirit.py`).
 - High clouds are combed by the wind with fewer readings of the noise; finer turf, no step between the rings of land.
 - Hair from above and from behind, the side who plays always sees: a whorl closes the top of the head (`whorl()` in `hair.py`), curls on the neck; `/spirits.html?...&high=0.8` looks from there.
+- Skirts of the robes: the step is shared by a wider strip of cloth, the pattern no longer smears between the legs (`skirt_skin()`).
