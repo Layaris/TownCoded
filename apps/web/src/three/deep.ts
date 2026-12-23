@@ -143,10 +143,15 @@ export class Deep {
     this.lay.uniforms.grain!.value.set(1 / w, 1 / h);
     this.show.uniforms.dot_!.value.set(1 / x, 1 / y);
     this.shade.visible = true;
+    // Every step is one picture: what it weighs is counted all together (`island-weight.mjs` reads it).
+    const { autoReset } = gl.info;
+    gl.info.autoReset = false;
+    gl.info.reset();
     gl.setRenderTarget(this.picture);
     gl.render(scene, camera);
     this.shade.visible = false;
     this.paint(gl, this.show, null);
+    gl.info.autoReset = autoReset;
   }
 
   private paint(gl: THREE.WebGLRenderer, material: THREE.ShaderMaterial, into: THREE.WebGLRenderTarget | null) {
