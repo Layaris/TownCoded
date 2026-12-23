@@ -52,6 +52,23 @@ describe('Duels on the island', () => {
       }
   });
 
+  it('judges a fist where the other one was seen: a step back in the last instant is late, a slide or a longer way is not', () => {
+    const back = (gone: number, how: 'walk' | 'dodge' = 'walk', sharp = false) => {
+      const d = duel(1.9), [a, b] = d.fight.who, far = Math.hypot(b.x - a.x, b.z - a.z);
+      if (sharp) a.sharp = true;
+      const away = (r: number) => d.at(1, a.x + ((b.x - a.x) / Math.hypot(b.x - a.x, b.z - a.z)) * r, a.z + ((b.z - a.z) / Math.hypot(b.x - a.x, b.z - a.z)) * r);
+      if (how === 'dodge') d.act(1, 'dodge');
+      d.act(0, 'fast');
+      d.pass(F.fast.windup - gone);
+      away(far + 0.6);
+      d.pass(gone + 50);
+      return d.hits()[0]?.how ?? 'miss';
+    };
+    expect(back(20)).toBe('hit');
+    expect(back(20, 'walk', true)).toBe('miss');
+    expect(back(20, 'dodge')).not.toBe('hit');
+  });
+
   it('a quick blow lands only within reach, once its time has come, and three in a row send the other flying', () => {
     const d = duel();
     d.act(0, 'fast');

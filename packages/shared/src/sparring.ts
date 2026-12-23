@@ -131,6 +131,7 @@ export class Sparring {
 
   constructor(private readonly fight: Fight, private readonly me: Side, rival: Rival, now: number, private readonly random: () => number = Math.random) {
     this.skill = rivalSkill(rival);
+    fight.who[me].sharp = true;
     this.land = landOf(fight.island, fight.rings);
     this.solids = rocksOf(fight.island);
     this.last = now;

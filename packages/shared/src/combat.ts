@@ -107,6 +107,8 @@ export function believable(p: Foot, at: StrollStep, now: number, pace = 1): bool
 }
 
 export interface Fighter extends FighterInfo, Foot {
+  /** Lives on the server, like the masters: it sees the others where they are, not a moment late. */
+  sharp?: true;
   hp: number;
   ki: number;
   /** The class, and if the others know it. */
@@ -288,8 +290,31 @@ export class Combat {
     this.casts = this.casts.filter((c) => c.who !== who);
     this.who[who]!.mirror = 0;
   }
+  /** The last few steps of each one, the newest at the end. */
+  private readonly trails = new Map<Fighter, { x: number; z: number; at: number }[]>();
+  /**
+   * How far the other one is for a blow given with the hands. Who strikes sees it where it was a moment ago, because its steps
+   * take time to get there: if a fist reached it `lagMs` ago it counts, or blows seen landing would go through the air. Not
+   * when it was sent somewhere else in the meantime, by a push or by an ability.
+   */
+  private arm(a: Fighter, v: Fighter, now: number): number {
+    const far = Math.hypot(v.x - a.x, v.z - a.z), then = now - RULES.fight.lagMs;
+    const steps = this.trails.get(v), end = steps?.at(-1);
+    if (a.sharp || !steps || !end || end.x !== v.x || end.z !== v.z || (v.shove && v.shove.at > then) || now - v.dodged < RULES.fight.dodgeMs + RULES.fight.lagMs) return far;
+    let i = steps.length - 1;
+    while (i > 0 && steps[i]!.at > then) i--;
+    const p = steps[i]!, q = steps[i + 1];
+    if (now - p.at > 400) return far;
+    const k = q && q.at > p.at ? Math.max(0, Math.min(1, (then - p.at) / (q.at - p.at))) : 0;
+    return Math.min(far, Math.hypot(p.x + (q ? (q.x - p.x) * k : 0) - a.x, p.z + (q ? (q.z - p.z) * k : 0) - a.z));
+  }
+
   /** A believed step: how far a push has really carried, and an aura burns only standing still. */
   moved(p: Fighter, now: number) {
+    const steps = this.trails.get(p) ?? [];
+    this.trails.set(p, steps);
+    steps.push({ x: p.x, z: p.z, at: now });
+    if (steps.length > 6) steps.shift();
     if (p.lit != null && Math.hypot(p.x - p.litX, p.z - p.litZ) > RULES.fight.aura.stray) this.press(this.who.indexOf(p), 'relax', now);
     if (p.shove) p.shove.best = Math.max(p.shove.best, (p.x - p.shove.x) * p.shove.dx + (p.z - p.shove.z) * p.shove.dz);
   }
@@ -661,7 +686,7 @@ export class Combat {
     const a = this.who[who]!;
     const reach = blow === 'special' && !this.doors.ranged ? RULES.fight.special.near : RULES.fight[blow].reach;
     const near = this.who
-      .map((v, i) => ({ v, i, far: Math.hypot(v.x - a.x, v.z - a.z) }))
+      .map((v, i) => ({ v, i, far: blow === 'fast' || blow === 'third' || blow === 'strike' ? this.arm(a, v, now) : Math.hypot(v.x - a.x, v.z - a.z) }))
       .filter(({ v, i, far }) => this.foe(who, i) && (this.doors.reach?.(who, i, blow) ?? true) && far <= reach + more && (blow === 'quake' ? v.y <= f.quake.top : blow === 'special' || Math.abs(v.y - a.y) <= 1.7))
       .sort((x, y) => x.far - y.far);
     if (!near.length) return this.doors.say(now, { k: 'miss', who, blow });

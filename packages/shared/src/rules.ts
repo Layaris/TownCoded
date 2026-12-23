@@ -148,6 +148,8 @@ export const RULES = {
      * far runs up to the other one: up to `lunge.far` tiles more, `lunge.windup` later.
      */
     flowMs: 70, lunge: { far: 1.9, windup: 70 },
+    /** A blow of the hands counts where who strikes saw the other one: this long ago. */
+    lagMs: 140,
     /** The guard goes up this long after a quick blow or a shot has gone off, without waiting for the hands to be free. */
     coverMs: 40,
     /** Duels only. Holding the aura fills the energy, standing still; a blow puts it out. `start`: energy at the first bell; `stray`: tiles walked that put it out. */
