@@ -53,12 +53,12 @@ const shade = new THREE.ShaderMaterial({
 });
 /** Under a lord the boards smoke with its own colour; more when it is hurt to the quick. Never red and never with a border: those are the blows. */
 const lordShade = (tint: string) => new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uRage: { value: 0 }, uTint: { value: new THREE.Color(tint).lerp(new THREE.Color('#ffffff'), 0.35) }, uNoise: { value: noiseTexture() } }, vertexShader: shade.vertexShader,
+  transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uRage: { value: 0 }, uTint: { value: new THREE.Color(tint).lerp(new THREE.Color('#ffffff'), 0.12) }, uNoise: { value: noiseTexture() } }, vertexShader: shade.vertexShader,
   fragmentShader: /* glsl */ `uniform float uTime, uRage; uniform vec3 uTint; uniform sampler2D uNoise; varying vec2 vUvw;
     void main() {
       vec2 p = (vUvw - .5) * 2.; float r = length(p), a = atan(p.x, p.y) / 6.2831853, dark = smoothstep(.62, .06, r) * .6;
       float n = texture2D(uNoise, vec2(a * 2. + uTime * .03, r * .55 - uTime * .10)).r * .6 + texture2D(uNoise, vec2(a * 5. - uTime * .05, r * .9 - uTime * .17)).g * .4;
-      float smoke = smoothstep(.42, .78, n + .16 * uRage) * smoothstep(1., .55, r) * smoothstep(.18, .5, r) * (.42 + .4 * uRage);
+      float smoke = smoothstep(.42, .78, n + .16 * uRage) * smoothstep(1., .55, r) * smoothstep(.2, .6, r) * (.24 + .42 * uRage);
       gl_FragColor = vec4(mix(vec3(0., 0., .02), uTint, smoke / max(.001, smoke + dark)), min(.9, smoke + dark * (1. - smoke)));
       #include <colorspace_fragment>
     }`,

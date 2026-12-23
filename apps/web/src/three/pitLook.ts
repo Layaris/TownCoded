@@ -32,7 +32,7 @@ const BOSS: Record<AbyssBoss, readonly [haze: string, lamp: string, wood: string
   kappa: ['#0f4a4c', '#6fe3c8', '#6d6f58', '#9ff5d8', '#1d6256'],
   nurikabe: ['#4a3a2c', '#ffc98a', '#8a765c', '#ffdfa8', '#5b4030'],
   bakeneko: ['#3a1c5e', '#ff9ad8', '#7a4a5e', '#c8a0ff', '#4b2a86'],
-  jorogumo: ['#47142c', '#ff7d86', '#6e4048', '#ffd0d8', '#7c1234'],
+  jorogumo: ['#47142c', '#ff7d86', '#6e4048', '#ffd0d8', '#561c52'],
   tengu: ['#2b3f6e', '#a8c8ff', '#7a5648', '#ffb46a', '#94302a'],
   umibozu: ['#0c2b5a', '#7ab8ff', '#4f5f78', '#a8dcff', '#1c4580'],
 };
