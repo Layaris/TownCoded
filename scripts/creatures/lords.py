@@ -1,6 +1,6 @@
 """
-Five lords of the upside-down pagoda (and yokai of the week) sculpted a second time, tall and proud: the tengu, the jorogumo, the kappa,
-the bakeneko, the umibozu. The wall is in yokai.py.
+The six lords of the upside-down pagoda (and yokai of the week) sculpted a second time, tall and proud: the tengu, the jorogumo, the kappa,
+the bakeneko, the umibozu, the nurikabe.
 
     python scripts/creatures/lords.py out/ [name ...] [fast]        then        node scripts/creatures/pack.mjs out/yokai-*.glb
 """
@@ -1048,7 +1048,275 @@ def umibozu():
     c.save(OUT, rough=.30, fuzz=.3)
 
 
-ALL = dict(tengu=tengu, jorogumo=jorogumo, kappa=kappa, bakeneko=bakeneko, umibozu=umibozu)
+# --- nurikabe ---------------------------------------------------------------------------------------------------------
+
+def nurikabe():
+    """A piece of the wall of an old castle that got up one night, roof and all, and stands in the middle of the road."""
+    c = Beast('yokai-nurikabe', 'sitter', 1.6)
+    h = c.head = np.array([0, .98, .20])
+    c.skeleton(root=(0, 0, 0), body=(0, .16, 0), head=(0, .55, 0), eyes=(0, .98, .06), frontL=(.72, .96, .04), backL=(.36, .26, .02), tail=(0, .5, -.2))
+    # The curve of the walls of a castle: wide at the foot.
+    for y in np.linspace(.32, 1.40, 10):
+        w, d = .60 + .15 * (1 - (y - .32) / 1.08) ** 2, .085 + .055 * (1 - (y - .32) / 1.08) ** 1.5
+        for z in (-d, d):
+            c.cone((-w, y, z), (w, y, z), .125, .125, 'body' if y < .55 else 'head', .02, 'wall', hair=.3)
+    # The face of a guardian of the temples, carved in the biggest stone.
+    c.ball(h + [0, -.03, -.02], (.44, .35, .13), 'head', .05, 'face')
+    c.cone(h + [.045, .085, .125], h + [.235, .185, .085], .078, .068, 'head', .03, 'brow', mirror=True)
+    c.ball(h + [.315, .185, .060], (.082, .082, .070), 'head', .03, 'brow', mirror=True)
+    c.ball(h + [.155, .010, .150], (.092, .060, .070), 'head', .03, 'socket', op=CUT, turn=(0, 0, 14), mirror=True)
+    c.ball(h + [0, -.035, .140], (.085, .075, .085), 'head', .04, 'nose')
+    c.ball(h + [.080, -.055, .125], (.058, .046, .060), 'head', .03, 'nose', mirror=True)
+    c.ball(h + [.270, -.110, .085], (.105, .090, .080), 'head', .04, 'cheek', mirror=True)
+    c.ball(h + [0, -.290, .085], (.270, .085, .110), 'head', .04, 'jaw')
+    mouth = [h + [0, -.180, .19], h + [.11, -.185, .18], h + [.21, -.165, .15], h + [.285, -.110, .10]]
+    for a, b in zip(mouth, mouth[1:]):
+        for z in (0, -.05):
+            c.cone(a + [0, 0, z], b + [0, 0, z], .038, .030, 'head', .015, 'mouth', op=CUT, mirror=True)
+    curls = []
+    for x, y, r in ((0, -.405, .078), (.135, -.385, .072), (.255, -.330, .066), (.350, -.235, .062), (.400, -.120, .058)):
+        q = h + [x, y, .105 - x * .10]
+        c.ball(q, (r, r, r * .85), 'head', .012, 'curl', mirror=x > 0)
+        curls.append((q, r))
+    curls.append((h + [.315, .185, .060], .082))
+    # Arms and legs of boulders that keep together by themselves.
+    boulders = [((.80, .98, .03), (.185, .175, .180)), ((.985, .735, .09), (.145, .150, .145)), ((1.085, .47, .16), (.185, .200, .180)), ((1.090, .255, .235), (.170, .130, .165))]
+    for at, r in boulders:
+        c.ball(at, r, 'frontL', .006, 'limb', mirror=True)
+    for dx in (-.105, 0, .105):
+        c.cone((1.09 + dx, .24, .335), (1.09 + dx * 1.15, .125, .345), .060, .050, 'frontL', .008, 'limb', mirror=True)
+    c.ball((.36, .24, .0), (.225, .175, .215), 'backL', .006, 'limb', mirror=True)
+    c.ball((.385, .090, .080), (.215, .100, .245), 'backL', .006, 'limb', mirror=True)
+    for dx in (-.125, 0, .125):
+        c.ball((.385 + dx, .070, .285 - abs(dx) * .3), (.068, .066, .075), 'backL', .010, 'limb', mirror=True)
+    c.ball((0, -.30, 0), (1.6, .30, 1.2), 'root', .01, 'under', op=CUT)
+
+    rng = np.random.default_rng(11)
+    seeds = []
+    for r in range(6):
+        n = 5 if r % 2 else 6
+        for i in range(n):
+            for z in (-.24, .24):
+                seeds.append([(i - (n - 1) / 2) * .285 + rng.uniform(-.05, .05), .30 + r * .20 + rng.uniform(-.045, .045), z])
+    seeds = np.array([q for q in seeds if not (q[2] > 0 and (q[0] / .46) ** 2 + ((q[1] - .93) / .36) ** 2 < 1)])
+    tone = rng.random(len(seeds) + 1)
+
+    def stones(P):
+        """How far the joint is, and which stone it is. The one of the face is the last."""
+        d = np.linalg.norm((P[:, None] - seeds[None]) * [1, 1, .8], axis=2)
+        i = np.argsort(d, 1)[:, :2]
+        a, b = (np.take_along_axis(d, i[:, k:k + 1], 1)[:, 0] for k in (0, 1))
+        edge = (b * b - a * a) / (2 * np.linalg.norm(seeds[i[:, 0]] - seeds[i[:, 1]], axis=1))
+        own = (np.hypot(P[:, 0] / .455, (P[:, 1] - .925) / .375) - 1) * .40
+        front = P[:, 2] > .06
+        edge = np.where(front, np.where(own < 0, -own, np.minimum(edge, own)), edge)
+        return edge + (noise(P, 16) - .5) * .018, np.where(front & (own < 0), len(seeds), i[:, 0])
+
+    def whorl(P):
+        """The curls of the beard and of the brows: a groove that turns, 0..1."""
+        out = np.zeros(len(P))
+        X = P * [1, 1, 1]
+        X[:, 0] = np.abs(X[:, 0])
+        for q, r in curls:
+            v = X - q
+            d = np.hypot(v[:, 0], v[:, 1]) / r
+            a = np.arctan2(v[:, 1], v[:, 0])
+            g = .5 + .5 * np.cos(a - d * 9.5)
+            out = np.maximum(out, smooth(.62, .92, g) * smooth(1.12, .95, d) * smooth(.06, .16, d) * (v[:, 2] > -.02))
+        return out
+
+    def paint(c, P, N, F):
+        k = Coat(c, P, N, F)
+        x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
+        wall = k.on('wall', 'face', 'brow', 'nose', 'cheek', 'jaw', 'curl', soft=.01, rough=0)
+        edge, i = stones(P)
+        t = tone[i]
+        n = noise(P, 7) * .5 + noise(P, 19) * .3 + noise(P, 46) * .2
+        col = mix(mix(np.tile(rgb('#6f7f92'), (len(P), 1)), rgb('#a99f92'), smooth(.45, 1., t)), rgb('#54606f'), smooth(.35, 0., t))
+        col = mix(col, rgb('#a7b0b6'), smooth(.5, 1.2, k.on('face', 'brow', 'nose', 'cheek', 'jaw', 'curl', soft=.02, rough=0)))
+        col = col * (.58 + .80 * n)[:, None]
+        chisel = np.sin((P[:, 0] * np.cos(t * 9) + y * np.sin(t * 9)) * 150 + noise(P, 9) * 9)
+        col = col * (1 + .07 * chisel * smooth(.4, .6, noise(P + 4, 6)))[:, None]
+        joint = smooth(.022, .004, edge) * wall * smooth(.010, .03, np.minimum(k.near('brow', 'nose', 'cheek', 'jaw', 'curl'), 9))
+        col = mix(col, rgb('#171c26'), joint * .92)
+        col = mix(col, col * 1.45 + .05, smooth(.022, .034, edge) * smooth(.060, .036, edge) * wall * .45)
+        limb = k.on('limb', soft=.012, rough=.05)
+        col = mix(col, mix(np.tile(rgb('#66758a'), (len(P), 1)), rgb('#a39a90'), noise(P, 3)) * (.55 + .85 * n)[:, None], limb)
+        # Dust in what is carved, light where hands and rain have smoothed it.
+        carved = whorl(P)
+        col = mix(col, rgb('#28303c'), carved * .8)
+        col = mix(col, rgb('#1b202b'), smooth(.030, .0, c.near(P, 'socket')) * (z > .2) * .85)
+        col = mix(col, rgb('#10131b'), smooth(.012, -.006, c.near(P, 'mouth')) * (z > .15))
+        col = mix(col, rgb('#c9705a'), np.exp(-(((x - .285) / .07) ** 2 + ((y - h[1] + .095) / .045) ** 2)) * .35 * (z > .15))
+        # The plaster left under the roof, cracked, with a loophole for the archers on each side.
+        lime = smooth(1.335, 1.350, y + (noise(P, 8) - .5) * .16) * wall * smooth(.0, .03, k.near('brow', 'curl', 'face') + .02)
+        crack = smooth(.018, .004, np.abs(noise(P, 7) - .5)) * smooth(.35, .6, noise(P + 5, 4))
+        white = mix(np.tile(rgb('#efe6d2'), (len(P), 1)), rgb('#b7a98f'), smooth(.4, .8, noise(P, 12)) * .6)
+        white = mix(white, rgb('#5e5648'), crack * .8)
+        col = mix(col, white, lime)
+        # Moss where the rain stays, lichens.
+        damp = smooth(.30, .80, N[:, 1] * .75 + (noise(P, 6) - .5) * 1.3 + smooth(.03, .0, edge) * .40 * wall + smooth(.32, .05, y) * .35)
+        green = mix(np.tile(rgb('#39702f'), (len(P), 1)), rgb('#a4cf5c'), smooth(.35, .75, noise(P, 34)))
+        col = mix(col, green, damp * (1 - lime * .7) * smooth(.10, .15, np.hypot(P[:, 0], y - h[1] - .225) + (z < .2)) * smooth(.0, .05, k.near('nose', 'cheek') + .01))
+        col = mix(col, rgb('#d9a848'), smooth(.77, .82, noise(P + 9, 11)) * .75 * (1 - damp))
+        col = mix(col, rgb('#e9ecdf'), smooth(.80, .84, noise(P + 21, 15)) * .7 * (1 - damp))
+        # What keeps the stones together shines in the joints around the face; three commas of light on the forehead.
+        far = np.hypot(P[:, 0] / .62, (y - .92) / .50)
+        hot = smooth(.013, .003, edge) * wall * smooth(1.30, .80, far) * smooth(.40, .62, noise(P + 2, 5)) * (z > .05) * (1 - lime)
+        m = P[:, :2] - [0, h[1] + .225]
+        for j in range(3):
+            a = j * 2.094 + .5
+            q = [np.array([np.cos(a + w) * r, np.sin(a + w) * r]) for w, r in ((0, .042), (.7, .062), (1.35, .072), (1.9, .075))]
+            hot = np.maximum(hot, (np.hypot(*(m - q[0]).T) < .026) * (z > .2))
+            for (u, v), r in zip(zip(q, q[1:]), (.017, .011, .006)):
+                w = np.clip(((m - u) @ (v - u)) / ((v - u) @ (v - u)), 0, 1)
+                hot = np.maximum(hot, smooth(r + .004, r, np.linalg.norm(m - u - w[:, None] * (v - u), axis=1)) * (z > .2))
+        col = mix(col, rgb('#7ff0ff'), hot)
+        c.memo_tones = np.zeros(len(P)), hot
+        return col
+
+    def shape(P):
+        edge, i = stones(P)
+        flat = smooth(.0, .02, c.near(P, 'brow', 'nose', 'cheek', 'jaw', 'curl', 'limb')) * smooth(1.42, 1.34, P[:, 1])
+        return (smooth(.0, .065, edge) - .75) * .050 * flat * (i < len(seeds)) + (smooth(.0, .05, edge) - 1) * .035 * flat * (i == len(seeds))
+
+    def relief(c, P, N, F):
+        return (noise(P, 13) - .5) * .018 + (noise(P, 36) - .5) * .010 + (noise(P, 90) - .5) * .003 - whorl(P) * .012 + shape(P) * .35 - smooth(.73, .80, noise(P + 2, 9)) * .008
+    c.fold = (.40, .40, .38)
+    c.dress(paint, relief, lambda c, P, N, F: c.memo_tones, triangles=12500, clump=lambda c, V, N: shape(V) + (noise(V, 9) - .5) * .012, sigma=.02, smooth_weights=1)
+    c.eye((.50, .02, .90), .068, .050, '#7ff0ff', '#6b7886', slit=0, roll=12, only=('face', 'brow', 'socket', 'wall', 'nose'))
+    stone = lambda V, a='#d8d2c2', b='#8f8a80': mix(np.tile(rgb(a), (len(V), 1)), rgb(b), smooth(.35, .75, noise(V, 24)))
+    # Teeth like small milestones, two of them longer.
+    for x, l, w, up in ((.040, .052, .034, 1), (.115, .050, .032, 1), (.080, .046, .032, -1), (.0, .046, .032, -1)):
+        q = np.array([np.interp(x, [0, .11, .21, .285], [m[j] for m in mouth]) for j in range(3)]) - [0, 0, .034 + x * .06]
+        a, b = q + [0, .036 * up, 0], q + [0, (.036 - l) * up, .004]
+        V, T = tube(np.array([a, b * .85 + a * .15, b]), np.array([w, w * .96, w * .70]), 4)
+        c.plain(V, facing(V, T, lambda m, o=(a + b) / 2: m - o), stone(V), 'head', rough=.75, mirror=x > 0)
+    q = h + [.195, -.185, .125]
+    c.pipe([q - [0, .02, 0], q + [.012, .06, .022], q + [.020, .125, .010]], [.036, .029, .006], rgb('#e6dfca'), 'head', 7, 5, rough=.6, mirror=True)
+
+    # The roof: two slopes of grey tiles, rows of round ones over them, a ridge with the masks of two small demons at its ends.
+    ridge, eave, wide = np.array([1.735, .045]), np.array([1.485, .435]), .905
+    grey = lambda V: mix(mix(np.tile(rgb('#3c4658'), (len(V), 1)), rgb('#76869a'), smooth(.35, .7, noise(V, 11))), rgb('#5a8a44'), smooth(.60, .74, noise(V * [1, 1, 1] + 3, 5)) * .85)
+    slope = lambda t, s: np.array([ridge[0] + (eave[0] - ridge[0]) * (t * .80 + .20 * np.sin(t * np.pi / 2)), s * (ridge[1] + (eave[1] - ridge[1]) * t)])
+    n, pitch = 13, 2 * wide / 13
+    lost = {(1, 8): .55, (1, 9): .30, (1, 10): .62, (-1, 3): .5}
+    for s in (1, -1):
+        cols = np.linspace(-wide, wide, n * 4 + 1)
+        dip = np.abs(np.sin(np.linspace(0, n * np.pi, n * 4 + 1))) * -.018
+        up = np.array([[[x, *(slope(t, s) + [d + .012, 0])] for x, d in zip(cols, dip)] for t in (0, .33, .66, 1.)])
+        low = up - [0, .040, 0]
+        A, TA = grid(up)
+        B, TB = grid(low)
+        m = n * 4 + 1
+        rim = [[3 * m + j, 3 * m + j + 1, 3 * m + j + 1 + len(A)] for j in range(m - 1)] + [[3 * m + j, 3 * m + j + 1 + len(A), 3 * m + j + len(A)] for j in range(m - 1)]
+        for e in (0, m - 1):
+            rim += [[r * m + e, r * m + m + e, r * m + m + e + len(A)] for r in range(3)] + [[r * m + e, r * m + m + e + len(A), r * m + e + len(A)] for r in range(3)]
+        V, T = np.concatenate([A, B]), np.concatenate([TA, TB + len(A), np.array(rim)])
+        mid = ((up + low) / 2).reshape(-1, 3)
+        T = facing(V, T, lambda q: q - mid[np.argmin(np.linalg.norm(q[:, None] - mid[None], axis=2), 1)] + [0, 0, 1e-4 * s])
+        c.plain(V, T, grey(V) * .82, 'head', rough=.55)
+        for j in range(n + 1):
+            x = -wide + j * pitch
+            stop = lost.get((s, j), 1.02)
+            q, r = [], []
+            for a in np.arange(0, stop - .01, .255):
+                b = min(stop, a + .255)
+                q += [[x, *(slope(a, s) + [.022, 0])], [x, *(slope(b - .012, s) + [.026, 0])]]
+                r += [.034, .041]
+            V, T = tube(np.array(q), np.array(r), 7)
+            Q = np.array(q)
+            c.plain(V, facing(V, T, lambda m: m - Q[np.argmin(np.linalg.norm(m[:, None] - Q[None], axis=2), 1)]), grey(V) * 1.12, 'head', rough=.45)
+            if stop > 1:
+                e = np.array([x, *(slope(1.02, s) + [.026, 0])])
+                c.blob(e, (.047, .047, .016), rgb('#7f8ea2'), 'head', 6, 12, rough=.45)
+                c.blob(e + [0, 0, .012 * s], (.021, .021, .010), rgb('#d9a94a'), 'head', 5, 8, rough=.4, metal=.6)
+    for y, w, r in ((1.750, .925, .050), (1.795, .915, .040)):
+        a = np.linspace(-w, w, 16)
+        V, T = tube(np.stack([a, y + .030 * (np.abs(a) / w) ** 3, a * 0], 1), np.full(16, r) * (1 + .05 * (np.arange(16) % 2)), 6)
+        c.plain(V, facing(V, T, lambda m: m * [0, 1, 1] - [0, y, 0]), grey(V), 'head', rough=.5)
+    for s in (1, -1):
+        o = np.array([s * .955, 1.775, 0])
+        c.blob(o, (.045, .100, .105), rgb('#8592a4'), 'head', 9, 14, rough=.5)
+        c.blob(o + [s * .035, -.005, 0], (.035, .036, .036), rgb('#96a3b4'), 'head', 6, 10, rough=.5)
+        for z in (1, -1):
+            c.blob(o + [s * .036, .035, z * .042], (.022, .018, .022), rgb('#ffcf6a'), 'head', 5, 8, rough=.3, metal=.6)
+            c.pipe([o + [0, .07, z * .05], o + [s * .02, .13, z * .085], o + [s * .015, .185, z * .075]], [.024, .017, .004], rgb('#a7b2c0'), 'head', 6, 4, rough=.5)
+            c.pipe([o + [s * .036, -.045, z * .02], o + [s * .055, -.075, z * .028]], [.011, .004], rgb('#f0ead8'), 'head', 5, rough=.5)
+    # Where the tiles are gone a small pine has put its roots, with grass around it.
+    p = np.array([.50, 1.62, .20])
+    c.blob(p + [0, -.015, 0], (.150, .050, .120), rgb('#4f7f38'), 'head', 7, 12, rough=1.)
+    trunk = np.array([p, p + [.05, .10, .04], p + [-.03, .19, .06], p + [.06, .28, .04], p + [.03, .36, .02]])
+    c.pipe(trunk, [.042, .034, .029, .021, .011], rgb('#7a4f36'), 'head', 8, 12, rough=.95)
+    for a, b in ((trunk[1], [.17, .06, .05]), (trunk[2], [-.17, .03, .05]), (trunk[3], [.14, .02, -.04])):
+        c.pipe([a, a + np.array(b) * [.5, .3, .5], a + np.array(b)], [.018, .013, .008], rgb('#6e4630'), 'head', 6, 5, rough=.95)
+    for q, r in ((trunk[4] + [0, .03, 0], .125), (trunk[1] + [.18, .075, .05], .105), (trunk[2] + [-.18, .045, .05], .110), (trunk[3] + [.145, .035, -.04], .085)):
+        c.blob(q - [0, .012, 0], (r * .9, r * .26, r * .76), rgb('#2f6a42'), 'head', 6, 12, rough=.95)
+        m = 44
+        for i in range(m):
+            a, d = i * 2.39996, np.sqrt((i + .5) / m)
+            e = q + [np.sin(a) * d * r * .92, r * .30 * (1 - d * d), np.cos(a) * d * r * .78]
+            g = unit(np.array([np.sin(a) * d, .75, np.cos(a) * d]))
+            c.leaf(e - g * .012, e + g * (.046 + .012 * (i % 3)), .017, (np.cos(a), 0, -np.sin(a)), rgb(('#3f8a4c', '#5aa556', '#317245')[i % 3]), 'head', n=2, across=(-1, 1), fold=0, edge='#a8d86a')
+    for i in range(22):
+        x, s = rng.uniform(-.85, .85), 1 if i % 3 else -1
+        a = np.array([x, *slope(rng.uniform(.02, .9), s)]) + [0, .01, 0]
+        if i < 9:
+            a = p + [rng.uniform(-.13, .13), .015, rng.uniform(-.09, .10)]
+        c.leaf(a, a + [rng.uniform(-.05, .05), rng.uniform(.07, .15), rng.uniform(-.03, .06)], .014, (rng.uniform(-1, 1), 0, 1), rgb('#5a9a3f'), 'head', n=4, across=(-1, 0, 1), edge='#c6e86a')
+
+    # The sacred rope of the places where a spirit lives: three cords twisted, papers folded in lightning.
+    m = 96
+    t = np.linspace(0, 2 * np.pi, 721)
+    path = np.stack([np.sign(np.sin(t)) * np.abs(np.sin(t)) ** .45 * .865, t * 0, np.sign(np.cos(t)) * np.abs(np.cos(t)) ** .45 * .300], 1)
+    run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
+    ring = np.stack([np.interp(np.arange(m) / m * run[-1], run, path[:, j]) for j in range(3)], 1)
+    ring[:, 1] = .475 - .045 * np.maximum(0, 1 - (ring[:, 0] / .8) ** 2) * (ring[:, 2] > 0)
+    front = smooth(-.1, .28, ring[:, 2])
+    along = unit(np.roll(ring, -1, 0) - np.roll(ring, 1, 0))
+    out = unit(np.cross(along, [0, 1., 0]))
+    out *= np.sign((out * ring * [1, 0, 1]).sum(1))[:, None]
+    fat = .034 + .012 * front * np.maximum(0, 1 - (ring[:, 0] / .8) ** 2)
+    for j in range(3):
+        w = np.arange(m) / m * 2 * np.pi * 15 + j * 2.094
+        q = ring + (out * np.cos(w)[:, None] + np.array([0, 1., 0]) * np.sin(w)[:, None]) * (fat * .80)[:, None]
+        q = np.concatenate([q, q[:1]])
+        V, T = tube(q, np.append(fat, fat[0]), 6)
+        c.plain(V, facing(V, T, lambda m_, q=q: m_ - q[np.argmin(np.linalg.norm(m_[:, None] - q[None], axis=2), 1)]), mix(np.tile(rgb('#e9cf8e'), (len(V), 1)), rgb('#a8813e'), smooth(.3, .8, noise(V, 60))), 'body', rough=.95)
+    for x in (-.50, -.17, .17, .50):
+        j = np.argmin(np.where(ring[:, 2] > 0, np.abs(ring[:, 0] - x), 9))
+        o = ring[j] + out[j] * .055
+        for g, dx in enumerate((0, .040, -.004, .036)):
+            top = o + [dx - .018, -.030 - g * .068, .006 * g]
+            c.leaf(top, top - [0, .080, -.006], .042, (0, 0, 1), rgb('#ffffff'), 'body', n=2, across=(-1, 1), fold=0, thick=.004, shape=lambda t: np.ones_like(t))
+    for x in (-.33, 0, .33):
+        j = np.argmin(np.where(ring[:, 2] > 0, np.abs(ring[:, 0] - x), 9))
+        o = ring[j] + out[j] * .045 - [0, .035, 0]
+        for g in range(7):
+            b = (g - 3) * .010
+            c.pipe([o + [b, 0, 0], o + [b * 1.8, -.07, .012], o + [b * 2.8, -.150 + abs(g - 3) * .008, .010]], [.008, .008, .003], rgb('#e2c27c'), 'body', 4, 4, rough=1.)
+    # Old charms of paper, a lantern of bronze under the corner of the roof.
+    for x, y, r in ((.555, 1.12, -.10), (-.560, .74, .13)):
+        o = c.on_body(np.array([[x, y, 0.]]), np.array([[0, 0, 1.]]), .016, 1., ('limb',))[0]
+        g = np.array([np.sin(r), np.cos(r), 0])
+        c.leaf(o + g * .105, o - g * .115 + [0, 0, .022], .062, (0, 0, 1), rgb('#f6e6b8'), 'head', n=6, across=(-1, 0, 1), fold=0, thick=.004, bend=.02, shape=lambda t: np.ones_like(t), rough=.95)
+        for w, l, u in ((.030, .0, .070), (.040, .0, .030), (.0, .055, .005), (.034, .0, -.045)):
+            q = o + g * u + [0, 0, .012]
+            e = np.array([g[1], -g[0], 0])
+            c.pipe([q - e * w - g * l, q + e * w + g * l * .6], .0068, rgb('#c8281e'), 'head', 4)
+    o = np.array([.845, 1.455, .405])
+    c.pipe([o, o - [0, .10, 0]], .007, rgb('#c79a4a'), 'head', 4, metal=.6, rough=.4)
+    q = o - [0, .185, 0]
+    c.blob(q + [0, .062, 0], (.082, .030, .082), rgb('#5c7f74'), 'head', 6, 12, rough=.4, metal=.5)
+    c.blob(q, (.056, .060, .056), rgb('#ffc85e'), 'head', 8, 12, rough=.5, glow=.95)
+    c.blob(q - [0, .062, 0], (.066, .018, .066), rgb('#5c7f74'), 'head', 6, 12, rough=.4, metal=.5)
+    for i in range(6):
+        g = i / 6 * 2 * np.pi
+        c.pipe([q + [np.sin(g) * .060, .055, np.cos(g) * .060], q + [np.sin(g) * .060, -.055, np.cos(g) * .060]], .006, rgb('#7fa596'), 'head', 4, metal=.5, rough=.4)
+    c.save(OUT, rough=.90, fuzz=.12)
+
+
+ALL = dict(tengu=tengu, jorogumo=jorogumo, kappa=kappa, bakeneko=bakeneko, umibozu=umibozu, nurikabe=nurikabe)
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if a != 'fast']
     OUT = args[0]

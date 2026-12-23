@@ -29,7 +29,7 @@ for (const fish of ['medaka', 'carp', 'namazu', 'yamame', 'koi', 'dragon_koi', '
 const VERSION: Record<string, number> = Object.fromEntries([
   'pit-oni-blue', 'pit-oni-red', 'pit-armour', 'pit-crow', 'pit-umbrella', 'pit-lantern', 'yokai-jorogumo', 'yokai-tengu', 'crane', 'crane-legend', 'crow', 'crow-legend',
   'neko', 'kitsune', 'shiba', 'tanuki', 'red_panda', 'moon_rabbit', 'ltd_snow_fox', 'ltd_silver_tanuki', 'ltd_sakura_rabbit', 'fox', 'fox-legend', 'cat', 'cat-legend', 'deer', 'deer-legend', 'tanuki-ai', 'tanuki-legend', 'rabbit', 'rabbit-legend',
-  'yokai-kappa', 'yokai-bakeneko', 'yokai-umibozu', 'wisp-legend', 'ltd_lucky_crane', 'ltd_uguisu', 'fish-kumojira', 'fish-ebi', 'fish-kame', 'fish-kirisame', 'fish-hotaru_ika',
+  'yokai-kappa', 'yokai-bakeneko', 'yokai-umibozu', 'yokai-nurikabe', 'wisp-legend', 'ltd_lucky_crane', 'ltd_uguisu', 'fish-kumojira', 'fish-ebi', 'fish-kame', 'fish-kirisame', 'fish-hotaru_ika',
 ].map((file) => [file, 2]));
 for (const file of ['baby_dragon', 'yokai-jorogumo', 'yokai-tengu']) VERSION[file] = 3;
 
