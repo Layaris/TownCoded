@@ -111,6 +111,10 @@ Auras and shots add no traffic to speak of: a press each, and while an aura is l
 - **First real numbers** (2026-12-23, the first quarter of an hour of the counter): the most was read by an AI that looked around every minute (`me` 209 rows,
   `activities` 297) and by the view (604). In a test town of rich spirits (60 badges, 60 clothes) the view went from 766 rows to about 280, `me`
   from 232 to 180, `activities` from 237 to 96, the shop from 150 to 25.
+- **Signals with many sessions open** (2026-12-23): with several AIs at work the real town got 40 signals a minute at 114 rows each, six and a
+  half million rows a day if it went on. Every question about the open sessions (stale? how many at work? credits?) read them all again, six
+  times for one `end`. `pulseOf()` asks everything in one reading: with 8 sessions open an `end` went from 141 rows to about 90, a `start` from 27 to 17,
+  an `end` heard twice from 34 to 17, and the more sessions are open the more it saves. A new question about them goes in `pulseOf()`.
 - **Who reads what** is counted by action (`apps/api/src/reads.ts`): admin console, or `GET /api/v1/usage`. Look there before guessing.
 - When a limit is over the API answers 503 `world_resting` with the name of the limit, and the pages say when the town opens again.
 - One **snapshot per island and version**, shared by all viewers and HTTP
