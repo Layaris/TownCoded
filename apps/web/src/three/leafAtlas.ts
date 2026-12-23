@@ -224,6 +224,22 @@ export const leafClock = { value: 0 };
 /** On foot: how far from the camera leaves step aside in the middle of the view, so a crown never hides who one is looking at. */
 export const leafAside = { value: 0 };
 
+/** Cuts the leaves of a material whose thin things are seen from both sides (the rings of land); gives `leafHere`. */
+export const LEAF_CUT = `
+      vec3 spray = texture2D(alphaMap, vAlphaMapUv).rgb;
+      float leafHere = 1. - step(.755, vAlphaMapUv.x) * step(.51, vAlphaMapUv.y);
+      if (leafHere > .5) {
+        vec2 grainOf = fwidth(vAlphaMapUv) * vec2(1024., 512.);
+        diffuseColor.a *= min(1., spray.g * (1. + .22 * max(0., log2(max(grainOf.x, grainOf.y)))));
+        vec3 square = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+        diffuseColor.a *= smoothstep(.10, .34, abs(dot(square, normalize(vViewPosition))));
+        if (leafAside > 0.) {
+          float off = length(vViewPosition.xy) / max(vViewPosition.z, .01), aside = mix(min(leafAside, 2.4), leafAside, 1. - smoothstep(.24, .52, off));
+          diffuseColor.a *= smoothstep(aside * .72, aside, length(vViewPosition));
+        }
+        diffuseColor.rgb *= .34 + 1.02 * spray.r / max(spray.g, .25);
+      }`;
+
 /**
  * Leaves of a material that reads the picture through `alphaMap`: the wind bends them, the spray gives light and shade.
  * `cloud`: about the size of a spray, in tiles. Leaves look for the shadows that far out of the crown, so the crown is

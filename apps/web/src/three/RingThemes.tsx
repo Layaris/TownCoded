@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RINGS, ringRoom, ringSites, seeded, type RingPiece, type RingSite, type RingTheme } from '@towncoded/shared';
 import { pairDetail } from './FarDetail';
 import { GraphicAsset } from './GraphicAssetBoundary';
+import { SOLID } from './leafAtlas';
 import { RIMS, rimAt, ringShape, type Trim } from './ringShapes';
 import { ringAir, ringClay, ringDrift, ringSpots, ringWater } from './ringLand';
 import { useRingModel, useRingModels, type ModelPiece, type PieceModel, type Poured } from './ringModels';
@@ -80,13 +81,14 @@ const turnAt = (s: RingSite, lx: number, lz: number) => {
 function pour(list: Placed[], afar: boolean): THREE.BufferGeometry {
   const shapes = list.map((p) => (afar && p.far) || p.clay);
   const vertices = shapes.reduce((n, p) => n + p.at.length / 3, 0), corners = shapes.reduce((n, p) => n + p.index.length, 0);
-  const at = new Float32Array(vertices * 3), normal = new Int8Array(vertices * 4), color = new Uint16Array(vertices * 4), fx = new Float32Array(vertices * 2);
+  const at = new Float32Array(vertices * 3), normal = new Int8Array(vertices * 4), color = new Uint16Array(vertices * 4), fx = new Float32Array(vertices * 2), uv = new Uint16Array(vertices * 2);
   const index = new Uint32Array(corners);
   let v = 0, k = 0;
   for (const [j, { x, y, z, yaw, size, wide = 1, tall = 1 }] of list.entries()) {
-    const c = Math.cos(yaw), s = Math.sin(yaw), { at: a, normal: n, color: d, index: ix, fx: f } = shapes[j]!, w = size * Math.abs(wide), h = size * tall, side = Math.sign(wide);
+    const c = Math.cos(yaw), s = Math.sin(yaw), { at: a, normal: n, color: d, index: ix, fx: f, uv: leaf } = shapes[j]!, w = size * Math.abs(wide), h = size * tall, side = Math.sign(wide);
     for (let i = 0; i < ix.length; i++) index[k++] = v + ix[i]!;
     fx.set(f, v * 2);
+    for (let i = 0; i < f.length; i++) uv[v * 2 + i] = (leaf?.[i] ?? SOLID[i % 2]!) * 65535;
     for (let i = 0; i < a.length; i += 3, v++) {
       const ax = a[i]! * side, nx = n[i]! * side, o = v * 4;
       at[v * 3] = x + (ax * c + a[i + 2]! * s) * w;
@@ -96,6 +98,7 @@ function pour(list: Placed[], afar: boolean): THREE.BufferGeometry {
       normal[o + 1] = n[i + 1]! * 127;
       normal[o + 2] = (n[i + 2]! * c - nx * s) * 127;
       for (let q = 0; q < 3; q++) color[o + q] = Math.min(1, d[i + q]!) * 65535;
+      color[o + 3] = 65535;
     }
   }
   const g = new THREE.BufferGeometry();
@@ -103,6 +106,7 @@ function pour(list: Placed[], afar: boolean): THREE.BufferGeometry {
   g.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true));
   g.setAttribute('color', new THREE.BufferAttribute(color, 4, true));
   g.setAttribute('fx', new THREE.BufferAttribute(fx, 2));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true));
   g.setIndex(new THREE.BufferAttribute(index, 1));
   g.computeBoundingSphere();
   return g;
@@ -230,7 +234,7 @@ function waters(island: number, ring: number, theme: RingTheme, sites: RingSite[
   return g;
 }
 
-const [LEAF, SNOW, FIREFLY, EMBER, PUFF, GLINT] = [0, 1, 2, 3, 4, 5];
+const [LEAF, SNOW, FIREFLY, EMBER, PUFF, GLINT, FLAME] = [0, 1, 2, 3, 4, 5, 6];
 function floating(island: number, ring: number, theme: RingTheme, sites: RingSite[], lite: boolean): THREE.InstancedBufferGeometry {
   const at = RINGS[ring]!, random = seeded(`ring-air:${island}:${ring}:${theme}`), many = (n: number) => Math.round(n * (ring ? 1.4 : 1) * (lite ? 0.45 : 1));
   const origin: number[] = [], kind: number[] = [], tone: number[] = [], color = new THREE.Color();
@@ -255,6 +259,7 @@ function floating(island: number, ring: number, theme: RingTheme, sites: RingSit
       if (s.kind === 'cone') for (let i = 0; i < (lite ? 5 : 11); i++) put(s.x, at.y + 2 * s.size, s.z, PUFF, 2.1, 5.2, i % 3 ? '#a3969c' : '#d2c0bc');
       if (s.kind === 'cone') for (let i = 0; i < (lite ? 4 : 10); i++) put(s.x + (random() - 0.5) * 0.4, at.y + 1.95 * s.size, s.z + (random() - 0.5) * 0.4, EMBER, 0.2, 2.6, '#ff9a3a');
       if (s.kind === 'hotSpring') for (let i = 0; i < (lite ? 5 : 11); i++) put(s.x + (random() - 0.5) * 1.8, at.y + 0.1, s.z + (random() - 0.5) * 1.7, PUFF, 0.95, 1.9, '#f4fbfa');
+      if (s.kind === 'brazier') put(s.x, at.y + 0.93 * s.size, s.z, FLAME, 0.62, 0.86, '#ff8a2a');
       if (s.kind === 'brazier') for (let i = 0; i < (lite ? 1 : 3); i++) put(s.x, at.y + 1.1, s.z, EMBER, 0.12, 1.5, '#ffb24a');
     }
   } else {

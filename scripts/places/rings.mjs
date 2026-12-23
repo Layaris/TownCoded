@@ -2,7 +2,7 @@
 // Material `still`, or `sway-N` for what the wind moves (N thousandths of a tile at one tile of height). `glow` goes in the
 // alpha of the colours: up to 1 it is lit at night, from 1 to 2 it always burns. `m.afar`: the coarse copy, few large leaves.
 import * as THREE from 'three';
-import { C, TAU, V, beam, box, clamp, chochin, crease, foliage, grain, lerp, mossy, noise, rgb, rock, shimenawa, smoothstep, toro } from './parts.mjs';
+import { C, TAU, V, beam, box, clamp, chochin, crease, foliage, grain, lerp, mossy, noise, rgb, rock, shimenawa, smoothstep, sprays, toro } from './parts.mjs';
 import * as kit from './kit.mjs';
 
 const { blobs, geometry, seeded } = kit;
@@ -168,9 +168,9 @@ function culm(m, lay, x, z, high) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
   // At night the feet of the grove are lit from below, like the lanes of Arashiyama.
   m.put(g, '#ffffff', { mat: 'sway-11', vary: 0, dirt: 0, ao: 0.8, glow: (p) => 0.62 * Math.max(0, 1 - p.y / 3.1) ** 1.4 });
-  const list = [], sprays = m.afar ? 5 : 11;
-  for (let k = 0; k < sprays; k++) {
-    const h = high * (0.44 + 0.56 * Math.sqrt((k + 0.6) / sprays)), [cx, cy, cz] = spine(h), a = k * 2.4 + lay(), reach = 0.34 + lay() * 0.42 * (1.35 - h / high), tip = [cx + Math.cos(a) * reach, cy + 0.1 + lay() * 0.12, cz + Math.sin(a) * reach];
+  const list = [], twigs = m.afar ? 5 : 11;
+  for (let k = 0; k < twigs; k++) {
+    const h = high * (0.44 + 0.56 * Math.sqrt((k + 0.6) / twigs)), [cx, cy, cz] = spine(h), a = k * 2.4 + lay(), reach = 0.34 + lay() * 0.42 * (1.35 - h / high), tip = [cx + Math.cos(a) * reach, cy + 0.1 + lay() * 0.12, cz + Math.sin(a) * reach];
     if (!m.afar) m.put(tube([[cx, cy, cz], [lerp(cx, tip[0], 0.5), lerp(cy, tip[1], 0.75), lerp(cz, tip[2], 0.5)], tip], 0.009, { n: 3, sides: 4 }), '#8fa648', { mat: 'sway-11', dirt: 0 });
     const n = m.afar ? 5 : 11;
     for (let j = 0; j < n; j++) {
@@ -179,6 +179,12 @@ function culm(m, lay, x, z, high) {
     }
   }
   leaves(m, list, '#5f9a42', '#c3d964', { mat: 'sway-13', glow: (t) => 0.1 * (1 - t) });
+  // And lighter clouds of them, cut out of the picture.
+  for (let k = 0; k < 6; k++) {
+    const h = high * (0.56 + 0.45 * (k + 0.5) / 6), [cx, cy, cz] = spine(h), a = k * 2.4 + 1, d = 0.26 * (1.5 - h / high);
+    sprays(m, [cx + Math.cos(a) * d, cy, cz + Math.sin(a) * d], 0.4 * (1.45 - 0.7 * h / high), { squash: [1.15, 0.62, 1.15], count: m.afar ? 4 : 9, size: m.afar ? 0.62 : 0.46, tile: 5, below: 0.1, lean: 0.6,
+      tone: (t, c) => c.set('#4f8a35').lerp(k2.set('#a9cc4c'), smoothstep(t, -0.6, 0.3)).lerp(k2.set('#e6f08c'), smoothstep(t, 0.2, 1) * 0.7) });
+  }
 }
 function grove(m, seed, count) {
   const lay = seeded(seed);
@@ -210,42 +216,23 @@ function fern(m, x, z, tall) {
   leaves(m, list, '#477c37', '#9dc557', { mat: 'sway-60' });
 }
 
-/** Branches and crowns of leaves with five points, or petals: pads [x, y, z, r], pairs of colours. */
-function canopy(m, pads, shades, k, bark, { wood = '#7d5a4c', from = 1.1, blossom = false } = {}) {
+/**
+ * One cloud of a crown: a dark heart and squares that carry leaves cut out of the picture of `leafAtlas.ts` (`tile`: 3 maple, 5 small
+ * and pointed, 6 needles). From afar fewer and larger ones.
+ */
+function cloud(m, [x, y, z], r, { squash, tile, low, mid, high, cards = 60, size = 0.78, heart = 0.74, below = 0.12, bend = 0.26 }) {
+  const seed = m.random() * 50, lump = (d) => 0.84 + 0.32 * noise(d.x * 2.1 + seed, d.y * 2.1, d.z * 2.1), g = new THREE.IcosahedronGeometry(1, m.afar ? 1 : 2), p = g.attributes.position, d = V();
+  for (let i = 0; i < p.count; i++) { d.fromBufferAttribute(p, i); const l = lump(d) * r * heart; p.setXYZ(i, x + d.x * squash[0] * l, y + d.y * squash[1] * l, z + d.z * squash[2] * l); }
+  const tone = (h, c) => c.set(low).lerp(k2.set(mid), smoothstep(h, -0.8, 0.1)).lerp(k2.set(high), smoothstep(h, 0, 1.05) * 0.85);
+  m.put(crease(g, 3), '#ffffff', { mat: 'sway-7', dirt: 0, vary: 0.05, ao: 0.6, paint: (q, _n, c) => tone((q.y - y) / (r * squash[1]) - 0.35, c).multiplyScalar(0.62) });
+  sprays(m, [x, y, z], r, { squash, count: Math.round(cards * (m.afar ? 0.34 : 1)), size: r * size * (m.afar ? 1.45 : 1), tile, tone, below, lean: 0.5, bend });
+}
+/** Branches and crowns: pads [x, y, z, r], three colours each. */
+function canopy(m, pads, shades, k, bark, { wood = '#7d5a4c', from = 1.1, tile = 3, cards = 62 } = {}) {
   for (const [i, [x, y, z, r]] of pads.entries()) {
-    const [low, high] = shades[i % 3], X = x * k, Y = y * k, Z = z * k, q = r * k;
+    const [low, mid, high] = shades[i % 3], X = x * k, Y = y * k, Z = z * k, q = r * k;
     m.put(kit.tube([[0, from * k, 0], [X * 0.45, (y + from) / 2 * k - 0.06, Z * 0.45], [X, Y, Z]], (t) => lerp(0.05, 0.02, t), { n: m.afar ? 2 : 7, sides: m.afar ? 4 : 7 }), wood, { paint: bark });
-    const g = new THREE.IcosahedronGeometry(1, m.afar ? 1 : 2), p = g.attributes.position, d = V(), s = i * 7;
-    const lump = (v) => 0.8 + 0.4 * noise(v.x * 2 + s, v.y * 2, v.z * 2);
-    for (let j = 0; j < p.count; j++) { d.fromBufferAttribute(p, j); const l = lump(d) * q * (m.afar ? 0.98 : 0.84); p.setXYZ(j, X + d.x * l, Y + d.y * l * 0.6, Z + d.z * l); }
-    m.put(crease(g, 3), low, { mat: 'sway-7', dirt: 0, ao: 0.7, vary: 0.05, glow: (v) => 0.12 - 0.08 * clamp((v.y - Y) / q + 0.5, 0, 1), paint: (v, _n, c) => c.lerp(k2.set(high), smoothstep(v.y, Y - q * 0.3, Y + q * 0.7) * 0.75).multiplyScalar(m.afar ? 1 : 0.72) });
-    // Leaves with five points, lying on the crown like scales.
-    if (m.afar) {
-      const list = [];
-      for (let j = 0; j < 15; j++) { const h = 1 - (1.7 * (j + 0.5)) / 15, a = j * 2.4, e = Math.sqrt(1 - h * h * 0.9) * q; list.push({ from: [X + Math.cos(a) * e * 0.85, Y + h * q * 0.58, Z + Math.sin(a) * e * 0.85], to: [X + Math.cos(a) * e * 1.2, Y + h * q * 0.62, Z + Math.sin(a) * e * 1.2], wide: 0.26 }); }
-      leaves(m, list, low, high, { mat: 'sway-8', glow: 0.06 });
-      continue;
-    }
-    const at = [], normal = [], paint = [], index = [], many = Math.round(150 * (r / 0.55) ** 1.6), t1 = V(), t2 = V(), n = V();
-    for (let j = 0; j < many; j++) {
-      const h = 1 - (1.78 * (j + 0.5)) / many, a = j * 2.399963 + m.random() * 0.6, e = Math.sqrt(1 - h * h);
-      d.set(Math.cos(a) * e, h, Math.sin(a) * e);
-      const l = lump(d) * q * (0.88 + m.random() * 0.2), size = 0.076 + m.random() * 0.04;
-      n.set(d.x + (m.random() - 0.5) * 0.7, d.y * 1.2 + 0.55, d.z + (m.random() - 0.5) * 0.7).normalize();
-      t1.crossVectors(n, V(0.3, 0.2, 0.9)).normalize(); t2.crossVectors(n, t1);
-      const o = at.length / 3, turn = m.random() * TAU, cx = X + d.x * l, cy = Y + d.y * l * 0.6, cz = Z + d.z * l, tone = clamp((h + 1) / 2 + (m.random() - 0.5) * 0.7, 0, 1), dark = 0.86 + m.random() * 0.26;
-      for (let c = 0; c < 10; c++) {
-        const b = turn + (c / 10) * TAU, R = size * (blossom ? (c % 2 ? 0.6 : 1) : c % 2 ? 0.42 : c === 0 ? 1.35 : 1.05), dip = c % 2 ? 0 : -size * 0.35;
-        at.push(cx + (t1.x * Math.cos(b) + t2.x * Math.sin(b)) * R + n.x * dip, cy + (t1.y * Math.cos(b) + t2.y * Math.sin(b)) * R + n.y * dip, cz + (t1.z * Math.cos(b) + t2.z * Math.sin(b)) * R + n.z * dip);
-        normal.push(d.x * 0.6 + n.x * 0.4, d.y * 0.6 + n.y * 0.4 + 0.25, d.z * 0.6 + n.z * 0.4);
-        k1.set(low).lerp(k2.set(high), tone).multiplyScalar(dark * (c % 2 ? 0.85 : 1.08)); paint.push(k1.r, k1.g, k1.b);
-      }
-      // Five thin points and the heart.
-      for (const [A, B, D] of [[9, 0, 1], [1, 2, 3], [3, 4, 5], [5, 6, 7], [7, 8, 9], [1, 3, 5], [1, 5, 7], [1, 7, 9]]) index.push(o + A, o + B, o + D);
-    }
-    const leaf = geometry(at, null, index, paint);
-    leaf.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-    m.put(leaf, '#ffffff', { mat: 'sway-8', vary: 0.05, dirt: 0, ao: 0.6, glow: 0.07 });
+    cloud(m, [X, Y, Z], q, { squash: [1.06, 0.66, 1.06], tile, low, mid, high, cards });
   }
 }
 
@@ -406,19 +393,26 @@ const pieces = {
     const R = 1.55, H = 2.15, lay = seeded('cone'), streams = [0, 1, 2].map((k) => k * 2.1 + 0.55 + lay() * 0.7);
     const shape = [[1.02, -0.02], [0.86, 0.075], [0.72, 0.185], [0.6, 0.315], [0.5, 0.46], [0.42, 0.61], [0.36, 0.76], [0.318, 0.9], [0.296, 0.985], [0.275, 1.01], [0.25, 0.985], [0.215, 0.92], [0.2, 0.9]];
     const lava = (a, h) => { let hot = 0; for (const [k, s] of streams.entries()) { const way = s + Math.sin(h * 4 + k * 2) * 0.2 + 0.06 * Math.sin(h * 17 + k), off = Math.abs(Math.atan2(Math.sin(a - way), Math.cos(a - way))); hot = Math.max(hot, (1 - smoothstep(off, 0.05, 0.11 + h * 0.16)) * smoothstep(h, 0.02 + k * 0.14, 0.1 + k * 0.14)); } return hot; };
-    const rows = 40, cols = 84, seen = (u) => { const t = u * (shape.length - 1), i = Math.min(shape.length - 2, Math.floor(t)); return [lerp(shape[i][0], shape[i + 1][0], t - i), lerp(shape[i][1], shape[i + 1][1], t - i)]; };
+    const rows = 58, cols = 128, seen = (u) => { const t = u * (shape.length - 1), i = Math.min(shape.length - 2, Math.floor(t)); return [lerp(shape[i][0], shape[i + 1][0], t - i), lerp(shape[i][1], shape[i + 1][1], t - i)]; };
+    // Rain has dug the ash: sharp gullies that part again as they come down, round backs between them. 0 at the bottom, 1 on the back.
+    const back = (a, h) => { const w = a + 0.5 * (noise(Math.cos(a) * 2.2 + 4, h * 2.4, Math.sin(a) * 2.2) - 0.5), big = Math.abs(Math.sin(w * 3.5)) ** 0.75, small = Math.abs(Math.sin(w * 8.5 + 1.3 + h * 0.8)) ** 0.75; return lerp(big, small, 0.25 + 0.3 * (1 - h)); };
+    // The lip is broken, lower where the lava comes out.
+    const lip = (a) => { let low = 0; for (const [k, s] of streams.entries()) { const way = s + Math.sin(4 + k * 2) * 0.2, off = Math.abs(Math.atan2(Math.sin(a - way), Math.cos(a - way))); low = Math.max(low, 1 - smoothstep(off, 0.12, 0.42)); } return 0.13 * (noise(Math.cos(a) * 2.4 + 7, 2, Math.sin(a) * 2.4) - 0.42) + 0.05 * (noise(Math.cos(a) * 7, 5, Math.sin(a) * 7) - 0.5) - 0.075 * low; };
     m.put(sheet(rows, cols, (u, v) => {
-      const [r, h] = seen(u), a = v * TAU, out = u < 0.78 ? 1 : 0.25, X = Math.cos(a), Z = Math.sin(a), rough = noise(X * 5, h * 7, Z * 5) - 0.5, ridges = Math.abs(noise(X * 4.2 + 9, h * 1.5, Z * 4.2) - 0.5) * 2;
-      const k = 1 + out * (0.2 * (0.5 - ridges) * (1 - h * 0.55) + 0.07 * rough + 0.03 * (noise(X * 15, h * 22, Z * 15) - 0.5) - 0.055 * lava(a, h) * (h < 0.96 ? 1 : 0));
-      return [X * r * R * k, h * H * (1 + 0.05 * h * Math.sin(a * 3 + 2)), Z * r * R * k];
-    }), '#ffffff', { vary: 0, dirt: 0.4, ao: 0.8, paint: (p, n, c) => {
-      const a = Math.atan2(p.z, p.x), h = p.y / H, hot = lava(a, h);
-      c.set('#3a3239').lerp(k2.set('#6e5c62'), smoothstep(h + n.y * 0.5, 0.2, 1.2)).lerp(k2.set('#9a5142'), Math.max(0, h - 0.5) * 1.5).multiplyScalar(0.72 + 0.56 * noise(p.x * 11, p.y * 9, p.z * 11));
-      if (n.y > 0.55 && h < 0.5) c.lerp(k2.set('#8a7f86'), 0.35 * noise(p.x * 6, 1, p.z * 6));
+      const [r, h] = seen(u), a = v * TAU, out = u < 0.76 ? 1 : 0.3, X = Math.cos(a), Z = Math.sin(a), rough = noise(X * 6, h * 9, Z * 6) - 0.5, hot = lava(a, h) * (h < 0.96 ? 1 : 0);
+      // Old flows lie over each other like tongues: a step where each one stopped.
+      const step = (h * 6.5 + 2.2 * noise(X * 2.6, 1, Z * 2.6)) % 1, ledge = smoothstep(step, 0.0, 0.16) * (1 - step) ** 1.4;
+      const k = 1 + out * ((back(a, h) - 0.6) * (0.30 * Math.max(0, 1 - h) ** 0.8 + 0.06) * (1 - hot) + 0.055 * ledge * (1 - hot) + 0.09 * rough + 0.045 * (noise(X * 17, h * 26, Z * 17) - 0.5) - 0.05 * hot);
+      return [X * r * R * k, h * H * (1 + lip(a) * smoothstep(h, 0.62, 1)), Z * r * R * k];
+    }), '#ffffff', { vary: 0, dirt: 0.4, ao: 0.85, paint: (p, n, c) => {
+      const a = Math.atan2(p.z, p.x), h = p.y / H, hot = lava(a, h), ridge = back(a, h), coarse = noise(p.x * 11, p.y * 9, p.z * 11), fine = noise(p.x * 34, p.y * 30, p.z * 34);
+      c.set('#2f2930').lerp(k2.set('#75666a'), smoothstep(ridge * 0.75 + coarse * 0.35, 0.3, 1.0)).lerp(k2.set('#97503e'), smoothstep(h + 0.35 * (coarse - 0.5), 0.52, 0.98) * 0.8).multiplyScalar(0.66 + 0.4 * coarse + 0.3 * fine);
+      // Pale ash stays where it is flat, a little sulphur by the mouth.
+      c.lerp(k2.set('#a89c9e'), smoothstep(n.y, 0.55, 0.9) * (1 - smoothstep(h, 0.45, 0.8)) * 0.6 * coarse).lerp(k2.set('#c9a23e'), smoothstep(h, 0.86, 0.98) * smoothstep(noise(p.x * 9 + 3, p.y * 9, p.z * 9), 0.52, 0.7) * 0.45);
       const crust = smoothstep(noise(p.x * 13, p.y * 9, p.z * 13), 0.6, 0.74) * (1 - h * 0.6);
       if (hot > 0.04) c.lerp(k2.set('#ff5410'), hot * (1 - crust * 0.8)).lerp(k2.set('#ffc04a'), Math.max(0, hot - 0.55) * (1 - crust) * (0.5 + h));
-      const lip = smoothstep(h, 0.9, 0.99) * (Math.hypot(p.x, p.z) < R * 0.272 ? 1 : 0); c.lerp(k2.set('#ff6a1c'), lip * 0.75);
-    }, glow: (p) => { const h = p.y / H, hot = lava(Math.atan2(p.z, p.x), h), crust = smoothstep(noise(p.x * 13, p.y * 9, p.z * 13), 0.6, 0.74) * (1 - h * 0.6), lip = smoothstep(h, 0.9, 0.99) * (Math.hypot(p.x, p.z) < R * 0.272 ? 0.6 : 0), v = Math.max(hot * (1 - crust) * 0.76, lip); return v > 0.08 ? 1 + v : 0; } });
+      const mouth = smoothstep(h, 0.84, 0.93) * (Math.hypot(p.x, p.z) < R * 0.262 ? 1 : 0); c.lerp(k2.set('#ff6a1c'), mouth * 0.75);
+    }, glow: (p) => { const h = p.y / H, hot = lava(Math.atan2(p.z, p.x), h), crust = smoothstep(noise(p.x * 13, p.y * 9, p.z * 13), 0.6, 0.74) * (1 - h * 0.6), mouth = smoothstep(h, 0.84, 0.93) * (Math.hypot(p.x, p.z) < R * 0.262 ? 0.6 : 0), v = Math.max(hot * (1 - crust) * 0.76, mouth); return v > 0.08 ? 1 + v : 0; } });
     // The lake in the crater, with plates of crust.
     m.put(sheet(5, 28, (u, v) => [Math.cos(v * TAU) * u * 0.36, H * 0.912 + 0.012 * noise(u * 6, v * 9, 1), Math.sin(v * TAU) * u * 0.36], null, true), '#ff9a34', { vary: 0, dirt: 0, ao: 0, glow: (p) => 1.88 - 0.8 * smoothstep(noise(p.x * 11, 3, p.z * 11), 0.56, 0.66), paint: (p, _n, c) => c.set('#ffb74a').lerp(k2.set('#a8330e'), smoothstep(noise(p.x * 11, 3, p.z * 11), 0.56, 0.66)) });
     for (let i = 0; i < 13; i++) { const a = lay() * TAU, d = 1.12 + lay() * 0.5; stone(m, Math.cos(a) * d, Math.sin(a) * d, 0.07 + lay() * 0.2, '#4c4148', { squash: 0.85, cuts: 13, paint: (p, n, c) => c.multiplyScalar(0.8 + 0.4 * noise(p.x * 25, p.y * 25, p.z * 25)).lerp(k2.set('#8d8188'), 0.3 * smoothstep(n.y, 0.3, 0.9)) }); }
@@ -447,7 +441,7 @@ const pieces = {
     const k = 1.12, bark = (p, _n, c) => c.multiplyScalar(0.7 + 0.55 * noise(p.x * 26, p.y * 8, p.z * 26));
     m.put(kit.tube([[0, -0.06, 0], [0.05, 0.5, 0.03], [-0.06, 1.0, 0], [0.06, 1.55, 0.03], [0.02, 1.9, 0]].map((p) => p.map((v) => v * k)), (t) => 0.115 * (1 - 0.55 * t) * (1 + 0.9 * Math.exp(-t * 16)) * (1 + 0.08 * Math.sin(t * 31)), { n: m.afar ? 5 : 18, sides: m.afar ? 5 : 11 }), '#7d5a4c', { paint: bark });
     for (const a of [0.4, 1.7, 2.9, 4.4, 5.4]) m.put(kit.tube([[Math.cos(a) * 0.04, 0.2, Math.sin(a) * 0.04], [Math.cos(a) * 0.17, 0.07, Math.sin(a) * 0.17], [Math.cos(a) * 0.33, -0.03, Math.sin(a) * 0.33]], (t) => lerp(0.07, 0.022, t), { n: m.afar ? 2 : 6, sides: m.afar ? 4 : 7 }), '#7d5a4c', { paint: bark });
-    const pads = [[0, 2.2, 0, 0.72], [-0.68, 1.72, 0.14, 0.56], [0.7, 1.84, -0.1, 0.58], [0.12, 1.6, 0.66, 0.5], [-0.1, 1.86, -0.62, 0.54], [0.38, 2.5, 0.2, 0.42], [-0.36, 2.42, -0.16, 0.4]], shades = [['#c5342c', '#ff9446'], ['#a5232f', '#f9653c'], ['#d8472c', '#ffc05a']];
+    const pads = [[0, 2.2, 0, 0.72], [-0.68, 1.72, 0.14, 0.56], [0.7, 1.84, -0.1, 0.58], [0.12, 1.6, 0.66, 0.5], [-0.1, 1.86, -0.62, 0.54], [0.38, 2.5, 0.2, 0.42], [-0.36, 2.42, -0.16, 0.4]], shades = [['#6d1420', '#d93a26', '#ff9a45'], ['#5c0f22', '#b9242e', '#f4643a'], ['#7a1f1c', '#e2582a', '#ffc65c']];
     canopy(m, pads, shades, k, bark);
     // Some have fallen.
     if (!m.afar) for (let j = 0; j < 22; j++) { const a = m.random() * TAU, d = 0.25 + m.random() * 0.75, b = m.random() * TAU, s = 0.075; m.put(geometry([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((c) => { const R = s * (c % 2 ? 0.42 : 1.1), e = b + (c / 10) * TAU; return [Math.cos(a) * d + Math.cos(e) * R, 0.012 + (c % 2 ? 0.012 : 0), Math.sin(a) * d + Math.sin(e) * R]; }), Array.from({ length: 10 }, () => [0, 1, 0]).flat(), [[9, 0, 1], [1, 2, 3], [3, 4, 5], [5, 6, 7], [7, 8, 9], [1, 3, 5], [1, 5, 7], [1, 7, 9]].flat()), shades[j % 3][j % 2], { dirt: 0 }); }
@@ -498,9 +492,7 @@ const pieces = {
     // Burning logs over the coals.
     m.put(sheet(5, 18, (u, v) => [Math.cos(v * TAU) * u * 0.17, 0.955 - u * u * 0.09 + 0.03 * noise(u * 7, v * 12, 3), Math.sin(v * TAU) * u * 0.17], null, true), '#ff8a2a', { dirt: 0, ao: 0, vary: 0, paint: (p, _n, c) => c.set('#ffb03c').lerp(k2.set('#7a1c0c'), smoothstep(noise(p.x * 26, 2, p.z * 26), 0.45, 0.62)), glow: (p) => 1.7 - 0.6 * smoothstep(noise(p.x * 26, 2, p.z * 26), 0.45, 0.62) });
     for (const [a, y, t] of [[0.3, 0.99, 0.12], [1.5, 1.02, -0.14], [2.6, 1.04, 0.2]]) { const x = Math.cos(a) * 0.15, z = Math.sin(a) * 0.15; m.put(tube([[-x, y - t * 0.15, -z], [0, y, 0], [x, y + t * 0.3, z]], 0.03, { n: 4, sides: 8 }), '#4a2c20', { dirt: 0, paint: (p, _n, c) => { c.multiplyScalar(0.6 + 0.8 * noise(p.x * 40, p.y * 40, p.z * 40)); if (noise(p.x * 30 + 4, p.y * 30, p.z * 30) > 0.56) c.set('#ff6a1a'); }, glow: (p) => (noise(p.x * 30 + 4, p.y * 30, p.z * 30) > 0.56 ? 1.5 : 0) }); }
-    // Tongues of fire that twist around each other.
-    const tongue = (x, z, h, r, s, low, high, g) => m.put(sheet(9, 9, (u, v) => { const a = v * TAU + u * 1.6 * s, w = r * Math.sin(Math.min(1, u * 1.15 + 0.16) * Math.PI) ** 0.8 * (1 - u) ** 0.35 * (1 + 0.16 * Math.sin(a * 3 + u * 6)), o = 0.05 * Math.sin(u * 5 + s * 2) * u; return [x + o * s + Math.cos(a) * w, 0.95 + u * h, z + o + Math.sin(a) * w]; }), '#ffffff', { mat: 'sway-55', dirt: 0, ao: 0, vary: 0, paint: (p, _n, c) => { const t = clamp((p.y - 0.95) / h, 0, 1); c.set(low).lerp(k2.set(high), smoothstep(t, 0.15, 0.95)); }, glow: g });
-    tongue(0, 0, 0.56, 0.105, 1, '#ffab32', '#ff4c0c', 1.62); tongue(0.075, 0.045, 0.36, 0.07, -1, '#ffbf4a', '#ff5a10', 1.66); tongue(-0.07, -0.05, 0.4, 0.07, 1.4, '#ffbf4a', '#ff5a10', 1.66); tongue(-0.05, 0.08, 0.28, 0.055, -1.3, '#ffd05e', '#ff6a14', 1.7); tongue(0.06, -0.08, 0.3, 0.055, 0.8, '#ffd05e', '#ff6a14', 1.7);
+    // The fire itself is drawn by the page, where it can move (FLAME in RingThemes.tsx).
     for (let i = 0; i < 5; i++) { const a = i * 1.3; stone(m, Math.cos(a) * 0.13, Math.sin(a) * 0.13, 0.055 + m.random() * 0.03, '#4c4148'); }
   },
 
@@ -599,10 +591,7 @@ const pieces = {
     for (const [x, y, z, r, f] of [[0.05, 1.98, 1.2, 0.52, 0.93], [0.42, 1.72, 0.62, 0.44, 0.66], [-0.4, 1.62, 0.42, 0.46, 0.6], [0.12, 2.0, 0.36, 0.42, 0.72], [-0.12, 1.25, -0.2, 0.32, 0.4], [-0.32, 1.84, 0.98, 0.34, 0.8]]) {
       const [X, Y, Z] = [x * k, y * k, z * k], from = curve.getPointAt(f);
       m.put(kit.tube([[from.x, from.y, from.z], [lerp(from.x, X, 0.55), lerp(from.y, Y, 0.3), lerp(from.z, Z, 0.55)], [X, Y - 0.05, Z]], (t) => lerp(0.05, 0.02, t), { n: m.afar ? 2 : 6, sides: m.afar ? 4 : 6 }), '#8d6549', { paint: bark });
-      if (m.afar) {
-        const g = new THREE.IcosahedronGeometry(r * k, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * 1.17, p.getY(i) * 0.46, p.getZ(i) * 1.02);
-        m.put(crease(g, 3).translate(X, Y, Z), '#4f9560', { mat: 'sway-6', dirt: 0, paint: rise('#2c6a50', '#93c974', Y - r * 0.4, Y + r * 0.5) });
-      } else foliage(m, [X, Y, Z], r * k, { squash: [1.16, 0.42, 1], tufts: Math.round(720 * r), color: '#3f8a5e', tip: '#b4dd84', long: 0.17, sharp: 0.036, mat: 'green' });
+      cloud(m, [X, Y, Z], r * k, { squash: [1.2, 0.5, 1.05], tile: 6, low: '#1d4a3c', mid: '#3f8a5e', high: '#bfe08a', cards: 74, size: 0.66 });
     }
     if (!m.afar) for (let i = 0; i < 4; i++) { const a = lay() * TAU, x = Math.cos(a) * 0.35, z = Math.sin(a) * 0.35 + 0.1; m.put(lathe([[0, 0], [0.03, 0.01], [0.042, 0.035], [0.03, 0.065], [0, 0.085]], 9, { hard: 0.3, wave: (b, y) => 1 + 0.16 * Math.sin(b * 5 + y * 160) }).rotateZ(1.2).translate(x, 0.035, z), '#7a5236'); }
     stone(m, -0.34, 0.16, 0.24, '#bfb29c', { paint: mossy(0.6, '#8fa35a') }); stone(m, -0.14, 0.32, 0.11, '#a99f92', { paint: mossy(0.6, '#8fa35a') });
@@ -648,28 +637,34 @@ function firs(m, seed, trees) {
   for (const [x, z, tall] of trees) {
     const h = tall * (0.95 + lay() * 0.14), wide = h * 0.29;
     m.put(kit.tube([[x, 0, z], [x, h * 0.45, z], [x, h * 0.96, z]], (t) => lerp(0.03 * h, 0.006, t), { n: m.afar ? 1 : 5, sides: m.afar ? 4 : 7 }), '#5a4032', { paint: (p, _n, c) => c.multiplyScalar(0.7 + 0.6 * noise(p.x * 30, p.y * 9, p.z * 30)) });
-    if (m.afar) {
-      const tiers = h > 2.2 ? 6 : 5;
-      for (let t = 0; t < tiers; t++) {
-        const k = t / tiers, y = h * (0.1 + 0.84 * k), r = wide * (1.08 - k * 0.86), high = (h * 1.05) / tiers + 0.06, n = 14, turn = lay() * 2;
-        const skirt = (R, lift, dip, low, tip) => m.put(kit.sheet(2, n, (u, v) => { const i = Math.round(v * n) % 2, a = v * TAU + turn, e = i ? 0.72 : 1, q = u * R * e; return [x + Math.cos(a) * q, y + lift + high * (1 - u) ** 1.25 - (u === 1 && !i ? dip : 0), z + Math.sin(a) * q]; }, null, true), '#ffffff', { mat: 'sway-6', dirt: 0, vary: 0, paint: rise(low, tip, y, y + high) });
-        skirt(r, 0, r * 0.2, '#2c6152', '#4f8a76'); skirt(r * 0.86, 0.02 + r * 0.1, r * 0.06, '#dcebf8', '#ffffff');
-      }
-      continue;
-    }
-    // Boughs in whorls: a rib that droops, needles on both sides, snow lying on top.
-    const whorls = Math.round(5 + h * 2.2);
+    // Boughs in whorls, each a spray of needles cut out of the picture (tile 4): it droops, and snow lies along its rib.
+    const whorls = Math.round((5 + h * 2.4) * (m.afar ? 0.62 : 1)), at = [], normal = [], paint = [], uvs = [], index = [];
     for (let t = 0; t < whorls; t++) {
-      const k = t / (whorls - 1), y = h * (0.12 + 0.8 * k ** 0.92), r = wide * (1.06 - k * 0.93), n = Math.max(5, Math.round(11 - k * 6)), turn = lay() * TAU;
+      const k = t / (whorls - 1), y = h * (0.11 + 0.82 * k ** 0.92), r = wide * (1.08 - k * 0.93), n = Math.max(m.afar ? 4 : 5, Math.round((12 - k * 6) * (m.afar ? 0.6 : 1))), turn = lay() * TAU;
       for (let i = 0; i < n; i++) {
-        const a = turn + ((i + (m.random() - 0.5) * 0.4) / n) * TAU, long = r * (0.86 + m.random() * 0.26), w = long * (0.5 + 0.14 * k) + 0.02, up = 0.12 + 0.5 * k, dx = Math.cos(a), dz = Math.sin(a), s = m.random() * 9;
+        const a = turn + ((i + (m.random() - 0.5) * 0.4) / n) * TAU, long = r * (0.9 + m.random() * 0.26) + 0.04, w = long * (m.afar ? 1.35 : 1.02) + 0.03, up = 0.10 + 0.5 * k, dx = Math.cos(a), dz = Math.sin(a), s = m.random() * 9, shade = 0.84 + m.random() * 0.3;
         const rib = (u) => [long * u, long * (up * u - (0.42 + up * 0.55) * u * u)];
-        const wing = (u) => w * Math.sin(Math.PI * Math.min(1, u * 0.82 + 0.16)) ** 0.9;
-        const place = (u, v, lift, squeeze = 1) => { const [o, q] = rib(u), e = (v - 0.5) * wing(u) * squeeze; return [x + dx * o - dz * e, y + q + lift - Math.abs(e) * 0.42, z + dz * o + dx * e]; };
-        m.put(sheet(9, 2, (u, v) => { const edge = Math.abs(v - 0.5) * 2, jag = Math.round(u * 9) % 2 ? 0.55 : 1.12; return place(Math.min(1.06, u + edge * 0.13), 0.5 + (v - 0.5) * jag, 0); }, null, true), '#ffffff', { mat: 'sway-6', vary: 0.09, dirt: 0, ao: 0.85, paint: (p, _n, c) => { const d = Math.hypot(p.x - x, p.z - z) / long; c.set('#1f4d40').lerp(k2.set('#5f9c80'), smoothstep(d, 0.25, 1.05)).multiplyScalar(0.8 + 0.4 * noise(p.x * 46, p.y * 20, p.z * 46)); } });
-        m.put(sheet(4, 2, (u, v) => { const t = 0.1 + u * 0.78, e = Math.sin(u * Math.PI) ** 0.5 * (1 - Math.abs(v - 0.5) * 2); return place(t, v, 0.008 + (0.04 + 0.03 * noise(t * 7 + s, v * 3, 4)) * e, 0.44 + 0.3 * noise(t * 8 + s, 2, 2)); }, null, true), '#ffffff', { mat: 'sway-6', vary: 0.02, dirt: 0, ao: 0.6, paint: ice });
+        const place = (u, v, lift, wide) => { const [o, q] = rib(u), e = (v - 0.5) * wide; return [x + dx * o - dz * e, y + q + lift - Math.abs(e) * 0.36, z + dz * o + dx * e]; };
+        // The needles, then the same bough a little smaller and white: snow caught between them.
+        for (const [lift, size, white] of [[0, 1, 0], [0.022 + 0.02 * long, 0.88, 1]]) {
+          const e = at.length / 3, rows = m.afar ? 1 : 3;
+          for (let j = 0; j <= rows; j++) for (const v of [0, 0.5, 1]) {
+            const u = (j / rows) * size;
+            at.push(...place(u, v, lift, w * size));
+            normal.push(dx * 0.35 + (v - 0.5) * -dz * 0.5, 0.86, dz * 0.35 + (v - 0.5) * dx * 0.5);
+            if (white) k1.set('#c4d9ee').lerp(k2.set('#ffffff'), 0.35 + 0.65 * u); else k1.set('#1b4a3c').lerp(k2.set('#6fae88'), u * 0.9).multiplyScalar(shade);
+            paint.push(k1.r * (white ? 1.25 : 1), k1.g * (white ? 1.25 : 1), k1.b * (white ? 1.25 : 1));
+            uvs.push((0.01 + v * 0.98) / 4, (1 + 0.01 + (1 - j / rows) * 0.98) / 2);
+          }
+          for (let j = 0; j < rows; j++) for (const c of [0, 1]) { const f = e + j * 3 + c; index.push(f, f + 1, f + 3, f + 1, f + 4, f + 3); }
+        }
+        if (!m.afar) m.put(sheet(4, 2, (u, v) => { const t = 0.06 + u * 0.72, e = Math.sin(u * Math.PI) ** 0.5 * (1 - Math.abs(v - 0.5) * 2); return place(t, v, 0.012 + (0.035 + 0.035 * noise(t * 7 + s, v * 3, 4)) * e, w * Math.sin(Math.PI * (t * 0.8 + 0.18)) * (0.26 + 0.24 * noise(t * 8 + s, 2, 2))); }, null, true), '#ffffff', { mat: 'sway-6', vary: 0.02, dirt: 0, ao: 0.6, paint: ice });
       }
     }
+    const g = new THREE.BufferGeometry();
+    for (const [name, list, wide] of [['position', at, 3], ['normal', normal, 3], ['color', paint, 3], ['uv', uvs, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, wide));
+    g.setIndex(index);
+    m.put(g, '#ffffff', { mat: 'fronds', vary: 0, dirt: 0, ao: 0.45 });
     m.put(lathe([[0, 0], [0.05, 0.03], [0.035, 0.12], [0.012, 0.2], [0, 0.23]], 8, { hard: 0 }).translate(x, h * 0.93, z), SNOW, { mat: 'sway-6', dirt: 0, paint: ice });
   }
   if (!m.afar) for (let i = 0; i < 3; i++) { const a = lay() * TAU; m.put(lathe([[0, 0], [0.028, 0.01], [0.036, 0.05], [0.02, 0.1], [0, 0.115]], 8, { hard: 0.3, wave: (b, y) => 1 + 0.15 * Math.sin(b * 5 + y * 150) }).rotateZ(1.3).translate(Math.cos(a) * 0.78, 0.12, Math.sin(a) * 0.74), '#7a5236'); }
@@ -711,4 +706,4 @@ function palms(m, seed, trees) {
 /** Lists made with these tools: `few` follows the coarse copy. */
 export const land = (list) => Object.fromEntries(Object.entries(list).map(([name, make]) => [name, (m) => { few = !!m.afar; make(m); few = false; }]));
 export const rings = land(pieces);
-export { SNOW, SHADE, ball, canopy, cylinder, few, ice, lathe, leaves, mix, mound, rise, rope, sculpt, sheet, snowy, stone, tube, tuft };
+export { SNOW, SHADE, ball, cylinder, few, ice, lathe, leaves, mix, mound, rise, rope, sculpt, sheet, snowy, stone, tube, tuft };

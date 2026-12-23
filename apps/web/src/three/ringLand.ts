@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { mistTexture } from './voxel';
 import { RINGS, type RingTheme } from '@towncoded/shared';
 import { RELIEF, reliefTexture, rockTexture } from './groundRelief';
-import { townLight } from './townLight';
+import { noiseTexture, townLight } from './townLight';
+import { handGrain } from './handGrain';
+import { cutOut, LEAF_CUT, leafAside } from './leafAtlas';
 
 /** The clock, the dark and the snow, shared by everything drawn on the themed rings. */
 export const ringAir = { time: { value: 0 }, night: { value: 0 }, snow: { value: 0 } };
@@ -183,8 +185,9 @@ let clay: THREE.MeshStandardMaterial | null = null;
 export function ringClay(): THREE.MeshStandardMaterial {
   if (clay) return clay;
   clay = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, side: THREE.DoubleSide });
+  cutOut(clay);
   clay.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { ringTime: ringAir.time, ringNight: ringAir.night, ringSnow: ringAir.snow });
+    Object.assign(shader.uniforms, { ringTime: ringAir.time, ringNight: ringAir.night, ringSnow: ringAir.snow, leafAside });
     shader.vertexShader = 'attribute vec2 fx; uniform float ringTime; varying float vFx, vUp;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       vFx = fx.x; vUp = objectNormal.y;
@@ -193,14 +196,17 @@ export function ringClay(): THREE.MeshStandardMaterial {
       wind += .22 * vec2(sin(ringTime * 4.1 + position.y * 3. + position.x * 5.), cos(ringTime * 3.7 + position.y * 2.6 + position.z * 5.));
       transformed.xz += wind * fx.y;
     `);
-    shader.fragmentShader = 'uniform float ringNight, ringSnow; varying float vFx, vUp;\n' + shader.fragmentShader
+    shader.fragmentShader = 'uniform float ringNight, ringSnow, leafAside; varying float vFx, vUp;\n' + shader.fragmentShader
+      // Leaves are cut out of their picture; everything else stands on its full square.
+      .replace('#include <alphamap_fragment>', LEAF_CUT)
       .replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.84, .89, .94), ringSnow * .85 * smoothstep(.42, .85, vUp) * step(vFx, .3));
         float lamp = min(vFx, 1.) * smoothstep(.12, .8, ringNight), fire = max(0., vFx - 1.);
         diffuseColor.rgb *= 1. - .6 * max(lamp, fire);`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// Light that bounces under crowns and roofs.\ntotalEmissiveRadiance += diffuseColor.rgb * .17 * (1. - ringNight * .75) * (1.15 - vUp * .5);\ntotalEmissiveRadiance += vColor.rgb * (lamp * 1.25 + fire * (1.35 + ringNight * .5));')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// Light that bounces under crowns and roofs.\ntotalEmissiveRadiance += diffuseColor.rgb * .17 * (1. - ringNight * .75) * (1.15 - vUp * .5);\n// What shines keeps its faces.\ntotalEmissiveRadiance += vColor.rgb * (lamp * (.72 + .55 * dot(normal, vec3(-.30, .78, .55))) + fire * (1.35 + ringNight * .5));')
       // Thin leaves are lit alike on both sides.
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
+    handGrain(shader);
     townLight(shader);
   };
   clay.customProgramCacheKey = () => 'ring-clay';
@@ -301,13 +307,14 @@ let drift: THREE.ShaderMaterial | null = null;
 /** Everything that floats over a ring, in one mesh. `kind.x`: 0 leaf, 1 snow, 2 firefly, 3 ember, 4 steam or smoke, 5 glint on the water. */
 export function ringDrift(): THREE.ShaderMaterial {
   return (drift ??= new THREE.ShaderMaterial({
-    uniforms: { ringNight: ringAir.night, ringTime: ringAir.time, mist: { value: mistTexture() } },
+    uniforms: { ringNight: ringAir.night, ringTime: ringAir.time, mist: { value: mistTexture() }, noise: { value: noiseTexture() } },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: `
       attribute vec3 origin, tone; attribute vec4 kind;
-      uniform float ringTime, ringNight; varying vec2 vAt; varying vec3 vTone; varying float vAlpha, vAdd, vKind;
+      uniform float ringTime, ringNight; varying vec2 vAt; varying vec3 vTone; varying float vAlpha, vAdd, vKind, vSeed;
       void main() {
+        vSeed = kind.z;
         float k = kind.x, size = kind.y, seed = kind.z, high = kind.w, t = ringTime * (.75 + seed * .5) + seed * 60.;
         vec3 c = origin; float roll = 0., wide = 1.; vAlpha = 1.; vAdd = 0.;
         if (k < .5) {
@@ -329,27 +336,48 @@ export function ringDrift(): THREE.ShaderMaterial {
           float life = fract(t * .075);
           c += vec3(life * life * .9 + sin(t * .4) * .12, life * high, cos(t * .33) * .16 + life * .25);
           size *= .45 + life * 1.5; roll = t * .12; vAlpha = smoothstep(0., .15, life) * pow(1. - life, 1.3) * mix(.72, .42, ringNight);
+        } else if (k > 5.5) {
+          // It lets see through when it is right in front of the eyes.
+          c.y += high * .5; vAlpha = smoothstep(1.2, 3., length((modelViewMatrix * vec4(c, 1.)).xyz));
         } else {
           vAlpha = pow(.5 + .5 * sin(t * 1.9), 14.); size *= .5 + vAlpha * .6; c.y += size * .42; vAdd = 1.;
         }
         vec4 at = modelViewMatrix * vec4(c, 1.);
-        vec2 q = position.xy * vec2(wide, 1.) * size;
+        vec2 q = position.xy * (k > 5.5 ? vec2(size, high) : vec2(wide, 1.) * size);
         at.xy += mat2(cos(roll), sin(roll), -sin(roll), cos(roll)) * q;
         gl_Position = projectionMatrix * at;
         vAt = position.xy * 2.; vTone = tone * (vAdd > .5 ? 1. : mix(1., .42, ringNight)); vKind = k;
       }`,
     fragmentShader: `
-      uniform sampler2D mist; varying vec2 vAt; varying vec3 vTone; varying float vAlpha, vAdd, vKind;
+      uniform sampler2D mist, noise; uniform float ringTime; varying vec2 vAt; varying vec3 vTone; varying float vAlpha, vAdd, vKind, vSeed;
       void main() {
+        if (vKind > 5.5) {
+          // Fire: a body that narrows as it climbs, bent and torn by two winds, white where it is born.
+          float y = vAt.y * .5 + .5, t = ringTime * (.9 + vSeed * .3);
+          vec2 slow = texture2D(noise, vec2(vAt.x * .10 + vSeed, y * .30 - t * .55)).rg, quick = texture2D(noise, vec2(vAt.x * .26 + vSeed * 3., y * .42 - t * 1.05)).gb;
+          float x = vAt.x + (slow.x - .5) * 1.5 * y + (quick.x - .5) * .5 * y;
+          float body = .56 * pow(max(0., 1. - y), .62) * smoothstep(-.12, .20, y) - abs(x) + (quick.y - .5) * .62 * (.25 + y) + (slow.y - .5) * .45 * y;
+          float skin = smoothstep(.0, .11, body) * smoothstep(1., .86, y), heart = smoothstep(.12, .46, body + .14 * (1. - y));
+          vec3 fire = mix(mix(vec3(.93, .20, .02), vec3(1., .55, .08), smoothstep(.02, .24, body)), vec3(1., .93, .62), heart * (1. - y * .75));
+          float a = skin * mix(.96, .72, y) * vAlpha;
+          if (a < .01) discard;
+          gl_FragColor = vec4(fire * a, a * .72);
+          return;
+        }
         float r = length(vAt), shape;
-        if (vKind < .5) shape = 1. - smoothstep(.75, .95, length(vec2(vAt.x * 3.4 / (1.2 - abs(vAt.y)), vAt.y)));
+        float shade = 1.;
+        if (vKind < .5) {
+          // A leaf of bamboo: long, one half in the light, a rib in the middle.
+          float bend = vAt.x - .10 * (1. - vAt.y * vAt.y), wide = .24 * (1. - vAt.y * vAt.y) * (1.15 - .45 * vAt.y);
+          shape = smoothstep(.0, .05, wide - abs(bend)); shade = (bend > 0. ? 1.06 : .84) + .22 * (1. - smoothstep(.0, .035, abs(bend)));
+        }
         else if (vKind < 1.5) shape = 1. - smoothstep(.35, .95, r);
         else if (vKind > 3.5 && vKind < 4.5) shape = texture2D(mist, vAt * .5 + .5).a;
         else if (vKind > 4.5) shape = max(0., 1. - r) * (exp(-abs(vAt.x) * 9.) + exp(-abs(vAt.y) * 9.));
         else shape = exp(-r * r * 6.) * .75 + 1. - smoothstep(.12, .3, r);
         float a = shape * vAlpha;
         if (a < .01) discard;
-        vec3 c = sRGBTransferOETF(vec4(vTone, 1.)).rgb;
+        vec3 c = sRGBTransferOETF(vec4(vTone * shade, 1.)).rgb;
         gl_FragColor = vec4(c * a, a * (1. - vAdd));
       }`,
   }));

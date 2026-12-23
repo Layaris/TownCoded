@@ -52,7 +52,10 @@ const fragmentShader = `
     color += glow * dusk * .20 * exp(-abs(up - .06) * 5.) * near * near;
     float sun = distance(d, sunAt);
     color += dusk * glow * .34 * exp(-sun * 8.);
-    color = mix(color, max(color, mix(vec3(1., .74, .40), vec3(1., .93, .70), smoothstep(.045, .0, sun))), min(1., dusk * 2.4) * (1. - smoothstep(.037, .041, sun)));
+    // By day it is too bright to have a colour: white, with a soft rim and a wide halo. Going down it turns to gold and its edge is seen.
+    float gold = smoothstep(.12, .62, dusk), shining = glowPower > .01 ? 1. - min(1., cover * 1.6) : 0.;
+    color += shining * (1. - dark) * (1. - gold) * vec3(1., .95, .84) * (.62 * exp(-max(0., sun - .03) * 26.) + .16 * exp(-sun * 6.));
+    color = mix(color, mix(vec3(1., 1., .97), max(color, mix(vec3(1., .74, .40), vec3(1., .93, .70), smoothstep(.045, .0, sun))), gold), shining * (1. - dark) * (1. - smoothstep(mix(.026, .037, gold), .041, sun)));
     float clear = 1. - min(1., cover * 2.2);
     if (clear * (1. - dark) > .01) {
       // Veils of ice very high up, combed by the wind: long along one way, torn across it.
@@ -82,11 +85,16 @@ const fragmentShader = `
       vec3 pole = normalize(vec3(.52, .60, -.61));
       float off = dot(d, pole);
       vec3 along = normalize(cross(pole, vec3(0., 0., 1.)));
-      vec2 q = vec2(atan(dot(d, along), dot(d, cross(pole, along))), off);
-      float dust = texture2D(grain, q * vec2(.62, .8) + .2).r * .5 + texture2D(grain, q * vec2(1.7, 1.9)).r * .3 + texture2D(grain, q * vec2(2.9, 3.1) + .4).g * .2;
-      float river = exp(-off * off * 46.) * (.25 + 1.2 * smoothstep(.36, .66, dust));
-      river *= 1. - .62 * exp(-pow(off + (dust - .5) * .20, 2.) * 420.);
-      color += dark * clear * river * mix(vec3(.07, .10, .26), vec3(.26, .20, .30), smoothstep(.42, .68, dust)) * .62;
+      // Around the sky as around a ring, so it has no seam.
+      vec2 ringed = normalize(vec2(dot(d, along), dot(d, cross(pole, along))) + 1e-4);
+      vec2 q = ringed * .36 * exp(off);
+      float dust = texture2D(grain, q * 1.1 + .2).r * .42 + texture2D(grain, q * 3.1).r * .27 + texture2D(grain, q * 6.7 + .4).g * .19 + texture2D(grain, q * 14. + .1).g * .12;
+      float bed = exp(-off * off * 38.), river = bed * (.22 + 1.25 * smoothstep(.36, .68, dust));
+      // Clouds of dust run along the middle and fork.
+      float lane = off + (texture2D(grain, q * 2.3 + .6).r - .5) * .26;
+      river *= 1. - .72 * exp(-lane * lane * 330.) * smoothstep(.30, .56, texture2D(grain, q * 1.7 + .8).g);
+      vec3 cloudy = mix(mix(vec3(.05, .09, .26), vec3(.20, .20, .42), smoothstep(.34, .54, dust)), vec3(.46, .36, .40), smoothstep(.54, .74, dust));
+      color += dark * clear * river * cloudy * .60;
       // Its smallest stars, too many to be counted.
       vec3 cell = d * 190.; vec3 home = floor(cell);
       float luck = fract(sin(dot(home, vec3(12.9898, 78.233, 37.719))) * 43758.5453);

@@ -317,7 +317,7 @@ export function streamer(m, [x, y, z], h) {
  * Leaves on the skin of a cushion: small squares bent around it, each with a spray from the picture of `leafAtlas.ts`
  * (`tile` is its place there, as in `TILES` of scripts/scenery/kit.py). Same light and paint as `sprays()` of the scenery.
  */
-function sprays(m, [x, y, z], r, { squash, count, size, tile, tone, below = 0.3, lean = 0.4, bend = 0.26 }) {
+export function sprays(m, [x, y, z], r, { squash, count, size, tile, tone, below = 0.3, lean = 0.4, bend = 0.26 }) {
   const position = [], normal = [], paint = [], index = [], uvs = [], d = V(), out = V(), face = V(), up = V(), side = V(), q = V(), n = V(), rnd = () => m.random() - 0.5;
   for (let i = 0; i < count; i++) {
     const h = 1 - ((i + 0.5) / count) * (2 - below * 2), a = i * 2.399963 + m.random() * 0.6, s = Math.sqrt(1 - h * h), k = 0.82 + m.random() * 0.16;
