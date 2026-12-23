@@ -14,6 +14,8 @@ import { SeasonalDrift } from './SeasonalDrift';
 import { useReducedMotion } from './useReducedMotion';
 import { SkyDome, skyBolt, strike } from './SkyDome';
 import { skyLight } from './skyLight';
+import { cloudStep } from './skyShapes';
+import { isleMaterial } from './isleShapes';
 import { ISLAND_R } from './layout';
 
 /** Hour of day (fractional) in the town's time zone. */
@@ -339,6 +341,7 @@ export function Clouds({ count = 9, seed = 'sky' }: { count?: number; seed?: str
   );
 }
 
+const ON_FOOT = new Set(['kappa', 'nurikabe', 'bakeneko']);
 /** It stays in the sky: the tengu keeps his wings open. */
 const aloft: RefObject<PetAct> = { current: { air: true } };
 
@@ -361,6 +364,8 @@ export function Yokai({ raid, lang, showLabel }: { raid: RaidView; lang: 'en' | 
     <group ref={ref} position={[-6, 13, -30]}>
       {!calm && <Ceremony kind="portal" color={def.color} />}
       <Vox model={`yokai:${def.id}`} parts={() => yokaiParts(def.id, def.color)} scale={2.2} castShadow={false} act={aloft} />
+      {/* The ones without wings, legs of a spider or a sea of their own come riding on a cloud. */}
+      {ON_FOOT.has(def.id) && <mesh geometry={cloudStep().near} material={isleMaterial()} raycast={() => null} dispose={null} position={[0, 0.12, 0]} scale={def.id === 'nurikabe' ? [5.2, 4, 3.6] : 3.6} />}
       {showLabel && (
         <Html position={[0, 6.5, 0]} center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
           <div className="label3d" style={{ transform: 'none' }}>
