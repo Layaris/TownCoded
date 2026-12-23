@@ -437,9 +437,22 @@ def jaw(h, top, low, lift, tone=.95, wide=86, rows=12, n=46):
     h._add(V, T, N, tone, np.repeat(np.linspace(.35, .8, rows), n), np.full(len(V), .5), F, np.tile(np.linspace(-40, 40, n), rows))
 
 
+def bend(x, y):
+    """A soft line through these points: no corner on a cheek."""
+    x, y = np.array(x, float), np.array(y, float)
+    m = np.gradient(y, x)
+    def line(f):
+        f = np.clip(f, x[0], x[-1])
+        i = np.clip(np.searchsorted(x, f, 'right') - 1, 0, len(x) - 2)
+        d = x[i + 1] - x[i]
+        t = (f - x[i]) / d
+        return (2 * t ** 3 - 3 * t ** 2 + 1) * y[i] + (t ** 3 - 2 * t ** 2 + t) * d * m[i] + (3 * t ** 2 - 2 * t ** 3) * y[i + 1] + (t ** 3 - t ** 2) * d * m[i + 1]
+    return line
+
+
 # From the ears along the cheeks, under the mouth.
-TOP = lambda f: np.interp(f, [0, 9, 16, 26, 40, 60, 86], [-45, -44, -38, -32, -28, -19, 0])
-LOW = lambda f: np.interp(f, [0, 30, 60, 86], [-68, -64, -48, -16])
+TOP = bend([0, 9, 17, 27, 40, 56, 70, 80, 88], [-46, -45, -38, -31.5, -30, -27, -18, -7, 6])
+LOW = bend([0, 30, 60, 78, 88], [-70, -66, -50, -30, -12])
 
 
 def beard_mustache():
@@ -451,26 +464,46 @@ def beard_mustache():
 def beard_goatee():
     h = Hair('goatee', 2, 'beard-')
     for x, w, e in ((-.045, .034, 1.345), (.045, .034, 1.345), (0, .046, 1.300)):
-        h.lock([face_at(x * .7, 1.445, .000), face_at(x, 1.410, .026), [x * .8, 1.365, .405], [x * .3, e, .395]], w, root=.75, full=.35, point=1.8, high=.6, out=(x * 3, -.1, 1))
+        m = face_at(x, 1.410, .016)
+        h.lock([face_at(x * .7, 1.445, -.002), m, m * [.8, 1, 1] + [0, -.045, -.004], m * [.3, 1, 1] + [0, e - 1.410, -.022]], w, root=.75, full=.35, point=1.8, high=.6, out=(x * 3, -.1, 1))
     moustache(h, .098, .022, -.010)
     return h.finish(HEAD)
 
 
 def beard_short():
     h = Hair('short', 3, 'beard-')
-    jaw(h, TOP, LOW, .020)
-    moustache(h, .112, .024, -.022)
+    jaw(h, TOP, LOW, .018, wide=88, rows=16, n=60)
+    # Short tufts along its lower edge, or it would look like a mask.
+    for i in range(-10, 11):
+        phi = i * 7.4
+        t = float(LOW(abs(phi))) + 15
+        a, m = at(phi, t, .012), at(phi, t - 9, .030)
+        h.lock([a, m, m * [.93, 1, .98] + [0, -.034 - .020 * np.cos(np.radians(phi)), 0]], .036, root=.6, full=.4, point=1.6, high=.42, rows=10, sides=7, tone=.95)
+    moustache(h, .118, .025, -.024)
     return h.finish(HEAD)
 
 
 def beard_full():
     h = Hair('full', 4, 'beard-')
-    jaw(h, TOP, LOW, .036)
-    for phi, long, w in ((-60, .09, .070), (-45, .13, .078), (-30, .17, .082), (-15, .205, .084), (15, .205, .084), (30, .17, .082), (45, .13, .078), (60, .09, .070), (0, .235, .092)):
-        t = float(TOP(abs(phi))) - 6
-        a, m = at(phi, t, .012), at(phi, t - 14, .050)
-        h.lock([a, m, m * [.86, 1, .96] + [0, -long * .55, .0], m * [.62, 1, .88] + [0, -long, .0]], w, root=.6, full=.4, point=2.1, high=.5)
-    moustache(h, .135, .036, -.018, .65)
+    jaw(h, TOP, LOW, .034, wide=88)
+    # Three rows of slender locks, one over the other like the feathers of a wing: they follow the jaw and meet under the chin.
+    for row, (n, drop, long, w, puff) in enumerate(((9, 17, .150, .046, .030), (8, 10, .128, .044, .044), (7, 3, .104, .040, .050))):
+        for i in range(-n, n + 1):
+            f = (i + (.5 if row % 2 else 0)) / n
+            if abs(f) > 1:
+                continue
+            phi = 69 * np.sign(f) * abs(f) ** .92
+            if row == 2 and abs(phi) < 13:
+                continue  # the mouth
+            middle = np.cos(np.radians(phi)) ** 1.5
+            t = float(TOP(abs(phi))) - drop
+            a = at(phi, t, .006)
+            m = at(phi, t - 9, .016 + (puff - .016) * min(1, middle * 1.7))
+            down = long * (.38 + .92 * middle) * h.r.uniform(.90, 1.12)
+            b = m * [.93, 1, .97] + [0, -down * .55, .004]
+            e = m * [.70 - .10 * middle, 1, .90] + [h.r.uniform(-.010, .010), -down * 1.08, -.012]
+            h.lock([a, m, b, e], w * (.80 + .28 * middle), root=.55, full=.36, point=1.7, high=.52, rows=11, sides=7, tone=.93 + .035 * row)
+    moustache(h, .148, .034, -.026, .62)
     return h.finish(HEAD)
 
 
