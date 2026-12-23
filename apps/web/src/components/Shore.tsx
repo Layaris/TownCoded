@@ -149,7 +149,7 @@ export function Shore({ handle, world, near, keys, basket, onBasket, onRod, onFo
     <>
       {fishing && (
         <section className="shore-rod" aria-live="polite">
-          <p>{line.state === 'wait' ? w.waiting : line.state === 'bite' ? w.bite : line.state === 'tug' ? w.tug : w.hold}</p>
+          <p>{line.state === 'wait' ? (line.missed ? w.early : w.waiting) : line.state === 'bite' ? w.bite : line.state === 'tug' ? w.tug : line.missed ? w.missed : w.hold}</p>
           {line.of > 1 && <span className="shore-pips" aria-label={`${line.n}/${line.of}`}>{Array.from({ length: line.of }, (_, i) => <i key={i} data-on={i < line.n - (line.state === 'tug' ? 1 : 0)} />)}</span>}
           <button className="shore-pull" data-now={now} key={`${line.state}:${line.since}`} style={{ '--ms': `${line.ms}s` } as CSSProperties} aria-label={w.pull} onPointerDown={(e) => {
             e.preventDefault();
