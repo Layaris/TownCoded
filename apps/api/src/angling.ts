@@ -90,7 +90,11 @@ export class Angling {
 
   private pull(l: Line, now: number): void {
     const r = RULES.angling;
-    if (l.phase === 'bite') return this.next(l, now);
+    if (l.phase === 'bite') {
+      // Hooked, and said at once: a page that still showed "pull!" had it pulled again, and that was a mistake.
+      this.doors.toIsland(l.who.island, { type: 'line', handle: l.who.handle, how: 'ok' });
+      return this.next(l, now);
+    }
     if (l.phase === 'tug') {
       l.done++;
       this.doors.toIsland(l.who.island, { type: 'line', handle: l.who.handle, how: 'ok' });
