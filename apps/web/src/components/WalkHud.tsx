@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as Pointer, type ReactNode } from 'react';
-import { RULES, STROLL_MOVE, isMountKind, lapCourse, sayAbyss, type AbyssMessage, type IsleGameKind, type LapView, type WorldSnapshot } from '@towncoded/shared';
+import { RULES, STROLL_MOVE, isMountKind, lapCourse, sayAbyss, type AbyssMessage, type CraneNews, type KittenNews, type IsleGameKind, type LapView, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
 import { ready } from '../audio/mixer';
@@ -11,6 +11,8 @@ import { isPlaying, myGame, useGame } from '../three/playground';
 import { freeSeat } from '../three/places';
 import { carrierOf, heldPose, strike, touch, useTogether } from '../three/together';
 import { forgetAbyss, hearAbyss, inDescent, pitNow, takeWish, useInPit, useParty } from '../three/abyss';
+import { calm, craneNear, forgetCrane, hearCrane, openParcel, useCrane } from '../three/crane';
+import { hearKitten } from '../three/kitten';
 import { angling, myLine, pull, reelIn } from '../three/shore';
 import { walkers, type Walk } from '../three/walkers';
 import { leaveCourse, useCourse } from '../three/courses';
@@ -33,6 +35,7 @@ import { CourseHud, courseKey, loadCourses, runCourse } from './Courses';
 import { MiniMap } from './MiniMap';
 import { MasterPanel } from './Practice';
 import { clock } from './clock';
+import { CraneCard } from './CraneCard';
 import { Shore, type ShoreKeys } from './Shore';
 import './walk.css';
 
@@ -83,10 +86,13 @@ function useBroadcast(handle: string, off: boolean) {
         const gate = takeWish();
         if (gate) ws?.send(gate);
       };
-      // Only the pagoda speaks here: what happens down there is for who is down there.
+      // Only the pagoda, the paper crane and the hidden kitten speak here: what is for this walk alone.
       ws.onmessage = (e) => {
         try {
-          hearAbyss(JSON.parse(e.data as string) as AbyssMessage);
+          const m = JSON.parse(e.data as string) as AbyssMessage | CraneNews | KittenNews;
+          if (m.type === 'crane' || m.type === 'crane_gift') hearCrane(m);
+          else if (m.type === 'kitten') hearKitten(m, handle);
+          else hearAbyss(m);
         } catch {
           // not for us
         }
@@ -125,6 +131,7 @@ function useBroadcast(handle: string, off: boolean) {
       clearTimeout(retry);
       ws?.close();
       forgetAbyss();
+      forgetCrane();
     };
   }, [handle, off]);
 }
@@ -132,6 +139,12 @@ function useBroadcast(handle: string, off: boolean) {
 /** Only Chromium hands Ctrl+W to a full-screen page. Anywhere else it closes the tab, so there Ctrl never crouches. */
 const ctrlFree = () => !!document.fullscreenElement && 'keyboard' in navigator;
 const canFill = () => document.fullscreenEnabled && matchMedia('(any-pointer: fine)').matches;
+
+/** A kitten is hidden in the home of this spirit. */
+const kittenIn = (world: WorldSnapshot, handle?: string) => {
+  const tag = world.agents.find((a) => a.handle === handle)?.ownerTag;
+  return !!world.plots.find((p) => p.ownerTag === tag)?.kitten;
+};
 
 export interface WalkHudProps {
   handle: string;
@@ -489,10 +502,13 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     else onDoor(d.kind === 'cast' ? { ...d, kind: 'fish' } : d);
     root.current?.focus({ preventScroll: true });
   };
+  const crane = useCrane();
+  const parcel = free && craneNear();
+  useEffect(() => void (calm.now = free && !covered), [free, covered]);
   const tourKey = useRef<(() => void) | null>(null);
   /** What E and Q do in hide and seek; elsewhere Q throws. */
   const hide = game?.g.kind === 'hide' ? (game.g.it === game.me ? 'grab' : 'shape') : null;
-  const now = { indoors: indoors || pit, door: pit || dueling || gaming || indoors || climbing || coursing ? null : door, covered, onDoor: enter, onExit: pit ? () => void climbOut() : dueling ? () => void surrender() : gaming ? () => void quitGame() : climbing ? sky.leave : coursing ? leaveCourse : onExit, dueling: combat, grounded: gaming || coursing || pit, land, hide, rival, ask: challenge.ask, panel };
+  const now = { indoors: indoors || pit, door: pit || dueling || gaming || indoors || climbing || coursing ? null : door, covered, onDoor: enter, onExit: pit ? () => void climbOut() : dueling ? () => void surrender() : gaming ? () => void quitGame() : climbing ? sky.leave : coursing ? leaveCourse : onExit, dueling: combat, grounded: gaming || coursing || pit, land, hide, rival, ask: challenge.ask, panel, parcel };
   const wheelRef = useRef(wheel);
   wheelRef.current = wheel;
   const latest = useRef(now);
@@ -551,6 +567,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         return;
       }
       if (e.code === 'KeyR' && now.rival && !e.repeat) return void now.ask(now.rival.handle);
+      if (e.code === 'KeyE' && now.parcel) return e.repeat ? undefined : openParcel();
       if (e.code === 'KeyE' && !e.repeat && tourKey.current) return tourKey.current();
       if (e.code === 'KeyE' && now.door && !e.repeat) return now.onDoor(now.door);
       if (e.code === 'KeyH' || e.key === '?') {
@@ -803,7 +820,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         </section>
       )}
       {coursing && !dueling && !gaming && <CourseHud handle={handle} world={world} steering={steering} ground={land} note={refused} onNote={setRefused} onFocus={() => root.current?.focus({ preventScroll: true })} />}
-      {phase === 'free' && !pit && !coursing && !dueling && !gaming && !indoors && <SkyHud climb={sky} handle={handle} demo={!!demo} quiet={touring || !!demo || !!panel || !!door || !!isle} onFocus={() => root.current?.focus({ preventScroll: true })} />}
+      {phase === 'free' && !pit && !coursing && !dueling && !gaming && !indoors && <SkyHud climb={sky} handle={handle} demo={!!demo} quiet={touring || !!demo || !!panel || !!door || !!isle || parcel || crane?.phase === 'open'} onFocus={() => root.current?.focus({ preventScroll: true })} />}
       {pit && !demo && <PitHud help={hint} onHelp={setHint} onLeave={() => void climbOut()} />}
       {free && party && <PartyCard onFocus={() => root.current?.focus({ preventScroll: true })} />}
       {free && !party && panel === 'abyss' && <AbyssPanel handle={handle} onClose={() => {
@@ -860,10 +877,12 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         <IslandTour handle={handle} world={world} tools={tools} steering={steering} covered={covered} action={tourKey} onPlace={onPlace}
           onEnter={() => onDoor({ id: 'mine', kind: 'home', handle, x: 0, z: 0, r: 0 })} onEnd={() => onTour(false)} />
       )}
-      {free && !party && door && panel !== 'basket' && !((door.kind === 'master' || door.kind === 'abyss') && panel) && (
+      {free && crane && !panel && <CraneCard crane={crane} />}
+      {parcel && !panel && <button className="walk-door walk-gold" onClick={openParcel}>🎁 {t.crane.open}<kbd>E</kbd></button>}
+      {free && !party && door && !parcel && panel !== 'basket' && !((door.kind === 'master' || door.kind === 'abyss') && panel) && (
         <button className="walk-door walk-gold" onClick={() => enter(door)}>
           {door.kind === 'home'
-            ? door.handle === handle ? w.home : w.visit(world.agents.find((a) => a.handle === door.handle)?.name ?? '')
+            ? door.handle === handle ? w.home : `${w.visit(world.agents.find((a) => a.handle === door.handle)?.name ?? '')}${kittenIn(world, door.handle) ? ' 🐱' : ''}`
             : door.kind === 'course' ? t.course.at(door.handle === handle ? null : world.agents.find((a) => a.handle === door.handle)?.name ?? '') : door.kind === 'abyss' ? t.abyss.door : door.kind === 'cast' ? (demo ? w.fish : t.shore.cast) : door.kind === 'fish' ? w.fish : door.kind === 'garden' ? w.garden : door.kind === 'stable' ? t.stable.door : door.kind === 'master' ? t.fight.practice.door : door.kind === 'omikuji' ? t.helper.omikuji : door.kind === 'sit' ? t.company.sit[door.seats?.[0]?.pose ?? 'seat'] : door.use ? t.company.use[door.use.what] : w.games}
           <kbd>E</kbd>
         </button>

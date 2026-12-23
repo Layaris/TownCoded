@@ -11,6 +11,7 @@ import { coverOf } from './skyShapes';
 import { TogetherFx } from './TogetherFx';
 import { ShoreFx } from './ShoreFx';
 import { PetsAlong } from './PetsAlong';
+import { CraneFx } from './CraneFx';
 import { Statue } from './Statue';
 import { useWalkers } from './walkers';
 import { useIndoors } from './indoors';
@@ -510,6 +511,7 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
       {full && walk && <CourseFx cover={snowy ? 'snow' : coverOf(season)} lite={lightweight} />}
       {full && <TogetherFx plots={world.plots} />}
       {full && <ShoreFx world={world} light={lightweight} />}
+      {full && walk && <CraneFx world={world} me={walk.handle} />}
       {full && <PetsAlong world={world} lightweight={lightweight} me={walk?.handle} />}
       {skyView ? <SkyRig view={skyView} world={world} lightweight={lightweight} /> : walk ? <WalkRig world={world} walk={walk} /> : watch ? <WatchRig world={world} handles={watch} /> : <CameraRig rings={world.island.rings ?? 0} mode={mode} framing={framing} houseSlot={houseSlot} tallHouse={tallHouse}
         focus={houseView && !landmarkFocus ? null : spiritFocus} focusId={selected} mapFocus={landmarkFocus} />}

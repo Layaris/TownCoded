@@ -242,6 +242,8 @@ export abstract class EngineGuide extends EnginePastimes {
         return state.tried?.walk && !this.everClimbed(a.id) ? {} : null;
       case 'archery':
         return state.tried?.walk && !this.everRode(owner) ? {} : null;
+      case 'kitten':
+        return state.tried?.walk && !this.kittenHomes().has(owner) ? {} : null;
       // Hard: only for who has already fought.
       case 'abyss':
         return state.tried?.walk && this.everFought(a.id) && !this.everDescended(owner) ? {} : null;

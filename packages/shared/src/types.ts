@@ -117,6 +117,8 @@ export interface PlotView {
   home: number;
   decor: PlotItemView[];
   /** The pet that follows its spirit on foot, and its place in the garden, left empty meanwhile. */
+  /** A kitten is hidden in this home. */
+  kitten?: boolean;
   along?: { item: string; spot: number | null; age: number; pet: import('./petLife.js').PetLook };
   /** Collections the owner has complete right now (effect on the home). */
   sets?: string[];

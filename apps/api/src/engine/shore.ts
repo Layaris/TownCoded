@@ -32,7 +32,7 @@ export abstract class EngineShore extends EngineMounts {
     const kept = safeJson<Partial<BaitBox>>(this.get<{ b: string }>(`SELECT baits AS b FROM owners WHERE id = ?`, ownerId)?.b ?? '{}', {});
     return Object.fromEntries(BAITS.map((b) => [b, Number(kept[b] ?? 0)])) as BaitBox;
   }
-  private baitAdd(ownerId: number, bait: Bait, n: number): BaitBox {
+  protected baitAdd(ownerId: number, bait: Bait, n: number): BaitBox {
     const box = this.baitsOf(ownerId);
     box[bait] = Math.max(0, Math.min(RULES.angling.maxBaits, box[bait] + n));
     this.run(`UPDATE owners SET baits = ? WHERE id = ?`, JSON.stringify(box), ownerId);

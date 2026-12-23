@@ -16,6 +16,7 @@ import { GraphicAsset } from './GraphicAsset';
 import { graphicAsset } from './graphics';
 import { BACK, DOOR, FRONT, FURNITURE, HALL, SCALE, SLOPE, WALL, clearRooms, climbed, floorAt, hold, isOut, landing, roomAt, stepAt, type HomePlan, type PlanFloor, type PlanRoom, type Rect } from './homePlan';
 import { homeOf } from './indoors';
+import { KittenFx } from './KittenFx';
 import { heldPose, strike } from './together';
 import { interiorScale } from './InteriorStage';
 import { decorParts, petParts } from './models';
@@ -80,6 +81,7 @@ export function HomeWalk(props: HomeWalkProps) {
       </GraphicAsset>
       {/* Before the people: on a new floor the spirit has already been moved when they look at who is there. */}
       <HomeRig {...props} room={room} glow={glow} />
+      <KittenFx me={handle} f={f} />
       <Suspense fallback={null}>
         <People plan={plan} floor={floor} world={world} data={data} me={handle} />
       </Suspense>
