@@ -223,6 +223,8 @@ function Ring({ hello, first, onBack }: { hello: Hello; first: { room: string | 
       </section>
     );
   return (
+    <>
+    {/* What asks for an answer stays out of the island: there everything is hidden while walking. */}
     <div className="world-page diorama-look trial-page duel-page" data-walk data-quiet data-sky="day" data-weather="clear">
       <div className="world-canvas">
         <WorldScene world={world} clockOffset={clock} mode="full" lang={lang} timeMode="local" weather={world.weather} highlight={rival ? [me.handle, rival.handle] : [me.handle]}
@@ -231,6 +233,7 @@ function Ring({ hello, first, onBack }: { hello: Hello; first: { room: string | 
       <WalkHud handle={me.handle} world={world} steering={steering} door={null} taken={0} finished={null} friends={[]} covered={false} tools={quiet}
         touring={false} onTour={() => undefined} onPlace={() => undefined} onDoor={() => undefined} onRound={() => undefined} onExit={exit}
         demo={{ card, corner: me.guest ? <a className="duel-own" href="/connect">{t.trial.mine}</a> : null, again: arena.again }} />
+    </div>
       <ConfirmHost />
       {call && !dueling && (
         <section className="fight-call" role="alertdialog" aria-label={t.fight.calls(call.from.name)}>
@@ -242,6 +245,6 @@ function Ring({ hello, first, onBack }: { hello: Hello; first: { room: string | 
           </div>
         </section>
       )}
-    </div>
+    </>
   );
 }

@@ -11,3 +11,4 @@ Looks only: no rule, time, number or migration changed.
 
 **Shared**: shore, courses, games on the island and company use the same rings, stars and dots, and get the softer look too.
 **Never tried**: a real phone. Pictures come from the test page, not from a duel between two people.
+**Measured** (drawing without a graphics card, 420x800, the second a special lands): +2 draw calls, about 3-5 ms more on 35-65.

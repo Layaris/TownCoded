@@ -14,6 +14,7 @@
 .isle-compass svg { fill:#ffcf5a; }
 .isle-clock[data-last=true] { color:#ff9b86; border-color:#ff9b86; }
 .isle-bar p { margin:0; font-size:15px; font-weight:800; text-shadow:0 1px 4px #0c2339,0 0 8px #0c2339; }
+.isle-bar .isle-soon { padding:2px 13px; color:#ffdb93; background:#102f3fe0; border-radius:999px; text-shadow:none; }
 .isle-bar small { font-size:13px; text-shadow:0 1px 4px #0c2339,0 0 8px #0c2339; }
 .isle-bar ul, .isle-lobby ul { display:flex; flex-wrap:wrap; justify-content:center; gap:5px; margin:0; padding:0; list-style:none; }
 .isle-bar li, .isle-lobby li { display:flex; align-items:center; gap:7px; padding:3px 11px; background:#102f3fb8; border:1px solid #ffda9959; border-radius:999px; font-size:13.5px; line-height:18px; }
@@ -110,6 +111,9 @@ body:has(.isle-call) .isle-lobby { display:none; }
   .walk-hud header button { white-space:nowrap; }
   .walk-hud header span:first-child button:is(:not([aria-pressed=true]),:not(:only-child)) { width:46px; padding-inline:0; }
   .walk-hud header span:first-child button:is(:not([aria-pressed=true]),:not(:only-child)) .walk-short { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  /* The two buttons of the run have no sign: their short words stay. */
+  .walk-hud header span.walk-run:first-child button:is(:not([aria-pressed=true]),:not(:only-child)) { width:auto; padding-inline:9px; font-size:14px; }
+  .walk-hud header span.walk-run:first-child button:is(:not([aria-pressed=true]),:not(:only-child)) .walk-short { position:static; width:auto; height:auto; overflow:visible; clip-path:none; }
 }
 /* An open list covers the ground: no button of a door on top of its lines. */
 .walk-hud:has(.fight-panel) :is(.walk-door,.fight-near,.shore-basket) { display:none; }

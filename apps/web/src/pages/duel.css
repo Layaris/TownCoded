@@ -11,12 +11,15 @@
 .duel-fold svg { width:16px; height:16px; }
 .duel-body { max-height:min(56dvh,460px); margin-top:4px; overflow:auto; overscroll-behavior:contain; }
 .duel-card h3 { margin:12px 0 2px; font-size:14px; color:#ffdb93; }
+.duel-card .walk-gold { margin-bottom:4px; }
 .duel-card p { margin:4px 0; font-size:14px; line-height:1.4; }
 .duel-link { display:block; margin:6px 0; padding:8px 10px; overflow-wrap:anywhere; color:#fff6d8; background:#0003; border-radius:10px; font-size:13px; user-select:all; }
 .duel-card .fight-here { margin:0; padding:0; list-style:none; }
 .duel-card .fight-here li { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 0; }
 .duel-card .fight-here span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .walk-hud .duel-own { display:inline-grid; place-items:center; min-height:44px; padding:0 14px; color:#fff6d8; background:var(--plate); border:1px solid var(--night-rim); border-radius:14px; font-weight:700; text-decoration:none; }
+/* In a duel the top of the screen belongs to the two names and their energy. */
+.walk-hud:has(.fight-bars) .duel-own { display:none; }
 /* The result of a duel, with its rematch, comes first. */
 .walk-hud:has(.fight-card) .duel-card { display:none; }
 /* A race alone is not what one comes here for: the buttons of the walk stay few. */

@@ -53,7 +53,10 @@ export const ladder = (n: number): number => LADDER[Math.max(0, Math.min(LADDER.
  */
 export function footfall(kind: 'step' | 'jump' | 'land' | 'slide' | 'flap', stone: boolean, near = 1, pan = 0, snow = false): void {
   // Until its sounds have arrived, the snow is walked on like grass.
-  if (snow && !stone && kind === 'step' && takesOf('nature/step.snow').length) return void strike('nature/step.snow', near, { vary: 0.07, gain: 0.85 + Math.random() * 0.3, pan, echo: 0.03 });
+  if (snow && !stone && kind === 'step') {
+    if (takesOf('nature/step.snow').length) return void strike('nature/step.snow', near, { vary: 0.07, gain: 0.85 + Math.random() * 0.3, pan, echo: 0.03 });
+    void warm('nature');
+  }
   const clip: Clip = kind === 'jump' || kind === 'flap' ? `core/${kind}` : `core/${kind}.${stone ? 'stone' : 'grass'}`;
   strike(clip, near, kind === 'step' ? { vary: 0.07, gain: 0.85 + Math.random() * 0.3, pan, echo: 0.05 } : { vary: 0.06, pan });
 }

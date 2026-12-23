@@ -83,6 +83,7 @@ export function ClassFx({ pit = false }) {
 
 const tone = (s: SkillId) => [CLASS_COLORS[ownerOf(s)], CLASS_LIGHTS[ownerOf(s)]] as const;
 
+const WISPS = 15;
 /** Gone in a knot of dark wisps, back in another: closing where it leaves, opening where it comes. */
 function Shadow({ born, part, at, to }: Burst) {
   const [color, light] = tone('shadow');
@@ -94,11 +95,13 @@ function Shadow({ born, part, at, to }: Burst) {
   useFrame(({ camera }) => {
     const p = Math.min(1, (clock.t - born) / LONG.shadow!);
     const far = part === 'cast' ? 1.1 * (1 - ease(p * 1.6)) + 0.12 : 0.2 + ease(p * 1.3) * 1.35;
-    for (let i = 0; wisps.current && i < 22; i++) {
-      const a = i * 2.4 + p * (part === 'cast' ? 7 : -3), h = 0.1 + ((i * 0.37) % 1) * 1.9;
-      pose.position.set(Math.cos(a) * far * (0.25 + rnd(i, 2) * 0.85), h + p * 0.5, Math.sin(a) * far * (0.25 + rnd(i, 2) * 0.85));
+    for (let i = 0; wisps.current && i < WISPS * 5; i++) {
+      // Every wisp is a tail of puffs, one behind the other and smaller and smaller.
+      const n = i % WISPS, lag = Math.floor(i / WISPS);
+      const a = n * 2.4 + p * (part === 'cast' ? 7 : -3) + lag * 0.24 * (part === 'cast' ? -1 : 1), h = 0.1 + ((n * 0.37) % 1) * 1.8 + lag * 0.07;
+      pose.position.set(Math.cos(a) * far * (0.3 + rnd(n, 2) * 0.8), h + p * 0.5, Math.sin(a) * far * (0.3 + rnd(n, 2) * 0.8));
       pose.rotation.set(0, -a, 0.5);
-      pose.scale.set(0.5, 0.85, 0.5).multiplyScalar((0.35 + rnd(i, 3) * 0.95) * Math.sin(Math.PI * Math.min(1, p * 1.05 + 0.05)));
+      pose.scale.set(0.5, 0.44, 0.5).multiplyScalar((0.55 + rnd(n, 3) * 0.7) * (1 - lag * 0.17) * Math.sin(Math.PI * Math.min(1, p * 1.05 + 0.05)));
       pose.updateMatrix();
       wisps.current.setMatrixAt(i, pose.matrix);
     }
@@ -113,7 +116,7 @@ function Shadow({ born, part, at, to }: Burst) {
   });
   return (
     <group position={[c.x, c.y, c.z]}>
-      <instancedMesh ref={wisps} args={[dot, m.dark, 22]} frustumCulled={false} raycast={none} />
+      <instancedMesh ref={wisps} args={[dot, m.dark, WISPS * 5]} frustumCulled={false} raycast={none} />
       <mesh ref={eye} geometry={square} material={m.glow} position-y={1} raycast={none} />
       <mesh ref={ring} geometry={flatRing} material={m.ring} position-y={0.06} raycast={none} />
     </group>
@@ -546,7 +549,7 @@ function Stone({ born, who }: Burst) {
   );
 }
 
-const bell = new THREE.LatheGeometry([[0.02, 1.62], [0.34, 1.56], [0.62, 1.32], [0.74, 0.9], [0.8, 0.42], [0.92, 0.14], [1.02, 0], [0.94, -0.02]].map(([x, y]) => new THREE.Vector2(x!, y!)), 32);
+const bell = new THREE.LatheGeometry([[0.02, 1.64], [0.16, 1.63], [0.32, 1.58], [0.47, 1.49], [0.59, 1.36], [0.67, 1.2], [0.71, 1.05], [0.74, 0.9], [0.8, 0.42], [0.92, 0.14], [1.02, 0], [0.94, -0.02]].map(([x, y]) => new THREE.Vector2(x!, y!)), 32);
 const ghostMaterial = (color: string, light: string) =>
   new THREE.ShaderMaterial({
     uniforms: { a: { value: 1 }, color: { value: new THREE.Color(color) }, light: { value: new THREE.Color(light) } },

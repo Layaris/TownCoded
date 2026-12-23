@@ -380,7 +380,7 @@ export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () 
           const done = have === c.items.length;
           return (
             <div key={c.id} className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
-              <span style={{ color: done ? c.color : undefined, fontWeight: done ? 800 : undefined }}>{c.name[lang]}</span>
+              <span className={done ? 'tinted' : undefined} style={{ ['--tint' as string]: c.color, fontWeight: done ? 800 : undefined }}>{c.name[lang]}</span>
               <span className="faint" style={{ fontSize: 12 }}>
                 {done ? `✓ ${p.setDone}` : c.items.map((i) => (owned.has(i) ? `✓ ${name(i)}` : `· ${name(i)}`)).join('  ')}
               </span>

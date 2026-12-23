@@ -280,6 +280,6 @@ export const ROOM_OF: Record<AbyssBoss, { below: Below; level: number; things: r
   nurikabe: { below: 'mist', level: -3.1, things: [{ shape: ruin, at: spread(12, 12.7, 15, -0.5, 0.75, 1.3, 0.9), bobs: true }] },
   bakeneko: { below: 'mist', level: -3.1, halo: 1, things: [{ shape: candles, at: spread(16, 12.2, 15, 0.5, 0.8, 1.2, 0.3), bobs: true }] },
   jorogumo: { below: 'mist', level: -3.1, things: [{ shape: web, at: towards(spread(8, 15.2, 15.2, 2.1, 0.8, 1.15, 0.6)) }] },
-  tengu: { below: 'mist', level: -3.1, things: [{ shape: maple, at: spread(9, 13, 15, 0.1, 0.8, 1.15, 0.7) }] },
+  tengu: { below: 'mist', level: -3.1, things: [{ shape: maple, at: spread(9, 14.1, 15.3, -0.9, 0.8, 1.15, 0.7) }] },
   umibozu: { below: 'sea', level: -1.35, things: [{ shape: wreck, at: spread(6, 13, 14.6, -1.2, 0.95, 1.25, 1.2), bobs: true }] },
 };
