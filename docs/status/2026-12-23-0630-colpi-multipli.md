@@ -1,0 +1,4 @@
+**In the pagoda one blow takes many** (asked by the owner).
+`CombatDoors.many`, `pierces` and `burst` (`combat.ts`), given only by `AbyssRun`: quick blows strike everybody within reach (the run-up still brings to the nearest only), small shots and paper go through the small foes, the big shot bursts within `RULES.abyss.burst`, a seal takes all who stand on it. Armour and big foes stop a shot. The false faces of the curse are struck one at a time, or a wide blow would find the real one. A `hit` with `on` tells the page that the shot goes on.
+Duels and the games on the island do not give these doors: nothing changes there.
+Difficulty before and after, wins of the simulated players: alone great 15 and 14 of 96, good 2 and 2 of 96; three great 9 and 13 of 48; four great 9 and 13 of 36. They do not gather the foes on purpose as a person can, so for people it may be easier than this says.

@@ -345,6 +345,8 @@ interface InAir {
   speed: number;
   /** Who it is flying at. */
   to: string | null;
+  /** Who it has gone through already. */
+  past?: string[];
 }
 /** Who is on the way of a shot: down in the pagoda there are many. */
 function inLine(e: { x: number; z: number; dx: number; dz: number }, who: readonly { handle: string }[]): string | null {
@@ -379,6 +381,12 @@ export function Shots({ calm, pit = false }: { calm: boolean; pit?: boolean }) {
       };
       if (back) energySound('back', loud(by.handle), aside(e.x, e.z));
       setList((l) => [...l.filter((s) => !s.key.startsWith(tag(e.id) + ':')), next].slice(-20));
+    } else if (e.k === 'hit' && e.on) {
+      // Through this one: now it looks for the next.
+      const s = here.current.find((o) => o.key.startsWith(tag(e.shot!) + ':')), hit = who[e.who], at = hit && seats.get(hit.handle);
+      if (!s || !at) return;
+      s.past = [...(s.past ?? []), hit.handle];
+      s.to = inLine({ x: at.x, z: at.z, dx: s.dx, dz: s.dz }, who.filter((w, i) => i < HEROES !== e.by < HEROES && !s.past!.includes(w.handle)));
     } else if (e.k === 'gone' || (e.k === 'hit' && e.shot && e.how !== 'parry' && e.how !== 'dodge')) {
       const id = tag(e.k === 'gone' ? e.id : e.shot!) + ':';
       setList((l) => l.filter((s) => !s.key.startsWith(id)));
