@@ -37,7 +37,7 @@ export function belowMaterial(kind: Below, mood: Mood, reach: number, walls: boo
     transparent: true, depthWrite: false, defines: kind === 'mist' ? {} : { WATER: 1, ...(kind === 'sea' ? { SEA: 1 } : {}) },
     uniforms: {
       uTime: { value: 0 }, uNoise: { value: noiseTexture() }, uReach: { value: reach }, uWalls: { value: walls ? 1 : 0 }, uShore: { value: shore },
-      uDeep: { value: new THREE.Color(mood.low).multiplyScalar(0.35) }, uHaze: { value: new THREE.Color(mood.haze) }, uLamp: { value: new THREE.Color(mood.lamps[0]![0]) }, uMoon: { value: mood.moon },
+      uDeep: { value: new THREE.Color(mood.low).multiplyScalar(0.35) }, uHaze: { value: new THREE.Color(mood.haze) }, uLamp: { value: mood.lamps[0]![1] ? new THREE.Color(mood.lamps[0]![0]) : new THREE.Color(mood.motes).multiplyScalar(0.25) }, uMoon: { value: mood.moon },
     },
     vertexShader: /* glsl */ `
       uniform float uTime; varying vec3 vSpot;
@@ -92,7 +92,7 @@ export function belowMaterial(kind: Below, mood: Mood, reach: number, walls: boo
           sum += uLamp * .13 * exp(-pow(max(0., far - uShore) * .30, 2.)) * (.35 + cover) * uWalls;
           float vein = 1. - abs(texture2D(uNoise, turned(vSpot.xz + slant * 5., t * .02) * .021).r - .5) * 26.;
           sum += (uHaze + uLamp * .3) * smoothstep(.0, 1., vein) * (1. - cover) * .22;
-          c = sum; a = mix(.80, .97, cover);
+          c = sum; a = mix(.93, .99, cover);
         #endif
         a *= uWalls > .5 ? 1. : smoothstep(uReach, uReach * .45, far);
         gl_FragColor = vec4(c, a);
@@ -116,10 +116,10 @@ export function halosOf(at: readonly (readonly [x: number, y: number, z: number,
         vec4 m = modelViewMatrix * vec4(position, 1.); float far = -m.z;
         // A little nearer than the paper, so that the lantern does not cut its own light.
         m.xyz *= 1. - min(.5, .5 / max(.6, far)); gl_Position = projectionMatrix * m;
-        vA = (.86 + .09 * sin(uTime * 6.3 + position.x * 9.) + .05 * sin(uTime * 15. + position.z * 7.)) * smoothstep(2., 6., far) * smoothstep(70., 26., far);
-        gl_PointSize = min(size * uTall * 1.18 / max(.5, far), 420.);
+        vA = (.86 + .09 * sin(uTime * 6.3 + position.x * 9.) + .05 * sin(uTime * 15. + position.z * 7.)) * smoothstep(2., 6., far) * (1. - smoothstep(26., 70., far));
+        gl_PointSize = min(size * uTall * 1.5 / max(.5, far), 420.);
       }`,
-    fragmentShader: 'uniform vec3 uTint; varying float vA; void main() { float r = length(gl_PointCoord - .5) * 2.; float a = pow(max(0., 1. - r), 2.2) * .34 + pow(max(0., 1. - r * 2.3), 1.6) * .22; gl_FragColor = vec4(uTint * a * vA, a * vA); }',
+    fragmentShader: 'uniform vec3 uTint; varying float vA; void main() { float r = length(gl_PointCoord - .5) * 2.; float a = pow(max(0., 1. - r), 2.4) * .85 + exp(-r * r * 26.) * .35; gl_FragColor = vec4(uTint * a * vA, a * vA); }',
   });
   return { shape, material };
 }
