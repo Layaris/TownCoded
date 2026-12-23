@@ -93,21 +93,24 @@ const ball = new THREE.SphereGeometry(1, 20, 14);
 const tail = new THREE.LatheGeometry(Array.from({ length: 9 }, (_, i) => new THREE.Vector2(Math.max(0.001, 0.92 * (1 - (i / 8) ** 1.4)), i / 8)), 14).rotateX(-Math.PI / 2);
 
 /** Small lightning: jagged lines that jump somewhere else many times a second. */
-const JAGS = 6;
+const JAGS = 11;
 function lightning(mesh: THREE.InstancedMesh, arcs: number, r: number, low: number, high: number, seed: number, thick = 1) {
   const a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1);
   for (let i = 0; i < arcs; i++) {
     const turn = rnd(i, seed) * TAU, y = lerp(low, high, rnd(i, seed + 3)), bow = 1.1 + rnd(i, seed + 5);
     const at = (j: number, to: THREE.Vector3) => {
-      const w = turn + (j / JAGS - 0.5) * bow, far = r * (0.85 + rnd(i * 9 + j, seed) * 0.4);
-      return to.set(Math.cos(w) * far, y + (rnd(i * 7 + j, seed + 1) - 0.5) * r * 0.6, Math.sin(w) * far);
+      // A wide bend with crooks on it: a jag at every link would be a saw.
+      const k = j / 3, first = Math.floor(k), f = k - first, bend = (n: number) => lerp(rnd(i * 9 + first, seed + n), rnd(i * 9 + first + 1, seed + n), f) * 0.72 + rnd(i * 23 + j, seed + n) * 0.28;
+      const w = turn + (j / JAGS - 0.5) * bow, far = r * (0.85 + bend(0) * 0.4);
+      return to.set(Math.cos(w) * far, y + (bend(1) - 0.5) * r * 0.7, Math.sin(w) * far);
     };
     for (let j = 0; j < JAGS; j++) {
       at(j, a);
       at(j + 1, b);
       pose.position.copy(a);
       b.sub(a);
-      pose.scale.set(thick * 0.09, thick * 0.09, b.length() * 1.05);
+      const slim = thick * (0.035 + 0.075 * Math.sin((Math.PI * (j + 0.5)) / JAGS));
+      pose.scale.set(slim, slim, b.length() * 1.05);
       pose.quaternion.setFromUnitVectors(up, b.normalize());
       pose.updateMatrix();
       mesh.setMatrixAt(i * JAGS + j, pose.matrix);

@@ -13,3 +13,4 @@ Asked by the owner: the faces online looked too round and unnatural; the rest of
 - **Weight**: 559 draw calls on a computer, 294 on a phone (limits 1200 and 600), measured with `island-weight.mjs`, which now counts every step of the picture.
 - **Never tried**: a real phone, a real graphics card (all looked at with software drawing).
 - **Next**: the owner looks at the photos and says when to publish. Not merged: he asked to wait.
+- Duel specials: the dragon of the deep is one scaled body with bones (`Dragon` in `SpecialFx.tsx`, shapes from `greatDragon()`), lightning has branches, the crimson cuts leave tears in the air (`tearMaterial`).
