@@ -60,7 +60,7 @@ export default function SearchPage() {
             {found.clans.map((c) => (
               <li key={c.tag}>
                 <a href={`/clans/${c.tag}`}>
-                  <b style={{ color: c.color }}>[{c.tag}]</b> {c.name}
+                  <b className="tinted" style={{ ['--tint' as string]: c.color }}>[{c.tag}]</b> {c.name}
                 </a>
               </li>
             ))}
