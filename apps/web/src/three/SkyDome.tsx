@@ -18,7 +18,7 @@ const fragmentShader = `
   uniform float lean, moon, glowPower, cover, drift, dark, dusk, north; uniform sampler2D grain;
   uniform vec3 bolt, shotAt, shotFrom; uniform float shot;
   varying vec3 direction;
-  float jag(float y) { return texture2D(grain, vec2(y * .55, bolt.y)).r * .36 + texture2D(grain, vec2(y * 1.9, bolt.y + .3)).g * .10 + texture2D(grain, vec2(y * 5.1, bolt.y + .6)).b * .025; }
+  float jag(float y) { return texture2D(grain, vec2(y * .55, bolt.y)).r * .42 + texture2D(grain, vec2(y * 1.15, bolt.y + .3)).g * .085 + texture2D(grain, vec2(y * 5.1, bolt.y + .6)).b * .025; }
   void main() {
     vec3 d = normalize(direction);
     // Looking down on the island the whole view is under the horizon: the sky leans with the eye.
@@ -61,6 +61,20 @@ const fragmentShader = `
       float ice = patches * (.30 + .9 * smoothstep(.34, .72, hair)) * smoothstep(.16, .58, up) * clear * (1. - dark);
       color = mix(color, mix(vec3(1.), glow, .30 + .45 * dusk) * mix(1., .96, dusk), ice * .40);
     }
+    if (clear > .01 && up > -.03 && up < .36) {
+      // Far away, great clouds of fair weather stand on the edge of the sky: flat at the foot, heads lit by the sun.
+      vec2 round = normalize(d.xz + 1e-4);
+      float mass = texture2D(grain, round * .40 + vec2(.31 + drift * .25, .62)).r, heads = texture2D(grain, round * .92 + vec2(drift * .4, .17)).r;
+      // Higher up is further from the middle of the picture: the curls are as tall as they are wide.
+      vec2 puff = round * (1. + up);
+      float curls = texture2D(grain, puff * 1.15 + drift * .3).g * .50 + texture2D(grain, puff * 2.3 + .4).g * .32 + texture2D(grain, puff * 4.4).g * .18;
+      float under = texture2D(grain, puff * 1.15 + drift * .3 - round * .035).g * .60 + texture2D(grain, puff * 2.3 + .4 - round * .035).g * .40;
+      float top = .25 * smoothstep(.40, .72, mass) + .16 * (heads - .5);
+      float body = smoothstep(-.004, .030, top - up + (curls - .5) * .16) * smoothstep(-.012, .045, up + (curls - .5) * .03) * smoothstep(.02, .07, top);
+      float lit = smoothstep(.10, 1., up / max(.05, top) * .55 + (curls - under) * 1.7 + .30 + .3 * near);
+      vec3 pale = mix(mix(vec3(1.), glow, .22 + .5 * dusk), high * 2.1, dark), deep = mix(mix(high, horizon, .55) * .93, high * 1.15, dark);
+      color = mix(color, mix(deep, pale, lit), body * clear * mix(.80, .42, dark) * smoothstep(-.01, .10, up));
+    }
     if (clear * dark > .01) {
       // The river of heaven: a pale band across the night, with dark clouds of dust in the middle.
       vec3 pole = normalize(vec3(.52, .60, -.61));
@@ -83,10 +97,10 @@ const fragmentShader = `
       vec2 round = normalize(d.xz + 1e-4);
       for (float k = 0.; k < 2.; k++) {
         float fold = texture2D(grain, round * (.17 + k * .06) + vec2(drift * 1.1, k * .37)).r;
-        float foot = .20 + k * .17 + (fold - .5) * .75, over = up - foot;
+        float foot = .20 + k * .17 + (fold - .5) * .75 + (texture2D(grain, round * (.41 + k * .1) + vec2(k * .7, drift * 1.6)).g - .5) * .20, over = up - foot;
         float rays = texture2D(grain, round * (.62 + k * .2) + vec2(fold * .5 + drift * 3., k * .6)).g * .6 + texture2D(grain, round * 1.9 + fold * .8).b * .4;
         float lit = smoothstep(-.015, .05, over) * exp(-max(0., over) * (5.2 - 2.4 * rays)) * smoothstep(.30, .68, rays) * smoothstep(.40, .60, texture2D(grain, round * .11 + vec2(k * .43 + .1, drift * .8)).r + .06);
-        color += north * lit * mix(vec3(.10, .62, .42), vec3(.34, .22, .66), smoothstep(.04, .42, over)) * (.62 - .2 * k);
+        color += north * lit * mix(vec3(.10, .62, .42), vec3(.34, .22, .66), smoothstep(.04, .42, over)) * (.52 - .16 * k);
       }
     }
     if (shot > .01) {
