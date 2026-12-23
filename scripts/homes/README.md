@@ -11,7 +11,7 @@ Sculpted in Python, everything from numbers: run a script again and the same mod
 - `pack.mjs` compresses and puts the files in place.
 
 ```bash
-python3 -m venv /tmp/v && /tmp/v/bin/pip install numpy numba pillow
+python3 -m venv /tmp/v && /tmp/v/bin/pip install numpy numba pillow scikit-image fast_simplification xatlas
 cd scripts/homes
 /tmp/v/bin/python rooms.py /tmp/out room_tea washitsu-3        # no names: all of them
 node pack.mjs /tmp/out/room_tea.glb=interni/room_tea-v3        # files are cached for a year: a new version is a new name, then graphics.ts
