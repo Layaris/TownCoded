@@ -6,9 +6,13 @@ import type { ClanEmblem } from '@towncoded/shared';
 import { enableMeshopt } from './gltf';
 import { graphicsAssets } from './graphics';
 import { clanBannerPrint } from './ClanBannerPrint';
+import { painted } from './painted';
+
+/** Lamps, the colour of the clan and the water stay on materials of their own. */
+const OWN = new Set(['andon', 'clan-color', 'pond-surface']);
 
 /** Sculpted more than twice: the number in the name of the file. */
-const AGAIN: Partial<Record<CourtPiece, number>> = { court: 4, hall: 3, bell: 3, dojo: 3 };
+const AGAIN: Partial<Record<CourtPiece, number>> = { court: 5, hall: 4, bell: 4, dojo: 4, koi: 2 };
 export type CourtPiece = 'court' | 'hall' | 'dojo' | 'onsen' | 'pond' | 'trophy' | 'koi' | 'bell';
 
 export function ClanCourtyardModel({
@@ -26,9 +30,10 @@ export function ClanCourtyardModel({
   onPick?: () => void;
 }) {
   const category = piece === 'trophy' ? 'decorazioni' : 'ambiente';
-  const { scene } = useLoader(GLTFLoader, `${graphicsAssets}/${category}/clan_${piece}-v${AGAIN[piece] ?? 2}.glb`, enableMeshopt);
+  const { scene } = useLoader(GLTFLoader, `${graphicsAssets}/${category}/clan_${piece}-v${AGAIN[piece] ?? 3}.glb`, enableMeshopt);
   const materialSet = useMemo(() => {
-    const root = scene.clone(true),
+    // One mesh for everything that is only painted, with the grain of wood, stone and cloth.
+    const root = painted(scene, { key: 'clan', layer: ({ name }) => (OWN.has(name) ? null : 'paint') }).clone(true),
       owned: THREE.Material[] = [];
     const cloth = banner && piece === 'hall' ? clanBannerPrint(banner.color, banner.emblem, banner.print) : null;
     const own = (node: THREE.Mesh, src: THREE.MeshStandardMaterial) => {
