@@ -310,6 +310,33 @@ describe('Classes of the duels', () => {
     expect(d.hits().at(-1)).toMatchObject({ how: 'parry' });
   });
 
+  it('a press the network brings a little early waits for the hands; one much too early, or followed by a blow taken, is lost', () => {
+    const d = ring('samurai', 'miko', 6);
+    d.act(0, 'fast');
+    const from = d.at.now, moves = () => d.events().filter((e) => e.k === 'move' && e.who === 0 && e.m === 'fast').length;
+    d.pass(100);
+    d.act(0, 'fast');
+    d.pass(300);
+    expect(moves()).toBe(1);
+    d.act(0, 'fast');
+    d.pass(F.fast.busy - 125);
+    d.act(0, 'fast');
+    expect(moves()).toBe(2);
+    d.pass(150);
+    expect(moves()).toBe(3);
+    expect(d.at.now - from).toBeLessThan(1000);
+    // Struck while it was waiting.
+    d.pass(1000);
+    d.place(1.6);
+    d.act(1, 'fast');
+    d.act(0, 'bolt');
+    d.pass(F.bolt.busy - 100);
+    d.p.early = null;
+    d.act(0, 'special');
+    d.pass(400);
+    expect(d.events().filter((e) => e.k === 'move' && e.who === 0 && e.m === 'special')).toHaveLength(0);
+  });
+
   it('no class wins or loses too often', () => {
     const won = Object.fromEntries(FIGHT_CLASSES.map((c) => [c, 0])) as Record<FightClass, number>;
     for (const [i, a] of FIGHT_CLASSES.entries()) for (const b of FIGHT_CLASSES.slice(i + 1)) for (let n = 0; n < 16; n++) {
