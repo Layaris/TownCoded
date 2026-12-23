@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { seeded, type Shape } from '@towncoded/shared';
 import { pathDecor, pathHats } from './pathShapes';
 import { sculpted } from './sculpted';
+import { handGrain } from './handGrain';
 import { townLight } from './townLight';
 import { shoreDecor } from './shoreShapes';
 
@@ -469,7 +470,7 @@ export function isleMaterial(): THREE.MeshStandardMaterial {
   paint = shine(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }));
   // The lamps around reach these things too.
   const glowing = paint.onBeforeCompile;
-  paint.onBeforeCompile = (shader, renderer) => { glowing.call(paint!, shader, renderer); townLight(shader); };
+  paint.onBeforeCompile = (shader, renderer) => { glowing.call(paint!, shader, renderer); handGrain(shader); townLight(shader); };
   paint.customProgramCacheKey = () => 'isle-lit';
   return paint;
 }

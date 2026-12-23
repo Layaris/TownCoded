@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { mistTexture } from './voxel';
 import { RINGS, type RingTheme } from '@towncoded/shared';
-import { RELIEF, reliefTexture } from './groundRelief';
-import { rockTexture } from './lawn';
+import { RELIEF, reliefTexture, rockTexture } from './groundRelief';
 import { townLight } from './townLight';
 
 /** The clock, the dark and the snow, shared by everything drawn on the themed rings. */

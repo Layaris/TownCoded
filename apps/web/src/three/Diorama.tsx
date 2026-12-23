@@ -15,6 +15,7 @@ import { LAWN_SPAN, fieldPaint } from './FieldPaint';
 import { IslandFalls } from './IslandFalls';
 import { roofMaterials, windowOrder } from './RoofSnow';
 import { thinMaterial } from './thin';
+import { handGrain } from './handGrain';
 import { Heap, flowerShape, slabShape, stoneShape, tuftShape } from './gardenShapes';
 import { Grass } from './Grass';
 import { landMaterial } from './lawn';
@@ -140,7 +141,7 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
 /** The isles in the distance wear the same grass and rock. */
 const isleMaterial = [false, true].map((snowy) => landMaterial(null, snowy));
 const botanicalMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
-botanicalMaterial.onBeforeCompile = (shader) => townLight(shader, true);
+botanicalMaterial.onBeforeCompile = (shader) => { handGrain(shader); townLight(shader, true); };
 
 function fallsRadius(angle: number, coast: ReturnType<typeof shoreline>) {
   const bearing = (Math.PI * 2.5 - angle) % (Math.PI * 2);

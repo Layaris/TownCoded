@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { pairDetail } from './FarDetail';
 import { enableMeshopt } from './gltf';
 import { graphicsAssets } from './graphics';
+import { handGrain } from './handGrain';
 import { townLight } from './townLight';
 
 /**
@@ -115,6 +116,7 @@ export function pouredMaterial(): THREE.MeshStandardMaterial {
   if (paint) return paint;
   paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .68 });
   paint.onBeforeCompile = (s) => {
+    handGrain(s);
     townLight(s);
     s.uniforms.pouredShine = pouredShine;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow; varying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');

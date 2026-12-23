@@ -84,3 +84,49 @@ export const RELIEF = `
     return normalize(flatly - (viewMatrix * vec4(lean.x, 0., lean.y, 0.)).xyz);
   }
 `;
+
+let rock: THREE.DataTexture | undefined;
+/**
+ * Chipped stone, the same on every side of the picture. Red and green: how it leans, blue: light on what stands out, dark in the cracks.
+ * Each chip is a small plane of its own; a stone is where the highest of them is.
+ */
+export function rockTexture(): THREE.Texture {
+  if (rock) return rock;
+  const size = 256, random = seeded('rock');
+  const chips = (cols: number, rows: number, lean: number, round: number) => {
+    const list = Array.from({ length: cols * rows }, () => [random(), random(), (random() - .5) * lean, (random() - .5) * lean, random()] as const);
+    // Height, and how close the next chip is.
+    return (x: number, y: number): [number, number] => {
+      const u = x / size * cols, v = y / size * rows, i = Math.floor(u), j = Math.floor(v);
+      let first = -9, second = -9;
+      for (let b = j - 2; b <= j + 2; b++) for (let a = i - 2; a <= i + 2; a++) {
+        const c = list[((b + rows) % rows) * cols + ((a + cols) % cols)]!, dx = u - a - c[0], dy = v - b - c[1];
+        const h = c[4] * .35 + dx * c[2] + dy * c[3] - (dx * dx + dy * dy) * round;
+        if (h > first) { second = first; first = h; } else if (h > second) second = h;
+      }
+      return [first, first - second];
+    };
+  };
+  const wide = chips(3, 5, 1.25, .30), fine = chips(8, 11, 1.2, .34), high = new Float32Array(size * size), crack = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const bend = Math.sin(y / size * 12.566) * 5 + Math.sin(x / size * 18.85) * 4, [h, gap] = wide(x + bend, y + bend * .6), [f, near] = fine(x - bend, y + bend * .5);
+    high[y * size + x] = h * 25 + f * 5.5;
+    crack[y * size + x] = Math.min(1, gap * 11) * .7 + Math.min(1, near * 9) * .3;
+  }
+  const data = new Uint8Array(size * size * 4), at = (x: number, y: number) => high[((y + size) % size) * size + ((x + size) % size)]!, byte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const k = (y * size + x) * 4, sx = (at(x + 1, y) - at(x - 1, y) + (at(x + 2, y) - at(x - 2, y)) * .5) / 4, sy = (at(x, y + 1) - at(x, y - 1) + (at(x, y + 2) - at(x, y - 2)) * .5) / 4;
+    data[k] = byte(128 + sx * 110);
+    data[k + 1] = byte(128 + sy * 110);
+    data[k + 2] = byte(70 + crack[y * size + x]! * 110 + at(x, y) * 2.2);
+    data[k + 3] = 255;
+  }
+  rock = new THREE.DataTexture(data, size, size);
+  rock.wrapS = rock.wrapT = THREE.RepeatWrapping;
+  rock.minFilter = THREE.LinearMipmapLinearFilter;
+  rock.magFilter = THREE.LinearFilter;
+  rock.generateMipmaps = true;
+  rock.anisotropy = 4;
+  rock.needsUpdate = true;
+  return rock;
+}
