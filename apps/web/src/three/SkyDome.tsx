@@ -71,8 +71,8 @@ const fragmentShader = `
       float under = texture2D(grain, puff * 1.15 + drift * .3 - round * .035).g * .60 + texture2D(grain, puff * 2.3 + .4 - round * .035).g * .40;
       float top = .25 * smoothstep(.40, .72, mass) + .16 * (heads - .5);
       float body = smoothstep(-.004, .030, top - up + (curls - .5) * .16) * smoothstep(-.012, .045, up + (curls - .5) * .03) * smoothstep(.02, .07, top);
-      float lit = smoothstep(.10, 1., up / max(.05, top) * .55 + (curls - under) * 1.7 + .30 + .3 * near);
-      vec3 pale = mix(mix(vec3(1.), glow, .22 + .5 * dusk), high * 2.1, dark), deep = mix(mix(high, horizon, .55) * .93, high * 1.15, dark);
+      float lit = smoothstep(.10, 1., up / max(.05, top) * .55 + (curls - under) * 1.4 + .32 + .3 * near);
+      vec3 pale = mix(mix(vec3(1.), glow, .22 + .5 * dusk), high * 2.1, dark), deep = mix(mix(mix(high, horizon, .7 - .45 * dusk), vec3(1.), .22 * (1. - dusk)), high * 1.15, dark);
       color = mix(color, mix(deep, pale, lit), body * clear * mix(.80, .42, dark) * smoothstep(-.01, .10, up));
     }
     if (clear * dark > .01) {
