@@ -1,6 +1,6 @@
-import { audio, pick, takesOf, warm } from './audio/mixer';
+import { audio, deskOf, pick, takesOf, warm } from './audio/mixer';
 import type { Clip } from './audio/packs';
-import { STEPS, STEP_S, answer, drums, flute, hourOf, melody, pitch, strings, type Drum, type Mood, type Pace } from './score';
+import { STEPS, STEP_S, answer, drums, flute, hourOf, melody, pitch, strings, wayOf, type Drum, type Mood, type Pace } from './score';
 
 /**
  * The music of the island, played live: score.ts writes the notes, recorded instruments (the pack `music`) play them, so
@@ -80,9 +80,14 @@ export class Band {
   private wind: AudioBufferSourceNode | null = null;
   private step = 0;
   private next: number;
+  /** What is being played: season and hour change between two themes, never in the middle of one. */
+  private page: Mood | null = null;
+  /** The drums have just come in, or have just gone: the next beat says it. */
+  private turn: 'in' | 'out' | null = null;
+  private before: Pace = 'still';
 
-  /** `from`: when the first step sounds, for who must play along. */
-  constructor(private readonly a: Ctx, private readonly out: AudioNode, from = a.currentTime + 0.04) {
+  /** `from`: when the first step sounds, for who must play along. `free`: the theme may be varied, nobody is following it. */
+  constructor(private readonly a: Ctx, private readonly out: AudioNode, from = a.currentTime + 0.04, private readonly free = false) {
     this.next = from;
     this.rhythm = a.createGain();
     this.air = a.createGain();
@@ -109,7 +114,7 @@ export class Band {
   }
 
   /** Writes the steps that start before `until`. */
-  write(until: number, pace: Pace, mood: Mood) {
+  write(until: number, pace: Pace, wanted: Mood) {
     const { a } = this, now = a.currentTime;
     // The page slept: go on from here, without playing all at once what was missed.
     if (this.next < now) {
@@ -118,24 +123,30 @@ export class Band {
       this.next += lost * STEP_S;
     }
     this.blow();
-    const time = hourOf(mood.hour);
+    if (this.free && (pace === 'run') !== (this.before === 'run')) this.turn = pace === 'run' ? 'in' : 'out';
+    this.before = pace;
+    let mood = (this.page ??= { ...wanted });
+    let time = hourOf(mood.hour);
     if (this.sung !== pace + time) {
       this.sung = pace + time;
       const drumming = pace === 'walk' ? 0.5 : pace === 'run' ? 1 : 0;
-      this.rhythm.gain.setTargetAtTime(drumming, now, drumming ? 0.25 : 0.7);
+      this.rhythm.gain.setTargetAtTime(drumming, now, drumming ? 0.25 : 1.1);
       this.air.gain.setTargetAtTime(pace === 'fly' ? 1 : 0, now, pace === 'fly' ? 0.5 : 0.9);
       this.tint.frequency.setTargetAtTime(time === 'day' ? 2600 : time === 'night' ? 900 : 1600, now, 3);
     }
-    const bells = mood.season === 'yuki' || time === 'night';
-    const bright = time === 'day' ? 7500 : time === 'dawn' ? 9000 : time === 'dusk' ? 3800 : 5000;
     while (this.next < until) {
       const bar = Math.floor(this.step / STEPS), at = this.step % STEPS, when = this.next;
+      if (this.step % (STEPS * 4) === 0) time = hourOf((mood = this.page = { ...wanted }).hour);
+      const bells = mood.season === 'yuki' || time === 'night';
+      const bright = time === 'day' ? 7500 : time === 'dawn' ? 9000 : time === 'dusk' ? 3800 : 5000;
       const here = (n: { at: number }) => Math.floor(n.at) === at;
       const by = (n: { at: number }) => when + (n.at - at) * STEP_S;
       // A hand is never on the beat to the thousandth.
       const human = () => Math.random() * 0.012;
-      for (const n of melody(bar, mood)) if (here(n)) {
-        note(a, this.out, bells ? GLASS : KOTO, n.freq, by(n) + human(), { gain: n.gain * 7.5, pan: n.pan, bright });
+      // Nor twice as strong as before.
+      const hand = () => 0.88 + Math.random() * 0.24;
+      for (const n of melody(bar, mood, this.free ? wayOf(bar) : 'plain')) if (here(n)) {
+        note(a, this.out, bells ? GLASS : KOTO, n.freq, by(n) + human(), { gain: n.gain * 7.5 * hand(), pan: n.pan, bright });
         // In winter and at night the string is still there, under the glass.
         if (bells && n.gain > 0.05) note(a, this.out, KOTO, n.freq / 2, by(n) + human(), { gain: n.gain * 3, pan: -n.pan, bright: 2200 });
       }
@@ -143,7 +154,13 @@ export class Band {
         const k = pace === 'run' ? 1 : pace === 'fly' ? 0.9 : strings(bar);
         sound(a, this.tint, 'music/pad.low', when, { gain: 0.3 + k * 0.35, rise: 1.1, pan: -0.15 });
         if (k > 0.45) sound(a, this.tint, 'music/pad.high', when + 0.1, { gain: k * 0.5, rise: 1.4, pan: 0.2 });
-        if (pace === 'run' && bar % 4 === 0) sound(a, this.rhythm, 'music/boom', when, { gain: 0.75 });
+        if (pace === 'run' && bar % 4 === 0 && this.turn !== 'in') sound(a, this.rhythm, 'music/boom', when, { gain: 0.75 });
+      }
+      // A great beat opens the race, a last one closes it: the drums never just stop.
+      if (this.turn && at % 4 === 0) {
+        if (this.turn === 'in') sound(a, this.rhythm, 'music/boom', when, { gain: 0.8 });
+        else sound(a, this.out, 'music/big', when, { gain: 0.42, bright: 1800 });
+        this.turn = null;
       }
       for (const n of drums(bar, pace)) if (here(n)) {
         const [clip, loud, pan] = HIT[n.hit];
@@ -179,14 +196,14 @@ export function startAmbient(): void {
   const a = audio();
   if (!a) return;
   const mine = (master = a.createGain());
-  mine.connect(a.destination);
+  mine.connect(deskOf(a).music);
   mine.gain.value = 0;
   void warm('music', true).then(() => {
     // Turned off again while the instruments were coming.
     if (master !== mine) return;
     mine.gain.setValueAtTime(0, a.currentTime);
     mine.gain.linearRampToValueAtTime(0.8, a.currentTime + 1.2);
-    band = new Band(a, mine);
+    band = new Band(a, mine, undefined, true);
     tick();
     timer = setInterval(tick, 150);
   });
@@ -197,11 +214,11 @@ export function stopAmbient(): void {
   if (!master) return;
   const going = master, now = going.context.currentTime;
   going.gain.cancelScheduledValues(now);
-  going.gain.setTargetAtTime(0, now, 0.06);
-  band?.stop(now + 0.4);
+  going.gain.setTargetAtTime(0, now, 0.16);
+  band?.stop(now + 0.9);
   band = null;
   master = null;
-  setTimeout(() => going.disconnect(), 500);
+  setTimeout(() => going.disconnect(), 1000);
 }
 
 export function soundPref(): boolean {

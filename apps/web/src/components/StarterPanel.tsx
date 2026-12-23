@@ -1,5 +1,6 @@
 import { RankNeed } from './RankNeed';
 import { GameIcon } from './GameIcon';
+import { play } from '../sfx';
 import { useEffect, useState } from 'react';
 import { RANKS, RULES } from '@towncoded/shared';
 import { api, ApiError } from '../api';
@@ -41,6 +42,7 @@ export function StarterPanel({ handle, onChange, go, onReady, refresh }: {
     setMsg(null);
     try {
       await api.post('/session/act', { handle, action: 'starterClaim', step, stamp: !data.open });
+      play('mission');
       setMsg(ki ? w.got(ki) : progress.stamped);
       await load();
       onChange();

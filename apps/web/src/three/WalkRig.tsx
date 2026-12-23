@@ -4,7 +4,7 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { RULES, isMountKind, strollGear, type WorldSnapshot } from '@towncoded/shared';
 import { islandReach, isletLocal, plotPlacement, plotToWorld } from './layout';
-import { play, skySound } from '../sfx';
+import { ladder, play, skySound } from '../sfx';
 import { useReducedMotion } from './useReducedMotion';
 import {
   SLICE, VIEW, advance, bedOf, clearCrown, clearView, doorsOf, landUnder, shove, solidsOf, startSlide, thingsOf, turn, underCrown,
@@ -499,7 +499,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   function coursed(e: CourseEvent, b: Body) {
     if (!e) return;
     if (e === 'ring') {
-      skySound('ring');
+      skySound('ring', 1, 0, ladder((course.play?.run?.next ?? 1) - 1));
       flakes('twinkle', 14, b.x, b.y + 0.8, b.z, 0.9, 1.5);
     } else if (e === 'goal') {
       skySound('goal');
@@ -520,7 +520,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     if (Math.hypot(gate.x - b.x, gate.z - b.z) > RULES.stroll.gateReach || (gate.high ? b.y < 0.45 : b.y > 1.4)) return;
     run.next++;
     callbacks.current.onGate(run.next);
-    if (run.next < run.gates.length) play('mission');
+    if (run.next < run.gates.length) play('mission', { rate: ladder(run.next - 1) });
     else {
       play('levelup');
       callbacks.current.onLap(Math.round(elapsed), run.trace);
