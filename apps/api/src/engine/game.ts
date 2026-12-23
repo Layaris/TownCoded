@@ -305,18 +305,22 @@ export class EngineGame extends EngineRings {
     if (this.bridgeNeeded(islandId)) {
       return { id: BRIDGE_WORK.id, cost: BRIDGE_WORK.cost, funded: Number(this.workRow(islandId, BRIDGE_WORK.id)?.funded ?? 0) };
     }
-    const done = new Set(
-      this.all<{ work_id: string }>(`SELECT work_id FROM island_works WHERE island_id = ? AND completed_at IS NOT NULL`, islandId).map((r) => r.work_id),
+    // All the works of the island in one reading: asked one by one they were some twenty queries at every view and every task.
+    const works = new Map(
+      this.all<{ work_id: string; funded: number; completed_at: number | null }>(
+        `SELECT work_id, funded, completed_at FROM island_works WHERE island_id = ?`,
+        islandId,
+      ).map((r) => [r.work_id, r]),
     );
+    const paid = (id: string) => Number(works.get(id)?.funded ?? 0);
     const votes = this.voteCounts(islandId);
     let best: (typeof PUBLIC_WORKS)[number] | null = null;
     let bestVotes = -1;
     for (const w of PUBLIC_WORKS) {
-      if (done.has(w.id)) continue;
+      if (works.get(w.id)?.completed_at != null) continue;
       const v = votes[w.id] ?? 0;
       // A work already partly funded keeps priority unless another has strictly more votes.
-      const funded = Number(this.workRow(islandId, w.id)?.funded ?? 0);
-      const score = v * 2 + (funded > 0 ? 1 : 0);
+      const score = v * 2 + (paid(w.id) > 0 ? 1 : 0);
       if (score > bestVotes) {
         best = w;
         bestVotes = score;
@@ -325,9 +329,9 @@ export class EngineGame extends EngineRings {
     if (!best) {
       // Every public work is built: the island keeps ascending, forever.
       const level = this.ascensionLevel(islandId);
-      return { id: ASCENSION_WORK.id, cost: ascensionCost(level), funded: Number(this.workRow(islandId, ASCENSION_WORK.id)?.funded ?? 0) };
+      return { id: ASCENSION_WORK.id, cost: ascensionCost(level), funded: paid(ASCENSION_WORK.id) };
     }
-    return { id: best.id, cost: best.cost, funded: Number(this.workRow(islandId, best.id)?.funded ?? 0) };
+    return { id: best.id, cost: best.cost, funded: paid(best.id) };
   }
 
   protected ascensionLevel(islandId: number): number {
@@ -9024,7 +9028,8 @@ export class EngineGame extends EngineRings {
         dropped++;
       }
       // Table-scanning cleanup runs at most once an hour to save the row budget.
-      if (now - Number(this.meta('last_cleanup') ?? 0) >= 3_600_000) {
+      const hourly = now - Number(this.meta('last_cleanup') ?? 0) >= 3_600_000;
+      if (hourly) {
         this.setMeta('last_cleanup', now);
         this.settleCreditTrial(now);
         // Unclaimed agents that never got a human are forgotten after a week, with their keys and sessions:
@@ -9087,7 +9092,8 @@ export class EngineGame extends EngineRings {
         taxed = this.collectTax();
         this.setMeta('next_tax_at', nextWeekly(now, RULES.taxWeekday, RULES.taxHour, this.tz));
       }
-      for (const { id } of this.all<{ id: number }>(`SELECT id FROM islands`)) this.fundWorks(id);
+      // An empty treasury has nothing to give: that island is looked at once an hour, not at every turn of the clock.
+      for (const { id, treasury } of this.all<{ id: number; treasury: number }>(`SELECT id, treasury FROM islands`)) if (treasury > 0 || hourly) this.fundWorks(id);
       return { taxed, dropped };
     });
   }
