@@ -5,8 +5,12 @@ import { RULES, seeded, type AgentView, type SeasonTheme, type WorldSnapshot } f
 import { Character } from './Character';
 import { cliffs, roundCoast, turf } from './cliffs';
 import { FarDetail } from './FarDetail';
+import { Blades, stageMask } from './Grass';
 import { flowerShape, Heap, tuftShape } from './gardenShapes';
 import { ball, box, isleMaterial, model, PI, ring, rod, TAU, turned, type Bit } from './isleShapes';
+import { boardGeometry } from './boards';
+import { paintMaterial } from './painted';
+import type { Part } from './voxel';
 import { Landmark } from './Landmarks';
 import { landMaterial } from './lawn';
 import { treeParts } from './models';
@@ -97,14 +101,17 @@ function Eye({ d }: { d: Drumming }) {
 // ---------------------------------------------------------------------------
 // The stage and the drum
 
-const RED = '#b3382b', WOOD = '#9a6b42', DARK = '#6a452c', GOLD = '#f0c867';
+const RED = '#b3382b', DARK = '#6a452c', GOLD = '#f0c867';
 /** Poles of the roof of lanterns. */
 const POLES = [[-3.3, -2.7], [3.3, -2.7], [3.3, 2.5], [-3.3, 2.5]] as const;
 function stageShape() {
   const random = seeded('taiko-stage'), bits: Bit[] = [], wide = 6.9, deep = 5.6;
-  for (let i = 0; i < 15; i++) {
-    const c = new THREE.Color('#b98656').multiplyScalar(0.88 + random() * 0.22).getStyle();
-    bits.push({ g: box(wide, 0.09, deep / 15 - 0.018, 0.012), c, at: [0, FLOOR - 0.045, -deep / 2 + (i + 0.5) * (deep / 15) - 0.1] });
+  // The boards of the floor and the steps, with the grain of the wood: every row is two or three planks, never the same.
+  const boards: Part[] = [], rows = 15, row = deep / rows;
+  for (let i = 0; i < rows; i++) for (let x = -wide / 2; x < wide / 2 - 0.01;) {
+    const rest = wide / 2 - x, long = rest < 3.2 ? rest : 1.5 + random() * 1.6;
+    boards.push([x + 0.004, FLOOR - 0.09, -deep / 2 - 0.1 + i * row, long - 0.008, 0.09, row - 0.014, `#${new THREE.Color('#cf9a66').multiplyScalar(0.86 + random() * 0.26).getHexString()}`]);
+    x += long;
   }
   // The skirt: striped cloth of the festival between posts.
   for (const [x, z, long, turn] of [[0, deep / 2 - 0.12, wide, 0], [0, -deep / 2 - 0.08, wide, 0], [-wide / 2 + 0.02, -0.1, deep, PI / 2], [wide / 2 - 0.02, -0.1, deep, PI / 2]] as const) {
@@ -123,8 +130,8 @@ function stageShape() {
   for (const [x, z, long, turn] of [[0, -2.7, 6.6, 0], [-3.3, -0.1, 5.2, PI / 2], [3.3, -0.1, 5.2, PI / 2]] as const) for (const y of [0.34, 0.6])
     bits.push({ g: rod(0.032, 0.032, long, 8), c: RED, at: [x, FLOOR + y, z], turn: turn ? [PI / 2, 0, 0] : [0, 0, PI / 2] });
   // Steps for who comes up.
-  for (let i = 0; i < 3; i++) bits.push({ g: box(1.5, 0.08, 0.32, 0.012), c: WOOD, low: DARK, at: [0, FLOOR - 0.2 * (i + 0.85), deep / 2 + 0.05 + i * 0.28] });
-  return model(bits);
+  for (let i = 0; i < 3; i++) boards.push([-0.75, FLOOR - 0.2 * (i + 0.85) - 0.04, deep / 2 - 0.11 + i * 0.28, 1.5, 0.08, 0.32, i % 2 ? '#b98254' : '#a9744a']);
+  return { stage: model(bits), boards: boardGeometry(boards, () => 'wood', 1, 0.012) };
 }
 /** The body of the drum: staves of keyaki, two rows of nails, a ring to carry it, on a stand of crossed beams. */
 function drumShape() {
@@ -200,8 +207,8 @@ function lanternShape() {
       const long = Math.hypot(u - x, w - z) / n, slope = (sag((j + 1) / n) - sag(j / n)) / long;
       cords.push({ g: rod(0.009, 0.009, long * 1.01, 5), c: '#4a3a3a', at: [px, (sag(j / n) + sag((j + 1) / n)) / 2, pz], turn: i % 2 ? [PI / 2 + Math.atan(slope) * (w < z ? 1 : -1), 0, 0] : [0, 0, PI / 2 + Math.atan(slope) * (u < x ? -1 : 1)] });
       cords.push({ g: rod(0.055, 0.055, 0.03, 12), c: '#2c2026', at: [px, y - 0.09, pz] }, { g: rod(0.055, 0.055, 0.03, 12), c: '#2c2026', at: [px, y - 0.41, pz] });
-      const c = colors[k++ % colors.length]!, body = Array.from({ length: 9 }, (_, q) => [0.055 + 0.085 * Math.sin((q / 8) * PI) + (q % 2 ? 0.006 : 0), -0.16 + (q / 8) * 0.31] as const);
-      paper.push({ g: turned(body, 16), c, low: new THREE.Color(c).lerp(new THREE.Color('#fff4d0'), 0.35).getStyle(), at: [px, y - 0.25, pz] });
+      const c = colors[k++ % colors.length]!, body = Array.from({ length: 17 }, (_, q) => [0.055 + 0.088 * Math.sin((q / 16) * PI) ** 0.55 - (q % 2 ? 0 : 0.0055), -0.16 + (q / 16) * 0.31] as const);
+      paper.push({ g: turned(body, 20, false), c, low: new THREE.Color(c).lerp(new THREE.Color('#fff4d0'), 0.35).getStyle(), at: [px, y - 0.25, pz] });
     }
   });
   return { cords: model(cords), paper: model(paper) };
@@ -211,7 +218,7 @@ function Stage({ d, evening }: { d: Drumming; evening: boolean }) {
   const made = useMemo(() => {
     const skin = skinPicture(), lamps = lanternShape();
     return {
-      stage: stageShape(), drum: drumShape(), lamps, skin,
+      ...stageShape(), drum: drumShape(), lamps, skin,
       face: new THREE.MeshStandardMaterial({ map: skin, roughness: 0.62, emissive: '#ffffff', emissiveIntensity: 0 }),
       paper: new THREE.MeshBasicMaterial({ vertexColors: true }),
       wave: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
@@ -222,7 +229,7 @@ function Stage({ d, evening }: { d: Drumming; evening: boolean }) {
   const hit = useRef({ at: -9, rim: false, power: 0 }), sparks = useMemo(() => new Sparks(), []), calm = useReducedMotion();
   const size = useThree((s) => s.size), dpr = useThree((s) => s.viewport.dpr), clock = useThree((s) => s.clock);
   useEffect(() => () => {
-    [made.stage, made.drum, made.lamps.cords, made.lamps.paper, made.disc, made.hoop, sparks.shape].forEach((g) => g.dispose());
+    [made.stage, made.boards, made.drum, made.lamps.cords, made.lamps.paper, made.disc, made.hoop, sparks.shape].forEach((g) => g.dispose());
     [made.face, made.paper, made.wave, made.skin, sparks.material].forEach((m) => m.dispose());
   }, [made, sparks]);
   useEffect(() => onDrum((e) => {
@@ -259,6 +266,7 @@ function Stage({ d, evening }: { d: Drumming; evening: boolean }) {
   return (
     <>
       <mesh geometry={made.stage} material={isleMaterial()} castShadow receiveShadow />
+      <mesh geometry={made.boards} material={paintMaterial(THREE.FrontSide, true)} castShadow receiveShadow />
       <mesh geometry={made.lamps.cords} material={isleMaterial()} castShadow />
       <mesh geometry={made.lamps.paper} material={made.paper} />
       <pointLight ref={lamp} color="#ffc182" position={[0, 3.4, 0.4]} distance={13} decay={1.7} />
@@ -356,7 +364,7 @@ function Ground({ season, lite }: { season: SeasonTheme; lite: boolean }) {
     const edge = roundCoast(coast, 3), top = turf(edge, 0.18, 'taiko:turf', snowy ? '#e4ebf2' : season === 'momiji' ? '#c2b974' : '#84b264', 60), rock = cliffs(edge, 10, 'taiko:cliffs', 1.9);
     const heap = new Heap(), o = new THREE.Object3D(), green = snowy ? ['#dfe8ee', '#c9d8dc'] : season === 'momiji' ? ['#b9a85c', '#cdbb6a', '#a58f4c'] : ['#7fae5c', '#9ac66c', '#6b9c54', '#b0d079'];
     const bloom = season === 'momiji' ? ['#e2703a', '#f0a64b'] : ['#ffd0e0', '#fff3f7', '#ffe08a', '#c9b8ff'];
-    for (let i = 0; i < (lite ? 500 : 1700); i++) {
+    for (let i = 0; i < (lite ? 500 : 800); i++) {
       const a = random() * TAU, r = 3.4 + Math.sqrt(random()) * 11, x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (Math.abs(x) < 3.7 && Math.abs(z) < 3.7) continue;
       const tall = 0.07 + random() * 0.12;
@@ -371,11 +379,17 @@ function Ground({ season, lite }: { season: SeasonTheme; lite: boolean }) {
       o.updateMatrix();
       heap.add(flowerShape(), o.matrix, bloom[i % bloom.length]!);
     }
-    return { top, rock, plants: heap.build(), land: landMaterial(null, snowy), paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }) };
+    return { field: stageMask(15, (ctx) => ctx.fillRect(-3.55, -3.0, 7.1, 6.4)), top, rock, plants: heap.build(), land: landMaterial(null, snowy), paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }) };
   }, [season, snowy, lite]);
-  useEffect(() => () => Object.values(made).forEach((m) => m.dispose()), [made]);
+  useEffect(() => () => {
+    const { field, ...rest } = made;
+    field.mask.dispose();
+    Object.values(rest).forEach((m) => m.dispose());
+  }, [made]);
+  const calm = useReducedMotion();
   return (
     <>
+      <Blades field={made.field} season={season} lite={lite} still={calm} green={snowy ? '#cfdbe0' : season === 'momiji' ? '#b9ae68' : '#7dab5c'} />
       <mesh geometry={made.top} material={made.land} receiveShadow />
       <mesh geometry={made.rock} material={made.land} />
       <mesh geometry={made.plants} material={made.paint} receiveShadow />

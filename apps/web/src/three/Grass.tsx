@@ -68,6 +68,29 @@ export function Grass({ seed, season, plots, works, rings, themes, paint, lite, 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const field = useMemo(() => grassMask(seed, plots, works, rings, themes), [seed, plots, workKey, rings, themeKey]);
   useEffect(() => () => field.mask.dispose(), [field]);
+  return <Blades field={field} season={season} paint={paint} lite={lite} still={still} />;
+}
+
+/** Where grass grows on a stage of its own (taiko, archery): lawn as far as `reach`, then `cut` rubs out what has to stay bare. */
+export function stageMask(reach: number, cut: (ctx: CanvasRenderingContext2D) => void) {
+  const canvas = document.createElement('canvas'), size = canvas.width = canvas.height = 512, ctx = canvas.getContext('2d')!;
+  ctx.fillRect(0, 0, size, size);
+  ctx.scale(size / (2 * reach), size / (2 * reach));
+  ctx.translate(reach, reach);
+  ctx.fillStyle = '#ffff00';
+  ctx.beginPath();
+  ctx.arc(0, 0, reach - .2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = ctx.strokeStyle = '#000';
+  cut(ctx);
+  return { mask: new THREE.CanvasTexture(canvas), reach };
+}
+let white: THREE.DataTexture | undefined;
+
+/** The blades alone. A stage gives its own `field` and the green of its lawn; without `paint` the lawn has no washes. */
+export function Blades({ field, season, paint, lite, still, green }: {
+  field: { mask: THREE.Texture; reach: number }; season: SeasonTheme; paint?: THREE.Texture; lite: boolean; still: boolean; green?: string;
+}) {
   const side = lite ? 54 : 94;
   const model = useMemo(() => {
     const random = seeded('grass');
@@ -82,7 +105,7 @@ export function Grass({ seed, season, plots, works, rings, themes, paint, lite, 
     const uniforms = {
       grassMask: { value: null as THREE.Texture | null }, grassReach: { value: 20 }, grassPaint: { value: null as THREE.Texture | null },
       grassCell: { value: NEAR_CELL }, grassFocus: { value: new THREE.Vector2() }, grassClock: { value: 0 }, grassGrown: { value: 0 },
-      grassSize: { value: new THREE.Vector2(1, 1) }, grassThick: { value: 1 }, townNoise: { value: noiseTexture() },
+      grassSize: { value: new THREE.Vector2(1, 1) }, grassShore: { value: 0 }, grassThick: { value: 1 }, townNoise: { value: noiseTexture() },
       grassRoot: { value: new THREE.Color() }, grassTip: { value: new THREE.Color() }, grassDry: { value: new THREE.Color() },
       grassPush: { value: Array.from({ length: PUSHERS }, () => new THREE.Vector3(0, 0, 0)) },
     };
@@ -91,7 +114,7 @@ export function Grass({ seed, season, plots, works, rings, themes, paint, lite, 
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = `
         attribute float bend; attribute vec4 spot; varying vec3 vGrass;
-        uniform sampler2D grassMask, grassPaint, townNoise; uniform float grassReach, grassCell, grassClock, grassGrown, grassThick;
+        uniform sampler2D grassMask, grassPaint, townNoise; uniform float grassReach, grassCell, grassClock, grassGrown, grassThick, grassShore;
         uniform vec2 grassFocus, grassSize; uniform vec3 grassRoot, grassTip, grassDry; uniform vec3 grassPush[${PUSHERS}];
         ${LAWN_TINT}
       ` + shader.vertexShader.replace('#include <begin_vertex>', `
@@ -118,7 +141,7 @@ export function Grass({ seed, season, plots, works, rings, themes, paint, lite, 
           blade.xz += normalize(off + .001) * near * bend * .2;
           blade.y *= 1. - near * .55 * bend;
         }
-        float shoal = length(at) > ${(ISLAND_R + .8).toFixed(1)} ? -.06 : 0.;
+        float shoal = length(at) > grassShore ? -.06 : 0.;
         vec3 transformed = vec3(at.x, shoal, at.y) + blade;
         vec3 soil = grassRoot * texture2D(grassPaint, vec2(.5 + at.x / ${LAWN_SPAN.toFixed(1)}, .5 - at.y / ${LAWN_SPAN.toFixed(1)})).rgb * lawnTint(at);
         vec3 top = mix(grassTip, grassDry, smoothstep(.78, 1., spot.w) * .6) * mix(vec3(1.), soil / max(grassRoot, vec3(.05)), .5);
@@ -138,12 +161,18 @@ export function Grass({ seed, season, plots, works, rings, themes, paint, lite, 
     const u = model.uniforms, look = COLORS[season];
     u.grassMask.value = field.mask;
     u.grassReach.value = field.reach;
-    u.grassPaint.value = paint;
-    u.grassRoot.value.set(look.root);
+    if (!paint && !white) {
+      white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+      white.needsUpdate = true;
+    }
+    u.grassPaint.value = paint ?? white!;
+    // Outside the coast of the island the rings lie a little lower; a stage is flat.
+    u.grassShore.value = green ? 1e4 : ISLAND_R + .8;
+    u.grassRoot.value.set(green ?? look.root);
     u.grassTip.value.set(look.tip);
     u.grassDry.value.set(look.dry);
     u.grassThick.value = season === 'yuki' ? .2 : 1;
-  }, [model, field, paint, season]);
+  }, [model, field, paint, season, green]);
   useFrame(({ camera }, dt) => {
     const u = model.uniforms;
     if (!still) u.grassClock.value = (u.grassClock.value + Math.min(dt, .1)) % 628.3;
