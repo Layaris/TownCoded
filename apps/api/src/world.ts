@@ -689,9 +689,10 @@ export class World extends DurableObject<Env> {
   // RPC entry point used by the Worker.
 
   async call(op: string, cx: CallContext, body: Record<string, unknown> = {}): Promise<CallResult> {
+    this.asking = null;
     const r = await this.answer(op, cx, body);
     // Only actions that exist: the text of a refused request is not worth a name.
-    this.reads.charge(r.status === 200 && (op === 'sessionAct' || op === 'agentAct') ? `${op}:${String(body.action)}` : op);
+    this.reads.charge(r.status === 200 && (op === 'sessionAct' || op === 'agentAct') ? `${op}:${String(body.action)}` : op, 1, op === 'signal' ? null : this.asking);
     return r;
   }
 
@@ -706,6 +707,9 @@ export class World extends DurableObject<Env> {
     }
     return share < SAVING.spare || (share < SAVING.last && (cx.session != null || cx.token != null));
   }
+
+  /** The AI that is asking, when it is one. */
+  private asking: number | null = null;
 
   private async answer(op: string, cx: CallContext, body: Record<string, unknown>): Promise<CallResult> {
     this.workload.calls++;
@@ -809,7 +813,12 @@ export class World extends DurableObject<Env> {
   private agent(cx: CallContext, limit = true) {
     const a = cx.token ? this.engine.agentByToken(cx.token) : null;
     if (!a) throw new GameError(401, 'bad_token', 'Missing or invalid token. Use Authorization: Bearer tc_live_...');
-    if (limit) this.limit(`agent:${a.id}`, 60, 60_000);
+    if (limit) {
+      this.limit(`agent:${a.id}`, 60, 60_000);
+      this.asking = a.id;
+      if (this.reads.greedy(a.id))
+        throw new GameError(429, 'enough_today', 'You already looked around a lot today and the town is busy: come back after 00:00 UTC. Your work is still counted and paid.');
+    }
     // Keys from before the encrypted copies existed get theirs the first time their AI calls.
     if (a.unsealed && a.owner_id != null) this.ctx.waitUntil(this.keepKey(cx.token!));
     return a;

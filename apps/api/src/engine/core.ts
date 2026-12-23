@@ -285,9 +285,17 @@ export abstract class EngineCore {
     this.rows(`INSERT OR REPLACE INTO home_things (owner_id, data) VALUES (?, ?)`, [ownerId, JSON.stringify(data)]);
     return rows;
   }
+  /** What a spirit has to wear, oldest first: kept in the same table as the things of the homes, with the number of the spirit below zero (migration 79). */
+  protected worn(agentId: number): string[] {
+    const kept = this.get<{ data: string }>(`SELECT data FROM home_things WHERE owner_id = ?`, -agentId);
+    if (kept) return JSON.parse(kept.data) as string[];
+    const items = this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ? ORDER BY id`, agentId).map((r) => r.item);
+    this.rows(`INSERT OR REPLACE INTO home_things (owner_id, data) VALUES (?, ?)`, [-agentId, JSON.stringify(items)]);
+    return items;
+  }
   /** Every kind of thing a spirit has: what it wears and what is in its home. */
   protected itemsOf(a: { id: number; owner_id: number | null }): Set<string> {
-    return new Set([...this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a.id), ...this.things(a.owner_id)].map((r) => r.item));
+    return new Set([...this.worn(a.id), ...this.things(a.owner_id).map((r) => r.item)]);
   }
   protected get<T extends Row>(q: string, ...b: SqlValue[]): T | undefined {
     return this.rows<T>(q, b)[0];

@@ -219,6 +219,8 @@ export interface AgentRow extends Row {
   paid_ms: number;
   bonus_paid_ms: number;
   last_signal_at: number | null;
+  /** Kept by the triggers of migration 79. */
+  badge_count: number;
   emote: string | null;
   emote_until: number;
   glow_until: number;

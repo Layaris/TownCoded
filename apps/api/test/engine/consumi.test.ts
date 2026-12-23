@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Engine } from '../../src/engine/engine.js';
-import { DAILY_ROWS, ReadTally, SAVING } from '../../src/reads.js';
+import { DAILY_ROWS, FAIR, ReadTally, SAVING } from '../../src/reads.js';
 import { nodeStorage } from '../node-storage.js';
 
 describe('the daily allowance of the database', () => {
@@ -28,6 +28,17 @@ describe('the daily allowance of the database', () => {
     rows = [DAILY_ROWS.read * SAVING.spare, 0]; awake.charge('view');
     expect(awake.share()).toBeGreaterThanOrEqual(SAVING.spare);
     expect(awake.view().days.map((d) => d.day)).toEqual(['2026-12-24', '2026-12-23']);
+  });
+
+  it('an AI that looks around all day waits only when the day is half gone, and its number is never shown', () => {
+    const storage = nodeStorage(), engine = new Engine(storage), one = tally(engine, Date.now);
+    rows = [FAIR.rows + 1, 0]; one.charge('me', 1, 7);
+    expect(one.greedy(7)).toBe(false);
+    rows = [DAILY_ROWS.read / 2, 0]; one.charge('view');
+    one.save();
+    const awake = tally(new Engine(storage), Date.now);
+    expect([awake.greedy(7), awake.greedy(8)]).toEqual([true, false]);
+    expect(awake.view().days[0]!.top.map((o) => o.op).sort()).toEqual(['me', 'view']);
   });
 
   it('looking at the counter writes nothing', () => {

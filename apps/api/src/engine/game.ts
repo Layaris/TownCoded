@@ -2689,7 +2689,7 @@ export class EngineGame extends EngineRings {
       a.id,
       day,
     );
-    const wearables = this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a.id).map((r) => r.item);
+    const wearables = this.worn(a.id);
     const plotItems = a.owner_id
       ? this.things(a.owner_id)
       : [];
@@ -2776,10 +2776,19 @@ export class EngineGame extends EngineRings {
   }
 
   shop(agent: AgentRow) {
+    this.perkKept = { id: agent.id, clan: this.clanPerkNow(agent) };
+    try {
+      return this.shelves(agent);
+    } finally {
+      this.perkKept = null;
+    }
+  }
+
+  private shelves(agent: AgentRow) {
     const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
     const level = rankFor(a.tasks, a.board_minutes).level;
     const plot = this.plotOf(a.owner_id);
-    const owned = new Set(this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a.id).map((r) => r.item));
+    const owned = new Set(this.worn(a.id));
     // Decorations and pets belong to the human, not to the spirit: only shown as owned, they can be bought again.
     const placeable = new Set(this.things(a.owner_id).map((r) => r.item));
     // Counted once for the whole shelf, not once for each thing on it.
@@ -2890,7 +2899,7 @@ export class EngineGame extends EngineRings {
       const item = ITEM_BY_ID.get(String(itemId));
       if (!item) fail(404, 'unknown_item', 'No such item. See GET /shop.');
       const plot = this.plotOf(a.owner_id);
-      const owned = new Set(this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a.id).map((r) => r.item));
+      const owned = new Set(this.worn(a.id));
       const block = this.purchaseBlock(a, item!.id, rankFor(a.tasks, a.board_minutes).level, plot, owned);
       if (block) fail(block === 'insufficient_ki' ? 402 : 409, block, `Cannot buy ${item!.id}: ${block.replace(/_/g, ' ')}.`);
       this.transfer('purchase', `agent:${a.id}`, 'burn', this.priceOf(item!.id, plot, a), item!.id);
@@ -5848,7 +5857,7 @@ export class EngineGame extends EngineRings {
     )) {
       const list = safeJson<string[]>(a.wishlist, []);
       const plot = this.plotOf(a.owner_id);
-      const owned = new Set(this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a.id).map((r) => r.item));
+      const owned = new Set(this.worn(a.id));
       const keep: string[] = [];
       let done = false;
       for (const id of list) {
@@ -6690,6 +6699,11 @@ export class EngineGame extends EngineRings {
 
   /** The member's clan when its perks apply (joined at least RULES.clanPerkDays ago, not under review). */
   protected clanPerk(a: { id: number }): ClanRow | null {
+    return this.perkKept?.id === a.id ? this.perkKept.clan : this.clanPerkNow(a);
+  }
+  /** Set only while the shop is being listed: it asks the same thing for every price. */
+  private perkKept: { id: number; clan: ClanRow | null } | null = null;
+  private clanPerkNow(a: { id: number }): ClanRow | null {
     const r = this.get<{ clan_id: number | null; clan_joined_at: number; flagged_until: number }>(
       `SELECT clan_id, clan_joined_at, flagged_until FROM agents WHERE id = ?`,
       a.id,
@@ -8642,7 +8656,7 @@ export class EngineGame extends EngineRings {
       glowUntil: a.glow_until,
       cheers: a.cheers,
       clan: this.clanOf(a.clan_id),
-      badges: Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM badges WHERE agent_id = ?`, a.id)!.n),
+      badges: Number(a.badge_count),
       stars: rankStars(a.tasks, a.board_minutes),
       streak: this.currentStreak(a),
       amulet: Number(a.amulet ?? 0),
@@ -8927,7 +8941,7 @@ export class EngineGame extends EngineRings {
       agent: view,
       minutes: a!.minutes,
       claimedAt: a!.claimed_at,
-      wardrobe: this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a!.id).map((r) => r.item),
+      wardrobe: this.worn(a!.id),
       home: plot ? { tier: plot.home_tier, island: plot.island_id, islandName: islandName(plot.island_id), slot: plot.slot } : null,
       household: siblings,
       recent,

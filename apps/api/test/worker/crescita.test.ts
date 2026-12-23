@@ -10,9 +10,11 @@ import { expect, it } from 'vitest';
 const READ = 170;
 const MORE: Record<string, number> = {
   // Boards with a row for each spirit: kept a minute for everybody, or opened on purpose.
-  leaderboard: 700, games: 350, sessionGames: 350, agentGames: 350, stats: 260,
+  leaderboard: 800, games: 350, sessionGames: 350, agentGames: 350, stats: 300,
   // The newest news of one island, and a hundred days of a spirit.
-  profile: 450, 'sessionAct:isle/view': 200, agentStarter: 380, sessionStarter: 380, view: 330, waking: 420, away: 320, agentAway: 320,
+  profile: 620, 'sessionAct:isle/view': 200, agentStarter: 380, sessionStarter: 380, view: 330, waking: 420, away: 320, agentAway: 320,
+  // Sixty badges and seven AIs to show; the clothes of a spirit, put in one row the first time.
+  me: 200, sessionActivities: 240,
   // The last sales of one thing.
   marketHistory: 1100, treasury: 300,
 };
@@ -46,6 +48,10 @@ it('no action costs more because the town is big and old', { timeout: 60_000 }, 
     copy('islands', K - 1, 'id', { id: '1 + i', name: `'Isola ' || i` });
     copy('plots', n, 'owner_id', { owner_id: '1000 + i', island_id: '(i - 1) / 8 + 2', slot: '(i - 1) % 8' });
     many(40, `INSERT INTO inventory (item, owner_id, acquired_at) SELECT 'koi_pond', o.id, ${now} FROM c JOIN owners o`);
+    // Rich spirits: sixty badges, sixty things to wear, seven linked AIs each.
+    many(60, `INSERT OR IGNORE INTO badges (agent_id, badge, at) SELECT a.id, 'b' || i, ${now} FROM c JOIN agents a`);
+    many(60, `INSERT INTO inventory (item, agent_id, acquired_at) SELECT 'path_' || i, a.id, ${now} FROM c JOIN agents a`);
+    copy('agent_keys', 6 * 8, 'id', { id: '5000 + i', agent_id: '1 + i % 8', token_hash: `'more' || i` });
     many(365, `INSERT OR IGNORE INTO daily (agent_id, day, earned, tasks, minutes) SELECT a.id, date('now', '-' || i || ' days'), 100, 20, 300 FROM c JOIN agents a WHERE a.id > 1000 OR i < 300`);
     many(10, `INSERT OR IGNORE INTO contributions (work_id, island_id, agent_id, amount) SELECT 'w' || i, 1, a.id, 5 FROM c JOIN agents a ON a.id < 1000`);
     many(300 * K, `INSERT INTO events (island_id, type, agent_id, at, data) SELECT 1 + i % ${K}, 'greet', 1 + i % 8, ${now} - i * 100000, '{}' FROM c`);
@@ -81,10 +87,10 @@ it('no action costs more because the town is big and old', { timeout: 60_000 }, 
 
     cost('view', () => w.engine.snapshot(1));
     cost('waking', () => (wake(), w.engine.snapshot(1)));
-    // Every ten minutes, 144 times a day; once an hour with the cleanup.
-    cost('clock', () => w.engine.tick(), 350);
+    // Every ten minutes, 144 times a day; once an hour with the cleanup. By luck an island gets an event: five rows, so a few more are allowed.
+    cost('clock', () => w.engine.tick(), 350, 20);
     sql.exec(`UPDATE meta SET value = '0' WHERE key = 'last_cleanup'`);
-    cost('hourly', () => w.engine.tick(), 900);
+    cost('hourly', () => w.engine.tick(), 900, 20);
 
     const cx = { session, token, ip: '1.1.1.1' };
     const signal = (status: string, key: string) => () => w.dispatch('signal', cx, { status, category: 'code', sessionKey: key });
@@ -112,6 +118,8 @@ it('no action costs more because the town is big and old', { timeout: 60_000 }, 
     for (const step of ['view', 'pets', 'baits']) op('sessionAct', { action: 'isle', step });
     for (const action of ['fight', 'abyss', 'lap', 'climb', 'ride', 'taiko']) op('sessionAct', { action, step: 'view' });
     op('sessionAct', { action: 'course', step: 'list' });
+    op('agentActivities');
+    op('trade');
     op('sessionAct', { action: 'dyes' });
     op('sessionAct', { action: 'stable' });
   });

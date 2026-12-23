@@ -1202,6 +1202,20 @@ export const MIGRATIONS: string[][] = [
     `CREATE INDEX contributions_agent ON contributions(agent_id)`,
     // The page of the economy asks for one day of everybody.
     `CREATE INDEX daily_day ON daily(day)`,
+    // The badges were counted again for every spirit of an island at every view: 60 rows each. Now the number is in the row of the spirit.
+    `CREATE TABLE badges_new (agent_id INTEGER NOT NULL, badge TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (agent_id, badge)) WITHOUT ROWID`,
+    `INSERT INTO badges_new SELECT agent_id, badge, at FROM badges`,
+    `DROP TABLE badges`,
+    `ALTER TABLE badges_new RENAME TO badges`,
+    `ALTER TABLE agents ADD COLUMN badge_count INTEGER NOT NULL DEFAULT 0`,
+    `UPDATE agents SET badge_count = (SELECT COUNT(*) FROM badges WHERE agent_id = agents.id)`,
+    `CREATE TRIGGER badge_added AFTER INSERT ON badges BEGIN UPDATE agents SET badge_count = badge_count + 1 WHERE id = NEW.agent_id; END`,
+    `CREATE TRIGGER badge_gone AFTER DELETE ON badges BEGIN UPDATE agents SET badge_count = badge_count - 1 WHERE id = OLD.agent_id; END`,
+    // What a spirit wears is kept like the things of the homes, with its number below zero.
+    `CREATE TRIGGER worn_added AFTER INSERT ON inventory WHEN NEW.agent_id IS NOT NULL BEGIN DELETE FROM home_things WHERE owner_id = -NEW.agent_id; END`,
+    `CREATE TRIGGER worn_gone AFTER DELETE ON inventory WHEN OLD.agent_id IS NOT NULL BEGIN DELETE FROM home_things WHERE owner_id = -OLD.agent_id; END`,
+    `CREATE TRIGGER worn_changed AFTER UPDATE ON inventory WHEN OLD.agent_id IS NOT NULL OR NEW.agent_id IS NOT NULL
+       BEGIN DELETE FROM home_things WHERE owner_id IN (-OLD.agent_id, -NEW.agent_id); END`,
   ],
 ];
 

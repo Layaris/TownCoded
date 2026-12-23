@@ -16,8 +16,14 @@ export const DAILY_ROWS = { read: 5_000_000, written: 100_000 };
  * work of the AIs (their pay must never be lost) and the admins.
  */
 export const SAVING = { spare: 0.8, last: 0.9 };
+/**
+ * An AI left to look around every minute reads half a million rows a day, a tenth of what everybody has. Once half of the day is gone (`from`), one
+ * that already had more than `rows` waits for tomorrow: its work is still paid and its human still plays. A row written counts as fifty read.
+ */
+export const FAIR = { from: 0.5, rows: 250_000 };
 
 const KEEP_DAYS = 7;
+const actions = (day: ReadsDay | undefined) => Object.entries(day ?? {}).filter(([name]) => name[0] !== '@');
 const cost = (o: { rows: number; wrote: number }) => o.rows / DAILY_ROWS.read + o.wrote / DAILY_ROWS.written;
 /** Names come from the code, but the action of a request is written by whoever calls: never more than this in a day. */
 const NAMES = 150;
@@ -34,6 +40,8 @@ export class ReadTally {
   /** Rows read and written today, already saved; null = not looked up yet. */
   private saved: [number, number] | null = null;
   private day = '';
+  /** What each AI asked for since the last save. */
+  private spent = new Map<number, number>();
 
   constructor(
     private readonly engine: Engine,
@@ -41,8 +49,11 @@ export class ReadTally {
   ) {}
 
   /** What was read and written since the last time goes to `op`. */
-  charge(op: string, times = 1): void {
-    this.put(op, times, ...this.engine.takeRows());
+  charge(op: string, times = 1, agent?: number | null): void {
+    const [rows, wrote] = this.engine.takeRows();
+    // Kept with the actions under a name that is never shown.
+    if (agent != null && rows + wrote) this.spent.set(agent, (this.spent.get(agent) ?? 0) + rows + (wrote * DAILY_ROWS.read) / DAILY_ROWS.written);
+    this.put(op, times, rows, wrote);
   }
   /** `work` counted by itself, apart from the action that asked for it. */
   apart<T>(op: string, work: () => T): T {
@@ -58,8 +69,13 @@ export class ReadTally {
   private today(): string {
     return new Date(this.now()).toISOString().slice(0, 10);
   }
+  /** True when this AI had its part of a busy day. */
+  greedy(agent: number): boolean {
+    if (this.share() < FAIR.from) return false;
+    return (this.engine.readsKept()[this.day]?.[`@${agent}`]?.[1] ?? 0) + (this.spent.get(agent) ?? 0) > FAIR.rows;
+  }
   private sum(day: ReadsDay | undefined): [number, number] {
-    return Object.values(day ?? {}).reduce<[number, number]>((s, [, rows, wrote]) => [s[0] + rows, s[1] + (wrote ?? 0)], [0, 0]);
+    return actions(day).reduce<[number, number]>((s, [, [, rows, wrote]]) => [s[0] + rows, s[1] + (wrote ?? 0)], [0, 0]);
   }
   /** How much of the day is gone, 0 to 1: the nearer to its end between rows read and rows written. One row read after a start, then memory. */
   share(): number {
@@ -97,6 +113,7 @@ export class ReadTally {
       this.engine.keepReads(all);
       this.saved = this.sum(all[this.day]);
       this.waiting.clear();
+      this.spent.clear();
       this.rows = this.wrote = 0;
     } catch {
       // The allowance is over, or the object is closing: the counter is only a help and must never stop anything.
@@ -109,12 +126,14 @@ export class ReadTally {
     if (this.waiting.size) {
       const today = (all[this.day] ??= {});
       for (const [op, [times, rows, wrote]] of this.waiting) {
-        const name = today[op] || Object.keys(today).length < NAMES ? op : 'other';
+        const name = today[op] || actions(today).length < NAMES ? op : 'other';
         const had = today[name] ?? [0, 0, 0];
         today[name] = [had[0] + times, had[1] + rows, (had[2] ?? 0) + wrote];
       }
+      for (const [agent, rows] of this.spent) today[`@${agent}`] = [0, Math.round((today[`@${agent}`]?.[1] ?? 0) + rows)];
     }
-    return Object.fromEntries(Object.keys(all).sort().slice(-KEEP_DAYS).map((d) => [d, all[d]!]));
+    // What each AI read is needed only while the day lasts.
+    return Object.fromEntries(Object.keys(all).sort().slice(-KEEP_DAYS).map((d) => [d, d === this.day ? all[d]! : Object.fromEntries(actions(all[d]))]));
   }
 
   /** Looking writes nothing: anybody may ask. */
@@ -124,7 +143,7 @@ export class ReadTally {
       limits: DAILY_ROWS,
       share: Math.round(this.share() * 1000) / 1000,
       days: Object.keys(all).sort().reverse().map((day) => {
-        const top = Object.entries(all[day]!).map(([op, [times, rows, wrote]]) => ({ op, times, rows, wrote: wrote ?? 0 }))
+        const top = actions(all[day]).map(([op, [times, rows, wrote]]) => ({ op, times, rows, wrote: wrote ?? 0 }))
           // By what costs more of the day, whichever of the two allowances it eats.
           .sort((a, b) => cost(b) - cost(a));
         const [rows, wrote] = this.sum(all[day]);

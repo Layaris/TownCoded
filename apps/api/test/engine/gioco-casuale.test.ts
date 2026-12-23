@@ -75,6 +75,11 @@ describe('random play keeps the economy sound', () => {
         if (step % 10 === 0) {
           const kept = engine.snapshot(1).plots;
           storage.sql.exec('DELETE FROM home_things');
+          const worn = (e: Engine) => sp.map((s) => (e as unknown as { worn(id: number): string[] }).worn(s.agent().id));
+          const wears = worn(engine);
+          storage.sql.exec('DELETE FROM home_things');
+          expect(wears, `clothes at step ${step}`).toEqual(worn(engine));
+          expect(storage.sql.exec('SELECT id FROM agents a WHERE badge_count <> (SELECT COUNT(*) FROM badges WHERE agent_id = a.id)').toArray()).toEqual([]);
           expect(kept, `homes at step ${step}`).toEqual(new Engine(storage, { now: () => t }).snapshot(1).plots);
         }
         if (step % 50 === 0) {

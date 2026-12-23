@@ -27,7 +27,8 @@ On 2026-12-22 the rows to read ran out and the whole town was shut for two hours
 3. **Every index costs one more written row** at each insert, and at each change of its columns. Add one when a query that runs often needs it, not
    "just in case". New tables with a key made of more columns are `WITHOUT ROWID`: otherwise the key is a hidden index and each insert costs two.
 4. **Memory lasts ten seconds.** The object sleeps when the town is quiet and forgets everything: a cache in memory helps a busy moment, not a
-   quiet day. What is dear and asked at every waking is kept in one row (`home_things`), thrown away by a trigger when it changes.
+   quiet day. What is dear and asked at every waking is kept in one row (`home_things`: things of a home, and clothes of a spirit under its number
+   below zero), thrown away by a trigger when it changes. What is only counted is a column kept by a trigger (`agents.badge_count`).
 5. **Small things go in `extras` or `bests`** (one row by its key), not in a new table with one row for each click.
 6. **Cleaning up** a table without an index by date is done **once a day**, inside `last_recount` of `tick()`, never every hour. Every table
    that records things that happen must be cleaned up, or be read only by key. Never delete data of the players without asking the owner.
@@ -35,6 +36,9 @@ On 2026-12-22 the rows to read ran out and the whole town was shut for two hours
 8. **No polling.** Pages hear of news by WebSocket. If a timer is needed: only while the tab is visible, two minutes at least.
 9. **Setting an alarm writes a row**, and its ringing is a request. For a wait of seconds with somebody connected use `setTimeout`.
 10. **What anybody can open without signing in has a limit for each address** (`this.limit(...)`) and, if it is dear, one answer kept for everybody.
+
+11. **Never ask the same thing inside a loop.** A query for each item, spirit or home of a list becomes one query before the list, or one answer
+    kept while the list is made (`shop()`): the shop asked for the clan of the buyer 67 times.
 
 ### What checks them
 
@@ -49,7 +53,9 @@ On 2026-12-22 the rows to read ran out and the whole town was shut for two hours
 
 The object counts its own rows (`ReadTally.share()`). Past **80%** of either allowance who is not signed in gets the "resting" answer and the
 viewers are told of changes every 15 seconds. Past **90%** everything rests but the signals of the AIs, the session and the admin console: the
-work of the AIs is never lost. At 00:00 UTC everything starts again by itself. The numbers are `SAVING` and `DAILY_ROWS` in `reads.ts`; with the paid
+work of the AIs is never lost. At 00:00 UTC everything starts again by itself. Before that, past **50%**, an AI that alone
+already used 250,000 rows (`FAIR`: it looks around every minute, all day) is told to come back tomorrow; its tasks are still paid and its human
+still plays. The numbers are `SAVING`, `FAIR` and `DAILY_ROWS` in `reads.ts`; with the paid
 plan change `DAILY_ROWS`.
 
 ## What each action costs (approximate)
@@ -100,6 +106,9 @@ Auras and shots add no traffic to speak of: a press each, and while an aura is l
   waking read everything again. In a town of 8 homes with 130 things each the view after a waking went from about 3,400 rows to 250, the
   hourly clock from 6,800 to 420, a finished task from 220 to about 110.
   `test/worker/righe.test.ts` keeps it so. The snapshot row of the table above was too optimistic.
+- **First real numbers** (2026-12-23, the first quarter of an hour of the counter): the most was read by an AI that looked around every minute (`me` 209 rows,
+  `activities` 297) and by the view (604). In a test town of rich spirits (60 badges, 60 clothes) the view went from 766 rows to about 280, `me`
+  from 232 to 180, `activities` from 237 to 96, the shop from 150 to 25.
 - **Who reads what** is counted by action (`apps/api/src/reads.ts`): admin console, or `GET /api/v1/usage`. Look there before guessing.
 - When a limit is over the API answers 503 `world_resting` with the name of the limit, and the pages say when the town opens again.
 - One **snapshot per island and version**, shared by all viewers and HTTP
