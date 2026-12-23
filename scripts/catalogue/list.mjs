@@ -23,11 +23,11 @@ const RING = {
 const HIDE = { lantern: 'lanterna', bush: 'cespuglio', barrel: 'barile', crate: 'cassa', rock: 'roccia', bonsai: 'bonsai' };
 const ROOM = { bookshelf: 'Libreria', floor_lamp: 'Lampada da terra', futon: 'Futon', ikebana: 'Ikebana', kamidana: 'Altarino kamidana', low_table: 'Tavolino basso', shoji_screen: 'Paravento shoji', tansu: 'Cassettiera tansu', tea_set: 'Servizio da tè', tokonoma: 'Nicchia tokonoma', zabuton: 'Cuscino zabuton', aquarium: 'Acquario di casa' };
 const PLACES = {
-  'luoghi/well-v4': 'Pozzo del villaggio', 'luoghi/notice-board-v5': 'Bacheca delle missioni', 'luoghi/island-shrine-v6': 'Santuario dell’isola', 'luoghi/ramen-alley-v4': 'Vicolo del ramen', 'luoghi/onsen-v4': 'Onsen',
-  'luoghi/arcade-v5': 'Sala giochi', 'luoghi/greater-torii-v5': 'Grande torii', 'luoghi/sky-pagoda-v4': 'Pagoda del cielo', 'luoghi/sky-bridge-v3': 'Ponte celeste', 'luoghi/lantern-post-v4': 'Lampione di carta',
-  'luoghi/covered-market-v4': 'Mercato coperto', 'luoghi/orders-v5': 'Bacheca degli ordini', 'luoghi/wayside-shrine-v5': 'Santuario dell’anello', 'luoghi/market-courtyard-v5': 'Cortile del mercato',
-  'luoghi/resting-courtyard-v4': 'Cortile per riposare', 'luoghi/shrine-courtyard-v5': 'Cortile del santuario', 'luoghi/scaffold-v3': 'Cantiere pubblico', 'luoghi/home-scaffold-v3': 'Cantiere di una casa',
-  'luoghi/sky-ferry-v4': 'Traghetto del cielo', 'luoghi/ferry-pier-v4': 'Molo del traghetto', 'luoghi/night-market-v3': 'Bancarella notturna', 'luoghi/traveler-v4': 'Mercante viandante', 'luoghi/wish-lantern-v3': 'Lanterna dei desideri',
+  'luoghi/well-v5': 'Pozzo del villaggio', 'luoghi/notice-board-v6': 'Bacheca delle missioni', 'luoghi/island-shrine-v7': 'Santuario dell’isola', 'luoghi/ramen-alley-v5': 'Vicolo del ramen', 'luoghi/onsen-v5': 'Onsen',
+  'luoghi/arcade-v6': 'Sala giochi', 'luoghi/greater-torii-v6': 'Grande torii', 'luoghi/sky-pagoda-v5': 'Pagoda del cielo', 'luoghi/sky-bridge-v4': 'Ponte celeste', 'luoghi/lantern-post-v5': 'Lampione di carta',
+  'luoghi/covered-market-v5': 'Mercato coperto', 'luoghi/orders-v6': 'Bacheca degli ordini', 'luoghi/wayside-shrine-v6': 'Santuario dell’anello', 'luoghi/market-courtyard-v6': 'Cortile del mercato',
+  'luoghi/resting-courtyard-v5': 'Cortile per riposare', 'luoghi/shrine-courtyard-v6': 'Cortile del santuario', 'luoghi/scaffold-v4': 'Cantiere pubblico', 'luoghi/home-scaffold-v4': 'Cantiere di una casa',
+  'luoghi/sky-ferry-v5': 'Traghetto del cielo', 'luoghi/ferry-pier-v5': 'Molo del traghetto', 'luoghi/night-market-v4': 'Bancarella notturna', 'luoghi/traveler-v4': 'Mercante viandante', 'luoghi/wish-lantern-v4': 'Lanterna dei desideri',
 };
 /** Pieces of the land and small things around, each with the file it comes from. */
 const LAND = {
@@ -108,14 +108,13 @@ export function buildList(game, root) {
     ...[1, 2, 3].map((n) => ({ it: `Orto, crescita ${n}`, pics: [`glb:decorazioni/garden_stage_${n}-v2`] })),
   ]);
   section('Luoghi ed edifici dell’isola', '', glb(PLACES));
-  section('Botteghe dei mestieri', '', Object.keys(TRADES).map((t) => ({ it: WORKSHOP_NAMES[t].it, pics: [`glb:botteghe/${t}-v4`] })));
+  section('Botteghe dei mestieri', '', Object.keys(TRADES).map((t) => ({ it: WORKSHOP_NAMES[t].it, pics: [`glb:botteghe/${t}-v5`] })));
   section('Edifici del clan', '', Object.entries({ hall: 'Sala del clan', dojo: 'Dojo', onsen: 'Onsen del clan', pond: 'Stagno', koi: 'Koi dello stagno', court: 'Cortile', bell: 'Campana del clan', trophy: 'Trofeo del torneo' }).map(([p, it]) => ({ it, pics: [`clan:${p}`] })));
   section('Cimitero', '', [{ it: 'Lapide del cimitero', pics: ['vox:tomb:#9fb4c7'] }, { it: 'Recinto dei famigli', pics: ['vox:familiar-pen'] }]);
   for (const [theme, [title, pieces]] of Object.entries(RING)) {
-    const place = { bamboo: ['giorno', 'notte-a-piedi'], snow: ['giorno', 'notte'], volcano: ['giorno', 'notte'], sea: ['giorno', 'notte'] }[theme];
     const file = { bamboo: 'bambu', snow: 'neve', volcano: 'vulcano', sea: 'mare' }[theme];
     section(title, 'Terra nuova con il tema votato dai residenti.', [
-      { ...scenes(`${title} intero`, 'giorno e notte', ...place.map((p) => `anello-${file}-${p}`)), wide: true, from: ['scripts/places/rings.mjs', 'apps/web/src/three/ringShapes.ts', 'apps/web/src/three/RingThemes.tsx'] },
+      { it: `${title} intero`, note: 'giorno e notte', pics: [`page:anello-${file}`, `scene:anello-${file}-notte-a-piedi.jpg`], wide: true, from: ['scripts/places/rings.mjs', 'apps/web/src/three/ringShapes.ts', 'apps/web/src/three/RingThemes.tsx'] },
       ...Object.entries(pieces).map(([k, it]) => ({ it, pics: [`ring:${k}`], from: ['scripts/places/rings.mjs'] })),
     ]);
   }
@@ -126,7 +125,7 @@ export function buildList(game, root) {
     { ...scenes('Percorso costruito da un giocatore', 'anelli e partenza', 'percorsi-partenza', 'percorsi-costruire'), wide: true, from: ['apps/web/src/three/CourseFx.tsx'] },
   ]);
   section('Giochi sull’isola', '', [
-    shape('Fantasma dell’isola', 'isle:ghostModel'), shape('Collina del re', 'isle:hillMesh:[false]'), shape('Collina del re con la neve', 'isle:hillMesh:[true]'), shape('Bomba di fuochi', 'isle:bombModel'), shape('Maschera di chi ce l’ha', 'isle:oniModel'), shape('Corona del campione', 'isle:crownModel'), shape('Piedistallo del campione del mese', 'statue:plinthModel'), shape('Cuscino della corona', 'statue:cushionModel'),
+    shape('Fantasma dell’isola', 'isle:ghostModel'), shape('Collina del re', 'isle:hillMesh:[false]'), shape('Collina del re con la neve', 'isle:hillMesh:[true]'), shape('Bomba di fuochi', 'isle:bombModel'), shape('Maschera di chi ce l’ha', 'isle:oniModel'), shape('Corona del campione', 'isle:crownModel'), { ...scenes('Statua del campione del mese', 'con il campione e in attesa', 'statua-campione', 'statua-in-attesa'), wide: true, from: ['apps/web/src/three/Statue.tsx', 'apps/web/src/three/statueShapes.ts'] }, shape('Piedistallo del campione del mese', 'statue:plinthModel'), shape('Cuscino della corona', 'statue:cushionModel'),
     ...SHAPES.map((s) => shape(`Travestimento: ${HIDE[s] ?? s}`, `isle:shapeModel:["${s}"]`)),
   ]);
   const web = (...files) => files.map((f) => `apps/web/src/${f}`);
@@ -173,6 +172,7 @@ export function buildList(game, root) {
   section('Effetti: colpi e movimento', '', [
     ...[['Colpo rapido', 'pvp-mossa-colpo-rapido'], ['Terzo colpo', 'pvp-mossa-terzo-colpo'], ['Colpo caricato', 'pvp-mossa-colpo-caricato'], ['Parata', 'pvp-mossa-parata'], ['Schivata', 'pvp-mossa-schivata'], ['Supermossa da lontano', 'pvp-mossa-supermossa-da-lontano'], ['Urto contro un albero', 'pvp-mossa-urto-albero'], ['KO', 'pvp-ko']].map(([it, f]) => ({ ...scenes(it, 'duelli', f), from: fightFx })),
     { ...scenes('Aura che si carica', 'duelli, una fiamma del colore di ogni aura', 'pvp-aura-carica-dorata', 'pvp-aura-carica-fox', 'pvp-aura-carica-crimson'), wide: true, from: ['apps/web/src/three/AuraFx.tsx'] },
+    { ...scenes('Energia piena', 'duelli: il cambio d’aspetto', 'pvp-aura-energia-piena'), from: ['apps/web/src/three/changed.ts', 'apps/web/src/three/AuraFx.tsx'] },
     { ...scenes('Sfere di energia', 'duelli: lancio e sfera respinta', 'pvp-aura-sfera-grande', 'pvp-aura-sfera-respinta'), wide: true, from: ['apps/web/src/three/AuraFx.tsx'] },
     { ...scenes('Palla di neve e petali lanciati', 'giochi', 'giochi-palle-di-neve', 'giochi-petali'), wide: true, from: ['apps/web/src/three/PlaygroundFx.tsx'] },
     { ...scenes('Scoppio della bomba di fuochi', 'giochi', 'bomba-esplosione'), from: ['apps/web/src/three/PlaygroundFx.tsx'] },
@@ -190,7 +190,7 @@ export function buildList(game, root) {
   ]);
   const asset = (...files) => files.map((f) => `asset:${f}`);
   section('Disegni, icone e carte', '', [
-    { it: 'Logo e marchio', pics: asset(`${SHELF}/brand/towncoded-logo.png`, `${SHELF}/brand/towncoded-marchio.png`) }, { it: 'Icona dell’app', pics: ['asset:../icon-512.png'] }, { it: 'Paesaggio della pagina iniziale', wide: true, pics: asset(`${SHELF}/brand/isola-paesaggio-v2.webp`) },
+    { it: 'Logo e marchio', pics: asset(`${SHELF}/brand/towncoded-logo.png`, `${SHELF}/brand/towncoded-marchio.png`) }, { it: 'Icona dell’app', pics: ['asset:../icon-512.png'] }, { it: 'Paesaggio della pagina iniziale', wide: true, pics: asset(`${SHELF}/brand/isola-paesaggio-v3.webp`) },
     { it: 'Riva della pesca', note: 'giorno e notte', wide: true, pics: asset(`${SHELF}/attivita/riva-giorno-v2.webp`, `${SHELF}/attivita/riva-notte-v2.webp`) }, { it: 'Orto dipinto', note: 'tre fasi', wide: true, pics: asset(...[1, 2, 3].map((n) => `${SHELF}/attivita/orto-${n}-v2.webp`)) }, { it: 'Quadro di oggi', note: 'uno per stagione', pics: asset(...['sakura', 'matsuri', 'momiji', 'yuki'].map((s) => `${SHELF}/brand/oggi-${s}-v2.webp`)) },
     { it: 'Carte da gioco', note: '52 carte e il dorso', wide: true, pics: asset('carte/0.svg', 'carte/12.svg', 'carte/25.svg', 'carte/38.svg', 'carte/dorso.svg') },
     { it: 'Icone del gioco', note: `${readdirSync(join(root, 'icone-v3')).filter((f) => f.endsWith('.svg')).length} in tutto`, wide: true, pics: asset(...['attack', 'castle', 'chat', 'forge', 'fox', 'gift', 'market', 'shrine', 'trophy', 'firework'].map((n) => `icone-v3/${n}.svg`)) },

@@ -12,7 +12,7 @@ import { ghost, moundScale, mounds, onPlay, rise, useGame } from './playground';
 import { aside, hearing, walkers } from './walkers';
 import { glowTexture } from './voxel';
 import { flakes } from './Prints';
-import { shake } from './fights';
+import { shake, steered } from './fights';
 import { Creature } from './Creature';
 import { creatureFor } from './creature';
 import { SoftGraphic } from './GraphicAppear';
@@ -62,8 +62,14 @@ export function PlaygroundFx({ rings, toss, snowy, night }: { rings: number; tos
     };
     const near = (at: Vec | null) => (at ? Math.max(0.12, hearing(at.x, at.z)) : 0.3);
     const side = (at: Vec | null) => (at ? aside(at.x, at.z) : 0);
+    /** Throws of this page still in the air. */
+    const thrown = new Set<number>();
     const off = onPlay((n) => {
       if (n.k === 'toss') {
+        if (n.m.from === steered()) {
+          thrown.add(n.m.id);
+          later(() => thrown.delete(n.m.id), n.m.ms + 3000);
+        }
         const [x, y, z] = n.m.to;
         add({ kind: 'flight', m: n.m }, n.m.ms + 40);
         isleSound('toss', near({ x: n.m.at[0], y: 0, z: n.m.at[2] }), aside(n.m.at[0], n.m.at[2]));
@@ -71,6 +77,15 @@ export function PlaygroundFx({ rings, toss, snowy, night }: { rings: number; tos
           add({ kind: 'splash', at: { x, y: Math.max(y, 0.1) + rise(x, z), z } }, 900);
           isleSound('splat', near({ x, y, z }), aside(x, z));
         }, n.m.ms);
+        return;
+      }
+      if (n.k === 'splat') {
+        // Whoever threw it sees that it struck: a miss only leaves its splash on the grass.
+        const at = place(n.m.who);
+        if (at && thrown.delete(n.m.id)) {
+          add({ kind: 'burst', at, color: '#ffd15c', light: '#fff6d8', words: '!' }, 900);
+          isleSound('tag', 0.7, side(at));
+        }
         return;
       }
       if (n.k !== 'game' || !n.e) return;

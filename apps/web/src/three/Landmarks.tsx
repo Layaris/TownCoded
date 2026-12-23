@@ -10,29 +10,29 @@ import { makePaint, painted } from './painted';
 import { stillWater } from './stillWater';
 
 export const landmarkModels = {
-  well: 'well-v4',
-  notice_board: 'notice-board-v5',
-  shrine: 'island-shrine-v6',
-  ramen_alley: 'ramen-alley-v4',
-  onsen: 'onsen-v4',
-  arcade_hall: 'arcade-v5',
-  great_torii: 'greater-torii-v5',
-  sky_pagoda: 'sky-pagoda-v4',
-  sky_bridge: 'sky-bridge-v3',
-  lantern_post: 'lantern-post-v4',
-  covered_market: 'covered-market-v4',
-  order_board: 'orders-v5',
-  wayside_shrine: 'wayside-shrine-v5',
-  scaffold: 'scaffold-v3',
-  home_scaffold: 'home-scaffold-v3',
-  ferry: 'sky-ferry-v4',
-  ferry_pier: 'ferry-pier-v4',
-  wish_lantern: 'wish-lantern-v3',
-  night_market: 'night-market-v3',
+  well: 'well-v5',
+  notice_board: 'notice-board-v6',
+  shrine: 'island-shrine-v7',
+  ramen_alley: 'ramen-alley-v5',
+  onsen: 'onsen-v5',
+  arcade_hall: 'arcade-v6',
+  great_torii: 'greater-torii-v6',
+  sky_pagoda: 'sky-pagoda-v5',
+  sky_bridge: 'sky-bridge-v4',
+  lantern_post: 'lantern-post-v5',
+  covered_market: 'covered-market-v5',
+  order_board: 'orders-v6',
+  wayside_shrine: 'wayside-shrine-v6',
+  scaffold: 'scaffold-v4',
+  home_scaffold: 'home-scaffold-v4',
+  ferry: 'sky-ferry-v5',
+  ferry_pier: 'ferry-pier-v5',
+  wish_lantern: 'wish-lantern-v4',
+  night_market: 'night-market-v4',
   traveler: 'traveler-v4',
-  market_courtyard: 'market-courtyard-v5',
-  resting_courtyard: 'resting-courtyard-v4',
-  shrine_courtyard: 'shrine-courtyard-v5',
+  market_courtyard: 'market-courtyard-v6',
+  resting_courtyard: 'resting-courtyard-v5',
+  shrine_courtyard: 'shrine-courtyard-v6',
 } as const;
 
 type LandmarkId = keyof typeof landmarkModels;
@@ -71,7 +71,7 @@ function LandmarkModel({ id, url, night, snowy }: {
       if (!warm && !cool && !liquid && !frost) return;
       let material = frost ? undefined : changed.get(original);
       if (!material) {
-        material = frost ? makePaint({ side: original.side, snow: true, leafy: node.geometry.hasAttribute('uv'), cloud: .1 }) : original.clone();
+        material = frost ? makePaint({ side: original.side, snow: true, grain: node.geometry.hasAttribute('grain'), leafy: node.geometry.hasAttribute('uv'), cloud: .1 }) : original.clone();
         // The painted roof still points at the shared paint: keep its key apart from the plain pieces.
         if (!frost) changed.set(original, material);
         else roofs.push(material);

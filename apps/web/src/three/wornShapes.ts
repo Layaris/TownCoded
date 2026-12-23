@@ -140,6 +140,13 @@ function hachimaki(bald: boolean): Part[] {
     return onBand(id, a, bald, h, row === 0 || row >= 10 ? -0.02 : 0.013 + 0.010 * Math.sin(PI * u) + fold);
   }, (u, k) => mix('#fffdf6', '#d8cfc2', 0.35 + 0.45 * Math.sin(u * 15 + Math.sin(k * TAU * 2) * 0.9)), true), '#ffffff', 0.85, '#8a7f70', 0.10));
   parts.push(paint(sheet([0, 0.5, 0.9, 1], 40, (u, k) => { const r = u * 0.060; return onBand(id, (Math.sin(k * TAU) * r) / 0.55, bald, Math.cos(k * TAU) * r, 0.038 - 0.012 * u ** 6); }, undefined, true), '#d81f33', 0.8, '#d81f33', 0.12));
+  // A red thread sewn along both edges, stitch by stitch.
+  for (const e of [-1, 1]) for (let i = 0; i < 46; i++) {
+    const a = ((i + 0.25) / 46) * TAU - PI, near = smoothstep(Math.cos(a), -1, -0.8);
+    if (near < 0.9) continue;
+    const at_ = (k: number) => onBand(id, a + k * 0.075, bald, e * 0.066, 0.0215);
+    parts.push(paint(cord([at_(0), at_(0.5), at_(1)], 0.0036, 3, 4), '#d81f33', 0.7, '#d81f33', 0.08));
+  }
   // The knot and the two ends that fall.
   const at = onBand(id, PI, bald, 0, 0.045);
   parts.push(paint(ball(at, 0.058, [1.1, 0.95, 0.75], 14), '#efe8dc', 0.85));

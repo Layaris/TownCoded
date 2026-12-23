@@ -40,6 +40,7 @@ import { RankGrid } from '../components/Ranks';
 import { enrich, RARITY } from '../components/feed';
 import { nightAmount } from '../three/Atmosphere';
 import { previewHour, previewWeatherKind, skyHour, useViewerSky } from '../viewerSky';
+import { useNature } from '../nature';
 import { setMood, setSoundPref, soundPref, startAmbient, stopAmbient } from '../sound';
 
 const SkyGames = lazy(() => import('../three/SkyGames'));
@@ -313,6 +314,8 @@ export default function WorldPage({ island }: { island: number }) {
   }, []);
   const serverNow = now + clockOffset;
   const sky = useViewerSky(world?.weather);
+  // Birds and crickets, wherever the open air of the island is what one sees.
+  useNature(!!world && !game && !pit && !alone && !indoors, { season: world?.season.theme ?? 'sakura', hour: previewHour(new URLSearchParams(location.search)) ?? skyHour(serverNow, sky.mode), weather: sky.weather?.kind });
 
   if (!world) {
     return (
@@ -757,12 +760,12 @@ function Resident({ agent, world, selected, onClick }: { agent: AgentView; world
       <span className="swatch" style={{ background: color }} />
       <div>
         <div className="name">
-          {agent.clan && <b style={{ color: agent.clan.color }}>[{agent.clan.tag}] </b>}
+          {agent.clan && <b className="tinted" style={{ ['--tint' as string]: agent.clan.color }}>[{agent.clan.tag}] </b>}
           {agent.name} {agent.founderNo ? <span title="Founder">👑</span> : null}
           {agent.stars > 0 && <span className="kami-stars"> ★{agent.stars}</span>}
         </div>
         <div className="meta">
-          <span style={{ color: rank.color }}>
+          <span className="tinted" style={{ ['--tint' as string]: rank.color }}>
             {rank.letter} {rank.title}
           </span>{' '}
           · {fmt(agent.tasks, lang)} {t.agent.tasks}
@@ -856,8 +859,8 @@ function SelectedCard({ agent, hasHome, mine, onEnter, onClose }: { agent: Agent
         </button>
       </div>
       <dl className="kv" style={{ marginTop: 8 }}>
-        <dt>Rank</dt>
-        <dd style={{ color: rank.color }}>
+        <dt>{t.board.rank}</dt>
+        <dd className="tinted" style={{ ['--tint' as string]: rank.color }}>
           {rank.letter} · {rank.title} ({rank.meaning[lang]})
         </dd>
         <dt>{t.agent.ki}</dt>
@@ -998,7 +1001,7 @@ function LeaderboardModal({ onClose }: { onClose: () => void }) {
                       {a.aura && <span aria-hidden="true"> {a.aura === 'legendary' ? '🌟' : a.aura === 'epic' ? '✨' : '·'}</span>}
                       {a.aura && i === data?.byTasks.findIndex((x) => x.aura) && <Hint text={t.hintsUi.aura} />}
                     </td>
-                    <td style={{ color: r.color }}>
+                    <td className="tinted" style={{ ['--tint' as string]: r.color }}>
                       {r.letter} {r.title}
                     </td>
                     <td className="num">{hours(a.minutes)}</td>
@@ -1193,7 +1196,7 @@ function WorkActions({ world }: { world: WorldSnapshot }) {
         {options.length > 0 && (
           <select
             className="input"
-            style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }}
+            style={{ flex: '1 1 0', width: 'auto', fontSize: 14, padding: '4px 8px', minHeight: 40 }}
             value=""
             aria-label={w.vote}
             onChange={(e) => e.target.value && void run({ action: 'vote', work: e.target.value }, () => w.voted)}

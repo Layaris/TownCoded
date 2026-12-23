@@ -23,6 +23,8 @@ export interface Line {
   of: number;
   /** Mistakes left. */
   left: number;
+  /** The last pull came at the wrong moment, or not at all. */
+  missed?: boolean;
   fish?: { id: string; size: number };
 }
 export const lines = new Map<string, Line>();
@@ -61,10 +63,10 @@ export function hearLine(m: LineMessage) {
     setRest(m.handle, 'rod');
     setPose(m.handle, 'cast');
   } else if (!l) return;
-  else if (m.how === 'bite') Object.assign(l, { state: 'bite', since: now, ms: m.ms / 1000 });
-  else if (m.how === 'tug') Object.assign(l, { state: 'tug', since: now, ms: m.ms / 1000, n: m.n, of: m.of });
-  else if (m.how === 'ok') Object.assign(l, { state: 'rest', since: now });
-  else if (m.how === 'slip') Object.assign(l, { state: l.state === 'wait' || l.state === 'bite' ? l.state : 'rest', since: now, left: m.left });
+  else if (m.how === 'bite') Object.assign(l, { state: 'bite', since: now, ms: m.ms / 1000, missed: false });
+  else if (m.how === 'tug') Object.assign(l, { state: 'tug', since: now, ms: m.ms / 1000, n: m.n, of: m.of, missed: false });
+  else if (m.how === 'ok') Object.assign(l, { state: 'rest', since: now, missed: false });
+  else if (m.how === 'slip') Object.assign(l, { state: l.state === 'wait' ? 'wait' : 'rest', since: now, left: m.left, missed: true });
   else if (m.how === 'catch') {
     Object.assign(l, { state: 'up', since: now, fish: { id: m.fish, size: m.size } });
     setRest(m.handle, null);

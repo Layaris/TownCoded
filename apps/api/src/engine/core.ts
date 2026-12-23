@@ -71,7 +71,10 @@ export abstract class EngineCore {
   private rowsRead = 0;
   private rowsWritten = 0;
   /** Every query of the engine passes here, so that the rows it reads and writes are counted (`reads.ts`). */
+  /** Called with every query before it runs: what waits to be written in a table is written before that table is read. */
+  protected beforeQuery(_q: string): void {}
   private rows<T extends Row>(q: string, b: SqlValue[]): T[] {
+    this.beforeQuery(q);
     const cursor = this.sql.exec<T>(q, ...b), rows = cursor.toArray();
     this.rowsRead += cursor.rowsRead ?? 0;
     this.rowsWritten += cursor.rowsWritten ?? 0;
@@ -246,20 +249,10 @@ export abstract class EngineCore {
     // Writes are serialized by the Durable Object, so MAX(id)+1 is the next id.
     const id = Number(this.get<{ n: number }>(`SELECT COALESCE(MAX(id), 0) + 1 AS n FROM ledger`)!.n);
     const hash = blockHash(prev, id, at, kind, from, to, amount, memo);
-    this.sql
-      .exec(
-        `INSERT INTO ledger (id, at, kind, from_acct, to_acct, amount, memo, prev_hash, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id,
-        at,
-        kind,
-        from,
-        to,
-        amount,
-        memo,
-        prev,
-        hash,
-      )
-      .toArray();
+    this.rows(
+      `INSERT INTO ledger (id, at, kind, from_acct, to_acct, amount, memo, prev_hash, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, at, kind, from, to, amount, memo, prev, hash],
+    );
     this.setMeta('ledger_head', hash);
     return id;
   }

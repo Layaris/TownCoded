@@ -22,7 +22,9 @@ On 2026-12-22 the rows to read ran out and the whole town was shut for two hours
    an index; every list needs a `LIMIT` on an indexed order. `LIMIT` alone is not enough: with `ORDER BY` on a column without an index SQLite reads
    everything first. `COUNT(*)`, `SUM` and `MAX` over a table without an index read all of it.
 2. **Writing costs fifty times more than reading** (100,000 against 5,000,000 a day). Do not write what can be worked out, or kept in memory.
-   Put more columns in the same `UPDATE`: the row of a spirit is written once for each finished task (`waiting`, `also` of `transfer()`).
+   Put more columns in the same `UPDATE`: the row of a spirit is written once for each finished task (`waiting`, `also` of `transfer()`),
+   today's row once for each signal (`dayWrite()`). What changes together with a row that is written anyway goes on that row: the weight of parallel
+   work on the session that starts or pings (`effort_ms`), the sessions just ended on the spirit (`agents.ended`).
    Never write "nothing changed".
 3. **Every index costs one more written row** at each insert, and at each change of its columns. Add one when a query that runs often needs it, not
    "just in case". New tables with a key made of more columns are `WITHOUT ROWID`: otherwise the key is a hidden index and each insert costs two.
@@ -72,6 +74,7 @@ plan change `DAILY_ROWS`.
 | Viewer tab back after 1+ min away | 0 | 1/20 | 0 | cached |
 | Walking on the island, one minute without stopping | 0 | ~20 (incoming messages count 1/20) | 0 | 0 |
 | Duel, the longest possible (3 full rounds, two players; measured 24 messages a second) | 2 | ~220 (0.2% of a day) | 1 | ~10 |
+| Free duel of guests (`/duel`): page opened, then the longest duel. Kept in memory only; one row of `meta` every 10,000 messages of the whole arena, which rests until tomorrow after `RULES.arena.messages` | 1–2 | ~220 | 0 | 0 |
 | Practice with the master (one player, at most one a day each) | 1 | ~110 | 1 | ~10 |
 | Duel that ends quickly (20 s of fighting) | 2 | ~27 | 1 | ~10 |
 | Island game, the longest possible (hide and seek, four players, 10 positions a second each) | 5 | ~280 (0.3% of a day) | 1–5 | ~20 |
@@ -111,6 +114,10 @@ Auras and shots add no traffic to speak of: a press each, and while an aura is l
 - **First real numbers** (2026-12-23, the first quarter of an hour of the counter): the most was read by an AI that looked around every minute (`me` 209 rows,
   `activities` 297) and by the view (604). In a test town of rich spirits (60 badges, 60 clothes) the view went from 766 rows to about 280, `me`
   from 232 to 180, `activities` from 237 to 96, the shop from 150 to 25.
+- **Signals with many sessions open** (2026-12-23): with several AIs at work the real town got 40 signals a minute at 114 rows each, six and a
+  half million rows a day if it went on. Every question about the open sessions (stale? how many at work? credits?) read them all again, six
+  times for one `end`. `pulseOf()` asks everything in one reading: with 8 sessions open an `end` went from 141 rows to about 90, a `start` from 27 to 17,
+  an `end` heard twice from 34 to 17, and the more sessions are open the more it saves. A new question about them goes in `pulseOf()`.
 - **Who reads what** is counted by action (`apps/api/src/reads.ts`): admin console, or `GET /api/v1/usage`. Look there before guessing.
 - When a limit is over the API answers 503 `world_resting` with the name of the limit, and the pages say when the town opens again.
 - One **snapshot per island and version**, shared by all viewers and HTTP
@@ -119,6 +126,10 @@ Auras and shots add no traffic to speak of: a press each, and while an aura is l
   working, buys, builds...), grouped in 1.5 s windows.
 - Global counts are **counters**, not `COUNT(*)` over whole tables.
 - Each ledger block is **one insert**; no unused indexes on the ledger.
+- **Many AIs at work together** (2026-12-23, 07:30 UTC): about 30 signals a minute wrote 2.4 rows each, 70 to 76 a minute when 69 fill a day. A
+  start, a ping and a sub-agent that starts now write one row, a sub-agent that ends two, an end about seven. In a simulated morning of 20 parallel
+  sessions with sub-agents: 3,453 rows, now about 2,500, and 295 less to clean up the day after. Until then the counter did not see the blocks of
+  the ledger (one row for each pay): the real use was a little higher than what it said.
 - Each finished task updates the spirit's row **twice** (it was five times): time, Ki, materials and board together, then the task.
 - The version of the town lives in memory and the settings changed in one action are written once at its end.
 - Public chain verification is **incremental**; the full re-check is admin only.

@@ -2,7 +2,7 @@ import { Noren } from './Embroidery';
 import { onStage } from './onStage';
 import { PAINTS } from '@towncoded/shared';
 import { ZenGarden } from './ZenGarden';
-import { useContext, useState } from 'react';
+import { memo, useContext, useState } from 'react';
 import { nextCall, petVoice } from '../petVoice';
 import { useWalkers, walkers, hearing } from './walkers';
 import { HomeSpirits, PetCoat, YoungPet, PetCharmMesh, PawTrail } from './PetDetails';
@@ -99,7 +99,8 @@ interface IslandProps {
   guests?: FamiliarGuest[];
 }
 
-export function Island({ fair, residents, ascension, rings = 0, ringThemes, plots, completed, work, season, night, hour, weather, lang, seed, showLabels, compact = false, lightweight = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
+export const Island = memo(Land);
+function Land({ fair, residents, ascension, rings = 0, ringThemes, plots, completed, work, season, night, hour, weather, lang, seed, showLabels, compact = false, lightweight = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
   const done = useMemo(() => new Set(completed), [completed]);
   const surface = snowy ? 'yuki' : season;
   useEffect(() => { poolIce.value = surface === 'yuki' ? 1 : 0; }, [surface]);
@@ -205,6 +206,8 @@ const sight = new THREE.Frustum(), lens = new THREE.Matrix4(), lot = new THREE.S
 function useSimpleDecor(slot: number, enabled: boolean, center: THREE.Vector3, lite:boolean) {
   const [simple, setSimple] = useState(enabled);
   const checkAt = useRef(0);
+  // The first look is generous: a lot on the edge between the two starts with its real things.
+  const looked = useRef(false);
   useFrame(({ camera, clock }) => {
     if (!enabled || clock.elapsedTime < checkAt.current) return;
     const dist = camera.position.distanceToSquared(center);
@@ -214,7 +217,9 @@ function useSimpleDecor(slot: number, enabled: boolean, center: THREE.Vector3, l
     lot.center.set(center.x, 3, center.z);
     lot.radius = simple ? 11 : 13;
     const offscreen = !sight.setFromProjectionMatrix(lens).intersectsSphere(lot);
-    const next = offscreen || dist > (lite ? simple ? 58 : 65 : simple ? 92 : 104) ** 2;
+    const near = simple && looked.current;
+    looked.current = true;
+    const next = offscreen || dist > (lite ? near ? 58 : 65 : near ? 92 : 104) ** 2;
     if (simple !== next) setSimple(next);
   });
   useLayoutEffect(() => {

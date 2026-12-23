@@ -9,16 +9,16 @@
 .tip-card > p { grid-column:1/-1; }
 .tip-card b { display:block; font-size:16px; line-height:1.25; }
 .tip-card p { margin:4px 0 0; font-size:14px; line-height:1.45; color:#e4e2d6; }
-.tip-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; margin-top:10px; }
-.tip-card button { font:inherit; cursor:pointer; border:0; }
+.tip-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; margin-right:-36px; margin-top:10px; }
+.tip-card button { font:inherit; font-size:15px; cursor:pointer; border:0; }
 .tip-go { min-height:38px; padding:0 16px; font-weight:750; color:#173541; background:#ffdb93; border-radius:10px; }
-.tip-off { min-height:38px; padding:0 2px; font-size:13px; color:#c8d3d0; background:none; text-decoration:underline; text-underline-offset:3px; }
-.tip-close { width:36px; height:36px; margin:-6px -4px 0 0; color:#e4e2d6; background:none; border-radius:50%; }
+.tip-off { min-height:38px; padding:0 2px; color:#c8d3d0; background:none; text-decoration:underline; text-underline-offset:3px; }
+.tip-close { display:grid; place-items:center; width:44px; height:44px; margin:-10px -8px 0 0; padding:0; color:#e4e2d6; background:none; border-radius:50%; }
 .tip-card button:focus-visible { outline:2px solid #ffe282; outline-offset:2px; }
 @media (hover:hover) { .tip-go:hover { background:#ffe7b5; } .tip-close:hover { background:#ffffff1c; } }
 @media (max-width:720px) { .tip-card { bottom:calc(82px + var(--sab)); } }
 /* On the island the camera buttons, with "Walk", sit above the bottom edge: the card stays above them. */
-@media (max-width:900px) { body:has(.diorama-tools) .tip-card { bottom:calc(188px + var(--sab)); } }
+@media (max-width:900px) { body:has(.diorama-tools) .tip-card { bottom:calc(188px + var(--sab) + var(--tip-up,0px)); } }
 /* A phone on its side has no room above them: the card goes to the top right, beside the island's name. */
 @media (max-width:900px) and (max-height:540px) {
   body:has(.diorama-tools) .tip-card { top:calc(60px + var(--sat)); bottom:auto; left:calc(100% - 214px - var(--sar)); grid-template-columns:1fr auto; width:400px; gap:0; padding:8px 10px 8px 14px; }

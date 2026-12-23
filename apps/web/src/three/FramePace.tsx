@@ -17,7 +17,9 @@ export const isDue = (elapsed: number, gap: number) => elapsed >= gap * .65;
  * the screen allows (60 a second on phones); left alone it goes on at 60, or 30 on phones. `smooth` never slows down.
  * The Canvas must use frameloop="never".
  */
-export function FramePace({ paused, smooth, lightweight, busy, shadows, stir }: {
+export function FramePace({ hold, paused, smooth, lightweight, busy, shadows, stir }: {
+  /** True while the materials of the first picture are being prepared. */
+  hold?: { readonly current: boolean };
   paused: boolean; smooth: boolean; lightweight: boolean;
   /** Walking, watching or flying: always at full pace. */
   busy: boolean;
@@ -43,6 +45,7 @@ export function FramePace({ paused, smooth, lightweight, busy, shadows, stir }: 
     let last = 0;
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
+      if (hold?.current) return;
       const resting = !busy && now - touched.current > REST_MS;
       if (!isDue(now - last, frameGap(smooth, lightweight, resting))) return;
       const dt = last ? Math.min(.25, (now - last) / 1000) : 1 / 60;
@@ -51,7 +54,7 @@ export function FramePace({ paused, smooth, lightweight, busy, shadows, stir }: 
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [paused, smooth, lightweight, busy, advance, clock]);
+  }, [paused, smooth, lightweight, busy, advance, clock, hold]);
 
   // Shadows are up to half of the drawing: thirty times a second is enough for them, and twenty on phones, where
   // spirits and pets have a contact shadow instead.

@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { clock, seats } from './fights';
 import type { Special } from './fightStyles';
-import { TAU, dot, ease, flatRing, paint, shard, useOwn, type Vec } from './fightShapes';
+import { TAU, dot, ease, flatRing, paint, puffPaint, shard, useOwn, type Vec } from './fightShapes';
 
 /**
  * Sliding away in a duel: the spirit leaves its own likeness behind, made of the light of its aura, with threads of wind
@@ -107,7 +107,7 @@ export function Slip({ born, handle, style, calm }: { born: number; handle: stri
   const dust = useRef<THREE.InstancedMesh>(null);
   const ring = useRef<THREE.Mesh>(null);
   const [wind] = useState(threads);
-  const m = useOwn(() => ({ one: ghostMaterial(style.color, style.light), two: ghostMaterial(style.color, style.light), three: ghostMaterial(style.color, style.light), wind: windMaterial(style.color, style.light), dust: paint('#f3e6cd', 0.6), ring: paint(style.light, 0.7) }));
+  const m = useOwn(() => ({ one: ghostMaterial(style.color, style.light), two: ghostMaterial(style.color, style.light), three: ghostMaterial(style.color, style.light), wind: windMaterial(style.color, style.light), dust: puffPaint('#f3e6cd', 0.6), ring: paint(style.light, 0.7) }));
   const start = useMemo(() => ({ ...(seats.get(handle) ?? { x: 0, y: 0, z: 0, yaw: 0 }) }), [handle]);
   const s = useRef({ left: 0, ghosts: [] as { mesh: THREE.SkinnedMesh; at: number }[], path: [] as Vec[] });
   useEffect(() => {
@@ -178,7 +178,7 @@ export function Slip({ born, handle, style, calm }: { born: number; handle: stri
     for (let i = 0; i < 10; i++) {
       const a = back + ((i / 9) - 0.5) * 1.5, far = 0.25 + ease(p) * (0.6 + (i % 4) * 0.28);
       pose.position.set(start.x + Math.sin(a) * far, Math.max(0, start.y) + 0.1 + p * 0.22 * (i % 3), start.z + Math.cos(a) * far);
-      pose.scale.setScalar((0.13 + (i % 3) * 0.05) * (0.5 + p) * (1 - p * 0.7));
+      pose.scale.setScalar((0.24 + (i % 3) * 0.08) * (0.5 + p) * (1 - p * 0.7));
       pose.updateMatrix();
       dust.current.setMatrixAt(i, pose.matrix);
     }
@@ -198,7 +198,7 @@ const PUFFS = 16;
 /** Thrown by a hard blow: the feet plough the ground, and dust is left all along the way. */
 export function Skid({ born, handle, calm }: { born: number; handle: string; calm: boolean }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
-  const m = useOwn(() => ({ dust: paint('#efe0c4', 0.62) }));
+  const m = useOwn(() => ({ dust: puffPaint('#efe0c4', 0.62) }));
   const s = useRef({ puffs: [] as { x: number; z: number; at: number }[], last: null as Vec | null, gone: 0 });
   useFrame(() => {
     const seat = seats.get(handle), o = s.current, t = clock.t - born;
@@ -214,7 +214,7 @@ export function Skid({ born, handle, calm }: { born: number; handle: string; cal
       if (!f || p >= 1) pose.scale.setScalar(0);
       else {
         pose.position.set(f.x + Math.sin(i * 2.4) * 0.22 * (0.5 + p), 0.1 + p * 0.38, f.z + Math.cos(i * 2.4) * 0.22 * (0.5 + p));
-        pose.scale.setScalar((0.2 + (i % 3) * 0.07) * ease(p * 3) * (1 - p));
+        pose.scale.setScalar((0.36 + (i % 3) * 0.12) * ease(p * 3) * (1 - p));
       }
       pose.updateMatrix();
       mesh.current.setMatrixAt(i, pose.matrix);

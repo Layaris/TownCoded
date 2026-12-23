@@ -35,6 +35,7 @@ export * from './classes.js';
 export * from './combat.js';
 export * from './fight.js';
 export * from './sparring.js';
+export * from './arena.js';
 export * from './moves.js';
 export * from './playground.js';
 export * from './skyway.js';

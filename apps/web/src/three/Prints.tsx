@@ -105,7 +105,7 @@ const TRAIL: Readonly<Record<string, PrintKind>> = { waraji_wind: 'petals', geta
 let white = false;
 /** Rings of land with the theme of snow: always white. */
 let whiteRings: [from: number, to: number][] = [];
-const inSnow = (x: number, z: number) => white || whiteRings.some(([from, to]) => Math.hypot(x, z) > from && Math.hypot(x, z) < to);
+export const inSnow = (x: number, z: number) => white || whiteRings.some(([from, to]) => Math.hypot(x, z) > from && Math.hypot(x, z) < to);
 export const trailOf = (shoes: string | null | undefined, x: number, z: number): PrintKind | null => TRAIL[shoes ?? ''] ?? (inSnow(x, z) ? 'snow' : null);
 
 const TAU = Math.PI * 2;

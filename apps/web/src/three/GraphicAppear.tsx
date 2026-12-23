@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Group } from 'three';
+import { useThree } from '@react-three/fiber';
+import { warmed } from './warm';
 import { GraphicAsset } from './GraphicAssetBoundary';
 
 /** How long an empty place waits before the voxel draft stands in for a slow model. */
@@ -30,12 +32,20 @@ function grow(group: Group) {
 
 function Appear({ waited, children }: { waited: () => boolean; children: ReactNode }) {
   const group = useRef<Group>(null);
+  const get = useThree((s) => s.get);
   useLayoutEffect(() => {
     const node = group.current;
     if (!node || !waited()) return;
-    grow(node);
-    return () => { growing.delete(node); node.scale.setScalar(1); };
-  }, [waited]);
+    let gone = false;
+    const { gl, camera, scene } = get();
+    node.visible = false;
+    void warmed(gl, node, camera, scene).then(() => {
+      if (gone) return;
+      node.visible = true;
+      grow(node);
+    });
+    return () => { gone = true; growing.delete(node); node.visible = true; node.scale.setScalar(1); };
+  }, [waited, get]);
   return <group ref={group}>{children}</group>;
 }
 

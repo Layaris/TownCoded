@@ -31,7 +31,7 @@ function TrailMotif({ id, still, preview, walking }: {
       if (leaves) pose.rotation.set(Math.sin(own * 3 + time * 1.9) * .9 + .3, own + time * .9, Math.cos(own * 2 + time * 1.5) * .7);
       else pose.rotation.set(Math.sin(own) * .3, Math.sin(own * 2 + time * 2.2) * .8, own + time * .8);
       const blink = leaves ? 1 : .55 + .45 * Math.sin(time * 7 + own * 5);
-      pose.scale.setScalar((.18 + .82 * Math.sin(Math.PI * age) ** .5) * (i % 3 ? .92 : 1.3) * blink * (leaves ? .95 : .8));
+      pose.scale.setScalar((.18 + .82 * Math.sin(Math.PI * age) ** .5) * (i % 3 ? .92 : 1.3) * blink * (leaves ? .95 : 1.35));
       pose.updateMatrix();
       mesh.setMatrixAt(i, pose.matrix);
     }

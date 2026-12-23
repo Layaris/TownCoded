@@ -79,6 +79,8 @@ export function DailyGift({ inline = false }: { inline?: boolean }) {
       const r = await api.post<ClaimResult>('/session/daily', { handle });
       setResult(r);
       setStatus(r);
+      // This box is on every page: the sounds come only with the gift.
+      void import('../sfx').then((s) => s.play('levelup'));
       // Share the answer: the gift on other pages (and other tabs) must not offer it again.
       setSessionDaily(r as unknown as Record<string, unknown>);
     } catch (e) {

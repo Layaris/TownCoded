@@ -8,6 +8,7 @@ import { DailyGift } from './components/DailyGift';
 import { ChatDock } from './components/ChatDock';
 import { ConfirmHost } from './components/ConfirmHost';
 import { FightCall } from './components/FightCall';
+import { GuestCall } from './components/GuestCall';
 import { FriendHere } from './components/FriendHere';
 import { IsleCall } from './components/IsleCall';
 import { UpdateNotice } from './components/UpdateNotice';
@@ -33,6 +34,7 @@ const PAGES = {
   diary: () => import('./pages/DiaryPage'),
   trial: () => import('./pages/TrialPage'),
   games: () => import('./pages/GamesPage'),
+  duel: () => import('./pages/DuelPage'),
 };
 /** The page of this address starts to arrive at once, together with the words. */
 export const openPage = () => {
@@ -55,6 +57,7 @@ const GraveyardPage = lazy(PAGES.graveyard);
 const DiaryPage = lazy(PAGES.diary);
 const TrialPage = lazy(PAGES.trial);
 const GamesPage = lazy(PAGES.games);
+const DuelPage = lazy(PAGES.duel);
 
 export function App() {
   useLinkInterception();
@@ -63,9 +66,11 @@ export function App() {
   const { t, lang } = useLang();
   const paperTheme = route.page !== 'world' && route.page !== 'trial';
   useEffect(() => {
+    // It wears the paper only while the guest is being made.
+    if (route.page === 'duel') return;
     document.body.classList.toggle('town-paper', paperTheme);
     return () => document.body.classList.remove('town-paper');
-  }, [paperTheme]);
+  }, [paperTheme, route.page === 'duel']);
 
   // The service worker makes the site installable as an app; it follows the language for notification texts.
   useEffect(() => {
@@ -94,6 +99,7 @@ export function App() {
       diary: 'TownCoded · Island diary',
       games: 'TownCoded · Shrine games',
       trial: 'TownCoded · Try it',
+      duel: 'TownCoded · Duel',
       notfound: 'TownCoded',
     };
     document.title = titles[route.page] ?? 'TownCoded';
@@ -108,6 +114,15 @@ export function App() {
     );
   }
 
+  // Nor here: it has one line of its own.
+  if (route.page === 'duel') {
+    return (
+      <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
+        <DuelPage />
+      </Suspense>
+    );
+  }
+
   if (route.page === 'world') {
     return (
       <Suspense fallback={<div className="loading">{t.common.loading}</div>}>
@@ -116,6 +131,7 @@ export function App() {
         <GameAlerts island />
         <ConfirmHost />
         <FightCall />
+        <GuestCall />
         <IsleCall />
         <FriendHere />
         <UpdateNotice />
@@ -131,6 +147,7 @@ export function App() {
       {route.page !== 'claim' && <GameAlerts />}
       <ConfirmHost />
       {route.page !== 'claim' && <FightCall />}
+      {route.page !== 'claim' && <GuestCall />}
       {route.page !== 'claim' && <IsleCall />}
       {route.page !== 'claim' && <FriendHere />}
       {route.page !== 'claim' && <UpdateNotice />}
@@ -154,10 +171,9 @@ export function App() {
           {route.page === 'clan' && <ClansPage tag={route.tag} />}
           {route.page === 'notfound' && (
             <div className="container page empty">
-              <h1>404</h1>
-              <p>
-                <a href="/">TownCoded</a>
-              </p>
+              <h1>{t.common.lost}</h1>
+              <p>{t.common.lostHint}</p>
+              <a className="btn primary" href="/world">{t.nav.world}</a>
             </div>
           )}
         </Suspense>

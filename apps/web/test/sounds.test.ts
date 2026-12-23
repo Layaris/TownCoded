@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { FIGHT_STYLES, ITEMS, MOUNT_KINDS, SEASON_THEMES } from '@towncoded/shared';
 import { PACKS } from '../src/audio/packs';
 import { SCALES, VERSE, answer, strings } from '../src/score';
+import { singer } from '../src/nature';
+import { twin } from '../src/audio/mixer';
 import { SPECIALS } from '../src/three/fightStyles';
 
 const publicDir = join(__dirname, '../public');
@@ -40,6 +42,30 @@ describe('recordings', () => {
     for (const k of MOUNT_KINDS) for (const say of ['call', 'act']) expect(clips).toContain(`mounts/${k}.${say}`);
     for (const s of FIGHT_STYLES.filter((s) => s !== 'fists')) for (const b of ['swing', 'kick', 'hit', 'smash', 'strike']) expect(clips).toContain(`fight/${s}.${b}`);
     for (const s of Object.values(SPECIALS)) for (const half of ['rise', 'land']) expect(clips).toContain(`special/${s.kind}.${half}`);
+  });
+});
+
+describe('the island by itself', () => {
+  const heard = (o: Parameters<typeof singer>[0]) => new Set([...Array(200)].map(() => singer(o)?.clip));
+  it('has birds by day, crickets by night and nobody in the rain', () => {
+    expect(heard({ season: 'sakura', hour: 12 })).toEqual(new Set(['nature/song', 'nature/call']));
+    expect(heard({ season: 'yuki', hour: 23 })).toEqual(new Set(['nature/cricket']));
+    expect(heard({ season: 'momiji', hour: 23 })).toEqual(new Set(['nature/cricket', 'nature/bell']));
+    for (const weather of ['rain', 'snow', 'storm']) expect(heard({ season: 'sakura', hour: 12, weather })).toEqual(new Set([undefined]));
+  });
+  it('never sings without a rest', () => {
+    for (const hour of [2, 6, 12, 19]) for (let i = 0; i < 100; i++) expect(singer({ season: 'matsuri', hour })!.rest).toBeGreaterThan(2.9);
+  });
+});
+
+describe('two copies of a sound in one instant', () => {
+  it('are one sound, unless the second is much closer', () => {
+    const heard = new Map();
+    expect(twin(heard, 'fight/hit', 1, 0.5)).toBe(false);
+    expect(twin(heard, 'fight/hit', 1.01, 0.5)).toBe(true);
+    expect(twin(heard, 'fight/hit', 1.01, 0.9)).toBe(false);
+    expect(twin(heard, 'fight/kick', 1.01, 0.5)).toBe(false);
+    expect(twin(heard, 'fight/hit', 1.1, 0.5)).toBe(false);
   });
 });
 

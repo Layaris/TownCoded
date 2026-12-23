@@ -8,6 +8,7 @@ import { landUnder, solidsOf, type Steering } from '../three/walkGround';
 import { walkers } from '../three/walkers';
 import { clock } from './clock';
 import { askConfirm } from './ConfirmHost';
+import { Compass } from './Compass';
 import './courses.css';
 
 const R = RULES.courses;
@@ -275,6 +276,7 @@ function Runner({ play, handle, world, steering, onFocus }: { play: CoursePlay; 
       <div className="walk-time" data-course>
         <b>{clock(run.ms)}</b>
         <span>{run.next}/{made.rings.length}</span>
+        {run.phase === 'go' && <Compass handle={handle} steering={steering} to={() => made.rings[course.play?.run.next ?? 0]} />}
         {run.phase === 'ready' && play.ghost && card?.best && <small>🏆 {card.best.name} {clock(card.best.ms)}</small>}
       </div>
       {run.phase === 'ready' && <p className="walk-hint" role="status">{card ? w.ready : w.readyDraft}</p>}

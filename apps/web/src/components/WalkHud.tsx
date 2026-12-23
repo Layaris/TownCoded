@@ -29,6 +29,7 @@ import { usePad } from './gamepad';
 import type { GuideTools, Place } from './Guide';
 import { IslandTour } from './IslandTour';
 import { isleAct } from './IsleCall';
+import { Compass } from './Compass';
 import { IsleHud, IslePanel } from './IsleHud';
 import { SkyHud, useClimb } from './SkyHud';
 import { CourseHud, courseKey, loadCourses, runCourse } from './Courses';
@@ -54,7 +55,7 @@ const FIGHT_STAND_MS = 1800;
 
 
 /** Where a spirit is and what its body does, as it is told to the island. */
-const stepOf = (w: Walk) =>
+export const stepOf = (w: Walk) =>
   JSON.stringify([...[w.x, w.z, Math.max(w.y, -20), w.yaw].map((n) => Math.round(n * 100)), ...(w.wind ? [STROLL_MOVE.wind] : w.cloud ? [STROLL_MOVE.cloud] : w.flap ? [STROLL_MOVE.flap] : w.glide ? [STROLL_MOVE.glide] : w.slide ? [STROLL_MOVE.slide] : w.crouch ? [STROLL_MOVE.crouch] : [])]);
 
 /** Keeps the walking socket open and tells the island where the spirit is. */
@@ -170,7 +171,7 @@ export interface WalkHudProps {
   onTour: (on: boolean) => void;
   onPlace: (place: Place) => void;
   /** The island to try without signing up: nothing is sent anywhere. Its card, and what stands next to the exit. */
-  demo?: { card: (race: () => void) => ReactNode; corner: ReactNode };
+  demo?: { card: (race: () => void) => ReactNode; corner: ReactNode; /** Another duel with the same one, where it can be asked. */ again?: (handle: string) => void };
 }
 
 /** Tells the server, once per browser, what the human has tried on foot: the tips stop suggesting it. */
@@ -205,7 +206,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   // The steps at once, the rest a moment later, when the island is drawn.
   useEffect(() => {
     void ready('core');
-    const later = setTimeout(() => void ready('sky', 'together', 'shore'), 3500);
+    const later = setTimeout(() => void ready('nature', 'sky', 'together', 'shore'), 3500);
     return () => clearTimeout(later);
   }, []);
   /** The arcade cabinet being played: the spirit stands still like under a dialog. */
@@ -338,6 +339,15 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       setError(w.error);
       setPhase('free');
     }
+  };
+  /** From the first lantern again, without leaving: same day, same course, nothing to ask the server. */
+  const restart = () => {
+    const s = steering.current, old = s.run;
+    if (phase !== 'run' || !old) return;
+    s.warp = startOf(old.gates, solidsOf(world));
+    s.run = { ...old, start: performance.now() + COUNTDOWN_MS, next: 0, trace: [] };
+    onRound();
+    root.current?.focus({ preventScroll: true });
   };
   const stop = () => {
     steering.current.run = null;
@@ -511,7 +521,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const tourKey = useRef<(() => void) | null>(null);
   /** What E and Q do in hide and seek; elsewhere Q throws. */
   const hide = game?.g.kind === 'hide' ? (game.g.it === game.me ? 'grab' : 'shape') : null;
-  const now = { indoors: indoors || pit, door: pit || dueling || gaming || indoors || climbing || coursing ? null : door, covered, onDoor: enter, onExit: pit ? () => void climbOut() : dueling ? () => void surrender() : gaming ? () => void quitGame() : climbing ? sky.leave : coursing ? leaveCourse : onExit, dueling: combat, grounded: gaming || coursing || pit, land, hide, rival, ask: challenge.ask, panel, parcel };
+  const now = { indoors: indoors || pit, door: pit || dueling || gaming || indoors || climbing || coursing ? null : door, covered, onDoor: enter, onExit: pit ? () => void climbOut() : dueling ? () => void surrender() : gaming ? () => void quitGame() : climbing ? sky.leave : coursing ? leaveCourse : onExit, dueling: combat, grounded: gaming || coursing || pit, land, hide, rival, restart: phase === 'run' ? restart : null, ask: challenge.ask, panel, parcel };
   const wheelRef = useRef(wheel);
   wheelRef.current = wheel;
   const latest = useRef(now);
@@ -569,6 +579,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         if (!e.repeat && !demo && !now.indoors) toss();
         return;
       }
+      if (e.code === 'KeyR' && now.restart) return e.repeat ? undefined : now.restart();
       if (e.code === 'KeyR' && now.rival && !e.repeat) return void now.ask(now.rival.handle);
       if (e.code === 'KeyE' && now.parcel) return e.repeat ? undefined : openParcel();
       if (e.code === 'KeyE' && !e.repeat && tourKey.current) return tourKey.current();
@@ -762,7 +773,10 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       <Stick steering={steering} />
       <header>
         {phase === 'run' ? (
-          <button onClick={stop}>{w.stop}</button>
+          <span className="walk-run">
+            <button onClick={stop}><i className="walk-long">{w.stop}</i><i className="walk-short">{w.stopShort}</i></button>
+            <button className="walk-again" onClick={restart}>{w.restart}<kbd>R</kbd></button>
+          </span>
         ) : climbing ? (
           <button onClick={() => {
             sky.leave();
@@ -802,9 +816,10 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         </span>
       </header>
       {phase === 'run' && run && (
-        <div className="walk-time">
+        <div className="walk-time" data-run>
           <b>{elapsed < 0 ? clock(0) : clock(elapsed)}</b>
           <span>{taken}/{run.gates.length}</span>
+          <Compass handle={handle} steering={steering} to={() => steering.current.run?.gates[steering.current.run.next]} />
           {run.gates[taken]?.high && <small>{w.high}</small>}
         </div>
       )}
@@ -832,7 +847,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         setPanel(null);
         root.current?.focus({ preventScroll: true });
       }} />}
-      <FightHud help={hint} onHelp={setHint} onAgain={(to, stake) => void challenge.ask(to, stake)} />
+      <FightHud help={hint} onHelp={setHint} onAgain={(to, stake) => (demo?.again ? demo.again(to) : void challenge.ask(to, stake))} />
       {phase === 'free' && !pit && !coursing && !dueling && !touring && !panel && !indoors && sky.phase === 'idle' && <IsleHud handle={handle} steering={steering} onAgain={(kind) => void startGame(kind)} onError={setIsleNote} />}
       {onTop && game && <FightHands ki={game.g.ki[game.me] ?? 0} aura={game.g.who[game.me]!.aura} help={hint} />}
       {isleNote && <p className="walk-hint" role="alert">{isleNote}</p>}

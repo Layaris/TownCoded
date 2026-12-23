@@ -315,6 +315,8 @@ def washitsu(m, cols, fish):
     ranma(m, a, b, 1.875, 2.11)
     alcove(m, left, -.38)
     genkan(m, left + .47, 1.52)
+    with left_wall(m, left - .07):
+        fan(m, -.76, 1.06, .34, '#f3e6c8', '#a83a34', -9)
     if fish:
         x = left + .83
         m.box((1.50, .046, .62), (x, 1.052, IN + .31), WALNUT, bevel=.012, seg=.15)
@@ -327,6 +329,121 @@ def washitsu(m, cols, fish):
         if k > .3:
             with m.at((left + .12 + a - .12) / 2, 1.36, IN + .17, scale=k):
                 F.kamidana(m)
+
+
+# --- what hangs on the walls and lies on the floor: nothing here is solid, nothing stands out more than a hand ------------------
+
+def left_wall(m, x0=None):
+    """Work on the wall at the left: x runs towards the back (x = -z), z comes out of it."""
+    return m.at((X0 if x0 is None else x0) + .07, 0, 0, ry=90)
+
+
+def fan(m, x, y, r, c0, c1, lean=0, sticks=13):
+    """An open fan: pleated paper with a band of colour, thin sticks, a cord."""
+    with m.at(x, y, .022, rz=lean):
+        n = sticks * 2
+        a = np.linspace(-1.15, 1.15, n + 1)
+        k = np.array([.42, .55, .70, .84, 1.0])
+        A, K = np.meshgrid(a, k * r, indexing='ij')
+        fold = np.where(np.arange(n + 1) % 2, .012, .0)[:, None] * (K / r)
+        c = mix(rgb(c0), rgb(c1), smooth(.52, .60, K / r)[..., None])
+        c = mix(c, rgb('#dcb35a'), (np.abs(K / r - .56) < .03)[..., None] * .9)
+        m.sheet(np.stack([np.sin(A) * K, np.cos(A) * K, fold], -1), c, 'washi', double=True, ao=.5)
+        for t in a[::2]:
+            m.beam((0, 0, .004), (np.sin(t) * r * .97, np.cos(t) * r * .97, .002), .010, .004, color=CEDAR, bevel=0, seg=0)
+        F.stud(m, (0, 0, .008), .014)
+        F.tassel(m, (0, -.03, .012), .07, c1)
+
+
+def framed(m, x, y, w, h, color='#f3e9d2'):
+    """A flat frame of dark wood with its paper; returns the grid to paint on."""
+    with m.at(x, y, .016):
+        F.frame(m, w + .07, h + .07, .035, .030, DARK)
+        m.box((w, h, .006), (0, 0, -.004), color, 'washi', bevel=0, seg=.2, hide='z-')
+
+
+def fish_print(m, x, y, w, h, ink, turned=1):
+    """A fish printed with ink on paper, as fishermen keep the memory of a great catch."""
+    framed(m, x, y, w, h)
+    X, Y = grid(-w / 2 + .012, w / 2 - .012, -h / 2 + .012, h / 2 - .012, .011)
+    u, v = X / w * 2 * turned, Y / h * 2
+    body = np.sqrt(np.clip(1 - (u / .66) ** 2, 0, 1)) * .46 * (1 - .20 * u)
+    inside = smooth(.05, -.05, np.abs(v) - body)
+    tail = smooth(.05, -.05, np.abs(np.abs(v) - (-.52 - u) * 1.25) - .13 - (-.55 - u) * .3) * (u < -.52) * (u > -.90)
+    fin = smooth(.05, -.03, v - body - .20 * np.clip(1 - (u / .38) ** 2, 0, 1)) * (v > 0) * (np.abs(u) < .38) * (.55 + .45 * np.sin(u * 60))
+    scales = .72 + .28 * np.sin(u * 34 + np.sin(v * 22) * 1.2) * np.sin(v * 26)
+    head = u > .36
+    k = np.maximum(np.maximum(inside * np.where(head, .85, scales), tail * (.7 + .3 * np.sin(v * 40))), fin * .8)
+    k = np.where(np.hypot(u - .47, (v - .10) * h / w) < .045, 0, k) * (.78 + .22 * noise3(np.stack([X * 40, Y * 40, X * 0], -1)))
+    c = mix(rgb('#f5ecd6'), rgb(ink), np.clip(k, 0, 1)[..., None])
+    c = np.where((np.maximum(np.abs(u - turned * .84), np.abs(v + .74)) < .09)[..., None], rgb('#c03a30'), c)
+    with m.at(x, y, .020):
+        m.sheet(np.stack([X, Y, X * 0], -1), c, 'washi', ao=.4)
+
+
+def rug(m, x, z, w, d, ground, line, motif, round_=False):
+    """A woven rug, thin enough to walk on: border, field with small stars of hemp, fringes at its ends."""
+    if round_:
+        # Rings side by side, each of its own colour, and a flower of eight petals on top: clean edges at any distance.
+        t = np.linspace(0, 2 * np.pi, 57)
+        flat = lambda r, t_, y, c, **k: m.sheet(np.stack([x + np.sin(t_) * r * w / 2, np.full_like(r, y), z + np.cos(t_) * r * d / 2], -1), c, 'cloth',
+                                              uv=np.stack([np.sin(t_) * r * w / 2, np.cos(t_) * r * d / 2], -1), ao=.6, **k)
+        ends = (0, .10, .27, .31, .82, .86, .90, .955, 1)
+        for r0, r1, c in zip(ends, ends[1:], (line, ground, line, ground, motif, ground, line, ground)):
+            R, T = np.meshgrid([r0, r1], t, indexing='ij')
+            flat(R, T, FY + .013, c)
+        for i in range(16):
+            big = i % 2 == 0
+            k, e = np.meshgrid(np.linspace(0, 1, 11), [-1., 0., 1.], indexing='ij')
+            mid = i * np.pi / 8
+            for size, c in ((1, line if big else motif), (.72, motif if big else ground)):
+                r = .36 + (.40 if big else .22) * (.5 + (k - .5) * size)
+                flat(r, mid + e * np.sin(np.pi * k) ** .8 * (.15 if big else .07) * size, FY + (.0165 if size == 1 else .0195), c, solid=False)
+        return
+    X, Z = grid(-w / 2, w / 2, -d / 2, d / 2, .032)
+    e = np.minimum(w / 2 - np.abs(X), d / 2 - np.abs(Z))
+    q = .36
+    a, b = np.abs((X / q) % 1 - .5), np.abs((Z / q) % 1 - .5)
+    star = (np.abs(a + b - .5) < .075) | (np.maximum(a, b) < .07)
+    c = np.where((e > .15)[..., None] & star[..., None], rgb(motif), rgb(ground))
+    c = np.where(((e > .07) & (e < .115))[..., None], rgb(line), c)
+    for s_ in (-1, 1):
+        for i in range(int(d / .045)):
+            zz = z - d / 2 + .02 + i * .045
+            m.box((.055, .004, .012), (x + s_ * (w / 2 + .024), FY + .010, zz), line, 'cloth', bevel=0, seg=0, hide='y-')
+    m.sheet(np.stack([x + X, np.full_like(X, FY + .013), z + Z], -1), c * (.94 + .10 * noise3(np.stack([X * 9, Z * 9, X * 0], -1)))[..., None], 'cloth', uv=np.stack([X, Z], -1), flip=True, ao=.6)
+
+
+def wind_chime(m, x, y, z, color):
+    """A bell of glass, its clapper and the strip of paper the wind moves."""
+    m.tube([(x, y, z), (x, y - .10, z)], .003, 4, '#8c3b34', 'cloth', n=2)
+    m.lathe([(.004, -.10), (.030, -.108), (.052, -.135), (.056, -.165), (.046, -.195), (.043, -.193), (.050, -.165)], (x, y, z), 18, color, look='glaze', ao=.3)
+    m.lathe([(.0555, -.170), (.0575, -.165), (.0555, -.155)], (x, y, z), 18, '#d9534a', look='glaze', ao=.3)
+    m.tube([(x, y - .13, z), (x, y - .30, z)], .002, 4, '#8c3b34', 'cloth', n=2)
+    m.box((.045, .15, .003), (x, y - .37, z), '#f6ecd6', 'washi', bevel=0, seg=.08, R=turn(y=24))
+    m.box((.030, .035, .004), (x, y - .34, z), color, 'plain', bevel=0, seg=0, R=turn(y=24))
+
+
+def towels(m, x, y, colors):
+    """Cotton towels over a rail of bamboo."""
+    w = len(colors) * .26 + .08
+    for s_ in (-1, 1):
+        m.box((.04, .07, .09), (x + s_ * w / 2, y, .045), WALNUT, bevel=.008)
+    bamboo(m, (x - w / 2 - .05, y + .01, .075), (x + w / 2 + .05, y + .01, .075), .016, '#b9b25e', 3)
+    for i, col in enumerate(colors):
+        cx = x - w / 2 + .17 + i * .26
+        t, U = np.meshgrid(np.linspace(0, 1, 14), np.linspace(-.105, .105, 9), indexing='ij')
+        long = .46 - .07 * (i % 2)
+        P = np.stack([cx + U * (1 - .08 * t), y + .030 - t * long, .098 + .006 * np.sin(U * 60) * t], -1)
+        stripe = (np.abs(t - .80) < .045) | (np.abs(t - .68) < .02)
+        m.sheet(P, np.where(stripe[..., None], rgb(col), rgb('#f4efe2')), 'cloth', double=True, flip=True, ao=.6)
+        m.box((.21, .014, .046), (cx, y + .030, .076), '#f4efe2', 'cloth', bevel=.005, seg=.05)
+
+
+def shelf(m, x, y, w, d=.10):
+    m.box((w, .026, d), (x, y, d / 2), WALNUT, bevel=.007, seg=.12)
+    for s_ in (-1, 1):
+        m.box((.026, .075, d * .8), (x + s_ * w * .40, y - .048, d * .4), DARK, bevel=.007)
 
 
 # --- the rooms that are added ------------------------------------------------------------------------------------------------
@@ -382,6 +499,13 @@ def room_tea(m):
         for i in range(4):
             m.leaf((0, .79, 0), (np.cos(i * 1.7), .5, np.sin(i * 1.7)), .09, .02, '#48784a')
     F_hang(m, 1.18, 1.78, '#a83a34')
+    with left_wall(m):
+        fan(m, -1.42, 1.02, .34, '#f3e6c8', '#a83a34', 14)
+        fan(m, -.72, 1.16, .34, '#f3e6c8', '#2f5a55', -12)
+        # Bowls for the guests on a small shelf.
+        shelf(m, .30, 1.16, .74)
+        for i, c in enumerate(('#40332f', '#7f9a86', '#a8563f', '#6f8f9a')):
+            F.vase(m, [(0, 0), (.022, 0), (.026, .008), (.042, .030), (.046, .062), (.041, .062), (.037, .04)], (.04 + i * .175, 1.173, .052), c, drip='#e4dcc2' if i % 2 else '#a8563f', sides=16)
 
 
 def F_hang(m, x, y, color):
@@ -451,6 +575,18 @@ def room_study(m):
     F.cat(m, (-1.20, 1.056, IN + .15), .055)
     F.vase(m, [(0, 0), (.04, 0), (.05, .015), (.066, .07), (.05, .12), (.026, .15), (.032, .17), (.022, .168)], (-1.68, 1.516, IN + .15), '#31476b', drip='#e9ebe0', sides=18)
     F.scroll(m, (1.52, .72, IN + .012), .28, .92)
+    rug(m, .28, .72, 2.1, 1.35, '#34507a', '#d9b36a', '#89a3bf')
+    with left_wall(m):
+        # Two painted panels, and a rack for the brushes.
+        for x in (-1.36, -.78):
+            framed(m, x, 1.20, .44, .64)
+            m.picture(np.array([[[x + a * .215, 1.20 + b * .315, .022] for b in (-1, 1)] for a in (-1, 1)]), 'screen', ao=.4)
+        m.box((.62, .035, .030), (.36, 1.52, .018), WALNUT, bevel=.007, seg=.2)
+        for i in range(6):
+            x, l = .10 + i * .104, .20 + .05 * ((i * 2) % 3)
+            m.tube([(x, 1.52, .040), (x, 1.485, .040)], .003, 4, '#b8372f', 'cloth', n=2)
+            m.tube([(x, 1.485, .040), (x, 1.485 - l, .040)], .0075 + .002 * (i % 3), 7, ['#b98455', '#33262a', '#a83a34'][i % 3], n=2)
+            m.lathe([(0, 0), (.006, .018), (.013, .050), (.010, .075), (0, .078)], (x, 1.485 - l - .070, .040), 9, '#3a2c26' if i % 2 else '#efe3c8')
 
 
 def room_aquarium(m):
@@ -522,6 +658,22 @@ def room_aquarium(m):
         for i, (x, s) in enumerate(((0, .060), (.13, .038))):
             p = np.array([[x + s * (.2 + t) * np.cos(9 * t) * .9, s * (.3 + .9 * (1 - t)), s * (.2 + t) * np.sin(9 * t) * .9] for t in np.linspace(0, 1, 26)])
             m.tube(p, lambda t, s=s: s * (.10 + .48 * t), 8, ('#f0cdb6', '#e9e0cc')[i], 'plain', 'glaze', n=26)
+    rug(m, .25, .72, 1.9, 1.9, '#2c6670', '#e3cf9a', '#7fb8b0', round_=True)
+    with left_wall(m):
+        fish_print(m, -1.20, 1.36, .74, .36, '#2a3640')
+        fish_print(m, -1.20, .86, .74, .36, '#8f3a30', -1)
+        # Rods on their rack, a float of glass in its net.
+        for y in (.92, 1.52):
+            m.box((.52, .045, .050), (.24, y, .024), WALNUT, bevel=.008, seg=.2)
+        for i, x in enumerate((.06, .24, .42)):
+            bamboo(m, (x, .66, .062), (x + .02 * (i - 1), 1.74, .062), .013, ('#c2a24e', '#a7a14e', '#b98455')[i], 6)
+            m.lathe([(.019, .0), (.021, .02), (.021, .17), (.018, .19)], (x, .66, .062), 10, ('#a83a34', '#31476b', '#33262a')[i], 'cloth')
+        m.add(*blob(.082, (.93, 1.30, .085), 2), '#6fb7a8', look='glaze')
+        for k in range(6):
+            t = np.linspace(0, 2 * np.pi, 15)
+            a = k * np.pi / 6
+            m.tube(np.stack([.93 + np.cos(t) * np.cos(a) * .085, 1.30 + np.sin(t) * .085, .085 + np.cos(t) * np.sin(a) * .085], 1), .0035, 4, '#d9bd7e', 'cloth', n=15, bend=False, caps=False)
+        m.tube([(.93, 1.385, .085), (.93, 1.56, .02)], .005, 5, '#d9bd7e', 'cloth', n=2)
 
 
 def room_onsen(m):
@@ -582,6 +734,16 @@ def room_onsen(m):
         m.box((.105, .022, 1.24), (.62 + i * .125, FY + .030, 1.14), '#c08a5a', bevel=.006, seg=.2, vary=.06)
     for z in (.72, 1.56):
         m.box((1.02, .022, .07), (1.06, FY + .011, z), WALNUT, bevel=.004)
+    with left_wall(m):
+        towels(m, -1.18, 1.42, ('#2f6f8a', '#a83a34', '#4f8a5a'))
+        # Pails of cedar in a pile, soaps.
+        shelf(m, .20, 1.10, .92, .13)
+        for i, (x, y) in enumerate(((-.10, 1.113), (.10, 1.113), (.0, 1.205))):
+            with m.at(x, y, .068):
+                m.lathe([(0, .004), (.052, .004), (.062, .088), (.056, .089), (.050, .02), (0, .02)], sides=18, color='#d3a36c', tex='wood')
+                m.lathe([(.058, .034), (.0625, .040), (.0595, .046)], sides=18, color='#b98a4a', tex='straw')
+        for i, c in enumerate(('#e9c7b8', '#cfe0c0', '#f1e3b0')):
+            m.box((.075, .030, .055), (.34 + i * .095, 1.128, .062), c, 'glaze', 'satin', bevel=.010, seg=.03)
 
 
 def bamboo(m, a, b, r, color='#7fa04f', joints=4, tip=True):
@@ -634,8 +796,19 @@ def room_sky(m):
     for i, (x, y, w) in enumerate([(-1.30, 1.55, .62), (-1.05, 1.36, .44), (1.50, 1.62, .46), (-1.45, .74, .50), (1.52, .66, .46)]):
         cloud(m, x, y, w, IN + .006)
     with m.at(X0 + .078, 0, 0, ry=90):
-        for x, y, w in ((-1.2, 1.5, .8), (-.2, 1.18, .7), (.9, 1.52, .6), (-.9, .78, .6), (.55, .80, .66)):
+        for x, y, w in ((-1.2, 1.5, .8), (.12, 1.20, .6), (.9, 1.52, .6), (-.9, .78, .6), (.55, .80, .66)):
             cloud(m, x, y, w, .004)
+        # The moon from new to full and back, in brass on dark lacquer.
+        for i in range(7):
+            x, k = -1.58 + i * .19, (i - 3) / 3
+            y = 1.17 + .055 * np.cos((i - 3) * .52)
+            m.lathe([(0, .010), (.068, .010), (.074, .004), (.074, 0)], (x, y, .006), 24, '#1b2038', look='lacquer', R=turn(x=90), ao=.4)
+            t = np.linspace(-np.pi / 2, np.pi / 2, 13)
+            edge = np.cos(t) * .060
+            other = -edge * (1 - 2 * abs(k)) if abs(k) < 1 else edge * .86
+            s_ = 1 if k <= 0 else -1
+            m.sheet(np.stack([np.stack([x + s_ * other, y + np.sin(t) * .060, np.full(13, .0185)], 1), np.stack([x + s_ * edge, y + np.sin(t) * .060, np.full(13, .0185)], 1)]), '#ecd08a', 'glaze', 'metal', double=True, ao=.3)
+    rug(m, .25, .72, 2.0, 2.0, '#2f3d68', '#d9ae55', '#8f8ac0', round_=True)
     # On a stand: susuki grass, dumplings for the moon, a small lamp.
     with m.at(-1.375, FY, -1.03):
         m.box((.52, .026, .58), (0, .33, 0), '#33262a', 'plain', 'lacquer', bevel=.008, seg=.1)
@@ -701,6 +874,8 @@ def room_engawa(m):
         m.tube([(x, 1.87, IN + .085), (x, 1.54, IN + .105)], .006, 5, '#8c3b34', 'cloth')
         F.tassel(m, (x, 1.545, IN + .105), .07, '#b4483c')
     garden(m)
+    for x, c in ((.02, '#8fcfd6'), (.30, '#e9a9b8')):
+        wind_chime(m, x, 1.885, IN + .03, c)
     # In the corner: a basin of stone fed by bamboo, on its own bed of pebbles.
     with m.at(1.08, FY, -1.25):
         m.box((1.0, .022, .44), (0, .008, 0), WALNUT, bevel=.008, seg=.15)

@@ -55,6 +55,13 @@ const veilFragment = (kind: number) => `
     // It closes to a point above the head: never a wall of fire between one spirit and the next.
     return (smoothstep(.22, .92, n)*1.12 + .10 - d/ext)*ext - .62*smoothstep(1.62, 2.55, q.y + .75*abs(q.x)) - .5*smoothstep(.55, 1.05, abs(q.x));
   }
+  /* What moves inside the fire: threads that twist upwards, bright where two currents meet. */
+  float threads(vec2 q, float scale, float speed, float f) {
+    if (f < .01) return 0.;
+    vec2 w = vec2(q.x*scale + 1.3*n2(vec2(q.y*2.2 - t*speed, seed*3.)), q.y*scale*.38 - t*speed);
+    float a = abs(n2(w)*2. - 1.), b = abs(n2(w*2.1 + 7.3)*2. - 1.);
+    return pow(1.-a, 7.)*.75 + pow(1.-b, 6.)*.35;
+  }
   void main() {
     vec4 c = vec4(0.);
     float d = body(p);
@@ -78,9 +85,14 @@ const veilFragment = (kind: number) => `
     float m = smoothstep(.035, .040+edge, f);
     float i = smoothstep(.095, .11+edge, f) * smoothstep(2.1, 1.5, p.y);
     float w = smoothstep(.17, .19+edge, f) * smoothstep(1.9, 1.2, p.y);
-    vec3 col = mix(shadow*1.25, silk, m);
-    col = mix(col, vec3(1., .50, .16), i);
-    col = mix(col, light, w*.85);
+    // The skins melt into one another where the fire boils, and threads of light run up through them.
+    float boil = n2(vec2(p.x*7. + seed*3., p.y*3.2 - t*2.6))*.6 + n2(vec2(p.x*15., p.y*6.5 - t*4.4))*.4;
+    float run = threads(p, 6.5, 1.9, f) * smoothstep(.02, .10, f) * smoothstep(2.25, 1.2, p.y);
+    vec3 col = mix(shadow*1.25, silk*(.84+.42*boil), m);
+    col = mix(col, vec3(1., .40, .10)*(.82+.40*boil), max(i, smoothstep(.07, .16, f + (boil-.5)*.12)*.55));
+    col = mix(col, light*vec3(1., .92, .80), max(w*.80, smoothstep(.14, .26, f + (boil-.5)*.18)*smoothstep(1.9, 1.1, p.y))*.9);
+    col = mix(col, vec3(1., .95, .78), clamp(run, 0., 1.)*.75);
+    col = mix(col, shadow*1.1, (1.-boil)*(1.-w)*m*.28);
     float k = o * (.66 + .26*m) * feet;
     float haze = exp(-max(-f, 0.)*9.)*.16*feet*(1.-o);
     c = vec4(col*k + silk*haze, k + haze*.4);
@@ -93,7 +105,11 @@ const veilFragment = (kind: number) => `
     float second = smoothstep(.055, .055+e, f) * (1.-smoothstep(.066, .072+e, f));
     float third = smoothstep(.105, .105+e, f) * (1.-smoothstep(.112, .118+e, f));
     vec3 col = mix(silk, shadow, smoothstep(.02, .26, f)*.85);
-    col = mix(col, light, clamp(crest + second*.60 + third*.35, 0., 1.));
+    // Light that dances inside, as on the bottom of a clear sea, and foam where the crest breaks.
+    float net = threads(p + vec2(0., .1*sin(t*.7 + p.x*3.)), 5.2, .75, f) * smoothstep(.03, .12, f);
+    col = mix(col, mix(silk, light, .7), clamp(net, 0., 1.)*.75);
+    float foam = smoothstep(.62, .80, n2(vec2(p.x*24., p.y*17. - t*2.1))) * o * (1.-smoothstep(.03, .10, f));
+    col = mix(col, light, clamp(crest + foam*.7 + second*.60 + third*.35, 0., 1.));
     float k = o * (.62 + .34*crest + .14*second) * feet;
     float haze = exp(-max(-f, 0.)*10.)*.16*feet*(1.-o);
     c = vec4(col*k + silk*haze, k + haze*.4);
@@ -127,7 +143,11 @@ const veilFragment = (kind: number) => `
     float o = smoothstep(0., e, f);
     float hot = o * (1.-smoothstep(.012, .022+e, f));
     float warm = o * (1.-smoothstep(.02, .10, f));
-    vec3 col = mix(shadow*.85, silk*.55, warm);
+    // Smoke that rolls in the dark, deep violet where it is thin.
+    float smoke = n2(vec2(p.x*3.2 + seed*5. + .7*n2(p*2.4 - vec2(0., t*.5)), p.y*2.1 - t*.62))*.62 + n2(vec2(p.x*7.5, p.y*4.8 - t*1.25))*.38;
+    vec3 col = mix(shadow*.55, vec3(.27, .05, .42), smoothstep(.40, .80, smoke)*.95);
+    col = mix(col, silk*.55, warm);
+    col = mix(col, silk, clamp(threads(p, 4.6, .95, f)*smoothstep(.03, .14, f), 0., 1.)*.60);
     float vein = smoothstep(.030, .0, abs(n2(vec2(p.x*4.+seed, p.y*3. - t*.9))-.5)) * smoothstep(.10, .2, f);
     col = mix(col, silk, vein*.75);
     col = mix(col, light, hot);
@@ -143,6 +163,7 @@ const veilFragment = (kind: number) => `
     float inner = smoothstep(.060, .060+e, f) * (1.-smoothstep(.068, .074+e, f));
     float mist = n2(p*vec2(2.6, 1.9) + vec2(seed*4., -t*.30))*.65 + n2(p*5.1 + vec2(-t*.22, seed*7.))*.35;
     vec3 col = mix(shadow, vec3(.30, .16, .62), smoothstep(.42, .82, mist)*.75);
+    col = mix(col, vec3(.10, .46, .78), clamp(threads(p, 3.6, .55, f)*smoothstep(.04, .16, f), 0., 1.)*.55);
     col = mix(col, silk, (1.-smoothstep(.0, .11, f))*.8);
     vec2 cell = p*vec2(13., 11.) + vec2(0., -t*.55); vec2 id = floor(cell); vec2 in_ = fract(cell)-.5;
     float own = h1(id + 3.7);

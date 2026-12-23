@@ -19,6 +19,8 @@ export function setSfx(on: boolean): void {
   } catch {
     /* not remembered */
   }
+  // What is still ringing goes quiet with the switch, not when it is over.
+  if (ctx) deskOf(ctx).effects.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, on ? 0.01 : 0.05);
   window.dispatchEvent(new Event('tc:sfx'));
 }
 
@@ -40,6 +42,10 @@ export interface Desk {
   dry: AudioNode;
   /** To the echo of the valley. */
   wet: AudioNode;
+  /** The music: under the same roof as the effects, and it steps back for the great ones. */
+  music: GainNode;
+  /** All the effects together: closed when they are turned off. */
+  effects: GainNode;
 }
 /** Impulse of an open valley with trees and houses: a few early answers, then a tail that darkens. */
 export function valley(a: BaseAudioContext, seconds = 1.7): AudioBuffer {
@@ -64,7 +70,7 @@ const desks = new WeakMap<BaseAudioContext, Desk>();
 export function deskOf(a: BaseAudioContext): Desk {
   const known = desks.get(a);
   if (known) return known;
-  const glue = a.createDynamicsCompressor(), roof = a.createDynamicsCompressor(), dry = a.createGain(), wet = a.createGain(), room = a.createConvolver(), cut = a.createBiquadFilter();
+  const glue = a.createDynamicsCompressor(), roof = a.createDynamicsCompressor(), dry = a.createGain(), wet = a.createGain(), room = a.createConvolver(), cut = a.createBiquadFilter(), music = a.createGain(), effects = a.createGain();
   // Leans on the loud moments of a duel, and lets the small sounds through as they are.
   glue.threshold.value = -16;
   glue.ratio.value = 2.6;
@@ -83,8 +89,9 @@ export function deskOf(a: BaseAudioContext): Desk {
   cut.frequency.value = 190;
   wet.connect(cut).connect(room).connect(glue);
   dry.connect(glue);
-  glue.connect(roof).connect(a.destination);
-  const desk = { dry, wet };
+  glue.connect(effects).connect(roof).connect(a.destination);
+  music.connect(roof);
+  const desk = { dry, wet, music, effects };
   desks.set(a, desk);
   return desk;
 }
@@ -158,6 +165,41 @@ export function pick(name: string, count: number): number {
   return n;
 }
 
+/** How much of the music is left under each of these, and for how many seconds. */
+const OVER: readonly (readonly [RegExp, number, number])[] = [
+  [/^(special\/.*\.land|aura\/(boom|blast)|isle\/boom|abyss\/(slam|thunder|won|lost|unison))$/, 0.45, 1.1],
+  [/^(fight\/(ko|gong|parry|break|(.*\.)?smash)|core\/(rare|levelup)|shore\/(catch\.[23]|chest)|sky\/(bell|goal)|abyss\/(clear|kappa|nurikabe|bakeneko|jorogumo|tengu|umibozu))$/, 0.6, 0.9],
+];
+/** The music steps back for a great sound close by, then comes back slowly: both are heard, neither has to shout. */
+export function makeRoom(a: BaseAudioContext, name: string, near: number, at: number): void {
+  if (near < 0.35) return;
+  const great = OVER.find(([which]) => which.test(name));
+  if (!great) return;
+  const { gain } = deskOf(a).music;
+  // The last one decides when the music comes back.
+  gain.cancelScheduledValues(at);
+  gain.setTargetAtTime(1 - (1 - great[1]) * near, at, 0.03);
+  gain.setTargetAtTime(1, at + great[2], 0.45);
+}
+
+/** Two copies of a sound in the same instant are not two sounds: only a louder, hollow one. */
+const SAME_S = 0.022;
+type Heard = Map<string, { at: number; near: number }>;
+const heardOn = new WeakMap<BaseAudioContext, Heard>();
+export function twin(heard: Heard, name: string, at: number, near: number): boolean {
+  const before = heard.get(name);
+  if (before && Math.abs(at - before.at) < SAME_S && near <= before.near * 1.3) return true;
+  heard.set(name, { at, near });
+  return false;
+}
+
+/** Touches of volume found by measuring every recording next to its neighbours: here, so that no pack has to be downloaded again. */
+const TRIM: Partial<Record<Clip, number>> = {
+  'together/clap': 0.6, 'together/feed': 1.35, 'shore/tug': 0.78, 'shore/dig': 0.85, 'isle/hint': 1.9, 'isle/boom': 0.9,
+  // Every special move is worth the same: none is a whisper, none covers the others.
+  'special/will.land': 0.8, 'special/thunder.land': 0.82, 'special/dragon.land': 0.88, 'special/abyss.land': 0.9, 'special/rift.land': 0.95, 'special/petals.land': 1.2, 'special/fireflies.land': 1.24,
+};
+
 /** Most sounds together; past this the new one is dropped, unless it is close. */
 const CROWD = 36;
 let sounding = 0;
@@ -168,10 +210,14 @@ export function strikeOn(a: BaseAudioContext, name: Clip, near = 1, how: How = {
   if (!set?.length || near < 0.04 || (sounding >= CROWD && near < 0.7)) return null;
   const { gain = 1, rate = 1, vary = 0.04, after = 0, pan = 0, echo = 0.1, loop, dur } = how;
   const desk = deskOf(a), at = a.currentTime + 0.004 + after;
+  let heard = heardOn.get(a);
+  if (!heard) heardOn.set(a, (heard = new Map()));
+  if (twin(heard, name, at, near)) return null;
+  makeRoom(a, name, near, at);
   const src = a.createBufferSource(), level = a.createGain(), far = a.createBiquadFilter(), side = a.createStereoPanner(), send = a.createGain();
   src.buffer = set[how.take == null ? pick(name, set.length) : how.take % set.length]!;
   src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * vary);
-  level.gain.value = gain * near;
+  level.gain.value = gain * near * (TRIM[name] ?? 1);
   // The air takes the high notes away first.
   far.type = 'lowpass';
   far.frequency.value = Math.min(20000, 1400 + 18600 * near ** 1.5);
@@ -192,7 +238,10 @@ export function strikeOn(a: BaseAudioContext, name: Clip, near = 1, how: How = {
     side.disconnect();
     send.disconnect();
   };
+  let over = false;
   const stop = (fade = 0.12) => {
+    if (over) return;
+    over = true;
     const now = Math.max(a.currentTime, at);
     level.gain.cancelScheduledValues(now);
     level.gain.setTargetAtTime(0, now, fade / 3);
@@ -207,6 +256,9 @@ export function strikeOn(a: BaseAudioContext, name: Clip, near = 1, how: How = {
 
 /** How long a sound still makes sense after its moment, while its pack arrives. */
 const LATE_MS = 350;
+/** A prize has no moment to keep: better a little late than silent. */
+const PRIZE_MS = 1500;
+const PRIZE = /^core\/(mission|levelup|rare|lantern|harvest)$/;
 /** Plays a recording now. Nothing when effects are off or it is too far to be heard. */
 export function strike(name: Clip, near = 1, how?: How): Playing | null {
   if (near < 0.04 || !sfxOn()) return null;
@@ -217,7 +269,7 @@ export function strike(name: Clip, near = 1, how?: How): Playing | null {
   if (!pack) return null;
   const asked = performance.now();
   void warm(pack).then(() => {
-    if (performance.now() - asked < LATE_MS + (how?.after ?? 0) * 1000) strikeOn(a, name, near, how);
+    if (performance.now() - asked < (PRIZE.test(name) ? PRIZE_MS : LATE_MS) + (how?.after ?? 0) * 1000) strikeOn(a, name, near, how);
   });
   return null;
 }

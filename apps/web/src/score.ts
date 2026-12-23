@@ -49,17 +49,33 @@ export const pitch = (season: SeasonTheme, degree: number, octave = 0) => {
   return D4 * 2 ** ((scale[degree - turns * scale.length]! + 12 * (turns + octave)) / 12);
 };
 
-/** The melody of one bar. */
-export function melody(bar: number, { season, hour }: Mood): Note[] {
-  const phrase = PHRASES[season][bar % 4]!, time = hourOf(hour);
+/** How the four bars of the theme are played: as written, with notes in between, from the second half, an octave below, or with room to breathe. */
+export type Way = 'plain' | 'graced' | 'turned' | 'low' | 'sparse';
+const WAYS: readonly (readonly Way[])[] = [
+  ['plain', 'graced', 'turned', 'plain'],
+  ['plain', 'low', 'graced', 'sparse'],
+  ['turned', 'graced', 'plain', 'low'],
+  ['sparse', 'plain', 'turned', 'graced'],
+];
+/** Four verses, five minutes, before the island hears the same page again. */
+export const wayOf = (bar: number): Way => WAYS[Math.floor(bar / VERSE) % WAYS.length]![Math.floor((bar % VERSE) / 4)]!;
+
+/** The melody of one bar. The taiko is written on the `plain` one. */
+export function melody(bar: number, { season, hour }: Mood, way: Way = 'plain'): Note[] {
+  const phrase = PHRASES[season][(way === 'turned' ? bar + 2 : bar) % 4]!, time = hourOf(hour);
   const out: Note[] = [];
+  const octave = way === 'low' || (time === 'dusk' && season !== 'yuki') ? -1 : 0;
   phrase.forEach(([at, degree], i) => {
     // At night only the notes that count are left, and every other bar rests its tail.
     if (time === 'night' && i % 2) return;
+    if (way === 'sparse' && i % 2) return;
+    const [next, to] = phrase[i + 1] ?? [at, degree];
+    // Where the theme waits, a soft note walks towards the next one.
+    if (way === 'graced' && time !== 'night' && next - at >= 3) out.push({ at: next - 1, freq: pitch(season, to + (to > degree ? -1 : 1), octave), gain: 0.045, pan: 0.1 });
     const pan = i % 2 ? 0.24 : -0.24;
-    out.push({ at, freq: pitch(season, degree, time === 'dusk' && season !== 'yuki' ? -1 : 0), gain: (i ? 0.075 : 0.1) * (time === 'night' ? 0.8 : 1), pan });
+    out.push({ at, freq: pitch(season, degree, octave), gain: (i ? 0.075 : 0.1) * (time === 'night' ? 0.8 : 1), pan });
     // A drop an octave above, as an echo from the other side.
-    if (i === 2) out.push({ at: at + 1, freq: pitch(season, degree, 1), gain: 0.018, pan: -0.4 });
+    if (i === 2 || (way === 'sparse' && !i)) out.push({ at: at + 1, freq: pitch(season, degree, 1), gain: 0.018, pan: -0.4 });
   });
   // The first light goes up the scale, softly; the evening answers from below.
   if (time === 'dawn') for (let i = 0; i < 5; i++) out.push({ at: 11 + i, freq: pitch(season, i + (bar % 2), 1), gain: 0.012 + i * 0.003, pan: -0.5 + i * 0.25 });

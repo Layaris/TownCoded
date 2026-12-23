@@ -50,10 +50,10 @@ function leaf() {
 /** A spark like those of a fine firework: a star of four long points and four short, cut like a jewel. */
 function spark() {
   const at: number[] = [], paint: number[] = [];
-  const light = new THREE.Color('#fff7cf'), gold = new THREE.Color('#ffc02e'), deep = new THREE.Color('#ff8f1a');
+  const light = new THREE.Color('#fff3b8'), gold = new THREE.Color('#ffb414'), deep = new THREE.Color('#f47a08');
   const n = 16;
   const rim = Array.from({ length: n }, (_, i): V3 => {
-    const a = (i / n) * TAU, r = i % 4 === 0 ? (i % 8 === 0 ? 0.145 : 0.105) : i % 4 === 2 ? 0.052 : 0.026;
+    const a = (i / n) * TAU, r = i % 4 === 0 ? (i % 8 === 0 ? 0.145 : 0.105) : i % 4 === 2 ? 0.062 : 0.034;
     return [Math.sin(a) * r, Math.cos(a) * r, 0];
   });
   for (const face of [1, -1]) for (let i = 0; i < n; i++) {

@@ -32,6 +32,9 @@ another licence (no CC-BY, no non-commercial, no "free for personal use").
 | `a_bubbles` | bubbles under water | Qvantor | [882270](https://freesound.org/people/Qvantor/sounds/882270/) |
 | `a_splash2` | big splash | qubodup | [442773](https://freesound.org/people/qubodup/sounds/442773/) |
 | `a_splash3` | splash | Sheyvan | [469608](https://freesound.org/people/Sheyvan/sounds/469608/) |
+| `a_songbird` | songbird | JulianaJK | [330843](https://freesound.org/people/JulianaJK/sounds/330843/) |
+| `a_callbird` | bird calling | vialgames | [557837](https://freesound.org/people/vialgames/sounds/557837/) |
+| `a_snow` | boots on the snow | Nox_Sound | [613849](https://freesound.org/people/Nox_Sound/sounds/613849/) |
 
 ## Notice of FluidR3 (the flute in the music)
 

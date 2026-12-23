@@ -1,5 +1,5 @@
 import { RULES, TAIKO_MS, TaikoCount, beatsOf, packStroke, songOf, type Beat, type Song, type Struck } from '@towncoded/shared';
-import { audio, warm } from '../audio/mixer';
+import { audio, deskOf, warm } from '../audio/mixer';
 import { Band } from '../sound';
 import { STEP_S } from '../score';
 
@@ -60,7 +60,7 @@ export async function startSong(d: Drumming): Promise<boolean> {
   if (d.phase !== 'load') return true;
   const out = a.createGain(), from = a.currentTime + LEAD_MS / 1000, end = from + RULES.taiko.bars * 16 * STEP_S + 0.01;
   out.gain.value = 0.85;
-  out.connect(a.destination);
+  out.connect(deskOf(a).music);
   const band = new Band(a, out, from);
   const write = () => band.write(Math.min(end, a.currentTime + 0.6), 'run', d.song);
   playing = { d, a, out, band, from, base: null, timer: setInterval(write, 120) };

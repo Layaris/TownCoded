@@ -65,9 +65,11 @@ export interface AgentRow extends Row {
   mount: string | null;
   founder_no: number | null;
   working_since: number | null;
-  /** Unpaid weighted work of the current stretch (the minutes beyond real time), in ms. */
+  /** Unpaid weighted work of the current stretch (the minutes beyond real time), in ms, without what is kept on its open sessions (`wholeEffort`). */
   parallel_ms: number;
   effort_at: number | null;
+  /** Sessions ended in the last day, see `endedNote`. */
+  ended: string;
   stretch_pinged: number;
   flag_reason: string | null;
   flag_appeal_at: number | null;

@@ -1,5 +1,6 @@
 import { ShopThumb } from './ShopThumb';
 import { RankNeed } from './RankNeed';
+import { play } from '../sfx';
 import { RewardReveal } from './RewardReveal';
 import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
@@ -67,7 +68,10 @@ export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () 
     if (body.action === 'capsule') setDrawing(true);
     try {
       const r = await api.post<Record<string, unknown>>('/session/act', { handle, ...body });
-      if (body.action === 'capsule' && typeof r.item === 'string' && r.ok !== false) setReward(r.item);
+      if (body.action === 'capsule' && typeof r.item === 'string' && r.ok !== false) {
+        setReward(r.item);
+        play('rare');
+      }
       setMsg(r && r.ok === false ? t.tradeErrors[String(r.reason)] ?? String(r.reason ?? t.common.error) : typeof ok === 'function' ? ok(r) : ok);
       await load();
       onChange();
@@ -376,7 +380,7 @@ export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () 
           const done = have === c.items.length;
           return (
             <div key={c.id} className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
-              <span style={{ color: done ? c.color : undefined, fontWeight: done ? 800 : undefined }}>{c.name[lang]}</span>
+              <span className={done ? 'tinted' : undefined} style={{ ['--tint' as string]: c.color, fontWeight: done ? 800 : undefined }}>{c.name[lang]}</span>
               <span className="faint" style={{ fontSize: 12 }}>
                 {done ? `✓ ${p.setDone}` : c.items.map((i) => (owned.has(i) ? `✓ ${name(i)}` : `· ${name(i)}`)).join('  ')}
               </span>

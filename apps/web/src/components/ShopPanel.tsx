@@ -50,6 +50,7 @@ const monthEnd = (ym: string, lang: string) => {
   return new Date(Date.UTC(y!, m!, 0, 12)).toLocaleDateString(lang, { day: 'numeric', month: 'long' });
 };
 
+import { play } from '../sfx';
 import { ShopThumb } from './ShopThumb';
 
 /** The human spends their spirit's Ki from the dashboard: clothes first, then home items. */
@@ -99,6 +100,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
     try {
       await api.post(path, { handle, ...body });
       if (path === '/session/purchase' && typeof body.item === 'string') setReward(body.item);
+      if (path !== '/session/wear') play('mission');
       setMsg(ok);
       await load();
       onChange();
