@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { type FightStyle } from '@towncoded/shared';
 import { acts, clock, seats } from './fights';
 import { type Special } from './fightStyles';
-import { TAU, beam, bladeMaterial, crescent, ease, flatRing, paint, pillarMaterial, square, sweep, thinRing, useOwn, type Vec } from './fightShapes';
+import { TAU, beam, bladeMaterial, crescent, ease, emberPaint, flatRing, paint, pillarMaterial, square, sweep, thinRing, useOwn, type Vec } from './fightShapes';
 import { glowTexture } from './voxel';
 
 /** The trails of the weapons. Same times and same reach as bare hands: only what is seen changes. The colours are the aura's. */
@@ -42,7 +42,7 @@ const needleMaterial = (color: string, light: string) =>
 const pearl = new THREE.IcosahedronGeometry(0.12, 2);
 const leaf = new THREE.CircleGeometry(0.11, 5).scale(1, 0.45, 1);
 /** Prayer beads of light: amber with a pale heart. */
-const amber = () => ({ bead: paint('#ffb347', 0.95), heart: paint('#fff7dc', 0.95), halo: paint('#ff8a3c', 0.35) });
+const amber = () => ({ bead: emberPaint('#ffa52e', 1), heart: emberPaint('#fff3cf', 1), halo: emberPaint('#ff7a2a', 0.5) });
 
 function Beads({ m, count, place }: { m: ReturnType<typeof amber>; count: number; place: (i: number, o: THREE.Object3D) => void }) {
   const parts = [useRef<THREE.InstancedMesh>(null), useRef<THREE.InstancedMesh>(null), useRef<THREE.InstancedMesh>(null)];
@@ -53,7 +53,7 @@ function Beads({ m, count, place }: { m: ReturnType<typeof amber>; count: number
       const size = pose.scale.x;
       parts.forEach((r, k) => {
         if (!r.current) return;
-        pose.scale.setScalar(size * [1, 0.55, 1.7][k]!);
+        pose.scale.setScalar(size * [1.15, 0.6, 2.1][k]!);
         pose.updateMatrix();
         r.current.setMatrixAt(i, pose.matrix);
       });

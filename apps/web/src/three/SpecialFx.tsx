@@ -298,7 +298,7 @@ function Blast({ born, lands, hit, style, calm }: { born: number; lands: number;
   const root = useRef<THREE.Group>(null);
   const m = useOwn(() => ({
     dust: puffPaint(`#${new THREE.Color('#f0e2c8').lerp(new THREE.Color(style.color), 0.22).getHexString()}`, 0),
-    rock: new THREE.MeshLambertMaterial({ color: '#8a7462', emissive: style.color, emissiveIntensity: 0.25, flatShading: true }),
+    rock: new THREE.MeshLambertMaterial({ color: '#8a7462', emissive: style.color, emissiveIntensity: 0.1, flatShading: true }),
   }));
   useFrame(() => {
     const t = moment(born, lands) - HIT, p = t / 1.1;
@@ -523,7 +523,7 @@ function Bolts({ born, lands, from, hit, style, count, flat = false }: { born: n
       pose.lookAt(vb);
       const thick = (mine ? 0.05 : flat ? 0.1 : n === 2 ? 0.26 : 0.13) * (0.7 + rnd(beat, i) * 0.6);
       const long = va.distanceTo(vb) * 1.06;
-      pose.scale.set(thick * 5, thick * 5, long);
+      pose.scale.set(thick * 3.8, thick * 3.8, long);
       pose.updateMatrix();
       outer.current.setMatrixAt(i, pose.matrix);
       pose.scale.set(thick * 1.7, thick * 1.7, long);

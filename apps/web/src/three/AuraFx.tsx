@@ -65,7 +65,7 @@ const orbMaterial = (color: string, light: string) =>
       void main(){
         float face = abs(dot(normalize(n), normalize(e)));
         float boil = n2(vec2(atan(o.z,o.x)*2.2 + t*3., o.y*4. - t*5.));
-        float k = face + (boil-.5)*.5;
+        float k = face + (boil-.5)*.4;
         vec3 c = mix(color, light, smoothstep(.34,.7,k));
         c = mix(c, vec3(1.), smoothstep(.68,.95,k));
         gl_FragColor = vec4(c, a*smoothstep(.02,.3,face));

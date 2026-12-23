@@ -13,10 +13,11 @@ export const NOISE = `
 /**
  * The plain paint reads `soft` from the shape: x how much it vanishes there, y how white-hot it is. A shape without it is solid.
  * `puff` is a ball of dust: lit from above, torn and melting at its edge. `halo` is a glow that faces the eye and thins out near the
- * ground, where otherwise the lawn would cut it with a straight line.
+ * ground, where otherwise the lawn would cut it with a straight line. `air` is the plain paint that thins out there too, for rays and
+ * waves that face the eye. `ember` is a ball of light: white in the middle, nothing at the edge.
  */
-type Flavour = 'soft' | 'puff' | 'halo';
-const VARY: Record<Flavour, string> = { soft: 'varying vec2 vSoft;', puff: 'varying vec3 vN, vE, vW;', halo: 'varying float vHigh;' };
+type Flavour = 'soft' | 'puff' | 'halo' | 'air' | 'ember';
+const VARY: Record<Flavour, string> = { soft: 'varying vec2 vSoft;', puff: 'varying vec3 vN, vE, vW;', halo: 'varying float vHigh;', air: 'varying vec2 vSoft; varying float vHigh;', ember: 'varying vec3 vN, vE;' };
 const VERTEX: Record<Flavour, string> = {
   soft: 'vSoft = soft;',
   puff: `vec3 pn = normal; vec4 pw = vec4(transformed, 1.);
@@ -25,6 +26,12 @@ const VERTEX: Record<Flavour, string> = {
     #endif
     vN = normalize(normalMatrix*pn); vE = normalize(-mvPosition.xyz); vW = (modelMatrix*pw).xyz;`,
   halo: 'vHigh = (modelMatrix*vec4(transformed, 1.)).y;',
+  air: 'vSoft = soft; vHigh = (modelMatrix*vec4(transformed, 1.)).y;',
+  ember: `vec3 pn = normal;
+    #ifdef USE_INSTANCING
+      pn = mat3(instanceMatrix)*pn;
+    #endif
+    vN = normalize(normalMatrix*pn); vE = normalize(-mvPosition.xyz);`,
 };
 const FRAGMENT: Record<Flavour, string> = {
   soft: 'diffuseColor.a *= 1.-vSoft.x; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), vSoft.y*vSoft.y);',
@@ -34,19 +41,23 @@ const FRAGMENT: Record<Flavour, string> = {
     diffuseColor.rgb *= mix(.52, 1.12, day);
     diffuseColor.a *= smoothstep(.14, .95, pf+(roll-.5)*.8);`,
   halo: 'diffuseColor.a *= smoothstep(-.05, 1.05, vHigh);',
+  air: 'diffuseColor.a *= (1.-vSoft.x)*smoothstep(0., .5, vHigh); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), vSoft.y*vSoft.y);',
+  ember: 'float pf = abs(dot(normalize(vN), normalize(vE))); diffuseColor.a *= smoothstep(0., .85, pf); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), pow(pf, 7.)*.7);',
 };
 const flavoured = (kind: Flavour, color: string, opacity: number, map: THREE.Texture | null) => {
-  const m = new THREE.MeshBasicMaterial({ color, opacity, map, transparent: true, depthWrite: false, toneMapped: false, side: kind === 'puff' ? THREE.FrontSide : THREE.DoubleSide });
+  const m = new THREE.MeshBasicMaterial({ color, opacity, map, transparent: true, depthWrite: false, toneMapped: false, side: kind === 'puff' || kind === 'ember' ? THREE.FrontSide : THREE.DoubleSide });
   m.onBeforeCompile = (shader) => {
-    shader.vertexShader = `${kind === 'soft' ? 'attribute vec2 soft; ' : ''}${VARY[kind]}\n${shader.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX[kind]}`);
+    shader.vertexShader = `${kind === 'soft' || kind === 'air' ? 'attribute vec2 soft; ' : ''}${VARY[kind]}\n${shader.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX[kind]}`);
     shader.fragmentShader = `${VARY[kind]}\n${kind === 'puff' ? NOISE : ''}\n${shader.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>\n${FRAGMENT[kind]}`);
   };
   m.customProgramCacheKey = () => `fight:${kind}`;
   // What a shape without `soft` gives: without this it could be the leftover of another material.
-  if (kind === 'soft') Object.assign(m, { defaultAttributeValues: { soft: [0, 0] } });
+  if (kind === 'soft' || kind === 'air') Object.assign(m, { defaultAttributeValues: { soft: [0, 0] } });
   return m;
 };
 export const paint = (color: string, opacity = 1, map: THREE.Texture | null = null) => flavoured('soft', color, opacity, map);
+export const airPaint = (color: string, opacity = 1) => flavoured('air', color, opacity, null);
+export const emberPaint = (color: string, opacity = 1) => flavoured('ember', color, opacity, null);
 export const puffPaint = (color: string, opacity = 1) => flavoured('puff', color, opacity, null);
 export const haloPaint = (color: string, opacity = 1) => flavoured('halo', color, opacity, glowTexture());
 /** A material of one's own, freed with the effect. */

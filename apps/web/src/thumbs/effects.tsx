@@ -1,5 +1,6 @@
 // Development-only page (not part of the production build): a special move, or the change of a full energy, one instant at a time.
 //   /effects.html?move=ray.1.sun    the special made by a player      /effects.html?aura=aura_golden   the one of an aura
+//   &arm=bokken   the weapon
 //   &changed=1   both spirits full of energy
 //   &act=third|fast|parry|guard|blast|strike|fly|gather|aura|quake|bell|stone|mirror|shadow|slash|seal|sprung|circle|smoke   one thing of a duel
 // The clock is stopped: window.draw(seconds) draws one instant.
@@ -33,7 +34,7 @@ who.forEach((a, i) => {
   walkers.set(a.handle, { ...at, speed: 0, local: true, seen: 0, cloud: false });
   seats.set(a.handle, at);
 });
-const bout = { pit: true, duel: null, who: who.map((a) => ({ handle: a.handle, name: '', aura, style: 'fists' })), ki: who.map(() => (changed ? 100 : 0)), me: null, go: true } as unknown as Bout;
+const bout = { pit: true, duel: null, who: who.map((a) => ({ handle: a.handle, name: '', aura, style: query.get('arm') ?? 'fists' })), ki: who.map(() => (changed ? 100 : 0)), me: null, go: true } as unknown as Bout;
 setPit(bout);
 if (!changed && !act) acts.set('e0', { m: 'special', at: 0, n: 1 });
 const drives = who.map((a) => ({ current: walkers.get(a.handle)! }));
