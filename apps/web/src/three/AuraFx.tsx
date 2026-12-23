@@ -8,7 +8,7 @@ import { PaperSpirit } from './ClassFx';
 import { inAnySmoke } from './skills';
 import { change, forget } from './changed';
 import { crackTexture } from './SpecialFx';
-import { NOISE, TAU, beam, bolt, dot, ease, flatRing, haloPaint, paint, pillarMaterial, puffPaint, rock, shard, square, thinRing, useOwn, type Vec } from './fightShapes';
+import { NOISE, TAU, beam, bolt, dot, ease, flatRing, haloPaint, paint, pillarMaterial, puffPaint, rock, shard, square, stoneMaterial, thinRing, useOwn, type Vec } from './fightShapes';
 import { auraVoice, energySound, type AuraVoice } from '../auraSfx';
 import { aside, hearing } from './walkers';
 
@@ -139,7 +139,7 @@ export function Aura({ handle, style, calm }: { handle: string; style: Special; 
   const s = useRef({ k: 0, since: 0, on: false, full: false, voice: null as AuraVoice | null });
   const m = useOwn(() => ({
     back: flameMaterial(style.color, style.light, 0), face: flameMaterial(style.color, style.light, 1), halo: haloPaint(style.color, 0),
-    ring: paint(style.light, 0), wide: paint(style.color, 0), bits: paint(style.light), stones: new THREE.MeshLambertMaterial({ color: '#a98f6d', flatShading: true }), bolts: paint(style.light),
+    ring: paint(style.light, 0), wide: paint(style.color, 0), bits: paint(style.light), stones: stoneMaterial('#a9957b', style.color, 0.35), bolts: paint(style.light),
     orb: orbMaterial(style.color, style.light), glow: haloPaint(style.color, 0.9), pull: paint(style.light, 0.8),
     crack: paint('#241a16', 0, crackTexture()), heat: paint(style.color, 0, crackTexture()), burst: paint(style.light, 0), rise: pillarMaterial(style.color, style.light), dust: puffPaint('#efe0c4', 0),
   }));

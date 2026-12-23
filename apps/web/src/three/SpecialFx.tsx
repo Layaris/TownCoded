@@ -6,7 +6,7 @@ import { onFight, seats } from './fights';
 import type { Special } from './fightStyles';
 import { OwnMoveFx } from './OwnMoveFx';
 import { GO, HIT, moment, type Hit } from './specialTime';
-import { NOISE, TAU, beam, bladeMaterial, bolt, crescent, dot, ease, emberPaint, flatRing, haloPaint, paint, pillarMaterial, puffPaint, rock, shard, square, useOwn, type Vec } from './fightShapes';
+import { NOISE, TAU, beam, bladeMaterial, bolt, crescent, dot, ease, emberPaint, flatRing, haloPaint, paint, pillarMaterial, puffPaint, rock, shard, square, stoneMaterial, useOwn, type Vec } from './fightShapes';
 import { GREAT, greatDragon } from './SpiritTrailDesigns';
 import { glowTexture } from './voxel';
 
@@ -296,7 +296,7 @@ function Blast({ born, lands, hit, style, calm }: { born: number; lands: number;
   const root = useRef<THREE.Group>(null);
   const m = useOwn(() => ({
     dust: puffPaint(`#${new THREE.Color('#f0e2c8').lerp(new THREE.Color(style.color), 0.22).getHexString()}`, 0),
-    rock: new THREE.MeshLambertMaterial({ color: '#8a7462', emissive: style.color, emissiveIntensity: 0.1, flatShading: true }),
+    rock: stoneMaterial('#9a8470', style.color, 0.8),
   }));
   useFrame(() => {
     const t = moment(born, lands) - HIT, p = t / 1.1;

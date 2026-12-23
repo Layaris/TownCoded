@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RULES, type SkillId } from '@towncoded/shared';
 import { clock, onFight, seats, steered } from './fights';
 import { CLASS_COLORS, CLASS_LIGHTS, lookIntoSmoke, meIn, ownerOf, useZones, type Zone } from './skills';
-import { TAU, beam, dot, ease, flatRing, haloPaint, paint, pillarMaterial, puffPaint, rock, shard, square, star, thinRing, useOwn } from './fightShapes';
+import { TAU, beam, dot, ease, flatRing, haloPaint, paint, pillarMaterial, puffPaint, rock, shard, square, star, stoneMaterial, thinRing, useOwn } from './fightShapes';
 import { classSound } from '../classSfx';
 import { aside, hearing } from './walkers';
 import { useReducedMotion } from './useReducedMotion';
@@ -83,41 +83,68 @@ export function ClassFx({ pit = false }) {
 
 const tone = (s: SkillId) => [CLASS_COLORS[ownerOf(s)], CLASS_LIGHTS[ownerOf(s)]] as const;
 
-const WISPS = 15;
-/** Gone in a knot of dark wisps, back in another: closing where it leaves, opening where it comes. */
+const WISPS = 26, FEATHERS = 18;
+/** A crow's feather: a dark blade with its spine and a few cuts in the vane, bent a little. */
+const feather = (() => {
+  const s = new THREE.Shape();
+  s.moveTo(0, -0.5);
+  for (const [x, y] of [[0.05, -0.34], [0.12, -0.24], [0.09, -0.2], [0.15, 0.02], [0.115, 0.04], [0.13, 0.22], [0.05, 0.42], [0, 0.5], [-0.05, 0.36], [-0.085, 0.14], [-0.06, 0.12], [-0.09, -0.1], [-0.07, -0.28], [-0.02, -0.36]] as const) s.lineTo(x, y);
+  const g = new THREE.ShapeGeometry(s, 1), at = g.attributes.position!;
+  for (let i = 0; i < at.count; i++) at.setZ(i, at.getY(i) ** 2 * 0.35 + Math.abs(at.getX(i)) * 0.35);
+  g.computeVertexNormals();
+  return g;
+})();
+/** Gone in a roll of dark smoke that closes on itself, back in another that opens and lets out the feathers of a crow. */
 function Shadow({ born, part, at, to }: Burst) {
   const [color, light] = tone('shadow');
   const wisps = useRef<THREE.InstancedMesh>(null);
+  const feathers = useRef<THREE.InstancedMesh>(null);
   const eye = useRef<THREE.Mesh>(null);
-  const m = useOwn(() => ({ dark: puffPaint('#4a3590', 0.95), glow: haloPaint(color, 0.9), ring: paint(light, 0.9) }));
+  const m = useOwn(() => ({
+    dark: smokeMaterial(), glow: haloPaint(color, 0.9), ring: paint(light, 0.9),
+    feather: new THREE.MeshStandardMaterial({ color: '#1c1630', emissive: color, emissiveIntensity: 0.12, roughness: 0.35, metalness: 0.2, side: THREE.DoubleSide }),
+  }));
   const c = to ?? at;
   const ring = useRef<THREE.Mesh>(null);
   useFrame(({ camera }) => {
-    const p = Math.min(1, (clock.t - born) / LONG.shadow!);
-    const far = part === 'cast' ? 1.1 * (1 - ease(p * 1.6)) + 0.12 : 0.2 + ease(p * 1.3) * 1.35;
-    for (let i = 0; wisps.current && i < WISPS * 5; i++) {
-      // Every wisp is a tail of puffs, one behind the other and smaller and smaller.
-      const n = i % WISPS, lag = Math.floor(i / WISPS);
-      const a = n * 2.4 + p * (part === 'cast' ? 7 : -3) + lag * 0.24 * (part === 'cast' ? -1 : 1), h = 0.1 + ((n * 0.37) % 1) * 1.8 + lag * 0.07;
-      pose.position.set(Math.cos(a) * far * (0.3 + rnd(n, 2) * 0.8), h + p * 0.5, Math.sin(a) * far * (0.3 + rnd(n, 2) * 0.8));
+    const t = clock.t - born, p = Math.min(1, t / LONG.shadow!), leaves = part === 'cast';
+    const far = leaves ? 0.95 * (1 - ease(p * 1.5)) + 0.08 : 0.25 + ease(p * 1.4) * 0.95;
+    m.dark.uniforms.t!.value = t * 2;
+    m.dark.uniforms.a!.value = Math.min(1, p * 9) * (1 - ease((p - 0.35) / 0.65)) * 1.05;
+    for (let i = 0; wisps.current && i < WISPS; i++) {
+      // Rolls that go round the body, the lower ones wider, like smoke of a ball thrown at the feet.
+      const a = i * 2.4 + p * (leaves ? 5 : -2.4), h = (i / WISPS) * 1.9;
+      const r = far * (0.55 + rnd(i, 2) * 0.6) * (1.25 - h * 0.28);
+      pose.position.set(Math.cos(a) * r, 0.12 + h * (leaves ? 1 - p * 0.35 : 1) + (leaves ? 0 : p * 0.35), Math.sin(a) * r);
       pose.rotation.set(0, -a, 0.5);
-      pose.scale.set(0.5, 0.44, 0.5).multiplyScalar((0.55 + rnd(n, 3) * 0.7) * (1 - lag * 0.17) * Math.sin(Math.PI * Math.min(1, p * 1.05 + 0.05)));
+      pose.scale.set(1, 0.85, 1).multiplyScalar((0.32 + rnd(i, 3) * 0.26) * (leaves ? 1 - p * 0.45 : 0.6 + ease(p * 1.5) * 0.7));
       pose.updateMatrix();
       wisps.current.setMatrixAt(i, pose.matrix);
     }
     if (wisps.current) wisps.current.instanceMatrix.needsUpdate = true;
+    for (let i = 0; feathers.current && i < FEATHERS; i++) {
+      // Thrown out, then they fall slowly, turning.
+      const k = ease(p * 1.3), a = i * 2.4 + p * 1.6, out = 0.35 + k * (0.7 + rnd(i, 5) * 0.9);
+      pose.position.set(Math.cos(a) * out, 0.5 + rnd(i, 6) * 1.2 + k * 0.5 - p * p * 0.9, Math.sin(a) * out);
+      pose.rotation.set(rnd(i, 7) * 3 + p * 5, a, rnd(i, 8) * 6 + p * 4);
+      pose.scale.setScalar((0.3 + rnd(i, 9) * 0.22) * Math.min(1, p * 7) * (1 - ease((p - 0.72) / 0.28)));
+      pose.updateMatrix();
+      feathers.current.setMatrixAt(i, pose.matrix);
+    }
+    if (feathers.current) feathers.current.instanceMatrix.needsUpdate = true;
     if (eye.current) {
       eye.current.quaternion.copy(camera.quaternion);
       eye.current.scale.setScalar(2.6 + p * 1.6);
     }
-    ring.current?.scale.setScalar(part === 'cast' ? 1.5 * (1 - p) + 0.05 : 0.3 + ease(p) * 1.8);
+    ring.current?.scale.setScalar(leaves ? 1.5 * (1 - p) + 0.05 : 0.3 + ease(p) * 1.8);
     m.glow.opacity = Math.max(0, 0.75 - p);
     m.ring.opacity = Math.max(0, 0.9 - p * 1.1);
   });
   return (
     <group position={[c.x, c.y, c.z]}>
-      <instancedMesh ref={wisps} args={[dot, m.dark, WISPS * 5]} frustumCulled={false} raycast={none} />
       <mesh ref={eye} geometry={square} material={m.glow} position-y={1} raycast={none} />
+      <instancedMesh ref={feathers} args={[feather, m.feather, FEATHERS]} frustumCulled={false} raycast={none} />
+      <instancedMesh ref={wisps} args={[puff, m.dark, WISPS]} frustumCulled={false} renderOrder={9} raycast={none} />
       <mesh ref={ring} geometry={flatRing} material={m.ring} position-y={0.06} raycast={none} />
     </group>
   );
@@ -219,18 +246,38 @@ function sign(kind: 'seal' | 'circle' | 'cracks'): THREE.Texture {
     g.stroke();
   };
   if (kind === 'cracks') {
-    for (let i = 0; i < 13; i++) {
-      let a = (i / 13) * TAU + rnd(i) * 0.3, r = 18;
-      g.beginPath();
-      g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-      const end = 150 + rnd(i, 4) * 92;
-      for (let j = 0; r < end; j++) {
-        r += 22;
-        a += (rnd(i * 9 + j, 2) - 0.5) * 0.36;
-        g.lineWidth = Math.max(1.5, 11 * (1 - r / 256));
-        g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    // Ground split open: a dark lip, fire inside, white where it is deepest; every crack throws out smaller ones.
+    const [fire, white] = tone('quake'), lines: { at: [number, number][]; wide: number }[] = [];
+    const split = (a: number, r: number, end: number, wide: number, seed: number, x = Math.cos(a) * r, y = Math.sin(a) * r) => {
+      const at: [number, number][] = [[x, y]];
+      for (let j = 0, gone = 0; gone < end; j++) {
+        const step = 11 + rnd(seed + j, 3) * 12, bend = a + (rnd(seed + j, 2) - 0.5) * 1.15;
+        x += Math.cos(bend) * step;
+        y += Math.sin(bend) * step;
+        gone += step;
+        at.push([x, y]);
+        if (wide > 5 && j > 1 && rnd(seed + j, 6) < 0.42) split(a + (rnd(seed + j, 7) < 0.5 ? -1 : 1) * (0.5 + rnd(seed + j, 8) * 0.5), 0, (end - gone) * 0.5, wide * 0.5, seed + j * 31 + 7, x, y);
       }
-      g.stroke();
+      lines.push({ at, wide });
+    };
+    for (let i = 0; i < 11; i++) split((i / 11) * TAU + rnd(i) * 0.35, 10, 140 + rnd(i, 4) * 85, 13, i * 97);
+    for (const [ink, k, glow] of [['rgba(38,18,14,.85)', 1.75, 0], [fire, 0.95, 10], [white, 0.34, 4]] as const) {
+      g.fillStyle = ink;
+      g.shadowColor = fire;
+      g.shadowBlur = glow;
+      for (const { at, wide } of lines) for (let j = 1; j < at.length; j++) {
+        const [x0, y0] = at[j - 1]!, [x1, y1] = at[j]!, d = Math.hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / d, ny = (x1 - x0) / d;
+        const w0 = wide * k * (1 - (j - 1) / (at.length - 1)) * 0.5, w1 = wide * k * (1 - j / (at.length - 1)) * 0.5;
+        g.beginPath();
+        g.moveTo(x0 + nx * w0, y0 + ny * w0);
+        g.lineTo(x1 + nx * w1, y1 + ny * w1);
+        g.lineTo(x1 - nx * w1, y1 - ny * w1);
+        g.lineTo(x0 - nx * w0, y0 - ny * w0);
+        g.fill();
+        g.beginPath();
+        g.arc(x0, y0, w0, 0, TAU);
+        g.fill();
+      }
     }
   } else {
     round(236, 9);
@@ -457,7 +504,7 @@ function Quake({ born, who, at }: Burst) {
   const stones = useRef<THREE.InstancedMesh>(null);
   const dust = useRef<THREE.InstancedMesh>(null);
   const placed = useRef(false);
-  const m = useOwn(() => ({ cracks: paint(color, 1, sign('cracks')), one: paint(light), two: paint(color, 0.8), glow: paint(color, 0.8, glowTexture()), rock: new THREE.MeshLambertMaterial({ color: '#8d7564', flatShading: true }), dust: puffPaint('#ead8bd', 0.7) }));
+  const m = useOwn(() => ({ cracks: paint('#ffffff', 1, sign('cracks')), one: paint(light), two: paint(color, 0.8), glow: paint(color, 0.8, glowTexture()), rock: stoneMaterial('#8f8378', color, 1), dust: puffPaint('#ead8bd', 0.7) }));
   useFrame(() => {
     const t = clock.t - born - S.quake.windup / 1000;
     if (!root.current) return;
@@ -479,6 +526,7 @@ function Quake({ born, who, at }: Burst) {
     m.two.opacity = Math.max(0, 0.8 - t / 0.6);
     m.glow.opacity = Math.max(0, 0.9 - t / 0.35);
     m.dust.opacity = Math.max(0, 0.7 - p * 0.75);
+    m.rock.heat.value = 1.5 * (1 - p) ** 1.5;
     for (let i = 0; stones.current && i < 30; i++) {
       const ring = i % 3, k = Math.max(0, t - ring * 0.07), a = (i / 30) * TAU + ring * 0.4, far = 0.9 + ring * 1 + k * 1.4;
       pose.position.set(Math.cos(a) * far, Math.max(-0.4, 0.05 + k * (4 + rnd(i) * 2.4) - 9.5 * k * k), Math.sin(a) * far);
@@ -518,13 +566,13 @@ function Stone({ born, who }: Burst) {
   const g = useRef<THREE.Group>(null);
   const plates = useRef<THREE.InstancedMesh>(null);
   const ring = useRef<THREE.Mesh>(null);
-  const m = useOwn(() => ({ rock: new THREE.MeshLambertMaterial({ color: '#a08877', emissive: color, emissiveIntensity: 0.22, flatShading: true }), ring: paint(color, 0.9), glow: haloPaint(light, 0.5) }));
+  const m = useOwn(() => ({ rock: stoneMaterial('#8d7f78', color, 1), ring: paint(color, 0.9), glow: haloPaint(light, 0.5) }));
   useFrame(({ camera }) => {
     const seat = seats.get(who);
     if (!g.current || !seat) return;
     const t = clock.t - born, p = t / LONG.stone!, out = Math.max(0, (p - 0.9) / 0.1);
     g.current.position.set(seat.x, seat.y, seat.z);
-    m.rock.emissiveIntensity = 0.2 + 0.18 * Math.sin(t * 8);
+    m.rock.heat.value = 0.9 + 0.5 * Math.sin(t * 8) + 2 * Math.max(0, 1 - t * 3);
     for (let i = 0; plates.current && i < 18; i++) {
       const row = Math.floor(i / 6), a = ((i % 6) / 6) * TAU + row * 0.5 + t * (row % 2 ? 1.1 : -0.9), far = [0.62, 0.72, 0.6][row]! + 1.2 * (1 - ease(t / 0.22)) + out * 1.1;
       pose.position.set(Math.sin(a) * far, [0.38, 0.9, 1.42][row]! - out * 0.8, Math.cos(a) * far);
@@ -600,35 +648,120 @@ function Bell({ born, who, at }: Burst) {
   );
 }
 
-/** A little spirit cut out of paper: head, sleeves, skirt. */
-const doll = (() => {
-  const s = new THREE.Shape();
-  s.moveTo(-0.07, 0.26);
-  for (const [x, y] of [[-0.42, 0.24], [-0.42, 0.02], [-0.14, 0.06], [-0.24, -0.42], [0.24, -0.42], [0.14, 0.06], [0.42, 0.02], [0.42, 0.24], [0.07, 0.26]] as const) s.lineTo(x, y);
-  s.absarc(0, 0.4, 0.15, -1.08, Math.PI + 1.08, false);
-  return new THREE.ShapeGeometry(s, 10);
+/** The sheet a little spirit is cut from: head, sleeves, skirt with its cuts, folds of the paper, a charm written in red, two eyes. */
+const dollPaper = (() => {
+  let made: THREE.Texture | null = null;
+  return () => {
+    if (made) return made;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 288;
+    const g = c.getContext('2d')!;
+    const cut = new Path2D();
+    cut.moveTo(110, 92);
+    for (const [x, y] of [[94, 100], [16, 104], [10, 176], [34, 170], [58, 182], [84, 166], [88, 190], [60, 278], [84, 270], [102, 282], [128, 270], [154, 282], [172, 270], [196, 278], [168, 190], [172, 166], [198, 182], [222, 170], [246, 176], [240, 104], [162, 100], [146, 92]] as const) cut.lineTo(x, y);
+    cut.bezierCurveTo(196, 66, 182, 8, 128, 8);
+    cut.bezierCurveTo(74, 8, 60, 66, 110, 92);
+    g.save();
+    g.clip(cut);
+    g.fillStyle = '#fffaf0';
+    g.fillRect(0, 0, 256, 288);
+    // Fibres of the paper, then its folds: one side of each in the light and one in the shade.
+    for (let i = 0; i < 260; i++) {
+      g.strokeStyle = i % 3 ? 'rgba(196,176,140,.20)' : 'rgba(255,255,255,.7)';
+      g.beginPath();
+      const x = rnd(i) * 256, y = rnd(i, 1) * 288;
+      g.moveTo(x, y);
+      g.lineTo(x + (rnd(i, 2) - 0.5) * 34, y + (rnd(i, 3) - 0.5) * 34);
+      g.stroke();
+    }
+    const fold = (x0: number, y0: number, x1: number, y1: number, nx: number, ny: number, wide: number, dark: number) => {
+      const f = g.createLinearGradient(x0, y0, x0 + nx * wide, y0 + ny * wide);
+      f.addColorStop(0, `rgba(96,92,132,${dark})`);
+      f.addColorStop(1, 'rgba(96,92,132,0)');
+      g.fillStyle = f;
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.lineTo(x1, y1);
+      g.lineTo(x1 + nx * wide, y1 + ny * wide);
+      g.lineTo(x0 + nx * wide, y0 + ny * wide);
+      g.fill();
+    };
+    fold(128, 96, 128, 288, 1, 0, 44, 0.34);
+    fold(88, 98, 84, 190, -1, 0, 40, 0.36);
+    fold(168, 98, 172, 190, 1, 0, 40, 0.42);
+    fold(70, 188, 186, 188, 0, 1, 30, 0.28);
+    fold(100, 90, 156, 90, 0, 1, 18, 0.42);
+    // The charm: a red sun and its writing, and the five-pointed star of the onmyoji over the heart.
+    g.strokeStyle = g.fillStyle = '#c2301f';
+    g.lineCap = g.lineJoin = 'round';
+    g.lineWidth = 4.5;
+    g.beginPath();
+    for (let i = 0; i <= 5; i++) {
+      const a = ((i * 2) / 5) * TAU - Math.PI / 2;
+      g.lineTo(128 + Math.cos(a) * 25, 134 + Math.sin(a) * 25);
+    }
+    g.stroke();
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(128, 134, 30, 0, TAU);
+    g.stroke();
+    for (const [x, y, w, h] of [[110, 178, 36, 6], [125, 170, 6, 66], [108, 196, 40, 6], [112, 214, 6, 24], [138, 214, 6, 24], [106, 240, 44, 6], [30, 122, 5, 34], [42, 128, 16, 5], [42, 142, 16, 5], [221, 122, 5, 34], [198, 128, 16, 5], [198, 142, 16, 5]] as const) g.fillRect(x, y, w, h);
+    // Two brush strokes for eyes, a dot on the forehead.
+    g.strokeStyle = '#221a2c';
+    g.lineWidth = 6;
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(128 + s * 12, 54);
+      g.quadraticCurveTo(128 + s * 24, 62, 128 + s * 35, 50);
+      g.stroke();
+    }
+    g.beginPath();
+    g.arc(128, 30, 6, 0, TAU);
+    g.fill();
+    g.restore();
+    g.strokeStyle = 'rgba(120,235,215,.95)';
+    g.lineWidth = 3;
+    g.stroke(cut);
+    made = new THREE.CanvasTexture(c);
+    made.colorSpace = THREE.SRGBColorSpace;
+    made.anisotropy = 4;
+    return made;
+  };
 })();
-const face = new THREE.PlaneGeometry(0.1, 0.34);
+/** Folded, not flat: a crease down the middle, the sleeves back, the skirt blown behind. */
+const doll = (() => {
+  const g = new THREE.PlaneGeometry(1.0, 1.125, 8, 8), at = g.attributes.position!;
+  for (let i = 0; i < at.count; i++) {
+    const x = at.getX(i), y = at.getY(i);
+    at.setZ(i, -Math.abs(x) * (y > 0.24 ? 0.12 : 0.42) - Math.max(0, -y) ** 1.6 * 0.35);
+  }
+  return g;
+})();
+/** The breath behind it: one long blade of light. */
+const breath = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-0.3, 0, 0, 0, 0.02, 0, 0.3, 0, 0, 0, 0, -1.7], 3)).setAttribute('soft', new THREE.Float32BufferAttribute([1, 0, 0, 0.5, 1, 0, 1, 0], 2));
+breath.setIndex([0, 1, 3, 1, 2, 3]);
 /** One of the paper spirits, flying at the place of its shot. */
 export function PaperSpirit({ at }: { at: () => { x: number; z: number; dx: number; dz: number; t: number } }) {
-  const [color] = tone('paper');
+  const [color, light] = tone('paper');
   const g = useRef<THREE.Group>(null);
-  const m = useOwn(() => ({ paper: paint('#fffdf2'), ink: paint('#c8372d'), glow: paint(color, 0.7, glowTexture()) }));
+  const m = useOwn(() => ({ paper: paint('#ffffff', 1, dollPaper()), glow: paint(color, 0.6, glowTexture()), breath: paint(light, 0.7) }));
   useFrame(({ camera }) => {
     const s = at();
     if (!g.current) return;
     g.current.position.set(s.x, 1.02 + Math.sin(s.t * 7) * 0.12, s.z);
-    g.current.rotation.set(0.5, Math.atan2(s.dx, s.dz), Math.sin(s.t * 9) * 0.3, 'YXZ');
+    g.current.rotation.set(0.42, Math.atan2(s.dx, s.dz), Math.sin(s.t * 9) * 0.3, 'YXZ');
     g.current.scale.setScalar(Math.min(1, 0.3 + s.t * 4) * 1.05);
-    const [body, , halo] = g.current.children as THREE.Mesh[];
-    body!.scale.x = 0.8 + 0.2 * Math.sin(s.t * 22);
+    const [body, halo] = g.current.children as THREE.Mesh[];
+    // The sleeves beat like wings.
+    body!.scale.set(0.9 + 0.1 * Math.sin(s.t * 22), 1, 1 + 0.9 * Math.sin(s.t * 22));
     halo!.quaternion.copy(g.current.quaternion).invert().multiply(camera.quaternion);
   });
   return (
     <group ref={g}>
       <mesh geometry={doll} material={m.paper} renderOrder={11} raycast={none} />
-      <mesh geometry={face} material={m.ink} position={[0, -0.08, 0.012]} renderOrder={12} raycast={none} />
       <mesh geometry={square} material={m.glow} scale={1.7} raycast={none} />
+      <mesh geometry={breath} material={m.breath} position={[0, 0.02, -0.12]} rotation-x={-0.42} renderOrder={10} raycast={none} />
     </group>
   );
 }
