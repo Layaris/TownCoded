@@ -168,7 +168,7 @@ export const it: Dict = {
     calls: (name: string) => `${name} ti sfida a duello!`, callHelp: 'Il tuo spirito va sull’isola e lo guidi tu. Non rischi niente: non ci sono Ki in palio.', callsFor: (name: string, ki: number) => `${name} ti sfida per ${ki} Ki!`,
     callHelpFor: (ki: number, wins: number) => `Se accetti si bloccano ${ki} Ki anche tuoi. Chi vince ne prende ${wins}. In pareggio tornano a tutti e due.`, accept: 'Accetto', refuse: 'Non ora',
     waiting: (name: string) => `Aspetto che ${name} arrivi sull’isola…`,
-    round: (n: number) => `Round ${n}`, last: 'Ultimo round', go: 'Via!', time: 'Tempo!', fall: 'Giù dall’isola!', parry: 'Parata perfetta!', dodge: 'Schivato!',
+    round: (n: number) => `Round ${n}`, last: 'Ultimo round', go: 'Via!', time: 'Tempo!', fall: 'Giù dall’isola!', breathe: 'Reagisci!', parry: 'Parata perfetta!', dodge: 'Schivato!',
     roundTo: (name: string) => `Il round va a ${name}`, evenRound: 'Round pari',
     won: 'Hai vinto!', lost: 'Hai perso', draw: 'Pareggio', leftBy: (name: string) => `${name} ha lasciato il duello.`, youLeft: 'Hai lasciato il duello.', nobody: 'Uno di voi due non è arrivato in tempo.', off: 'Niente duello', again: 'Rivincita',
     crowd: {

@@ -148,6 +148,11 @@ export const RULES = {
      * far runs up to the other one: up to `lunge.far` tiles more, `lunge.windup` later.
      */
     flowMs: 70, lunge: { far: 1.9, windup: 70 },
+    /**
+     * Duels only: nobody is held for ever. After `blows` in a row with never a moment to answer (`graceMs` after the last one
+     * let go), the next ones hurt `damage` as much, no longer hold nor push, and leave the hands of who strikes busy to the end.
+     */
+    breath: { blows: 3, graceMs: 350, damage: 0.6 },
     /** A blow of the hands counts where who strikes saw the other one: this long ago. */
     lagMs: 140,
     /** The guard goes up this long after a quick blow or a shot has gone off, without waiting for the hands to be free. */
@@ -200,8 +205,8 @@ export const RULES = {
     bell: { windup: 170, busy: 480, reach: 4, damage: 4, push: 12.5, lift: 1.4, stun: 320 },
     /** A shot turned back by a perfect guard flies this much faster. */
     backSpeed: 1.25,
-    /** Share of damage and push that goes through a raised guard; raised within `perfectMs` of the blow it turns a quick one back. */
-    guard: { fast: 0.12, bolt: 0.15, strike: 0.5, blast: 0.45, special: 0.4, slash: 0.3, mirror: 0.4, seal: 1, paper: 0.15, quake: 0.4, bell: 0.3, push: 0.35, perfectMs: 230, perfectStun: 780, maxMs: 2200, restMs: 700, breakStun: 520 },
+    /** Share of damage and push that goes through a raised guard; raised within `perfectMs` of the blow it turns a quick one back. Duels only: not when it goes up within `calmMs` of a stun, or holding the key would be enough. */
+    guard: { fast: 0.12, bolt: 0.15, strike: 0.5, blast: 0.45, special: 0.4, slash: 0.3, mirror: 0.4, seal: 1, paper: 0.15, quake: 0.4, bell: 0.3, push: 0.35, perfectMs: 230, calmMs: 200, perfectStun: 780, maxMs: 2200, restMs: 700, breakStun: 520 },
     /** Sliding: nothing touches the spirit for this long. */
     dodgeMs: 420,
     /** Energy for the special move, per point of damage given and taken, and for a perfect guard. */

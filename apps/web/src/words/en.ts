@@ -167,7 +167,7 @@ export const en = {
     calls: (name: string) => `${name} challenges you to a duel!`, callHelp: 'Your spirit goes to the island and you steer it. Nothing to lose: no Ki at stake.', callsFor: (name: string, ki: number) => `${name} challenges you for ${ki} Ki!`,
     callHelpFor: (ki: number, wins: number) => `If you accept, ${ki} Ki of yours are locked too. Whoever wins takes ${wins}. A draw gives them back.`, accept: 'I accept', refuse: 'Not now',
     waiting: (name: string) => `Waiting for ${name} to reach the island…`,
-    round: (n: number) => `Round ${n}`, last: 'Last round', go: 'Fight!', time: 'Time!', fall: 'Off the island!', parry: 'Perfect guard!', dodge: 'Dodged!',
+    round: (n: number) => `Round ${n}`, last: 'Last round', go: 'Fight!', time: 'Time!', fall: 'Off the island!', breathe: 'Break free!', parry: 'Perfect guard!', dodge: 'Dodged!',
     roundTo: (name: string) => `The round goes to ${name}`, evenRound: 'Even round',
     won: 'You won!', lost: 'You lost', draw: 'A draw', leftBy: (name: string) => `${name} left the duel.`, youLeft: 'You left the duel.', nobody: 'One of you did not arrive in time.', off: 'No duel', again: 'Fight again',
     giveUp: 'Give up', giveUpAsk: 'Give up this duel? The win goes to the other player.', giveUpKi: (ki: number) => `Give up this duel? The win and your ${ki} Ki go to the other player.`,

@@ -102,6 +102,7 @@ export class Fight {
     this.who = [fresh(a), fresh(b)];
     this.combat = new Combat(this.who, island, rings, {
       ranged: true,
+      breath: true,
       homes,
       on: () => this.phase === 'go',
       say: (at, e) => this.say(at, e),

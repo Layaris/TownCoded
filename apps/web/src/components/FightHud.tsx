@@ -5,7 +5,7 @@ import {
 import { useLang } from '../i18n';
 import { ready } from '../audio/mixer';
 import { fightSound } from '../sfx';
-import { fightOf, hands, liveFights, myFight, onFight, power, press, useFights, type Live } from '../three/fights';
+import { fightOf, hands, kept, liveFights, myFight, onFight, onRefused, power, press, useFights, type Live } from '../three/fights';
 import { specialFor, specialOf } from '../three/fightStyles';
 import { fightAct, Growth, StyleIcon, wearStyle } from './FightStyles';
 import { ClassBadge, ClassPick, SkillButton, SkillMeter, cast } from './ClassPick';
@@ -23,6 +23,9 @@ export function FightBars({ live, small, children }: { live: Live; small?: boole
     const id = setInterval(() => tick((n) => n + 1), 200);
     return () => clearInterval(id);
   }, []);
+  // A press without enough energy: the bar trembles, or the key would seem broken.
+  const [no, setNo] = useState(0);
+  useEffect(() => (live.me == null ? undefined : onRefused(() => setNo((n) => n + 1))), [live.me]);
   const { t } = useLang();
   const { f } = live;
   // Whoever plays reads their own bar on the left.
@@ -32,7 +35,7 @@ export function FightBars({ live, small, children }: { live: Live; small?: boole
     <div className="fight-half" data-side={s === left ? 'left' : 'right'}>
       <b><span className="fight-name"><ClassBadge cls={f.who[s].cls ?? (s === live.me ? myClass() : null)} />{f.who[s].name}</span><span className="fight-wins" aria-label={`${f.wins[s]}`}>{[0, 1].map((i) => <i key={i} data-on={f.wins[s] > i} />)}</span></b>
       <div className="fight-hp" data-low={f.hp[s] <= 25}><i style={{ width: `${f.hp[s]}%` }} /><em style={{ width: `${f.hp[s]}%` }} /></div>
-      <div className="fight-kis"><div className="fight-ki" data-full={f.ki[s] >= RULES.fight.ki} style={{ ['--ki' as string]: specialOf(f.who[s].aura).color }}><i style={{ width: `${f.ki[s]}%` }} /></div>{s === live.me && <SkillMeter ki={f.ki[s]} />}</div>
+      <div className="fight-kis"><div className="fight-ki" key={s === live.me ? no : 0} data-no={s === live.me && no > 0} data-full={f.ki[s] >= RULES.fight.ki} style={{ ['--ki' as string]: specialOf(f.who[s].aura).color }}><i style={{ width: `${f.ki[s]}%` }} /></div>{s === live.me && <SkillMeter ki={f.ki[s]} />}</div>
     </div>
   );
   return (
@@ -70,6 +73,8 @@ export function FightVoice({ id }: { id: number }) {
       classSound('reveal', l.me == null ? 0.6 : 1);
     }
     if (e.k === 'hit' && e.how === 'parry') say(e.shot ? w.back : w.parry, 800, undefined, 'gold');
+    // Too many blows in a row: from here the hands answer again.
+    if (e.k === 'hit' && e.breath && e.who === l.me) say(w.breathe, 700, undefined, 'gold');
     if (e.k === 'hit' && e.how === 'dodge') say(w.dodge, 700, undefined, 'sky');
     if (e.k === 'move' && e.m === 'special') {
       const s = specialFor(l.f.who[e.who as Side]);
@@ -133,25 +138,31 @@ export const attack = {
     clearTimeout(holding);
     holding = setTimeout(() => {
       holding = undefined;
+      kept.charge = true;
       press('charge');
     }, HOLD_MS);
   },
   up() {
+    const waited = kept.charge;
+    kept.charge = false;
     if (holding !== undefined) {
       clearTimeout(holding);
       holding = undefined;
       press('fast');
     } else if (hands.charge) press('strike');
+    // The hands were never free to charge it: a quick one goes.
+    else if (waited && !hands.guard) press('fast');
   },
   /** Focus lost, a menu opened: nothing stays pressed. */
   drop() {
     clearTimeout(holding);
     holding = undefined;
+    kept.charge = false;
     shoot.drop();
     cast.drop();
     glow(false);
     if (hands.charge) press('strike');
-    press('drop');
+    shield(false);
   },
 };
 /** A short press throws a small shot, a long one gathers the big one: the F key and its button. */
@@ -161,6 +172,7 @@ export const shoot = {
     clearTimeout(gathering);
     gathering = setTimeout(() => {
       gathering = undefined;
+      kept.gather = true;
       press('gather');
     }, HOLD_MS);
   },
@@ -168,12 +180,14 @@ export const shoot = {
     const short = gathering !== undefined;
     clearTimeout(gathering);
     gathering = undefined;
+    kept.gather = false;
     // Held, but there was not enough energy for the big one: a small one goes.
     press(!short && hands.gather ? 'blast' : 'bolt');
   },
   drop() {
     clearTimeout(gathering);
     gathering = undefined;
+    kept.gather = false;
     if (hands.gather) press('relax');
   },
 };
@@ -183,18 +197,23 @@ export function glow(on: boolean) {
   if (on) press('aura');
   else if (hands.lit) press('relax');
 }
+/** Holding the guard up: it comes back by itself after a blow. */
+export function shield(on: boolean) {
+  kept.guard = on;
+  press(on ? 'guard' : 'drop');
+}
 /** The mouse: left strikes, right guards, the wheel shoots. */
 export function fightClick(button: number, down: boolean) {
   if (button === 0) (down ? attack.down : attack.up)();
   else if (button === 1) (down ? shoot.down : shoot.up)();
-  else if (button === 2) press(down ? 'guard' : 'drop');
+  else if (button === 2) shield(down);
 }
 /** The keys of a duel. True when the key was one of them. */
 export function fightKey(code: string, down: boolean, repeat: boolean): boolean {
   if (!/^Key[JKLQEFUIR]$/.test(code)) return false;
   if (repeat) return true;
   if (code === 'KeyJ') (down ? attack.down : attack.up)();
-  else if (code === 'KeyK') press(down ? 'guard' : 'drop');
+  else if (code === 'KeyK') shield(down);
   else if (code === 'KeyE' || code === 'KeyU') glow(down);
   else if (code === 'KeyF' || code === 'KeyI') (down ? shoot.down : shoot.up)();
   else if (code === 'KeyR') (down ? cast.down : cast.up)();
@@ -328,9 +347,9 @@ export function FightHands({ ki, aura, move, help, ranged }: { ki: number; aura:
         onPointerDown={(e) => {
           e.preventDefault();
           e.currentTarget.setPointerCapture(e.pointerId);
-          press('guard');
+          shield(true);
         }}
-        onLostPointerCapture={() => press('drop')}><Sign of="guard" /><small>{w.guard}</small></button>
+        onLostPointerCapture={() => shield(false)}><Sign of="guard" /><small>{w.guard}</small></button>
       <button className="fight-button fight-special" aria-label={special.name[lang]} title={special.name[lang]} data-ready={ready} style={{ ['--ki' as string]: special.color, ['--full' as string]: `${ki}%` }}
         onPointerDown={(e) => {
           e.preventDefault();

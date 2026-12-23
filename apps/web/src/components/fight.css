@@ -16,6 +16,8 @@
 .fight-ki[data-full=true] { box-shadow:0 0 10px var(--ki); }
 .fight-ki[data-full=true] i { animation:fight-full .7s ease-in-out infinite alternate; }
 @keyframes fight-full { to { filter:brightness(1.7); } }
+.fight-ki[data-no=true] { animation:fight-no .32s ease-out; }
+@keyframes fight-no { 0% { transform:none; box-shadow:0 0 0 2px #ff7d66,0 0 10px #ff7d66; } 25% { transform:translateX(-4px); } 50% { transform:translateX(4px); } 75% { transform:translateX(-2px); } }
 .fight-clock { min-width:56px; padding:5px 8px; text-align:center; font:400 22px/1.3 var(--shout); font-variant-numeric:tabular-nums; background:#102f3fee; border:2px solid #ffda99; border-radius:12px; }
 .fight-clock[data-last=true] { color:#ff9b86; }
 .fight-bars[data-small=true] { width:min(430px,calc(100vw - 32px)); }
