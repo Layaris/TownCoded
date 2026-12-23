@@ -1454,7 +1454,6 @@ export const it: Dict = {
     duel_self: 'Sfida un altro giocatore.',
     rival_locked: 'Quel giocatore non può ancora giocare al santuario.',
     duel_max: `Al massimo ${RULES.games.duelMaxOpen} sfide in attesa alla volta.`,
-    duel_exists: 'C’è già una sfida in attesa tra voi due.',
     duel_not_found: 'Questa sfida non è più aperta.',
     bj_closed: 'Quel tavolo di blackjack non aspetta più questa mossa: guarda di nuovo i tavoli.',
     bj_max: `Al massimo ${RULES.games.bjMaxOpen} tavoli di blackjack tuoi alla volta.`,

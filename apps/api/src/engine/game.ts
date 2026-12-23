@@ -1228,8 +1228,8 @@ export class EngineGame extends EngineRings {
     if (extra != null) {
       a.parallel_ms = Number(a.parallel_ms ?? 0) + extra;
       this.waiting = { id: a.id, set: `effort_at = ?, parallel_ms = parallel_ms + ?`, values: [now, extra] };
-      // Only the end of a main session writes the row again just below.
-      if (status === 'start') this.writeWaiting();
+      // The start and the end of a main session write the row again just below: together with this.
+      if (status === 'start' && parentHash != null) this.writeWaiting();
     }
     // Row writes are the scarcest free-plan resource: each branch below
     // updates the agent row once, folding last_signal_at into that write.
@@ -1247,14 +1247,16 @@ export class EngineGame extends EngineRings {
         now,
         agent.key_id ?? null,
       );
-      this.run(
-        `UPDATE agents SET last_signal_at = ?, effort_at = CASE WHEN working_since IS NULL THEN ? ELSE effort_at END,
-           working_since = COALESCE(working_since, ?) WHERE id = ?`,
-        now,
-        now,
-        now,
-        a.id,
-      );
+      if (extra != null) this.waiting = { id: a.id, set: `last_signal_at = ?, effort_at = ?, parallel_ms = parallel_ms + ?`, values: [now, now, extra] };
+      else
+        this.run(
+          `UPDATE agents SET last_signal_at = ?, effort_at = CASE WHEN working_since IS NULL THEN ? ELSE effort_at END,
+             working_since = COALESCE(working_since, ?) WHERE id = ?`,
+          now,
+          now,
+          now,
+          a.id,
+        );
       // Viewers need an update when the spirit starts working, or when one more of its AIs does.
       if (a.working_since == null || !keyWasWorking) this.markDirty(islandId);
       return { ok: true, status: 'working', since: Number(a.working_since ?? now), claimed: a.owner_id != null };

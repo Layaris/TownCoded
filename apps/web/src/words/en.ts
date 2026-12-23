@@ -1455,7 +1455,6 @@ export const en = {
     duel_self: 'Challenge another player.',
     rival_locked: 'That player cannot play the shrine games yet.',
     duel_max: `At most ${RULES.games.duelMaxOpen} challenges waiting at a time.`,
-    duel_exists: 'There is already a challenge waiting between you two.',
     duel_not_found: 'This challenge is no longer open.',
     bj_closed: 'That blackjack table is no longer waiting for this: look at the tables again.',
     bj_max: `At most ${RULES.games.bjMaxOpen} blackjack tables of yours at a time.`,
