@@ -236,15 +236,15 @@ function Stage(props: SceneProps & { skyMode?: string }) {
         <Suspense fallback={null}>
           {!hidden && !props.paused && props.mode==='full' && <FrameMeter lite={lite} onSlow={lite || props.quality==='high'?undefined:setSlow}/>}
           <SceneContent {...props} lightweight={lightweight} />
-          <Warming hold={hold} />
+          <Warming hold={hold} lite={lite} />
         </Suspense>
       </Canvas>
     </GraphicAsset>
   );
 }
 
-/** The first picture waits for its materials, which the graphics card prepares while the rest of the page goes on. */
-function Warming({ hold }: { hold: { current: boolean } }) {
+/** The first picture, and the first without shadows, wait for their materials: the graphics card prepares them while the page goes on. */
+function Warming({ hold, lite }: { hold: { current: boolean }; lite: boolean }) {
   const get = useThree((s) => s.get);
   useLayoutEffect(() => {
     let gone = false;
@@ -252,7 +252,7 @@ function Warming({ hold }: { hold: { current: boolean } }) {
     hold.current = true;
     void warmed(gl, scene, camera, scene).then(() => { if (!gone) hold.current = false; });
     return () => { gone = true; hold.current = false; };
-  }, [get, hold]);
+  }, [get, hold, lite]);
   return null;
 }
 
