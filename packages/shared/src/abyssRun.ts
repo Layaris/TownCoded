@@ -370,6 +370,10 @@ export class AbyssRun {
       friends: (a, b) => a < HEROES === b < HEROES,
       most: (i) => this.heroes[i]?.max ?? RULES.fight.hp,
       reach: (a, b, blow) => b < HEROES || !this.foes[b - HEROES]!.high || blow === 'special' || blow === 'bolt' || blow === 'blast',
+      // Every foe within reach is struck. Only the false faces are left out: a wide blow must not find the real one by chance.
+      many: (a, b) => a < HEROES && b >= HEROES && this.foes[b - HEROES]?.kind !== 'double',
+      pierces: (a, b) => a < HEROES && b >= HEROES && !this.foes[b - HEROES]?.heavy,
+      burst: A.burst,
       weigh: (side, by, blow, damage) => (side < HEROES ? this.weighHero(side, by, blow, damage) : this.weigh(this.foes[side - HEROES]!, by, blow, damage)),
       ko: (side, by) => (side < HEROES ? this.fallen(side) : this.foes[side - HEROES] && this.slain(this.foes[side - HEROES]!, by)),
       fell: () => undefined,

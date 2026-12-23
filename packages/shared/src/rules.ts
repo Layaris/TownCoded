@@ -271,6 +271,8 @@ export const RULES = {
     near: 6, share: 0.7, crowd: 0.5,
     /** After a blow nothing else touches a player for this long. */
     safeMs: 650,
+    /** A big shot of a player bursts this far around where it lands. */
+    burst: 2.2,
     /** Out of health: friends have this long to stand near and lift them, at most `lifts` times; they get up with `back` health. */
     down: { ms: 20_000, reach: 1.7, liftMs: 4000, lifts: 2, back: 45 },
     /** Alone: the charm that brings back once. */
