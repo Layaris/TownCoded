@@ -15,6 +15,7 @@ import { newDrumming } from '../three/taiko';
 import { newGallop } from '../three/yabusame';
 import { newSteering, type Body } from '../three/walkGround';
 import { LangProvider, initialLang, loadWords } from '../i18n';
+import { ThemeProvider } from '../theme';
 
 const query = new URLSearchParams(location.search), show = query.get('show') ?? 'home', lite = query.has('lite');
 const world = trialWorld(0, 'Prova', (query.get('season') ?? 'sakura') as never), me = world.agents[0]!;
@@ -45,4 +46,4 @@ function Stage() {
   return <ClanCourtyard visible clan={{ tag: 'PRV', color: '#3e63dd', emblem: 'crane', buildings: ['dojo', 'onsen', 'pond'], ribbons: { cup: 1 } } as never} />;
 }
 await loadWords(initialLang());
-createRoot(document.getElementById('root')!).render(<LangProvider>{show === 'home' ? <Home /> : <Stage />}</LangProvider>);
+createRoot(document.getElementById('root')!).render(<ThemeProvider><LangProvider>{show === 'home' ? <Home /> : <Stage />}</LangProvider></ThemeProvider>);

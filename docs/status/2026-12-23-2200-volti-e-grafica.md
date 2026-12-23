@@ -15,3 +15,4 @@ Asked by the owner: the faces online looked too round and unnatural; the rest of
 - **Next**: the owner looks at the photos and says when to publish. Not merged: he asked to wait.
 - Duel specials: the dragon of the deep is one scaled body with bones (`Dragon` in `SpecialFx.tsx`, shapes from `greatDragon()`), lightning has branches, the crimson cuts leave tears in the air (`tearMaterial`).
 - Class abilities (`ClassFx.tsx`): the shadow step is smoke with crow feathers, paper spirits are drawn and folded, stones are `stoneMaterial()` of `fightShapes.ts` with fire in their cracks (`heat`), the quake splits the ground.
+- Homes: a garden of the season around the ground floor (`HomeGarden.tsx`) in place of the flat backdrop; at night the lamps of the step light it.

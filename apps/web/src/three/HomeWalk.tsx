@@ -15,6 +15,7 @@ import { enableMeshopt } from './gltf';
 import { GraphicAsset } from './GraphicAsset';
 import { graphicAsset } from './graphics';
 import { BACK, DOOR, FRONT, FURNITURE, HALL, SCALE, SLOPE, WALL, clearRooms, climbed, floorAt, hold, isOut, landing, roomAt, stepAt, type HomePlan, type PlanFloor, type PlanRoom, type Rect } from './homePlan';
+import { HomeGarden } from './HomeGarden';
 import { homeOf } from './indoors';
 import { KittenFx } from './KittenFx';
 import { heldPose, strike } from './together';
@@ -83,6 +84,7 @@ export function HomeWalk(props: HomeWalkProps) {
         {f.rooms.map((r) => <Room key={r.id ?? 'main'} r={r} data={data} night={night} />)}
         <Ready onReady={props.onReady} />
       </GraphicAsset>
+      {f === plan.floors[0] && <Suspense fallback={null}><HomeGarden f={f} door={plan.door.x} season={world.season.theme} night={night} lite={lite} /></Suspense>}
       {/* Before the people: on a new floor the spirit has already been moved when they look at who is there. */}
       <HomeRig {...props} room={room} glow={glow} />
       <KittenFx me={handle} f={f} />
@@ -105,7 +107,7 @@ function Ready({ onReady }: { onReady: () => void }) {
 function Sun({ f, color, intensity }: { f: PlanFloor; color: string; intensity: number }) {
   const light = useRef<THREE.DirectionalLight>(null);
   const [target] = useState(() => new THREE.Object3D());
-  const x = (f.x0 + f.x1) / 2, half = (f.x1 - f.x0) / 2 + 2;
+  const x = (f.x0 + f.x1) / 2, half = (f.x1 - f.x0) / 2 + 5;
   useEffect(() => {
     const cam = light.current!.shadow.camera;
     Object.assign(cam, { left: -half, right: half, top: 12, bottom: -10, near: 1, far: 60 });
