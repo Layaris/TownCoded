@@ -9,7 +9,7 @@ import { PondRipples } from './PondRipples';
 import { makePaint, painted } from './painted';
 import { stillWater } from './stillWater';
 
-const models = {
+export const landmarkModels = {
   well: 'well-v4',
   notice_board: 'notice-board-v5',
   shrine: 'island-shrine-v6',
@@ -35,7 +35,7 @@ const models = {
   shrine_courtyard: 'shrine-courtyard-v5',
 } as const;
 
-type LandmarkId = keyof typeof models;
+type LandmarkId = keyof typeof landmarkModels;
 
 const skipRaycast = () => {};
 
@@ -111,7 +111,7 @@ export function Landmark({ id, fallback, night, snowy = false }: {
   id: LandmarkId; fallback: ReactNode; night: number; snowy?: boolean;
 }) {
   if (!detailedGraphics) return fallback;
-  const url = `${graphicsAssets}/luoghi/${models[id]}.glb`;
+  const url = `${graphicsAssets}/luoghi/${landmarkModels[id]}.glb`;
   return (
     <SoftGraphic key={url} fallback={fallback}>
       <LandmarkModel id={id} url={url} night={night} snowy={snowy} />

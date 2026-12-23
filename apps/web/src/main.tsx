@@ -6,9 +6,11 @@ import { ThemeProvider } from './theme';
 import './styles.css';
 import './town-paper.css';
 import './theme-dark.css';
+import { mended, mendPieces } from './mended';
 import { watchPresses } from './pressed';
 
 watchPresses();
+window.fetch = mended(window.fetch.bind(window));
 
 const RELOADED = 'tc_reloaded_after_deploy';
 
@@ -22,7 +24,8 @@ window.addEventListener('vite:preloadError', (event) => {
   } catch {
     // storage blocked: still try one reload
   }
-  location.reload();
+  // Waits a little for the pieces the browser keeps wrongly, never for a slow network.
+  void Promise.race([mendPieces(String(event.payload)), new Promise((done) => setTimeout(done, 4000))]).then(() => location.reload());
 });
 setTimeout(() => {
   try {
