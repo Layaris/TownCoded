@@ -134,7 +134,7 @@ const BODY = `
         reflectedLight.indirectSpecular += townHorizon * townRings * townSoaked * (.16 + .34 * townPuddle) * (1. - smoothstep(11., 24., townFar));
       }
       // Snow in the sun: here and there a crystal turned the right way, another one at every step.
-      float townWhite = smoothstep(.58, .78, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
+      float townWhite = smoothstep(.40, .62, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
       if (townWhite > .01 && townFar < 22.) {
         vec2 townGrain = townAt.xz * 21.; vec3 townStep = normalize(vViewPosition);
         float townLuck = townChance(floor(townGrain));
