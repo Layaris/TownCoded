@@ -2,11 +2,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DYE_BY_ID, RANKS, type AgentView } from '@towncoded/shared';
 import { flatEmbroidery } from './Embroidery';
-import { graphicAsset, graphicsAssets } from './graphics';
-import { canPaint } from './painted';
+import { graphicsAssets } from './graphics';
 import { KIND } from './spiritPaint';
 import { HAND_BONES, jointed } from './handShapes';
-import { pressed, toHead, wornParts } from './wornShapes';
+import { pressed, wornParts } from './wornShapes';
 
 /** The bones, in the order the files know them (BONES in scripts/spirits/spirit.py): where each hangs from, and where it is. */
 export const BONES = {
@@ -22,7 +21,7 @@ export const BONES = {
 export type BoneName = keyof typeof BONES;
 export const BONE_NAMES = Object.keys(BONES) as BoneName[];
 
-type Role = 'base' | 'outfit' | 'hair' | 'beard' | 'charm';
+type Role = 'base' | 'outfit' | 'hair' | 'beard';
 const OUTFITS = new Set(['haori', 'happi', 'hakama', 'kimono', 'yukata', 'kitsune_robe', 'starlight_robe']);
 const part = (name: string) => `${graphicsAssets}/spiriti/${name}.glb`;
 
@@ -38,13 +37,8 @@ export function spiritFiles(agent: AgentView): { role: Role; url: string }[] {
   ];
   if (hair !== 'bald') files.push({ role: 'hair', url: part(`hair-${hair}-5`) });
   if (beard !== 'none') files.push({ role: 'beard', url: part(`beard-${beard}-5`) });
-  const charm = agent.level === 0 ? graphicAsset('extra/ofuda') : null;
-  if (charm) files.push({ role: 'charm', url: charm });
   return files;
 }
-
-/** The paper charm of who has just arrived, leaning on the hair. */
-const charmAt = new THREE.Matrix4().makeTranslation(0, 0, -0.025).multiply(toHead), onSkin = new THREE.Matrix4().makeTranslation(0, 0, -0.1);
 
 export interface SpiritShape {
   geometry: THREE.BufferGeometry;
@@ -82,15 +76,6 @@ export function spiritShape(agent: AgentView, files: readonly { role: Role; scen
     });
     scene.traverse((node) => {
       if (!(node instanceof THREE.Mesh) || Array.isArray(node.material) || node.userData.far) return;
-      if (role === 'charm') {
-        const name = String(node.userData.name ?? node.name);
-        if (!/Ofuda/.test(name.replace('Testa Ofuda', ''))) return;
-        const matrix = node.matrixWorld.clone().premultiply(charmAt), bone: BoneName = 'head';
-        if (agent.look.hair === 'bald') matrix.premultiply(onSkin);
-        if (canPaint(node.material) && node.geometry.hasAttribute('normal')) pieces.push(rigid(node.geometry, matrix, node.material, bone));
-        else kept.push({ geometry: node.geometry.clone().applyMatrix4(matrix.premultiply(new THREE.Matrix4().makeTranslation(-BONES[bone][1], -BONES[bone][2], -BONES[bone][3]))), material: node.material, bone });
-        return;
-      }
       const piece = sculpted(node.geometry, (node.material as THREE.Material).name, press);
       piece.userData.far = lights.get(node.geometry.attributes.position)?.map((i) => i.array);
       pieces.push(piece);
