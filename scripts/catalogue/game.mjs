@@ -24,10 +24,10 @@ export async function openGame() {
   return { server, port, sections, left };
 }
 
-/** The page of the thumbnails as one bundle: it opens several times faster than module by module. */
-export async function openThumbs() {
+/** A development page (the thumbnails) as one bundle: it opens several times faster than module by module. */
+export async function openThumbs(html = 'thumbs.html') {
   const outDir = join(tmpdir(), 'towncoded-catalogue-dist');
-  await build({ root: web, logLevel: 'error', build: { outDir, emptyOutDir: true, rollupOptions: { input: join(web, 'thumbs.html') } } });
+  await build({ root: web, logLevel: 'error', build: { outDir, emptyOutDir: true, rollupOptions: { input: join(web, html) } } });
   const server = await preview({ root: web, logLevel: 'error', build: { outDir }, preview: { port: 5900 + Math.floor(Math.random() * 90) } });
   return { server, url: server.resolvedUrls.local[0] };
 }
