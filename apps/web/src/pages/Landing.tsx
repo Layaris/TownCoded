@@ -53,6 +53,9 @@ export function Landing() {
               <a className="btn primary" href="/try">
                 <GameIcon name="kimono" /> {t.trial.start}
               </a>
+              <a className="btn" href="/duel">
+                <GameIcon name="duel" /> {t.arena.cta}
+              </a>
               <a className="btn" href="/world">
                 <GameIcon name="islands" /> {t.hero.cta}
               </a>

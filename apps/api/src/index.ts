@@ -210,6 +210,19 @@ v1.get('/explorer/blocks/:id', (c) => call(c, 'block', { id: c.req.param('id') }
 v1.get('/explorer/verify', (c) => call(c, 'verify'));
 v1.post('/cheer/:handle', (c) => call(c, 'cheer', { handle: c.req.param('handle') }, { token: null }));
 
+// The arena is open to anybody: a session is looked at only for whoever has one, and pages of other sites cannot use it.
+v1.get('/duel/live', async (c) => {
+  if (c.req.header('upgrade') !== 'websocket') return c.json({ error: 'upgrade_required', message: 'Connect with a WebSocket.' }, 426);
+  const blocked = humansOnly(c);
+  if (blocked) return blocked;
+  const from = c.req.header('origin');
+  if (from && from !== new URL(c.req.url).origin && from !== origin(c)) return c.json({ error: 'bad_origin', message: 'Open it from the website.' }, 403);
+  const headers = new Headers(c.req.raw.headers);
+  headers.set('x-tc-session', getCookie(c, SESSION_COOKIE) ?? '');
+  return world(c.env).fetch(new Request(c.req.raw.url, { headers }));
+});
+v1.post('/session/duel', (c) => humansOnly(c) ?? call(c, 'arenaReply', body(c), { token: null }));
+
 v1.get('/live', async (c) => {
   if (c.req.header('upgrade') !== 'websocket') return c.json({ error: 'upgrade_required', message: 'Connect with a WebSocket.' }, 426);
   return world(c.env).fetch(c.req.raw);

@@ -55,7 +55,7 @@ const FIGHT_STAND_MS = 1800;
 
 
 /** Where a spirit is and what its body does, as it is told to the island. */
-const stepOf = (w: Walk) =>
+export const stepOf = (w: Walk) =>
   JSON.stringify([...[w.x, w.z, Math.max(w.y, -20), w.yaw].map((n) => Math.round(n * 100)), ...(w.wind ? [STROLL_MOVE.wind] : w.cloud ? [STROLL_MOVE.cloud] : w.flap ? [STROLL_MOVE.flap] : w.glide ? [STROLL_MOVE.glide] : w.slide ? [STROLL_MOVE.slide] : w.crouch ? [STROLL_MOVE.crouch] : [])]);
 
 /** Keeps the walking socket open and tells the island where the spirit is. */
@@ -171,7 +171,7 @@ export interface WalkHudProps {
   onTour: (on: boolean) => void;
   onPlace: (place: Place) => void;
   /** The island to try without signing up: nothing is sent anywhere. Its card, and what stands next to the exit. */
-  demo?: { card: (race: () => void) => ReactNode; corner: ReactNode };
+  demo?: { card: (race: () => void) => ReactNode; corner: ReactNode; /** Another duel with the same one, where it can be asked. */ again?: (handle: string) => void };
 }
 
 /** Tells the server, once per browser, what the human has tried on foot: the tips stop suggesting it. */
@@ -847,7 +847,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         setPanel(null);
         root.current?.focus({ preventScroll: true });
       }} />}
-      <FightHud help={hint} onHelp={setHint} onAgain={(to, stake) => void challenge.ask(to, stake)} />
+      <FightHud help={hint} onHelp={setHint} onAgain={(to, stake) => (demo?.again ? demo.again(to) : void challenge.ask(to, stake))} />
       {phase === 'free' && !pit && !coursing && !dueling && !touring && !panel && !indoors && sky.phase === 'idle' && <IsleHud handle={handle} steering={steering} onAgain={(kind) => void startGame(kind)} onError={setIsleNote} />}
       {onTop && game && <FightHands ki={game.g.ki[game.me] ?? 0} aura={game.g.who[game.me]!.aura} help={hint} />}
       {isleNote && <p className="walk-hint" role="alert">{isleNote}</p>}
