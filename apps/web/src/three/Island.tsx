@@ -463,7 +463,7 @@ function HomeSite({ at, ry, build, showLabel, night, snowy }: {
           />
         } />
       </group>
-      <ConstructionMarker y={(h + 2) * V + (showLabel ? .62 : .34)} ratio={pct} />
+      <ConstructionMarker y={(h + 2) * V + (showLabel ? .98 : .72)} ratio={pct} />
       {showLabel && (
         <Html position={[0, (h + 2) * V, 0]} zIndexRange={[14, 0]} style={{ pointerEvents: 'none' }}>
           <div className="label3d">
