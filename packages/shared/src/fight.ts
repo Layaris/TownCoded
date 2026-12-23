@@ -103,6 +103,7 @@ export class Fight {
     this.combat = new Combat(this.who, island, rings, {
       ranged: true,
       breath: true,
+      early: true,
       homes,
       on: () => this.phase === 'go',
       say: (at, e) => this.say(at, e),

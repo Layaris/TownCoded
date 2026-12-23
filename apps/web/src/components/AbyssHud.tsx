@@ -8,7 +8,7 @@ import { abyssSound, usePitSounds } from '../pitSfx';
 import { duration, useLang } from '../i18n';
 import { shopThumbPath } from '../shopThumbs';
 import { heroSpot, joinGate, onPit, useCalls, useParty, usePit, type Descent, type FoeSeen } from '../three/abyss';
-import { onFight, sayWord } from '../three/fights';
+import { onFight, onRefused, sayWord } from '../three/fights';
 import { specialFor, specialOf } from '../three/fightStyles';
 import { CLASS_COLORS } from '../three/skills';
 import { ClassBadge, SkillMeter, lastClass, rememberClass } from './ClassPick';
@@ -329,6 +329,9 @@ function Party({ p }: { p: Descent }) {
   const { t } = useLang();
   const w = t.abyss;
   const me = p.v.who[p.me]!;
+  // A press without enough energy: the bar trembles, as in the duels.
+  const [no, setNo] = useState(0);
+  useEffect(() => onRefused(() => setNo((n) => n + 1)), []);
   const mate = (h: typeof me, i: number) => (
     <li key={h.handle} data-state={h.state}>
       <span><ClassBadge cls={h.cls ?? null} />{h.name}{h.state === 'down' && <b> {Math.max(0, Math.ceil((RULES.abyss.down.ms - (performance.now() - (p.down.get(i) ?? 0))) / 1000))}</b>}</span>
@@ -340,7 +343,7 @@ function Party({ p }: { p: Descent }) {
       <div className="abyss-me" data-state={me.state}>
         <span className="abyss-name"><ClassBadge cls={me.cls ?? null} /><b>{me.name}</b>{me.charm && <svg className="abyss-charm" viewBox="0 0 24 24" role="img" aria-label={t.abyss.charm}><path d="M8 7h8l2 3v10H6V10ZM12 7V3.500M9.500 4.500 12 7l2.500-2.500M9.500 13h5M9.500 16h5" /></svg>}</span>
         <Bar part={me.hp / me.max} low={me.hp <= 25} className="mine"><small>{me.hp}</small></Bar>
-        <div className="fight-kis"><div className="fight-ki" data-full={p.bout.ki[p.me]! >= RULES.fight.ki} style={{ ['--ki' as string]: specialOf(me.aura).color }}><i style={{ width: `${p.bout.ki[p.me]}%` }} /></div><SkillMeter ki={p.bout.ki[p.me]!} /></div>
+        <div className="fight-kis"><div className="fight-ki" key={no} data-no={no > 0} data-full={p.bout.ki[p.me]! >= RULES.fight.ki} style={{ ['--ki' as string]: specialOf(me.aura).color }}><i style={{ width: `${p.bout.ki[p.me]}%` }} /></div><SkillMeter ki={p.bout.ki[p.me]!} /></div>
         <PalButton p={p} />
         {me.ofuda.length > 0 && <span className="abyss-ofudas">{me.ofuda.map((o, i) => <i key={i} title={`${w.ofuda[o][0]}: ${w.ofuda[o][1]}`}><OfudaSign of={o} /></i>)}</span>}
       </div>
@@ -378,13 +381,15 @@ function Pick({ p }: { p: Descent }) {
   };
   const latest = useRef(choose);
   latest.current = choose;
+  // The same keys were striking a moment ago: a last blow must not choose.
+  const since = useRef(performance.now());
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.target as Element).closest?.('input,textarea')) return;
       const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
       if (n < 0) return;
       e.preventDefault();
-      latest.current(n);
+      if (!e.repeat && performance.now() - since.current > 900) latest.current(n);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -466,8 +471,8 @@ export function PitHud({ help, onHelp, onLeave }: { help: boolean; onHelp: (open
     if (!first) return;
     let seen = false;
     try {
-      seen = !!localStorage.getItem('tc_abyss_keys');
-      localStorage.setItem('tc_abyss_keys', '1');
+      seen = !!localStorage.getItem('tc_abyss_keys2');
+      localStorage.setItem('tc_abyss_keys2', '1');
     } catch {
       // private window: shown every time
     }
@@ -507,7 +512,7 @@ export function PitHud({ help, onHelp, onLeave }: { help: boolean; onHelp: (open
         <button className="walk-gold abyss-lamp" onClick={() => sayWord(sayAbyss('lamp'))}>{holds ? w.lampDrop : w.lampTake}<kbd className="fight-mouse">G</kbd><kbd className="fight-pad">L3</kbd></button>
       )}
       {phase === 'play' && holds && <p className="walk-hint abyss-lift" role="status">{w.lampFire}</p>}
-      {me.state !== 'out' && phase !== 'pick' && <FightHands ki={p.bout.ki[p.me]!} aura={me.aura} help={help} ranged />}
+      {me.state !== 'out' && phase !== 'pick' && <FightHands ki={p.bout.ki[p.me]!} aura={me.aura} move={me.move} help={help} ranged />}
     </>
   );
 }

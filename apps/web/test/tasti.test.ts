@@ -1,6 +1,8 @@
-import { RULES, type FightEvent, type FightView } from '@towncoded/shared';
+import { RULES, abyssWeek, type AbyssEvent, type AbyssView, type FightEvent, type FightView } from '@towncoded/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { forgetFights, freshHands, hands, hearFight, kept, onRefused, press, pump, seats, steerFighter } from '../src/three/fights';
+import { fightKey } from '../src/components/FightHud';
+import { forgetAbyss, hearAbyss } from '../src/three/abyss';
+import { forgetFights, freshHands, hands, hearFight, inPit, kept, myFight, onRefused, power, press, pump, seats, steerFighter } from '../src/three/fights';
 
 const F = RULES.fight;
 let now = 0, sent: string[] = [], ki = 0;
@@ -29,6 +31,8 @@ describe('Keys of a duel', () => {
   });
   afterEach(() => {
     Object.assign(kept, { charge: false, guard: false, gather: false });
+    power.held = false;
+    forgetAbyss();
     forgetFights();
     steerFighter('a', null);
     vi.restoreAllMocks();
@@ -72,5 +76,92 @@ describe('Keys of a duel', () => {
     expect(hands.busy).toBe(busy);
     say({ ...struck(0), breath: true } as FightEvent);
     expect(hands.stunned).toBe(0);
+  });
+
+  const energy = () => myFight()!.f.ki[0];
+  it('an aura put out by the server is out here too, and lights up again while the key is held', () => {
+    power.held = true;
+    press('aura');
+    say({ k: 'move', who: 0, m: 'aura' });
+    pass(100);
+    expect(sent).toHaveLength(1);
+    say({ k: 'move', who: 0, m: 'relax' });
+    expect(hands.lit).toBe(0);
+    pass(32);
+    expect(sent).toEqual(['{"f":"aura"}', '{"f":"aura"}']);
+  });
+
+  it('letting go and pressing again at once is not taken for an aura put out by the server', () => {
+    press('aura');
+    say({ k: 'move', who: 0, m: 'aura' });
+    press('relax');
+    press('aura');
+    say({ k: 'move', who: 0, m: 'relax' });
+    expect(hands.lit).toBeGreaterThan(0);
+  });
+
+  it('an aura the server says nothing about does not stay lit for show', () => {
+    press('aura');
+    say({ k: 'move', who: 0, m: 'aura' });
+    for (let i = 0; i < 10; i++) {
+      pass(200);
+      say({ k: 'glow', who: 0, n: 30 });
+    }
+    expect(hands.lit).toBeGreaterThan(0);
+    pass(900);
+    expect(hands.lit).toBe(0);
+  });
+
+  it('energy just spent does not come back for a moment, and is given back when nothing happened', () => {
+    ki = 50;
+    say();
+    press('bolt');
+    expect(energy()).toBe(50 - F.bolt.ki);
+    // Said before the server heard of the shot.
+    say();
+    expect(energy()).toBe(50 - F.bolt.ki);
+    ki = 50 - F.bolt.ki;
+    say({ k: 'move', who: 0, m: 'bolt' });
+    expect(energy()).toBe(50 - F.bolt.ki);
+    pass(F.bolt.busy + 20);
+    press('bolt');
+    pass(900);
+    expect(energy()).toBe(50 - F.bolt.ki);
+  });
+
+  it('down in the pagoda the energy of the blows arrives at once, and the lantern empties the hands', () => {
+    forgetFights();
+    const hero = { ...who('a'), cls: 'miko', hp: 100, max: 100, ki: 0, state: 'up', lifts: 2, charm: true, ofuda: [], picked: false };
+    const v = { id: 3, week: 200, hard: false, phase: 'play', left: 0, floor: 1, who: [hero], foes: 1, gone: [], fires: [], lamp: null, ms: 0 } as unknown as AbyssView;
+    expect(abyssWeek(200).floors.length).toBeGreaterThan(0);
+    hearAbyss({ type: 'abyss', me: 0, v });
+    press('skill');
+    expect(sent).toEqual([]);
+    hearAbyss({ type: 'abyss_at', f: [], p: [], k: [60] });
+    press('skill');
+    expect(sent).toEqual(['{"f":"skill"}']);
+    expect(inPit()!.ki[0]).toBe(60 - F.skills.bell.ki);
+    hearAbyss({ type: 'abyss_at', f: [], p: [], k: [60] });
+    expect(inPit()!.ki[0]).toBe(60 - F.skills.bell.ki);
+    pass(F.skills.bell.busy + 20);
+    press('aura');
+    hearAbyss({ type: 'abyss_fx', e: [{ k: 'lamp', x: 0, z: 0, by: 0 } as AbyssEvent] });
+    expect(hands.lit).toBe(0);
+    expect(press('aura')).toBe(false);
+  });
+
+  it('1 and 2 are the abilities, 3 the shot and 4 the special', () => {
+    forgetFights();
+    const hero = { ...who('a'), cls: 'miko', hp: 100, max: 100, ki: 100, state: 'up', lifts: 2, charm: true, ofuda: [], picked: false };
+    const v = { id: 4, week: 200, hard: false, phase: 'play', left: 0, floor: 1, who: [hero], foes: 1, gone: [], fires: [], lamp: null, ms: 0 } as unknown as AbyssView;
+    for (const [code, move] of [['Digit1', 'skill'], ['Digit2', 'art'], ['Digit3', 'bolt'], ['Digit4', 'special']] as const) {
+      hearAbyss({ type: 'abyss', me: 0, v: { ...v, id: v.id + sent.length } });
+      expect(fightKey(code, true, false)).toBe(true);
+      expect(fightKey(code, true, true)).toBe(true);
+      fightKey(code, false, false);
+      expect(sent.at(-1)).toBe(`{"f":"${move}"}`);
+    }
+    expect(sent).toHaveLength(4);
+    expect(fightKey('Digit5', true, false)).toBe(false);
   });
 });

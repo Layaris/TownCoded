@@ -130,10 +130,10 @@ describe('a descent', () => {
     for (const model of ['claude', 'gemini', 'grok']) expect(wins({ model, stage: 3 })).toBeLessThan(26);
   }, 120_000);
 
-  const alone = (n = 1, pal?: Pal) => {
+  const alone = (n = 1, pal?: Pal, week = 200) => {
     const said: AbyssEvent[] = [];
     let now = 1e6;
-    const run = new AbyssRun(200, false, Array.from({ length: n }, (_, i) => ({ handle: `p${i}`, name: `P${i}`, aura: null, style: 'fists' as const, pal })), now, { say: (e) => void said.push(e), changed: () => undefined, cleared: () => undefined, over: () => undefined, random: () => 0.5 });
+    const run = new AbyssRun(week, false, Array.from({ length: n }, (_, i) => ({ handle: `p${i}`, name: `P${i}`, aura: null, style: 'fists' as const, pal })), now, { say: (e) => void said.push(e), changed: () => undefined, cleared: () => undefined, over: () => undefined, random: () => 0.5 });
     run.begin(now);
     const stay = (ms: number) => {
       for (const end = now + ms; now < end; ) {
@@ -211,6 +211,50 @@ describe('a descent', () => {
     expect(a).toBeGreaterThan(0);
     expect([b, d]).toEqual([a, a]);
     expect(far).toBe(0);
+  });
+  it('the aura fills up to the top also in the weeks of the veil, only slower, and the pages hear it all the time', () => {
+    const veil = Array.from({ length: 60 }, (_, i) => i).find((i) => abyssWeek(200 + i).curse === 'veil')! + 200;
+    const plain = abyssWeek(200).curse === 'veil' ? 201 : 200;
+    const ms = (week: number) => {
+      const c = alone(1, undefined, week);
+      c.stay(R.readyMs + 200);
+      for (const f of c.run.standing()) c.run.remove(f, 'gone');
+      const me = c.run.heroes[0]!;
+      Object.assign(me, { safe: Infinity });
+      me.f.ki = 60;
+      c.run.press(0, 'aura', c.now());
+      let n = 0;
+      for (; me.f.ki < 100 && n < 6000; n += 50) c.stay(50);
+      expect(c.run.places().k[0]).toBe(100);
+      return n;
+    };
+    const slow = ms(veil);
+    expect(slow).toBeLessThan(6000);
+    expect(slow).toBeGreaterThan(ms(plain));
+  });
+  it('a blow that something stops does not put out the aura, nor an ability on its way', () => {
+    const c = among('lantern', [[0, 3]]);
+    const me = c.run.heroes[0]!;
+    me.f.own = 'miko';
+    c.run.press(0, 'aura', c.now());
+    me.safe = c.now() + 1000;
+    c.run.combat.harm(c.foes[0]!.slot, 0, { damage: 10, push: 6, lift: 1, stun: 400 }, c.now());
+    expect(c.said.at(-1)).toMatchObject({ k: 'hit', how: 'block', stun: 0 });
+    expect(me.f.lit).not.toBeNull();
+    expect(me.f.stunned).toBe(0);
+    c.run.press(0, 'skill', c.now());
+    c.run.combat.harm(c.foes[0]!.slot, 0, { damage: 10, push: 6, lift: 1, stun: 400 }, c.now());
+    c.stay(300);
+    expect(c.said.some((e) => e.k === 'hit' && e.blow === 'bell')).toBe(true);
+  });
+  it('an ability pressed a moment before the hands are free is not lost', () => {
+    const c = among('lantern', [[0, 3]]);
+    c.run.heroes[0]!.f.own = 'miko';
+    c.run.press(0, 'bolt', c.now());
+    c.stay(RULES.fight.bolt.busy - 100);
+    c.run.press(0, 'skill', c.now());
+    c.stay(200);
+    expect(c.said.some((e) => e.k === 'skill' && e.s === 'bell')).toBe(true);
   });
   it('a small shot goes through the small ones, and armour stops it', () => {
     const c = among('lantern', [[0, 2], [0, 3.6], [0, 5.2]]);
