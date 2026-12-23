@@ -1296,8 +1296,14 @@ export class EngineGame extends EngineRings {
     return this.tx(() => {
       const now = this.now();
       this.waiting = null;
-      const answer = this.signalled(agent, status, category, sessionHash, parentHash, hook, credits, now);
-      this.writeWaiting();
+      let answer: Record<string, unknown>;
+      try {
+        answer = this.signalled(agent, status, category, sessionHash, parentHash, hook, credits, now);
+        this.writeWaiting();
+      } finally {
+        // A signal that failed is undone: its columns must not end up in the next pay.
+        this.waiting = null;
+      }
       // Keep the private connection monitor accurate for starts, pings and ends (to the minute: pays write it in passing).
       if (agent.key_id != null)
         this.run(`UPDATE agent_keys SET signal_at = ? WHERE id = ? AND COALESCE(signal_at, 0) <= ?`, now, agent.key_id, now - 60_000);

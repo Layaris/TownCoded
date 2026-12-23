@@ -37,6 +37,11 @@ const MAX_SOCKETS_PER_IP = 8;
 const MAX_SOCKETS = 20_000;
 /** Chat sockets a human may hold (tabs, devices); a new one closes their oldest instead of being refused. */
 const MAX_CHAT_SOCKETS_PER_OWNER = 6;
+/** What anybody can read without signing in: so many a minute for each address (docs/BUDGET.md, rule 10). A new public read goes here. */
+const OPEN_READS = new Set([
+  'world', 'islands', 'profile', 'leaderboard', 'diary', 'treasury', 'graveyard', 'clans', 'clan', 'clanTourney', 'market', 'marketHistory', 'blocks', 'block',
+  'plotItems', 'interior', 'guestbookView', 'islandCup', 'online', 'games', 'usage',
+]);
 
 /**
  * The single authoritative world. Holds the game state in its SQLite storage,
@@ -853,10 +858,10 @@ export class World extends DurableObject<Env> {
     const e = this.engine;
     const ok = (body: unknown, status = 200): CallResult => ({ status, body });
     const ip = cx.ip ?? 'local';
+    if (OPEN_READS.has(op)) this.limit(`read:${ip}`, 120, 60_000);
     switch (op) {
       // --- public reads
       case 'world':
-        this.limit(`read:${ip}`, 120, 60_000);
         return ok(this.snapshot(b.island).data);
       case 'islands':
         return ok({ islands: e.islands() });
@@ -864,22 +869,17 @@ export class World extends DurableObject<Env> {
         this.limit(`search:${ip}`, 30, 60_000);
         return ok(e.search(b.q));
       case 'profile':
-        this.limit(`read:${ip}`, 120, 60_000);
         return ok(e.profile(b.handle));
       case 'leaderboard': {
-        this.limit(`read:${ip}`, 120, 60_000);
         // Sorting every spirit is the priciest read; one result a minute keeps it close to the live residents list.
         if (!this.boardCache || Date.now() - this.boardCache.at > 60_000) this.boardCache = { at: Date.now(), data: e.leaderboard() };
         return ok(this.boardCache.data);
       }
       case 'diary':
-        this.limit(`read:${ip}`, 120, 60_000);
         return ok(e.diaryOf(b.island));
       case 'treasury':
-        this.limit(`read:${ip}`, 120, 60_000);
         return ok(e.treasury(b.island));
       case 'graveyard':
-        this.limit(`read:${ip}`, 120, 60_000);
         return ok(e.graveyard(b.spirit));
       case 'clans':
         return ok(e.clans());
@@ -979,8 +979,10 @@ export class World extends DurableObject<Env> {
         return ok(e.visit(this.agent(cx), b.to));
       case 'follow':
         return ok(e.follow(this.owner(cx), b.handle, b.on !== false));
-      case 'notices':
-        return ok({ ...e.notices(this.owner(cx)), ...(Date.now() - (this.pushTests.get(this.owner(cx)) ?? 0) < 60_000 && { test: true }) });
+      case 'notices': {
+        const o = this.owner(cx);
+        return ok({ ...e.notices(o), ...(Date.now() - (this.pushTests.get(o) ?? 0) < 60_000 && { test: true }) });
+      }
       case 'gameAlerts':
         return ok(e.gameAlerts(this.owner(cx)));
       case 'noticesRead':
@@ -988,9 +990,11 @@ export class World extends DurableObject<Env> {
         return ok({ ok: true });
       case 'stats':
         return ok(e.stats(this.owner(cx), b.handle));
-      case 'appealFlag':
-        this.limit(`appeal:${this.owner(cx)}`, 5, 3_600_000);
-        return ok(e.appealFlag(this.owner(cx), b.handle));
+      case 'appealFlag': {
+        const o = this.owner(cx);
+        this.limit(`appeal:${o}`, 5, 3_600_000);
+        return ok(e.appealFlag(o, b.handle));
+      }
       case 'pushAdd':
         e.addPush(this.owner(cx), b.endpoint);
         return ok({ ok: true });
@@ -1022,7 +1026,6 @@ export class World extends DurableObject<Env> {
         throw new GameError(400, 'bad_action', 'Unknown clan action.');
       }
       case 'clanTourney':
-        this.limit(`read:${ip}`, 120, 60_000);
         return ok(e.clanTourney());
       case 'clanMine':
         return ok(e.clanMine(this.agent(cx)));
@@ -1054,7 +1057,6 @@ export class World extends DurableObject<Env> {
       }
       // Which actions read the database: names and numbers only, so anybody may look.
       case 'usage':
-        this.limit(`read:${ip}`, 120, 60_000);
         return ok(this.reads.view());
       case 'adminSessions':
         this.requireAdmin(cx);
@@ -1074,7 +1076,6 @@ export class World extends DurableObject<Env> {
       case 'agentAway':
         return ok(e.awaySummary(this.agent(cx), b.since));
       case 'guestbookView':
-        this.limit(`read:${ip}`, 120, 60_000);
         return ok(e.guestbook(b.handle));
       case 'islandCup':
         return ok({ cup: e.islandCupView(), prize: RULES.islandCupPrize });
@@ -1163,8 +1164,10 @@ export class World extends DurableObject<Env> {
       // The human trades and decorates from the website, through their own spirit (same rules as its AI).
       case 'sessionGuide':
         return ok(e.guideView(this.owner(cx)));
-      case 'sessionActivities':
-        return ok({ ...e.activities(e.ownedAgentRow(this.owner(cx), b.handle)), path: e.pathView(this.owner(cx)) });
+      case 'sessionActivities': {
+        const o = this.owner(cx);
+        return ok({ ...e.activities(e.ownedAgentRow(o, b.handle)), path: e.pathView(o) });
+      }
       case 'interior':
         return ok(e.interior(b.handle));
       case 'sessionForge':
@@ -1185,7 +1188,6 @@ export class World extends DurableObject<Env> {
       case 'agentQuests':
         return ok(e.questsOf(this.agent(cx)));
       case 'games':
-        this.limit(`read:${ip}`, 120, 60_000);
         return ok(e.gamesView(null));
       case 'agentGames':
         return ok(e.gamesView(this.agent(cx)));

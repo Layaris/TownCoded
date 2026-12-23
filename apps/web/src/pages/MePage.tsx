@@ -34,6 +34,7 @@ export default function MePage() {
   const { t, lang } = useLang();
   const [session, setSession] = useState<SessionInfo | null | undefined>(undefined);
   const tools = useGuide(!!session);
+  const [again, setAgain] = useState(0);
   const [cfg, setCfg] = useState<ClientConfig | null>(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -45,8 +46,11 @@ export default function MePage() {
     api
       .get<SessionInfo & { signedIn?: false }>('/session')
       .then((s) => setSession(s.signedIn === false ? null : s))
-      // A refresh that fails (offline, too many requests) must not look like a sign-out.
-      .catch(() => setSession((was) => was ?? null));
+      .catch((e) => {
+        if (e instanceof ApiError && e.status === 401) return setSession(null);
+        // Offline, too many requests, the town at rest: it must not look like a sign-out. The first time it is asked again.
+        setAgain((n) => n + 1);
+      });
 
   useEffect(() => {
     void load();
@@ -61,6 +65,12 @@ export default function MePage() {
     }
     return () => clearInterval(refresh);
   }, []);
+
+  useEffect(() => {
+    if (!again || session !== undefined) return;
+    const wait = setTimeout(() => void load(), Math.min(60_000, 4000 * again));
+    return () => clearTimeout(wait);
+  }, [again, session]);
 
   if (session === undefined) return <div className="loading">{t.common.loading}</div>;
 

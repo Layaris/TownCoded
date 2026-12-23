@@ -153,8 +153,6 @@ function crownShape(s: THREE.Shape) {
   s.closePath();
 }
 
-/** How high the hill lifts whoever stands at this distance from its middle. The ground of the game stays flat. */
-
 function hillModel(r: number, snowy: boolean, flag = true): Bit[] {
   // A disc of rings, raised: the edge melts into the lawn.
   const rings = 18, sides = 56, at: number[] = [], index: number[] = [];
