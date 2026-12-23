@@ -382,7 +382,7 @@ function Around({ p, mood, lite }: { p: Descent; mood: Mood; lite: boolean }) {
       {set.pillars.length > 0 && <Many model="abissi/pillar" at={set.pillars} castShadow={!lite} />}
       {plan.posts.length > 3 && kind !== 'dark' && <Beams posts={plan.posts} square={kind === 'twins'} castShadow={!lite} />}
       {set.poles.length > 0 && <Many model="abissi/pillar" at={set.poles} castShadow={!lite} />}
-      {set.braziers.length > 0 && <Many model="abissi/brazier" at={set.braziers} castShadow={!lite} />}
+      {set.braziers.length > 0 && <Many model="abissi/brazier-v2" at={set.braziers} castShadow={!lite} />}
       {set.arches.length > 0 && <Many model="abissi/arch" at={set.arches} castShadow={!lite} />}
       {fires.map((at, i) => <Flames key={i} at={at} size={1.1} power={() => (p.fires.has(i) ? 1 : 0)} />)}
       {kind === 'dark' && <Watchers p={p} />}
@@ -439,11 +439,11 @@ function Lamp({ p }: { p: Descent }) {
       m.position.set(w.x + Math.sin(w.yaw) * 0.42 + Math.cos(w.yaw) * 0.2, w.y + 0.62 + Math.sin(clock.elapsedTime * 6) * 0.02, w.z + Math.cos(w.yaw) * 0.42 - Math.sin(w.yaw) * 0.2);
       m.rotation.z = Math.sin(clock.elapsedTime * 5) * 0.12;
     } else {
-      m.position.lerp(new THREE.Vector3(l.x, 0.12, l.z), Math.min(1, dt * 12));
+      m.position.lerp(new THREE.Vector3(l.x, 0.4 + Math.sin(clock.elapsedTime * 2) * 0.03, l.z), Math.min(1, dt * 12));
       m.rotation.set(0, clock.elapsedTime * 0.4, 0);
     }
   });
-  return <mesh ref={mesh} geometry={sculpted('abissi/lamp').near} material={isleMaterial()} scale={1.25} />;
+  return <mesh ref={mesh} geometry={sculpted('abissi/lamp-v2').near} material={isleMaterial()} scale={1.25} />;
 }
 
 const aimMaterial = new THREE.ShaderMaterial({

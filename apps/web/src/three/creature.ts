@@ -27,12 +27,12 @@ const FILES: Record<string, string> = {
 for (const fish of ['medaka', 'carp', 'namazu', 'yamame', 'koi', 'dragon_koi', 'wakasagi', 'ayu', 'kajika', 'iwana', 'amago', 'sakura_masu', 'sawagani', 'kame', 'ebi', 'hotaru_ika',
   'awa', 'kirisame', 'takeuo', 'chochin', 'raigyo', 'hanabira', 'tsukiei', 'yukidama', 'kumojira', 'ryugu']) FILES[`fish:${fish}`] = `fish-${fish}`;
 const VERSION: Record<string, number> = Object.fromEntries([
-  'pit-oni-blue', 'pit-oni-red', 'pit-armour', 'pit-crow', 'pit-umbrella', 'pit-lantern', 'yokai-jorogumo', 'yokai-tengu', 'crane', 'crane-legend', 'crow', 'crow-legend',
+  'pit-oni-blue', 'pit-oni-red', 'pit-armour', 'pit-crow', 'pit-wisp', 'pit-spider', 'yokai-jorogumo', 'yokai-tengu', 'crane', 'crane-legend', 'crow', 'crow-legend',
   'neko', 'kitsune', 'shiba', 'tanuki', 'red_panda', 'moon_rabbit', 'ltd_snow_fox', 'ltd_silver_tanuki', 'ltd_sakura_rabbit', 'fox', 'fox-legend', 'cat', 'cat-legend', 'deer', 'deer-legend', 'tanuki-ai', 'tanuki-legend', 'rabbit', 'rabbit-legend',
   'yokai-kappa', 'yokai-bakeneko', 'yokai-umibozu', 'yokai-nurikabe', 'wisp-legend', 'ltd_lucky_crane', 'ltd_uguisu', 'fish-kumojira', 'fish-ebi', 'fish-kame', 'fish-kirisame', 'fish-hotaru_ika',
 ].map((file) => [file, 2]));
-for (const file of ['baby_dragon', 'yokai-jorogumo', 'yokai-tengu', 'pit-armour', 'pit-crow', 'pit-oni-red', 'pit-oni-blue']) VERSION[file] = 3;
-VERSION['pit-wisp'] = 2;
+for (const fish of ['carp', 'koi', 'medaka', 'dragon_koi', 'raigyo', 'kirisame', 'yamame', 'amago', 'iwana', 'sakura_masu', 'wakasagi', 'ayu']) VERSION[`fish-${fish}`] = (VERSION[`fish-${fish}`] ?? 1) + 1;
+for (const file of ['baby_dragon', 'yokai-jorogumo', 'yokai-tengu', 'pit-armour', 'pit-crow', 'pit-oni-red', 'pit-oni-blue', 'pit-umbrella', 'pit-lantern']) VERSION[file] = 3;
 
 /** `stone` and `ghost`: how the animals look in the graveyard. */
 export type Finish = 'stone' | 'ghost';

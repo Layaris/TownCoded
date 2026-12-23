@@ -87,14 +87,41 @@ function pillar(m) {
   // A long charm on the front and on the back.
   for (const a of [0, Math.PI]) m.at([0, 0, 0], a, () => m.put(sheet(6, 2, (u, v) => { const x = lerp(-0.13, 0.13, v); return [x, 3.55 - u * 1.25, Math.sqrt(0.43 ** 2 - x * x) + 0.012 + 0.03 * u * u]; }), '#efe2bb', { ...still, dirt: 0, glow: 0.12, paint: (p, _n, c) => { const y = (3.55 - p.y) / 1.25, w = Math.abs(p.x); if (w < 0.035 && y > 0.12 && y < 0.86) c.set('#b03336'); if (w > 0.1 && y > 0.05 && y < 0.95) c.multiplyScalar(0.82); } }));
 }
-/** The brazier of the dark room, unlit: the flame is `flame`. */
+/** The brazier of the dark room, unlit: a cauldron of old bronze on three clawed feet. The flame is `flame`. */
 function brazier(m) {
-  const n = sides(m, 26, 10);
-  m.put(lathe([[0, 0], [0.44, 0], [0.47, 0.05], [0.42, 0.13], [0.24, 0.19], [0.17, 0.36], [0.19, 0.5], [0.16, 0.56], [0.2, 0.66], [0.38, 0.78], [0.48, 0.94], [0.5, 1.06], [0.46, 1.1], [0.42, 1.06], [0.36, 0.94], [0, 0.9]], n), '#4c4756', { ...still, paint: (p, nn, c) => c.lerp(k1.set('#7fa79a'), 0.35 * smoothstep(noise(p.x * 7, p.y * 7, p.z * 7), 0.5, 0.8)) });
-  m.put(new THREE.TorusGeometry(0.485, 0.028, 6, n).rotateX(Math.PI / 2).translate(0, 1.07, 0), GOLD, { ...still, dirt: 0 });
-  ringOf(3, (s, c, a) => { m.put(tube([[s * 0.42, 0.88, c * 0.42], [s * 0.6, 0.86, c * 0.6], [s * 0.6, 0.55, c * 0.6], [s * 0.38, 0.32, c * 0.38], [s * 0.46, 0.03, c * 0.46]], (t) => 0.055 - 0.015 * t, { n: 10, sides: 7 }), GOLD, { ...still, dirt: 0 }); m.put(ball(0.085, [1.1, 0.6, 1.1], 9).translate(s * 0.47, 0.05, c * 0.47), GOLD, { ...still, dirt: 0 }); });
-  // Charcoal.
-  for (let i = 0; i < (m.afar ? 5 : 13); i++) { const a = i * 2.4, d = 0.32 * Math.sqrt(m.random()); m.put(rock(0.1, m.random, { squash: [1.3, 0.7, 0.9] }).translate(Math.sin(a) * d, 0.95 + m.random() * 0.05, Math.cos(a) * d), i % 3 ? '#2b2730' : '#4a3a3c', still); }
+  const n = sides(m, 40, 12), near = !m.afar;
+  const bronze = { ...still, dirt: 0.5, paint: (p, _n, c) => { c.multiplyScalar(0.8 + 0.4 * noise(p.x * 9, p.y * 14, p.z * 9)); c.lerp(k1.set('#6fa08c'), 0.5 * smoothstep(noise(p.x * 6 + 3, p.y * 7, p.z * 6), 0.52, 0.8)); } };
+  const gold = { ...still, dirt: 0, paint: (p, _n, c) => c.multiplyScalar(0.82 + 0.34 * noise(p.x * 22, p.y * 22, p.z * 22)) };
+  const bowl = [[0, 0.42], [0.16, 0.43], [0.31, 0.49], [0.42, 0.6], [0.475, 0.74], [0.48, 0.86], [0.45, 0.95], [0.455, 0.985], [0.53, 1.02], [0.55, 1.05], [0.54, 1.085], [0.49, 1.09], [0.45, 1.05], [0.41, 0.99], [0, 0.93]];
+  m.put(lathe(bowl, n), '#5b4a3a', bronze);
+  for (const [r, y, w] of [[0.545, 1.066, 0.022], [0.482, 0.885, 0.014], [0.466, 0.70, 0.014]]) m.put(new THREE.TorusGeometry(r, w, 7, n).rotateX(Math.PI / 2).translate(0, y, 0), GOLD, gold);
+  // Around the belly: squared clouds in relief, and a flower of gold between one leg and the next.
+  if (near) ringOf(15, (_s, _c, a, i) => m.at([0, 0, 0], a, () => {
+    const at = (x, y) => { const r = lerp(0.474, 0.489, smoothstep(y, 0.72, 0.82)); return [Math.sin(x / r) * r, y, Math.cos(x / r) * r]; };
+    if (i % 5 === 0) { ringOf(8, (u, v) => m.put(ball(0.026, [1, 1, 0.6], 8).translate(u * 0.038, 0.795 + v * 0.038, 0.49), GOLD, gold)); m.put(ball(0.026, [1, 1, 0.9], 9).translate(0, 0.795, 0.498), '#f6cf78', gold); return; }
+    m.put(tube([at(-0.075, 0.735), at(0.072, 0.735), at(0.072, 0.853), at(-0.045, 0.853), at(-0.045, 0.775), at(0.03, 0.775), at(0.03, 0.815), at(-0.01, 0.815)].flatMap((q, k, all) => (k ? [q.map((v, j) => lerp(all[k - 1][j], v, 0.12)), q.map((v, j) => lerp(all[k - 1][j], v, 0.88))] : [q])), 0.0075, { n: 46, sides: 5 }), '#a5824c', gold);
+  }));
+  // Legs: out from the belly, in at the shin, a paw with its claws.
+  ringOf(3, (_s, _c, a) => m.at([0, 0, 0], a, () => {
+    m.put(tube([[0, 0.60, 0.37], [0, 0.56, 0.49], [0, 0.42, 0.53], [0, 0.26, 0.47], [0, 0.12, 0.43], [0, 0.05, 0.47]], (t) => lerp(0.088, 0.048, smoothstep(t, 0, 0.7)) + 0.012 * smoothstep(t, 0.8, 1), { n: sides(m, 16, 7), sides: sides(m, 12, 7) }), '#5b4a3a', bronze);
+    m.put(ball(0.075, [1.15, 0.72, 1.2], sides(m, 12, 7)).translate(0, 0.045, 0.485), GOLD, gold);
+    if (near) {
+      for (const q of [-1, 0, 1]) { m.put(ball(0.032, [0.9, 0.95, 1.35], 9).translate(q * 0.05, 0.034, 0.555 - Math.abs(q) * 0.018), GOLD, gold); m.put(tube([[q * 0.052, 0.04, 0.585 - Math.abs(q) * 0.018], [q * 0.055, 0.03, 0.615 - Math.abs(q) * 0.018], [q * 0.056, 0.004, 0.625 - Math.abs(q) * 0.018]], (t) => 0.013 * (1 - 0.8 * t), { n: 4, sides: 6 }), '#efe2c4', still); }
+      // A curl on the hip, and the bronze that bends into it.
+      for (const q of [-1, 1]) m.put(tube(Array.from({ length: 13 }, (_, i) => { const t = i / 12, k = t * Math.PI * 2.6, r = 0.062 * (1 - 0.8 * t); return [q * (0.086 + 0.01 * t), 0.55 + Math.sin(k) * r, 0.475 + Math.cos(k) * r]; }), (t) => 0.014 - 0.006 * t, { n: 22, sides: 6 }), GOLD, gold);
+    }
+  }));
+  // Two ears with a ring that hangs from each.
+  for (const q of [-1, 1]) m.at([0, 0, 0], q * Math.PI / 2 + Math.PI / 6, () => {
+    m.put(tube([[-0.1, 1.05, 0.5], [-0.105, 1.17, 0.56], [-0.06, 1.23, 0.59], [0.06, 1.23, 0.59], [0.105, 1.17, 0.56], [0.1, 1.05, 0.5]], 0.026, { n: sides(m, 22, 8), sides: 8 }), '#5b4a3a', bronze);
+    m.put(ball(0.034, [1, 1, 0.8], 9).translate(0, 0.945, 0.468), GOLD, gold);
+    if (near) m.put(new THREE.TorusGeometry(0.062, 0.011, 7, 22).rotateX(-0.12).translate(0, 0.885, 0.503), GOLD, gold);
+  });
+  // Coals: grey outside, red where the fire is.
+  for (let i = 0; i < sides(m, 30, 7); i++) {
+    const a = i * 2.4, d = 0.4 * Math.sqrt((i + 0.5) / sides(m, 30, 7));
+    m.put(rock(0.075 + 0.03 * m.random(), m.random, { squash: [1.3, 0.8, 0.95] }).translate(Math.sin(a) * d, 1.0 - d * 0.1 + m.random() * 0.03, Math.cos(a) * d), '#2b2730', { ...still, paint: (p, _n, c) => { const hot = smoothstep(noise(p.x * 17, p.y * 17, p.z * 17), 0.48, 0.7) * (1 - d); c.lerp(k1.set('#ff6a1c'), hot); }, glow: (p) => 1.3 * smoothstep(noise(p.x * 17, p.y * 17, p.z * 17), 0.48, 0.7) * (1 - d) });
+  }
 }
 const fire = (m) => { flame(m, 0, 0, 0, 1); flame(m, 0.15, 0, 0.05, 0.6, '#ff8a3a'); flame(m, -0.14, 0, 0.02, 0.7, '#ff9a3c'); flame(m, 0.01, 0, -0.14, 0.55, '#ff7a34'); };
 /** The big round lantern of the ceilings. */
@@ -102,15 +129,33 @@ const lantern = (m) => {
   chochin(m, 0.34, 0.7, { cord: 0.5, ribs: m.afar ? 5 : 11, sides: sides(m, 24, 10), paper: '#ffd08a', band: '#c43f36' });
   if (!m.afar) for (const s of [-1, 1]) m.put(tube([[s * 0.2, -0.56, 0], [s * 0.31, -0.7, 0.02], [s * 0.3, -1.0, 0.02]], 0.012, { n: 6, sides: 5 }), '#c43f36', still);
 };
-/** The lamp carried in the dark: a paper cage on a short handle, held from the top. */
+/** The lamp carried in the dark: paper between six slender posts with their fretwork, a roof that curls up, a tassel. */
 function lamp(m) {
-  const R = 0.2, H = 0.42;
-  ringOf(6, (s, c) => { m.put(tube([[s * R, 0, c * R], [s * R * 1.08, H / 2, c * R * 1.08], [s * R * 0.9, H, c * R * 0.9]], 0.014, { n: 5, sides: 5 }), INK, still); });
-  m.put(lathe([[R * 0.93, 0.02], [R * 1.02, H / 2], [R * 0.84, H - 0.02]], 6, { hard: 0 }), '#ffe2a2', { ...lit, glow: 1 });
-  m.put(lathe([[0, -0.05], [0.16, -0.05], [0.24, -0.015], [0.24, 0.02], [0, 0.025]], 6, { hard: 0.3 }), LAC, still);
-  m.put(lathe([[0.25, H - 0.01], [0.26, H + 0.015], [0.13, H + 0.09], [0.05, H + 0.14], [0, H + 0.15]], 6, { hard: 0.3 }), NIGHT, still);
-  m.put(new THREE.TorusGeometry(0.07, 0.013, 6, 18).translate(0, H + 0.21, 0), GOLD, { ...still, dirt: 0 });
-  m.put(ball(0.03, [1, 1, 1], 9).translate(0, -0.08, 0), GOLD, { ...still, dirt: 0 });
+  const H = 0.42, gold = { ...still, dirt: 0 };
+  const R = (y) => 0.2 * (1 + 0.09 * Math.sin((y / H) * Math.PI) - 0.09 * (y / H));
+  m.put(lathe(Array.from({ length: 7 }, (_, i) => { const y = 0.012 + (i / 6) * (H - 0.03); return [R(y) * 0.93, y]; }), 6, { hard: 0.2 }), '#ffe2a2', { ...lit, glow: 1, paint: (p, _n, c) => c.lerp(k1.set('#ffb765'), 0.55 * smoothstep(Math.abs(p.y / H - 0.42), 0.1, 0.55)) });
+  ringOf(6, (s, c, a) => {
+    m.put(tube([0, 0.25, 0.5, 0.75, 1].map((t) => [s * R(t * H), t * H, c * R(t * H)]), 0.0125, { n: 8, sides: 6 }), INK, still);
+    for (const y of [0.012, H - 0.012]) m.put(ball(0.018, [1, 1, 1], 8).translate(s * R(y), y, c * R(y)), GOLD, gold);
+    if (m.afar) return;
+    // The fretwork of one side: a hoop above and below, a small lattice, a flower in the middle.
+    const b = a + Math.PI / 6, side = (x, y, out = 0.004) => { const r = R(y) * Math.cos(Math.PI / 6) + out, u = x * R(y); return [Math.sin(b) * r + Math.cos(b) * u, y, Math.cos(b) * r - Math.sin(b) * u]; };
+    const rod = (q, w = 0.0045) => m.put(tube(q, w, { n: 5, sides: 5 }), INK, still);
+    for (const y of [0.07, H - 0.075]) rod([side(-0.5, y), side(0.5, y)], 0.006);
+    for (const x of [-0.25, 0, 0.25]) { rod([side(x, 0.01), side(x, 0.07)]); rod([side(x, H - 0.075), side(x, H - 0.02)]); }
+    for (const x of [-1, 1]) { rod([side(x * 0.5, 0.15), side(x * 0.3, 0.07)]); rod([side(x * 0.5, H - 0.155), side(x * 0.3, H - 0.075)]); }
+    if (Math.round(a / (Math.PI / 3)) % 2 === 0) ringOf(5, (u, v) => m.put(ball(0.016, [1, 1.2, 0.35], 8).rotateZ(-Math.atan2(u, v)).translate(u * 0.021, v * 0.021, 0).rotateY(b).translate(...side(0, 0.205, 0.002)), '#c8372d', { ...still, dirt: 0 }));
+  });
+  m.put(lathe([[0, -0.055], [0.12, -0.055], [0.16, -0.045], [0.235, -0.02], [0.24, 0.0], [0.225, 0.012], [0, 0.012]], 6, { hard: 0.3 }), LAC, still);
+  m.put(lathe([[0.232, -0.028], [0.246, -0.018], [0.246, -0.004], [0.238, 0.002]], 6, { hard: 0.3 }), GOLD, gold);
+  // The roof, hollow under the eave, a ridge on each corner that ends in a curl.
+  m.put(lathe([[0.19, H - 0.012], [0.3, H - 0.004], [0.305, H + 0.012], [0.23, H + 0.035], [0.15, H + 0.075], [0.085, H + 0.125], [0.05, H + 0.165], [0, H + 0.17]], 6, { hard: 0.3 }), NIGHT, still);
+  ringOf(6, (s, c) => m.put(tube([[s * 0.05, H + 0.165, c * 0.05], [s * 0.15, H + 0.082, c * 0.15], [s * 0.24, H + 0.036, c * 0.24], [s * 0.31, H + 0.016, c * 0.31], [s * 0.345, H + 0.034, c * 0.345], [s * 0.35, H + 0.06, c * 0.35]], (t) => 0.0125 - 0.005 * t, { n: sides(m, 12, 5), sides: 6 }), GOLD, gold));
+  m.put(lathe([[0.055, H + 0.155], [0.064, H + 0.168], [0.04, H + 0.185], [0.026, H + 0.2], [0.034, H + 0.215], [0.02, H + 0.235], [0, H + 0.24]], 14), GOLD, gold);
+  m.put(new THREE.TorusGeometry(0.06, 0.0115, 8, 24).translate(0, H + 0.295, 0), GOLD, gold);
+  // Under the cage: a bead and a tassel.
+  m.put(ball(0.026, [1, 0.9, 1], 12).translate(0, -0.08, 0), GOLD, gold);
+  m.put(lathe([[0, -0.1], [0.018, -0.105], [0.024, -0.135], [0.018, -0.15], [0.03, -0.17], [0.036, -0.25], [0.03, -0.275], [0, -0.27]], 12), '#c8372d', { ...still, paint: (p, _n, c) => c.multiplyScalar(0.72 + 0.5 * Math.abs(Math.sin(Math.atan2(p.x, p.z) * 9))) });
 }
 /** An eave that curls up around a square of side 2, to be scaled: a roof upside down. The pagoda goes on below and above. */
 function tier(m) {
