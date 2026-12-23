@@ -86,7 +86,7 @@ function Director() {
   return null;
 }
 createRoot(document.getElementById('root')!).render(
-  <Canvas shadows={{ type: THREE.PCFShadowMap }} dpr={1} frameloop="never" camera={{ fov: 34, far: 200 }} gl={{ preserveDrawingBuffer: true }} scene={{ background: new THREE.Color('#a9d3e4') }}>
+  <Canvas shadows={{ type: THREE.PCFShadowMap }} dpr={Number(query.get('dpr') ?? 1)} frameloop="never" camera={{ fov: 34, far: 200 }} gl={{ preserveDrawingBuffer: true }} scene={{ background: new THREE.Color('#a9d3e4') }}>
     <Director />
     <hemisphereLight args={['#dff3ff', '#5f7d4a', 1.1]} />
     <directionalLight position={[4, 9, 6]} intensity={2.2} color="#fff3da" castShadow />

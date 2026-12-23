@@ -12,7 +12,7 @@ import { onSlam } from './duelMotion';
 import { ClassFx } from './ClassFx';
 import { useVeiled } from './skills';
 import { BeadHalo, StyleSlash, StyleWave } from './StyleFx';
-import { TAU, airPaint, beam, bladeMaterial, crescent, dot, ease, flatRing, haloPaint, paint, pillarMaterial, puffPaint, shard, square, star, thinRing, useOwn, type Vec } from './fightShapes';
+import { TAU, airPaint, beam, bladeMaterial, crescent, dot, ease, emberPaint, flatRing, haloPaint, paint, pillarMaterial, puffPaint, shard, square, star, thinRing, useOwn, type Vec } from './fightShapes';
 import { fightSound, specialSound } from '../sfx';
 import { energySound } from '../auraSfx';
 import { aside, hearing } from './walkers';
@@ -320,7 +320,7 @@ function Warm() {
   const seen = useRef(0);
   const m = useOwn(() => ({
     plain: paint('#ffffff', 0), map: paint('#ffffff', 0, glowTexture()), blade: bladeMaterial('#ffffff', '#ffffff'), pillar: pillarMaterial('#ffffff', '#ffffff'),
-    halo: haloPaint('#ffffff', 0), air: airPaint('#ffffff', 0), puff: puffPaint('#ffffff', 0), stone: new THREE.MeshLambertMaterial({ transparent: true, opacity: 0, flatShading: true }), ghost: ghostMaterial('#ffffff', '#ffffff'), wind: windMaterial('#ffffff', '#ffffff'),
+    halo: haloPaint('#ffffff', 0), air: airPaint('#ffffff', 0), ember: emberPaint('#ffffff', 0), puff: puffPaint('#ffffff', 0), stone: new THREE.MeshLambertMaterial({ transparent: true, opacity: 0, flatShading: true }), ghost: ghostMaterial('#ffffff', '#ffffff'), wind: windMaterial('#ffffff', '#ffffff'),
   }));
   const [skin] = useState(() => {
     const bone = new THREE.Bone();
@@ -345,7 +345,7 @@ function Warm() {
   return (
     <group ref={g} scale={0.0001} position-y={-3}>
       {[m.plain, m.map, m.halo, m.air, m.blade, m.pillar, m.wind].map((x, i) => <mesh key={i} geometry={square} material={x} frustumCulled={false} raycast={() => null} />)}
-      {[m.plain, m.map, m.puff, m.stone].map((x, i) => <instancedMesh key={i} args={[square, x, 1]} frustumCulled={false} raycast={() => null} />)}
+      {[m.plain, m.map, m.puff, m.ember, m.stone].map((x, i) => <instancedMesh key={i} args={[square, x, 1]} frustumCulled={false} raycast={() => null} />)}
       <primitive object={skin} dispose={null} />
     </group>
   );
