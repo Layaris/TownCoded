@@ -12,7 +12,9 @@ import numpy as np
 from numba import njit, prange
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'mounts'))
-from sculpt import Creature, CUT as CARVE, Glb, _linear, _vertex_normals, curve, field, mix, rgb, right_way, smooth, unit  # noqa: E402
+from sculpt import Creature, Glb, _linear, _vertex_normals, curve, field, mix, rgb, right_way, smooth, unit  # noqa: E402
+
+from head import CENTER, Head  # noqa: E402
 
 # --- bones ------------------------------------------------------------------------------------------------------------
 BONES = {
@@ -20,8 +22,8 @@ BONES = {
     'armL': (-.29, 1.185, -.01), 'foreL': (-.445, .87, .005), 'cuffL': (-.51, .74, 0),
     'armR': (.29, 1.185, -.01), 'foreR': (.445, .87, .005), 'cuffR': (.51, .74, 0),
     'legL': (-.15, .774, 0), 'shinL': (-.155, .42, .01), 'legR': (.15, .774, 0), 'shinR': (.155, .42, .01),
-    'tailL': (-.50, 2.0, -.12), 'tailR': (.50, 2.0, -.12), 'back1': (0, 1.62, -.44), 'back2': (0, 1.18, -.47),
-    'sideL': (-.50, 1.62, .08), 'sideR': (.50, 1.62, .08),
+    'tailL': (-.415, 2.0, -.12), 'tailR': (.415, 2.0, -.12), 'back1': (0, 1.62, -.44), 'back2': (0, 1.18, -.47),
+    'sideL': (-.40, 1.62, .08), 'sideR': (.40, 1.62, .08),
 }
 NAMES = list(BONES)
 PALM = np.array([.59, .57, .04])
@@ -214,28 +216,6 @@ def rot(x=0, y=0, z=0):
 
 
 # --- head, hands, feet ------------------------------------------------------------------------------------------------
-CENTER = np.array([0, 1.80, -.02])
-
-
-def skull():
-    """A round head with full cheeks and a small chin: the features are painted, only the nose is a small bump."""
-    c = Creature('head')
-    c.bone('root', None, (0, 0, 0))
-    B = 'root'
-    c.ball((0, 1.82, -.03), (.505, .455, .490), B, .10)
-    c.ball((.175, 1.615, .085), (.300, .205, .315), B, .16, mirror=True)
-    c.ball((0, 1.490, .140), (.215, .120, .235), B, .16)
-    # The front is a gentle plate, so the eyes sit on it and not on a ball.
-    c.ball((0, 1.70, .145), (.390, .27, .325), B, .14)
-    c.ball((0, 1.578, .468), (.021, .017, .020), B, .030, tag='nose')
-    return c
-
-
-def ears(c):
-    c.ball((.500, 1.655, -.04), (.046, .092, .070), 'root', .040, tag='ear', turn=(0, 22, -8), mirror=True)
-    c.ball((.548, 1.662, -.008), (.026, .056, .038), 'root', .028, tag='shell', op=CARVE, turn=(0, 22, -8), mirror=True)
-
-
 def surface(c, voxel, triangles, clip=None):
     c.mesh(voxel=voxel, triangles=triangles, smooth_weights=0, clump=None)
     V, T = c.V, c.T
@@ -249,26 +229,25 @@ def surface(c, voxel, triangles, clip=None):
     return V, T, c.normals(V, .005)
 
 
-SKULL = skull()
+SKULL, STRONG = Head(0), Head(1)
 
 
-def on_skull(d, lift=0.0):
+def on_skull(d, lift=0.0, head=SKULL):
     d = np.atleast_2d(np.asarray(d, float))
-    return SKULL.on_body(np.tile(CENTER, (len(d), 1)), d, 0) + unit(d) * np.reshape(lift, (-1, 1))
+    return head.on_body(d) + unit(d) * np.reshape(lift, (-1, 1))
 
 
-def base():
-    p = Part('base-4')
-    c = skull()
-    ears(c)
-    V, T, N = surface(c, .0115, 9000)
-    near_ear = smooth(.02, -.004, c.near(V, 'ear'))
+def base(strong=0):
+    p = Part('base-strong-5' if strong else 'base-5')
+    head = STRONG if strong else SKULL
+    V, T, N = head.mesh(.0105, 10000)
+    near_ear = smooth(.012, -.004, field(V, head.ear))
     tone = np.ones((len(V), 3))
     tone *= mix(np.ones(3), np.array([1.05, .86, .82]), near_ear)
     p.add('face', V, T, tone, 'head', N)
     c = Creature('neck')
     c.bone('root', None, (0, 0, 0))
-    c.cone((0, 1.10, -.035), (0, 1.40, -.03), .112, .098, 'root', .05)
+    c.cone((0, 1.10, -.045), (0, 1.46, -.085), .114, .108, 'root', .05)
     c.ball((0, 1.10, -.02), (.25, .085, .135), 'root', .11)
     V, T, N = surface(c, .014, 700)
     p.add('skin', V, T, (1, .97, .96), lambda P: {'head': smooth(1.24, 1.40, P[:, 1]), 'chest': 1 - smooth(1.24, 1.40, P[:, 1])}, N)
@@ -336,7 +315,7 @@ def back_skin(P):
     y, z = P[:, 1], P[:, 2]
     behind = smooth(.02, -.16, z)
     a, b = smooth(1.62, 1.36, y), smooth(1.24, .98, y)
-    side = (1 - behind) * smooth(1.60, 1.35, y) * smooth(.30, .42, np.abs(P[:, 0]))
+    side = (1 - behind) * smooth(1.60, 1.35, y) * smooth(.24, .34, np.abs(P[:, 0]))
     one = behind * a
     return {'head': 1 - one - side, 'back1': one * (1 - b), 'back2': one * b, 'sideL': side * (P[:, 0] < 0), 'sideR': side * (P[:, 0] > 0)}
 
@@ -896,7 +875,7 @@ def outfit_starlight_robe():
     return robe('starlight_robe', '#43356f', '#b79be0', '#d9c8f2', '#e2b44e', '#fff1c4', STARS, '#ecc566', '#8f7cc4', 3.1, beltpattern=PLAIN)
 
 
-PARTS = {'base': base, **{k.replace('outfit_', 'outfit-', 1): f for k, f in list(globals().items()) if k.startswith('outfit_')}}
+PARTS = {'base': base, 'base-strong': lambda: base(1), **{k.replace('outfit_', 'outfit-', 1): f for k, f in list(globals().items()) if k.startswith('outfit_')}}
 
 if __name__ == '__main__':
     out = sys.argv[1]
@@ -904,6 +883,6 @@ if __name__ == '__main__':
     wanted = sys.argv[2:] or list(PARTS)
     ground = base()
     for w in wanted:
-        part = PARTS[w]() if w != 'base' else ground
+        part = PARTS[w]() if not w.startswith('base') else base(w == 'base-strong')
         # Hair darkens hair and head darkens hair; clothes are shaded by the head above them. The base is seen with everything.
-        part.save(out, [] if w == 'base' else [ground])
+        part.save(out, [] if w.startswith('base') else [ground])

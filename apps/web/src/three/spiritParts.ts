@@ -14,8 +14,8 @@ export const BONES = {
   leftArm: ['chest', -0.29, 1.185, -0.01], foreL: ['leftArm', -0.445, 0.87, 0.005], cuffL: ['foreL', -0.51, 0.74, 0],
   rightArm: ['chest', 0.29, 1.185, -0.01], foreR: ['rightArm', 0.445, 0.87, 0.005], cuffR: ['foreR', 0.51, 0.74, 0],
   leftLeg: ['hips', -0.15, 0.774, 0], shinL: ['leftLeg', -0.155, 0.42, 0.01], rightLeg: ['hips', 0.15, 0.774, 0], shinR: ['rightLeg', 0.155, 0.42, 0.01],
-  tailL: ['head', -0.5, 2, -0.12], tailR: ['head', 0.5, 2, -0.12], back1: ['head', 0, 1.62, -0.44], back2: ['back1', 0, 1.18, -0.47],
-  sideL: ['head', -0.5, 1.62, 0.08], sideR: ['head', 0.5, 1.62, 0.08],
+  tailL: ['head', -0.415, 2, -0.12], tailR: ['head', 0.415, 2, -0.12], back1: ['head', 0, 1.62, -0.44], back2: ['back1', 0, 1.18, -0.47],
+  sideL: ['head', -0.4, 1.62, 0.08], sideR: ['head', 0.4, 1.62, 0.08],
   // Hands (after those of the files, that know only the forearm): turned at the grip, fingers that fold twice, a thumb. See `handShapes.ts`.
   ...HAND_BONES,
 } as const;
@@ -24,19 +24,20 @@ export const BONE_NAMES = Object.keys(BONES) as BoneName[];
 
 type Role = 'base' | 'outfit' | 'hair' | 'beard' | 'charm';
 const OUTFITS = new Set(['haori', 'happi', 'hakama', 'kimono', 'yukata', 'kitsune_robe', 'starlight_robe']);
-/** Hair sculpted again after the others: its own number in the name. */
-const AGAIN: Readonly<Record<string, number>> = { curly: 4, curly_long: 4, bun: 4, twintails: 4 };
 const part = (name: string) => `${graphicsAssets}/spiriti/${name}.glb`;
+
+/** The finer face, with longer lashes; the other one has a squarer jaw and thicker brows. */
+export const fineFace = ({ look }: AgentView) => look.beard === 'none' && ['bob', 'long', 'twintails', 'bun', 'curly_long'].includes(look.hair);
 
 /** The files a spirit is made of. Hats and what it holds are drawn in code (`wornShapes.ts`). */
 export function spiritFiles(agent: AgentView): { role: Role; url: string }[] {
   const { hair, beard } = agent.look;
   const files: { role: Role; url: string }[] = [
-    { role: 'base', url: part('base-4') },
+    { role: 'base', url: part(fineFace(agent) ? 'base-5' : 'base-strong-5') },
     { role: 'outfit', url: part(`outfit-${OUTFITS.has(agent.outfit ?? '') ? agent.outfit : 'haori'}-4`) },
   ];
-  if (hair !== 'bald') files.push({ role: 'hair', url: part(`hair-${hair}-${AGAIN[hair] ?? 3}`) });
-  if (beard !== 'none') files.push({ role: 'beard', url: part(`beard-${beard}-3`) });
+  if (hair !== 'bald') files.push({ role: 'hair', url: part(`hair-${hair}-5`) });
+  if (beard !== 'none') files.push({ role: 'beard', url: part(`beard-${beard}-5`) });
   const charm = agent.level === 0 ? graphicAsset('extra/ofuda') : null;
   if (charm) files.push({ role: 'charm', url: charm });
   return files;

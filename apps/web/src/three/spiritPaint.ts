@@ -58,15 +58,18 @@ const FRAGMENT_HEAD = /* glsl */ `
 varying vec4 vPaint; varying vec4 vMark; varying vec4 vFlow; varying vec3 vRest; varying vec3 vStrand; varying float vFront;
 uniform vec3 uIris; uniform vec3 uBrow; uniform vec3 uSkin; uniform vec2 uGaze; uniform vec3 uLids; uniform vec4 uMood; uniform vec3 uFlush; uniform vec4 uBlaze; uniform vec2 uTime;
 float wet; // how much of this point is eye
+vec2 dome; // where on the ball of the eye: it is painted on a flat cheek, but shines like a ball
 
 // From where the face is seen: right and up, whatever way the head is turned.
+vec3 right_, upward_;
 vec3 aside(vec2 q) {
   vec3 px = -dFdx(vViewPosition), py = -dFdy(vViewPosition), V = normalize(vViewPosition);
   vec2 a = dFdx(q), b = dFdy(q);
   float det = a.x * b.y - b.x * a.y;
+  right_ = upward_ = vec3(0.0);
   if (abs(det) < 1e-12) return vec3(0.0, 0.0, 1.0);
-  vec3 X = (px * b.y - py * a.y) / det, Y = (py * a.x - px * b.x) / det;
-  return vec3(dot(normalize(X), V), dot(normalize(Y), V), 0.0);
+  right_ = normalize((px * b.y - py * a.y) / det); upward_ = normalize((py * a.x - px * b.x) / det);
+  return vec3(dot(right_, V), dot(upward_, V), 0.0);
 }
 float cover(float d, float w) { return 1.0 - smoothstep(-w, w, d); }
 float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
@@ -77,12 +80,15 @@ float hairNoise(vec2 p) {
 }
 vec2 hash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
 
-/* --- the face: x to its left, y up, in the measures of the head. Few clean shapes, that read from far away. --- */
-const vec2 EYE = vec2(.198, 1.668);
-// The open eye at x (positive towards the temple): tall and round, a little flatter below.
-float arc_(float x, float wide, float p, float e) { float k = clamp(abs(x) / wide, 0.0, 1.0); return pow(1.0 - pow(k, p), e); }
-float upperLid(float x) { return .112 * arc_(x - .003, x < .003 ? .092 : .095, 2.3, .62) + x * .10; }
-float lowerLid(float x) { return -.104 * arc_(x - .002, x < .002 ? .088 : .092, 2.6, .60) + x * .06; }
+/* --- the face: x to its left, y up, in the measures of the head (EYE, NOSE, MOUTH of scripts/spirits/head.py). --- */
+const vec2 EYE = vec2(.169, 1.690);
+const float BIG = 1.14;
+const float IN = .080, OUT = .088;   // from the middle of the eye to its two corners
+// The line between the corners: the outer one is a little higher.
+float corners(float u) { return mix(-.019, .013, u); }
+float hump(float u, float turn, float e) { u = pow(clamp(u, 0.0, 1.0), turn); return pow(max(4.0 * u * (1.0 - u), 0.0), e); }
+float upperLid(float u, float fine_) { return corners(u) + mix(.058, .075, fine_) * hump(u, .84, .60); }
+float lowerLid(float u, float fine_) { return corners(u) - mix(.045, .052, fine_) * hump(u, 1.22, .74); }
 // A stroke from a to b that bends by k and gets thinner: distance to its edge.
 float stroke(vec2 p, vec2 a, vec2 b, float k, float ra, float rb) {
   vec2 d = b - a; float l = length(d); d /= l;
@@ -91,108 +97,146 @@ float stroke(vec2 p, vec2 a, vec2 b, float k, float ra, float rb) {
 }
 
 vec3 face(vec3 skin, vec2 q, float w, vec3 toEye) {
-  float side = sign(q.x);
+  float side = sign(q.x), fine_ = uFlush.z;
   vec3 c = skin;
   vec2 m = vec2(abs(q.x), q.y);
-  // Cheeks, and a touch of warmth on the nose.
-  vec2 b = (m - vec2(.315, 1.558)) / vec2(.088, .052);
-  float rose = exp(-pow(dot(b, b), 1.25) * 1.1) * uFlush.x;
-  vec3 warm = mix(skin * vec3(1.02, .56, .52), vec3(.98, .42, .40), .28);
-  c = mix(c, warm, clamp(rose * .50, 0.0, .8));
-  vec2 n = (q - vec2(0.0, 1.574)) / vec2(.030, .021);
-  c = mix(c, warm, .34 * exp(-dot(n, n)));
-  n = (q - vec2(-.006, 1.590)) / vec2(.010, .007);
-  c += .10 * exp(-dot(n, n)) * skin;
+  // Blood under the skin: high on the cheeks, on the tip of the nose, a breath on the chin.
+  vec3 warm = mix(skin * vec3(1.02, .60, .55), vec3(.96, .42, .39), .22);
+  vec2 b = (m - vec2(.238, 1.600)) / vec2(.088, .044);
+  c = mix(c, warm, clamp(exp(-pow(dot(b, b), 1.1)) * mix(.26, .40, fine_) * uFlush.x, 0.0, .8));
+  vec2 n = (q - vec2(0.0, 1.578)) / vec2(.030, .022);
+  c = mix(c, warm, .26 * exp(-dot(n, n)));
+  n = (q - vec2(0.0, 1.402)) / vec2(.060, .030);
+  c = mix(c, warm, .10 * exp(-dot(n, n)));
+  // Light along the bridge and on the tip, shade under it, two nostrils hardly seen.
+  n = (q - vec2(0.0, 1.592)) / vec2(.0085, .0085);
+  c += .085 * exp(-dot(n, n)) * skin;
+  n = (q - vec2(0.0, 1.650)) / vec2(.007, .050);
+  c += .035 * exp(-dot(n, n)) * skin;
+  vec3 low_ = skin * vec3(.62, .38, .35);
+  n = (q - vec2(0.0, 1.5545)) / vec2(.022, .0075);
+  c = mix(c, low_, .34 * exp(-dot(n, n)));
+  n = (m - vec2(.0125, 1.5625)) / vec2(.0062, .0036);
+  c = mix(c, low_ * .62, .55 * exp(-dot(n, n)));
   // Under the fringe the forehead is in the shade.
-  c *= mix(vec3(1.0), vec3(.90, .77, .76), smoothstep(1.86, 2.00, q.y) * uFlush.y);
+  c *= mix(vec3(1.0), vec3(.90, .77, .76), smoothstep(1.87, 2.00, q.y) * uFlush.y);
 
-  // Mouth: a small line that smiles; open, it is a rounded D with the tongue in it.
-  float open = uMood.y, half_ = .046 + .022 * open + .010 * max(uMood.x, 0.0), mx = q.x / half_;
-  float bend = uMood.x * (.019 + .006 * open);
-  float top = 1.4885 + bend * (mx * mx - .5) * (1.0 - .55 * open);
-  vec3 ink = mix(skin * vec3(.34, .13, .11), vec3(.13, .045, .040), .6);
+  // Mouth: two soft lips and the line between them; open, a rounded D with teeth and tongue.
+  float open = uMood.y, half_ = mix(.050, .045, fine_) + .020 * open + .009 * max(uMood.x, 0.0), mx = q.x / half_;
+  float bend = uMood.x * (.013 + .008 * open);
+  float bow = .0016 * (1.0 - 1.6 * exp(-mx * mx * 14.0)) * (1.0 - open);
+  float top = 1.4865 + bend * (mx * mx - .42) * (1.0 - .5 * open) + bow;
+  vec3 ink = mix(skin * vec3(.36, .14, .12), vec3(.16, .050, .045), .5);
   if (abs(mx) < 1.6) {
-    float x_ = clamp(mx, -1.0, 1.0), low = top - open * .074 * sqrt(max(1.0 - x_ * x_, 0.0));
+    float x_ = clamp(mx, -1.0, 1.0), gone = sqrt(max(1.0 - x_ * x_, 0.0)), low = top - open * .068 * gone;
+    vec3 rose = mix(skin * vec3(.90, .50, .46), vec3(.80, .27, .27), mix(.10, .30, fine_));
+    float upper = q.y - top, lower = low - q.y;
+    float lipUp = .0118 * pow(gone, 1.1) * (1.0 - .22 * exp(-mx * mx * 22.0)), lipLow = .0150 * pow(gone, 1.2);
+    float lips = max(cover(max(upper - lipUp, -upper), .0022 + w), cover(max(lower - lipLow, -lower), .0030 + w) * .86) * step(abs(mx), 1.0);
+    c = mix(c, rose, lips * mix(.34, .62, fine_));
+    n = (q - vec2(-.006, low - .0070)) / vec2(.0130, .0026);
+    c += exp(-dot(n, n)) * mix(.030, .075, fine_);
     float inside = cover(max(q.y - top, low - q.y), w) * step(abs(mx), 1.0) * step(.02, open);
-    vec3 mouth = mix(vec3(.36, .045, .055), vec3(.93, .36, .36), cover(length((q - vec2(0.0, top - open * .076)) / vec2(.036, .036)) - 1.0, w / .036 + .06));
-    mouth = mix(mouth, vec3(1.0, .97, .94), cover(top - .0125 - q.y, w) * step(.4, open) * cover(abs(mx) - .80, .06));
+    vec3 mouth = mix(vec3(.30, .035, .045), vec3(.86, .30, .31), cover(length((q - vec2(0.0, top - open * .070)) / vec2(.036, .032)) - 1.0, w / .036 + .10));
+    mouth = mix(mouth, vec3(.98, .95, .92), cover(top - .0120 - q.y, w) * step(.4, open) * cover(abs(mx) - .80, .06));
+    mouth *= mix(.55, 1.0, smoothstep(.0, .012, top - q.y));
     c = mix(c, mouth, inside);
     float px = clamp(q.x, -half_, half_);
-    float line = length(vec2(q.x - px, q.y - (top))) - mix(.0058, .0036, smoothstep(.5, 1.0, abs(mx)));
-    float bottom = abs(q.y - low) - .0036;
-    c = mix(c, ink, max(cover(line, w), cover(bottom, w) * step(.05, open) * step(abs(mx), .99)) * .92);
-    // A lip below, only a breath of shade.
-    n = (q - vec2(0.0, top - open * .074 - .021)) / vec2(.026, .006);
-    c = mix(c, warm * .95, .30 * exp(-dot(n, n)));
+    float line = length(vec2(q.x - px, q.y - top)) - mix(.0034, .0026, smoothstep(.5, 1.0, abs(mx)));
+    float bottom = abs(q.y - low) - .0022;
+    c = mix(c, ink, max(cover(line, w + .0006), cover(bottom, w + .0006) * step(.05, open) * step(abs(mx), .99)) * .86);
+    n = (vec2(abs(q.x), q.y) - vec2(half_ + .002, top)) / vec2(.0075, .0065);
+    c = mix(c, low_, .42 * exp(-dot(n, n)));
+    n = (q - vec2(0.0, low - .0235)) / vec2(.026, .0065);
+    c = mix(c, low_, .24 * exp(-dot(n, n)));
   }
 
-  // Brows: one stroke each.
-  vec2 e = vec2(m.x - .205, q.y - 1.858 - uMood.z * .026);
-  float tilt = uMood.w * .040, fine_ = uFlush.z;
-  float brow = stroke(e, vec2(-.066, -.006 + tilt), vec2(.074, -.004 - tilt * .7), mix(.013, .017, fine_), mix(.0145, .0090, fine_), mix(.0070, .0045, fine_));
-  c = mix(c, uBrow, cover(brow, w + .0012) * .94);
+  // Brows: single hairs laid along an arch, thin where they end.
+  vec2 e = vec2(m.x, q.y - uMood.z * .020);
+  float bu = clamp((e.x - .078) / .190, 0.0, 1.0), tilt = uMood.w * .032;
+  float arch = 1.8120 + mix(.000, .010, fine_) + mix(.016, .024, fine_) * sin(min(bu * 1.30, 1.0) * 1.5708) - .032 * smoothstep(.55, 1.0, bu) * bu + tilt * (1.0 - 1.6 * bu);
+  float thick_ = mix(.0122, .0082, fine_) * smoothstep(-.20, .20, bu) * (1.0 - .86 * smoothstep(.35, 1.0, bu)) + .0012;
+  float lean_ = (e.y - arch) / thick_;
+  // Combed towards the temple, and up where they begin; seen only from close.
+  float close_ = 1.0 - smoothstep(.0012, .0035, w);
+  float hairs = mix(.5, hairNoise(vec2((e.x - (e.y - arch) * mix(1.6, 3.4, bu)) * 230.0, 4.0 + lean_ * .35)), close_);
+  float brow = cover((abs(lean_) - .84 - (hairs - .5) * .34) * thick_, w + .0018) * smoothstep(.074, .108, e.x + (hairs - .5) * .012) * (1.0 - smoothstep(.258, .270, e.x));
+  c = mix(c, uBrow * mix(.80, 1.20, hairs), brow * .88);
 
-  // Eyes.
-  vec2 p = (m - EYE) / 1.07;
+  // Eyes. u = from the inner corner to the outer one.
+  vec2 p = (m - EYE) / BIG;
+  float u = (p.x + IN) / (IN + OUT), in_ = step(0.0, u) * step(u, 1.0);
   float shut = side > 0.0 ? uLids.y : uLids.x, joy = uLids.z;
-  float up = upperLid(p.x), dn = lowerLid(p.x);
-  float rest = mix(-.046 + 3.4 * p.x * p.x, .034 - 6.2 * p.x * p.x, joy);
+  float up = upperLid(u, fine_), dn = lowerLid(u, fine_);
+  // Closed, the lid comes down on the lower one; laughing, both meet in an arch.
+  float rest = mix(dn + .010 * hump(u, 1.0, 1.0), corners(u) - .012 + .046 * hump(u, 1.0, .85), joy);
   float lid = mix(up, rest, shut), floor_ = mix(dn, rest - .004, smoothstep(.55, 1.0, shut));
-  float eye = cover(max(p.y - lid, floor_ - p.y), w) * step(-.089, p.x) * step(p.x, .098) * (1.0 - smoothstep(.93, 1.0, shut));
-  // A soft warm shade around the eye sits it in the face.
-  float socket = exp(-pow(length((p - vec2(.004, .012)) / vec2(.122, .150)), 4.0) * 1.2);
-  c = mix(c, c * vec3(.97, .84, .82), socket * .55);
+  float eye = cover(max(p.y - lid, floor_ - p.y), w) * in_ * (1.0 - smoothstep(.93, 1.0, shut));
+  // The hollow of the eye: soft warm shade towards the nose and over the lid.
+  n = (p - vec2(-.050, .055)) / vec2(.060, .045);
+  c = mix(c, low_ * 1.25, .20 * exp(-dot(n, n)));
+  n = (p - vec2(.010, .012)) / vec2(.112, .092);
+  c = mix(c, c * vec3(.93, .74, .71), exp(-pow(dot(n, n), 1.6)) * mix(.55, .75, fine_));
   // The fold above the lid.
-  float fold = cover(abs(p.y - upperLid(p.x * .92) - .034) - .0022, w + .0012) * smoothstep(-.050, .0, p.x) * (1.0 - smoothstep(.060, .090, p.x)) * (1.0 - shut);
-  c = mix(c, skin * vec3(.62, .36, .34), fold * .55);
-  float veil = cover(max(p.y - up, dn - p.y), w) * step(abs(p.x), .095);
-  c = mix(c, skin * vec3(.97, .86, .84), veil * (1.0 - eye) * smoothstep(0.0, .2, shut));
+  float over = p.y - upperLid(mix(.5, u, .94), fine_);
+  float fold = cover(abs(over - mix(.015, .021, fine_) - .006 * u) - .0014, w + .0016) * smoothstep(.06, .32, u) * (1.0 - smoothstep(.84, 1.04, u)) * (1.0 - shut);
+  c = mix(c, skin * vec3(.50, .27, .25), fold * .60);
+  float veil = cover(max(p.y - up, dn - p.y), w) * in_;
+  c = mix(c, skin * vec3(.96, .80, .77), veil * (1.0 - eye) * smoothstep(0.0, .2, shut));
 
   if (eye > 0.0) {
-    vec3 white = mix(vec3(.80, .82, .90), vec3(1.0, .99, .98), smoothstep(.0, .060, lid - p.y));
-    vec2 at = vec2(-.004, .002) + vec2(uGaze.x * side * .017, uGaze.y * .013) - vec2(toEye.x * side, toEye.y) * .006;
-    vec2 i = (p - at) / vec2(.0735, .0985);
-    float r = length(i), iw = w / .080;
-    vec3 deep = uIris * uIris * .30 + uIris * .10, lit = uIris * 1.55 + vec3(.030, .022, .016);
-    // Dark above, full of light below.
-    vec3 iris = mix(deep, uIris * .95 + vec3(.010, .006, .004), smoothstep(.55, -.15, i.y));
-    iris = mix(iris, lit, smoothstep(.10, -.85, i.y) * .85);
-    vec2 g = (i - vec2(0.0, -.50)) / vec2(.58, .34);
-    iris += (uIris * .85 + vec3(.040, .032, .026)) * exp(-dot(g, g) * 1.6);
-    iris = mix(iris, deep * .45, smoothstep(.80 - iw, .94, r) * .92);
-    iris = mix(iris, deep * .16 + .004, cover(length((i - vec2(0.0, .04)) / vec2(.40, .45)) - 1.0, iw * 2.2 + .10));
-    iris *= mix(1.0, .55, smoothstep(.060, .008, lid - p.y));
-    vec3 ball = mix(white, iris, cover(r - 1.0, iw + .02));
+    float deepIn = min(lid - p.y, .06);
+    vec3 white = mix(vec3(.62, .62, .72), vec3(.96, .95, .95), smoothstep(-.004, .040, deepIn));
+    white = mix(white, vec3(.90, .62, .58), .40 * (1.0 - smoothstep(.0, .13, u)) + .16 * smoothstep(.90, 1.0, u));
+    vec2 at = vec2(-.003, mix(.003, .007, fine_)) + vec2(uGaze.x * side * .017, uGaze.y * .011) - vec2(toEye.x * side, toEye.y) * .007;
+    vec2 size = mix(vec2(.0510, .0560), vec2(.0580, .0660), fine_);
+    vec2 i = (p - at) / size;
+    float r = length(i), iw = w / .055, a = atan(i.y, i.x);
+    vec3 deep = uIris * uIris * .32 + uIris * .10, lit = uIris * 1.45 + vec3(.034, .025, .018);
+    // Dark above, full of light below, with the threads of a real iris.
+    vec3 iris = mix(deep, uIris * .92 + vec3(.010, .006, .004), smoothstep(.65, -.20, i.y));
+    iris = mix(iris, lit, smoothstep(.15, -.85, i.y) * .80);
+    float thread = hairNoise(vec2(a * 9.0 + 40.0, r * 1.6)) * .6 + hairNoise(vec2(a * 21.0 + 90.0, r * 2.6)) * .4;
+    iris *= 1.0 + (thread - .5) * .95 * smoothstep(.30, .55, r) * (1.0 - smoothstep(.004, .012, w));
+    vec2 g = (i - vec2(.10, -.52)) / vec2(.56, .32);
+    iris += (uIris * .80 + vec3(.040, .032, .026)) * exp(-dot(g, g) * 1.5);
+    iris = mix(iris, deep * .40, smoothstep(.76 - iw, .97, r) * .94);
+    iris = mix(iris, deep * .14 + .003, cover(length((i - vec2(0.0, .03)) / vec2(.37, .41)) - 1.0, iw * 2.2 + .12));
+    vec3 ball = mix(white, iris, cover(r - 1.0, iw + .035));
+    // The lid and its lashes throw their shade.
+    ball *= mix(vec3(.40, .36, .42), vec3(1.0), smoothstep(.002, mix(.022, .028, fine_), deepIn));
     // Both eyes reflect the same window: a large light, a small one across.
     vec2 h = vec2(p.x * side, p.y) - vec2(at.x * side, at.y);
-    float big = cover(length((h - vec2(-.024, .043)) / vec2(.0235, .0290)) - 1.0, w / .024 + .03);
-    float small = cover(length((h - vec2(.027, -.046)) / vec2(.0115, .0135)) - 1.0, w / .012 + .05);
-    ball = mix(ball, vec3(1.7), big);
-    ball = mix(ball, vec3(1.25), small * .85);
+    float big = cover(length((h - vec2(-.0180, .0250)) / vec2(.0150, .0172)) - 1.0, w / .016 + .06);
+    float small = cover(length((h - vec2(.0190, -.0290)) / vec2(.0075, .0080)) - 1.0, w / .008 + .14);
+    ball = mix(ball, vec3(1.55), big);
+    ball = mix(ball, vec3(1.1), small * .75);
+    // The wet edge of the lower lid.
+    ball = mix(ball, mix(skin, vec3(1.0, .80, .76), .45), .75 * (1.0 - smoothstep(.0012, .0050, p.y - floor_)));
     c = mix(c, ball, eye);
     wet = eye;
+    dome = vec2(p.x * side, p.y) * eye;
   }
-  // Lashes: one bold line, thicker towards the temple, that ends in a point.
-  vec3 lashInk = mix(vec3(.028, .018, .024), uBrow * .22, .45);
-  float lk = clamp((p.x + .089) / .187, 0.0, 1.0);
-  float thick = mix(.0070, .0215, smoothstep(.0, .72, lk)) * (1.0 - .45 * smoothstep(.88, 1.0, lk)) * mix(1.0, .62, shut);
-  // Measured across the line, which turns down at both ends of the eye; there it fades out.
-  float hill = mix((upperLid(p.x + .002) - upperLid(p.x - .002)) / .004, 0.0, shut);
-  float edge = (p.y - lid) / sqrt(1.0 + hill * hill);
-  thick *= mix(smoothstep(p.x < 0.0 ? .012 : .014, p.x < 0.0 ? .085 : .058, p.y), 1.0, shut);
-  float lash = cover(max(edge - thick, -edge - min(.0045, thick)), w) * step(-.098, p.x) * step(p.x, .106) * smoothstep(.0012, .0030, thick);
-  float tipY = mix(mix(upperLid(.092), -.046 + 3.4 * .0085, shut), .034 - 6.2 * .0085, shut * joy);
-  float turn_ = shut * (1.0 - joy);
-  float wing = stroke(p, vec2(.080, mix(upperLid(.080) + .010, tipY, shut)), vec2(mix(.118, .128, fine_), tipY + mix(mix(.020, .034, fine_), -.004, turn_) - .030 * shut * joy), .006, .0105 * (1.0 - .35 * shut), .0010);
-  lash = max(lash, cover(wing, w));
+  // Lashes: a line that grows towards the temple and ends in a point.
+  vec3 lashInk = mix(vec3(.030, .018, .022), uBrow * .22, .45);
+  float grow_ = mix(mix(.0035, .0050, fine_), mix(.0085, .0135, fine_), smoothstep(.05, .80, u)) * mix(1.0, .55, shut);
+  float slope = (mix(upperLid(u + .012, fine_), rest, shut) - mix(upperLid(u - .012, fine_), rest, shut)) / (.024 * (IN + OUT)) * (1.0 - shut);
+  float edge = (p.y - lid) / sqrt(1.0 + min(slope * slope, 9.0));
+  float lash = cover(max(edge - grow_, -edge - .0022), w + .0004) * smoothstep(-.012, .05, u) * (1.0 - smoothstep(1.0, 1.02, u));
+  float tip = mix(corners(1.0), corners(1.0) - .012 * joy, shut), turn_ = shut * (1.0 - joy);
+  vec2 end_ = vec2(OUT + mix(.012, .024, fine_), tip + mix(mix(.008, .020, fine_), -.004, turn_) - .016 * shut * joy);
+  lash = max(lash, cover(stroke(p, vec2(OUT - .016, mix(upperLid(.905, fine_) + .003, tip + .003, shut)), end_, .003, mix(.0050, .0078, fine_) * (1.0 - .35 * shut), .0007), w + .0004));
   if (fine_ > .5) {
-    float y1 = mix(upperLid(.052), mix(-.046 + 3.4 * .0027, .034 - 6.2 * .0027, joy), shut);
-    lash = max(lash, cover(stroke(p, vec2(.056, y1 + .012), vec2(.098, y1 + mix(.058, .006, turn_)), -.004, .0070, .0008), w) * (1.0 - .9 * turn_));
+    for (int k = 0; k < 3; k++) {
+      float f = float(k), v = .56 + .15 * f, y0 = mix(upperLid(v, 1.0), corners(v) - mix(.036, -.026, joy), shut);
+      vec2 root = vec2(-IN + v * (IN + OUT), y0 + .006);
+      lash = max(lash, cover(stroke(p, root, root + mix(vec2(.010 + .005 * f, .0215 - .001 * f), vec2(.012 + .003 * f, -.0100), turn_), -.0026, .0062, .0005), w + .0004) * (1.0 - .35 * turn_));
+    }
   }
   c = mix(c, lashInk, lash);
-  // Below, a thin line only on the outside.
-  float under = cover(abs(p.y - floor_ + .001) - .0026, w + .0006) * smoothstep(.0, .055, p.x) * (1.0 - smoothstep(.086, .096, p.x)) * (1.0 - smoothstep(.4, .8, shut));
-  c = mix(c, mix(lashInk, skin * vec3(.40, .18, .17), .5), under * .85);
+  // Below, a thin line that fades towards the nose.
+  float under = cover(abs(p.y - floor_ + .0008) - .0013, w + .0009) * smoothstep(.22, .75, u) * step(u, 1.0) * (1.0 - smoothstep(.4, .8, shut));
+  c = mix(c, mix(lashInk, skin * vec3(.40, .18, .17), .45), under * .78);
   wet *= 1.0 - lash;
   return c;
 }
@@ -297,7 +341,7 @@ float kind = floor(vMark.x + .5);
 float shade = vMark.y;
 vec3 base_ = vPaint.rgb;
 float w = max(length(fwidth(kind > 2.5 && kind < 3.5 ? vRest.xy : vFlow.xy)) * .62, 1e-5);
-wet = 0.0;
+wet = 0.0; dome = vec2(0.0);
 if (kind < .5) {
   base_ = pattern(base_, vFlow.xy, floor(vFlow.z + .5), max(vFlow.w, .01), w);
   // The thread: a fine weave seen only from very close.
@@ -352,6 +396,7 @@ const GLOW = /* glsl */ `
 
 /** Soft furrows along the locks. */
 const STRANDS = /* glsl */ `
+if (wet > .01) normal = normalize(normal + (right_ * dome.x + upward_ * dome.y) * 6.5);
 if (kind > .5 && kind < 1.5) {
   float n = vFlow.w + 64.0;
   vec3 across = normalize(cross(normalize(vStrand), normal) + 1e-5);

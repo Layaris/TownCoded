@@ -29,16 +29,34 @@ const BANDS: Readonly<Record<string, readonly [number, number, number]>> = {
   hachimaki: [2.045, 0.13, 0.085], kitsune_mask: [2.06, 0.18, 0.022], festival_mask: [2.06, 0.18, 0.022], path_matsuri_mask: [2.06, 0.18, 0.022], oni_horns: [2.10, 0.17, 0.045], path_sakura_hat: [2.10, 0.13, 0.05],
 };
 
-/** The bare head: how far from its middle at an angle (0 ahead) and height. */
-const headAt = (a: number, y: number) => {
-  const k = clamp((y - 1.77) / 0.51, -1, 1), c = Math.cos(a), s = Math.sin(a);
-  return 0.553 * Math.sqrt(1 - k * k * 0.98) * (1 - 0.05 * Math.max(0, c) - 0.085 * Math.max(0, -c) - 0.065 * s * s);
+/**
+ * Hats were drawn around a rounder head: FIT brings them to the oval one of `scripts/spirits/head.py`, about the height where they sit.
+ * `fit` goes from the drawing to the head, `loose` back.
+ */
+const FIT = [0.83, 0.92, 0.88] as const, MID = 2.0;
+const fit = ([x, y, z]: V3): V3 => [x * FIT[0], MID + (y - MID) * FIT[1], Z + (z - Z) * FIT[2]];
+const loose = ([x, y, z]: V3): V3 => [x / FIT[0], MID + (y - MID) / FIT[1], Z + (z - Z) / FIT[2]];
+const fitted = (parts: Worn[]) => {
+  const m = new THREE.Matrix4().makeTranslation(0, MID, Z).multiply(new THREE.Matrix4().makeScale(...FIT)).multiply(new THREE.Matrix4().makeTranslation(0, -MID, -Z));
+  for (const g of new Set(parts.filter((p) => !p.bone || p.bone === 'head').map((p) => p.geometry))) g.applyMatrix4(m);
+  return parts;
 };
+/** The bare head, from the forehead up: height, half width, front, back (the lines of `head.py`). */
+const SKULL = [[1.86, 0.402, 0.377, 0.480], [1.97, 0.393, 0.360, 0.484], [2.08, 0.352, 0.318, 0.450], [2.17, 0.284, 0.251, 0.386], [2.235, 0.206, 0.170, 0.296], [2.285, 0.02, 0.02, 0.02]] as const;
+/** How far from its middle at an angle (0 ahead) and height. */
+const headAt = (a: number, y: number) => {
+  const i = Math.max(0, Math.min(SKULL.length - 2, SKULL.findIndex((r) => r[0] > y) - 1)), [y0, ...from] = SKULL[i]!, [y1, ...to] = SKULL[i + 1]!, k = clamp((y - y0) / (y1 - y0), 0, 1);
+  const [w, front, back] = from.map((v, n) => v + (to[n]! - v) * k) as [number, number, number];
+  const c = Math.cos(a), n = c > 0 ? 2.3 : 2.1, d = c > 0 ? front - Z : back + Z;
+  return (Math.abs(Math.sin(a) / w) ** n + Math.abs(c / d) ** n) ** (-1 / n);
+};
+/** Room for the hair under a band. */
+const HAIR = 0.074;
 const bandY = (a: number, [y, drop]: readonly [number, number, number]) => y - drop * (0.5 - 0.5 * Math.cos(a));
 /** On the hair held by a band: `up` from its middle, `out` from the hair. */
 const onBand = (id: string, a: number, bald: boolean, up = 0, out = 0): V3 => {
-  const y = bandY(a, BANDS[id]!), r = headAt(a, y) + (bald ? 0.006 : 0.082) + out;
-  return [Math.sin(a) * r, y + up, Z + Math.cos(a) * r];
+  const y = bandY(a, BANDS[id]!), r = headAt(a, y) + (bald ? 0.006 : HAIR) + out;
+  return loose([Math.sin(a) * r, y + up, Z + Math.cos(a) * r]);
 };
 
 const v = new THREE.Vector3(), turn = new THREE.Matrix4(), back = new THREE.Matrix4();
@@ -51,7 +69,8 @@ export function pressed(agent: AgentView): ((p: V3) => V3) | null {
     back.makeRotationX(lean);
     const to = turn.clone(), from = back.clone();
     return (p) => {
-      v.set(p[0], p[1] - y, p[2] - Z).applyMatrix4(to);
+      const q = loose(p);
+      v.set(q[0], q[1] - y, q[2] - Z).applyMatrix4(to);
       const r = Math.hypot(v.x, v.z);
       if (v.y >= 0) {
         const e = Math.hypot(r / wide, v.y / tall);
@@ -64,12 +83,12 @@ export function pressed(agent: AgentView): ((p: V3) => V3) | null {
         v.z *= most / r;
       }
       v.applyMatrix4(from);
-      return [v.x, v.y + y, v.z + Z];
+      return fit([v.x, v.y + y, v.z + Z]);
     };
   }
   if (band) return (p) => {
     const z = p[2] - Z, a = Math.atan2(p[0], z), y = bandY(a, band), d = Math.max(0, Math.abs(p[1] - y) - band[2]), r = Math.hypot(p[0], z);
-    const most = headAt(a, y) + 0.074 + d * (p[1] > y ? 0.9 : 1.1);
+    const most = headAt(a, y) + HAIR - 0.008 + d * (p[1] > y ? 0.9 : 1.1);
     return d > 0.3 || r <= most || p[1] < 1.4 ? p : [(p[0] * most) / r, p[1], Z + (z * most) / r];
   };
   return null;
@@ -546,6 +565,10 @@ function snowRabbit(): Part[] {
 
 /** Everything drawn in code for the head. `null`: not a hat of this file. */
 export function hatParts(id: string | null | undefined, bald = false): Worn[] | null {
+  const parts = drawnParts(id, bald);
+  return parts && fitted(parts);
+}
+function drawnParts(id: string | null | undefined, bald: boolean): Worn[] | null {
   const won = PIT_MASKS[id ?? ''];
   if (won) return [...worn(won.make(), bald, won.side), ...tie('kitsune_mask', bald, won.cord)];
   switch (id) {

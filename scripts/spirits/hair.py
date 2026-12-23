@@ -11,7 +11,14 @@ import sys
 import numpy as np
 
 import spirit as sp
-from spirit import CENTER, HEAD, SKULL, Part, back_skin, curve, field, flower, on_skull, pipe, rgb, ribbon, rot, sheet, smooth, unit
+from spirit import CENTER, HEAD, SKULL, STRONG, Part, back_skin, curve, flower, on_skull, pipe, rgb, ribbon, rot, sheet, smooth, unit
+
+
+# The points written as lists and the rings in the air were drawn around a rounder head: this brings them to the oval one.
+FIT, WIDE = np.array([.80, 1, .92]), .86
+# The head under the style being made: squarer for short hair and beards (fineFace in spiritParts.ts).
+ON = [SKULL]
+FINE = ('bob', 'long', 'twintails', 'bun', 'curly_long')
 
 
 def way(phi, th):
@@ -22,26 +29,26 @@ def way(phi, th):
 
 def at(phi, th, lift=.05):
     """A point this much above the skull; at the top hair stands a little higher, or the head would look flat."""
-    return on_skull(way(phi, th), lift + (.045 * smooth(40, 88, th) if lift > .012 else 0))[0]
+    return on_skull(way(phi, th), lift + (.045 * smooth(40, 88, th) if lift > .012 else 0), ON[0])[0]
 
 
 def face_at(x, y, lift=.0):
     """The skin of the face straight behind (x, y)."""
     z = np.linspace(.66, -.1, 300)
     P = np.stack([np.full(300, x), np.full(300, y), z], 1)
-    k = np.argmax(field(P, SKULL.Q) < 0)
+    k = np.argmax(ON[0].field(P, False) < 0)
     return np.array([x, y, z[k] + lift])
 
 
 def around(phi, y, r):
     """A point in the air, around the neck and the shoulders: r = half width and half depth of the ring."""
     p = np.radians(phi)
-    return np.array([np.sin(p) * r[0], y, np.cos(p) * r[1] - .04])
+    return np.array([np.sin(p) * r[0] * FIT[0], y, np.cos(p) * r[1] * FIT[2] - .04])
 
 
 class Hair:
     def __init__(self, name, seed=3, kind='hair-'):
-        self.part = Part(kind + name + '-3')
+        self.part = Part(kind + name + '-5')
         self.r = np.random.default_rng(seed)
         self.bits, self.n = [], 0
 
@@ -53,7 +60,8 @@ class Hair:
 
     def lock(self, pts, w, high=.55, root=.55, full=.38, point=1.9, rows=18, sides=10, tone=1.0, out=None, lean=0.0, tip=.03, twist=0.0):
         """One lock, a closed body: `root` how wide it is born, `full` where it is widest, `point` high = a rounder end."""
-        p = curve([np.asarray(q, float) for q in pts], 60 if rows <= 20 else rows * 4)
+        w = w * WIDE
+        p = curve([np.asarray(q, float) * (FIT if isinstance(q, list) else 1) for q in pts], 60 if rows <= 20 else rows * 4)
         high = high * self.r.uniform(.86, 1.16)  # never two the same: where they meet the line stays clean
         d = np.linalg.norm(np.diff(p, axis=0), axis=1)
         s = np.concatenate([[0], np.cumsum(d)]) / d.sum()
@@ -93,7 +101,7 @@ class Hair:
 
     def both(self, pts, w, **k):
         self.lock(pts, w, **k)
-        self.lock([np.asarray(p) * [-1, 1, 1] for p in pts], w, **k)
+        self.lock([np.asarray(p, float) * (FIT if isinstance(p, list) else 1) * [-1, 1, 1] for p in pts], w, **k)
 
     def cap(self, line, lift=.030, tone=.82, rows=16, n=64, room=lambda phi, th: 0 * phi):
         """The hair right on the skull, under the locks, down to line(|phi|); its edge goes into the skin."""
@@ -102,7 +110,7 @@ class Hair:
         G = []
         for k in np.linspace(0, 1, rows):
             th = 90 + (lo - 90) * k ** .9
-            G.append(on_skull(way(phi, th), (lift + .035 * smooth(40, 88, th)) * np.clip((1 - k) * 7, -.0, 1) - .006 + room(phi, th) * min(1, (1 - k) * 4)))
+            G.append(on_skull(way(phi, th), (lift + .035 * smooth(40, 88, th)) * np.clip((1 - k) * 7, -.0, 1) - .006 + room(phi, th) * min(1, (1 - k) * 4), ON[0]))
         G = np.array(G)
         F = unit(np.gradient(G, axis=0) + 1e-9).reshape(-1, 3)
         V, T = G.reshape(-1, 3), sheet(G)
@@ -149,7 +157,7 @@ def crown(h, places, end, w, top=74, lift=(.045, .075, .070, .040), out=.0, turn
 def fringe(h, locks, root=82, lift=.055, puff=.092, **k):
     """locks: (degrees at the root, x of the end, y of the end, width[, more lift]). They widen early and then run out in a long point."""
     for phi, x, y, w, *more in locks:
-        up = more[0] if more else 0
+        up, x = more[0] if more else 0, x * FIT[0]
         e = face_at(x, y, lift * .72 + up)
         f = np.degrees(np.arctan2(x, e[2] - CENTER[2]))
         h.lock([at(phi, root, .040), at(phi * .75 + f * .25, 52, puff + up), at(phi * .35 + f * .65, 29, puff * .95 + up), e], w, **{'root': .55, 'full': .44, 'point': 1.35, 'high': .46, 'rows': 20, **k})
@@ -242,7 +250,7 @@ def hair_twintails():
     h.cap(NATURAL, .040)
     # Combed from the middle of the head, and from the nape, to the two ties: none crosses another.
     for s in (-1, 1):
-        tie = np.array([s * .500, 2.0, -.12])
+        tie = np.array([s * .415, 2.0, -.12])
         for phi, th in ((7, 48), (9, 72), (172, 80), (175, 60), (176, 40), (177, 20), (177, 0), (176, -18), (172, -32), (146, -38), (120, -30), (98, -14)):
             a = at(s * phi, th, -.030)
             m = (a * .5 + tie * .5)
@@ -251,7 +259,7 @@ def hair_twintails():
             f, e = np.degrees(np.arctan2(d[0], d[2])), np.degrees(np.arcsin(d[1]))
             h.lock([a, at(s * (phi * .9 + 104 * .1), th * .9 + 2, .066 if th > -8 else .030), at(f, e, .090), tie + unit(near - tie) * .05 + [s * .012, 0, 0]], .100, root=.75, full=.45, point=3.2, high=.42, tone=.98)
     for s in (-1, 1):
-        c = np.array([s * .555, 2.0, -.12])
+        c = np.array([s * .470, 2.0, -.12])
         for i in range(7):
             a = 2 * np.pi * i / 7
             u = np.array([0, np.cos(a), np.sin(a)])
@@ -265,7 +273,7 @@ def hair_twintails():
 
     def skin(P):
         x = np.abs(P[:, 0])
-        k = smooth(.53, .60, x) * smooth(2.12, 2.0, P[:, 1]) * (P[:, 2] < .16)
+        k = smooth(.445, .51, x) * smooth(2.12, 2.0, P[:, 1]) * (P[:, 2] < .16)
         return {'head': 1 - k, 'tailL': k * (P[:, 0] < 0), 'tailR': k * (P[:, 0] > 0)}
     return h.finish(skin)
 
@@ -385,7 +393,7 @@ def jaw(h, top, low, lift, tone=.95, wide=86, rows=12, n=46):
     G = []
     for k in np.linspace(0, 1, rows):
         side = np.clip((wide - np.abs(phi)) / 10, 0, 1)
-        G.append(on_skull(way(phi, a + (b - a) * k), lift * np.sin(np.pi * np.clip(k * .98 + .01, 0, 1)) ** .45 * side ** .6 - .005))
+        G.append(on_skull(way(phi, a + (b - a) * k), lift * np.sin(np.pi * np.clip(k * .98 + .01, 0, 1)) ** .45 * side ** .6 - .005, ON[0]))
     G = np.array(G)
     V, T = G.reshape(-1, 3), sheet(G, False)
     N = sp._vertex_normals(V, T)
@@ -437,6 +445,10 @@ STYLES = {k.replace('_', '-', 1): f for k, f in list(globals().items()) if k.sta
 if __name__ == '__main__':
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
-    ground = sp.base()
+    ground = {}
     for w in sys.argv[2:] or list(STYLES):
-        STYLES[w]().save(out, [ground])
+        strong = w.replace('hair-', '') not in FINE
+        ON[0] = STRONG if strong else SKULL
+        if strong not in ground:
+            ground[strong] = sp.base(strong)
+        STYLES[w]().save(out, [ground[strong]])
