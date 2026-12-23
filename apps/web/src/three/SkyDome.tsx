@@ -23,12 +23,14 @@ const fragmentShader = `
     vec3 d = normalize(direction);
     // Looking down on the island the whole view is under the horizon: the sky leans with the eye.
     float up = asin(clamp(d.y, -1., 1.)) + lean;
+    // How far from the top of the sky: what is drawn on its ceiling has no knot there.
+    float fromTop = acos(clamp(d.y, -1., 1.));
     vec3 color = mix(low, horizon, smoothstep(-.42, -.04, up));
     color = mix(color, high, smoothstep(-.03, .34, up));
     color = mix(color, zenith, smoothstep(.22, 1.05, up));
     if (cover > .01) {
       // A ceiling of clouds, closer together towards the edge of the sky; it moves slowly.
-      vec2 q = normalize(d.xz + 1e-4) / (max(up, 0.) * 1.15 + .30);
+      vec2 q = normalize(d.xz + 1e-4) * min(1., fromTop * .8) / (max(up, 0.) * 1.15 + .30);
       float heavy = texture2D(grain, q * .13 + vec2(drift, drift * .4)).r * .62 + texture2D(grain, q * .36 - vec2(drift * .7, 0.)).r * .26 + texture2D(grain, q * .8).g * .12;
       float veil = cover * smoothstep(-.02, .22, up);
       color *= 1. + veil * mix(-.34, .46, smoothstep(.34, .64, heavy));
@@ -54,7 +56,7 @@ const fragmentShader = `
     float clear = 1. - min(1., cover * 2.2);
     if (clear * (1. - dark) > .01) {
       // Veils of ice very high up, combed by the wind: long along one way, torn across it.
-      vec2 q = mat2(.88, .47, -.47, .88) * (normalize(d.xz + 1e-4) * (1.45 - clamp(up, 0., 1.4)));
+      vec2 q = mat2(.88, .47, -.47, .88) * (normalize(d.xz + 1e-4) * fromTop * 1.15 / (clamp(up, 0., 1.6) + .50));
       q += (texture2D(grain, q * .10 + 3.1).rg - .5) * vec2(.10, .22);
       float hair = texture2D(grain, vec2(q.x * .22 + drift * .6, q.y * 1.30)).g * .5 + texture2D(grain, vec2(q.x * .55 + drift, q.y * 4.1 + .3)).g * .3 + texture2D(grain, vec2(q.x * 1.6 + drift, q.y * 9. + .6)).b * .2;
       float patches = smoothstep(.44, .74, texture2D(grain, q * .27 + vec2(drift * .5, .7)).r * .7 + texture2D(grain, q * .9 + drift).r * .3);
