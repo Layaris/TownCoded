@@ -22,7 +22,9 @@ On 2026-12-22 the rows to read ran out and the whole town was shut for two hours
    an index; every list needs a `LIMIT` on an indexed order. `LIMIT` alone is not enough: with `ORDER BY` on a column without an index SQLite reads
    everything first. `COUNT(*)`, `SUM` and `MAX` over a table without an index read all of it.
 2. **Writing costs fifty times more than reading** (100,000 against 5,000,000 a day). Do not write what can be worked out, or kept in memory.
-   Put more columns in the same `UPDATE`: the row of a spirit is written once for each finished task (`waiting`, `also` of `transfer()`).
+   Put more columns in the same `UPDATE`: the row of a spirit is written once for each finished task (`waiting`, `also` of `transfer()`),
+   today's row once for each signal (`dayWrite()`). What changes together with a row that is written anyway goes on that row: the weight of parallel
+   work on the session that starts or pings (`effort_ms`), the sessions just ended on the spirit (`agents.ended`).
    Never write "nothing changed".
 3. **Every index costs one more written row** at each insert, and at each change of its columns. Add one when a query that runs often needs it, not
    "just in case". New tables with a key made of more columns are `WITHOUT ROWID`: otherwise the key is a hidden index and each insert costs two.
@@ -123,6 +125,10 @@ Auras and shots add no traffic to speak of: a press each, and while an aura is l
   working, buys, builds...), grouped in 1.5 s windows.
 - Global counts are **counters**, not `COUNT(*)` over whole tables.
 - Each ledger block is **one insert**; no unused indexes on the ledger.
+- **Many AIs at work together** (2026-12-23, 07:30 UTC): about 30 signals a minute wrote 2.4 rows each, 70 to 76 a minute when 69 fill a day. A
+  start, a ping and a sub-agent that starts now write one row, a sub-agent that ends two, an end about seven. In a simulated morning of 20 parallel
+  sessions with sub-agents: 3,453 rows, now about 2,500, and 295 less to clean up the day after. Until then the counter did not see the blocks of
+  the ledger (one row for each pay): the real use was a little higher than what it said.
 - Each finished task updates the spirit's row **twice** (it was five times): time, Ki, materials and board together, then the task.
 - The version of the town lives in memory and the settings changed in one action are written once at its end.
 - Public chain verification is **incremental**; the full re-check is admin only.
