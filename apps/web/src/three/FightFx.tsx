@@ -12,7 +12,7 @@ import { onSlam } from './duelMotion';
 import { ClassFx } from './ClassFx';
 import { useVeiled } from './skills';
 import { BeadHalo, StyleSlash, StyleWave } from './StyleFx';
-import { TAU, beam, bladeMaterial, crescent, dot, ease, flatRing, paint, pillarMaterial, shard, square, star, thinRing, useOwn, type Vec } from './fightShapes';
+import { TAU, beam, bladeMaterial, crescent, dot, ease, flatRing, haloPaint, paint, pillarMaterial, puffPaint, shard, square, star, thinRing, useOwn, type Vec } from './fightShapes';
 import { fightSound, specialSound } from '../sfx';
 import { energySound } from '../auraSfx';
 import { aside, hearing } from './walkers';
@@ -36,6 +36,7 @@ const LIFE: Record<Fx['kind'], number> = { slash: 0.26, spark: 0.62, wave: 0.8, 
 const life = (f: Fx) => LIFE[f.kind] + (f.kind === 'special' ? f.lands - RULES.fight.special.windup / 1000 : 0);
 let serial = 0;
 const pose = new THREE.Object3D();
+const way = new THREE.Vector3(), AHEAD = new THREE.Vector3(0, 0, 1);
 const hide = new THREE.Matrix4().makeScale(0, 0, 0);
 
 /** Everything that flashes during a duel. Mounted on every full view of an island, idle until somebody fights; `pit`: down in the pagoda. */
@@ -189,10 +190,10 @@ function Spark({ born, at, size, style, words, tone, calm }: Extract<Fx, { kind:
   const face = useRef<THREE.Group>(null);
   const bits = useRef<THREE.InstancedMesh>(null);
   const count = Math.round(8 + size * 10);
-  const m = useOwn(() => ({ star: paint('#fffbe8'), color: paint(style.color), ring: paint(style.light, 0.9), glow: paint(style.color, 0.8, glowTexture()), bits: paint(style.light) }));
+  const m = useOwn(() => ({ star: paint('#fffbe8'), color: paint(style.color), ring: paint(style.light, 0.9), glow: haloPaint(style.color, 0.8), bits: paint(style.light) }));
   const flight = useMemo(() => Array.from({ length: count }, () => {
     const a = Math.random() * TAU, u = Math.random() * 1.5 - 0.35, v = (2.4 + Math.random() * 4) * (0.6 + size * 0.45);
-    return { x: Math.cos(a) * v, y: u * v, z: Math.sin(a) * v, s: 0.5 + Math.random() * 1.1, turn: Math.random() * 12 };
+    return { x: Math.cos(a) * v, y: u * v, z: Math.sin(a) * v, s: 0.5 + Math.random() * 1.1 };
   }), [count, size]);
   const spin = useMemo(() => Math.random() * TAU, []);
   useFrame(({ camera }) => {
@@ -204,6 +205,8 @@ function Spark({ born, at, size, style, words, tone, calm }: Extract<Fx, { kind:
       const pop = size * (0.35 + ease(t / 0.09) * 0.85);
       a!.scale.setScalar(pop * Math.max(0.001, 1 - t / 0.2));
       b!.scale.setScalar(pop * 1.32 * Math.max(0.001, 1 - t / 0.26));
+      a!.rotation.z = spin + t * 1.5;
+      b!.rotation.z = spin + 0.3 - t;
       ring!.scale.setScalar(size * (0.2 + ease(p * 1.5) * 1.5));
       halo!.scale.setScalar(size * 3.4);
     }
@@ -213,8 +216,12 @@ function Spark({ born, at, size, style, words, tone, calm }: Extract<Fx, { kind:
     flight.forEach((f, i) => {
       const k = (1 - Math.exp(-3.2 * t)) / 3.2;
       pose.position.set(f.x * k, f.y * k - 3.4 * t * t, f.z * k);
-      pose.rotation.set(f.turn * t, f.turn * t * 0.7, i);
-      pose.scale.setScalar(Math.max(0, f.s * (1 - p)));
+      // Streaks that point where they fly, long while they are fast.
+      const slow = Math.exp(-3.2 * t);
+      way.set(f.x * slow, f.y * slow - 6.8 * t, f.z * slow);
+      const v = way.length();
+      pose.quaternion.setFromUnitVectors(AHEAD, way.divideScalar(v || 1));
+      pose.scale.set(1, 1, 1 + v * 0.42).multiplyScalar(Math.max(0, f.s * (1 - p)));
       pose.updateMatrix();
       bits.current!.setMatrixAt(i, pose.matrix);
     });
@@ -240,7 +247,7 @@ function Wave({ born, at, yaw, power, style }: Extract<Fx, { kind: 'wave' }>) {
   const one = useRef<THREE.Mesh>(null);
   const two = useRef<THREE.Mesh>(null);
   const dust = useRef<THREE.InstancedMesh>(null);
-  const m = useOwn(() => ({ blade: bladeMaterial(style.color, style.light), one: paint(style.light, 0.95), two: paint(style.color, 0.7), dust: paint('#f3e6cd', 0.75) }));
+  const m = useOwn(() => ({ blade: bladeMaterial(style.color, style.light), one: paint(style.light, 0.95), two: paint(style.color, 0.7), dust: puffPaint('#f3e6cd', 0.75) }));
   useFrame(() => {
     const t = clock.t - born;
     const p = t / LIFE.wave;
@@ -261,7 +268,7 @@ function Wave({ born, at, yaw, power, style }: Extract<Fx, { kind: 'wave' }>) {
       const far = 0.6 + ease(p) * (1.7 + (i % 4) * 0.35 + power);
       pose.position.set(Math.sin(a) * far, 0.16 + p * (0.3 + (i % 3) * 0.2), Math.cos(a) * far);
       pose.rotation.set(i, i * 2, 0);
-      pose.scale.setScalar((0.2 + (i % 5) * 0.05) * (0.5 + p) * (1 - p * 0.6) * (0.8 + power * 0.6));
+      pose.scale.setScalar((0.34 + (i % 5) * 0.09) * (0.5 + p) * (1 - p * 0.6) * (0.8 + power * 0.6));
       pose.updateMatrix();
       dust.current.setMatrixAt(i, pose.matrix);
     }
@@ -279,7 +286,7 @@ function Wave({ born, at, yaw, power, style }: Extract<Fx, { kind: 'wave' }>) {
 
 function Parry({ born, at }: Extract<Fx, { kind: 'parry' }>) {
   const g = useRef<THREE.Group>(null);
-  const m = useOwn(() => ({ star: paint('#fffef2'), ring: paint('#ffd25e', 0.95), wide: paint('#8ff0ff', 0.8), glow: paint('#ffe7a0', 0.9, glowTexture()) }));
+  const m = useOwn(() => ({ star: paint('#fffef2'), ring: paint('#ffd25e', 0.95), wide: paint('#8ff0ff', 0.8), glow: haloPaint('#ffe7a0', 0.9) }));
   useFrame(({ camera }) => {
     const t = clock.t - born, p = t / LIFE.parry;
     if (!g.current) return;
@@ -313,7 +320,7 @@ function Warm() {
   const seen = useRef(0);
   const m = useOwn(() => ({
     plain: paint('#ffffff', 0), map: paint('#ffffff', 0, glowTexture()), blade: bladeMaterial('#ffffff', '#ffffff'), pillar: pillarMaterial('#ffffff', '#ffffff'),
-    ghost: ghostMaterial('#ffffff', '#ffffff'), wind: windMaterial('#ffffff', '#ffffff'),
+    halo: haloPaint('#ffffff', 0), puff: puffPaint('#ffffff', 0), ghost: ghostMaterial('#ffffff', '#ffffff'), wind: windMaterial('#ffffff', '#ffffff'),
   }));
   const [skin] = useState(() => {
     const bone = new THREE.Bone();
@@ -337,8 +344,8 @@ function Warm() {
   });
   return (
     <group ref={g} scale={0.0001} position-y={-3}>
-      {[m.plain, m.map, m.blade, m.pillar, m.wind].map((x, i) => <mesh key={i} geometry={square} material={x} frustumCulled={false} raycast={() => null} />)}
-      {[m.plain, m.map].map((x, i) => <instancedMesh key={i} args={[square, x, 1]} frustumCulled={false} raycast={() => null} />)}
+      {[m.plain, m.map, m.halo, m.blade, m.pillar, m.wind].map((x, i) => <mesh key={i} geometry={square} material={x} frustumCulled={false} raycast={() => null} />)}
+      {[m.plain, m.map, m.puff].map((x, i) => <instancedMesh key={i} args={[square, x, 1]} frustumCulled={false} raycast={() => null} />)}
       <primitive object={skin} dispose={null} />
     </group>
   );
@@ -419,7 +426,7 @@ export function Around({ handle, style, full: charged }: { handle: string; style
   const halo = useRef<THREE.Mesh>(null);
   const flash = useRef(0);
   const up = useRef(0);
-  const m = useOwn(() => ({ shield: shellMaterial(), ring: paint(style.color, 0.9), light: paint(style.light, 0.95), glow: paint(style.color, 0.6, glowTexture()) }));
+  const m = useOwn(() => ({ shield: shellMaterial(), ring: paint(style.color, 0.9), light: paint(style.light, 0.95), glow: haloPaint(style.color, 0.6) }));
   useEffect(() => onFight(({ who, e }) => {
     if (e.k === 'hit' && e.how === 'block' && who[e.who]?.handle === handle) flash.current = 1;
   }), [handle]);

@@ -8,10 +8,9 @@ import { PaperSpirit } from './ClassFx';
 import { inAnySmoke } from './skills';
 import { change, forget } from './changed';
 import { crackTexture } from './SpecialFx';
-import { TAU, dot, ease, flatRing, paint, shard, square, thinRing, useOwn, type Vec } from './fightShapes';
+import { NOISE, TAU, beam, bolt, dot, ease, flatRing, haloPaint, paint, pillarMaterial, puffPaint, rock, shard, square, thinRing, useOwn, type Vec } from './fightShapes';
 import { auraVoice, energySound, type AuraVoice } from '../auraSfx';
 import { aside, hearing } from './walkers';
-import { glowTexture } from './voxel';
 
 /** The energy of a duel: the flame of a lit aura, the ball that grows between the hands, the shots in the air. */
 
@@ -28,10 +27,6 @@ const loud = (handle: string) => {
   const s = seats.get(handle);
   return handle === steered() ? 1 : s ? hearing(s.x, s.z) * 0.7 : 0;
 };
-
-const NOISE = `
-  float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1)))*45758.5453); }
-  float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1.,0.)),f.x), mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x), f.y); }`;
 
 /** A flame drawn on a sheet that turns to the camera: sharp tongues that climb, a light rim, almost empty in the middle. */
 const flameMaterial = (color: string, light: string, front: number) =>
@@ -96,12 +91,11 @@ const tailMaterial = (color: string, light: string) =>
 const ball = new THREE.SphereGeometry(1, 20, 14);
 /** One tile long, from the ball (uv.y 0) backwards. */
 const tail = new THREE.LatheGeometry(Array.from({ length: 9 }, (_, i) => new THREE.Vector2(Math.max(0.001, 0.92 * (1 - (i / 8) ** 1.4)), i / 8)), 14).rotateX(-Math.PI / 2);
-const rod = new THREE.BoxGeometry(0.035, 1, 0.035);
 
 /** Small lightning: jagged lines that jump somewhere else many times a second. */
 const JAGS = 6;
 function lightning(mesh: THREE.InstancedMesh, arcs: number, r: number, low: number, high: number, seed: number, thick = 1) {
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1);
   for (let i = 0; i < arcs; i++) {
     const turn = rnd(i, seed) * TAU, y = lerp(low, high, rnd(i, seed + 3)), bow = 1.1 + rnd(i, seed + 5);
     const at = (j: number, to: THREE.Vector3) => {
@@ -111,9 +105,9 @@ function lightning(mesh: THREE.InstancedMesh, arcs: number, r: number, low: numb
     for (let j = 0; j < JAGS; j++) {
       at(j, a);
       at(j + 1, b);
-      pose.position.copy(a).add(b).multiplyScalar(0.5);
+      pose.position.copy(a);
       b.sub(a);
-      pose.scale.set(thick, b.length(), thick);
+      pose.scale.set(thick * 0.13, thick * 0.13, b.length() * 1.05);
       pose.quaternion.setFromUnitVectors(up, b.normalize());
       pose.updateMatrix();
       mesh.setMatrixAt(i * JAGS + j, pose.matrix);
@@ -125,7 +119,7 @@ function lightning(mesh: THREE.InstancedMesh, arcs: number, r: number, low: numb
 // ---------------------------------------------------------------------------
 // The lit aura
 
-const RISING = 30, STONES = 12, ARCS = 3;
+const CLOUDS = 14, RISING = 30, STONES = 12, ARCS = 3;
 const HIGH = 3.7, WIDE = 3.3;
 /** One for each fighter, asleep until it lights up. */
 export function Aura({ handle, style, calm }: { handle: string; style: Special; calm: boolean }) {
@@ -141,10 +135,10 @@ export function Aura({ handle, style, calm }: { handle: string; style: Special; 
   const cracks = useRef<THREE.Group>(null);
   const s = useRef({ k: 0, since: 0, on: false, full: false, voice: null as AuraVoice | null });
   const m = useOwn(() => ({
-    back: flameMaterial(style.color, style.light, 0), face: flameMaterial(style.color, style.light, 1), halo: paint(style.color, 0, glowTexture()),
-    ring: paint(style.light, 0), wide: paint(style.color, 0), bits: paint(style.light), stones: paint('#a98f6d'), bolts: paint(style.light),
-    orb: orbMaterial(style.color, style.light), glow: paint(style.color, 0.9, glowTexture()), pull: paint(style.light, 0.8),
-    crack: paint('#241a16', 0, crackTexture()), heat: paint(style.color, 0, crackTexture()), burst: paint(style.light, 0),
+    back: flameMaterial(style.color, style.light, 0), face: flameMaterial(style.color, style.light, 1), halo: haloPaint(style.color, 0),
+    ring: paint(style.light, 0), wide: paint(style.color, 0), bits: paint(style.light), stones: new THREE.MeshLambertMaterial({ color: '#a98f6d', flatShading: true }), bolts: paint(style.light),
+    orb: orbMaterial(style.color, style.light), glow: haloPaint(style.color, 0.9), pull: paint(style.light, 0.8),
+    crack: paint('#241a16', 0, crackTexture()), heat: paint(style.color, 0, crackTexture()), burst: paint(style.light, 0), rise: pillarMaterial(style.color, style.light), dust: puffPaint('#efe0c4', 0),
   }));
   useEffect(() => () => {
     s.current.voice?.stop();
@@ -180,13 +174,32 @@ export function Aura({ handle, style, calm }: { handle: string; style: Special; 
       const open = ease(old / 0.18) * Math.max(0, 1 - Math.max(0, old - 7) / 1.4);
       g.visible = old < 8.4 && open > 0.01;
       if (g.visible) {
-        const [dark, hot, ring] = g.children as THREE.Mesh[];
+        const [dark, hot, ring, rise, dust] = g.children as THREE.Mesh[];
         dark!.scale.setScalar(4.2 * open);
         hot!.scale.setScalar(4.0 * open);
         ring!.scale.setScalar(0.4 + ease(old / 0.55) * 4);
         m.crack.opacity = 0.75 * open;
         m.heat.opacity = open * (c.k * (0.55 + 0.25 * Math.sin(clock.t * 9)));
         m.burst.opacity = Math.max(0, 0.95 - old / 0.55);
+        // The instant of the change: a column of light goes up and dust runs away along the ground.
+        const p = old / 0.9;
+        rise!.visible = dust!.visible = p < 1;
+        if (p < 1) {
+          const wide = 1.05 * ease(old / 0.1) * (1 - ease((old - 0.22) / 0.6)) + 0.001;
+          rise!.scale.set(wide, 6.5 * ease(old / 0.16) + 0.001, wide);
+          m.rise.uniforms.t!.value = old;
+          m.rise.uniforms.a!.value = 0.55 * (1 - ease((old - 0.2) / 0.5));
+          m.dust.opacity = 0.7 * (1 - p);
+          for (let i = 0; i < CLOUDS; i++) {
+            const a = (i / CLOUDS) * TAU + rnd(i) * 0.4, far = 0.5 + ease(p) * (1.5 + rnd(i, 1) * 0.9);
+            pose.position.set(Math.cos(a) * far, 0.12 + p * 0.35 * rnd(i, 2), Math.sin(a) * far);
+            pose.rotation.set(0, a, 0);
+            pose.scale.setScalar((0.35 + rnd(i, 3) * 0.4) * (0.4 + p));
+            pose.updateMatrix();
+            (dust as THREE.InstancedMesh).setMatrixAt(i, pose.matrix);
+          }
+          (dust as THREE.InstancedMesh).instanceMatrix.needsUpdate = true;
+        }
       }
     }
     if (lit && ki >= 1 && !me.full) {
@@ -279,9 +292,9 @@ export function Aura({ handle, style, calm }: { handle: string; style: Special; 
         }
         const p = (t * (1.1 + rnd(i) * 1.3) + rnd(i, 1)) % 1, a = rnd(i, 2) * TAU + t * 0.6, r = 0.6 + rnd(i, 3) * 0.6 * (1 - p * 0.5);
         pose.position.set(Math.cos(a) * r, 0.05 + p * (2 + rnd(i, 4) * 1.7), Math.sin(a) * r);
-        pose.rotation.set(0, a, 0);
+        pose.rotation.set(Math.PI / 2, 0, a);
         // Long and thin while they run.
-        pose.scale.set(0.34, 1.3 + rnd(i, 5) * 2.2, 0.34).multiplyScalar(k * Math.sin(Math.PI * Math.min(1, p * 1.05)) * (0.7 + ki * 0.5));
+        pose.scale.set(0.5, 0.5, 1.3 + rnd(i, 5) * 2.2).multiplyScalar(k * Math.sin(Math.PI * Math.min(1, p * 1.05)) * (0.7 + ki * 0.5));
         pose.updateMatrix();
         bits.current.setMatrixAt(i, pose.matrix);
       }
@@ -294,7 +307,7 @@ export function Aura({ handle, style, calm }: { handle: string; style: Special; 
         const lift = Math.max(0, Math.min(1, age * 1.3 - rnd(i, 2) * 0.7)) * k;
         pose.position.set(Math.cos(a) * r, 0.05 + lift * (0.35 + rnd(i, 3) * 1.1) + Math.sin(t * 5 + i) * 0.05 * lift, Math.sin(a) * r);
         pose.rotation.set(t * 2 + i, t * 1.4, i);
-        pose.scale.setScalar((0.6 + rnd(i, 4) * 0.8) * Math.min(1, lift * 5));
+        pose.scale.setScalar((0.1 + rnd(i, 4) * 0.13) * Math.min(1, lift * 5));
         pose.updateMatrix();
         stones.current.setMatrixAt(i, pose.matrix);
       }
@@ -307,6 +320,8 @@ export function Aura({ handle, style, calm }: { handle: string; style: Special; 
       <mesh geometry={square} material={m.crack} rotation-x={-Math.PI / 2} raycast={none} />
       <mesh geometry={square} material={m.heat} rotation-x={-Math.PI / 2} position-y={0.012} raycast={none} />
       <mesh geometry={flatRing} material={m.burst} position-y={0.03} raycast={none} />
+      <mesh geometry={beam} material={m.rise} raycast={none} />
+      <instancedMesh args={[dot, m.dust, CLOUDS]} frustumCulled={false} raycast={none} />
     </group>
     <group ref={root}>
       <mesh ref={halo} geometry={square} material={m.halo} visible={false} renderOrder={1} raycast={none} />
@@ -318,8 +333,8 @@ export function Aura({ handle, style, calm }: { handle: string; style: Special; 
         <mesh geometry={flatRing} material={m.wide} raycast={none} />
       </group>
       <instancedMesh ref={bits} args={[shard, m.bits, RISING]} frustumCulled={false} visible={false} raycast={none} />
-      <instancedMesh ref={stones} args={[shard, m.stones, STONES]} frustumCulled={false} visible={false} raycast={none} />
-      <instancedMesh ref={bolts} args={[rod, m.bolts, ARCS * JAGS]} frustumCulled={false} visible={false} renderOrder={10} raycast={none} />
+      <instancedMesh ref={stones} args={[rock, m.stones, STONES]} frustumCulled={false} visible={false} raycast={none} />
+      <instancedMesh ref={bolts} args={[bolt, m.bolts, ARCS * JAGS]} frustumCulled={false} visible={false} renderOrder={10} raycast={none} />
       <group ref={orb} visible={false}>
         <mesh geometry={ball} material={m.orb} renderOrder={11} raycast={none} />
         <mesh geometry={square} material={m.glow} renderOrder={10} raycast={none} />
@@ -429,7 +444,7 @@ function Flying({ shot, calm }: { shot: InAir; calm: boolean }) {
   const ring = useRef<THREE.Mesh>(null);
   const at = useRef({ x: shot.x, z: shot.z, dx: shot.dx, dz: shot.dz, y: big ? 0.98 : 1.02 });
   const m = useOwn(() => ({
-    orb: orbMaterial(shot.style.color, shot.style.light), tail: tailMaterial(shot.style.color, shot.style.light), glow: paint(shot.style.color, 0.85, glowTexture()),
+    orb: orbMaterial(shot.style.color, shot.style.light), tail: tailMaterial(shot.style.color, shot.style.light), glow: haloPaint(shot.style.color, 0.85),
     spray: paint(shot.style.light), bolts: paint('#ffffff', 0.9), wake: paint(shot.style.light, 0.5), ring: paint(shot.style.light, 0.9),
   }));
   useFrame(({ camera }, dt) => {
@@ -468,8 +483,8 @@ function Flying({ shot, calm }: { shot: InAir; calm: boolean }) {
         const p = (t * (2.2 + rnd(i)) + rnd(i, 1)) % 1, a = rnd(i, 2) * TAU, far = r * (0.7 + p * 1.3);
         const behind = p * Math.min(t * shot.speed, big ? 3.6 : 2.4);
         pose.position.set(-s.dx * behind + Math.cos(a) * far * s.dz, Math.sin(a) * far, -s.dz * behind - Math.cos(a) * far * s.dx);
-        pose.rotation.set(a, p * 6, 0);
-        pose.scale.setScalar((big ? 1.15 : 0.6) * (1 - p));
+        pose.rotation.set((rnd(i, 4) - 0.5) * 0.5, Math.atan2(s.dx, s.dz), 0);
+        pose.scale.set(1, 1, 2.2).multiplyScalar((big ? 1.15 : 0.6) * (1 - p));
         pose.updateMatrix();
         spray.current.setMatrixAt(i, pose.matrix);
       }
@@ -485,7 +500,7 @@ function Flying({ shot, calm }: { shot: InAir; calm: boolean }) {
       <mesh ref={glow} geometry={square} material={m.glow} renderOrder={10} raycast={none} />
       <mesh ref={ring} geometry={thinRing} material={m.ring} raycast={none} />
       {big && <mesh ref={wake} geometry={flatRing} material={m.wake} position-y={-0.9} raycast={none} />}
-      {big && !calm && <instancedMesh ref={bolts} args={[rod, m.bolts, 3 * JAGS]} frustumCulled={false} renderOrder={13} raycast={none} />}
+      {big && !calm && <instancedMesh ref={bolts} args={[bolt, m.bolts, 3 * JAGS]} frustumCulled={false} renderOrder={13} raycast={none} />}
       {!calm && <instancedMesh ref={spray} args={[shard, m.spray, SPRAY]} frustumCulled={false} raycast={none} />}
     </group>
   );
@@ -499,7 +514,7 @@ export const BOOM = 0.85;
 export function Boom({ born, at, size, style }: { born: number; at: Vec; size: number; style: Special }) {
   const g = useRef<THREE.Group>(null);
   const smoke = useRef<THREE.InstancedMesh>(null);
-  const m = useOwn(() => ({ in: orbMaterial(style.color, style.light), out: orbMaterial(style.color, style.color), ring: paint(style.light, 0.9), glow: paint(style.color, 0.9, glowTexture()), smoke: paint('#f6ead6', 0.8) }));
+  const m = useOwn(() => ({ in: orbMaterial(style.color, style.light), out: orbMaterial(style.color, style.color), ring: paint(style.light, 0.9), glow: haloPaint(style.color, 0.9), smoke: puffPaint('#f6ead6', 0.8) }));
   const turns = useMemo(() => Array.from({ length: 14 }, (_, i) => [rnd(i, born) * TAU, rnd(i, born + 1)] as const), [born]);
   useFrame(({ camera }) => {
     const t = clock.t - born, p = t / BOOM;
@@ -521,7 +536,7 @@ export function Boom({ born, at, size, style }: { born: number; at: Vec; size: n
       const far = size * (0.3 + ease(p) * (1 + u * 1.1));
       pose.position.set(Math.cos(w) * far, (u - 0.35) * size + p * 0.9, Math.sin(w) * far);
       pose.rotation.set(w, u * 6, 0);
-      pose.scale.setScalar(size * (0.34 + u * 0.3) * (0.4 + ease(p * 2) * 0.7) * (1 - p * 0.65));
+      pose.scale.setScalar(size * (0.55 + u * 0.5) * (0.4 + ease(p * 2) * 0.7) * (1 - p * 0.65));
       pose.updateMatrix();
       smoke.current?.setMatrixAt(i, pose.matrix);
     });
