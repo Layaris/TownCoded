@@ -15,8 +15,10 @@ const vertexShader = `
 `;
 const fragmentShader = `
   uniform vec3 zenith, high, horizon, low, glow, moonAt, sunAt;
-  uniform float lean, moon, glowPower, cover, drift, dark, dusk; uniform sampler2D grain;
+  uniform float lean, moon, glowPower, cover, drift, dark, dusk, north; uniform sampler2D grain;
+  uniform vec3 bolt, shotAt, shotFrom; uniform float shot;
   varying vec3 direction;
+  float jag(float y) { return texture2D(grain, vec2(y * .55, bolt.y)).r * .42 + texture2D(grain, vec2(y * 1.15, bolt.y + .3)).g * .085 + texture2D(grain, vec2(y * 5.1, bolt.y + .6)).b * .025; }
   void main() {
     vec3 d = normalize(direction);
     // Looking down on the island the whole view is under the horizon: the sky leans with the eye.
@@ -31,13 +33,24 @@ const fragmentShader = `
       float veil = cover * smoothstep(-.02, .22, up);
       color *= 1. + veil * mix(-.34, .46, smoothstep(.34, .64, heavy));
     }
+    if (bolt.z > .01) {
+      // A bolt comes down crooked, with a branch that leaves it halfway, and the clouds around it light up.
+      float side = atan(d.x, d.z) - bolt.x; side -= 6.28318 * floor(side / 6.28318 + .5);
+      side *= max(.2, cos(clamp(up, 0., 1.5)));
+      float way = jag(up) - .24, off = abs(side - way);
+      float fork = abs(side - way - (.62 - up) * .55 * (bolt.y > .5 ? 1. : -1.) - (texture2D(grain, vec2(up * 2.3, bolt.y + .8)).g - .5) * .10);
+      float tall = smoothstep(-.06, .02, up) * (1. - smoothstep(.75, 1.05, up));
+      float branch = smoothstep(.24, .30, up) * (1. - smoothstep(.60, .62, up));
+      float thread = exp(-off * 420.) * 1.6 + exp(-off * 60.) * .34 + (exp(-fork * 620.) + exp(-fork * 90.) * .18) * branch * .8;
+      color += bolt.z * (tall * thread * vec3(.86, .90, 1.) + vec3(.30, .34, .48) * exp(-off * 3.2) * smoothstep(-.1, .5, up) * .75);
+    }
     float near = max(0., dot(d, sunAt));
     color += glow * glowPower * (.34 * pow(near, 5.) + .5 * pow(near, 40.));
     // The light of a low sun runs along the edge of the sky, and its disc is seen.
     color += glow * dusk * .20 * exp(-abs(up - .06) * 5.) * near * near;
     float sun = distance(d, sunAt);
     color += dusk * glow * .34 * exp(-sun * 8.);
-    color = mix(color, mix(vec3(1., .74, .40), vec3(1., .93, .70), smoothstep(.045, .0, sun)), min(1., dusk * 2.4) * (1. - smoothstep(.037, .041, sun)));
+    color = mix(color, max(color, mix(vec3(1., .74, .40), vec3(1., .93, .70), smoothstep(.045, .0, sun))), min(1., dusk * 2.4) * (1. - smoothstep(.037, .041, sun)));
     float clear = 1. - min(1., cover * 2.2);
     if (clear * (1. - dark) > .01) {
       // Veils of ice very high up, combed by the wind: long along one way, torn across it.
@@ -47,6 +60,20 @@ const fragmentShader = `
       float patches = smoothstep(.44, .74, texture2D(grain, q * .27 + vec2(drift * .5, .7)).r * .7 + texture2D(grain, q * .9 + drift).r * .3);
       float ice = patches * (.30 + .9 * smoothstep(.34, .72, hair)) * smoothstep(.16, .58, up) * clear * (1. - dark);
       color = mix(color, mix(vec3(1.), glow, .30 + .45 * dusk) * mix(1., .96, dusk), ice * .40);
+    }
+    if (clear > .01 && up > -.03 && up < .36) {
+      // Far away, great clouds of fair weather stand on the edge of the sky: flat at the foot, heads lit by the sun.
+      vec2 round = normalize(d.xz + 1e-4);
+      float mass = texture2D(grain, round * .40 + vec2(.31 + drift * .25, .62)).r, heads = texture2D(grain, round * .92 + vec2(drift * .4, .17)).r;
+      // Higher up is further from the middle of the picture: the curls are as tall as they are wide.
+      vec2 puff = round * (1. + up);
+      float curls = texture2D(grain, puff * 1.15 + drift * .3).g * .50 + texture2D(grain, puff * 2.3 + .4).g * .32 + texture2D(grain, puff * 4.4).g * .18;
+      float under = texture2D(grain, puff * 1.15 + drift * .3 - round * .035).g * .60 + texture2D(grain, puff * 2.3 + .4 - round * .035).g * .40;
+      float top = .25 * smoothstep(.40, .72, mass) + .16 * (heads - .5);
+      float body = smoothstep(-.004, .030, top - up + (curls - .5) * .16) * smoothstep(-.012, .045, up + (curls - .5) * .03) * smoothstep(.02, .07, top);
+      float lit = smoothstep(.10, 1., up / max(.05, top) * .55 + (curls - under) * 2. + .28 + .3 * near);
+      vec3 pale = mix(mix(vec3(1.), glow, .22 + .5 * dusk), high * 2.1, dark), deep = mix(mix(mix(high, horizon, .7 - .45 * dusk), vec3(1.), .10 * (1. - dusk)), high * 1.15, dark);
+      color = mix(color, mix(deep, pale, lit), body * clear * mix(.80, .42, dark) * smoothstep(-.01, .10, up));
     }
     if (clear * dark > .01) {
       // The river of heaven: a pale band across the night, with dark clouds of dust in the middle.
@@ -64,6 +91,23 @@ const fragmentShader = `
       vec3 spot = fract(cell) - .5 - (vec3(fract(luck * 71.), fract(luck * 353.), fract(luck * 911.)) - .5) * .5;
       float grainy = step(1. - .022 - .16 * river, luck) * smoothstep(.20, .04, length(spot));
       color += dark * clear * grainy * mix(vec3(.62, .72, 1.), vec3(1., .88, .74), fract(luck * 517.)) * (.25 + .55 * fract(luck * 131.));
+    }
+    if (north > .01) {
+      // Northern lights of winter: two curtains, sharp at the foot and combed upwards. Around a circle, so there is no seam.
+      vec2 round = normalize(d.xz + 1e-4);
+      for (float k = 0.; k < 2.; k++) {
+        float fold = texture2D(grain, round * (.17 + k * .06) + vec2(drift * 1.1, k * .37)).r;
+        float foot = .20 + k * .17 + (fold - .5) * .75 + (texture2D(grain, round * (.41 + k * .1) + vec2(k * .7, drift * 1.6)).g - .5) * .20, over = up - foot;
+        float rays = texture2D(grain, round * (.62 + k * .2) + vec2(fold * .5 + drift * 3., k * .6)).g * .6 + texture2D(grain, round * 1.9 + fold * .8).b * .4;
+        float lit = smoothstep(-.015, .05, over) * exp(-max(0., over) * (5.2 - 2.4 * rays)) * smoothstep(.30, .68, rays) * smoothstep(.40, .60, texture2D(grain, round * .11 + vec2(k * .43 + .1, drift * .8)).r + .06);
+        color += north * lit * mix(vec3(.10, .62, .42), vec3(.34, .22, .66), smoothstep(.04, .42, over)) * (.52 - .16 * k);
+      }
+    }
+    if (shot > .01) {
+      // A falling star: a head and the thread it leaves.
+      vec3 run = shotAt - shotFrom; float along = clamp(dot(d - shotFrom, run) / dot(run, run), 0., 1.);
+      float off = distance(d, shotFrom + run * along);
+      color += shot * vec3(.80, .88, 1.) * (exp(-off * 900.) * along * along + exp(-distance(d, shotAt) * 300.) * .9);
     }
     if (moon > .01) {
       float away = distance(d, moonAt);
@@ -83,15 +127,25 @@ const fragmentShader = `
 
 const COLORS = ['zenith', 'high', 'horizon', 'low'] as const;
 const looking = new THREE.Vector3();
+/** The bolt of the storm: where it is, which one, how bright. `Atmosphere` strikes, the sky draws it. */
+export const skyBolt = new THREE.Vector3();
+/** Strikes in front of who is looking, a little to one side. */
+export function strike(camera: THREE.Camera) {
+  camera.getWorldDirection(looking);
+  skyBolt.set(Math.atan2(looking.x, looking.z) + (Math.random() - .5) * .9, Math.random(), 1);
+}
+const NEXT_STAR = 11;
 
 /** The whole sky in one mesh: gradient, glow of the sun, moon. `night`: 0 day, 1 night. */
-export function SkyDome({ light, night, still, moonless = false }: { light: SkyLight; night: number; still: boolean; moonless?: boolean }) {
+export function SkyDome({ light, night, still, moonless = false, winter = false }: { light: SkyLight; night: number; still: boolean; moonless?: boolean; winter?: boolean }) {
+  const star = useRef({ wait: 4, life: 0, turn: 0, up: 0, way: 1 });
   const material = useMemo(() => new THREE.ShaderMaterial({
     vertexShader, fragmentShader, side: THREE.BackSide, depthWrite: false, depthTest: false,
     uniforms: {
       zenith: { value: light.zenith.clone() }, high: { value: light.high.clone() }, horizon: { value: light.horizon.clone() }, low: { value: light.low.clone() },
       glow: { value: light.key.clone() }, glowPower: { value: 0 }, sunAt: { value: new THREE.Vector3(0, 1, 0) },
       moonAt: { value: new THREE.Vector3(0, 1, 0) }, moon: { value: 0 }, cover: { value: light.cover }, drift: { value: 0 }, dark: { value: night }, dusk: { value: 0 }, grain: { value: noiseTexture() }, lean: { value: 0 },
+      north: { value: 0 }, bolt: { value: skyBolt }, shot: { value: 0 }, shotAt: { value: new THREE.Vector3(0, 1, 0) }, shotFrom: { value: new THREE.Vector3(0, 1, .1) },
     },
     // The first frame starts from the right colours; later ones are blended below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -111,6 +165,21 @@ export function SkyDome({ light, night, still, moonless = false }: { light: SkyL
     u.dark!.value = moonless ? 0 : THREE.MathUtils.smoothstep(night, .55, .95);
     u.dusk!.value = low * (1 - night) * (1 - light.cover);
     u.glowPower!.value = (1 - night) * (1 - light.cover) * (.22 + .5 * low);
+    const starry = u.dark!.value * (1 - Math.min(1, light.cover * 2.2));
+    u.north!.value = winter ? starry : 0;
+    const s = star.current;
+    if (still || starry < .5) u.shot!.value = 0;
+    else if (s.life > 0) {
+      s.life -= Math.min(dt, .1) / .95;
+      const gone = 1 - Math.max(0, s.life);
+      fall(u.shotAt!.value as THREE.Vector3, s, gone, down);
+      fall(u.shotFrom!.value as THREE.Vector3, s, Math.max(-.02, gone - .42 * Math.sin(Math.PI * Math.min(1, gone + .12))), down);
+      u.shot!.value = Math.max(0, Math.sin(Math.PI * gone)) * .9;
+    } else {
+      u.shot!.value = 0;
+      s.wait -= dt;
+      if (s.wait <= 0) Object.assign(s, { wait: NEXT_STAR * (.6 + Math.random()), life: 1, turn: Math.atan2(looking.x, looking.z) + (Math.random() - .5) * .8, up: .42 + Math.random() * .3, way: Math.random() < .5 ? -1 : 1 });
+    }
     // From above, sun and moon come down with the view so they still show over the island.
     place(u.sunAt!.value as THREE.Vector3, Math.atan2(light.keyAt.x, light.keyAt.z), Math.asin(light.keyAt.y / light.keyAt.length()), down, camera);
     place(u.moonAt!.value as THREE.Vector3, MOON_TURN, .42, down, camera);
@@ -119,6 +188,12 @@ export function SkyDome({ light, night, still, moonless = false }: { light: SkyL
   return <mesh name="Cielo" renderOrder={-100} frustumCulled={false} raycast={() => {}} material={material}>
     <sphereGeometry args={[1, 32, 20]} />
   </mesh>;
+}
+
+/** Where a falling star is, `k` from 0 to 1 of its way. */
+function fall(out: THREE.Vector3, s: { turn: number; up: number; way: number }, k: number, down: number) {
+  const turn = s.turn + s.way * (k - .5) * .42, up = s.up - k * .20 - down * .92;
+  out.set(Math.sin(turn) * Math.cos(up), Math.sin(up), Math.cos(turn) * Math.cos(up));
 }
 
 /** Behind the island and a little to the right, as the island is first seen. */

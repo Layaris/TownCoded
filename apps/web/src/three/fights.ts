@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { dropTail, throwTail } from './duelMotion';
 import { HEROES, RULES, coverAfter, heavy, other, runsUp, specialMs, type Blow, type FightEvent, type FightMessage, type FightMove, type FightStyle, type FightView, type FighterInfo, type Side, type SkillId } from '@towncoded/shared';
-import { asked, canCast, clearZones, forgive, hearSkill } from './skills';
+import { asked, canCast, clearZones, lacks, forgive, hearSkill } from './skills';
 
 /**
  * The duels seen from this page. The server decides what lands; here we keep what it said, show the moves of our own
@@ -154,6 +154,22 @@ export let hands = idle();
 const EARLY_MS = 320;
 /** The key of the aura is held down: it lights up again by itself after a blow. */
 export const power = { held: false };
+/** Keys held down: what they ask for begins as soon as the hands are free, also after a blow. */
+export const kept = { charge: false, guard: false, gather: false };
+/** Presses refused because there is not enough energy: the bar says so. */
+const refusals = new Set<() => void>();
+export const onRefused = (f: () => void) => (refusals.add(f), () => void refusals.delete(f));
+let refusedAt = 0;
+function refused(): false {
+  hands.next = null;
+  if (performance.now() - refusedAt > 400) {
+    refusedAt = performance.now();
+    refusals.forEach((f) => f());
+  }
+  return false;
+}
+/** The server would not believe a slide now. */
+export const reeling = () => performance.now() < hands.stunned;
 const open = () => (hands.guard = hands.charge = hands.lit = hands.gather = 0);
 
 /** The player pressed something. Shown at once when the rules allow it, kept for a moment when it is a little early. */
@@ -234,7 +250,7 @@ export function press(move: FightMove): boolean {
   if (move === 'skill' || move === 'art') {
     const which = move === 'art' ? 1 : 0, ki = live.ki[live.me] ?? 0;
     const id = (mine || live.pit) && canCast(which, ki, farFrom(live));
-    if (!id) return false;
+    if (!id) return (mine || live.pit) && lacks(which, ki) ? refused() : false;
     open();
     asked(which, id);
     h.busy = h.cover = now + F.skills[id].busy;
@@ -258,13 +274,13 @@ export function press(move: FightMove): boolean {
   }
   if (move === 'blast' || move === 'bolt') {
     if (move === 'blast' && (!h.gather || now - h.gather < F.blast.holdMs)) return press('bolt');
-    if (ki < F[move].ki) return false;
+    if (ki < F[move].ki) return refused();
     open();
     occupy(move);
     live.ki[live.me] = ki - F[move].ki;
     return say();
   }
-  if (ki < F.ki) return false;
+  if (ki < F.ki) return refused();
   open();
   occupy('special');
   live.ki[live.me] = 0;
@@ -282,6 +298,13 @@ function farFrom(live: Bout): number {
 export function pump(standing = true) {
   forgive();
   if (power.held && standing && !hands.lit && !hands.next && !hands.guard && !hands.charge && !hands.gather) press('aura');
+  if (!hands.next && !hands.guard && performance.now() >= hands.stunned) {
+    if (kept.guard) press('guard');
+    else if (!hands.charge && !hands.gather && !hands.lit && performance.now() >= hands.busy) {
+      if (kept.charge) press('charge');
+      else if (kept.gather) press('gather');
+    }
+  }
   const n = hands.next;
   if (!n) return;
   if (performance.now() > n.until) hands.next = null;
@@ -336,7 +359,7 @@ export function tell(live: Bout, e: FightEvent) {
       if (e.stun) act(e.who, 'hurt', e.stun / 1000);
       if (e.stun && mine) Object.assign(hands, idle(), { stunned: now + e.stun });
       // A blow of ours that landed: the next move follows at once.
-      if (live.me === e.by && !e.shot && e.blow !== 'special') hands.busy = Math.min(hands.busy, now + RULES.fight.flowMs);
+      if (live.me === e.by && !e.shot && !e.breath && e.blow !== 'special') hands.busy = Math.min(hands.busy, now + RULES.fight.flowMs);
       const [power, ms] = JOLT[e.blow];
       if (stop || mine || live.me === e.by) jolt(power, stop * ms, e.push);
       if (!mine && (e.push[0] || e.push[1])) throwTail(live.who[e.who]!.handle, e.push, e.stun);
@@ -376,6 +399,8 @@ export function tell(live: Bout, e: FightEvent) {
 /** A blow said by the server. Our own moves were already shown when the key was pressed; only a guard lowered by the server is news. */
 export function hearBlow(live: Bout, e: FightEvent) {
   const own = e.k === 'move' && e.who === live.me;
+  // Tired arms: the key has to be pressed again.
+  if (own && e.m === 'drop') kept.guard = false;
   if (own && e.m === 'drop' && hands.guard) Object.assign(hands, { guard: 0, guardRest: performance.now() + RULES.fight.guard.restMs });
   else if (own) return;
   tell(live, e);

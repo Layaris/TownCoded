@@ -27,7 +27,8 @@ function see(opacity: number, edge: string, glow: number) {
 }
 let clear: THREE.MeshStandardMaterial | undefined, sky: THREE.MeshStandardMaterial | undefined;
 /** The bag of the goldfish and the ball of the spirits: made once, only if somebody holds them. */
-const bagGlass = () => (clear ??= see(0.13, '#5fd0ff', 0.04)), orbGlass = () => (sky ??= see(0.24, '#4fb4ff', 0.22));
+const bagGlass = () => (clear ??= see(0.13, '#5fd0ff', 0.04)), orbGlass = () => (sky ??= see(0.07, '#4fb4ff', 0.10));
+const MILK = new THREE.Color('#8fc8ff');
 const lacquer = (g: THREE.BufferGeometry) => paint(g, '#241a22', 0.22, '#2a2030', 0.2);
 const turned = (points: readonly (readonly [number, number])[], sides = 24) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), sides);
 
@@ -62,8 +63,14 @@ function scroll(): Part[] {
   for (const s of [-1, 1]) {
     parts.push(paint(sheet(8, 12, (u, k) => [s * (W / 2 - 0.012 + (k - 0.5) * 0.030), (u - 0.5) * H, -bend(u) + 0.0045], (_, k) => mix('#2c6e8f', '#e8bd55', Math.abs(k * 2 - 1) > 0.6 ? 1 : 0), true), '#ffffff', 0.5));
     const y = (s * H) / 2, roll = (rr: number, l: number, color: string) => paint(new THREE.CylinderGeometry(rr, rr, l, 22).rotateZ(PI / 2).translate(0, y, 0.004), color, 0.35);
-    parts.push(roll(0.032, W + 0.01, '#f0dcae'), roll(0.017, W + 0.13, '#7a2f22'));
-    for (const q of [-1, 1]) parts.push(gold(turned([[0.0165, -0.03], [0.018, -0.008], [0.027, 0], [0.029, 0.012], [0.020, 0.026], [0, 0.030]], 18).rotateZ(-q * PI / 2).translate(q * (W / 2 + 0.070), y, 0.004)), paint(new THREE.TorusGeometry(0.033, 0.005, 6, 22).rotateY(PI / 2).translate(q * (W / 2 - 0.02), y, 0.004), '#2c6e8f', 0.5));
+    parts.push(roll(0.017, W + 0.13, '#7a2f22'));
+    // The rolled part shows its back: blue brocade with diamonds of gold, closed by two gold rings.
+    parts.push(paint(sheet([0, ...Array.from({ length: 49 }, (_, i) => i / 48), 1], 24, (u, k, row) => { const b = k * TAU, q = row === 0 || row === 50 ? 0.012 : 0.0325; return [(u - 0.5) * (W + 0.01), y + Math.sin(b) * q, 0.004 + Math.cos(b) * q]; }, (u, k) => {
+      const d = Math.abs(((u * 12) % 1) - 0.5) + Math.abs(((k * 6 + (Math.floor(u * 12) % 2) * 0.5) % 1) - 0.5);
+      return mix('#1f5a80', '#efc765', d < 0.16 || Math.abs(d - 0.42) < 0.07 ? 0.92 : 0.06);
+    }, false), '#ffffff', 0.42));
+    for (const q of [-1, 1]) parts.push(gold(new THREE.TorusGeometry(0.0335, 0.0042, 7, 26).rotateY(PI / 2).translate(q * (W / 2 + 0.003), y, 0.004)));
+    for (const q of [-1, 1]) parts.push(gold(turned([[0.0165, -0.03], [0.018, -0.012], [0.0235, -0.006], [0.0275, 0.002], [0.0290, 0.010], [0.0275, 0.018], [0.0225, 0.026], [0.0120, 0.032], [0, 0.034]], 26).rotateZ(-q * PI / 2).translate(q * (W / 2 + 0.070), y, 0.004)), paint(new THREE.TorusGeometry(0.033, 0.005, 6, 22).rotateY(PI / 2).translate(q * (W / 2 - 0.02), y, 0.004), '#2c6e8f', 0.5));
   }
   // Lines of code: indents, words of different colours.
   const words = ['#1597c9', '#e0467f', '#2a9d5c', '#7a54d8', '#e07a1e'];
@@ -77,6 +84,11 @@ function scroll(): Part[] {
       x += w + 0.013;
     });
   });
+  // Flakes of gold leaf in the paper, and the red seal of whoever wrote it.
+  for (let i = 0; i < 16; i++) { const x = (((i * 0.618) % 1) - 0.5) * W * 0.84, q = ((i * 0.377 + 0.1) % 1) * 0.86 + 0.07; parts.push(gold(new THREE.CircleGeometry(0.0022 + 0.0018 * (i % 3), 5).rotateZ(i).translate(x, (q - 0.5) * H, -bend(q) + 0.0052))); }
+  const seal = (g: THREE.BufferGeometry, color: string) => paint(g.translate(0.112, (0.115 - 0.5) * H, -bend(0.115) + 0.0066), color, 0.55, color, 0.15);
+  parts.push(seal(new THREE.PlaneGeometry(0.040, 0.040), '#cf2a2a'));
+  for (const [x, q, w, h] of [[0, 0.011, 0.026, 0.0040], [0, -0.001, 0.018, 0.0038], [0, -0.012, 0.026, 0.0040], [0, 0, 0.0040, 0.026]] as const) parts.push(seal(new THREE.PlaneGeometry(w, h).translate(x, q, 0.0012), '#ffeedd'));
   parts.push(...tassel([-(W / 2 + 0.07), -H / 2 - 0.045, 0.004], 0.11, '#2c6e8f', '#5fb4d8'));
   return moved(parts, [0.05, 0.11, 0.215], [-0.50, 0.18, -0.10], 0.98);
 }
@@ -106,6 +118,11 @@ function woodenSword(): Part[] {
 function spiritOrb(): Worn[] {
   const at: V3 = [0.04, 0.17, 0.25], R = 0.17, parts: Worn[] = [];
   const light = (g: THREE.BufferGeometry, color: string, shine = 0.8): Part => paint(g, color, 0.3, color, shine);
+  // The night at the bottom of the ball: only its far side is seen, deep blue above and violet below, with a milky way.
+  parts.push({ lining: true, ...paint(sheet(20, 36, (u, k) => { const q = u * PI, b = k * TAU, r = R * 0.965; return [at[0] + Math.sin(q) * Math.cos(b) * r, at[1] + Math.cos(q) * r, at[2] + Math.sin(q) * Math.sin(b) * r]; }, (u, k) => {
+    const milk = Math.exp(-((u - 0.5 - 0.20 * Math.sin(k * TAU + 0.8)) ** 2) * 60) * (0.55 + 0.45 * Math.sin(k * 37) * Math.sin(k * 23 + u * 9));
+    return mix('#1a2a78', '#5a2c9c', u).lerp(MILK, Math.max(0, milk) * 0.62);
+  }, false), '#ffffff', 0.7, '#2a3aa0', 0.35) });
   // A soul with two tails that turn around it.
   parts.push(light(ball(at, 0.048, [1, 1, 1], 20), '#f2ffff', 1));
   for (let i = 0; i < 3; i++) {

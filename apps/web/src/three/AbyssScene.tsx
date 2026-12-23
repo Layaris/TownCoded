@@ -13,7 +13,8 @@ import { Dangers, Flames, Gusts, Thread, useCommotion } from './PitDangers';
 import { Foes, preloadFoes } from './PitFoes';
 import { PitPals } from './PitPals';
 import { PitRig, nearest } from './PitRig';
-import { ROOM_FOR, Sparks, boardsMaterial, boardsOf, moodOf, motesOf, nightMaterial, propMaterial, veil, wallMaterial, wallsShape, type Mood } from './pitLook';
+import { ROOM_OF, beamsOf, belowMaterial, belowShape, halosOf, watchersOf, type Keepsake } from './pitAir';
+import { ROOM_FOR, SEALS, Sparks, boardsMaterial, boardsOf, moodOf, motesOf, nightMaterial, propMaterial, veil, wallMaterial, wallsShape, type Mood } from './pitLook';
 import { sculpted } from './sculpted';
 import { useReducedMotion } from './useReducedMotion';
 import type { Steering } from './walkGround';
@@ -102,9 +103,10 @@ function Room({ p, boss, lite, world }: AbyssSceneProps & { boss: AbyssBoss }) {
       <Night mood={mood} />
       <Lights p={p} mood={mood} lite={lite} />
       <Boards p={p} mood={mood} />
+      <Below p={p} mood={mood} lite={lite} />
       <Around p={p} mood={mood} lite={lite} />
       <Motes p={p} mood={mood} lite={lite} />
-      <Foes p={p} agents={copied} lite={lite} />
+      <Foes p={p} agents={copied} lite={lite} rim={mood.lamps[0]![0]} />
       <Dangers p={p} sparks={sparks} calm={calm} />
       <PitPals sparks={sparks} />
       <Thread p={p} />
@@ -174,11 +176,99 @@ function Lights({ p, mood, lite }: { p: Descent; mood: Mood; lite: boolean }) {
   );
 }
 
+const wallSize = (mood: Mood): [number, number] => (mood.walls === 2 ? [14, 11] : [16.5, 16.5]);
+const wallTones = (mood: Mood): [string, string] => (mood.walls === 2 ? ['#ff6a4a', '#5a86ff'] : mood.walls === 3 ? [mood.lamps[0]![0], mood.lamps[0]![0]] : ['#ffb765', '#ffb765']);
+
+/** The mist or the water under the boards, and what the lord of the bottom keeps around its room. */
+function Below({ p, mood, lite }: { p: Descent; mood: Mood; lite: boolean }) {
+  const own = p.plan.kind === 'boss' ? ROOM_OF[p.boss] : null, kind = own?.below ?? 'mist', level = own?.level ?? -3.1;
+  const { shape, material } = useMemo(() => {
+    const [hx, hz] = mood.walls ? wallSize(mood) : [95, 95];
+    return { shape: belowShape(hx, hz, mood.walls > 0, kind === 'sea' ? (lite ? 12 : 24) : 1), material: belowMaterial(kind, mood, hx, mood.walls > 0, p.plan.kind === 'boss' ? 11 : p.plan.kind === 'lanterns' ? 12 : 8, lite) };
+  }, [p.plan, mood, kind, lite]);
+  useEffect(() => () => {
+    shape.dispose();
+    material.dispose();
+  }, [shape, material]);
+  useFrame(({ clock }) => void (material.uniforms.uTime!.value = clock.elapsedTime));
+  return (
+    <>
+      <mesh geometry={shape} material={material} position-y={level} renderOrder={-1} frustumCulled={false} />
+      {own?.things.map((o, i) => <Kept key={`${p.boss}${i}`} thing={o} />)}
+    </>
+  );
+}
+/** Eyes in the dark; every fire that is lit sends some of them away. */
+function Watchers({ p }: { p: Descent }) {
+  const { shape, material } = useMemo(() => watchersOf(26), []);
+  useEffect(() => () => {
+    shape.dispose();
+    material.dispose();
+  }, [shape, material]);
+  const size = useThree((s) => s.size), dpr = useThree((s) => s.viewport.dpr);
+  useFrame(({ clock }, dt) => {
+    const u = material.uniforms;
+    u.uTime!.value = clock.elapsedTime;
+    u.uTall!.value = size.height * dpr;
+    u.uDark!.value += (1 - p.fires.size / (p.plan.fires?.length || 1) - u.uDark!.value) * Math.min(1, dt);
+  });
+  return <points geometry={shape} material={material} frustumCulled={false} renderOrder={5} />;
+}
+/** What joins the pillars up there. Seen from above it opens like they do. */
+function Beams({ posts, square, castShadow }: { posts: Descent['plan']['posts']; square: boolean; castShadow: boolean }) {
+  const shape = useMemo(() => beamsOf(posts, square ? [[0, 1], [1, 3], [3, 2], [2, 0]] : posts.map((_, i) => [i, (i + 1) % posts.length] as const)), [posts, square]);
+  useEffect(() => () => shape.dispose(), [shape]);
+  return <mesh geometry={shape} material={propMaterial()} castShadow={castShadow} receiveShadow dispose={null} />;
+}
+function Kept({ thing }: { thing: Keepsake }) {
+  const mesh = useMemo(() => {
+    const m = new THREE.InstancedMesh(thing.shape(), propMaterial(), thing.at.length);
+    thing.at.forEach(([x, y, z, k, yaw], i) => m.setMatrixAt(i, put(x, y, z, k, yaw)));
+    m.frustumCulled = false;
+    return m;
+  }, [thing]);
+  useEffect(() => () => {
+    mesh.geometry.dispose();
+    mesh.dispose();
+  }, [mesh]);
+  const calm = useReducedMotion(), o = useMemo(() => new THREE.Object3D(), []);
+  useFrame(({ clock }) => {
+    if (!thing.bobs || calm) return;
+    const t = clock.elapsedTime;
+    thing.at.forEach(([x, y, z, k, yaw], i) => {
+      o.position.set(x, y + Math.sin(t * 0.8 + i * 1.9) * 0.09, z);
+      o.rotation.set(Math.sin(t * 0.6 + i) * 0.05, yaw, Math.cos(t * 0.7 + i * 2.3) * 0.05);
+      o.scale.setScalar(k);
+      o.updateMatrix();
+      mesh.setMatrixAt(i, o.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+  return <primitive object={mesh} dispose={null} />;
+}
+/** The light in the air around every lantern. */
+function Halos({ at, color }: { at: readonly (readonly [number, number, number, number])[]; color: string }) {
+  const { shape, material } = useMemo(() => halosOf(at, color), [at, color]);
+  useEffect(() => () => {
+    shape.dispose();
+    material.dispose();
+  }, [shape, material]);
+  const size = useThree((s) => s.size), dpr = useThree((s) => s.viewport.dpr);
+  useFrame(({ clock }) => {
+    material.uniforms.uTime!.value = clock.elapsedTime;
+    material.uniforms.uTall!.value = size.height * dpr;
+  });
+  return <points geometry={shape} material={material} frustumCulled={false} renderOrder={5} />;
+}
+
 /** The floor: one mesh, its pieces moved by a small picture. */
 function Boards({ p, mood }: { p: Descent; mood: Mood }) {
   const { shape, material, state } = useMemo(() => {
     const state = new THREE.DataTexture(new Float32Array(ROOM_FOR * 4), ROOM_FOR, 1, THREE.RGBAFormat, THREE.FloatType);
-    return { shape: boardsOf(p.plan, mood), material: boardsMaterial(state, p.plan.kind === 'lanterns' || p.plan.kind === 'boss' ? 1 : 0), state };
+    return { shape: boardsOf(p.plan, mood), material: boardsMaterial(state, {
+      seal: p.plan.kind === 'lanterns' ? 1 : p.plan.kind === 'boss' ? 2 + SEALS.indexOf(p.boss) : 0, wall: mood.walls ? wallSize(mood) : [0, 0], posts: p.plan.posts,
+      ...(mood.walls ? { tone: wallTones(mood)[0], other: wallTones(mood)[1] } : { tone: mood.haze, other: mood.haze }),
+    }), state };
   }, [p.plan, mood]);
   useEffect(() => () => {
     shape.dispose();
@@ -240,15 +330,11 @@ function Around({ p, mood, lite }: { p: Descent; mood: Mood; lite: boolean }) {
   const { plan } = p, { kind } = plan;
   const set = useMemo(() => {
     const ring = (n: number, r: number, y: number, k: number, from = 0) => Array.from({ length: n }, (_, i) => { const a = from + (i / n) * Math.PI * 2; return put(Math.sin(a) * r, y + (i % 3) * 0.5, Math.cos(a) * r, k); });
-    const round = kind === 'lanterns' || kind === 'boss', reach = kind === 'boss' ? 11 : 12;
-    // The storeys above and below: a pagoda upside down narrows as it goes down.
-    const tiers = kind === 'twins' ? [put(0, -4.6, 0, [10.4, 6, 7.8]), put(0, -9.4, 0, [8.6, 6, 6.4])]
-      : round ? [put(0, -4.8, 0, [reach * 0.82, 7, reach * 0.82]), put(0, -9.6, 0, [reach * 0.66, 6, reach * 0.66])]
-      : [];
+    // Other pagodas that hang in the night. In the rooms with walls the storeys below are under the mist.
     const towers = kind === 'bridges' || kind === 'dark' || kind === 'parade' ? [[-34, -48, 1.25], [38, -34, 1], [-44, 22, 0.9], [30, 50, 1.1]].flatMap(([x, z, k]) => [0, 1, 2, 3, 4].map((i) => put(x!, 16 - (i * 6.4 - i * i * 0.45) * k!, z!, [(10 - i * 1.5) * k!, (11 - i * 1.5) * k!, (10 - i * 1.5) * k!], x! * 0.1))) : [];
     const lanterns = kind === 'lanterns' ? ring(12, 13.6, 6.6, 1.35) : kind === 'twins' ? [-9.5, 9.5].flatMap((x) => [-9, 0, 9].map((z) => put(x * (z ? 1 : 1.2), 7.2, z, 1.5))) : kind === 'boss' ? ring(10, 13.2, 6.6, 1.35) : kind === 'bridges' ? plan.slabs.filter((s) => s.r).flatMap((s) => [put(s.x - s.r! * 0.85, 4.6, s.z, 1.15), put(s.x + s.r! * 0.85, 4.6, s.z, 1.15)]) : [];
     return {
-      tiers, towers, lanterns,
+      towers, lanterns,
       pillars: kind === 'dark' ? [] : plan.posts.map((o) => put(o.x, 0, o.z, [o.r / 0.5, o.h / 5, o.r / 0.5], o.x)),
       // Poles that hold the lanterns of the islands in the void.
       poles: kind === 'bridges' ? plan.slabs.filter((s) => s.r).flatMap((s) => [put(s.x - s.r! * 0.85, 0, s.z, [0.28, 0.94, 0.28]), put(s.x + s.r! * 0.85, 0, s.z, [0.28, 0.94, 0.28])]) : [],
@@ -258,9 +344,16 @@ function Around({ p, mood, lite }: { p: Descent; mood: Mood; lite: boolean }) {
   }, [kind, plan]);
   const wall = useMemo(() => {
     if (!mood.walls) return null;
-    const tones = mood.walls === 2 ? ['#ff6a4a', '#5a86ff'] : mood.walls === 3 ? [mood.lamps[0]![0], mood.lamps[0]![0]] : ['#ffb765', '#ffb765'];
-    return { shape: mood.walls === 2 ? wallsShape(14, 11) : wallsShape(16.5, 16.5), material: wallMaterial(mood, tones[0]!, tones[1]!) };
-  }, [mood]);
+    return { shape: wallsShape(...wallSize(mood)), material: wallMaterial(mood, ...wallTones(mood), kind === 'boss' ? 2 + SEALS.indexOf(p.boss) : 0) };
+  }, [mood, kind, p.boss]);
+  // The heart of each lantern: the model hangs from its cord.
+  const halos = useMemo(() => {
+    const at = new THREE.Vector3(), k = new THREE.Vector3(), q = new THREE.Quaternion();
+    const out = set.lanterns.map((m) => { m.decompose(at, q, k); return [at.x, at.y - 0.85 * k.y, at.z, 2.3 * k.y] as [number, number, number, number]; });
+    for (const m of set.arches) { m.decompose(at, q, k); for (const s of [-4.4, 4.4]) out.push([at.x + s, 3.35, at.z, 2.4]); }
+    if (kind === 'boss' && ROOM_OF[p.boss].halo) for (const [x, y, z, s] of ROOM_OF[p.boss].things[0]!.at) out.push([x, y + 0.6 * s, z, 1.5 * s]);
+    return out;
+  }, [set, kind, p.boss]);
   useEffect(() => () => {
     wall?.shape.dispose();
     wall?.material.dispose();
@@ -281,14 +374,16 @@ function Around({ p, mood, lite }: { p: Descent; mood: Mood; lite: boolean }) {
   return (
     <>
       {wall && <mesh geometry={wall.shape} material={wall.material} renderOrder={-2} />}
-      {set.tiers.length > 0 && <Many model="abissi/tier" at={set.tiers} far={lite} />}
       {set.towers.length > 0 && <Many model="abissi/tier" at={set.towers} far />}
+      {halos.length > 0 && <Halos at={halos} color={kind === 'parade' ? '#8fb4ff' : p.boss === 'bakeneko' && kind === 'boss' ? '#b89aff' : '#ffb05c'} />}
       {set.lanterns.length > 0 && <Many model="abissi/lantern" at={set.lanterns} sway={0.05} />}
       {set.pillars.length > 0 && <Many model="abissi/pillar" at={set.pillars} castShadow={!lite} />}
+      {plan.posts.length > 3 && kind !== 'dark' && <Beams posts={plan.posts} square={kind === 'twins'} castShadow={!lite} />}
       {set.poles.length > 0 && <Many model="abissi/pillar" at={set.poles} castShadow={!lite} />}
       {set.braziers.length > 0 && <Many model="abissi/brazier" at={set.braziers} castShadow={!lite} />}
       {set.arches.length > 0 && <Many model="abissi/arch" at={set.arches} castShadow={!lite} />}
       {fires.map((at, i) => <Flames key={i} at={at} size={1.1} power={() => (p.fires.has(i) ? 1 : 0)} />)}
+      {kind === 'dark' && <Watchers p={p} />}
       {plan.goal && <Goal at={plan.goal} />}
       {kind === 'parade' && <Procession />}
     </>

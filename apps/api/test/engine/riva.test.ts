@@ -121,6 +121,8 @@ describe('The line in the water', () => {
       h.hear(who, cast);
       expect(until('bite')).toBe(true);
       h.hear(who, pull);
+      // The page hears at once that it is hooked: nobody pulls again by mistake.
+      expect(last().how).toBe('ok');
       const tugs = RULES.angling.tugs[SKY_FISH_BY_ID.get(f)!.tier]!;
       for (let i = 0; i < tugs; i++) {
         expect(until('tug')).toBe(true);

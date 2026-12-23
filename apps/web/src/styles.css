@@ -2277,19 +2277,6 @@ body:has(.world-page) .daily-fab {
   font-weight: 700;
   animation: result-pop 0.3s ease-out;
 }
-.play-pill {
-  position: relative;
-}
-.play-pill .dot {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--sakura);
-  box-shadow: 0 0 0 2px var(--panel-solid);
-}
 .wish-list {
   list-style: none;
   margin: 0;

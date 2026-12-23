@@ -128,7 +128,7 @@ function Grass({ count, color, tall }: { count: number; color: [string, string];
   return <primitive object={mesh} />;
 }
 const GREEN: [string, string] = ['#7eae52', '#b3d377'], FLOWER: [string, string] = ['#f6b6cf', '#fff3f7'];
-const TREES = ['ambiente/round_tree-v4', 'ambiente/pine-v4', 'luoghi/lantern-post-v3', 'luoghi/greater-torii-v5'].map((n) => `/assets/towncoded-3d-v1/${n}.glb`);
+const TREES = ['ambiente/round_tree-v4', 'ambiente/pine-v4', 'luoghi/lantern-post-v3', 'luoghi/greater-torii-v6'].map((n) => `/assets/towncoded-3d-v1/${n}.glb`);
 const SIZE = [3.6, 4.6, 2.3, 5.2];
 
 function Woods() {

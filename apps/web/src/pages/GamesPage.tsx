@@ -180,15 +180,19 @@ const RPS = ['rock', 'paper', 'scissors'] as const;
 const QUICK = [10, 20, 50, 100];
 const pct = (p: number) => `${Math.round(p * 1000) / 10}%`;
 /** A ticking countdown: "2g 03:14:05" / "2d 03:14:05" style, days only when there are any. */
-const countdown = (ms: number) => {
+const countdown = (ms: number, lang: Lang) => {
   const sec = Math.max(0, Math.floor(ms / 1000));
   const d = Math.floor(sec / 86_400);
   const two = (v: number) => String(v).padStart(2, '0');
   const hms = `${two(Math.floor((sec % 86_400) / 3600))}:${two(Math.floor((sec % 3600) / 60))}:${two(sec % 60)}`;
-  return d > 0 ? `${d}d ${hms}` : hms;
+  return d > 0 ? `${d}${lang === 'it' ? 'g' : 'd'} ${hms}` : hms;
 };
 /** One stake per game: quick buttons and a number field (the minimum is the rules' minimum bet). */
-function Stake({ value, onChange, label, disabled }: { value: string; onChange: (v: string) => void; label: string; disabled?: boolean }) {
+function Stake({ value, onChange, label, disabled, left }: { value: string; onChange: (v: string) => void; label: string; disabled?: boolean; /** What can still be staked today. */ left?: number }) {
+  const { t } = useLang();
+  const min = RULES.games.minBet;
+  // Said here, before the button: it does not answer to a stake too small, and one too large comes back refused.
+  const why = disabled || left == null ? '' : left < min ? t.games.stakeDone : Number(value) < min ? t.games.stakeMin(min) : Number(value) > left ? t.games.stakeMax(left) : '';
   return (
     <div className="row" style={{ gap: 4, flexWrap: 'wrap', alignItems: 'center', fontSize: 13 }}>
       <span>{label}</span>
@@ -207,6 +211,7 @@ function Stake({ value, onChange, label, disabled }: { value: string; onChange: 
         onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
       />
       Ki
+      {why && <small role="status" style={{ flexBasis: '100%' }}>{why}</small>}
     </div>
   );
 }
@@ -422,7 +427,7 @@ export default function GamesPage() {
             {me.lock.unlocksAt && me.lock.unlocksAt > now ? (
               <div className="row" style={{ gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
                 <span>⏳ {x.countdown}</span>
-                <b style={{ fontSize: 26, fontVariantNumeric: 'tabular-nums' }}>{countdown(me.lock.unlocksAt - now)}</b>
+                <b style={{ fontSize: 26, fontVariantNumeric: 'tabular-nums' }}>{countdown(me.lock.unlocksAt - now, lang)}</b>
                 {me.lock.tasksLeft > 0 && <span>{x.countdownTasks(me.lock.tasksLeft)}</span>}
               </div>
             ) : (
@@ -550,7 +555,7 @@ export default function GamesPage() {
                   {x.myRace(me.race.map((r) => x.myRaceLine(x.carps[r.pick] ?? r.pick, r.stake, raceLabel(r.at ?? data.race.at))).join(' · '))}
                 </span>
               )}
-              <Stake value={stakeOf('race')} onChange={setStake('race')} label={x.stake} disabled={!canPlay} />
+              <Stake value={stakeOf('race')} onChange={setStake('race')} label={x.stake} disabled={!canPlay} left={me?.left} />
               <button
                 className="btn primary"
                 style={{ alignSelf: 'flex-start' }}
@@ -604,7 +609,7 @@ export default function GamesPage() {
                   ))}
                 </div>
               )}
-              <Stake value={stakeOf('duel')} onChange={setStake('duel')} label={x.stake} disabled={!canPlay} />
+              <Stake value={stakeOf('duel')} onChange={setStake('duel')} label={x.stake} disabled={!canPlay} left={me?.left} />
               <button
                 className="btn primary"
                 style={{ alignSelf: 'flex-start' }}
@@ -651,7 +656,7 @@ export default function GamesPage() {
                   ))}
                 </select>
               </label>
-              <Stake value={stakeOf('bj')} onChange={setStake('bj')} label={x.stake} disabled={!canPlay} />
+              <Stake value={stakeOf('bj')} onChange={setStake('bj')} label={x.stake} disabled={!canPlay} left={me?.left} />
               <button
                 className="btn primary"
                 style={{ alignSelf: 'flex-start' }}
@@ -743,7 +748,7 @@ export default function GamesPage() {
               <span className="faint" style={{ fontSize: 13 }}>
                 {x.rpsAbout(pct(data.odds.rps.win), pct(data.odds.rps.draw), data.odds.rps.pays.toFixed(2), data.odds.rps.drawPays.toFixed(2))}
               </span>
-              <Stake value={stakeOf('rps')} onChange={setStake('rps')} label={x.stake} disabled={!canPlay} />
+              <Stake value={stakeOf('rps')} onChange={setStake('rps')} label={x.stake} disabled={!canPlay} left={me?.left} />
               <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                 {RPS.map((p) => (
                   <button key={p} className="btn small primary" disabled={off || n('rps') < g.minBet} onClick={() => void play({ game: 'rps', pick: p, stake: n('rps') })}>
@@ -760,7 +765,7 @@ export default function GamesPage() {
               </span>
               {data.odds.dice.open && (
                 <>
-                  <Stake value={stakeOf('dice')} onChange={setStake('dice')} label={x.stake} disabled={!canPlay} />
+                  <Stake value={stakeOf('dice')} onChange={setStake('dice')} label={x.stake} disabled={!canPlay} left={me?.left} />
                   <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                     <button className="btn small primary" disabled={off || n('dice') < g.minBet} onClick={() => void play({ game: 'dice', pick: 'low', stake: n('dice') })}>
                       {x.low}

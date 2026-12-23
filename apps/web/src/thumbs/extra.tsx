@@ -38,11 +38,11 @@ const center = new THREE.Vector3();
 function Glb({ path }: { path: string }) {
   const { scene } = useLoader(GLTFLoader, `${graphicsAssets}/${path}.glb`, enableMeshopt);
   takeAfar(scene);
-  // Leaves are cut out of a picture that only the painted model knows.
+  // Leaves and the grain of the materials come from pictures that only the painted model knows.
   const model = useMemo(() => {
-    let leafy = false;
-    scene.traverse((o) => { if (o instanceof THREE.Mesh && isLeafy(o.material as THREE.Material)) leafy = true; });
-    return leafy ? painted(scene, { key: 'thumb' }) : scene;
+    let special = false;
+    scene.traverse((o) => { if (o instanceof THREE.Mesh && (isLeafy(o.material as THREE.Material) || o.geometry.hasAttribute('_grain'))) special = true; });
+    return special ? painted(scene, { key: 'thumb' }) : scene;
   }, [scene]);
   return <primitive object={model} />;
 }

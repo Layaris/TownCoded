@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { type FightStyle } from '@towncoded/shared';
-import { setSfx, sfxOn, strike, warm, type How } from './audio/mixer';
+import { setSfx, sfxOn, strike, takesOf, warm, type How } from './audio/mixer';
 import { type Clip } from './audio/packs';
 
 /**
@@ -40,15 +40,20 @@ const PRIZES: Record<Sfx, readonly [Clip, How?]> = {
   firework: ['core/firework', { echo: 0.3, vary: 0.08 }],
   lantern: ['core/lantern', { vary: 0 }],
 };
-export function play(name: Sfx): void {
-  strike(PRIZES[name][0], 1, PRIZES[name][1]);
+export function play(name: Sfx, how?: How): void {
+  strike(PRIZES[name][0], 1, { ...PRIZES[name][1], ...how });
 }
+/** Gates and rings one after the other go up a scale: the ear knows how far the run is. `n` from 0. */
+const LADDER = [0.75, 0.842, 0.945, 1.122, 1.26, 1.5] as const;
+export const ladder = (n: number): number => LADDER[Math.max(0, Math.min(LADDER.length - 1, n))]!;
 
 /**
- * Feet of a walking spirit: grass, or the wood of a sandal on stone. `near` (0 to 1) makes the spirits far away quieter,
+ * Feet of a walking spirit: grass, snow, or the wood of a sandal on stone. `near` (0 to 1) makes the spirits far away quieter,
  * `pan` puts them on their side.
  */
-export function footfall(kind: 'step' | 'jump' | 'land' | 'slide' | 'flap', stone: boolean, near = 1, pan = 0): void {
+export function footfall(kind: 'step' | 'jump' | 'land' | 'slide' | 'flap', stone: boolean, near = 1, pan = 0, snow = false): void {
+  // Until its sounds have arrived, the snow is walked on like grass.
+  if (snow && !stone && kind === 'step' && takesOf('nature/step.snow').length) return void strike('nature/step.snow', near, { vary: 0.07, gain: 0.85 + Math.random() * 0.3, pan, echo: 0.03 });
   const clip: Clip = kind === 'jump' || kind === 'flap' ? `core/${kind}` : `core/${kind}.${stone ? 'stone' : 'grass'}`;
   strike(clip, near, kind === 'step' ? { vary: 0.07, gain: 0.85 + Math.random() * 0.3, pan, echo: 0.05 } : { vary: 0.06, pan });
 }
@@ -76,8 +81,8 @@ export function isleSound(kind: 'toss' | 'splat' | 'tag' | 'found' | 'wrong' | '
 }
 
 /** Over the island: mushrooms, winds, steps that give way, lanterns that light up and the bell on top. */
-export function skySound(kind: 'boing' | 'wind' | 'crack' | 'lantern' | 'fall' | 'bell' | 'roof' | 'start' | 'ring' | 'goal' | 'put' | 'take', near = 1, pan = 0): void {
-  strike(`sky/${kind}`, near, { vary: kind === 'boing' || kind === 'crack' || kind === 'roof' ? 0.06 : 0, pan });
+export function skySound(kind: 'boing' | 'wind' | 'crack' | 'lantern' | 'fall' | 'bell' | 'roof' | 'start' | 'ring' | 'goal' | 'put' | 'take', near = 1, pan = 0, rate = 1): void {
+  strike(`sky/${kind}`, near, { rate, vary: kind === 'boing' || kind === 'crack' || kind === 'roof' ? 0.06 : 0, pan });
 }
 
 /** A falling scale, for the coins that follow each other in the arcade. */

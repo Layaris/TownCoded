@@ -26,6 +26,12 @@
 .walk-time { position:absolute; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); min-width:104px; padding:7px 14px; display:grid; grid-template-columns:auto auto; gap:0 12px; align-items:baseline; justify-content:center; pointer-events:none; font-variant-numeric:tabular-nums; }
 .walk-time b { font-size:20px; }
 .walk-time small { grid-column:1/-1; text-align:center; color:#ffb3cb; font-weight:750; }
+/* Where the next lantern or ring is: its place stays when there is nothing to point at, or the clock would jump. */
+.walk-time .isle-compass { grid-column:1/-1; justify-content:center; margin:2px 0 0; padding:0; border:0; }
+.walk-time .isle-compass[hidden] { display:flex; visibility:hidden; }
+.walk-again kbd { padding:1px 7px; border:1px solid #fff6d880; border-radius:6px; font:inherit; font-size:12px; }
+@media (any-pointer:coarse) { .walk-again kbd { display:none; } }
+@media (max-width:760px) { .walk-hud .walk-time[data-run] { top:calc(max(12px,env(safe-area-inset-top)) + 54px); } }
 /* The sky course: the lanterns under the clock, a quiet word next to the rock. */
 .walk-time[data-sky] { grid-template-columns:auto; justify-items:center; min-width:118px; padding-block:6px 8px; }
 .sky-lamps { display:flex; gap:6px; }
@@ -149,8 +155,8 @@
 @media (any-pointer:coarse) and (max-height:500px) {
   .walk-hud { --b:max(18px,env(safe-area-inset-bottom)); }
   .walk-thumb { width:40%; height:62%; }
-  .walk-hud .walk-hint { left:50%; right:auto; top:max(12px,env(safe-area-inset-top)); width:max-content; max-width:38%; transform:translateX(-50%); }
-  .walk-sheet { left:50%; right:auto; top:max(12px,env(safe-area-inset-top)); width:max-content; max-width:38%; transform:translateX(-50%); animation:none; }
+  .walk-hud .walk-hint { left:50%; right:auto; top:calc(max(12px,env(safe-area-inset-top)) + 50px); width:max-content; max-width:38%; transform:translateX(-50%); }
+  .walk-sheet { left:50%; right:auto; top:calc(max(12px,env(safe-area-inset-top)) + 50px); width:max-content; max-width:38%; transform:translateX(-50%); animation:none; }
   .walk-hud .tour-card { top:max(10px,env(safe-area-inset-top)); width:min(330px,40vw); }
   .walk-hud .walk-door { bottom:18px; }
 }

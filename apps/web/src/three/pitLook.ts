@@ -28,13 +28,13 @@ export interface Mood {
   moon: number;
   walls: number;
 }
-const BOSS: Record<AbyssBoss, readonly [haze: string, lamp: string, wood: string, motes: string]> = {
-  kappa: ['#0f4a4c', '#6fe3c8', '#6d6f58', '#9ff5d8'],
-  nurikabe: ['#4a3a2c', '#ffc98a', '#8a765c', '#ffdfa8'],
-  bakeneko: ['#3a1c5e', '#ff9ad8', '#7a4a5e', '#c8a0ff'],
-  jorogumo: ['#47142c', '#ff7d86', '#6e4048', '#ffd0d8'],
-  tengu: ['#2b3f6e', '#a8c8ff', '#7a5648', '#ffb46a'],
-  umibozu: ['#0c2b5a', '#7ab8ff', '#4f5f78', '#a8dcff'],
+const BOSS: Record<AbyssBoss, readonly [haze: string, lamp: string, wood: string, motes: string, rim: string]> = {
+  kappa: ['#0f4a4c', '#6fe3c8', '#6d6f58', '#9ff5d8', '#1d6256'],
+  nurikabe: ['#4a3a2c', '#ffc98a', '#8a765c', '#ffdfa8', '#5b4030'],
+  bakeneko: ['#3a1c5e', '#ff9ad8', '#7a4a5e', '#c8a0ff', '#4b2a86'],
+  jorogumo: ['#47142c', '#ff7d86', '#6e4048', '#ffd0d8', '#7c1234'],
+  tengu: ['#2b3f6e', '#a8c8ff', '#7a5648', '#ffb46a', '#94302a'],
+  umibozu: ['#0c2b5a', '#7ab8ff', '#4f5f78', '#a8dcff', '#1c4580'],
 };
 export function moodOf(kind: FloorPlan['kind'], boss: AbyssBoss): Mood {
   const base: Mood = { top: '#0e0a22', low: '#2a1438', haze: '#4b2350', fog: [24, 74], sky: '#9a94d8', earth: '#3a2a44', ambient: 0.85, key: '#ffe9d2', sun: 1.25, lamps: [['#ffa552', 17], ['#ffa552', 17], ['#ffa552', 17], ['#ffa552', 17]], wood: '#6e4a3a', rim: '#7e2526', motes: '#ffc878', moon: 0, walls: 0 };
@@ -45,8 +45,8 @@ export function moodOf(kind: FloorPlan['kind'], boss: AbyssBoss): Mood {
     case 'dark': return { ...base, top: '#030308', low: '#07060f', haze: '#0c0a1a', fog: [9, 34], sky: '#5a62a0', earth: '#18141f', ambient: 0.2, key: '#8090d0', sun: 0.16, lamps: [['#ff9a4a', 0], ['#ff9a4a', 0], ['#ff9a4a', 0], ['#ff9a4a', 0]], wood: '#7c5a48', rim: '#4a3a7a', motes: '#5f6cc0', moon: 0 };
     case 'parade': return { ...base, top: '#0a0822', low: '#2b2a6a', haze: '#5a4aa8', fog: [20, 80], sky: '#b4a8ff', earth: '#3a3060', ambient: 1, key: '#d8d0ff', sun: 1.4, lamps: [['#8f8bff', 34], ['#8f8bff', 34], ['#7adfff', 30], ['#7adfff', 30]], wood: '#80543f', rim: '#a5302c', motes: '#9fd8ff', moon: 2 };
     case 'boss': {
-      const [haze, lamp, wood, motes] = BOSS[boss];
-      return { ...base, top: '#08060f', low: haze, haze, fog: [22, 70], sky: '#c8c0e8', ambient: 0.95, sun: 1.9, key: '#ffeedd', lamps: [[lamp, 42], ['#ffb163', 26], [lamp, 42], ['#ffb163', 26]], wood, rim: '#8e2b2a', motes, walls: 3 };
+      const [haze, lamp, wood, motes, rim] = BOSS[boss];
+      return { ...base, top: '#08060f', low: haze, haze, fog: [22, 70], sky: '#c8c0e8', ambient: 0.95, sun: 1.9, key: '#ffeedd', lamps: [[lamp, 42], ['#ffb163', 26], [lamp, 42], ['#ffb163', 26]], wood, rim, motes, walls: 3 };
     }
   }
 }
@@ -136,9 +136,21 @@ function shape(s: Slab): { spot: (u: number, v: number) => [number, number]; us:
 }
 
 /** State of the boards: one texel each: how far down, how much it trembles, how hot it glows, how much it leans. */
-export function boardsMaterial(state: THREE.DataTexture, seal = 0) {
-  const uniforms = { uState: { value: state }, uTime: { value: 0 }, uWet: { value: 0 }, uNoise: { value: noiseTexture() }, uRim: { value: 0.12 }, uSeal: { value: seal } };
+export interface Shine {
+  /** Which seal is painted in the middle: 0 none, 1 the three commas, then one for each lord (`SEALS`). */
+  seal: number;
+  /** Half size of the room whose walls the lacquer mirrors (0: there is only the night), their light, the pillars that shade the boards. */
+  wall: readonly [number, number];
+  tone: string;
+  other: string;
+  posts: readonly { x: number; z: number; r: number }[];
+}
+export const SEALS: readonly AbyssBoss[] = ['kappa', 'nurikabe', 'bakeneko', 'jorogumo', 'tengu', 'umibozu'];
+export function boardsMaterial(state: THREE.DataTexture, { seal, wall, tone, other, posts }: Shine) {
+  const uniforms = { uState: { value: state }, uTime: { value: 0 }, uWet: { value: 0 }, uNoise: { value: noiseTexture() }, uRim: { value: 0.12 }, uSeal: { value: seal }, uWall: { value: new THREE.Vector2(...wall) }, uTone: { value: new THREE.Color(tone) }, uOther: { value: new THREE.Color(other) },
+    uPosts: { value: Array.from({ length: 6 }, (_, i) => new THREE.Vector3(posts[i]?.x ?? 1e3, posts[i]?.z ?? 1e3, posts[i]?.r ?? 0.1)) } };
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 });
+  m.defines = { ...m.defines, POSTS: Math.min(6, posts.length) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -153,12 +165,42 @@ export function boardsMaterial(state: THREE.DataTexture, seal = 0) {
       transformed.xz = mix(transformed.xz, heart, min(.6, st.x * .03));
       transformed += st.y * .035 * vec3(sin(uTime * 61. + slab * 90.), sin(uTime * 73. + slab * 50.), cos(uTime * 57. + slab * 70.));`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uNoise; uniform float uWet, uTime, uRim, uSeal; varying float vWood, vHot, vDeep; varying vec2 vFloor;
+      uniform sampler2D uNoise; uniform float uWet, uTime, uRim, uSeal; uniform vec2 uWall; uniform vec3 uTone, uOther, uPosts[6]; varying float vWood, vHot, vDeep; varying vec2 vFloor;
       float boardHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float inked(float d) { float w = fwidth(d) + .004; return 1. - smoothstep(-w, w, d); }
       /* The seal painted in the middle of a room: three commas that chase each other, petals, two thin rings. */
+      float around(float a, float n) { return (fract(a / 6.2831853 * n) - .5) * 6.2831853 / n; }
       float sealOf(vec2 p) {
         float r = length(p), a = atan(p.x, p.y), ink = 0.;
+        if (uSeal > 1.5) {
+          // Each lord has its own, inside the same two rings.
+          float edge = max(inked(abs(r - 3.05) - .06), inked(abs(r - 3.25) - .025));
+          if (uSeal < 2.5) { // the ripples of a pond and a lotus
+            float b = around(a, 8.), c = around(a + .3927, 8.);
+            float leaf1 = abs(b) - .30 * sin(clamp((r - .35) / 1.65, 0., 1.) * 3.1416), leaf2 = abs(c) - .22 * sin(clamp((r - .9) / 1.75, 0., 1.) * 3.1416);
+            ink = max(inked(abs(leaf1 * r) - .035) * step(.35, r) * step(r, 2.), inked(abs(leaf2 * r) - .03) * step(.9, r) * step(r, 2.65) * step(0., leaf1));
+            ink = max(ink, inked(r - .24));
+          } else if (uSeal < 3.5) { // a wall
+            vec2 q = vec2(p.x * .9 + .5 * mod(floor(p.y * 1.7), 2.), p.y * 1.7), f = abs(fract(q) - .5);
+            ink = (1. - max(smoothstep(.42, .43, f.x), smoothstep(.38, .40, f.y))) * inked(r - 2.6);
+          } else if (uSeal < 4.5) { // the eye of a cat in a ring of flames
+            float eye = length(p - vec2(0., -1.35 * sign(p.y))) - 2.05, slit = length(p * vec2(5.2, 1.)) - .62;
+            ink = max(inked(abs(eye) - .05) * step(abs(p.x), 1.56), inked(abs(length(p) - .66) - .04)); ink = max(ink, inked(slit));
+            float b = around(a + .25 * (r - 1.8), 12.);
+            ink = max(ink, inked((abs(b + .12 * sin(r * 5.)) - .15 * clamp((2.8 - r) / .9, 0., 1.)) * r) * step(1.95, r) * step(r, 2.8));
+          } else if (uSeal < 5.5) { // a web
+            float b = around(a, 12.), ray = inked(abs(b) * r - .025), sag = r * (1. + .10 * cos(b * 12.));
+            ink = max(ray * step(r, 3.05), inked(abs(fract(sag * 2.05) - .5) * .49 - .018) * step(.2, r) * step(r, 2.9));
+          } else if (uSeal < 6.5) { // a fan of feathers
+            float b = around(a, 9.), k9 = clamp((r - .55) / 2.2, 0., 1.), w = .30 * sqrt(sin(k9 * 3.1416 * .86 + .25));
+            ink = inked((abs(b) - w) * r + .05) * step(.55, r) * step(r, 2.72); ink *= 1. - inked(abs(b) * r - .022); ink *= 1. - .8 * inked(abs(fract((r - abs(b) * 1.6) * 3.2) - .5) - .07);
+            ink = max(ink, inked(abs(r - .36) - .06));
+          } else { // waves over waves
+            vec2 q = p * vec2(1.15, 2.3); float row = floor(q.y); q.x += .5 * mod(row, 2.); float arc = length(vec2(fract(q.x) - .5, fract(q.y) * .5));
+            ink = inked(abs(fract(arc * 5.5) - .5) / 5.5 - .032) * step(arc, .5) * inked(r - 2.75);
+          }
+          return max(ink, edge);
+        }
         float turn = mod(a + 6.2831853, 2.0943951) - 1.0471976; vec2 q = vec2(sin(turn), cos(turn)) * r;
         float comma = length(q - vec2(-.12, .92)) - .50, tail = max(abs(r - 1.36 + .10 * (turn + 1.05)) - .20 * smoothstep(-1.1, .8, -turn), -turn - 1.05);
         ink = max(inked(comma), inked(tail) * step(r, 1.7));
@@ -170,7 +212,7 @@ export function boardsMaterial(state: THREE.DataTexture, seal = 0) {
       float seam = 0., leaf = 0.; vec2 bevel = vec2(0.);
       if (vWood > .5) {
         // Long boards laid side by side, each with its tone; the grain runs along them.
-        vec2 q = vFloor / vec2(.58, 4.3); float row = floor(q.x); q.y += boardHash(vec2(row, 3.)) * 7.;
+        vec2 q = vFloor / vec2(.46, 3.7); float row = floor(q.x); q.y += boardHash(vec2(row, 3.)) * 7.;
         vec2 cell = vec2(row, floor(q.y)), in1 = fract(q);
         float w = fwidth(q.x) * .7 + .006, h = fwidth(q.y) * .7 + .001;
         seam = max(1. - smoothstep(w, w * 2.2, min(in1.x, 1. - in1.x)), 1. - smoothstep(h, h * 2.5, min(in1.y, 1. - in1.y)));
@@ -179,7 +221,7 @@ export function boardsMaterial(state: THREE.DataTexture, seal = 0) {
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, .94, .8), boardHash(cell + 21.));
         // Boards are a little round at their edges; two nails hold each end; many feet have dulled the middle.
         bevel = vec2(smoothstep(.10, .0, in1.x) - smoothstep(.90, 1., in1.x), (smoothstep(.014, .0, in1.y) - smoothstep(.986, 1., in1.y)) * .8);
-        vec2 nail = vec2(abs(abs(in1.x - .5) - .27) * .58, min(in1.y, 1. - in1.y) * 4.3 - .13);
+        vec2 nail = vec2(abs(abs(in1.x - .5) - .27) * .46, min(in1.y, 1. - in1.y) * 3.7 - .12);
         float head = 1. - smoothstep(.018, .018 + fwidth(vFloor.x) * 1.4 + .004, length(nail));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.05, .04, .045), head * .8);
         float worn = texture2D(uNoise, vFloor * .07 + .3).r;
@@ -190,6 +232,8 @@ export function boardsMaterial(state: THREE.DataTexture, seal = 0) {
         }
         diffuseColor.rgb *= 1. - .5 * seam;
       } else diffuseColor.rgb *= .9 + .22 * texture2D(uNoise, vFloor * .4 + vDeep).g;
+      // The foot of a pillar keeps the light away from the boards around it.
+      for (int i = 0; i < POSTS; i++) { float d = length(vFloor - uPosts[i].xy) - uPosts[i].z; diffuseColor.rgb *= 1. - .62 * exp(-max(0., d) * 3.4) * step(-.02, vDeep); }
       float puddle = uWet * smoothstep(.38, .62, texture2D(uNoise, vFloor * .055).r);
       diffuseColor.rgb *= 1. - .35 * puddle;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -202,6 +246,22 @@ export function boardsMaterial(state: THREE.DataTexture, seal = 0) {
         float a = texture2D(uNoise, vFloor * .16).g, b = texture2D(uNoise, vFloor * .16 + .37).g;
         float line = 1. - smoothstep(0., .05 + .06 * vHot, abs(a - b));
         totalEmissiveRadiance += vHot * (vec3(1., .33, .06) * line * 2.4 + vec3(.55, .09, .02) * (.35 + .3 * sin(uTime * 16.)));
+      }
+      // Old lacquer: the lit walls and the row of lanterns lie in it upside down, broken from board to board.
+      if (vDeep > -.05) {
+        vec3 to = vec3(vFloor.x, 0., vFloor.y) - cameraPosition; float reach = length(to); to /= reach;
+        vec2 rough = vec2(texture2D(uNoise, vec2(vFloor.x * 2.3, vFloor.y * .21)).b - .5, texture2D(uNoise, vFloor * .5).g - .5);
+        vec2 tilt = vWood * (vec2(boardHash(vec2(floor(vFloor.x / .46), 5.)) - .5, 0.) * .07 + rough * vec2(.10, .05)) + uWet * rough * .1;
+        vec3 way = reflect(to, normalize(vec3(tilt.x + bevel.x * .12, 1., tilt.y)));
+        float edge = .05 + .95 * pow(1. - max(0., -to.y), 2.6); vec3 seen;
+        if (uWall.x > 0.) {
+          vec2 p = vFloor / uWall, d = way.xz / uWall; float a = dot(d, d), b = dot(p, d), c = dot(p, p) - 1.;
+          float go = (-b + sqrt(max(0., b * b - a * c))) / max(a, 1e-4), y = go * way.y; vec2 hit = p + d * go; float ang = atan(hit.x, hit.y);
+          vec3 tone = mix(uTone, uOther, smoothstep(-.35, .35, hit.x));
+          seen = tone * (.15 + .55 * smoothstep(.1, 1., y) * smoothstep(7.5, 3., y)) * (.72 + .28 * smoothstep(-.6, .2, cos(ang * 32.)));
+          seen += mix(tone, vec3(1., .86, .62), .55) * 1.5 * pow(.5 + .5 * cos(ang * 12.), 24.) * exp(-pow((y - 6.2) * .42, 2.));
+        } else seen = uTone * (.10 + .5 * pow(1. - way.y, 3.)) + mix(uTone, vec3(1.), .4) * 1.2 * pow(max(0., dot(way, normalize(vec3(-.42, .40, -1.)))), 60.);
+        totalEmissiveRadiance += seen * edge * mix(.42, .55, vWood) * (1. - .75 * seam) * (1. + .8 * puddle) * smoothstep(.0, .25, 1. - vHot);
       }
       totalEmissiveRadiance += vColor.rgb * uRim * (1. - vWood) * step(-.09, vDeep);`);
   };
@@ -242,20 +302,22 @@ export function nightMaterial(mood: Mood) {
 }
 
 /** Walls of paper around a room, seen only from the inside: someone walks behind them. */
-export function wallMaterial(mood: Mood, tone: string, other: string) {
+export function wallMaterial(mood: Mood, tone: string, other: string, scene = 0) {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, transparent: true, depthWrite: false,
-    uniforms: { uTone: { value: new THREE.Color(tone) }, uOther: { value: new THREE.Color(other) }, uHaze: { value: new THREE.Color(mood.haze) }, uNoise: { value: noiseTexture() }, uTime: { value: 0 }, uAngry: { value: 0 } },
+    uniforms: { uTone: { value: new THREE.Color(tone) }, uOther: { value: new THREE.Color(other) }, uHaze: { value: new THREE.Color(mood.haze) }, uNoise: { value: noiseTexture() }, uTime: { value: 0 }, uAngry: { value: 0 }, uScene: { value: scene }, uLac: { value: scene ? new THREE.Color(mood.rim).multiplyScalar(0.7) : new THREE.Color(0.2, 0.08, 0.07) } },
     vertexShader: 'varying vec2 vAt; varying vec3 vSpot; void main() { vAt = uv; vSpot = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: /* glsl */ `
-      uniform vec3 uTone, uOther, uHaze; uniform sampler2D uNoise; uniform float uTime, uAngry; varying vec2 vAt; varying vec3 vSpot;
+      uniform vec3 uTone, uOther, uHaze, uLac; uniform sampler2D uNoise; uniform float uTime, uAngry, uScene; varying vec2 vAt; varying vec3 vSpot;
       float bar(float x, float w) { float f = fwidth(x); return 1. - smoothstep(w, w + f * 1.5, min(fract(x), 1. - fract(x))); }
       void main() {
         // Eight walls, each of four panels; feet of wood below, a painted band above.
         float side = floor(vAt.x * 8.), x = fract(vAt.x * 8.), y = vSpot.y;
         vec3 tone = mix(uTone, uOther, step(4., mod(side + 2., 8.)));
         float glow = .5 + .5 * texture2D(uNoise, vec2(vAt.x * 3., uTime * .03)).r;
-        vec3 paper = tone * (.34 + .42 * glow) * (.62 + .38 * smoothstep(6.4, 1., y));
+        vec3 paper = tone * (.34 + .42 * glow) * (.50 + .30 * smoothstep(6.4, 1., y));
+        // A lamp stands behind the middle of each panel.
+        vec2 lamp = vec2((fract(x * 4.) - .5) * 3.25, (y - 1.7) * .62); paper += tone * tone * .62 * exp(-dot(lamp, lamp) * 1.1) * (.8 + .4 * glow);
         paper *= .9 + .2 * texture2D(uNoise, vec2(vAt.x * 40., y * .5)).g;
         // Mountains in washed ink, one behind the other, and a pale disc over them.
         float land = vAt.x * 26.;
@@ -266,6 +328,23 @@ export function wallMaterial(mood: Mood, tone: string, other: string) {
         }
         vec2 disc = vec2((fract(side * .5 + x * .5) - .25) * 26., y - 3.9);
         paper *= 1. + .30 * smoothstep(.76, .70, length(disc));
+        // What the lord of the room had painted on its paper, in ink.
+        float ink = 0.; vec2 at = vec2(vAt.x * 104., y);
+        if (uScene > 1.5 && uScene < 2.5) { // reeds and rain on a pond
+          for (int i = 0; i < 2; i++) { float f = float(i), k = at.x * (.9 + f * .5) + f * 3.3, id = floor(k), h = fract(sin(id * 91.7 + f * 7.) * 43758.5), tall = 1.6 + 2.6 * h; float x0 = fract(k) - .5 + (h - .5) * .5 - .10 * (y / tall) * (y / tall) * (h > .5 ? 1. : -1.); ink = max(ink, smoothstep(.045, .02, abs(x0) * (1. + y / tall * .4)) * step(y, tall)); ink = max(ink, smoothstep(.02, -.02, length((vec2(x0, y - tall)) * vec2(1.9, .62)) - .17) * step(.4, h)); }
+        } else if (uScene > 4.5 && uScene < 5.5) { // webs in the corners of each wall
+          for (int i = 0; i < 2; i++) { vec2 q = vec2(i == 0 ? x * 13. : (1. - x) * 13., 5.2 - y); float r = length(q), b = atan(q.x, q.y) * 6.; ink = max(ink, max(smoothstep(.05, .02, abs(fract(b) - .5) * r * .167 * step(.1, r)), smoothstep(.09, .04, abs(fract(r * 1.6 + .14 * cos((fract(b) - .5) * 6.28)) - .5) * .62)) * smoothstep(5.2, 4., r) * .9); }
+        } else if (uScene > 5.5 && uScene < 6.5) { // cedars on a mountain
+          float k = at.x * .42, id = floor(k), h = fract(sin(id * 57.3) * 43758.5), top = 2.4 + 2.2 * h, d = top - y; ink = smoothstep(.03, -.03, abs(fract(k) - .5 + (h - .5) * .3) - .34 * clamp(d / top, 0., 1.) * (.55 + .45 * fract(d * 1.7))) * step(0., d) * .8;
+        } else if (uScene > 6.5) { // the great wave
+          float k = at.x * .24, w = 2.3 + 1.1 * sin(k * 1.9) + .5 * sin(k * 4.3 + 1.); float d = w - y; ink = smoothstep(-.03, .03, d) * (.45 + .55 * smoothstep(.12, .2, abs(fract(d * 1.5) - .5))); ink *= 1. - .9 * smoothstep(.22, .1, abs(d - .12) - .10 * texture2D(uNoise, at * .11).b);
+        } else if (uScene > 3.5 && uScene < 4.5) { // ghost flames, and eyes that open
+          float k = at.x * .55, id = floor(k), h = fract(sin(id * 33.1) * 43758.5); vec2 q = vec2(fract(k) - .5, y - 1.2 - 2.2 * h - .12 * sin(uTime + id)); q.x += .08 * sin(q.y * 5. - uTime * 2. + id); float fl = abs(q.x) - .17 * sqrt(max(0., 1. - abs(q.y * 1.5 + .2))) * smoothstep(.9, -.4, q.y); ink = 0.; paper += vec3(.35, .55, 1.) * smoothstep(.02, -.05, fl) * .8 * step(abs(q.y), .8);
+          vec2 e = vec2(fract(k * .5 + .25) - .5, y - 4.1); float open = smoothstep(.55, .8, sin(uTime * .5 + floor(k * .5 + .25) * 2.1)); float eye = length(e * vec2(3.2, 3.4 / max(.05, open))) - .5; paper += vec3(1., .85, .3) * smoothstep(.06, -.06, eye) * step(.05, open) * (1. - smoothstep(.10, .06, abs(e.x) * 1.8 + abs(e.y) * .12));
+        } else if (uScene > 2.5 && uScene < 3.5) { // bricks where the plaster has gone
+          float gone = smoothstep(.50, .54, texture2D(uNoise, at * vec2(.028, .06)).r + .1 * texture2D(uNoise, at * .2).g); vec2 q = vec2(at.x * 1.1 + .5 * mod(floor(y * 2.4), 2.), y * 2.4); vec2 f = abs(fract(q) - .5); ink = gone * (.30 + .55 * max(smoothstep(.42, .46, f.x), smoothstep(.36, .42, f.y)));
+        }
+        paper *= 1. - .62 * ink;
         // A shape goes by behind the paper: horned, tall, never twice alike.
         for (int i = 0; i < 3; i++) {
           float f = float(i), c = fract(uTime * (.010 + f * .004) * (i == 1 ? -1. : 1.) + f * .37);
@@ -279,7 +358,7 @@ export function wallMaterial(mood: Mood, tone: string, other: string) {
         float grid = max(bar(x * 12., .035), bar(y * 1.35 + .1, .035)), frame = max(bar(x * 4., .028), max(smoothstep(.99, .992, x), smoothstep(.01, .008, x)));
         vec3 c = mix(paper, vec3(.16, .07, .06), max(grid * .85, frame));
         float skirt = 1. - smoothstep(-.1, .0, y - .4), band = smoothstep(5.05, 5.1, y);
-        c = mix(c, vec3(.20, .08, .07) * (.8 + .4 * texture2D(uNoise, vec2(vAt.x * 60., y * .2)).g), max(skirt, band));
+        c = mix(c, uLac * (.8 + .4 * texture2D(uNoise, vec2(vAt.x * 60., y * .2)).g), max(skirt, band));
         // Waves in gold on the lacquer of the foot and of the band.
         vec2 sea = vec2(vAt.x * 240., (y + .9) * 3.6); float wave = floor(sea.y); sea.x += mod(wave, 2.) * .5;
         float arc = length(vec2(fract(sea.x) - .5, fract(sea.y) * .55)), rings = abs(fract(arc * 6.) - .5), soft = fwidth(arc * 6.);
@@ -390,7 +469,7 @@ export function propMaterial(): THREE.MeshStandardMaterial {
       vHigh = (modelMatrix * stands).y; vFar = -mvPosition.z;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uHero; varying float vHigh, vFar;').replace('#include <color_fragment>', `#include <color_fragment>
       vec2 off = (gl_FragCoord.xy - uHero.xy) / uHero.w;
-      float hides = smoothstep(.30, .17, length(off * vec2(1., .8))) * smoothstep(.4, 1.6, uHero.z - vFar) + smoothstep(4.2, 2.6, vFar) + smoothstep(1.4, 3.2, uHero.z - vFar) * smoothstep(2.3, 3., vHigh);
+      float hides = smoothstep(.30, .17, length(off * vec2(1., .8))) * smoothstep(.4, 1.6, uHero.z - vFar) + smoothstep(5.4, 3.2, vFar) + smoothstep(1.4, 3.2, uHero.z - vFar) * smoothstep(2.3, 3., vHigh);
       if (hides > .02 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) < hides * .96) discard;
       diffuseColor.rgb *= smoothstep(-13., -.6, vHigh) * .9 + .1;`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= smoothstep(-13., -.6, vHigh);');

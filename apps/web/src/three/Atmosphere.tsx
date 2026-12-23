@@ -1,5 +1,5 @@
 import { Ceremony } from './Celebrations';
-import { useMemo, useRef, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Html, Stars } from '@react-three/drei';
 import * as THREE from 'three';
@@ -12,7 +12,7 @@ import { detailedGraphics } from './graphics';
 import { DioramaRain } from './DioramaRain';
 import { SeasonalDrift } from './SeasonalDrift';
 import { useReducedMotion } from './useReducedMotion';
-import { SkyDome } from './SkyDome';
+import { SkyDome, skyBolt, strike } from './SkyDome';
 import { skyLight } from './skyLight';
 import { ISLAND_R } from './layout';
 
@@ -61,6 +61,8 @@ export function Atmosphere({ hour, weather, season, follow = false, moonless = f
   const flash = useRef(0);
   const lightning = useRef(0);
   const ready = useRef(false);
+  // The other skies of the game share the bolt: none is left hanging there when the island closes.
+  useEffect(() => () => { skyBolt.z = 0; }, []);
   const n = nightAmount(hour);
   const kind = weather?.kind;
   const light = useMemo(() => {
@@ -87,9 +89,11 @@ export function Atmosphere({ hour, weather, season, follow = false, moonless = f
     if (scene.fog instanceof THREE.FogExp2) scene.fog.color.lerp(fogColor.copy(light.low).lerp(light.horizon, .5), blend);
     // Lightning during storms.
     if (!still && kind === 'storm') {
-      if (Math.random() < dt * 0.15) flash.current = 1;
+      if (Math.random() < dt * 0.15) { flash.current = 1; strike(camera); }
       flash.current = Math.max(0, flash.current - dt * 3);
     } else flash.current = 0;
+    // The bolt goes out sooner than the light it leaves in the clouds.
+    skyBolt.z = flash.current ** 1.6;
     sky.color.lerp(light.above, blend);
     sky.groundColor.lerp(light.below, blend);
     sky.intensity = THREE.MathUtils.lerp(sky.intensity - lightning.current, light.ambient, blend);
@@ -133,7 +137,7 @@ export function Atmosphere({ hour, weather, season, follow = false, moonless = f
 
   return (
     <>
-      <SkyDome light={light} night={n} still={still} moonless={moonless} />
+      <SkyDome light={light} night={n} still={still} moonless={moonless} winter={season === 'yuki'} />
       {/* The number of lights never changes: a new one would rebuild every material of the island. */}
       <hemisphereLight ref={hemi} />
       <directionalLight name="Luce di riempimento" ref={fill} />

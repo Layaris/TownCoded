@@ -1,5 +1,5 @@
 import { WalkSign } from './WalkSign';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ITEM_BY_ID, OMIKUJI, RULES, WORKSHOP_NAMES, type GuideView, type Surprise, type SurpriseNow } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
@@ -119,6 +119,19 @@ export function TipCard({ tools, blocked = false, call = 0, onGo }: {
     const id = setTimeout(() => setOff(false), 7000);
     return () => clearTimeout(id);
   }, [off]);
+  // The buttons of the views ("Walk" among them) are higher or lower with the gift, the notch and the size of the words: the card is lifted off them.
+  useLayoutEffect(() => {
+    const place = () => {
+      const el = card.current, views = document.querySelector('.diorama-tools')?.getBoundingClientRect();
+      if (!el) return;
+      el.style.removeProperty('--tip-up');
+      const over = views?.height ? el.offsetTop + el.offsetHeight + 6 - views.top : 0;
+      if (over > 0) el.style.setProperty('--tip-up', `${Math.ceil(over)}px`);
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [shown, blocked, off]);
   if (blocked) return null;
   if (off) return <aside className="tip-card" role="status"><p>{h.tipOffDone}</p></aside>;
   const tour = tools.guide?.tour;

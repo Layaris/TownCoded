@@ -2,7 +2,7 @@ import { Noren } from './Embroidery';
 import { onStage } from './onStage';
 import { PAINTS } from '@towncoded/shared';
 import { ZenGarden } from './ZenGarden';
-import { useContext, useState } from 'react';
+import { memo, useContext, useState } from 'react';
 import { nextCall, petVoice } from '../petVoice';
 import { useWalkers, walkers, hearing } from './walkers';
 import { HomeSpirits, PetCoat, YoungPet, PetCharmMesh, PawTrail } from './PetDetails';
@@ -99,7 +99,8 @@ interface IslandProps {
   guests?: FamiliarGuest[];
 }
 
-export function Island({ fair, residents, ascension, rings = 0, ringThemes, plots, completed, work, season, night, hour, weather, lang, seed, showLabels, compact = false, lightweight = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
+export const Island = memo(Land);
+function Land({ fair, residents, ascension, rings = 0, ringThemes, plots, completed, work, season, night, hour, weather, lang, seed, showLabels, compact = false, lightweight = false, focusTag = null, event = null, banners = [], onHome, snowy = false, guests = [] }: IslandProps) {
   const done = useMemo(() => new Set(completed), [completed]);
   const surface = snowy ? 'yuki' : season;
   useEffect(() => { poolIce.value = surface === 'yuki' ? 1 : 0; }, [surface]);

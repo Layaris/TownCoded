@@ -8,7 +8,7 @@ import { bokken, fan, spear } from './Weapons';
  * The tengu master and the mat where he teaches, modelled in code. His face and mane follow the head of a spirit, his wings the
  * chest: they become part of the body like the hats (`wornShapes.ts`), so he costs one draw call.
  */
-export type Worn = Part & { bone?: BoneName; /** See-through: a mesh of its own, with this material. */ glass?: THREE.Material };
+export type Worn = Part & { bone?: BoneName; /** See-through: a mesh of its own, with this material. */ glass?: THREE.Material; /** The far wall of something see-through: it looks inwards on purpose. */ lining?: true };
 
 const TAU = Math.PI * 2;
 const { clamp, smoothstep } = THREE.MathUtils;

@@ -22,8 +22,6 @@
 .path-card-art img { width:54px; height:54px; object-fit:contain; }
 .path-card-art .game-icon { width:36px; height:36px; }
 .path-dot { position:absolute; top:-2px; right:-4px; width:14px; height:14px; background:#e5383b; border:2px solid var(--panel-solid); border-radius:50%; }
-/* In My spirits the card is already in "Today". */
-.spirit-desk .act-path { display:none; }
 .act-path .path-card { margin:0; }
 
 .path { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }

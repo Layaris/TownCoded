@@ -46,6 +46,11 @@ export function canCast(which: 0 | 1, ki: number, far: number): SkillId | null {
   if (ki < RULES.fight.skills[id].ki || performance.now() < mine.rests[which]) return null;
   return id === 'shadow' && far > RULES.fight.skills.shadow.reach ? null : id;
 }
+/** Only the energy is missing. */
+export function lacks(which: 0 | 1, ki: number): boolean {
+  const cls = myClass();
+  return !!cls && performance.now() >= mine.rests[which] && ki < RULES.fight.skills[CLASS_SKILLS[cls][which]].ki;
+}
 export function asked(which: 0 | 1, id: SkillId) {
   mine.rests[which] = performance.now() + RULES.fight.skills[id].restMs;
   mine.asked = { which, at: performance.now() };

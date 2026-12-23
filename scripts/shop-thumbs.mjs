@@ -2,6 +2,7 @@
 // Run again after a model changes or a new item is added:  node scripts/shop-thumbs.mjs [item ...]
 // /assets/* is cached for a year: when you redraw an existing picture, bump its version in shopThumbs.ts.
 import { mkdirSync } from 'node:fs';
+import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { createServer } from 'vite';
@@ -27,15 +28,19 @@ const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
-const page = await browser.newPage({ viewport: { width: 256, height: 256 } });
-for (const it of ids) {
-  await page.goto(`http://localhost:5199/thumbs.html?item=${it.id}`, { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => typeof window.fitThumb === 'function');
-  await page.waitForTimeout(800);
-  await page.evaluate(() => window.fitThumb());
-  await page.waitForTimeout(400);
-  await page.locator('canvas').screenshot({ path: join(root, 'public', shopThumbPath(it.id).slice(1)), omitBackground: true });
-  console.log('ok', it.id);
-}
+// Several pages at once, without motion: nobody is caught with closed eyes.
+const queue = [...ids];
+await Promise.all(Array.from({ length: Math.min(ids.length, Math.max(1, cpus().length)) }, async () => {
+  const page = await browser.newPage({ viewport: { width: 256, height: 256 }, reducedMotion: 'reduce' });
+  for (let it = queue.shift(); it; it = queue.shift()) {
+    await page.goto(`http://localhost:5199/thumbs.html?item=${it.id}`, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => typeof window.fitThumb === 'function' && window.thumbReady?.() !== false);
+    await page.waitForTimeout(800);
+    await page.evaluate(() => window.fitThumb());
+    await page.waitForTimeout(400);
+    await page.locator('canvas').screenshot({ path: join(root, 'public', shopThumbPath(it.id).slice(1)), omitBackground: true });
+    console.log('ok', it.id);
+  }
+}));
 await browser.close();
 await server.close();

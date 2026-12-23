@@ -12,6 +12,7 @@ import { ghost, myGame, onPlay, useGame, type Play } from '../three/playground';
 import type { Steering } from '../three/walkGround';
 import { walkers } from '../three/walkers';
 import { ICON, isleAct, useWhy } from './IsleCall';
+import { Compass } from './Compass';
 import { Explore } from './Shore';
 import { ShopThumb } from './ShopThumb';
 import './fight.css';
@@ -29,37 +30,31 @@ function useLeft(play: Play | null): number {
   return play ? Math.max(0, Math.ceil((play.until - performance.now()) / 1000)) : 0;
 }
 
-/** Which way the hill or the ghost is, and how far: they are often behind the great tree or out of the view. */
-function Compass({ handle, steering, to }: { handle: string; steering: MutableRefObject<Steering>; to: () => { x: number; z: number } | null | undefined }) {
-  const arrow = useRef<HTMLElement>(null);
-  const steps = useRef<HTMLSpanElement>(null);
-  const where = useRef(to);
-  where.current = to;
-  useEffect(() => {
-    const id = setInterval(() => {
-      const me = walkers.get(handle);
-      const at = where.current();
-      if (!me || !at || !arrow.current || !steps.current) return;
-      const x = at.x - me.x, z = at.z - me.z;
-      // Up is where the view looks.
-      const turn = Math.atan2(-x, -z) - steering.current.yaw;
-      arrow.current.style.transform = `rotate(${-turn}rad)`;
-      const far = Math.hypot(x, z);
-      steps.current.textContent = `${Math.round(far)} m`;
-      // Once there, nothing to point at.
-      steps.current.parentElement!.hidden = far < 2.6;
-    }, 90);
-    return () => clearInterval(id);
-  }, [handle, steering]);
-  return <span className="isle-compass" aria-hidden="true"><i ref={arrow}><svg viewBox="0 0 24 24"><path d="M12 2.5 19.5 20 12 15.8 4.5 20Z" /></svg></i><span ref={steps} /></span>;
-}
-
 /** Best first: in tag the one who had it least, elsewhere the most points. Whoever left is last. */
 function placed(g: GameView): { p: GamePlayer; i: number }[] {
   const all = g.who.map((p, i) => ({ p, i }));
   const left = (x: { p: GamePlayer }) => Number(x.p.score < 0);
   if (g.kind === 'hide') return all.sort((a, b) => left(a) - left(b) || Number(b.i === g.it) - Number(a.i === g.it) || Number(a.p.out) - Number(b.p.out) || b.p.score - a.p.score);
   return all.sort((a, b) => Number(a.p.out) - Number(b.p.out) || (g.kind === 'tag' ? a.p.score - b.p.score : b.p.score - a.p.score));
+}
+
+/** Who can still be touched by the one who has it, nearest first. */
+function nearest(g: GameView, handle: string) {
+  const me = walkers.get(handle);
+  let best: { x: number; z: number } | null = null, far = Infinity;
+  for (const p of g.who) {
+    const o = p.out || p.handle === handle ? undefined : walkers.get(p.handle);
+    const d = o && me ? Math.hypot(o.x - me.x, o.z - me.z) : Infinity;
+    if (o && d < far) [best, far] = [o, d];
+  }
+  return best;
+}
+/** Seconds before something that comes back every `every` milliseconds of the game; null while it is far, or when the game ends first. */
+function soonAgain(g: GameView, left: number, every: number, warn = 5): number | null {
+  if (g.phase !== 'go') return null;
+  const s = left % (every / 1000);
+  // Games last a whole number of these turns, so the last one is the end itself.
+  return s > 0 && s <= warn && left > warn ? s : null;
 }
 
 type Shout = { id: number; text: string; sub?: string; tone?: string; ms: number };
@@ -85,6 +80,8 @@ export function IsleHud({ handle, steering, onAgain, onError }: { handle: string
   const mine = myGame();
   const nameOf = (i: number | null | undefined) => (i == null ? '' : g?.who[i]?.name ?? '');
 
+  /** Who had it last: when that player goes home it lands on somebody else, who must hear it. */
+  const had = useRef<number | null>(null);
   const say = (text: string, sub?: string, tone?: string, ms = 1700) => setShout({ id: ++serial.current, text, sub, tone, ms });
   useEffect(() => {
     if (!shout) return;
@@ -120,11 +117,15 @@ export function IsleHud({ handle, steering, onAgain, onError }: { handle: string
   }, [g?.id, phase, at >= 0]);
 
   useEffect(() => onPlay((n) => {
-    if (n.k !== 'game' || !n.e) return;
+    if (n.k !== 'game') return;
+    const before = had.current;
+    had.current = n.play.g.it;
+    if (!n.e) return;
     const { e, play: { g } } = n;
     const me = g.who.findIndex((p) => p.handle === handle);
     if (me < 0) return;
     const name = (i: number) => g.who[i]?.name ?? '';
+    if (e.k === 'gone' && g.it === me && before !== me && (g.kind === 'tag' || g.kind === 'bomb')) return say(g.kind === 'bomb' ? w.bombYou : w.youHaveIt, g.kind === 'bomb' ? w.bombPass : w.passIt, 'red');
     if (e.k === 'boom') {
       const lives = g.bomb?.lives[e.who] ?? 0;
       const none = g.who.filter((p) => !p.out).length < 2;
@@ -161,11 +162,16 @@ export function IsleHud({ handle, steering, onAgain, onError }: { handle: string
             </>
           ) : <button className="walk-gold" onClick={() => act('join', { id: g.id })}>{w.join}</button>}
         </div>
+        {inside && g.who.length < 2 && !g.night && <small role="status">{w.alone}</small>}
       </section>
     );
 
   const blind = inside && role === 'it' && g.phase === 'hide';
   const hidden = g.who.filter((p, i) => i !== g.it && !p.out).length;
+  const hop = g.kind === 'hill' ? soonAgain(g, left, RULES.isle.hill.moveMs) : null;
+  const glint = g.kind === 'hide' ? soonAgain(g, left, RULES.isle.hide.hintMs) : null;
+  /** It is up to this player to touch somebody: the arrow shows the nearest. */
+  const chasing = inside && role === 'it' && (g.kind === 'tag' || g.kind === 'bomb');
   const chips = placed(g).filter(({ p, i }) => !(p.out && g.kind !== 'hide' && g.kind !== 'bomb') && !(g.kind === 'hide' && i === g.it)).slice(0, 6);
   return (
     <>
@@ -176,15 +182,16 @@ export function IsleHud({ handle, steering, onAgain, onError }: { handle: string
         </div>
       )}
       <section className="isle-bar" data-kind={g.kind} data-watch={!inside} aria-label={w.names[g.kind]}>
-        <div className="isle-clock" data-last={g.phase === 'go' && left <= 10}><span aria-hidden="true">{ICON[g.kind]}</span>{g.phase === 'ready' ? '–' : left}{inside && (g.kind === 'ghost' || g.kind === 'hill') && <Compass handle={handle} steering={steering} to={() => (g.kind === 'hill' ? g.hill : ghost)} />}</div>
+        <div className="isle-clock" data-last={g.phase === 'go' && left <= 10}><span aria-hidden="true">{ICON[g.kind]}</span>{g.phase === 'ready' ? '–' : left}{inside && (g.kind === 'ghost' || g.kind === 'hill' || chasing) && <Compass handle={handle} steering={steering} to={() => (g.kind === 'hill' ? g.hill : chasing ? nearest(g, handle) : ghost)} />}</div>
         {g.kind === 'bomb' && <p className="isle-fuse" data-heat={g.it == null ? 0 : g.bomb?.heat} aria-hidden="true"><i /><i /><i /><i /></p>}
         {g.kind === 'ghost' && g.ghost
           ? <p className="isle-veils" aria-label={w.veilsLeft(g.ghost.veils)}>{Array.from({ length: g.ghost.of }, (_, i) => <i key={i} data-on={i < g.ghost!.veils} />)}</p>
-          : g.kind === 'hide' && <p>{w.stillHidden(hidden)}</p>}
+          : g.kind === 'hide' && <p>{glint ? w.glintIn(glint) : w.stillHidden(hidden)}</p>}
+        {hop != null && <p>{w.movesIn(hop)}</p>}
         <ul>
           {chips.map(({ p, i }) => (
             <li key={p.handle} data-me={p.handle === handle} data-it={(g.kind === 'tag' || g.kind === 'bomb') && g.it === i} data-top={g.kind === 'hill' && g.hill?.on === i} data-out={p.out}>
-              <span>{p.name}</span>{g.kind === 'hide' ? null : g.kind === 'bomb' ? <b aria-label={w.livesLeft(g.bomb?.lives[i] ?? 0)}>{'❤️'.repeat(g.bomb?.lives[i] ?? 0)}</b> : <b>{p.score}</b>}
+              <span>{p.name}</span>{g.kind === 'hide' ? null : g.kind === 'bomb' ? <b aria-label={w.livesLeft(g.bomb?.lives[i] ?? 0)}>{'❤️'.repeat(g.bomb?.lives[i] ?? 0)}</b> : <b>{g.kind === 'hill' ? `${p.score}/${RULES.isle.hill.goal}` : g.kind === 'tag' ? `${p.score} s` : p.score}</b>}
             </li>
           ))}
         </ul>
@@ -209,14 +216,16 @@ function Result({ g, handle, onAgain, onClose }: { g: GameView; handle: string; 
   const at = g.who.findIndex((p) => p.handle === handle);
   const won = g.end?.winners.includes(at);
   const got = g.end?.tokens?.[at] ?? 0;
+  // Played to the end, but nobody ever stood alone on top.
+  const none = g.kind === 'hill' && !!g.end && !g.end.off && !g.end.winners.length;
   const off = !g.end || g.end.off || !g.end.winners.length;
   const names = (g.end?.winners ?? []).map((i) => g.who[i]?.name).filter(Boolean).join(', ');
   return (
     <section className="walk-card fight-card isle-result" aria-live="polite">
-      <h2>{off ? (g.kind === 'ghost' ? w.escaped : w.off) : won ? w.won : w.winner(names)}</h2>
-      {off && g.kind !== 'ghost' && <p>{w.offWhy}</p>}
+      <h2>{off ? (g.kind === 'ghost' ? w.escaped : none ? w.noWinner : w.off) : won ? w.won : w.winner(names)}</h2>
+      {off && g.kind !== 'ghost' && <p>{none ? w.noWinnerWhy : g.who.some((p) => p.out) ? w.offLeft : w.offWhy}</p>}
       {got > 0 ? <p className="isle-got"><i className="isle-coin" /> {w.got(got)}{g.night && <small>{w.double}</small>}</p> : !off && <p><small>{w.capped}</small></p>}
-      {g.who.length > 0 && !(off && g.kind !== 'ghost') && (
+      {g.who.length > 0 && !(off && g.kind !== 'ghost' && !none) && (
         <ol>
           {placed(g).slice(0, 8).map(({ p, i }) => (
             <li key={p.handle} className={i === at ? 'mine' : undefined}><span>{g.end?.winners.includes(i) ? '🏆 ' : ''}{p.name}</span><b>{p.score < 0 ? w.gone : g.kind === 'hide' && i === g.it ? w.found(p.score) : g.kind === 'ghost' ? w.veils(p.score) : g.kind === 'bomb' ? '❤️'.repeat(g.bomb?.lives[i] ?? 0) || '💥' : `${p.score} s`}</b></li>
