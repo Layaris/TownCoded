@@ -3123,7 +3123,7 @@ footer.site .game-icon { width: 16px; height: 16px; vertical-align: -3px; }
 }
 .game-alert-card { overflow-wrap: anywhere; }
 .shrine-outcomes { gap: 7px; margin: 0; padding: 0; list-style: none; }
-.lottery-nudge { align-items: center; text-align: center; gap: 10px; }
+.lottery-nudge { align-items: center; justify-items: center; text-align: center; gap: 10px; }
 .lottery-nudge > .game-icon { width: 50px; height: 50px; }
 .float-invites { display: contents; }
 .duel-fab { max-width: calc(100vw - 24px); bottom: calc(16px + var(--sab)); }

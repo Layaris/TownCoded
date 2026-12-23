@@ -118,7 +118,8 @@
 .fight-panel .fight-style-how { margin:10px 0 0; }
 .fight-card .fight-gain { margin:10px 0 6px; color:#ffdb93; font-weight:800; }
 .fight-fresh { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px 10px; color:#ffdb93; }
-.walk-hud .fight-close { position:absolute; top:8px; right:8px; padding:0; border-radius:50%; font-size:20px; }
+/* It stays in its corner while the list scrolls. */
+.walk-hud .fight-close { position:sticky; z-index:3; float:right; top:-8px; width:44px; height:44px; margin:-10px -12px -34px 0; padding:0; border-radius:50%; font-size:20px; }
 .walk-hud .fight-reload { min-height:38px; padding:5px 14px; font-size:13px; }
 
 .walk-hud .master-levels { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; padding:0; list-style:none; }

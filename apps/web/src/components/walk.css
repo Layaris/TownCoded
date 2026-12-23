@@ -158,7 +158,7 @@
 /* A narrow window with a mouse: the card leaves room for the chat. */
 @media (any-pointer:fine) and (max-width:1140px) { .walk-hud .tour-card { left:calc(max(250px,min(330px,34vw)) + 26px); right:16px; width:auto; max-width:430px; transform:none; } }
 /* Gifts and invitations wait: they would sit on the controls. */
-body:has(.walk-hud) :is(.daily-fab,.float-invites,.duel-fab) { display:none; }
+body:has(.walk-hud) :is(.daily-fab,.float-invites,.duel-fab,.old-hook-notice) { display:none; }
 
 /* The chat stays on the island: bottom left with a mouse, under the top buttons with a thumb stick. */
 body:has(.walk-hud) .walk-chat {
