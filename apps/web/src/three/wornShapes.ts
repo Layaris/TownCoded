@@ -36,9 +36,10 @@ const BANDS: Readonly<Record<string, readonly [number, number, number]>> = {
 const FIT = [0.83, 0.92, 0.88] as const, MID = 2.0;
 const fit = ([x, y, z]: V3): V3 => [x * FIT[0], MID + (y - MID) * FIT[1], Z + (z - Z) * FIT[2]];
 const loose = ([x, y, z]: V3): V3 => [x / FIT[0], MID + (y - MID) / FIT[1], Z + (z - Z) / FIT[2]];
+/** The same as a matrix. */
+export const toHead = new THREE.Matrix4().makeTranslation(0, MID, Z).multiply(new THREE.Matrix4().makeScale(...FIT)).multiply(new THREE.Matrix4().makeTranslation(0, -MID, -Z));
 const fitted = (parts: Worn[]) => {
-  const m = new THREE.Matrix4().makeTranslation(0, MID, Z).multiply(new THREE.Matrix4().makeScale(...FIT)).multiply(new THREE.Matrix4().makeTranslation(0, -MID, -Z));
-  for (const g of new Set(parts.filter((p) => !p.bone || p.bone === 'head').map((p) => p.geometry))) g.applyMatrix4(m);
+  for (const g of new Set(parts.filter((p) => !p.bone || p.bone === 'head').map((p) => p.geometry))) g.applyMatrix4(toHead);
   return parts;
 };
 /** The bare head, from the forehead up: height, half width, front, back (the lines of `head.py`). */

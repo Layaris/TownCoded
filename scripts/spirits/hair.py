@@ -156,6 +156,13 @@ def crown(h, places, end, w, top=74, lift=(.045, .075, .070, .040), out=.0, turn
 
 def fringe(h, locks, root=82, lift=.055, puff=.092, **k):
     """locks: (degrees at the root, x of the end, y of the end, width[, more lift]). They widen early and then run out in a long point."""
+    # Shorter and darker ones between them, so no gap shows the edge of the hair on the forehead.
+    line = sorted((l[:4] for l in locks), key=lambda l: l[1])
+    for (p0, x0, y0, w0), (p1, x1, y1, w1) in zip(line, line[1:]):
+        x, y = (x0 + x1) / 2 * FIT[0], max(y0, y1) + .055
+        e = face_at(x, min(y, 1.95), .022)
+        f = np.degrees(np.arctan2(x, e[2] - CENTER[2]))
+        h.lock([at((p0 + p1) / 2, root - 8, .030), at(f, 46, .050), at(f, 32, .045), e], max(w0, w1) * .86, root=.8, full=.50, point=1.5, high=.40, rows=12, sides=7, tone=.80)
     for phi, x, y, w, *more in locks:
         up, x = more[0] if more else 0, x * FIT[0]
         e = face_at(x, y, lift * .72 + up)
@@ -203,22 +210,27 @@ def hair_messy():
 def hair_spiky():
     h = Hair('spiky', 9)
     h.cap(NATURAL, .045)
-
-    def spike(phi, th, long, w, up=.55, back=.25, bend=.0):
-        """Born lying on the head, it turns away from it like a flame."""
-        n = way(phi, min(th + 14, 88))
-        d = unit(n * .85 + np.array([0, up, -back]))
-        m = at(phi, min(th + 15, 86), .085)
-        h.lock([at(phi, th - 6, .020), at(phi, th + 5, .070), m, m + d * long * .45 + np.array([0, -.02, 0]), m + d * long + np.array([0, .10 * long, 0])], w, root=.55, full=.36, point=1.45, high=.62, rows=14)
-    # Behind, layers that lie down and flick out at their ends; on top, large flames.
-    crown(h, np.linspace(104, 256, 8), lambda f: -36, .104, out=.040, point=1.7, high=.55)
-    crown(h, np.linspace(94, 266, 8), lambda f: -14, .108, top=76, lift=(.05, .105, .110, .185), point=1.55, high=.60)
-    crown(h, np.linspace(104, 256, 6), lambda f: 8, .112, top=80, lift=(.06, .125, .135, .255), point=1.5, high=.62)
-    for phi, th, long, w in ((78, 12, .22, .104), (-78, 12, .22, .104), (70, 34, .31, .122), (-70, 34, .31, .122), (112, 36, .34, .126), (-112, 36, .34, .126), (152, 38, .36, .128), (-152, 38, .36, .128),
-                             (34, 50, .36, .120), (-34, 50, .36, .120), (0, 58, .40, .124), (88, 62, .40, .128), (-88, 62, .40, .128), (180, 58, .42, .134)):
-        spike(phi, th, long, w, .75, .22)
-    h.both([at(56, 58, .05), at(68, 28, .090), at(72, 6, .075), [.492, 1.62, .185]], .066, point=1.6)
-    fringe(h, [(-44, -.400, 1.790, .088), (-24, -.255, 1.850, .108), (-6, -.060, 1.800, .116, .014), (18, .110, 1.880, .096), (34, .275, 1.835, .108, .010), (50, .405, 1.790, .084)], root=66, puff=.112, point=1.25)
+    # Layers that fall from the crown and kick out at their ends, further the higher they are.
+    crown(h, np.linspace(104, 256, 10), lambda f: -36, .088, out=.025, point=1.45, high=.50)
+    crown(h, np.linspace(92, 268, 10), lambda f: -17, .092, top=76, lift=(.05, .100, .098, .175), point=1.3, high=.54, turn=8)
+    crown(h, np.linspace(80, 280, 9), lambda f: 3, .098, top=79, lift=(.06, .118, .118, .235), point=1.25, high=.56, turn=-10)
+    crown(h, np.linspace(66, 294, 9), lambda f: 24, .100, top=82, lift=(.07, .130, .140, .275), point=1.25, high=.58, turn=10, tone=1.03)
+    crown(h, np.linspace(78, 268, 6), lambda f: 13, .050, top=74, lift=(.07, .130, .140, .265), point=1.2, high=.6, turn=-16, tone=1.06)
+    # On top they get up, each from its own place on the head and leaning back, the front ones shorter.
+    for phi, th, long, w, t in ((-52, 44, .27, .098, -14), (52, 45, .27, .098, 14), (-18, 50, .23, .094, -10), (19, 51, .24, .094, 12), (84, 42, .31, .106, 10), (-84, 42, .31, .106, -10), (114, 42, .33, .110, 8), (-114, 42, .33, .110, -8), (146, 42, .34, .110, 6), (-146, 42, .34, .110, -6), (180, 43, .34, .110, 3),
+                                (-38, 65, .30, .098, -10), (40, 66, .30, .098, 12), (0, 68, .27, .090, 6), (90, 62, .34, .104, 8), (-90, 62, .34, .104, -8), (135, 62, .35, .106, 6), (-135, 62, .35, .106, -6), (180, 64, .35, .106, 4), (70, 84, .33, .096, 6), (-110, 83, .34, .096, -6)):
+        n = way(phi, th)
+        d = unit(n * .80 + np.array([0, .34, -.30]) + way(phi + 90, 0) * t * .012)
+        r = at(phi, th, .055)
+        away = unit(np.cross(d, [0, 1, 0]) + 1e-6)
+        for s_, k, q in ((0, 1, 1), (1, .66, .52), (-1, .54, .46)):
+            o = away * s_ * w * .50
+            e = unit(d + away * s_ * .34 + n * abs(s_) * .12)
+            h.lock([r + o * .5 - d * .13, r + o, r + o + e * long * k * .45 + np.array([0, .012, 0]), r + o + e * long * k + n * long * .07], w * q, root=.80, full=.36, point=1.20, high=.66, rows=15 if not s_ else 11, sides=9 if not s_ else 7, tone=(1.02, 1.07, .97)[s_])
+    # Before the ears, and a fringe swept to one side with a few loose points.
+    h.both([at(54, 58, .05), at(66, 30, .092), at(71, 8, .078), [.488, 1.63, .185]], .058, point=1.4)
+    h.both([at(66, 48, .06), at(76, 26, .100), at(80, 4, .090), [.520, 1.60, .10]], .056, point=1.4)
+    fringe(h, [(-50, -.430, 1.760, .072), (-34, -.340, 1.815, .092, .008), (-16, -.185, 1.850, .100), (-2, -.045, 1.785, .098, .014), (10, .030, 1.870, .064, .024), (22, .150, 1.858, .096, .004), (38, .300, 1.812, .098, .010), (48, .235, 1.890, .056, .024), (56, .430, 1.755, .074)], root=68, puff=.108, point=1.2)
     return h.finish(HEAD)
 
 
@@ -303,7 +315,7 @@ def hair_bun():
     flower(h.part, top + [-.302, .154, .078], .078, rgb('#f7b6c4'), rgb('#f2c04e'), rot(0, -60, 0), 'head')
     # Loose locks at the temples and a light fringe.
     h.both([at(46, 52, .035), at(62, 28, .080), at(68, 6, .070), [.485, 1.60, .230], [.450, 1.47, .275]], .048, root=.4, full=.5, point=1.6, high=.55)
-    fringe(h, [(-26, -.385, 1.790, .080), (-20, -.250, 1.880, .092, .008), (4, -.330, 1.850, .060, .018), (28, .070, 1.905, .100), (34, .235, 1.880, .100, .010), (46, .385, 1.800, .086)], root=70, puff=.085)
+    fringe(h, [(-26, -.385, 1.790, .080), (-20, -.250, 1.880, .092, .008), (4, -.330, 1.850, .060, .018), (6, -.075, 1.925, .078, .004), (28, .070, 1.905, .100), (34, .235, 1.880, .100, .010), (46, .385, 1.800, .086)], root=70, puff=.085)
     return h.finish(HEAD)
 
 

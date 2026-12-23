@@ -355,8 +355,9 @@ if (kind < .5) {
   base_ = base_ + .004;
   base_ *= mix(.74, 1.0, smoothstep(.0, .45, v)) * mix(1.0, .74, smoothstep(.62, 1.0, side_));
   base_ = mix(base_, base_ * vec3(1.18, 1.09, 1.02) + vec3(.010, .006, .005), smoothstep(.55, 1.0, v) * .8);
-  // A few soft furrows along the lock.
-  base_ *= 1.0 + (hairNoise(vec2(n * .9, v * .7)) - .5) * .20 * seen_;
+  // A few soft furrows along the lock, and from close the single hairs in them.
+  float fine2_ = 1.0 - smoothstep(.10, .34, fwidth(n));
+  base_ *= 1.0 + (hairNoise(vec2(n * .9, v * .7)) - .5) * .22 * seen_ + (hairNoise(vec2(n * 3.7, v * 1.3 + 7.0)) - .5) * .30 * fine2_;
   base_ *= mix(vec3(.40, .37, .44), vec3(1.0), shade);
 } else if (kind < 3.5) {
   if (kind > 2.5 && vRest.z > .05 && vFront > .12) base_ = face(base_, vRest.xy, max(length(fwidth(vRest.xy)) * .5, .0004), aside(vRest.xy));
@@ -366,7 +367,7 @@ diffuseColor.rgb *= base_;
 `;
 
 const ROUGH = /* glsl */ `
-roughnessFactor = kind < .5 ? .86 : kind < 1.5 ? .60 : kind < 3.5 ? mix(.58, .10, wet) : kind < 4.5 ? .28 : vPaint.a;
+roughnessFactor = kind < .5 ? .86 : kind < 1.5 ? .60 : kind < 3.5 ? mix(.50, .10, wet) : kind < 4.5 ? .28 : vPaint.a;
 `;
 
 const GLOW = /* glsl */ `
@@ -380,7 +381,10 @@ const GLOW = /* glsl */ `
   if (kind < .5) totalEmissiveRadiance += (base_ * .55 + .05) * rim * .32 * shade;
   else if (kind > 1.5 && kind < 3.5) {
     // Light goes a little way into the skin: it never turns grey in the shade.
-    totalEmissiveRadiance += base_ * vec3(1.0, .70, .60) * (.42 + .24 * rim * sky) * (1.0 - wet) * shade;
+    float pale_ = smoothstep(.05, .45, dot(base_, vec3(.3, .59, .11)));
+    totalEmissiveRadiance += base_ * mix(vec3(.86, .80, .80), vec3(1.0, .70, .60), pale_) * (mix(.22, .40, pale_) + .24 * rim * sky) * (1.0 - wet) * shade;
+    // The down on the cheeks catches the sky at the edge of the face.
+    totalEmissiveRadiance += (base_ * .35 + vec3(.030, .032, .040)) * pow(1.0 - facing_, 2.2) * sky * (1.0 - wet) * shade * .55;
     totalEmissiveRadiance += base_ * wet * .30;
     // Changed: the eyes are lit.
     totalEmissiveRadiance += uBlaze.rgb * wet * uBlaze.w * .55;
@@ -402,7 +406,8 @@ if (kind > .5 && kind < 1.5) {
   vec3 across = normalize(cross(normalize(vStrand), normal) + 1e-5);
   float grows = sign(dot(across, -dFdx(vViewPosition) * dFdx(n) - dFdy(vViewPosition) * dFdy(n)) + 1e-9);
   float furrow = hairNoise(vec2(n * .9 + .4, vMark.w * .7)) - hairNoise(vec2(n * .9 - .4, vMark.w * .7));
-  normal = normalize(normal - across * grows * furrow * .30 * (1.0 - smoothstep(.25, .9, fwidth(n))));
+  float thin = hairNoise(vec2(n * 3.7 + .4, vMark.w * 1.3 + 7.0)) - hairNoise(vec2(n * 3.7 - .4, vMark.w * 1.3 + 7.0));
+  normal = normalize(normal - across * grows * (furrow * .30 * (1.0 - smoothstep(.25, .9, fwidth(n))) + thin * .20 * (1.0 - smoothstep(.10, .34, fwidth(n)))));
 }
 `;
 
@@ -415,7 +420,7 @@ if (kind > .5 && kind < 1.5) {
   vec3 tint = diffuseColor.rgb;
   vec3 light_ = clamp(reflectedLight.indirectDiffuse / max(tint, vec3(.02)), vec3(0.0), vec3(1.2));
   vec3 H = normalize(normalize(up_ * .95 + V * .70) + V);
-  float slip = (hairNoise(vec2(n * .8, 3.0)) - .5) * .10;
+  float slip = (hairNoise(vec2(n * .8, 3.0)) - .5) * .14 + (hairNoise(vec2(n * 3.7, 5.0)) - .5) * .16 * (1.0 - smoothstep(.10, .34, fwidth(n)));
   float a = dot(normalize(T + geometryNormal * slip), H), s = sqrt(max(1.0 - a * a, 0.0));
   // It dies away on the sides of a lock: on a tight curl a whole ring of light would look like a flat patch.
   float round_ = smoothstep(.10, .92, dot(geometryNormal, H));
