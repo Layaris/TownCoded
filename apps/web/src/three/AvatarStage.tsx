@@ -21,7 +21,7 @@ import { PortraitFallback } from './PreviewFallback';
 const portraitCenter = new THREE.Vector3();
 
 /** Shared portrait for the spirit, appearance editor and clothing previews. */
-export function AvatarStage({ tailor, stitch, look, outfit = null, head = null, accessory = null, aura = null, trail = null, shoes = null, charm = null, gadget = null, mount = null, level = 1, name, effectStudio = false, night: lighting, fitting }: { tailor?: boolean; stitch?: AgentView['stitch']; look: Look; outfit?: string | null; head?: string | null; accessory?: string | null; aura?: string | null; trail?: string | null; shoes?: string | null; charm?: string | null; gadget?: string | null; mount?: string | null; level?: number; name?: string; effectStudio?: boolean; night?: boolean; /** The spirit walks and jumps with what it wears. */ fitting?: Fitting }) {
+export function AvatarStage({ tailor, stitch, look, outfit = null, dye, steed, head = null, accessory = null, aura = null, trail = null, shoes = null, charm = null, gadget = null, mount = null, level = 1, name, effectStudio = false, night: lighting, fitting }: { tailor?: boolean; stitch?: AgentView['stitch']; look: Look; outfit?: string | null; dye?: string | null; /** What its mount wears. */ steed?: AgentView['steed']; head?: string | null; accessory?: string | null; aura?: string | null; trail?: string | null; shoes?: string | null; charm?: string | null; gadget?: string | null; mount?: string | null; level?: number; name?: string; effectStudio?: boolean; night?: boolean; /** The spirit walks and jumps with what it wears. */ fitting?: Fitting }) {
   const { theme } = useTheme();
   const drive = useRef<Walk | null>(null);
   const night = lighting ?? theme === 'dark';
@@ -41,6 +41,8 @@ export function AvatarStage({ tailor, stitch, look, outfit = null, head = null, 
       workshop: null,
       stitch, look,
       outfit,
+      dye,
+      steed,
       head,
       accessory,
       aura,
@@ -65,7 +67,7 @@ export function AvatarStage({ tailor, stitch, look, outfit = null, head = null, 
       visit: null,
       ais: [],
     }),
-    [stitch, look, outfit, head, accessory, aura, trail, shoes, charm, gadget, mount, level, name],
+    [stitch, look, outfit, dye, steed, head, accessory, aura, trail, shoes, charm, gadget, mount, level, name],
   );
   return (
     <GraphicAsset fallback={<PortraitFallback look={look} name={name} />}>

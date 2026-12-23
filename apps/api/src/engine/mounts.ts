@@ -19,7 +19,7 @@ export abstract class EngineMounts extends EngineCourses {
   /** Read for every spirit of every snapshot: kept until something about that spirit's mounts changes. */
   private stables = new Map<number, MountRow[]>();
 
-  private mountsOf(agentId: number): MountRow[] {
+  protected mountsOf(agentId: number): MountRow[] {
     let rows = this.stables.get(agentId);
     if (!rows) {
       rows = this.all<MountRow & Record<string, string | number | null>>(`SELECT kind, egg, minutes, saddle, bells, banner FROM mounts WHERE agent_id = ? ORDER BY got_at, kind`, agentId);
@@ -157,7 +157,7 @@ export abstract class EngineMounts extends EngineCourses {
     });
   }
 
-  private put(a: AgentRow, kind: MountKind, what: 'saddle' | 'bells' | 'banner', value: string | number | null) {
+  protected put(a: AgentRow, kind: MountKind, what: 'saddle' | 'bells' | 'banner', value: string | number | null) {
     this.run(`UPDATE mounts SET ${what} = ? WHERE agent_id = ? AND kind = ?`, value, a.id, kind);
     this.changed(a.id, this.islandOfAgent(a));
   }

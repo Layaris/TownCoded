@@ -1289,6 +1289,11 @@ export class World extends DurableObject<Env> {
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can look after the mounts.');
         this.limit(`stable:${a.id}`, 40, 60_000);
         return ok(b.step === 'make' ? e.makeTack(a, b.tack) : b.step === 'wear' ? e.wearTack(a, b.kind, b.tack, b.on) : e.stable(a));
+      // The dye works: colours for clothes and saddles.
+      case 'dyes':
+        if (!human) throw new GameError(403, 'humans_only', 'Only your human can choose the colours.');
+        this.limit(`dyes:${a.id}`, 40, 60_000);
+        return ok(b.step === 'make' ? e.makeDye(a, b.dye) : b.step === 'wear' ? e.wearDye(a, b.what, b.dye) : e.dyeWorks(a));
       case 'climb':
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can climb over the island.');
         this.limit(`climb:${a.id}`, 30, 60_000);

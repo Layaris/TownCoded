@@ -22,6 +22,7 @@ import { AiKeys } from '../components/AiKeys';
 import { ActivitiesPanel } from '../components/ActivitiesPanel';
 import { InteriorPanel } from '../components/InteriorPanel';
 import { StablePanel } from '../components/StablePanel';
+import { DyeWorks } from '../components/DyeWorks';
 import { ForgePanel } from '../components/ForgePanel';
 import { TipCard, placeHref, useGuide } from '../components/Guide';
 import { DailyMissions, scrollWhenReady } from '../components/DailyMissions';
@@ -206,12 +207,12 @@ function RecoveryCode({ code }: { code: string }) {
 
 type Agent = SessionInfo['agents'][number];
 type Section = 'spirit' | 'home' | 'shop' | 'today' | 'ai';
-type HomePart = 'plot' | 'inside' | 'forge' | 'stable';
+type HomePart = 'plot' | 'inside' | 'forge' | 'stable' | 'dyes';
 type TodayPart = 'today' | 'play';
 
-/** What each hash opens. #plot, #inside, #forge, #stable, #shop and #play are linked from the island, the tips and old pages. */
+/** What each hash opens. #plot, #inside, #forge, #stable, #dyes, #shop and #play are linked from the island, the tips and old pages. */
 const PLACES: Record<string, Section> = {
-  spirit: 'spirit', home: 'home', plot: 'home', inside: 'home', forge: 'home', stable: 'home', shop: 'shop', today: 'today', play: 'today', ai: 'ai',
+  spirit: 'spirit', home: 'home', plot: 'home', inside: 'home', forge: 'home', stable: 'home', dyes: 'home', shop: 'shop', today: 'today', play: 'today', ai: 'ai',
 };
 
 /** The nearer of the two ways to the next rank (tasks or hours), as in RankProgress. */
@@ -237,7 +238,7 @@ function Desk({ session, agent, onChange, freshCode, following, inbox, account }
   // A spirit that is switched off has nothing to do today: its AIs come first.
   const place = PLACES[hash] ? hash : agent.revoked ? 'ai' : 'today';
   const section = PLACES[place]!;
-  const homeParts: HomePart[] = agent.island ? ['plot', 'inside', 'forge', 'stable'] : ['inside', 'stable'];
+  const homeParts: HomePart[] = agent.island ? ['plot', 'inside', 'forge', 'stable', 'dyes'] : ['inside', 'stable', 'dyes'];
   const homePart = homeParts.find((p) => p === place) ?? homeParts[0]!;
   const todayPart: TodayPart = place === 'play' || agent.revoked ? 'play' : 'today';
 
@@ -308,7 +309,7 @@ function Desk({ session, agent, onChange, freshCode, following, inbox, account }
     },
   ];
   const panel = (id: Section) => ({ role: 'tabpanel', id: panelId('me', id), 'aria-labelledby': tabId('me', id), hidden: section !== id });
-  const stage = { stitch: agent.stitch, outfit: agent.outfit, head: agent.head, accessory: agent.accessory, aura: agent.aura, shoes: agent.shoes, charm: agent.charm, gadget: agent.gadget, mount: agent.mount, level: agent.level };
+  const stage = { stitch: agent.stitch, outfit: agent.outfit, dye: agent.dye, steed: agent.steed, head: agent.head, accessory: agent.accessory, aura: agent.aura, shoes: agent.shoes, charm: agent.charm, gadget: agent.gadget, mount: agent.mount, level: agent.level };
 
   return (
     <article className="me-desk">
@@ -367,8 +368,8 @@ function Desk({ session, agent, onChange, freshCode, following, inbox, account }
             <div className="me-sub">
               <SectionTabs group="me-home" className="me-parts" label={m.homeNav} value={homePart} onPick={open} tabs={homeParts.map((id) => ({
                 id,
-                icon: id === 'plot' ? 'construction' : id === 'inside' ? 'rooms' : id === 'forge' ? 'forge' : 'fox',
-                label: id === 'plot' ? t.plotUi.open : id === 'inside' ? t.interior.open : id === 'forge' ? t.forge.open : t.stable.open,
+                icon: id === 'plot' ? 'construction' : id === 'inside' ? 'rooms' : id === 'forge' ? 'forge' : id === 'dyes' ? 'kimono' : 'fox',
+                label: id === 'plot' ? t.plotUi.open : id === 'inside' ? t.interior.open : id === 'forge' ? t.forge.open : id === 'dyes' ? t.dyes.open : t.stable.open,
               } as const))} />
               {session.plot && (
                 <a className="me-place" href={`/world/${session.plot.island}`}>
@@ -382,6 +383,7 @@ function Desk({ session, agent, onChange, freshCode, following, inbox, account }
                 {homePart === 'plot' && <PlotPanel agent={agent} onChange={onChange} />}
                 {homePart === 'inside' && <InteriorPanel handle={agent.handle} agent={agent} editable onPurchase={onChange} />}
                 {homePart === 'stable' && <StablePanel handle={agent.handle} onChange={onChange} />}
+                {homePart === 'dyes' && <DyeWorks handle={agent.handle} stage={{ look: agent.look, ...stage }} onChange={onChange} />}
                 {homePart === 'forge' && <ForgePanel handle={agent.handle} onChange={onChange} />}
               </div>
             </div>

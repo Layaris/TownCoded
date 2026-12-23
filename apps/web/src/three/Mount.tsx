@@ -4,7 +4,7 @@ import { useLoader } from '@react-three/fiber';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { MOUNT_KINDS, TACK, TACK_BY_ID, type MountLook, type MountStage } from '@towncoded/shared';
+import { MOUNT_KINDS, TACK, saddlePaints, type MountLook, type MountStage } from '@towncoded/shared';
 import { enableMeshopt } from './gltf';
 import { graphicsAssets } from './graphics';
 import { MountRig, type Ride } from './mountMotion';
@@ -41,7 +41,7 @@ const at = new THREE.Vector3();
 
 /** The colours of what a mount wears, from what the server says of it. */
 export function mountWear(look: MountLook | undefined, clan: { color: string; tag: string } | null | undefined): MountWear {
-  return { saddle: (look?.saddle && TACK_BY_ID.get(look.saddle)?.paints) || null, bells: !!look?.bells, banner: look?.banner && clan ? { color: clan.color, tag: clan.tag } : null };
+  return { saddle: saddlePaints(look?.saddle), bells: !!look?.bells, banner: look?.banner && clan ? { color: clan.color, tag: clan.tag } : null };
 }
 
 export const isMount = (id: string | null | undefined): id is string => !!id && KINDS.has(id);

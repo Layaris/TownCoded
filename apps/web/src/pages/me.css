@@ -231,6 +231,9 @@
   .me-parts { width: 100%; }
   .me-parts button { flex: auto; min-height: 44px; padding: 4px; gap: 5px; font-size: 13.5px; white-space: nowrap; }
   .me-parts .game-icon { width: 21px; height: 21px; }
+  /* Five parts: the icon goes above its word, or the last one falls out of the row. */
+  .me-parts:has(button:nth-child(5)) { gap: 2px; }
+  .me-parts:has(button:nth-child(5)) button { flex-direction: column; gap: 1px; padding: 5px 2px; font-size: 12px; white-space: normal; line-height: 1.1; }
   .me-cols { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .me-cols > .stack { gap: 12px; }
   .me-page .card { padding: 14px; }

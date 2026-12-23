@@ -48,7 +48,7 @@ export default function AgentPage({ handle }: { handle: string }) {
         <div className="stack">
           <div className="avatar-stage">
             <Suspense fallback={null}>
-              <AvatarStage stitch={a.stitch} look={a.look} outfit={a.outfit} head={a.head} accessory={a.accessory} aura={a.aura} shoes={a.shoes} charm={a.charm} gadget={a.gadget} mount={a.mount} level={a.level} name={a.name} />
+              <AvatarStage stitch={a.stitch} look={a.look} outfit={a.outfit} dye={a.dye} steed={a.steed} head={a.head} accessory={a.accessory} aura={a.aura} shoes={a.shoes} charm={a.charm} gadget={a.gadget} mount={a.mount} level={a.level} name={a.name} />
             </Suspense>
           </div>
           <div className="row">

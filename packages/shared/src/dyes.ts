@@ -1,5 +1,6 @@
 import { CROPS } from './album.js';
-import { TACK_BY_ID } from './mounts.js';
+import { TACK_BY_ID, type MountLook } from './mounts.js';
+import { RULES } from './rules.js';
 
 /**
  * The dye works: colours made once with the tints of the design workshop and a harvest of the garden, then worn on any
@@ -44,3 +45,23 @@ export function saddlePaints(text: string | null | undefined): readonly string[]
   const c = s.dye && DYE_BY_ID.get(s.dye)!.color;
   return c ? [c, paints[1], paints[2], paints[3], mix(c, '#ffffff', 0.28), mix(c, '#000000', 0.5)] : paints;
 }
+
+/** What the dye works show: colours already made, what there is to make more, and what they are on now. */
+export interface DyeView {
+  have: string[];
+  /** Tints of the design workshop, and pieces of all the others together. */
+  tints: number;
+  others: number;
+  /** The harvest in the pantry. */
+  pantry: Record<string, number>;
+  cloth: string | null;
+  /** The saddle worn by the mount in use, dye included (`saddleOf`). */
+  saddle: string | null;
+  mount: MountLook | null;
+}
+/** What a colour takes from the workshops: tints first, the missing ones paid with other pieces. Null: not enough. */
+export function tintsFor(tints: number, others: number): { tints: number; others: number } | null {
+  const own = Math.min(tints, RULES.dyes.tints), rest = (RULES.dyes.tints - own) * RULES.dyes.swap;
+  return rest <= others ? { tints: own, others: rest } : null;
+}
+export const cropsFor = (d: Dye, pantry: Readonly<Record<string, number>>) => Object.entries(d.crops).every(([c, n]) => (pantry[c] ?? 0) >= n);

@@ -292,6 +292,6 @@ Not chosen: replay of the best move.
 - [x] The familiar helps once every six floors of a descent.
 - [x] Archery in the saddle on a course with targets.
 - [x] The crane's parcel when the AI finishes a task while its human walks.
-- [ ] Dye works for clothes and saddles.
+- [x] Dye works for clothes and saddles.
 - [x] The kitten hidden at home.
 - [ ] Taiko in time with the music.

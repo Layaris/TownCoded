@@ -186,6 +186,8 @@ export interface AgentRow extends Row {
   categories: string;
   look: string;
   outfit: string | null;
+  /** The colour of the clothes, from the dye works. */
+  dye: string | null;
   head: string | null;
   accessory: string | null;
   dusk: string | null;
