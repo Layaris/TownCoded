@@ -384,26 +384,34 @@ def fish_print(m, x, y, w, h, ink, turned=1):
 def rug(m, x, z, w, d, ground, line, motif, round_=False):
     """A woven rug, thin enough to walk on: border, field with small stars of hemp, fringes at its ends."""
     if round_:
-        r = np.linspace(0, 1, 24)
-        t = np.linspace(0, 2 * np.pi, 73)
-        R, T = np.meshgrid(r, t, indexing='ij')
-        X, Z = np.sin(T) * R * w / 2, np.cos(T) * R * d / 2
-        band = (np.abs(R - .90) < .035) | (np.abs(R - .30) < .025)
-        petals = (np.abs(R - .60 - .16 * np.cos(T * 8)) < .040)
-        c = np.where(band[..., None], rgb(line), np.where(petals[..., None], rgb(motif), rgb(ground)))
-    else:
-        X, Z = grid(-w / 2, w / 2, -d / 2, d / 2, .032)
-        e = np.minimum(w / 2 - np.abs(X), d / 2 - np.abs(Z))
-        q = .36
-        a, b = np.abs((X / q) % 1 - .5), np.abs((Z / q) % 1 - .5)
-        star = (np.abs(a + b - .5) < .075) | (np.maximum(a, b) < .07)
-        c = np.where((e > .15)[..., None] & star[..., None], rgb(motif), rgb(ground))
-        c = np.where(((e > .07) & (e < .115))[..., None], rgb(line), c)
-        for s_ in (-1, 1):
-            for i in range(int(d / .045)):
-                zz = z - d / 2 + .02 + i * .045
-                m.box((.055, .004, .012), (x + s_ * (w / 2 + .024), FY + .010, zz), line, 'cloth', bevel=0, seg=0, hide='y-')
-    m.sheet(np.stack([x + X, np.full_like(X, FY + .013), z + Z], -1), c * (.94 + .10 * noise3(np.stack([X * 9, Z * 9, X * 0], -1)))[..., None], 'cloth', uv=np.stack([X, Z], -1), close=round_, flip=not round_, ao=.6)
+        # Rings side by side, each of its own colour, and a flower of eight petals on top: clean edges at any distance.
+        t = np.linspace(0, 2 * np.pi, 57)
+        flat = lambda r, t_, y, c, **k: m.sheet(np.stack([x + np.sin(t_) * r * w / 2, np.full_like(r, y), z + np.cos(t_) * r * d / 2], -1), c, 'cloth',
+                                              uv=np.stack([np.sin(t_) * r * w / 2, np.cos(t_) * r * d / 2], -1), ao=.6, **k)
+        ends = (0, .10, .27, .31, .82, .86, .90, .955, 1)
+        for r0, r1, c in zip(ends, ends[1:], (line, ground, line, ground, motif, ground, line, ground)):
+            R, T = np.meshgrid([r0, r1], t, indexing='ij')
+            flat(R, T, FY + .013, c)
+        for i in range(16):
+            big = i % 2 == 0
+            k, e = np.meshgrid(np.linspace(0, 1, 11), [-1., 0., 1.], indexing='ij')
+            mid = i * np.pi / 8
+            for size, c in ((1, line if big else motif), (.72, motif if big else ground)):
+                r = .36 + (.40 if big else .22) * (.5 + (k - .5) * size)
+                flat(r, mid + e * np.sin(np.pi * k) ** .8 * (.15 if big else .07) * size, FY + (.0165 if size == 1 else .0195), c, solid=False)
+        return
+    X, Z = grid(-w / 2, w / 2, -d / 2, d / 2, .032)
+    e = np.minimum(w / 2 - np.abs(X), d / 2 - np.abs(Z))
+    q = .36
+    a, b = np.abs((X / q) % 1 - .5), np.abs((Z / q) % 1 - .5)
+    star = (np.abs(a + b - .5) < .075) | (np.maximum(a, b) < .07)
+    c = np.where((e > .15)[..., None] & star[..., None], rgb(motif), rgb(ground))
+    c = np.where(((e > .07) & (e < .115))[..., None], rgb(line), c)
+    for s_ in (-1, 1):
+        for i in range(int(d / .045)):
+            zz = z - d / 2 + .02 + i * .045
+            m.box((.055, .004, .012), (x + s_ * (w / 2 + .024), FY + .010, zz), line, 'cloth', bevel=0, seg=0, hide='y-')
+    m.sheet(np.stack([x + X, np.full_like(X, FY + .013), z + Z], -1), c * (.94 + .10 * noise3(np.stack([X * 9, Z * 9, X * 0], -1)))[..., None], 'cloth', uv=np.stack([X, Z], -1), flip=True, ao=.6)
 
 
 def wind_chime(m, x, y, z, color):
@@ -788,11 +796,11 @@ def room_sky(m):
     for i, (x, y, w) in enumerate([(-1.30, 1.55, .62), (-1.05, 1.36, .44), (1.50, 1.62, .46), (-1.45, .74, .50), (1.52, .66, .46)]):
         cloud(m, x, y, w, IN + .006)
     with m.at(X0 + .078, 0, 0, ry=90):
-        for x, y, w in ((-1.2, 1.5, .8), (-.2, 1.18, .7), (.9, 1.52, .6), (-.9, .78, .6), (.55, .80, .66)):
+        for x, y, w in ((-1.2, 1.5, .8), (.12, 1.20, .6), (.9, 1.52, .6), (-.9, .78, .6), (.55, .80, .66)):
             cloud(m, x, y, w, .004)
         # The moon from new to full and back, in brass on dark lacquer.
         for i in range(7):
-            x, k = -1.46 + i * .205 + (.10 if i > 5 else 0), (i - 3) / 3
+            x, k = -1.58 + i * .19, (i - 3) / 3
             y = 1.17 + .055 * np.cos((i - 3) * .52)
             m.lathe([(0, .010), (.068, .010), (.074, .004), (.074, 0)], (x, y, .006), 24, '#1b2038', look='lacquer', R=turn(x=90), ao=.4)
             t = np.linspace(-np.pi / 2, np.pi / 2, 13)
