@@ -507,12 +507,12 @@ def collar(p, color, lift, width, v=1.02, wide=.115, edge=None, cross=.055, end=
              front(s * .010, v + .015, up)]
         if stop is None:
             k += [front(-s * cross, end, up)]
-        P = curve(k, 40)
+        P = curve(k, 32)
         d = unit(np.gradient(P, axis=0))
         o = P * [1, 0, 1] + [0, 0, .03]
         o[:, 1] = .45 * smooth(1.18, 1.32, P[:, 1])
-        V, T = pipe(P, width, 12, flat, up=unit(o))
-        u = np.repeat(np.linspace(0, 1, 42), 12)
+        V, T = pipe(P, width, 10, flat, up=unit(o))
+        u = np.repeat(np.linspace(0, 1, 34), 10)
         p.add('cloth', V, T, color, trunk_skin, flow=np.stack([u, u, np.zeros(len(u)), np.ones(len(u))], 1))
         if edge is not None:
             side = np.cross(d, unit(o)) * (1 if s > 0 else 1)
@@ -761,7 +761,7 @@ def hakama(p, color, low=.115, seed=0.0):
 
 def coat(p, color, low=.47, gap=.34, trim=None, band='#e9dcc0', pattern=PLAIN, lift=.040, flare=.055, lining='#efe3d0', width=.032, seed=0.4, edge=None, closed_at=None, hem=None, scale=1.0):
     """A jacket open in front, its collar running down both edges."""
-    n, m = 38, 100
+    n, m = 38, 92
     ys = np.concatenate([np.linspace(1.320, 1.16, 9), np.linspace(1.13, low, n - 9)])
     u = np.linspace(0, 1, m)
     table = [*BODY[:-1], (.80, .276, .216, 0), (.60, .300, .236, 0), (low - .01, .300 + flare, .236 + flare, 0)]
@@ -810,8 +810,8 @@ def coat(p, color, low=.47, gap=.34, trim=None, band='#e9dcc0', pattern=PLAIN, l
     P = np.concatenate([left[::1], neck, right])
     # Points at an even pace, then rounded: the cloth has no corners where it climbs on the shoulder.
     way = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
-    P = np.stack([np.interp(np.linspace(0, way[-1], 96), way, P[:, i]) for i in range(3)], 1)
-    for _ in range(14):
+    P = np.stack([np.interp(np.linspace(0, way[-1], 74), way, P[:, i]) for i in range(3)], 1)
+    for _ in range(9):
         P[1:-1] = P[1:-1] * .5 + (P[:-2] + P[2:]) * .25
     o = unit(np.stack([P[:, 0] * .8, .55 * smooth(1.16, 1.33, P[:, 1]), P[:, 2] + .04], 1))
     V, T = pipe(P + o * .012, width, 10, .30, up=o)

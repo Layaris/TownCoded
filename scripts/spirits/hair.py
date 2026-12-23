@@ -387,7 +387,7 @@ def hair_curly():
     edge = lambda f: float(np.interp(f, [0, 35, 52, 64, 72, 84, 100, 125, 180], [24, 21, 16, 3, -7, -4, -9, -28, -37]))
     mop(h, ((18, 44, edge, .074, .078, 0), (16, 60, lambda f: edge(f) + (18 if f > 60 else 10), .078, .112, 11), (13, 76, lambda f: max(edge(f) + 32, 38), .080, .138, 4), (8, 87, lambda f: 60, .076, .158, 20),
             # On the neck, where the first ones leave the head bare.
-            (17, 16, lambda f: edge(f) + 4 if f > 92 else None, .072, .092, 6)))
+            (17, 16, lambda f: edge(f) + 4 if f > 92 else None, .072, .092, 6)), cut=36)
     return h.finish(HEAD)
 
 
@@ -400,7 +400,7 @@ def ringlet(h, start, end, r, w, turns, tone=1.0, phase=0.0, sway=(0, 0, 0)):
     k = r * smooth(0, .12, t) * (1 - .35 * smooth(.6, 1, t))
     an = t * turns * 2 * np.pi + phase
     pts = mid + np.stack([np.cos(an) * k, 0 * k, np.sin(an) * k], 1)
-    m = int(turns * 14.5) + 6
+    m = int(turns * 11.4) + 6
     out = np.stack([np.interp(np.linspace(0, 1, m), t, v) for v in (np.cos(an), .25 + 0 * an, np.sin(an))], 1)
     h.lock(list(pts), w, root=.7, full=.4, point=3.2, high=.8, rows=m, sides=8, out=out, tone=tone)
 
@@ -409,7 +409,7 @@ def hair_curly_long():
     h = Hair('curly_long', 19)
     h.cap(lambda f: np.minimum(NATURAL(f), 27), .060, tone=.70)
     edge = lambda f: float(np.interp(f, [0, 30, 50, 70, 180], [25, 22, 17, 6, 2]))
-    mop(h, ((14, 46, edge, .074, .074, 0), (12, 64, lambda f: edge(f) + 12, .078, .106, 13), (8, 84, lambda f: 48, .078, .136, 6), (15, 38, lambda f: 0 if f > 88 else None, .076, .096, 7), (18, 70, lambda f: 34 if f > 138 else None, .080, .128, 0)), cut=30)
+    mop(h, ((14, 46, edge, .074, .074, 0), (12, 64, lambda f: edge(f) + 12, .078, .106, 13), (8, 84, lambda f: 48, .078, .136, 6), (15, 38, lambda f: 0 if f > 88 else None, .076, .096, 7), (18, 70, lambda f: 34 if f > 138 else None, .080, .128, 0)), cut=26)
     # A darker curtain under the curls, so nothing shows through.
     for phi in np.linspace(112, 248, 8):
         p = phi if phi < 180 else phi - 360

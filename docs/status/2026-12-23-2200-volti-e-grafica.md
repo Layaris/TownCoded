@@ -24,3 +24,4 @@ Asked by the owner: the faces online looked too round and unnatural; the rest of
 - Hair from above and from behind, the side who plays always sees: a whorl closes the top of the head (`whorl()` in `hair.py`), curls on the neck; `/spirits.html?...&high=0.8` looks from there.
 - Skirts of the robes: the step is shared by a wider strip of cloth, the pattern no longer smears between the legs (`skirt_skin()`).
 - Stone from near has flakes, dark hollows and hairline cracks, also the blue rock in the shade under the floating islands (`handGrain.ts`).
+- Lords and yokai weigh 255-307 KB each instead of 354-511: `pack.mjs` keeps 12,500 triangles at most (`MOST`) and writes large pictures again; hair and clothes under 40,000 triangles.
