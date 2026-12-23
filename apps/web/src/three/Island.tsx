@@ -2,7 +2,7 @@ import { Noren } from './Embroidery';
 import { onStage } from './onStage';
 import { PAINTS } from '@towncoded/shared';
 import { ZenGarden } from './ZenGarden';
-import { memo, useContext, useState } from 'react';
+import { Suspense, memo, useContext, useState } from 'react';
 import { nextCall, petVoice } from '../petVoice';
 import { useWalkers, walkers, hearing } from './walkers';
 import { HomeSpirits, PetCoat, YoungPet, PetCharmMesh, PawTrail } from './PetDetails';
@@ -29,6 +29,8 @@ import {
 import { Terrain } from './Terrain';
 import { DioramaLand, DioramaModel } from './Diorama';
 import { detailedGraphics } from './graphics';
+import { Creature } from './Creature';
+import { creatureFor } from './creature';
 import { LanternPool } from './MachiyaLight';
 import { Ascension } from './Ascension';
 import { ContactShadow } from './ContactShadow';
@@ -174,6 +176,7 @@ function EventScene({ event, night, snowy }: { event: IslandEvent; night: number
     <group position={[at.x, 0, at.z]} rotation={[0, at.ry, 0]}>
       <Landmark id={kind} night={night} snowy={snowy}
         fallback={<Vox original model={`event:${kind}`} parts={() => eventParts(kind)} />} />
+      {detailedGraphics && kind === 'traveler' && <Suspense fallback={null}><Creature look={creatureFor('host:traveler')!} pet={false} castShadow receiveShadow /></Suspense>}
       {detailedGraphics && <LanternPool at={[0, .028, .81]} night={night} width={kind === 'night_market' ? 2.5 : 1.6} />}
       {!reducedMotion && <Sparkles count={kind === 'night_market' ? 12 : 8} scale={[2.4, 2, 2.05]}
         position={[0, 1.5, 0]} size={3.25} speed={.38} color={kind === 'night_market' ? '#ffd58c' : '#cbbbdc'} />}

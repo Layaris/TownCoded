@@ -575,49 +575,10 @@ function bell(m) { m.put(tube([[0, 0, 0], [0, -0.05, 0]], 0.005, { n: 1, sides: 
 function masks(m, [x, y, z]) {
   for (const [i, c] of [C.white, '#c9443a', '#f3dcc4'].entries()) m.at([x + i * 0.42, y, z], 0, () => { m.put(ball(0.085, [1, 1.12, 0.45], 12), c, { mat: 'lacquer' }); for (const s of [-1, 1]) { m.put(ball(0.014, [1.7, 0.6, 0.6], 6).rotateZ(s * 0.35).translate(s * 0.034, 0.012, 0.040), C.ink); if (i < 2) m.put(new THREE.ConeGeometry(0.022, 0.07, 6).rotateZ(-s * 0.2).translate(s * 0.05, 0.105, 0.0), i ? C.cream : c); else m.put(ball(0.018, [1, 0.8, 0.4], 6).translate(s * 0.045, -0.025, 0.036), '#ec9a8f'); } m.put(ball(0.012, [1.8, 0.7, 0.6], 6).translate(0, -0.05, 0.036), '#a5322a'); });
 }
-/** The spirit who travels: a round tanuki with a straw hat, a cape, a pack taller than its head, a staff with a lantern. */
+/** What the traveller carries: a chest taller than its head, a staff with a lantern, its crates. The tanuki itself is in ../creatures/hosts.py. */
 function traveler(m) {
-  const FUR = '#a9795a', DARKER = '#6d4a3a', MASK = '#8a6250', BELLY = '#ecd6b2', CAPE = '#4f8480';
-  const body = blobs([[0, 0.42, 0, 0.30, 1, 1.05, 0.92], [0, 0.26, 0.02, 0.29, 1.06, 0.8, 0.98], [0, 0.80, 0.03, 0.255, 1.08, 0.92, 1], [0, 0.76, 0.17, 0.11, 1.5, 0.8, 1], [-0.215, 0.965, 0.0, 0.065], [0.215, 0.965, 0.0, 0.065]], 26);
-  // The colours of the coat melt one into the other: light belly and cheeks, dark around the eyes.
-  const soft = (v, a, b) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, dye = new THREE.Color();
-  m.put(sculpt(body, [-0.45, 0, -0.42], [0.45, 1.1, 0.42], 0.0125), '#ffffff', { vary: 0, dirt: 0, paint: (p, n, c) => {
-    c.set(FUR).lerp(dye.set(DARKER), 0.45 * soft(-p.z, 0, 0.3) + 0.6 * soft(p.y, 0.93, 1.0));
-    if (p.y < 0.62) c.lerp(dye.set(BELLY), soft(p.z, 0.06, 0.16) * (1 - soft(Math.abs(p.x), 0.15, 0.21)) * soft(p.y, 0.08, 0.16));
-    else {
-      const x = Math.abs(p.x), front = soft(p.z, 0.06, 0.15), eye = Math.hypot((x - 0.125) / 1.35, (p.y - 0.792) / 0.80 + (x - 0.125) * 0.35);
-      c.lerp(dye.set(BELLY), front * Math.max(1 - soft(p.y, 0.755, 0.80), (1 - soft(x, 0.020, 0.045)) * (1 - soft(p.y, 0.86, 0.95))));
-      c.lerp(dye.set(MASK), front * (1 - soft(eye, 0.066, 0.086)));
-      c.lerp(dye.set('#f6e3c2'), front * (1 - soft(Math.hypot((x - 0.115) / 1.5, p.y - 0.893), 0.018, 0.034)));
-      c.lerp(dye.set('#e79a80'), front * 0.55 * (1 - soft(Math.hypot((x - 0.195) / 1.2, p.y - 0.725), 0.015, 0.045)));
-    }
-    c.multiplyScalar(0.97 + 0.05 * Math.sin(p.y * 60 + Math.sin(p.x * 30) * 2 + n.x * 3) * (p.y < 0.62 && p.z > 0.1 ? 0.3 : 1));
-  } });
-  for (const s of [-1, 1]) {
-    // Big eyes, wet, with two lights in them.
-    m.at([s * 0.112, 0.806, 0.272], [0, s * 0.30, 0], () => { m.put(ball(0.046, [0.86, 1.16, 0.55], 18), '#2a1a16', { mat: 'glaze' }); m.put(ball(0.030, [0.86, 0.80, 0.4], 14).translate(0, -0.018, 0.0165), '#7a4526', { mat: 'glaze', ao: 0 }); m.put(ball(0.0145, [1, 1.1, 0.5], 10).translate(0.011, 0.021, 0.0225), C.white, { ao: 0, glow: 0.3 }); m.put(ball(0.007, [1, 1, 0.5], 8).translate(-0.013, -0.022, 0.0255), C.white, { ao: 0, glow: 0.3 }); });
-    for (const k of [0, 1]) m.put(tube([[s * 0.150, 0.742 - k * 0.022, 0.262], [s * 0.225, 0.742 - k * 0.034, 0.262], [s * 0.285, 0.728 - k * 0.044, 0.235]], (t) => 0.0032 * (1 - t * 0.6), { n: 5, sides: 4 }), DARKER);
-    // Feet in straw sandals.
-    m.put(ball(0.095, [0.92, 0.62, 1.25], 14).translate(s * 0.125, 0.068, 0.085), DARKER); m.put(ball(0.105, [0.95, 0.20, 1.28], 16).translate(s * 0.125, 0.018, 0.09), C.straw);
-    m.put(tube([[s * 0.125 - 0.075, 0.03, 0.09], [s * 0.125 - 0.03, 0.105, 0.135], [s * 0.125, 0.085, 0.185], [s * 0.125 + 0.03, 0.105, 0.135], [s * 0.125 + 0.075, 0.03, 0.09]], 0.010, { n: 12, sides: 5 }), '#c9443a');
-    // Sleeves with a gold hem, and round hands.
-    const hand = [s > 0 ? 0.375 : -0.215, s > 0 ? 0.52 : 0.42, 0.245], cuff = [s * (s > 0 ? 0.36 : 0.24), s > 0 ? 0.505 : 0.42, 0.205];
-    m.put(tube([[s * 0.22, 0.585, 0.0], [s * 0.31, 0.505, 0.06], [s * 0.335, 0.475, 0.12], cuff], (t) => 0.060 + t * 0.018, { n: 10, sides: 14 }), CAPE); m.put(tube([[s * 0.335, 0.475, 0.12].map((v, i) => lerp(v, cuff[i], 0.72)), cuff.map((v, i) => v + [0, 0.002, 0.004][i])], 0.082, { n: 2, sides: 14 }), '#e3b04c');
-    m.put(ball(0.058, [1, 0.95, 1], 14).translate(...hand), DARKER); m.put(ball(0.022, [1, 1, 1], 8).translate(hand[0] - s * 0.036, hand[1] + 0.034, hand[2] + 0.022), DARKER);
-  }
-  // Plum flowers sewn on the band of the cape.
-  for (let i = 0; i < 9; i++) { const a = lerp(0.62, TAU - 0.62, i / 8), u = (0.655 - 0.261) / 0.495, v = (a - 0.36) / (TAU - 0.72), r = (0.235 + 0.135 * Math.sin(u * 1.9)) * (1 + 0.035 * Math.sin(v * 44) * u) + 0.004; m.at([Math.sin(a) * r * 1.05, 0.261, Math.cos(a) * r * 0.98], [0, a, 0], () => { for (let k = 0; k < 5; k++) { const q = k * TAU / 5; m.put(ball(0.0105, [1, 1, 0.35], 8).translate(Math.sin(q) * 0.0125, Math.cos(q) * 0.0125, 0), '#f1e3c4'); } m.put(ball(0.006, [1, 1, 0.6], 6).translate(0, 0, 0.003), '#e3b04c'); }); }
-  // A thick tail with its rings.
-  m.put(tube([[0.17, 0.16, -0.24], [0.33, 0.12, -0.30], [0.47, 0.20, -0.26], [0.52, 0.35, -0.20]], (t) => 0.055 + 0.075 * Math.sin(Math.PI * Math.min(1, t * 0.82 + 0.12)), { n: 26, sides: 16 }), FUR, { vary: 0, dirt: 0, paint: (p, _n, c) => { const t = Math.hypot(p.x - 0.17, (p.y - 0.14) * 1.1); c.set(FUR).lerp(dye.set(DARKER), soft(Math.sin(t * 38), -0.1, 0.4)); } });
-  m.put(ball(0.030, [1.3, 0.85, 0.8], 14).translate(0, 0.774, 0.314), C.ink, { mat: 'glaze' }); m.put(ball(0.008, [1.5, 0.7, 0.5], 8).translate(0.004, 0.788, 0.334), C.white, { ao: 0 });
-  m.put(tube([[0, 0.750, 0.318], [0, 0.728, 0.314]], 0.0045, { n: 2, sides: 5 }), C.ink); for (const s of [-1, 1]) m.put(tube([[0, 0.729, 0.314], [s * 0.026, 0.713, 0.306], [s * 0.052, 0.727, 0.288]], 0.0052, { n: 7, sides: 5 }), C.ink);
-  // The cape, open in front, with a border and a knot.
-  const cape = (k) => sheet(26, 120, (u, v) => { const a = lerp(0.36, TAU - 0.36, v), y = lerp(0.655, 0.16, u), r = (0.235 + 0.135 * Math.sin(u * 1.9)) * (1 + 0.035 * Math.sin(v * 44) * u) + k; return [Math.sin(a) * r * 1.05, y, Math.cos(a) * r * 0.98]; }); m.put(cape(0), CAPE, { mat: 'leaf', vary: 0, paint: (p, _n, c) => { const a = Math.atan2(p.x, p.z), fold = 0.90 + 0.14 * Math.sin((a / TAU) * 44 + 1.2); if (p.y < 0.205) c.set('#e3b04c'); else if (p.y < 0.222 || (p.y > 0.300 && p.y < 0.312)) c.set('#f1e3c4'); else if (p.y < 0.300) c.set('#3b6663'); else if (p.y > 0.60) c.multiplyScalar(0.75); c.multiplyScalar(fold); } });
-  m.put(tube([[-0.22, 0.63, 0.13], [-0.10, 0.60, 0.245], [0, 0.595, 0.27], [0.10, 0.60, 0.245], [0.22, 0.63, 0.13]], 0.032, { n: 12, sides: 8 }), '#c9583f'); for (const s of [-1, 1]) m.put(ball(0.045, [1.25, 0.7, 0.5], 8).rotateZ(s * 0.5).translate(s * 0.05, 0.585, 0.30), '#c9583f'); m.put(ball(0.024, [1, 1, 0.7], 8).translate(0, 0.592, 0.315), '#a8432f');
-  // The hat of straw, woven in rings.
-  m.at([0.02, 0.99, 0.0], [0.05, 0, -0.04], () => { const hat = (d) => lathe(Array.from({ length: 13 }, (_, i) => { const t = i / 12; return [0.40 * (1 - t) ** 0.92 + 0.006, d + 0.245 * t ** 1.05 + (i % 2) * 0.005]; }), 30, { hard: 0 }); m.put(hat(-0.03), '#dcb869', { vary: 0, dirt: 0, paint: (p, _n, c) => { const a = Math.atan2(p.x, p.z); c.multiplyScalar(0.90 + 0.13 * Math.sin(a * 24) * Math.min(1, Math.hypot(p.x, p.z) * 6)); } }); m.put(sheet(3, 30, (u, v) => { const a = v * TAU, r = lerp(0.395, 0.10, u); return [Math.sin(a) * r, lerp(-0.034, 0.10, u), Math.cos(a) * r]; }), '#a5834a', { mat: 'leaf' }); m.put(new THREE.TorusGeometry(0.398, 0.013, 6, 34).rotateX(Math.PI / 2).translate(0, -0.03, 0), '#b98d45'); m.put(new THREE.TorusGeometry(0.165, 0.014, 6, 24).rotateX(Math.PI / 2).translate(0, 0.128, 0), '#c9443a'); });
   // On its back a chest of drawers, a rolled mat, a gourd.
-  m.at([0, 0.36, -0.36], 0, () => { m.put(box(0.42, 0.50, 0.20, { b: 0.015, n: 4 }), C.wood, { paint: grain('x') }); for (let i = 0; i < 4; i++) { m.put(box(0.36, 0.095, 0.02).translate(0, 0.035 + i * 0.112, -0.102), C.pale, { vary: 0.12 }); m.put(ball(0.013, [1, 1, 1], 7).translate(0, 0.082 + i * 0.112, -0.118), C.gold, { mat: 'brass' }); } m.put(tube([[-0.27, 0.56, 0], [0, 0.56, 0], [0.27, 0.56, 0]], 0.075, { n: 5, sides: 14 }), '#c9b06a'); for (const s of [-1, 1]) m.put(new THREE.TorusGeometry(0.078, 0.010, 5, 16).rotateY(Math.PI / 2).translate(s * 0.15, 0.56, 0), '#c9443a'); for (const s of [-1, 1]) m.put(beam([[s * 0.15, 0.50, 0.08], [s * 0.19, 0.36, 0.34], [s * 0.17, 0.12, 0.40]], 0.04, 0.014, { n: 6 }), DARKER); });
+  m.at([0, 0.36, -0.36], 0, () => { m.put(box(0.42, 0.50, 0.20, { b: 0.015, n: 4 }), C.wood, { paint: grain('x') }); for (let i = 0; i < 4; i++) { m.put(box(0.36, 0.095, 0.02).translate(0, 0.035 + i * 0.112, -0.102), C.pale, { vary: 0.12 }); m.put(ball(0.013, [1, 1, 1], 7).translate(0, 0.082 + i * 0.112, -0.118), C.gold, { mat: 'brass' }); } m.put(tube([[-0.27, 0.56, 0], [0, 0.56, 0], [0.27, 0.56, 0]], 0.075, { n: 5, sides: 14 }), '#c9b06a'); for (const s of [-1, 1]) m.put(new THREE.TorusGeometry(0.078, 0.010, 5, 16).rotateY(Math.PI / 2).translate(s * 0.15, 0.56, 0), '#c9443a'); for (const s of [-1, 1]) m.put(beam([[s * 0.15, 0.50, 0.08], [s * 0.19, 0.36, 0.34], [s * 0.17, 0.12, 0.40]], 0.04, 0.014, { n: 6 }), '#6d4a3a'); });
   m.put(lathe([[0, 0], [0.05, 0.005], [0.066, 0.05], [0.032, 0.10], [0.044, 0.14], [0.018, 0.18], [0, 0.182]], 12).translate(-0.29, 0.30, -0.33), '#c9803f', { mat: 'glaze' });
   // The staff and its lantern.
   m.put(tube([[0.40, 0.0, 0.26], [0.405, 0.6, 0.255], [0.395, 1.10, 0.25], [0.405, 1.36, 0.245]], 0.023, { n: 12, sides: 8 }), C.wood, { paint: grain('y') }); m.put(tube([[0.40, 1.30, 0.247], [0.46, 1.345, 0.245], [0.50, 1.31, 0.245]], 0.012, { n: 6, sides: 6 }), C.iron, { mat: 'iron' }); m.at([0.495, 1.315, 0.245], 0, () => chochin(m, 0.082, 0.17, { cord: 0.03 })); m.put(rope([[0.375, 0.72, 0.255], [0.43, 0.725, 0.255]], 0.02, 1, { n: 4, sides: 4 }), C.straw);

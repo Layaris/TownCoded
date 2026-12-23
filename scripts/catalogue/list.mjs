@@ -27,7 +27,7 @@ const PLACES = {
   'luoghi/arcade-v6': 'Sala giochi', 'luoghi/greater-torii-v6': 'Grande torii', 'luoghi/sky-pagoda-v5': 'Pagoda del cielo', 'luoghi/sky-bridge-v4': 'Ponte celeste', 'luoghi/lantern-post-v5': 'Lampione di carta',
   'luoghi/covered-market-v5': 'Mercato coperto', 'luoghi/orders-v6': 'Bacheca degli ordini', 'luoghi/wayside-shrine-v6': 'Santuario dell’anello', 'luoghi/market-courtyard-v6': 'Cortile del mercato',
   'luoghi/resting-courtyard-v5': 'Cortile per riposare', 'luoghi/shrine-courtyard-v6': 'Cortile del santuario', 'luoghi/scaffold-v4': 'Cantiere pubblico', 'luoghi/home-scaffold-v4': 'Cantiere di una casa',
-  'luoghi/sky-ferry-v5': 'Traghetto del cielo', 'luoghi/ferry-pier-v5': 'Molo del traghetto', 'luoghi/night-market-v4': 'Bancarella notturna', 'luoghi/traveler-v4': 'Mercante viandante', 'luoghi/wish-lantern-v4': 'Lanterna dei desideri',
+  'luoghi/sky-ferry-v5': 'Traghetto del cielo', 'luoghi/ferry-pier-v5': 'Molo del traghetto', 'luoghi/night-market-v4': 'Bancarella notturna', 'luoghi/traveler-v5': 'Mercante viandante', 'luoghi/wish-lantern-v4': 'Lanterna dei desideri',
 };
 /** Pieces of the land and small things around, each with the file it comes from. */
 const LAND = {

@@ -21,7 +21,7 @@ const FILES: Record<string, string> = {
   'yokai:nurikabe': 'yokai-nurikabe', 'yokai:jorogumo': 'yokai-jorogumo', 'yokai:umibozu': 'yokai-umibozu', 'isle:ghost': 'ghost',
   'foe:lantern': 'pit-lantern', 'foe:umbrella': 'pit-umbrella', 'foe:wisp': 'pit-wisp', 'foe:armour': 'pit-armour', 'foe:crow': 'pit-crow',
   'foe:spider': 'pit-spider', 'foe:oni_red': 'pit-oni-red', 'foe:oni_blue': 'pit-oni-blue',
-  'host:suzu': 'host-suzu', 'host:ren': 'host-ren', 'host:nami': 'host-nami', 'host:kumo': 'host-kumo',
+  'host:suzu': 'host-suzu', 'host:ren': 'host-ren', 'host:nami': 'host-nami', 'host:kumo': 'host-kumo', 'host:traveler': 'traveler',
   'familiar:rabbit': 'rabbit', 'familiar:rabbit:legend': 'rabbit-legend',
 };
 for (const fish of ['medaka', 'carp', 'namazu', 'yamame', 'koi', 'dragon_koi', 'wakasagi', 'ayu', 'kajika', 'iwana', 'amago', 'sakura_masu', 'sawagani', 'kame', 'ebi', 'hotaru_ika',

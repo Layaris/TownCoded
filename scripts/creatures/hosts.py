@@ -1,5 +1,6 @@
 """
 Who keeps the stall of the fair in the great square: Suzu the rabbit, Ren the fox, Nami the cat, Kumo the bear. Standing, in a happi.
+And the traveller who visits the island now and then.
 
     python scripts/creatures/hosts.py out/ [name ...] [fast]        then        node scripts/creatures/pack.mjs out/host-*.glb
 
@@ -8,7 +9,7 @@ The head is at 1.17 tiles and the paws at 0.75, on the counter of `stall` (../pl
 import sys
 
 from beast import *
-from folk import Long, Round, rabbit_paint
+from folk import TAN_TAIL, Long, Round, kasa, rabbit_paint, scarf, tanuki_paint, upright
 from paws import Pointed, blossom, blush, face, foxy, lips, nose, tail_bones, tail_shape
 
 SIZE = .66
@@ -286,7 +287,89 @@ def kumo():
     finish(c, '#9a5a2a', '#8e5637', '#2a1a1e', rx=.084, ry=.096, roll=3, whiskers=False)
 
 
-ALL = dict(suzu=suzu, ren=ren, nami=nami, kumo=kumo)
+def traveler():
+    """The tanuki who walks from island to island: a cape, a straw hat, one paw on the staff that stands in `traveler` of ../places/landmarks.mjs with its chest and crates."""
+    c = upright('traveler', 'guest', Round((.385, .175, -.05), .135), ([(.08, .24, -.24), (.24, .16, -.40), (.44, .22, -.42), (.58, .42, -.34), (.62, .64, -.26), (.58, .78, -.20)], [.09, .15, .19, .18, .13, .02], 12), size=.78, fluff=.95, armed=False, belly=.33, arms=((.235, .64, .05), (.42, .60, .16), (.485, .69, .30)))
+    c.cone((0, .80, -.01), (0, .30, -.01), .20, .355, 'body', .05, 'cape', flow=(0, -1, 0))
+    # One paw holds the staff, the other offers something to eat.
+    for bone, line in (('frontL', ((.235, .66, .05), (.40, .60, .15), (.485, .695, .285))), ('frontR', ((-.235, .66, .05), (-.36, .52, .17), (-.27, .505, .345)))):
+        a, b, d = (np.array(q) for q in line)
+        c.cone(a, b, .115, .125, bone, .05, 'sleeve')
+        c.cone(b, d - (d - b) * .30, .125, .150, bone, .03, 'sleeve')
+        c.cone(b + (d - b) * .55, d + (d - b) * 1.2, .090, .104, bone, .012, 'cuff', op=CUT)
+        c.cone(b, d, .070, .070, bone, .02, 'arm')
+        c.ball(d, (.078, .074, .078), bone, .02, 'hand', hair=.4)
+        for k in ((-.026, .026) if bone == 'frontR' else ()):
+            c.cone(d + [k, -.04, .085], d + [k, .03, .080], .007, .005, bone, .012, op=CUT)
+    # Fingers around the staff.
+    for y in (-.040, .0, .040):
+        c.cone((.485, .695 + y, .345), (.555, .695 + y, .335), .026, .022, 'frontL', .012, 'hand', hair=.4)
+    fur, special = tanuki_paint('#9a6a45', '#46302a', '#f3dcb8', '#4a332c')
+    cape, gold = rgb('#2f6f68'), rgb('#dba63f')
+    gap = lambda P: np.interp(P[:, 1], [.2, .8], [.36, .52])
+
+    def cloth_of(near, P):
+        a = np.abs(np.arctan2(P[:, 0], P[:, 2]))
+        sleeve = smooth(.004, -.004, near('sleeve') - np.minimum(near('hand', 'arm'), near('cape')) + .01)
+        cape = smooth(.006, -.006, near('cape') - near('hand', 'arm', 'foot', 'tail') + .012) * smooth(-.02, .02, a - gap(P)) * smooth(.29, .30, P[:, 1])
+        dressed_ = near('cape', 'sleeve')
+        return np.maximum(cape, sleeve) * smooth(-.004, .012, near('head', 'cheek', 'jaw', 'muzzle', 'ear', 'inner', 'tuft', 'tail') - dressed_) * smooth(.06, .04, dressed_)
+
+    def paint(c, P, N, F):
+        col = fur(c, P, N, F)
+        k = Coat(c, P, N, F)
+        col = mix(col, rgb('#f3dcb8') * (.86 + .24 * k.hair)[:, None], smooth(.02, -.04, np.abs(np.arctan2(P[:, 0], P[:, 2])) - gap(P) + k.wob) * (k.y < .74) * smooth(.12, .2, k.y) * smooth(.0, .02, k.near('foot', 'hand', 'arm')))
+        on = cloth_of(k.near, P)
+        worn = noise(P, 5) * .6 + noise(P, 14) * .4
+        dye = np.tile(cape, (len(P), 1)) * (.78 + .38 * worn)[:, None]
+        a = np.arctan2(P[:, 0], P[:, 2])
+        only = smooth(-.01, .01, k.near('sleeve') - k.near('cape'))
+        # Arrow feathers woven above a golden hem, plum flowers over them.
+        u, v = (a * 11 / np.pi) % 1 - .5, k.y - .40
+        dye = mix(dye, cape * .62, only * smooth(.49, .47, k.y))
+        dye = mix(dye, CREAM, only * petals(u * np.pi / 11 * .37, v + .015, .034) * (np.abs(v) < .06))
+        dye = mix(dye, gold, only * smooth(.345, .338, k.y))
+        dye = mix(dye, CREAM, only * smooth(.007, .003, np.abs(k.y - .355)))
+        for tip, back in (((.485, .695, .285), (.40, .60, .15)), ((-.27, .505, .345), (-.36, .52, .17))):
+            tip, back = np.array(tip), np.array(back)
+            t = ((P - back) @ (tip - back)) / ((tip - back) @ (tip - back))
+            near = np.linalg.norm(P - back - t[:, None] * (tip - back), axis=1) < .2
+            dye = mix(dye, gold, smooth(.60, .64, t) * near * (1 - only))
+        return mix(col, dye, on)
+
+    def relief(c, P, N, F):
+        on = cloth_of(lambda *t: c.near(P, *t), P)
+        a = np.arctan2(P[:, 0], P[:, 2])
+        folds = (strands(P, np.tile([0., -1, 0], (len(P), 1)), .08, .5) - .5) * .034 + .5 * np.cos(a * 15) * smooth(.75, .3, P[:, 1]) * .016
+        return fur_relief(short=('muzzle', 'foot', 'hand', 'jaw'))(c, P, N, F) * (1 - on) + folds * on
+    c.dress(paint, relief, special, clump=fur_clump(.022, bare=('muzzle', 'foot', 'hand', 'jaw', 'cape', 'sleeve')), triangles=8500)
+    c.eye((.44, .02, .88), .088, .098, '#8a5426', '#4a332c', roll=4)
+    nose(c, '#2a1a1e', .054)
+    c.whiskers((.10, c.nose[1] - .055, c.nose[2] - .07), long=.26, n=2)
+    away = ('hand', 'sleeve', 'arm', 'cheek', 'muzzle', 'jaw', 'head', 'ruff', 'tail', 'foot', 'thigh', 'cuff')
+    for s in (1, -1):
+        ribbon(c, [s * .54, s * .46, s * .39], [.77, .52, .30], .022, '#dba63f', away=away, lift=.006, thick=.010)
+    ribbon(c, np.linspace(.39, 2 * np.pi - .39, 7), [.305] * 7, .020, '#dba63f', away=away, lift=.012, thick=.014, n=60)
+    for s in (1, -1):  # what it carries on its back hangs from here
+        ribbon(c, [s * .70, s * .98, s * 1.5, s * 2.3], [.80, .66, .52, .46], .024, '#6b4427', away=away, lift=.012, thick=.012)
+    at = scarf(c, '#c9483a')
+    for s in (1, -1):
+        c.leaf(at + [0, -.01, .02], at + [s * .12, .02, .05], .05, (0, .2, 1), rgb('#c9483a'), 'body', n=6, bend=.1, fold=.3, thick=.014, rough=.85)
+        c.leaf(at + [0, -.01, .02], at + [s * .05, -.15, .06], .034, (0, .1, 1), rgb('#c9483a'), 'body', n=5, fold=.2, thick=.012, rough=.85, shape=lambda t: .5 + .5 * t)
+    kasa(c, c.head + [0, .27, -.02], 'head', -.10, r=.55)
+    # A rice ball in its leaf.
+    p = np.array([-.265, .585, .37])
+    c.leaf(p + [-.11, -.03, -.02], p + [.11, -.03, .02], .075, (0, 1, 0), rgb('#4f8a45'), 'frontR', n=8, bend=-.12, fold=.1, thick=.010, edge='#8fc062', rough=.5)
+    a = np.linspace(0, 2 * np.pi, 37)[:-1]
+    r = .066 / np.maximum.reduce([np.cos(a - t) for t in (np.pi / 6, 5 * np.pi / 6, -np.pi / 2)]) ** .72
+    rows = [np.stack([np.cos(a) * r * k, np.sin(a) * r * k + .022, a * 0 + z], 1) + p for k, z in ((.0, -.040), (.7, -.040), (.93, -.030), (1, 0), (.93, .030), (.7, .040), (0, .040))]
+    V, T = grid(np.array(rows), True)
+    c.plain(V + (noise(V, 90) - .5)[:, None] * .008, facing(V, T, lambda m: m - p - [0, .02, 0]), rgb('#fffaf0'), 'frontR', rough=.8)
+    c.blob(p + [0, -.018, .004], (.032, .034, .043), rgb('#1f2a26'), 'frontR', 8, 10, rough=.6)
+    c.save(OUT)
+
+
+ALL = dict(suzu=suzu, ren=ren, nami=nami, kumo=kumo, traveler=traveler)
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if a != 'fast']
     OUT = args[0]

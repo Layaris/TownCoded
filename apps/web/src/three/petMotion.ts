@@ -26,6 +26,7 @@ const PASTIMES: Record<string, [Idle, number, number, number][]> = {
   paws: [['sit', 5, 5, 11], ['stand', 3, 2, 5], ['stretch', 1, 2.2, 2.6], ['shake', 0.7, 0.8, 0.9], ['sniff', 1.4, 1.6, 2.8], ['groom', 1.4, 2.4, 4]],
   sitter: [['stand', 4, 3, 7], ['groom', 2, 2, 3.4], ['shake', 0.7, 0.8, 0.9], ['sniff', 1, 1.6, 2.6]],
   keeper: [['stand', 5, 3, 8], ['bow', 1.6, 1.6, 2.2], ['groom', 0.5, 2, 3], ['shake', 0.25, 0.8, 0.9]],
+  guest: [['stand', 1, 4, 8]],
   hopper: [['stand', 4, 2.5, 6], ['tall', 2, 2, 3.8], ['groom', 1.6, 1.8, 3], ['sniff', 2, 1.4, 2.8]],
   bird: [['stand', 3, 2, 4], ['peck', 3, 1.6, 3.2], ['preen', 1.6, 2, 3.4], ['spread', 0.8, 1.4, 2], ['shake', 0.6, 0.7, 0.8]],
   dragon: [['stand', 4, 2, 5], ['spread', 1, 1.4, 2.2], ['sniff', 1, 1.5, 2.5], ['groom', 1, 2, 3]],
