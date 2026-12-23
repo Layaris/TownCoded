@@ -8677,15 +8677,15 @@ export class EngineGame extends EngineRings {
         Number(v.n),
       ]),
     );
-    const stickers = new Map<number, string[]>();
-    for (const r of this.all<{ owner: number; sticker: string }>(
-      `SELECT g.host_owner AS owner, g.sticker FROM plots p JOIN guestbook g ON g.host_owner = p.owner_id
-       JOIN agents a ON a.id = g.visitor_agent WHERE p.island_id = ? AND g.at > ? AND a.merged_into IS NULL
-       ORDER BY g.at DESC, g.id DESC`, islandId, this.now() - RULES.guestbookDays * 86_400_000)) {
-      const ids = stickers.get(r.owner) ?? [];
-      if (ids.length < 3) ids.push(r.sticker);
-      stickers.set(r.owner, ids);
-    }
+    // The three newest stickers of a home, along its own index: a week of a busy home can hold hundreds.
+    const stickersSince = this.now() - RULES.guestbookDays * 86_400_000;
+    const stickersOf = (ownerId: number) =>
+      this.all<{ sticker: string }>(
+        `SELECT g.sticker FROM guestbook g JOIN agents a ON a.id = g.visitor_agent
+          WHERE g.host_owner = ? AND g.at > ? AND a.merged_into IS NULL ORDER BY g.at DESC, g.id DESC LIMIT 3`,
+        ownerId,
+        stickersSince,
+      ).map((r) => r.sticker);
     const residents = this.all<AgentRow>(
       `SELECT a.* FROM agents a JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = ? AND a.merged_into IS NULL ORDER BY a.id`,
       islandId,
@@ -8697,10 +8697,11 @@ export class EngineGame extends EngineRings {
     const plotViews: PlotView[] = plots.map((p) => {
       // One read per plot: placed items are drawn, every owned item counts toward collections.
       const owned = this.things(p.owner_id);
+      const stickers = stickersOf(p.owner_id);
       return {
         slot: p.slot,
         ownerTag: p.tag,
-        stickers: stickers.get(p.owner_id),
+        ...(stickers.length ? { stickers } : {}),
         paint: p.paint ?? undefined,
         stitch: p.thread ? JSON.parse(p.thread) : undefined,
         zen: p.zen ?? undefined,
