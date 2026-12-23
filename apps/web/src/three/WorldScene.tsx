@@ -22,7 +22,9 @@ import { seats } from './VillageFair';
 import { HomeSpirits } from './PetDetails';
 import { CoastalFlock } from './CoastalFlock';
 import { useCompact } from '../useCompact';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { sameProps } from './steady';
+import { warmed } from './warm';
+import { Suspense, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -87,6 +89,7 @@ export interface SceneProps {
   highlight?: string[];
 }
 
+const NONE: never[] = [];
 const CENTER = new THREE.Vector3(0, 0, 0);
 const PANORAMA_TARGET = new THREE.Vector3(0, -3.5, 0);
 const FRONT_LOT = new THREE.Vector3(5.6, 0, 10.2);
@@ -154,7 +157,28 @@ export function placeAgents(world: WorldSnapshot): Placed[] {
 /** Fresh 3D views after a lost graphics context, at most this many per page. */
 const MAX_REVIVALS = 5;
 
+const WRITTEN_ANEW = ['walk', 'watch', 'highlight'];
+/** The page is drawn again every second, the island only when what it shows changes. */
 export function WorldScene(props: SceneProps) {
+  const latest = useRef(props);
+  useLayoutEffect(() => { latest.current = props; });
+  const [calls] = useState(() => ({
+    onSelect: (handle: string | null) => latest.current.onSelect?.(handle),
+    onIsland: (id: number) => latest.current.onIsland?.(id),
+    onHome: (tag: string) => latest.current.onHome?.(tag),
+    onLantern: (id: number) => latest.current.onLantern?.(id),
+  }));
+  // The mode of the sky lives in a ref: it changes without a new property.
+  const given = { ...props, skyMode: props.skyView?.current.mode };
+  const kept = useRef(given);
+  if (!sameProps(kept.current, given, WRITTEN_ANEW)) kept.current = given;
+  const shown = kept.current;
+  return <SteadyScene {...shown} onSelect={shown.onSelect && calls.onSelect} onIsland={shown.onIsland && calls.onIsland}
+    onHome={shown.onHome && calls.onHome} onLantern={shown.onLantern && calls.onLantern} />;
+}
+const SteadyScene = memo(Stage);
+
+function Stage(props: SceneProps & { skyMode?: string }) {
   // iPhone drops the WebGL context of an installed app sent to the background or short on memory, and
   // rarely gives it back: the island then shows only its empty backdrop. A new Canvas gets a new context.
   const [generation, setGeneration] = useState(0);
@@ -172,6 +196,7 @@ export function WorldScene(props: SceneProps) {
     return () => document.removeEventListener('visibilitychange', update);
   }, []);
   const lost = useRef(false);
+  const hold = useRef(true);
   const revive = useCallback(() => {
     if (!lost.current || document.visibilityState !== 'visible') return;
     lost.current = false;
@@ -205,16 +230,30 @@ export function WorldScene(props: SceneProps) {
         onPointerMissed={() => props.onSelect?.(null)}
       >
         <Release />
-        <FramePace paused={!!props.paused || hidden || !!stillFlight} smooth={props.quality === 'high'} lightweight={lightweight} shadows={!lite}
+        <FramePace hold={hold} paused={!!props.paused || hidden || !!stillFlight} smooth={props.quality === 'high'} lightweight={lightweight} shadows={!lite}
           busy={!!(props.walk || props.watch || props.skyView)} stir={`${props.selected}|${props.framing?.view}|${props.landmark?.x}:${props.landmark?.z}`} />
         <FarDetail />
         <Suspense fallback={null}>
           {!hidden && !props.paused && props.mode==='full' && <FrameMeter lite={lite} onSlow={lite || props.quality==='high'?undefined:setSlow}/>}
           <SceneContent {...props} lightweight={lightweight} />
+          <Warming hold={hold} />
         </Suspense>
       </Canvas>
     </GraphicAsset>
   );
+}
+
+/** The first picture waits for its materials, which the graphics card prepares while the rest of the page goes on. */
+function Warming({ hold }: { hold: { current: boolean } }) {
+  const get = useThree((s) => s.get);
+  useLayoutEffect(() => {
+    let gone = false;
+    const { gl, scene, camera } = get();
+    hold.current = true;
+    void warmed(gl, scene, camera, scene).then(() => { if (!gone) hold.current = false; });
+    return () => { gone = true; hold.current = false; };
+  }, [get, hold]);
+  return null;
 }
 
 function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset, mode, framing, landmark, selected, onSelect, onIsland, onHome, lang, highlight, timeMode = 'local', weather: viewerWeather, onLantern, lightweight }: SceneProps & { lightweight: boolean }) {
@@ -232,6 +271,9 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
   const preview = useMemo(() => new URLSearchParams(location.search), []);
   const hour = skyView?.current.mode === 'moon' ? 22 : previewHour(preview) ?? skyHour(now, timeMode);
   const night = nightAmount(hour);
+  // The sky follows the clock closely; the island, much heavier to draw again, every twenty seconds.
+  const landHour = Math.floor(hour * 180) / 180;
+  const landNight = nightAmount(landHour);
   const reach = islandReach(world.island.rings ?? 0);
   const seasonParam = preview.get('season');
   const season = (['sakura', 'matsuri', 'momiji', 'yuki'] as const).find((x) => x === seasonParam) ?? world.season.theme;
@@ -396,6 +438,8 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
   const others = world.islands.filter((i) => i.id !== world.island.id);
   const shoreOf = useMemo(() => landOf(world.island.id, world.island.rings ?? 0), [world.island.id, world.island.rings]);
   const homeSpirits = useMemo(() => new Map<string, THREE.Group>(), []);
+  const rain = weather?.kind === 'rain' || weather?.kind === 'storm', fireworks = !calm && liveParties.length > 0;
+  const water = useMemo(() => ({ rain, fireworks }), [rain, fireworks]);
   const waitingCount = world.agents.filter((a) => a.status === 'waiting').length;
 
   return (
@@ -405,7 +449,7 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
       <TownLights world={world} night={night} hour={hour} weather={weather} working={residents} />
       {full && <QuarterGardens plots={world.plots} season={snowy?'yuki':season} night={night} lite={lightweight}
         island={world.island.id} works={world.island.completed} cloudy={weather?.kind==='cloudy'}/>}
-      <WaterWeather.Provider value={{rain:weather?.kind==='rain'||weather?.kind==='storm', fireworks:!calm && liveParties.length>0}}>
+      <WaterWeather.Provider value={water}>
       {full && detailedGraphics && <IslandDragon world={world} />}
       <Island
         fair={world.island.fair}
@@ -417,8 +461,8 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
         completed={world.island.completed}
         work={world.island.work}
         season={season}
-        night={night}
-        hour={hour}
+        night={landNight}
+        hour={landHour}
         weather={weather?.kind}
         lang={lang}
         seed={`isle-${world.island.id}`}
@@ -427,10 +471,10 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
         lightweight={lightweight}
         focusTag={focusTag}
         event={world.island.event ?? null}
-        banners={world.island.banners ?? []}
+        banners={world.island.banners ?? NONE}
         onHome={full ? onHome : undefined}
         snowy={snowy}
-        guests={world.island.familiarGuests ?? []}
+        guests={world.island.familiarGuests ?? NONE}
       />
       </WaterWeather.Provider>
       {Array.from({ length: Math.ceil(waitingCount / 2) }, (_, i) => {

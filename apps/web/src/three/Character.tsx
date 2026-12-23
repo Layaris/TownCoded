@@ -6,7 +6,7 @@ import { Ceremony } from './Celebrations';
 import { HomeSpirits } from './PetDetails';
 import type { Delivery } from './WorldScene';
 import { aiNames, workingAiText } from '../modelName';
-import { useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { memo, useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
@@ -44,6 +44,7 @@ import { stillRide } from './mountMotion';
 import { HIPS, mountedPose } from './mountedPose';
 import { Heard, Weight } from './bodyWeight';
 import { ContactShadow } from './ContactShadow';
+import { sameSpirit } from './steady';
 import { SoftGraphic } from './GraphicAppear';
 import { AuraTrail } from './AuraTrail';
 
@@ -110,7 +111,9 @@ function paws({ rig, scale }: MountHandle, kind: string, at: THREE.Vector3, grou
   }
 }
 
-export function Character({ agent, rising, pose, delivery, onDelivered, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, compactLabel = false, now, preview, drive, inside = false, contactShadow = false }: CharacterProps) {
+/** Drawn again only when something of the spirit changes, not at every tick of the clock of the island. */
+export const Character = memo(Spirit, sameSpirit);
+function Spirit({ agent, rising, pose, delivery, onDelivered, target, lookAt, wander, color = '#ffffff', selected, onSelect, showLabel = true, labelLift = 0, labelOnHover = false, compactLabel = false, now, preview, drive, inside = false, contactShadow = false }: CharacterProps) {
   const [hovered, setHovered] = useState(false);
   /** In a game of the island: who has it, or what the spirit looks like while it hides. */
   const role = useRole(agent.handle);
