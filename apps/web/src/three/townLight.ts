@@ -81,7 +81,7 @@ const HEAD = `
     vec2 cell = floor(at); float when = townTime * 1.25 + townChance(cell) * 7., turn = floor(when), life = fract(when);
     vec2 spot = .28 + .44 * vec2(townChance(cell + turn * 1.7), townChance(cell - turn * 2.3 + 9.));
     float off = length(at - cell - spot) - life * .30;
-    return (1. - smoothstep(.0, .045, abs(off))) * (1. - life) * smoothstep(0., .08, life);
+    return (1. - smoothstep(.012, .06, abs(off))) * (1. - life) * smoothstep(0., .08, life);
   }
 `;
 /**
@@ -160,10 +160,10 @@ const BODY = `
       float townFar = length(vViewPosition);
       if (townSoaked > .05 && townFar < 24.) {
         float townRings = townDrops(townAt.xz * 2.3) + townDrops(townAt.zx * 3.1 + 5.3);
-        reflectedLight.indirectSpecular += townHorizon * townRings * townSoaked * (.09 + .22 * townPuddle) * (1. - smoothstep(11., 24., townFar));
+        reflectedLight.indirectSpecular += townHorizon * townRings * townSoaked * (.16 + .34 * townPuddle) * (1. - smoothstep(11., 24., townFar));
       }
       // Snow in the sun: here and there a crystal turned the right way, another one at every step.
-      float townWhite = smoothstep(.58, .78, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
+      float townWhite = smoothstep(.40, .62, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
       if (townWhite > .01 && townFar < 22.) {
         vec2 townGrain = townAt.xz * 21.; vec3 townStep = normalize(vViewPosition);
         float townLuck = townChance(floor(townGrain));
