@@ -21,6 +21,8 @@ import type { AquariumFish } from '../api';
 import { Character } from './Character';
 import { decorParts, petParts } from './models';
 import { Vox } from './Vox';
+import { drawNow } from './deep';
+import { DeepPicture } from './DeepPicture';
 import { Release } from './Release';
 
 // Limit the footprint in both orientations. Share measurements across the plan and visits.
@@ -114,6 +116,7 @@ export function InteriorStage({
         onCreated={({ camera }) => camera.lookAt(0, 0.4, 0.3)}
       >
         <Release />
+        <DeepPicture />
         <Suspense fallback={null}>
           {shutter && <RoomShutter shutter={shutter} />}
           {detailedGraphics && (plan ? <color attach="background" args={[night ? '#344450' : '#cdd2c5']} /> : <RoomSky night={night}/>)}
@@ -221,7 +224,7 @@ function RoomShutter({ shutter }: { shutter: Shutter }) {
   const { gl, scene, camera } = useThree();
   useEffect(() => {
     shutter.current = () => {
-      gl.render(scene, camera);
+      drawNow(gl, scene, camera);
       const source = gl.domElement;
       const canvas = document.createElement('canvas');
       const scale = Math.min(1, 960 / Math.max(source.width, source.height));

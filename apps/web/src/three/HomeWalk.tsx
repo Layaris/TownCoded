@@ -28,6 +28,7 @@ import { glowMaterial, type Part } from './voxel';
 import { RADIUS, advance, startSlide, turn, type Body, type Steering } from './walkGround';
 import { hearing, useWalkers, walkers } from './walkers';
 import { Washitsu } from './Washitsu';
+import { DeepPicture } from './DeepPicture';
 import { Release } from './Release';
 
 /** Around the middle of a piece, in tiles: what the spirit bumps into. Never more than what its place reserves. */
@@ -72,6 +73,7 @@ export function HomeWalk(props: HomeWalkProps) {
   return (
     <Canvas shadows={lite ? false : { type: THREE.PCFShadowMap }} dpr={[1, lite ? 1.25 : 2]} frameloop={props.paused ? 'never' : 'always'} camera={{ fov: 42, near: 0.2, far: 160, position: [plan.start.x, 6, plan.start.z + 9] }}>
       <Release />
+      <DeepPicture on={!lite} />
       <RoomSky night={night} />
       <hemisphereLight args={night ? ['#c4d3f1', '#948b90', 1.14] : ['#fff2dc', '#b2b9b1', 1.5]} />
       <Sun key={floor} f={f} color={lamp === 'lantern' ? '#ffca93' : night ? '#c1d4f7' : '#ffffff'} intensity={night ? 0.86 : 1.7} />

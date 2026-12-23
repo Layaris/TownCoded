@@ -10,6 +10,7 @@ import { useTheme } from '../theme';
 import { CourtyardLighting } from './CourtyardLighting';
 import { ClanCourtyardModel, PondSchool, BathSteam } from './ClanCourtyardModel';
 import { mistTexture } from './voxel';
+import { DeepPicture } from './DeepPicture';
 import { Release } from './Release';
 
 type Focus = 'bell' | 'court' | 'hall' | ClanBuilding | 'trophy';
@@ -190,6 +191,7 @@ export function ClanCourtyard({ clan, visible }: { clan: HallData; visible: bool
           camera={{ near: 0.1, far: 80, position: [8, 10, 18] }}
         >
           <Release />
+          <DeepPicture />
           <CourtyardLighting night={night} />
           {night && <pointLight position={[-1.8, 1.28, -0.1]} color="#ffb66a" intensity={5.5} distance={4.5} />}
           <SeaOfClouds night={night} still={reduced} />

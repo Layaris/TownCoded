@@ -11,6 +11,7 @@ import { Heap, flowerShape, slabShape, stoneShape, tuftShape } from './gardenSha
 import { landMaterial } from './lawn';
 import { glowTexture, seeded } from './voxel';
 import { Vox } from './Vox';
+import { DeepPicture } from './DeepPicture';
 import { Release } from './Release';
 
 const GAP = 1.7;
@@ -55,6 +56,7 @@ export function GraveyardStage({
   return (
     <Canvas shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.75]} camera={{ fov: 36, position: [0, 4.4 + Math.min(rows, 6) * 0.5, camZ] }} onCreated={({ camera }) => camera.lookAt(0, 0.5, -depth / 2 + 0.6)}>
       <Release />
+      <DeepPicture />
       <Suspense fallback={null}>
         <FarDetail />
         <primitive object={nightSky()} attach="background" />

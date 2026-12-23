@@ -48,6 +48,7 @@ import { MapFocus } from './MapFocus';
 import { EveningSpirits } from './EveningSpirits';
 import { IslandFallback } from './IslandFallback';
 import { FarDetail } from './FarDetail';
+import { DeepPicture } from './DeepPicture';
 import { FramePace } from './FramePace';
 import { GraphicAsset } from './GraphicAssetBoundary';
 import { AbyssGate } from './AbyssGate';
@@ -233,6 +234,7 @@ function Stage(props: SceneProps & { skyMode?: string }) {
         <FramePace hold={hold} paused={!!props.paused || hidden || !!stillFlight} smooth={props.quality === 'high'} lightweight={lightweight} shadows={!lite}
           busy={!!(props.walk || props.watch || props.skyView)} stir={`${props.selected}|${props.framing?.view}|${props.landmark?.x}:${props.landmark?.z}`} />
         <FarDetail />
+        <DeepPicture on={!lightweight} />
         <Suspense fallback={null}>
           {!hidden && !props.paused && props.mode==='full' && <FrameMeter lite={lite} onSlow={lite || props.quality==='high'?undefined:setSlow}/>}
           <SceneContent {...props} lightweight={lightweight} />

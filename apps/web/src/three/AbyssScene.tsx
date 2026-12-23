@@ -19,6 +19,7 @@ import { sculpted } from './sculpted';
 import { useReducedMotion } from './useReducedMotion';
 import type { Steering } from './walkGround';
 import { walkers } from './walkers';
+import { DeepPicture } from './DeepPicture';
 import { Release } from './Release';
 import { isleSound } from '../sfx';
 
@@ -46,6 +47,7 @@ export function AbyssScene(props: AbyssSceneProps) {
       gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.NeutralToneMapping }}
     >
       <Release />
+      <DeepPicture on={!props.lite} />
       <FarDetail />
       <Room key={`${p.v.id}:${p.v.floor}`} {...props} boss={boss} />
       <PitRig p={p} handle={props.handle} steering={props.steering} still={props.still} />
