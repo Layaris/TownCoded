@@ -206,6 +206,8 @@ const sight = new THREE.Frustum(), lens = new THREE.Matrix4(), lot = new THREE.S
 function useSimpleDecor(slot: number, enabled: boolean, center: THREE.Vector3, lite:boolean) {
   const [simple, setSimple] = useState(enabled);
   const checkAt = useRef(0);
+  // The first look is generous: a lot on the edge between the two starts with its real things.
+  const looked = useRef(false);
   useFrame(({ camera, clock }) => {
     if (!enabled || clock.elapsedTime < checkAt.current) return;
     const dist = camera.position.distanceToSquared(center);
@@ -215,7 +217,9 @@ function useSimpleDecor(slot: number, enabled: boolean, center: THREE.Vector3, l
     lot.center.set(center.x, 3, center.z);
     lot.radius = simple ? 11 : 13;
     const offscreen = !sight.setFromProjectionMatrix(lens).intersectsSphere(lot);
-    const next = offscreen || dist > (lite ? simple ? 58 : 65 : simple ? 92 : 104) ** 2;
+    const near = simple && looked.current;
+    looked.current = true;
+    const next = offscreen || dist > (lite ? near ? 58 : 65 : near ? 92 : 104) ** 2;
     if (simple !== next) setSimple(next);
   });
   useLayoutEffect(() => {
