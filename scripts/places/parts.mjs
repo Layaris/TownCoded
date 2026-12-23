@@ -463,7 +463,7 @@ export function awning(m, w, [y0, z0], [y1, z1], colors, { stripes = 10, drop = 
   const n = (w * 2) / stripes, d = 0.016;
   for (let i = 0; i < stripes; i++) {
     const x0 = -w + i * n, c = colors[i % colors.length], at = (u, v) => [x0 + v * n, lerp(y0, y1, u) - k * Math.sin(Math.PI * u), lerp(z0, z1, u)];
-    m.put(sheet(6, 2, (u, v) => at(u, v)), c, { mat, vary: 0.03, dirt: 0 });
+    m.put(sheet(6, 2, (u, v) => at(u, v)), c, { mat, vary: 0.03, dirt: 0, tex: 'cloth' });
     m.put(sheet(4, 6, (u, v) => { const a = at(1, v), e = Math.sin(Math.PI * v); return [a[0], a[1] - u * drop * (0.62 + 0.38 * e), a[2] + d * u + 0.012 * Math.sin(v * TAU) * u]; }), c, { mat: 'leaf', vary: 0.03, dirt: 0, paint: (p, _n, q) => { if (p.y < y1 - drop * 0.5) q.multiplyScalar(0.92); } });
   }
   m.put(tube([[-w, y1 - 0.012, z1], [0, y1 - 0.012, z1], [w, y1 - 0.012, z1]], 0.015, { n: 4, sides: 7 }), C.wood);

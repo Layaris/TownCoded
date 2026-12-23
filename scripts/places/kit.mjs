@@ -250,7 +250,7 @@ const SPAN = { plain: 1, wood: 0.55, straw: 0.32, tatami: 0.3, plaster: 0.8, clo
 function matterOf(mat, color, size) {
   // Too small for anybody to see what it is made of.
   if (size < 0.075) return 'plain';
-  if (mat === 'roof') return 'stone';
+  if (mat === 'roof') return 'glaze';
   if (mat !== 'matte' && mat !== 'leaf') return 'plain';
   const { h, s, l } = rgb(color).getHSL({}, THREE.SRGBColorSpace), deg = h * 360;
   if (mat === 'leaf') return deg > 60 && deg < 170 && s > 0.25 ? 'plain' : 'cloth';
