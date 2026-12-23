@@ -34,7 +34,13 @@ it('the view of an island full of things and of news reads few rows', async () =
       expect(engine.snapshot(1).feed).toHaveLength(30);
       // The things of the homes once, then only when something of them changes.
       expect(first).toBeLessThan(2500);
-      expect(again).toBeLessThan(500);
+      expect(again).toBeLessThan(400);
+      // The town falls asleep after ten seconds of quiet and forgets everything: waking up must not cost much more.
+      const Engine = engine.constructor as new (s: unknown) => typeof engine;
+      const awake = new Engine({ sql: engine.sql, transactionSync: <T>(f: () => T) => f() });
+      read = 0;
+      awake.snapshot(1);
+      expect(read).toBeLessThan(500);
     } finally {
       engine.sql = real;
     }
