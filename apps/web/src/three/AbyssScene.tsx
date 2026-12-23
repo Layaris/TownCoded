@@ -13,7 +13,7 @@ import { Dangers, Flames, Gusts, Thread, useCommotion } from './PitDangers';
 import { Foes, preloadFoes } from './PitFoes';
 import { PitPals } from './PitPals';
 import { PitRig, nearest } from './PitRig';
-import { ROOM_OF, belowMaterial, belowShape, halosOf, type Keepsake } from './pitAir';
+import { ROOM_OF, beamsOf, belowMaterial, belowShape, halosOf, type Keepsake } from './pitAir';
 import { ROOM_FOR, SEALS, Sparks, boardsMaterial, boardsOf, moodOf, motesOf, nightMaterial, propMaterial, veil, wallMaterial, wallsShape, type Mood } from './pitLook';
 import { sculpted } from './sculpted';
 import { useReducedMotion } from './useReducedMotion';
@@ -198,6 +198,12 @@ function Below({ p, mood, lite }: { p: Descent; mood: Mood; lite: boolean }) {
     </>
   );
 }
+/** What joins the pillars up there. Seen from above it opens like they do. */
+function Beams({ posts, square, castShadow }: { posts: Descent['plan']['posts']; square: boolean; castShadow: boolean }) {
+  const shape = useMemo(() => beamsOf(posts, square ? [[0, 1], [1, 3], [3, 2], [2, 0]] : posts.map((_, i) => [i, (i + 1) % posts.length] as const)), [posts, square]);
+  useEffect(() => () => shape.dispose(), [shape]);
+  return <mesh geometry={shape} material={propMaterial()} castShadow={castShadow} receiveShadow dispose={null} />;
+}
 function Kept({ thing }: { thing: Keepsake }) {
   const mesh = useMemo(() => {
     const m = new THREE.InstancedMesh(thing.shape(), propMaterial(), thing.at.length);
@@ -361,6 +367,7 @@ function Around({ p, mood, lite }: { p: Descent; mood: Mood; lite: boolean }) {
       {halos.length > 0 && <Halos at={halos} color={kind === 'parade' ? '#8fb4ff' : p.boss === 'bakeneko' && kind === 'boss' ? '#b89aff' : '#ffb05c'} />}
       {set.lanterns.length > 0 && <Many model="abissi/lantern" at={set.lanterns} sway={0.05} />}
       {set.pillars.length > 0 && <Many model="abissi/pillar" at={set.pillars} castShadow={!lite} />}
+      {plan.posts.length > 3 && kind !== 'dark' && <Beams posts={plan.posts} square={kind === 'twins'} castShadow={!lite} />}
       {set.poles.length > 0 && <Many model="abissi/pillar" at={set.poles} castShadow={!lite} />}
       {set.braziers.length > 0 && <Many model="abissi/brazier" at={set.braziers} castShadow={!lite} />}
       {set.arches.length > 0 && <Many model="abissi/arch" at={set.arches} castShadow={!lite} />}

@@ -28,6 +28,8 @@ export function AbyssGate() {
     }
     // The two cold fires in their bowls.
     for (const x of [-1.3, 1.3]) quad(x, 0.57, 0.62, 0.24, 2 + x * 0.3);
+    // The light that stands in the well.
+    quad(0, 0.22, 0, 0.98, -1);
     const shape = new THREE.BufferGeometry();
     shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
     shape.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 4));
@@ -40,6 +42,11 @@ export function AbyssGate() {
       vertexShader: `attribute vec4 kind; uniform float uTime; varying vec2 vAt; varying float vKind; varying float vLife;
         void main() { vAt = kind.xy; vKind = kind.w; vLife = 1.0; vec3 p = position;
           if (kind.w == 0.0) { p.xz += kind.xy * kind.z; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); return; }
+          if (kind.w < 0.0) {
+            vec3 eye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz - p; vec2 side = normalize(vec2(eye.z, -eye.x));
+            float up = kind.y * 0.5 + 0.5; p += vec3(side.x, 0.0, side.y) * kind.x * kind.z * (0.86 + 0.3 * up); p.y += up * 2.7;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); return;
+          }
           if (kind.w > 1.2) {
             // A fire turns to who looks, but stays upright.
             vec3 eye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz - p; vec2 side = normalize(vec2(eye.z, -eye.x));
@@ -69,6 +76,12 @@ export function AbyssGate() {
             vec2 cell = floor(q * 9.0), at = fract(q * 9.0) - 0.5; float star = hash(cell);
             c += step(0.9, star) * smoothstep(0.16, 0.0, length(at)) * (0.5 + 0.5 * sin(uTime * 3.0 + star * 90.0)) * smoothstep(0.1, 0.3, d);
             hide = 1.0; }
+          else if (vKind < 0.0) {
+            // Thin rays side by side, that breathe one after the other and fade on the way up.
+            float up = vAt.y * 0.5 + 0.5, x = vAt.x, side = 1.0 - x * x;
+            float ray = noise(vec2(x * 5.0 + uTime * 0.16, uTime * 0.22)) * 0.6 + noise(vec2(x * 13.0 - uTime * 0.2, 4.0 + uTime * 0.3)) * 0.4;
+            float a = smoothstep(0.0, 0.7, side) * (0.12 + 0.9 * smoothstep(0.35, 0.8, ray)) * pow(1.0 - up, 1.7) * smoothstep(0.0, 0.06, up);
+            c = mix(vec3(0.62, 0.72, 1.0), vec3(0.42, 0.24, 1.0), smoothstep(0.0, 0.7, up)) * a * 0.62; hide = a * 0.22; }
           else if (vKind > 1.2) {
             float up = vAt.y * 0.5 + 0.5, t = uTime * 1.9 + vKind * 20.0;
             float bend = (noise(vec2(vAt.y * 1.3 - t, vKind * 9.0)) - 0.5) * 1.1 * up;

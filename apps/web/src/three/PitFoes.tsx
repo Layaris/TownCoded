@@ -12,6 +12,7 @@ import { enableMeshopt } from './gltf';
 import type { Build } from './petRig';
 import { foeCoat } from './pitCoat';
 import { lump } from './isleShapes';
+import { noiseTexture } from './townLight';
 
 /** Whoever lives in the pagoda, drawn where the server says and moving by itself. */
 
@@ -50,6 +51,18 @@ const shade = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, uniforms: {}, vertexShader: 'varying vec2 vUvw; void main() { vUvw = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
   fragmentShader: 'varying vec2 vUvw; void main() { float a = smoothstep(1., .1, length(vUvw - .5) * 2.); gl_FragColor = vec4(0., 0., .02, a * .55); }',
 });
+/** Under a lord the boards smoke with its own colour; more when it is hurt to the quick. Never red and never with a border: those are the blows. */
+const lordShade = (tint: string) => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uRage: { value: 0 }, uTint: { value: new THREE.Color(tint) }, uNoise: { value: noiseTexture() } }, vertexShader: shade.vertexShader,
+  fragmentShader: /* glsl */ `uniform float uTime, uRage; uniform vec3 uTint; uniform sampler2D uNoise; varying vec2 vUvw;
+    void main() {
+      vec2 p = (vUvw - .5) * 2.; float r = length(p), a = atan(p.x, p.y) / 6.2831853, dark = smoothstep(.62, .06, r) * .6;
+      float n = texture2D(uNoise, vec2(a * 2. + uTime * .03, r * .55 - uTime * .10)).r * .6 + texture2D(uNoise, vec2(a * 5. - uTime * .05, r * .9 - uTime * .17)).g * .4;
+      float smoke = smoothstep(.42, .78, n + .16 * uRage) * smoothstep(1., .55, r) * smoothstep(.18, .5, r) * (.42 + .4 * uRage);
+      gl_FragColor = vec4(mix(vec3(0., 0., .02), uTint, smoke / max(.001, smoke + dark)), min(.9, smoke + dark * (1. - smoke)));
+      #include <colorspace_fragment>
+    }`,
+});
 const shadeShape = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
 function Sculpted({ f, lite, rim }: { f: FoeSeen; lite: boolean; rim: string }) {
@@ -62,6 +75,8 @@ function Sculpted({ f, lite, rim }: { f: FoeSeen; lite: boolean; rim: string }) 
     coat.dispose();
     body.dispose();
   }, [body, coat]);
+  const lord = BOSSES.has(f.kind), smoke = useMemo(() => (lord ? lordShade(rim) : null), [lord, rim]);
+  useEffect(() => () => smoke?.dispose(), [smoke]);
   const place = useRef<THREE.Group>(null), sway = useRef<THREE.Group>(null), ground = useRef<THREE.Mesh>(null);
   const life = useRef({ stride: 0, speed: 0, falls: 0 });
   const size = FOE_SCALE[f.kind] ?? 1, big = !isSmall(f.kind);
@@ -98,8 +113,12 @@ function Sculpted({ f, lite, rim }: { f: FoeSeen; lite: boolean; rim: string }) 
     body.detail(lite && !big);
     if (ground.current) {
       ground.current.position.y = -at.y + sink + 0.02;
-      ground.current.scale.setScalar(Math.max(0.01, (big ? 3 : 1.35) * here * (1 - Math.max(0, gone)) * Math.max(0.3, 1 - at.y * 0.14)));
+      ground.current.scale.setScalar(Math.max(0.01, (lord ? 5.4 : big ? 3 : 1.35) * here * (1 - Math.max(0, gone)) * Math.max(0.3, 1 - at.y * 0.14)));
       ground.current.visible = f.kind !== 'umibozu' && !sink && f.pose !== 'hide';
+    }
+    if (smoke) {
+      smoke.uniforms.uTime!.value = now / 1000;
+      smoke.uniforms.uRage!.value += ((f.hp < f.max / 2 ? 1 : 0) - smoke.uniforms.uRage!.value) * Math.min(1, dt * 2);
     }
     if (held.current) held.current.visible = f.pose === 'wind' && !f.dead;
   });
@@ -109,7 +128,7 @@ function Sculpted({ f, lite, rim }: { f: FoeSeen; lite: boolean; rim: string }) 
         <primitive object={body.root} dispose={null} />
         {boulder && <mesh ref={held} geometry={boulder} material={stone} position={[0, 2.5, 0.2]} visible={false} castShadow />}
       </group>
-      <mesh ref={ground} geometry={shadeShape} material={shade} renderOrder={1} />
+      <mesh ref={ground} geometry={shadeShape} material={smoke ?? shade} renderOrder={1} />
       {(isSmall(f.kind) || f.kind === 'red' || f.kind === 'blue') && <Bar f={f} y={TALL[f.kind] ?? 2} />}
     </group>
   );

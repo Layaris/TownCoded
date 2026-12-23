@@ -38,6 +38,8 @@ export function belowMaterial(kind: Below, mood: Mood, reach: number, walls: boo
     uniforms: {
       uTime: { value: 0 }, uNoise: { value: noiseTexture() }, uReach: { value: reach }, uWalls: { value: walls ? 1 : 0 }, uShore: { value: shore },
       uDeep: { value: new THREE.Color(mood.low).multiplyScalar(0.35) }, uHaze: { value: new THREE.Color(mood.haze) }, uLamp: { value: mood.lamps[0]![1] ? new THREE.Color(mood.lamps[0]![0]) : new THREE.Color(mood.motes).multiplyScalar(0.25) }, uMoon: { value: mood.moon },
+      // The hall of the twins is warm on one side and cold on the other, the mist too.
+      uCold: { value: new THREE.Color(mood.lamps[2]![0]) }, uTwo: { value: mood.walls === 2 ? 1 : 0 },
     },
     vertexShader: /* glsl */ `
       uniform float uTime; varying vec3 vSpot;
@@ -49,7 +51,7 @@ export function belowMaterial(kind: Below, mood: Mood, reach: number, walls: boo
         vec4 w = modelMatrix * vec4(p, 1.); vSpot = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime, uReach, uWalls, uShore, uMoon; uniform vec3 uDeep, uHaze, uLamp; uniform sampler2D uNoise; varying vec3 vSpot;
+      uniform float uTime, uReach, uWalls, uShore, uMoon, uTwo; uniform vec3 uDeep, uHaze, uLamp, uCold; uniform sampler2D uNoise; varying vec3 vSpot;
       vec2 turned(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(p.x * c - p.y * s, p.x * s + p.y * c); }
       void main() {
         vec3 way = normalize(vSpot - cameraPosition); float far = length(vSpot.xz), t = uTime;
@@ -78,6 +80,7 @@ export function belowMaterial(kind: Below, mood: Mood, reach: number, walls: boo
           a = .97;
         #else
           // Three layers of cloud, each deeper than the last, that turn around the middle like what drains from a well.
+          float cold = uTwo * smoothstep(-7., 7., vSpot.x); vec3 lamp = mix(uLamp, uCold, cold), haze = mix(uHaze, uCold * .30, cold);
           vec3 sum = uDeep; float cover = 0.;
           for (int i = 0; i < 3; i++) {
             float f = 2. - float(i); vec2 p = turned(vSpot.xz + slant * f * 1.7, t * (.012 + .006 * f) + 5. / (far * .12 + 1.6) + f);
@@ -85,13 +88,13 @@ export function belowMaterial(kind: Below, mood: Mood, reach: number, walls: boo
             float n = texture2D(uNoise, p * .030 + bend * .35 + t * .003).r * .82 + texture2D(uNoise, p * .052 - bend * .2 - t * .005).g * .18;
             float thick = smoothstep(.34 + .03 * f, .74, n);
             float light = clamp((n - texture2D(uNoise, (p + vec2(.9, -1.2)) * .030 + bend * .35 + t * .003).r * .82 - .09) * 2.6 + .55, 0., 1.5);
-            vec3 tint = mix(uHaze * .34, uHaze * .92 + uLamp * .07, light) * (1. - .28 * f);
+            vec3 tint = mix(haze * .34, haze * .92 + lamp * .07, light) * (1. - .28 * f);
             sum = mix(sum, tint, thick * .86); cover = max(cover, thick);
           }
           // The light of the room falls on what is near the boards; veins of cold light run deep.
-          sum += uLamp * .13 * exp(-pow(max(0., far - uShore) * .30, 2.)) * (.35 + cover) * uWalls;
+          sum += lamp * .13 * exp(-pow(max(0., far - uShore) * .30, 2.)) * (.35 + cover) * uWalls;
           float vein = 1. - abs(texture2D(uNoise, turned(vSpot.xz + slant * 5., t * .02) * .021).r - .5) * 26.;
-          sum += (uHaze + uLamp * .3) * smoothstep(.0, 1., vein) * (1. - cover) * .22;
+          sum += (haze + lamp * .3) * smoothstep(.0, 1., vein) * (1. - cover) * .22;
           c = sum; a = mix(.93, .99, cover);
         #endif
         a *= uWalls > .5 ? 1. : smoothstep(uReach, uReach * .45, far);
@@ -223,6 +226,27 @@ const candles = () => {
   }
   return model(bits);
 };
+
+/** Lacquered beams from pillar to pillar, with paper streamers and small bells between them. */
+export function beamsOf(posts: readonly { x: number; z: number; h: number }[], links: readonly (readonly [number, number])[]) {
+  const bits: Bit[] = [];
+  for (const [i, j] of links) {
+    const a = posts[i]!, b = posts[j]!, dx = b.x - a.x, dz = b.z - a.z, long = Math.hypot(dx, dz), yaw = Math.atan2(-dz, dx), at = (t: number, y: number, out = 0): V3 => [a.x + dx * t - (dz / long) * out, y, a.z + dz * t + (dx / long) * out];
+    bits.push({ g: new THREE.BoxGeometry(long + 1.5, 0.3, 0.24), c: '#8e2b2a', low: '#5a1a20', at: at(0.5, 5.05), turn: [0, yaw, 0] }, { g: new THREE.BoxGeometry(long + 1.7, 0.09, 0.36), c: '#3a3560', at: at(0.5, 5.25), turn: [0, yaw, 0] });
+    bits.push({ g: new THREE.BoxGeometry(long - 0.8, 0.16, 0.14), c: '#7a2426', at: at(0.5, 4.32), turn: [0, yaw, 0] });
+    for (const t of [-0.75 / long, 1 + 0.75 / long]) bits.push({ g: new THREE.BoxGeometry(0.12, 0.33, 0.28), c: '#e8b04a', glow: 0.12, at: at(t, 5.05), turn: [0, yaw, 0] });
+    for (const t of [0.25, 0.5, 0.75]) bits.push({ g: new THREE.BoxGeometry(0.16, 0.6, 0.16), c: '#a8563c', at: at(t, 4.68), turn: [0, yaw, 0] }, { g: new THREE.BoxGeometry(0.2, 0.11, 0.27), c: '#e8b04a', glow: 0.12, at: at(t, 5.05), turn: [0, yaw, 0] });
+    // A rope that hangs in three arcs.
+    for (let k = 0; k < 3; k++) {
+      const p = (t: number) => at(0.08 + ((k + t) / 3) * 0.84, 4.22 - 0.34 * 4 * t * (1 - t), 0.1);
+      bits.push({ g: pipe([p(0), p(0.25), p(0.5), p(0.75), p(1)], 0.045, 6, 12), c: '#e2c98c', low: '#b89a5c' });
+      for (const t of [0.3, 0.7]) for (let f = 0; f < 3; f++) { const [x, y, z] = p(t); bits.push({ g: new THREE.BoxGeometry(0.15, 0.17, 0.012), c: '#fff8ea', glow: 0.1, at: [x + (f % 2 ? 0.05 : 0) * (dx / long), y - 0.14 - f * 0.15, z + (f % 2 ? 0.05 : 0) * (dz / long)], turn: [0, yaw, f % 2 ? 0.12 : -0.12] }); }
+      const [x, y, z] = p(0.5);
+      bits.push({ g: turned([[0, 0.16], [0.05, 0.15], [0.085, 0.06], [0.11, 0], [0.09, 0]], 12), c: '#f2c45e', glow: 0.15, at: [x, y - 0.22, z] });
+    }
+  }
+  return model(bits);
+}
 
 const towards = (list: readonly (readonly [number, number, number, number, number])[]) => list.map(([x, y, z, k]) => [x, y, z, k, Math.atan2(-x, -z)] as const);
 export const ROOM_OF: Record<AbyssBoss, { below: Below; level: number; things: readonly Keepsake[]; halo?: number }> = {
