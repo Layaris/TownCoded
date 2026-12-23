@@ -114,7 +114,7 @@ export function turfTexture(): THREE.Texture {
 export const TURF = `
   uniform sampler2D townTurf;
   vec3 turfAt(vec2 at) {
-    vec3 a = texture2D(townTurf, at * .47).rgb, b = texture2D(townTurf, mat2(.80, .60, -.60, .80) * at * .173 + .31).rgb;
+    vec3 a = texture2D(townTurf, at * .47).rgb, b = texture2D(townTurf, mat2(.80, .60, -.60, .80) * at * .337 + .31).rgb;
     float mask = texture2D(townNoise, at * .19).g;
     vec3 t = mix(a, b, smoothstep(.38, .62, mask) * .65);
     return vec3(t.r * (.72 + .5 * b.r), t.g, t.b);
@@ -210,8 +210,10 @@ export function landMaterial(map: THREE.Texture | null, snowy: boolean, joins?: 
   return material;
 }
 
-/** The ring of land without a theme: the greens of its model become the lawn of the season, paths and rock stay as they are. */
-/** `covered`: where the next ring begins, if there is one. The edge goes down under it, so no lip runs across the lawn. */
+/**
+ * The ring of land without a theme: the greens of its model become the lawn of the season, paths and rock stay as they are.
+ * `covered`: where the next ring begins, if there is one. The edge goes down under it by a hair, so that
+ * the two lawns meet with no lip: any lower and the lip of the next ring looks out. */
 export function ringLawnMaterial(season: SeasonTheme, side: THREE.Side, covered = 1e4) {
   const material = makePaint({ side });
   const before = material.onBeforeCompile;
@@ -224,7 +226,7 @@ export function ringLawnMaterial(season: SeasonTheme, side: THREE.Side, covered 
     shader.uniforms.ringCovered = { value: covered };
     shader.vertexShader = 'varying vec3 vLand; uniform float ringCovered;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vLand = position;
-      transformed.y -= .12 * smoothstep(ringCovered, ringCovered + .5, length(position.xz));`);
+      transformed.y -= .068 * smoothstep(ringCovered, ringCovered + .5, length(position.xz));`);
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `varying vec3 vLand; uniform vec3 ringGreen;\n${LAWN_TINT}\n${TURF}\n${STONE}\n${season === 'yuki' ? SNOW : ''}\nvoid main() {`)
       .replace('diffuseColor.rgb *= vPaint.rgb;', `
