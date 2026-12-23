@@ -30,6 +30,23 @@ import { chargedCasts } from '@towncoded/shared';
 
 type DayAdd = 'earned' | 'minutes' | 'credits' | 'credit_ki' | 'tasks';
 type DayPut = 'hours' | 'short_ms' | 'short_task_ms';
+/** One open session, as `openOf` keeps it. */
+interface OpenSession {
+  session_hash: string;
+  category: string | null;
+  started_at: number;
+  key_id: number | null;
+  parent_hash: string | null;
+  seen_at: number | null;
+  alive_at: number | null;
+  ping_n: number;
+  scripted: number;
+  credits: number;
+  effort_ms: number;
+  effort_at: number | null;
+}
+/** Spirits whose open sessions are kept in memory at once. */
+const OPEN_SPIRITS = 200;
 /** Letters of a session's hash kept in `agents.ended`, and how many sessions at most. */
 const ENDED_HASH = 16;
 const ENDED_KEPT = 240;
@@ -1199,7 +1216,6 @@ export class EngineGame extends EngineRings {
         this.inSignal = false;
         // A signal that failed is undone: its columns must not end up in the next pay.
         this.waiting = null;
-        this.noOpenCredits = false;
       }
       // The private connection monitor: open sessions tell the time of their AI by themselves (`keysOf`) and pays write it in passing.
       if (agent.key_id != null)
@@ -1210,8 +1226,6 @@ export class EngineGame extends EngineRings {
 
   /** Columns of a spirit that wait for the next write of its row, so that a finished task writes that row once and not five times. */
   private waiting: { id: number; set: string; values: SqlValue[] } | null = null;
-  /** True while an "end" is paid and the sessions still open are known to have no credits: they are not read again to find out. */
-  private noOpenCredits = false;
   /** True while a signal is handled: only then the row of the day waits. */
   private inSignal = false;
   /** Changes of today's row of a spirit that wait, so that a finished task writes it once and not three times. */
@@ -1243,6 +1257,7 @@ export class EngineGame extends EngineRings {
   }
   protected override beforeQuery(q: string): void {
     if (this.day && /\bdaily\b/.test(q)) this.writeDay();
+    if (this.open.size && !this.writingOpen && /\bwork_sessions\b/.test(q) && !/^\s*(\/\*.*?\*\/\s*)?SELECT\b/i.test(q)) this.forgetOpen();
   }
   /** Tasks and minutes of today, with what still waits to be written. */
   private dayCounts(id: number, day: string): { tasks: number; minutes: number; hours: number; short_task_ms: number } {
@@ -1332,7 +1347,9 @@ export class EngineGame extends EngineRings {
     if (status === 'start') {
       // Whether this AI was already at work: the map shows each linked AI (and its familiar) as working or not.
       const keyWasWorking = pulse.mine > 0;
-      const added = this.run(
+      const added = this.writeOpen(
+        a.id,
+        [sessionHash],
         `INSERT INTO work_sessions (agent_id, session_hash, category, started_at, key_id, effort_ms, effort_at) VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(agent_id, session_hash) DO NOTHING`,
         a.id,
@@ -1407,18 +1424,17 @@ export class EngineGame extends EngineRings {
       const open = pulse.mains;
       return { ok: true, counted: false, reason: 'no_open_task', still_working: open > 0, open_sessions: open, balance: a.balance };
     }
-    // Its sub-agents end with it. Without any, the session is found by its key instead of reading all those of the spirit.
-    const [which, hashes] = pulse.subs > 0 ? [`(session_hash = ? OR parent_hash = ?)`, [matchHash, matchHash]] : [`session_hash = ?`, [matchHash]];
-    if (pulse.subs > 0)
-      over.push(...this.all<{ h: string }>(`SELECT session_hash AS h FROM work_sessions WHERE agent_id = ? AND parent_hash = ?`, a.id, matchHash).map((x) => x.h));
+    // Its sub-agents end with it. All found by their key, never by reading every open session of the spirit.
+    const ending = [matchHash, ...[...this.openOf(a.id).values()].filter((o) => o.parent_hash === matchHash).map((o) => o.session_hash)];
+    const which = `session_hash IN (${ending.map(() => '?').join(', ')})`;
+    over.push(...ending.slice(1));
     const note = this.endedNote(a, over, now);
     // The weight kept on the rows that go away moves onto the spirit.
-    const carried = this.keepCredits(a.id, which, hashes);
-    this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND ${which}`, a.id, ...hashes);
-    this.noOpenCredits = pulse.credits === 0 || pulse.mains + pulse.subs === 1;
+    const carried = this.keepCredits(a.id, which, ending);
+    this.writeOpen(a.id, ending, `DELETE FROM work_sessions WHERE agent_id = ? AND ${which}`, a.id, ...ending);
     const remaining = pulse.mains - 1;
     // Another AI of the spirit keeps working, but this one stopped: the map must show it (its familiar goes home).
-    if (remaining > 0 && !this.keyWorking(a.id, agent.key_id ?? null)) this.markDirty(islandId);
+    if (remaining > 0 && this.pulseOf(a.id, agent.key_id ?? null, now).mine === 0) this.markDirty(islandId);
     const since = Number(a.working_since ?? session.started_at);
     // A stretch proven alive by hook pings is paid in full; without pings a task counts at most maxTaskMinutes.
     const capMinutes = a.stretch_pinged ? Infinity : RULES.maxTaskMinutes;
@@ -1468,7 +1484,8 @@ export class EngineGame extends EngineRings {
       set: `last_signal_at = ?, working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0, effort_at = NULL, stretch_pinged = 0, ${note.set}`,
       values: [now, ...note.values],
     };
-    this.run(`UPDATE work_sessions SET effort_ms = 0, effort_at = NULL WHERE agent_id = ? AND (effort_ms <> 0 OR effort_at IS NOT NULL)`, a.id);
+    if (this.openOf(a.id).size > 0)
+      this.run(`UPDATE work_sessions SET effort_ms = 0, effort_at = NULL WHERE agent_id = ? AND (effort_ms <> 0 OR effort_at IS NOT NULL)`, a.id);
     this.markDirty(islandId);
     this.taskDone(a, agent.key_id ?? null, now - session.started_at);
     return {
@@ -1500,12 +1517,15 @@ export class EngineGame extends EngineRings {
   protected payCredits(agentId: number, minutes: number, earnedNow: number, creditKiToday: number, multiplier: number): { credits: number; ki: number; reset: boolean } {
     const c = RULES.credits;
     const pending = Number(this.get<{ c: number }>(`SELECT credit_pending AS c FROM agents WHERE id = ?`, agentId)?.c ?? 0);
-    const open = this.noOpenCredits
-      ? 0
-      : Number(this.get<{ c: number }>(`SELECT COALESCE(SUM(credits), 0) AS c FROM work_sessions WHERE agent_id = ? AND credits > 0`, agentId)?.c ?? 0);
+    const withCredits = [...this.openOf(agentId).values()].filter((o) => o.credits > 0);
+    const open = withCredits.reduce((n, o) => n + o.credits, 0);
     const raw = pending + open;
     if (raw <= 0) return { credits: 0, ki: 0, reset: false };
-    if (open > 0) this.run(`UPDATE work_sessions SET credits = 0 WHERE agent_id = ? AND credits > 0`, agentId);
+    // At most a hundred values in one query.
+    for (let i = 0; i < withCredits.length; i += 80) {
+      const taken = withCredits.slice(i, i + 80).map((o) => o.session_hash);
+      this.writeOpen(agentId, taken, `UPDATE work_sessions SET credits = 0 WHERE agent_id = ? AND session_hash IN (${taken.map(() => '?').join(', ')})`, agentId, ...taken);
+    }
     const cap = Number(this.meta('credit_cap') ?? 0);
     if (cap <= 0) {
       // Trial: measure the rate, weighted by the minutes it lasted, in one histogram row.
@@ -1569,34 +1589,67 @@ export class EngineGame extends EngineRings {
     };
   }
 
-  /** Main sessions open for a spirit (sub-agents live inside them). */
-  /** Whether one AI (key) of the spirit has an open session. Old sessions without a key count for every key. */
-  protected keyWorking(agentId: number, keyId: number | null): boolean {
-    return !!this.get(`SELECT 1 FROM work_sessions WHERE agent_id = ? AND (key_id IS ? OR key_id IS NULL) LIMIT 1`, agentId, keyId);
+  /**
+   * The open sessions of the spirits at work, kept in memory. An owner with many AIs has a hundred of them open and every signal asks about them
+   * all: read each time they were most of what the town reads in a day. A signal writes one or two of them and only those are read again
+   * (`writeOpen`); any other write to the table forgets everything (`beforeQuery`), and so does a transaction undone.
+   */
+  private open = new Map<number, Map<string, OpenSession>>();
+  private writingOpen = false;
+  /** Who changes the table from outside of the engine (the tests) must say it. */
+  forgetOpen(): void {
+    this.open.clear();
+  }
+  protected override undone(): void {
+    super.undone();
+    this.forgetOpen();
+  }
+  private openOf(agentId: number): Map<string, OpenSession> {
+    let kept = this.open.get(agentId);
+    if (!kept) {
+      kept = new Map(this.all<OpenSession & Row>(`SELECT * FROM work_sessions WHERE agent_id = ?`, agentId).map((o) => [o.session_hash, o]));
+      if (this.open.size >= OPEN_SPIRITS) this.open.clear();
+      this.open.set(agentId, kept);
+    }
+    return kept;
+  }
+  /** A write that changes only these sessions of the spirit. Returns how many rows it changed. */
+  private writeOpen(agentId: number, hashes: string[], q: string, ...values: SqlValue[]): number {
+    this.writingOpen = true;
+    let n: number;
+    try {
+      n = this.run(q, ...values);
+    } finally {
+      this.writingOpen = false;
+    }
+    const kept = this.open.get(agentId), gone = /^\s*DELETE/.test(q);
+    if (kept && n > 0)
+      for (const h of hashes) {
+        const row = gone ? null : this.get<OpenSession & Row>(`SELECT * FROM work_sessions WHERE agent_id = ? AND session_hash = ?`, agentId, h);
+        if (row) kept.set(h, row);
+        else kept.delete(h);
+      }
+    return n;
   }
 
-  /**
-   * All that a signal asks about the open sessions of a spirit, in one reading. An owner with many AIs has tens of them open, and each
-   * question by itself read them all again (six times for one "end"): signals are what reads the most rows in a day.
-   */
+  /** All that a signal asks about the open sessions of a spirit. `stale` is the rule of `staleSql()`. */
   private pulseOf(agentId: number, keyId: number | null, now: number): Pulse {
-    const [stale, sp] = this.staleSql(now);
-    const fresh = now - RULES.pingFreshMinutes * 60_000;
-    return this.get<Pulse & Row>(
-      `SELECT COUNT(CASE WHEN ${stale} THEN 1 END) AS stale,
-              COUNT(CASE WHEN ping_n > 0 AND scripted = 0 AND alive_at >= ? AND (parent_hash IS NULL OR (started_at <= ? AND seen_at >= ?)) THEN 1 END) AS pinged,
-              COUNT(CASE WHEN parent_hash IS NULL AND (ping_n = 0 OR scripted = 1) THEN 1 END) AS legacy,
-              COUNT(CASE WHEN parent_hash IS NULL THEN 1 END) AS mains, COUNT(parent_hash) AS subs,
-              COUNT(CASE WHEN key_id IS ? OR key_id IS NULL THEN 1 END) AS mine, COALESCE(SUM(credits), 0) AS credits,
-              COALESCE(SUM(effort_ms), 0) AS effort, MAX(effort_at) AS effort_at
-         FROM work_sessions WHERE agent_id = ?`,
-      ...sp,
-      fresh,
-      now - RULES.subagentMinMinutes * 60_000,
-      fresh,
-      keyId,
-      agentId,
-    )!;
+    const [, [pingCut, oldCut]] = this.staleSql(now) as [string, [number, number, number]];
+    const fresh = now - RULES.pingFreshMinutes * 60_000, young = now - RULES.subagentMinMinutes * 60_000;
+    const p: Pulse = { stale: 0, pinged: 0, legacy: 0, mains: 0, subs: 0, mine: 0, credits: 0, effort: 0, effort_at: null };
+    for (const o of this.openOf(agentId).values()) {
+      const main = o.parent_hash == null, live = o.ping_n > 0 && o.scripted === 0, silent = o.ping_n === 0 || o.scripted === 1;
+      if ((live && o.alive_at != null && o.alive_at < pingCut) || (silent && o.started_at < oldCut) || (!main && o.ping_n === 0 && o.started_at < pingCut)) p.stale++;
+      if (live && o.alive_at != null && o.alive_at >= fresh && (main || (o.started_at <= young && o.seen_at != null && o.seen_at >= fresh))) p.pinged++;
+      if (main && silent) p.legacy++;
+      if (main) p.mains++;
+      else p.subs++;
+      if (o.key_id == null || o.key_id === keyId) p.mine++;
+      p.credits += o.credits;
+      p.effort += o.effort_ms;
+      if (o.effort_at != null) p.effort_at = Math.max(p.effort_at ?? 0, o.effort_at);
+    }
+    return p;
   }
 
   /** A sub-agent starts inside an open main session; without one it is ignored (it could not be checked). */
@@ -1610,7 +1663,9 @@ export class EngineGame extends EngineRings {
     if (!parent || open >= RULES.maxCountedSessions) this.addEffort(a.id, now, extra);
     if (!parent) return { ok: true, counted: false, subagent: true, reason: 'no_parent' };
     if (open >= RULES.maxCountedSessions) return { ok: true, counted: false, subagent: true, reason: 'too_many_subagents' };
-    const added = this.run(
+    const added = this.writeOpen(
+      a.id,
+      [hash],
       `INSERT INTO work_sessions (agent_id, session_hash, category, started_at, key_id, parent_hash, effort_ms, effort_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(agent_id, session_hash) DO NOTHING`,
       a.id,
@@ -1630,7 +1685,7 @@ export class EngineGame extends EngineRings {
   protected endSubagent(a: AgentRow, hash: string, session: { started_at: number } | undefined | null, now: number, extra: number | null): Record<string, unknown> {
     if (!session) return { ok: true, counted: false, subagent: true, reason: 'already_ended' };
     const carried = this.keepCredits(a.id, `session_hash = ?`, [hash]), note = this.endedNote(a, [hash], now);
-    this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND session_hash = ?`, a.id, hash);
+    this.writeOpen(a.id, [hash], `DELETE FROM work_sessions WHERE agent_id = ? AND session_hash = ?`, a.id, hash);
     this.waiting = {
       id: a.id,
       set: `effort_at = ?, parallel_ms = parallel_ms + ?, ${note.set}`,
@@ -1674,7 +1729,9 @@ export class EngineGame extends EngineRings {
     const regular = inWindow === RULES.regularPingSamples && min != null && max != null && max - min < RULES.regularPingSpread * (sum / inWindow);
     const scripted = s.scripted === 1 || regular ? 1 : 0;
     if (inWindow === RULES.regularPingSamples) [min, max, sum] = [null, null, 0];
-    this.run(
+    this.writeOpen(
+      a.id,
+      [hash],
       `UPDATE work_sessions SET seen_at = ?, alive_at = ?, ping_n = ping_n + 1, ping_min = ?, ping_max = ?, ping_sum = ?, scripted = ?, credits = credits + ?,
               effort_ms = effort_ms + ?, effort_at = COALESCE(?, effort_at)
         WHERE agent_id = ? AND session_hash = ?`,
@@ -1693,7 +1750,9 @@ export class EngineGame extends EngineRings {
     );
     // A sub-agent at work keeps its main session alive (the main one waits for it without using tools).
     if (s.parent_hash != null) {
-      this.run(
+      this.writeOpen(
+        a.id,
+        [s.parent_hash],
         `UPDATE work_sessions SET alive_at = ? WHERE agent_id = ? AND session_hash = ? AND (alive_at IS NULL OR alive_at < ?)`,
         now,
         a.id,
