@@ -53,7 +53,7 @@ const shade = new THREE.ShaderMaterial({
 });
 /** Under a lord the boards smoke with its own colour; more when it is hurt to the quick. Never red and never with a border: those are the blows. */
 const lordShade = (tint: string) => new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uRage: { value: 0 }, uTint: { value: new THREE.Color(tint) }, uNoise: { value: noiseTexture() } }, vertexShader: shade.vertexShader,
+  transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uRage: { value: 0 }, uTint: { value: new THREE.Color(tint).lerp(new THREE.Color('#ffffff'), 0.35) }, uNoise: { value: noiseTexture() } }, vertexShader: shade.vertexShader,
   fragmentShader: /* glsl */ `uniform float uTime, uRage; uniform vec3 uTint; uniform sampler2D uNoise; varying vec2 vUvw;
     void main() {
       vec2 p = (vUvw - .5) * 2.; float r = length(p), a = atan(p.x, p.y) / 6.2831853, dark = smoothstep(.62, .06, r) * .6;

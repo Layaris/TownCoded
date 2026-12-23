@@ -71,12 +71,12 @@ export function belowMaterial(kind: Below, mood: Mood, reach: number, walls: boo
           // Rings that leave the boards, and the foam at their foot.
           float shore = far - uShore, ring = sin(shore * 5. - t * 1.6 + n1 * 5.) * .5 + .5;
           c += uLamp * .22 * smoothstep(.9, 1., ring) * smoothstep(4.5, .3, abs(shore));
-          float foam = smoothstep(.55, .0, abs(shore + .1) - .5 * (n1 - .3));
+          float foam = smoothstep(.55, .0, abs(shore + .25) - .55 * (n1 - .42));
           #ifdef SEA
             float crest = sin(q.x * .62 + t * 1.1) * .22 + sin(q.y * .85 - t * .9 + q.x * .3) * .16;
             foam = max(foam, smoothstep(.12, .34, crest + (n2 - .5) * .34) * smoothstep(.42, .66, texture2D(uNoise, q * .19 + t * .03).b * .5 + n1 * .5));
           #endif
-          c = mix(c, vec3(.78, .92, .98) * (.35 + .4 * uLamp + .3 * n2), clamp(foam, 0., 1.) * .62);
+          c = mix(c, vec3(.78, .92, .98) * (.35 + .4 * uLamp + .3 * n2), clamp(foam, 0., 1.) * .5);
           a = .97;
         #else
           // Three layers of cloud, each deeper than the last, that turn around the middle like what drains from a well.
@@ -119,7 +119,7 @@ export function halosOf(at: readonly (readonly [x: number, y: number, z: number,
         vec4 m = modelViewMatrix * vec4(position, 1.); float far = -m.z;
         // A little nearer than the paper, so that the lantern does not cut its own light.
         m.xyz *= 1. - min(.5, .5 / max(.6, far)); gl_Position = projectionMatrix * m;
-        vA = (.86 + .09 * sin(uTime * 6.3 + position.x * 9.) + .05 * sin(uTime * 15. + position.z * 7.)) * smoothstep(2., 6., far) * (1. - smoothstep(26., 70., far));
+        vA = (.86 + .09 * sin(uTime * 6.3 + position.x * 9.) + .05 * sin(uTime * 15. + position.z * 7.)) * smoothstep(4.5, 8., far) * (1. - smoothstep(26., 70., far));
         gl_PointSize = min(size * uTall * 1.5 / max(.5, far), 420.);
       }`,
     fragmentShader: 'uniform vec3 uTint; varying float vA; void main() { float r = length(gl_PointCoord - .5) * 2.; float a = pow(max(0., 1. - r), 2.4) * .85 + exp(-r * r * 26.) * .35; gl_FragColor = vec4(uTint * a * vA, a * vA); }',
@@ -198,7 +198,7 @@ const maple = () => {
   crowns.forEach(([x, y, z, r], k) => {
     for (let i = 0; i < 58; i++) {
       const v = 1 - ((i + 0.5) / 58) * 2, f = Math.sqrt(1 - v * v), a = i * 2.39996, d = r * (0.82 + ((i * 7) % 5) * 0.07);
-      bits.push({ g: leaf, c: ['#ff5a34', '#ff8a3a', '#e23a2e', '#ffb04a'][(i + k) % 4]!, glow: 0.1, at: [x + Math.sin(a) * f * d * 1.15, y + v * d * 0.7, z + Math.cos(a) * f * d], turn: [i * 1.3, a, i * 0.7], size: 1.25 });
+      bits.push({ g: leaf, c: ['#ff5a34', '#ff8a3a', '#e23a2e', '#ffb04a'][(i + k) % 4]!, glow: 0.1, at: [x + Math.sin(a) * f * d * 1.15, y + v * d * 0.7, z + Math.cos(a) * f * d], turn: [i * 1.3, a, i * 0.7], size: 1.1 });
     }
   });
   return model(bits);

@@ -29,7 +29,12 @@ hearAbyss({
   v: { id: 1, week, hard: false, phase: 'play', left: 1e9, floor, foes: 0, gone: [], fires: query.has('lit') ? (plan.fires ?? []).map((_, i) => i) : plan.fires ? [0] : [], lamp: plan.kind === 'dark' ? { x: x + 1, z: z + 1, by: 0 } : null, ms: 0,
     who: [{ handle: ME, name: '', aura: null, style: 'fists', hp: 100, max: 100, ki: 0, state: 'up', lifts: 0, charm: false, ofuda: [], picked: false }] },
 } as never);
-declare global { interface Window { hear?: (...e: AbyssEvent[]) => void; ready?: boolean } }
+// `slow(0.1)`: from now on time goes ten times slower, to look at what lasts an instant.
+const real = performance.now.bind(performance);
+let since = 0, before = 0, pace = 1;
+performance.now = () => before + (real() - since) * pace;
+window.slow = (k) => { before = performance.now(); since = real(); pace = k; };
+declare global { interface Window { slow?: (k: number) => void; hear?: (...e: AbyssEvent[]) => void; ready?: boolean } }
 window.hear = (...e) => hearAbyss({ type: 'abyss_fx', e });
 const steering = { current: { x: 0, y: 0, jump: false, crouch: false, slide: false, toss: false, lift: false, cloud: false, yaw: 0, pitch: 0.5, distance: number('near', 6), looked: Infinity, held: false, tap: null } as unknown as Steering };
 setInterval(() => Object.assign(steering.current, { yaw: yaw + Math.PI + number('yaw', 0.35), pitch: number('pitch', 0.42) }), 50);
