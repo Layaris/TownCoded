@@ -63,7 +63,7 @@ export const en = {
     music: 'Music',
     effects: 'Sound effects',
     theme: 'Dark theme',
-    residents: (n: number) => `${n} residents`,
+    residents: (n: number) => (n === 1 ? '1 resident' : `${n} residents`),
     today: 'Today ×2',
     surpriseTitle: 'Surprise of the day',
     surprise: {

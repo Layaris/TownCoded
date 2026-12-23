@@ -64,7 +64,7 @@ export const it: Dict = {
     music: 'Musica',
     effects: 'Effetti sonori',
     theme: 'Tema scuro',
-    residents: (n: number) => `${n} residenti`,
+    residents: (n: number) => (n === 1 ? '1 residente' : `${n} residenti`),
     today: 'Oggi ×2',
     surpriseTitle: 'Sorpresa del giorno',
     surprise: {

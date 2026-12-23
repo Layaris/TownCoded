@@ -149,8 +149,8 @@
 @media (any-pointer:coarse) and (max-height:500px) {
   .walk-hud { --b:max(18px,env(safe-area-inset-bottom)); }
   .walk-thumb { width:40%; height:62%; }
-  .walk-hud .walk-hint { left:50%; right:auto; top:max(12px,env(safe-area-inset-top)); width:max-content; max-width:38%; transform:translateX(-50%); }
-  .walk-sheet { left:50%; right:auto; top:max(12px,env(safe-area-inset-top)); width:max-content; max-width:38%; transform:translateX(-50%); animation:none; }
+  .walk-hud .walk-hint { left:50%; right:auto; top:calc(max(12px,env(safe-area-inset-top)) + 50px); width:max-content; max-width:38%; transform:translateX(-50%); }
+  .walk-sheet { left:50%; right:auto; top:calc(max(12px,env(safe-area-inset-top)) + 50px); width:max-content; max-width:38%; transform:translateX(-50%); animation:none; }
   .walk-hud .tour-card { top:max(10px,env(safe-area-inset-top)); width:min(330px,40vw); }
   .walk-hud .walk-door { bottom:18px; }
 }
