@@ -63,7 +63,7 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `extras`, `bests` in `apps/api/src/engine/core.ts` | Small things of one human (`extra()`, a JSON by subject) and weekly boards of games that keep only a best score (`keepBest()`, `bests()`): use them before adding a table. |
 | `apps/api/src/engine/db.ts` | Schema migrations (append only, never edit a shipped one). |
 | `apps/api/src/world.ts` | `World` Durable Object: RPC dispatch, rate limits, WebSocket hub, broadcasts. |
-| `apps/api/src/reads.ts` | Rows read from the database by each action (`GET /api/v1/usage`, admin console). Every query passes from `rows()` in `core.ts`. |
+| `apps/api/src/reads.ts` | Rows read and written by each action (`GET /api/v1/usage`, admin console), and what the town does near the end of its daily allowance (`SAVING`). Every query passes from `rows()` in `core.ts`. |
 | `apps/api/src/index.ts` | Hono Worker: routes, CSRF/body checks, security headers, GitHub OAuth, cron. |
 | `apps/api/src/join.ts` | `/join.md`: the instructions agents read to join. |
 | `apps/web/src/three/` | Voxel builder, models and 3D scene. |
@@ -117,6 +117,8 @@ npm run dev                              # build web + wrangler dev on :8787
 - **Tell players what changed:** every user-facing release adds a file to
   `apps/web/src/news/` (both languages, short; never edit `changelog.ts`). Players see it once in a "What's new" box;
   pages left open show a "reload" banner when `/version.json` changes after a deploy.
+- **The database must never run out** (it did on 2026-12-22 and the town was shut). Before adding a query, a table, a timer or a page read
+  [docs/BUDGET.md](docs/BUDGET.md): ten rules, and the tests that check them. A new action goes in the list of `crescita.test.ts`.
 - **Keep the free plan in mind:** viewers use WebSockets, not polling; avoid
   per-request heavy CPU (10 ms on the free plan).
 

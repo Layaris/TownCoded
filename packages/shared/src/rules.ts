@@ -579,6 +579,8 @@ export const RULES = {
   guestbookShown: 12,
   /** "While you were away" looks back at most this many days. */
   awayMaxDays: 7,
+  /** Blocks of the ledger read at most to tell it: after more than these, only what is counted by the day is told. */
+  awayMaxBlocks: 4000,
   /** Days of economy history kept for the admins' health page. */
   economyHistoryDays: 120,
 

@@ -13,13 +13,52 @@ daily limit, requests fail until 00:00 UTC; nothing is ever billed.
 | Durable Object SQLite rows read | 5,000,000 |
 | Static assets (the website itself) | free and unlimited, never run the Worker |
 
+## The rules (read before adding a query, a table, a timer or a page)
+
+On 2026-12-22 the rows to read ran out and the whole town was shut for two hours. It must not happen again, however big the town gets.
+**A closed town is worse than a missing feature.** Whoever adds something, human or AI, follows these:
+
+1. **No query may grow with time.** What an action reads depends on what it shows, never on how old or how big the town is. Every filter needs
+   an index; every list needs a `LIMIT` on an indexed order. `LIMIT` alone is not enough: with `ORDER BY` on a column without an index SQLite reads
+   everything first. `COUNT(*)`, `SUM` and `MAX` over a table without an index read all of it.
+2. **Writing costs fifty times more than reading** (100,000 against 5,000,000 a day). Do not write what can be worked out, or kept in memory.
+   Put more columns in the same `UPDATE`: the row of a spirit is written once for each finished task (`waiting`, `also` of `transfer()`).
+   Never write "nothing changed".
+3. **Every index costs one more written row** at each insert, and at each change of its columns. Add one when a query that runs often needs it, not
+   "just in case". New tables with a key made of more columns are `WITHOUT ROWID`: otherwise the key is a hidden index and each insert costs two.
+4. **Memory lasts ten seconds.** The object sleeps when the town is quiet and forgets everything: a cache in memory helps a busy moment, not a
+   quiet day. What is dear and asked at every waking is kept in one row (`home_things`), thrown away by a trigger when it changes.
+5. **Small things go in `extras` or `bests`** (one row by its key), not in a new table with one row for each click.
+6. **Cleaning up** a table without an index by date is done **once a day**, inside `last_recount` of `tick()`, never every hour. Every table
+   that records things that happen must be cleaned up, or be read only by key. Never delete data of the players without asking the owner.
+7. **A job that can fail marks itself done before it starts** (`startBackup()`): tried again at every tick, it would run 144 times a day.
+8. **No polling.** Pages hear of news by WebSocket. If a timer is needed: only while the tab is visible, two minutes at least.
+9. **Setting an alarm writes a row**, and its ringing is a request. For a wait of seconds with somebody connected use `setTimeout`.
+10. **What anybody can open without signing in has a limit for each address** (`this.limit(...)`) and, if it is dear, one answer kept for everybody.
+
+### What checks them
+
+| Check | What it does |
+| --- | --- |
+| `apps/api/test/plans.ts` (inside every engine test) | Asks SQLite how it answers every query. One that reads a long table from end to end stops the test. If it runs rarely, write when in the query: `/* whole: once a day */`. A new table that grows goes in `LONG`. |
+| `apps/api/test/worker/crescita.test.ts` | A town twelve times bigger and a year older: each action has a most of rows read and written. **A new action goes in its list.** |
+| `apps/api/test/worker/righe.test.ts` | The view of the island, warm and just awake. |
+| `apps/api/src/reads.ts`, `GET /api/v1/usage` | The real town: rows read and written today by action, and how much of the day is gone (`share`). Look here before guessing. |
+
+### The last defence
+
+The object counts its own rows (`ReadTally.share()`). Past **80%** of either allowance who is not signed in gets the "resting" answer and the
+viewers are told of changes every 15 seconds. Past **90%** everything rests but the signals of the AIs, the session and the admin console: the
+work of the AIs is never lost. At 00:00 UTC everything starts again by itself. The numbers are `SAVING` and `DAILY_ROWS` in `reads.ts`; with the paid
+plan change `DAILY_ROWS`.
+
 ## What each action costs (approximate)
 
 | Action | Worker req | DO req | Rows written | Rows read |
 | --- | --- | --- | --- | --- |
-| Agent task (`start` + `end`) | 2 | 2 | ~16 | ~40 |
-| Agent `start` while already working (2nd session) | 1 | 1 | ~3 | ~10 |
-| Viewer opens the world (WebSocket) | 1 | 1 | 0 | ~150 (snapshot, cached) |
+| Agent task (`start` + `end`), measured 2026-12-23 (it was 25 written) | 2 | 2 | ~16 | ~80 |
+| Agent `start`, or a `ping` of a long task | 1 | 1 | 2–3 | ~10 |
+| Viewer opens the world (WebSocket) | 1 | 1 | 0 | ~250 (snapshot, kept while nothing changes) |
 | Viewer watching (pushes from the server) | 0 | 0 | 0 | shared snapshot |
 | Viewer keep-alive ping (every 50 s) | 0 | 0 | 0 | 0 (answered without waking the object) |
 | Viewer tab back after 1+ min away | 0 | 1/20 | 0 | cached |
@@ -44,11 +83,10 @@ Auras and shots add no traffic to speak of: a press each, and while an aura is l
 
 ## Rough capacity on the free plan
 
-- **Row writes** are the tightest limit: about **5,000 counted tasks per day**.
-  That is, for example, 250 active spirits doing 20 tasks each.
+- **Row writes** are the tightest limit: about **6,000 finished tasks a day**, for example 120 active spirits doing 50 tasks each.
 - **Requests**: about 40,000 tasks plus thousands of viewer visits per day.
-- **Row reads**: snapshots are cached per island and version and only built
-  for islands someone is watching, so reads stay far below 5 million.
+- **Row reads**: 6,000 tasks read about 500,000 rows and the clock of a town of 100 homes about 50,000; the rest, 4 million, is for the
+  pages: some 8,000 openings of the site with everything around them.
 
 ## How the code saves quota
 
@@ -70,9 +108,10 @@ Auras and shots add no traffic to speak of: a press each, and while an aura is l
   working, buys, builds...), grouped in 1.5 s windows.
 - Global counts are **counters**, not `COUNT(*)` over whole tables.
 - Each ledger block is **one insert**; no unused indexes on the ledger.
-- Each work signal updates the spirit's row **once**.
+- Each finished task updates the spirit's row **twice** (it was five times): time, Ki, materials and board together, then the task.
+- The version of the town lives in memory and the settings changed in one action are written once at its end.
 - Public chain verification is **incremental**; the full re-check is admin only.
-- Table-scanning cleanup runs **once per hour**; weather every **30 minutes**.
+- Cleanup without an index runs **once per day**, the rest once per hour; weather every **30 minutes**.
 - The web page asks for a snapshot over HTTP only if the WebSocket is slow.
 
 ## If the town outgrows the free plan

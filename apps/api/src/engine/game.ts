@@ -7572,7 +7572,7 @@ export class EngineGame extends EngineRings {
     const id = String(item);
     if (!ITEM_BY_ID.has(id)) fail(404, 'unknown_item', 'No such item.');
     const since = this.now() - days * 86_400_000;
-    const trades = this.all<{ price: number; at: number }>(`SELECT price, at FROM trades WHERE item = ? AND at > ? ORDER BY at`, id, since);
+    const trades = this.all<{ price: number; at: number }>(`SELECT price, at FROM (SELECT price, at FROM trades WHERE item = ? AND at > ? ORDER BY at DESC LIMIT 500) ORDER BY at`, id, since);
     // Daily candles in town time.
     const candles = new Map<string, { day: string; open: number; high: number; low: number; close: number; volume: number }>();
     for (const t of trades) {
@@ -8497,13 +8497,18 @@ export class EngineGame extends EngineRings {
     return this.meta('backup_week') !== String(weekNumber(this.now(), this.tz));
   }
 
-  /** Every table, rows as plain objects: the content of the weekly backup. */
+  /** Before trying: a backup too big for the memory of this object kills it, and tried again at every tick it would read the whole database 144 times a day. */
+  startBackup(): void {
+    this.tx(() => this.setMeta('backup_week', weekNumber(this.now(), this.tz)));
+  }
+
+  /** Every table, rows as plain objects: the content of the weekly backup. Of the ledger, the only one that never stops growing, the newest blocks. */
   backupTables(): { version: number; at: number; tables: Record<string, Row[]> } {
     const names = this.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name != 'home_things' ORDER BY name`).map(
       (r) => r.name,
     );
     const tables: Record<string, Row[]> = {};
-    for (const n of names) tables[n] = this.all<Row>(`SELECT * FROM "${n.replace(/"/g, '')}"`);
+    for (const n of names) tables[n] = this.all<Row>(`/* whole: once a week */ SELECT * FROM "${n.replace(/"/g, '')}"${n === 'ledger' ? ` WHERE id > (SELECT COALESCE(MAX(id), 0) FROM ledger) - 50000` : ''}`);
     return { version: 1, at: this.now(), tables };
   }
 

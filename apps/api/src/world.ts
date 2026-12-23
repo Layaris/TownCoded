@@ -1580,6 +1580,8 @@ export class World extends DurableObject<Env> {
     let key: string | null = null;
     let bytes = 0;
     let error: string | undefined;
+    this.engine.startBackup();
+    await this.ctx.storage.sync();
     try {
       bookmark = await this.ctx.storage.getCurrentBookmark();
     } catch (err) {

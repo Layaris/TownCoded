@@ -40,7 +40,7 @@ export function Today({session, agent, go}: {
     };
     refreshRef.current = refresh;
     refresh();
-    const timer = setInterval(refresh, 90000);
+    const timer = setInterval(refresh, 180_000);
     const tick = setInterval(() => { if (!document.hidden) setNow(Date.now()); }, 30000);
     document.addEventListener('visibilitychange',refresh);
     return () => {
