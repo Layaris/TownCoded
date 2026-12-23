@@ -26,6 +26,10 @@
 .fight-clock small { display:block; margin-top:1px; color:#ffdb93; font-size:13px; line-height:1.2; white-space:nowrap; }
 
 .fight-watch .fight-bars { position:fixed; z-index:30; top:auto; bottom:max(86px,calc(env(safe-area-inset-bottom) + 78px)); padding:10px 14px; background:#102f3fe8; border:1px solid #ffda9975; border-radius:16px; box-shadow:0 8px 24px #121b3050; }
+/* No room for the question mark beside the bars: the H key still opens the help. */
+@media (min-width:600px) and (max-width:960px) and (pointer:fine) { .walk-hud[data-fight=true] .walk-help { display:none; } }
+/* Between a phone and a computer the views of the island stand on a second row. */
+@media (min-width:721px) and (max-width:900px) { .fight-watch .fight-bars { bottom:182px; } }
 .fight-watch[data-walk=true] .fight-bars { position:fixed; bottom:auto; top:calc(max(12px,env(safe-area-inset-top)) + 54px); }
 .fight-watch[data-watching=true] .fight-bars { bottom:auto; top:max(12px,env(safe-area-inset-top)); width:min(720px,calc(100vw - 32px)); }
 .fight-seat { grid-column:1/-1; justify-self:center; min-height:40px; padding:7px 18px; color:#173541; background:#ffdb93; border:0; border-radius:999px; font:inherit; font-weight:750; cursor:pointer; pointer-events:auto; }

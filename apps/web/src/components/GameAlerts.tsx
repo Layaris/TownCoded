@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api';
 import { duration, fmt, useLang } from '../i18n';
 import { Modal } from './Modal';
+import { usePlaying } from '../playing';
 import { sessionDaily } from '../signedIn';
 import { markSeen, outcomeText, RPS_ICON, seenOutcomes, showMoves, type Outcome } from './gameOutcomes';
 
@@ -67,6 +68,7 @@ function closedFloats(): string[] {
 export function GameAlerts({ island = false }: { island?: boolean }) {
   const { t, lang } = useLang();
   const x = t.games;
+  const playing = usePlaying();
   const [incoming, setIncoming] = useState<Incoming[]>([]);
   const [bj, setBj] = useState<BjWaiting[]>([]);
   const [bjOpen, setBjOpen] = useState<BjOpen[]>([]);
@@ -130,19 +132,18 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
     }
   };
   // Once a day (Rome), invite the player to the lottery: a few seconds after the page opens, and only when no other
-  // dialog is on screen (the daily gift comes first).
+  // dialog is on screen (the daily gift comes first) and the player is not on foot: it would cover a run or a duel.
   useEffect(() => {
-    if (!lottery || lottery.tickets >= lottery.max || localStorage.getItem(NUDGE_KEY) === romeToday()) return;
-    let tries = 0;
+    if (playing || !lottery || lottery.tickets >= lottery.max || localStorage.getItem(NUDGE_KEY) === romeToday()) return;
     const id = setInterval(() => {
-      if (document.querySelector('.modal-backdrop') && tries++ < 24) return;
+      if (document.querySelector('.modal-backdrop')) return;
       clearInterval(id);
       if (localStorage.getItem(NUDGE_KEY) === romeToday()) return;
       localStorage.setItem(NUDGE_KEY, romeToday());
       setNudge(true);
     }, 5000);
     return () => clearInterval(id);
-  }, [lottery]);
+  }, [lottery, playing]);
   const buyTicket = async () => {
     if (!lottery || busy) return;
     setBusy(true);
@@ -200,7 +201,7 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
           ))}
         </div>
       )}
-      {nudge && lottery && !open && outcomes.length === 0 && (
+      {nudge && lottery && !playing && !open && outcomes.length === 0 && (
         <Modal
           title={`🎟 ${x.lotteryNudgeTitle}`}
           onClose={() => {
@@ -305,7 +306,7 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
           )}
         </Modal>
       )}
-      {!open && outcomes.length > 0 && (
+      {!open && !playing && outcomes.length > 0 && (
         <Modal title={`⛩ ${x.outTitle}`} onClose={closeOutcomes}>
           <ul className="stack shrine-outcomes">
             {outcomes.slice(0, 10).map((o) => (

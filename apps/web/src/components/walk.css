@@ -66,6 +66,8 @@
 .walk-hud { touch-action:none; overscroll-behavior:none; }
 .walk-hud i { font-style:normal; }
 .walk-short { display:none; }
+/* A small window on a computer: the short names, on one line. */
+@media (max-width:900px) { .walk-hud header .walk-long { display:none; } .walk-hud header .walk-short { display:inline; } .walk-hud header button { white-space:nowrap; } }
 .walk-hud header [aria-pressed=true] { color:#173541; background:linear-gradient(#ffd98c,var(--gold-hi)); border-color:#fff6dd; box-shadow:inset 0 2px 4px #a8712b73,0 1px 0 var(--gold-lip),0 0 0 3px #ffdb9338; translate:0 2px; }
 .walk-thumb, .walk-hud .walk-jump { display:none; }
 .walk-stick { width:116px; height:116px; border-radius:50%; background:#102f3f8c; border:2px solid #ffda9975; display:grid; place-items:center; }
@@ -230,3 +232,6 @@ html[data-pad] .walk-touch { display:none; }
 /* On a phone the card of the tour needs the whole top. */
 @media (any-pointer:coarse) { .walk-hud:has(.tour-card) :is(.walk-map,.walk-map-open) { display:none; } }
 .solo-wait { position:absolute; inset:0; z-index:8; background:radial-gradient(circle at 50% 120%,#4a4672,#12162c 62%); }
+/* "A new version is online" waits for the end of a duel, a game or a descent; on foot it stays under the buttons. */
+body:has(.walk-hud) .update-banner { top:calc(max(12px,env(safe-area-inset-top)) + 56px); }
+body:has(.walk-hud:is([data-fight=true],[data-game],[data-pit]), .solo) .update-banner { display:none; }

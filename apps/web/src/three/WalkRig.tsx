@@ -22,6 +22,7 @@ import { thrown } from './SkyCourse';
 import { flakes } from './Prints';
 import { aimPiece, comeBack, course, followCourse, useCourses, type CourseEvent } from './courses';
 import { kept, leaveCompany, load } from './company';
+import { leafAside } from './leafAtlas';
 import { lines } from './shore';
 import { carrierOf, onTogether } from './together';
 import { reached, reaching } from '../reach';
@@ -138,6 +139,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       leaveCompany();
       camera.position.copy(before.position);
       camera.quaternion.copy(before.quaternion);
+      leafAside.value = 0;
       camera.zoom = before.zoom;
       camera.updateProjectionMatrix();
     };
@@ -426,6 +428,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     camera.lookAt(aim);
     listen(camera.quaternion);
     if (hill) tremble(camera);
+    leafAside.value = camera.position.distanceTo(aim) - 0.9;
     const zoom = THREE.MathUtils.clamp(camera.aspect * 1.25, 0.72, 1);
     if (camera.zoom !== zoom) {
       camera.zoom = zoom;
@@ -607,6 +610,8 @@ function frameTwo(camera: THREE.PerspectiveCamera, solids: Solid[], b: { x: numb
   camera.lookAt(aim);
   listen(camera.quaternion);
   tremble(camera);
+  // Leaves between the eyes and the nearer of the two step aside.
+  leafAside.value = Math.min(Math.hypot(camera.position.x - b.x, camera.position.y - b.y - 1, camera.position.z - b.z), camera.position.distanceTo(foe)) - 0.9;
   // A heavy blow pulls the view in for an instant.
   const zoom = 1 + Math.round(shake.power * 90) / 1000;
   if (camera.zoom !== zoom) {
@@ -638,6 +643,7 @@ export function WatchRig({ world, handles }: { world: WorldSnapshot; handles: [s
     return () => {
       camera.position.copy(before.position);
       camera.quaternion.copy(before.quaternion);
+      leafAside.value = 0;
       camera.zoom = before.zoom;
       camera.updateProjectionMatrix();
     };
@@ -660,6 +666,7 @@ export function WatchRig({ world, handles }: { world: WorldSnapshot; handles: [s
     underCrown(aim, eye, a, b);
     camera.position.lerp(eye, calm ? 1 : 1 - Math.exp(-dt * 7));
     camera.lookAt(aim);
+    leafAside.value = camera.position.distanceTo(aim) - apart / 2 - 0.9;
     tremble(camera);
     if (camera.zoom !== 1) {
       camera.zoom = 1;

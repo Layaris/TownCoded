@@ -100,3 +100,11 @@
   .diorama-tools button { flex:1 1 auto; padding-inline:6px; font-size:12px; }
   body:has(.daily-fab) .diorama-tools { bottom:134px; }
 }
+/* With "Walk" among them the views are wider: the islands keep to their side, and scroll. */
+@media (min-width:901px) { .diorama-look:has(.diorama-tools .walk-start) .islands-bar { max-width:min(560px,46vw,calc(100vw - 706px)); } }
+@media (min-width:901px) and (max-width:1060px) { .diorama-look:has(.diorama-tools .walk-start) .islands-bar { max-width:calc(100vw - 626px); } }
+/* The panel beside a small window is narrow: a list to choose from must not make it wider than itself. */
+.diorama-look .side .stack { grid-template-columns:minmax(0,1fr); }
+.diorama-look .side select { min-width:0; max-width:100%; }
+.diorama-look .side .chip { max-width:100%; white-space:normal; }
+.diorama-look .side .stack .btn { max-width:100%; white-space:normal; }

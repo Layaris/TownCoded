@@ -7,6 +7,7 @@ import { aiNames } from '../modelName';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ARCHETYPES, ITEM_BY_ID, PUBLIC_WORKS, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, islandName, type AgentView, type IslandEvent, type RingTheme, type WorldSnapshot } from '@towncoded/shared';
 import { duration, fmt, timeAgo, useLang } from '../i18n';
+import { setPlaying } from '../playing';
 import { workshopLine } from '../components/workshop';
 import { navigate, useQuery } from '../router';
 import { useWorld } from '../useWorld';
@@ -102,6 +103,10 @@ export default function WorldPage({ island }: { island: number }) {
     setWalking(true);
   };
   useEffect(() => setWalking(false), [island]);
+  useEffect(() => {
+    setPlaying(walking || !!game);
+    return () => setPlaying(false);
+  }, [walking, game]);
   /** The home the spirit is walking in, and how many times it came out of one. */
   const [indoors, setIndoors] = useState<string | null>(null);
   const [outings, setOutings] = useState(0);
@@ -190,6 +195,12 @@ export default function WorldPage({ island }: { island: number }) {
   const [followed, setFollowed] = useState<Spot[]>([]);
   /** Everyone this human follows, for the small map of the walk. */
   const [friends, setFriends] = useState<string[]>([]);
+  // Many names in a narrow bar: the one of this island is where it can be seen.
+  const islandsBar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const bar = islandsBar.current, here = bar?.querySelector<HTMLElement>('a.active');
+    if (bar && here) bar.scrollLeft = here.offsetLeft - (bar.clientWidth - here.offsetWidth) / 2;
+  }, [world?.island.id, mine.length, followed.length]);
   useEffect(() => {
     api
       .get<{ signedIn?: false; agents?: Spot[]; following?: Spot[]; plot?: { island: number } | null }>('/session')
@@ -556,7 +567,7 @@ export default function WorldPage({ island }: { island: number }) {
         </div>
       </aside>
 
-      <nav className="islands-bar panel" aria-label={t.world.islands}>
+      <nav ref={islandsBar} className="islands-bar panel" aria-label={t.world.islands}>
         <button onClick={() => setModal('isles')}>
           <GameIcon name="islands" /> {t.world.islandsBtn(world.islands.length)}
         </button>
