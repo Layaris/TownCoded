@@ -25,3 +25,4 @@ Asked by the owner: the faces online looked too round and unnatural; the rest of
 - Skirts of the robes: the step is shared by a wider strip of cloth, the pattern no longer smears between the legs (`skirt_skin()`).
 - Stone from near has flakes, dark hollows and hairline cracks, also the blue rock in the shade under the floating islands (`handGrain.ts`).
 - Lords and yokai weigh 255-307 KB each instead of 354-511: `pack.mjs` keeps 12,500 triangles at most (`MOST`) and writes large pictures again; hair and clothes under 40,000 triangles.
+- Weight measured again at the end: island 496 draw calls on a computer, 361 on a phone; inside a home with its garden 79 and 34, taiko 30, archery 45 (phone). Same machine, software drawing, phone settings: 1.8 pictures a second against 1.4 of main. Never tried on a real phone.
