@@ -11,6 +11,10 @@ type Pending =
   | { kind: 'confirm'; message: string; resolve: (ok: boolean) => void }
   | { kind: 'number'; message: string; value: string; resolve: (n: number | null) => void };
 let show: ((p: Pending) => void) | null = null;
+let drop: (() => void) | null = null;
+
+/** What was being asked makes no sense any more (the duel is over, the descent has ended): the question goes away, as if answered no. */
+export const dropConfirm = () => drop?.();
 
 export function askConfirm(message: string): Promise<boolean> {
   return new Promise((resolve) => {
@@ -41,8 +45,13 @@ export function ConfirmHost() {
       if (p.kind === 'number') setValue(p.value);
       setPending(p);
     };
+    drop = () => setPending((p) => {
+      if (p?.kind === 'number') p.resolve(null);
+      else p?.resolve(false);
+      return null;
+    });
     return () => {
-      show = null;
+      show = drop = null;
     };
   }, []);
   if (!pending) return null;

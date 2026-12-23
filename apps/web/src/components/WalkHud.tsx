@@ -21,7 +21,7 @@ import { togetherSound } from '../sfx';
 import { ArcadeGame } from './ArcadeGame';
 import { Company, type CompanyKeys } from './Company';
 import { greeted, whereabouts } from '../three/indoors';
-import { askConfirm } from './ConfirmHost';
+import { askConfirm, dropConfirm } from './ConfirmHost';
 import { AbyssPanel, PartyCard, PitHud } from './AbyssHud';
 import { FightPanel, useChallenge } from './FightCall';
 import { FightHands, FightHud, attack, fightClick, fightKey } from './FightHud';
@@ -459,6 +459,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     if (!document.activeElement?.closest('.walk-chat')) root.current?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dueling, gaming, pit]);
+  // "Do you give up?" goes away with what it was about, before the answer falls on the next one.
+  useEffect(() => dropConfirm, [dueling, gaming, pit]);
   const quitGame = async () => {
     if (await askConfirm(t.isle.leaveAsk)) sayWord('{"g":"leave"}');
     root.current?.focus({ preventScroll: true });

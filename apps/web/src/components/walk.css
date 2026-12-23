@@ -166,6 +166,8 @@ body:has(.walk-hud) .walk-chat {
   width:min(330px,34vw); min-width:250px; height:auto; max-height:min(270px,42dvh); padding:9px; gap:6px;
   color:#fff6d8; background:#102f3fb8; border:1px solid #ffda9959; border-radius:16px; box-shadow:none; --text:#fff6d8; --faint:#d3dfda; --line:#ffda9959;
 }
+/* A panel open in a small window has the place of the chat. */
+@media (max-width:1000px) { body:has(.walk-hud :is(.fight-panel,.abyss-party)) .walk-chat:not(:focus-within) { visibility:hidden; } }
 body:has(.walk-hud) .walk-chat:focus-within { background:#102f3fee; border-color:#ffda99; }
 .walk-chat .chat-list { gap:3px; }
 body:has(.walk-hud) .walk-chat .chat-msg, body:has(.walk-hud) .walk-chat .chat-msg.mine { padding:2px 4px; color:#fff6d8; background:transparent; }
