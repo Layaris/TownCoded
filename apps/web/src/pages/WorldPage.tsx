@@ -24,6 +24,7 @@ import { OmikujiCard, PLAY_PART, TourLesson, SocialButtons, SurpriseBanner, TipC
 import { AbyssCalls } from '../components/AbyssHud';
 import { FightWatch } from '../components/FightHud';
 import { useInPit } from '../three/abyss';
+import { useAlone } from '../three/alone';
 import { Modal } from '../components/Modal';
 import { askNumber } from '../components/ConfirmHost';
 import { InteriorPanel } from '../components/InteriorPanel';
@@ -106,6 +107,7 @@ export default function WorldPage({ island }: { island: number }) {
   const [outings, setOutings] = useState(0);
   /** Down in the pagoda: the island stands still, and the light comes back when the spirit climbs out. */
   const pit = useInPit();
+  const alone = useAlone();
   useEffect(() => {
     if (!pit) return;
     setIndoors(null);
@@ -357,7 +359,7 @@ export default function WorldPage({ island }: { island: number }) {
             shutter={quiet || game ? shutter : undefined}
             pose={quiet ? pose : undefined}
             quality={quality}
-            paused={covered || (onFoot && (!!indoors || pit))}
+            paused={covered || (onFoot && (!!indoors || pit || !!alone))}
           />
         </Suspense>
       </div>

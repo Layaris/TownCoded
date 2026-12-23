@@ -76,6 +76,27 @@ export const RULES = {
     tokens: { finish: 3, silver: 3, gold: 4 },
   },
   /**
+   * Yabusame, archery from the saddle: `pace` is [second, tiles a second] of the gallop, `targets` in the three laps, `drawMs` to draw
+   * the bow again. Where each kind stands: from how near to how far off the track, from how low to how high, how large; and
+   * what it is worth. `goals`: points of the week and their tokens, once a week each, inside the daily cap of the games.
+   */
+  yabusame: {
+    laps: 3, targets: 21, drawMs: 620, range: 36,
+    pace: [[0, 0], [1.6, 7.4], [16, 8], [30, 9.4], [44, 10.8]] as readonly (readonly [number, number])[],
+    eye: { back: 4.7, ahead: 5, side: 0.55, high: 3 },
+    kinds: {
+      board: { place: [3.4, 5, 1.5, 2.1, 0.82], worth: 1 },
+      fan: { place: [4.6, 6.6, 1.8, 3, 0.66], worth: 2 },
+      lantern: { place: [4.4, 7, 4, 5.6, 0.62], worth: 2 },
+    } as const,
+    swing: { ms: 3400, far: 0.85 },
+    /** Points of the edge, the middle and the heart; the heart and the middle as shares of the target. */
+    rings: [3, 6, 10] as readonly number[], heart: 0.36, middle: 0.7,
+    /** One point more for every hit in a row, up to these. */
+    rowMax: 8,
+    goals: [{ points: 100, tokens: 2 }, { points: 200, tokens: 3 }, { points: 300, tokens: 4 }], board: 10,
+  },
+  /**
    * Courses built by the players: how many pieces besides the start, how many rings (least, most), how high one can build
    * and how far past the shore, the size of a ring and of the start. Tokens (inside the daily cap): to who finishes one for
    * the first time, to who beats the time of the builder, to the builder for each new spirit that finishes it.

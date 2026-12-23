@@ -235,7 +235,7 @@ function Result({ g, handle, onAgain, onClose }: { g: GameView; handle: string; 
 }
 
 /** Start a game, see the ranking of the week and spend the tokens. */
-export function IslePanel({ handle, world, steering, onStart, onBasket, onClose }: { handle: string; world: WorldSnapshot; steering: MutableRefObject<Steering>; onBasket: () => void; onStart: (kind: IsleGameKind) => void; onClose: () => void }) {
+export function IslePanel({ handle, world, steering, onStart, onBasket, onSolo, onClose }: { onSolo: (what: 'ride') => void; handle: string; world: WorldSnapshot; steering: MutableRefObject<Steering>; onBasket: () => void; onStart: (kind: IsleGameKind) => void; onClose: () => void }) {
   const { t, lang } = useLang();
   const w = t.isle;
   const why = useWhy();
@@ -291,6 +291,14 @@ export function IslePanel({ handle, world, steering, onStart, onBasket, onClose 
           </ul>
           <p><small>{on ? w.oneAtATime : view ? w.calls(view.here) : '…'}</small></p>
           <p><small>{w.surprises}</small></p>
+          <h3>{t.solo.title}</h3>
+          <ul className="isle-games">
+            <li>
+              <span aria-hidden="true">🏹</span>
+              <div><b>{t.ride.title}</b><p>{t.ride.short}</p></div>
+              <button className="walk-gold" disabled={on} onClick={() => onSolo('ride')}>{w.start}</button>
+            </li>
+          </ul>
         </>
       )}
       {tab === 'courses' && <CourseTab handle={handle} world={world} steering={steering} onClose={onClose} />}

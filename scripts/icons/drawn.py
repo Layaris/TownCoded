@@ -49,6 +49,19 @@ DRAWN: dict[str, str] = {
 <path d="M20.300 32.800a1.500 1.500 0 1 0 .1 0ZM41.300 32.800a1.500 1.500 0 1 0 .1 0Z" fill="#fff"/>
 <path d="M27.500 43.500C29 41.800 35 41.800 36.500 43.500 36.500 46.500 33.500 48.500 32 48.500S27.500 46.500 27.500 43.500Z" fill="{INK}"/>''',
     '⚔': katana('matrix(-1 0 0 1 64 0)') + katana('matrix(1 0 0 1 0 0)'),
+    # Archery in the saddle: a long lacquered bow, drawn, with an arrow across it.
+    '🏹': f'''<path d="M13 8C36 6 58 28 56 51" fill="none" stroke="{RED_D}" stroke-width="7" stroke-linecap="round"/>
+<path d="M13 8C36 6 58 28 56 51" fill="none" stroke="{RED}" stroke-width="3.500" stroke-linecap="round"/>
+<path d="M41 14.500 48 21.500" stroke="{CREAM}" stroke-width="8"/><path d="M13 8 24 40 56 51" fill="none" stroke="{CREAM}" stroke-width="2.200" stroke-linejoin="round"/>
+<path d="M10 54 52 12" stroke="{WOOD}" stroke-width="4"/>
+<path d="M60 4 57 19 50.500 13.500 45 7Z" fill="{STEEL}"/><path d="M60 4 57 19 51 13Z" fill="{STEEL_L}"/>
+<path d="M4 50 14 40 23 41 12 52ZM14 60 24 50 23 41 12 52Z" fill="{GOLD_L}"/><path d="M14 60 24 50 23 41 12 52Z" fill="{GOLD}"/>''',
+    # Taiko: a red barrel on its side, skin with three commas, two sticks.
+    '🥁': f'''<path d="M9 26H55V46C55 57 9 57 9 46Z" fill="{RED}"/><path d="M9 38C20 46 44 46 55 38V46C55 57 9 57 9 46Z" fill="{RED_D}"/>
+<path d="M9 26a23 11 0 1 0 46 0 23 11 0 1 0-46 0Z" fill="{GOLD_D}"/><path d="M13 25a19 8.500 0 1 0 38 0 19 8.500 0 1 0-38 0Z" fill="{CREAM}"/>
+<path d="M26 25a6 3 0 1 0 12 0 6 3 0 1 0-12 0Z" fill="{RED_D}"/>
+<path d="M11 36.500a2.200 2.200 0 1 0 .1 0ZM19.500 41a2.200 2.200 0 1 0 .1 0ZM32 42.500a2.200 2.200 0 1 0 .1 0ZM44.500 41a2.200 2.200 0 1 0 .1 0ZM53 36.500a2.200 2.200 0 1 0 .1 0Z" fill="{GOLD_L}"/>
+<path d="M5 6 27 21M59 6 37 21" stroke="{WOOD}" stroke-width="5" stroke-linecap="round"/><path d="M23 18.500 27 21M41 18.500 37 21" stroke="{CREAM_D}" stroke-width="5.500" stroke-linecap="round"/>''',
     # The games of the island: a pad of lacquered wood.
     '🎮': f'''<path d="M18 15H46C56 15 60 26 61.500 40 62.500 50 59 55 54 55 48 55 46 45 41 45H23C18 45 16 55 10 55 5 55 1.500 50 2.500 40 4 26 8 15 18 15Z" fill="{TEAL}"/>
 <path d="M18 15H46C52 15 55.500 19 57.500 25 51 21 45 20.500 32 20.500S13 21 6.500 25C8.500 19 12 15 18 15Z" fill="{TEAL_L}"/>

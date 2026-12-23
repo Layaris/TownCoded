@@ -9,7 +9,7 @@ One family for every icon of the game: the symbols inside the texts (🏮 ⚔ �
 
 A symbol that is not in the fonts is drawn by the phone or the computer in its own style: `apps/web/test/symbols.test.ts` finds them.
 To add one, draw it in `DRAWN` or put its Twemoji file (named by its code) in `twemoji/`, then run `make.py`.
-Symbols seen as soon as an island opens go in `FIRST`: their font is small and comes first.
+A new one also goes in `LATER` (a third small font, so nobody downloads the other two again). Symbols seen as soon as an island opens are in `FIRST`: their font is small and comes first.
 
 Files in `/assets` are kept by browsers for a year: when a picture that is already online changes, change the folder number (`NEW` in
 `make.py`, `symbols.css`, `GameIcon.tsx`, `island-graphics.css`) and leave the old folder where it is. `icone-v2` is also a source: do not delete it.
