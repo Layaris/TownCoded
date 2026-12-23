@@ -155,6 +155,8 @@ export const RULES = {
     breath: { blows: 3, graceMs: 350, damage: 0.6 },
     /** A blow of the hands counts where who strikes saw the other one: this long ago. */
     lagMs: 140,
+    /** Duels only. The network brings a press sooner than the one before: up to this early it waits for the hands to be free, and is not lost. */
+    earlyMs: 160,
     /** The guard goes up this long after a quick blow or a shot has gone off, without waiting for the hands to be free. */
     coverMs: 40,
     /** Duels only. Holding the aura fills the energy, standing still; a blow puts it out. `start`: energy at the first bell; `stray`: tiles walked that put it out. */

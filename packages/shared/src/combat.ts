@@ -146,12 +146,14 @@ export interface Fighter extends FighterInfo, Foot {
   runTo: number;
   /** The guard now up can be a perfect one. */
   sure: boolean;
+  /** A press that came a little before the hands were free. */
+  early: { move: Exclude<FightMove, 'leave'>; until: number } | null;
   dodged: number;
   shove: { at: number; x: number; z: number; dx: number; dz: number; far: number; best: number } | null;
 }
 export const fighter = (i: FighterInfo, now: number): Fighter => ({ handle: i.handle, name: i.name, aura: i.aura, style: i.style, ...(i.move ? { move: i.move } : {}), x: 0, y: 0, z: 0, seen: now, ki: 0, own: null, shown: !!i.cls, ...rested() });
 /** Fresh for a new round: everything but the energy, that stays. */
-export const rested = () => ({ hp: RULES.fight.hp as number, busy: 0, cover: 0, stunned: 0, guard: null, guardRest: 0, charge: null, lit: null, litAt: 0, litX: 0, litZ: 0, told: 0, gather: null, chain: 0, chainAt: 0, run: 0, runTo: 0, sure: true, dodged: -1e9, swift: 0, shove: null, rests: [0, 0] as [number, number], mirror: 0, stone: 0, ambush: 0, led: null });
+export const rested = () => ({ hp: RULES.fight.hp as number, busy: 0, cover: 0, stunned: 0, guard: null, guardRest: 0, charge: null, lit: null, litAt: 0, litX: 0, litZ: 0, told: 0, gather: null, chain: 0, chainAt: 0, run: 0, runTo: 0, sure: true, early: null, dodged: -1e9, swift: 0, shove: null, rests: [0, 0] as [number, number], mirror: 0, stone: 0, ambush: 0, led: null });
 
 interface Pending {
   who: number;
@@ -330,6 +332,17 @@ export class Combat {
 
   /** What the player presses. Presses that cannot be done now are simply ignored. */
   press(who: number, move: Exclude<FightMove, 'leave'>, now: number): void {
+    const p = this.who[who]!, wait = this.wait(p, move);
+    p.early = this.doors.breath && !p.sharp && now < wait - 60 && wait - now <= RULES.fight.earlyMs ? { move, until: wait } : null;
+    if (!p.early) this.start(who, move, now);
+  }
+  /** When the hands can do this. What lets go of something never waits. */
+  private wait(p: Fighter, move: FightMove): number {
+    if (move === 'drop' || move === 'relax' || move === 'strike' || move === 'blast') return 0;
+    if (move === 'dodge') return p.stunned;
+    return Math.max(p.stunned, move === 'guard' ? Math.max(p.guardRest, Math.min(p.busy, p.cover)) : p.busy);
+  }
+  private start(who: number, move: Exclude<FightMove, 'leave'>, now: number): void {
     if (move === 'skill' || move === 'art') return this.cast(who, move === 'art' ? 1 : 0, now);
     const f = RULES.fight;
     const p = this.who[who]!;
@@ -584,6 +597,11 @@ export class Combat {
     const f = RULES.fight;
     for (let i = 0; i < this.who.length && this.doors.on(); i++) {
       const p = this.who[i]!;
+      if (p.early && now >= p.early.until) {
+        const { move } = p.early;
+        p.early = null;
+        this.start(i, move, now);
+      }
       if (p.guard != null && now - p.guard > f.guard.maxMs) {
         p.guard = null;
         p.guardRest = now + f.guard.restMs;
@@ -791,6 +809,7 @@ export class Combat {
     const armoured = breath || now < v.stone || this.pending.some((p) => p.who === side && p.blow === 'special');
     if (!armoured) {
       v.stunned = now + b.stun;
+      v.early = null;
       this.free(v, now);
       v.chainAt = 0;
       this.pending = this.pending.filter((p) => p.who !== side);
