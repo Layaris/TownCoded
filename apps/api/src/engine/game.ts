@@ -28,6 +28,21 @@ import type { DuskState, DuskView } from '@towncoded/shared';
 import { EngineRings } from './rings.js';
 import { chargedCasts } from '@towncoded/shared';
 
+/** The open sessions of a spirit, counted in one reading (`pulseOf`). */
+interface Pulse {
+  /** Those that stopped long ago and must be closed. */
+  stale: number;
+  /** Proven alive by pings, and main ones without pings: they give the weight of the work done together. */
+  pinged: number;
+  legacy: number;
+  mains: number;
+  subs: number;
+  /** Those of the AI that sent the signal. */
+  mine: number;
+  /** Credits not paid yet. */
+  credits: number;
+}
+
 /**
  * The game rules: work signals and pay, tasks and ranks, shop, homes, plots, market, social life, clans, games,
  * activities, read models and the cron tick. Built on EngineCore (database, ledger, news, notices); Engine (engine.ts)
@@ -475,6 +490,11 @@ export class EngineGame extends EngineRings {
   /** The human's one active spirit (the oldest, if they still have several from before). */
   protected mainSpirit(ownerId: number): AgentRow | undefined {
     return this.get<AgentRow>(`SELECT * FROM agents WHERE owner_id = ? AND revoked = 0 AND merged_into IS NULL ORDER BY id LIMIT 1`, ownerId);
+  }
+
+  /** Oldest first. Put in order here: SQLite counts every row twice when it has to sort them. */
+  protected badgesOf(agentId: number): { badge: string; at: number }[] {
+    return this.all<{ badge: string; at: number }>(`SELECT badge, at FROM badges WHERE agent_id = ?`, agentId).sort((x, y) => x.at - y.at);
   }
 
   protected keysOf(agentId: number) {
@@ -1156,6 +1176,7 @@ export class EngineGame extends EngineRings {
       } finally {
         // A signal that failed is undone: its columns must not end up in the next pay.
         this.waiting = null;
+        this.noOpenCredits = false;
       }
       // Keep the private connection monitor accurate for starts, pings and ends (to the minute: pays write it in passing).
       if (agent.key_id != null)
@@ -1166,6 +1187,8 @@ export class EngineGame extends EngineRings {
 
   /** Columns of a spirit that wait for the next write of its row, so that a finished task writes that row once and not five times. */
   private waiting: { id: number; set: string; values: SqlValue[] } | null = null;
+  /** True while an "end" is paid and the sessions still open are known to have no credits: they are not read again to find out. */
+  private noOpenCredits = false;
   protected writeWaiting(): void {
     const w = this.waiting;
     this.waiting = null;
@@ -1190,9 +1213,14 @@ export class EngineGame extends EngineRings {
     // Credits reported with a start or an end wait on the spirit until the next pay (only when there are some).
     if (credits > 0) this.run(`UPDATE agents SET credit_pending = credit_pending + ? WHERE id = ?`, credits, a.id);
     // The weight of the work done so far is added before the sessions change.
-    this.dropStaleSessions(a.id, now, islandId);
-    a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
-    const extra = this.effortDue(a, now);
+    let pulse = this.pulseOf(a.id, agent.key_id ?? null, now);
+    const stale = pulse.stale > 0;
+    if (stale) {
+      this.dropStaleSessions(a.id, now, islandId);
+      pulse = this.pulseOf(a.id, agent.key_id ?? null, now);
+    }
+    if (credits > 0 || stale) a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+    const extra = this.effortDue(a, now, pulse);
     if (extra != null) {
       a.parallel_ms = Number(a.parallel_ms ?? 0) + extra;
       this.waiting = { id: a.id, set: `effort_at = ?, parallel_ms = parallel_ms + ?`, values: [now, extra] };
@@ -1203,9 +1231,9 @@ export class EngineGame extends EngineRings {
     // updates the agent row once, folding last_signal_at into that write.
 
     if (status === 'start') {
-      if (parentHash != null) return this.startSubagent(a, sessionHash, parentHash, category, now);
+      if (parentHash != null) return this.startSubagent(a, sessionHash, parentHash, category, now, pulse.subs);
       // Whether this AI was already at work: the map shows each linked AI (and its familiar) as working or not.
-      const keyWasWorking = this.keyWorking(a.id, agent.key_id ?? null);
+      const keyWasWorking = pulse.mine > 0;
       this.run(
         `INSERT INTO work_sessions (agent_id, session_hash, category, started_at, key_id) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(agent_id, session_hash) DO NOTHING`,
@@ -1251,7 +1279,7 @@ export class EngineGame extends EngineRings {
     if (ended) {
       // This session already ended (a second Stop, a turn woken by a background job, SessionEnd after Stop...).
       // It must not close another AI session that is still running.
-      const open = this.openMains(a.id);
+      const open = pulse.mains;
       return { ok: true, counted: false, reason: 'already_ended', still_working: open > 0, open_sessions: open, balance: a.balance };
     }
     if (!session) {
@@ -1274,21 +1302,22 @@ export class EngineGame extends EngineRings {
     if (!session) {
       this.writeWaiting();
       this.run(`UPDATE agents SET last_signal_at = ? WHERE id = ?`, now, a.id);
-      const open = this.openMains(a.id);
+      const open = pulse.mains;
       return { ok: true, counted: false, reason: 'no_open_task', still_working: open > 0, open_sessions: open, balance: a.balance };
     }
-    // Its sub-agents end with it.
+    // Its sub-agents end with it. Without any, the session is found by its key instead of reading all those of the spirit.
+    const [which, hashes] = pulse.subs > 0 ? [`(session_hash = ? OR parent_hash = ?)`, [matchHash, matchHash]] : [`session_hash = ?`, [matchHash]];
     this.run(
       `INSERT OR REPLACE INTO ended_sessions (agent_id, session_hash, ended_at)
-       SELECT agent_id, session_hash, ? FROM work_sessions WHERE agent_id = ? AND (session_hash = ? OR parent_hash = ?)`,
+       SELECT agent_id, session_hash, ? FROM work_sessions WHERE agent_id = ? AND ${which}`,
       now,
       a.id,
-      matchHash,
-      matchHash,
+      ...hashes,
     );
-    this.keepCredits(a.id, `(session_hash = ? OR parent_hash = ?)`, [matchHash, matchHash]);
-    this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND (session_hash = ? OR parent_hash = ?)`, a.id, matchHash, matchHash);
-    const remaining = this.openMains(a.id);
+    this.keepCredits(a.id, which, hashes);
+    this.run(`DELETE FROM work_sessions WHERE agent_id = ? AND ${which}`, a.id, ...hashes);
+    this.noOpenCredits = pulse.credits === 0 || pulse.mains + pulse.subs === 1;
+    const remaining = pulse.mains - 1;
     // Another AI of the spirit keeps working, but this one stopped: the map must show it (its familiar goes home).
     if (remaining > 0 && !this.keyWorking(a.id, agent.key_id ?? null)) this.markDirty(islandId);
     const since = Number(a.working_since ?? session.started_at);
@@ -1365,7 +1394,9 @@ export class EngineGame extends EngineRings {
   protected payCredits(agentId: number, minutes: number, earnedNow: number, creditKiToday: number, multiplier: number): { credits: number; ki: number; reset: boolean } {
     const c = RULES.credits;
     const pending = Number(this.get<{ c: number }>(`SELECT credit_pending AS c FROM agents WHERE id = ?`, agentId)?.c ?? 0);
-    const open = Number(this.get<{ c: number }>(`SELECT COALESCE(SUM(credits), 0) AS c FROM work_sessions WHERE agent_id = ? AND credits > 0`, agentId)?.c ?? 0);
+    const open = this.noOpenCredits
+      ? 0
+      : Number(this.get<{ c: number }>(`SELECT COALESCE(SUM(credits), 0) AS c FROM work_sessions WHERE agent_id = ? AND credits > 0`, agentId)?.c ?? 0);
     const raw = pending + open;
     if (raw <= 0) return { credits: 0, ki: 0, reset: false };
     if (open > 0) this.run(`UPDATE work_sessions SET credits = 0 WHERE agent_id = ? AND credits > 0`, agentId);
@@ -1438,19 +1469,38 @@ export class EngineGame extends EngineRings {
     return !!this.get(`SELECT 1 FROM work_sessions WHERE agent_id = ? AND (key_id IS ? OR key_id IS NULL) LIMIT 1`, agentId, keyId);
   }
 
-  protected openMains(agentId: number): number {
-    return Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ? AND parent_hash IS NULL`, agentId)!.n);
+  /**
+   * All that a signal asks about the open sessions of a spirit, in one reading. An owner with many AIs has tens of them open, and each
+   * question by itself read them all again (six times for one "end"): signals are what reads the most rows in a day.
+   */
+  private pulseOf(agentId: number, keyId: number | null, now: number): Pulse {
+    const [stale, sp] = this.staleSql(now);
+    const fresh = now - RULES.pingFreshMinutes * 60_000;
+    return this.get<Pulse & Row>(
+      `SELECT COUNT(CASE WHEN ${stale} THEN 1 END) AS stale,
+              COUNT(CASE WHEN ping_n > 0 AND scripted = 0 AND alive_at >= ? AND (parent_hash IS NULL OR (started_at <= ? AND seen_at >= ?)) THEN 1 END) AS pinged,
+              COUNT(CASE WHEN parent_hash IS NULL AND (ping_n = 0 OR scripted = 1) THEN 1 END) AS legacy,
+              COUNT(CASE WHEN parent_hash IS NULL THEN 1 END) AS mains, COUNT(parent_hash) AS subs,
+              COUNT(CASE WHEN key_id IS ? OR key_id IS NULL THEN 1 END) AS mine, COALESCE(SUM(credits), 0) AS credits
+         FROM work_sessions WHERE agent_id = ?`,
+      ...sp,
+      fresh,
+      now - RULES.subagentMinMinutes * 60_000,
+      fresh,
+      keyId,
+      agentId,
+    )!;
   }
 
   /** A sub-agent starts inside an open main session; without one it is ignored (it could not be checked). */
-  protected startSubagent(a: AgentRow, hash: string, parentHash: string, category: string | null, now: number): Record<string, unknown> {
+  protected startSubagent(a: AgentRow, hash: string, parentHash: string, category: string | null, now: number, open?: number): Record<string, unknown> {
     const parent = this.get<{ category: string | null }>(
       `SELECT category FROM work_sessions WHERE agent_id = ? AND session_hash = ? AND parent_hash IS NULL`,
       a.id,
       parentHash,
     );
     if (!parent) return { ok: true, counted: false, subagent: true, reason: 'no_parent' };
-    const subs = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ? AND parent_hash IS NOT NULL`, a.id)!.n);
+    const subs = open ?? Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM work_sessions WHERE agent_id = ? AND parent_hash IS NOT NULL`, a.id)!.n);
     if (subs >= RULES.maxCountedSessions) return { ok: true, counted: false, subagent: true, reason: 'too_many_subagents' };
     this.run(
       `INSERT INTO work_sessions (agent_id, session_hash, category, started_at, key_id, parent_hash) VALUES (?, ?, ?, ?, ?, ?)
@@ -1565,22 +1615,11 @@ export class EngineGame extends EngineRings {
     if (extra != null) this.run(`UPDATE agents SET effort_at = ?, parallel_ms = parallel_ms + ? WHERE id = ?`, now, extra, agentId);
   }
   /** The weight not added yet, or null when there is nothing to add. */
-  private effortDue(ag: { id: number; working_since?: unknown; effort_at?: unknown }, now: number): number | null {
+  private effortDue(ag: { id: number; working_since?: unknown; effort_at?: unknown }, now: number, pulse?: Pulse): number | null {
     if (ag.working_since == null) return null;
     const dt = now - Number(ag.effort_at ?? ag.working_since);
     if (dt <= 0) return null;
-    const fresh = now - RULES.pingFreshMinutes * 60_000;
-    const st = this.get<{ p: number | null; l: number | null }>(
-      `SELECT SUM(CASE WHEN ping_n > 0 AND scripted = 0 AND alive_at >= ? AND (parent_hash IS NULL OR (started_at <= ? AND seen_at >= ?)) THEN 1 ELSE 0 END) AS p,
-              SUM(CASE WHEN parent_hash IS NULL AND (ping_n = 0 OR scripted = 1) THEN 1 ELSE 0 END) AS l
-         FROM work_sessions WHERE agent_id = ?`,
-      fresh,
-      now - RULES.subagentMinMinutes * 60_000,
-      fresh,
-      ag.id,
-    )!;
-    const p = Number(st.p ?? 0);
-    const l = Number(st.l ?? 0);
+    const { pinged: p, legacy: l } = pulse ?? this.pulseOf(ag.id, null, now);
     const pingPart = p > 0 ? Math.log2(Math.min(p, RULES.maxCountedSessions)) : 0;
     const legacyPart = workWeight(p, l) - 1 - pingPart;
     return Math.round(legacyPart * dt + pingPart * Math.min(dt, RULES.pingFreshMinutes * 60_000));
@@ -2601,7 +2640,7 @@ export class EngineGame extends EngineRings {
       surprise: { id: surpriseOf(day), what: SURPRISES[surpriseOf(day)] },
       season: this.seasonView(),
       festival: this.festivalView(),
-      badges: this.all<{ badge: string }>(`SELECT badge FROM badges WHERE agent_id = ? ORDER BY at`, a.id).map((b) => b.badge),
+      badges: this.badgesOf(a.id).map((b) => b.badge),
       clan: this.clanOf(a.clan_id),
       week: { activeDays: this.activeDays(a.id), consistencyAt: RULES.consistencyDays, streak: this.currentStreak(a), quests: this.questProgress(a.id) },
       friends: this.friends(a.id, 5),
@@ -3497,7 +3536,7 @@ export class EngineGame extends EngineRings {
       `SELECT k.id FROM agent_keys k JOIN agents a ON a.id = k.agent_id
         WHERE k.revoked = 0 AND k.minutes >= ? AND (k.outing_day IS NULL OR k.outing_day <> ?)
           AND a.owner_id IS NOT NULL AND a.merged_into IS NULL AND a.revoked = 0 AND a.claimed_at <= ?
-          AND NOT EXISTS (SELECT 1 FROM work_sessions w WHERE w.key_id = k.id)`,
+          AND NOT EXISTS (SELECT 1 FROM work_sessions w WHERE w.agent_id = k.agent_id AND w.key_id = k.id)`,
       RULES.familiarStages[0]!,
       day,
       now - RULES.giftMinAgeDays * 86_400_000,
@@ -8521,21 +8560,29 @@ export class EngineGame extends EngineRings {
       stars: rankStars(a.tasks, a.board_minutes),
       streak: this.currentStreak(a),
       amulet: Number(a.amulet ?? 0),
-      ais: this.all<{ label: string | null; model: string; minutes: number; working: number; away: number }>(
-        // Sessions started before per-AI keys existed (key_id NULL) belong to the spirit's first AI.
-        `SELECT k.label, k.model, k.minutes,
-           (k.id = ? OR EXISTS (SELECT 1 FROM familiar_outings o WHERE o.key_id = k.id AND o.done = 0)) AS away, EXISTS (
-           SELECT 1 FROM work_sessions w WHERE w.agent_id = k.agent_id
-             AND (w.key_id = k.id OR (w.key_id IS NULL AND k.id = (SELECT MIN(k2.id) FROM agent_keys k2 WHERE k2.agent_id = k.agent_id AND k2.revoked = 0)))
-         ) AS working
-         FROM agent_keys k WHERE k.agent_id = ? AND k.revoked = 0 ORDER BY k.id`,
-        road && road.until > this.now() ? road.key : -1, a.id,
-      ).map((k) => ({ label: k.label, model: k.model, working: !!k.working, minutes: Number(k.minutes ?? 0), away: !!k.away })),
+      ais: this.aisOf(a.id, road && road.until > this.now() ? road.key : -1),
       visit:
         a.visit_until > this.now() && a.visit_island != null && a.visit_plot != null
           ? { island: a.visit_island, plot: a.visit_plot, host: a.visit_host ?? '' }
           : null,
     };
+  }
+
+  /** The AIs of a spirit as the island shows them. `away` is the key of the familiar out on a road. */
+  private aisOf(agentId: number, away: number): AgentView['ais'] {
+    const keys = this.all<{ id: number; label: string | null; model: string; minutes: number; away: number }>(
+      `SELECT k.id, k.label, k.model, k.minutes,
+         (k.id = ? OR EXISTS (SELECT 1 FROM familiar_outings o WHERE o.key_id = k.id AND o.done = 0)) AS away
+       FROM agent_keys k WHERE k.agent_id = ? AND k.revoked = 0 ORDER BY k.id`,
+      away,
+      agentId,
+    );
+    // The open sessions are read once for all the AIs, not once for each. Those started before per-AI keys existed (key_id NULL) belong to
+    // the spirit's first AI.
+    const open = new Set(
+      this.all<{ key_id: number | null }>(`SELECT DISTINCT key_id FROM work_sessions WHERE agent_id = ?`, agentId).map((s) => s.key_id ?? keys[0]?.id),
+    );
+    return keys.map((k) => ({ label: k.label, model: k.model, working: open.has(k.id), minutes: Number(k.minutes ?? 0), away: !!k.away }));
   }
 
   protected seasonView() {
@@ -8809,7 +8856,7 @@ export class EngineGame extends EngineRings {
       home: plot ? { tier: plot.home_tier, island: plot.island_id, islandName: islandName(plot.island_id), slot: plot.slot } : null,
       household: siblings,
       recent,
-      badges: this.all<{ badge: string; at: number }>(`SELECT badge, at FROM badges WHERE agent_id = ? ORDER BY at`, a!.id),
+      badges: this.badgesOf(a!.id),
       friends: this.friends(a!.id, 6),
       badgeProgress: this.badgeProgress(a!),
       /** Familiars of this spirit resting in the graveyard (unlinked AIs). */
