@@ -16,3 +16,4 @@ Asked by the owner: the faces online looked too round and unnatural; the rest of
 - Duel specials: the dragon of the deep is one scaled body with bones (`Dragon` in `SpecialFx.tsx`, shapes from `greatDragon()`), lightning has branches, the crimson cuts leave tears in the air (`tearMaterial`).
 - Class abilities (`ClassFx.tsx`): the shadow step is smoke with crow feathers, paper spirits are drawn and folded, stones are `stoneMaterial()` of `fightShapes.ts` with fire in their cracks (`heat`), the quake splits the ground.
 - Homes: a garden of the season around the ground floor (`HomeGarden.tsx`) in place of the flat backdrop; at night the lamps of the step light it.
+- Common foes of the pagoda (`pit.py`): the fox mask is carved and its marks are strokes laid on it (`ink()`), the oni have fingers, borders of the plates are sharp (`trim` of `plate()`), forks of lightning on the crow.

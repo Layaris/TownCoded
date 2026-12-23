@@ -39,7 +39,13 @@ def fang(c, a, b, r, bone, color='#fff6e4', mirror=True, bend=(0, 0, 0)):
 def plate(c, corners, color, bone, thick=.03, edge=None, rows=5, cols=7, bow=.0, mirror=False, trim=None, **k):
     """A bent board between four corners (low left, low right, up left, up right), swollen by `bow` along its normal."""
     p = np.array(corners, float)
-    u, v = np.meshgrid(np.linspace(0, 1, cols), np.linspace(0, 1, rows))
+    us, vs = np.linspace(0, 1, cols), np.linspace(0, 1, rows)
+    if trim is not None:
+        # Two lines close together where the border ends: its edge is a line, not a wash.
+        rim = lambda q, long: np.unique(np.concatenate([[0, .024 / long, .031 / long], q[(q > .06 / long) & (q < 1 - .06 / long)], [1 - .031 / long, 1 - .024 / long, 1]]))
+        us, vs = rim(us, np.linalg.norm(p[1] - p[0])), rim(vs, np.linalg.norm(p[2] - p[0]))
+        rows, cols = len(vs), len(us)
+    u, v = np.meshgrid(us, vs)
     at = (1 - v)[..., None] * ((1 - u)[..., None] * p[0] + u[..., None] * p[1]) + v[..., None] * ((1 - u)[..., None] * p[2] + u[..., None] * p[3])
     n = unit(np.cross(p[1] - p[0], p[2] - p[0]))
     at = at + n * (bow * np.sin(np.pi * u) * (.7 + .3 * np.sin(np.pi * v)))[..., None]
@@ -55,8 +61,8 @@ def plate(c, corners, color, bone, thick=.03, edge=None, rows=5, cols=7, bow=.0,
     T = facing(V, T, lambda m: m - mid[np.argmin(np.linalg.norm(m[:, None] - mid[None], axis=2), 1)] + 1e-4 * n)
     col = np.tile(rgb(color) if isinstance(color, str) else color, (len(V), 1))
     if trim is not None:
-        e = np.minimum(np.minimum(u, 1 - u) * cols, np.minimum(v, 1 - v) * rows).ravel()
-        col = mix(col, rgb(trim), np.tile((e < .6).astype(float), 2))
+        e = np.minimum(np.minimum(u, 1 - u) * np.linalg.norm(p[1] - p[0]), np.minimum(v, 1 - v) * np.linalg.norm(p[2] - p[0])).ravel()
+        col = mix(col, rgb(trim), np.tile((e < .0275).astype(float), 2))
     c.plain(V, T, col, bone, mirror=mirror, **k)
 
 
@@ -298,54 +304,53 @@ def foxfire():
         return col
     c.fold = (.10, .08, .04)
     c.dress(paint, None, lambda c, P, N, F: c.memo_tones, triangles=3600, size=512, small=256, clump=lambda c, V, N: (strands(V, c.flow(V, N), .09, .5) - .5) * .03 * smooth(.02, .12, V[:, 1] - y))
-    # The mask: white wood, red marks, one ear broken.
-    n = 26
-    rows = []
-    prof = lambda a: 1 + .10 * np.cos(2 * a) - .20 * smooth(.6, 1, np.cos(a - np.pi)) * 0
+    # The mask: white wood carved like a face, with the marks laid on by a brush; one ear is broken.
+    def rim_at(a):
+        low = smooth(.05, 1., -np.cos(a))
+        return np.hypot(np.sin(a) * .292 * (1 - .50 * low), np.cos(a) * (.285 + .045 * low))
+    def face(x, q):
+        t = np.hypot(x, q) / rim_at(np.arctan2(x, q))
+        g = lambda cx, cy, rx, ry: np.exp(-(((np.abs(x) - cx) / rx) ** 2 + ((q - cy) / ry) ** 2))
+        return .275 + .125 * np.sqrt(np.maximum(0, 1 - np.minimum(t, 1) ** 2.4)) + .205 * g(0, -.125, .082, .098) + .035 * g(0, -.02, .05, .10) - .048 * g(.125, .045, .070, .042) + .026 * g(.12, .125, .09, .035) + .022 * g(.17, -.06, .06, .06)
+    n, m = 44, 13
     a = np.linspace(0, 2 * np.pi, n + 1)[:-1]
-    out = np.stack([np.sin(a) * .285 * (1 - .30 * smooth(.2, 1, -np.cos(a))), np.cos(a) * .30 - .02], 1)
-    for t in (0, .25, .5, .72, .88, 1.):
-        xy = out * t
-        snout = np.exp(-((xy[:, 0] / .10) ** 2 + ((xy[:, 1] + .13) / .11) ** 2)) * .20
-        z = .30 + .10 * (1 - t ** 2) + snout
-        rows.append(np.stack([xy[:, 0], xy[:, 1] + y, z], 1))
-    A, TA = grid(np.array(rows), True)
-    B, TB = grid(np.array(rows) - [0, 0, .035], True)
-    V = np.concatenate([A, B])
-    T = np.concatenate([facing(A, TA, lambda m: m * 0 + [0, 0, 1.]), facing(B, TB, lambda m: m * 0 - [0, 0, 1.]) + len(A)])
-    last = np.arange(n) + n * 5
-    T = np.concatenate([T, facing(V, np.concatenate([np.stack([last, np.roll(last, -1), np.roll(last, -1) + len(A)], 1), np.stack([last, np.roll(last, -1) + len(A), last + len(A)], 1)]), lambda m: m - [0, y, .3])])
-    # Finer, so that the marks are sharp.
-    for _ in range(2):
-        e = {}
-        W, t2 = list(V), []
-        def half(i, j):
-            q = (min(i, j), max(i, j))
-            if q not in e:
-                e[q] = len(W)
-                W.append((V[i] + V[j]) / 2)
-            return e[q]
-        for i, j, k in T:
-            ij, jk, ki = half(i, j), half(j, k), half(k, i)
-            t2 += [[i, ij, ki], [ij, j, jk], [ki, jk, k], [ij, jk, ki]]
-        V, T = np.array(W), np.array(t2)
-    x, yy = np.abs(V[:, 0]), V[:, 1] - y
-    col = np.tile(IVORY, (len(V), 1)) * (.92 + .12 * noise(V, 14))[:, None]
-    red = np.zeros(len(V))
-    P = V * [1, 1, 0]
-    for pts, r in (([(.10, y - .10, 0), (.19, y - .06, 0), (.245, y + .01, 0)], .020), ([(.11, y - .16, 0), (.18, y - .13, 0), (.215, y - .08, 0)], .016), ([(0, y + .12, 0), (0, y + .24, 0)], .024), ([(.06, y + .15, 0), (.075, y + .23, 0)], .015)):
-        red = np.maximum(red, stroke(P, pts, r, .004))
-    col = mix(col, rgb('#c8202c'), red)
-    eye = stroke(P, [(.055, y + .015, 0), (.12, y + .045, 0), (.20, y + .10, 0)], .036, .004)
-    col = mix(col, rgb('#0e0a22'), eye)
-    pupil = smooth(.024, .016, np.hypot(x - .125, (yy - .048)))
-    nose_ = smooth(.036, .028, np.hypot(x, (yy + .10) * 1.3)) * (V[:, 2] > .4)
-    col = mix(col, BLACK, nose_)
-    col = mix(col, rgb('#8a1420'), stroke(P, [(0, y - .175, 0), (.05, y - .19, 0), (.10, y - .165, 0)], .010, .003))
-    crack = stroke(P, [(-.02, y + .27, 0), (-.07, y + .18, 0), (-.05, y + .10, 0), (-.11, y + .03, 0)], .008, .003, False)
-    col = mix(col, rgb('#3a2a4a'), crack)
-    col = mix(col, rgb('#9fe6ff'), pupil)
-    c.plain(V, T, col, 'head', rough=.34, glow=pupil)
+    ts = np.linspace(.0, 1, m) ** .85
+    rows = np.array([np.stack([np.sin(a) * rim_at(a) * t, np.cos(a) * rim_at(a) * t + y, face(np.sin(a) * rim_at(a) * t, np.cos(a) * rim_at(a) * t)], 1) for t in ts])
+    A, TA = grid(rows, True)
+    B, TB = grid(np.array([rows[-1], rows[-1] * [1.02, 1, 1] - [0, -.0, .035], rows[-1] * [.90, 1, 1] - [0, 0, .030]]), True)
+    wood = lambda V: np.tile(IVORY, (len(V), 1)) * (.88 + .10 * noise(V * [3, 1, 1], 16) + .10 * smooth(.26, .40, V[:, 2]))[:, None]
+    c.plain(A, facing(A, TA, lambda m: m * 0 + [0, 0, 1.]), wood(A), 'head', rough=.30)
+    c.plain(B, facing(B, TB, lambda m: (m - [0, y, .3]) * [1, 1, .2]), wood(B) * .82, 'head', rough=.4)
+
+    def ink(pts, w, color, mirror=True, lift=.004, ends=(.12, .05), **k):
+        """A stroke of the brush that lies on the carved wood."""
+        q = curve([np.array([px, py, 0.]) for px, py in pts], 15)[:, :2]
+        d = unit(np.gradient(q, axis=0))
+        side = np.stack([-d[:, 1], d[:, 0]], 1)
+        t = np.linspace(0, 1, 15)
+        r = w * np.clip(np.sin(np.pi * (ends[0] + (1 - ends[0] - ends[1]) * t)) ** .75, .04, 1)
+        R = []
+        for f in (-1, -.4, .4, 1):
+            e = q + side * (r * f)[:, None]
+            R.append(np.stack([e[:, 0], e[:, 1] + y, face(e[:, 0], e[:, 1]) + lift + .004 * (abs(f) < 1)], 1))
+        V, T = grid(np.array(R).transpose(1, 0, 2))
+        c.plain(V, facing(V, T, lambda m: m * 0 + [0, 0, 1.]), rgb(color), 'head', mirror=mirror, **k)
+    for pts, w in (([(.105, -.075), (.165, -.060), (.225, -.005)], .017), ([(.110, -.120), (.165, -.110), (.205, -.065)], .014), ([(.105, -.160), (.145, -.155), (.175, -.120)], .010),
+                   ([(.085, .115), (.150, .150), (.205, .185)], .012)):
+        ink(pts, w, '#c8202c', rough=.45)
+    ink([(0, .10), (.0, .17), (0, .255)], .024, '#c8202c', False, rough=.45)
+    for s_ in (1, -1):
+        ink([(s_ * .046, .135), (s_ * .056, .185), (s_ * .050, .235)], .011, '#c8202c', False, rough=.45)
+    # Eyes: a dark slit with a tail, a cold light at the bottom of it, a red line under.
+    ink([(.050, .012), (.115, .052), (.175, .082), (.228, .135)], .034, '#0c0818', lift=.005, ends=(.10, .02), rough=.5)
+    ink([(.072, -.018), (.13, .012), (.195, .060)], .008, '#c8202c', lift=.007, rough=.45)
+    ink([(.092, .040), (.125, .055), (.158, .068)], .019, '#9fe6ff', lift=.012, ends=(.06, .06), glow=1.)
+    c.blob((0, y - .098, face(0., -.098) - .004), (.036, .027, .026), BLACK, 'head', 9, 14, rough=.15)
+    ink([(0, -.128), (.0, -.150), (.0, -.170)], .006, '#5a1018', False, rough=.5)
+    ink([(.0, -.170), (.045, -.190), (.085, -.172), (.112, -.140)], .008, '#5a1018', rough=.5)
+    for i, (px, py) in enumerate(((.050, -.128), (.066, -.146), (.076, -.122))):
+        c.blob((px, py + y, face(px, py)), .0065, BLACK, 'head', 5, 7, mirror=True)
+    ink([(-.02, .275), (-.075, .20), (-.050, .15), (-.115, .10), (-.095, .06)], .006, '#3a2a4a', False, ends=(.3, .02), rough=.8)
     for s in (1, -1):
         tip = [s * .235, y + .53, .30] if s > 0 else [s * .205, y + .42, .30]
         c.leaf((s * .175, y + .19, .315), tip, .092, (0, 0, 1), IVORY, 'head', n=6, fold=.35, thick=.02, rough=.35, shape=lambda t: (1 - t) ** .75 * (1 if s > 0 else 1) + (.0 if s > 0 else .35 * t))
@@ -551,14 +556,17 @@ def stormcrow():
     def parts(k, c, P, N):
         g = noise(P + 2., 3.) - .5
         bolt = np.zeros(len(P))
-        for q in ([(.03, .82, 0), (.12, .72, 0), (.07, .64, 0), (.17, .50, 0)], [(.21, .74, 0), (.27, .62, 0), (.22, .54, 0)]):
-            bolt = np.maximum(bolt, stroke(P * [1, 1, 0], q, .016, .006) * (P[:, 2] > .05))
+        # Forks of lightning down the breast, straight from bend to bend.
+        for q, r in (([(0, .80), (.055, .725), (.025, .70), (.095, .60), (.060, .575), (.135, .44)], .0085), ([(.095, .60), (.150, .565), (.135, .54), (.190, .47)], .006), ([(.055, .725), (.120, .705), (.115, .68), (.180, .64)], .0065),
+                     ([(.21, .79), (.255, .70), (.225, .67), (.285, .55)], .0075), ([(.225, .67), (.19, .60)], .005)):
+            for (x0, y0), (x1, y1) in zip(q, q[1:]):
+                bolt = np.maximum(bolt, stroke(P * [1, 1, 0], [(x0, y0, 0), ((x0 + x1) / 2, (y0 + y1) / 2, 0), (x1, y1, 0)], r, .004) * (P[:, 2] > .0))
         c.bolt = bolt
         return [(smooth(.0, .9, N[:, 1] + g * 1.2) * .7, '#3f4a8a'), (k.on('crest', soft=.03) * smooth(head[1] + .16, head[1] + .36, k.y), '#6f8bff'), (bolt, '#fff27a')]
     p, s = feathered('#262a4a', '#14142a', [parts], blushed=0.)
     c.dress(p, down_relief(), lambda c, P, N, F: (np.zeros(len(P)), c.bolt), triangles=4400, clump=fur_clump(.016))
     c.eye((.62, .10, .78), .074, .070, '#ffe04a', '#262a4a', roll=22, slit=.4, only=('head',))
-    beak(c, head + [0, -.045, .22], head + [0, -.10, .72], .098, .098, '#4a4658', '#15131e', hook=.12)
+    beak(c, head + [0, -.040, .21], head + [0, -.11, .73], .104, .110, '#5a5570', '#1c1926', hook=.12)
     legs(c, (.14, .36, .0), (.145, .22, -.03), (.145, .05, .02), .030, '#6a6278', .19, thigh=.11, claw='#ffd84a')
     k = '#252848'
     wing(c, (.24, .74, .02), .40, .50, (.50, .72), (k, '#1c1e3a', '#15162c'), ('#4a5aa8', '#5a78e0', '#fff27a'), count=(8, 8), glow=.0, lift=.16)
@@ -638,7 +646,17 @@ def oni(red=True):
     c.chain([(.44, 1.00, .0), (.60, .78, .04), (.66, .74, .08)], [.165, .150, .120], ['frontL', 'frontL', 'frontLb'], .06, 'arm', mirror=True)
     c.ball((.535, .90, .05), (.115, .135, .125), 'frontL', .05, 'arm', mirror=True)
     c.cone((.65, .74, .08), (.70, .58, .30), .135, .098, 'frontLb', .06, 'arm', mirror=True)
-    c.ball((.705, .555, .35), (.112, .105, .115), 'frontLb', .04, 'hand', mirror=True)
+    c.ball((.705, .555, .35), (.100, .100, .105), 'frontLb', .04, 'hand', mirror=True)
+    # Fingers closed around what it holds, the thumb over them.
+    hold, along = np.array([.705, .555, .36]), unit(np.array([.05, .52, .85]))
+    reach = unit(np.array([.05, -.16, .22]) - along * (np.array([.05, -.16, .22]) @ along))
+    out_ = np.cross(along, reach)
+    out_ = out_ * np.sign(out_[0])
+    ring_ = lambda o, t, r: hold + along * o + (out_ * np.cos(t) + reach * np.sin(t)) * r
+    for i in range(4):
+        o = (i - 1.5) * .058
+        c.chain([ring_(o, -.2, .080), ring_(o * 1.02, .75, .112), ring_(o, 1.7, .110), ring_(o * .95, 2.6, .088)], [.040, .040, .037, .030], ['frontLb'], .012, 'finger', mirror=True)
+    c.chain([ring_(.075, 3.6, .085), ring_(.125, 3.0, .110), ring_(.120, 2.2, .118)], [.044, .040, .030], ['frontLb'], .016, 'finger', mirror=True)
     c.chain([(.20, .46, 0), (.245, .28, .05), (.245, .12, .02)], [.185, .140, .110], ['backL', 'backLb', 'backLb'], .06, 'leg', mirror=True)
     c.ball((.255, .075, .10), (.140, .078, .200), 'backLb', .05, 'foot', turn=(0, 10, 0), mirror=True)
     for dx in (-.055, .015, .085):
@@ -698,6 +716,10 @@ def oni(red=True):
         return on * ((strands(P, F, .018, .25) - .5) * .016 + (strands(P, F, .05, .35) - .5) * .02) + (1 - on) * ((noise(P, 24) - .5) * .008 + (noise(P, 60) - .5) * .003)
     c.dress(paint, relief, lambda c, P, N, F: c.memo_tones, triangles=8000, clump=lambda c, V, N: (strands(V, c.flow(V, N), .06, .3) - .5) * .022 * smooth(.03, 0, c.near(V, 'mane')))
     c.eye((.40, .06, .90), .060, .052, '#ffd23c' if red else '#7ff0ff', deep, slit=.55, roll=18, only=('head', 'brow', 'cheek', 'jaw'))
+    # Claws.
+    for i in range(4):
+        o = (i - 1.5) * .055
+        fang(c, ring_(o, 2.55, .108), ring_(o, 3.05, .082), .020, 'frontLb', '#3a2620' if red else '#1c2038')
     # Fangs from below, teeth.
     for x, l, r in ((.115, .125, .030), (.055, .050, .018), (.015, .040, .015)):
         z = .335 - x * .45
@@ -715,18 +737,24 @@ def oni(red=True):
         horn(h + [0, .20, .16], h + [0, .66, .22], h + [0, .42, .30], .080, False)
         horn(h + [.19, .17, .04], h + [.30, .34, .02], h + [.27, .24, .05], .045, True)
     # Tiger skin with a belt of rope and gourds.
-    n = 30
+    n = 96
     a = np.linspace(0, 2 * np.pi, n + 1)[:-1]
     rows = []
-    zig = .035 * (np.arange(n) % 2) + .03 * np.sin(a * 3)
-    for t in (0, .3, .65, 1.):
+    zig = .040 * np.abs((np.arange(n) % 6) - 3) / 3 + .03 * np.sin(a * 3)
+    for t in np.linspace(0, 1, 9):
         r = .345 + .055 * t
         rows.append(np.stack([np.sin(a) * r * 1.06, .52 - t * (.215 + zig), np.cos(a) * r * .94 + .015], 1))
     R = np.array(rows)
     V, T = grid(np.concatenate([R, R[::-1] * [.93, 1, .93]]), True)
     for _ in range(1):
         pass
-    st = smooth(.1, .5, np.sin(np.tile(a, 8) * 7 + V[:, 1] * 26))
+    # Stripes that taper: from the belt down and from the hem up, never the same twice.
+    A_, q = np.tile(a, 18), (.52 - V[:, 1]) / .235
+    st = 0.
+    for i in range(15):
+        at, up = i / 15 * 2 * np.pi + .13 * np.sin(i * 7.), i % 2
+        dist = np.abs((A_ - at - .16 * np.sin(q * 3. + i * 2.) + np.pi) % (2 * np.pi) - np.pi)
+        st = np.maximum(st, smooth(.022, .0, dist - .078 * np.clip(q if up else 1.05 - q, 0, 1) ** .8))
     tiger = mix(np.tile(rgb('#f2a93a') if red else rgb('#e8e2d6'), (len(V), 1)), rgb('#2a1a18'), st)
     f = V[T].mean(1)
     mid = f * [.965, 1, .965]
