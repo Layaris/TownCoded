@@ -63,6 +63,17 @@ def _(k):
 @sound('mounts/nue_abyss.act', -16)
 def _(k):
     return hall(mix((growl(shift(animal('gecker', 1.0, .7, 150), .55), 36, .6), 0, .8), (gust(.9, [(0, 300), (.35, 2200), (1, 500)], .9, .25), 0, .7), (cut(ZAP, 4), .05, .4), (f('whoosh-medium-hard'), .03, .5), (sub(100, 40, .5), 0, .4)), 1.4, .22)
+@sound('mounts/lion_azure.call', -15)
+def _(k):
+    # The lion of the gates: a roar with the bronze of the temple bell under it, and the wave that breaks.
+    big = animal('lion2', 5.0, 1.7, 60, .8, k=.80)
+    surf = swell(band(noise(2.4), 400, 5200), [(0, 0), (.35, .9), (.5, .7), (1, 0)])
+    return hall(mix((big, 0, 1), (animal('lion3', 14.2, 1.3, 70, k=.80), .06, .6), (bell(SAK[0] / 2, 3.0, .7), .02, .34), (sub(66, 36, 1.4), .05, .45), (surf, .3, .12), (animal('lion3', 26.0, .7, 70, k=.76), 1.6, .4)), 2.0, .24)
+@sound('mounts/lion_azure.act', -17)
+def _(k):
+    # The second leap: a cloud that gives under the paws, a short roar, a small bell.
+    cloud = gust(.7, [(0, 300), (.25, 2600), (1, 700)], .9, .25)
+    return hall(mix((animal('lion3', 18.55, .6, 80, k=.92), 0, .75), (cloud, 0, .8), (sub(130, 60, .35), 0, .55), (bell(SAK[5], 1.4, .5), .03, .22), (f('whoosh-medium-hard'), .02, .45)), 1.2, .2)
 @sound('mounts/dragon_sky.call', -14)
 def _(k):
     # Thunder below, a lion slowed to half, a whale and a crane above: nobody has ever heard a dragon.

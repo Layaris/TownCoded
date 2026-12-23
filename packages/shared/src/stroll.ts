@@ -46,7 +46,8 @@ export function strollGear(worn: { shoes?: string | null; charm?: string | null;
     speed: 1 + (of(riding ? worn.mount : worn.shoes).speed ?? 0),
     // The height of a jump grows with the square of the take-off.
     jump: Math.sqrt(1 + (of(worn.charm).jump ?? 0) + (riding ? RULES.mounts.skill[worn.mount ?? '']?.leap ?? 0 : 0)),
-    air: riding ? 0 : Math.sqrt(gadget.air ?? 0),
+    // In the saddle only the blue lion jumps again, on a cloud of its own.
+    air: Math.sqrt((riding ? RULES.mounts.skill[worn.mount ?? '']?.again : gadget.air) ?? 0),
     glide: riding ? 0 : gadget.glide ?? 0,
   };
 }

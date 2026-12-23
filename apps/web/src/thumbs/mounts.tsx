@@ -40,11 +40,11 @@ const center = new THREE.Vector3();
 
 /** What the mount does, moment by moment. */
 function script(t: number, dt: number) {
-  const w = walk as Walk & { vy?: number };
+  const w = walk as Walk & { vy?: number; twice?: boolean };
   let speed = 0, turn = 0;
   if (act === 'walk') speed = 1.6;
   if (act === 'trot') speed = 4;
-  if (act === 'run' || act === 'jump') speed = 8.2;
+  if (act === 'run' || act === 'jump' || act === 'leap') speed = 8.2;
   if (act === 'turn') [speed, turn] = [6.5, 1.6];
   if (act === 'fly') {
     // Up, down and around: what a dragon does best.
@@ -62,14 +62,18 @@ function script(t: number, dt: number) {
   w.yaw += turn * dt;
   w.x += Math.sin(w.yaw) * w.speed * dt;
   w.z += Math.cos(w.yaw) * w.speed * dt;
-  const leap = (act === 'jump' && t % 1.9 < dt) || (act === 'show' && [6.2, 9.4].some((at) => t >= at && t - dt < at));
+  const leap = ((act === 'jump' || act === 'leap') && t % 1.9 < dt) || (act === 'show' && [6.2, 9.4].some((at) => t >= at && t - dt < at));
   if (leap && w.y <= 0) w.vy = 7.2;
+  // The second jump of the blue lion, on the way down.
+  w.flap = Math.max(0, (w.flap ?? 0) - dt);
+  if (act === 'leap' && w.vy !== undefined && w.vy < -1 && !w.twice) [w.vy, w.flap, w.twice] = [6.6, 0.4, true];
   if (w.vy !== undefined) {
     w.vy -= 18 * dt;
     w.y += w.vy * dt;
     if (w.y <= 0) {
       w.y = 0;
       w.vy = undefined;
+      w.twice = false;
     }
   }
 }
