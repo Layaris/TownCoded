@@ -59,7 +59,12 @@ vec3 creatureEye(vec2 q, vec3 iris, vec3 lid, float thin, float shut) {
   float inner = 1. - smoothstep(.86 - w, .86 + w, length(q * vec2(1., .985) + vec2(0., .015)));
   vec3 c = mix(iris * .16, iris, smoothstep(.62, -.62, q.y));
   c += iris * .75 * smoothstep(.62, .0, length((q - vec2(0., -.52)) / vec2(.86, .62)));
-  c *= mix(1., .35, smoothstep(.60, .86, r));
+  // Threads of the iris, from the pupil to its dark ring, and a light that gathers at the bottom.
+  float turn_ = atan(q.y, q.x), fine = 1. - smoothstep(.02, .07, w);
+  float thread_ = .5 + .5 * sin(turn_ * 23. + 2.2 * sin(turn_ * 7.) + r * 5.);
+  c *= mix(1., .80 + .46 * thread_ * thread_, fine * smoothstep(.30, .55, r));
+  c += (iris * .9 + vec3(.05)) * exp(-pow(length((q - vec2(0., -.58)) / vec2(.46, .20)), 2.) * 1.3) * .8;
+  c *= mix(1., .30, smoothstep(.64, .86, r));
   vec2 hole = q / mix(vec2(.50, .53), vec2(.17, .66), thin);
   c = mix(c, ink, 1. - smoothstep(1. - w * 2.2, 1. + w * 2.2, length(hole)));
   float light = 1. - smoothstep(.225 - w, .225 + w, length((q - vec2(.27, .37)) * vec2(1., .86)));
@@ -104,6 +109,14 @@ function makeCoat(map: THREE.Texture, bump: THREE.Texture | null, tint: string |
         vec3 coat = mix(texel.rgb, texel.rgb * uTint.rgb, clamp((texel.a - .7) / .3, 0., 1.) * uTint.a);
         float lit = clamp((.69 - texel.a) / .19, 0., 1.);
         shineOf = 0.; metalOf = 0.; roughOf = .9; fuzzOf = 0.;
+        // The painted hairs stand out from the colour around them (the same picture, blurred), tuft by tuft.
+        if (vFx.x < .25) {
+          vec3 wide = texture2D(map, vMapUv, 3.).rgb;
+          float hair = dot(texel.rgb - wide, vec3(.3, .55, .15)) / (dot(wide, vec3(.3, .55, .15)) + .12);
+          coat *= 1. + clamp(hair, -.40, .45) * .85 * vFx.w;
+          // Deep in the fur the colour is fuller.
+          coat = mix(coat, coat * coat / max(dot(coat, vec3(.34)), .05), clamp(-hair * 1.4, 0., .35) * vFx.w);
+        }
         vec3 surface = coat;
         if (vFx.x < .25) { shineOf = max(lit, vFx.z); roughOf = vFx.y; fuzzOf = vFx.w; }
         else if (vFx.x < .75) {
@@ -131,7 +144,7 @@ function makeCoat(map: THREE.Texture, bump: THREE.Texture | null, tint: string |
       .replace('#include <opaque_fragment>', /* glsl */ `
         // Fur catches the light at its edge.
         float rim = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.6) * fuzzOf;
-        outgoingLight += (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * rim * .75;
+        outgoingLight += (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * rim * .95;
         // A ghost is thin in the middle and bright at its edge.
         if (uFinish > 1.5) {
           float veil = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 1.6);
