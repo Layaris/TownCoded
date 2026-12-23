@@ -62,7 +62,8 @@ export class FightHall {
   private asks = new Map<number, Ask>();
   private live = new Map<number, Live>();
   private refused = new Map<string, number>();
-  private last = 0;
+  /** Not from one: the world falls asleep and forgets, but the pages still open remember the numbers of the duels they saw. */
+  private last = Math.floor(Math.random() * 1e6);
   private leaving: { at: number; island: number; handle: string }[] = [];
 
   constructor(private readonly doors: HallDoors) {}

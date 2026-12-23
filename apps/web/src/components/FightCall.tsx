@@ -26,6 +26,7 @@ export function FightCall() {
       const m = (e as CustomEvent<News>).detail;
       if (m.type === 'fight_ask') {
         setCall({ ...m.ask, until: performance.now() + m.ask.left });
+        setLeft(Math.ceil(m.ask.left / 1000));
         setError('');
         play('mission');
       } else if (m.type === 'fight_answer') {

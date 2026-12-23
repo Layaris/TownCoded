@@ -29,6 +29,7 @@ On 2026-12-22 the rows to read ran out and the whole town was shut for two hours
 4. **Memory lasts ten seconds.** The object sleeps when the town is quiet and forgets everything: a cache in memory helps a busy moment, not a
    quiet day. What is dear and asked at every waking is kept in one row (`home_things`: things of a home, and clothes of a spirit under its number
    below zero), thrown away by a trigger when it changes. What is only counted is a column kept by a trigger (`agents.badge_count`).
+   A counter kept in memory begins from a random number, never from one: the pages still open remember the old numbers (`FightHall`).
 5. **Small things go in `extras` or `bests`** (one row by its key), not in a new table with one row for each click.
 6. **Cleaning up** a table without an index by date is done **once a day**, inside `last_recount` of `tick()`, never every hour. Every table
    that records things that happen must be cleaned up, or be read only by key. Never delete data of the players without asking the owner.

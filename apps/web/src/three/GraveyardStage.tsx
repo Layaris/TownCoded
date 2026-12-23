@@ -53,7 +53,7 @@ export function GraveyardStage({
   useEffect(() => () => { paint.land.dispose(); paint.plants.dispose(); }, [paint]);
   const camZ = 7.4 + Math.min(rows, 6) * 1.2;
   return (
-    <Canvas shadows dpr={[1, 1.75]} camera={{ fov: 36, position: [0, 4.4 + Math.min(rows, 6) * 0.5, camZ] }} onCreated={({ camera }) => camera.lookAt(0, 0.5, -depth / 2 + 0.6)}>
+    <Canvas shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.75]} camera={{ fov: 36, position: [0, 4.4 + Math.min(rows, 6) * 0.5, camZ] }} onCreated={({ camera }) => camera.lookAt(0, 0.5, -depth / 2 + 0.6)}>
       <Release />
       <Suspense fallback={null}>
         <FarDetail />

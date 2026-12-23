@@ -184,7 +184,7 @@ export function ClanCourtyard({ clan, visible }: { clan: HallData; visible: bool
       >
         <Canvas
           orthographic
-          shadows
+          shadows={{ type: THREE.PCFShadowMap }}
           dpr={[1, 1.6]}
           frameloop={visible && !reduced ? 'always' : 'demand'}
           camera={{ near: 0.1, far: 80, position: [8, 10, 18] }}

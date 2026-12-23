@@ -8792,10 +8792,13 @@ export class EngineGame extends EngineRings {
       a!.owner_id,
       a!.id,
     );
+    // By island: the news of one island are few, those of all of them grow with the town. Clans and many badges are told to every island (null).
+    const mine = (where: string) => `SELECT * FROM (SELECT id, type, at, data FROM events
+        WHERE island_id ${where} AND agent_id = ? AND id > (SELECT COALESCE(MAX(id), 0) FROM events) - 3000 ORDER BY id DESC LIMIT 20)`;
     const recent = this.all<{ id: number; type: string; at: number; data: string }>(
-      // By island: the news of one island are few, those of all of them grow with the town.
-      `SELECT id, type, at, data FROM events WHERE island_id = ? AND agent_id = ? AND id > (SELECT COALESCE(MAX(id), 0) FROM events) - 3000 ORDER BY id DESC LIMIT 20`,
+      `${mine('= ?')} UNION ALL ${mine('IS NULL')} ORDER BY id DESC LIMIT 20`,
       this.islandOfAgent(a!),
+      a!.id,
       a!.id,
     ).map((e) => ({ id: e.id, type: e.type, at: e.at, data: safeJson(e.data, {}) }));
     return {
