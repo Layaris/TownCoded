@@ -182,6 +182,8 @@ body:has(.walk-hud) .walk-chat .chat-msg, body:has(.walk-hud) .walk-chat .chat-m
 .walk-chat p { margin:0; }
 .chat-waiting { opacity:.6; }
 @media (any-pointer:fine) { .walk-hint { left:auto; right:16px; transform:none; max-width:min(440px,calc(66vw - 208px)); } }
+/* Two lines of words reached the button in the middle: with a button there they stay above it. */
+@media (pointer:fine) { .walk-hud:has(.walk-door) .walk-hint { bottom:94px; } }
 .walk-chat .chat-form .input { min-height:36px; color:#173541; background:#fff8e8; }
 .walk-chat .chat-form .input::placeholder { color:#4f6267; }
 .walk-chat .chat-form .btn { flex:none; }

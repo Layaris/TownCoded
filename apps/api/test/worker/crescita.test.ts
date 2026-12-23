@@ -122,6 +122,15 @@ it('no action costs more because the town is big and old', { timeout: 60_000 }, 
     op('trade');
     op('sessionAct', { action: 'dyes' });
     op('sessionAct', { action: 'stable' });
+    // What a player does with a click, with Ki enough to go all the way. Each has its most in a day in the rules of the game.
+    sql.exec(`UPDATE agents SET balance = 1000000 WHERE owner_id IS NOT NULL`);
+    const to = String(sql.exec(`SELECT handle FROM agents WHERE handle <> ? AND id < 1000 LIMIT 1`, handle).one().handle);
+    const click = (o: string, b: Record<string, unknown> = {}, reads = READ) =>
+      cost(`${o}:${b.action ?? ''}/${b.step ?? ''}`, () => w.dispatch(o, cx, { handle, ...b }), reads, 26);
+    for (const b of [{ action: 'emote', emote: 'wave' }, { action: 'visit', to }, { action: 'omikuji' }, { action: 'garden', step: 'plant' }, { action: 'garden', step: 'water' }, { action: 'fish', step: 'cast' }, { action: 'fish', step: 'reel' }, { action: 'contribute', amount: 10 }, { action: 'storage' }, { action: 'peek', target: to }, { action: 'wishlist', items: ['fan'], reserve: 0 }, { action: 'dusk', step: 'view' }, { action: 'attack', kind: 'random' }])
+      click('sessionAct', b);
+    click('sessionAct', { action: 'path', season: 1, step: 1 }, 230);
+    for (const [o, b] of [['dailyClaim', {}], ['purchase', { item: 'fan' }], ['chatPost', { text: 'ciao a tutti' }], ['cheer', { handle: to }], ['clanCreate', { name: 'Mori Kumo', tag: 'MK' }], ['noticesRead', {}]] as const) click(o, b);
   });
   expect(over.join('\n')).toBe('');
 });

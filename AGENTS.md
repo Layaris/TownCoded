@@ -90,6 +90,7 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `apps/web/src/ui.css` · `pressed.ts` | The four levels of button (`.btn`, `.primary`, `.ghost`, `.danger`), chosen and waiting states, windows. Red is the thing to do, green is what is chosen: a choice sets `aria-pressed`. Never style one button from scratch. What floats over the island uses `--plate`, `--night-*` and `--gold*` from there. |
 | `apps/web/src/words/en.ts`, `it.ts`, `kit.ts` · `i18n.tsx` | English and Italian strings (keep both in sync) and the pieces they share. A page downloads only its own language: ask through `useLang()` or `strings()`, never import a language directly. |
 | `apps/web/vite.config.ts` · `apps/web/test/first-load.test.ts` | What every page downloads first. Pages made of text must not reach `three`: small sums they need live in files without it (`three/touch.ts`, `hill.ts`). |
+| `apps/web/src/mended.ts` · `apps/web/test/assets.test.ts` | The site answers an unknown file with the page itself: `fetch` of a file asks again when that happens. The test looks for every file the game names: before deleting an old one, mind the names put together at run time (`pole-${i}`). |
 | `apps/web/src/news/` · `changelog.ts` | "What's new" entries shown once to players: one new file per user-facing release. |
 
 ## Commands

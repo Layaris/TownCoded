@@ -55,7 +55,7 @@ export default function MePage() {
   useEffect(() => {
     void load();
     // Keep the "working now" status fresh while the page is open.
-    const refresh = setInterval(() => document.visibilityState === 'visible' && void load(), 60_000);
+    const refresh = setInterval(() => document.visibilityState === 'visible' && void load(), 120_000);
     api.get<ClientConfig>('/config').then(setCfg).catch(() => setCfg(null));
     // A fresh GitHub account shows its recovery code once, in the URL fragment.
     const m = /#recovery=([A-Z0-9-]+)/.exec(location.hash);

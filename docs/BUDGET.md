@@ -35,7 +35,8 @@ On 2026-12-22 the rows to read ran out and the whole town was shut for two hours
 7. **A job that can fail marks itself done before it starts** (`startBackup()`): tried again at every tick, it would run 144 times a day.
 8. **No polling.** Pages hear of news by WebSocket. If a timer is needed: only while the tab is visible, two minutes at least.
 9. **Setting an alarm writes a row**, and its ringing is a request. For a wait of seconds with somebody connected use `setTimeout`.
-10. **What anybody can open without signing in has a limit for each address** (`this.limit(...)`) and, if it is dear, one answer kept for everybody.
+10. **What anybody can open without signing in has a limit for each address** and, if it is dear, one answer kept for everybody. A new public read goes in `OPEN_READS` of
+    `world.ts`: together they may be asked 120 times a minute by one address.
 
 11. **Never ask the same thing inside a loop.** A query for each item, spirit or home of a list becomes one query before the list, or one answer
     kept while the list is made (`shop()`): the shop asked for the clan of the buyer 67 times.
@@ -45,7 +46,7 @@ On 2026-12-22 the rows to read ran out and the whole town was shut for two hours
 | Check | What it does |
 | --- | --- |
 | `apps/api/test/plans.ts` (inside every engine test) | Asks SQLite how it answers every query. One that reads a long table from end to end stops the test. If it runs rarely, write when in the query: `/* whole: once a day */`. A new table that grows goes in `LONG`. |
-| `apps/api/test/worker/crescita.test.ts` | A town twelve times bigger and a year older: each action has a most of rows read and written. **A new action goes in its list.** |
+| `apps/api/test/worker/crescita.test.ts` | A town twelve times bigger and a year older: each action, also the clicks of the players, has a most of rows read and written. **A new action goes in its list.** |
 | `apps/api/test/worker/righe.test.ts` | The view of the island, warm and just awake. |
 | `apps/api/src/reads.ts`, `GET /api/v1/usage` | The real town: rows read and written today by action, and how much of the day is gone (`share`). Look here before guessing. |
 
