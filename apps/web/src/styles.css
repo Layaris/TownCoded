@@ -3009,6 +3009,7 @@ body:has(.world-page) .duel-fab {
 .shop-tabs { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 5px; min-width: 0; }
 .shop-tabs .btn, .shop-preview-button.btn { min-height: 44px; }
 .shop-tabs .game-icon, .shop-preview-button .game-icon { width: 20px; height: 20px; }
+footer.site .game-icon { width: 16px; height: 16px; vertical-align: -3px; }
 .shop-balance {
   margin-inline-start: auto;
   white-space: nowrap;

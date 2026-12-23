@@ -134,9 +134,10 @@ export const tassel = (at: V3, long: number, color: string, light: string): Part
 /** Cloth, one hand wide, wound around the head and knotted behind; the red sun on the forehead. */
 function hachimaki(bald: boolean): Part[] {
   const parts: Part[] = [], id = 'hachimaki';
-  parts.push(paint(sheet([0, 0, 0.12, 0.25, 0.4, 0.5, 0.6, 0.75, 0.88, 1, 1], 128, (u, k, row) => {
+  // The last row comes back to the first one on the side of the head: the band is seen from inside when nobody wears it.
+  parts.push(paint(sheet([0, 0, 0.12, 0.25, 0.4, 0.5, 0.6, 0.75, 0.88, 1, 1, 0], 128, (u, k, row) => {
     const a = k * TAU, near = smoothstep(Math.cos(a), -1, -0.8), h = (0.082 - 0.030 * (1 - near)) * (u * 2 - 1), fold = Math.sin(u * 15 + Math.sin(a * 2) * 0.9) * 0.005 + 0.004 * Math.sin(a * 9 + u * 6);
-    return onBand(id, a, bald, h, row === 0 || row === 10 ? -0.02 : 0.013 + 0.010 * Math.sin(PI * u) + fold);
+    return onBand(id, a, bald, h, row === 0 || row >= 10 ? -0.02 : 0.013 + 0.010 * Math.sin(PI * u) + fold);
   }, (u, k) => mix('#fffdf6', '#d8cfc2', 0.35 + 0.45 * Math.sin(u * 15 + Math.sin(k * TAU * 2) * 0.9)), true), '#ffffff', 0.85, '#8a7f70', 0.10));
   parts.push(paint(sheet([0, 0.5, 0.9, 1], 40, (u, k) => { const r = u * 0.060; return onBand(id, (Math.sin(k * TAU) * r) / 0.55, bald, Math.cos(k * TAU) * r, 0.038 - 0.012 * u ** 6); }, undefined, true), '#d81f33', 0.8, '#d81f33', 0.12));
   // The knot and the two ends that fall.
@@ -281,7 +282,7 @@ function catEars(bald: boolean): Part[] {
   }
   const at = arch(-0.80, out + 0.02);
   // A bow and a bell on one side.
-  for (const s of [-1, 1]) parts.push(paint(place(pad((a) => [Math.sin(a) * 0.075 + s * 0.070, Math.cos(a) * (0.030 + 0.030 * (0.5 + 0.5 * Math.sin(a) * s))], 0.028), [at[0], at[1], at[2] + 0.045], [0, -0.5, 0.5]), '#e2344a', 0.5, '#e2344a', 0.1));
+  for (const s of [-1, 1]) for (const back of [0, PI]) parts.push(paint(place(pad((a) => [Math.sin(a) * 0.075 + s * 0.070, Math.cos(a) * (0.030 + 0.030 * (0.5 + 0.5 * Math.sin(a) * s))], 0.028).rotateY(back), [at[0], at[1], at[2] + 0.045], [0, -0.5, 0.5]), '#e2344a', 0.5, '#e2344a', 0.1));
   parts.push(paint(ball([at[0], at[1], at[2] + 0.055], 0.028, [1, 1, 0.8], 10), '#b8203a', 0.5), ...bell([at[0] - 0.01, at[1] - 0.070, at[2] + 0.070], 0.042));
   return parts;
 }
@@ -311,7 +312,7 @@ function oniHorns(bald: boolean): Part[] {
 function halo(): Part[] {
   const parts: Part[] = [];
   const light = (g: THREE.BufferGeometry, color = '#ffd84a', shine = 0.62): Part => ({ geometry: g, color, roughness: 0.25, metalness: 0.25, glow: '#ffb82a', shine });
-  parts.push(light(sheet(10, 72, (u, k) => { const b = u * TAU, r = 0.43 + Math.cos(b) * 0.040; return [Math.sin(k * TAU) * r, Math.sin(b) * 0.017, Math.cos(k * TAU) * r]; })), light(new THREE.TorusGeometry(0.335, 0.011, 8, 60).rotateX(PI / 2), '#fff0b0', 0.8));
+  parts.push(light(sheet(10, 72, (u, k) => { const b = u * TAU, r = 0.43 + Math.cos(b) * 0.040; return [Math.sin(k * TAU) * r, Math.sin(b) * 0.017, Math.cos(k * TAU) * r]; }, undefined, true)), light(new THREE.TorusGeometry(0.335, 0.011, 8, 60).rotateX(PI / 2), '#fff0b0', 0.8));
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * TAU, big = i % 2 === 0, l = big ? 0.19 : 0.095;
     const g = sheet(10, 8, (u, k) => { const b = k * TAU, w = (big ? 0.036 : 0.026) * Math.pow(1 - u, 0.8) * (0.55 + 1.2 * Math.sin(Math.min(1, u * 2.2) * PI * 0.5)) * 0.75; return [Math.cos(b) * w + (big ? 0.030 : 0.012) * Math.sin(u * 4.2), Math.sin(b) * w * 0.40, 0.462 + u * l]; }, (u) => mix('#ffc63a', '#fff6cf', u), true);
@@ -476,7 +477,7 @@ function kabuto(): Part[] {
   // Turned-back wings with a crest.
   for (const s of [-1, 1]) {
     const m = (g: THREE.BufferGeometry) => place(g, [s * 0.745, -0.035, 0.30], [0.05, s * 0.55, s * -0.18]);
-    parts.push({ ...paint(m(pad((a) => { const x = Math.sin(a), y = Math.cos(a); return [Math.sign(x) * Math.pow(Math.abs(x), 0.6) * 0.115 * (1 + 0.25 * y), Math.sign(y) * Math.pow(Math.abs(y), 0.6) * 0.155]; }, 0.030, (r) => mix('#c9262f', '#7d101c', r), 5, 40)), '#ffffff', 0.3, '#6a0c14', 0.2) });
+    for (const back of [0, PI]) parts.push({ ...paint(m(pad((a) => { const x = Math.sin(a), y = Math.cos(a); return [Math.sign(x) * Math.pow(Math.abs(x), 0.6) * 0.115 * (1 + 0.25 * y), Math.sign(y) * Math.pow(Math.abs(y), 0.6) * 0.155]; }, 0.030, (r) => mix('#c9262f', '#7d101c', r), 5, 40).rotateY(back)), '#ffffff', 0.3, '#6a0c14', 0.2) });
     parts.push(gold(m(cord(Array.from({ length: 24 }, (_, i): V3 => { const a = (i / 24) * TAU, x = Math.sin(a), y = Math.cos(a); return [Math.sign(x) * Math.pow(Math.abs(x), 0.6) * 0.115 * (1 + 0.25 * y), Math.sign(y) * Math.pow(Math.abs(y), 0.6) * 0.155, 0.008]; }), 0.0125, 60, 6, true))));
     for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; parts.push(gold(m(ball([Math.sin(a) * 0.036, Math.cos(a) * 0.036, 0.034], 0.021, [1, 1, 0.5], 9)))); }
   }

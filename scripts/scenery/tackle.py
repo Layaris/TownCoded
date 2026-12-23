@@ -180,7 +180,7 @@ def stall(name):
             best = np.where(on, np.maximum(smooth(.11, .06, np.abs(d - .93)), np.maximum(smooth(.10, .05, np.abs(d - .64)), smooth(.26, .20, d))), best)
         c = mix(c, np.broadcast_to(tone('#e6f3f7'), P.shape), best * .9)
         return mix(c, np.broadcast_to(tone('#1f4a6e'), P.shape), smooth(.135, .125, P[:, 1]) + smooth(.575, .585, P[:, 1]))
-    m.put(sheet(lambda u, v: ((u - .5) * 1.18, .095 + v * .515, .318 + .012 * np.sin(u * 40) * (1 - v * .8)), 78, 32), waves, 'cloth', crease=180)
+    m.put(sheet(lambda u, v: ((u - .5) * 1.18, .095 + v * .515, .318 + .012 * np.sin(u * 40) * (1 - v * .8)), 78, 32, .012), waves, 'cloth', crease=180)
     # The awning: striped cloth that hangs between the beams, with a scalloped edge.
     for z, y in ((-.36, 1.635), (.36, 1.425)):
         m.put(box(1.62, .060, .060, .014, 2, (12, 1, 1)), wood(DARK, 0, seed=z), 'wood', at=(0, y, z))
@@ -300,5 +300,5 @@ MODELS = {
     'attivita/tackle_box-v2': tackle_box,
     'attivita/fishing_bucket-v2': bucket,
     'attivita/fishing_float': float_,
-    'attivita/bait_stall-v2': stall,
+    'attivita/bait_stall-v3': stall,
 }

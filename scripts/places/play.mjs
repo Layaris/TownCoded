@@ -205,7 +205,7 @@ const pieces = {
         const a = v * TAU, c = Math.cos(a), s = Math.sin(a), square = (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** (-1 / 5), corner = Math.abs(Math.sin(2 * a)) ** 6, r = u * half * square * (0.93 + 0.10 * corner);
         const h = high * (1 - u ** 3.4) ** 0.55 * (1 - 0.38 * Math.exp(-((u * 6.5) ** 2))) * (1 - 0.05 * Math.cos(a * 8) * Math.exp(-u * 3) - 0.045 * Math.cos(a * 32) * smoothstep(u, 0.72, 0.95));
         return [s * r, side * h, c * r];
-      }, null, side > 0), SILK, { ...still, vary: 0.02, ao: 0.8, paint: (p, n, c) => {
+      }, null, side < 0), SILK, { ...still, vary: 0.02, ao: 0.8, paint: (p, n, c) => {
         const k = noise(p.x * 7, 3, p.z * 7);
         c.multiplyScalar(0.78 + 0.34 * smoothstep(n.y * side, -0.1, 0.9) + 0.08 * k);
         // Two woven bands of gold follow the edge.

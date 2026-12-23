@@ -34,13 +34,11 @@ def picnic(name):
         c = np.where((a + b == 2)[:, None], tone('#d8344f'), np.where((a + b == 1)[:, None], tone('#f58a98'), tone('#fff3ec')))
         hem = np.maximum(np.abs(P[:, 0]) / .67, np.abs(P[:, 2]) / .51) > .965
         return np.where(hem[:, None], tone('#b02440'), c)
-    P = sheet(f, 57, 45, .016)
+    V, T = sheet(f, 57, 45, .016)
     # Every check keeps its own edge: the triangles are painted one by one.
-    V, T = P[0][P[1]].reshape(-1, 3), np.arange(len(P[1]) * 3).reshape(-1, 3)
+    V, T = V[right_way(V, T)].reshape(-1, 3), np.arange(len(T) * 3).reshape(-1, 3)
     mid = np.repeat(V.reshape(-1, 3, 3).mean(1), 3, 0)
     n = np.repeat(unit(np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])), 3, 0)
-    if n[0][1] < 0:
-        T, n = T[:, ::-1], -n
     m.bits.append(dict(V=V, T=T, N=n, C=check(mid, n), material='cloth', glow=None, ao=1))
     m.put(box(1.36, .012, 1.04, .004), '#7a9c4a', 'leaf', at=(0, .006, 0))
     # Three lacquer boxes; the top one is open.

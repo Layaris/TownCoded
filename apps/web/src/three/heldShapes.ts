@@ -63,7 +63,7 @@ function scroll(): Part[] {
     parts.push(paint(sheet(8, 12, (u, k) => [s * (W / 2 - 0.012 + (k - 0.5) * 0.030), (u - 0.5) * H, -bend(u) + 0.0045], (_, k) => mix('#2c6e8f', '#e8bd55', Math.abs(k * 2 - 1) > 0.6 ? 1 : 0), true), '#ffffff', 0.5));
     const y = (s * H) / 2, roll = (rr: number, l: number, color: string) => paint(new THREE.CylinderGeometry(rr, rr, l, 22).rotateZ(PI / 2).translate(0, y, 0.004), color, 0.35);
     parts.push(roll(0.032, W + 0.01, '#f0dcae'), roll(0.017, W + 0.13, '#7a2f22'));
-    for (const q of [-1, 1]) parts.push(gold(turned([[0, 0.030], [0.020, 0.026], [0.029, 0.012], [0.027, 0], [0.018, -0.008], [0.0165, -0.03]], 18).rotateZ(-q * PI / 2).translate(q * (W / 2 + 0.070), y, 0.004)), paint(new THREE.TorusGeometry(0.033, 0.005, 6, 22).rotateY(PI / 2).translate(q * (W / 2 - 0.02), y, 0.004), '#2c6e8f', 0.5));
+    for (const q of [-1, 1]) parts.push(gold(turned([[0.0165, -0.03], [0.018, -0.008], [0.027, 0], [0.029, 0.012], [0.020, 0.026], [0, 0.030]], 18).rotateZ(-q * PI / 2).translate(q * (W / 2 + 0.070), y, 0.004)), paint(new THREE.TorusGeometry(0.033, 0.005, 6, 22).rotateY(PI / 2).translate(q * (W / 2 - 0.02), y, 0.004), '#2c6e8f', 0.5));
   }
   // Lines of code: indents, words of different colours.
   const words = ['#1597c9', '#e0467f', '#2a9d5c', '#7a54d8', '#e07a1e'];
@@ -91,7 +91,7 @@ function woodenSword(): Part[] {
     const b = k * TAU, end = row === 0 || row === 47 ? 0 : row === 1 ? 0.8 : u > 0.94 ? Math.sqrt(Math.max(0, 1 - ((u - 0.94) / 0.062) ** 2)) : 1, slim = u < 0.31 ? 0.62 : 1, wide = (0.040 - 0.010 * u) * end * slim, thick = (0.026 - 0.007 * u) * end * slim;
     const c = Math.cos(b), q = c * wide * (c > 0 ? 1.12 : 0.9) + (u > 0.94 ? (1 - end) * -0.016 : 0);
     return [Math.sin(b) * thick * (1 - 0.35 * Math.max(0, c)), p.y - t.z * q, p.z + t.y * q];
-  }, (u, k) => oak(0.5 + 0.5 * Math.sin(k * TAU * 2 + Math.sin(u * 9) * 1.6 + u * 21)).multiplyScalar(0.92 + 0.12 * Math.sin(u * 70 + Math.cos(k * TAU) * 4))), '#ffffff', 0.28, '#6a3414', 0.10));
+  }, (u, k) => oak(0.5 + 0.5 * Math.sin(k * TAU * 2 + Math.sin(u * 9) * 1.6 + u * 21)).multiplyScalar(0.92 + 0.12 * Math.sin(u * 70 + Math.cos(k * TAU) * 4)), true), '#ffffff', 0.28, '#6a3414', 0.10));
   // Guard and grip.
   parts.push(paint(turned([[0.02, 0.135], [0.078, 0.135], [0.088, 0.141], [0.088, 0.151], [0.078, 0.157], [0.02, 0.157]], 36), '#3a221c', 0.4), gold(new THREE.TorusGeometry(0.088, 0.0045, 6, 36).rotateX(PI / 2).translate(0, 0.146, 0)));
   parts.push(paint(sheet(2, 16, (u, k) => [Math.sin(k * TAU) * 0.022, -0.165 + u * 0.295, Math.cos(k * TAU) * 0.029], undefined, true), '#f1e7d2', 0.8));
@@ -127,7 +127,7 @@ function spiritOrb(): Worn[] {
 /** A goldfish seen from the side, looking to +x: scales, long veils of fins. */
 function goldfish(size: number, body: string, belly: string, veil: string): Part[] {
   const parts: Part[] = [];
-  parts.push(paint(sheet(18, 16, (u, k) => { const b = k * TAU, w = 0.36 * Math.pow(Math.sin(PI * Math.min(1, 0.06 + u * 0.88)), 0.85) * (1 - 0.35 * u); return [0.55 - u * 0.98, Math.cos(b) * w * 1.05 - 0.02, Math.sin(b) * w * 0.72]; }, (u, k) => mix(body, belly, 0.5 - 0.6 * Math.cos(k * TAU)).multiplyScalar(0.90 + 0.12 * Math.sin(u * 40) * Math.sin(k * TAU * 5))), '#ffffff', 0.22, body, 0.22));
+  parts.push(paint(sheet([0, ...Array.from({ length: 19 }, (_, i) => i / 18), 1], 16, (u, k, row) => { const b = k * TAU, w = (row % 20 ? 0.36 : 0) * Math.pow(Math.sin(PI * Math.min(1, 0.06 + u * 0.88)), 0.85) * (1 - 0.35 * u); return [0.55 - u * 0.98, Math.cos(b) * w * 1.05 - 0.02, Math.sin(b) * w * 0.72]; }, (u, k) => mix(body, belly, 0.5 - 0.6 * Math.cos(k * TAU)).multiplyScalar(0.90 + 0.12 * Math.sin(u * 40) * Math.sin(k * TAU * 5))), '#ffffff', 0.22, body, 0.22));
   const fin = (pts: (u: number, k: number) => V3) => { for (const f of [true, false]) parts.push(paint(sheet(10, 10, pts, (u, k) => mix(body, veil, 0.2 + u * 0.9).multiplyScalar(0.90 + 0.10 * Math.cos(k * 40)), f), '#ffffff', 0.4, veil, 0.22)); };
   for (const s of [-1, 1]) {
     fin((u, k) => [-0.40 - u * 0.75, (s * (0.06 + k * 0.62) * u) - 0.05 * u + 0.05 * Math.sin(k * 9) * u, 0.10 * Math.sin(u * 3 + k * 5) * u]);

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit -p .",
-    "test": "vitest run test/ --exclude '**/*.mjs'",
+    "test": "vitest run test/",
     "preview": "vite preview"
   },
   "dependencies": {

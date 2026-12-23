@@ -39,6 +39,8 @@ declare global {
     fitThumb?: () => void;
     /** Something is drawn and nothing has been loading for a while. */
     thumbReady?: () => boolean;
+    /** Paints in magenta the inside of what should be closed: a triangle turned the wrong way is a hole in the game. */
+    showHoles?: () => void;
   }
 }
 
@@ -185,6 +187,23 @@ function Framing({ target }: { target: React.RefObject<THREE.Group | null> }) {
       let meshes = 0;
       target.current?.traverse((o) => void ((o as THREE.Mesh).isMesh && meshes++));
       return meshes > 0 && !loading && performance.now() - quiet > 600;
+    };
+    window.showHoles = () => {
+      target.current?.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (!(m instanceof THREE.MeshStandardMaterial) || m.side !== THREE.FrontSide || m.transparent) return;
+        const paint = m.onBeforeCompile, key = m.customProgramCacheKey();
+        m.side = THREE.DoubleSide;
+        m.onBeforeCompile = (shader, gl) => {
+          paint.call(m, shader, gl);
+          // Cloth and petals are two sheets back to back: the inside of one lies on the face of the other, and is not a hole.
+          shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform mat4 projectionMatrix;\nvoid main() {').replace('#include <dithering_fragment>', `#include <dithering_fragment>
+  gl_FragDepth = gl_FragCoord.z;
+  if (!gl_FrontFacing) { vec4 far = projectionMatrix * vec4(-vViewPosition * 1.012, 1.); gl_FragDepth = far.z / far.w * .5 + .5; gl_FragColor = vec4(1., 0., 1., 1.); }`);
+        };
+        m.customProgramCacheKey = () => `${key} holes`;
+        m.needsUpdate = true;
+      });
     };
     window.fitThumb = () => {
       const g = target.current;

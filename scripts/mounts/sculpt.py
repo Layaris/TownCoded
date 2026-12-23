@@ -636,6 +636,47 @@ def grid(P, closed=False):
     return P.reshape(-1, 3), np.concatenate([np.stack([a, d, b], 1), np.stack([b, d, e], 1)])
 
 
+def right_way(V, T):
+    """Outside is outside, whoever made the shape: in every closed piece the triangles are turned like their neighbours, then all of them
+    out. A triangle turned in is a hole in the game. Open pieces (a leaf, a sheet) stay as they are."""
+    V, T = np.asarray(V, float), np.asarray(T, int)
+    at = np.unique(np.round(V, 6), axis=0, return_inverse=True)[1].ravel()[T]
+    sound = (at[:, 0] != at[:, 1]) & (at[:, 1] != at[:, 2]) & (at[:, 2] != at[:, 0])
+    beside = {}
+    for t in np.flatnonzero(sound):
+        for i in range(3):
+            a, b = at[t, i], at[t, (i + 1) % 3]
+            beside.setdefault((min(a, b), max(a, b)), []).append((t, a < b))
+    near = {}
+    open_ = set()
+    for who in beside.values():
+        if len(who) != 2:
+            open_.update(t for t, _ in who)
+            continue
+        (s, x), (t, y) = who
+        near.setdefault(s, []).append((t, x == y)); near.setdefault(t, []).append((s, x == y))
+    turn, T = {}, T.copy()
+    for first in np.flatnonzero(sound):
+        if first in turn:
+            continue
+        turn[first], piece = False, [first]
+        for t in piece:
+            for o, against in near.get(t, ()):
+                if o not in turn:
+                    turn[o] = turn[t] != against
+                    piece.append(o)
+        if not open_.isdisjoint(piece):
+            continue
+        piece = np.array(piece)
+        flip = np.array([turn[t] for t in piece])
+        P = V[T[piece]] - V[T[piece]].mean((0, 1))
+        volume = np.einsum('ij,ij->i', P[:, 0], np.cross(P[:, 1], P[:, 2])) * np.where(flip, -1, 1)
+        if volume.sum() < 0:
+            flip = ~flip
+        T[piece[flip]] = T[piece[flip]][:, ::-1]
+    return T
+
+
 def sphere(c, r, rows=14, cols=20, turn=None):
     a = np.linspace(0, np.pi, rows)[:, None]
     b = np.linspace(0, 2 * np.pi, cols + 1)[None, :-1]

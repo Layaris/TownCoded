@@ -832,7 +832,8 @@ export class World extends DurableObject<Env> {
   private owner(cx: CallContext): number {
     const o = this.engine.ownerBySession(cx.session);
     if (o == null) throw new GameError(401, 'no_session', 'Not signed in.');
-    this.limit(`owner:${o}`, 60, 60_000);
+    // A page of a spirit asks nine things, a cast or a purchase four: who plays fast must not find the door shut.
+    this.limit(`owner:${o}`, 120, 60_000);
     return o;
   }
 

@@ -6602,7 +6602,9 @@ export class EngineGame extends EngineRings {
         // Private clan: the leader decides.
         const pending = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM clan_requests WHERE agent_id = ?`, a.id)!.n);
         if (pending >= RULES.clanMaxPending) fail(429, 'too_many_requests', `At most ${RULES.clanMaxPending} pending requests.`);
-        this.run(`INSERT OR IGNORE INTO clan_requests (clan_id, agent_id, at) VALUES (?, ?, ?)`, clan!.id, a.id, this.now());
+        // Asked already: nothing new to tell the leader.
+        const asked = this.run(`INSERT OR IGNORE INTO clan_requests (clan_id, agent_id, at) VALUES (?, ?, ?)`, clan!.id, a.id, this.now());
+        if (!asked) return { tag, requested: true, members: clan!.members };
         const leader = this.get<{ leader_agent: number }>(`SELECT leader_agent FROM clans WHERE id = ?`, clan!.id);
         if (leader) this.notifyAgentOwner(leader.leader_agent, 'clan_request', { tag, from: a.name });
         return { tag, requested: true, members: clan!.members };

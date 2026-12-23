@@ -115,7 +115,7 @@ function slab(y0: number, y1: number, k = 1, grain = false) {
   return sheet(rows.length - 1, 40, (u, v) => {
     const [f, y] = rows[Math.round(u * (rows.length - 1))]!;
     return outline(v * TAU, k * f, y);
-  }, grain ? (_, v) => c1.setScalar(0.9 + 0.1 * Math.sin(Math.sin(v * TAU) * 46)) : undefined);
+  }, grain ? (_, v) => c1.setScalar(0.9 + 0.1 * Math.sin(Math.sin(v * TAU) * 46)) : undefined, true);
 }
 /** Four feathers opening like a small wing behind the ankle. */
 function wing(side: number, ink: (t: number, k: number) => THREE.Color, glow: string, shine: number, long: number): Part[] {

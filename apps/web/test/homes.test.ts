@@ -15,7 +15,7 @@ const head = (url: string) => {
 describe('homes sculpted by scripts/homes', () => {
   it('names what the game lights, colours and covers with snow', () => {
     for (const home of [0, 1, 2, 3, 4]) {
-      const names = head(graphicAsset(`catalogo/home_${home}`)!).materials.map((m) => m.name);
+      const names = head(graphicAsset(`catalogo/home_${home}`)!.split('?')[0]!).materials.map((m) => m.name);
       expect(names, `home ${home}`).toContain('dye');
       expect(names.filter((n) => windowOrder(n) !== null).length, `windows of home ${home}`).toBeGreaterThan(1);
       if (home) expect(names.some((n) => n === 'roof' || n === 'thatch'), `roof of home ${home}`).toBe(true);

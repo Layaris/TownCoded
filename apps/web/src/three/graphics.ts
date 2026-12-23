@@ -318,9 +318,12 @@ const revisedGraphics: Readonly<Record<string, string | undefined>> = {
   'decorazioni/path_momiji_bridge': 'decorazioni/path_momiji_bridge-v2',
 };
 
+/** Homes, rooms, furniture and towers were written again under the same name: the number makes browsers take the new file. */
+const again = /^interni\/|^catalogo\/(home|floor|tower)_|path_sakura_picnic$/;
+
 export function graphicAsset(key: string): string | undefined {
   if (!names.has(key)) return;
-  return `${graphicsAssets}/${revisedGraphics[key] ?? key}.glb`;
+  return `${graphicsAssets}/${revisedGraphics[key] ?? key}.glb${again.test(key) ? '?v=2' : ''}`;
 }
 
 const aliases: Readonly<Record<string, string | undefined>> = {

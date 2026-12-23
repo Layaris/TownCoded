@@ -205,7 +205,7 @@ export function abyssBlade(): Part[] {
     // From the back (k 0) to the edge (k 1), ridged in the middle; the tip runs to a point.
     const tip = u > 0.90 ? Math.sqrt(Math.max(0, 1 - ((u - 0.90) / 0.10) ** 2)) : 1, w = (0.050 - 0.010 * u) * tip, q = -w + k * w * 2 - (1 - tip) * 0.028;
     return [s * 0.0145 * tip * (k < 0.36 ? 0.75 + k * 0.7 : 1 - (k - 0.36) / 0.64), p.y - t.z * q, p.z + t.y * q];
-  }, (u, k) => k > 1 - wave(u) ? mix('#7ea8ff', '#ffffff', (k - 1 + wave(u)) * 3) : mix('#141232', '#5a3fc8', 0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(u * 17 + k * 6)), 3)), s > 0);
+  }, (u, k) => k > 1 - wave(u) ? mix('#7ea8ff', '#ffffff', (k - 1 + wave(u)) * 3) : mix('#141232', '#5a3fc8', 0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(u * 17 + k * 6)), 3)), s < 0);
   const parts: Part[] = [paint(face(1), '#ffffff', 0.12, '#4a5cff', 0.42), paint(face(-1), '#ffffff', 0.12, '#4a5cff', 0.42)];
   // Stars set in the steel, wisps that rise from the back.
   for (let i = 0; i < 7; i++) { line.getPointAt(0.10 + i * 0.125, p); parts.push(...both((s) => [paint(ball([s * 0.0135, p.y, p.z - 0.012 + 0.010 * (i % 2)], 0.0075 - 0.0005 * i, [0.5, 1.4, 1], 7), '#e8f2ff', 0.1, '#bcd4ff', 1)])); }

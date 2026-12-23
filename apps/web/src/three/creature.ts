@@ -25,7 +25,10 @@ const FILES: Record<string, string> = {
 };
 for (const fish of ['medaka', 'carp', 'namazu', 'yamame', 'koi', 'dragon_koi', 'wakasagi', 'ayu', 'kajika', 'iwana', 'amago', 'sakura_masu', 'sawagani', 'kame', 'ebi', 'hotaru_ika',
   'awa', 'kirisame', 'takeuo', 'chochin', 'raigyo', 'hanabira', 'tsukiei', 'yukidama', 'kumojira', 'ryugu']) FILES[`fish:${fish}`] = `fish-${fish}`;
-const VERSION: Record<string, number> = {};
+const VERSION: Record<string, number> = Object.fromEntries([
+  'pit-oni-blue', 'pit-oni-red', 'pit-armour', 'pit-crow', 'pit-umbrella', 'pit-lantern', 'yokai-jorogumo', 'yokai-tengu', 'crane', 'crane-legend', 'crow', 'crow-legend',
+  'baby_dragon', 'wisp-legend', 'ltd_lucky_crane', 'ltd_uguisu', 'fish-kumojira', 'fish-ebi', 'fish-kame', 'fish-kirisame', 'fish-hotaru_ika',
+].map((file) => [file, 2]));
 
 /** `stone` and `ghost`: how the animals look in the graveyard. */
 export type Finish = 'stone' | 'ghost';

@@ -8,11 +8,15 @@ shade of the corners already in it) and a place in the shared picture of the mat
 import json
 import os
 import struct
+import sys
 import zlib
 from contextlib import contextmanager
 
 import numpy as np
 from numba import njit, prange
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'mounts'))
+from sculpt import right_way  # noqa: E402
 
 # Layers of the shared picture, and how many tiles of the world one repeat covers.
 LAYERS = ['plain', 'wood', 'straw', 'tatami', 'plaster', 'cloth', 'stone', 'glaze', 'washi']
@@ -97,7 +101,7 @@ class Model:
 
     def add(self, V, T, color, tex='plain', look='matte', uv=None, N=None, ao=1.0, vary=0.0, solid=True):
         """`color`: one, or one per vertex. `vary`: how different this piece may be from its sisters. `ao`: how much shade it takes."""
-        V, T = np.asarray(V, float), np.asarray(T, int)
+        V, T = np.asarray(V, float), right_way(V, T)
         n = len(V)
         A, b = self.stack[-1]
         N = normals(V, T) if N is None else np.asarray(N, float)
@@ -253,7 +257,7 @@ class Model:
         w = wave(ang, t[:, None]) if wave else 1
         P = C[:, None] + (np.cos(ang)[..., None] * X[:, None] + np.sin(ang)[..., None] * Y[:, None]) * (rad[:, None] * w)[..., None]
         uv = np.stack(np.broadcast_arrays(s[:, None], a[None] * rad.max()), -1) + self.rng.random(2) * 5
-        self.sheet(P, color, tex, look, uv, close=True, ao=ao, vary=vary)
+        self.sheet(P, color, tex, look, uv, close=True, flip=True, ao=ao, vary=vary)
         if caps:
             for i, sg in ((0, -1), (-1, 1)):
                 if rad[i] < 1e-4:
