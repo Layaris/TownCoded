@@ -6,7 +6,7 @@ import { onFight, seats } from './fights';
 import type { Special } from './fightStyles';
 import { OwnMoveFx } from './OwnMoveFx';
 import { GO, HIT, moment, type Hit } from './specialTime';
-import { NOISE, TAU, beam, bladeMaterial, bolt, crescent, dot, ease, flatRing, haloPaint, paint, pillarMaterial, puffPaint, rock, shard, square, useOwn, type Vec } from './fightShapes';
+import { NOISE, TAU, beam, bladeMaterial, bolt, crescent, dot, ease, emberPaint, flatRing, haloPaint, paint, pillarMaterial, puffPaint, rock, shard, square, useOwn, type Vec } from './fightShapes';
 import { trailDragon } from './SpiritTrailDesigns';
 import { glowTexture } from './voxel';
 
@@ -127,7 +127,7 @@ const petal = once(() => {
   s.bezierCurveTo(-0.13, 0.13, -0.17, -0.06, 0, -0.17);
   return new THREE.ShapeGeometry(s, 5);
 });
-const flame = once(() => new THREE.LatheGeometry([[0, -0.3], [0.17, -0.22], [0.25, -0.05], [0.2, 0.14], [0.1, 0.36], [0, 0.66]].map(([x, y]) => new THREE.Vector2(x, y)), 12));
+const flame = once(() => new THREE.LatheGeometry(new THREE.SplineCurve([[0, -0.3], [0.17, -0.22], [0.25, -0.05], [0.2, 0.14], [0.1, 0.36], [0, 0.66]].map(([x, y]) => new THREE.Vector2(x, y))).getPoints(13).map((v) => v.setX(Math.max(0, v.x))), 14));
 const paper = once(() => new THREE.PlaneGeometry(0.34, 0.68));
 const bead = once(() => new THREE.SphereGeometry(0.5, 14, 10));
 const ball = once(() => new THREE.SphereGeometry(1, 40, 28));
@@ -197,7 +197,7 @@ export function SpecialFx({ born, lands, from, to, style, calm }: { born: number
     ring2: paint(style.color, 0),
     crack: paint(kind === 'rift' ? '#ff5a2c' : style.color, 0, crackTexture()),
     flock: kind === 'ofuda' ? paint('#ffffff', 1, paperTexture()) : kind === 'fireflies' ? paint('#d9ff5e', 1, glowTexture()) : kind === 'dragon' || kind === 'foxfire' ? bodyMaterial(style.color, style.light, style.dark, kind === 'foxfire') : paint(kind === 'petals' ? '#ffffff' : kind === 'will' ? '#2a0a33' : style.color),
-    core: kind === 'fireflies' ? paint('#ffffff', 1, glowTexture()) : paint(style.light, 1),
+    core: kind === 'fireflies' ? paint('#ffffff', 1, glowTexture()) : kind === 'foxfire' ? emberPaint(style.light, 1) : paint(style.light, 1),
   }));
   const count = calm ? Math.ceil(COUNT[kind] / 3) : COUNT[kind];
   const shape = kind === 'ofuda' ? paper() : kind === 'petals' ? petal() : kind === 'fireflies' ? square : kind === 'foxfire' ? flame() : kind === 'dragon' ? bead() : shard;
@@ -641,12 +641,17 @@ function Pagoda({ born, lands, to, hit, style }: { born: number; lands: number; 
     return {
       tower: new THREE.ShaderMaterial({
         uniforms: colors(), side: THREE.DoubleSide, transparent: true, toneMapped: false,
-        vertexShader: 'attribute float tone; varying float k, h; varying vec3 n, e; void main(){ k=tone; vec4 w=modelMatrix*vec4(position,1.); h=w.y; vec4 p=viewMatrix*w; n=normalize(normalMatrix*normal); e=normalize(-p.xyz); gl_Position=projectionMatrix*p; }',
-        fragmentShader: `uniform float t, a, y; uniform vec3 color, light, dark; varying float k, h; varying vec3 n, e;
+        vertexShader: 'attribute float tone; varying float k, h; varying vec3 n, e, o, m; void main(){ k=tone; o=position; m=normal; vec4 w=modelMatrix*vec4(position,1.); h=w.y; vec4 p=viewMatrix*w; n=normalize(normalMatrix*normal); e=normalize(-p.xyz); gl_Position=projectionMatrix*p; }',
+        fragmentShader: `uniform float t, a, y; uniform vec3 color, light, dark; varying float k, h; varying vec3 n, e, o, m;
           void main(){
             if (h < y) discard;
             float face = abs(dot(normalize(n), normalize(e)));
             vec3 c = mix(mix(dark*1.6, color*.55, .25+.4*face), color, smoothstep(.2,.7,k));
+            // Walls: posts and lit paper windows. Roofs: rows of tiles.
+            float along = abs(m.x) > abs(m.z) ? o.z : o.x, wall = 1.-smoothstep(.1,.3,abs(m.y));
+            float post = smoothstep(.36,.42,abs(fract(along*3.6)-.5)), bars = smoothstep(.38,.44,abs(fract(along*14.4)-.5));
+            c = mix(c, mix(light*.95, dark, max(post, bars*.6)), wall*smoothstep(.22,.42,k)*(1.-smoothstep(.66,.74,k)));
+            c = mix(c, dark, (1.-wall)*smoothstep(.2,.45,abs(fract(along*11.)-.5))*.45*(1.-smoothstep(.75,.95,k)));
             c = mix(c, light, smoothstep(.78,1.,k) + pow(1.-face,3.)*.35);
             // Where it goes into the ground it burns white.
             c = mix(light*1.15, c, smoothstep(0., .45, h-y));
