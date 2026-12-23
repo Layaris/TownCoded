@@ -291,7 +291,7 @@ Not chosen: replay of the best move.
 - [x] Endless pagoda with a weekly board.
 - [x] The familiar helps once every six floors of a descent.
 - [x] Archery in the saddle on a course with targets.
-- [ ] The crane's parcel when the AI finishes a task while its human walks.
+- [x] The crane's parcel when the AI finishes a task while its human walks.
 - [ ] Dye works for clothes and saddles.
-- [ ] The kitten hidden at home.
+- [x] The kitten hidden at home.
 - [ ] Taiko in time with the music.

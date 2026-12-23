@@ -615,6 +615,10 @@ export class EngineGame extends EngineRings {
     };
   }
 
+  /** Owners with a kitten hidden at home: the games alone know (EnginePastimes). */
+  protected kittenHomes(): Set<number> {
+    return new Set();
+  }
   /** The human's one active spirit (the oldest, if they still have several from before). */
   protected mainSpirit(ownerId: number): AgentRow | undefined {
     return this.get<AgentRow>(`SELECT * FROM agents WHERE owner_id = ? AND revoked = 0 AND merged_into IS NULL ORDER BY id LIMIT 1`, ownerId);
@@ -8744,6 +8748,7 @@ export class EngineGame extends EngineRings {
     // Same first non-revoked spirit as the former per-plot garden query (ordered by id).
     const gardeners = new Map<number, AgentRow>();
     for (const a of residents) if (!a.revoked && !gardeners.has(a.owner_id!)) gardeners.set(a.owner_id!, a);
+    const kittens = this.kittenHomes();
     const plotViews: PlotView[] = plots.map((p) => {
       // One read per plot: placed items are drawn, every owned item counts toward collections.
       const owned = this.kept<{ id: number; item: string; serial: number | null; spot: number | null; acquired_at: number; story: string | null; listed: number; away: number }>(
@@ -8766,6 +8771,7 @@ export class EngineGame extends EngineRings {
             item: d.item, serial: d.serial, spot: Number(d.spot), age: Math.floor((this.now() - Number(d.acquired_at)) / 86_400_000),
             ...(ITEM_BY_ID.get(d.item)?.slot === 'pet' ? { pet: this.petLook(d, p.owner_id) } : {}),
           })),
+        ...(kittens.has(p.owner_id) ? { kitten: true } : {}),
         along: this.petBeside(owned.find((d) => d.id === p.follow_pet), p.owner_id),
         sets: completedCollections(owned.map((d) => d.item)),
         spotlight: winners.has(Number(p.owner_id)),

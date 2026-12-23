@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { ACTIONS, CHAT_PACE, RULES, isDig, classOf, readAbyss, rivalOf, readHome, readPick, readStep, type FightGain, type FightKiNews, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
+import { ACTIONS, CHAT_PACE, CRANE_OPEN, KITTEN_CALL, KITTEN_HIDE, RULES, isDig, classOf, readAbyss, rivalOf, readHome, readPick, readStep, type CraneNews, type KittenNews, type FightGain, type FightKiNews, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import type { Env } from './env.js';
 import { FightHall } from './fights.js';
@@ -374,6 +374,7 @@ export class World extends DurableObject<Env> {
     pair[1].serializeAttachment({ ...who, owner: ownerId });
     this.arrived(ownerId);
     this.friendHere({ ...who, owner: ownerId });
+    if (this.engine.craneWaits(ownerId)) this.send(tag, JSON.stringify({ type: 'crane' } satisfies CraneNews));
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
@@ -383,6 +384,12 @@ export class World extends DurableObject<Env> {
     this.fights.arrive(ownerId);
     const me = this.engine.contender(ownerId);
     if (me && !this.fights.fighting(ownerId)) this.ground.arrive(me);
+  }
+
+  /** The AI of somebody who is walking has finished a task: a paper crane may bring a parcel. Nobody else pays a read for it. */
+  private crane(ownerId: number): void {
+    const tag = `walk:${ownerId}`;
+    if (this.ctx.getWebSockets(tag).length && this.engine.craneSend(ownerId)) this.send(tag, JSON.stringify({ type: 'crane' } satisfies CraneNews));
   }
 
   /** "They are here now": told to the friends of whoever starts walking, on the page if it is open. */
@@ -411,6 +418,8 @@ export class World extends DurableObject<Env> {
       this.ground.away(who.owner);
       this.angling.away(who.owner);
       this.feet.delete(who.owner);
+      this.rooms.delete(who.owner);
+      this.tellKitten(who.owner, this.engine.kittenAt(who.owner, home));
     }
     else this.arrived(who.owner);
   }
@@ -425,6 +434,7 @@ export class World extends DurableObject<Env> {
       if (++count.n > (this.fights.fighting(who.owner) || this.ground.swift(who.owner) || this.abyss.inside(who.owner) ? RULES.fight : RULES.stroll).stepsPerSecond) return;
       if (who.home) {
         this.together.step(who, step);
+        this.rooms.set(who.owner, step);
         return this.send(`i:${who.island}`, indoors(who, step));
       }
       if (this.abyss.step(who.owner, step)) return;
@@ -437,11 +447,28 @@ export class World extends DurableObject<Env> {
       this.together.away(who.owner);
       this.angling.away(who.owner);
       this.smelled.delete(who.owner);
+      this.rooms.delete(who.owner);
       this.feet.delete(who.owner);
       this.fights.away(who.owner);
       this.ground.away(who.owner);
     }
     this.send(`i:${who.island}`, JSON.stringify({ type: 'walk', handle: who.handle, at: step }));
+  }
+
+  /** Where each spirit indoors is, for the kitten. */
+  private readonly rooms = new Map<number, StrollStep>();
+  private tellKitten(ownerId: number, news: KittenNews | null): void {
+    if (news) this.send(`walk:${ownerId}`, JSON.stringify(news));
+  }
+  /** Hiding the kitten in one's own home, or calling it in the home of somebody else. */
+  private kitten(who: Walker, hide: boolean): void {
+    const at = this.rooms.get(who.owner);
+    if (!at || !who.home || !this.limits.allow(`kitten:${who.owner}`, 1, RULES.kitten.restMs)) return;
+    if (!hide) this.tellKitten(who.owner, this.engine.kittenCall(who.owner, who.home, at[0] / 100, at[1] / 100));
+    else if (this.engine.kittenAt(who.owner, who.home)?.how === 'mine') {
+      this.tellKitten(who.owner, this.engine.kittenHide(who.owner, at[0] / 100, at[1] / 100));
+      this.ctx.waitUntil(this.scheduleBroadcast());
+    }
   }
 
   /** Where each walking spirit is, for the spade. */
@@ -515,6 +542,8 @@ export class World extends DurableObject<Env> {
         // A few presses a second are a player; more is a script.
         if (who && this.limits.allow(`fight:${who.owner}`, 24, 1000)) {
           if (home !== undefined) this.entered(ws, who, home);
+          else if (message === KITTEN_CALL || message === KITTEN_HIDE) return this.kitten(who, message === KITTEN_HIDE);
+          else if (message === CRANE_OPEN) return this.send(`walk:${who.owner}`, JSON.stringify({ type: 'crane_gift', gift: this.engine.craneOpen(who.owner) } satisfies CraneNews));
           else if (this.abyss.inside(who.owner) || (!who.home && readAbyss(message))) this.abyss.hear(who.owner, message);
           else if (this.together.hear(who, message)) return;
           else if (isDig(message)) return this.dig(who);
@@ -807,7 +836,9 @@ export class World extends DurableObject<Env> {
         const a = this.agent(cx, false);
         this.limit(`signal-min:${a.id}`, RULES.signalsPerMinute, 60_000);
         if (b.status === 'start') this.limit(`signal-hour:${a.id}`, RULES.signalsPerHour, 3_600_000);
-        return ok(e.signal(a, { status: b.status, category: b.category, parent: b.parent, hook: b.hook, usage: b.usage }, String(b.sessionKey ?? ip)));
+        const done = e.signal(a, { status: b.status, category: b.category, parent: b.parent, hook: b.hook, usage: b.usage }, String(b.sessionKey ?? ip));
+        if (b.status === 'end' && done.counted && a.owner_id != null) this.crane(a.owner_id);
+        return ok(done);
       }
       case 'me':
         return ok(e.me(this.agent(cx)));

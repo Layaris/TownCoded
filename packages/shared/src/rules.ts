@@ -357,6 +357,20 @@ export const RULES = {
    * Times in milliseconds. The bait is gone only when something bites. `tugs`, `tugMs`, `tokens` by tier of the fish;
    * `slack`: pulls missed or given at the wrong moment before the line breaks. `late`: allowance for a slow connection.
    */
+  /**
+   * The parcel of the paper crane: at most `perDay` a day and one every `gapMs`, only for tasks that count and only while the
+   * human walks. `gifts`: how often each kind comes out, and how much of it. An unopened parcel waits until the end of the day.
+   */
+  crane: {
+    perDay: 3,
+    gapMs: 20 * 60_000,
+    gifts: { tokens: { weight: 3, n: 2 }, bait: { weight: 3, n: 2 }, pieces: { weight: 2, n: 1 }, crop: { weight: 2, n: 1 } },
+  },
+  /**
+   * The hidden kitten: tiles at which a call finds it or says hot and warm, the rest between two calls, tokens for the finder and for
+   * whoever hid it (at most `hiderCap` finders a day pay), kittens a visitor can find in a day. After `days` it goes back to its basket.
+   */
+  kitten: { found: 1.3, hot: 3, warm: 6.5, restMs: 1300, finder: 2, hider: 1, hiderCap: 4, perDay: 3, days: 7 },
   angling: {
     baits: {
       rice: { price: 6, weights: [70, 26, 4, 0] },

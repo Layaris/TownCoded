@@ -1,11 +1,16 @@
-import { RIDE_MS, RULES, rideGoals, scoreRide, type RideResult, type SoloView } from '@towncoded/shared';
+import { CROPS, RIDE_MS, RULES, rideGoals, scoreRide, type CraneGift, type KittenNews, type RideResult, type SoloView } from '@towncoded/shared';
 import { EngineAbyss } from './abyss.js';
-import { fail, type AgentRow } from './types.js';
-import { weekNumber, weekStartAfter } from './util.js';
+import { fail, safeJson, tradeOf, type AgentRow } from './types.js';
+import { dayKey, randomInt, weekNumber, weekStartAfter } from './util.js';
 
 interface Goal { points: number; tokens: number }
 /** Tokens already given for the goals of the week, by game (one row a human, kind `solo` of `extras`). */
 type Paid = Record<string, { week: number; paid: number }>;
+
+interface Parcel { day: string; n: number; at: number; gift?: CraneGift | null }
+
+/** By owner: where it is, the day it was hidden, and who found it on `day`. */
+type Kittens = Record<string, { at: readonly [number, number]; hid: string; day: string; found: number[] }>;
 
 /** Things to do alone, with a weekly board where only the best score stays: archery from the saddle. */
 export abstract class EnginePastimes extends EngineAbyss {
@@ -53,5 +58,110 @@ export abstract class EnginePastimes extends EngineAbyss {
       return { score, goals: rideGoals(score.points), ...this.soloDone('yabusame', agent, score.points, RULES.yabusame.goals, 'archery_record') };
     });
     return { ...this.rideView(agent), ...done };
+  }
+
+  // -------------------------------------------------------------------------
+  // The parcel of the paper crane
+
+  /** A task is done while its human walks: true when a crane takes off now. */
+  craneSend(ownerId: number): boolean {
+    return this.tx(() => {
+      const day = dayKey(this.now(), this.tz), old = this.extra<Partial<Parcel>>(ownerId, 'crane', {}), n = old.day === day ? old.n ?? 0 : 0;
+      if (n >= RULES.crane.perDay || (old.day === day && old.gift) || this.now() - (old.at ?? 0) < RULES.crane.gapMs) return false;
+      const a = this.mainSpirit(ownerId);
+      if (!a) return false;
+      this.setExtra(ownerId, 'crane', { day, n: n + 1, at: this.now(), gift: this.craneGift(a) } satisfies Parcel);
+      return true;
+    });
+  }
+  private craneGift(a: AgentRow): CraneGift {
+    const g = RULES.crane.gifts, kinds = Object.keys(g) as (keyof typeof g)[];
+    let roll = randomInt(kinds.reduce((n, k) => n + g[k].weight, 0));
+    const kind = kinds.find((k) => (roll -= g[k].weight) < 0)!, trade = tradeOf(a);
+    if (kind === 'tokens') return { kind, n: g.tokens.n };
+    if (kind === 'pieces' && trade) return { kind, trade, n: g.pieces.n };
+    if (kind === 'crop') return { kind, crop: CROPS[randomInt(CROPS.length)]!.id, n: g.crop.n };
+    return { kind: 'bait', bait: 'glow', n: g.bait.n };
+  }
+  /** A parcel left closed, for a page that starts walking again. */
+  craneWaits(ownerId: number): boolean {
+    const old = this.extra<Partial<Parcel>>(ownerId, 'crane', {});
+    return !!old.gift && old.day === dayKey(this.now(), this.tz);
+  }
+  craneOpen(ownerId: number): CraneGift | null {
+    return this.tx(() => {
+      const old = this.extra<Partial<Parcel>>(ownerId, 'crane', {}), a = this.mainSpirit(ownerId);
+      let gift = old.gift;
+      if (!gift || !a || old.day !== dayKey(this.now(), this.tz)) return null;
+      this.setExtra(ownerId, 'crane', { ...old, gift: null });
+      if (gift.kind === 'tokens') {
+        const got = this.giveTokens(ownerId, gift.n);
+        // The tokens of the day are finished: baits instead, never an empty parcel.
+        gift = got ? { kind: 'tokens', n: got } : { kind: 'bait', bait: 'glow', n: RULES.crane.gifts.bait.n };
+      }
+      if (gift.kind === 'bait') this.baitAdd(ownerId, gift.bait, gift.n);
+      else if (gift.kind !== 'tokens') {
+        const column = gift.kind === 'pieces' ? 'materials' : 'pantry', id = gift.kind === 'pieces' ? gift.trade : gift.crop;
+        const box = safeJson<Record<string, number>>(a[column], {});
+        box[id] = (box[id] ?? 0) + gift.n;
+        this.run(`UPDATE agents SET ${column} = ? WHERE id = ?`, JSON.stringify(box), a.id);
+      }
+      return gift;
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // The kitten hidden at home. All of them live in one row of `meta`: a snapshot, a visit or a call reads one row.
+
+  private kittens(): Kittens {
+    return safeJson<Kittens>(this.meta('kittens'), {});
+  }
+  protected override kittenHomes(): Set<number> {
+    const old = dayKey(this.now() - RULES.kitten.days * 86_400_000, this.tz);
+    return new Set(Object.entries(this.kittens()).filter(([, k]) => k.hid > old).map(([o]) => Number(o)));
+  }
+  /** What a human hears when they go into a home; null when there is nothing to say. */
+  kittenAt(ownerId: number, home: string): KittenNews | null {
+    const host = this.homeOwner(home);
+    if (host == null) return null;
+    const k = this.kittenHomes().has(host) ? this.kittens()[host] : undefined, today = dayKey(this.now(), this.tz), found = k?.day === today ? k.found : [];
+    if (host === ownerId) return { type: 'kitten', how: 'mine', at: k?.at ?? null, found: found.length };
+    return k ? { type: 'kitten', how: found.includes(ownerId) ? 'done' : 'here' } : null;
+  }
+  kittenHide(ownerId: number, x: number, z: number): KittenNews {
+    return this.tx(() => {
+      const day = dayKey(this.now(), this.tz), all = this.kittens(), old = all[ownerId], homes = this.kittenHomes();
+      // Those that went back to their basket leave the row.
+      for (const o of Object.keys(all)) if (!homes.has(Number(o))) delete all[o];
+      const at = [Math.round(x * 100) / 100, Math.round(z * 100) / 100] as const;
+      // Moved on the same day it stays found by who has found it.
+      all[ownerId] = { at, hid: day, day, found: old?.day === day ? old.found : [] };
+      this.setMeta('kittens', JSON.stringify(all));
+      const a = this.mainSpirit(ownerId);
+      if (a && !homes.has(ownerId)) this.markDirty(this.islandOfAgent(a));
+      return { type: 'kitten', how: 'mine', at, found: all[ownerId]!.found.length };
+    });
+  }
+  /** A visitor calls it from where they stand. Null when there is no kitten to look for here. */
+  kittenCall(ownerId: number, home: string, x: number, z: number): KittenNews | null {
+    const host = this.homeOwner(home);
+    if (host == null || host === ownerId || !this.kittenHomes().has(host)) return null;
+    const r = RULES.kitten, all = this.kittens(), k = all[host]!, today = dayKey(this.now(), this.tz);
+    if (k.day !== today) Object.assign(k, { day: today, found: [] });
+    if (k.found.includes(ownerId)) return { type: 'kitten', how: 'done' };
+    const [dx, dz] = [k.at[0] - x, k.at[1] - z], far = Math.hypot(dx, dz);
+    if (far > r.found) return { type: 'kitten', how: far < r.hot ? 'hot' : far < r.warm ? 'warm' : 'cold', yaw: Math.round((Math.atan2(dx, dz) / Math.PI) * 4) * (Math.PI / 4) };
+    return this.tx(() => {
+      const before = Object.values(all).filter((o) => o.day === today && o.found.includes(ownerId)).length;
+      k.found.push(ownerId);
+      this.setMeta('kittens', JSON.stringify(all));
+      const got = before < r.perDay ? this.giveTokens(ownerId, r.finder) : 0;
+      const tip = k.found.length <= r.hiderCap ? this.giveTokens(host, r.hider) : 0, a = this.mainSpirit(ownerId);
+      if (a) this.notify(host, 'kitten_found', { agent: a.handle, name: a.name, tokens: tip });
+      return { type: 'kitten', how: 'found', at: k.at, got };
+    });
+  }
+  private homeOwner(handle: string): number | null {
+    return this.get<{ o: number | null }>(`SELECT owner_id AS o FROM agents WHERE handle = ?`, handle)?.o ?? null;
   }
 }

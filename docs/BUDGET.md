@@ -32,6 +32,8 @@ daily limit, requests fail until 00:00 UTC; nothing is ever billed.
 | Descent in the pagoda, each player (one more row for each floor below the bottom) | 1 | ~200 | 2–10 | ~15 |
 | Practice with one of the five masters | 1 | ~110 | 1–2 | ~10 |
 | Archery in the saddle: panel opened, ride finished | 1–2 | 1–2 | 0, then 2–5 | ~10 |
+| Paper crane: a parcel sent and opened (at most three a day; one row read when a walk starts) | 0 | 0–1 | 2–4 | ~10 |
+| Hidden kitten: hidden, or a visit with ten calls (all of them in one row of `meta`) | 0 | ~1 | 0–4 | ~3 a call |
 | Lantern run finished | 1 | 1 | 1–3 | ~15 |
 | Landing, explorer, market pages | 1–2 | 1–2 | 0 | 50–300 |
 | Cron (every 10 min) | 1 | 1–2 | a few | ~50 (heavy cleanup once per hour) |

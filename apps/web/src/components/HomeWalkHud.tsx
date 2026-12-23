@@ -10,6 +10,7 @@ import { enterHome, leaveHome } from '../three/indoors';
 import { plotToWorld } from '../three/layout';
 import { myGame, useGame } from '../three/playground';
 import { useReducedMotion } from '../three/useReducedMotion';
+import { callKitten, forgetKitten, hideKitten, useKitten } from '../three/kitten';
 import type { Body, Steering } from '../three/walkGround';
 import { walkers } from '../three/walkers';
 
@@ -125,6 +126,10 @@ export default function HomeWalkHud({ home, me, world, steering, mine, covered, 
   });
   leave.current = goOut;
   useEffect(() => () => void (leave.current = null), [leave]);
+  useEffect(() => forgetKitten, []);
+  const cat = useKitten()?.news;
+  /** Something to call here. */
+  const seek = !mine && !!cat && cat.how !== 'mine' && cat.how !== 'done' && cat.how !== 'found';
 
   // A duel or a game is played on the island.
   useFights();
@@ -134,13 +139,13 @@ export default function HomeWalkHud({ home, me, world, steering, mine, covered, 
     if (wanted) latest.current.onLeave();
   }, [wanted]);
 
-  const keys = useRef({ near, covered, goOut });
-  keys.current = { near, covered, goOut };
+  const keys = useRef({ near, covered, goOut, seek });
+  keys.current = { near, covered, goOut, seek };
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const k = keys.current;
-      if (e.code !== 'KeyE' || e.repeat || !k.near || k.covered || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest?.('input,select,textarea')) return;
-      k.goOut();
+      if (e.code !== 'KeyE' || e.repeat || !(k.near || k.seek) || k.covered || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest?.('input,select,textarea')) return;
+      k.near ? k.goOut() : callKitten();
     };
     window.addEventListener('keydown', down);
     return () => window.removeEventListener('keydown', down);
@@ -159,7 +164,18 @@ export default function HomeWalkHud({ home, me, world, steering, mine, covered, 
       {!covered && !dark && (
         <div className="home-signs">
           {near && <button className="walk-door walk-gold" onClick={goOut}>{w.goOut}<kbd>E</kbd></button>}
-          {mine && <button className="home-tidy" onClick={onArrange}>🪑 {w.tidy}</button>}
+          {mine && (
+            <div className="home-tidy">
+              <button onClick={onArrange}>🪑 {w.tidy}</button>
+              <button onClick={hideKitten}>🐱 {cat?.how === 'mine' && cat.at ? t.kitten.move : t.kitten.hide}</button>
+            </div>
+          )}
+          {cat && (cat.how !== 'mine' || cat.at) && (
+            <p className="home-cat" data-how={cat.how} role="status" key={cat.how === 'found' || cat.how === 'mine' ? cat.how : undefined}>
+              {cat.how === 'mine' ? t.kitten.mine(cat.found) : cat.how === 'found' ? <><b>{t.kitten.found}</b> {cat.got ? t.isle.got(cat.got) : t.isle.capped}</> : t.kitten[cat.how]}
+            </p>
+          )}
+          {seek && !near && <button className="walk-door walk-gold" onClick={callKitten}>🐱 {t.kitten.call}<kbd>E</kbd></button>}
         </div>
       )}
     </>
