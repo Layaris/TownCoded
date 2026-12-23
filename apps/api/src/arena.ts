@@ -63,7 +63,7 @@ export class Arena {
   private live = new Map<number, Live>();
   /** Pairs that must wait, and players of the island who want to be left alone, until when. */
   private hush = new Map<string, number>();
-  private last = 0;
+  private last = Math.floor(Math.random() * 1e6);
   private seen = '';
 
   constructor(private readonly doors: ArenaDoors) {}

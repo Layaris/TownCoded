@@ -46,7 +46,7 @@ const books = () =>
   runInDurableObject(env.WORLD.get(env.WORLD.idFromName('world')), async (_o, state) => {
     const sql = state.storage.sql, all: Record<string, unknown> = {};
     for (const { name } of sql.exec<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite%'`).toArray())
-      all[name] = JSON.stringify(sql.exec(name === 'meta' ? `SELECT * FROM meta WHERE key NOT IN ('reads') ORDER BY key` : `SELECT * FROM "${name}"`).toArray());
+      all[name] = JSON.stringify(sql.exec(name === 'meta' ? `SELECT * FROM meta WHERE key NOT IN ('reads', 'vapid_pub', 'vapid_priv') ORDER BY key` : `SELECT * FROM "${name}"`).toArray());
     return all;
   });
 /** One strikes until the other is down; only positions and presses, like the pages. */

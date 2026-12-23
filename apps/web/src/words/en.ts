@@ -497,6 +497,22 @@ export const en = {
     trophy: 'You won the Bell of the clouds: it is in your storage, ready for your garden.', later: (n: number) => `${n} more ${n === 1 ? 'token' : 'tokens'} when you climb again tomorrow: today’s limit is reached.`,
     retry: 'Climb again', stay: 'Stay up here', newWeek: 'A new week has started: the course has changed.', error: 'The climb could not be saved. Try again.',
   },
+  /** Duels for who has no spirit (page /duel). */
+  arena: {
+    cta: 'Duel without signing up', title: 'Free duel', invited: 'You have been challenged to a duel!',
+    intro: 'Make a character for the moment and fight a friend, whoever is here now, or a player of the islands. You need no account and no AI.',
+    fun: 'Only for fun: no Ki, no bets, no experience. Nothing of these duels is kept.',
+    name: 'Your name', nameHint: 'Letters and numbers, 2 to 24. The others will see it.', badName: 'This name cannot be used, try another one.',
+    enter: 'Into the arena', chance: 'By chance', outfit: 'Clothes', head: 'On the head', aura: 'Aura (it decides your special move)', nothing: 'Nothing',
+    haveOne: (name: string) => `You already have a spirit: you can fight here with ${name} too.`, enterAs: (name: string) => `Go in with ${name}`,
+    friend: 'Fight a friend', friendHow: 'Send this link: whoever opens it makes a character and challenges you.', invite: 'Invite a friend', copied: 'Link copied', shareText: 'I challenge you to a duel on TownCoded! Open it and play at once, without signing up.',
+    here: 'Here now', isle: 'Players on the islands', guest: 'guest', busy: 'Busy', alone: 'Nobody here yet: send the link to a friend.',
+    coming: (name: string) => `${name} said yes and is on the way…`, calls: (name: string) => `${name}, a guest, challenges you!`,
+    callHelp: 'You go to the free duels with your spirit. Only for fun: no Ki, no experience, no ranking.',
+    lost: 'The line dropped, trying again…', shut: 'The arena is full or resting now. Try again in a while.', elsewhere: 'You opened the arena in another tab.', retry: 'Try again',
+    no3d: 'Duels need 3D graphics, which this browser does not offer.',
+    no: { name: 'This name cannot be used.', full: 'Too many duels right now: try again in a moment.', rest: 'The arena rests until tomorrow.', busy: 'They are already playing.', gone: 'That challenge is over, or they have left.', wait: 'They prefer not to be asked for a while.', signin: 'Sign in again to come with your spirit.', self: 'You cannot challenge yourself.', slow: 'Wait a minute before challenging again.' } as Record<string, string>,
+  },
   trial: {
     start: 'Try it now', mine: 'Get your own', exit: 'Home', island: 'Trial island', you: 'You', look: 'Change look', next: 'Next', race: 'Start the run', lap: 'Well done! On the real islands your time goes on the board of the day.',
     of: (n: number, all: number) => `${n} of ${all}`,

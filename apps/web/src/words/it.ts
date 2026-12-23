@@ -499,6 +499,22 @@ export const it: Dict = {
     trophy: 'Hai vinto la Campana delle nuvole: è nel tuo magazzino, pronta per il giardino.', later: (n) => `Altri ${n} ${n === 1 ? 'gettone' : 'gettoni'} se risali domani: oggi hai raggiunto il limite.`,
     retry: 'Risali', stay: 'Resta quassù', newWeek: 'È iniziata una nuova settimana: il percorso è cambiato.', error: 'Non è stato possibile salvare la scalata. Riprova.',
   },
+  /** Duelli per chi non ha uno spirito (pagina /duel). */
+  arena: {
+    cta: 'Duella senza iscriverti', title: 'Duello libero', invited: 'Ti hanno sfidato a duello!',
+    intro: 'Crea un personaggio momentaneo e combatti contro un amico, chi è qui adesso o un giocatore delle isole. Non servono account né AI.',
+    fun: 'Solo per divertimento: niente Ki, niente scommesse, niente esperienza. Di questi duelli non resta salvato nulla.',
+    name: 'Il tuo nome', nameHint: 'Lettere e numeri, da 2 a 24. Lo vedono anche gli altri.', badName: 'Questo nome non si può usare, provane un altro.',
+    enter: 'Entra nell’arena', chance: 'A caso', outfit: 'Vestito', head: 'In testa', aura: 'Aura (decide la tua supermossa)', nothing: 'Niente',
+    haveOne: (name: string) => `Hai già uno spirito: puoi combattere qui anche con ${name}.`, enterAs: (name: string) => `Entra con ${name}`,
+    friend: 'Sfida un amico', friendHow: 'Manda questo link: chi lo apre crea un personaggio e ti sfida.', invite: 'Invita un amico', copied: 'Link copiato', shareText: 'Ti sfido a duello su TownCoded! Apri e giochi subito, senza iscriverti.',
+    here: 'Qui adesso', isle: 'Giocatori sulle isole', guest: 'ospite', busy: 'Occupato', alone: 'Qui non c’è ancora nessuno: manda il link a un amico.',
+    coming: (name: string) => `${name} ha detto sì e sta arrivando…`, calls: (name: string) => `${name}, un ospite, ti sfida a duello!`,
+    callHelp: 'Vai ai duelli liberi con il tuo spirito. Solo per divertimento: niente Ki, niente esperienza, niente classifica.',
+    lost: 'La linea è caduta, riprovo…', shut: 'L’arena adesso è piena o riposa. Riprova tra un po’.', elsewhere: 'Hai aperto l’arena in un’altra scheda.', retry: 'Riprova',
+    no3d: 'I duelli hanno bisogno della grafica 3D, che questo browser non offre.',
+    no: { name: 'Questo nome non si può usare.', full: 'Ci sono troppi duelli adesso: riprova tra poco.', rest: 'L’arena riposa fino a domani.', busy: 'Sta già giocando.', gone: 'Quella sfida è finita, o è andato via.', wait: 'Per un po’ preferisce non essere sfidato.', signin: 'Accedi di nuovo per entrare con il tuo spirito.', self: 'Non puoi sfidare te stesso.', slow: 'Aspetta un minuto prima di sfidare ancora.' } as Record<string, string>,
+  },
   trial: {
     start: 'Prova subito', mine: 'Crea il tuo', exit: 'Home', island: 'Isola di prova', you: 'Tu', look: 'Cambia look', next: 'Avanti', race: 'Parti con la corsa', lap: 'Bravo! Sulle isole vere il tuo tempo va nella classifica del giorno.',
     of: (n: number, all: number) => `${n} di ${all}`,

@@ -1,0 +1,25 @@
+.duel-make { max-width:980px; }
+.duel-make .page-head p { max-width:62ch; }
+.duel-mine { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:18px; }
+.duel-make .avatar-stage { position:sticky; top:16px; }
+@media (max-width:860px) { .duel-make .avatar-stage { position:static; height:260px; } }
+.duel-card {
+  position:absolute; left:16px; top:calc(max(12px,env(safe-area-inset-top)) + 62px); width:min(320px,calc(100vw - 32px)); padding:12px 14px; color:#fff6d8;
+  background:var(--plate); border:1px solid var(--night-rim); border-radius:18px; box-shadow:var(--plate-edge),0 8px 24px #121b3050;
+}
+.walk-hud .duel-card .duel-fold { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:32px; padding:0; color:inherit; background:none; border:0; box-shadow:none; font-size:17px; text-align:left; }
+.duel-fold svg { width:16px; height:16px; }
+.duel-body { max-height:min(56dvh,460px); margin-top:4px; overflow:auto; overscroll-behavior:contain; }
+.duel-card h3 { margin:12px 0 2px; font-size:14px; color:#ffdb93; }
+.duel-card p { margin:4px 0; font-size:14px; line-height:1.4; }
+.duel-link { display:block; margin:6px 0; padding:8px 10px; overflow-wrap:anywhere; color:#fff6d8; background:#0003; border-radius:10px; font-size:13px; user-select:all; }
+.duel-card .fight-here { margin:0; padding:0; list-style:none; }
+.duel-card .fight-here li { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 0; }
+.duel-card .fight-here span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.walk-hud .duel-own { display:inline-grid; place-items:center; min-height:44px; padding:0 14px; color:#fff6d8; background:var(--plate); border:1px solid var(--night-rim); border-radius:14px; font-weight:700; text-decoration:none; }
+/* The result of a duel, with its rematch, comes first. */
+.walk-hud:has(.fight-card) .duel-card { display:none; }
+/* A race alone is not what one comes here for: the buttons of the walk stay few. */
+.duel-page .walk-hud header > span:first-child { visibility:hidden; }
+@media (max-width:700px) { .duel-body { max-height:36dvh; } .duel-page .duel-own { display:none; } }
+@media (max-height:520px) { .duel-card { width:min(300px,40vw); } .duel-body { max-height:52dvh; } }

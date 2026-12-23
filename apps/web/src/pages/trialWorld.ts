@@ -1,4 +1,4 @@
-import type { AgentView, Look, PlotView, SeasonTheme, WorldSnapshot } from '@towncoded/shared';
+import { ARENA_PLACE, type AgentView, type ArenaBody, type Look, type PlotView, type SeasonTheme, type WorldSnapshot } from '@towncoded/shared';
 
 /**
  * The island to try before signing up. Made here, in the page: no request reaches the server and nothing is saved, so
@@ -64,6 +64,18 @@ export function trialWorld(choice: number, name: string, season: SeasonTheme): W
     weather: { kind: 'clear', temperatureC: 18, windSpeed: 4, isDay: true, fetchedAt: 0 },
     stats: { agents: agents.length, claimed: agents.length, founders: { claimed: 0, seats: 0 }, supply: 0, burned: 0, blocks: 0 },
     tax: { nextAt: 0, rate: 0, min: 0 }, festival: null,
+  };
+}
+
+/** The same island for the duels of the guests: who fights in place of the visitor, with a plot that is nobody's. */
+export function arenaWorld(me: ArenaBody, rival: ArenaBody | null, season: SeasonTheme): WorldSnapshot {
+  const world = trialWorld(0, '', season);
+  const body = (b: ArenaBody, plot: number) => spirit(b.handle, b.name, b.look, { ...b.worn, status: 'working', plot });
+  return {
+    ...world,
+    island: { ...world.island, id: ARENA_PLACE.island, rings: ARENA_PLACE.rings },
+    plots: world.plots.map((p) => (p.ownerTag === ME ? { ...p, ownerTag: me.handle } : p)),
+    agents: [body(me, 0), ...(rival && rival.handle !== me.handle ? [body(rival, 0)] : []), ...world.agents.filter((a) => a.handle !== ME)],
   };
 }
 
