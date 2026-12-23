@@ -20,7 +20,8 @@ const leafy = new Set(['sakura_tree', 'bonsai', 'ltd_plum_tree', 'ltd_sakura_gat
 const polished = new Set(['golden_maneki', 'maneki_neko', 'daruma', 'golden_lantern', 'taiko_drum', 'sky_bell', 'spirit_fox_statue', 'path_matsuri_mikoshi', 'isle_cup', 'arcade_cabinet',
   'aura_crimson', 'aura_azure', 'aura_sovereign', 'aura_abyss', 'aura_golden', 'aura_thunder', 'trail_sparkles', 'hachimaki', 'geta_thunder', 'spirit_orb', 'bokken', 'fan', 'lantern', 'umbrella_paper', 'halo',
   'isle_kabuto', 'isle_daruma', 'isle_frog', 'isle_lantern', 'kitsune_mask', 'festival_mask', 'path_matsuri_mask', 'path_momiji_mushroom', 'oni_horns', 'cat_ears', 'charm_crane', 'charm_tengu', 'fan_tengu',
-  'kimono', 'kitsune_robe', 'starlight_robe', 'haori', 'happi', 'hakama', 'yukata']);
+  'kimono', 'kitsune_robe', 'starlight_robe', 'haori', 'happi', 'hakama', 'yukata',
+  'neko', 'kitsune', 'shiba', 'tanuki', 'red_panda', 'moon_rabbit', 'baby_dragon', 'ltd_snow_fox', 'ltd_lucky_crane', 'ltd_silver_tanuki', 'ltd_sakura_rabbit', 'ltd_uguisu']);
 const isPolished = (id: string) => polished.has(id) || id.startsWith('shiny_') || id.startsWith('mythic_');
 
 /** Drawn again more than once. */
