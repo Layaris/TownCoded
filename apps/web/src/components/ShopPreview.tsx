@@ -85,6 +85,7 @@ export function ShopPreview({ item, agent, close, list = [], onPick }: { item: s
             <Avatar
               look={agent.look}
               level={agent.level}
+              dye={agent.dye}
               outfit={compare ? agent.outfit : def.slot === 'outfit' ? item : agent.outfit}
               accessory={compare ? agent.accessory : def.slot === 'accessory' ? item : agent.accessory}
               head={compare ? agent.head : def.slot === 'head' ? item : agent.head}

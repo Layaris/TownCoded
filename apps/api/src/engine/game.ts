@@ -8601,6 +8601,7 @@ export class EngineGame extends EngineRings {
       look: parseLookSafe(a.look),
       stitch,
       outfit: a.outfit,
+      dye: a.dye ?? undefined,
       head: a.head,
       accessory: a.accessory,
       aura: a.aura ?? null,

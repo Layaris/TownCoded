@@ -13,7 +13,7 @@ import {
   type TipId,
   type TourStep,
 } from '@towncoded/shared';
-import { EnginePastimes } from './pastimes.js';
+import { EngineDyes } from './dyes.js';
 import { GameError, fail, safeJson, tradeOf, type AgentRow } from './types.js';
 import { dayKey } from './util.js';
 
@@ -30,7 +30,7 @@ type Tip = NonNullable<GuideView['tip']>;
 const DAY = 86_400_000;
 
 /** Tips shown one at a time, and the island tour with the fox. Both are for the human only. */
-export abstract class EngineGuide extends EnginePastimes {
+export abstract class EngineGuide extends EngineDyes {
   private guideState(ownerId: number): GuideState {
     return safeJson<GuideState>(this.get<{ g: string }>(`SELECT guide AS g FROM owners WHERE id = ?`, ownerId)?.g, {});
   }
@@ -257,6 +257,8 @@ export abstract class EngineGuide extends EnginePastimes {
         return this.mountTip(a, 'mount') ? {} : null;
       case 'saddle':
         return this.mountTip(a, 'saddle') ? {} : null;
+      case 'dyes':
+        return this.dyeTip(a) ? {} : null;
       case 'clan':
         return a.clan_id == null && this.get(`SELECT 1 FROM clans LIMIT 1`) ? {} : null;
       case 'wishlist':

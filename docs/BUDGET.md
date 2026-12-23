@@ -34,6 +34,7 @@ daily limit, requests fail until 00:00 UTC; nothing is ever billed.
 | Archery in the saddle: panel opened, ride finished | 1–2 | 1–2 | 0, then 2–5 | ~10 |
 | Paper crane: a parcel sent and opened (at most three a day; one row read when a walk starts) | 0 | 0–1 | 2–4 | ~10 |
 | Hidden kitten: hidden, or a visit with ten calls (all of them in one row of `meta`) | 0 | ~1 | 0–4 | ~3 a call |
+| Dye works: opened, a colour made, worn | 1 each | 1 each | 0, 2, 1 | ~6 |
 | Lantern run finished | 1 | 1 | 1–3 | ~15 |
 | Landing, explorer, market pages | 1–2 | 1–2 | 0 | 50–300 |
 | Cron (every 10 min) | 1 | 1–2 | a few | ~50 (heavy cleanup once per hour) |

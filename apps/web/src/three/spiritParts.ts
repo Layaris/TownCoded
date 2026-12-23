@@ -186,10 +186,12 @@ function dyed(cloth: readonly THREE.BufferGeometry[], id: string) {
   let main = 0;
   for (let k = 1; k < 13; k++) if (sum[k]! > sum[main]!) main = k;
   const near = (k: number) => k === main || (main < 12 && k < 12 && Math.min((k - main + 12) % 12, (main - k + 12) % 12) === 1);
+  // White and light colours show every shade: softer folds, or they look grey.
+  const depth = 1 - 0.55 * (to.r * 0.3 + to.g * 0.59 + to.b * 0.11);
   const mean = light[main]! / sum[main]!;
   each((c, i, k) => {
     if (!near(k)) return;
-    const f = Math.min(1.7, Math.max(0.5, shine(c, i) / mean));
+    const f = Math.min(1.7, Math.max(0.5, shine(c, i) / mean)) ** depth;
     c.setXYZ(i, Math.min(1, to.r * f), Math.min(1, to.g * f), Math.min(1, to.b * f));
   });
 }

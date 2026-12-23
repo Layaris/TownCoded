@@ -8,10 +8,10 @@ import { GameIcon, type GameIconName } from './GameIcon';
 import './guide.css';
 
 /** Where a tip, the surprise of the day or a shortcut leads: a part of the "To do" window, a panel of My spirits, or the island. */
-export type Place = 'fish' | 'garden' | 'omikuji' | 'order' | 'wishlist' | 'coast' | 'path' | 'shop' | 'plot' | 'forge' | 'stable' | 'greet' | 'tour' | 'walk' | 'clans' | 'ring';
+export type Place = 'fish' | 'garden' | 'omikuji' | 'order' | 'wishlist' | 'coast' | 'path' | 'shop' | 'plot' | 'forge' | 'stable' | 'dyes' | 'greet' | 'tour' | 'walk' | 'clans' | 'ring';
 const TIP_PLACE: Record<string, Place> = {
   home: 'shop', tour: 'tour', path: 'path', storage: 'plot', forge: 'forge', place: 'plot', omikuji: 'omikuji', greet: 'greet', garden: 'garden', fish: 'fish',
-  pet: 'plot', order: 'order', capsule: 'plot', slide: 'walk', fight: 'walk', master: 'walk', isle: 'walk', sky: 'walk', archery: 'walk', kitten: 'walk', abyss: 'walk', gestures: 'walk', shore: 'walk', along: 'walk', mount: 'shop', saddle: 'stable', clan: 'clans', wishlist: 'wishlist', ring: 'ring',
+  pet: 'plot', order: 'order', capsule: 'plot', slide: 'walk', fight: 'walk', master: 'walk', isle: 'walk', sky: 'walk', archery: 'walk', kitten: 'walk', abyss: 'walk', gestures: 'walk', shore: 'walk', along: 'walk', mount: 'shop', saddle: 'stable', dyes: 'dyes', clan: 'clans', wishlist: 'wishlist', ring: 'ring',
 };
 const SURPRISE_PLACE: Record<Surprise, Place> = {
   omikuji: 'omikuji', expedition: 'plot', order: 'order', capsule: 'plot', social: 'greet', cook: 'coast', pets: 'plot',
@@ -26,7 +26,7 @@ export const PLAY_PART: Partial<Record<Place, string>> = {
 /** The address of a place seen from any page. */
 export function placeHref(place: Place, island: number | null = null): string {
   if (place === 'clans') return '/clans';
-  if (place === 'shop' || place === 'plot' || place === 'forge' || place === 'stable') return `/me#${place}`;
+  if (place === 'shop' || place === 'plot' || place === 'forge' || place === 'stable' || place === 'dyes') return `/me#${place}`;
   return `/world/${island ?? 1}#${place}`;
 }
 

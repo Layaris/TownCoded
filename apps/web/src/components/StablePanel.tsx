@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ITEM_BY_ID, MOUNT_KINDS, RULES, TACK, nextStageHours, type MountKind, type MountView, type StableView, type Tack } from '@towncoded/shared';
+import { ITEM_BY_ID, MOUNT_KINDS, RULES, TACK, nextStageHours, saddleOf, type MountKind, type MountView, type StableView, type Tack } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
 import { play } from '../sfx';
@@ -111,7 +111,7 @@ function TackList({ data, busy, act }: { data: StableView; busy: boolean; act: A
   const { t, lang } = useLang();
   const s = t.stable;
   const used = data.mounts.find((m) => m.used && !m.egg);
-  const on = (k: Tack) => !!used && (k.what === 'saddle' ? used.saddle === k.id : used[k.what]);
+  const on = (k: Tack) => !!used && (k.what === 'saddle' ? saddleOf(used.saddle)?.saddle === k.id : used[k.what]);
   return (
     <ul className="stable-tack">
       {TACK.map((k) => {
