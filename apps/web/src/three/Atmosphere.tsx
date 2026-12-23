@@ -1,5 +1,5 @@
 import { Ceremony } from './Celebrations';
-import { useMemo, useRef, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Html, Stars } from '@react-three/drei';
 import * as THREE from 'three';
@@ -61,6 +61,8 @@ export function Atmosphere({ hour, weather, season, follow = false, moonless = f
   const flash = useRef(0);
   const lightning = useRef(0);
   const ready = useRef(false);
+  // The other skies of the game share the bolt: none is left hanging there when the island closes.
+  useEffect(() => () => { skyBolt.z = 0; }, []);
   const n = nightAmount(hour);
   const kind = weather?.kind;
   const light = useMemo(() => {
