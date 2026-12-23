@@ -88,7 +88,9 @@ it('no action costs more because the town is big and old', { timeout: 60_000 }, 
     cost('view', () => w.engine.snapshot(1));
     cost('waking', () => (wake(), w.engine.snapshot(1)));
     // Every ten minutes, 144 times a day; once an hour with the cleanup. By luck an island gets an event: five rows, so a few more are allowed.
-    cost('clock', () => w.engine.tick(), 350, 20);
+    // By day, when the familiars go out, it also looks at every linked AI once (about 150 rows here): without room for them this test
+    // passed at night and failed in the morning, and with it no release could go out.
+    cost('clock', () => w.engine.tick(), 480, 20);
     sql.exec(`UPDATE meta SET value = '0' WHERE key = 'last_cleanup'`);
     cost('hourly', () => w.engine.tick(), 900, 20);
 
