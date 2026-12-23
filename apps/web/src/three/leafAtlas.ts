@@ -253,10 +253,13 @@ export function wearLeaves(shader: THREE.WebGLProgramParametersWithUniforms, clo
       // Only leaves have two faces.
       if (!gl_FrontFacing && leafHere < .5) discard;
       diffuseColor.a *= mix(1., smoothstep(.10, .34, abs(dot(square, normalize(vViewPosition)))), leafHere);
-      // Leaves right in front of the eyes go thin and vanish: further away only in the middle of the view.
-      if (leafAside > 0. && leafHere > .5) {
-        float off = length(vViewPosition.xy) / max(vViewPosition.z, .01), aside = mix(min(leafAside, 2.4), leafAside, 1. - smoothstep(.24, .52, off));
-        diffuseColor.a *= smoothstep(aside * .72, aside, length(vViewPosition));
+      // Leaves right in front of the eyes go thin and vanish: further away only in the middle of the view. Boughs too, when very near.
+      if (leafAside > 0.) {
+        float off = length(vViewPosition.xy) / max(vViewPosition.z, .01), middle = 1. - smoothstep(.24, .52, off), away = length(vViewPosition);
+        float aside = mix(min(leafAside, 2.4), leafAside, middle);
+        diffuseColor.a *= mix(1., smoothstep(aside * .72, aside, away), leafHere);
+        float bough = min(leafAside, 4.2) * (.6 + .4 * middle);
+        if (leafHere < .5 && smoothstep(bough * .7, bough, away) < fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))) discard;
       }
       spray.rb /= max(spray.g, .25);
       diffuseColor.rgb *= .34 + 1.02 * spray.r;
