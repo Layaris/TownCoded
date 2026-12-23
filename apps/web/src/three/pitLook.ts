@@ -28,13 +28,13 @@ export interface Mood {
   moon: number;
   walls: number;
 }
-const BOSS: Record<AbyssBoss, readonly [haze: string, lamp: string, wood: string, motes: string]> = {
-  kappa: ['#0f4a4c', '#6fe3c8', '#6d6f58', '#9ff5d8'],
-  nurikabe: ['#4a3a2c', '#ffc98a', '#8a765c', '#ffdfa8'],
-  bakeneko: ['#3a1c5e', '#ff9ad8', '#7a4a5e', '#c8a0ff'],
-  jorogumo: ['#47142c', '#ff7d86', '#6e4048', '#ffd0d8'],
-  tengu: ['#2b3f6e', '#a8c8ff', '#7a5648', '#ffb46a'],
-  umibozu: ['#0c2b5a', '#7ab8ff', '#4f5f78', '#a8dcff'],
+const BOSS: Record<AbyssBoss, readonly [haze: string, lamp: string, wood: string, motes: string, rim: string]> = {
+  kappa: ['#0f4a4c', '#6fe3c8', '#6d6f58', '#9ff5d8', '#1d6256'],
+  nurikabe: ['#4a3a2c', '#ffc98a', '#8a765c', '#ffdfa8', '#5b4030'],
+  bakeneko: ['#3a1c5e', '#ff9ad8', '#7a4a5e', '#c8a0ff', '#4b2a86'],
+  jorogumo: ['#47142c', '#ff7d86', '#6e4048', '#ffd0d8', '#7c1234'],
+  tengu: ['#2b3f6e', '#a8c8ff', '#7a5648', '#ffb46a', '#94302a'],
+  umibozu: ['#0c2b5a', '#7ab8ff', '#4f5f78', '#a8dcff', '#1c4580'],
 };
 export function moodOf(kind: FloorPlan['kind'], boss: AbyssBoss): Mood {
   const base: Mood = { top: '#0e0a22', low: '#2a1438', haze: '#4b2350', fog: [24, 74], sky: '#9a94d8', earth: '#3a2a44', ambient: 0.85, key: '#ffe9d2', sun: 1.25, lamps: [['#ffa552', 17], ['#ffa552', 17], ['#ffa552', 17], ['#ffa552', 17]], wood: '#6e4a3a', rim: '#7e2526', motes: '#ffc878', moon: 0, walls: 0 };
@@ -45,8 +45,8 @@ export function moodOf(kind: FloorPlan['kind'], boss: AbyssBoss): Mood {
     case 'dark': return { ...base, top: '#030308', low: '#07060f', haze: '#0c0a1a', fog: [9, 34], sky: '#5a62a0', earth: '#18141f', ambient: 0.2, key: '#8090d0', sun: 0.16, lamps: [['#ff9a4a', 0], ['#ff9a4a', 0], ['#ff9a4a', 0], ['#ff9a4a', 0]], wood: '#7c5a48', rim: '#4a3a7a', motes: '#5f6cc0', moon: 0 };
     case 'parade': return { ...base, top: '#0a0822', low: '#2b2a6a', haze: '#5a4aa8', fog: [20, 80], sky: '#b4a8ff', earth: '#3a3060', ambient: 1, key: '#d8d0ff', sun: 1.4, lamps: [['#8f8bff', 34], ['#8f8bff', 34], ['#7adfff', 30], ['#7adfff', 30]], wood: '#80543f', rim: '#a5302c', motes: '#9fd8ff', moon: 2 };
     case 'boss': {
-      const [haze, lamp, wood, motes] = BOSS[boss];
-      return { ...base, top: '#08060f', low: haze, haze, fog: [22, 70], sky: '#c8c0e8', ambient: 0.95, sun: 1.9, key: '#ffeedd', lamps: [[lamp, 42], ['#ffb163', 26], [lamp, 42], ['#ffb163', 26]], wood, rim: '#8e2b2a', motes, walls: 3 };
+      const [haze, lamp, wood, motes, rim] = BOSS[boss];
+      return { ...base, top: '#08060f', low: haze, haze, fog: [22, 70], sky: '#c8c0e8', ambient: 0.95, sun: 1.9, key: '#ffeedd', lamps: [[lamp, 42], ['#ffb163', 26], [lamp, 42], ['#ffb163', 26]], wood, rim, motes, walls: 3 };
     }
   }
 }
@@ -150,6 +150,7 @@ export function boardsMaterial(state: THREE.DataTexture, { seal, wall, tone, oth
   const uniforms = { uState: { value: state }, uTime: { value: 0 }, uWet: { value: 0 }, uNoise: { value: noiseTexture() }, uRim: { value: 0.12 }, uSeal: { value: seal }, uWall: { value: new THREE.Vector2(...wall) }, uTone: { value: new THREE.Color(tone) }, uOther: { value: new THREE.Color(other) },
     uPosts: { value: Array.from({ length: 6 }, (_, i) => new THREE.Vector3(posts[i]?.x ?? 1e3, posts[i]?.z ?? 1e3, posts[i]?.r ?? 0.1)) } };
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 });
+  m.defines = { ...m.defines, POSTS: Math.min(6, posts.length) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -232,7 +233,7 @@ export function boardsMaterial(state: THREE.DataTexture, { seal, wall, tone, oth
         diffuseColor.rgb *= 1. - .5 * seam;
       } else diffuseColor.rgb *= .9 + .22 * texture2D(uNoise, vFloor * .4 + vDeep).g;
       // The foot of a pillar keeps the light away from the boards around it.
-      for (int i = 0; i < 6; i++) { float d = length(vFloor - uPosts[i].xy) - uPosts[i].z; diffuseColor.rgb *= 1. - .62 * exp(-max(0., d) * 3.4) * step(-.02, vDeep); }
+      for (int i = 0; i < POSTS; i++) { float d = length(vFloor - uPosts[i].xy) - uPosts[i].z; diffuseColor.rgb *= 1. - .62 * exp(-max(0., d) * 3.4) * step(-.02, vDeep); }
       float puddle = uWet * smoothstep(.38, .62, texture2D(uNoise, vFloor * .055).r);
       diffuseColor.rgb *= 1. - .35 * puddle;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -304,10 +305,10 @@ export function nightMaterial(mood: Mood) {
 export function wallMaterial(mood: Mood, tone: string, other: string, scene = 0) {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, transparent: true, depthWrite: false,
-    uniforms: { uTone: { value: new THREE.Color(tone) }, uOther: { value: new THREE.Color(other) }, uHaze: { value: new THREE.Color(mood.haze) }, uNoise: { value: noiseTexture() }, uTime: { value: 0 }, uAngry: { value: 0 }, uScene: { value: scene } },
+    uniforms: { uTone: { value: new THREE.Color(tone) }, uOther: { value: new THREE.Color(other) }, uHaze: { value: new THREE.Color(mood.haze) }, uNoise: { value: noiseTexture() }, uTime: { value: 0 }, uAngry: { value: 0 }, uScene: { value: scene }, uLac: { value: scene ? new THREE.Color(mood.rim).multiplyScalar(0.7) : new THREE.Color(0.2, 0.08, 0.07) } },
     vertexShader: 'varying vec2 vAt; varying vec3 vSpot; void main() { vAt = uv; vSpot = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: /* glsl */ `
-      uniform vec3 uTone, uOther, uHaze; uniform sampler2D uNoise; uniform float uTime, uAngry, uScene; varying vec2 vAt; varying vec3 vSpot;
+      uniform vec3 uTone, uOther, uHaze, uLac; uniform sampler2D uNoise; uniform float uTime, uAngry, uScene; varying vec2 vAt; varying vec3 vSpot;
       float bar(float x, float w) { float f = fwidth(x); return 1. - smoothstep(w, w + f * 1.5, min(fract(x), 1. - fract(x))); }
       void main() {
         // Eight walls, each of four panels; feet of wood below, a painted band above.
@@ -357,7 +358,7 @@ export function wallMaterial(mood: Mood, tone: string, other: string, scene = 0)
         float grid = max(bar(x * 12., .035), bar(y * 1.35 + .1, .035)), frame = max(bar(x * 4., .028), max(smoothstep(.99, .992, x), smoothstep(.01, .008, x)));
         vec3 c = mix(paper, vec3(.16, .07, .06), max(grid * .85, frame));
         float skirt = 1. - smoothstep(-.1, .0, y - .4), band = smoothstep(5.05, 5.1, y);
-        c = mix(c, vec3(.20, .08, .07) * (.8 + .4 * texture2D(uNoise, vec2(vAt.x * 60., y * .2)).g), max(skirt, band));
+        c = mix(c, uLac * (.8 + .4 * texture2D(uNoise, vec2(vAt.x * 60., y * .2)).g), max(skirt, band));
         // Waves in gold on the lacquer of the foot and of the band.
         vec2 sea = vec2(vAt.x * 240., (y + .9) * 3.6); float wave = floor(sea.y); sea.x += mod(wave, 2.) * .5;
         float arc = length(vec2(fract(sea.x) - .5, fract(sea.y) * .55)), rings = abs(fract(arc * 6.) - .5), soft = fwidth(arc * 6.);
@@ -468,7 +469,7 @@ export function propMaterial(): THREE.MeshStandardMaterial {
       vHigh = (modelMatrix * stands).y; vFar = -mvPosition.z;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uHero; varying float vHigh, vFar;').replace('#include <color_fragment>', `#include <color_fragment>
       vec2 off = (gl_FragCoord.xy - uHero.xy) / uHero.w;
-      float hides = smoothstep(.30, .17, length(off * vec2(1., .8))) * smoothstep(.4, 1.6, uHero.z - vFar) + smoothstep(4.2, 2.6, vFar) + smoothstep(1.4, 3.2, uHero.z - vFar) * smoothstep(2.3, 3., vHigh);
+      float hides = smoothstep(.30, .17, length(off * vec2(1., .8))) * smoothstep(.4, 1.6, uHero.z - vFar) + smoothstep(5.4, 3.2, vFar) + smoothstep(1.4, 3.2, uHero.z - vFar) * smoothstep(2.3, 3., vHigh);
       if (hides > .02 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) < hides * .96) discard;
       diffuseColor.rgb *= smoothstep(-13., -.6, vHigh) * .9 + .1;`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= smoothstep(-13., -.6, vHigh);');
