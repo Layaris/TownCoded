@@ -128,7 +128,7 @@ export function FittedModel({ scene, animations, model, reference, castShadow, r
       const grain = child.geometry.hasAttribute('grain');
       if (layer === 'window') { child.material = makePaint({ grain, side, dusk }); windows = true; }
       else if (layer === 'blossom') child.material = makePaint({ side, shine: bloom, leafy: child.geometry.hasAttribute('uv') });
-      else if (layer === 'roof') child.material = land ? ringLawnMaterial(model.endsWith(':autumn') ? 'momiji' : 'sakura', side) : makePaint({ grain, side, snow: dusted || tent ? 'thin' : true, leafy: child.geometry.hasAttribute('uv') });
+      else if (layer === 'roof') child.material = land ? ringLawnMaterial(model.endsWith(':autumn') ? 'momiji' : 'sakura', side) : makePaint({ grain, side, snow: dusted || tent ? 'thin' : islet ? 'frost' : true, leafy: child.geometry.hasAttribute('uv') });
       else if (layer === 'accent') child.material = makePaint({ grain, side, accent: new THREE.Color(palette!.color), snow: tent ? 'thin' : undefined });
       else if (layer) return;
       else if (flames.has(name)) {

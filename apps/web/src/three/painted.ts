@@ -161,8 +161,8 @@ export interface PaintLook {
   dusk?: { value: number };
   /** Owner's color over most of the paint. */
   accent?: THREE.Color;
-  /** `thin`: only its colour, for models whose edges would open if the snow had a thickness; `foot`: the same, only near the ground. */
-  snow?: boolean | 'thin' | 'foot';
+  /** `thin`: only its colour, for models whose edges would open if the snow had a thickness; `foot`: the same, only near the ground; `frost`: hanging grass turns white too. */
+  snow?: boolean | 'thin' | 'foot' | 'frost';
   /** The geometry has `grain`: wood, straw, plaster... from the shared picture. */
   grain?: boolean;
   /** The geometry has `uv`: sprays of leaves cut out of the shared picture. */
