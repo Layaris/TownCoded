@@ -170,6 +170,14 @@ def fringe(h, locks, root=82, lift=.055, puff=.092, **k):
         h.lock([at(phi, root, .040), at(phi * .75 + f * .25, 52, puff + up), at(phi * .35 + f * .65, 29, puff * .95 + up), e], w, **{'root': .55, 'full': .44, 'point': 1.35, 'high': .46, 'rows': 20, **k})
 
 
+def nape(h, low=-62, w=.062, n=9, spread=54, out=.030, **k):
+    """Short locks on the neck, longer in the middle: hair never ends there as if cut around a bowl."""
+    for i, q in enumerate(np.linspace(-1, 1, n)):
+        phi, e = 180 + q * spread, low + 17 * abs(q) ** 1.6 + h.r.uniform(-4, 4)
+        phi -= 360 if phi > 180 else 0
+        h.lock([at(phi, -8, .034), at(phi + h.r.uniform(-4, 4), -30, .058), at(phi, (e - 34) / 2 - 6, .050), at(phi + h.r.uniform(-7, 7), e, out + h.r.uniform(-.008, .014))], w * h.r.uniform(.85, 1.1), **{'point': 1.5, 'high': .5, 'root': .7, 'full': .4, 'rows': 13, 'sides': 8, 'tone': .90, **k})
+
+
 # --- the styles -------------------------------------------------------------------------------------------------------
 def hair_bob():
     h = Hair('bob', 5)
@@ -191,6 +199,7 @@ def hair_bob():
 def hair_messy():
     h = Hair('messy', 7)
     h.cap(NATURAL, .045)
+    nape(h)
     crown(h, np.linspace(98, 262, 10), lambda f: -30, .100, out=.045, point=1.7, high=.6)
     crown(h, np.linspace(84, 276, 9), lambda f: -6, .094, top=78, lift=(.06, .115, .115, .150), point=1.6, high=.6, turn=8)
     crown(h, np.linspace(108, 252, 6), lambda f: 24, .090, top=82, lift=(.07, .135, .140, .195), point=1.6, high=.6, turn=-10)
@@ -211,6 +220,7 @@ def hair_spiky():
     h = Hair('spiky', 9)
     h.cap(NATURAL, .045)
     # Layers that fall from the crown and kick out at their ends, further the higher they are.
+    nape(h, low=-66, w=.054, out=.044, point=1.3)
     crown(h, np.linspace(104, 256, 10), lambda f: -36, .088, out=.025, point=1.45, high=.50)
     crown(h, np.linspace(92, 268, 10), lambda f: -17, .092, top=76, lift=(.05, .100, .098, .175), point=1.3, high=.54, turn=8)
     crown(h, np.linspace(80, 280, 9), lambda f: 3, .098, top=79, lift=(.06, .118, .118, .235), point=1.25, high=.56, turn=-10)
@@ -259,11 +269,14 @@ def hair_long():
 
 def hair_twintails():
     h = Hair('twintails', 13)
-    h.cap(NATURAL, .040)
+    h.cap(lambda f: NATURAL(f) - 9 * smooth(118, 160, f), .040)
+    # Two or three hairs too short for the ties.
+    for phi, e, k in ((158, -70, 7), (-176, -74, -6), (-154, -68, -8)):
+        h.lock([at(phi, -38, .010), at(phi + k * .3, -54, .040), at(phi + k, e, .050)], .022, root=.6, full=.4, point=1.3, high=.5, rows=11, sides=6)
     # Combed from the middle of the head, and from the nape, to the two ties: none crosses another.
     for s in (-1, 1):
         tie = np.array([s * .415, 2.0, -.12])
-        for phi, th in ((7, 48), (9, 72), (172, 80), (175, 60), (176, 40), (177, 20), (177, 0), (176, -18), (172, -32), (146, -38), (120, -30), (98, -14)):
+        for phi, th in ((7, 48), (9, 72), (172, 80), (175, 60), (176, 40), (177, 20), (177, 0), (176, -20), (174, -38), (164, -50), (143, -50), (120, -34), (98, -14)):
             a = at(s * phi, th, -.030)
             m = (a * .5 + tie * .5)
             d = unit(m - CENTER)
@@ -292,13 +305,19 @@ def hair_twintails():
 
 def hair_bun():
     h = Hair('bun', 15)
-    h.cap(NATURAL, .035)
+    # At the nape the hair starts lower and is pulled up tight.
+    line = lambda f: NATURAL(f) - 13 * smooth(118, 160, f)
+    h.cap(line, .014)
     top = np.array([0, 2.335, -.14])
     # Everything goes up to the knot.
-    for phi in np.linspace(-180, 180, 20, endpoint=False):
-        low = float(NATURAL(abs(phi))) - 3
-        side = .055 if abs(phi) < 100 else .065
-        h.lock([at(phi, low - 2, -.038), at(phi, low + 7, .022), at(phi, low * .6 + 32, side), at(phi, 66 + low * .1, side * 1.05), top + [np.sin(np.radians(phi)) * .05, -.075, np.cos(np.radians(phi)) * .05]], .108, root=.72, full=.40, point=3.0, high=.40, tone=.98)
+    for phi in np.linspace(-180, 180, 26, endpoint=False):
+        low = float(line(abs(phi))) - 3
+        behind = float(smooth(100, 150, abs(phi)))
+        side = .056
+        h.lock([at(phi, low - 2, -.038), at(phi * (1 - .03 * behind), low + 9, .016), at(phi, low * .6 + 32, side + .004 * behind), at(phi, 66 + low * .1, side * 1.05), top + [np.sin(np.radians(phi)) * .05, -.075, np.cos(np.radians(phi)) * .05]], .088, root=.72, full=.40, point=3.0, high=.40, tone=.98)
+    # What always slips out on the neck.
+    for phi, e, k in ((150, -70, 8), (172, -78, -6), (-166, -72, 7), (-144, -66, -8)):
+        h.lock([at(phi, -40, .010), at(phi + k * .3, -54, .040), at(phi + k, e, .050)], .022, root=.6, full=.4, point=1.3, high=.5, rows=11, sides=6)
     # The knot: three turns wound one over the other.
     h.ball(top + [0, .085, 0], (.185, .150, .185), swirl=1.4)
     for k in range(3):

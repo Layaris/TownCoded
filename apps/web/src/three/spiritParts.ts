@@ -34,7 +34,7 @@ export function spiritFiles(agent: AgentView): { role: Role; url: string }[] {
   const { hair, beard } = agent.look;
   const files: { role: Role; url: string }[] = [
     { role: 'base', url: part(fineFace(agent) ? 'base-5' : 'base-strong-5') },
-    { role: 'outfit', url: part(`outfit-${OUTFITS.has(agent.outfit ?? '') ? agent.outfit : 'haori'}-4`) },
+    { role: 'outfit', url: part(`outfit-${OUTFITS.has(agent.outfit ?? '') ? agent.outfit : 'haori'}-5`) },
   ];
   if (hair !== 'bald') files.push({ role: 'hair', url: part(`hair-${hair}-5`) });
   if (beard !== 'none') files.push({ role: 'beard', url: part(`beard-${beard}-5`) });
