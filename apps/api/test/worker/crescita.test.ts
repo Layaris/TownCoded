@@ -102,19 +102,24 @@ it('no action costs more because the town is big and old', { timeout: 60_000 }, 
       cost('start', signal('start', `s${i}`), 40, measured ? 2 : 99);
       if (i === 4) cost('ping', signal('ping', 's4'), 40, 2);
       sql.exec(`UPDATE work_sessions SET started_at = started_at - 240000`);
+      w.engine.forgetOpen();
       sql.exec(`UPDATE agents SET working_since = working_since - 240000 WHERE working_since IS NOT NULL`);
       // One more for the luck of a fish or of an amulet.
       cost('end', signal('end', `s${i}`), 220, measured ? 18 : 99);
     }
 
-    // An owner with forty sessions open at once (2026-12-23: 40 signals a minute, 114 rows each): they are read once for each signal.
+    // An owner with forty sessions open at once (2026-12-23: 40 signals a minute, 114 rows each): they are kept in memory, and only the ones a signal
+    // changes are read again.
     for (let i = 0; i < 40; i++) signal('start', `many${i}`)();
     sql.exec(`UPDATE work_sessions SET started_at = started_at - 240000`);
+    w.engine.forgetOpen();
     const crowd = (name: string, work: () => unknown, reads: number) => cost(`${name} among 40 sessions`, work, reads, 24);
-    crowd('start', signal('start', 'one more'), 60);
-    crowd('end', signal('end', 'many1'), 200);
-    crowd('end again', signal('end', 'many1'), 60);
+    signal('ping', 'many2')();
+    crowd('start', signal('start', 'one more'), 30);
+    crowd('end', signal('end', 'many1'), 110);
+    crowd('end again', signal('end', 'many1'), 25);
     sql.exec(`DELETE FROM work_sessions`);
+    w.engine.forgetOpen();
     sql.exec(`UPDATE agents SET working_since = NULL, effort_at = NULL, parallel_ms = 0, paid_ms = 0`);
 
     const op = (o: string, b: Record<string, unknown> = {}) => cost(o + (b.action ? `:${b.action}${b.step ? `/${b.step}` : ''}` : ''), () => w.dispatch(o, cx, { handle, ...b }));

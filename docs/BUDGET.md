@@ -130,6 +130,10 @@ Auras and shots add no traffic to speak of: a press each, and while an aura is l
   start, a ping and a sub-agent that starts now write one row, a sub-agent that ends two, an end about seven. In a simulated morning of 20 parallel
   sessions with sub-agents: 3,453 rows, now about 2,500, and 295 less to clean up the day after. Until then the counter did not see the blocks of
   the ledger (one row for each pay): the real use was a little higher than what it said.
+- **The open sessions of a spirit are kept in memory** (`openOf()` in `game.ts`). Measured live at 08:10 UTC on 2026-12-23: every signal read about 100 rows, nearly all
+  of them the sessions open at once by the same owner, and 4,100 rows a minute would go over the five million of a day. While signals come the object is
+  awake, so memory holds; just awake it reads them once. A signal writes its sessions with `writeOpen()`, which reads back only those; any other write to
+  `work_sessions` forgets them. In the simulated morning a signal goes from 54 rows to 15. Never more than a hundred values in one query (`IN`).
 - Each finished task updates the spirit's row **twice** (it was five times): time, Ki, materials and board together, then the task.
 - The version of the town lives in memory and the settings changed in one action are written once at its end.
 - Public chain verification is **incremental**; the full re-check is admin only.
