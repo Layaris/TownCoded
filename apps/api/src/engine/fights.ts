@@ -1,6 +1,6 @@
-import { MASTERS, PRACTICE_LEVELS, RULES, classOf, fightLevel, moveLevel, packMove, readMoveLook, practiceLevel, styleLevel, styleOf, type FightBoard, type FightGrowth, type FightPurse, type FightRow, type FighterInfo, type FightClass, type PracticeLevel, type PracticeView, type Rival, type Side } from '@towncoded/shared';
+import { MASTERS, PRACTICE_LEVELS, RULES, classOf, fightLevel, moveLevel, packMove, readMoveLook, practiceLevel, styleLevel, styleOf, type ArenaBody, type FightBoard, type FightGrowth, type FightPurse, type FightRow, type FighterInfo, type FightClass, type PracticeLevel, type PracticeView, type Rival, type Side } from '@towncoded/shared';
 import { EngineStroll } from './stroll.js';
-import { GameError, type AgentRow } from './types.js';
+import { GameError, parseLookSafe, type AgentRow } from './types.js';
 import { dayKey, nextDayStart, weekNumber, weekStartAfter } from './util.js';
 
 /** What a human gets when a duel with Ki on it is over. */
@@ -27,6 +27,24 @@ export abstract class EngineFights extends EngineStroll {
     const island = this.islandOfAgent(a);
     const { style, move } = this.growthOf(ownerId);
     return { ownerId, handle: a.handle, name: a.name, aura: a.aura ?? null, style, ...(move ? { move } : {}), island, rings: this.islandRings(island) };
+  }
+  /** The spirit of a signed-in human as the arena shows it. The only thing the arena ever reads, and only for them. */
+  arenaBody(ownerId: number): ArenaBody | null {
+    const a = this.mainSpirit(ownerId);
+    if (!a) return null;
+    const { style, move } = this.growthOf(ownerId);
+    return {
+      handle: a.handle, name: a.name, aura: a.aura ?? null, style, ...(move ? { move } : {}), guest: false, look: parseLookSafe(a.look),
+      worn: { outfit: a.outfit, head: a.head, accessory: a.accessory, aura: a.aura ?? null, dye: a.dye ?? null },
+    };
+  }
+  /** How much the arena has said in a day: one row, whatever happens there. */
+  arenaKept(day: string): number {
+    const [on, n] = (this.meta('arena_day') ?? '').split('|');
+    return on === day ? Number(n) || 0 : 0;
+  }
+  keepArena(day: string, n: number): void {
+    this.setMeta('arena_day', `${day}|${n}`);
   }
   protected abstract islandRings(island: number): number;
   /** Plots with somebody's home: a shot of energy stops there. */

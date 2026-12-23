@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { ACTIONS, CHAT_PACE, CRANE_OPEN, KITTEN_CALL, KITTEN_HIDE, RULES, isDig, classOf, readAbyss, rivalOf, readHome, readPick, readStep, type CraneNews, type KittenNews, type FightGain, type FightKiNews, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
+import { ACTIONS, CHAT_PACE, CRANE_OPEN, KITTEN_CALL, KITTEN_HIDE, RULES, isDig, classOf, readAbyss, rivalOf, readHome, readPick, readStep, type ArenaNo, type CraneNews, type KittenNews, type FightGain, type FightKiNews, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import { ReadTally, SAVING } from './reads.js';
 import type { Env } from './env.js';
@@ -9,6 +9,7 @@ import { Playground } from './playground.js';
 import { Together } from './together.js';
 import { Angling } from './angling.js';
 import { AbyssHall } from './abyss.js';
+import { Arena, type Fencer, type Islander } from './arena.js';
 import { sha256Hex } from './engine/util.js';
 import { open, safeKey, seal } from './keySafe.js';
 import { RESTING, dayLimit } from './limits.js';
@@ -27,6 +28,14 @@ export interface CallResult {
   body: unknown;
   /** Set when the call created a session (claim, recover, GitHub login). */
   session?: string;
+}
+
+/** What a socket of the arena remembers, also while the world sleeps. */
+interface ArenaLine {
+  ip: string;
+  owner: number | null;
+  at: number;
+  who?: Fencer;
 }
 
 /** Changes within this window are sent to viewers as one snapshot. */
@@ -84,7 +93,7 @@ export class World extends DurableObject<Env> {
     },
     homes: (i) => this.engine.homesOn(i),
     walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some(outside),
-    elsewhere: (o) => this.ground.playing(o) || this.abyss.inside(o),
+    elsewhere: (o) => this.ground.playing(o) || this.abyss.inside(o) || this.arena.fighting(o),
     master: (i, handle, at) => this.send(`i:${i}`, JSON.stringify({ type: 'walk', handle, at })),
     practiced: (o, level, won, free) => {
       const before = this.engine.growthOf(o).xp;
@@ -161,6 +170,17 @@ export class World extends DurableObject<Env> {
     },
     pal: (o) => this.engine.abyssPal(o),
   });
+  /** Duels open to anybody. No door towards the engine: whatever happens there costs the database nothing and leaves nothing. */
+  private readonly arena: Arena = new Arena({
+    now: () => Date.now(),
+    word: (letters, n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => letters[b % letters.length]).join(''),
+    fencers: () => this.fencers().map((f) => f.who),
+    tell: (id, m) => this.tellFencer(id, JSON.stringify(m)),
+    toOwner: (o, m) => this.send(`o:${o}`, JSON.stringify(m)),
+    islanders: () => this.islanders(),
+    busy: (o) => this.fights.fighting(o) || this.ground.playing(o) || this.abyss.inside(o),
+    allow: (key, max, ms) => this.limits.allow(key, max, ms),
+  });
   /** When a pet last smelled the air for its human. */
   private readonly smelled = new Map<number, number>();
   /** When the secret times of the games are looked at next. Unknown after a restart. */
@@ -219,17 +239,17 @@ export class World extends DurableObject<Env> {
    * playing, or while something is in the air, then stops, so the world can sleep again.
    */
   private runFights(): void {
-    if (this.fightTimer != null || !(this.fights.busy || this.ground.busy || this.angling.busy || this.abyss.busy)) return;
+    if (this.fightTimer != null || !(this.fights.busy || this.ground.busy || this.angling.busy || this.abyss.busy || this.arena.busy)) return;
     this.fightTimer = setInterval(() => {
       // Each by itself: a fault in one game must not stop the others, twenty times a second.
-      for (const [name, game] of [['fights', this.fights], ['ground', this.ground], ['angling', this.angling], ['abyss', this.abyss]] as const)
+      for (const [name, game] of [['fights', this.fights], ['ground', this.ground], ['angling', this.angling], ['abyss', this.abyss], ['arena', this.arena]] as const)
         try {
           game.tick();
         } catch (e) {
           this.tickFault(name, e);
         }
       this.reads.charge('games');
-      if (this.fights.busy || this.ground.busy || this.angling.busy || this.abyss.busy || this.fightTimer == null) return;
+      if (this.fights.busy || this.ground.busy || this.angling.busy || this.abyss.busy || this.arena.busy || this.fightTimer == null) return;
       clearInterval(this.fightTimer);
       this.fightTimer = null;
     }, 50);
@@ -309,6 +329,7 @@ export class World extends DurableObject<Env> {
     const url = new URL(request.url);
     if (url.pathname.endsWith('/chat/live')) return this.openChat(request);
     if (url.pathname.endsWith('/walk/live')) return this.openWalk(request);
+    if (url.pathname.endsWith('/duel/live')) return this.openArena(request);
     // Tag the socket with the island it really shows (unknown ids fall back to 1), so it gets that island's updates.
     const first = this.snapshot(url.searchParams.get('island'));
     const island = first.data.island.id;
@@ -355,7 +376,8 @@ export class World extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server, ['chat', ownerTag]);
-    server.serializeAttachment({ at: Date.now() });
+    const me = this.engine.walker(ownerId);
+    server.serializeAttachment({ at: Date.now(), ...(me ? { handle: me.handle, name: me.name } : {}) });
     server.send(JSON.stringify({ type: 'chat_history', ...this.engine.chatHistory(ownerId) }));
     for (const ask of this.fights.waiting(ownerId)) server.send(JSON.stringify(ask));
     for (const call of this.ground.waiting(this.engine.contender(ownerId))) server.send(JSON.stringify(call));
@@ -395,6 +417,121 @@ export class World extends DurableObject<Env> {
     this.friendHere({ ...who, owner: ownerId });
     if (this.engine.craneWaits(ownerId)) this.send(tag, JSON.stringify({ type: 'crane' } satisfies CraneNews));
     return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+
+  /**
+   * The arena: the only line anybody can open without signing in and speak on, so it has limits of its own (`RULES.arena`). Until it says who
+   * it is, it is only a line; a signed-in human may come with their own spirit.
+   */
+  private openArena(request: Request): Response {
+    const r = RULES.arena;
+    if (this.reads.share() >= SAVING.spare || this.arenaSpent() >= r.messages) return new Response('The arena rests until midnight UTC', { status: 503 });
+    const ip = this.engine.privateHash('ws', request.headers.get('cf-connecting-ip') ?? 'local').slice(0, 16);
+    if (!this.limits.allow(`arena-open:${ip}`, r.opensPerIp, r.opensMs) || this.ctx.getWebSockets(`aip:${ip}`).length >= r.perIp) return new Response('Too many connections', { status: 429 });
+    if (this.ctx.getWebSockets('arena').length >= r.sockets) return new Response('The arena is full, try later', { status: 503 });
+    const session = request.headers.get('x-tc-session');
+    const owner = session ? this.engine.ownerBySession(session) : null;
+    const pair = new WebSocketPair();
+    this.ctx.acceptWebSocket(pair[1], ['arena', `aip:${ip}`]);
+    pair[1].serializeAttachment({ ip, owner, at: Date.now() } satisfies ArenaLine);
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+  private arenaLine = (ws: WebSocket) => ws.deserializeAttachment() as ArenaLine | null;
+  /** Everybody in the arena whose line is alive. */
+  private fencers(): { ws: WebSocket; who: Fencer }[] {
+    const now = Date.now();
+    return this.ctx.getWebSockets('arena').flatMap((ws) => {
+      const line = this.arenaLine(ws);
+      if (!line?.who || ws.readyState !== WebSocket.OPEN) return [];
+      const heard = Math.max(line.at, this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0, this.arenaHeard.get(ws) ?? 0);
+      return now - heard > RULES.arena.deadMs ? [] : [{ ws, who: line.who }];
+    });
+  }
+  private readonly arenaHeard = new WeakMap<WebSocket, number>();
+  /** The line of each one, found again after a sleep. */
+  private readonly arenaWires = new Map<string, WebSocket>();
+  private tellFencer(id: string, message: string): void {
+    let ws = this.arenaWires.get(id);
+    if (!ws) {
+      ws = this.ctx.getWebSockets('arena').find((w) => this.arenaLine(w)?.who?.id === id);
+      if (!ws) return;
+      this.arenaWires.set(id, ws);
+    }
+    try {
+      ws.send(message);
+    } catch {
+      // socket went away
+    }
+  }
+  /** Signed-in humans with the site open, by what their chat socket remembers: not a row read. */
+  private islanders(): Islander[] {
+    const all = new Map<number, Islander>();
+    for (const ws of this.ctx.getWebSockets('chat')) {
+      const tag = this.ctx.getTags(ws).find((t) => t.startsWith('o:')), who = ws.deserializeAttachment() as { handle?: string; name?: string } | null;
+      if (tag && who?.handle && who.name && ws.readyState === WebSocket.OPEN) all.set(Number(tag.slice(2)), { owner: Number(tag.slice(2)), handle: who.handle, name: who.name });
+    }
+    return [...all.values()];
+  }
+  /** Messages of the arena today. One small row written every ten thousand, so falling asleep does not start the count again. */
+  private arenaDay = { day: '', n: 0, saved: 0 };
+  private arenaSpent(more = 0): number {
+    const day = new Date().toISOString().slice(0, 10), d = this.arenaDay;
+    if (d.day !== day) {
+      const n = this.engine.arenaKept(day);
+      Object.assign(d, { day, n, saved: n });
+    }
+    d.n += more;
+    if (d.n - d.saved >= RULES.arena.saveEvery) this.engine.keepArena(day, (d.saved = d.n));
+    return d.n;
+  }
+  private heardArena(ws: WebSocket, message: string | ArrayBuffer): void {
+    const line = this.arenaLine(ws), r = RULES.arena;
+    if (!line) return;
+    this.arenaHeard.set(ws, Date.now());
+    const dueling = !!line.who && this.arena.inDuel(line.who.id);
+    const key = line.who?.id ?? line.ip;
+    // A page never gets here: whoever does is a script, and its line is cut.
+    if (typeof message !== 'string' || message.length > 1000 || this.arenaSpent(1) > r.messages * 1.05 || !this.limits.allow(`arena:${key}`, r.flood, 1000) || (!dueling && !this.limits.allow(`arena-idle:${key}`, r.idle, 60_000))) return this.cutArena(ws, 1008);
+    if (line.who) {
+      if (dueling && message[0] === '[' && !this.limits.allow(`arena-step:${key}`, RULES.fight.stepsPerSecond, 1000)) return;
+      this.arena.hear(line.who, message);
+      return this.runFights();
+    }
+    let hi: Record<string, unknown> | null = null;
+    try {
+      hi = JSON.parse(message) as Record<string, unknown> | null;
+    } catch {
+      // not for us
+    }
+    if (!hi || typeof hi !== 'object') return;
+    const no = (why: ArenaNo) => ws.send(JSON.stringify({ type: 'arena_no', why }));
+    const body = hi.member ? (line.owner == null ? null : this.engine.arenaBody(line.owner)) : null;
+    if (hi.member && !body) return no('signin');
+    const who = this.arena.enter(hi, line.ip, body ? { owner: line.owner!, body } : null);
+    if (typeof who === 'string') return no(who);
+    // The same one again, from another tab or on a new line: the old one goes, without taking the duel with it.
+    for (const old of this.ctx.getWebSockets('arena')) {
+      const o = this.arenaLine(old)?.who;
+      if (old === ws || !o || !(o.id === who.id || (who.owner != null && o.owner === who.owner))) continue;
+      if (o.id === who.id) old.serializeAttachment(null);
+      this.cutArena(old, 4000);
+    }
+    ws.serializeAttachment({ ...line, at: Date.now(), who } satisfies ArenaLine);
+    this.arenaWires.set(who.id, ws);
+    this.arena.entered(who, hi.ask);
+    this.runFights();
+  }
+  private cutArena(ws: WebSocket, code: number): void {
+    const who = this.arenaLine(ws)?.who;
+    ws.serializeAttachment(null);
+    try {
+      ws.close(code, 'bye');
+    } catch {
+      // already gone
+    }
+    if (!who) return;
+    this.arenaWires.delete(who.id);
+    this.arena.gone(who);
   }
 
   /** On its feet on the island: a duel or a game may be waiting for it. */
@@ -560,6 +697,7 @@ export class World extends DurableObject<Env> {
   }
 
   private heard(ws: WebSocket, message: string | ArrayBuffer): void {
+    if (this.ctx.getTags(ws).includes('arena')) return this.heardArena(ws, message);
     if (this.ctx.getTags(ws).includes('walk')) {
       const step = readStep(message);
       if (step) this.walked(ws, step);
@@ -595,6 +733,10 @@ export class World extends DurableObject<Env> {
     const tags = this.ctx.getTags(ws);
     if (tags.includes('chat')) this.presenceBroadcast(ws);
     if (tags.includes('walk')) this.walked(ws, null);
+    if (tags.includes('arena')) {
+      this.cutArena(ws, 1000);
+      this.runFights();
+    }
     this.reads.charge('leave');
     try {
       ws.close(code === 1005 ? 1000 : code, 'bye');
@@ -1145,6 +1287,14 @@ export class World extends DurableObject<Env> {
         const r = e.chatRemove(o, b.id, op === 'chatReport');
         if (r.hidden) this.chatBroadcast({ type: 'chat_remove', id: r.id });
         return ok({ ok: true, hidden: r.hidden });
+      }
+      // A player answers a guest of the arena. The guests themselves speak only on their own line.
+      case 'arenaReply': {
+        const me = this.owner(cx);
+        this.limit(`arena-reply:${me}`, 20, 60_000);
+        const ask = this.arena.reply(me, b.ask_id, b.yes === true);
+        this.runFights();
+        return ok({ ask });
       }
       case 'online': {
         // The list is read only when someone opens it; cached briefly.

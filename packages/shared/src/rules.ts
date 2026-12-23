@@ -125,6 +125,24 @@ export const RULES = {
    * Duels between two walking spirits (no gear: everyone fights with the same numbers). Times in milliseconds,
    * distances in tiles, `push` and `lift` in tiles a second. Falling off the island loses the round at once.
    */
+  /**
+   * Duels for who has no spirit (arena.ts), open to anybody: everything here is a limit. `messages` is what all of them together may send in a day
+   * (twenty are one request of the hundred thousand of the plan: a third of the day at most, about 140 of the longest duels).
+   */
+  arena: {
+    sockets: 80, perIp: 4, opensPerIp: 30, opensMs: 10 * 60_000, duels: 12, messages: 600_000, saveEvery: 10_000,
+    askMs: 30_000,
+    /** Asked to come from the island: time to open the page. */
+    comeMs: 45_000,
+    /** Challenges from one address in a minute; a player who said no hears of no guest for `quietMs`, one who did not answer for `missedMs`. */
+    asksPerMinute: 8, quietMs: 10 * 60_000, missedMs: 2 * 60_000,
+    /** The same two in the arena, after a no. */
+    refusedMs: 20_000,
+    /** Messages a second, in a duel, before the line is cut; a minute, outside of one. */
+    flood: 60, idle: 60,
+    /** Not heard for this long: the line is dead (the page says hello every 50 seconds). */
+    deadMs: 130_000,
+  },
   fight: {
     rounds: 3, roundMs: 60_000, hp: 100, ki: 100,
     askMs: 30_000, joinMs: 25_000, readyMs: 3200, pauseMs: 3600, graceMs: 8000, silenceMs: 6000,
