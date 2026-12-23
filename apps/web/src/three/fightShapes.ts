@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 export type Vec = { x: number; y: number; z: number };
 export const TAU = Math.PI * 2;
-export const paint = (color: string, opacity = 1, map?: THREE.Texture) =>
+export const paint = (color: string, opacity = 1, map: THREE.Texture | null = null) =>
   new THREE.MeshBasicMaterial({ color, opacity, map, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
 /** A material of one's own, freed with the effect. */
 export function useOwn<T extends Record<string, THREE.Material>>(make: () => T): T {

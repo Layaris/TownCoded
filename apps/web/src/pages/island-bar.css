@@ -100,6 +100,8 @@
   .diorama-tools button { flex:1 1 auto; padding-inline:6px; font-size:12px; }
   body:has(.daily-fab) .diorama-tools { bottom:134px; }
 }
+/* The islands never go under the views on their right; what does not fit scrolls. */
+@media (min-width:901px) and (max-width:1320px) { .diorama-look .islands-bar { max-width:min(560px,46vw,calc(100vw - 640px)); } }
 /* With "Walk" among them the views are wider: the islands keep to their side, and scroll. */
 @media (min-width:901px) { .diorama-look:has(.diorama-tools .walk-start) .islands-bar { max-width:min(560px,46vw,calc(100vw - 706px)); } }
 @media (min-width:901px) and (max-width:1060px) { .diorama-look:has(.diorama-tools .walk-start) .islands-bar { max-width:calc(100vw - 626px); } }

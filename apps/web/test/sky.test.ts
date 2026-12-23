@@ -1,6 +1,6 @@
 // npm test -w @towncoded/web
 import { expect, it } from 'vitest';
-import { RULES, climbCourse, landOf, packPoint, springsOf, stepAt, treeSpots, validClimb, windPoint, windsOf } from '@towncoded/shared';
+import { ABYSS_GATE, RULES, climbCourse, landOf, packPoint, springsOf, stepAt, treeSpots, validClimb, windPoint, windsOf } from '@towncoded/shared';
 import { RADIUS, advance, landUnder, solidsOf, type Body } from '../src/three/walkGround';
 import { followClimb, makeSky, moveSky, newClimb } from '../src/three/sky';
 import { world } from './island';
@@ -136,4 +136,12 @@ it('the server refuses climbs that fly, skip lanterns or start elsewhere', () =>
   const straight = Array.from({ length: n }, (_, i) => packPoint(first.x + ((top.x - first.x) * i) / n, first.y + ((top.y - first.y) * i) / (n - 1), first.z + ((top.z - first.z) * i) / n)).join('');
   expect(validClimb(course, n * RULES.sky.sampleMs, straight)).toBe(false);
   expect(validClimb(course, n * RULES.sky.sampleMs, `${straight}!!!!!!`)).toBe(false);
+});
+
+it('no wind blows in front of the gate of the pagoda', () => {
+  for (let id = 1; id <= 60; id++)
+    for (const w of windsOf(id)) {
+      const mouth = windPoint(w, 0);
+      expect(Math.hypot(mouth.x - ABYSS_GATE.x, mouth.z - ABYSS_GATE.z), `island ${id}`).toBeGreaterThan(4.4);
+    }
 });
