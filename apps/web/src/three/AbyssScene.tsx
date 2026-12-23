@@ -13,7 +13,7 @@ import { Dangers, Flames, Gusts, Thread, useCommotion } from './PitDangers';
 import { Foes, preloadFoes } from './PitFoes';
 import { PitPals } from './PitPals';
 import { PitRig, nearest } from './PitRig';
-import { ROOM_OF, beamsOf, belowMaterial, belowShape, halosOf, type Keepsake } from './pitAir';
+import { ROOM_OF, beamsOf, belowMaterial, belowShape, halosOf, watchersOf, type Keepsake } from './pitAir';
 import { ROOM_FOR, SEALS, Sparks, boardsMaterial, boardsOf, moodOf, motesOf, nightMaterial, propMaterial, veil, wallMaterial, wallsShape, type Mood } from './pitLook';
 import { sculpted } from './sculpted';
 import { useReducedMotion } from './useReducedMotion';
@@ -198,6 +198,22 @@ function Below({ p, mood, lite }: { p: Descent; mood: Mood; lite: boolean }) {
     </>
   );
 }
+/** Eyes in the dark; every fire that is lit sends some of them away. */
+function Watchers({ p }: { p: Descent }) {
+  const { shape, material } = useMemo(() => watchersOf(26), []);
+  useEffect(() => () => {
+    shape.dispose();
+    material.dispose();
+  }, [shape, material]);
+  const size = useThree((s) => s.size), dpr = useThree((s) => s.viewport.dpr);
+  useFrame(({ clock }, dt) => {
+    const u = material.uniforms;
+    u.uTime!.value = clock.elapsedTime;
+    u.uTall!.value = size.height * dpr;
+    u.uDark!.value += (1 - p.fires.size / (p.plan.fires?.length || 1) - u.uDark!.value) * Math.min(1, dt);
+  });
+  return <points geometry={shape} material={material} frustumCulled={false} renderOrder={5} />;
+}
 /** What joins the pillars up there. Seen from above it opens like they do. */
 function Beams({ posts, square, castShadow }: { posts: Descent['plan']['posts']; square: boolean; castShadow: boolean }) {
   const shape = useMemo(() => beamsOf(posts, square ? [[0, 1], [1, 3], [3, 2], [2, 0]] : posts.map((_, i) => [i, (i + 1) % posts.length] as const)), [posts, square]);
@@ -367,6 +383,7 @@ function Around({ p, mood, lite }: { p: Descent; mood: Mood; lite: boolean }) {
       {set.braziers.length > 0 && <Many model="abissi/brazier" at={set.braziers} castShadow={!lite} />}
       {set.arches.length > 0 && <Many model="abissi/arch" at={set.arches} castShadow={!lite} />}
       {fires.map((at, i) => <Flames key={i} at={at} size={1.1} power={() => (p.fires.has(i) ? 1 : 0)} />)}
+      {kind === 'dark' && <Watchers p={p} />}
       {plan.goal && <Goal at={plan.goal} />}
       {kind === 'parade' && <Procession />}
     </>

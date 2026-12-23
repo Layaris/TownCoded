@@ -128,6 +128,29 @@ export function halosOf(at: readonly (readonly [x: number, y: number, z: number,
   return { shape, material };
 }
 
+/** Who watches from the dark beyond the boards: pairs of eyes that open, look and close, each at its own pace. */
+export function watchersOf(n: number) {
+  const { shape, material } = halosOf(Array.from({ length: n }, (_, i) => { const a = i * 2.39996, d = 17 + ((i * 0.618) % 1) * 12; return [Math.sin(a) * d, 0.4 + ((i * 0.381) % 1) * 4, Math.cos(a) * d, 0.85 + ((i * 0.27) % 1) * 0.6] as const; }), '#ffc24a');
+  material.uniforms.uDark = { value: 1 };
+  material.vertexShader = /* glsl */ `
+    attribute float size; uniform float uTime, uTall; varying float vOpen, vCold;
+    void main() {
+      float id = position.x * 3.7 + position.z; vec3 p = position + vec3(sin(uTime * .17 + id), .3 * sin(uTime * .4 + id), cos(uTime * .13 + id)) * .8;
+      vec4 m = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * m; vCold = step(.6, fract(id * 1.31));
+      float t = sin(uTime * (.22 + .1 * fract(id)) + id * 2.); vOpen = smoothstep(.0, .25, t) * (1. - .95 * smoothstep(.985, 1., sin(uTime * 1.3 + id)));
+      gl_PointSize = size * uTall * 1.18 / max(1., -m.z);
+    }`;
+  material.fragmentShader = /* glsl */ `
+    uniform vec3 uTint; uniform float uDark; varying float vOpen, vCold;
+    void main() {
+      vec2 p = (gl_PointCoord - .5) * 2.; p.x = abs(p.x) - .42; p.y += p.x * .35;
+      float lid = max(.02, vOpen), eye = length(p * vec2(3.2, 6.2 / lid)), glow = exp(-dot(p, p) * 9.) * .22 * vOpen;
+      float a = smoothstep(1., .72, eye) * step(.05, vOpen) * (1. - .92 * smoothstep(1., .5, length(p * vec2(17., 5.))));
+      vec3 c = mix(uTint, vec3(.45, .8, 1.), vCold); gl_FragColor = vec4(c * (a * 1.1 + glow) * uDark, (a + glow) * uDark);
+    }`;
+  return { shape, material };
+}
+
 // ---------------------------------------------------------------------------
 // What each lord keeps in its room
 
