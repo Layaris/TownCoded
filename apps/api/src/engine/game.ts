@@ -2654,10 +2654,7 @@ export class EngineGame extends EngineRings {
     );
     const wearables = this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a.id).map((r) => r.item);
     const plotItems = a.owner_id
-      ? this.all<{ id: number; item: string; spot: number | null; serial: number | null; listed: number }>(
-          `SELECT id, item, spot, serial, listed FROM inventory WHERE owner_id = ? ORDER BY id`,
-          a.owner_id,
-        )
+      ? this.things(a.owner_id)
       : [];
     const vote = this.get<{ work_id: string }>(`SELECT work_id FROM votes WHERE agent_id = ?`, a.id);
     const raid = this.raidView();
@@ -2747,7 +2744,7 @@ export class EngineGame extends EngineRings {
     const plot = this.plotOf(a.owner_id);
     const owned = new Set(this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a.id).map((r) => r.item));
     // Decorations and pets belong to the human, not to the spirit: only shown as owned, they can be bought again.
-    const placeable = new Set(this.all<{ item: string }>(`SELECT DISTINCT item FROM inventory WHERE owner_id = ?`, a.owner_id).map((r) => r.item));
+    const placeable = new Set(this.things(a.owner_id).map((r) => r.item));
     // Counted once for the whole shelf, not once for each thing on it.
     let packed: boolean | undefined;
     const full = () => (packed ??= this.storageFull(a.owner_id!));
@@ -2910,13 +2907,7 @@ export class EngineGame extends EngineRings {
 
   /** The pool: places used and in all, how many items sit over the cap (the prize box) and the price of more places. */
   protected storageRoom(ownerId: number) {
-    const used = Number(
-      this.get<{ n: number }>(
-        `SELECT COUNT(*) AS n FROM inventory WHERE owner_id = ? AND inside IS NULL AND (spot IS NULL OR spot < ?)`,
-        ownerId,
-        RULES.decorSpots,
-      )!.n,
-    );
+    const used = this.things(ownerId).filter((i) => i.inside == null && (i.spot == null || i.spot < RULES.decorSpots)).length;
     const steps = Number(this.get<{ n: number }>(`SELECT storage_steps AS n FROM owners WHERE id = ?`, ownerId)?.n ?? 0);
     const cap = RULES.decorSpots + RULES.storageSlots + steps * RULES.storageExtra.slots;
     return { used, cap, free: Math.max(0, cap - used), box: Math.max(0, used - cap), boxSize: RULES.prizeBox, steps, nextPrice: storageStepPrice(steps) };
@@ -3174,7 +3165,7 @@ export class EngineGame extends EngineRings {
 
   protected plotBadges(a: AgentRow, islandId: number): void {
     if (a.owner_id == null) return;
-    const rows = this.all<{ item: string }>(`SELECT item FROM inventory WHERE owner_id = ?`, a.owner_id);
+    const rows = this.things(a.owner_id);
     if (rows.some((r) => ITEM_BY_ID.get(r.item)?.slot === 'pet')) this.award(a.id, 'first_pet', islandId);
     if (rows.length >= 5) this.award(a.id, 'gardener', islandId);
     // Collections: the badge is earned once; the effect on the home follows what is owned now.
@@ -3302,13 +3293,12 @@ export class EngineGame extends EngineRings {
    */
   forgeView(agent: AgentRow) {
     const a = this.claimedAgent(agent);
-    const counts = new Map(
-      this.all<{ item: string; n: number; stored: number }>(
-        `SELECT i.item, COUNT(*) AS n, SUM(i.spot IS NULL AND i.inside IS NULL) AS stored FROM inventory i WHERE i.owner_id = ? AND i.listed = 0
-           AND NOT EXISTS (SELECT 1 FROM expeditions e WHERE e.inventory_id = i.id) GROUP BY i.item`,
-        a.owner_id,
-      ).map((r) => [r.item, { n: Number(r.n), stored: Number(r.stored) }]),
-    );
+    const counts = new Map<string, { n: number; stored: number }>();
+    for (const i of this.things(a.owner_id)) {
+      if (i.listed || i.away) continue;
+      const c = counts.get(i.item) ?? { n: 0, stored: 0 };
+      counts.set(i.item, { n: c.n + 1, stored: c.stored + (i.spot == null && i.inside == null ? 1 : 0) });
+    }
     const recipes = ITEMS.filter((i) => i.forgedFrom).flatMap((i) => {
       const t = this.forgeTarget(i.forgedFrom!);
       if (!t) return [];
@@ -5980,7 +5970,7 @@ export class EngineGame extends EngineRings {
    */
   protected syncOwnedAlbum(a: AgentRow): void {
     if (a.owner_id == null) return;
-    const ids = this.all<{ item: string }>(`SELECT DISTINCT item FROM inventory WHERE owner_id = ?`, a.owner_id).map((r) => `item:${r.item}`);
+    const ids = [...new Set(this.things(a.owner_id).map((r) => `item:${r.item}`))];
     const pages = ALBUM_PAGES.filter((p) => p.id === 'decor' || p.id === 'pets');
     for (const id of ids) {
       if (!pages.some((p) => p.entries.includes(id))) continue;
@@ -6131,12 +6121,7 @@ export class EngineGame extends EngineRings {
   /** What the human's limited editions and finished rooms do for them (RULES.perks). */
   protected perksOf(ownerId: number | null | undefined): Required<Perk> {
     if (ownerId == null) return sumPerks([]);
-    const ids = Object.keys(RULES.perks).filter((id) => ITEM_BY_ID.has(id));
-    const owned = this.kept<{ item: string }>(
-      `SELECT DISTINCT item FROM inventory WHERE owner_id = ? AND item IN (${ids.map(() => '?').join(',')})`,
-      ownerId,
-      ...ids,
-    ).map((r) => r.item);
+    const owned = [...new Set(this.things(ownerId).map((r) => r.item))].filter((id) => Object.hasOwn(RULES.perks, id) && ITEM_BY_ID.has(id));
     return sumPerks([...owned, ...this.homeParts(ownerId)]);
   }
 
@@ -6224,12 +6209,9 @@ export class EngineGame extends EngineRings {
     if (a?.merged_into != null) a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, a.merged_into);
     if (!a) fail(404, 'agent_not_found', 'No such spirit.');
     const plot = this.plotOf(a!.owner_id);
-    const items = this.all<{ id: number; item: string; serial: number | null; inside: number }>(
-      // A pet on an expedition is away, as on the map: it keeps its slot and shows again once it is collected.
-      `SELECT id, item, serial, inside FROM inventory i WHERE owner_id = ? AND inside IS NOT NULL
-         AND NOT EXISTS (SELECT 1 FROM expeditions e WHERE e.inventory_id = i.id) ORDER BY inside`,
-      a!.owner_id,
-    );
+    // A pet on an expedition is away, as on the map: it keeps its slot and shows again once it is collected.
+    const items = this.things(a!.owner_id).filter((i) => i.inside != null && !i.away).sort((x, y) => x.inside! - y.inside!)
+      .map(({ id, item, serial, inside }) => ({ id, item, serial, inside: inside! }));
     const parts = this.homeParts(a!.owner_id);
     return {
       handle: a!.handle,
@@ -8034,10 +8016,7 @@ export class EngineGame extends EngineRings {
   /** Everything a spirit can trade right now: its plot items, offers and swaps both ways, pets away. */
   tradeView(agent: AgentRow) {
     const a = this.claimedAgent(agent);
-    const items = this.all<{ id: number; item: string; spot: number | null; inside: number | null; serial: number | null; listed: number; story: string | null; acquired_at: number }>(
-      `SELECT id, item, spot, inside, serial, listed, story, acquired_at FROM inventory WHERE owner_id = ? ORDER BY id`,
-      a.owner_id,
-    );
+    const items = this.things(a.owner_id);
     const listings = this.all<{ id: number; inventory_id: number; price: number }>(
       `SELECT l.id, l.inventory_id, l.price FROM listings l JOIN agents s ON s.id = l.seller_agent WHERE s.owner_id = ?`,
       a.owner_id,
@@ -8110,10 +8089,7 @@ export class EngineGame extends EngineRings {
   plotItems(handleRaw: unknown) {
     const a = this.get<AgentRow>(`SELECT * FROM agents WHERE handle = ? AND owner_id IS NOT NULL AND merged_into IS NULL`, String(handleRaw ?? ''));
     if (!a) fail(404, 'agent_not_found', 'No such spirit.');
-    const rows = this.all<{ id: number; item: string; serial: number | null; listed: number }>(
-      `SELECT id, item, serial, listed FROM inventory WHERE owner_id = ? AND id NOT IN (SELECT inventory_id FROM expeditions) ORDER BY id`,
-      a!.owner_id,
-    );
+    const rows = this.things(a!.owner_id).filter((i) => !i.away);
     return {
       handle: a!.handle,
       items: rows.filter((r) => ITEM_BY_ID.get(r.item)?.tradable && !r.listed).map((r) => ({ inventoryId: `inv_${r.id}`, item: r.item, serial: r.serial })),
@@ -8152,7 +8128,7 @@ export class EngineGame extends EngineRings {
     if (a.tasks > 0) done.add('first_task');
     const plot = this.plotOf(a.owner_id);
     if (plot && (plot.home_tier > 0 || plot.build_item)) done.add('home');
-    if (this.get(`SELECT 1 FROM inventory WHERE owner_id = ? AND spot IS NOT NULL LIMIT 1`, a.owner_id)) done.add('decorate');
+    if (this.things(a.owner_id).some((i) => i.spot != null)) done.add('decorate');
     if (this.get(`SELECT 1 FROM daily WHERE agent_id = ? AND capsules > 0 LIMIT 1`, a.id)) done.add('capsule');
     if (this.get(`SELECT 1 FROM friendships WHERE (a_id = ? OR b_id = ?) AND points > 0 LIMIT 1`, a.id, a.id)) done.add('greet');
     if (this.get(`SELECT 1 FROM trades WHERE seller_agent = ? OR buyer_agent = ? LIMIT 1`, a.id, a.id) || this.get(`SELECT 1 FROM listings WHERE seller_agent = ? LIMIT 1`, a.id))
@@ -8467,7 +8443,7 @@ export class EngineGame extends EngineRings {
     put('tasks_100', a.tasks, 100);
     put('tasks_1000', a.tasks, 1000);
     if (a.owner_id != null) {
-      const items = this.all<{ item: string }>(`SELECT item FROM inventory WHERE owner_id = ?`, a.owner_id).map((r) => r.item);
+      const items = this.things(a.owner_id).map((r) => r.item);
       put('gardener', items.length, 5);
       for (const c of COLLECTION_BY_ID.values()) put(c.badge, c.items.filter((i) => items.includes(i)).length, c.items.length);
     }
@@ -8486,7 +8462,7 @@ export class EngineGame extends EngineRings {
 
   /** Every table, rows as plain objects: the content of the weekly backup. */
   backupTables(): { version: number; at: number; tables: Record<string, Row[]> } {
-    const names = this.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name`).map(
+    const names = this.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name != 'home_things' ORDER BY name`).map(
       (r) => r.name,
     );
     const tables: Record<string, Row[]> = {};
@@ -8752,11 +8728,7 @@ export class EngineGame extends EngineRings {
     const kittens = this.kittenHomes();
     const plotViews: PlotView[] = plots.map((p) => {
       // One read per plot: placed items are drawn, every owned item counts toward collections.
-      const owned = this.kept<{ id: number; item: string; serial: number | null; spot: number | null; acquired_at: number; story: string | null; listed: number; away: number }>(
-        `SELECT i.id, i.item, i.serial, i.spot, i.acquired_at, i.story, i.listed, (e.inventory_id IS NOT NULL) AS away FROM inventory i
-         LEFT JOIN expeditions e ON e.inventory_id = i.id WHERE i.owner_id = ? ORDER BY i.spot`,
-        p.owner_id,
-      );
+      const owned = this.things(p.owner_id);
       return {
         slot: p.slot,
         ownerTag: p.tag,
@@ -8767,7 +8739,8 @@ export class EngineGame extends EngineRings {
         color: colorFromTag(p.tag),
         home: p.home_tier,
         decor: owned
-          .filter((d) => d.spot != null && !Number(d.away))
+          .filter((d) => d.spot != null && !d.away)
+          .sort((a, b) => a.spot! - b.spot!)
           .map((d) => ({
             item: d.item, serial: d.serial, spot: Number(d.spot), age: Math.floor((this.now() - Number(d.acquired_at)) / 86_400_000),
             ...(ITEM_BY_ID.get(d.item)?.slot === 'pet' ? { pet: this.petLook(d, p.owner_id) } : {}),
@@ -8942,17 +8915,13 @@ export class EngineGame extends EngineRings {
     const order: Record<string, number> = { rare: 1, epic: 2, legendary: 3 };
     const aura = new Map<number, string>();
     const owners = [...new Set(rows.map((r) => r.owner_id).filter((o): o is number => o != null))];
-    if (owners.length) {
-      for (const r of this.kept<{ owner_id: number; item: string }>(
-        `SELECT owner_id, item FROM inventory WHERE owner_id IN (${owners.map(() => '?').join(',')})`,
-        ...owners,
-      )) {
-        const rarity = ITEM_BY_ID.get(r.item)?.capsule;
+    for (const o of owners)
+      for (const { item } of this.things(o)) {
+        const rarity = ITEM_BY_ID.get(item)?.capsule;
         if (!rarity || rarity === 'common') continue;
-        const cur = aura.get(Number(r.owner_id));
-        if (!cur || order[rarity]! > order[cur]!) aura.set(Number(r.owner_id), rarity);
+        const cur = aura.get(o);
+        if (!cur || order[rarity]! > order[cur]!) aura.set(o, rarity);
       }
-    }
     // Boards by time worked, capped per day (see RULES.boardDailyMinutes); flagged spirits are left out.
     const week = weekNumber(this.now(), this.tz);
     const timeRow = (a: AgentRow, minutes: number) => ({ handle: a.handle, name: a.name, level: rankFor(a.tasks, a.board_minutes).level, minutes, aura: (a.owner_id != null && aura.get(a.owner_id)) || null });
@@ -9112,35 +9081,22 @@ export class EngineGame extends EngineRings {
         const gone = this.run(`DELETE FROM agents WHERE owner_id IS NULL AND created_at < ?`, old);
         if (gone) this.bumpMeta('n_agents', -gone);
         this.run(`DELETE FROM sessions WHERE expires_at < ?`, now);
-        this.run(`DELETE FROM ended_sessions WHERE ended_at < ?`, now - RULES.endedSessionKeepHours * 3_600_000);
         this.run(`DELETE FROM offers WHERE created_at < ? OR listing_id NOT IN (SELECT id FROM listings)`, now - RULES.offerHours * 3_600_000);
         this.run(`DELETE FROM swaps WHERE created_at < ?`, now - RULES.swapHours * 3_600_000);
-        this.run(`DELETE FROM familiar_outings WHERE done = 1 AND ends_at < ?`, now - 7 * 86_400_000);
         this.closeHomeContest();
-        this.run(`DELETE FROM guestbook WHERE at < ?`, now - RULES.guestbookDays * 86_400_000);
         this.closeChallenges();
         this.closeDiaries();
         this.clanHourly(now);
-        // Settled shrine bets are kept a month (the public history shows only the latest), plus old daily stakes.
-        this.run(`DELETE FROM bets WHERE payout IS NOT NULL AND at < ?`, now - 30 * 86_400_000);
         this.run(`DELETE FROM game_daily WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));
-        // Finished blackjack tables are kept a month like the bets (results and totals live on in game_results and
-        // game_totals), and the boosts' daily counters a week like game_daily: neither table grew a cleanup before.
-        this.run(`DELETE FROM bj_tables WHERE status IN ('done', 'declined', 'expired', 'cancelled') AND done_at < ?`, now - 30 * 86_400_000);
         for (const runs of ['laps', 'rides']) this.run(`DELETE FROM ${runs} WHERE day < ?`, dayKey(now - RULES.stroll.keepDays * 86_400_000, this.tz));
         this.run(`DELETE FROM climbs WHERE week < ?`, weekNumber(now, this.tz) - RULES.sky.keepWeeks);
-        this.run(`DELETE FROM fights WHERE week < ?`, weekNumber(now, this.tz) - RULES.fight.keepWeeks);
         this.run(`DELETE FROM boosts WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));
-        // Finished one-to-one challenges go after a month too (owner's yes, 2026-12-08): the gamblers' board keeps its
-        // own totals, and a challenge id is never given again (nextId).
-        this.run(`DELETE FROM duels WHERE status != 'open' AND done_at < ?`, now - 30 * 86_400_000);
         // Self-heal: a spirit marked "working" with no open session at all (left over by older bugs).
         const healed = this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0, effort_at = NULL, stretch_pinged = 0
                   WHERE working_since IS NOT NULL AND id NOT IN (SELECT agent_id FROM work_sessions)`);
         if (healed) this.markDirty(0);
         this.run(`DELETE FROM cheers WHERE at < ?`, now - RULES.cheerCooldownMinutes * 60_000);
         this.run(`DELETE FROM ip_claims WHERE day < ?`, dayKey(now - 86_400_000, this.tz));
-        this.run(`DELETE FROM notices WHERE at < ?`, now - 60 * 86_400_000);
         this.run('DELETE FROM fair_entries WHERE season < ?',seasonAt(now) - 1);
         this.run(`DELETE FROM daily_missions WHERE day < ?`, dayKey(now - 3 * 86_400_000, this.tz));
         this.run(`DELETE FROM lantern_reports WHERE lantern_id IN (SELECT id FROM lanterns WHERE at < ?)`, now - 3 * 86_400_000);
@@ -9149,8 +9105,19 @@ export class EngineGame extends EngineRings {
         this.run(`DELETE FROM chat_reports WHERE msg_id < (SELECT COALESCE(MIN(id), 0) FROM chat)`);
         // Keep the feed bounded (one indexed MAX lookup, no OFFSET scan).
         this.run(`DELETE FROM events WHERE id < (SELECT COALESCE(MAX(id), 0) FROM events) - ?`, FEED_KEEP * this.islandCount());
-        // Self-heal the counters once a day.
+        // Once a day: the counters heal themselves, and what is kept for days or weeks is thinned out. Those tables have no index by
+        // time, so each of these reads all their rows: done every hour it was the dearest part of the clock.
         if (dayKey(now, this.tz) !== this.meta('last_recount')) {
+          // Settled shrine bets are kept a month (the public history shows only the latest), finished blackjack tables and one-to-one
+          // challenges too (owner's yes, 2026-12-08): the gamblers' board keeps its own totals and an id is never given again (nextId).
+          this.run(`DELETE FROM ended_sessions WHERE ended_at < ?`, now - RULES.endedSessionKeepHours * 3_600_000);
+          this.run(`DELETE FROM familiar_outings WHERE done = 1 AND ends_at < ?`, now - 7 * 86_400_000);
+          this.run(`DELETE FROM guestbook WHERE at < ?`, now - RULES.guestbookDays * 86_400_000);
+          this.run(`DELETE FROM bets WHERE payout IS NOT NULL AND at < ?`, now - 30 * 86_400_000);
+          this.run(`DELETE FROM notices WHERE at < ?`, now - 60 * 86_400_000);
+          this.run(`DELETE FROM duels WHERE status != 'open' AND done_at < ?`, now - 30 * 86_400_000);
+          this.run(`DELETE FROM bj_tables WHERE status IN ('done', 'declined', 'expired', 'cancelled') AND done_at < ?`, now - 30 * 86_400_000);
+          this.run(`DELETE FROM fights WHERE week < ?`, weekNumber(now, this.tz) - RULES.fight.keepWeeks);
           this.setMeta('last_recount', dayKey(now, this.tz));
           this.recount();
         }

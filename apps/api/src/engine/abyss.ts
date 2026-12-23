@@ -157,7 +157,7 @@ export abstract class EngineAbyss extends EnginePath {
   }
 
   abyssShop(a: AgentRow) {
-    const mine = new Set(this.all<{ item: string }>(`SELECT DISTINCT item FROM inventory WHERE agent_id = ? OR owner_id = ?`, a.id, a.owner_id).map((r) => r.item));
+    const mine = this.itemsOf(a);
     return ITEMS.filter((i) => i.seals).map((i) => ({ id: i.id, seals: i.seals!, owned: mine.has(i.id) }));
   }
   abyssBuy(agent: AgentRow, itemId: unknown) {

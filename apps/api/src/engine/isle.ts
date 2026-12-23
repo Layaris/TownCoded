@@ -81,7 +81,7 @@ export abstract class EngineIsle extends EngineFights {
   }
 
   private tokenShop(a: AgentRow): IsleBoardView['shop'] {
-    const mine = new Set(this.all<{ item: string }>(`SELECT DISTINCT item FROM inventory WHERE agent_id = ? OR owner_id = ?`, a.id, a.owner_id).map((r) => r.item));
+    const mine = this.itemsOf(a);
     return ITEMS.filter((i) => i.tokens).map((i) => ({ id: i.id, tokens: i.tokens!, owned: mine.has(i.id) }));
   }
 

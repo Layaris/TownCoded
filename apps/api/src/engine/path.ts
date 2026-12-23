@@ -24,13 +24,13 @@ export abstract class EnginePath extends EngineGame {
       `SELECT COUNT(*) AS days, MAX(day = ?) AS today,
               (SELECT taken FROM path_steps WHERE owner_id = ? AND season = ?) AS taken,
               (SELECT GROUP_CONCAT(DISTINCT item) FROM inventory
-                WHERE item LIKE 'path_%' AND (owner_id = ? OR agent_id IN (SELECT id FROM agents WHERE owner_id = ?))) AS own
+                WHERE item LIKE 'path_%' AND agent_id IN (SELECT id FROM agents WHERE owner_id = ?)) AS own
          FROM (SELECT d.day FROM agents a JOIN daily d ON d.agent_id = a.id
                 WHERE a.owner_id = ? AND d.day >= ? AND d.day < ? AND (d.minutes > 0 OR d.tasks > 0)
                UNION SELECT day FROM path_days WHERE owner_id = ? AND day >= ? AND day < ?)`,
-      dayKey(this.now(), this.tz), ownerId, season, ownerId, ownerId, ownerId, first, end, ownerId, first, end,
+      dayKey(this.now(), this.tz), ownerId, season, ownerId, ownerId, first, end, ownerId, first, end,
     )!;
-    return { days: Number(r.days), today: Number(r.today ?? 0) === 1, taken: Number(r.taken ?? 0), own: new Set(r.own?.split(',') ?? []) };
+    return { days: Number(r.days), today: Number(r.today ?? 0) === 1, taken: Number(r.taken ?? 0), own: new Set([...(r.own?.split(',') ?? []), ...this.things(ownerId).map((i) => i.item)]) };
   }
 
   pathView(ownerId: number, season = seasonAt(this.now())): PathView {
