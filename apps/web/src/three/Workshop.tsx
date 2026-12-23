@@ -31,7 +31,7 @@ function WorkshopBuilding({ trade, url, light, snowy }: { trade: string; url: st
       part.castShadow = !window && original.name !== 'workshop-ember';
       part.receiveShadow = true;
       if (!window && !roof) return;
-      const material = roof ? makePaint({ side: original.side, snow: true }) : original.clone();
+      const material = roof ? makePaint({ side: original.side, snow: true, grain: part.geometry.hasAttribute('grain') }) : original.clone();
       if (window) windows.push(material);
       part.material = material;
       altered.push(material);

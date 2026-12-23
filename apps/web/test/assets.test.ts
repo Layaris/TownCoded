@@ -15,7 +15,7 @@ it('every model of the game has its file', () => {
     ...[...names].map((name) => graphicAsset(name)!),
     ...Object.values(landmarkModels).map((name) => `/assets/towncoded-3d-v1/luoghi/${name}.glb`),
     ...[...SQUARE_FILES, 'mast', 'festoon'].map((name) => pourUrl('piazza', name)),
-    ...['ambiente/clan_court-v4', 'ambiente/clan_hall-v3', 'ambiente/clan_bell-v3', 'ambiente/clan_dojo-v3', 'ambiente/clan_onsen-v2', 'ambiente/clan_pond-v2', 'ambiente/clan_koi-v2', 'decorazioni/clan_trophy-v2'].map((name) => `/assets/towncoded-3d-v1/${name}.glb`),
+    ...['ambiente/clan_court-v5', 'ambiente/clan_hall-v4', 'ambiente/clan_bell-v4', 'ambiente/clan_dojo-v4', 'ambiente/clan_onsen-v3', 'ambiente/clan_pond-v3', 'ambiente/clan_koi-v2', 'decorazioni/clan_trophy-v3'].map((name) => `/assets/towncoded-3d-v1/${name}.glb`),
   ];
   expect(urls.filter((url) => !there(url))).toEqual([]);
 });

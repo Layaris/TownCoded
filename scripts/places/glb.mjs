@@ -15,7 +15,7 @@ export function twoFaces(piece) {
   if (!piece.look.both) return piece;
   const n = piece.at.length / 3, back = [];
   for (let i = 0; i < piece.index.length; i += 3) back.push(piece.index[i] + n, piece.index[i + 2] + n, piece.index[i + 1] + n);
-  return { ...piece, look: { ...piece.look, both: false }, at: [...piece.at, ...piece.at], n: [...piece.n, ...[...piece.n].map((v) => -v)], c: [...piece.c, ...piece.c], index: [...piece.index, ...back] };
+  return { ...piece, look: { ...piece.look, both: false }, at: [...piece.at, ...piece.at], n: [...piece.n, ...[...piece.n].map((v) => -v)], c: [...piece.c, ...piece.c], ...(piece.m ? { m: [...piece.m, ...piece.m] } : {}), index: [...piece.index, ...back] };
 }
 /**
  * Sprays of leaves (`fronds`) are cut out of a picture: they cannot be simplified. From afar every other one goes and the rest grow.
@@ -32,6 +32,24 @@ export function thinSprays(piece) {
     index.push(...card);
   }
   return { ...piece, at, index };
+}
+/** From afar no grain is seen: corners made twice only for it become one again. */
+export function smooth(piece) {
+  if (!piece.m) return piece;
+  const seen = new Map(), out = { ...piece, at: [], n: [], c: [], m: [], w: piece.w && [], uv: piece.uv && [], lock: piece.lock && [], index: [] };
+  const map = Array.from({ length: piece.at.length / 3 }, (_, v) => {
+    const of = (list, k) => Array.from(list.slice(v * k, v * k + k)), at = of(piece.at, 3), n = of(piece.n, 3), c = of(piece.c, 3), key = [...at, ...n.map((x) => x.toFixed(2)), ...c.map((x) => x.toFixed(3)), piece.uv ? v : ''].join();
+    let id = seen.get(key);
+    if (id === undefined) {
+      seen.set(key, id = out.at.length / 3);
+      out.at.push(...at); out.n.push(...n); out.c.push(...c); out.m.push(0, 0, 0);
+      out.w?.push(piece.w[v]); out.uv?.push(...of(piece.uv, 2)); out.lock?.push(piece.lock[v]);
+    }
+    return id;
+  });
+  out.index = Array.from(piece.index, (v) => map[v]);
+  if (out.lock) out.lock = Uint8Array.from(out.lock);
+  return out;
 }
 export function glb(name, near, raw = false, coarse = null) {
   const pieces = [...near, ...(coarse ?? [])];
@@ -63,7 +81,7 @@ export function glb(name, near, raw = false, coarse = null) {
   const primitives = pieces.map((m, i) => {
     const material = near.findIndex((other) => other.name === m.name);
     const index = new Uint32Array(m.index), [remap, used] = MeshoptEncoder.reorderMesh(index, true, true);
-    const pos = new Int16Array(used * 4), normal = new Float32Array(used * 4), color = new Uint16Array(used * 4), uv = m.uv ? new Uint16Array(used * 2) : null, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    const pos = new Int16Array(used * 4), normal = new Float32Array(used * 4), color = new Uint16Array(used * 4), uv = m.uv ? new Uint16Array(used * 2) : null, lie = m.m ? new Int16Array(used * 4) : null, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     for (let v = 0; v < remap.length; v++) {
       const to = remap[v] * 4;
       if (remap[v] === 0xffffffff) continue;
@@ -77,6 +95,7 @@ export function glb(name, near, raw = false, coarse = null) {
         const c = m.c[v * 3 + k], step = c > 0.25 ? 1024 : c > 0.06 ? 512 : c > 0.015 ? 256 : 128;
         color[to + k] = Math.min(65535, Math.round((c * 65535) / step) * step);
       }
+      if (lie) lie.set([Math.round(m.m[v * 3] * 125) * 8, Math.round(m.m[v * 3 + 1] * 125) * 8, m.m[v * 3 + 2]], to);
       if (uv) for (let k = 0; k < 2; k++) uv[remap[v] * 2 + k] = Math.round(m.uv[v * 2 + k] * 65535);
       color[to + 3] = m.w ? Math.round(Math.min(2, m.w[v]) * 127.5) * 257 : 65535;
     }
@@ -92,6 +111,8 @@ export function glb(name, near, raw = false, coarse = null) {
         NORMAL: accessor({ bufferView: view(facing, used, 4, 'ATTRIBUTES', 'OCTAHEDRAL'), componentType: 5120, normalized: true, count: used, type: 'VEC3' }),
         COLOR_0: accessor({ bufferView: view(color, used, 8, 'ATTRIBUTES'), componentType: 5123, normalized: true, count: used, type: 'VEC4' }),
         ...(uv ? { TEXCOORD_0: accessor({ bufferView: view(uv, used, 4, 'ATTRIBUTES'), componentType: 5123, normalized: true, count: used, type: 'VEC2' }) } : {}),
+        // Place on the shared picture of the materials, read by painted.ts.
+        ...(lie ? { _GRAIN: accessor({ bufferView: view(lie, used, 8, 'ATTRIBUTES'), componentType: 5122, count: used, type: 'VEC4' }) } : {}),
       },
       indices: accessor({ bufferView: view(corners, corners.length, wide.BYTES_PER_ELEMENT, 'TRIANGLES'), componentType: used > 65535 ? 5125 : 5123, count: corners.length, type: 'SCALAR' }),
       material,

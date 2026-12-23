@@ -40,10 +40,10 @@ describe('models sculpted by scripts/places', () => {
       return [...json.materials, ...json.nodes].map((thing) => thing.name);
     };
     for (const trade of Object.keys(TRADES)) expect(contents(`botteghe/${trade}-v4`), trade).toEqual(expect.arrayContaining(['workshop-roof', 'from-afar']));
-    expect(contents('botteghe/code-v4')).toContain('workshop-ember');
+    expect(contents('botteghe/code-v5')).toContain('workshop-ember');
     for (const piece of ['hall', 'court']) expect(contents(`ambiente/clan_${piece}-v${piece === 'court' ? 4 : 3}`), piece).toContain('andon');
-    expect(contents('ambiente/clan_pond-v2')).toContain('pond-surface');
-    expect(contents('ambiente/clan_bell-v3')).toContain('clan-color');
+    expect(contents('ambiente/clan_pond-v3')).toContain('pond-surface');
+    expect(contents('ambiente/clan_bell-v4')).toContain('clan-color');
   });
 
   it('keeps the pieces of the rings inside the ground that stops a spirit, with a light copy for the island view', () => {

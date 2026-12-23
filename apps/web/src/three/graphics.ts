@@ -205,13 +205,13 @@ export const names = new Set([
 ]);
 // Static assets are cached as immutable, so revised geometry gets a new URL.
 const revisedGraphics: Readonly<Record<string, string | undefined>> = {
-  'botteghe/code': 'botteghe/code-v4',
-  'botteghe/writing': 'botteghe/writing-v4',
-  'botteghe/research': 'botteghe/research-v4',
-  'botteghe/design': 'botteghe/design-v4',
-  'botteghe/data': 'botteghe/data-v4',
-  'botteghe/ops': 'botteghe/ops-v4',
-  'botteghe/other': 'botteghe/other-v4',
+  'botteghe/code': 'botteghe/code-v5',
+  'botteghe/writing': 'botteghe/writing-v5',
+  'botteghe/research': 'botteghe/research-v5',
+  'botteghe/design': 'botteghe/design-v5',
+  'botteghe/data': 'botteghe/data-v5',
+  'botteghe/ops': 'botteghe/ops-v5',
+  'botteghe/other': 'botteghe/other-v5',
   // Homes, rooms and furniture made by scripts/homes.
   'interni/aquarium': 'interni/aquarium-v2',
   'interni/bookshelf': 'interni/bookshelf-v2',
