@@ -21,3 +21,4 @@ Asked by the owner: the faces online looked too round and unnatural; the rest of
 - Beards: the full one is three rows of slender locks that follow the jaw, the short one ends in tufts, the goatee is on the chin (`bend()` in `hair.py` for lines without corners).
 - Seen from very near: lips, light inside the iris, lashes that thin out (`spiritPaint.ts`); collars that never cut each other, a light lining at the neck, coat bands without corners (`trunk()`, `collar()`, `coat()` in `spirit.py`).
 - High clouds are combed by the wind with fewer readings of the noise; finer turf, no step between the rings of land.
+- Hair from above and from behind, the side who plays always sees: a whorl closes the top of the head (`whorl()` in `hair.py`), curls on the neck; `/spirits.html?...&high=0.8` looks from there.

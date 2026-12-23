@@ -503,7 +503,7 @@ def collar(p, color, lift, width, v=1.02, wide=.115, edge=None, cross=.055, end=
         up = lift + over * .012 * order
         # A wider band lies outside the narrow one all around the neck: they never cut each other.
         far = max(0, wide - .102)
-        k = [np.array([0, 1.326 - far * .95, -.176 - up - far * .9]), np.array([s * (.082 + far * .9), 1.334 - far * .95, -.140 - up - far * .8]), np.array([s * (wide + .012 + far * .3), 1.324 - far * .95, -.045]), front(s * wide * .97, 1.255, up + .008), front(s * wide * .66, 1.155, up + .002),
+        k = [np.array([-s * .035, 1.327 - far * .95, -.176 - up - far * .9]), np.array([s * (.082 + far * .9), 1.334 - far * .95, -.140 - up - far * .8]), np.array([s * (wide + .012 + far * .3), 1.324 - far * .95, -.045]), front(s * wide * .97, 1.255, up + .008), front(s * wide * .66, 1.155, up + .002),
              front(s * .010, v + .015, up)]
         if stop is None:
             k += [front(-s * cross, end, up)]

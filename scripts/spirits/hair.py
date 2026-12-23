@@ -154,6 +154,15 @@ def crown(h, places, end, w, top=74, lift=(.045, .075, .070, .040), out=.0, turn
         h.lock([at(f * .92 + phi * .08, top, lift[0]), at(phi + turn * .5, top * .62 + e * .38, lift[1]), at(phi, top * .28 + e * .72, lift[2]), at(phi - turn * .3, e, lift[3] + out)], w(phi) if callable(w) else w, **k)
 
 
+def whorl(h, n=9, w=.096, low=34, turn=26, lift=.030, tone=1.0, start=0, **k):
+    """Where all hair is born: locks that turn out of one point on top of the head and lie down over the others. Who plays sees this side most."""
+    for i in range(n):
+        phi = start + 360 * i / n
+        e = low + h.r.uniform(-7, 9) + 8 * np.cos(np.radians(phi))  # shorter over the forehead
+        h.lock([at(phi + 200, 86, lift - .035), at(phi + 20, 87, lift + .012), at(phi + turn * .4, 74, lift + .045), at(phi + turn * .8, (74 + e) / 2, lift + .058), at(phi + turn, e, lift + .030)],
+               w * h.r.uniform(.9, 1.1), **{'root': .60, 'full': .50, 'point': 1.5, 'high': .42, 'rows': 15, 'sides': 9, 'tone': tone, **k})
+
+
 def fringe(h, locks, root=82, lift=.055, puff=.092, **k):
     """locks: (degrees at the root, x of the end, y of the end, width[, more lift]). They widen early and then run out in a long point."""
     # Shorter and darker ones between them, so no gap shows the edge of the hair on the forehead.
@@ -190,6 +199,7 @@ def hair_bob():
     for i, phi in enumerate(np.linspace(80, 280, 12)):
         p = phi if phi < 180 else phi - 360
         h.lock([at(p, 72, .055), at(p, 28, .105), ring(p, 1.66, .640), ring(p, 1.47, .625), ring(p, 1.385, .545)], .072, root=.4, full=.6, point=2.4, high=.55, tone=1.04)
+    whorl(h)
     # Two long ones frame the face.
     h.both([at(38, 66, .05), at(58, 38, .095), at(66, 12, .090), [.530, 1.60, .245], [.500, 1.42, .275], [.415, 1.350, .285]], .084, root=.5, full=.6, point=2.3, high=.55, tone=1.03)
     fringe(h, [(-60, -.400, 1.760, .080), (-42, -.300, 1.800, .092), (-20, -.175, 1.812, .100), (0, -.040, 1.826, .098, .010), (18, .095, 1.812, .100), (40, .235, 1.806, .098, .008), (58, .385, 1.762, .084)], point=2.1, full=.55)
@@ -203,6 +213,7 @@ def hair_messy():
     crown(h, np.linspace(98, 262, 10), lambda f: -30, .100, out=.045, point=1.7, high=.6)
     crown(h, np.linspace(84, 276, 9), lambda f: -6, .094, top=78, lift=(.06, .115, .115, .150), point=1.6, high=.6, turn=8)
     crown(h, np.linspace(108, 252, 6), lambda f: 24, .090, top=82, lift=(.07, .135, .140, .195), point=1.6, high=.6, turn=-10)
+    whorl(h, 8, low=44, lift=.036)
     # In front of the ears.
     h.both([at(52, 62, .05), at(66, 32, .095), at(70, 8, .080), [.500, 1.66, .175], [.470, 1.555, .215]], .070, point=1.7, high=.55)
     h.both([at(66, 64, .06), at(80, 34, .115), at(84, 10, .125), at(82, -8, .125)], .080, point=1.6, high=.6)
@@ -261,6 +272,7 @@ def hair_long():
     h = Hair('long', 11)
     h.cap(NATURAL, .040)
     long_back(h, .80)
+    whorl(h)
     h.both([at(66, 68, .05), at(80, 34, .090), at(84, 4, .088), [.560, 1.56, .08], [.500, 1.33, .12], [.440, 1.12, .175], [.385, .97, .205]], .086, root=.5, full=.6, point=1.9, high=.52, rows=20)
     h.both([at(38, 66, .05), at(58, 36, .098), at(65, 10, .092), [.505, 1.56, .260], [.462, 1.38, .290], [.395, 1.24, .290]], .070, root=.5, full=.55, point=1.8, high=.55, rows=18, tone=1.04)
     fringe(h, [(-58, -.410, 1.735, .080), (-40, -.310, 1.800, .092), (-22, -.190, 1.835, .096, .008), (-6, -.070, 1.815, .094), (10, .050, 1.850, .092, .010), (26, .165, 1.815, .094), (42, .290, 1.830, .094, .006), (58, .405, 1.740, .080)], point=1.6)
@@ -276,7 +288,7 @@ def hair_twintails():
     # Combed from the middle of the head, and from the nape, to the two ties: none crosses another.
     for s in (-1, 1):
         tie = np.array([s * .415, 2.0, -.12])
-        for phi, th in ((7, 48), (9, 72), (172, 80), (175, 60), (176, 40), (177, 20), (177, 0), (176, -20), (174, -38), (164, -50), (143, -50), (120, -34), (98, -14)):
+        for phi, th in ((7, 48), (9, 72), (20, 87), (172, 80), (175, 60), (176, 40), (177, 20), (177, 0), (176, -20), (174, -38), (164, -50), (143, -50), (120, -34), (98, -14)):
             a = at(s * phi, th, -.030)
             m = (a * .5 + tie * .5)
             d = unit(m - CENTER)
@@ -373,7 +385,9 @@ def hair_curly():
     h = Hair('curly', 17)
     h.cap(lambda f: np.minimum(NATURAL(f), 27), .060, tone=.70)
     edge = lambda f: float(np.interp(f, [0, 35, 52, 64, 72, 84, 100, 125, 180], [24, 21, 16, 3, -7, -4, -9, -28, -37]))
-    mop(h, ((18, 44, edge, .074, .078, 0), (16, 60, lambda f: edge(f) + (18 if f > 60 else 10), .078, .112, 11), (13, 76, lambda f: max(edge(f) + 32, 38), .080, .138, 4), (8, 87, lambda f: 60, .076, .158, 20)))
+    mop(h, ((18, 44, edge, .074, .078, 0), (16, 60, lambda f: edge(f) + (18 if f > 60 else 10), .078, .112, 11), (13, 76, lambda f: max(edge(f) + 32, 38), .080, .138, 4), (8, 87, lambda f: 60, .076, .158, 20),
+            # On the neck, where the first ones leave the head bare.
+            (17, 16, lambda f: edge(f) + 4 if f > 92 else None, .072, .092, 6)))
     return h.finish(HEAD)
 
 
@@ -395,7 +409,7 @@ def hair_curly_long():
     h = Hair('curly_long', 19)
     h.cap(lambda f: np.minimum(NATURAL(f), 27), .060, tone=.70)
     edge = lambda f: float(np.interp(f, [0, 30, 50, 70, 180], [25, 22, 17, 6, 2]))
-    mop(h, ((14, 46, edge, .074, .074, 0), (12, 64, lambda f: edge(f) + 12, .078, .106, 13), (8, 84, lambda f: 48, .078, .136, 6)), cut=30)
+    mop(h, ((14, 46, edge, .074, .074, 0), (12, 64, lambda f: edge(f) + 12, .078, .106, 13), (8, 84, lambda f: 48, .078, .136, 6), (15, 38, lambda f: 0 if f > 88 else None, .076, .096, 7), (18, 70, lambda f: 34 if f > 138 else None, .080, .128, 0)), cut=30)
     # A darker curtain under the curls, so nothing shows through.
     for phi in np.linspace(112, 248, 8):
         p = phi if phi < 180 else phi - 360
