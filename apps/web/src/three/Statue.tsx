@@ -15,6 +15,8 @@ import { onStage } from './onStage';
 import { useReducedMotion } from './useReducedMotion';
 import { V, toonMaterial, voxGeometry, type Part } from './voxel';
 import { walkers } from './walkers';
+import { myFight } from './fights';
+import { myGame } from './playground';
 
 /** The name shows to who walks this near. */
 const NEAR = 3.6;
@@ -78,6 +80,8 @@ export function Statue({ view, walking, lite }: { view: StatueView; walking: boo
   useFrame((frame) => {
     let here = false;
     for (const w of walkers.values()) if (w.local && Math.hypot(w.x - STATUE.x, w.z - STATUE.z) < NEAR) here = true;
+    // Its words would cover a game or a duel fought beside it.
+    if (here && (myGame() || myFight())) here = false;
     if (here !== near) setNear(here);
     const far = Math.hypot(frame.camera.position.x - STATUE.x, frame.camera.position.y, frame.camera.position.z - STATUE.z);
     if (fine ? far > (lite ? 15 : 24) : far < (lite ? 12 : 20)) setFine(!fine);
