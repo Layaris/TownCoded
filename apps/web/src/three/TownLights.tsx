@@ -64,11 +64,16 @@ export function TownLights({ world, night, hour, weather, working }: {
       wet: kind === 'rain' ? .8 : kind === 'storm' ? 1 : 0,
       clouds: (1 - night) * (1 - light.cover) * .34,
       zenith: light.zenith, horizon: light.horizon, below: light.below,
+      sunAt: light.keyAt.clone().normalize(),
+      sunAir: light.key.clone().lerp(light.horizon, .45).convertLinearToSRGB(),
+      haze: (1 - night) * (1 - light.cover) * (.25 + .75 * (1 - THREE.MathUtils.smoothstep(light.keyAt.y / light.keyAt.length(), .3, .8))),
       rim: light.high.clone().lerp(light.key, .35).multiplyScalar(.42 + night * .1),
     };
   }, [hour, kind, night]);
   const drift = useMemo(() => new THREE.Vector2(), []);
   useFrame((_, dt) => {
+    // With "reduce motion" the rings of the rain open slowly, like the rain itself.
+    town.townTime.value = (town.townTime.value + Math.min(dt, .1) * (still ? .3 : 1)) % 900;
     if (still) return;
     drift.x = (drift.x + Math.min(dt, .1) * .0032) % 1;
     leafClock.value += Math.min(dt, .1);
@@ -84,6 +89,9 @@ export function TownLights({ world, night, hour, weather, working }: {
       town.townClouds.value = look.clouds;
       town.townWet.value = look.wet;
       town.townRim.value.copy(look.rim);
+      town.townSunAt.value.copy(look.sunAt);
+      town.townSunAir.value.copy(look.sunAir);
+      town.townHaze.value = look.haze;
       town.townZenith.value.copy(look.zenith);
       town.townHorizon.value.copy(look.horizon);
       town.townBelow.value.copy(look.below).multiplyScalar(.42);
