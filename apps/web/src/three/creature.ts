@@ -29,9 +29,9 @@ for (const fish of ['medaka', 'carp', 'namazu', 'yamame', 'koi', 'dragon_koi', '
 const VERSION: Record<string, number> = Object.fromEntries([
   'pit-oni-blue', 'pit-oni-red', 'pit-armour', 'pit-crow', 'pit-umbrella', 'pit-lantern', 'yokai-jorogumo', 'yokai-tengu', 'crane', 'crane-legend', 'crow', 'crow-legend',
   'neko', 'kitsune', 'shiba', 'tanuki', 'red_panda', 'moon_rabbit', 'ltd_snow_fox', 'ltd_silver_tanuki', 'ltd_sakura_rabbit', 'fox', 'fox-legend', 'cat', 'cat-legend', 'deer', 'deer-legend', 'tanuki-ai', 'tanuki-legend', 'rabbit', 'rabbit-legend',
-  'wisp-legend', 'ltd_lucky_crane', 'ltd_uguisu', 'fish-kumojira', 'fish-ebi', 'fish-kame', 'fish-kirisame', 'fish-hotaru_ika',
+  'yokai-kappa', 'yokai-bakeneko', 'yokai-umibozu', 'wisp-legend', 'ltd_lucky_crane', 'ltd_uguisu', 'fish-kumojira', 'fish-ebi', 'fish-kame', 'fish-kirisame', 'fish-hotaru_ika',
 ].map((file) => [file, 2]));
-VERSION.baby_dragon = 3;
+for (const file of ['baby_dragon', 'yokai-jorogumo', 'yokai-tengu']) VERSION[file] = 3;
 
 /** `stone` and `ghost`: how the animals look in the graveyard. */
 export type Finish = 'stone' | 'ghost';
@@ -220,6 +220,11 @@ export function foldWings({ bones, more, shape }: Pick<PetFrame, 'bones' | 'more
       arm.rotation.set(0, side * shut * 0.42, side * (beat * 0.62 + open * 0.1 - shut * 1.36), 'ZYX');
       arm.scale.setScalar(lerp(0.66, 1, open));
       hand.rotation.set(0, side * shut * 1.12, side * late * 0.5, 'ZYX');
+    } else if (more.has('frontLb')) {
+      // Who stands like a man (the tengu) wears them on the back: feathers down, the elbow up.
+      arm.rotation.set(-1.32 + open * 0.3, side * shut * 0.14, side * (shut * 0.55 + open * 0.34 + beat * 0.55), 'ZYX');
+      arm.scale.setScalar(lerp(0.9, 1.1, open));
+      hand.rotation.set(0, side * (shut * 1.25 - open * 0.08), side * late * 0.45, 'ZYX');
     } else {
       arm.rotation.set(0, side * shut * 0.75, side * (open * 0.12 + beat * 0.62 - shut * 0.25));
       arm.scale.setScalar(lerp(0.86, 1.12, open));

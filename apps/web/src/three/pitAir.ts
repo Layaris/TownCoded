@@ -217,8 +217,14 @@ const web = () => {
 const maple = () => {
   const bits: Bit[] = [{ g: pipe([[0, -2.4, 0], [0.12, -0.6, 0], [-0.1, 0.9, 0.06], [0.2, 2.2, 0]], 0.13, 8, 14), c: '#6a4a3c', low: '#33242a' }];
   for (const [x, y, z] of [[0.9, 1.7, 0.2], [-0.95, 1.25, 0.1], [0.55, 2.5, -0.2]] as const) bits.push({ g: pipe([[0, y - 0.8, 0], [x * 0.5, y - 0.2, z * 0.5], [x, y, z]], 0.05, 6, 8), c: '#6a4a3c' });
-  // Both faces of a flat leaf with five points: there are hundreds.
-  const edge = Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * TAU, r = i % 2 ? 0.055 : 0.15; return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r); });
+  // Both faces of a real maple leaf, seven long fingers around the stalk: there are hundreds.
+  const edge = [new THREE.Vector2(-0.008, -0.15), new THREE.Vector2(-0.008, -0.045)];
+  [-2.25, -1.5, -0.75, 0, 0.75, 1.5, 2.25].forEach((a, i, all) => {
+    const long = [0.085, 0.135, 0.165, 0.185, 0.165, 0.135, 0.085][i]!, to = (t: number, r: number) => new THREE.Vector2(Math.sin(t) * r, Math.cos(t) * r);
+    edge.push(to(a - 0.17, long * 0.56), to(a, long), to(a + 0.17, long * 0.56));
+    if (i < all.length - 1) edge.push(to(a + 0.375, 0.048));
+  });
+  edge.push(new THREE.Vector2(0.008, -0.045), new THREE.Vector2(0.008, -0.15));
   const face = new THREE.ShapeGeometry(new THREE.Shape(edge)), leaf = mergeGeometries([face, face.clone().rotateY(Math.PI)])!;
   const crowns = [[0.95, 1.8, 0.2, 0.72], [-0.95, 1.4, 0.1, 0.66], [0.45, 2.7, -0.15, 0.82], [-0.25, 2.2, 0.35, 0.66]] as const;
   crowns.forEach(([x, y, z, r], k) => {

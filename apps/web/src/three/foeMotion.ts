@@ -538,26 +538,28 @@ const umibozu: Pose = (o, set, s) => {
       set(`end${n}`, 0, 0, sin(o.now * 1.3 + n - 1.4) * 0.3 * side);
     }
   };
+  // The sea around him stays flat: only he leans.
+  const lean = (by: number) => set('body', by);
   arms(0, 0);
   if (o.pose === 'wind') {
     arms(-0.8, 0.5);
-    s.lean = -0.18;
+    lean(-0.18);
     s.y += 0.3;
   } else if (o.pose === 'hit') {
     arms(0.6, -0.5, -0.4);
-    s.lean = 0.35;
+    lean(0.35);
   } else if (o.pose === 'wind2' || o.pose === 'wind3') {
     s.wide = 1.08;
-    s.lean = -0.25;
+    lean(-0.25);
     arms(-0.3, 0.7);
     set('head', -0.3);
   } else if (o.pose === 'hit2' || o.pose === 'hit3') {
-    s.lean = 0.2 + sin(o.now * 8) * 0.04;
+    lean(0.2 + sin(o.now * 8) * 0.04);
     arms(0.2, 0.2);
     set('head', 0.2);
   } else if (o.pose === 'stun') {
     // His chin and his hands on the boards.
-    s.lean = 0.62;
+    lean(0.62);
     s.y = -0.7;
     arms(0.7, -0.4);
     set('head', 0.2, 0, sin(o.now * 3) * 0.1);
