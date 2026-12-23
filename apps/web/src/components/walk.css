@@ -138,7 +138,7 @@
   .walk-hud header button { padding-inline:12px; }
   .walk-hud header button:has(.walk-ico) { min-width:46px; padding-inline:8px; }
   .walk-hud header .walk-ico { font-size:26px; }
-  .walk-door { bottom:calc(var(--b) + 172px); }
+  .walk-hud .walk-door { bottom:calc(var(--b) + 172px); width:max-content; max-width:min(236px,92vw); padding-inline:14px; }
   /* Words go to the top: the hands are at the bottom. */
   .walk-hud :is(.walk-hint,.tour-card) { top:calc(max(12px,env(safe-area-inset-top)) + 56px); bottom:auto; }
   .walk-hud .walk-hint { left:calc(max(12px,env(safe-area-inset-left)) + 56px); right:max(12px,env(safe-area-inset-right)); width:auto; max-width:none; transform:none; padding:8px 14px; font-size:14px; }

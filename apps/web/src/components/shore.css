@@ -25,6 +25,7 @@
 .walk-hud .shore-caught { top:auto; bottom:calc(max(34px,env(safe-area-inset-bottom)) + 62px); left:50%; transform:translateX(-50%); width:max-content; max-width:min(92%,380px); padding:13px 24px 14px; pointer-events:none; border:2px solid #cfe9f2; animation:shore-pop .45s cubic-bezier(.2,1.5,.4,1) both; }
 @keyframes shore-pop { from { opacity:0; translate:0 26px; scale:.85; } }
 .walk-hud:has(.shore-caught) .fight-near { display:none; }
+@media (any-pointer:coarse) { .walk-hud:has(.shore-caught) .walk-door { display:none; } }
 /* On a wide screen beside the spirit, not over the fish it holds up. */
 @media (min-aspect-ratio:1/1) { .walk-hud .shore-caught { left:auto; right:max(24px,4vw); transform:none; } }
 .walk-hud .shore-caught h2 { font-size:25px; line-height:1.2; }

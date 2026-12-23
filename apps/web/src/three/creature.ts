@@ -34,13 +34,13 @@ const VERSION: Record<string, number> = Object.fromEntries([
 export type Finish = 'stone' | 'ghost';
 export interface CreatureLook { url: string; tint: string | null; finish?: Finish }
 
-/** The sculpted animal for a model of the game: `pet:neko`, `familiar:fox:#f08a4b`, `familiar:fox:#f08a4b:legend`, `familiar:fox:#f08a4b::ghost`. */
+/** The sculpted animal for a model of the game: `pet:neko`, `familiar:fox:#f08a4b`, `familiar:fox:#f08a4b:legend`, `familiar:fox:#f08a4b::ghost`; `pet:neko:in` (indoors) is the same animal. */
 export function creatureFor(model: string): CreatureLook | null {
   const [space, id, color, form, finish] = model.split(':');
   const file = FILES[`${space}:${id}${form ? `:${form}` : ''}`] ?? FILES[`${space}:${id}`];
   if (!file) return null;
   const version = VERSION[file];
-  return { url: `${graphicsAssets}/creature/${file}.glb${version ? `?v=${version}` : ''}`, tint: color ?? null, finish: finish as Finish | undefined };
+  return { url: `${graphicsAssets}/creature/${file}.glb${version ? `?v=${version}` : ''}`, tint: color?.startsWith('#') ? color : null, finish: finish as Finish | undefined };
 }
 
 const VERTEX = /* glsl */ `
