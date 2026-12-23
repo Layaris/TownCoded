@@ -46,8 +46,6 @@
 .town-paper .profile .badge:not(.locked) { border-color: #ba8d61; }
 .town-paper .profile .stat b.ki { color: var(--gold); }
 .town-paper .hero { min-height: min(890px, max(680px, 100svh)); }
-.town-paper .hero-canvas { z-index: 0; isolation: isolate; }
-.town-paper .hero-shade { z-index: 1; background: linear-gradient(90deg, #f9efdf 0%, #f9efdfed 40%, #f9efdf26 83%), linear-gradient(0deg, #f5ecdf 0%, transparent 24%); }
 .town-paper .hero h1 { color: #34393a; text-shadow: none; }
 .town-paper .hero p.lead, .town-paper .hero .kicker { color: #414b50; text-shadow: none; }
 .town-paper .prompt-box { background: #fff8ee; }
@@ -107,7 +105,6 @@
 .milestone-icon { display: grid; place-items: center; flex: none; min-width: 26px; height: 26px; border-radius: 8px; background: #e8d3ae; color: #69452c; }
 @media (max-width: 640px) {
   .town-paper .topnav .island-brand img { width: 33px; height: 33px; }
-  .town-paper .hero-shade { background: linear-gradient(120deg, #f9efdfee 15%, #f9efdfca 73%, #f9efdf70), linear-gradient(0deg, #f5ecdf 0%, transparent 15%); }
   .town-paper .chapter-index { flex-wrap: nowrap; overflow-x: auto; top: 57px; }
   .town-paper .chapter-index .row { flex-wrap: nowrap !important; }
   .town-paper .chapter-index .chip { white-space: nowrap; }
@@ -119,12 +116,6 @@
 .town-paper .rarity-epic, .town-paper .aura-epic { color: #805218; text-shadow: none; }
 .town-paper .rarity-legendary, .town-paper .aura-legendary { color: #704787; text-shadow: none; }
 .town-paper .profile .dim > b { color: var(--gold) !important; }
-.town-paper .hero-content { padding-block: clamp(40px, 6vw, 85px) 48px; }
-@media (min-width: 901px) {
-  .town-paper .hero-content { justify-items: start; text-align: left; }
-  .town-paper .hero-canvas { left: 31%; }
-  .town-paper .hero-content > * { max-width: 550px; }
-}
 
 .town-paper .tutorial-link, .town-paper .tutorial-link:hover, .town-paper .tutorial-link:focus-visible {
   color: #754d2b;

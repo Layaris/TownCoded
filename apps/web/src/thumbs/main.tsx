@@ -2,9 +2,7 @@
 // background so `scripts/shop-thumbs.mjs` can save it as the static preview shown in the shop.
 import { StrictMode, Suspense, useEffect, useMemo, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { enableMeshopt } from '../three/gltf';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { DEFAULT_LOOK, ITEM_BY_ID, type AgentView, type MountKind, type MountStage, type PlotView, type Shape } from '@towncoded/shared';
 import { Mount, isMount, type MountHandle } from '../three/Mount';
@@ -52,11 +50,6 @@ function spirit(): AgentView {
     accessory: slot === 'accessory' ? id : null, aura: slot === 'aura' ? id : null, trail: slot === 'trail' ? id : null, status: 'home', since: 0, island: null, plot: null, ownerTag: null, emote: null, emoteUntil: 0,
     glowUntil: 0, cheers: 0, clan: null, badges: 0, stars: 0, streak: 0, visit: null, ais: [],
   };
-}
-
-function Model({ url }: { url: string }) {
-  const gltf = useLoader(GLTFLoader, url, enableMeshopt);
-  return <primitive object={gltf.scene} />;
 }
 
 /** A mount standing still, half turned. */

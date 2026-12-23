@@ -79,12 +79,6 @@ export const turned = (points: readonly (readonly [number, number])[], sides = 2
   return new THREE.LatheGeometry(line.map((p) => new THREE.Vector2(Math.max(0, p.x), p.y)), sides, from, arc);
 };
 export const pipe = (points: readonly V3[], r: number, sides = 7, rows = points.length * 5) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), rows, r, sides);
-/** Flat faces, for cut stone. */
-export const facets = (g: THREE.BufferGeometry) => {
-  const flat = g.index ? g.toNonIndexed() : g;
-  flat.computeVertexNormals();
-  return flat;
-};
 export const plate = (draw: (s: THREE.Shape) => void, depth = 0.04, bevel = 0.012) => {
   const s = new THREE.Shape();
   draw(s);

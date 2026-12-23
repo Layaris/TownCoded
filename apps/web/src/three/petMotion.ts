@@ -241,7 +241,7 @@ export class PetMind {
   }
 
   private feel(want: Pose, mood: NonNullable<PetAct['mood']>) {
-    const { build, leg, height } = this.body.shape;
+    const { build, leg } = this.body.shape;
     const t = this.clock;
     if (mood === 'asleep') {
       want.headYaw = want.headRoll = 0;

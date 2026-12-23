@@ -594,7 +594,7 @@ export class Combat {
 
   /** A shot leaves the hand, straight at the nearest one. */
   private throwShot(who: number, blow: Shot, now: number, turn = 0) {
-    const a = this.who[who]!, b = RULES.fight[blow];
+    const a = this.who[who]!;
     const to = this.who.filter((_, i) => this.foe(who, i)).sort((x, y) => Math.hypot(x.x - a.x, x.z - a.z) - Math.hypot(y.x - a.x, y.z - a.z))[0];
     if (!to) return;
     this.shoot(who, blow, to, now, 1, turn);

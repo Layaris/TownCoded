@@ -1,7 +1,7 @@
 import { RULES, type WorldSnapshot } from '@towncoded/shared';
 import { BENCHES, LANTERN_POSTS, PLAZA_LIGHTS, plotToWorld } from './layout';
 import { DECOR_SPOTS } from './models';
-import { RADIUS, boxOf, touch, type Solid } from './touch';
+import { boxOf, type Solid } from './touch';
 
 export { RADIUS, boxOf, touch, type Solid } from './touch';
 

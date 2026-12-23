@@ -37,7 +37,6 @@ const LAND = {
   'ambiente/plot_fence-v2': 'Recinto del terreno', 'ambiente/plot_sign-v2': 'Cartello con il nome', 'ambiente/clan_banner-v2': 'Stendardo del clan', 'ambiente/delivery_parcel-v2': 'Pacco da consegnare', 'ambiente/work_terminal-v2': 'Terminale dello spirito al lavoro',
   'ambiente/stone_stairs-v2': 'Scale di pietra', 'ambiente/wood_bench-v2': 'Panchina', 'extra/ofuda': 'Spirito di carta, primo grado',
 };
-const EVENTS = { capsule_kiosk: 'Chiosco delle capsule', festival_garland: 'Festone della festa', wish_rack: 'Rastrelliera dei desideri', rain_cloud: 'Nuvola di pioggia', shooting_star: 'Stella cadente', sky_rainbow: 'Arcobaleno' };
 const GEAR = { 'fishing_rod-v2': 'Canna da pesca', 'tackle_box-v2': 'Cassetta da pesca', 'fishing_bucket-v2': 'Secchio dei pesci' };
 /** Same model under two names, or replaced and kept only for old pages. */
 const DOUBLES = /^(catalogo\/(well|notice_board|shrine|ramen_alley|onsen|arcade_hall|great_torii|sky_pagoda|sky_bridge|paper_lanterns|shikigami)|ambiente\/(covered_market|order_board|shrine|construction_scaffold)|eventi\/(sky_ferry|wish_lantern|night_market_awning|traveler)|interni\/(tatami|washitsu-.*))(-|$)/;
@@ -111,7 +110,7 @@ export function buildList(game, root) {
   section('Luoghi ed edifici dell’isola', '', glb(PLACES));
   section('Botteghe dei mestieri', '', Object.keys(TRADES).map((t) => ({ it: WORKSHOP_NAMES[t].it, pics: [`glb:botteghe/${t}-v4`] })));
   section('Edifici del clan', '', Object.entries({ hall: 'Sala del clan', dojo: 'Dojo', onsen: 'Onsen del clan', pond: 'Stagno', koi: 'Koi dello stagno', court: 'Cortile', bell: 'Campana del clan', trophy: 'Trofeo del torneo' }).map(([p, it]) => ({ it, pics: [`clan:${p}`] })));
-  section('Eventi e cimitero', '', [...glb(EVENTS, 'eventi/'), { it: 'Lapide del cimitero', pics: ['vox:tomb:#9fb4c7'] }, { it: 'Recinto dei famigli', pics: ['vox:familiar-pen'] }]);
+  section('Cimitero', '', [{ it: 'Lapide del cimitero', pics: ['vox:tomb:#9fb4c7'] }, { it: 'Recinto dei famigli', pics: ['vox:familiar-pen'] }]);
   for (const [theme, [title, pieces]] of Object.entries(RING)) {
     const place = { bamboo: ['giorno', 'notte-a-piedi'], snow: ['giorno', 'notte'], volcano: ['giorno', 'notte'], sea: ['giorno', 'notte'] }[theme];
     const file = { bamboo: 'bambu', snow: 'neve', volcano: 'vulcano', sea: 'mare' }[theme];

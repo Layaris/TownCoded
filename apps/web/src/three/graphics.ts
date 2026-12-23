@@ -7,7 +7,7 @@ export const detailedGraphics = new URLSearchParams(globalThis.location?.search)
 /** The spirits sculpted again (scripts/spirits). The first ones are still there with `?spirits=old`, to compare. */
 export const newSpirits = new URLSearchParams(globalThis.location?.search).get('spirits') !== 'old';
 
-const names = new Set([
+export const names = new Set([
   'botteghe/code',
   'botteghe/writing',
   'botteghe/research',
@@ -184,12 +184,6 @@ const names = new Set([
   'eventi/wish_lantern',
   'eventi/night_market_awning',
   'eventi/traveler',
-  'eventi/wish_rack',
-  'eventi/capsule_kiosk',
-  'eventi/festival_garland',
-  'eventi/rain_cloud',
-  'eventi/shooting_star',
-  'eventi/sky_rainbow',
   'attivita/fishing_rod',
   'attivita/tackle_box',
   'attivita/fishing_bucket',

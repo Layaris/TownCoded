@@ -3,7 +3,7 @@ import type { AbyssBoss, PalKind } from '@towncoded/shared';
 import { ready, sfxOn, strike, takesOf, type Playing } from './audio/mixer';
 import type { Clip } from './audio/packs';
 import { setPace } from './sound';
-import { onPit, usePit, type Descent } from './three/abyss';
+import { onPit, type Descent } from './three/abyss';
 import { aside, hearing } from './three/walkers';
 
 /** The voices of the pagoda. Its pack comes home at the gate, never before. */

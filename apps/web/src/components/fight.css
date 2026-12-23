@@ -157,9 +157,8 @@
   .fight-near kbd, .fight-legend .fight-mouse { display:none; }
   .fight-legend .fight-touch { display:inline; }
   .fight-legend { bottom:auto; top:31%; max-width:calc(100vw - 24px); font-size:13px; }
-  .fight-near { bottom:calc(var(--b) + 172px); }
-  /* A door here too: the challenge goes over its button. */
-  .walk-hud:has(.walk-door) .fight-near { bottom:calc(var(--b) + 226px); }
+  /* Over the button of a door, and over the throw of who has a mount. */
+  .fight-near { bottom:calc(var(--b) + 226px); }
   /* The hand strikes with the big button; jump, slide, guard and special sit around it. */
   .walk-hud .fight-hit { right:var(--r); bottom:var(--b); width:84px; height:84px; }
   .fight-hit svg { width:36px; height:36px; }
@@ -216,4 +215,4 @@ html:not([data-pad]) .fight-pad, html[data-pad] :is(.fight-mouse,.fight-touch), 
 .move-stage svg { position:absolute; inset:0; width:100%; height:100%; }
 .move-stage b { position:relative; font:400 22px/1.2 var(--shout); color:#fff; text-shadow:0 0 10px var(--c2),0 1px 3px #000; }
 .move-maker .row { gap:8px; margin-top:4px; }
-@media (any-pointer:coarse) and (max-height:500px) { .walk-hud:has(.walk-door) .fight-near { bottom:76px; } }
+@media (any-pointer:coarse) and (max-height:500px) { .fight-near { bottom:76px; } }

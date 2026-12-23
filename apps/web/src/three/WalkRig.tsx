@@ -6,14 +6,17 @@ import { RULES, isMountKind, strollGear, type WorldSnapshot } from '@towncoded/s
 import { islandReach, isletLocal, plotPlacement, plotToWorld } from './layout';
 import { play, skySound } from '../sfx';
 import { useReducedMotion } from './useReducedMotion';
-import { SLICE, VIEW, advance, bedOf, clearCrown, clearView, doorsOf, landUnder, shove, solidsOf, startSlide, thingsOf, turn, underCrown, type Body, type Door, type Run, type Solid, type Steering } from './walkGround';
+import {
+  SLICE, VIEW, advance, bedOf, clearCrown, clearView, doorsOf, landUnder, shove, solidsOf, startSlide, thingsOf, turn, underCrown,
+  type Body, type Door, type Run, type Solid, type Steering,
+} from './walkGround';
 import { gardenParts, petParts } from './models';
 import { Vox } from './Vox';
 import { Kon, type KonHandle } from './Kon';
 import { SoftGraphic } from './GraphicAppear';
 import { HOVER, dropWalker, listen, putWalker, walkers } from './walkers';
 import { saySlam, setStones } from './duelMotion';
-import { acts, clock, gesture, jolt, legs, myFight, onFight, onHill, press, pump, sayWord, seats, shake } from './fights';
+import { acts, clock, gesture, jolt, legs, myFight, onFight, press, pump, sayWord, seats, shake } from './fights';
 import { myPace } from './skills';
 import { canToss, myGame, onPlay, rise, tossed } from './playground';
 import { fallsOf, fly } from './flight';

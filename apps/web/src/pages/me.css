@@ -128,7 +128,6 @@
 .me-page .feed li:has(.milestone-icon) { grid-template-columns: auto auto minmax(0, 1fr); }
 #me-panel-ai > .panel:not(:last-child) { margin-bottom: 16px !important; }
 .me-stats { display: grid; gap: 12px; }
-.me-page .admin-console { margin-top: 16px !important; }
 /* The header already says name, Ki and island: here only the little landscape stays. */
 .me-page .today-board { margin: 0; grid-template-columns: 190px minmax(0, 1fr); }
 .me-page .today-intro { padding: 18px; }

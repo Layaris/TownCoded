@@ -1,8 +1,14 @@
-import { FOE_POSES, FOE_SLOTS, HEROES, OFUDA, abyssFloor, abyssLand, abyssWeek, depthOf, type AbyssBoss, type AbyssEvent, type AbyssPhase, type AbyssView, type AbyssWord, type FloorPlan, type FoeAt, type FoeKind, type FoePose, type HeroState, type Ofuda, type ZoneShape, type WeekPlan, type ZoneLook } from './abyss.js';
+import {
+  FOE_POSES, FOE_SLOTS, HEROES, OFUDA, abyssFloor, abyssLand, abyssWeek, depthOf, type AbyssBoss, type AbyssEvent, type AbyssPhase,
+  type AbyssView, type AbyssWord, type FloorPlan, type FoeAt, type FoeKind, type FoePose, type HeroState, type Ofuda, type ZoneShape,
+  type WeekPlan, type ZoneLook,
+} from './abyss.js';
 import { bossBrain, bossFloor, bossStruck } from './abyssBoss.js';
 import { palHelps, type Pal } from './abyssPals.js';
 import { BRAINS, FLOOR_SCRIPTS } from './abyssFoes.js';
-import { Combat, believable, fighter, rested, type Blow, type BlowEvent, type Fighter, type FightMove, type FighterInfo, type Harm } from './combat.js';
+import {
+  Combat, believable, fighter, rested, type Blow, type BlowEvent, type Fighter, type FightMove, type FighterInfo, type Harm,
+} from './combat.js';
 import { type StrollStep } from './stroll.js';
 import { bodyOf } from './classes.js';
 import { RULES } from './rules.js';

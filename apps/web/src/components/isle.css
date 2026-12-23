@@ -112,7 +112,7 @@ body:has(.isle-call) .isle-lobby { display:none; }
   .walk-hud header span:first-child button:is(:not([aria-pressed=true]),:not(:only-child)) .walk-short { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 }
 /* An open list covers the ground: no button of a door on top of its lines. */
-.walk-hud:has(.fight-panel) :is(.walk-door,.fight-near) { display:none; }
+.walk-hud:has(.fight-panel) :is(.walk-door,.fight-near,.shore-basket) { display:none; }
 /* A list is open: the thumbs are reading, not walking. */
 @media (any-pointer:coarse) {
   .walk-hud:has(.fight-panel) :is(.walk-thumb,.walk-jump,.walk-slide,.walk-low,.walk-cloud,.walk-toss) { display:none; }

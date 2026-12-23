@@ -122,16 +122,8 @@
 :root[data-theme="dark"] .town-paper :is(.avatar-stage, .look-preview, .interior-stage) {
   background: radial-gradient(ellipse at 48% 39%, #475573, #242c43);
 }
-:root[data-theme="dark"] .town-paper .hero-shade {
-  background: linear-gradient(90deg, #121724 0%, #121724eb 38%, #12172435 84%), linear-gradient(0deg, #121724 0%, transparent 24%);
-}
 :root[data-theme="dark"] .town-paper .hero h1 { color: var(--text); }
 :root[data-theme="dark"] .town-paper .hero :is(p.lead, .kicker) { color: var(--dim); }
-@media (max-width: 640px) {
-  :root[data-theme="dark"] .town-paper .hero-shade {
-    background: linear-gradient(120deg, #121724f5 10%, #121724e0 60%, #12172499), linear-gradient(0deg, #121724, transparent 19%);
-  }
-}
 :root[data-theme="dark"] .island-chat-dock .chat-meta a { color: var(--sakura); }
 :root[data-theme="dark"] .town-paper :is(.rank-path[data-closer="true"], .hook-status [data-hook="recent"], .islet-mini > div:not(.locked)) {
   color: var(--mint);

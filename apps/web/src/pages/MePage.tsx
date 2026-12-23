@@ -9,7 +9,6 @@ import { navigate, useHash } from '../router';
 import { modelName } from '../modelName';
 import { resetSessionProbe } from '../signedIn';
 import { LookPickers } from './ClaimPage';
-const AvatarStage = lazy(() => import('../three/AvatarStage').then((m) => ({ default: m.AvatarStage })));
 import { DailyGift } from '../components/DailyGift';
 import { RankProgress } from '../components/RankProgress';
 import { Inbox } from '../components/Inbox';
@@ -29,9 +28,10 @@ import { DailyMissions, scrollWhenReady } from '../components/DailyMissions';
 import { AdminConsole } from '../components/AdminConsole';
 import { panelId, SectionTabs, tabId, type SectionTab } from '../components/SectionTabs';
 import './me.css';
+const AvatarStage = lazy(() => import('../three/AvatarStage').then((m) => ({ default: m.AvatarStage })));
 
 export default function MePage() {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const [session, setSession] = useState<SessionInfo | null | undefined>(undefined);
   const tools = useGuide(!!session);
   const [again, setAgain] = useState(0);

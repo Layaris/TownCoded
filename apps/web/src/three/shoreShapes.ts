@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SKY_FISH_BY_ID } from '@towncoded/shared';
-import { PI, TAU, ball, box, cheeks, lump, model, pipe, plate, ring, rod, turned, type Bit, type V3 } from './isleShapes';
+import { PI, TAU, ball, box, model, pipe, plate, ring, rod, turned, type Bit } from './isleShapes';
 
 /**
  * What is found outdoors on foot, modelled in code: the hidden chest, the mound of a hole, the ink print. One painted mesh

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CLASS_SKILLS, FIGHT_STYLES, RULES, fightLevel, fightPrize, isMaster, other, type FightGain, type FightView, type Side } from '@towncoded/shared';
+import {
+  CLASS_SKILLS, FIGHT_STYLES, RULES, fightLevel, fightPrize, isMaster, other, type FightGain, type FightView, type Side,
+} from '@towncoded/shared';
 import { useLang } from '../i18n';
 import { ready } from '../audio/mixer';
 import { fightSound } from '../sfx';
@@ -202,7 +204,7 @@ export function fightKey(code: string, down: boolean, repeat: boolean): boolean 
 
 /** Bars, words and the three buttons, for the spirit steered from this page. */
 export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (open: boolean) => void; onAgain: (handle: string, stake?: number) => void }) {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const w = t.fight;
   useFights();
   const live = myFight();

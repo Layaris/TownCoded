@@ -37,7 +37,6 @@ export function useGame(): Play | null {
   useSyncExternalStore(watch, () => version);
   return play;
 }
-export const theGame = () => play;
 
 const active = (g: GameView) => g.phase === 'ready' || g.phase === 'hide' || g.phase === 'go';
 /** The game this page's spirit is playing right now, and its place in it. */

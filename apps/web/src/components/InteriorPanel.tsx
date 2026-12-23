@@ -195,7 +195,7 @@ export function InteriorPanel({ owner, visitor, handle, editable = false, agent 
           )}
         </div>
       )}
-      {editable && data.studio && <HomeStudio key={handle} handle={handle} data={data.studio} load={load} onPurchase={onPurchase}/>}
+      {editable && data.studio && <HomeStudio key={`studio-${handle}`} handle={handle} data={data.studio} load={load} onPurchase={onPurchase}/>}
       <div className="row" style={{ flexWrap:'wrap', gap:6 }}>
         <button className="btn small" aria-pressed={plan} onClick={() => {move(undefined); inspectItem(undefined); setPlan(!plan);}}><RoomIcon id="map" fallback="" /> {plan ? t.studio.orbit : t.studio.plan}</button>
         {data.studio?.trophy && <span><RoomIcon id="trophy" fallback=""/> {t.clanHall.fishingTrophy} · {new Date(data.studio.trophy).toLocaleDateString(lang)}</span>}
@@ -274,7 +274,7 @@ export function InteriorPanel({ owner, visitor, handle, editable = false, agent 
         </button>}
         {displayed && <button className="btn small primary" onClick={interact}>{t.tryPiece[action]}</button>}
       </div>}
-      <HomePhotos key={handle} handle={handle} shutter={shutter}/>
+      <HomePhotos key={`photos-${handle}`} handle={handle} shutter={shutter}/>
       {(editable || fish.length > 0) && <section className="stack"><b>{t.life.tank}</b>
         {editable && <><small>{t.life.fish}</small><div className="row" style={{flexWrap:'wrap'}}>
           {FISH.filter(f => album[f.id]).map(f => {

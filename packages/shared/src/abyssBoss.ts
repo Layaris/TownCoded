@@ -1,5 +1,5 @@
 import { type AbyssBoss, type AbyssEvent } from './abyss.js';
-import { angle, type AbyssRun, type Foe, type Script } from './abyssRun.js';
+import { type AbyssRun, type Foe, type Script } from './abyssRun.js';
 import { rush } from './abyssFoes.js';
 import { RULES } from './rules.js';
 

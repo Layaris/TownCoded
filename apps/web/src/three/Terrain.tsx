@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { PlotView, SeasonTheme } from '@towncoded/shared';
-import { ISLAND_R, PLAZA_R, PLOT_HALF, onPath, plotPlacement, worldToPlotLocal } from './layout';
+import { ISLAND_R, PLAZA_R, PLOT_HALF, onPath, worldToPlotLocal } from './layout';
 import { seeded, toonGradient } from './voxel';
 
 interface Column {
@@ -101,10 +101,4 @@ export function Terrain({ season, plots, paved, seed = 'hanabira' }: Props) {
   }, [columns, season, plots, paved, seed]);
 
   return <instancedMesh ref={mesh} args={[geometry, material, count]} castShadow={false} receiveShadow />;
-}
-
-/** Ground tiles under each plot are tinted; this helper is used for tests and labels. */
-export function plotCenter(slot: number): [number, number] {
-  const p = plotPlacement(slot);
-  return [p.x, p.z];
 }

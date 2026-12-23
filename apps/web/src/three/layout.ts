@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { ABYSS_GATE, ISLAND_R, RINGS, RULES, WORK_PLACES, islandReach, polar, quietBank, springsOf, treeSpots, windsOf, type Placement } from '@towncoded/shared';
+import {
+  ABYSS_GATE, RINGS, RULES, WORK_PLACES, islandReach, polar, quietBank, springsOf, treeSpots, windsOf, type Placement,
+} from '@towncoded/shared';
 
 // The ground itself is shared with the server.
 export { ISLAND_R, RINGS, WORK_PLACES, islandReach, polar, shoreline, treeSpots, type Placement } from '@towncoded/shared';
