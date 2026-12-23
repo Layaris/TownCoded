@@ -178,7 +178,7 @@ function ClanView({ tag }: { tag: string }) {
                   <td>
                     <a href={`/a/${m.handle}`}>{m.name}</a> {m.handle === clan.leader && <span className="chip"><GameIcon name="rank"/> {t.clans.leader}</span>}
                   </td>
-                  <td style={{ color: r.color }}>
+                  <td className="tinted" style={{ ['--tint' as string]: r.color }}>
                     {r.letter} {r.title}
                     {m.stars > 0 && ` ★${m.stars}`}
                   </td>

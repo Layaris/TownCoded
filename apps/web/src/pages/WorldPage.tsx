@@ -760,12 +760,12 @@ function Resident({ agent, world, selected, onClick }: { agent: AgentView; world
       <span className="swatch" style={{ background: color }} />
       <div>
         <div className="name">
-          {agent.clan && <b style={{ color: agent.clan.color }}>[{agent.clan.tag}] </b>}
+          {agent.clan && <b className="tinted" style={{ ['--tint' as string]: agent.clan.color }}>[{agent.clan.tag}] </b>}
           {agent.name} {agent.founderNo ? <span title="Founder">👑</span> : null}
           {agent.stars > 0 && <span className="kami-stars"> ★{agent.stars}</span>}
         </div>
         <div className="meta">
-          <span style={{ color: rank.color }}>
+          <span className="tinted" style={{ ['--tint' as string]: rank.color }}>
             {rank.letter} {rank.title}
           </span>{' '}
           · {fmt(agent.tasks, lang)} {t.agent.tasks}
@@ -859,8 +859,8 @@ function SelectedCard({ agent, hasHome, mine, onEnter, onClose }: { agent: Agent
         </button>
       </div>
       <dl className="kv" style={{ marginTop: 8 }}>
-        <dt>Rank</dt>
-        <dd style={{ color: rank.color }}>
+        <dt>{t.board.rank}</dt>
+        <dd className="tinted" style={{ ['--tint' as string]: rank.color }}>
           {rank.letter} · {rank.title} ({rank.meaning[lang]})
         </dd>
         <dt>{t.agent.ki}</dt>
@@ -1001,7 +1001,7 @@ function LeaderboardModal({ onClose }: { onClose: () => void }) {
                       {a.aura && <span aria-hidden="true"> {a.aura === 'legendary' ? '🌟' : a.aura === 'epic' ? '✨' : '·'}</span>}
                       {a.aura && i === data?.byTasks.findIndex((x) => x.aura) && <Hint text={t.hintsUi.aura} />}
                     </td>
-                    <td style={{ color: r.color }}>
+                    <td className="tinted" style={{ ['--tint' as string]: r.color }}>
                       {r.letter} {r.title}
                     </td>
                     <td className="num">{hours(a.minutes)}</td>
