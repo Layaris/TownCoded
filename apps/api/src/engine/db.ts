@@ -1217,6 +1217,12 @@ export const MIGRATIONS: string[][] = [
     `CREATE TRIGGER worn_changed AFTER UPDATE ON inventory WHEN OLD.agent_id IS NOT NULL OR NEW.agent_id IS NOT NULL
        BEGIN DELETE FROM home_things WHERE owner_id IN (-OLD.agent_id, -NEW.agent_id); END`,
   ],
+  // 80: fewer rows written by each signal: the weight of the work waits on the row of the session, the sessions ended in the last day on that of the spirit.
+  [
+    `ALTER TABLE work_sessions ADD COLUMN effort_ms INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE work_sessions ADD COLUMN effort_at INTEGER`,
+    `ALTER TABLE agents ADD COLUMN ended TEXT NOT NULL DEFAULT ''`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

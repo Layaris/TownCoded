@@ -99,12 +99,12 @@ it('no action costs more because the town is big and old', { timeout: 60_000 }, 
     // The dearest thing of all is what the AIs do all day. The first tasks of a day find badges and prizes, so they are not measured.
     for (let i = 0; i < 6; i++) {
       const measured = i > 3;
-      cost('start', signal('start', `s${i}`), 40, measured ? 3 : 99);
-      if (i === 4) cost('ping', signal('ping', 's4'), 40, 3);
+      cost('start', signal('start', `s${i}`), 40, measured ? 2 : 99);
+      if (i === 4) cost('ping', signal('ping', 's4'), 40, 2);
       sql.exec(`UPDATE work_sessions SET started_at = started_at - 240000`);
       sql.exec(`UPDATE agents SET working_since = working_since - 240000 WHERE working_since IS NOT NULL`);
       // One more for the luck of a fish or of an amulet.
-      cost('end', signal('end', `s${i}`), 220, measured ? 24 : 99);
+      cost('end', signal('end', `s${i}`), 220, measured ? 18 : 99);
     }
 
     // An owner with forty sessions open at once (2026-12-23: 40 signals a minute, 114 rows each): they are read once for each signal.

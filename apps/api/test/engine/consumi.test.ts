@@ -71,7 +71,8 @@ describe('migration 79 on the town as it is', () => {
     const all = () => ['work_sessions', 'ended_sessions', 'badges'].map((t) => sql.exec(`SELECT * FROM ${t} ORDER BY agent_id, 2`).toArray());
     const before = all();
     migrate(storage);
-    expect(all()).toEqual(before);
+    // Migration 80 adds the weight of the work to the open sessions: none yet.
+    expect(all()).toEqual([before[0]!.map((r) => ({ ...r, effort_ms: 0, effort_at: null })), before[1], before[2]]);
     expect(sql.exec(`SELECT id, badge_count FROM agents ORDER BY id`).toArray()).toEqual([{ id: 1, badge_count: 2 }, { id: 2, badge_count: 1 }]);
     sql.exec(`DELETE FROM badges WHERE agent_id = 1 AND badge = 'tasks_100'`);
     expect(sql.exec(`SELECT badge_count FROM agents WHERE id = 1`).one()).toEqual({ badge_count: 1 });
