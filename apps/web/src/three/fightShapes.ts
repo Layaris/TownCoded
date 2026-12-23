@@ -170,6 +170,14 @@ export const star = (() => {
     at.push(0, 0, 0, Math.cos(a) * long, Math.sin(a) * long, 0, Math.cos(a + w) * 0.26, Math.sin(a + w) * 0.26, 0);
     soft.push(0, 1, 0.12, 0.62, 1, 0, 0, 1, 1, 0, 0.12, 0.62);
   }
+  // A round heart that hides where the rays meet.
+  for (let i = 0; i < 20; i++) {
+    const [ax, ay, bx, by] = [Math.cos((i / 20) * TAU), Math.sin((i / 20) * TAU), Math.cos(((i + 1) / 20) * TAU), Math.sin(((i + 1) / 20) * TAU)];
+    const put = (x: number, y: number, r: number, clear: number, hot: number) => (at.push(x * r, y * r, 0.002), soft.push(clear, hot));
+    put(0, 0, 0, 0, 1), put(ax, ay, 0.16, 0, 0.95), put(bx, by, 0.16, 0, 0.95);
+    put(ax, ay, 0.16, 0, 0.95), put(ax, ay, 0.42, 1, 0.5), put(bx, by, 0.42, 1, 0.5);
+    put(ax, ay, 0.16, 0, 0.95), put(bx, by, 0.42, 1, 0.5), put(bx, by, 0.16, 0, 0.95);
+  }
   return softShape(at, soft);
 })();
 export const ease = (x: number) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;

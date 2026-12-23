@@ -95,10 +95,10 @@ function Shadow({ born, part, at, to }: Burst) {
     const p = Math.min(1, (clock.t - born) / LONG.shadow!);
     const far = part === 'cast' ? 1.1 * (1 - ease(p * 1.6)) + 0.12 : 0.2 + ease(p * 1.3) * 1.35;
     for (let i = 0; wisps.current && i < 22; i++) {
-      const a = rnd(i) * TAU + p * (part === 'cast' ? 7 : -3), h = 0.15 + rnd(i, 1) * 1.7;
-      pose.position.set(Math.cos(a) * far * (0.5 + rnd(i, 2) * 0.6), h + p * 0.5, Math.sin(a) * far * (0.5 + rnd(i, 2) * 0.6));
+      const a = i * 2.4 + p * (part === 'cast' ? 7 : -3), h = 0.1 + ((i * 0.37) % 1) * 1.9;
+      pose.position.set(Math.cos(a) * far * (0.25 + rnd(i, 2) * 0.85), h + p * 0.5, Math.sin(a) * far * (0.25 + rnd(i, 2) * 0.85));
       pose.rotation.set(0, -a, 0.5);
-      pose.scale.set(0.5, 1.05, 0.5).multiplyScalar((0.5 + rnd(i, 3)) * Math.sin(Math.PI * Math.min(1, p * 1.05 + 0.05)));
+      pose.scale.set(0.5, 0.85, 0.5).multiplyScalar((0.35 + rnd(i, 3) * 0.95) * Math.sin(Math.PI * Math.min(1, p * 1.05 + 0.05)));
       pose.updateMatrix();
       wisps.current.setMatrixAt(i, pose.matrix);
     }

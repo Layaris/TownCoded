@@ -320,7 +320,7 @@ function Warm() {
   const seen = useRef(0);
   const m = useOwn(() => ({
     plain: paint('#ffffff', 0), map: paint('#ffffff', 0, glowTexture()), blade: bladeMaterial('#ffffff', '#ffffff'), pillar: pillarMaterial('#ffffff', '#ffffff'),
-    halo: haloPaint('#ffffff', 0), puff: puffPaint('#ffffff', 0), ghost: ghostMaterial('#ffffff', '#ffffff'), wind: windMaterial('#ffffff', '#ffffff'),
+    halo: haloPaint('#ffffff', 0), puff: puffPaint('#ffffff', 0), stone: new THREE.MeshLambertMaterial({ transparent: true, opacity: 0, flatShading: true }), ghost: ghostMaterial('#ffffff', '#ffffff'), wind: windMaterial('#ffffff', '#ffffff'),
   }));
   const [skin] = useState(() => {
     const bone = new THREE.Bone();
@@ -345,7 +345,7 @@ function Warm() {
   return (
     <group ref={g} scale={0.0001} position-y={-3}>
       {[m.plain, m.map, m.halo, m.blade, m.pillar, m.wind].map((x, i) => <mesh key={i} geometry={square} material={x} frustumCulled={false} raycast={() => null} />)}
-      {[m.plain, m.map, m.puff].map((x, i) => <instancedMesh key={i} args={[square, x, 1]} frustumCulled={false} raycast={() => null} />)}
+      {[m.plain, m.map, m.puff, m.stone].map((x, i) => <instancedMesh key={i} args={[square, x, 1]} frustumCulled={false} raycast={() => null} />)}
       <primitive object={skin} dispose={null} />
     </group>
   );
@@ -408,10 +408,13 @@ const shellMaterial = () =>
       }
       void main(){
         float edge = pow(1.-abs(dot(normalize(n), normalize(e))), 1.6);
-        float line = scale(v*vec2(9.,6.));
-        float rim = smoothstep(.0,.05,v.x)*smoothstep(.0,.05,1.-v.x)*smoothstep(0.,.08,v.y)*smoothstep(0.,.08,1.-v.y);
-        float k = a*((.2+.42*line)*rim + edge*.55 + (1.-rim)*.75) + flash*.8*a;
-        gl_FragColor = vec4(mix(color, light, clamp(line*.55+flash+(1.-rim),0.,1.)), clamp(k,0.,.95));
+        float line = scale(v*vec2(8.,5.));
+        float side = min(min(v.x,1.-v.x)*1.5, min(v.y,1.-v.y));
+        float rim = smoothstep(.0,.16,side);
+        // A light runs over it, and all of it when it is hit.
+        float run = smoothstep(.12,.0,abs(fract(v.y*.7+v.x*.4-t*.55)-.5));
+        float k = a*rim*(.16+.34*line+edge*.4+run*.22+smoothstep(.2,.02,side)*.5 + flash*.6);
+        gl_FragColor = vec4(mix(color, light, clamp(line*.45+flash*.8+run*.4+edge*.3,0.,1.)), clamp(k,0.,.95));
         #include <colorspace_fragment>
       }`,
     transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
