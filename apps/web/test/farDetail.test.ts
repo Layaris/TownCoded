@@ -54,4 +54,15 @@ describe('coarser copy of a far model', () => {
     expect(levelFor(detail, 0, .5)).toBe(detail.levels.length - 1);
     expect(levelFor(detail, 2, 1000)).toBe(0);
   });
+
+  it('a model freed by a scene that closes keeps its copies for the next one', () => {
+    const full = ball(), detail = pairDetail(full, null, .02);
+    for (let i = 0; i < 12; i++) furtherLevel(detail);
+    const copies = [...detail.levels], freed = copies.map(() => 0);
+    copies.forEach(({ shape }, i) => shape.addEventListener('dispose', () => freed[i]!++));
+    copies.at(-1)!.shape.dispose();
+    expect(copies.length).toBeGreaterThan(2);
+    expect(freed).toEqual(copies.map(() => 1));
+    expect(detail.levels).toEqual(copies);
+  });
 });

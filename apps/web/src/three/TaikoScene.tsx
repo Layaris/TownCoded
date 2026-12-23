@@ -19,6 +19,7 @@ import { useReducedMotion } from './useReducedMotion';
 import { Vox } from './Vox';
 import type { Walk } from './walkers';
 import { Petals } from './YabusameScene';
+import { Release } from './Release';
 
 /** The stage of the drum: a wooden platform under the lanterns, in the season and at the hour of the song of the week. */
 export interface TaikoSceneProps {
@@ -39,6 +40,7 @@ export function TaikoScene(props: TaikoSceneProps) {
   return (
     <Canvas shadows={lite ? false : { type: THREE.PCFShadowMap }} dpr={[1, lite ? 1.25 : 1.75]} camera={{ fov: 42, near: 0.2, far: 420, position: [2, 3.2, 6] }}
       gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.NeutralToneMapping }}>
+      <Release />
       <FarDetail />
       <fog attach="fog" args={[`#${light.horizon.clone().lerp(light.high, 0.35).getHexString()}`, 34, 170]} />
       <SkyDome light={light} night={night} still={false} />

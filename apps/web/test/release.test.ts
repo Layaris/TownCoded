@@ -1,0 +1,28 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import * as THREE from 'three';
+import { opened, release } from '../src/three/Release';
+
+const gone = (thing: THREE.EventDispatcher<{ dispose: object }>) => {
+  const seen = { times: 0 };
+  thing.addEventListener('dispose', () => seen.times++);
+  return seen;
+};
+
+it('a scene that closes lets go of what it drew, not of what another one still draws', () => {
+  const shape = new THREE.BoxGeometry(), own = new THREE.BoxGeometry(), picture = new THREE.Texture(), paint = new THREE.MeshStandardMaterial({ map: picture });
+  const island = new THREE.Scene().add(new THREE.Mesh(shape, paint)), card = new THREE.Scene().add(new THREE.Mesh(shape, paint), new THREE.Mesh(own, paint));
+  const [a, b, c, d] = [gone(shape), gone(own), gone(picture), gone(paint)];
+  opened(island);
+  opened(card);
+  release(card);
+  expect([a.times, b.times, c.times, d.times]).toEqual([0, 1, 0, 0]);
+  release(island);
+  expect([a.times, b.times, c.times, d.times]).toEqual([1, 1, 1, 1]);
+});
+
+it('every canvas of the game lets go when it closes', () => {
+  const dir = new URL('../src/three/', import.meta.url);
+  const without = readdirSync(dir).filter((f) => f !== 'Release.tsx' && f.endsWith('.tsx') && /<Canvas\b/.test(readFileSync(new URL(f, dir), 'utf8')) && !readFileSync(new URL(f, dir), 'utf8').includes('<Release />'));
+  expect(without).toEqual([]);
+});

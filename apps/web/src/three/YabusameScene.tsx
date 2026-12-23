@@ -19,6 +19,7 @@ import { useReducedMotion } from './useReducedMotion';
 import type { Walk } from './walkers';
 import { archers } from './archers';
 import { gallopOn, letGo, onGallop, type Gallop } from './yabusame';
+import { Release } from './Release';
 import { fightSound, footfall } from '../sfx';
 
 /** The meadow of the yabusame: a ring of sand among the cherry trees, three laps at a gallop, targets on both sides. */
@@ -41,6 +42,7 @@ export function YabusameScene(props: YabusameSceneProps) {
   return (
     <Canvas shadows={lite ? false : { type: THREE.PCFShadowMap }} dpr={[1, lite ? 1.25 : 1.75]} camera={{ fov: 58, near: 0.3, far: 420, position: [0, 4, 0] }}
       gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.NeutralToneMapping }}>
+      <Release />
       <FarDetail />
       <fog attach="fog" args={[`#${light.horizon.clone().lerp(light.high, 0.35).getHexString()}`, 46, 190]} />
       <SkyDome light={light} night={0} still={false} />

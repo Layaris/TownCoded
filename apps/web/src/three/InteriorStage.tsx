@@ -21,6 +21,7 @@ import type { AquariumFish } from '../api';
 import { Character } from './Character';
 import { decorParts, petParts } from './models';
 import { Vox } from './Vox';
+import { Release } from './Release';
 
 // Limit the footprint in both orientations. Share measurements across the plan and visits.
 const radii = new Map<string,number>();
@@ -112,6 +113,7 @@ export function InteriorStage({
         camera={{ fov: 32, position: [5.5 * f, 5 * f, 8 * f] }}
         onCreated={({ camera }) => camera.lookAt(0, 0.4, 0.3)}
       >
+        <Release />
         <Suspense fallback={null}>
           {shutter && <RoomShutter shutter={shutter} />}
           {detailedGraphics && (plan ? <color attach="background" args={[night ? '#344450' : '#cdd2c5']} /> : <RoomSky night={night}/>)}

@@ -19,6 +19,8 @@ export interface Detail {
   levels: { shape: THREE.BufferGeometry; cell: number }[];
   /** The cell of the next copy to try, 0 when no other would help. */
   next: number;
+  /** While the copies free each other. */
+  freeing?: boolean;
 }
 const MOST_LEVELS = 7;
 const FURTHER = 1.7;
@@ -176,12 +178,12 @@ export function pairDetail(full: THREE.BufferGeometry, far: THREE.BufferGeometry
 function enter(detail: Detail, shape: THREE.BufferGeometry, cell: number) {
   detail.levels.push({ shape, cell });
   details.set(shape, detail);
-  // Whoever owns the model frees all the copies.
+  // Whoever owns the model frees all the copies on the graphics card. They stay in the model: a shared one is drawn again by the next scene.
   shape.addEventListener('dispose', () => {
-    const { levels } = detail;
-    detail.levels = [];
-    detail.next = 0;
-    for (const other of levels) if (other.shape !== shape) other.shape.dispose();
+    if (detail.freeing) return;
+    detail.freeing = true;
+    for (const other of detail.levels) if (other.shape !== shape) other.shape.dispose();
+    detail.freeing = false;
   });
 }
 /** Makes the next copy, or finds out that this size does not help and that a larger one must be tried. */

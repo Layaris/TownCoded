@@ -4,6 +4,7 @@ import { Canvas } from '@react-three/fiber';
 import { table, inlay } from './BambooPieces';
 import { type Track, type Bends } from '@towncoded/shared';
 import { GraphicAsset } from './GraphicAssetBoundary';
+import { Release } from './Release';
 
 function Board({ track, bends, lit, grove }: Props) {
   const body = useMemo(() => table(track, lit, grove), [track, lit, grove]);
@@ -44,6 +45,7 @@ export function BambooTable(props: Props) {
             camera.lookAt(0, 0, 0);
           }}
         >
+          <Release />
           <Board {...props} />
         </Canvas>
       </GraphicAsset>
