@@ -192,5 +192,7 @@ export const SCENES = Object.fromEntries([
   game('statua-campione', 'none', STAND, { cam: LOOK, patch: "(w) => { const a = w.agents[1]; w.island.statue = { month: '2026-12', lead: null, champion: { month: '2026-11', handle: a.handle, name: 'Hoshi', points: 90, look: a.look, outfit: a.outfit, head: a.head } }; }" }),
   game('statua-in-attesa', 'none', STAND, { cam: LOOK, patch: "(w) => { w.island.statue = { month: '2026-12', lead: null, champion: null }; }" }),
   ...[['bambu', 'bamboo'], ['neve', 'snow'], ['vulcano', 'volcano'], ['mare', 'sea']].map(([it, theme]) => game(`anello-${it}-notte-a-piedi`, 'none', [0, 27, 0.4], { at: '/prova?hour=22', cam: undefined, patch: `(w) => { w.island.rings = 1; w.island.ringThemes = ['${theme}']; }` })),
-  ...[1, 2, 3, 4, 5, 6].map((floor) => [`pagoda-piano-${floor}`, { at: `/pit-play.html?floor=${floor}`, wait: 14, shots: [[`pagoda-piano-${floor}`, [danger]]] }]),
+  ...[1, 2, 3, 4, 5].map((floor) => [`pagoda-piano-${floor}`, { at: `/pit-play.html?floor=${floor}`, wait: 14, shots: [[`pagoda-piano-${floor}`, [danger]]] }]),
+  // The room of each lord: a week each.
+  ...['kappa', 'tengu', 'nurikabe', 'jorogumo', 'umibozu', 'bakeneko'].map((lord, i) => [`pagoda-signore-${lord}`, { at: `/pit-play.html?floor=6&week=${2851 + i}`, wait: 14, shots: [[`pagoda-signore-${lord}`, [danger]]] }]),
 ]);

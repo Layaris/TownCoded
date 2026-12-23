@@ -51,6 +51,7 @@ const SOUNDS = [
   ['Duelli', 'sfx.ts · weaponSound', 'Spada di bambù', 'bokken'], ['Duelli', 'sfx.ts · weaponSound', 'Ventagli', 'fan'], ['Duelli', 'sfx.ts · weaponSound', 'Lancia', 'spear'], ['Duelli', 'sfx.ts · weaponSound', 'Rosario', 'beads'],
 ];
 const MORE_SOUNDS = [
+  ['Natura', 'nature.ts', 'Uccelli di giorno', 'song, call'], ['Natura', 'nature.ts', 'Grilli di notte', 'cricket, bell'], ['Natura', 'sfx.ts · footfall', 'Passi sulla neve', 'step.snow'],
   ['Pagoda Capovolta', 'pitSfx.ts · abyssSound', 'Voci dei sei yokai e degli Oni', 'kappa, nurikabe, bakeneko, jorogumo, tengu, umibozu, oni'], ['Pagoda Capovolta', 'pitSfx.ts · abyssSound', 'Mostri che arrivano, scoppiano, svaniscono', 'foe, burst, gone'],
   ['Pagoda Capovolta', 'pitSfx.ts · abyssSound', 'Avviso e colpi sul pavimento', 'warn, slam, water, thunder, beam'], ['Pagoda Capovolta', 'pitSfx.ts · abyssSound', 'Assi che cedono e cadono', 'crack, fall'],
   ['Pagoda Capovolta', 'pitSfx.ts · abyssSound', 'Piano, talismano, colpo all’unisono', 'open, floor, clear, pick, unison, exposed'], ['Pagoda Capovolta', 'pitSfx.ts · abyssSound', 'A terra, rialzarsi, vittoria e sconfitta', 'down, lift, won, lost'], ['Pagoda Capovolta', 'pitSfx.ts · useBreath', 'Respiro della pagoda', 'bed.loop'],
@@ -152,7 +153,8 @@ export function buildList(game, root) {
   section('Pagoda Capovolta', 'Il dungeon sotto l’isola: portale, sei piani, mostri e yokai.', [
     ...Object.entries({ lantern: 'Lanterna affamata', umbrella: 'Ombrello saltatore', wisp: 'Fuoco fatuo', armour: 'Armatura vuota', crow: 'Corvo di tempesta', spider: 'Ragnetto della Jorogumo', oni_red: 'Oni rosso', oni_blue: 'Oni blu' }).map(([k, it]) => ({ it, note: 'mostro della pagoda', pics: [`life:foe:${k}`] })),
     ...glb({ 'gate-v2': 'Portale della pagoda', arch: 'Arco della parata', brazier: 'Braciere', lantern: 'Lanterna appesa', pillar: 'Colonna', tier: 'Tetto capovolto', lamp: 'Lampada del buio' }, 'abissi/'),
-    ...[['Piano 1, la sala delle lanterne', 1], ['Piano 2, i ponti nel vuoto', 2], ['Piano 3, gli Oni gemelli', 3], ['Piano 4, il buio', 4], ['Piano 5, la parata notturna', 5], ['Piano 6, il fondo', 6]].map(([it, n]) => ({ ...scenes(it, '', `pagoda-piano-${n}`), wide: true, from: ['apps/web/src/three/AbyssScene.tsx', 'apps/web/src/three/pitLook.ts'] })),
+    ...[['Piano 1, la sala delle lanterne', 1], ['Piano 2, i ponti nel vuoto', 2], ['Piano 3, gli Oni gemelli', 3], ['Piano 4, il buio', 4], ['Piano 5, la parata notturna', 5]].map(([it, n]) => ({ ...scenes(it, '', `pagoda-piano-${n}`), wide: true, from: ['apps/web/src/three/AbyssScene.tsx', 'apps/web/src/three/pitLook.ts'] })),
+    ...YOKAI.map((y) => ({ ...scenes(`Piano 6, la sala di ${y.name.it}`, 'una settimana ciascuno', `pagoda-signore-${y.id}`), wide: true, from: ['apps/web/src/three/pitAir.ts', 'apps/web/src/three/AbyssScene.tsx'] })),
   ]);
   section('Armi dei duelli e Maestro', '', [
     ...Object.entries({ bokken: 'Spada di bambù', fan: 'Ventaglio da guerra', spear: 'Lancia', beads: 'Rosario' }).map(([w, it]) => ({ it, pics: [`weapon:${w}`] })),
@@ -182,11 +184,11 @@ export function buildList(game, root) {
   ]);
   section('Luce, cielo e tempo', 'L’isola intera a ore e stagioni diverse.', [
     page('Isola, mezzogiorno di primavera', 'isola-giorno'), page('Isola al tramonto', 'isola-tramonto'), page('Isola di notte', 'isola-notte'), page('Isola con la pioggia', 'isola-pioggia'), page('Isola d’inverno con la neve', 'isola-neve'), page('Isola d’autunno', 'isola-autunno'), page('Isola d’estate', 'isola-estate'),
-    page('Camminata', 'cammina', 'isola di prova'),
+    page('Isola nel temporale', 'isola-temporale'), page('Notte d’inverno con l’aurora', 'isola-aurora'), page('Camminata', 'cammina', 'isola di prova'),
   ]);
   section('Pagine e pulsanti', 'Come si presenta il sito, al computer e al telefono.', [
-    page('Pagina iniziale', 'home'), page('Profilo di uno spirito', 'profilo'), page('Mercato', 'mercato'), page('Clan', 'clan'), page('Giochi del santuario', 'giochi'), page('Cimitero', 'cimitero'), page('Tutorial', 'tutorial'), page('I miei spiriti', 'miei-spiriti'), page('Negozio', 'negozio'), page('Pagina iniziale, tema scuro', 'home-scuro'),
-    page('Pagina iniziale, telefono', 'telefono-home'), page('Isola, telefono', 'telefono-isola'), page('I miei spiriti, telefono', 'telefono-miei-spiriti'), page('Negozio, telefono', 'telefono-negozio'),
+    page('Pagina iniziale', 'home'), page('Duello senza iscriversi', 'duello-ospiti'), page('Profilo di uno spirito', 'profilo'), page('Mercato', 'mercato'), page('Clan', 'clan'), page('Giochi del santuario', 'giochi'), page('Cimitero', 'cimitero'), page('Tutorial', 'tutorial'), page('I miei spiriti', 'miei-spiriti'), page('Negozio', 'negozio'), page('Pagina iniziale, tema scuro', 'home-scuro'),
+    page('Pagina iniziale, telefono', 'telefono-home'), page('Duello senza iscriversi, telefono', 'telefono-duello-ospiti'), page('Isola, telefono', 'telefono-isola'), page('I miei spiriti, telefono', 'telefono-miei-spiriti'), page('Negozio, telefono', 'telefono-negozio'),
   ]);
   const asset = (...files) => files.map((f) => `asset:${f}`);
   section('Disegni, icone e carte', '', [
