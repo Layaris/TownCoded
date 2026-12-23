@@ -699,11 +699,37 @@ def storey(m, half, y0, y1, first, big=False, wall='#f4ead6', plain=False):
                 bracket(m, x, y1 + .02, .02, .82 if big else .66, plain=plain)
 
 
-def eaves(m, half, y, run, rise, cols, rows, lift, top_half, gold=True, tiles=SLATE, plain=False):
+def under_eave(m, f, w, hip, reach, step=.115):
+    """What is seen from below: red rafters side by side with their ends painted yellow, the beam that carries them, a bigger rafter at the corner."""
+    n = int(w / step)
+    red, thick = '#b23a28', .047
+    for i in range(n):
+        q = (i + .5) / n
+        far = min(reach, min(q, 1 - q) * w / hip - .02)
+        if far < .10:
+            continue
+        a, b = f(q, .012, -thick), f(q, far, -thick)
+        x, d = np.array([.024, 0, 0]), np.array([0, -.044, 0])
+        P = np.array([[a - x, a - x + d, a + x + d, a + x], [b - x, b - x + d, b + x + d, b + x]])
+        m.sheet(P, np.array([[rgb(red) * k] * 4 for k in (1.12, .80)]), 'wood', uv=np.array([[[0, v], [.4, v]] for v in (0, .04, .08, .12)]).transpose(1, 0, 2), flip=True, solid=False)
+        m.sheet(np.array([[a - x, a + x], [a - x + d, a + x + d]]) + [0, 0, .001], '#f6d37a', flip=True, solid=False, ao=.4)
+    v = reach * .52
+    ends = [f(q, v, -thick - .058) for q in (v * hip / w, 1 - v * hip / w)]
+    m.beam(ends[0], ends[1], .050, .046, color='#ffffff', look='dye', bevel=0, seg=.3)
+    # The roof is hollow in the middle: the beam of the corner goes down with it.
+    q = [f(k * hip / w + .003, k, -thick - .042) for k in np.linspace(.004, reach, 5)]
+    for a, b in zip(q, q[1:]):
+        m.beam(a, b + (b - a) * .02, .056, .062, color='#8f3022', bevel=0, seg=.3)
+    a, b = q[:2]
+    m.beam(a - (b - a) * .04, a + (b - a) * .06, .066, .072, color=BRASS, tex='plain', look='metal', bevel=0, seg=0)
+
+
+def eaves(m, half, y, run, rise, cols, rows, lift, top_half, gold=True, tiles=SLATE, plain=False, wall=None):
     """A square roof with corners that turn up."""
     for side in range(4):
         with m.at(ry=90 * side):
-            f = slope(m, 2 * half, half, y, run, rise, cols, rows, tiles, hip=run, sag=.16, lift=lift, thick=.045, under='#a4523f', bump=.019, light=True, rafters=not plain, faces=not plain)
+            f = slope(m, 2 * half, half, y, run, rise, cols, rows, tiles, hip=run, sag=.16, lift=lift, thick=.045, under='#f2ddd6', bump=.019, light=True, rafters=False, faces=not plain)
+            under_eave(m, f, 2 * half, run, (half - (wall or half - run)) / run)
             pts = np.array([f(v * run / (2 * half), v, .022) for v in np.linspace(0, 1, 9)])
             m.tube(pts, .030, 6, tiles[4], 'glaze', 'roof', n=9, bend=False, ao=.3)
             c = pts[0]
@@ -738,7 +764,7 @@ def terrace(m, tiles=SLATE):
     storey(m, .72, .30, 1.10, 0, True)
     for s in (-1, 1):
         hung_lamp(m, s * .24, .74, .80, .040, .11, '#ffdca0', 0)
-    eaves(m, 1.34, 1.13, .78, .40, 15, 6, .13, .56, tiles=tiles)
+    eaves(m, 1.34, 1.13, .78, .40, 15, 6, .13, .56, tiles=tiles, wall=.72)
     pot(m, -.62, .30, .82, .050, '#4d7f86', 'pine')
     pot(m, .62, .30, .82, .050, '#4d7f86', 'pine')
 
@@ -763,11 +789,11 @@ def home_4(m):
     m.box((1.24, .06, 1.24), (0, 1.53, 0), DARK, bevel=.010, seg=.3)
     rail(m, .60, 1.55, .11)
     storey(m, .50, 1.55, 2.10, 3)
-    eaves(m, 1.10, 2.13, .68, .36, 13, 5, .115, .42)
+    eaves(m, 1.10, 2.13, .68, .36, 13, 5, .115, .42, wall=.50)
     m.box((.96, .05, .96), (0, 2.49, 0), DARK, bevel=.010, seg=.3)
     rail(m, .46, 2.505, .10)
     storey(m, .37, 2.505, 2.96, 6)
-    eaves(m, .90, 2.99, .90, .58, 11, 6, .105, 0)
+    eaves(m, .90, 2.99, .90, .58, 11, 6, .105, 0, wall=.37)
     spire(m, 3.52)
     m.fit((-1.42, 0, -1.42), (1.42, 4.22, 1.31), .12)
 
@@ -785,7 +811,7 @@ def tower_floor(grand, gold=False):
         m.box((1.24, .06, 1.24), (0, 0, 0), DARK, bevel=.010, seg=.3)
         rail(m, .60, .02, .11)
         storey(m, .50, .02, .57, 0, wall=GOLD if gold else '#f4ead6', plain=True)
-        eaves(m, 1.10, .60, .68, .36, 11, 4, .115, .42, tiles=GILT if gold else NIGHT if grand else SLATE, plain=True)
+        eaves(m, 1.10, .60, .68, .36, 11, 4, .115, .42, tiles=GILT if gold else NIGHT if grand else SLATE, plain=True, wall=.50)
     return build
 
 
@@ -795,7 +821,7 @@ def tower_top(grand):
         m.box((.96, .05, .96), (0, 0, 0), DARK, bevel=.010, seg=.3)
         rail(m, .46, .015, .10)
         storey(m, .37, .015, .47, 0, wall=GOLD if grand else '#f4ead6')
-        eaves(m, .90, .50, .90, .58, 11, 6, .105, 0, tiles=NIGHT if grand else SLATE)
+        eaves(m, .90, .50, .90, .58, 11, 6, .105, 0, tiles=NIGHT if grand else SLATE, wall=.37)
         if not grand:
             return spire(m, 1.03)
         with m.at(0, 1.03, 0, scale=1.45):  # a crown of petals and a jewel full of light
