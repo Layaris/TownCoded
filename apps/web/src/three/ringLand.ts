@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mistTexture } from './voxel';
 import { RINGS, type RingTheme } from '@towncoded/shared';
+import { RELIEF, reliefTexture } from './groundRelief';
+import { rockTexture } from './lawn';
 import { townLight } from './townLight';
 
 /** The clock, the dark and the snow, shared by everything drawn on the themed rings. */
@@ -60,8 +62,11 @@ const LAND: Record<RingTheme, string> = {
   `,
   snow: `
     float blown = sin((p.x * .8 + p.y * .55) * 2.6 + wide * 9. + fine * 1.3) * .5 + .5;
-    land = mix(vec3(.66, .80, .96), vec3(.95, .975, 1.), smoothstep(.05, .7, wide * .75 + blown * .38));
-    land = mix(land, vec3(.90, .94, .985), lot * .55);
+    vec3 carve = carved(p);
+    lean = carve.xy * (1. - way * .6) * (1. - lot * .35) * 1.5;
+    land = mix(vec3(.52, .70, .92), vec3(.86, .90, .95), smoothstep(.0, .75, wide * .55 + blown * .2 + carve.z * .45));
+    land = mix(land, vec3(.80, .86, .93), lot * .4);
+    land *= .76 + .30 * carve.z;
     vec3 trodden = mix(vec3(.40, .47, .58), vec3(.60, .67, .77), fine);
     land = mix(land, trodden, way * .85);
     vec2 cell = floor(p * 9.), dot2 = fract(p * 9.) - .5;
@@ -83,6 +88,10 @@ const LAND: Record<RingTheme, string> = {
     float vein = 1. - smoothstep(.0, .022 + .034 * open, crack.x);
     float warm = 1. - smoothstep(.0, .30, crack.x);
     shine += (vec3(1.25, .24, .025) * vein * 1.5 + vec3(.8, .55, .12) * vein * vein * .5 + vec3(.42, .045, .008) * warm * warm * .55) * open * beat * (.95 + ringNight * .5);
+    /* The crust: small plates that lifted while they cooled, with ash in between. */
+    vec3 crust = texture2D(townRock, p * .22).rgb - .5, chips = texture2D(townRock, mat2(.8, .6, -.6, .8) * p * .61 + .3).rgb - .5;
+    lean = (crust.xy + chips.xy * .6) * 2.2 * (1. - way * .55);
+    land *= 1. + (crust.z * 1.1 + chips.z * .8) * (1. - way * .4);
     land *= 1. - vein * open;
     /* Lava runs down the cliff in thin threads that thicken and thin out. */
     float thread = turn * 26. + .22 * sin(vRingAt.y * 1.7 + turn * 40.) + .1 * sin(vRingAt.y * 4.3);
@@ -97,7 +106,10 @@ const LAND: Record<RingTheme, string> = {
   sea: `
     float ridge = sin(length(p) * 8.5 + wide * 8. + sin(turn * 26.) * 1.6 + fine * 1.4);
     land = mix(vec3(.70, .475, .235), vec3(.92, .71, .41), wide * .55 + fine * .45);
-    land *= .93 + .075 * smoothstep(-.4, .9, ridge) * (1. - lot * .7);
+    vec3 carve = carved(p);
+    lean = carve.xy * (1. - way * .7) * (1. - lot * .25) * 1.15;
+    land *= .82 + .30 * carve.z;
+    land *= .97 + .035 * smoothstep(-.4, .9, ridge) * (1. - lot * .7);
     land = mix(land, vec3(.90, .71, .45), lot * .5);
     land = mix(land, vec3(.93, .82, .70), ringFleck(p * 4.4, .17, .15) * .9);
     land = mix(land, vec3(.56, .30, .23), ringFleck(p * 3.6 + 17., .12, .08) * .7);
@@ -124,12 +136,15 @@ export function ringLandMaterial(theme: RingTheme, ring: number): THREE.MeshStan
   const vec = (x: number, y: number) => `vec2(${x.toFixed(3)}, ${y.toFixed(3)})`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { ringTime: ringAir.time, ringNight: ringAir.night, ringSnow: ringAir.snow });
+    if (theme === 'volcano') shader.uniforms.townRock = { value: rockTexture() };
+    else if (theme !== 'bamboo') shader.uniforms.townRelief = { value: reliefTexture(theme === 'snow' ? 'snow' : 'sand') };
     // `paint`: the colours of the model, as painted() leaves them.
     shader.vertexShader = 'attribute vec4 paint; varying vec3 vRingAt, vBaked; varying float vRingUp;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\nvRingAt = transformed; vBaked = paint.rgb; vRingUp = normalize(objectNormal).y;',
     );
     shader.fragmentShader = `uniform float ringTime, ringNight, ringSnow; varying vec3 vRingAt, vBaked; varying float vRingUp;
-      const vec2 ringSize = ${vec(at.radius, at.outer)}; vec3 ringShine;
+      const vec2 ringSize = ${vec(at.radius, at.outer)}; vec3 ringShine; vec2 ringLean;
+      ${theme === 'volcano' ? 'uniform sampler2D townRock;' : theme === 'bamboo' ? '' : RELIEF}
       ${NOISE}\n` + shader.fragmentShader.replace('#include <color_fragment>', `
       vec3 baked = vBaked;
       vec2 p = vRingAt.xz;
@@ -141,6 +156,7 @@ export function ringLandMaterial(theme: RingTheme, ring: number): THREE.MeshStan
       float way = 1. - smoothstep(.56, .80, abs(away - ${at.lane.toFixed(2)}) + (fine - .5) * .16);
       float flatTop = smoothstep(.62, .93, vRingUp);
       vec3 land, cliff, shine = vec3(0.), glowCliff = vec3(0.);
+      vec2 lean = vec2(0.);
       ${LAND[theme]}
       vec3 snowfall = mix(vec3(.62, .73, .86), vec3(.88, .92, .96), wide);
       land = mix(land, snowfall, ringSnow * ${theme === 'volcano' ? '.16' : theme === 'snow' ? '.3' : '.72'} * (1. - way * .6));
@@ -152,8 +168,11 @@ export function ringLandMaterial(theme: RingTheme, ring: number): THREE.MeshStan
       else if (above > .02) skin = mix(baked * ${theme === 'volcano' ? '.55' : '1.'}, land, .25);
       if (above > .02) { shine = vec3(0.); glowCliff = vec3(0.); }
       diffuseColor.rgb = skin * (.86 + .28 * clamp(dot(baked, vec3(.33)) * 2.6, 0., 1.));
+      ringLean = above > .02 ? vec2(0.) : lean * flatTop * (1. - ringSnow * .5);
       ringShine = shine * flatTop + glowCliff * (1. - flatTop);
-    `).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += ringShine;');
+    `).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += ringShine;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize(normal - (viewMatrix * vec4(ringLean.x, 0., ringLean.y, 0.)).xyz);`);
     townLight(shader, true);
   };
   material.customProgramCacheKey = () => `ring-land:${theme}:${ring}`;

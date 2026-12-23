@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { SeasonTheme } from '@towncoded/shared';
+import { RELIEF, reliefTexture } from './groundRelief';
 import { makePaint } from './painted';
 import { noiseTexture, townLight } from './townLight';
 import { seeded } from './voxel';
@@ -136,7 +137,7 @@ let rock: THREE.DataTexture | undefined;
  * Chipped stone, the same on every side of the picture. Red and green: how it leans, blue: light on what stands out, dark in the cracks.
  * Each chip is a small plane of its own; a stone is where the highest of them is.
  */
-function rockTexture(): THREE.Texture {
+export function rockTexture(): THREE.Texture {
   if (rock) return rock;
   const size = 256, random = seeded('rock');
   const chips = (cols: number, rows: number, lean: number, round: number) => {
@@ -197,6 +198,20 @@ const STONE = `
   }
 `;
 
+/** Snow as the wind leaves it: blue in the hollows, bright on the crests. `snowLean` is how it leans there. */
+const SNOW = `
+  ${RELIEF}
+  vec2 snowLean = vec2(0.);
+  vec3 drifted(vec3 white, vec2 at) {
+    vec3 carve = carved(at);
+    // Seen from the sky the island is one white: the drifts are for who walks on it.
+    float close = 1. - .62 * smoothstep(9., 34., length(vViewPosition));
+    snowLean = carve.xy * .85 * close;
+    white *= mix(vec3(.86, .93, 1.03), vec3(1.01, 1.01, 1.), smoothstep(.3, .7, texture2D(townNoise, at * .031).r));
+    return white * mix(vec3(1.), mix(vec3(.83, .90, 1.0), vec3(1.10, 1.08, 1.05), smoothstep(.12, .8, carve.z)), close);
+  }
+`;
+
 const RING_GREEN: Record<SeasonTheme, string> = { sakura: '#8fb877', matsuri: '#84b272', momiji: '#c9c07f', yuki: '#d6e0e6' };
 
 /**
@@ -211,6 +226,7 @@ export function landMaterial(map: THREE.Texture | null, snowy: boolean, joins?: 
     shader.uniforms.townNoise = { value: noiseTexture() };
     shader.uniforms.townTurf = { value: turfTexture() };
     shader.uniforms.townRock = { value: rockTexture() };
+    if (snowy) shader.uniforms.townRelief = { value: reliefTexture('snow') };
     if (joins) {
       shader.uniforms.ringGreen = { value: new THREE.Color(RING_GREEN[joins.season]) };
       shader.uniforms.ringJoins = { value: new THREE.Vector2(joins.from, joins.to) };
@@ -218,18 +234,20 @@ export function landMaterial(map: THREE.Texture | null, snowy: boolean, joins?: 
     shader.vertexShader = 'varying vec3 vLand;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position;');
     townLight(shader, true);
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', `varying vec3 vLand;${joins ? ' uniform vec3 ringGreen; uniform vec2 ringJoins;' : ''}\n${LAWN_TINT}\n${TURF}\n${STONE}\nvoid main() {`)
+      .replace('void main() {', `varying vec3 vLand;${joins ? ' uniform vec3 ringGreen; uniform vec2 ringJoins;' : ''}\n${LAWN_TINT}\n${TURF}\n${STONE}\n${snowy ? SNOW : ''}\nvoid main() {`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         if (${place}.x > .001) {
           ${joins ? 'diffuseColor.rgb = mix(diffuseColor.rgb, ringGreen * 1.22, smoothstep(ringJoins.x, ringJoins.y, length(vLand.xz)));' : ''}
           ${snowy
-    ? 'diffuseColor.rgb *= mix(vec3(.90, .95, 1.03), vec3(1.04, 1.03, 1.), smoothstep(.3, .7, texture2D(townNoise, vLand.xz * .031).r)) * (.96 + .08 * texture2D(townNoise, vLand.xz * .47).b);'
+    ? `diffuseColor.rgb = drifted(diffuseColor.rgb, vLand.xz);`
     : 'diffuseColor.rgb = grow(diffuseColor.rgb * lawnTint(vLand.xz), vLand.xz);'}
         } else {
           diffuseColor.rgb *= stone(vLand);
         }`);
 
-    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = chipped(normal);');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = chipped(normal);
+        ${snowy ? 'normal = leaning(normal, snowLean);' : ''}`);
     // The sky and the clouds below light the rock that no sun reaches.
     shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
         if (${place}.x < .001) reflectedLight.indirectDiffuse += diffuseColor.rgb * townRim * (.55 + .45 * smoothstep(-2., -9., vLand.y));`);
@@ -247,13 +265,14 @@ export function ringLawnMaterial(season: SeasonTheme, side: THREE.Side, covered 
     before.call(material, shader, renderer);
     shader.uniforms.townTurf = { value: turfTexture() };
     shader.uniforms.townRock = { value: rockTexture() };
+    if (season === 'yuki') shader.uniforms.townRelief = { value: reliefTexture('snow') };
     shader.uniforms.ringGreen = { value: new THREE.Color(RING_GREEN[season]) };
     shader.uniforms.ringCovered = { value: covered };
     shader.vertexShader = 'varying vec3 vLand; uniform float ringCovered;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vLand = position;
       transformed.y -= .12 * smoothstep(ringCovered, ringCovered + .5, length(position.xz));`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', `varying vec3 vLand; uniform vec3 ringGreen;\n${LAWN_TINT}\n${TURF}\n${STONE}\nvoid main() {`)
+      .replace('void main() {', `varying vec3 vLand; uniform vec3 ringGreen;\n${LAWN_TINT}\n${TURF}\n${STONE}\n${season === 'yuki' ? SNOW : ''}\nvoid main() {`)
       .replace('diffuseColor.rgb *= vPaint.rgb;', `
         float under = 1. - step(-.12, vLand.y);
         // Moss on the rock stays moss, the grass that hangs over the edge is lawn.
@@ -264,12 +283,13 @@ export function ringLawnMaterial(season: SeasonTheme, side: THREE.Side, covered 
         float earth = (1. - under) * smoothstep(.17, .25, vPaint.r - vPaint.b);
         vec3 land = mix(vPaint.rgb * mix(stone(vLand), earthAt(vLand.xz), earth), lawn, meadow);
         ${season === 'yuki' ? `// The same snow as the island; trodden on the paths, thin on the stones, frost on the grass that hangs.
-        vec3 white = ringGreen * 1.22 * mix(vec3(.90, .95, 1.03), vec3(1.04, 1.03, 1.), smoothstep(.3, .7, texture2D(townNoise, vLand.xz * .031).r)) * (.96 + .08 * texture2D(townNoise, vLand.xz * .47).b);
+        vec3 white = drifted(ringGreen * 1.22, vLand.xz);
         float flatly = smoothstep(.45, .85, (vec4(normalize(vNormal), 0.) * viewMatrix).y), ground = max(meadow, earth);
         stoneLean *= 1. - flatly * .8;
+        snowLean *= flatly * meadow * (1. - under);
         land = mix(land, white * mix(vec3(1.), vec3(.90, .89, .90) * (.94 + .12 * texture2D(townNoise, vLand.xz * .9).g), earth), max(max(ground * (1. - under), flatly * mix(.55 + .4 * texture2D(townNoise, vLand.xz * .6).r, 1., ground)), meadow * .6));` : ''}
         diffuseColor.rgb *= land;`)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = chipped(normal);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = chipped(normal);${season === 'yuki' ? ' normal = leaning(normal, snowLean);' : ''}`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
         reflectedLight.indirectDiffuse += diffuseColor.rgb * townRim * under * (.55 + .45 * smoothstep(-2., -9., vLand.y));`);
   };
