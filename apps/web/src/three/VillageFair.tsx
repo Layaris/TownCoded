@@ -1,7 +1,9 @@
-import { useEffect, useMemo } from 'react';
+import { Suspense, useEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as T from 'three';
-import { fairLevel, HOSTS, LANTERN_PALETTES, type FairView, type Host } from '@towncoded/shared';
+import { fairLevel, LANTERN_PALETTES, type FairView } from '@towncoded/shared';
+import { Creature } from './Creature';
+import { creatureFor } from './creature';
 import { BENCHES, FAIR_Z, MEMORY_STONE, PLAZA_LIGHTS } from './layout';
 import { pour, pouredMaterial, pouredShine, usePour, type PourSpot } from './poured';
 import { useReducedMotion } from './useReducedMotion';
@@ -12,9 +14,9 @@ type Trade = (typeof TRADES)[number];
 const COMMON = ['lamp', 'wish'] as const;
 const FAIR = ['stall', 'pole-0', 'pole-1', 'pole-2', 'garland', 'hanging-0', 'hanging-1', 'hanging-2', 'bench'] as const;
 const WORKS = ['stele', 'ring', 'pearl', 'standard'] as const;
-type File = (typeof COMMON | typeof FAIR | typeof WORKS)[number] | `host-${Host}` | `seal-${Trade}`;
+type File = (typeof COMMON | typeof FAIR | typeof WORKS)[number] | `seal-${Trade}`;
 /** All the files the square may ask for: a test looks for them. */
-export const SQUARE_FILES: readonly File[] = [...COMMON, ...FAIR, ...WORKS, ...HOSTS.map((h) => `host-${h}` as const), ...TRADES.map((t) => `seal-${t}` as const)];
+export const SQUARE_FILES: readonly File[] = [...COMMON, ...FAIR, ...WORKS, ...TRADES.map((t) => `seal-${t}` as const)];
 
 /** How wide the column of the stele is at a height. */
 const column = (y: number) => (y < .62 ? T.MathUtils.mapLinear(y, .36, .62, .312, .287) : y < .92 ? T.MathUtils.mapLinear(y, .62, .92, .287, .272) : .3);
@@ -36,7 +38,7 @@ export function VillageSquare({ fair, works, night, accent, trade, wishes, treeS
   fair?: FairView; works: number; night: number; accent: string; trade: string; wishes: number; treeSize: number; snowy: boolean;
 }) {
   const seal = `seal-${TRADES.includes(trade as Trade) ? (trade as Trade) : 'other'}` as const, host = fair?.host, built = works > 0;
-  const files = useMemo<File[]>(() => [...COMMON, ...(host ? [...FAIR, `host-${host}` as const, ...(built ? [...WORKS, seal] : [])] : [])], [host, built, seal]);
+  const files = useMemo<File[]>(() => [...COMMON, ...(host ? [...FAIR, ...(built ? [...WORKS, seal] : [])] : [])], [host, built, seal]);
   const piece = usePour('piazza', files);
   const level = fair ? fairLevel(fair.points) : 0;
   const shapes = useMemo(() => {
@@ -52,7 +54,6 @@ export function VillageSquare({ fair, works, night, accent, trade, wishes, treeS
     if (fair) {
       // Under the roof it does not snow.
       one(front, 'stall', put(0, 0, FAIR_Z), snowy ? 1.95 : undefined);
-      one(front, `host-${fair.host}`, put(0, 0, FAIR_Z), undefined);
       for (const s of [-1, 1]) for (let i = 0; i <= level; i++) {
         const a = (i + 1) * .25 * s;
         one(front, `pole-${(i % 3) as 0 | 1 | 2}`, put(6.42 * Math.sin(a), 0, 6.42 * Math.cos(a), a));
@@ -88,6 +89,7 @@ export function VillageSquare({ fair, works, night, accent, trade, wishes, treeS
   });
   return (
     <group name="Great square">
+      {host && <Suspense fallback={null}><group position={[0, 0, FAIR_Z - .02]}><Creature look={creatureFor(`host:${host}:${accent}`)!} pet={false} castShadow receiveShadow /></group></Suspense>}
       {shapes.map((shape, i) => <mesh key={i} name="Things of the square" geometry={shape} material={pouredMaterial()} castShadow receiveShadow raycast={() => {}} />)}
     </group>
   );

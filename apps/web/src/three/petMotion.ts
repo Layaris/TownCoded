@@ -19,12 +19,13 @@ export interface PetAct {
   eager?: number;
 }
 
-type Idle = 'stand' | 'sit' | 'stretch' | 'shake' | 'sniff' | 'groom' | 'tall' | 'peck' | 'preen' | 'spread';
+type Idle = 'stand' | 'bow' | 'sit' | 'stretch' | 'shake' | 'sniff' | 'groom' | 'tall' | 'peck' | 'preen' | 'spread';
 
 /** What each animal does while it waits, how often, and how long each thing takes (seconds, from and to). */
 const PASTIMES: Record<string, [Idle, number, number, number][]> = {
   paws: [['sit', 5, 5, 11], ['stand', 3, 2, 5], ['stretch', 1, 2.2, 2.6], ['shake', 0.7, 0.8, 0.9], ['sniff', 1.4, 1.6, 2.8], ['groom', 1.4, 2.4, 4]],
   sitter: [['stand', 4, 3, 7], ['groom', 2, 2, 3.4], ['shake', 0.7, 0.8, 0.9], ['sniff', 1, 1.6, 2.6]],
+  keeper: [['stand', 5, 3, 8], ['bow', 1.6, 1.6, 2.2], ['groom', 0.5, 2, 3], ['shake', 0.25, 0.8, 0.9]],
   hopper: [['stand', 4, 2.5, 6], ['tall', 2, 2, 3.8], ['groom', 1.6, 1.8, 3], ['sniff', 2, 1.4, 2.8]],
   bird: [['stand', 3, 2, 4], ['peck', 3, 1.6, 3.2], ['preen', 1.6, 2, 3.4], ['spread', 0.8, 1.4, 2], ['shake', 0.6, 0.7, 0.8]],
   dragon: [['stand', 4, 2, 5], ['spread', 1, 1.4, 2.2], ['sniff', 1, 1.5, 2.5], ['groom', 1, 2, 3]],
@@ -312,6 +313,13 @@ export class PetMind {
         want.headPitch = (0.34 + Math.sin(this.clock * 9) * 0.1) * e;
         want.headYaw = build === 'paws' ? 0.35 * e : 0;
         want.headRoll = Math.sin(this.clock * 4.5) * 0.12 * e;
+        break;
+      case 'bow':
+        // Welcome! A small bow over the counter, and up again with a nod.
+        want.pitch = 0.16 * e;
+        want.headPitch = 0.42 * e;
+        want.headYaw = want.headRoll = 0;
+        want.ears = -0.12 * e;
         break;
       case 'tall':
         want.pitch = -0.2 * e;

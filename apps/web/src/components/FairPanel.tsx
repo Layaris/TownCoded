@@ -16,51 +16,8 @@ import { useLang } from '../i18n';
 import { GameIcon } from './GameIcon';
 import './fair.css';
 
-const fur = { suzu: '#f7e8d7', ren: '#e97a43', nami: '#928cae', kumo: '#ab775e' };
-export function HostSeal({ host }: { host: Host }) {
-  const bear = host === 'kumo';
-  const rabbit = host === 'suzu';
-  const fox = host === 'ren';
-  return (
-    <svg viewBox="0 0 72 80" width="64" height="72" aria-hidden="true" className="host-seal">
-      <ellipse cx="36" cy="74" rx="24" ry="4" fill="#1c183b" opacity=".25" />
-      <path d="M15 70Q16 47 36 48T57 70Q33 81 15 70Z" fill="#3c7070" stroke="#412e3c" strokeWidth="2" />
-      <path d="M23 55 36 69 49 55" fill="none" stroke="#ffe7b1" strokeWidth="5" />
-      {[1, -1].map((i) => (
-        <g key={i} transform={i === 1 ? '' : 'translate(72 0) scale(-1 1)'} stroke="#553647" strokeWidth="2">
-          {bear ? (
-            <circle cx="17" cy="25" r="11" fill={fur[host]} />
-          ) : rabbit ? (
-            <ellipse cx="24" cy="23" rx="8" ry="21" transform="rotate(-12 24 23)" fill={fur[host]} />
-          ) : (
-            <path d="M10 35Q6 9 12 12L32 26" fill={fur[host]} />
-          )}
-          {rabbit ? (
-            <ellipse cx="23" cy="18" rx="3" ry="11" fill="#f0a49a" stroke="none" />
-          ) : (
-            <path d="M14 31 14 19 24 26Z" fill="#ea9f96" stroke="none" />
-          )}
-        </g>
-      ))}
-      <path d="M8 43C8 13 64 13 64 43Q64 60 36 62Q8 60 8 43Z" stroke="#523345" strokeWidth="2" fill={fur[host]} />
-      {fox ? (
-        <path d="M9 41Q21 39 36 50Q53 37 63 41Q65 59 36 61Q8 59 9 41" fill="#fff4d5" />
-      ) : (
-        <ellipse cx="36" cy="51" rx="12" ry="8.5" fill="#fff4d5" />
-      )}
-      {[23, 49].map((x) => (
-        <g key={x}>
-          <ellipse cx={x} cy="40" rx="3.4" ry="4.5" fill="#342435" />
-          <circle cx={x - 1} cy="38" r="1.4" fill="white" />
-          <ellipse cx={x} cy="48" rx="4" ry="2" fill="#ef8084" opacity=".64" />
-        </g>
-      ))}
-      <path d="M32 46q4-2 8 0l-4 4z" fill="#442c35" />
-      <path d="M30 52q4 4 6-2 2 6 6 2" stroke="#442c35" strokeWidth="1.6" fill="none" />
-      <path d="m36 23 2 4 4 1-4 2-2 4-2-4-4-2 4-1z" fill="#fff1ac" />
-    </svg>
-  );
-}
+/** Who keeps the stall, photographed from the island (`scripts/creatures/hosts.py`). */
+export const HostSeal = ({ host }: { host: Host }) => <img src={`/assets/towncoded-3d-v1/piazza/${host}.webp`} alt="" width={288} height={320} className="host-seal" />;
 type Props = {
   pass: Passport;
   fish: number;

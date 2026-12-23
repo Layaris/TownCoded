@@ -25,7 +25,7 @@ def bakeneko():
     """An old cat that learned to stand up and dance, with a towel on its head."""
     a = ([(0, .24, -.24), (.08, .22, -.50), (.26, .34, -.74), (.42, .62, -.84), (.44, .92, -.74), (.40, 1.10, -.62)], [.085, .095, .10, .105, .10, .04], 8)
     b = np.array(a[0]) * [-1, 1, 1] + [0, .04, -.03]
-    c = upright('yokai-bakeneko', 'sitter', Pointed(.27, (.44, .60), .170), a, size=1.72, muzzle=(.895, .42, .13), belly=.35, cheeks=3, fluff=1.15,
+    c = upright('yokai-bakeneko', 'sitter', glum=True, ears=Pointed(.27, (.44, .60), .170), tail=a, size=1.72, muzzle=(.895, .42, .13), belly=.35, cheeks=3, fluff=1.15,
                 arms=((.245, .66, .05), (.46, .60, .16), (.60, .80, .27)), more_bones=dict(tail2=b[0], tip2=b[2], end2=b[4]))
     c.tails.append(tail_shape(c, 'b', b, a[1], tuple(f'{x}2' for x in ('tail', 'tip', 'end')), 8, 1.4))
     h = c.head
@@ -75,7 +75,7 @@ def bakeneko():
 
 
 def kappa():
-    c = upright('yokai-kappa', 'sitter', NONE, ([(0, .20, -.30), (0, .16, -.42), (0, .15, -.52)], [.08, .05, .01], 0), size=1.62, skull=(.43, .355, .37), muzzle=(.90, .54, .17), belly=.34, cheeks=0, feet=1.25, ruff=False,
+    c = upright('yokai-kappa', 'sitter', glum=True, ears=NONE, tail=([(0, .20, -.30), (0, .16, -.42), (0, .15, -.52)], [.08, .05, .01], 0), size=1.62, skull=(.43, .355, .37), muzzle=(.90, .54, .17), belly=.34, cheeks=0, feet=1.25, ruff=False,
                 arms=((.255, .64, .07), (.36, .47, .20), (.30, .40, .36)))
     h = c.head
     # The shell: a dome with plates, a rim, and the plastron in front.
@@ -153,7 +153,7 @@ def kappa():
 
 
 def tengu():
-    c = upright('yokai-tengu', 'dragon', NONE, ([(0, .34, -.16), (0, .33, -.20), (0, .32, -.24)], [.04, .03, .01], 0), size=1.62, skull=(.40, .36, .355), muzzle=(.875, .40, .15), belly=.33, cheeks=0, feet=1.0, ruff=False,
+    c = upright('yokai-tengu', 'dragon', glum=True, ears=NONE, tail=([(0, .34, -.16), (0, .33, -.20), (0, .32, -.24)], [.04, .03, .01], 0), size=1.62, skull=(.40, .36, .355), muzzle=(.875, .40, .15), belly=.33, cheeks=0, feet=1.0, ruff=False,
                 arms=((.255, .64, .07), (.38, .55, .22), (.33, .60, .38)), more_bones=dict(wingL=(.16, .70, -.20), wingLb=(.62, .88, -.15)))
     h = c.head
     # A robe with wide sleeves and skirt, collar, white brows, moustache, beard and mane.

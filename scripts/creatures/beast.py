@@ -169,6 +169,20 @@ class Beast(Creature):
             mid = (a + tip) / 2 + [0, .03, .02]
             self.pipe([a, mid, tip], [thick, thick * .8, thick * .15], rgb(color), bone, 4, 5, rough=.5, mirror=True)
 
+    def smile(self, y, z, wide, glum=False):
+        """The nose and the line of the mouth, down from it and up at the corners, laid on a muzzle `wide` with its tip at height y and depth z. `glum`: corners down, for yokai."""
+        ny, nz = y + .055, z + .085
+        self.nose = np.array([0, ny, nz])
+        if glum:
+            self.mouth = [(0, ny - .03, nz + .02), (.004, ny - .082, nz + .008), (.045, ny - .104, nz - .015), (.108, ny - .066, nz - .065)]
+        else:
+            # Wider than the muzzle and it would go around it: from the front the corners would hang.
+            q = np.array([(0, ny - .03), (.004, ny - .080), (.045, ny - .106), (.092, ny - .092), (.124, ny - .050)]) * [min(1, wide / .15), 1]
+            o = np.stack([q[:, 0], q[:, 1], q[:, 0] * 0 + z - .12], 1)
+            self.mouth = [tuple(m) for m in self.on_body(o, np.tile([0, 0, 1.], (len(q), 1)), -.004, .6)]
+        for a, b in zip(self.mouth, self.mouth[1:]):
+            self.cone(a, b, .009, .009, 'head', .012, op=CUT, mirror=True)
+
     # -- eyes
 
     def eye(self, look, rx, ry, iris, lid, origin=None, slit=0., roll=0., bulge=.20, bone='head', only=('head', 'muzzle', 'cheek', 'jaw')):
