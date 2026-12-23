@@ -4,11 +4,12 @@ import * as THREE from 'three';
 import { RULES, type SkillId } from '@towncoded/shared';
 import { clock, onFight, seats, steered } from './fights';
 import { CLASS_COLORS, CLASS_LIGHTS, lookIntoSmoke, meIn, ownerOf, useZones, type Zone } from './skills';
-import { TAU, beam, dot, ease, flatRing, paint, pillarMaterial, shard, square, star, thinRing, useOwn } from './fightShapes';
+import { TAU, beam, dot, ease, flatRing, haloPaint, paint, pillarMaterial, puffPaint, rock, shard, square, star, thinRing, useOwn } from './fightShapes';
 import { classSound } from '../classSfx';
 import { aside, hearing } from './walkers';
 import { useReducedMotion } from './useReducedMotion';
 import { glowTexture } from './voxel';
+import { paperTexture } from './SpecialFx';
 
 /** What the ten abilities of the classes look like. Colours are those of the class, whatever the aura is. */
 
@@ -87,17 +88,17 @@ function Shadow({ born, part, at, to }: Burst) {
   const [color, light] = tone('shadow');
   const wisps = useRef<THREE.InstancedMesh>(null);
   const eye = useRef<THREE.Mesh>(null);
-  const m = useOwn(() => ({ dark: paint('#251a45', 0.92), glow: paint(color, 0.9, glowTexture()), ring: paint(light, 0.9) }));
+  const m = useOwn(() => ({ dark: puffPaint('#4a3590', 0.95), glow: haloPaint(color, 0.9), ring: paint(light, 0.9) }));
   const c = to ?? at;
   const ring = useRef<THREE.Mesh>(null);
   useFrame(({ camera }) => {
     const p = Math.min(1, (clock.t - born) / LONG.shadow!);
     const far = part === 'cast' ? 1.1 * (1 - ease(p * 1.6)) + 0.12 : 0.2 + ease(p * 1.3) * 1.35;
     for (let i = 0; wisps.current && i < 22; i++) {
-      const a = rnd(i) * TAU + p * (part === 'cast' ? 7 : -3), h = 0.15 + rnd(i, 1) * 1.7;
-      pose.position.set(Math.cos(a) * far * (0.5 + rnd(i, 2) * 0.6), h + p * 0.5, Math.sin(a) * far * (0.5 + rnd(i, 2) * 0.6));
+      const a = i * 2.4 + p * (part === 'cast' ? 7 : -3), h = 0.1 + ((i * 0.37) % 1) * 1.9;
+      pose.position.set(Math.cos(a) * far * (0.25 + rnd(i, 2) * 0.85), h + p * 0.5, Math.sin(a) * far * (0.25 + rnd(i, 2) * 0.85));
       pose.rotation.set(0, -a, 0.5);
-      pose.scale.set(0.16, 0.95, 0.16).multiplyScalar((0.5 + rnd(i, 3)) * Math.sin(Math.PI * Math.min(1, p * 1.05 + 0.05)));
+      pose.scale.set(0.5, 0.85, 0.5).multiplyScalar((0.35 + rnd(i, 3) * 0.95) * Math.sin(Math.PI * Math.min(1, p * 1.05 + 0.05)));
       pose.updateMatrix();
       wisps.current.setMatrixAt(i, pose.matrix);
     }
@@ -120,7 +121,8 @@ function Shadow({ born, part, at, to }: Burst) {
 }
 
 /** A thin sheet, one tile long towards +z, sharp at both ends. */
-const sheet = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0.5, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0.5, 0, 0, 1], 3));
+const sheet = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0.5, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0.5, 0, 0, 1], 3))
+  .setAttribute('soft', new THREE.Float32BufferAttribute([1, 0, 0, 0.8, 0, 0.8, 0, 0.8, 1, 0, 0, 0.8], 2));
 /** The line of the lightning cut: it stays in the air a moment, then opens and falls apart in petals of light. */
 function Flash({ born, at, to }: Burst) {
   const [color, light] = tone('slash');
@@ -133,10 +135,10 @@ function Flash({ born, at, to }: Burst) {
     const t = clock.t - born, p = Math.min(1, t / LONG.slash!);
     const [core, edge, flat, floor] = g.current!.children as THREE.Mesh[];
     const run = ease(t / 0.12) * (long + 1.2), thin = Math.max(0.001, 1 - ease((t - 0.1) / 0.42));
-    core!.scale.set(1, 0.09 * thin, run);
-    edge!.scale.set(1, 0.34 * thin, run);
-    flat!.scale.set(1, 0.42 * thin, run);
-    floor!.scale.set(1, 0.24 * thin, run);
+    core!.scale.set(1, 0.17 * thin, run);
+    edge!.scale.set(1, 0.6 * thin, run);
+    flat!.scale.set(1, 0.7 * thin, run);
+    floor!.scale.set(1, 0.42 * thin, run);
     m.edge.opacity = 0.85 * (1 - p);
     m.floor.opacity = 0.7 * (1 - p);
     for (let i = 0; bits.current && i < 20; i++) {
@@ -310,7 +312,7 @@ function Sprung({ born, at }: Burst) {
   const [color, light] = tone('seal');
   const g = useRef<THREE.Group>(null);
   const papers = useRef<THREE.InstancedMesh>(null);
-  const m = useOwn(() => ({ wall: pillarMaterial(color, light), sign: paint(light, 1, sign('seal')), paper: paint('#fffbe9') }));
+  const m = useOwn(() => ({ wall: pillarMaterial(color, light), sign: paint(light, 1, sign('seal')), paper: paint('#ffffff', 1, paperTexture()) }));
   useFrame(() => {
     const t = clock.t - born, p = Math.min(1, t / LONG.sprung!);
     const [wall, mark] = g.current!.children as THREE.Mesh[];
@@ -444,7 +446,6 @@ function Smoke({ zone, calm }: { zone: Zone; calm: boolean }) {
   return <instancedMesh ref={mesh} args={[puff, m.smoke, PUFFS]} position={[zone.x, 0, zone.z]} frustumCulled={false} renderOrder={9} raycast={none} />;
 }
 
-const rock = new THREE.DodecahedronGeometry(0.5, 0);
 /** The foot comes down: cracks full of light, stones thrown up in rings, the wave that throws away who did not jump. */
 function Quake({ born, who, at }: Burst) {
   const [color, light] = tone('quake');
@@ -453,7 +454,7 @@ function Quake({ born, who, at }: Burst) {
   const stones = useRef<THREE.InstancedMesh>(null);
   const dust = useRef<THREE.InstancedMesh>(null);
   const placed = useRef(false);
-  const m = useOwn(() => ({ cracks: paint(color, 1, sign('cracks')), one: paint(light), two: paint(color, 0.8), glow: paint(color, 0.8, glowTexture()), rock: new THREE.MeshLambertMaterial({ color: '#8d7564', flatShading: true }), dust: paint('#ead8bd', 0.7) }));
+  const m = useOwn(() => ({ cracks: paint(color, 1, sign('cracks')), one: paint(light), two: paint(color, 0.8), glow: paint(color, 0.8, glowTexture()), rock: new THREE.MeshLambertMaterial({ color: '#8d7564', flatShading: true }), dust: puffPaint('#ead8bd', 0.7) }));
   useFrame(() => {
     const t = clock.t - born - S.quake.windup / 1000;
     if (!root.current) return;
@@ -487,7 +488,7 @@ function Quake({ born, who, at }: Burst) {
       const a = (i / 18) * TAU, far = 0.7 + ease(p * 1.2) * (R - 0.5);
       pose.position.set(Math.cos(a) * far, 0.2 + p * 0.5 * rnd(i), Math.sin(a) * far);
       pose.rotation.set(0, i, 0);
-      pose.scale.setScalar(0.3 + p * 0.55 * (0.5 + rnd(i, 1)));
+      pose.scale.setScalar(0.5 + p * 0.9 * (0.5 + rnd(i, 1)));
       pose.updateMatrix();
       dust.current.setMatrixAt(i, pose.matrix);
     }
@@ -514,7 +515,7 @@ function Stone({ born, who }: Burst) {
   const g = useRef<THREE.Group>(null);
   const plates = useRef<THREE.InstancedMesh>(null);
   const ring = useRef<THREE.Mesh>(null);
-  const m = useOwn(() => ({ rock: new THREE.MeshLambertMaterial({ color: '#a08877', emissive: color, emissiveIntensity: 0.22, flatShading: true }), ring: paint(color, 0.9), glow: paint(light, 0.5, glowTexture()) }));
+  const m = useOwn(() => ({ rock: new THREE.MeshLambertMaterial({ color: '#a08877', emissive: color, emissiveIntensity: 0.22, flatShading: true }), ring: paint(color, 0.9), glow: haloPaint(light, 0.5) }));
   useFrame(({ camera }) => {
     const seat = seats.get(who);
     if (!g.current || !seat) return;
@@ -525,7 +526,7 @@ function Stone({ born, who }: Burst) {
       const row = Math.floor(i / 6), a = ((i % 6) / 6) * TAU + row * 0.5 + t * (row % 2 ? 1.1 : -0.9), far = [0.62, 0.72, 0.6][row]! + 1.2 * (1 - ease(t / 0.22)) + out * 1.1;
       pose.position.set(Math.sin(a) * far, [0.38, 0.9, 1.42][row]! - out * 0.8, Math.cos(a) * far);
       pose.rotation.set(0.15, a, rnd(i) * 1.2);
-      pose.scale.set(0.42, 0.5, 0.17).multiplyScalar((0.75 + rnd(i, 1) * 0.35) * (1 - out));
+      pose.scale.set(0.34, 0.42, 0.15).multiplyScalar((0.75 + rnd(i, 1) * 0.35) * (1 - out));
       pose.updateMatrix();
       plates.current.setMatrixAt(i, pose.matrix);
     }

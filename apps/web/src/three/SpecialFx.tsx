@@ -6,7 +6,7 @@ import { onFight, seats } from './fights';
 import type { Special } from './fightStyles';
 import { OwnMoveFx } from './OwnMoveFx';
 import { GO, HIT, moment, type Hit } from './specialTime';
-import { TAU, beam, bladeMaterial, crescent, ease, flatRing, paint, pillarMaterial, shard, square, useOwn, type Vec } from './fightShapes';
+import { NOISE, TAU, beam, bladeMaterial, bolt, crescent, dot, ease, flatRing, haloPaint, paint, pillarMaterial, puffPaint, rock, shard, square, useOwn, type Vec } from './fightShapes';
 import { trailDragon } from './SpiritTrailDesigns';
 import { glowTexture } from './voxel';
 
@@ -84,7 +84,7 @@ const circleTexture = once(() => draw(512, 512, (c) => {
     c.restore();
   }
 }));
-const paperTexture = once(() => draw(96, 192, (c) => {
+export const paperTexture = once(() => draw(96, 192, (c) => {
   c.fillStyle = '#fff6df';
   c.fillRect(0, 0, 96, 192);
   c.strokeStyle = '#c93728';
@@ -130,7 +130,6 @@ const petal = once(() => {
 const flame = once(() => new THREE.LatheGeometry([[0, -0.3], [0.17, -0.22], [0.25, -0.05], [0.2, 0.14], [0.1, 0.36], [0, 0.66]].map(([x, y]) => new THREE.Vector2(x, y)), 12));
 const paper = once(() => new THREE.PlaneGeometry(0.34, 0.68));
 const bead = once(() => new THREE.SphereGeometry(0.5, 14, 10));
-const cube = once(() => new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5));
 const ball = once(() => new THREE.SphereGeometry(1, 40, 28));
 
 /** Where a flying thing is, `k` from the caster (0) to the other (1), on its own curve. */
@@ -145,15 +144,17 @@ function flight(a: Vec, b: Vec, k: number, i: number, wide: number, out: THREE.V
 /** Many pieces with a bright heart and coloured edges: `fire` burns out towards the tip, otherwise it is a scaly back with a pale belly. */
 const bodyMaterial = (color: string, light: string, dark: string, fire: boolean) =>
   new THREE.ShaderMaterial({
-    uniforms: { a: { value: 1 }, color: { value: new THREE.Color(color) }, light: { value: new THREE.Color(light) }, dark: { value: new THREE.Color(dark) } },
-    vertexShader: `varying vec3 n, e, w; varying float h;
-      void main(){ h=position.y; vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.); w=normalize(mat3(instanceMatrix)*normal);
+    uniforms: { a: { value: 1 }, t: { value: 0 }, color: { value: new THREE.Color(color) }, light: { value: new THREE.Color(light) }, dark: { value: new THREE.Color(dark) } },
+    vertexShader: `uniform float t; varying vec3 n, e, w; varying float h; varying vec2 q;
+      void main(){ h=position.y; vec3 o=position; float own=instanceMatrix[3].x*3.+instanceMatrix[3].z*5.;
+        ${fire ? 'float up=max(0.,h+.1); o.x+=sin(h*9.-t*17.+own)*up*.2; o.z+=cos(h*7.-t*14.+own)*up*.2; o.y*=1.+up*.35;' : ''}
+        q=vec2(atan(position.x,position.z), own); vec4 p=modelViewMatrix*instanceMatrix*vec4(o,1.); w=normalize(mat3(instanceMatrix)*normal);
         n=normalize(normalMatrix*w); e=normalize(-p.xyz); gl_Position=projectionMatrix*p; }`,
-    fragmentShader: `uniform float a; uniform vec3 color, light, dark; varying vec3 n, e, w; varying float h;
+    fragmentShader: `uniform float a, t; uniform vec3 color, light, dark; varying vec3 n, e, w; varying float h; varying vec2 q; ${NOISE}
       void main(){
         float face = abs(dot(normalize(n), normalize(e)));
         ${fire
-          ? 'float heart = pow(face,2.2)*(1.-smoothstep(-.05,.42,h)); vec3 c = mix(mix(dark,color,smoothstep(.05,.5,face)), light, heart); float k = smoothstep(0.,.35,face)*(1.-.75*smoothstep(.2,.64,h));'
+          ? 'float heart = pow(face,2.2)*(1.-smoothstep(-.05,.42,h)); vec3 c = mix(mix(dark,color,smoothstep(.0,.4,face)), light, heart); float lick = n2(vec2(q.x*1.6+q.y, h*6.-t*9.)); float k = smoothstep(0.,.35,face)*(1.-smoothstep(.0,.22,h*1.15-.12-lick*.62))*(1.-.3*smoothstep(.2,.64,h));'
           : 'vec3 c = mix(light, color, smoothstep(-.55,.05,w.y)); c = mix(c, dark, smoothstep(.35,1.,w.y)*.75); c = mix(c, light, pow(1.-face,2.5)*.9); float k = 1.;'}
         gl_FragColor = vec4(c, a*k);
         #include <colorspace_fragment>
@@ -162,7 +163,7 @@ const bodyMaterial = (color: string, light: string, dark: string, fire: boolean)
   });
 const PINKS = ['#ff86b3', '#ffc2d9', '#ffeaf2', '#f55f98', '#ffa6c8'].map((c) => new THREE.Color(c));
 
-const COUNT: Record<Special['kind'], number> = { ofuda: 56, petals: 150, fireflies: 90, foxfire: 72, sun: 46, thunder: 34, rift: 56, dragon: 58, will: 34, abyss: 40, ray: 40, orb: 44, wave: 26, rain: 40 };
+const COUNT: Record<Special['kind'], number> = { ofuda: 56, petals: 150, fireflies: 90, foxfire: 72, sun: 46, thunder: 34, rift: 56, dragon: 86, will: 34, abyss: 40, ray: 40, orb: 44, wave: 26, rain: 40 };
 
 export function SpecialFx({ born, lands, from, to, style, calm }: { born: number; /** Seconds before it lands. */ lands: number; from: string; to: string; style: Special; calm: boolean }) {
   const { kind } = style;
@@ -190,13 +191,13 @@ export function SpecialFx({ born, lands, from, to, style, calm }: { born: number
   const m = useOwn(() => ({
     seal: paint(style.light, 0, circleTexture()),
     under: paint(style.color, 0, circleTexture()),
-    glow: paint(style.color, 0, glowTexture()),
-    flash: paint('#ffffff', 0, glowTexture()),
+    glow: haloPaint(style.color, 0),
+    flash: haloPaint('#ffffff', 0),
     ring: paint(style.light, 0),
     ring2: paint(style.color, 0),
     crack: paint(kind === 'rift' ? '#ff5a2c' : style.color, 0, crackTexture()),
     flock: kind === 'ofuda' ? paint('#ffffff', 1, paperTexture()) : kind === 'fireflies' ? paint('#d9ff5e', 1, glowTexture()) : kind === 'dragon' || kind === 'foxfire' ? bodyMaterial(style.color, style.light, style.dark, kind === 'foxfire') : paint(kind === 'petals' ? '#ffffff' : kind === 'will' ? '#2a0a33' : style.color),
-    core: paint(style.light, 1),
+    core: kind === 'fireflies' ? paint('#ffffff', 1, glowTexture()) : paint(style.light, 1),
   }));
   const count = calm ? Math.ceil(COUNT[kind] / 3) : COUNT[kind];
   const shape = kind === 'ofuda' ? paper() : kind === 'petals' ? petal() : kind === 'fireflies' ? square : kind === 'foxfire' ? flame() : kind === 'dragon' ? bead() : shard;
@@ -259,7 +260,7 @@ export function SpecialFx({ born, lands, from, to, style, calm }: { born: number
     if (cores.current) cores.current.instanceMatrix.needsUpdate = true;
     if (kind !== 'dragon') m.flock.opacity = clamp01(2.6 - after * 2);
     else m.flock.opacity = clamp01(3 - after * 2.4);
-    if (m.flock instanceof THREE.ShaderMaterial) m.flock.uniforms.a!.value = m.flock.opacity;
+    if (m.flock instanceof THREE.ShaderMaterial) Object.assign(m.flock.uniforms.a!, { value: m.flock.opacity }) && (m.flock.uniforms.t!.value = t);
     m.core.opacity = clamp01(2.2 - after * 2);
     if (kind === 'petals' && !f.instanceColor) for (let i = 0; i < count; i++) f.setColorAt(i, PINKS[i % PINKS.length]!);
   });
@@ -276,7 +277,8 @@ export function SpecialFx({ born, lands, from, to, style, calm }: { born: number
         <mesh geometry={square} material={m.flash} position-y={1} renderOrder={13} raycast={() => null} />
       </group>
       <instancedMesh ref={flock} args={[shape, m.flock, count]} frustumCulled={false} visible={false} raycast={() => null} />
-      {kind === 'foxfire' && <instancedMesh ref={cores} args={[shape, m.core, count]} renderOrder={1} frustumCulled={false} raycast={() => null} />}
+      {(kind === 'foxfire' || kind === 'fireflies') && <instancedMesh ref={cores} args={[shape, m.core, count]} renderOrder={1} frustumCulled={false} raycast={() => null} />}
+      {HEAVY.has(kind) && <Blast born={born} lands={lands} hit={hit} style={style} calm={calm} />}
       {kind === 'sun' && <Sun born={born} lands={lands} hit={hit} style={style} />}
       {kind === 'thunder' && <Bolts born={born} lands={lands} from={from} hit={hit} style={style} count={calm ? 1 : 4} />}
       {kind === 'rift' && <Rift born={born} lands={lands} from={from} to={to} hit={hit} style={style} />}
@@ -284,6 +286,51 @@ export function SpecialFx({ born, lands, from, to, style, calm }: { born: number
       {kind === 'abyss' && <Pagoda born={born} lands={lands} to={to} hit={hit} style={style} />}
       {(kind === 'ray' || kind === 'orb' || kind === 'wave' || kind === 'rain') && <OwnMoveFx born={born} lands={lands} from={from} to={to} hit={hit} style={style} calm={calm} />}
       {kind === 'will' && <Will born={born} lands={lands} from={from} hit={hit} style={style} calm={calm} />}
+    </group>
+  );
+}
+
+/** The ones that shake the ground. */
+const HEAVY = new Set<Special['kind']>(['sun', 'thunder', 'rift', 'dragon', 'will', 'abyss', 'ray', 'orb', 'rain']);
+const CLOUDS = 18, STONES = 16;
+/** Where a heavy one lands: dust that runs along the ground, taking its colour, and stones thrown up. */
+function Blast({ born, lands, hit, style, calm }: { born: number; lands: number; hit: Hit; style: Special; calm: boolean }) {
+  const root = useRef<THREE.Group>(null);
+  const m = useOwn(() => ({
+    dust: puffPaint(`#${new THREE.Color('#f0e2c8').lerp(new THREE.Color(style.color), 0.22).getHexString()}`, 0),
+    rock: new THREE.MeshLambertMaterial({ color: '#8a7462', emissive: style.color, emissiveIntensity: 0.1, flatShading: true }),
+  }));
+  useFrame(() => {
+    const t = moment(born, lands) - HIT, p = t / 1.1;
+    if (!root.current) return;
+    root.current.visible = t > 0 && p < 1 && !!hit.current;
+    if (!root.current.visible) return;
+    root.current.position.set(hit.current!.x, Math.max(0, hit.current!.y), hit.current!.z);
+    const [dust, stones] = root.current.children as THREE.InstancedMesh[];
+    m.dust.opacity = 0.75 * (1 - p) ** 1.3;
+    for (let i = 0; i < CLOUDS; i++) {
+      const a = (i / CLOUDS) * TAU + rnd(i, 1) * 0.3, far = 0.6 + ease(p) * (1.7 + rnd(i, 2) * 1.1);
+      pose.position.set(Math.cos(a) * far, 0.15 + p * 0.6 * rnd(i, 3), Math.sin(a) * far);
+      pose.rotation.set(0, a, 0);
+      pose.scale.setScalar((0.5 + rnd(i, 4) * 0.55) * (0.45 + ease(p * 1.5) * 0.9));
+      pose.updateMatrix();
+      dust!.setMatrixAt(i, pose.matrix);
+    }
+    dust!.instanceMatrix.needsUpdate = true;
+    for (let i = 0; stones && i < STONES; i++) {
+      const a = rnd(i, 5) * TAU, far = 0.5 + t * (1.4 + rnd(i, 6) * 2.4), high = 0.1 + (3.4 + rnd(i, 7) * 3.2) * t - 8 * t * t;
+      pose.position.set(Math.cos(a) * far, Math.max(0.05, high), Math.sin(a) * far);
+      pose.rotation.set(t * 8 + i, i * 2, t * 6);
+      pose.scale.setScalar((0.14 + rnd(i, 8) * 0.24) * (1 - p));
+      pose.updateMatrix();
+      stones.setMatrixAt(i, pose.matrix);
+    }
+    if (stones) stones.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <group ref={root} visible={false}>
+      <instancedMesh args={[dot, m.dust, CLOUDS]} frustumCulled={false} raycast={() => null} />
+      {!calm && <instancedMesh args={[rock, m.rock, STONES]} frustumCulled={false} raycast={() => null} />}
     </group>
   );
 }
@@ -322,7 +369,7 @@ function place(kind: Special['kind'], i: number, count: number, t: number, after
         if (k > 0) pose.quaternion.copy(camera.quaternion).multiply(quat.setFromAxisAngle(va.set(0, 0, 1), rnd(i) * 0.7 + 1.2));
       } else pose.rotation.set(after * 6 * rnd(i), i, after * 5);
     } else pose.rotation.set(t * 5 + i, i * 1.3, t * 3 + i);
-    const size = kind === 'fireflies' ? 0.36 + 0.3 * Math.sin(t * 18 + i * 2) ** 2 : kind === 'ofuda' ? 1 : 0.85 + rnd(i, 4) * 0.7;
+    const size = kind === 'fireflies' ? 0.2 + 0.26 * Math.sin(t * 18 + i * 2) ** 2 : kind === 'ofuda' ? 1 : 0.85 + rnd(i, 4) * 0.7;
     pose.scale.setScalar(size * grow * (after > 0 && kind !== 'petals' ? Math.max(0.05, 1 - after * 0.62) : 1));
     return;
   }
@@ -350,12 +397,12 @@ function place(kind: Special['kind'], i: number, count: number, t: number, after
   }
   if (kind === 'dragon') {
     // The body: beads along the way the head has gone.
-    const at = t - 0.02 - i * 0.0125;
+    const at = t - 0.02 - i * 0.0084;
     dragonPath(at, a, b, pose.position);
     dragonPath(at + 0.01, a, b, va);
     if (va.distanceToSquared(pose.position) > 1e-6) pose.lookAt(va);
     const thick = 0.62 * Math.sin(Math.PI * Math.min(1, 0.16 + u * 0.84)) ** 0.75;
-    pose.scale.set(thick, thick * (i % 3 ? 1 : 1.32), 0.42).multiplyScalar(at > 0 ? 1 : 0.001);
+    pose.scale.set(thick, thick * (i % 4 ? 1 : 1.3), 0.34).multiplyScalar(at > 0 ? 1 : 0.001);
     return;
   }
   // Splinters: they rise around the caster, then burst from where the blow landed.
@@ -418,7 +465,7 @@ function Sun({ born, lands, hit, style }: { born: number; lands: number; hit: Hi
   );
 }
 
-const LINKS = 11;
+const LINKS = 15;
 /** Lightning: jagged chains drawn again many times a second. `flat` ones crawl around a ball instead of falling. */
 function Bolts({ born, lands, from, hit, style, count, flat = false }: { born: number; lands: number; from: string; hit: Hit; style: Special; count: number; flat?: boolean }) {
   const outer = useRef<THREE.InstancedMesh>(null);
@@ -476,10 +523,10 @@ function Bolts({ born, lands, from, hit, style, count, flat = false }: { born: n
       pose.lookAt(vb);
       const thick = (mine ? 0.05 : flat ? 0.1 : n === 2 ? 0.26 : 0.13) * (0.7 + rnd(beat, i) * 0.6);
       const long = va.distanceTo(vb) * 1.06;
-      pose.scale.set(thick * 2.1, thick * 2.1, long);
+      pose.scale.set(thick * 3.8, thick * 3.8, long);
       pose.updateMatrix();
       outer.current.setMatrixAt(i, pose.matrix);
-      pose.scale.set(thick, thick, long);
+      pose.scale.set(thick * 1.7, thick * 1.7, long);
       pose.updateMatrix();
       inner.current.setMatrixAt(i, pose.matrix);
     }
@@ -487,8 +534,8 @@ function Bolts({ born, lands, from, hit, style, count, flat = false }: { born: n
   });
   return (
     <>
-      <instancedMesh ref={outer} args={[cube(), m.outer, total]} frustumCulled={false} raycast={() => null} />
-      <instancedMesh ref={inner} args={[cube(), m.inner, total]} frustumCulled={false} renderOrder={12} raycast={() => null} />
+      <instancedMesh ref={outer} args={[bolt, m.outer, total]} frustumCulled={false} raycast={() => null} />
+      <instancedMesh ref={inner} args={[bolt, m.inner, total]} frustumCulled={false} renderOrder={12} raycast={() => null} />
       {!flat && <group ref={cloud} visible={false}>{Array.from({ length: 7 }, (_, i) => <mesh key={i} geometry={square} material={m.cloud} raycast={() => null} />)}</group>}
     </>
   );
