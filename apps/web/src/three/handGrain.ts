@@ -32,7 +32,9 @@ export function handGrain(shader: THREE.WebGLProgramParametersWithUniforms, leaf
       near *= smoothstep(.40, .62, roughnessFactor) * (1. - metalnessFactor);
       ${leafy ? 'near *= 1. - leafHere;' : ''}
       if (near > .01) {
-        float stony = (1. - smoothstep(.30, .52, (most - least) / max(most, .001))) * smoothstep(.58, .68, roughnessFactor) * smoothstep(.015, .05, most) * (1. - smoothstep(.70, .88, most));
+        // Rock in the shade of a floating island is painted blue: cold colours may be fuller and still be stone.
+        float cold = step(diffuseColor.g, diffuseColor.b) * step(diffuseColor.r, diffuseColor.g);
+        float stony = (1. - smoothstep(.30 + .28 * cold, .52 + .20 * cold, (most - least) / max(most, .001))) * smoothstep(.58, .68, roughnessFactor) * smoothstep(.015, .05, most) * (1. - smoothstep(.70, .88, most));
         vec3 side = vMadeUp * vMadeUp; side *= side; side /= max(.0001, side.x + side.y + side.z);
         #define MADE(map, k, ch) (textureGrad(map, vMade.zy * k, madeX.zy * k, madeY.zy * k).ch * side.x + textureGrad(map, vMade.xz * k + .37, madeX.xz * k, madeY.xz * k).ch * side.y + textureGrad(map, vMade.xy * k + .71, madeX.xy * k, madeY.xy * k).ch * side.z)
         float fine = MADE(townNoise, .55, b), soft = MADE(townNoise, .21, r);
@@ -42,6 +44,10 @@ export function handGrain(shader: THREE.WebGLProgramParametersWithUniforms, leaf
           float speck = MADE(townNoise, 1.9, a);
           stony *= near;
           diffuseColor.rgb *= 1. + stony * ((chip - .5) * .85 + (speck - .5) * .30 * near);
+          // In the shade no light draws the relief: dark hollows, small flakes and hairline cracks do.
+          float flake = MADE(grainRock, 1.7, b), vein = MADE(townNoise, .27, g) + (flake - .5) * .06;
+          float crack = (1. - smoothstep(.0, .022, abs(vein - .5))) * smoothstep(.35, .62, soft);
+          diffuseColor.rgb *= (1. + stony * (flake - .5) * .75) * (1. - .50 * crack * stony) * (1. - .30 * stony * smoothstep(.46, .30, chip));
           // How the chips lean, turned from the face they lie on to the eye.
           vec2 leanX = textureGrad(grainRock, vMade.zy * .62, madeX.zy * .62, madeY.zy * .62).rg - .5, leanY = textureGrad(grainRock, vMade.xz * .62 + .37, madeX.xz * .62, madeY.xz * .62).rg - .5, leanZ = textureGrad(grainRock, vMade.xy * .62 + .71, madeX.xy * .62, madeY.xy * .62).rg - .5;
           vec3 lean = vec3(0., leanX.g, leanX.r) * side.x + vec3(leanY.r, 0., leanY.g) * side.y + vec3(leanZ, 0.) * side.z;

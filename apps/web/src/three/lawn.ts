@@ -145,6 +145,15 @@ const STONE = `
     vec3 a = texture2D(townRock, (vLand.zy + dip) * .31).rgb - .5, b = texture2D(townRock, (vLand.xy + dip) * .31 + .37).rgb - .5, c = texture2D(townRock, vLand.xz * .31 + .71).rgb - .5;
     stoneLean = vec3(0., a.g, a.r) * side.x + vec3(b.r, b.g, 0.) * side.z + vec3(c.r, 0., c.g) * side.y;
     float chips = a.b * side.x + b.b * side.z + c.b * side.y;
+    // From near, smaller chips and hairline cracks, read once from the side the rock faces most.
+    vec2 on = side.y > max(side.x, side.z) ? vLand.xz : side.x > side.z ? vLand.zy + .19 : vLand.xy + .43;
+    vec2 onX = dFdx(vLand.xz + vLand.y), onY = dFdy(vLand.xz + vLand.y);
+    float close = 1. - smoothstep(.010, .034, max(length(onX), length(onY)));
+    if (close > .01) {
+      vec3 small = textureGrad(townRock, on * 1.37, onX * 1.37, onY * 1.37).rgb - .5;
+      stoneLean += (side.y > max(side.x, side.z) ? vec3(small.r, 0., small.g) : side.x > side.z ? vec3(0., small.g, small.r) : vec3(small.r, small.g, 0.)) * .8 * close;
+      chips += small.b * .8 * close;
+    }
     return (.66 + .68 * wide) * (1. + 1.0 * chips);
   }
   vec3 chipped(vec3 flatly) {
