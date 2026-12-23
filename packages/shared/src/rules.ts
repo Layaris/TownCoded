@@ -142,6 +142,8 @@ export const RULES = {
     flood: 60, idle: 60,
     /** Not heard for this long: the line is dead (the page says hello every 50 seconds). */
     deadMs: 130_000,
+    /** A line that has not said who it is in this time leaves its place. */
+    shyMs: 60_000,
   },
   fight: {
     rounds: 3, roundMs: 60_000, hp: 100, ki: 100,

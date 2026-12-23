@@ -38,7 +38,7 @@ async function open(path: string, headers: Record<string, string> = {}) {
 const guest = async (name: string, more: object = {}, headers = {}) => {
   const line = await open('/api/v1/duel/live', headers);
   line.say({ guest: { name, look: { hair: 'bun' }, worn: { outfit: 'haori', aura: 'aura_azure' } }, ...more });
-  return { ...line, in: await line.hear('arena_in') };
+  return Object.assign(line, { in: await line.hear('arena_in') });
 };
 const wait = (ms = 80) => new Promise((r) => setTimeout(r, ms));
 /** Everything the database holds, but the counters of its own use. */
@@ -178,3 +178,30 @@ it('a line that breaks in the middle of a duel comes back to it', async () => {
   b.close();
   back.close();
 });
+
+it('dead lines and lines that never say a name leave their place to who comes next', async () => {
+  const world = env.WORLD.get(env.WORLD.idFromName('world')), home = { 'cf-connecting-ip': '10.8.8.9' };
+  const shy = [await open('/api/v1/duel/live', home), await open('/api/v1/duel/live', home)];
+  const asleep = await guest('Sleeper', {}, home), awake = await guest('Awake', {}, home);
+  expect((await open('/api/v1/duel/live', home)).status).toBe(429);
+  /** Everything said until now was said that long ago. */
+  const later = (ms: number, but: string) => runInDurableObject(world, (o: any, state) => {
+    for (const ws of state.getWebSockets('arena')) {
+      const line = ws.deserializeAttachment() as { at: number; who?: { body: { name: string } } } | null;
+      if (!line || line.who?.body.name === but) continue;
+      ws.serializeAttachment({ ...line, at: line.at - ms });
+      o.arenaHeard.delete(ws);
+    }
+  });
+  await later(RULES.arena.shyMs + 1000, '');
+  const third = await open('/api/v1/duel/live', home);
+  expect(third.status).toBe(101);
+  await wait();
+  expect(shy.map((s) => s.closed)).toEqual([1001, 1001]);
+  expect([asleep.closed, awake.closed]).toEqual([0, 0]);
+  await later(RULES.arena.deadMs, 'Awake');
+  await open('/api/v1/duel/live', home);
+  await wait();
+  expect((await awake.hear('arena_here')).here.map((p: any) => p.name)).not.toContain('Sleeper');
+  awake.close();
+}, 20_000);

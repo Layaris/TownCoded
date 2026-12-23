@@ -3,6 +3,7 @@ import {
   EYE_COLORS, GUEST_AURAS, GUEST_HEADS, GUEST_OUTFITS, HAIR_COLORS, HAIR_STYLES, ITEM_BY_ID, SKIN_TONES, checkName, readGuest, roomOf, seasonAt, seasonTheme, type ArenaPlayer, type GuestMade,
 } from '@towncoded/shared';
 import { api, type SessionInfo } from '../api';
+import { ConfirmHost } from '../components/ConfirmHost';
 import { GameIcon } from '../components/GameIcon';
 import type { GuideTools } from '../components/Guide';
 import WalkHud from '../components/WalkHud';
@@ -230,6 +231,7 @@ function Ring({ hello, first, onBack }: { hello: Hello; first: { room: string | 
       <WalkHud handle={me.handle} world={world} steering={steering} door={null} taken={0} finished={null} friends={[]} covered={false} tools={quiet}
         touring={false} onTour={() => undefined} onPlace={() => undefined} onDoor={() => undefined} onRound={() => undefined} onExit={exit}
         demo={{ card, corner: me.guest ? <a className="duel-own" href="/connect">{t.trial.mine}</a> : null, again: arena.again }} />
+      <ConfirmHost />
       {call && !dueling && (
         <section className="fight-call" role="alertdialog" aria-label={t.fight.calls(call.from.name)}>
           <b>⚔️ {t.fight.calls(call.from.name)}</b>

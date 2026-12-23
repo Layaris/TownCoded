@@ -30,6 +30,7 @@ export interface CallResult {
   session?: string;
 }
 
+const alive = (ws: WebSocket) => ws.readyState === WebSocket.OPEN;
 /** What a socket of the arena remembers, also while the world sleeps. */
 interface ArenaLine {
   ip: string;
@@ -426,9 +427,10 @@ export class World extends DurableObject<Env> {
   private openArena(request: Request): Response {
     const r = RULES.arena;
     if (this.reads.share() >= SAVING.spare || this.arenaSpent() >= r.messages) return new Response('The arena rests until midnight UTC', { status: 503 });
+    this.sweepArena();
     const ip = this.engine.privateHash('ws', request.headers.get('cf-connecting-ip') ?? 'local').slice(0, 16);
-    if (!this.limits.allow(`arena-open:${ip}`, r.opensPerIp, r.opensMs) || this.ctx.getWebSockets(`aip:${ip}`).length >= r.perIp) return new Response('Too many connections', { status: 429 });
-    if (this.ctx.getWebSockets('arena').length >= r.sockets) return new Response('The arena is full, try later', { status: 503 });
+    if (!this.limits.allow(`arena-open:${ip}`, r.opensPerIp, r.opensMs) || this.ctx.getWebSockets(`aip:${ip}`).filter(alive).length >= r.perIp) return new Response('Too many connections', { status: 429 });
+    if (this.ctx.getWebSockets('arena').filter(alive).length >= r.sockets) return new Response('The arena is full, try later', { status: 503 });
     const session = request.headers.get('x-tc-session');
     const owner = session ? this.engine.ownerBySession(session) : null;
     const pair = new WebSocketPair();
@@ -436,6 +438,18 @@ export class World extends DurableObject<Env> {
     pair[1].serializeAttachment({ ip, owner, at: Date.now() } satisfies ArenaLine);
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
+  /** Phones that fell asleep and lines that never said who they are must not keep the places of the arena. */
+  private sweepArena(): void {
+    const now = Date.now(), r = RULES.arena;
+    for (const ws of this.ctx.getWebSockets('arena')) {
+      const line = this.arenaLine(ws);
+      if (line && now - this.arenaHeardAt(ws, line) > (line.who ? r.deadMs : r.shyMs)) this.cutArena(ws, 1001);
+    }
+  }
+  /** The last sign of life: a word, or the hello that is answered while the world sleeps. */
+  private arenaHeardAt = (ws: WebSocket, line: ArenaLine) =>
+    // Who has not said a name cannot stay by saying hello.
+    line.who ? Math.max(line.at, this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0, this.arenaHeard.get(ws) ?? 0) : line.at;
   private arenaLine = (ws: WebSocket) => ws.deserializeAttachment() as ArenaLine | null;
   /** Everybody in the arena whose line is alive. */
   private fencers(): { ws: WebSocket; who: Fencer }[] {
@@ -443,8 +457,7 @@ export class World extends DurableObject<Env> {
     return this.ctx.getWebSockets('arena').flatMap((ws) => {
       const line = this.arenaLine(ws);
       if (!line?.who || ws.readyState !== WebSocket.OPEN) return [];
-      const heard = Math.max(line.at, this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0, this.arenaHeard.get(ws) ?? 0);
-      return now - heard > RULES.arena.deadMs ? [] : [{ ws, who: line.who }];
+      return now - this.arenaHeardAt(ws, line) > RULES.arena.deadMs ? [] : [{ ws, who: line.who }];
     });
   }
   private readonly arenaHeard = new WeakMap<WebSocket, number>();
