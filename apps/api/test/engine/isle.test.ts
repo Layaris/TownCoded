@@ -321,6 +321,16 @@ describe('The playground of an island', () => {
     expect(p.owners.map(({ o }) => o)).toEqual([2]);
   });
 
+  it('when the only one who gathers leaves on foot, nobody is called to an empty game', () => {
+    const { g, people, walk } = ground();
+    walk(1, 0, 8);
+    g.start(people[0]!, 'tag');
+    expect(g.waiting(people[1]!)).toHaveLength(1);
+    g.hear(1, '{"g":"leave"}');
+    expect(g.waiting(people[1]!)).toHaveLength(0);
+    expect(() => g.join(people[1]!, 1)).toThrow();
+  });
+
   it('something thrown flies to whoever is in front, hits if they stay, misses if they move', () => {
     const p = ground();
     p.walk(1, 0, 8);

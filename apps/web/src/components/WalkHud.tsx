@@ -773,8 +773,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       <Stick steering={steering} />
       <header>
         {phase === 'run' ? (
-          <span>
-            <button onClick={stop}>{w.stop}</button>
+          <span className="walk-run">
+            <button onClick={stop}><i className="walk-long">{w.stop}</i><i className="walk-short">{w.stopShort}</i></button>
             <button className="walk-again" onClick={restart}>{w.restart}<kbd>R</kbd></button>
           </span>
         ) : climbing ? (
