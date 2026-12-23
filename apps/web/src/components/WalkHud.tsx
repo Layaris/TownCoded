@@ -206,7 +206,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   // The steps at once, the rest a moment later, when the island is drawn.
   useEffect(() => {
     void ready('core');
-    const later = setTimeout(() => void ready('sky', 'together', 'shore'), 3500);
+    const later = setTimeout(() => void ready('nature', 'sky', 'together', 'shore'), 3500);
     return () => clearTimeout(later);
   }, []);
   /** The arcade cabinet being played: the spirit stands still like under a dialog. */

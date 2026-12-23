@@ -9,7 +9,7 @@ from multiprocessing.pool import ThreadPool
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..')
 src, out = sys.argv[1], os.path.join(root, 'apps/web/public/assets/suoni')
 # Bright or loud things need more; a step does not.
-RATE = {'core': 64, 'isle': 72, 'sky': 72, 'together': 72, 'shore': 72, 'pets': 72, 'mounts': 72, 'abyss': 72, 'fight': 80, 'aura': 88, 'special': 88, 'music': 72}
+RATE = {'core': 64, 'nature': 64, 'isle': 72, 'sky': 72, 'together': 72, 'shore': 72, 'pets': 72, 'mounts': 72, 'abyss': 72, 'fight': 80, 'aura': 88, 'special': 88, 'music': 72}
 def mp3(path):
     pack = path.split('/')[-2]
     return subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '1', '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', f'{RATE[pack]}k', '-write_xing', '0', '-id3v2_version', '0', '-map_metadata', '-1', '-f', 'mp3', '-'], capture_output=True, check=True).stdout

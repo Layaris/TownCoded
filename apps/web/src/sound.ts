@@ -129,7 +129,7 @@ export class Band {
     let time = hourOf(mood.hour);
     if (this.sung !== pace + time) {
       this.sung = pace + time;
-      const drumming = pace === 'walk' ? 0.5 : pace === 'run' ? 1 : 0;
+      const drumming = pace === 'walk' ? 0.5 : pace === 'run' ? (this.free ? 0.8 : 1) : 0;
       this.rhythm.gain.setTargetAtTime(drumming, now, drumming ? 0.25 : 1.1);
       this.air.gain.setTargetAtTime(pace === 'fly' ? 1 : 0, now, pace === 'fly' ? 0.5 : 0.9);
       this.tint.frequency.setTargetAtTime(time === 'day' ? 2600 : time === 'night' ? 900 : 1600, now, 3);

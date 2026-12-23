@@ -40,6 +40,7 @@ import { RankGrid } from '../components/Ranks';
 import { enrich, RARITY } from '../components/feed';
 import { nightAmount } from '../three/Atmosphere';
 import { previewHour, previewWeatherKind, skyHour, useViewerSky } from '../viewerSky';
+import { useNature } from '../nature';
 import { setMood, setSoundPref, soundPref, startAmbient, stopAmbient } from '../sound';
 
 const SkyGames = lazy(() => import('../three/SkyGames'));
@@ -313,6 +314,8 @@ export default function WorldPage({ island }: { island: number }) {
   }, []);
   const serverNow = now + clockOffset;
   const sky = useViewerSky(world?.weather);
+  // Birds and crickets, wherever the open air of the island is what one sees.
+  useNature(!!world && !game && !pit && !alone && !indoors, { season: world?.season.theme ?? 'sakura', hour: previewHour(new URLSearchParams(location.search)) ?? skyHour(serverNow, sky.mode), weather: sky.weather?.kind });
 
   if (!world) {
     return (

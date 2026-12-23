@@ -184,8 +184,9 @@ export function makeRoom(a: BaseAudioContext, name: string, near: number, at: nu
 
 /** Two copies of a sound in the same instant are not two sounds: only a louder, hollow one. */
 const SAME_S = 0.022;
-const heard = new Map<string, { at: number; near: number }>();
-export function twin(name: string, at: number, near: number): boolean {
+type Heard = Map<string, { at: number; near: number }>;
+const heardOn = new WeakMap<BaseAudioContext, Heard>();
+export function twin(heard: Heard, name: string, at: number, near: number): boolean {
   const before = heard.get(name);
   if (before && Math.abs(at - before.at) < SAME_S && near <= before.near * 1.3) return true;
   heard.set(name, { at, near });
@@ -209,7 +210,9 @@ export function strikeOn(a: BaseAudioContext, name: Clip, near = 1, how: How = {
   if (!set?.length || near < 0.04 || (sounding >= CROWD && near < 0.7)) return null;
   const { gain = 1, rate = 1, vary = 0.04, after = 0, pan = 0, echo = 0.1, loop, dur } = how;
   const desk = deskOf(a), at = a.currentTime + 0.004 + after;
-  if (twin(name, at, near)) return null;
+  let heard = heardOn.get(a);
+  if (!heard) heardOn.set(a, (heard = new Map()));
+  if (twin(heard, name, at, near)) return null;
   makeRoom(a, name, near, at);
   const src = a.createBufferSource(), level = a.createGain(), far = a.createBiquadFilter(), side = a.createStereoPanner(), send = a.createGain();
   src.buffer = set[how.take == null ? pick(name, set.length) : how.take % set.length]!;

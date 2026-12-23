@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { type FightStyle } from '@towncoded/shared';
-import { setSfx, sfxOn, strike, warm, type How } from './audio/mixer';
+import { setSfx, sfxOn, strike, takesOf, warm, type How } from './audio/mixer';
 import { type Clip } from './audio/packs';
 
 /**
@@ -48,10 +48,12 @@ const LADDER = [0.75, 0.842, 0.945, 1.122, 1.26, 1.5] as const;
 export const ladder = (n: number): number => LADDER[Math.max(0, Math.min(LADDER.length - 1, n))]!;
 
 /**
- * Feet of a walking spirit: grass, or the wood of a sandal on stone. `near` (0 to 1) makes the spirits far away quieter,
+ * Feet of a walking spirit: grass, snow, or the wood of a sandal on stone. `near` (0 to 1) makes the spirits far away quieter,
  * `pan` puts them on their side.
  */
-export function footfall(kind: 'step' | 'jump' | 'land' | 'slide' | 'flap', stone: boolean, near = 1, pan = 0): void {
+export function footfall(kind: 'step' | 'jump' | 'land' | 'slide' | 'flap', stone: boolean, near = 1, pan = 0, snow = false): void {
+  // Until its sounds have arrived, the snow is walked on like grass.
+  if (snow && !stone && kind === 'step' && takesOf('nature/step.snow').length) return void strike('nature/step.snow', near, { vary: 0.07, gain: 0.85 + Math.random() * 0.3, pan, echo: 0.03 });
   const clip: Clip = kind === 'jump' || kind === 'flap' ? `core/${kind}` : `core/${kind}.${stone ? 'stone' : 'grass'}`;
   strike(clip, near, kind === 'step' ? { vary: 0.07, gain: 0.85 + Math.random() * 0.3, pan, echo: 0.05 } : { vary: 0.06, pan });
 }
