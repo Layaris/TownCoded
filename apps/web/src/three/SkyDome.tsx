@@ -60,15 +60,15 @@ const fragmentShader = `
     if (clear * (1. - dark) > .01) {
       // Veils of ice very high up, combed by the wind: long along one way, torn across it.
       vec2 q = mat2(.88, .47, -.47, .88) * (normalize(d.xz + 1e-4) * fromTop * 1.15 / (clamp(up, 0., 1.6) + .50));
-      q += (texture2D(grain, q * .11 + 3.1).rg - .5) * vec2(.10, .26);
+      q += (texture2D(grain, q * .11 + 3.1).rg - .5) * vec2(.08, .12);
       // Hairs dragged by the wind: noise pulled long, finer and finer, each layer bent a little by the one before.
       float soft = texture2D(grain, vec2(q.x * .19 + drift, q.y * .62)).r;
-      vec2 comb = q + vec2(0., (soft - .5) * .25);
+      vec2 comb = q + vec2(0., (soft - .5) * .10);
       float hair = soft * .34 + texture2D(grain, vec2(comb.x * .16 + drift + .37, comb.y * 1.25 + .2)).g * .30;
-      comb.y += (hair - .32) * .10;
+      comb.y += (hair - .32) * .045;
       hair += texture2D(grain, vec2(comb.x * .27 + drift + .71, comb.y * 2.7)).b * .21 + texture2D(grain, vec2(comb.x * .46 + drift, comb.y * 5.6 + .5)).g * .15;
       float patches = smoothstep(.44, .70, texture2D(grain, q * .17 + vec2(drift * .5, .7)).r * .68 + texture2D(grain, q * .52 + drift).r * .32);
-      float ice = patches * smoothstep(.42, .66, hair + (patches - .5) * .10) * smoothstep(.16, .58, up) * clear * (1. - dark) * 1.5;
+      float ice = patches * smoothstep(.40, .74, hair + (patches - .5) * .14) * smoothstep(.16, .58, up) * clear * (1. - dark) * 1.5;
       color = mix(color, mix(vec3(1.), glow, .30 + .45 * dusk) * mix(1., .96, dusk), ice * .36);
     }
     if (clear > .01 && up > -.03 && up < .36) {

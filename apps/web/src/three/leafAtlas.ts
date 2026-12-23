@@ -279,6 +279,10 @@ export function wearLeaves(shader: THREE.WebGLProgramParametersWithUniforms, clo
         if (leafHere < .5 && smoothstep(bough * .78, bough, away) < fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))) discard;
       }
       spray.rb /= max(spray.g, .25);
+      // The dark hearts of the flowers are for who stands near: from afar they would be polka dots on the crown.
+      float afar = smoothstep(1.4, 4.2, max(grainOf.x, grainOf.y)) * leafHere;
+      spray.b *= 1. - .85 * afar;
+      spray.r = mix(spray.r, .80, .42 * afar);
       diffuseColor.rgb *= .34 + 1.02 * spray.r;
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.92, .30, .46), min(1., spray.b));`)
     // A leaf takes the light of the cloud it belongs to, whichever side it shows.
