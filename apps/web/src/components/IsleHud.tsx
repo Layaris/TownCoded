@@ -186,8 +186,8 @@ export function IsleHud({ handle, steering, onAgain, onError }: { handle: string
         {g.kind === 'bomb' && <p className="isle-fuse" data-heat={g.it == null ? 0 : g.bomb?.heat} aria-hidden="true"><i /><i /><i /><i /></p>}
         {g.kind === 'ghost' && g.ghost
           ? <p className="isle-veils" aria-label={w.veilsLeft(g.ghost.veils)}>{Array.from({ length: g.ghost.of }, (_, i) => <i key={i} data-on={i < g.ghost!.veils} />)}</p>
-          : g.kind === 'hide' && <p>{glint ? w.glintIn(glint) : w.stillHidden(hidden)}</p>}
-        {hop != null && <p>{w.movesIn(hop)}</p>}
+          : g.kind === 'hide' && <p className={glint ? 'isle-soon' : undefined}>{glint ? w.glintIn(glint) : w.stillHidden(hidden)}</p>}
+        {hop != null && <p className="isle-soon">{w.movesIn(hop)}</p>}
         <ul>
           {chips.map(({ p, i }) => (
             <li key={p.handle} data-me={p.handle === handle} data-it={(g.kind === 'tag' || g.kind === 'bomb') && g.it === i} data-top={g.kind === 'hill' && g.hill?.on === i} data-out={p.out}>

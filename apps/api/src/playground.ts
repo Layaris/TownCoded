@@ -149,7 +149,7 @@ export class Playground {
     if (this.quiet.size > 500) this.quiet.clear();
     if (host) this.quiet.set(`${host}:${c.ownerId}`, this.doors.now());
   }
-  leave(c: Contender): void {
+  leave(c: Pick<Contender, 'handle' | 'island'>): void {
     const l = this.live.get(c.island);
     if (!l?.owners.has(c.handle)) return;
     l.game.leave(c.handle, this.doors.now());
@@ -200,7 +200,11 @@ export class Playground {
     const play = readPlay(message);
     if (play && 'toss' in play) return this.toss(ownerId, play.toss, now);
     const l = this.of(ownerId);
-    if (l) l.game.hear(this.handleOf(l, ownerId)!, message, now);
+    if (!l) return;
+    const handle = this.handleOf(l, ownerId)!;
+    // Before the start, whoever opened it may be the only one: without them nobody is called to an empty game.
+    if (play && 'word' in play && play.word === 'leave' && l.game.phase === 'gather') return this.leave({ handle, island: l.game.island });
+    l.game.hear(handle, message, now);
   }
 
   /** A snowball, a handful of petals: it flies to whoever stands about there. Moving away in time is enough. */
