@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { AbyssBoss } from '@towncoded/shared';
-import { ball, model, pipe, plate, rod, turned, lump, type Bit, type V3 } from './isleShapes';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { ball, lump, model, pipe, rod, turned, type Bit, type V3 } from './isleShapes';
 import type { Mood } from './pitLook';
 import { noiseTexture } from './townLight';
 
@@ -32,9 +33,9 @@ export function belowShape(hx: number, hz: number, walls: boolean, rows: number)
   return g;
 }
 
-export function belowMaterial(kind: Below, mood: Mood, reach: number, walls: boolean, shore: number) {
+export function belowMaterial(kind: Below, mood: Mood, reach: number, walls: boolean, shore: number, lite = false) {
   return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, defines: kind === 'mist' ? {} : { WATER: 1, ...(kind === 'sea' ? { SEA: 1 } : {}) },
+    transparent: true, depthWrite: false, defines: kind === 'mist' ? { LAYERS: lite ? 2 : 3 } : { WATER: 1, ...(kind === 'sea' ? { SEA: 1 } : {}) },
     uniforms: {
       uTime: { value: 0 }, uNoise: { value: noiseTexture() }, uReach: { value: reach }, uWalls: { value: walls ? 1 : 0 }, uShore: { value: shore },
       uDeep: { value: new THREE.Color(mood.low).multiplyScalar(0.35) }, uHaze: { value: new THREE.Color(mood.haze) }, uLamp: { value: mood.lamps[0]![1] ? new THREE.Color(mood.lamps[0]![0]) : new THREE.Color(mood.motes).multiplyScalar(0.25) }, uMoon: { value: mood.moon },
@@ -82,8 +83,8 @@ export function belowMaterial(kind: Below, mood: Mood, reach: number, walls: boo
           // Three layers of cloud, each deeper than the last, that turn around the middle like what drains from a well.
           float cold = uTwo * smoothstep(-7., 7., vSpot.x); vec3 lamp = mix(uLamp, uCold, cold), haze = mix(uHaze, uCold * .30, cold);
           vec3 sum = uDeep; float cover = 0.;
-          for (int i = 0; i < 3; i++) {
-            float f = 2. - float(i); vec2 p = turned(vSpot.xz + slant * f * 1.7, t * (.012 + .006 * f) + 5. / (far * .12 + 1.6) + f);
+          for (int i = 0; i < LAYERS; i++) {
+            float f = float(LAYERS - 1 - i); vec2 p = turned(vSpot.xz + slant * f * 1.7, t * (.012 + .006 * f) + 5. / (far * .12 + 1.6) + f);
             float bend = texture2D(uNoise, p * .013 + f * .3).r;
             float n = texture2D(uNoise, p * .030 + bend * .35 + t * .003).r * .82 + texture2D(uNoise, p * .052 - bend * .2 - t * .005).g * .18;
             float thick = smoothstep(.34 + .03 * f, .74, n);
@@ -193,7 +194,9 @@ const web = () => {
 const maple = () => {
   const bits: Bit[] = [{ g: pipe([[0, -2.4, 0], [0.12, -0.6, 0], [-0.1, 0.9, 0.06], [0.2, 2.2, 0]], 0.13, 8, 14), c: '#6a4a3c', low: '#33242a' }];
   for (const [x, y, z] of [[0.9, 1.7, 0.2], [-0.95, 1.25, 0.1], [0.55, 2.5, -0.2]] as const) bits.push({ g: pipe([[0, y - 0.8, 0], [x * 0.5, y - 0.2, z * 0.5], [x, y, z]], 0.05, 6, 8), c: '#6a4a3c' });
-  const leaf = plate((s) => { for (let i = 0; i <= 10; i++) { const a = (i / 10) * TAU, r = i % 2 ? 0.055 : 0.15; if (i) s.lineTo(Math.sin(a) * r, Math.cos(a) * r); else s.moveTo(Math.sin(a) * r, Math.cos(a) * r); } }, 0.006, 0);
+  // Both faces of a flat leaf with five points: there are hundreds.
+  const edge = Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * TAU, r = i % 2 ? 0.055 : 0.15; return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r); });
+  const face = new THREE.ShapeGeometry(new THREE.Shape(edge)), leaf = mergeGeometries([face, face.clone().rotateY(Math.PI)])!;
   const crowns = [[0.95, 1.8, 0.2, 0.72], [-0.95, 1.4, 0.1, 0.66], [0.45, 2.7, -0.15, 0.82], [-0.25, 2.2, 0.35, 0.66]] as const;
   crowns.forEach(([x, y, z, r], k) => {
     for (let i = 0; i < 58; i++) {
@@ -242,7 +245,7 @@ export function beamsOf(posts: readonly { x: number; z: number; h: number }[], l
       bits.push({ g: pipe([p(0), p(0.25), p(0.5), p(0.75), p(1)], 0.045, 6, 12), c: '#e2c98c', low: '#b89a5c' });
       for (const t of [0.3, 0.7]) for (let f = 0; f < 3; f++) { const [x, y, z] = p(t); bits.push({ g: new THREE.BoxGeometry(0.15, 0.17, 0.012), c: '#fff8ea', glow: 0.1, at: [x + (f % 2 ? 0.05 : 0) * (dx / long), y - 0.14 - f * 0.15, z + (f % 2 ? 0.05 : 0) * (dz / long)], turn: [0, yaw, f % 2 ? 0.12 : -0.12] }); }
       const [x, y, z] = p(0.5);
-      bits.push({ g: turned([[0, 0.16], [0.05, 0.15], [0.085, 0.06], [0.11, 0], [0.09, 0]], 12), c: '#f2c45e', glow: 0.15, at: [x, y - 0.22, z] });
+      bits.push({ g: turned([[0, 0.02], [0.09, 0], [0.11, 0], [0.085, 0.06], [0.05, 0.15], [0, 0.16]], 10, false), c: '#f2c45e', glow: 0.15, at: [x, y - 0.22, z] });
     }
   }
   return model(bits);

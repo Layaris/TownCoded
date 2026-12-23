@@ -150,6 +150,7 @@ export function boardsMaterial(state: THREE.DataTexture, { seal, wall, tone, oth
   const uniforms = { uState: { value: state }, uTime: { value: 0 }, uWet: { value: 0 }, uNoise: { value: noiseTexture() }, uRim: { value: 0.12 }, uSeal: { value: seal }, uWall: { value: new THREE.Vector2(...wall) }, uTone: { value: new THREE.Color(tone) }, uOther: { value: new THREE.Color(other) },
     uPosts: { value: Array.from({ length: 6 }, (_, i) => new THREE.Vector3(posts[i]?.x ?? 1e3, posts[i]?.z ?? 1e3, posts[i]?.r ?? 0.1)) } };
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 });
+  m.defines = { ...m.defines, POSTS: Math.min(6, posts.length) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -232,7 +233,7 @@ export function boardsMaterial(state: THREE.DataTexture, { seal, wall, tone, oth
         diffuseColor.rgb *= 1. - .5 * seam;
       } else diffuseColor.rgb *= .9 + .22 * texture2D(uNoise, vFloor * .4 + vDeep).g;
       // The foot of a pillar keeps the light away from the boards around it.
-      for (int i = 0; i < 6; i++) { float d = length(vFloor - uPosts[i].xy) - uPosts[i].z; diffuseColor.rgb *= 1. - .62 * exp(-max(0., d) * 3.4) * step(-.02, vDeep); }
+      for (int i = 0; i < POSTS; i++) { float d = length(vFloor - uPosts[i].xy) - uPosts[i].z; diffuseColor.rgb *= 1. - .62 * exp(-max(0., d) * 3.4) * step(-.02, vDeep); }
       float puddle = uWet * smoothstep(.38, .62, texture2D(uNoise, vFloor * .055).r);
       diffuseColor.rgb *= 1. - .35 * puddle;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
