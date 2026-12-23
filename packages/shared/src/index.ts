@@ -39,6 +39,7 @@ export * from './moves.js';
 export * from './playground.js';
 export * from './skyway.js';
 export * from './courses.js';
+export * from './yabusame.js';
 export * from './together.js';
 export * from './angling.js';
 export * from './treasure.js';

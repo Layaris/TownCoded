@@ -28,6 +28,8 @@ import { BombSign, Disguise, HeadSign } from './PlaygroundFx';
 import { hatModel, isleMaterial } from './isleShapes';
 import { carriedBy, carrierOf, drawnAt, noteDrawn, poseOf } from './together';
 import { hands, lines } from './shore';
+import { archers } from './archers';
+import { archerPose } from './archerPose';
 import { SHOULDERS, carryPose, ridePose, togetherPose } from './togetherPose';
 import { RANKS, familiarFor, familiarStage, type AgentView } from '@towncoded/shared';
 import { accessoryParts, characterArm, characterBody, characterLeg, familiarParts } from './models';
@@ -566,6 +568,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       b.rotation.set(0, 0, 0);
       mountedPose(rig, pillion.ride, 1, t, true);
     } else if (back) ridePose(rig, t, Math.hypot(back.x - s.ride.x, back.z - s.ride.z) > dt * 2);
+    const bow = archers.get(agent.handle);
     if (rider && !held && up < 0.5) carryPose(rig);
     if (back) s.ride.set(back.x, 0, back.z);
     // A duel: the moves are drawn over the walk; a spirit blown off the island tumbles into the clouds.
@@ -593,6 +596,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
       const bends = (act && fightPose(joints, act, fightClock.t - act.at, t, s.fight, style))
         || restPose(joints, style, t, s.fight, dt, { duel: !!seat, moving, free: height - under > 0.12 || s.lean > 0.3, bends: walked });
       if (bends) Object.assign(o, bends, { stiff: false });
+      if (bow) archerPose(rig, o, bow);
     }
   });
 

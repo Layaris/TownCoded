@@ -131,6 +131,9 @@ def shift(path, dx, dy):
 # Symbols of the island and of the bars: their font comes first and small, the other one only where a page shows one of the rest.
 FIRST = '⚔⚠⛩✅✨❔☀☁⭐❤🌊🌟🎁🎉🎟🎣🎮🎲🏆🏠🏡🏮🏳🐾👀👑👺👻👹💤💬📒🔍🔑🔒🔔🔥🗝🗺🚩🥇🥈🥉🦊🧿🪙🙂🧘🕒🟢'
 
+# Drawn after the two fonts were online: a small one of their own, so nobody downloads the others again.
+LATER = '🏹🥁'
+
 
 # Bands of light and dark: how deep, how light, how dark. The font has one less, it is downloaded with the first page.
 FINE = ((95, 0.16, 0.13), (52, 0.2, 0.14), (22, 0.26, 0.16))
@@ -232,7 +235,7 @@ def write_svg(layers, where):
 
 def write_css(sets):
     rules = []
-    for letter, codes in zip('ab', sets):
+    for letter, codes in zip('abc', sets):
         rules.append(f"""@font-face {{
   font-family: 'TownCoded Symbols';
   src: url('/assets/icone-v3/symbols-{letter}.woff2') format('woff2');
@@ -257,8 +260,10 @@ def main():
     flat = {c: make() for c, make in sorted(source.items()) if (only is None or c in only) and ord(c) > 0x20}
     done = {c: finish(layers) for c, layers in flat.items()}
     write_font({c: v for c, v in done.items() if c in FIRST}, os.path.join(NEW, 'symbols-a.woff2'))
-    write_font({c: v for c, v in done.items() if c not in FIRST}, os.path.join(NEW, 'symbols-b.woff2'))
-    write_css([[ord(c) for c in flat if (c in FIRST) == first] for first in (True, False)])
+    group = lambda c: 'a' if c in FIRST else 'c' if c in LATER else 'b'
+    for letter in 'bc':
+        write_font({c: v for c, v in done.items() if group(c) == letter}, os.path.join(NEW, f'symbols-{letter}.woff2'))
+    write_css([[ord(c) for c in flat if group(c) == letter] for letter in 'abc'])
     for file in sorted(glob.glob(os.path.join(OLD, '*.svg'))):
         name = os.path.basename(file)[:-4]
         twin = TWINS.get(name)

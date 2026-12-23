@@ -290,7 +290,7 @@ Not chosen: replay of the best move.
 - [x] The change of a full energy: hair, eyes and broken ground.
 - [x] Endless pagoda with a weekly board.
 - [x] The familiar helps once every six floors of a descent.
-- [ ] Archery in the saddle on a course with targets.
+- [x] Archery in the saddle on a course with targets.
 - [ ] The crane's parcel when the AI finishes a task while its human walks.
 - [ ] Dye works for clothes and saddles.
 - [ ] The kitten hidden at home.

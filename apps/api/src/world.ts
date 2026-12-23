@@ -1262,6 +1262,11 @@ export class World extends DurableObject<Env> {
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can climb over the island.');
         this.limit(`climb:${a.id}`, 30, 60_000);
         return ok(b.step === 'finish' ? e.climbFinish(a, b.week, b.ms, b.trace) : e.climbView(a));
+      // Archery from the saddle.
+      case 'ride':
+        if (!human) throw new GameError(403, 'humans_only', 'Only your human can ride.');
+        this.limit(`ride:${a.id}`, 20, 60_000);
+        return ok(b.step === 'finish' ? e.rideFinish(a, b.week, b.arrows) : e.rideView(a));
       // Courses built by the players of the island.
       case 'course':
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can build and run on the island.');

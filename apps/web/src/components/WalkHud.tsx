@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as Pointer, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as Pointer, type ReactNode } from 'react';
 import { RULES, STROLL_MOVE, isMountKind, lapCourse, sayAbyss, type AbyssMessage, type IsleGameKind, type LapView, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
@@ -35,6 +35,9 @@ import { MasterPanel } from './Practice';
 import { clock } from './clock';
 import { Shore, type ShoreKeys } from './Shore';
 import './walk.css';
+
+const Yabusame = lazy(() => import('./Yabusame'));
+type Solo = 'ride';
 
 const COUNTDOWN_MS = 3000;
 /** Positions go out while moving, and now and then while standing so late viewers find the spirit. */
@@ -193,7 +196,13 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   }, []);
   /** The arcade cabinet being played: the spirit stands still like under a dialog. */
   const [arcade, setArcade] = useState<{ slot: number; spot: number } | null>(null);
-  const covered = hidden || !!arcade;
+  /** A game played alone, in place of the island. */
+  const [solo, setSolo] = useState<Solo | null>(null);
+  const covered = hidden || !!arcade || !!solo;
+  const closeSolo = () => {
+    setSolo(null);
+    root.current?.focus({ preventScroll: true });
+  };
   const [wheel, setWheel] = useState(false);
   const company = useRef<CompanyKeys | null>(null);
   const [board, setBoard] = useState<LapView | null>(null);
@@ -809,7 +818,10 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         setPanel(o ? 'basket' : null);
         root.current?.focus({ preventScroll: true });
       }} />}
-      {free && panel === 'isle' && <IslePanel handle={handle} world={world} steering={steering} onBasket={() => setPanel('basket')} onStart={(kind) => void startGame(kind)} onClose={() => {
+      {free && panel === 'isle' && <IslePanel handle={handle} world={world} steering={steering} onBasket={() => setPanel('basket')} onSolo={(what) => {
+        setPanel(null);
+        setSolo(what);
+      }} onStart={(kind) => void startGame(kind)} onClose={() => {
         setPanel(null);
         root.current?.focus({ preventScroll: true });
       }} />}
@@ -865,7 +877,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         strike(null);
         root.current?.focus({ preventScroll: true });
       }} />}
-      {!combat && !indoors && phase !== 'done' && phase !== 'saving' && !panel && <MiniMap handle={handle} world={world} steering={steering} friends={friends} />}
+      {solo === 'ride' && <Suspense fallback={<i className="solo-wait" />}><Yabusame handle={handle} world={world} onClose={closeSolo} /></Suspense>}
+      {!combat && !indoors && phase !== 'done' && phase !== 'saving' && !panel && !solo && <MiniMap handle={handle} world={world} steering={steering} friends={friends} />}
       {phase === 'free' && sky.phase === 'idle' && demo?.card(() => void begin())}
       <Stick steering={steering} />
       {phase === 'free' && !coursing && !combat && !gaming && (
