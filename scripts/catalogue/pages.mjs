@@ -20,9 +20,10 @@ const island = (extra) => `/world/1?${extra}`;
 const PAGES = {
   'isola-giorno': { at: island('hour=12&season=sakura&weather=clear'), wait: 16 }, 'isola-tramonto': { at: island('hour=18.4&season=sakura&weather=clear'), wait: 16 },
   'isola-notte': { at: island('hour=23&season=sakura&weather=clear'), wait: 16 }, 'isola-pioggia': { at: island('hour=14&season=sakura&weather=rain'), wait: 16 },
-  'isola-neve': { at: island('hour=12&season=yuki&weather=snow'), wait: 16 }, 'isola-autunno': { at: island('hour=16&season=momiji&weather=clear'), wait: 16 }, 'isola-estate': { at: island('hour=12&season=matsuri&weather=clear'), wait: 16 },
-  cammina: { at: '/prova', wait: 16 },
-  home: { at: '/', wait: 14 }, 'home-scuro': { at: '/', wait: 14, dark: true }, profilo: { at: '/a/PROVA', wait: 9 }, mercato: { at: '/market', wait: 4 }, clan: { at: '/clans', wait: 4 }, giochi: { at: '/games', wait: 4 }, cimitero: { at: '/graveyard', wait: 9 },
+  'isola-neve': { at: island('hour=12&season=yuki&weather=snow'), wait: 16 }, 'isola-autunno': { at: island('hour=16&season=momiji&weather=clear'), wait: 16 }, 'isola-estate': { at: island('hour=12&season=matsuri&weather=clear'), wait: 24 },
+  ...Object.fromEntries([['bambu', 'bamboo'], ['neve', 'snow'], ['vulcano', 'volcano'], ['mare', 'sea']].map(([it, ring]) => [`anello-${it}`, { at: island(`hour=13&season=sakura&weather=clear&rings=1&ring=${ring}`), wait: 20 }])),
+  cammina: { at: '/prova', wait: 20 },
+  home: { at: '/', wait: 14 }, 'home-scuro': { at: '/', wait: 14, dark: true }, profilo: { at: '/a/PROVA', wait: 18 }, mercato: { at: '/market', wait: 4 }, clan: { at: '/clans', wait: 4 }, giochi: { at: '/games', wait: 4 }, cimitero: { at: '/graveyard', wait: 9 },
   tutorial: { at: '/tutorial', wait: 4 }, 'miei-spiriti': { at: '/me', wait: 6 }, negozio: { at: '/me#shop', wait: 6 },
   'telefono-home': { at: '/', wait: 8, phone: true }, 'telefono-isola': { at: island('hour=12&season=sakura'), wait: 14, phone: true }, 'telefono-miei-spiriti': { at: '/me', wait: 6, phone: true }, 'telefono-negozio': { at: '/me#shop', wait: 6, phone: true },
 };
@@ -101,7 +102,7 @@ try {
     }
     // A tip or a gift may stand in front.
     for (let i = 0; i < 3 && (await page.locator('.modal-backdrop:visible .modal-head button').count()); i++) await page.locator('.modal-backdrop:visible .modal-head button').last().click();
-    await page.addStyleTag({ content: '.tip-card{display:none!important}' });
+    await page.addStyleTag({ content: '.tip-card,.trial-card,.tour-card{display:none!important}' });
     await page.screenshot({ path: join(out, `page-${id}.png`), timeout: 60_000 });
     if (errors.length) { failed++; console.log(`${id}: ${errors[0]}`); }
     await context.close();
